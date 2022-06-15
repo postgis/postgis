@@ -668,6 +668,8 @@ load_lex(LEXICON *lex, char *tab)
 	char *stdword;
 	int token;
 
+	(void)total_tuples; // avoid an unused variable warning.
+
 	DBG("start load_lex\n");
 	SET_TIME(t1);
 
@@ -795,6 +797,8 @@ load_rules(RULES *rules, char *tab)
 	rules_columns_t rules_columns = {.rule = -1};
 
 	char *rule;
+
+	(void)total_tuples; // avoid an unused variable warning.
 
 	DBG("start load_rules\n");
 	SET_TIME(t1);
