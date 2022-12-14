@@ -36,6 +36,10 @@
 #undef PACKAGE_TARNAME
 #undef PACKAGE_VERSION
 
+#include "postgres.h"
+#include "fmgr.h"
+#include "funcapi.h"
+
 #include "librtcore.h"
 
 /* PostgreSQL 9.6's bool is char; GDAL's stdbool.h can redefine bool later. */
@@ -43,6 +47,10 @@
 #ifdef bool
 #undef bool
 #endif
+#endif
+
+#if POSTGIS_PGSQL_VERSION >= 160
+#include "varatt.h"
 #endif
 
 /* Debugging macros */
