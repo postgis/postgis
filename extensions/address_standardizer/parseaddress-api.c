@@ -196,7 +196,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 	char *caregx;
 	char *state = NULL;
 	const char *regx;
-	int mi;
+	int mi = 0;
 	size_t ui, uj;
 	int rc;
 	int comma = 0;
@@ -378,7 +378,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 	if (rc <= 0)
 	{
 		/* look for state specific regex */
-		mi++;
+		mi = mi + 1;
 		regx = get_state_regex(ret->st);
 		if (regx)
 			rc = match(regx, s, ovect, 0);
@@ -387,7 +387,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 	if (rc <= 0 && ret->st && strlen(ret->st))
 	{
 		/* look for state specific regex */
-		mi++;
+		mi = mi + 1;
 		regx = get_state_regex(ret->st);
 		if (regx)
 			rc = match(regx, s, ovect, 0);
@@ -399,7 +399,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 		/* run through the regx's and see if we get a match */
 		for (i = 0; i < nreg; i++)
 		{
-			mi++;
+			mi = mi + 1;
 			rc = match(t_regx[i], s, ovect, 0);
 			DBG("    rc=%d, i=%d", rc, i);
 			if (rc > 0)
