@@ -155,6 +155,7 @@ int spheroid_project(const GEOGRAPHIC_POINT *r,
 		     double distance,
 		     double azimuth,
 		     GEOGRAPHIC_POINT *g);
+int gbox_geocentric_get_gbox_cartesian(const GBOX *gbox_geocentric, GBOX *gbox_planar);
 
 #endif /* _LWGEODETIC_H */
 
