@@ -129,7 +129,6 @@ TESTS += \
 	$(topsrcdir)/regress/core/node \
 	$(topsrcdir)/regress/core/unaryunion \
 	$(topsrcdir)/regress/core/clean \
-	$(topsrcdir)/regress/core/relate_bnr \
 	$(topsrcdir)/regress/core/delaunaytriangles \
 	$(topsrcdir)/regress/core/clipbybox2d \
 	$(topsrcdir)/regress/core/subdivide \
@@ -177,6 +176,11 @@ endif
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 31000),1)
 	TESTS += \
 		$(topsrcdir)/regress/core/geos310
+endif
+
+ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" "<=" 31200),1)
+	TESTS += \
+		$(topsrcdir)/regress/core/relate_bnr
 endif
 
 ifeq ($(INTERRUPTTESTS),yes)
