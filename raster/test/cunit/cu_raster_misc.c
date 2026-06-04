@@ -162,15 +162,17 @@ test_raster_compute_skewed_raster()
 	extent.UpperLeftX = extent.MinX;
 	extent.UpperLeftY = extent.MaxY;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
+	rast = rt_raster_compute_skewed_raster(
+		extent,
+		skew,
+		scale
+	);
 
 	CU_ASSERT(rast != NULL);
-	/* Check disabled: See https://trac.osgeo.org/postgis/ticket/4379
-	 * CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
-	 */
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 3);
-	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_offset(rast), -0.5, DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_offset(rast), 0, DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_offset(rast), -8.0/17.0, 1e-8);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_offset(rast), -2.0/17.0, 1e-8);
 
 	cu_free_raster(rast);
 	/* Test a small but valid determinant. */
@@ -189,13 +191,12 @@ test_raster_compute_skewed_raster()
 	rast = rt_raster_compute_skewed_raster(
 		extent,
 		skew,
-		scale,
-		0.01
+		scale
 	);
 
 	CU_ASSERT(rast != NULL);
 	if (rast != NULL) {
-		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
+		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
 		CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
 		cu_free_raster(rast);
 	}
@@ -209,8 +210,7 @@ test_raster_compute_skewed_raster()
 	rast = rt_raster_compute_skewed_raster(
 		extent,
 		skew,
-		scale,
-		0.01
+		scale
 	);
 
 	CU_ASSERT(rast == NULL);
@@ -236,7 +236,7 @@ test_raster_compute_skewed_raster_interrupt(void)
 	extent.UpperLeftY = extent.MaxY;
 
 	lwgeom_request_interrupt();
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0.01);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
 	lwgeom_cancel_interrupt();
 
 	CU_ASSERT_PTR_NULL(rast);

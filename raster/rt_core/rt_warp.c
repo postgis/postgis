@@ -724,7 +724,7 @@ rt_raster_gdal_warp(rt_raster raster,
 
 		RASTER_DEBUG(3, "Computing skewed extent's envelope");
 
-		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale, 0.01);
+		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale);
 		if (skewedrast == NULL)
 		{
 			rterror("rt_raster_gdal_warp: Could not compute skewed raster");
