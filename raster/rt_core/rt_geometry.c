@@ -1032,7 +1032,6 @@ rt_raster_gdal_polygonize(
 	int iPixVal = -1;
 	double dValue = 0.0;
 	int iBandHasNodataValue = FALSE;
-	double dBandNoData = 0.0;
 
 	/* for checking that a geometry is valid */
 	GEOSGeometry *ggeom = NULL;
@@ -1069,9 +1068,7 @@ rt_raster_gdal_polygonize(
 		}
 
 		iBandHasNodataValue = rt_band_get_hasnodata_flag(band);
-		if (iBandHasNodataValue)
-			rt_band_get_nodata(band, &dBandNoData);
-		else
+		if (!iBandHasNodataValue)
 			exclude_nodata_value = FALSE;
 	}
 
@@ -1174,12 +1171,13 @@ rt_raster_gdal_polygonize(
 		return NULL;
 	}
 
-	/* We don't need a raster mask band. Each band has a nodata value. */
+	/* Use the nodata mask to exclude nodata pixels before polygonizing. */
 	/* Preserve distinct integer pixels outside the floating buffer's precision. */
+	GDALRasterBandH mask_band = iBandHasNodataValue ? GDALGetMaskBand(gdal_band) : NULL;
 	if (rt_band_get_pixtype(band) == PT_32BF || rt_band_get_pixtype(band) == PT_64BF)
-		cplerr = GDALFPolygonize(gdal_band, NULL, hLayer, iPixVal, NULL, NULL, NULL);
+		cplerr = GDALFPolygonize(gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALFPolygonize");
 	else
-		cplerr = GDALPolygonize(gdal_band, NULL, hLayer, iPixVal, NULL, NULL, NULL);
+		cplerr = GDALPolygonize(gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALPolygonize");
 
 	if (cplerr != CE_None) {
 		rterror("rt_raster_gdal_polygonize: Could not polygonize GDAL band");
@@ -1191,28 +1189,6 @@ rt_raster_gdal_polygonize(
 		OGRReleaseDataSource(memdatasource);
 
 		return NULL;
-	}
-
-	/**
-	 * Optimization: Apply a OGR SQL filter to the layer to select the
-	 * features different from NODATA value.
-	 *
-	 * Thanks to David Zwarg.
-	 **/
-	if (iBandHasNodataValue)
-	{
-		size_t sz = 50 * sizeof(char);
-		pszQuery = (char *)rtalloc(sz);
-		snprintf(pszQuery, sz, "PixelValue != %f", dBandNoData);
-		OGRErr e = OGR_L_SetAttributeFilter(hLayer, pszQuery);
-		if (e != OGRERR_NONE)
-		{
-			rtwarn("Error filtering NODATA values for band. All values will be treated as data values");
-		}
-	}
-	else
-	{
-		pszQuery = NULL;
 	}
 
 	/*********************************************************************
@@ -1367,8 +1343,6 @@ rt_raster_gdal_polygonize(
 	RASTER_DEBUG(3, "destroying OGR MEM vector");
 	OGR_Fld_Destroy(hFldDfn);
 	OGR_DS_DeleteLayer(memdatasource, 0);
-	if (NULL != pszQuery)
-		rtdealloc(pszQuery);
 	OGRReleaseDataSource(memdatasource);
 
 	return pols;
