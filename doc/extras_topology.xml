@@ -1597,12 +1597,39 @@ PostgreSQL skips <command>ANALYZE</command> with warnings while still
 completing the load.
 </para>
 
+<para>
+When loading or heavily editing a large topology, prefer working in
+shorter transactions or batches rather than one long transaction. After
+each batch commits, run <command>VACUUM ANALYZE</command> on the edited
+topology tables, or at least on the <varname>node</varname>,
+<varname>edge_data</varname>, <varname>face</varname>, and
+<varname>relation</varname> base tables of the topology schema (note
+that <varname>edge</varname> is a view over <varname>edge_data</varname>
+and cannot be vacuumed). This lets PostgreSQL remove dead tuples, clean
+up indexes to prevent index bloat, and refresh planner statistics for
+the next batch of topology operations.
+</para>
+
 <note>
 <para>
-That the statistics updated by autovacuum
-will NOT be visible to transactions which started before autovacuum
-process completed, so long-running transactions will need to run
-ANALYZE themselves, to use updated statistics.
+If a loader must keep a transaction open, do not run
+<command>VACUUM</command> inside that transaction block; PostgreSQL
+will reject it. You can still run <command>ANALYZE</command> on the
+edited topology tables inside the transaction to refresh planner
+statistics, including your uncommitted edits, for later statements in
+the same transaction. Autovacuum or <command>ANALYZE</command> run by
+another session cannot see uncommitted changes made inside an open
+transaction under any isolation level (<literal>READ COMMITTED</literal>,
+<literal>REPEATABLE READ</literal>, or <literal>SERIALIZABLE</literal>).
+In addition, while an open transaction holds a snapshot (for the
+duration of a statement under <literal>READ COMMITTED</literal>, or for
+the entire transaction under <literal>REPEATABLE READ</literal> or
+<literal>SERIALIZABLE</literal>), <command>VACUUM</command> and
+autovacuum cannot reclaim tuples that became dead after that snapshot
+started, and <literal>REPEATABLE READ</literal> or
+<literal>SERIALIZABLE</literal> transactions will not see concurrent
+data changes committed by other sessions (or updates queried from
+<varname>pg_stats</varname>) until a new transaction starts.
 </para>
 </note>
 
