@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #3318, GT-596, GH-941, [raster] Fix ST_MapAlgebra mask radius
+   (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - GT-994, [raster] Resolve spatial reference lookups in install schema
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-992, [raster] Reject oversized raster neighborhood requests
