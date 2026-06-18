@@ -675,6 +675,7 @@ LANGUAGE 'plpgsql' VOLATILE;
 -- Availability: 3.6.0
 --
 -- Changed: 3.6.0 uses bigint for ids
+-- Changed: 3.8.0 accepts single TopoElement inputs
 -- Replaces createtopogeom(varchar, integer, integer, topoelementarray) deprecated in 3.6.0
 CREATE OR REPLACE FUNCTION topology.CreateTopoGeom(toponame varchar, tg_type integer, layer_id integer, tg_objs topology.TopoElementArray, tg_id bigint default 0)
   RETURNS topology.TopoGeometry
@@ -698,6 +699,15 @@ BEGIN
   -- Check for negative
   IF tg_id < 0 THEN
     RAISE EXCEPTION 'Invalid Topogeo ID % (must be > 0)', tg_id;
+  END IF;
+
+  IF pg_catalog.array_ndims(tg_objs) = 1 THEN
+    i = pg_catalog.array_lower(tg_objs, 1);
+    IF pg_catalog.array_length(tg_objs, 1) != 2 THEN
+      RAISE EXCEPTION 'Invalid TopoElementArray element: expected 2 values, got %',
+        pg_catalog.array_length(tg_objs, 1);
+    END IF;
+    tg_objs := ARRAY[ARRAY[tg_objs[i], tg_objs[i + 1]]]::topology.TopoElementArray;
   END IF;
 
   IF tg_type < 1 OR tg_type > 4 THEN
@@ -764,10 +774,13 @@ BEGIN
   END IF;
 
   -- Loop over outer dimension
-  i = array_lower(tg_objs, 1);
-  LOOP
+  i = pg_catalog.array_lower(tg_objs, 1);
+  WHILE i <= pg_catalog.array_upper(tg_objs, 1) LOOP
     obj_id = tg_objs[i][1];
     obj_type = tg_objs[i][2];
+    IF obj_id IS NULL OR obj_type IS NULL THEN
+      RAISE EXCEPTION 'Invalid TopoElementArray element: NULL values are not allowed';
+    END IF;
 
     -- Elements of type 0 represent emptiness, just skip them
     IF obj_type = 0 THEN
@@ -801,9 +814,6 @@ BEGIN
     END IF;
 
     i = i+1;
-    IF i > array_upper(tg_objs, 1) THEN
-      EXIT;
-    END IF;
   END LOOP;
 
   RETURN ret;
@@ -1325,6 +1335,20 @@ CREATE OR REPLACE FUNCTION topology.TopoElement(topo topology.TopoGeometry)
     IMMUTABLE PARALLEL SAFE
 AS  $$SELECT ARRAY[topo.id::bigint,topo.layer_id::bigint]::topology.topoelement;$$;
 --} TopoElement(TopoGeometry)
+
+--{
+-- TopoElementArray(TopoElement)
+--
+-- Construct a TopoElementArray from a single TopoElement.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.TopoElementArray(te topology.TopoElement)
+    RETURNS topology.TopoElementArray
+    LANGUAGE sql
+    COST 1
+    IMMUTABLE STRICT PARALLEL SAFE
+AS  $$SELECT ARRAY[te::bigint[]]::topology.TopoElementArray;$$;
+--} TopoElementArray(TopoElement)
 
 --{
 -- TopoGeometry(bigint[])

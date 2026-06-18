@@ -36,9 +36,9 @@ AS
 $$
 	SELECT CASE
 		WHEN $1 IS NULL THEN
-			topology.TopoElementArray('{' || $2::text || '}')
+			('{' || $2::text || '}')::topology.TopoElementArray
 		ELSE
-			topology.TopoElementArray($1::bigint[][]||$2::bigint[])
+			($1::bigint[][]||$2::bigint[])::topology.TopoElementArray
 		END;
 $$
 LANGUAGE 'sql' IMMUTABLE;

@@ -388,7 +388,8 @@ FROM generate_series(1, 4) As e CROSS JOIN generate_series(1, 3) As t;
                 <para>
 <xref linkend="topoelement"/>,
 <xref linkend="GetTopoGeomElementArray"/>,
-<xref linkend="TopoElementArray_Agg"/>
+<xref linkend="TopoElementArray_Agg"/>,
+<xref linkend="TopoElementArray_Constructor"/>
                 </para>
             </refsection>
 		</refentry>
@@ -4400,8 +4401,10 @@ are expanded to include merged faces (upon removing edges) or healed edges
                 <para>punctal layers are formed from set of nodes, lineal layers are formed from a set of edges, areal layers are formed from a set of faces,
 	and collections can be formed from a mixture of nodes, edges, and faces.</para>
                 <para>Omitting the array of components generates an empty TopoGeometry object.</para>
+                <para>A single <varname>TopoElement</varname> may be supplied where a one-element <varname>TopoElementArray</varname> is expected.</para>
                 <!-- use this format if new function -->
                 <para role="availability" conformance="1.1">Availability: 1.1</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for single <varname>TopoElement</varname> inputs.</para>
 			</refsection>
 
 
@@ -4706,6 +4709,41 @@ GROUP BY city;</programlisting>
 			<refsection>
 				<title>See Also</title>
         <para><xref linkend="TopoElementArray_Agg"/>, <xref linkend="topogeometry"/>, <xref linkend="topoelement"/></para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="TopoElementArray_Constructor">
+			<refnamediv>
+				<refname>TopoElementArray</refname>
+				<refpurpose>Creates a TopoElementArray from a single TopoElement.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>topoelementarray <function>TopoElementArray</function></funcdef>
+					<paramdef><type>topoelement </type> <parameter>te</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+				<para>Constructs a one-element <xref linkend="topoelementarray"/> from a single <xref linkend="topoelement"/>.</para>
+				<para>PostgreSQL resolves untyped string literals (such as <literal>'{101,2}'</literal>) and uncast <type>bigint[]</type> expressions (such as <literal>ARRAY[edge_id, 2]</literal>) passed to <function>topology.TopoElementArray(...)</function> using domain type-cast syntax unless cast to <type>::topology.TopoElement</type> (or supplied as a 2-D <type>::topology.TopoElementArray</type>). PostgreSQL also ignores <literal>CREATE CAST</literal> between domains, so use <function>topology.TopoElementArray(te)</function> rather than <literal>te::topology.topoelementarray</literal>.</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<para>Construct a TopoElementArray from a single TopoElement.</para>
+				<programlisting>SELECT topology.TopoElementArray(ARRAY[101::bigint, 2]::topology.topoelement) AS tea;</programlisting>
+<screen>{{101,2}}</screen>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="topoelement"/>, <xref linkend="topoelementarray"/>, <xref linkend="TopoElement"/>, <xref linkend="TopoElementArray_Agg"/>, <xref linkend="CreateTopoGeom"/></para>
 			</refsection>
 		</refentry>
 	</section>
