@@ -5342,6 +5342,25 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
       }
 #endif
 
+      /* Snapping may also move the last point; preserve its topology node. */
+      getPoint4d_p(e->geom->points, e->geom->points->npoints - 1, &p1);
+      getPoint4d_p(snapline->points, snapline->points->npoints - 1, &p2);
+      LWDEBUGF(1, "Edge last point is %g %g, snapline last point is %g %g",
+               p1.x, p1.y, p2.x, p2.y);
+      if (p1.x != p2.x || p1.y != p2.y)
+      {
+        LWDEBUG(1, "Snapping moved last point, re-adding it");
+        if (LW_SUCCESS != ptarray_insert_point(snapline->points, &p1,
+                                               snapline->points->npoints))
+        {
+          lwgeom_free(prj);
+          lwgeom_free(snapedge);
+          _lwt_release_edges(edges, num);
+          lwerror("Could not preserve snapped edge endpoint");
+          return -1;
+        }
+      }
+
       if ( -1 == lwt_ChangeEdgeGeom( topo, edge_id, snapline ) )
       {
         /* TODO: should have invoked lwerror already, leaking memory */
