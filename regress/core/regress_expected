@@ -272,3 +272,9 @@ NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
 316|t|LINESTRING(40 8.660254037844387,35 8.660254037844387)
 leakproof_compare_support|14
 leakproof_geometry_overlaps|t
+postgis_full_version_json|t|t|t|boolean|array|t|t
+postgis_full_version_json_proj_access|t|t
+postgis_full_version_json_proj_mismatch|t
+postgis_full_version_json_newer_raster_scripts|t|t
+postgis_full_version_deprecated_false_positive|t|t
+postgis_full_version_deprecated_positive|t|t
