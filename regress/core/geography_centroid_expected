@@ -4,6 +4,8 @@ geog_centroid_mpt_pole_north|90.000000
 geog_centroid_mpt_pole_south|-90.000000
 empty_member_point_1|POINT(1 2)|t
 empty_member_point_2|POINT(2 2.000304)|t
+geog_centroid_mpt_pole_north|90.000000
+geog_centroid_mpt_pole_south|-90.000000
 geog_centroid_mpt_idl_1|180.000000|0.000000
 geog_centroid_mpt_idl_2|179.500000|0.000000
 geog_centroid_mpt_idl_3|-179.500000|0.000000
