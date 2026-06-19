@@ -33,6 +33,16 @@
 #include "librtcore.h"
 #include "librtcore_internal.h"
 
+static int
+_rti_warp_progress(double complete, const char *message, void *arg)
+{
+	(void)complete;
+	(void)message;
+	(void)arg;
+	LW_ON_INTERRUPT(return FALSE);
+	return TRUE;
+}
+
 /******************************************************************************
  * rt_raster_gdal_warp()
  ******************************************************************************/
@@ -1078,6 +1088,9 @@ rt_raster_gdal_warp(rt_raster raster,
 	arg->wopts->hDstDS = arg->dst.ds;
 	arg->wopts->pfnTransformer = arg->transform.func;
 	arg->wopts->pTransformerArg = arg->transform.arg.transform;
+	/* Route long GDAL warp operations through the registered interrupt hook. */
+	arg->wopts->pfnProgress = _rti_warp_progress;
+	arg->wopts->pProgressArg = (void *)"GDALWarp";
 	arg->wopts->papszWarpOptions = (char **)CPLMalloc(sizeof(char *) * 3);
 	arg->wopts->papszWarpOptions[0] = (char *)CPLMalloc(sizeof(char) * (strlen("INIT_DEST=NO_DATA") + 1));
 	strcpy(arg->wopts->papszWarpOptions[0], "INIT_DEST=NO_DATA");

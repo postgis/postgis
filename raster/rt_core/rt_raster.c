@@ -918,6 +918,9 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 	GEOSGeometry *sgeom = NULL;
 	GEOSGeometry *ngeom = NULL;
 
+	/* GDAL progress callbacks do not cover this local extent calculation. */
+	LW_ON_INTERRUPT(return NULL);
+
 	if ((tolerance < 0.) || FLT_EQ(tolerance, 0.))
 	{
 		tolerance = 0.1;
@@ -1044,6 +1047,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 			*/
 			for (j = 0; j < 4; j++)
 			{
+				LW_ON_INTERRUPT(rt_raster_destroy(raster); return NULL);
 				switch (j)
 				{
 				/* upper-left */
