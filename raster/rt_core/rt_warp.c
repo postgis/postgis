@@ -1084,6 +1084,9 @@ rt_raster_gdal_warp(rt_raster raster,
 	arg->wopts->hDstDS = arg->dst.ds;
 	arg->wopts->pfnTransformer = arg->transform.func;
 	arg->wopts->pTransformerArg = arg->transform.arg.transform;
+	/* Route long GDAL warp operations through the registered interrupt hook. */
+	arg->wopts->pfnProgress = rt_util_gdal_progress_func;
+	arg->wopts->pProgressArg = (void *)"GDALWarp";
 	arg->wopts->papszWarpOptions = (char **)CPLMalloc(sizeof(char *) * 3);
 	arg->wopts->papszWarpOptions[0] = (char *)CPLMalloc(sizeof(char) * (strlen("INIT_DEST=NO_DATA") + 1));
 	strcpy(arg->wopts->papszWarpOptions[0], "INIT_DEST=NO_DATA");

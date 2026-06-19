@@ -1023,6 +1023,9 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 	GEOSGeometry *sgeom = NULL;
 	GEOSGeometry *ngeom = NULL;
 
+	/* GDAL callbacks do not cover the local extent loops below. */
+	LW_ON_INTERRUPT(return NULL);
+
 	if ((tolerance < 0.) || FLT_EQ(tolerance, 0.))
 	{
 		tolerance = 0.1;
@@ -1114,6 +1117,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 	/* shift along axis */
 	for (i = 0; i < 2; i++)
 	{
+		LW_ON_INTERRUPT(rt_raster_destroy(raster); return NULL);
 		covers = 0;
 		run = 0;
 
@@ -1121,6 +1125,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 
 		do
 		{
+			LW_ON_INTERRUPT(rt_raster_destroy(raster); return NULL);
 
 			/* prevent possible infinite loop */
 			if (run > max_run)
@@ -1137,6 +1142,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 			*/
 			for (j = 0; j < 4; j++)
 			{
+				LW_ON_INTERRUPT(rt_raster_destroy(raster); return NULL);
 				switch (j)
 				{
 				/* upper-left */
@@ -1285,6 +1291,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 
 	do
 	{
+		LW_ON_INTERRUPT(GEOSGeom_destroy(ngeom); rt_raster_destroy(raster); return NULL);
 		covers = 0;
 
 		/* construct sgeom from raster */
@@ -2502,6 +2509,8 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	/* copy bands */
 	for (i = 1; i <= numBands; i++)
 	{
+		/* Poll while copying outside GDAL progress callbacks. */
+		LW_ON_INTERRUPT(rt_raster_destroy(rast); return NULL);
 		RASTER_DEBUGF(3, "Processing band %d of %d", i, numBands);
 		gdband = NULL;
 		gdband = GDALGetRasterBand(ds, i);
@@ -2585,6 +2594,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		{
 			for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
 			{
+				LW_ON_INTERRUPT(rtdealloc(values); rt_raster_destroy(rast); return NULL);
 				x = iXBlock * nXBlockSize;
 				y = iYBlock * nYBlockSize;
 				RASTER_DEBUGF(4, "(iXBlock, iYBlock) = (%d, %d)", iXBlock, iYBlock);
