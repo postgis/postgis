@@ -50,6 +50,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/createtopogeom.sql \
 	$(top_srcdir)/topology/test/regress/createtopology.sql \
 	$(top_srcdir)/topology/test/regress/droptopogeometrycolumn.sql \
+	$(top_srcdir)/topology/test/regress/droporphanedtopogeometries.sql \
 	$(top_srcdir)/topology/test/regress/droptopology.sql \
 	$(top_srcdir)/topology/test/regress/findlayer.sql \
 	$(top_srcdir)/topology/test/regress/findtopology.sql \

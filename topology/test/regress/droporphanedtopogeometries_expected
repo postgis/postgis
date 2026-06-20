@@ -1,0 +1,32 @@
+null-input|t
+WARNING:  missing-topo: Could not find topology "no_such_topology"
+initial-topogeoms|25
+after-delete-summary|t
+drop-orphans|1
+drop-orphans-idempotent|0
+after-drop-summary|f
+after-drop-topogeoms|24
+drop-multi-element|1
+drop-update-null|1
+hier-child-protected|0
+hier-child-remains|1
+hier-missing-parent-protects|0
+hier-both-dropped|2
+skip-missing-table|0
+skip-missing-column|0
+skip-view-layer|0
+skip-unregistered-layer|0
+unregistered-remains|1
+shadow-protected|1
+WARNING:  repeatable-read: DropOrphanedTopoGeometries requires READ COMMITTED transaction isolation
+WARNING:  rls-rejected: Cannot drop orphaned TopoGeometries while row-level security is active on features.traffic_signs
+WARNING:  rls-relation-rejected: Cannot drop orphaned TopoGeometries while row-level security is active on city_data.relation
+WARNING:  nonowner-select-layer: 0
+shadow-op-protected|1
+empty-search-path|0
+quoted-empty-relation|0
+quoted-drop|1
+Topology 'My "Topo"' dropped
+Topology 'city_data' dropped
+empty-topo|0
+Topology 'empty_topo' dropped
