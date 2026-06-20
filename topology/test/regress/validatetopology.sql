@@ -224,6 +224,83 @@ DELETE FROM t5548.edge;
 DELETE FROM t5548.node;
 SELECT '#5548.1', * FROM topology.ValidateTopology('t5548',
   ST_MakeEnvelope(2,2,4,4));
+SELECT '#1224.1arg', * FROM topology.ST_ValidateTopoGeo('t5548');
+SELECT '#1224', * FROM topology.ST_ValidateTopoGeo('t5548',
+  ST_MakeEnvelope(2,2,4,4));
+SELECT '#1224.null_bbox', * FROM topology.ST_ValidateTopoGeo('t5548',
+  NULL::geometry);
+SELECT '#1224.disjoint', (array_agg(v))[1] FROM topology.ST_ValidateTopoGeo('t5548',
+  ST_MakeEnvelope(20,20,40,40)) v;
+ROLLBACK;
+
+-- See https://trac.osgeo.org/postgis/ticket/1224
+BEGIN;
+-- Resolve the geometry type because the harness schema variable includes a trailing dot.
+SELECT n.nspname AS postgis_schema
+FROM pg_catalog.pg_type t
+JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry') \gset
+SET LOCAL search_path TO :"postgis_schema";
+SELECT NULL FROM topology.CreateTopology('t1224_empty');
+SELECT '#1224.empty_topo', pg_catalog.count(*)
+FROM topology.ST_ValidateTopoGeo('t1224_empty');
+SELECT NULL FROM topology.CreateTopology('t1224_valid');
+SELECT NULL FROM topology.TopoGeo_addPolygon('t1224_valid',
+  'POLYGON((0 0, 5 10, 10 0, 0 0))');
+SELECT NULL FROM topology.TopoGeo_addPoint('t1224_valid', 'POINT(5 3)');
+SELECT NULL FROM topology.CreateTopology('t1224');
+SELECT NULL FROM topology.TopoGeo_addPolygon('t1224',
+  'POLYGON((0 0, 5 10, 10 0, 0 0))');
+DELETE FROM t1224.edge;
+DELETE FROM t1224.node;
+SELECT '#1224.postgis_sp', * FROM topology.ST_ValidateTopoGeo('t1224');
+PREPARE p1224_1 (varchar) AS
+  SELECT '#1224.prep1', * FROM topology.ST_ValidateTopoGeo($1);
+EXECUTE p1224_1('t1224');
+PREPARE p1224_2 (varchar, geometry) AS
+  SELECT '#1224.prep2', * FROM topology.ST_ValidateTopoGeo($1, $2);
+EXECUTE p1224_2('t1224', ST_MakeEnvelope(2,2,4,4));
+EXECUTE p1224_2('t1224', NULL);
+DEALLOCATE p1224_1;
+DEALLOCATE p1224_2;
+
+SELECT pg_catalog.set_config('search_path', '', true) AS empty_sp \gset
+SELECT '#1224.sp_empty.valid', pg_catalog.count(*)
+FROM topology.ST_ValidateTopoGeo('t1224_valid');
+SELECT '#1224.sp_empty.1arg', * FROM topology.ST_ValidateTopoGeo('t1224');
+SELECT '#1224.sp_empty.bbox', * FROM topology.ST_ValidateTopoGeo(
+  't1224', :schema ST_MakeEnvelope(2,2,4,4));
+SELECT '#1224.sp_empty.disjoint', (pg_catalog.array_agg(v))[1]
+FROM topology.ST_ValidateTopoGeo(
+  't1224', :schema ST_MakeEnvelope(20,20,40,40)) v;
+SELECT '#1224.sp_empty.after_ok', pg_catalog.current_setting('search_path') = '';
+
+DO $$
+DECLARE
+  msg text;
+BEGIN
+  BEGIN
+    PERFORM topology.ST_ValidateTopoGeo(NULL);
+    RAISE EXCEPTION 'NULL toponame unexpectedly accepted';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS msg = MESSAGE_TEXT;
+    IF msg <> 'Topology schema <NULL> does not exist' THEN
+      RAISE;
+    END IF;
+  END;
+
+  BEGIN
+    PERFORM topology.ST_ValidateTopoGeo('missing_topo_1224');
+    RAISE EXCEPTION 'missing topology unexpectedly accepted under empty search_path';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS msg = MESSAGE_TEXT;
+    IF msg <> 'Topology schema missing_topo_1224 does not exist' THEN
+      RAISE;
+    END IF;
+  END;
+END
+$$;
+SELECT '#1224.sp_empty.after_err', pg_catalog.current_setting('search_path') = '';
 ROLLBACK;
 
 -- See https://trac.osgeo.org/postgis/ticket/5766

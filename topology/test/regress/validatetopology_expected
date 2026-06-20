@@ -40,6 +40,21 @@
 #5403.0|1
 #5548.0|1
 #5548.1|face without edges|1|
+#1224.1arg|face without edges|1|
+#1224|face without edges|1|
+#1224.null_bbox|face without edges|1|
+#1224.disjoint|
+#1224.empty_topo|0
+#1224.postgis_sp|face without edges|1|
+#1224.prep1|face without edges|1|
+#1224.prep2|face without edges|1|
+#1224.prep2|face without edges|1|
+#1224.sp_empty.valid|0
+#1224.sp_empty.1arg|face without edges|1|
+#1224.sp_empty.bbox|face without edges|1|
+#1224.sp_empty.disjoint|
+#1224.sp_empty.after_ok|t
+#1224.sp_empty.after_err|t
 #5766.1|no bbox|("face has wrong mbr",0,)
 #5766.1|overlapping bbox|("face has wrong mbr",0,)
 #5766.1|disjoint bbox|

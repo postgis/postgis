@@ -1073,3 +1073,40 @@ $$
 LANGUAGE 'plpgsql' VOLATILE;
 --} ValidateTopology(toponame, bbox)
 
+--{
+--  ST_ValidateTopoGeo(toponame, [bbox])
+--
+--  SQL/MM-named wrapper delegating to ValidateTopology.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_ValidateTopoGeo(toponame varchar, bbox geometry DEFAULT NULL)
+  RETURNS setof topology.ValidateTopology_ReturnType
+AS
+$$
+DECLARE
+  postgis_schema name;
+BEGIN
+  -- Anchor on the declared geometry parameter type so a decoy schema cannot
+  -- hijack search_path when ValidateTopology resolves PostGIS functions and
+  -- operators.
+  SELECT n.nspname
+  FROM pg_catalog.pg_type t
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE t.oid = pg_catalog.pg_typeof(bbox)
+  INTO postgis_schema;
+
+  IF postgis_schema IS NULL THEN
+    RAISE EXCEPTION 'Could not determine the schema PostGIS is installed in';
+  END IF;
+
+  PERFORM pg_catalog.set_config(
+    'search_path',
+    pg_catalog.format('pg_catalog, %I, pg_temp', postgis_schema),
+    true
+  );
+
+  RETURN QUERY SELECT * FROM topology.ValidateTopology(toponame, bbox);
+END
+$$
+LANGUAGE 'plpgsql' VOLATILE SET search_path = '';
+--} ST_ValidateTopoGeo(toponame, bbox)

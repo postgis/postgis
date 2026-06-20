@@ -180,7 +180,7 @@
 --    Also updates the Relation table
 --
 --   ST_ValidateTopoGeo
---    Unimplemented (probably a wrapper around ValidateTopology)
+--    Implemented as a wrapper around ValidateTopology
 --
 --
 
