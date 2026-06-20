@@ -145,6 +145,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #5681, GT-374, [topology] Document transaction and vacuum management during
           topology loading (Darafei Praliaskouski)
+ - GT-378, #917, [topology] Allow Polygonize to be limited by a rectangular
+          extent (Darafei Praliaskouski)
  - #3472, GT-706, ST_AsX3D can emit collection members without Shape wrappers
           (requested by Tom van Tilburg; implemented by Darafei Praliaskouski)
  - #1195, GT-435, [topology] Allow CopyTopology to skip layers
