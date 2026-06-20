@@ -132,6 +132,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #5093, GT-389, [topology] Preserve collapsed and empty TopoGeometry
+          simplification results instead of returning NULL and fix mixed
+          collection ST_Simplify (Darafei Praliaskouski)
  - #5722, GT-1267, [topology] TopoGeo_AddLineString no longer corrupts edge
           links when its line crosses nearly coincident edges at one point
           (Darafei Praliaskouski)

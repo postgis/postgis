@@ -30,7 +30,7 @@ DECLARE
 BEGIN
 
   -- Get topology information
-  SELECT id, name FROM topology.topology
+  SELECT id, name, srid, hasz FROM topology.topology
     INTO topology_info
     WHERE id = tg.topology_id;
   IF NOT FOUND THEN
@@ -61,54 +61,81 @@ BEGIN
       RAISE EXCEPTION 'Invalid layer % in topology % (unexistent child layer %)', tg.layer_id, tg.topology_id, layer_info.child_id;
     END IF;
 
-    sql := 'SELECT st_multi(st_union(topology.ST_Simplify('
-      || quote_ident(child_layer_info.feature_column)
-      || ',' || tolerance || '))) as geom FROM '
-      || quote_ident(child_layer_info.schema_name) || '.'
-      || quote_ident(child_layer_info.table_name)
-      || ', ' || quote_ident(topology_info.name) || '.relation pr'
-      || ' WHERE '
-      || ' pr.topogeo_id = ' || tg.id
-      || ' AND '
-      || ' pr.layer_id = ' || tg.layer_id
-      || ' AND '
-      || ' ('||quote_ident(child_layer_info.feature_column)
-      || ').id = pr.element_id '
-      || ' AND '
-      || '('||quote_ident(child_layer_info.feature_column)
-      || ').layer_id = pr.element_type ';
+    sql := pg_catalog.format(
+      'WITH parts AS ( '
+      'SELECT (ST_Dump(topology.ST_Simplify(%1$I, $1))).geom AS g '
+      'FROM %2$I.%3$I, %4$I.relation pr '
+      'WHERE pr.topogeo_id = $2 '
+      'AND pr.layer_id = $3 '
+      'AND (%1$I).id = pr.element_id '
+      'AND (%1$I).layer_id = pr.element_type ), '
+      'merged AS ( '
+      'SELECT (ST_Dump(ST_Union(g))).geom AS g '
+      'FROM parts '
+      'WHERE NOT ST_IsEmpty(g) '
+      'AND (ST_GeometryType(g) <> ''ST_LineString'' OR ST_Length(g) > 0) '
+      'UNION ALL '
+      'SELECT g FROM parts '
+      'WHERE ST_GeometryType(g) = ''ST_LineString'' AND ST_Length(g) = 0 ) '
+      'SELECT ST_Multi(ST_Collect(g)) FROM merged '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
+      child_layer_info.feature_column,
+      child_layer_info.schema_name,
+      child_layer_info.table_name,
+      topology_info.name
+    );
     RAISE DEBUG '%', sql;
-    EXECUTE sql INTO geom;
+    EXECUTE sql USING tolerance, tg.id, tg.layer_id INTO geom;
 
   ELSIF tg.type = 3 THEN -- [multi]polygon -- }{
 
-    -- TODO: use ST_GetFaceEdges
     -- TODO: is st_unaryunion needed?
-    sql := 'SELECT st_multi(st_unaryunion(ST_BuildArea(ST_Node(ST_Collect(ST_Simplify(geom, '
-      || tolerance || ')))))) as geom FROM '
-      || quote_ident(topology_info.name)
-      || '.edge_data e, '
-      || quote_ident(topology_info.name)
-      || '.relation r WHERE ( e.left_face = r.element_id'
-      || ' OR e.right_face = r.element_id )'
-      || ' AND r.topogeo_id = ' || tg.id
-      || ' AND r.layer_id = ' || tg.layer_id
-      || ' AND element_type = 3 ';
+    sql := pg_catalog.format(
+      'WITH faces AS ( '
+      'SELECT DISTINCT r.element_id AS face_id '
+      'FROM %1$I.relation r '
+      'WHERE r.topogeo_id = $2 '
+      'AND r.layer_id = $3 '
+      'AND r.element_type = 3 ), '
+      'boundary_edges AS ( '
+      'SELECT e.geom '
+      'FROM %1$I.edge_data e '
+      'JOIN faces f ON e.left_face = f.face_id '
+      'WHERE NOT EXISTS (SELECT 1 FROM faces fr WHERE fr.face_id = e.right_face) '
+      'UNION ALL '
+      'SELECT e.geom '
+      'FROM %1$I.edge_data e '
+      'JOIN faces f ON e.right_face = f.face_id '
+      'WHERE NOT EXISTS (SELECT 1 FROM faces fl WHERE fl.face_id = e.left_face) ) '
+      'SELECT st_multi(st_unaryunion(ST_BuildArea(ST_Node(ST_Collect(ST_Simplify(geom, $1)))))) as geom '
+      'FROM boundary_edges',
+      topology_info.name
+    );
     RAISE DEBUG '%', sql;
-    EXECUTE sql INTO geom;
+    EXECUTE sql USING tolerance, tg.id, tg.layer_id INTO geom;
 
   ELSIF tg.type = 2 THEN -- [multi]line -- }{
 
-    sql :=
-      'SELECT st_multi(ST_LineMerge(ST_Node(ST_Collect(ST_Simplify(e.geom,'
-      || tolerance || '))))) as g FROM '
-      || quote_ident(topology_info.name) || '.edge e, '
-      || quote_ident(topology_info.name) || '.relation r '
-      || ' WHERE r.topogeo_id = ' || tg.id
-      || ' AND r.layer_id = ' || tg.layer_id
-      || ' AND r.element_type = 2 '
-      || ' AND abs(r.element_id) = e.edge_id';
-    EXECUTE sql INTO geom;
+    sql := pg_catalog.format(
+      'WITH edges AS ( '
+      'SELECT ST_Simplify(e.geom, $1, true) AS g '
+      'FROM %1$I.edge e, %1$I.relation r '
+      'WHERE r.topogeo_id = $2 '
+      'AND r.layer_id = $3 '
+      'AND r.element_type = 2 '
+      'AND abs(r.element_id) = e.edge_id ), '
+      'merged AS ( '
+      'SELECT (ST_Dump(ST_LineMerge(ST_Node(ST_Collect(g))))).geom AS g '
+      'FROM edges '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g) AND ST_Length(g) > 0 '
+      'UNION ALL '
+      'SELECT g FROM edges '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g) AND ST_Length(g) = 0 ) '
+      'SELECT ST_Multi(ST_Collect(g)) FROM merged '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
+      topology_info.name
+    );
+    EXECUTE sql USING tolerance, tg.id, tg.layer_id INTO geom;
 
   ELSIF tg.type = 1 THEN -- [multi]point -- }{
 
@@ -117,37 +144,54 @@ BEGIN
 
   ELSIF tg.type = 4 THEN -- mixed collection -- }{
 
-   sql := 'WITH areas AS ( '
-      || 'SELECT st_multi(st_union(ST_BuildArea(ST_Node(ST_Collect(ST_Simplify(geom, '
-      || tolerance || ')))) as geom FROM '
-      || quote_ident(topology_info.name)
-      || '.edge_data e, '
-      || quote_ident(topology_info.name)
-      || '.relation r WHERE ( e.left_face = r.element_id'
-      || ' OR e.right_face = r.element_id )'
-      || ' AND r.topogeo_id = ' || tg.id
-      || ' AND r.layer_id = ' || tg.layer_id
-      || ' AND element_type = 3 ), '
-      || 'lines AS ( '
-      || 'SELECT st_multi(ST_LineMerge(ST_Collect(ST_Simplify(e.geom,'
-      || tolerance || ')))) as g FROM '
-      || quote_ident(topology_info.name) || '.edge e, '
-      || quote_ident(topology_info.name) || '.relation r '
-      || ' WHERE r.topogeo_id = ' || tg.id
-      || ' AND r.layer_id = ' || tg.layer_id
-      || ' AND r.element_type = 2 '
-      || ' AND abs(r.element_id) = e.edge_id ), '
-      || ' points as ( SELECT st_union(n.geom) as g FROM '
-      || quote_ident(topology_info.name) || '.node n, '
-      || quote_ident(topology_info.name) || '.relation r '
-      || ' WHERE r.topogeo_id = ' || tg.id
-      || ' AND r.layer_id = ' || tg.layer_id
-      || ' AND r.element_type = 1 '
-      || ' AND r.element_id = n.node_id ), '
-      || ' un as ( SELECT g FROM areas UNION ALL SELECT g FROM lines '
-      || '          UNION ALL SELECT g FROM points ) '
-      || 'SELECT ST_Multi(ST_Collect(g)) FROM un';
-    EXECUTE sql INTO geom;
+    sql := pg_catalog.format(
+      'WITH faces AS ( '
+      'SELECT DISTINCT r.element_id AS face_id '
+      'FROM %1$I.relation r '
+      'WHERE r.topogeo_id = $2 '
+      'AND r.layer_id = $3 '
+      'AND r.element_type = 3 ), '
+      'boundary_edges AS ( '
+      'SELECT e.geom '
+      'FROM %1$I.edge_data e '
+      'JOIN faces f ON e.left_face = f.face_id '
+      'WHERE NOT EXISTS (SELECT 1 FROM faces fr WHERE fr.face_id = e.right_face) '
+      'UNION ALL '
+      'SELECT e.geom '
+      'FROM %1$I.edge_data e '
+      'JOIN faces f ON e.right_face = f.face_id '
+      'WHERE NOT EXISTS (SELECT 1 FROM faces fl WHERE fl.face_id = e.left_face) ), '
+      'areas AS ( '
+      'SELECT (ST_Dump(ST_UnaryUnion(ST_BuildArea(ST_Node(ST_Collect(ST_Simplify(geom, $1))))))).geom as g '
+      'FROM boundary_edges ), '
+      'line_edges AS ( '
+      'SELECT ST_Simplify(e.geom, $1, true) AS g '
+      'FROM %1$I.edge e, %1$I.relation r '
+      'WHERE r.topogeo_id = $2 '
+      'AND r.layer_id = $3 '
+      'AND r.element_type = 2 '
+      'AND abs(r.element_id) = e.edge_id ), '
+      'lines AS ( '
+      'SELECT (ST_Dump(ST_LineMerge(ST_Node(ST_Collect(g))))).geom AS g '
+      'FROM line_edges '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g) AND ST_Length(g) > 0 '
+      'UNION ALL '
+      'SELECT g FROM line_edges '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g) AND ST_Length(g) = 0 ), '
+      'points AS ( '
+      'SELECT (ST_Dump(st_union(n.geom))).geom as g '
+      'FROM %1$I.node n, %1$I.relation r '
+      'WHERE r.topogeo_id = $2 '
+      'AND r.layer_id = $3 '
+      'AND r.element_type = 1 '
+      'AND r.element_id = n.node_id ), '
+      'un AS ( SELECT g FROM areas UNION ALL SELECT g FROM lines '
+      'UNION ALL SELECT g FROM points ) '
+      'SELECT ST_Multi(ST_Collect(g)) FROM un '
+      'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
+      topology_info.name
+    );
+    EXECUTE sql USING tolerance, tg.id, tg.layer_id INTO geom;
 
   ELSE -- }{
 
@@ -155,10 +199,19 @@ BEGIN
 
   END IF; -- }
 
+  IF geom IS NULL OR ST_IsEmpty(geom) THEN
+    geom := (CASE tg.type
+      WHEN 3 THEN 'MULTIPOLYGON'
+      WHEN 2 THEN 'MULTILINESTRING'
+      WHEN 1 THEN 'MULTIPOINT'
+      ELSE 'GEOMETRYCOLLECTION'
+    END || CASE WHEN topology_info.hasz THEN ' Z EMPTY' ELSE ' EMPTY' END)::geometry;
+    geom := ST_SetSRID(geom, topology_info.srid);
+  END IF;
+
   RETURN geom;
 
 END
 $$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
 -- }
-
