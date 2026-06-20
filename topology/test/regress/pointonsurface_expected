@@ -1,0 +1,10 @@
+area|ST_Point|4326|t|t
+hierarchical area|ST_Point|4326|t|t
+line|ST_Point|4326|t|
+point|ST_Point|4326|t|
+face primitive|t|t
+collection|ST_Point|4326|f|t
+empty|ST_Point|4326|t|f
+t
+restricted path|t|pg_temp
+Topology 'city_data' dropped
