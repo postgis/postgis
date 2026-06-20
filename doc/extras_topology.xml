@@ -5927,6 +5927,60 @@ WHERE a.gid = 1;</programlisting>
         </refsection>
       </refentry>
 
+      <refentry xml:id="TG_Overlaps">
+        <refnamediv>
+          <refname>&amp;&amp;</refname>
+          <refname>Overlaps</refname>
+
+          <refpurpose>Returns true if the 2D bounding boxes of two topogeometries overlap.</refpurpose>
+        </refnamediv>
+
+        <refsynopsisdiv>
+          <funcsynopsis>
+            <funcprototype>
+              <funcdef>boolean <function>Overlaps</function></funcdef>
+              <paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef>
+              <paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+          </funcsynopsis>
+        </refsynopsisdiv>
+
+        <refsection>
+          <title>Description</title>
+
+          <para>
+Returns true if the 2D bounding boxes of two topogeometries overlap.
+          </para>
+
+          <para>
+The <code>&amp;&amp;</code> operator calls this function. Bounds are computed from topology primitives without first converting the complete topogeometries to geometry. For areal faces, stored <code>face.mbr</code> boxes are used when non-null, falling back to the extent of bounding <code>edge_data</code> geometries when <code>face.mbr</code> is <code>NULL</code>. The operator is not index-assisted for TopoGeometry inputs.
+          </para>
+
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 </para>
+        </refsection>
+
+        <refsection>
+          <title>Examples</title>
+
+          <para>The following example uses the <varname>nei_topo</varname> table created in the <xref linkend="toTopoGeom"/> examples.</para>
+          <programlisting language="sql" role="requires-external-state">SELECT topology.Overlaps(a.topo, b.topo),
+       a.topo OPERATOR(topology.&amp;&amp;) b.topo
+FROM nei_topo AS a
+JOIN nei_topo AS b ON b.gid = a.gid
+WHERE a.gid = 1;</programlisting>
+          <screen> overlaps | ?column?
+----------+----------
+ t        | t</screen>
+        </refsection>
+
+        <!-- Optionally add a "See Also" section -->
+        <refsection>
+          <title>See Also</title>
+
+          <para><xref linkend="TG_Intersects"/>, Geometry <xref linkend="geometry_overlaps"/></para>
+        </refsection>
+      </refentry>
+
       <refentry xml:id="TG_Intersects">
         <refnamediv>
           <refname>Intersects</refname>

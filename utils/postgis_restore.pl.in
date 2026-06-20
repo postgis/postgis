@@ -831,6 +831,7 @@ OPERATOR public spgist_geography_ops_nd
 OPERATOR public spgist_geometry_ops_2d
 OPERATOR public spgist_geometry_ops_3d
 OPERATOR public spgist_geometry_ops_nd
+topology:OPERATOR&&(topogeometry,topogeometry)
 RULE geometry_columns geometry_columns_delete
 RULE geometry_columns geometry_columns_insert
 RULE geometry_columns geometry_columns_update

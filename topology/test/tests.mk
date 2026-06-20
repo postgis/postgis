@@ -119,6 +119,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeom_edit.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_union.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_extent.sql \
+	$(top_srcdir)/topology/test/regress/topogeometry_overlap.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_type.sql \
 	$(top_srcdir)/topology/test/regress/topojson.sql \
