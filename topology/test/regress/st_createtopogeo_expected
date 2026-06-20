@@ -8,6 +8,9 @@ T1|POINT(0 0)
 T1|1 nodes|0 edges|0 faces
 T2|SRID=4326;LINESTRING(0 0,8 -40)
 T2|2 nodes|1 edges|0 faces
+T2|edge_data|t|t
+T2|face|t|t
+T2|node|t|t
 T3|SRID=4326;POLYGON((0 0,8 -40,70 34,0 0))
 T3|1 nodes|1 edges|1 faces
 T4|SRID=4326;POLYGON((0 0,10 0,10 10,0 10,0 0),(5 5,8 9,4 2,5 5))
@@ -41,3 +44,10 @@ T16|GEOMETRYCOLLECTION(LINESTRING(0 0,10 0),LINESTRING(0 3,20 4),LINESTRING(10 0
 T16|4 nodes|3 edges|0 faces
 T17|MULTILINESTRING((832709.937 816560.25,832705.813 816470.25,832661.937 816561.875),(832705.812 816470.25,832709.937 816560.25),(832661.938 816561.875,832705.813 816470.25))
 T17|7 nodes|8 edges|2 faces
+T_empty|Topology t populated
+T_empty|edge_data|t|f
+T_empty|face|t|t
+T_empty|node|t|f
+T_quoted|edge_data|t|t
+T_quoted|face|t|t
+T_quoted|node|t|t

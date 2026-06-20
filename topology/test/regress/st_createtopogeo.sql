@@ -37,6 +37,27 @@ BEGIN
 END;
 $$ LANGUAGE 'plpgsql';
 
+CREATE function print_primitive_stats(lbl text, topo text DEFAULT 't')
+ RETURNS table(olbl text, relname name, reltuples_known boolean, stats_present boolean)
+AS $$
+BEGIN
+  RETURN QUERY
+    SELECT lbl::text, c.relname,
+      c.reltuples >= 0,
+      EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_stats s
+        WHERE s.schemaname = n.nspname
+          AND s.tablename = c.relname
+      )
+    FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = topo
+      AND c.relname IN ('edge_data', 'node', 'face')
+    ORDER BY c.relname;
+END;
+$$ LANGUAGE 'plpgsql';
+
 -- Invalid geometries
 select null from ( select topology.CreateTopology('t', 4326) > 0 ) as ct;
 select topology.st_createtopogeo('t', null); -- Invalid geometry
@@ -59,6 +80,7 @@ SELECT g, topology.st_createtopogeo('t', g) FROM ( SELECT
 'SRID=4326;LINESTRING(0 0, 8 -40)'
 ::geometry as g ) as i ) as j;
 select * from print_elements_count('T2');
+select * from print_primitive_stats('T2');
 select null from ( select topology.DropTopology('t') ) as dt;
 
 -- Single polygon with no holes
@@ -246,6 +268,25 @@ select * from print_elements_count('T17');
 select * from print_isolated_nodes('T17');
 select null from ( select topology.DropTopology('t') ) as dt;
 
+-- Empty collection still refreshes stats
+select null from ( select topology.CreateTopology('t', 4326) > 0 ) as ct;
+select 'T_empty', topology.st_createtopogeo('t', 'SRID=4326;GEOMETRYCOLLECTION EMPTY');
+select * from print_primitive_stats('T_empty');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Quoted topology name and subtransaction (EXCEPTION block) execution
+select null from ( select topology.CreateTopology('T "q"', 4326) > 0 ) as ct;
+DO $$
+BEGIN
+  PERFORM topology.st_createtopogeo('T "q"', 'SRID=4326;LINESTRING(0 0, 1 1)');
+EXCEPTION WHEN OTHERS THEN
+  RAISE EXCEPTION 'Unexpected error: %', SQLERRM;
+END;
+$$;
+select * from print_primitive_stats('T_quoted', 'T "q"');
+select null from ( select topology.DropTopology('T "q"') ) as dt;
+
 -- clean up
 DROP FUNCTION print_isolated_nodes(text);
 DROP FUNCTION print_elements_count(text);
+DROP FUNCTION print_primitive_stats(text, text);
