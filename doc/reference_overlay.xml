@@ -448,8 +448,14 @@ SELECT ST_Node('MULTILINESTRING ((2 5,2 1,7 1),(6 1,4 1,2 3,2 5))'::geometry) As
             <funcsynopsis>
               <funcprototype>
                 <funcdef>geometry <function>ST_Split</function></funcdef>
-                <paramdef><type>geometry</type> <parameter>input</parameter></paramdef>
-                <paramdef><type>geometry</type> <parameter>blade</parameter></paramdef>
+                <paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>
+                <paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>
+              </funcprototype>
+              <funcprototype>
+                <funcdef>geometry <function>ST_Split</function></funcdef>
+                <paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>
+                <paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>
+                <paramdef><type>float8</type> <parameter>tolerance</parameter></paramdef>
               </funcprototype>
             </funcsynopsis>
         </refsynopsisdiv>
@@ -457,6 +463,7 @@ SELECT ST_Node('MULTILINESTRING ((2 5,2 1,7 1),(6 1,4 1,2 3,2 5))'::geometry) As
         <refsection>
             <title>Description</title>
             <para>
+            The input is <varname>geom1</varname> and the blade is <varname>geom2</varname>.
             The function supports splitting a LineString by a (Multi)Point, (Multi)LineString or (Multi)Polygon boundary,
             or a (Multi)Polygon by a (Multi)LineString.
             When a (Multi)Polygon is used as the blade, its linear components
@@ -470,16 +477,28 @@ SELECT ST_Node('MULTILINESTRING ((2 5,2 1,7 1),(6 1,4 1,2 3,2 5))'::geometry) As
             (although due to numerical rounding this may not be exactly the case).
             </para>
 
+            <para>
+            A positive, finite <varname>tolerance</varname> allows a
+            <varname>Point</varname> or <varname>MultiPoint</varname> blade to
+            split a line at the closest location on the original line to each
+            blade point. The tolerance is an XY distance in the input spatial
+            reference system's units. Cut vertices take Z and M values from the
+            input line. A tolerance of zero uses the two-argument behavior.
+            For other supported input and blade types, the tolerance has no effect.
+            </para>
+
             <note><para>
-            If the the input and blade do not intersect due to numerical precision issues,
+            If the input and blade do not intersect due to numerical precision issues,
             the input may not be split as expected.
-            To avoid this situation it may be necessary
+            For point or multipoint blades on lines, pass a <varname>tolerance</varname>.
+            For linear or polygonal blades, it may be necessary
             to snap the input to the blade first, using <xref linkend="ST_Snap"/> with a small tolerance.
             </para></note>
 
             <para role="availability" conformance="2.0.0">Availability: 2.0.0 requires GEOS</para>
             <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0 support for splitting a line by a multiline, a multipoint or (multi)polygon boundary was introduced.</para>
             <para role="enhanced" conformance="2.5.0">Enhanced: 2.5.0 support for splitting a polygon by a multiline was introduced.</para>
+            <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the three-argument overload.</para>
 
         </refsection>
         <refsection>
@@ -502,20 +521,22 @@ SELECT
     LINESTRING(30 30,100 90)
 )</screen>
 
-        <para>Split a LineString by a Point, where the point does not lie exactly on the line.
-        Shows using <xref linkend="ST_Snap"/> to snap the line to the point to allow it to be split.
-        </para>
+        <para>Split a LineString with a nearby Point. The tolerance projects the point
+        onto the input line. The <xref linkend="ST_Snap"/> workaround moves the line
+        through the point.</para>
         <programlisting>
 WITH data AS (SELECT
-  'LINESTRING(0 0,100 100)'::geometry AS line,
-  'POINT(51 50)':: geometry AS point
+  'LINESTRING(0 0,100 0)'::geometry AS line,
+  'POINT(50 0.5)'::geometry AS point
 )
-SELECT ST_Split(ST_Snap(line, point, 1), point) AS snapped_split,
-       ST_Split(line, point) AS not_snapped_not_split
-       FROM data;</programlisting>
-<screen>-[ RECORD 1 ]---------
-snapped_split         | GEOMETRYCOLLECTION(LINESTRING(0 0,51 50), LINESTRING(51 50,100 100))
-not_snapped_not_split | GEOMETRYCOLLECTION(LINESTRING(0 0,100 100))</screen>
+SELECT ST_Split(line, point, 1) AS tolerance_split,
+       ST_Split(ST_Snap(line, point, 1), point) AS snapped_split,
+       ST_Split(line, point) AS exact_split
+FROM data;</programlisting>
+<screen role="psql-expanded">-[ RECORD 1 ]---+ -------------------------------------------------------------------
+tolerance_split | GEOMETRYCOLLECTION(LINESTRING(0 0,50 0),LINESTRING(50 0,100 0))
+snapped_split   | GEOMETRYCOLLECTION(LINESTRING(0 0,50 0.5),LINESTRING(50 0.5,100 0))
+exact_split     | GEOMETRYCOLLECTION(LINESTRING(0 0,100 0))</screen>
 
             <para>Split a polygon with two line blades and use
             <xref linkend="ST_Dump"/> to read the resulting pieces.</para>

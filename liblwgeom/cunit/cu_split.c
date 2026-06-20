@@ -352,6 +352,116 @@ test_lwgeom_split_multiline_m_dimensions(void)
 	lwgeom_free(geom);
 }
 
+static void
+test_lwgeom_split_tolerance(void)
+{
+	static const struct {
+		const char *geom_wkt;
+		const char *blade_wkt;
+		double tolerance;
+		const char *expected_wkt;
+	} cases[] = {
+	    {
+		"LINESTRING(0 0,2 0)",
+		"MULTIPOINT(0 0,1 0.0001)",
+		0.001,
+		"GEOMETRYCOLLECTION(LINESTRING(1 0,2 0),LINESTRING(0 0,1 0))",
+	    },
+	    {
+		"LINESTRING(0 0,2 0)",
+		"POINT(1 0.1)",
+		0.01,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,2 0))",
+	    },
+	    {
+		"LINESTRING ZM (0 0 0 1,10 0 10 11)",
+		"POINT ZM (5 0.1 99 99)",
+		0.2,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0 0 1,5 0 5 6),LINESTRING(5 0 5 6,10 0 10 11))",
+	    },
+	    {
+		"LINESTRING(0 0,2 0)",
+		"POINT EMPTY",
+		1.0,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,2 0))",
+	    },
+	    {
+		"LINESTRING(0 0,2 0)",
+		"POINT(1 1e160)",
+		1e155,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,2 0))",
+	    },
+	    {
+		"LINESTRING(0 1e200,0 0)",
+		"POINT(0.1 0)",
+		1.0,
+		"GEOMETRYCOLLECTION(LINESTRING(0 1e+200,0 0))",
+	    },
+	    {
+		"LINESTRING(16777216 0,16777217 3)",
+		"MULTIPOINT(16777216 1)",
+		0.5,
+		"GEOMETRYCOLLECTION(LINESTRING(16777216.3 0.9,16777217 3),LINESTRING(16777216 0,16777216.3 0.9))",
+	    },
+	    {
+		"LINESTRING(0 1e200,0 0)",
+		"POINT(0.1 1)",
+		1.0,
+		"GEOMETRYCOLLECTION(LINESTRING(0 1e+200,0 1),LINESTRING(0 1,0 0))",
+	    },
+	    {
+		"LINESTRING(0 0,1e160 0)",
+		"POINT(1e150 0)",
+		1.0,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,1e+150 0),LINESTRING(1e+150 0,1e+160 0))",
+	    },
+	    {
+		"LINESTRING(0 0,2 0)",
+		"POINT(1 1e160)",
+		1e161,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),LINESTRING(1 0,2 0))",
+	    },
+	    {
+		"LINESTRING(0 0,1e200 0)",
+		"POINT(10 100)",
+		0.0,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,1e+200 0))",
+	    },
+	    {
+		"LINESTRING(0 0,10 0,10 0)",
+		"POINT(10 0.05)",
+		0.1,
+		"GEOMETRYCOLLECTION(LINESTRING(0 0,10 0,10 0))",
+	    },
+	    {
+		"LINESTRING(-1.7e308 -1.7e308,1.7e308 1.7e308)",
+		"POINT(0.55e308 -0.25e308)",
+		0.6e308,
+		"GEOMETRYCOLLECTION(LINESTRING(-1.7e+308 -1.7e+308,1.5e+307 1.5e+307),LINESTRING(1.5e+307 1.5e+307,1.7e+308 1.7e+308))",
+	    },
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
+	{
+		LWGEOM *geom = lwgeom_from_wkt(cases[i].geom_wkt, LW_PARSER_CHECK_NONE);
+		LWGEOM *blade = lwgeom_from_wkt(cases[i].blade_wkt, LW_PARSER_CHECK_NONE);
+		LWGEOM *ret;
+		char *wkt;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(blade);
+		ret = lwgeom_split_with_tolerance(geom, blade, cases[i].tolerance);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ret);
+		wkt = lwgeom_to_ewkt(ret);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(wkt);
+		ASSERT_STRING_EQUAL(wkt, cases[i].expected_wkt);
+		lwfree(wkt);
+		lwgeom_free(ret);
+		lwgeom_free(geom);
+		lwgeom_free(blade);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -363,4 +473,5 @@ split_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwline_split_by_point_to);
 	PG_ADD_TEST(suite, test_lwgeom_split);
 	PG_ADD_TEST(suite, test_lwgeom_split_multiline_m_dimensions);
+	PG_ADD_TEST(suite, test_lwgeom_split_tolerance);
 }

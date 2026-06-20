@@ -569,6 +569,12 @@ int lwline_split_by_point_to_segment(const LWLINE *ln,
 				     uint32_t seg,
 				     POINT4D *projected_out);
 
+/**
+ * Split a geometry, projecting nearby point blades onto lineal inputs when
+ * tolerance is positive. Returns NULL after reporting an unsupported split.
+ */
+LWGEOM *lwgeom_split_with_tolerance(const LWGEOM *lwgeom_in, const LWGEOM *blade_in, double tolerance);
+
 /** Ensure the collection can hold at least up to ngeoms geometries */
 void lwcollection_reserve(LWCOLLECTION *col, uint32_t ngeoms);
 

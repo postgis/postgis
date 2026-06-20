@@ -13,6 +13,45 @@ select '2',ST_AsEWKT(ST_Normalize(ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRI
 
 -- Split line by point on the line exterior
 select '3',ST_AsEWKT(ST_Normalize(ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 1)')));
+select '3.tol', ST_AsEWKT(ST_Normalize(ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 0.1)', 0.2)));
+select '3.tol0', ST_AsEWKT(ST_Normalize(ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 0.1)', 0.0)));
+select '3.tol_mpoint', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING(0 0, 2 0)', 'MULTIPOINT(0 0, 1 0.0001)', 0.001)));
+select '3.tol_outside', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING(0 0, 2 0)', 'POINT(1 0.1)', 0.01)));
+select '3.tol_z', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING Z (0 0 0, 10 0 10)', 'POINT Z (5 0.1 99)', 0.2)));
+select '3.tol_negative', ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 0.1)', -0.1);
+select '3.tol_nan', ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 0.1)', 'NaN'::float8);
+select '3.tol_inf', ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;POINT(5 0.1)', 'Infinity'::float8);
+select '3.tol_boundary', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING(0 0, 10 0)', 'POINT(-0.05 0)', 0.1)));
+select '3.tol_vertex', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING(0 0, 5 0, 10 0)', 'POINT(5 0.05)', 0.1)));
+select '3.tol_mline_zm', ST_AsEWKT(ST_Split('MULTILINESTRING ZM ((0 0 0 1, 10 0 10 11),(0 5 0 2, 10 5 10 12))', 'POINT(5 0.1)', 0.2));
+select '3.tol_coll', ST_AsEWKT(ST_Normalize(ST_Split('GEOMETRYCOLLECTION(LINESTRING(0 0, 10 0),LINESTRING(0 5, 10 5))', 'POINT(5 0.1)', 0.2)));
+select '3.tol_pt_empty', ST_AsEWKT(ST_Normalize(ST_Split('LINESTRING(0 0, 10 0)', 'POINT EMPTY', 1.0)));
+select '3.tol_slanted_mpoint', ST_AsEWKT(ST_Split('LINESTRING(16777216 0, 16777217 3)', 'MULTIPOINT(16777216 1)', 0.5));
+select '3.tol_huge_near_end', ST_AsEWKT(ST_Split('LINESTRING(0 1e200, 0 0)', 'POINT(0.1 1)', 1.0));
+select '3.tol_huge_interior', ST_AsEWKT(ST_Split('LINESTRING(0 0, 1e160 0)', 'POINT(1e150 0)', 1.0));
+select '3.tol_huge_tol', ST_AsEWKT(ST_Split('LINESTRING(0 0, 2 0)', 'POINT(1 1e160)', 1e161));
+select '3.tol_huge_zero', ST_AsEWKT(ST_Split('LINESTRING(0 0, 1e200 0)', 'POINT(10 100)', 0.0));
+select '3.tol_repeated_end', ST_AsEWKT(ST_Split('LINESTRING(0 0, 10 0, 10 0)', 'POINT(10 0.05)', 0.1));
+select '3.tol_dbl_max', ST_AsEWKT(ST_Split('LINESTRING(-1.7e308 -1.7e308, 1.7e308 1.7e308)', 'POINT(0.55e308 -0.25e308)', 0.6e308));
+
+-- Each multipoint member cuts at one nearest location on the original line.
+WITH input AS (
+  SELECT 'LINESTRING(0 0,10 0,10 1,0 1)'::geometry AS line
+)
+SELECT '3.tol_mpoint_nearest',
+       ST_NumGeometries(ST_Split(line, 'MULTIPOINT(5 0,2 0.25)', 1)),
+       ST_Split(line, 'MULTIPOINT(5 0,2 0.25)', 1) = ST_Split(line, 'MULTIPOINT(2 0.25,5 0)', 1)
+FROM input;
+-- Retain the perpendicular offset and clamp the projection to the segment.
+select '3.tol_tiny_offset', ST_NumGeometries(ST_Split('LINESTRING(0 0,2e200 0)', 'POINT(1e200 1e-200)', 1e-210));
+select '3.tol_far_end', ST_NumGeometries(ST_Split('LINESTRING(0 0,2 0)', 'POINT(3 1e200)', 1e200));
+
+-- #2192: interpolation can round the blade off the line.
+WITH input AS (
+  SELECT 'LINESTRING(604630.408 5792499.778,604623.849 5792500.886)'::geometry AS line
+)
+SELECT '2192', ST_NumGeometries(ST_Split(line, ST_LineInterpolatePoint(line, 0.5), 1e-8))
+FROM input;
 
 -- Split line by disjoint line
 select '4', ST_AsEWKT(ST_Normalize(ST_Split('SRID=10;LINESTRING(0 0, 10 0)', 'SRID=10;LINESTRING(20 0, 20 20)')));

@@ -168,6 +168,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
  - #2998, GT-381, [topology] Refresh primitive-table statistics after
           ST_CreateTopoGeo bulk population (Darafei Praliaskouski)
  - #5119, #5334, GT-406, [topology] Allow COPY and INSERT RETURNING on edge
