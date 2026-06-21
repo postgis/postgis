@@ -155,6 +155,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           and how to repair them separately
           (reported by Lars Aksel Opsahl / Norwegian Institute of
           Bioeconomy Research (NIBIO); fixed by Darafei Praliaskouski)
+ - #2103, GT-392, shp2pgsql can load Shapefiles directly into TopoGeometry
+          columns (Darafei Praliaskouski)
 
 * Bug Fixes *
 

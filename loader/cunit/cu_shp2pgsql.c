@@ -16,6 +16,7 @@
 #include <string.h>
 #include <locale.h>
 #include <ctype.h>
+#include <unistd.h>
 
 /* Test functions */
 static void test_ShpLoaderSimpleLineParts(void);
@@ -30,9 +31,29 @@ void test_ShpLoaderRejectsInvalidFIDColumn(void);
 void test_ShpLoaderOpenShapeRejectsZip(void);
 void test_FindPolygonsOnePointInnerRing(void);
 static void test_ShpLoaderDuplicateMappedFieldName(void);
+void test_ShpLoaderTopoGeometryDefaults(void);
+void test_ShpLoaderTopoGeometrySQLHeader(void);
+void test_ShpLoaderTopoGeometryIfNotExistsSQLHeader(void);
+void test_ShpLoaderTopoGeometrySQLDrop(void);
+void test_ShpLoaderTopoGeometrySQLAppend(void);
+void test_ShpLoaderTopoGeometrySQLAppendRow(void);
+void test_ShpLoaderTopoGeometryLineFeatureType(void);
+void test_ShpLoaderTopoGeometryMOnlyReject(void);
+void test_ShpLoaderTopoGeometryRejectsDBFOnlyFallback(void);
+void test_ShpLoaderTopoGeometrySQLFooter(void);
+void test_ShpLoaderTopoGeometryQuotedColumnAndEscaping(void);
+void test_ShpLoaderTopoGeometryDollarSignEscaping(void);
+void test_ShpLoaderTopoGeometryPrepareReprojectSimple(void);
+void test_ShpLoaderTopoGeometryEmptyColumnReject(void);
 
 SHPLOADERCONFIG *loader_config;
 SHPLOADERSTATE *loader_state;
+
+static void free_loader_config(SHPLOADERCONFIG *config);
+static char *loader_fixture_base_path(const char *name, const char *required_suffix);
+static char *loader_fixture_path(const char *name);
+static SHPLOADERCONFIG *make_topogeometry_config(void);
+static SHPLOADERSTATE *make_topogeometry_state(SHPLOADERCONFIG *config);
 
 /*
 ** Called from test harness to register the tests in this file.
@@ -67,7 +88,33 @@ register_shp2pgsql_suite(void)
 	     CU_add_test(pSuite, "test_ShpLoaderRejectsInvalidFIDColumn()", test_ShpLoaderRejectsInvalidFIDColumn)) ||
 	    (!CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing)) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderOpenShapeRejectsZip()", test_ShpLoaderOpenShapeRejectsZip) ||
-	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName))
+	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometryDefaults()", test_ShpLoaderTopoGeometryDefaults) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLHeader()", test_ShpLoaderTopoGeometrySQLHeader) ||
+	    !CU_add_test(pSuite,
+			 "test_ShpLoaderTopoGeometryIfNotExistsSQLHeader()",
+			 test_ShpLoaderTopoGeometryIfNotExistsSQLHeader) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLDrop()", test_ShpLoaderTopoGeometrySQLDrop) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLAppend()", test_ShpLoaderTopoGeometrySQLAppend) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLAppendRow()", test_ShpLoaderTopoGeometrySQLAppendRow) ||
+	    !CU_add_test(
+		pSuite, "test_ShpLoaderTopoGeometryLineFeatureType()", test_ShpLoaderTopoGeometryLineFeatureType) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometryMOnlyReject()", test_ShpLoaderTopoGeometryMOnlyReject) ||
+	    !CU_add_test(pSuite,
+			 "test_ShpLoaderTopoGeometryRejectsDBFOnlyFallback()",
+			 test_ShpLoaderTopoGeometryRejectsDBFOnlyFallback) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLFooter()", test_ShpLoaderTopoGeometrySQLFooter) ||
+	    !CU_add_test(pSuite,
+			 "test_ShpLoaderTopoGeometryQuotedColumnAndEscaping()",
+			 test_ShpLoaderTopoGeometryQuotedColumnAndEscaping) ||
+	    !CU_add_test(pSuite,
+			 "test_ShpLoaderTopoGeometryDollarSignEscaping()",
+			 test_ShpLoaderTopoGeometryDollarSignEscaping) ||
+	    !CU_add_test(pSuite,
+			 "test_ShpLoaderTopoGeometryPrepareReprojectSimple()",
+			 test_ShpLoaderTopoGeometryPrepareReprojectSimple) ||
+	    !CU_add_test(
+		pSuite, "test_ShpLoaderTopoGeometryEmptyColumnReject()", test_ShpLoaderTopoGeometryEmptyColumnReject))
 	{
 		CU_cleanup_registry();
 		return NULL;
@@ -157,6 +204,104 @@ int
 clean_shp2pgsql_suite(void)
 {
 	return 0;
+}
+
+static void
+free_loader_config(SHPLOADERCONFIG *config)
+{
+	if (!config)
+		return;
+
+	free(config->topology);
+	free(config->schema);
+	free(config->table);
+	free(config->geo_col);
+	free(config->shp_file);
+	free(config->encoding);
+	free(config);
+}
+
+static char *
+loader_fixture_base_path(const char *name, const char *required_suffix)
+{
+	static const char *prefixes[] = {"regress/loader/", "../../regress/loader/"};
+
+	for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++)
+	{
+		char *path;
+		char *required_path;
+		size_t suffix_len = strlen(required_suffix);
+		size_t len = strlen(prefixes[i]) + strlen(name);
+
+		path = malloc(len + 1);
+		required_path = malloc(len + suffix_len + 1);
+		if (!path || !required_path)
+		{
+			free(path);
+			free(required_path);
+			return NULL;
+		}
+
+		snprintf(path, len + 1, "%s%s", prefixes[i], name);
+		snprintf(required_path, len + suffix_len + 1, "%s%s", path, required_suffix);
+		if (access(required_path, R_OK) == 0)
+		{
+			free(required_path);
+			return path;
+		}
+		free(path);
+		free(required_path);
+	}
+
+	return NULL;
+}
+
+static char *
+loader_fixture_path(const char *name)
+{ return loader_fixture_base_path(name, ".shp"); }
+
+static SHPLOADERCONFIG *
+make_topogeometry_config(void)
+{
+	SHPLOADERCONFIG *config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
+	if (!config)
+		return NULL;
+
+	set_loader_config_defaults(config);
+	config->topology = strdup("city_topo");
+	config->schema = strdup("public");
+	config->table = strdup("blocks");
+	config->geo_col = strdup("topogeom");
+	if (!config->encoding || !config->topology || !config->schema || !config->table || !config->geo_col)
+	{
+		free_loader_config(config);
+		return NULL;
+	}
+
+	return config;
+}
+
+static SHPLOADERSTATE *
+make_topogeometry_state(SHPLOADERCONFIG *config)
+{
+	SHPLOADERSTATE *state;
+	if (!config)
+		return NULL;
+
+	state = ShpLoaderCreate(config);
+	if (!state)
+		return NULL;
+
+	state->pgtype = "POLYGON";
+	state->pgdims = 2;
+	state->col_names = strdup("\"topogeom\"");
+	if (!state->col_names)
+	{
+		ShpLoaderDestroy(state);
+		return NULL;
+	}
+
+	return state;
 }
 
 void
@@ -438,4 +583,445 @@ test_ShpLoaderDuplicateMappedFieldName(void)
 		ShpLoaderDestroy(state);
 		free(config.encoding);
 	}
+}
+
+void
+test_ShpLoaderTopoGeometryDefaults(void)
+{
+	SHPLOADERCONFIG *config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	set_loader_config_defaults(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->encoding);
+	config->topology = strdup("city_topo");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->topology);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_STRING_EQUAL(state->geo_col, TOPOGEOMETRY_DEFAULT);
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometrySQLHeader(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "CREATE TABLE \"public\".\"blocks\" (\"gid\" serial);"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "SELECT topology.AddTopoGeometryColumn('city_topo', '\"public\".\"blocks\"'::regclass, 'topogeom', NULL, 'POLYGON');"));
+	CU_ASSERT_PTR_NULL(strstr(header, "AddGeometryColumn"));
+	CU_ASSERT_PTR_NULL(strstr(header, "geometry(POLYGON"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryIfNotExistsSQLHeader(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.if_not_exists = 1;
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "CREATE TABLE IF NOT EXISTS \"public\".\"blocks\""));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "DO 'BEGIN\n  IF topology.FindLayer(''\"public\".\"blocks\"''::regclass, ''topogeom''::name) IS NULL THEN"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "PERFORM topology.AddTopoGeometryColumn(''city_topo'', ''\"public\".\"blocks\"''::regclass, ''topogeom'', NULL, ''POLYGON'');"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "PERFORM set_config(''shp2pgsql.topogeometry_layer_id'', '''', false);"));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(header, "PERFORM set_config(''shp2pgsql.topogeometry_layer_id'', lyr.layer_id::text, false);"));
+	CU_ASSERT_PTR_NULL(strstr(header, "pg_temp.shp2pgsql_topogeometry_layer_id"));
+	CU_ASSERT_PTR_NULL(strstr(header, "DO $$"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometrySQLDrop(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.mode = 'd';
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "DO 'DECLARE"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "target_table regclass := to_regclass(''\"public\".\"blocks\"'');"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "schema_name = target_schema AND table_name = target_name"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "PERFORM topology.DropTopoGeometryColumn(target_schema::varchar, target_name::varchar, lyr.feature_column);"));
+	CU_ASSERT_PTR_NULL(strstr(header, "AND feature_column = ''topogeom''"));
+	CU_ASSERT_PTR_NULL(strstr(header, "DO $$"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "DROP TABLE IF EXISTS \"public\".\"blocks\";"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometrySQLAppend(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.mode = 'a';
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "toponame name := ''city_topo'';"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "tab regclass := ''\"public\".\"blocks\"''::regclass;"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "col name := ''topogeom'';"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "topoid := topology.GetTopologyID(toponame::varchar);"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "lyr := topology.FindLayer(tab, col);"));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(header, "RAISE EXCEPTION ''TopoGeometry column %.% is not registered in topology.layer''"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "IF lyr.topology_id != topoid THEN"));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(header, "PERFORM set_config(''shp2pgsql.topogeometry_layer_id'', lyr.layer_id::text, false);"));
+	CU_ASSERT_PTR_NULL(strstr(header, "pg_temp.shp2pgsql_topogeometry_layer_id"));
+	CU_ASSERT_PTR_NULL(strstr(header, "DO $$"));
+	CU_ASSERT_PTR_NULL(strstr(header, "CREATE TABLE"));
+	CU_ASSERT_PTR_NULL(strstr(header, "AddTopoGeometryColumn"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometrySQLAppendRow(void)
+{
+	char *record = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.mode = 'a';
+	config->shp_file = loader_fixture_path("ReprojectPts");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+	CU_ASSERT_EQUAL(ShpLoaderGenerateSQLRowStatement(state, 0, &record), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(record, "topology.toTopoGeom("));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(record, "'city_topo', current_setting('shp2pgsql.topogeometry_layer_id')::integer)"));
+	CU_ASSERT_PTR_NULL(strstr(record, "pg_temp.shp2pgsql_topogeometry_layer_id"));
+	CU_ASSERT_PTR_NULL(strstr(record, "layer_id(topology.FindLayer"));
+
+	free(record);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryLineFeatureType(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->shp_file = loader_fixture_path("Arc");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+	CU_ASSERT_STRING_EQUAL(state->pgtype, "MULTILINE");
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "SELECT topology.AddTopoGeometryColumn('city_topo', '\"public\".\"blocks\"'::regclass, 'topogeom', NULL, 'MULTILINE');"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryMOnlyReject(void)
+{
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->force_output = FORCE_OUTPUT_3DM;
+	config->shp_file = loader_fixture_path("PointM");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    state->message,
+	    "Topology loading does not support M dimension; use -t 2D or -t 3DZ to drop the measure dimension."));
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+
+	config = make_topogeometry_config();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->shp_file = loader_fixture_path("PointZ");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    state->message,
+	    "Topology loading does not support M dimension; use -t 2D or -t 3DZ to drop the measure dimension."));
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+
+	config = make_topogeometry_config();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->force_output = FORCE_OUTPUT_3DZ;
+	config->shp_file = loader_fixture_path("PointZ");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+	CU_ASSERT_EQUAL(state->has_z, 1);
+	CU_ASSERT_EQUAL(state->has_m, 0);
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryRejectsDBFOnlyFallback(void)
+{
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->shp_file = loader_fixture_base_path("CharNoWidth", ".dbf");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+	CU_ASSERT_PTR_NOT_NULL(strstr(state->message, "topology loading requires readable shape"));
+	CU_ASSERT_EQUAL(config->readshape, 1);
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometrySQLFooter(void)
+{
+	char *footer = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.create_index = LOADER_CREATE_ALWAYS;
+	config->actions.create_index_set = 1;
+	config->createindex = LOADER_CREATE_ALWAYS;
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL(ShpLoaderGetSQLFooter(state, &footer), SHPLOADEROK);
+	CU_ASSERT_PTR_NULL(strstr(footer, "USING GIST"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(footer, "ANALYZE \"public\".\"blocks\";"));
+
+	free(footer);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryDollarSignEscaping(void)
+{
+	char *header = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	free(config->topology);
+	free(config->schema);
+	free(config->table);
+	free(config->geo_col);
+	config->topology = strdup("city$$topo");
+	config->schema = strdup("s$$1");
+	config->table = strdup("t$$1");
+	config->geo_col = strdup("g$$1");
+	config->actions.mode = 'd';
+	config->actions.if_not_exists = 1;
+	CU_ASSERT_FATAL(config->topology && config->schema && config->table && config->geo_col);
+
+	state = make_topogeometry_state(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NULL(strstr(header, "DO $$"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "to_regclass(''\"s$$1\".\"t$$1\"'')"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "PERFORM topology.AddTopoGeometryColumn(''city$$topo'', ''\"s$$1\".\"t$$1\"''::regclass, ''g$$1'', NULL, ''POLYGON'');"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "toponame name := ''city$$topo'';"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "tab regclass := ''\"s$$1\".\"t$$1\"''::regclass;"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "col name := ''g$$1'';"));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(header, "PERFORM set_config(''shp2pgsql.topogeometry_layer_id'', lyr.layer_id::text, false);"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryQuotedColumnAndEscaping(void)
+{
+	char *header = NULL;
+	char *record = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	free(config->topology);
+	free(config->schema);
+	free(config->table);
+	free(config->geo_col);
+	config->topology = strdup("city'topo");
+	config->schema = strdup("o'reilly");
+	config->table = strdup("blk's");
+	config->geo_col = strdup("My\"Topo");
+	config->shp_file = loader_fixture_path("ReprojectPts");
+	CU_ASSERT_FATAL(config->topology && config->schema && config->table && config->geo_col && config->shp_file);
+
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "SELECT topology.AddTopoGeometryColumn('city''topo', '\"o''reilly\".\"blk''s\"'::regclass, 'My\"Topo', NULL, 'MULTIPOINT');"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "toponame name := ''city''''topo'';"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "tab regclass := ''\"o''''reilly\".\"blk''''s\"''::regclass;"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(header, "col name := ''My\"Topo'';"));
+
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGenerateSQLRowStatement(state, 0, &record), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(record, "INSERT INTO \"o'reilly\".\"blk's\" (\"My\"\"Topo\") VALUES ("));
+	CU_ASSERT_PTR_NOT_NULL(
+	    strstr(record, "'city''topo', current_setting('shp2pgsql.topogeometry_layer_id')::integer)"));
+
+	free(header);
+	free(record);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryPrepareReprojectSimple(void)
+{
+	char *header = NULL;
+	char *record = NULL;
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.mode = 'p';
+	config->shp_sr_id = 3857;
+	config->sr_id = 4326;
+	config->use_wkt = 1;
+	config->simple_geometries = 1;
+	config->shp_file = loader_fixture_path("Arc");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+	CU_ASSERT_STRING_EQUAL(state->pgtype, "LINE");
+
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    header,
+	    "SELECT topology.AddTopoGeometryColumn('city_topo', '\"public\".\"blocks\"'::regclass, 'topogeom', NULL, 'LINE');"));
+	CU_ASSERT_PTR_NULL(strstr(header, "shp2pgsql.topogeometry_layer_id"));
+
+	free(header);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+
+	config = make_topogeometry_config();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	config->actions.mode = 'c';
+	config->shp_sr_id = 3857;
+	config->sr_id = 4326;
+	config->use_wkt = 1;
+	config->shp_file = loader_fixture_path("ReprojectPts");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADEROK);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGenerateSQLRowStatement(state, 0, &record), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL(strstr(record, "topology.toTopoGeom(ST_Transform('SRID=3857;MULTIPOINT("));
+	CU_ASSERT_PTR_NOT_NULL(strstr(
+	    record, "::geometry, 4326), 'city_topo', current_setting('shp2pgsql.topogeometry_layer_id')::integer)"));
+
+	free(record);
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
+}
+
+void
+test_ShpLoaderTopoGeometryEmptyColumnReject(void)
+{
+	SHPLOADERCONFIG *config = make_topogeometry_config();
+	SHPLOADERSTATE *state;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config);
+	free(config->geo_col);
+	config->geo_col = strdup("");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->geo_col);
+	config->shp_file = loader_fixture_path("Arc");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(config->shp_file);
+
+	state = ShpLoaderCreate(config);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(state);
+	CU_ASSERT_EQUAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+	CU_ASSERT_PTR_NOT_NULL(strstr(state->message, "non-empty TopoGeometry column"));
+
+	ShpLoaderDestroy(state);
+	free_loader_config(config);
 }

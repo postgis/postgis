@@ -129,4 +129,10 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/validatetopology_large.sql \
 	$(top_srcdir)/topology/test/regress/verifylargeids.sql \
 	$(top_srcdir)/topology/test/regress/fix_topogeometry_columns.sql \
-	$(top_srcdir)/topology/test/regress/findvertexsegmentpairsbelowdistance.sql
+	$(top_srcdir)/topology/test/regress/findvertexsegmentpairsbelowdistance.sql \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_prepare \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_append \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_drop \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists \
+	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists_existing

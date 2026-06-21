@@ -969,6 +969,166 @@ append_qualified_table(stringbuffer_t *sb, const char *schema, const char *table
 }
 
 static void
+append_sql_literal(stringbuffer_t *sb, const char *str)
+{
+	const char *ptr = str;
+
+	stringbuffer_append(sb, "'");
+	while (*ptr)
+	{
+		if (*ptr == '\'')
+			stringbuffer_append(sb, "''");
+		else
+			stringbuffer_append_len(sb, ptr, 1);
+		ptr++;
+	}
+	stringbuffer_append(sb, "'");
+}
+
+static void
+append_quoted_identifier_component(stringbuffer_t *sb, const char *identifier)
+{
+	const char *ptr = identifier;
+	stringbuffer_append(sb, "\"");
+	while (*ptr)
+	{
+		if (*ptr == '"')
+			stringbuffer_append(sb, "\"\"");
+		else
+			stringbuffer_append_len(sb, ptr, 1);
+		ptr++;
+	}
+	stringbuffer_append(sb, "\"");
+}
+
+static void
+append_table_identifier_literal(stringbuffer_t *sb, SHPLOADERSTATE *state)
+{
+	stringbuffer_t *identifier = stringbuffer_create();
+	if (state->config->schema)
+	{
+		append_quoted_identifier_component(identifier, state->config->schema);
+		stringbuffer_append(identifier, ".");
+	}
+	append_quoted_identifier_component(identifier, state->config->table);
+	append_sql_literal(sb, stringbuffer_getstring(identifier));
+	stringbuffer_destroy(identifier);
+}
+
+static void
+append_table_regclass(stringbuffer_t *sb, SHPLOADERSTATE *state)
+{
+	append_table_identifier_literal(sb, state);
+	stringbuffer_aprintf(sb, "::regclass");
+}
+
+static void
+append_topology_layer_id(stringbuffer_t *sb)
+{ stringbuffer_append(sb, "current_setting('shp2pgsql.topogeometry_layer_id')::integer"); }
+
+static void
+append_do_block(stringbuffer_t *sb, stringbuffer_t *body)
+{
+	stringbuffer_append(sb, "DO ");
+	append_sql_literal(sb, stringbuffer_getstring(body));
+	stringbuffer_append(sb, ";\n");
+}
+
+static void
+append_add_topogeometry_column_call(stringbuffer_t *sb, SHPLOADERSTATE *state)
+{
+	stringbuffer_aprintf(sb, "topology.AddTopoGeometryColumn(");
+	append_sql_literal(sb, state->config->topology);
+	stringbuffer_aprintf(sb, ", ");
+	append_table_regclass(sb, state);
+	stringbuffer_aprintf(sb, ", ");
+	append_sql_literal(sb, state->geo_col);
+	stringbuffer_aprintf(sb, ", NULL, ");
+	append_sql_literal(sb, state->pgtype);
+	stringbuffer_aprintf(sb, ")");
+}
+
+static void
+append_validate_topology_layer(stringbuffer_t *sb, SHPLOADERSTATE *state)
+{
+	stringbuffer_t *do_body = stringbuffer_create();
+	if (!do_body)
+		return;
+
+	stringbuffer_aprintf(do_body,
+			     "DECLARE\n"
+			     "  toponame name := ");
+	append_sql_literal(do_body, state->config->topology);
+	stringbuffer_aprintf(do_body,
+			     ";\n"
+			     "  tab regclass := ");
+	append_table_regclass(do_body, state);
+	stringbuffer_aprintf(do_body,
+			     ";\n"
+			     "  col name := ");
+	append_sql_literal(do_body, state->geo_col);
+	stringbuffer_aprintf(do_body,
+			     ";\n"
+			     "  lyr topology.layer;\n"
+			     "  topoid integer;\n"
+			     "BEGIN\n"
+			     "  PERFORM set_config('shp2pgsql.topogeometry_layer_id', '', false);\n"
+			     "  topoid := topology.GetTopologyID(toponame::varchar);\n"
+			     "  lyr := topology.FindLayer(tab, col);\n"
+			     "  IF lyr IS NULL THEN\n"
+			     "    RAISE EXCEPTION ");
+	append_sql_literal(do_body, "TopoGeometry column %.% is not registered in topology.layer");
+	stringbuffer_aprintf(do_body,
+			     ", tab::text, col;\n"
+			     "  END IF;\n"
+			     "  IF lyr.topology_id != topoid THEN\n"
+			     "    RAISE EXCEPTION ");
+	append_sql_literal(do_body, "TopoGeometry column %.% belongs to topology id %, not topology \"%\"");
+	stringbuffer_aprintf(do_body,
+			     ", tab::text, col, lyr.topology_id, toponame;\n"
+			     "  END IF;\n"
+			     "  PERFORM set_config('shp2pgsql.topogeometry_layer_id', lyr.layer_id::text, false);\n"
+			     "END");
+	append_do_block(sb, do_body);
+	stringbuffer_destroy(do_body);
+}
+
+static void
+append_drop_topogeometry_column(stringbuffer_t *sb, SHPLOADERSTATE *state)
+{
+	stringbuffer_t *do_body = stringbuffer_create();
+	if (!do_body)
+		return;
+
+	stringbuffer_aprintf(do_body,
+			     "DECLARE\n"
+			     "  lyr record;\n"
+			     "  target_table regclass := to_regclass(");
+	append_table_identifier_literal(do_body, state);
+	stringbuffer_aprintf(do_body,
+			     ");\n"
+			     "  target_schema name;\n"
+			     "  target_name name;\n"
+			     "BEGIN\n"
+			     "  IF target_table IS NULL THEN\n"
+			     "    RETURN;\n"
+			     "  END IF;\n"
+			     "  SELECT n.nspname, c.relname INTO target_schema, target_name\n"
+			     "    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n"
+			     "    WHERE c.oid = target_table;\n"
+			     "  FOR lyr IN SELECT feature_column FROM topology.layer\n"
+			     "    WHERE schema_name = target_schema AND table_name = target_name"
+			     " LOOP\n"
+			     "    PERFORM topology.DropTopoGeometryColumn(");
+	stringbuffer_aprintf(do_body,
+			     "target_schema::varchar, target_name::varchar, lyr.feature_column);\n"
+			     "  END LOOP;\n"
+			     "END");
+	append_do_block(sb, do_body);
+	stringbuffer_destroy(do_body);
+}
+
+static void
 append_primary_key_ddl(const SHPLOADERSTATE *state, stringbuffer_t *sb)
 {
 	const char *fid_col = ShpLoaderFIDColumn(state);
@@ -1006,6 +1166,7 @@ set_loader_config_defaults(SHPLOADERCONFIG *config)
 	config->dump_format = 0;
 	config->simple_geometries = 0;
 	config->geography = 0;
+	config->topology = NULL;
 	config->quoteidentifiers = 0;
 	config->forceint4 = 0;
 	config->createindex = LOADER_CREATE_NONE;
@@ -1138,7 +1299,10 @@ ShpLoaderCreate(SHPLOADERCONFIG *config)
 
 	if (!state->geo_col)
 	{
-		state->geo_col = config->geography ? GEOGRAPHY_DEFAULT : GEOMETRY_DEFAULT;
+		if (config->topology)
+			state->geo_col = TOPOGEOMETRY_DEFAULT;
+		else
+			state->geo_col = config->geography ? GEOGRAPHY_DEFAULT : GEOMETRY_DEFAULT;
 	}
 
 	colmap_init(&state->column_map);
@@ -1160,6 +1324,14 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 	if (ShpLoaderValidateFIDColumn(state) != SHPLOADEROK)
 		return SHPLOADERERR;
 
+	if (state->config->topology && (!state->geo_col || state->geo_col[0] == '\0'))
+	{
+		snprintf(state->message,
+			 SHPLOADERMSGLEN,
+			 _("Topology loading requires a non-empty TopoGeometry column name."));
+		return SHPLOADERERR;
+	}
+
 	if (shp_loader_is_zip_archive(state->config->shp_file))
 	{
 		snprintf(state->message,
@@ -1176,6 +1348,16 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 
 		if (state->hSHPHandle == NULL)
 		{
+			if (state->config->topology)
+			{
+				snprintf(
+				    state->message,
+				    SHPLOADERMSGLEN,
+				    _("%s: topology loading requires readable shape (.shp) and index files (.shx)."),
+				    state->config->shp_file);
+				return SHPLOADERERR;
+			}
+
 			snprintf(
 			    state->message,
 			    SHPLOADERMSGLEN,
@@ -1399,6 +1581,37 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 			break;
 		}
 
+		if (state->config->topology)
+		{
+			if (state->has_m)
+			{
+				snprintf(
+				    state->message,
+				    SHPLOADERMSGLEN,
+				    _("Topology loading does not support M dimension; use -t 2D or -t 3DZ to drop the measure dimension."));
+				return SHPLOADERERR;
+			}
+
+			switch (geomtype)
+			{
+			case POINTTYPE:
+				state->pgtype = "POINT";
+				break;
+			case MULTIPOINTTYPE:
+				state->pgtype = "MULTIPOINT";
+				break;
+			case MULTILINETYPE:
+				state->pgtype = "MULTILINE";
+				break;
+			case MULTIPOLYGONTYPE:
+				state->pgtype = "MULTIPOLYGON";
+				break;
+			default:
+				state->pgtype = "GEOMETRY";
+				break;
+			}
+		}
+
 		/* If in simple geometry mode, alter names for CREATE TABLE by skipping MULTI */
 		if (state->config->simple_geometries)
 		{
@@ -1431,9 +1644,15 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 	state->precisions = malloc(state->num_fields * sizeof(int));
 	state->pgfieldtypes = calloc(state->num_fields, sizeof(char *));
 	/* Each quoted name's terminating byte also allows room for a comma. */
-	state->col_names =
-	    calloc(state->num_fields * sizeof(quoted) + (state->config->readshape ? strlen(state->geo_col) : 0) + 1,
-		   sizeof(char));
+	{
+		size_t geo_col_space = 0;
+		if (state->config->readshape)
+		{
+			geo_col_space =
+			    state->config->topology ? 2 * strlen(state->geo_col) + 2 : strlen(state->geo_col);
+		}
+		state->col_names = calloc(state->num_fields * sizeof(quoted) + geo_col_space + 1, sizeof(char));
+	}
 	int fields_allocated = !state->num_fields || (state->field_names && state->types && state->widths &&
 						      state->precisions && state->pgfieldtypes);
 	if (!state->col_names || !fields_allocated)
@@ -1621,7 +1840,19 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 
 	/* Append the geometry column if required */
 	if (state->config->readshape == 1)
-		strcat(state->col_names, state->geo_col);
+	{
+		if (state->config->topology)
+		{
+			stringbuffer_t *geo_sb = stringbuffer_create();
+			append_quoted_identifier_component(geo_sb, state->geo_col);
+			strcat(state->col_names, stringbuffer_getstring(geo_sb));
+			stringbuffer_destroy(geo_sb);
+		}
+		else
+		{
+			strcat(state->col_names, state->geo_col);
+		}
+	}
 
 	/* Return status */
 	return ret;
@@ -1639,6 +1870,14 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 
 	if (ShpLoaderValidateFIDColumn(state) != SHPLOADEROK)
 		return SHPLOADERERR;
+
+	if (state->config->topology && (!state->geo_col || state->geo_col[0] == '\0'))
+	{
+		snprintf(state->message,
+			 SHPLOADERMSGLEN,
+			 _("Topology loading requires a non-empty TopoGeometry column name."));
+		return SHPLOADERERR;
+	}
 
 	fid_col = ShpLoaderFIDColumn(state);
 
@@ -1659,6 +1898,9 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 	/* Drop table if requested */
 	if (state->config->plan.drop_table)
 	{
+		if (state->config->readshape == 1 && state->config->topology)
+			append_drop_topogeometry_column(sb, state);
+
 		if (state->config->schema)
 		{
 			stringbuffer_aprintf(
@@ -1721,7 +1963,7 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 		 * geometry_columns is a view in current PostGIS, so typmod column
 		 * DDL is equivalent to the default AddGeometryColumn path.
 		 */
-		if (state->config->readshape == 1)
+		if (state->config->readshape == 1 && !state->config->topology)
 		{
 			const char *coltype = state->config->geography ? "geography" : "geometry";
 			char typmod_type[64];
@@ -1745,6 +1987,42 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 
 		if (!if_not_exists)
 			append_primary_key_ddl(state, sb);
+
+		if (state->config->readshape == 1 && state->config->topology)
+		{
+			if (if_not_exists)
+			{
+				stringbuffer_t *do_body = stringbuffer_create();
+				if (!do_body)
+				{
+					stringbuffer_destroy(sb);
+					snprintf(state->message,
+						 SHPLOADERMSGLEN,
+						 _("Unable to allocate memory for SQL header."));
+					return SHPLOADERERR;
+				}
+				stringbuffer_aprintf(do_body, "BEGIN\n  IF topology.FindLayer(");
+				append_table_regclass(do_body, state);
+				stringbuffer_aprintf(do_body, ", ");
+				append_sql_literal(do_body, state->geo_col);
+				stringbuffer_aprintf(do_body, "::name) IS NULL THEN\n    PERFORM ");
+				append_add_topogeometry_column_call(do_body, state);
+				stringbuffer_aprintf(do_body, ";\n  END IF;\nEND");
+				append_do_block(sb, do_body);
+				stringbuffer_destroy(do_body);
+			}
+			else
+			{
+				stringbuffer_aprintf(sb, "SELECT ");
+				append_add_topogeometry_column_call(sb, state);
+				stringbuffer_aprintf(sb, ";\n");
+			}
+		}
+	}
+
+	if (state->config->plan.load_data && state->config->readshape == 1 && state->config->topology)
+	{
+		append_validate_topology_layer(sb, state);
 	}
 
 	/**If we are in dump mode and a transform was asked for need to create a temp table to store original data
@@ -2141,6 +2419,10 @@ ShpLoaderGenerateSQLRowStatement(SHPLOADERSTATE *state, int item, char **strreco
 			/* Now generate the geometry string according to the current configuration */
 			if (!state->config->dump_format)
 			{
+				if (state->config->topology)
+				{
+					stringbuffer_aprintf(sb, "topology.toTopoGeom(");
+				}
 				if (state->to_srid != state->from_srid)
 				{
 					stringbuffer_aprintf(sb, "ST_Transform(");
@@ -2164,6 +2446,19 @@ ShpLoaderGenerateSQLRowStatement(SHPLOADERSTATE *state, int item, char **strreco
 						stringbuffer_aprintf(sb, "::geometry, %d)::geography", state->to_srid);
 					else
 						stringbuffer_aprintf(sb, "::geometry, %d)", state->to_srid);
+				}
+				else if (state->config->topology)
+				{
+					stringbuffer_aprintf(sb, "::geometry");
+				}
+
+				if (state->config->topology)
+				{
+					stringbuffer_aprintf(sb, ", ");
+					append_sql_literal(sb, state->config->topology);
+					stringbuffer_aprintf(sb, ", ");
+					append_topology_layer_id(sb);
+					stringbuffer_aprintf(sb, ")");
 				}
 			}
 
@@ -2247,7 +2542,8 @@ ShpLoaderGetSQLFooter(SHPLOADERSTATE *state, char **strfooter)
 	}
 
 	/* Create gist index if specified and not in "prepare" mode */
-	if (state->config->readshape && state->config->plan.create_index != LOADER_CREATE_NONE)
+	if (state->config->readshape && !state->config->topology &&
+	    state->config->plan.create_index != LOADER_CREATE_NONE)
 	{
 		stringbuffer_aprintf(sb, "CREATE INDEX ");
 		if (state->config->plan.create_index == LOADER_CREATE_IF_NOT_EXISTS)
