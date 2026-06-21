@@ -142,6 +142,9 @@ typedef struct shp_dumper_state
 	/* Number of non-spatial fields in DBF output file */
 	int fieldcount;
 
+	/* Generate a DBF id when geometry-only output has no attributes */
+	int generate_dbf_id;
+
 	/* Number of rows in the database table */
 	int num_records;
 
