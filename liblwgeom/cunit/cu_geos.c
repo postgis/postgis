@@ -3,6 +3,7 @@
  * PostGIS - Spatial Types for PostgreSQL
  * http://postgis.net
  *
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright 2011 Sandro Santilli <strk@kbt.io>
  *
  * This is free software; you can redistribute and/or modify it under
@@ -166,6 +167,88 @@ test_geos_makevalid(void)
 }
 
 static void
+test_geos_intersection_rectangle_shortcut(void)
+{
+	const char *rectangle = "POLYGON((0 0,4 0,4 4,0 4,0 0))";
+	const char *cases[] = {
+	    "POINT(1 2)",
+	    "POINT(0 2)",
+	    "POINT(5 2)",
+	    "POINT EMPTY",
+	    "POINT M(1 2 7)",
+	    "LINESTRING ZM(3 3 5 7,2 1 6 8,1 2 9 10)",
+	    "LINESTRING Z(1 1 3,2 2 NaN,3 3 5)",
+	    "LINESTRING(1 1,2 2,1 3,1 1)",
+	    "LINESTRING(1 1,1 1)",
+	    "LINESTRING(1 1,1 1,2 2)",
+	    "LINESTRING(1 1,3 3,1 3,3 1)",
+	    "LINESTRING(1 1,0 2,1 3)",
+	    "LINESTRING(-1 2,2 2)",
+	    "MULTIPOINT((1 1),(1 1))",
+	    "MULTILINESTRING((1 1,3 1),(2 1,4 1))",
+	    "GEOMETRYCOLLECTION(CIRCULARSTRING(1 1,2 2,3 1))",
+	    "CURVEPOLYGON((1 1,1 2,2 2,2 1,1 1))",
+	    "POLYGON((1 1,1 3,3 3,3 1))",
+	    "POLYGON((1 1,3 3,1 3,3 1,1 1))",
+	    "TRIANGLE((1 1,2 1,1 2,1 1))",
+	    "TIN(((1 1,2 1,1 2,1 1)))",
+	};
+	LWGEOM *rect = lwgeom_from_wkt(rectangle, LW_PARSER_CHECK_NONE);
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *geom = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_NONE);
+		for (uint32_t reverse = 0; reverse < 2; reverse++)
+		{
+			const LWGEOM *first = reverse ? rect : geom;
+			const LWGEOM *second = reverse ? geom : rect;
+			/* A zero grid uses floating-precision overlay and skips the shortcut. */
+			LWGEOM *expected = lwgeom_intersection_prec(first, second, 0);
+			LWGEOM *out = lwgeom_intersection(first, second);
+			CU_ASSERT_TRUE((expected && out) ? lwgeom_same(out, expected) : out == expected);
+			lwgeom_free(expected);
+			lwgeom_free(out);
+		}
+		lwgeom_free(geom);
+	}
+	lwgeom_free(rect);
+}
+
+static void
+test_geos_intersection_rectangle_guards(void)
+{
+	const struct {
+		const char *rect;
+		const char *geom;
+		double grid;
+		const char *expected;
+	} cases[] = {
+	    {"POLYGON((0 0,4 0,4 4,0 4,0 0))",
+	     "GEOMETRYCOLLECTION(POINT(1 1),LINESTRING(2 2,3 3))",
+	     -1,
+	     "GEOMETRYCOLLECTION(POINT(1 1),LINESTRING(2 2,3 3))"},
+	    {"POLYGON((0 0,1e-13 1,1 1,1 0,0 0))", "POINT(0 0.5)", -1, "POINT EMPTY"},
+	    {"POLYGON((0 0,1 1,0 1,1 0,0 0))", "POINT(0.1 0.5)", -1, "POINT EMPTY"},
+	    {"POLYGON Z((0 0 1,0 4 2,4 4 3,4 0 4,0 0 1))", "POINT(0 0)", -1, "POINT(0 0 1)"},
+	    {"POLYGON((0 0,0 2,2 2,2 0,0 0))", "LINESTRING(0.4 0.4,1.6 1.6)", 1, "LINESTRING(0 0,2 2)"},
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *rect = lwgeom_from_wkt(cases[i].rect, LW_PARSER_CHECK_NONE);
+		LWGEOM *geom = lwgeom_from_wkt(cases[i].geom, LW_PARSER_CHECK_NONE);
+		LWGEOM *out = lwgeom_intersection_prec(geom, rect, cases[i].grid);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		char *actual = lwgeom_to_ewkt(out);
+		ASSERT_STRING_EQUAL(actual, cases[i].expected);
+		lwfree(actual);
+		lwgeom_free(out);
+		lwgeom_free(geom);
+		lwgeom_free(rect);
+	}
+}
+
+static void
 test_geos_subdivide(void)
 {
 	char *ewkt = "LINESTRING(0 0, 10 10)";
@@ -206,4 +289,6 @@ geos_suite_setup(void)
 	PG_ADD_TEST(suite, test_geos_offsetcurve);
 	PG_ADD_TEST(suite, test_geos_offsetcurve_crash);
 	PG_ADD_TEST(suite, test_geos_makevalid);
+	PG_ADD_TEST(suite, test_geos_intersection_rectangle_shortcut);
+	PG_ADD_TEST(suite, test_geos_intersection_rectangle_guards);
 }

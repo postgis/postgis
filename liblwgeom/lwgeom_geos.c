@@ -20,7 +20,7 @@
  *
  * Copyright 2011-2020 Sandro Santilli <strk@kbt.io>
  * Copyright 2015-2018 Daniel Baston <dbaston@gmail.com>
- * Copyright 2017-2018, 2026 Darafei Praliaskouski <me@komzpa.net>
+ * Copyright 2017-2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -809,6 +809,95 @@ lwgeom_intersection(const LWGEOM *g1, const LWGEOM *g2)
 	return lwgeom_intersection_prec(g1, g2, -1.0);
 }
 
+/**
+ * Get the exact bounds of an axis-aligned, two-dimensional rectangle.
+ */
+static bool
+lwpoly_get_rectangle_box(const LWPOLY *poly, GBOX *box)
+{
+	if (poly->nrings != 1 || FLAGS_GET_Z(poly->flags))
+		return false;
+
+	const POINTARRAY *ring = poly->rings[0];
+	if (ring->npoints != 5 || !ptarray_is_closed_2d(ring))
+		return false;
+
+	const POINT2D *corners[4];
+	for (uint32_t i = 0; i < 4; i++)
+		corners[i] = getPoint2d_cp(ring, i);
+
+	const POINT2D *first = corners[0];
+	const POINT2D *opposite = corners[2];
+	const uint32_t horizontal = first->x == corners[1]->x ? 3 : 1;
+	const uint32_t vertical = 4 - horizontal;
+
+	if (first->x == opposite->x || first->y == opposite->y || corners[horizontal]->x != opposite->x ||
+	    corners[horizontal]->y != first->y || corners[vertical]->x != first->x ||
+	    corners[vertical]->y != opposite->y || !lwgeom_isfinite((const LWGEOM *)poly))
+		return false;
+
+	box->xmin = FP_MIN(first->x, opposite->x);
+	box->xmax = FP_MAX(first->x, opposite->x);
+	box->ymin = FP_MIN(first->y, opposite->y);
+	box->ymax = FP_MAX(first->y, opposite->y);
+	return true;
+}
+
+/**
+ * A covered line can be copied only if overlay would preserve its vertices.
+ */
+static bool
+lwline_keeps_vertices_in_rectangle(const LWLINE *line, const GBOX *line_box, const GBOX *rect_box)
+{
+	/* Overlay can split a line at a boundary vertex or reorder a closed line. */
+	const POINTARRAY *points = line->points;
+	if (points->npoints < 2 || line_box->xmin == rect_box->xmin || line_box->xmax == rect_box->xmax ||
+	    line_box->ymin == rect_box->ymin || line_box->ymax == rect_box->ymax ||
+	    P2D_SAME_STRICT(getPoint2d_cp(points, 0), getPoint2d_cp(points, points->npoints - 1)))
+		return false;
+
+	if (points->npoints == 2)
+		return true;
+
+	for (uint32_t i = 1; i < points->npoints; i++)
+	{
+		if (P2D_SAME_STRICT(getPoint2d_cp(points, i - 1), getPoint2d_cp(points, i)))
+			return false;
+	}
+
+	return lwgeom_is_simple((const LWGEOM *)line) == LW_TRUE;
+}
+
+/**
+ * Skip overlay for covered points and lines whose coordinates it would keep.
+ */
+static LWGEOM *
+lwgeom_intersection_rectangle_shortcut(const LWGEOM *geom, const LWGEOM *rect)
+{
+	if (geom->type == POLYGONTYPE)
+	{
+		const LWGEOM *swap = geom;
+		geom = rect;
+		rect = swap;
+	}
+
+	if (rect->type != POLYGONTYPE || (geom->type != POINTTYPE && geom->type != LINETYPE) ||
+	    FLAGS_GET_GEODETIC(rect->flags) || FLAGS_GET_GEODETIC(geom->flags))
+		return NULL;
+
+	GBOX rect_box, geom_box;
+	if (!lwpoly_get_rectangle_box(lwgeom_as_lwpoly(rect), &rect_box) ||
+	    lwgeom_calculate_gbox_cartesian(geom, &geom_box) == LW_FAILURE || !gbox_contains_2d(&rect_box, &geom_box) ||
+	    !lwgeom_isfinite(geom))
+		return NULL;
+
+	if (geom->type == LINETYPE && !lwline_keeps_vertices_in_rectangle(lwgeom_as_lwline(geom), &geom_box, &rect_box))
+		return NULL;
+
+	/* GEOS2LWGEOM drops M from overlay results. */
+	return lwgeom_force_dims(geom, FLAGS_GET_Z(geom->flags), 0, 0, 0);
+}
+
 LWGEOM *
 lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 {
@@ -829,6 +918,13 @@ lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	/* Empty.Intersection(A) == Empty */
 	if (lwgeom_is_empty(geom1))
 		return lwgeom_clone_deep(geom1); /* match empty type? */
+
+	if (prec < 0)
+	{
+		result = lwgeom_intersection_rectangle_shortcut(geom1, geom2);
+		if (result)
+			return result;
+	}
 
 	initGEOS(lwnotice, lwgeom_geos_error);
 
