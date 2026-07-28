@@ -15,3 +15,4 @@ ST_3DConvexHull|80.9227
 ST_3DUnion|t
 ST_3DUnion (aggregate)|t
 ST_IsSolid|t
+ST_Extrude #6031 mixed empty|3|2|4326|t
