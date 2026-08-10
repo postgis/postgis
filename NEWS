@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #5914, GT-718, [raster] Keep ST_Resample responsive to interrupts
+          (Darafei Praliaskouski)
+
  - GT-883, [raster] Compact NULL elements in map algebra and union argument
           arrays (reported by Sven Klemm / Tiger Data; fixed by Aleksander
           Alekseev / Tiger Data, Darafei Praliaskouski)
