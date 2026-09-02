@@ -518,22 +518,20 @@ rt_raster_add_band(rt_raster raster, rt_band band, int index)
  * @return identifier (position) for the just-added raster, or -1 on error
  */
 int
-rt_raster_generate_new_band(rt_raster raster,
-			    rt_pixtype pixtype,
-			    double initialvalue,
-			    uint32_t hasnodata,
-			    double nodatavalue,
-			    int index)
-{
-	rt_band band = NULL;
-	size_t width = 0;
-	size_t height = 0;
-	size_t numval = 0;
-	size_t datasize = 0;
-	int pixbytes = 0;
-	int oldnumbands = 0;
-	int numbands = 0;
-	void *mem = NULL;
+rt_raster_generate_new_band(
+	rt_raster raster, rt_pixtype pixtype,
+	double initialvalue, uint32_t hasnodata, double nodatavalue,
+	int index
+) {
+    rt_band band = NULL;
+    size_t width = 0;
+    size_t height = 0;
+    size_t numval = 0;
+    size_t datasize = 0;
+    int pixbytes = 0;
+    int oldnumbands = 0;
+    int numbands = 0;
+    void * mem = NULL;
 
 	assert(NULL != raster);
 
@@ -544,28 +542,27 @@ rt_raster_generate_new_band(rt_raster raster,
 	else if (index > oldnumbands + 1)
 		index = oldnumbands + 1;
 
-	/* Determine size of memory block to allocate and allocate it */
-	width = rt_raster_get_width(raster);
-	height = rt_raster_get_height(raster);
-	if (height != 0 && width > SIZE_MAX / height)
-	{
-		rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
-		return -1;
-	}
-	pixbytes = rt_pixtype_size(pixtype);
-	if (pixbytes < 1)
-	{
-		rterror("rt_raster_generate_new_band: Invalid pixel type for band allocation");
-		return -1;
-	}
-	numval = width * height;
-	/* Serialized raster band data is represented by a uint32_t byte count. */
-	if (numval > UINT32_MAX / (size_t)pixbytes)
-	{
-		rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
-		return -1;
-	}
-	datasize = numval * (size_t)pixbytes;
+    /* Determine size of memory block to allocate and allocate it */
+    width = rt_raster_get_width(raster);
+    height = rt_raster_get_height(raster);
+    pixbytes = rt_pixtype_size(pixtype);
+    if (pixbytes < 1)
+    {
+	    rterror("rt_raster_generate_new_band: Invalid pixel type for band allocation");
+	    return -1;
+    }
+    if (height != 0 && width > SIZE_MAX / height)
+    {
+	    rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
+	    return -1;
+    }
+    numval = width * height;
+    if (numval > SIZE_MAX / (size_t)pixbytes)
+    {
+	    rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
+	    return -1;
+    }
+    datasize = numval * (size_t)pixbytes;
 
 	mem = (int *)rtalloc(datasize);
 	if (!mem)
@@ -574,13 +571,12 @@ rt_raster_generate_new_band(rt_raster raster,
 		return -1;
 	}
 
-	band = rt_band_new_inline((uint16_t)width, (uint16_t)height, pixtype, hasnodata, nodatavalue, mem);
-	if (!band)
-	{
-		rterror("rt_raster_generate_new_band: Could not add band to raster. Aborting");
-		rtdealloc(mem);
-		return -1;
-	}
+    band = rt_band_new_inline((uint16_t)width, (uint16_t)height, pixtype, hasnodata, nodatavalue, mem);
+    if (! band) {
+        rterror("rt_raster_generate_new_band: Could not add band to raster. Aborting");
+        rtdealloc(mem);
+        return -1;
+    }
 
 	rt_band_init_value(band, initialvalue);
 
@@ -2157,6 +2153,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%d, %d)", nXBlocks, nYBlocks);
 
 			/* length is for the desired pixel type */
+			valueslen = (size_t)rt_pixtype_size(PT_16BSI) * (size_t)nXBlockSize * (size_t)nYBlockSize;
 			values = rtalloc(valueslen);
 			if (NULL == values)
 			{
@@ -2425,8 +2422,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		}
 		{
 			int _ptlen = rt_pixtype_size(pt);
-			if (_ptlen < 1)
-			{
+			if (_ptlen < 1) {
 				rterror("rt_raster_from_gdal_dataset: Invalid pixel type for band");
 				rt_raster_destroy(rast);
 				return NULL;
@@ -2471,6 +2467,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%d, %d)", nXBlocks, nYBlocks);
 
 		/* allocate memory for values */
+		valueslen = (size_t)ptlen * (size_t)nXBlockSize * (size_t)nYBlockSize;
 		values = rtalloc(valueslen);
 		if (values == NULL)
 		{
@@ -3400,16 +3397,14 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		/* allocate data */
 		{
 			int _pixbytes = rt_pixtype_size(arg->pixtype[i]);
-			if (_height != 0 && _width > SIZE_MAX / _height)
-			{
+			if (_height != 0 && _width > SIZE_MAX / _height) {
 				rterror("rt_raster_gdal_rasterize: Raster dimensions are too large for band data");
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
 				return NULL;
 			}
 			size_t _numval = _width * _height;
-			if (_pixbytes < 1 || (_numval != 0 && (size_t)_pixbytes > SIZE_MAX / _numval))
-			{
+			if (_pixbytes < 1 || (_numval != 0 && (size_t)_pixbytes > SIZE_MAX / _numval)) {
 				rterror("rt_raster_gdal_rasterize: Raster dimensions are too large for band data");
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
@@ -3417,8 +3412,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			}
 			size_t _datasize = _numval * (size_t)_pixbytes;
 			data = rtalloc(_datasize);
-			if (data == NULL)
-			{
+			if (data == NULL) {
 				rterror("rt_raster_gdal_rasterize: Could not allocate memory for band data");
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
@@ -3429,9 +3423,12 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		/* create new band of correct type */
 		band = rt_band_new_inline(
-		    (uint16_t)_width, (uint16_t)_height, arg->pixtype[i], hasnodata, nodataval, data);
-		if (band == NULL)
-		{
+			(uint16_t)_width, (uint16_t)_height,
+			arg->pixtype[i],
+			hasnodata, nodataval,
+			data
+		);
+		if (band == NULL) {
 			rterror("rt_raster_gdal_rasterize: Could not create band");
 			rtdealloc(data);
 			_rti_rasterize_arg_destroy(arg);

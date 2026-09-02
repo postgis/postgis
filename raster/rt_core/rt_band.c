@@ -124,12 +124,14 @@ rt_band_init_value(rt_band band, double initval)
 	int pixbytes = rt_pixtype_size(pixtype);
 	size_t memsize;
 
+
 	if (height != 0 && width > SIZE_MAX / height)
 	{
 		rterror("rt_band_init_value: Raster dimensions are too large for band initialization");
 		return;
 	}
 	numval = width * height;
+
 	if (pixbytes < 1 || numval > SIZE_MAX / (size_t)pixbytes)
 	{
 		rterror("rt_band_init_value: Raster dimensions are too large for band initialization");
@@ -453,15 +455,13 @@ rt_band_duplicate(rt_band band)
 		uint8_t *data = NULL;
 		int _pixbytes = rt_pixtype_size(band->pixtype);
 		size_t _numval = (size_t)band->width * band->height;
-		if (_pixbytes < 1 || (_numval != 0 && (size_t)_pixbytes > SIZE_MAX / _numval))
-		{
+		if (_pixbytes < 1 || (_numval != 0 && (size_t)_pixbytes > SIZE_MAX / _numval)) {
 			rterror("rt_band_duplicate: Raster dimensions are too large for band data");
 			return NULL;
 		}
 		size_t _datasize = _numval * (size_t)_pixbytes;
 		data = rtalloc(_datasize);
-		if (data == NULL)
-		{
+		if (data == NULL) {
 			rterror("rt_band_duplicate: Out of memory allocating online band data");
 			return NULL;
 		}
@@ -1073,6 +1073,10 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 
 	pixtype = band->pixtype;
 	size = rt_pixtype_size(pixtype);
+	if (size < 1) {
+		rterror("rt_band_set_pixel_line: Invalid pixel type for band");
+		return ES_ERROR;
+	}
 
 	if (size < 1)
 	{
@@ -1095,8 +1099,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 	RASTER_DEBUGF(4, "offset = %d", offset);
 
 	/* make sure len of values to copy don't exceed end of data */
-	if (len > (size_t)band->width * band->height - offset)
-	{
+	if (len > (size_t)band->width * band->height - offset) {
 		rterror("rt_band_set_pixel_line: Could not apply pixels as values length exceeds end of data");
 		return ES_ERROR;
 	}
@@ -1379,6 +1382,10 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	RASTER_DEBUGF(4, "offset = %d", offset);
 
 	pixsize = rt_pixtype_size(band->pixtype);
+	if (pixsize < 1) {
+		rterror("rt_band_get_pixel_line: Invalid pixel type for band");
+		return ES_ERROR;
+	}
 	RASTER_DEBUGF(4, "pixsize = %d", pixsize);
 
 	if (pixsize < 1)
@@ -1391,8 +1398,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	_nvals = len;
 	maxlen = (size_t)band->width * band->height;
 
-	if ((size_t)offset >= maxlen || _nvals > maxlen - (size_t)offset)
-	{
+	if ((size_t)(offset + _nvals) > maxlen) {
 		_nvals = (uint16_t)(maxlen - offset);
 		rtwarn("Limiting returning number values to %d", _nvals);
 	}

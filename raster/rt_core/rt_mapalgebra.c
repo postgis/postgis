@@ -112,16 +112,14 @@ rt_band_reclass(rt_band srcband,
 	numval = width * height;
 	{
 		int pixbytes = rt_pixtype_size(pixtype);
-		if (pixbytes < 1 || (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval))
-		{
+		if (pixbytes < 1 || (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval)) {
 			rterror("rt_band_reclass: Raster dimensions are too large for band allocation");
 			return 0;
 		}
 		memsize = (size_t)pixbytes * numval;
 	}
-	mem = (int *)rtalloc(memsize);
-	if (!mem)
-	{
+	mem = (int *) rtalloc(memsize);
+	if (!mem) {
 		rterror("rt_band_reclass: Could not allocate memory for band");
 		return 0;
 	}
@@ -338,14 +336,13 @@ rt_band_reclass_exact(rt_band srcband, rt_reclassmap map, uint32_t hasnodata, do
 	pixtype = map->dsttype;
 	{
 		int pixbytes = rt_pixtype_size(pixtype);
-		if (pixbytes < 1 || (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval))
-		{
-			rterror("rt_band_reclass: Raster dimensions are too large for band allocation");
+		if (pixbytes < 1 || (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval)) {
+			rterror("%s: Raster dimensions are too large for band allocation", __func__);
 			return NULL;
 		}
 		memsize = (size_t)pixbytes * numval;
 	}
-	mem = (int *)rtalloc(memsize);
+	mem = (int *) rtalloc(memsize);
 	if (!mem)
 	{
 		rterror("%s: Could not allocate memory for band", __func__);
