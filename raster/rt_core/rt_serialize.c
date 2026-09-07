@@ -10,6 +10,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2025-2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -30,6 +31,9 @@
 #include "librtcore.h"
 #include "librtcore_internal.h"
 #include "rt_serialize.h"
+
+/* PostgreSQL varlena and palloc size limit for serialized rasters. */
+#define RT_MAX_ALLOC_SIZE 0x3fffffffUL
 
 /******************************************************************************
  * Debug and Testing Utilities
@@ -473,87 +477,39 @@ write_float64(uint8_t** to, uint8_t littleEndian, double v) {
 }
 */
 
-static int
-rt_raster_serialized_size_add(size_t *size, size_t add)
+static size_t
+rt_raster_serialized_size(rt_raster raster)
 {
-	if (add > UINT32_C(0x3fffffff) - *size)
-	{
-		rterror("rt_raster_serialized_size: Raster serialized size exceeds PostgreSQL maximum");
-		return 0;
-	}
+	size_t size = sizeof(struct rt_raster_serialized_t);
 
-	*size += add;
-	return 1;
-}
+	assert(raster);
 
-static uint32_t
-rt_raster_serialized_size(rt_raster raster) {
-	size_t size = sizeof (struct rt_raster_serialized_t);
-	uint16_t i = 0;
-
-	assert(NULL != raster);
-
-	RASTER_DEBUGF(3, "Serialized size with just header:%zu - now adding size of %d bands", size, raster->numBands);
-
-	for (i = 0; i < raster->numBands; ++i)
+	for (uint32_t i = 0; i < raster->numBands; ++i)
 	{
 		rt_band band = raster->bands[i];
-		rt_pixtype pixtype = band->pixtype;
-		int pixbytes = rt_pixtype_size(pixtype);
+		int pixbytes = rt_pixtype_size_for(__func__, band->pixtype);
+		size_t payload;
+		size_t overhead;
 
 		if (pixbytes < 1)
-		{
-			rterror("rt_raster_serialized_size: Corrupted band: unknown pixtype");
-			return 0;
-		}
-
-		/*
-		 * PostgreSQL varlena values and palloc are limited to 1 GiB - 1.
-		 * Check every addition against that limit so a 32-bit size_t cannot
-		 * wrap before the final size check.
-		 */
-		if (!rt_raster_serialized_size_add(&size, (size_t)pixbytes) ||
-		    !rt_raster_serialized_size_add(&size, (size_t)pixbytes))
 			return 0;
 
+		overhead = 2 * rt_util_size_from_signed(pixbytes); /* type byte, its padding and nodata */
 		if (band->offline)
 		{
-			size_t pathlen;
-
-			/* Add space for band number */
-			if (!rt_raster_serialized_size_add(&size, 1))
-				return 0;
-
-			/* Add space for null-terminated path */
-			pathlen = strlen(band->data.offline.path);
-			if (pathlen == SIZE_MAX || !rt_raster_serialized_size_add(&size, pathlen + 1))
-				return 0;
+			overhead += 2; /* band number and path terminator */
+			payload = strlen(band->data.offline.path);
 		}
-		else
+		else if (!rt_band_data_size(__func__, raster->width, raster->height, pixbytes, SIZE_MAX, &payload))
+			return 0;
+
+		if (!rt_util_size_add(&size, overhead, RT_MAX_ALLOC_SIZE) ||
+		    !rt_util_size_add(&size, payload, RT_MAX_ALLOC_SIZE) ||
+		    !rt_util_size_add(&size, (8 - size % 8) % 8, RT_MAX_ALLOC_SIZE))
 		{
-			/* Add space for raster band data */
-			size += (size_t)pixbytes * raster->width * raster->height;
+			rterror("%s: Raster serialized size exceeds PostgreSQL maximum", __func__);
+			return 0;
 		}
-
-		RASTER_DEBUGF(3, "Size before alignment is %zu", size);
-
-		/* Align size to 8-bytes boundary (trailing padding) */
-		/* XXX jorgearevalo: bug here. If the size is actually 8-bytes aligned,
-		   this line will add 8 bytes trailing padding, and it's not necessary */
-		/*size += 8 - (size % 8);*/
-		if (size % 8)
-		{
-			size_t padding = 8 - (size % 8);
-			if (!rt_raster_serialized_size_add(&size, padding))
-				return 0;
-		}
-
-		RASTER_DEBUGF(3, "Size after alignment is %zu", size);
-	}
-
-	if (size > UINT32_MAX) {
-		rterror("rt_raster_serialized_size: Raster serialized size exceeds maximum representable size");
-		return 0;
 	}
 
 	return size;
@@ -565,30 +521,30 @@ rt_raster_serialized_size(rt_raster raster) {
  *
  * Serialized form is documented in doc/RFC1-SerializedFormat.
  */
-void*
-rt_raster_serialize(rt_raster raster) {
+void *
+rt_raster_serialize(rt_raster raster)
+{
 	size_t size = 0;
-	uint8_t* ret = NULL;
-	uint8_t* ptr = NULL;
-	uint16_t i = 0;
+	uint8_t *ret = NULL;
+	uint8_t *ptr = NULL;
 
 	assert(NULL != raster);
 
 	size = rt_raster_serialized_size(raster);
 	if (size == 0)
 		return NULL;
-	ret = (uint8_t *)rtalloc(size);
+	ret = rtalloc(size);
 	if (!ret)
 	{
-		rterror("rt_raster_serialize: Out of memory allocating %d bytes for serializing a raster", (int)size);
+		rterror("%s: Out of memory allocating %zu bytes for serializing a raster", __func__, size);
 		return NULL;
 	}
 	memset(ret, '-', size);
 	ptr = ret;
 
-	RASTER_DEBUGF(3, "sizeof(struct rt_raster_serialized_t):%lu", sizeof(struct rt_raster_serialized_t));
-	RASTER_DEBUGF(3, "sizeof(struct rt_raster_t):%lu", sizeof(struct rt_raster_t));
-	RASTER_DEBUGF(3, "serialized size:%lu", (long unsigned)size);
+	RASTER_DEBUGF(3, "sizeof(struct rt_raster_serialized_t):%zu", sizeof(struct rt_raster_serialized_t));
+	RASTER_DEBUGF(3, "sizeof(struct rt_raster_t):%zu", sizeof(struct rt_raster_t));
+	RASTER_DEBUGF(3, "serialized size:%zu", size);
 
 	/* Set size */
 	/* NOTE: Value of rt_raster.size may be updated in
@@ -613,16 +569,15 @@ rt_raster_serialize(rt_raster raster) {
 	ptr += sizeof(struct rt_raster_serialized_t);
 
 	/* Serialize bands now */
-	for (i = 0; i < raster->numBands; ++i)
+	for (uint32_t i = 0; i < raster->numBands; ++i)
 	{
 		rt_band band = raster->bands[i];
 		assert(NULL != band);
 
 		rt_pixtype pixtype = band->pixtype;
-		int pixbytes = rt_pixtype_size(pixtype);
+		int pixbytes = rt_pixtype_size_for(__func__, pixtype);
 		if (pixbytes < 1)
 		{
-			rterror("rt_raster_serialize: Corrupted band: unknown pixtype");
 			rtdealloc(ret);
 			return NULL;
 		}
@@ -746,7 +701,12 @@ rt_raster_serialize(rt_raster raster) {
 		else
 		{
 			/* Write data */
-			size_t datasize = (size_t)raster->width * raster->height * (size_t)pixbytes;
+			size_t datasize;
+			if (!rt_band_data_size(__func__, raster->width, raster->height, pixbytes, SIZE_MAX, &datasize))
+			{
+				rtdealloc(ret);
+				return NULL;
+			}
 			memcpy(ptr, band->data.mem, datasize);
 			ptr += datasize;
 		}
@@ -772,6 +732,23 @@ rt_raster_serialize(rt_raster raster) {
 	return ret;
 }
 
+/* Only the initialized prefix of the band array belongs to this reader. */
+static rt_raster
+rt_raster_deserialize_failed(rt_raster raster, uint32_t nbands)
+{
+	for (uint32_t i = 0; i < nbands; i++)
+		rt_band_destroy(raster->bands[i]);
+	rt_raster_destroy(raster);
+	return NULL;
+}
+
+static rt_raster
+rt_raster_deserialize_truncated(const char *caller, rt_raster raster, uint32_t band_index, const char *field)
+{
+	rterror("%s: Premature end of serialized raster reading band %u %s", caller, band_index, field);
+	return rt_raster_deserialize_failed(raster, band_index + 1);
+}
+
 /**
  * Return a raster from a serialized form.
  *
@@ -791,18 +768,16 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	const uint8_t *beg = NULL;
 	const uint8_t *end = NULL;
 	size_t bands_size;
-	uint16_t i = 0;
-	uint16_t j = 0;
 #ifdef WORDS_BIGENDIAN
 	uint8_t littleEndian = LW_FALSE;
 #else
 	uint8_t littleEndian = LW_TRUE;
 #endif
 
-	assert(NULL != serialized);
+	assert(serialized);
 	if (serialized_size < sizeof(struct rt_raster_serialized_t) || serialized_size > UINT32_MAX)
 	{
-		rterror("rt_raster_deserialize: Serialized raster is too short for its header");
+		rterror("%s: Serialized raster length is out of range", __func__);
 		return NULL;
 	}
 
@@ -815,10 +790,10 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 	/* Allocate memory for deserialized raster header */
 	RASTER_DEBUG(3, "rt_raster_deserialize: Allocating memory for deserialized raster header");
-	rast = (rt_raster)rtalloc(sizeof(struct rt_raster_t));
+	rast = rtalloc(sizeof(*rast));
 	if (!rast)
 	{
-		rterror("rt_raster_deserialize: Out of memory allocating raster for deserialization");
+		rterror("%s: Out of memory allocating raster for deserialization", __func__);
 		return NULL;
 	}
 
@@ -827,7 +802,7 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	memcpy(rast, serialized, sizeof(struct rt_raster_serialized_t));
 	if (!pg_varlena && rast->size != serialized_size)
 	{
-		rterror("rt_raster_deserialize: Serialized raster size does not match input length");
+		rterror("%s: Serialized raster size does not match input length", __func__);
 		rtdealloc(rast);
 		return NULL;
 	}
@@ -840,68 +815,57 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		return rast;
 	}
 
-	beg = (const uint8_t *)serialized;
+	beg = serialized;
 	end = beg + serialized_size;
 
 	/* Allocate registry of raster bands */
 	RASTER_DEBUG(3, "rt_raster_deserialize: Allocating memory for bands");
+	if (!rt_util_size_mul(rast->numBands, sizeof(rt_band), &bands_size))
 	{
-		if (!rt_util_size_mul(rast->numBands, sizeof(rt_band), &bands_size))
-		{
-			rterror("rt_raster_deserialize: Too many bands");
-			rtdealloc(rast);
-			return NULL;
-		}
-		rast->bands = rtalloc(bands_size);
+		rterror("%s: Too many bands", __func__);
+		rtdealloc(rast);
+		return NULL;
 	}
-	if (rast->bands == NULL)
+	rast->bands = rtalloc(bands_size);
+	if (!rast->bands)
 	{
-		rterror("rt_raster_deserialize: Out of memory allocating bands");
+		rterror("%s: Out of memory allocating bands", __func__);
 		rtdealloc(rast);
 		return NULL;
 	}
 	memset(rast->bands, 0, bands_size);
 
-	RASTER_DEBUGF(3, "rt_raster_deserialize: %d bands", rast->numBands);
+	RASTER_DEBUGF(3, "rt_raster_deserialize: %u bands", rast->numBands);
 
 	/* Move to the beginning of first band */
-	ptr = beg;
-	ptr += sizeof(struct rt_raster_serialized_t);
+	ptr = beg + sizeof(struct rt_raster_serialized_t);
 
 	/* Deserialize bands now */
-	for (i = 0; i < rast->numBands; ++i)
+	for (uint32_t i = 0; i < rast->numBands; ++i)
 	{
-		rt_band band = NULL;
-		uint8_t type = 0;
-		int pixbytes = 0;
-
-		band = rtalloc(sizeof(struct rt_band_t));
+		uint8_t type;
+		int pixbytes;
+		rt_band band = rtalloc(sizeof(*band));
 		if (!band)
 		{
-			rterror("rt_raster_deserialize: Out of memory allocating rt_band during deserialization");
-			for (j = 0; j < i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
+			rterror("%s: Out of memory allocating rt_band during deserialization", __func__);
+			return rt_raster_deserialize_failed(rast, i);
 		}
 		memset(band, 0, sizeof(struct rt_band_t));
 
 		rast->bands[i] = band;
 		if (ptr == end)
-		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
-		}
+			return rt_raster_deserialize_truncated(__func__, rast, i, "type");
 
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
+		pixbytes = rt_pixtype_size_for(__func__, band->pixtype);
+		if (pixbytes < 1)
+			return rt_raster_deserialize_failed(rast, i + 1);
 
 		RASTER_DEBUGF(
-		    3, "rt_raster_deserialize: band %d with pixel type %s", i, rt_pixtype_name(band->pixtype));
+		    3, "rt_raster_deserialize: band %u with pixel type %s", i, rt_pixtype_name(band->pixtype));
 
 		band->offline = BANDTYPE_IS_OFFDB(type) ? 1 : 0;
 		band->hasnodata = BANDTYPE_HAS_NODATA(type) ? 1 : 0;
@@ -911,14 +875,9 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		band->ownsdata = 0; /* we do NOT own this data!!! */
 		band->raster = rast;
 
-		/* Advance by data padding */
-		pixbytes = rt_pixtype_size(band->pixtype);
-		if (pixbytes < 1) {
-			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
-			for (j = 0; j <= i; j++) rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
-		}
+		/* Check the combined padding and nodata length before reading either. */
+		if (2 * pixbytes - 1 > end - ptr)
+			return rt_raster_deserialize_truncated(__func__, rast, i, "nodata");
 		ptr += pixbytes - 1;
 
 		/* Read nodata value */
@@ -969,11 +928,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			break;
 		}
 		default: {
-			rterror("rt_raster_deserialize: Unknown pixeltype %d", band->pixtype);
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
+			rterror("%s: Unknown pixeltype %d", __func__, band->pixtype);
+			return rt_raster_deserialize_failed(rast, i + 1);
 		}
 		}
 
@@ -990,36 +946,23 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 			/* Read band number */
 			if (ptr == end)
-			{
-				rterror(
-				    "rt_raster_deserialize: Premature end of serialized raster reading offline band");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
-			}
+				return rt_raster_deserialize_truncated(__func__, rast, i, "external band number");
 			band->data.offline.bandNum = *ptr;
 			ptr += 1;
 
 			/* Register path */
-			pathend = memchr(ptr, '\0', (size_t)(end - ptr));
-			if (pathend == NULL)
+			pathend = memchr(ptr, '\0', rt_util_size_from_signed(end - ptr));
+			if (!pathend)
 			{
-				rterror("rt_raster_deserialize: Unterminated offline band path");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
+				rterror("%s: Unterminated offline band path", __func__);
+				return rt_raster_deserialize_failed(rast, i + 1);
 			}
-			pathlen = (size_t)(pathend - ptr);
-			band->data.offline.path = rtalloc(sizeof(char) * (pathlen + 1));
-			if (band->data.offline.path == NULL)
+			pathlen = rt_util_size_from_signed(pathend - ptr);
+			band->data.offline.path = rtalloc(pathlen + 1);
+			if (!band->data.offline.path)
 			{
-				rterror("rt_raster_deserialize: Could not allocate memory for offline band path");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
+				rterror("%s: Could not allocate memory for offline band path", __func__);
+				return rt_raster_deserialize_failed(rast, i + 1);
 			}
 
 			memcpy(band->data.offline.path, ptr, pathlen);
@@ -1031,8 +974,12 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		else
 		{
 			/* Register data */
-			const size_t datasize = (size_t)rast->width * rast->height * (size_t)pixbytes;
-			band->data.mem = (uint8_t*) ptr;
+			size_t datasize;
+			if (!rt_band_data_size(__func__, rast->width, rast->height, pixbytes, SIZE_MAX, &datasize))
+				return rt_raster_deserialize_failed(rast, i + 1);
+			if (datasize > rt_util_size_from_signed(end - ptr))
+				return rt_raster_deserialize_truncated(__func__, rast, i, "data");
+			band->data.mem = (uint8_t *)ptr;
 			ptr += datasize;
 		}
 
@@ -1041,19 +988,13 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		const uint8_t *padbeg = ptr;
 #endif
 		{
-			size_t padding = (8 - ((size_t)(ptr - beg) % 8)) % 8;
-			if (padding > (size_t)(end - ptr))
-			{
-				rterror("rt_raster_deserialize: Premature end of serialized raster reading padding");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
-			}
+			size_t padding = (8 - (rt_util_size_from_signed(ptr - beg) % 8)) % 8;
+			if (padding > rt_util_size_from_signed(end - ptr))
+				return rt_raster_deserialize_truncated(__func__, rast, i, "padding");
 			ptr += padding;
 		}
 
-		RASTER_DEBUGF(3, "rt_raster_deserialize: skip %ld bytes of 8-bytes boundary padding", ptr - padbeg);
+		RASTER_DEBUGF(3, "rt_raster_deserialize: skip %td bytes of 8-bytes boundary padding", ptr - padbeg);
 
 		/* Consistency checking (ptr is pixbytes-aligned) */
 		assert(!((ptr - beg) % pixbytes));
@@ -1075,6 +1016,6 @@ rt_raster_deserialize(void *serialized, int header_only)
 {
 	const struct rt_raster_serialized_t *rast = serialized;
 
-	assert(NULL != serialized);
+	assert(serialized);
 	return rt_raster_deserialize_with_size(serialized, rast->size, header_only);
 }
