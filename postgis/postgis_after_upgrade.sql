@@ -19,6 +19,25 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+-- WKT2 definitions can exceed the former 2048-character limit.
+-- Check the catalog before ALTER: an unconditional ALTER fails with a dependent
+-- view even when the column is already text, and takes a table lock for nothing.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute
+     WHERE attrelid = '@extschema@.spatial_ref_sys'::pg_catalog.regclass
+      AND attname = 'srtext'
+      AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
+      AND NOT attisdropped
+  ) THEN
+     ALTER TABLE @extschema@.spatial_ref_sys
+    ALTER COLUMN srtext TYPE text;
+  END IF;
+END;
+$$;
+
 -- First drop old aggregates
 DROP AGGREGATE IF EXISTS memgeomunion(geometry);
 DROP AGGREGATE IF EXISTS geomunion(geometry);

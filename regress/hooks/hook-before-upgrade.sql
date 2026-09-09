@@ -1,3 +1,25 @@
+-- Stable-3.2 starts with varchar; simulate an already-upgraded text column so
+-- the dependency survives the following extension upgrade.
+ALTER TABLE spatial_ref_sys ALTER COLUMN srtext TYPE text;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+      AND attname = 'srtext'
+      AND atttypid = 'pg_catalog.text'::pg_catalog.regtype
+      AND NOT attisdropped
+  ) THEN
+    EXECUTE 'CREATE VIEW postgis_upgrade_test_srtext_view AS SELECT srtext FROM spatial_ref_sys';
+  END IF;
+END;
+$$;
+
+-- Recreate legacy functions as SECURITY DEFINER to prove upgrades reset both overloads.
+\i :top_builddir/regress/00-regress-install/share/contrib/postgis/legacy.sql
+ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
+ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
+
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),
