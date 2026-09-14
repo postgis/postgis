@@ -90,6 +90,16 @@ test_sphere_direction(void)
 	/* GeodSolve -i -E -p 16 -e 1 0 --input-string "0 0 1 0" */
 	CU_ASSERT_DOUBLE_EQUAL(dir, 0.0, 1e-14);
 	CU_ASSERT_DOUBLE_EQUAL(dist, 0.0174532925199433, 1e-14);
+	/* Two points on one meridian, where the cosine of the heading rounds
+	 * outside [-1, 1] */
+	geographic_point_init(0, -79.269, &s);
+	geographic_point_init(0, -79.239, &e);
+	dist = sphere_distance(&s, &e);
+	dir = sphere_direction(&s, &e, dist);
+	CU_ASSERT_DOUBLE_EQUAL(dir, 0.0, 1e-14);
+	dir = sphere_direction(&e, &s, dist);
+	CU_ASSERT_DOUBLE_EQUAL(dir, M_PI, 1e-14);
+
 }
 
 static void
@@ -171,6 +181,13 @@ test_sphere_project(void)
 	/* GeodSolve -i -E -p 16 -e 1 0 --input-string "1 0 0 -1" */
 	CU_ASSERT_DOUBLE_EQUAL(dir2, -134.995636455344851488216 * M_PI / 180.0, 1e-14);
 	CU_ASSERT_DOUBLE_EQUAL(dist2, 0.0246820563917664, 1e-14);
+
+	/* Due north from 88N over the pole: 3 degrees along the meridian lands
+	 * at 89N on the opposite meridian */
+	geographic_point_init(0, 88, &s);
+	sphere_project(&s, 3.0 * M_PI / 180.0, 0.0, &e);
+	CU_ASSERT_DOUBLE_EQUAL(fabs(e.lon), M_PI, 1e-14);
+	CU_ASSERT_DOUBLE_EQUAL(e.lat, 89.0 * M_PI / 180.0, 1e-14);
 }
 
 #if 0

@@ -949,28 +949,18 @@ sphere_distance_cartesian(const POINT3D *s, const POINT3D *e)
 double
 sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, double d)
 {
-	double heading = 0.0;
-	double f;
+	double heading;
 
 	/* Starting from the poles? Special case. */
 	if (FP_IS_ZERO(cos(s->lat)))
 		return (s->lat > 0.0) ? M_PI : 0.0;
 
-	f = (sin(e->lat) - sin(s->lat) * cos(d)) / (sin(d) * cos(s->lat));
-	if (FP_EQUALS(f, 1.0))
-		heading = 0.0;
-	else if (FP_EQUALS(f, -1.0))
-		heading = M_PI;
-	else if (fabs(f) > 1.0)
-	{
-		LWDEBUGF(4, "f = %g", f);
-		heading = acos(f);
-	}
-	else
-		heading = acos(f);
-
-	if (sin(e->lon - s->lon) < 0.0)
-		heading = -1 * heading;
+	/* The heading is read from both components of the initial bearing: its
+	 * cosine alone rounds outside [-1, 1] for two points on one meridian,
+	 * where acos() answers NaN */
+	heading = atan2(sin(e->lon - s->lon) * cos(e->lat),
+		cos(s->lat) * sin(e->lat) - sin(s->lat) * cos(e->lat) * cos(e->lon - s->lon));
+	LWDEBUGF(4, "heading = %g, distance = %g", heading, d);
 
 	return heading;
 }
@@ -1323,11 +1313,12 @@ sphere_project(const GEOGRAPHIC_POINT *r, double distance, double azimuth, GEOGR
 
 	lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
 
-	/* If we're going straight up or straight down, we don't need to calculate the longitude */
-	/* TODO: this isn't quite true, what if we're going over the pole? */
+	/* If we're going straight up or straight down, we follow a meridian: the
+	 * one we start on up to the pole, and the opposite one past the pole,
+	 * where the second component of the general case below is negative */
 	if (FP_EQUALS(azimuth, M_PI) || FP_EQUALS(azimuth, 0.0))
 	{
-		lon2 = r->lon;
+		lon2 = ( cos(d) - sin(lat1) * sin(lat2) < 0.0 ) ? lon1 + M_PI : lon1;
 	}
 	else
 	{
