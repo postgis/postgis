@@ -84,6 +84,9 @@ interpolate_point4d_spheroid(const POINT4D *p1, const POINT4D *p2, POINT4D *p, c
 		success = spheroid_project(&g1, s, dist * f, dir, &g);
 	}
 
+	/* Compute the Cartesian interpolation, which also interpolates z and m */
+	interpolate_point4d(p1, p2, p, f);
+
 	/* If success, use newly computed lat and lon,
 	 * otherwise return precomputed cartesian result */
 	if (success == LW_SUCCESS)
