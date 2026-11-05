@@ -2782,9 +2782,14 @@ lwpoly_intersects_line(const LWPOLY *lwpoly, const POINTARRAY *line)
 {
 	uint32_t i, j, k;
 	POINT3D pa1, pa2, pb1, pb2;
+
+	/* Nulls and empties don't intersect anything */
+	if (!lwpoly || lwgeom_is_empty((LWGEOM *)lwpoly) || !line || line->npoints == 0)
+		return LW_FALSE;
+
 	for (i = 0; i < lwpoly->nrings; i++)
 	{
-		for (j = 0; j < lwpoly->rings[i]->npoints - 1; j++)
+		for (j = 0; j + 1 < lwpoly->rings[i]->npoints; j++)
 		{
 			const POINT2D *a1 = getPoint2d_cp(lwpoly->rings[i], j);
 			const POINT2D *a2 = getPoint2d_cp(lwpoly->rings[i], j + 1);
@@ -2793,7 +2798,7 @@ lwpoly_intersects_line(const LWPOLY *lwpoly, const POINTARRAY *line)
 			ll2cart(a1, &pa1);
 			ll2cart(a2, &pa2);
 
-			for (k = 0; k < line->npoints - 1; k++)
+			for (k = 0; k + 1 < line->npoints; k++)
 			{
 				const POINT2D *b1 = getPoint2d_cp(line, k);
 				const POINT2D *b2 = getPoint2d_cp(line, k + 1);
@@ -2825,6 +2830,10 @@ lwline_covers_lwpoint(const LWLINE *lwline, const LWPOINT *lwpoint)
 	uint32_t i;
 	GEOGRAPHIC_POINT p;
 	GEOGRAPHIC_EDGE e;
+
+	/* Nulls and empties cover nothing */
+	if (!lwline || lwgeom_is_empty((LWGEOM *)lwline) || !lwpoint || lwgeom_is_empty((LWGEOM *)lwpoint))
+		return LW_FALSE;
 
 	for (i = 0; i < lwline->points->npoints - 1; i++)
 	{
@@ -2858,6 +2867,10 @@ lwline_covers_lwline(const LWLINE *lwline1, const LWLINE *lwline2)
 	GEOGRAPHIC_POINT p1, p2;
 	int start = LW_FALSE;
 	int changed = LW_FALSE;
+
+	/* Nulls and empties cover nothing */
+	if (!lwline1 || lwgeom_is_empty((LWGEOM *)lwline1) || !lwline2 || lwgeom_is_empty((LWGEOM *)lwline2))
+		return LW_FALSE;
 
 	/* first point on line */
 	if (!lwline_covers_lwpoint(lwline1, lwline_get_lwpoint(lwline2, 0)))
