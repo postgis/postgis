@@ -300,12 +300,17 @@ assvg_multiline_size(const LWMLINE *mline, int relative, int precision)
 	size_t size=0;
 	uint32_t i;
 
+	uint32_t emitted = 0;
 	for (i=0 ; i<mline->ngeoms ; i++)
 	{
 		line = mline->geoms[i];
+		if (lwgeom_is_empty((LWGEOM *)line))
+			continue;
 		size += assvg_line_size(line, relative, precision);
+		emitted++;
 	}
-	size += sizeof(" ") * --i;   /* SVG whitespace Separator */
+	if (emitted > 1)
+		size += sizeof(" ") * (emitted - 1);   /* SVG whitespace separators */
 
 	return size;
 }
@@ -315,12 +320,16 @@ assvg_multiline_buf(const LWMLINE *mline, char *output, int relative, int precis
 {
 	const LWLINE *line;
 	uint32_t i;
+	uint32_t emitted = 0;
 	char *ptr=output;
 
 	for (i=0 ; i<mline->ngeoms ; i++)
 	{
-		if (i) ptr += sprintf(ptr, " ");  /* SVG whitespace Separator */
 		line = mline->geoms[i];
+		if (lwgeom_is_empty((LWGEOM *)line))
+			continue;
+		if (emitted++)
+			ptr += sprintf(ptr, " ");  /* SVG whitespace separator */
 		ptr += assvg_line_buf(line, ptr, relative, precision);
 	}
 
