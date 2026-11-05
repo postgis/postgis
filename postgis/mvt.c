@@ -770,7 +770,9 @@ parse_values(mvt_agg_context *ctx)
 			add_value_as_string(ctx, text_to_cstring(DatumGetTextP(datum)), tags, k);
 			break;
 		case CSTRINGOID:
-			add_value_as_string(ctx, DatumGetCString(datum), tags, k);
+			/* add_value_as_string takes ownership of the string; the Datum may
+			 * point into tuple storage, so pass an owned copy. */
+			add_value_as_string(ctx, pstrdup(DatumGetCString(datum)), tags, k);
 			break;
 		default:
 			parse_datum_as_string(ctx, typoid, datum, tags, k);
