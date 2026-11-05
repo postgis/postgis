@@ -125,6 +125,10 @@ static size_t
 asgeojson_bbox_size(int hasz, int precision)
 {
 	int size;
+	if (precision < 0)
+		precision = 0;
+	if (precision > OUT_DEFAULT_DECIMAL_DIGITS)
+		precision = OUT_DEFAULT_DECIMAL_DIGITS;
 
 	if (!hasz)
 	{
@@ -144,6 +148,10 @@ static size_t
 asgeojson_bbox_buf(char *output, GBOX *bbox, int hasz, int precision)
 {
 	char *ptr = output;
+	if (precision < 0)
+		precision = 0;
+	if (precision > OUT_DEFAULT_DECIMAL_DIGITS)
+		precision = OUT_DEFAULT_DECIMAL_DIGITS;
 
 	if (!hasz)
 		ptr += sprintf(ptr, "\"bbox\":[%.*f,%.*f,%.*f,%.*f],",
