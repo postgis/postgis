@@ -54,6 +54,12 @@ lwgeom_to_geojson(const LWGEOM *geom, const char *srs, int precision, int has_bb
 
 	if (has_bbox)
 	{
+		/* This release also uses precision in the output-size estimate for
+		 * coordinates. Bound it here so a bbox request cannot trigger an
+		 * enormous allocation before the values reach the formatter. */
+		precision = FP_MAX(0, precision);
+		precision = FP_MIN(OUT_DEFAULT_DECIMAL_DIGITS, precision);
+
 		/* Whether these are geography or geometry,
 		   the GeoJSON expects a cartesian bounding box */
 		lwgeom_calculate_gbox_cartesian(geom, &tmp);
