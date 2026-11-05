@@ -315,12 +315,15 @@ assvg_multiline_buf(const LWMLINE *mline, char *output, int relative, int precis
 {
 	const LWLINE *line;
 	uint32_t i;
+	uint32_t emitted = 0;
 	char *ptr=output;
 
 	for (i=0 ; i<mline->ngeoms ; i++)
 	{
-		if (i) ptr += sprintf(ptr, " ");  /* SVG whitespace Separator */
 		line = mline->geoms[i];
+		if (lwgeom_is_empty((LWGEOM *)line))
+			continue;
+		if (emitted++) ptr += sprintf(ptr, " ");  /* SVG whitespace Separator */
 		ptr += assvg_line_buf(line, ptr, relative, precision);
 	}
 
@@ -546,6 +549,8 @@ pointArray_svg_rel(POINTARRAY *pa, char *output, int close_ring, int precision)
 	double dx, dy, x, y, accum_x, accum_y;
 
 	ptr = output;
+	if (!pa || pa->npoints == 0)
+		return 0;
 
 	if (precision >= 0)
 	{
