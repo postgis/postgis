@@ -883,8 +883,13 @@ lw_curvering_getfirstpoint2d_cp(LWGEOM *geom)
 		return getPoint2d_cp(((LWCIRCSTRING *)geom)->points, 0);
 	case COMPOUNDTYPE: {
 		LWCOMPOUND *comp = (LWCOMPOUND *)geom;
-		LWLINE *line = (LWLINE *)(comp->geoms[0]);
-		return getPoint2d_cp(line->points, 0);
+		if (comp->ngeoms == 0)
+			lwerror("lw_curvering_getfirstpoint2d_cp: empty compound ring");
+		return lw_curvering_getfirstpoint2d_cp(comp->geoms[0], scratch);
+		if (comp->ngeoms == 0)
+			lwerror("lw_curvering_getfirstpoint2d_cp: empty compound ring");
+		return lw_curvering_getfirstpoint2d_cp(comp->geoms[0], scratch);
+	}
 	}
 	default:
 		lwerror("lw_curvering_getfirstpoint2d_cp: unknown type");
