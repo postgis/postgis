@@ -124,6 +124,12 @@ encode_ptarray(__attribute__((__unused__)) mvt_agg_context *ctx,
 		c++;
 	}
 
+	/* An empty line or ring has no vertices: emitting the MOVE_TO/LINE_TO
+	 * headers here would write past the (zero-length) buffer and underflow
+	 * the c - 1 line count. Contribute nothing instead. */
+	if (type != MVT_POINT && c == 0)
+		return 0;
+
 	/* determine initial move and eventual line command */
 	if (type == MVT_POINT)
 	{
@@ -212,7 +218,7 @@ encode_poly(mvt_agg_context *ctx, LWPOLY *lwpoly)
 	VectorTile__Tile__Feature *feature = ctx->feature;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwpoly->nrings; i++)
-		c += 3 + ((lwpoly->rings[i]->npoints - 1) * 2);
+		c += 3 + ((lwpoly->rings[i]->npoints ? lwpoly->rings[i]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwpoly->nrings; i++)
 		offset += encode_ptarray(ctx, MVT_RING, lwpoly->rings[i], feature->geometry + offset, &px, &py);
@@ -230,7 +236,7 @@ encode_mpoly(mvt_agg_context *ctx, LWMPOLY *lwmpoly)
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
-			c += 3 + ((poly->rings[j]->npoints - 1) * 2);
+			c += 3 + ((poly->rings[j]->npoints ? poly->rings[j]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
