@@ -104,7 +104,9 @@ dimensionality cases. (2D geometry) &&& (3D column), etc.
 #include "utils/lsyscache.h"
 #include "utils/builtins.h"
 #include "utils/syscache.h"
+#include "utils/acl.h"
 #include "utils/rel.h"
+#include "utils/rls.h"
 #include "utils/selfuncs.h"
 
 #include "../postgis_config.h"
@@ -147,8 +149,8 @@ static Oid table_get_spatial_index(Oid tbl_oid, text *col, int *key_type, int *a
 static GBOX *spatial_index_read_extent(Oid idx_oid, int key_type, int att_num);
 
 /* Other prototypes */
-float8 gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode);
-float8 gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode);
+float8 gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode, Oid opfuncoid);
+float8 gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode, Oid opfuncoid);
 
 /* Old Prototype */
 Datum geometry_estimated_extent(PG_FUNCTION_ARGS);
@@ -996,6 +998,30 @@ pg_get_nd_stats(const Oid table_oid, AttrNumber att_num, int mode, bool only_par
  * is true this function only searchs for stats in the parent
  * table ignoring any statistic collected from the children.
  */
+/**
+* A pg_statistic row, and equally the bounding box on the root page of a GiST
+* index, summarises every row of the table, the rows the caller is not allowed
+* to see included. The functions that take a table and column name are callable
+* by anybody, so before handing any of that back require what the pg_stats view
+* requires: SELECT on the table or on the column, and no row level security
+* standing between this role and the rows the summary was built from.
+*/
+static void
+pg_check_stats_access(Oid table_oid, AttrNumber att_num)
+{
+	Oid userid = GetUserId();
+
+	if (pg_class_aclcheck(table_oid, userid, ACL_SELECT) != ACLCHECK_OK &&
+	    pg_attribute_aclcheck(table_oid, att_num, userid, ACL_SELECT) != ACLCHECK_OK)
+		aclcheck_error(ACLCHECK_NO_PRIV, OBJECT_TABLE, get_rel_name(table_oid));
+
+	if (check_enable_rls(table_oid, InvalidOid, true) == RLS_ENABLED)
+		ereport(ERROR,
+			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			 errmsg("permission denied for table %s", get_rel_name(table_oid)),
+			 errdetail("Statistics summarise rows that row level security hides from this role.")));
+}
+
 static ND_STATS *
 pg_get_nd_stats_by_name(const Oid table_oid, const text *att_text, int mode, bool only_parent)
 {
@@ -1018,6 +1044,9 @@ pg_get_nd_stats_by_name(const Oid table_oid, const text *att_text, int mode, boo
 		elog(ERROR, "attribute name is null");
 		return NULL;
 	}
+
+	/* Only the SQL callable helpers reach here, the planner uses pg_get_nd_stats() */
+	pg_check_stats_access(table_oid, att_num);
 
 	return pg_get_nd_stats(table_oid, att_num, mode, only_parent);
 }
@@ -1269,7 +1298,7 @@ gserialized_gist_joinsel_2d(PG_FUNCTION_ARGS)
 }
 
 double
-gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode)
+gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode, Oid opfuncoid)
 {
 	float8 selectivity;
 	Oid relid1, relid2;
@@ -1278,6 +1307,8 @@ gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, i
 	Node *arg2 = (Node *)lsecond(args);
 	Var *var1 = (Var *)arg1;
 	Var *var2 = (Var *)arg2;
+	VariableStatData vardata1, vardata2;
+	bool stats_allowed;
 
 	POSTGIS_DEBUGF(2, "%s: entered function", __func__);
 
@@ -1286,6 +1317,23 @@ gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, i
 	if (!IsA(arg1, Var) || !IsA(arg2, Var))
 	{
 		POSTGIS_DEBUGF(1, "%s called with arguments that are not column references", __func__);
+		return DEFAULT_ND_JOINSEL;
+	}
+
+	/*
+	 * Both histograms describe every row of their table. Let a non-leakproof
+	 * operator see them only where the caller could have read the rows itself,
+	 * the same test core applies to its own estimators.
+	 */
+	examine_variable(root, arg1, 0, &vardata1);
+	examine_variable(root, arg2, 0, &vardata2);
+	stats_allowed =
+	    statistic_proc_security_check(&vardata1, opfuncoid) && statistic_proc_security_check(&vardata2, opfuncoid);
+	ReleaseVariableStats(vardata1);
+	ReleaseVariableStats(vardata2);
+	if (!stats_allowed)
+	{
+		POSTGIS_DEBUGF(2, "%s: not allowed to read the statistics of these relations", __func__);
 		return DEFAULT_ND_JOINSEL;
 	}
 
@@ -1335,7 +1383,7 @@ Datum
 gserialized_gist_joinsel(PG_FUNCTION_ARGS)
 {
 	PlannerInfo *root = (PlannerInfo *)PG_GETARG_POINTER(0);
-	/* Oid operator = PG_GETARG_OID(1); */
+	Oid operator_oid = PG_GETARG_OID(1);
 	List *args = (List *)PG_GETARG_POINTER(2);
 	JoinType jointype = (JoinType)PG_GETARG_INT16(3);
 	int mode = PG_GETARG_INT32(4);
@@ -1356,7 +1404,7 @@ gserialized_gist_joinsel(PG_FUNCTION_ARGS)
 		PG_RETURN_FLOAT8(DEFAULT_ND_JOINSEL);
 	}
 
-	PG_RETURN_FLOAT8(gserialized_joinsel_internal(root, args, jointype, mode));
+	PG_RETURN_FLOAT8(gserialized_joinsel_internal(root, args, jointype, mode, get_opcode(operator_oid)));
 }
 
 /**
@@ -2251,7 +2299,7 @@ gserialized_gist_sel_nd(PG_FUNCTION_ARGS)
  */
 
 float8
-gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode)
+gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode, Oid opfuncoid)
 {
 	VariableStatData vardata;
 	Node *other = NULL;
@@ -2302,7 +2350,21 @@ gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode)
 
 	if (!vardata.statsTuple)
 	{
+		ReleaseVariableStats(vardata);
 		POSTGIS_DEBUGF(1, "%s: no statistics available on table. Empty? Need to ANALYZE?", __func__);
+		return DEFAULT_ND_SEL;
+	}
+
+	/*
+	 * The histogram describes every row of the table, including the ones a
+	 * security barrier view or an RLS policy keeps from this role, so a
+	 * non-leakproof operator may only see it when the role could have read
+	 * those rows itself. This is the test core applies to its own estimators.
+	 */
+	if (!statistic_proc_security_check(&vardata, opfuncoid))
+	{
+		ReleaseVariableStats(vardata);
+		POSTGIS_DEBUGF(2, "%s: not allowed to read the statistics of this relation", __func__);
 		return DEFAULT_ND_SEL;
 	}
 
@@ -2319,11 +2381,11 @@ Datum
 gserialized_gist_sel(PG_FUNCTION_ARGS)
 {
 	PlannerInfo *root = (PlannerInfo *)PG_GETARG_POINTER(0);
-	// Oid operator_oid = PG_GETARG_OID(1);
+	Oid operator_oid = PG_GETARG_OID(1);
 	List *args = (List *)PG_GETARG_POINTER(2);
 	int varRelid = PG_GETARG_INT32(3);
 	int mode = PG_GETARG_INT32(4);
-	float8 selectivity = gserialized_sel_internal(root, args, varRelid, mode);
+	float8 selectivity = gserialized_sel_internal(root, args, varRelid, mode, get_opcode(operator_oid));
 	POSTGIS_DEBUGF(2, "%s: selectivity is %g", __func__, selectivity);
 	PG_RETURN_FLOAT8(selectivity);
 }
@@ -2411,6 +2473,7 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 	if (idx_oid)
 	{
 		/* TODO: how about only_parent ? */
+		pg_check_stats_access(tbl_oid, att_num);
 		gbox = spatial_index_read_extent(idx_oid, key_type, att_num);
 		POSTGIS_DEBUGF(2, "index for \"%s.%s\" exists, reading gbox from there", tbl, text_to_cstring(col));
 		if (!gbox)
