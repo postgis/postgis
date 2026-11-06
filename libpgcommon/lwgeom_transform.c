@@ -643,6 +643,17 @@ srid_axis_precision(int32_t srid, int precision)
 	return sp;
 }
 
+/*
+ * Fill s with the spheroid of srid.
+ *
+ * Callers almost universally ignore the return value, so always leave s in a
+ * usable state: a geography carrying a projected SRID (ST_SetSRID() does not
+ * check) would otherwise be measured against whatever was on the stack.
+ */
+/*
+ * Callers often ignore lookup failure, so leave a usable WGS84 spheroid
+ * when a geography carries an unsupported projected SRID.
+ */
 int
 spheroid_init_from_srid(int32_t srid, SPHEROID *s)
 {
@@ -650,6 +661,8 @@ spheroid_init_from_srid(int32_t srid, SPHEROID *s)
 #if POSTGIS_PROJ_VERSION >= 48 && POSTGIS_PROJ_VERSION < 61
 	double major_axis, minor_axis, eccentricity_squared;
 #endif
+
+	spheroid_init(s, WGS84_MAJOR_AXIS, WGS84_MINOR_AXIS);
 
 	if (GetLWPROJ(srid, srid, &pj) == LW_FAILURE)
 		return LW_FAILURE;
