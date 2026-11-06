@@ -673,11 +673,27 @@ ShpDumperGetDataSource(SHPDUMPERSTATE *state, const char *alias)
 		return source;
 	}
 
-	if (state->schema)
-		source = core_asprintf(
-		    "\"%s\".\"%s\"%s%s", state->schema, state->table, alias ? " AS " : "", alias ? alias : "");
-	else
-		source = core_asprintf("\"%s\"%s%s", state->table, alias ? " AS " : "", alias ? alias : "");
+	{
+		/* Catalog lookups can hand us a name holding a double quote */
+		char *quoted_table = quote_identifier(state->table);
+		char *quoted_schema = state->schema ? quote_identifier(state->schema) : NULL;
+
+		if (!quoted_table || (state->schema && !quoted_schema))
+		{
+			free(quoted_table);
+			free(quoted_schema);
+			return NULL;
+		}
+
+		if (state->schema)
+			source = core_asprintf(
+			    "%s.%s%s%s", quoted_schema, quoted_table, alias ? " AS " : "", alias ? alias : "");
+		else
+			source = core_asprintf("%s%s%s", quoted_table, alias ? " AS " : "", alias ? alias : "");
+
+		free(quoted_table);
+		free(quoted_schema);
+	}
 
 	return source;
 }
