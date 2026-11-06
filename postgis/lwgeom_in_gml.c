@@ -2201,11 +2201,25 @@ lwgeom_from_gml(const char *xml, int xml_size)
 		return NULL;
 	}
 
-	lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
+	/*
+	 * The parser raises errors for anything it does not like, and libxml2
+	 * allocates outside the memory contexts, so the document has to be
+	 * released on the way out or every rejected input leaks it.
+	 */
+	PG_TRY();
+	{
+		lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
+	}
+	PG_CATCH();
+	{
+		xmlFreeDoc(xmldoc);
+		xmlCleanupParser();
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
 
 	xmlFreeDoc(xmldoc);
 	xmlCleanupParser();
-	/* shouldn't we be releasing xmldoc too here ? */
 
 	if ( root_srid != SRID_UNKNOWN )
 		lwgeom->srid = root_srid;
