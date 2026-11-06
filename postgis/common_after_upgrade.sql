@@ -39,11 +39,35 @@ BEGIN
     -- and report failure to do so as a WARNING
     -- for the user to handle.
     --
+    -- Only functions in a schema of ours are considered.  The suffix is put
+    -- on by the rename in common_before_upgrade.sql, which only ever touches
+    -- the PostGIS schemas, but matching the name across the whole catalogue
+    -- made a PostGIS upgrade drop a function belonging to somebody else who
+    -- happened to use it, with the rights of whoever ran the upgrade.
     FOR rec IN
 
-        SELECT *, oid::regprocedure as proc
-        FROM pg_catalog.pg_proc
-        WHERE proname ~ 'deprecated_by_postgis'
+        SELECT p.*, p.oid::regprocedure as proc
+        FROM pg_catalog.pg_proc p
+        WHERE p.proname ~ 'deprecated_by_postgis'
+        AND (
+            p.pronamespace IN (
+                SELECT t.typnamespace
+                FROM pg_catalog.pg_type t
+                JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+                JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+                WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
+            )
+            OR p.pronamespace IN (
+                SELECT e.extnamespace
+                FROM pg_catalog.pg_extension e
+                WHERE e.extname LIKE 'postgis%'
+            )
+            OR p.pronamespace IN (
+                SELECT n.oid
+                FROM pg_catalog.pg_namespace n
+                WHERE n.nspname = 'topology'
+            )
+        )
 
     LOOP --{
 
