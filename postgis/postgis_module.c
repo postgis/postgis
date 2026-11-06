@@ -93,6 +93,34 @@ static void interrupt_liblwgeom_callback()
 }
 
 /*
+ * Wagyu cannot be interrupted from outside: the backend is single threaded and
+ * sits inside the clip until it is done, so nothing gets to raise the flag.
+ * Wagyu therefore calls this at each of its own interruption points, and we
+ * answer from the PgSQL interrupt state. Without it a crafted polygon fed to
+ * ST_AsMVTGeom() pins a backend that neither pg_cancel_backend() nor
+ * pg_terminate_backend() can get back.
+ *
+ * deps/wagyu is only built and linked when protobuf is present, which is also
+ * the only configuration in which anything calls into it, so the callback is
+ * guarded the same way as the header above.
+ */
+#ifdef HAVE_LIBPROTOBUF
+static void interrupt_wagyu_callback(void)
+{
+#ifdef WIN32
+	if (UNBLOCKED_SIGNAL_QUEUE())
+	{
+		pgwin32_dispatch_queued_signals();
+	}
+#endif
+	if (QueryCancelPending || ProcDiePending)
+	{
+		lwgeom_wagyu_interruptRequest();
+	}
+}
+#endif
+
+/*
 * Pass proj error message out via the PostgreSQL logging
 * system instead of letting them default into the
 * stderr.
@@ -120,6 +148,9 @@ _PG_init(void)
 	 */
 	GEOS_interruptRegisterCallback(interrupt_geos_callback);
 	lwgeom_register_interrupt_callback(interrupt_liblwgeom_callback);
+#ifdef HAVE_LIBPROTOBUF
+	lwgeom_wagyu_interruptRegisterCallback(interrupt_wagyu_callback);
+#endif
 
 	/* Install PostgreSQL error/memory handlers */
 	pg_install_lwgeom_handlers();

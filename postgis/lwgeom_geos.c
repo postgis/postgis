@@ -26,6 +26,10 @@
 
 #include "../postgis_config.h"
 
+/* C */
+#include <errno.h>
+#include <limits.h>
+
 /* PostgreSQL */
 #include "postgres.h"
 #include "funcapi.h"
@@ -1038,6 +1042,38 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+/*
+ * Read the quad_segs buffer parameter.
+ *
+ * GEOS works out the segments of a full circle as 4 * quadrantSegments in an
+ * int, so from 2^29 upwards that product overflows and the buffer comes back
+ * as POLYGON EMPTY with no indication that anything went wrong. atoi() on the
+ * way in has its own overflow for a value that does not fit an int at all.
+ * Both now say so instead.
+ *
+ * Only the top of the range is a problem. GEOS treats zero and negative
+ * quadrant-segment counts as one, so those have always produced a buffer and
+ * are still accepted; refusing them would break ST_Buffer(geometry, float8,
+ * integer) for anything that passes 0.
+ */
+static bool
+parse_quadrant_segments(const char *val, int *quadsegs)
+{
+	char *end;
+	long parsed;
+
+	errno = 0;
+	parsed = strtol(val, &end, 10);
+	if (errno != 0 || end == val || *end != '\0' || parsed < INT_MIN || parsed > INT_MAX / 4)
+	{
+		lwpgerror("Invalid buffer parameter: quad_segs=%s (accept: %d to %d)", val, INT_MIN, INT_MAX / 4);
+		return false;
+	}
+
+	*quadsegs = (int)parsed;
+	return true;
+}
+
 PG_FUNCTION_INFO_V1(buffer);
 Datum
 buffer(PG_FUNCTION_ARGS)
@@ -1191,7 +1227,8 @@ buffer(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else if (!strcmp(key, "side"))
 			{
@@ -1426,7 +1463,8 @@ ST_OffsetCurve(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else
 			{

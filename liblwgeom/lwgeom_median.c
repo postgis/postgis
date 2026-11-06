@@ -60,6 +60,9 @@ iterate_4d(POINT3D* curr, const POINT4D* points, const uint32_t npoints, const u
 		POINT3D next = { 0, 0, 0 };
 		double denom = 0;
 
+		/* max_iter comes from the caller and goes up to INT_MAX */
+		LW_ON_INTERRUPT(break);
+
 		/** Calculate denom to get the next point */
 		for (i = 0; i < npoints; i++)
 		{
