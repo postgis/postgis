@@ -252,6 +252,8 @@ geography_as_gml(PG_FUNCTION_ARGS)
 		/* +2 is one for the ':' and one for term null */
 		prefix_buf = palloc(VARSIZE_ANY_EXHDR(prefix_text) + 2);
 		memcpy(prefix_buf, VARDATA_ANY(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
+		prefix_buf[VARSIZE_ANY_EXHDR(prefix_text)] = '\0';
+		postgis_check_xml_name(prefix_buf, "GML prefix");
 		/* add colon and null terminate */
 		prefix_buf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
 		prefix_buf[VARSIZE_ANY_EXHDR(prefix_text) + 1] = '\0';
@@ -264,9 +266,10 @@ geography_as_gml(PG_FUNCTION_ARGS)
 
 	if (VARSIZE_ANY_EXHDR(id_text) > 0)
 	{
-		id_buf = palloc(VARSIZE_ANY_EXHDR(id_text) + 2);
-		memcpy(id_buf, VARDATA(id_text), VARSIZE_ANY_EXHDR(id_text));
-		id_buf[VARSIZE_ANY_EXHDR(id_text) + 1] = '\0';
+		id_buf = palloc(VARSIZE_ANY_EXHDR(id_text) + 1);
+		memcpy(id_buf, VARDATA_ANY(id_text), VARSIZE_ANY_EXHDR(id_text));
+		id_buf[VARSIZE_ANY_EXHDR(id_text)] = '\0';
+		postgis_check_xml_name(id_buf, "GML id");
 		id = id_buf;
 	}
 
@@ -338,7 +341,9 @@ geography_as_kml(PG_FUNCTION_ARGS)
 	{
 		/* +2 is one for the ':' and one for term null */
 		prefixbuf = palloc(VARSIZE_ANY_EXHDR(prefix_text) + 2);
-		memcpy(prefixbuf, VARDATA(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
+		memcpy(prefixbuf, VARDATA_ANY(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
+		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = '\0';
+		postgis_check_xml_name(prefixbuf, "KML prefix");
 		/* add colon and null terminate */
 		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
 		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text) + 1] = '\0';

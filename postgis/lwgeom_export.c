@@ -123,8 +123,10 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		{
 			len = VARSIZE_ANY_EXHDR(prefix_text);
 			prefix_buf = palloc(len + 2); /* +2 is one for the ':' and one for term null */
-			memcpy(prefix_buf, VARDATA(prefix_text), len);
+			memcpy(prefix_buf, VARDATA_ANY(prefix_text), len);
 			/* add colon and null terminate */
+			prefix_buf[len] = '\0';
+			postgis_check_xml_name(prefix_buf, "GML prefix");
 			prefix_buf[len] = ':';
 			prefix_buf[len+1] = '\0';
 			prefix = prefix_buf;
@@ -143,8 +145,9 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		{
 			len = VARSIZE_ANY_EXHDR(gml_id_text);
 			gml_id_buf = palloc(len+1);
-			memcpy(gml_id_buf, VARDATA(gml_id_text), len);
+			memcpy(gml_id_buf, VARDATA_ANY(gml_id_text), len);
 			gml_id_buf[len] = '\0';
+			postgis_check_xml_name(gml_id_buf, "GML id");
 			gml_id = gml_id_buf;
 		}
 	}
@@ -380,8 +383,10 @@ Datum LWGEOM_asX3D(PG_FUNCTION_ARGS)
 		{
 			/* +2 is one for the ':' and one for term null */
 			defidbuf = palloc(VARSIZE_ANY_EXHDR(defid_text)+2);
-			memcpy(defidbuf, VARDATA(defid_text),
+			memcpy(defidbuf, VARDATA_ANY(defid_text),
 			       VARSIZE_ANY_EXHDR(defid_text));
+			defidbuf[VARSIZE_ANY_EXHDR(defid_text)] = '\0';
+			postgis_check_xml_name(defidbuf, "X3D defid");
 			/* add colon and null terminate */
 			defidbuf[VARSIZE_ANY_EXHDR(defid_text)] = ':';
 			defidbuf[VARSIZE_ANY_EXHDR(defid_text)+1] = '\0';

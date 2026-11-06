@@ -285,6 +285,26 @@ postgis_spatial_ref_sys()
 	return POSTGIS_CONSTANTS->spatial_ref_sys;
 }
 
+void
+postgis_check_xml_name(const char *name, const char *what)
+{
+	/*
+	 * Prefixes and ids are written straight into the markup, so a caller
+	 * supplied one can otherwise close the element or attribute and append
+	 * whatever it likes.  None of these characters may appear in an XML
+	 * Name, so nothing that was valid before is rejected here.
+	 */
+	static const char *forbidden = "<>&\"'/ \t\r\n";
+
+	if (!name || !*name)
+		return;
+
+	if (strcspn(name, forbidden) != strlen(name))
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Invalid character in %s", what)));
+}
+
 /****************************************************************************************/
 
 /*
