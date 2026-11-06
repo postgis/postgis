@@ -2106,7 +2106,7 @@ _lwt_AddFaceSplit( LWT_TOPOLOGY* topo,
       /* (2.1) skip edges whose ID is in the list of boundary edges */
       for ( j=0; j<num_signed_edge_ids; ++j )
       {
-        int seid = signed_edge_ids[j]; /* signed ring edge id */
+        LWT_ELEMID seid = signed_edge_ids[j]; /* signed ring edge id */
         if ( seid == e->edge_id )
         {
           /* IDEA: remove entry from signed_edge_ids, to speed next loop ? */
@@ -6384,8 +6384,8 @@ typedef struct LWT_ISO_EDGE_TABLE_T {
 static int
 compare_iso_edges_by_id(const void *si1, const void *si2)
 {
-	int a = ((LWT_ISO_EDGE *)si1)->edge_id;
-	int b = ((LWT_ISO_EDGE *)si2)->edge_id;
+	LWT_ELEMID a = ((LWT_ISO_EDGE *)si1)->edge_id;
+	LWT_ELEMID b = ((LWT_ISO_EDGE *)si2)->edge_id;
 	if ( a < b )
 		return -1;
 	else if ( a > b )
