@@ -47,6 +47,9 @@
 #include "rtpg_internal.h"
 #include "stringbuffer.h"
 
+/* Defined in rt_band.c, tracks the postgis.enable_outdb_rasters GUC */
+extern bool enable_outdb_rasters;
+
 /* convert GDAL raster to raster */
 Datum RASTER_fromGDALRaster(PG_FUNCTION_ARGS);
 
@@ -124,6 +127,33 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 				  GDALGetRasterYSize(hdsSrc));
 	}
 #endif
+
+	/*
+	 * The bytea has to describe itself.  Formats such as VRT can name other
+	 * files in their header, and GDAL happily opens them, which would turn
+	 * this into a read of any file the server can reach.  Out-db rasters are
+	 * the feature for referencing files, so require them to be enabled.
+	 */
+	if (!enable_outdb_rasters) {
+		char **files = GDALGetFileList(hdsSrc);
+		int i;
+		int nfiles = CSLCount(files);
+
+		for (i = 0; i < nfiles; i++) {
+			if (strcmp(files[i], "/vsimem/in.dat") == 0)
+				continue;
+
+			CSLDestroy(files);
+			GDALClose(hdsSrc);
+			VSIFCloseL(vsifp);
+			PG_FREE_IF_COPY(bytea_data, 0);
+			elog(ERROR,
+			     "RASTER_fromGDALRaster: Input references an external file. "
+			     "Enable out-db rasters to permit that");
+			PG_RETURN_NULL();
+		}
+		CSLDestroy(files);
+	}
 
 	/* convert GDAL raster to raster */
 	raster = rt_raster_from_gdal_dataset(hdsSrc);
