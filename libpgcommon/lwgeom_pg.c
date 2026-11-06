@@ -93,15 +93,33 @@ postgis_get_extension_schema(Oid ext_oid)
 	return result;
 }
 
+/*
+ * Locate an unpackaged install, which has no pg_extension row to ask.
+ *
+ * The anchor is the geometry type rather than the postgis_full_version()
+ * function: CREATE TYPE in its base form is superuser only, so a base type
+ * named 'geometry' with a C input function cannot be planted by an ordinary
+ * user.  Matching on a bare proname could be: anyone holding CREATE on any
+ * schema, including a schema of their own, only had to define
+ * postgis_full_version() to make this lookup find two rows and fail hard, and
+ * the hard failure hit every session of every user, not just their own.
+ */
 static Oid
-postgis_get_full_version_schema()
+postgis_get_type_schema()
 {
 	const char *query =
-	    "SELECT pronamespace "
-	    " FROM pg_catalog.pg_proc "
-	    " WHERE proname = 'postgis_full_version'";
+	    "SELECT t.typnamespace, pg_catalog.pg_type_is_visible(t.oid) "
+	    " FROM pg_catalog.pg_type t "
+	    " JOIN pg_catalog.pg_proc p ON p.oid = t.typinput "
+	    " JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
+	    " WHERE t.typname = 'geometry' "
+	    "   AND t.typtype = 'b' "
+	    "   AND l.lanname = 'c' "
+	    " ORDER BY 2 DESC, t.oid";
 	int spi_result;
-	Oid funcNameSpaceOid;
+	uint64 nmatches;
+	Oid typeNameSpaceOid = InvalidOid;
+	bool visible = false;
 
 	if (SPI_OK_CONNECT != SPI_connect())
 	{
@@ -114,37 +132,39 @@ postgis_get_full_version_schema()
 
 	if (spi_result != SPI_OK_SELECT || SPI_tuptable == NULL)
 	{
+		SPI_finish();
 		elog(ERROR, "%s: error executing query %d", __func__, spi_result);
-		SPI_finish();
 		return InvalidOid;
 	}
 
-	/* Read back the OID of the function namespace, only if one result returned
-	  If more than one, then this install is f..cked.
-		If 0 then postgis is not installed at all */
-	if (SPI_processed == 1)
+	nmatches = SPI_processed;
+	if (nmatches > 0)
 	{
-		TupleDesc tupdesc;
-		SPITupleTable *tuptable = SPI_tuptable;
-		HeapTuple tuple;
+		TupleDesc tupdesc = SPI_tuptable->tupdesc;
+		HeapTuple tuple = SPI_tuptable->vals[0];
+		char *nsp = SPI_getvalue(tuple, tupdesc, 1);
+		char *vis = SPI_getvalue(tuple, tupdesc, 2);
 
-		tupdesc = SPI_tuptable->tupdesc;
-		tuptable = SPI_tuptable;
-		tuple = tuptable->vals[0];
-		funcNameSpaceOid = atoi(SPI_getvalue(tuple, tupdesc, 1));
-
-		if (SPI_tuptable)
-			SPI_freetuptable(tuptable);
-		SPI_finish();
-	}
-	else
-	{
-		elog(ERROR, "Cannot determine install schema of postgis_full_version function.");
-		SPI_finish();
-		return InvalidOid;
+		/* Rows are ordered so that a type reachable through search_path comes first */
+		visible = (vis && vis[0] == 't');
+		if (nsp)
+			typeNameSpaceOid = (Oid)strtoul(nsp, NULL, 10);
 	}
 
-	return funcNameSpaceOid;
+	SPI_freetuptable(SPI_tuptable);
+	SPI_finish();
+
+	if (!nmatches)
+		elog(ERROR, "Cannot determine install schema: no 'geometry' type found");
+
+	/* Several installs and no way to tell which one the caller means */
+	if (nmatches > 1 && !visible)
+		elog(ERROR,
+		     "Cannot determine install schema: the 'geometry' type exists in %lu schemas "
+		     "and none of them is in search_path",
+		     (unsigned long)nmatches);
+
+	return typeNameSpaceOid;
 }
 
 /* Cache type lookups in per-session location */
@@ -159,7 +179,7 @@ getPostgisConstants()
 	}
 	else
 	{
-		nsp_oid = postgis_get_full_version_schema();
+		nsp_oid = postgis_get_type_schema();
 	}
 
 	/* early exit if we cannot lookup nsp_name, cf #4067 */
