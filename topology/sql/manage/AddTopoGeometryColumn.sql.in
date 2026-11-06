@@ -103,14 +103,16 @@ BEGIN
   --
   -- Add constraints on TopoGeom column
   --
+  -- (col).field, not field(col): the functional notation lets a user defined
+  -- function of the same name take the place of the field selection
   EXECUTE 'ALTER TABLE ' || quote_ident(schema)
     || '.' || quote_ident(tbl)
-    || ' ADD CONSTRAINT ' || quote_ident('check_topogeom_' || col) || ' CHECK (
-       'topology_id(' || quote_ident(col) || ') = ' || topoid
+    || ' ADD CONSTRAINT ' || quote_ident('check_topogeom_' || col) || ' CHECK ('
+       '(' || quote_ident(col) || ').topology_id = ' || topoid
     || ' AND '
-       'layer_id(' || quote_ident(col) || ') = ' || newlayer_id
+       '(' || quote_ident(col) || ').layer_id = ' || newlayer_id
     || ' AND '
-       'type(' || quote_ident(col) || ') = ' || intltype
+       '(' || quote_ident(col) || ').type = ' || intltype
     || ');';
 
   --
