@@ -3962,9 +3962,9 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
 	uint64_t i, nedges, nfaces, fields;
 	LWT_ISO_EDGE *edge = NULL;
 	LWT_ISO_EDGE *upd_edge = NULL;
-	LWT_ISO_EDGE upd_edge_left[2];
+	LWT_ISO_EDGE *upd_edge_left = NULL;
 	int nedge_left = 0;
-	LWT_ISO_EDGE upd_edge_right[2];
+	LWT_ISO_EDGE *upd_edge_right = NULL;
 	int nedge_right = 0;
 	LWT_ISO_NODE upd_node[2];
 	int nnode = 0;
@@ -4032,6 +4032,8 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
 	  return -1;
   }
   nedge_left = nedge_right = 0;
+  upd_edge_left = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
+  upd_edge_right = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
   for ( i=0; i<nedges; ++i )
   {
     LWT_ISO_EDGE *e = &(upd_edge[i]);
@@ -4080,6 +4082,8 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
     {
       _lwt_release_edges(edge, 1);
       lwfree(upd_edge);
+      lwfree(upd_edge_left);
+      lwfree(upd_edge_right);
       lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
       return -1;
     }
@@ -4093,10 +4097,14 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
     {
       _lwt_release_edges(edge, 1);
       lwfree(upd_edge);
+      lwfree(upd_edge_left);
+      lwfree(upd_edge_right);
       lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
       return -1;
     }
   }
+  lwfree(upd_edge_left);
+  lwfree(upd_edge_right);
   LWDEBUGF(1, "releasing %" PRIu64 " updateable edges in %p", nedges, upd_edge);
   lwfree(upd_edge);
 
