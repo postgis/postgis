@@ -26,17 +26,17 @@ BEGIN
   -- Get topology information
   SELECT id, name FROM topology.topology
     INTO topology_info
-    WHERE id = topology_id(tg);
+    WHERE id = (tg).topology_id;
   IF NOT FOUND THEN
-      RAISE EXCEPTION 'No topology with id "%" in topology.topology', topology_id(tg);
+      RAISE EXCEPTION 'No topology with id "%" in topology.topology', (tg).topology_id;
   END IF;
 
   -- Clear the TopoGeometry contents
   sql := 'DELETE FROM ' || quote_ident(topology_info.name)
         || '.relation WHERE layer_id = '
-        || layer_id(tg)
+        || (tg).layer_id
         || ' AND topogeo_id = '
-        || id(tg);
+        || (tg).id;
 #ifdef POSTGIS_TOPOLOGY_DEBUG
     RAISE DEBUG '%', sql;
 #endif
