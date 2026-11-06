@@ -113,8 +113,11 @@ BEGIN
 
     json := '{ "type": "MultiPolygon", "arcs": [';
 
+    -- SET LOCAL, not SET: on error the restore below is not reached, and
+    -- without LOCAL the caller keeps resolving unqualified names in a schema
+    -- owned by whoever created the topology.
     EXECUTE 'SHOW search_path' INTO old_search_path;
-    EXECUTE 'SET search_path TO ' || quote_ident(toponame) || ',' || old_search_path;
+    EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ',' || old_search_path;
 
     SELECT array_agg(id) as f
     FROM ( SELECT (topology.GetTopoGeomElements(tg))[1] as id ) as f
@@ -317,7 +320,7 @@ FROM _edgepath
 
     json := json || array_to_string(comptxt, ',') || ']}';
 
-    EXECUTE 'SET search_path TO ' || old_search_path;
+    EXECUTE 'SET LOCAL search_path TO ' || old_search_path;
 
   ELSIF tg.type = 4 THEN -- collection
     RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';

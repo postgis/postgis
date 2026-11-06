@@ -36,6 +36,55 @@ $$ LANGUAGE 'sql' IMMUTABLE STRICT;
 -- }
 
 -- {
+-- Draw the next value of a topology primary key.
+--
+-- The sequence to draw from is the one the column DEFAULT refers to, read out
+-- of pg_depend.  Reading information_schema.columns.column_default and running
+-- it as SQL, which is what this used to do, let whoever owns the topology put
+-- a function of their own behind the DEFAULT and have it executed with the
+-- rights of everybody who adds a node, an edge or a face to that topology.
+--
+-- Pointing the DEFAULT at another topology's sequence, which is how sequences
+-- are shared between topologies, keeps working: the dependency follows the
+-- DEFAULT, not the column.  Identity columns, which have no DEFAULT, fall back
+-- to pg_get_serial_sequence().
+--
+-- Availability: 3.8.0
+-- }{
+CREATE OR REPLACE FUNCTION topology._NextPrimaryKeyValue(atopology varchar, atable name, acolumn name)
+  RETURNS bigint
+AS $$
+DECLARE
+  relid regclass;
+  seqid oid;
+BEGIN
+  relid := (pg_catalog.quote_ident(atopology) || '.' || pg_catalog.quote_ident(atable))::regclass;
+
+  SELECT d.refobjid
+  FROM pg_catalog.pg_attribute a
+  JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+  JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_attrdef'::regclass
+                             AND d.objid = ad.oid
+                             AND d.refclassid = 'pg_catalog.pg_class'::regclass
+  JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
+  WHERE a.attrelid = relid AND a.attname = acolumn
+  INTO seqid;
+
+  IF seqid IS NULL THEN
+    seqid := pg_catalog.pg_get_serial_sequence(relid::text, acolumn)::regclass;
+  END IF;
+
+  IF seqid IS NULL THEN
+    RAISE EXCEPTION 'Could not find the sequence behind %.%',
+      relid::text, pg_catalog.quote_ident(acolumn);
+  END IF;
+
+  RETURN pg_catalog.nextval(seqid);
+END
+$$ LANGUAGE 'plpgsql' VOLATILE STRICT;
+-- }
+
+-- {
 -- Get min tolerance for a given geometry
 -- }{
 CREATE OR REPLACE FUNCTION topology._st_mintolerance(ageom Geometry)
@@ -104,7 +153,6 @@ DECLARE
 	nodeid bigint;
 	rec RECORD;
   containing_face bigint;
-  seq_name_node text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -164,19 +212,7 @@ BEGIN
 	--
 	-- Get new node id from sequence
 	--
-  EXECUTE FORMAT(
-    $fmt$
-    SELECT column_default
-    FROM information_schema.columns
-    WHERE table_schema = %1$L AND table_name='node' AND column_name = 'node_id'
-    $fmt$,
-    atopology
-  ) INTO seq_name_node;
-
-	FOR rec IN EXECUTE 'SELECT ' || seq_name_node
-	LOOP
-		nodeid = rec.nextval;
-	END LOOP;
+  nodeid := topology._NextPrimaryKeyValue(atopology, 'node', 'node_id');
 
 	--
 	-- Insert the new row
@@ -225,7 +261,6 @@ DECLARE
 	edgeid bigint;
 	rec RECORD;
   ix geometry;
-  seq_name_edge_data text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -354,18 +389,7 @@ BEGIN
 	--
 	-- Get new edge id from sequence
 	--
-  EXECUTE FORMAT(
-    $fmt$
-    SELECT column_default
-    FROM information_schema.columns
-    WHERE table_schema = %1$L AND table_name='edge_data' AND column_name = 'edge_id'
-    $fmt$,
-    atopology
-  ) INTO seq_name_edge_data;
-
-  FOR rec IN EXECUTE 'SELECT ' || seq_name_edge_data	LOOP
-		edgeid = rec.nextval;
-	END LOOP;
+  edgeid := topology._NextPrimaryKeyValue(atopology, 'edge_data', 'edge_id');
 
 	--
 	-- Insert the new row
@@ -474,7 +498,6 @@ DECLARE
   loc float8;
   segnum int;
   numsegs int;
-  seq_name_face text;
 BEGIN
   --
   -- Atopology and apoly are required
@@ -634,19 +657,7 @@ BEGIN
   --
   -- Get new face id from sequence
   --
-  EXECUTE FORMAT(
-    $fmt$
-    SELECT column_default
-    FROM information_schema.columns
-    WHERE table_schema = %1$L AND table_name='face' AND column_name = 'face_id'
-    $fmt$,
-    atopology
-  ) INTO seq_name_face;
-
-  FOR rec IN EXECUTE 'SELECT ' || seq_name_face
-  LOOP
-    faceid = rec.nextval;
-  END LOOP;
+  faceid := topology._NextPrimaryKeyValue(atopology, 'face', 'face_id');
 
   --
   -- Insert new face
