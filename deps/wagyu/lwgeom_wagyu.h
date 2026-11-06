@@ -64,6 +64,13 @@ void lwgeom_wagyu_interruptRequest(void);
  */
 void lwgeom_wagyu_interruptReset(void);
 
+/**
+ * Installs a function that wagyu calls at each of its interruption points.
+ * A single threaded caller cannot reach lwgeom_wagyu_interruptRequest() while
+ * the clip is running, so this is how it gets a say. Pass NULL to remove it.
+ */
+void lwgeom_wagyu_interruptRegisterCallback(void (*cb)(void));
+
 #ifdef __cplusplus
 }
 #endif
