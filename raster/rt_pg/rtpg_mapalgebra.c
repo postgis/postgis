@@ -2548,7 +2548,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 		}
 
 		/* UNION type */
-		if (nargs > 3 && !PG_ARGISNULL(3))
+		/* bandarg is only set when the band argument is not NULL */
+		if (nargs > 3 && !PG_ARGISNULL(3) && iwr->numband > 0)
 		{
 			utypename = text_to_cstring(PG_GETARG_TEXT_P(3));
 			utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
