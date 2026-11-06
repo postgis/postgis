@@ -167,16 +167,14 @@ get_column_type(Oid typoid)
 	case TEXTOID:
 	case VARCHAROID:
 		return flatgeobuf_column_type_string;
-	case JSONBOID:
-		return flatgeobuf_column_type_json;
-	case BYTEAOID:
-		return flatgeobuf_column_type_binary;
-	case DATEOID:
-	case TIMEOID:
-	case TIMESTAMPOID:
 	case TIMESTAMPTZOID:
 		return flatgeobuf_column_type_datetime;
 	}
+	/*
+	 * Only declare what encode_properties() can actually write.  Claiming a
+	 * column type it has no case for used to emit the column index with no
+	 * value after it, which shifts every following property in the feature.
+	 */
 	elog(ERROR, "flatgeobuf: get_column_type: '%d' column type not supported", typoid);
 }
 
@@ -307,7 +305,11 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			continue;
 		datum = GetAttributeByNum(ctx->row, i + 1, &isnull);
 		if (isnull)
+		{
+			/* a NULL still occupies a column index, only the value is absent */
+			ci++;
 			continue;
+		}
 		ensure_properties_size(ctx, offset + sizeof(ci));
 		flatgeobuf_write_le16(ctx->ctx->properties + offset, ci);
 		offset += sizeof(ci);
@@ -351,6 +353,7 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			offset += sizeof(double_value);
 			break;
 		case TEXTOID:
+		case VARCHAROID:
 			string_value = text_to_cstring(DatumGetTextP(datum));
 			len = strlen(string_value);
 			ensure_properties_size(ctx, offset + sizeof(len));
