@@ -2089,15 +2089,17 @@ BEGIN
 	inserted := 0;
 
 	-- Count the number of geometry columns in all tables and views
+	--
+	-- Match the type by OID, not by name: a column of some other type that
+	-- happens to be called 'geometry' is not ours, and probing it below runs
+	-- whatever cast its owner put between that type and this one.
 	SELECT count(DISTINCT c.oid) INTO probed
 	FROM pg_class c,
 		 pg_attribute a,
-		 pg_type t,
 		 pg_namespace n
 	WHERE c.relkind IN('r','v','f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns' ;
@@ -2109,12 +2111,10 @@ BEGIN
 	SELECT DISTINCT ON (c.oid) c.oid, n.nspname, c.relname
 		FROM pg_class c,
 			 pg_attribute a,
-			 pg_type t,
 			 pg_namespace n
 		WHERE c.relkind IN( 'r', 'f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns'
@@ -2180,12 +2180,10 @@ BEGIN
 	SELECT n.nspname, c.relname, a.attname, c.relkind
 		FROM pg_class c,
 			 pg_attribute a,
-			 pg_type t,
 			 pg_namespace n
 		WHERE c.relkind IN('r', 'f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%'
@@ -6331,7 +6329,6 @@ CREATE OR REPLACE VIEW geometry_columns AS
    FROM pg_class c
 	 JOIN pg_attribute a ON a.attrelid = c.oid AND NOT a.attisdropped
 	 JOIN pg_namespace n ON c.relnamespace = n.oid
-	 JOIN pg_type t ON a.atttypid = t.oid
 	 LEFT JOIN ( SELECT s.connamespace,
 			s.conrelid,
 			s.conkey,
@@ -6360,8 +6357,10 @@ CREATE OR REPLACE VIEW geometry_columns AS
 
 ) sr ON sr.connamespace = n.oid AND sr.conrelid = c.oid AND (a.attnum = ANY (sr.conkey))
   WHERE (c.relkind = ANY (ARRAY['r'::"char", 'v'::"char", 'm'::"char", 'f'::"char", 'p'::"char"]))
-  AND NOT c.relname = 'raster_columns'::name AND t.typname = 'geometry'::name
+  AND NOT c.relname = 'raster_columns'::name
+  AND a.atttypid = '@extschema@.geometry'::regtype
   AND NOT pg_is_other_temp_schema(c.relnamespace)
+
   -- A stale MVCC snapshot can still see a dropped pg_class row (#6038).
   -- Re-resolve the qualified relation name only when the schema is visible,
   -- because to_regclass reports permission errors for inaccessible schemas.
