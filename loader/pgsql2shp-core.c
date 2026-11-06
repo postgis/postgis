@@ -920,6 +920,14 @@ getTableInfo(SHPDUMPERSTATE *state)
 	PGresult *res;
 	char *query;
 	int tmpint;
+	char *quoted_table = quote_identifier(state->table);
+	char *quoted_schema = state->schema ? quote_identifier(state->schema) : NULL;
+	if (!quoted_table || (state->schema && !quoted_schema))
+	{
+		free(quoted_table);
+		free(quoted_schema);
+		return SHPDUMPERERR;
+	}
 
 	if (state->geo_col_name)
 	{
@@ -927,19 +935,19 @@ getTableInfo(SHPDUMPERSTATE *state)
 		if (state->schema)
 		{
 			query = core_asprintf(
-			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM \"%s\".\"%s\" GROUP BY 3",
+			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM %s.%s GROUP BY 3",
 			    state->geo_col_name,
 			    state->geo_col_name,
-			    state->schema,
-			    state->table);
+			    quoted_schema,
+			    quoted_table);
 		}
 		else
 		{
 			query = core_asprintf(
-			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM \"%s\" GROUP BY 3",
+			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM %s GROUP BY 3",
 			    state->geo_col_name,
 			    state->geo_col_name,
-			    state->table);
+			    quoted_table);
 		}
 	}
 	else
@@ -947,13 +955,15 @@ getTableInfo(SHPDUMPERSTATE *state)
 		/* Otherwise... just a row count will do */
 		if (state->schema)
 		{
-			query = core_asprintf("SELECT count(1) FROM \"%s\".\"%s\"", state->schema, state->table);
+			query = core_asprintf("SELECT count(1) FROM %s.%s", quoted_schema, quoted_table);
 		}
 		else
 		{
-			query = core_asprintf("SELECT count(1) FROM \"%s\"", state->table);
+			query = core_asprintf("SELECT count(1) FROM %s", quoted_table);
 		}
 	}
+	free(quoted_table);
+	free(quoted_schema);
 
 	LWDEBUGF(3, "Table metadata query: %s\n", query);
 
