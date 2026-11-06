@@ -739,7 +739,9 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 
 			bmd[i].filesize = 0;
 			bmd[i].timestamp = 0;
-			if (bmd[i].bandpath && enable_outdb_rasters)
+			/* a stat must not reach where an open would not be allowed to */
+			if (bmd[i].bandpath && enable_outdb_rasters &&
+			    rt_util_gdal_vsi_allowed(bmd[i].bandpath))
 			{
 				VSIStatBufL sStat;
 				if (VSIStatL(bmd[i].bandpath, &sStat) == 0)
