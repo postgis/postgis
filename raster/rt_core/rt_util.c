@@ -555,6 +555,64 @@ rt_util_gdal_driver_registered(const char *drv)
 char *gdal_enabled_drivers = NULL;
 
 /*
+ * May the networked /vsi* handlers be used?
+ *
+ * The embedder decides: the PostgreSQL module sets this from
+ * postgis.gdal_enabled_drivers.  Standalone users of rt_core, such as
+ * raster2pgsql, keep the previous behaviour of allowing them.
+ */
+static int gdal_vsi_enabled = 1;
+
+void
+rt_util_gdal_set_vsi_enabled(int enabled) {
+	gdal_vsi_enabled = enabled ? 1 : 0;
+}
+
+/*
+ * Does fn name one of the /vsi* handlers that can reach outside this process,
+ * that is, any of them other than our own in-memory /vsimem buffer?
+ *
+ * GDAL dispatches on a handler prefix in first position, so the test has to be
+ * anchored there as well.  Looking for "/vsimem" anywhere in the path, which
+ * is what this used to do, handed the exemption to
+ * "/vsicurl/http://host/x.tif?x=/vsimem" as well.
+ */
+static int
+rt_util_path_is_remote_vsi(const char *fn) {
+	if (fn == NULL)
+		return 0;
+
+	/* not a VSI handler at all */
+	if (strncmp(fn, "/vsi", strlen("/vsi")) != 0)
+		return 0;
+
+	/* our own in-process buffer: "/vsimem" itself or anything below it */
+	if (strncmp(fn, "/vsimem", strlen("/vsimem")) == 0 &&
+	    (fn[strlen("/vsimem")] == '\0' || fn[strlen("/vsimem")] == '/'))
+		return 0;
+
+	return 1;
+}
+
+/*
+ * Is this path one we are allowed to reach?
+ *
+ * The /vsi* handlers other than /vsimem can pull data over the network.
+ * Anything that merely looks at a path, rather than opening it through a
+ * driver, has to ask this too, or it becomes a way around the setting.
+ */
+int
+rt_util_gdal_vsi_allowed(const char *fn) {
+	if (fn == NULL)
+		return 0;
+
+	if (!rt_util_path_is_remote_vsi(fn))
+		return 1;
+
+	return gdal_vsi_enabled;
+}
+
+/*
 	GDAL drivers that can open other datasets or files named by the input.
 	User-provided bytea must not reach these drivers while out-db access is off.
 	The list follows GDAL's security guidance and includes MRF, whose file list
@@ -622,12 +680,23 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		{
 			/* do nothing */
 		}
-		else if ((strstr(fn, "/vsi") != NULL) && (strstr(fn, "/vsimem") == NULL) &&
-			 (strstr(gdal_enabled_drivers, GDAL_VSICURL) == NULL))
-		{
+		else if (
+			rt_util_path_is_remote_vsi(fn) &&
+			(strstr(gdal_enabled_drivers, GDAL_VSICURL) == NULL)
+		) {
 			rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 			return NULL;
 		}
+	}
+
+	/*
+	 * gdal_enabled_drivers is only populated by some embedders, so the test
+	 * above can be inert.  This one is driven by an explicit setter and
+	 * covers the networked handlers in every build.
+	 */
+	if (!rt_util_gdal_vsi_allowed(fn)) {
+		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return NULL;
 	}
 
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |

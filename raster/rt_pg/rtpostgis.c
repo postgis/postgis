@@ -655,6 +655,13 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 	if (vsicurl)
 		elog(WARNING, "%s set.", GDAL_VSICURL);
 
+	/*
+	 * Tell rt_core whether the networked /vsi* handlers may be used.  Its
+	 * own gdal_enabled_drivers is never assigned from here, so without this
+	 * the VSICURL gate does not apply to anything the core opens or stats.
+	 */
+	rt_util_gdal_set_vsi_enabled(enable_all || vsicurl);
+
 	/* destroy the driver manager */
 	/* this is the only way to ensure GDAL_SKIP is recognized */
 	GDALDestroyDriverManager();
