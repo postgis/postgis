@@ -270,3 +270,9 @@ lwgeom_wagyu_interruptReset()
 {
     mapbox::geometry::wagyu::interrupt_reset();
 }
+
+void
+lwgeom_wagyu_interruptRegisterCallback(void (*cb)(void))
+{
+	mapbox::geometry::wagyu::interrupt_register_poll(cb);
+}
