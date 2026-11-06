@@ -29,7 +29,7 @@ BEGIN
   BEGIN
     SELECT name
     FROM topology.topology
-      INTO STRICT toponame WHERE id = topology_id(tg);
+      INTO STRICT toponame WHERE id = (tg).topology_id;
   EXCEPTION
     WHEN NO_DATA_FOUND THEN
       RAISE EXCEPTION 'No topology with name "%" in topology.topology',
@@ -41,7 +41,7 @@ BEGIN
          '(topogeo_id,layer_id,element_id,element_type)'
          ' VALUES($1,$2,$3,$4)', quote_ident(toponame));
   BEGIN
-    EXECUTE sql USING id(tg), layer_id(tg), el[1], el[2];
+    EXECUTE sql USING (tg).id, (tg).layer_id, el[1], el[2];
   EXCEPTION
     WHEN unique_violation THEN
       -- already present, let go
@@ -73,7 +73,7 @@ BEGIN
   BEGIN
     SELECT name
     FROM topology.topology
-      INTO STRICT toponame WHERE id = topology_id(tg);
+      INTO STRICT toponame WHERE id = (tg).topology_id;
   EXCEPTION
     WHEN NO_DATA_FOUND THEN
       RAISE EXCEPTION 'No topology with name "%" in topology.topology',
@@ -85,7 +85,7 @@ BEGIN
          'topogeo_id = $1 AND layer_id = $2 AND '
          'element_id = $3 AND element_type = $4',
          quote_ident(toponame));
-  EXECUTE sql USING id(tg), layer_id(tg), el[1], el[2];
+  EXECUTE sql USING (tg).id, (tg).layer_id, el[1], el[2];
 
   RETURN tg;
 
@@ -119,13 +119,13 @@ DECLARE
 BEGIN
 
   -- Get topology information
-  topo := topology.FindTopology(topology_id(src));
+  topo := topology.FindTopology((src).topology_id);
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   RAISE DEBUG 'Source TopoGeometry is "%", its topology_id is "%"', src, topo.id;
 #endif
 
-  IF topology_id(src) != topology_id(tgt) THEN
+  IF (src).topology_id != (tgt).topology_id THEN
     RAISE EXCEPTION 'Source and target TopoGeometry objects need be defined on the same topology';
   END IF;
 
@@ -135,12 +135,12 @@ BEGIN
 
   SELECT * FROM topology.layer
   WHERE topology_id = topo.id
-    AND layer_id = layer_id(src)
+    AND layer_id = (src).layer_id
   INTO srcLayer;
 
   SELECT * FROM topology.layer
   WHERE topology_id = topo.id
-    AND layer_id = layer_id(tgt)
+    AND layer_id = (tgt).layer_id
   INTO tgtLayer;
 
   -- Check simple/hierarchical compatibility
@@ -178,10 +178,10 @@ WITH inserted AS (
 SELECT array_agg(DISTINCT element_type) FROM inserted
     $$,
     topo.name,      -- %1
-    id(tgt),        -- %2
-    layer_id(tgt),  -- %3
-    id(src),        -- %4
-    layer_id(src)   -- %5
+    (tgt).id,        -- %2
+    (tgt).layer_id,  -- %3
+    (src).id,        -- %4
+    (src).layer_id   -- %5
   );
 
   RAISE DEBUG 'SQL: %', sql;
@@ -195,11 +195,11 @@ SELECT array_agg(DISTINCT element_type) FROM inserted
 --    END IF;
 --  END IF;
 
-  RAISE DEBUG 'Target type: %', type(tgt);
+  RAISE DEBUG 'Target type: %', (tgt).type;
   RAISE DEBUG 'Detected source element types: %', srcElementTypes;
 
   -- Check if target TopoGeometry type needs be changed
-  IF type(tgt) != 4 -- collection TopoGeometry accept anything
+  IF (tgt).type != 4 -- collection TopoGeometry accept anything
   THEN
     IF array_upper(srcElementTypes, 1) > 1
     OR srcElementTypes[1] != tgt.type

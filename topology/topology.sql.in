@@ -254,8 +254,8 @@ BEGIN
     query = 'SELECT * '
          ' FROM ' || quote_ident(OLD.schema_name)
       || '.' || quote_ident(OLD.table_name)
-      || ' WHERE layer_id('
-      || quote_ident(OLD.feature_column)||') '
+      || ' WHERE ('
+      || quote_ident(OLD.feature_column)||').layer_id '
          '=' || OLD.layer_id
       || ' LIMIT 1';
     --RAISE NOTICE '%', query;
@@ -1108,11 +1108,11 @@ BEGIN
       || ' AND '
          ' pr.layer_id = ' || topogeom.layer_id
       || ' AND '
-         ' id('||quote_ident(clyr.feature_column)
-      || ') = pr.element_id '
+         ' ('||quote_ident(clyr.feature_column)
+      || ').id = pr.element_id '
          ' AND '
-         'layer_id('||quote_ident(clyr.feature_column)
-      || ') = pr.element_type ';
+         '('||quote_ident(clyr.feature_column)
+      || ').layer_id = pr.element_type ';
     --RAISE DEBUG '%', query;
     EXECUTE sql INTO geom;
 
@@ -1172,8 +1172,8 @@ SELECT
     )
   ) as g
 FROM %1$I.edge e, %1$I.relation r
-WHERE r.topogeo_id = id($1)
-AND r.layer_id = layer_id($1)
+WHERE r.topogeo_id = ($1).id
+AND r.layer_id = ($1).layer_id
 AND r.element_type = 2
 AND abs(r.element_id) = e.edge_id
       $$,
