@@ -647,9 +647,13 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
+  -- SET LOCAL, not SET: the topology schema goes in front of everything the
+  -- caller can name, and the restore below is not reached when this function
+  -- returns early or raises. Without LOCAL the caller is left resolving every
+  -- unqualified name in a schema owned by whoever created the topology.
   EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET search_PATH TO ' || quote_ident(toponame) || ','
-                                || search_path_backup;
+  EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ','
+                                     || search_path_backup;
 
   IF bbox IS NOT NULL THEN
     RAISE NOTICE 'Limiting topology checking to bbox %', ST_AsEWKT(ST_Envelope(bbox));
@@ -913,6 +917,7 @@ BEGIN
   IF has_invalid_edge_linking THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
+    EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
     RETURN; -- does not make sense to continue
   END IF;
 
@@ -926,6 +931,7 @@ BEGIN
   IF has_invalid_rings THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
+    EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
     RETURN; -- does not make sense to continue
   END IF;
 
@@ -1151,7 +1157,7 @@ BEGIN
   DROP TABLE pg_temp.hole_check;
   DROP TABLE pg_temp.face_check;
 
-  EXECUTE 'SET search_PATH TO ' || search_path_backup;
+  EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
 
   RETURN;
 END
