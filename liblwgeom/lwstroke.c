@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
+#include <limits.h>
 
 #include "../postgis_config.h"
 
@@ -389,7 +390,24 @@ lwarc_linearize(POINTARRAY *to,
 	 * we want shrink the increment enough so that we get two segments
 	 * for a standard arc, or three segments for a complete circle. */
 	int min_segs = is_circle ? 3 : 2;
-	segments = ceil(total_angle / increment);
+	double segments_needed = ceil(total_angle / increment);
+
+	/*
+	 * Converting a value above INT_MAX to int is undefined, and in practice
+	 * wraps to a negative count that the clamp below then turns into
+	 * min_segs: the caller asks for a very fine linearization and silently
+	 * gets a two segment approximation of the arc instead. Say so rather
+	 * than answer something that is not what was asked for.
+	 */
+	if (!(segments_needed >= 0) || segments_needed > (double)INT_MAX)
+	{
+		lwerror("lwarc_linearize: %g segments required to meet the tolerance, at most %d are supported",
+			segments_needed,
+			INT_MAX);
+		return -1;
+	}
+
+	segments = (int)segments_needed;
 	if (segments < min_segs)
 	{
 		segments = min_segs;
