@@ -598,10 +598,19 @@ srid_axis_precision(int32_t srid, int precision)
 	return sp;
 }
 
+/*
+ * Fill s with the spheroid of srid.
+ *
+ * Callers almost universally ignore the return value, so always leave s in a
+ * usable state: a geography carrying a projected SRID (ST_SetSRID() does not
+ * check) would otherwise be measured against whatever was on the stack.
+ */
 int
 spheroid_init_from_srid(int32_t srid, SPHEROID *s)
 {
 	LWPROJ *pj;
+
+	spheroid_init(s, WGS84_MAJOR_AXIS, WGS84_MINOR_AXIS);
 
 	if (lwproj_lookup(srid, srid, &pj) == LW_FAILURE)
 		return LW_FAILURE;
