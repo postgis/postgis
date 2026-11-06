@@ -2229,6 +2229,18 @@ int rt_util_gdal_driver_registered(const char *drv);
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
 
+/*
+	may the networked /vsi* handlers be used? set by the embedder
+*/
+void
+rt_util_gdal_set_vsi_enabled(int enabled);
+
+/*
+	is fn reachable under the current /vsi* policy?
+*/
+int
+rt_util_gdal_vsi_allowed(const char *fn);
+
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 
 void rt_util_to_ogr_envelope(rt_envelope ext, OGREnvelope *env);
