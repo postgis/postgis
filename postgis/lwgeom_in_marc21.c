@@ -287,8 +287,15 @@ static double parse_geo_literal(char *literal) {
 
 		}
 
-		/* checks if the literal is encoded in decimal degrees */
-		if (literal[start_literal + numdigits_degrees] == '.') {
+		/*
+		 * checks if the literal is encoded in decimal degrees
+		 *
+		 * is_literal_valid() only guarantees 3 digits of degrees, so every
+		 * separator position below has to be checked against the length
+		 * before it is read.
+		 */
+		if (start_literal + numdigits_degrees < literal_length &&
+		    literal[start_literal + numdigits_degrees] == '.') {
 
 			/**
 			 * decimal degrees: hddd.dddddd (hemisphere-degrees.decimal degrees)
@@ -307,7 +314,8 @@ static double parse_geo_literal(char *literal) {
 			pfree(dec);
 
 		/* checks if the literal is encoded in decimal minutes */
-		} else if (literal[start_literal + numdigits_degrees + numdigits_minutes] == '.') {
+		} else if (start_literal + numdigits_degrees + numdigits_minutes < literal_length &&
+			   literal[start_literal + numdigits_degrees + numdigits_minutes] == '.') {
 
 			/**
 			 * decimal minutes: hdddmm.mmmm (cardinal direction|degrees|minutes.decimal minutes)
@@ -331,7 +339,8 @@ static double parse_geo_literal(char *literal) {
 			pfree(min);
 
 		/* checks if the literal is encoded in decimal seconds */
-		} else if (literal[start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds] == '.') {
+		} else if (start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds < literal_length &&
+			   literal[start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds] == '.') {
 
 			/**
 			 * decimal seconds: hdddmmss.sss (hemisphere-degrees-minutes-seconds.decimal seconds)
