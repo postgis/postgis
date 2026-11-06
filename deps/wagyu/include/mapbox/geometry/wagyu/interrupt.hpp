@@ -4,12 +4,18 @@
  * To enable this by the program, define USE_WAGYU_INTERRUPT before including wagyu.hpp
  * To request an interruption, call `interrupt_request()`. As soon as Wagyu detects the request
  * it will raise an exception (`std::runtime_error`).
+ *
+ * A single threaded caller cannot call `interrupt_request()` while Wagyu is
+ * running, because it is sitting inside the call.  Such a caller installs a
+ * poll function with `interrupt_register_poll()` instead; Wagyu runs it at
+ * every interruption point and the poll decides whether to request one.
  */
 
 #ifdef USE_WAGYU_INTERRUPT
 
 namespace {
 thread_local bool WAGYU_INTERRUPT_REQUESTED = false;
+thread_local void (*WAGYU_INTERRUPT_POLL)(void) = nullptr;
 }
 
 namespace mapbox {
@@ -24,7 +30,14 @@ static void interrupt_request(void) {
     WAGYU_INTERRUPT_REQUESTED = true;
 }
 
+static void interrupt_register_poll(void (*poll)(void)) {
+    WAGYU_INTERRUPT_POLL = poll;
+}
+
 static void interrupt_check(void) {
+    if (WAGYU_INTERRUPT_POLL != nullptr) {
+        (*WAGYU_INTERRUPT_POLL)();
+    }
     if (WAGYU_INTERRUPT_REQUESTED) {
         interrupt_reset();
         throw std::runtime_error("Wagyu interrupted");
