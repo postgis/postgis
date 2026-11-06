@@ -2265,7 +2265,7 @@ _lwt_AddFaceSplit(LWT_TOPOLOGY *topo, LWT_ELEMID sedge, LWT_ELEMID face, int mbr
 			/* (2.1) skip edges whose ID is in the list of boundary edges */
 			for (j = 0; j < num_signed_edge_ids; ++j)
 			{
-				int seid = signed_edge_ids[j]; /* signed ring edge id */
+				LWT_ELEMID seid = signed_edge_ids[j]; /* signed ring edge id */
 				if (seid == e->edge_id)
 				{
 					/* IDEA: remove entry from signed_edge_ids, to speed next loop ? */
