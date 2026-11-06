@@ -48,9 +48,12 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
+  -- SET LOCAL, not SET: on error the restore below is not reached, and without
+  -- LOCAL the caller keeps resolving unqualified names in a schema owned by
+  -- whoever created the topology.
   EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET search_PATH TO ' || quote_ident(toponame) || ','
-                                || search_path_backup;
+  EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ','
+                                     || search_path_backup;
 
   FOR layerrec IN SELECT * FROM topology.layer
   LOOP --{
@@ -132,7 +135,7 @@ BEGIN
     END IF; --} Layer is hierarchical
   END LOOP; --}
 
-  EXECUTE 'SET search_PATH TO ' || search_path_backup;
+  EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
 END;
 $BODY$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
