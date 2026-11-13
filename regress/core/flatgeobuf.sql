@@ -213,7 +213,6 @@ drop table if exists public.flatgeobuf_qi;
 drop table if exists public.flatgeobuf_mm_long;
 drop table if exists public.flatgeobuf_mm_text;
 drop table if exists public.flatgeobuf_mm_twocols;
-
 -- https://trac.osgeo.org/postgis/ticket/6147
 -- NULL rows are skipped by ST_AsFlatGeobuf
 CREATE TEMP TABLE fgb_null_row (id int, geom geometry);
@@ -229,3 +228,5 @@ DROP TABLE fgb_null_row;
 
 -- NULL values of a non-row type are still rejected
 SELECT '#6147.d', ST_AsFlatGeobuf(NULL::int);
+
+select 'TG1', ST_AsFlatGeobuf(q, false, 'geom') from (select 1::bigint as geom) q;

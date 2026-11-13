@@ -36,7 +36,6 @@ FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 SELECT '#4916.b', ST_AsGeobuf(NULL::pg_class) over (order by b)
 FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 	         ('POINT(1 1)'::geometry, 'A0006', 302)) t(g, a, b);
-
 -- NULL rows are skipped by ST_AsGeobuf
 CREATE TEMP TABLE geobuf_null_row (id int, geom geometry);
 INSERT INTO geobuf_null_row VALUES (1, 'POINT(1 1)'), (2, 'POINT(2 2)'), (3, 'POINT(3 3)');
@@ -48,3 +47,6 @@ SELECT 'null_row.c', ST_AsGeobuf(CASE WHEN id = 3 THEN NULL::geobuf_null_row ELS
 	(SELECT ST_AsGeobuf(t) FROM geobuf_null_row t WHERE id <> 3)
 FROM geobuf_null_row t;
 DROP TABLE geobuf_null_row;
+
+SELECT 'T11', encode(ST_AsGeobuf(q, 'geom'), 'base64')
+    FROM (SELECT 1::bigint AS geom) AS q;

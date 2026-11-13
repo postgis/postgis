@@ -1050,6 +1050,12 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 		return;
 	}
 
+	if (ctx->column_cache.column_oid[ctx->geom_index] != postgis_oid(GEOMETRYOID))
+		elog(ERROR,
+		     "%s: Column '%s' is not of geometry type",
+		     __func__,
+		     TupleDescAttr(ctx->column_cache.tupdesc, ctx->geom_index)->attname.data);
+
 	feature = palloc(sizeof(*feature));
 	vector_tile__tile__feature__init(feature);
 
