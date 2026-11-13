@@ -720,6 +720,11 @@ _PG_init(void)
 		/* In this narrow case the previously installed GUC is tied to the callback in */
 		/* the previously loaded library. Probably this is happening during an */
 		/* upgrade, so the old library is where the callback ties to. */
+		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
+
+		if (drivers != NULL)
+			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+
 		elog(WARNING, "'%s' is already set and cannot be changed until you reconnect", "postgis.gdal_datapath");
 	}
 	else
