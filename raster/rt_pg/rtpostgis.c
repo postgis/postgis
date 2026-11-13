@@ -502,9 +502,8 @@ rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 
 static char *gdal_datapath = NULL;
 static char *gdal_vsi_options = NULL;
-
-static char *gdal_enabled_drivers = NULL;
-static bool enable_outdb_rasters = false;
+extern char *gdal_enabled_drivers;
+extern bool enable_outdb_rasters;
 
 /* ---------------------------------------------------------------- */
 /*  Useful variables                                                */
@@ -813,6 +812,11 @@ _PG_init(void)
 		/* In this narrow case the previously installed GUC is tied to the callback in */
 		/* the previously loaded library. Probably this is happening during an */
 		/* upgrade, so the old library is where the callback ties to. */
+		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
+
+		if (drivers != NULL)
+			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+
 		elog(WARNING,
 		     "'%s' is already set and cannot be changed until you reconnect",
 		     "postgis.gdal_enabled_drivers");
