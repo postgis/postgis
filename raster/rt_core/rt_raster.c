@@ -996,6 +996,18 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 	}
 	rt_raster_set_geotransform_matrix(raster, _gt);
 
+	/* Reject degenerate or non-finite geotransforms before inversion. */
+	{
+		double det = _gt[1] * _gt[5] - _gt[2] * _gt[4];
+		double det_scale = fabs(_gt[1] * _gt[5]) + fabs(_gt[2] * _gt[4]);
+		if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * det_scale)
+		{
+			rterror("rt_raster_compute_skewed_raster: Degenerate or non-finite geotransform determinant");
+			rt_raster_destroy(raster);
+			return NULL;
+		}
+	}
+
 	/* get inverse geotransform matrix */
 	if (!GDALInvGeoTransform(_gt, _igt))
 	{
@@ -1158,25 +1170,6 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 
 	RASTER_DEBUGF(4, "geopoint %f x %f at cell %d x %d", extent.MaxX, extent.MinY, (int)_r[0], (int)_r[1]);
 
-	raster->width = _r[0];
-	raster->height = _r[1];
-
-	/* initialize GEOS */
-	initGEOS(rtinfo, lwgeom_geos_error);
-
-	/* create reference LWPOLY */
-	{
-		LWPOLY *npoly = rt_util_envelope_to_lwpoly(extent);
-		if (npoly == NULL)
-		{
-			rterror("rt_raster_compute_skewed_raster: Could not build extent's geometry for covers test");
-			rt_raster_destroy(raster);
-			return NULL;
-		}
-
-		ngeom = (GEOSGeometry *)LWGEOM2GEOS(lwpoly_as_lwgeom(npoly), 0);
-		lwpoly_free(npoly);
-	}
 
 	do
 	{
