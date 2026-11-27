@@ -3,6 +3,15 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #6146, GT-807, Fix crash in BOX3D_combine() with a NULL box
+          (Alexander Lakhin)
+ - #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
+          (Alexander Lakhin)
+ - #6148, GT-809, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)
+ - GT-813, Return NULL from ST_LocateBetween for an empty multilinestring
+          (Andrew Kroh / ClickHouse)
+ - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
+          (Darafei Praliaskouski)
  - GT-815, Check postgis.enable_outdb_rasters when creating out-db bands
           (Andrew Kroh / ClickHouse)
 
