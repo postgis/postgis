@@ -299,6 +299,8 @@ PostGIS 3.7.1dev
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
+          (Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1045, [topology] Keep topology schemas out of search_path
