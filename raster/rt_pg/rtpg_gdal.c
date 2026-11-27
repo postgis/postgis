@@ -51,6 +51,7 @@ Datum RASTER_fromGDALRaster(PG_FUNCTION_ARGS);
 /* convert raster to GDAL raster */
 Datum RASTER_asGDALRaster(PG_FUNCTION_ARGS);
 Datum RASTER_getGDALDrivers(PG_FUNCTION_ARGS);
+extern bool enable_outdb_rasters;
 Datum RASTER_setGDALOpenOptions(PG_FUNCTION_ARGS);
 
 /* warp a raster using GDAL Warp API */
@@ -108,6 +109,17 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 		elog(
 		    ERROR,
 		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. Check that the bytea is of a GDAL supported format");
+		PG_RETURN_NULL();
+	}
+
+	/* A VRT in user-supplied bytea can name files that GDAL reads from the
+	 * server. Treat opening it as out-db access. */
+	if (!enable_outdb_rasters && strcmp(GDALGetDriverShortName(GDALGetDatasetDriver(hdsSrc)), "VRT") == 0)
+	{
+		GDALClose(hdsSrc);
+		VSIFCloseL(vsifp);
+		PG_FREE_IF_COPY(bytea_data, 0);
+		elog(ERROR, "RASTER_fromGDALRaster: Access to out-db rasters disabled, cannot open a VRT");
 		PG_RETURN_NULL();
 	}
 
