@@ -937,7 +937,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 		return NULL;
 	for (i = 0; i < 2; i++)
 	{
-		if (FLT_EQ(scale[i], 0.0))
+		if (scale[i] == 0.0 || isnan(scale[i]))
 		{
 			rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
 			return 0;
@@ -952,7 +952,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 	_gt[5] *= -1;
 
 	/* skew not provided or skew is zero, return raster of correct dim and spatial attributes */
-	if ((skew == NULL) || (FLT_EQ(skew[0], 0.0) && FLT_EQ(skew[1], 0.0)))
+	if ((skew == NULL) || ((skew[0] == 0.0 || isnan(skew[0])) && (skew[1] == 0.0 || isnan(skew[1]))))
 	{
 		int _dim[2] = {
 		    (int)fmax((fabs(extent.MaxX - extent.MinX) + (fabs(scale[0]) / 2.)) / fabs(scale[0]), 1),
