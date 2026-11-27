@@ -279,6 +279,23 @@ SQL
                 </varlistentry>
 
 
+                <varlistentry>
+                    <term><option>-A XxY</option></term>
+                    <term><option>--tile-origin XxY</option></term>
+                    <listitem>
+                        <para>
+                            Align the <option>-t</option> tile grid to the given map
+                            coordinate.  The coordinate must fall on the raster pixel grid.
+                            This option requires <option>-t</option> and is unavailable
+                            with <option>-R</option>. Edge tiles are padded as needed.
+                            Supply an unused pixel value with <option>-N</option> if any
+                            selected band needs padding and has no NODATA value.
+                            Overviews use the overview pixel corner at or before the
+                            requested origin in raster coordinates.
+                        </para>
+                        <para>Availability: 3.8.0</para>
+                    </listitem>
+                </varlistentry>
 
                 <varlistentry>
                     <term><option>-R, --register</option></term>

@@ -4994,6 +4994,16 @@ CREATE OR REPLACE FUNCTION st_tile(
 	AS $$ SELECT @extschema@._ST_tile($1, $2, $3, NULL::integer[], $4, $5) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_tile(
+	rast raster, width integer, height integer,
+	padwithnodata boolean, nodataval double precision,
+	gridx double precision, gridy double precision
+)
+	RETURNS SETOF raster
+	AS 'MODULE_PATHNAME', 'RASTER_tile_aligned'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- Raster Band Editors
 -----------------------------------------------------------------------

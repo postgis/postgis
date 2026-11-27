@@ -1,0 +1,1 @@
+-k -s 4326 -t 10x10 -A 0x0 -l 2 -C {regdir}/OverviewAlignedGridA.tif

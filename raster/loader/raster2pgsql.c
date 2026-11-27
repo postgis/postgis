@@ -33,6 +33,8 @@
 #include "gdal_vrt.h"
 #include "ogr_srs_api.h"
 #include <assert.h>
+#include <math.h>
+#include <stdint.h>
 #include <stdarg.h>
 
 #define xstr(s) str(s)
@@ -457,6 +459,11 @@ usage()
 	    _("  -P, --pad Pad right-most and bottom-most tiles to guarantee that all tiles\n"
 	      "     have the same width and height.\n"));
 	printf(
+	    _("  -A, --tile-origin <x>x<y> Align the -t tile grid to the given map\n"
+	      "      coordinate. The coordinate must fall on the raster pixel grid.\n"
+	      "      Requires -t and is unavailable with -R. Use -N if padding is\n"
+	      "      needed and any selected band has no NODATA value.\n"));
+	printf(
 	    _("  -R, --register Register the raster as an out-of-db (filesystem) raster. Provided\n"
 	      "      raster should have absolute path to the file\n"));
 	printf(
@@ -584,6 +591,56 @@ init_rastinfo(RASTERINFO *info)
 	info->nodataval = NULL;
 	memset(info->gt, 0, sizeof(double) * 6);
 	memset(info->tile_size, 0, sizeof(int) * 2);
+	memset(info->tile_origin_cell, 0, sizeof(info->tile_origin_cell));
+}
+
+static bool
+rtloader_parse_coord(const char *s, double *out)
+{
+	const char *p = s;
+	char *endptr = NULL;
+
+	if (!s || *s == '\0' || lw_ascii_isspace(*s))
+		return false;
+
+	if (*p == '+' || *p == '-')
+		p++;
+	if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
+		return false;
+
+	*out = strtod(s, &endptr);
+	return endptr != s && *endptr == '\0' && isfinite(*out);
+}
+
+static bool
+rtloader_parse_xy(const char *arg, double xy[2], const char *optname)
+{
+	/* Use the last separator so a hexadecimal prefix cannot hide an extra separator. */
+	const char *sep = strrchr(arg, 'x');
+	const char *sep_upper = strrchr(arg, 'X');
+	char xbuf[128];
+	size_t xlen;
+
+	if (!sep || (sep_upper && sep_upper > sep))
+		sep = sep_upper;
+
+	xlen = sep ? (size_t)(sep - arg) : 0;
+	if (!sep || sep == arg || *(sep + 1) == '\0' || xlen >= sizeof(xbuf))
+	{
+		rterror(_("Could not process %s"), optname);
+		return false;
+	}
+
+	/* Parse only the text before the separator, so "0x0" cannot be consumed as one hexadecimal number. */
+	memcpy(xbuf, arg, xlen);
+	xbuf[xlen] = '\0';
+	if (!rtloader_parse_coord(xbuf, &xy[0]) || !rtloader_parse_coord(sep + 1, &xy[1]))
+	{
+		rterror(_("Could not process %s"), optname);
+		return false;
+	}
+
+	return true;
 }
 
 static void
@@ -886,6 +943,8 @@ init_config(RTLOADERCFG *config)
 	config->nband = NULL;
 	config->nband_count = 0;
 	memset(config->tile_size, 0, sizeof(int) * 2);
+	config->tile_origin_set = false;
+	memset(config->tile_origin, 0, sizeof(double) * 2);
 	config->pad_tile = 0;
 	config->outdb = 0;
 	config->opt = 'c';
@@ -1687,9 +1746,34 @@ raise_block_cache(GDALDatasetH source, const RASTERINFO *info, GIntBig tile_widt
 	}
 }
 
+static bool
+check_tile_padding_nodata(const RTLOADERCFG *config, const RASTERINFO *info, const rt_tile_grid *grid, const int dim[2])
+{
+	if (!config->tile_origin_set || !rt_tile_grid_needs_padding(grid, dim, true))
+		return true;
+	for (uint32_t band = 0; band < info->nband_count; band++)
+	{
+		if (!info->hasnodata[band])
+		{
+			rterror(
+			    _("Tile origin alignment requires a NODATA value for padded band %d. Use -N to supply one."),
+			    info->nband[band]);
+			return false;
+		}
+	}
+	return true;
+}
+
 /* Read base tiles directly so GDAL can reuse source blocks across tile columns. */
 static rt_raster
-read_raster_tile(GDALDatasetH source, const RASTERINFO *info, const int size[2], const int offset[2], double gt[6])
+read_raster_tile(GDALDatasetH source,
+		 const RASTERINFO *info,
+		 const int size[2],
+		 const int origin[2],
+		 const int dst_offset[2],
+		 const int src_size[2],
+		 const int *band_map,
+		 double gt[6])
 {
 	rt_raster rast = rt_raster_new(size[0], size[1]);
 	if (!rast)
@@ -1697,12 +1781,6 @@ read_raster_tile(GDALDatasetH source, const RASTERINFO *info, const int size[2],
 
 	rt_raster_set_geotransform_matrix(rast, gt);
 	rt_raster_set_srid(rast, info->srid);
-	int width = GDALGetRasterXSize(source) - offset[0];
-	int height = GDALGetRasterYSize(source) - offset[1];
-	if (width > size[0])
-		width = size[0];
-	if (height > size[1])
-		height = size[1];
 
 	for (uint32_t i = 0; i < info->nband_count; i++)
 	{
@@ -1715,40 +1793,37 @@ read_raster_tile(GDALDatasetH source, const RASTERINFO *info, const int size[2],
 			return NULL;
 		}
 		rt_band band = rt_raster_get_band(rast, index);
-		/* Fill padded cells in the target type, avoiding the approximate-zero
-		 * conversion used by the Float64 band initializer. */
-		if (info->hasnodata[i] && (width != size[0] || height != size[1]))
-		{
-			uint8_t *data = rt_band_get_data(band);
-			int pixel_bytes = GDALGetDataTypeSizeBytes(type);
-			for (int y = 0; y < size[1]; y++)
-			{
-				int x_start = y < height ? width : 0;
-				int count = size[0] - x_start;
-				if (count > 0)
-					GDALCopyWords(&nodata,
-						      GDT_Float64,
-						      0,
-						      data + ((size_t)y * size[0] + x_start) * pixel_bytes,
-						      type,
-						      pixel_bytes,
-						      count);
-			}
-		}
-		GDALRasterBandH gdal_band = GDALGetRasterBand(source, info->nband[i]);
+		uint8_t *data = rt_band_get_data(band);
 		int pixel_bytes = GDALGetDataTypeSizeBytes(type);
+		int line_bytes = size[0] * pixel_bytes;
+
+		/* Fill in the target type to preserve small nonzero Float64 nodata values.
+		 * RasterIO below overwrites only the intersection with the source. */
+		if (info->hasnodata[i] && (src_size[0] != size[0] || src_size[1] != size[1]))
+		{
+			for (uint32_t row = 0; row < (uint32_t)size[1]; row++)
+				GDALCopyWords(&nodata,
+					      GDT_Float64,
+					      0,
+					      data + (size_t)row * line_bytes,
+					      type,
+					      pixel_bytes,
+					      size[0]);
+		}
+
+		GDALRasterBandH gdal_band = GDALGetRasterBand(source, band_map ? band_map[i] : i + 1);
 		if (GDALRasterIO(gdal_band,
 				 GF_Read,
-				 offset[0],
-				 offset[1],
-				 width,
-				 height,
-				 rt_band_get_data(band),
-				 width,
-				 height,
+				 origin[0] + dst_offset[0],
+				 origin[1] + dst_offset[1],
+				 src_size[0],
+				 src_size[1],
+				 data + (size_t)dst_offset[1] * line_bytes + dst_offset[0] * pixel_bytes,
+				 src_size[0],
+				 src_size[1],
 				 type,
 				 pixel_bytes,
-				 size[0] * pixel_bytes) != CE_None)
+				 line_bytes) != CE_None)
 		{
 			raster_destroy(rast);
 			return NULL;
@@ -1782,11 +1857,15 @@ build_overview(int idx,
 	const char *ovtable = NULL;
 	int use_source_overview;
 
-	VRTDatasetH hdsDst;
-	VRTSourcedRasterBandH hbandDst;
 	int tile_size[2] = {0};
 	int _tile_size[2] = {0};
 	int ntiles[2] = {1, 1};
+	int src_offset[2] = {0};
+	int src_size[2] = {0};
+	int tile_origin[2] = {0};
+	rt_tile_grid grid;
+	double overview_origin_cell[2] = {0};
+	double overview_origin_offset[2] = {0};
 	int xtile = 0;
 	int ytile = 0;
 	double gt[6] = {0.};
@@ -1841,21 +1920,34 @@ build_overview(int idx,
 		double origin[2];
 		static const double alignment_epsilon = 1e-12;
 
-		if (!GDALInvGeoTransform(refinfo->gt, invgt))
+		if (config->tile_origin_set)
 		{
-			rterror(_("build_overview: Could not invert reference raster geotransform"));
-			GDALClose(hdsSrc);
-			return 0;
+			const double source_origin[2] = {info->gt[0], info->gt[3]};
+			if (!rt_tile_origin_cell(refinfo->gt, source_origin, origin))
+			{
+				GDALClose(hdsSrc);
+				return 0;
+			}
+		}
+		else
+		{
+			if (!GDALInvGeoTransform(refinfo->gt, invgt))
+			{
+				rterror(_("Could not invert reference raster geotransform"));
+				GDALClose(hdsSrc);
+				return 0;
+			}
+			GDALApplyGeoTransform(invgt, info->gt[0], info->gt[3], origin, origin + 1);
 		}
 
 		/* Keep per-input overviews on the same factor grid as the first
 		 * aligned source raster. Without this, aligned inputs with offsets
 		 * not divisible by the overview factor produce misaligned overviews. */
-		GDALApplyGeoTransform(invgt, info->gt[0], info->gt[3], origin, origin + 1);
 		for (uint32_t axis = 0; axis < 2; axis++)
 		{
 			snapped[axis] = floor((origin[axis] / factor) + alignment_epsilon) * factor;
-			double offset = (origin[axis] - snapped[axis]) / factor;
+			overview_origin_offset[axis] = snapped[axis] - origin[axis];
+			double offset = -overview_origin_offset[axis] / factor;
 			if (offset > alignment_epsilon)
 			{
 				/* VRT windows are integer-valued: round the start and derive
@@ -1889,11 +1981,24 @@ build_overview(int idx,
 	else
 		tile_size[1] = config->tile_size[1];
 
-	/* number of tiles */
-	if (tile_size[0] != dimOv[0])
-		ntiles[0] = (dimOv[0] + tile_size[0] - 1) / tile_size[0];
-	if (tile_size[1] != dimOv[1])
-		ntiles[1] = (dimOv[1] + tile_size[1] - 1) / tile_size[1];
+	if (config->tile_origin_set)
+	{
+		/* Overview pixels are coarser. Keep the source grid phase by using
+		 * the overview pixel corner at or before the requested origin. */
+		for (uint32_t axis = 0; axis < 2; axis++)
+			overview_origin_cell[axis] =
+			    floor((info->tile_origin_cell[axis] - overview_origin_offset[axis]) / factor);
+	}
+	if (!rt_tile_grid_init(&grid, overview_origin_cell, dimOv, tile_size) ||
+	    !check_tile_padding_nodata(config, info, &grid, dimOv))
+	{
+		GDALClose(hdsOv);
+		GDALClose(hdsSrc);
+		return 0;
+	}
+
+	ntiles[0] = grid.count[0];
+	ntiles[1] = grid.count[1];
 
 	/* working copy of geotransform matrix */
 	memcpy(gt, gtOv, sizeof(double) * 6);
@@ -1903,75 +2008,29 @@ build_overview(int idx,
 	for (ytile = 0; ytile < ntiles[1]; ytile++)
 	{
 
-		/* edge y tile */
-		if (!config->pad_tile && (ytile + 1) == ntiles[1])
-			_tile_size[1] = dimOv[1] - (ytile * tile_size[1]);
-		else
-			_tile_size[1] = tile_size[1];
-
 		for (xtile = 0; xtile < ntiles[0]; xtile++)
 		{
-			/*
-			char fn[100];
-			sprintf(fn, "/tmp/ovtile%d.vrt", (ytile * ntiles[0]) + xtile);
-			*/
-
-			/* edge x tile */
-			if (!config->pad_tile && (xtile + 1) == ntiles[0])
-				_tile_size[0] = dimOv[0] - (xtile * tile_size[0]);
-			else
-				_tile_size[0] = tile_size[0];
+			rt_tile_grid_window(&grid,
+					    (int[2]){xtile, ytile},
+					    dimOv,
+					    config->pad_tile || config->tile_origin_set,
+					    false,
+					    tile_origin,
+					    src_offset,
+					    src_size,
+					    _tile_size);
 
 			/* compute tile's upper-left corner */
-			GDALApplyGeoTransform(gtOv, xtile * tile_size[0], ytile * tile_size[1], &(gt[0]), &(gt[3]));
+			GDALApplyGeoTransform(gtOv, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
-			/* create VRT dataset */
-			hdsDst = VRTCreate(_tile_size[0], _tile_size[1]);
-			/*
-			GDALSetDescription(hdsDst, fn);
-			*/
-			GDALSetProjection(hdsDst, info->srs);
-			GDALSetGeoTransform(hdsDst, gt);
-
-			/* add bands as simple sources */
-			for (uint32_t j = 0; j < info->nband_count; j++)
-			{
-				GDALAddBand(hdsDst, info->gdalbandtype[j], NULL);
-				hbandDst = (VRTSourcedRasterBandH)GDALGetRasterBand(hdsDst, j + 1);
-
-				if (info->hasnodata[j])
-					GDALSetRasterNoDataValue(hbandDst, info->nodataval[j]);
-
-				VRTAddSimpleSource(hbandDst,
-						   GDALGetRasterBand(hdsOv, j + 1),
-						   xtile * tile_size[0],
-						   ytile * tile_size[1],
-						   _tile_size[0],
-						   _tile_size[1],
-						   0,
-						   0,
-						   _tile_size[0],
-						   _tile_size[1],
-						   "near",
-						   VRT_NODATA_UNSET);
-			}
-
-			/* make sure VRT reflects all changes */
-			VRTFlushCache(hdsDst);
-
-			/* convert VRT dataset to rt_raster */
-			rast = rt_raster_from_gdal_dataset(hdsDst);
+			rast = read_raster_tile(hdsOv, info, _tile_size, tile_origin, src_offset, src_size, NULL, gt);
 			if (rast == NULL)
 			{
-				rterror(_("build_overview: Could not convert VRT dataset to PostGIS raster"));
-				GDALClose(hdsDst);
+				rterror(_("Could not read overview tile"));
 				GDALClose(hdsOv);
 				GDALClose(hdsSrc);
 				return 0;
 			}
-
-			/* set srid if provided */
-			rt_raster_set_srid(rast, info->srid);
 
 			/* convert rt_raster to hexwkb */
 			hex = rt_raster_to_hexwkb(rast, FALSE, &hexlen);
@@ -1980,7 +2039,6 @@ build_overview(int idx,
 			if (hex == NULL)
 			{
 				rterror(_("build_overview: Could not convert PostGIS raster to hex WKB"));
-				GDALClose(hdsDst);
 				GDALClose(hdsOv);
 				GDALClose(hdsSrc);
 				return 0;
@@ -1988,8 +2046,6 @@ build_overview(int idx,
 
 			/* add hexwkb to tileset */
 			append_stringbuffer(tileset, hex);
-
-			GDALClose(hdsDst);
 
 			/* flush if tileset gets too big */
 			if (tileset->length >= config->max_tiles_per_copy)
@@ -2030,6 +2086,11 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 	uint32_t i = 0;
 	int ntiles[2] = {1, 1};
 	int _tile_size[2] = {0, 0};
+	int src_offset[2] = {0, 0};
+	int src_size[2] = {0, 0};
+	int tile_origin[2] = {0, 0};
+	int dim[2] = {0, 0};
+	rt_tile_grid grid;
 	int xtile = 0;
 	int ytile = 0;
 	int naturalx = 1;
@@ -2274,11 +2335,17 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 		return 0;
 	}
 
-	/* number of tiles */
-	if ((uint32_t)info->tile_size[0] != info->dim[0])
-		ntiles[0] = (info->dim[0] + info->tile_size[0] - 1) / info->tile_size[0];
-	if ((uint32_t)info->tile_size[1] != info->dim[1])
-		ntiles[1] = (info->dim[1] + info->tile_size[1] - 1) / info->tile_size[1];
+	dim[0] = (int)info->dim[0];
+	dim[1] = (int)info->dim[1];
+	if ((config->tile_origin_set && !rt_tile_origin_cell(info->gt, config->tile_origin, info->tile_origin_cell)) ||
+	    !rt_tile_grid_init(&grid, info->tile_origin_cell, dim, info->tile_size) ||
+	    !check_tile_padding_nodata(config, info, &grid, dim))
+	{
+		GDALClose(hdsSrc);
+		return 0;
+	}
+	ntiles[0] = grid.count[0];
+	ntiles[1] = grid.count[1];
 
 	/* estimate size of 1 tile */
 	/* Reserve 10% for tile overhead. Divide the limit in a wider type. */
@@ -2295,28 +2362,22 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 		/* each tile is a raster */
 		for (ytile = 0; ytile < ntiles[1]; ytile++)
 		{
-			/* edge y tile */
-			if (!config->pad_tile && ntiles[1] > 1 && (ytile + 1) == ntiles[1])
-				_tile_size[1] = info->dim[1] - (ytile * info->tile_size[1]);
-			else
-				_tile_size[1] = info->tile_size[1];
-
 			for (xtile = 0; xtile < ntiles[0]; xtile++)
 			{
 				int tile_is_nodata = !config->skip_nodataval_check;
 
-				/* edge x tile */
-				if (!config->pad_tile && ntiles[0] > 1 && (xtile + 1) == ntiles[0])
-					_tile_size[0] = info->dim[0] - (xtile * info->tile_size[0]);
-				else
-					_tile_size[0] = info->tile_size[0];
+				rt_tile_grid_window(&grid,
+						    (int[2]){xtile, ytile},
+						    dim,
+						    config->pad_tile,
+						    true,
+						    tile_origin,
+						    src_offset,
+						    src_size,
+						    _tile_size);
 
 				/* compute tile's upper-left corner */
-				GDALApplyGeoTransform(info->gt,
-						      xtile * info->tile_size[0],
-						      ytile * info->tile_size[1],
-						      &(gt[0]),
-						      &(gt[3]));
+				GDALApplyGeoTransform(info->gt, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
 				/* create raster object */
 				rast = rt_raster_new(_tile_size[0], _tile_size[1]);
@@ -2362,8 +2423,7 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				}
 
 				/* convert rt_raster to hexwkb */
-				if (!tile_is_nodata)
-					hex = rt_raster_to_hexwkb(rast, FALSE, &hexlen);
+				hex = tile_is_nodata ? NULL : rt_raster_to_hexwkb(rast, FALSE, &hexlen);
 				raster_destroy(rast);
 
 				if (!hex && !tile_is_nodata)
@@ -2373,7 +2433,7 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				}
 
 				/* add hexwkb to tileset */
-				if (!tile_is_nodata)
+				if (hex)
 					append_stringbuffer(tileset, hex);
 
 				/* flush if tileset gets too big */
@@ -2408,25 +2468,26 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 		for (ytile = 0; ytile < ntiles[1]; ytile++)
 		{
 
-			/* edge y tile */
-			if (!config->pad_tile && ntiles[1] > 1 && (ytile + 1) == ntiles[1])
-				_tile_size[1] = info->dim[1] - (ytile * info->tile_size[1]);
-			else
-				_tile_size[1] = info->tile_size[1];
-
 			for (xtile = 0; xtile < ntiles[0]; xtile++)
 			{
 				int tile_is_nodata = !config->skip_nodataval_check;
-				/* edge x tile */
-				if (!config->pad_tile && ntiles[0] > 1 && (xtile + 1) == ntiles[0])
-					_tile_size[0] = info->dim[0] - (xtile * info->tile_size[0]);
-				else
-					_tile_size[0] = info->tile_size[0];
 
-				const int offset[2] = {xtile * info->tile_size[0], ytile * info->tile_size[1]};
-				GDALApplyGeoTransform(info->gt, offset[0], offset[1], &gt[0], &gt[3]);
+				rt_tile_grid_window(&grid,
+						    (int[2]){xtile, ytile},
+						    dim,
+						    config->pad_tile || config->tile_origin_set,
+						    true,
+						    tile_origin,
+						    src_offset,
+						    src_size,
+						    _tile_size);
 
-				rast = read_raster_tile(hdsSrc, info, _tile_size, offset, gt);
+				/* compute tile's upper-left corner */
+				GDALApplyGeoTransform(info->gt, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
+
+				rast = read_raster_tile(
+				    hdsSrc, info, _tile_size, tile_origin, src_offset, src_size, info->nband, gt);
+
 				if (!rast)
 				{
 					rterror(_("Could not read raster tile"));
@@ -2444,8 +2505,7 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				}
 
 				/* convert rt_raster to hexwkb */
-				if (!tile_is_nodata)
-					hex = rt_raster_to_hexwkb(rast, FALSE, &hexlen);
+				hex = tile_is_nodata ? NULL : rt_raster_to_hexwkb(rast, FALSE, &hexlen);
 				raster_destroy(rast);
 
 				if (!hex && !tile_is_nodata)
@@ -2456,7 +2516,7 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				}
 
 				/* add hexwkb to tileset */
-				if (!tile_is_nodata)
+				if (hex)
 					append_stringbuffer(tileset, hex);
 
 				/* flush if tileset gets too big */
@@ -3063,6 +3123,23 @@ main(int argc, char **argv)
 		{
 			config->pad_tile = 1;
 		}
+		/* tile origin */
+		else if (option_matches(argv[argit], "-A", "--tile-origin"))
+		{
+			optarg = option_value(argc, argv, &argit, "--tile-origin");
+			if (!optarg)
+			{
+				rterror(_("-A/--tile-origin requires a value"));
+				rtdealloc_config(config);
+				exit(1);
+			}
+			if (!rtloader_parse_xy(optarg, config->tile_origin, "-A/--tile-origin"))
+			{
+				rtdealloc_config(config);
+				exit(1);
+			}
+			config->tile_origin_set = true;
+		}
 		/* out-of-db raster */
 		else if (CSEQUAL(argv[argit], "-R") || CSEQUAL(argv[argit], "--register"))
 		{
@@ -3426,6 +3503,21 @@ main(int argc, char **argv)
 		if (config->copy_statements)
 		{
 			rterror(_("Invalid argument combination - cannot use -Y with -s FROM_SRID:TO_SRID"));
+			exit(1);
+		}
+	}
+	if (config->tile_origin_set)
+	{
+		if (config->outdb)
+		{
+			rterror(_("Invalid argument combination - cannot use -A with -R"));
+			rtdealloc_config(config);
+			exit(1);
+		}
+		if (!config->tile_size[0] && !config->tile_size[1])
+		{
+			rterror(_("Invalid argument combination - cannot use -A without -t"));
+			rtdealloc_config(config);
 			exit(1);
 		}
 	}
