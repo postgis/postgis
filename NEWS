@@ -17,7 +17,13 @@ PostGIS 3.2.11
           determinants (Waniya Badar)
  - #6156, GT-843, GH-1192, Faster ST_AsMVT tile packing without protobuf-c's generic
           packer (John Carmack)
- - GT-815, Check postgis.enable_outdb_rasters when creating out-db bands
+ - GT-812, GT-850, Check named geometry column types in row encoders
+          (Andrew Kroh / ClickHouse)
+ - GT-814, GT-850, [raster] Respect enabled GDAL drivers when opening datasets
+          (Andrew Kroh / ClickHouse)
+ - GH-1183, GT-850, Handle allocation failures during shapefile export
+          (Maksim Korotkov / Postgres Professional, Darafei Praliaskouski)
+ - GT-815, GT-850, Check postgis.enable_outdb_rasters when creating out-db bands
           (Andrew Kroh / ClickHouse)
 
  - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)
