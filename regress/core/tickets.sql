@@ -1613,3 +1613,10 @@ SELECT '#6159', ST_Area(
 RESET client_min_messages;
 
 SELECT '#5597', ST_AsGeoJSON(r.*) from (values (null::geometry)) as r(geom);
+
+-- https://trac.osgeo.org/postgis/ticket/6146
+CREATE TEMP TABLE t6146 (x box2d);
+INSERT INTO t6146 VALUES (NULL);
+SELECT '#6146.a', ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, NULL::geometry) IS NULL FROM t6146;
+SELECT '#6146.b', ST_AsText(ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, 'POINT(1 2 3)'::geometry)) FROM t6146;
+DROP TABLE t6146;

@@ -484,3 +484,5 @@ public|test5978|shape|2|4326|POINT
 makepolygon-null-holes|4
 #6159|t
 #5597|{"type": "Feature", "geometry": null, "properties": {}}
+#6146.a|t
+#6146.b|POINT Z (1 2 3)
