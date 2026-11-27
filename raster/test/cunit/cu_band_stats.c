@@ -209,8 +209,7 @@ static void test_band_stats() {
 	cu_free_raster(raster);
 }
 
-static void test_band_value_count() {
-	rt_valuecount vcnts = NULL;
+static void test_band_value_count() {	rt_valuecount vcnts = NULL;
 
 	rt_raster raster;
 	rt_band band;
@@ -272,6 +271,7 @@ void band_stats_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("band_stats", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_stats);
+	PG_ADD_TEST(suite, test_band_stats_small_sample_wide_raster);
 	PG_ADD_TEST(suite, test_band_value_count);
 }
 
