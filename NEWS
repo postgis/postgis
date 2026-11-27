@@ -13,6 +13,8 @@ PostGIS 3.2.11
           (Andrew Kroh / ClickHouse)
  - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
           (Darafei Praliaskouski)
+ - #6158, GT-843, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
+          determinants (Waniya Badar)
  - GT-815, Check postgis.enable_outdb_rasters when creating out-db bands
           (Andrew Kroh / ClickHouse)
 
