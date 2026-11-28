@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-991, ST_AsFlatGeobuf preserves property positions and rejects
+   unsupported types (reported by Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #5864, GT-403, GH-918, [topology] Preserve face 0 in TopoGeo_AddLinestring
    (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
    Research; fixed by Darafei Praliaskouski)
