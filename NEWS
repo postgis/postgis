@@ -167,6 +167,8 @@ PostGIS 3.7.1dev
  - GT-992, [raster] Reject oversized raster neighborhood requests
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - #6163, ST_Area of a geography on the sphere computes on the sphere, not on
+          the spheroid scaled to its mean radius (Esteban Zimanyi)
 
 * Enhancements *
 
