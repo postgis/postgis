@@ -2,5 +2,51 @@
 #5711|-checking-
 #5310|cyclic_linework_preserved
 #5310|open_and_zero_tolerance_unchanged
+#5722 zero|after first line|2|1|0|t|
+#5722 zero|after crossing line|6|6|0|t|t
+#5722 auto|after first line|2|1|0|t|
+#5722 auto|after crossing line|6|6|0|t|t
+#5722 scaled zero|after first line|2|1|0|t|
+#5722 scaled zero|after crossing line|6|6|0|t|t
+#5722 scaled auto|after first line|2|1|0|t|
+#5722 scaled auto|after crossing line|6|6|0|t|t
+#1176.1|far 1|tol -1|6|5|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.1|far 1|tol 0|6|4|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.1|far 1|tol 1e-6|6|4|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.1|far 1000000|tol -1|4|4|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.1|far 1000000|tol 0|6|4|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.1|far 1000000|tol 1e-6|6|5|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.2|far 1|tol -1|8|7|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.2|far 1|tol 0|8|7|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.2|far 1|tol 1e-6|8|7|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.2|far 1000000|tol -1|5|5|0|lines_kept=false|iso_kept=true|distinct_nodes=false
+#1176.2|far 1000000|tol 0|8|7|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.2|far 1000000|tol 1e-6|8|7|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.3|far 1|tol -1|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.3|far 1|tol 0|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.3|far 1|tol 1e-6|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.3|far 1000000|tol -1|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.3|far 1000000|tol 0|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.3|far 1000000|tol 1e-6|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.4|far 1|tol -1|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.4|far 1|tol 0|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.4|far 1|tol 1e-6|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.4|far 1000000|tol -1|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+#1176.4|far 1000000|tol 0|3|1|0|lines_kept=true|iso_kept=true|distinct_nodes=true
+#1176.4|far 1000000|tol 1e-6|2|1|0|lines_kept=false|iso_kept=false|distinct_nodes=false
+closed-node|1
+closed-addpolygon|t
+closed-valid|0
+closed-faces|1
+closed-edges|2|t
+Topology 'closed_polygon_tol' dropped
 #5859|target_edges|4
 #5859|invalidities|0
+review1176_self|tol 0|nodes 4|edges 3|line_kept t|iso_kept 1|invalid 0
+review1176_self|tol 1e-6|nodes 4|edges 3|line_kept t|iso_kept 1|invalid 0
+review1176_edges|8|7|0
+review1176_endpoint|tol 0|nodes 5|edges 4|crossing_degree 4|end_degree 1|iso_kept 0|line_kept t|invalid 0
+review1176_endpoint|iso|tol 0|nodes 6|edges 4|crossing_degree 4|end_degree 1|iso_kept 1|line_kept t|invalid 0
+review1176_endpoint|iso|tol 1e-6|nodes 6|edges 4|crossing_degree 4|end_degree 1|iso_kept 1|line_kept t|invalid 0
+review1176_selfx|nodes 6|edges 6|self_node 1|crossing_node 1|invalid 0
+review1176_foreign|nodes 6|edges 4|iso_face 0|invalid 0
