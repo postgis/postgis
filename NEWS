@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-888, Quote identifiers in ST_FindExtent dynamic queries
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - GT-929, GT-870, Preserve signed-area residuals on 32-bit builds (Darafei Praliaskouski)
 
  - GT-988, [topology] Quote TopoGeometry constraint identifiers
