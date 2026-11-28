@@ -157,6 +157,8 @@ PostGIS 3.7.1dev
  - GT-1012, Reject dimension mismatches in nested WKT collections
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - GT-922, GH-1196, Keep EMPTY rows in GiST @ scans; REINDEX to apply
+   (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
