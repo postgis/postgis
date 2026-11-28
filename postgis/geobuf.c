@@ -381,7 +381,7 @@ encode_poly(struct geobuf_agg_context *ctx, LWPOLY *lwpoly)
 	for (i = 0; i < nrings; i++)
 	{
 		pa = lwpoly->rings[i];
-		len = pa->npoints - 1;
+		len = pa->npoints > 0 ? pa->npoints - 1 : 0;
 		coords = encode_coords(ctx, pa, coords, len, offset);
 		offset += len * ctx->dimensions;
 		lengths[i] = len;
@@ -436,7 +436,7 @@ encode_mpoly(struct geobuf_agg_context *ctx, LWMPOLY *lwmpoly)
 		for (j = 0; j < nrings; j++)
 		{
 			pa = lwmpoly->geoms[i]->rings[j];
-			len = pa->npoints - 1;
+			len = pa->npoints > 0 ? pa->npoints - 1 : 0;
 			coords = encode_coords(ctx, pa, coords, len, offset);
 			offset += len * ctx->dimensions;
 			lengths[c++] = len;
