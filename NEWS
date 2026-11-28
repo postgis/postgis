@@ -182,6 +182,9 @@ PostGIS 3.7.1dev
    (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1014, Compare matching NaN NURBS knots as equal
    (Darafei Praliaskouski)
+ - GT-1048, [raster] Keep ST_NearestValue, ST_Neighborhood and callback-based
+   ST_MapAlgebra nearest-pixel scans interruptible (Aleksander Alekseev / Tiger
+   Data, Darafei Praliaskouski)
 
 * Enhancements *
 
