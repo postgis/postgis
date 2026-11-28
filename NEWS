@@ -119,6 +119,8 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-980, GT-266, [topology] Fix compiler warnings for 64-bit IDs
    (Nicklas Larsson, Darafei Praliaskouski)
+ - GT-985, [raster] Reject NaN quantile inputs
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
