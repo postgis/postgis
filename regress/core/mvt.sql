@@ -789,3 +789,11 @@ BEGIN
     RAISE EXCEPTION 'MVT accepted rows with different record layouts';
 END;
 $$;
+
+-- Empty line components contribute no MVT geometry commands.
+WITH q(geom) AS (
+    VALUES
+        ('MULTILINESTRING((0 0,1 1),(2 2,3 3),(4 4,5 5))'::geometry),
+        ('MULTILINESTRING((0 0,1 1),EMPTY)'::geometry)
+)
+SELECT 'EL1', octet_length(ST_AsMVT(q)) > 0 FROM q;
