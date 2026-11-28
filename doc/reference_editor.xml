@@ -2249,8 +2249,9 @@ of interest not spawned from one side to the other.
 			grid.</para>
 
 		<note>
-		  <para>The returned geometry might lose its simplicity (see
-		  <xref linkend="ST_IsSimple"/>).</para>
+		  <para>The returned geometry can lose simplicity or validity as
+		  coordinates move. Use <xref linkend="ST_ReducePrecision"/> if a
+		  valid result is required from valid input.</para>
 		</note>
 
 		<note>
