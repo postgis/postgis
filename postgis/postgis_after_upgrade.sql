@@ -27,12 +27,12 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM pg_catalog.pg_attribute
-     WHERE attrelid = '@extschema@.spatial_ref_sys'::pg_catalog.regclass
+     WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
       AND attname = 'srtext'
       AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
       AND NOT attisdropped
   ) THEN
-     ALTER TABLE @extschema@.spatial_ref_sys
+     ALTER TABLE spatial_ref_sys
     ALTER COLUMN srtext TYPE text;
   END IF;
 END;
