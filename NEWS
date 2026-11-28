@@ -50,6 +50,8 @@ PostGIS 3.7.1dev
           Darafei Praliaskouski)
  - GT-879, [raster] Select a pixel type from an available input band in two-raster map algebra
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-873, Reject excessively nested collections before recursive geometry output
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
