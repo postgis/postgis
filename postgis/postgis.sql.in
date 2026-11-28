@@ -2427,22 +2427,15 @@ BEGIN
 			END IF;
 			gsrid := gc.srid; gtype := gc.type; gndims := gc.dims;
 
-			-- The casts below are not decoration.  Qualifying a call with
-			-- @extschema@ picks the best match in that schema, not our function,
-			-- and gtype is text where postgis_type_name takes varchar, nspname is
-			-- name where postgis_constraint_srid takes text.  A user holding
-			-- CREATE on the install schema could add the exactly matching
-			-- overload and have it run with the rights of whoever maintains the
-			-- geometry columns.  Passing the declared types leaves no better
-			-- candidate to find.
+			-- Match the helper's declared argument types explicitly.
 			IF use_typmod THEN
 				BEGIN
 					EXECUTE 'ALTER TABLE ' || quote_ident(gcs.nspname) || '.' || quote_ident(gcs.relname) || ' ALTER COLUMN ' || quote_ident(gcs.attname) ||
-						' TYPE geometry(' || @extschema@.postgis_type_name(gtype::varchar, gndims::integer, true) || ', ' || gsrid::text  || ') ';
+						' TYPE geometry(' || @extschema@.postgis_type_name(gtype::varchar, gndims, true) || ', ' || gsrid::text  || ') ';
 					inserted := inserted + 1;
 				EXCEPTION
 						WHEN invalid_parameter_value OR feature_not_supported THEN
-						RAISE WARNING 'Could not convert ''%'' in ''%.%'' to use typmod with srid %, type %: %', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), gsrid, @extschema@.postgis_type_name(gtype::varchar, gndims::integer, true), SQLERRM;
+						RAISE WARNING 'Could not convert ''%'' in ''%.%'' to use typmod with srid %, type %: %', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), gsrid, @extschema@.postgis_type_name(gtype::varchar, gndims, true), SQLERRM;
 							gc_is_valid := false;
 				END;
 
@@ -2536,7 +2529,7 @@ BEGIN
 	-- Verify geometry type
 	-- Call with the declared argument types so no better matching overload
 	-- in the install schema can take the call (see populate_geometry_columns)
-	IF (@extschema@.postgis_type_name(new_type::varchar, new_dim::integer, true) IS NULL )
+	IF (@extschema@.postgis_type_name(new_type, new_dim, true) IS NULL )
 	THEN
 		RAISE EXCEPTION 'Invalid type name "%(%)" - valid ones are:
 	POINT, MULTIPOINT,
@@ -2622,7 +2615,7 @@ BEGIN
 		 sql := 'ALTER TABLE ' ||
 			quote_ident(real_schema) || '.' || quote_ident(table_name)
 			|| ' ADD COLUMN ' || quote_ident(column_name) ||
-			' geometry(' || @extschema@.postgis_type_name(new_type::varchar, new_dim::integer, true) || ', ' || new_srid::text || ')';
+			' geometry(' || @extschema@.postgis_type_name(new_type, new_dim, true) || ', ' || new_srid::text || ')';
 		RAISE DEBUG '%', sql;
 	ELSE
 		sql := 'ALTER TABLE ' ||
@@ -2972,7 +2965,7 @@ BEGIN
 		-- We are using postgis_type_name to lookup the new name
 		-- (in case Paul changes his mind and flips geometry_columns to return old upper case name)
 		EXECUTE 'ALTER TABLE ' || quote_ident(real_schema) || '.' || quote_ident(table_name) ||
-		' ALTER COLUMN ' || quote_ident(column_name) || ' TYPE  geometry(' || @extschema@.postgis_type_name(myrec.type::varchar, myrec.coord_dimension::integer, true) || ', ' || new_srid::text || ') USING @extschema@.ST_SetSRID(' || quote_ident(column_name) || ',' || new_srid::text || ');' ;
+		' ALTER COLUMN ' || quote_ident(column_name) || ' TYPE  geometry(' || @extschema@.postgis_type_name(myrec.type, myrec.coord_dimension, true) || ', ' || new_srid::text || ') USING @extschema@.ST_SetSRID(' || quote_ident(column_name) || ',' || new_srid::text || ');' ;
 	END IF;
 
 	RETURN real_schema || '.' || table_name || '.' || column_name ||' SRID changed to ' || new_srid::text;

@@ -89,6 +89,29 @@ END $$;
 SELECT conname FROM pg_constraint WHERE conrelid = 'feature3'::regclass AND contype = 'c';
 DROP TABLE feature3;
 
+CREATE TABLE feature4(id integer);
+CREATE FUNCTION public.id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected id overload'; END $$;
+CREATE FUNCTION public.layer_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected layer_id overload'; END $$;
+CREATE FUNCTION public.topology_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected topology_id overload'; END $$;
+CREATE FUNCTION public.type(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected type overload'; END $$;
+
+SELECT addtopogeometrycolumn('tt', 'public', 'feature4', 'tg', 'POINT');
+INSERT INTO feature4(id, tg)
+  SELECT 1, ROW(topology_id, layer_id, 1, 1)::topology.TopoGeometry
+  FROM topology.layer
+  WHERE schema_name = 'public' AND table_name = 'feature4';
+SELECT topology.DropTopoGeometryColumn('public', 'feature4', 'tg');
+DROP TABLE feature4;
+
+DROP FUNCTION public.id(topology.TopoGeometry);
+DROP FUNCTION public.layer_id(topology.TopoGeometry);
+DROP FUNCTION public.topology_id(topology.TopoGeometry);
+DROP FUNCTION public.type(topology.TopoGeometry);
+
 drop table feature;
 drop table feature2;
 select droptopology('tt');
