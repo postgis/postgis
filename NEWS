@@ -209,6 +209,9 @@ PostGIS 3.7.1dev
  - GT-1016, [topology] Preserve ValidateTopology search_path and resolve IDs
    (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data; fixed by
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1023, Fix unpackaged schema lookup for ST_Transform and
+   ST_AsGeoJSON(record) (reported by Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
