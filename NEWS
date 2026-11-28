@@ -42,6 +42,9 @@ PostGIS 3.7.1dev
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-859, Validate fixed fid and geometry types when reading FlatGeobuf
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-858, Reject mismatched row layouts in ST_AsMVT, ST_AsGeobuf, and ST_AsFlatGeobuf
+   (reported by Dawid Żak / Software Mansion;
+   fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
