@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, [geography] Geography distance and intersection no
+          longer treat antipodal edge endpoints as touching (Esteban Zimányi /
+          Université libre de Bruxelles, Darafei Praliaskouski)
  - Fix compilation with PostgreSQL 9.6
           (Darafei Praliaskouski)
  - #1502, ST_DWithin and ST_Distance find points lying on a segment again
@@ -760,10 +763,6 @@ the docs (or explicitly with `make -C regress visual-examples`).
 
  - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
           (Aleksander Alekseev / Tiger Data)
-
- - #6130, #6128, GT-1004, [geography] Geography distance and intersection no
-          longer treat antipodal edge endpoints as touching (Esteban Zimányi /
-          Université libre de Bruxelles)
 
  - #6139, GT-1049, [geometry] Fix CurvePolygon winding in ST_IsPolygonCW,
           ST_IsPolygonCCW, ST_ForcePolygonCW, ST_ForcePolygonCCW and ST_ForceRHR

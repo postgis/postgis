@@ -1530,3 +1530,24 @@ INSERT INTO t6146 VALUES (NULL);
 SELECT '#6146.a', ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, NULL::geometry) IS NULL FROM t6146;
 SELECT '#6146.b', ST_AsText(ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, 'POINT(1 2 3)'::geometry)) FROM t6146;
 DROP TABLE t6146;
+
+-- Two lines with antipodal endpoints but no common point.
+WITH lines(a, b) AS (VALUES (geography 'LINESTRING(-90 0,0 0)', geography 'LINESTRING(90 0,0 60)'))
+SELECT '#6130', round(ST_Distance(a, b)::numeric, 1),
+  round(ST_Distance(a, b, false)::numeric, 1), ST_Intersects(a, b),
+  ST_DWithin(a, b, 1000)
+FROM lines;
+
+-- The stab line meets the antipode of a vertex of this polar polygon.
+WITH shape(poly, pt) AS (VALUES (
+  geography 'POLYGON((0 0,90 0,90 45,90 90,0 45,0 0))', geography 'POINT(45 10)'))
+SELECT '#6130-pole', ST_Covers(poly, pt), _ST_DistanceUnCached(pt, poly)
+FROM shape;
+
+-- #6128: only the northern polygon contains the prime-meridian point.
+WITH polygons(name, geog) AS (VALUES
+  ('north', geography 'POLYGON((-10 10,-5 10,5 20,5 30,-5 40,-10 40,-10 10))'),
+  ('west', geography 'POLYGON((-180 -35.4101725284,-175 -30,-175 -20,-180 -15.1725999559,-180 -35.4101725284))'),
+  ('east', geography 'POLYGON((180 -15.1725999559,175 -10,170 -10,170 -40,175 -40,180 -35.4101725284,180 -15.1725999559))')
+)
+SELECT '#6128', name, ST_Intersects(geog, geography 'POINT(0 25)') FROM polygons;

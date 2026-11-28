@@ -472,3 +472,8 @@ makepolygon-null-holes|4
 #5350|M 0 0 l 1 -1
 #6146.a|t
 #6146.b|POINT Z (1 2 3)
+#6130|6654072.8|6671704.8|f|f
+#6130-pole|t|0
+#6128|north|t
+#6128|west|f
+#6128|east|f
