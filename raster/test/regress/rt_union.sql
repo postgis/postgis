@@ -100,6 +100,15 @@ SELECT
 	ST_Value(rast, 2, 1, 1)
 FROM u;
 
+-- A NULL band argument leaves no band data to process.
+WITH v(rast) AS (
+	VALUES (
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 5, 0)
+	)
+)
+SELECT 'null-band', ST_Union(rast, NULL::int, 'LAST') IS NOT NULL
+FROM v;
+
 WITH v(rast) AS (
 	VALUES (
 		ST_AddBand(
