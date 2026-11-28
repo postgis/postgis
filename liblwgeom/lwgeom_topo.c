@@ -5202,6 +5202,158 @@ compare_scored_pointer(const void *si1, const void *si2)
 }
 
 /*
+ * Give the projection of a point on an edge the Z of the point.
+ * This is a workaround for ClosestPoint lack of Z support:
+ * http://trac.osgeo.org/postgis/ticket/2033
+ * Takes ownership of prj and returns the point to use instead.
+ */
+static LWGEOM *
+_lwt_ProjectedPointKeepZ(LWGEOM *prj, const LWPOINT *point)
+{
+	LWGEOM *tmp;
+	double z;
+	POINT4D p4d;
+	LWPOINT *prjpt;
+
+	if (!lwgeom_has_z(lwpoint_as_lwgeom(point)))
+		return prj;
+
+	/* add Z to "prj" */
+	tmp = lwgeom_force_3dz(prj, 0);
+	prjpt = lwgeom_as_lwpoint(tmp);
+	getPoint4d_p(point->point, 0, &p4d);
+	z = p4d.z;
+	getPoint4d_p(prjpt->point, 0, &p4d);
+	p4d.z = z;
+	ptarray_set_point4d(prjpt->point, 0, &p4d);
+	lwgeom_free(prj);
+	return tmp;
+}
+
+/*
+ * Split edge e by prj, the projection of a new point on it,
+ * snapping the edge to prj first when it does not contain it.
+ * Shared by _lwt_AddPoint and _lwt_AddCrossingPoint so a noded
+ * crossing splits an existing edge exactly as an added point does.
+ *
+ * Return the id of the new node, or -1 on error (lwerror called).
+ * Does not take ownership of prj.
+ */
+static LWT_ELEMID
+_lwt_SplitEdgeAtProjectedPoint(LWT_TOPOLOGY *topo, const LWT_ISO_EDGE *e, LWGEOM *prj)
+{
+	LWGEOM *g = lwline_as_lwgeom(e->geom);
+	LWT_ELEMID edge_id = e->edge_id;
+	LWT_ELEMID id;
+	const POINT2D *pt = getPoint2d_cp(lwgeom_as_lwpoint(prj)->point, 0);
+	int contains = ptarray_contains_point_partial(e->geom->points, pt, 0, NULL) == LW_BOUNDARY;
+
+	if (!contains)
+	{
+		double snaptol;
+		LWGEOM *snapedge;
+		LWLINE *snapline;
+		POINT4D p1, p2;
+
+		LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " does not contain projected point to it", edge_id);
+
+		/*
+		-- The tolerance must be big enough for snapping to happen
+		-- and small enough to snap only to the projected point.
+		-- Unfortunately ST_Distance returns 0 because it also uses
+		-- a projected point internally, so we need another way.
+		*/
+		snaptol = _lwt_minTolerance(prj);
+		snapedge = _lwt_toposnap(g, prj, snaptol);
+		snapline = lwgeom_as_lwline(snapedge);
+
+		LWDEBUGF(1, "Edge snapped with tolerance %g", snaptol);
+
+		/* TODO: check if snapping did anything ? */
+#if POSTGIS_DEBUG_LEVEL > 0
+		{
+			size_t sz;
+			char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
+			char *wkt2 = lwgeom_to_wkt(snapedge, WKT_EXTENDED, 15, &sz);
+			LWDEBUGF(1, "Edge %s snapped became %s", wkt1, wkt2);
+			lwfree(wkt1);
+			lwfree(wkt2);
+		}
+#endif
+
+		/*
+		-- Snapping currently snaps the first point below tolerance
+		-- so may possibly move first point. See ticket #1631
+		*/
+		getPoint4d_p(e->geom->points, 0, &p1);
+		getPoint4d_p(snapline->points, 0, &p2);
+		LWDEBUGF(1,
+			 "Edge first point is %g %g, "
+			 "snapline first point is %g %g",
+			 p1.x,
+			 p1.y,
+			 p2.x,
+			 p2.y);
+		if (p1.x != p2.x || p1.y != p2.y)
+		{
+			LWDEBUG(1, "Snapping moved first point, re-adding it");
+			if (LW_SUCCESS != ptarray_insert_point(snapline->points, &p1, 0))
+			{
+				lwgeom_free(snapedge);
+				lwerror("GEOS exception on Contains: %s", lwgeom_geos_errmsg);
+				return -1;
+			}
+#if POSTGIS_DEBUG_LEVEL > 0
+			{
+				size_t sz;
+				char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
+				LWDEBUGF(1, "Tweaked snapline became %s", wkt1);
+				lwfree(wkt1);
+			}
+#endif
+		}
+#if POSTGIS_DEBUG_LEVEL > 0
+		else
+		{
+			LWDEBUG(1, "Snapping did not move first point");
+		}
+#endif
+
+		if (-1 == lwt_ChangeEdgeGeom(topo, edge_id, snapline))
+		{
+			/* TODO: should have invoked lwerror already, leaking memory */
+			lwgeom_free(snapedge);
+			lwerror("lwt_ChangeEdgeGeom failed");
+			return -1;
+		}
+		lwgeom_free(snapedge);
+	}
+#if POSTGIS_DEBUG_LEVEL > 0
+	else
+	{
+		{
+			size_t sz;
+			char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
+			char *wkt2 = lwgeom_to_wkt(prj, WKT_EXTENDED, 15, &sz);
+			LWDEBUGF(1, "Edge %s contains projected point %s", wkt1, wkt2);
+			lwfree(wkt1);
+			lwfree(wkt2);
+		}
+	}
+#endif
+
+	/* TODO: pass 1 as last argument (skipChecks) ? */
+	id = lwt_ModEdgeSplit(topo, edge_id, lwgeom_as_lwpoint(prj), 0);
+	if (-1 == id)
+	{
+		/* TODO: should have invoked lwerror already, leaking memory */
+		lwerror("lwt_ModEdgeSplit failed");
+		return -1;
+	}
+	return id;
+}
+
+/*
  * @param findFace if non-zero the code will determine which face
  *        contains the given point (unless it is known to be NOT
  *        isolated)
@@ -5353,162 +5505,36 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo, LWPOINT *point, double tol, int findFace, int 
 			LWGEOM *g = lwline_as_lwgeom(e->geom);
 			LWGEOM *prj;
 			int contains;
-			LWT_ELEMID edge_id = e->edge_id;
 
-			LWDEBUGF(1, "Splitting edge %" LWTFMT_ELEMID, edge_id);
+			LWDEBUGF(1, "Splitting edge %" LWTFMT_ELEMID, e->edge_id);
 
 			/* project point to line, split edge by point */
 			prj = lwgeom_closest_point(g, pt);
 			if (moved)
 				*moved = lwgeom_same(prj, pt) ? 0 : 1;
-			if (lwgeom_has_z(pt))
-			{
-				{
-					/*
-					-- This is a workaround for ClosestPoint lack of Z support:
-					-- http://trac.osgeo.org/postgis/ticket/2033
-					*/
-					LWGEOM *tmp;
-					double z;
-					POINT4D p4d;
-					LWPOINT *prjpt;
-					/* add Z to "prj" */
-					tmp = lwgeom_force_3dz(prj, 0);
-					prjpt = lwgeom_as_lwpoint(tmp);
-					getPoint4d_p(point->point, 0, &p4d);
-					z = p4d.z;
-					getPoint4d_p(prjpt->point, 0, &p4d);
-					p4d.z = z;
-					ptarray_set_point4d(prjpt->point, 0, &p4d);
-					lwgeom_free(prj);
-					prj = tmp;
-				}
-			}
+			prj = _lwt_ProjectedPointKeepZ(prj, point);
 			const POINT2D *pt = getPoint2d_cp(lwgeom_as_lwpoint(prj)->point, 0);
 			contains = ptarray_contains_point_partial(e->geom->points, pt, 0, NULL) == LW_BOUNDARY;
-			if (!contains)
+			/* In order to reduce the robustness issues, we'll pick
+			 * an edge that contains the projected point, if possible */
+			if (!contains && i + 1 < num)
 			{
-				{
-					double snaptol;
-					LWGEOM *snapedge;
-					LWLINE *snapline;
-					POINT4D p1, p2;
-
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " does not contain projected point to it",
-						 edge_id);
-
-					/* In order to reduce the robustness issues, we'll pick
-					 * an edge that contains the projected point, if possible */
-					if (i + 1 < num)
-					{
-						LWDEBUG(1, "But there's another to check");
-						lwgeom_free(prj);
-						continue;
-					}
-
-					/*
-					-- The tolerance must be big enough for snapping to happen
-					-- and small enough to snap only to the projected point.
-					-- Unfortunately ST_Distance returns 0 because it also uses
-					-- a projected point internally, so we need another way.
-					*/
-					snaptol = _lwt_minTolerance(prj);
-					snapedge = _lwt_toposnap(g, prj, snaptol);
-					snapline = lwgeom_as_lwline(snapedge);
-
-					LWDEBUGF(1, "Edge snapped with tolerance %g", snaptol);
-
-					/* TODO: check if snapping did anything ? */
-#if POSTGIS_DEBUG_LEVEL > 0
-					{
-						size_t sz;
-						char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
-						char *wkt2 = lwgeom_to_wkt(snapedge, WKT_EXTENDED, 15, &sz);
-						LWDEBUGF(1, "Edge %s snapped became %s", wkt1, wkt2);
-						lwfree(wkt1);
-						lwfree(wkt2);
-					}
-#endif
-
-					/*
-					-- Snapping currently snaps the first point below tolerance
-					-- so may possibly move first point. See ticket #1631
-					*/
-					getPoint4d_p(e->geom->points, 0, &p1);
-					getPoint4d_p(snapline->points, 0, &p2);
-					LWDEBUGF(1,
-						 "Edge first point is %g %g, "
-						 "snapline first point is %g %g",
-						 p1.x,
-						 p1.y,
-						 p2.x,
-						 p2.y);
-					if (p1.x != p2.x || p1.y != p2.y)
-					{
-						LWDEBUG(1, "Snapping moved first point, re-adding it");
-						if (LW_SUCCESS != ptarray_insert_point(snapline->points, &p1, 0))
-						{
-							lwgeom_free(prj);
-							lwgeom_free(snapedge);
-							_lwt_release_edges(edges, num);
-							lwerror("GEOS exception on Contains: %s", lwgeom_geos_errmsg);
-							return -1;
-						}
-#if POSTGIS_DEBUG_LEVEL > 0
-						{
-							size_t sz;
-							char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
-							LWDEBUGF(1, "Tweaked snapline became %s", wkt1);
-							lwfree(wkt1);
-						}
-#endif
-					}
-#if POSTGIS_DEBUG_LEVEL > 0
-					else
-					{
-						LWDEBUG(1, "Snapping did not move first point");
-					}
-#endif
-
-					if (-1 == lwt_ChangeEdgeGeom(topo, edge_id, snapline))
-					{
-						/* TODO: should have invoked lwerror already, leaking memory */
-						lwgeom_free(prj);
-						lwgeom_free(snapedge);
-						_lwt_release_edges(edges, num);
-						lwerror("lwt_ChangeEdgeGeom failed");
-						return -1;
-					}
-					lwgeom_free(snapedge);
-				}
+				LWDEBUGF(1,
+					 "Edge %" LWTFMT_ELEMID " does not contain projected point to it",
+					 e->edge_id);
+				LWDEBUG(1, "But there's another to check");
+				lwgeom_free(prj);
+				continue;
 			}
-#if POSTGIS_DEBUG_LEVEL > 0
-			else
-			{
-				{
-					size_t sz;
-					char *wkt1 = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &sz);
-					char *wkt2 = lwgeom_to_wkt(prj, WKT_EXTENDED, 15, &sz);
-					LWDEBUGF(1, "Edge %s contains projected point %s", wkt1, wkt2);
-					lwfree(wkt1);
-					lwfree(wkt2);
-				}
-			}
-#endif
 
-			/* TODO: pass 1 as last argument (skipChecks) ? */
-			id = lwt_ModEdgeSplit(topo, edge_id, lwgeom_as_lwpoint(prj), 0);
+			id = _lwt_SplitEdgeAtProjectedPoint(topo, e, prj);
+			lwgeom_free(prj);
 			if (-1 == id)
 			{
-				/* TODO: should have invoked lwerror already, leaking memory */
-				lwgeom_free(prj);
+				/* lwerror should have been called already */
 				_lwt_release_edges(edges, num);
-				lwerror("lwt_ModEdgeSplit failed");
 				return -1;
 			}
-
-			lwgeom_free(prj);
 
 			/*
 			 * TODO: decimate the two new edges with the given tolerance ?
@@ -5646,6 +5672,345 @@ _lwt_GetEqualEdge(LWT_TOPOLOGY *topo, LWLINE *edge, int *forward)
 		}
 		GEOSGeom_destroy(edgeg);
 		_lwt_release_edges(edges, num);
+	}
+
+	return 0;
+}
+
+/*
+ * Return the coordinate magnitude of the input segment that a noded
+ * endpoint came from (the one closest to it), so that GEOS drift of a
+ * crossing is bounded by the segments that produced it.
+ *
+ * Using the magnitude of the whole input line instead lets a far-away
+ * vertex (e.g. at 1e12) widen the repair radius of a crossing near the
+ * origin enough to snap it to unrelated nodes or pull distinct edges
+ * together.
+ */
+static double
+_lwt_InputSegmentScale(const POINTARRAY *pa, const POINT2D *p, uint32_t *segment)
+{
+	double best = DBL_MAX;
+	double scale = 0.0;
+
+  *segment = 1;
+
+	for (uint32_t i = 1; i < pa->npoints; ++i)
+	{
+		const POINT2D *a = getPoint2d_cp(pa, i - 1);
+		const POINT2D *b = getPoint2d_cp(pa, i);
+		double dx = b->x - a->x;
+		double dy = b->y - a->y;
+		double len2 = dx * dx + dy * dy;
+		double r = len2 > 0 ? ((p->x - a->x) * dx + (p->y - a->y) * dy) / len2 : 0.0;
+		double qx, qy, d2;
+
+		if (r < 0)
+			r = 0;
+		else if (r > 1)
+			r = 1;
+		qx = a->x + r * dx - p->x;
+		qy = a->y + r * dy - p->y;
+		d2 = qx * qx + qy * qy;
+		if (d2 < best)
+		{
+			best = d2;
+      *segment = i;
+			scale = FP_MAX(FP_MAX(FP_ABS(a->x), FP_ABS(a->y)), FP_MAX(FP_ABS(b->x), FP_ABS(b->y)));
+		}
+	}
+	return scale;
+}
+
+/*
+ * Add a noded endpoint that GEOS may have computed with drift relative to
+ * the input segment it lies on, by splitting the existing edge that
+ * crosses that input segment and lies within maxTol of the endpoint.
+ * Returns the node id, -1 on error, or 0 when this repair does not apply
+ * (the caller then adds the point with its local tolerance).  On success
+ * the node coordinates are written to nodePoint.
+ *
+ * The widened radius only exists to put a drifted crossing back onto the
+ * edge that produced it, so it is handed to that edge and nothing else.
+ * Rejected alternatives:
+ *  - snapping to the nearest node or edge within the radius attaches the
+ *    line to foreign nodes and edge endpoints;
+ *  - passing the radius to _lwt_AddPoint, even capped at the distance to the
+ *    crossing edge, still offers it to every node and edge in range;
+ *  - min(repairTol, requestedTol), or the local radius first with a wide
+ *    fallback, either brings #5722 back or does not stop the above.
+ * An endpoint within the radius of another input segment may be an exact
+ * self-intersection rather than a drifted crossing: widening it would merge
+ * it with a nearby crossing of the same input segment.  A crossing seen again
+ * from the next component is resolved by _lwt_NodedEndpoints.
+ *
+ * This branch splits a single edge per added point (see _lwt_AddPoint), so
+ * the repair applies only when exactly one nearest edge crosses the input
+ * segment; with several the stable local-tolerance path is kept.
+ */
+static LWT_ELEMID
+_lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
+		      const POINTARRAY *inputPoints,
+		      uint32_t segment,
+		      LWPOINT *point,
+		      double localTol,
+		      double maxTol,
+		      POINT4D *nodePoint)
+{
+	const POINT2D *pt = getPoint2d_cp(point->point, 0);
+	uint64_t num = 0, found = 0;
+	LWT_ISO_EDGE *edges;
+	LWT_ISO_NODE *nodes;
+	POINTARRAY *segpa;
+	LWLINE *segline;
+	LWT_ELEMID id = 0;
+	double best = -1;
+	double *dist;
+
+	for (uint32_t i = 1; i < inputPoints->npoints; ++i)
+	{
+		const POINT2D *a = getPoint2d_cp(inputPoints, i - 1);
+		const POINT2D *b = getPoint2d_cp(inputPoints, i);
+		if (p2d_same(pt, a) || p2d_same(pt, b))
+			return 0; /* input vertex, not a computed crossing */
+		if (i != segment && distance2d_sqr_pt_seg(pt, a, b) <= maxTol * maxTol)
+			return 0; /* self-intersection */
+	}
+
+	/* A node at the local scale is the exact answer. */
+	nodes = lwt_be_getNodeWithinDistance2D(topo, point, localTol, &num, LWT_COL_NODE_NODE_ID, 1);
+	if (num == UINT64_MAX)
+	{
+		lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
+		return -1;
+	}
+	if (num)
+	{
+		_lwt_release_nodes(nodes, num);
+		return 0;
+	}
+
+	edges = lwt_be_getEdgeWithinDistance2D(topo, point, maxTol, &num, LWT_COL_EDGE_ALL, 0);
+	if (num == UINT64_MAX)
+	{
+		lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
+		return -1;
+	}
+	if (!num)
+		return 0;
+
+	segpa = ptarray_construct_empty(0, 0, 2);
+	ptarray_append_point(segpa, getPoint4d_cp(inputPoints, segment - 1), LW_TRUE);
+	ptarray_append_point(segpa, getPoint4d_cp(inputPoints, segment), LW_TRUE);
+	segline = lwline_construct(0, NULL, segpa);
+
+	/*
+   * Keep only the edges that cross this input segment and, of those, the
+   * closest ones: a farther crossing edge belongs to another crossing.
+   */
+	dist = lwalloc(sizeof(double) * num);
+	for (uint64_t i = 0; i < num; ++i)
+	{
+		dist[i] = -1;
+		if (lwgeom_mindistance2d(lwline_as_lwgeom(edges[i].geom), lwline_as_lwgeom(segline)) > 0)
+			continue;
+		dist[i] = lwgeom_mindistance2d(lwline_as_lwgeom(edges[i].geom), lwpoint_as_lwgeom(point));
+		if (best < 0 || dist[i] < best)
+			best = dist[i];
+	}
+	lwline_free(segline);
+	for (uint64_t i = 0; best >= 0 && i < num; ++i)
+	{
+		if (dist[i] < 0 || dist[i] > best + localTol)
+			continue;
+		if (found != i)
+		{
+			LWT_ISO_EDGE tmp = edges[found];
+			edges[found] = edges[i];
+			edges[i] = tmp;
+		}
+		found++;
+	}
+	lwfree(dist);
+
+	if (found == 1)
+	{
+		LWGEOM *prj = lwgeom_closest_point(lwline_as_lwgeom(edges[0].geom), lwpoint_as_lwgeom(point));
+		prj = _lwt_ProjectedPointKeepZ(prj, point);
+		id = _lwt_SplitEdgeAtProjectedPoint(topo, &(edges[0]), prj);
+		if (id > 0)
+			getPoint4d_p(lwgeom_as_lwpoint(prj)->point, 0, nodePoint);
+		lwgeom_free(prj);
+	}
+	_lwt_release_edges(edges, num);
+	return id;
+}
+
+/*
+ * Nodes already assigned to noded endpoints by the current _lwt_AddLine
+ * call.  Components of one noded line share their crossing points exactly,
+ * so a crossing met again from the next component reuses the node chosen
+ * the first time, even when that node was projected onto an existing edge
+ * and no longer lies exactly at the noded coordinates.
+ */
+typedef struct {
+	POINT2D pt;
+	POINT4D node;
+} LWT_NODED_ENDPOINT;
+
+typedef struct {
+	LWT_NODED_ENDPOINT *items;
+	uint32_t count;
+	uint32_t capacity;
+} _lwt_NodedEndpoints;
+
+static const POINT4D *
+_lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
+{
+	for (uint32_t i = 0; seen && i < seen->count; ++i)
+		if (p2d_same(&seen->items[i].pt, pt))
+			return &seen->items[i].node;
+	return NULL;
+}
+
+static void
+_lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, const POINT4D *node)
+{
+	if (!seen || _lwt_NodedEndpointsFind(seen, pt))
+		return;
+	if (seen->count == seen->capacity)
+	{
+		seen->capacity = seen->capacity ? seen->capacity * 2 : 8;
+		seen->items = seen->items ? lwrealloc(seen->items, sizeof(LWT_NODED_ENDPOINT) * seen->capacity)
+						      : lwalloc(sizeof(LWT_NODED_ENDPOINT) * seen->capacity);
+	}
+	seen->items[seen->count].pt = *pt;
+	seen->items[seen->count].node = *node;
+	seen->count++;
+}
+
+static double
+_lwt_AddLineEndpointRepairTol(const POINT2D *point,
+			      const POINT2D *adjacent,
+			      double segmentRepairTol)
+{
+	double scale = FP_MAX(FP_ABS(point->x), FP_ABS(point->y));
+	double adjacentScale = FP_MAX(FP_ABS(adjacent->x), FP_ABS(adjacent->y));
+	return FP_MAX(_lwt_minToleranceDouble(FP_MAX(scale, adjacentScale)), segmentRepairTol);
+}
+
+/*
+ * Repair the endpoints of one component of a noded line before
+ * _lwt_AddLineEdge adds it.
+ *
+ * Endpoint repair radius: original input endpoints keep the radius scaled
+ * by their own coordinates (as before #5722), so a far vertex elsewhere in
+ * the line never moves where the caller put them.  Noding-created endpoints
+ * get a radius scaled by the input segment they lie on, because GEOS
+ * intersection drift follows the segment coordinates, not the (possibly
+ * near-zero) intersection coordinates.  That wider radius is only given to
+ * the existing edge crossing that input segment (_lwt_AddCrossingPoint),
+ * never to the general node and edge search, and only when the endpoint
+ * does not exactly touch an existing node or edge: an exact contact is
+ * already correct and must not be traded for a nearby node or for pulling
+ * other edges together.
+ *
+ * Rejected: scaling by the magnitude of the whole input line; a single
+ * distant vertex then snaps crossings near the origin to unrelated nodes,
+ * merges distinct crossings and moves original endpoints.
+ *
+ * Stable branches keep the _lwt_AddLineEdge signature: a repaired endpoint
+ * is moved onto its new node here, so the endpoint lookup in
+ * _lwt_AddLineEdge finds that node exactly.  Endpoints this repair does
+ * not apply to are left to _lwt_AddLineEdge with its local tolerance.
+ *
+ * Returns 0 on success, -1 on error (lwerror called).
+ */
+static int
+_lwt_RepairNodedEndpoints(LWT_TOPOLOGY *topo,
+			  LWLINE *edge,
+			  const POINTARRAY *inputPoints,
+			  _lwt_NodedEndpoints *seen)
+{
+	if (!edge || lwline_is_empty(edge))
+		return 0;
+
+	POINTARRAY *points = edge->points;
+	uint32_t last = points->npoints - 1;
+	const uint32_t endpoints[] = {0, last};
+	const POINT2D *inputStart = getPoint2d_cp(inputPoints, 0);
+	const POINT2D *inputEnd = getPoint2d_cp(inputPoints, inputPoints->npoints - 1);
+	POINT2D endpoint[2];
+	double edgeTol[2];
+	double localTol[2];
+	double segmentTol[2];
+	uint32_t segment[2];
+
+	for (uint32_t end = 0; end < 2; ++end)
+	{
+		const POINT2D *point = getPoint2d_cp(points, endpoints[end]);
+		bool inputEndpoint = p2d_same(point, inputStart) || p2d_same(point, inputEnd);
+		const POINT2D *adjacent = point;
+
+		endpoint[end] = *point;
+		segmentTol[end] = 0.0;
+		segment[end] = 1;
+		localTol[end] = _lwt_AddLineEndpointRepairTol(point, point, 0.0);
+
+		/*
+     * GEOS intersections can drift at the scale of the input segment
+     * they lie on, even when their coordinates and adjacent vertices
+     * are near zero.  Original endpoints are not intersections.
+     */
+		if (!inputEndpoint && !_lwt_NodedEndpointsFind(seen, point))
+		{
+			if (last)
+				adjacent = getPoint2d_cp(points, end ? last - 1 : 1);
+			segmentTol[end] =
+			    _lwt_minToleranceDouble(_lwt_InputSegmentScale(inputPoints, point, &segment[end]));
+		}
+		edgeTol[end] = _lwt_AddLineEndpointRepairTol(point, adjacent, segmentTol[end]);
+	}
+
+	/* Both ends of a closed component represent the same node. */
+	if (p2d_same(&endpoint[0], &endpoint[1]))
+	{
+		edgeTol[0] = edgeTol[1] = FP_MAX(edgeTol[0], edgeTol[1]);
+		localTol[0] = localTol[1] = FP_MAX(localTol[0], localTol[1]);
+		segment[0] = segment[1] = segmentTol[0] >= segmentTol[1] ? segment[0] : segment[1];
+	}
+
+	for (uint32_t end = 0; end < 2; ++end)
+	{
+		const POINT4D *node = _lwt_NodedEndpointsFind(seen, &endpoint[end]);
+		POINT4D nodePoint;
+		LWPOINT *point;
+		LWT_ELEMID nid = 0;
+
+		if (!node)
+		{
+			point = lwline_get_lwpoint(edge, endpoints[end]);
+
+			/* An exact contact wins over the drift repair radius. */
+			if (edgeTol[end] > localTol[end] &&
+			    (lwt_be_ExistsCoincidentNode(topo, point) || lwt_be_ExistsEdgeIntersectingPoint(topo, point)))
+				edgeTol[end] = localTol[end];
+
+			if (edgeTol[end] > localTol[end])
+				nid = _lwt_AddCrossingPoint(
+				    topo, inputPoints, segment[end], point, localTol[end], edgeTol[end], &nodePoint);
+			lwpoint_free(point);
+			if (nid == -1)
+				return -1; /* lwerror should have been called */
+			if (!nid)
+				continue;
+			LWDEBUGF(1, "noded endpoint %u repaired to node %" LWTFMT_ELEMID, end, nid);
+			_lwt_NodedEndpointsAdd(seen, &endpoint[end], &nodePoint);
+			node = &nodePoint;
+		}
+
+		/* Put the endpoint on its node: it may have been projected onto an edge. */
+		ptarray_set_point4d(points, endpoints[end], node);
 	}
 
 	return 0;
@@ -6335,6 +6700,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int hand
 	 * needed) and then check all edges for existing already
 	 * ( so to save a DB scan for each edge to be added )
 	 */
+	_lwt_NodedEndpoints seen = {NULL, 0, 0};
 	ids = lwalloc(sizeof(LWT_ELEMID) * ngeoms);
 	num = 0;
 	for (i = 0; i < ngeoms; ++i)
@@ -6352,10 +6718,15 @@ _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int hand
 		}
 #endif
 
-		id = _lwt_AddLineEdge(topo, lwgeom_as_lwline(g), tol, handleFaceSplit, &forward);
+		if (_lwt_RepairNodedEndpoints(topo, lwgeom_as_lwline(g), line->points, &seen) < 0)
+			id = -1;
+		else
+			id = _lwt_AddLineEdge(topo, lwgeom_as_lwline(g), tol, handleFaceSplit, &forward);
 		LWDEBUGF(1, "_lwt_AddLineEdge returned %" LWTFMT_ELEMID, id);
 		if (id < 0)
 		{
+			if (seen.items)
+				lwfree(seen.items);
 			lwgeom_free(noded);
 			lwfree(ids);
 			return NULL;
@@ -6375,6 +6746,8 @@ _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int hand
 	}
 
 	LWDEBUGG(1, noded, "Noded before free");
+	if (seen.items)
+		lwfree(seen.items);
 	lwgeom_free(noded);
 
 	/* TODO: XXX remove duplicated ids if not done before */
