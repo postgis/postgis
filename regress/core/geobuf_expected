@@ -20,3 +20,6 @@ null_row.b|t
 null_row.c|t
 ERROR:  encode_keys: Column 'geom' is not of geometry type
 domain_type_dispatch|t
+empty_polygon_ring|180022060a040a020804
+empty_hole_ring|180022100a0e0a0c08041a080000020000020101
+empty_multipolygon_ring|1800220a0a080a06080512020100
