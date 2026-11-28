@@ -111,6 +111,35 @@ FROM raster_outdb_template WHERE rid = 1;
 SELECT 'rollback_pixel', outdb_guc_can_read_pixel(rast)
 FROM raster_outdb_template WHERE rid = 1;
 
+-- A VRT bytea names a file that GDAL reads from the server.
+RESET ROLE;
+SET postgis.enable_outdb_rasters = true;
+SET postgis.gdal_enabled_drivers = 'GTiff VRT';
+CREATE TEMP TABLE outdb_guc_vrt AS
+SELECT convert_to(
+	'<VRTDataset rasterXSize="90" rasterYSize="50"><VRTRasterBand dataType="Byte" band="1">'
+	|| '<SimpleSource><SourceFilename relativeToVRT="0">' || ST_BandPath(rast, 1)
+	|| '</SourceFilename><SourceBand>1</SourceBand></SimpleSource></VRTRasterBand></VRTDataset>',
+	'UTF8'
+) AS vrt, ST_Value(rast, 1, 1, 1) AS source_pixel
+FROM raster_outdb_template WHERE rid = 1;
+CREATE FUNCTION pg_temp.outdb_guc_vrt_result(vrt bytea, source_pixel double precision)
+RETURNS text
+AS $$
+BEGIN
+	RETURN (ST_Value(ST_FromGDALRaster(vrt), 1, 1, 1) = source_pixel)::text;
+EXCEPTION WHEN OTHERS THEN
+	RETURN SQLERRM;
+END;
+$$ LANGUAGE plpgsql;
+SET postgis.enable_outdb_rasters = false;
+SELECT 'vrt_outdb_off', pg_temp.outdb_guc_vrt_result(vrt, source_pixel) FROM outdb_guc_vrt;
+SET postgis.enable_outdb_rasters = true;
+SELECT 'vrt_outdb_on', pg_temp.outdb_guc_vrt_result(vrt, source_pixel) FROM outdb_guc_vrt;
+SET postgis.gdal_enabled_drivers = 'GTiff';
+SELECT 'vrt_not_enabled', pg_temp.outdb_guc_vrt_result(vrt, source_pixel) FROM outdb_guc_vrt;
+DROP TABLE outdb_guc_vrt;
+
 RESET ROLE;
 SET postgis.enable_outdb_rasters = true;
 REVOKE SELECT ON raster_outdb_template FROM outdb_guc_regression_guest;
