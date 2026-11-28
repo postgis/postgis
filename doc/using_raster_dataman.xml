@@ -466,6 +466,76 @@ SQL
 	</orderedlist>
     </section>
 
+    <section xml:id="RT_OutDB_Check">
+      <title>Checking registered out-db rasters</title>
+      <para>After loading a GeoTIFF into <varname>raster_tiles</varname> with
+        <command>raster2pgsql -R</command>, use
+        <xref linkend="RT_ST_BandMetaData"/> to check a registered band's
+        <varname>isoutdb</varname> flag and stored path. In this example, the
+        single-band, single-tile 2-by-2 GeoTIFF is
+        <filename>/tmp/postgis-960/one_tile.tif</filename>, and its first pixel
+        is 7. A null <varname>out_db</varname> in
+        <varname>raster_columns</varname> can mean that the table lacks the
+        corresponding constraint.
+        The loader's <option>-C</option> option applies raster constraints
+        for the catalog.</para>
+
+<programlisting language="sql" role="requires-external-state">SELECT m.isoutdb, m.path
+FROM raster_tiles AS t
+CROSS JOIN LATERAL ST_BandMetaData(t.rast, 1) AS m
+LIMIT 1;</programlisting>
+<screen> isoutdb |             path
+---------+-------------------------------
+ t       | /tmp/postgis-960/one_tile.tif
+(1 row)</screen>
+
+      <para>PostgreSQL opens the file when it needs the pixels. For a local
+        file, the stored path must be readable to the PostgreSQL server
+        process, including from inside its container if applicable.
+        Check <xref linkend="postgis_enable_outdb_rasters"/> and
+        <xref linkend="postgis_gdal_enabled_drivers"/> in the session
+        reading the raster.</para>
+      <para>Registration reads band metadata. To check pixel access for the
+        same <filename>/tmp/postgis-960/one_tile.tif</filename>, read a pixel with
+        <xref linkend="RT_ST_Value"/>. A role permitted to change these
+        settings can enable out-db access and the <literal>GTiff</literal>
+        driver for the current session.</para>
+
+<programlisting language="sql" role="requires-external-state">SET postgis.enable_outdb_rasters = true;
+SET postgis.gdal_enabled_drivers = 'GTiff';
+
+SELECT ST_Value(rast, 1, 1, 1) AS first_pixel
+FROM raster_tiles
+LIMIT 1;</programlisting>
+<screen>7</screen>
+    </section>
+
+    <section xml:id="RT_Nodata_Pixel_Check">
+      <title>Checking NODATA when sampling pixels</title>
+      <para><xref linkend="RT_ST_Value"/> excludes NODATA by default.
+        When an in-bounds sample returns null, check the band's NODATA
+        value with <xref linkend="RT_ST_BandNoDataValue"/>. Set
+        <parameter>exclude_nodata_value</parameter> to false to inspect
+        the stored value of that pixel.</para>
+
+<programlisting language="sql">WITH example AS (
+  SELECT ST_AddBand(
+    ST_MakeEmptyRaster(2, 2, 0, 2, 1),
+    '8BUI'::text,
+    0,
+    0
+  ) AS rast
+)
+SELECT ST_BandNoDataValue(rast, 1) AS nodata,
+       ST_Value(rast, 1, 1, 1) IS NULL AS skipped,
+       ST_Value(rast, 1, 1, 1, false) AS stored_value
+FROM example;</programlisting>
+<screen> nodata | skipped | stored_value
+--------+---------+--------------
+      0 | t       |            0
+(1 row)</screen>
+    </section>
+
     <section xml:id="RT_Cloud_Rasters">
     <title>Using "out db" cloud rasters</title>
     <para>
@@ -536,6 +606,10 @@ AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';</programlisting
 		SRIDs, scales, alignment, band counts, pixel types, and NODATA conventions.
 		The constraints exposed by <xref linkend="RT_Raster_Columns"/> record and
 		validate those properties.</para>
+		<para>A single raster value supports at most 65,535 pixels in either
+		dimension, including out-db rasters. For larger rasters, use
+		<command>raster2pgsql</command> with <option>-t</option> to load
+		one tile per row.</para>
 		<formalpara>
 		  <title>Raster table arrangements.</title>
 		  <para>A raster column can represent an image warehouse, a tiled coverage,
