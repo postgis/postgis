@@ -767,6 +767,7 @@ DROP TABLE mvt_null_row;
 -- NULL values of a non-row type are still rejected
 SELECT '#6148.d', ST_AsMVT(NULL::int);
 
+<<<<<<< HEAD
 -- Empty line components contribute no MVT geometry commands.
 WITH q(geom) AS (
     VALUES
@@ -774,6 +775,11 @@ WITH q(geom) AS (
         ('MULTILINESTRING((0 0,1 1),EMPTY)'::geometry)
 )
 SELECT 'EL1', octet_length(ST_AsMVT(q)) > 0 FROM q;
+=======
+-- Empty points have no encoded geometry commands.
+SELECT 'POINT EMPTY', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'hex')
+FROM (SELECT 'POINT EMPTY'::geometry AS geom) AS q;
+>>>>>>> 1efc56f521 (Test encoding of empty MVT points)
 
 -- Reject rows with a different record layout instead of deforming them
 -- through the first row's cached descriptor.
