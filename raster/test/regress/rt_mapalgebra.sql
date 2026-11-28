@@ -593,6 +593,13 @@ SELECT
 FROM raster_nmapalgebra_in
 WHERE rid IN (2);
 
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(rast, 1)]::rastbandarg[],
+	'raster_nmapalgebra_test(double precision[], int[], text[])'::regprocedure,
+	'8BUI', 'INTERSECTION', NULL, 65536, 1
+)
+FROM raster_nmapalgebra_in WHERE rid = 2;
+
 DROP FUNCTION IF EXISTS raster_nmapalgebra_test(double precision[], int[], text[]);
 DROP FUNCTION IF EXISTS raster_nmapalgebra_test_bad_return(double precision[], int[], text[]);
 DROP TABLE IF EXISTS raster_nmapalgebra_in;

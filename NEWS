@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-992, [raster] Reject oversized raster neighborhood requests
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1003, [mvt] Skip empty line and ring point arrays during MVT encoding
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-991, ST_AsFlatGeobuf preserves property positions and rejects unsupported types
