@@ -89,6 +89,9 @@ PostGIS 3.7.1dev
    (Darafei Praliaskouski)
  - #2038, GT-434, [topology] Node lines against edges moved by start snaps
    (reported by Wim Nederend; fixed by Darafei Praliaskouski)
+ - #5772, GT-891, GH-904, [geometry] Order crossings along the second line
+   in ST_LineCrossingDirection
+   (reported by fkcheng; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
