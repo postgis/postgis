@@ -238,6 +238,10 @@ ERROR:  Adding line to topology requires creating more edges than the requested 
 ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
 #5993.3|double-split-in-limit|1
 ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
+#5864.1|{1}
+#5864.2|{2}
+#5864.3|{4,6,9,10,3}
+#5864.valid|0
 t6023.1|errors|
 t6023.2|errors|
 t6062.edges|t
