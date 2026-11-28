@@ -2389,7 +2389,7 @@ cb_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *topo,
 			{
 				/* append the second edge, do not throw the statement away */
 				appendStringInfo(sql,
-                         ",(" INT64_FORMAT ",%d,%" LWTFMT_ELEMID ",%d)",
+						 ",(" INT64_FORMAT ",%d,%" LWTFMT_ELEMID ",%d)",
 						 topogeo_id,
 						 layer_id,
 						 negate ? -new_edge2 : new_edge2,
