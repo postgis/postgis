@@ -235,6 +235,8 @@ PostGIS 3.7.1dev
    for disjoint blades (Darafei Praliaskouski)
  - #6164, ST_LineLocatePoint of a geography on the sphere initializes the
           spheroid before making it a sphere (Esteban Zimanyi)
+ - #6144, GT-1026, ST_CreateOverview rejects missing tile-height constraints
+   (reported by amorevosgeo; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
