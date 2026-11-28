@@ -83,6 +83,8 @@ PostGIS 3.7.1dev
  - Avoid selectivity crashes for NaN query geometries (Darafei Praliaskouski)
  - Fix a memory leak when unstroking an empty polygon ring
    (Darafei Praliaskouski)
+ - #1764, GT-893, GH-1059, Keep raster2pgsql overviews aligned, including skew
+   (Darafei Praliaskouski)
 
 * Enhancements *
 
