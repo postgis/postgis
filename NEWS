@@ -81,6 +81,8 @@ PostGIS 3.7.1dev
    (reported by Sven Klemm / Tiger Data;
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - Avoid selectivity crashes for NaN query geometries (Darafei Praliaskouski)
+ - Fix a memory leak when unstroking an empty polygon ring
+   (Darafei Praliaskouski)
 
 * Enhancements *
 
