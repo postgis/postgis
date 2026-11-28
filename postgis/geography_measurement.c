@@ -1451,16 +1451,14 @@ geography_line_locate_point(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
+	/* Initialize spheroid */
+	spheroid_init_from_srid(gserialized_get_srid(gs1), &s);
+
 	/* Set to sphere if requested */
 	if (!use_spheroid)
-	{
 		s.a = s.b = s.radius;
-	}
-	else
-	{
-		/* Initialize spheroid */
-		spheroid_init_from_srid(gserialized_get_srid(gs1), &s);
-	}
+	if (s.a == s.b)
+		s.f = s.e_sq = 0.0;
 
 	lwline = lwgeom_as_lwline(lwgeom_from_gserialized(gs1));
 	lwpoint = lwgeom_as_lwpoint(lwgeom_from_gserialized(gs2));
