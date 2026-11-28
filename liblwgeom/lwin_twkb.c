@@ -92,7 +92,7 @@ static inline void twkb_parse_state_advance(twkb_parse_state *s, size_t next)
 	if (next > remaining)
 	{
 		s->error = LW_TRUE;
-		lwerror("%s: TWKB structure does not match expected size!", __func__);
+		lwerror("TWKB structure does not match expected size!");
 		s->pos = s->twkb_end;
 		return;
 	}
@@ -137,7 +137,7 @@ static inline void twkb_parse_state_varint_skip(twkb_parse_state *s)
 	if ( ! size )
 	{
 		s->error = LW_TRUE;
-		lwerror("%s: no varint to skip", __func__);
+		lwerror("no varint to skip");
 	}
 
 	twkb_parse_state_advance(s, size);
@@ -152,7 +152,7 @@ twkb_parse_state_uvarint32(twkb_parse_state *s)
 	if (val > UINT32_MAX)
 	{
 		s->error = LW_TRUE;
-		lwerror("%s: TWKB count exceeds uint32_t", __func__);
+		lwerror("TWKB count exceeds uint32_t");
 		return 0;
 	}
 
@@ -171,7 +171,7 @@ twkb_parse_state_has_min_bytes(twkb_parse_state *s, uint32_t count, size_t min_b
 	if (min_bytes != 0 && count > remaining / min_bytes)
 	{
 		s->error = LW_TRUE;
-		lwerror("%s: TWKB element count exceeds remaining payload", __func__);
+		lwerror("TWKB element count exceeds remaining payload");
 		return LW_FALSE;
 	}
 
@@ -743,7 +743,7 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s)
 		/* Unknown type! */
 		default:
 			s->error = LW_TRUE;
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(s->lwtype));
+			lwerror("Unsupported geometry type: %s", lwtype_name(s->lwtype));
 			break;
 	}
 

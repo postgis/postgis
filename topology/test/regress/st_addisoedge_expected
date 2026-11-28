@@ -11,11 +11,11 @@ ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - invalid curve
-ERROR:  SQL/MM Spatial exception - curve not simple
-ERROR:  SQL/MM Spatial exception - non-existent node
-ERROR:  SQL/MM Spatial exception - end node not geometry end point.
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
-ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(5 0)
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - curve not simple
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - non-existent node
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - end node not geometry end point.
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  _lwt_EdgeCrosses_cosnapped: SQL/MM Spatial exception - geometry crosses a node at POINT(5 0)
 E1
 E2
 N1|
@@ -25,11 +25,11 @@ N4|
 N5|
 N6|0
 N7|
-ERROR:  SQL/MM Spatial exception - not isolated node
-ERROR:  SQL/MM Spatial exception - not isolated node
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - not isolated node
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - not isolated node
 ERROR:  Closed edges would not be isolated, try ST_AddEdgeNewFaces
-ERROR:  SQL/MM Spatial exception - not isolated node
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 2 at or near POINT(10 3.33333333333333)
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - not isolated node
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 2 at or near POINT(10 3.33333333333333)
 Topology 'tt' dropped
 t
 1
@@ -38,7 +38,7 @@ t
 4
 t785.iso.ok|1
 t785.iso.geom|LINESTRING(0 0,10 0)
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
-ERROR:  SQL/MM Spatial exception - curve not simple
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  lwt_AddIsoEdge: SQL/MM Spatial exception - curve not simple
 t785.iso.valid|0
 Topology 't785_isoedge' dropped

@@ -150,7 +150,7 @@ ptarray_area_spheroid(const POINTARRAY *pa, const SPHEROID *spheroid)
 	i = geod_polygon_compute(&gd, &poly, 0, 1, &area, 0);
 	if (i != pa->npoints - 1)
 	{
-		lwerror("ptarray_area_spheroid: different number of points %d vs %d", i, pa->npoints - 1);
+		lwerror("different number of points %d vs %d", i, pa->npoints - 1);
 	}
 	LWDEBUGF(4, "geod_polygon_compute area: %.12g", area);
 	return fabs(area);

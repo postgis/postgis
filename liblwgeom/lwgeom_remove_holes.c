@@ -40,7 +40,7 @@ validate_area_below(double area_below)
 {
 	if (isnan(area_below) || area_below == -INFINITY)
 	{
-		lwerror("ST_RemoveHoles: area threshold must be finite or positive infinity");
+		lwerror_func("ST_RemoveHoles", "area threshold must be finite or positive infinity");
 		return false;
 	}
 	return true;
@@ -383,7 +383,7 @@ remove_polygon_member(LWGEOM *geom,
 	if (geom->type == CURVEPOLYTYPE)
 	{
 		if (spheroid)
-			lwerror("ST_RemoveHoles: curved geography polygons are not supported");
+			lwerror_func("ST_RemoveHoles", "curved geography polygons are not supported");
 		return remove_curvepoly_holes((LWCURVEPOLY *)geom, area_below, owner_idx, removed);
 	}
 	return false;

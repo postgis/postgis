@@ -112,7 +112,7 @@ substring_route_validate(const LWLINE *const *lines, uint32_t count, int *max_ex
 			{
 				if (!isfinite(coord[axis]))
 				{
-					lwerror("line_substring: coordinates must be finite");
+					lwerror_func("line_substring", "coordinates must be finite");
 					return false;
 				}
 				if (points->npoints < 2 || !coord[axis])
@@ -126,7 +126,7 @@ substring_route_validate(const LWLINE *const *lines, uint32_t count, int *max_ex
 	}
 	if (*capacity > SIZE_MAX / sizeof(double))
 	{
-		lwerror("line_substring: route too large");
+		lwerror_func("line_substring", "route too large");
 		return false;
 	}
 	return true;
@@ -388,17 +388,17 @@ lwgeom_substring_3d(const LWGEOM *geometry, double from, double to)
 		return NULL;
 	if (!isfinite(from) || from < 0.0 || from > 1.0)
 	{
-		lwerror("line_substring: 2nd arg isn't within [0,1]");
+		lwerror_func("line_substring", "2nd arg isn't within [0,1]");
 		return NULL;
 	}
 	if (!isfinite(to) || to < 0.0 || to > 1.0)
 	{
-		lwerror("line_substring: 3rd arg isn't within [0,1]");
+		lwerror_func("line_substring", "3rd arg isn't within [0,1]");
 		return NULL;
 	}
 	if (from > to)
 	{
-		lwerror("line_substring: start fraction must not exceed end fraction");
+		lwerror_func("line_substring", "start fraction must not exceed end fraction");
 		return NULL;
 	}
 
@@ -411,7 +411,7 @@ lwgeom_substring_3d(const LWGEOM *geometry, double from, double to)
 	int32_t srid = geometry->srid;
 	if (!multiline && geometry->type != LINETYPE)
 	{
-		lwerror("line_substring: 1st arg isn't a line");
+		lwerror_func("line_substring", "1st arg isn't a line");
 		return NULL;
 	}
 	if (lwgeom_is_empty(geometry))

@@ -60,7 +60,7 @@ rt_raster_new(uint32_t width, uint32_t height)
 	ret = (rt_raster)rtalloc(sizeof(struct rt_raster_t));
 	if (!ret)
 	{
-		rterror("rt_raster_new: Out of virtual memory creating an rt_raster");
+		rterror("Out of virtual memory creating an rt_raster");
 		return NULL;
 	}
 
@@ -68,8 +68,7 @@ rt_raster_new(uint32_t width, uint32_t height)
 
 	if (width > 65535 || height > 65535)
 	{
-		rterror(
-		    "rt_raster_new: Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster");
+		rterror("Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster");
 		rt_raster_destroy(ret);
 		return NULL;
 	}
@@ -447,7 +446,7 @@ rt_raster_add_band(rt_raster raster, rt_band band, int index)
 
 	if (band->width != raster->width || band->height != raster->height)
 	{
-		rterror("rt_raster_add_band: Can't add a %dx%d band to a %dx%d raster",
+		rterror("Can't add a %dx%d band to a %dx%d raster",
 			band->width,
 			band->height,
 			raster->width,
@@ -472,7 +471,7 @@ rt_raster_add_band(rt_raster raster, rt_band band, int index)
 	if (NULL == raster->bands)
 	{
 		rterror(
-		    "rt_raster_add_band: Out of virtual memory "
+		    "Out of virtual memory "
 		    "reallocating band pointers");
 		raster->bands = oldbands;
 		return -1;
@@ -561,14 +560,14 @@ rt_raster_generate_new_band(rt_raster raster,
 	mem = rtalloc(datasize);
 	if (!mem)
 	{
-		rterror("rt_raster_generate_new_band: Could not allocate memory for band");
+		rterror("Could not allocate memory for band");
 		return -1;
 	}
 
 	band = rt_band_new_inline(width, height, pixtype, hasnodata, nodatavalue, mem);
 	if (!band)
 	{
-		rterror("rt_raster_generate_new_band: Could not add band to raster. Aborting");
+		rterror("Could not add band to raster. Aborting");
 		rtdealloc(mem);
 		return -1;
 	}
@@ -580,7 +579,7 @@ rt_raster_generate_new_band(rt_raster raster,
 	numbands = rt_raster_get_num_bands(raster);
 	if (numbands == oldnumbands || index == -1)
 	{
-		rterror("rt_raster_generate_new_band: Could not add band to raster. Aborting");
+		rterror("Could not add band to raster. Aborting");
 		rt_band_destroy(band);
 		return -1;
 	}
@@ -661,7 +660,7 @@ rt_raster_get_inverse_geotransform_matrix(rt_raster raster, double *gt, double *
 
 	if (!GDALInvGeoTransform(_gt, igt))
 	{
-		rterror("rt_raster_get_inverse_geotransform_matrix: Could not compute inverse geotransform matrix");
+		rterror("Could not compute inverse geotransform matrix");
 		return false;
 	}
 
@@ -815,7 +814,7 @@ rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double
 	{
 		if (!rt_raster_get_inverse_geotransform_matrix(raster, NULL, _igt))
 		{
-			rterror("rt_raster_geopoint_to_cell: Could not get inverse geotransform matrix");
+			rterror("Could not get inverse geotransform matrix");
 			return false;
 		}
 	}
@@ -1134,7 +1133,7 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
 
 		if (!rt_raster_cell_to_geopoint(raster, _r[0], _r[1], &(_w[0]), &(_w[1]), _gt))
 		{
-			rterror("rt_raster_get_envelope: Could not compute spatial coordinates for raster pixel");
+			rterror("Could not compute spatial coordinates for raster pixel");
 			return false;
 		}
 
@@ -1200,7 +1199,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 
 	if ((scale[0] == 0.0 || isnan(scale[0])) || (scale[1] == 0.0 || isnan(scale[1])))
 	{
-		rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
+		rterror("Scale cannot be zero");
 		return NULL;
 	}
 
@@ -1212,7 +1211,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 
 	if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * (fabs(sx * syg) + fabs(kx * ky)))
 	{
-		rterror("rt_raster_compute_skewed_raster: Degenerate or non-finite geotransform determinant");
+		rterror("Degenerate or non-finite geotransform determinant");
 		return NULL;
 	}
 
@@ -1267,7 +1266,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	raster = rt_raster_new(width, height);
 	if (raster == NULL)
 	{
-		rterror("rt_raster_compute_skewed_raster: Could not create output raster");
+		rterror("Could not create output raster");
 		return NULL;
 	}
 	rt_raster_set_offsets(raster, ulx, uly);
@@ -1424,7 +1423,7 @@ rt_raster_from_band(rt_raster raster, uint32_t *bandNums, int count)
 	rast = rt_raster_new(raster->width, raster->height);
 	if (NULL == rast)
 	{
-		rterror("rt_raster_from_band: Out of memory allocating new raster");
+		rterror("Out of memory allocating new raster");
 		return NULL;
 	}
 
@@ -1443,7 +1442,7 @@ rt_raster_from_band(rt_raster raster, uint32_t *bandNums, int count)
 
 		if (flag < 0)
 		{
-			rterror("rt_raster_from_band: Could not copy band");
+			rterror("Could not copy band");
 			for (j = 0; j < i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
@@ -1479,7 +1478,7 @@ rt_raster_replace_band(rt_raster raster, rt_band band, int index)
 
 	if (band->width != raster->width || band->height != raster->height)
 	{
-		rterror("rt_raster_replace_band: Band does not match raster's dimensions: %dx%d band to %dx%d raster",
+		rterror("Band does not match raster's dimensions: %dx%d band to %dx%d raster",
 			band->width,
 			band->height,
 			raster->width,
@@ -1489,7 +1488,7 @@ rt_raster_replace_band(rt_raster raster, rt_band band, int index)
 
 	if (index >= raster->numBands || index < 0)
 	{
-		rterror("rt_raster_replace_band: Band index is not valid");
+		rterror("Band index is not valid");
 		return 0;
 	}
 
@@ -1535,7 +1534,7 @@ rt_raster_clone(rt_raster raster, uint8_t deep)
 		nband = rtalloc(sizeof(uint32_t) * numband);
 		if (nband == NULL)
 		{
-			rterror("rt_raster_clone: Could not allocate memory for deep clone");
+			rterror("Could not allocate memory for deep clone");
 			return NULL;
 		}
 		for (i = 0; i < numband; i++)
@@ -1550,7 +1549,7 @@ rt_raster_clone(rt_raster raster, uint8_t deep)
 	rtn = rt_raster_new(rt_raster_get_width(raster), rt_raster_get_height(raster));
 	if (rtn == NULL)
 	{
-		rterror("rt_raster_clone: Could not create cloned raster");
+		rterror("Could not create cloned raster");
 		return NULL;
 	}
 
@@ -1698,7 +1697,7 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 	src_ds = rt_raster_to_gdal_mem(raster, srs, NULL, NULL, 0, &src_drv, &destroy_src_drv);
 	if (NULL == src_ds)
 	{
-		rterror("rt_raster_to_gdal: Could not convert raster to GDAL MEM format");
+		rterror("Could not convert raster to GDAL MEM format");
 		return 0;
 	}
 
@@ -1706,7 +1705,7 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 	rtn_drv = GDALGetDriverByName(format);
 	if (NULL == rtn_drv)
 	{
-		rterror("rt_raster_to_gdal: Could not load the output GDAL driver");
+		rterror("Could not load the output GDAL driver");
 		GDALClose(src_ds);
 		if (destroy_src_drv)
 			GDALDestroyDriver(src_drv);
@@ -1721,7 +1720,7 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 
 	if (cc == NULL || vio == NULL)
 	{
-		rterror("rt_raster_to_gdal: Output GDAL driver does not support CreateCopy and/or VirtualIO");
+		rterror("Output GDAL driver does not support CreateCopy and/or VirtualIO");
 		GDALClose(src_ds);
 		if (destroy_src_drv)
 			GDALDestroyDriver(src_drv);
@@ -1747,7 +1746,7 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 
 	if (NULL == rtn_ds)
 	{
-		rterror("rt_raster_to_gdal: Could not create the output GDAL dataset");
+		rterror("Could not create the output GDAL dataset");
 		return 0;
 	}
 
@@ -1765,7 +1764,7 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 	RASTER_DEBUG(3, "Done copying GDAL memory file to buffer");
 	if (NULL == rtn)
 	{
-		rterror("rt_raster_to_gdal: Could not create the output GDAL raster");
+		rterror("Could not create the output GDAL raster");
 		return 0;
 	}
 
@@ -1799,7 +1798,7 @@ rt_raster_gdal_drivers(uint32_t *drv_count, uint8_t can_write)
 	rt_gdaldriver rtn = (rt_gdaldriver)rtalloc(count * sizeof(struct rt_gdaldriver_t));
 	if (!rtn)
 	{
-		rterror("rt_raster_gdal_drivers: Could not allocate memory for gdaldriver structure");
+		rterror("Could not allocate memory for gdaldriver structure");
 		*drv_count = output_driver;
 		return NULL;
 	}
@@ -1879,7 +1878,7 @@ rt_gdal_block_buffer_size(const char *caller, int width, int height, size_t pixe
 	    !rt_util_size_mul(rt_util_size_from_signed(width), rt_util_size_from_signed(height), &pixels) ||
 	    !rt_util_size_mul(pixels, pixel_size, size))
 	{
-		rterror("%s: Invalid or oversized GDAL block size", caller);
+		rterror_func(caller, "Invalid or oversized GDAL block size");
 		return 0;
 	}
 	return 1;
@@ -1946,7 +1945,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	drv = GDALGetDriverByName("MEM");
 	if (NULL == drv)
 	{
-		rterror("rt_raster_to_gdal_mem: Could not load the MEM GDAL driver");
+		rterror("Could not load the MEM GDAL driver");
 		return 0;
 	}
 	*rtn_drv = drv;
@@ -1963,7 +1962,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	ds = GDALCreate(drv, "", width, height, 0, GDT_Byte, NULL);
 	if (NULL == ds)
 	{
-		rterror("rt_raster_to_gdal_mem: Could not create a GDALDataset to convert into");
+		rterror("Could not create a GDALDataset to convert into");
 		return 0;
 	}
 
@@ -1972,7 +1971,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	cplerr = GDALSetGeoTransform(ds, gt);
 	if (cplerr != CE_None)
 	{
-		rterror("rt_raster_to_gdal_mem: Could not set geotransformation");
+		rterror("Could not set geotransformation");
 		GDALClose(ds);
 		return 0;
 	}
@@ -1983,7 +1982,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		char *_srs = rt_util_gdal_convert_sr(srs, 0);
 		if (_srs == NULL)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not convert srs to GDAL accepted format");
+			rterror("Could not convert srs to GDAL accepted format");
 			GDALClose(ds);
 			return 0;
 		}
@@ -1992,7 +1991,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		CPLFree(_srs);
 		if (cplerr != CE_None)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not set projection");
+			rterror("Could not set projection");
 			GDALClose(ds);
 			return 0;
 		}
@@ -2007,7 +2006,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		{
 			if (bandNums[i] >= numBands)
 			{
-				rterror("rt_raster_to_gdal_mem: The band index %d is invalid", bandNums[i]);
+				rterror("The band index %d is invalid", bandNums[i]);
 				GDALClose(ds);
 				return 0;
 			}
@@ -2019,7 +2018,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		bandNums = (uint32_t *)rtalloc(sizeof(uint32_t) * count);
 		if (NULL == bandNums)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not allocate memory for band indices");
+			rterror("Could not allocate memory for band indices");
 			GDALClose(ds);
 			return 0;
 		}
@@ -2034,7 +2033,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		excludeNodataValues = (int *)rtalloc(sizeof(int) * count);
 		if (NULL == excludeNodataValues)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not allocate memory for NODATA flags");
+			rterror("Could not allocate memory for NODATA flags");
 			GDALClose(ds);
 			return 0;
 		}
@@ -2049,7 +2048,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		rtband = rt_raster_get_band(raster, bandNums[i]);
 		if (NULL == rtband)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not get requested band index %d", bandNums[i]);
+			rterror("Could not get requested band index %d", bandNums[i]);
 			if (allocBandNums)
 				rtdealloc(bandNums);
 			if (allocNodataValues)
@@ -2095,7 +2094,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			/* add band */
 			if (GDALAddBand(ds, gdal_pt, apszOptions) == CE_Failure)
 			{
-				rterror("rt_raster_to_gdal_mem: Could not add GDAL raster band");
+				rterror("Could not add GDAL raster band");
 				if (allocBandNums)
 					rtdealloc(bandNums);
 				GDALClose(ds);
@@ -2112,7 +2111,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			/* add band */
 			if (GDALAddBand(ds, gdal_pt, NULL) == CE_Failure)
 			{
-				rterror("rt_raster_to_gdal_mem: Could not add GDAL raster band");
+				rterror("Could not add GDAL raster band");
 				if (allocBandNums)
 					rtdealloc(bandNums);
 				if (allocNodataValues)
@@ -2126,7 +2125,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		/* check band count */
 		if (GDALGetRasterCount(ds) != i + 1)
 		{
-			rterror("rt_raster_to_gdal_mem: Error creating GDAL MEM raster band");
+			rterror("Error creating GDAL MEM raster band");
 			if (allocBandNums)
 				rtdealloc(bandNums);
 			if (allocNodataValues)
@@ -2140,7 +2139,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		band = GDALGetRasterBand(ds, i + 1);
 		if (NULL == band)
 		{
-			rterror("rt_raster_to_gdal_mem: Could not get GDAL band for additional processing");
+			rterror("Could not get GDAL band for additional processing");
 			if (allocBandNums)
 				rtdealloc(bandNums);
 			if (allocNodataValues)
@@ -2186,7 +2185,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			values = rtalloc(valueslen);
 			if (NULL == values)
 			{
-				rterror("rt_raster_to_gdal_mem: Could not allocate memory for GDAL band pixel values");
+				rterror("Could not allocate memory for GDAL band pixel values");
 				if (allocBandNums)
 					rtdealloc(bandNums);
 				if (allocNodataValues)
@@ -2231,7 +2230,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 							if (!rt_band_get_pixel(rtband, iX, iY, &value, NULL))
 							{
 								rterror(
-								    "rt_raster_to_gdal_mem: Could not get pixel value to convert from 8BSI to 16BSI");
+								    "Could not get pixel value to convert from 8BSI to 16BSI");
 								rtdealloc(values);
 								if (allocBandNums)
 									rtdealloc(bandNums);
@@ -2259,8 +2258,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 							 0,
 							 0) != CE_None)
 					{
-						rterror(
-						    "rt_raster_to_gdal_mem: Could not write converted 8BSI to 16BSI values to GDAL band");
+						rterror("Could not write converted 8BSI to 16BSI values to GDAL band");
 						rtdealloc(values);
 						if (allocBandNums)
 							rtdealloc(bandNums);
@@ -2384,7 +2382,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	rast = rt_raster_new(width, height);
 	if (NULL == rast)
 	{
-		rterror("rt_raster_from_gdal_dataset: Out of memory allocating new raster");
+		rterror("Out of memory allocating new raster");
 		return NULL;
 	}
 	RASTER_DEBUGF(3, "Created raster dimensions (width x height): %d x %d", rast->width, rast->height);
@@ -2449,7 +2447,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		gdband = GDALGetRasterBand(ds, i);
 		if (NULL == gdband)
 		{
-			rterror("rt_raster_from_gdal_dataset: Could not get GDAL band");
+			rterror("Could not get GDAL band");
 			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
@@ -2462,7 +2460,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		pt = rt_util_gdal_datatype_to_pixtype(gdpixtype);
 		if (pt == PT_END)
 		{
-			rterror("rt_raster_from_gdal_dataset: Unknown pixel type for GDAL band");
+			rterror("Unknown pixel type for GDAL band");
 			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
@@ -2490,7 +2488,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		    rast, pt, (hasnodata ? nodataval : 0), hasnodata, nodataval, rt_raster_get_num_bands(rast));
 		if (idx < 0)
 		{
-			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for raster band");
+			rterror("Could not allocate memory for raster band");
 			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
@@ -2513,7 +2511,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		values = rtalloc(valueslen);
 		if (values == NULL)
 		{
-			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for GDAL band pixel values");
+			rterror("Could not allocate memory for GDAL band pixel values");
 			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
@@ -2549,7 +2547,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				    gdband, GF_Read, x, y, nXValid, nYValid, values, nXValid, nYValid, gdpixtype, 0, 0);
 				if (cplerr != CE_None)
 				{
-					rterror("rt_raster_from_gdal_dataset: Could not get data from GDAL raster");
+					rterror("Could not get data from GDAL raster");
 					rtdealloc(values);
 					rt_raster_destroy_with_bands(rast);
 					return NULL;
@@ -2640,7 +2638,7 @@ _rti_rasterize_arg_init()
 	arg = rtalloc(sizeof(struct _rti_rasterize_arg_t));
 	if (arg == NULL)
 	{
-		rterror("_rti_rasterize_arg_init: Could not allocate memory for _rti_rasterize_arg");
+		rterror("Could not allocate memory for _rti_rasterize_arg");
 		return NULL;
 	}
 
@@ -2771,7 +2769,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	arg = _rti_rasterize_arg_init();
 	if (arg == NULL)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not initialize internal variables");
+		rterror("Could not initialize internal variables");
 		return NULL;
 	}
 
@@ -2814,9 +2812,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		arg->src_sr = OSRNewSpatialReference(NULL);
 		if (OSRSetFromUserInput(arg->src_sr, srs) != OGRERR_NONE)
 		{
-			rterror(
-			    "rt_raster_gdal_rasterize: Could not create OSR spatial reference using the provided srs: %s",
-			    srs);
+			rterror("Could not create OSR spatial reference using the provided srs: %s", srs);
 			_rti_rasterize_arg_destroy(arg);
 			return NULL;
 		}
@@ -2826,7 +2822,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	ogrerr = OGR_G_CreateFromWkb((unsigned char *)wkb, arg->src_sr, &src_geom, wkb_len);
 	if (ogrerr != OGRERR_NONE)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not create OGR Geometry from WKB");
+		rterror("Could not create OGR Geometry from WKB");
 
 		_rti_rasterize_arg_destroy(arg);
 		/* OGRCleanupAll(); */
@@ -2878,7 +2874,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	}
 	else
 	{
-		rterror("rt_raster_gdal_rasterize: Values must be provided for width and height or X and Y of scale");
+		rterror("Values must be provided for width and height or X and Y of scale");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -2976,7 +2972,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale);
 		if (skewedrast == NULL)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not compute skewed raster");
+			rterror("Could not compute skewed raster");
 
 			OGR_G_DestroyGeometry(src_geom);
 			_rti_rasterize_arg_destroy(arg);
@@ -3004,7 +3000,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	rast = rt_raster_new(_dim[0], _dim[1]);
 	if (rast == NULL)
 	{
-		rterror("rt_raster_gdal_rasterize: Out of memory allocating temporary raster");
+		rterror("Out of memory allocating temporary raster");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -3037,7 +3033,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	}
 	else if (((NULL != ul_xw) && (NULL == ul_yw)) || ((NULL == ul_xw) && (NULL != ul_yw)))
 	{
-		rterror("rt_raster_gdal_rasterize: Both X and Y upper-left corner values must be provided");
+		rterror("Both X and Y upper-left corner values must be provided");
 
 		rt_raster_destroy(rast);
 		OGR_G_DestroyGeometry(src_geom);
@@ -3053,7 +3049,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		if (((NULL != grid_xw) && (NULL == grid_yw)) || ((NULL == grid_xw) && (NULL != grid_yw)))
 		{
-			rterror("rt_raster_gdal_rasterize: Both X and Y alignment values must be provided");
+			rterror("Both X and Y alignment values must be provided");
 
 			rt_raster_destroy(rast);
 			OGR_G_DestroyGeometry(src_geom);
@@ -3085,8 +3081,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			if (!rt_raster_geopoint_to_cell(
 				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL))
 			{
-				rterror(
-				    "rt_raster_gdal_rasterize: Could not compute raster pixel for spatial coordinates");
+				rterror("Could not compute raster pixel for spatial coordinates");
 
 				rt_raster_destroy(rast);
 				OGR_G_DestroyGeometry(src_geom);
@@ -3098,8 +3093,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 			if (!rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL))
 			{
-				rterror(
-				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
+				rterror("Could not compute spatial coordinates for raster pixel");
 
 				rt_raster_destroy(rast);
 				OGR_G_DestroyGeometry(src_geom);
@@ -3123,8 +3117,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 					/* get upper-right corner */
 					if (!rt_raster_cell_to_geopoint(rast, rast->width, 0, &(_c[0]), &(_c[1]), NULL))
 					{
-						rterror(
-						    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
+						rterror("Could not compute spatial coordinates for raster pixel");
 
 						rt_raster_destroy(rast);
 						OGR_G_DestroyGeometry(src_geom);
@@ -3151,8 +3144,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 					if (!rt_raster_cell_to_geopoint(
 						rast, 0, rast->height, &(_c[0]), &(_c[1]), NULL))
 					{
-						rterror(
-						    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
+						rterror("Could not compute spatial coordinates for raster pixel");
 
 						rt_raster_destroy(rast);
 						OGR_G_DestroyGeometry(src_geom);
@@ -3191,8 +3183,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 			if (!rt_raster_cell_to_geopoint(rast, _dim[0], 0, &(_w[0]), &(_w[1]), NULL))
 			{
-				rterror(
-				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
+				rterror("Could not compute spatial coordinates for raster pixel");
 
 				rt_raster_destroy(rast);
 				OGR_G_DestroyGeometry(src_geom);
@@ -3216,8 +3207,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 			if (!rt_raster_cell_to_geopoint(rast, 0, _dim[1], &(_w[0]), &(_w[1]), NULL))
 			{
-				rterror(
-				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
+				rterror("Could not compute spatial coordinates for raster pixel");
 
 				rt_raster_destroy(rast);
 				OGR_G_DestroyGeometry(src_geom);
@@ -3253,7 +3243,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	_drv = GDALGetDriverByName("MEM");
 	if (NULL == _drv)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not load the MEM GDAL driver");
+		rterror("Could not load the MEM GDAL driver");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -3272,7 +3262,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	_ds = GDALCreate(_drv, "", _dim[0], _dim[1], 0, GDT_Byte, NULL);
 	if (NULL == _ds)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not create a GDALDataset to rasterize the geometry into");
+		rterror("Could not create a GDALDataset to rasterize the geometry into");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -3287,7 +3277,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	cplerr = GDALSetGeoTransform(_ds, _gt);
 	if (cplerr != CE_None)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not set geotransform on GDALDataset");
+		rterror("Could not set geotransform on GDALDataset");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -3310,7 +3300,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		CPLFree(_srs);
 		if (cplerr != CE_None)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not set projection on GDALDataset");
+			rterror("Could not set projection on GDALDataset");
 
 			OGR_G_DestroyGeometry(src_geom);
 			_rti_rasterize_arg_destroy(arg);
@@ -3335,7 +3325,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			cplerr = GDALAddBand(_ds, rt_util_pixtype_to_gdal_datatype(arg->pixtype[i]), NULL);
 			if (cplerr != CE_None)
 			{
-				rterror("rt_raster_gdal_rasterize: Could not add band to GDALDataset");
+				rterror("Could not add band to GDALDataset");
 				success = false;
 				break;
 			}
@@ -3343,7 +3333,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			_band = GDALGetRasterBand(_ds, i + 1);
 			if (NULL == _band)
 			{
-				rterror("rt_raster_gdal_rasterize: Could not get band %d from GDALDataset", i + 1);
+				rterror("Could not get band %d from GDALDataset", i + 1);
 				success = false;
 				break;
 			}
@@ -3355,7 +3345,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 				cplerr = GDALSetRasterNoDataValue(_band, arg->nodata[i]);
 				if (cplerr != CE_None)
 				{
-					rterror("rt_raster_gdal_rasterize: Could not set nodata value");
+					rterror("Could not set nodata value");
 					success = false;
 					break;
 				}
@@ -3366,7 +3356,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			cplerr = GDALFillRaster(_band, arg->init[i], 0);
 			if (cplerr != CE_None)
 			{
-				rterror("rt_raster_gdal_rasterize: Could not set initial value");
+				rterror("Could not set initial value");
 				success = false;
 				break;
 			}
@@ -3411,7 +3401,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 	if (cplerr != CE_None)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not rasterize geometry");
+		rterror("Could not rasterize geometry");
 
 		OGR_G_DestroyGeometry(src_geom);
 		_rti_rasterize_arg_destroy(arg);
@@ -3438,7 +3428,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 	if (NULL == rast)
 	{
-		rterror("rt_raster_gdal_rasterize: Could not rasterize geometry");
+		rterror("Could not rasterize geometry");
 		return NULL;
 	}
 
@@ -3461,7 +3451,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		oldband = rt_raster_get_band(rast, i);
 		if (!oldband)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not get band %d of output raster", i);
+			rterror("Could not get band %d of output raster", i);
 			_rti_rasterize_arg_destroy(arg);
 			rt_raster_destroy(rast);
 			return NULL;
@@ -3489,7 +3479,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			data = rtalloc(datasize);
 			if (!data)
 			{
-				rterror("%s: Could not allocate memory for band data", __func__);
+				rterror("Could not allocate memory for band data");
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
 				return NULL;
@@ -3501,7 +3491,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		band = rt_band_new_inline(_width, _height, arg->pixtype[i], hasnodata, nodataval, data);
 		if (!band)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not create band");
+			rterror("Could not create band");
 			rtdealloc(data);
 			_rti_rasterize_arg_destroy(arg);
 			rt_raster_destroy(rast);
@@ -3518,7 +3508,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			{
 				if (!rt_band_get_pixel(oldband, x, y, &val, &nodata))
 				{
-					rterror("rt_raster_gdal_rasterize: Could not get pixel value");
+					rterror("Could not get pixel value");
 					_rti_rasterize_arg_destroy(arg);
 					rt_raster_destroy(rast);
 					rt_band_destroy(band);
@@ -3530,7 +3520,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 				if (!rt_band_set_pixel(band, x, y, val, NULL))
 				{
-					rterror("rt_raster_gdal_rasterize: Could not set pixel value");
+					rterror("Could not set pixel value");
 					_rti_rasterize_arg_destroy(arg);
 					rt_raster_destroy(rast);
 					rt_band_destroy(band);
@@ -3543,7 +3533,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		oldband = rt_raster_replace_band(rast, band, i);
 		if (oldband == NULL)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not replace band %d of output raster", i);
+			rterror("Could not replace band %d of output raster", i);
 			_rti_rasterize_arg_destroy(arg);
 			rt_raster_destroy(rast);
 			rt_band_destroy(band);
@@ -3606,7 +3596,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	/* rasters must be aligned */
 	if (!rt_raster_same_alignment(rast1, rast2, NULL))
 	{
-		rterror("rt_raster_from_two_rasters: The two rasters provided do not have the same alignment");
+		rterror("The two rasters provided do not have the same alignment");
 		return false;
 	}
 
@@ -3620,8 +3610,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	if (!rt_raster_geopoint_to_cell(
 		_rast[1], _rast[0]->ipX, _rast[0]->ipY, &(_offset[1][0]), &(_offset[1][1]), NULL))
 	{
-		rterror(
-		    "rt_raster_from_two_rasters: Could not compute offsets of the second raster relative to the first raster");
+		rterror("Could not compute offsets of the second raster relative to the first raster");
 		return false;
 	}
 	_offset[1][0] = -1 * _offset[1][0];
@@ -3653,7 +3642,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		raster = rt_raster_new(dim[0], dim[1]);
 		if (raster == NULL)
 		{
-			rterror("rt_raster_from_two_rasters: Could not create output raster");
+			rterror("Could not create output raster");
 			return false;
 		}
 		rt_raster_set_srid(raster, _rast[i]->srid);
@@ -3688,16 +3677,14 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		height = off[3] - off[1] + 1;
 		if (!(width >= 0 && width <= UINT16_MAX && height >= 0 && height <= UINT16_MAX))
 		{
-			rterror(
-			    "rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)");
+			rterror("Union extent exceeds the maximum raster dimensions (65535 x 65535)");
 			return false;
 		}
 
 		/* upper left corner */
 		if (!rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), NULL))
 		{
-			rterror(
-			    "rt_raster_from_two_rasters: Could not get spatial coordinates of upper-left pixel of output raster");
+			rterror("Could not get spatial coordinates of upper-left pixel of output raster");
 			return false;
 		}
 
@@ -3706,7 +3693,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		raster = rt_raster_new((uint32_t)width, (uint32_t)height);
 		if (raster == NULL)
 		{
-			rterror("rt_raster_from_two_rasters: Could not create output raster");
+			rterror("Could not create output raster");
 			return false;
 		}
 		rt_raster_set_srid(raster, _rast[0]->srid);
@@ -3716,8 +3703,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		/* get offsets */
 		if (!rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL))
 		{
-			rterror(
-			    "rt_raster_from_two_rasters: Could not get offsets of the FIRST raster relative to the output raster");
+			rterror("Could not get offsets of the FIRST raster relative to the output raster");
 			rt_raster_destroy(raster);
 			return false;
 		}
@@ -3726,8 +3712,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 
 		if (!rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL))
 		{
-			rterror(
-			    "rt_raster_from_two_rasters: Could not get offsets of the SECOND raster relative to the output raster");
+			rterror("Could not get offsets of the SECOND raster relative to the output raster");
 			rt_raster_destroy(raster);
 			return false;
 		}
@@ -3747,7 +3732,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 			raster = rt_raster_new(0, 0);
 			if (raster == NULL)
 			{
-				rterror("rt_raster_from_two_rasters: Could not create output raster");
+				rterror("Could not create output raster");
 				return false;
 			}
 			rt_raster_set_srid(raster, _rast[0]->srid);
@@ -3781,7 +3766,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		raster = rt_raster_new(dim[0], dim[1]);
 		if (raster == NULL)
 		{
-			rterror("rt_raster_from_two_rasters: Could not create output raster");
+			rterror("Could not create output raster");
 			return false;
 		}
 		rt_raster_set_srid(raster, _rast[0]->srid);
@@ -3790,8 +3775,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		rt_raster_get_geotransform_matrix(_rast[0], gt);
 		if (!rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), gt))
 		{
-			rterror(
-			    "rt_raster_from_two_rasters: Could not get spatial coordinates of upper-left pixel of output raster");
+			rterror("Could not get spatial coordinates of upper-left pixel of output raster");
 			rt_raster_destroy(raster);
 			return false;
 		}
@@ -3802,7 +3786,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		if (!rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL))
 		{
 			rterror(
-			    "rt_raster_from_two_rasters: Could not get pixel coordinates to compute the offsets of the FIRST raster relative to the output raster");
+			    "Could not get pixel coordinates to compute the offsets of the FIRST raster relative to the output raster");
 			rt_raster_destroy(raster);
 			return false;
 		}
@@ -3812,7 +3796,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		if (!rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL))
 		{
 			rterror(
-			    "rt_raster_from_two_rasters: Could not get pixel coordinates to compute the offsets of the SECOND raster relative to the output raster");
+			    "Could not get pixel coordinates to compute the offsets of the SECOND raster relative to the output raster");
 			rt_raster_destroy(raster);
 			return false;
 		}
@@ -3821,7 +3805,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		break;
 	}
 	case ET_CUSTOM:
-		rterror("rt_raster_from_two_rasters: Extent type ET_CUSTOM is not supported by this function");
+		rterror("Extent type ET_CUSTOM is not supported by this function");
 		break;
 	}
 

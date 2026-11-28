@@ -49,7 +49,8 @@ lwpoly_construct(int32_t srid, GBOX *bbox, uint32_t nrings, POINTARRAY **points)
 	uint32_t i;
 #endif
 
-	if ( nrings < 1 ) lwerror("lwpoly_construct: need at least 1 ring");
+	if (nrings < 1)
+		lwerror("need at least 1 ring");
 
 	hasz = FLAGS_GET_Z(points[0]->flags);
 	hasm = FLAGS_GET_M(points[0]->flags);
@@ -59,7 +60,7 @@ lwpoly_construct(int32_t srid, GBOX *bbox, uint32_t nrings, POINTARRAY **points)
 	for (i=1; i<nrings; i++)
 	{
 		if ( zm != FLAGS_GET_ZM(points[i]->flags) )
-			lwerror("lwpoly_construct: mixed dimensioned rings");
+			lwerror("mixed dimensioned rings");
 	}
 #endif
 
@@ -375,9 +376,9 @@ lwpoly_from_lwlines(const LWLINE *shell,
 	LWPOLY *ret;
 
 	if ( shell->points->npoints < 4 )
-		lwerror("lwpoly_from_lwlines: shell must have at least 4 points");
+		lwerror("shell must have at least 4 points");
 	if ( ! ptarray_is_closed_2d(shell->points) )
-		lwerror("lwpoly_from_lwlines: shell must be closed");
+		lwerror("shell must be closed");
 	rings[0] = ptarray_clone_deep(shell->points);
 
 	for (nrings=1; nrings<=nholes; nrings++)
@@ -385,12 +386,12 @@ lwpoly_from_lwlines(const LWLINE *shell,
 		const LWLINE *hole = holes[nrings-1];
 
 		if ( hole->srid != srid )
-			lwerror("lwpoly_from_lwlines: mixed SRIDs in input lines");
+			lwerror("mixed SRIDs in input lines");
 
 		if ( hole->points->npoints < 4 )
-			lwerror("lwpoly_from_lwlines: holes must have at least 4 points");
+			lwerror("holes must have at least 4 points");
 		if ( ! ptarray_is_closed_2d(hole->points) )
-			lwerror("lwpoly_from_lwlines: holes must be closed");
+			lwerror("holes must be closed");
 
 		rings[nrings] = ptarray_clone_deep(hole->points);
 	}
@@ -446,7 +447,7 @@ lwpoly_area(const LWPOLY *poly)
 	uint32_t i;
 
 	if ( ! poly )
-		lwerror("lwpoly_area called with null polygon pointer!");
+		lwerror("Null polygon pointer!");
 
 	for ( i=0; i < poly->nrings; i++ )
 	{

@@ -396,7 +396,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     err := SQLERRM;
   END;
-  INSERT INTO cosnap_res VALUES (err LIKE 'snapping edge%to new node%');
+  INSERT INTO cosnap_res VALUES (err ~ '^[[:alnum:]_]+: snapping edge.*to new node');
 END $$;
 SELECT 'pr1320_cosnap|err_ok|' || (SELECT ok FROM cosnap_res)
   || '|valid|' || (SELECT count(*) = 0

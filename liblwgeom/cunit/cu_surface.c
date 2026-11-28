@@ -40,44 +40,44 @@ triangle_parse(void)
 
 	/* ERROR: a missing Z values */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,6 7,0 1 2))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("can not mix dimensionality in a geometry", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: can not mix dimensionality in a geometry", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed rings */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,6 7 8,0 0 2))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,6 7 8,0 1 3))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim, with a 4D geom */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2 3,4 5 6 7,8 9 10 11,0 1 3 3))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: only 3 points in a face */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,0 1 2))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("triangle must have exactly 4 points", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: triangle must have exactly 4 points", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: more than 4 points in a face */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,6 7 8,9 10 11,0 1 2))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("triangle must have exactly 4 points", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: triangle must have exactly 4 points", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: no interior rings allowed */
 	geom = lwgeom_from_wkt("TRIANGLE((0 1 2,3 4 5,6 7 8,0 1 2),(9 10 11,12 13 14,15 16 17,9 10 11)",
 			       LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("parse error - invalid geometry", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: parse error - invalid geometry", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
@@ -283,13 +283,13 @@ triangle_slope(void)
 	/* Unsupported compound/curved types */
 	geom = lwgeom_from_wkt("MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(0 0,1 0,1 1,0 1,0 0)))", LW_PARSER_CHECK_NONE);
 	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Argument must be a linear or polygonal surface geometry");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_slope: Argument must be a linear or polygonal surface geometry");
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	geom = lwgeom_from_wkt("GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),POINT(0 0))", LW_PARSER_CHECK_NONE);
 	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Argument must be a linear or polygonal surface geometry");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_slope: Argument must be a linear or polygonal surface geometry");
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 }
@@ -350,44 +350,44 @@ tin_parse(void)
 
 	/* ERROR: a missing Z values */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,6 7,0 1 2)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("can not mix dimensionality in a geometry", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: can not mix dimensionality in a geometry", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed rings */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,6 7 8,0 0 2)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,6 7 8,0 1 3)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim, with a 4D geom */
 	geom = lwgeom_from_wkt("TIN(((0 1 2 3,4 5 6 7,8 9 10 11,0 1 3 3)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: only 3 points in a face */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,0 1 2)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("triangle must have exactly 4 points", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: triangle must have exactly 4 points", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: more than 3 points in a face */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,6 7 8,9 10 11,0 1 2)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("triangle must have exactly 4 points", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: triangle must have exactly 4 points", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: use ring for triangle */
 	geom = lwgeom_from_wkt("TIN(((0 1 2,3 4 5,6 7 8,0 1 2),(9 10 11,12 13 14,15 16 17,9 10 11)))",
 			       LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("parse error - invalid geometry", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: parse error - invalid geometry", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
@@ -490,7 +490,7 @@ polyhedralsurface_parse(void)
 
 	/* ERROR: a missing Z values */
 	geom = lwgeom_from_wkt("POLYHEDRALSURFACE(((0 1 2,3 4 5,6 7,0 1 2)))", LW_PARSER_CHECK_NONE);
-	ASSERT_STRING_EQUAL("can not mix dimensionality in a geometry", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: can not mix dimensionality in a geometry", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
@@ -511,25 +511,25 @@ polyhedralsurface_parse(void)
 
 	/* ERROR: non closed rings */
 	geom = lwgeom_from_wkt("POLYHEDRALSURFACE(((0 1 2,3 4 5,6 7 8,0 0 2)))", LW_PARSER_CHECK_ALL);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim */
 	geom = lwgeom_from_wkt("POLYHEDRALSURFACE(((0 1 2,3 4 5,6 7 8,0 1 3)))", LW_PARSER_CHECK_ALL);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: non closed face in Z dim, with a 4D geom */
 	geom = lwgeom_from_wkt("POLYHEDRALSURFACE(((0 1 2 3,4 5 6 7,8 9 10 11,0 1 3 3)))", LW_PARSER_CHECK_ALL);
-	ASSERT_STRING_EQUAL("geometry contains non-closed rings", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry contains non-closed rings", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 
 	/* ERROR: only 3 points in a face */
 	geom = lwgeom_from_wkt("POLYHEDRALSURFACE(((0 1 2,3 4 5,0 1 2)))", LW_PARSER_CHECK_ALL);
-	ASSERT_STRING_EQUAL("geometry requires more points", cu_error_msg);
+	ASSERT_STRING_EQUAL("lwgeom_from_wkt: geometry requires more points", cu_error_msg);
 	cu_error_msg_reset();
 	lwgeom_free(geom);
 

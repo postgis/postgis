@@ -42,8 +42,7 @@ lwgeom_to_encoded_polyline(const LWGEOM *geom, int precision)
 	case MULTIPOINTTYPE:
 		return lwmmpoint_to_encoded_polyline((LWMPOINT*)geom, precision);
 	default:
-		lwerror("lwgeom_to_encoded_polyline: '%s' geometry type not supported",
-				lwtype_name(type));
+		lwerror("'%s' geometry type not supported", lwtype_name(type));
 		return NULL;
 	}
 }

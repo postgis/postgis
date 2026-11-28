@@ -417,7 +417,7 @@ ptarray_copy_point(POINTARRAY *pa, uint32_t from, uint32_t to)
 		}
 		default:
 		{
-			lwerror("%s: unsupported number of dimensions - %d", __func__, ndims);
+			lwerror("unsupported number of dimensions - %d", ndims);
 			return;
 		}
 	}
@@ -678,7 +678,7 @@ lwgeom_drape_ptarray(const POINTARRAY *in,
 		if (!isfinite(b.x) || !isfinite(b.y))
 		{
 			ptarray_free(out);
-			lwerror("ST_Drape: Geometry XY coordinates must be finite");
+			lwerror_func("ST_Drape", "Geometry XY coordinates must be finite");
 			return NULL;
 		}
 		if (!in_has_z)
@@ -720,7 +720,7 @@ lwgeom_drape(const LWGEOM *geom,
 		getPoint4d_p(pt->point, 0, &p);
 		if (!isfinite(p.x) || !isfinite(p.y))
 		{
-			lwerror("ST_Drape: Geometry XY coordinates must be finite");
+			lwerror_func("ST_Drape", "Geometry XY coordinates must be finite");
 			return NULL;
 		}
 		if (!in_has_z)
@@ -783,7 +783,7 @@ lwgeom_drape(const LWGEOM *geom,
 		return (LWGEOM *)lwcollection_construct(geom->type, geom->srid, NULL, col->ngeoms, geoms);
 	}
 	default:
-		lwerror("ST_Drape: Unsupported geometry type: %s", lwtype_name(geom->type));
+		lwerror_func("ST_Drape", "Unsupported geometry type: %s", lwtype_name(geom->type));
 		return NULL;
 	}
 }

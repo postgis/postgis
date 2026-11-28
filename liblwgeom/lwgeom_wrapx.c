@@ -91,7 +91,7 @@ lwgeom_split_wrapx(const LWGEOM* geom_in, double cutx, double amount)
 	split = lwgeom_split(geom_in, blade);
 	lwgeom_free(blade);
 	if ( ! split ) {
-		lwerror("%s:%d - lwgeom_split_wrapx:  %s", __FILE__, __LINE__, lwgeom_geos_errmsg);
+		lwerror("%s:%d: %s", __FILE__, __LINE__, lwgeom_geos_errmsg);
 		return NULL;
 	}
 	LWDEBUGG(2, split, "split geometry");

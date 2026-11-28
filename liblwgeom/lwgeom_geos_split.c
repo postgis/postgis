@@ -94,14 +94,14 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	g1 = LWGEOM2GEOS((LWGEOM *)lwline_in, 0);
 	if (!g1)
 	{
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 	g2 = LWGEOM2GEOS(blade_in, 0);
 	if (!g2)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -113,7 +113,7 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 		if (!gdiff)
 		{
 			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-			lwerror("GEOSBoundary: %s", lwgeom_geos_errmsg);
+			lwerror("GEOSBoundary failed: %s", lwgeom_geos_errmsg);
 			return NULL;
 		}
 		g2 = gdiff;
@@ -124,7 +124,7 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	ret = GEOSRelatePattern_r(lwgeom_geos_context(), g1, g2, "1********");
 	if (2 == ret)
 	{
-		lwerror("GEOSRelatePattern: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSRelatePattern failed: %s", lwgeom_geos_errmsg);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 		return NULL;
@@ -158,9 +158,9 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	if (gdiff == NULL)
 	{
 #if POSTGIS_GEOS_VERSION >= 31500
-		lwerror("%s: %s", ret ? "GEOSSplit" : "GEOSGeom_clone", lwgeom_geos_errmsg);
+		lwerror("%s failed: %s", ret ? "GEOSSplit" : "GEOSGeom_clone", lwgeom_geos_errmsg);
 #else
-		lwerror("GEOSDifference: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSDifference failed: %s", lwgeom_geos_errmsg);
 #endif
 		return NULL;
 	}
@@ -169,7 +169,7 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), gdiff);
 	if (NULL == diff)
 	{
-		lwerror("GEOS2LWGEOM: %s", lwgeom_geos_errmsg);
+		lwerror("%s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -519,7 +519,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	g1 = LWGEOM2GEOS((LWGEOM *)lwpoly_in, 0);
 	if (NULL == g1)
 	{
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -527,7 +527,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	if (NULL == g2)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -536,7 +536,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	if (NULL == gsplit)
 	{
-		lwerror("GEOSSplit: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSSplit failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -544,7 +544,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), gsplit);
 	if (NULL == split)
 	{
-		lwerror("GEOS2LWGEOM: %s", lwgeom_geos_errmsg);
+		lwerror("%s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -586,14 +586,14 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	g1 = LWGEOM2GEOS((LWGEOM *)lwpoly_in, 0);
 	if (NULL == g1)
 	{
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 	g1_bounds = GEOSBoundary_r(lwgeom_geos_context(), g1);
 	if (NULL == g1_bounds)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		lwerror("GEOSBoundary: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSBoundary failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -602,7 +602,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1_bounds);
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -612,7 +612,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1_bounds);
-		lwerror("GEOSUnion: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSUnion failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -623,7 +623,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1_bounds);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)vgeoms[0]);
-		lwerror("GEOSPolygonize: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSPolygonize failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -663,7 +663,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 			GEOSGeom_destroy_r(lwgeom_geos_context(), g1_bounds);
 			GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)vgeoms[0]);
 			GEOSGeom_destroy_r(lwgeom_geos_context(), polygons);
-			lwerror("GEOSPointOnSurface: %s", lwgeom_geos_errmsg);
+			lwerror("GEOSPointOnSurface failed: %s", lwgeom_geos_errmsg);
 			return NULL;
 		}
 
@@ -676,7 +676,7 @@ lwpoly_split_by_line(const LWPOLY *lwpoly_in, const LWGEOM *blade_in)
 			GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)vgeoms[0]);
 			GEOSGeom_destroy_r(lwgeom_geos_context(), polygons);
 			GEOSGeom_destroy_r(lwgeom_geos_context(), pos);
-			lwerror("GEOSContains: %s", lwgeom_geos_errmsg);
+			lwerror("GEOSContains failed: %s", lwgeom_geos_errmsg);
 			return NULL;
 		}
 

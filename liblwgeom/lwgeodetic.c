@@ -1546,9 +1546,9 @@ ptarray_segmentize_sphere(const POINTARRAY *pa_in, double max_seg_length)
 
 	/* Just crap out on crazy input */
 	if (!pa_in)
-		lwerror("%s: null input pointarray", __func__);
+		lwerror("null input pointarray");
 	if (max_seg_length <= 0.0)
-		lwerror("%s: maximum segment length must be positive", __func__);
+		lwerror("maximum segment length must be positive");
 
 	/* Empty starting array */
 	pa_out = ptarray_construct_empty(hasz, hasm, pa_in->npoints);
@@ -1644,13 +1644,11 @@ lwgeom_segmentize_sphere(const LWGEOM *lwg_in, double max_seg_length)
 		return lwcollection_as_lwgeom(lwcol_out);
 		break;
 	default:
-		lwerror("lwgeom_segmentize_sphere: unsupported input geometry type: %d - %s",
-			lwg_in->type,
-			lwtype_name(lwg_in->type));
+		lwerror("unsupported input geometry type: %d - %s", lwg_in->type, lwtype_name(lwg_in->type));
 		break;
 	}
 
-	lwerror("lwgeom_segmentize_sphere got to the end of the function, should not happen");
+	lwerror("Unexpected end of function");
 	return NULL;
 }
 
@@ -2311,7 +2309,7 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 	}
 
 	/* Don't get here */
-	lwerror("lwgeom_covers_lwgeom_sphere: reached end of function without resolution");
+	lwerror("reached end of function without resolution");
 	return LW_FALSE;
 }
 
@@ -2867,9 +2865,7 @@ lwgeom_calculate_gbox_geodetic(const LWGEOM *geom, GBOX *gbox)
 		result = lwcollection_calculate_gbox_geodetic((LWCOLLECTION *)geom, gbox);
 		break;
 	default:
-		lwerror("lwgeom_calculate_gbox_geodetic: unsupported input geometry type: %d - %s",
-			geom->type,
-			lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %d - %s", geom->type, lwtype_name(geom->type));
 		break;
 	}
 	return result;
@@ -2967,9 +2963,7 @@ lwgeom_check_geodetic(const LWGEOM *geom)
 	case COLLECTIONTYPE:
 		return lwcollection_check_geodetic((LWCOLLECTION *)geom);
 	default:
-		lwerror("lwgeom_check_geodetic: unsupported input geometry type: %d - %s",
-			geom->type,
-			lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %d - %s", geom->type, lwtype_name(geom->type));
 	}
 	return LW_FALSE;
 }
@@ -3157,7 +3151,7 @@ lwgeom_length_spheroid(const LWGEOM *geom, const SPHEROID *s)
 		return length;
 	}
 
-	lwerror("unsupported type passed to lwgeom_length_spheroid");
+	lwerror("Unsupported geometry type");
 	return 0.0;
 }
 
@@ -3220,7 +3214,7 @@ ptarray_nudge_geodetic(POINTARRAY *pa)
 	static double tolerance = 1e-10;
 
 	if (!pa)
-		lwerror("ptarray_nudge_geodetic called with null input");
+		lwerror("Null input");
 
 	for (i = 0; i < pa->npoints; i++)
 	{
@@ -3308,7 +3302,7 @@ lwgeom_nudge_geodetic(LWGEOM *geom)
 		return rv;
 	}
 
-	lwerror("unsupported type (%s) passed to lwgeom_nudge_geodetic", lwtype_name(type));
+	lwerror("Unsupported type (%s)", lwtype_name(type));
 	return rv;
 }
 
@@ -3642,7 +3636,7 @@ gbox_geocentric_get_gbox_cartesian(const GBOX *gbox_geocentric, GBOX *gbox_plana
 
 	if (!gbox_geocentric || !gbox_planar)
 	{
-		lwerror("Null pointer passed to %s", __func__);
+		lwerror("Null pointer");
 		return LW_FALSE;
 	}
 

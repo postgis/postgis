@@ -62,15 +62,14 @@ _lwt_hash_u64(uint64_t x)
  */
 
 #define PGTOPO_BE_ERROR() \
-	lwerror("[%s:%s:%d] Backend error: %s", __FILE__, __func__, __LINE__, lwt_be_lastErrorMessage(topo->be_iface))
+	lwerror("[%s:%d] Backend error: %s", __FILE__, __LINE__, lwt_be_lastErrorMessage(topo->be_iface))
 
 #define PGTOPO_BE_ERRORF(msg, ...) \
-	lwerror("[%s:%s:%d] Backend error (" msg "): %s", \
+	lwerror("[%s:%d] Backend error (" msg "): %s", \
 		__FILE__, \
-		__func__, \
 		__LINE__, \
-		lwt_be_lastErrorMessage(topo->be_iface), \
-		__VA_ARGS__)
+		__VA_ARGS__, \
+		lwt_be_lastErrorMessage(topo->be_iface))
 
 struct LWT_BE_IFACE_T {
 	const LWT_BE_DATA *data;

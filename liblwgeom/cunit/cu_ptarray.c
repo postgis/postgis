@@ -900,7 +900,7 @@ test_ptarrayarc_contains_point(void)
 	cu_error_msg_reset();
 	rv = ptarrayarc_contains_point(pa, &pt);
 	// printf("%s\n", cu_error_msg);
-	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_raycast_intersections called with even number of points");
+	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_raycast_intersections: Even number of points");
 
 	/*** Unclosed ring ***/
 	lwcircstring_free(lwcirc);
@@ -908,7 +908,7 @@ test_ptarrayarc_contains_point(void)
 	pa = lwcirc->points;
 	cu_error_msg_reset();
 	rv = ptarrayarc_contains_point(pa, &pt);
-	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_contains_point called on unclosed ring");
+	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_contains_point: Unclosed ring");
 
 	lwcircstring_free(lwcirc);
 }

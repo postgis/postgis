@@ -159,17 +159,17 @@ lwtriangle_from_lwline(const LWLINE *shell)
 	POINTARRAY *pa;
 
 	if (shell->points->npoints != 4)
-		lwerror("lwtriangle_from_lwline: shell must have exactly 4 points");
+		lwerror("shell must have exactly 4 points");
 
 	if ((!FLAGS_GET_Z(shell->flags) && !ptarray_is_closed_2d(shell->points)) ||
 	    (FLAGS_GET_Z(shell->flags) && !ptarray_is_closed_3d(shell->points)))
-		lwerror("lwtriangle_from_lwline: shell must be closed");
+		lwerror("shell must be closed");
 
 	pa = ptarray_clone_deep(shell->points);
 	ret = lwtriangle_construct(shell->srid, NULL, pa);
 
 	if (lwtriangle_is_repeated_points(ret))
-		lwerror("lwtriangle_from_lwline: some points are repeated in triangle");
+		lwerror("some points are repeated in triangle");
 
 	return ret;
 }

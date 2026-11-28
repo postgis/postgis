@@ -143,34 +143,29 @@ static void out_kml_test_geoms(void)
 	    0);
 
 	/* GeometryCollection */
-	do_kml_unsupported(
-	    "GEOMETRYCOLLECTION(POINT(0 1))",
-	    "lwgeom_to_kml2: 'GeometryCollection' geometry type not supported");
+	do_kml_unsupported("GEOMETRYCOLLECTION(POINT(0 1))",
+			   "lwgeom_to_kml2_sb: 'GeometryCollection' geometry type not supported");
 
 	/* CircularString */
-	do_kml_unsupported(
-	    "CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
-	    "lwgeom_to_kml2: 'CircularString' geometry type not supported");
+	do_kml_unsupported("CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
+			   "lwgeom_to_kml2_sb: 'CircularString' geometry type not supported");
 
 	/* CompoundCurve */
-	do_kml_unsupported(
-	    "COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
-	    "lwgeom_to_kml2: 'CompoundCurve' geometry type not supported");
+	do_kml_unsupported("COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
+			   "lwgeom_to_kml2_sb: 'CompoundCurve' geometry type not supported");
 
 	/* CurvePolygon */
-	do_kml_unsupported(
-	    "CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
-	    "lwgeom_to_kml2: 'CurvePolygon' geometry type not supported");
+	do_kml_unsupported("CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
+			   "lwgeom_to_kml2_sb: 'CurvePolygon' geometry type not supported");
 
 	/* MultiCurve */
-	do_kml_unsupported(
-	    "MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
-	    "lwgeom_to_kml2: 'MultiCurve' geometry type not supported");
+	do_kml_unsupported("MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
+			   "lwgeom_to_kml2_sb: 'MultiCurve' geometry type not supported");
 
 	/* MultiSurface */
 	do_kml_unsupported(
 	    "MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0)),((7 8,10 10,6 14,4 11,7 8)))",
-	    "lwgeom_to_kml2: 'MultiSurface' geometry type not supported");
+	    "lwgeom_to_kml2_sb: 'MultiSurface' geometry type not supported");
 }
 
 static void out_kml_test_prefix(void)

@@ -1136,7 +1136,7 @@ LWGEOM* lwgeom_from_wkb_state(wkb_parse_state *s)
 			break;
 		/* Unknown type! */
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(s->lwtype));
+			lwerror("Unsupported geometry type: %s", lwtype_name(s->lwtype));
 	}
 
 	/* Return value to keep compiler happy. */
@@ -1188,7 +1188,7 @@ LWGEOM* lwgeom_from_hexwkb(const char *hexwkb, const char check)
 
 	if ( ! hexwkb )
 	{
-		lwerror("lwgeom_from_hexwkb: null input");
+		lwerror("null input");
 		return NULL;
 	}
 

@@ -772,7 +772,7 @@ asgml3_collection(stringbuffer_t* sb, const LWCOLLECTION *col, const GML_Options
 				asgml3_collection(sb, (LWCOLLECTION*)subgeom, &subopts);
 				break;
 			default:
-				lwerror("asgml3_collection: unknown geometry type");
+				lwerror("unknown geometry type");
 		}
 		stringbuffer_aprintf(sb, "</%sgeometryMember>", opts->prefix);
 	}
@@ -898,7 +898,7 @@ lwgeom_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts
 		return NULL;
 
 	default:
-		lwerror("lwgeom_to_gml2: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror("'%s' geometry type not supported", lwtype_name(geom->type));
 		stringbuffer_release(&sb);
 		return NULL;
 	}
@@ -987,7 +987,7 @@ lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, con
 		break;
 
 	default:
-		lwerror("lwgeom_to_gml3: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror("'%s' geometry type not supported", lwtype_name(geom->type));
 		stringbuffer_release(&sb);
 		return NULL;
 	}

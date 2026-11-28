@@ -793,15 +793,15 @@ polygon_28|<record xmlns="http://www.loc.gov/MARC21/slim"><datafield tag="034" i
 polygon_29|<record xmlns="http://www.loc.gov/MARC21/slim"><datafield tag="034" ind1="1" ind2=" "><subfield code="a">a</subfield><subfield code="d">126,41667</subfield><subfield code="e">129,25833</subfield><subfield code="f">036,12722</subfield><subfield code="g">035,03333</subfield></datafield></record>
 polygon_30|<record xmlns="http://www.loc.gov/MARC21/slim"><datafield tag="034" ind1="1" ind2=" "><subfield code="a">a</subfield><subfield code="d">W0584745.00000</subfield><subfield code="e">W0582451.00000</subfield><subfield code="f">S0513416.00000</subfield><subfield code="g">S0514450.00000</subfield></datafield></record>
 polygon_31|<record xmlns="http://www.loc.gov/MARC21/slim"><datafield tag="034" ind1="1" ind2=" "><subfield code="a">a</subfield><subfield code="d">E1262500.00000</subfield><subfield code="e">E1291530.00000</subfield><subfield code="f">N0360738.00000</subfield><subfield code="g">N0350200.00000</subfield></datafield></record>
-ERROR:  invalid output format: "h.dddmmss.sssss"
-ERROR:  invalid output format: "hddd.mmmm"
-ERROR:  invalid output format: "ddd.mmmm"
-ERROR:  invalid output format: "hdddmmmss"
-ERROR:  invalid output format: "hdddmmsss"
-ERROR:  invalid output format: "dddmmmss"
-ERROR:  invalid output format: "dddmmsss"
-ERROR:  invalid output format: "dddmm.ss"
-ERROR:  invalid output format: "hdddmm.ss"
-ERROR:  invalid output format: "hdddmm,ss"
-ERROR:  invalid output format: "ddd,mmmmm"
+ERROR:  lwgeom_to_marc21: invalid output format: "h.dddmmss.sssss"
+ERROR:  lwgeom_to_marc21: invalid output format: "hddd.mmmm"
+ERROR:  lwgeom_to_marc21: invalid output format: "ddd.mmmm"
+ERROR:  lwgeom_to_marc21: invalid output format: "hdddmmmss"
+ERROR:  lwgeom_to_marc21: invalid output format: "hdddmmsss"
+ERROR:  lwgeom_to_marc21: invalid output format: "dddmmmss"
+ERROR:  lwgeom_to_marc21: invalid output format: "dddmmsss"
+ERROR:  lwgeom_to_marc21: invalid output format: "dddmm.ss"
+ERROR:  lwgeom_to_marc21: invalid output format: "hdddmm.ss"
+ERROR:  lwgeom_to_marc21: invalid output format: "hdddmm,ss"
+ERROR:  lwgeom_to_marc21: invalid output format: "ddd,mmmmm"
 null_01|

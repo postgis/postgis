@@ -116,10 +116,10 @@ BEGIN
       INTO result FROM cosnap_case.node AS n WHERE n.node_id = target_id;
     result := COALESCE(result, 'missing node');
   EXCEPTION WHEN OTHERS THEN
-    IF (name = 'stationary neighbour' AND SQLERRM LIKE 'snapping edge % to new node moves it past edge %')
+    IF (name = 'stationary neighbour' AND SQLERRM ~ '^[[:alnum:]_]+: snapping edge [0-9]+ to new node moves it past edge ')
        OR (name IN ('participant crossing', 'participant partial overlap') AND
-           (SQLERRM LIKE 'snapping edge % to new node moves it past edge %' OR
-            SQLERRM LIKE 'snapping edges % and % to new node would create a non-boundary intersection')) THEN
+           (SQLERRM ~ '^[[:alnum:]_]+: snapping edge [0-9]+ to new node moves it past edge ' OR
+            SQLERRM ~ '^[[:alnum:]_]+: snapping edges [0-9]+ and [0-9]+ to new node would create a non-boundary intersection$')) THEN
       result := CASE WHEN pg_temp.cosnap_state() = before_snap
                      THEN 'refused' ELSE 'changed on refusal' END;
     ELSE

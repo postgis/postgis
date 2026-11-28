@@ -76,8 +76,7 @@ lwgeom_collect_endpoints(const LWGEOM* lwg, LWMPOINT* col)
 				lwline_get_lwpoint(l, l->points->npoints-1));
 			break;
 		default:
-			lwerror("lwgeom_collect_endpoints: invalid type %s",
-				lwtype_name(lwg->type));
+			lwerror("invalid type %s", lwtype_name(lwg->type));
 			break;
 	}
 }
@@ -104,7 +103,7 @@ lwgeom_extract_unique_endpoints(const LWGEOM* lwg)
 	GEOSGeometry *gepall = LWGEOM2GEOS((LWGEOM*)epall, 1);
 	lwmpoint_free(epall);
 	if ( ! gepall ) {
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -113,7 +112,7 @@ lwgeom_extract_unique_endpoints(const LWGEOM* lwg)
 	gepu = GEOSUnaryUnion_r(lwgeom_geos_context(), gepall);
 	if ( ! gepu ) {
 		GEOSGeom_destroy_r(lwgeom_geos_context(), gepall);
-		lwerror("GEOSUnaryUnion: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSUnaryUnion failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 	GEOSGeom_destroy_r(lwgeom_geos_context(), gepall);
@@ -146,7 +145,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	lwgeom_geos_init(lwgeom_geos_error);
 	g1 = LWGEOM2GEOS(lwgeom_in, 1);
 	if ( ! g1 ) {
-		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 
@@ -161,7 +160,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	if ( ! gn ) {
 		lwgeom_free(ep);
-		lwerror("GEOSNode: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSNode failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 	LWDEBUGGEOS(1, gn, "Noded");
@@ -173,7 +172,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 		GEOSGeom_destroy_r(lwgeom_geos_context(), gn);
 		if ( ! gm ) {
 			lwgeom_free(ep);
-			lwerror("GEOSLineMerge: %s", lwgeom_geos_errmsg);
+			lwerror("GEOSLineMerge failed: %s", lwgeom_geos_errmsg);
 			return NULL;
 		}
 		LWDEBUGGEOS(1, gm, "LineMerged");

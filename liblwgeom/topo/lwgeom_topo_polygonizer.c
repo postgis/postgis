@@ -851,9 +851,8 @@ _lwt_EdgeRingCrossingCount(const POINT2D *p, LWT_EDGERING_POINT_ITERATOR *it)
 #ifndef RELAX
   if ( memcmp(&v1, &v0, sizeof(POINT2D)) )
   {
-    lwerror("_lwt_EdgeRingCrossingCount: V[n] != V[0] (%g %g != %g %g)",
-      v1.x, v1.y, v0.x, v0.y);
-    return -1;
+	  lwerror("V[n] != V[0] (%g %g != %g %g)", v1.x, v1.y, v0.x, v0.y);
+	  return -1;
   }
 #endif
 
@@ -1166,7 +1165,7 @@ _lwt_CheckFacesExist(LWT_TOPOLOGY *topo)
   }
   if (nelems != 0)
   {
-	  lwerror("Polygonize: face table is not empty.");
+	  lwerror("face table is not empty.");
 	  return true;
   }
   return false;

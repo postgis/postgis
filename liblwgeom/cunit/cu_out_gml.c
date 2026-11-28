@@ -482,7 +482,7 @@ static void out_gml_test_geoms(void)
 	/* GML2 - CircularString */
 	do_gml2_unsupported(
 	    "CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
-	    "lwgeom_to_gml2: 'CircularString' geometry type not supported");
+	    "lwgeom_to_gml2_opts: 'CircularString' geometry type not supported");
 	/* GML3 - CircularString */
     do_gml3_test(
                 "CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
@@ -492,7 +492,7 @@ static void out_gml_test_geoms(void)
 	/* GML2 - CompoundCurve */
 	do_gml2_unsupported(
 	    "COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
-	    "lwgeom_to_gml2: 'CompoundCurve' geometry type not supported");
+	    "lwgeom_to_gml2_opts: 'CompoundCurve' geometry type not supported");
 	/* GML3 - CompoundCurve */
 
     do_gml3_test(
@@ -503,7 +503,7 @@ static void out_gml_test_geoms(void)
 	/* GML2 - CurvePolygon */
 	do_gml2_unsupported(
 	    "CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
-	    "lwgeom_to_gml2: 'CurvePolygon' geometry type not supported");
+	    "lwgeom_to_gml2_opts: 'CurvePolygon' geometry type not supported");
 
 	/* GML3 - CurvePolygon */
     do_gml3_test(
@@ -518,7 +518,7 @@ static void out_gml_test_geoms(void)
 	/* GML2 - MultiCurve */
 	do_gml2_unsupported(
 	    "MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
-	    "lwgeom_to_gml2: 'MultiCurve' geometry type not supported");
+	    "lwgeom_to_gml2_opts: 'MultiCurve' geometry type not supported");
 
 	/* GML3 - MultiCurve */
     do_gml3_test(
@@ -529,7 +529,7 @@ static void out_gml_test_geoms(void)
 	/* GML2 - MultiSurface */
 	do_gml2_unsupported(
 	    "MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0)),((7 8,10 10,6 14,4 11,7 8)))",
-	    "lwgeom_to_gml2: 'MultiSurface' geometry type not supported");
+	    "lwgeom_to_gml2_opts: 'MultiSurface' geometry type not supported");
 
 	/* GML3 - MultiSurface */
     do_gml3_test(
@@ -538,14 +538,13 @@ static void out_gml_test_geoms(void)
                 NULL, 1, 0 );
 
 	/* GML2 - PolyhedralSurface */
-	do_gml2_unsupported(
-	    "POLYHEDRALSURFACE(((0 1,2 3,4 5,0 1)))",
-	    "Cannot convert PolyhedralSurface to GML2. Try ST_AsGML(3, <geometry>) to generate GML3.");
+    do_gml2_unsupported(
+	"POLYHEDRALSURFACE(((0 1,2 3,4 5,0 1)))",
+	"lwgeom_to_gml2_opts: Cannot convert PolyhedralSurface to GML2. Try ST_AsGML(3, <geometry>) to generate GML3.");
 
-	/* GML2 - Tin */
-	do_gml2_unsupported(
-	    "TIN(((0 1,2 3,4 5,0 1)))",
-	    "Cannot convert Tin to GML2. Try ST_AsGML(3, <geometry>) to generate GML3.");
+    /* GML2 - Tin */
+    do_gml2_unsupported("TIN(((0 1,2 3,4 5,0 1)))",
+			"lwgeom_to_gml2_opts: Cannot convert Tin to GML2. Try ST_AsGML(3, <geometry>) to generate GML3.");
 }
 
 static void out_gml_test_geoms_prefix(void)

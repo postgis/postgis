@@ -108,7 +108,6 @@ rt_band_from_wkb(uint16_t width,
 		      band->offline,
 		      band->hasnodata);
 
-	/* A zero-width or zero-height inline band ends after its NoData value. */
 	if (pixbytes > end - *ptr)
 		return rt_band_from_wkb_fail(
 		    band, errbuf, errbuf_sz, "%s: Premature end of WKB on band novalue reading", __func__);
@@ -324,7 +323,7 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 	/* Check that wkbsize is >= sizeof(rt_raster_serialized) */
 	if (wkbsize < RT_WKB_HDR_SZ)
 	{
-		rterror("rt_raster_from_wkb: wkb size (%" PRIu32 ") < min size (%zu)", wkbsize, RT_WKB_HDR_SZ);
+		rterror_func("rt_raster_from_wkb", "wkb size (%" PRIu32 ") < min size (%zu)", wkbsize, RT_WKB_HDR_SZ);
 		return NULL;
 	}
 	wkbend = wkb + wkbsize;
@@ -338,7 +337,7 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 	ptr += 1;
 	if (strict && endian > 1)
 	{
-		rterror("rt_raster_from_wkb: Invalid endianness %d", endian);
+		rterror_func("rt_raster_from_wkb", "Invalid endianness %d", endian);
 		return NULL;
 	}
 
@@ -346,7 +345,7 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 	version = read_uint16(&ptr, endian);
 	if (version != 0)
 	{
-		rterror("rt_raster_from_wkb: WKB version %d unsupported", version);
+		rterror_func("rt_raster_from_wkb", "WKB version %d unsupported", version);
 		return NULL;
 	}
 
@@ -354,7 +353,7 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 	rast = rtalloc(sizeof(*rast));
 	if (!rast)
 	{
-		rterror("rt_raster_from_wkb: Out of memory allocating raster for wkb input");
+		rterror_func("rt_raster_from_wkb", "Out of memory allocating raster for wkb input");
 		return NULL;
 	}
 
@@ -391,7 +390,7 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 		if (!rast->bands)
 		{
 			rt_raster_destroy(rast);
-			rterror("rt_raster_from_wkb: Out of memory allocating bands for WKB raster decoding");
+			rterror_func("rt_raster_from_wkb", "Out of memory allocating bands for WKB raster decoding");
 			return NULL;
 		}
 
@@ -414,8 +413,10 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 				/* Only the first i slots hold bands. Release them before rterror can longjmp. */
 				rast->numBands = i;
 				rt_raster_destroy_with_bands(rast);
-				rterror("%s",
-					band_err[0] ? band_err : "rt_raster_from_wkb: Error reading WKB form of band");
+				if (band_err[0])
+					rterror_func(NULL, "%s", band_err);
+				else
+					rterror_func("rt_raster_from_wkb", "Error reading WKB form of band");
 				return NULL;
 			}
 
@@ -438,9 +439,9 @@ rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 
 			rt_raster_destroy_with_bands(rast);
 			if (unparsed)
-				rterror("rt_raster_from_wkb: %zu bytes of WKB remained unparsed", delta);
+				rterror_func("rt_raster_from_wkb", "%zu bytes of WKB remained unparsed", delta);
 			else
-				rterror("rt_raster_from_wkb: We parsed %zu bytes more than available", delta);
+				rterror_func("rt_raster_from_wkb", "We parsed %zu bytes more than available", delta);
 			return NULL;
 		}
 
@@ -476,7 +477,7 @@ rt_raster_from_hexwkb(const char *hexwkb, uint32_t hexwkbsize)
 
 	if (hexwkbsize % 2)
 	{
-		rterror("rt_raster_from_hexwkb: Raster HEXWKB input must have an even number of characters");
+		rterror("Raster HEXWKB input must have an even number of characters");
 		return NULL;
 	}
 	wkbsize = hexwkbsize / 2;
@@ -484,7 +485,7 @@ rt_raster_from_hexwkb(const char *hexwkb, uint32_t hexwkbsize)
 	wkb = rtalloc(wkbsize);
 	if (!wkb)
 	{
-		rterror("rt_raster_from_hexwkb: Out of memory allocating memory for decoding HEXWKB");
+		rterror("Out of memory allocating memory for decoding HEXWKB");
 		return NULL;
 	}
 
@@ -528,7 +529,7 @@ rt_raster_wkb_size(rt_raster raster, int outasin)
 
 		if (!rt_util_size_add(&size, overhead, UINT32_MAX) || !rt_util_size_add(&size, payload, UINT32_MAX))
 		{
-			rterror("%s: Raster WKB size exceeds maximum representable size", __func__);
+			rterror("Raster WKB size exceeds maximum representable size");
 			return 0;
 		}
 	}
@@ -582,7 +583,7 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 	wkb = (uint8_t *)rtalloc(*wkbsize);
 	if (!wkb)
 	{
-		rterror("rt_raster_to_wkb: Out of memory allocating WKB for raster");
+		rterror("Out of memory allocating WKB for raster");
 		return NULL;
 	}
 
@@ -639,7 +640,7 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 		/* Add nodata value */
 		if (!rt_serialize_write_nodata(&ptr, pixtype, band->nodataval))
 		{
-			rterror("rt_raster_to_wkb: Fatal error caused by unknown pixel type. Aborting.");
+			rterror("Fatal error caused by unknown pixel type. Aborting.");
 			rtdealloc(wkb);
 			abort(); /* shouldn't happen */
 			return 0;
@@ -670,7 +671,7 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 				void *data = rt_band_get_data(band);
 				if (datasize > 0 && !data)
 				{
-					rterror("rt_raster_to_wkb: Could not read offline band data");
+					rterror("Could not read offline band data");
 					rtdealloc(wkb);
 					return NULL;
 				}
@@ -709,14 +710,14 @@ rt_raster_to_hexwkb(rt_raster raster, int outasin, uint32_t *hexwkbsize)
 	allocsize = 1; /* trailing NUL */
 	if (!rt_util_size_mul(wkbsize, 2, &hexsize) || !rt_util_size_add(&allocsize, hexsize, UINT32_MAX))
 	{
-		rterror("%s: Raster hex WKB size exceeds maximum representable size", __func__);
+		rterror("Raster hex WKB size exceeds maximum representable size");
 		rtdealloc(wkb);
 		return NULL;
 	}
 	hexwkb = rtalloc(allocsize);
 	if (!hexwkb)
 	{
-		rterror("rt_raster_to_hexwkb: Out of memory hexifying raster WKB");
+		rterror("Out of memory hexifying raster WKB");
 		rtdealloc(wkb);
 		return NULL;
 	}

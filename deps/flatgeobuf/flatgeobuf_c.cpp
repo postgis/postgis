@@ -369,12 +369,12 @@ flatgeobuf_decode_header(ctx *ctx)
 		}
 		catch (const std::exception &e)
 		{
-			lwerror("flatgeobuf: invalid packed rtree metadata: %s", e.what());
+			lwerror_func("flatgeobuf", "invalid packed rtree metadata: %s", e.what());
 			return -1;
 		}
 		if (treeSize > ctx->size - ctx->offset)
 		{
-			lwerror("flatgeobuf: packed rtree exceeds remaining input");
+			lwerror_func("flatgeobuf", "packed rtree exceeds remaining input");
 			return -1;
 		}
 		LWDEBUGF(2, "Adding tree size %llu to offset", treeSize);

@@ -35,6 +35,6 @@ ST_3DSlope_not_coplanar_collection|
 ST_3DSlope_mixed_degenerate_surface|
 ST_3DSlope_empty|
 ST_3DSlope_empty_collection|
-ERROR:  Argument must be a linear or polygonal surface geometry
-ERROR:  Argument must be a linear or polygonal surface geometry
-ERROR:  Argument must be a linear or polygonal surface geometry
+ERROR:  lwgeom_slope: Argument must be a linear or polygonal surface geometry
+ERROR:  lwgeom_slope: Argument must be a linear or polygonal surface geometry
+ERROR:  lwgeom_slope: Argument must be a linear or polygonal surface geometry

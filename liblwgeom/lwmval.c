@@ -37,7 +37,7 @@ static POINTARRAY* ptarray_filterm(POINTARRAY *pa,double min, double max, int re
 	* If this happens it is because the function is used in another context than filterM
 	and we throw an error*/
 	if(!FLAGS_GET_M(pa->flags))
-		lwerror("missing m-value in function %s\n",__func__);
+		lwerror("Missing M value");
 
 	/*Dimensions in input geometry*/
 	int ndims = FLAGS_NDIMS(pa->flags);
@@ -212,7 +212,7 @@ static LWGEOM* lwgeom_filter_m_ignore_null(LWGEOM *geom,double min,double max, i
 		}
 		/* Unknown type! */
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 	}
 	return geom_out;
 
@@ -258,7 +258,7 @@ LWGEOM* lwgeom_filter_m(LWGEOM *geom,double min,double max, int returnm)
 			}
 			/* Unknown type! */
 			default:
-				lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+				lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 		}
 	}
 	/*Shouldn't be possible*/

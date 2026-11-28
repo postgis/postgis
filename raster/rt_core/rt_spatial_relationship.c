@@ -41,14 +41,14 @@ rt_raster_origin_on_grid(rt_raster grid, rt_raster rast, bool *on_grid)
 	/* raster coordinates in context of grid raster of rast's upper-left corner */
 	if (!rt_raster_geopoint_to_cell(grid, rast->ipX, rast->ipY, &xr, &yr, NULL))
 	{
-		rterror("rt_raster_same_alignment: Could not get raster coordinates from spatial coordinates");
+		rterror_func("rt_raster_same_alignment", "Could not get raster coordinates from spatial coordinates");
 		return false;
 	}
 
 	/* spatial coordinates of raster coordinates from above */
 	if (!rt_raster_cell_to_geopoint(grid, xr, yr, &xw, &yw, NULL))
 	{
-		rterror("rt_raster_same_alignment: Could not get spatial coordinates from raster coordinates");
+		rterror_func("rt_raster_same_alignment", "Could not get spatial coordinates from raster coordinates");
 		return false;
 	}
 
@@ -171,7 +171,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	/* same srid */
 	if (rt_raster_get_srid(rast1) != rt_raster_get_srid(rast2))
 	{
-		rterror("rt_raster_geos_spatial_relationship: The two rasters provided have different SRIDs");
+		rterror("The two rasters provided have different SRIDs");
 		return false;
 	}
 
@@ -180,14 +180,12 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	/* get LWMPOLY of each band */
 	if (!rt_raster_surface(rast1, nband1, &surface1))
 	{
-		rterror(
-		    "rt_raster_geos_spatial_relationship: Could not get surface of the specified band from the first raster");
+		rterror("Could not get surface of the specified band from the first raster");
 		return false;
 	}
 	if (!rt_raster_surface(rast2, nband2, &surface2))
 	{
-		rterror(
-		    "rt_raster_geos_spatial_relationship: Could not get surface of the specified band from the second raster");
+		rterror("Could not get surface of the specified band from the second raster");
 		lwmpoly_free(surface1);
 		return false;
 	}
@@ -207,8 +205,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	lwmpoly_free(surface1);
 	if (geom1 == NULL)
 	{
-		rterror(
-		    "rt_raster_geos_spatial_relationship: Could not convert surface of the specified band from the first raster to a GEOSGeometry");
+		rterror("Could not convert surface of the specified band from the first raster to a GEOSGeometry");
 		lwmpoly_free(surface2);
 		return false;
 	}
@@ -217,8 +214,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	lwmpoly_free(surface2);
 	if (geom2 == NULL)
 	{
-		rterror(
-		    "rt_raster_geos_spatial_relationship: Could not convert surface of the specified band from the second raster to a GEOSGeometry");
+		rterror("Could not convert surface of the specified band from the second raster to a GEOSGeometry");
 		return false;
 	}
 
@@ -243,7 +239,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 		rtn = GEOSRelatePattern_r(lwgeom_geos_context(), geom1, geom2, "**F**F***");
 		break;
 	default:
-		rterror("rt_raster_geos_spatial_relationship: Unknown or unsupported GEOS spatial relationship test");
+		rterror("Unknown or unsupported GEOS spatial relationship test");
 		GEOSGeom_destroy_r(lwgeom_geos_context(), geom1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), geom2);
 		return false;
@@ -254,8 +250,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	/* something happened in the spatial relationship test */
 	if (rtn == 2)
 	{
-		rterror(
-		    "rt_raster_geos_spatial_relationship: Could not run the appropriate GEOS spatial relationship test");
+		rterror("Could not run the appropriate GEOS spatial relationship test");
 		return false;
 	}
 	return rtn != 0;
@@ -438,29 +433,28 @@ rt_raster_within_distance(rt_raster rast1, int nband1, rt_raster rast2, int nban
 	/* same srid */
 	if (rt_raster_get_srid(rast1) != rt_raster_get_srid(rast2))
 	{
-		rterror("rt_raster_distance_within: The two rasters provided have different SRIDs");
+		rterror_func("rt_raster_distance_within", "The two rasters provided have different SRIDs");
 		return false;
 	}
 
 	/* distance cannot be less than zero */
 	if (distance < 0)
 	{
-		rterror("rt_raster_distance_within: Distance cannot be less than zero");
+		rterror_func("rt_raster_distance_within", "Distance cannot be less than zero");
 		return false;
 	}
 
 	/* get LWMPOLY of each band */
 	if (!rt_raster_surface(rast1, nband1, &surface))
 	{
-		rterror("rt_raster_distance_within: Could not get surface of the specified band from the first raster");
+		rterror_func("rt_raster_distance_within", "Could not get surface of the specified band from the first raster");
 		return false;
 	}
 	surface1 = lwmpoly_as_lwgeom(surface);
 
 	if (!rt_raster_surface(rast2, nband2, &surface))
 	{
-		rterror(
-		    "rt_raster_distance_within: Could not get surface of the specified band from the second raster");
+		rterror("Could not get surface of the specified band from the second raster");
 		lwgeom_free(surface1);
 		return false;
 	}
@@ -535,30 +529,28 @@ rt_raster_fully_within_distance(rt_raster rast1, int nband1, rt_raster rast2, in
 	/* same srid */
 	if (rt_raster_get_srid(rast1) != rt_raster_get_srid(rast2))
 	{
-		rterror("rt_raster_fully_within_distance: The two rasters provided have different SRIDs");
+		rterror("The two rasters provided have different SRIDs");
 		return false;
 	}
 
 	/* distance cannot be less than zero */
 	if (distance < 0)
 	{
-		rterror("rt_raster_fully_within_distance: Distance cannot be less than zero");
+		rterror("Distance cannot be less than zero");
 		return false;
 	}
 
 	/* get LWMPOLY of each band */
 	if (!rt_raster_surface(rast1, nband1, &surface))
 	{
-		rterror(
-		    "rt_raster_fully_within_distance: Could not get surface of the specified band from the first raster");
+		rterror("Could not get surface of the specified band from the first raster");
 		return false;
 	}
 	surface1 = lwmpoly_as_lwgeom(surface);
 
 	if (!rt_raster_surface(rast2, nband2, &surface))
 	{
-		rterror(
-		    "rt_raster_fully_within_distance: Could not get surface of the specified band from the second raster");
+		rterror("Could not get surface of the specified band from the second raster");
 		lwgeom_free(surface1);
 		return false;
 	}
@@ -1302,7 +1294,7 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2)
 	/* same srid */
 	if (rt_raster_get_srid(rast1) != rt_raster_get_srid(rast2))
 	{
-		rterror("rt_raster_intersects: The two rasters provided have different SRIDs");
+		rterror("The two rasters provided have different SRIDs");
 		return false;
 	}
 
@@ -1401,13 +1393,13 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2)
 	band1 = rt_raster_get_band(rast1, nband1 < 0 ? 0 : nband1);
 	if (!band1)
 	{
-		rterror("rt_raster_intersects: Could not get band %d of the first raster", nband1 < 0 ? 0 : nband1);
+		rterror("Could not get band %d of the first raster", nband1 < 0 ? 0 : nband1);
 		return false;
 	}
 	band2 = rt_raster_get_band(rast2, nband2 < 0 ? 0 : nband2);
 	if (!band2)
 	{
-		rterror("rt_raster_intersects: Could not get band %d of the second raster", nband2 < 0 ? 0 : nband2);
+		rterror("Could not get band %d of the second raster", nband2 < 0 ? 0 : nband2);
 		return false;
 	}
 
@@ -1528,7 +1520,7 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 	/*  Validate inputs */
 	if (!rast_in || !geom)
 	{
-		rterror("%s: NULL input raster or geometry provided", __func__);
+		rterror("NULL input raster or geometry provided");
 		return NULL;
 	}
 
@@ -1538,14 +1530,14 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 
 	if (width == 0 || height == 0)
 	{
-		rterror("%s: Input raster has zero width or height", __func__);
+		rterror("Input raster has zero width or height");
 		return NULL;
 	}
 
 	/* Get the full bounding box of the raster in world coordinates */
 	if (!rt_raster_get_envelope(rast_in, &rast_env))
 	{
-		rterror("%s: Could not determine raster envelope", __func__);
+		rterror("Could not determine raster envelope");
 		return NULL;
 	}
 
@@ -1580,7 +1572,7 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 	if (rt_pixtype_size(PT_32BF) != (int)sizeof(*geos_fractions))
 	{
 		rt_raster_destroy(rast_out);
-		rterror("%s: PT_32BF size does not match GEOS float buffer", __func__);
+		rterror("PT_32BF size does not match GEOS float buffer");
 		return NULL;
 	}
 	geos_fractions = rt_band_get_data(band_out);
@@ -1596,7 +1588,7 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 	if (!geos_geom)
 	{
 		rt_raster_destroy(rast_out);
-		rterror("%s: Could not convert LWGEOM to GEOSGeometry", __func__);
+		rterror("Could not convert LWGEOM to GEOSGeometry");
 		return NULL;
 	}
 
@@ -1618,7 +1610,7 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 	if (geos_result != 1)
 	{
 		rt_raster_destroy(rast_out);
-		rterror("%s: GEOSGridIntersectionFractions call failed", __func__);
+		rterror("GEOSGridIntersectionFractions call failed");
 		return NULL;
 	}
 

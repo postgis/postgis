@@ -148,7 +148,7 @@ test_x3d_in(void)
 		size_t sz = i == 0 ? 0 : (i == 1 ? (size_t)INT_MAX + 1 : strlen(s));
 		cu_error_msg_reset();
 		CU_ASSERT_PTR_NULL(lwgeom_from_x3d(s, sz, 0));
-		CU_ASSERT_TRUE(strncmp(cu_error_msg, "invalid X3D geometry fragment:", 30) == 0);
+		CU_ASSERT_TRUE(strncmp(cu_error_msg, "lw_x3d_fail: invalid X3D geometry fragment:", 43) == 0);
 	}
 	cu_error_msg_reset();
 }

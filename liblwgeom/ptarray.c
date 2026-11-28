@@ -295,14 +295,14 @@ ptarray_insert_point(POINTARRAY *pa, const POINT4D *p, uint32_t where)
 
 	if (FLAGS_GET_READONLY(pa->flags))
 	{
-		lwerror("ptarray_insert_point: called on read-only point array");
+		lwerror("called on read-only point array");
 		return LW_FAILURE;
 	}
 
 	/* Error on invalid offset value */
 	if (where > pa->npoints)
 	{
-		lwerror("ptarray_insert_point: offset out of range (%d)", where);
+		lwerror("offset out of range (%d)", where);
 		return LW_FAILURE;
 	}
 
@@ -352,7 +352,7 @@ ptarray_append_point(POINTARRAY *pa, const POINT4D *pt, int repeated_points)
 	/* Check for pathology */
 	if (!pa || !pt)
 	{
-		lwerror("ptarray_append_point: null input");
+		lwerror("null input");
 		return LW_FAILURE;
 	}
 
@@ -391,7 +391,7 @@ ptarray_append_ptarray(POINTARRAY *pa1, POINTARRAY *pa2, double gap_tolerance)
 	/* Check for pathology */
 	if (!pa1 || !pa2)
 	{
-		lwerror("%s: null input", __func__);
+		lwerror("null input");
 		return LW_FAILURE;
 	}
 
@@ -402,13 +402,13 @@ ptarray_append_ptarray(POINTARRAY *pa1, POINTARRAY *pa2, double gap_tolerance)
 
 	if (FLAGS_GET_READONLY(pa1->flags))
 	{
-		lwerror("%s: target pointarray is read-only", __func__);
+		lwerror("target pointarray is read-only");
 		return LW_FAILURE;
 	}
 
 	if (FLAGS_GET_ZM(pa1->flags) != FLAGS_GET_ZM(pa2->flags))
 	{
-		lwerror("%s: appending mixed dimensionality is not allowed", __func__);
+		lwerror("appending mixed dimensionality is not allowed");
 		return LW_FAILURE;
 	}
 
@@ -468,14 +468,14 @@ ptarray_remove_point(POINTARRAY *pa, uint32_t where)
 	/* Check for pathology */
 	if (!pa)
 	{
-		lwerror("ptarray_remove_point: null input");
+		lwerror("null input");
 		return LW_FAILURE;
 	}
 
 	/* Error on invalid offset value */
 	if (where >= pa->npoints)
 	{
-		lwerror("ptarray_remove_point: offset out of range (%d)", where);
+		lwerror("offset out of range (%d)", where);
 		return LW_FAILURE;
 	}
 
@@ -745,13 +745,13 @@ ptarray_addPoint(const POINTARRAY *pa, uint8_t *p, size_t pdims, uint32_t where)
 
 	if (pdims < 2 || pdims > 4)
 	{
-		lwerror("ptarray_addPoint: point dimension out of range (%lu)", (unsigned long)pdims);
+		lwerror("point dimension out of range (%zu)", pdims);
 		return NULL;
 	}
 
 	if (where > pa->npoints)
 	{
-		lwerror("ptarray_addPoint: offset out of range (%d)", where);
+		lwerror("offset out of range (%d)", where);
 		return NULL;
 	}
 
@@ -816,7 +816,7 @@ ptarray_merge(POINTARRAY *pa1, POINTARRAY *pa2)
 	size_t ptsize = ptarray_point_size(pa1);
 
 	if (FLAGS_GET_ZM(pa1->flags) != FLAGS_GET_ZM(pa2->flags))
-		lwerror("ptarray_cat: Mixed dimension");
+		lwerror("Mixed dimension");
 
 	pa = ptarray_construct(FLAGS_GET_Z(pa1->flags), FLAGS_GET_M(pa1->flags), pa1->npoints + pa2->npoints);
 
@@ -911,7 +911,7 @@ ptarray_is_closed(const POINTARRAY *in)
 {
 	if (!in)
 	{
-		lwerror("ptarray_is_closed: called with null point array");
+		lwerror("called with null point array");
 		return 0;
 	}
 	if (in->npoints <= 1)
@@ -925,7 +925,7 @@ ptarray_is_closed_2d(const POINTARRAY *in)
 {
 	if (!in)
 	{
-		lwerror("ptarray_is_closed_2d: called with null point array");
+		lwerror("called with null point array");
 		return 0;
 	}
 	if (in->npoints <= 1)
@@ -939,7 +939,7 @@ ptarray_is_closed_3d(const POINTARRAY *in)
 {
 	if (!in)
 	{
-		lwerror("ptarray_is_closed_3d: called with null point array");
+		lwerror("called with null point array");
 		return 0;
 	}
 	if (in->npoints <= 1)
@@ -979,7 +979,7 @@ ptarray_raycast_intersections(const POINTARRAY *pa, const POINT2D *p, int *on_bo
 {
 	// A valid linestring must have at least 2 point
 	if (pa->npoints < 2)
-		lwerror("%s called on invalid linestring", __func__);
+		lwerror("Invalid linestring");
 
 	int intersections = 0;
 	double px = p->x;
@@ -1100,10 +1100,10 @@ ptarrayarc_raycast_intersections(const POINTARRAY *pa, const POINT2D *p, int *on
 
 	// A valid circular arc must have at least 3 vertices (circle).
 	if (pa->npoints < 3)
-		lwerror("%s called on invalid circularstring", __func__);
+		lwerror("Invalid circularstring");
 
 	if (pa->npoints % 2 == 0)
-		lwerror("%s called with even number of points", __func__);
+		lwerror("Even number of points");
 
 	// Iterate through each arc of the circularstring
 	for (uint32_t i = 1; i < pa->npoints - 1; i += 2)
@@ -1186,12 +1186,12 @@ ptarray_contains_point_partial(const POINTARRAY *pa, const POINT2D *pt, int chec
 	double ymin, ymax;
 
 	if (!pa || !pa->npoints)
-		lwerror("%s called on empty pointarray", __func__);
+		lwerror("Empty point array");
 
 	seg1 = getPoint2d_cp(pa, 0);
 	seg2 = getPoint2d_cp(pa, pa->npoints - 1);
 	if (check_closed && !p2d_same(seg1, seg2))
-		lwerror("%s called on unclosed ring", __func__);
+		lwerror("Unclosed ring");
 
 	for (i = 1; i < pa->npoints; i++)
 	{
@@ -1277,7 +1277,7 @@ ptarrayarc_contains_point(const POINTARRAY *pa, const POINT2D *pt)
 	int on_boundary = LW_FALSE;
 	int intersections;
 	if (!ptarray_is_closed_2d(pa))
-		lwerror("%s called on unclosed ring", __func__);
+		lwerror("Unclosed ring");
 
 	intersections = ptarrayarc_raycast_intersections(pa, pt, &on_boundary);
 	if (on_boundary)
@@ -2561,7 +2561,7 @@ ptarray_scroll_in_place(POINTARRAY *pa, const POINT4D *pt)
 
 	if (!ptarray_is_closed_2d(pa))
 	{
-		lwerror("ptarray_scroll_in_place: input POINTARRAY is not closed");
+		lwerror("input POINTARRAY is not closed");
 		return LW_FAILURE;
 	}
 
@@ -2580,7 +2580,7 @@ ptarray_scroll_in_place(POINTARRAY *pa, const POINT4D *pt)
 
 	if (!found)
 	{
-		lwerror("ptarray_scroll_in_place: input POINTARRAY does not contain the given point");
+		lwerror("input POINTARRAY does not contain the given point");
 		return LW_FAILURE;
 	}
 

@@ -49,7 +49,7 @@ BEGIN
         BEGIN
           PERFORM topology.TopoGeo_AddPoint('preoverlay_case', ST_PointN(lines[2], 2), 1);
         EXCEPTION WHEN OTHERS THEN
-          point_rejected := SQLERRM LIKE 'SQL/MM Spatial exception - non-boundary intersection with edge %'
+          point_rejected := SQLERRM ~ '^[[:alnum:]_]+: SQL/MM Spatial exception - non-boundary intersection with edge '
                     AND pg_temp.preoverlay_state() = before_point;
         END;
       END IF;

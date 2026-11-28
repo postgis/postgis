@@ -62,7 +62,7 @@ rt_pixtype_size_for(const char *caller, rt_pixtype pixtype)
 			pixbytes = 8;
 			break;
 		default:
-			rterror("%s: Unknown pixeltype %d", caller, pixtype);
+			rterror_func(caller, "Unknown pixeltype %d", pixtype);
 			return -1;
 	}
 
@@ -143,7 +143,7 @@ rt_pixtype_name(rt_pixtype pixtype) {
 		case PT_64BF:
 			return "64BF";
 		default:
-			rterror("rt_pixtype_name: Unknown pixeltype %d", pixtype);
+			rterror("Unknown pixeltype %d", pixtype);
 			return "Unknown";
 	}
 }
@@ -195,7 +195,7 @@ rt_pixtype_get_min_value(rt_pixtype pixtype) {
 			return (double) -DBL_MAX;
 		}
 		default: {
-			rterror("rt_pixtype_get_min_value: Unknown pixeltype %d", pixtype);
+			rterror("Unknown pixeltype %d", pixtype);
 			return (double) rt_util_clamp_to_8BUI((double) CHAR_MIN);
 		}
 	}
@@ -238,7 +238,7 @@ rt_pixtype_compare_clamped_values(rt_pixtype pixtype, double val, double refval)
 		case PT_64BF:
 			return FLT_EQ(val, refval);
 		default:
-			rterror("rt_pixtype_compare_clamped_values: Unknown pixeltype %d", pixtype);
+			rterror("Unknown pixeltype %d", pixtype);
 			return false;
 	}
 }
@@ -302,12 +302,12 @@ rt_pixel_set_to_array(rt_pixel npixel,
 	/* make sure that the dimx and dimy match mask */
 	if (mask != NULL) {
 	  if (dim[0] != mask->dimx || dim[1] != mask->dimy) {
-	    rterror("rt_pixel_set_array: mask dimensions %d x %d do not match given dims %d x %d", mask->dimx, mask->dimy,  dim[0],  dim[1]);
+	    rterror("mask dimensions %d x %d do not match given dims %d x %d", mask->dimx, mask->dimy,  dim[0],  dim[1]);
 	    return false;
 	  }
 
 	  if (mask->values == NULL || mask->nodata == NULL) {
-	    rterror("rt_pixel_set_array: Invalid mask");
+	    rterror("Invalid mask");
 	    return false;
 	  }
 
@@ -318,7 +318,7 @@ rt_pixel_set_to_array(rt_pixel npixel,
 	nodatas = rtalloc(sizeof(*nodatas) * dim[1]);
 
 	if (values == NULL || nodatas == NULL) {
-		rterror("rt_pixel_set_to_array: Could not allocate memory for 2D array");
+		rterror("Could not allocate memory for 2D array");
 		return false;
 	}
 
@@ -328,7 +328,7 @@ rt_pixel_set_to_array(rt_pixel npixel,
 		nodatas[i] = rtalloc(sizeof(*nodatas[i]) * dim[0]);
 
 		if (values[i] == NULL || nodatas[i] == NULL) {
-			rterror("rt_pixel_set_to_array: Could not allocate memory for dimension of 2D array");
+			rterror("Could not allocate memory for dimension of 2D array");
 
 			if (values[i] == NULL) {
 				for (j = 0; j < i; j++) {

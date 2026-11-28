@@ -9,6 +9,6 @@ template_bands_ignored|{{11}}
 utm|t|{{13,14},{23,24}}|{13,14,23,24}
 legacy|(-1,2,3,1,2,-2,0,0,4326,2)|(-2,2,1,1,5,-2,0,0,4326,2)|(0,2,2,2,1.5,-1,0,0,4326,2)
 ERROR:  ST_ResampleToGrid: Reference raster dimensions must be positive
-ERROR:  Reference raster geotransform is singular
+ERROR:  rt_raster_gdal_warp_to_grid: Reference raster geotransform is singular
 ERROR:  ST_ResampleToGrid: Both SRIDs must be known to reproject
 ERROR:  ST_ResampleToGrid: Maximum error must be finite and nonnegative

@@ -47,6 +47,10 @@
 
 #include "liblwgeom.h"
 
+/* Add a function prefix without formatting the reporter's arguments. */
+void lwmessage_with_prefix(lwreporter reporter, const char *func, const char *fmt, va_list ap)
+    __attribute__((format(printf, 3, 0)));
+
 /**
  * Overflow-checked size arithmetic, for sizes computed from counts that come
  * from input (points, rings, bytes) before they reach lwalloc() or memcpy().

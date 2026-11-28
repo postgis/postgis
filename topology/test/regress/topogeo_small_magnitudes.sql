@@ -27,7 +27,7 @@ BEGIN
     END IF;
     status := 'loaded-valid';
   EXCEPTION WHEN internal_error THEN
-    IF SQLERRM NOT IN (
+    IF regexp_replace(SQLERRM, '^[[:alnum:]_]+: ', '') NOT IN (
       'SQL/MM Spatial exception - segment too small for topology noding',
       'SQL/MM Spatial exception - curve not simple'
     ) THEN

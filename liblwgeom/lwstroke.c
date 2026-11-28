@@ -25,6 +25,7 @@
  *
  **********************************************************************/
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -147,12 +148,12 @@ angle_increment_using_segments_per_quad(double tol)
 	// error out if tol != perQuad ? (not-round)
 	if (perQuad != tol)
 	{
-		lwerror("lwarc_linearize: segments per quadrant must be an integer value, got %.15g", tol);
+		lwerror("segments per quadrant must be an integer value, got %.15g", tol);
 		return -1;
 	}
 	if (perQuad < 1)
 	{
-		lwerror("lwarc_linearize: segments per quadrant must be at least 1, got %d", perQuad);
+		lwerror("segments per quadrant must be at least 1, got %d", perQuad);
 		return -1;
 	}
 	increment = fabs(M_PI_2 / perQuad);
@@ -171,7 +172,7 @@ angle_increment_using_max_deviation(double max_deviation, double radius)
 	double increment, halfAngle, maxErr;
 	if (max_deviation <= 0)
 	{
-		lwerror("lwarc_linearize: max deviation must be bigger than 0, got %.15g", max_deviation);
+		lwerror("max deviation must be bigger than 0, got %.15g", max_deviation);
 		return -1;
 	}
 
@@ -241,7 +242,7 @@ angle_increment_using_max_angle(double tol)
 {
 	if (tol <= 0)
 	{
-		lwerror("lwarc_linearize: max angle must be bigger than 0, got %.15g", tol);
+		lwerror("max angle must be bigger than 0, got %.15g", tol);
 		return -1;
 	}
 
@@ -377,7 +378,7 @@ lwarc_linearize(POINTARRAY *to,
 		increment = angle_increment_using_max_angle(tol);
 		break;
 	default:
-		lwerror("lwarc_linearize: unsupported tolerance type %d", tolerance_type);
+		lwerror("unsupported tolerance type %d", tolerance_type);
 		return -1;
 	}
 
@@ -706,7 +707,7 @@ lwcompound_linearize(const LWCOMPOUND *icompound, double tol, LW_LINEARIZE_TOLER
 		}
 		else
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 			ptarray_free(ptarray);
 			return NULL;
 		}
@@ -830,7 +831,7 @@ lwmcurve_linearize(const LWMCURVE *mcurve, double tol, LW_LINEARIZE_TOLERANCE_TY
 			lines[i] = (LWGEOM *)lwnurbscurve_linearize((LWNURBSCURVE *)tmp, tol, type, flags);
 			if (!lines[i])
 			{
-				lwerror("%s: failed to linearize NURBS curve component", __func__);
+				lwerror("failed to linearize NURBS curve component");
 				return NULL;
 			}
 		}
@@ -936,7 +937,7 @@ lwcollection_linearize(const LWCOLLECTION *collection, double tol, LW_LINEARIZE_
 			geoms[i] = (LWGEOM *)lwnurbscurve_linearize((LWNURBSCURVE *)tmp, tol, type, flags);
 			if (!geoms[i])
 			{
-				lwerror("%s: failed to linearize NURBS curve element", __func__);
+				lwerror("failed to linearize NURBS curve element");
 				return NULL;
 			}
 			break;
@@ -986,7 +987,7 @@ lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLER
 
 	if (!isfinite(tol) || tol <= 0.0)
 	{
-		lwerror("%s: tolerance must be finite and > 0, got %.15g", __func__, tol);
+		lwerror("tolerance must be finite and > 0, got %.15g", tol);
 		return NULL;
 	}
 
@@ -998,12 +999,12 @@ lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLER
 	case LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD:
 		if (tol != rint(tol))
 		{
-			lwerror("%s: segs-per-quad must be an integer, got %.15g", __func__, tol);
+			lwerror("segs-per-quad must be an integer, got %.15g", tol);
 			return NULL;
 		}
 		if (tol > ((double)NURBS_MAX_LINEARIZE_SEGMENTS / 4.0))
 		{
-			lwerror("%s: segs-per-quad is too large, got %.15g", __func__, tol);
+			lwerror("segs-per-quad is too large, got %.15g", tol);
 			return NULL;
 		}
 		num_segments = (uint32_t)(tol * 4);
@@ -1028,7 +1029,7 @@ lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLER
 		segments_required = diagonal / tol;
 		if (!isfinite(segments_required) || segments_required > max_segments)
 		{
-			lwerror("%s: max deviation is too small, got %.15g", __func__, tol);
+			lwerror("max deviation is too small, got %.15g", tol);
 			return NULL;
 		}
 		num_segments = diagonal > 0.0 ? (uint32_t)ceil(segments_required) : NURBS_MIN_LINEARIZE_SEGMENTS;
@@ -1037,13 +1038,13 @@ lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLER
 	case LW_LINEARIZE_TOLERANCE_TYPE_MAX_ANGLE:
 		if (tol < (2.0 * M_PI) / max_segments)
 		{
-			lwerror("%s: max angle is too small, got %.15g", __func__, tol);
+			lwerror("max angle is too small, got %.15g", tol);
 			return NULL;
 		}
 		num_segments = (uint32_t)ceil((2.0 * M_PI) / tol);
 		break;
 	default:
-		lwerror("%s: unsupported tolerance type %d", __func__, tolerance_type);
+		lwerror("unsupported tolerance type %d", tolerance_type);
 		return NULL;
 	}
 
@@ -1051,7 +1052,7 @@ lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLER
 		num_segments = NURBS_MIN_LINEARIZE_SEGMENTS;
 	if (num_segments > NURBS_MAX_LINEARIZE_SEGMENTS)
 	{
-		lwerror("%s: requested too many segments, got %u", __func__, (unsigned int)num_segments);
+		lwerror("requested too many segments, got %" PRIu32, num_segments);
 		return NULL;
 	}
 
@@ -1228,7 +1229,7 @@ pta_unstroke(const POINTARRAY *points, int32_t srid, uint32_t quad_segs)
 
 	/* Die on null input */
 	if (!points)
-		lwerror("pta_unstroke called with null pointarray");
+		lwerror("Null point array");
 
 	/* Null on empty input? */
 	if (points->npoints == 0)
@@ -1238,7 +1239,7 @@ pta_unstroke(const POINTARRAY *points, int32_t srid, uint32_t quad_segs)
 	if (points->npoints < 4)
 	{
 		/* Return a linestring here*/
-		lwerror("pta_unstroke needs implementation for npoints < 4");
+		lwerror("Fewer than 4 points are not supported");
 	}
 
 	/* Allocate our result array of vertices that are part of arcs */

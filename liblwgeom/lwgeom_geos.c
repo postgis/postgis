@@ -124,7 +124,7 @@ lwgeom_geos_error_minversion(const char *functionality, const char *minver)
 #define GEOS_FAIL() \
 	do \
 	{ \
-		lwerror("%s: GEOS Error: %s", __func__, lwgeom_geos_errmsg); \
+		lwerror("GEOS Error: %s", lwgeom_geos_errmsg); \
 		return NULL; \
 	} while (0)
 
@@ -295,7 +295,7 @@ GEOS2LWGEOM(const GEOSGeometry *geom, uint8_t want3d)
 		return (LWGEOM *)lwcollection_construct(type, SRID, NULL, ngeoms, geoms);
 
 	default:
-		lwerror("GEOS2LWGEOM: unknown geometry type: %d", type);
+		lwerror("unknown geometry type: %d", type);
 		return NULL;
 	}
 }
@@ -319,7 +319,7 @@ ptarray_to_GEOSCoordSeq(const POINTARRAY *pa, uint8_t fix_ring)
 	{
 		if (pa->npoints < 1)
 		{
-			lwerror("ptarray_to_GEOSCoordSeq called with fix_ring and 0 vertices in ring, cannot fix");
+			lwerror("Cannot fix a ring with zero vertices");
 			return NULL;
 		}
 		else
@@ -680,7 +680,7 @@ get_result_srid(size_t count, const char *funcname, ...)
 		LWGEOM *g = va_arg(ap, LWGEOM *);
 		if (!g)
 		{
-			lwerror("%s: Geometry is null", funcname);
+			lwerror_func(funcname, "Geometry is null");
 			va_end(ap);
 			return SRID_INVALID;
 		}
@@ -692,7 +692,7 @@ get_result_srid(size_t count, const char *funcname, ...)
 		{
 			if (g->srid != srid)
 			{
-				lwerror("%s: Operation on mixed SRID geometries (%d != %d)", funcname, srid, g->srid);
+				lwerror_func(funcname, "Operation on mixed SRID geometries (%d != %d)", srid, g->srid);
 				va_end(ap);
 				return SRID_INVALID;
 			}
@@ -1799,7 +1799,7 @@ lwgeom_is_simple(const LWGEOM *geom)
 
 	if (simple == 2) /* exception thrown */
 	{
-		lwerror("lwgeom_is_simple: %s", lwgeom_geos_errmsg);
+		lwerror("%s", lwgeom_geos_errmsg);
 		return false;
 	}
 
@@ -1990,7 +1990,7 @@ lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int joinStyle,
 
 	if (lwgeom_dimension(geom) != 1)
 	{
-		lwerror("%s: input is not linear (type %s)", __func__, lwtype_name(geom->type));
+		lwerror("input is not linear (type %s)", lwtype_name(geom->type));
 		return NULL;
 	}
 
@@ -2007,7 +2007,7 @@ lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int joinStyle,
 			    lwgeom_as_lwcollection(geom), size, quadsegs, joinStyle, mitreLimit);
 			break;
 		default:
-			lwerror("%s: unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("unsupported geometry type: %s", lwtype_name(geom->type));
 			return NULL;
 		}
 
@@ -2022,7 +2022,7 @@ lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int joinStyle,
 			noded = lwgeom_node(geom);
 			if (!noded)
 			{
-				lwerror("lwgeom_offsetcurve: cannot node input");
+				lwerror("cannot node input");
 				return NULL;
 			}
 			geom = noded;
@@ -2030,7 +2030,7 @@ lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int joinStyle,
 		else
 		{
 			lwgeom_free(noded);
-			lwerror("lwgeom_offsetcurve: noded geometry cannot be offset");
+			lwerror("noded geometry cannot be offset");
 			return NULL;
 		}
 	}
@@ -2080,7 +2080,7 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 
 	if (lwgeom_get_type(lwgeom) != POLYGONTYPE)
 	{
-		lwerror("%s: only polygons supported", __func__);
+		lwerror("only polygons supported");
 		return NULL;
 	}
 
@@ -2099,7 +2099,7 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 
 	if (area == 0.0 || bbox_area == 0.0)
 	{
-		lwerror("%s: zero area input polygon, TBD", __func__);
+		lwerror("zero area input polygon, TBD");
 		return NULL;
 	}
 
@@ -2137,7 +2137,7 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 	g = (GEOSGeometry *)LWGEOM2GEOS(lwgeom, 0);
 	if (!g)
 	{
-		lwerror("%s: Geometry could not be converted to GEOS: %s", __func__, lwgeom_geos_errmsg);
+		lwerror("Geometry could not be converted to GEOS: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 	gprep = GEOSPrepare_r(lwgeom_geos_context(), g);
@@ -2164,8 +2164,7 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 			{
 				GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), gprep);
 				GEOSGeom_destroy_r(lwgeom_geos_context(), g);
-				lwerror(
-				    "%s: GEOS exception on GEOSPreparedIntersects: %s", __func__, lwgeom_geos_errmsg);
+				lwerror("GEOS exception on GEOSPreparedIntersects: %s", lwgeom_geos_errmsg);
 				return NULL;
 			}
 			if (intersects == 1)
@@ -2233,8 +2232,7 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 			{
 				GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), gprep);
 				GEOSGeom_destroy_r(lwgeom_geos_context(), g);
-				lwerror(
-				    "%s: GEOS exception on GEOSPreparedIntersects: %s", __func__, lwgeom_geos_errmsg);
+				lwerror("GEOS exception on GEOSPreparedIntersects: %s", lwgeom_geos_errmsg);
 				return NULL;
 			}
 			if (contains == 1)
@@ -2306,7 +2304,7 @@ lwmpoly_to_points(const LWMPOLY *lwmpoly, uint32_t npoints, int32_t seed)
 
 	if (lwgeom_get_type(lwgeom) != MULTIPOLYGONTYPE)
 	{
-		lwerror("%s: only multipolygons supported", __func__);
+		lwerror("only multipolygons supported");
 		return NULL;
 	}
 	if (npoints == 0 || lwgeom_is_empty(lwgeom))
@@ -2387,7 +2385,7 @@ lwgeom_to_points(const LWGEOM *lwgeom, uint32_t npoints, int32_t seed)
 	case POLYGONTYPE:
 		return lwpoly_to_points((LWPOLY *)lwgeom, npoints, seed);
 	default:
-		lwerror("%s: unsupported geometry type '%s'", __func__, lwtype_name(lwgeom_get_type(lwgeom)));
+		lwerror("unsupported geometry type '%s'", lwtype_name(lwgeom_get_type(lwgeom)));
 		return NULL;
 	}
 }
@@ -2422,7 +2420,7 @@ lwtin_from_geos(const GEOSGeometry *geom, uint8_t want3d)
 			geoms = lwalloc(ngeoms * sizeof *geoms);
 			if (!geoms)
 			{
-				lwerror("lwtin_from_geos: can't allocate geoms");
+				lwerror("can't allocate geoms");
 				return NULL;
 			}
 			for (i = 0; i < ngeoms; i++)
@@ -2447,11 +2445,11 @@ lwtin_from_geos(const GEOSGeometry *geom, uint8_t want3d)
 	case GEOS_LINESTRING:
 	case GEOS_LINEARRING:
 	case GEOS_POINT:
-		lwerror("lwtin_from_geos: invalid geometry type for tin: %d", type);
+		lwerror("invalid geometry type for tin: %d", type);
 		break;
 
 	default:
-		lwerror("GEOS2LWGEOM: unknown geometry type: %d", type);
+		lwerror("unknown geometry type: %d", type);
 		return NULL;
 	}
 
@@ -2471,7 +2469,7 @@ lwgeom_delaunay_triangulation(const LWGEOM *geom, double tolerance, int32_t outp
 
 	if (output < 0 || output > 2)
 	{
-		lwerror("%s: invalid output type specified %d", __func__, output);
+		lwerror("invalid output type specified %d", output);
 		return NULL;
 	}
 
@@ -2496,7 +2494,7 @@ lwgeom_delaunay_triangulation(const LWGEOM *geom, double tolerance, int32_t outp
 		if (!result)
 		{
 			GEOS_FREE(g1, g3);
-			lwerror("%s: cannot convert output geometry", __func__);
+			lwerror("cannot convert output geometry");
 			return NULL;
 		}
 		lwgeom_set_srid(result, srid);
@@ -2526,7 +2524,7 @@ lwgeom_get_geos_coordseq_2d(const LWGEOM *g, uint32_t num_points)
 	{
 		if (i >= num_points)
 		{
-			lwerror("Incorrect num_points provided to lwgeom_get_geos_coordseq_2d");
+			lwerror("Incorrect num_points");
 			GEOSCoordSeq_destroy_r(lwgeom_geos_context(), coords);
 			lwpointiterator_destroy(it);
 			return NULL;
@@ -2606,7 +2604,7 @@ lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int f
 
 	if (!geos_result)
 	{
-		lwerror("GEOSVoronoiDiagram: %s", lwgeom_geos_errmsg);
+		lwerror("GEOSVoronoiDiagram failed: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
 

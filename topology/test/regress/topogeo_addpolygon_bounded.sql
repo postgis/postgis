@@ -13,9 +13,9 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN
         -- Different noding results can hit the work limit or require an
         -- unsafe snap. Other errors, including cancellation, fail the test.
-        IF SQLERRM <> 'TopoGeo_AddLineString component re-noding exceeded its work limit'
-            AND SQLERRM !~ '^snapping edge [0-9]+ to new node moves it past (edge|node) [0-9]+$'
-            AND SQLERRM !~ '^snapping edges [0-9]+ and [0-9]+ to new node would create a non-boundary intersection$'
+        IF SQLERRM <> '_lwt_AddLine: TopoGeo_AddLineString component re-noding exceeded its work limit'
+            AND SQLERRM !~ '^_lwt_[[:alnum:]_]+: snapping edge [0-9]+ to new node moves it past (edge|node) [0-9]+$'
+            AND SQLERRM !~ '^_lwt_[[:alnum:]_]+: snapping edges [0-9]+ and [0-9]+ to new node would create a non-boundary intersection$'
         THEN
             RAISE;
         END IF;

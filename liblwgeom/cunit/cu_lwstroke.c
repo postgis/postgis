@@ -74,19 +74,23 @@ test_lwcurve_linearize(void)
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, 3.5, toltype, 0);
 	CU_ASSERT(!out);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: segments per quadrant must be an integer value, got 3.5");
+	ASSERT_STRING_EQUAL(
+	    cu_error_msg,
+	    "angle_increment_using_segments_per_quad: segments per quadrant must be an integer value, got 3.5");
 	lwgeom_free(out);
 	/* -2 segment per quadrant (invalid) */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, -2, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: segments per quadrant must be at least 1, got -2");
+	ASSERT_STRING_EQUAL(
+	    cu_error_msg, "angle_increment_using_segments_per_quad: segments per quadrant must be at least 1, got -2");
 	lwgeom_free(out);
 	/* 0 segment per quadrant (invalid) */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, 0, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: segments per quadrant must be at least 1, got 0");
+	ASSERT_STRING_EQUAL(cu_error_msg,
+			    "angle_increment_using_segments_per_quad: segments per quadrant must be at least 1, got 0");
 	lwgeom_free(out);
 	lwgeom_free(in);
 
@@ -171,12 +175,14 @@ test_lwcurve_linearize(void)
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, 0, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: max deviation must be bigger than 0, got 0");
+	ASSERT_STRING_EQUAL(cu_error_msg,
+			    "angle_increment_using_max_deviation: max deviation must be bigger than 0, got 0");
 	/* Maximum of -2 units of difference (invalid) */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, -2, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: max deviation must be bigger than 0, got -2");
+	ASSERT_STRING_EQUAL(cu_error_msg,
+			    "angle_increment_using_max_deviation: max deviation must be bigger than 0, got -2");
 	/* Maximum of 10 units of difference, symmetric */
 	out = lwcurve_linearize(in, 10, toltype, LW_LINEARIZE_FLAG_SYMMETRIC);
 	str = lwgeom_to_text(out, 2);
@@ -304,12 +310,12 @@ test_lwcurve_linearize(void)
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, 0, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: max angle must be bigger than 0, got 0");
+	ASSERT_STRING_EQUAL(cu_error_msg, "angle_increment_using_max_angle: max angle must be bigger than 0, got 0");
 	/* Maximum of -2 degrees per segment (invalid) */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, -2, toltype, 0);
 	CU_ASSERT(out == NULL);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: max angle must be bigger than 0, got -2");
+	ASSERT_STRING_EQUAL(cu_error_msg, "angle_increment_using_max_angle: max angle must be bigger than 0, got -2");
 	/* Maximum of 360 degrees per segment, just return minimum of two segments... */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, M_PI * 4, toltype, 0);
@@ -372,9 +378,10 @@ test_lwcurve_linearize(void)
 static void
 test_lwcurve_linearize_segment_count_overflow(void)
 {
-	const char *arc_error = "3.14159e+10 segments required to meet the tolerance, at most 2147483646 are supported";
+	const char *arc_error =
+	    "lwstroke_checked_segment_count: 3.14159e+10 segments required to meet the tolerance, at most 2147483646 are supported";
 	const char *circle_error =
-	    "6.28319e+10 segments required to meet the tolerance, at most 2147483646 are supported";
+	    "lwstroke_checked_segment_count: 6.28319e+10 segments required to meet the tolerance, at most 2147483646 are supported";
 	const struct {
 		const char *wkt;
 		int flags;
@@ -502,7 +509,7 @@ test_unstroke()
 		cu_error_msg_reset();
 		out = lwgeom_unstroke_with_quad_segs(in, bad);
 		CU_ASSERT(!out);
-		ASSERT_STRING_EQUAL(cu_error_msg, "quad_segs must be at least 2");
+		ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_unstroke_with_quad_segs: quad_segs must be at least 2");
 		cu_error_msg_reset();
 	}
 	lwgeom_free(in);

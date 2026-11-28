@@ -298,7 +298,7 @@ test_wkb_in_linestring_zm_count_exceeds_payload(void)
 
 	geom = lwgeom_from_wkb(wkb, sizeof(wkb), LW_PARSER_CHECK_NONE);
 
-	ASSERT_STRING_EQUAL(cu_error_msg, "WKB structure does not match expected size!");
+	ASSERT_STRING_EQUAL(cu_error_msg, "wkb_parse_state_check: WKB structure does not match expected size!");
 	CU_ASSERT_PTR_NULL(geom);
 	cu_error_msg_reset();
 }
@@ -314,7 +314,7 @@ test_wkb_in_nurbscurve_count_exceeds_payload(void)
 
 	geom = lwgeom_from_wkb(wkb, sizeof(wkb), LW_PARSER_CHECK_NONE);
 
-	ASSERT_STRING_EQUAL(cu_error_msg, "WKB structure does not match expected size!");
+	ASSERT_STRING_EQUAL(cu_error_msg, "wkb_parse_state_check: WKB structure does not match expected size!");
 	CU_ASSERT_PTR_NULL(geom);
 	cu_error_msg_reset();
 }
@@ -331,7 +331,7 @@ test_wkb_in_invalid_endian_flag(void)
 
 	geom = lwgeom_from_wkb(wkb, sizeof(wkb), LW_PARSER_CHECK_NONE);
 
-	ASSERT_STRING_EQUAL(cu_error_msg, "Invalid endian flag value encountered.");
+	ASSERT_STRING_EQUAL(cu_error_msg, "wkb_swap_bytes: Invalid endian flag value encountered.");
 	CU_ASSERT_PTR_NULL(geom);
 	if (geom != NULL)
 		lwgeom_free(geom);

@@ -323,7 +323,7 @@ kmeans(POINT4D *objs,
 
 	if (!converged)
 	{
-		lwerror("%s did not converge after %d iterations", __func__, KMEANS_MAX_ITERATIONS);
+		lwerror("Did not converge after %d iterations", KMEANS_MAX_ITERATIONS);
 		return 0;
 	}
 	return cur_k;
@@ -342,8 +342,7 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 	if (n < k)
 	{
 		lwerror(
-		    "%s: number of geometries is less than the number of clusters requested, not all clusters will get data",
-		    __func__);
+		    "number of geometries is less than the number of clusters requested, not all clusters will get data");
 		k = n;
 	}
 
@@ -389,8 +388,7 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 			{
 				out.m = lwpoint_get_m(lwgeom_as_lwpoint(geom));
 				if (out.m <= 0)
-					lwerror("%s has an input point geometry with weight in M less or equal to 0",
-						__func__);
+					lwerror("Input point geometry has weight in M less than or equal to 0");
 			}
 		}
 		else if (!lwgeom_has_z(geom))

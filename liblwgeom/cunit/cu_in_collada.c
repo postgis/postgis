@@ -286,7 +286,7 @@ test_collada_in_errors(void)
 		size_t sz = i == 0 ? 0 : (i == 1 ? (size_t)INT_MAX + 1 : strlen(s));
 		cu_error_msg_reset();
 		CU_ASSERT_PTR_NULL(lwgeom_from_collada(s, sz, 0));
-		CU_ASSERT_TRUE(strncmp(cu_error_msg, "invalid COLLADA document:", 25) == 0);
+		CU_ASSERT_TRUE(strncmp(cu_error_msg, "lw_collada_fail: invalid COLLADA document:", 42) == 0);
 	}
 	cu_error_msg_reset();
 }

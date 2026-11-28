@@ -112,7 +112,7 @@ rect_leaf_node_intersects(RECT_NODE_LEAF *n1, RECT_NODE_LEAF *n2)
 			return dl.distance == 0.0;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 			break;
 		}
 
@@ -143,7 +143,7 @@ rect_leaf_node_intersects(RECT_NODE_LEAF *n1, RECT_NODE_LEAF *n2)
 			return dl.distance == 0.0;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 			break;
 		}
 
@@ -175,7 +175,7 @@ rect_leaf_node_intersects(RECT_NODE_LEAF *n1, RECT_NODE_LEAF *n2)
 			return dl.distance == 0.0;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 			break;
 		}
 
@@ -572,7 +572,7 @@ rect_node_leaf_new(const POINTARRAY *pa, uint32_t seg_num, int geom_type)
 	}
 
 	default: {
-		lwerror("%s: unsupported seg_type - %d", __func__, seg_type);
+		lwerror("unsupported seg_type - %d", seg_type);
 		return NULL;
 	}
 	}
@@ -594,7 +594,7 @@ static void
 rect_node_internal_add_node(RECT_NODE *node, RECT_NODE *add)
 {
 	if (rect_node_is_leaf(node))
-		lwerror("%s: call on leaf node", __func__);
+		lwerror("call on leaf node");
 	node->xmin = FP_MIN(node->xmin, add->xmin);
 	node->xmax = FP_MAX(node->xmax, add->xmax);
 	node->ymin = FP_MIN(node->ymin, add->ymin);
@@ -694,7 +694,7 @@ rect_tree_from_ptarray(const POINTARRAY *pa, int geom_type)
 		num_edges = (pa->npoints - 1) / 2;
 		break;
 	default:
-		lwerror("%s: unsupported seg_type - %d", __func__, seg_type);
+		lwerror("unsupported seg_type - %d", seg_type);
 	}
 
 	/* First create a flat list of nodes, one per edge. */
@@ -931,7 +931,7 @@ rect_tree_from_lwgeom(const LWGEOM *lwgeom)
 	case COLLECTIONTYPE:
 		return rect_tree_from_lwcollection(lwgeom);
 	default:
-		lwerror("%s: Unknown geometry type: %s", __func__, lwtype_name(lwgeom->type));
+		lwerror("Unknown geometry type: %s", lwtype_name(lwgeom->type));
 		return NULL;
 	}
 	return NULL;
@@ -1173,7 +1173,7 @@ rect_leaf_node_distance(const RECT_NODE_LEAF *n1, const RECT_NODE_LEAF *n2, RECT
 			break;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 		}
 		break;
 	}
@@ -1210,7 +1210,7 @@ rect_leaf_node_distance(const RECT_NODE_LEAF *n1, const RECT_NODE_LEAF *n2, RECT
 			break;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 		}
 		break;
 	}
@@ -1240,12 +1240,12 @@ rect_leaf_node_distance(const RECT_NODE_LEAF *n1, const RECT_NODE_LEAF *n2, RECT
 			break;
 
 		default:
-			lwerror("%s: unsupported segment type", __func__);
+			lwerror("unsupported segment type");
 		}
 		break;
 	}
 	default:
-		lwerror("%s: unsupported segment type", __func__);
+		lwerror("unsupported segment type");
 	}
 
 	/* If this is a new global minima, save it */

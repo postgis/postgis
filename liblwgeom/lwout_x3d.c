@@ -146,7 +146,7 @@ lwgeom_to_x3d3_sb(const LWGEOM *geom, int precision, int opts, const char *defid
 	}
 
 	default:
-		lwerror("lwgeom_to_x3d3: '%s' geometry type not supported", lwtype_name(type));
+		lwerror("'%s' geometry type not supported", lwtype_name(type));
 		return LW_FAILURE;
 	}
 }
@@ -373,7 +373,7 @@ asx3d3_multi_sb(const LWCOLLECTION *col, int precision, int opts, const char *de
 		has_coordinate_node = LW_TRUE;
 		break;
 	default:
-		lwerror("asx3d3_multi_buf: '%s' geometry type not supported", lwtype_name(col->type));
+		lwerror("'%s' geometry type not supported", lwtype_name(col->type));
 		return 0;
 	}
 

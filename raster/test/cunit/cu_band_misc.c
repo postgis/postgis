@@ -201,7 +201,7 @@ test_band_get_nearest_pixel_interrupt(void)
 
 	CU_ASSERT_EQUAL(result, 0);
 	CU_ASSERT_PTR_NULL(pixels);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Interrupted");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_band_get_nearest_pixel: Interrupted");
 	cu_error_msg_reset();
 	cu_free_raster(rast);
 }

@@ -46,12 +46,12 @@ island|edge|8|||3|-1||||
 island|edge|9|||-1|0||||
 island|lineage||0|-1|||create|||
 island limited|refusal|||||||edge_limit||
-ERROR:  No topology with name "nonexistent" in topology.topology
+ERROR:  lwt_LoadTopology: No topology with name "nonexistent" in topology.topology
 ERROR:  topology name and seed edges cannot be null
 ERROR:  topology name and seed edges cannot be null
 ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
 ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
 ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
 ERROR:  max_edges cannot be negative
-ERROR:  Cannot plan face repair around non-existent edge 99999
+ERROR:  _lwt_repair_close: Cannot plan face repair around non-existent edge 99999
 empty|0

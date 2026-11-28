@@ -61,7 +61,7 @@ lwmline_measured_from_lwmline(const LWMLINE *lwmline, double m_start, double m_e
 
 	if (lwmline->type != MULTILINETYPE)
 	{
-		lwerror("lwmline_measured_from_lmwline: only multiline types supported");
+		lwerror("only multiline types supported");
 		return NULL;
 	}
 

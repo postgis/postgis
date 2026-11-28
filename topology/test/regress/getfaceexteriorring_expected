@@ -10,7 +10,7 @@ city|9|t
 city|10|t
 touching|1|1|t|t
 touching|2|0|t|t
-ERROR:  SQL/MM Spatial exception - universal face has no geometry
-ERROR:  SQL/MM Spatial exception - non-existent face.
+ERROR:  _lwt_get_face_geometry: SQL/MM Spatial exception - universal face has no geometry
+ERROR:  _lwt_get_face_geometry: SQL/MM Spatial exception - non-existent face.
 largez|2147483649|3|4326|t
 fallback|MULTILINESTRING|2|4326|t

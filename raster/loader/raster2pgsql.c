@@ -59,7 +59,6 @@ loader_rt_error_handler(const char *fmt, va_list ap)
 	snprintf(newfmt, 1024, "%s%s\n", label, fmt);
 	newfmt[1023] = '\0';
 	vfprintf(stderr, newfmt, ap);
-	va_end(ap);
 }
 
 static void loader_rt_warning_handler(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
@@ -75,7 +74,6 @@ loader_rt_warning_handler(const char *fmt, va_list ap)
 	snprintf(newfmt, 1024, "%s%s\n", label, fmt);
 	newfmt[1023] = '\0';
 	vfprintf(stderr, newfmt, ap);
-	va_end(ap);
 }
 
 static void loader_rt_info_handler(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
@@ -88,7 +86,6 @@ loader_rt_info_handler(const char *fmt, va_list ap)
 	snprintf(newfmt, 1024, "%s%s\n", label, fmt);
 	newfmt[1023] = '\0';
 	vfprintf(stderr, newfmt, ap);
-	va_end(ap);
 }
 
 static void
@@ -305,7 +302,7 @@ strreplace(const char *str, const char *oldstr, const char *newstr, int *count)
 	length = (int)strlen(str) + found * (newlen - oldlen);
 	if ((result = (char *)rtalloc(length + 1)) == NULL)
 	{
-		rterror(_("strreplace: Not enough memory"));
+		rterror(_("Not enough memory"));
 		found = -1;
 	}
 	else
@@ -436,7 +433,7 @@ strsplit(const char *str, const char *delimiter, uint32_t *n)
 	tmp = rtalloc(sizeof(char) * (strlen(str) + 1));
 	if (NULL == tmp)
 	{
-		rterror(_("strsplit: Not enough memory"));
+		rterror(_("Not enough memory"));
 		return NULL;
 	}
 	strcpy(tmp, str);
@@ -447,13 +444,13 @@ strsplit(const char *str, const char *delimiter, uint32_t *n)
 		rtn = (char **)rtalloc(*n * sizeof(char *));
 		if (NULL == rtn)
 		{
-			rterror(_("strsplit: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return NULL;
 		}
 		rtn[0] = (char *)rtalloc(sizeof(char) * (strlen(tmp) + 1));
 		if (NULL == rtn[0])
 		{
-			rterror(_("strsplit: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return NULL;
 		}
 		strcpy(rtn[0], tmp);
@@ -474,7 +471,7 @@ strsplit(const char *str, const char *delimiter, uint32_t *n)
 		}
 		if (NULL == rtn)
 		{
-			rterror(_("strsplit: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return NULL;
 		}
 
@@ -482,7 +479,7 @@ strsplit(const char *str, const char *delimiter, uint32_t *n)
 		rtn[*n] = (char *)rtalloc(sizeof(char) * (strlen(token) + 1));
 		if (NULL == rtn[*n])
 		{
-			rterror(_("strsplit: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return NULL;
 		}
 
@@ -521,7 +518,7 @@ trim(const char *input)
 	rtn = rtalloc(sizeof(char) * (len + 1));
 	if (NULL == rtn)
 	{
-		rterror(_("trim: Not enough memory"));
+		rterror(_("Not enough memory"));
 		return NULL;
 	}
 	memcpy(rtn, input, len);
@@ -556,7 +553,7 @@ chartrim(const char *input, char *remove)
 	rtn = rtalloc(sizeof(char) * len);
 	if (NULL == rtn)
 	{
-		rterror(_("chartrim: Not enough memory"));
+		rterror(_("Not enough memory"));
 		return NULL;
 	}
 	strncpy(rtn, input, len);
@@ -846,7 +843,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->srs = rtalloc(sizeof(char) * (strlen(src->srs) + 1));
 		if (dst->srs == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		strcpy(dst->srs, src->srs);
@@ -858,7 +855,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->nband = rtalloc(sizeof(int) * src->nband_count);
 		if (dst->nband == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		memcpy(dst->nband, src->nband, sizeof(int) * src->nband_count);
@@ -868,7 +865,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->gdalbandtype = rtalloc(sizeof(GDALDataType) * src->nband_count);
 		if (dst->gdalbandtype == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		memcpy(dst->gdalbandtype, src->gdalbandtype, sizeof(GDALDataType) * src->nband_count);
@@ -878,7 +875,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->bandtype = rtalloc(sizeof(rt_pixtype) * src->nband_count);
 		if (dst->bandtype == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		memcpy(dst->bandtype, src->bandtype, sizeof(rt_pixtype) * src->nband_count);
@@ -888,7 +885,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->hasnodata = rtalloc(sizeof(*dst->hasnodata) * src->nband_count);
 		if (dst->hasnodata == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		memcpy(dst->hasnodata, src->hasnodata, sizeof(*dst->hasnodata) * src->nband_count);
@@ -898,7 +895,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 		dst->nodataval = rtalloc(sizeof(double) * src->nband_count);
 		if (dst->nodataval == NULL)
 		{
-			rterror(_("copy_rastinfo: Not enough memory"));
+			rterror(_("Not enough memory"));
 			return 0;
 		}
 		memcpy(dst->nodataval, src->nodataval, sizeof(double) * src->nband_count);
@@ -1003,7 +1000,7 @@ rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, bool *aligned)
 
 	if (!rref)
 	{
-		rterror(_("rastinfo_same_alignment: Could not allocate memory for raster alignment test"));
+		rterror(_("Could not allocate memory for raster alignment test"));
 		if (rx)
 			rt_raster_destroy(rx);
 		return false;
@@ -1424,7 +1421,7 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 	GDALDatasetH hdsOv = VRTCreate(dim[0], dim[1]);
 	if (!hdsOv)
 	{
-		rterror(_("open_overview_vrt: Could not create temporary VRT"));
+		rterror(_("Could not create temporary VRT"));
 		return NULL;
 	}
 	GDALSetProjection(hdsOv, info->srs);
@@ -1438,7 +1435,7 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 
 		if (!hbandSrc)
 		{
-			rterror(_("open_overview_vrt: Could not get source raster band"));
+			rterror(_("Could not get source raster band"));
 			GDALClose(hdsOv);
 			return NULL;
 		}
@@ -1448,7 +1445,7 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 			hbandSrc = get_matching_overview_band(hbandSrc, dim);
 			if (!hbandSrc)
 			{
-				rterror(_("open_overview_vrt: Could not get source overview band"));
+				rterror(_("Could not get source overview band"));
 				GDALClose(hdsOv);
 				return NULL;
 			}
@@ -1705,7 +1702,7 @@ append_stringbuffer(STRINGBUFFER *buffer, const char *str)
 	buffer->line = rtrealloc(buffer->line, sizeof(char *) * buffer->length);
 	if (buffer->line == NULL)
 	{
-		rterror(_("append_stringbuffer: Could not allocate memory for appending string to buffer"));
+		rterror(_("Could not allocate memory for appending string to buffer"));
 		return 0;
 	}
 
@@ -1977,7 +1974,7 @@ drop_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 	sql = rtloader_alloc_sprintf("DROP TABLE IF EXISTS %s%s;", (schema != NULL ? schema : ""), table);
 	if (sql == NULL)
 	{
-		rterror(_("drop_table: Could not allocate memory for DROP TABLE statement"));
+		rterror(_("Could not allocate memory for DROP TABLE statement"));
 		return 0;
 	}
 
@@ -2018,7 +2015,7 @@ create_table(const char *schema,
 				     (tablespace != NULL ? tablespace : ""));
 	if (sql == NULL)
 	{
-		rterror(_("create_table: Could not allocate memory for CREATE TABLE statement"));
+		rterror(_("Could not allocate memory for CREATE TABLE statement"));
 		return 0;
 	}
 
@@ -2060,7 +2057,7 @@ create_index(const char *schema,
 	sql = rtalloc(sizeof(char) * len);
 	if (sql == NULL)
 	{
-		rterror(_("create_index: Could not allocate memory for CREATE INDEX statement"));
+		rterror(_("Could not allocate memory for CREATE INDEX statement"));
 		rtdealloc(_table);
 		rtdealloc(_column);
 		return 0;
@@ -2107,7 +2104,7 @@ analyze_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 	sql = rtloader_alloc_sprintf("ANALYZE %s%s;", (schema != NULL ? schema : ""), table);
 	if (sql == NULL)
 	{
-		rterror(_("analyze_table: Could not allocate memory for ANALYZE TABLE statement"));
+		rterror(_("Could not allocate memory for ANALYZE TABLE statement"));
 		return 0;
 	}
 
@@ -2127,7 +2124,7 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 	    "VACUUM%s %s%s;", (analyze ? " ANALYZE" : ""), (schema != NULL ? schema : ""), table);
 	if (sql == NULL)
 	{
-		rterror(_("vacuum_table: Could not allocate memory for VACUUM statement"));
+		rterror(_("Could not allocate memory for VACUUM statement"));
 		return 0;
 	}
 
@@ -2339,7 +2336,7 @@ add_overview_constraints(const char *ovschema,
 		sql = constraint_block(sql, ovschema, ovtable);
 	if (sql == NULL)
 	{
-		rterror(_("add_overview_constraints: Could not allocate memory for AddOverviewConstraints statement"));
+		rterror(_("Could not allocate memory for AddOverviewConstraints statement"));
 		if (_ovschema != NULL)
 			rtdealloc(_ovschema);
 		rtdealloc(_ovtable);
@@ -2723,7 +2720,7 @@ build_overview(int idx,
 #endif
 	if (!hdsSrc)
 	{
-		rterror(_("build_overview: Could not open raster: %s"), config->rt_file[idx]);
+		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
 		return 0;
 	}
 
@@ -2732,7 +2729,7 @@ build_overview(int idx,
 
 	if (ovx >= config->overview_count)
 	{
-		rterror(_("build_overview: Invalid overview index: %d"), ovx);
+		rterror(_("Invalid overview index: %d"), ovx);
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -2742,8 +2739,7 @@ build_overview(int idx,
 	/* factor must be within valid range */
 	if (factor < MINOVFACTOR || factor > MAXOVFACTOR)
 	{
-		rterror(
-		    _("build_overview: Overview factor %d is not between %d and %d"), factor, MINOVFACTOR, MAXOVFACTOR);
+		rterror(_("Overview factor %d is not between %d and %d"), factor, MINOVFACTOR, MAXOVFACTOR);
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -2994,7 +2990,7 @@ build_overview(int idx,
 
 			if (hex == NULL)
 			{
-				rterror(_("build_overview: Could not convert PostGIS raster to hex WKB"));
+				rterror(_("Could not convert PostGIS raster to hex WKB"));
 				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 
@@ -3007,8 +3003,7 @@ build_overview(int idx,
 			{
 				if (!insert_records(idx, config, ovtable, tileset, buffer))
 				{
-					rterror(_(
-					    "build_overview: Could not convert raster tiles into INSERT or COPY statements"));
+					rterror(_("Could not convert raster tiles into INSERT or COPY statements"));
 					return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 				}
 
@@ -3061,14 +3056,14 @@ convert_raster(int idx,
 	hdsSrc = open_input_raster(config, idx);
 	if (hdsSrc == NULL)
 	{
-		rterror(_("convert_raster: Could not open raster: %s"), config->rt_file[idx]);
+		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
 		return 0;
 	}
 
 	nband = GDALGetRasterCount(hdsSrc);
 	if (!nband)
 	{
-		rterror(_("convert_raster: No bands found in raster: %s"), config->rt_file[idx]);
+		rterror(_("No bands found in raster: %s"), config->rt_file[idx]);
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -3078,9 +3073,7 @@ convert_raster(int idx,
 	{
 		if (config->nband[i] > nband)
 		{
-			rterror(_("convert_raster: Band %d not found in raster: %s"),
-				config->nband[i],
-				config->rt_file[idx]);
+			rterror(_("Band %d not found in raster: %s"), config->nband[i], config->rt_file[idx]);
 			GDALClose(hdsSrc);
 			return 0;
 		}
@@ -3093,7 +3086,7 @@ convert_raster(int idx,
 		info->srs = rtalloc(sizeof(char) * (strlen(pszProjectionRef) + 1));
 		if (info->srs == NULL)
 		{
-			rterror(_("convert_raster: Could not allocate memory for storing SRS"));
+			rterror(_("Could not allocate memory for storing SRS"));
 			GDALClose(hdsSrc);
 			return 0;
 		}
@@ -3118,8 +3111,7 @@ convert_raster(int idx,
 
 	if (info->srid == SRID_UNKNOWN && config->out_srid != SRID_UNKNOWN)
 	{
-		rterror(_("convert_raster: could not determine source srid, cannot transform to target srid %d"),
-			config->out_srid);
+		rterror(_("could not determine source srid, cannot transform to target srid %d"), config->out_srid);
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -3151,7 +3143,7 @@ convert_raster(int idx,
 		info->nband = rtalloc(sizeof(int) * info->nband_count);
 		if (info->nband == NULL)
 		{
-			rterror(_("convert_raster: Could not allocate memory for storing band indices"));
+			rterror(_("Could not allocate memory for storing band indices"));
 			GDALClose(hdsSrc);
 			return 0;
 		}
@@ -3164,7 +3156,7 @@ convert_raster(int idx,
 		info->nband = rtalloc(sizeof(int) * info->nband_count);
 		if (info->nband == NULL)
 		{
-			rterror(_("convert_raster: Could not allocate memory for storing band indices"));
+			rterror(_("Could not allocate memory for storing band indices"));
 			GDALClose(hdsSrc);
 			return 0;
 		}
@@ -3176,28 +3168,28 @@ convert_raster(int idx,
 	info->gdalbandtype = rtalloc(sizeof(GDALDataType) * info->nband_count);
 	if (info->gdalbandtype == NULL)
 	{
-		rterror(_("convert_raster: Could not allocate memory for storing GDAL data type"));
+		rterror(_("Could not allocate memory for storing GDAL data type"));
 		GDALClose(hdsSrc);
 		return 0;
 	}
 	info->bandtype = rtalloc(sizeof(rt_pixtype) * info->nband_count);
 	if (info->bandtype == NULL)
 	{
-		rterror(_("convert_raster: Could not allocate memory for storing pixel type"));
+		rterror(_("Could not allocate memory for storing pixel type"));
 		GDALClose(hdsSrc);
 		return 0;
 	}
 	info->hasnodata = rtalloc(sizeof(*info->hasnodata) * info->nband_count);
 	if (info->hasnodata == NULL)
 	{
-		rterror(_("convert_raster: Could not allocate memory for storing hasnodata flag"));
+		rterror(_("Could not allocate memory for storing hasnodata flag"));
 		GDALClose(hdsSrc);
 		return 0;
 	}
 	info->nodataval = rtalloc(sizeof(double) * info->nband_count);
 	if (info->nodataval == NULL)
 	{
-		rterror(_("convert_raster: Could not allocate memory for storing nodata value"));
+		rterror(_("Could not allocate memory for storing nodata value"));
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -3224,7 +3216,7 @@ convert_raster(int idx,
 		if (GDALDataTypeIsComplex(info->gdalbandtype[i]))
 		{
 			rterror(
-			    _("convert_raster: The pixel type of band %d is a complex data type.  PostGIS raster does not support complex data types"),
+			    _("The pixel type of band %d is a complex data type.  PostGIS raster does not support complex data types"),
 			    i + 1);
 			GDALClose(hdsSrc);
 			return 0;
@@ -3261,7 +3253,7 @@ convert_raster(int idx,
 			}
 			if (!rt_util_size_add(&tilesize, rt_util_size_from_signed(pixbytes), SIZE_MAX))
 			{
-				rterror(_("%s: Combined pixel size is too large"), __func__);
+				rterror(_("Combined pixel size is too large"));
 				GDALClose(hdsSrc);
 				return 0;
 			}
@@ -3290,7 +3282,7 @@ convert_raster(int idx,
 		info->tile_size[1] = config->tile_size[1];
 	if (info->tile_size[0] < 1 || info->tile_size[1] < 1)
 	{
-		rterror(_("%s: Invalid tile size: %dx%d"), __func__, info->tile_size[0], info->tile_size[1]);
+		rterror(_("Invalid tile size: %dx%d"), info->tile_size[0], info->tile_size[1]);
 		GDALClose(hdsSrc);
 		return 0;
 	}
@@ -3343,7 +3335,7 @@ convert_raster(int idx,
 				rast = rt_raster_new(_tile_size[0], _tile_size[1]);
 				if (rast == NULL)
 				{
-					rterror(_("convert_raster: Could not create raster"));
+					rterror(_("Could not create raster"));
 					return 0;
 				}
 
@@ -3363,7 +3355,7 @@ convert_raster(int idx,
 								   config->rt_file[idx]);
 					if (band == NULL)
 					{
-						rterror(_("convert_raster: Could not create offline band"));
+						rterror(_("Could not create offline band"));
 						raster_destroy(rast);
 						return 0;
 					}
@@ -3371,7 +3363,7 @@ convert_raster(int idx,
 					/* add band to raster */
 					if (rt_raster_add_band(rast, band, rt_raster_get_num_bands(rast)) == -1)
 					{
-						rterror(_("convert_raster: Could not add offlineband to raster"));
+						rterror(_("Could not add offlineband to raster"));
 						rt_band_destroy(band);
 						raster_destroy(rast);
 						return 0;
@@ -3388,7 +3380,7 @@ convert_raster(int idx,
 
 				if (!hex && !tile_is_nodata)
 				{
-					rterror(_("convert_raster: Could not convert PostGIS raster to hex WKB"));
+					rterror(_("Could not convert PostGIS raster to hex WKB"));
 					return 0;
 				}
 
@@ -3472,7 +3464,7 @@ convert_raster(int idx,
 
 				if (!hex && !tile_is_nodata)
 				{
-					rterror(_("convert_raster: Could not convert PostGIS raster to hex WKB"));
+					rterror(_("Could not convert PostGIS raster to hex WKB"));
 					GDALClose(hdsSrc);
 					return 0;
 				}
@@ -3522,7 +3514,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		if (!append_sql_to_buffer(buffer, strdup("BEGIN;")))
 		{
-			rterror(_("process_rasters: Could not add BEGIN statement to string buffer"));
+			rterror(_("Could not add BEGIN statement to string buffer"));
 			return 0;
 		}
 	}
@@ -3545,7 +3537,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		if (!drop_table(config->schema, config->table, buffer))
 		{
-			rterror(_("process_rasters: Could not add DROP TABLE statement to string buffer"));
+			rterror(_("Could not add DROP TABLE statement to string buffer"));
 			return 0;
 		}
 
@@ -3555,8 +3547,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			{
 				if (!drop_table(config->schema, config->overview_table[i], buffer))
 				{
-					rterror(_(
-					    "process_rasters: Could not add an overview's DROP TABLE statement to string buffer"));
+					rterror(_("Could not add an overview's DROP TABLE statement to string buffer"));
 					return 0;
 				}
 			}
@@ -3577,7 +3568,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
 				  buffer))
 		{
-			rterror(_("process_rasters: Could not add CREATE TABLE statement to string buffer"));
+			rterror(_("Could not add CREATE TABLE statement to string buffer"));
 			return 0;
 		}
 
@@ -3596,8 +3587,8 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
 						  buffer))
 				{
-					rterror(_(
-					    "process_rasters: Could not add an overview's CREATE TABLE statement to string buffer"));
+					rterror(
+					    _("Could not add an overview's CREATE TABLE statement to string buffer"));
 					return 0;
 				}
 			}
@@ -3632,7 +3623,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					    &tileset,
 					    buffer))
 			{
-				rterror(_("process_rasters: Could not process raster: %s"), config->rt_file[i]);
+				rterror(_("Could not process raster: %s"), config->rt_file[i]);
 				rtdealloc_rastinfo(&refinfo);
 				rtdealloc_rastinfo(&rastinfo);
 				rtdealloc_stringbuffer(&tileset, 0);
@@ -3668,10 +3659,9 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 							    &tileset,
 							    buffer))
 					{
-						rterror(
-						    _("process_rasters: Could not create overview of factor %d for raster %s"),
-						    config->overview[j],
-						    config->rt_file[i]);
+						rterror(_("Could not create overview of factor %d for raster %s"),
+							config->overview[j],
+							config->rt_file[i]);
 						rtdealloc_rastinfo(&rastinfo);
 						rtdealloc_stringbuffer(&tileset, 0);
 						return 0;
@@ -3681,7 +3671,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					    !insert_records(i, config, config->overview_table[j], &tileset, buffer))
 					{
 						rterror(_(
-						    "process_rasters: Could not convert overview tiles into INSERT or COPY statements"));
+						    "Could not convert overview tiles into INSERT or COPY statements"));
 						rtdealloc_rastinfo(&rastinfo);
 						rtdealloc_stringbuffer(&tileset, 0);
 						return 0;
@@ -3721,7 +3711,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				  config->plan.create_index == LOADER_CREATE_IF_NOT_EXISTS,
 				  buffer))
 		{
-			rterror(_("process_rasters: Could not add CREATE INDEX statement to string buffer"));
+			rterror(_("Could not add CREATE INDEX statement to string buffer"));
 			return 0;
 		}
 
@@ -3730,7 +3720,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 		{
 			if (!analyze_table(config->schema, config->table, buffer))
 			{
-				rterror(_("process_rasters: Could not add ANALYZE statement to string buffer"));
+				rterror(_("Could not add ANALYZE statement to string buffer"));
 				return 0;
 			}
 		}
@@ -3747,8 +3737,8 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						  config->plan.create_index == LOADER_CREATE_IF_NOT_EXISTS,
 						  buffer))
 				{
-					rterror(_(
-					    "process_rasters: Could not add an overview's CREATE INDEX statement to string buffer"));
+					rterror(
+					    _("Could not add an overview's CREATE INDEX statement to string buffer"));
 					return 0;
 				}
 
@@ -3758,7 +3748,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					if (!analyze_table(config->schema, config->overview_table[i], buffer))
 					{
 						rterror(_(
-						    "process_rasters: Could not add an overview's ANALYZE statement to string buffer"));
+						    "Could not add an overview's ANALYZE statement to string buffer"));
 						return 0;
 					}
 				}
@@ -3780,7 +3770,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 									    check_base,
 									    buffer))
 		{
-			rterror(_("process:rasters: Could not add AddRasterConstraints statement to string buffer"));
+			rterror(_("Could not add AddRasterConstraints statement to string buffer"));
 			return 0;
 		}
 
@@ -3801,7 +3791,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 							    buffer))
 				{
 					rterror(_(
-					    "process_rasters: Could not add an overview's AddRasterConstraints statement to string buffer"));
+					    "Could not add an overview's AddRasterConstraints statement to string buffer"));
 					return 0;
 				}
 			}
@@ -3826,8 +3816,8 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						      check_table,
 						      buffer))
 			{
-				rterror(_(
-				    "process_rasters: Could not add an overview's AddOverviewConstraints statement to string buffer"));
+				rterror(
+				    _("Could not add an overview's AddOverviewConstraints statement to string buffer"));
 				return 0;
 			}
 		}
@@ -3837,7 +3827,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		if (!append_sql_to_buffer(buffer, strdup("END;")))
 		{
-			rterror(_("process_rasters: Could not add END statement to string buffer"));
+			rterror(_("Could not add END statement to string buffer"));
 			return 0;
 		}
 	}
@@ -3847,7 +3837,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		if (!vacuum_table(config->schema, config->table, config->plan.analyze, buffer))
 		{
-			rterror(_("process_rasters: Could not add VACUUM statement to string buffer"));
+			rterror(_("Could not add VACUUM statement to string buffer"));
 			return 0;
 		}
 
@@ -3858,8 +3848,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				if (!vacuum_table(
 					config->schema, config->overview_table[i], config->plan.analyze, buffer))
 				{
-					rterror(_(
-					    "process_rasters: Could not add an overview's VACUUM statement to string buffer"));
+					rterror(_("Could not add an overview's VACUUM statement to string buffer"));
 					return 0;
 				}
 			}
@@ -3869,7 +3858,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		if (!analyze_table(config->schema, config->table, buffer))
 		{
-			rterror(_("process_rasters: Could not add ANALYZE statement to string buffer"));
+			rterror(_("Could not add ANALYZE statement to string buffer"));
 			return 0;
 		}
 
@@ -3879,8 +3868,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			{
 				if (!analyze_table(config->schema, config->overview_table[i], buffer))
 				{
-					rterror(_(
-					    "process_rasters: Could not add an overview's ANALYZE statement to string buffer"));
+					rterror(_("Could not add an overview's ANALYZE statement to string buffer"));
 					return 0;
 				}
 			}

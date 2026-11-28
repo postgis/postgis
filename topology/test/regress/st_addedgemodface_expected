@@ -1,17 +1,17 @@
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
-ERROR:  SQL/MM Spatial exception - end node not geometry end point.
-ERROR:  SQL/MM Spatial exception - end node not geometry end point.
-ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(41 40)
-ERROR:  SQL/MM Spatial exception - non-existent node
-ERROR:  SQL/MM Spatial exception - non-existent node
-ERROR:  SQL/MM Spatial exception - curve not simple
-ERROR:  Invalid edge (no two distinct vertices exist)
-ERROR:  Invalid edge (no two distinct vertices exist)
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - end node not geometry end point.
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - end node not geometry end point.
+ERROR:  _lwt_EdgeCrosses_cosnapped: SQL/MM Spatial exception - geometry crosses a node at POINT(41 40)
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - non-existent node
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - non-existent node
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - curve not simple
+ERROR:  _lwt_AddEdge: Invalid edge (no two distinct vertices exist)
+ERROR:  _lwt_AddEdge: Invalid edge (no two distinct vertices exist)
 ERROR:  ST_AddEdgeModFace fourth argument must be a line geometry
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 8 at or near POINT(41 22) (overlap of edge segment 1 and input segment 1)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 5 at or near POINT(48.0714285714286 41.9285714285714)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(45 32)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(37 36.5) (overlap of edge segment 1 and input segment 1)
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 8 at or near POINT(41 22) (overlap of edge segment 1 and input segment 1)
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 5 at or near POINT(48.0714285714286 41.9285714285714)
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(45 32)
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(37 36.5) (overlap of edge segment 1 and input segment 1)
 L1
 L2
 T1|E7|8|-19|0|10
@@ -162,8 +162,8 @@ T29|E21|6|34|0|35
 T29|E33|-55|-6|17|3
 T29|E34|55|9|35|16
 T29|E55|-21|19|35|17
-ERROR:  Corrupted topology: adjacent edges 6 and -21 bind different face (1 and 0)
-ERROR:  Side-location conflict: new edge starts in face 1 and ends in face 0
+ERROR:  _lwt_FindAdjacentEdges_skip: Corrupted topology: adjacent edges 6 and -21 bind different face (1 and 0)
+ERROR:  _lwt_AddEdge: Side-location conflict: new edge starts in face 1 and ends in face 0
 F17|{3:17,3:35}
 F3,F4|{3:3,3:4,3:10,3:16,3:17,3:35}
 F5,N4|{1:4,3:5,3:11}
@@ -205,11 +205,11 @@ F34|POLYGON((35 25,35 45,63 45,63 25,35 25))
 F35|POLYGON((9 14,9 22,21 22,21 14,9 14))
 ERROR:  Backend error: Corrupted topology: ring of edge 58 is topologically non-closed
 t6140|start
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(21.2012993770454 69.6703463210545) (crossing of edge segment 1 and input segment 1, rounded to shared endpoint)
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(21.2012993770454 69.6703463210545) (crossing of edge segment 1 and input segment 1, rounded to shared endpoint)
 t6143|start
 t6143|edge accepted|2
 t_degen|start
-ERROR:  Edge 1 has no distinct vertices: [0 0,0 0]: 
+ERROR:  _lwt_FindAdjacentEdges_skip: Edge 1 has no distinct vertices: [0 0,0 0]: 
 ring_index|start
 ring_index|faces|3
 ring_index|areas|1|200.000000
@@ -227,7 +227,7 @@ t785.mod.e1|1
 t785.mod.e2|2
 t785.mod.e3|3
 t785.mod.e4|4
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  _lwt_AddEdge: SQL/MM Spatial exception - start node not geometry start point.
 t785.mod.faces|1
 t785.mod.valid|0
 Topology 't785_modface' dropped

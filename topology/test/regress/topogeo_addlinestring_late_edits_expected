@@ -46,7 +46,7 @@ late_iso_node|valid|true|edges_2|true|returned_covers_stored|true|linework|true
 t
 late_cleanup_3dz|valid|true|returned_covers_stored|true|z_preserved|true|hausdorff|true
 t
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 3
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 3
 t
 t
 pr1320_cosnap|err_ok|true|valid|true|edges_3|true

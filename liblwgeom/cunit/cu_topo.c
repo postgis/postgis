@@ -416,7 +416,7 @@ test_lwt_FindFacesCoveredByPolygon(void)
 	ids = _lwt_FindFacesCoveredByPolygon(&topo, poly, 0.0, &nfaces);
 	CU_ASSERT_PTR_NULL(ids);
 	CU_ASSERT_EQUAL(nfaces, -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Could not get geometry of face 0");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "_lwt_FindFacesCoveredByPolygon: Could not get geometry of face 0");
 	cu_error_msg_reset();
 
 	lwgeom_free(geom);
@@ -1507,7 +1507,8 @@ test_lwt_AddLine_max_edges_resplit(void)
 		{
 			CU_ASSERT_PTR_NULL(ids);
 			CU_ASSERT_STRING_EQUAL(
-			    cu_error_msg, "Adding line to topology requires creating more edges than the requested limit of 2");
+			    cu_error_msg,
+			    "_lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 2");
 			cu_error_msg_reset();
 		}
 		else
@@ -1550,7 +1551,7 @@ test_lwt_AddEdge_endpoints_in_different_faces(void)
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_AddEdgeModFace(&topo, start, end, line, 1), -1);
 	CU_ASSERT_STRING_EQUAL(cu_error_msg,
-			       "SQL/MM Spatial exception - geometry crosses an edge (endnodes in faces 0 and 1)");
+			       "_lwt_AddEdge: SQL/MM Spatial exception - geometry crosses an edge (endnodes in faces 0 and 1)");
 	CU_ASSERT_EQUAL(ctx.nedges, 0);
 	cu_error_msg_reset();
 	lwline_free(line);
@@ -1766,7 +1767,7 @@ test_lwt_Polygonize_robust_winding(void)
 	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 1);
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_Polygonize(&topo), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Polygonize: face table is not empty.");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "_lwt_CheckFacesExist: face table is not empty.");
 	cu_error_msg_reset();
 	me_ctx_free(&ctx);
 
@@ -1998,14 +1999,14 @@ test_lwt_GetNodeAndEdgeByPoint_fields_and_limit(void)
 	CU_ASSERT_EQUAL(ctx.last_node_fields, LWT_COL_NODE_NODE_ID);
 	CU_ASSERT_EQUAL(ctx.last_node_limit, 2);
 	CU_ASSERT_EQUAL(ctx.last_node_returned, 2);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more nodes found");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetNodeByPoint: Two or more nodes found");
 
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, 3.5), -1);
 	CU_ASSERT_EQUAL(ctx.last_edge_fields, LWT_COL_EDGE_EDGE_ID);
 	CU_ASSERT_EQUAL(ctx.last_edge_limit, 2);
 	CU_ASSERT_EQUAL(ctx.last_edge_returned, 2);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more edges found");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetEdgeByPoint: Two or more edges found");
 	cu_error_msg_reset();
 
 	lwpoint_free(qpt);
@@ -2084,7 +2085,7 @@ test_lwt_GetFaceContainingPoint_robust(void)
 
 		cu_error_msg_reset();
 		CU_ASSERT_EQUAL(lwt_GetFaceContainingPoint(&topo, pt_bnd), -1);
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more faces found");
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetFaceContainingPoint: Two or more faces found");
 		cu_error_msg_reset();
 
 		lwpoint_free(pt_in);
@@ -2105,7 +2106,7 @@ test_lwt_GetFaceContainingPoint_robust(void)
 
 		cu_error_msg_reset();
 		CU_ASSERT_EQUAL(lwt_GetFaceContainingPoint(&topo, pt_on_seg1), -1);
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more faces found");
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetFaceContainingPoint: Two or more faces found");
 		cu_error_msg_reset();
 
 		lwpoint_free(pt_on_seg1);
@@ -2268,18 +2269,18 @@ test_lwt_GetFaceContainingPoint_robust(void)
 
 		cu_error_msg_reset();
 		CU_ASSERT_EQUAL(lwt_GetFaceContainingPoint(&topo, pt_node), -1);
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more faces found");
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetFaceContainingPoint: Two or more faces found");
 		cu_error_msg_reset();
 
 		cu_error_msg_reset();
 		CU_ASSERT_EQUAL(lwt_GetFaceContainingPoint(&topo, pt_seg), -1);
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more faces found");
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetFaceContainingPoint: Two or more faces found");
 		cu_error_msg_reset();
 
 		/* Even if getClosestEdge returns only non-incident edge 0, pointBox catches incident edge 1 */
 		ctx.closest_force_first_only = 1;
 		CU_ASSERT_EQUAL(lwt_GetFaceContainingPoint(&topo, pt_seg), -1);
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, "Two or more faces found");
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetFaceContainingPoint: Two or more faces found");
 		CU_ASSERT_TRUE(ctx.last_box_count >= 1);
 		cu_error_msg_reset();
 		ctx.closest_force_first_only = 0;
@@ -2663,7 +2664,7 @@ test_lwt_AddPoint_cosnap(void)
 	backend.callbacks.insertNodes = me_refuse_insert_nodes;
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_AddPoint(&topo, point, 1.1), -1);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lwt_ModEdgeSplit failed");
+	ASSERT_STRING_EQUAL(cu_error_msg, "_lwt_ApplyCosnapPlan: lwt_ModEdgeSplit failed");
 	CU_ASSERT_EQUAL(ctx.nnodes, 4);
 	CU_ASSERT_EQUAL(ctx.nedges, 2);
 
@@ -3300,7 +3301,8 @@ test_lwt_sqlmm_precision_endpoint_snap(void)
 	bad = (LWLINE *)lwgeom_from_text("LINESTRING(0.6 0, 5 1, 10 0)");
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_ChangeEdgeGeom(&topo, e1, bad), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "SQL/MM Spatial exception - start node not geometry start point.");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg,
+			       "_lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - start node not geometry start point.");
 	cu_error_msg_reset();
 	lwline_free(bad);
 
@@ -3308,7 +3310,8 @@ test_lwt_sqlmm_precision_endpoint_snap(void)
 	bad = (LWLINE *)lwgeom_from_text("LINESTRING(10.6 0, 10 10)");
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_AddEdgeModFace(&topo, n2, n3, bad, 0), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "SQL/MM Spatial exception - start node not geometry start point.");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg,
+			       "_lwt_AddEdge: SQL/MM Spatial exception - start node not geometry start point.");
 	cu_error_msg_reset();
 	lwline_free(bad);
 
@@ -3335,7 +3338,8 @@ test_lwt_sqlmm_precision_endpoint_snap(void)
 	collapse = (LWLINE *)lwgeom_from_text("LINESTRING(0.1 0, 0 0)");
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_AddEdgeModFace(&topo, n1, n1, collapse, 0), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Invalid edge (no two distinct vertices exist)");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg,
+			       "_lwt_SnapLineEndpointsToNodes: Invalid edge (no two distinct vertices exist)");
 	cu_error_msg_reset();
 	lwline_free(collapse);
 
@@ -3401,10 +3405,10 @@ test_lwt_GetByPoint_topology_precision(void)
 	/* Negative tolerances other than -1 must error cleanly */
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_GetNodeByPoint(&topo, qpt, -2.0), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Tolerance must be -1 or >=0");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetNodeByPoint: Tolerance must be -1 or >=0");
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, -0.5), -1);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Tolerance must be -1 or >=0");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwt_GetEdgeByPoint: Tolerance must be -1 or >=0");
 	cu_error_msg_reset();
 
 	lwpoint_free(qpt);

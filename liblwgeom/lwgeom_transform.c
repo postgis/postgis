@@ -82,7 +82,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		{
 			proj_destroy(pj);
 			lwfree(lp);
-			lwerror("lwproj_from_str: unable to access source crs type");
+			lwerror("unable to access source crs type");
 			return NULL;
 		}
 		source_is_latlong = (pj_type == PJ_TYPE_GEOGRAPHIC_2D_CRS) || (pj_type == PJ_TYPE_GEOGRAPHIC_3D_CRS);
@@ -93,7 +93,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		{
 			proj_destroy(pj);
 			lwfree(lp);
-			lwerror("lwproj_from_str: unable to access source crs ellipsoid");
+			lwerror("unable to access source crs ellipsoid");
 			return NULL;
 		}
 		if (!proj_ellipsoid_get_parameters(ctx, pj_ellps, &semi_major_metre, &semi_minor_metre, NULL, NULL))
@@ -101,7 +101,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 			proj_destroy(pj_ellps);
 			proj_destroy(pj);
 			lwfree(lp);
-			lwerror("lwproj_from_str: unable to access source crs ellipsoid parameters");
+			lwerror("unable to access source crs ellipsoid parameters");
 			return NULL;
 		}
 		proj_destroy(pj_ellps);
@@ -251,7 +251,7 @@ lwgeom_transform_from_str_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *instr, 
 			lwerror("could not parse proj string '%s'", outstr);
 		}
 		proj_destroy(pj_out);
-		lwerror("lwgeom_transform_from_str: Failed to transform");
+		lwerror("Failed to transform");
 		return LW_FAILURE;
 	}
 	int ret = lwgeom_transform(geom, lp);
@@ -273,7 +273,7 @@ lwgeom_transform_pipeline_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *pipelin
 			lwerror("could not parse coordinate operation '%s'", pipelinestr);
 		}
 		proj_destroy(pj_in);
-		lwerror("lwgeom_transform_pipeline: Failed to transform");
+		lwerror("Failed to transform");
 		return LW_FAILURE;
 	}
 	int ret = lwgeom_transform(geom, lp);
@@ -354,7 +354,7 @@ ptarray_transform(POINTARRAY *pa, LWPROJ *pj)
 		int pj_errno_val = proj_errno_reset(pj->pj);
 		if (pj_errno_val)
 		{
-			lwerror("transform: %s (%d)", proj_errno_string(pj_errno_val), pj_errno_val);
+			lwerror("%s (%d)", proj_errno_string(pj_errno_val), pj_errno_val);
 			return LW_FAILURE;
 		}
 		pa_double[0] = (t.xyzt).x;
@@ -390,14 +390,14 @@ ptarray_transform(POINTARRAY *pa, LWPROJ *pj)
 
 		if (n_converted != n_points)
 		{
-			lwerror("ptarray_transform: converted (%zu) != input (%zu)", n_converted, n_points);
+			lwerror("converted (%zu) != input (%zu)", n_converted, n_points);
 			return LW_FAILURE;
 		}
 
 		int pj_errno_val = proj_errno_reset(pj->pj);
 		if (pj_errno_val)
 		{
-			lwerror("transform: %s (%d)", proj_errno_string(pj_errno_val), pj_errno_val);
+			lwerror("%s (%d)", proj_errno_string(pj_errno_val), pj_errno_val);
 			return LW_FAILURE;
 		}
 	}
@@ -475,8 +475,7 @@ lwgeom_transform(LWGEOM *geom, LWPROJ *pj)
 		}
 		default:
 		{
-			lwerror("lwgeom_transform: Cannot handle type '%s'",
-			          lwtype_name(geom->type));
+			lwerror("Cannot handle type '%s'", lwtype_name(geom->type));
 			return LW_FAILURE;
 		}
 	}

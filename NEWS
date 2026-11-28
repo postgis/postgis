@@ -47,6 +47,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Geography URNs now identify the input CRS.
           This also changes the default output of topology.AsGML.
           (reported by Petr Morávek; fixed by Darafei Praliaskouski)
+ - GT-978, Prefix geometry and raster errors with the calling function
+          (Darafei Praliaskouski)
  - #4848, GT-421, [topology] With topology in search_path, ST_Union(tg) over
           TopoGeometry values returns a new TopoGeometry and writes it to the
           topology; aggregate tg::geometry to keep the old result

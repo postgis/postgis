@@ -91,7 +91,7 @@ lwgeom_to_kml2_sb(const LWGEOM *geom, int precision, const char *prefix, stringb
 		return lwcollection_to_kml2_sb((LWCOLLECTION*)geom, precision, prefix, sb);
 
 	default:
-		lwerror("lwgeom_to_kml2: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror("'%s' geometry type not supported", lwtype_name(geom->type));
 		return LW_FAILURE;
 	}
 }
