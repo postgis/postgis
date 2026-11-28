@@ -17,6 +17,8 @@ TESTS += \
 	$(top_srcdir)/regress/dumper/quotednames \
 	$(top_srcdir)/regress/dumper/multibyte_names \
 	$(top_srcdir)/regress/dumper/quotednames-schema \
+	$(top_srcdir)/regress/dumper/quotednames-schema \
+	$(top_srcdir)/regress/dumper/noquerytemp \
 	$(top_srcdir)/regress/dumper/nullsintable \
 	$(top_srcdir)/regress/dumper/null3d \
 	$(top_srcdir)/regress/dumper/withclause
