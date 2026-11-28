@@ -331,6 +331,8 @@ PostGIS 3.8.0dev
           (Maksim Korotkov)
  - #2299, GH-1084, [raster] Repair SQL argument generation in raster garden tests
           (Darafei Praliaskouski)
+ - #6164, ST_LineLocatePoint of a geography on the sphere initializes the
+          spheroid before making it a sphere (Esteban Zimanyi)
  - GH-1189, Correct LTO configuration guidance wording (dovkoy)
  - GH-1181, Avoid undefined signed left shifts in MVT coordinate encoding
           (John Carmack)
