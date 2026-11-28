@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-988, [topology] Quote TopoGeometry constraint identifiers
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1012, Reject dimension mismatches in nested WKT collections
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
     Tiger Data, Darafei Praliaskouski)
