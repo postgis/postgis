@@ -16,6 +16,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 
 extern "C" {
@@ -141,8 +142,20 @@ LLVMFuzzerTestOneInput(const uint8_t *buf, size_t len)
 	/* Compare the coordinate data without the intentionally rounded bbox. */
 	lwgeom_drop_bbox(input);
 	lwgeom_drop_bbox(roundtrip);
-	postgis_fuzzer_assert(lwgeom_same(input, roundtrip));
+	/* lwgeom_same uses numeric equality, for which NaN differs from itself.
+	 * Compare the serialized coordinates instead: WKB preserves NaN payloads
+	 * and avoids rejecting valid inputs because of that predicate's semantics.
+	 */
+	lwvarlena_t *input_wkb = lwgeom_to_wkb_varlena(input, WKB_NDR | WKB_EXTENDED);
+	lwvarlena_t *roundtrip_wkb = lwgeom_to_wkb_varlena(roundtrip, WKB_NDR | WKB_EXTENDED);
+	postgis_fuzzer_assert(input_wkb != nullptr);
+	postgis_fuzzer_assert(roundtrip_wkb != nullptr);
+	postgis_fuzzer_assert(LWSIZE_GET(input_wkb->size) == LWSIZE_GET(roundtrip_wkb->size));
+	size_t wkb_len = LWSIZE_GET(input_wkb->size) - LWVARHDRSZ;
+	postgis_fuzzer_assert(memcmp(input_wkb->data, roundtrip_wkb->data, wkb_len) == 0);
 
+	lwfree(input_wkb);
+	lwfree(roundtrip_wkb);
 	lwgeom_free(input);
 	lwgeom_free(roundtrip);
 	lwfree(serialized);

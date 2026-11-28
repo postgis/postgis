@@ -73,12 +73,11 @@ assert_gserialized_bytea_roundtrip(LWGEOM *lwgeom)
 	postgis_fuzzer_assert(clamp_srid(lwgeom->srid) == from_bytea->srid);
 	postgis_fuzzer_assert(FLAGS_GET_Z(lwgeom->flags) == FLAGS_GET_Z(from_bytea->flags));
 	postgis_fuzzer_assert(FLAGS_GET_M(lwgeom->flags) == FLAGS_GET_M(from_bytea->flags));
-	postgis_fuzzer_assert(FLAGS_GET_GEODETIC(lwgeom->flags) == FLAGS_GET_GEODETIC(from_bytea->flags));
 
-	/* WKB bytea does not preserve GSERIALIZED-only metadata. Arbitrary
-	 * GSERIALIZED input can carry a bbox or out-of-range SRID that is
-	 * normalized after geometry->bytea->geometry, so compare the semantic
-	 * geometry after applying the same normalization.
+	/* WKB bytea does not preserve GSERIALIZED-only metadata such as geodetic flags.
+	 * Arbitrary GSERIALIZED input can carry a bbox or out-of-range SRID that is
+	 * normalized after geometry->bytea->geometry. Compare semantic geometry after
+	 * applying the same normalization.
 	 */
 	lwgeom_drop_bbox(lwgeom);
 	lwgeom_drop_bbox(from_bytea);
