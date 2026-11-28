@@ -13,6 +13,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # Defaults remain Docker Hub. Configure the matching repository variables
+  # after postgis-build-env is mirrored to another registry.
+  POSTGIS_CI_IMAGE_REGISTRY: ${{ vars.POSTGIS_CI_IMAGE_REGISTRY || 'postgis' }}
+  POSTGIS_CI_IMAGE_FALLBACK_REGISTRY: ${{ vars.POSTGIS_CI_IMAGE_FALLBACK_REGISTRY || 'postgis' }}
+  POSTGIS_CI_IMAGE_PULL_ATTEMPTS: 6
+  POSTGIS_CI_IMAGE_PULL_DELAY: 20
+  POSTGIS_CI_IMAGE_PULL_MAX_DELAY: 180
+
 jobs:
   linux:
     name: "CI"
@@ -71,32 +80,9 @@ jobs:
       if: steps.changed-surface.outputs.skip != 'true'
       run: |
         set -e
-        retry() {
-          max_attempts="$1"
-          delay="$2"
-          max_delay="$3"
-          shift 3
-          attempt=1
-          while true; do
-            "$@" && return 0
-            status="$?"
-            if test "$attempt" -ge "$max_attempts"; then
-              echo "Command failed after ${attempt} attempts: $*"
-              return "$status"
-            fi
-            echo "Command failed with exit code ${status}; retrying in ${delay}s (${attempt}/${max_attempts}): $*"
-            sleep "$delay"
-            attempt=$((attempt + 1))
-            delay=$((delay * 2))
-            if test "$delay" -gt "$max_delay"; then
-              delay="$max_delay"
-            fi
-          done
-        }
 
         uname -a
-        build_image="postgis/postgis-build-env:${{ matrix.ci.tag }}"
-        retry 6 20 180 docker pull "${build_image}"
+        build_image="$(ci/github/pull_image_with_fallback.sh postgis-build-env '${{ matrix.ci.tag }}')"
         echo "FROM ${build_image}" > Dockerfile
         if test "${{ matrix.ci.mode }}" = "garden"; then
           echo "USER root" >> Dockerfile
