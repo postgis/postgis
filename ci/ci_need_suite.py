@@ -86,6 +86,15 @@ NEWS_GLOBS = (
     "utils/docs/tests/test_check_news.py",
 )
 
+# Skip only inputs that cannot change the source distribution build.
+DIST_SKIP_GLOBS = (
+    "AGENTS.md",
+    "NEWS",
+    "doc/development/**",
+    "doc/rfc/**",
+    "doc/skills/**",
+)
+
 
 match_any = check_upgrade_surface.match_any
 
@@ -120,6 +129,12 @@ def need_for_suite(paths: list[str], suite: str, target: str, extension: str) ->
             if pattern:
                 return True, f"{path} matches NEWS checker pattern {pattern}"
         return False, "no NEWS checker input changed"
+
+    if suite == "dist":
+        for path in paths:
+            if not match_any(path, DIST_SKIP_GLOBS):
+                return True, f"{path} can change the source distribution"
+        return False, "no source distribution input changed"
 
     if suite == "extension-upgrade" or "upgrade" in target or suite == "cluster-upgrade":
         direct_globs = UPGRADE_GLOBS

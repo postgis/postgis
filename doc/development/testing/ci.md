@@ -72,12 +72,12 @@ inventory described below. Do not document the current split count by hand:
 parallel matrix expansion and retries change the number of published
 `ci/woodpecker/...` contexts for a commit.
 
-On `master`, the maintained Woodpecker workflows include regression, docs,
-tools, codespell, contributor-credit, and QA coverage. The QA workflow runs
-sanitizer and `standard_conforming_strings=off` checks for pull requests, while
-the expensive QA workflow is branch-limited and owns coverage and garden
-checks. Read `.woodpecker/qa.yml` and `.woodpecker/qa-expensive.yml` before
-changing that split.
+On `master`, the maintained Woodpecker workflows include regression, source
+distribution, docs, tools, codespell, contributor-credit, and QA coverage. The
+QA workflow runs sanitizer and `standard_conforming_strings=off` checks for pull
+requests, while the expensive QA workflow is branch-limited and owns coverage
+and garden checks. Read `.woodpecker/qa.yml` and `.woodpecker/qa-expensive.yml`
+before changing that split.
 
 ## CI Parity Map
 
@@ -92,7 +92,7 @@ only overlap part of its defect class.
 | Codespell | Woodpecker and GitHub Actions | Covered by `.woodpecker/codespell.yml`. GitHub pins a specific `codespell` package version; Woodpecker follows the OSGeo build image unless that workflow is pinned separately. |
 | Contributor credits | Woodpecker and GitHub Actions | Covered by `.woodpecker/contributor-credits.yml`. |
 | Debbie Linux regression classes | Jenkins Debbie and Woodpecker | Mostly covered by Woodpecker's Linux regression and expensive QA workflows. Debbie still remains useful for its exact Jenkins host, dependency, and release-job environment. |
-| Make Dist | Jenkins Debbie | In flight in <https://gitea.osgeo.org/postgis/postgis/pulls/534>. Until that lands, Woodpecker does not check source distribution tarballs. |
+| Make Dist | Jenkins Debbie and Woodpecker | Covered by `.woodpecker/dist.yml` and `ci/woodie/postgis_dist.sh` (archive membership and raster-free build, CUnit, and `distclean` checks). Jenkins Debbie (`ci/debbie/postgis_make_dist.sh`) still owns publishing nightly/release tarballs and release documentation. |
 | FreeBSD and Bessie | GitHub Actions FreeBSD and Jenkins Bessie | In flight in <https://gitea.osgeo.org/postgis/postgis/pulls/549>. YAML running on a Linux container is not FreeBSD parity; this needs a FreeBSD VM or agent surface. |
 | 32-bit ARM and extra portability tiers | Woodpecker portability | Covered by `.woodpecker/portability.yml` (native `-funsigned-char` and alignment UBSan builds plus QEMU `armhf` and `s390x` tiers with `binfmt_misc` preflight probes on `tag` and `cron` runs, <https://gitea.osgeo.org/postgis/postgis/pulls/516>, <https://gitea.osgeo.org/postgis/postgis/pulls/550>). Plain armhf emulation is useful for pointer-width and alignment assumptions, while the native `-funsigned-char` and `-fsanitize=alignment,undefined` builds test signedness and strict alignment directly. |
 | 64-bit ARM | Jenkins Berrie64 and Woodpecker | `.woodpecker/linux-arm64.yml` runs the portability build and focused regressions on a native `linux/arm64` agent for tags and cron. This covers native ARM64 execution for those checks; it does not replace Berrie64 garden or all-upgrades coverage. |

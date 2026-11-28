@@ -141,6 +141,7 @@ $(OBJS): %.o: %.c
 clean:
 	rm -f $(OBJS)
 	rm -f cu_tester
+	rm -rf .libs
 
 distclean: clean
 	rm -f Makefile

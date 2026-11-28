@@ -1,0 +1,66 @@
+labels:
+  platform: linux/amd64
+when:
+  - event: pull_request
+  - event: push
+    branch: [master, stable-*]
+  - event: tag
+
+clone:
+  # Seed public objects from the mirror. The next step fetches the exact SHA from Gitea.
+  - name: seed-git
+    image: woodpeckerci/plugin-git:2.11.0
+    when:
+      - repo: postgis/postgis
+    failure: ignore
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://github.com/postgis/postgis.git.insteadOf
+      GIT_CONFIG_VALUE_0: https://gitea.osgeo.org/postgis/postgis.git
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+      GIT_HTTP_LOW_SPEED_TIME: "30"
+      PLUGIN_REF: refs/heads/master
+      PLUGIN_DEPTH: "50"
+      PLUGIN_TAGS: "false"
+      PLUGIN_PARTIAL: "false"
+      PLUGIN_LFS: "false"
+      PLUGIN_RECURSIVE: "false"
+  - name: git
+    image: woodpeckerci/plugin-git:2.11.0
+    settings:
+      depth: 50
+      partial: false
+
+steps:
+  source-distribution:
+    image: repo.osgeo.org/postgis/build-test:debian13
+    pull: true
+    commands:
+      - |
+        gate_status=0
+        python3 ci/ci_need_suite.py dist || gate_status=$$?
+        case "$${gate_status}" in
+          0) ;;
+          78) exit 0 ;;
+          *) exit "$${gate_status}" ;;
+        esac
+      - |
+        if ! command -v git2cl >/dev/null 2>&1; then
+          apt-get update -qq
+          apt-get install -y --no-install-recommends git2cl
+          rm -rf /var/lib/apt/lists/*
+        fi
+      - ci/woodie/postgis_dist.sh /usr/lib/postgresql/18/bin/pg_config
+
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: repo.osgeo.org/postgis/build-test:debian13
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'

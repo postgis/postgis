@@ -64,7 +64,8 @@ def changed_paths_with_base(base: str, head: str) -> tuple[str, list[str]]:
     merge_base = run_git(["merge-base", base, head]).stdout.strip()
     if not merge_base:
         raise RuntimeError(f"no merge base between {base} and {head}")
-    diff = run_git(["diff", "--name-only", f"{merge_base}...{head}"]).stdout
+    # Include the old path when a file moves out of a checked directory.
+    diff = run_git(["diff", "--no-renames", "--name-only", f"{merge_base}...{head}"]).stdout
     return merge_base, [line for line in diff.splitlines() if line]
 
 
