@@ -163,13 +163,13 @@ geography_centroid(PG_FUNCTION_ARGS)
 
 	PG_FREE_IF_COPY(g, 0);
 
-    /* a degenerate input (e.g. only empty components) yields no centroid */
-    if (lwpoint_out == NULL)
-    {
-        LWCOLLECTION* empty = lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
-        g_out = geography_serialize(lwcollection_as_lwgeom(empty));
-        PG_RETURN_POINTER(g_out);
-    }
+	/* a degenerate input (e.g. only empty components) yields no centroid */
+	if (!lwpoint_out)
+	{
+		LWCOLLECTION *empty = lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+		g_out = geography_serialize(lwcollection_as_lwgeom(empty));
+		PG_RETURN_POINTER(g_out);
+	}
 
 	lwgeom_out = lwpoint_as_lwgeom(lwpoint_out);
 	g_out = geography_serialize(lwgeom_out);
@@ -269,12 +269,12 @@ geography_centroid_from_mline(const LWMLINE *mline, SPHEROID *s)
 	POINT3DM *points;
 	LWPOINT *result;
 
-    /* get total number of points (skip empty members, which have no segments) */
+	/* get total number of points (skip empty members, which have no segments) */
 	for (i = 0; i < mline->ngeoms; i++)
 	{
-        uint32_t np = mline->geoms[i]->points->npoints;
-        size += (np ? np - 1 : 0) * 2;
-    }
+		uint32_t np = mline->geoms[i]->points->npoints;
+		size += (np ? np - 1 : 0) * 2;
+	}
 
 	points = palloc(size * sizeof(POINT3DM));
 
@@ -283,7 +283,8 @@ geography_centroid_from_mline(const LWMLINE *mline, SPHEROID *s)
 		LWLINE *line = mline->geoms[i];
 
 		/* add both points of line segment as weighted point */
-        for (k = 0; k + 1 < line->points->npoints; k++) {
+		for (k = 0; k + 1 < line->points->npoints; k++)
+		{
 			const POINT2D *p1 = getPoint2d_cp(line->points, k);
 			const POINT2D *p2 = getPoint2d_cp(line->points, k + 1);
 			double_t weight;
@@ -337,25 +338,29 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 		for (ir = 0; ir < mpoly->geoms[ip]->nrings; ir++)
 		{
 			uint32_t np = mpoly->geoms[ip]->rings[ir]->npoints;
-        	size += np ? np - 1 : 0;
+			size += np ? np - 1 : 0;
 		}
 	}
 
 	points = palloc(size * sizeof(POINT3DM));
 
-    /* use the first available vertex as reference to create triangles */
-    for (ip = 0; ip < mpoly->ngeoms && reference_point == NULL; ip++) {
-        for (ir = 0; ir < mpoly->geoms[ip]->nrings; ir++) {
-            if (mpoly->geoms[ip]->rings[ir]->npoints > 0) {
-                reference_point = (POINT4D*) getPoint2d_cp(mpoly->geoms[ip]->rings[ir], 0);
-                break;
-            }
-        }
-    }
-    if (reference_point == NULL) {
-        pfree(points);
-        return NULL;
-    }
+	/* use the first available vertex as reference to create triangles */
+	for (ip = 0; ip < mpoly->ngeoms && !reference_point; ip++)
+	{
+		for (ir = 0; ir < mpoly->geoms[ip]->nrings; ir++)
+		{
+			if (mpoly->geoms[ip]->rings[ir]->npoints > 0)
+			{
+				reference_point = (POINT4D *)getPoint2d_cp(mpoly->geoms[ip]->rings[ir], 0);
+				break;
+			}
+		}
+	}
+	if (!reference_point)
+	{
+		pfree(points);
+		return NULL;
+	}
 
 	for (ip = 0; ip < mpoly->ngeoms; ip++)
 	{
@@ -366,7 +371,8 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 			POINTARRAY *ring = poly->rings[ir];
 
 			/* split into triangles (two points + reference point) */
-            for (i = 0; i + 1 < ring->npoints; i++) {
+			for (i = 0; i + 1 < ring->npoints; i++)
+			{
 				const POINT4D *p1 = (const POINT4D *)getPoint2d_cp(ring, i);
 				const POINT4D *p2 = (const POINT4D *)getPoint2d_cp(ring, i + 1);
 				LWPOLY *poly_tri;
