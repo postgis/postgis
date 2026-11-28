@@ -39,3 +39,8 @@ QI2
 #6147.c|t
 ERROR:  pgis_asflatgeobuf_transfn: parameter row cannot be other than a rowtype
 ERROR:  inspect_table: Column 'geom' is not of geometry type
+FG1|11|t|33|value
+FG2|0|t|10
+FG2|1|t|
+FG3|t
+
