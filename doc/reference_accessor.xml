@@ -1791,9 +1791,13 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 
 			<para>
 				Returns true if all polygonal components of the input geometry use a counter-clockwise
-				orientation for their exterior ring, and a clockwise direction
-				for all interior rings.
+				orientation for their exterior ring, and a clockwise direction for
+				all interior rings. Orientation is evaluated from the signed area of
+				CurvePolygon rings composed of line and circular-string segments,
+				including compound rings. If a CurvePolygon contains a NURBS ring or
+				segment, the result is true.
 			</para>
+			<para>An empty CurvePolygon returns true.</para>
 
 			<para>
 				Returns true if the geometry has no polygonal components.
@@ -1854,8 +1858,12 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 			<para>
 				Returns true if all polygonal components of the input geometry use a clockwise
 				orientation for their exterior ring, and a counter-clockwise direction
-				for all interior rings.
+				for all interior rings. Orientation is evaluated from the signed area of
+				CurvePolygon rings composed of line and circular-string segments,
+				including compound rings. If a CurvePolygon contains a NURBS ring or
+				segment, the result is true.
 			</para>
+			<para>An empty CurvePolygon returns true.</para>
 
 			<para>
 				Returns true if the geometry has no polygonal components.

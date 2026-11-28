@@ -114,6 +114,7 @@ lwnurbscurve_same(const LWNURBSCURVE *curve1, const LWNURBSCURVE *curve2)
 	return LW_TRUE;
 }
 
+static void lwcurvepoly_force_orientation(LWCURVEPOLY *poly, int orientation);
 
 /**
  * Force an orientation onto geometries made up of rings,
@@ -125,6 +126,11 @@ lwnurbscurve_same(const LWNURBSCURVE *curve1, const LWNURBSCURVE *curve2)
 static void
 lwgeom_force_orientation(LWGEOM *lwgeom, int orientation)
 {
+	if (lwgeom->type == CURVEPOLYTYPE)
+	{
+		lwcurvepoly_force_orientation(lwgeom_as_lwcurvepoly(lwgeom), orientation);
+		return;
+	}
 	switch (lwgeom->type)
 	{
 		case POLYGONTYPE:
@@ -162,6 +168,211 @@ lwgeom_force_counterclockwise(LWGEOM *lwgeom)
 	return lwgeom_force_orientation(lwgeom, LW_COUNTERCLOCKWISE);
 }
 
+static int
+lwcurvepoly_contains_nurbs(const LWGEOM *geom)
+{
+	switch (geom->type)
+	{
+	case NURBSCURVETYPE:
+		return 1;
+	case LINETYPE:
+	case CIRCSTRINGTYPE:
+		return 0;
+	default:
+		break;
+	}
+	if (lwgeom_is_collection(geom))
+	{
+		const LWCOLLECTION *coll = lwgeom_as_lwcollection(geom);
+		for (uint32_t i = 0; i < coll->ngeoms; i++)
+			if (lwcurvepoly_contains_nurbs(coll->geoms[i]))
+				return 1;
+	}
+	return 0;
+}
+
+static double
+lwcurve_scaled_difference(double coordinate, double origin, double scale)
+{
+	double difference = coordinate - origin;
+	return isfinite(difference) ? difference / scale : coordinate / scale - origin / scale;
+}
+
+static double
+lwcurve_chord_area(const POINT2D *a, const POINT2D *b)
+{ return (a->x * b->y - b->x * a->y) / 2.0; }
+
+static double
+lwcurve_ring_area(const LWGEOM *ring, const POINT2D *origin, double scale)
+{
+	double area = 0.0;
+	switch (ring->type)
+	{
+	case LINETYPE: {
+		const POINTARRAY *points = lwgeom_as_lwline(ring)->points;
+		for (uint32_t i = 1; i < points->npoints; i++)
+		{
+			POINT2D a, b;
+			getPoint2d_p(points, i - 1, &a);
+			getPoint2d_p(points, i, &b);
+			a.x = lwcurve_scaled_difference(a.x, origin->x, scale);
+			a.y = lwcurve_scaled_difference(a.y, origin->y, scale);
+			b.x = lwcurve_scaled_difference(b.x, origin->x, scale);
+			b.y = lwcurve_scaled_difference(b.y, origin->y, scale);
+			area -= lwcurve_chord_area(&a, &b);
+		}
+		break;
+	}
+	case CIRCSTRINGTYPE: {
+		const POINTARRAY *points = lwgeom_as_lwcircstring(ring)->points;
+		for (uint32_t i = 2; i < points->npoints; i += 2)
+		{
+			POINT2D arc[3];
+			for (uint32_t j = 0; j < 3; j++)
+				getPoint2d_p(points, i - 2 + j, &arc[j]);
+			POINT2D a = {lwcurve_scaled_difference(arc[0].x, origin->x, scale),
+				     lwcurve_scaled_difference(arc[0].y, origin->y, scale)};
+			POINT2D b = {lwcurve_scaled_difference(arc[2].x, origin->x, scale),
+				     lwcurve_scaled_difference(arc[2].y, origin->y, scale)};
+			area -= lwcurve_chord_area(&a, &b);
+			if (p2d_same(&arc[0], &arc[2]))
+			{
+				/* Equal endpoints encode a canonical CCW circle; the middle point is opposite. */
+				double radius = hypot(lwcurve_scaled_difference(arc[1].x, arc[0].x, scale),
+						      lwcurve_scaled_difference(arc[1].y, arc[0].y, scale)) /
+						2.0;
+				area -= M_PI * radius * radius;
+				continue;
+			}
+			double ux = lwcurve_scaled_difference(arc[1].x, arc[0].x, scale);
+			double uy = lwcurve_scaled_difference(arc[1].y, arc[0].y, scale);
+			double vx = lwcurve_scaled_difference(arc[2].x, arc[1].x, scale);
+			double vy = lwcurve_scaled_difference(arc[2].y, arc[1].y, scale);
+			double cross = ux * vy - uy * vx;
+			double dot = ux * vx + uy * vy;
+			if (cross == 0.0)
+				continue;
+			double chord1 = hypot(ux, uy);
+			double chord2 = hypot(vx, vy);
+			double chord3 = hypot(lwcurve_scaled_difference(arc[2].x, arc[0].x, scale),
+					      lwcurve_scaled_difference(arc[2].y, arc[0].y, scale));
+			double radius = (chord1 / 2.0) * (chord2 / (fabs(cross) / chord3));
+			double sweep = 2.0 * atan2(cross, dot);
+			if (fabs(sweep) < 1e-3)
+			{
+				area -= chord3 * chord3 * sweep *
+					(1.0 / 12.0 + sweep * sweep / 360.0 + sweep * sweep * sweep * sweep / 10080.0);
+			}
+			else
+			{
+				area -= radius * radius * (sweep - sin(sweep)) / 2.0;
+			}
+		}
+		break;
+	}
+	case COMPOUNDTYPE: {
+		const LWCOLLECTION *compound = lwgeom_as_lwcollection(ring);
+		for (uint32_t i = 0; i < compound->ngeoms; i++)
+			area += lwcurve_ring_area(compound->geoms[i], origin, scale);
+		break;
+	}
+	case NURBSCURVETYPE:
+		return NAN;
+	default:
+		break;
+	}
+	return area;
+}
+
+static int
+lwcurvepoly_ring_has_orientation(const LWGEOM *ring, int orientation, int *is_full_circle, int *is_determinate)
+{
+	const LWGEOM *circle = ring;
+	if (ring->type == COMPOUNDTYPE)
+	{
+		const LWCOLLECTION *compound = lwgeom_as_lwcollection(ring);
+		if (compound->ngeoms == 1)
+			circle = compound->geoms[0];
+	}
+	if (circle->type == CIRCSTRINGTYPE)
+	{
+		const POINTARRAY *points = lwgeom_as_lwcircstring(circle)->points;
+		POINT2D first, last;
+		if (points->npoints == 3 && getPoint2d_p(points, 0, &first) && getPoint2d_p(points, 2, &last) &&
+		    p2d_same(&first, &last))
+		{
+			if (is_full_circle)
+				*is_full_circle = LW_TRUE;
+			*is_determinate = LW_TRUE;
+			return orientation == LW_COUNTERCLOCKWISE;
+		}
+	}
+	if (is_full_circle)
+		*is_full_circle = LW_FALSE;
+	if (ring->type == LINETYPE || (ring->type == COMPOUNDTYPE && !lwgeom_has_arc(ring)))
+	{
+		LWGEOM *linear = ring->type == LINETYPE
+				     ? NULL
+				     : lwcurve_linearize(ring, 0.0, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+		const POINTARRAY *points = lwgeom_as_lwline(linear ? linear : (LWGEOM *)ring)->points;
+		double area = ptarray_signed_area(points);
+		if (linear)
+			lwgeom_free(linear);
+		*is_determinate = area != 0.0;
+		return orientation == (area > 0.0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
+	}
+	POINT4D start;
+	POINT2D origin = {0.0, 0.0};
+	if (lwgeom_startpoint(ring, &start))
+		origin = (POINT2D){start.x, start.y};
+	GBOX bbox;
+	double scale = 1.0;
+	if (lwgeom_calculate_gbox(ring, &bbox) == LW_SUCCESS)
+	{
+		scale = fmax(bbox.xmax - bbox.xmin, bbox.ymax - bbox.ymin);
+		if (!isfinite(scale))
+			scale = fmax(fmax(fabs(bbox.xmax), fabs(bbox.xmin)), fmax(fabs(bbox.ymax), fabs(bbox.ymin)));
+		if (!(scale > 0.0))
+			scale = 1.0;
+	}
+	double area = lwcurve_ring_area(ring, &origin, scale);
+	*is_determinate = isfinite(area) && area != 0.0;
+	if (!*is_determinate)
+		return LW_FALSE; /* Cancellation to zero leaves the ring without a winding. */
+	return orientation == (area > 0.0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
+}
+
+static int
+lwcurvepoly_orientation(LWCURVEPOLY *poly, int orientation, int force)
+{
+	if (lwcurvepoly_contains_nurbs(lwcurvepoly_as_lwgeom(poly)))
+		return LW_TRUE;
+	int has_orientation = LW_TRUE;
+	for (uint32_t i = 0; i < poly->nrings; i++)
+	{
+		int ring_orientation = i == 0 ? orientation : -orientation;
+		int is_full_circle;
+		int is_determinate;
+		int ring_has_orientation = lwcurvepoly_ring_has_orientation(
+		    poly->rings[i], ring_orientation, &is_full_circle, &is_determinate);
+		if (force)
+		{
+			if (!is_full_circle && is_determinate && !ring_has_orientation)
+				lwgeom_reverse_in_place(poly->rings[i]);
+		}
+		else if (!ring_has_orientation)
+			has_orientation = LW_FALSE;
+	}
+	return has_orientation;
+}
+
+static int
+lwcurvepoly_has_orientation(const LWCURVEPOLY *poly, int orientation)
+{ return lwcurvepoly_orientation((LWCURVEPOLY *)poly, orientation, LW_FALSE); }
+
+static void
+lwcurvepoly_force_orientation(LWCURVEPOLY *poly, int orientation)
+{ (void)lwcurvepoly_orientation(poly, orientation, LW_TRUE); }
 
 /**
  * Check clockwise orientation on LWGEOM polygons
@@ -177,6 +388,9 @@ lwgeom_has_orientation(const LWGEOM *lwgeom, int orientation)
 	{
 		case POLYGONTYPE:
 			return lwpoly_has_orientation(lwgeom_as_lwpoly(lwgeom), orientation);
+
+		case CURVEPOLYTYPE:
+			return lwcurvepoly_has_orientation(lwgeom_as_lwcurvepoly(lwgeom), orientation);
 
 		case TRIANGLETYPE:
 			return lwtriangle_has_orientation(lwgeom_as_lwtriangle(lwgeom), orientation);

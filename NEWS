@@ -8,6 +8,9 @@ PostGIS 3.7.1dev
  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
           ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
           raster data cannot be read (Darafei Praliaskouski)
+ - #6139, GT-1049, Fix CurvePolygon winding in ST_IsPolygonCW, ST_IsPolygonCCW,
+   ST_ForcePolygonCW, ST_ForcePolygonCCW and ST_ForceRHR
+   (Darafei Praliaskouski)
 
  - Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)
  - #2850, GH-1020, Preserve typed NaN when exporting DBF numeric fields (Darafei Praliaskouski)
