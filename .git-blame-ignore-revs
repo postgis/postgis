@@ -328,3 +328,5 @@ e1e3d5b4bca4424816c30e1a9166f4539523ed16
 b03c0f157285feb6a60248c59b1b7876973e55d9
 # 2026-11-27 Darafei Praliaskouski: Format files touched by open pull requests with clang-format
 e562e3295c343a7080a539668570041d02db0597
+# 2026-11-28 Darafei Praliaskouski: Format rectangle tree files with clang-format (GT-951)
+7831223efb84316496adf918553c31417e48c089

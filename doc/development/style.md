@@ -84,6 +84,16 @@ identical on all of them.
 
 Declare loop counters in the for statement when they are not needed after the loop.
 
+For counters and indexes that cannot be negative, prefer fixed-width unsigned
+types such as `uint32_t` (print them with `%u`). Cast a signed bound once in
+the loop condition, e.g. `for (uint32_t i = 0; i < (uint32_t)n; i++)` after
+checking that `n` is not negative.
+
+Prefer `!ptr` to `ptr == NULL` and `if (ptr)` to `if (ptr != NULL)` in new
+and reformatted code, including code produced by formatting tools or AI
+assistants. Both forms remain acceptable in contributions; review does not
+ask contributors to rewrite one into the other.
+
 Macros should be ALL_UPPERCASE.
 Enumerations should be ALL_UPPERCASE.
 
