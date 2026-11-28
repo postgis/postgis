@@ -794,3 +794,15 @@ SELECT 'geocollection_1',
 	  <subfield code="g">S0514450</subfield>
     </datafield>
   </record>'),5);      
+
+-- A subfield without a code attribute is ignored.
+SELECT 'missing_subfield_code', ST_AsText(ST_GeomFromMARC21('
+  <record>
+    <datafield tag="034" ind1="0" ind2=" ">
+      <subfield code="d">W1204600</subfield>
+      <subfield code="e">W1202600</subfield>
+      <subfield code="f">N0354700</subfield>
+      <subfield code="g">N0454700</subfield>
+      <subfield>ignored</subfield>
+    </datafield>
+  </record>'),5);
