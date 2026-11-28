@@ -430,7 +430,7 @@ parse_marc21(xmlNodePtr xnode) {
 			code = (char*) xmlGetProp(subfield, (xmlChar*) "code");
 
 			/* a <subfield> without a code attribute cannot match below */
-			if (code == NULL)
+			if (!code)
 				continue;
 
 			if ((strcmp(code, "d") != 0 &&
