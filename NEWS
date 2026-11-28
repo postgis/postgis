@@ -35,6 +35,8 @@ PostGIS 3.4.7
           files before opening them with GDAL (Darafei Praliaskouski)
  - GT-1229, [topology] Preserve the geometry type when adding elements
           to a hierarchical TopoGeometry (Darafei Praliaskouski)
+ - #2038, GT-434, [topology] Node lines against edges moved by start snaps
+   (reported by Wim Nederend; fixed by Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
