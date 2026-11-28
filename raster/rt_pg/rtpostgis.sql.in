@@ -8857,7 +8857,7 @@ BEGIN
   IF sinfo.sfx IS NULL or sinfo.sfy IS NULL THEN
     RAISE EXCEPTION 'cannot create overview without scale constraint, try select AddRasterConstraints(''%'', ''%'');', tab::text, col;
   END IF;
-  IF sinfo.tw IS NULL or sinfo.tw IS NULL THEN
+  IF sinfo.tw IS NULL or sinfo.th IS NULL THEN
     RAISE EXCEPTION 'cannot create overview without tilesize constraint, try select AddRasterConstraints(''%'', ''%'');', tab::text, col;
   END IF;
   IF sinfo.ext IS NULL THEN
