@@ -40,6 +40,8 @@ PostGIS 3.7.1dev
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-886, Include indentation when sizing polygon summary buffers
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-859, Validate fixed fid and geometry types when reading FlatGeobuf
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
