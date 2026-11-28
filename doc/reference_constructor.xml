@@ -52,6 +52,9 @@
         <function>ST_Union</function> also splits linestrings at intersections and
         may return a single geometry after dissolving boundaries.</para></warning>
 
+        <para>ST_LineMerge joins the lines of a MultiLineString at shared
+        endpoints of degree two. See <xref linkend="ST_LineMerge"/> for details.</para>
+
         <para>If any input geometry is a collection (Multi* or GeometryCollection),
         <function>ST_Collect</function> returns a GeometryCollection, since that is
         the only type which can contain nested collections. To prevent this, use
@@ -103,6 +106,14 @@ FROM (
   FROM somestatetable
 ) AS f
 GROUP BY stusps;</programlisting>
+
+<para>Join line segments from separate rows at their shared endpoint.</para>
+<programlisting language="sql">SELECT ST_LineMerge(ST_Collect(geom ORDER BY id))
+FROM (VALUES
+  (1, 'LINESTRING(1 2,3 4)'::geometry),
+  (2, 'LINESTRING(3 4,4 5)'::geometry)
+) AS segments(id, geom);</programlisting>
+<screen role="text-primary">LINESTRING(1 2,3 4,4 5)</screen>
 
       </refsection>
       <refsection>
