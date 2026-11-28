@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-874, [raster] Bound histogram bin initialization for repeating widths
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
  - GT-873, Reject excessively nested collections before recursive geometry
           output (reported by Sven Klemm / Tiger Data; fixed by Aleksander
           Alekseev / Tiger Data, Darafei Praliaskouski)
