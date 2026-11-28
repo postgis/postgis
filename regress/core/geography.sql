@@ -171,6 +171,9 @@ SELECT 'lrs_llp_1', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', 
 SELECT 'lrs_llp_2', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', geography 'Point(-5 0)')::numeric, 2);
 SELECT 'lrs_llp_3', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', geography 'Point(55 0)')::numeric, 2);
 SELECT 'lrs_llp_4', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', geography 'Linestring(25 0,26 1)')::numeric, 2);
+-- #6164: on the sphere the spheroid of the SRID is initialized before it is made a sphere
+SELECT 'lrs_llp_6164_2d', round(ST_LineLocatePoint(geography 'LINESTRING(152.274222607082 -14.724710500756,145.046805385111 -9.584321828895,138.552886056145 -8.259713734441)', geography 'POINT(149.009313295274 -12.450807017458)', false)::numeric, 6);
+SELECT 'lrs_llp_6164_3d', round(ST_LineLocatePoint(geography 'LINESTRING Z(0 0 0,0 10 100000)', geography 'POINT Z(0 5 50000)', false)::numeric, 6);
 
 SELECT 'lrs_substr_1', ST_AsText(ST_LineSubstring(geography 'linestring(0 20, 100 20)', 0.1, 0.2),2);
 
