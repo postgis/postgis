@@ -3,6 +3,8 @@ PostGIS 3.4.7
  
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, [geography] Fix antipodal geography edges
+          (Esteban Zimányi / Université libre de Bruxelles)
  - GT-1424, GT-716, Point deprecated-function cleanup warnings to dependent
           objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)
 
