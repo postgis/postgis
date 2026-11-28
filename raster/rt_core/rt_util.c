@@ -432,10 +432,27 @@ rt_util_gdal_driver_registered(const char *drv)
 char *gdal_enabled_drivers = NULL;
 
 /*
-	wrapper for GDALOpen and GDALOpenShared
+	GDAL drivers that can open other datasets or files named by the input.
+	User-provided bytea must not reach these drivers while out-db access is off.
+	The list follows GDAL's security guidance and includes MRF, whose file list
+	does not expose every data file it opens.
 */
-GDALDatasetH
-rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
+static const char *const gdal_external_reference_drivers[] = {
+    "VRT", "GTI",   "MBTiles", "KMLSUPEROVERLAY", "RasterLite", "PCIDSK", "PDF",  "RPFTOC", "RS2",      "WMS", "WCS",
+    "WFS", "OAPIF", "OGCAPI",  "STACIT",          "STACTA",     "HTTP",   "WMTS", "DAAS",   "PLMOSAIC", "MRF", NULL};
+
+static int
+rt_util_gdal_is_external_reference_driver(const char *driver_name)
+{
+	for (uint32_t i = 0; gdal_external_reference_drivers[i]; i++)
+		if (strcmp(driver_name, gdal_external_reference_drivers[i]) == 0)
+			return 1;
+
+	return 0;
+}
+
+static GDALDatasetH
+rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone)
 {
 	char *vsi_options_str = rtoptions("gdal_vsi_options");
 
@@ -493,13 +510,40 @@ rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |
 		     (shared ? GDAL_OF_SHARED : 0);
 
-	return GDALOpenEx(fn /* filename */,
-			  open_flags,
-			  NULL, /* allowed drivers */
-			  NULL, /* open options */
-			  NULL  /* sibling files */
-	);
+	const char **allowed_drivers = NULL;
+	if (standalone)
+	{
+		int driver_count = GDALGetDriverCount();
+		allowed_drivers = rtalloc(sizeof(*allowed_drivers) * (driver_count + 1));
+		int allowed_count = 0;
+
+		for (int i = 0; i < driver_count; i++)
+		{
+			GDALDriverH driver = GDALGetDriver(i);
+			const char *driver_name;
+
+			if (!driver)
+				continue;
+			driver_name = GDALGetDriverShortName(driver);
+			if (rt_util_gdal_is_external_reference_driver(driver_name))
+				continue;
+			allowed_drivers[allowed_count++] = driver_name;
+		}
+		allowed_drivers[allowed_count] = NULL;
+	}
+	GDALDatasetH dataset = GDALOpenEx(fn, open_flags, allowed_drivers, NULL, NULL);
+	if (allowed_drivers)
+		rtdealloc(allowed_drivers);
+	return dataset;
 }
+
+GDALDatasetH
+rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0); }
+
+GDALDatasetH
+rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1); }
 
 void
 rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext)
