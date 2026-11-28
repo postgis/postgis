@@ -219,6 +219,8 @@ PostGIS 3.7.1dev
  - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
    statistics (reported by Sven Klemm / Tiger Data; fixed by Aleksander
    Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1047, Reject circular-arc linearizations above the supported segment count
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 

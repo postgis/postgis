@@ -82,7 +82,7 @@ test_lwcurve_linearize(void)
 	/* 3.5 segment per quadrant (invalid) */
 	cu_error_msg_reset();
 	out = lwcurve_linearize(in, 3.5, toltype, 0);
-	CU_ASSERT(out == NULL);
+	CU_ASSERT(!out);
 	ASSERT_STRING_EQUAL(cu_error_msg, "lwarc_linearize: segments per quadrant must be an integer value, got 3.5");
 	lwgeom_free(out);
 	/* -2 segment per quadrant (invalid) */
@@ -360,6 +360,59 @@ test_lwcurve_linearize(void)
 }
 
 static void
+test_lwcurve_linearize_segment_count_overflow(void)
+{
+	const char *arc_error = "3.14159e+10 segments required to meet the tolerance, at most 2147483646 are supported";
+	const char *circle_error =
+	    "6.28319e+10 segments required to meet the tolerance, at most 2147483646 are supported";
+	const struct {
+		const char *wkt;
+		int flags;
+		const char *error;
+	} cases[] = {
+	    {"CIRCULARSTRING(0 0,1 1,2 0)", 0, arc_error},
+	    {"CIRCULARSTRING(0 0,1 1,2 0)", LW_LINEARIZE_FLAG_SYMMETRIC, arc_error},
+	    {"CIRCULARSTRING(0 0,1 1,2 0)", LW_LINEARIZE_FLAG_SYMMETRIC | LW_LINEARIZE_FLAG_RETAIN_ANGLE, arc_error},
+	    {"CIRCULARSTRING(0 0,1 1,0 0)", 0, circle_error}};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *in = lwgeom_from_text(cases[i].wkt);
+		LWGEOM *out;
+
+		cu_error_msg_reset();
+		out = lwcurve_linearize(in, 1e-10, LW_LINEARIZE_TOLERANCE_TYPE_MAX_ANGLE, cases[i].flags);
+		CU_ASSERT(!out);
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, cases[i].error);
+		lwgeom_free(out);
+		lwgeom_free(in);
+	}
+
+	/* A valid first CurvePoly ring must be released when the next arc fails. */
+	{
+		LWGEOM *in = lwgeom_from_text("CURVEPOLYGON(LINESTRING(0 0,0 1,1 1,0 0),CIRCULARSTRING(0 0,1 1,2 0))");
+		LWGEOM *out;
+
+		cu_error_msg_reset();
+		out = lwcurve_linearize(in, 1e-10, LW_LINEARIZE_TOLERANCE_TYPE_MAX_ANGLE, 0);
+		CU_ASSERT_PTR_NULL(out);
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, arc_error);
+		lwgeom_free(out);
+		lwgeom_free(in);
+	}
+
+	/* A failed arc nested in a compound and collection must unwind to CUnit. */
+	LWGEOM *in =
+	    lwgeom_from_text("GEOMETRYCOLLECTION(COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,2 0),LINESTRING(2 0,3 0)))");
+	cu_error_msg_reset();
+	LWGEOM *out = lwcurve_linearize(in, 1e-10, LW_LINEARIZE_TOLERANCE_TYPE_MAX_ANGLE, 0);
+	CU_ASSERT_PTR_NULL(out);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, arc_error);
+	lwgeom_free(out);
+	lwgeom_free(in);
+}
+
+static void
 test_unstroke()
 {
 	LWGEOM *in, *out;
@@ -527,6 +580,19 @@ test_unstroke_empty_polygon_ring(void)
 	lwgeom_free((LWGEOM *)poly);
 }
 
+static void
+test_lwmsurface_linearize_polygon(void)
+{
+	LWGEOM *in = lwgeom_from_text("MULTISURFACE(POLYGON((0 0,0 1,1 1,1 0,0 0)))");
+	LWGEOM *out = lwcurve_linearize(in, 8, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+	char *str = lwgeom_to_wkt(out, WKT_ISO, 8, NULL);
+
+	ASSERT_STRING_EQUAL(str, "MULTIPOLYGON(((0 0,0 1,1 1,1 0,0 0)))");
+	lwfree(str);
+	lwgeom_free(out);
+	lwgeom_free(in);
+}
+
 /*
 ** Used by the test harness to register the tests in this file.
 */
@@ -536,6 +602,8 @@ lwstroke_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("lwstroke", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwcurve_linearize);
+	PG_ADD_TEST(suite, test_lwcurve_linearize_segment_count_overflow);
 	PG_ADD_TEST(suite, test_unstroke);
 	PG_ADD_TEST(suite, test_unstroke_empty_polygon_ring);
+	PG_ADD_TEST(suite, test_lwmsurface_linearize_polygon);
 }
