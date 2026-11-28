@@ -4,6 +4,8 @@ PostGIS 3.2.11
 * Bug Fixes *
 
 - GT-114, Test upgrade hooks with an ST_Union view on pre-12 PostgreSQL (Sandro Santilli)
+- GT-858, Reject mismatched row layouts in ST_AsMVT, ST_AsGeobuf, and ST_AsFlatGeobuf
+  (reported by Dawid Żak / Software Mansion; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 - [tiger_geocoder] Quote identifiers in generated maintenance SQL
   (Darafei Praliaskouski)
 - [tiger_geocoder] Set the install search path without executing configuration text
