@@ -662,13 +662,11 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
-  -- SET LOCAL, not SET: the topology schema goes in front of everything the
-  -- caller can name, and the restore below is not reached when this function
-  -- returns early or raises. Without LOCAL the caller is left resolving every
-  -- unqualified name in a schema owned by whoever created the topology.
-  EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ','
-                                     || search_path_backup;
+  -- This setting is transaction-local. Restore it explicitly before both
+  -- early returns and on normal completion; rollback also restores plain SET.
+  search_path_backup := pg_catalog.current_setting('search_path');
+  PERFORM pg_catalog.set_config(
+    'search_path', quote_ident(toponame) || ',' || search_path_backup, true);
 
   IF bbox IS NOT NULL THEN
     RAISE NOTICE 'Limiting topology checking to bbox %', ST_AsEWKT(ST_Envelope(bbox));
@@ -889,7 +887,9 @@ BEGIN
   IF has_invalid_edge_linking THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
-    EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
+    -- Restore the caller's setting before this early return. Transaction or
+    -- savepoint rollback also restores plain SET.
+    PERFORM pg_catalog.set_config('search_path', search_path_backup, true);
     RETURN; -- does not make sense to continue
   END IF;
 
@@ -903,7 +903,9 @@ BEGIN
   IF has_invalid_rings THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
-    EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
+    -- Restore the caller's setting before this early return. Transaction or
+    -- savepoint rollback also restores plain SET.
+    PERFORM pg_catalog.set_config('search_path', search_path_backup, true);
     RETURN; -- does not make sense to continue
   END IF;
 
@@ -1129,11 +1131,11 @@ BEGIN
   DROP TABLE pg_temp.hole_check;
   DROP TABLE pg_temp.face_check;
 
-  EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
+  PERFORM pg_catalog.set_config('search_path', search_path_backup, true);
 
   RETURN;
 END
 $$
-LANGUAGE 'plpgsql' VOLATILE; -- NOTE: we need VOLATILE to use SHOW
+LANGUAGE 'plpgsql' VOLATILE; -- NOTE: we change the search_path
 --} ValidateTopology(toponame, bbox)
 
