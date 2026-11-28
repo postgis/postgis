@@ -113,6 +113,31 @@
  'POINT(-118.614 38.281 5)' :: geometry
 );</programlisting>
 <screen role="visual-primary text-primary">MULTIPOINT(-118.6 38.329 6,-118.58 38.38 5)</screen>
+
+        <para>Dissolve cutters that belong to the same parcel before subtracting
+        them. A <literal>LEFT JOIN</literal> keeps parcels with no cutter.
+        When a parcel has no match, the cutter geometry is null and
+        <function>COALESCE</function> returns the original parcel.</para>
+<programlisting language="sql">WITH parcels(id, geom) AS (
+    VALUES (1, ST_MakeEnvelope(0, 0, 4, 4)),
+           (2, ST_MakeEnvelope(5, 5, 7, 7))
+), cutters(parcel_id, geom) AS (
+    VALUES (1, ST_MakeEnvelope(0, 0, 2, 2)),
+           (1, ST_MakeEnvelope(1, 1, 3, 3))
+), merged AS (
+    SELECT parcel_id, ST_Union(geom) AS geom
+    FROM cutters
+    GROUP BY parcel_id
+)
+SELECT p.id, ST_Area(COALESCE(ST_Difference(p.geom, m.geom), p.geom)) AS remaining
+FROM parcels AS p
+LEFT JOIN merged AS m ON m.parcel_id = p.id
+ORDER BY p.id;</programlisting>
+<screen> id | remaining
+----+-----------
+  1 |         9
+  2 |         4
+(2 rows)</screen>
       </refsection>
 
       <refsection>
@@ -248,6 +273,24 @@ SELECT input_linestring AS input_linestring,
        CG_3DIntersection(input_linestring, input_polygon) AS intersection_3d
 FROM data;</programlisting>
 <screen role="visual-primary text-primary visual-overlay docbook-qa-ignore-wide-lines">LINESTRING Z (2 2 6,1.5 1.5 7,1 1 8,0.5 0.5 8,0 0 10) | POLYGON Z ((0 0 8,0 1 8,1 1 8,1 0 8,0 0 8)) | LINESTRING Z (1 1 8,0.5 0.5 8,0 0 10) | LINESTRING Z (1 1 8,0.5 0.5 8)</screen>
+
+        <para>Intersecting polygons can share an edge without sharing an area.
+        If the result must be polygonal, use
+        <xref linkend="ST_CollectionExtract"/> with type 3. The result
+        is empty when the intersection only contains lines or points.</para>
+<programlisting language="sql">WITH overlap AS (
+    SELECT ST_Intersection(
+        ST_MakeEnvelope(0, 0, 2, 2),
+        ST_MakeEnvelope(2, 0, 4, 2)
+    ) AS geom
+)
+SELECT ST_GeometryType(geom) AS shared_type,
+       ST_IsEmpty(ST_CollectionExtract(geom, 3)) AS no_polygon
+FROM overlap;</programlisting>
+<screen>  shared_type  | no_polygon
+---------------+------------
+ ST_LineString | t
+(1 row)</screen>
       </refsection>
         <refsection>
             <title>See Also</title>
@@ -415,8 +458,8 @@ SELECT ST_Node('MULTILINESTRING ((2 5,2 1,7 1),(6 1,4 1,2 3,2 5))'::geometry) As
             <title>Description</title>
             <para>
             The function supports splitting a LineString by a (Multi)Point, (Multi)LineString or (Multi)Polygon boundary,
-            or a (Multi)Polygon by a LineString.
-            When a (Multi)Polygon is used as as the blade, its linear components
+            or a (Multi)Polygon by a (Multi)LineString.
+            When a (Multi)Polygon is used as the blade, its linear components
             (the boundary) are used for splitting the input.
             The result geometry is always a collection.
             </para>
@@ -473,6 +516,16 @@ SELECT ST_Split(ST_Snap(line, point, 1), point) AS snapped_split,
 <screen>-[ RECORD 1 ]---------
 snapped_split         | GEOMETRYCOLLECTION(LINESTRING(0 0,51 50), LINESTRING(51 50,100 100))
 not_snapped_not_split | GEOMETRYCOLLECTION(LINESTRING(0 0,100 100))</screen>
+
+            <para>Split a polygon with two line blades and use
+            <xref linkend="ST_Dump"/> to read the resulting pieces.</para>
+<programlisting language="sql">WITH input AS (
+  SELECT ST_MakeEnvelope(0, 0, 6, 2) AS area,
+         'MULTILINESTRING((2 -1,2 3),(4 -1,4 3))'::geometry AS blade
+)
+SELECT array_agg(ST_Area(piece.geom) ORDER BY piece.path) AS areas
+FROM input CROSS JOIN LATERAL ST_Dump(ST_Split(area, blade)) AS piece;</programlisting>
+<screen>{4,4,4}</screen>
         </refsection>
         <refsection>
         <title>See Also</title>
@@ -614,6 +667,19 @@ CREATE TABLE subdivided_geoms AS
     FROM original_geoms;
 </programlisting>
 
+        <para>Index subdivided pieces for intersection searches. Several pieces
+        can intersect the same point. Use <literal>DISTINCT</literal> to return
+        each matching region ID once.</para>
+<programlisting language="sql" role="example-test">CREATE TEMP TABLE region_parts AS
+SELECT r.id, s.geom
+FROM (VALUES (1, ST_Buffer(ST_Point(0, 0), 4))) AS r(id, geom)
+CROSS JOIN LATERAL ST_Subdivide(r.geom, 8) AS s(geom);
+CREATE INDEX region_parts_geom_idx ON region_parts USING gist (geom);
+
+SELECT DISTINCT id
+FROM region_parts
+WHERE ST_Intersects(geom, ST_Point(0, 0));</programlisting>
+<screen>1</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
@@ -682,6 +748,23 @@ CREATE TABLE subdivided_geoms AS
 <programlisting language="sql">SELECT ST_SymDifference('LINESTRING(1 2 1,1 4 2)',
     'LINESTRING(1 1 3,1 3 4)');</programlisting>
 <screen role="visual-primary text-primary">MULTILINESTRING((1 3 4,1 4 2),(1 1 3,1 2 1))</screen>
+
+<para>To measure the area covered by exactly one of two sets of polygons, first
+    dissolve each set with the aggregate form of <xref linkend="ST_Union"/>.
+    Then compute the symmetric difference once between the two dissolved coverages.</para>
+<programlisting language="sql">WITH old_areas(geom) AS (
+  VALUES (ST_MakeEnvelope(0, 0, 2, 2)),
+         (ST_MakeEnvelope(2, 0, 4, 2))
+),
+new_areas(geom) AS (
+  VALUES (ST_MakeEnvelope(1, 0, 3, 2)),
+         (ST_MakeEnvelope(3, 0, 5, 2))
+)
+SELECT ST_Area(ST_SymDifference(old_cover.geom, new_cover.geom))
+       AS changed_area
+FROM (SELECT ST_Union(geom) AS geom FROM old_areas) AS old_cover
+CROSS JOIN (SELECT ST_Union(geom) AS geom FROM new_areas) AS new_cover;</programlisting>
+<screen>4</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
@@ -913,6 +996,26 @@ FROM (
     'LINESTRING(4 5,5 6)'::geometry
 ]) As wktunion;</programlisting>
 <screen role="visual-primary text-primary">MULTILINESTRING((1 2,3 4),(4 5,5 6))</screen>
+
+        <para>Dissolve polygons by zone and return each remaining polygon as a
+        separate row. Use <xref linkend="ST_Dump"/> on the grouped union.</para>
+<programlisting language="sql">WITH parcels(zone, geom) AS (VALUES
+  ('A', ST_MakeEnvelope(0, 0, 2, 2)),
+  ('A', ST_MakeEnvelope(1, 0, 3, 2)),
+  ('A', ST_MakeEnvelope(4, 0, 5, 2))
+), dissolved AS (
+  SELECT zone, ST_Union(geom) AS geom
+  FROM parcels
+  GROUP BY zone
+)
+SELECT zone, ST_Area(part.geom) AS area
+FROM dissolved CROSS JOIN LATERAL ST_Dump(dissolved.geom) AS part
+ORDER BY zone, area;</programlisting>
+<screen> zone | area
+------+------
+ A    |    2
+ A    |    6
+(2 rows)</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
