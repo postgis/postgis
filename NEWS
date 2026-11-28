@@ -196,6 +196,8 @@ PostGIS 3.7.1dev
  - GT-1006, [geometry] Ignore uncoded MARC21 subfields in ST_GeomFromMARC21
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - GT-1037, [input] Bound ST_GeomFromMARC21 coordinate separator reads
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
