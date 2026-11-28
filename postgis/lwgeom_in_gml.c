@@ -49,6 +49,7 @@
 #include "postgres.h"
 #include "executor/spi.h"
 #include "utils/builtins.h"
+#include "miscadmin.h"
 
 #include <libxml/tree.h>
 #include <libxml/parser.h>
@@ -931,6 +932,9 @@ static POINTARRAY* parse_gml_data(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	xmlNodePtr xa, xb;
 	gmlSrs srs;
 	bool found;
+
+	/* XLink cycles can recurse through pointProperty without parse_gml(). */
+	check_stack_depth();
 
 	pa = NULL;
 
