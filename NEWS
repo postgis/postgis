@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-875, [raster] Reject non-raster columns in value count queries
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
  - GT-866, [raster] Reject file-naming options in postgis.gdal_vsi_options
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
