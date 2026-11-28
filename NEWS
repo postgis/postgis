@@ -253,6 +253,9 @@ PostGIS 3.7.1dev
  - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
    ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
    (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
+ - GT-1057, Interrupt Wagyu/raster/median loops; prevent geohash and buffer
+   overflow (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
