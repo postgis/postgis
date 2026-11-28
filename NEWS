@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-942, Copy cstring attribute values before assembling ST_AsMVT features
+          (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander
+          Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - #4502, GT-892, GH-1045, Make ST_SameAlignment symmetric
           (Darafei Praliaskouski)
 
