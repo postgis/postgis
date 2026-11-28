@@ -93,7 +93,8 @@ static void interrupt_liblwgeom_callback()
  * guarded the same way as the header above.
  */
 #ifdef HAVE_LIBPROTOBUF
-static void interrupt_wagyu_callback(void)
+static void
+interrupt_wagyu_callback(void)
 {
 #ifdef WIN32
 	if (UNBLOCKED_SIGNAL_QUEUE())
