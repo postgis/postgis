@@ -85,6 +85,8 @@ PostGIS 3.7.1dev
    (Darafei Praliaskouski)
  - #1764, GT-893, GH-1059, Keep raster2pgsql overviews aligned, including skew
    (Darafei Praliaskouski)
+ - #5284, GT-417, [topology] Import manually renamed TopoGeometry columns
+   (Darafei Praliaskouski)
 
 * Enhancements *
 
