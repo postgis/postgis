@@ -53,6 +53,9 @@ PostGIS 3.7.1dev
  - GT-873, Reject excessively nested collections before recursive geometry output
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #4502, GT-892, GH-1045, Make ST_SameAlignment symmetric (Darafei Praliaskouski)
+ - GT-877, Reject malformed and infinite FlatGeobuf datetimes
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
+    Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
