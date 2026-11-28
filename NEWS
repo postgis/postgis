@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-877, Reject malformed and infinite FlatGeobuf datetimes
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
  - GT-947, Recompute bounding boxes from TWKB coordinates (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
 
