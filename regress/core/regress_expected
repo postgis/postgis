@@ -271,3 +271,4 @@ NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
 315|0
 316|t|LINESTRING(40 8.660254037844387,35 8.660254037844387)
 leakproof_compare_support|14
+leakproof_geometry_overlaps|t

@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #3676, GT-1027, Enable GiST for geometry_overlaps across security barriers
+   (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #5423, GT-1050, Fix out-of-tree EPUB generation
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #6160, GT-1021, Add FlatGeobuf schemas and identify the vector tile schema

@@ -445,6 +445,10 @@ WHERE oid IN (
 )
 AND proleakproof;
 
+SELECT 'leakproof_geometry_overlaps', proleakproof
+FROM pg_proc
+WHERE oid = 'geometry_overlaps(geometry,geometry)'::regprocedure;
+
 SELECT 'UNEXPECTED', postgis_full_version()
 	WHERE postgis_full_version() LIKE '%UNPACKAGED%'
 	   OR postgis_full_version() LIKE '%need upgrade%';
