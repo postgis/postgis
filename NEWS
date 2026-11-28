@@ -226,6 +226,8 @@ PostGIS 3.7.1dev
    Piraeus, Constantinos Patsakis / Athena Research Center and University of
    Piraeus, George C. Stergiopoulos / AUEB (Athens University of Economics
    and Business); fixed by Darafei Praliaskouski)
+ - #3701, GT-1029, [loader] Quote identifiers in pgsql2shp queries
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
