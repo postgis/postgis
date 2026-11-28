@@ -44,12 +44,11 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
-  -- SET LOCAL, not SET: on error the restore below is not reached, and without
-  -- LOCAL the caller keeps resolving unqualified names in a schema owned by
-  -- whoever created the topology.
-  EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ','
-                                     || search_path_backup;
+  -- This setting is transaction-local. Restore it explicitly on normal
+  -- completion; transaction or savepoint rollback also restores plain SET.
+  search_path_backup := pg_catalog.current_setting('search_path');
+  PERFORM pg_catalog.set_config(
+    'search_path', quote_ident(toponame) || ',' || search_path_backup, true);
 
   FOR layerrec IN SELECT * FROM topology.layer
   LOOP --{
@@ -131,7 +130,7 @@ BEGIN
     END IF; --} Layer is hierarchical
   END LOOP; --}
 
-  EXECUTE 'SET LOCAL search_path TO ' || search_path_backup;
+  PERFORM pg_catalog.set_config('search_path', search_path_backup, true);
 END;
 $BODY$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
