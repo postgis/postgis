@@ -245,6 +245,9 @@ PostGIS 3.7.1dev
    Alekseev / Tiger Data, Darafei Praliaskouski)
  - #6135, GT-1035, Fix ST_GeneratePoints counts for multipolygons
    (reported by Henni; fixed by Darafei Praliaskouski)
+ - GT-1022, [geography] Skip empty members when computing ST_Centroid
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
