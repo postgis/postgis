@@ -272,3 +272,13 @@ review1176_endpoint|iso|tol 0|nodes 6|edges 6|crossing_degree 0|end_degree 3|iso
 review1176_endpoint|iso|tol 1e-6|nodes 6|edges 4|crossing_degree 4|end_degree 1|iso_kept 1|line_kept t|invalid 0
 review1176_selfx|nodes 4|edges 4|self_node 0|crossing_node 0|invalid 0
 review1176_foreign|error SQL/MM Spatial exception - geometry crosses edge 1
+#2038.closed.setup|t
+#2038.closed.seed|1
+#2038.closed.insert|2
+#2038.closed.invalid|0
+Topology 't2038_closed' dropped
+#2038.open.setup|t
+#2038.open.seed|1
+#2038.open.insert|2
+#2038.open.invalid|0
+Topology 't2038_open' dropped
