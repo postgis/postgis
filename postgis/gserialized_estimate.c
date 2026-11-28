@@ -999,13 +999,13 @@ pg_get_nd_stats(const Oid table_oid, AttrNumber att_num, int mode, bool only_par
  * table ignoring any statistic collected from the children.
  */
 /**
-* A pg_statistic row, and equally the bounding box on the root page of a GiST
-* index, summarises every row of the table, the rows the caller is not allowed
-* to see included. The functions that take a table and column name are callable
-* by anybody, so before handing any of that back require what the pg_stats view
-* requires: SELECT on the table or on the column, and no row level security
-* standing between this role and the rows the summary was built from.
-*/
+ * A pg_statistic row, and equally the bounding box on the root page of a GiST
+ * index, summarises every row of the table, the rows the caller is not allowed
+ * to see included. The functions that take a table and column name are callable
+ * by anybody, so before handing any of that back require what the pg_stats view
+ * requires: SELECT on the table or on the column, and no row level security
+ * standing between this role and the rows the summary was built from.
+ */
 static void
 pg_check_stats_access(Oid table_oid, AttrNumber att_num)
 {
@@ -1301,14 +1301,10 @@ double
 gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode, Oid opfuncoid)
 {
 	float8 selectivity;
-	Oid relid1, relid2;
 	ND_STATS *stats1, *stats2;
 	Node *arg1 = (Node *)linitial(args);
 	Node *arg2 = (Node *)lsecond(args);
-	Var *var1 = (Var *)arg1;
-	Var *var2 = (Var *)arg2;
 	VariableStatData vardata1, vardata2;
-	bool stats_allowed;
 
 	POSTGIS_DEBUGF(2, "%s: entered function", __func__);
 
@@ -1327,39 +1323,32 @@ gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, i
 	 */
 	examine_variable(root, arg1, 0, &vardata1);
 	examine_variable(root, arg2, 0, &vardata2);
-	stats_allowed =
-	    statistic_proc_security_check(&vardata1, opfuncoid) && statistic_proc_security_check(&vardata2, opfuncoid);
-	ReleaseVariableStats(vardata1);
-	ReleaseVariableStats(vardata2);
-	if (!stats_allowed)
+	if (!vardata1.statsTuple || !vardata2.statsTuple || !statistic_proc_security_check(&vardata1, opfuncoid) ||
+	    !statistic_proc_security_check(&vardata2, opfuncoid))
 	{
-		POSTGIS_DEBUGF(2, "%s: not allowed to read the statistics of these relations", __func__);
+		ReleaseVariableStats(vardata1);
+		ReleaseVariableStats(vardata2);
 		return DEFAULT_ND_JOINSEL;
 	}
 
-	/* What are the Oids of our tables/relations? */
-	relid1 = rt_fetch(var1->varno, root->parse->rtable)->relid;
-	relid2 = rt_fetch(var2->varno, root->parse->rtable)->relid;
-
-	/* Pull the stats from the stats system. */
-	stats1 = pg_get_nd_stats(relid1, var1->varattno, mode, false);
-	stats2 = pg_get_nd_stats(relid2, var2->varattno, mode, false);
+	/* Parse the same statistics tuples whose access was checked above. */
+	stats1 = pg_nd_stats_from_tuple(vardata1.statsTuple, mode);
+	stats2 = pg_nd_stats_from_tuple(vardata2.statsTuple, mode);
+	ReleaseVariableStats(vardata1);
+	ReleaseVariableStats(vardata2);
 
 	/* If we can't get stats, we have to stop here! */
 	if (!stats1)
 	{
-		POSTGIS_DEBUGF(2,
-			       "%s: cannot find stats for \"%s\"",
-			       __func__,
-			       get_rel_name(relid2) ? get_rel_name(relid2) : "NULL");
+		if (stats2)
+			pfree(stats2);
+		POSTGIS_DEBUGF(2, "%s: cannot find stats", __func__);
 		return DEFAULT_ND_JOINSEL;
 	}
 	else if (!stats2)
 	{
-		POSTGIS_DEBUGF(2,
-			       "%s: cannot find stats for \"%s\"",
-			       __func__,
-			       get_rel_name(relid2) ? get_rel_name(relid2) : "NULL");
+		pfree(stats1);
+		POSTGIS_DEBUGF(2, "%s: cannot find stats", __func__);
 		return DEFAULT_ND_JOINSEL;
 	}
 
@@ -2469,11 +2458,15 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 		is_geography = true;
 
 	/* Read the extent from the head of the spatial index, if there is one */
+	att_num = get_attnum(tbl_oid, text_to_cstring(col));
+	if (!att_num)
+		elog(ERROR, "column does not exist");
+	/* Statistics and index bounds cover every row, including RLS-hidden rows. */
+	pg_check_stats_access(tbl_oid, att_num);
 	idx_oid = table_get_spatial_index(tbl_oid, col, &key_type, &att_num);
 	if (idx_oid)
 	{
 		/* TODO: how about only_parent ? */
-		pg_check_stats_access(tbl_oid, att_num);
 		gbox = spatial_index_read_extent(idx_oid, key_type, att_num);
 		POSTGIS_DEBUGF(2, "index for \"%s.%s\" exists, reading gbox from there", tbl, text_to_cstring(col));
 		if (!gbox)
@@ -2486,7 +2479,7 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 		/* Fall back to reading the stats, if no index is found */
 
 		/* Estimated extent only returns 2D bounds, so use mode 2 */
-		nd_stats = pg_get_nd_stats_by_name(tbl_oid, col, is_geography ? 3 : 2, only_parent);
+		nd_stats = pg_get_nd_stats(tbl_oid, att_num, is_geography ? 3 : 2, only_parent);
 
 		/* Error out on no stats */
 		if (!nd_stats)
@@ -2815,6 +2808,7 @@ _postgis_gserialized_index_extent(PG_FUNCTION_ARGS)
 	if (!idx_oid)
 		PG_RETURN_NULL();
 
+	pg_check_stats_access(tbl_oid, att_num);
 	gbox = spatial_index_read_extent(idx_oid, key_type, att_num);
 	if (!gbox)
 		PG_RETURN_NULL();
