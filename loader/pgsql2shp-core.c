@@ -2345,27 +2345,3 @@ ShpDumperDestroy(SHPDUMPERSTATE *state)
 	}
 }
 
-/*
- * quote_identifier()
- *		Properly double-quote a SQL identifier.
- *  Copied from PostgreSQL pg_upgrade/util.c
- */
-char *
-quote_identifier(const char *s)
-{
-	char *result = malloc(strlen(s) * 2 + 3);
-	char *r = result;
-
-	*r++ = '"';
-	while (*s)
-	{
-		if (*s == '"')
-			*r++ = *s;
-		*r++ = *s;
-		s++;
-	}
-	*r++ = '"';
-	*r++ = '\0';
-
-	return result;
-}

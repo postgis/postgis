@@ -425,6 +425,34 @@ PIP(Point P, Point *V, int n)
 	return (cn & 1); /* 0 if even (out), and 1 if odd (in) */
 }
 
+static void
+ShpLoaderFreeFieldMetadata(SHPLOADERSTATE *state)
+{
+	for (int i = 0; i < state->num_fields; i++)
+		free(state->field_names ? state->field_names[i] : NULL);
+	free(state->field_names);
+	free(state->types);
+	free(state->widths);
+	free(state->precisions);
+	free(state->pgfieldtypes);
+	free(state->col_names);
+	state->field_names = NULL;
+	state->types = NULL;
+	state->widths = NULL;
+	state->precisions = NULL;
+	state->pgfieldtypes = NULL;
+	state->col_names = NULL;
+	state->num_fields = 0;
+}
+
+static int
+ShpLoaderOpenShapeFieldAllocFailure(SHPLOADERSTATE *state)
+{
+	ShpLoaderFreeFieldMetadata(state);
+	snprintf(state->message, SHPLOADERMSGLEN, "unable to allocate memory for field information");
+	return SHPLOADERERR;
+}
+
 int
 FindPolygons(SHPObject *obj, Ring ***Out)
 {
@@ -1085,8 +1113,14 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 	state->types = (DBFFieldType *)malloc(state->num_fields * sizeof(int));
 	state->widths = malloc(state->num_fields * sizeof(int));
 	state->precisions = malloc(state->num_fields * sizeof(int));
-	state->pgfieldtypes = malloc(state->num_fields * sizeof(char *));
-	state->col_names = malloc((state->num_fields + 2) * sizeof(char) * MAXFIELDNAMELEN);
+	state->pgfieldtypes = calloc(state->num_fields, sizeof(char *));
+	state->col_names = calloc((size_t)state->num_fields * (2 * MAXFIELDNAMELEN + 3) +
+				      (state->config->readshape ? strlen(state->geo_col) : 0) + 1,
+				  sizeof(char));
+	int fields_allocated = !state->num_fields || (state->field_names && state->types && state->widths &&
+						      state->precisions && state->pgfieldtypes);
+	if (!state->col_names || !fields_allocated)
+		return ShpLoaderOpenShapeFieldAllocFailure(state);
 
 	strcpy(state->col_names, "");
 	/* Generate a string of comma separated column names of the form "col1, col2 ... colN" for the SQL
@@ -1270,15 +1304,19 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 		strcat(state->col_names, "\"");
 		strcat(state->col_names, name);
 
+		if (!state->pgfieldtypes[j])
+			return ShpLoaderOpenShapeFieldAllocFailure(state);
+
+		{
+			char *quoted = quote_identifier(name);
+			if (!quoted)
+				return ShpLoaderOpenShapeFieldAllocFailure(state);
+			strcat(state->col_names, quoted);
+			free(quoted);
+		}
+		/* Don't include last comma if its the last field and no geometry field will follow */
 		if (state->config->readshape == 1 || j < (state->num_fields - 1))
-		{
-			/* Don't include last comma if its the last field and no geometry field will follow */
-			strcat(state->col_names, "\",");
-		}
-		else
-		{
-			strcat(state->col_names, "\"");
-		}
+			strcat(state->col_names, ",");
 	}
 
 	/* Append the geometry column if required */
@@ -1379,7 +1417,15 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 		/* Generate the field types based upon the shapefile information */
 		for (j = 0; j < state->num_fields; j++)
 		{
-			stringbuffer_aprintf(sb, ",\n\"%s\" ", state->field_names[j]);
+			char *quoted = quote_identifier(state->field_names[j]);
+			if (!quoted)
+			{
+				stringbuffer_destroy(sb);
+				snprintf(state->message, SHPLOADERMSGLEN, "%s", _("Unable to allocate memory"));
+				return SHPLOADERERR;
+			}
+			stringbuffer_aprintf(sb, ",\n%s ", quoted);
+			free(quoted);
 
 			/* First output the raw field type string */
 			stringbuffer_aprintf(sb, "%s", state->pgfieldtypes[j]);
