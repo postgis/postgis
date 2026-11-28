@@ -134,6 +134,8 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-989, [raster] Preserve source nodata in ST_Clip with an empty nodata array
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-993, [raster] Reject out-of-range ST_MakeEmptyRaster dimensions
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
