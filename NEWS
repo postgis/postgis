@@ -67,6 +67,9 @@ PostGIS 3.7.1dev
     fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #2536, [topology] Mark editable catalog rows in unpackaged upgrade scripts
    (Darafei Praliaskouski)
+ - GT-943, Make legacy Estimated_Extent use caller privileges
+   (reported by Aleksander Alekseev / Tiger Data;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
