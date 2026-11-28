@@ -1304,11 +1304,9 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 			return ShpLoaderOpenShapeFieldAllocFailure(state);
 
 		{
-			char *quoted = quote_identifier(name);
-			if (!quoted)
-				return ShpLoaderOpenShapeFieldAllocFailure(state);
+			char quoted[2 * MAXFIELDNAMELEN + 3];
+			quote_identifier_buf(name, quoted);
 			strcat(state->col_names, quoted);
-			free(quoted);
 		}
 		/* Don't include last comma if its the last field and no geometry field will follow */
 		if (state->config->readshape == 1 || j < (state->num_fields - 1))
@@ -1413,15 +1411,9 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 		/* Generate the field types based upon the shapefile information */
 		for (j = 0; j < state->num_fields; j++)
 		{
-			char *quoted = quote_identifier(state->field_names[j]);
-			if (!quoted)
-			{
-				stringbuffer_destroy(sb);
-				snprintf(state->message, SHPLOADERMSGLEN, "%s", _("Unable to allocate memory"));
-				return SHPLOADERERR;
-			}
+			char quoted[2 * MAXFIELDNAMELEN + 3];
+			quote_identifier_buf(state->field_names[j], quoted);
 			stringbuffer_aprintf(sb, ",\n%s ", quoted);
-			free(quoted);
 
 			/* First output the raw field type string */
 			stringbuffer_aprintf(sb, "%s", state->pgfieldtypes[j]);
