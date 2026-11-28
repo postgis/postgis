@@ -55,6 +55,9 @@ configure PostGIS with the absolute trusted PROJ data directory using
 
 * Bug Fixes *
 
+ - #6139, GT-1049, Fix CurvePolygon winding in ST_IsPolygonCW, ST_IsPolygonCCW,
+   ST_ForcePolygonCW, ST_ForcePolygonCCW and ST_ForceRHR
+   (Darafei Praliaskouski)
  - #6130, #6128, GT-1004, [geography] Fix antipodal geography edges
    (Esteban Zimányi / Université libre de Bruxelles)
  - GT-1046, Enforce server-file privileges for PROJ transformations
