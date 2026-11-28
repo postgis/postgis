@@ -761,10 +761,11 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
 
       <para>Performed by the GEOS module</para>
       <note>
-        <para>This function call does not use indexes. A negated <xref linkend="ST_Intersects"/> predicate
-          can be used as a more performant alternative that uses indexes:
-          <code>ST_Disjoint(A,B) = NOT ST_Intersects(A,B)</code></para>
-
+        <para>Neither this function nor <code>NOT ST_Intersects(A, B)</code>
+          provides an index condition. To find rows with no intersection in
+          another table, put the positive <xref linkend="ST_Intersects"/> predicate
+          inside a <code>NOT EXISTS</code> subquery. See
+          <xref linkend="using-query-indexes"/> for an example.</para>
       </note>
       <note>
         <para>NOTE: this is the "allowable" version that returns a

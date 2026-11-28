@@ -411,7 +411,7 @@ ORDER BY id;</programlisting>
 	  <programlisting><![CDATA[
 SELECT geom
 FROM geom_table
-WHERE ST_Distance(geom, 'SRID=312;POINT(100000 200000)') < 100
+WHERE ST_Distance(geom, 'SRID=312;POINT(100000 200000)') <= 100
 ]]></programlisting>
 
     <para>This query selects all the geometries in <code>geom_table</code> which are
@@ -430,17 +430,99 @@ WHERE ST_DWithin(geom, 'SRID=312;POINT(100000 200000)', 100)</programlisting>
 
     <para>This query selects the same geometries, but it does it in a more
     efficient way.
-    This is enabled by <varname>ST_DWithin()</varname> using the
-    <varname>&amp;&amp;</varname> operator internally on an expanded bounding box
-    of the query geometry.
-    If there is a spatial index on <code>geom</code>, the query
-    planner will recognize that it can use the index to reduce the number of
-    rows scanned before calculating the distance.
+    For this 2D query, the planner can add a bounding-box condition using the
+    <varname>&amp;&amp;</varname> operator and an expanded box around the query geometry.
+    For example, it can apply this condition using a default 2D GiST index on
+    <code>geom</code>.
     The spatial index allows retrieving only records with geometries
     whose bounding boxes overlap the expanded extent
     and hence which <emphasis>might</emphasis> be within the required distance.
     The actual distance is then computed to confirm whether to include the record in the result set.
     </para>
+
+    <para><xref linkend="ST_DWithin"/> includes geometries exactly at the
+    requested distance. To keep a strict upper bound, use the index-aware
+    predicate to find candidates and apply the strict comparison with
+    <xref linkend="ST_Distance"/> as a separate condition.</para>
+
+<programlisting language="sql"><![CDATA[
+SELECT ST_DWithin(p, q, 100) AS at_most_100,
+       ST_Distance(p, q) < 100 AS below_100
+FROM (VALUES (ST_MakePoint(0, 0), ST_MakePoint(100, 0))) AS pair(p, q);
+]]></programlisting>
+<screen> at_most_100 | below_100
+-------------+-----------
+ t           | f
+(1 row)</screen>
+
+    <para>When the predicate casts or transforms the indexed column, build the
+    GiST index on the expression used in the query. A default 2D GiST index on
+    <code>geom</code> can support index-aware 2D
+    predicates on <code>geom</code> itself. A GiST index on
+    <code>geom::geography</code> can support geography predicates on that cast.
+    Here the geography overload of <xref linkend="ST_DWithin"/> uses meters.
+    Use <command>EXPLAIN</command> to check whether the planner chose the
+    expression index.</para>
+
+<programlisting language="sql">CREATE TEMP TABLE places AS
+SELECT n AS id, ST_SetSRID(ST_MakePoint(n / 1000.0, 0), 4326) AS geom
+FROM generate_series(1, 10000) AS n;
+CREATE INDEX places_geog_idx ON places USING gist ((geom::geography));
+ANALYZE places;
+
+SELECT id
+FROM places
+WHERE ST_DWithin(geom::geography, 'SRID=4326;POINT(1 0)'::geography, 150)
+ORDER BY id;</programlisting>
+<screen>999
+1000
+1001</screen>
+
+    <para>Similarly, a query that applies <xref linkend="ST_Transform"/> to
+    the table column can use a GiST index on that transformation. Use the
+    same target SRID in the index and in the query. This example reuses
+    <code>places</code> and demonstrates the index match in Web Mercator
+    coordinates. For ground-distance measurements, choose a suitable local
+    projection or use geography.</para>
+
+<programlisting language="sql" role="requires-external-state">CREATE INDEX places_mercator_idx ON places USING gist (ST_Transform(geom, 3857));
+ANALYZE places;
+
+SELECT id
+FROM places
+WHERE ST_DWithin(
+    ST_Transform(geom, 3857),
+    ST_Transform('SRID=4326;POINT(1 0)'::geometry, 3857),
+    150
+)
+ORDER BY id;</programlisting>
+<screen>999
+1000
+1001</screen>
+
+    <para>To find candidates that intersect no rows in another table,
+    use <code>NOT EXISTS</code> with <xref linkend="ST_Intersects"/> inside it.
+    PostgreSQL can use a spatial index on <code>targets.geom</code> to search
+    for a match. Here only candidate 2 has no match in <code>targets</code>.</para>
+    <programlisting language="sql">CREATE TEMP TABLE targets AS
+SELECT ST_MakePoint(n, n) AS geom
+FROM generate_series(1, 10000) AS n;
+CREATE INDEX targets_geom_idx ON targets USING gist (geom);
+ANALYZE targets;
+
+WITH candidates(id, geom) AS (
+  VALUES (1, 'POINT(1 1)'::geometry),
+         (2, 'POINT(20000 20000)'::geometry)
+)
+SELECT c.id
+FROM candidates AS c
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM targets AS t
+  WHERE ST_Intersects(t.geom, c.geom)
+)
+ORDER BY c.id;</programlisting>
+<screen>2</screen>
 
     <para>For more information and examples see the
         <link xlink:href="https://postgis.net/workshops/postgis-intro/indexing.html">PostGIS Workshop</link>.
