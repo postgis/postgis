@@ -32,3 +32,8 @@ SELECT 'poly boundary rhr side=left', ST_AsText(ST_Normalize(ST_Buffer(
 	10,'join=mitre side=left'
 )),5);
 
+-- Reject a quadrant count whose multiplication by four would overflow GEOS.
+SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=536870912');
+SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=-3');
+SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=0');
+
