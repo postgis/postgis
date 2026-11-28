@@ -3,6 +3,10 @@ PostGIS 3.6.5dev
 
 * Fixes *
 
+- #6130, #6128, GT-1004, [geography] Reject false intersections at
+  antipodal endpoints (Esteban Zimányi / Université libre de Bruxelles,
+  Darafei Praliaskouski)
+
 - GT-1400, [topology] Preserve user domain defaults when upgrading
   TopoGeometry on PostgreSQL 12 (Darafei Praliaskouski)
 
