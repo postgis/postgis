@@ -30,6 +30,7 @@ TESTS += \
 	$(topsrcdir)/regress/core/affine \
 	$(topsrcdir)/regress/core/bestsrid \
 	$(topsrcdir)/regress/core/binary \
+	$(topsrcdir)/regress/core/cache_bbox_type \
 	$(topsrcdir)/regress/core/boundary \
 	$(topsrcdir)/regress/core/box2d \
 	$(topsrcdir)/regress/core/chaikin \
