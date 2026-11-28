@@ -233,6 +233,8 @@ PostGIS 3.7.1dev
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #6157, GT-1025, [geometry] ST_Split returns non-simple lines unchanged
    for disjoint blades (Darafei Praliaskouski)
+ - #6164, ST_LineLocatePoint of a geography on the sphere initializes the
+          spheroid before making it a sphere (Esteban Zimanyi)
 
 * Enhancements *
 
