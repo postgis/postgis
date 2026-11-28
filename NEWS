@@ -28,6 +28,7 @@ PostGIS 3.7.1dev
           (reported by Sven Klemm, Tiger Data; fixed by Aleksander Alekseev, Darafei Praliaskouski)
  - Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D
    (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #2800, GT-595, GH-1021, [raster] Preserve ST_Rescale extent (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
