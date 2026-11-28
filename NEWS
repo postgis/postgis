@@ -178,6 +178,8 @@ PostGIS 3.7.1dev
  - GT-991, ST_AsFlatGeobuf preserves property positions and rejects
    unsupported types (reported by Sven Klemm / Tiger Data; fixed by
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #6152, GT-1019, Fix ST_ShortestLine and ST_Distance for segments and arcs
+   (reported by Dan Baston; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
