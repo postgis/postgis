@@ -1,3 +1,5 @@
+short_literal|POLYGON((0 54,-79 54,-79 54,0 54,0 54))
+short_coordinate_pair|POINT(0 0)
 ERROR:  invalid MARC21/XML document.
 ERROR:  invalid MARC21/XML document. Root element <record> expected but <collection> found.
 ERROR:  invalid MARC21/XML document. Root element <record> expected but <collection> found.
