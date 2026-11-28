@@ -172,6 +172,9 @@ PostGIS 3.7.1dev
  - GT-1003, [mvt] Skip empty line and ring point arrays during MVT encoding
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - #5864, GT-403, GH-918, [topology] Preserve face 0 in TopoGeo_AddLinestring
+   (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
+   Research; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
