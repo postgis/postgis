@@ -161,6 +161,9 @@ PostGIS 3.7.1dev
    (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)
  - #6016, GT-428, GH-946, [topology] Repair domain storage on upgrade
    (reported by Patrick Stählin / Aiven; fixed by Darafei Praliaskouski)
+ - GT-994, [raster] Resolve spatial reference lookups in install schema
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
