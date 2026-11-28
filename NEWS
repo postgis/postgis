@@ -274,6 +274,9 @@ PostGIS 3.2.11
    ring-orientation precision regressions (Darafei Praliaskouski)
  - Add missing upgrade targets from 2.5 (Regina Obe)
 
+ - GT-1112, Initialize ST_ClusterKMeans cluster assignments before iteration
+          (Darafei Praliaskouski)
+
 
 PostGIS 3.2.10
 2026/04/14
