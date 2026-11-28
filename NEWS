@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-947, Recompute bounding boxes from TWKB coordinates (Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
  - GT-942, Copy cstring attribute values before assembling ST_AsMVT features
           (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander
           Alekseev / Tiger Data, Darafei Praliaskouski)
