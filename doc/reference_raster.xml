@@ -2563,6 +2563,10 @@ raster coverage (<varname>tab</varname>, <varname>col</varname>).
                 </para>
 
                 <para>
+                    When <varname>postgis.enable_outdb_rasters</varname> is disabled, the function only accepts self-contained raster files. The setting <varname>postgis.gdal_enabled_drivers</varname> can also disallow a driver, including for a self-contained file.
+                </para>
+
+                <para>
                     If <varname>srid</varname> is NULL, the function will try to automatically assign the SRID from the GDAL raster. If <varname>srid</varname> is provided, the value provided will override any automatically assigned SRID.
                 </para>
 
