@@ -209,7 +209,48 @@ static void test_band_stats() {
 	cu_free_raster(raster);
 }
 
-static void test_band_value_count() {	rt_valuecount vcnts = NULL;
+static void
+test_histogram_bin_initialization_bounds(void)
+{
+	rt_bandstats stats = NULL;
+	rt_histogram histogram = NULL;
+	rt_raster raster = rt_raster_new(4, 1);
+	rt_band band = cu_add_band(raster, PT_8BUI, 0, 0);
+	double bin_width[] = {1, 2};
+	uint32_t count = 0;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	for (uint32_t x = 0; x < 4; x++) rt_band_set_pixel(band, x, 0, x + 1, NULL);
+	stats = rt_band_get_summary_stats(band, 1, 1, 1, NULL, NULL, NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
+	histogram = rt_band_get_histogram(stats, 3, bin_width, 2, 0, 1, 4, &count);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(histogram);
+	CU_ASSERT_EQUAL(count, 3);
+	rtdealloc(histogram);
+	rtdealloc(stats->values);
+	rtdealloc(stats);
+	cu_free_raster(raster);
+}
+
+static void
+test_band_stats_small_sample_wide_raster(void)
+{
+	rt_raster raster = rt_raster_new(10, 1);
+	rt_band band = cu_add_band(raster, PT_8BUI, 0, 0);
+	rt_bandstats stats;
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	for (uint32_t x = 0; x < 10; x++) rt_band_set_pixel(band, x, 0, x + 1, NULL);
+	stats = rt_band_get_summary_stats(band, 0, 0.1, 1, NULL, NULL, NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
+	CU_ASSERT_EQUAL(stats->count, 10);
+	CU_ASSERT_EQUAL(stats->values[9], 10);
+	rtdealloc(stats->values);
+	rtdealloc(stats);
+	cu_free_raster(raster);
+}
+
+static void test_band_value_count() {
+	rt_valuecount vcnts = NULL;
 
 	rt_raster raster;
 	rt_band band;
@@ -271,6 +312,7 @@ void band_stats_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("band_stats", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_stats);
+	PG_ADD_TEST(suite, test_histogram_bin_initialization_bounds);
 	PG_ADD_TEST(suite, test_band_stats_small_sample_wide_raster);
 	PG_ADD_TEST(suite, test_band_value_count);
 }
