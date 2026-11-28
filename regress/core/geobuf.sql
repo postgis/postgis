@@ -62,3 +62,22 @@ BEGIN
     RAISE EXCEPTION 'Geobuf accepted rows with different record layouts';
 END;
 $$;
+
+-- Empty polygon rings from hex WKB must not underflow the encoded point count.
+WITH geom AS (
+    SELECT '01030000000100000000000000'::geometry AS geom
+)
+SELECT 'empty_polygon_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;
+
+WITH geom AS (
+    SELECT '0103000000020000000500000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000000000000000000000000000000000000000000000000000'::geometry AS geom
+)
+SELECT 'empty_hole_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;
+
+WITH geom AS (
+    SELECT '01060000000100000001030000000100000000000000'::geometry AS geom
+)
+SELECT 'empty_multipolygon_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;
