@@ -153,14 +153,27 @@ asgeojson_bbox_buf(char *output, GBOX *bbox, int hasz, int precision)
 	if (precision > OUT_DEFAULT_DECIMAL_DIGITS)
 		precision = OUT_DEFAULT_DECIMAL_DIGITS;
 
-	if (!hasz)
-		ptr += sprintf(ptr, "\"bbox\":[%.*f,%.*f,%.*f,%.*f],",
-		               precision, bbox->xmin, precision, bbox->ymin,
-		               precision, bbox->xmax, precision, bbox->ymax);
-	else
-		ptr += sprintf(ptr, "\"bbox\":[%.*f,%.*f,%.*f,%.*f,%.*f,%.*f],",
-		               precision, bbox->xmin, precision, bbox->ymin, precision, bbox->zmin,
-		               precision, bbox->xmax, precision, bbox->ymax, precision, bbox->zmax);
+	ptr += sprintf(ptr, "\"bbox\":[");
+	ptr += lwprint_double(bbox->xmin, precision, ptr);
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->ymin, precision, ptr);
+	if (hasz)
+	{
+		*ptr++ = ',';
+		ptr += lwprint_double(bbox->zmin, precision, ptr);
+	}
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->xmax, precision, ptr);
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->ymax, precision, ptr);
+	if (hasz)
+	{
+		*ptr++ = ',';
+		ptr += lwprint_double(bbox->zmax, precision, ptr);
+	}
+	*ptr++ = ']';
+	*ptr++ = ',';
+	*ptr = '\0';
 
 	return (ptr-output);
 }
