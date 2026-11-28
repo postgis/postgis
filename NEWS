@@ -65,6 +65,8 @@ PostGIS 3.7.1dev
  - GT-944, Validate point counts in arc distance inputs
    (reported by Aleksander Alekseev / Tiger Data;
     fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #2536, [topology] Mark editable catalog rows in unpackaged upgrade scripts
+   (Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
