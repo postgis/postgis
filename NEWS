@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-880, [raster] Free coverage value counts with the PostgreSQL allocator
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - #6146, GT-807, Fix crash in ST_CombineBBox(box3d, geometry) with a NULL box
           (Alexander Lakhin)
  - #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
