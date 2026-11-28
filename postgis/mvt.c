@@ -272,7 +272,29 @@ get_tuple_desc(mvt_agg_context *ctx)
 	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
 	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
 	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
+	ctx->column_cache.tuptype = tupType;
+	ctx->column_cache.tuptypmod = tupTypmod;
 	return tupdesc;
+}
+
+/*
+ * The column layout is cached from the first row, but a record argument can
+ * change shape between rows (UNION ALL of differently shaped ROW()s).
+ * Deforming a later row with the first row's descriptor reinterprets its
+ * datums, so refuse the mismatch instead.
+ *
+ * Rows whose row types differ only in a column's typmod or collation are the
+ * same layout and are accepted: that is what a UNION ALL of a typed and an
+ * untyped geometry column looks like, and it is the ordinary shape of a tile
+ * query.
+ */
+static void check_tuple_desc(mvt_agg_context *ctx)
+{
+	if (!pg_rowtype_layout_matches(ctx->column_cache.tuptype,
+				       ctx->column_cache.tuptypmod,
+				       HeapTupleHeaderGetTypeId(ctx->row),
+				       HeapTupleHeaderGetTypMod(ctx->row)))
+		elog(ERROR, "mvt_agg_transfn: all rows must share the same column layout");
 }
 
 static uint32_t
@@ -1033,6 +1055,11 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 	/*	VectorTile__Tile__Feature **features = layer->features; */
 	POSTGIS_DEBUG(2, "mvt_agg_transfn called");
 
+	if (ctx->geom_index == UINT32_MAX)
+		parse_column_keys(ctx);
+	else
+		check_tuple_desc(ctx);
+
 	if (layer->n_features >= ctx->features_capacity)
 	{
 		size_t new_capacity = ctx->features_capacity * 2;
@@ -1040,9 +1067,6 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 		ctx->features_capacity = new_capacity;
 		POSTGIS_DEBUGF(3, "mvt_agg_transfn new_capacity: %zd", new_capacity);
 	}
-
-	if (ctx->geom_index == UINT32_MAX)
-		parse_column_keys(ctx);
 
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
 	POSTGIS_DEBUGF(3, "mvt_agg_transfn ctx->geom_index: %d", ctx->geom_index);
