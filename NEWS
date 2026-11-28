@@ -12,6 +12,9 @@ PostGIS 3.2.11
  - GT-859, Validate fixed fid and geometry column types in ST_FromFlatGeobuf
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
+ - GT-935, Normalize large coordinates in ST_AsLatLonText
+   (reported by Nitish Ramaraj / Artemis Security; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - GT-929, GT-870, Preserve signed-area residuals on 32-bit builds (Darafei Praliaskouski)
 
  - GT-988, [topology] Quote TopoGeometry constraint identifiers
