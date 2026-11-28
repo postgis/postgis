@@ -38,6 +38,8 @@ PostGIS 3.2.11
           (Andrew Kroh / ClickHouse)
  - #2800, GT-595, GH-1021, [raster] Preserve ST_Rescale extent
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - GT-595, [raster] Honor ST_CreateOverview resampling algorithm
+          (Darafei Praliaskouski)
 
  - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)
  - #5493, Preserve retired functions used by views during core and raster upgrades (Sandro Santilli)
