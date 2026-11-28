@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2008 Paul Ramsey
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -572,7 +573,7 @@ geohash_point(double longitude, double latitude, int precision)
 	 * empty string. */
 	if (precision < 0 || precision > INT_MAX - LWVARHDRSZ)
 	{
-		lwerror("Geohash precision must be between 0 and %d, got %d", INT_MAX - LWVARHDRSZ, precision);
+		lwerror("Geohash precision is too large: %d (maximum %d)", precision, INT_MAX - LWVARHDRSZ);
 		return NULL;
 	}
 
@@ -881,6 +882,11 @@ lwgeom_geohash(const LWGEOM *lwgeom, int precision)
 	if (precision <= 0)
 	{
 		precision = lwgeom_geohash_precision(gbox, &gbox_bounds);
+	}
+	else if (precision > 20)
+	{
+		/* Twenty characters hold the documented full double-precision point. */
+		precision = 20;
 	}
 
 	/*
