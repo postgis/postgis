@@ -130,6 +130,8 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #5797, GT-405, GH-969, [topology] Preserve TopoGeo_addPoint edge endpoints
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - GT-984, [loader] Bound duplicate mapped field names in shp2pgsql
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
