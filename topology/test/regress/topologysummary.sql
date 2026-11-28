@@ -28,14 +28,28 @@ SELECT E'--registered_layer_missing_topogeom_in_proper_layer--\n' || TopologySum
 UPDATE test.t SET c.layer_id = 1, c.topology_id = topology_id(c)+1 WHERE layer_id(c) = 2;
 SELECT E'--registered_layer_missing_topogeom_in_proper_topo--\n' || TopologySummary('test');
 UPDATE test.t SET c.topology_id = topology_id(c)-1 WHERE layer_id(c) = 1;
+
+CREATE FUNCTION public.id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected id overload'; END $$;
+CREATE FUNCTION public.layer_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected layer_id overload'; END $$;
+CREATE FUNCTION public.topology_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected topology_id overload'; END $$;
+CREATE FUNCTION public.type(topology.TopoGeometry) RETURNS integer
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected type overload'; END $$;
+
 SELECT E'--registered_layer--\n' || TopologySummary('test');
--- TODO: test hierarchical
-DROP TABLE test.t;
-DROP TABLE test.node;
-DROP TABLE test.edge;
-DROP TABLE test.face;
-DROP TABLE test.relation;
-DROP SCHEMA test;
+SELECT ST_Srid(ROW(1, 1, 1, 1)::topology.TopoGeometry);
+SELECT GeometryType(ROW(1, 1, 1, 1)::topology.TopoGeometry);
+
+DROP FUNCTION public.id(topology.TopoGeometry);
+DROP FUNCTION public.layer_id(topology.TopoGeometry);
+DROP FUNCTION public.topology_id(topology.TopoGeometry);
+DROP FUNCTION public.type(topology.TopoGeometry);
+
+INSERT INTO test.face(face_id) VALUES (-1);
+SELECT E'--pivot face--\n' || TopologySummary('test');
+DROP SCHEMA test CASCADE;
 SELECT E'--registered+missing--\n' || TopologySummary('test');
 DELETE FROM topology.layer WHERE topology_id = 1;
 DELETE FROM topology.topology WHERE id = 1;
