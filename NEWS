@@ -77,6 +77,9 @@ PostGIS 3.7.1dev
    closedness, curve unstroking and compound curve first points
    (reported by Sven Klemm / Tiger Data;
     fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-857, [raster] Validate map-algebra callback signatures and privileges
+   (reported by Sven Klemm / Tiger Data;
+   fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
