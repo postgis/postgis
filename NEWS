@@ -150,6 +150,8 @@ PostGIS 3.7.1dev
    Tiger Data, Darafei Praliaskouski)
  - #5886, GT-429, GH-971, [topology] Snap line vertices to nearby edges
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #6063, GT-1002, [upgrade] Keep app tables layer or topology in PostGIS schema
+   (reported by Robert Aussem; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
