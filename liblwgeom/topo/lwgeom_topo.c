@@ -4323,9 +4323,8 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 	}
 	nedge_left = nedge_right = 0;
 	/*
-	 * Every incident edge can contribute one entry to either set, and the
-	 * number of them is whatever edge_data holds, so size for that rather
-	 * than assume the two a well formed topology would produce.
+	 * Every incident edge can contribute one entry to either set. Size for
+	 * the number returned by the backend instead of assuming a valid topology.
 	 */
 	upd_edge_left = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
 	upd_edge_right = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
@@ -4369,40 +4368,31 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 		}
 	}
 
+	int update_result = 0;
 	if (nedge_left)
 	{
 		LWDEBUGF(1, "updating %d 'next_left' edges", nedge_left);
 		/* update edges in upd_edge_left set next_left */
-		int result = lwt_be_updateEdgesById(topo, &(upd_edge_left[0]), nedge_left, LWT_COL_EDGE_NEXT_LEFT);
-		if (result == -1)
-		{
-			_lwt_release_edges(edge, 1);
-			lwfree(upd_edge);
-			lwfree(upd_edge_left);
-			lwfree(upd_edge_right);
-			PGTOPO_BE_ERROR();
-			return -1;
-		}
+		update_result = lwt_be_updateEdgesById(topo, &(upd_edge_left[0]), nedge_left, LWT_COL_EDGE_NEXT_LEFT);
 	}
-	if (nedge_right)
+	if (update_result != -1 && nedge_right)
 	{
 		LWDEBUGF(1, "updating %d 'next_right' edges", nedge_right);
 		/* update edges in upd_edge_right set next_right */
-		int result = lwt_be_updateEdgesById(topo, &(upd_edge_right[0]), nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
-		if (result == -1)
-		{
-			_lwt_release_edges(edge, 1);
-			lwfree(upd_edge);
-			lwfree(upd_edge_left);
-			lwfree(upd_edge_right);
-			PGTOPO_BE_ERROR();
-			return -1;
-		}
+		update_result =
+		    lwt_be_updateEdgesById(topo, &(upd_edge_right[0]), nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
 	}
 	lwfree(upd_edge_left);
 	lwfree(upd_edge_right);
-	LWDEBUGF(1, "releasing %llu updateable edges in %p", nedges, upd_edge);	lwfree(upd_edge);
-
+	if (update_result == -1)
+	{
+		_lwt_release_edges(edge, 1);
+		lwfree(upd_edge);
+		PGTOPO_BE_ERROR();
+		return -1;
+	}
+	LWDEBUGF(1, "releasing %llu updateable edges in %p", nedges, upd_edge);
+	lwfree(upd_edge);
 	/* Id of face that will take up all the space previously
 	 * taken by left and right faces of the edge */
 	LWT_ELEMID floodface;
