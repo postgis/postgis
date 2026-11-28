@@ -26,6 +26,8 @@ PostGIS 3.7.1dev
           (reported by Dawid Żak, Software Mansion; fixed by Darafei Praliaskouski)
  - GT-884, [raster] Check reclassification bounds before combining range delimiters
           (reported by Sven Klemm, Tiger Data; fixed by Aleksander Alekseev, Darafei Praliaskouski)
+ - Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D
+   (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
