@@ -12,12 +12,15 @@
 #include "cu_shp2pgsql.h"
 #include "cu_tester.h"
 #include "../shp2pgsql-core.h"
+#include "../shapefil.h"
 #include <string.h>
 
 /* Test functions */
 void test_ShpLoaderCreate(void);
 void test_ShpLoaderDestroy(void);
 static void test_ShpLoaderSimpleLineParts(void);
+static void test_FindPolygonsOnePointInnerRing(void);
+extern int GeneratePolygonGeometry(SHPLOADERSTATE *, SHPObject *, char **);
 
 SHPLOADERCONFIG *loader_config;
 SHPLOADERSTATE *loader_state;
@@ -38,6 +41,7 @@ register_shp2pgsql_suite(void)
 
 	if ((NULL == CU_add_test(pSuite, "test_ShpLoaderCreate()", test_ShpLoaderCreate)) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderSimpleLineParts()", test_ShpLoaderSimpleLineParts) ||
+	    !CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderDestroy()", test_ShpLoaderDestroy)))
 	{
 		CU_cleanup_registry();
@@ -119,4 +123,21 @@ test_ShpLoaderSimpleLineParts(void)
 			CU_ASSERT_PTR_NULL(geometry);
 		free(geometry);
 	}
+}
+
+
+static void
+test_FindPolygonsOnePointInnerRing(void)
+{
+	SHPLOADERCONFIG config = {0};
+	SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+	int starts[] = {0, 4};
+	double x[] = {0, 10, 10, 0, 2};
+	double y[] = {0, 0, 10, 10, 2};
+	SHPObject object = {.nSHPType = SHPT_POLYGON, .nParts = 2, .panPartStart = starts,
+			    .nVertices = 5, .padfX = x, .padfY = y};
+	char *geometry = NULL;
+
+	CU_ASSERT_EQUAL(GeneratePolygonGeometry(&state, &object, &geometry), SHPLOADEROK);
+	free(geometry);
 }
