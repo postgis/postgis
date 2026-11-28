@@ -123,6 +123,7 @@ liblwgeom/liblwgeom.h
 liblwgeom/Makefile
 libtool
 loader/cunit/cu_tester
+loader/cunit/cu_shp2pgsql_gui_test
 loader/cunit/Makefile
 loader/Makefile
 loader/pgsql2shp

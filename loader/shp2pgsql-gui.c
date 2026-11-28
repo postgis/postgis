@@ -4,6 +4,7 @@
  * http://postgis.net
  * Copyright 2008 OpenGeo.org
  * Copyright 2010 LISAsoft
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -976,21 +977,21 @@ create_new_file_config(const char *filename)
 	return loader_file_config;
 }
 
+static gchar *
+format_loader_srid(const SHPLOADERCONFIG *loader_file_config)
+{
+	if (loader_file_config->shp_sr_id != SRID_UNKNOWN)
+		return g_strdup_printf("%d:%d", loader_file_config->shp_sr_id, loader_file_config->sr_id);
+
+	return g_strdup_printf("%d", loader_file_config->sr_id);
+}
+
 /* Given the loader configuration, add a new row representing this file to the listview */
 static void
 add_loader_file_config_to_list(SHPLOADERCONFIG *loader_file_config)
 {
 	GtkTreeIter iter;
-#define MAXLEN 16
-	char srid[MAXLEN+1];
-
-	/* Convert SRID into string */
-	if ( MAXLEN+1 <= snprintf(srid, MAXLEN+1, "%d", loader_file_config->sr_id) )
-	{
-		pgui_logf("Invalid SRID requiring more than %d digits: %d", MAXLEN, loader_file_config->sr_id);
-		pgui_raise_error_dialogue();
-		srid[MAXLEN] = '\0';
-	}
+	gchar *srid = format_loader_srid(loader_file_config);
 
 	gtk_list_store_insert_before(import_file_list_store, &iter, NULL);
 	gtk_list_store_set(import_file_list_store, &iter,
@@ -1002,6 +1003,7 @@ add_loader_file_config_to_list(SHPLOADERCONFIG *loader_file_config)
 	                   IMPORT_SRID_COLUMN, srid,
 	                   IMPORT_MODE_COLUMN, _("Create"),
 	                   -1);
+	g_free(srid);
 
 	/* Update the filename field width */
 	update_filename_field_width();
@@ -2101,14 +2103,13 @@ process_single_uri(char *uri)
 static void
 update_loader_file_config_from_listview_iter(GtkTreeIter *iter, SHPLOADERCONFIG *loader_file_config)
 {
-	gchar *schema, *table, *geo_col, *srid;
+	gchar *schema, *table, *geo_col;
 
 	/* Grab the main values for this file */
 	gtk_tree_model_get(GTK_TREE_MODEL(import_file_list_store), iter,
 		IMPORT_SCHEMA_COLUMN, &schema,
 		IMPORT_TABLE_COLUMN, &table,
 		IMPORT_GEOMETRY_COLUMN, &geo_col,
-		IMPORT_SRID_COLUMN, &srid,
 		-1);
 
 	/* Update the schema */
@@ -2128,9 +2129,6 @@ update_loader_file_config_from_listview_iter(GtkTreeIter *iter, SHPLOADERCONFIG 
 		free(loader_file_config->geo_col);
 
 	loader_file_config->geo_col = strdup(geo_col);
-
-	/* Update the SRID */
-	loader_file_config->sr_id = atoi(srid);
 
 	/* Free the values */
 	return;
@@ -2267,16 +2265,31 @@ pgui_action_handle_loader_edit(GtkCellRendererText *renderer,
 	gpointer gptr;
 	gint columnindex;
 	SHPLOADERCONFIG *loader_file_config;
-#define MAXLEN 16
-	char srid[MAXLEN+1];
+	gchar *srid;
 
-	/* Empty doesn't fly */
-	if (strlen(new_text) == 0)
+	if (!column)
 		return;
 
-	/* Update the model with the current edit change */
 	columnindex = *(gint *)column;
 	gtk_tree_model_get_iter_from_string(GTK_TREE_MODEL(import_file_list_store), &iter, path);
+	if (columnindex == IMPORT_SRID_COLUMN)
+	{
+		gtk_tree_model_get(GTK_TREE_MODEL(import_file_list_store), &iter, IMPORT_POINTER_COLUMN, &gptr, -1);
+		loader_file_config = gptr;
+		if (!ShpLoaderSetSRID(new_text, loader_file_config))
+		{
+			pgui_seterr(_("Invalid SRID. Use [FROM_SRID:]TO_SRID."));
+			pgui_raise_error_dialogue();
+			return;
+		}
+		srid = format_loader_srid(loader_file_config);
+		gtk_list_store_set(import_file_list_store, &iter, IMPORT_SRID_COLUMN, srid, -1);
+		g_free(srid);
+		return;
+	}
+	else if (!*new_text)
+		return;
+
 	gtk_list_store_set(import_file_list_store, &iter, columnindex, new_text, -1);
 
 	/* Grab the SHPLOADERCONFIG from the IMPORT_POINTER_COLUMN for the list store */
@@ -2287,18 +2300,10 @@ pgui_action_handle_loader_edit(GtkCellRendererText *renderer,
 	update_loader_file_config_from_listview_iter(&iter, loader_file_config);
 
 	/* Now refresh the listview UI row with the new configuration */
-	if ( MAXLEN+1 <= snprintf(srid, MAXLEN+1, "%d", loader_file_config->sr_id) )
-	{
-		pgui_logf("Invalid SRID requiring more than %d digits: %d", MAXLEN, loader_file_config->sr_id);
-		pgui_raise_error_dialogue();
-		srid[MAXLEN] = '\0';
-	}
-
 	gtk_list_store_set(import_file_list_store, &iter,
 	                   IMPORT_SCHEMA_COLUMN, loader_file_config->schema,
 	                   IMPORT_TABLE_COLUMN, loader_file_config->table,
 	                   IMPORT_GEOMETRY_COLUMN, loader_file_config->geo_col,
-	                   IMPORT_SRID_COLUMN, srid,
 	                   -1);
 
 	return;

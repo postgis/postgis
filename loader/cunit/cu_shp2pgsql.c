@@ -17,6 +17,7 @@
 
 /* Test functions */
 static void test_ShpLoaderSimpleLineParts(void);
+static void test_ShpLoaderSetSRID(void);
 void test_ShpLoaderCreate(void);
 void test_ShpLoaderDestroy(void);
 void test_ShpLoaderGetSQLHeader_drop_prepare(void);
@@ -46,6 +47,7 @@ register_shp2pgsql_suite(void)
 	}
 
 	if ((NULL == CU_add_test(pSuite, "test_ShpLoaderCreate()", test_ShpLoaderCreate)) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderSetSRID()", test_ShpLoaderSetSRID) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderSimpleLineParts()", test_ShpLoaderSimpleLineParts) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderDestroy()", test_ShpLoaderDestroy)) ||
 	    (NULL == CU_add_test(pSuite,
@@ -68,6 +70,38 @@ register_shp2pgsql_suite(void)
 		return NULL;
 	}
 	return pSuite;
+}
+
+static void
+test_ShpLoaderSetSRID(void)
+{
+	const char *invalid_values[] = {"4326:",
+					"4326:999999999999999999999999",
+					"4326:2147483648",
+					"2147483648:3857",
+					"999999999:3857",
+					"-1:3857",
+					"4326:3857tail"};
+	SHPLOADERCONFIG config = {0};
+
+	config.shp_sr_id = 4326;
+	config.sr_id = 3857;
+	CU_ASSERT_TRUE(ShpLoaderSetSRID("4326:3857", &config));
+	CU_ASSERT_EQUAL(config.shp_sr_id, 4326);
+	CU_ASSERT_EQUAL(config.sr_id, 3857);
+	CU_ASSERT_TRUE(ShpLoaderSetSRID("3857", &config));
+	CU_ASSERT_EQUAL(config.shp_sr_id, SRID_UNKNOWN);
+	CU_ASSERT_EQUAL(config.sr_id, 3857);
+	CU_ASSERT_TRUE(ShpLoaderSetSRID("-1", &config));
+	CU_ASSERT_EQUAL(config.shp_sr_id, SRID_UNKNOWN);
+	CU_ASSERT_EQUAL(config.sr_id, SRID_UNKNOWN);
+	for (uint32_t i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); i++)
+	{
+		CU_ASSERT_FALSE(ShpLoaderSetSRID(invalid_values[i], &config));
+		CU_ASSERT_EQUAL(config.shp_sr_id, SRID_UNKNOWN);
+		CU_ASSERT_EQUAL(config.sr_id, SRID_UNKNOWN);
+	}
+	CU_ASSERT_FALSE(ShpLoaderSetSRID("4326:", &config));
 }
 
 void

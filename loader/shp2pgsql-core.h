@@ -237,6 +237,7 @@ typedef struct shp_loader_state {
 /* Externally accessible functions */
 void strtolower(char *s);
 void set_loader_config_defaults(SHPLOADERCONFIG *config);
+int ShpLoaderSetSRID(const char *text, SHPLOADERCONFIG *config);
 
 SHPLOADERSTATE *ShpLoaderCreate(SHPLOADERCONFIG *config);
 int ShpLoaderOpenShape(SHPLOADERSTATE *state);
