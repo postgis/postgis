@@ -766,3 +766,11 @@ DROP TABLE mvt_null_row;
 
 -- NULL values of a non-row type are still rejected
 SELECT '#6148.d', ST_AsMVT(NULL::int);
+
+-- Empty line components contribute no MVT geometry commands.
+WITH q(geom) AS (
+    VALUES
+        ('MULTILINESTRING((0 0,1 1),(2 2,3 3),(4 4,5 5))'::geometry),
+        ('MULTILINESTRING((0 0,1 1),EMPTY)'::geometry)
+)
+SELECT 'EL1', octet_length(ST_AsMVT(q)) > 0 FROM q;
