@@ -138,6 +138,8 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #4122, GT-997, GH-1086, [geography] Keep _ST_Expand bounds through I/O
    (reported by Pavan Deolasee; fixed by Darafei Praliaskouski)
+ - GT-1001, [upgrade] Fix spaces in postgis_restore paths
+   (Darafei Praliaskouski)
 
 * Enhancements *
 
