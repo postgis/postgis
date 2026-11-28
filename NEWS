@@ -35,6 +35,9 @@ PostGIS 3.7.1dev
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - GT-851, Match geometry metadata by type OID
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-888, Quote identifiers in ST_FindExtent dynamic queries
+   (reported by Aleksander Alekseev / Tiger Data;
+   fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
