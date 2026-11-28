@@ -20,6 +20,7 @@ void test_ShpLoaderCreate(void);
 void test_ShpLoaderDestroy(void);
 static void test_ShpLoaderSimpleLineParts(void);
 static void test_FindPolygonsOnePointInnerRing(void);
+static void test_ShpLoaderDuplicateMappedFieldName(void);
 extern int GeneratePolygonGeometry(SHPLOADERSTATE *, SHPObject *, char **);
 
 SHPLOADERCONFIG *loader_config;
@@ -42,6 +43,7 @@ register_shp2pgsql_suite(void)
 	if ((NULL == CU_add_test(pSuite, "test_ShpLoaderCreate()", test_ShpLoaderCreate)) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderSimpleLineParts()", test_ShpLoaderSimpleLineParts) ||
 	    !CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderDestroy()", test_ShpLoaderDestroy)))
 	{
 		CU_cleanup_registry();
@@ -140,4 +142,23 @@ test_FindPolygonsOnePointInnerRing(void)
 
 	CU_ASSERT_EQUAL(GeneratePolygonGeometry(&state, &object, &geometry), SHPLOADEROK);
 	free(geometry);
+}
+
+
+static void
+test_ShpLoaderDuplicateMappedFieldName(void)
+{
+	SHPLOADERCONFIG config;
+	SHPLOADERSTATE *state;
+	set_loader_config_defaults(&config);
+	config.quoteidentifiers = 1;
+	config.readshape = 0;
+	config.shp_file = "../../regress/loader/FIDColumn";
+	config.column_map_filename = "../../regress/loader/FIDColumn-duplicate.map";
+	state = ShpLoaderCreate(&config);
+	CU_ASSERT_NOT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+	CU_ASSERT_FATAL(state->num_fields >= 2);
+	CU_ASSERT_STRING_EQUAL(state->field_names[1], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa__1");
+	ShpLoaderDestroy(state);
+	free(config.encoding);
 }
