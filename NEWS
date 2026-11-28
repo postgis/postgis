@@ -214,6 +214,8 @@ PostGIS 3.7.1dev
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-990, [raster] Respect the out-db setting in ST_FromGDALRaster input
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-996, Release XML after ST_GeomFromGML and ST_GMLToSQL errors
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
