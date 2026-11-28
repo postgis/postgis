@@ -908,11 +908,18 @@ rt_raster_iterator(rt_iterator itrset,
 	double value;
 	int isnodata;
 	int nodata;
+	int pixel_nodata;
+	int single_pixel_path;
+	double single_value[1];
+	int single_nodata[1];
+	double *single_values[1] = {single_value};
+	int *single_nodatas[1] = {single_nodata};
 
 	RASTER_DEBUG(3, "Starting...");
 
 	assert(itrset != NULL && itrcount > 0);
 	assert(rtnraster != NULL);
+	single_pixel_path = itrcount == 1 && distancex == 0 && distancey == 0 && !mask;
 
 	/* init rtnraster to NULL */
 	*rtnraster = NULL;
@@ -1408,6 +1415,18 @@ rt_raster_iterator(rt_iterator itrset,
 					isnodata = 1;
 				}
 
+				pixel_nodata = ((!_param->band.hasnodata[i] && inextent) || !isnodata) ? 0 : 1;
+
+				/* A 1x1 callback window needs no pixel record or conversion. */
+				if (single_pixel_path)
+				{
+					single_value[0] = pixel_nodata ? 0 : value;
+					single_nodata[0] = pixel_nodata;
+					_param->arg->values[i] = single_values;
+					_param->arg->nodata[i] = single_nodatas;
+					continue;
+				}
+
 				/* add pixel to neighborhood */
 				status++;
 				if (status > 1)
@@ -1428,14 +1447,8 @@ rt_raster_iterator(rt_iterator itrset,
 
 				npixels[status - 1].x = x;
 				npixels[status - 1].y = y;
-				npixels[status - 1].nodata = 1;
+				npixels[status - 1].nodata = pixel_nodata;
 				npixels[status - 1].value = value;
-
-				/* set nodata flag */
-				if ((!_param->band.hasnodata[i] && inextent) || !isnodata)
-				{
-					npixels[status - 1].nodata = 0;
-				}
 				RASTER_DEBUGF(4, "value, nodata: %f, %d", value, npixels[status - 1].nodata);
 
 				/* convert set of rt_pixel to 2D array */
@@ -1470,7 +1483,8 @@ rt_raster_iterator(rt_iterator itrset,
 			status = callback(_param->arg, userarg, &value, &nodata);
 
 			/* free memory from callback */
-			_rti_iterator_arg_callback_clean(_param);
+			if (!single_pixel_path)
+				_rti_iterator_arg_callback_clean(_param);
 
 			/* handle callback status */
 			if (status == 0)

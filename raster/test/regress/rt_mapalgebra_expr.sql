@@ -474,3 +474,35 @@ FROM (
 
 DROP TABLE IF EXISTS raster_mapalgebra;
 DROP TABLE IF EXISTS raster_mapalgebra_out;
+
+WITH inputs AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0, 0, 4326),
+                      1, '8BUI', 0, NULL) AS no_nodata,
+           ST_AddBand(ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0, 0, 4326),
+                      1, '8BUI', 10, 255) AS normal,
+           ST_MakeEmptyRaster(0, 2, 10, 20, 1, -1, 0, 0, 4326) AS empty
+), cases AS (
+    SELECT 'minimum-valid-pixel' AS label, no_nodata AS rast, 1 AS band,
+           '[rast.val]+1' AS expr FROM inputs
+    UNION ALL SELECT 'rast1-alias', normal, 1, '[rast1.val]+1' FROM inputs
+    UNION ALL SELECT 'missing-band', normal, 2, '[rast.val]+1' FROM inputs
+    UNION ALL SELECT 'empty-raster', empty, 1, '[rast.val]+1' FROM inputs
+)
+SELECT label, ST_Width(result), ST_Height(result), ST_SRID(result),
+       CASE WHEN ST_NumBands(result) > 0 THEN ST_BandNoDataValue(result, 1) END AS nodata,
+       CASE WHEN ST_NumBands(result) > 0 THEN ST_Value(result, 1, 1, 1) END AS pixel
+FROM cases
+CROSS JOIN LATERAL (SELECT ST_MapAlgebra(rast, band, '8BUI', expr, 99) AS result OFFSET 0) AS mapped
+ORDER BY label;
+
+SELECT ST_MapAlgebra(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI'), 0, '8BUI', '[rast.val]+1');
+SELECT ST_MapAlgebra(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI'), 1, '32bf', '[rast.val]+1');
+
+-- Preserve the ordinary expression-overload equivalence check.
+WITH rast AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0),
+                      1, '32BF', 10, -999) AS rast
+)
+SELECT ST_AsBinary(ST_MapAlgebra(rast, 1, '32BF', '[rast.val] / 10.0', -999)) =
+       ST_AsBinary(ST_MapAlgebraExpr(rast, 1, '32BF', '[rast.val] / 10.0', -999))
+FROM rast;

@@ -3,6 +3,7 @@
  *
  * Copyright (C) 2012 Regents of the University of California
  *   <bkpark@ucdavis.edu>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -22,6 +23,136 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+
+static uint32_t iterator_allocations;
+
+static void *
+iterator_count_allocator(size_t size)
+{
+	iterator_allocations++;
+	return default_rt_allocator(size);
+}
+
+static void *
+iterator_count_reallocator(void *mem, size_t size)
+{
+	iterator_allocations++;
+	return default_rt_reallocator(mem, size);
+}
+
+static int
+iterator_count_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
+{ return 1; }
+
+static uint32_t
+iterator_allocations_for_size(uint16_t size)
+{
+	rt_raster raster = rt_raster_new(size, size);
+	rt_band band;
+	struct rt_iterator_t iterator;
+	rt_raster result = NULL;
+	uint32_t allocations;
+	band = cu_add_band(raster, PT_32BF, 0, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	iterator.raster = raster;
+	iterator.nband = 0;
+	iterator.nbnodata = 1;
+	iterator_allocations = 0;
+	rt_set_handlers(iterator_count_allocator,
+			iterator_count_reallocator,
+			default_rt_deallocator,
+			default_rt_error_handler,
+			default_rt_info_handler,
+			default_rt_warning_handler);
+	CU_ASSERT_EQUAL(
+	    rt_raster_iterator(
+		&iterator, 1, ET_FIRST, NULL, PT_32BF, 1, 0, 0, 0, NULL, NULL, iterator_count_callback, &result),
+	    ES_NONE);
+	allocations = iterator_allocations;
+	cu_install_raster_handlers();
+	cu_free_raster(result);
+	cu_free_raster(raster);
+	return allocations;
+}
+
+typedef struct iterator_nodata_observations_t {
+	uint32_t count;
+	double values[3];
+	int nodata[3];
+} iterator_nodata_observations;
+
+static int
+iterator_nodata_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
+{
+	iterator_nodata_observations *observations = userarg;
+
+	CU_ASSERT_PTR_NOT_NULL(arg);
+	CU_ASSERT_PTR_NOT_NULL(observations);
+	CU_ASSERT_PTR_NOT_NULL(value);
+	CU_ASSERT_PTR_NOT_NULL(nodata);
+	if (observations->count >= sizeof(observations->values) / sizeof(observations->values[0]))
+	{
+		CU_FAIL("iterator callback exceeded observation capacity");
+		return 0;
+	}
+	observations->values[observations->count] = arg->values[0][0][0];
+	observations->nodata[observations->count] = arg->nodata[0][0][0];
+	observations->count++;
+	*value = 1;
+	return 1;
+}
+
+static void
+test_single_pixel_iterator_nodata_value(void)
+{
+	rt_raster raster = rt_raster_new(2, 1);
+	rt_raster extent = rt_raster_new(3, 1);
+	rt_band band;
+	rt_iterator iterator = rtalloc(sizeof(struct rt_iterator_t));
+	rt_raster result = NULL;
+	iterator_nodata_observations observations = {0};
+
+	band = cu_add_band(raster, PT_32BF, 1, 99);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	CU_ASSERT_EQUAL(rt_band_set_pixel(band, 0, 0, 7, NULL), ES_NONE);
+	CU_ASSERT_EQUAL(rt_band_set_pixel(band, 1, 0, 99, NULL), ES_NONE);
+	iterator->raster = raster;
+	iterator->nband = 0;
+	iterator->nbnodata = 1;
+	CU_ASSERT_EQUAL(rt_raster_iterator(iterator,
+					   1,
+					   ET_CUSTOM,
+					   extent,
+					   PT_32BF,
+					   1,
+					   0,
+					   0,
+					   0,
+					   NULL,
+					   &observations,
+					   iterator_nodata_callback,
+					   &result),
+			ES_NONE);
+	CU_ASSERT_EQUAL(observations.count, 3);
+	CU_ASSERT_DOUBLE_EQUAL(observations.values[0], 7, DBL_EPSILON);
+	CU_ASSERT_EQUAL(observations.nodata[0], 0);
+	CU_ASSERT_DOUBLE_EQUAL(observations.values[1], 0, DBL_EPSILON);
+	CU_ASSERT_EQUAL(observations.nodata[1], 1);
+	CU_ASSERT_DOUBLE_EQUAL(observations.values[2], 0, DBL_EPSILON);
+	CU_ASSERT_EQUAL(observations.nodata[2], 1);
+	cu_free_raster(result);
+	cu_free_raster(extent);
+	cu_free_raster(raster);
+	rtdealloc(iterator);
+}
+
+static void
+test_single_pixel_iterator_allocation_count(void)
+{
+	uint32_t small = iterator_allocations_for_size(8);
+	uint32_t large = iterator_allocations_for_size(64);
+	CU_ASSERT_EQUAL(small, large);
+}
 
 typedef struct _callback_userargs_t* _callback_userargs;
 struct _callback_userargs_t {
@@ -1188,6 +1319,8 @@ void mapalgebra_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("mapalgebra", NULL, NULL);
 	PG_ADD_TEST(suite, test_raster_iterator);
+	PG_ADD_TEST(suite, test_single_pixel_iterator_allocation_count);
+	PG_ADD_TEST(suite, test_single_pixel_iterator_nodata_value);
 	PG_ADD_TEST(suite, test_band_reclass);
 	PG_ADD_TEST(suite, test_raster_colormap);
 }
