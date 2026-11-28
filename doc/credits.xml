@@ -252,6 +252,7 @@
 		<listitem>
 			<para>
 				<simplelist type="vert" columns="3">
+					<member>amorevosgeo</member>
 					<member><link xlink:href="https://github.com/amwps290">@amwps290</link> (GitHub user)</member>
 					<member>code 666</member>
 					<member>dmyzl</member>
