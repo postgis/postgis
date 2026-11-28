@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-1012, Reject dimension mismatches in nested WKT collections
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
  - #6163, ST_Area of a geography on the sphere computes on the sphere, not on
           the spheroid scaled to its mean radius (Esteban Zimanyi)
  - GT-851, Match geometry metadata by type OID
