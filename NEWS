@@ -96,6 +96,8 @@ PostGIS 3.7.1dev
    overflow (Paul Wouters / Aiven, Darafei Praliaskouski)
  - #5937, [topology] Fix spurious RemoveUnusedPrimitives warnings on rings
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - GT-968, Ignore included columns when reading spatial index extents
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
