@@ -263,6 +263,9 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1045, [topology] Keep topology schemas out of search_path
+   (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data; fixed by
+   Darafei Praliaskouski)
 
 * Enhancements *
 
