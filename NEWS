@@ -185,6 +185,9 @@ PostGIS 3.7.1dev
  - GT-1048, [raster] Keep ST_NearestValue, ST_Neighborhood and callback-based
    ST_MapAlgebra nearest-pixel scans interruptible (Aleksander Alekseev / Tiger
    Data, Darafei Praliaskouski)
+ - GT-1010, [topology] Preserve 64-bit edge identifiers when splitting faces
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
