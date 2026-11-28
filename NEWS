@@ -216,6 +216,9 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-996, Release XML after ST_GeomFromGML and ST_GMLToSQL errors
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
+   statistics (reported by Sven Klemm / Tiger Data; fixed by Aleksander
+   Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
