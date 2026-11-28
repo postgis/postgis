@@ -132,6 +132,8 @@ PostGIS 3.7.1dev
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - GT-984, [loader] Bound duplicate mapped field names in shp2pgsql
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-989, [raster] Preserve source nodata in ST_Clip with an empty nodata array
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
