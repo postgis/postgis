@@ -1,0 +1,120 @@
+-- These assertions require the fixtures created by hook-before-upgrade.sql.
+
+SELECT NOT EXISTS (
+	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
+) AS test_unpacked_install \gset
+\if :test_unpacked_install
+BEGIN;
+SET LOCAL search_path = upgrade_test_unrelated, public;
+SELECT public.postgis_extensions_upgrade();
+DO $$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_extension e
+		JOIN pg_catalog.pg_type t ON t.typnamespace = e.extnamespace
+		WHERE e.extname = 'postgis' AND t.typname = 'geometry'
+	) THEN
+		RAISE EXCEPTION 'foreign postgis_full_version redirected PostGIS packaging';
+	END IF;
+END;
+$$;
+ROLLBACK;
+\endif
+
+DO $$
+BEGIN
+	IF to_regprocedure(
+		'upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker()'
+	) IS NULL THEN
+		RAISE EXCEPTION 'upgrade removed a function outside the PostGIS schemas';
+	END IF;
+	IF to_regprocedure('upgrade_test_unrelated.postgis_full_version()') IS NULL THEN
+		RAISE EXCEPTION 'upgrade removed the foreign postgis_full_version decoy';
+	END IF;
+	IF EXISTS (
+		SELECT 1
+		FROM (
+			SELECT DISTINCT e.extnamespace
+			FROM pg_catalog.pg_extension e
+			WHERE e.extname IN ('postgis', 'postgis_raster')
+		) installed
+		JOIN pg_catalog.pg_proc p ON p.pronamespace = installed.extnamespace
+		WHERE p.proname = 'upgrade_test_extension_deprecated_by_postgis_marker'
+	) THEN
+		RAISE EXCEPTION 'upgrade did not clean a deprecated alias in an installed PostGIS namespace';
+	END IF;
+	IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('public.postgis_topology_scripts_installed()')) THEN
+		RAISE EXCEPTION 'topology upgrade left its historical public version function';
+	END IF;
+
+	IF EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_extension e
+		JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+		JOIN pg_catalog.pg_proc p ON p.pronamespace = n.oid
+		WHERE e.extname = 'postgis_topology'
+		  AND p.proname = 'upgrade_test_topology_deprecated_by_postgis_marker'
+	) THEN
+		RAISE EXCEPTION 'topology upgrade did not clean its deprecated alias';
+	END IF;
+	IF pg_catalog.to_regprocedure(
+		'topology.upgrade_test_dependency_deprecated_by_postgis_marker()'
+	) IS NOT NULL THEN
+		IF pg_catalog.to_regclass('topology.upgrade_test_dependency_view') IS NULL THEN
+			RAISE EXCEPTION 'topology upgrade removed a deprecated function required by a view';
+		END IF;
+		IF EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+			WHERE d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+			  AND d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+			  AND d.objid = pg_catalog.to_regprocedure(
+				'topology.upgrade_test_dependency_deprecated_by_postgis_marker()')
+			  AND d.deptype = 'e' AND e.extname = 'postgis_topology'
+		) THEN
+			RAISE EXCEPTION 'topology upgrade retained membership for a deprecated dependent function';
+		END IF;
+		DROP VIEW topology.upgrade_test_dependency_view;
+		DROP FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+	END IF;
+
+	IF EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_proc p
+		JOIN pg_catalog.pg_type t ON t.typnamespace = p.pronamespace
+		WHERE p.proname = 'upgrade_test_deprecated_by_postgis_marker'
+		  AND t.typname = 'geometry'
+	) THEN
+		RAISE EXCEPTION 'upgrade did not clean a deprecated PostGIS alias';
+	END IF;
+	IF EXISTS (SELECT 1 FROM upgrade_test_helper_overload_calls) THEN
+		RAISE EXCEPTION 'upgrade helper overload was called';
+	END IF;
+	IF pg_catalog.to_regnamespace('upgrade_test_unrelated') IS NOT NULL THEN
+		DROP FUNCTION upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker();
+		DROP FUNCTION upgrade_test_unrelated.postgis_full_version();
+		DROP SCHEMA upgrade_test_unrelated;
+	END IF;
+END;
+$$;
+
+DROP FUNCTION _postgis_drop_function_by_identity(text, text);
+DROP FUNCTION _postgis_drop_function_by_signature(text);
+DROP TABLE upgrade_test_helper_overload_calls;
+
+DO LANGUAGE plpgsql $postgis_upgrade_test$
+BEGIN
+	IF EXISTS (
+		SELECT 1
+		FROM postgis_upgrade_test_data.issue004_named_argument_operator_calls
+	)
+	THEN
+		RAISE EXCEPTION
+			'generated named-argument guard used the test text-array operator';
+	END IF;
+
+	-- The replacement must leave the supported function available.
+	PERFORM ST_TileEnvelope(0, 0, 0);
+END
+$postgis_upgrade_test$;
