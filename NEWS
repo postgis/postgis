@@ -148,6 +148,8 @@ PostGIS 3.7.1dev
  - GT-999, Reject empty GML curve segments and bound recursive parsing
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - #5886, GT-429, GH-971, [topology] Snap line vertices to nearby edges
+   (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
