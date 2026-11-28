@@ -103,8 +103,7 @@ BEGIN
   --
   -- Add constraints on TopoGeom column
   --
-  -- (col).field, not field(col): the functional notation lets a user defined
-  -- function of the same name take the place of the field selection
+  -- Select composite fields directly so field access is unambiguous.
   EXECUTE 'ALTER TABLE ' || quote_ident(schema)
     || '.' || quote_ident(tbl)
     || ' ADD CONSTRAINT ' || quote_ident('check_topogeom_' || col) || ' CHECK ('
