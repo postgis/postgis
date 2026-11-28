@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #6135, GT-1035, Fix ST_GeneratePoints counts for multipolygons (reported by Henni; fixed by Darafei Praliaskouski)
+
  - GT-1059, [geography] Initialize the spheroid for ST_Distance when an SRID lookup fails (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
  - GT-1022, [geography] Handle empty members in ST_Centroid (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
