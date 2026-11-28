@@ -15,9 +15,6 @@
 -- I don't think too many people installed the bad name
 SELECT _postgis_drop_function_by_signature('topology.toTopoGeom(Geometry, varchar, int, float8)');
 
--- used to be in public, will now be moved to topology
-SELECT _postgis_drop_function_by_signature('public.postgis_topology_scripts_installed()');
-
 -- Removed in 2.2.0 when topology API moved to liblwgeom
 SELECT _postgis_drop_function_by_signature('topology._ST_RemEdgeCheck(varchar, integer, integer, integer, integer)', '2.2.0');
 -- Removed in 2.2.0 when topology API moved to liblwgeom
