@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #6160, GT-1021, Add FlatGeobuf schemas and identify the vector tile schema
+   license (reported by Bas Couwenberg / Debian; fixed by Darafei Praliaskouski)
  - #6133, GT-1028, Fix geography interpolation on meridians and preserve Z/M in
    ST_LineInterpolatePoint, ST_LineInterpolatePoints, and ST_LineSubstring
    (Esteban Zimányi, Darafei Praliaskouski)

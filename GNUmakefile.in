@@ -91,6 +91,7 @@ endif
 # The "lint" tests do not depend on specific code configurations
 # but solely on the source code state
 check-lint: check-no-trailing-blanks check-news check-tests-enabled check-lang-enabled
+	$(top_srcdir)/utils/check_source_dist.sh $(top_srcdir)
 
 staged-install: all
 	$(MAKE) -C regress staged-install
