@@ -6637,11 +6637,10 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 				return -1;
 			}
 
-			if (newFaceId1 && newFaceId2)
+			if (newFaceId1 && newFaceId2 && oldFaceId != 0)
 			{
 				LWDEBUGF(1, "Deleting fully replaced face %" LWTFMT_ELEMID, oldFaceId);
-				int nids = 1;
-				ret = lwt_be_deleteFacesById(topo, &oldFaceId, nids);
+				ret = lwt_be_deleteFacesById(topo, &oldFaceId, 1);
 				if (ret == -1)
 				{
 					PGTOPO_BE_ERROR();
