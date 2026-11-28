@@ -170,6 +170,15 @@
       "branch_parameter": "reference"
     },
     {
+      "name": "Woodpecker / FreeBSD (staged, manual)",
+      "provider": "disabled",
+      "required": false,
+      "status": "disabled",
+      "branches": ["master"],
+      "url": "https://gitea.osgeo.org/postgis/postgis/src/branch/${branch}/.woodpecker/freebsd.yml",
+      "message": "The manual workflow awaits an exact-commit run on a supported FreeBSD guest."
+    },
+    {
       "name": "Cirrus CI",
       "provider": "disabled",
       "required": false,

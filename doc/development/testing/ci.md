@@ -23,6 +23,7 @@ service that owns the behavior:
 | ---------- | --------------- |
 | Linux Docker matrix on GitHub Actions | `.github/workflows/ci.yml` plus `ci/github/run_*.sh` |
 | FreeBSD GitHub Actions job | `.github/workflows/ci-freebsd.yml`; see [FreeBSD development environment](../environment/freebsd.md) |
+| Staged FreeBSD Woodie job | Manual-only `.woodpecker/freebsd.yml` and `ci/woodie/freebsd.sh`; see the [FreeBSD runner notes](../environment/freebsd.md#woodie-freebsd-local-backend-runner) |
 | macOS GitHub Actions job | `.github/workflows/ci-macos.yml`; see [macOS development environment](../environment/macos.md) |
 | macOS Woodie job | `.woodpecker/macos.yml` and `ci/woodie/macos.sh`; see [macOS Woodie agent](../environment/macos-woodie.md) |
 | MSYS2/MinGW GitHub Actions job | `.github/workflows/msys.yml` |
@@ -94,7 +95,7 @@ only overlap part of its defect class.
 | Contributor credits | Woodpecker and GitHub Actions | Covered by `.woodpecker/contributor-credits.yml`. |
 | Debbie Linux regression classes | Jenkins Debbie and Woodpecker | Mostly covered by Woodpecker's Linux regression and expensive QA workflows. Debbie still remains useful for its exact Jenkins host, dependency, and release-job environment. |
 | Make Dist | Jenkins Debbie and Woodpecker | Covered by `.woodpecker/dist.yml` and `ci/woodie/postgis_dist.sh` (archive membership and raster-free build, CUnit, and `distclean` checks). Jenkins Debbie (`ci/debbie/postgis_make_dist.sh`) still owns publishing nightly/release tarballs and release documentation. |
-| FreeBSD and Bessie | GitHub Actions FreeBSD and Jenkins Bessie | In flight in <https://gitea.osgeo.org/postgis/postgis/pulls/549>. YAML running on a Linux container is not FreeBSD parity; this needs a FreeBSD VM or agent surface. |
+| FreeBSD and Bessie | GitHub Actions FreeBSD and Jenkins Bessie | `.woodpecker/freebsd.yml` (via `ci/woodie/freebsd.sh`) is manual-only pending an exact-commit run on a supported FreeBSD local-backend agent. |
 | 32-bit ARM and extra portability tiers | Woodpecker portability | Covered by `.woodpecker/portability.yml` (native `-funsigned-char` and alignment UBSan builds plus QEMU `armhf` and `s390x` tiers with `binfmt_misc` preflight probes on `tag` and `cron` runs, <https://gitea.osgeo.org/postgis/postgis/pulls/516>, <https://gitea.osgeo.org/postgis/postgis/pulls/550>). Plain armhf emulation is useful for pointer-width and alignment assumptions, while the native `-funsigned-char` and `-fsanitize=alignment,undefined` builds test signedness and strict alignment directly. |
 | 64-bit ARM | Jenkins Berrie64 and Woodpecker | `.woodpecker/linux-arm64.yml` runs the portability build and focused regressions on a native `linux/arm64` agent for tags and cron. This covers native ARM64 execution for those checks; it does not replace Berrie64 garden or all-upgrades coverage. |
 | CodeQL | GitHub Actions | In flight as Woodpecker configuration carried separately. Woodpecker can build a CodeQL database and produce SARIF, but GitHub remains authoritative for code-scanning upload, annotations, and alert management unless Woodie artifact retention and SARIF consumption are also configured. |
