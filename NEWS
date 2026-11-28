@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-883, [raster] Compact NULL elements in map algebra and union argument
+          arrays (reported by Sven Klemm / Tiger Data; fixed by Aleksander
+          Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - GT-889, Avoid generating indices for empty ST_AsX3D rings
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
           Tiger Data)
