@@ -6,6 +6,9 @@ PostGIS 3.2.11
  - GT-888, Quote identifiers in ST_FindExtent dynamic queries
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
+ - GT-886, Include indentation when sizing polygon summary buffers
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - GT-929, GT-870, Preserve signed-area residuals on 32-bit builds (Darafei Praliaskouski)
 
  - GT-988, [topology] Quote TopoGeometry constraint identifiers
