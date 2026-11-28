@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-890, Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D
+   (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-880, [raster] Free coverage value counts with the PostgreSQL allocator
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances overflow
