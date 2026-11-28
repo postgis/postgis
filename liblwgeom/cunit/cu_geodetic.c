@@ -1768,6 +1768,33 @@ test_gbox_geocentric_get_gbox_cartesian(void)
 	BOX3D_BOXLL_TEST(-100, 10, 120, 10);
 }
 
+/* #6130 */
+static void
+test_edge_intersects_antipodal_endpoints(void)
+{
+	POINT3D a1, a2, b1, b2;
+	line2pts("LINESTRING(-90 0,0 0)", &a1, &a2);
+	line2pts("LINESTRING(90 0,0 60)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&b2, &b1, &a2, &a1), PIR_NO_INTERACT);
+	line2pts("LINESTRING(-90 0,0 60)", &b1, &b2);
+	CU_ASSERT(edge_intersects(&a1, &a2, &b1, &b2) & PIR_INTERSECTS);
+
+	line2pts("LINESTRING(1 3,-178.9999999 -3)", &a1, &a2);
+	line2pts("LINESTRING(1 3,-179 -2.9999999)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_INTERSECTS | PIR_A_TOUCH_LEFT | PIR_B_TOUCH_RIGHT);
+}
+
+/* #6128 */
+static void
+test_edge_intersects_antimeridian_stabline(void)
+{
+	POINT3D a1, a2, b1, b2;
+	line2pts("LINESTRING(0 25,179.982736583 -30.9837014313)", &a1, &a2);
+	line2pts("LINESTRING(180 -15.1725999559,180 -35.4101725284)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1801,4 +1828,6 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_gbox_to_string_truncated);
 	PG_ADD_TEST(suite, test_gbox_geocentric_get_gbox_cartesian);
 	PG_ADD_TEST(suite, test_geography_substring);
+	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
+	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
 }
