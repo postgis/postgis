@@ -133,6 +133,120 @@ DROP TABLE o_8_res1;
 DROP TABLE o_4_res1;
 DROP TABLE res1;
 
+-- Overview creation should not require SELECT on the raster_columns view.
+SET postgis_reg.schema TO :'schema';
+DO $$
+DECLARE
+  can_manage_view boolean;
+  can_manage_role boolean;
+  had_public_select boolean;
+  ext_schema text := COALESCE(NULLIF(pg_catalog.rtrim(current_setting('postgis_reg.schema'), '.'), ''), 'public');
+  test_role name := format('rt_overview_acl_user_%s_%s', pg_backend_pid(), txid_current());
+  test_schema name := format('rt_overview_acl_%s_%s', pg_backend_pid(), txid_current());
+  created_role boolean := false;
+  created_schema boolean := false;
+BEGIN
+  SELECT pg_has_role(c.relowner, 'USAGE')
+  INTO can_manage_view
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = ext_schema
+    AND c.relname = 'raster_columns'
+    AND c.relkind = 'v';
+
+  SELECT rolsuper
+  INTO can_manage_role
+  FROM pg_roles
+  WHERE rolname = current_user;
+
+  IF NOT COALESCE(can_manage_view, false) OR NOT COALESCE(can_manage_role, false) THEN
+    RETURN;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+    WHERE n.nspname = ext_schema
+      AND c.relname = 'raster_columns'
+      AND c.relkind = 'v'
+      AND a.grantee = 0
+      AND a.privilege_type = 'SELECT'
+  )
+  INTO had_public_select;
+
+  -- Roles and schemas may outlive a failed regression on a non-disposable
+  -- PostgreSQL instance, so use per-run names and only remove objects created
+  -- by this block.
+  EXECUTE format('CREATE ROLE %I', test_role);
+  created_role := true;
+  EXECUTE format('CREATE SCHEMA %I AUTHORIZATION %I', test_schema, test_role);
+  created_schema := true;
+  EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', ext_schema, test_role);
+  EXECUTE format('REVOKE SELECT ON %I.raster_columns FROM PUBLIC', ext_schema);
+  EXECUTE format('SET ROLE %I', test_role);
+  PERFORM set_config('search_path', format('%I, %I, public', test_schema, ext_schema), true);
+
+  CREATE TABLE res_acl AS SELECT
+    ST_AddBand(
+      ST_MakeEmptyRaster(10, 10, x, y, 1, -1, 0, 0, 0)
+      , 1, '8BUI', 0, 0
+    ) r
+  FROM generate_series(0, 10, 10) x,
+       generate_series(10, 0, -10) y;
+  PERFORM addrasterconstraints('res_acl', 'r');
+
+  CREATE TABLE o_2_res_acl AS SELECT r FROM res_acl LIMIT 1;
+  PERFORM AddOverviewConstraints('o_2_res_acl', 'r', 'res_acl', 'r', 2);
+
+  RESET ROLE;
+  IF had_public_select THEN
+    EXECUTE format('GRANT SELECT ON %I.raster_columns TO PUBLIC', ext_schema);
+  ELSE
+    EXECUTE format('REVOKE SELECT ON %I.raster_columns FROM PUBLIC', ext_schema);
+  END IF;
+  EXECUTE format('DROP SCHEMA %I CASCADE', test_schema);
+  created_schema := false;
+  EXECUTE format('REVOKE USAGE ON SCHEMA %I FROM %I', ext_schema, test_role);
+  EXECUTE format('DROP ROLE %I', test_role);
+  created_role := false;
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  IF had_public_select IS NOT NULL THEN
+    IF had_public_select THEN
+      EXECUTE format('GRANT SELECT ON %I.raster_columns TO PUBLIC', ext_schema);
+    ELSE
+      EXECUTE format('REVOKE SELECT ON %I.raster_columns FROM PUBLIC', ext_schema);
+    END IF;
+  END IF;
+  IF created_schema THEN
+    EXECUTE format('DROP SCHEMA IF EXISTS %I CASCADE', test_schema);
+  END IF;
+  IF created_role THEN
+    EXECUTE format('REVOKE USAGE ON SCHEMA %I FROM %I', ext_schema, test_role);
+    EXECUTE format('DROP ROLE IF EXISTS %I', test_role);
+  END IF;
+  RAISE;
+END;
+$$;
+
+-- ST_CreateOverview must forward the requested resampling algorithm.
+CREATE TABLE overview_algo AS SELECT
+  :schema ST_SetValues(
+    :schema ST_AddBand(:schema ST_MakeEmptyRaster(4,4,0,4,1,-1,0,0,0),1,'32BF',0),
+    1,1,1,ARRAY[[0,0,0,0],[0,100,0,0],[0,0,0,0],[0,0,0,0]]::float8[][]
+  ) AS rast;
+SELECT :schema AddRasterConstraints('overview_algo','rast');
+SELECT :schema ST_CreateOverview('overview_algo','rast',2,'NearestNeighbour') IS NOT NULL;
+CREATE TEMP TABLE overview_nearest AS SELECT :schema ST_DumpValues(rast,1) AS v FROM o_2_overview_algo;
+DROP TABLE o_2_overview_algo;
+SELECT :schema ST_CreateOverview('overview_algo','rast',2,'Bilinear') IS NOT NULL;
+SELECT 'overview-algorithm', (SELECT v FROM overview_nearest) IS DISTINCT FROM
+  (SELECT :schema ST_DumpValues(rast,1) FROM o_2_overview_algo);
+DROP TABLE o_2_overview_algo;
+DROP TABLE overview_algo;
+
 -- Reset the session environment
 -- possibly a bit harsh, but we had to set the search_path
 -- and need to reset it back to default.
