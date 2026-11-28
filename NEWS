@@ -74,7 +74,12 @@ PostGIS 3.7.1dev
    (reported by Aleksander Alekseev / Tiger Data;
     fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
+* Enhancements *
 
+
+
+ - GT-951, Use unsigned indexes in rectangle trees
+   (Darafei Praliaskouski)
 PostGIS 3.7.0
 2026/10/29
 
