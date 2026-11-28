@@ -1550,3 +1550,14 @@ SELECT '#5772', ST_LineCrossingDirection(a, b),
        ST_LineCrossingDirection(a, b_split),
        ST_LineCrossingDirection(ST_Reverse(a), ST_Reverse(b))
 FROM lines;
+
+-- https://trac.osgeo.org/postgis/ticket/6157
+SELECT '#6157.a', ST_AsText(ST_Split(
+  'LINESTRING(0 0,0 10,10 10,0 10,0 20)'::geometry,
+  'LINESTRING(100 100,101 101)'::geometry));
+SELECT '#6157.b', ST_AsText(ST_Split(
+  'LINESTRING(0 0,10 10,10 0,0 10)'::geometry,
+  'LINESTRING(100 100,101 101)'::geometry));
+SELECT '#6157.c', ST_AsText(ST_Split(
+  'LINESTRING(0 0,10 10,10 0,0 10)'::geometry,
+  'LINESTRING(0 2,10 2)'::geometry));
