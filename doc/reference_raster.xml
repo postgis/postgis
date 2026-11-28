@@ -9979,7 +9979,17 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                                     </programlisting>
 
                                 <para>
-                                    The <varname>callbackfunc</varname> must have two or three arguments: a 3-dimension double precision array, a 2-dimension integer array and, optionally, a variadic 1-dimension text array. The first argument <varname>value</varname> is the set of values (as double precision) from all input rasters. The three dimensions (where indexes are 1-based) are: raster #, row y, column x. The second argument <varname>position</varname> is the set of pixel positions from the output raster and input rasters. The outer dimension (where indexes are 0-based) is the raster #.  The position at outer dimension index 0 is the output raster's pixel position.  For each outer dimension, there are two elements in the inner dimension for X and Y.  The optional third argument <varname>userargs</varname> is for passing through any user-specified arguments.
+                                    The <varname>callbackfunc</varname> must have two or three arguments: a 3-dimension
+                                    double precision array, a 2-dimension integer array and, optionally, a
+                                    variadic 1-dimension text array. The first argument <varname>value</varname>
+                                    is the set of values (as double precision) from all input rasters. Its three
+                                    dimensions (where indexes are 1-based) are raster #, row y, and column x.
+                                    The second argument <varname>pos</varname> is the set of pixel positions from
+                                    the output raster and input rasters. Its outer dimension (where indexes are
+                                    0-based) is the raster #; index 0 is the output raster's pixel position. Each
+                                    inner dimension contains two elements for X and Y, which can be accessed by
+                                    positional indexing. The optional third argument <varname>userargs</varname>
+                                    passes through any user-specified arguments.
                                 </para>
 
                                 <para>
@@ -10662,11 +10672,12 @@ UPDATE dummy_rast SET map_rast = ST_MapAlgebraExpr(rast, NULL, 'mod([rast]::nume
 
 SELECT
     ST_Value(rast, 1, i, j) As origval,
-    ST_Value(map_rast, 1, i, j) As mapval
+    ST_Value(map_rast, 1, i, j, false) As mapval
 FROM dummy_rast
 CROSS JOIN generate_series(1, 3) AS i
 CROSS JOIN generate_series(1, 3) AS j
-WHERE rid = 2;</programlisting>
+WHERE rid = 2
+ORDER BY j, i;</programlisting>
 <screen role="text-primary"> origval | mapval
 ---------+--------
      253 |      1
@@ -10691,7 +10702,8 @@ SELECT DISTINCT
 FROM dummy_rast
 CROSS JOIN generate_series(1, 5) AS i
 CROSS JOIN generate_series(1, 5) AS j
-WHERE rid = 2;</programlisting>
+WHERE rid = 2
+ORDER BY origval;</programlisting>
 <screen role="text-primary"> origval | mapval
 ---------+--------
      249 |      1
@@ -10742,7 +10754,9 @@ ORDER BY title DESC;</programlisting>
 ------------+-------------------------
  source     | PNG image, 8 x 8 pixels
  classified | PNG image, 8 x 8 pixels</screen>
-                    <para>Map algebra altering the first band of a three-band raster.</para>
+                    <para>The following wind-derived pictures illustrate map algebra altering the first band of a
+                    three-band raster. The runnable example below uses the three-band
+                    <varname>dummy_rast</varname> fixture.</para>
 <informaltable>
                       <tgroup cols="2">
                         <tbody>
@@ -10764,18 +10778,19 @@ ORDER BY title DESC;</programlisting>
                       </tgroup>
                     </informaltable>
 
-                    <para>Create a new 3 band raster same pixel type from our original 3 band raster with first band altered by map algebra and remaining 2 bands unaltered.</para>
+                    <para>Create a new 3 band raster from <varname>dummy_rast</varname> with the first band
+                    altered by map algebra and bands 2 and 3 copied unchanged.</para>
                     <programlisting language="sql">
 SELECT
-    ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(rast_view),
-                ST_MapAlgebraExpr(rast_view, 1, NULL, 'tan([rast])*[rast]')
+    ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(rast),
+                ST_MapAlgebraExpr(rast, 1, NULL, 'tan([rast])*[rast]')
             ),
-            ST_Band(rast_view, 2)
+            ST_Band(rast, 2)
         ),
-        ST_Band(rast_view, 3)
-    )  As rast_view_ma
-FROM wind
-WHERE rid=167;
+        ST_Band(rast, 3)
+    ) As rast_view_ma
+FROM dummy_rast
+WHERE rid = 2;
                     </programlisting>
                 </refsection>
 
@@ -11289,9 +11304,10 @@ LANGUAGE 'plpgsql' IMMUTABLE;
 
 UPDATE dummy_rast SET map_rast = ST_MapAlgebraFct(rast, NULL, 'mod_fct(float,integer[],text[])'::regprocedure) WHERE rid = 2;
 
-SELECT ST_Value(rast, 1, i, j) As origval, ST_Value(map_rast, 1, i, j) As mapval
+SELECT ST_Value(rast, 1, i, j) As origval, ST_Value(map_rast, 1, i, j, false) As mapval
 FROM dummy_rast CROSS JOIN generate_series(1, 3) AS i CROSS JOIN generate_series(1, 3) AS j
-WHERE rid = 2;</programlisting>
+WHERE rid = 2
+ORDER BY j, i;</programlisting>
 <screen role="text-primary"> origval | mapval
 ---------+--------
      253 |      1
@@ -11333,7 +11349,8 @@ UPDATE dummy_rast SET map_rast2 = ST_MapAlgebraFct(rast,'2BUI','classify_fct(flo
 
 SELECT DISTINCT ST_Value(rast,1,i,j) As origval, ST_Value(map_rast2, 1, i, j) As mapval
 FROM dummy_rast CROSS JOIN generate_series(1, 5) AS i CROSS JOIN generate_series(1,5) AS j
-WHERE rid = 2;]]></programlisting>
+WHERE rid = 2
+ORDER BY origval;]]></programlisting>
 <screen role="text-primary"><![CDATA[ origval | mapval
 ---------+--------
      249 |      1
@@ -11360,15 +11377,14 @@ END;
 $$
 LANGUAGE 'plpgsql';
 
-SELECT ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(rast_view),
-            ST_MapAlgebraFct(rast_view, 1, NULL, 'rast_plus_tan(float,integer[],text[])'::regprocedure)
+SELECT ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(rast),
+            ST_MapAlgebraFct(rast, 1, NULL, 'rast_plus_tan(float,integer[],text[])'::regprocedure)
         ),
-        ST_Band(rast_view, 2)
+        ST_Band(rast, 2)
     ),
-    ST_Band(rast_view, 3) As rast_view_ma
-)
-FROM wind
-WHERE rid=167;
+    ST_Band(rast, 3)) As rast_view_ma
+FROM dummy_rast
+WHERE rid = 2;
                     </programlisting>
 
                     <para>The deprecated callback form above is equivalent to a
@@ -11485,7 +11501,7 @@ LANGUAGE 'plpgsql' IMMUTABLE;</programlisting>
                     <para>Passing a <type>regprodedure</type> argument to a SQL function requires the full function signature to be passed, then cast to a <type>regprocedure</type> type. To pass the above example PL/pgSQL function as an argument, the SQL for the argument is:
                     </para>
 
-<programlisting language="sql">'simple_function(double precision, double precision, integer[], text[])'::regprocedure</programlisting>
+<programlisting language="sql">'simple_function_for_two_rasters(double precision, double precision, integer[], text[])'::regprocedure</programlisting>
 
                     <para>
 Note that the argument contains the name of the function, the types of the function arguments, quotes around the name and argument types, and a cast to a <type>regprocedure</type>.
@@ -11634,10 +11650,10 @@ SELECT ST_AddBand(ST_AddBand(rasts[1], rasts[2]),rasts[3]), 4, 'map bands overla
                     <para>A compact, executable callback example. The source
                     rasters and their averaged overlap are rendered at build
                     time.</para>
-                    <programlisting language="sql">CREATE OR REPLACE FUNCTION pg_temp.raster_average(
+                    <programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.raster_average(
     value_1 double precision,
     value_2 double precision,
-    position integer[],
+    pos integer[],
     VARIADIC userargs text[]
 ) RETURNS double precision
 LANGUAGE SQL IMMUTABLE
