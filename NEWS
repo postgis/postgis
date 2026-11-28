@@ -10,6 +10,8 @@ PostGIS 3.2.11
   (Darafei Praliaskouski)
 - [tiger_geocoder] Set the install search path without executing configuration text
   (Darafei Praliaskouski)
+- GT-871, Return SQL NULL from 3D closest-point and distance-line functions with empty input geometries
+  (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 - [address_standardizer] Safely truncate full output fields (reported by Bill Sahar; fixed by Darafei Praliaskouski)
 - [address_standardizer] Reject out-of-range lexicon tokens
