@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #3701, GT-1029, [loader] Quote identifiers in pgsql2shp queries
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1043, Speed up ST_RemoveRepeatedPoints for zero-tolerance multipoints
    (reported by Evgenios Gkritsis / Athena Research Center and University of
    Piraeus, Constantinos Patsakis / Athena Research Center and University of
