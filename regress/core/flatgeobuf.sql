@@ -302,3 +302,63 @@ BEGIN
     RAISE EXCEPTION 'FlatGeobuf accepted rows with different record layouts';
 END;
 $$;
+
+-- Property indexes advance across NULL values, and varchar values are encoded.
+CREATE TEMP TABLE fgb_property_roundtrip (
+    id integer, geom geometry, before_null integer, null_value text,
+    after_null integer, varchar_value varchar
+);
+INSERT INTO fgb_property_roundtrip
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_property_roundtrip, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT ST_MakePoint(1, 2) AS geom, 11::integer AS before_null,
+            NULL::text AS null_value, 33::integer AS after_null,
+            'value'::varchar AS varchar_value
+    ) AS q
+));
+SELECT 'FG1', before_null, null_value IS NULL, after_null, varchar_value
+FROM fgb_property_roundtrip;
+DROP TABLE fgb_property_roundtrip;
+
+-- A row with no properties must not inherit the preceding feature's values.
+CREATE TEMP TABLE fgb_all_null_properties (
+    id integer, geom geometry, leading_null text, value integer
+);
+INSERT INTO fgb_all_null_properties
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_all_null_properties,
+    (SELECT ST_AsFlatGeobuf(q) FROM (VALUES
+        ('POINT(1 1)'::geometry, NULL::text, 10),
+        ('POINT(2 2)'::geometry, NULL::text, NULL::integer)
+    ) AS q(geom, leading_null, value)));
+SELECT 'FG2', id, leading_null IS NULL, value
+FROM fgb_all_null_properties;
+DROP TABLE fgb_all_null_properties;
+
+-- PostgreSQL types without FlatGeobuf property mappings are rejected.
+DO $$
+DECLARE
+    type_sql text;
+BEGIN
+    FOREACH type_sql IN ARRAY ARRAY[
+        'date', 'time', 'timestamp without time zone', 'jsonb', 'bytea'
+    ] LOOP
+        BEGIN
+            EXECUTE format(
+                'SELECT ST_AsFlatGeobuf(q) FROM '
+                '(SELECT ST_MakePoint(0, 0) AS geom, NULL::%s AS value) q',
+                type_sql);
+            RAISE EXCEPTION 'ST_AsFlatGeobuf accepted property type %', type_sql;
+        EXCEPTION WHEN OTHERS THEN
+            IF SQLERRM LIKE 'ST_AsFlatGeobuf accepted property type %' THEN
+                RAISE;
+            END IF;
+            IF SQLERRM NOT LIKE '%column type not supported%' THEN
+                RAISE;
+            END IF;
+        END;
+    END LOOP;
+END $$;
+
+SELECT 'FG3', ST_AsFlatGeobuf(q) IS NOT NULL FROM (
+    SELECT NULL::geometry, '2026-01-01 00:00:00+00'::timestamptz AS supported_value
+) q;
