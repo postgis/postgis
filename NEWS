@@ -3,6 +3,9 @@ PostGIS 3.7.1dev
 
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, [geography] Reject false intersections at
+          antipodal endpoints (Esteban Zimányi / Université libre de Bruxelles,
+          Darafei Praliaskouski)
  - GT-1386, [geometry] Accept a zero distance in the ST_ClusterWithin
           aggregate (Darafei Praliaskouski)
  - GT-1332, [topology] Allow extension upgrades through pgextwlist
