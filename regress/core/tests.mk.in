@@ -141,6 +141,7 @@ TESTS += \
 	$(topsrcdir)/regress/core/oriented_envelope \
 	$(topsrcdir)/regress/core/point_coordinates \
 	$(topsrcdir)/regress/core/out_geojson \
+	$(topsrcdir)/regress/core/x3d_empty_polyhedral_patch \
   $(topsrcdir)/regress/core/wrapx
 
 # Slow slow tests
