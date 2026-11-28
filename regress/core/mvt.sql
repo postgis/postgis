@@ -840,3 +840,11 @@ FROM (
 		ST_AsMVTGeom(ST_Point(g, 1), ST_MakeEnvelope(0, 0, 10, 10, 0), 4096) AS geom
 	FROM generate_series(1, 100) AS g
 ) AS q;
+
+-- Empty line components contribute no MVT geometry commands.
+WITH q(geom) AS (
+    VALUES
+        ('MULTILINESTRING((0 0,1 1),(2 2,3 3),(4 4,5 5))'::geometry),
+        ('MULTILINESTRING((0 0,1 1),EMPTY)'::geometry)
+)
+SELECT 'EL1', octet_length(ST_AsMVT(q)) > 0 FROM q;
