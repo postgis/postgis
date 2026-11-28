@@ -857,25 +857,34 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
     /* gml:pos pattern: 	x1 y1
         * 			x1 y1 z1
         */
-    for (p=pos, gml_dim=0, digit=false ; *pos ; pos++)
+    PG_TRY();
     {
-        if (isdigit(*pos)) digit = true;
-        if (digit && (*pos == ' ' || *(pos+1) == '\0'))
-        {
-            if (*pos == ' ') *pos = '\0';
-            gml_dim++;
-            if 	(gml_dim == 1)
-                pt.x = parse_gml_double(p, true, true);
-            else if (gml_dim == 2)
-                pt.y = parse_gml_double(p, true, true);
-            else if (gml_dim == 3)
-                pt.z = parse_gml_double(p, true, true);
+	    for (p = pos, gml_dim = 0, digit = false; *pos; pos++)
+	    {
+		    if (isdigit(*pos))
+			    digit = true;
+		    if (digit && (*pos == ' ' || *(pos + 1) == '\0'))
+		    {
+			    if (*pos == ' ')
+				    *pos = '\0';
+			    gml_dim++;
+			    if (gml_dim == 1)
+				    pt.x = parse_gml_double(p, true, true);
+			    else if (gml_dim == 2)
+				    pt.y = parse_gml_double(p, true, true);
+			    else if (gml_dim == 3)
+				    pt.z = parse_gml_double(p, true, true);
 
-            p = pos+1;
-            digit = false;
-        }
+			    p = pos + 1;
+			    digit = false;
+		    }
+	    }
     }
-    xmlFree(gmlpos);
+    PG_FINALLY();
+    {
+	    xmlFree(gmlpos);
+    }
+    PG_END_TRY();
 
     /* Test again coherent dimensions on each coord */
     if (gml_dim == 2) *hasz = false;
@@ -2210,15 +2219,11 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	{
 		lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
 	}
-	PG_CATCH();
+	PG_FINALLY();
 	{
 		xmlFreeDoc(xmldoc);
-		xmlCleanupParser();
-		PG_RE_THROW();
 	}
 	PG_END_TRY();
-
-	xmlFreeDoc(xmldoc);
 	xmlCleanupParser();
 
 	if ( root_srid != SRID_UNKNOWN )
