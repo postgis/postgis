@@ -53,6 +53,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/share_sequences.sql \
 	$(top_srcdir)/topology/test/regress/sqlmm.sql \
 	$(top_srcdir)/topology/test/regress/st_addedgemodface.sql \
+	$(top_srcdir)/topology/test/regress/st_addedgenewfaces_large.sql \
 	$(top_srcdir)/topology/test/regress/st_addedgenewfaces.sql \
 	$(top_srcdir)/topology/test/regress/st_addisoedge.sql \
 	$(top_srcdir)/topology/test/regress/st_addisonode.sql \
