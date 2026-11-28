@@ -11,3 +11,6 @@ on
 off
 rollback_metadata|f
 rollback_pixel|f
+vrt_outdb_off|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
+vrt_outdb_on|true
+vrt_not_enabled|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
