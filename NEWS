@@ -145,6 +145,9 @@ PostGIS 3.7.1dev
    fixed by Darafei Praliaskouski)
  - #6031, GT-585, [sfcgal] Fix CG_Extrude on multipolygons with empty members
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - GT-999, Reject empty GML curve segments and bound recursive parsing
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
