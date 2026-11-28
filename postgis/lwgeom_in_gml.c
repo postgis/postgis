@@ -2048,7 +2048,6 @@ lwgeom_from_gml(const char *xml, int xml_size)
 		return NULL;
 	}
 
-	/* The parser may error; this wrapper releases libxml2's document. */
 	parse_gml_document(xmldoc, xmlroot, &lwgeom, &hasz, &root_srid);
 	xmlCleanupParser();
 	/* shouldn't we be releasing xmldoc too here ? */

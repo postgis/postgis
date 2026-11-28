@@ -78,6 +78,17 @@ steps:
       - <<: *steps-env
       - <<: *steps-pg-build
 
+  gml-memorycheck-pg15:
+    image: *test-image
+    depends_on: build-pg15
+    environment:
+      PGVER: 15
+    commands:
+      - <<: *steps-env
+      - <<: *steps-start-postgresql
+      - cd build/pg$${PGVER}
+      - PGIS_GML_MEMORY_TESTS=1 make check
+
   installcheck-pg11:
     image: *test-image
     depends_on: build-pg11

@@ -244,3 +244,9 @@ ifeq (@HAVE_PROTOBUF@,yes)
 		$(top_srcdir)/regress/core/mvt_jsonb \
 		$(top_srcdir)/regress/core/geobuf
 endif
+
+# This Linux-only test reads the backend's /proc RSS. Opt in only on a Linux
+# regression job that can run the memory probe.
+ifeq ($(PGIS_GML_MEMORY_TESTS),1)
+TESTS += $(top_srcdir)/regress/core/in_gml_memory
+endif
