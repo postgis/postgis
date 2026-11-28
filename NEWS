@@ -180,6 +180,8 @@ PostGIS 3.7.1dev
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #6152, GT-1019, Fix ST_ShortestLine and ST_Distance for segments and arcs
    (reported by Dan Baston; fixed by Darafei Praliaskouski)
+ - GT-1014, Compare matching NaN NURBS knots as equal
+   (Darafei Praliaskouski)
 
 * Enhancements *
 

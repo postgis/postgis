@@ -88,7 +88,7 @@ lwnurbscurve_knot_same(const LWNURBSCURVE *curve1, const LWNURBSCURVE *curve2)
 			lwnurbscurve_uniform_knot_value(curve1->degree, npoints, i);
 		double knot2 = curve2->knots ? curve2->knots[i] :
 			lwnurbscurve_uniform_knot_value(curve2->degree, npoints, i);
-		if (!FP_EQUALS(knot1, knot2))
+		if (!(isnan(knot1) && isnan(knot2)) && !FP_EQUALS(knot1, knot2))
 			return LW_FALSE;
 	}
 
