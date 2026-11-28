@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1006, [geometry] Ignore uncoded MARC21 subfields in ST_GeomFromMARC21
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
  - GT-1033, [raster] Fix a NULL-band dereference in ST_Union
    (reported by Sven Klemm / Tiger Data; fixed by
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
