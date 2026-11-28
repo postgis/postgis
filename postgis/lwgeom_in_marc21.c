@@ -43,6 +43,7 @@ static LWGEOM* parse_marc21(xmlNodePtr xnode);
  *    https://www.loc.gov/marc/bibliographic/bd034.html
  *
  * Copyright (C) 2021 University of Münster (WWU), Germany
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Written by Jim Jones <jim.jones@uni-muenster.de>
  *
  **********************************************************************/
@@ -189,6 +190,10 @@ static int is_literal_valid(const char *literal) {
 
 }
 
+static inline bool
+has_decimal_separator_at(const char *literal, size_t position, size_t literal_length)
+{ return position < literal_length && literal[position] == '.'; }
+
 static double parse_geo_literal(char *literal) {
 
 	/**
@@ -288,14 +293,11 @@ static double parse_geo_literal(char *literal) {
 		}
 
 		/*
-		 * checks if the literal is encoded in decimal degrees
-		 *
-		 * is_literal_valid() only guarantees 3 digits of degrees, so every
-		 * separator position below has to be checked against the length
-		 * before it is read.
+		 * is_literal_valid() allows literals shorter than the fixed separator
+		 * offsets, so check the length before each read.
 		 */
-		if (start_literal + numdigits_degrees < literal_length &&
-		    literal[start_literal + numdigits_degrees] == '.') {
+		if (has_decimal_separator_at(literal, start_literal + numdigits_degrees, literal_length))
+		{
 
 			/**
 			 * decimal degrees: hddd.dddddd (hemisphere-degrees.decimal degrees)
@@ -312,10 +314,10 @@ static double parse_geo_literal(char *literal) {
 
 			POSTGIS_DEBUGF(2, "    parsed decimal degrees: %s", dec);
 			pfree(dec);
-
-		/* checks if the literal is encoded in decimal minutes */
-		} else if (start_literal + numdigits_degrees + numdigits_minutes < literal_length &&
-			   literal[start_literal + numdigits_degrees + numdigits_minutes] == '.') {
+		}
+		else if (has_decimal_separator_at(
+			     literal, start_literal + numdigits_degrees + numdigits_minutes, literal_length))
+		{
 
 			/**
 			 * decimal minutes: hdddmm.mmmm (cardinal direction|degrees|minutes.decimal minutes)
@@ -337,10 +339,12 @@ static double parse_geo_literal(char *literal) {
 			result = atof(dgr) + (atof(min) / 60);
 
 			pfree(min);
-
-		/* checks if the literal is encoded in decimal seconds */
-		} else if (start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds < literal_length &&
-			   literal[start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds] == '.') {
+		}
+		else if (has_decimal_separator_at(literal,
+						  start_literal + numdigits_degrees + numdigits_minutes +
+						      numdigits_seconds,
+						  literal_length))
+		{
 
 			/**
 			 * decimal seconds: hdddmmss.sss (hemisphere-degrees-minutes-seconds.decimal seconds)
@@ -367,9 +371,7 @@ static double parse_geo_literal(char *literal) {
 			POSTGIS_DEBUGF(2, "    parsed decimal seconds: %s", sec);
 			pfree(min);
 			pfree(sec);
-
 		}
-
 	}
 
 	/**
