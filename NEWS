@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-851, Match geometry metadata by type OID
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
  - GT-799, [srs] Allow custom WKT2 definitions longer than 2048 characters in spatial_ref_sys
           (Darafei Praliaskouski) - #3318, GT-596, GH-941, [raster] Fix ST_MapAlgebra mask radius
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
