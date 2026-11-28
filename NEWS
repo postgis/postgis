@@ -117,6 +117,8 @@ PostGIS 3.7.1dev
    Darafei Praliaskouski)
  - GT-965, [loader] Quote DBF field names in shp2pgsql SQL
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-980, GT-266, [topology] Fix compiler warnings for 64-bit IDs
+   (Nicklas Larsson, Darafei Praliaskouski)
 
 * Enhancements *
 
