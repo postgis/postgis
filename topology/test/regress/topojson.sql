@@ -92,6 +92,42 @@ SELECT 'A3-vanilla', feature_name, topology.AsTopoJSON(feature, null)
  WHERE feature_name IN ('P6')
  ORDER BY feature_name;
 
+-- Stored search_path text must not be executed as SQL.
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+DO $$
+BEGIN
+  PERFORM pg_catalog.set_config(
+    'search_path',
+    'public,x;CREATE/**/TABLE/**/IF/**/NOT/**/EXISTS/**/public.sec035_search_path_marker/**/AS/**/SELECT/**/current_user/**/AS/**/who;--',
+    true
+  );
+  PERFORM topology.AsTopoJSON(
+    (SELECT feature FROM features.land_parcels WHERE feature_name = 'P1'),
+    NULL::regclass
+  );
+END
+$$;
+SELECT to_regclass('public.sec035_search_path_marker') IS NOT NULL;
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+
+-- Areal AsTopoJSON must restore quoted schema names in the caller path.
+CREATE SCHEMA "quoted schema";
+DO $$
+DECLARE
+  caller_path text := '"quoted schema", public, topology';
+BEGIN
+  PERFORM pg_catalog.set_config('search_path', caller_path, true);
+  PERFORM topology.AsTopoJSON(
+    (SELECT feature FROM features.land_parcels WHERE feature_name = 'P1'),
+    NULL::regclass
+  );
+  IF pg_catalog.current_setting('search_path') <> caller_path THEN
+    RAISE EXCEPTION 'areal AsTopoJSON did not restore search_path';
+  END IF;
+END
+$$;
+DROP SCHEMA "quoted schema";
+
 SELECT 'P1-vanilla', feature_name, topology.AsTopoJSON(feature, null)
  FROM features.traffic_signs
  WHERE feature_name IN ('S2')

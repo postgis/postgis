@@ -57,10 +57,19 @@ AS $$
 DECLARE
   relid regclass;
   seqid oid;
+  seq_count bigint;
+  is_identity boolean;
+  default_expr text;
+  sequence_name text;
 BEGIN
   relid := (pg_catalog.quote_ident(atopology) || '.' || pg_catalog.quote_ident(atable))::regclass;
 
-  SELECT d.refobjid
+  SELECT a.attidentity <> ''
+  FROM pg_catalog.pg_attribute a
+  WHERE a.attrelid = relid AND a.attname = acolumn
+  INTO is_identity;
+
+  SELECT count(DISTINCT d.refobjid), min(d.refobjid)
   FROM pg_catalog.pg_attribute a
   JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
   JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_attrdef'::regclass
@@ -68,14 +77,36 @@ BEGIN
                              AND d.refclassid = 'pg_catalog.pg_class'::regclass
   JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
   WHERE a.attrelid = relid AND a.attname = acolumn
-  INTO seqid;
+  INTO seq_count, seqid;
 
-  IF seqid IS NULL THEN
+  IF seq_count > 1 THEN
+    RAISE EXCEPTION 'Column %.% default depends on multiple sequences',
+      relid::text, pg_catalog.quote_ident(acolumn);
+  END IF;
+
+  IF seq_count = 0 AND is_identity THEN
     seqid := pg_catalog.pg_get_serial_sequence(relid::text, acolumn)::regclass;
   END IF;
 
+  IF seq_count = 0 AND NOT is_identity THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = relid AND a.attname = acolumn
+    INTO default_expr;
+
+    -- pg_depend has no edge for nextval('name'::text), because the sequence
+    -- name is resolved when the expression runs. Accept only this
+    -- built-in call with a literal argument; never execute the column default.
+    IF default_expr ~ E'^nextval\\(\\(''.*''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
   IF seqid IS NULL THEN
-    RAISE EXCEPTION 'Could not find the sequence behind %.%',
+    RAISE EXCEPTION 'Could not find a sequence dependency for %.%',
       relid::text, pg_catalog.quote_ident(acolumn);
   END IF;
 

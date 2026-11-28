@@ -206,6 +206,9 @@ PostGIS 3.7.1dev
  - GT-1024, Read TopoGeometry fields directly in TopologySummary and related
    functions (reported by Sven Klemm / Tiger Data; fixed by
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1016, [topology] Preserve ValidateTopology search_path and resolve IDs
+   (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
