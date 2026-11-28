@@ -41,4 +41,14 @@ SELECT c, ST_Covers(g::geography, g::geography) FROM
     ('geog_covers_self_point', 'POINT (0 20)'),
     ('geog_covers_self_line', 'LINESTRING (35 35, 35 15, 15 15)'),
     ('geog_covers_self_polygon', 'POLYGON((0 40, 40 40, 40 0, 0 0, 0 40))')
-) AS u(c, g)
+) AS u(c, g);
+
+-- Empty members are skipped when testing collection coverage
+SELECT 'geog_covers_line_empty_member', ST_Covers(
+	'LINESTRING(0 0, 1 1)'::geography,
+	'GEOMETRYCOLLECTION(LINESTRING EMPTY, LINESTRING(0 0, 1 1))'::geography
+);
+SELECT 'geog_covers_poly_empty_member', ST_Covers(
+	'POLYGON((0 40, 40 40, 40 0, 0 0, 0 40))'::geography,
+	'GEOMETRYCOLLECTION(LINESTRING EMPTY, LINESTRING(35 35, 35 15, 15 15))'::geography
+);
