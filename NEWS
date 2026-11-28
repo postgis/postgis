@@ -188,6 +188,8 @@ PostGIS 3.7.1dev
  - GT-1010, [topology] Preserve 64-bit edge identifiers when splitting faces
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - GT-1015, [topology] ST_NewEdgesSplit preserves lineal TopoGeometry relations
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
