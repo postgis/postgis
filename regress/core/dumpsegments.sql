@@ -77,3 +77,7 @@ SELECT '#5240',  dp.path, ST_AsText(dp.geom)
 
 SELECT '#5240',  dp.path, ST_AsText(dp.geom)
 	FROM ( SELECT ST_GeomFromText('MULTIPOLYGON (EMPTY, ((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)) )', 4326) As the_geom ) As foo1, ST_DumpSegments(foo1.the_geom) AS dp;
+
+SELECT 'dumpsegments17', path = array_fill(1, ARRAY[32]), ST_AsText(geom)
+FROM ST_DumpSegments(ST_GeomFromText(repeat('GEOMETRYCOLLECTION(', 31) ||
+                                     'LINESTRING(0 0,1 1)' || repeat(')', 31)));

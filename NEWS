@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #5905, GT-954, [geometry] Bound ST_Dump, ST_DumpPoints and ST_DumpSegments nesting and keep complete paths (reported by dmyzl; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
 - GT-114, Test upgrade hooks with an ST_Union view on pre-12 PostgreSQL (Sandro Santilli)
 - GT-858, Reject mismatched row layouts in ST_AsMVT, ST_AsGeobuf, and ST_AsFlatGeobuf
   (reported by Dawid Żak / Software Mansion; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
