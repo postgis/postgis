@@ -1912,11 +1912,7 @@ rt_band_get_nearest_pixel(rt_band band,
 				for (k = 0; k < (uint32_t)_max; k++)
 				{
 					/* this is O(distance^2) overall, stay cancellable */
-					LW_ON_INTERRUPT(
-						if (count) rtdealloc(*npixels);
-						*npixels = NULL;
-						return -1;
-					);
+					LW_ON_INTERRUPT(if (count) rtdealloc(*npixels); *npixels = NULL; return -1;);
 
 					/* check that _x and _y are not outside max extent */
 					if (_x < max_extent[0] || _x > max_extent[2] || _y < max_extent[1] ||
