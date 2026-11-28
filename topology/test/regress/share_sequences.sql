@@ -35,4 +35,19 @@ SELECT max(edge_id)||' max edge_id temp02.edge_data' from temp02.edge_data;
 SELECT max(node_id)||' max node_id temp02.node' from temp02.node;
 SELECT max(face_id)||' max face_id temp02.face' from temp02.face;
 
+-- A constant text argument to nextval is late-bound and has no pg_depend edge.
+SELECT topology.CreateTopology('temp03',4326) > 0;
+CREATE SEQUENCE temp03_node_seq START WITH 2001;
+CREATE SEQUENCE temp03_edge_seq START WITH 2002;
+CREATE SEQUENCE temp03_face_seq START WITH 2003;
+ALTER TABLE temp03.node ALTER COLUMN node_id SET DEFAULT nextval('temp03_node_seq'::text);
+ALTER TABLE temp03.edge_data ALTER COLUMN edge_id SET DEFAULT nextval('temp03_edge_seq'::text);
+ALTER TABLE temp03.face ALTER COLUMN face_id SET DEFAULT nextval('temp03_face_seq'::text);
+SELECT topology.AddNode('temp03', 'SRID=4326;POINT(0 0)');
+SELECT topology.AddEdge('temp03', 'SRID=4326;LINESTRING(0 0, 10 0)');
+SELECT topology.AddEdge('temp03', 'SRID=4326;LINESTRING(10 0, 10 10)');
+SELECT topology.AddEdge('temp03', 'SRID=4326;LINESTRING(10 10, 0 10)');
+SELECT topology.AddEdge('temp03', 'SRID=4326;LINESTRING(0 10, 0 0)');
+SELECT topology.AddFace('temp03', 'SRID=4326;POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))');
+
 ROLLBACK;
