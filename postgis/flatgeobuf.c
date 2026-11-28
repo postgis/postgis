@@ -312,10 +312,10 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			ci++;
 			continue;
 		}
+		typoid = getBaseType(TupleDescAttr(ctx->tupdesc, i)->atttypid);
 		ensure_properties_size(ctx, offset + sizeof(ci));
 		flatgeobuf_write_le16(ctx->ctx->properties + offset, ci);
 		offset += sizeof(ci);
-		typoid = getBaseType(TupleDescAttr(ctx->tupdesc, i)->atttypid);
 		switch (typoid)
 		{
 		case BOOLOID:
@@ -402,11 +402,9 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 		ci++;
 	}
 
+	ctx->ctx->properties_len = offset;
 	if (offset > 0)
-	{
 		POSTGIS_DEBUGF(3, "offset %ld", offset);
-		ctx->ctx->properties_len = offset;
-	}
 }
 
 void
