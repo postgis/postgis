@@ -56,6 +56,9 @@ PostGIS 3.7.1dev
  - GT-877, Reject malformed and infinite FlatGeobuf datetimes
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
     Darafei Praliaskouski)
+ - GT-852, Preserve caller-owned geometry during typmod enforcement
+   (reported by Dawid Żak / Software Mansion;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
