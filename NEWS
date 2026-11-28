@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - Fix a memory leak when unstroking an empty polygon ring
+          (Darafei Praliaskouski)
+
  - GT-955, Handle non-finite query bounds in selectivity estimates (Darafei
           Praliaskouski)
 
