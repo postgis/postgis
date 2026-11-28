@@ -113,11 +113,11 @@ BEGIN
 
     json := '{ "type": "MultiPolygon", "arcs": [';
 
-    -- SET LOCAL, not SET: on error the restore below is not reached, and
-    -- without LOCAL the caller keeps resolving unqualified names in a schema
-    -- owned by whoever created the topology.
-    EXECUTE 'SHOW search_path' INTO old_search_path;
-    EXECUTE 'SET LOCAL search_path TO ' || quote_ident(toponame) || ',' || old_search_path;
+    -- This setting is transaction-local. Restore it explicitly on normal
+    -- completion; transaction or savepoint rollback also restores plain SET.
+    old_search_path := pg_catalog.current_setting('search_path');
+    PERFORM pg_catalog.set_config(
+      'search_path', quote_ident(toponame) || ',' || old_search_path, true);
 
     SELECT array_agg(id) as f
     FROM ( SELECT (topology.GetTopoGeomElements(tg))[1] as id ) as f
@@ -320,7 +320,7 @@ FROM _edgepath
 
     json := json || array_to_string(comptxt, ',') || ']}';
 
-    EXECUTE 'SET LOCAL search_path TO ' || old_search_path;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 
   ELSIF tg.type = 4 THEN -- collection
     RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';
