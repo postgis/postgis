@@ -643,3 +643,22 @@ SELECT NULL FROM topology.DropTopology ('t6064');
 
 
 
+
+-- #2038: inserting the start can move an edge that was disjoint from the input.
+SELECT '#2038.closed.setup', CreateTopology('t2038_closed') > 0;
+SELECT '#2038.closed.seed', count(*) FROM TopoGeo_AddLineString('t2038_closed',
+  'LINESTRING(72.91981 20.95009,72.91082 20.95759)');
+SELECT '#2038.closed.insert', count(*) FROM TopoGeo_AddLineString('t2038_closed',
+  'LINESTRING(72.9123215921439 20.9563372813038,72.9122229474764 20.9564195766326,
+              72.9130010661966 20.9562352183313,72.9123215921439 20.9563372813038)');
+SELECT '#2038.closed.invalid', count(*) FROM ValidateTopology('t2038_closed');
+SELECT DropTopology('t2038_closed');
+
+SELECT '#2038.open.setup', CreateTopology('t2038_open') > 0;
+SELECT '#2038.open.seed', count(*) FROM TopoGeo_AddLineString('t2038_open',
+  'LINESTRING(72.91981 20.95009,72.91082 20.95759)');
+SELECT '#2038.open.insert', count(*) FROM TopoGeo_AddLineString('t2038_open',
+  'LINESTRING(72.9123215921439 20.9563372813038,72.9122229474764 20.9564195766326,
+              72.9130010661966 20.9562352183313)');
+SELECT '#2038.open.invalid', count(*) FROM ValidateTopology('t2038_open');
+SELECT DropTopology('t2038_open');

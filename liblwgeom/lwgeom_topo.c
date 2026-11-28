@@ -5227,12 +5227,13 @@ _lwt_SplitEdgeAtProjectedPoint(LWT_TOPOLOGY *topo, const LWT_ISO_EDGE *e, LWGEOM
  * @param findFace if non-zero the code will determine which face
  *        contains the given point (unless it is known to be NOT
  *        isolated)
+ * @param preOverlay only repair an off-edge point before the line overlay
  * @param moved if not-null will be set to 0 if the point was added
  *              w/out any snapping or 1 otherwise.
  */
 static LWT_ELEMID
 _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
-              findFace, int *moved)
+              findFace, bool preOverlay, int *moved)
 {
 	uint64_t num, i;
 	double mindist = FLT_MAX;
@@ -5300,10 +5301,10 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
         mindist = dist;
       }
     }
-    if ( id )
+    _lwt_release_nodes(nodes, num);
+    if (id)
     {
       /* found an existing node */
-      if ( nodes ) _lwt_release_nodes(nodes, num);
       if ( moved ) *moved = mindist == 0 ? 0 : 1;
       return id;
     }
@@ -5326,6 +5327,11 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
   if ( num )
   {
   LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " edges", tol, num);
+  if (preOverlay && num != 1)
+  {
+  	_lwt_release_edges(edges, num);
+  	return 0;
+  }
 
   /* Order by distance if there are more than a single return */
   if ( num > 1 )
@@ -5372,6 +5378,20 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
     prj = lwgeom_closest_point(g, pt);
     if ( moved ) *moved = lwgeom_same(prj,pt) ? 0 : 1;
     prj = _lwt_ProjectedPointKeepZ(prj, point);
+    if (preOverlay)
+    {
+    	const POINTARRAY *epa = e->geom->points;
+    	const POINT2D *projected = getPoint2d_cp(lwgeom_as_lwpoint(prj)->point, 0);
+    	/* before overlay, an edge the point lies on needs no repair */
+    	if (lwgeom_mindistance2d(g, pt) == 0 ||
+    	    p2d_same(projected, getPoint2d_cp(epa, 0)) ||
+    	    p2d_same(projected, getPoint2d_cp(epa, epa->npoints - 1)))
+    	{
+    		lwgeom_free(prj);
+    		_lwt_release_edges(edges, num);
+    		return 0;
+    	}
+    }
     const POINT2D *pt = getPoint2d_cp(lwgeom_as_lwpoint(prj)->point, 0);
     contains = ptarray_contains_point_partial(e->geom->points, pt, 0, NULL) == LW_BOUNDARY;
     /* In order to reduce the robustness issues, we'll pick
@@ -5412,7 +5432,7 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
   }
   _lwt_release_edges(edges, num);
   }
-  else
+  else if (!preOverlay)
   {
     /* The point is isolated, add it as such */
     /* TODO: pass 1 as last argument (skipChecks) ? */
@@ -5432,7 +5452,7 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
 LWT_ELEMID
 lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol)
 {
-  return _lwt_AddPoint(topo, point, tol, 1, NULL);
+  return _lwt_AddPoint(topo, point, tol, 1, false, NULL);
 }
 
 /* Return identifier of an equal edge, 0 if none or -1 on error
@@ -5919,7 +5939,7 @@ _lwt_AddLineEdge( LWT_TOPOLOGY* topo, LWLINE* edge, double tol,
   }
   nid[0] = _lwt_AddPoint( topo, start_point,
                           _lwt_minTolerance(lwpoint_as_lwgeom(start_point)),
-                          handleFaceSplit, &mm );
+                          handleFaceSplit, false, &mm);
   lwpoint_free(start_point); /* too late if lwt_AddPoint calls lwerror */
   if ( nid[0] == -1 ) return -1; /* lwerror should have been called */
   moved += mm;
@@ -5934,7 +5954,7 @@ _lwt_AddLineEdge( LWT_TOPOLOGY* topo, LWLINE* edge, double tol,
   }
   nid[1] = _lwt_AddPoint( topo, end_point,
                           _lwt_minTolerance(lwpoint_as_lwgeom(end_point)),
-                          handleFaceSplit, &mm );
+                          handleFaceSplit, false, &mm);
   moved += mm;
   lwpoint_free(end_point); /* too late if lwt_AddPoint calls lwerror */
   if ( nid[1] == -1 ) return -1; /* lwerror should have been called */
@@ -6227,6 +6247,25 @@ _lwt_AddLine(LWT_TOPOLOGY* topo, LWLINE* line, double tol, int* nedges,
   if ( tmp != (LWGEOM*)line ) lwgeom_free(tmp);
   if ( ! noded ) return NULL; /* should have called lwerror already */
   LWDEBUGG(1, noded, "Noded");
+
+  /*
+   * Inserting a start just off an edge can bend that edge into the line.
+   * Repair it before overlay so noding sees the resulting intersection.
+   * Leave exact intersections and isolated starts to the overlay.
+   * Stable: the start uses the same tolerance as _lwt_AddLineEdge.
+   */
+  if (!lwgeom_is_empty(noded))
+  {
+  	LWPOINT *start = lwline_get_lwpoint(line, 0);
+  	LWT_ELEMID id =
+  	    _lwt_AddPoint(topo, start, _lwt_minTolerance(lwpoint_as_lwgeom(start)), handleFaceSplit, true, NULL);
+  	lwpoint_free(start);
+  	if (id < 0)
+  	{
+  		lwgeom_free(noded);
+  		return NULL;
+  	}
+  }
 
   qbox = *lwgeom_get_bbox( lwline_as_lwgeom(line) );
   LWDEBUGF(1, "Line BOX is %.15g %.15g, %.15g %.15g", qbox.xmin, qbox.ymin,
