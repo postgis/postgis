@@ -215,7 +215,11 @@ ifeq ($(INTERRUPTTESTS),yes)
 	TESTS += \
 		$(top_srcdir)/regress/core/interrupt \
 		$(top_srcdir)/regress/core/interrupt_relate \
-		$(top_srcdir)/regress/core/interrupt_buffer
+		$(top_srcdir)/regress/core/interrupt_buffer \
+		$(top_srcdir)/regress/core/interrupt_median
+ifeq ($(HAVE_PROTOBUF),yes)
+	TESTS += $(top_srcdir)/regress/core/interrupt_wagyu
+endif
 endif
 
 ifeq ($(HAVE_JSON),yes)

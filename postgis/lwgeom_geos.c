@@ -21,6 +21,7 @@
  * Copyright 2009-2014 Sandro Santilli <strk@kbt.io>
  * Copyright 2008 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2001-2003 Refractions Research Inc.
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -1013,7 +1014,9 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 }
 
 /*
- * Read the quad_segs buffer parameter.
+ * Read the quad_segs buffer parameter: a positive number of segments per
+ * quarter circle. ST_Buffer(geometry, float8, integer) passes its count
+ * through here as well.
  *
  * GEOS works out the segments of a full circle as 4 * quadrantSegments in an
  * int, so from 2^29 upwards that product overflows and the buffer comes back
@@ -1021,10 +1024,8 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
  * way in has its own overflow for a value that does not fit an int at all.
  * Both now say so instead.
  *
- * Only the top of the range is a problem. GEOS treats zero and negative
- * quadrant-segment counts as one, so those have always produced a buffer and
- * are still accepted; refusing them would break ST_Buffer(geometry, float8,
- * integer) for anything that passes 0.
+ * Zero and negative values are not segment counts and are refused; the join
+ * style is chosen with join= and mitre_limit=.
  */
 static bool
 parse_quadrant_segments(const char *val, int *quadsegs)
@@ -1034,9 +1035,14 @@ parse_quadrant_segments(const char *val, int *quadsegs)
 
 	errno = 0;
 	parsed = strtol(val, &end, 10);
-	if (errno != 0 || end == val || *end != '\0' || parsed < INT_MIN || parsed > INT_MAX / 4)
+	if (errno != 0 || end == val || *end != '\0' || parsed <= 0 || parsed > INT_MAX / 4)
 	{
-		lwpgerror("Invalid buffer parameter: quad_segs=%s (accept: %d to %d)", val, INT_MIN, INT_MAX / 4);
+		if (parsed <= 0 && errno == 0 && end != val && *end == '\0')
+			lwpgerror("quad_segs must be a positive number of segments, got %s", val);
+		else if (parsed > INT_MAX / 4 && errno == 0)
+			lwpgerror("quad_segs is too large: %s (maximum %d)", val, INT_MAX / 4);
+		else
+			lwpgerror("Invalid buffer parameter: quad_segs=%s", val);
 		return false;
 	}
 

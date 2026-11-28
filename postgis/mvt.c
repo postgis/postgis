@@ -28,6 +28,8 @@
 #include <float.h>
 #include <math.h>
 
+#include "postgres.h"
+#include "miscadmin.h"
 #include "mvt.h"
 #include "lwgeom_geos.h"
 
@@ -1234,6 +1236,8 @@ mvt_clip_and_validate(LWGEOM *lwgeom, uint8_t basic_type, uint32_t extent, uint3
 	}
 
 	clipped_lwgeom = lwgeom_wagyu_clip_by_box(lwgeom, &clip_box);
+	/* Wagyu reports an interrupt by returning NULL after unwinding its C++ stack. */
+	CHECK_FOR_INTERRUPTS();
 
 	return clipped_lwgeom;
 }
