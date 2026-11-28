@@ -33,6 +33,8 @@ PostGIS 3.7.1dev
  - GT-595, [raster] Preserve small nonzero warp scales (Darafei Praliaskouski)
  - #3318, GT-596, GH-941, [raster] Fix ST_MapAlgebra mask radius
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - GT-851, Match geometry metadata by type OID
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
 PostGIS 3.7.0
