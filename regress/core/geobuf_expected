@@ -32,3 +32,4 @@ int8_min_property|0a01761800221b0a190a0608001a0202046a0b208080808080808080800172
 window_ok|2
 ERROR:  geobuf_agg_transfn: all rows must share the same column layout
 geobuf_precision_window_eq|t
+domain_type_dispatch|t
