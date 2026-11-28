@@ -523,8 +523,9 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 		pt.x = inner->list[0].x;
 		pt.y = inner->list[0].y;
 
-		pt2.x = inner->list[1].x;
-		pt2.y = inner->list[1].y;
+		/* A one vertex ring has no second point to test */
+		pt2.x = inner->list[inner->n > 1 ? 1 : 0].x;
+		pt2.y = inner->list[inner->n > 1 ? 1 : 0].y;
 
 		/*
 		 * If we assume that the case of the "big polygon w/o hole
