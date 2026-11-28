@@ -10,6 +10,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -59,6 +60,16 @@ Datum RASTER_setGDALOpenOptions(PG_FUNCTION_ARGS);
 /* warp a raster using GDAL Warp API */
 Datum RASTER_GDALWarp(PG_FUNCTION_ARGS);
 
+static void
+rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
+{
+	if (dataset)
+		GDALClose(dataset);
+	if (vsi_file)
+		VSIFCloseL(vsi_file);
+	VSIUnlink("/vsimem/in.dat");
+}
+
 /* ----------------------------------------------------------------
  * Returns raster from GDAL raster
  * ---------------------------------------------------------------- */
@@ -69,8 +80,8 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	bytea *bytea_data;
 	uint8_t *data;
 	int data_len = 0;
-	VSILFILE *vsifp = NULL;
-	GDALDatasetH hdsSrc;
+	VSILFILE *volatile vsifp = NULL;
+	GDALDatasetH volatile hdsSrc = NULL;
 	int32_t srid = -1; /* -1 for NULL */
 
 	rt_pgraster *pgraster = NULL;
@@ -90,29 +101,33 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(1))
 		srid = clamp_srid(PG_GETARG_INT32(1));
 
-	/* create memory "file" */
-	vsifp = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
-	if (vsifp == NULL)
-	{
-		PG_FREE_IF_COPY(bytea_data, 0);
-		elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
-		PG_RETURN_NULL();
-	}
-
 	/* register all GDAL drivers */
 	rt_util_gdal_register_all(0);
 
-	/* open GDAL raster */
-	hdsSrc = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
-	if (hdsSrc == NULL)
+	PG_TRY();
 	{
-		VSIFCloseL(vsifp);
-		PG_FREE_IF_COPY(bytea_data, 0);
-		elog(
-		    ERROR,
-		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. Check that the bytea is of a GDAL supported format");
-		PG_RETURN_NULL();
-	}
+		/* create memory "file" */
+		vsifp = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
+		if (!vsifp)
+		{
+			elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
+		}
+
+		/*
+		 * Do not let a GDAL descriptor read its named sources while out-db access
+		 * is disabled. The post-open file list below is a second check, not a gate
+		 * on GDAL's open-time file access.
+		 */
+		if (enable_outdb_rasters)
+			hdsSrc = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
+		else
+			hdsSrc = rt_util_gdal_open_standalone("/vsimem/in.dat", GA_ReadOnly, 1);
+		if (!hdsSrc)
+		{
+			elog(
+			    ERROR,
+			    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters");
+		}
 
 #if POSTGIS_DEBUG_LEVEL > 3
 	{
@@ -132,19 +147,18 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	 * this into a read of any file the server can reach.  Out-db rasters are
 	 * the feature for referencing files, so require them to be enabled.
 	 */
-	if (!enable_outdb_rasters) {
+	if (!enable_outdb_rasters)
+	{
 		char **files = GDALGetFileList(hdsSrc);
 		int i;
 		int nfiles = CSLCount(files);
 
-		for (i = 0; i < nfiles; i++) {
+		for (i = 0; i < nfiles; i++)
+		{
 			if (strcmp(files[i], "/vsimem/in.dat") == 0)
 				continue;
 
 			CSLDestroy(files);
-			GDALClose(hdsSrc);
-			VSIFCloseL(vsifp);
-			PG_FREE_IF_COPY(bytea_data, 0);
 			elog(ERROR,
 			     "RASTER_fromGDALRaster: Input references an external file. "
 			     "Enable out-db rasters to permit that");
@@ -155,9 +169,13 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 
 	/* convert GDAL raster to raster */
 	raster = rt_raster_from_gdal_dataset(hdsSrc);
+	}
+	PG_FINALLY();
+	{
+		rtpg_gdal_close_input(hdsSrc, vsifp);
+	}
+	PG_END_TRY();
 
-	GDALClose(hdsSrc);
-	VSIFCloseL(vsifp);
 	PG_FREE_IF_COPY(bytea_data, 0);
 
 	if (raster == NULL)
