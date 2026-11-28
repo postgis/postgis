@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-955, Handle non-finite query bounds in selectivity estimates (Darafei
+          Praliaskouski)
+
  - GT-857, [raster] Validate map-algebra callback signatures and privileges
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
