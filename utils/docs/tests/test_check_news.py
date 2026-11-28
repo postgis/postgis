@@ -109,7 +109,7 @@ class NewsValidationTest(unittest.TestCase):
         self.fixture.write_news(
             BASE_NEWS.replace(
                 " - Existing unreleased fix",
-                " - New unreleased fix\n - Existing unreleased fix",
+                " - #1234, New unreleased fix (Author)\n - Existing unreleased fix",
             )
         )
         result = self.fixture.check_news(self.fixture.base_commit)
@@ -124,7 +124,7 @@ class NewsValidationTest(unittest.TestCase):
         self.fixture.write_news(
             base_news.replace(
                 " - Existing unreleased fix",
-                " - New unreleased fix\n - Existing unreleased fix",
+                " - #1234, New unreleased fix (Author)\n - Existing unreleased fix",
             )
         )
 
@@ -158,6 +158,24 @@ class NewsValidationTest(unittest.TestCase):
         result = self.fixture.check_news(self.fixture.base_commit)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("New misplaced legacy-format fix", result.stdout)
+
+    def test_moving_released_entry_credit_to_continuation_is_not_a_new_entry(self):
+        base_news = BASE_NEWS.replace(
+            " - Existing released fix",
+            " - Existing released fix (Author)",
+        )
+        self.fixture.write_news(base_news)
+        self.fixture.git("add", "NEWS")
+        self.fixture.git("commit", "-m", "released NEWS credit")
+        target = self.fixture.git("rev-parse", "HEAD").stdout.strip()
+        self.fixture.write_news(
+            base_news.replace(
+                " - Existing released fix (Author)",
+                " - Existing released fix\n          (Author)",
+            )
+        )
+        result = self.fixture.check_news(target)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_rewording_released_entry_heading_fails(self):
         self.fixture.write_news(
@@ -245,7 +263,7 @@ class NewsValidationTest(unittest.TestCase):
 
             * Bug Fixes *
 
-             - First fix after the release
+             - #1234, First fix after the release (Author)
 
             """
             + (self.fixture.repo / "NEWS").read_text(encoding="utf-8")
@@ -285,7 +303,7 @@ class NewsValidationTest(unittest.TestCase):
         self.fixture.write_news(
             BASE_NEWS.replace(
                 " - Existing unreleased fix",
-                " - New feature fix\n - Existing unreleased fix",
+                " - GH-1234, New feature fix (Author)\n - Existing unreleased fix",
             )
         )
         self.fixture.git("add", "NEWS")

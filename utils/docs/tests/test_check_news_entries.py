@@ -1,0 +1,40 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_news_entries import check_blank_list, check_credit, check_layout, check_ticket
+
+
+class EntryRules(unittest.TestCase):
+    def test_ticket_reference(self):
+        self.assertFalse(check_ticket([" - #1234, Fix (Name)"]))
+        self.assertTrue(check_ticket([" - Fix (Name)"]))
+
+    def test_single_credit_group(self):
+        self.assertFalse(check_credit([" - #1234, Fix (Name)"]))
+        self.assertTrue(check_credit([" - #1234, Fix (Name) (Other)"]))
+
+    def test_reporter_and_fixer_credit(self):
+        self.assertFalse(check_credit([" - #1234, Fix (reported by Reporter; fixed by Author)"]))
+        self.assertTrue(check_credit([" - #1234, Fix (reported by Reporter)"]))
+
+    def test_duplicate_person(self):
+        self.assertTrue(check_credit([" - #1234, Fix (Name, Name)"]))
+        self.assertFalse(check_credit([" - #1234, Fix (Name, Other)"]))
+
+    def test_line_length(self):
+        self.assertFalse(check_layout([" - #1, Fix (Name)"]))
+        self.assertTrue(check_layout([" - #1, " + "x" * 80 + " (Name)"]))
+
+    def test_continuation_indent(self):
+        self.assertFalse(check_layout([" - #1, Fix (Name)", "          details"]))
+        self.assertTrue(check_layout([" - #1, Fix (Name)", "   details"]))
+
+    def test_blank_inside_entry_list(self):
+        self.assertFalse(check_blank_list([" - one", " - two"]))
+        self.assertTrue(check_blank_list([" - one", "", " - two"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -444,6 +444,33 @@ def unreleased_news_lines(news_path):
     return lines
 
 
+def unreleased_news_lines_from_text(text):
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if RELEASE_DATE_RE.fullmatch(stripped) and "xx" not in stripped.casefold():
+            return lines[: max(0, index - 1)]
+    return lines
+
+
+def news_entry_texts(lines):
+    entries = []
+    current = []
+    for line in lines:
+        if BULLET_RE.match(line):
+            if current:
+                entries.append(" ".join(item.strip() for item in current))
+            current = [line]
+        elif current and (not line.strip() or line.lstrip().startswith("*")):
+            entries.append(" ".join(item.strip() for item in current))
+            current = []
+        elif current:
+            current.append(line)
+    if current:
+        entries.append(" ".join(item.strip() for item in current))
+    return entries
+
+
 def split_news_people(value, non_person_names=None):
     if non_person_names is None:
         default_credits = Path(__file__).resolve().parents[2] / "doc" / "credits.xml"

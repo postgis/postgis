@@ -139,7 +139,9 @@ if test -n "${NEWS_BASE_REF}"; then
       next
     }
     release != "" && /^[[:space:]]+-[[:space:]]/ {
-      entry_key = release SUBSEP $0
+      entry_head = $0
+      sub(/[[:space:]]+\([^()]*\)[[:space:]]*$/, "", entry_head)
+      entry_key = release SUBSEP entry_head
       if (file_number == 1) {
         target_entries[entry_key]++
       } else if (file_number == 2 &&
@@ -222,6 +224,17 @@ if test "${TICKET_REFS}" = "yes"; then
     echo "PASS: All ticket references in commits log found in NEWS"
   else
     echo "SKIP: GIT history cannot be checked (missing git or missing ${RD}/.git)"
+  fi
+fi
+
+NEWS_CHECK_SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+if test -n "${NEWS_BASE_REF}"; then
+  if ! python3 "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" --base-ref "${NEWS_BASE_REF}" NEWS; then
+    exit 1
+  fi
+else
+  if ! python3 "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" NEWS; then
+    exit 1
   fi
 fi
 
