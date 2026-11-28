@@ -1275,6 +1275,27 @@ test_lwgeom_remove_repeated_points(void)
 	char *ewkt_exp;
 	int modified = LW_FALSE;
 
+	/* Constant-coordinate multipoints exercise the zero-tolerance fast path. */
+	const struct {
+		const char *wkt;
+		int modified;
+		uint32_t vertices;
+	} multipoints[] = {
+	    {"MULTIPOINT(0 0,1 0,2 0,3 0,4 0,5 0,6 0,7 0)", LW_FALSE, 8},
+	    {"MULTIPOINT(0 0,1 0,1 0,2 0)", LW_TRUE, 3},
+	    {"MULTIPOINT(0 0,0 0,1 1,1 1)", LW_TRUE, 2},
+	    {"MULTIPOINT(0 0,0 1,0 1,0 2)", LW_TRUE, 3},
+	    {"MULTIPOINT(0 0,0 0,0 0)", LW_TRUE, 1},
+	};
+	for (uint32_t i = 0; i < sizeof(multipoints) / sizeof(multipoints[0]); i++)
+	{
+		g = lwgeom_from_wkt(multipoints[i].wkt, LW_PARSER_CHECK_NONE);
+		modified = lwgeom_remove_repeated_points_in_place(g, 0);
+		ASSERT_INT_EQUAL(modified, multipoints[i].modified);
+		ASSERT_INT_EQUAL(lwgeom_count_vertices(g), multipoints[i].vertices);
+		lwgeom_free(g);
+	}
+
 	g = lwgeom_from_wkt("LINESTRING(0 0,1 1,1 1,1 1,1.707 1.707)", LW_PARSER_CHECK_NONE);
 	modified = lwgeom_remove_repeated_points_in_place(g, 0.001);
 	ASSERT_INT_EQUAL(modified, LW_TRUE);
