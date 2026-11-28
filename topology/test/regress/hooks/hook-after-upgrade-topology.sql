@@ -97,5 +97,31 @@ INSERT INTO upgrade_test.domain_test values (
   '{{2,3}}'::topology.topoelementarray
 );
 
+DO $$
+BEGIN
+    UPDATE upgrade_test.edge SET next_left_edge = -2, next_right_edge = 2
+    WHERE edge_id = 1;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM upgrade_test.edge_data
+        WHERE edge_id = 1 AND abs_next_left_edge = 2 AND abs_next_right_edge = 2
+    ) THEN
+        RAISE EXCEPTION 'Topology extension upgrade did not install edge link synchronization';
+    END IF;
+END;
+$$;
+
 SELECT topology.DropTopology('upgrade_test');
 SELECT topology.DropTopology('upgrade_test_copy');
+
+-- The stale catalog row should survive the skipped trigger installation.
+DO $test$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1 FROM topology.topology WHERE name = 'dropped_schema_test'
+	) THEN
+		RAISE EXCEPTION 'Topology upgrade removed the stale topology catalog row';
+	END IF;
+END
+$test$;
+DELETE FROM topology.topology WHERE name = 'dropped_schema_test';

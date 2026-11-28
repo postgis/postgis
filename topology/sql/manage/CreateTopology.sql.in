@@ -211,6 +211,8 @@ BEGIN
         NEW.left_face, NEW.right_face, NEW.geom
       );
 
+      SELECT topology._install_edge_link_update_trigger(%1$L);
+
       ------- Add support indices supporting edge linking foreign keys
       ------- See https://trac.osgeo.org/postgis/ticket/2083#comment:20
       CREATE INDEX ON %1$I.edge_data(abs_next_left_edge);

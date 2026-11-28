@@ -6,6 +6,10 @@ SELECT topology.AddTopoGeometryColumn('upgrade_test', 'upgrade_test', 'feature',
 INSERT INTO upgrade_test.feature(tg) SELECT topology.toTopoGeom('LINESTRING(0 0, 10 0)', 'upgrade_test', 1);
 CREATE INDEX upgrade_test_feature_tg_id_idx ON upgrade_test.feature ( id(tg) );
 
+-- Exercise installation on an existing topology on same-version upgrades too.
+DROP TRIGGER IF EXISTS edge_data_sync_links ON upgrade_test.edge_data;
+SELECT topology.AddEdge('upgrade_test', 'LINESTRING(0 1, 10 1)');
+
 -- Create some TopoGeometry data
 CREATE TABLE upgrade_test.domain_test(a topology.topoelement, b topology.topoelementarray);
 INSERT INTO upgrade_test.domain_test values (
@@ -83,3 +87,9 @@ BEGIN
 	RETURN pg_catalog.array_lower($1, $2);
 END
 $callback$;
+
+-- Simulate a stale topology catalog row after its schema was removed.
+CREATE SCHEMA dropped_schema_test;
+INSERT INTO topology.topology (name, srid, precision, hasz)
+VALUES ('dropped_schema_test', 0, 0, false);
+DROP SCHEMA dropped_schema_test CASCADE;

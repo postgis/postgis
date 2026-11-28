@@ -86,6 +86,9 @@ BEGIN
   	-- Drop the edge view
     DROP VIEW IF EXISTS %1$I.edge;
 
+		-- Drop the trigger before altering the columns it references.
+		DROP TRIGGER IF EXISTS edge_data_sync_links ON %1$I.edge_data;
+
 		ALTER TABLE %1$I.edge_data
     	ALTER COLUMN edge_id TYPE BIGINT;
 
@@ -203,6 +206,7 @@ BEGIN
 
   --RAISE INFO '%', sql;
   EXECUTE sql;
+  PERFORM topology._install_edge_link_update_trigger(toponame);
 END;
 $BODY$ LANGUAGE 'plpgsql' VOLATILE;
 
