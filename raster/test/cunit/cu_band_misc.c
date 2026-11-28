@@ -287,6 +287,27 @@ static void test_band_get_nearest_pixel(void) {
 	cu_free_raster(rast);
 }
 
+static void
+test_band_get_nearest_pixel_interrupt(void)
+{
+	rt_raster rast = rt_raster_new(32, 32);
+	rt_band band;
+	rt_pixel pixels = NULL;
+	uint32_t result;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	band = cu_add_band(rast, PT_32BUI, 1, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+
+	lwgeom_request_interrupt();
+	result = rt_band_get_nearest_pixel(band, 16, 16, 8, 8, 1, &pixels);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT_EQUAL(result, UINT32_MAX);
+	CU_ASSERT_PTR_NULL(pixels);
+	cu_free_raster(rast);
+}
+
 static void test_band_get_pixel_of_value(void) {
 	rt_raster rast;
 	rt_band band;
@@ -584,6 +605,7 @@ void band_misc_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("band_misc", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_get_nearest_pixel);
+	PG_ADD_TEST(suite, test_band_get_nearest_pixel_interrupt);
 	PG_ADD_TEST(suite, test_band_get_pixel_of_value);
 	PG_ADD_TEST(suite, test_pixel_set_to_array);
 }
