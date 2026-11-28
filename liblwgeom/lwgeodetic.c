@@ -2404,6 +2404,8 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 
 		for (i = 0; i < col->ngeoms; i++)
 		{
+			if (lwgeom_is_empty(col->geoms[i]))
+				continue;
 			if (lwgeom_covers_lwgeom_sphere(col->geoms[i], lwgeom2))
 			{
 				return LW_TRUE;
@@ -2420,6 +2422,8 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 
 		for (i = 0; i < col->ngeoms; i++)
 		{
+			if (lwgeom_is_empty(col->geoms[i]))
+				continue;
 			if (!lwgeom_covers_lwgeom_sphere(lwgeom1, col->geoms[i]))
 			{
 				return LW_FALSE;
