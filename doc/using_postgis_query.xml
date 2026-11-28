@@ -654,5 +654,54 @@ ORDER BY area DESC LIMIT 1;
 		</qandaentry>
 	  </qandaset>
 
+    <section xml:id="examples_spatial_join_boundaries">
+      <title>Boundary points in spatial joins</title>
+      <para>Choose the predicate according to the boundary rule. For a point
+      on a polygon boundary, <xref linkend="ST_Covers"/> includes the point
+      while <xref linkend="ST_Contains"/> excludes it. With adjacent polygons,
+      a shared boundary can match both polygons. A point in the interior of
+      two overlapping polygons also matches both polygons with ST_Contains.
+      A spatial join returns one row for each matching pair. If the
+      application needs at most one match per point, select one matching row
+      per point with a deterministic rule. The left join below also retains
+      the outside point
+      as a row with NULL area and containment.</para>
+
+<programlisting language="sql">WITH areas(id, geom) AS (
+    VALUES (10, ST_MakeEnvelope(0, 0, 2, 2)),
+           (20, ST_MakeEnvelope(2, 0, 4, 2))
+), points(id, geom) AS (
+    VALUES (1, ST_Point(2, 1)),
+           (2, ST_Point(5, 1))
+)
+SELECT points.id AS point_id, areas.id AS area_id,
+       ST_Contains(areas.geom, points.geom) AS contains_point
+FROM points LEFT JOIN areas ON ST_Covers(areas.geom, points.geom)
+ORDER BY points.id, areas.id;</programlisting>
+<screen> point_id | area_id | contains_point
+----------+---------+----------------
+        1 |      10 | f
+        1 |      20 | f
+        2 |         |
+(3 rows)</screen>
+
+      <para>Changing the join predicate to <xref linkend="ST_Contains"/>
+        leaves the boundary point unmatched as well.</para>
+
+      <para>The same coordinates can give different results with geography.
+      Geography polygon edges follow great-circle arcs. Here the lower
+      edge bows north, leaving the point south of the geography polygon.</para>
+      <programlisting language="sql"><![CDATA[WITH shapes AS (
+  SELECT ST_GeomFromText('POLYGON((-20 50,20 50,20 70,-20 70,-20 50))', 4326) AS area,
+         ST_SetSRID(ST_Point(0, 51), 4326) AS pt
+)
+SELECT ST_Covers(area, pt) AS planar,
+       ST_Covers(area::geography, pt::geography) AS geodetic
+FROM shapes;]]></programlisting>
+      <screen> planar | geodetic
+--------+----------
+ t      | f
+(1 row)</screen>
+    </section>
   </section>
 </chapter>
