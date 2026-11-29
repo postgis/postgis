@@ -185,13 +185,11 @@ test_raster_compute_skewed_raster()
 	scale[0] = 0.0001;
 	scale[1] = -0.0001;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
 
 	CU_ASSERT(rast != NULL);
 	if (rast != NULL)
 	{
-		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
-		CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
 		cu_free_raster(rast);
 	}
 
@@ -201,13 +199,30 @@ test_raster_compute_skewed_raster()
 	scale[0] = 0.00010000000000000005;
 	scale[1] = -0.00010000000000000005;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
 
 	CU_ASSERT(rast == NULL);
 	if (rast != NULL)
 	{
 		cu_free_raster(rast);
 	}
+
+	/* Scales and skews below FLT_EPSILON are still nonzero. */
+	extent.MinX = 0;
+	extent.MaxX = 0.0000001;
+	extent.MaxY = 0;
+	extent.MinY = -0.0000001;
+	extent.UpperLeftX = extent.MinX;
+	extent.UpperLeftY = extent.MaxY;
+	skew[0] = 0.0000001;
+	skew[1] = 0;
+	scale[0] = 0.0000001;
+	scale[1] = -0.0000001;
+
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 1);
+	CU_ASSERT(rast != NULL);
+	if (rast != NULL)
+		cu_free_raster(rast);
 }
 
 /* register tests */

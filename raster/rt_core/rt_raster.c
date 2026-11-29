@@ -1042,7 +1042,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 		return NULL;
 	for (i = 0; i < 2; i++)
 	{
-		if (FLT_EQ(scale[i], 0.0))
+		if (scale[i] == 0.0 || isnan(scale[i]))
 		{
 			rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
 			return 0;
