@@ -359,6 +359,9 @@ BEGIN
     END LOOP;
 END $$;
 
+SELECT 'FG_GEOGRAPHY', ST_AsFlatGeobuf(q, false, 'g') IS NOT NULL
+FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) q;
+
 SELECT 'FG3', ST_AsFlatGeobuf(q) IS NOT NULL FROM (
     SELECT NULL::geometry, '2026-01-01 00:00:00+00'::timestamptz AS supported_value
 ) q;
