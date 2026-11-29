@@ -1,3 +1,6 @@
-t
+varying_parameter_parallel_plan|t
 summary_serial|799600|79960000
 summary_parallel|799600|79960000
+countagg_varying_parameter_parallel_plan|t
+countagg_serial|799600
+countagg_parallel|799600

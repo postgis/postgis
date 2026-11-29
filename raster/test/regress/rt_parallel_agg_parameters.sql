@@ -36,6 +36,7 @@ SELECT 'varying_parameter_parallel_plan',
 		'SELECT ST_SummaryStatsAgg(rast, band_index, true, 1.0) FROM raster_parallel_agg_parameters'
 	) = 'Gather,Partial Aggregate,Parallel Seq Scan';
 
+SET client_min_messages = warning;
 SET max_parallel_workers_per_gather = 0;
 SELECT 'summary_serial', (stats).count, (stats).sum
 FROM (SELECT ST_SummaryStatsAgg(rast, band_index, true, 1.0) AS stats
@@ -46,6 +47,20 @@ SELECT 'summary_parallel', (stats).count, (stats).sum
 FROM (SELECT ST_SummaryStatsAgg(rast, band_index, true, 1.0) AS stats
 	FROM raster_parallel_agg_parameters) AS summary;
 
+SELECT 'countagg_varying_parameter_parallel_plan',
+	raster_parallel_agg_parameter_plan(
+		'SELECT ST_CountAgg(rast, band_index, true, 1.0) FROM raster_parallel_agg_parameters'
+	) = 'Gather,Partial Aggregate,Parallel Seq Scan';
+
+SET max_parallel_workers_per_gather = 0;
+SELECT 'countagg_serial', ST_CountAgg(rast, band_index, true, 1.0)
+FROM raster_parallel_agg_parameters;
+
+SET max_parallel_workers_per_gather = 1;
+SELECT 'countagg_parallel', ST_CountAgg(rast, band_index, true, 1.0)
+FROM raster_parallel_agg_parameters;
+
+RESET client_min_messages;
 DROP FUNCTION raster_parallel_agg_parameter_plan(text);
 DROP TABLE raster_parallel_agg_parameters;
 RESET max_parallel_workers;

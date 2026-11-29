@@ -716,17 +716,12 @@ CREATE OR REPLACE FUNCTION _st_countagg_combinefn(
 	DECLARE
 		rtn_agg agg_count;
 	BEGIN
+		-- The transition applies each row's arguments, so partial counts can differ in parameters.
 		IF agg1 IS NULL THEN
 			RETURN agg2;
 		END IF;
 		IF agg2 IS NULL THEN
 			RETURN agg1;
-		END IF;
-
-		IF agg1.nband IS DISTINCT FROM agg2.nband OR
-		   agg1.exclude_nodata_value IS DISTINCT FROM agg2.exclude_nodata_value OR
-		   agg1.sample_percent IS DISTINCT FROM agg2.sample_percent THEN
-			RAISE EXCEPTION 'Cannot combine ST_CountAgg states with different aggregate parameters';
 		END IF;
 
 		rtn_agg := agg1;
@@ -748,29 +743,29 @@ CREATE OR REPLACE FUNCTION __st_countagg_transfn(
 		rtn_agg agg_count;
 	BEGIN
 
-		-- only process parameter args once
+		-- Refresh parameters on every row; SQL aggregate arguments need not be constants.
 		IF agg IS NULL THEN
 			rtn_agg.count := 0;
-
-			IF nband < 1 THEN
-				RAISE EXCEPTION 'Band index must be greater than zero (1-based)';
-			ELSE
-				rtn_agg.nband := nband;
-			END IF;
-
-			IF exclude_nodata_value IS FALSE THEN
-				rtn_agg.exclude_nodata_value := FALSE;
-			ELSE
-				rtn_agg.exclude_nodata_value := TRUE;
-			END IF;
-
-			IF sample_percent < 0. OR sample_percent > 1. THEN
-				RAISE EXCEPTION 'Sample percent must be between zero and one';
-			ELSE
-				rtn_agg.sample_percent := sample_percent;
-			END IF;
 		ELSE
 			rtn_agg := agg;
+		END IF;
+
+		IF nband < 1 THEN
+			RAISE EXCEPTION 'Band index must be greater than zero (1-based)';
+		ELSE
+			rtn_agg.nband := nband;
+		END IF;
+
+		IF exclude_nodata_value IS FALSE THEN
+			rtn_agg.exclude_nodata_value := FALSE;
+		ELSE
+			rtn_agg.exclude_nodata_value := TRUE;
+		END IF;
+
+		IF sample_percent < 0. OR sample_percent > 1. THEN
+			RAISE EXCEPTION 'Sample percent must be between zero and one';
+		ELSE
+			rtn_agg.sample_percent := sample_percent;
 		END IF;
 
 		IF rast IS NOT NULL THEN
