@@ -6,6 +6,10 @@ BEGIN
 END
 $$;
 
+SELECT tiger.SetSearchPathForInstall('normal schema') = 'normal schema has been made primary for install';
+SELECT pg_catalog.current_setting('search_path') LIKE '"normal schema",%';
+SET search_path TO public;
+
 CREATE TABLE tiger_data."normal edges" (zipl text, zipr text);
 CREATE INDEX "normal index" ON tiger_data."normal edges" (zipl);
 CREATE TABLE tiger_data."normal featnames" (gid integer, tlid bigint, fullname text);

@@ -5,6 +5,8 @@ PostGIS 3.2.11
 
 - [tiger_geocoder] Quote identifiers in generated maintenance SQL
   (Darafei Praliaskouski)
+- [tiger_geocoder] Set the install search path without executing configuration text
+  (Darafei Praliaskouski)
 
 - [address_standardizer] Safely truncate full output fields (reported by Bill Sahar; fixed by Darafei Praliaskouski)
 - [address_standardizer] Reject out-of-range lexicon tokens
