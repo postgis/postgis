@@ -2431,18 +2431,21 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 	if (lwtype_is_collection(type2))
 	{
 		uint32_t i;
+		bool found_nonempty = false;
 		LWCOLLECTION *col = (LWCOLLECTION *)lwgeom2;
 
 		for (i = 0; i < col->ngeoms; i++)
 		{
 			if (lwgeom_is_empty(col->geoms[i]))
 				continue;
+			found_nonempty = true;
 			if (!lwgeom_covers_lwgeom_sphere(lwgeom1, col->geoms[i]))
 			{
 				return LW_FALSE;
 			}
 		}
-		return LW_TRUE;
+		/* Empty members are ignored, but an all-empty collection is not covered. */
+		return found_nonempty;
 	}
 
 	/* Don't get here */
