@@ -252,8 +252,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-981, GT-213, Avoid sharing regression scratch directories across runs
           (Rebecca Turner, Darafei Praliaskouski)
+ - GT-952, Keep GitLab mirror status during API rate limits
+          (Darafei Praliaskouski)
  - GH-1189, Correct LTO configuration guidance wording (dovkoy)
- - Keep GitLab mirror status during API rate limits (Darafei Praliaskouski)
  - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting and keep
           complete ST_Dump paths (reported by dmyzl;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
@@ -290,6 +291,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-944, Validate point counts in arc distance inputs (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
+ - GT-953, Fix a memory leak when unstroking an empty polygon ring
+          (Darafei Praliaskouski)
+ - GT-955, Avoid selectivity crashes for NaN query geometries
+          (Darafei Praliaskouski)
  - GT-966, [geometry] Fix uninitialised results in ST_ClosestPointOfApproach,
           ST_LineInterpolatePoints and ST_InteriorRingN bounding boxes
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
@@ -303,13 +308,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1047, Reject circular-arc linearizations above the supported segment count
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GH-1183, Handle allocation failures during shape creation (Maksim Korotkov)
- - Fix a memory leak when unstroking an empty polygon ring
-          (Darafei Praliaskouski)
- - Avoid selectivity crashes for NaN query geometries (Darafei Praliaskouski)
  - #6147, GT-808, GT-868, Fix crash in ST_AsFlatGeobuf() with a NULL row
           (Alexander Lakhin; reported by Sven Klemm / Tiger Data)
  - #6148, GT-809, GT-868, Fix crash in ST_AsMVT() with a NULL row
           (Alexander Lakhin; reported by Sven Klemm / Tiger Data)
+ - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
+          (Darafei Praliaskouski)
  - GT-858, Reject mismatched row layouts in ST_AsMVT, ST_AsGeobuf, and
           ST_AsFlatGeobuf (reported by Dawid Żak / Software Mansion;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
@@ -355,8 +359,6 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Tiger Data, Darafei Praliaskouski)
  - GH-1181, Avoid undefined signed left shifts in MVT coordinate encoding
           (John Carmack)
- - Keep accumulated rows when ST_AsGeobuf() meets a NULL row
-          (Darafei Praliaskouski)
  - #4122, GT-997, GH-1086, [geography] Keep _ST_Expand bounds through I/O
           (reported by Pavan Deolasee; fixed by Darafei Praliaskouski)
  - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,

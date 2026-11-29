@@ -17,7 +17,6 @@ from check_contributor_credits import (
 
 INDENT = 10
 TICKET = re.compile(r"^\s*-\s+(?:#\d{4,}|GT-\d{3,}|GH-\d{3,}),\s+")
-CREDIT = re.compile(r"\s+\(([^()]*)\)\s*$")
 
 
 def entries(lines):
@@ -42,25 +41,29 @@ def check_ticket(entry):
 
 
 def check_credit(entry):
-    flat = " ".join(line.strip() for line in entry)
-    groups, depth, start = [], 0, None
-    for index, char in enumerate(flat):
-        if char == "(":
+    """The entry ends with one credit group; the title may hold parentheses of its own."""
+    flat = " ".join(line.strip() for line in entry).rstrip()
+    depth, start = 0, None
+    if flat.endswith(")"):
+        for index in range(len(flat) - 1, -1, -1):
+            depth += (flat[index] == ")") - (flat[index] == "(")
             if depth == 0:
-                previous = flat[index - 1] if index else " "
-                start = None if previous.isalnum() or previous == "_" else index
-            depth += 1
-        elif char == ")" and depth:
-            depth -= 1
-            if depth == 0 and start is not None:
-                groups.append(flat[start + 1:index])
-    if len(groups) != 1 or CREDIT.search(flat) is None:
+                start = index
+                break
+    if start is None or not flat[start - 1].isspace():
         return ["entry must end with exactly one credit group"]
+    if re.search(r"\((?:reported|fixed) by [^()]*\)\s*$", flat[:start]):
+        return ["entry must end with exactly one credit group"]
+    groups = [flat[start + 1:-1]]
     credit = groups[0]
     if not ("; fixed by " in credit and credit.startswith("reported by ")):
         if re.match(r"^(?:reported by|fixed by) ", credit):
             return ["credit group must use the combined reported by / fixed by form"]
-    people = split_news_people(credit)
+    try:
+        people = split_news_people(credit)
+    except CreditValidationError:
+        # Who may be credited is check_contributor_credits.py's rule; only duplicates matter here.
+        return []
     keys = [re.sub(r"\W+", " ", person).strip().casefold() for person in people]
     if len(keys) != len(set(keys)):
         return ["credit group names a person more than once"]

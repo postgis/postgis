@@ -13,7 +13,14 @@ class EntryRules(unittest.TestCase):
 
     def test_single_credit_group(self):
         self.assertFalse(check_credit([" - #1234, Fix (Name)"]))
-        self.assertTrue(check_credit([" - #1234, Fix (Name) (Other)"]))
+        self.assertTrue(check_credit([" - #1234, Fix (reported by Name) (fixed by Other)"]))
+        self.assertTrue(check_credit([" - #1234, Fix ST_Foo(Name)"]))
+        self.assertTrue(check_credit([" - #1234, Fix without credit"]))
+
+    def test_parentheses_outside_the_credit_group(self):
+        self.assertFalse(check_credit([" - #1234, Faster (87 s to 0.1 s) on wide strips (Name)"]))
+        self.assertFalse(check_credit([" - #1234, Fix ST_Foo(record) (Name)"]))
+        self.assertFalse(check_credit([" - #1234, Fix (reported by A / Org (Long Name); fixed by B)"]))
 
     def test_reporter_and_fixer_credit(self):
         self.assertFalse(check_credit([" - #1234, Fix (reported by Reporter; fixed by Author)"]))
