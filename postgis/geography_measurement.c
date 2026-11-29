@@ -461,13 +461,26 @@ geography_dwithin_uncached(PG_FUNCTION_ARGS)
  * If even that quadrant misses the circle, project the nearer corner onto it.
  */
 static POINT2D
-pgis_expand_axis_pair(double radius2, double amin, double amax, double bmin, double bmax)
+pgis_expand_axis_pair(double *v, double amin, double amax, double bmin, double bmax)
 {
 	POINT2D closest = {fmax(0.0, fmax(amin, -amax)), fmax(0.0, fmax(bmin, -bmax))};
 	POINT2D farthest = {fmax(-amin, amax), fmax(-bmin, bmax)};
 	double closest2 = closest.x * closest.x + closest.y * closest.y;
 	double farthest2 = farthest.x * farthest.x + farthest.y * farthest.y;
+	double min_axis = sqrt(fmax(0.0, 1.0 - farthest2));
+	double max_axis = sqrt(fmax(0.0, 1.0 - closest2));
+	double radius2;
 	POINT2D pair;
+
+	/* Clamp the limit to the unit sphere's reach over this rectangle. Keeping
+	 * it and scaling a far or near corner onto the circle moves that point out
+	 * of the rectangle, inflating the other axes near axes and poles. */
+	/* Keep the sphere slice inside the nearest and farthest off-axis corners. */
+	if (fabs(*v) < min_axis)
+		*v = copysign(min_axis, *v);
+	else if (fabs(*v) > max_axis)
+		*v = copysign(max_axis, *v);
+	radius2 = (1.0 - *v) * (1.0 + *v);
 
 	if (radius2 < closest2)
 	{
@@ -517,7 +530,7 @@ pgis_expand_geography_box(const GBOX *box, int32_t srid)
 		for (uint32_t side = 0; side < 2; side++)
 		{
 			double v = limits[side];
-			POINT2D pair = pgis_expand_axis_pair((1.0 - v) * (1.0 + v), min[a], max[a], min[b], max[b]);
+			POINT2D pair = pgis_expand_axis_pair(&v, min[a], max[a], min[b], max[b]);
 			double cart[3];
 			POINT4D point = {0};
 
