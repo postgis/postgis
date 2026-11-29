@@ -1941,6 +1941,27 @@ test_kmeans(void)
 }
 
 static void
+test_kmeans_overflowed_radius(void)
+{
+	LWGEOM *geoms[2];
+	int *clusters;
+
+	geoms[0] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 0, 0));
+	geoms[1] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 1e155, 0));
+
+	clusters = lwgeom_cluster_kmeans((const LWGEOM **)geoms, 2, 1, 1.0);
+	CU_ASSERT_PTR_NOT_NULL(clusters);
+	if (clusters)
+	{
+		CU_ASSERT_NOT_EQUAL(clusters[0], clusters[1]);
+		lwfree(clusters);
+	}
+
+	for (uint32_t i = 0; i < 2; i++)
+		lwgeom_free(geoms[i]);
+}
+
+static void
 test_trim_bits(void)
 {
 	POINTARRAY *pta = ptarray_construct_empty(LW_TRUE, LW_TRUE, 2);
@@ -2037,6 +2058,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lw_arc_center);
 	PG_ADD_TEST(suite, test_point_density);
 	PG_ADD_TEST(suite, test_kmeans);
+	PG_ADD_TEST(suite, test_kmeans_overflowed_radius);
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
