@@ -458,53 +458,58 @@ char *gdal_enabled_drivers = NULL;
  * postgis.gdal_enabled_drivers.  Standalone users of rt_core, such as
  * raster2pgsql, keep the previous behaviour of allowing them.
  */
-static int gdal_vsi_enabled = 1;
+static bool gdal_vsi_enabled = true;
 
 void
-rt_util_gdal_set_vsi_enabled(int enabled) {
-	gdal_vsi_enabled = enabled ? 1 : 0;
+rt_util_gdal_set_vsi_enabled(bool enabled)
+{ gdal_vsi_enabled = enabled; }
+
+/*
+ * Does fn use a network URL rather than a local file or VSI handler?
+ * GDAL's HTTP driver accepts URLs directly, outside the VSI namespace.
+ */
+static bool
+rt_util_path_is_network_url(const char *fn)
+{
+	/* VSIIsLocal() checks the outer handler; nested URLs need the same gate. */
+	return strstr(fn, "http://") || strstr(fn, "https://") || strstr(fn, "ftp://");
 }
 
 /*
- * Does fn name one of the /vsi* handlers that can reach outside this process,
- * that is, any of them other than our own in-memory /vsimem buffer?
+ * Is this path reachable under the current network access policy?
  *
- * GDAL dispatches on a handler prefix in first position, so the test has to be
- * anchored there as well.  Looking for "/vsimem" anywhere in the path, which
- * is what this used to do, handed the exemption to
- * "/vsicurl/http://host/x.tif?x=/vsimem" as well.
+ * What: one answer for every place the raster core touches a band's path:
+ * opening it (rt_util_gdal_open) and asking for its size or timestamp
+ * (rt_band_get_file_size, rt_band_get_file_timestamp, ST_BandMetaData).
+ * Why: a stat on /vsicurl/ or a cloud handler is a network request made with
+ * the server's identity, so it needs the same permission as an open.
+ * How: a URL anywhere in the path is network access. Otherwise GDAL 3.6+ is
+ * asked with VSIIsLocal(); it answers for the outer handler only, so a path
+ * that names a second /vsi handler is treated as network access too, while a
+ * local archive (/vsizip//data/a.zip/a.tif) stays allowed. Older GDAL cannot
+ * tell: every /vsi path other than /vsimem needs the permission.
+ * Opening stays stricter in PostgreSQL: rt_util_gdal_open() first applies
+ * postgis.gdal_enabled_drivers, which refuses every /vsi path but /vsimem
+ * without VSICURL, exactly as before this predicate existed.
  */
-static int
-rt_util_path_is_remote_vsi(const char *fn) {
-	if (fn == NULL)
-		return 0;
+bool
+rt_util_gdal_vsi_allowed(const char *fn)
+{
+	if (!fn)
+		return false;
 
-	/* not a VSI handler at all */
-	if (strncmp(fn, "/vsi", strlen("/vsi")) != 0)
-		return 0;
+	if (rt_util_path_is_network_url(fn))
+		return gdal_vsi_enabled;
 
-	/* our own in-process buffer: "/vsimem" itself or anything below it */
-	if (strncmp(fn, "/vsimem", strlen("/vsimem")) == 0 &&
-	    (fn[strlen("/vsimem")] == '\0' || fn[strlen("/vsimem")] == '/'))
-		return 0;
-
-	return 1;
-}
-
-/*
- * Is this path one we are allowed to reach?
- *
- * The /vsi* handlers other than /vsimem can pull data over the network.
- * Anything that merely looks at a path, rather than opening it through a
- * driver, has to ask this too, or it becomes a way around the setting.
- */
-int
-rt_util_gdal_vsi_allowed(const char *fn) {
-	if (fn == NULL)
-		return 0;
-
-	if (!rt_util_path_is_remote_vsi(fn))
-		return 1;
+#if POSTGIS_GDAL_VERSION >= 30600
+	/* GDAL knows whether paths resolve to local files. */
+	if (VSIIsLocal(fn) && !strstr(fn + 1, "/vsi"))
+		return true;
+#else
+	/* Older GDAL: preserve the original rule for VSI paths. */
+	if (strncmp(fn, "/vsi", 4) != 0 || (strncmp(fn, "/vsimem", 7) == 0 && (fn[7] == '\0' || fn[7] == '/')))
+		return true;
+#endif
 
 	return gdal_vsi_enabled;
 }
@@ -577,21 +582,21 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		{
 			/* do nothing */
 		}
-		else if (
-			rt_util_path_is_remote_vsi(fn) &&
-			(strstr(gdal_enabled_drivers, GDAL_VSICURL) == NULL)
-		) {
+		else if ((strstr(fn, "/vsi") != NULL) && (strstr(fn, "/vsimem") == NULL) &&
+			 (strstr(gdal_enabled_drivers, GDAL_VSICURL) == NULL))
+		{
 			rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 			return NULL;
 		}
 	}
 
 	/*
-	 * gdal_enabled_drivers is only populated by some embedders, so the test
-	 * above can be inert.  This one is driven by an explicit setter and
-	 * covers the networked handlers in every build.
+	 * The test above only looks for "/vsi" in the path. This predicate,
+	 * shared with the stat calls in rt_band.c, also refuses URLs that
+	 * GDAL's HTTP driver would fetch.
 	 */
-	if (!rt_util_gdal_vsi_allowed(fn)) {
+	if (!rt_util_gdal_vsi_allowed(fn))
+	{
 		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return NULL;
 	}

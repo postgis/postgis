@@ -236,7 +236,13 @@ PostGIS 3.3.11
  - GH-898, Fix ST_DFullyWithin indexed plans and large-coordinate
    ring-orientation precision regressions (Darafei Praliaskouski)
 
+* Bug Fixes *
 
+
+
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
 PostGIS 3.3.10
 2026-04-14
 
