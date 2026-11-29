@@ -112,6 +112,12 @@ owd="$PWD"
 cd "$outdir"
 ${MAKE} distclean || exit 1
 
+# Check required vendored sources and licenses when the selected revision has
+# the checker. Older release tags predate the checker.
+if git ls-files --error-unmatch -- utils/check_source_dist.sh >/dev/null 2>&1; then
+	utils/check_source_dist.sh "$owd/$outdir" || exit 1
+fi
+
 echo "Removing .git dir"
 rm -rf .git || exit 1
 

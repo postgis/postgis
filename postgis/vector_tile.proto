@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC-BY-3.0-US
 syntax = "proto2";
 
 package vector_tile;

@@ -62,6 +62,9 @@ ISC license (copyrighted by Mapbox) and the Boost Software License (copyrighted
 by Angus Johnson and Mapbox). Copyright for "almost_equal.hpp" file is held by
 Google Inc and its license is listed at the top of that file.
 
+-- deps/flatgeobuf/feature.fbs and deps/flatgeobuf/header.fbs (see LICENSE in
+deps/flatgeobuf/) are released under the 2-Clause BSD License.
+
 The documentation for PostGIS is under a creative commons share-alike
 3.0 license.  http://creativecommons.org/licenses/by-sa/3.0/
 
