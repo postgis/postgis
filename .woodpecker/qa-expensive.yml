@@ -19,8 +19,27 @@ variables:
     - psql -c 'select version()' template1
 
 clone:
-  git:
-    image: woodpeckerci/plugin-git
+  # Seed public objects from the mirror. The next step fetches the exact SHA from Gitea.
+  - name: seed-git
+    image: woodpeckerci/plugin-git:2.11.0
+    when:
+      - repo: postgis/postgis
+    failure: ignore
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://github.com/postgis/postgis.git.insteadOf
+      GIT_CONFIG_VALUE_0: https://gitea.osgeo.org/postgis/postgis.git
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_HTTP_LOW_SPEED_LIMIT: "1024"
+      GIT_HTTP_LOW_SPEED_TIME: "30"
+      PLUGIN_REF: refs/heads/master
+      PLUGIN_DEPTH: "50"
+      PLUGIN_TAGS: "false"
+      PLUGIN_PARTIAL: "false"
+      PLUGIN_LFS: "false"
+      PLUGIN_RECURSIVE: "false"
+  - name: git
+    image: woodpeckerci/plugin-git:2.11.0
     settings:
       depth: 50
       partial: false
