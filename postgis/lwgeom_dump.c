@@ -307,9 +307,7 @@ Datum LWGEOM_dump_rings(PG_FUNCTION_ARGS)
 
 }
 
-
-struct FLATCOLLECTIONDUMPSTATE
-{
+struct FLATCOLLECTIONDUMPSTATE {
 	int geomnum;
 	LWCOLLECTION *col;
 };
