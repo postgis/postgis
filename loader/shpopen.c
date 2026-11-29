@@ -1264,7 +1264,7 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 		return NULL;
 	}
 	psObject->panPartStart[0] = 0;
-        psObject->panPartType[0] = SHPP_RING;
+	psObject->panPartType[0] = SHPP_RING;
 
         for( i = 0; i < nParts; i++ )
         {
@@ -1299,8 +1299,8 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 		SHPDestroyObject(psObject);
 		return NULL;
 	}
-	if( padfX != SHPLIB_NULLPTR )
-            memcpy(psObject->padfX, padfX, nSize);
+	if (padfX != SHPLIB_NULLPTR)
+		memcpy(psObject->padfX, padfX, nSize);
         if( padfY != SHPLIB_NULLPTR )
             memcpy(psObject->padfY, padfY, nSize);
         if( padfZ != SHPLIB_NULLPTR && bHasZ )
