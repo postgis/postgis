@@ -102,8 +102,8 @@ uint8_t* bytes_from_hexbytes(const char *hexbuf, size_t hexsize)
 
 	for( i = 0; i < hexsize/2; i++ )
 	{
-		h1 = hex2char[(int)hexbuf[2*i]];
-		h2 = hex2char[(int)hexbuf[2*i+1]];
+		h1 = hex2char[(int)hexbuf[2 * i]];
+		h2 = hex2char[(int)hexbuf[2 * i + 1]];
 		if( h1 > 15 )
 			lwerror("Invalid hex character (%c) encountered", hexbuf[2*i]);
 		if( h2 > 15 )
@@ -117,17 +117,13 @@ uint8_t* bytes_from_hexbytes(const char *hexbuf, size_t hexsize)
 
 /**********************************************************************/
 
-
-
-
-
 /**
 * Check that we are not about to read off the end of the WKB
 * array.
 */
 static inline void wkb_parse_state_check(wkb_parse_state *s, size_t next)
 {
-	if( (s->pos + next) > (s->wkb + s->wkb_size) )
+	if ((s->pos + next) > (s->wkb + s->wkb_size))
 	{
 		lwerror("WKB structure does not match expected size!");
 		s->error = LW_TRUE;
@@ -135,10 +131,10 @@ static inline void wkb_parse_state_check(wkb_parse_state *s, size_t next)
 }
 
 /**
-* Take in an unknown kind of wkb type number and ensure it comes out
-* as an extended WKB type number (with Z/M/SRID flags masked onto the
-* high bits).
-*/
+ * Take in an unknown kind of wkb type number and ensure it comes out
+ * as an extended WKB type number (with Z/M/SRID flags masked onto the
+ * high bits).
+ */
 static void lwtype_from_wkb_state(wkb_parse_state *s, uint32_t wkb_type)
 {
 	uint32_t wkb_simple_type;
@@ -363,8 +359,10 @@ static POINTARRAY* ptarray_from_wkb_state(wkb_parse_state *s)
 
 	LWDEBUGF(4,"Pointarray has %d points", npoints);
 
-	if( s->has_z ) ndims++;
-	if( s->has_m ) ndims++;
+	if (s->has_z)
+		ndims++;
+	if (s->has_m)
+		ndims++;
 	pa_size = (size_t)npoints * ndims * WKB_DOUBLE_SIZE;
 
 	/* Empty! */
@@ -691,10 +689,10 @@ static LWCURVEPOLY* lwcurvepoly_from_wkb_state(wkb_parse_state *s)
 */
 
 /**
-* COLLECTION, MULTIPOINTTYPE, MULTILINETYPE, MULTIPOLYGONTYPE, COMPOUNDTYPE,
-* MULTICURVETYPE, MULTISURFACETYPE,
-* TINTYPE
-*/
+ * COLLECTION, MULTIPOINTTYPE, MULTILINETYPE, MULTIPOLYGONTYPE, COMPOUNDTYPE,
+ * MULTICURVETYPE, MULTISURFACETYPE,
+ * TINTYPE
+ */
 static LWCOLLECTION* lwcollection_from_wkb_state(wkb_parse_state *s)
 {
 	uint32_t ngeoms = integer_from_wkb_state(s);
@@ -724,7 +722,7 @@ static LWCOLLECTION* lwcollection_from_wkb_state(wkb_parse_state *s)
 	for ( i = 0; i < ngeoms; i++ )
 	{
 		geom = lwgeom_from_wkb_state(s);
-		if ( lwcollection_add_lwgeom(col, geom) == NULL )
+		if (lwcollection_add_lwgeom(col, geom) == NULL)
 		{
 			lwgeom_free(geom);
 			lwgeom_free((LWGEOM *)col);
@@ -737,28 +735,28 @@ static LWCOLLECTION* lwcollection_from_wkb_state(wkb_parse_state *s)
 	return col;
 }
 
-
 /**
-* GEOMETRY
-* Generic handling for WKB geometries. The front of every WKB geometry
-* (including those embedded in collections) is an endian byte, a type
-* number and an optional srid number. We handle all those here, then pass
-* to the appropriate handler for the specific type.
-*/
-LWGEOM* lwgeom_from_wkb_state(wkb_parse_state *s)
+ * GEOMETRY
+ * Generic handling for WKB geometries. The front of every WKB geometry
+ * (including those embedded in collections) is an endian byte, a type
+ * number and an optional srid number. We handle all those here, then pass
+ * to the appropriate handler for the specific type.
+ */
+LWGEOM *
+lwgeom_from_wkb_state(wkb_parse_state *s)
 {
 	char wkb_little_endian;
 	uint32_t wkb_type;
 
-	LWDEBUG(4,"Entered function");
+	LWDEBUG(4, "Entered function");
 
 	/* Fail when handed incorrect starting byte */
 	wkb_little_endian = byte_from_wkb_state(s);
 	if (s->error)
 		return NULL;
-	if( wkb_little_endian != 1 && wkb_little_endian != 0 )
+	if (wkb_little_endian != 1 && wkb_little_endian != 0)
 	{
-		LWDEBUG(4,"Leaving due to bad first byte!");
+		LWDEBUG(4, "Leaving due to bad first byte!");
 		lwerror("Invalid endian flag value encountered.");
 		return NULL;
 	}

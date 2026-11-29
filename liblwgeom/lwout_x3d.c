@@ -121,9 +121,7 @@ asx3d3_point_sb(const LWPOINT *point,
 
 static int
 asx3d3_line_coords_sb(const LWLINE *line, int precision, int opts, stringbuffer_t *sb)
-{
-	return ptarray_to_x3d3_sb(line->points, precision, opts, lwline_is_closed(line), sb);
-}
+{ return ptarray_to_x3d3_sb(line->points, precision, opts, lwline_is_closed(line), sb); }
 
 /* Calculate the coordIndex property of the IndexedLineSet for the multilinestring
 and add to string buffer */
@@ -275,9 +273,7 @@ asx3d3_triangle_sb(const LWTRIANGLE *triangle,
 		   int opts,
 		   __attribute__((__unused__)) const char *defid,
 		   stringbuffer_t *sb)
-{
-	return ptarray_to_x3d3_sb(triangle->points, precision, opts, 1, sb);
-}
+{ return ptarray_to_x3d3_sb(triangle->points, precision, opts, 1, sb); }
 
 /*
  * Don't call this with single-geoms inspected!

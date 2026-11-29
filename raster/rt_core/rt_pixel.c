@@ -36,7 +36,8 @@
 ******************************************************************************/
 
 int
-rt_pixtype_size(rt_pixtype pixtype) {
+rt_pixtype_size(rt_pixtype pixtype)
+{
 	int pixbytes = -1;
 
 	switch (pixtype) {
@@ -171,7 +172,7 @@ rt_pixtype_get_min_value(rt_pixtype pixtype) {
 			return 0;
 		}
 		case PT_32BSI: {
-			return (double) rt_util_clamp_to_32BSI((double) INT_MIN);
+			return (double)rt_util_clamp_to_32BSI((double)INT_MIN);
 		}
 		case PT_32BUI: {
 			return 0;

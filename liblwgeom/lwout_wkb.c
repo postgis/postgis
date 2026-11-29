@@ -78,8 +78,8 @@ static int lwgeom_wkb_needs_srid(const LWGEOM *geom, uint8_t variant)
 }
 
 /*
-* GeometryType
-*/
+ * GeometryType
+ */
 static uint32_t lwgeom_wkb_type(const LWGEOM *geom, uint8_t variant)
 {
 	uint32_t wkb_type = 0;
@@ -135,7 +135,7 @@ static uint32_t lwgeom_wkb_type(const LWGEOM *geom, uint8_t variant)
 		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
 	}
 
-	if ( variant & WKB_EXTENDED )
+	if (variant & WKB_EXTENDED)
 	{
 		if ( FLAGS_GET_Z(geom->flags) )
 			wkb_type |= WKBZOFFSET;
@@ -191,8 +191,8 @@ static inline int wkb_swap_bytes(uint8_t variant)
 }
 
 /*
-* Integer32
-*/
+ * Integer32
+ */
 static uint8_t *
 integer_to_wkb_buf(const uint32_t ival, uint8_t *buf, uint8_t variant)
 {
@@ -670,8 +670,8 @@ static uint8_t* lwcollection_to_wkb_buf(const LWCOLLECTION *col, uint8_t *buf, u
 }
 
 /*
-* GEOMETRY
-*/
+ * GEOMETRY
+ */
 static size_t
 lwgeom_to_wkb_size(const LWGEOM *geom, uint8_t variant)
 {
@@ -685,7 +685,7 @@ lwgeom_to_wkb_size(const LWGEOM *geom, uint8_t variant)
 	}
 
 	/* Short circuit out empty geometries */
-	if ( (!(variant & WKB_EXTENDED)) && lwgeom_is_empty(geom) )
+	if ((!(variant & WKB_EXTENDED)) && lwgeom_is_empty(geom))
 	{
 		return empty_to_wkb_size(geom, variant);
 	}

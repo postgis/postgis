@@ -28,7 +28,6 @@
 #include "lwgeom_sfcgal.h"
 #include "../postgis_config.h"
 
-
 #include "utils/elog.h"
 #include "utils/guc.h"
 #include "../liblwgeom/liblwgeom.h"
@@ -55,9 +54,7 @@ _PG_init(void)
 void _PG_fini(void);
 void
 _PG_fini(void)
-{
-	elog(NOTICE, "Goodbye from PostGIS SFCGAL %s", POSTGIS_VERSION);
-}
+{ elog(NOTICE, "Goodbye from PostGIS SFCGAL %s", POSTGIS_VERSION); }
 
 Datum postgis_sfcgal_version(PG_FUNCTION_ARGS);
 
@@ -157,7 +154,8 @@ SFCGALPreparedGeometry2POSTGIS(const sfcgal_prepared_geometry_t *geom, int force
 
 /* Conversion from EWKT to GSERIALIZED */
 PG_FUNCTION_INFO_V1(sfcgal_from_ewkt);
-Datum sfcgal_from_ewkt(PG_FUNCTION_ARGS)
+Datum
+sfcgal_from_ewkt(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *result;
 	sfcgal_prepared_geometry_t *g;
@@ -174,7 +172,8 @@ Datum sfcgal_from_ewkt(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_area3D);
-Datum sfcgal_area3D(PG_FUNCTION_ARGS)
+Datum
+sfcgal_area3D(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input;
 	sfcgal_geometry_t *geom;
@@ -194,7 +193,8 @@ Datum sfcgal_area3D(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_is_planar);
-Datum sfcgal_is_planar(PG_FUNCTION_ARGS)
+Datum
+sfcgal_is_planar(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input;
 	sfcgal_geometry_t *geom;
@@ -214,7 +214,8 @@ Datum sfcgal_is_planar(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_orientation);
-Datum sfcgal_orientation(PG_FUNCTION_ARGS)
+Datum
+sfcgal_orientation(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input;
 	sfcgal_geometry_t *geom;
@@ -234,7 +235,8 @@ Datum sfcgal_orientation(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_tesselate);
-Datum sfcgal_tesselate(PG_FUNCTION_ARGS)
+Datum
+sfcgal_tesselate(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -258,7 +260,8 @@ Datum sfcgal_tesselate(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(ST_ConstrainedDelaunayTriangles);
-Datum ST_ConstrainedDelaunayTriangles(PG_FUNCTION_ARGS)
+Datum
+ST_ConstrainedDelaunayTriangles(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -282,7 +285,8 @@ Datum ST_ConstrainedDelaunayTriangles(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_force_lhr);
-Datum sfcgal_force_lhr(PG_FUNCTION_ARGS)
+Datum
+sfcgal_force_lhr(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -306,7 +310,8 @@ Datum sfcgal_force_lhr(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_straight_skeleton);
-Datum sfcgal_straight_skeleton(PG_FUNCTION_ARGS)
+Datum
+sfcgal_straight_skeleton(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -330,7 +335,8 @@ Datum sfcgal_straight_skeleton(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_approximate_medial_axis);
-Datum sfcgal_approximate_medial_axis(PG_FUNCTION_ARGS)
+Datum
+sfcgal_approximate_medial_axis(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -354,7 +360,8 @@ Datum sfcgal_approximate_medial_axis(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_intersection3D);
-Datum sfcgal_intersection3D(PG_FUNCTION_ARGS)
+Datum
+sfcgal_intersection3D(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input0, *input1, *output;
 	sfcgal_geometry_t *geom0, *geom1;
@@ -382,7 +389,8 @@ Datum sfcgal_intersection3D(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_difference3D);
-Datum sfcgal_difference3D(PG_FUNCTION_ARGS)
+Datum
+sfcgal_difference3D(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input0, *input1, *output;
 	sfcgal_geometry_t *geom0, *geom1;
@@ -410,7 +418,8 @@ Datum sfcgal_difference3D(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_union3D);
-Datum sfcgal_union3D(PG_FUNCTION_ARGS)
+Datum
+sfcgal_union3D(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input0, *input1, *output;
 	sfcgal_geometry_t *geom0, *geom1;
@@ -438,7 +447,8 @@ Datum sfcgal_union3D(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_volume);
-Datum sfcgal_volume(PG_FUNCTION_ARGS)
+Datum
+sfcgal_volume(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input;
 	sfcgal_geometry_t *geom;
@@ -458,7 +468,8 @@ Datum sfcgal_volume(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_minkowski_sum);
-Datum sfcgal_minkowski_sum(PG_FUNCTION_ARGS)
+Datum
+sfcgal_minkowski_sum(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input0, *input1, *output;
 	sfcgal_geometry_t *geom0, *geom1;
@@ -486,7 +497,8 @@ Datum sfcgal_minkowski_sum(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_extrude);
-Datum sfcgal_extrude(PG_FUNCTION_ARGS)
+Datum
+sfcgal_extrude(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	sfcgal_geometry_t *geom;
@@ -516,7 +528,8 @@ Datum sfcgal_extrude(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(postgis_sfcgal_version);
-Datum postgis_sfcgal_version(PG_FUNCTION_ARGS)
+Datum
+postgis_sfcgal_version(PG_FUNCTION_ARGS)
 {
 	const char *ver = lwgeom_sfcgal_version();
 	text *result = cstring_to_text(ver);
@@ -524,7 +537,8 @@ Datum postgis_sfcgal_version(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_is_solid);
-Datum sfcgal_is_solid(PG_FUNCTION_ARGS)
+Datum
+sfcgal_is_solid(PG_FUNCTION_ARGS)
 {
 	int result;
 	GSERIALIZED *input = PG_GETARG_GSERIALIZED_P(0);
@@ -541,7 +555,8 @@ Datum sfcgal_is_solid(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_make_solid);
-Datum sfcgal_make_solid(PG_FUNCTION_ARGS)
+Datum
+sfcgal_make_solid(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *output;
 	GSERIALIZED *input = PG_GETARG_GSERIALIZED_P(0);
@@ -558,7 +573,8 @@ Datum sfcgal_make_solid(PG_FUNCTION_ARGS)
 }
 
 PG_FUNCTION_INFO_V1(postgis_sfcgal_noop);
-Datum postgis_sfcgal_noop(PG_FUNCTION_ARGS)
+Datum
+postgis_sfcgal_noop(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *input, *output;
 	LWGEOM *geom, *result;

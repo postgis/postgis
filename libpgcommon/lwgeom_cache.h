@@ -20,7 +20,6 @@
 #include "lwgeodetic_tree.h"
 #include "lwgeom_pg.h"
 
-
 #define TOAST_CACHE_ENTRY 0
 #define PREP_CACHE_ENTRY 1
 #define RTREE_CACHE_ENTRY 2
@@ -60,10 +59,10 @@ typedef struct {
 } GeomCache;
 
 /*
-* Other specific geometry cache types are the
-* RTreeGeomCache - lwgeom_rtree.h
-* PrepGeomCache - lwgeom_geos_prepared.h
-*/
+ * Other specific geometry cache types are the
+ * RTreeGeomCache - lwgeom_rtree.h
+ * PrepGeomCache - lwgeom_geos_prepared.h
+ */
 
 /**
 * Generic signature for functions to manage a geometry

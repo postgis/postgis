@@ -55,7 +55,7 @@ lwgeom_force_clockwise(LWGEOM *lwgeom)
 	case MULTIPOLYGONTYPE:
 	case COLLECTIONTYPE:
 		coll = (LWCOLLECTION *)lwgeom;
-		for (i=0; i<coll->ngeoms; i++)
+		for (i = 0; i < coll->ngeoms; i++)
 			lwgeom_force_clockwise(coll->geoms[i]);
 		return;
 	}
@@ -77,16 +77,16 @@ lwgeom_is_clockwise(LWGEOM *lwgeom)
 		case COLLECTIONTYPE:
 		{
 			uint32_t i;
-			LWCOLLECTION* coll = (LWCOLLECTION *)lwgeom;
+			LWCOLLECTION *coll = (LWCOLLECTION *)lwgeom;
 
-			for (i=0; i < coll->ngeoms; i++)
+			for (i = 0; i < coll->ngeoms; i++)
 				if (!lwgeom_is_clockwise(coll->geoms[i]))
 					return LW_FALSE;
 			return LW_TRUE;
 		}
 		default:
 			return LW_TRUE;
-		return LW_FALSE;
+			return LW_FALSE;
 	}
 }
 
@@ -334,25 +334,27 @@ LWGEOM *lwpoint_as_lwgeom(const LWPOINT *obj)
 /**
 ** Look-up for the correct MULTI* type promotion for singleton types.
 */
-uint8_t MULTITYPE[NUMTYPES] =
-{
-	0,
-	MULTIPOINTTYPE,        /*  1 */
-	MULTILINETYPE,         /*  2 */
-	MULTIPOLYGONTYPE,      /*  3 */
-	0,0,0,0,
-	MULTICURVETYPE,        /*  8 */
-	MULTICURVETYPE,        /*  9 */
-	MULTISURFACETYPE,      /* 10 */
-	POLYHEDRALSURFACETYPE, /* 11 */
-	0, 0,
-	TINTYPE,               /* 14 */
-	0
-};
+uint8_t MULTITYPE[NUMTYPES] = {0,
+			       MULTIPOINTTYPE,   /*  1 */
+			       MULTILINETYPE,    /*  2 */
+			       MULTIPOLYGONTYPE, /*  3 */
+			       0,
+			       0,
+			       0,
+			       0,
+			       MULTICURVETYPE,        /*  8 */
+			       MULTICURVETYPE,        /*  9 */
+			       MULTISURFACETYPE,      /* 10 */
+			       POLYHEDRALSURFACETYPE, /* 11 */
+			       0,
+			       0,
+			       TINTYPE, /* 14 */
+			       0};
 
 uint8_t lwtype_multitype(uint8_t type)
 {
-	if (type > 15) return 0;
+	if (type > 15)
+		return 0;
 	return MULTITYPE[type];
 }
 
@@ -506,8 +508,8 @@ lwgeom_clone(const LWGEOM *lwgeom)
 }
 
 /**
-* Deep-clone an #LWGEOM object. #POINTARRAY <em>are</em> copied.
-*/
+ * Deep-clone an #LWGEOM object. #POINTARRAY <em>are</em> copied.
+ */
 LWGEOM *
 lwgeom_clone_deep(const LWGEOM *lwgeom)
 {
@@ -539,7 +541,6 @@ lwgeom_clone_deep(const LWGEOM *lwgeom)
 		return NULL;
 	}
 }
-
 
 /**
  * Return an alloced string
@@ -1274,10 +1275,10 @@ uint32_t lwgeom_count_vertices(const LWGEOM *geom)
 }
 
 /**
-* For an #LWGEOM, returns 0 for points, 1 for lines,
-* 2 for polygons, 3 for volume, and the max dimension
-* of a collection.
-*/
+ * For an #LWGEOM, returns 0 for points, 1 for lines,
+ * 2 for polygons, 3 for volume, and the max dimension
+ * of a collection.
+ */
 int lwgeom_dimension(const LWGEOM *geom)
 {
 
@@ -2011,7 +2012,7 @@ double lwgeom_length_2d(const LWGEOM *geom)
 		return lwcircstring_length_2d((LWCIRCSTRING*)geom);
 	else if ( type == COMPOUNDTYPE )
 		return lwcompound_length_2d((LWCOMPOUND*)geom);
-	else if ( lwgeom_is_collection(geom) )
+	else if (lwgeom_is_collection(geom))
 	{
 		double length = 0.0;
 		uint32_t i;
@@ -2032,16 +2033,15 @@ lwgeom_affine(LWGEOM *geom, const AFFINE *affine)
 
 	switch(type)
 	{
-		/* Take advantage of fact tht pt/ln/circ/tri have same memory structure */
-		case POINTTYPE:
-		case LINETYPE:
-		case CIRCSTRINGTYPE:
-		case TRIANGLETYPE:
-		{
-			LWLINE *l = (LWLINE*)geom;
-			ptarray_affine(l->points, affine);
-			break;
-		}
+	/* Take advantage of fact tht pt/ln/circ/tri have same memory structure */
+	case POINTTYPE:
+	case LINETYPE:
+	case CIRCSTRINGTYPE:
+	case TRIANGLETYPE: {
+		LWLINE *l = (LWLINE *)geom;
+		ptarray_affine(l->points, affine);
+		break;
+	}
 		case POLYGONTYPE:
 		{
 			LWPOLY *p = (LWPOLY*)geom;
@@ -2086,16 +2086,15 @@ lwgeom_scale(LWGEOM *geom, const POINT4D *factor)
 
 	switch(type)
 	{
-		/* Take advantage of fact tht pt/ln/circ/tri have same memory structure */
-		case POINTTYPE:
-		case LINETYPE:
-		case CIRCSTRINGTYPE:
-		case TRIANGLETYPE:
-		{
-			LWLINE *l = (LWLINE*)geom;
-			ptarray_scale(l->points, factor);
-			break;
-		}
+	/* Take advantage of fact tht pt/ln/circ/tri have same memory structure */
+	case POINTTYPE:
+	case LINETYPE:
+	case CIRCSTRINGTYPE:
+	case TRIANGLETYPE: {
+		LWLINE *l = (LWLINE *)geom;
+		ptarray_scale(l->points, factor);
+		break;
+	}
 		case POLYGONTYPE:
 		{
 			LWPOLY *p = (LWPOLY*)geom;
@@ -2292,7 +2291,6 @@ lwgeom_grid_in_place(LWGEOM *geom, const gridspec *grid)
 		}
 	}
 }
-
 
 LWGEOM *
 lwgeom_grid(const LWGEOM *lwgeom, const gridspec *grid)
@@ -2558,7 +2556,7 @@ static double trim_preserve_decimal_digits(double d, int32_t decimal_digits)
 	if (d == 0)
 		return 0;
 
-	int digits_left_of_decimal = (int) (1 + log10(fabs(d)));
+	int digits_left_of_decimal = (int)(1 + log10(fabs(d)));
 	uint8_t bits_needed = bits_for_precision(decimal_digits + digits_left_of_decimal);
 	uint64_t mask = 0xffffffffffffffffULL << (52 - bits_needed);
 	uint64_t dint = 0;

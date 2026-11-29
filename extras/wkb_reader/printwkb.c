@@ -9,7 +9,6 @@
 //  DO NOT USE THESE decoding function (except for debugging purposes)
 //    The code is NOT maintained and is thrown together
 
-
 // unsupported debugging function.
 // given a wkb input thats a geometrycollection, returns its size and prints out
 // its contents

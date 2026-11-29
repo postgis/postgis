@@ -15,7 +15,7 @@
 #include "c.h"              /* for UINT64_FORMAT and uint64 */
 #include "utils/builtins.h" /* for cstring_to_text */
 #include "utils/elog.h"
-#include "utils/memutils.h"  /* for TopMemoryContext */
+#include "utils/memutils.h" /* for TopMemoryContext */
 #include "utils/array.h"     /* for ArrayType */
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
 #include "lib/stringinfo.h"

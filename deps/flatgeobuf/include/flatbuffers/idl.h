@@ -28,8 +28,8 @@
 #include "flatbuffers/reflection.h"
 
 #if !defined(FLATBUFFERS_CPP98_STL)
-#  include <functional>
-#endif  // !defined(FLATBUFFERS_CPP98_STL)
+#include <functional>
+#endif // !defined(FLATBUFFERS_CPP98_STL)
 
 // This file defines the data types representing a parsed IDL (Interface
 // Definition Language) / schema file.
@@ -150,7 +150,9 @@ inline bool IsUnsigned(BaseType t) {
 extern const char *const kTypeNames[];
 extern const char kTypeSizes[];
 
-inline size_t SizeOf(BaseType t) { return kTypeSizes[t]; }
+inline size_t
+SizeOf(BaseType t)
+{ return kTypeSizes[t]; }
 
 struct StructDef;
 struct EnumDef;
@@ -167,10 +169,8 @@ struct Type {
         enum_def(_ed),
         fixed_length(_fixed_length) {}
 
-  bool operator==(const Type &o) {
-    return base_type == o.base_type && element == o.element &&
-           struct_def == o.struct_def && enum_def == o.enum_def;
-  }
+  bool operator==(const Type &o)
+  { return base_type == o.base_type && element == o.element && struct_def == o.struct_def && enum_def == o.enum_def; }
 
   Type VectorType() const {
     return Type(element, struct_def, enum_def, fixed_length);
@@ -207,11 +207,12 @@ template<typename T> class SymbolTable {
   }
 
   bool Add(const std::string &name, T *e) {
-    vector_emplace_back(&vec, e);
-    auto it = dict.find(name);
-    if (it != dict.end()) return true;
-    dict[name] = e;
-    return false;
+	  vector_emplace_back(&vec, e);
+	  auto it = dict.find(name);
+	  if (it != dict.end())
+		  return true;
+	  dict[name] = e;
+	  return false;
   }
 
   void Move(const std::string &oldname, const std::string &newname) {
@@ -261,81 +262,61 @@ inline bool operator<(const Namespace &a, const Namespace &b) {
 
 // Base class for all definition types (fields, structs_, enums_).
 struct Definition {
-  Definition()
-      : generated(false),
-        defined_namespace(nullptr),
-        serialized_location(0),
-        index(-1),
-        refcount(1) {}
+	Definition() : generated(false), defined_namespace(nullptr), serialized_location(0), index(-1), refcount(1) {}
 
-  flatbuffers::Offset<
-      flatbuffers::Vector<flatbuffers::Offset<reflection::KeyValue>>>
-  SerializeAttributes(FlatBufferBuilder *builder, const Parser &parser) const;
+	flatbuffers::Offset<flatbuffers::Vector<flatbuffers::Offset<reflection::KeyValue>>>
+	SerializeAttributes(FlatBufferBuilder *builder, const Parser &parser) const;
 
-  bool DeserializeAttributes(Parser &parser,
-                             const Vector<Offset<reflection::KeyValue>> *attrs);
+	bool DeserializeAttributes(Parser &parser, const Vector<Offset<reflection::KeyValue>> *attrs);
 
-  std::string name;
-  std::string file;
-  std::vector<std::string> doc_comment;
-  SymbolTable<Value> attributes;
-  bool generated;  // did we already output code for this definition?
-  Namespace *defined_namespace;  // Where it was defined.
+	std::string name;
+	std::string file;
+	std::vector<std::string> doc_comment;
+	SymbolTable<Value> attributes;
+	bool generated;               // did we already output code for this definition?
+	Namespace *defined_namespace; // Where it was defined.
 
-  // For use with Serialize()
-  uoffset_t serialized_location;
-  int index;  // Inside the vector it is stored.
-  int refcount;
+	// For use with Serialize()
+	uoffset_t serialized_location;
+	int index; // Inside the vector it is stored.
+	int refcount;
 };
 
 struct FieldDef : public Definition {
-  FieldDef()
-      : deprecated(false),
-        key(false),
-        shared(false),
-        native_inline(false),
-        flexbuffer(false),
-        presence(kDefault),
-        nested_flatbuffer(NULL),
-        padding(0) {}
+	FieldDef()
+	    : deprecated(false), key(false), shared(false), native_inline(false), flexbuffer(false), presence(kDefault),
+	      nested_flatbuffer(NULL), padding(0)
+	{}
 
-  Offset<reflection::Field> Serialize(FlatBufferBuilder *builder, uint16_t id,
-                                      const Parser &parser) const;
+	Offset<reflection::Field> Serialize(FlatBufferBuilder *builder, uint16_t id, const Parser &parser) const;
 
-  bool Deserialize(Parser &parser, const reflection::Field *field);
+	bool Deserialize(Parser &parser, const reflection::Field *field);
 
-  bool IsScalarOptional() const {
-    return IsScalar(value.type.base_type) && IsOptional();
-  }
-  bool IsOptional() const {
-    return presence == kOptional;
-  }
-  bool IsRequired() const {
-    return presence == kRequired;
-  }
-  bool IsDefault() const {
-    return presence == kDefault;
-  }
+	bool IsScalarOptional() const { return IsScalar(value.type.base_type) && IsOptional(); }
+	bool IsOptional() const { return presence == kOptional; }
+	bool IsRequired() const { return presence == kRequired; }
+	bool IsDefault() const { return presence == kDefault; }
 
-  Value value;
-  bool deprecated;  // Field is allowed to be present in old data, but can't be.
-                    // written in new data nor accessed in new code.
-  bool key;         // Field functions as a key for creating sorted vectors.
-  bool shared;  // Field will be using string pooling (i.e. CreateSharedString)
-                // as default serialization behavior if field is a string.
-  bool native_inline;  // Field will be defined inline (instead of as a pointer)
-                       // for native tables if field is a struct.
-  bool flexbuffer;     // This field contains FlexBuffer data.
+	Value value;
+	bool deprecated;    // Field is allowed to be present in old data, but can't be.
+			    // written in new data nor accessed in new code.
+	bool key;           // Field functions as a key for creating sorted vectors.
+	bool shared;        // Field will be using string pooling (i.e. CreateSharedString)
+			    // as default serialization behavior if field is a string.
+	bool native_inline; // Field will be defined inline (instead of as a pointer)
+			    // for native tables if field is a struct.
+	bool flexbuffer;    // This field contains FlexBuffer data.
 
-  enum Presence {
-    // Field must always be present.
-    kRequired,
-    // Non-presence should be signalled to and controlled by users.
-    kOptional,
-    // Non-presence is hidden from users.
-    // Implementations may omit writing default values.
-    kDefault,
-  };
+	enum Presence
+	{
+		// Field must always be present.
+		kRequired,
+		// Non-presence should be signalled to and controlled by users.
+		kOptional,
+		// Non-presence is hidden from users.
+		// Implementations may omit writing default values.
+		kDefault,
+	};
   Presence static MakeFieldPresence(bool optional, bool required) {
     FLATBUFFERS_ASSERT(!(required && optional));
     // clang-format off
@@ -517,10 +498,9 @@ inline bool operator!=(const EnumVal &lhs, const EnumVal &rhs) {
 }
 
 inline bool EqualByName(const Type &a, const Type &b) {
-  return a.base_type == b.base_type && a.element == b.element &&
-         (a.struct_def == b.struct_def ||
-          a.struct_def->name == b.struct_def->name) &&
-         (a.enum_def == b.enum_def || a.enum_def->name == b.enum_def->name);
+	return a.base_type == b.base_type && a.element == b.element &&
+	       (a.struct_def == b.struct_def || a.struct_def->name == b.struct_def->name) &&
+	       (a.enum_def == b.enum_def || a.enum_def->name == b.enum_def->name);
 }
 
 struct RPCCall : public Definition {
@@ -637,70 +617,36 @@ struct IDLOptions {
   bool set_empty_vectors_to_null;
 
   IDLOptions()
-      : gen_jvmstatic(false),
-        use_flexbuffers(false),
-        strict_json(false),
-        output_default_scalars_in_json(false),
-        indent_step(2),
-        output_enum_identifiers(true),
-        prefixed_enums(true),
-        scoped_enums(false),
-        include_dependence_headers(true),
-        mutable_buffer(false),
-        one_file(false),
-        proto_mode(false),
-        proto_oneof_union(false),
-        generate_all(false),
-        skip_unexpected_fields_in_json(false),
-        generate_name_strings(false),
-        generate_object_based_api(false),
-        gen_compare(false),
-        cpp_object_api_pointer_type("std::unique_ptr"),
-        cpp_object_api_string_flexible_constructor(false),
-        cpp_direct_copy(true),
-        gen_nullable(false),
-        java_checkerframework(false),
-        gen_generated(false),
-        object_suffix("T"),
-        union_value_namespacing(true),
-        allow_non_utf8(false),
-        natural_utf8(false),
-        keep_include_path(false),
-        binary_schema_comments(false),
-        binary_schema_builtins(false),
-        binary_schema_gen_embed(false),
-        protobuf_ascii_alike(false),
-        size_prefixed(false),
-        force_defaults(false),
-        java_primitive_has_method(false),
-        cs_gen_json_serializer(false),
-        cpp_static_reflection(false),
-        filename_suffix("_generated"),
-        filename_extension(),
-        no_warnings(false),
-        lang(IDLOptions::kJava),
-        mini_reflect(IDLOptions::kNone),
-        require_explicit_ids(false),
-        lang_to_generate(0),
-        set_empty_strings_to_null(true),
-        set_empty_vectors_to_null(true) {}
+      : gen_jvmstatic(false), use_flexbuffers(false), strict_json(false), output_default_scalars_in_json(false),
+	indent_step(2), output_enum_identifiers(true), prefixed_enums(true), scoped_enums(false),
+	include_dependence_headers(true), mutable_buffer(false), one_file(false), proto_mode(false),
+	proto_oneof_union(false), generate_all(false), skip_unexpected_fields_in_json(false),
+	generate_name_strings(false), generate_object_based_api(false), gen_compare(false),
+	cpp_object_api_pointer_type("std::unique_ptr"), cpp_object_api_string_flexible_constructor(false),
+	cpp_direct_copy(true), gen_nullable(false), java_checkerframework(false), gen_generated(false),
+	object_suffix("T"), union_value_namespacing(true), allow_non_utf8(false), natural_utf8(false),
+	keep_include_path(false), binary_schema_comments(false), binary_schema_builtins(false),
+	binary_schema_gen_embed(false), protobuf_ascii_alike(false), size_prefixed(false), force_defaults(false),
+	java_primitive_has_method(false), cs_gen_json_serializer(false), cpp_static_reflection(false),
+	filename_suffix("_generated"), filename_extension(), no_warnings(false), lang(IDLOptions::kJava),
+	mini_reflect(IDLOptions::kNone), require_explicit_ids(false), lang_to_generate(0),
+	set_empty_strings_to_null(true), set_empty_vectors_to_null(true)
+  {}
 };
 
 // This encapsulates where the parser is in the current source file.
 struct ParserState {
-  ParserState()
-      : cursor_(nullptr),
-        line_start_(nullptr),
-        line_(0),
-        token_(-1),
-        attr_is_trivial_ascii_string_(true) {}
+	ParserState()
+	    : cursor_(nullptr), line_start_(nullptr), line_(0), token_(-1), attr_is_trivial_ascii_string_(true)
+	{}
 
- protected:
-  void ResetState(const char *source) {
-    cursor_ = source;
-    line_ = 0;
-    MarkNewLine();
-  }
+      protected:
+	void ResetState(const char *source)
+	{
+		cursor_ = source;
+		line_ = 0;
+		MarkNewLine();
+	}
 
   void MarkNewLine() {
     line_start_ = cursor_;
@@ -1152,9 +1098,7 @@ extern std::string RustMakeRule(const Parser &parser, const std::string &path,
 
 // Generate a make rule for generated Java or C# files.
 // See code_generators.cpp.
-extern std::string JavaCSharpMakeRule(const Parser &parser,
-                                      const std::string &path,
-                                      const std::string &file_name);
+extern std::string JavaCSharpMakeRule(const Parser &parser, const std::string &path, const std::string &file_name);
 
 // Generate a make rule for the generated text (JSON) files.
 // See idl_gen_text.cpp.

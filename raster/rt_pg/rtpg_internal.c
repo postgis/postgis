@@ -28,7 +28,7 @@
  *
  */
 
-#include <ctype.h> /* for isspace */
+#include <ctype.h>    /* for isspace */
 #include <postgres.h> /* for palloc */
 #include <executor/spi.h>
 #include <miscadmin.h>

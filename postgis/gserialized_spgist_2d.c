@@ -228,9 +228,7 @@ contain4D(RectBox *rect_box, BOX2DF *query)
 /* Can any cube from rect_box be left of query? */
 static bool
 left4D(RectBox *rect_box, BOX2DF *query)
-{
-	return rect_box->right.xmax <= query->xmin;
-}
+{ return rect_box->right.xmax <= query->xmin; }
 
 /* Can any cube from rect_box does not extend the right of query? */
 static bool
@@ -242,9 +240,7 @@ overLeft4D(RectBox *rect_box, BOX2DF *query)
 /* Can any cube from rect_box be right of query? */
 static bool
 right4D(RectBox *rect_box, BOX2DF *query)
-{
-	return rect_box->left.xmin >= query->xmax;
-}
+{ return rect_box->left.xmin >= query->xmax; }
 
 /* Can any cube from rect_box does not extend the left of query? */
 static bool
@@ -256,9 +252,7 @@ overRight4D(RectBox *rect_box, BOX2DF *query)
 /* Can any cube from rect_box be below of query? */
 static bool
 below4D(RectBox *rect_box, BOX2DF *query)
-{
-	return rect_box->right.ymax <= query->ymin;
-}
+{ return rect_box->right.ymax <= query->ymin; }
 
 /* Can any cube from rect_box does not extend above query? */
 static bool
@@ -270,9 +264,7 @@ overBelow4D(RectBox *rect_box, BOX2DF *query)
 /* Can any cube from rect_box be above of query? */
 static bool
 above4D(RectBox *rect_box, BOX2DF *query)
-{
-	return rect_box->left.ymin >= query->ymax;
-}
+{ return rect_box->left.ymin >= query->ymax; }
 
 /* Can any cube from rect_box does not extend below of query? */
 static bool

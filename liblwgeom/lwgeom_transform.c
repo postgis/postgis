@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 #include "../postgis_config.h"
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
@@ -53,34 +52,43 @@ point4d_transform(POINT4D *pt, LWPROJ *pj)
 {
 	POINT3D orig_pt = {pt->x, pt->y, pt->z}; /* Copy for error report*/
 
-	if (pj_is_latlong(pj->pj_from)) to_rad(pt) ;
+	if (pj_is_latlong(pj->pj_from))
+		to_rad(pt);
 
-	LWDEBUGF(4, "transforming POINT(%f %f) from '%s' to '%s'",
-		 orig_pt.x, orig_pt.y, pj_get_def(pj->pj_from,0), pj_get_def(pj->pj_to,0));
+	LWDEBUGF(4,
+		 "transforming POINT(%f %f) from '%s' to '%s'",
+		 orig_pt.x,
+		 orig_pt.y,
+		 pj_get_def(pj->pj_from, 0),
+		 pj_get_def(pj->pj_to, 0));
 
 	if (pj_transform(pj->pj_from, pj->pj_to, 1, 0, &(pt->x), &(pt->y), &(pt->z)) != 0)
 	{
 		int pj_errno_val = *pj_get_errno_ref();
 		if (pj_errno_val == -38)
 		{
-			lwnotice("PostGIS was unable to transform the point because either no grid"
-				 " shift files were found, or the point does not lie within the "
-				 "range for which the grid shift is defined. Refer to the "
-				 "ST_Transform() section of the PostGIS manual for details on how "
-				 "to configure PostGIS to alter this behaviour.");
+			lwnotice(
+			    "PostGIS was unable to transform the point because either no grid"
+			    " shift files were found, or the point does not lie within the "
+			    "range for which the grid shift is defined. Refer to the "
+			    "ST_Transform() section of the PostGIS manual for details on how "
+			    "to configure PostGIS to alter this behaviour.");
 			lwerror("transform: couldn't project point (%g %g %g): %s (%d)",
-				orig_pt.x, orig_pt.y, orig_pt.z,
-				pj_strerrno(pj_errno_val), pj_errno_val);
+				orig_pt.x,
+				orig_pt.y,
+				orig_pt.z,
+				pj_strerrno(pj_errno_val),
+				pj_errno_val);
 		}
 		else
 		{
-			lwerror("transform: %s (%d)",
-				pj_strerrno(pj_errno_val), pj_errno_val);
+			lwerror("transform: %s (%d)", pj_strerrno(pj_errno_val), pj_errno_val);
 		}
 		return LW_FAILURE;
 	}
 
-	if (pj_is_latlong(pj->pj_to)) to_dec(pt);
+	if (pj_is_latlong(pj->pj_to))
+		to_dec(pt);
 	return LW_SUCCESS;
 }
 
@@ -94,10 +102,11 @@ ptarray_transform(POINTARRAY *pa, LWPROJ *pj)
 	uint32_t i;
 	POINT4D p;
 
-	for ( i = 0; i < pa->npoints; i++ )
+	for (i = 0; i < pa->npoints; i++)
 	{
 		getPoint4d_p(pa, i, &p);
-		if ( ! point4d_transform(&p, pj) ) return LW_FAILURE;
+		if (!point4d_transform(&p, pj))
+			return LW_FAILURE;
 		ptarray_set_point4d(pa, i, &p);
 	}
 
@@ -105,7 +114,7 @@ ptarray_transform(POINTARRAY *pa, LWPROJ *pj)
 }
 
 int
-lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
+lwgeom_transform_from_str(LWGEOM *geom, const char *instr, const char *outstr)
 {
 	char *pj_errstr;
 	int rv;
@@ -115,7 +124,8 @@ lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
 	if (!pj.pj_from)
 	{
 		pj_errstr = pj_strerrno(*pj_get_errno_ref());
-		if (!pj_errstr) pj_errstr = "";
+		if (!pj_errstr)
+			pj_errstr = "";
 		lwerror("could not parse proj string '%s'", instr);
 		return LW_FAILURE;
 	}
@@ -125,7 +135,8 @@ lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
 	{
 		pj_free(pj.pj_from);
 		pj_errstr = pj_strerrno(*pj_get_errno_ref());
-		if (!pj_errstr) pj_errstr = "";
+		if (!pj_errstr)
+			pj_errstr = "";
 		lwerror("could not parse proj string '%s'", outstr);
 		return LW_FAILURE;
 	}
@@ -135,8 +146,6 @@ lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
 	pj_free(pj.pj_to);
 	return rv;
 }
-
-
 
 projPJ
 projpj_from_string(const char *str1)
@@ -153,7 +162,7 @@ projpj_from_string(const char *str1)
 #else /* POSTGIS_PROJ_VERION >= 61 */
 
 LWPROJ *
-lwproj_from_str(const char* str_in, const char* str_out)
+lwproj_from_str(const char *str_in, const char *str_out)
 {
 	uint8_t source_is_latlong = LW_FALSE;
 	double semi_major_metre = DBL_MAX, semi_minor_metre = DBL_MAX;
@@ -162,7 +171,7 @@ lwproj_from_str(const char* str_in, const char* str_out)
 	if (! (str_in && str_out))
 		return NULL;
 
-	PJ* pj = proj_create_crs_to_crs(PJ_DEFAULT_CTX, str_in, str_out, NULL);
+	PJ *pj = proj_create_crs_to_crs(PJ_DEFAULT_CTX, str_in, str_out, NULL);
 	if (!pj)
 		return NULL;
 
@@ -190,12 +199,8 @@ lwproj_from_str(const char* str_in, const char* str_out)
 			lwerror("%s: unable to access source crs ellipsoid", __func__);
 			return NULL;
 		}
-		if (!proj_ellipsoid_get_parameters(PJ_DEFAULT_CTX,
-						   pj_ellps,
-						   &semi_major_metre,
-						   &semi_minor_metre,
-						   NULL,
-						   NULL))
+		if (!proj_ellipsoid_get_parameters(
+			PJ_DEFAULT_CTX, pj_ellps, &semi_major_metre, &semi_minor_metre, NULL, NULL))
 		{
 			proj_destroy(pj_ellps);
 			proj_destroy(pj);
@@ -206,7 +211,7 @@ lwproj_from_str(const char* str_in, const char* str_out)
 	}
 
 	/* Add in an axis swap if necessary */
-	PJ* pj_norm = proj_normalize_for_visualization(PJ_DEFAULT_CTX, pj);
+	PJ *pj_norm = proj_normalize_for_visualization(PJ_DEFAULT_CTX, pj);
 	/* Swap failed for some reason? Fall back to coordinate operation */
 	if (!pj_norm)
 		pj_norm = pj;
@@ -224,7 +229,7 @@ lwproj_from_str(const char* str_in, const char* str_out)
 }
 
 int
-lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
+lwgeom_transform_from_str(LWGEOM *geom, const char *instr, const char *outstr)
 {
 	LWPROJ *lp = lwproj_from_str(instr, outstr);
 	if (!lp)

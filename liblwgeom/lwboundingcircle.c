@@ -32,7 +32,7 @@ typedef struct {
 	const POINT2D* p3;
 } SUPPORTING_POINTS;
 
-static SUPPORTING_POINTS*
+static SUPPORTING_POINTS *
 supporting_points_create()
 {
 	SUPPORTING_POINTS* s = lwalloc(sizeof(SUPPORTING_POINTS));
@@ -213,7 +213,7 @@ calculate_mbc(const POINT2D** points, uint32_t max_n, SUPPORTING_POINTS* support
 	return LW_SUCCESS;
 }
 
-static LWBOUNDINGCIRCLE*
+static LWBOUNDINGCIRCLE *
 lwboundingcircle_create()
 {
 	LWBOUNDINGCIRCLE* c = lwalloc(sizeof(LWBOUNDINGCIRCLE));

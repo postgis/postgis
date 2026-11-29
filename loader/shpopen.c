@@ -842,7 +842,7 @@ SHPRestoreSHX ( const char * pszLayer, const char * pszAccess, SAHooks *psHooks 
 
 	    psHooks->FSeek(fpSHP, nCurrentSHPOffset, 0);
 	    nRealSHXContentSize += 8;
-        }
+	}
         else
         {
             psHooks->Error( "Error parsing .shp to restore .shx"  );
@@ -1275,8 +1275,8 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 			psObject->panPartType[i] = SHPP_RING;
 	}
 
-	if( psObject->panPartStart[0] != 0 )
-            psObject->panPartStart[0] = 0;
+	if (psObject->panPartStart[0] != 0)
+		psObject->panPartStart[0] = 0;
     }
 
 /* -------------------------------------------------------------------- */
@@ -1298,8 +1298,8 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 		memcpy(psObject->padfX, padfX, nSize);
 	if (padfY != SHPLIB_NULLPTR)
 		memcpy(psObject->padfY, padfY, nSize);
-	if( padfZ != SHPLIB_NULLPTR && bHasZ )
-            memcpy(psObject->padfZ, padfZ, nSize);
+	if (padfZ != SHPLIB_NULLPTR && bHasZ)
+		memcpy(psObject->padfZ, padfZ, nSize);
         if( padfM != SHPLIB_NULLPTR && bHasM )
         {
             memcpy(psObject->padfM, padfM, nSize);

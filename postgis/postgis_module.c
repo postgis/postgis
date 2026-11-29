@@ -44,7 +44,8 @@
  */
 PG_MODULE_MAGIC;
 
-static void interrupt_geos_callback()
+static void
+interrupt_geos_callback()
 {
 #ifdef WIN32
 	if (UNBLOCKED_SIGNAL_QUEUE())
@@ -61,7 +62,8 @@ static void interrupt_geos_callback()
 		GEOS_interruptCancel();
 }
 
-static void interrupt_liblwgeom_callback()
+static void
+interrupt_liblwgeom_callback()
 {
 #ifdef WIN32
 	if (UNBLOCKED_SIGNAL_QUEUE())
@@ -100,19 +102,19 @@ void _PG_init(void);
 void
 _PG_init(void)
 {
-  /*
-   * Hook up interrupt checking to call back here and examine the PgSQL
-   * interrupt state variables.
-   */
-  GEOS_interruptRegisterCallback(interrupt_geos_callback);
-  lwgeom_register_interrupt_callback(interrupt_liblwgeom_callback);
+	/*
+	 * Hook up interrupt checking to call back here and examine the PgSQL
+	 * interrupt state variables.
+	 */
+	GEOS_interruptRegisterCallback(interrupt_geos_callback);
+	lwgeom_register_interrupt_callback(interrupt_liblwgeom_callback);
 
-  /* install PostgreSQL handlers */
-  pg_install_lwgeom_handlers();
+	/* install PostgreSQL handlers */
+	pg_install_lwgeom_handlers();
 
-  /* pass proj messages through the pgsql error handler */
+	/* pass proj messages through the pgsql error handler */
 #if POSTGIS_PROJ_VERSION >= 61
-  proj_log_func(NULL, NULL, pjLogFunction);
+	proj_log_func(NULL, NULL, pjLogFunction);
 #endif
 }
 
@@ -122,6 +124,4 @@ _PG_init(void)
 void _PG_fini(void);
 void
 _PG_fini(void)
-{
-  elog(NOTICE, "Goodbye from PostGIS %s", POSTGIS_VERSION);
-}
+{ elog(NOTICE, "Goodbye from PostGIS %s", POSTGIS_VERSION); }

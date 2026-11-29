@@ -28,8 +28,8 @@ static void do_svg_test(char * in, char * out, int precision, int relative)
 	lwfree(v);
 }
 
-
-static void do_svg_unsupported(char * in, char * out)
+static void
+do_svg_unsupported(char *in, char *out)
 {
 	LWGEOM *g = lwgeom_from_wkt(in, LW_PARSER_CHECK_NONE);
 	lwvarlena_t *v = lwgeom_to_svg(g, 0, 0);
@@ -40,7 +40,6 @@ static void do_svg_unsupported(char * in, char * out)
 	lwgeom_free(g);
 	lwfree(v);
 }
-
 
 static void out_svg_test_precision(void)
 {
@@ -193,35 +192,27 @@ static void out_svg_test_geoms(void)
 	    0, 0);
 
 	/* Empty GeometryCollection */
-	do_svg_test(
-	    "GEOMETRYCOLLECTION EMPTY",
-	    "",
-	    0, 0);
+	do_svg_test("GEOMETRYCOLLECTION EMPTY", "", 0, 0);
 
 	/* Nested GeometryCollection */
-	do_svg_unsupported(
-	    "GEOMETRYCOLLECTION(POINT(0 1),GEOMETRYCOLLECTION(LINESTRING(2 3,4 5)))",
-	    "assvg_geom_buf: 'GeometryCollection' geometry type not supported.");
+	do_svg_unsupported("GEOMETRYCOLLECTION(POINT(0 1),GEOMETRYCOLLECTION(LINESTRING(2 3,4 5)))",
+			   "assvg_geom_buf: 'GeometryCollection' geometry type not supported.");
 
 	/* CircularString */
-	do_svg_unsupported(
-	    "CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
-	    "lwgeom_to_svg: 'CircularString' geometry type not supported");
+	do_svg_unsupported("CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
+			   "lwgeom_to_svg: 'CircularString' geometry type not supported");
 
 	/* CompoundCurve */
-	do_svg_unsupported(
-	    "COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
-	    "lwgeom_to_svg: 'CompoundCurve' geometry type not supported");
+	do_svg_unsupported("COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
+			   "lwgeom_to_svg: 'CompoundCurve' geometry type not supported");
 
 	/* CurvePolygon */
-	do_svg_unsupported(
-	    "CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
-	    "lwgeom_to_svg: 'CurvePolygon' geometry type not supported");
+	do_svg_unsupported("CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
+			   "lwgeom_to_svg: 'CurvePolygon' geometry type not supported");
 
 	/* MultiCurve */
-	do_svg_unsupported(
-	    "MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
-	    "lwgeom_to_svg: 'MultiCurve' geometry type not supported");
+	do_svg_unsupported("MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
+			   "lwgeom_to_svg: 'MultiCurve' geometry type not supported");
 
 	/* MultiSurface */
 	do_svg_unsupported(

@@ -804,7 +804,6 @@ test_loader_cache_size(void)
 	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 0, false) == 100 * mib);
 }
 
-
 /* register tests */
 void gdal_suite_setup(void);
 void

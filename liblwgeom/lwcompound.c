@@ -45,7 +45,7 @@ lwcompound_is_valid(const LWCOMPOUND *compound)
 	{
 		const POINTARRAY *pa_start, *pa_end;
 		const LWLINE *line_start = (LWLINE *)(compound->geoms[i]);
-		const LWLINE *line_end = (LWLINE *)(compound->geoms[i-1]);
+		const LWLINE *line_end = (LWLINE *)(compound->geoms[i - 1]);
 
 		/* Empty cannot be a compound component, because it joins nothing */
 		if (lwline_is_empty(line_start) || (lwline_is_empty(line_end)))
@@ -57,14 +57,14 @@ lwcompound_is_valid(const LWCOMPOUND *compound)
 		if (hasz)
 		{
 			const POINT3D *pt_start = getPoint3d_cp(pa_start, 0);
-			const POINT3D *pt_end = getPoint3d_cp(pa_end, pa_end->npoints-1);
+			const POINT3D *pt_end = getPoint3d_cp(pa_end, pa_end->npoints - 1);
 			if (!p3d_same(pt_start, pt_end))
 				return LW_FALSE;
 		}
 		else
 		{
 			const POINT2D *pt_start = getPoint2d_cp(pa_start, 0);
-			const POINT2D *pt_end = getPoint2d_cp(pa_end, pa_end->npoints-1);
+			const POINT2D *pt_end = getPoint2d_cp(pa_end, pa_end->npoints - 1);
 			if (!p2d_same(pt_start, pt_end))
 				return LW_FALSE;
 		}
@@ -85,7 +85,7 @@ lwcompound_is_closed(const LWCOMPOUND *compound)
 
 	/* Single entry, closes on itself */
 	if (compound->ngeoms == 1 && lwline_is_closed((LWLINE *)(compound->geoms[0])))
-			return LW_TRUE;
+		return LW_TRUE;
 
 	/* If internal connectivity is lacking, so is closure */
 	if (!lwcompound_is_valid(compound))
@@ -93,29 +93,27 @@ lwcompound_is_closed(const LWCOMPOUND *compound)
 
 	/* Internal connection is good, what about start/end points? */
 	line_start = (LWLINE *)(compound->geoms[0]);
-	line_end = (LWLINE *)(compound->geoms[compound->ngeoms-1]);
+	line_end = (LWLINE *)(compound->geoms[compound->ngeoms - 1]);
 	pa_start = line_start->points;
 	pa_end = line_end->points;
 
 	if (hasz)
 	{
 		const POINT3D *pt_start = getPoint3d_cp(pa_start, 0);
-		const POINT3D *pt_end = getPoint3d_cp(pa_end, pa_end->npoints-1);
+		const POINT3D *pt_end = getPoint3d_cp(pa_end, pa_end->npoints - 1);
 		if (!p3d_same(pt_start, pt_end))
 			return LW_FALSE;
 	}
 	else
 	{
 		const POINT2D *pt_start = getPoint2d_cp(pa_start, 0);
-		const POINT2D *pt_end = getPoint2d_cp(pa_end, pa_end->npoints-1);
+		const POINT2D *pt_end = getPoint2d_cp(pa_end, pa_end->npoints - 1);
 		if (!p2d_same(pt_start, pt_end))
 			return LW_FALSE;
 	}
 
 	return LW_TRUE;
 }
-
-
 
 double lwcompound_length(const LWCOMPOUND *comp)
 {
@@ -151,15 +149,15 @@ int lwcompound_add_lwgeom(LWCOMPOUND *comp, LWGEOM *geom)
 	{
 		POINT4D last, first;
 		/* First point of the component we are adding */
-		LWLINE *newline = (LWLINE*)geom;
+		LWLINE *newline = (LWLINE *)geom;
 		/* Last point of the previous component */
-		LWLINE *prevline = (LWLINE*)(col->geoms[col->ngeoms-1]);
+		LWLINE *prevline = (LWLINE *)(col->geoms[col->ngeoms - 1]);
 
 		if (lwline_is_empty(prevline))
 			return LW_FAILURE;
 
 		getPoint4d_p(newline->points, 0, &first);
-		getPoint4d_p(prevline->points, prevline->points->npoints-1, &last);
+		getPoint4d_p(prevline->points, prevline->points->npoints - 1, &last);
 
 		if ( !(FP_EQUALS(first.x,last.x) && FP_EQUALS(first.y,last.y)) )
 		{
@@ -194,7 +192,6 @@ int lwgeom_contains_point(const LWGEOM *geom, const POINT2D *pt)
 	lwerror("lwgeom_contains_point failed");
 	return LW_FAILURE;
 }
-
 
 /*
  * Use a ray-casting count to determine if the point
@@ -299,7 +296,7 @@ lwcompound_get_endpoint(const LWCOMPOUND *lwcmp)
 		return NULL;
 	}
 
-	lwline = (LWLINE*)(lwcmp->geoms[lwcmp->ngeoms-1]);
+	lwline = (LWLINE *)(lwcmp->geoms[lwcmp->ngeoms - 1]);
 
 	if ( (!lwline) || (!lwline->points) || (lwline->points->npoints < 1) )
 	{
@@ -308,4 +305,3 @@ lwcompound_get_endpoint(const LWCOMPOUND *lwcmp)
 
 	return lwline_get_lwpoint(lwline, lwline->points->npoints-1);
 }
-

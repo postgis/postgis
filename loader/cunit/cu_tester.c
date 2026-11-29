@@ -19,7 +19,8 @@
 ** Returns a CUE_SUCCESS on successful running, another
 ** CUnit error code on failure.
 */
-int main()
+int
+main()
 {
 
 	/* initialize the CUnit test registry */
@@ -46,5 +47,4 @@ int main()
 	CU_cleanup_registry();
 
 	return CU_get_error();
-
 }

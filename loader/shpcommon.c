@@ -140,7 +140,8 @@ escape_connection_string(char *str)
 
 	size = ptr - str + toescape + 1;
 	result = calloc(1, size);
-	if (!result) {
+	if (!result)
+	{
 		lwerror("Memory allocation failed!");
 	}
 	optr = result;
@@ -382,11 +383,11 @@ codepage2encoding(const char *cpg)
 }
 
 /*
-* In the case where data is coming out of the database in some wierd encoding
-* we want to look up the appropriate code page entry to feed to DBFCreateEx
-*
-* Return null on error (cannot allocate memory)
-*/
+ * In the case where data is coming out of the database in some wierd encoding
+ * we want to look up the appropriate code page entry to feed to DBFCreateEx
+ *
+ * Return null on error (cannot allocate memory)
+ */
 char *
 encoding2codepage(const char *encoding)
 {

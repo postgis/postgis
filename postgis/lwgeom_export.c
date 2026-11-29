@@ -126,7 +126,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 			memcpy(prefix_buf, VARDATA(prefix_text), len);
 			/* add colon and null terminate */
 			prefix_buf[len] = ':';
-			prefix_buf[len+1] = '\0';
+			prefix_buf[len + 1] = '\0';
 			prefix = prefix_buf;
 		}
 	}
@@ -142,7 +142,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		else
 		{
 			len = VARSIZE_ANY_EXHDR(gml_id_text);
-			gml_id_buf = palloc(len+1);
+			gml_id_buf = palloc(len + 1);
 			memcpy(gml_id_buf, VARDATA(gml_id_text), len);
 			gml_id_buf[len] = '\0';
 			gml_id = gml_id_buf;
@@ -379,12 +379,11 @@ Datum LWGEOM_asX3D(PG_FUNCTION_ARGS)
 		else
 		{
 			/* +2 is one for the ':' and one for term null */
-			defidbuf = palloc(VARSIZE_ANY_EXHDR(defid_text)+2);
-			memcpy(defidbuf, VARDATA(defid_text),
-			       VARSIZE_ANY_EXHDR(defid_text));
+			defidbuf = palloc(VARSIZE_ANY_EXHDR(defid_text) + 2);
+			memcpy(defidbuf, VARDATA(defid_text), VARSIZE_ANY_EXHDR(defid_text));
 			/* add colon and null terminate */
 			defidbuf[VARSIZE_ANY_EXHDR(defid_text)] = ':';
-			defidbuf[VARSIZE_ANY_EXHDR(defid_text)+1] = '\0';
+			defidbuf[VARSIZE_ANY_EXHDR(defid_text) + 1] = '\0';
 			defid = defidbuf;
 		}
 	}

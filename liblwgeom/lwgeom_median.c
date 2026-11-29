@@ -178,7 +178,7 @@ lwmpoint_extract_points_4d(const LWMPOINT* g, uint32_t* npoints, int* input_empt
 
 	for (i = 0; i < g->ngeoms; i++)
 	{
-		LWGEOM* subg = lwcollection_getsubgeom((LWCOLLECTION*) g, i);
+		LWGEOM *subg = lwcollection_getsubgeom((LWCOLLECTION *)g, i);
 		if (!lwgeom_is_empty(subg))
 		{
 			*input_empty = LW_FALSE;
@@ -219,7 +219,9 @@ lwmpoint_extract_points_4d(const LWMPOINT* g, uint32_t* npoints, int* input_empt
 
 #if PARANOIA_LEVEL > 0
 	/* check Z=0 for 2D inputs*/
-	if (!lwgeom_has_z((LWGEOM*) g)) for (i = 0; i < n; i++) assert(points[i].z == 0);
+	if (!lwgeom_has_z((LWGEOM *)g))
+		for (i = 0; i < n; i++)
+			assert(points[i].z == 0);
 #endif
 
 	*npoints = n;

@@ -25,7 +25,9 @@
 #include "cu_tester.h"
 #include <math.h>
 
-static void test_band_get_nearest_pixel() {
+static void
+test_band_get_nearest_pixel()
+{
 	rt_raster rast;
 	rt_band band;
 	int x, y;
@@ -287,7 +289,9 @@ static void test_band_get_nearest_pixel() {
 	cu_free_raster(rast);
 }
 
-static void test_band_get_pixel_of_value() {
+static void
+test_band_get_pixel_of_value()
+{
 	rt_raster rast;
 	rt_band band;
 	uint32_t x, y;
@@ -367,7 +371,9 @@ static void test_band_get_pixel_of_value() {
 	cu_free_raster(rast);
 }
 
-static void test_pixel_set_to_array(){
+static void
+test_pixel_set_to_array()
+{
 	rt_raster rast;
 	rt_band band;
 	rt_mask mask = NULL;
@@ -575,7 +581,6 @@ static void test_pixel_set_to_array(){
 	  rtdealloc(npixels);
 
        cu_free_raster(rast);
-
 }
 
 /* register tests */

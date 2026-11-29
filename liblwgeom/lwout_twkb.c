@@ -32,7 +32,7 @@ static uint8_t lwgeom_twkb_type(const LWGEOM *geom)
 {
 	uint8_t twkb_type = 0;
 
-	LWDEBUGF(2, "Entered  lwgeom_twkb_type",0);
+	LWDEBUGF(2, "Entered  lwgeom_twkb_type", 0);
 
 	switch ( geom->type )
 	{

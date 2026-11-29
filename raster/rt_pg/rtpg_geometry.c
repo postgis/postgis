@@ -494,7 +494,8 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE) {
+					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE)
+					{
 
 						for (i = 0; i < pixcount; i++)
 							lwgeom_free(pix[i].geom);
@@ -804,7 +805,8 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE) {
+					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE)
+					{
 						/* free already created centroid points */
 						for (i = 0; i < pixcount; i++)
 							lwgeom_free(pix[i].geom);
@@ -1534,7 +1536,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			options = (char **) repalloc(options, sizeof(char *) * options_len);
 		}
 
-		options[options_len - 1] = palloc(sizeof(char*) * (strlen("ALL_TOUCHED=TRUE") + 1));
+		options[options_len - 1] = palloc(sizeof(char *) * (strlen("ALL_TOUCHED=TRUE") + 1));
 		strcpy(options[options_len - 1], "ALL_TOUCHED=TRUE");
 	}
 

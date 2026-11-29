@@ -112,9 +112,7 @@ lwcollection_construct_empty(uint8_t type, int32_t srid, char hasz, char hasm)
 
 LWGEOM *
 lwcollection_getsubgeom(LWCOLLECTION *col, int gnum)
-{
-	return (LWGEOM *)col->geoms[gnum];
-}
+{ return (LWGEOM *)col->geoms[gnum]; }
 
 /**
  * @brief Clone #LWCOLLECTION object. #POINTARRAY are not copied.
@@ -530,8 +528,8 @@ lwcollection_force_dims(const LWCOLLECTION *col, int hasz, int hasm, double zval
 	return colout;
 }
 
-
-uint32_t lwcollection_count_vertices(LWCOLLECTION *col)
+uint32_t
+lwcollection_count_vertices(LWCOLLECTION *col)
 {
 	uint32_t i = 0;
 	uint32_t v = 0; /* vertices */
@@ -557,14 +555,13 @@ int lwcollection_allows_subtype(int collectiontype, int subtype)
 	if ( collectiontype == MULTIPOLYGONTYPE &&
 	        subtype == POLYGONTYPE )
 		return LW_TRUE;
-	if ( collectiontype == COMPOUNDTYPE &&
-	        (subtype == LINETYPE || subtype == CIRCSTRINGTYPE) )
+	if (collectiontype == COMPOUNDTYPE && (subtype == LINETYPE || subtype == CIRCSTRINGTYPE))
 		return LW_TRUE;
-	if ( collectiontype == CURVEPOLYTYPE &&
-	        (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE) )
+	if (collectiontype == CURVEPOLYTYPE &&
+	    (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE))
 		return LW_TRUE;
-	if ( collectiontype == MULTICURVETYPE &&
-	        (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE) )
+	if (collectiontype == MULTICURVETYPE &&
+	    (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE))
 		return LW_TRUE;
 	if ( collectiontype == MULTISURFACETYPE &&
 	        (subtype == POLYGONTYPE || subtype == CURVEPOLYTYPE) )
@@ -588,5 +585,3 @@ lwcollection_startpoint(const LWCOLLECTION* col, POINT4D* pt)
 
 	return lwgeom_startpoint(col->geoms[0], pt);
 }
-
-

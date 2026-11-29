@@ -24,23 +24,23 @@
  **********************************************************************/
 
 /*
-*  GSERIALIZED verison 2 includes an optional extended flags uint64_t
-*  before the optional bounding box. There may be other optional
-*  components before the data area, but they all must be double
-*  aligned to that the ordinates remain double aligned.
-*
-*  <size> size        Used by PgSQL VARSIZE   g->size
-*  <srid               3 bytes                g->srid
-*   gflags>            1 byte                 g->gflags
-*  [<extendedflags>   Optional extended flags (check flags for cue)
-*   <extendedflags>]
-*  [<bbox-xmin>       Optional bounding box (check flags for cue)
-*   <bbox-xmax>       Number of dimensions is variable
-*   <bbox-ymin>       and also indicated in the flags
-*   <bbox-ymax>]
-*  ...
-*  data area
-*/
+ *  GSERIALIZED verison 2 includes an optional extended flags uint64_t
+ *  before the optional bounding box. There may be other optional
+ *  components before the data area, but they all must be double
+ *  aligned to that the ordinates remain double aligned.
+ *
+ *  <size> size        Used by PgSQL VARSIZE   g->size
+ *  <srid               3 bytes                g->srid
+ *   gflags>            1 byte                 g->gflags
+ *  [<extendedflags>   Optional extended flags (check flags for cue)
+ *   <extendedflags>]
+ *  [<bbox-xmin>       Optional bounding box (check flags for cue)
+ *   <bbox-xmax>       Number of dimensions is variable
+ *   <bbox-ymin>       and also indicated in the flags
+ *   <bbox-ymax>]
+ *  ...
+ *  data area
+ */
 
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"

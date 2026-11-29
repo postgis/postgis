@@ -23,7 +23,6 @@
  *
  **********************************************************************/
 
-
 /* basic LWPOLY manipulation */
 
 #include <stdio.h>
@@ -270,18 +269,17 @@ lwpoly_force_clockwise(LWPOLY *poly)
 	uint32_t i;
 
 	/* No-op empties */
-	if ( lwpoly_is_empty(poly) )
+	if (lwpoly_is_empty(poly))
 		return;
 
 	/* External ring */
-	if ( ptarray_isccw(poly->rings[0]) )
+	if (ptarray_isccw(poly->rings[0]))
 		ptarray_reverse_in_place(poly->rings[0]);
 
 	/* Internal rings */
-	for (i=1; i<poly->nrings; i++)
-		if ( ! ptarray_isccw(poly->rings[i]) )
+	for (i = 1; i < poly->nrings; i++)
+		if (!ptarray_isccw(poly->rings[i]))
 			ptarray_reverse_in_place(poly->rings[i]);
-
 }
 
 int
@@ -289,14 +287,14 @@ lwpoly_is_clockwise(LWPOLY *poly)
 {
 	uint32_t i;
 
-	if ( lwpoly_is_empty(poly) )
+	if (lwpoly_is_empty(poly))
 		return LW_TRUE;
 
-	if ( ptarray_isccw(poly->rings[0]) )
+	if (ptarray_isccw(poly->rings[0]))
 		return LW_FALSE;
 
-	for ( i = 1; i < poly->nrings; i++)
-		if ( !ptarray_isccw(poly->rings[i]) )
+	for (i = 1; i < poly->nrings; i++)
+		if (!ptarray_isccw(poly->rings[i]))
 			return LW_FALSE;
 
 	return LW_TRUE;
@@ -415,7 +413,8 @@ lwpoly_force_dims(const LWPOLY *poly, int hasz, int hasm, double zval, double mv
 	return polyout;
 }
 
-uint32_t lwpoly_count_vertices(LWPOLY *poly)
+uint32_t
+lwpoly_count_vertices(LWPOLY *poly)
 {
 	uint32_t i = 0;
 	uint32_t v = 0; /* vertices */
@@ -556,5 +555,3 @@ lwpoly_contains_point(const LWPOLY *poly, const POINT2D *pt)
 	else
 		return t;
 }
-
-

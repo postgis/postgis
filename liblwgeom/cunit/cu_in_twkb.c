@@ -222,8 +222,6 @@ static void test_twkb_in_precision(void)
 	precision = 0;
 }
 
-
-
 static void
 test_twkb_in_coordinate_delta_overflow(void)
 {
@@ -257,7 +255,6 @@ test_twkb_in_coordinate_delta_overflow(void)
 	CU_ASSERT_PTR_NOT_NULL(geom);
 	lwgeom_free(geom);
 }
-
 
 static void
 test_twkb_in_deep_collection(void)

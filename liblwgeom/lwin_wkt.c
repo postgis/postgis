@@ -88,7 +88,8 @@ static lwflags_t wkt_dimensionality(char *dimensionality)
 		else if( (dimensionality[i] == 'M') || (dimensionality[i] == 'm') )
 			FLAGS_SET_M(flags,1);
 		/* only a space is accepted in between */
-		else if( ! isspace(dimensionality[i]) ) break;
+		else if (!isspace(dimensionality[i]))
+			break;
 	}
 	return flags;
 }
@@ -116,7 +117,7 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 		case POINTTYPE:
 		{
 			LWPOINT *pt = (LWPOINT*)geom;
-			if ( pt->point )
+			if (pt->point)
 			{
 				FLAGS_SET_Z(pt->point->flags, hasz);
 				FLAGS_SET_M(pt->point->flags, hasm);
@@ -128,7 +129,7 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 		case LINETYPE:
 		{
 			LWLINE *ln = (LWLINE*)geom;
-			if ( ln->points )
+			if (ln->points)
 			{
 				FLAGS_SET_Z(ln->points->flags, hasz);
 				FLAGS_SET_M(ln->points->flags, hasm);
@@ -140,7 +141,7 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 			LWPOLY *poly = (LWPOLY*)geom;
 			for ( i = 0; i < poly->nrings; i++ )
 			{
-				if( poly->rings[i] )
+				if (poly->rings[i])
 				{
 					FLAGS_SET_Z(poly->rings[i]->flags, hasz);
 					FLAGS_SET_M(poly->rings[i]->flags, hasm);
@@ -380,11 +381,11 @@ LWGEOM* wkt_parser_linestring_new(POINTARRAY *pa, char *dimensionality)
 }
 
 /**
-* Create a new circularstring. Null point array implies empty. Null dimensionality
-* implies no specified dimensionality in the WKT.
-* Circular strings are just like linestrings, except with slighty different
-* validity rules (minpoint == 3, numpoints % 2 == 1).
-*/
+ * Create a new circularstring. Null point array implies empty. Null dimensionality
+ * implies no specified dimensionality in the WKT.
+ * Circular strings are just like linestrings, except with slighty different
+ * validity rules (minpoint == 3, numpoints % 2 == 1).
+ */
 LWGEOM* wkt_parser_circularstring_new(POINTARRAY *pa, char *dimensionality)
 {
 	lwflags_t flags = wkt_dimensionality(dimensionality);
@@ -932,7 +933,7 @@ LWGEOM *lwgeom_from_wkt(const char *wkt, const char check)
 {
 	LWGEOM_PARSER_RESULT r;
 
-	if( LW_FAILURE == lwgeom_parse_wkt(&r, (char*)wkt, check) )
+	if (LW_FAILURE == lwgeom_parse_wkt(&r, (char *)wkt, check))
 	{
 		lwerror("%s", r.message);
 		return NULL;
@@ -940,5 +941,3 @@ LWGEOM *lwgeom_from_wkt(const char *wkt, const char check)
 
 	return r.geom;
 }
-
-

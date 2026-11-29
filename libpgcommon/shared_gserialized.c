@@ -93,6 +93,4 @@ shared_gserialized_equal(SHARED_GSERIALIZED *r1, SHARED_GSERIALIZED *r2)
 
 const GSERIALIZED *
 shared_gserialized_get(SHARED_GSERIALIZED *s)
-{
-	return s->geom;
-}
+{ return s->geom; }

@@ -23,7 +23,6 @@
  *
  **********************************************************************/
 
-
 #include <math.h>
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
@@ -86,7 +85,7 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s);
 */
 static inline void twkb_parse_state_advance(twkb_parse_state *s, size_t next)
 {
-	if( (s->pos + next) > s->twkb_end)
+	if ((s->pos + next) > s->twkb_end)
 	{
 		lwerror("%s: TWKB structure does not match expected size!", __func__);
 		// lwnotice("TWKB structure does not match expected size!");
@@ -175,7 +174,8 @@ static uint8_t byte_from_twkb_state(twkb_parse_state *s)
 #if __clang_major__ >= 4
 __attribute__((no_sanitize("unsigned-integer-overflow")))
 #endif
-static inline void safe_add_int64(int64_t* pa, int64_t b)
+static inline void
+safe_add_int64(int64_t *pa, int64_t b)
 {
 	uint64_t u_a = (uint64_t)*pa;
 	uint64_t u_b = (uint64_t)b;
@@ -208,24 +208,24 @@ static POINTARRAY* ptarray_from_twkb_state(twkb_parse_state *s, uint32_t npoints
 		int j = 0;
 		/* X */
 		safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-		dlist[ndims*i + j] = s->coords[j] / s->factor;
+		dlist[ndims * i + j] = s->coords[j] / s->factor;
 		j++;
 		/* Y */
 		safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-		dlist[ndims*i + j] = s->coords[j] / s->factor;
+		dlist[ndims * i + j] = s->coords[j] / s->factor;
 		j++;
 		/* Z */
-		if ( s->has_z )
+		if (s->has_z)
 		{
 			safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-			dlist[ndims*i + j] = s->coords[j] / s->factor_z;
+			dlist[ndims * i + j] = s->coords[j] / s->factor_z;
 			j++;
 		}
 		/* M */
-		if ( s->has_m )
+		if (s->has_m)
 		{
 			safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-			dlist[ndims*i + j] = s->coords[j] / s->factor_m;
+			dlist[ndims * i + j] = s->coords[j] / s->factor_m;
 			j++;
 		}
 	}
@@ -272,7 +272,7 @@ static LWLINE* lwline_from_twkb_state(twkb_parse_state *s)
 	/* Read coordinates */
 	pa = ptarray_from_twkb_state(s, npoints);
 
-	if( pa == NULL )
+	if (pa == NULL)
 		return lwline_construct_empty(SRID_UNKNOWN, s->has_z, s->has_m);
 
 	if( s->check & LW_PARSER_CHECK_MINPOINTS && pa->npoints < 2 )
@@ -317,7 +317,7 @@ static LWPOLY* lwpoly_from_twkb_state(twkb_parse_state *s)
 		POINTARRAY *pa = ptarray_from_twkb_state(s, npoints);
 
 		/* Skip empty rings */
-		if( pa == NULL )
+		if (pa == NULL)
 			continue;
 
 		/* Force first and last points to be the same. */

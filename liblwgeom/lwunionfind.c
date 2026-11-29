@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 #include "liblwgeom.h"
 #include "lwunionfind.h"
 #include <string.h>
@@ -142,8 +141,8 @@ UF_ordered_by_cluster(UNIONFIND* uf)
 	return ordered_ids;
 }
 
-uint32_t*
-UF_get_collapsed_cluster_ids(UNIONFIND* uf, const char* is_in_cluster)
+uint32_t *
+UF_get_collapsed_cluster_ids(UNIONFIND *uf, const char *is_in_cluster)
 {
 	uint32_t* ordered_components = UF_ordered_by_cluster(uf);
 	uint32_t* new_ids = lwalloc(uf->N * sizeof(uint32_t));

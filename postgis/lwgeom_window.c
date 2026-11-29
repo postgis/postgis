@@ -50,9 +50,9 @@ typedef struct {
 typedef struct
 {
 	uint32_t cluster_id;
-	char is_null;        /* NULL may result from a NULL geometry input, or it may be used by
-							algorithms such as DBSCAN that do not assign all inputs to a
-							cluster. */
+	char is_null; /* NULL may result from a NULL geometry input, or it may be used by
+						 algorithms such as DBSCAN that do not assign all inputs to a
+						 cluster. */
 } dbscan_cluster_result;
 
 typedef struct
@@ -85,14 +85,15 @@ Datum ST_ClusterDBSCAN(PG_FUNCTION_ARGS)
 	WindowObject win_obj = PG_WINDOW_OBJECT();
 	uint32_t row = WinGetCurrentPosition(win_obj);
 	uint32_t ngeoms = WinGetPartitionRowCount(win_obj);
-	dbscan_context* context = WinGetPartitionLocalMemory(win_obj, sizeof(dbscan_context) + ngeoms * sizeof(dbscan_cluster_result));
+	dbscan_context *context =
+	    WinGetPartitionLocalMemory(win_obj, sizeof(dbscan_context) + ngeoms * sizeof(dbscan_cluster_result));
 
 	if (row == 0) /* beginning of the partition; do all of the work now */
 	{
 		uint32_t i;
 		uint32_t* result_ids;
 		LWGEOM** geoms;
-		char* is_in_cluster = NULL;
+		char *is_in_cluster = NULL;
 		UNIONFIND* uf;
 		bool tolerance_is_null;
 		bool minpoints_is_null;
@@ -119,7 +120,8 @@ Datum ST_ClusterDBSCAN(PG_FUNCTION_ARGS)
 		uf = UF_create(ngeoms);
 		for (i = 0; i < ngeoms; i++)
 		{
-			geoms[i] = read_lwgeom_from_partition(win_obj, i, (bool*)&(context->cluster_assignments[i].is_null));
+			geoms[i] =
+			    read_lwgeom_from_partition(win_obj, i, (bool *)&(context->cluster_assignments[i].is_null));
 
 			if (!geoms[i]) {
 				/* TODO release memory ? */
