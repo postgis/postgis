@@ -28,8 +28,10 @@ AND attnum > 0
 AND not attisdropped
 ORDER BY attrelid::regclass::text, attnum;
 
--- Perform upgrade
+-- Perform upgrade, including a catalog row whose schema was dropped.
+SET client_min_messages TO WARNING;
 SELECT topology.upgradetopology ('city_data');
+SET client_min_messages TO ERROR;
 
 SELECT useslargeids FROM topology.topology;
 
@@ -54,5 +56,10 @@ WHERE attrelid IN ('city_data.face'::regclass,'city_data.edge_data'::regclass,'c
 AND attnum > 0
 AND not attisdropped
 ORDER BY attrelid::regclass::text, attnum;
+
+UPDATE city_data.edge SET next_left_edge = -2, next_right_edge = 2
+WHERE edge_id = 1;
+SELECT 'upgraded-edge-links', abs_next_left_edge, abs_next_right_edge
+FROM city_data.edge_data WHERE edge_id = 1;
 
 SELECT topology.droptopology ('city_data');

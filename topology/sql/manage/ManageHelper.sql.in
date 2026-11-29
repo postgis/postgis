@@ -82,3 +82,35 @@ SET search_path = pg_catalog, pg_temp
 LANGUAGE 'plpgsql' VOLATILE STRICT
 ;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._edge_data_sync_links()
+RETURNS trigger
+AS $BODY$
+BEGIN
+  NEW.abs_next_left_edge := abs(NEW.next_left_edge);
+  NEW.abs_next_right_edge := abs(NEW.next_right_edge);
+  RETURN NEW;
+END;
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE
+SET search_path = pg_catalog, pg_temp
+;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._install_edge_link_update_trigger(atopology name)
+RETURNS void
+AS $BODY$
+BEGIN
+  -- UPDATE on the automatically updatable edge view reaches edge_data.
+  -- Keep the keys used by its foreign keys in sync with the signed links.
+  EXECUTE format(
+    'CREATE OR REPLACE TRIGGER edge_data_sync_links
+     BEFORE UPDATE OF next_left_edge, next_right_edge ON %I.edge_data
+     FOR EACH ROW EXECUTE FUNCTION topology._edge_data_sync_links()',
+    atopology
+  );
+END;
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp
+;

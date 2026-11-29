@@ -3,4 +3,6 @@ E1|1
 E2|2
 sign-consistency|t
 absolute-id|{1:1,2:2}
+update-edge|1|-2|2
+update-absolute-id|2|2
 Topology 'signed_edges' dropped
