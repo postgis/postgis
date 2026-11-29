@@ -36,11 +36,12 @@ psql -Xq -v ON_ERROR_STOP=1 "${SOURCE_DB}" <<'SQL'
 CREATE EXTENSION postgis;
 CREATE EXTENSION postgis_topology;
 SELECT topology.CreateTopology('topo5284');
-CREATE TABLE public.features (id integer PRIMARY KEY);
-SELECT topology.AddTopoGeometryColumn('topo5284', 'public', 'features', 'old_topo', 'POINT');
-INSERT INTO public.features VALUES
+CREATE SCHEMA "a'b";
+CREATE TABLE "a'b".features (id integer PRIMARY KEY);
+SELECT topology.AddTopoGeometryColumn('topo5284', 'a''b', 'features', 'old_topo', 'POINT');
+INSERT INTO "a'b".features VALUES
   (1, topology.toTopoGeom('POINT(1 2)'::geometry, 'topo5284', 1));
-ALTER TABLE public.features RENAME COLUMN old_topo TO "new.topo";
+ALTER TABLE "a'b".features RENAME COLUMN old_topo TO "new.topo";
 SQL
 
 psql -Xq -v ON_ERROR_STOP=1 "${TARGET_DB}" <<'SQL'
@@ -55,9 +56,9 @@ psql -Xq -v ON_ERROR_STOP=1 "${TARGET_DB}" -f "${WORKDIR}/restore.sql"
 
 result=$(psql -XAt -v ON_ERROR_STOP=1 "${TARGET_DB}" <<'SQL'
 SELECT feature_column, topology_id FROM topology.layer;
-SELECT ("new.topo").topology_id, ST_AsText("new.topo"::geometry) FROM public.features;
+SELECT ("new.topo").topology_id, ST_AsText("new.topo"::geometry) FROM "a'b".features;
 SELECT conname FROM pg_constraint
-WHERE conrelid = 'public.features'::regclass AND contype = 'c';
+WHERE conrelid = '"a''b".features'::regclass AND contype = 'c';
 SQL
 )
 test "${result}" = 'new.topo|2
