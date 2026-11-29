@@ -452,6 +452,7 @@ geography_from_binary(PG_FUNCTION_ARGS)
 {
 	char *wkb_bytea = (char *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
 	GSERIALIZED *gser = NULL;
+	/* The parser must only see the payload, not the varlena header. */
 	size_t wkb_size = VARSIZE_ANY_EXHDR(wkb_bytea);
 	uint8_t *wkb = (uint8_t *)VARDATA(wkb_bytea);
 	LWGEOM *lwgeom = lwgeom_from_wkb(wkb, wkb_size, LW_PARSER_CHECK_NONE);
