@@ -649,11 +649,12 @@ rt_band_get_file_size(rt_band band)
 		return 0;
 	}
 
-    /* a stat must not reach where an open would not be allowed to */
-    if (!rt_util_gdal_vsi_allowed(band->data.offline.path)) {
-        rterror("rt_band_get_file_size: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
-        return 0;
-    }
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_size: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return 0;
+	}
 
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{
@@ -682,11 +683,12 @@ rt_band_get_file_timestamp(rt_band band)
 		return 0;
 	}
 
-    /* a stat must not reach where an open would not be allowed to */
-    if (!rt_util_gdal_vsi_allowed(band->data.offline.path)) {
-        rterror("rt_band_get_file_timestamp: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
-        return 0;
-    }
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_timestamp: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return 0;
+	}
 
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{

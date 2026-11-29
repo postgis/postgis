@@ -2265,14 +2265,12 @@ int rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *
 /*
 	may the networked /vsi* handlers be used? set by the embedder
 */
-void
-rt_util_gdal_set_vsi_enabled(int enabled);
+void rt_util_gdal_set_vsi_enabled(bool enabled);
 
 /*
 	is fn reachable under the current /vsi* policy?
 */
-int
-rt_util_gdal_vsi_allowed(const char *fn);
+bool rt_util_gdal_vsi_allowed(const char *fn);
 
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 
