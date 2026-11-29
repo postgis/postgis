@@ -6,6 +6,9 @@ PostGIS 3.2.11
  - GT-1108, Recompute TWKB bounds for mixed-dimension collections
           (Darafei Praliaskouski)
 
+ - GT-1108, Treat all-empty geography collections as not covered
+          (Darafei Praliaskouski)
+
  - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
