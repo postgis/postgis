@@ -31,7 +31,9 @@
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
 #include "ogr_srs_api.h"
+#ifdef POSTGIS_PGSQL_VERSION
 #include <libpq-fe.h>
+#endif
 #include <assert.h>
 #include <stdarg.h>
 
@@ -96,6 +98,7 @@ static char *rtloader_alloc_sprintf(const char *fmt, ...) __attribute__((format(
 static void
 rtloader_ascii_strtolower(char *str)
 {
+#ifdef POSTGIS_PGSQL_VERSION
 	int encoding = PQenv2encoding();
 
 	while (*str)
@@ -105,6 +108,15 @@ rtloader_ascii_strtolower(char *str)
 			*str = lw_ascii_tolower(*str);
 		str += width;
 	}
+#else
+	/* Without PostgreSQL support, preserve non-ASCII bytes unchanged. */
+	while (*str)
+	{
+		if ((unsigned char)*str < 0x80)
+			*str = lw_ascii_tolower(*str);
+		str++;
+	}
+#endif
 }
 
 static char *
