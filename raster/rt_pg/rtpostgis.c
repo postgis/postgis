@@ -405,6 +405,12 @@ rt_pg_vsi_load_all_options(void)
 
 #endif /* POSTGIS_GDAL_VERSION < 23 */
 
+static bool
+rt_pg_vsi_option_is_aws_profile(const char *option)
+{
+	return strcmp(option, "aws_profile") == 0 || strcmp(option, "aws_default_profile") == 0;
+}
+
 /*
  * Some of the options GDAL advertises for its network file systems name a
  * file for libcurl to read or write. They are applied process wide with
@@ -416,16 +422,31 @@ rt_pg_vsi_load_all_options(void)
 static bool
 rt_pg_vsi_option_is_path(const char *option)
 {
-	static const char *const path_markers[] = {
-	    "file", "path", "jar", "bundle", "credentials", "sslcert", "sslkey", NULL};
+	/*
+	 * Keep unknown path-valued options denied: an exact path allowlist would
+	 * accept new GDAL file options by default. The marker rule instead needs
+	 * explicit exceptions for the documented AWS profile names.
+	 */
+	static const char *const path_markers[] = {"file",
+						   "path",
+						   "jar",
+						   "bundle",
+						   "credentials",
+						   "sslcert",
+						   "sslkey",
+						   "cainfo",
+						   "capath",
+						   "netrc",
+						   "token_file",
+						   NULL};
 	const char *const *marker;
 
 	/* option_list_parse() has already lowercased the keys */
+	if (rt_pg_vsi_option_is_aws_profile(option))
+		return false;
 	for (marker = path_markers; *marker; marker++)
-	{
-		if (strstr(option, *marker) != NULL)
+		if (strstr(option, *marker))
 			return true;
-	}
 
 	return false;
 }
@@ -459,7 +480,7 @@ rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 	for (i = 0; i < olist_sz; i += 2)
 	{
 		found = stringlist_find(vsi_option_stringlist, olist[i]);
-		if (!found)
+		if (!found && !rt_pg_vsi_option_is_aws_profile(olist[i]))
 		{
 			elog(WARNING, "'%s' is not a legal VSI network file option", olist[i]);
 			pfree(newoptions);
