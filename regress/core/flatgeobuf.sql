@@ -362,3 +362,29 @@ BEGIN
     RAISE EXCEPTION 'FlatGeobuf accepted rows with different record layouts';
 END;
 $$;
+
+-- DateTime properties are converted to the target PostgreSQL type.
+SET TIME ZONE 'UTC';
+CREATE TEMP TABLE fgb_datetime_date (id integer, geom geometry, value date);
+SELECT 'FG4', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_date, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_time (id integer, geom geometry, value time);
+SELECT 'FG5', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_time, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_timestamp (id integer, geom geometry, value timestamp);
+SELECT 'FG6', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_timestamp, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+DROP TABLE fgb_datetime_date, fgb_datetime_time, fgb_datetime_timestamp;
+RESET TIME ZONE;
