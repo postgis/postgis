@@ -20,6 +20,7 @@
  *
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2009 David Skea <David.Skea@gov.bc.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -947,30 +948,19 @@ sphere_distance_cartesian(const POINT3D *s, const POINT3D *e)
  * Given two points on a unit sphere, calculate the direction from s to e.
  */
 double
-sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, double d)
+sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, __attribute__((__unused__)) double d)
 {
-	double heading = 0.0;
-	double f;
+	double heading;
 
 	/* Starting from the poles? Special case. */
 	if (FP_IS_ZERO(cos(s->lat)))
 		return (s->lat > 0.0) ? M_PI : 0.0;
 
-	f = (sin(e->lat) - sin(s->lat) * cos(d)) / (sin(d) * cos(s->lat));
-	if (FP_EQUALS(f, 1.0))
-		heading = 0.0;
-	else if (FP_EQUALS(f, -1.0))
-		heading = M_PI;
-	else if (fabs(f) > 1.0)
-	{
-		LWDEBUGF(4, "f = %g", f);
-		heading = acos(f);
-	}
-	else
-		heading = acos(f);
-
-	if (sin(e->lon - s->lon) < 0.0)
-		heading = -1 * heading;
+	/* The heading is read from both components of the initial bearing: its
+	 * cosine alone rounds outside [-1, 1] for two points on one meridian,
+	 * where acos() answers NaN */
+	heading = atan2(sin(e->lon - s->lon) * cos(e->lat),
+			cos(s->lat) * sin(e->lat) - sin(s->lat) * cos(e->lat) * cos(e->lon - s->lon));
 
 	return heading;
 }
@@ -1321,16 +1311,17 @@ sphere_project(const GEOGRAPHIC_POINT *r, double distance, double azimuth, GEOGR
 	double lon1 = r->lon;
 	double lat2, lon2;
 
-	lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
-
-	/* If we're going straight up or straight down, we don't need to calculate the longitude */
-	/* TODO: this isn't quite true, what if we're going over the pole? */
-	if (FP_EQUALS(azimuth, M_PI) || FP_EQUALS(azimuth, 0.0))
+	/* A meridional path changes longitude when it crosses either pole. */
+	int is_meridional = FP_IS_ZERO(azimuth);
+	if (FP_EQUALS(fabs(azimuth), M_PI) || is_meridional)
 	{
-		lon2 = r->lon;
+		double meridian_lat = lat1 + (is_meridional ? d : -d);
+		lon2 = cos(meridian_lat) < 0.0 ? lon1 + M_PI : lon1;
+		lat2 = latitude_radians_normalize(meridian_lat);
 	}
 	else
 	{
+		lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
 		lon2 = lon1 + atan2(sin(azimuth) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2));
 	}
 

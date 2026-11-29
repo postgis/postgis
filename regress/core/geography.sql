@@ -174,6 +174,13 @@ SELECT 'lrs_lip_6073_duplicate_start', ST_Distance(
   ST_LineInterpolatePoint(geography 'LINESTRING(0 0, 0 0, 1 0)', 0.00000000000001),
   geography 'POINT(0.00000000000001 0)'
 ) < 1e-8;
+SELECT 'lrs_lip_pole_sphere', ST_AsText(ST_LineInterpolatePoint(geography 'LINESTRING(0 88, 180 88)', 0.75, false), 2);
+SELECT 'lrs_lip_meridian_sphere', ST_AsText(ST_LineInterpolatePoint(geography 'LINESTRING(0 -79.269, 0 -79.239)', 0.5, false), 3);
+SELECT 'lrs_lip_z', ST_AsText(ST_LineInterpolatePoint(geography 'LINESTRING Z(0 0 0, 10 0 10)', 0.5), 2);
+SELECT 'lrs_lip_zm', ST_AsText(ST_LineInterpolatePoints(geography 'LINESTRING ZM(0 0 0 0, 10 0 10 20)', 0.5), 2);
+SELECT 'lrs_lip_m_overflow_midpoint', ST_M(ST_LineInterpolatePoint(geography 'LINESTRING M(0 0 -1e308, 10 0 1e308)', 0.5)::geometry);
+SELECT 'lrs_lip_m_overflow_endpoint', ST_M(ST_GeometryN(ST_LineInterpolatePoints(geography 'LINESTRING M(0 0 -1e308, 10 0 1e308)', 0.5)::geometry, 2));
+SELECT 'lrs_lip_m_infinite_start', ST_M(ST_LineInterpolatePoint(ST_MakeLine(ST_MakePointM(0, 0, 'Infinity'::float8), ST_MakePointM(10, 0, 1))::geography, 0.5)::geometry)::text = 'NaN';
 
 SELECT 'lrs_llp_1', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', geography 'Point(25 0)')::numeric, 2);
 SELECT 'lrs_llp_2', round(ST_LineLocatePoint(geography 'linestring(0 1, 50 1)', geography 'Point(-5 0)')::numeric, 2);

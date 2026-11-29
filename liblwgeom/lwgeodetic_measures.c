@@ -46,6 +46,16 @@
 
 /*****************************************************************************/
 
+static double
+interpolate_ordinate_spheroid(double a, double b, double fraction)
+{
+	double difference = b - a;
+	/* Avoid overflow for finite endpoints without changing non-finite semantics. */
+	if (isfinite(a) && isfinite(b) && !isfinite(difference))
+		return a * (1 - fraction) + b * fraction;
+	return a + difference * fraction;
+}
+
 /***********************************************************************
  * ST_LineSubstring for geographies
  ***********************************************************************/
@@ -82,6 +92,25 @@ interpolate_point4d_spheroid(const POINT4D *p1, const POINT4D *p2, POINT4D *p, c
 		dir = spheroid_direction(&g1, &g2, s);
 		/* Compute interpolation point */
 		success = spheroid_project(&g1, s, dist * f, dir, &g);
+	}
+
+	/* Use the Cartesian helper for X/Y if the spheroid projection fails. */
+	interpolate_point4d(p1, p2, p, f);
+	/* Geography needs stable finite-overflow handling and exact endpoints for Z/M. */
+	if (f == 0)
+	{
+		p->z = p1->z;
+		p->m = p1->m;
+	}
+	else if (f == 1)
+	{
+		p->z = p2->z;
+		p->m = p2->m;
+	}
+	else
+	{
+		p->z = interpolate_ordinate_spheroid(p1->z, p2->z, f);
+		p->m = interpolate_ordinate_spheroid(p1->m, p2->m, f);
 	}
 
 	/* If success, use newly computed lat and lon,
