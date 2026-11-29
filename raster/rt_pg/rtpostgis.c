@@ -394,7 +394,7 @@ rt_pg_vsi_load_options(const char *vsiname, stringlist_t *s)
 			   of options before storing them in the stringlist. */
 			while (*ptr)
 			{
-				*ptr = tolower(*ptr);
+				*ptr = pg_ascii_tolower(*ptr);
 				ptr++;
 			}
 			elog(DEBUG4, "GDAL %s option: %s", vsiname, optionstr);

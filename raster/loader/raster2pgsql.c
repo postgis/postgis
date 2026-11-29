@@ -26,8 +26,10 @@
  */
 
 #include "raster2pgsql.h"
+#include "lwascii.h"
 #include "gdal_vrt.h"
 #include "ogr_srs_api.h"
+#include <libpq-fe.h>
 #include <assert.h>
 #include <stdarg.h>
 
@@ -88,6 +90,20 @@ rt_init_allocators(void)
 }
 
 static char *rtloader_alloc_sprintf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+static void
+rtloader_ascii_strtolower(char *str)
+{
+	int encoding = PQenv2encoding();
+
+	while (*str)
+	{
+		int width = PQmblenBounded(str, encoding);
+		if (width == 1)
+			*str = lw_ascii_tolower(*str);
+		str += width;
+	}
+}
 
 static char *
 rtloader_alloc_sprintf(const char *fmt, ...)
@@ -249,17 +265,6 @@ strreplace(const char *str, const char *oldstr, const char *newstr, int *count)
 	return result;
 }
 
-static char *
-strtolower(char *str)
-{
-	int j;
-
-	for (j = strlen(str) - 1; j >= 0; j--)
-		str[j] = tolower(str[j]);
-
-	return str;
-}
-
 /* split a string based on a delimiter */
 static char **
 strsplit(const char *str, const char *delimiter, uint32_t *n)
@@ -340,8 +345,7 @@ static char *
 trim(const char *input)
 {
 	char *rtn;
-	char *ptr;
-	uint32_t offset = 0;
+	const char *end;
 	size_t len = 0;
 
 	if (!input)
@@ -350,22 +354,23 @@ trim(const char *input)
 		return (char *)input;
 
 	/* trim left */
-	while (isspace(*input))
+	while (lw_ascii_isspace(*input))
 		input++;
 
 	/* trim right */
-	ptr = ((char *)input) + strlen(input);
-	while (isspace(*--ptr))
-		offset++;
+	end = input + strlen(input);
+	while (end > input && lw_ascii_isspace(end[-1]))
+		end--;
 
-	len = strlen(input) - offset + 1;
-	rtn = rtalloc(sizeof(char) * len);
+	len = end - input;
+	rtn = rtalloc(sizeof(char) * (len + 1));
 	if (NULL == rtn)
 	{
 		rterror(_("trim: Not enough memory"));
 		return NULL;
 	}
-	strncpy(rtn, input, len);
+	memcpy(rtn, input, len);
+	rtn[len] = '\0';
 
 	return rtn;
 }
@@ -3580,17 +3585,17 @@ main(int argc, char **argv)
 	if (!config->quoteident)
 	{
 		if (config->schema != NULL)
-			config->schema = strtolower(config->schema);
+			rtloader_ascii_strtolower(config->schema);
 		if (config->table != NULL)
-			config->table = strtolower(config->table);
+			rtloader_ascii_strtolower(config->table);
 		if (config->raster_column != NULL)
-			config->raster_column = strtolower(config->raster_column);
+			rtloader_ascii_strtolower(config->raster_column);
 		if (config->file_column_name != NULL)
-			config->file_column_name = strtolower(config->file_column_name);
+			rtloader_ascii_strtolower(config->file_column_name);
 		if (config->tablespace != NULL)
-			config->tablespace = strtolower(config->tablespace);
+			rtloader_ascii_strtolower(config->tablespace);
 		if (config->idx_tablespace != NULL)
-			config->idx_tablespace = strtolower(config->idx_tablespace);
+			rtloader_ascii_strtolower(config->idx_tablespace);
 	}
 
 	/****************************************************************************

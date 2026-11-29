@@ -21,9 +21,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <strings.h>
+#include <ctype.h>
 
 #include "shp2pgsql-core.h"
 #include "../liblwgeom/liblwgeom.h"
+#include "lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
 /* Internal ring/point structures */
@@ -912,16 +914,6 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
  * External functions (defined in shp2pgsql-core.h)
  */
 
-/* Convert the string to lower case */
-void
-strtolower(char *s)
-{
-	size_t j;
-
-	for (j = 0; j < strlen(s); j++)
-		s[j] = tolower(s[j]);
-}
-
 static const char *
 ShpLoaderFIDColumn(const SHPLOADERSTATE *state)
 {
@@ -1564,7 +1556,7 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 		 * keep identifiers case.
 		 */
 		if (!state->config->quoteidentifiers)
-			strtolower(name);
+			lw_ascii_strtolower(name);
 
 		/*
 		 * Keep generated loader columns and PostgreSQL system columns out of
