@@ -1679,30 +1679,34 @@ lwgeom_remove_repeated_points_in_place(LWGEOM *geom, double tolerance)
 	case MULTIPOINTTYPE: {
 		double tolsq = tolerance * tolerance;
 		LWMPOINT *mpt = (LWMPOINT *)geom;
+		if (!mpt->ngeoms)
+			break;
+
 		if (tolerance == 0)
 		{
 			qsort(mpt->geoms, mpt->ngeoms, sizeof(LWPOINT *), cmp_point_x_y);
 			uint32_t out = 0;
 			for (uint32_t i = 0; i < mpt->ngeoms; i++)
 			{
-				const POINT2D *current = getPoint2d_cp(mpt->geoms[i]->point, 0);
-				if (!current)
+				LWPOINT *point = mpt->geoms[i];
+				if (lwpoint_is_empty(point))
 				{
-					lwpoint_free(mpt->geoms[i]);
+					lwpoint_free(point);
 					geometry_modified = LW_TRUE;
 					continue;
 				}
+				const POINT2D *current = getPoint2d_cp(point->point, 0);
 				if (out > 0)
 				{
 					const POINT2D *previous = getPoint2d_cp(mpt->geoms[out - 1]->point, 0);
-					if (previous && previous->x == current->x && previous->y == current->y)
+					if (previous->x == current->x && previous->y == current->y)
 					{
-						lwpoint_free(mpt->geoms[i]);
+						lwpoint_free(point);
 						geometry_modified = LW_TRUE;
 						continue;
 					}
 				}
-				mpt->geoms[out++] = mpt->geoms[i];
+				mpt->geoms[out++] = point;
 			}
 			mpt->ngeoms = out;
 			break;
