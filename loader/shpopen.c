@@ -251,8 +251,8 @@ void SHPAPI_CALL SHPWriteHeader( SHPHandle psSHP )
     panSHX = STATIC_CAST(int32 *, malloc(sizeof(int32) * 2 * psSHP->nRecords));
     if( panSHX == SHPLIB_NULLPTR )
     {
-        psSHP->sHooks.Error( "Failure allocatin panSHX" );
-        return;
+	    psSHP->sHooks.Error("Failure allocatin panSHX");
+	    return;
     }
 
     for( i = 0; i < psSHP->nRecords; i++ )
@@ -366,7 +366,7 @@ SHPOpenLL( const char * pszLayer, const char * pszAccess, SAHooks *psHooks )
 /* -------------------------------------------------------------------- */
 /*  Initialize the info structure.                  */
 /* -------------------------------------------------------------------- */
-    psSHP = STATIC_CAST(SHPHandle, calloc(sizeof(SHPInfo),1));
+    psSHP = STATIC_CAST(SHPHandle, calloc(sizeof(SHPInfo), 1));
 
     psSHP->bUpdated = FALSE;
     memcpy( &(psSHP->sHooks), psHooks, sizeof(SAHooks) );
@@ -704,7 +704,7 @@ SHPRestoreSHX ( const char * pszLayer, const char * pszAccess, SAHooks *psHooks 
     int             nLenWithoutExtension;
     unsigned int    nSHPFilesize;
 
-    unsigned int    nCurrentRecordOffset = 0;
+    unsigned int nCurrentRecordOffset = 0;
     unsigned int    nCurrentSHPOffset = 100;
     size_t          nRealSHXContentSize = 100;
 
@@ -837,8 +837,8 @@ SHPRestoreSHX ( const char * pszLayer, const char * pszAccess, SAHooks *psHooks 
             if ( !bBigEndian ) SwapWord( 4, &nRecordOffset );
             if ( !bBigEndian ) SwapWord( 4, &nRecordLength );
             nRecordOffset += nRecordLength + 4;
-            nCurrentRecordOffset += 8;
-            nCurrentSHPOffset += 8 + nRecordLength * 2;
+	    nCurrentRecordOffset += 8;
+	    nCurrentSHPOffset += 8 + nRecordLength * 2;
 
             psHooks->FSeek( fpSHP, nCurrentSHPOffset, 0 );
             nRealSHXContentSize += 8;
@@ -1253,9 +1253,8 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
     {
         psObject->nParts = MAX(1,nParts);
 
-        psObject->panPartStart = STATIC_CAST(int *,
-            calloc(sizeof(int), psObject->nParts));
-        psObject->panPartType = STATIC_CAST(int *,
+	psObject->panPartStart = STATIC_CAST(int *, calloc(sizeof(int), psObject->nParts));
+	psObject->panPartType = STATIC_CAST(int *,
             malloc(sizeof(int) * psObject->nParts));
 
 	if (!psObject->panPartStart || !psObject->panPartType)
@@ -1266,7 +1265,7 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 	psObject->panPartStart[0] = 0;
 	psObject->panPartType[0] = SHPP_RING;
 
-        for( i = 0; i < nParts; i++ )
+	for( i = 0; i < nParts; i++ )
         {
             if( panPartStart != SHPLIB_NULLPTR )
                 psObject->panPartStart[i] = panPartStart[i];
@@ -1287,12 +1286,9 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
     if( nVertices > 0 )
     {
         size_t nSize = sizeof(double) * nVertices;
-        psObject->padfX = STATIC_CAST(double *, padfX ? malloc(nSize) :
-                                             calloc(sizeof(double),nVertices));
-        psObject->padfY = STATIC_CAST(double *, padfY ? malloc(nSize) :
-                                             calloc(sizeof(double),nVertices));
-        psObject->padfZ = STATIC_CAST(double *, padfZ && bHasZ ? malloc(nSize) :
-                                             calloc(sizeof(double),nVertices));
+	psObject->padfX = STATIC_CAST(double *, padfX ? malloc(nSize) : calloc(sizeof(double), nVertices));
+	psObject->padfY = STATIC_CAST(double *, padfY ? malloc(nSize) : calloc(sizeof(double), nVertices));
+	psObject->padfZ = STATIC_CAST(double *, padfZ &&bHasZ ? malloc(nSize) : calloc(sizeof(double), nVertices));
 	psObject->padfM = STATIC_CAST(double *, padfM &&bHasM ? malloc(nSize) : calloc(nVertices, sizeof(double)));
 	if (!psObject->padfX || !psObject->padfY || !psObject->padfZ || !psObject->padfM)
 	{
@@ -1301,7 +1297,7 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 	}
 	if (padfX != SHPLIB_NULLPTR)
 		memcpy(psObject->padfX, padfX, nSize);
-        if( padfY != SHPLIB_NULLPTR )
+	if( padfY != SHPLIB_NULLPTR )
             memcpy(psObject->padfY, padfY, nSize);
         if( padfZ != SHPLIB_NULLPTR && bHasZ )
             memcpy(psObject->padfZ, padfZ, nSize);

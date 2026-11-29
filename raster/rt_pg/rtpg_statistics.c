@@ -513,7 +513,8 @@ rtpg_summarystats_arg_destroy(rtpg_summarystats_arg arg) {
 }
 
 static rtpg_summarystats_arg
-rtpg_summarystats_arg_init() {
+rtpg_summarystats_arg_init()
+{
 	rtpg_summarystats_arg arg = NULL;
 
 	arg = palloc(sizeof(struct rtpg_summarystats_arg_t));
@@ -2078,4 +2079,3 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 		SRF_RETURN_DONE(funcctx);
 	}
 }
-

@@ -24,7 +24,9 @@
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
 
-static void test_band_stats() {
+static void
+test_band_stats()
+{
 	rt_bandstats stats = NULL;
 	rt_histogram histogram = NULL;
 	double bin_width[] = {100};
@@ -236,7 +238,9 @@ test_band_stats_small_sample_wide_raster(void)
 	cu_free_raster(raster);
 }
 
-static void test_band_value_count() {
+static void
+test_band_value_count()
+{
 	rt_valuecount vcnts = NULL;
 
 	rt_raster raster;

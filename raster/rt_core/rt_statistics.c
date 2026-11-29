@@ -181,7 +181,8 @@ rt_band_get_summary_stats(
 	RASTER_DEBUGF(3, "exclude_nodata_value = %d", exclude_nodata_value);
 
 	/* entire band is nodata */
-	if (rt_band_get_isnodata_flag(band) != FALSE) {
+	if (rt_band_get_isnodata_flag(band) != FALSE)
+	{
 		stats = (rt_bandstats) rtalloc(sizeof(struct rt_bandstats_t));
 		if (NULL == stats) {
 			rterror("rt_band_get_summary_stats: Could not allocate memory for stats");
@@ -192,7 +193,8 @@ rt_band_get_summary_stats(
 		stats->sorted = 0;
 		stats->values = NULL;
 
-		if (exclude_nodata_value) {
+		if (exclude_nodata_value)
+		{
 			rtwarn("All pixels of band have the NODATA value");
 
 			stats->count = 0;
@@ -201,7 +203,8 @@ rt_band_get_summary_stats(
 			stats->mean = 0;
 			stats->stddev = -1;
 		}
-		else {
+		else
+		{
 			stats->count = band->width * band->height;
 			stats->min = stats->max = nodata;
 			stats->sum = stats->count * nodata;
@@ -557,7 +560,8 @@ rt_band_get_histogram(
 	else
 		tmp = qmax;
 	for (i = 0; i < bin_count;) {
-		for (j = 0; j < bin_width_count; j++) {
+		for (j = 0; j < bin_width_count; j++)
+		{
 			bins[i].count = 0;
 			bins->percent = -1;
 
@@ -722,10 +726,13 @@ rt_band_get_quantiles(
 	}
 
 	/* check quantiles */
-	for (i = 0; i < quantiles_count; i++) {
-		if (quantiles[i] < 0. || quantiles[i] > 1.) {
+	for (i = 0; i < quantiles_count; i++)
+	{
+		if (quantiles[i] < 0. || quantiles[i] > 1.)
+		{
 			rterror("rt_band_get_quantiles: Quantile value not between 0 and 1");
-			if (init_quantiles) rtdealloc(quantiles);
+			if (init_quantiles)
+				rtdealloc(quantiles);
 			return NULL;
 		}
 	}
@@ -1088,10 +1095,13 @@ rt_band_get_quantiles_stream(
 		}
 
 		/* check quantiles */
-		for (i = 0; i < quantiles_count; i++) {
-			if (quantiles[i] < 0. || quantiles[i] > 1.) {
+		for (i = 0; i < quantiles_count; i++)
+		{
+			if (quantiles[i] < 0. || quantiles[i] > 1.)
+			{
 				rterror("rt_band_get_quantiles_stream: Quantile value not between 0 and 1");
-				if (init_quantiles) rtdealloc(quantiles);
+				if (init_quantiles)
+					rtdealloc(quantiles);
 				return NULL;
 			}
 		}
@@ -1139,8 +1149,14 @@ rt_band_get_quantiles_stream(
 				qll->tau = cov_count - (*qlls)[i - 1].tau + 1;
 			}
 
-			RASTER_DEBUGF(4, "qll init: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
-				qll->algeq, qll->quantile, qll->count, qll->tau, qll->sum1, qll->sum2);
+			RASTER_DEBUGF(4,
+				      "qll init: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
+				      qll->algeq,
+				      qll->quantile,
+				      qll->count,
+				      qll->tau,
+				      qll->sum1,
+				      qll->sum2);
 			RASTER_DEBUGF(4, "qll init: (head, tail) = (%p, %p)", qll->head, qll->tail);
 		}
 
@@ -1209,8 +1225,15 @@ rt_band_get_quantiles_stream(
 					qll = &((*qlls)[a]);
 					qls = NULL;
 					RASTER_DEBUGF(4, "%d of %d (%f)", a + 1, *qlls_count, qll->quantile);
-					RASTER_DEBUGF(5, "qll before: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
-						qll->algeq, qll->quantile, qll->count, qll->tau, qll->sum1, qll->sum2);
+					RASTER_DEBUGF(
+					    5,
+					    "qll before: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
+					    qll->algeq,
+					    qll->quantile,
+					    qll->count,
+					    qll->tau,
+					    qll->sum1,
+					    qll->sum2);
 					RASTER_DEBUGF(5, "qll before: (head, tail) = (%p, %p)", qll->head, qll->tail);
 
 					/* OPTIMIZATION: shortcuts for quantiles of zero or one */
@@ -1502,8 +1525,15 @@ rt_band_get_quantiles_stream(
 						}
 					}
 
-					RASTER_DEBUGF(5, "qll after: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
-						qll->algeq, qll->quantile, qll->count, qll->tau, qll->sum1, qll->sum2);
+					RASTER_DEBUGF(
+					    5,
+					    "qll after: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
+					    qll->algeq,
+					    qll->quantile,
+					    qll->count,
+					    qll->tau,
+					    qll->sum1,
+					    qll->sum2);
 					RASTER_DEBUGF(5, "qll after: (head, tail) = (%p, %p)\n\n", qll->head, qll->tail);
 				}
 
@@ -1534,8 +1564,14 @@ rt_band_get_quantiles_stream(
 		}
 		if (exists) continue;
 
-		RASTER_DEBUGF(5, "qll: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
-			qll->algeq, qll->quantile, qll->count, qll->tau, qll->sum1, qll->sum2);
+		RASTER_DEBUGF(5,
+			      "qll: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
+			      qll->algeq,
+			      qll->quantile,
+			      qll->count,
+			      qll->tau,
+			      qll->sum1,
+			      qll->sum2);
 		RASTER_DEBUGF(5, "qll: (head, tail) = (%p, %p)", qll->head, qll->tail);
 
 		rtn[k].quantile = qll->quantile;
@@ -1556,8 +1592,16 @@ rt_band_get_quantiles_stream(
 		for (j = i + 1; j < *qlls_count; j++) {
 			if (FLT_EQ((*qlls)[j].quantile, qll->quantile)) {
 
-				RASTER_DEBUGF(5, "qlls[%d]: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
-					j, (*qlls)[j].algeq, (*qlls)[j].quantile, (*qlls)[j].count, (*qlls)[j].tau, (*qlls)[j].sum1, (*qlls)[j].sum2);
+				RASTER_DEBUGF(
+				    5,
+				    "qlls[%d]: (algeq, quantile, count, tau, sum1, sum2) = (%d, %f, %d, %d, %d, %d)",
+				    j,
+				    (*qlls)[j].algeq,
+				    (*qlls)[j].quantile,
+				    (*qlls)[j].count,
+				    (*qlls)[j].tau,
+				    (*qlls)[j].sum1,
+				    (*qlls)[j].sum2);
 				RASTER_DEBUGF(5, "qlls[%d]: (head, tail) = (%p, %p)", j, (*qlls)[j].head, (*qlls)[j].tail);
 
 				exists = 1;
@@ -1689,9 +1733,11 @@ rt_band_get_value_count(
 			/* floating points, check the rounding */
 			case PT_32BF:
 			case PT_64BF:
-				for (scale = 0; scale <= 20; scale++) {
+				for (scale = 0; scale <= 20; scale++)
+				{
 					tmpd = roundto * pow(10, scale);
-					if (FLT_EQ((tmpd - ((int) tmpd)), 0.0)) break;
+					if (FLT_EQ((tmpd - ((int)tmpd)), 0.0))
+						break;
 				}
 				break;
 			case PT_END:
