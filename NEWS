@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #6135, GT-1035, Fix ST_GeneratePoints counts for multipolygons
+   (reported by Henni; fixed by Darafei Praliaskouski)
  - GT-1036, Avoid crashes in geography ST_Covers and ST_CoveredBy with empty
    collection members (reported by Sven Klemm / Tiger Data; fixed by Aleksander
    Alekseev / Tiger Data, Darafei Praliaskouski)
