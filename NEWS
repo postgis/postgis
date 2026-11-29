@@ -41,6 +41,11 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1043, Speed up ST_RemoveRepeatedPoints for zero-tolerance multipoints
+   (reported by Evgenios Gkritsis / Athena Research Center and University of
+   Piraeus, Constantinos Patsakis / Athena Research Center and University of
+   Piraeus, George C. Stergiopoulos / AUEB (Athens University of Economics
+   and Business); fixed by Darafei Praliaskouski)
  - GT-1047, Reject circular-arc linearizations above the supported segment count
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
