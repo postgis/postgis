@@ -362,6 +362,18 @@ END $$;
 SELECT 'FG_GEOGRAPHY', ST_AsFlatGeobuf(q, false, 'g') IS NOT NULL
 FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) q;
 
+CREATE TEMP TABLE fgb_id_int2 (id smallint, geom geometry);
+INSERT INTO fgb_id_int2
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int2,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT2', id FROM fgb_id_int2;
+
+CREATE TEMP TABLE fgb_id_int8 (id bigint, geom geometry);
+INSERT INTO fgb_id_int8
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int8,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT8', id FROM fgb_id_int8;
+
 SELECT 'FG3', ST_AsFlatGeobuf(q) IS NOT NULL FROM (
     SELECT NULL::geometry, '2026-01-01 00:00:00+00'::timestamptz AS supported_value
 ) q;
