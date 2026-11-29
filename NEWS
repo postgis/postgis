@@ -259,6 +259,8 @@ PostGIS 3.7.1dev
  - GT-1038, [upgrade] Scope postgis_extensions_upgrade() cleanup by target
    (reported by Sven Klemm / Tiger Data, Aleksander Alekseev / Tiger Data;
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 * Enhancements *
 
