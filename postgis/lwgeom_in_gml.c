@@ -65,6 +65,9 @@
 Datum geom_from_gml(PG_FUNCTION_ARGS);
 static LWGEOM *lwgeom_from_gml(const char *wkt, int xml_size);
 static LWGEOM* parse_gml(xmlNodePtr xnode, bool *hasz, int *root_srid);
+static void parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim);
+static void parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim);
+static void parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid);
 
 typedef struct struct_gmlSrs
 {
@@ -832,10 +835,10 @@ static POINTARRAY* parse_gml_coord(xmlNodePtr xnode, bool *hasz)
 static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
 {
 	xmlChar *dimension, *gmlpos;
-	int dim, gml_dim;
+	int dim;
+	int gml_dim = 0;
 	POINTARRAY *dpa;
-	char *pos, *p;
-	bool digit;
+	char *pos;
 	POINT4D pt = {0, 0, 0, 0};
 
 	/* HasZ, !HasM, 1 Point */
@@ -862,36 +865,78 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
     /* gml:pos pattern: 	x1 y1
         * 			x1 y1 z1
         */
-    for (p=pos, gml_dim=0, digit=false ; *pos ; pos++)
-    {
-        if (isdigit(*pos)) digit = true;
-        if (digit && (*pos == ' ' || *(pos+1) == '\0'))
-        {
-            if (*pos == ' ') *pos = '\0';
-            gml_dim++;
-            if 	(gml_dim == 1)
-                pt.x = parse_gml_double(p, true, true);
-            else if (gml_dim == 2)
-                pt.y = parse_gml_double(p, true, true);
-            else if (gml_dim == 3)
-                pt.z = parse_gml_double(p, true, true);
-
-            p = pos+1;
-            digit = false;
-        }
-    }
-    xmlFree(gmlpos);
+    parse_gml_pos_content(gmlpos, pos, &pt, &gml_dim);
 
     /* Test again coherent dimensions on each coord */
-    if (gml_dim == 2) *hasz = false;
+    if (gml_dim == 2)
+	    *hasz = false;
     if (gml_dim < 2 || gml_dim > 3 || gml_dim != dim)
-        gml_lwpgerror("invalid GML representation", 26);
+	    gml_lwpgerror("invalid GML representation", 26);
 
     ptarray_append_point(dpa, &pt, LW_FALSE);
 
-	return dpa; /* ptarray_clone_deep(dpa); */
+    return dpa;
 }
 
+static void
+parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim)
+{
+	PG_TRY();
+	{
+		parse_gml_pos_values(pos, pt, gml_dim);
+	}
+	PG_CATCH();
+	{
+		xmlFree(gmlpos);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFree(gmlpos);
+}
+
+static void
+parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim)
+{
+	char *p;
+	bool digit;
+
+	for (p = pos, *gml_dim = 0, digit = false; *pos; pos++)
+	{
+		if (isdigit(*pos))
+			digit = true;
+		if (digit && (*pos == ' ' || *(pos + 1) == '\0'))
+		{
+			if (*pos == ' ')
+				*pos = '\0';
+			(*gml_dim)++;
+			if (*gml_dim == 1)
+				pt->x = parse_gml_double(p, true, true);
+			else if (*gml_dim == 2)
+				pt->y = parse_gml_double(p, true, true);
+			else if (*gml_dim == 3)
+				pt->z = parse_gml_double(p, true, true);
+
+			p = pos + 1;
+			digit = false;
+		}
+	}
+}
+
+static void
+parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid)
+{
+	PG_TRY();
+	{
+		*lwgeom = parse_gml(xmlroot, hasz, root_srid);
+	}
+	PG_CATCH();
+	{
+		xmlFreeDoc(xmldoc);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFreeDoc(xmldoc);
+}
 
 /**
  * Parse gml:posList
@@ -2003,9 +2048,8 @@ lwgeom_from_gml(const char *xml, int xml_size)
 		return NULL;
 	}
 
-	lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
-
-	xmlFreeDoc(xmldoc);
+	/* The parser may error; this wrapper releases libxml2's document. */
+	parse_gml_document(xmldoc, xmlroot, &lwgeom, &hasz, &root_srid);
 	xmlCleanupParser();
 	/* shouldn't we be releasing xmldoc too here ? */
 
