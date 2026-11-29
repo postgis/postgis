@@ -150,6 +150,67 @@ SELECT '#4122-expanded-carrier',
 FROM expanded,
      (SELECT 'POINT(116.13433622 -23.40307415)'::geography AS probe) AS p;
 
+-- The serialized carrier must have exactly the expanded geocentric box clipped to the sphere.
+WITH input(name, lon, lat, distance) AS (VALUES
+	('origin', 0.0, 0.0, 100.0),
+	('east axis', 90.0, 0.0, 100.0),
+	('west axis', -90.0, 0.0, 100.0),
+	('back axis', 180.0, 0.0, 100.0),
+	('north pole', 0.0, 90.0, 100.0),
+	('south pole', 0.0, -90.0, 100.0),
+	('off axis', 0.5, 0.3, 100.0),
+	('high latitude', 10.0, 89.0, 100.0),
+	('Quito', -78.4678, -0.1807, 100.0),
+	('Paris', 2.3522, 48.8566, 100.0)
+), center AS (
+	SELECT name, distance,
+		ARRAY[
+			cos(radians(lat)) * cos(radians(lon)),
+			cos(radians(lat)) * sin(radians(lon)),
+			sin(radians(lat))
+		] AS xyz,
+		1.01 * distance / ((2.0 * 6378137.0
+			+ (6378137.0 - 6378137.0 / 298.257223563)) / 3.0)
+			+ 16 * 2.220446049250313e-16 AS delta,
+		_ST_Expand(ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, distance)::geometry AS carrier
+	FROM input
+), measured AS (
+	SELECT name, distance, xyz, delta,
+		ARRAY[
+			min(cos(radians(ST_Y(dump.geom))) * cos(radians(ST_X(dump.geom)))),
+			min(cos(radians(ST_Y(dump.geom))) * sin(radians(ST_X(dump.geom)))),
+			min(sin(radians(ST_Y(dump.geom)))),
+			max(cos(radians(ST_Y(dump.geom))) * cos(radians(ST_X(dump.geom)))),
+			max(cos(radians(ST_Y(dump.geom))) * sin(radians(ST_X(dump.geom)))),
+			max(sin(radians(ST_Y(dump.geom))))
+		] AS bounds
+	FROM center CROSS JOIN LATERAL ST_Dump(carrier) AS dump
+	GROUP BY name, distance, xyz, delta
+
+), expected AS (
+	SELECT name, bounds, axis,
+		greatest(xyz[axis] - delta,
+			CASE WHEN xyz[axis] - delta >= 0 THEN min_abs ELSE -max_abs END) AS expected_min,
+		least(xyz[axis] + delta,
+			CASE WHEN xyz[axis] + delta <= 0 THEN -min_abs ELSE max_abs END) AS expected_max
+	FROM measured CROSS JOIN LATERAL (VALUES
+	(1, 2, 3), (2, 3, 1), (3, 1, 2)
+) AS axis(axis, other1, other2)
+	CROSS JOIN LATERAL (
+		SELECT sqrt(greatest(0.0, 1.0
+			- power(least(1.0, abs(xyz[other1]) + delta), 2)
+			- power(least(1.0, abs(xyz[other2]) + delta), 2))) AS min_abs,
+			sqrt(greatest(0.0, 1.0
+			- power(greatest(0.0, abs(xyz[other1]) - delta), 2)
+			- power(greatest(0.0, abs(xyz[other2]) - delta), 2))) AS max_abs
+	) AS limits
+)
+SELECT name, bool_and(abs(bounds[axis] - expected_min) < 1e-7
+	AND abs(bounds[axis + 3] - expected_max) < 1e-7) AS expanded_box_matches
+FROM expected
+GROUP BY name
+ORDER BY name;
+
 
 -- Linear Referencing functions
 -- #5456 garden crash
