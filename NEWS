@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-929, GT-870, Preserve signed-area residuals on 32-bit builds (Darafei Praliaskouski)
+
  - GT-988, [topology] Quote TopoGeometry constraint identifiers
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #6163, ST_Area of a geography on the sphere computes on the sphere, not on
