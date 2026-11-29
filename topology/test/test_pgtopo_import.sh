@@ -48,6 +48,12 @@ psql -Xq -v ON_ERROR_STOP=1 "${TARGET_DB}" <<'SQL'
 CREATE EXTENSION postgis;
 CREATE EXTENSION postgis_topology;
 SELECT topology.CreateTopology('occupied');
+CREATE FUNCTION public.topology_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE sql IMMUTABLE AS 'SELECT 2';
+CREATE FUNCTION public.layer_id(topology.TopoGeometry) RETURNS integer
+LANGUAGE sql IMMUTABLE AS 'SELECT 1';
+CREATE FUNCTION public.type(topology.TopoGeometry) RETURNS integer
+LANGUAGE sql IMMUTABLE AS 'SELECT 1';
 SQL
 
 "${EXPORTER}" -f "${WORKDIR}/topology.tgz" "${SOURCE_DB}" topo5284
@@ -59,8 +65,19 @@ SELECT feature_column, topology_id FROM topology.layer;
 SELECT ("new.topo").topology_id, ST_AsText("new.topo"::geometry) FROM "a'b".features;
 SELECT conname FROM pg_constraint
 WHERE conrelid = '"a''b".features'::regclass AND contype = 'c';
+DO $test$
+BEGIN
+  BEGIN
+    UPDATE "a'b".features SET "new.topo".topology_id = 999;
+    RAISE EXCEPTION 'restored TopoGeometry check accepted an invalid topology id';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END
+$test$;
 SQL
 )
 test "${result}" = 'new.topo|2
 2|MULTIPOINT((1 2))
-check_topogeom_new.topo'
+check_topogeom_new.topo
+DO'
