@@ -78,7 +78,7 @@ check_enabled topology/test/tests.mk regress
 err=$(($err+$?))
 check_enabled regress/loader/tests.mk
 err=$(($err+$?))
-check_enabled regress/dumper/tests.mk
+check_enabled regress/dumper/tests.mk.in
 err=$(($err+$?))
 check_enabled sfcgal/regress/tests.mk.in
 err=$(($err+$?))
