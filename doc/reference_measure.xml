@@ -581,6 +581,17 @@ FROM (SELECT
 		<para>Returns the 3-dimensional minimum cartesian distance between two geometries in
 		projected units (spatial ref units).</para>
 
+		<para>To find the nearest geometry within a known 3D search radius,
+		filter with <xref linkend="ST_3DDWithin"/> and sort the matches by
+		<function>ST_3DDistance</function>. For XYZ geometries, an n-dimensional
+		GiST index can accelerate the filter by checking XY and Z bounds. If
+		both operands carry M, the n-dimensional bounding-box filter also checks
+		M, while <xref linkend="ST_3DDWithin"/> measures only XYZ; the filter
+		can therefore discard matches. In that case, use the default 2D GiST
+		index. If both 2D and n-dimensional indexes exist, verify that the query
+		plan uses the 2D index. The geometry <xref linkend="geometry_distance_knn"/>
+		operator orders by XY distance.</para>
+
 		<para>&Z_support;</para>
 		<!-- Optionally mention supports Polyhedral Surface  -->
 		<para>&P_support;</para>
@@ -616,6 +627,26 @@ SELECT ST_3DDistance(poly, mline) As dist3d,
 <screen role="visual-primary text-primary">      dist3d       | dist2d
 -------------------+--------
                  0 |      0</screen>
+
+		<para>Find the nearest point within six units. The point with the
+		nearest XY coordinates is outside the search radius in 3D.</para>
+		<programlisting language="sql">WITH candidates(id, geom) AS (
+  VALUES (1, ST_MakePoint(0, 0, 10)),
+         (2, ST_MakePoint(3, 0, 4)),
+         (3, ST_MakePoint(4, 0, 0))
+),
+target(geom) AS (
+  VALUES (ST_MakePoint(0, 0, 0))
+)
+SELECT id, ST_3DDistance(candidates.geom, target.geom) AS distance_3d
+FROM candidates CROSS JOIN target
+WHERE ST_3DDWithin(candidates.geom, target.geom, 6)
+ORDER BY distance_3d, id
+LIMIT 1;</programlisting>
+<screen> id | distance_3d
+----+-------------
+  3 |           4
+(1 row)</screen>
 	  </refsection>
 
 	  <refsection>
@@ -1845,6 +1876,26 @@ SELECT ST_ShortestLine(
                   ) AS llinewkt;</programlisting>
 <screen role="visual-primary visual-overlay text-primary">LINESTRING(131.59149149528952 101.89887534906195,101.21320343559643 138.78679656440357)</screen>
 
+		<para>To connect each site to its nearest road, first select one road
+		per site, then construct the connection. For an indexed nearest-neighbor
+		join on table data, see <xref linkend="geometry_distance_knn"/>.</para>
+<programlisting language="sql"><![CDATA[WITH sites(id, geom) AS (VALUES (1, 'POINT(0 0)'::geometry)),
+     roads(id, geom) AS (
+       VALUES (1, 'LINESTRING(2 -1,2 1)'::geometry),
+              (2, 'LINESTRING(4 -1,4 1)')
+     )
+SELECT sites.id AS site_id, nearest.id AS road_id,
+       ST_ShortestLine(sites.geom, nearest.geom) AS connection
+FROM sites
+CROSS JOIN LATERAL (
+  SELECT id, geom FROM roads
+  ORDER BY geom <-> sites.geom, id
+  LIMIT 1
+) AS nearest;]]></programlisting>
+<screen role="text-primary"> site_id | road_id |     connection
+---------+---------+---------------------
+       1 |       1 | LINESTRING(0 0,2 0)
+(1 row)</screen>
 	  </refsection>
 
 	  <refsection>

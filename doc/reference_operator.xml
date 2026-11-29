@@ -1923,11 +1923,13 @@ and distance on the sphere for geographies.
       </para>
 
 			<note><para>This operand will make use of 2D GiST indexes that may be available on the geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator is in the ORDER BY clause.</para></note>
-			<note><para>Index only kicks in if one of the geometries is a constant (not in a subquery/cte).  e.g. 'SRID=3005;POINT(1011102 450541)'::geometry instead of a.geom</para></note>
+			<note><para>A GiST distance-ordered scan compares the indexed column
+			to a value that is fixed for that scan. This can be a literal,
+			a query parameter, or a value supplied by an outer row in a
+			<literal>LATERAL</literal> join.</para></note>
 			<para>Refer to <link xlink:href="https://postgis.net/workshops/postgis-intro/knn.html">PostGIS workshop: Nearest-Neighbor Searching</link> for a detailed example.</para>
 
                          <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0 -- True KNN ("K nearest neighbor") behavior for geometry and geography. Note for geography KNN is based on sphere rather than spheroid.</para>
-                         <para role="changed" conformance="2.2.0">Changed: 2.2.0 -- Old hybrid-syntax workarounds may be slower once true KNN is available.  See examples below.</para>
                          <para role="availability" conformance="2.0.0">Availability: 2.0.0 -- Weak KNN provides nearest neighbors based on geometry centroid distances instead of true distances. Exact results for points, inexact for all other types.</para>
 
 
@@ -1977,32 +1979,82 @@ ORDER BY geom <-> 'SRID=3005;POINT(1011102 450541)'::geometry limit 10;
 If you run "EXPLAIN ANALYZE" on the two queries you would see a performance improvement for the second.
 </para>
 
-        <para>
-When a plan cannot produce exact distances directly, use a hybrid query to find the true nearest neighbors. First a CTE query using the index-assisted KNN, then an exact query to get correct ordering:
-        </para>
+<para>To find the nearest candidate for each query point, use a
+<literal>LATERAL</literal> subquery with the distance operator in its
+<literal>ORDER BY</literal>. The inner scan uses the current query point
+as its search value.</para>
 <programlisting language="sql"><![CDATA[
-WITH index_query AS (
-  SELECT ST_Distance(geom, 'SRID=3005;POINT(1011102 450541)'::geometry) as d,edabbr, vaabbr
-    FROM va2005
-  ORDER BY geom <-> 'SRID=3005;POINT(1011102 450541)'::geometry LIMIT 100)
-  SELECT *
-    FROM index_query
-  ORDER BY d limit 10;
+CREATE TEMP TABLE candidates AS
+SELECT n AS id, ST_MakePoint(n, 0) AS geom
+FROM generate_series(1, 10000) AS n;
+CREATE INDEX candidates_geom_idx ON candidates USING gist (geom);
+ANALYZE candidates;
+
+SELECT q.id AS query_id, nearest.id AS nearest_id
+FROM (VALUES (1, ST_MakePoint(2.1, 0)),
+             (2, ST_MakePoint(9.9, 0))) AS q(id, geom)
+CROSS JOIN LATERAL (
+    SELECT c.id
+    FROM candidates AS c
+    ORDER BY c.geom <-> q.geom
+    LIMIT 1
+) AS nearest
+ORDER BY q.id;
 ]]></programlisting>
-<screen><![CDATA[        d         | edabbr | vaabbr
-------------------+--------+--------
-                0 | ALQ    | 128
- 5541.57712511724 | ALQ    | 129A
- 5579.67450712005 | ALQ    | 001
-  6083.4207708641 | ALQ    | 131
-  7691.2205404848 | ALQ    | 003
- 7900.75451037313 | ALQ    | 122
- 8694.20710669982 | ALQ    | 129B
- 9564.24289057111 | ALQ    | 130
-  12089.665931705 | ALQ    | 127
- 18472.5531479404 | ALQ    | 002
-(10 rows)
-]]></screen>
+<screen> query_id | nearest_id
+----------+------------
+        1 |          2
+        2 |         10
+(2 rows)</screen>
+
+<para>To keep each query point and limit the search to candidates within
+a radius, reuse the candidates table with <literal>LEFT JOIN LATERAL</literal> and put
+<xref linkend="ST_DWithin"/> inside the subquery. A query point with no
+qualifying candidate has a null nearest ID.</para>
+<programlisting language="sql" role="requires-external-state"><![CDATA[
+SELECT q.id AS query_id, nearest.id AS nearest_id
+FROM (VALUES (1, ST_MakePoint(2.1, 0)),
+             (2, ST_MakePoint(-2, 0))) AS q(id, geom)
+LEFT JOIN LATERAL (
+    SELECT c.id
+    FROM candidates AS c
+    WHERE ST_DWithin(c.geom, q.geom, 1)
+    ORDER BY c.geom <-> q.geom
+    LIMIT 1
+) AS nearest ON true
+ORDER BY q.id;
+]]></programlisting>
+<screen> query_id | nearest_id
+----------+------------
+        1 |          2
+        2 |
+(2 rows)</screen>
+
+<para>For geography, spherical and spheroidal distances can rank the
+same candidates differently. In this example, the operator ranks east
+first, while <xref linkend="ST_Distance"/> with its default spheroidal
+distance ranks north first. To find the nearest candidate by spheroidal
+distance, order the full candidate set by that distance. If the search
+is bounded by a radius, use <xref linkend="ST_DWithin"/> to filter by
+that radius before sorting.</para>
+<programlisting language="sql"><![CDATA[
+WITH candidates(id, geog) AS (
+    VALUES ('east', 'SRID=4326;POINT(1 0)'::geography),
+           ('north', 'SRID=4326;POINT(0 1.003)')
+), origin(geog) AS (
+    VALUES ('SRID=4326;POINT(0 0)'::geography)
+)
+SELECT id,
+       round(c.geog <-> o.geog) AS sphere_m,
+       round(ST_Distance(c.geog, o.geog)) AS spheroid_m
+FROM candidates AS c CROSS JOIN origin AS o
+ORDER BY c.geog <-> o.geog;
+]]></programlisting>
+<screen>  id   | sphere_m | spheroid_m
+-------+----------+------------
+ east  |   111195 |     111319
+ north |   111529 |     110906
+(2 rows)</screen>
 		  </refsection>
 		  <refsection>
 			<title>See Also</title>
