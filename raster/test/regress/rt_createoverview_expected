@@ -33,3 +33,7 @@ t
 overview-algorithm|t
 t
 4|
+t
+t
+overview_factor_large|1000000000
+overview_factor_max|2147483647
