@@ -155,8 +155,12 @@ SELECT 'sec112|L' || topology.AddTopoGeometryColumn('sec112', 'sec112', 'feature
 INSERT INTO sec112.feature (id, geom) VALUES
   (1, topology.CreateTopoGeom('sec112', 2, 1, '{{1,2}}'));
 SELECT 'sec112|N' || topology.ST_NewEdgesSplit('sec112', 1, 'POINT(5 0)');
-SELECT 'sec112|both_split_edges_referenced=' || (count(*) = 2)::text
-FROM sec112.relation WHERE layer_id = 1;
+-- Check this feature's exact replacement ids; a row count could accept the old edge and an unrelated edge.
+SELECT 'sec112|both_split_edges_referenced=' ||
+       (array_agg(element_id ORDER BY element_id) = ARRAY[2,3])::text
+FROM sec112.relation
+WHERE layer_id = 1
+  AND topogeo_id = (SELECT (geom).id FROM sec112.feature WHERE id = 1);
 DROP TABLE sec112.feature;
 SELECT 'sec112|' || topology.DropTopology('sec112');
 
