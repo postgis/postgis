@@ -3,14 +3,23 @@ PostGIS 3.8.0dev
 
 PROJ file access from coordinate transformations is now restricted to
 superusers and roles with the privileges of pg_read_server_files. Other roles
-can read only the installed PROJ data directory. On PROJ 9.6 and later this
-also applies to CRS definitions loaded through SRIDs. On older PROJ versions
-those roles can no longer pass free-form CRS definitions or pipelines to
-ST_Transform and ST_TransformPipeline, SRIDs keep working, and a role able to
-write spatial_ref_sys can still install an SRID definition that opens a server
-file: restrict those write privileges and upgrade PROJ. Packagers must
-configure PostGIS with the absolute trusted PROJ data directory using
---with-projdatadir.
+can read only regular files directly in the compiled-in PROJ data directory.
+PROJ_DATA, PROJ_LIB, the projsync user-writable directory, subdirectories, and
+symbolic links are not visible to those roles. PROJ may silently select a
+different operation, so results can differ by role. Install required grids as
+regular files directly in the configured directory, or use a superuser or a
+role with pg_read_server_files. On PROJ 9.6 and later this also applies to
+coordinate definitions loaded through SRIDs. Packagers must configure PostGIS
+with the absolute trusted directory using --with-projdatadir; configure checks
+that it is absolute and contains proj.db.
+
+With PROJ older than 9.6, ordinary roles can no longer pass free-form CRS
+definitions or pipelines to ST_Transform and ST_TransformPipeline. Existing
+indexes, generated columns, and CHECK constraints using ST_Transform(geometry,
+text, ...) can make writes fail when evaluated by those roles. The manual's
+postgis.proj GUC page has a query to find dependent objects. Roles able to
+write spatial_ref_sys can still store definitions that open server files on
+older PROJ, so restrict those write privileges and upgrade PROJ.
 
 Out-db raster paths that need the network are now refused before GDAL contacts
 them unless postgis.gdal_enabled_drivers contains VSICURL or ENABLE_ALL. This
