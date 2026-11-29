@@ -72,6 +72,13 @@ Oid postgis_oid(postgisType typ);
  */
 const char *postgis_spatial_ref_sys(void);
 
+/* Validate a non-NULL, nonempty PostgreSQL text prefix and return its
+ * server-encoded form with a trailing colon.  "what" names the argument in
+ * the error message.
+ */
+char *postgis_prepare_xml_prefix(const text *prefix, const char *what);
+char *postgis_xml_escape_attr_value(const char *value);
+
 /****************************************************************************************/
 
 /* Globals to hold GEOMETRYOID, GEOGRAPHYOID */
