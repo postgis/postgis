@@ -25,6 +25,8 @@ class EntryRules(unittest.TestCase):
     def test_reporter_and_fixer_credit(self):
         self.assertFalse(check_credit([" - #1234, Fix (reported by Reporter; fixed by Author)"]))
         self.assertTrue(check_credit([" - #1234, Fix (reported by Reporter)"]))
+        self.assertFalse(check_credit([" - #1234, Add (requested by Asker; implemented by Author)"]))
+        self.assertTrue(check_credit([" - #1234, Add (requested by Asker; fixed by Author)"]))
 
     def test_duplicate_person(self):
         self.assertTrue(check_credit([" - #1234, Fix (Name, Name)"]))

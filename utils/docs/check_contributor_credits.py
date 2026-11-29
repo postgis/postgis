@@ -479,7 +479,7 @@ def split_news_people(value, non_person_names=None):
     for candidate in NEWS_PERSON_SEPARATOR_RE.split(value):
         candidate = re.sub(r"^\s*and\s+", "", candidate, flags=re.I)
         candidate = re.sub(
-            r"^\s*(?:reported|fixed|patched|implemented)\s+by\s+",
+            r"^\s*(?:reported|requested|fixed|patched|implemented)\s+by\s+",
             "",
             candidate,
             flags=re.I,
