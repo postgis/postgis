@@ -72,10 +72,12 @@ Available GDAL raster formats:
       <option>-p</option>, then append files in parallel with
       <option>-a -Y</option> (COPY). Create a spatial index and analyze the
       table after loading. With <option>-t auto</option>, each parallel loader
-      chooses a tile size from its own input file. For wide rasters, set
-      <varname>GDAL_CACHEMAX</varname> high enough for the GDAL raster block
-      cache, budgeting for each parallel loader process (plain values below
-      100000 are in MB).</para>
+      chooses a tile size from its own input file. For in-db tiles that share
+      wide source blocks, the loader raises GDAL's block cache when those blocks
+      need more space, up to a quarter of usable physical memory. Set
+      <varname>GDAL_CACHEMAX</varname> to choose the cache size explicitly,
+      budgeting for each parallel loader process (plain values below 100000
+      are in MB).</para>
       <programlisting language="bash"><![CDATA[
 set -e -o pipefail
 raster2pgsql -p -s 4326 -t auto data/first.tif public.rasters |

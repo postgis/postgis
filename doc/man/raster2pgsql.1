@@ -14,6 +14,12 @@ suitable for insertion into a PostGIS raster table. Multiple raster files may
 be passed on the command line, and shell wildcards can be used to select input
 files.
 
+.LP
+For in-db tiles that share wide source blocks, the loader raises the GDAL block
+cache when those blocks exceed the current cache size. The automatic increase
+is limited to a quarter of the usable physical memory. Set the \fBGDAL_CACHEMAX\fR
+environment variable to choose the GDAL cache size explicitly.
+
 .SH "OPTIONS"
 .LP
 The commandline options are:
