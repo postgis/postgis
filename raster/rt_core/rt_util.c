@@ -277,7 +277,7 @@ rt_util_pixtype_to_gdal_datatype(rt_pixtype pt)
 		return GDT_Int32;
 	case PT_32BUI:
 		return GDT_UInt32;
-#if POSTGIS_GDAL_VERSION >= 31100 && defined(GDT_Float16)
+#if POSTGIS_GDAL_VERSION >= 31100
 	case PT_16BF:
 		return GDT_Float16;
 #endif
@@ -322,7 +322,7 @@ rt_util_gdal_datatype_to_pixtype(GDALDataType gdt)
 		return PT_32BF;
 	case GDT_Float64:
 		return PT_64BF;
-#if POSTGIS_GDAL_VERSION >= 31100 && defined(GDT_Float16)
+#if POSTGIS_GDAL_VERSION >= 31100
 	case GDT_Float16:
 		return PT_16BF;
 #endif

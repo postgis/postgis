@@ -41,6 +41,15 @@ static void test_pixtype_size(void) {
 	CU_ASSERT_EQUAL(rt_pixtype_size(PT_END), -1);
 }
 
+static void
+test_pixtype_gdal_mapping(void)
+{
+#if POSTGIS_GDAL_VERSION >= 31100
+	CU_ASSERT_EQUAL(rt_util_gdal_datatype_to_pixtype(GDT_Float16), PT_16BF);
+	CU_ASSERT_EQUAL(rt_util_pixtype_to_gdal_datatype(PT_16BF), GDT_Float16);
+#endif
+}
+
 static void test_pixtype_alignment(void) {
 	/* rt_pixtype_alignment() just forwards to rt_pixtype_size() */
 }
@@ -250,6 +259,7 @@ void pixtype_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("pixtype", NULL, NULL);
 	PG_ADD_TEST(suite, test_pixtype_size);
+	PG_ADD_TEST(suite, test_pixtype_gdal_mapping);
 	PG_ADD_TEST(suite, test_pixtype_alignment);
 	PG_ADD_TEST(suite, test_pixtype_name);
 	PG_ADD_TEST(suite, test_pixtype_index_from_name);
