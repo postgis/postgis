@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1036, Avoid crashes in geography ST_Covers and ST_CoveredBy with empty
+   collection members (reported by Sven Klemm / Tiger Data; fixed by Aleksander
+   Alekseev / Tiger Data, Darafei Praliaskouski)
  - #3676, GT-1027, Enable GiST for geometry_overlaps across security barriers
    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #5423, GT-1050, Fix out-of-tree EPUB generation
