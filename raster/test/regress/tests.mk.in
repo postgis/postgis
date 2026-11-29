@@ -148,6 +148,8 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedFence \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedGrid \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedSourceOverview \
+	$(top_srcdir)/raster/test/regress/loader/SignedPadding \
+	$(top_srcdir)/raster/test/regress/loader/Float64Padding \
 	$(top_srcdir)/raster/test/regress/loader/BasicCopy \
 	$(top_srcdir)/raster/test/regress/loader/MultibyteNames \
 	$(top_srcdir)/raster/test/regress/loader/BasicFilename \

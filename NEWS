@@ -270,6 +270,10 @@ PostGIS 3.7.1dev
    (Aleksander Alekseev / Tiger Data)
  - #6153, GT-1020, Fold ASCII syntax and loader names independently of locale
    (reported by Greg Troxel, Regina Obe; fixed by Darafei Praliaskouski)
+ - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
+          1000 times faster (87 s to 0.1 s in our test): each strip is decoded
+          once instead of once per tile (reported by Regina Obe;
+          fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
