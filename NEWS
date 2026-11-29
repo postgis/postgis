@@ -44,6 +44,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
+   (Aleksander Alekseev / Tiger Data)
  - GT-1078, Match the geography_columns view by type OID, not by name
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
