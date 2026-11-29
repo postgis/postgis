@@ -19,7 +19,7 @@ msgstr ""
 #: database_tuning.xml:4
 #, no-c-format
 msgid "Performance Tuning"
-msgstr ""
+msgstr "Messa a punto delle prestazioni"
 
 #. Tag: para
 #: database_tuning.xml:6
@@ -30,6 +30,11 @@ msgid ""
 "are usually large, so memory-related optimizations generally have more of an "
 "impact on PostGIS than other types of PostgreSQL queries."
 msgstr ""
+"La messa a punto delle prestazioni di PostGIS è simile a quella di qualsiasi"
+" altro carico di lavoro di PostgreSQL. L'unica considerazione aggiuntiva è "
+"che le geometrie e i raster sono solitamente di grandi dimensioni, quindi le"
+" ottimizzazioni relative alla memoria hanno generalmente un impatto maggiore"
+" su PostGIS rispetto ad altri tipi di query PostgreSQL."
 
 #. Tag: para
 #: database_tuning.xml:10
@@ -48,6 +53,10 @@ msgid ""
 "touching <code>postgresql.conf</code> or <code>postgresql.auto.conf</code> "
 "by using the <code>ALTER SYSTEM</code> command."
 msgstr ""
+"Per PostgreSQL 9.4+ la configurazione può essere impostata a livello di "
+"server senza toccare <code>postgresql.conf</code> o "
+"<code>postgresql.auto.conf</code> usando il comando <code>ALTER "
+"SYSTEM</code>."
 
 #. Tag: para
 #: database_tuning.xml:16
@@ -56,30 +65,32 @@ msgid ""
 "In addition to the Postgres settings, PostGIS has some custom settings which "
 "are listed in <xref linkend=\"PostGIS_GUC\"/>."
 msgstr ""
+"Oltre alle impostazioni di Postgres, PostGIS ha alcune impostazioni "
+"personalizzate che sono elencate in <xref linkend=\"PostGIS_GUC\"/>."
 
 #. Tag: title
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Avviamento"
 
 #. Tag: para
 #: database_tuning.xml:21
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
-msgstr ""
+msgstr "Queste impostazioni sono configurate in <code>postgresql.conf</code>:"
 
 #. Tag: ulink
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "Predefinito: partition"
 
 #. Tag: para
 #: database_tuning.xml:36
@@ -90,18 +101,23 @@ msgid ""
 "force the planner to only analyze tables for constraint consideration if "
 "they are in an inherited hierarchy and not pay the planner penalty otherwise."
 msgstr ""
+"Questo è generalmente usato per il partizionamento delle tabelle. "
+"L'impostazione predefinita è \"partition\", ideale per PostgreSQL 8.4 e "
+"successivi, in quanto costringe il pianificatore ad analizzare le tabelle "
+"per la considerazione dei vincoli solo se si trovano in una gerarchia "
+"ereditata, senza penalizzare il pianificatore in caso contrario."
 
 #. Tag: ulink
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "shared_buffers"
 
 #. Tag: para
 #: database_tuning.xml:50
 #, no-c-format
 msgid "Default: ~128MB in PostgreSQL 9.6"
-msgstr ""
+msgstr "Predefinito: ~128MB in PostgreSQL 9.6"
 
 #. Tag: para
 #: database_tuning.xml:55
@@ -110,6 +126,8 @@ msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
 msgstr ""
+"Impostate circa il 25%-40% della RAM disponibile. Su Windows potrebbe non "
+"essere possibile impostare un valore così alto."
 
 #. Tag: para
 #: database_tuning.xml:62
@@ -126,7 +144,7 @@ msgstr ""
 #: database_tuning.xml:70
 #, no-c-format
 msgid "Default: 8"
-msgstr ""
+msgstr "Predefinito: 8"
 
 #. Tag: para
 #: database_tuning.xml:75
@@ -135,12 +153,14 @@ msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
 msgstr ""
+"Imposta il numero massimo di processi in background che il sistema può "
+"supportare. Questo parametro può essere impostato solo all'avvio del server."
 
 #. Tag: title
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "Tempo di esecuzione"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -155,25 +175,26 @@ msgstr ""
 #: database_tuning.xml:94
 #, no-c-format
 msgid "Default: 1-4MB"
-msgstr ""
+msgstr "Predefinito: 1-4MB"
 
 #. Tag: para
 #: database_tuning.xml:99
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
 msgstr ""
+"Aumentate per database di grandi dimensioni, query complesse, molta RAM"
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
-msgstr ""
+msgstr "Riducete in caso di molti utenti contemporanei o di poca RAM."
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "Se avete molta RAM e pochi sviluppatori:"
 
 #. Tag: para
 #: database_tuning.xml:116
@@ -188,13 +209,15 @@ msgstr ""
 #: database_tuning.xml:123
 #, no-c-format
 msgid "Default: 16-64MB"
-msgstr ""
+msgstr "Predefinito: 16-64MB"
 
 #. Tag: para
 #: database_tuning.xml:128
 #, no-c-format
 msgid "Generally too low - ties up I/O, locks objects while swapping memory"
 msgstr ""
+"Generalmente troppo basso - blocca l'I/O, blocca gli oggetti durante lo "
+"swapping della memoria"
 
 #. Tag: para
 #: database_tuning.xml:133
@@ -203,12 +226,15 @@ msgid ""
 "Recommend 32MB to 1GB on production servers w/lots of RAM, but depends on "
 "the # of concurrent users. If you have lots of RAM and few developers:"
 msgstr ""
+"Consigliamo da 32 MB a 1 GB sui server di produzione con molta RAM, ma "
+"dipende dal numero di utenti contemporanei. Se avete molta RAM e pochi "
+"sviluppatori:"
 
 #. Tag: ulink
 #: database_tuning.xml:142
 #, no-c-format
 msgid "max_parallel_workers_per_gather"
-msgstr ""
+msgstr "max_parallel_workers_per_gather"
 
 #. Tag: para
 #: database_tuning.xml:144
@@ -223,12 +249,21 @@ msgid ""
 "make sure to bump up <code>max_worker_processes</code> to at least as high "
 "as this number."
 msgstr ""
+"Questa impostazione è disponibile solo per PostgreSQL 9.6+ e influisce solo "
+"su PostGIS 2.3+, poiché solo PostGIS 2.3+ supporta le query parallele. Se "
+"impostata su un valore superiore a 0, alcune query, ad esempio quelle che "
+"coinvolgono funzioni di relazione come <code>ST_Intersects</code>, possono "
+"utilizzare più processi ed essere eseguite a una velocità più che doppia. Se"
+" si hanno molti processori a disposizione, si dovrebbe modificare il valore "
+"di questo parametro in base al numero di processori di cui si dispone. "
+"Assicuratevi anche di aumentare <code>max_worker_processes</code> almeno "
+"fino a questo numero."
 
 #. Tag: para
 #: database_tuning.xml:153
 #, no-c-format
 msgid "Default: 0"
-msgstr ""
+msgstr "Predefinito: 0"
 
 #. Tag: para
 #: database_tuning.xml:158
@@ -242,3 +277,11 @@ msgid ""
 "may be inefficient. Setting this value to 0, which is the default, disables "
 "parallel query execution."
 msgstr ""
+"Imposta il numero massimo di worker che possono essere avviati da un singolo"
+" nodo <varname>Gather</varname>. I lavoratori paralleli vengono presi dal "
+"pool di processi stabilito da <varname>max_worker_processes</varname>. Si "
+"noti che il numero di lavoratori richiesto potrebbe non essere "
+"effettivamente disponibile al momento dell'esecuzione. In questo caso, il "
+"piano verrà eseguito con un numero di lavoratori inferiore a quello "
+"previsto, il che potrebbe essere inefficiente. Impostando questo valore a 0,"
+" che è quello predefinito, si disabilita l'esecuzione parallela delle query."

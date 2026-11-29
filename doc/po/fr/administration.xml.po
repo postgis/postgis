@@ -705,6 +705,10 @@ msgid ""
 "postgis_restore. Unexpected errors, if any, will be printed to the standard "
 "error stream by psql. Keep a log of those."
 msgstr ""
+"Restaurez votre sauvegarde dans votre nouvelle base de données "
+"<varname>newdb</varname> à l'aide de postgis_restore. Les erreurs "
+"inattendues, s'il y en a, seront imprimées par psql dans le flux d'erreurs "
+"standard. Conservez un journal de ces erreurs."
 
 #. Tag: para
 #: administration.xml:328
@@ -766,6 +770,11 @@ msgid ""
 "new srid (see <xref linkend=\"UpdateGeometrySRID\"/>), delete the invalid "
 "entry from spatial_ref_sys and re-construct the check(s) with:"
 msgstr ""
+"Pour résoudre ce problème, vous devez copier votre SRS personnalisé vers un "
+"SRID avec une valeur valide (peut-être dans la plage 910000..910999), "
+"convertir toutes vos tables vers le nouveau SRID (voir <xref "
+"linkend=\"UpdateGeometrySRID\"/>), supprimer l'entrée invalide de "
+"spatial_ref_sys et reconstruire le(s) contrôle(s) avec :"
 
 #. Tag: para
 #: administration.xml:372
@@ -785,12 +794,15 @@ msgid ""
 "IGN from the sql which is resulting from postgis_restore. So, after having "
 "run :"
 msgstr ""
+"Dans ce cas, vous pouvez essayer les étapes suivantes : d'abord supprimer "
+"complètement l'IGN du sql qui résulte de postgis_restore. Ainsi, après avoir"
+" exécuté :"
 
 #. Tag: para
 #: administration.xml:389
 #, no-c-format
 msgid "run this command :"
-msgstr ""
+msgstr "Exécutez cette commande :"
 
 #. Tag: para
 #: administration.xml:395

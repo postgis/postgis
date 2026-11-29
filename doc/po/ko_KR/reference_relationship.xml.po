@@ -64,7 +64,7 @@ msgstr ""
 #: reference_relationship.xml:1882
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "설명"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -94,27 +94,27 @@ msgstr ""
 #: reference_relationship.xml:1651 reference_relationship.xml:1706
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "2.0.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1646
 #: reference_relationship.xml:1707
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1648
 #: reference_relationship.xml:1709
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:863
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
@@ -126,7 +126,7 @@ msgstr ""
 #: reference_relationship.xml:54 reference_relationship.xml:866
 #, no-c-format
 msgid "Geometry Examples"
-msgstr ""
+msgstr "도형 예시"
 
 #. Tag: title
 #: reference_relationship.xml:58
@@ -147,7 +147,7 @@ msgstr ""
 #: reference_relationship.xml:1856 reference_relationship.xml:1903
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "참고"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:71
@@ -231,7 +231,7 @@ msgstr ""
 #: reference_relationship.xml:1353 reference_relationship.xml:1567
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "GEOS 모듈로 실행"
 
 #. Tag: para
 #: reference_relationship.xml:120 reference_relationship.xml:846
@@ -301,7 +301,7 @@ msgstr ""
 #: reference_relationship.xml:1896
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "예시"
 
 #. Tag: para
 #: reference_relationship.xml:142
@@ -452,13 +452,13 @@ msgstr ""
 #: reference_relationship.xml:310
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "GEOS 모듈로 실행"
 
 #. Tag: para
 #: reference_relationship.xml:311
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "1.4.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_relationship.xml:330
@@ -521,7 +521,7 @@ msgstr ""
 #: reference_relationship.xml:395 reference_relationship.xml:479
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "1.2.2 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_relationship.xml:400 reference_relationship.xml:484
@@ -605,7 +605,7 @@ msgstr ""
 #: reference_relationship.xml:478
 #, no-c-format
 msgid "Availability: 1.5 - support for geography was introduced."
-msgstr ""
+msgstr "1.5.0 버전부터 지리형을 지원합니다."
 
 #. Tag: para
 #: reference_relationship.xml:489
@@ -1024,13 +1024,13 @@ msgstr ""
 #: reference_relationship.xml:861
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_relationship.xml:870
 #, no-c-format
 msgid "Geography Examples"
-msgstr ""
+msgstr "지리형 예시"
 
 #. Tag: para
 #: reference_relationship.xml:875
@@ -1457,7 +1457,7 @@ msgstr ""
 #: reference_relationship.xml:1267
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.25"
 
 #. Tag: para
 #: reference_relationship.xml:1269
@@ -1870,7 +1870,7 @@ msgstr ""
 #: reference_relationship.xml:1762
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "1.5.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_relationship.xml:1773
@@ -1929,7 +1929,7 @@ msgstr ""
 #: reference_relationship.xml:1839
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1840

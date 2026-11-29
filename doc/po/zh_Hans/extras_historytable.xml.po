@@ -22,7 +22,7 @@ msgstr ""
 #: extras_historytable.xml:3
 #, no-c-format
 msgid "History Tracking"
-msgstr ""
+msgstr "历史追踪"
 
 #. Tag: para
 #: extras_historytable.xml:6
@@ -36,6 +36,9 @@ msgid ""
 "trail of what changes have been made, by whom, and what the past state of "
 "the data is?"
 msgstr ""
+"假设您有一个数据表，表示特定地理要素的当前状态。 包裹表、道路表、果树表，等等。 一般来说，GIS "
+"工具将表理解为可以在其中更新、插入和删除行的单个实体。 如何允许常见的 GIS "
+"工具处理您的数据，同时保留对已进行哪些更改、由谁进行更改以及数据过去状态的审核跟踪？"
 
 #. Tag: para
 #: extras_historytable.xml:10
@@ -43,7 +46,7 @@ msgstr ""
 msgid ""
 "This <varname>history_table</varname> extra module provides some utility "
 "functions for creating and maintaining history."
-msgstr ""
+msgstr "这个<varname>history_table</varname>额外模块提供了一些用于创建和维护历史记录的实用函数。"
 
 #. Tag: para
 #: extras_historytable.xml:14
@@ -54,6 +57,9 @@ msgid ""
 "plpgsql and located in the <varname>extras/history_table</varname> of "
 "PostGIS source tar balls and source repository."
 msgstr ""
+"<varname>history_table</varname> 也在 PostGIS 1.5 中打包，但在 PostGIS 2.0 中添加到文档中。 "
+"该包是用 plpgsql 编写的，位于 PostGIS 源 tar 包和源存储库的 "
+"<varname>extras/history_table</varname> 中。"
 
 #. Tag: para
 #: extras_historytable.xml:15
@@ -62,7 +68,7 @@ msgid ""
 "If you have a table 'roads', this module will maintain a 'roads_history' "
 "side table, which contains all the columns of the parent table, and the "
 "following additional columns:"
-msgstr ""
+msgstr "如果您有一个表“roads”，则此模块将维护一个“roads_history”侧表，其中包含父表的所有列以及以下附加列："
 
 #. Tag: para
 #: extras_historytable.xml:20
@@ -73,6 +79,8 @@ msgid ""
 "to NULL, a unique 'history_id', a 'last_operation' of 'INSERT' and "
 "'active_user' set."
 msgstr ""
+"当您将新记录插入“roads”时，一条记录会自动插入到“roads_history”中，其中“date_added”填写“date_deleted”设置为NULL，一个唯一的“history_id”，“last_operation”为“INSERT”，"
+" “active_user”设置。"
 
 #. Tag: para
 #: extras_historytable.xml:23
@@ -80,7 +88,7 @@ msgstr ""
 msgid ""
 "When you delete a record in 'roads', the record in the history table is "
 "*not* deleted, but the 'date_deleted' is set to the current date."
-msgstr ""
+msgstr "当您删除“roads”中的记录时，历史表中的记录不会被删除，但“date_deleted”会设置为当前日期。"
 
 #. Tag: para
 #: extras_historytable.xml:26
@@ -90,6 +98,8 @@ msgid ""
 "filled in and a new record is created with the 'date_added' set and "
 "'date_deleted' NULL."
 msgstr ""
+"当您更新“roads”中的记录时，当前记录会填充“date_deleted”，并使用“date_added”集和“date_deleted”NULL "
+"创建一条新记录。"
 
 #. Tag: para
 #: extras_historytable.xml:30
@@ -97,13 +107,13 @@ msgstr ""
 msgid ""
 "With this information maintained, it is possible to retrieve the history of "
 "any record in the roads table:"
-msgstr ""
+msgstr "维护此信息后，可以检索道路表中任何记录的历史记录："
 
 #. Tag: para
 #: extras_historytable.xml:33
 #, no-c-format
 msgid "Or, to retrieve a view of the roads table at any point in the past:"
-msgstr ""
+msgstr "或者，要检索过去任意时间点的道路表视图："
 
 #. Tag: refpurpose
 #: extras_historytable.xml:39
@@ -111,7 +121,7 @@ msgstr ""
 msgid ""
 "Creates a table that will hold some interesting values for managing history "
 "tables."
-msgstr ""
+msgstr "创建一个表，其中将保存一些用于管理历史表的有趣值。"
 
 #. Tag: funcprototype
 #: extras_historytable.xml:44
@@ -134,12 +144,13 @@ msgid ""
 "Creates a table that will hold some interesting values for managing history "
 "tables. Creates a table called <varname>historic_information</varname>"
 msgstr ""
+"创建一个表，其中将保存一些用于管理历史表的有趣值。 创建一个名为 <varname>historic_information</varname> 的表"
 
 #. Tag: para
 #: extras_historytable.xml:58 extras_historytable.xml:100
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "可用性：1.1.0"
 
 #. Tag: title
 #: extras_historytable.xml:63 extras_historytable.xml:105
@@ -160,7 +171,7 @@ msgid ""
 "Registers a table in the history_information table for tracking and also "
 "adds in side line history table and insert, update, delete rules on the "
 "table."
-msgstr ""
+msgstr "在history_information表中注册一个表用于跟踪，同时添加边线历史表以及在该表上插入、更新、删除规则。"
 
 #. Tag: funcprototype
 #: extras_historytable.xml:83
@@ -181,6 +192,9 @@ msgid ""
 "insert, update, delete rules on the table. Any inserts,updates,deletes of "
 "the geometry are recorded in the history table."
 msgstr ""
+"在history_information表中注册一个表用于跟踪，并在与原始表相同的架构中添加与表同名但以 "
+"<varname>history</varname> 为前缀的副线历史表。 在表中放入插入、更新、删除规则。 "
+"几何图形的任何插入、更新、删除都记录在历史表中。"
 
 #. Tag: para
 #: extras_historytable.xml:97
@@ -190,3 +204,5 @@ msgid ""
 "<varname>geometry_columns</varname> and fails if the geometry column is not "
 "present in <varname>geometry_columns</varname> table."
 msgstr ""
+"此函数当前依赖于在<varname>geometry_columns</varname> "
+"中注册的几何列，如果<varname>geometry_columns</varname> 表中不存在该几何列，则会失败。"

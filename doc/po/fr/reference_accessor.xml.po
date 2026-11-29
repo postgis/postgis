@@ -1989,6 +1989,9 @@ msgid ""
 "or MULTI*). For non-empty atomic geometries returns 1. For empty geometries "
 "returns 0."
 msgstr ""
+"Renvoie le nombre d'éléments d'une collection de géométries "
+"(GEOMETRYCOLLECTION ou MULTI*). Pour les géométries atomiques non vides, le "
+"résultat est 1. Pour les géométries vides, le résultat est 0."
 
 #. Tag: para
 #: reference_accessor.xml:1575

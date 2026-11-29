@@ -24,13 +24,13 @@ msgstr ""
 msgid ""
 "These functions compute geometric constructions, or alter geometry size or "
 "shape."
-msgstr ""
+msgstr "这些函数计算几何构造，或改变几何尺寸或形状。"
 
 #. Tag: title
 #: reference_processing.xml:11
 #, no-c-format
 msgid "Geometry Processing"
-msgstr ""
+msgstr "几何处理"
 
 #. Tag: refpurpose
 #: reference_processing.xml:17
@@ -38,7 +38,7 @@ msgstr ""
 msgid ""
 "Computes a geometry covering all points within a given distance from a "
 "geometry."
-msgstr ""
+msgstr "计算覆盖距几何体给定距离内所有点的几何体。"
 
 #. Tag: title
 #: reference_processing.xml:57 reference_processing.xml:307
@@ -71,6 +71,8 @@ msgid ""
 "returned. For points and lines negative distances always return empty "
 "results."
 msgstr ""
+"计算表示与几何/地理距离小于或等于给定距离的所有点的 POLYGON 或 MULTIPOLYGON。 负距离会缩小几何图形而不是扩展它。 "
+"负距离可能会完全缩小多边形，在这种情况下返回 POLYGON EMPTY。 对于点和线，负距离始终返回空结果。"
 
 #. Tag: para
 #: reference_processing.xml:65
@@ -79,7 +81,7 @@ msgid ""
 "For geometry, the distance is specified in the units of the Spatial "
 "Reference System of the geometry. For geography, the distance is specified "
 "in meters."
-msgstr ""
+msgstr "对于几何体，距离以几何体的空间参考系的单位指定。 对于地理，距离以米为单位指定。"
 
 #. Tag: para
 #: reference_processing.xml:69
@@ -98,7 +100,7 @@ msgstr ""
 msgid ""
 "'quad_segs=#' : number of line segments used to approximate a quarter circle "
 "(default is 8)."
-msgstr ""
+msgstr "'quad_segs=#' ：用于近似四分之一圆的线段数（默认为 8）。"
 
 #. Tag: para
 #: reference_processing.xml:79
@@ -107,6 +109,7 @@ msgid ""
 "'endcap=round|flat|square' : endcap style (defaults to \"round\"). 'butt' is "
 "accepted as a synonym for 'flat'."
 msgstr ""
+"'endcap=round|flat|square' ：endcap 样式（默认为“round”）。 “butt”被认为是“flat”的同义词。"
 
 #. Tag: para
 #: reference_processing.xml:82
@@ -114,7 +117,7 @@ msgstr ""
 msgid ""
 "'join=round|mitre|bevel' : join style (defaults to \"round\"). 'miter' is "
 "accepted as a synonym for 'mitre'."
-msgstr ""
+msgstr "'join=round|mitre|bevel' ：连接样式（默认为“round”）。 “mitre”被认为是“mitre”的同义词。"
 
 #. Tag: para
 #: reference_processing.xml:85
@@ -123,6 +126,7 @@ msgid ""
 "'mitre_limit=#.#' : mitre ratio limit (only affects mitered join style). "
 "'miter_limit' is accepted as a synonym for 'mitre_limit'."
 msgstr ""
+"'mitre_limit=#.#' ：斜接比率限制（仅影响斜接连接样式）。 “miter_limit”被接受为“mitre_limit”的同义词。"
 
 #. Tag: para
 #: reference_processing.xml:88
@@ -133,6 +137,8 @@ msgid ""
 "This is only applicable to LINESTRING geometry and does not affect POINT or "
 "POLYGON geometries. By default end caps are square."
 msgstr ""
+"'side=both|left|right' ：'left' 或 'right' 在几何体上执行单边缓冲，缓冲边相对于线的方向。 这仅适用于 "
+"LINESTRING 几何图形，不影响 POINT 或 POLYGON 几何图形。 默认情况下，终止样式是方形的。"
 
 #. Tag: para
 #: reference_processing.xml:94
@@ -145,6 +151,8 @@ msgid ""
 "This may not produce the desired behavior if the input object is much larger "
 "than a UTM zone or crosses the dateline"
 msgstr ""
+"&geography_transform; 它确定最适合地理对象边界框的平面空间参考系统（尝试 UTM、兰伯特方位角等积 (LAEA) "
+"北/南极，最后是墨卡托）。 缓冲区在平面空间中计算，然后转换回 WGS84。 如果输入对象远大于 UTM 区域或跨越日期变更线，这可能不会产生所需的行为"
 
 #. Tag: para
 #: reference_processing.xml:101
@@ -162,7 +170,7 @@ msgstr ""
 msgid ""
 "Buffering is sometimes used to perform a within-distance search. For this "
 "use case it is more efficient to use <xref linkend=\"ST_DWithin\"/>."
-msgstr ""
+msgstr "缓冲有时用于执行近距离搜索。 对于此用例，使用<xref linkend=\"ST_DWithin\"/>效率更高。"
 
 #. Tag: para
 #: reference_processing.xml:110 reference_processing.xml:1623
@@ -170,7 +178,7 @@ msgstr ""
 msgid ""
 "This function ignores the Z dimension. It always gives a 2D result even when "
 "used on a 3D geometry."
-msgstr ""
+msgstr "此函数忽略 Z 维度。 即使在 3D 几何体上使用时，它也始终给出 2D 结果。"
 
 #. Tag: para
 #: reference_processing.xml:113
@@ -179,6 +187,8 @@ msgid ""
 "Enhanced: 2.5.0 - ST_Buffer geometry support was enhanced to allow for side "
 "buffering specification <code>side=both|left|right</code>."
 msgstr ""
+"增强：2.5.0 - "
+"ST_Buffer的几何感知版本已得到增强，允许您指定要缓冲的一侧。<code>side=both|left|right</code>。"
 
 #. Tag: para
 #: reference_processing.xml:114
@@ -189,6 +199,8 @@ msgid ""
 "polygon roads with flat or square edges instead of rounded edges. Thin "
 "wrapper for geography was added."
 msgstr ""
+"可用性：1.5 - ST_Buffer 已得到增强，以适应各种端接和接缝。 "
+"例如，您可能希望将道路线串转换为街道面，并希望将端点视为平面或正方形而不是圆。 添加了地理的薄包装器。"
 
 #. Tag: para
 #: reference_processing.xml:118 reference_processing.xml:900
@@ -205,13 +217,13 @@ msgstr "它是通过GEOS模块实现的。"
 #: reference_processing.xml:119 reference_processing.xml:832
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
 #: reference_processing.xml:120
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.30"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.30"
 
 #. Tag: title
 #: reference_processing.xml:124 reference_processing.xml:335
@@ -236,7 +248,7 @@ msgstr "示例"
 #: reference_processing.xml:135
 #, no-c-format
 msgid "quad_segs=8 (default)"
-msgstr ""
+msgstr "quad_segs=8 (默认)"
 
 #. Tag: para
 #: reference_processing.xml:146
@@ -248,55 +260,55 @@ msgstr ""
 #: reference_processing.xml:158
 #, no-c-format
 msgid "endcap=round join=round (default)"
-msgstr ""
+msgstr "endcap=round join=round (默认)"
 
 #. Tag: para
 #: reference_processing.xml:169
 #, no-c-format
 msgid "endcap=square"
-msgstr ""
+msgstr "endcap=square"
 
 #. Tag: para
 #: reference_processing.xml:180
 #, no-c-format
 msgid "endcap=flat"
-msgstr ""
+msgstr "endcap=flat"
 
 #. Tag: para
 #: reference_processing.xml:192
 #, no-c-format
 msgid "join=bevel"
-msgstr ""
+msgstr "join=bevel"
 
 #. Tag: para
 #: reference_processing.xml:203
 #, no-c-format
 msgid "join=mitre mitre_limit=5.0 (default mitre limit)"
-msgstr ""
+msgstr "join=mitre mitre_limit=5.0 (默认最大斜接比率)"
 
 #. Tag: para
 #: reference_processing.xml:214
 #, no-c-format
 msgid "join=mitre mitre_limit=1"
-msgstr ""
+msgstr "join=mitre mitre_limit=1"
 
 #. Tag: para
 #: reference_processing.xml:226
 #, no-c-format
 msgid "side=left"
-msgstr ""
+msgstr "side=left"
 
 #. Tag: para
 #: reference_processing.xml:237
 #, no-c-format
 msgid "side=right"
-msgstr ""
+msgstr "side=right"
 
 #. Tag: para
 #: reference_processing.xml:248
 #, no-c-format
 msgid "side=left join=mitre"
-msgstr ""
+msgstr "side=left join=mitre"
 
 #. Tag: para
 #: reference_processing.xml:260
@@ -337,12 +349,15 @@ msgid ""
 "linkend=\"ST_Transform\"/>, <xref linkend=\"ST_Union\"/>, <xref "
 "linkend=\"ST_MakeValid\"/>"
 msgstr ""
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SetSRID\"/>, <xref "
+"linkend=\"ST_Transform\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_MakeValid\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:294
 #, no-c-format
 msgid "Creates a polygonal geometry formed by the linework of a geometry."
-msgstr ""
+msgstr "创建由几何体的线条形成的多边形几何体。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:299
@@ -362,6 +377,8 @@ msgid ""
 "MultiPolygon, depending on input. If the input linework does not form "
 "polygons, NULL is returned."
 msgstr ""
+"创建由输入几何体的组成线条形成的面几何体。 输入可以是 LineString、MultiLineString、Polygon、MultiPolygon "
+"或 GeometryCollection。 结果是多边形或多多边形，具体取决于输入。 如果输入线条未形成多边形，则返回 NULL。"
 
 #. Tag: para
 #: reference_processing.xml:315
@@ -369,7 +386,7 @@ msgstr ""
 msgid ""
 "Unlike <xref linkend=\"ST_MakePolygon\"/>, this function accepts rings "
 "formed by multiple lines, and can form any number of polygons."
-msgstr ""
+msgstr "与 <xref linkend=\"ST_MakePolygon\"/> 不同，此函数接受由多条线形成的环，并且可以形成任意数量的多边形。"
 
 #. Tag: para
 #: reference_processing.xml:318
@@ -377,7 +394,7 @@ msgstr ""
 msgid ""
 "This function converts inner rings into holes. To turn inner rings into "
 "polygons as well, use <xref linkend=\"ST_Polygonize\"/>."
-msgstr ""
+msgstr "此功能将内环转换为孔。 要将内环也转换为多边形，请使用 <xref linkend=\"ST_Polygonize\"/>。"
 
 #. Tag: para
 #: reference_processing.xml:323
@@ -385,7 +402,7 @@ msgstr ""
 msgid ""
 "Input linework must be correctly noded for this function to work properly. "
 "<xref linkend=\"ST_Node\"/> can be used to node lines."
-msgstr ""
+msgstr "输入线条必须正确，节点才能使此功能正常工作。<xref linkend=\"ST_Node\"/>可用于节点线。"
 
 #. Tag: para
 #: reference_processing.xml:326
@@ -393,7 +410,7 @@ msgstr ""
 msgid ""
 "If the input linework crosses, this function will produce invalid polygons. "
 "<xref linkend=\"ST_MakeValid\"/> can be used to ensure the output is valid."
-msgstr ""
+msgstr "如果输入线条交叉，此函数将生成无效的多边形。<xref linkend=\"ST_MakeValid\"/>可用于确保输出有效。"
 
 #. Tag: para
 #: reference_processing.xml:331 reference_processing.xml:1204
@@ -428,12 +445,16 @@ msgid ""
 "linkend=\"ST_BdPolyFromText\"/>, <xref linkend=\"ST_BdMPolyFromText\"/> "
 "(wrappers to this function with standard OGC interface)"
 msgstr ""
+", <xref linkend=\"ST_MakePolygon\"/>, <xref linkend=\"ST_MakeValid\"/>, "
+"<xref linkend=\"ST_Node\"/>, <xref linkend=\"ST_Polygonize\"/>, <xref "
+"linkend=\"ST_BdPolyFromText\"/>, <xref linkend=\"ST_BdMPolyFromText\"/> "
+"(使用标准 OGC 接口对该函数进行包装)"
 
 #. Tag: refpurpose
 #: reference_processing.xml:399
 #, no-c-format
 msgid "Returns the geometric center of a geometry."
-msgstr ""
+msgstr "返回几何体的几何中心。"
 
 #. Tag: para
 #: reference_processing.xml:425
@@ -452,6 +473,13 @@ msgid ""
 "supplied, they are converted to linestring with CurveToLine first, then same "
 "than for <varname>LINESTRING</varname>"
 msgstr ""
+"计算作为几何体的几何质心的点。 对于 "
+"[<varname>MULTI</varname>]<varname>POINT</varname>，质心是输入坐标的算术平均值。 对于 "
+"[<varname>MULTI</varname>]<varname>LINESTRING</varname>，质心是使用每条线段的加权长度计算的。 "
+"对于 [<varname>MULTI</varname>]<varname>POLYGON</varname>，质心是根据面积计算的。 "
+"如果提供了空几何图形，则返回空的<varname>GEOMETRYCOLLECTION</varname>。 如果提供 "
+"<varname>NULL</varname>，则返回 <varname>NULL</varname>。 "
+"如果提供了<varname>CIRCULARSTRING</varname>或<varname>COMPOUNDCURVE</varname>，它们首先使用CurveToLine转换为线串，然后与<varname>LINESTRING</varname>相同"
 
 #. Tag: para
 #: reference_processing.xml:438
@@ -460,7 +488,7 @@ msgid ""
 "For mixed-dimension input, the result is equal to the centroid of the "
 "component Geometries of highest dimension (since the lower-dimension "
 "geometries contribute zero \"weight\" to the centroid)."
-msgstr ""
+msgstr "对于混合维度输入，结果等于最高维度的组件几何图形的质心（因为较低维度的几何图形对质心的“权重”贡献为零）。"
 
 #. Tag: para
 #: reference_processing.xml:441
@@ -471,6 +499,8 @@ msgid ""
 "centroid of a C-shaped polygon. To construct a point guaranteed to lie in "
 "the interior of a polygon use <xref linkend=\"ST_PointOnSurface\"/>."
 msgstr ""
+"请注意，对于多边形几何形状，质心不一定位于多边形的内部。 例如，请参见下图 C 形多边形的质心。 要构造保证位于多边形内部的点，请使用 <xref "
+"linkend=\"ST_PointOnSurface\"/>。"
 
 #. Tag: para
 #: reference_processing.xml:448
@@ -479,12 +509,14 @@ msgid ""
 "New in 2.3.0 : supports <varname>CIRCULARSTRING</varname> and "
 "<varname>COMPOUNDCURVE</varname> (using CurveToLine)"
 msgstr ""
+"2.3.0 中的新增功能：支持 <varname>CIRCULARSTRING</varname> 和 "
+"<varname>COMPOUNDCURVE</varname>（使用 CurveToLine）"
 
 #. Tag: para
 #: reference_processing.xml:450
 #, no-c-format
 msgid "Availability: 2.4.0 support for geography was introduced."
-msgstr ""
+msgstr "可用性：2.4.0 引入了对地理的支持。"
 
 #. Tag: para
 #: reference_processing.xml:452
@@ -496,7 +528,7 @@ msgstr "&sfs_compliant;"
 #: reference_processing.xml:453
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.4, 9.5.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.4, 9.5.5"
 
 #. Tag: para
 #: reference_processing.xml:459
@@ -534,13 +566,13 @@ msgstr ""
 #: reference_processing.xml:522
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeometricMedian\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeometricMedian\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:529
 #, no-c-format
 msgid "Returns a smoothed version of a geometry, using the Chaikin algorithm"
-msgstr ""
+msgstr "使用 Chaikin 算法返回几何图形的平滑版本"
 
 #. Tag: funcprototype
 #: reference_processing.xml:534
@@ -573,6 +605,8 @@ msgid ""
 "If <varname>preserveEndPoints</varname> is true, the endpoints of Polygon "
 "rings are not smoothed. The endpoints of LineStrings are always preserved."
 msgstr ""
+"如果<varname>preserveEndPoints</varname>为true，则多边形环的端点不会被平滑。 LineStrings "
+"的端点始终被保留。"
 
 #. Tag: para
 #: reference_processing.xml:557
@@ -584,6 +618,9 @@ msgid ""
 ">, <xref linkend=\"ST_SimplifyPreserveTopology\"/> and <xref "
 "linkend=\"ST_SimplifyVW\"/>)."
 msgstr ""
+"每次迭代顶点数量都会加倍，因此结果几何图形的点可能比输入多得多。 要减少点数，请对结果使用简化函数（请参阅 <xref "
+"linkend=\"ST_Simplify\"/>、<xref linkend=\"ST_SimplifyPreserveTopology\"/> 和 "
+"<xref linkend=\"ST_SimplifyVW\"/>）。"
 
 #. Tag: para
 #: reference_processing.xml:565
@@ -604,7 +641,7 @@ msgstr "&Z_support;"
 #: reference_processing.xml:568 reference_processing.xml:1007
 #, no-c-format
 msgid "Availability: 2.5.0"
-msgstr ""
+msgstr "可用性：2.5.0"
 
 #. Tag: para
 #: reference_processing.xml:573
@@ -649,6 +686,8 @@ msgid ""
 ", <xref linkend=\"ST_SimplifyPreserveTopology\"/>, <xref "
 "linkend=\"ST_SimplifyVW\"/>"
 msgstr ""
+", <xref linkend=\"ST_SimplifyPreserveTopology\"/>, <xref "
+"linkend=\"ST_SimplifyVW\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:661
@@ -656,7 +695,7 @@ msgstr ""
 msgid ""
 "Computes a possibly concave geometry that contains all input geometry "
 "vertices"
-msgstr ""
+msgstr "计算包含所有输入几何顶点的可能凹几何"
 
 #. Tag: funcprototype
 #: reference_processing.xml:666
@@ -680,6 +719,9 @@ msgid ""
 "is a Point. The polygon will not contain holes unless the optional "
 "<varname>param_allow_holes</varname> argument is specified as true."
 msgstr ""
+"凹壳是（通常）凹几何体，包含输入，其顶点是输入顶点的子集。 一般情况下，凹壳是多边形。 两个或多个共线点的凹包是两点线串。 "
+"一个或多个相同点的凹壳是一个点。 除非可选的<varname> param_allow_holes</varname> 参数指定为 "
+"true，否则多边形将不包含孔。"
 
 #. Tag: para
 #: reference_processing.xml:687
@@ -691,6 +733,9 @@ msgid ""
 "generally has a smaller area and represents a more natural boundary for the "
 "input points."
 msgstr ""
+"凹壳可以被认为是“真空包装”的几何形状的集合。 它与<link "
+"linkend=\"ST_ConvexHull\">凸壳</link>不同，凸壳类似于用橡皮筋将其封闭。 "
+"凹形的圆角通常面积较小，并且具有由输入点组成的自然边界。"
 
 #. Tag: para
 #: reference_processing.xml:694
@@ -703,6 +748,9 @@ msgid ""
 "depends on the nature of the input data, but often values between 0.3 and "
 "0.1 produce reasonable results."
 msgstr ""
+"<varname>param_pctconvex </varname>控制计算的外壳的凹度。 值为 1 会生成凸包。 1 到 0 "
+"之间的值会产生凹度逐渐增加的外壳。 值为 0 会产生具有最大凹度的外壳（但仍然是单个多边形）。 选择合适的值取决于输入数据的性质，但通常 0.3 到 "
+"0.1 之间的值会产生合理的结果。"
 
 #. Tag: para
 #: reference_processing.xml:702
@@ -714,6 +762,8 @@ msgid ""
 "are \"eroded\" from the triangulation. The triangles remaining form the "
 "concave hull."
 msgstr ""
+"从技术上讲，<varname>param_pctconvex </varname>将长度确定为输入点的 Delaunay "
+"三角剖分中最长边和最短边之间的差值的一部分。 长于该长度的边会被三角测量“侵蚀”。 剩下的三角形形成凹形外壳。"
 
 #. Tag: para
 #: reference_processing.xml:709
@@ -725,6 +775,8 @@ msgid ""
 "you want a point-wise hull of a polygonal input, convert it to points first "
 "using <xref linkend=\"ST_Points\"/>."
 msgstr ""
+"对于点和线性输入，外壳将包含输入的所有点。 对于多边形输入，外壳将包围输入的所有点<emphasis>以及</emphasis>输入覆盖的所有区域。 "
+"如果您想要多边形输入的逐点外壳，请首先使用<xref linkend=\"ST_Points\"/>将其转换为点。"
 
 #. Tag: para
 #: reference_processing.xml:713
@@ -734,6 +786,8 @@ msgid ""
 "geometries use <xref linkend=\"ST_Collect\"/> (e.g. "
 "<code>ST_ConcaveHull( ST_Collect( geom ), 0.80)</code>."
 msgstr ""
+"这不是聚合函数。 要计算一组几何图形的凹壳，请使用 <xref linkend=\"ST_Collect\"/>（例如 "
+"<code>ST_ConcaveHull( ST_Collect( geom ), 0.80）</code>。"
 
 #. Tag: para
 #: reference_processing.xml:717 reference_processing.xml:2028
@@ -745,7 +799,7 @@ msgstr "有效性：2.0.0"
 #: reference_processing.xml:718
 #, no-c-format
 msgid "Enhanced: 3.3.0, GEOS native implementation enabled for GEOS 3.11+"
-msgstr ""
+msgstr "增强：3.3.0，为 GEOS 3.11+ 启用 GEOS 本机实现"
 
 #. Tag: para
 #: reference_processing.xml:730
@@ -778,13 +832,13 @@ msgid ""
 "Comparing a concave hull of a Polygon to the concave hull of the constituent "
 "points. The hull respects the boundary of the polygon, whereas the points-"
 "based hull does not."
-msgstr ""
+msgstr "将多边形的凹壳与组成点的凹壳进行比较。 外壳遵循多边形的边界，而基于点的外壳则不然。"
 
 #. Tag: para
 #: reference_processing.xml:782
 #, no-c-format
 msgid "Using with ST_Collect to compute the concave hull of a geometry set."
-msgstr ""
+msgstr "与 ST_Collect 一起使用来计算几何图形集的凹壳。"
 
 #. Tag: para
 #: reference_processing.xml:789
@@ -798,7 +852,7 @@ msgstr ""
 #: reference_processing.xml:796
 #, no-c-format
 msgid "Computes the convex hull of a geometry."
-msgstr ""
+msgstr "计算几何体的凸包。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:801
@@ -814,7 +868,7 @@ msgstr ""
 msgid ""
 "Computes the convex hull of a geometry. The convex hull is the smallest "
 "convex geometry that encloses all geometries in the input."
-msgstr ""
+msgstr "计算几何图形的凸包。 凸包是包含所有输入几何的最小凸几何体。"
 
 #. Tag: para
 #: reference_processing.xml:814
@@ -826,6 +880,9 @@ msgid ""
 "\"shrink-wrapping\" the geometries. A convex hull is often used to determine "
 "an affected area based on a set of point observations."
 msgstr ""
+"人们可以将凸包视为通过将橡皮筋缠绕在一组几何图形上而获得的几何图形。 这与<link "
+"linkend=\"ST_ConcaveHull\">凹形外壳</link>不同，凹形外壳类似于“收缩包装”几何形状。 "
+"凸包通常用于根据一组点观测来确定受影响的区域。"
 
 #. Tag: para
 #: reference_processing.xml:821
@@ -834,7 +891,7 @@ msgid ""
 "In the general case the convex hull is a Polygon. The convex hull of two or "
 "more collinear points is a two-point LineString. The convex hull of one or "
 "more identical points is a Point."
-msgstr ""
+msgstr "一般情况下，凸包是多边形。 两个或多个共线点的凸包是两点线串。 一个或多个相同点的凸包是一个点。"
 
 #. Tag: para
 #: reference_processing.xml:825
@@ -844,18 +901,20 @@ msgid ""
 "geometries, use <xref linkend=\"ST_Collect\"/> to aggregate them into a "
 "geometry collection (e.g. <code>ST_ConvexHull(ST_Collect(geom))</code>."
 msgstr ""
+"这不是聚合函数。 要计算一组几何图形的凸包，请使用<xref linkend=\"ST_Collect\"/>将它们聚合到几何集合中（例如 "
+"<code>ST_ConvexHull(ST_Collect(geom))</code>。"
 
 #. Tag: para
 #: reference_processing.xml:830
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "它是通过GEOS模块实现的"
 
 #. Tag: para
 #: reference_processing.xml:833
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.16"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.16"
 
 #. Tag: para
 #: reference_processing.xml:846
@@ -867,7 +926,7 @@ msgstr ""
 #: reference_processing.xml:852
 #, no-c-format
 msgid "Using with ST_Collect to compute the convex hulls of geometry sets."
-msgstr ""
+msgstr "与 ST_Collect 一起使用来计算几何图形集的凸包。"
 
 #. Tag: para
 #: reference_processing.xml:859
@@ -876,12 +935,14 @@ msgid ""
 ", <xref linkend=\"ST_ConcaveHull\"/>, <xref "
 "linkend=\"ST_MinimumBoundingCircle\"/>"
 msgstr ""
+", <xref linkend=\"ST_ConcaveHull\"/>, <xref "
+"linkend=\"ST_MinimumBoundingCircle\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:867
 #, no-c-format
 msgid "Returns the Delaunay triangulation of the vertices of a geometry."
-msgstr ""
+msgstr "返回几何体顶点的 Delaunay 三角剖分。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:874
@@ -911,19 +972,19 @@ msgstr ""
 #: reference_processing.xml:895
 #, no-c-format
 msgid "<code>0</code> - a GEOMETRYCOLLECTION of triangular POLYGONs (default)"
-msgstr ""
+msgstr "<code>0</code> - 三角形 POLYGON 的 GEOMETRYCOLLECTION（默认）"
 
 #. Tag: para
 #: reference_processing.xml:896
 #, no-c-format
 msgid "<code>1</code> - a MULTILINESTRING of the edges of the triangulation"
-msgstr ""
+msgstr "<code>1</code> - 三角测量边缘的多线"
 
 #. Tag: para
 #: reference_processing.xml:897
 #, no-c-format
 msgid "<code>2</code> - A TIN of the triangulation"
-msgstr ""
+msgstr "<code>2</code> - 三角测量的 TIN"
 
 #. Tag: para
 #: reference_processing.xml:901
@@ -955,19 +1016,19 @@ msgstr ""
 #: reference_processing.xml:937
 #, no-c-format
 msgid "-- delaunay triangles as multilinestring"
-msgstr ""
+msgstr "-- delaunay 三角形作为多线串"
 
 #. Tag: para
 #: reference_processing.xml:948
 #, no-c-format
 msgid "-- delaunay triangles of 45 points as 55 triangle polygons"
-msgstr ""
+msgstr "-- 45 个点的 delaunay 三角形作为 55 个三角形多边形"
 
 #. Tag: para
 #: reference_processing.xml:959
 #, no-c-format
 msgid "Example using vertices with Z values."
-msgstr ""
+msgstr "使用具有 Z 值的顶点的示例。"
 
 #. Tag: para
 #: reference_processing.xml:965
@@ -982,7 +1043,7 @@ msgstr ""
 #: reference_processing.xml:977
 #, no-c-format
 msgid "Removes vertices based on their M value"
-msgstr ""
+msgstr "根据 M 值删除顶点"
 
 #. Tag: funcprototype
 #: reference_processing.xml:982
@@ -1009,6 +1070,9 @@ msgid ""
 "geometry collection geometries without enough points will just be left out "
 "silently."
 msgstr ""
+"根据 M 值过滤掉顶点。 返回仅包含 M 值大于或等于最小值且小于或等于最大值的顶点的几何图形。 如果省略最大值参数，则仅考虑最小值。 "
+"如果省略第四个参数，则 m 值将不会出现在生成的几何图形中。 如果生成的几何图形为其几何类型留下的顶点太少，则将返回空几何图形。 "
+"在几何集合中，没有足够点的几何图形将被默默地排除。"
 
 #. Tag: para
 #: reference_processing.xml:1000
@@ -1019,6 +1083,8 @@ msgid ""
 "its m-value. With ST_FilterByM it then is possible to get a simplified "
 "version of the geometry without any calculations, just by filtering"
 msgstr ""
+"该函数主要与 ST_SetEffectiveArea 结合使用。 ST_EffectiveArea 用其 m 值设置顶点的有效区域。 使用 "
+"ST_FilterByM，无需任何计算，只需过滤即可获得几何的简化版本"
 
 #. Tag: para
 #: reference_processing.xml:1003
@@ -1028,30 +1094,32 @@ msgid ""
 "meet the criteria compared to ST_FilterByM. ST_SimplifyVW returns the "
 "geometry with enough points while ST_FilterByM returns an empty geometry"
 msgstr ""
+"与 ST_FilterByM 相比，当没有足够的点满足条件时，ST_SimplifyVW 返回的结果有所不同。 ST_SimplifyVW "
+"返回具有足够点的几何图形，而 ST_FilterByM 返回空几何图形"
 
 #. Tag: para
 #: reference_processing.xml:1005
 #, no-c-format
 msgid "Note that the returned geometry might be invalid"
-msgstr ""
+msgstr "请注意，返回的几何图形可能无效"
 
 #. Tag: para
 #: reference_processing.xml:1006
 #, no-c-format
 msgid "This function returns all dimensions, including the Z and M values"
-msgstr ""
+msgstr "该函数返回所有维度，包括 Z 和 M 值"
 
 #. Tag: para
 #: reference_processing.xml:1012
 #, no-c-format
 msgid "A linestring is filtered"
-msgstr ""
+msgstr "线串被过滤"
 
 #. Tag: para
 #: reference_processing.xml:1017
 #, no-c-format
 msgid ", <xref linkend=\"ST_SimplifyVW\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SimplifyVW\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1025
@@ -1073,13 +1141,13 @@ msgstr ""
 #: reference_processing.xml:2481 reference_processing.xml:2562
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "可用性：2.3.0"
 
 #. Tag: para
 #: reference_processing.xml:1062
 #, no-c-format
 msgid "Enhanced: 3.0.0, added seed parameter"
-msgstr ""
+msgstr "增强：3.0.0，添加种子参数"
 
 #. Tag: para
 #: reference_processing.xml:1073
@@ -1093,7 +1161,7 @@ msgstr ""
 #: reference_processing.xml:1087
 #, no-c-format
 msgid "Returns the geometric median of a MultiPoint."
-msgstr ""
+msgstr "返回多点的几何中位数。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1094
@@ -1117,6 +1185,8 @@ msgid ""
 "distances to the input points. It provides a centrality measure that is less "
 "sensitive to outlier points than the centroid (center of mass)."
 msgstr ""
+"使用 Weiszfeld 算法计算多点几何的近似几何中值。 几何中位数是最小化到输入点的距离总和的点。 "
+"它提供了一种中心性度量，与质心（质心）相比，它对异常点不太敏感。"
 
 #. Tag: para
 #: reference_processing.xml:1116
@@ -1129,6 +1199,10 @@ msgid ""
 "<varname>fail_if_not_converged</varname> is set to <code>false</code> (the "
 "default)."
 msgstr ""
+"该算法进行迭代，直到连续迭代之间的距离变化小于提供的<varname>容差</varname>参数。 如果在<varname> "
+"max_iterations</varname> "
+"次迭代后仍未满足此条件，则函数会产生错误并退出，除非<varname>fail_if_not_converged </varname>设置为<code>"
+" false</code>（默认值）。"
 
 #. Tag: para
 #: reference_processing.xml:1123
@@ -1136,7 +1210,7 @@ msgstr ""
 msgid ""
 "If a <varname>tolerance</varname> argument is not provided, the tolerance "
 "value is calculated based on the extent of the input geometry."
-msgstr ""
+msgstr "如果未提供<varname>容差</varname>参数，则根据输入几何图形的范围计算公差值。"
 
 #. Tag: para
 #: reference_processing.xml:1127
@@ -1144,19 +1218,19 @@ msgstr ""
 msgid ""
 "If present, the input point M values are interpreted as their relative "
 "weights."
-msgstr ""
+msgstr "如果存在，输入点 M 值将被解释为它们的相对权重。"
 
 #. Tag: para
 #: reference_processing.xml:1131
 #, no-c-format
 msgid "Enhanced: 2.5.0 Added support for M as weight of points."
-msgstr ""
+msgstr "增强：2.5.0 添加了对 M 作为点权重的支持。"
 
 #. Tag: para
 #: reference_processing.xml:1133
 #, no-c-format
 msgid "&M_support;"
-msgstr ""
+msgstr "&M_support;"
 
 #. Tag: para
 #: reference_processing.xml:1145
@@ -1170,7 +1244,7 @@ msgstr ""
 #: reference_processing.xml:1168
 #, no-c-format
 msgid "Return the lines formed by sewing together a MultiLineString."
-msgstr ""
+msgstr "返回通过将 MultiLineString 缝合在一起形成的线。"
 
 #. Tag: para
 #: reference_processing.xml:1189
@@ -1181,6 +1255,8 @@ msgid ""
 "intersections. Lines are not joined across intersections of 3-way or greater "
 "degree."
 msgstr ""
+"返回通过将 MultiLineString 的线元素连接在一起而形成的 LineString 或 MultiLineString。 线在 2 "
+"线交叉点处的端点处连接。 线不会在三向或更高阶次的交叉点上连接。"
 
 #. Tag: para
 #: reference_processing.xml:1195
@@ -1190,6 +1266,8 @@ msgid ""
 "will not change point order within LineStrings, so lines with opposite "
 "directions will not be merged"
 msgstr ""
+"如果<emphasis role=\"bold\">定向</emphasis>为 TRUE，则 ST_LineMerge 将不会更改 "
+"LineStrings 内的点顺序，因此方向相反的线不会被合并"
 
 #. Tag: para
 #: reference_processing.xml:1199
@@ -1197,31 +1275,31 @@ msgstr ""
 msgid ""
 "Only use with MultiLineString/LineStrings. Other geometry types return an "
 "empty GeometryCollection"
-msgstr ""
+msgstr "仅与 MultiLineString/LineString 一起使用。 其他几何类型返回空的 GeometryCollection"
 
 #. Tag: para
 #: reference_processing.xml:1202
 #, no-c-format
 msgid "Enhanced: 3.3.0 accept a directed parameter."
-msgstr ""
+msgstr "增强：3.3.0 接受定向参数。"
 
 #. Tag: para
 #: reference_processing.xml:1203
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.11.0 to use the directed parameter."
-msgstr ""
+msgstr "需要 GEOS &gt;= 3.11.0 才能使用定向参数。"
 
 #. Tag: para
 #: reference_processing.xml:1205
 #, no-c-format
 msgid "This function strips the M dimension."
-msgstr ""
+msgstr "此函数剥离 M 维度。"
 
 #. Tag: para
 #: reference_processing.xml:1218
 #, no-c-format
 msgid "Merging lines with different orientation."
-msgstr ""
+msgstr "合并不同方向的线。"
 
 #. Tag: para
 #: reference_processing.xml:1234
@@ -1235,7 +1313,7 @@ msgstr ""
 msgid ""
 "If merging is not possible due to non-touching lines, the original "
 "MultiLineString is returned."
-msgstr ""
+msgstr "如果由于不接触线而无法合并，则返回原始 MultiLineString。"
 
 #. Tag: para
 #: reference_processing.xml:1253
@@ -1247,19 +1325,19 @@ msgstr ""
 #: reference_processing.xml:1260
 #, no-c-format
 msgid "Example showing Z-dimension handling."
-msgstr ""
+msgstr "显示 处理Z 维度的示例。"
 
 #. Tag: para
 #: reference_processing.xml:1265
 #, no-c-format
 msgid ", <xref linkend=\"ST_LineSubstring\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_LineSubstring\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1272
 #, no-c-format
 msgid "Computes the largest circle contained within a geometry."
-msgstr ""
+msgstr "计算几何体中包含的最大圆。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1277
@@ -1276,28 +1354,28 @@ msgstr ""
 msgid ""
 "Finds the largest circle that is contained within a (multi)polygon, or which "
 "does not overlap any lines and points. Returns a record with fields:"
-msgstr ""
+msgstr "查找（多）多边形内包含的最大圆，或者不与任何线和点重叠的最大圆。 返回包含字段的记录："
 
 #. Tag: para
 #: reference_processing.xml:1291 reference_processing.xml:1357
 #: reference_processing.xml:1480
 #, no-c-format
 msgid "<varname>center</varname> - center point of the circle"
-msgstr ""
+msgstr "<varname>center</varname>-圆的中心点"
 
 #. Tag: para
 #: reference_processing.xml:1292 reference_processing.xml:1358
 #, no-c-format
 msgid ""
 "<varname>nearest</varname> - a point on the geometry nearest to the center"
-msgstr ""
+msgstr "<varname>nearest</varname>-几何上最接近中心的点"
 
 #. Tag: para
 #: reference_processing.xml:1293 reference_processing.xml:1359
 #: reference_processing.xml:1481
 #, no-c-format
 msgid "<varname>radius</varname> - radius of the circle"
-msgstr ""
+msgstr "<varname>radius</varname>-圆的半径"
 
 #. Tag: para
 #: reference_processing.xml:1296
@@ -1307,20 +1385,20 @@ msgid ""
 "using the internal rings as boundaries. For linear and point inputs, the "
 "circle is inscribed within the convex hull of the input, using the input "
 "lines and points as further boundaries."
-msgstr ""
+msgstr "对于多边形输入，圆内接于边界环内，使用内环作为边界。 对于线性和点输入，圆内切于输入的凸包内，使用输入线和点作为进一步的边界。"
 
 #. Tag: para
 #: reference_processing.xml:1300 reference_processing.xml:1982
 #, no-c-format
 msgid "Availability: 3.1.0."
-msgstr ""
+msgstr "可用性：3.1.0。"
 
 #. Tag: para
 #: reference_processing.xml:1301 reference_processing.xml:1365
 #: reference_processing.xml:1983
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0."
-msgstr ""
+msgstr "需要GEOS &gt;= 3.9.0。"
 
 #. Tag: para
 #: reference_processing.xml:1312
@@ -1342,13 +1420,13 @@ msgstr ""
 #: reference_processing.xml:1328
 #, no-c-format
 msgid ", <xref linkend=\"ST_LargestEmptyCircle\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_LargestEmptyCircle\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1336
 #, no-c-format
 msgid "Computes the largest circle not overlapping a geometry."
-msgstr ""
+msgstr "计算不与几何图形重叠的最大圆。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1341
@@ -1384,13 +1462,13 @@ msgid ""
 "The circle center is determined to a given accuracy specified by a distance "
 "tolerance, using an iterative algorithm. If the accuracy distance is not "
 "specified a reasonable default is used."
-msgstr ""
+msgstr "使用迭代算法将圆心确定为由距离容差指定的给定精度。 如果未指定精度距离，则使用合理的默认值。"
 
 #. Tag: para
 #: reference_processing.xml:1354
 #, no-c-format
 msgid "Returns a record with fields:"
-msgstr ""
+msgstr "返回包含字段的记录："
 
 #. Tag: para
 #: reference_processing.xml:1362
@@ -1398,13 +1476,13 @@ msgstr ""
 msgid ""
 "To find the largest empty circle in the interior of a polygon, see <xref "
 "linkend=\"ST_MaximumInscribedCircle\"/>."
-msgstr ""
+msgstr "要查找多边形内部最大的空圆，请参见<xref linkend=\"ST_MaximumInscribedCircle\"/>。"
 
 #. Tag: para
 #: reference_processing.xml:1364
 #, no-c-format
 msgid "Availability: 3.4.0."
-msgstr ""
+msgstr "可用性：3.4.0。"
 
 #. Tag: para
 #: reference_processing.xml:1379
@@ -1427,7 +1505,7 @@ msgstr ""
 msgid ""
 "<refpurpose>Returns the smallest circle polygon that contains a geometry.</"
 "refpurpose>"
-msgstr ""
+msgstr "<refpurpose>返回包含几何图形的最小圆形多边形。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1410
@@ -1444,7 +1522,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<para>Returns the smallest circle polygon that contains a geometry.</para>"
-msgstr ""
+msgstr "<para>返回包含几何图形的最小圆形多边形。</para>"
 
 #. Tag: para
 #: reference_processing.xml:1422
@@ -1457,6 +1535,9 @@ msgid ""
 "increasing the number of segments. For applications where an approximation "
 "is not suitable <xref linkend=\"ST_MinimumBoundingRadius\"/> may be used."
 msgstr ""
+"边界圆近似为多边形，默认情况下每四分之一圆有 48 个线段。 由于多边形是最小外接圆的近似值，因此输入几何中的某些点可能不包含在多边形内。 "
+"可以通过增加分段数量来改进近似值。 对于近似值不合适的应用，可以使用 <xref "
+"linkend=\"ST_MinimumBoundingRadius\"/>。"
 
 #. Tag: para
 #: reference_processing.xml:1427 reference_processing.xml:1484
@@ -1464,7 +1545,7 @@ msgstr ""
 msgid ""
 "Use with <xref linkend=\"ST_Collect\"/> to get the minimum bounding circle "
 "of a set of geometries."
-msgstr ""
+msgstr "与<xref linkend=\"ST_Collect\"/> 一起使用以获得一组几何图形的最小边界圆。"
 
 #. Tag: para
 #: reference_processing.xml:1429 reference_processing.xml:1486
@@ -1481,13 +1562,13 @@ msgid ""
 "The ratio of the area of a polygon divided by the area of its Minimum "
 "Bounding Circle is referred to as the <emphasis>Reock compactness score</"
 "emphasis>."
-msgstr ""
+msgstr "多边形的面积除以最小包含圆的面积之比称为<emphasis> REOCK 紧致度得分</emphasis>。"
 
 #. Tag: para
 #: reference_processing.xml:1435
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "可用性：1.4.0"
 
 #. Tag: para
 #: reference_processing.xml:1447
@@ -1504,6 +1585,8 @@ msgid ""
 ", <xref linkend=\"ST_MinimumBoundingRadius\"/>, <xref "
 "linkend=\"ST_LargestEmptyCircle\"/>, <xref linkend=\"ST_LongestLine\"/>"
 msgstr ""
+", <xref linkend=\"ST_MinimumBoundingRadius\"/>, <xref "
+"linkend=\"ST_LargestEmptyCircle\"/>, <xref linkend=\"ST_LongestLine\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1462
@@ -1511,7 +1594,7 @@ msgstr ""
 msgid ""
 "Returns the center point and radius of the smallest circle that contains a "
 "geometry."
-msgstr ""
+msgstr "返回包含几何图形的最小圆的中心点和半径。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1467
@@ -1528,13 +1611,13 @@ msgstr ""
 msgid ""
 "Computes the center point and radius of the smallest circle that contains a "
 "geometry. Returns a record with fields:"
-msgstr ""
+msgstr "计算包含几何图形的最小圆的中心点和半径。 返回包含字段的记录："
 
 #. Tag: para
 #: reference_processing.xml:1489
 #, no-c-format
 msgid "Availability - 2.3.0"
-msgstr ""
+msgstr "可用性 - 2.3.0"
 
 #. Tag: para
 #: reference_processing.xml:1499
@@ -1543,12 +1626,14 @@ msgid ""
 ", <xref linkend=\"ST_MinimumBoundingCircle\"/>, <xref "
 "linkend=\"ST_LongestLine\"/>"
 msgstr ""
+", <xref linkend=\"ST_MinimumBoundingCircle\"/>, <xref "
+"linkend=\"ST_LongestLine\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1507
 #, no-c-format
 msgid "Returns a minimum-area rectangle containing a geometry."
-msgstr ""
+msgstr "返回包含几何图形的最小面积矩形。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1512
@@ -1565,19 +1650,19 @@ msgid ""
 "Returns the minimum-area rotated rectangle enclosing a geometry. Note that "
 "more than one such rectangle may exist. May return a Point or LineString in "
 "the case of degenerate inputs."
-msgstr ""
+msgstr "返回包围几何体的最小面积旋转矩形。 请注意，可能存在多个这样的矩形。 在退化输入的情况下可能返回 Point 或 LineString。"
 
 #. Tag: para
 #: reference_processing.xml:1529
 #, no-c-format
 msgid "Availability: 2.5.0."
-msgstr ""
+msgstr "可用性：2.5.0。"
 
 #. Tag: para
 #: reference_processing.xml:1532
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.6.0."
-msgstr ""
+msgstr "需要GEOS &gt;= 3.6.0。"
 
 #. Tag: para
 #: reference_processing.xml:1544
@@ -1589,7 +1674,7 @@ msgstr ""
 #: reference_processing.xml:1564
 #, no-c-format
 msgid "Returns an offset line at a given distance and side from an input line."
-msgstr ""
+msgstr "返回距输入线给定距离和方向的偏移线。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1572
@@ -1610,7 +1695,7 @@ msgid ""
 "points of the returned geometries are not further than the given distance "
 "from the input geometry. Useful for computing parallel lines about a center "
 "line."
-msgstr ""
+msgstr "返回距输入线给定距离和方向的偏移线。 返回几何图形的所有点与输入几何图形的距离不超过给定距离。 对于计算围绕中心线的平行线很有用。"
 
 #. Tag: para
 #: reference_processing.xml:1592
@@ -1619,14 +1704,14 @@ msgid ""
 "For positive distance the offset is on the left side of the input line and "
 "retains the same direction. For a negative distance it is on the right side "
 "and in the opposite direction."
-msgstr ""
+msgstr "对于正距离，偏移位于输入线的左侧并保持相同的方向。 对于负距离，它位于右侧且方向相反。"
 
 #. Tag: para
 #: reference_processing.xml:1597
 #, no-c-format
 msgid ""
 "Units of distance are measured in units of the spatial reference system."
-msgstr ""
+msgstr "距离单位以空间参考系的单位来测量。"
 
 #. Tag: para
 #: reference_processing.xml:1600
@@ -1634,7 +1719,7 @@ msgstr ""
 msgid ""
 "Note that output may be a MULTILINESTRING or EMPTY for some jigsaw-shaped "
 "input geometries."
-msgstr ""
+msgstr "请注意，对于某些拼图形状的输入几何图形，输出可能是 MULTILINESTRING 或 EMPTY。"
 
 #. Tag: para
 #: reference_processing.xml:1603
@@ -1642,7 +1727,7 @@ msgstr ""
 msgid ""
 "The optional third parameter allows specifying a list of blank-separated "
 "key=value pairs to tweak operations as follows:"
-msgstr ""
+msgstr "可选的第三个参数允许指定空白分隔的键=值对的列表来调整操作，如下所示："
 
 #. Tag: para
 #: reference_processing.xml:1608
@@ -1650,7 +1735,7 @@ msgstr ""
 msgid ""
 "'quad_segs=#' : number of segments used to approximate a quarter circle "
 "(defaults to 8)."
-msgstr ""
+msgstr "'quad_segs=#' ：用于近似四分之一圆的线段数（默认为 8）。"
 
 #. Tag: para
 #: reference_processing.xml:1611
@@ -1658,7 +1743,7 @@ msgstr ""
 msgid ""
 "'join=round|mitre|bevel' : join style (defaults to \"round\"). 'miter' is "
 "also accepted as a synonym for 'mitre'."
-msgstr ""
+msgstr "'join=round|mitre|bevel' ：连接样式（默认为“round”）。 “mitre”也被认为是“mitre”的同义词。"
 
 #. Tag: para
 #: reference_processing.xml:1614
@@ -1667,19 +1752,20 @@ msgid ""
 "'mitre_limit=#.#' : mitre ratio limit (only affects mitred join style). "
 "'miter_limit' is also accepted as a synonym for 'mitre_limit'."
 msgstr ""
+"'mitre_limit=#.#' ：斜接比率限制（仅影响斜接连接样式）。 “miter_limit”也被接受为“mitre_limit”的同义词。"
 
 #. Tag: para
 #: reference_processing.xml:1620
 #, no-c-format
 msgid "Availability: 2.0"
-msgstr ""
+msgstr "可用性：2.0"
 
 #. Tag: para
 #: reference_processing.xml:1621
 #, no-c-format
 msgid ""
 "Enhanced: 2.5 - added support for GEOMETRYCOLLECTION and MULTILINESTRING"
-msgstr ""
+msgstr "增强：2.5 - 添加了对 GEOMETRYCOLLECTION 和 MULTILINESTRING 的支持"
 
 #. Tag: para
 #: reference_processing.xml:1630
@@ -1731,7 +1817,7 @@ msgstr ""
 #: reference_processing.xml:1719
 #, no-c-format
 msgid "Computes a point guaranteed to lie in a polygon, or on a geometry."
-msgstr ""
+msgstr "计算保证位于多边形或几何体上的点。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1724
@@ -1754,7 +1840,7 @@ msgstr ""
 #: reference_processing.xml:1741
 #, no-c-format
 msgid "&sfs_compliant; s3.2.14.2 // s3.2.18.2"
-msgstr ""
+msgstr "&sfs_compliant; s3.2.14.2 // s3.2.18.2"
 
 #. Tag: para
 #: reference_processing.xml:1742
@@ -1766,6 +1852,9 @@ msgid ""
 "seem to support this function only for surfaces. SQL Server 2008 supports "
 "all common geometry types."
 msgstr ""
+"&sqlmm_compliant; SQL-MM 3：8.1.5、9.5.6。 该规范仅针对表面几何形状定义 ST_PointOnSurface。 "
+"PostGIS扩展了功能以支持所有常见的几何类型。 其他数据库（Oracle、DB2、ArcSDE）似乎仅支持曲面的此功能。 SQL Server "
+"2008 支持所有常见的几何类型。"
 
 #. Tag: para
 #: reference_processing.xml:1763
@@ -1799,6 +1888,8 @@ msgid ""
 "is guaranteed to lie within polygons, whereas the point computed by <xref "
 "linkend=\"ST_Centroid\"/> may be outside."
 msgstr ""
+"<emphasis role=\"bold\">示例：</emphasis>ST_PointOnSurface 的结果保证位于多边形内，而 <xref "
+"linkend=\"ST_Centroid\"/>计算的点可能位于多边形外。"
 
 #. Tag: para
 #: reference_processing.xml:1819
@@ -1810,7 +1901,7 @@ msgstr ""
 #: reference_processing.xml:1828
 #, no-c-format
 msgid ", <xref linkend=\"ST_MaximumInscribedCircle\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_MaximumInscribedCircle\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1836
@@ -1818,7 +1909,7 @@ msgstr ""
 msgid ""
 "Computes a collection of polygons formed from the linework of a set of "
 "geometries."
-msgstr ""
+msgstr "计算由一组几何图形的线条形成的多边形集合。"
 
 #. Tag: para
 #: reference_processing.xml:1857
@@ -1828,6 +1919,8 @@ msgid ""
 "of a set of geometries. If the input linework does not form any polygons, an "
 "empty GeometryCollection is returned."
 msgstr ""
+"创建一个 GeometryCollection，其中包含由一组几何图形的线条形成的多边形。 如果输入线条未形成任何多边形，则返回空的 "
+"GeometryCollection。"
 
 #. Tag: para
 #: reference_processing.xml:1862
@@ -1837,6 +1930,8 @@ msgid ""
 "is intended to form a valid polygonal geometry, use <xref "
 "linkend=\"ST_BuildArea\"/> to prevent holes being filled."
 msgstr ""
+"此函数创建覆盖所有分隔区域的多边形。 如果结果旨在形成有效的多边形几何体，请使用 <xref linkend=\"ST_BuildArea\"/> "
+"来防止填充孔。"
 
 #. Tag: para
 #: reference_processing.xml:1868
@@ -1846,6 +1941,8 @@ msgid ""
 "properly. To ensure input is noded use <xref linkend=\"ST_Node\"/> on the "
 "input geometry before polygonizing."
 msgstr ""
+"输入线条必须正确节点才能使该功能正常工作。 为了确保输入已节点化，请在多边形化之前在输入几何体上使用 <xref "
+"linkend=\"ST_Node\"/>。"
 
 #. Tag: para
 #: reference_processing.xml:1876
@@ -1854,13 +1951,13 @@ msgid ""
 "GeometryCollections can be difficult to handle with external tools. Use "
 "<xref linkend=\"ST_Dump\"/> to convert the polygonized result into separate "
 "polygons."
-msgstr ""
+msgstr "使用外部工具可能很难处理几何集合。 使用<xref linkend=\"ST_Dump\"/> 将多边形结果转换为单独的多边形。"
 
 #. Tag: para
 #: reference_processing.xml:1882
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "可用性： 1.0.0RC1"
 
 #. Tag: para
 #: reference_processing.xml:1908
@@ -1872,19 +1969,19 @@ msgstr ""
 #: reference_processing.xml:1920
 #, no-c-format
 msgid "Polygonizing a table of linestrings:"
-msgstr ""
+msgstr "多边形线串表："
 
 #. Tag: para
 #: reference_processing.xml:1926
 #, no-c-format
 msgid ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Node\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Node\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1938
 #, no-c-format
 msgid "Returns a valid geometry with points rounded to a grid tolerance."
-msgstr ""
+msgstr "返回有效的几何图形，其点舍入到网格公差。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1943
@@ -1901,7 +1998,7 @@ msgstr ""
 msgid ""
 "Returns a valid geometry with all points rounded to the provided grid "
 "tolerance, and features below the tolerance removed."
-msgstr ""
+msgstr "返回有效的几何图形，其中所有点均舍入到提供的网格公差，并删除低于公差的要素。"
 
 #. Tag: para
 #: reference_processing.xml:1959
@@ -1909,25 +2006,25 @@ msgstr ""
 msgid ""
 "Unlike <xref linkend=\"ST_SnapToGrid\"/> the returned geometry will be "
 "valid, with no ring self-intersections or collapsed components."
-msgstr ""
+msgstr "与<xref linkend=\"ST_SnapToGrid\"/> 不同，返回的几何图形将是有效的，没有环自相交或折叠组件。"
 
 #. Tag: para
 #: reference_processing.xml:1961
 #, no-c-format
 msgid "Precision reduction can be used to:"
-msgstr ""
+msgstr "精度降低可用于："
 
 #. Tag: para
 #: reference_processing.xml:1964
 #, no-c-format
 msgid "match coordinate precision to the data accuracy"
-msgstr ""
+msgstr "将坐标精度与数据精度相匹配"
 
 #. Tag: para
 #: reference_processing.xml:1967
 #, no-c-format
 msgid "reduce the number of coordinates needed to represent a geometry"
-msgstr ""
+msgstr "减少表示几何图形所需的坐标数量"
 
 #. Tag: para
 #: reference_processing.xml:1970
@@ -1936,7 +2033,7 @@ msgid ""
 "ensure valid geometry output to formats which use lower precision (e.g. text "
 "formats such as WKT, GeoJSON or KML when the number of output decimal places "
 "is limited)."
-msgstr ""
+msgstr "确保有效的几何输出为使用较低精度的格式（例如，当输出小数位数有限时，WKT、GeoJSON 或 KML 等文本格式）。"
 
 #. Tag: para
 #: reference_processing.xml:1975
@@ -1944,25 +2041,25 @@ msgstr ""
 msgid ""
 "export valid geometry to systems which use lower or limited precision (e.g. "
 "SDE, Oracle tolerance value)"
-msgstr ""
+msgstr "将有效几何图形导出到使用较低或有限精度的系统（例如 SDE、Oracle 公差值）"
 
 #. Tag: para
 #: reference_processing.xml:1991
 #, no-c-format
 msgid "Precision reduction can reduce number of vertices"
-msgstr ""
+msgstr "降低精度可以减少顶点数量"
 
 #. Tag: para
 #: reference_processing.xml:1994
 #, no-c-format
 msgid "Precision reduction splits polygons if needed to ensure validity"
-msgstr ""
+msgstr "如果需要的话，精度降低会分割多边形以确保有效性"
 
 #. Tag: para
 #: reference_processing.xml:2001
 #, no-c-format
 msgid ", <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_SimplifyVW\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_SimplifyVW\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:2008
@@ -1970,7 +2067,7 @@ msgstr ""
 msgid ""
 "Returns a collection containing paths shared by the two input linestrings/"
 "multilinestrings."
-msgstr ""
+msgstr "返回一个集合，其中包含两个输入线串/多线串共享的路径。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2013
@@ -1990,12 +2087,14 @@ msgid ""
 "collection, those going in the opposite direction are in the second element. "
 "The paths themselves are given in the direction of the first geometry."
 msgstr ""
+"返回一个集合，其中包含两个输入几何图形共享的路径。 那些朝相同方向去的在集合的第一个元素中，那些朝相反方向去的在第二个元素中。 "
+"路径本身是在第一个几何体的方向上给出的。"
 
 #. Tag: title
 #: reference_processing.xml:2031
 #, no-c-format
 msgid "Examples: Finding shared paths"
-msgstr ""
+msgstr "示例：查找共享路径"
 
 #. Tag: para
 #: reference_processing.xml:2041
@@ -2016,7 +2115,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeometryN\"/>, <xref linkend=\"ST_NumGeometries\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeometryN\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:2082
@@ -2056,7 +2155,7 @@ msgstr ""
 msgid ""
 "Note that returned geometry might lose its simplicity (see <xref "
 "linkend=\"ST_IsSimple\"/>)"
-msgstr ""
+msgstr "请注意，返回的几何图形可能会失去其简单性（请参阅<xref linkend=\"ST_IsSimple\"/>）"
 
 #. Tag: para
 #: reference_processing.xml:2120 reference_processing.xml:2301
@@ -2066,18 +2165,20 @@ msgid ""
 "Note topology may not be preserved and may result in invalid geometries. Use "
 "(see <xref linkend=\"ST_SimplifyPreserveTopology\"/>) to preserve topology."
 msgstr ""
+"请注意，拓扑可能不会保留，并可能导致无效的几何图形。 使用（请参阅<xref "
+"linkend=\"ST_SimplifyPreserveTopology\"/>）保留拓扑。"
 
 #. Tag: para
 #: reference_processing.xml:2122
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "可用性：1.2.2"
 
 #. Tag: para
 #: reference_processing.xml:2127
 #, no-c-format
 msgid "A circle simplified too much becomes a triangle, medium an octagon,"
-msgstr ""
+msgstr "它是一个经过简化后变成三角形或八角形的圆，"
 
 #. Tag: para
 #: reference_processing.xml:2132
@@ -2120,7 +2221,7 @@ msgstr ""
 #: reference_processing.xml:2168
 #, no-c-format
 msgid "Availability: 1.3.3"
-msgstr ""
+msgstr "可用性：1.3.3"
 
 #. Tag: para
 #: reference_processing.xml:2173
@@ -2136,7 +2237,7 @@ msgstr ""
 msgid ""
 "Computes a simplifed topology-preserving outer or inner hull of a polygonal "
 "geometry."
-msgstr ""
+msgstr "计算多边形几何的简化的保留拓扑的外部或内部外壳。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2191
@@ -2159,6 +2260,8 @@ msgid ""
 "geometry formed by a subset of the input vertices. MultiPolygons and holes "
 "are handled and produce a result with the same structure as the input."
 msgstr ""
+"计算多边形几何的简化的保留拓扑的外部或内部外壳。 外壳完全覆盖输入几何体。 内部外壳完全被输入几何体覆盖。 结果是由输入顶点的子集形成的多边形几何体。 "
+"处理多重多边形和孔并产生与输入结构相同的结果。"
 
 #. Tag: para
 #: reference_processing.xml:2210
@@ -2180,7 +2283,7 @@ msgid ""
 "corners that contain the least amount of area, until the vertex count target "
 "is reached. It prevents edges from crossing, so the result is always a valid "
 "polygonal geometry."
-msgstr ""
+msgstr "简化过程通过逐步删除包含最少面积的凹角来进行，直到达到顶点数目标。 它可以防止边交叉，因此结果始终是有效的多边形几何体。"
 
 #. Tag: para
 #: reference_processing.xml:2222
@@ -2188,19 +2291,19 @@ msgstr ""
 msgid ""
 "To get better results with geometries that contain relatively long line "
 "segments, it might be necessary to \"segmentize\" the input, as shown below."
-msgstr ""
+msgstr "为了获得包含相对较长线段的几何图形的更好结果，可能需要“分段”输入，如下所示。"
 
 #. Tag: para
 #: reference_processing.xml:2225 reference_processing.xml:2401
 #, no-c-format
 msgid "Availability: 3.3.0."
-msgstr ""
+msgstr "可用性：3.3.0。"
 
 #. Tag: para
 #: reference_processing.xml:2226 reference_processing.xml:2402
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.11.0."
-msgstr ""
+msgstr "需要GEOS &gt;= 3.11.0。"
 
 #. Tag: para
 #: reference_processing.xml:2238
@@ -2227,6 +2330,8 @@ msgid ""
 ", <xref linkend=\"ST_SimplifyVW\"/>, <xref linkend=\"ST_ConcaveHull\"/>, "
 "<xref linkend=\"ST_Segmentize\"/>"
 msgstr ""
+", <xref linkend=\"ST_SimplifyVW\"/>, <xref linkend=\"ST_ConcaveHull\"/>, "
+"<xref linkend=\"ST_Segmentize\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:2280
@@ -2261,13 +2366,13 @@ msgstr ""
 #, no-c-format
 msgid ""
 "This function handles 3D and the third dimension will affect the result."
-msgstr ""
+msgstr "该函数处理 3D，第三维将影响结果。"
 
 #. Tag: para
 #: reference_processing.xml:2303 reference_processing.xml:2360
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: reference_processing.xml:2308
@@ -2290,7 +2395,7 @@ msgstr ""
 msgid ""
 "Sets the effective area for each vertex, using the Visvalingam-Whyatt "
 "algorithm."
-msgstr ""
+msgstr "使用 Visvalingam-Whyatt 算法设置每个顶点的有效区域。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2327
@@ -2322,6 +2427,8 @@ msgid ""
 "the full geometry will be returned with effective areas as M-values, which "
 "can be used by the client to simplify very quickly."
 msgstr ""
+"当指定阈值时，此函数可用于服务器端简化。 另一种选择是使用零阈值。 在这种情况下，将返回完整的几何图形，其中有效区域作为 M "
+"值，客户端可以使用它来快速简化。"
 
 #. Tag: para
 #: reference_processing.xml:2346
@@ -2332,12 +2439,14 @@ msgid ""
 "occurs on a object-by-object basis you can also feed a GeometryCollection to "
 "this function."
 msgstr ""
+"实际上只会对（多）线和（多）多边形执行某些操作，但您可以使用任何类型的几何体安全地调用它。 由于简化是在逐个对象的基础上进行的，因此您还可以将 "
+"GeometryCollection 提供给此函数。"
 
 #. Tag: para
 #: reference_processing.xml:2358
 #, no-c-format
 msgid "The output geometry will lose all previous information in the M-values"
-msgstr ""
+msgstr "输出几何图形将丢失 M 值中的所有先前信息"
 
 #. Tag: para
 #: reference_processing.xml:2359
@@ -2345,7 +2454,7 @@ msgstr ""
 msgid ""
 "This function handles 3D and the third dimension will affect the effective "
 "area"
-msgstr ""
+msgstr "此功能处理 3D，三维度会影响有效区域"
 
 #. Tag: para
 #: reference_processing.xml:2365
@@ -2353,13 +2462,13 @@ msgstr ""
 msgid ""
 "Calculating the effective area of a LineString. Because we use a threshold "
 "value of zero, all vertices in the input geometry are returned."
-msgstr ""
+msgstr "计算 LineString 的有效区域。 因为我们使用阈值为零，所以返回输入几何体中的所有顶点。"
 
 #. Tag: refpurpose
 #: reference_processing.xml:2379
 #, no-c-format
 msgid "Computes the constrained Delaunay triangulation of polygons"
-msgstr ""
+msgstr "计算多边形的约束 Delaunay 三角剖分"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2384
@@ -2375,7 +2484,7 @@ msgstr ""
 msgid ""
 "Computes the constrained Delaunay triangulation of polygons. Holes and "
 "Multipolygons are supported."
-msgstr ""
+msgstr "计算多边形的约束 Delaunay 三角剖分。 支持孔和多边形。"
 
 #. Tag: para
 #: reference_processing.xml:2396
@@ -2386,24 +2495,26 @@ msgid ""
 "with the maximum total interior angle over all possible triangulations. It "
 "provides the \"best quality\" triangulation of the polygon."
 msgstr ""
+"多边形的“约束 Delaunay 三角剖分”是由多边形的顶点形成的一组三角形，并精确地覆盖它，并且在所有可能的三角剖分上具有最大总内角。 "
+"它提供了多边形的“最佳质量”三角测量。"
 
 #. Tag: title
 #: reference_processing.xml:2406 reference_processing.xml:2411
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "示例"
 
 #. Tag: para
 #: reference_processing.xml:2407
 #, no-c-format
 msgid "Triangulation of a square."
-msgstr ""
+msgstr "正方形的三角剖分。"
 
 #. Tag: para
 #: reference_processing.xml:2412
 #, no-c-format
 msgid "Triangulation of the letter P."
-msgstr ""
+msgstr "字母 P 的三角剖分。"
 
 #. Tag: para
 #: reference_processing.xml:2419
@@ -2424,7 +2535,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns the boundaries of the Voronoi diagram of the vertices of a geometry."
-msgstr ""
+msgstr "返回几何体顶点的 Voronoi 图的边界。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2443
@@ -2454,7 +2565,7 @@ msgstr ""
 #: reference_processing.xml:2467 reference_processing.xml:2548
 #, no-c-format
 msgid "Optional parameters:"
-msgstr ""
+msgstr "可选参数："
 
 #. Tag: para
 #: reference_processing.xml:2471 reference_processing.xml:2552
@@ -2464,6 +2575,7 @@ msgid ""
 "considered equivalent. Robustness of the algorithm can be improved by "
 "supplying a nonzero tolerance distance. (default = 0.0)"
 msgstr ""
+"<varname>tolerance</varname>：顶点被视为相等的距离。 通过提供非零容差距离可以提高算法的稳健性。 （默认 = 0.0）"
 
 #. Tag: para
 #: reference_processing.xml:2474 reference_processing.xml:2555
@@ -2474,6 +2586,8 @@ msgid ""
 "envelope (default = NULL, default envelope is the bounding box of the input "
 "expanded by about 50%)."
 msgstr ""
+"<varname>extend_to</varname>：如果存在，图表将扩展以覆盖所提供几何图形的最小外接矩形，除非小于默认最小外接矩形（默认 = "
+"NULL，默认最小外接矩形是输入扩展约 50% 的边界框）。"
 
 #. Tag: para
 #: reference_processing.xml:2493
@@ -2485,13 +2599,13 @@ msgstr ""
 #: reference_processing.xml:2505
 #, no-c-format
 msgid ", <xref linkend=\"ST_VoronoiPolygons\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_VoronoiPolygons\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:2516
 #, no-c-format
 msgid "Returns the cells of the Voronoi diagram of the vertices of a geometry."
-msgstr ""
+msgstr "返回几何体顶点的 Voronoi 图的单元格。"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2521
@@ -2533,4 +2647,4 @@ msgstr ""
 #: reference_processing.xml:2597
 #, no-c-format
 msgid ", <xref linkend=\"ST_VoronoiLines\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_VoronoiLines\"/>"

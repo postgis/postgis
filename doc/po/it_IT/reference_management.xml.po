@@ -25,6 +25,7 @@ msgstr ""
 #, no-c-format
 msgid "These functions assist in defining tables containing geometry columns."
 msgstr ""
+"Queste funzioni aiutano a definire tabelle contenenti colonne geometriche."
 
 #. Tag: title
 #: reference_management.xml:10
@@ -263,7 +264,7 @@ msgstr ""
 #: reference_management.xml:287
 #, no-c-format
 msgid "Returns the SRID defined for a geometry column."
-msgstr ""
+msgstr "Restituisce lo SRID di una colonna di tipo geometrico."
 
 #. Tag: funcprototype
 #: reference_management.xml:292
@@ -290,6 +291,10 @@ msgid ""
 "properly added (e.g. with the <xref linkend=\"AddGeometryColumn\"/> "
 "function), this function will not work."
 msgstr ""
+"Restituisce lo SRID (un intero) della colonna geometrica specificata "
+"cercandolo nella tabella GEOMETRY_COLUMNS. Se la colonna geometrica non e' "
+"stata aggiunta correttamente (ad esempio con la funzione <xref "
+"linkend=\"AddGeometryColumn\"/>), questa chiamata non funzionera'."
 
 #. Tag: refpurpose
 #: reference_management.xml:329
@@ -298,6 +303,8 @@ msgid ""
 "Ensures geometry columns are defined with type modifiers or have appropriate "
 "spatial constraints."
 msgstr ""
+"Garantisce che le colonne di tipo geometrico siano definite con dei "
+"modificatori di tipo o abbiano dei vincoli spaziali appropriati."
 
 #. Tag: para
 #: reference_management.xml:352
@@ -328,6 +335,14 @@ msgid ""
 "particular, this means that every geometry column belonging to a table has "
 "at least three constraints:"
 msgstr ""
+"Per retrocompatibilita' e per necessita' spaziali come l'ereditarieta' "
+"tabellare, in cui ogni tabella figlia puo' avere tipi geometrici differenti,"
+" il vecchio comportamento basato sui vincoli e' ancora sopportato. Se ti "
+"serve il vecchio comportamento puoi passare l'argomento opzionale "
+"<varname>use_typmod=false</varname>. In questo modo la colonna geometrica "
+"verra' creata senza modificatore di tipo ma avra' 3 vincoli definiti. In "
+"particolare questo vuol dire che ogni colonna geometrica appartenente ad una"
+" tabella avra' al meno tre vincoli:"
 
 #. Tag: para
 #: reference_management.xml:365
@@ -452,6 +467,8 @@ msgid ""
 "Updates the SRID of all features in a geometry column, and the table "
 "metadata."
 msgstr ""
+"Aggiorna lo SRID e di tutte le geometrie nella colonna specificata e i "
+"metadati di tabella."
 
 #. Tag: para
 #: reference_management.xml:492
@@ -473,6 +490,8 @@ msgid ""
 "Insert geometries into roads table with a SRID set already using <link "
 "linkend=\"ST_GeomFromEWKT\">EWKT format</link>:"
 msgstr ""
+"Insertisce geometrie nella tabella delle strade con uno SRID già specificato"
+" usando il <link linkend=\"ST_GeomFromEWKT\">formato EWKT</link>:"
 
 #. Tag: para
 #: reference_management.xml:507
@@ -481,12 +500,14 @@ msgid ""
 "This will change the srid of the roads table to 4326 from whatever it was "
 "before:"
 msgstr ""
+"Cambierà lo SRID della tabella delle strade a 4326 da qualunque valore abbia"
+" avuto prima:"
 
 #. Tag: para
 #: reference_management.xml:510
 #, no-c-format
 msgid "The prior example is equivalent to this DDL statement:"
-msgstr ""
+msgstr "L'esempio precedente è equivalente a questa dichiarazione DDL:"
 
 #. Tag: para
 #: reference_management.xml:513
@@ -497,6 +518,10 @@ msgid ""
 "DDL but there is no equivalent PostGIS management function to do so in one "
 "go."
 msgstr ""
+"Se si è sbagliata la proiezione (o la si è inserita come sconosciuta) nel "
+"caricamento e si vuole trasformare in web mercator in un colpo solo, è "
+"possibile farlo con il DDL, ma non esiste una funzione equivalente di "
+"gestione di PostGIS per farlo in un colpo solo."
 
 #. Tag: para
 #: reference_management.xml:520

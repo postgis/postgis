@@ -1928,6 +1928,9 @@ msgid ""
 "or MULTI*). For non-empty atomic geometries returns 1. For empty geometries "
 "returns 0."
 msgstr ""
+"ジオメトリーコレクション等 (GEOMETRYCOLLECTION や MULTI 系) "
+"の要素数を返します。空ジオメトリーでなく、ジオメトリーコレクション等でもないジオメトリーに対しては 1を返します。空ジオメトリーに対しては "
+"0を返します。"
 
 #. Tag: para
 #: reference_accessor.xml:1575

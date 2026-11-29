@@ -605,7 +605,7 @@ msgstr ""
 #: reference_lrs.xml:472
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
 
 #. Tag: para
 #: reference_lrs.xml:485

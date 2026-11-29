@@ -18,13 +18,13 @@ msgstr ""
 #: postgis_special.xml:3
 #, no-c-format
 msgid "PostGIS Special Functions Index"
-msgstr ""
+msgstr "PostGIS 特殊函数索引"
 
 #. Tag: title
 #: postgis_special.xml:6
 #, no-c-format
 msgid "PostGIS Aggregate Functions"
-msgstr ""
+msgstr "PostGIS 聚合函数"
 
 #. Tag: para
 #: postgis_special.xml:7
@@ -34,18 +34,19 @@ msgid ""
 "same way as SQL aggregate function such as <code>sum</code> and "
 "<code>average</code>."
 msgstr ""
+"下面的函数是空间聚合函数，其使用方式与 SQL 聚合函数（例如<code> sum</code> 和<code>average</code>）相同。"
 
 #. Tag: sect1
 #: postgis_special.xml:7
 #, no-c-format
 msgid "&list_aggregates;"
-msgstr ""
+msgstr "&list_aggregates;"
 
 #. Tag: title
 #: postgis_special.xml:12
 #, no-c-format
 msgid "PostGIS Window Functions"
-msgstr ""
+msgstr "PostGIS 窗口函数"
 
 #. Tag: para
 #: postgis_special.xml:13
@@ -56,18 +57,21 @@ msgid ""
 "code>, and <code>lag()</code>. They must be followed by an <code>OVER()</"
 "code> clause."
 msgstr ""
+"下面的函数是空间窗口函数，其使用方式与 SQL 窗口函数（例如<code> "
+"row_number()</code>、<code>lead()</code>和 <code>lag()</code>）相同。 "
+"它们后面必须跟<code>有 OVER() </code>子句。"
 
 #. Tag: sect1
 #: postgis_special.xml:13
 #, no-c-format
 msgid "&list_window_functions;"
-msgstr ""
+msgstr "&list_window_functions;"
 
 #. Tag: title
 #: postgis_special.xml:18
 #, no-c-format
 msgid "PostGIS SQL-MM Compliant Functions"
-msgstr ""
+msgstr "PostGIS SQL-MM 兼容函数"
 
 #. Tag: para
 #: postgis_special.xml:19
@@ -75,19 +79,19 @@ msgstr ""
 msgid ""
 "The functions given below are PostGIS functions that conform to the SQL/MM 3 "
 "standard"
-msgstr ""
+msgstr "下面给出的函数是符合 SQL/MM 3 标准的 PostGIS 函数"
 
 #. Tag: sect1
 #: postgis_special.xml:19
 #, no-c-format
 msgid "&list_sqlmm_functions;"
-msgstr ""
+msgstr "&list_sqlmm_functions;"
 
 #. Tag: title
 #: postgis_special.xml:24
 #, no-c-format
 msgid "PostGIS Geography Support Functions"
-msgstr ""
+msgstr "PostGIS 地理支持函数"
 
 #. Tag: para
 #: postgis_special.xml:25
@@ -97,6 +101,8 @@ msgid ""
 "take as input or return as output a <link "
 "linkend=\"PostGIS_Geography\">geography</link> data type object."
 msgstr ""
+"以下列出的函数和操作符是 PostGIS 函数/操作符，它们的输入或输出涉及到 <link "
+"linkend=\"PostGIS_Geography\">geography</link> 数据类型对象。"
 
 #. Tag: para
 #: postgis_special.xml:27
@@ -109,18 +115,20 @@ msgid ""
 "transform - (favoring UTM, Lambert Azimuthal (North/South), and falling back "
 "on mercator in worst case scenario)"
 msgstr ""
+"带有 (T) 的函数不是本机大地测量函数，并且使用与几何之间的 ST_Transform 调用来执行操作。 因此，当越过日期变更线、极点以及覆盖多个 "
+"UTM 区域的大型几何图形或几何图形对时，它们可能不会按预期运行。 基本变换 - （有利于 UTM、兰伯特方位角（北/南），并在最坏的情况下依靠墨卡托）"
 
 #. Tag: sect1
 #: postgis_special.xml:28
 #, no-c-format
 msgid "&list_geography_functions;"
-msgstr ""
+msgstr "&list_geography_functions;"
 
 #. Tag: title
 #: postgis_special.xml:34
 #, no-c-format
 msgid "PostGIS Raster Support Functions"
-msgstr ""
+msgstr "PostGIS 栅格支持函数"
 
 #. Tag: para
 #: postgis_special.xml:35
@@ -130,18 +138,20 @@ msgid ""
 "take as input or return as output a <xref linkend=\"raster\"/> data type "
 "object. Listed in alphabetical order."
 msgstr ""
+"下面给出的函数和运算符是 PostGIS 函数/运算符，它们将<xref linkend=\"raster\"/>数据类型对象作为输入或返回作为输出。 "
+"按字母顺序列出。"
 
 #. Tag: sect1
 #: postgis_special.xml:36
 #, no-c-format
 msgid "&list_raster_functions;"
-msgstr ""
+msgstr "&list_raster_functions;"
 
 #. Tag: title
 #: postgis_special.xml:41
 #, no-c-format
 msgid "PostGIS Geometry / Geography / Raster Dump Functions"
-msgstr ""
+msgstr "PostGIS 几何/地理/栅格导出函数"
 
 #. Tag: para
 #: postgis_special.xml:42
@@ -151,18 +161,21 @@ msgid ""
 "as output a set of or single <link linkend=\"geometry_dump\">geometry_dump</"
 "link> or <link linkend=\"geomval\">geomval</link> data type object."
 msgstr ""
+"下面给出的函数是 PostGIS 函数，它们将一组或单个 <link "
+"linkend=\"geometry_dump\">Geometry_dump</link> 或 <link "
+"linkend=\"geomval\">geomval</link> 数据类型对象作为输入或返回作为输出。"
 
 #. Tag: sect1
 #: postgis_special.xml:42
 #, no-c-format
 msgid "&list_dump_functions;"
-msgstr ""
+msgstr "&list_dump_functions;"
 
 #. Tag: title
 #: postgis_special.xml:47
 #, no-c-format
 msgid "PostGIS Box Functions"
-msgstr ""
+msgstr "PostGIS 边界框函数"
 
 #. Tag: para
 #: postgis_special.xml:48
@@ -173,18 +186,21 @@ msgid ""
 "consists of <link linkend=\"box2d_type\">box2d</link>, and <link "
 "linkend=\"box3d_type\">box3d</link>"
 msgstr ""
+"下面给出的函数是 PostGIS 函数，它们将 Box* 系列 PostGIS 空间类型作为输入或返回作为输出。 box 系列类型由<link "
+"linkend=\"box2d_type\"> box2d </link>和 <link linkend=\"box3d_type\">box3d "
+"</link>组成"
 
 #. Tag: sect1
 #: postgis_special.xml:49
 #, no-c-format
 msgid "&list_box_functions;"
-msgstr ""
+msgstr "&list_box_functions;"
 
 #. Tag: title
 #: postgis_special.xml:54
 #, no-c-format
 msgid "PostGIS Functions that support 3D"
-msgstr ""
+msgstr "支持 3D 的 PostGIS 函数"
 
 #. Tag: para
 #: postgis_special.xml:55
@@ -192,19 +208,19 @@ msgstr ""
 msgid ""
 "The functions given below are PostGIS functions that do not throw away the Z-"
 "Index."
-msgstr ""
+msgstr "下面给出的函数是不会丢弃 Z-Index 的 PostGIS 函数。"
 
 #. Tag: sect1
 #: postgis_special.xml:55
 #, no-c-format
 msgid "&list_3d_functions;"
-msgstr ""
+msgstr "&list_3d_functions;"
 
 #. Tag: title
 #: postgis_special.xml:60
 #, no-c-format
 msgid "PostGIS Curved Geometry Support Functions"
-msgstr ""
+msgstr "PostGIS 曲线几何支持函数"
 
 #. Tag: para
 #: postgis_special.xml:61
@@ -212,19 +228,19 @@ msgstr ""
 msgid ""
 "The functions given below are PostGIS functions that can use CIRCULARSTRING, "
 "CURVEPOLYGON, and other curved geometry types"
-msgstr ""
+msgstr "下面给出的函数是 PostGIS 函数，可以使用 CIRCULARSTRING、CURVEPOLYGON 和其他曲线几何类型"
 
 #. Tag: sect1
 #: postgis_special.xml:61
 #, no-c-format
 msgid "&list_curved_geometry_functions;"
-msgstr ""
+msgstr "&list_curved_geometry_functions;"
 
 #. Tag: title
 #: postgis_special.xml:66
 #, no-c-format
 msgid "PostGIS Polyhedral Surface Support Functions"
-msgstr ""
+msgstr "PostGIS 多面体曲面支持函数"
 
 #. Tag: para
 #: postgis_special.xml:67
@@ -232,19 +248,19 @@ msgstr ""
 msgid ""
 "The functions given below are PostGIS functions that can use "
 "POLYHEDRALSURFACE, POLYHEDRALSURFACEM geometries"
-msgstr ""
+msgstr "下面给出的函数是可以使用 POLYHEDRALSURFACE、POLYHEDRALSURFACEM 几何图形的 PostGIS 函数"
 
 #. Tag: sect1
 #: postgis_special.xml:67
 #, no-c-format
 msgid "&list_polyhedral_geometry_functions;"
-msgstr ""
+msgstr "&list_polyhedral_geometry_functions;"
 
 #. Tag: title
 #: postgis_special.xml:72
 #, no-c-format
 msgid "PostGIS Function Support Matrix"
-msgstr ""
+msgstr "PostGIS函数支持矩阵"
 
 #. Tag: para
 #: postgis_special.xml:73
@@ -253,7 +269,7 @@ msgid ""
 "Below is an alphabetical listing of spatial specific functions in PostGIS "
 "and the kinds of spatial types they work with or OGC/SQL compliance they try "
 "to conform to."
-msgstr ""
+msgstr "下面按字母顺序列出了 PostGIS 中的空间特殊函数以及它们使用的空间类型或它们试图遵守的 OGC/SQL 合规性。"
 
 #. Tag: simpara
 #: postgis_special.xml:78
@@ -263,6 +279,8 @@ msgid ""
 "matrix_checkmark.png\"/></imageobject></inlinemediaobject> means the "
 "function works with the type or subtype natively."
 msgstr ""
+"A <inlinemediaobject><imageobject><imagedata "
+"fileref=\"images/matrix_checkmark.png\"/></imageobject></inlinemediaobject>表示该函数本身适用于类型或子类型。"
 
 #. Tag: simpara
 #: postgis_special.xml:81
@@ -274,6 +292,10 @@ msgid ""
 "\"best srid\" spatial ref and then cast back. Results may not be as expected "
 "for large areas or areas at poles and may accumulate floating point junk."
 msgstr ""
+"A <inlinemediaobject><imageobject><imagedata "
+"fileref=\"images/matrix_transform.png\"/></imageobject></inlinemediaobject> "
+"意味着它可以工作，但会使用内置的转换操作，通过将其强制转换为几何类型、转换到“最佳 "
+"SRID（空间参考ID）”空间参考，然后再次强制转换回来。对于大面积地区或极地地区，结果可能不如预期，并且可能会累积浮点数的误差。这是在地理数据处理中可能遇到的一些注意事项。"
 
 #. Tag: simpara
 #: postgis_special.xml:85
@@ -284,6 +306,9 @@ msgid ""
 "works with the type because of a auto-cast to another such as to box3d "
 "rather than direct type support."
 msgstr ""
+"A <inlinemediaobject><imageobject><imagedata "
+"fileref=\"images/matrix_autocast.png\"/></imageobject></inlinemediaobject>表示该函数适用于该类型，因为它会自动转换为另一个类型（例如"
+" box3d），而不是直接类型支持。"
 
 #. Tag: simpara
 #: postgis_special.xml:88
@@ -293,6 +318,9 @@ msgid ""
 "matrix_sfcgal_required.png\"/></imageobject></inlinemediaobject> means the "
 "function only available if PostGIS compiled with SFCGAL support."
 msgstr ""
+"A <inlinemediaobject><imageobject><imagedata "
+"fileref=\"images/matrix_sfcgal_required.png\"/></imageobject></inlinemediaobject>表示该功能仅在使用"
+" SFCGAL 支持编译 PostGIS 时可用。"
 
 #. Tag: simpara
 #: postgis_special.xml:91
@@ -308,94 +336,94 @@ msgstr ""
 #: postgis_special.xml:94
 #, no-c-format
 msgid "geom - Basic 2D geometry support (x,y)."
-msgstr ""
+msgstr "geom - 基本 2D 几何支持 (x,y)。"
 
 #. Tag: simpara
 #: postgis_special.xml:97
 #, no-c-format
 msgid "geog - Basic 2D geography support (x,y)."
-msgstr ""
+msgstr "geog - 基本 2D 地理支持 (x,y)。"
 
 #. Tag: simpara
 #: postgis_special.xml:100
 #, no-c-format
 msgid "2.5D - basic 2D geometries in 3 D/4D space (has Z or M coord)."
-msgstr ""
+msgstr "2.5D - 3 D/4D 空间中的基本 2D 几何图形（具有 Z 或 M 坐标）。"
 
 #. Tag: simpara
 #: postgis_special.xml:103
 #, no-c-format
 msgid "PS - Polyhedral surfaces"
-msgstr ""
+msgstr "PS - 多面体曲面"
 
 #. Tag: simpara
 #: postgis_special.xml:106
 #, no-c-format
 msgid "T - Triangles and Triangulated Irregular Network surfaces (TIN)"
-msgstr ""
+msgstr "T - 三角形和不规则三角网曲面 (TIN)"
 
 #. Tag: entry
 #: postgis_special.xml:123
 #, no-c-format
 msgid "Function"
-msgstr ""
+msgstr "函数"
 
 #. Tag: entry
 #: postgis_special.xml:124
 #, no-c-format
 msgid "geom"
-msgstr ""
+msgstr "geom"
 
 #. Tag: entry
 #: postgis_special.xml:125
 #, no-c-format
 msgid "geog"
-msgstr ""
+msgstr "geog"
 
 #. Tag: entry
 #: postgis_special.xml:126
 #, no-c-format
 msgid "2.5D"
-msgstr ""
+msgstr "2.5D"
 
 #. Tag: entry
 #: postgis_special.xml:127
 #, no-c-format
 msgid "Curves"
-msgstr ""
+msgstr "Curves"
 
 #. Tag: entry
 #: postgis_special.xml:128
 #, no-c-format
 msgid "SQL MM"
-msgstr ""
+msgstr "SQL MM"
 
 #. Tag: entry
 #: postgis_special.xml:129
 #, no-c-format
 msgid "<entry>PS</entry>"
-msgstr ""
+msgstr "<entry>PS</entry>"
 
 #. Tag: entry
 #: postgis_special.xml:130
 #, no-c-format
 msgid "<entry>T</entry>"
-msgstr ""
+msgstr "<entry>T</entry>"
 
 #. Tag: tgroup
 #: postgis_special.xml:131
 #, no-c-format
 msgid "&table_body_function_support_matrix;"
-msgstr ""
+msgstr "&table_body_function_support_matrix;"
 
 #. Tag: title
 #: postgis_special.xml:141
 #, no-c-format
 msgid "New, Enhanced or changed PostGIS Functions"
-msgstr ""
+msgstr "新的、增强的或更改的 PostGIS 函数"
 
 #. Tag: sect1
 #: postgis_special.xml:141
 #, no-c-format
 msgid "&list_new_functions;"
-msgstr ""
+msgstr "&list_new_functions;"

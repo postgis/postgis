@@ -33,9 +33,11 @@ msgid ""
 "PostGIS binary releases, but are usually PL/pgSQL based or standard shell "
 "scripts that can be run as is."
 msgstr ""
+"本章记录了 PostGIS 源 tarball 和源存储库的 extras 文件夹中的功能。 这些并不总是与 PostGIS "
+"二进制版本一起打包，但通常是基于 PL/pgSQL 或可以按原样运行的标准 shell 脚本。"
 
 #. Tag: chapter
 #: extras.xml:6
 #, no-c-format
 msgid "&extras_address_standardizer; &extras_tigergeocoder;"
-msgstr ""
+msgstr "&extras_address_standardizer; &extras_tigergeocoder;"

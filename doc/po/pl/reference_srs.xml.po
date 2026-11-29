@@ -55,7 +55,7 @@ msgstr ""
 #: reference_srs.xml:434 reference_srs.xml:475 reference_srs.xml:519
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_srs.xml:35
@@ -109,7 +109,7 @@ msgstr ""
 #: reference_srs.xml:444 reference_srs.xml:485 reference_srs.xml:532
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: para
 #: reference_srs.xml:58 reference_srs.xml:359
@@ -129,7 +129,7 @@ msgstr ""
 #: reference_srs.xml:451 reference_srs.xml:492 reference_srs.xml:544
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_srs.xml:69
@@ -174,13 +174,13 @@ msgstr ""
 #: reference_srs.xml:106
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_srs.xml:107 reference_srs.xml:150 reference_srs.xml:243
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_srs.xml:112
@@ -330,6 +330,7 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr ""
+"Ulepszenie: 2.0.0 wprowadzono wsparcie dla powierzchni wielościanowych"
 
 #. Tag: para
 #: reference_srs.xml:241
@@ -347,7 +348,7 @@ msgstr ""
 #: reference_srs.xml:244
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_srs.xml:250

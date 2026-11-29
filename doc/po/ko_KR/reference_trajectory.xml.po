@@ -50,7 +50,7 @@ msgstr ""
 #: reference_trajectory.xml:137 reference_trajectory.xml:191
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "설명"
 
 #. Tag: para
 #: reference_trajectory.xml:32
@@ -74,28 +74,28 @@ msgstr ""
 #: reference_trajectory.xml:148 reference_trajectory.xml:202
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "2.2.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_trajectory.xml:43 reference_trajectory.xml:98
 #: reference_trajectory.xml:149 reference_trajectory.xml:203
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: title
 #: reference_trajectory.xml:48 reference_trajectory.xml:102
 #: reference_trajectory.xml:154 reference_trajectory.xml:208
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "예시"
 
 #. Tag: title
 #: reference_trajectory.xml:53 reference_trajectory.xml:107
 #: reference_trajectory.xml:159 reference_trajectory.xml:214
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "참고"
 
 #. Tag: refpurpose
 #: reference_trajectory.xml:64

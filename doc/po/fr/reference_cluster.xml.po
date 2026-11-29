@@ -83,6 +83,8 @@ msgstr ""
 #, no-c-format
 msgid "An input geometry is added to a cluster if it is either:"
 msgstr ""
+"Une géométrie d'entrée est ajoutée à un cluster si elle est l'une ou l'autre"
+" :"
 
 #. Tag: para
 #: reference_cluster.xml:48
@@ -92,6 +94,9 @@ msgid ""
 "linkend=\"ST_Distance\">distance</link> of at least <varname>minpoints</"
 "varname> input geometries (including itself); or"
 msgstr ""
+"Une géométrie \"core\", qui se trouve à <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">distance</link> d'au moins "
+"<varname>minpoints</varname> géométries d'entrée (y compris la sienne) ; ou"
 
 #. Tag: para
 #: reference_cluster.xml:53
@@ -117,6 +122,17 @@ msgid ""
 "code> clause in the window definition. Ambiguous cluster assignments may "
 "differ from other DBSCAN implementations."
 msgstr ""
+"Notez que les géométries situés en bordure peuvent se trouver à "
+"<varname>eps</varname> distance des géométries centrales dans plus d'un "
+"cluster. L'une ou l'autre assignation serait correcte, de sorte que la "
+"géométrie de bordure sera arbitrairement assignée à l'un des clusters "
+"disponibles. Dans cette situation, il est possible qu'un cluster correct "
+"soit généré avec moins de géométries <varname>minpoints</varname>. Pour "
+"garantir une affectation déterministe des géométries de bordure (de sorte "
+"que des appels répétés à ST_ClusterDBSCAN produisent des résultats "
+"identiques), utilisez une clause <code>ORDER BY</code> dans la définition de"
+" la fonction window. Les affectations de clusters ambigus peuvent différer "
+"d'autres implémentations DBSCAN."
 
 #. Tag: para
 #: reference_cluster.xml:70
@@ -125,6 +141,8 @@ msgid ""
 "Geometries that do not meet the criteria to join any cluster are assigned a "
 "cluster number of NULL."
 msgstr ""
+"Les géométries qui ne répondent pas aux critères d'appartenance à un cluster"
+" se voient attribuer un numéro de cluster NULL."
 
 #. Tag: para
 #: reference_cluster.xml:74 reference_cluster.xml:246
@@ -169,6 +187,8 @@ msgid ""
 "A example showing combining parcels with the same cluster number into "
 "geometry collections."
 msgstr ""
+"Un exemple montrant la combinaison de parcelles ayant le même numéro de "
+"cluster dans des collections géométriques."
 
 #. Tag: title
 #: reference_cluster.xml:113 reference_cluster.xml:158
@@ -187,6 +207,10 @@ msgid ""
 "linkend=\"ST_ClusterIntersectingWin\"/>, <xref linkend=\"ST_ClusterWithin\"/"
 ">, <xref linkend=\"ST_ClusterWithinWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>, <xref "
+"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:129
@@ -215,6 +239,10 @@ msgid ""
 "Each geometry in a cluster intersects at least one other geometry in the "
 "cluster, and does not intersect any geometry in other clusters."
 msgstr ""
+"Une fonction agrégée qui renvoie un tableau de GeometryCollections "
+"partitionnant les géométries d'entrée en clusters connectés et disjoints. "
+"Chaque géométrie d'un cluster intersecte au moins une autre géométrie du "
+"cluster et n'intersecte aucune géométrie d'autre cluster."
 
 #. Tag: para
 #: reference_cluster.xml:150 reference_cluster.xml:336
@@ -229,6 +257,8 @@ msgid ""
 ", <xref linkend=\"ST_ClusterWithin\"/>, <xref "
 "linkend=\"ST_ClusterWithinWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterWithin\"/>, <xref "
+"linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:173
@@ -261,6 +291,10 @@ msgid ""
 "leaving the cluster. The return value is the cluster number that the "
 "geometry argument participates in, or null for null inputs."
 msgstr ""
+"Une fonction window qui construit des clusters connectés de géométries qui "
+"se croisent. Il est possible de parcourir toutes les géométries d'un cluster"
+" sans quitter le cluster. La valeur de retour est le numéro du cluster à "
+"laquelle participe l'argument géométrie, ou null pour les entrées nulles."
 
 #. Tag: para
 #: reference_cluster.xml:190 reference_cluster.xml:383
@@ -405,6 +439,8 @@ msgstr ""
 #, no-c-format
 msgid "Aggregate function that clusters geometries by separation distance."
 msgstr ""
+"Fonction agrégée qui regroupe les géométries en fonction de la distance de "
+"séparation."
 
 #. Tag: funcprototype
 #: reference_cluster.xml:316
@@ -429,6 +465,12 @@ msgid ""
 "in the same cluster. Distances are Cartesian distances in the units of the "
 "SRID."
 msgstr ""
+"Une fonction agrégée qui renvoie un tableau de GeometryCollections, où "
+"chaque collection est un cluster contenant certaines géométries d'entrée. Le"
+" regroupement partitionne les géométries d'entrée en ensembles dans lesquels"
+" chaque géométrie se trouve dans la <parameter>distance</parameter> "
+"spécifiée d'au moins une autre géométrie dans le même cluster. Les distances"
+" sont des distances cartésiennes dans les unités de l'ISDR."
 
 #. Tag: para
 #: reference_cluster.xml:334
@@ -446,6 +488,9 @@ msgid ""
 "linkend=\"ST_ClusterIntersecting\"/>, <xref "
 "linkend=\"ST_ClusterIntersectingWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:360
@@ -481,6 +526,11 @@ msgid ""
 "geometry in the same cluster. Distances are Cartesian distances in the units "
 "of the SRID."
 msgstr ""
+"Une fonction window qui renvoie un numéro de cluster pour chaque géométrie "
+"d'entrée. Le regroupement partitionne les géométries en ensembles dans "
+"lesquels chaque géométrie se trouve dans la <varname>distance</varname> "
+"spécifiée d'au moins une autre géométrie dans le même groupe. Les distances "
+"sont des distances cartésiennes dans les unités du SRID."
 
 #. Tag: para
 #: reference_cluster.xml:382
@@ -498,3 +548,6 @@ msgid ""
 "linkend=\"ST_ClusterIntersecting\"/>, <xref "
 "linkend=\"ST_ClusterIntersectingWin\"/>,"
 msgstr ""
+", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>,"

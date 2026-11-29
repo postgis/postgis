@@ -81,7 +81,7 @@ msgstr ""
 #: reference_srs.xml:438 reference_srs.xml:479 reference_srs.xml:526
 #, no-c-format
 msgid "Availability: 3.4.0"
-msgstr ""
+msgstr "Disponibilità: 3.4.0"
 
 #. Tag: para
 #: reference_srs.xml:44

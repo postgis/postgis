@@ -1795,6 +1795,8 @@ msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
 msgstr ""
+"pg_total_relation_size - schließt die Tabelle, die TOAST-Tabellen und di "
+"Indizes mit ein."
 
 #. Tag: para
 #: reference_accessor.xml:1420
@@ -2061,7 +2063,7 @@ msgstr "Verfügbarkeit: 2.0.0"
 #: reference_accessor.xml:1681 reference_accessor.xml:1772
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.5"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:1700

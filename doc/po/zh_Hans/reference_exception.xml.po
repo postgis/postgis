@@ -21,7 +21,7 @@ msgstr ""
 #: reference_exception.xml:3
 #, no-c-format
 msgid "Exceptional Functions"
-msgstr ""
+msgstr "特殊函数"
 
 #. Tag: para
 #: reference_exception.xml:4
@@ -30,13 +30,13 @@ msgid ""
 "These functions are rarely used functions that should only be used if your "
 "data is corrupted in someway. They are used for troubleshooting corruption "
 "and also fixing things that should under normal circumstances, never happen."
-msgstr ""
+msgstr "这些函数是极少使用的函数，只有在您的数据以某种方式受损时才应该使用。它们用于排除数据损坏问题，以及修复在正常情况下不应该发生的情况。"
 
 #. Tag: refpurpose
 #: reference_exception.xml:11
 #, no-c-format
 msgid "Add bounding box to the geometry."
-msgstr ""
+msgstr "向几何体添加边界框。"
 
 #. Tag: funcprototype
 #: reference_exception.xml:16
@@ -59,7 +59,7 @@ msgstr "描述"
 msgid ""
 "Add bounding box to the geometry. This would make bounding box based queries "
 "faster, but will increase the size of the geometry."
-msgstr ""
+msgstr "向几何体添加边界框。 这将使基于边界框的查询更快，但会增加几何形状的大小。"
 
 #. Tag: para
 #: reference_exception.xml:31
@@ -96,13 +96,13 @@ msgstr "相关信息"
 #: reference_exception.xml:49
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>"
 
 #. Tag: refpurpose
 #: reference_exception.xml:57
 #, no-c-format
 msgid "Drop the bounding box cache from the geometry."
-msgstr ""
+msgstr "从几何体中删除边界框缓存。"
 
 #. Tag: funcprototype
 #: reference_exception.xml:62
@@ -122,6 +122,8 @@ msgid ""
 "when your ST_Intersects and other relation queries leave out geometries that "
 "rightfully should return true."
 msgstr ""
+"从几何体中删除边界框缓存。 这会减少几何尺寸，但会使基于边界框的查询变慢。 它还用于删除损坏的边界框。 缓存边界框损坏的一个迹象是 "
+"ST_Intersects 和其他关系查询遗漏了理应返回 true 的几何图形。"
 
 #. Tag: para
 #: reference_exception.xml:77
@@ -141,13 +143,13 @@ msgstr ""
 #: reference_exception.xml:97
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
 
 #. Tag: refpurpose
 #: reference_exception.xml:106
 #, no-c-format
 msgid "Returns TRUE if the bbox of this geometry is cached, FALSE otherwise."
-msgstr ""
+msgstr "如果该几何体的 bbox 已缓存，则返回 TRUE，否则返回 FALSE。"
 
 #. Tag: funcprototype
 #: reference_exception.xml:111
@@ -165,9 +167,11 @@ msgid ""
 "<xref linkend=\"PostGIS_AddBBox\"/> and <xref linkend=\"PostGIS_DropBBox\"/> "
 "to control caching."
 msgstr ""
+"如果该几何体的 bbox 已缓存，则返回 TRUE，否则返回 FALSE。 使用<xref "
+"linkend=\"PostGIS_AddBBox\"/>和<xref linkend=\"PostGIS_DropBBox\"/>来控制缓存。"
 
 #. Tag: para
 #: reference_exception.xml:138
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_DropBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_DropBBox\"/>"

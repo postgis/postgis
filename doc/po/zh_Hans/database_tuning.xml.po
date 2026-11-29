@@ -18,7 +18,7 @@ msgstr ""
 #: database_tuning.xml:4
 #, no-c-format
 msgid "Performance Tuning"
-msgstr ""
+msgstr "性能调优"
 
 #. Tag: para
 #: database_tuning.xml:6
@@ -29,6 +29,8 @@ msgid ""
 "are usually large, so memory-related optimizations generally have more of an "
 "impact on PostGIS than other types of PostgreSQL queries."
 msgstr ""
+"PostGIS 性能的调优与任何 PostgreSQL 工作负载的调优非常相似。 "
+"唯一需要额外考虑的是，几何图形和栅格通常很大，因此与内存相关的优化通常对 PostGIS 的影响比其他类型的 PostgreSQL 查询更大。"
 
 #. Tag: para
 #: database_tuning.xml:10
@@ -47,6 +49,8 @@ msgid ""
 "touching <code>postgresql.conf</code> or <code>postgresql.auto.conf</code> "
 "by using the <code>ALTER SYSTEM</code> command."
 msgstr ""
+"对于 PostgreSQL 9.4+，可以使用<code> ALTER SYSTEM</code> 命令在服务器级别设置配置，而无需触及 "
+"<code>postgresql.conf</code> 或 <code>postgresql.auto.conf</code>。"
 
 #. Tag: para
 #: database_tuning.xml:16
@@ -54,31 +58,31 @@ msgstr ""
 msgid ""
 "In addition to the Postgres settings, PostGIS has some custom settings which "
 "are listed in <xref linkend=\"PostGIS_GUC\"/>."
-msgstr ""
+msgstr "除了 Postgres 设置之外，PostGIS 还有一些自定义设置，请参见<xref linkend=\"PostGIS_GUC\"/>。"
 
 #. Tag: title
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "启动"
 
 #. Tag: para
 #: database_tuning.xml:21
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
-msgstr ""
+msgstr "这些设置在<code> postgresql.conf </code>中配置："
 
 #. Tag: ulink
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "默认：分区"
 
 #. Tag: para
 #: database_tuning.xml:36
@@ -89,18 +93,20 @@ msgid ""
 "force the planner to only analyze tables for constraint consideration if "
 "they are in an inherited hierarchy and not pay the planner penalty otherwise."
 msgstr ""
+"这通常用于表分区。默认设置为 \"partition\"，适用于 PostgreSQL 8.4 "
+"及更高版本，因为它将强制查询规划器仅在表处于继承层次结构中时分析约束考虑，否则将不会对规划器产生影响。"
 
 #. Tag: ulink
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "共享缓冲区"
 
 #. Tag: para
 #: database_tuning.xml:50
 #, no-c-format
 msgid "Default: ~128MB in PostgreSQL 9.6"
-msgstr ""
+msgstr "默认值：PostgreSQL 9.6 中约为 128MB"
 
 #. Tag: para
 #: database_tuning.xml:55
@@ -108,7 +114,7 @@ msgstr ""
 msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
-msgstr ""
+msgstr "将其设置为可用RAM的约 25% 到 40%。在 Windows 上，您可能无法设置得那么高。"
 
 #. Tag: para
 #: database_tuning.xml:62
@@ -125,7 +131,7 @@ msgstr ""
 #: database_tuning.xml:70
 #, no-c-format
 msgid "Default: 8"
-msgstr ""
+msgstr "默认值：8"
 
 #. Tag: para
 #: database_tuning.xml:75
@@ -133,13 +139,13 @@ msgstr ""
 msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
-msgstr ""
+msgstr "设置系统可以支持的最大后台进程数。 该参数只能在服务器启动时设置。"
 
 #. Tag: title
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "运行"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -154,25 +160,25 @@ msgstr ""
 #: database_tuning.xml:94
 #, no-c-format
 msgid "Default: 1-4MB"
-msgstr ""
+msgstr "默认：1-4MB"
 
 #. Tag: para
 #: database_tuning.xml:99
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
-msgstr ""
+msgstr "针对大型数据库、复杂查询、大量 RAM 进行调整"
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
-msgstr ""
+msgstr "针对许多并发用户或 RAM 较低的情况进行下调。"
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "如果您有大量 RAM 而开发人员很少："
 
 #. Tag: para
 #: database_tuning.xml:116
@@ -187,13 +193,13 @@ msgstr ""
 #: database_tuning.xml:123
 #, no-c-format
 msgid "Default: 16-64MB"
-msgstr ""
+msgstr "默认值：16-64MB"
 
 #. Tag: para
 #: database_tuning.xml:128
 #, no-c-format
 msgid "Generally too low - ties up I/O, locks objects while swapping memory"
-msgstr ""
+msgstr "通常太低 - 占用 I/O，在交换内存时锁定对象"
 
 #. Tag: para
 #: database_tuning.xml:133
@@ -201,13 +207,13 @@ msgstr ""
 msgid ""
 "Recommend 32MB to 1GB on production servers w/lots of RAM, but depends on "
 "the # of concurrent users. If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "建议在具有/大量 RAM 的生产服务器上使用 32 MB 到 1GB，但取决于并发用户数。 如果您有大量 RAM 而开发人员很少："
 
 #. Tag: ulink
 #: database_tuning.xml:142
 #, no-c-format
 msgid "max_parallel_workers_per_gather"
-msgstr ""
+msgstr "max_parallel_workers_per_gather"
 
 #. Tag: para
 #: database_tuning.xml:144
@@ -222,12 +228,16 @@ msgid ""
 "make sure to bump up <code>max_worker_processes</code> to at least as high "
 "as this number."
 msgstr ""
+"此设置仅适用于 PostgreSQL 9.6+，并且只会影响 PostGIS 2.3 +，因为只有 PostGIS 2.3+ 支持并行查询。 "
+"如果设置为高于 0，则某些查询（例如涉及 <code>ST_Intersects "
+"</code>等关系函数的查询）可以使用多个进程，并且运行速度可以提高两倍以上。 如果您有大量空闲处理器，则应将其值更改为您拥有的处理器数量。 "
+"还要确保将 <code>max_worker_processes </code>提高到至少与此数字一样高。"
 
 #. Tag: para
 #: database_tuning.xml:153
 #, no-c-format
 msgid "Default: 0"
-msgstr ""
+msgstr "默认:0"
 
 #. Tag: para
 #: database_tuning.xml:158
@@ -241,3 +251,7 @@ msgid ""
 "may be inefficient. Setting this value to 0, which is the default, disables "
 "parallel query execution."
 msgstr ""
+"设置由单个<varname> Gather </varname>节点启动的最大工作进程数。并行工作进程来自<varname> "
+"max_worker_processes "
+"</varname>建立的进程池。请注意，在运行时，请求的工作进程数量可能实际上无法使用。如果出现这种情况，计划将以比预期更少的工作进程运行，这可能效率低下。将此值设置为默认值"
+" 0 将禁用并行查询执行。"

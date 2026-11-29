@@ -2492,7 +2492,7 @@ msgstr ""
 #: reference_processing.xml:2406 reference_processing.xml:2411
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "예시"
 
 #. Tag: para
 #: reference_processing.xml:2407

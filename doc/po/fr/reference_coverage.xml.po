@@ -77,6 +77,10 @@ msgid ""
 "a valid polygonal coverage. It returns linear indicators showing the "
 "location of invalid edges (if any) in each polygon."
 msgstr ""
+"Une fonction window qui vérifie si les polygones de la partition window "
+"forment une couverture polygonale valide. Elle renvoie des indicateurs "
+"linéaires indiquant l'emplacement des arêtes non valides (le cas échéant) "
+"dans chaque polygone."
 
 #. Tag: para
 #: reference_coverage.xml:38
@@ -84,6 +88,8 @@ msgstr ""
 msgid ""
 "A set of valid polygons is a valid coverage if the following conditions hold:"
 msgstr ""
+"Un ensemble de polygones valides est une couverture valide si les conditions"
+" suivantes sont remplies :"
 
 #. Tag: para
 #: reference_coverage.xml:42
@@ -115,6 +121,12 @@ msgid ""
 "polygons return the value NULL. Non-polygonal or empty geometries also "
 "produce NULL values."
 msgstr ""
+"En tant que fonction window, une valeur est renvoyée pour chaque polygone "
+"d'entrée. Pour les polygones qui ne respectent pas une ou plusieurs des "
+"conditions de validité, la valeur renvoyée est un MULTILINESTRING contenant "
+"les arêtes problématiques. Les polygones valides du point de vue de la "
+"couverture renvoient la valeur NULL. Les géométries non polygonales ou vides"
+" produisent également des valeurs NULL."
 
 #. Tag: para
 #: reference_coverage.xml:55
@@ -140,18 +152,21 @@ msgid ""
 "The polygons being checked for coverage validity must also be valid "
 "geometries. This can be checked with <xref linkend=\"ST_IsValid\"/>."
 msgstr ""
+"Les polygones dont la validité de la couverture est vérifiée doivent "
+"également être des géométries valides. Ceci peut être vérifié avec <xref "
+"linkend=\"ST_IsValid\"/>."
 
 #. Tag: para
 #: reference_coverage.xml:66 reference_coverage.xml:139
 #, no-c-format
 msgid "Availability: 3.4.0"
-msgstr ""
+msgstr "Disponibilité : 3.4.0"
 
 #. Tag: para
 #: reference_coverage.xml:67 reference_coverage.xml:140
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.12.0"
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.12.0"
 
 #. Tag: title
 #: reference_coverage.xml:71 reference_coverage.xml:144
@@ -245,6 +260,11 @@ msgid ""
 "appeared to be shared). Use <xref linkend=\"ST_CoverageInvalidEdges\"/> to "
 "determine if a coverage is valid."
 msgstr ""
+"Si l'entrée n'est pas une couverture valide, il peut y avoir des artefacts "
+"inattendus dans la sortie (tels que des intersections de frontières, ou des "
+"frontières séparées qui semblaient être partagées). Utilisez <xref "
+"linkend=\"ST_CoverageInvalidEdges\"/> pour déterminer si une couverture est "
+"valide."
 
 #. Tag: para
 #: reference_coverage.xml:155 reference_coverage.xml:231
@@ -302,6 +322,10 @@ msgid ""
 "the output (such as unmerged or overlapping polygons). Use <xref "
 "linkend=\"ST_CoverageInvalidEdges\"/> to determine if a coverage is valid."
 msgstr ""
+"Si l'entrée n'est pas une couverture valide, il peut y avoir des artefacts "
+"inattendus dans la sortie (tels que des polygones non fusionnés ou se "
+"chevauchant). Utilisez <xref linkend=\"ST_CoverageInvalidEdges\"/> pour "
+"déterminer si une couverture est valide."
 
 #. Tag: para
 #: reference_coverage.xml:216

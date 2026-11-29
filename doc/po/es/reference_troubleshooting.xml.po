@@ -34,7 +34,7 @@ msgstr ""
 #: reference_troubleshooting.xml:16
 #, no-c-format
 msgid "Add bounding box to the geometry."
-msgstr ""
+msgstr "Agregue el cuadro delimitador a la geometría."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:21
@@ -49,7 +49,7 @@ msgstr ""
 #: reference_troubleshooting.xml:124
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_troubleshooting.xml:31
@@ -58,6 +58,9 @@ msgid ""
 "Add bounding box to the geometry. This would make bounding box based queries "
 "faster, but will increase the size of the geometry."
 msgstr ""
+"Agregue el cuadro delimitador a la geometría. Esto haría que las consultas "
+"basadas en cuadros delimitadores se agilizaran, pero aumentarían el tamaño "
+"de la geometría."
 
 #. Tag: para
 #: reference_troubleshooting.xml:36
@@ -74,33 +77,33 @@ msgstr ""
 #: reference_troubleshooting.xml:129
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_troubleshooting.xml:45 reference_troubleshooting.xml:93
 #: reference_troubleshooting.xml:134
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: title
 #: reference_troubleshooting.xml:52 reference_troubleshooting.xml:100
 #: reference_troubleshooting.xml:141
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: para
 #: reference_troubleshooting.xml:54
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:62
 #, no-c-format
 msgid "Drop the bounding box cache from the geometry."
-msgstr ""
+msgstr "Elimina el caché de cuadro delimitador de la geometría."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:67
@@ -120,6 +123,12 @@ msgid ""
 "when your ST_Intersects and other relation queries leave out geometries that "
 "rightfully should return true."
 msgstr ""
+"Elimina el caché de cuadro delimitador de la geometría. Esto reduce el "
+"tamaño de la geometría, pero hace más lentas las consultas basadas en el "
+"cuadro delimitador. También se utiliza para eliminar un cuadro delimitador "
+"corrupto. Un signo tale-tell de un cuadro delimitador dañado en caché es "
+"cuando su ST_Intersects y otras consultas de relación dejan fuera las "
+"geometrías que legítimamente deben devolver true."
 
 #. Tag: para
 #: reference_troubleshooting.xml:82
@@ -139,13 +148,15 @@ msgstr ""
 #: reference_troubleshooting.xml:102
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:111
 #, no-c-format
 msgid "Returns TRUE if the bbox of this geometry is cached, FALSE otherwise."
 msgstr ""
+"Devuelve TRUE si el bbox de la geometría está almacenado en caché, FALSE de "
+"lo contrario."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:116
@@ -163,9 +174,12 @@ msgid ""
 "<xref linkend=\"PostGIS_AddBBox\"/> and <xref linkend=\"PostGIS_DropBBox\"/> "
 "to control caching."
 msgstr ""
+"Devuelve TRUE si el bbox de la geometría está almacenado en caché, FALSE de "
+"lo contrario. Utilice <xref linkend=\"PostGIS_AddBBox\"/> y <xref "
+"linkend=\"PostGIS_DropBBox\"/> para controlar el almacenamiento en caché."
 
 #. Tag: para
 #: reference_troubleshooting.xml:143
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_DropBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_DropBBox\"/>"

@@ -1420,6 +1420,8 @@ msgid ""
 "could avoid to mention it explicitly for common usages. But you need it if "
 "you want to use XLink feature inside GML."
 msgstr ""
+"ST_GeomFromGML 函数对于显式 GML 命名空间并不迂腐。 您可以避免在常见用法中明确提及它。 但如果您想在 GML 中使用 XLink "
+"功能，则需要它。"
 
 #. Tag: para
 #: reference_input.xml:1300
@@ -1449,7 +1451,7 @@ msgstr ""
 #: reference_input.xml:1323
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsGML\"/>, <xref linkend=\"ST_GMLToSQL\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_AsGML\"/>, <xref linkend=\"ST_GMLToSQL\"/>"
 
 #. Tag: refpurpose
 #: reference_input.xml:1330
@@ -1457,13 +1459,13 @@ msgstr ""
 msgid ""
 "Takes as input a geojson representation of a geometry and outputs a PostGIS "
 "geometry object"
-msgstr ""
+msgstr "将几何图形的 geojson 表示形式作为输入并输出 PostGIS 几何对象"
 
 #. Tag: para
 #: reference_input.xml:1355
 #, no-c-format
 msgid "Constructs a PostGIS geometry object from the GeoJSON representation."
-msgstr ""
+msgstr "从 GeoJSON 制图表达生成 PostGIS 几何对象。"
 
 #. Tag: para
 #: reference_input.xml:1356
@@ -1471,7 +1473,7 @@ msgstr ""
 msgid ""
 "ST_GeomFromGeoJSON works only for JSON Geometry fragments. It throws an "
 "error if you try to use it on a whole JSON document."
-msgstr ""
+msgstr "ST_GeomFromGeoJSON仅适用于 JSON 的几何部分。 如果尝试使用整个 JSON 文档，则会抛出错误。"
 
 #. Tag: para
 #: reference_input.xml:1358
@@ -1479,19 +1481,19 @@ msgstr ""
 msgid ""
 "Enhanced: 3.0.0 parsed geometry defaults to SRID=4326 if not specified "
 "otherwise."
-msgstr ""
+msgstr "增强：3.0.0如果未指定其他 SRID解析几何，则默认 SRID 为 4326。"
 
 #. Tag: para
 #: reference_input.xml:1359
 #, no-c-format
 msgid "Enhanced: 2.5.0 can now accept json and jsonb as inputs."
-msgstr ""
+msgstr "增强：2.5.0 现在可以接受 json 和 jsonb 作为输入。"
 
 #. Tag: para
 #: reference_input.xml:1360
 #, no-c-format
 msgid "Availability: 2.0.0 requires - JSON-C &gt;= 0.9"
-msgstr ""
+msgstr "可用性：2.0.0需要 JSON-C 0.9 或更高版本"
 
 #. Tag: para
 #: reference_input.xml:1361
@@ -1502,6 +1504,9 @@ msgid ""
 "path/to/json-c. See <xref linkend=\"installation_configuration\"/> for "
 "details."
 msgstr ""
+"如果您没有启用 JSON-C，支持您将收到错误通知而不是看到输出。 要启用 JSON-C，请运行 configure --with-"
+"jsondir=/path/to/json-c。 有关详细信息，请参阅<xref "
+"linkend=\"installation_configuration\"/>。"
 
 #. Tag: para
 #: reference_input.xml:1375
@@ -1510,6 +1515,8 @@ msgid ""
 ", <xref linkend=\"ST_AsGeoJSON\"/>, <xref "
 "linkend=\"installation_configuration\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsGeoJSON\"/>, <xref "
+"linkend=\"installation_configuration\"/>"
 
 #. Tag: refpurpose
 #: reference_input.xml:1382
@@ -1517,7 +1524,7 @@ msgstr ""
 msgid ""
 "Takes as input KML representation of geometry and outputs a PostGIS geometry "
 "object"
-msgstr ""
+msgstr "将几何图形的 KML 表示形式作为输入并输出 PostGIS 几何对象"
 
 #. Tag: funcprototype
 #: reference_input.xml:1387
@@ -1540,7 +1547,7 @@ msgstr ""
 msgid ""
 "ST_GeomFromKML works only for KML Geometry fragments. It throws an error if "
 "you try to use it on a whole KML document."
-msgstr ""
+msgstr "ST_GeomFromKML 仅适用于 KML 几何片段。 如果您尝试在整个 KML 文档上使用它，它会引发错误。"
 
 #. Tag: para
 #: reference_input.xml:1398
@@ -1556,7 +1563,7 @@ msgstr ""
 #: reference_input.xml:1408
 #, no-c-format
 msgid "Availability: 1.5, requires libxml2 2.6+"
-msgstr ""
+msgstr "可用性：1.5，需要 libxml2 2.6+"
 
 #. Tag: para
 #: reference_input.xml:1411
@@ -1568,7 +1575,7 @@ msgstr ""
 #: reference_input.xml:1423
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsKML\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_AsKML\"/>"
 
 #. Tag: refpurpose
 #: reference_input.xml:1430
@@ -1615,13 +1622,13 @@ msgstr ""
 #: reference_input.xml:1491
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromGML\"/>, <xref linkend=\"ST_AsGML\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromGML\"/>, <xref linkend=\"ST_AsGML\"/>"
 
 #. Tag: refpurpose
 #: reference_input.xml:1500
 #, no-c-format
 msgid "Creates a LineString from an Encoded Polyline."
-msgstr ""
+msgstr "从编码折线创建 LineString。"
 
 #. Tag: funcprototype
 #: reference_input.xml:1505
@@ -1637,7 +1644,7 @@ msgstr ""
 #: reference_input.xml:1516
 #, no-c-format
 msgid "Creates a LineString from an Encoded Polyline string."
-msgstr ""
+msgstr "从编码多段线字符串创建 LineString。"
 
 #. Tag: para
 #: reference_input.xml:1517
@@ -1647,6 +1654,7 @@ msgid ""
 "be preserved in Encoded Polyline. Value should be the same on encoding and "
 "decoding, or coordinates will be incorrect."
 msgstr ""
+"可选<varname>precision</varname>指定编码折线中将保留多少个小数位。 编码和解码时的值应该相同，否则坐标将不正确。"
 
 #. Tag: para
 #: reference_input.xml:1519
@@ -1655,18 +1663,20 @@ msgid ""
 "See http://developers.google.com/maps/documentation/utilities/"
 "polylinealgorithm"
 msgstr ""
+"参照 "
+"http://developers.google.com/maps/documentation/utilities/polylinealgorithm"
 
 #. Tag: para
 #: reference_input.xml:1520
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: refpurpose
 #: reference_input.xml:1541
 #, no-c-format
 msgid "Return a point from a GeoHash string."
-msgstr ""
+msgstr "从 GeoHash 字符串返回一个点。"
 
 #. Tag: funcprototype
 #: reference_input.xml:1546
@@ -1684,7 +1694,7 @@ msgstr ""
 msgid ""
 "Return a point from a GeoHash string. The point represents the center point "
 "of the GeoHash."
-msgstr ""
+msgstr "从 GeoHash 字符串返回一个点。 该点代表 GeoHash 的中心点。"
 
 #. Tag: para
 #: reference_input.xml:1559
@@ -1693,6 +1703,8 @@ msgid ""
 "If no <varname>precision</varname> is specified ST_PointFromGeoHash returns "
 "a point based on full precision of the input GeoHash string."
 msgstr ""
+"如果未指定<varname>precision</varname>，ST_PointFromGeoHash 返回基于输入 GeoHash "
+"字符串的完整精度的点。"
 
 #. Tag: para
 #: reference_input.xml:1561
@@ -1701,6 +1713,7 @@ msgid ""
 "If <varname>precision</varname> is specified ST_PointFromGeoHash will use "
 "that many characters from the GeoHash to create the point."
 msgstr ""
+"如果指定<varname>precision</varname>，ST_PointFromGeoHash 将使用 GeoHash 中的多个字符来创建点。"
 
 #. Tag: para
 #: reference_input.xml:1573
@@ -1709,12 +1722,14 @@ msgid ""
 ", <xref linkend=\"ST_Box2dFromGeoHash\"/>, <xref "
 "linkend=\"ST_GeomFromGeoHash\"/>"
 msgstr ""
+", <xref linkend=\"ST_Box2dFromGeoHash\"/>, <xref "
+"linkend=\"ST_GeomFromGeoHash\"/>"
 
 #. Tag: refpurpose
 #: reference_input.xml:1581
 #, no-c-format
 msgid "Creates a table based on the structure of FlatGeobuf data."
-msgstr ""
+msgstr "根据 FlatGeobuf 数据的结构创建一个表。"
 
 #. Tag: funcprototype
 #: reference_input.xml:1585
@@ -1739,31 +1754,31 @@ msgstr ""
 #: reference_input.xml:1601
 #, no-c-format
 msgid "<varname>schema</varname> Schema name."
-msgstr ""
+msgstr "<varname>schema</varname>架构名称。"
 
 #. Tag: para
 #: reference_input.xml:1602
 #, no-c-format
 msgid "<varname>table</varname> Table name."
-msgstr ""
+msgstr "<varname>table</varname>表名。"
 
 #. Tag: para
 #: reference_input.xml:1603
 #, no-c-format
 msgid "<varname>data</varname> Input FlatGeobuf data."
-msgstr ""
+msgstr "<varname>data</varname>输入FlatGeobuf数据。"
 
 #. Tag: para
 #: reference_input.xml:1605 reference_input.xml:1637
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "可用性：3.2.0"
 
 #. Tag: refpurpose
 #: reference_input.xml:1613
 #, no-c-format
 msgid "Reads FlatGeobuf data."
-msgstr ""
+msgstr "读取FlatGeobuf数据。"
 
 #. Tag: funcprototype
 #: reference_input.xml:1617
@@ -1787,10 +1802,10 @@ msgstr ""
 #: reference_input.xml:1634
 #, no-c-format
 msgid "<varname>tabletype</varname> reference to a table type."
-msgstr ""
+msgstr "<varname>tabletype</varname>对表类型的引用。"
 
 #. Tag: para
 #: reference_input.xml:1635
 #, no-c-format
 msgid "<varname>data</varname> input FlatGeobuf data."
-msgstr ""
+msgstr "<varname>data</varname>输入 FlatGeobuf数据。"

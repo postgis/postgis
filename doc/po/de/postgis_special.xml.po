@@ -40,7 +40,7 @@ msgstr ""
 #: postgis_special.xml:7
 #, no-c-format
 msgid "&list_aggregates;"
-msgstr ""
+msgstr "&list_aggregates;"
 
 #. Tag: title
 #: postgis_special.xml:12
@@ -62,7 +62,7 @@ msgstr ""
 #: postgis_special.xml:13
 #, no-c-format
 msgid "&list_window_functions;"
-msgstr ""
+msgstr "&list_window_functions;"
 
 #. Tag: title
 #: postgis_special.xml:18
@@ -239,7 +239,7 @@ msgstr ""
 #: postgis_special.xml:67
 #, no-c-format
 msgid "&list_polyhedral_geometry_functions;"
-msgstr ""
+msgstr "&list_polyhedral_geometry_functions;"
 
 #. Tag: title
 #: postgis_special.xml:72

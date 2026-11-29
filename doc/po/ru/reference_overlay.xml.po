@@ -45,7 +45,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Описание"
 
 #. Tag: para
 #, no-c-format
@@ -69,7 +69,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: title
 #, no-c-format

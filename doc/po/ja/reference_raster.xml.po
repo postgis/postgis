@@ -1013,7 +1013,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The raster to generate the contour of"
-msgstr ""
+msgstr "等高線を生成するラスター"
 
 #. Tag: varname
 #, no-c-format
@@ -1023,7 +1023,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The band to generate the contour of"
-msgstr ""
+msgstr "等高線を生成するバンド"
 
 #. Tag: varname
 #, no-c-format
@@ -1033,7 +1033,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The elevation interval between contours generated"
-msgstr ""
+msgstr "生成する等高線の標高間隔"
 
 #. Tag: varname
 #, no-c-format
@@ -1047,6 +1047,8 @@ msgid ""
 "normally zero, but could be different. To generate 10m contours at 5, 15, "
 "25, ... the LEVEL_BASE would be 5."
 msgstr ""
+"等高線の標高間隔に適用される相対値の「基礎値」です。通常は 0ですが、そうでない場合もあります。10m 等高線であって、5, 15, 25 "
+"...で等高線を生成する場合には、LEVEL_BASE は 5になります。"
 
 #. Tag: varname
 #, no-c-format
@@ -1063,7 +1065,7 @@ msgstr ""
 msgid ""
 "If <literal>true</literal>, contour polygons will be created, rather than "
 "polygon lines."
-msgstr ""
+msgstr "<literal>true</literal> の場合には、等高線ポリゴンが作られます。ラインストリングではありません。"
 
 #. Tag: para
 #, no-c-format

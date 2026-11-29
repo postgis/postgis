@@ -22,7 +22,7 @@ msgstr ""
 #: extras_address_standardizer.xml:3
 #, no-c-format
 msgid "Address Standardizer"
-msgstr ""
+msgstr "地址标准化工具"
 
 #. Tag: para
 #: extras_address_standardizer.xml:4
@@ -41,7 +41,7 @@ msgid ""
 "The address standardizer is a single line address parser that takes an input "
 "address and normalizes it based on a set of rules stored in a table and "
 "helper lex and gaz tables."
-msgstr ""
+msgstr "地址标准化器是一个单行地址解析器，它获取输入地址并根据存储在表以及辅助 lex 和 gaz 表中的一组规则对其进行规范化。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:6
@@ -55,6 +55,11 @@ msgid ""
 "contains gaz, lex, and rules tables for US data. This extensions can be "
 "installed via: <code>CREATE EXTENSION address_standardizer_data_us;</code>"
 msgstr ""
+"该代码内置于一个名为 <code>address_standardizer</code> 的 PostgreSQL 扩展库中，可以使用<code> "
+"CREATE EXTENSION address_standardizer;</code> 安装。 除了address_standardizer "
+"扩展之外，还构建了一个名为<code>address_standardizer_data_us</code> 扩展的示例数据扩展，其中包含US "
+"数据的gaz、lex 和规则表。 该扩展可以通过以下方式安装：<code>CREATE EXTENSION "
+"address_standardizer_data_us;</code>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:7
@@ -63,6 +68,8 @@ msgid ""
 "The code for this extension can be found in the PostGIS <filename>extensions/"
 "address_standardizer</filename> and is currently self-contained."
 msgstr ""
+"此扩展的代码可以在<filename> PostGIS extensions/address_standardizer "
+"</filename>中找到，并且当前是独立的。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:8
@@ -70,13 +77,13 @@ msgstr ""
 msgid ""
 "For installation instructions refer to: <xref "
 "linkend=\"installing_pagc_address_standardizer\"/>."
-msgstr ""
+msgstr "有关安装说明，请参阅：<xref linkend=\"installing_pagc_address_standardizer\"/>。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:9
 #, no-c-format
 msgid "How the Parser Works"
-msgstr ""
+msgstr "解析器如何工作"
 
 #. Tag: para
 #: extras_address_standardizer.xml:10
@@ -88,12 +95,14 @@ msgid ""
 "currently does not look for a country code or name, but that could be "
 "introduced in the future."
 msgstr ""
+"解析器从右到左工作，首先查看邮政编码、州/省、城市的宏观元素，然后查看微观元素以确定我们是否正在处理门牌号、街道、十字路口或地标。 "
+"目前，它不查找国家/地区代码或名称，但将来可能会引入。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:17
 #, no-c-format
 msgid "Country code"
-msgstr ""
+msgstr "国家代码"
 
 #. Tag: para
 #: extras_address_standardizer.xml:18
@@ -101,13 +110,13 @@ msgstr ""
 msgid ""
 "Assumed to be US or CA based on: postcode as US or Canada state/province as "
 "US or Canada else US"
-msgstr ""
+msgstr "根据邮政编码为美国或加拿大，或者州/省为美国或加拿大，否则为美国"
 
 #. Tag: term
 #: extras_address_standardizer.xml:21
 #, no-c-format
 msgid "Postcode/zipcode"
-msgstr ""
+msgstr "邮政编码（Postcode）/邮政编码（zipcode）"
 
 #. Tag: para
 #: extras_address_standardizer.xml:22
@@ -117,12 +126,13 @@ msgid ""
 "are currently in the parseaddress-api.c and are relatively simple to make "
 "changes to if needed."
 msgstr ""
+"这些是使用 Perl 兼容的正则表达式来识别的。 这些正则表达式当前位于 parseaddress-api.c 中，并且在需要时进行更改相对简单。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:27
 #, no-c-format
 msgid "State/province"
-msgstr ""
+msgstr "州/省"
 
 #. Tag: para
 #: extras_address_standardizer.xml:28
@@ -132,6 +142,7 @@ msgid ""
 "are currently in the parseaddress-api.c but could get moved into includes in "
 "the future for easier maintenance."
 msgstr ""
+"这些是使用 Perl 兼容的正则表达式来识别的。 这些正则表达式当前位于 parseaddress-api.c 中，但将来可能会被移至包含中以便于维护。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:37
@@ -141,12 +152,14 @@ msgid ""
 "Standardizer extension. Note we describe the casting behavior of these which "
 "is very important especially when designing your own functions."
 msgstr ""
+"本节列出了由 Address Standardizer 扩展安装的 PostgreSQL 数据类型。 "
+"请注意，我们描述了这些的强制转换行为，这非常重要，尤其是在设计您自己的函数时。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:42
 #, no-c-format
 msgid "Address Standardizer Types"
-msgstr ""
+msgstr "地址标准化器类型"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:46
@@ -154,7 +167,7 @@ msgstr ""
 msgid ""
 "A composite type that consists of the elements of an address. This is the "
 "return type for <varname>standardize_address</varname> function."
-msgstr ""
+msgstr "由地址元素组成的复合类型。 这是<varname> standardize_address </varname>函数的返回类型。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:49 extras_address_standardizer.xml:153
@@ -181,14 +194,14 @@ msgstr ""
 msgid ""
 "The token numbers denote the output reference number in the <xref "
 "linkend=\"rulestab\"/>."
-msgstr ""
+msgstr "令牌编号表示<xref linkend=\"rulestab\"/>中的输出参考编号。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:52 extras_address_standardizer.xml:622
 #: extras_address_standardizer.xml:674 extras_address_standardizer.xml:736
 #, no-c-format
 msgid "&address_standardizer_required;"
-msgstr ""
+msgstr "&address_standardizer_required;"
 
 #. Tag: term
 #: extras_address_standardizer.xml:55
@@ -202,7 +215,7 @@ msgstr ""
 msgid ""
 "is text (token number <code>0</code>): Refers to building number or name. "
 "Unparsed building identifiers and types. Generally blank for most addresses."
-msgstr ""
+msgstr "是文本（标记编号 <code>0</code>）：指建筑物编号或名称。 未解析的建筑物标识符和类型。 大多数地址通常为空白。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:60
@@ -217,6 +230,8 @@ msgid ""
 "is a text (token number <code>1</code>): This is the street number on a "
 "street. Example <emphasis>75</emphasis> in <code>75 State Street</code>."
 msgstr ""
+"这是一段文本（标记号码为 <code>1</code>）：这是街道上的街道号码。例如， <emphasis>75</emphasis>在<code>75"
+" State Street</code>中。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:65 extras_address_standardizer.xml:400
@@ -230,7 +245,7 @@ msgstr ""
 msgid ""
 "is text (token number <code>2</code>): STREET NAME PRE-DIRECTIONAL such as "
 "North, South, East, West etc."
-msgstr ""
+msgstr "是文本（标记编号 <code>2</code>）：街道名称预指示，例如北、南、东、西等。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:68 extras_address_standardizer.xml:403
@@ -245,6 +260,8 @@ msgid ""
 "is text (token number <code>3</code>): STREET NAME PRE-MODIFIER Example "
 "<emphasis>OLD</emphasis> in <code>3715 OLD HIGHWAY 99</code>."
 msgstr ""
+"是文本（标记编号 <code>3</code>）：街道名称预修饰符示例 <emphasis>OLD</emphasis> in <code>3715 "
+"OLD HIGHWAY 99</code>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:73 extras_address_standardizer.xml:408
@@ -256,7 +273,7 @@ msgstr ""
 #: extras_address_standardizer.xml:75 extras_address_standardizer.xml:410
 #, no-c-format
 msgid "is text (token number <code>4</code>): STREET PREFIX TYPE"
-msgstr ""
+msgstr "是文本（标记编号 <code>4</code>）：街道前缀类型"
 
 #. Tag: term
 #: extras_address_standardizer.xml:78
@@ -268,7 +285,7 @@ msgstr ""
 #: extras_address_standardizer.xml:80 extras_address_standardizer.xml:415
 #, no-c-format
 msgid "is text (token number <code>5</code>): STREET NAME"
-msgstr ""
+msgstr "是文本（标记编号<code> 5</code>）：街道名称"
 
 #. Tag: term
 #: extras_address_standardizer.xml:83 extras_address_standardizer.xml:418
@@ -284,6 +301,9 @@ msgid ""
 "street type following the root street name. Example <emphasis>STREET</"
 "emphasis> in <code>75 State Street</code>."
 msgstr ""
+"这是文本（标记号码为 <code>6</code>）：街道后缀类型，例如 "
+"St、Ave、Cir。这是跟在根街道名称后面的街道类型。例如，<emphasis>STREET</emphasis> 位于 <code>75 State"
+" Street</code>中。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:88 extras_address_standardizer.xml:423
@@ -299,6 +319,9 @@ msgid ""
 "modifier that follows the street name.. Example <emphasis>WEST</emphasis> in "
 "<code>3715 TENTH AVENUE WEST</code>."
 msgstr ""
+"是文本（标记编号 <code>7</code>）：STREET POST-DIRECTIONAL "
+"街道名称后面的方向修饰符。示例<emphasis>WEST</emphasis> 位于<code>3715 TENTH AVENUE "
+"WEST</code>中。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:93
@@ -313,6 +336,8 @@ msgid ""
 "is text (token number <code>8</code>): RURAL ROUTE . Example <emphasis>7</"
 "emphasis> in <code>RR 7</code>."
 msgstr ""
+"这是文本（标记号码为 <code>8</code>）：农村路线。例如， <emphasis>7</emphasis>位于 <code>RR "
+"7</code>中。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:98
@@ -324,7 +349,7 @@ msgstr ""
 #: extras_address_standardizer.xml:100
 #, no-c-format
 msgid "is text: Extra information like Floor number."
-msgstr ""
+msgstr "这是文本：额外信息，例如楼层号码。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:103
@@ -336,7 +361,7 @@ msgstr ""
 #: extras_address_standardizer.xml:105
 #, no-c-format
 msgid "is text (token number <code>10</code>): Example Boston."
-msgstr ""
+msgstr "这是文本（标记号码为 <code>10</code>）：例如，波士顿。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:108
@@ -349,7 +374,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "is text (token number <code>11</code>): Example <code>MASSACHUSETTS</code>"
-msgstr ""
+msgstr "这是文本（标记号码为 <code>11</code>）：例如，<code>MASSACHUSETTS</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:113
@@ -361,7 +386,7 @@ msgstr ""
 #: extras_address_standardizer.xml:115
 #, no-c-format
 msgid "is text (token number <code>12</code>): Example <code>USA</code>"
-msgstr ""
+msgstr "这是文本（标记号码为 <code>12</code>）：例如，<code>USA</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:118
@@ -375,7 +400,7 @@ msgstr ""
 msgid ""
 "is text POSTAL CODE (ZIP CODE) (token number <code>13</code>): Example "
 "<code>02109</code>"
-msgstr ""
+msgstr "这是文本（标记号码为 <code>13</code>）：邮政编码（ZIP CODE）的示例：<code>02109</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:123
@@ -389,7 +414,7 @@ msgstr ""
 msgid ""
 "is text POSTAL BOX NUMBER (token number <code>14 and 15</code>): Example "
 "<code>02109</code>"
-msgstr ""
+msgstr "这是文本（标记号码为 <code>14 和 15</code>）：邮政信箱号码的示例：<code>02109</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:128
@@ -404,6 +429,8 @@ msgid ""
 "is text Apartment number or Suite Number (token number <code>17</code>): "
 "Example <emphasis>3B</emphasis> in <code>APT 3B</code>."
 msgstr ""
+"这是文本（标记号码为 <code>17</code>）：公寓号码或套房号码的示例，例如，在 <emphasis>3B</emphasis> 位于 "
+"<code>APT 3B</code>中。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:141
@@ -416,6 +443,8 @@ msgid ""
 "custom geocoder. The names of these tables get passed into the address "
 "standardizer functions."
 msgstr ""
+"本节列出了 address_standardizer 用于规范化地址的 PostgreSQL 表格式。 请注意，这些表的名称不需要与此处引用的名称相同。"
+" 例如，您可以为每个国家/地区或您的自定义地理编码器设置不同的 lex、gaz、规则表。 这些表的名称被传递到地址标准化器函数中。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:143
@@ -423,13 +452,13 @@ msgstr ""
 msgid ""
 "The packaged extension <varname>address_standardizer_data_us</varname> "
 "contains data for standardizing US addresses."
-msgstr ""
+msgstr "打包的扩展<varname>address_standardizer_data_us</varname>包含用于标准化美国地址的数据。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:146
 #, no-c-format
 msgid "Address Standardizer Tables"
-msgstr ""
+msgstr "地址标准化表"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:150
@@ -440,6 +469,8 @@ msgid ""
 "tokens followed by -1 (terminator) followed by set of output tokens followed "
 "by -1 followed by number denoting kind of rule followed by ranking of rule."
 msgstr ""
+"规则表包含一组规则，将地址输入序列标记映射到标准化的输出序列。规则被定义为一组输入标记，后跟 -1（终止符），然后是一组输出标记，后跟 "
+"-1，后跟表示规则类型的数字，最后是规则的排名。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:154
@@ -447,7 +478,7 @@ msgstr ""
 msgid ""
 "A rules table must have at least the following columns, though you are "
 "allowed to add more for your own uses."
-msgstr ""
+msgstr "规则表必须至少包含以下列，但您可以添加更多列供自己使用。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:158 extras_address_standardizer.xml:492
@@ -461,7 +492,7 @@ msgstr ""
 #: extras_address_standardizer.xml:536
 #, no-c-format
 msgid "Primary key of table"
-msgstr ""
+msgstr "表的主键"
 
 #. Tag: term
 #: extras_address_standardizer.xml:163
@@ -488,6 +519,8 @@ msgid ""
 "representing a rule type, followed by an integer representing the rank of "
 "the rule. The rules are ranked from 0 (lowest) to 17 (highest)."
 msgstr ""
+"一条规则由一组表示输入标记的非负整数组成，以 -1 结束，然后是相同数量的非负整数，表示邮政属性，以 -1 "
+"结束，然后是表示规则类型的整数，最后是表示规则排名的整数。规则的排名从 0（最低）到 17（最高）。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:167
@@ -498,6 +531,9 @@ msgid ""
 "emphasis> to the output sequence <emphasis>STREET STREET SUFTYP SUFDIR "
 "QUALIF</emphasis>. The rule is an ARC_C rule of rank 6."
 msgstr ""
+"例如，规则 <code>2 0 2 22 3 -1 5 5 6 7 3 -1 2 6 </code>映射到输出标记序列<emphasis> TYPE "
+"NUMBER TYPE DIRECT QUALIF</emphasis>到输出序列 <emphasis>STREET STREET SUFTYP "
+"SUFDIR QUALIF</emphasis>。 该规则是等级 6 的 ARC_C 规则。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:168
@@ -505,13 +541,13 @@ msgstr ""
 msgid ""
 "Numbers for corresponding output tokens are listed in <xref "
 "linkend=\"stdaddr\"/>."
-msgstr ""
+msgstr "<xref linkend=\"stdaddr\"/>中列出了相应输出标记的编号。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:174
 #, no-c-format
 msgid "Input Tokens"
-msgstr ""
+msgstr "输入令牌"
 
 #. Tag: para
 #: extras_address_standardizer.xml:175
@@ -527,7 +563,7 @@ msgstr ""
 #: extras_address_standardizer.xml:176
 #, no-c-format
 msgid "Form-Based Input Tokens"
-msgstr ""
+msgstr "基于表单的输入令牌"
 
 #. Tag: term
 #: extras_address_standardizer.xml:179
@@ -541,7 +577,7 @@ msgstr ""
 msgid ""
 "(13). The ampersand (&amp;) is frequently used to abbreviate the word "
 "\"and\"."
-msgstr ""
+msgstr "(13). \"&amp;\" 符号经常用于缩写单词 \"and\"。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:186
@@ -553,7 +589,7 @@ msgstr ""
 #: extras_address_standardizer.xml:188
 #, no-c-format
 msgid "(9). A punctuation character."
-msgstr ""
+msgstr "(9). 标点符号字符。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:193
@@ -565,7 +601,7 @@ msgstr ""
 #: extras_address_standardizer.xml:195
 #, no-c-format
 msgid "(21). A sequence of two letters. Often used as identifiers."
-msgstr ""
+msgstr "(21).两个字母的序列。 经常用作标识符。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:200
@@ -577,7 +613,7 @@ msgstr ""
 #: extras_address_standardizer.xml:202
 #, no-c-format
 msgid "(25). Fractions are sometimes used in civic numbers or unit numbers."
-msgstr ""
+msgstr "(25).分数有时用于公民数字或单位数字。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:207
@@ -591,7 +627,7 @@ msgstr ""
 msgid ""
 "(23). An alphanumeric string that contains both letters and digits. Used for "
 "identifiers."
-msgstr ""
+msgstr "(23).包含字母和数字的字母数字字符串。 用于标识符。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:214
@@ -603,7 +639,7 @@ msgstr ""
 #: extras_address_standardizer.xml:216
 #, no-c-format
 msgid "(0). A string of digits."
-msgstr ""
+msgstr "(0). 一串数字。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:221 extras_address_standardizer.xml:228
@@ -615,13 +651,13 @@ msgstr ""
 #: extras_address_standardizer.xml:223
 #, no-c-format
 msgid "(15). Representations such as First or 1st. Often used in street names."
-msgstr ""
+msgstr "(15). 诸如 First 或 1st 之类的表示。 常用于街道名称。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:230
 #, no-c-format
 msgid "(18). A single letter."
-msgstr ""
+msgstr "(18).一个字母。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:235
@@ -635,13 +671,13 @@ msgstr ""
 msgid ""
 "(1). A word is a string of letters of arbitrary length. A single letter can "
 "be both a SINGLE and a WORD."
-msgstr ""
+msgstr "(1). 单词是任意长度的字母串。 单个字母既可以是 SINGLE，也可以是 WORD。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:242
 #, no-c-format
 msgid "Function-based Input Tokens"
-msgstr ""
+msgstr "基于功能的输入令牌"
 
 #. Tag: term
 #: extras_address_standardizer.xml:245 extras_address_standardizer.xml:446
@@ -656,6 +692,7 @@ msgid ""
 "(14). Words used to denote post office boxes. For example <emphasis>Box</"
 "emphasis> or <emphasis>PO Box</emphasis>."
 msgstr ""
+"(14). 用于表示邮政信箱的词汇。例如 <emphasis>Box</emphasis> 或 <emphasis>PO Box</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:252
@@ -671,6 +708,8 @@ msgid ""
 "prefix. For example: <emphasis>Tower</emphasis> in <emphasis>Tower 7A</"
 "emphasis>."
 msgstr ""
+"(19). 用于表示建筑物或建筑群的词汇，通常作为前缀。例如，在 <emphasis>Tower 7A</emphasis> 中的 "
+"<emphasis>Tower</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:259
@@ -685,7 +724,7 @@ msgid ""
 "(24). Words and abbreviations used to denote buildings or building "
 "complexes, usually as a suffix. For example: <emphasis>Shopping Centre</"
 "emphasis>."
-msgstr ""
+msgstr "(24).用于表示建筑物或建筑群的单词和缩写，通常作为后缀。 例如：<emphasis>购物中心</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:266
@@ -699,7 +738,7 @@ msgstr ""
 msgid ""
 "(22). Words used to denote directions, for example <emphasis>North</"
 "emphasis>."
-msgstr ""
+msgstr "(22).用于表示方向的单词，例如<emphasis>北</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:273
@@ -711,7 +750,7 @@ msgstr ""
 #: extras_address_standardizer.xml:275
 #, no-c-format
 msgid "(20). Words used to denote milepost addresses."
-msgstr ""
+msgstr "(20). 用于表示里程碑地址的单词。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:280
@@ -726,6 +765,8 @@ msgid ""
 "(6). Words and abbreviations used to denote highways and roads. For example: "
 "the <emphasis>Interstate</emphasis> in <emphasis>Interstate 5</emphasis>"
 msgstr ""
+"(6). 用于表示高速公路和道路的词汇和缩写。例如，在 <emphasis>Interstate 5</emphasis> 中的 "
+"<emphasis>Interstate</emphasis>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:287 extras_address_standardizer.xml:456
@@ -739,7 +780,7 @@ msgstr ""
 msgid ""
 "(8). Words and abbreviations used to denote rural routes. <emphasis>RR</"
 "emphasis>."
-msgstr ""
+msgstr "(8).用于表示乡村路线的单词和缩写。 <emphasis>RR</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:294
@@ -754,6 +795,7 @@ msgid ""
 "(2). Words and abbreviation used to denote street typess. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
+"(2). 用于表示街道类型的单词和缩写。 例如：<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
@@ -768,12 +810,14 @@ msgid ""
 "(16). Words and abbreviation used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
+"(16). 用于表示内部子地址的单词和缩写。 例如，<emphasis>APT </emphasis>或 "
+"<emphasis>UNIT</emphasis>。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:308
 #, no-c-format
 msgid "Postal Type Input Tokens"
-msgstr ""
+msgstr "邮政类型输入令牌"
 
 #. Tag: term
 #: extras_address_standardizer.xml:311
@@ -785,7 +829,7 @@ msgstr ""
 #: extras_address_standardizer.xml:313
 #, no-c-format
 msgid "(28). A 5 digit number. Identifies a Zip Code"
-msgstr ""
+msgstr "(28).5 位数字。 识别邮政编码"
 
 #. Tag: term
 #: extras_address_standardizer.xml:318
@@ -797,7 +841,7 @@ msgstr ""
 #: extras_address_standardizer.xml:320
 #, no-c-format
 msgid "(29). A 4 digit number. Identifies ZIP4."
-msgstr ""
+msgstr "(29). 一个4位数字，用于识别 ZIP4 编码。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:325
@@ -811,7 +855,7 @@ msgstr ""
 msgid ""
 "(27). A 3 character sequence of letter number letter. Identifies an FSA, the "
 "first 3 characters of a Canadian postal code."
-msgstr ""
+msgstr "(27). 由字母、数字和字母组成的3个字符序列。用于识别 FSA，即加拿大邮政编码的前3个字符。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:332
@@ -825,13 +869,13 @@ msgstr ""
 msgid ""
 "(26). A 3 character sequence of number letter number. Identifies an LDU, the "
 "last 3 characters of a Canadian postal code."
-msgstr ""
+msgstr "(26). 由数字、字母和数字组成的3个字符序列。用于识别 LDU，即加拿大邮政编码的最后3个字符。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:339
 #, no-c-format
 msgid "Stopwords"
-msgstr ""
+msgstr "停用词"
 
 #. Tag: para
 #: extras_address_standardizer.xml:340
@@ -839,7 +883,7 @@ msgstr ""
 msgid ""
 "STOPWORDS combine with WORDS. In rules a string of multiple WORDs and "
 "STOPWORDs will be represented by a single WORD token."
-msgstr ""
+msgstr "STOPWORDS 与 WORDS 结合。 在规则中，多个 WORD 和 STOPWORD 组成的字符串将由单个 WORD 标记表示。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:343
@@ -853,13 +897,13 @@ msgstr ""
 msgid ""
 "(7). A word with low lexical significance, that can be omitted in parsing. "
 "For example: <emphasis>THE</emphasis>."
-msgstr ""
+msgstr "(7). 具有低词汇重要性的词，可以在解析中省略。例如：<emphasis>THE</emphasis>。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:354
 #, no-c-format
 msgid "Output Tokens"
-msgstr ""
+msgstr "输出令牌"
 
 #. Tag: para
 #: extras_address_standardizer.xml:355
@@ -871,12 +915,15 @@ msgid ""
 "dependent on kind of rule. Output tokens valid for each rule type are listed "
 "in <xref linkend=\"rule_types_rank\"/>."
 msgstr ""
+"在第一个 -1（终止符）之后，跟随输出标记及其顺序，然后是终止符<code> -1</code>。 <xref "
+"linkend=\"stdaddr\"/>中列出了相应输出标记的编号。 允许的内容取决于规则的类型。<xref "
+"linkend=\"rule_types_rank\"/>部分列出了对每种规则类型有效的输出标记。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:358
 #, no-c-format
 msgid "Rule Types and Rank"
-msgstr ""
+msgstr "规则类型和等级"
 
 #. Tag: para
 #: extras_address_standardizer.xml:359
@@ -885,7 +932,7 @@ msgid ""
 "The final part of the rule is the rule type which is denoted by one of the "
 "following, followed by a rule rank. The rules are ranked from 0 (lowest) to "
 "17 (highest)."
-msgstr ""
+msgstr "规则的最后部分是规则类型，由以下之一表示，后跟规则等级。 规则的排名从 0（最低）到 17（最高）。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:361
@@ -900,6 +947,8 @@ msgid ""
 "(token number = \"<emphasis role=\"bold\">0</emphasis>\"). The class of "
 "rules for parsing MACRO clauses such as <emphasis>PLACE STATE ZIP</emphasis>"
 msgstr ""
+"（令牌编号=“<emphasis role=\"bold\">0</emphasis>”）。 用于解析 MACRO 子句（例如<emphasis> "
+"PLACE STATE ZIP</emphasis>）的规则类"
 
 #. Tag: para
 #: extras_address_standardizer.xml:363
@@ -920,7 +969,7 @@ msgstr ""
 #: extras_address_standardizer.xml:368
 #, no-c-format
 msgid "(token number \"10\"). Example \"Albany\""
-msgstr ""
+msgstr "（令牌编号“10”）。 示例“Albany”"
 
 #. Tag: term
 #: extras_address_standardizer.xml:372
@@ -932,7 +981,7 @@ msgstr ""
 #: extras_address_standardizer.xml:374
 #, no-c-format
 msgid "(token number \"11\"). Example \"NY\""
-msgstr ""
+msgstr "（令牌编号“11”）。 示例“NY”"
 
 #. Tag: term
 #: extras_address_standardizer.xml:378
@@ -946,7 +995,7 @@ msgstr ""
 msgid ""
 "(token number \"12\"). This attribute is not used in most reference files. "
 "Example \"USA\""
-msgstr ""
+msgstr "（令牌编号“12”）。 大多数参考文件中不使用此属性。 示例“USA”"
 
 #. Tag: term
 #: extras_address_standardizer.xml:384
@@ -960,7 +1009,7 @@ msgstr ""
 msgid ""
 "(token number \"13\"). (SADS elements \"ZIP CODE\" , \"PLUS 4\" ). This "
 "attribute is used for both the US Zip and the Canadian Postal Codes."
-msgstr ""
+msgstr "（令牌编号“13”）。 （SADS 元素“ZIP CODE”、“PLUS 4”）。 此属性用于美国邮政编码和加拿大邮政编码。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:391
@@ -977,6 +1026,9 @@ msgid ""
 "pretyp, suftype, qualif) (ie ARC_C plus CIVIC_C). These rules are not used "
 "in the build phase."
 msgstr ""
+"（令牌编号=“<emphasis role=\"bold\">1</emphasis>”）。 用于解析完整 MICRO 子句（例如 "
+"House、street、sufdir、predir、pretyp、suftype、qualif）的规则类（即 ARC_C 加 CIVIC_C）。 "
+"这些规则不会在构建阶段使用。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:393
@@ -1013,6 +1065,8 @@ msgid ""
 "rules for parsing MICRO clauses, excluding the HOUSE attribute. As such uses "
 "same set of output tokens as MICRO_C minus the HOUSE token."
 msgstr ""
+"（令牌编号=“<emphasis role=\"bold\">2</emphasis>”）。 用于解析 MICRO 子句的规则类，不包括 HOUSE "
+"属性。 因此，使用与 MICRO_C 相同的一组输出令牌减去 HOUSE 令牌。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:433
@@ -1026,7 +1080,7 @@ msgstr ""
 msgid ""
 "(token number = \"<emphasis role=\"bold\">3</emphasis>\"). The class of "
 "rules for parsing the HOUSE attribute."
-msgstr ""
+msgstr "（令牌编号=“<emphasis role=\"bold\">3</emphasis>”）。 用于解析 HOUSE 属性的规则类。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:436
@@ -1042,6 +1096,8 @@ msgid ""
 "rules for parsing EXTRA attributes - attributes excluded from geocoding. "
 "These rules are not used in the build phase."
 msgstr ""
+"（令牌编号=“<emphasis role=\"bold\">4</emphasis>”）。 用于解析额外属性的规则类 - 从地理编码中排除的属性。 "
+"这些规则不会在构建阶段使用。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:439
@@ -1062,7 +1118,7 @@ msgstr ""
 #: extras_address_standardizer.xml:443
 #, no-c-format
 msgid "(token number <code>0</code>): Unparsed building identifiers and types."
-msgstr ""
+msgstr "（令牌编号 <code>0</code>）：未解析的建筑物标识符和类型。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:448
@@ -1071,6 +1127,8 @@ msgid ""
 "(token number <code>14</code>): The <emphasis role=\"bold\">BOX</emphasis> "
 "in <code>BOX 3B</code>"
 msgstr ""
+"（令牌编号<code> 14</code>）：<emphasis role=\"bold\">BOX</emphasis>位于 <code>BOX "
+"3B</code>中"
 
 #. Tag: term
 #: extras_address_standardizer.xml:451
@@ -1085,6 +1143,8 @@ msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>BOX 3B</code>"
 msgstr ""
+"（令牌编号 <code>15</code>）： <emphasis role=\"bold\">3B</emphasis>位于 <code>BOX "
+"3B</code>中"
 
 #. Tag: para
 #: extras_address_standardizer.xml:458
@@ -1093,6 +1153,8 @@ msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
 "<code>RR 7</code>"
 msgstr ""
+"（令牌编号 <code>8</code>）：<emphasis role=\"bold\">RR</emphasis>位于 <code>RR "
+"7</code>中"
 
 #. Tag: para
 #: extras_address_standardizer.xml:463
@@ -1101,6 +1163,8 @@ msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
 "in <code>APT 3B</code>"
 msgstr ""
+"（令牌编号 <code>16</code>）： <emphasis role=\"bold\">APT</emphasis> 位于 <code>APT "
+"3B</code>中"
 
 #. Tag: term
 #: extras_address_standardizer.xml:466
@@ -1115,6 +1179,8 @@ msgid ""
 "(token number <code>17</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>APT 3B</code>"
 msgstr ""
+"（令牌编号 <code>17</code>）： <emphasis role=\"bold\">3B</emphasis>位于<code>APT "
+"3B</code>中"
 
 #. Tag: term
 #: extras_address_standardizer.xml:471
@@ -1126,7 +1192,7 @@ msgstr ""
 #: extras_address_standardizer.xml:473
 #, no-c-format
 msgid "(token number <code>9</code>): An otherwise unclassified output."
-msgstr ""
+msgstr "（标记编号<code> 9</code>）：否则未分类的输出。"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:483
@@ -1136,6 +1202,8 @@ msgid ""
 "with (a) input tokens ( See <xref linkend=\"rule_input_tokens\"/>) and (b) "
 "standardized representations."
 msgstr ""
+"lex 表用于对字母数字输入进行分类，并将该输入与 (a) 输入标记（请参阅<xref "
+"linkend=\"rule_input_tokens\"/>一节）和 (b) 标准化表示相关联。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:487
@@ -1146,12 +1214,15 @@ msgid ""
 "standardized representations. Things you will find in these tables are "
 "<code>ONE</code> mapped to stdword: <code>1</code>."
 msgstr ""
+"词汇（lex）表用于分类字母数字输入并将该输入与（a）规则<xref "
+"linkend=\"rule_input_tokens\"/>和（b）标准化表示相关联。在这些表中，您会找到例如将 <code>ONE</code> "
+"映射到标准单词 <code>1</code> 的映射关系。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:489
 #, no-c-format
 msgid "A lex has at least the following columns in the table. You may add"
-msgstr ""
+msgstr "一个 lex 在表中至少有以下列。 您可以添加"
 
 #. Tag: term
 #: extras_address_standardizer.xml:497 extras_address_standardizer.xml:539
@@ -1163,7 +1234,7 @@ msgstr ""
 #: extras_address_standardizer.xml:499
 #, no-c-format
 msgid "integer: definition number?"
-msgstr ""
+msgstr "整数：定义号？"
 
 #. Tag: term
 #: extras_address_standardizer.xml:503 extras_address_standardizer.xml:544
@@ -1175,7 +1246,7 @@ msgstr ""
 #: extras_address_standardizer.xml:505 extras_address_standardizer.xml:546
 #, no-c-format
 msgid "text: the input word"
-msgstr ""
+msgstr "文本：输入的单词"
 
 #. Tag: term
 #: extras_address_standardizer.xml:508 extras_address_standardizer.xml:549
@@ -1187,7 +1258,7 @@ msgstr ""
 #: extras_address_standardizer.xml:510 extras_address_standardizer.xml:551
 #, no-c-format
 msgid "text: the standardized replacement word"
-msgstr ""
+msgstr "text：标准化的替换词"
 
 #. Tag: term
 #: extras_address_standardizer.xml:513 extras_address_standardizer.xml:554
@@ -1212,6 +1283,8 @@ msgid ""
 "(a) input tokens ( See <xref linkend=\"rule_input_tokens\"/>) and (b) "
 "standardized representations."
 msgstr ""
+"gaz 表用于标准化地名，并将该输入与 (a) 输入令牌（请参阅“<xref linkend=\"rule_input_tokens\"/>”一节）和 "
+"(b) 标准化表示相关联。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:529
@@ -1222,6 +1295,8 @@ msgid ""
 "standardized representations. For example if you are in US, you may load "
 "these with State Names and associated abbreviations."
 msgstr ""
+"gaz（地名词典的缩写）表用于标准化地名，并将该输入与称为“<xref linkend=\"rule_input_tokens\"/>”的部分和 (b)"
+" 标准化表示相关联。 例如，如果您在美国，您可以加载州名称和相关缩写。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:531
@@ -1229,7 +1304,7 @@ msgstr ""
 msgid ""
 "A gaz table has at least the following columns in the table. You may add "
 "more columns if you wish for your own purposes."
-msgstr ""
+msgstr "gaz 表中至少包含以下列。 如果您愿意出于自己的目的，可以添加更多列。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:541
@@ -1242,14 +1317,14 @@ msgstr ""
 #: extras_address_standardizer.xml:567
 #, no-c-format
 msgid "Address Standardizer Functions"
-msgstr ""
+msgstr "地址标准化器功能"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:573
 #, no-c-format
 msgid ""
 "Returns a json formatted text listing the parse tokens and standardizations"
-msgstr ""
+msgstr "返回 json 格式的文本，列出解析标记和标准化"
 
 #. Tag: funcprototype
 #: extras_address_standardizer.xml:578
@@ -1275,12 +1350,15 @@ msgid ""
 "<xref linkend=\"gaztab\"/>, and <xref linkend=\"rulestab\"/> table names and "
 "an address."
 msgstr ""
+"这是一个用于调试地址标准化器规则和 lex/gaz 映射的函数。 它返回一个 json 格式的文本，其中包括匹配规则、令牌映射以及使用 <xref "
+"linkend=\"lextab\"/>的表名称、<xref linkend=\"gaztab\"/>和<xref "
+"linkend=\"rulestab\"/>的表名称和地址的输入地址的最佳标准化地址<xref linkend=\"stdaddr\"/> 形式。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:594
 #, no-c-format
 msgid "For single line addresses use just <varname>micro</varname>"
-msgstr ""
+msgstr "对于单行地址，仅使用 <varname>micro</varname>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:595
@@ -1291,12 +1369,15 @@ msgid ""
 "consisting of standard postal second line of an address e.g <code>city, "
 "state postal_code country</code>."
 msgstr ""
+"对于两行地址，一个是由<varname>micro</varname>的邮政地址第一行组成，例如 <code>house_num "
+"street</code>，另一个是由标准的邮政地址第二行组成，例如 <code>city, state postal_code "
+"country</code>。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:597
 #, no-c-format
 msgid "Elements returned in the json document are"
-msgstr ""
+msgstr "json文档中返回的元素是"
 
 #. Tag: term
 #: extras_address_standardizer.xml:600
@@ -1313,6 +1394,8 @@ msgid ""
 "for some input words, you might get back multiple records because some "
 "inputs can be categorized as more than one thing."
 msgstr ""
+"对于输入地址中的每个单词，返回该单词的位置、该单词的标记类别以及它映射到的标准单词。 "
+"请注意，对于某些输入单词，您可能会返回多个记录，因为某些输入可以归类为多个事物。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:608
@@ -1326,7 +1409,7 @@ msgstr ""
 msgid ""
 "The set of rules matching the input and the corresponding score for each. "
 "The first rule (highest scoring) is what is used for standardization"
-msgstr ""
+msgstr "与输入匹配的规则集以及每个规则对应的分数。 第一条规则（最高分）用于标准化"
 
 #. Tag: term
 #: extras_address_standardizer.xml:614
@@ -1341,6 +1424,8 @@ msgid ""
 "The standardized address elements <xref linkend=\"stdaddr\"/> that would be "
 "returned when running <xref linkend=\"standardize_address\"/>"
 msgstr ""
+"运行 <xref linkend=\"standardize_address\"/>时将返回的标准化地址元素 <xref "
+"linkend=\"stdaddr\"/>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:621
@@ -1359,13 +1444,13 @@ msgstr "示例"
 #: extras_address_standardizer.xml:628 extras_address_standardizer.xml:742
 #, no-c-format
 msgid "Using address_standardizer_data_us extension"
-msgstr ""
+msgstr "使用address_standardizer_data_us扩展"
 
 #. Tag: para
 #: extras_address_standardizer.xml:631
 #, no-c-format
 msgid "Variant 1: Single line address and returning the input tokens"
-msgstr ""
+msgstr "变体 1：单行地址并返回输入标记"
 
 #. Tag: para
 #: extras_address_standardizer.xml:635
@@ -1373,7 +1458,7 @@ msgstr ""
 msgid ""
 "Variant 2: Multi line address and returning first rule input mappings and "
 "score"
-msgstr ""
+msgstr "变体 2：多行地址并返回第一条规则输入映射和分数"
 
 #. Tag: title
 #: extras_address_standardizer.xml:643 extras_address_standardizer.xml:692
@@ -1389,12 +1474,14 @@ msgid ""
 ", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
 "linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:653
 #, no-c-format
 msgid "Takes a 1 line address and breaks into parts"
-msgstr ""
+msgstr "获取 1 行地址并分成几部分"
 
 #. Tag: funcprototype
 #: extras_address_standardizer.xml:658
@@ -1414,12 +1501,15 @@ msgid ""
 "emphasis>, <emphasis>state</emphasis>, <emphasis>zip</emphasis>, "
 "<emphasis>zipplus</emphasis>, <emphasis>country</emphasis>."
 msgstr ""
+"Returns 将地址作为输入，并返回由字段 "
+"<emphasis>num</emphasis>、<emphasis>street</emphasis>、<emphasis>street2</emphasis>、<emphasis>address1</emphasis>、<emphasis>city</emphasis>、<emphasis>state</emphasis>、<emphasis>zip</emphasis>、<emphasis>zipplus</emphasis>、<emphasis>country"
+" </emphasis>组成的记录输出。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:673 extras_address_standardizer.xml:735
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: extras_address_standardizer.xml:681
@@ -1431,7 +1521,7 @@ msgstr ""
 #: extras_address_standardizer.xml:685
 #, no-c-format
 msgid "Table of addresses"
-msgstr ""
+msgstr "地址表"
 
 #. Tag: refpurpose
 #: extras_address_standardizer.xml:702
@@ -1439,7 +1529,7 @@ msgstr ""
 msgid ""
 "Returns an stdaddr form of an input address utilizing lex, gaz, and rule "
 "tables."
-msgstr ""
+msgstr "利用 lex、gaz 和规则表返回输入地址的 stdaddr 形式。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:729
@@ -1449,12 +1539,14 @@ msgid ""
 "<xref linkend=\"lextab\"/> table name, <xref linkend=\"gaztab\"/>, and <xref "
 "linkend=\"rulestab\"/> table names and an address."
 msgstr ""
+"使用 <xref linkend=\"lextab\"/>的表名称、<xref linkend=\"gaztab\"/>和<xref "
+"linkend=\"rulestab\"/>的表名称和地址返回输入地址的 <xref linkend=\"stdaddr\"/> 形式。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:731
 #, no-c-format
 msgid "Variant 1: Takes an address as a single line."
-msgstr ""
+msgstr "变体 1：将地址视为一行。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:732
@@ -1465,13 +1557,16 @@ msgid ""
 "street</code>, and a macro consisting of standard postal second line of an "
 "address e.g <code>city, state postal_code country</code>."
 msgstr ""
+"变体 2：将地址分为 2 部分。 由 <varname>micro</varname>第一行邮政地址组成的微信，例如 <code>house_num "
+"street</code>，以及由地址的标准邮政第二行组成的宏，例如 <code>city, state postal_code "
+"country</code>。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:745
 #, no-c-format
 msgid ""
 "Variant 1: Single line address. This doesn't work well with non-US addresses"
-msgstr ""
+msgstr "变体 1：单行地址。 这不适用于非美国地址"
 
 #. Tag: para
 #: extras_address_standardizer.xml:748
@@ -1480,6 +1575,8 @@ msgid ""
 "Using tables packaged with tiger geocoder. This example only works if you "
 "installed <varname>postgis_tiger_geocoder</varname>."
 msgstr ""
+"使用与 Tiger 地理编码器打包的表格。 此示例仅在您安装了 <varname>postgis_tiger_geocoder "
+"</varname>时才有效。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:751
@@ -1487,10 +1584,10 @@ msgstr ""
 msgid ""
 "Make easier to read we'll dump output using hstore extension CREATE "
 "EXTENSION hstore; you need to install"
-msgstr ""
+msgstr "为了更容易阅读，我们将使用 hstore 扩展转储输出 CREATE EXTENSION hstore; 你需要安装"
 
 #. Tag: para
 #: extras_address_standardizer.xml:755
 #, no-c-format
 msgid "Variant 2: As a two part Address"
-msgstr ""
+msgstr "变体 2：作为两部分地址"

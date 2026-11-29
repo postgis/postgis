@@ -56,7 +56,7 @@ msgstr ""
 #: reference_version.xml:601
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_version.xml:34
@@ -108,7 +108,7 @@ msgstr ""
 #: reference_version.xml:607
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: title
 #: reference_version.xml:59 reference_version.xml:108 reference_version.xml:154
@@ -119,7 +119,7 @@ msgstr ""
 #: reference_version.xml:576 reference_version.xml:613
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: para
 #: reference_version.xml:61
@@ -285,7 +285,7 @@ msgstr ""
 #: reference_version.xml:270
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "Disponibilidad: 1.5"
 
 #. Tag: para
 #: reference_version.xml:282
@@ -441,7 +441,7 @@ msgstr ""
 #: reference_version.xml:468
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "Disponibilidad: 1.0.0RC1"
 
 #. Tag: refpurpose
 #: reference_version.xml:492

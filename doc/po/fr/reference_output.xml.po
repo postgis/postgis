@@ -1820,7 +1820,7 @@ msgstr ""
 #: reference_output.xml:1210
 #, no-c-format
 msgid "Enhanced: 3.4.0 to support all curve types"
-msgstr ""
+msgstr "Amélioration : 3.4.0 pour prendre en charge tous les types de courbes"
 
 #. Tag: para
 #: reference_output.xml:1211
@@ -1848,19 +1848,19 @@ msgstr ""
 #: reference_output.xml:1223
 #, no-c-format
 msgid "Circular string"
-msgstr ""
+msgstr "Circular string"
 
 #. Tag: para
 #: reference_output.xml:1226
 #, no-c-format
 msgid "Multi-curve"
-msgstr ""
+msgstr "Multi-curve"
 
 #. Tag: para
 #: reference_output.xml:1229
 #, no-c-format
 msgid "Multi-surface"
-msgstr ""
+msgstr "Multi-surface"
 
 #. Tag: refpurpose
 #: reference_output.xml:1236

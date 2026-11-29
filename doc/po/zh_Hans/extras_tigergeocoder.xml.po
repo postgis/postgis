@@ -34,7 +34,7 @@ msgstr ""
 msgid ""
 "There are four components to the geocoder: the data loader functions, the "
 "address normalizer, the address geocoder, and the reverse geocoder."
-msgstr ""
+msgstr "地理编码器有四个组件：数据加载器函数、地址标准化器、地址地理编码器和反向地理编码器。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:8
@@ -43,7 +43,7 @@ msgid ""
 "Although it is designed specifically for the US, a lot of the concepts and "
 "functions are applicable and can be adapted to work with other country "
 "address and road networks."
-msgstr ""
+msgstr "尽管它是专门为美国设计的，但许多概念和功能都是适用的，并且可以适应其他国家的地址和道路网络。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:9
@@ -54,6 +54,7 @@ msgid ""
 "suffixes, states, various control tables for managing data load, and "
 "skeleton base tables from which all the tiger loaded tables inherit from."
 msgstr ""
+"该脚本构建了一个名为<varname>tiger</varname>的模式，以容纳所有与“tiger”相关的功能、可重用的查找数据（例如道路类型前缀、后缀、状态）、用于管理数据加载的各种控制表以及所有“tiger”加载表所继承的骨架基表。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:10
@@ -68,6 +69,11 @@ msgid ""
 "<varname>faces</varname>, <varname>edges</varname>, etc located in the "
 "<varname>tiger schema</varname>."
 msgstr ""
+"另一个名为 <varname>tiger_data</varname> "
+"的模式也被创建，它存储了加载器从人口普查网站下载并加载到数据库中的每个州的所有人口普查数据。在当前的模型中，每组州的表都以州的代码为前缀，例如 "
+"<varname>ma_addr</varname>、<varname>ma_edges</varname> "
+"等，具有强制执行只包括该州数据的约束。每个这些表都继承自 <varname>tiger schema</varname> 中的表 "
+"<varname>addr</varname>、<varname>faces</varname>、<varname>edges</varname> 等。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:12
@@ -79,6 +85,8 @@ msgid ""
 "schema for each state, as long as all the tables inherit from the tables in "
 "the <varname>tiger</varname> schema."
 msgstr ""
+"所有地理编码函数仅引用基表，因此不需要将数据模式称为<varname>tiger_data</varname>，也不要求数据不能进一步划分为其他模式——例如，每个州有不同的模式，只要所有表"
+" 从 <varname>Tiger </varname>模式中的表继承。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:16
@@ -88,6 +96,8 @@ msgid ""
 "load data using it, refer to <xref "
 "linkend=\"install_tiger_geocoder_extension\"/>."
 msgstr ""
+"有关如何在数据库中启用扩展程序以及如何使用它加载数据的说明，请参阅<xref "
+"linkend=\"install_tiger_geocoder_extension\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:19
@@ -101,6 +111,11 @@ msgid ""
 "have data from tiger_2010 and want to replace with tiger_2015, refer to "
 "<xref linkend=\"upgrade_tiger_geocoder\"/>"
 msgstr ""
+"如果您使用 Tiger 地理编码器 (tiger_2010)，则可以使用 extras/tiger 中随附的 upload_geocoder.bat /"
+" .sh 脚本升级脚本。 <varname>Tiger_2010 </varname>和 <varname>Tiger_2011+</varname> "
+"之间的一个主要变化是 <varname>county</varname> 和 <varname>state</varname>表不再按州细分。 如果您有"
+" Tiger_2010 的数据并希望替换为 Tiger_2015，请参阅<xref "
+"linkend=\"upgrade_tiger_geocoder\"/>”"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:26
@@ -108,7 +123,7 @@ msgstr ""
 msgid ""
 "New in PostGIS 2.2.0 release is support for Tiger 2015 data and inclusion of "
 "Address Standardizer as part of PostGIS."
-msgstr ""
+msgstr "PostGIS 2.2.0 版本中的新功能是支持 Tiger 2015 数据并将地址标准化器包含为 PostGIS 的一部分。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:27
@@ -118,6 +133,8 @@ msgid ""
 "PostgreSQL extension model if you are running PostgreSQL 9.1+. Refer to "
 "<xref linkend=\"install_tiger_geocoder_extension\"/> for details."
 msgstr ""
+"如果您运行的是 PostgreSQL 9.1+，PostGIS 2.1.0 版本中的新功能是能够使用 PostgreSQL 扩展模型安装 Tiger "
+"地理编码器。 有关详细信息，请参阅<xref linkend=\"install_tiger_geocoder_extension\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:30
@@ -128,12 +145,15 @@ msgid ""
 "<xref linkend=\"installing_pagc_address_standardizer\"/> for compile and "
 "installation instructions."
 msgstr ""
+"<xref linkend=\"Pagc_Normalize_Address\"/>函数可替代内置 <xref "
+"linkend=\"Normalize_Address\"/>。 有关编译和安装说明，请参阅<xref "
+"linkend=\"installing_pagc_address_standardizer\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:34
 #, no-c-format
 msgid "Design:"
-msgstr ""
+msgstr "设计："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:35
@@ -145,6 +165,8 @@ msgid ""
 "the given address and likeliness of the location. The higher the rating "
 "number the worse the result."
 msgstr ""
+"该项目的目标是构建一个功能齐全的地理编码器，可以处理任意美国地址字符串并使用标准化的 TIGER "
+"人口普查数据，生成反映给定地址位置和位置可能性的点几何和评级。 评级数字越高，结果越差。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:37
@@ -154,6 +176,8 @@ msgid ""
 "is useful for deriving the street address and cross streets of a GPS "
 "location."
 msgstr ""
+"PostGIS 2.0.0 中引入的<varname>reverse_geocode </varname>函数对于导出GPS "
+"位置的街道地址和交叉街道非常有用。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:38
@@ -162,7 +186,7 @@ msgid ""
 "The geocoder should be simple for anyone familiar with PostGIS to install "
 "and use, and should be easily installable and usable on all platforms "
 "supported by PostGIS."
-msgstr ""
+msgstr "对于熟悉 PostGIS 的任何人来说，地理编码器都应该易于安装和使用，并且应该可以在 PostGIS 支持的所有平台上轻松安装和使用。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:39
@@ -170,7 +194,7 @@ msgstr ""
 msgid ""
 "It should be robust enough to function properly despite formatting and "
 "spelling errors."
-msgstr ""
+msgstr "尽管存在格式和拼写错误，但它应该足够强大，能够正常运行。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:40
@@ -178,7 +202,7 @@ msgstr ""
 msgid ""
 "It should be extensible enough to be used with future data updates, or "
 "alternate data sources with a minimum of coding changes."
-msgstr ""
+msgstr "它应该具有足够的可扩展性，以便与未来的数据更新一起使用，或者以最少的编码更改来替代数据源。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:42
@@ -186,13 +210,13 @@ msgstr ""
 msgid ""
 "The <varname>tiger</varname> schema must be added to the database search "
 "path for the functions to work properly."
-msgstr ""
+msgstr "必须将 <varname>Tiger </varname>模式添加到数据库搜索路径中，函数才能正常工作。"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:46
 #, no-c-format
 msgid "Tiger Geocoder"
-msgstr ""
+msgstr "Tiger地理编码器"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:48
@@ -200,7 +224,7 @@ msgstr ""
 msgid ""
 "There are a couple other open source geocoders for PostGIS, that unlike "
 "tiger geocoder have the advantage of multi-country geocoding support"
-msgstr ""
+msgstr "PostGIS 还有其他几个开源地理编码器，与 Tiger 地理编码器不同，它们具有多国家地理编码支持的优势"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:50
@@ -236,6 +260,8 @@ msgid ""
 "indexes on tiger schema and user specified schema. Defaults schema to "
 "<varname>tiger_data</varname> if no schema is specified.</refpurpose>"
 msgstr ""
+"<refpurpose>生成一个脚本，删除 Tiger 架构和用户指定架构上的所有非主键和非唯一索引。 如果未指定架构，则默认架构为<varname> "
+"Tiger_data</varname>。</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:65
@@ -268,6 +294,8 @@ msgid ""
 "indexes on tiger schema and user specified schema. Defaults schema to "
 "<varname>tiger_data</varname> if no schema is specified.</para>"
 msgstr ""
+"<para>生成一个脚本，删除 Tiger 架构和用户指定架构上的所有非主键和非唯一索引。 如果未指定架构，则默认架构为 "
+"<varname>Tiger_data</varname>。</para>"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:76
@@ -278,6 +306,8 @@ msgid ""
 "linkend=\"Install_Missing_Indexes\"/> to add just the indexes used by the "
 "geocoder."
 msgstr ""
+"这对于最大限度地减少索引膨胀很有用，索引膨胀可能会混淆查询规划器或占用不必要的空间。 与 <xref "
+"linkend=\"Install_Missing_Indexes\"/>结合使用，仅添加地理编码器使用的索引。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:79 extras_tigergeocoder.xml:163
@@ -318,7 +348,7 @@ msgstr "相关信息"
 #: extras_tigergeocoder.xml:94 extras_tigergeocoder.xml:429
 #, no-c-format
 msgid ", <xref linkend=\"Missing_Indexes_Generate_Script\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Missing_Indexes_Generate_Script\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:102
@@ -328,6 +358,8 @@ msgid ""
 "with <varname>county_all</varname>, <varname>state_all</varname> or state "
 "code followed by <varname>county</varname> or <varname>state</varname>."
 msgstr ""
+"生成一个脚本，删除指定架构中以<varname> County_all</varname>、<varname>state_all</varname> "
+"或state代码开头，后跟<varname>county</varname>或<varname>state</varname>的所有表。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:107
@@ -348,6 +380,10 @@ msgid ""
 "is needed if you are upgrading from <varname>tiger_2010</varname> to "
 "<varname>tiger_2011</varname> data."
 msgstr ""
+"生成一个脚本，删除指定架构中以<varname> County_all</varname>、<varname>state_all "
+"</varname>或state代码开头，后跟<varname>county</varname>或<varname>state</varname>的所有表。"
+" 如果您要从<varname> Tiger_2010</varname> 数据升级到 <varname>Tiger_2011</varname> "
+"数据，则需要执行此操作。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:120 extras_tigergeocoder.xml:326
@@ -365,6 +401,8 @@ msgid ""
 "prefixed with the state abbreviation. Defaults schema to "
 "<varname>tiger_data</varname> if no schema is specified."
 msgstr ""
+"生成一个脚本，该脚本删除指定架构中以state缩写为前缀的所有表。 如果未指定架构，则默认架构为 "
+"<varname>Tiger_data</varname>。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:148
@@ -386,6 +424,8 @@ msgid ""
 "useful for dropping tables of a state just before you reload a state in case "
 "something went wrong during your previous load."
 msgstr ""
+"生成一个脚本，该脚本删除指定架构中以state缩写为前缀的所有表。 如果未指定架构，则默认架构为 "
+"<varname>Tiger_data</varname>。 此函数对于在重新加载状态之前删除状态表非常有用，以防在上次加载期间出现问题。"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:185
@@ -398,6 +438,8 @@ msgid ""
 "pass in maximum results, defaults to 10, and restrict_region (defaults to "
 "NULL)"
 msgstr ""
+"将地址作为字符串（或其他标准化地址）输入，并输出一组可能的位置，其中包括 NAD 83经纬度中的点几何图形、每个位置的标准化地址以及评级。 "
+"评级越低，匹配的可能性越大。 结果首先按最低评分排序。 可以选择传入最大结果数，默认为10，以及restrict_region（默认为NULL）"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:215
@@ -414,6 +456,11 @@ msgid ""
 "to offset 10 meters from center-line off to side (L/R) of street address is "
 "located on."
 msgstr ""
+"将地址作为字符串（或已经标准化的地址）并输出一组可能的位置，其中包括 NAD 83 "
+"经纬度中的点几何形状、每个位置的<varname>标准化地址</varname> (addy) 以及评级。 评级越低，匹配的可能性越大。 "
+"结果首先按最低评分排序。 使用 Tiger 数据（edges、faces、addr）、PostgreSQL "
+"模糊字符串匹配（soundex、levenshtein）和 PostGIS 线插值函数沿 Tiger 边缘插值地址。 "
+"评级越高，地理编码正确的可能性就越小。 地理编码点默认为从中心线到街道地址所在一侧 (L/R) 的偏移 10 米。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:219
@@ -425,13 +472,15 @@ msgid ""
 "<varname>max_results</varname> useful for specifying number of best results "
 "or just returning the best result."
 msgstr ""
+"增强功能：2.0.0支持Tiger 2010结构化数据并修改了一些逻辑以提高地理编码的速度和准确性，并将点从中心线偏移到街道地址所在的一侧。 新参数 "
+"<varname>max_results</varname> 可用于指定最佳结果的数量或仅返回最佳结果。"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:225 extras_tigergeocoder.xml:288
 #: extras_tigergeocoder.xml:377
 #, no-c-format
 msgid "Examples: Basic"
-msgstr ""
+msgstr "示例：基本"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:226
@@ -441,19 +490,21 @@ msgid ""
 "machine with 2GB ram running PostgreSQL 9.1rc1/PostGIS 2.0 loaded with all "
 "of MA,MN,CA, RI state Tiger data loaded."
 msgstr ""
+"下面的示例计时是在一台 3.0 GHZ 单处理器 Windows 7 计算机上进行的，该计算机具有 2GB 内存，运行 PostgreSQL "
+"9.1rc1/PostGIS 2.0，加载了所有 MA、MN、CA、RI state Tiger 数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:227
 #, no-c-format
 msgid "Exact matches are faster to compute (61ms)"
-msgstr ""
+msgstr "精确匹配的计算速度更快（61 毫秒）"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:229
 #, no-c-format
 msgid ""
 "Even if zip is not passed in the geocoder can guess (took about 122-150 ms)"
-msgstr ""
+msgstr "即使 zip 没有传入地理编码器也可以猜测（大约需要 122-150 毫秒）"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:231
@@ -461,7 +512,7 @@ msgstr ""
 msgid ""
 "Can handle misspellings and provides more than one possible solution with "
 "ratings and takes longer (500ms)."
-msgstr ""
+msgstr "可以处理拼写错误，并提供不止一种可能的解决方案和评级，并且需要更长的时间（500ms）。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:234
@@ -471,12 +522,14 @@ msgid ""
 "<varname>max_results=1</varname>. Only process those not yet geocoded (have "
 "no rating)."
 msgstr ""
+"用于对地址进行批量地理编码。 最简单的方法是设置 <varname>max_results=1</varname>。 "
+"仅处理尚未地理编码的内容（没有评级）。"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:238
 #, no-c-format
 msgid "Examples: Using Geometry filter"
-msgstr ""
+msgstr "示例：使用几何过滤器"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:245
@@ -486,6 +539,9 @@ msgid ""
 "linkend=\"ST_SnapToGrid\"/>, <xref linkend=\"ST_X\"/>, <xref "
 "linkend=\"ST_Y\"/>"
 msgstr ""
+", <xref linkend=\"Pprint_Addy\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
+"linkend=\"ST_SnapToGrid\"/>, <xref linkend=\"ST_X\"/>, <xref "
+"linkend=\"ST_Y\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:254
@@ -500,6 +556,10 @@ msgid ""
 "10. Uses Tiger data (edges, faces, addr), PostgreSQL fuzzy string matching "
 "(soundex, levenshtein)."
 msgstr ""
+"接收 2 条相交的街道以及state、city、zip，并输出位于交叉路口的第一个交叉街道上的一组可能位置，还包括一个 geomout 作为 NAD "
+"83 经纬度中的点位置，一个<varname>标准化地址</varname> (addy ）每个位置以及评级。 评级越低，匹配的可能性越大。 "
+"结果首先按最低评分排序。 可以选择传入最大结果，默认为 10。使用 Tiger 数据（edges、faces、addr）、PostgreSQL "
+"模糊字符串匹配（soundex、levenshtein）。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:259
@@ -533,6 +593,11 @@ msgid ""
 "sorted by lowest rating first. Uses Tiger data (edges,faces,addr), "
 "PostgreSQL fuzzy string matching (soundex,levenshtein)"
 msgstr ""
+"该函数接受两条交叉的街道、一个state、city、zip作为输入，并输出位于交叉口上的第一条街道上的可能位置集合。每个位置包括 NAD 83 "
+"经纬度的点几何、每个位置的规范化地址以及评分。评分越低，匹配度越高。结果按照评分从低到高排序。还可以选择传入最大结果数，默认为 "
+"10。函数返回每个结果的<varname>标准化地址</varname>（addy）、NAD 83 "
+"经纬度的点位置（geomout）以及评分。评分越低，匹配度越高。结果按照评分从低到高排序。此函数使用 Tiger "
+"数据（edges、faces、addr）和 PostgreSQL 模糊字符串匹配（soundex、levenshtein）进行计算"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:289
@@ -542,6 +607,8 @@ msgid ""
 "machine with 2GB ram running PostgreSQL 9.0/PostGIS 1.5 loaded with all of "
 "MA state Tiger data loaded. Currently a bit slow (3000 ms)"
 msgstr ""
+"下面的示例计时是在一台 3.0 GHZ 单处理器 Windows 7 计算机上进行的，该计算机具有 2GB RAM，运行 PostgreSQL "
+"9.0/PostGIS 1.5，并加载了所有 MA 状态 Tiger 数据。 目前有点慢（3000 毫秒）"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:290
@@ -550,6 +617,8 @@ msgid ""
 "Testing on Windows 2003 64-bit 8GB on PostGIS 2.0 PostgreSQL 64-bit Tiger "
 "2011 data loaded -- (41ms)"
 msgstr ""
+"在 Windows 2003 64 位 8GB 上测试 PostGIS 2.0 PostgreSQL 64 位 Tiger 2011 数据加载 -- "
+"(41ms)"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:292
@@ -558,19 +627,21 @@ msgid ""
 "Even if zip is not passed in the geocoder can guess (took about 3500 ms on "
 "the windows 7 box), on the windows 2003 64-bit 741 ms"
 msgstr ""
+"即使没有在地理编码器中传递 zip，也可以猜测（在 Windows 7 上大约花费了 3500 毫秒），在 Windows 2003 64 位上花费了 "
+"741 毫秒"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:299
 #, no-c-format
 msgid ", <xref linkend=\"Pprint_Addy\"/>, <xref linkend=\"ST_AsText\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Pprint_Addy\"/>, <xref linkend=\"ST_AsText\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:307
 #, no-c-format
 msgid ""
 "Returns value of specific setting stored in tiger.geocode_settings table."
-msgstr ""
+msgstr "返回存储在 Tiger.geocode_settings 表中的特定设置的值。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:312
@@ -588,6 +659,8 @@ msgid ""
 "Settings allow you to toggle debugging of functions. Later plans will be to "
 "control rating with settings. Current list of settings are as follows:"
 msgstr ""
+"返回存储在 Tiger.geocode_settings 表中的特定设置的值。 设置允许您切换功能的调试。 稍后的计划将是通过设置来控制评级。 "
+"当前设置列表如下："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:325
@@ -597,12 +670,14 @@ msgid ""
 "geocode_settings_default. Use customized settingsa are in geocode_settings "
 "and only contain those that have been set by user."
 msgstr ""
+"更改：2.2.0：默认设置现在保存在名为 geocode_settings_default 的表中。 "
+"使用自定义设置a位于geocode_settings中，并且仅包含用户设置的设置。"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:332 extras_tigergeocoder.xml:1046
 #, no-c-format
 msgid "Example return debugging setting"
-msgstr ""
+msgstr "返回调试设置示例"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:347
@@ -610,7 +685,7 @@ msgstr ""
 msgid ""
 "Returns census tract or field from tract table of where the geometry is "
 "located. Default to returning short name of tract."
-msgstr ""
+msgstr "从几何图形所在的区域表中返回人口普查区域或字段。 默认返回区域的短名称。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:352
@@ -628,7 +703,7 @@ msgstr ""
 msgid ""
 "Given a geometry will return the census tract location of that geometry. NAD "
 "83 long lat is assumed if no spatial ref sys is specified."
-msgstr ""
+msgstr "给定一个几何图形将返回该几何图形的人口普查区位置。 如果未指定空间参考系统，则假定 NAD 83经纬度。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:364
@@ -639,6 +714,8 @@ msgid ""
 "as well as bg, and tabblock using the <xref "
 "linkend=\"Loader_Generate_Census_Script\"/> script."
 msgstr ""
+"此函数使用人口普查的 <varname>tract</varname>，默认情况下不会加载。如果您已经加载了state表，可以使用 <xref "
+"linkend=\"Loader_Generate_Census_Script\"/> 脚本加载 tract、bg 和 tabblock。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:366
@@ -646,14 +723,14 @@ msgstr ""
 msgid ""
 "If you have not loaded your state data yet and want these additional tables "
 "loaded, do the following"
-msgstr ""
+msgstr "如果您尚未加载状态数据并希望加载这些附加表，请执行以下操作"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:368
 #, no-c-format
 msgid ""
 "then they will be included by the <xref linkend=\"Loader_Generate_Script\"/>."
-msgstr ""
+msgstr "然后它们将被 <xref linkend=\"Loader_Generate_Script\"/>包含。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:385
@@ -667,7 +744,7 @@ msgstr ""
 msgid ""
 "Finds all tables with key columns used in geocoder joins and filter "
 "conditions that are missing used indexes on those columns and will add them."
-msgstr ""
+msgstr "查找具有在地理编码器连接和过滤条件中使用的键列的所有表，这些表缺少这些列上使用的索引，并将添加它们。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:398
@@ -691,6 +768,11 @@ msgid ""
 "generating the create index script, also executes it. It is called as part "
 "of the <filename>update_geocode.sql</filename> upgrade script."
 msgstr ""
+"查找<varname> Tiger </varname>和 <varname>Tiger_data "
+"</varname>架构中的所有表，其中包含在地理编码器连接和过滤器中使用的关键列，这些列上缺少索引，并将输出 SQL DDL "
+"来定义这些表的索引，然后执行生成的脚本。 这是一个辅助函数，它添加了使查询更快所需的新索引，而这些索引可能在加载过程中丢失。 此函数是<xref "
+"linkend=\"Missing_Indexes_Generate_Script\"/>的配套函数，除了生成创建索引脚本之外，还执行它。 它作为 "
+"<filename>update_geocode.sql </filename>升级脚本的一部分被调用。"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:437
@@ -701,6 +783,8 @@ msgid ""
 "stage and load into <varname>tiger_data</varname> schema. Each state script "
 "is returned as a separate record."
 msgstr ""
+"为指定states的指定平台生成 shell 脚本，该脚本将下载 Tiger 人口普查state区、bg 和 tabblocks 数据表、暂存并加载到 "
+"<varname>Tiger_data </varname>架构中。 每个状态脚本都作为单独的记录返回。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:442
@@ -721,6 +805,10 @@ msgid ""
 "stage and load into <varname>tiger_data</varname> schema. Each state script "
 "is returned as a separate record."
 msgstr ""
+"生成一个用于指定平台和指定州的 shell 脚本，该脚本将下载 Tiger 数据中的人口普查州 "
+"<varname>tract</varname>、分组区块 <varname>bg</varname> 和 "
+"<varname>tabblocks</varname> 数据表，然后将这些数据表分阶段加载到 "
+"<varname>tiger_data</varname> 模式中。每个州的脚本将作为一个单独的记录返回。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:454
@@ -731,6 +819,8 @@ msgid ""
 "data. Note the smallest unit it does is a whole state. It will only process "
 "the files in the staging and temp folders."
 msgstr ""
+"它在 Linux 上使用 unzip（默认情况下在 Windows 上使用 7-zip），并使用 wget 进行下载。它使用 <xref "
+"linkend=\"shp2pgsql_usage\"/> 来加载数据。请注意，它的最小处理单元是整个州。它只会处理暂存和临时文件夹中的文件。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:456 extras_tigergeocoder.xml:514
@@ -738,7 +828,7 @@ msgstr ""
 msgid ""
 "It uses the following control tables to control the process and different OS "
 "shell syntax variations."
-msgstr ""
+msgstr "它使用以下控制表来控制进程和不同的操作系统 shell 语法变化。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:460 extras_tigergeocoder.xml:518
@@ -747,7 +837,7 @@ msgstr ""
 msgid ""
 "<varname>loader_variables</varname> keeps track of various variables such as "
 "census site, year, data and staging schemas"
-msgstr ""
+msgstr "<varname>loader_variables</varname> 跟踪各种变量，例如人口普查站点、年份、数据和暂存模式"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:463 extras_tigergeocoder.xml:521
@@ -757,6 +847,8 @@ msgid ""
 "the various executables are located. Comes with windows and linux. More can "
 "be added."
 msgstr ""
+"<varname>loader_platform</varname> 各种平台的配置文件以及各种可执行文件所在的位置。 自带windows和linux。"
+" 还可以添加更多。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:466 extras_tigergeocoder.xml:524
@@ -770,6 +862,10 @@ msgid ""
 "from a table in the tiger schema. e.g. creates <varname>tiger_data.ma_faces</"
 "varname> which inherits from <varname>tiger.faces</varname>"
 msgstr ""
+"<varname>loader_lookuptables</varname> "
+"每条记录定义一种表（州、县）、是否处理其中的记录以及如何加载它们。定义每个记录的导入数据、暂存数据、添加、删除列、索引和约束的步骤。 "
+"每个表都以状态为前缀，并继承自 Tiger 模式中的表。 例如 "
+"创建从<varname>tiger.faces</varname>继承的<varname>tiger_data.ma_faces</varname>"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:470
@@ -779,6 +875,7 @@ msgid ""
 "2.0.0 alpha5, you'll need to run this on the states you have already done to "
 "get these additional tables."
 msgstr ""
+"包含此逻辑，但如果您在 PostGIS 2.0.0 alpha5 之前安装了 Tiger 地理编码器，则需要在已完成的状态上运行此逻辑以获得这些附加表。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:477
@@ -786,13 +883,13 @@ msgstr ""
 msgid ""
 "Generate script to load up data for select states in Windows shell script "
 "format."
-msgstr ""
+msgstr "生成脚本以加载 Windows shell 脚本格式的选定状态的数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:479 extras_tigergeocoder.xml:541
 #, no-c-format
 msgid "Generate sh script"
-msgstr ""
+msgstr "生成sh脚本"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:495
@@ -804,6 +901,8 @@ msgid ""
 "version supports Tiger 2010 structural changes and also loads census tract, "
 "block groups, and blocks tables."
 msgstr ""
+"为指定平台的指定状态生成 shell 脚本，该脚本将下载 Tiger 数据、暂存并加载到 <varname>Tiger_data</varname> "
+"模式中。 每个状态脚本都作为单独的记录返回。 最新版本支持 Tiger 2010 结构变化，还加载人口普查区、区块组和区块表。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:500
@@ -822,6 +921,8 @@ msgid ""
 "that will download Tiger data, stage and load into <varname>tiger_data</"
 "varname> schema. Each state script is returned as a separate record."
 msgstr ""
+"为指定平台的指定状态生成 shell 脚本，该脚本将下载 Tiger 数据、暂存并加载到 <varname>Tiger_data "
+"</varname>模式中。 每个状态脚本都作为单独的记录返回。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:512
@@ -833,6 +934,9 @@ msgid ""
 "this by downloading the files yourself. It will only process the files in "
 "the staging and temp folders."
 msgstr ""
+"它在 Linux 上使用 unzip（在 Windows 上默认为 7-zip）和 wget 来进行下载。 它使用<xref "
+"linkend=\"shp2pgsql_usage\"/>来加载数据。 请注意，它的最小单位是整个状态，但您可以通过自己下载文件来覆盖它。 "
+"它只会处理暂存文件夹和临时文件夹中的文件。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:527
@@ -840,7 +944,7 @@ msgstr ""
 msgid ""
 "Availability: 2.0.0 to support Tiger 2010 structured data and load census "
 "tract (tract), block groups (bg), and blocks (tabblocks) tables ."
-msgstr ""
+msgstr "可用性：2.0.0支持Tiger 2010结构化数据并加载人口普查区（tract）、区块组（bg）和区块（tabblocks）表。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:528
@@ -851,6 +955,9 @@ msgid ""
 "&gt; Query Editor - &gt; Max. characters per column</emphasis> to larger "
 "than 50000 characters."
 msgstr ""
+"如果您使用 pgAdmin 3，请注意默认情况下 pgAdmin 3 会截断长文本。 要修复此问题，请更改<emphasis>文件File -&gt; "
+"Options -&gt;Query Tool -&gt; Query Editor -&gt;Max.每列</emphasis>字符数大于 50000"
+" 个字符。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:537
@@ -859,13 +966,15 @@ msgid ""
 "Using psql where gistest is your database and <filename>/gisdata/data_load."
 "sh</filename> is the file to create with the shell commands to run."
 msgstr ""
+"使用 psql，其中 gitest 是您的数据库，<filename>/gisdata/data_load.sh</filename> 是使用要运行的 "
+"shell 命令创建的文件。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:539
 #, no-c-format
 msgid ""
 "Generate script to load up data for 2 states in Windows shell script format."
-msgstr ""
+msgstr "生成脚本以加载 Windows shell 脚本格式的 2 个状态的数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:549
@@ -874,6 +983,8 @@ msgid ""
 ", <xref linkend=\"Loader_Generate_Nation_Script\"/>, <xref "
 "linkend=\"Drop_State_Tables_Generate_Script\"/>"
 msgstr ""
+", <xref linkend=\"Loader_Generate_Nation_Script\"/>, <xref "
+"linkend=\"Drop_State_Tables_Generate_Script\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:557
@@ -881,7 +992,7 @@ msgstr ""
 msgid ""
 "Generates a shell script for the specified platform that loads in the county "
 "and state lookup tables."
-msgstr ""
+msgstr "为指定平台生成加载到县和州查找表中的 shell 脚本。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:562
@@ -902,6 +1013,12 @@ msgid ""
 "<varname>county_lookup</varname>, <varname>state</varname> tables in "
 "<varname>tiger</varname> schema."
 msgstr ""
+"为指定平台生成 shell 脚本，将 "
+"<varname>County_all</varname>、<varname>county_all_lookup</varname>、<varname>state_all"
+" </varname>表加载到 <varname>Tiger_data</varname> 架构中。 它们分别继承自<varname>tiger "
+"</varname>模式中的 "
+"<varname>County</varname>、<varname>county_lookup</varname>、<varname>state</varname>"
+" 表。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:573
@@ -910,6 +1027,8 @@ msgid ""
 "It uses unzip on Linux (7-zip on Windows by default) and wget to do the "
 "downloading. It uses <xref linkend=\"shp2pgsql_usage\"/> to load in the data."
 msgstr ""
+"它在 Linux 上使用 unzip（在 Windows 上默认为 7-zip）和 wget 来进行下载。 它使用<xref "
+"linkend=\"shp2pgsql_usage\"/>来加载数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:574
@@ -920,6 +1039,10 @@ msgid ""
 "loader_lookuptables</varname> to control the process and different OS shell "
 "syntax variations."
 msgstr ""
+"它使用以下控制表 "
+"<varname>Tiger.loader_platform</varname>、<varname>tiger.loader_variables "
+"</varname>和<varname> Tiger.loader_lookuptables</varname> 来控制进程和不同操作系统 shell "
+"语法变化。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:581
@@ -929,6 +1052,8 @@ msgid ""
 "the various executables are located. Comes with windows and linux/unix. More "
 "can be added."
 msgstr ""
+"<varname>loader_platform</varname> 各种平台的配置文件以及各种可执行文件所在的位置。 带有 windows 和 "
+"linux/unix。 还可以添加更多。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:587
@@ -938,6 +1063,8 @@ msgid ""
 "when enabled, zcta5 data is loaded as a single table called zcta5_all as "
 "part of the nation script load."
 msgstr ""
+"增强：2.4.1 邮政编码 5 制表区域 (zcta5) 加载步骤已修复，启用后，zcta5 数据将作为名为 zcta5_all "
+"的单个表加载，作为国家脚本加载的一部分。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:589
@@ -945,7 +1072,7 @@ msgstr ""
 msgid ""
 "If you want zip code 5 tabulation area (zcta5) to be included in your nation "
 "script load, do the following:"
-msgstr ""
+msgstr "如果您希望将邮政编码 5 制表区域 (zcta5) 包含在您的国家脚本加载中，请执行以下操作："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:590
@@ -956,24 +1083,27 @@ msgid ""
 "load generate and run drop statements <xref "
 "linkend=\"Drop_Nation_Tables_Generate_Script\"/> before you run this script."
 msgstr ""
+"如果您运行的是<varname> Tiger_2010 </varname>版本，并且想要使用较新的 Tiger "
+"数据重新加载为状态，则在运行此脚本之前，您需要首先加载生成并运行 drop 语句<xref "
+"linkend=\"Drop_Nation_Tables_Generate_Script\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:597
 #, no-c-format
 msgid "Generate script script to load nation data Windows."
-msgstr ""
+msgstr "生成脚本来加载Windows的国家数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:599
 #, no-c-format
 msgid "Generate script to load up data for Linux/Unix systems."
-msgstr ""
+msgstr "生成脚本来加载 Linux/Unix 系统的数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:606
 #, no-c-format
 msgid ", <xref linkend=\"Drop_Nation_Tables_Generate_Script\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Drop_Nation_Tables_Generate_Script\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:614
@@ -982,7 +1112,7 @@ msgid ""
 "Finds all tables with key columns used in geocoder joins that are missing "
 "indexes on those columns and will output the SQL DDL to define the index for "
 "those tables."
-msgstr ""
+msgstr "查找具有在地理编码器联接中使用的键列的所有表，这些表缺少这些列上的索引，并将输出 SQL DDL 来定义这些表的索引。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:620
@@ -1005,12 +1135,16 @@ msgid ""
 "indexes being used. If this function outputs nothing, it means all your "
 "tables have what we think are the key indexes already in place."
 msgstr ""
+"查找 <varname>tiger</varname> 和<varname> Tiger_data</varname> "
+"架构中的所有表，其中包含在地理编码器联接中使用的关键列，这些列上缺少索引，并将输出 SQL DDL 来定义这些表的索引。 "
+"这是一个辅助函数，它添加了使查询更快所需的新索引，而这些索引可能在加载过程中丢失。 随着地理编码器的改进，该函数将更新以适应正在使用的新索引。 "
+"如果此函数没有输出任何内容，则意味着您的所有表都具有我们认为的关键索引。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:651
 #, no-c-format
 msgid ", <xref linkend=\"Install_Missing_Indexes\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Install_Missing_Indexes\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:659
@@ -1022,6 +1156,8 @@ msgid ""
 "just the lookup data packaged with the tiger_geocoder (no need for tiger "
 "census data)."
 msgstr ""
+"给定文本街道地址，返回复合的<varname>norm_addy</varname>类型，该类型具有道路后缀、前缀和标准化类型、街道、街道名称等，分为单独的字段。"
+" 该函数仅适用于与 Tiger_geocoder 打包的查找数据（不需要tiger普查数据）。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:665
@@ -1041,6 +1177,8 @@ msgid ""
 "geocoding process to get all addresses into normalized postal form. No other "
 "data is required aside from what is packaged with the geocoder."
 msgstr ""
+"给定文本街道地址，返回复合的<varname>norm_addy</varname>类型，该类型具有道路后缀、前缀和标准化类型、街道、街道名称等，分为单独的字段。"
+" 这是地理编码过程中将所有地址转换为标准化邮政形式的第一步。 除了地理编码器打包的数据之外，不需要其他数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:677
@@ -1053,6 +1191,9 @@ msgid ""
 "abbreviations or alternative namings to the various lookup tables in the "
 "<varname>tiger</varname> schema."
 msgstr ""
+"此函数仅使用使用 Tiger_geocoder "
+"预加载并位于<varname>tiger</varname>模式中的各种方向/状态/后缀查找表，因此不需要您下载tiger普查数据或任何其他附加数据来使用它。"
+" 您可能会发现需要向<varname> Tiger</varname> 模式中的各种查找表添加更多缩写或替代命名。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:679 extras_tigergeocoder.xml:765
@@ -1060,7 +1201,7 @@ msgstr ""
 msgid ""
 "It uses various control lookup tables located in <varname>tiger</varname> "
 "schema to normalize the input address."
-msgstr ""
+msgstr "它使用位于<varname> tiger</varname> 模式中的各种控制查找表来标准化输入地址。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:680 extras_tigergeocoder.xml:766
@@ -1070,6 +1211,7 @@ msgid ""
 "function in this order where () indicates a field required by the geocoder, "
 "[] indicates an optional field:"
 msgstr ""
+"该函数返回的<varname>norm_addy</varname>类型对象中的字段按以下顺序排列，其中()表示地理编码器所需的字段，[]表示可选字段："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:681
@@ -1079,6 +1221,9 @@ msgid ""
 "[internal] [location] [stateAbbrev] [zip] [parsed] [zip4] "
 "[address_alphanumeric]"
 msgstr ""
+"(address) [predirAbbrev] (streetName) [streetTypeAbbrev] [postdirAbbrev] "
+"[internal] [location] [stateAbbrev] [zip] [parsed] [zip4] "
+"[address_alphanumeric]"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:682 extras_tigergeocoder.xml:774
@@ -1086,13 +1231,13 @@ msgstr ""
 msgid ""
 "Enhanced: 2.4.0 norm_addy object includes additional fields zip4 and "
 "address_alphanumeric."
-msgstr ""
+msgstr "增强：2.4.0norm_addy对象包括附加字段zip4和address_alphanumeric。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:685 extras_tigergeocoder.xml:777
 #, no-c-format
 msgid "<varname>address</varname> is an integer: The street number"
-msgstr ""
+msgstr "<varname>address</varname>是一个整数：街道号码"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:688 extras_tigergeocoder.xml:780
@@ -1102,12 +1247,14 @@ msgid ""
 "as N, S, E, W etc. These are controlled using the <varname>direction_lookup</"
 "varname> table."
 msgstr ""
+"<varname>predirAbbrev</varname> 是 varchar：道路的方向前缀，例如 N、S、E、W 等。这些是使用 "
+"<varname>Direction_lookup</varname> 表进行控制的。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:691 extras_tigergeocoder.xml:783
 #, no-c-format
 msgid "<varname>streetName</varname> varchar"
-msgstr ""
+msgstr "<varname>streetName</varname>是varchar"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:694 extras_tigergeocoder.xml:786
@@ -1117,6 +1264,8 @@ msgid ""
 "type: e.g. St, Ave, Cir. These are controlled using the "
 "<varname>street_type_lookup</varname> table."
 msgstr ""
+"<varname>streetTypeAbbrev </varname>varchar 街道类型的缩写版本：例如 St, Ave, Cir。 "
+"这些是使用<varname> street_type_lookup </varname>表进行控制的。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:697 extras_tigergeocoder.xml:789
@@ -1126,6 +1275,8 @@ msgid ""
 "road N, S, E, W etc. These are controlled using the "
 "<varname>direction_lookup</varname> table."
 msgstr ""
+"<varname>postdirAbbrev</varname> varchar类型是 道路 N、S、E、W 等方向的缩写。这些是使用 "
+"<varname>Direction_lookup </varname>表进行控制的。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:700 extras_tigergeocoder.xml:792
@@ -1133,14 +1284,14 @@ msgstr ""
 msgid ""
 "<varname>internal</varname> varchar internal address such as an apartment or "
 "suite number."
-msgstr ""
+msgstr "<varname>internal</varname>varchar类型内部地址，例如公寓或套房号。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:703 extras_tigergeocoder.xml:795
 #, no-c-format
 msgid ""
 "<varname>location</varname> varchar usually a city or governing province."
-msgstr ""
+msgstr "<varname>location</varname> varchar类型， 通常是城市或管辖省份。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:706 extras_tigergeocoder.xml:798
@@ -1149,12 +1300,14 @@ msgid ""
 "<varname>stateAbbrev</varname> varchar two character US State. e.g MA, NY, "
 "MI. These are controlled by the <varname>state_lookup</varname> table."
 msgstr ""
+"<varname>stateAbbrev</varname> varchar类型 两个字符的美国州。 例如MA, NY, MI。 "
+"这些由<varname> state_lookup</varname> 表控制。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:709 extras_tigergeocoder.xml:801
 #, no-c-format
 msgid "<varname>zip</varname> varchar 5-digit zipcode. e.g. 02109."
-msgstr ""
+msgstr "<varname>zip</varname> varchar类型， 5 位邮政编码。 例如 02109。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:712 extras_tigergeocoder.xml:804
@@ -1171,7 +1324,7 @@ msgstr ""
 msgid ""
 "<varname>zip4</varname> last 4 digits of a 9 digit zip code. Availability: "
 "PostGIS 2.4.0."
-msgstr ""
+msgstr "<varname>zip4</varname>9 位邮政编码的最后 4 位数字。 可用性：PostGIS 2.4.0。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:718 extras_tigergeocoder.xml:810
@@ -1181,6 +1334,8 @@ msgid ""
 "alpha characters like 17R. Parsing of this is better using <xref "
 "linkend=\"Pagc_Normalize_Address\"/> function. Availability: PostGIS 2.4.0."
 msgstr ""
+"<varname>address_alphanumeric</varname> 完整的街道号码，即使它具有字母字符（如 17R）。 "
+"对此的解析最好使用<xref linkend=\"Pagc_Normalize_Address\"/> 函数。 可用性：PostGIS 2.4.0。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:727
@@ -1188,13 +1343,13 @@ msgstr ""
 msgid ""
 "Output select fields. Use <xref linkend=\"Pprint_Addy\"/> if you want a "
 "pretty textual output."
-msgstr ""
+msgstr "输出选择字段。 如果您想要漂亮的文本输出，请使用 <xref linkend=\"Pprint_Addy\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:737
 #, no-c-format
 msgid ", <xref linkend=\"Pprint_Addy\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Pprint_Addy\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:745
@@ -1206,6 +1361,8 @@ msgid ""
 "just the lookup data packaged with the tiger_geocoder (no need for tiger "
 "census data). Requires address_standardizer extension."
 msgstr ""
+"给定文本街道地址，返回复合的<varname>norm_addy</varname>类型，该类型具有道路后缀、前缀和标准化类型、街道、街道名称等，分为单独的字段。"
+" 该函数仅适用于与 Tiger_geocoder 打包的查找数据（不需要tiger普查数据）。 需要 address_standardizer 扩展。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:751
@@ -1226,6 +1383,9 @@ msgid ""
 "alternative namings to the various lookup tables in the <varname>tiger</"
 "varname> schema."
 msgstr ""
+"该函数仅使用各种 pagc_* 查找表，这些表由 Tiger_geocoder 预加载并位于<varname> Tiger</varname> "
+"模式中，因此不需要您下载tiger普查数据或任何其他附加数据来使用它。 您可能会发现需要向 <varname>Tiger</varname> "
+"模式中的各种查找表添加更多缩写或替代命名。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:767
@@ -1233,13 +1393,13 @@ msgstr ""
 msgid ""
 "There are slight variations in casing and formatting over the <xref "
 "linkend=\"Normalize_Address\"/>."
-msgstr ""
+msgstr "<xref linkend=\"Normalize_Address\"/> 的大小写和格式略有不同。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:769
 #, no-c-format
 msgid "&address_standardizer_required;"
-msgstr ""
+msgstr "&address_standardizer_required;"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:770
@@ -1248,6 +1408,8 @@ msgid ""
 "(address) [predirAbbrev] (streetName) [streetTypeAbbrev] [postdirAbbrev] "
 "[internal] [location] [stateAbbrev] [zip]"
 msgstr ""
+"(address) [predirAbbrev] (streetName) [streetTypeAbbrev] [postdirAbbrev] "
+"[internal] [location] [stateAbbrev] [zip]"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:771
@@ -1257,18 +1419,20 @@ msgid ""
 "bit richer than norm_addy since its designed to support international "
 "addresses (including country). standardaddr equivalent fields are:"
 msgstr ""
+"目前，address_standardizer 扩展的本机 standardaddr 比norm_addy "
+"丰富一些，因为它旨在支持国际地址（包括国家/地区）。 standardaddr 等效字段是："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:772
 #, no-c-format
 msgid "house_num,predir, name, suftype, sufdir, unit, city, state, postcode"
-msgstr ""
+msgstr "house_num,predir, name, suftype, sufdir, unit, city, state, postcode"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:818
 #, no-c-format
 msgid "Single call example"
-msgstr ""
+msgstr "单次调用示例"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:821
@@ -1283,12 +1447,17 @@ msgid ""
 "linkend=\"Normalize_Address\"/> that uses data created in <xref "
 "linkend=\"Geocode\"/>."
 msgstr ""
+"批量调用。 目前，postgis_tiger_geocoder 包装 address_standardizer 的方式存在速度问题。 "
+"这些问题有望在以后的版本中得到解决。 "
+"为了解决这些问题，如果您需要批量地理编码的速度以批量模式调用生成normaddy，建议您直接调用address_standardizer "
+"standardize_address函数，如下所示，这与我们在<xref "
+"linkend=\"Normalize_Address\"/>中所做的类似，使用在<xref linkend=\"Geocode\"/>中创建的数据 。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:830
 #, no-c-format
 msgid ", <xref linkend=\"Geocode\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Geocode\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:838
@@ -1298,6 +1467,8 @@ msgid ""
 "print representation of it. Usually used in conjunction with "
 "normalize_address."
 msgstr ""
+"给定一个<varname>norm_addy</varname>复合类型对象，返回它的漂亮的打印表示。 "
+"通常与normalize_address结合使用。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:843
@@ -1315,24 +1486,25 @@ msgid ""
 "print representation of it. No other data is required aside from what is "
 "packaged with the geocoder."
 msgstr ""
+"给定一个<varname>norm_addy</varname>复合类型对象，返回它的漂亮的打印表示。 除了地理编码器打包的数据之外，不需要其他数据。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:854
 #, no-c-format
 msgid "Usually used in conjunction with <xref linkend=\"Normalize_Address\"/>."
-msgstr ""
+msgstr "通常与 <xref linkend=\"Normalize_Address\"/> 结合使用。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:862
 #, no-c-format
 msgid "Pretty print a single address"
-msgstr ""
+msgstr "漂亮地打印一个地址"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:865
 #, no-c-format
 msgid "Pretty print address a table of addresses"
-msgstr ""
+msgstr "漂亮的打印地址地址表"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:881
@@ -1343,6 +1515,8 @@ msgid ""
 "cross streets. If include_strnum_range = true, includes the street range in "
 "the cross streets."
 msgstr ""
+"获取已知空间参考系统中的几何点并返回一条记录，其中包含理论上可能的地址数组和交叉街道数组。 如果 include_strnum_range = "
+"true，则包括交叉街道中的街道范围。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:886
@@ -1369,6 +1543,9 @@ msgid ""
 "Addresses are sorted according to which road a point is closest to so first "
 "address is most likely the right one."
 msgstr ""
+"获取已知空间参考中的几何点并返回一条记录，其中包含理论上可能的地址数组和十字街道数组。 如果 include_strnum_range = "
+"true，则包括交叉街道中的街道范围。 如果未传入，则 include_strnum_range 默认为 "
+"false。地址根据点最接近的道路进行排序，因此第一个地址很可能是正确的地址。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:903
@@ -1385,6 +1562,10 @@ msgid ""
 "taking up a good chunk of the street range and the rest of the buildings are "
 "clustered at the end."
 msgstr ""
+"为什么我们说理论地址而不是实际地址。 Tiger 数据没有真实地址，只有街道范围。 因此，理论地址是基于街道范围的内插地址。 "
+"例如，插入我的地址之一会返回 26 Court St. 和 26 Court Sq.，尽管不存在 26 Court Sq. 这样的地方。 "
+"这是因为一个点可能位于 2 条街道的拐角处，因此逻辑会沿着两条街道进行插值。 "
+"该逻辑还假设地址沿着街道均匀分布，这当然是错误的，因为您可以让市政建筑占据街道范围的很大一部分，而其余建筑物则聚集在末端。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:908
@@ -1393,13 +1574,13 @@ msgid ""
 "Note: Hmm this function relies on Tiger data. If you have not loaded data "
 "covering the region of this point, then hmm you will get a record filled "
 "with NULLS."
-msgstr ""
+msgstr "注意：嗯，这个功能依赖于 Tiger 数据。 如果您还没有加载覆盖该点区域的数据，那么您将得到一条充满 NULL 的记录。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:909
 #, no-c-format
 msgid "Returned elements of the record are as follows:"
-msgstr ""
+msgstr "返回的记录元素如下："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:912
@@ -1408,7 +1589,7 @@ msgid ""
 "<varname>intpt</varname> is an array of points: These are the center line "
 "points on the street closest to the input point. There are as many points as "
 "there are addresses."
-msgstr ""
+msgstr "<varname>intpt </varname>是一个点数组：这些是街道上最接近输入点的中心线点。 有多少个地址就有多少个点。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:915
@@ -1420,6 +1601,8 @@ msgid ""
 "in the case when a point is at the corner of 2 or 3 streets, or the point is "
 "somewhere on the road and not off to the side."
 msgstr ""
+"<varname>addy</varname> 是一个norm_addy（规范化地址）数组：这些是适合输入点的可能地址数组。 数组中的第一个最有可能。 "
+"一般来说应该只有一个，除非某个点位于 2 或 3 条街道的拐角处，或者该点位于道路上的某个位置而不是在侧面。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:919
@@ -1428,7 +1611,7 @@ msgid ""
 "<varname>street</varname> an array of varchar: These are cross streets (or "
 "the street) (streets that intersect or are the street the point is projected "
 "to be on)."
-msgstr ""
+msgstr "<varname>street varchar</varname> 数组：这些是交叉街道（或街道）（相交的街道或者是点投影所在的街道）。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:923
@@ -1439,6 +1622,8 @@ msgid ""
 "loaded. Refer to <xref linkend=\"Loader_Generate_Nation_Script\"/> for "
 "details on loading zcta5 data."
 msgstr ""
+"增强：2.4.1 如果加载了可选的 zcta5 数据集，即使未加载特定的状态数据，reverse_geocode 函数也可以解析为状态和 zip。 "
+"有关加载 zcta5 数据的详细信息，请参阅 <xref linkend=\"Loader_Generate_Nation_Script\"/>。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:931
@@ -1449,6 +1634,8 @@ msgid ""
 "that although we don't have 3 streets, PostgreSQL will just return null for "
 "entries above our upper bound so safe to use. This includes street ranges"
 msgstr ""
+"位于两条街道拐角处但最接近一条街道的点示例。 这是 MIT 的大致位置：77 Massachusetts Ave, Cambridge, MA "
+"02139 请注意，虽然我们没有 3 条街道，但 PostgreSQL 只会为高于上限的条目返回 null，因此可以安全使用。 这包括街道范围"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:935
@@ -1457,7 +1644,7 @@ msgid ""
 "Here we choose not to include the address ranges for the cross streets and "
 "picked a location really really close to a corner of 2 streets thus could be "
 "known by two different addresses."
-msgstr ""
+msgstr "在这里，我们选择不包括十字路口的地址范围，并选择了一个非常靠近两条街道拐角处的位置，因此可以通过两个不同的地址来识别。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:939
@@ -1465,7 +1652,7 @@ msgstr ""
 msgid ""
 "For this one we reuse our geocoded example from <xref linkend=\"Geocode\"/> "
 "and we only want the primary address and at most 2 cross streets."
-msgstr ""
+msgstr "对于这一点，我们重用<xref linkend=\"Geocode\"/> 中的地理编码示例，并且只需要主要地址和最多 2 个交叉街道。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:947
@@ -1474,6 +1661,8 @@ msgid ""
 ", <xref linkend=\"Geocode\"/>, <xref "
 "linkend=\"Loader_Generate_Nation_Script\"/>"
 msgstr ""
+", <xref linkend=\"Geocode\"/>, <xref "
+"linkend=\"Loader_Generate_Nation_Script\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:955
@@ -1482,7 +1671,7 @@ msgid ""
 "Loads a defined region of tiger data into a PostGIS Topology and "
 "transforming the tiger data to spatial reference of the topology and "
 "snapping to the precision tolerance of the topology."
-msgstr ""
+msgstr "将tiger数据的定义区域加载到 PostGIS 拓扑中，并将老虎数据转换为拓扑的空间参考，并捕捉到拓扑的精度公差。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:961
@@ -1507,6 +1696,9 @@ msgid ""
 "future be more easily reconciled with tiger data. Returns summary details "
 "about the process."
 msgstr ""
+"将定义的tiger数据区域加载到 PostGIS 拓扑中。 面、节点和边将转换为目标拓扑的空间参考系统，点将捕捉到目标拓扑的容差。 "
+"创建的面、节点、边与原始 Tiger 数据面、节点、边保持相同的 ID，以便数据集将来可以更轻松地与 Tiger 数据进行协调。 "
+"返回有关流程的摘要详细信息。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:976
@@ -1515,7 +1707,7 @@ msgid ""
 "This would be useful for example for redistricting data where you require "
 "the newly formed polygons to follow the center lines of streets and for the "
 "resulting polygons not to overlap."
-msgstr ""
+msgstr "例如，这对于重新划分数据非常有用，在这种情况下，您需要新形成的多边形遵循街道的中心线，并且生成的多边形不重叠。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:978
@@ -1528,6 +1720,9 @@ msgid ""
 "topology records will be created. This function will also fail if you have "
 "not created a topology using the topology functions."
 msgstr ""
+"该功能依赖Tiger数据以及PostGIS拓扑模块的安装。 有关更多信息，请参阅<xref linkend=\"Topology\"/>和<xref "
+"linkend=\"installation_configuration\"/>。 如果您尚未加载覆盖感兴趣区域的数据，则不会创建任何拓扑记录。 "
+"如果您没有使用拓扑函数创建拓扑，此函数也会失败。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:980
@@ -1538,12 +1733,13 @@ msgid ""
 "the situation you may want to increase or lower the precision if you get "
 "topology validation failures."
 msgstr ""
+"大多数拓扑验证错误都是由于公差问题造成的，即变换后边缘点没有完全对齐或重叠。 为了纠正这种情况，如果拓扑验证失败，您可能需要提高或降低精度。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:982
 #, no-c-format
 msgid "Required arguments:"
-msgstr ""
+msgstr "所需参数："
 
 #. Tag: para
 #: extras_tigergeocoder.xml:985
@@ -1551,7 +1747,7 @@ msgstr ""
 msgid ""
 "<varname>topo_name</varname> The name of an existing PostGIS topology to "
 "load data into."
-msgstr ""
+msgstr "<varname>topo_name </varname>要加载数据的现有 PostGIS 拓扑的名称。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:988
@@ -1562,6 +1758,10 @@ msgid ""
 "is to have several more. This is the table to look into to define the region "
 "bounds. e.g <varname>tiger.place</varname>, <varname>tiger.county</varname>"
 msgstr ""
+"<varname>Region_type </varname>边界区域的类型。 "
+"目前仅支持<varname>place</varname>和<varname>county</varname>。 计划是再多几个。 "
+"这是用于定义区域边界的表格。 "
+"例如，<varname>tiger.place</varname>、<varname>tiger.county</varname>"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:991
@@ -1573,12 +1773,15 @@ msgid ""
 "county it is the <varname>cntyidfp</varname> column in <varname>tiger."
 "county</varname>"
 msgstr ""
+"<varname>Region_id</varname> 这就是 TIGER 所说的大地水准面。 它是表中区域的唯一标识符。 对于 "
+"place，它是<varname> Tiger.place</varname> 中的<varname> plcidfp </varname>列。 "
+"对于county，它是 <varname>Tiger.county</varname> 中的<varname> cntyidfp </varname>列"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:1000
 #, no-c-format
 msgid "Example: Boston, Massachusetts Topology"
-msgstr ""
+msgstr "示例：Boston, Massachusetts拓扑"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:1001
@@ -1588,12 +1791,14 @@ msgid ""
 "with tolerance 0.25 feet and then load in Boston city tiger faces, edges, "
 "nodes."
 msgstr ""
+"在 Mass State Plane Feet (2249) 中创建马萨诸塞州波士顿的拓扑，容差为 0.25 "
+"英尺，然后加载到波士顿城市tiger面、边缘、节点。"
 
 #. Tag: title
 #: extras_tigergeocoder.xml:1007
 #, no-c-format
 msgid "Example: Suffolk, Massachusetts Topology"
-msgstr ""
+msgstr "示例： Suffolk, Massachusetts拓扑"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:1008
@@ -1603,6 +1808,8 @@ msgid ""
 "(26986) with tolerance 0.25 meters and then load in Suffolk county tiger "
 "faces, edges, nodes."
 msgstr ""
+"在 Mass State Plane Meters (26986) 中创建马萨诸塞州萨福克市的拓扑，容差为 0.25 "
+"米，然后加载到萨福克县tiger面、边、节点。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:1014
@@ -1611,12 +1818,14 @@ msgid ""
 ", <xref linkend=\"CreateTopoGeom\"/>, <xref linkend=\"TopologySummary\"/>, "
 "<xref linkend=\"ValidateTopology\"/>"
 msgstr ""
+", <xref linkend=\"CreateTopoGeom\"/>, <xref linkend=\"TopologySummary\"/>, "
+"<xref linkend=\"ValidateTopology\"/>"
 
 #. Tag: refpurpose
 #: extras_tigergeocoder.xml:1022
 #, no-c-format
 msgid "Sets a setting that affects behavior of geocoder functions."
-msgstr ""
+msgstr "设置影响地理编码器功能行为的设置。"
 
 #. Tag: funcprototype
 #: extras_tigergeocoder.xml:1027
@@ -1636,6 +1845,8 @@ msgid ""
 "plans will be to control rating with settings. Current list of settings are "
 "listed in <xref linkend=\"Get_Geocode_Setting\"/>."
 msgstr ""
+"设置存储在<varname> Tiger.geocode_settings </varname>表中的特定设置的值。 设置允许您切换功能的调试。 "
+"稍后的计划将是通过设置来控制评级。 当前设置列表列在 <xref linkend=\"Get_Geocode_Setting\"/> 中。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:1047
@@ -1643,4 +1854,4 @@ msgstr ""
 msgid ""
 "If you run <xref linkend=\"Geocode\"/> when this function is true, the "
 "NOTICE log will output timing and queries."
-msgstr ""
+msgstr "如果您在该函数为 true 时运行<xref linkend=\"Geocode\"/>，则 NOTICE 日志将输出计时和查询。"

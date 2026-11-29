@@ -75,7 +75,7 @@ msgstr ""
 #: reference_version.xml:43
 #, no-c-format
 msgid "Availability: 2.5.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.5.0"
 
 #. Tag: para
 #: reference_version.xml:45
@@ -108,7 +108,7 @@ msgstr ""
 #: reference_version.xml:607
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: title
 #: reference_version.xml:59 reference_version.xml:108 reference_version.xml:154
@@ -285,7 +285,7 @@ msgstr ""
 #: reference_version.xml:270
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "Verfügbarkeit: 1.5"
 
 #. Tag: para
 #: reference_version.xml:282
@@ -441,7 +441,7 @@ msgstr ""
 #: reference_version.xml:468
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "Verfügbarkeit: 1.0.0RC1"
 
 #. Tag: refpurpose
 #: reference_version.xml:492

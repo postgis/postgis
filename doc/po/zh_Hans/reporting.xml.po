@@ -18,13 +18,13 @@ msgstr ""
 #: reporting.xml:3
 #, no-c-format
 msgid "Reporting Problems"
-msgstr ""
+msgstr "报告问题"
 
 #. Tag: title
 #: reporting.xml:6
 #, no-c-format
 msgid "Reporting Software Bugs"
-msgstr ""
+msgstr "报告软件错误"
 
 #. Tag: para
 #: reporting.xml:8
@@ -37,6 +37,10 @@ msgid ""
 "info can be extracted running <code>SELECT postgis_full_version()</code> "
 "[for PostGIS] and <code>SELECT version()</code> [for postgresql]."
 msgstr ""
+"有效报告错误是帮助 PostGIS 开发的基本方法。 最有效的错误报告是使 PostGIS "
+"开发人员能够重现它，因此它最好包含触发它的脚本以及有关检测到它的环境的所有信息。 运行 <code>SELECT "
+"postgis_full_version()</code> [对于 PostGIS] 和 <code>SELECT version()</code> "
+"[对于 postgresql] 可以提取足够好的信息。"
 
 #. Tag: para
 #: reporting.xml:16
@@ -72,7 +76,7 @@ msgstr ""
 #: reporting.xml:34
 #, no-c-format
 msgid "Reporting Documentation Issues"
-msgstr ""
+msgstr "报告文档问题"
 
 #. Tag: para
 #: reporting.xml:36
@@ -81,7 +85,7 @@ msgid ""
 "The documentation should accurately reflect the features and behavior of the "
 "software. If it doesn't, it could be because of a software bug or because "
 "the documentation is in error or deficient."
-msgstr ""
+msgstr "文档应准确反映软件的功能和行为。 如果没有，可能是因为软件错误或文档错误或缺陷。"
 
 #. Tag: para
 #: reporting.xml:40
@@ -97,7 +101,7 @@ msgstr ""
 msgid ""
 "If your revision is trivial, just describe it in a new bug tracker issue, "
 "being specific about its location in the documentation."
-msgstr ""
+msgstr "如果您的修订很简单，只需在新的错误跟踪器问题中对其进行描述，并具体说明其在文档中的位置。"
 
 #. Tag: para
 #: reporting.xml:47
@@ -112,7 +116,7 @@ msgstr ""
 #: reporting.xml:54
 #, no-c-format
 msgid "Clone the PostGIS' git repository. On Unix, type:"
-msgstr ""
+msgstr "克隆 PostGIS 的 git 存储库。 在 Unix 上，输入："
 
 #. Tag: command
 #: reporting.xml:57
@@ -124,7 +128,7 @@ msgstr ""
 #: reporting.xml:60
 #, no-c-format
 msgid "This will be stored in the directory postgis"
-msgstr ""
+msgstr "这将存储在 postgis 目录中"
 
 #. Tag: para
 #: reporting.xml:64
@@ -132,7 +136,7 @@ msgstr ""
 msgid ""
 "Make your changes to the documentation with your favorite text editor. On "
 "Unix, type (for example):"
-msgstr ""
+msgstr "使用您最喜欢的文本编辑器对文档进行更改。 在 Unix 上，键入（例如）："
 
 #. Tag: command
 #: reporting.xml:67
@@ -147,7 +151,7 @@ msgid ""
 "Note that the documentation is written in DocBook XML rather than HTML, so "
 "if you are not familiar with it please follow the example of the rest of the "
 "documentation."
-msgstr ""
+msgstr "请注意，该文档是用 DocBook XML 而不是 HTML 编写的，因此如果您不熟悉它，请按照文档其余部分的示例进行操作。"
 
 #. Tag: para
 #: reporting.xml:75
@@ -155,7 +159,7 @@ msgstr ""
 msgid ""
 "Make a patch file containing the differences from the master copy of the "
 "documentation. On Unix, type:"
-msgstr ""
+msgstr "制作一个包含与文档主副本的差异的补丁文件。 在 Unix 上，输入："
 
 #. Tag: command
 #: reporting.xml:78
@@ -167,4 +171,4 @@ msgstr ""
 #: reporting.xml:83
 #, no-c-format
 msgid "Attach the patch to a new issue in bug tracker."
-msgstr ""
+msgstr "将补丁附加到错误跟踪器中的新问题。"

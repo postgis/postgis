@@ -24,25 +24,25 @@ msgstr "Funzioni PostGIS aggiunto o migliorate nella versione %"
 #, no-c-format
 msgid ""
 "The functions given below are PostGIS functions that were added or enhanced."
-msgstr ""
+msgstr "Le seguenti funzioni PostGIS sono quelle aggiunte o migliorate."
 
 #. Tag: para
 #: xsl-config.xml:53
 #, no-c-format
 msgid "Functions new in PostGIS %"
-msgstr ""
+msgstr "Funzioni nuove in PostGIS %"
 
 #. Tag: para
 #: xsl-config.xml:56
 #, no-c-format
 msgid "Functions enhanced in PostGIS %"
-msgstr ""
+msgstr "Funzioni migliorate in PostGIS %"
 
 #. Tag: para
 #: xsl-config.xml:59
 #, no-c-format
 msgid "Functions changed in PostGIS %"
-msgstr ""
+msgstr "Funzioni modificate in PostGIS %"
 
 #. Tag: para
 #: xsl-config.xml:70
@@ -62,6 +62,8 @@ msgstr "Questo metodo supporta le Curve e le Circular String."
 msgid ""
 "For geography this is a thin wrapper around the geometry implementation."
 msgstr ""
+"Per la geografia si tratta di un sottile involucro attorno "
+"all'implementazione della geometria."
 
 #. Tag: para
 #: xsl-config.xml:88
@@ -159,7 +161,7 @@ msgstr "Funzione finestra"
 #: xsl-config.xml:181
 #, no-c-format
 msgid "Requires GEOS (3.9,3.10,3.11,3.12) or higher"
-msgstr ""
+msgstr "Richiede GEOS (3.9,3.10,3.11,3.12) o versioni successive"
 
 #. Tag: para
 #: xsl-config.xml:184

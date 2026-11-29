@@ -429,6 +429,11 @@ msgid ""
 "MultiPolygon, depending on input. If the input linework does not form "
 "polygons, NULL is returned."
 msgstr ""
+"Crée une géométrie aréolaire formée par les lignes constitutives de la "
+"géométrie d'entrée. L'entrée peut être une LineString, MultiLineString, "
+"Polygon, MultiPolygon ou une GeometryCollection. Le résultat est un Polygone"
+" ou un MultiPolygone, en fonction de l'entrée. Si la ligne d'entrée ne forme"
+" pas de polygone, NULL est renvoyé."
 
 #. Tag: para
 #: reference_processing.xml:315
@@ -437,6 +442,9 @@ msgid ""
 "Unlike <xref linkend=\"ST_MakePolygon\"/>, this function accepts rings "
 "formed by multiple lines, and can form any number of polygons."
 msgstr ""
+"Contrairement à <xref linkend=\"ST_MakePolygon\"/>, cette fonction accepte "
+"les anneaux formés par plusieurs lignes et peut former un nombre quelconque "
+"de polygones."
 
 #. Tag: para
 #: reference_processing.xml:318
@@ -445,6 +453,9 @@ msgid ""
 "This function converts inner rings into holes. To turn inner rings into "
 "polygons as well, use <xref linkend=\"ST_Polygonize\"/>."
 msgstr ""
+"Cette fonction convertit les anneaux intérieurs en trous. Pour transformer "
+"les anneaux intérieurs en polygones, utilisez <xref "
+"linkend=\"ST_Polygonize\"/>."
 
 #. Tag: para
 #: reference_processing.xml:323
@@ -453,6 +464,9 @@ msgid ""
 "Input linework must be correctly noded for this function to work properly. "
 "<xref linkend=\"ST_Node\"/> can be used to node lines."
 msgstr ""
+"Les lignes d'entrée doivent être correctement nouées pour que cette fonction"
+" fonctionne correctement. <xref linkend=\"ST_Node\"/> peut être utilisé pour"
+" nouer des lignes."
 
 #. Tag: para
 #: reference_processing.xml:326
@@ -461,6 +475,9 @@ msgid ""
 "If the input linework crosses, this function will produce invalid polygons. "
 "<xref linkend=\"ST_MakeValid\"/> can be used to ensure the output is valid."
 msgstr ""
+"Si le réseau de lignes d'entrée est croisé, cette fonction produira des "
+"polygones non valides. <xref linkend=\"ST_MakeValid\"/> peut être utilisé "
+"pour s'assurer que la sortie est valide."
 
 #. Tag: para
 #: reference_processing.xml:331 reference_processing.xml:1204
@@ -495,6 +512,10 @@ msgid ""
 "linkend=\"ST_BdPolyFromText\"/>, <xref linkend=\"ST_BdMPolyFromText\"/> "
 "(wrappers to this function with standard OGC interface)"
 msgstr ""
+", <xref linkend=\"ST_MakePolygon\"/>, <xref linkend=\"ST_MakeValid\"/>, "
+"<xref linkend=\"ST_Node\"/>, <xref linkend=\"ST_Polygonize\"/>, <xref "
+"linkend=\"ST_BdPolyFromText\"/>, <xref linkend=\"ST_BdMPolyFromText\"/> "
+"(wrappers de cette fonction avec l'interface standard de l'OGC)"
 
 #. Tag: refpurpose
 #: reference_processing.xml:399
@@ -1479,13 +1500,13 @@ msgstr ""
 #: reference_processing.xml:1202
 #, no-c-format
 msgid "Enhanced: 3.3.0 accept a directed parameter."
-msgstr ""
+msgstr "Amélioration : 3.3.0 accepte un paramètre direct."
 
 #. Tag: para
 #: reference_processing.xml:1203
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.11.0 to use the directed parameter."
-msgstr ""
+msgstr "GEOS &gt;= 3.11.0 est nécessaire pour utiliser le paramètre direct."
 
 #. Tag: para
 #: reference_processing.xml:1205
@@ -1605,14 +1626,14 @@ msgstr ""
 #: reference_processing.xml:1300 reference_processing.xml:1982
 #, no-c-format
 msgid "Availability: 3.1.0."
-msgstr ""
+msgstr "Disponibilité : 3.1.0."
 
 #. Tag: para
 #: reference_processing.xml:1301 reference_processing.xml:1365
 #: reference_processing.xml:1983
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0."
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.9.0."
 
 #. Tag: para
 #: reference_processing.xml:1312
@@ -1722,7 +1743,7 @@ msgstr ""
 #: reference_processing.xml:1364
 #, no-c-format
 msgid "Availability: 3.4.0."
-msgstr ""
+msgstr "Disponibilité : 3.4.0."
 
 #. Tag: para
 #: reference_processing.xml:1379
@@ -1933,13 +1954,13 @@ msgstr ""
 #: reference_processing.xml:1529
 #, no-c-format
 msgid "Availability: 2.5.0."
-msgstr ""
+msgstr "Disponibilité : 2.5.0."
 
 #. Tag: para
 #: reference_processing.xml:1532
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.6.0."
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.6.0."
 
 #. Tag: para
 #: reference_processing.xml:1544
@@ -2246,6 +2267,9 @@ msgid ""
 "of a set of geometries. If the input linework does not form any polygons, an "
 "empty GeometryCollection is returned."
 msgstr ""
+"Crée une GeometryCollection contenant les polygones formés par le tracé d'un"
+" ensemble de géométries. Si le tracé en entrée ne forme aucun polygone, une "
+"GeometryCollection vide est renvoyée."
 
 #. Tag: para
 #: reference_processing.xml:1862
@@ -2255,6 +2279,10 @@ msgid ""
 "is intended to form a valid polygonal geometry, use <xref "
 "linkend=\"ST_BuildArea\"/> to prevent holes being filled."
 msgstr ""
+"Cette fonction crée des polygones couvrant toutes les zones délimitées. Si "
+"le résultat est destiné à former une géométrie polygonale valide, utilisez "
+"<xref linkend=\"ST_BuildArea\"/> pour éviter que des trous ne soient "
+"remplis."
 
 #. Tag: para
 #: reference_processing.xml:1868
@@ -2264,6 +2292,10 @@ msgid ""
 "properly. To ensure input is noded use <xref linkend=\"ST_Node\"/> on the "
 "input geometry before polygonizing."
 msgstr ""
+"La géométrie d'entrée doit être correctement nouée pour que cette fonction "
+"fonctionne correctement. Pour s'assurer que l'entrée est nouée, utilisez "
+"<xref linkend=\"ST_Node\"/> sur la géométrie d'entrée avant de la "
+"polygoniser."
 
 #. Tag: para
 #: reference_processing.xml:1876
@@ -2273,6 +2305,9 @@ msgid ""
 "<xref linkend=\"ST_Dump\"/> to convert the polygonized result into separate "
 "polygons."
 msgstr ""
+"Les collections de géométries peuvent être difficiles à manipuler avec des "
+"outils externes. Utilisez <xref linkend=\"ST_Dump\"/> pour convertir le "
+"résultat polygonisé en polygones séparés."
 
 #. Tag: para
 #: reference_processing.xml:1882
@@ -2290,13 +2325,13 @@ msgstr ""
 #: reference_processing.xml:1920
 #, no-c-format
 msgid "Polygonizing a table of linestrings:"
-msgstr ""
+msgstr "Polygonisation d'une table de lignes :"
 
 #. Tag: para
 #: reference_processing.xml:1926
 #, no-c-format
 msgid ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Node\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Node\"/>"
 
 #. Tag: refpurpose
 #: reference_processing.xml:1938
@@ -2710,13 +2745,13 @@ msgstr ""
 #: reference_processing.xml:2225 reference_processing.xml:2401
 #, no-c-format
 msgid "Availability: 3.3.0."
-msgstr ""
+msgstr "Disponibilité : 3.3.0."
 
 #. Tag: para
 #: reference_processing.xml:2226 reference_processing.xml:2402
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.11.0."
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.11.0."
 
 #. Tag: para
 #: reference_processing.xml:2238

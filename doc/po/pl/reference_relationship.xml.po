@@ -64,7 +64,7 @@ msgstr ""
 #: reference_relationship.xml:1882
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -94,27 +94,27 @@ msgstr ""
 #: reference_relationship.xml:1651 reference_relationship.xml:1706
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1646
 #: reference_relationship.xml:1707
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1648
 #: reference_relationship.xml:1709
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:863
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
@@ -147,7 +147,7 @@ msgstr ""
 #: reference_relationship.xml:1856 reference_relationship.xml:1903
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:71
@@ -301,7 +301,7 @@ msgstr ""
 #: reference_relationship.xml:1896
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: para
 #: reference_relationship.xml:142
@@ -458,7 +458,7 @@ msgstr ""
 #: reference_relationship.xml:311
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Dostępność: 1.4.0"
 
 #. Tag: para
 #: reference_relationship.xml:330
@@ -521,7 +521,7 @@ msgstr ""
 #: reference_relationship.xml:395 reference_relationship.xml:479
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Dostępność: 1.2.2"
 
 #. Tag: para
 #: reference_relationship.xml:400 reference_relationship.xml:484
@@ -1024,7 +1024,7 @@ msgstr ""
 #: reference_relationship.xml:861
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_relationship.xml:870
@@ -1870,7 +1870,7 @@ msgstr ""
 #: reference_relationship.xml:1762
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Dostępność: 1.5.0"
 
 #. Tag: para
 #: reference_relationship.xml:1773
@@ -1929,7 +1929,7 @@ msgstr ""
 #: reference_relationship.xml:1839
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1840
