@@ -48,4 +48,5 @@ ERROR:  inspect_table: Column 'geom' is not of geometry type
 FG1|11|t|33|value
 FG2|0|t|10
 FG2|1|t|
+FG_GEOGRAPHY|t
 FG3|t
