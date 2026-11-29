@@ -3568,7 +3568,7 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, LWLINE *geom)
 		return -1;
 	}
 	// 3. if any node beside endnodes are found:
-	if (numnodes > (1 + isclosed ? 0 : 1))
+	if (numnodes > 1 || (isclosed && numnodes > 0))
 	{
 		{
 			//   3.2. bail out if any node is in one and not the other

@@ -66,11 +66,11 @@ static void combine_lexemes(STAND_PARAM *, struct morph *, DEF *);
 static int phrase_from_morphs(struct morph *, char *, int, int);
 
 #define MAKE_DEFAULT_DEF_FIRST(DTOKEN, TOKEN) \
-	if ((glo_p->default_def[DTOKEN] = create_def(TOKEN, NULL, 0, TRUE, glo_p->process_errors)) == NULL) \
+	if (!(glo_p->default_def[DTOKEN] = create_def(TOKEN, NULL, 0, TRUE, glo_p->process_errors))) \
 	return FALSE
 
 #define MAKE_DEFAULT_DEF_NEXT(DTOKEN, TOKEN) \
-	if ((glo_p->default_def[DTOKEN]->Next = create_def(TOKEN, NULL, 1, TRUE, glo_p->process_errors)) == NULL) \
+	if (!(glo_p->default_def[DTOKEN]->Next = create_def(TOKEN, NULL, 1, TRUE, glo_p->process_errors))) \
 	return FALSE
 
 /* --------------------------------------------------------------
@@ -319,7 +319,7 @@ process_lexeme(STAND_PARAM *s_p, int cur_m, int base_m)
 		Ceiling = phrase_from_morphs(morph_ptr, LTarget, base_m, Ceiling);
 
 		if ((cur_entry = find_entry(s_p->lexicon, /* 2007-11-20 hash table */
-					    LTarget)) != NULL)
+					    LTarget)))
 		{
 			/* -- Before accepting an entry from the lexicon, it may be
 			   necessary to establish that the entry does not subsume a

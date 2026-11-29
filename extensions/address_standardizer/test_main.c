@@ -68,7 +68,7 @@ parse_csv(char *buf, int *seq, char *word, char *stdword, int *token)
 	char *next_str;
 	char num_str[512];
 
-	if ((next_str = convert_field(num_str, buf)) == NULL)
+	if (!(next_str = convert_field(num_str, buf)))
 		return 0;
 	sscanf(num_str, "%d", seq);
 	next_str = convert_field(word, next_str);

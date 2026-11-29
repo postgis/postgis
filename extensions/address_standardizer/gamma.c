@@ -392,8 +392,8 @@ rules_ready(RULES *rules)
 	rules->r_p->num_nodes = rules->last_node;
 
 	/* -- create the global Gamma function matrix -- */
-	if ((rules->r_p->gamma_matrix = precompute_gamma_function(
-		 rules->err_p, rules->Trie, rules->r_p->output_link, rules->last_node)) == NULL)
+	if (!(rules->r_p->gamma_matrix =
+		  precompute_gamma_function(rules->err_p, rules->Trie, rules->r_p->output_link, rules->last_node)))
 	{
 		PAGC_DESTROY_2D_ARRAY(rules->Trie, NODE, rules->last_node);
 		rules->Trie = NULL;
@@ -479,7 +479,7 @@ create_rules(const char *rule_name, PAGC_GLOBAL *glo_p)
 	r_p->total_key_hits = 0;
 
 	/* -- open the rule file, if possible -- */
-	if ((rule_file = open_aux_file(glo_p, rule_name)) == NULL)
+	if (!(rule_file = open_aux_file(glo_p, rule_name)))
 	{
 		return NULL;
 	}
@@ -629,7 +629,7 @@ create_rules(const char *rule_name, PAGC_GLOBAL *glo_p)
 	}
 
 	/* -- create the global Gamma function matrix -- */
-	if ((r_p->gamma_matrix = precompute_gamma_function(err_p, Trie, o_l, last_node)) == NULL)
+	if (!(r_p->gamma_matrix = precompute_gamma_function(err_p, Trie, o_l, last_node)))
 	{
 		return NULL;
 	}
@@ -727,7 +727,7 @@ classify_link(RULE_PARAM *r_p,
 	else
 	{
 		/* -- if the same input symbols are used... -- */
-		while ((penult = last_key->OutputNext) != NULL)
+		while ((penult = last_key->OutputNext))
 			last_key = penult;
 		last_key->OutputNext = k;
 	}

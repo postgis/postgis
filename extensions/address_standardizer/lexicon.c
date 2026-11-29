@@ -126,14 +126,14 @@ create_lexicon(PAGC_GLOBAL *glo_p, const char *lex_name, const char *gaz_name)
 	FILE *gaz_file, *dict_file;
 	ENTRY **hash_table;
 
-	if ((hash_table = create_hash_table(glo_p->process_errors)) == NULL)
+	if (!(hash_table = create_hash_table(glo_p->process_errors)))
 	{
 		return NULL;
 	}
 	/* 2009-08-13 : support multiple lexicons */
 	if (gaz_name)
 	{
-		if ((gaz_file = open_aux_file(glo_p, gaz_name)) == NULL)
+		if (!(gaz_file = open_aux_file(glo_p, gaz_name)))
 			return NULL;
 		if (!read_lexicon(glo_p->process_errors, hash_table, gaz_file))
 		{
@@ -143,7 +143,7 @@ create_lexicon(PAGC_GLOBAL *glo_p, const char *lex_name, const char *gaz_name)
 		fclose(gaz_file);
 	}
 
-	if ((dict_file = open_aux_file(glo_p, lex_name)) == NULL)
+	if (!(dict_file = open_aux_file(glo_p, lex_name)))
 		return NULL;
 	if (!read_lexicon(glo_p->process_errors, hash_table, dict_file))
 	{
@@ -187,7 +187,7 @@ read_lexicon(ERR_PARAM *err_p, ENTRY **hash_table, FILE *CFile)
 
 		/* -- comma-separated values are handled only as well as necessary
 		   in the present context -- */
-		if ((next_str = convert_field(num_str, record_buffer)) == NULL)
+		if (!(next_str = convert_field(num_str, record_buffer)))
 		{
 			break;
 		}
@@ -399,7 +399,7 @@ add_dict_entry(ERR_PARAM *err_p, ENTRY **hash_table, char *lookup_str, int def_n
 
 		E->Next = hash_table[hash_index]; /* -- collision chain -- */
 		hash_table[hash_index] = E;
-		if ((E->DefList = create_def(t, standard_str, def_num, FALSE, err_p)) == NULL)
+		if (!(E->DefList = create_def(t, standard_str, def_num, FALSE, err_p)))
 		{
 			return ERR_FAIL;
 		}
@@ -440,7 +440,7 @@ append_new_def(ERR_PARAM *err_p, ENTRY *E, SYMB t, char *text, int def_num)
 			return FALSE;
 		}
 	}
-	if ((D = create_def(t, text, def_num, FALSE, err_p)) == NULL)
+	if (!(D = create_def(t, text, def_num, FALSE, err_p)))
 	{
 		return ERR_FAIL;
 	}

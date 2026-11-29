@@ -323,9 +323,9 @@ _Scan_Next_(STAND_PARAM *__stand_param__, char *__in_ptr__)
 		return __src__;
 	}
 	/*-- <remarks> Type 2 terminators ( spacing ) </remarks> --*/
-	if (strchr(__spacer__, a) != NULL)
+	if (strchr(__spacer__, a))
 	{
-		NO_COLLECT_WHILE(a != SENTINEL && strchr(__spacer__, a) != NULL);
+		NO_COLLECT_WHILE(a != SENTINEL && strchr(__spacer__, a));
 		set_term(__stand_param__, 2, __scan_buf__);
 		/*-- <remarks> Retain position </remarks> --*/
 		return (__src__);
@@ -634,7 +634,7 @@ init_stand_process(PAGC_GLOBAL *__pagc_global__,
 		   const char *__gazetteer_name__,
 		   const char *__featword_name__)
 {
-	if ((__pagc_global__->rules = create_rules(__rule_name__, __pagc_global__)) == NULL)
+	if (!(__pagc_global__->rules = create_rules(__rule_name__, __pagc_global__)))
 	{
 		return FALSE;
 	}
@@ -644,13 +644,13 @@ init_stand_process(PAGC_GLOBAL *__pagc_global__,
 	{
 		return FALSE;
 	}
-	if ((__pagc_global__->poi_lexicon = create_lexicon(__pagc_global__, __featword_name__, NULL)) == NULL)
+	if (!(__pagc_global__->poi_lexicon = create_lexicon(__pagc_global__, __featword_name__, NULL)))
 	{
 		return FALSE;
 	}
 #ifdef GAZ_LEXICON
 	/*-- <revision date='2012-06-01'> Add gaz_lexicon to be triggered on _start_state_ = MACRO </revision> --*/
-	if ((__pagc_global__->gaz_lexicon = create_lexicon(__pagc_global__, __gazetteer_name__, NULL)) == NULL)
+	if (!(__pagc_global__->gaz_lexicon = create_lexicon(__pagc_global__, __gazetteer_name__, NULL)))
 	{
 		return FALSE;
 	}

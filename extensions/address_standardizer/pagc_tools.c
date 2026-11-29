@@ -178,7 +178,7 @@ get_input_line(char *buf, FILE *fp)
 	int i;
 
 	BLANK_STRING(buf);
-	if ((fgets(buf, MAXSTRLEN, fp)) == NULL)
+	if (!fgets(buf, MAXSTRLEN, fp))
 		return FALSE;
 	for (i = strlen(buf); i > 0; i--)
 	{
@@ -241,7 +241,7 @@ parse_file_name(const char *input_path_name, char global_path_separator, char *o
 	}
 	/* copy everything after the delimitor up to the sentinel
 	into the output_tail */
-	if ((dest = output_tail) != NULL)
+	if ((dest = output_tail))
 	{
 		while (TRUE)
 		{

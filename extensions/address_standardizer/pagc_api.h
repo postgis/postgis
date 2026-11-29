@@ -1164,13 +1164,13 @@ int tokenize_landmark_words(char *, char **);
 
 /* -- changed so not to conflict with Windows def --*/
 #define PAGC_FILE_OPEN(HANDLE, FNAME, MODE, WHERE, RET) \
-	if ((HANDLE = fopen(FNAME, MODE)) == NULL) \
+	if (!(HANDLE = fopen(FNAME, MODE))) \
 	{ \
 		RET_ERR1("\nCan't open: %s\n", FNAME, WHERE, RET); \
 	}
 
 #define OPEN_ALLOCATED_NAME(ALLOC_NAME, EXT, HANDLE, NAME, MODE, DS_SYS, WHERE, RET) \
-	if ((ALLOC_NAME = ds_alloc_file_name(DS_SYS, NAME, EXT)) == NULL) \
+	if (!(ALLOC_NAME = ds_alloc_file_name(DS_SYS, NAME, EXT))) \
 	{ \
 		return RET; \
 	} \

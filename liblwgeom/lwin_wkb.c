@@ -722,7 +722,7 @@ static LWCOLLECTION* lwcollection_from_wkb_state(wkb_parse_state *s)
 	for ( i = 0; i < ngeoms; i++ )
 	{
 		geom = lwgeom_from_wkb_state(s);
-		if (lwcollection_add_lwgeom(col, geom) == NULL)
+		if (!lwcollection_add_lwgeom(col, geom))
 		{
 			lwgeom_free(geom);
 			lwgeom_free((LWGEOM *)col);

@@ -1170,7 +1170,7 @@ save_current_composition(STAND_PARAM *__stand_param__,
 	for (__seg__ = __segments__ + depth, lex_pos = FIRST_LEX_POS; __seg__ >= __segments__; __seg__--)
 	{
 		SYMB *__sym_ptr__;
-		if ((__sym_ptr__ = __seg__->Output) == NULL)
+		if (!(__sym_ptr__ = __seg__->Output))
 		{
 			lex_pos = copy_best(__stand_param__, __sym_sel__, __seg__->sub_sym, lex_pos, __best_output__);
 			continue;

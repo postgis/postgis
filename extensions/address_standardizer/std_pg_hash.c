@@ -694,7 +694,7 @@ load_lex(LEXICON *lex, char *tab)
 		return -1;
 	}
 
-	if ((SPIportal = SPI_cursor_open(NULL, SPIplan, NULL, NULL, true)) == NULL)
+	if (!(SPIportal = SPI_cursor_open(NULL, SPIplan, NULL, NULL, true)))
 	{
 		elog(NOTICE, "load_lex: SPI_cursor_open('%s') returns NULL", sql);
 		return -1;
@@ -822,7 +822,7 @@ load_rules(RULES *rules, char *tab)
 		return -1;
 	}
 
-	if ((SPIportal = SPI_cursor_open(NULL, SPIplan, NULL, NULL, true)) == NULL)
+	if (!(SPIportal = SPI_cursor_open(NULL, SPIplan, NULL, NULL, true)))
 	{
 		elog(NOTICE, "load_rules: SPI_cursor_open('%s') returns NULL", sql);
 		return -1;

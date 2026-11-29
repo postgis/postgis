@@ -347,7 +347,7 @@ main(int argc, const char *argv[])
 		return -1;
 	}
 
-	if ((pfile = fopen(argv[1], "r")) == NULL)
+	if (!(pfile = fopen(argv[1], "r")))
 	{
 		perror(argv[1]);
 		return -1;
@@ -361,7 +361,7 @@ main(int argc, const char *argv[])
 	printf("generating %s\n", filename);
 
 	layerCount = 0;
-	while (fgets(line, sizeof line, pfile) != NULL && !isspace(*line))
+	while (fgets(line, sizeof line, pfile) && !isspace(*line))
 	{
 
 		char output[32768];
