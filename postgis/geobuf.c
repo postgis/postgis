@@ -101,7 +101,8 @@ encode_keys(struct geobuf_agg_context *ctx)
 		{
 			if (!geom_found && strcmp(key, ctx->geom_name) == 0)
 			{
-				if (typoid != postgis_oid(GEOMETRYOID))
+				/* Geography carries the same coordinates; keep rejecting other types. */
+				if (typoid != postgis_oid(GEOMETRYOID) && typoid != postgis_oid(GEOGRAPHYOID))
 					elog(ERROR, "%s: Column '%s' is not of geometry type", __func__, key);
 				ctx->geom_index = i;
 				geom_found = 1;
