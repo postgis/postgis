@@ -668,7 +668,24 @@ flatgeobuf_decode_row(struct flatgeobuf_decode_ctx *ctx)
 		isnull[j] = true;
 	isnull[0] = false;
 
-	values[0] = Int32GetDatum(ctx->fid);
+	/* Preserve the target Datum width: heap_form_tuple trusts the declared
+	 * column type, so an int4 Datum cannot be reused for int2 or int8. */
+	switch (getBaseType(TupleDescAttr(ctx->tupdesc, 0)->atttypid))
+	{
+	case INT2OID:
+		if (ctx->fid > PG_INT16_MAX)
+			ereport(ERROR,
+				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+				 errmsg("FlatGeobuf feature ID exceeds smallint range")));
+		values[0] = Int16GetDatum(ctx->fid);
+		break;
+	case INT8OID:
+		values[0] = Int64GetDatum(ctx->fid);
+		break;
+	default:
+		values[0] = Int32GetDatum(ctx->fid);
+		break;
+	}
 
 	flatgeobuf_check_sizeprefix(ctx->ctx);
 	if (flatgeobuf_decode_feature(ctx->ctx))
