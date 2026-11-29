@@ -12,6 +12,13 @@ file: restrict those write privileges and upgrade PROJ. Packagers must
 configure PostGIS with the absolute trusted PROJ data directory using
 --with-projdatadir.
 
+Out-db raster paths that need the network are now refused before GDAL contacts
+them unless postgis.gdal_enabled_drivers contains VSICURL or ENABLE_ALL. This
+now covers ST_BandFileSize, ST_BandFileTimestamp and ST_BandMetaData, chained
+virtual file systems such as /vsizip//vsicurl/, and plain URLs. With GDAL older
+than 3.6 these three functions need VSICURL for every /vsi path other than
+/vsimem/, local archives included.
+
 * Breaking Changes *
 
  - GT-591, #2630, Fix UpdateGeometrySRID argument name (Darafei Praliaskouski;
@@ -416,6 +423,9 @@ configure PostGIS with the absolute trusted PROJ data directory using
  - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
           raster_overviews views (reported by Sven Klemm / Tiger Data;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
  - GH-1194, [raster] Stop rejecting or silently zeroing small non-zero scales
           and skews in ST_Reskew and raster warping (Darafei Praliaskouski)
  - GT-867, [topology] Quote identifiers and apply database search paths safely
