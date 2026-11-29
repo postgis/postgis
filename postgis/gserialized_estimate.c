@@ -1865,17 +1865,9 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 	/* Initialize nd_box. */
 	nd_box_from_gbox(box, &nd_box);
 
-	/* Non-finite query bounds cannot be mapped to histogram cells. */
-	for (d = 0; d < ndims_max; d++)
-	{
-		if (!isfinite(nd_box.min[d]) || !isfinite(nd_box.max[d]))
-			return FALLBACK_ND_SEL;
-	}
-
 	/*
-	 * To return 2D stats on an ND sample, we need to make the
-	 * 2D box cover the full range of the other dimensions in the
-	 * histogram.
+	 * In 2D mode, bounds on other dimensions do not affect the estimate.
+	 * Decide the dimensionality before validating or clamping query bounds.
 	 */
 	POSTGIS_DEBUGF(3, " mode: %d", mode);
 	if (mode == 2)
@@ -1884,6 +1876,22 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 		ndims_max = 2;
 	}
 
+	/* Clamp infinite bounds to the histogram domain; NaN has no ordering. */
+	for (d = 0; d < ndims_max; d++)
+	{
+		if (isnan(nd_box.min[d]) || isnan(nd_box.max[d]))
+			return FALLBACK_ND_SEL;
+		if (isinf(nd_box.min[d]))
+			nd_box.min[d] = nd_box.min[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+		if (isinf(nd_box.max[d]))
+			nd_box.max[d] = nd_box.max[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+	}
+
+	/*
+	 * To return 2D stats on an ND sample, we need to make the
+	 * 2D box cover the full range of the other dimensions in the
+	 * histogram.
+	 */
 	POSTGIS_DEBUGF(3, " nd_stats->extent: %s", nd_box_to_json(&(nd_stats->extent), nd_stats->ndims));
 	POSTGIS_DEBUGF(3, " nd_box: %s", nd_box_to_json(&(nd_box), gbox_ndims(box)));
 
