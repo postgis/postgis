@@ -291,6 +291,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Hardening *
 
+ - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
+          that expand more than 10000 times instead of exhausting memory
+          (Darafei Praliaskouski)
  - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting and keep
           complete ST_Dump paths (reported by dmyzl;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
