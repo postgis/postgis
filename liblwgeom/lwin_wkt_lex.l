@@ -2,7 +2,7 @@
 
 /* The lexer */
 
-#include <ctype.h>
+#include "lwascii.h"
 #include <stdio.h>
 #include <string.h>
 #include "lwin_wkt.h"
@@ -105,9 +105,9 @@ EMPTY { return EMPTY_TOK; }
 
 [zZ]|[mM]|[zZ][mM] {
 	LWDEBUG(5,"DIMENSIONALITY");
-	if (toupper(wkt_yytext[0]) == 'Z' && toupper(wkt_yytext[1]) == 'M')
+	if (wkt_yyleng == 2)
 		wkt_yylval.stringvalue = "ZM";
-	else if (toupper(wkt_yytext[0]) == 'Z')
+	else if (lw_ascii_toupper(wkt_yytext[0]) == 'Z')
 		wkt_yylval.stringvalue = "Z";
 	else
 		wkt_yylval.stringvalue = "M";

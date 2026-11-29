@@ -55,6 +55,8 @@ configure PostGIS with the absolute trusted PROJ data directory using
 
 * Bug Fixes *
 
+ - #6153, GT-1020, Fold ASCII syntax and loader names independently of locale
+   (reported by Greg Troxel, Regina Obe; fixed by Darafei Praliaskouski)
  - #5334, GT-987, GT-406, [topology] Keep absolute edge links in sync on UPDATE
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #6139, GT-1049, Fix CurvePolygon winding in ST_IsPolygonCW, ST_IsPolygonCCW,

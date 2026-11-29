@@ -27,7 +27,6 @@
  *
  */
 
-#include <ctype.h> /* for isspace */
 #include <postgres.h> /* for palloc */
 #include <executor/spi.h>
 #include <utils/memutils.h>
@@ -41,6 +40,7 @@
 
 #include "lwgeom_pg.h" /* for postgis_spatial_ref_sys */
 #include "rtpg_internal.h"
+#include "lwascii.h"
 
 /**
  * Validate a user-supplied raster map algebra callback before invoking it.
@@ -172,10 +172,8 @@ rtpg_strreplace(
 
 char *
 rtpg_strtoupper(char * str) {
-	int j;
-
-	for (j = strlen(str) - 1; j >= 0; j--)
-		str[j] = toupper(str[j]);
+	for (char *ch = str; *ch; ch++)
+		*ch = pg_ascii_toupper(*ch);
 
 	return str;
 }
@@ -312,14 +310,14 @@ rtpg_trim(const char *input) {
 		return (char *) input;
 
 	/* trim left */
-	while (isspace(*input) && *input != '\0')
+	while (lw_ascii_isspace(*input))
 		input++;
 
 	/* trim right */
 	inputlen = strlen(input);
 	if (inputlen) {
 		ptr = ((char *) input) + inputlen;
-		while (isspace(*--ptr))
+		while (lw_ascii_isspace(*--ptr))
 			offset++;
 	}
 
