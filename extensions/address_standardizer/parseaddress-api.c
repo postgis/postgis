@@ -109,7 +109,7 @@ strtoupper(char *s)
 
 #if PCRE_VERSION <= 1
 int
-match(char *pattern, char *s, int *ovect, int options)
+match(const char *pattern, char *s, int *ovect, int options)
 {
 	const char *error;
 	int erroffset;
@@ -132,7 +132,7 @@ match(char *pattern, char *s, int *ovect, int options)
 }
 #else
 int
-match(char *pattern, char *s, int *ovect, int options)
+match(const char *pattern, char *s, int *ovect, int options)
 {
 	int errorcode;
 	PCRE2_SIZE erroffset;
@@ -195,7 +195,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 	char *stregx;
 	char *caregx;
 	char *state = NULL;
-	char *regx;
+	const char *regx;
 	int mi;
 	size_t ui, uj;
 	int rc;
@@ -374,23 +374,23 @@ parseaddress(HHash *stH, char *s, int *reterr)
 	mi = 0;
 
 	regx = "(?:,\\s*)([^,]+)$";
-	rc = match((char *)regx, s, ovect, 0);
+	rc = match(regx, s, ovect, 0);
 	if (rc <= 0)
 	{
 		/* look for state specific regex */
 		mi++;
-		regx = (char *)get_state_regex(ret->st);
+		regx = get_state_regex(ret->st);
 		if (regx)
-			rc = match((char *)regx, s, ovect, 0);
+			rc = match(regx, s, ovect, 0);
 	}
 	DBG("Checked for comma: %d", rc);
 	if (rc <= 0 && ret->st && strlen(ret->st))
 	{
 		/* look for state specific regex */
 		mi++;
-		regx = (char *)get_state_regex(ret->st);
+		regx = get_state_regex(ret->st);
 		if (regx)
-			rc = match((char *)regx, s, ovect, 0);
+			rc = match(regx, s, ovect, 0);
 	}
 	DBG("Checked for state-city: %d", rc);
 	if (rc <= 0)
@@ -400,7 +400,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 		for (i = 0; i < nreg; i++)
 		{
 			mi++;
-			rc = match((char *)t_regx[i], s, ovect, 0);
+			rc = match(t_regx[i], s, ovect, 0);
 			DBG("    rc=%d, i=%d", rc, i);
 			if (rc > 0)
 				break;
