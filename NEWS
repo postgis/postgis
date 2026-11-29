@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1059, [geography] Initialize the spheroid for ST_Distance when an SRID
+   lookup fails (reported by Sven Klemm / Tiger Data; fixed by Aleksander
+   Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1022, [geography] Skip empty members when computing ST_Centroid
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
