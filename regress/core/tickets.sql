@@ -1969,6 +1969,8 @@ SELECT '#6157.a', ST_AsText(ST_Split(
 SELECT '#6157.b', ST_AsText(ST_Split(
   'LINESTRING(0 0,10 10,10 0,0 10)'::geometry,
   'LINESTRING(100 100,101 101)'::geometry));
+-- A simple line isolates splitting at the blade from GEOS-version-dependent
+-- noding at a self-intersection of the input line.
 SELECT '#6157.c', ST_AsText(ST_Split(
-  'LINESTRING(0 0,10 10,10 0,0 10)'::geometry,
+  'LINESTRING(0 0,10 10)'::geometry,
   'LINESTRING(0 2,10 2)'::geometry));
