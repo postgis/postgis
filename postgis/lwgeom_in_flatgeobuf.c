@@ -116,7 +116,8 @@ flatgeobuf_type_compatible(uint8_t fgb_type, Oid pgtype)
 	case flatgeobuf_column_type_double:
 		return pgtype == FLOAT8OID;
 	case flatgeobuf_column_type_string:
-		return pgtype == TEXTOID || pgtype == VARCHAROID;
+		return pgtype == TEXTOID || pgtype == VARCHAROID || pgtype == DATEOID || pgtype == TIMEOID ||
+		       pgtype == TIMESTAMPOID;
 	case flatgeobuf_column_type_datetime:
 		return pgtype == DATEOID || pgtype == TIMEOID || pgtype == TIMESTAMPOID || pgtype == TIMESTAMPTZOID;
 	case flatgeobuf_column_type_json:
