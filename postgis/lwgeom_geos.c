@@ -2938,11 +2938,6 @@ issimple(PG_FUNCTION_ARGS)
 	lwgeom_free(lwgeom_in);
 	PG_FREE_IF_COPY(geom, 0);
 
-	if (result == -1)
-	{
-		PG_RETURN_NULL(); /*never get here */
-	}
-
 	PG_RETURN_BOOL(result);
 }
 

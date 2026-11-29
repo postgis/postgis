@@ -3696,13 +3696,7 @@ RASTER_clip(PG_FUNCTION_ARGS)
 			nodataval = rt_band_get_min_value(input_band);
 		}
 
-		if (rt_raster_generate_new_band(rtn, pixtype, nodataval, hasnodata, nodataval, i) < 0)
-		{
-			rtpg_clip_arg_destroy(arg);
-			PG_FREE_IF_COPY(pgraster, 0);
-			elog(ERROR, "RASTER_clip: Could not add new band in output raster");
-			PG_RETURN_NULL();
-		}
+		rt_raster_generate_new_band(rtn, pixtype, nodataval, hasnodata, nodataval, (int)i);
 
 		if (rt_band_get_isnodata_flag(input_band))
 		{
@@ -3758,13 +3752,7 @@ RASTER_clip(PG_FUNCTION_ARGS)
 					continue;
 				}
 
-				if (rt_band_set_pixel(output_band, x, y, value, NULL))
-				{
-					rtpg_clip_arg_destroy(arg);
-					PG_FREE_IF_COPY(pgraster, 0);
-					elog(ERROR, "RASTER_clip: Could not set pixel value");
-					PG_RETURN_NULL();
-				}
+				rt_band_set_pixel(output_band, x, y, value, NULL);
 			}
 		}
 	}
@@ -5181,7 +5169,7 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 				 "RASTER_mapAlgebraExpr: Band is a nodata band, returning "
 				 "a raster filled with nodata");
 
-		ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
 
 		/* Free memory */
 		if (initexpr)
@@ -5314,7 +5302,7 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	 * Create the raster receiving all the computed values. Initialize it to the
 	 * new initial value
 	 **/
-	ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
 
 	/**
 	 * Optimization: If expression is NULL, or all the pixels could be set in
@@ -5944,7 +5932,7 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 				 "RASTER_mapAlgebraFct: Band is a nodata band, returning "
 				 "a raster filled with nodata");
 
-		ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
 
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
@@ -5966,7 +5954,7 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 	 * Create the raster receiving all the computed values. Initialize it to the
 	 * new initial value
 	 **/
-	ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
 
 	/* Get the new raster band */
 	newband = rt_raster_get_band(newrast, 0);
@@ -7251,20 +7239,8 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		nodataval = rt_pixtype_get_min_value(pixtype);
 	}
 
-	/* add band to output raster */
-	if (rt_raster_generate_new_band(raster, pixtype, nodataval, 1, nodataval, 0) < 0)
-	{
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		rt_raster_destroy(raster);
-		elog(ERROR, "RASTER_mapAlgebra2: Could not add new band to output raster");
-		PG_RETURN_NULL();
-	}
+	/* Add the output band; rt_raster_generate_new_band raises on failure. */
+	rt_raster_generate_new_band(raster, pixtype, nodataval, 1, nodataval, 0);
 
 	/* get output band */
 	band = rt_raster_get_band(raster, 0);
@@ -7963,31 +7939,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 				/* burn pixel if haspixel != 0 */
 				if (haspixel)
-				{
-					if (rt_band_set_pixel(band, x, y, pixel, NULL) != ES_NONE)
-					{
-
-						if (calltype == TEXTOID)
-						{
-							for (k = 0; k < spi_count; k++)
-								SPI_freeplan(spi_plan[k]);
-							SPI_finish();
-						}
-
-						for (k = 0; k < set_count; k++)
-						{
-							if (_rast[k] != NULL)
-								rt_raster_destroy(_rast[k]);
-							if (pgrastpos[k] != -1)
-								PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-						}
-						rt_raster_destroy(raster);
-
-						elog(ERROR,
-						     "RASTER_mapAlgebra2: Could not set pixel value of output raster");
-						PG_RETURN_NULL();
-					}
-				}
+					rt_band_set_pixel(band, x, y, pixel, NULL);
 
 				POSTGIS_RT_DEBUGF(5, "(x, y, val) = (%d, %d, %f)", x, y, haspixel ? pixel : nodataval);
 
