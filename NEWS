@@ -274,6 +274,9 @@ PostGIS 3.7.1dev
           1000 times faster (87 s to 0.1 s in our test): each strip is decoded
           once instead of once per tile (requested by Regina Obe;
           implemented by Darafei Praliaskouski)
+ - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
+          time and timestamp according to the target column type
+          (Darafei Praliaskouski)
 
 * Enhancements *
 
