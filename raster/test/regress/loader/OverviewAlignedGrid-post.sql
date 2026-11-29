@@ -1,2 +1,2 @@
 -- "loadedrast" is removed automatically.
-DROP TABLE o_3_loadedrast;
+DROP TABLE o_2_loadedrast;

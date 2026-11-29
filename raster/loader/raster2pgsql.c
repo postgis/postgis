@@ -1884,9 +1884,12 @@ build_overview(int idx,
 			double offset = (origin[axis] - snapped[axis]) / factor;
 			if (offset > alignment_epsilon)
 			{
-				dst_offset[axis] = offset;
-				dst_size[axis] = info->dim[axis] / (double)factor;
-				dimOv[axis] = (int)floor(offset + dst_size[axis] + 0.5 - alignment_epsilon);
+				/* VRT windows are integer-valued: round the start and derive
+				 * width from the rounded extent to avoid shifting pixels. */
+				dimOv[axis] =
+				    (int)floor(offset + info->dim[axis] / (double)factor + 0.5 - alignment_epsilon);
+				dst_offset[axis] = floor(offset + 0.5);
+				dst_size[axis] = dimOv[axis] - dst_offset[axis];
 			}
 		}
 		GDALApplyGeoTransform(refinfo->gt, snapped[0], snapped[1], &gtOv[0], &gtOv[3]);

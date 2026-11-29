@@ -1,1 +1,1 @@
--C -l 3 {regdir}/OverviewAlignedGridA.tif
+-C -l 2 {regdir}/OverviewAlignedGridA.tif
