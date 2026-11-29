@@ -2305,6 +2305,8 @@ lwgeom_distance_spheroid(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, const SPH
 		for (i = 0; i < col->ngeoms; i++)
 		{
 			double geom_distance = lwgeom_distance_spheroid(col->geoms[i], lwgeom2, spheroid, tolerance);
+			if (geom_distance < 0.0)
+				continue;
 			if (geom_distance < distance)
 				distance = geom_distance;
 			if (distance <= tolerance)
@@ -2323,6 +2325,8 @@ lwgeom_distance_spheroid(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, const SPH
 		for (i = 0; i < col->ngeoms; i++)
 		{
 			double geom_distance = lwgeom_distance_spheroid(lwgeom1, col->geoms[i], spheroid, tolerance);
+			if (geom_distance < 0.0)
+				continue;
 			if (geom_distance < distance)
 				distance = geom_distance;
 			if (distance <= tolerance)
