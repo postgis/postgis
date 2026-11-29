@@ -266,6 +266,8 @@ PostGIS 3.7.1dev
  - GT-1045, [topology] Keep topology schemas out of search_path
    (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data; fixed by
    Darafei Praliaskouski)
+ - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
+   (Aleksander Alekseev / Tiger Data)
 
 * Enhancements *
 
