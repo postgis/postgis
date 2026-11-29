@@ -237,6 +237,9 @@ PostGIS 3.7.1dev
           spheroid before making it a sphere (Esteban Zimanyi)
  - #6144, GT-1026, ST_CreateOverview rejects missing tile-height constraints
    (reported by amorevosgeo; fixed by Darafei Praliaskouski)
+ - #6133, GT-1028, Fix geography interpolation on meridians and preserve Z/M in
+   ST_LineInterpolatePoint, ST_LineInterpolatePoints, and ST_LineSubstring
+   (Esteban Zimányi, Darafei Praliaskouski)
 
 * Enhancements *
 
