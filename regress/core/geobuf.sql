@@ -1,4 +1,6 @@
 --set client_min_messages to DEBUG3;
+SELECT 'geography_by_name', ST_AsGeobuf(q, 'g') IS NOT NULL
+FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) AS q;
 SELECT 'T1', encode(ST_AsGeobuf(q, 'geom'), 'base64')
     FROM (SELECT ST_MakePoint(1.1, 2.1) AS geom) AS q;
 SELECT 'T2', encode(ST_AsGeobuf(q, 'geom'), 'base64')
