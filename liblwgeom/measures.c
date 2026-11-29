@@ -1340,22 +1340,16 @@ lw_dist2d_seg_arc(const POINT2D *A1,
 	double radius_C; /* radius of arc circle */
 	POINT2D D;       /* point on A closest to C */
 	double dist_C_D; /* distance from C to D */
+	int pt_in_arc, pt_in_seg;
 	DISTPTS dltmp;
 
 	/* Bail out on crazy modes */
 	if (dl->mode < 0)
 		lwerror("lw_dist2d_seg_arc does not support maxdistance mode");
 
-	if (p2d_same(A1, A2))
-		return lw_dist2d_pt_arc(A1, B1, B2, B3, dl);
-
+	/* What if the "arc" is a point? */
 	if (lw_arc_is_pt(B1, B2, B3))
-	{
-		dl->twisted = -dl->twisted;
-		int result = lw_dist2d_pt_seg(B1, A1, A2, dl);
-		dl->twisted = -dl->twisted;
-		return result;
-	}
+		return lw_dist2d_pt_seg(B1, A1, A2, dl);
 
 	/* Calculate center and radius of the circle. */
 	radius_C = lw_arc_center(B1, B2, B3, &C);
@@ -1372,7 +1366,9 @@ lw_dist2d_seg_arc(const POINT2D *A1,
 	D = dltmp.p1;
 	dist_C_D = dltmp.distance;
 
-	/* Check whether either circle intersection lies on both inputs. */
+	/* Line intersects circle, maybe arc intersects edge? */
+	/* If so, that's the closest point. */
+	/* If not, the closest point is one of the end points of A */
 	if (dist_C_D < radius_C)
 	{
 		double length_A;      /* length of the segment A */
@@ -1405,54 +1401,96 @@ lw_dist2d_seg_arc(const POINT2D *A1,
 		F.y = D_line.y + (A2->y - A1->y) * dist_D_EF / length_A;
 
 		/* If E is within A and within B then it's an intersection point */
-		if (lw_pt_in_arc(&E, B1, B2, B3) && lw_pt_in_seg(&E, A1, A2))
+		pt_in_arc = lw_pt_in_arc(&E, B1, B2, B3);
+		pt_in_seg = lw_pt_in_seg(&E, A1, A2);
+
+		if (pt_in_arc && pt_in_seg)
 		{
 			lw_dist2d_distpts_set(dl, 0.0, &E, &E);
 			return LW_TRUE;
 		}
 
 		/* If F is within A and within B then it's an intersection point */
-		if (lw_pt_in_arc(&F, B1, B2, B3) && lw_pt_in_seg(&F, A1, A2))
+		pt_in_arc = lw_pt_in_arc(&F, B1, B2, B3);
+		pt_in_seg = lw_pt_in_seg(&F, A1, A2);
+
+		if (pt_in_arc && pt_in_seg)
 		{
 			lw_dist2d_distpts_set(dl, 0.0, &F, &F);
 			return LW_TRUE;
 		}
 	}
 
-	/* At tangency D is already on the segment, including its endpoints. */
+	/* Line grazes circle, maybe arc intersects edge? */
+	/* If so, grazing point is the closest point. */
+	/* If not, the closest point is one of the end points of A */
 	else if (dist_C_D == radius_C)
 	{
-		if (lw_pt_in_arc(&D, B1, B2, B3))
+		/* Closest point D is also the point of grazing */
+		pt_in_arc = lw_pt_in_arc(&D, B1, B2, B3);
+		pt_in_seg = lw_pt_in_seg(&D, A1, A2);
+
+		/* Is D contained in both A and B? */
+		if (pt_in_arc && pt_in_seg)
 		{
 			lw_dist2d_distpts_set(dl, 0.0, &D, &D);
 			return LW_TRUE;
 		}
 	}
-	/* When the segment misses the circle, the radial pair is a lower bound. */
+	/* Line misses circle. */
+	/* If closest point to A on circle is within B, then that's the closest */
+	/* Otherwise, the closest point will be an end point of A */
 	else
 	{
 		POINT2D G; /* Point on circle closest to A */
 		G.x = C.x + (D.x - C.x) * radius_C / dist_C_D;
 		G.y = C.y + (D.y - C.y) * radius_C / dist_C_D;
 
-		if (lw_pt_in_arc(&G, B1, B2, B3))
+		pt_in_arc = lw_pt_in_arc(&G, B1, B2, B3);
+		pt_in_seg = lw_pt_in_seg(&D, A1, A2);
+
+		/* Closest point is on the interior of A and B */
+		if (pt_in_arc && pt_in_seg)
 			return lw_dist2d_pt_pt(&D, &G, dl);
 	}
 
-	/* The closest pair can involve an endpoint of either input. */
-	lw_dist2d_pt_arc(A1, B1, B2, B3, dl);
-	lw_dist2d_pt_arc(A2, B1, B2, B3, dl);
-	dl->twisted = -dl->twisted;
-	lw_dist2d_pt_seg(B1, A1, A2, dl);
-	lw_dist2d_pt_seg(B3, A1, A2, dl);
-	dl->twisted = -dl->twisted;
-	return LW_TRUE;
+	/* Now we test the many combinations of end points with either */
+	/* arcs or edges. Each previous check determined if the closest */
+	/* potential point was within the arc/segment inscribed on the */
+	/* line/circle holding the arc/segment. */
+
+	/* Closest point is in the arc, but not in the segment, so */
+	/* one of the segment end points must be the closest. */
+	if (pt_in_arc && !pt_in_seg)
+	{
+		lw_dist2d_pt_arc(A1, B1, B2, B3, dl);
+		lw_dist2d_pt_arc(A2, B1, B2, B3, dl);
+		return LW_TRUE;
+	}
+	/* or, one of the arc end points is the closest */
+	else if (pt_in_seg && !pt_in_arc)
+	{
+		lw_dist2d_pt_seg(B1, A1, A2, dl);
+		lw_dist2d_pt_seg(B3, A1, A2, dl);
+		return LW_TRUE;
+	}
+	/* Finally, one of the end-point to end-point combos is the closest. */
+	else
+	{
+		lw_dist2d_pt_pt(A1, B1, dl);
+		lw_dist2d_pt_pt(A1, B3, dl);
+		lw_dist2d_pt_pt(A2, B1, dl);
+		lw_dist2d_pt_pt(A2, B3, dl);
+		return LW_TRUE;
+	}
+
+	return LW_FALSE;
 }
 
 int
 lw_dist2d_pt_arc(const POINT2D *P, const POINT2D *A1, const POINT2D *A2, const POINT2D *A3, DISTPTS *dl)
 {
-	double radius_A, d, scale;
+	double radius_A, d;
 	POINT2D C; /* center of circle defined by arc A */
 	POINT2D X; /* point circle(A) where line from C to P crosses */
 
@@ -1470,63 +1508,30 @@ lw_dist2d_pt_arc(const POINT2D *P, const POINT2D *A1, const POINT2D *A2, const P
 	if (radius_A < 0.0)
 		return lw_dist2d_pt_seg(P, A1, A3, dl);
 
-	/* Preserve exact arc vertices instead of projecting through rounded radii. */
-	if (p2d_same(P, A1) || p2d_same(P, A2) || p2d_same(P, A3))
-		return lw_dist2d_pt_pt(P, P, dl);
-
 	/* Distance from point to center */
 	d = distance2d_pt_pt(&C, P);
 
 	/* P is the center of the circle */
-	if (d == 0.0)
+	if (FP_EQUALS(d, 0.0))
 	{
-		lw_dist2d_pt_pt(P, A1, dl);
+		lw_dist2d_distpts_set(dl, radius_A, A1, P);
 		return LW_TRUE;
 	}
 
 	/* X is the point on the circle where the line from P to C crosses */
-	scale = radius_A / d;
-	if (isnormal(d) && isnormal(scale))
-	{
-		X.x = C.x + (P->x - C.x) * scale;
-		X.y = C.y + (P->y - C.y) * scale;
-	}
-	else
-	{
-		double offset_x = P->x - C.x;
-		double offset_y = P->y - C.y;
-		double offset_scale = fmax(fabs(offset_x), fabs(offset_y));
-		double scaled_x = offset_x / offset_scale;
-		double scaled_y = offset_y / offset_scale;
-		double scaled_d = hypot(scaled_x, scaled_y);
-		X.x = C.x + (scaled_x / scaled_d) * radius_A;
-		X.y = C.y + (scaled_y / scaled_d) * radius_A;
-	}
+	X.x = C.x + (P->x - C.x) * radius_A / d;
+	X.y = C.y + (P->y - C.y) * radius_A / d;
 
 	/* Is crossing point inside the arc? Or arc is actually circle? */
 	if (p2d_same(A1, A3) || lw_pt_in_arc(&X, A1, A2, A3))
 	{
-		double radial_distance = fabs(radius_A - d);
-		if (radial_distance <= dl->distance)
-		{
-			dl->distance = radial_distance;
-			if (dl->twisted > 0)
-			{
-				dl->p1 = *P;
-				dl->p2 = X;
-			}
-			else
-			{
-				dl->p1 = X;
-				dl->p2 = *P;
-			}
-		}
+		lw_dist2d_pt_pt(P, &X, dl);
 	}
 	else
 	{
 		/* Distance is the minimum of the distances to the arc end points */
-		lw_dist2d_pt_pt(P, A1, dl);
-		lw_dist2d_pt_pt(P, A3, dl);
+		lw_dist2d_pt_pt(A1, P, dl);
+		lw_dist2d_pt_pt(A3, P, dl);
 	}
 	return LW_TRUE;
 }
@@ -1694,12 +1699,7 @@ lw_dist2d_arc_arc(const POINT2D *A1,
 	if (lw_arc_is_pt(B1, B2, B3) && lw_arc_is_pt(A1, A2, A3))
 		return lw_dist2d_pt_pt(B1, A1, dl);
 	else if (lw_arc_is_pt(B1, B2, B3))
-	{
-		dl->twisted = -dl->twisted;
-		int result = lw_dist2d_pt_arc(B1, A1, A2, A3, dl);
-		dl->twisted = -dl->twisted;
-		return result;
-	}
+		return lw_dist2d_pt_arc(B1, A1, A2, A3, dl);
 	else if (lw_arc_is_pt(A1, A2, A3))
 		return lw_dist2d_pt_arc(A1, B1, B2, B3, dl);
 
@@ -1717,12 +1717,7 @@ lw_dist2d_arc_arc(const POINT2D *A1,
 
 	/* B is co-linear, delegate to lw_dist_seg_arc here. */
 	if (radius_B < 0)
-	{
-		dl->twisted = -dl->twisted;
-		int result = lw_dist2d_seg_arc(B1, B3, A1, A2, A3, dl);
-		dl->twisted = -dl->twisted;
-		return result;
-	}
+		return lw_dist2d_seg_arc(B1, B3, A1, A2, A3, dl);
 
 	/* Circle relationships */
 	d = distance2d_pt_pt(&center_A, &center_B);
