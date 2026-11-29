@@ -1,4 +1,5 @@
 superuser|t
+valid external grid allowed to superuser|t
 ordinary role|t
 ordinary role cannot reuse the privileged SRID grid cache|t
 SRID transform|t

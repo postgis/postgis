@@ -1003,6 +1003,10 @@ sub run_simple_test
           . " -v \"regdir=$REGDIR\""
           . " -v \"top_builddir=$TOP_BUILDDIR\""
           . " -v \"schema=$OPT_SCHEMA.\""
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL'}) ? " -v \"projaccess_horizontal=$ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_VERTICAL'}) ? " -v \"projaccess_vertical=$ENV{'POSTGIS_PROJ_ACCESS_VERTICAL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL_REL'}) ? " -v \"projaccess_horizontal_rel=$ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL_REL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_VERTICAL_REL'}) ? " -v \"projaccess_vertical_rel=$ENV{'POSTGIS_PROJ_ACCESS_VERTICAL_REL'}\"" : "")
           . " -c \"SET search_path TO public,$OPT_SCHEMA,topology\""
           . " -tXAq -f $sqlfile $DB > $outfile 2>&1";
 	my $rv = system($cmd);

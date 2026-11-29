@@ -58,30 +58,53 @@ END
 $$;
 
 CREATE FUNCTION pg_temp.proj_access_grid(grid text)
-RETURNS boolean
+RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
-  point geometry := ST_SetSRID(ST_MakePoint(12, 45), 4326);
+  point geometry := ST_SetSRID(ST_MakePoint(13, 52, 10), 4326);
+  error_state text;
+  error_message text;
 BEGIN
   PERFORM ST_TransformPipeline(point,
-    '+proj=pipeline +step +proj=hgridshift +grids=' || grid, 4326);
-  RETURN true;
+    '+proj=pipeline +step +proj=vgridshift +grids=' || grid, 4326);
+  RETURN 'allowed';
 EXCEPTION WHEN OTHERS THEN
-  RETURN false;
+  GET STACKED DIAGNOSTICS
+    error_state = RETURNED_SQLSTATE,
+    error_message = MESSAGE_TEXT;
+  -- A privileged positive control proves this grid parses; preserve every
+  -- other error so bad fixtures cannot be mistaken for the access policy.
+  IF error_state = 'XX000'
+     AND error_message LIKE 'could not parse coordinate operation %'
+     AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
+    RETURN 'denied by PostGIS policy';
+  END IF;
+  RETURN error_state || ': ' || error_message;
 END
 $$;
 
 CREATE FUNCTION pg_temp.proj_access_geoid(grid text)
-RETURNS boolean
+RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
   point geometry := ST_SetSRID(ST_MakePoint(12, 45, 10), 4326);
+  error_state text;
+  error_message text;
 BEGIN
   PERFORM ST_TransformPipeline(point,
     '+proj=pipeline +step +proj=vgridshift +grids=' || grid, 4326);
-  RETURN true;
+  RETURN 'allowed';
 EXCEPTION WHEN OTHERS THEN
-  RETURN false;
+  GET STACKED DIAGNOSTICS
+    error_state = RETURNED_SQLSTATE,
+    error_message = MESSAGE_TEXT;
+  -- The valid geoid is checked for a privileged role below for the same reason.
+  IF error_state = 'XX000'
+     AND error_message LIKE 'could not parse coordinate operation %'
+     AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
+    RETURN 'denied by PostGIS policy';
+  END IF;
+  RETURN error_state || ': ' || error_message;
 END
 $$;
 
@@ -99,6 +122,8 @@ $$;
 
 SELECT 'superuser', bool_and(pg_temp.proj_access_freeform(pipeline))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'valid external grid allowed to superuser',
+       pg_temp.proj_access_geoid(:'projaccess_vertical') = 'allowed';
 
 SET LOCAL ROLE proj_access_user;
 SELECT 'ordinary role',
@@ -123,13 +148,13 @@ FROM (VALUES (ST_SetSRID(ST_MakePoint(13, 52), 4326))) AS points(original)
 CROSS JOIN LATERAL (SELECT ST_TransformPipeline(
   original, '+proj=hgridshift +grids=BETA2007.gsb', 4326) AS result) AS moved;
 SELECT 'absolute external grid denied',
-       NOT pg_temp.proj_access_grid('/etc/passwd');
+       pg_temp.proj_access_grid(:'projaccess_horizontal') = 'denied by PostGIS policy';
 SELECT 'relative external grid denied',
-       NOT pg_temp.proj_access_grid('../../../../etc/passwd');
+       pg_temp.proj_access_grid(:'projaccess_horizontal_rel') = 'denied by PostGIS policy';
 SELECT 'external geoid grid denied',
-       NOT pg_temp.proj_access_geoid('/etc/passwd');
+       pg_temp.proj_access_geoid(:'projaccess_vertical') = 'denied by PostGIS policy';
 SELECT 'optional external grid remains optional',
-       pg_temp.proj_access_grid('@/etc/passwd');
+       pg_temp.proj_access_grid('@' || :'projaccess_horizontal') = 'allowed';
 SELECT 'WKT PARAMETERFILE denied',
        NOT pg_temp.proj_access_operation($wkt$
 COORDINATEOPERATION["NAD27 to WGS 84 (33)",
