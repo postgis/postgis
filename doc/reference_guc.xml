@@ -124,9 +124,12 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                                 <para><varname>ENABLE_ALL</varname> enables all GDAL drivers.</para>
                         </listitem>
                             <listitem>
-                                <para><varname>VSICURL</varname> enables GDAL's <varname>/vsicurl/</varname> virtual file system.</para>
+                                <para><varname>VSICURL</varname> permits network access through GDAL: <varname>/vsicurl/</varname>, the cloud storage and other network virtual file systems, and plain URLs.</para>
                         </listitem>
                         </itemizedlist>
+                    </para>
+                    <para>
+                        Without <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname> an out-db raster path that needs the network is neither opened nor inspected: <function>ST_BandFileSize</function>, <function>ST_BandFileTimestamp</function> and <function>ST_BandMetaData</function> do not contact it. A path that chains virtual file systems, such as <varname>/vsizip//vsicurl/...</varname>, or that names a URL counts as network access. Opening a raster through any <varname>/vsi</varname> path other than <varname>/vsimem/</varname> needs <varname>VSICURL</varname>, as before. The three metadata functions still read a local archive such as <varname>/vsizip//data/tiles.zip/1.tif</varname> without it when GDAL is 3.6 or later. Older GDAL cannot tell local from network virtual file systems, so there they need <varname>VSICURL</varname> for every <varname>/vsi</varname> path other than <varname>/vsimem/</varname>.
                     </para>
                     <para>
                         When <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL, attempts to use out-db rasters, ST_FromGDALRaster(), ST_AsGDALRaster(), ST_AsTIFF(), ST_AsJPEG() and ST_AsPNG() will result in error messages.

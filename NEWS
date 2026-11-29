@@ -3,6 +3,10 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
  - GT-1095, Keep GEOS simplicity errors distinct from false topology results
           (Darafei Praliaskouski)
  - GT-1095, Preserve point-in-curve errors instead of reporting boundary

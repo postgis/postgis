@@ -15,3 +15,49 @@ on
 off
 rollback_metadata|f
 rollback_pixel|f
+vrt_outdb_off|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
+vrt_outdb_on|true
+vrt_not_enabled|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
+WARNING:  VSICURL set.
+drv_disabled_addband_outdb|rt_util_gdal_open: Cannot open file. All GDAL drivers disabled
+drv_disabled_setbandpath|rt_util_gdal_open: Cannot open file. All GDAL drivers disabled
+drv_novsicurl_addband_outdb|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+drv_novsicurl_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+drv_enabled_addband_outdb|RASTER_addBandOutDB: Cannot open out-db file with GDAL
+drv_enabled_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/path/outdb_guc.tif
+empty_path_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+path_vsimem_in_url|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+path_vsimem_in_query|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+path_vsizip_vsicurl|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+path_vsis3|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+path_http_url|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+WARNING:  VSICURL set.
+path_local_vsi_dir|RASTER_addBandOutDB: Cannot open out-db file with GDAL
+path_local_vsizip|RASTER_addBandOutDB: Cannot open out-db file with GDAL
+path_local_vsimem|RASTER_addBandOutDB: Cannot open out-db file with GDAL
+WARNING:  VSICURL set.
+remote_path|/vsicurl/http://example.invalid/outdb_guc.tif
+WARNING:  VSICURL set.
+GTiff
+http|t|t
+vsicurl|t|t
+vsizip_vsicurl|t|t
+meta_no_vsicurl|t
+size_cached_vsicurl|rt_band_get_file_size: Cannot stat VSICURL file. VSICURL disabled
+timestamp_cached_vsicurl|rt_band_get_file_timestamp: Cannot stat VSICURL file. VSICURL disabled
+size_disable_all|rt_band_get_file_size: Cannot stat VSICURL file. VSICURL disabled
+timestamp_disable_all|rt_band_get_file_timestamp: Cannot stat VSICURL file. VSICURL disabled
+meta_disable_all|t
+size_local_disable_all|ok
+timestamp_local_disable_all|ok
+meta_local_disable_all|t
+size_local_gtiff|ok
+timestamp_local_gtiff|ok
+WARNING:  VSICURL set.
+local_zip_metadata_with_vsi|t
+local_zip_metadata|t
+WARNING:  VSICURL set.
+WARNING:  VSICURL set.
+local_zip_member_metadata_with_vsi|t
+WARNING:  VSICURL set.
+local_zip_member_metadata|t
