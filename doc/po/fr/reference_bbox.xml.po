@@ -22,18 +22,21 @@ msgid ""
 "These functions produce or operate on bounding boxes. They can also provide "
 "and accept geometry values, by using automatic or explicit casts."
 msgstr ""
+"Ces fonctions produisent ou utilisent des boîtes de délimitation. Elles "
+"peuvent également fournir et accepter des valeurs géométriques, en utilisant"
+" des transformations automatiques ou explicites."
 
 #. Tag: para
 #: reference_bbox.xml:8
 #, no-c-format
 msgid "See also <xref linkend=\"PostGIS_BoxFunctions\"/>."
-msgstr ""
+msgstr "Voir aussi <xref linkend=\"PostGIS_BoxFunctions\"/>."
 
 #. Tag: title
 #: reference_bbox.xml:12
 #, no-c-format
 msgid "Bounding Box Functions"
-msgstr ""
+msgstr "Fonctions des boîtes de délimitation"
 
 #. Tag: refname
 #: reference_bbox.xml:16
@@ -45,7 +48,7 @@ msgstr ""
 #: reference_bbox.xml:18
 #, no-c-format
 msgid "Returns a BOX2D representing the 2D extent of a geometry."
-msgstr ""
+msgstr "Renvoie une BOX2D représentant l'étendue 2D d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:23
@@ -54,6 +57,8 @@ msgid ""
 "<funcdef>box2d <function>Box2D</function></funcdef> <paramdef><type>geometry "
 "</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>box2d <function>Box2D</function></funcdef> <paramdef><type>geometry"
+" </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: title
 #: reference_bbox.xml:31 reference_bbox.xml:73 reference_bbox.xml:133
@@ -63,7 +68,7 @@ msgstr ""
 #: reference_bbox.xml:666 reference_bbox.xml:711
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_bbox.xml:33
@@ -72,6 +77,8 @@ msgid ""
 "Returns a <xref linkend=\"box2d_type\"/> representing the 2D extent of the "
 "geometry."
 msgstr ""
+"Renvoie une <xref linkend=\"box2d_type\"/> représentant l'étendue 2D de la "
+"géométrie."
 
 #. Tag: para
 #: reference_bbox.xml:35 reference_bbox.xml:76 reference_bbox.xml:261
@@ -81,6 +88,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Amélioration : 2.0.0 introduction du support TIN, Triangles et surfaces "
+"polyédriques."
 
 #. Tag: para
 #: reference_bbox.xml:36 reference_bbox.xml:77 reference_bbox.xml:163
@@ -89,21 +98,21 @@ msgstr ""
 #: reference_bbox.xml:721
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_bbox.xml:37 reference_bbox.xml:78 reference_bbox.xml:264
 #: reference_bbox.xml:319 reference_bbox.xml:369
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_bbox.xml:38 reference_bbox.xml:79 reference_bbox.xml:265
 #: reference_bbox.xml:320 reference_bbox.xml:370
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: title
 #: reference_bbox.xml:42 reference_bbox.xml:85 reference_bbox.xml:168
@@ -113,7 +122,7 @@ msgstr ""
 #: reference_bbox.xml:681 reference_bbox.xml:726
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_bbox.xml:44
@@ -146,13 +155,13 @@ msgstr ""
 #: reference_bbox.xml:688 reference_bbox.xml:733
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Voir aussi"
 
 #. Tag: para
 #: reference_bbox.xml:52
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromText\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:58
@@ -164,7 +173,7 @@ msgstr ""
 #: reference_bbox.xml:60
 #, no-c-format
 msgid "Returns a BOX3D representing the 3D extent of a geometry."
-msgstr ""
+msgstr "Renvoie une BOX3D représentant l'étendue 3D d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:65
@@ -173,6 +182,8 @@ msgid ""
 "<funcdef>box3d <function>Box3D</function></funcdef> <paramdef><type>geometry "
 "</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>box3d <function>Box3D</function></funcdef> <paramdef><type>geometry"
+" </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:75
@@ -181,6 +192,8 @@ msgid ""
 "Returns a <xref linkend=\"box3d_type\"/> representing the 3D extent of the "
 "geometry."
 msgstr ""
+"Renvoie une <xref linkend=\"box3d_type\"/> représentant l'étendue 3D de la "
+"géométrie."
 
 #. Tag: para
 #: reference_bbox.xml:80 reference_bbox.xml:367 reference_bbox.xml:495
@@ -188,7 +201,7 @@ msgstr ""
 #: reference_bbox.xml:675 reference_bbox.xml:720
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: programlisting
 #: reference_bbox.xml:87
@@ -217,7 +230,7 @@ msgstr ""
 #: reference_bbox.xml:95
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromEWKT\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromEWKT\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:101
@@ -229,7 +242,7 @@ msgstr ""
 #: reference_bbox.xml:103
 #, no-c-format
 msgid "Returns the estimated extent of a spatial table."
-msgstr ""
+msgstr "Renvoie l'étendue estimée d'une table spatiale."
 
 #. Tag: funcsynopsis
 #: reference_bbox.xml:107
@@ -261,6 +274,12 @@ msgid ""
 "faster than computing the exact extent of the table using <xref linkend="
 "\"ST_Extent\"/> or <xref linkend=\"ST_3DExtent\"/>."
 msgstr ""
+"Renvoie l'étendue estimée d'une table spatiale sous la forme d'une <xref "
+"linkend=\"box2d_type\"/>. Le schéma actuel est utilisé s'il n'est pas "
+"spécifié. L'étendue estimée est tirée des statistiques de la colonne "
+"géométrique. Cette méthode est généralement plus rapide que le calcul de "
+"l'étendue exacte de la table à l'aide de <xref linkend=\"ST_Extent\"/> ou "
+"<xref linkend=\"ST_3DExtent\"/>."
 
 #. Tag: para
 #: reference_bbox.xml:141
@@ -271,6 +290,11 @@ msgid ""
 "set to TRUE, only statistics for the given table are used and child tables "
 "are ignored."
 msgstr ""
+"Le comportement par défaut est d'utiliser également les statistiques "
+"collectées à partir des tables enfants (tables avec INHERITS) si elles sont "
+"disponibles. Si <varname>parent_only</varname> est défini à VRAI, seules les"
+" statistiques de la table donnée sont utilisées et les tables enfants sont "
+"ignorées."
 
 #. Tag: para
 #: reference_bbox.xml:147
@@ -281,6 +305,10 @@ msgid ""
 "statistics are gathered by running <code>update_geometry_stats()</code> and "
 "the result extent is exact."
 msgstr ""
+"Pour PostgreSQL &gt;= 8.0.0 les statistiques sont collectées par VACUUM "
+"ANALYZE et l'étendue du résultat sera d'environ 95% de l'étendue réelle. "
+"Pour PostgreSQL &lt; 8.0.0 les statistiques sont collectées en exécutant "
+"<code>update_geometry_stats()</code> et l'étendue du résultat sera exacte."
 
 #. Tag: para
 #: reference_bbox.xml:154
@@ -290,18 +318,22 @@ msgid ""
 "function returns NULL. Prior to version 1.5.4 an exception was thrown "
 "instead."
 msgstr ""
+"En l'absence de statistiques (table vide ou pas d'ANALYZE), cette fonction "
+"renvoie NULL. Avant la version 1.5.4, une exception était levée."
 
 #. Tag: para
 #: reference_bbox.xml:160
 #, no-c-format
 msgid "Availability: 1.0.0"
-msgstr ""
+msgstr "Disponibilité : 1.0.0"
 
 #. Tag: para
 #: reference_bbox.xml:161
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Estimated_Extent."
 msgstr ""
+"Modifié : 2.1.0. Jusqu'à la version 2.0.x, cette fonction était appelée "
+"ST_Estimated_Extent."
 
 #. Tag: programlisting
 #: reference_bbox.xml:170
@@ -320,7 +352,7 @@ msgstr ""
 #: reference_bbox.xml:177
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DExtent\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_3DExtent\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:183
@@ -334,6 +366,8 @@ msgstr ""
 msgid ""
 "Returns a bounding box expanded from another bounding box or a geometry."
 msgstr ""
+"Renvoie une boîte de délimitation développée à partir d'une autre boîte de "
+"délimitation ou d'une géométrie."
 
 #. Tag: funcsynopsis
 #: reference_bbox.xml:188
@@ -379,6 +413,13 @@ msgid ""
 "precision. Can be used for distance queries, or to add a bounding box filter "
 "to a query to take advantage of a spatial index."
 msgstr ""
+"Renvoie une boîte de délimitation développée à partir de la boîte de "
+"délimitation de l'entrée, soit en spécifiant une distance unique avec "
+"laquelle la boîte doit être développée sur les deux axes, soit en spécifiant"
+" une distance de développement pour chaque axe. Utilise la double précision."
+" Peut être utilisé pour les requêtes de distance, ou pour ajouter un filtre "
+"de boîte de délimitation à une requête afin de tirer parti d'un index "
+"spatial."
 
 #. Tag: para
 #: reference_bbox.xml:243
@@ -388,6 +429,9 @@ msgid ""
 "variants are provided that accept and return <xref linkend=\"box2d_type\"/> "
 "and <xref linkend=\"box3d_type\"/> data types."
 msgstr ""
+"Outre la version de ST_Expand acceptant et renvoyant une géométrie, des "
+"variantes sont fournies qui acceptent et renvoient des types de données "
+"<xref linkend=\"box2d_type\"/> et <xref linkend=\"box3d_type\"/>."
 
 #. Tag: para
 #: reference_bbox.xml:248
@@ -395,6 +439,8 @@ msgstr ""
 msgid ""
 "Distances are in the units of the spatial reference system of the input."
 msgstr ""
+"Les distances sont exprimées dans les unités du système de référence "
+"spatiale de l'entrée."
 
 #. Tag: para
 #: reference_bbox.xml:250
@@ -404,6 +450,9 @@ msgid ""
 "buffering expands a geometry in all directions, ST_Expand expands the "
 "bounding box along each axis."
 msgstr ""
+"ST_Expand est similaire à <xref linkend=\"ST_Buffer\"/>, mais alors que la "
+"mise en mémoire tampon étend une géométrie dans toutes les directions, "
+"ST_Expand étend la boîte de délimitation le long de chaque axe."
 
 #. Tag: para
 #: reference_bbox.xml:255
@@ -415,6 +464,12 @@ msgid ""
 "20)') &lt; 10</code>. This has been replaced by the simpler and more "
 "efficient <xref linkend=\"ST_DWithin\"/> function."
 msgstr ""
+"Avant la version 1.3, ST_Expand était utilisé en conjonction avec <xref "
+"linkend=\"ST_Distance\"/> pour effectuer des requêtes de distance "
+"indexables. Par exemple, <code>geom &amp;&amp; ST_Expand('POINT(10 20)', 10)"
+" AND ST_Distance(geom, 'POINT(10 20)') &lt; 10</code>. Cette fonction a été "
+"remplacée par la fonction <xref linkend=\"ST_DWithin\"/>, plus simple et "
+"plus efficace."
 
 #. Tag: para
 #: reference_bbox.xml:260
@@ -423,6 +478,8 @@ msgid ""
 "Availability: 1.5.0 behavior changed to output double precision instead of "
 "float4 coordinates."
 msgstr ""
+"Disponibilité : 1.5.0 comportement modifié pour afficher les coordonnées en "
+"double précision au lieu des coordonnées float4."
 
 #. Tag: para
 #: reference_bbox.xml:262
@@ -431,6 +488,8 @@ msgid ""
 "Enhanced: 2.3.0 support was added to expand a box by different amounts in "
 "different dimensions."
 msgstr ""
+"Amélioration : 2.3.0 : prise en charge de l'expansion d'une boîte par "
+"différentes quantités dans différentes dimensions."
 
 #. Tag: para
 #: reference_bbox.xml:271
@@ -439,6 +498,8 @@ msgid ""
 "Examples below use US National Atlas Equal Area (SRID=2163) which is a meter "
 "projection"
 msgstr ""
+"Les exemples ci-dessous utilisent l'Atlas national américain Equal Area "
+"(SRID=2163) qui est une projection en mètres"
 
 #. Tag: programlisting
 #: reference_bbox.xml:272
@@ -472,7 +533,7 @@ msgstr ""
 #: reference_bbox.xml:277
 #, no-c-format
 msgid ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:283
@@ -484,7 +545,7 @@ msgstr ""
 #: reference_bbox.xml:284
 #, no-c-format
 msgid "Aggregate function that returns the bounding box of geometries."
-msgstr ""
+msgstr "Fonction agrégée qui renvoie la boîte de délimitation des géométries."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:289
@@ -494,6 +555,9 @@ msgid ""
 "<paramdef><type>geometry set</type> <parameter>geomfield</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>box2d <function>ST_Extent</function></funcdef> "
+"<paramdef><type>geometry set</type> "
+"<parameter>geomfield</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:299
@@ -502,6 +566,8 @@ msgid ""
 "An aggregate function that returns a <xref linkend=\"box2d_type\"/> bounding "
 "box that bounds a set of geometries."
 msgstr ""
+"Une fonction agrégée qui renvoie une <xref linkend=\"box2d_type\"/> boîte de"
+" délimitation qui délimite un ensemble de géométries."
 
 #. Tag: para
 #: reference_bbox.xml:303 reference_bbox.xml:357
@@ -510,6 +576,8 @@ msgid ""
 "The bounding box coordinates are in the spatial reference system of the "
 "input geometries."
 msgstr ""
+"Les coordonnées de la boîte de délimitation sont dans le système de "
+"référence spatiale des géométries d'entrée."
 
 #. Tag: para
 #: reference_bbox.xml:305
@@ -517,6 +585,8 @@ msgstr ""
 msgid ""
 "ST_Extent is similar in concept to Oracle Spatial/Locator's SDO_AGGR_MBR."
 msgstr ""
+"Le concept de ST_Extent est similaire à celui de SDO_AGGR_MBR d'Oracle "
+"Spatial/Locator."
 
 #. Tag: para
 #: reference_bbox.xml:308
@@ -525,6 +595,9 @@ msgid ""
 "ST_Extent returns boxes with only X and Y ordinates even with 3D geometries. "
 "To return XYZ ordinates use <xref linkend=\"ST_3DExtent\"/>."
 msgstr ""
+"ST_Extent renvoie des boîtes avec seulement les coordonnées X et Y, même "
+"avec des géométries 3D. Pour renvoyer les coordonnées XYZ, utilisez <xref "
+"linkend=\"ST_3DExtent\"/>."
 
 #. Tag: para
 #: reference_bbox.xml:313 reference_bbox.xml:360
@@ -534,12 +607,17 @@ msgid ""
 "linkend=\"ST_SetSRID\"/> to convert it into a geometry with SRID metadata. "
 "The SRID is the same as the input geometries."
 msgstr ""
+"La valeur <code>box3d</code> renvoyée ne contient pas de SRID. Utilisez "
+"<xref linkend=\"ST_SetSRID\"/> pour la convertir en une géométrie avec des "
+"métadonnées SRID. Le SRID est le même que celui des géométries d'entrée."
 
 #. Tag: para
 #: reference_bbox.xml:326
 #, no-c-format
 msgid "Examples below use Massachusetts State Plane ft (SRID=2249)"
 msgstr ""
+"Les exemples ci-dessous utilisent le plan de l'État du Massachusetts "
+"(SRID=2249)"
 
 #. Tag: programlisting
 #: reference_bbox.xml:327
@@ -591,6 +669,8 @@ msgstr ""
 #, no-c-format
 msgid "Aggregate function that returns the 3D bounding box of geometries."
 msgstr ""
+"Fonction d'agrégation qui renvoie la boîte de délimitation 3D des "
+"géométries."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:344
@@ -600,6 +680,9 @@ msgid ""
 "<paramdef><type>geometry set</type> <parameter>geomfield</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>box3d <function>ST_3DExtent</function></funcdef> "
+"<paramdef><type>geometry set</type> "
+"<parameter>geomfield</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:354
@@ -608,12 +691,16 @@ msgid ""
 "An aggregate function that returns a <xref linkend=\"box3d_type\"/> "
 "(includes Z ordinate) bounding box that bounds a set of geometries."
 msgstr ""
+"Une fonction d'agrégation qui renvoie une <xref linkend=\"box3d_type\"/> (y "
+"compris l'ordonnée Z) qui délimite un ensemble de géométries."
 
 #. Tag: para
 #: reference_bbox.xml:366
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Extent3D"
 msgstr ""
+"Modifié : 2.0.0 Dans les versions précédentes, cette fonction était appelée "
+"ST_Extent3D"
 
 #. Tag: programlisting
 #: reference_bbox.xml:375
@@ -645,19 +732,19 @@ msgstr ""
 #: reference_bbox.xml:380
 #, no-c-format
 msgid ", <xref linkend=\"ST_Force_3DZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Force_3DZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:386
 #, no-c-format
 msgid "ST_MakeBox2D"
-msgstr ""
+msgstr "ST_MakeBox2D"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:388
 #, no-c-format
 msgid "Creates a BOX2D defined by two 2D point geometries."
-msgstr ""
+msgstr "Crée un BOX2D défini par deux géométries de points 2D."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:393
@@ -668,6 +755,10 @@ msgid ""
 "paramdef> <paramdef><type>geometry </type> <parameter>pointUpRight</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>box2d <function>ST_MakeBox2D</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>pointLowLeft</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>pointUpRight</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:404
@@ -676,6 +767,8 @@ msgid ""
 "Creates a <xref linkend=\"box2d_type\"/> defined by two Point geometries. "
 "This is useful for doing range queries."
 msgstr ""
+"Crée une <xref linkend=\"box2d_type\"/> définie par deux géométries de "
+"points. Ceci est utile pour effectuer des requêtes sur des intervalles."
 
 #. Tag: programlisting
 #: reference_bbox.xml:412
@@ -696,19 +789,19 @@ msgstr ""
 #: reference_bbox.xml:419 reference_bbox.xml:465
 #, no-c-format
 msgid ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:425
 #, no-c-format
 msgid "ST_3DMakeBox"
-msgstr ""
+msgstr "ST_3DMakeBox"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:427
 #, no-c-format
 msgid "Creates a BOX3D defined by two 3D point geometries."
-msgstr ""
+msgstr "Crée un BOX3D défini par deux géométries de points 3D."
 
 #. Tag: funcprototype
 #: reference_bbox.xml:431
@@ -719,6 +812,11 @@ msgid ""
 "parameter></paramdef> <paramdef><type>geometry </type> "
 "<parameter>point3DUpRightTop</parameter></paramdef>"
 msgstr ""
+"<funcdef>box3d <function>ST_3DMakeBox</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>point3DLowLeftBottom</parameter></paramdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>point3DUpRightTop</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:442
@@ -726,18 +824,22 @@ msgstr ""
 msgid ""
 "Creates a <xref linkend=\"box3d_type\"/> defined by two 3D Point geometries."
 msgstr ""
+"Crée une <xref linkend=\"box3d_type\"/> définie par deux géométries de "
+"points 3D."
 
 #. Tag: para
 #: reference_bbox.xml:449
 #, no-c-format
 msgid "This function supports 3D and will not drop the z-index."
-msgstr ""
+msgstr "Cette fonction prend en charge la 3D et ne supprime pas l'indice z."
 
 #. Tag: para
 #: reference_bbox.xml:451
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_MakeBox3D"
 msgstr ""
+"Modifié : 2.0.0 Dans les versions précédentes, cette fonction s'appelait "
+"ST_MakeBox3D"
 
 #. Tag: programlisting
 #: reference_bbox.xml:458
@@ -750,12 +852,18 @@ msgid ""
 "--------\n"
 "BOX3D(-989502.1875 528439.5625 10,-987121.375 529933.1875 10)"
 msgstr ""
+"SELECT ST_3DMakeBox(ST_MakePoint(-989502.1875, 528439.5625, 10),\n"
+"        ST_MakePoint(-987121.375 ,529933.1875, 10)) As abb3d\n"
+"\n"
+"--bb3d--\n"
+"--------\n"
+"BOX3D(-989502.1875 528439.5625 10,-987121.375 529933.1875 10)"
 
 #. Tag: refname
 #: reference_bbox.xml:471
 #, no-c-format
 msgid "ST_XMax"
-msgstr ""
+msgstr "ST_XMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:473
@@ -764,6 +872,8 @@ msgid ""
 "<refpurpose>Returns the X maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les maxima X d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:478
@@ -772,6 +882,8 @@ msgid ""
 "<funcdef>float <function>ST_XMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_XMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:488
@@ -779,6 +891,8 @@ msgstr ""
 msgid ""
 "<para>Returns the X maxima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les maxima X d'une boîte de délimitation 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: para
 #: reference_bbox.xml:491
@@ -788,6 +902,11 @@ msgid ""
 "and geometry values due to automatic casting. However, it will not accept a "
 "geometry or box2d text representation, since those do not auto-cast."
 msgstr ""
+"Bien que cette fonction ne soit définie que pour box3d, elle fonctionne "
+"également pour box2d et les valeurs géométriques en raison du moulage "
+"automatique. Cependant, elle n'acceptera pas de représentation textuelle de "
+"la géométrie ou de la box2d, car ces dernières ne sont pas soumises à la "
+"conversion automatique."
 
 #. Tag: programlisting
 #: reference_bbox.xml:503
@@ -827,12 +946,14 @@ msgid ""
 ", <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend="
 "\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:516
 #, no-c-format
 msgid "ST_XMin"
-msgstr ""
+msgstr "ST_XMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:518
@@ -841,6 +962,8 @@ msgid ""
 "<refpurpose>Returns the X minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les minima X d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:523
@@ -849,6 +972,8 @@ msgid ""
 "<funcdef>float <function>ST_XMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_XMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:533
@@ -856,6 +981,8 @@ msgstr ""
 msgid ""
 "<para>Returns the X minima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les minima X d'une boîte de délimitation 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: para
 #: reference_bbox.xml:536 reference_bbox.xml:581 reference_bbox.xml:626
@@ -866,6 +993,11 @@ msgid ""
 "and geometry values due to automatic casting. However it will not accept a "
 "geometry or box2d text representation, since those do not auto-cast."
 msgstr ""
+"Bien que cette fonction ne soit définie que pour box3d, elle fonctionne "
+"également pour box2d et les valeurs géométriques en raison du moulage "
+"automatique. Cependant, elle n'acceptera pas de représentation textuelle de "
+"la géométrie ou de la box2d, car celles-ci ne sont pas coulées "
+"automatiquement."
 
 #. Tag: programlisting
 #: reference_bbox.xml:548
@@ -902,7 +1034,7 @@ msgstr ""
 #: reference_bbox.xml:561
 #, no-c-format
 msgid "ST_YMax"
-msgstr ""
+msgstr "ST_YMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:563
@@ -911,6 +1043,8 @@ msgid ""
 "<refpurpose>Returns the Y maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les maxima Y d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:568
@@ -919,6 +1053,8 @@ msgid ""
 "<funcdef>float <function>ST_YMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_YMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:578
@@ -926,6 +1062,8 @@ msgstr ""
 msgid ""
 "<para>Returns the Y maxima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les maxima Y d'une boîte de délimitation 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:593
@@ -965,12 +1103,14 @@ msgid ""
 ", <xref linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend="
 "\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:606
 #, no-c-format
 msgid "ST_YMin"
-msgstr ""
+msgstr "ST_YMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:608
@@ -979,6 +1119,8 @@ msgid ""
 "<refpurpose>Returns the Y minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les minima Y d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:613
@@ -987,6 +1129,8 @@ msgid ""
 "<funcdef>float <function>ST_YMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_YMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:623
@@ -994,6 +1138,8 @@ msgstr ""
 msgid ""
 "<para>Returns the Y minima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les minima Y d'une boîte englobante 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:638
@@ -1033,12 +1179,15 @@ msgid ""
 ", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref linkend="
 "\"ST_YMax\"/>, <xref linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref "
+"linkend=\"ST_YMax\"/>, <xref linkend=\"ST_ZMax\"/>, <xref "
+"linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:651
 #, no-c-format
 msgid "ST_ZMax"
-msgstr ""
+msgstr "ST_ZMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:653
@@ -1047,6 +1196,8 @@ msgid ""
 "<refpurpose>Returns the Z maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les maxima Z d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:658
@@ -1055,6 +1206,8 @@ msgid ""
 "<funcdef>float <function>ST_ZMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_ZMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:668
@@ -1062,6 +1215,8 @@ msgstr ""
 msgid ""
 "<para>Returns the Z maxima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les maxima Z d'une boîte de délimitation 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:683
@@ -1101,12 +1256,15 @@ msgid ""
 ", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref linkend="
 "\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend=\"ST_ZMax\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref "
+"linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:696
 #, no-c-format
 msgid "ST_ZMin"
-msgstr ""
+msgstr "ST_ZMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:698
@@ -1115,6 +1273,8 @@ msgid ""
 "<refpurpose>Returns the Z minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne les minima Z d'une boîte de délimitation 2D ou 3D ou "
+"d'une géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:703
@@ -1123,6 +1283,8 @@ msgid ""
 "<funcdef>float <function>ST_ZMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_ZMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:713
@@ -1130,6 +1292,8 @@ msgstr ""
 msgid ""
 "<para>Returns the Z minima of a 2D or 3D bounding box or a geometry.</para>"
 msgstr ""
+"<para>Retourne les minima Z d'une boîte de délimitation 2D ou 3D ou d'une "
+"géométrie.</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:728
@@ -1170,3 +1334,6 @@ msgid ""
 "linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin"
 "\"/>, <xref linkend=\"ST_ZMax\"/>"
 msgstr ""
+", <xref linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_XMin\"/>, <xref "
+"linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMax\"/>, <xref "
+"linkend=\"ST_YMin\"/>, <xref linkend=\"ST_ZMax\"/>"

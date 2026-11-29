@@ -205,7 +205,7 @@ msgstr ""
 #: reference_raster.xml:11682
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_raster.xml:31
@@ -296,7 +296,7 @@ msgstr ""
 #: reference_raster.xml:11713
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: refname
 #: reference_raster.xml:44
@@ -457,7 +457,7 @@ msgstr ""
 #: reference_raster.xml:181
 #, no-c-format
 msgid "Casting Behavior"
-msgstr ""
+msgstr "Comportamiento de la conversión de tipos de dato"
 
 #. Tag: para
 #: reference_raster.xml:182
@@ -466,30 +466,32 @@ msgid ""
 "This section lists the automatic as well as explicit casts allowed for this "
 "data type"
 msgstr ""
+"Esta sección lista las conversiones tanto automáticas como explícitas para "
+"este tipo de datos."
 
 #. Tag: entry
 #: reference_raster.xml:187
 #, no-c-format
 msgid "Cast To"
-msgstr ""
+msgstr "Convertir a"
 
 #. Tag: entry
 #: reference_raster.xml:188
 #, no-c-format
 msgid "Behavior"
-msgstr ""
+msgstr "Comportamiento"
 
 #. Tag: entry
 #: reference_raster.xml:191
 #, no-c-format
 msgid "geometry"
-msgstr ""
+msgstr "geometría"
 
 #. Tag: entry
 #: reference_raster.xml:192
 #, no-c-format
 msgid "automatic"
-msgstr ""
+msgstr "automática"
 
 #. Tag: refname
 #: reference_raster.xml:207
@@ -977,7 +979,7 @@ msgstr ""
 #: reference_raster.xml:10564 reference_raster.xml:11383
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidad: 2.0.0"
 
 #. Tag: title
 #: reference_raster.xml:571
@@ -1215,7 +1217,7 @@ msgstr ""
 #: reference_raster.xml:11708
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: programlisting
 #: reference_raster.xml:721
@@ -1994,7 +1996,7 @@ msgstr ""
 #: reference_raster.xml:1289
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Ejemplo"
 
 #. Tag: programlisting
 #: reference_raster.xml:1092
@@ -2195,7 +2197,7 @@ msgstr ""
 #: reference_raster.xml:11611 reference_raster.xml:11704
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilidad: 2.1.0"
 
 #. Tag: refname
 #: reference_raster.xml:1248
@@ -2255,7 +2257,7 @@ msgstr ""
 #: reference_raster.xml:5877
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilidad: 2.2.0"
 
 #. Tag: para
 #: reference_raster.xml:1290
@@ -3697,7 +3699,7 @@ msgstr ""
 #: reference_raster.xml:2106
 #, no-c-format
 msgid "ST_IsEmpty"
-msgstr ""
+msgstr "ST_IsEmpty"
 
 #. Tag: refpurpose
 #: reference_raster.xml:2107
@@ -4597,7 +4599,7 @@ msgstr ""
 #: reference_raster.xml:2699
 #, no-c-format
 msgid "ST_SRID"
-msgstr ""
+msgstr "ST_SRID"
 
 #. Tag: refpurpose
 #: reference_raster.xml:2700
@@ -4647,13 +4649,13 @@ msgstr ""
 #: reference_raster.xml:2728
 #, no-c-format
 msgid ", <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:2734
 #, no-c-format
 msgid "ST_Summary"
-msgstr ""
+msgstr "ST_Summary"
 
 #. Tag: refpurpose
 #: reference_raster.xml:2735
@@ -8774,7 +8776,7 @@ msgstr ""
 #: reference_raster.xml:4976
 #, no-c-format
 msgid "ST_SnapToGrid"
-msgstr ""
+msgstr "ST_SnapToGrid"
 
 #. Tag: refpurpose
 #: reference_raster.xml:4977
@@ -16438,7 +16440,7 @@ msgstr ""
 #: reference_raster.xml:9957
 #, no-c-format
 msgid "ST_ConvexHull"
-msgstr ""
+msgstr "ST_ConvexHull"
 
 #. Tag: refpurpose
 #: reference_raster.xml:9958
@@ -16647,7 +16649,7 @@ msgstr ""
 #: reference_raster.xml:10058
 #, no-c-format
 msgid "ST_Envelope"
-msgstr ""
+msgstr "ST_Envelope"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10059
@@ -16798,7 +16800,7 @@ msgstr ""
 #: reference_raster.xml:10147
 #, no-c-format
 msgid "ST_Polygon"
-msgstr ""
+msgstr "ST_Polygon"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10148
@@ -16912,7 +16914,7 @@ msgstr ""
 #: reference_raster.xml:10188
 #, no-c-format
 msgid "&amp;&amp;"
-msgstr ""
+msgstr "&amp;&amp;"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10190
@@ -17283,7 +17285,7 @@ msgstr ""
 #: reference_raster.xml:10581
 #, no-c-format
 msgid "ST_Contains"
-msgstr ""
+msgstr "ST_Contains"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10582
@@ -17387,7 +17389,7 @@ msgstr ""
 #: reference_raster.xml:10670
 #, no-c-format
 msgid "ST_ContainsProperly"
-msgstr ""
+msgstr "ST_ContainsProperly"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10671
@@ -17461,7 +17463,7 @@ msgstr ""
 #: reference_raster.xml:10755
 #, no-c-format
 msgid "ST_Covers"
-msgstr ""
+msgstr "ST_Covers"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10756
@@ -17527,7 +17529,7 @@ msgstr ""
 #: reference_raster.xml:10836
 #, no-c-format
 msgid "ST_CoveredBy"
-msgstr ""
+msgstr "ST_CoveredBy"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10837
@@ -17593,7 +17595,7 @@ msgstr ""
 #: reference_raster.xml:10917
 #, no-c-format
 msgid "ST_Disjoint"
-msgstr ""
+msgstr "ST_Disjoint"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10918
@@ -17675,7 +17677,7 @@ msgstr ""
 #: reference_raster.xml:11000
 #, no-c-format
 msgid "ST_Intersects"
-msgstr ""
+msgstr "ST_Intersects"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11001
@@ -17758,7 +17760,7 @@ msgstr ""
 #: reference_raster.xml:11130
 #, no-c-format
 msgid "ST_Overlaps"
-msgstr ""
+msgstr "ST_Overlaps"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11131
@@ -17818,7 +17820,7 @@ msgstr ""
 #: reference_raster.xml:11210
 #, no-c-format
 msgid "ST_Touches"
-msgstr ""
+msgstr "ST_Touches"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11211
@@ -18062,7 +18064,7 @@ msgstr ""
 #: reference_raster.xml:11448
 #, no-c-format
 msgid "ST_Within"
-msgstr ""
+msgstr "ST_Within"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11449
@@ -18142,7 +18144,7 @@ msgstr ""
 #: reference_raster.xml:11537
 #, no-c-format
 msgid "ST_DWithin"
-msgstr ""
+msgstr "ST_DWithin"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11538
@@ -18220,7 +18222,7 @@ msgstr ""
 #: reference_raster.xml:11630
 #, no-c-format
 msgid "ST_DFullyWithin"
-msgstr ""
+msgstr "ST_DFullyWithin"
 
 #. Tag: refpurpose
 #: reference_raster.xml:11631

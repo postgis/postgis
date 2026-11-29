@@ -21,7 +21,7 @@ msgstr ""
 #: reference_raster.xml:3
 #, no-c-format
 msgid "Raster Reference"
-msgstr ""
+msgstr "Riferimento raster"
 
 #. Tag: para
 #: reference_raster.xml:5
@@ -54,6 +54,8 @@ msgid ""
 "For loading rasters from raster files please refer to <xref linkend="
 "\"RT_Loading_Rasters\"/>"
 msgstr ""
+"Per il caricamento di raster da file raster, fare riferimento a <xref "
+"linkend=\"RT_Loading_Rasters\"/>"
 
 #. Tag: para
 #: reference_raster.xml:12
@@ -62,6 +64,8 @@ msgid ""
 "For the examples in this reference we will be using a raster table of dummy "
 "rasters - Formed with the following code"
 msgstr ""
+"Per gli esempi di questa guida si utilizzerà una tabella di raster fittizi, "
+"formata con il seguente codice"
 
 #. Tag: programlisting
 #: reference_raster.xml:13
@@ -144,12 +148,14 @@ msgid ""
 "This section lists the PostgreSQL data types specifically created to support "
 "raster functionality."
 msgstr ""
+"Questa sezione elenca i tipi di dati PostgreSQL creati appositamente per "
+"supportare le funzionalità raster."
 
 #. Tag: title
 #: reference_raster.xml:20
 #, no-c-format
 msgid "Raster Support Data types"
-msgstr ""
+msgstr "Supporto raster Tipi di dati"
 
 #. Tag: refname
 #: reference_raster.xml:24
@@ -164,6 +170,9 @@ msgid ""
 "A spatial datatype with two fields - geom (holding a geometry object) and "
 "val (holding a double precision pixel value from a raster band)."
 msgstr ""
+"Un tipo di dato spaziale con due campi: geom (che contiene un oggetto "
+"geometrico) e val (che contiene un valore di pixel a doppia precisione da "
+"una banda raster)."
 
 #. Tag: title
 #: reference_raster.xml:30 reference_raster.xml:49 reference_raster.xml:121
@@ -258,6 +267,12 @@ msgid ""
 "by the ST_DumpAsPolygon and Raster intersection family of functions as an "
 "output type to explode a raster band into geometry polygons."
 msgstr ""
+"geomval è un tipo di dati composto costituito da un oggetto geometrico "
+"referenziato dal campo .geom e da val, un valore a doppia precisione che "
+"rappresenta il valore del pixel in una particolare posizione geometrica in "
+"una banda raster. Viene utilizzato dalla famiglia di funzioni "
+"ST_DumpAsPolygon e Raster intersection come tipo di output per esplodere una"
+" banda raster in poligoni geometrici."
 
 #. Tag: title
 #: reference_raster.xml:37 reference_raster.xml:107 reference_raster.xml:157
@@ -352,6 +367,9 @@ msgid ""
 "<refpurpose>A composite type used as input into the ST_AddBand function "
 "defining the attributes and initial value of the new band.</refpurpose>"
 msgstr ""
+"<refpurpose>Un tipo composito usato come input nella funzione ST_AddBand che"
+" definisce gli attributi e il valore iniziale della nuova "
+"banda.</refpurpose>"
 
 #. Tag: para
 #: reference_raster.xml:50
@@ -360,6 +378,8 @@ msgid ""
 "<para>A composite type used as input into the ST_AddBand function defining "
 "the attributes and initial value of the new band.</para>"
 msgstr ""
+"<para>Un tipo composito usato come input nella funzione ST_AddBand che "
+"definisce gli attributi e il valore iniziale della nuova banda.</para>"
 
 #. Tag: term
 #: reference_raster.xml:55
@@ -498,7 +518,7 @@ msgstr ""
 #: reference_raster.xml:181
 #, no-c-format
 msgid "Casting Behavior"
-msgstr ""
+msgstr "Comportamento in caso di CAST"
 
 #. Tag: para
 #: reference_raster.xml:182
@@ -507,30 +527,32 @@ msgid ""
 "This section lists the automatic as well as explicit casts allowed for this "
 "data type"
 msgstr ""
+"Questa sezione illustra le modalità di CAST - automatici e espliciti - "
+"permessi per questo tipo di dato"
 
 #. Tag: entry
 #: reference_raster.xml:187
 #, no-c-format
 msgid "Cast To"
-msgstr ""
+msgstr "Cast verso"
 
 #. Tag: entry
 #: reference_raster.xml:188
 #, no-c-format
 msgid "Behavior"
-msgstr ""
+msgstr "Comportamento"
 
 #. Tag: entry
 #: reference_raster.xml:191
 #, no-c-format
 msgid "geometry"
-msgstr ""
+msgstr "geometry"
 
 #. Tag: entry
 #: reference_raster.xml:192
 #, no-c-format
 msgid "automatic"
-msgstr ""
+msgstr "automatico"
 
 #. Tag: refname
 #: reference_raster.xml:207
@@ -732,7 +754,7 @@ msgstr ""
 #: reference_raster.xml:304
 #, no-c-format
 msgid "Standard deviation of all counted pixel values."
-msgstr ""
+msgstr "Deviazione standard di tutti i valori dei pixel contati."
 
 #. Tag: term
 #: reference_raster.xml:311
@@ -744,7 +766,7 @@ msgstr ""
 #: reference_raster.xml:316
 #, no-c-format
 msgid "Minimum value of counted pixel values."
-msgstr ""
+msgstr "Valore minimo dei valori dei pixel contati."
 
 #. Tag: term
 #: reference_raster.xml:323
@@ -756,13 +778,13 @@ msgstr ""
 #: reference_raster.xml:328
 #, no-c-format
 msgid "Maximum value of counted pixel values."
-msgstr ""
+msgstr "Valore massimo dei valori dei pixel contati."
 
 #. Tag: para
 #: reference_raster.xml:341
 #, no-c-format
 msgid ", <xref linkend=\"RT_ST_SummaryStatsAgg\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"RT_ST_SummaryStatsAgg\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:349
@@ -778,6 +800,9 @@ msgid ""
 "defining the bands to be processed and behavior of the UNION operation.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Un tipo composito usato come input nella funzione ST_Union che "
+"definisce le bande da elaborare e il comportamento dell'operazione "
+"UNION.</refpurpose>"
 
 #. Tag: para
 #: reference_raster.xml:355
@@ -786,12 +811,16 @@ msgid ""
 "<para>A composite type used as input into the ST_Union function defining the "
 "bands to be processed and behavior of the UNION operation.</para>"
 msgstr ""
+"<para>Un tipo composito usato come input nella funzione ST_Union che "
+"definisce le bande da elaborare e il comportamento dell'operazione "
+"UNION.</para>"
 
 #. Tag: para
 #: reference_raster.xml:365
 #, no-c-format
 msgid "1-based value indicating the band of each input raster to be processed."
 msgstr ""
+"Valore a base 1 che indica la banda di ciascun raster di input da elaborare."
 
 #. Tag: term
 #: reference_raster.xml:372
@@ -806,12 +835,14 @@ msgid ""
 "Type of UNION operation. One of defined types as described in <xref linkend="
 "\"RT_ST_Union\"/>."
 msgstr ""
+"Tipo di operazione UNION. Uno dei tipi definiti, come descritto in <xref "
+"linkend=\"RT_ST_Union\"/>."
 
 #. Tag: title
 #: reference_raster.xml:399
 #, no-c-format
 msgid "Raster Management"
-msgstr ""
+msgstr "Gestione dei raster"
 
 #. Tag: refname
 #: reference_raster.xml:402
@@ -829,6 +860,12 @@ msgid ""
 "loaded with data for the constraints to be inferred. Returns true if the "
 "constraint setting was accomplished and issues a notice otherwise."
 msgstr ""
+"Aggiunge vincoli raster a una tabella raster caricata per una colonna "
+"specifica che vincola il rif spaziale, la scala, la dimensione del blocco, "
+"l'allineamento, le bande, il tipo di banda e un flag per indicare se la "
+"colonna raster è regolarmente bloccata. La tabella deve essere caricata con "
+"i dati per poter dedurre i vincoli. Restituisce true se l'impostazione dei "
+"vincoli è stata eseguita, altrimenti emette un avviso."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:408
@@ -961,6 +998,11 @@ msgid ""
 "resides in. The <varname>srid</varname> must be an integer value reference "
 "to an entry in the SPATIAL_REF_SYS table."
 msgstr ""
+"Genera vincoli su una colonna raster che vengono utilizzati per visualizzare"
+" le informazioni nel catalogo raster <varname>raster_columns</varname>. "
+"<varname> rastschema</varname> è il nome dello schema della tabella in cui "
+"risiede la tabella. <varname> srid</varname> deve essere un valore intero di"
+" riferimento a una voce della tabella SPATIAL_REF_SYS."
 
 #. Tag: para
 #: reference_raster.xml:542
@@ -969,6 +1011,8 @@ msgid ""
 "<varname>raster2pgsql</varname> loader uses this function to register raster "
 "tables"
 msgstr ""
+"<varname>raster2pgsql</varname> loader utilizza questa funzione per "
+"registrare le tabelle raster"
 
 #. Tag: para
 #: reference_raster.xml:543
@@ -977,12 +1021,15 @@ msgid ""
 "Valid constraint names to pass in: refer to <xref linkend=\"RT_Raster_Columns"
 "\"/> for more details."
 msgstr ""
+"Nomi di vincoli validi da inserire: fare riferimento a <xref "
+"linkend=\"RT_Raster_Columns\"/> per maggiori dettagli."
 
 #. Tag: para
 #: reference_raster.xml:545
 #, no-c-format
 msgid "<varname>blocksize</varname> sets both X and Y blocksize"
 msgstr ""
+"<varname>blocksize</varname> imposta sia la dimensione del blocco X che Y"
 
 #. Tag: para
 #: reference_raster.xml:546
@@ -990,6 +1037,8 @@ msgstr ""
 msgid ""
 "<varname>blocksize_x</varname> sets X tile (width in pixels of each tile)"
 msgstr ""
+"<varname>blocksize_x</varname> imposta il riquadro X (larghezza in pixel di "
+"ogni riquadro)"
 
 #. Tag: para
 #: reference_raster.xml:547
@@ -997,6 +1046,8 @@ msgstr ""
 msgid ""
 "<varname>blocksize_y</varname> sets Y tile (height in pixels of each tile)"
 msgstr ""
+"<varname>blocksize_y</varname> imposta il riquadro Y (altezza in pixel di "
+"ogni riquadro)"
 
 #. Tag: para
 #: reference_raster.xml:548
@@ -1010,7 +1061,7 @@ msgstr ""
 #: reference_raster.xml:550
 #, no-c-format
 msgid "<varname>num_bands</varname> number of bands"
-msgstr ""
+msgstr "<varname>num_bands</varname> numero di bande"
 
 #. Tag: para
 #: reference_raster.xml:551
@@ -1019,6 +1070,8 @@ msgid ""
 "<varname>pixel_types</varname> reads array of pixel types for each band "
 "ensure all band n have same pixel type"
 msgstr ""
+"<varname>pixel_types</varname> legge l'array di tipi di pixel per ogni "
+"banda, assicurando che tutte le bande n abbiano lo stesso tipo di pixel"
 
 #. Tag: para
 #: reference_raster.xml:552
@@ -1028,6 +1081,9 @@ msgid ""
 "can be spatially the same) and coverage tile (raster is aligned to a "
 "coverage) constraints"
 msgstr ""
+"<varname>regular_blocking</varname> imposta i vincoli di unicità spaziale "
+"(non ci sono due raster uguali dal punto di vista spaziale) e di copertura "
+"(il raster è allineato a una copertura)"
 
 #. Tag: para
 #: reference_raster.xml:553
@@ -1037,18 +1093,22 @@ msgid ""
 "meaning any two tiles you compare will return true for. Refer to <xref "
 "linkend=\"RT_ST_SameAlignment\"/>."
 msgstr ""
+"<varname>same_alignment</varname> assicura che tutte le tessere abbiano lo "
+"stesso allineamento, il che significa che ogni due tessere confrontate "
+"restituiranno true. Fare riferimento a <xref "
+"linkend=\"RT_ST_SameAlignment\"/>."
 
 #. Tag: para
 #: reference_raster.xml:554
 #, no-c-format
 msgid "<varname>srid</varname> ensures all have same srid"
-msgstr ""
+msgstr "<varname>srid</varname> assicura che tutti abbiano lo stesso srid"
 
 #. Tag: para
 #: reference_raster.xml:555
 #, no-c-format
 msgid "More -- any listed as inputs into the above functions"
-msgstr ""
+msgstr "Altro -- tutti quelli elencati come input delle funzioni precedenti"
 
 #. Tag: para
 #: reference_raster.xml:558
@@ -1058,6 +1118,9 @@ msgid ""
 "table. As such for it to work, you must create the raster column first and "
 "then load it with data."
 msgstr ""
+"Questa funzione infonde i vincoli dai dati già presenti nella tabella. Per "
+"questo motivo, affinché funzioni, è necessario creare prima la colonna "
+"raster e poi caricarla con i dati."
 
 #. Tag: para
 #: reference_raster.xml:563
@@ -1067,6 +1130,9 @@ msgid ""
 "constraints, you may want to run the DropRasterConstraints if the extent of "
 "your data has changed."
 msgstr ""
+"Se è necessario caricare altri dati nelle tabelle dopo aver applicato i "
+"vincoli, è possibile eseguire DropRasterConstraints se l'estensione dei dati"
+" è cambiata."
 
 #. Tag: para
 #: reference_raster.xml:567 reference_raster.xml:716 reference_raster.xml:792
@@ -1096,6 +1162,7 @@ msgstr "Disponibilità: 2.0"
 #, no-c-format
 msgid "Examples: Apply all possible constraints on column based on data"
 msgstr ""
+"Esempi: Applicare tutti i possibili vincoli alle colonne in base ai dati"
 
 #. Tag: programlisting
 #: reference_raster.xml:573
@@ -1127,7 +1194,7 @@ msgstr ""
 #: reference_raster.xml:577
 #, no-c-format
 msgid "Examples: Apply single constraint"
-msgstr ""
+msgstr "Esempi: Applicare un singolo vincolo"
 
 #. Tag: programlisting
 #: reference_raster.xml:579
@@ -1171,6 +1238,9 @@ msgid ""
 "Drops PostGIS raster constraints that refer to a raster table column. Useful "
 "if you need to reload data or update your raster column data."
 msgstr ""
+"Elimina i vincoli raster di PostGIS che fanno riferimento a una colonna "
+"della tabella raster. Utile se è necessario ricaricare i dati o aggiornare i"
+" dati delle colonne raster."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:597
@@ -1232,12 +1302,18 @@ msgid ""
 "need to load more data or update your raster column data. You do not need to "
 "do this if you want to get rid of a raster table or a raster column."
 msgstr ""
+"Elimina i vincoli raster di PostGIS che fanno riferimento a una colonna "
+"della tabella raster, aggiunti da <xref "
+"linkend=\"RT_AddRasterConstraints\"/>. Utile se è necessario caricare altri "
+"dati o aggiornare i dati delle colonne raster. Non è necessario eseguire "
+"questa operazione se si vuole eliminare una tabella raster o una colonna "
+"raster."
 
 #. Tag: para
 #: reference_raster.xml:712
 #, no-c-format
 msgid "To drop a raster table use the standard"
-msgstr ""
+msgstr "Per eliminare una tabella raster, utilizzare il comando standard"
 
 #. Tag: programlisting
 #: reference_raster.xml:712
@@ -1252,6 +1328,8 @@ msgid ""
 "To drop just a raster column and leave the rest of the table, use standard "
 "SQL"
 msgstr ""
+"Per eliminare solo una colonna raster e lasciare il resto della tabella, "
+"utilizzare l'SQL standard"
 
 #. Tag: programlisting
 #: reference_raster.xml:713
@@ -1269,6 +1347,11 @@ msgid ""
 "<varname>raster_columns</varname> catalog, but there will be no other "
 "information about it aside from the column name and table."
 msgstr ""
+"la tabella scomparirà dal catalogo <varname>raster_columns</varname> se la "
+"colonna o la tabella vengono eliminate. Tuttavia, se vengono eliminati solo "
+"i vincoli, la colonna raster sarà ancora elencata nel catalogo "
+"<varname>raster_columns</varname>, ma non ci saranno altre informazioni su "
+"di essa, a parte il nome della colonna e la tabella."
 
 #. Tag: title
 #: reference_raster.xml:719 reference_raster.xml:796 reference_raster.xml:893
@@ -1364,7 +1447,7 @@ msgstr ""
 #: reference_raster.xml:734
 #, no-c-format
 msgid "Tag a raster column as being an overview of another."
-msgstr ""
+msgstr "Etichetta una colonna raster come panoramica di un'altra."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:738
@@ -1394,6 +1477,9 @@ msgid ""
 "Adds constraints on a raster column that are used to display information in "
 "the <varname>raster_overviews</varname> raster catalog."
 msgstr ""
+"Aggiunge vincoli su una colonna raster che vengono utilizzati per "
+"visualizzare le informazioni nel catalogo raster "
+"<varname>raster_overviews</varname>."
 
 #. Tag: para
 #: reference_raster.xml:782
@@ -1402,6 +1488,9 @@ msgid ""
 "The <varname>ovfactor</varname> parameter represents the scale multiplier in "
 "the overview column: higher overview factors have lower resolution."
 msgstr ""
+"Il parametro <varname>ovfactor</varname> rappresenta il moltiplicatore di "
+"scala nella colonna della panoramica: fattori di panoramica più alti hanno "
+"una risoluzione inferiore."
 
 #. Tag: para
 #: reference_raster.xml:786
@@ -1411,6 +1500,9 @@ msgid ""
 "parameters are omitted, the first table found scanning the "
 "<varname>search_path</varname> will be used."
 msgstr ""
+"Quando i parametri <varname>ovschema</varname> e "
+"<varname>refschema</varname> sono omessi, verrà utilizzata la prima tabella "
+"trovata scansionando il percorso <varname>search_path</varname>."
 
 #. Tag: programlisting
 #: reference_raster.xml:798
@@ -1448,6 +1540,8 @@ msgid ""
 ", <xref linkend=\"RT_DropOverviewConstraints\"/>, <xref linkend="
 "\"RT_CreateOverview\"/>, <xref linkend=\"RT_AddRasterConstraints\"/>"
 msgstr ""
+", <xref linkend=\"RT_DropOverviewConstraints\"/>, <xref "
+"linkend=\"RT_CreateOverview\"/>, <xref linkend=\"RT_AddRasterConstraints\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:815
@@ -1459,7 +1553,7 @@ msgstr ""
 #: reference_raster.xml:817
 #, no-c-format
 msgid "Untag a raster column from being an overview of another."
-msgstr ""
+msgstr "Disetichetta una colonna raster come panoramica di un'altra."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:821
@@ -1483,6 +1577,9 @@ msgid ""
 "overview of another in the <varname>raster_overviews</varname> raster "
 "catalog."
 msgstr ""
+"Rimuove da una colonna raster i vincoli utilizzati per mostrarla come "
+"panoramica di un'altra nel catalogo raster "
+"<varname>raster_overviews</varname>."
 
 #. Tag: para
 #: reference_raster.xml:852
@@ -1491,6 +1588,9 @@ msgid ""
 "When the <varname>ovschema</varname> parameter is omitted, the first table "
 "found scanning the <varname>search_path</varname> will be used."
 msgstr ""
+"Quando il parametro <varname>ovschema</varname> viene omesso, verrà "
+"utilizzata la prima tabella trovata scansionando il percorso "
+"<varname>search_path</varname>."
 
 #. Tag: para
 #: reference_raster.xml:864
@@ -1510,7 +1610,7 @@ msgstr ""
 #: reference_raster.xml:875
 #, no-c-format
 msgid "Reports the version of the GDAL library in use by PostGIS."
-msgstr ""
+msgstr "Riporta la versione della libreria GDAL utilizzata da PostGIS."
 
 #. Tag: funcprototype
 #: reference_raster.xml:880
@@ -1527,6 +1627,8 @@ msgid ""
 "Reports the version of the GDAL library in use by PostGIS. Will also check "
 "and report if GDAL can find its data files."
 msgstr ""
+"Riporta la versione della libreria GDAL in uso da PostGIS. Controlla e "
+"segnala anche se GDAL riesce a trovare i suoi file di dati."
 
 #. Tag: programlisting
 #: reference_raster.xml:894
@@ -1552,7 +1654,7 @@ msgstr "PostGIS_Raster_Lib_Build_Date"
 #: reference_raster.xml:909
 #, no-c-format
 msgid "Reports full raster library build date."
-msgstr ""
+msgstr "Riporta la data di creazione della libreria raster completa."
 
 #. Tag: funcprototype
 #: reference_raster.xml:914
@@ -1568,7 +1670,7 @@ msgstr ""
 #: reference_raster.xml:925
 #, no-c-format
 msgid "Reports raster build date"
-msgstr ""
+msgstr "Riporta la data di creazione del raster"
 
 #. Tag: programlisting
 #: reference_raster.xml:931
@@ -1597,6 +1699,8 @@ msgid ""
 "<refpurpose>Reports full raster version and build configuration infos.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Riporta la versione completa del raster e le informazioni sulla "
+"configurazione della build.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_raster.xml:951
@@ -1613,6 +1717,8 @@ msgstr ""
 #, no-c-format
 msgid "<para>Reports full raster version and build configuration infos.</para>"
 msgstr ""
+"<para>Riporta la versione completa del raster e le informazioni sulla "
+"configurazione della build.</para>"
 
 #. Tag: programlisting
 #: reference_raster.xml:969
@@ -1641,6 +1747,9 @@ msgid ""
 "Returns a list of raster formats supported by PostGIS through GDAL. Only "
 "those formats with can_write=True can be used by ST_AsGDALRaster"
 msgstr ""
+"Restituisce un elenco dei formati raster supportati da PostGIS attraverso "
+"GDAL. Solo i formati con can_write=True possono essere utilizzati da "
+"ST_AsGDALRaste"
 
 #. Tag: funcprototype
 #: reference_raster.xml:990
@@ -1675,6 +1784,15 @@ msgid ""
 "varname>, <varname>description</varname> and set of <varname>VALUE</varname> "
 "for each creator option for the specific driver."
 msgstr ""
+"Restituisce un elenco di formati raster nome_corto, nome_lungo e opzioni del"
+" creatore di ciascun formato supportato da GDAL. Utilizzare il nome_breve "
+"come input nel parametro <varname>format</varname> di <xref "
+"linkend=\"RT_ST_AsGDALRaster\"/>. Le opzioni variano a seconda dei driver "
+"con cui è stata compilata libgdal. <varname>create_options</varname> "
+"restituisce un insieme formattato xml di CreationOptionList/Option composto "
+"da nome e <varname>tipo</varname>, <varname>descrizione</varname> e insieme "
+"di <varname>VALUE</varname> per ogni opzione di creazione per il driver "
+"specifico."
 
 #. Tag: para
 #: reference_raster.xml:1010
@@ -2103,7 +2221,7 @@ msgstr ""
 #: reference_raster.xml:1078
 #, no-c-format
 msgid "<term>id</term>"
-msgstr ""
+msgstr "<term>id</term>"
 
 #. Tag: para
 #: reference_raster.xml:1079
@@ -2344,7 +2462,7 @@ msgstr ""
 #: reference_raster.xml:11611 reference_raster.xml:11704
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: refname
 #: reference_raster.xml:1248
@@ -2404,7 +2522,7 @@ msgstr ""
 #: reference_raster.xml:5877
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilità: 2.2.0"
 
 #. Tag: para
 #: reference_raster.xml:1290
@@ -3137,6 +3255,10 @@ msgid ""
 "this case the resulting raster will get the same SRID as the reference "
 "raster."
 msgstr ""
+"Il raster di uscita avrà lo stesso riferimento spaziale della geometria di "
+"origine. L'unica eccezione è rappresentata dalle varianti con un raster di "
+"riferimento. In questo caso il raster risultante avrà lo stesso SRID del "
+"raster di riferimento."
 
 #. Tag: para
 #: reference_raster.xml:1609
@@ -3147,6 +3269,11 @@ msgid ""
 "touched by lines or polygons will be burned. Not just those on the line "
 "render path, or whose center point is within the polygon."
 msgstr ""
+"Il parametro opzionale <varname>touched</varname> è predefinito a false e "
+"corrisponde all'opzione di rasterizzazione GDAL ALL_TOUCHED, che determina "
+"se i pixel toccati da linee o poligoni saranno bruciati. Non solo quelli sul"
+" percorso di rendering della linea o il cui punto centrale è all'interno del"
+" poligono."
 
 #. Tag: para
 #: reference_raster.xml:1611
@@ -3157,6 +3284,10 @@ msgid ""
 "\"RT_ST_AsPNG\"/> and other <xref linkend=\"RT_ST_AsGDALRaster\"/> family of "
 "functions."
 msgstr ""
+"È particolarmente utile per il rendering di jpeg e png di geometrie "
+"direttamente dal database quando si usa in combinazione con <xref "
+"linkend=\"RT_ST_AsPNG\"/> e altre funzioni della famiglia <xref "
+"linkend=\"RT_ST_AsGDALRaster\"/>."
 
 #. Tag: para
 #: reference_raster.xml:1615
@@ -3165,18 +3296,21 @@ msgid ""
 "Not yet capable of rendering complex geometry types such as curves, TINS, "
 "and PolyhedralSurfaces, but should be able too once GDAL can."
 msgstr ""
+"Non è ancora in grado di renderizzare tipi di geometrie complesse come "
+"curve, TINS e superfici poliedriche, ma dovrebbe esserlo quando GDAL lo "
+"farà."
 
 #. Tag: title
 #: reference_raster.xml:1620
 #, no-c-format
 msgid "Examples: Output geometries as PNG files"
-msgstr ""
+msgstr "Esempi: Geometrie in uscita come file PNG"
 
 #. Tag: para
 #: reference_raster.xml:1626
 #, no-c-format
 msgid "black circle"
-msgstr ""
+msgstr "cerchio nero"
 
 #. Tag: programlisting
 #: reference_raster.xml:1629
@@ -3190,7 +3324,7 @@ msgstr ""
 #: reference_raster.xml:1636
 #, no-c-format
 msgid "example from buffer rendered with just PostGIS"
-msgstr ""
+msgstr "esempio di buffer renderizzato solo con PostGIS"
 
 #. Tag: programlisting
 #: reference_raster.xml:1640
@@ -3231,6 +3365,8 @@ msgid ""
 "Returns one or more bands of an existing raster as a new raster. Useful for "
 "building new rasters from existing rasters."
 msgstr ""
+"Restituisce una o più bande di un raster esistente come un nuovo raster. "
+"Utile per costruire nuovi raster da raster esistenti."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:1657
@@ -3261,6 +3397,13 @@ msgid ""
 "bands are returned. Used as a helper function in various functions such as "
 "for deleting a band."
 msgstr ""
+"Restituisce una o più bande di un raster esistente come un nuovo raster. "
+"Utile per creare nuovi raster da raster esistenti o per esportare solo bande"
+" selezionate di un raster o riorganizzare l'ordine delle bande in un raster."
+" Se non viene specificata alcuna banda o se una delle bande specificate non "
+"esiste nel raster, vengono restituite tutte le bande. Utilizzata come "
+"funzione ausiliaria in varie funzioni, ad esempio per l'eliminazione di una "
+"banda."
 
 #. Tag: para
 #: reference_raster.xml:1684
@@ -3349,6 +3492,8 @@ msgid ""
 ", <xref linkend=\"RT_ST_NumBands\"/>, <xref linkend=\"RT_ST_Reclass\"/>, "
 "<xref linkend=\"RT_reference\"/>"
 msgstr ""
+", <xref linkend=\"RT_ST_NumBands\"/>, <xref linkend=\"RT_ST_Reclass\"/>, "
+"<xref linkend=\"RT_reference\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:1742
@@ -3360,7 +3505,7 @@ msgstr "ST_MakeEmptyRaster"
 #: reference_raster.xml:1743
 #, no-c-format
 msgid "Cover georeferenced area with a grid of empty raster tiles."
-msgstr ""
+msgstr "Copre l'area georeferenziata con una griglia di tessere raster vuote."
 
 #. Tag: funcprototype
 #: reference_raster.xml:1748
@@ -3409,6 +3554,16 @@ msgid ""
 "<varname>scalex</varname>, <varname>upperlefty</varname> + <varname>height</"
 "varname> * <varname>scaley</varname>)."
 msgstr ""
+"Creare un insieme di mattonelle raster con <xref "
+"linkend=\"RT_ST_MakeEmptyRaster\"/>. La dimensione della griglia è "
+"<varname>width</varname> &amp; <varname> height</varname>. La dimensione "
+"della piastrella è <varname>tilewidth</varname> &amp; <varname> "
+"tileheight</varname>. L'area coperta georeferenziata va dall'angolo "
+"superiore sinistro (<varname>upperleftx</varname>, "
+"<varname>upperlefty</varname>) all'angolo inferiore destro "
+"(<varname>upperleftx</varname> + <varname>width</varname> * "
+"<varname>scalex</varname>, <varname>upperlefty</varname> + "
+"<varname>height</varname> * <varname>scaley</varname>)."
 
 #. Tag: para
 #: reference_raster.xml:1769
@@ -3418,6 +3573,9 @@ msgid ""
 "positive. So lower right corner will have a lower y value and higher x value "
 "than the upper left corner."
 msgstr ""
+"Si noti che scaley è generalmente negativo per i raster e scalex è "
+"generalmente positivo. Quindi l'angolo in basso a destra avrà un valore y "
+"più basso e un valore x più alto rispetto all'angolo in alto a sinistra."
 
 #. Tag: para
 #: reference_raster.xml:1770
@@ -3429,7 +3587,7 @@ msgstr "Disponibilità: 2.0"
 #: reference_raster.xml:1774 reference_raster.xml:8735
 #, no-c-format
 msgid "Examples Basic"
-msgstr ""
+msgstr "Esempi di base"
 
 #. Tag: para
 #: reference_raster.xml:1775
@@ -3438,6 +3596,8 @@ msgid ""
 "Create 16 tiles in a 4x4 grid to cover the WGS84 area from upper left corner "
 "(22, 77) to lower right corner (55, 33)."
 msgstr ""
+"Creare 16 piastrelle in una griglia 4x4 per coprire l'area WGS84 dall'angolo"
+" superiore sinistro (22, 77) all'angolo inferiore destro (55, 33)."
 
 #. Tag: programlisting
 #: reference_raster.xml:1776
@@ -3499,6 +3659,12 @@ msgid ""
 "a new raster with the same size, alignment and SRID. If srid is left out, "
 "the spatial ref is set to unknown (0)."
 msgstr ""
+"Restituisce un raster vuoto (senza bande) di dimensioni date (larghezza "
+"&amp; altezza), X e Y in alto a sinistra, dimensioni dei pixel e rotazione "
+"(scalex, scaley, skewx &amp; skewy) e sistema di riferimento (srid). Se "
+"viene passato un raster, restituisce un nuovo raster con le stesse "
+"dimensioni, allineamento e SRID. Se srid viene omesso, il sistema di "
+"riferimento spaziale viene impostato su sconosciuto (0)."
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:1794
@@ -3555,6 +3721,11 @@ msgid ""
 "X (upperleftx), upper left Y (upperlefty), pixel size and rotation (scalex, "
 "scaley, skewx &amp; skewy) and reference system (srid)."
 msgstr ""
+"Restituisce un raster vuoto (senza banda) di dimensioni date (larghezza "
+"&amp; altezza) e georeferenziato in coordinate spaziali (o mondiali) con X "
+"superiore sinistro (upperleftx), Y superiore sinistro (upperlefty), "
+"dimensioni dei pixel e rotazione (scalex, scaley, skewx &amp; skewy) e "
+"sistema di riferimento (srid)."
 
 #. Tag: para
 #: reference_raster.xml:1827
@@ -3564,6 +3735,10 @@ msgid ""
 "(pixelsize). scalex is set to this argument and scaley is set to the "
 "negative value of this argument. skewx and skewy are set to 0."
 msgstr ""
+"L'ultima versione utilizza un singolo parametro per specificare la "
+"dimensione del pixel (pixelsize). scalex è impostato su questo argomento e "
+"scaley è impostato sul valore negativo di questo argomento. skewx e skewy "
+"sono impostati a 0."
 
 #. Tag: para
 #: reference_raster.xml:1829
@@ -3572,6 +3747,8 @@ msgid ""
 "If an existing raster is passed in, it returns a new raster with the same "
 "meta data settings (without the bands)."
 msgstr ""
+"Se viene passato un raster esistente, viene restituito un nuovo raster con "
+"le stesse impostazioni dei metadati (senza le bande)."
 
 #. Tag: para
 #: reference_raster.xml:1831
@@ -3582,6 +3759,11 @@ msgid ""
 "linkend=\"RT_ST_AddBand\"/> to define bands and <xref linkend="
 "\"RT_ST_SetValue\"/> to set initial pixel values."
 msgstr ""
+"Se non viene specificata alcuna srid, l'impostazione predefinita è 0. Dopo "
+"aver creato un raster vuoto, probabilmente si desidera aggiungervi delle "
+"bande e forse modificarlo. Fare riferimento a <xref "
+"linkend=\"RT_ST_AddBand\"/> per definire le bande e a <xref "
+"linkend=\"RT_ST_SetValue\"/> per impostare i valori iniziali dei pixel."
 
 #. Tag: programlisting
 #: reference_raster.xml:1838
@@ -3650,6 +3832,9 @@ msgid ""
 "<refpurpose>Returns a set of rasters resulting from the split of the input "
 "raster based upon the desired dimensions of the output rasters.</refpurpose>"
 msgstr ""
+"<refpurpose>Restituisce un insieme di raster risultanti dalla suddivisione "
+"del raster di input in base alle dimensioni desiderate dei raster di "
+"output.</refpurpose>"
 
 #. Tag: funcsynopsis
 #: reference_raster.xml:1856
@@ -3689,6 +3874,9 @@ msgid ""
 "<para>Returns a set of rasters resulting from the split of the input raster "
 "based upon the desired dimensions of the output rasters.</para>"
 msgstr ""
+"<para>Restituisce un insieme di raster risultanti dalla suddivisione del "
+"raster di input in base alle dimensioni desiderate dei raster di "
+"output.</para>"
 
 #. Tag: para
 #: reference_raster.xml:1896
@@ -3701,6 +3889,13 @@ msgid ""
 "NODATA values. If raster band(s) do not have NODATA value(s) specified, one "
 "can be specified by setting <varname>nodataval</varname>."
 msgstr ""
+"Se <varname>padwithnodata</varname> = FALSE, le tessere dei bordi sui lati "
+"destro e inferiore del raster possono avere dimensioni diverse dal resto "
+"delle tessere. Se <varname>padwithnodata</varname> = TRUE, tutte le tessere "
+"avranno le stesse dimensioni, con la possibilità che le tessere dei bordi "
+"vengano imbottite con valori NODATA. Se le bande del raster non hanno valori"
+" NODATA specificati, è possibile specificarne uno impostando "
+"<varname>nodataval</varname>."
 
 #. Tag: para
 #: reference_raster.xml:1901
@@ -3709,6 +3904,8 @@ msgid ""
 "If a specified band of the input raster is out-of-db, the corresponding band "
 "in the output rasters will also be out-of-db."
 msgstr ""
+"Se una banda specificata del raster di input è fuori-db, anche la banda "
+"corrispondente nei raster di output sarà fuori-db."
 
 #. Tag: programlisting
 #: reference_raster.xml:1912
@@ -3819,7 +4016,7 @@ msgstr ""
 #: reference_raster.xml:1920
 #, no-c-format
 msgid ", <xref linkend=\"RT_Retile\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"RT_Retile\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:1930
@@ -3833,6 +4030,8 @@ msgstr ""
 msgid ""
 "Return a set of configured tiles from an arbitrarily tiled raster coverage."
 msgstr ""
+"Restituisce un insieme di piastrelle configurate da una copertura raster "
+"piastrellata arbitrariamente."
 
 #. Tag: funcprototype
 #: reference_raster.xml:1939
@@ -3860,6 +4059,11 @@ msgid ""
 "data coming from the specified raster coverage (<varname>tab</varname>, "
 "<varname>col</varname>)."
 msgstr ""
+"Restituisce un insieme di tessere con la scala specificata "
+"(<varname>sfx</varname>, <varname>sfy</varname>) e la dimensione massima "
+"(<varname>tw</varname>, <varname>th</varname>) e che coprono l'estensione "
+"specificata (<varname>ext</varname>) con dati provenienti dalla copertura "
+"raster specificata (<varname>tab</varname>, <varname>col</varname>)."
 
 #. Tag: refname
 #: reference_raster.xml:1981
@@ -3871,7 +4075,7 @@ msgstr ""
 #: reference_raster.xml:1982
 #, no-c-format
 msgid "Returns a raster from a supported GDAL raster file."
-msgstr ""
+msgstr "Restituisce un raster da un file raster GDAL supportato."
 
 #. Tag: funcprototype
 #: reference_raster.xml:1987
@@ -3890,6 +4094,9 @@ msgid ""
 "Returns a raster from a supported GDAL raster file. <varname>gdaldata</"
 "varname> is of type bytea and should be the contents of the GDAL raster file."
 msgstr ""
+"Restituisce un raster da un file raster GDAL supportato. "
+"<varname>gdaldata</varname> è di tipo bytea e deve essere il contenuto del "
+"file raster GDAL."
 
 #. Tag: para
 #: reference_raster.xml:2003
@@ -3899,6 +4106,10 @@ msgid ""
 "assign the SRID from the GDAL raster. If <varname>srid</varname> is "
 "provided, the value provided will override any automatically assigned SRID."
 msgstr ""
+"Se <varname>srid</varname> è NULL, la funzione cercherà di assegnare "
+"automaticamente il SRID dal raster GDAL. Se <varname>srid</varname> è "
+"fornito, il valore fornito sovrascrive qualsiasi SRID assegnato "
+"automaticamente."
 
 #. Tag: programlisting
 #: reference_raster.xml:2013
@@ -3938,7 +4149,7 @@ msgstr ""
 #: reference_raster.xml:2028
 #, no-c-format
 msgid "Raster Accessors"
-msgstr ""
+msgstr "Accessori raster"
 
 #. Tag: refname
 #: reference_raster.xml:2032
@@ -3953,6 +4164,8 @@ msgid ""
 "Returns the georeference meta data in GDAL or ESRI format as commonly seen "
 "in a world file. Default is GDAL."
 msgstr ""
+"Restituisce i metadati di georeferenziazione in formato GDAL o ESRI, come si"
+" vede comunemente in un file world. L'impostazione predefinita è GDAL."
 
 #. Tag: funcprototype
 #: reference_raster.xml:2038
@@ -3982,7 +4195,7 @@ msgstr ""
 #: reference_raster.xml:2051 reference_raster.xml:4513
 #, no-c-format
 msgid "Difference between format representations is as follows:"
-msgstr ""
+msgstr "La differenza tra le rappresentazioni di formato è la seguente:"
 
 #. Tag: para
 #: reference_raster.xml:2052 reference_raster.xml:4514
@@ -4078,7 +4291,7 @@ msgstr "ST_Height"
 #: reference_raster.xml:2073
 #, no-c-format
 msgid "Returns the height of the raster in pixels."
-msgstr ""
+msgstr "Restituisce l'altezza del raster in pixel."
 
 #. Tag: funcprototype
 #: reference_raster.xml:2078
@@ -4094,7 +4307,7 @@ msgstr ""
 #: reference_raster.xml:2088
 #, no-c-format
 msgid "Returns the height of the raster."
-msgstr ""
+msgstr "Restituisce l'altezza del raster."
 
 #. Tag: programlisting
 #: reference_raster.xml:2094
@@ -4129,6 +4342,8 @@ msgid ""
 "<refpurpose>Returns true if the raster is empty (width = 0 and height = 0). "
 "Otherwise, returns false.</refpurpose>"
 msgstr ""
+"<refpurpose>Restituisce true se il raster è vuoto (larghezza = 0 e altezza ="
+" 0). Altrimenti, restituisce false.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_raster.xml:2112
@@ -4147,6 +4362,8 @@ msgid ""
 "<para>Returns true if the raster is empty (width = 0 and height = 0). "
 "Otherwise, returns false.</para>"
 msgstr ""
+"<para>Restituisce true se il raster è vuoto (larghezza = 0 e altezza = 0). "
+"Altrimenti, restituisce false.</para>"
 
 #. Tag: programlisting
 #: reference_raster.xml:2130
@@ -4187,6 +4404,8 @@ msgid ""
 "<refpurpose>Returns the amount of space (in bytes) the raster takes.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Restituisce la quantità di spazio (in byte) occupato dal "
+"raster.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_raster.xml:2149
@@ -4201,6 +4420,8 @@ msgstr ""
 #, no-c-format
 msgid "<para>Returns the amount of space (in bytes) the raster takes.</para>"
 msgstr ""
+"<para>Restituisce la quantità di spazio (in byte) occupato dal "
+"raster.</para>"
 
 #. Tag: para
 #: reference_raster.xml:2160
@@ -4209,6 +4430,8 @@ msgid ""
 "This is a nice compliment to PostgreSQL built in functions pg_column_size, "
 "pg_size_pretty, pg_relation_size, pg_total_relation_size."
 msgstr ""
+"È un bel complemento alle funzioni di PostgreSQL pg_column_size, "
+"pg_size_pretty, pg_relation_size, pg_total_relation_size."
 
 #. Tag: para
 #: reference_raster.xml:2161
@@ -5187,6 +5410,8 @@ msgid ""
 "Returns the spatial reference identifier of the raster object as defined in "
 "the spatial_ref_sys table."
 msgstr ""
+"Restituisce l'identificatore di riferimento spaziale dell'oggetto raster "
+"come definito nella tabella spatial_ref_sys."
 
 #. Tag: para
 #: reference_raster.xml:2716
@@ -5195,6 +5420,8 @@ msgid ""
 "From PostGIS 2.0+ the srid of a non-georeferenced raster/geometry is 0 "
 "instead of the prior -1."
 msgstr ""
+"Da PostGIS 2.0+ lo srid di un raster/geometria non georeferenziato è 0 "
+"invece del precedente -1."
 
 #. Tag: programlisting
 #: reference_raster.xml:2722
@@ -5224,7 +5451,7 @@ msgstr ", <xref linkend=\"ST_SRID\"/>"
 #: reference_raster.xml:2734
 #, no-c-format
 msgid "ST_Summary"
-msgstr ""
+msgstr "ST_Summary"
 
 #. Tag: refpurpose
 #: reference_raster.xml:2735
@@ -5233,6 +5460,8 @@ msgid ""
 "<refpurpose>Returns a text summary of the contents of the raster.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Restituisce un testo riassuntivo del contenuto del "
+"raster.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_raster.xml:2740
@@ -5247,6 +5476,7 @@ msgstr ""
 #, no-c-format
 msgid "<para>Returns a text summary of the contents of the raster.</para>"
 msgstr ""
+"<para>Restituisce un testo riassuntivo del contenuto del raster.</para>"
 
 #. Tag: programlisting
 #: reference_raster.xml:2757
@@ -5281,6 +5511,8 @@ msgid ""
 ", <xref linkend=\"RT_ST_BandMetaData\"/>, <xref linkend=\"ST_Summary\"/> "
 "<xref linkend=\"ST_Extent\"/>"
 msgstr ""
+", <xref linkend=\"RT_ST_BandMetaData\"/>, <xref linkend=\"ST_Summary\"/> "
+"<xref linkend=\"ST_Extent\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:2773
@@ -5295,6 +5527,8 @@ msgid ""
 "<refpurpose>Returns the upper left X coordinate of raster in projected "
 "spatial ref.</refpurpose>"
 msgstr ""
+"<refpurpose>Restituisce la coordinata X superiore sinistra del raster in "
+"proiezione spaziale.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_raster.xml:2779
@@ -5313,6 +5547,8 @@ msgid ""
 "<para>Returns the upper left X coordinate of raster in projected spatial ref."
 "</para>"
 msgstr ""
+"<para>Restituisce la coordinata X superiore sinistra del raster in "
+"proiezione spaziale.</para>"
 
 #. Tag: programlisting
 #: reference_raster.xml:2795
@@ -19505,7 +19741,7 @@ msgstr ""
 #: reference_raster.xml:10253
 #, no-c-format
 msgid "&amp;&lt;"
-msgstr ""
+msgstr "&amp;&lt;"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10255
@@ -19651,7 +19887,7 @@ msgstr ""
 #: reference_raster.xml:10342
 #, no-c-format
 msgid "&#61;"
-msgstr ""
+msgstr "&#61;"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10344
@@ -19694,7 +19930,7 @@ msgstr ""
 #: reference_raster.xml:10390
 #, no-c-format
 msgid "<refname>@</refname>"
-msgstr ""
+msgstr "<refname>@</refname>"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10392
@@ -19750,7 +19986,7 @@ msgstr ""
 #: reference_raster.xml:10458
 #, no-c-format
 msgid "<refname>~=</refname>"
-msgstr ""
+msgstr "<refname>~=</refname>"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10460
@@ -19802,7 +20038,7 @@ msgstr ""
 #: reference_raster.xml:10510
 #, no-c-format
 msgid "<refname>~</refname>"
-msgstr ""
+msgstr "<refname>~</refname>"
 
 #. Tag: refpurpose
 #: reference_raster.xml:10512

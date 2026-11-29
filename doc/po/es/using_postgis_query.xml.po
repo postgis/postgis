@@ -19,7 +19,7 @@ msgstr ""
 #: using_postgis_query.xml:3
 #, no-c-format
 msgid "Spatial Queries"
-msgstr ""
+msgstr "Consulta Espacial"
 
 #. Tag: para
 #: using_postgis_query.xml:5

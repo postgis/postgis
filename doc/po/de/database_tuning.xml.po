@@ -19,7 +19,7 @@ msgstr ""
 #: database_tuning.xml:4
 #, no-c-format
 msgid "Performance Tuning"
-msgstr ""
+msgstr "Leistungsoptimierung"
 
 #. Tag: para
 #: database_tuning.xml:6
@@ -39,6 +39,9 @@ msgid ""
 "\"https://wiki.postgresql.org/wiki/Tuning_Your_PostgreSQL_Server\">Tuning "
 "your PostgreSQL Server</ulink>."
 msgstr ""
+"Für allgemeine Details zur PostgreSQL Optimierung, siehe  <ulink "
+"url=\"https://wiki.postgresql.org/wiki/Tuning_Your_PostgreSQL_Server\">Tuning"
+" your PostgreSQL Server</ulink>."
 
 #. Tag: para
 #: database_tuning.xml:12
@@ -73,25 +76,26 @@ msgstr ""
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Startup"
 
 #. Tag: para
 #: database_tuning.xml:21
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
 msgstr ""
+"Diese Einstellungen werden in <code>postgresql.conf</code> konfiguriert:"
 
 #. Tag: ulink
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "Standard: Partition"
 
 #. Tag: para
 #: database_tuning.xml:36
@@ -102,18 +106,24 @@ msgid ""
 "force the planner to only analyze tables for constraint consideration if "
 "they are in an inherited hierarchy and not pay the planner penalty otherwise."
 msgstr ""
+"Dies wird im Allgemeinen für die Partitionierung von Tabellen verwendet. Die"
+" Voreinstellung hierfür ist \"partition\", was ideal für PostgreSQL 8.4 und "
+"höher ist, da es den Planer dazu zwingt, Tabellen nur dann auf "
+"Einschränkungen zu analysieren, wenn sie sich in einer vererbten Hierarchie "
+"befinden, und so im gegensätzlichen Fall keine unnötigen Kosten durch den "
+"Planer versursacht werden."
 
 #. Tag: ulink
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "shared_buffers"
 
 #. Tag: para
 #: database_tuning.xml:50
 #, no-c-format
 msgid "Default: ~128MB in PostgreSQL 9.6"
-msgstr ""
+msgstr "Standardwert: ~128MB in PostgreSQL 9.6"
 
 #. Tag: para
 #: database_tuning.xml:55
@@ -122,6 +132,8 @@ msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
 msgstr ""
+"Setzen Sie den Wert auf etwa 25 % bis 40 % des verfügbaren RAM. Unter "
+"Windows können Sie diesen Wert möglicherweise nicht so hoch einstellen."
 
 #. Tag: para
 #: database_tuning.xml:62
@@ -133,12 +145,18 @@ msgid ""
 "setting has additional importance in that it controls the max number of "
 "processes you can have for parallel queries."
 msgstr ""
+"<ulink url=\"https://www.postgresql.org/docs/current/static/runtime-config-"
+"resource.html#GUC-MAX-WORKER-PROCESSES\">max_worker_processes</ulink> Diese "
+"Einstellung ist erst ab PostgreSQL 9.4+ verfügbar. Ab PostgreSQL 9.6+ hat "
+"diese Einstellung eine zusätzliche Bedeutung, da sie die maximale Anzahl von"
+" Prozessen bestimmt, die bei parallel ablaufenden Abfragen verwendet werden "
+"können."
 
 #. Tag: para
 #: database_tuning.xml:70
 #, no-c-format
 msgid "Default: 8"
-msgstr ""
+msgstr "Standardwert: 8"
 
 #. Tag: para
 #: database_tuning.xml:75
@@ -147,12 +165,15 @@ msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
 msgstr ""
+"Setzt die maximale Anzahl an Hintergrundprozessen, die von dem System "
+"unterstützt werden. Dieser Parameter kann nur durch einen Serverstart "
+"gesetzt werden."
 
 #. Tag: title
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "Laufzeit"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -167,31 +188,35 @@ msgstr ""
 #: database_tuning.xml:94
 #, no-c-format
 msgid "Default: 1-4MB"
-msgstr ""
+msgstr "Standardwert: 1-4MB"
 
 #. Tag: para
 #: database_tuning.xml:99
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
 msgstr ""
+"Bitte passen Sie bei großen Datenbanken und für komplexe Abfragen mit "
+"entsprechend viel RAM an"
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
 msgstr ""
+"Bitte verringern Sie den Wert bei vielen gleichzeitigen Benutzern oder wenn "
+"nur wenig RAM vorhanden ist."
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "Wenn Sie viel RAM und wenig Entwickler haben:"
 
 #. Tag: programlisting
 #: database_tuning.xml:111
 #, no-c-format
 msgid "SET work_mem TO '256MB';"
-msgstr ""
+msgstr "SET work_mem TO '256MB';"
 
 #. Tag: para
 #: database_tuning.xml:116
@@ -206,13 +231,15 @@ msgstr ""
 #: database_tuning.xml:123
 #, no-c-format
 msgid "Default: 16-64MB"
-msgstr ""
+msgstr "Standardwert: 16-64MB"
 
 #. Tag: para
 #: database_tuning.xml:128
 #, no-c-format
 msgid "Generally too low - ties up I/O, locks objects while swapping memory"
 msgstr ""
+"Ist im allgemeinen zu niedrig gesetzt - bindet I/O, sperrt Objekte während "
+"es den Speicher auslagert"
 
 #. Tag: para
 #: database_tuning.xml:133
@@ -221,12 +248,15 @@ msgid ""
 "Recommend 32MB to 1GB on production servers w/lots of RAM, but depends on "
 "the # of concurrent users. If you have lots of RAM and few developers:"
 msgstr ""
+"Es werden 32MB bis 1GB auf Produktionsservern mit viel Hauptspeicher "
+"empfohlen, was allerdings von der Anzahl der Anwender abhängt. Falls Sie "
+"eine Menge an Arbeitsspeicher und wenige Entwickler haben:"
 
 #. Tag: programlisting
 #: database_tuning.xml:136
 #, no-c-format
 msgid "SET maintenance_work_mem TO '1GB';"
-msgstr ""
+msgstr "SET maintenance_work_mem TO '1GB';"
 
 #. Tag: ulink
 #: database_tuning.xml:142
@@ -252,7 +282,7 @@ msgstr ""
 #: database_tuning.xml:153
 #, no-c-format
 msgid "Default: 0"
-msgstr ""
+msgstr "Default: 0"
 
 #. Tag: para
 #: database_tuning.xml:158
@@ -266,3 +296,12 @@ msgid ""
 "may be inefficient. Setting this value to 0, which is the default, disables "
 "parallel query execution."
 msgstr ""
+"Setzt die maximale Anzahl von Workern, die durch einen einzelnen "
+"<varname>Gather</varname> Knoten aufgerufen werden können. Parallele Worker "
+"werden aus einem Pool von Prozessen, welche von "
+"<varname>max_worker_processes</varname> aufgespannt sind, entnommen. "
+"Beachten Sie bitte, das die angeforderte Anzahl von Workern zur Laufzeit "
+"nicht tatsächlich zur Verfügung stehen kann. Falls dies auftritt wird der "
+"Plan mit weniger Workern als erwartet ausgeführt, was leistungsschwach sein "
+"kann. Setzt man den Wert auf 0, was der Standardeinstellung entspricht, wird"
+" die parallele Ausführung von Abfragen unterbunden."

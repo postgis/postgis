@@ -98,6 +98,7 @@ msgid ""
 "Adds the current transaction identifier and authorization token to a "
 "temporary table called <varname>temp_lock_have_table</varname>."
 msgstr ""
+"現在のトランザクション識別子と認可トークンを<varname>temp_lock_have_table</varname>という一時テーブルに追加します。"
 
 #. Tag: para
 #: reference_transaction.xml:46 reference_transaction.xml:98
@@ -451,7 +452,7 @@ msgstr "UnlockRows"
 #: reference_transaction.xml:274
 #, no-c-format
 msgid "Removes all locks held by an authorization token."
-msgstr ""
+msgstr "認可トークンによって保持されているロックをすべて削除します。"
 
 #. Tag: funcprototype
 #: reference_transaction.xml:280

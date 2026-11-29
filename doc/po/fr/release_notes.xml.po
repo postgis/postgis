@@ -163,7 +163,7 @@ msgstr ""
 #: release_notes.xml:2060 release_notes.xml:2261 release_notes.xml:2316
 #, no-c-format
 msgid "Enhancements"
-msgstr ""
+msgstr "Améliorations"
 
 #. Tag: para
 #: release_notes.xml:41 release_notes.xml:204
@@ -426,7 +426,7 @@ msgstr ""
 #: release_notes.xml:463
 #, no-c-format
 msgid "New features"
-msgstr ""
+msgstr "Nouvelles fonctionnalités"
 
 #. Tag: para
 #: release_notes.xml:94
@@ -1537,7 +1537,7 @@ msgstr ""
 #: release_notes.xml:1014
 #, no-c-format
 msgid "Breaking Changes"
-msgstr ""
+msgstr "Changements avec rupture"
 
 #. Tag: para
 #: release_notes.xml:454

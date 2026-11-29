@@ -19,25 +19,25 @@ msgstr ""
 #: reference_relationship.xml:5
 #, no-c-format
 msgid "These functions determine spatial relationships between geometries."
-msgstr ""
+msgstr "Queste funzioni determinano la relazione spaziale tra due geometrie."
 
 #. Tag: title
 #: reference_relationship.xml:8
 #, no-c-format
 msgid "Spatial Relationships"
-msgstr ""
+msgstr "Relazioni Spaziali"
 
 #. Tag: title
 #: reference_relationship.xml:11
 #, no-c-format
 msgid "Topological Relationships"
-msgstr ""
+msgstr "Relazioni Topologiche"
 
 #. Tag: refname
 #: reference_relationship.xml:15
 #, no-c-format
 msgid "ST_3DIntersects"
-msgstr ""
+msgstr "ST_3DIntersects"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:17
@@ -55,6 +55,9 @@ msgid ""
 "<type>geometry</type> <parameter>geomA</parameter> </paramdef> <paramdef> "
 "<type>geometry</type> <parameter>geomB</parameter> </paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DIntersects</function></funcdef> <paramdef> "
+"<type>geometry</type> <parameter>geomA</parameter> </paramdef> <paramdef> "
+"<type>geometry</type> <parameter>geomB</parameter> </paramdef>"
 
 #. Tag: title
 #: reference_relationship.xml:37 reference_relationship.xml:90
@@ -70,7 +73,7 @@ msgstr ""
 #: reference_relationship.xml:1743
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrizione"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -100,27 +103,27 @@ msgstr ""
 #: reference_relationship.xml:1512 reference_relationship.xml:1567
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilità: 2.0.0"
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1507
 #: reference_relationship.xml:1568
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1509
 #: reference_relationship.xml:1570
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:903
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
@@ -132,7 +135,7 @@ msgstr ""
 #: reference_relationship.xml:52
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: ?"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: ?"
 
 #. Tag: title
 #: reference_relationship.xml:55 reference_relationship.xml:906
@@ -183,13 +186,13 @@ msgstr ""
 #: reference_relationship.xml:1764
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Si veda anche"
 
 #. Tag: refname
 #: reference_relationship.xml:70
 #, no-c-format
 msgid "ST_Contains"
-msgstr ""
+msgstr "ST_Contains"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:72
@@ -207,6 +210,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Contains</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:92
@@ -255,7 +261,7 @@ msgstr ""
 #: reference_relationship.xml:1219 reference_relationship.xml:1428
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "Eseguito dal modulo GEOS"
 
 #. Tag: para
 #: reference_relationship.xml:110 reference_relationship.xml:886
@@ -310,7 +316,7 @@ msgstr ""
 #: reference_relationship.xml:125
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.31"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.31"
 
 #. Tag: title
 #: reference_relationship.xml:130 reference_relationship.xml:278
@@ -325,7 +331,7 @@ msgstr ""
 #: reference_relationship.xml:1757
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: para
 #: reference_relationship.xml:132
@@ -339,27 +345,27 @@ msgstr ""
 #: reference_relationship.xml:144
 #, no-c-format
 msgid "<varname>LINESTRING</varname> / <varname>MULTIPOINT</varname>"
-msgstr ""
+msgstr "<varname>LINESTRING</varname> / <varname>MULTIPOINT</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:154 reference_relationship.xml:1375
 #, no-c-format
 msgid "<varname>POLYGON</varname> / <varname>POINT</varname>"
-msgstr ""
+msgstr "<varname>POLYGON</varname> / <varname>POINT</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:165 reference_relationship.xml:205
 #: reference_relationship.xml:1344
 #, no-c-format
 msgid "<varname>POLYGON</varname> / <varname>LINESTRING</varname>"
-msgstr ""
+msgstr "<varname>POLYGON</varname> / <varname>LINESTRING</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:175 reference_relationship.xml:1032
 #: reference_relationship.xml:1324 reference_relationship.xml:1334
 #, no-c-format
 msgid "<varname>POLYGON</varname> / <varname>POLYGON</varname>"
-msgstr ""
+msgstr "<varname>POLYGON</varname> / <varname>POLYGON</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:183
@@ -373,7 +379,7 @@ msgstr ""
 #: reference_relationship.xml:195
 #, no-c-format
 msgid "<varname>POLYGON</varname> / <varname>MULTIPOINT</varname>"
-msgstr ""
+msgstr "<varname>POLYGON</varname> / <varname>MULTIPOINT</varname>"
 
 #. Tag: programlisting
 #: reference_relationship.xml:213
@@ -423,12 +429,15 @@ msgid ""
 "<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
 "linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, "
+"<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:224
 #, no-c-format
 msgid "ST_ContainsProperly"
-msgstr ""
+msgstr "ST_ContainsProperly"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:226
@@ -446,6 +455,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_ContainsProperly</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:246
@@ -502,13 +514,13 @@ msgstr ""
 #: reference_relationship.xml:264
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Eseguito dal modulo GEOS."
 
 #. Tag: para
 #: reference_relationship.xml:265
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilità: 1.4.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:279
@@ -558,12 +570,16 @@ msgid ""
 "linkend=\"ST_Covers\"/>, <xref linkend=\"ST_CoveredBy\"/>, <xref linkend="
 "\"ST_Equals\"/>, <xref linkend=\"ST_Relate\"/>, <xref linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_Boundary\"/>, <xref linkend=\"ST_Contains\"/>, <xref "
+"linkend=\"ST_Covers\"/>, <xref linkend=\"ST_CoveredBy\"/>, <xref "
+"linkend=\"ST_Equals\"/>, <xref linkend=\"ST_Relate\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:290
 #, no-c-format
 msgid "ST_CoveredBy"
-msgstr ""
+msgstr "ST_CoveredBy"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:292
@@ -583,6 +599,13 @@ msgid ""
 "parameter></paramdef> <paramdef><type>geography </type> <parameter>geogB</"
 "parameter></paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>boolean <function>ST_CoveredBy</function></funcdef>"
+" <paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef> "
+"</funcprototype> <funcprototype> <funcdef>boolean "
+"<function>ST_CoveredBy</function></funcdef> <paramdef><type>geography "
+"</type> <parameter>geogA</parameter></paramdef> <paramdef><type>geography "
+"</type> <parameter>geogB</parameter></paramdef> </funcprototype>"
 
 #. Tag: para
 #: reference_relationship.xml:322
@@ -611,7 +634,7 @@ msgstr ""
 #: reference_relationship.xml:344 reference_relationship.xml:417
 #, no-c-format
 msgid "Not an OGC standard, but Oracle has it too."
-msgstr ""
+msgstr "Non è uno standard OGC, ma è presente anche in Oracle."
 
 #. Tag: programlisting
 #: reference_relationship.xml:349
@@ -639,12 +662,14 @@ msgid ""
 ", <xref linkend=\"ST_Covers\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
 "linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_Covers\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:360
 #, no-c-format
 msgid "ST_Covers"
-msgstr ""
+msgstr "ST_Covers"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:362
@@ -664,6 +689,13 @@ msgid ""
 "parameter></paramdef> <paramdef><type>geography </type> "
 "<parameter>geogpointB</parameter></paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>boolean <function>ST_Covers</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef> "
+"</funcprototype> <funcprototype> <funcdef>boolean "
+"<function>ST_Covers</function></funcdef> <paramdef><type>geography </type> "
+"<parameter>geogpolyA</parameter></paramdef> <paramdef><type>geography "
+"</type> <parameter>geogpointB</parameter></paramdef> </funcprototype>"
 
 #. Tag: para
 #: reference_relationship.xml:391
@@ -757,13 +789,13 @@ msgstr ""
 #: reference_relationship.xml:430
 #, no-c-format
 msgid ", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Within\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:436
 #, no-c-format
 msgid "ST_Crosses"
-msgstr ""
+msgstr "ST_Crosses"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:438
@@ -781,6 +813,9 @@ msgid ""
 "<paramdef><type>geometry </type><parameter>g1</parameter></paramdef> "
 "<paramdef><type>geometry </type><parameter>g2</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Crosses</function></funcdef> "
+"<paramdef><type>geometry </type><parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type><parameter>g2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:457
@@ -815,6 +850,7 @@ msgid ""
 "<markup>T*T******</markup> (for Point/Line, Point/Area, and Line/Area "
 "situations)"
 msgstr ""
+"<markup>T*T******</markup> (per casi Point/Line, Point/Area, e Line/Area)"
 
 #. Tag: para
 #: reference_relationship.xml:485
@@ -850,13 +886,13 @@ msgstr ""
 #: reference_relationship.xml:509
 #, no-c-format
 msgid "&sfs_compliant; s2.1.13.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.13.3"
 
 #. Tag: para
 #: reference_relationship.xml:510
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.29"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.29"
 
 #. Tag: para
 #: reference_relationship.xml:516 reference_relationship.xml:1004
@@ -868,26 +904,26 @@ msgstr ""
 #: reference_relationship.xml:528
 #, no-c-format
 msgid "<varname>MULTIPOINT</varname> / <varname>LINESTRING</varname>"
-msgstr ""
+msgstr "<varname>MULTIPOINT</varname> / <varname>LINESTRING</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:538
 #, no-c-format
 msgid "<varname>MULTIPOINT</varname> / <varname>POLYGON</varname>"
-msgstr ""
+msgstr "<varname>MULTIPOINT</varname> / <varname>POLYGON</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:550
 #, no-c-format
 msgid "<varname>LINESTRING</varname> / <varname>POLYGON</varname>"
-msgstr ""
+msgstr "<varname>LINESTRING</varname> / <varname>POLYGON</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:560 reference_relationship.xml:1024
 #: reference_relationship.xml:1355 reference_relationship.xml:1365
 #, no-c-format
 msgid "<varname>LINESTRING</varname> / <varname>LINESTRING</varname>"
-msgstr ""
+msgstr "<varname>LINESTRING</varname> / <varname>LINESTRING</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:568
@@ -918,6 +954,11 @@ msgid ""
 "  CONSTRAINT roads_pkey PRIMARY KEY (road_id)\n"
 ");"
 msgstr ""
+"CREATE TABLE highways (\n"
+"  id serial NOT NULL,\n"
+"  the_gem geometry,\n"
+"  CONSTRAINT roads_pkey PRIMARY KEY (road_id)\n"
+");"
 
 #. Tag: para
 #: reference_relationship.xml:587
@@ -939,7 +980,7 @@ msgstr ""
 #: reference_relationship.xml:598
 #, no-c-format
 msgid "ST_LineCrossingDirection"
-msgstr ""
+msgstr "ST_LineCrossingDirection"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:600
@@ -956,6 +997,10 @@ msgid ""
 "paramdef> <paramdef><type>geometry </type> <parameter>linestringB</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_LineCrossingDirection</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>linestringA</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>linestringB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:616
@@ -1018,7 +1063,7 @@ msgstr ""
 #: reference_relationship.xml:646
 #, no-c-format
 msgid "Availability: 1.4"
-msgstr ""
+msgstr "Disponibilità: 1.4.0"
 
 #. Tag: para
 #: reference_relationship.xml:664
@@ -1120,7 +1165,7 @@ msgstr ""
 #: reference_relationship.xml:731
 #, no-c-format
 msgid "ST_Disjoint"
-msgstr ""
+msgstr "ST_Disjoint"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:733
@@ -1138,6 +1183,9 @@ msgid ""
 "<type>geometry</type> <parameter>A</parameter> </paramdef> <paramdef> "
 "<type>geometry</type> <parameter>B</parameter> </paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Disjoint</function></funcdef> <paramdef> "
+"<type>geometry</type> <parameter>A</parameter> </paramdef> <paramdef> "
+"<type>geometry</type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:754
@@ -1164,7 +1212,7 @@ msgstr ""
 #: reference_relationship.xml:773
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.26"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.26"
 
 #. Tag: programlisting
 #: reference_relationship.xml:778
@@ -1183,12 +1231,22 @@ msgid ""
 " f\n"
 "(1 row)"
 msgstr ""
+"SELECT ST_Disjoint('POINT(0 0)'::geometry, 'LINESTRING ( 2 0, 0 2 )'::geometry);\n"
+" st_disjoint\n"
+"---------------\n"
+" t\n"
+"(1 row)\n"
+"SELECT ST_Disjoint('POINT(0 0)'::geometry, 'LINESTRING ( 0 0, 0 2 )'::geometry);\n"
+" st_disjoint\n"
+"---------------\n"
+" f\n"
+"(1 row)"
 
 #. Tag: refname
 #: reference_relationship.xml:789
 #, no-c-format
 msgid "ST_Equals"
-msgstr ""
+msgstr "ST_Equals"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:791
@@ -1204,6 +1262,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Equals</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:807
@@ -1222,13 +1283,13 @@ msgstr ""
 #: reference_relationship.xml:819
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2"
 
 #. Tag: para
 #: reference_relationship.xml:820
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.24"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.24"
 
 #. Tag: para
 #: reference_relationship.xml:821
@@ -1264,12 +1325,14 @@ msgid ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Reverse\"/>, "
 "<xref linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Reverse\"/>, "
+"<xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:841
 #, no-c-format
 msgid "ST_Intersects"
-msgstr ""
+msgstr "ST_Intersects"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:843
@@ -1291,6 +1354,15 @@ msgid ""
 "type> <parameter>geogA</parameter> </paramdef> <paramdef> <type>geography</"
 "type> <parameter>geogB</parameter> </paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>boolean "
+"<function>ST_Intersects</function></funcdef> <paramdef> "
+"<type>geometry</type> <parameter>geomA</parameter> </paramdef> <paramdef> "
+"<type>geometry</type> <parameter>geomB</parameter> </paramdef> "
+"</funcprototype> <funcprototype> <funcdef>boolean "
+"<function>ST_Intersects</function></funcdef> <paramdef> "
+"<type>geography</type> <parameter>geogA</parameter> </paramdef> <paramdef> "
+"<type>geography</type> <parameter>geogB</parameter> </paramdef> "
+"</funcprototype>"
 
 #. Tag: para
 #: reference_relationship.xml:875
@@ -1350,18 +1422,20 @@ msgid ""
 "&sfs_compliant; s2.1.1.2 //s2.1.13.3 - ST_Intersects(g1, g2 ) --&gt; Not "
 "(ST_Disjoint(g1, g2 ))"
 msgstr ""
+"&sfs_compliant; s2.1.1.2 //s2.1.13.3 - ST_Intersects(g1, g2 ) --&gt; Not "
+"(ST_Disjoint(g1, g2 ))"
 
 #. Tag: para
 #: reference_relationship.xml:900
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.27"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.27"
 
 #. Tag: para
 #: reference_relationship.xml:901
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: programlisting
 #: reference_relationship.xml:907
@@ -1421,7 +1495,7 @@ msgstr ""
 #: reference_relationship.xml:921
 #, no-c-format
 msgid "ST_OrderingEquals"
-msgstr ""
+msgstr "ST_OrderingEquals"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:923
@@ -1439,6 +1513,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_OrderingEquals</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:940
@@ -1462,7 +1539,7 @@ msgstr ""
 #: reference_relationship.xml:949
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.43"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.43"
 
 #. Tag: programlisting
 #: reference_relationship.xml:955
@@ -1501,7 +1578,7 @@ msgstr ""
 #: reference_relationship.xml:965
 #, no-c-format
 msgid "ST_Overlaps"
-msgstr ""
+msgstr "ST_Overlaps"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:967
@@ -1519,6 +1596,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Overlaps</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:983
@@ -1541,19 +1621,19 @@ msgstr ""
 #: reference_relationship.xml:1306
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2 // s2.1.13.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2 // s2.1.13.3"
 
 #. Tag: para
 #: reference_relationship.xml:999
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.32"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.32"
 
 #. Tag: para
 #: reference_relationship.xml:1015
 #, no-c-format
 msgid "<varname>MULTIPOINT</varname> / <varname>MULTIPOINT</varname>"
-msgstr ""
+msgstr "<varname>MULTIPOINT</varname> / <varname>MULTIPOINT</varname>"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1039
@@ -1625,7 +1705,7 @@ msgstr ""
 #: reference_relationship.xml:1053
 #, no-c-format
 msgid "ST_Relate"
-msgstr ""
+msgstr "ST_Relate"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1055
@@ -1761,7 +1841,7 @@ msgstr ""
 #: reference_relationship.xml:1149
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.25"
 
 #. Tag: para
 #: reference_relationship.xml:1151
@@ -1851,7 +1931,7 @@ msgstr ""
 #: reference_relationship.xml:1191
 #, no-c-format
 msgid "ST_RelateMatch"
-msgstr ""
+msgstr "ST_RelateMatch"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1193
@@ -1869,6 +1949,10 @@ msgid ""
 "paramdef> <paramdef><type>text </type> <parameter>intersectionMatrixPattern</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_RelateMatch</function></funcdef> "
+"<paramdef><type>text </type> "
+"<parameter>intersectionMatrix</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>intersectionMatrixPattern</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1210
@@ -1933,13 +2017,13 @@ msgstr ""
 #: reference_relationship.xml:1237
 #, no-c-format
 msgid ", <xref linkend=\"ST_Relate\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Relate\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1243
 #, no-c-format
 msgid "ST_Touches"
-msgstr ""
+msgstr "ST_Touches"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1245
@@ -1987,19 +2071,19 @@ msgstr ""
 #: reference_relationship.xml:1286
 #, no-c-format
 msgid "FT*******"
-msgstr ""
+msgstr "FT*******"
 
 #. Tag: markup
 #: reference_relationship.xml:1290
 #, no-c-format
 msgid "F**T*****"
-msgstr ""
+msgstr "F**T*****"
 
 #. Tag: markup
 #: reference_relationship.xml:1294
 #, no-c-format
 msgid "F***T****"
-msgstr ""
+msgstr "F***T****"
 
 #. Tag: para
 #: reference_relationship.xml:1298
@@ -2013,7 +2097,7 @@ msgstr ""
 #: reference_relationship.xml:1307
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.28"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.28"
 
 #. Tag: para
 #: reference_relationship.xml:1313
@@ -2041,12 +2125,23 @@ msgid ""
 " t\n"
 "(1 row)"
 msgstr ""
+"SELECT ST_Touches('LINESTRING(0 0, 1 1, 0 2)'::geometry, 'POINT(1 1)'::geometry);\n"
+" st_touches\n"
+"------------\n"
+" f\n"
+"(1 row)\n"
+"\n"
+"SELECT ST_Touches('LINESTRING(0 0, 1 1, 0 2)'::geometry, 'POINT(0 2)'::geometry);\n"
+" st_touches\n"
+"------------\n"
+" t\n"
+"(1 row)"
 
 #. Tag: refname
 #: reference_relationship.xml:1389
 #, no-c-format
 msgid "ST_Within"
-msgstr ""
+msgstr "ST_Within"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1391
@@ -2064,6 +2159,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Within</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1411
@@ -2109,13 +2207,13 @@ msgstr ""
 #: reference_relationship.xml:1443
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2 // s2.1.13.3 - a.Relate(b, 'T*F**F***')"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2 // s2.1.13.3 - a.Relate(b, 'T*F**F***')"
 
 #. Tag: para
 #: reference_relationship.xml:1446
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.30"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.30"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1451
@@ -2159,7 +2257,7 @@ msgstr ""
 #: reference_relationship.xml:1474
 #, no-c-format
 msgid "ST_3DDWithin"
-msgstr ""
+msgstr "ST_3DDWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1476
@@ -2177,6 +2275,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance_of_srid</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DDWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance_of_srid</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1498
@@ -2193,7 +2296,7 @@ msgstr ""
 #: reference_relationship.xml:1510
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ?"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM  ?"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1518
@@ -2236,7 +2339,7 @@ msgstr ""
 #: reference_relationship.xml:1534
 #, no-c-format
 msgid "ST_3DDFullyWithin"
-msgstr ""
+msgstr "ST_3DDFullyWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1536
@@ -2255,6 +2358,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DDFullyWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1559
@@ -2299,7 +2407,7 @@ msgstr ""
 #: reference_relationship.xml:1590
 #, no-c-format
 msgid "ST_DFullyWithin"
-msgstr ""
+msgstr "ST_DFullyWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1592
@@ -2317,6 +2425,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_DFullyWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1615
@@ -2333,7 +2446,7 @@ msgstr ""
 #: reference_relationship.xml:1623
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Disponibilità: 1.5.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1628
@@ -2363,7 +2476,7 @@ msgstr ""
 #: reference_relationship.xml:1641
 #, no-c-format
 msgid "ST_DWithin"
-msgstr ""
+msgstr "ST_DWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1643
@@ -2431,7 +2544,7 @@ msgstr ""
 #: reference_relationship.xml:1700
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1701

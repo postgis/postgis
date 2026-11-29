@@ -68,6 +68,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Migliorato: Nella 2.0.0 è stato introdotto il supporto per le superfici "
+"poliedriche, i triangoli e i TIN."
 
 #. Tag: para
 #: reference_misc.xml:26 reference_misc.xml:113 reference_misc.xml:395
@@ -510,6 +512,8 @@ msgid ""
 "Availability: 1.5.0 behavior changed to output double precision instead of "
 "float4 coordinates."
 msgstr ""
+"Disponibilità: 1.5.0 il comportamento è stato modificato per produrre "
+"coordinate a doppia precisione anziché float4."
 
 #. Tag: para
 #: reference_misc.xml:291
@@ -639,7 +643,7 @@ msgstr ""
 #: reference_misc.xml:344
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilità: 1.4.0"
 
 #. Tag: para
 #: reference_misc.xml:355
@@ -918,6 +922,8 @@ msgid ""
 "This is a nice compliment to PostgreSQL built in functions pg_column_size, "
 "pg_size_pretty, pg_relation_size, pg_total_relation_size."
 msgstr ""
+"È un bel complemento alle funzioni di PostgreSQL pg_column_size, "
+"pg_size_pretty, pg_relation_size, pg_total_relation_size."
 
 #. Tag: para
 #: reference_misc.xml:480

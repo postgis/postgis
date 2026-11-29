@@ -154,7 +154,7 @@ msgstr ""
 #: reporting.xml:57
 #, no-c-format
 msgid "git clone https://git.osgeo.org/gitea/postgis/postgis.git"
-msgstr ""
+msgstr "git clone https://git.osgeo.org/gitea/postgis/postgis.git"
 
 #. Tag: para
 #: reporting.xml:60

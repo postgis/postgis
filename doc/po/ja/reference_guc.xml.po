@@ -526,7 +526,7 @@ msgstr ""
 #: reference_guc.xml:219
 #, no-c-format
 msgid "Set for specific database"
-msgstr ""
+msgstr "特定のデータベースに対する設定"
 
 #. Tag: programlisting
 #: reference_guc.xml:221
@@ -540,7 +540,7 @@ msgstr "ALTER DATABASE mygisdb SET postgis.backend = sfcgal;"
 msgid ""
 "Setting for whole database cluster. You need to reconnect to the database "
 "for changes to take effect."
-msgstr ""
+msgstr "データベースクラスタ全体の設定。変更を有効にするには、データベースに再接続する必要があります。"
 
 #. Tag: programlisting
 #: reference_guc.xml:224
@@ -551,6 +551,10 @@ msgid ""
 " --Reloads postgres conf\n"
 "SELECT pg_reload_conf();"
 msgstr ""
+"-- postgres.auto.confへの書き込み\n"
+"ALTER SYSTEM postgis.enable_outdb_rasters = true;\n"
+" --postgres confの再読み込み\n"
+"SELECT pg_reload_conf();"
 
 #. Tag: refname
 #: reference_guc.xml:239
@@ -578,6 +582,9 @@ msgid ""
 "allocates to local data cache, whether to read overviews, and what access "
 "keys to use for remote out-db data sources."
 msgstr ""
+"データベース外ラスタを操作する時に使用するオプションを設定するためのコンフィギュレーション。<ulink "
+"url=\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">Configuration "
+"options</ulink>によって、どれだけGDALがローカルデータキャッシュを確保するか、オーバビューを読むかどうか、リモートのデータベース外データソースを使う際のアクセスキー等を制御します。"
 
 #. Tag: para
 #: reference_guc.xml:251
@@ -598,6 +605,8 @@ msgid ""
 "SET postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
 "AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"
 msgstr ""
+"SET postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
+"AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"
 
 #. Tag: para
 #: reference_guc.xml:261
@@ -607,6 +616,8 @@ msgid ""
 "<emphasis>current transaction</emphasis> using the <varname>LOCAL</varname> "
 "keyword:"
 msgstr ""
+"<varname>LOCAL</varname> キーワードを使う <emphasis>現在のトランザクション</emphasis> のための "
+"<varname>postgis.gdal_vsi_options</varname> の設定:"
 
 #. Tag: programlisting
 #: reference_guc.xml:262
@@ -615,3 +626,5 @@ msgid ""
 "SET LOCAL postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
 "AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"
 msgstr ""
+"SET LOCAL postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
+"AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"

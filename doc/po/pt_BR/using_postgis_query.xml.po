@@ -63,6 +63,13 @@ msgid ""
 "two geometries and to classify the relationship between the two geometries "
 "based on the entries in the resulting 'intersection' matrix.\""
 msgstr ""
+"De acordo com  <ulink "
+"url=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS Simple Features "
+"Implementation Specification for SQL</ulink>, \"a abordagem básica para "
+"comparar duas geometrias é fazer testes par-wise das interseções entre os "
+"interiores, limites e exteriores das duas geometrias e classificar a relação"
+" entre as duas geometrias baseada nas entradas e na matriz de \"interseção\""
+" resultante.\""
 
 #. Tag: para
 #: using_postgis_query.xml:32
@@ -76,7 +83,7 @@ msgstr ""
 #: using_postgis_query.xml:38
 #, no-c-format
 msgid "<glossterm>Boundary</glossterm>"
-msgstr ""
+msgstr "<glossterm>Boundary</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:41
@@ -93,7 +100,7 @@ msgstr ""
 #: using_postgis_query.xml:52
 #, no-c-format
 msgid "<glossterm>Interior</glossterm>"
-msgstr ""
+msgstr "<glossterm>Interior</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:55
@@ -110,7 +117,7 @@ msgstr ""
 #: using_postgis_query.xml:66
 #, no-c-format
 msgid "<glossterm>Exterior</glossterm>"
-msgstr ""
+msgstr "<glossterm>Exterior</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:69
@@ -149,25 +156,25 @@ msgstr ""
 #: using_postgis_query.xml:97
 #, no-c-format
 msgid "<literal>0</literal> =&gt; point"
-msgstr ""
+msgstr "<literal>0</literal> =&gt; point"
 
 #. Tag: para
 #: using_postgis_query.xml:101
 #, no-c-format
 msgid "<literal>1</literal> =&gt; line"
-msgstr ""
+msgstr "<literal>1</literal> =&gt; line"
 
 #. Tag: para
 #: using_postgis_query.xml:105
 #, no-c-format
 msgid "<literal>2</literal> =&gt; area"
-msgstr ""
+msgstr "<literal>2</literal> =&gt; area"
 
 #. Tag: para
 #: using_postgis_query.xml:109
 #, no-c-format
 msgid "<literal>F</literal> =&gt; empty set"
-msgstr ""
+msgstr "<literal>F</literal> =&gt; empty set"
 
 #. Tag: para
 #: using_postgis_query.xml:114
@@ -182,81 +189,82 @@ msgstr ""
 #: using_postgis_query.xml:182 using_postgis_query.xml:195
 #, no-c-format
 msgid "<emphasis role=\"bold\">Interior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Interior</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:124 using_postgis_query.xml:137
 #: using_postgis_query.xml:185 using_postgis_query.xml:218
 #, no-c-format
 msgid "<emphasis role=\"bold\">Boundary</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Boundary</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:125 using_postgis_query.xml:143
 #: using_postgis_query.xml:188 using_postgis_query.xml:241
 #, no-c-format
 msgid "<emphasis role=\"bold\">Exterior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Exterior</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:132
 #, no-c-format
 msgid "dim( I(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:133
 #, no-c-format
 msgid "dim( I(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:134
 #, no-c-format
 msgid "dim( I(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ E(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:138
 #, no-c-format
 msgid "dim( B(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:139
 #, no-c-format
 msgid "dim( B(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:140
 #, no-c-format
 msgid "dim( B(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ E(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:144
 #, no-c-format
 msgid "dim( E(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:145
 #, no-c-format
 msgid "dim( E(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:146
 #, no-c-format
 msgid "dim( E(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ E(b) )"
 
 #. Tag: para
 #: using_postgis_query.xml:153
 #, no-c-format
 msgid "Visually, for two overlapping polygonal geometries, this looks like:"
 msgstr ""
+"Visualmente, para dois polígonos que se sobrepõem, isto se parece com: "
 
 #. Tag: para
 #: using_postgis_query.xml:199
@@ -351,6 +359,9 @@ msgid ""
 "Features Implementation Specification for SQL</ulink> (version 1.1, section "
 "2.1.13.2)"
 msgstr ""
+"<ulink url=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS Simple "
+"Features Implementation Specification for SQL</ulink> (version 1.1, section "
+"2.1.13.2)"
 
 #. Tag: ulink
 #: using_postgis_query.xml:281
@@ -362,7 +373,7 @@ msgstr ""
 #: using_postgis_query.xml:285
 #, no-c-format
 msgid "GeoTools: Point Set Theory and the DE-9IM Matrix"
-msgstr ""
+msgstr "FerramentasGeo: Teoria de Ponto e a Matriz DE-9IM"
 
 #. Tag: title
 #: using_postgis_query.xml:292
@@ -473,19 +484,19 @@ msgstr ""
 #: using_postgis_query.xml:371
 #, no-c-format
 msgid "(lake, wharf) = TRUE"
-msgstr ""
+msgstr "(lake, wharf) = TRUE"
 
 #. Tag: para
 #: using_postgis_query.xml:375
 #, no-c-format
 msgid "(lake, wharf) = FALSE"
-msgstr ""
+msgstr "(lake, wharf) = FALSE"
 
 #. Tag: para
 #: using_postgis_query.xml:379
 #, no-c-format
 msgid "(<xref linkend=\"ST_Intersection\"/>(wharf, lake)) = 'LINESTRING'"
-msgstr ""
+msgstr "(<xref linkend=\"ST_Intersection\"/>(wharf, lake)) = 'LINESTRING'"
 
 #. Tag: para
 #: using_postgis_query.xml:384
@@ -495,6 +506,9 @@ msgid ""
 "linkend=\"ST_Boundary\"/>(wharf), <xref linkend=\"ST_Boundary\"/>(lake)))) = "
 "1"
 msgstr ""
+"(<xref linkend=\"ST_Multi\"/>(<xref linkend=\"ST_Intersection\"/>(<xref "
+"linkend=\"ST_Boundary\"/>(wharf), <xref linkend=\"ST_Boundary\"/>(lake)))) ="
+" 1"
 
 #. Tag: para
 #: using_postgis_query.xml:387
@@ -544,7 +558,7 @@ msgstr ""
 #: using_postgis_query.xml:415
 #, no-c-format
 msgid "<literal>*</literal> =&gt; don't care"
-msgstr ""
+msgstr "<literal>*</literal> =&gt; don't care"
 
 #. Tag: para
 #: using_postgis_query.xml:419
@@ -709,7 +723,7 @@ msgstr ""
 #: using_postgis_query.xml:516
 #, no-c-format
 msgid "Examples of Spatial SQL"
-msgstr ""
+msgstr "Exemplos de SQL espacial"
 
 #. Tag: para
 #: using_postgis_query.xml:518
@@ -719,6 +733,9 @@ msgid ""
 "roads, and a table of polygonal municipality boundaries. The table "
 "definitions for the <varname>bc_roads</varname> table is:"
 msgstr ""
+"Os exemplos desta seção farão uso de duas tabelas, uma tabela de ruas "
+"lineares e uma de limites de municípios poligonais. As definições para a "
+"tabela <varname>bc_roads</varname> são:"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:522
@@ -730,13 +747,18 @@ msgid ""
 "name        | character varying | Road Name\n"
 "the_geom    | geometry          | Location Geometry (Linestring)"
 msgstr ""
+"Column      | Type              | Description\n"
+"------------+-------------------+-------------------\n"
+"gid         | integer           | Unique ID\n"
+"name        | character varying | Road Name\n"
+"the_geom    | geometry          | Location Geometry (Linestring)"
 
 #. Tag: para
 #: using_postgis_query.xml:524
 #, no-c-format
 msgid ""
 "The table definition for the <varname>bc_municipality</varname> table is:"
-msgstr ""
+msgstr "A definição para a tabela <varname>bc_municipality</varname> é:"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:527
@@ -749,18 +771,25 @@ msgid ""
 "name       | character varying | City / Town Name\n"
 "the_geom   | geometry          | Location Geometry (Polygon)"
 msgstr ""
+"Column     | Type              | Description\n"
+"-----------+-------------------+-------------------\n"
+"gid        | integer           | Unique ID\n"
+"code       | integer           | Unique ID\n"
+"name       | character varying | City / Town Name\n"
+"the_geom   | geometry          | Location Geometry (Polygon)"
 
 #. Tag: para
 #: using_postgis_query.xml:532
 #, no-c-format
 msgid "What is the total length of all roads, expressed in kilometers?"
 msgstr ""
+"Qual é o comprimento total de todas as ruas, expressado em quilômetros?  "
 
 #. Tag: para
 #: using_postgis_query.xml:537
 #, no-c-format
 msgid "You can answer this question with a very simple piece of SQL:"
-msgstr ""
+msgstr "Você pode responder esta questão com um pedaço simples de SQL: "
 
 #. Tag: programlisting
 #: using_postgis_query.xml:540
@@ -773,12 +802,18 @@ msgid ""
 "70842.1243039643\n"
 "(1 row)"
 msgstr ""
+"SELECT sum(ST_Length(the_geom))/1000 AS km_roads FROM bc_roads;\n"
+"\n"
+"km_roads\n"
+"------------------\n"
+"70842.1243039643\n"
+"(1 row)"
 
 #. Tag: para
 #: using_postgis_query.xml:546
 #, no-c-format
 msgid "How large is the city of Prince George, in hectares?"
-msgstr ""
+msgstr "Quão grande é a cidade de Prince George em hectares? "
 
 #. Tag: para
 #: using_postgis_query.xml:550
@@ -787,6 +822,8 @@ msgid ""
 "This query combines an attribute condition (on the municipality name) with a "
 "spatial calculation (of the area):"
 msgstr ""
+"Esta consulta combina um atributo condição (no nome do município) com um "
+"cálculo espacial (da área):"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:554
@@ -802,12 +839,21 @@ msgid ""
 "32657.9103824927\n"
 "(1 row)"
 msgstr ""
+"SELECT\n"
+"  ST_Area(the_geom)/10000 AS hectares\n"
+"FROM bc_municipality\n"
+"WHERE name = 'PRINCE GEORGE';\n"
+"\n"
+"hectares\n"
+"------------------\n"
+"32657.9103824927\n"
+"(1 row)"
 
 #. Tag: para
 #: using_postgis_query.xml:560
 #, no-c-format
 msgid "What is the largest municipality in the province, by area?"
-msgstr ""
+msgstr "Qual é o maior município na província, por área? "
 
 #. Tag: para
 #: using_postgis_query.xml:565
@@ -816,6 +862,8 @@ msgid ""
 "This query brings a spatial measurement into the query condition. There are "
 "several ways of approaching this problem, but the most efficient is below:"
 msgstr ""
+"Esta consulta traz uma media espacial dentro da consulta condição. Existem "
+"várias maneiras de abordar este problema, mas o mais eficiente está abaixo:"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:569
@@ -834,6 +882,18 @@ msgid ""
 "TUMBLER RIDGE  | 155020.02556131\n"
 "(1 row)"
 msgstr ""
+"SELECT\n"
+"  name,\n"
+"  ST_Area(the_geom)/10000 AS hectares\n"
+"FROM\n"
+"  bc_municipality\n"
+"ORDER BY hectares DESC\n"
+"LIMIT 1;\n"
+"\n"
+"name           | hectares\n"
+"---------------+-----------------\n"
+"TUMBLER RIDGE  | 155020.02556131\n"
+"(1 row)"
 
 #. Tag: para
 #: using_postgis_query.xml:571
@@ -846,12 +906,20 @@ msgid ""
 "PostgreSQL \"LIMIT\" command we can easily pick off the largest value "
 "without using an aggregate function like max()."
 msgstr ""
+"Note que para responder esta pesquisa, tivemos que calcular a área de cada "
+"polígono. Se estivéssemos acostumados a fazer isto, faria sentido adicionar "
+"uma coluna área à tabela que poderíamos classificar separadamente para "
+"apresentação. Pedindo os resultados em uma direção descendente, e usando o "
+"comando PostgreSQL \"LIMITE\" podemos escolher o maior valor sem usar uma "
+"função agregada como max().  "
 
 #. Tag: para
 #: using_postgis_query.xml:583
 #, no-c-format
 msgid "What is the length of roads fully contained within each municipality?"
 msgstr ""
+"Qual é o comprimento de ruas completamente contidas dentro de cada "
+"município?"
 
 #. Tag: para
 #: using_postgis_query.xml:588
@@ -862,6 +930,10 @@ msgid ""
 "condition (\"contained\") as the join condition rather than the usual "
 "relational approach of joining on a common key:"
 msgstr ""
+"Este é um exemplo de uma \"união espacial\", porque estamos unindo dados de "
+"duas tabelas (fazendo uma união), mas usando a condição de interação "
+"espacial (\"contida\") como a condição de união em vez da maneira usual de "
+"unir a uma chave comum: "
 
 #. Tag: programlisting
 #: using_postgis_query.xml:594
@@ -897,12 +969,17 @@ msgid ""
 "smaller overlays (several thousand records on several hundred) the response "
 "can be very fast."
 msgstr ""
+"Esta consulta leva alguns instantes, pois cada rua na tabela está resumida "
+"no resultado final (por volta de 250K ruas para nossa tabela exemplo). Para "
+"coberturas menores (vários milhares de relatos em muitas centenas) a "
+"resposta pode ser bem rápida. "
 
 #. Tag: para
 #: using_postgis_query.xml:605
 #, no-c-format
 msgid "Create a new table with all the roads within the city of Prince George."
 msgstr ""
+"Criar uma nova tabela como todas as ruas dentro da cidade de Prince George. "
 
 #. Tag: para
 #: using_postgis_query.xml:610
@@ -914,6 +991,11 @@ msgid ""
 "geometries. An overlay is like a turbo-charged spatial join, and is useful "
 "for more exact analysis work:"
 msgstr ""
+"Este é um exemplo de uma \"cobertura\", que pega duas tabelas e gera uma "
+"nova tabela que consiste de resultantes cortadas. Diferente da \"união "
+"espacial\" demonstrada acima, esta consulta realmente cria novas geometrias."
+" Uma cobertura é como uma união espacial turbo carregada, e é útil para "
+"trabalhos de análise mais exatos:"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:617
@@ -936,7 +1018,7 @@ msgstr ""
 #: using_postgis_query.xml:623
 #, no-c-format
 msgid "What is the length in kilometers of \"Douglas St\" in Victoria?"
-msgstr ""
+msgstr "Qual é o tamanho em quilômetros da \"Douglas St\" em Victoria?"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:628
@@ -962,7 +1044,7 @@ msgstr ""
 #: using_postgis_query.xml:634
 #, no-c-format
 msgid "What is the largest municipality polygon that has a hole?"
-msgstr ""
+msgstr "Qual é o maior município poligonal que tem um buraco?"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:639
@@ -978,3 +1060,12 @@ msgid ""
 "12   | SPALLUMCHEEN | 257374619.430216\n"
 "(1 row)"
 msgstr ""
+"SELECT gid, name, ST_Area(the_geom) AS area\n"
+"FROM bc_municipality\n"
+"WHERE ST_NRings(the_geom) &gt; 1\n"
+"ORDER BY area DESC LIMIT 1;\n"
+"\n"
+"gid  | name         | area\n"
+"-----+--------------+------------------\n"
+"12   | SPALLUMCHEEN | 257374619.430216\n"
+"(1 row)"

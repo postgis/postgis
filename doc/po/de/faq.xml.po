@@ -44,6 +44,8 @@ msgid ""
 "packaged data as well as intro to working with OpenGeo Suite. It is probably "
 "the best tutorial on PostGIS."
 msgstr ""
+"Ein Workshop mit schrittweiser Anleitung\n"
+"<ulink url=\"http://postgis.net/workshops/postgis-intro/\">Introduction to PostGIS</ulink>. Dieser beinhaltet auch ein Datenpaket und eine Einführung in die Arbeit mit der OpenGeo Suite. Vermutlich das beste PostGIS Tutorial."
 
 #. Tag: para
 #: faq.xml:13
@@ -476,6 +478,11 @@ msgid ""
 "different than storing geometry. Refer to <xref linkend=\"PostGIS_Geography"
 "\"/> for details on storing geography."
 msgstr ""
+"Zuerst müssen Sie eine Tabelle mit einer Spalte des Typs »geometry« oder "
+"»geography« erstellen, die Ihre GIS-Daten bereithält. Das Speichern des "
+"Datentyps »geography« unterscheidet sich etwas vom Speichern des Datentyps "
+"»geometry«. Einzelheiten über das Speichern von »geography« finden Sie unter"
+" <xref linkend=\"PostGIS_Geography\"/>."
 
 #. Tag: para
 #: faq.xml:152
@@ -656,6 +663,10 @@ msgid ""
 "WHERE\n"
 "  ST_Contains(geom,'POLYGON((0 0, 0 10, 10 10, 10 0, 0 0))');"
 msgstr ""
+"SELECT id, geom\n"
+"FROM thetable\n"
+"WHERE\n"
+"  ST_Contains(geom,'POLYGON((0 0, 0 10, 10 10, 10 0, 0 0))');"
 
 #. Tag: para
 #: faq.xml:216
@@ -929,12 +940,14 @@ msgid ""
 "The below projects a geometry to NAD 83 long lat. The below will only work "
 "if the srid of geom is not -1 (not undefined spatial ref)"
 msgstr ""
+"Um eine Projektion durchzuführen, müssen sowohl die Quell- als auch die Zielkoordinatensysteme in der Tabelle SPATIAL_REF_SYS vorhanden sein und die zu projizierende Geometrie muss eine SRID aufweisen. Sofern dies gegeben ist, muss für die Projektion lediglich die gewünschte Ziel-SRID angegeben werden. Nachfolgend wird\n"
+"eine Geometrie auf »NAD 83 long lat« projiziert. Dies funktioniert aber nur, wenn die SRID der Geometrie nicht gleich -1 ist (das Koordinatensystem nicht undefiniert ist)."
 
 #. Tag: programlisting
 #: faq.xml:348
 #, no-c-format
 msgid "SELECT ST_Transform(geom,4269) FROM geotable;"
-msgstr ""
+msgstr "SELECT ST_Transform(geom,4269) FROM geotable;"
 
 #. Tag: para
 #: faq.xml:354
@@ -967,6 +980,8 @@ msgid ""
 "                                SELECT count(gid) FROM geotable WHERE geom "
 "IS NULL;"
 msgstr ""
+"--Überprüfen, ob die Geometrie wirklich leer ist\n"
+"                                SELECT count(gid) FROM geotable WHERE geom IS NULL;"
 
 #. Tag: para
 #: faq.xml:367
@@ -1063,12 +1078,14 @@ msgid ""
 "Why are the results of overlay operations and spatial predicates sometimes "
 "inconsistent?"
 msgstr ""
+"Warum sind die Ergebnisse von Verschneidungen und räumlicher Prädikatenlogik"
+" manchmal nicht konsistent?"
 
 #. Tag: para
 #: faq.xml:395
 #, no-c-format
 msgid "This is usually presented as a specific case, such as"
-msgstr ""
+msgstr "Diese Spezialfälle kann man üblicherweise wie folgt ausdrücken"
 
 #. Tag: para
 #: faq.xml:399
@@ -1076,12 +1093,14 @@ msgstr ""
 msgid ""
 "Why is <varname>ST_Contains( A, ST_Intersection(A, B) )</varname> false ?"
 msgstr ""
+"Warum ist <varname>ST_Contains( A, ST_Intersection(A, B) )</varname> false ?"
 
 #. Tag: para
 #: faq.xml:402
 #, no-c-format
 msgid "Why is <varname>ST_Contains( ST_Union(A, B), A ) )</varname> false ?"
 msgstr ""
+"Warum ist <varname>ST_Contains( ST_Union(A, B), A ) )</varname> false ?"
 
 #. Tag: para
 #: faq.xml:405
@@ -1089,6 +1108,8 @@ msgstr ""
 msgid ""
 "Why is <varname>ST_Union( A, ST_Difference(A, B) )</varname> not equal to A ?"
 msgstr ""
+"Warum ist <varname>ST_Union( A, ST_Difference(A, B) )</varname> nicht gleich"
+" A ?"
 
 #. Tag: para
 #: faq.xml:408
@@ -1097,6 +1118,8 @@ msgid ""
 "Why does <varname>ST_Difference(A, B)</varname> intersect the interior of "
 "<varname>B</varname> ?"
 msgstr ""
+"Warum ist <varname>ST_Difference(A, B)</varname> intersect the interior of "
+"<varname>B</varname> ?"
 
 #. Tag: para
 #: faq.xml:412
@@ -1108,6 +1131,12 @@ msgid ""
 "inaccuracies occur, which cause results of different operations to be "
 "slightly inconsistent."
 msgstr ""
+"Der Grund dafür ist, dass PostGIS die Geometrie und räumliche Operationen "
+"mittels Fließpunktzahlen mit begrenzter Präzision darstellt. Dies erzeugt "
+"die Illusion, dass die Berechnung mit reellen Zahlen durchgeführt werden - "
+"dies ist allerdings nur eine Illusion. Zwangsläufig kommt es zu kleinen "
+"Ungenauigkeiten, welche zu inkonsistenten Ergebnissen bei unterschiedlichen "
+"Operationen führen können."
 
 #. Tag: para
 #: faq.xml:417
@@ -1118,6 +1147,10 @@ msgid ""
 "errors from occurring. These minor alterations also may produce computed "
 "results which are not fully consistent."
 msgstr ""
+"Weiters enthalten PostGIS Operationen fehlervermeidenden Code, welcher die "
+"Eingabegeometrie leicht beeinflussen kann, um \"robustness errors\" "
+"vorzubeugen. Diese minimalen Abänderungen können ebenfalls zu nicht "
+"vollkommen konsistenten Ergebnissen führen."
 
 #. Tag: para
 #: faq.xml:422
@@ -1128,3 +1161,8 @@ msgid ""
 "Instead, consider using an area or distance-based tolerance in geometric "
 "comparisons."
 msgstr ""
+"Diese Diskrepanzen zwischen den Ergebnissen sollten immer relativ klein "
+"sein. Aber Abfragen sollten nicht auf exakten Konsistenzen aufbauen, wenn "
+"Ergebnisse von Überlagerungsoperationen verglichen werden. Stattdessen "
+"sollten bei geometrischen Vergleichen eine Fläche oder distanzbasierte "
+"Toleranzen in Betracht gezogen werden."

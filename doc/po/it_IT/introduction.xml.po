@@ -38,6 +38,11 @@ msgid ""
 "Victoria, British Columbia, Canada, specializing in data integration and "
 "custom software development."
 msgstr ""
+"PostGIS è un'estensione spaziale per il database relazionale PostgreSQL "
+"creata da Refractions Research Inc. come progetto di ricerca tecnologica sui"
+" database spaziali. Refractions è una società di consulenza su GIS e basi di"
+" dati con base a Victoria, in British Columbia, Canada, specializzata "
+"nell'integrazione dei dati e nello sviluppo di software."
 
 #. Tag: para
 #: introduction.xml:11
@@ -47,6 +52,9 @@ msgid ""
 "by many FOSS4G developers and organizations all over the world that gain "
 "great benefit from its functionality and versatility."
 msgstr ""
+"PostGIS ora è un progetto della OSGeo Foundation ed è sviluppato e "
+"finanziato da molti sviluppatori ed organizzazioni FOSS4G da tutto il mondo "
+"che beneficiano in modo significativo dalla sua funzionalità."
 
 #. Tag: para
 #: introduction.xml:13
@@ -58,6 +66,11 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"Il gruppo di sviluppo di PostGIS pianifica l e migliorie di necessarie a "
+"supportare meglio importanti funzionalita' GIS nelle aree degli standard "
+"spaziali OGC e SQL/MM, costrutti topologici avanzati (coperture, superfici, "
+"reti), sorgenti di dati per le interfacce utente da scrivania per "
+"visualizzare e modificare i dati GIS, e sistemi di accesso via web."
 
 #. Tag: title
 #: introduction.xml:21
@@ -88,7 +101,7 @@ msgstr ""
 #: introduction.xml:31
 #, no-c-format
 msgid "Raúl Marín Rodríguez"
-msgstr ""
+msgstr "Raúl Marín Rodríguez"
 
 #. Tag: para
 #: introduction.xml:33
@@ -97,6 +110,9 @@ msgid ""
 "MVT support, Bug fixing, Performance and stability improvements, GitHub "
 "curation, alignment of PostGIS with PostgreSQL releases"
 msgstr ""
+"Supporto di MVT, risoluzione bachi, migliorie nelle performance e nella "
+"stabilità, cura di GitHub, allineamento di PostGIS con i rilasci di "
+"PostgreSQL"
 
 #. Tag: term
 #: introduction.xml:39
@@ -112,6 +128,9 @@ msgid ""
 "documentation, alignment of PostGIS with PostgreSQL releases, X3D support, "
 "TIGER geocoder support, management functions."
 msgstr ""
+"Manutenzione dei buildbot, compilazione pacchetti windows sperimentali e di "
+"produzione, allineamento dei rilasci di PostGIS con quelli di PostgreSQL, "
+"supporto X3D, support geocoder TIGER, funzioni di gestione."
 
 #. Tag: term
 #: introduction.xml:47
@@ -134,7 +153,7 @@ msgstr ""
 #: introduction.xml:54
 #, no-c-format
 msgid "Darafei Praliaskouski"
-msgstr ""
+msgstr "Darafei Praliaskouski"
 
 #. Tag: para
 #: introduction.xml:56
@@ -160,6 +179,12 @@ msgid ""
 "integration and alignment with GEOS releases, alignment of PostGIS with "
 "PostgreSQL releases, loader/dumper, and Shapefile GUI loader."
 msgstr ""
+"Co-fondatore del progetto PostGIS. Correzione di bug generali, supporto "
+"della geografia, supporto degli indici geografici e geometrici (2D, 3D, "
+"indice nD e qualsiasi indice spaziale), strutture interne della geometria "
+"sottostante, integrazione delle funzionalità GEOS e allineamento con le "
+"release GEOS, allineamento di PostGIS con le release PostgreSQL, "
+"loader/dumper e loader GUI Shapefile."
 
 #. Tag: term
 #: introduction.xml:70
@@ -217,7 +242,7 @@ msgstr ""
 #: introduction.xml:97
 #, no-c-format
 msgid "Dan Baston"
-msgstr ""
+msgstr "Dan Baston"
 
 #. Tag: para
 #: introduction.xml:100
@@ -226,6 +251,8 @@ msgid ""
 "Geometry clustering function additions, other geometry algorithm "
 "enhancements, GEOS enhancements and general user support"
 msgstr ""
+"Aggiunte di funzioni di clustering geometrico, miglioramenti di altri "
+"algoritmi geometrici, miglioramenti di GEOS e supporto generale agli utenti."
 
 #. Tag: term
 #: introduction.xml:105
@@ -245,13 +272,13 @@ msgstr ""
 #: introduction.xml:112
 #, no-c-format
 msgid "Martin Davis"
-msgstr ""
+msgstr "Martin Davis"
 
 #. Tag: para
 #: introduction.xml:114
 #, no-c-format
 msgid "GEOS enhancements and documentation"
-msgstr ""
+msgstr "Miglioramenti e documentazione GEOS"
 
 #. Tag: term
 #: introduction.xml:119
@@ -316,6 +343,10 @@ msgid ""
 "index selectivity and binding, loader/dumper, and Shapefile GUI Loader, "
 "integration of new and new function enhancements."
 msgstr ""
+"Precedente membro del PSC. Ha coordinato la correzione di bug e la "
+"manutenzione, la selettività e il binding degli indici spaziali, il "
+"caricatore/dumper e il caricatore di GUI Shapefile, l'integrazione di nuovi "
+"miglioramenti e nuove funzioni."
 
 #. Tag: term
 #: introduction.xml:154
@@ -499,7 +530,7 @@ msgstr ""
 #: introduction.xml:222
 #, no-c-format
 msgid "Brian Hamlin"
-msgstr ""
+msgstr "Brian Hamlin"
 
 #. Tag: member
 #: introduction.xml:223
@@ -535,25 +566,25 @@ msgstr ""
 #: introduction.xml:228
 #, no-c-format
 msgid "Christoph Berg"
-msgstr ""
+msgstr "Christoph Berg"
 
 #. Tag: member
 #: introduction.xml:229
 #, no-c-format
 msgid "Christoph Moench-Tegeder"
-msgstr ""
+msgstr "Christoph Moench-Tegeder"
 
 #. Tag: member
 #: introduction.xml:230
 #, no-c-format
 msgid "Dane Springmeyer"
-msgstr ""
+msgstr "Dane Springmeyer"
 
 #. Tag: member
 #: introduction.xml:231
 #, no-c-format
 msgid "Dave Fuhry"
-msgstr ""
+msgstr "Dave Fuhry"
 
 #. Tag: member
 #: introduction.xml:232
@@ -577,43 +608,43 @@ msgstr "David Zwarg"
 #: introduction.xml:235
 #, no-c-format
 msgid "Dmitry Vasilyev"
-msgstr ""
+msgstr "Dmitry Vasilyev"
 
 #. Tag: member
 #: introduction.xml:236
 #, no-c-format
 msgid "Eduin Carrillo"
-msgstr ""
+msgstr "Eduin Carrillo"
 
 #. Tag: member
 #: introduction.xml:237
 #, no-c-format
 msgid "Eugene Antimirov"
-msgstr ""
+msgstr "Eugene Antimirov"
 
 #. Tag: member
 #: introduction.xml:238
 #, no-c-format
 msgid "Even Rouault"
-msgstr ""
+msgstr "Even Rouault"
 
 #. Tag: member
 #: introduction.xml:239
 #, no-c-format
 msgid "Frank Warmerdam"
-msgstr ""
+msgstr "Frank Warmerdam"
 
 #. Tag: member
 #: introduction.xml:240
 #, no-c-format
 msgid "George Silva"
-msgstr ""
+msgstr "George Silva"
 
 #. Tag: member
 #: introduction.xml:241
 #, no-c-format
 msgid "Gerald Fenoy"
-msgstr ""
+msgstr "Gerald Fenoy"
 
 #. Tag: member
 #: introduction.xml:242
@@ -709,7 +740,7 @@ msgstr ""
 #: introduction.xml:257
 #, no-c-format
 msgid "Kashif Rasul"
-msgstr ""
+msgstr "Kashif Rasul"
 
 #. Tag: member
 #: introduction.xml:258
@@ -1146,7 +1177,7 @@ msgstr ""
 #: introduction.xml:339
 #, no-c-format
 msgid "OSGeo"
-msgstr ""
+msgstr "OSGeo"
 
 #. Tag: ulink
 #: introduction.xml:340

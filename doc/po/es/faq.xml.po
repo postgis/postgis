@@ -351,6 +351,11 @@ msgid ""
 " different than storing geometry. Refer to <xref "
 "linkend=\"PostGIS_Geography\"/> for details on storing geography."
 msgstr ""
+"Primero, necesitas crear una tabla con una columna de tipo \"geometría\" o "
+"\"geografía\" para almacenar tus datos SIG. Almacenar datos de tipo "
+"geográfico es un poco diferente que almacenar geometrías. Para obtener "
+"detalles de como se almacenan los tipos geográficos ves a <xref "
+"linkend=\"PostGIS_Geography\"/>."
 
 #. Tag: para
 #: faq.xml:152

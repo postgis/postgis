@@ -52,24 +52,30 @@ msgid ""
 "For PostGIS 2.2, you can use the more cross-platform approach of setting the "
 "corresponding <xref linkend=\"PostGIS_GUC\"/>."
 msgstr ""
+"PostGIS 2.1.3 버전부터 DB 외부 래스터(out-of-db raster; 래스터를 DB에 넣지 않고 Path만 넣는 방식)와 "
+"모든 래스터 드라이버는 기본적으로 비활성화되어 있습니다. 이를 다시 활성화하려면 서버 환경에서 다음 "
+"<varname>POSTGIS_GDAL_ENABLED_DRIVERS</varname> 와 "
+"<varname>POSTGIS_ENABLE_OUTDB_RASTERS</varname> 환경변수들을 설정해야 합니다. PostGIS 2.2"
+" 버전의 경우, <xref linkend=\"PostGIS_GUC\"/> 에 해당하는 보다 크로스 플랫폼적인 설정 방식을 쓸 수 "
+"있습니다."
 
 #. Tag: para
 #: administration.xml:19
 #, no-c-format
 msgid "If you want to enable offline raster:"
-msgstr ""
+msgstr "오프라인 래스터를 활성화하고자 할 경우:"
 
 #. Tag: programlisting
 #: administration.xml:20
 #, no-c-format
 msgid "POSTGIS_ENABLE_OUTDB_RASTERS=1"
-msgstr ""
+msgstr "POSTGIS_ENABLE_OUTDB_RASTERS=1"
 
 #. Tag: para
 #: administration.xml:21
 #, no-c-format
 msgid "Any other setting or no setting at all will disable out of db rasters."
-msgstr ""
+msgstr "설정을 이와 다르게 하거나, 아예 하지 않을 경우 DB 외부 래스터가 비활성화될 것입니다."
 
 #. Tag: para
 #: administration.xml:22
@@ -77,13 +83,13 @@ msgstr ""
 msgid ""
 "In order to enable all GDAL drivers available in your GDAL install, set this "
 "environment variable as follows"
-msgstr ""
+msgstr "사용자가 설치한 GDAL에서 사용 가능한 모든 GDAL 드라이버를 활성화하려면, 환경변수를 다음과 같이 설정하십시오."
 
 #. Tag: programlisting
 #: administration.xml:23
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
 
 #. Tag: para
 #: administration.xml:24
@@ -91,19 +97,19 @@ msgstr ""
 msgid ""
 "If you want to only enable specific drivers, set your environment variable "
 "as follows:"
-msgstr ""
+msgstr "특정 드라이버들만 활성화하고자 한다면, 환경변수를 다음과 같이 설정하십시오."
 
 #. Tag: programlisting
 #: administration.xml:25
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
 
 #. Tag: para
 #: administration.xml:27
 #, no-c-format
 msgid "If you are on windows, do not quote the driver list"
-msgstr ""
+msgstr "윈도우 환경일 경우 드라이버 목록에 따옴표를 쓰지 않습니다."
 
 #. Tag: para
 #: administration.xml:29
@@ -127,6 +133,11 @@ msgid ""
 "clicking <emphasis>Advanced System Settings -&gt;Advanced->Environment "
 "Variables</emphasis> and adding new system variables."
 msgstr ""
+"윈도우의 경우, 서비스 형태로 실행하고 있다면 Computer-&gt;Properties Advanced System Settings를 "
+"오른쪽 클릭하거나(윈도우7) 파일 탐색기에서 <varname>Control Panel\\All Control Panel "
+"Items\\System</varname> 을 찾아 시스템 변수를 설정할 수 있습니다. 그 다음 <emphasis>Advanced "
+"System Settings -&gt;Advanced->Environment Variables</emphasis> 를 클릭해서 새 시스템"
+" 변수를 추가하십시오."
 
 #. Tag: para
 #: administration.xml:34
@@ -134,13 +145,13 @@ msgstr ""
 msgid ""
 "After you set the environment variables, you'll need to restart your "
 "PostgreSQL service for the changes to take effect."
-msgstr ""
+msgstr "환경변수를 설정한 다음, 변경 사항을 적용하려면 PostgreSQL 서비스를 재시작해야 합니다."
 
 #. Tag: title
 #: administration.xml:39
 #, no-c-format
 msgid "Creating spatial databases"
-msgstr ""
+msgstr "공간 데이터베이스 생성"
 
 #. Tag: title
 #: administration.xml:42
@@ -226,6 +237,9 @@ msgid ""
 "populate the <varname>spatial_ref_sys</varname> table. This will permit you "
 "to perform ST_Transform() operations on geometries."
 msgstr ""
+"EPSG 좌표계 정의 식별자의 완전한 세팅을 위해서는<filename>spatial_ref_sys.sql</filename> 정의 파일을"
+" 로드 할 수 있으며 <varname>spatial_ref_sys</varname> 테이블을 추가할 수 있습니다. 이것은 "
+"ST_Transform() 기능을 수행할 수 있게 해줍니다."
 
 #. Tag: para
 #: administration.xml:92
@@ -268,7 +282,7 @@ msgstr ""
 #: administration.xml:107
 #, no-c-format
 msgid "Create a spatially-enabled database from a template"
-msgstr ""
+msgstr "템플릿을 이용하여 공간 데이터베이스 생성하기"
 
 #. Tag: para
 #: administration.xml:109
@@ -283,30 +297,35 @@ msgid ""
 "the database user must have been granted the privilege to create new "
 "databases."
 msgstr ""
+"일부 PostGIS 배포 패키지(특히 PostGIS1.1.5 이상 버전의 Win32 인스톨러)는 "
+"<varname>template_postgis</varname>라 불리는 템플릿 데이터베이스를 포함하고 있습니다. PostgreSQL에 "
+"<varname>template_postgis</varname> 데이터베이스가 존재하고 있다면 사용자 또는 응용프로그램에서 공간 "
+"데이터베이스를 간단한 명령어를 통해 생성 가능합니다. 두 경우 모두 새로운 데이터베이스들을 생성할 수 있는 권한을 사용자가 가지고 있어야"
+" 한다는 점을 주의하십시오."
 
 #. Tag: para
 #: administration.xml:120
 #, no-c-format
 msgid "From the shell:"
-msgstr ""
+msgstr "쉘에서:"
 
 #. Tag: programlisting
 #: administration.xml:124
 #, no-c-format
 msgid "# createdb -T template_postgis my_spatial_db"
-msgstr ""
+msgstr "# createdb -T template_postgis my_spatial_db"
 
 #. Tag: para
 #: administration.xml:126
 #, no-c-format
 msgid "From SQL:"
-msgstr ""
+msgstr "SQL 에서:"
 
 #. Tag: programlisting
 #: administration.xml:130
 #, no-c-format
 msgid "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
-msgstr ""
+msgstr "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
 
 #. Tag: title
 #: administration.xml:136
@@ -320,7 +339,7 @@ msgstr ""
 msgid ""
 "Upgrading existing spatial databases can be tricky as it requires "
 "replacement or introduction of new PostGIS object definitions."
-msgstr ""
+msgstr "공간 데이터베이스 업그레이드는 대체할 또는 새로운 PostGIS 객체 정의를 요구하기 때문에 까다로울 수 있습니다."
 
 #. Tag: para
 #: administration.xml:143
@@ -329,6 +348,8 @@ msgid ""
 "Unfortunately not all definitions can be easily replaced in a live database, "
 "so sometimes your best bet is a dump/reload process."
 msgstr ""
+"안타깝게도 실제 데이터베이스 내에서 모든 정의들이 쉽게 대체될 수 있지 않습니다. 그러므로 때론 dump/reload 방식이 최고의 "
+"선택일 수 있습니다."
 
 #. Tag: para
 #: administration.xml:148
@@ -337,6 +358,7 @@ msgid ""
 "PostGIS provides a SOFT UPGRADE procedure for minor or bugfix releases, and "
 "a HARD UPGRADE procedure for major releases."
 msgstr ""
+"PostGIS는 사소하거나 버그 수정 버전을 위한 SOFT UPGRADE와 주요 버전을 위한 HARD UPGRADE를 제공합니다."
 
 #. Tag: para
 #: administration.xml:153
@@ -346,12 +368,14 @@ msgid ""
 "data. If you use the -Fc flag to pg_dump you will always be able to restore "
 "the dump with a HARD UPGRADE."
 msgstr ""
+"PostGIS 업그레이드에 앞서 데이터를 미리 백업해두시는 것은 언제나 중요합니다. pg_dump를 할 때 –Fc flag를 "
+"이용하면HARD UPGRADE시 dump를 복원할 수 있습니다. "
 
 #. Tag: title
 #: administration.xml:160
 #, no-c-format
 msgid "Soft upgrade"
-msgstr ""
+msgstr "소프트 업그레이드"
 
 #. Tag: para
 #: administration.xml:162
@@ -362,12 +386,14 @@ msgid ""
 "way, then you should upgrade using the sql script way. Please refer to the "
 "appropriate."
 msgstr ""
+"extension을 포함하여 데이터베이스를 설치하실 경우, extension 모델 또한 업그레이드 하여야 합니다. 이전 SQL 스크립트 "
+"방식으로 설치한 경우, 마찬가지로 SQL 스크립트 방식으로 업그레이드해야 합니다. 부록을 참고해 주십시오."
 
 #. Tag: title
 #: administration.xml:166
 #, no-c-format
 msgid "Soft Upgrade Pre 9.1+ or without extensions"
-msgstr ""
+msgstr "9.1+ 이전이나 extension 없는 소프트 업그레이드"
 
 #. Tag: para
 #: administration.xml:168
@@ -377,12 +403,14 @@ msgid ""
 "extensions. If you have extensions and try to upgrade with this approach "
 "you'll get messages like:"
 msgstr ""
+"이 단원은 extension 없이 PostGIS를 설치한 경우만 해당됩니다. 만약 extension가 있으신 상태에서 이 단원에서 "
+"설명하는대로 설치를 하시면 아래와 같은 메시지를 받게 되실 것입니다:"
 
 #. Tag: programlisting
 #: administration.xml:172
 #, no-c-format
 msgid "can't drop ... because postgis extension depends on it"
-msgstr ""
+msgstr "can't drop ... because postgis extension depends on it"
 
 #. Tag: para
 #: administration.xml:174
@@ -422,7 +450,7 @@ msgstr ""
 #: administration.xml:193
 #, no-c-format
 msgid "psql -f postgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f postgis_upgrade.sql -d your_spatial_database"
 
 #. Tag: para
 #: administration.xml:195
@@ -438,13 +466,13 @@ msgstr ""
 #: administration.xml:204
 #, no-c-format
 msgid "psql -f rtpostgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f rtpostgis_upgrade.sql -d your_spatial_database"
 
 #. Tag: programlisting
 #: administration.xml:205
 #, no-c-format
 msgid "psql -f topology_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f topology_upgrade.sql -d your_spatial_database"
 
 #. Tag: programlisting
 #: administration.xml:206
@@ -469,12 +497,14 @@ msgid ""
 "about the need to run this kind of upgrade using a \"procs need upgrade\" "
 "message."
 msgstr ""
+"The <xref linkend=\"PostGIS_Full_Version\"/>을 이용하면 이러한 종류의 업그레이드가 필요할 경우 "
+"“procs need upgrade” 메시지를 통해 알려드릴 것입니다. "
 
 #. Tag: title
 #: administration.xml:225
 #, no-c-format
 msgid "Soft Upgrade 9.1+ using extensions"
-msgstr ""
+msgstr "9.1 버전 이상의 extension을 이용한 소프트 업그래이드"
 
 #. Tag: para
 #: administration.xml:226
@@ -484,6 +514,8 @@ msgid ""
 "upgrade using extensions as well. Doing a minor upgrade with extensions, is "
 "fairly painless."
 msgstr ""
+"extension과 함께 PostGIS를 설치한 경우 extension 또한 업그레이드 하셔야 합니다. Extension에 대한 사소한 "
+"업그레이드는 어렵지 않습니다. "
 
 #. Tag: programlisting
 #: administration.xml:227
@@ -492,18 +524,20 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 
 #. Tag: para
 #: administration.xml:228
 #, no-c-format
 msgid "If you get an error notice something like:"
-msgstr ""
+msgstr "만약 다음과 같은 에러 메시지가 보인다면:"
 
 #. Tag: programlisting
 #: administration.xml:229
 #, no-c-format
 msgid "No migration path defined for ... to &last_release_version;"
-msgstr ""
+msgstr "No migration path defined for ... to &last_release_version;"
 
 #. Tag: para
 #: administration.xml:230
@@ -518,7 +552,7 @@ msgstr ""
 #: administration.xml:231
 #, no-c-format
 msgid "If you get a notice message like:"
-msgstr ""
+msgstr "다음과 같은 에러 메시지가 표출되는 경우:"
 
 #. Tag: programlisting
 #: administration.xml:232
@@ -527,6 +561,8 @@ msgid ""
 "Version \"&last_release_version;\" of extension \"postgis\" is already "
 "installed"
 msgstr ""
+"Version \"&last_release_version;\" of extension \"postgis\" is already "
+"installed"
 
 #. Tag: para
 #: administration.xml:233
@@ -546,6 +582,8 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 
 #. Tag: para
 #: administration.xml:240
@@ -556,6 +594,9 @@ msgid ""
 "the backup just has <code>CREATE EXTENSION postgis</code> and thus picks up "
 "the newest latest version during restore."
 msgstr ""
+"원래 버전을 지정하지 않고 PostGIS를 설치한 경우, 복원 작업 전에 PostGIS 확장 프로그램을 재설치하는 과정을 건너뛸 수도 "
+"있습니다. 백업 파일에 <code>CREATE EXTENSION postgis</code> 가 포함되어 있으므로 복원 작업 도중 최신 "
+"버전을 받아오기 때문입니다."
 
 #. Tag: para
 #: administration.xml:244
@@ -578,7 +619,7 @@ msgstr ""
 #: administration.xml:259
 #, no-c-format
 msgid "Hard upgrade"
-msgstr ""
+msgstr "하드 업그래이드"
 
 #. Tag: para
 #: administration.xml:261
@@ -590,6 +631,9 @@ msgid ""
 "Notes</link> appendix reports for each version whether you need a dump/"
 "reload (HARD UPGRADE) to upgrade."
 msgstr ""
+"HARD UPGRADE는 full dump/reload를 의미합니다. HARD UPGRADE는 PostGIS 객체의 내부 스토리지가 "
+"변화하지만 SOFT UPGRADE는 그렇지 않습니다. <link linkend=\"release_notes\">Release "
+"Notes</link> 부록에서 덤프/리로드(하드 업그레이드)가 필요한 버전에 대해 알려줍니다. "
 
 #. Tag: para
 #: administration.xml:270
@@ -601,6 +645,9 @@ msgid ""
 "database with PostGIS installed without getting duplicate symbol errors or "
 "bringing forward deprecated objects."
 msgstr ""
+"덤프/리로드 프로세스는 PostGIS(구 버전들 포함)의 덤프를 건너뛸 수 있도록 하는 postgis_restore.pl script의 "
+"지원을 받습니다. 이것은 심볼 등 중복 파일로 인한 문제나 더 이상 사용되지 않는 객체들을 불러오지 않고 설치된 PostGIS의 "
+"데이터베이스에 스키마와 데이터가 복구할 수 있게 합니다. "
 
 #. Tag: para
 #: administration.xml:279
@@ -610,12 +657,15 @@ msgid ""
 "\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
 "upgrade</ulink>."
 msgstr ""
+"윈도우 사용자를 위한 추가적인 지침이 <ulink "
+"url=\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
+"upgrade</ulink>에 있습니다."
 
 #. Tag: para
 #: administration.xml:282
 #, no-c-format
 msgid "The Procedure is as follows:"
-msgstr ""
+msgstr "절차는 다음과 같습니다:"
 
 #. Tag: para
 #: administration.xml:290
@@ -626,6 +676,9 @@ msgid ""
 "output. The user can be the owner of the db, need not be postgres super "
 "account."
 msgstr ""
+"binary blobs이 있는 경우 (-b) 및 진행 상세정보를 원하면 (-v) 옵션을 포함하여 업그레이드를 원하는 "
+"데이터베이스(<varname>olddb</varname>라 부릅시다)의 \"custom-format\" 덤프를 생성하십시오. 사용자는 "
+"데이터베이스의 소유자이면 되며, postgres 슈퍼 계정일 필요는 없습니다."
 
 #. Tag: programlisting
 #: administration.xml:298
@@ -634,6 +687,8 @@ msgid ""
 "pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f \"/somepath/olddb."
 "backup\" olddb"
 msgstr ""
+"pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f "
+"\"/somepath/olddb.backup\" olddb"
 
 #. Tag: para
 #: administration.xml:304
@@ -644,6 +699,9 @@ msgid ""
 "\"create_new_db\"/> and <xref linkend=\"create_new_db_extensions\"/> for "
 "instructions on how to do this."
 msgstr ""
+"<varname>newdb</varname>라 칭할 새로운 데이터베이스를 만드십시오. 어떻게 하는지 알고 싶다면  <xref "
+"linkend=\"create_new_db\"/>와 <xref linkend=\"create_new_db_extensions\"/>을 "
+"참조하십시오."
 
 #. Tag: para
 #: administration.xml:311
@@ -655,6 +713,9 @@ msgid ""
 "If for any reason you really want your own overrides of standard entries "
 "just don't load the spatial_ref_sys.sql file when creating the new db."
 msgstr ""
+"덤프에서 발견되는 spatial_ref_sys 목록은 복구되지만 spatial_ref_sys에 있는 항목을 덮어 쓰지는 않을 것입니다. "
+"이것은 공식 세트에서 변경된 것이 복구된 데이터베이스와 맞도록 보장하기 위한 것입니다. 만약 어떤 이유로 덮어쓰기를 원하신다면 새 DB를"
+" 생성할 때 spatial_ref_sys.sql을 로드 하지 마십시오."
 
 #. Tag: para
 #: administration.xml:321
@@ -668,6 +729,11 @@ msgid ""
 "functions can be later removed by loading <filename>uninstall_legacy.sql</"
 "filename>."
 msgstr ""
+"가지고 계신 데이터베이스가 아주 구버전이거나 가지고 계신 뷰나 기능들의 기능들이 더 이상 사용되지 않는다면 모든 함수, 뷰, 기타가 잘 "
+"구성되도록 <filename>legacy.sql</filename> 로딩을 필요로 할 수도 있습니다. _정말로_ 필요할 경우에만 이를 "
+"실행하십시오. 가능하다면 덤핑을 하기 전에 뷰 및 기능들을 업그레이드 할 수 있는지 먼저 확인하십시오. "
+"<filename>uninstall_legacy.sql</filename>을 통해 더 이상 사용되지 않고 앞으로는 사라지게 될 기능들을 "
+"제거할 수 있습니다."
 
 #. Tag: para
 #: administration.xml:337
@@ -677,6 +743,8 @@ msgid ""
 "postgis_restore.pl. Unexpected errors, if any, will be printed to the "
 "standard error stream by psql. Keep a log of those."
 msgstr ""
+"postgis_restore.pl을 사용하여 새로운 <varname>newdb</varname>데이터베이스에 백업을 복구시키십시오. "
+"예상치 못한 에러들이 발생하면 psql에 의해 표시될 것입니다. 그 결과 로그를 보관하십시오. "
 
 #. Tag: programlisting
 #: administration.xml:345
@@ -685,12 +753,14 @@ msgid ""
 "perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost "
 "-p 5432 -U postgres newdb 2> errors.txt"
 msgstr ""
+"perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost"
+" -p 5432 -U postgres newdb 2> errors.txt"
 
 #. Tag: para
 #: administration.xml:351
 #, no-c-format
 msgid "Errors may arise in the following cases:"
-msgstr ""
+msgstr "다음과 같은 경우에 에러들이 발생할 수 있습니다:"
 
 #. Tag: para
 #: administration.xml:357
@@ -704,6 +774,11 @@ msgid ""
 "to fix your code to stop using deprecated functions and drop them loading "
 "<filename>uninstall_legacy.sql</filename>."
 msgstr ""
+"일부 뷰 또는 기능에서 더 이상 사용되지 않고 사라지게 될 PosgtGIS 객체들을 사용하는 경우입니다. 이러한 문제를 해결하기 위해서 "
+"복구에 앞서<filename>legacy.sql</filename>를 로딩하거나 해당 객체들을 PostGIS에 복구한 다음 마이그레이션을"
+" 다시 시도해 보십시오. <filename>legacy.sql</filename>을 이용하는 방법이 잘 작동했다면, 사용자 코드에서 더 "
+"이상 유효하지 않은 함수의 사용을 중단하고 <filename>uninstall_legacy.sql</filename>을 로딩해 이것들을 "
+"제거하는 것을 잊지 마십시오."
 
 #. Tag: para
 #: administration.xml:369
@@ -718,6 +793,12 @@ msgid ""
 "invariant to hold and possibly also its primary key ( when multiple invalid "
 "SRIDS get converted to the same reserved SRID value )."
 msgstr ""
+"덤프 파일 내부에 있는 spatial_ref_sys의 사용자 지정 레코드 가운데 일부는 유효하지 않은 SRID 값을 가지고 있습니다. "
+"유효한 SRID 값은 0보다 크고 999,000보다 작습니다. 999000에서 999999까지의 값은 내부용으로 할당되어 있는 반면 "
+"999,999보다 큰 값은 전혀 쓸 수도 없습니다. 유효하지 않은 SRID 값을 가진 모든 사용자 지정 레코드는 유지될 것입니다. "
+"999,999보다 큰 값은 할당된 범위로 이동되지만, spatial_ref_sys 테이블이 담을 수 있는 불변값을 보호하는 CHECK "
+"제약조건을 잃게 될 수도 있고, 또 (복수의 유효하지 않은 SRID가 할당된 SRID 값 가운데 동일한 값으로 변환될 때) 기본 "
+"키(primary key)도 잃게 될 수 있습니다."
 
 #. Tag: para
 #: administration.xml:383

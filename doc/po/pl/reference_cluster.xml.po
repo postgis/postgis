@@ -57,7 +57,7 @@ msgstr ""
 #: reference_cluster.xml:286
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_cluster.xml:37
@@ -129,7 +129,7 @@ msgstr ""
 #: reference_cluster.xml:294
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -213,7 +213,7 @@ msgstr ""
 #: reference_cluster.xml:256 reference_cluster.xml:298
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_cluster.xml:111
@@ -257,7 +257,7 @@ msgstr ""
 #: reference_cluster.xml:141 reference_cluster.xml:290
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: programlisting
 #: reference_cluster.xml:146

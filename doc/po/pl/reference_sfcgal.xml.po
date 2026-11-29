@@ -300,7 +300,7 @@ msgstr ""
 #: reference_sfcgal.xml:904 reference_sfcgal.xml:945 reference_sfcgal.xml:973
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:235
@@ -1093,7 +1093,7 @@ msgstr ""
 #: reference_sfcgal.xml:912
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Przykład"
 
 #. Tag: para
 #: reference_sfcgal.xml:913

@@ -59,7 +59,7 @@ msgstr ""
 #: reference_overlay.xml:777
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrizione"
 
 #. Tag: para
 #: reference_overlay.xml:33
@@ -76,13 +76,13 @@ msgstr ""
 #: reference_overlay.xml:817
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Eseguito dal modulo GEOS."
 
 #. Tag: para
 #: reference_overlay.xml:42 reference_overlay.xml:523
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilità: 2.2.0"
 
 #. Tag: title
 #: reference_overlay.xml:47 reference_overlay.xml:106 reference_overlay.xml:229
@@ -91,7 +91,7 @@ msgstr ""
 #: reference_overlay.xml:623 reference_overlay.xml:838
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: programlisting
 #: reference_overlay.xml:48
@@ -109,7 +109,7 @@ msgstr ""
 #: reference_overlay.xml:849
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Si veda anche"
 
 #. Tag: para
 #: reference_overlay.xml:52
@@ -174,7 +174,7 @@ msgstr ""
 #: reference_overlay.xml:96 reference_overlay.xml:217 reference_overlay.xml:611
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "Eseguito dal modulo GEOS"
 
 #. Tag: para
 #: reference_overlay.xml:97 reference_overlay.xml:219 reference_overlay.xml:613
@@ -188,7 +188,7 @@ msgstr ""
 #: reference_overlay.xml:829
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
 #: reference_overlay.xml:100
@@ -271,7 +271,7 @@ msgstr ""
 #: reference_overlay.xml:155
 #, no-c-format
 msgid "ST_Intersection"
-msgstr ""
+msgstr "ST_Intersection"
 
 #. Tag: refpurpose
 #: reference_overlay.xml:157
@@ -575,13 +575,13 @@ msgstr ""
 #: reference_overlay.xml:337
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_overlay.xml:339 reference_overlay.xml:722
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilità: 2.0.0"
 
 #. Tag: para
 #: reference_overlay.xml:341
@@ -1109,7 +1109,7 @@ msgstr ""
 #: reference_overlay.xml:742
 #, no-c-format
 msgid "ST_Union"
-msgstr ""
+msgstr "ST_Union"
 
 #. Tag: refpurpose
 #: reference_overlay.xml:743

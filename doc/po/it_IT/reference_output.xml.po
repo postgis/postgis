@@ -25,6 +25,8 @@ msgid ""
 "These functions convert geometry objects into various textual or binary "
 "formats."
 msgstr ""
+"Queste funzioni convertono gli oggetti geometrici in vari formati testuali o"
+" binari."
 
 #. Tag: title
 #: reference_output.xml:10
@@ -36,7 +38,7 @@ msgstr ""
 #: reference_output.xml:13
 #, no-c-format
 msgid "Well-Known Text (WKT)"
-msgstr ""
+msgstr "Well-Known Text (WKT)"
 
 #. Tag: refname
 #: reference_output.xml:17
@@ -51,6 +53,8 @@ msgid ""
 "Return the Well-Known Text (WKT) representation of the geometry with SRID "
 "meta data."
 msgstr ""
+"Ritorna la rappresentazione Well-Known Text (WKT) della geometria con "
+"incluso lo SRID."
 
 #. Tag: funcsynopsis
 #: reference_output.xml:22
@@ -398,7 +402,7 @@ msgstr ""
 #: reference_output.xml:187
 #, no-c-format
 msgid "Well-Known Binary (WKB)"
-msgstr ""
+msgstr "Well-Known Binary (WKB)"
 
 #. Tag: refname
 #: reference_output.xml:191
@@ -747,7 +751,7 @@ msgstr ""
 #: reference_output.xml:383
 #, no-c-format
 msgid "Other Formats"
-msgstr ""
+msgstr "Altri formati"
 
 #. Tag: refname
 #: reference_output.xml:387
@@ -788,12 +792,16 @@ msgid ""
 "be preserved in Encoded Polyline. Value should be the same on encoding and "
 "decoding, or coordinates will be incorrect."
 msgstr ""
+"Opzionale <varname>precision</varname> specifica quante cifre decimali "
+"saranno conservate nella polilinea codificata. Il valore deve essere lo "
+"stesso nella codifica e nella decodifica, altrimenti le coordinate non "
+"saranno corrette."
 
 #. Tag: para
 #: reference_output.xml:407 reference_output.xml:1159
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilità: 2.2.0"
 
 #. Tag: para
 #: reference_output.xml:412
@@ -927,7 +935,7 @@ msgstr ""
 #: reference_output.xml:469
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: refname
 #: reference_output.xml:475
@@ -968,7 +976,7 @@ msgstr ""
 #: reference_output.xml:505 reference_output.xml:954 reference_output.xml:1054
 #, no-c-format
 msgid "Availability: 2.4.0"
-msgstr ""
+msgstr "Disponibilità: 2.4.0"
 
 #. Tag: programlisting
 #: reference_output.xml:510

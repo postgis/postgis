@@ -466,6 +466,10 @@ msgid ""
 "different than storing geometry. Refer to <xref linkend=\"PostGIS_Geography"
 "\"/> for details on storing geography."
 msgstr ""
+"Primeiramente, você precisa criar uma tabela com uma coluna do tipo "
+"\"geometry\" ou \"geography\" para armazenar seus dados GIS. O armazenamento"
+" do dado do tipo \"geography\" é um pouco diferente do tipo \"geometry\". "
+"Consulte o documento <xref linkend=\"PostGIS_Geography\"/> para detalhes."
 
 #. Tag: para
 #: faq.xml:152

@@ -112,6 +112,8 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr ""
+"Miglioramento: nella versione 2.0.0 è stato introdotto il supporto per le "
+"superfici poliedriche."
 
 #. Tag: para
 #: reference_operator.xml:62

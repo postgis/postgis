@@ -503,7 +503,7 @@ msgstr ""
 #: extras_address_standardizer.xml:146
 #, no-c-format
 msgid "Address Standardizer Tables"
-msgstr ""
+msgstr "Tipos de Address Standardizer"
 
 #. Tag: refname
 #: extras_address_standardizer.xml:149
@@ -785,7 +785,7 @@ msgstr ""
 #: extras_address_standardizer.xml:266
 #, no-c-format
 msgid "DIRECT"
-msgstr ""
+msgstr "DIRECTO"
 
 #. Tag: para
 #: extras_address_standardizer.xml:268

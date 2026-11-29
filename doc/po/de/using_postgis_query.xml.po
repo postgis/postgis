@@ -19,7 +19,7 @@ msgstr ""
 #: using_postgis_query.xml:3
 #, no-c-format
 msgid "Spatial Queries"
-msgstr ""
+msgstr "Räumliche Abfrage"
 
 #. Tag: para
 #: using_postgis_query.xml:5
@@ -31,12 +31,18 @@ msgid ""
 "functions are available, how to use them in queries, and ensuring that "
 "appropriate indexes are in place to provide good performance."
 msgstr ""
+"Der Sinn von räumlichen Datenbanken liegt darin Abfragen in der Datenbank "
+"ausführen zu können, die normalerweise Desktop-GIS-Funktionionalität "
+"verlangen würden. Um PostGIS effektiv verwenden zu können muss man die "
+"verfügbaren räumlichen Funktionen kennen, wissen wie sie in Abfragen "
+"verwendet werden und sicherstellen, dass für gute Performanz  die passenden "
+"Indizes vorhanden sind."
 
 #. Tag: title
 #: using_postgis_query.xml:14
 #, no-c-format
 msgid "Determining Spatial Relationships"
-msgstr ""
+msgstr "Räumliche Beziehungen feststellen"
 
 #. Tag: para
 #: using_postgis_query.xml:16
@@ -45,6 +51,8 @@ msgid ""
 "Spatial relationships indicate how two geometries interact with one another. "
 "They are a fundamental capability for querying geometry."
 msgstr ""
+"Räumliche Beziehungen geben an wie zwei Geometrien miteinander interagieren."
+" Sie sind die fundamentale Fähigkeit zum Abfragen von Geometrie."
 
 #. Tag: title
 #: using_postgis_query.xml:21

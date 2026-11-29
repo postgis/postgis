@@ -37,6 +37,12 @@ msgid ""
 "Victoria, British Columbia, Canada, specializing in data integration and "
 "custom software development."
 msgstr ""
+"PostGIS est une extension spatiale pour la base de données relationnelle "
+"PostgreSQL. Elle a été créée par Refractions Research Inc, sous la forme "
+"d'un projet de recherche sur les technologies de base de données spatiales. "
+"Refractions est une société de conseil en SIG et base de données basée à "
+"Victoria, British Columbia, Canada, et spécialisée en intégration de données"
+" et développement logiciel."
 
 #. Tag: para
 #: introduction.xml:11
@@ -46,6 +52,10 @@ msgid ""
 "by many FOSS4G developers and organizations all over the world that gain "
 "great benefit from its functionality and versatility."
 msgstr ""
+"PostGIS est désormais un projet de la OSGeo Foundation. PostGIS est "
+"développé et financé par de nombreux développeurs et organismes FOSS4G dans "
+"le monde entier, qui bénéficient de manière significative de ses "
+"fonctionnalités et de sa polyvalence."
 
 #. Tag: para
 #: introduction.xml:13
@@ -57,6 +67,13 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"Le groupe de développement du projet PostGIS a en charge la maintenance et "
+"l'amélioration de PostGIS pour un meilleur support de fonctionnalités "
+"importantes en SIG, dans les domaines des standards OGC et SQL/MM, des "
+"constructions topologiques avancées (couvertures, surfaces, réseaux), des "
+"sources de données pour les outils graphiques de bureautique pour la "
+"visualisation et l'édition des donnée SIG, ainsi que dans le domaine des "
+"outils web."
 
 #. Tag: title
 #: introduction.xml:21
@@ -86,7 +103,7 @@ msgstr ""
 #: introduction.xml:31
 #, no-c-format
 msgid "Raúl Marín Rodríguez"
-msgstr ""
+msgstr "Raúl Marín Rodríguez"
 
 #. Tag: para
 #: introduction.xml:33
@@ -95,6 +112,9 @@ msgid ""
 "MVT support, Bug fixing, Performance and stability improvements, GitHub "
 "curation, alignment of PostGIS with PostgreSQL releases"
 msgstr ""
+"Support MVT, Correction de bugs, Améliorations des performances et de la "
+"stabilité, Nettoyage du GitHub, Alignement de PostGIS avec les publications "
+"PostgreSQL"
 
 #. Tag: term
 #: introduction.xml:39
@@ -110,6 +130,9 @@ msgid ""
 "documentation, alignment of PostGIS with PostgreSQL releases, X3D support, "
 "TIGER geocoder support, management functions."
 msgstr ""
+"Maintenance du robot de build, Build de production et expérimental pour "
+"Windows, documentation, Alignement de PostGIS avec les publications "
+"PostgreSQL, support X3D, support du géocoder TIGER, fonctions de gestion."
 
 #. Tag: term
 #: introduction.xml:47
@@ -129,7 +152,7 @@ msgstr ""
 #: introduction.xml:54
 #, no-c-format
 msgid "Darafei Praliaskouski"
-msgstr ""
+msgstr "Darafei Praliaskouski"
 
 #. Tag: para
 #: introduction.xml:56
@@ -155,6 +178,11 @@ msgid ""
 "integration and alignment with GEOS releases, alignment of PostGIS with "
 "PostgreSQL releases, loader/dumper, and Shapefile GUI loader."
 msgstr ""
+"Co-fondateur de PostGIS. Maintenance générale, maintenance des Geography, "
+"maintenance des index Geography et Geometry (index 2D, 3D, nD et tout index "
+"spatial), structures internes des Geometry, intégration des fonctionnalités "
+"GEOS et alignement avec les publications GEOS, alignement de PostGIS avec "
+"les publications PostgreSQL, loader/dumper, IHM de chargement Shapefile."
 
 #. Tag: term
 #: introduction.xml:70
@@ -171,12 +199,16 @@ msgid ""
 "with GEOS releases, topology support, and raster framework and low level API "
 "functions."
 msgstr ""
+"Maintenance et correction de bugs, maintenance du robot de build, gestion du"
+" miroir git, fonctions de gestions, intégration des fonctionnalités GEOS et "
+"alignement avec les publications GEOS, support des topologies, raster et "
+"fonctions de l'API bas-niveau."
 
 #. Tag: title
 #: introduction.xml:79
 #, no-c-format
 msgid "Core Contributors Present"
-msgstr ""
+msgstr "Contributeurs cœur actuels"
 
 #. Tag: term
 #: introduction.xml:82
@@ -204,12 +236,15 @@ msgid ""
 "functions) and additions, Tiny WKB (TWKB) output format and general user "
 "support"
 msgstr ""
+"Améliorations et ajouts de fonctions de distance (notamment fonctions de "
+"distance 3D et relations), format de sortie Tiny WKB (TWKB) et support "
+"utilisateur"
 
 #. Tag: term
 #: introduction.xml:97
 #, no-c-format
 msgid "Dan Baston"
-msgstr ""
+msgstr "Dan Baston"
 
 #. Tag: para
 #: introduction.xml:100
@@ -218,6 +253,8 @@ msgid ""
 "Geometry clustering function additions, other geometry algorithm "
 "enhancements, GEOS enhancements and general user support"
 msgstr ""
+"Ajout de fonctions sur le clustering de géométries, améliorations sur les "
+"algorithmes sur les géométries, améliorations GEOS et support utilisateur"
 
 #. Tag: term
 #: introduction.xml:105
@@ -237,19 +274,19 @@ msgstr ""
 #: introduction.xml:112
 #, no-c-format
 msgid "Martin Davis"
-msgstr ""
+msgstr "Martin Davis"
 
 #. Tag: para
 #: introduction.xml:114
 #, no-c-format
 msgid "GEOS enhancements and documentation"
-msgstr ""
+msgstr "Améliorations GEOS et documentation"
 
 #. Tag: term
 #: introduction.xml:119
 #, no-c-format
 msgid "Björn Harrtell"
-msgstr ""
+msgstr "Björn Harrtell"
 
 #. Tag: para
 #: introduction.xml:122
@@ -258,6 +295,8 @@ msgid ""
 "MapBox Vector Tile and GeoBuf functions. Gogs testing and GitLab "
 "experimentation."
 msgstr ""
+"Fonctions MapBox Vector Tile et GeoBuf. Tests Gogs et expérimentations "
+"GitLab."
 
 #. Tag: term
 #: introduction.xml:128
@@ -272,6 +311,8 @@ msgid ""
 "CMake support for PostGIS, built original raster loader in python and low "
 "level raster API functions"
 msgstr ""
+"Support de CMake pour PostGIS, a développé le loader raster original en "
+"python et les fonctions d'API bas-niveau raster"
 
 #. Tag: term
 #: introduction.xml:135
@@ -290,7 +331,7 @@ msgstr ""
 #: introduction.xml:143
 #, no-c-format
 msgid "Core Contributors Past"
-msgstr ""
+msgstr "Anciens contributeurs cœur"
 
 #. Tag: term
 #: introduction.xml:146
@@ -306,6 +347,9 @@ msgid ""
 "index selectivity and binding, loader/dumper, and Shapefile GUI Loader, "
 "integration of new and new function enhancements."
 msgstr ""
+"Ancien membre du PSC. Coordination de l'effort de correction de bugs et de "
+"maintenance, sélectivité et liaisons des index spatiaux, loader/dumper, IHM "
+"de chargement Shapefile, intégration et amélioration de nouvelles fonctions."
 
 #. Tag: term
 #: introduction.xml:154
@@ -337,6 +381,9 @@ msgid ""
 "maintenance, advanced user support on PostGIS newsgroup, and PostGIS "
 "maintenance function enhancements."
 msgstr ""
+"Ancien membre du PSC. Documentation et outils pour la documentation, "
+"maintenance du robot de build, support utilisateur avancé sur le newsgroup "
+"PostGIS, et maintenance et améliorations des fonctions PostGIS."
 
 #. Tag: term
 #: introduction.xml:169
@@ -397,6 +444,8 @@ msgstr "David Zwarg"
 #, no-c-format
 msgid "Raster development (mostly map algebra analytic functions)"
 msgstr ""
+"Développement raster (principalement fonctions analytiques d'algèbre "
+"cartographique)"
 
 #. Tag: title
 #: introduction.xml:202
@@ -408,139 +457,139 @@ msgstr "Autres contributeurs"
 #: introduction.xml:205
 #, no-c-format
 msgid "Individual Contributors"
-msgstr ""
+msgstr "Contributeurs individuels"
 
 #. Tag: member
 #: introduction.xml:210
 #, no-c-format
 msgid "Alex Bodnaru"
-msgstr ""
+msgstr "Alex Bodnaru"
 
 #. Tag: member
 #: introduction.xml:211
 #, no-c-format
 msgid "Alex Mayrhofer"
-msgstr ""
+msgstr "Alex Mayrhofer"
 
 #. Tag: member
 #: introduction.xml:212
 #, no-c-format
 msgid "Andrea Peri"
-msgstr ""
+msgstr "Andrea Peri"
 
 #. Tag: member
 #: introduction.xml:213
 #, no-c-format
 msgid "Andreas Forø Tollefsen"
-msgstr ""
+msgstr "Andreas Forø Tollefsen"
 
 #. Tag: member
 #: introduction.xml:214
 #, no-c-format
 msgid "Andreas Neumann"
-msgstr ""
+msgstr "Andreas Neumann"
 
 #. Tag: member
 #: introduction.xml:215
 #, no-c-format
 msgid "Anne Ghisla"
-msgstr ""
+msgstr "Anne Ghisla"
 
 #. Tag: member
 #: introduction.xml:216
 #, no-c-format
 msgid "Antoine Bajolet"
-msgstr ""
+msgstr "Antoine Bajolet"
 
 #. Tag: member
 #: introduction.xml:217
 #, no-c-format
 msgid "Artur Zakirov"
-msgstr ""
+msgstr "Artur Zakirov"
 
 #. Tag: member
 #: introduction.xml:218
 #, no-c-format
 msgid "Barbara Phillipot"
-msgstr ""
+msgstr "Barbara Phillipot"
 
 #. Tag: member
 #: introduction.xml:219
 #, no-c-format
 msgid "Ben Jubb"
-msgstr ""
+msgstr "Ben Jubb"
 
 #. Tag: member
 #: introduction.xml:220
 #, no-c-format
 msgid "Bernhard Reiter"
-msgstr ""
+msgstr "Bernhard Reiter"
 
 #. Tag: member
 #: introduction.xml:221
 #, no-c-format
 msgid "Björn Esser"
-msgstr ""
+msgstr "Björn Esser"
 
 #. Tag: member
 #: introduction.xml:222
 #, no-c-format
 msgid "Brian Hamlin"
-msgstr ""
+msgstr "Brian Hamlin"
 
 #. Tag: member
 #: introduction.xml:223
 #, no-c-format
 msgid "Bruce Rindahl"
-msgstr ""
+msgstr "Bruce Rindahl"
 
 #. Tag: member
 #: introduction.xml:224
 #, no-c-format
 msgid "Bruno Wolff III"
-msgstr ""
+msgstr "Bruno Wolff III"
 
 #. Tag: member
 #: introduction.xml:225
 #, no-c-format
 msgid "Bryce L. Nordgren"
-msgstr ""
+msgstr "Bryce L. Nordgren"
 
 #. Tag: member
 #: introduction.xml:226
 #, no-c-format
 msgid "Carl Anderson"
-msgstr ""
+msgstr "Carl Anderson"
 
 #. Tag: member
 #: introduction.xml:227
 #, no-c-format
 msgid "Charlie Savage"
-msgstr ""
+msgstr "Charlie Savage"
 
 #. Tag: member
 #: introduction.xml:228
 #, no-c-format
 msgid "Christoph Berg"
-msgstr ""
+msgstr "Christoph Berg"
 
 #. Tag: member
 #: introduction.xml:229
 #, no-c-format
 msgid "Christoph Moench-Tegeder"
-msgstr ""
+msgstr "Christoph Moench-Tegeder"
 
 #. Tag: member
 #: introduction.xml:230
 #, no-c-format
 msgid "Dane Springmeyer"
-msgstr ""
+msgstr "Dane Springmeyer"
 
 #. Tag: member
 #: introduction.xml:231
 #, no-c-format
 msgid "Dave Fuhry"
-msgstr ""
+msgstr "Dave Fuhry"
 
 #. Tag: member
 #: introduction.xml:232
@@ -564,403 +613,403 @@ msgstr "David Zwarg"
 #: introduction.xml:235
 #, no-c-format
 msgid "Dmitry Vasilyev"
-msgstr ""
+msgstr "Dmitry Vasilyev"
 
 #. Tag: member
 #: introduction.xml:236
 #, no-c-format
 msgid "Eduin Carrillo"
-msgstr ""
+msgstr "Eduin Carrillo"
 
 #. Tag: member
 #: introduction.xml:237
 #, no-c-format
 msgid "Eugene Antimirov"
-msgstr ""
+msgstr "Eugene Antimirov"
 
 #. Tag: member
 #: introduction.xml:238
 #, no-c-format
 msgid "Even Rouault"
-msgstr ""
+msgstr "Even Rouault"
 
 #. Tag: member
 #: introduction.xml:239
 #, no-c-format
 msgid "Frank Warmerdam"
-msgstr ""
+msgstr "Frank Warmerdam"
 
 #. Tag: member
 #: introduction.xml:240
 #, no-c-format
 msgid "George Silva"
-msgstr ""
+msgstr "George Silva"
 
 #. Tag: member
 #: introduction.xml:241
 #, no-c-format
 msgid "Gerald Fenoy"
-msgstr ""
+msgstr "Gerald Fenoy"
 
 #. Tag: member
 #: introduction.xml:242
 #, no-c-format
 msgid "Gino Lucrezi"
-msgstr ""
+msgstr "Gino Lucrezi"
 
 #. Tag: member
 #: introduction.xml:243
 #, no-c-format
 msgid "Greg Troxel"
-msgstr ""
+msgstr "Greg Troxel"
 
 #. Tag: member
 #: introduction.xml:244
 #, no-c-format
 msgid "Guillaume Lelarge"
-msgstr ""
+msgstr "Guillaume Lelarge"
 
 #. Tag: member
 #: introduction.xml:245
 #, no-c-format
 msgid "Haribabu Kommi"
-msgstr ""
+msgstr "Haribabu Kommi"
 
 #. Tag: member
 #: introduction.xml:246
 #, no-c-format
 msgid "Havard Tveite"
-msgstr ""
+msgstr "Havard Tveite"
 
 #. Tag: member
 #: introduction.xml:247
 #, no-c-format
 msgid "IIDA Tetsushi"
-msgstr ""
+msgstr "IIDA Tetsushi"
 
 #. Tag: member
 #: introduction.xml:248
 #, no-c-format
 msgid "Ingvild Nystuen"
-msgstr ""
+msgstr "Ingvild Nystuen"
 
 #. Tag: member
 #: introduction.xml:249
 #, no-c-format
 msgid "Jackie Leng"
-msgstr ""
+msgstr "Jackie Leng"
 
 #. Tag: member
 #: introduction.xml:250
 #, no-c-format
 msgid "James Marca"
-msgstr ""
+msgstr "James Marca"
 
 #. Tag: member
 #: introduction.xml:251
 #, no-c-format
 msgid "Jason Smith"
-msgstr ""
+msgstr "Jason Smith"
 
 #. Tag: member
 #: introduction.xml:252
 #, no-c-format
 msgid "Jeff Adams"
-msgstr ""
+msgstr "Jeff Adams"
 
 #. Tag: member
 #: introduction.xml:253
 #, no-c-format
 msgid "Jonne Savolainen"
-msgstr ""
+msgstr "Jonne Savolainen"
 
 #. Tag: member
 #: introduction.xml:254
 #, no-c-format
 msgid "Jose Carlos Martinez Llari"
-msgstr ""
+msgstr "Jose Carlos Martinez Llari"
 
 #. Tag: member
 #: introduction.xml:255
 #, no-c-format
 msgid "Jörg Habenicht"
-msgstr ""
+msgstr "Jörg Habenicht"
 
 #. Tag: member
 #: introduction.xml:256
 #, no-c-format
 msgid "Julien Rouhaud"
-msgstr ""
+msgstr "Julien Rouhaud"
 
 #. Tag: member
 #: introduction.xml:257
 #, no-c-format
 msgid "Kashif Rasul"
-msgstr ""
+msgstr "Kashif Rasul"
 
 #. Tag: member
 #: introduction.xml:258
 #, no-c-format
 msgid "Klaus Foerster"
-msgstr ""
+msgstr "Klaus Foerster"
 
 #. Tag: member
 #: introduction.xml:259
 #, no-c-format
 msgid "Kris Jurka"
-msgstr ""
+msgstr "Kris Jurka"
 
 #. Tag: member
 #: introduction.xml:260
 #, no-c-format
 msgid "Laurenz Albe"
-msgstr ""
+msgstr "Laurenz Albe"
 
 #. Tag: member
 #: introduction.xml:261
 #, no-c-format
 msgid "Lars Roessiger"
-msgstr ""
+msgstr "Lars Roessiger"
 
 #. Tag: member
 #: introduction.xml:262
 #, no-c-format
 msgid "Leo Hsu"
-msgstr ""
+msgstr "Leo Hsu"
 
 #. Tag: member
 #: introduction.xml:263
 #, no-c-format
 msgid "Loic Dachary"
-msgstr ""
+msgstr "Loic Dachary"
 
 #. Tag: member
 #: introduction.xml:264
 #, no-c-format
 msgid "Luca S. Percich"
-msgstr ""
+msgstr "Luca S. Percich"
 
 #. Tag: member
 #: introduction.xml:265
 #, no-c-format
 msgid "Maria Arias de Reyna"
-msgstr ""
+msgstr "Maria Arias de Reyna"
 
 #. Tag: member
 #: introduction.xml:266
 #, no-c-format
 msgid "Marc Ducobu"
-msgstr ""
+msgstr "Marc Ducobu"
 
 #. Tag: member
 #: introduction.xml:267
 #, no-c-format
 msgid "Mark Sondheim"
-msgstr ""
+msgstr "Mark Sondheim"
 
 #. Tag: member
 #: introduction.xml:268
 #, no-c-format
 msgid "Markus Schaber"
-msgstr ""
+msgstr "Markus Schaber"
 
 #. Tag: member
 #: introduction.xml:269
 #, no-c-format
 msgid "Markus Wanner"
-msgstr ""
+msgstr "Markus Wanner"
 
 #. Tag: member
 #: introduction.xml:270
 #, no-c-format
 msgid "Matt Amos"
-msgstr ""
+msgstr "Matt Amos"
 
 #. Tag: member
 #: introduction.xml:271
 #, no-c-format
 msgid "Matthias Bay"
-msgstr ""
+msgstr "Matthias Bay"
 
 #. Tag: member
 #: introduction.xml:272
 #, no-c-format
 msgid "Maxime Guillaud"
-msgstr ""
+msgstr "Maxime Guillaud"
 
 #. Tag: member
 #: introduction.xml:273
 #, no-c-format
 msgid "Maxime van Noppen"
-msgstr ""
+msgstr "Maxime van Noppen"
 
 #. Tag: member
 #: introduction.xml:274
 #, no-c-format
 msgid "Michael Fuhr"
-msgstr ""
+msgstr "Michael Fuhr"
 
 #. Tag: member
 #: introduction.xml:275
 #, no-c-format
 msgid "Mike Toews"
-msgstr ""
+msgstr "Mike Toews"
 
 #. Tag: member
 #: introduction.xml:276
 #, no-c-format
 msgid "Nathan Wagner"
-msgstr ""
+msgstr "Nathan Wagner"
 
 #. Tag: member
 #: introduction.xml:277
 #, no-c-format
 msgid "Nathaniel Clay"
-msgstr ""
+msgstr "Nathaniel Clay"
 
 #. Tag: member
 #: introduction.xml:278
 #, no-c-format
 msgid "Nikita Shulga"
-msgstr ""
+msgstr "Nikita Shulga"
 
 #. Tag: member
 #: introduction.xml:279
 #, no-c-format
 msgid "Norman Vine"
-msgstr ""
+msgstr "Norman Vine"
 
 #. Tag: member
 #: introduction.xml:280
 #, no-c-format
 msgid "Patricia Tozer"
-msgstr ""
+msgstr "Patricia Tozer"
 
 #. Tag: member
 #: introduction.xml:281
 #, no-c-format
 msgid "Rafal Magda"
-msgstr ""
+msgstr "Rafal Magda"
 
 #. Tag: member
 #: introduction.xml:282
 #, no-c-format
 msgid "Ralph Mason"
-msgstr ""
+msgstr "Ralph Mason"
 
 #. Tag: member
 #: introduction.xml:283
 #, no-c-format
 msgid "Rémi Cura"
-msgstr ""
+msgstr "Rémi Cura"
 
 #. Tag: member
 #: introduction.xml:284
 #, no-c-format
 msgid "Richard Greenwood"
-msgstr ""
+msgstr "Richard Greenwood"
 
 #. Tag: member
 #: introduction.xml:285
 #, no-c-format
 msgid "Roger Crew"
-msgstr ""
+msgstr "Roger Crew"
 
 #. Tag: member
 #: introduction.xml:286
 #, no-c-format
 msgid "Ron Mayer"
-msgstr ""
+msgstr "Ron Mayer"
 
 #. Tag: member
 #: introduction.xml:287
 #, no-c-format
 msgid "Sebastiaan Couwenberg"
-msgstr ""
+msgstr "Sebastiaan Couwenberg"
 
 #. Tag: member
 #: introduction.xml:288
 #, no-c-format
 msgid "Sergey Fedoseev"
-msgstr ""
+msgstr "Sergey Fedoseev"
 
 #. Tag: member
 #: introduction.xml:289
 #, no-c-format
 msgid "Shinichi Sugiyama"
-msgstr ""
+msgstr "Shinichi Sugiyama"
 
 #. Tag: member
 #: introduction.xml:290
 #, no-c-format
 msgid "Shoaib Burq"
-msgstr ""
+msgstr "Shoaib Burq"
 
 #. Tag: member
 #: introduction.xml:291
 #, no-c-format
 msgid "Silvio Grosso"
-msgstr ""
+msgstr "Silvio Grosso"
 
 #. Tag: member
 #: introduction.xml:292
 #, no-c-format
 msgid "Steffen Macke"
-msgstr ""
+msgstr "Steffen Macke"
 
 #. Tag: member
 #: introduction.xml:293
 #, no-c-format
 msgid "Stepan Kuzmin"
-msgstr ""
+msgstr "Stepan Kuzmin"
 
 #. Tag: member
 #: introduction.xml:294
 #, no-c-format
 msgid "Stephen Frost"
-msgstr ""
+msgstr "Stephen Frost"
 
 #. Tag: member
 #: introduction.xml:295
 #, no-c-format
 msgid "Talha Rizwan"
-msgstr ""
+msgstr "Talha Rizwan"
 
 #. Tag: member
 #: introduction.xml:296
 #, no-c-format
 msgid "Tom Glancy"
-msgstr ""
+msgstr "Tom Glancy"
 
 #. Tag: member
 #: introduction.xml:297
 #, no-c-format
 msgid "Tom van Tilburg"
-msgstr ""
+msgstr "Tom van Tilburg"
 
 #. Tag: member
 #: introduction.xml:298
 #, no-c-format
 msgid "Vincent Mora"
-msgstr ""
+msgstr "Vincent Mora"
 
 #. Tag: member
 #: introduction.xml:299
 #, no-c-format
 msgid "Vincent Picavet"
-msgstr ""
+msgstr "Vincent Picavet"
 
 #. Tag: member
 #: introduction.xml:300
 #, no-c-format
 msgid "Volf Tomáš"
-msgstr ""
+msgstr "Volf Tomáš"
 
 #. Tag: term
 #: introduction.xml:307
 #, no-c-format
 msgid "Corporate Sponsors"
-msgstr ""
+msgstr "Organisations sponsors"
 
 #. Tag: para
 #: introduction.xml:310
@@ -976,241 +1025,241 @@ msgstr ""
 #: introduction.xml:313
 #, no-c-format
 msgid "Arrival 3D"
-msgstr ""
+msgstr "Arrival 3D"
 
 #. Tag: ulink
 #: introduction.xml:314
 #, no-c-format
 msgid "Associazione Italiana per l'Informazione Geografica Libera (GFOSS.it)"
-msgstr ""
+msgstr "Associazione Italiana per l'Informazione Geografica Libera (GFOSS.it)"
 
 #. Tag: ulink
 #: introduction.xml:315
 #, no-c-format
 msgid "AusVet"
-msgstr ""
+msgstr "AusVet"
 
 #. Tag: simpara
 #: introduction.xml:316
 #, no-c-format
 msgid "Avencia"
-msgstr ""
+msgstr "Avencia"
 
 #. Tag: ulink
 #: introduction.xml:317
 #, no-c-format
 msgid "Azavea"
-msgstr ""
+msgstr "Azavea"
 
 #. Tag: ulink
 #: introduction.xml:318
 #, no-c-format
 msgid "Boundless"
-msgstr ""
+msgstr "Boundless"
 
 #. Tag: ulink
 #: introduction.xml:319
 #, no-c-format
 msgid "Cadcorp"
-msgstr ""
+msgstr "Cadcorp"
 
 #. Tag: ulink
 #: introduction.xml:320
 #, no-c-format
 msgid "Camptocamp"
-msgstr ""
+msgstr "Camptocamp"
 
 #. Tag: ulink
 #: introduction.xml:321
 #, no-c-format
 msgid "Carto"
-msgstr ""
+msgstr "Carto"
 
 #. Tag: ulink
 #: introduction.xml:322
 #, no-c-format
 msgid "City of Boston (DND)"
-msgstr ""
+msgstr "City of Boston (DND)"
 
 #. Tag: ulink
 #: introduction.xml:323
 #, no-c-format
 msgid "City of Helsinki"
-msgstr ""
+msgstr "City of Helsinki"
 
 #. Tag: ulink
 #: introduction.xml:324
 #, no-c-format
 msgid "Clever Elephant Solutions"
-msgstr ""
+msgstr "Clever Elephant Solutions"
 
 #. Tag: ulink
 #: introduction.xml:325
 #, no-c-format
 msgid "Cooperativa Alveo"
-msgstr ""
+msgstr "Cooperativa Alveo"
 
 #. Tag: ulink
 #: introduction.xml:326
 #, no-c-format
 msgid "Deimos Space"
-msgstr ""
+msgstr "Deimos Space"
 
 #. Tag: ulink
 #: introduction.xml:327
 #, no-c-format
 msgid "Faunalia"
-msgstr ""
+msgstr "Faunalia"
 
 #. Tag: ulink
 #: introduction.xml:328
 #, no-c-format
 msgid "Geographic Data BC"
-msgstr ""
+msgstr "Geographic Data BC"
 
 #. Tag: ulink
 #: introduction.xml:329
 #, no-c-format
 msgid "Hunter Systems Group"
-msgstr ""
+msgstr "Hunter Systems Group"
 
 #. Tag: ulink
 #: introduction.xml:330
 #, no-c-format
 msgid "ISciences, LLC"
-msgstr ""
+msgstr "ISciences, LLC"
 
 #. Tag: ulink
 #: introduction.xml:331
 #, no-c-format
 msgid "Lidwala Consulting Engineers"
-msgstr ""
+msgstr "Lidwala Consulting Engineers"
 
 #. Tag: ulink
 #: introduction.xml:332
 #, no-c-format
 msgid "LISAsoft"
-msgstr ""
+msgstr "LISAsoft"
 
 #. Tag: simpara
 #: introduction.xml:333
 #, no-c-format
 msgid "Logical Tracking &amp; Tracing International AG"
-msgstr ""
+msgstr "Logical Tracking &amp; Tracing International AG"
 
 #. Tag: simpara
 #: introduction.xml:334
 #, no-c-format
 msgid "Maponics"
-msgstr ""
+msgstr "Maponics"
 
 #. Tag: ulink
 #: introduction.xml:335
 #, no-c-format
 msgid "Michigan Tech Research Institute"
-msgstr ""
+msgstr "Michigan Tech Research Institute"
 
 #. Tag: ulink
 #: introduction.xml:336
 #, no-c-format
 msgid "Natural Resources Canada"
-msgstr ""
+msgstr "Natural Resources Canada"
 
 #. Tag: simpara
 #: introduction.xml:337
 #, no-c-format
 msgid "Norwegian Forest and Landscape Institue"
-msgstr ""
+msgstr "Norwegian Forest and Landscape Institue"
 
 #. Tag: ulink
 #: introduction.xml:338
 #, no-c-format
 msgid "Norwegian Institute of Bioeconomy Research (NIBIO)"
-msgstr ""
+msgstr "Norwegian Institute of Bioeconomy Research (NIBIO)"
 
 #. Tag: ulink
 #: introduction.xml:339
 #, no-c-format
 msgid "OSGeo"
-msgstr ""
+msgstr "OSGeo"
 
 #. Tag: ulink
 #: introduction.xml:340
 #, no-c-format
 msgid "Oslandia"
-msgstr ""
+msgstr "Oslandia"
 
 #. Tag: ulink
 #: introduction.xml:341
 #, no-c-format
 msgid "Palantir Technologies"
-msgstr ""
+msgstr "Palantir Technologies"
 
 #. Tag: ulink
 #: introduction.xml:342
 #, no-c-format
 msgid "Paragon Corporation"
-msgstr ""
+msgstr "Paragon Corporation"
 
 #. Tag: ulink
 #: introduction.xml:343
 #, no-c-format
 msgid "R3 GIS"
-msgstr ""
+msgstr "R3 GIS"
 
 #. Tag: ulink
 #: introduction.xml:344
 #, no-c-format
 msgid "Refractions Research"
-msgstr ""
+msgstr "Refractions Research"
 
 #. Tag: ulink
 #: introduction.xml:345
 #, no-c-format
 msgid "Regione Toscana - SITA"
-msgstr ""
+msgstr "Regione Toscana - SITA"
 
 #. Tag: ulink
 #: introduction.xml:346
 #, no-c-format
 msgid "Safe Software"
-msgstr ""
+msgstr "Safe Software"
 
 #. Tag: simpara
 #: introduction.xml:347
 #, no-c-format
 msgid "Sirius Corporation plc"
-msgstr ""
+msgstr "Sirius Corporation plc"
 
 #. Tag: ulink
 #: introduction.xml:348
 #, no-c-format
 msgid "Stadt Uster"
-msgstr ""
+msgstr "Stadt Uster"
 
 #. Tag: ulink
 #: introduction.xml:349
 #, no-c-format
 msgid "UC Davis Center for Vectorborne Diseases"
-msgstr ""
+msgstr "UC Davis Center for Vectorborne Diseases"
 
 #. Tag: ulink
 #: introduction.xml:350
 #, no-c-format
 msgid "Université Laval"
-msgstr ""
+msgstr "Université Laval"
 
 #. Tag: ulink
 #: introduction.xml:351
 #, no-c-format
 msgid "U.S. Department of State (HIU)"
-msgstr ""
+msgstr "U.S. Department of State (HIU)"
 
 #. Tag: ulink
 #: introduction.xml:352
 #, no-c-format
 msgid "Zonar Systems"
-msgstr ""
+msgstr "Zonar Systems"
 
 #. Tag: term
 #: introduction.xml:359
@@ -1232,6 +1281,16 @@ msgid ""
 "osgeo.org/mailman/listinfo/postgis-users\">PostGIS newsgroup</ulink> your "
 "thoughts and together we can make it happen."
 msgstr ""
+"Les campagnes de financement participatif sont des campagnes que nous "
+"organisons pour financer des fonctionnalités très demandées qui peuvent "
+"servir à une large communauté. Chaque campagne est centrée sur une "
+"fonctionnalité, ou un lot de fonctionnalités. Chaque sponsor apporte une "
+"petite fraction du financement nécessaire, et avec assez de personnes et "
+"d'organisations contribuant, nous obtenons les fonds nécessaires pour payer "
+"le travail qui aidera la communauté. Si vous pensez qu'une fonctionnalité "
+"pourrait être co-financée par de nombreux acteurs, vous pouvez poster votre "
+"idée sur le <ulink url=\"https://lists.osgeo.org/mailman/listinfo/postgis-"
+"users\">newsgroup PostGIS</ulink> et ensemble nous pourrons la réaliser."
 
 #. Tag: para
 #: introduction.xml:363
@@ -1309,6 +1368,8 @@ msgid ""
 "The <ulink url=\"https://www.proj4.org\">PROJ</ulink> cartographic "
 "projection library"
 msgstr ""
+"<ulink url=\"https://www.proj4.org\">PROJ</ulink>, la bibliothèque gérant "
+"les projections cartographiques"
 
 #. Tag: para
 #: introduction.xml:384

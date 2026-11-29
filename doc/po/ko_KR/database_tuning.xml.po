@@ -73,7 +73,7 @@ msgstr ""
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "시작"
 
 #. Tag: para
 #: database_tuning.xml:21
@@ -85,7 +85,7 @@ msgstr ""
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
@@ -107,7 +107,7 @@ msgstr ""
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "shared_buffers"
 
 #. Tag: para
 #: database_tuning.xml:50
@@ -152,7 +152,7 @@ msgstr ""
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "런타임"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -173,19 +173,19 @@ msgstr ""
 #: database_tuning.xml:99
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
-msgstr ""
+msgstr "대용량 DB, 복잡 쿼리, 많은 RAM의 경우 상향 조정하십시오."
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
-msgstr ""
+msgstr "동시 사용자가 많거나 RAM이 적을 경우 하향 조정하십시오."
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "RAM이 많고 개발자가 적을 경우:"
 
 #. Tag: programlisting
 #: database_tuning.xml:111
@@ -212,7 +212,7 @@ msgstr ""
 #: database_tuning.xml:128
 #, no-c-format
 msgid "Generally too low - ties up I/O, locks objects while swapping memory"
-msgstr ""
+msgstr "기본값이 너무 낮습니다. 메모리 스왑 도중 I/O 병목 현상이 일어나거나 객체에 랙이 걸립니다."
 
 #. Tag: para
 #: database_tuning.xml:133

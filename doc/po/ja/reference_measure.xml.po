@@ -24,13 +24,13 @@ msgstr ""
 msgid ""
 "These functions compute measurements of distance, area and angles. There are "
 "also functions to compute geometry values determined by measurements."
-msgstr ""
+msgstr "この関数は、距離、面積、角度の測定値を計算します。測定値から決定されるジオメトリー値を計算する関数もあります。"
 
 #. Tag: title
 #: reference_measure.xml:10
 #, no-c-format
 msgid "Measurement Functions"
-msgstr ""
+msgstr "計測関数"
 
 #. Tag: refname
 #: reference_measure.xml:14
@@ -118,7 +118,7 @@ msgstr ""
 #: reference_measure.xml:43 reference_measure.xml:410
 #, no-c-format
 msgid "Changed: 3.0.0 - does not depend on SFCGAL anymore."
-msgstr ""
+msgstr "Changed: 3.0.0 - SFCGAL に依存しなくなりました。"
 
 #. Tag: para
 #: reference_measure.xml:44 reference_measure.xml:402
@@ -196,6 +196,17 @@ msgid ""
 "│ 928.625 │ 86.27208552 │\n"
 "└─────────┴─────────────┘"
 msgstr ""
+"select ST_Area(geom) sqft,\n"
+"    ST_Area(geom) * 0.3048 ^ 2 sqm\n"
+"from (\n"
+"         select 'SRID=2249;POLYGON((743238 2967416,743238 2967450,\n"
+"                                 743265 2967450,743265.625 2967416,743238 2967416))' :: geometry geom\n"
+"     ) subquery;\n"
+"┌─────────┬─────────────┐\n"
+"│  sqft   │     sqm     │\n"
+"├─────────┼─────────────┤\n"
+"│ 928.625 │ 86.27208552 │\n"
+"└─────────┴─────────────┘"
 
 #. Tag: para
 #: reference_measure.xml:57
@@ -229,6 +240,18 @@ msgid ""
 "│ 928.625 │ 86.272430607008 │\n"
 "└─────────┴─────────────────┘"
 msgstr ""
+"select ST_Area(geom) sqft,\n"
+"    ST_Area(ST_Transform(geom, 26986)) As sqm\n"
+"from (\n"
+"         select\n"
+"             'SRID=2249;POLYGON((743238 2967416,743238 2967450,\n"
+"             743265 2967450,743265.625 2967416,743238 2967416))' :: geometry geom\n"
+"     ) subquery;\n"
+"┌─────────┬─────────────────┐\n"
+"│  sqft   │       sqm       │\n"
+"├─────────┼─────────────────┤\n"
+"│ 928.625 │ 86.272430607008 │\n"
+"└─────────┴─────────────────┘"
 
 #. Tag: para
 #: reference_measure.xml:62
@@ -266,12 +289,26 @@ msgid ""
 "│ 928.684405784452 │ 927.049336105925 │ 86.2776044979692 │\n"
 "└──────────────────┴──────────────────┴──────────────────┘"
 msgstr ""
+"select ST_Area(geog) / 0.3048 ^ 2 sqft_spheroid,\n"
+"    ST_Area(geog, false) / 0.3048 ^ 2 sqft_sphere,\n"
+"    ST_Area(geog) sqm_spheroid\n"
+"from (\n"
+"         select ST_Transform(\n"
+"                    'SRID=2249;POLYGON((743238 2967416,743238 2967450,743265 2967450,743265.625 2967416,743238 2967416))'::geometry,\n"
+"                    4326\n"
+"             ) :: geography geog\n"
+"     ) as subquery;\n"
+"┌──────────────────┬──────────────────┬──────────────────┐\n"
+"│  sqft_spheroid   │   sqft_sphere    │   sqm_spheroid   │\n"
+"├──────────────────┼──────────────────┼──────────────────┤\n"
+"│ 928.684405784452 │ 927.049336105925 │ 86.2776044979692 │\n"
+"└──────────────────┴──────────────────┴──────────────────┘"
 
 #. Tag: para
 #: reference_measure.xml:67
 #, no-c-format
 msgid "If your data is in geography already:"
-msgstr ""
+msgstr "ジオグラフィのデータが既にある場合:"
 
 #. Tag: programlisting
 #: reference_measure.xml:68
@@ -281,6 +318,9 @@ msgid ""
 "    ST_Area(the_geog) sqm\n"
 "from somegeogtable;"
 msgstr ""
+"select ST_Area(geog) / 0.3048 ^ 2 sqft,\n"
+"    ST_Area(the_geog) sqm\n"
+"from somegeogtable;"
 
 #. Tag: title
 #: reference_measure.xml:71 reference_measure.xml:147 reference_measure.xml:208
@@ -365,6 +405,9 @@ msgid ""
 "\"https://en.wikipedia.org/wiki/Geodesics_on_an_ellipsoid\">inverse geodesic "
 "problem</ulink>."
 msgstr ""
+"ジオグラフィでは、方位角計算問題は<ulink "
+"url=\"https://en.wikipedia.org/wiki/Geodesics_on_an_ellipsoid\">inverse "
+"geodesic problem</ulink>として知られます。"
 
 #. Tag: para
 #: reference_measure.xml:104
@@ -527,6 +570,8 @@ msgid ""
 "the points P1-P2-P3. If a 4th point provided computes the angle points P1-P2 "
 "and P3-P4"
 msgstr ""
+"<emphasis role=\"bold\">形式 1:</emphasis> P1-P2-P3 "
+"がなす角度を計算します。4番目のポイントが充てられた場合には P1-P2 と P3-P4 がなす角度を計算します"
 
 #. Tag: para
 #: reference_measure.xml:182
@@ -536,6 +581,8 @@ msgid ""
 "vectors S1-E1 and S2-E2, defined by the start and end points of the input "
 "lines"
 msgstr ""
+"<emphasis role=\"bold\">形式 2:</emphasis> 入力ラインで定義される始端と終端ベクトル S1-E1 と S2-E2 "
+"の間の角度を計算します"
 
 #. Tag: para
 #: reference_measure.xml:186
@@ -577,12 +624,17 @@ msgid ""
 "---------\n"
 "     270"
 msgstr ""
+"SELECT degrees( ST_Angle('POINT(0 0)', 'POINT(10 10)', 'POINT(20 0)') );\n"
+"\n"
+" degrees\n"
+"---------\n"
+"     270"
 
 #. Tag: para
 #: reference_measure.xml:199
 #, no-c-format
 msgid "Angle between vectors defined by four points"
-msgstr ""
+msgstr "4点で定義されたベクター間の角度"
 
 #. Tag: programlisting
 #: reference_measure.xml:200
@@ -595,12 +647,17 @@ msgid ""
 "-------------------\n"
 " 269.9999999999999"
 msgstr ""
+"SELECT degrees( ST_Angle('POINT (10 10)', 'POINT (0 0)', 'POINT(90 90)', 'POINT (100 80)') );\n"
+"\n"
+"      degrees\n"
+"-------------------\n"
+" 269.9999999999999"
 
 #. Tag: para
 #: reference_measure.xml:202
 #, no-c-format
 msgid "Angle between vectors defined by the start and end points of lines"
-msgstr ""
+msgstr "ラインの始端と終端で定義されるベクター間の角度"
 
 #. Tag: programlisting
 #: reference_measure.xml:203
@@ -1057,7 +1114,7 @@ msgstr "基本的なジオメトリの例"
 msgid ""
 "Geometry example - units in planar degrees 4326 is WGS 84 long lat, units "
 "are degrees."
-msgstr ""
+msgstr "ジオメトリーの例 - 平面の単位で 4326は WGS84経度緯度なので、単位は度。"
 
 #. Tag: programlisting
 #: reference_measure.xml:417
@@ -1090,6 +1147,8 @@ msgid ""
 "popular web maps). Although the value is off, nearby ones can be compared "
 "correctly, which makes it a good choice for algorithms like KNN or KMeans."
 msgstr ""
+"ジオメトリーの例 - メートル単位 (SIRD: 3857, 一般的な Web "
+"マップのピクセルに比例)。値は正しくありませんが、近傍の比較は正しくでき、KNN や KMeans などのアルゴリズムに適しています。"
 
 #. Tag: programlisting
 #: reference_measure.xml:422
@@ -1122,7 +1181,7 @@ msgstr ""
 msgid ""
 "Geometry example - units in meters (SRID: 3857 as above, but corrected by "
 "cos(lat) to account for distortion)"
-msgstr ""
+msgstr "ジオメトリーの例 - メートル単位 (SRID:3857, 上と同じですが、歪みを考慮して cos(lat) で修正しています)"
 
 #. Tag: programlisting
 #: reference_measure.xml:425
@@ -1155,7 +1214,7 @@ msgstr ""
 msgid ""
 "Geometry example - units in meters (SRID: 26986 Massachusetts state plane "
 "meters) (most accurate for Massachusetts)"
-msgstr ""
+msgstr "ジオメトリーの例 - メートル単位 (SRID: 26986, マサチューセッツ州平面メートル) (マサチューセッツで最も精度が高い)"
 
 #. Tag: programlisting
 #: reference_measure.xml:428
@@ -1188,7 +1247,7 @@ msgstr ""
 msgid ""
 "Geometry example - units in meters (SRID: 2163 US National Atlas Equal area) "
 "(least accurate)"
-msgstr ""
+msgstr "ジオメトリーの例 - メートル単位 (SRID: 2163, 米国ナショナルアトラス正積図法) (最も精度が低い)"
 
 #. Tag: programlisting
 #: reference_measure.xml:431
@@ -1228,7 +1287,7 @@ msgstr "ジオグラフィの例"
 msgid ""
 "Same as geometry example but note units in meters - use sphere for slightly "
 "faster and less accurate computation."
-msgstr ""
+msgstr "ジオメトリーの例と同じですが、メートル単位である点に注意して下さい - 球面の使用で、わずかな速度向上と低精度の計算を行います。"
 
 #. Tag: programlisting
 #: reference_measure.xml:436
@@ -1332,7 +1391,7 @@ msgstr ""
 #: reference_measure.xml:480
 #, no-c-format
 msgid "Changed: 3.0.0 - SFCGAL version removed"
-msgstr ""
+msgstr "Changed: 3.0.0 - SFCGAL 版は削除されました"
 
 #. Tag: programlisting
 #: reference_measure.xml:486
@@ -1706,7 +1765,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Units are in the units of the spatial reference system of the geometries."
-msgstr ""
+msgstr "単位はジオメトリーの空間参照系の単位です。"
 
 #. Tag: para
 #: reference_measure.xml:631 reference_measure.xml:706
@@ -3000,6 +3059,7 @@ msgid ""
 "vertices of the geometry can be moved without creating an invalid geometry. "
 "Larger values of minimum clearance indicate greater robustness."
 msgstr ""
+"クリアランスの最小値は、座標精度を変更するためのジオメトリーのロバスト性を定量的に計測したものです。ジオメトリーの頂点が不正なジオメトリーとなることなしに移動できる最大距離です。"
 
 #. Tag: para
 #: reference_measure.xml:1215
@@ -3047,6 +3107,8 @@ msgid ""
 "\"ST_ReducePrecision\"/> can reduce coordinate precision while ensuring that "
 "polygonal geometry remains valid."
 msgstr ""
+"精度の損失による有効性の問題を回避するには、 <xref linkend=\"ST_ReducePrecision\"/> "
+"を使うと、ポリゴンジオメトリーの妥当性を確実に維持しつつ座標値の精度を減らせられます。"
 
 #. Tag: para
 #: reference_measure.xml:1242
@@ -3146,7 +3208,7 @@ msgstr "ST_Perimeter"
 #, no-c-format
 msgid ""
 "Returns the length of the boundary of a polygonal geometry or geography."
-msgstr ""
+msgstr "ポリゴンジオメトリーまたはジオグラフィの境界の長さを返します。"
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:1316
@@ -3393,7 +3455,7 @@ msgstr "ST_Perimeter2D"
 msgid ""
 "Returns the 2D perimeter of a polygonal geometry. Alias for "
 "<varname>ST_Perimeter</varname>."
-msgstr ""
+msgstr "ポリゴンジオメトリーの 2次元周長を返します。<varname>ST_Perimeter</varname> の別名です。"
 
 #. Tag: funcprototype
 #: reference_measure.xml:1373

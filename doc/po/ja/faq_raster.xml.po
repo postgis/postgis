@@ -113,6 +113,9 @@ msgid ""
 "will need to compile with GDAL otherwise postgis_raster extension will not "
 "be built."
 msgstr ""
+"PostGISラスタはPostGISのコードベースの一部であり、一般的にPostGISバイナリ配布では有効です。PostGIS "
+"3.0からは、PostGISラスタは別のエクステンションとなっていて、データベースで有効にするには`CREATE EXTENSION "
+"postgis_raster;`を実行する必要があります。PostGISをコンパイルする場合にはGDALを合わせてコンパイルする必要があり、そうでないならpostgis_rasterエクステンションはビルドされません。"
 
 #. Tag: para
 #: faq_raster.xml:41
@@ -122,6 +125,9 @@ msgid ""
 "binaries</ulink> for popular distributions of PostGIS that include raster "
 "support."
 msgstr ""
+"ラスタ機能を持つPostGISの一般的なディストリビューションについては<ulink "
+"url=\"http://postgis.net/install/\">Download PostGIS "
+"binaries</ulink>を参照して下さい。"
 
 #. Tag: para
 #: faq_raster.xml:47
@@ -199,6 +205,9 @@ msgid ""
 "GDAL. You can get a list of these using the <xref linkend=\"RT_ST_GDALDrivers"
 "\"/> SQL function."
 msgstr ""
+"PostGISラスタには<xref "
+"linkend=\"RT_ST_AsGDALRaster\"/>関数があり、GDALによってSQLを使ってあらゆるラスタ書式に出力することができます。書式リストはSQL関数<xref"
+" linkend=\"RT_ST_GDALDrivers\"/>を使うことで見ることができます。"
 
 #. Tag: para
 #: faq_raster.xml:75

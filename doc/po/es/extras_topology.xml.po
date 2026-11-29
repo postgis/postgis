@@ -136,6 +136,7 @@ msgstr "getfaceedges_returntype"
 msgid ""
 "A composite type that consists of a sequence number and an edge number."
 msgstr ""
+"Un tipo compuesto que necesita un número de secuencia y un número de eje."
 
 #. Tag: title
 #: extras_topology.xml:34 extras_topology.xml:58 extras_topology.xml:107
@@ -172,6 +173,9 @@ msgid ""
 " is the return type for <varname>ST_GetFaceEdges</varname> and "
 "<varname>GetNodeEdges</varname> functions."
 msgstr ""
+"Un tipo compuesto que consiste de un número de secuencia y de un número de "
+"eje. Es el tipo devuelto por las funciones "
+"<varname>ST_GetFaceEdges</varname> y <varname>GetNodeEdges</varname> ."
 
 #. Tag: para
 #: extras_topology.xml:43

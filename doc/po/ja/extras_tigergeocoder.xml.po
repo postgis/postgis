@@ -1364,6 +1364,9 @@ msgid ""
 "as well as bg, and tabblock using the <xref linkend="
 "\"Loader_Generate_Census_Script\"/> script."
 msgstr ""
+"この関数はセンサスの<varname>tract</varname>を使用しますが、これはデフォルトではロードされません。すでに州テーブルをロード済みなら、<xref"
+" "
+"linkend=\"Loader_Generate_Census_Script\"/>スクリプトを使って、tractを、bgおよびtabblockと共にロードできます。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:366
@@ -1371,7 +1374,7 @@ msgstr ""
 msgid ""
 "If you have not loaded your state data yet and want these additional tables "
 "loaded, do the following"
-msgstr ""
+msgstr "州データをロードしていなくて、これらの追加テーブルをロードしたい場合には、次のようにします。"
 
 #. Tag: programlisting
 #: extras_tigergeocoder.xml:367
@@ -1380,6 +1383,8 @@ msgid ""
 "UPDATE tiger.loader_lookuptables SET load = true WHERE load = false AND "
 "lookup_name IN('tract', 'bg', 'tabblock');"
 msgstr ""
+"UPDATE tiger.loader_lookuptables SET load = true WHERE load = false AND "
+"lookup_name IN('tract', 'bg', 'tabblock');"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:368
@@ -1849,6 +1854,9 @@ msgid ""
 "&gt; Query Editor - &gt; Max. characters per column</emphasis> to larger "
 "than 50000 characters."
 msgstr ""
+"pgAdmin 3を使用している場合には、pgAdmin "
+"3はデフォルトでは長い文字列を切り捨てることに注意して下さい。修正するには、<emphasis>ファイル -&gt; オプション -&gt; "
+"クエリツール -&gt; クエリエディタ -&gt; カラムあたり最大文字数</emphasis>を50000文字以上に変更します。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:537
@@ -1857,6 +1865,7 @@ msgid ""
 "Using psql where gistest is your database and <filename>/gisdata/data_load."
 "sh</filename> is the file to create with the shell commands to run."
 msgstr ""
+"gistestが使用中のデータベースで、また<filename>/gisdata/data_load.sh</filename>が実行するシェルコマンドを使って生成するファイルとすると、psqlを使って次のようにします。"
 
 #. Tag: programlisting
 #: extras_tigergeocoder.xml:538
@@ -1866,6 +1875,8 @@ msgid ""
 " -c \"SELECT Loader_Generate_Script(ARRAY['MA'], 'gistest')\" > /gisdata/"
 "data_load.sh;]]>"
 msgstr ""
+"<![CDATA[psql -U postgres -h localhost -d gistest -A -t \\\n"
+" -c \"SELECT Loader_Generate_Script(ARRAY['MA'], 'gistest')\" > /gisdata/data_load.sh;]]>"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:539
@@ -2065,6 +2076,8 @@ msgid ""
 "when enabled, zcta5 data is loaded as a single table called zcta5_all as "
 "part of the nation script load."
 msgstr ""
+"Enhanced: 2.4.1 5桁郵便番号集計地域 "
+"(zcta5)のロードが修正されて、zcta5データは、有効な時には、国データのロードの中でzcta5_allという単一テーブルとしてロードされるようになりました。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:589
@@ -2072,7 +2085,7 @@ msgstr ""
 msgid ""
 "If you want zip code 5 tabulation area (zcta5) to be included in your nation "
 "script load, do the following:"
-msgstr ""
+msgstr "5桁郵便番号集計地域を国データのロードに取り込みたい場合には、次のようにします。"
 
 #. Tag: programlisting
 #: extras_tigergeocoder.xml:589
@@ -2081,6 +2094,8 @@ msgid ""
 "UPDATE tiger.loader_lookuptables SET load = true WHERE table_name = "
 "'zcta510';"
 msgstr ""
+"UPDATE tiger.loader_lookuptables SET load = true WHERE table_name = "
+"'zcta510';"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:590
@@ -2327,6 +2342,7 @@ msgid ""
 "Enhanced: 2.4.0 norm_addy object includes additional fields zip4 and "
 "address_alphanumeric."
 msgstr ""
+"Enhanced: 2.4.0 norm_addyオブジェクトには追加フィールドのzip4とaddress_alphanumericとが含まれます。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:685 extras_tigergeocoder.xml:777
@@ -2431,6 +2447,9 @@ msgid ""
 "alpha characters like 17R. Parsing of this is better using <xref linkend="
 "\"Pagc_Normalize_Address\"/> function. Availability: PostGIS 2.4.0."
 msgstr ""
+"<varname>address_alphanumeric</varname> 17Rのような文字を含む完全なストリート番号。これの解析は<xref "
+"linkend=\"Pagc_Normalize_Address\"/>関数を使うと良くなります。 Availability: PostGIS "
+"2.4.0。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:727
@@ -2949,6 +2968,9 @@ msgid ""
 "loaded. Refer to <xref linkend=\"Loader_Generate_Nation_Script\"/> for "
 "details on loading zcta5 data."
 msgstr ""
+"Enhanced: 2.4.1 "
+"ZCTA5データセットを追加でロードする場合には、reverse_geocode関数は、特定の州データがロードされていなくても、州とZIPを解決することができます。ZTCA5データのロードに関する詳細については<xref"
+" linkend=\"Loader_Generate_Nation_Script\"/>を参照して下さい。"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:931

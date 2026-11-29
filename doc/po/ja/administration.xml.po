@@ -19,19 +19,19 @@ msgstr ""
 #: administration.xml:3
 #, no-c-format
 msgid "PostGIS Administration"
-msgstr ""
+msgstr "PostGIS 管理"
 
 #. Tag: chapter
 #: administration.xml:3
 #, no-c-format
 msgid "&database_tuning;"
-msgstr ""
+msgstr "&database_tuning;"
 
 #. Tag: title
 #: administration.xml:9
 #, no-c-format
 msgid "Configuring raster support"
-msgstr ""
+msgstr "ラスター機能の設定"
 
 #. Tag: para
 #: administration.xml:11
@@ -39,7 +39,7 @@ msgstr ""
 msgid ""
 "If you enabled raster support you may want to read below how to properly "
 "configure it."
-msgstr ""
+msgstr "ラスター機能を有効にしたら、下に示す確実な設定方法を読んだ方がいいです。"
 
 #. Tag: para
 #: administration.xml:16
@@ -52,24 +52,28 @@ msgid ""
 "For PostGIS 2.2, you can use the more cross-platform approach of setting the "
 "corresponding <xref linkend=\"PostGIS_GUC\"/>."
 msgstr ""
+"PostGIS "
+"2.1.3以降では、データベース外ラスタと全てのラスタドライバは、デフォルトでは無効になっています。これらを有効にするには、サーバ上で、環境変数 "
+"<varname>POSTGIS_GDAL_ENABLED_DRIVERS</varname>と<varname>POSTGIS_ENABLE_OUTDB_RASTERS</varname>を設定します。PostGIS"
+" 2.2では、<xref linkend=\"PostGIS_GUC\"/>に従って設定する、クロスプラットフォームな手法があります。"
 
 #. Tag: para
 #: administration.xml:19
 #, no-c-format
 msgid "If you want to enable offline raster:"
-msgstr ""
+msgstr "データベース外ラスター有効にするには次のようにします:"
 
 #. Tag: programlisting
 #: administration.xml:20
 #, no-c-format
 msgid "POSTGIS_ENABLE_OUTDB_RASTERS=1"
-msgstr ""
+msgstr "POSTGIS_ENABLE_OUTDB_RASTERS=1"
 
 #. Tag: para
 #: administration.xml:21
 #, no-c-format
 msgid "Any other setting or no setting at all will disable out of db rasters."
-msgstr ""
+msgstr "他の値を入れたり、値を入れない場合には、データベース外ラスター無効になります。"
 
 #. Tag: para
 #: administration.xml:22
@@ -77,13 +81,13 @@ msgstr ""
 msgid ""
 "In order to enable all GDAL drivers available in your GDAL install, set this "
 "environment variable as follows"
-msgstr ""
+msgstr "インストールした GDAL で利用可能なドライバーの全てを有効にするには、次の環境変数を設定します:"
 
 #. Tag: programlisting
 #: administration.xml:23
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
 
 #. Tag: para
 #: administration.xml:24
@@ -91,19 +95,19 @@ msgstr ""
 msgid ""
 "If you want to only enable specific drivers, set your environment variable "
 "as follows:"
-msgstr ""
+msgstr "一部のドライバーのみ有効にしたい場合には、環境変数を次のように設定します:"
 
 #. Tag: programlisting
 #: administration.xml:25
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
 
 #. Tag: para
 #: administration.xml:27
 #, no-c-format
 msgid "If you are on windows, do not quote the driver list"
-msgstr ""
+msgstr "Windows 環境の場合には、ドライバーリストに引用符をつけないで下さい"
 
 #. Tag: para
 #: administration.xml:29
@@ -115,6 +119,9 @@ msgid ""
 "<replaceable>main</replaceable>/environment</filename> where 10 refers to "
 "version of PostgreSQL and main refers to the cluster."
 msgstr ""
+"環境変数の設定はOSによって異なります。UbuntuまたはDebian上でapt-"
+"postgresqlを経由したPostgreSQLのインストールについては、<filename>/etc/postgresql/<replaceable>10</replaceable>/<replaceable>main</replaceable>/environment</filename>を編集するのが好ましい方法です。"
+" ここで、10はPostgreSQLのバージョンを指し、mainはクラスタを指します。"
 
 #. Tag: para
 #: administration.xml:32
@@ -127,6 +134,10 @@ msgid ""
 "clicking <emphasis>Advanced System Settings -&gt;Advanced->Environment "
 "Variables</emphasis> and adding new system variables."
 msgstr ""
+"Windowsでサービスとして実行している場合には、システム変数で設定します。Windows "
+"7では、コンピュータを右クリックしてプロパティをクリックするか、エクスプローラの検索バーにコントロール パネル\\すべての<varname>コントロール"
+" パネル項目\\システム</varname>を指定します。 <emphasis>システムの詳細設定 -&gt; 詳細設定 -&gt; 環境変数 "
+"</emphasis>を順にクリックして、新しいシステム環境変数を追加します。"
 
 #. Tag: para
 #: administration.xml:34
@@ -134,19 +145,19 @@ msgstr ""
 msgid ""
 "After you set the environment variables, you'll need to restart your "
 "PostgreSQL service for the changes to take effect."
-msgstr ""
+msgstr "環境変数を設定した後は、設定を反映させるために、PostgreSQL サービスの再起動が必要です。"
 
 #. Tag: title
 #: administration.xml:39
 #, no-c-format
 msgid "Creating spatial databases"
-msgstr ""
+msgstr "空間データベースの作成"
 
 #. Tag: title
 #: administration.xml:42
 #, no-c-format
 msgid "Spatially enable database using EXTENSION"
-msgstr ""
+msgstr "エクステンションを使って空間データベースを有効にする"
 
 #. Tag: para
 #: administration.xml:44
@@ -156,6 +167,8 @@ msgid ""
 "extensions/postgis modules, you can turn a database into a spatial one using "
 "the EXTENSION mechanism."
 msgstr ""
+"PostgreSQL "
+"9.1以上を使っていて、エクステンションのPostGISモジュールをコンパイル、インストールしている場合には、エクステンションというメカニズムを使用して、データベースを空間データベースに変えることができます。"
 
 #. Tag: para
 #: administration.xml:49
@@ -165,13 +178,15 @@ msgid ""
 "the functions and comments. Raster and topology are packaged as a separate "
 "extension."
 msgstr ""
+"中核となる PostGIS エクステンションには、ジオメトリー、ジオグラフィ、spatial_ref_sys "
+"および全ての関数とコメントが含まれています。ラスターとトポロジーは別のエクステンションになっています。"
 
 #. Tag: para
 #: administration.xml:55
 #, no-c-format
 msgid ""
 "Run the following SQL snippet in the database you want to enable spatially:"
-msgstr ""
+msgstr "空間データベースにしたいデータベース上で次の SQL を実行します:"
 
 #. Tag: programlisting
 #: administration.xml:57
@@ -182,12 +197,16 @@ msgid ""
 "      CREATE EXTENSION postgis_raster; -- OPTIONAL\n"
 "      CREATE EXTENSION postgis_topology; -- OPTIONAL"
 msgstr ""
+"CREATE EXTENSION IF NOT EXISTS plpgsql;\n"
+"      CREATE EXTENSION postgis;\n"
+"      CREATE EXTENSION postgis_raster; -- OPTIONAL\n"
+"      CREATE EXTENSION postgis_topology; -- OPTIONAL"
 
 #. Tag: title
 #: administration.xml:63
 #, no-c-format
 msgid "Spatially enable database without using EXTENSION (discouraged)"
-msgstr ""
+msgstr "エクステンションを使わずに空間データベースを有効にする (お勧めしません)"
 
 #. Tag: para
 #: administration.xml:65
@@ -197,6 +216,8 @@ msgid ""
 "installed in the PostgreSQL extension directory (for example during testing, "
 "development or in a restricted environment)."
 msgstr ""
+"これは、通常は PostgreSQL のエクステンションのディレクトリー内に PostGIS をインストールできないか、したくない場合 "
+"(たとえばテスト中や開発中、または制限のある環境内)にのみ必要となります。"
 
 #. Tag: para
 #: administration.xml:70
@@ -206,6 +227,8 @@ msgid ""
 "by loading the various sql files located in <filename>[prefix]/share/"
 "contrib</filename> as specified during the build phase."
 msgstr ""
+"ビルドの際に指定した <filename>[prefix]/share/contrib</filename> 内にある様々な SQL "
+"ファイルをロードして PostGIS オブジェクトと関数の定義をデータベースに追加します。"
 
 #. Tag: para
 #: administration.xml:77
@@ -216,6 +239,10 @@ msgid ""
 "objects are in the <filename>rtpostgis.sql</filename> script. Topology "
 "objects are in the <filename>topology.sql</filename> script."
 msgstr ""
+"中核の PostGIS オブジェクト (ジオメトリー型とジオグラフィ型、これらに対応する関数) は "
+"<filename>postgis.sql</filename> スクリプトにあります。ラスターオブジェクトは "
+"<filename>rtpostgis.sql</filename> スクリプトにあります。トポロジーオーブジェクトは "
+"<filename>topology.sql</filename> スクリプトにあります。"
 
 #. Tag: para
 #: administration.xml:85
@@ -226,6 +253,9 @@ msgid ""
 "populate the <varname>spatial_ref_sys</varname> table. This will permit you "
 "to perform ST_Transform() operations on geometries."
 msgstr ""
+"EPSG 座標系定義 ID の完全なテーブルを得るには、<filename>spatial_ref_sys.sql</filename> "
+"定義ファイルをロードして <varname>spatial_ref_sys</varname> テーブルを生成して下さい。これによりジオメトリー関数 "
+"ST_Transform() が実行できるようになります。"
 
 #. Tag: para
 #: administration.xml:92
@@ -236,12 +266,15 @@ msgid ""
 "by simply typing <command>\\dd [function_name]</command> from a "
 "<command>psql</command> terminal window."
 msgstr ""
+"PostGIS 関数にコメントを追加したい場合には、<filename>postgis_comments.sql</filename> "
+"スクリプト内にコメントがあります。コメントは <command>\\dd [関数名]</command> を "
+"<command>psql</command> のターミナルウィンドウから打ち込むだけで見ることができます。"
 
 #. Tag: para
 #: administration.xml:99
 #, no-c-format
 msgid "Run the following Shell commands in your terminal:"
-msgstr ""
+msgstr "ターミナルで次のシェルコマンドを実行します:"
 
 #. Tag: programlisting
 #: administration.xml:101
@@ -263,12 +296,27 @@ msgid ""
 "    psql -d ${DB} -f ${SCRIPTSDIR}/topology.sql\n"
 "    psql -d ${DB} -f ${SCRIPTSDIR}/topology_comments.sql # OPTIONAL"
 msgstr ""
+"DB=[データベース名]\n"
+"    SCRIPTSDIR=`pg_config --sharedir`/contrib/postgis-3.1/\n"
+"\n"
+"    # 中核\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/postgis.sql\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/spatial_ref_sys.sql\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/postgis_comments.sql # 任意\n"
+"\n"
+"    # ラスタ機能 (任意)\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/rtpostgis.sql\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/raster_comments.sql # 任意\n"
+"\n"
+"    # トポロジ機能 (任意)\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/topology.sql\n"
+"    psql -d ${DB} -f ${SCRIPTSDIR}/topology_comments.sql # 任意"
 
 #. Tag: title
 #: administration.xml:107
 #, no-c-format
 msgid "Create a spatially-enabled database from a template"
-msgstr ""
+msgstr "空間データベースをテンプレートから生成する"
 
 #. Tag: para
 #: administration.xml:109
@@ -283,36 +331,38 @@ msgid ""
 "the database user must have been granted the privilege to create new "
 "databases."
 msgstr ""
+"PostGISのディストリビューション (特にPostGIS &gt;= "
+"1.1.5のWin32インストーラ)の中には、<varname>template_postgis</varname>というテンプレートにPostGIS関数をロードしていることがあります。PostgreSQLに<varname>template_postgis</varname>データベースが存在するなら、ユーザやアプリケーションは、空間データベースの生成をコマンドひとつで済ませられます。この2種類のやり方のどちらを使うににしても、データベースユーザは、新しいデータベースを作成する権限を与えられている必要があります。"
 
 #. Tag: para
 #: administration.xml:120
 #, no-c-format
 msgid "From the shell:"
-msgstr ""
+msgstr "シェルからの実行は次の通りです。"
 
 #. Tag: programlisting
 #: administration.xml:124
 #, no-c-format
 msgid "# createdb -T template_postgis my_spatial_db"
-msgstr ""
+msgstr "# createdb -T template_postgis my_spatial_db"
 
 #. Tag: para
 #: administration.xml:126
 #, no-c-format
 msgid "From SQL:"
-msgstr ""
+msgstr "SQLからの実行は次の通りです。"
 
 #. Tag: programlisting
 #: administration.xml:130
 #, no-c-format
 msgid "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
-msgstr ""
+msgstr "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
 
 #. Tag: title
 #: administration.xml:136
 #, no-c-format
 msgid "Upgrading spatial databases"
-msgstr ""
+msgstr "空間データベースのアップグレード"
 
 #. Tag: para
 #: administration.xml:138
@@ -321,6 +371,7 @@ msgid ""
 "Upgrading existing spatial databases can be tricky as it requires "
 "replacement or introduction of new PostGIS object definitions."
 msgstr ""
+"既存の空間データベースのアップグレードは、新しい PostGIS オブジェクト定義の置き換えや導入を必要とするとき、慎重を要することがあります。"
 
 #. Tag: para
 #: administration.xml:143
@@ -328,7 +379,7 @@ msgstr ""
 msgid ""
 "Unfortunately not all definitions can be easily replaced in a live database, "
 "so sometimes your best bet is a dump/reload process."
-msgstr ""
+msgstr "不幸なことに、定義の全てが実行中のデータベース内で簡単に置き換えられるわけではないので、ダンプ/リロードが最善策となることがあります。"
 
 #. Tag: para
 #: administration.xml:148
@@ -337,6 +388,8 @@ msgid ""
 "PostGIS provides a SOFT UPGRADE procedure for minor or bugfix releases, and "
 "a HARD UPGRADE procedure for major releases."
 msgstr ""
+"PostGIS "
+"には、マイナーバージョンアップやバグフィクスリリースの場合に使うソフトアップグレードと、メジャーアップグレードで使うハードアップグレードが用意されています。"
 
 #. Tag: para
 #: administration.xml:153
@@ -346,12 +399,14 @@ msgid ""
 "data. If you use the -Fc flag to pg_dump you will always be able to restore "
 "the dump with a HARD UPGRADE."
 msgstr ""
+"PostGIS をアップグレードしようとする前にデータのバックアップを取ることは、常に価値のあるものです。pg_dump で -Fc "
+"フラグを使うと、ハードアップグレードでダンプを常にリストアすることができます。"
 
 #. Tag: title
 #: administration.xml:160
 #, no-c-format
 msgid "Soft upgrade"
-msgstr ""
+msgstr "ソフトアップグレード"
 
 #. Tag: para
 #: administration.xml:162
@@ -362,12 +417,14 @@ msgid ""
 "way, then you should upgrade using the sql script way. Please refer to the "
 "appropriate."
 msgstr ""
+"エクステンションを使ってインストールした場合は、エクステンションモデルでアップグレードしなければなりません。 "
+"古いSQLスクリプトを使ってインストールした場合は、SQLスクリプトでアップグレードすべきです。適切な方を参照して下さい。"
 
 #. Tag: title
 #: administration.xml:166
 #, no-c-format
 msgid "Soft Upgrade Pre 9.1+ or without extensions"
-msgstr ""
+msgstr "9.1より前またはエクステンションを使わないソフトアップグレード"
 
 #. Tag: para
 #: administration.xml:168
@@ -377,12 +434,13 @@ msgid ""
 "extensions. If you have extensions and try to upgrade with this approach "
 "you'll get messages like:"
 msgstr ""
+"PostGISをエクステンションを使わずにインストールした人向けです。エクステンションを使っていてこの方法を使うと、次のようなメッセージが現れます:"
 
 #. Tag: programlisting
 #: administration.xml:172
 #, no-c-format
 msgid "can't drop ... because postgis extension depends on it"
-msgstr ""
+msgstr "can't drop ... because postgis extension depends on it"
 
 #. Tag: para
 #: administration.xml:174
@@ -392,6 +450,8 @@ msgid ""
 "prior to r7409, you cannot use this procedure but would rather need to do a "
 "<link linkend=\"hard_upgrade\">HARD UPGRADE</link>."
 msgstr ""
+"ご注意: PostGIS 1.*またはr7429以前のPostGIS 2.*へ移行する場合には、この手続きを使うことができず、<link "
+"linkend=\"hard_upgrade\">ハードアップグレード</link>を実行する必要があります。"
 
 #. Tag: para
 #: administration.xml:180
@@ -401,6 +461,8 @@ msgid ""
 "<filename>*_upgrade.sql</filename> files in the installation folders. You "
 "can list them all with:"
 msgstr ""
+"コンパイルとインストール (make "
+"install)の実行後に、インストール先フォルダ内にある<filename>*_upgrade.sql</filename>のファイル一式を見つけておくべきです。次のコマンドで一覧を得られます:"
 
 #. Tag: programlisting
 #: administration.xml:187
@@ -409,6 +471,8 @@ msgid ""
 "ls `pg_config --sharedir`/contrib/postgis-&last_release_version;/*_upgrade."
 "sql"
 msgstr ""
+"ls `pg_config "
+"--sharedir`/contrib/postgis-&last_release_version;/*_upgrade.sql"
 
 #. Tag: para
 #: administration.xml:189
@@ -416,13 +480,13 @@ msgstr ""
 msgid ""
 "Load them all in turn, starting from <filename>postgis_upgrade.sql</"
 "filename>."
-msgstr ""
+msgstr "<filename>postgis_upgrade.sql</filename>から順番に全てをロードします。"
 
 #. Tag: programlisting
 #: administration.xml:193
 #, no-c-format
 msgid "psql -f postgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f postgis_upgrade.sql -d [データベース名]"
 
 #. Tag: para
 #: administration.xml:195
@@ -433,24 +497,27 @@ msgid ""
 "<filename>topology_upgrade.sql</filename> and <filename>sfcgal_upgrade.sql</"
 "filename> respectively. If you need them:"
 msgstr ""
+"同じ手続きをラスタ、トポロジ、SFCGALエクステンションに適用します。それぞれのファイル名は<filename>rtpostgis_upgrade.sql</filename>,"
+" <filename>topology_upgrade.sql</filename>, "
+"<filename>sfcgal_upgrade.sql</filename>になります。これらのエクステンションが必要な場合には次のように実行します:"
 
 #. Tag: programlisting
 #: administration.xml:204
 #, no-c-format
 msgid "psql -f rtpostgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f rtpostgis_upgrade.sql -d [データベース名]"
 
 #. Tag: programlisting
 #: administration.xml:205
 #, no-c-format
 msgid "psql -f topology_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f topology_upgrade.sql -d [データベース名]"
 
 #. Tag: programlisting
 #: administration.xml:206
 #, no-c-format
 msgid "psql -f sfcgal_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f sfcgal_upgrade.sql -d [データベース名]"
 
 #. Tag: para
 #: administration.xml:209
@@ -460,6 +527,8 @@ msgid ""
 "upgrading your version you are using a version too early for a soft upgrade "
 "and need to do a <link linkend=\"hard_upgrade\">HARD UPGRADE</link>."
 msgstr ""
+"アップグレードに使う特定の<filename>postgis_upgrade.sql</filename>が発見できない場合には、ソフトアップグレードを実行するにはあまりに前のバージョンを使っています。<link"
+" linkend=\"hard_upgrade\">ハードアップグレード</link>が必要です。"
 
 #. Tag: para
 #: administration.xml:218
@@ -469,12 +538,14 @@ msgid ""
 "about the need to run this kind of upgrade using a \"procs need upgrade\" "
 "message."
 msgstr ""
+"<xref linkend=\"PostGIS_Full_Version\"/>関数の\"procs need "
+"upgrade\"というメッセージで、この種のアップグレードを実行する必要性についての情報が得られます。"
 
 #. Tag: title
 #: administration.xml:225
 #, no-c-format
 msgid "Soft Upgrade 9.1+ using extensions"
-msgstr ""
+msgstr "9.1以上でエクステンションを使ったソフトアップグレード"
 
 #. Tag: para
 #: administration.xml:226
@@ -484,6 +555,7 @@ msgid ""
 "upgrade using extensions as well. Doing a minor upgrade with extensions, is "
 "fairly painless."
 msgstr ""
+"エクステンションを使ってPostGISをインストールした場合には、エクステンションを使ってアップグレードする必要があります。エクステンションを使ったマイナーアップグレードはかなり楽です。"
 
 #. Tag: programlisting
 #: administration.xml:227
@@ -492,18 +564,20 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 
 #. Tag: para
 #: administration.xml:228
 #, no-c-format
 msgid "If you get an error notice something like:"
-msgstr ""
+msgstr "次のようなエラー通知が表示されることがあります:"
 
 #. Tag: programlisting
 #: administration.xml:229
 #, no-c-format
 msgid "No migration path defined for ... to &last_release_version;"
-msgstr ""
+msgstr "No migration path defined for ... to &last_release_version;"
 
 #. Tag: para
 #: administration.xml:230
@@ -513,12 +587,14 @@ msgid ""
 "<xref linkend=\"create_new_db_extensions\"/> and then restore your backup on "
 "top of this new database."
 msgstr ""
+"この場合には、データベースをバックアップして、 <xref linkend=\"create_new_db_extensions\"/> "
+"に記述されているように新しいデータベースを生成し、バックアップを新しいデータベースにリストアしなければなりません。"
 
 #. Tag: para
 #: administration.xml:231
 #, no-c-format
 msgid "If you get a notice message like:"
-msgstr ""
+msgstr "次のようなメッセージを得ることがあります:"
 
 #. Tag: programlisting
 #: administration.xml:232
@@ -527,6 +603,8 @@ msgid ""
 "Version \"&last_release_version;\" of extension \"postgis\" is already "
 "installed"
 msgstr ""
+"Version \"&last_release_version;\" of extension \"postgis\" is already "
+"installed"
 
 #. Tag: para
 #: administration.xml:233
@@ -538,6 +616,10 @@ msgid ""
 "in that case you can append \"next\" to the version string, and next time "
 "you'll need to drop the \"next\" suffix again:"
 msgstr ""
+"この場合には、全てアップデートされていて、安全に無視できます。開発版からその次のバージョン (新しいバージョン番号を得ていないもの) "
+"にアップグレードしようと <emphasis "
+"role=\"bold\">しない限り</emphasis>、\"next\"をバージョン文字列に追加できますが、次回に \"next\" "
+"を削除する必要があります:"
 
 #. Tag: programlisting
 #: administration.xml:239
@@ -546,6 +628,8 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 
 #. Tag: para
 #: administration.xml:240
@@ -556,6 +640,9 @@ msgid ""
 "the backup just has <code>CREATE EXTENSION postgis</code> and thus picks up "
 "the newest latest version during restore."
 msgstr ""
+"PostGI S をバージョン指定なしにインストールした場合には、 しばしばリストア前の PostGIS "
+"エクステンションの再インストールをとばすことができます。 バックアップには <code>CREATE EXTENSION postgis</code> "
+"があって、リストアの間に最新版になります。"
 
 #. Tag: para
 #: administration.xml:244
@@ -567,18 +654,21 @@ msgid ""
 "    CREATE EXTENSION postgis_raster FROM unpackaged;\n"
 "    </programlisting> And then, if you don't need it, drop it with:"
 msgstr ""
+"PostGISエクステンションを3.0.0より前からアップグレードする場合には、PostGISラスタ機能はパッケージ化されずに終わります。ラスタ機能の再パッケージは次のコマンドでできます。 <programlisting>\n"
+"    CREATE EXTENSION postgis_raster FROM unpackaged;\n"
+"    </programlisting> その後、不要なら削除します。次のようにします。"
 
 #. Tag: programlisting
 #: administration.xml:250
 #, no-c-format
 msgid "DROP EXTENSION postgis_raster;"
-msgstr ""
+msgstr "DROP EXTENSION postgis_raster;"
 
 #. Tag: title
 #: administration.xml:259
 #, no-c-format
 msgid "Hard upgrade"
-msgstr ""
+msgstr "ハードアップグレード"
 
 #. Tag: para
 #: administration.xml:261
@@ -590,6 +680,10 @@ msgid ""
 "Notes</link> appendix reports for each version whether you need a dump/"
 "reload (HARD UPGRADE) to upgrade."
 msgstr ""
+"ハードアップグレードとは、PostGIS で利用可能なデータベースの完全なダンプ/リロードを意味します。PostGIS "
+"オブジェクトの内部格納状態が変更される場合や、ソフトアップグレードができない場合に、ハードアップグレードが必要です。付録の <link "
+"linkend=\"release_notes\">リリースノート</link> に、バージョンごとのダンプ/リロード "
+"(ハードアップグレード)の要否を記載しています。"
 
 #. Tag: para
 #: administration.xml:270
@@ -601,6 +695,9 @@ msgid ""
 "database with PostGIS installed without getting duplicate symbol errors or "
 "bringing forward deprecated objects."
 msgstr ""
+"ダンプ/リロード作業はpostgis_restore.plスクリプトが補助します。このスクリプトは、PostGIS "
+"(古いものを含む)に属する定義を全て飛ばすように注意します。また、重複シンボルエラーや非推奨オブジェクトを持越すことなく、スキーマとデータをPostGISをインストールしたデータベースにリストアできます"
+" 。"
 
 #. Tag: para
 #: administration.xml:279
@@ -610,12 +707,15 @@ msgid ""
 "\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
 "upgrade</ulink>."
 msgstr ""
+"Windows用に関する追加情報は <ulink "
+"url=\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
+"upgrade</ulink>にあります。"
 
 #. Tag: para
 #: administration.xml:282
 #, no-c-format
 msgid "The Procedure is as follows:"
-msgstr ""
+msgstr "手続きは次の通りです:"
 
 #. Tag: para
 #: administration.xml:290
@@ -626,6 +726,9 @@ msgid ""
 "output. The user can be the owner of the db, need not be postgres super "
 "account."
 msgstr ""
+"アップグレードしたデータベース (<varname>olddb</varname> と呼ぶことにしましょう) の「カスタム書式」のダンプを、バイナリ "
+"BLOB データを含めたダンプを指定して (-b)、verbose モード (-v) "
+"で生成します。ユーザーはデータベースのオーナーになることができ、PostgreSQL のスーパーユーザーである必要はありません。"
 
 #. Tag: programlisting
 #: administration.xml:298
@@ -634,6 +737,8 @@ msgid ""
 "pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f \"/somepath/olddb."
 "backup\" olddb"
 msgstr ""
+"pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f "
+"\"/somepath/olddb.backup\" olddb"
 
 #. Tag: para
 #: administration.xml:304
@@ -644,6 +749,10 @@ msgid ""
 "\"create_new_db\"/> and <xref linkend=\"create_new_db_extensions\"/> for "
 "instructions on how to do this."
 msgstr ""
+"新しいデータベースに PostGIS を、PostGIS が無い状態からインストールします。このデータベースを "
+"<varname>newdb</varname> と呼ぶことにします。この作業に関する説明については <xref "
+"linkend=\"create_new_db\"/> と <xref linkend=\"create_new_db_extensions\"/> "
+"とを参照して下さい。"
 
 #. Tag: para
 #: administration.xml:311
@@ -655,6 +764,9 @@ msgid ""
 "If for any reason you really want your own overrides of standard entries "
 "just don't load the spatial_ref_sys.sql file when creating the new db."
 msgstr ""
+"ダンプにある spatial_ref_sys のエントリはリストアされますが、既にある spatial_ref_sys "
+"のエントリを上書きしません。リストア対象のデータベースに公式データセットの訂正が確実に伝わるようにするためです。なんらかの理由で標準のエントリを上書きしたい場合には、newdb"
+" を生成する際に spaltial_ref_sys.sql ファイルをロードしないだけです。"
 
 #. Tag: para
 #: administration.xml:321
@@ -668,6 +780,10 @@ msgid ""
 "functions can be later removed by loading <filename>uninstall_legacy.sql</"
 "filename>."
 msgstr ""
+"データベースが本当に古くて、ビューや関数の中に、非推奨になってから長い関数があるような場合には、それらの関数やビューを使えるようにする "
+"<filename>legacy.sql</filename> "
+"をロードする必要があるでしょう。ただし「本当に」必要な場合に限ります。可能なら、ビューや関数をダンプせずにアップグレードすることを検討して下さい。非推奨関数は、<filename>uninstall_legacy.sql</filename>"
+" で後から削除することができます。"
 
 #. Tag: para
 #: administration.xml:337
@@ -677,6 +793,7 @@ msgid ""
 "postgis_restore.pl. Unexpected errors, if any, will be printed to the "
 "standard error stream by psql. Keep a log of those."
 msgstr ""
+"バックアップを新しい<varname>newdb</varname>データベースにリストアするには、postgis_restore.plを使います。psqlが予期せぬエラーを標準エラー出力に出すことがあります。これらのログを保存しておいて下さい。"
 
 #. Tag: programlisting
 #: administration.xml:345
@@ -685,12 +802,14 @@ msgid ""
 "perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost "
 "-p 5432 -U postgres newdb 2> errors.txt"
 msgstr ""
+"perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost"
+" -p 5432 -U postgres newdb 2> errors.txt"
 
 #. Tag: para
 #: administration.xml:351
 #, no-c-format
 msgid "Errors may arise in the following cases:"
-msgstr ""
+msgstr "エラーは次の場合に起こりえます:"
 
 #. Tag: para
 #: administration.xml:357
@@ -704,6 +823,12 @@ msgid ""
 "to fix your code to stop using deprecated functions and drop them loading "
 "<filename>uninstall_legacy.sql</filename>."
 msgstr ""
+"ビューまたは関数の中に非推奨の PostGIS オブジェクトを使っているものがある場合。これの訂正には、リストア前に "
+"<filename>legacy.sql</filename> "
+"スクリプトのロードを試してみることができます。非推奨オブジェクトをまだ持っているバージョンの PostGIS "
+"に戻して、コードを作り替えた後に再移行を試みることもできます。<filename>legacy.sql</filename> "
+"を利用する場合は、コードを非推奨関数を使わないように訂正し、また <filename>uninstall_legacy.sql</filename> "
+"をロードして非推奨オブジェクトを削除するのを忘れないでください。"
 
 #. Tag: para
 #: administration.xml:369
@@ -718,6 +843,8 @@ msgid ""
 "invariant to hold and possibly also its primary key ( when multiple invalid "
 "SRIDS get converted to the same reserved SRID value )."
 msgstr ""
+"ダンプファイル内のspatial_ref_sysにあるカスタムレコードが不正なSRIDになっていることがあります。妥当なSRID値は0より大きく999000より小さくなります。999000から999999の間は内部利用のための予約領域ですが、999999より大きい値は一切使用できません。全ての不正なSRIDを持つ独自レコードは、予約領域に移動しても保持されます。しかし、spatial_ref_sysテーブルから、値が保持されるように設定されているチェック制約が外れます。場合によっては"
+" (複数の不正なSRIDが同じ予約領域のSRID値に変換されるとき)、主キーも外れます。"
 
 #. Tag: para
 #: administration.xml:383
@@ -746,6 +873,24 @@ msgid ""
 "IGN_spatial_ref_for_PostGIS/master/Put_IGN_SRS_into_Postgis.sql\"> this "
 "script </ulink> After these operations, import your data :"
 msgstr ""
+"これを修正するために、独自のSRSを妥当な値 (910000..910999の範囲)のSRIDに複写し、全てのテーブルを新しいSRIDに変更 "
+"(<xref "
+"linkend=\"UpdateGeometrySRID\"/>参照)し、spatial_ref_sysから不正なエントリを削除します。そして、次のようにチェック制約を再構築します。"
+" <programlisting>ALTER TABLE spatial_ref_sys ADD CONSTRAINT "
+"spatial_ref_sys_srid_check check (srid &gt; 0 AND srid &lt; 999000 "
+");</programlisting> <programlisting>ALTER TABLE spatial_ref_sys ADD PRIMARY "
+"KEY(srid));</programlisting>フランス <ulink "
+"url=\"https://en.wikipedia.org/wiki/Institut_g%C3%A9ographique_national\"> "
+"IGN "
+"</ulink>地図を含む古いデータベースをアップグレードする場合には、おそらくSRIDが範囲外になり、データベースのインポート時に次のような問題に遭遇します。<programlisting>"
+" WARNING: SRID 310642222 converted to 999175 (in reserved "
+"zone)</programlisting>この場合には、次のステップを試すことができます。最初にpostgis_restore.plから出たIGNをSQLから完全に破棄します。そのために次のコマンドを実行します。"
+" <programlisting>perl utils/postgis_restore.pl \"/somepath/olddb.backup\" > "
+"olddb.sql</programlisting>さらに、次のコマンドを実行します。<programlisting>grep -v IGNF "
+"olddb.sql > olddb-without-"
+"IGN.sql</programlisting>その後、新しいデータベースを生成し、必要なPostGISエクステンションを有効化して、 <ulink "
+"url=\"https://raw.githubusercontent.com/Remi-C/IGN_spatial_ref_for_PostGIS/master/Put_IGN_SRS_into_Postgis.sql\">このスクリプト"
+" </ulink>で確実にフランスIGNの系を挿入します。これらの処理の後、次のようにデータのインポートを行います。"
 
 #. Tag: programlisting
 #: administration.xml:420
@@ -754,3 +899,5 @@ msgid ""
 "psql -h localhost -p 5432 -U postgres -d newdb -f olddb-without-IGN.sql  2> "
 "errors.txt"
 msgstr ""
+"psql -h localhost -p 5432 -U postgres -d newdb -f olddb-without-IGN.sql  2> "
+"errors.txt"

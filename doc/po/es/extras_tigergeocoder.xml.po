@@ -1915,7 +1915,7 @@ msgstr ""
 #: extras_tigergeocoder.xml:769
 #, no-c-format
 msgid "&address_standardizer_required;"
-msgstr ""
+msgstr "&address_standardizer_required;"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:770
@@ -2063,6 +2063,10 @@ msgid ""
 "---------------------------------------\n"
 " 202 E Fremont St, Las Vegas, NV 89101"
 msgstr ""
+"SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, Nevada 89101')) As pretty_address;\n"
+"            pretty_address\n"
+"---------------------------------------\n"
+" 202 E Fremont St, Las Vegas, NV 89101"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:865

@@ -266,6 +266,7 @@ msgstr ""
 msgid ""
 "CREATE INDEX [indexname] ON [tablename] USING GIST ( [geometrycolumn] );"
 msgstr ""
+"CREATE INDEX [indexname] ON [tablename] USING GIST ( [geometrycolumn] );"
 
 #. Tag: para
 #: using_postgis_app.xml:135
@@ -509,7 +510,7 @@ msgstr ""
 #: using_postgis_app.xml:300
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: para
 #: using_postgis_app.xml:302

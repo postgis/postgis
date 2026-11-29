@@ -73,7 +73,7 @@ msgstr ""
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Início"
 
 #. Tag: para
 #: database_tuning.xml:21
@@ -85,7 +85,7 @@ msgstr ""
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
@@ -107,7 +107,7 @@ msgstr ""
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "shared_buffers"
 
 #. Tag: para
 #: database_tuning.xml:50
@@ -152,7 +152,7 @@ msgstr ""
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "Runtime"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -174,18 +174,20 @@ msgstr ""
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
 msgstr ""
+"Ajuste para cima para grandes bancos de dados, queries complexas e muito RAM"
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
 msgstr ""
+"AJuste para baixo para muitos usuários concorrentes ou pouca RAM disponível"
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "Se vocÊ tem muita memória RAM e poucos desenvolvedores:"
 
 #. Tag: programlisting
 #: database_tuning.xml:111
@@ -213,6 +215,7 @@ msgstr ""
 #, no-c-format
 msgid "Generally too low - ties up I/O, locks objects while swapping memory"
 msgstr ""
+"Geralmente é muito pouco - amarra I/O, trava objetos enquanto swappa memória"
 
 #. Tag: para
 #: database_tuning.xml:133

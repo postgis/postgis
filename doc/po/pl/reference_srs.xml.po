@@ -33,7 +33,7 @@ msgstr ""
 #: reference_srs.xml:14
 #, no-c-format
 msgid "ST_SetSRID"
-msgstr ""
+msgstr "ST_SetSRID"
 
 #. Tag: refpurpose
 #: reference_srs.xml:16
@@ -54,7 +54,7 @@ msgstr ""
 #: reference_srs.xml:34 reference_srs.xml:81 reference_srs.xml:145
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_srs.xml:36
@@ -78,19 +78,19 @@ msgstr ""
 #: reference_srs.xml:45
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_srs.xml:46 reference_srs.xml:89 reference_srs.xml:179
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_srs.xml:50 reference_srs.xml:94 reference_srs.xml:185
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: para
 #: reference_srs.xml:51
@@ -129,7 +129,7 @@ msgstr ""
 #: reference_srs.xml:58 reference_srs.xml:99 reference_srs.xml:219
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_srs.xml:60
@@ -208,7 +208,7 @@ msgstr ""
 #: reference_srs.xml:107
 #, no-c-format
 msgid "ST_Transform"
-msgstr ""
+msgstr "ST_Transform"
 
 #. Tag: refpurpose
 #: reference_srs.xml:109
@@ -296,6 +296,7 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr ""
+"Ulepszenie: 2.0.0 wprowadzono wsparcie dla powierzchni wielościanowych"
 
 #. Tag: para
 #: reference_srs.xml:177
@@ -313,7 +314,7 @@ msgstr ""
 #: reference_srs.xml:180
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_srs.xml:186

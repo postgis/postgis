@@ -23,6 +23,9 @@ msgid ""
 "\"https://en.wikipedia.org/wiki/Affine_transformation\">affine "
 "transformations</ulink>."
 msgstr ""
+"Esta función modifica la posición y la forma de las geometrías usando <ulink"
+" url=\"https://en.wikipedia.org/wiki/Affine_transformation\">transformación "
+"afín</ulink>."
 
 #. Tag: title
 #: reference_transformation.xml:10
@@ -78,7 +81,7 @@ msgstr ""
 #: reference_transformation.xml:419 reference_transformation.xml:471
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_transformation.xml:54
@@ -129,6 +132,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Mejorado: 2.0.0 se introdujo soporte para superficies poliédricas, "
+"Triangulos y TIN."
 
 #. Tag: para
 #: reference_transformation.xml:69
@@ -145,6 +150,8 @@ msgid ""
 "Prior to 1.3.4, this function crashes if used with geometries that contain "
 "CURVES. This is fixed in 1.3.4+"
 msgstr ""
+"Anterior a 1.3.4, esta función daba errores si se utilizaba con geometrias "
+"que contenían CURVES. Esto se corrigió en 1.3.4+"
 
 #. Tag: para
 #: reference_transformation.xml:72 reference_transformation.xml:138
@@ -152,7 +159,7 @@ msgstr ""
 #: reference_transformation.xml:287 reference_transformation.xml:371
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_transformation.xml:73 reference_transformation.xml:139
@@ -160,7 +167,7 @@ msgstr ""
 #: reference_transformation.xml:288 reference_transformation.xml:374
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_transformation.xml:74 reference_transformation.xml:136
@@ -169,7 +176,7 @@ msgstr ""
 #: reference_transformation.xml:427 reference_transformation.xml:484
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_transformation.xml:75 reference_transformation.xml:137
@@ -177,7 +184,7 @@ msgstr ""
 #: reference_transformation.xml:428 reference_transformation.xml:485
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_transformation.xml:80 reference_transformation.xml:145
@@ -186,7 +193,7 @@ msgstr ""
 #: reference_transformation.xml:432 reference_transformation.xml:490
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: programlisting
 #: reference_transformation.xml:82
@@ -222,7 +229,7 @@ msgstr ""
 #: reference_transformation.xml:445 reference_transformation.xml:497
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: para
 #: reference_transformation.xml:89
@@ -611,7 +618,7 @@ msgstr ""
 #: reference_transformation.xml:375
 #, no-c-format
 msgid "&M_support;"
-msgstr ""
+msgstr "&M_support;"
 
 #. Tag: programlisting
 #: reference_transformation.xml:382
@@ -693,7 +700,7 @@ msgstr ""
 #: reference_transformation.xml:426
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilidad: 1.2.2"
 
 #. Tag: para
 #: reference_transformation.xml:433

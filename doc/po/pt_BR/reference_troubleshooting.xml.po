@@ -34,13 +34,13 @@ msgstr ""
 #: reference_troubleshooting.xml:14
 #, no-c-format
 msgid "PostGIS_AddBBox"
-msgstr ""
+msgstr "PostGIS_AddBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:16
 #, no-c-format
 msgid "Add bounding box to the geometry."
-msgstr ""
+msgstr "Adicionar o retângulo envolvente a geometria."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:21
@@ -49,13 +49,15 @@ msgid ""
 "<funcdef>geometry <function>PostGIS_AddBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>PostGIS_AddBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: title
 #: reference_troubleshooting.xml:29 reference_troubleshooting.xml:75
 #: reference_troubleshooting.xml:124
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrição"
 
 #. Tag: para
 #: reference_troubleshooting.xml:31
@@ -64,6 +66,8 @@ msgid ""
 "Add bounding box to the geometry. This would make bounding box based queries "
 "faster, but will increase the size of the geometry."
 msgstr ""
+"Adiciona um retângulo envolvente a geometria. Isto faz pesquisas baseadas em"
+" retângulos envolventes mais rápidas, mas aumentará o tamanho da geometria."
 
 #. Tag: para
 #: reference_troubleshooting.xml:36
@@ -74,20 +78,25 @@ msgid ""
 "you have an old install that is lacking bounding boxes. Then you need to "
 "drop the old and readd."
 msgstr ""
+"Retângulos envolventes são geometrias adicionadas automaticamente, portanto,"
+" em geral, isto não é necessário, a menos que o retângulo envolvente foi "
+"corrompido de alguma forma ou você possui uma instalação antiga que não "
+"possui suporte a retângulos envolventes. Então é necessário dropar os "
+"retângulos antigos e readicioná-los."
 
 #. Tag: para
 #: reference_troubleshooting.xml:40 reference_troubleshooting.xml:88
 #: reference_troubleshooting.xml:129
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_troubleshooting.xml:45 reference_troubleshooting.xml:93
 #: reference_troubleshooting.xml:134
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemplos"
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:47
@@ -103,25 +112,25 @@ msgstr ""
 #: reference_troubleshooting.xml:141
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Veja também"
 
 #. Tag: para
 #: reference_troubleshooting.xml:54
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>"
 
 #. Tag: refname
 #: reference_troubleshooting.xml:60
 #, no-c-format
 msgid "PostGIS_DropBBox"
-msgstr ""
+msgstr "PostGIS_DropBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:62
 #, no-c-format
 msgid "Drop the bounding box cache from the geometry."
-msgstr ""
+msgstr "Exclui o cache de retângulos envolventes da geometria."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:67
@@ -130,6 +139,8 @@ msgid ""
 "<funcdef>geometry <function>PostGIS_DropBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>PostGIS_DropBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
 #: reference_troubleshooting.xml:77
@@ -141,6 +152,11 @@ msgid ""
 "when your ST_Intersects and other relation queries leave out geometries that "
 "rightfully should return true."
 msgstr ""
+"Exclui o cache de retângulos envolventes de uma geometria. Isto reduz o "
+"tamanho da geometria, mas torna as pesquisas baseadas em retângulos "
+"envolventes mais lentas. Um sinal claro de um cache corrompido é quando suas"
+" pesquisas de ST_Intersects e outras relações espaciais deixam de fora "
+"geometrias que deveriam retornar verdadeiro."
 
 #. Tag: para
 #: reference_troubleshooting.xml:82
@@ -155,6 +171,16 @@ msgid ""
 "version without a dump reload will not correct already corrupted boxes. So "
 "one can manually correct using below and readd the bbox or do a dump reload."
 msgstr ""
+"Retângulos envolventes são automaticamente adicionandos as geometrias e "
+"melhoram a velocidade de pesquisas, então em geral, isto não é necessário, a"
+" menos que seu cache de retângulos envolventes tenha sido corrompido ou você"
+" possua uma instalação que não suportava esta funcionalidade. Este tipo de "
+"corrupção foi observado nas versões 8.3-8.3.6, onde os retângulos "
+"envolventes cacheados não eram sempre recalculados durante a alteração de "
+"uma geometria e o upgrade para uma nova versão, sem o uso de um processo de "
+"dump/reload não irá corrigir os retângulos corrompidos. Você pode corrigir "
+"isto manualmente, utilizando a função abaixo ou realizar um backup com "
+"processo de dump/reload."
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:95
@@ -178,19 +204,21 @@ msgstr ""
 #: reference_troubleshooting.xml:102
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
 
 #. Tag: refname
 #: reference_troubleshooting.xml:109
 #, no-c-format
 msgid "PostGIS_HasBBox"
-msgstr ""
+msgstr "PostGIS_HasBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:111
 #, no-c-format
 msgid "Returns TRUE if the bbox of this geometry is cached, FALSE otherwise."
 msgstr ""
+"Retorna verdadeiro se o retângulo desta geometria está cacheado. FALSO caso "
+"contrário."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:116
@@ -199,6 +227,8 @@ msgid ""
 "<funcdef>boolean <function>PostGIS_HasBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>PostGIS_HasBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
 #: reference_troubleshooting.xml:126
@@ -208,6 +238,9 @@ msgid ""
 "<xref linkend=\"PostGIS_AddBBox\"/> and <xref linkend=\"PostGIS_DropBBox\"/> "
 "to control caching."
 msgstr ""
+"Retorna verdadeiro se o retângulo envolvendo desta geometria está cacheado, "
+"falso caso contrário. Use <xref linkend=\"PostGIS_AddBBox\"/> e <xref "
+"linkend=\"PostGIS_DropBBox\"/> para controlar o cache."
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:136
@@ -221,4 +254,4 @@ msgstr ""
 #: reference_troubleshooting.xml:143
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_DropBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_DropBBox\"/>"

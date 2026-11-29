@@ -29,13 +29,13 @@ msgstr ""
 #: reference_validation.xml:15
 #, no-c-format
 msgid "Geometry Validation"
-msgstr ""
+msgstr "Geometrievalidierung"
 
 #. Tag: refname
 #: reference_validation.xml:19
 #, no-c-format
 msgid "ST_IsValid"
-msgstr ""
+msgstr "ST_IsValid"
 
 #. Tag: refpurpose
 #: reference_validation.xml:21
@@ -54,13 +54,19 @@ msgid ""
 "parameter></paramdef> <paramdef><type>integer </type> <parameter>flags</"
 "parameter></paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>boolean <function>ST_IsValid</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g</parameter></paramdef> "
+"</funcprototype> <funcprototype> <funcdef>boolean "
+"<function>ST_IsValid</function></funcdef> <paramdef><type>geometry </type> "
+"<parameter>g</parameter></paramdef> <paramdef><type>integer </type> "
+"<parameter>flags</parameter></paramdef> </funcprototype>"
 
 #. Tag: title
 #: reference_validation.xml:42 reference_validation.xml:115
 #: reference_validation.xml:186 reference_validation.xml:235
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Beschreibung"
 
 #. Tag: para
 #: reference_validation.xml:44
@@ -96,13 +102,15 @@ msgid ""
 "SQL-MM defines the result of ST_IsValid(NULL) to be 0, while PostGIS returns "
 "NULL."
 msgstr ""
+"SQL-MM definiert das Ergebnis von ST_IsVali(NULL) als 0, während PostGIS "
+"NULL zurückgibt."
 
 #. Tag: para
 #: reference_validation.xml:61 reference_validation.xml:142
 #: reference_validation.xml:195 reference_validation.xml:285
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Wird vom GEOS Modul ausgeführt"
 
 #. Tag: para
 #: reference_validation.xml:63
@@ -114,13 +122,13 @@ msgstr ""
 #: reference_validation.xml:66
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_validation.xml:67
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.9"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.9"
 
 #. Tag: para
 #: reference_validation.xml:70
@@ -129,6 +137,8 @@ msgid ""
 "Neither OGC-SFS nor SQL-MM specifications include a flag argument for "
 "ST_IsValid. The flag is a PostGIS extension."
 msgstr ""
+"Weder die OGC-SFS Spezifikation, noch die SQL-MM Norm beinhalten ein "
+"Argument für ST_IsValid. Die Flag ist eine PostGIS-Erweiterung."
 
 #. Tag: title
 #: reference_validation.xml:80 reference_validation.xml:147
@@ -136,7 +146,7 @@ msgstr ""
 #: reference_validation.xml:360
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: programlisting
 #: reference_validation.xml:82
@@ -151,13 +161,20 @@ msgid ""
 "-----------+----------\n"
 " t         | f"
 msgstr ""
+"SELECT ST_IsValid(ST_GeomFromText('LINESTRING(0 0, 1 1)')) As good_line,\n"
+"        ST_IsValid(ST_GeomFromText('POLYGON((0 0, 1 1, 1 2, 1 1, 0 0))')) As bad_poly\n"
+"--results\n"
+"NOTICE:  Self-intersection at or near point 0 0\n"
+" good_line | bad_poly\n"
+"-----------+----------\n"
+" t         | f"
 
 #. Tag: title
 #: reference_validation.xml:86 reference_validation.xml:154
 #: reference_validation.xml:208 reference_validation.xml:364
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Siehe auch"
 
 #. Tag: para
 #: reference_validation.xml:88
@@ -170,7 +187,7 @@ msgstr ""
 #: reference_validation.xml:99
 #, no-c-format
 msgid "ST_IsValidDetail"
-msgstr ""
+msgstr "ST_IsValidDetail"
 
 #. Tag: refpurpose
 #: reference_validation.xml:101
@@ -237,7 +254,7 @@ msgstr ""
 #: reference_validation.xml:143 reference_validation.xml:287
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.0.0"
 
 #. Tag: programlisting
 #: reference_validation.xml:149
@@ -287,13 +304,13 @@ msgstr ""
 #: reference_validation.xml:156
 #, no-c-format
 msgid ", <xref linkend=\"ST_IsValidReason\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_IsValidReason\"/>"
 
 #. Tag: refname
 #: reference_validation.xml:165
 #, no-c-format
 msgid "ST_IsValidReason"
-msgstr ""
+msgstr "ST_IsValidReason"
 
 #. Tag: refpurpose
 #: reference_validation.xml:167
@@ -313,6 +330,13 @@ msgid ""
 "type> <parameter>geomA</parameter></paramdef> <paramdef><type>integer </"
 "type> <parameter>flags</parameter></paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>text "
+"<function>ST_IsValidReason</function></funcdef> <paramdef><type>geometry "
+"</type> <parameter>geomA</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>text "
+"<function>ST_IsValidReason</function></funcdef> <paramdef><type>geometry "
+"</type> <parameter>geomA</parameter></paramdef> <paramdef><type>integer "
+"</type> <parameter>flags</parameter></paramdef> </funcprototype>"
 
 #. Tag: para
 #: reference_validation.xml:188
@@ -336,12 +360,14 @@ msgid ""
 "Allowed <varname>flags</varname> are documented in <xref linkend="
 "\"ST_IsValidDetail\"/>."
 msgstr ""
+"Zugelassene <varname>flags</varname> sind unter <xref "
+"linkend=\"ST_IsValidDetail\"/> beschrieben."
 
 #. Tag: para
 #: reference_validation.xml:196
 #, no-c-format
 msgid "Availability: 1.4"
-msgstr ""
+msgstr "Verfügbarkeit: 1.4"
 
 #. Tag: para
 #: reference_validation.xml:197
@@ -409,7 +435,7 @@ msgstr ""
 #: reference_validation.xml:210
 #, no-c-format
 msgid ", <xref linkend=\"ST_Summary\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Summary\"/>"
 
 #. Tag: refname
 #: reference_validation.xml:216
@@ -540,7 +566,7 @@ msgstr ""
 #: reference_validation.xml:293
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_validation.xml:307

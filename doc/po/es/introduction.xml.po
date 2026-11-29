@@ -34,6 +34,12 @@ msgid ""
 "Victoria, British Columbia, Canada, specializing in data integration and "
 "custom software development."
 msgstr ""
+"PostGIS es una extensión espacial para la base de datos relacional "
+"PostgreSQL que fue creada por Refractions Research Inc, como un proyecto de "
+"investigación tecnológica de bases de datos espaciales. Refractions es una "
+"empresa consultora de SIG y bases de datos de Victoria, Columbia Británica "
+"(Canadá), especializada en integración de datos y desarrollo de software a "
+"medida."
 
 #. Tag: para
 #: introduction.xml:11
@@ -43,6 +49,9 @@ msgid ""
 "by many FOSS4G developers and organizations all over the world that gain "
 "great benefit from its functionality and versatility."
 msgstr ""
+"PostGIS es ahora un proyecto de la Fundación OSGeo y es desarrollado y "
+"financiado por muchos desarrolladores FOSS4G y organizaciones de todo el "
+"mundo que obtienen grandes beneficios de su funcionalidad y versatilidad."
 
 #. Tag: para
 #: introduction.xml:13
@@ -54,6 +63,12 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"El grupo de desarrollo del proyecto PostGIS tiene previsto apoyar y mejorar "
+"PostGIS para que soporte mejor una serie de importantes funcionalidades SIG "
+"en las áreas de estándares espaciales OGC y SQL/MM, construcciones "
+"topológicas avanzadas (coberturas, superficies, redes), fuente de datos para"
+" herramientas de interfaz de usuario de escritorio para la visualización y "
+"edición de datos SIG, y herramientas de acceso basadas en web."
 
 #. Tag: title
 #: introduction.xml:21
@@ -84,7 +99,7 @@ msgstr ""
 #: introduction.xml:31
 #, no-c-format
 msgid "Raúl Marín Rodríguez"
-msgstr ""
+msgstr "Raúl Marín Rodríguez"
 
 #. Tag: para
 #: introduction.xml:33
@@ -93,6 +108,8 @@ msgid ""
 "MVT support, Bug fixing, Performance and stability improvements, GitHub "
 "curation, alignment of PostGIS with PostgreSQL releases"
 msgstr ""
+"Soporte MVT, Corrección de errores, Mejoras de rendimiento y estabilidad, "
+"GitHub curation, alineación de PostGIS con las versiones de PostgreSQL."
 
 #. Tag: term
 #: introduction.xml:39
@@ -108,6 +125,9 @@ msgid ""
 "documentation, alignment of PostGIS with PostgreSQL releases, X3D support, "
 "TIGER geocoder support, management functions."
 msgstr ""
+"Buildbot Mantenimiento, producción de Windows y construcciones "
+"experimentales, documentación, alineación de PostGIS con las versiones de "
+"PostgreSQL, soporte X3D, soporte TIGER geocoder, funciones de gestión."
 
 #. Tag: term
 #: introduction.xml:47
@@ -127,7 +147,7 @@ msgstr ""
 #: introduction.xml:54
 #, no-c-format
 msgid "Darafei Praliaskouski"
-msgstr ""
+msgstr "Darafei Praliaskouski"
 
 #. Tag: para
 #: introduction.xml:56
@@ -153,6 +173,12 @@ msgid ""
 "integration and alignment with GEOS releases, alignment of PostGIS with "
 "PostgreSQL releases, loader/dumper, and Shapefile GUI loader."
 msgstr ""
+"Cofundador del proyecto PostGIS. Corrección general de errores, soporte "
+"geográfico, soporte de índices geográficos y geométricos (2D, 3D, índice nD "
+"y cualquier índice espacial), estructuras internas de geometría subyacente, "
+"integración de la funcionalidad GEOS y alineación con las versiones de GEOS,"
+" alineación de PostGIS con las versiones de PostgreSQL, cargador/dumper y "
+"cargador GUI Shapefile."
 
 #. Tag: term
 #: introduction.xml:70
@@ -169,12 +195,16 @@ msgid ""
 "with GEOS releases, topology support, and raster framework and low level API "
 "functions."
 msgstr ""
+"Corrección y mantenimiento de errores, mantenimiento de buildbot, gestión de"
+" réplicas de git, funciones de gestión, integración de nuevas "
+"funcionalidades de GEOS y alineación con las versiones de GEOS, soporte de "
+"topología, y marco de rasterización y funciones API de bajo nivel."
 
 #. Tag: title
 #: introduction.xml:79
 #, no-c-format
 msgid "Core Contributors Present"
-msgstr ""
+msgstr "Principales colaboradores presentes"
 
 #. Tag: term
 #: introduction.xml:82
@@ -202,12 +232,15 @@ msgid ""
 "functions) and additions, Tiny WKB (TWKB) output format and general user "
 "support"
 msgstr ""
+"Mejoras y adiciones en las funciones de distancia (incluidas las funciones "
+"de distancia y relación 3D), formato de salida Tiny WKB (TWKB) y asistencia "
+"general al usuario."
 
 #. Tag: term
 #: introduction.xml:97
 #, no-c-format
 msgid "Dan Baston"
-msgstr ""
+msgstr "Dan Baston"
 
 #. Tag: para
 #: introduction.xml:100
@@ -216,6 +249,8 @@ msgid ""
 "Geometry clustering function additions, other geometry algorithm "
 "enhancements, GEOS enhancements and general user support"
 msgstr ""
+"Incorporación de funciones de agrupamiento geométrico, mejoras en otros "
+"algoritmos geométricos, mejoras en GEOS y asistencia general al usuario."
 
 #. Tag: term
 #: introduction.xml:105
@@ -235,19 +270,19 @@ msgstr ""
 #: introduction.xml:112
 #, no-c-format
 msgid "Martin Davis"
-msgstr ""
+msgstr "Martin Davis"
 
 #. Tag: para
 #: introduction.xml:114
 #, no-c-format
 msgid "GEOS enhancements and documentation"
-msgstr ""
+msgstr "Mejoras y documentación de GEOS"
 
 #. Tag: term
 #: introduction.xml:119
 #, no-c-format
 msgid "Björn Harrtell"
-msgstr ""
+msgstr "Björn Harrtell"
 
 #. Tag: para
 #: introduction.xml:122
@@ -256,6 +291,8 @@ msgid ""
 "MapBox Vector Tile and GeoBuf functions. Gogs testing and GitLab "
 "experimentation."
 msgstr ""
+"Funciones MapBox Vector Tile y GeoBuf. Pruebas con Gogs y experimentación "
+"con GitLab."
 
 #. Tag: term
 #: introduction.xml:128
@@ -270,6 +307,8 @@ msgid ""
 "CMake support for PostGIS, built original raster loader in python and low "
 "level raster API functions"
 msgstr ""
+"CMake soporte para PostGIS, construido original raster cargador en python y "
+"de bajo nivel raster funciones de la API"
 
 #. Tag: term
 #: introduction.xml:135
@@ -287,7 +326,7 @@ msgstr "Arquitectura, prototipo y soporte en la programación Raster."
 #: introduction.xml:143
 #, no-c-format
 msgid "Core Contributors Past"
-msgstr ""
+msgstr "Colaboradores principales Pasado"
 
 #. Tag: term
 #: introduction.xml:146
@@ -303,6 +342,10 @@ msgid ""
 "index selectivity and binding, loader/dumper, and Shapefile GUI Loader, "
 "integration of new and new function enhancements."
 msgstr ""
+"Miembro anterior del CPS. Coordinó las tareas de corrección y mantenimiento "
+"de errores, selectividad y vinculación de índices espaciales, "
+"cargador/descargador y cargador GUI Shapefile, integración de nuevas "
+"funciones y mejoras."
 
 #. Tag: term
 #: introduction.xml:154
@@ -334,6 +377,10 @@ msgid ""
 "maintenance, advanced user support on PostGIS newsgroup, and PostGIS "
 "maintenance function enhancements."
 msgstr ""
+"Miembro anterior del PSC. Documentación y herramientas de apoyo a la "
+"documentación, mantenimiento de buildbot, apoyo a usuarios avanzados en el "
+"grupo de noticias PostGIS y mejoras de las funciones de mantenimiento de "
+"PostGIS."
 
 #. Tag: term
 #: introduction.xml:169
@@ -393,42 +440,44 @@ msgstr "David Zwarg"
 #, no-c-format
 msgid "Raster development (mostly map algebra analytic functions)"
 msgstr ""
+"Desarrollo de raster (principalmente funciones analíticas de álgebra de "
+"mapas)"
 
 #. Tag: title
 #: introduction.xml:202
 #, no-c-format
 msgid "Other Contributors"
-msgstr ""
+msgstr "Otros colaboradores"
 
 #. Tag: term
 #: introduction.xml:205
 #, no-c-format
 msgid "Individual Contributors"
-msgstr ""
+msgstr "Colaboradores individuales"
 
 #. Tag: member
 #: introduction.xml:210
 #, no-c-format
 msgid "Alex Bodnaru"
-msgstr ""
+msgstr "Alex Bodnaru"
 
 #. Tag: member
 #: introduction.xml:211
 #, no-c-format
 msgid "Alex Mayrhofer"
-msgstr ""
+msgstr "Alex Mayrhofer"
 
 #. Tag: member
 #: introduction.xml:212
 #, no-c-format
 msgid "Andrea Peri"
-msgstr ""
+msgstr "Andrea Peri"
 
 #. Tag: member
 #: introduction.xml:213
 #, no-c-format
 msgid "Andreas Forø Tollefsen"
-msgstr ""
+msgstr "Andreas Forø Tollefsen"
 
 #. Tag: member
 #: introduction.xml:214
@@ -482,7 +531,7 @@ msgstr ""
 #: introduction.xml:222
 #, no-c-format
 msgid "Brian Hamlin"
-msgstr ""
+msgstr "Brian Hamlin"
 
 #. Tag: member
 #: introduction.xml:223
@@ -530,7 +579,7 @@ msgstr ""
 #: introduction.xml:230
 #, no-c-format
 msgid "Dane Springmeyer"
-msgstr ""
+msgstr "Dane Springmeyer"
 
 #. Tag: member
 #: introduction.xml:231
@@ -584,7 +633,7 @@ msgstr ""
 #: introduction.xml:239
 #, no-c-format
 msgid "Frank Warmerdam"
-msgstr ""
+msgstr "Frank Warmerdam"
 
 #. Tag: member
 #: introduction.xml:240
@@ -596,7 +645,7 @@ msgstr ""
 #: introduction.xml:241
 #, no-c-format
 msgid "Gerald Fenoy"
-msgstr ""
+msgstr "Gerald Fenoy"
 
 #. Tag: member
 #: introduction.xml:242
@@ -1014,7 +1063,7 @@ msgstr ""
 #: introduction.xml:320
 #, no-c-format
 msgid "Camptocamp"
-msgstr ""
+msgstr "Camptocamp"
 
 #. Tag: ulink
 #: introduction.xml:321
@@ -1128,7 +1177,7 @@ msgstr ""
 #: introduction.xml:339
 #, no-c-format
 msgid "OSGeo"
-msgstr ""
+msgstr "OSGeo"
 
 #. Tag: ulink
 #: introduction.xml:340
@@ -1146,7 +1195,7 @@ msgstr ""
 #: introduction.xml:342
 #, no-c-format
 msgid "Paragon Corporation"
-msgstr ""
+msgstr "Paragon Corporation"
 
 #. Tag: ulink
 #: introduction.xml:343

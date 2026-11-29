@@ -391,7 +391,7 @@ msgstr "Enhanced: 2.1.0で三角対応が導入されました。"
 #, no-c-format
 msgid ""
 "Changed: 3.2.0 support for TIN, does not use geos, does not linearize curves"
-msgstr ""
+msgstr "Changed: 3.2.0 TIN に対応しました。GEOS を使いません。曲線を線形化しません。"
 
 #. Tag: para
 #: reference_accessor.xml:112
@@ -789,7 +789,7 @@ msgstr ""
 #: reference_accessor.xml:311
 #, no-c-format
 msgid "ST_Dump"
-msgstr ""
+msgstr "ST_Dump"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:312
@@ -797,7 +797,7 @@ msgstr ""
 msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the components of "
 "a geometry."
-msgstr ""
+msgstr "ジオメトリーの要素となる <varname>geometry_dump</varname> 行の集合を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:317
@@ -818,6 +818,10 @@ msgid ""
 "a geometry (<parameter>geom</parameter> field) and an array of integers "
 "(<parameter>path</parameter> field)."
 msgstr ""
+"ジオメトリー要素を抽出する、集合を返す関数 (SRF=Set-Returning Function) です。<xref "
+"linkend=\"geometry_dump\"/> 行の集合を返します。各要素はジオメトリー "
+"(<parameter>geom</parameter> フィールド) と整数配列 (<parameter>path</parameter> "
+"フィールド) からなります。"
 
 #. Tag: para
 #: reference_accessor.xml:333
@@ -830,6 +834,10 @@ msgid ""
 "<parameter>path</parameter> denotes the position of the component inside the "
 "collection."
 msgstr ""
+"非マルチ系ジオメトリータイプ (POINT,LINESTRING,POLYGON) では、<parameter>path</parameter> "
+"配列が空で <parameter>geom</parameter> "
+"が入力ジオメトリーと同じになる単一の行が返ります。コレクションまたはマルチ系ジオメトリーでは、個々の要素と、コレクションの要素位置を示す "
+"<parameter>path</parameter> とからなる行を返します。"
 
 #. Tag: para
 #: reference_accessor.xml:340
@@ -839,12 +847,14 @@ msgid ""
 "linkend=\"ST_Collect\"/> / GROUP BY, in that it creates new rows. For "
 "example it can be use to expand MULTIPOLYGONS into POLYGONS."
 msgstr ""
+"ST_Dump はジオメトリーを展開するのに使います。<xref linkend=\"ST_Collect\"/>/GROUP BY "
+"の逆で、この関数の中で新行を作成します。たとえば、MULTIPOLYGON を POLYGON に展開するために使います。"
 
 #. Tag: para
 #: reference_accessor.xml:345
 #, no-c-format
 msgid "Availability: PostGIS 1.0.0RC1. Requires PostgreSQL 7.3 or higher."
-msgstr ""
+msgstr "Availability: PostGIS 1.0.0RC1。PostgreSQL 7.3以上が必要です。"
 
 #. Tag: para
 #: reference_accessor.xml:347 reference_accessor.xml:1494
@@ -883,6 +893,20 @@ msgid ""
 " LINESTRING(1 0,0 1)         | f\n"
 "(2 rows)"
 msgstr ""
+"SELECT sometable.field1, sometable.field1,\n"
+"      (ST_Dump(sometable.geom)).geom AS geom\n"
+"FROM sometable;\n"
+"\n"
+"-- 複合曲線をラインストリングと曲線ストリングに分解\n"
+"SELECT ST_AsEWKT(a.geom), ST_HasArc(a.geom)\n"
+"  FROM ( SELECT (ST_Dump(p_geom)).geom AS geom\n"
+"         FROM (SELECT ST_GeomFromEWKT('COMPOUNDCURVE(CIRCULARSTRING(0 0, 1 1, 1 0),(1 0, 0 1))') AS p_geom) AS b\n"
+"        ) AS a;\n"
+"          st_asewkt          | st_hasarc\n"
+"-----------------------------+----------\n"
+" CIRCULARSTRING(0 0,1 1,1 0) | t\n"
+" LINESTRING(1 0,0 1)         | f\n"
+"(2 rows)"
 
 #. Tag: title
 #: reference_accessor.xml:359 reference_accessor.xml:444
@@ -1023,6 +1047,10 @@ msgid ""
 "containing a geometry (<parameter>geom</parameter> field) and an array of "
 "integers (<parameter>path</parameter> field)."
 msgstr ""
+"ジオメトリーの座標 (頂点) を抽出する、集合を返す関数 (SRF=Set-Returning Function) です。<xref "
+"linkend=\"geometry_dump\"/> 行の集合を返します。各要素はジオメトリー "
+"(<parameter>geom</parameter> フィールド) と整数配列 (<parameter>path</parameter> "
+"フィールド) からなります。"
 
 #. Tag: para
 #: reference_accessor.xml:396
@@ -1031,6 +1059,8 @@ msgid ""
 "the <parameter>geom</parameter> field <varname>POINT</varname>s represent "
 "the coordinates of the supplied geometry."
 msgstr ""
+"<parameter>geom</parameter> フィールドには、与えられたジオメトリーの座標を表現する "
+"<varname>POINT</varname> が入ります。"
 
 #. Tag: para
 #: reference_accessor.xml:401
@@ -1046,6 +1076,14 @@ msgid ""
 "(1 is outer; inner rings follow) and <varname>j</varname> is the coordinate "
 "position in the ring."
 msgstr ""
+"<parameter>path</parameter> フィールド (<varname>integer[]</varname>) "
+"は、与えられたジオメトリーの要素内の座標位置を列挙するインデックスです。インデックスは "
+"1始まりです。たとえば、<varname>LINESTRING</varname> "
+"に対しては、<varname>LINESTRING</varname> の <varname>n番目</varname> の座標を "
+"<varname>i</varname> とすると、<varname>{i}</varname> "
+"となります。<varname>POLYGON</varname> に対しては、<varname>i</varname> をリング番号 "
+"(1が外側リング、続いて内側リング)、<varname>j</varname> "
+"をリングの座標位置とすると、<varname>{i,j}</varname> となります。"
 
 #. Tag: para
 #: reference_accessor.xml:414
@@ -1053,13 +1091,13 @@ msgstr ""
 msgid ""
 "To obtain a single geometry containing the coordinates use <xref linkend="
 "\"ST_Points\"/>."
-msgstr ""
+msgstr "座業を含む単一ジオメトリーを取得するには <xref linkend=\"ST_Points\"/> を使います。"
 
 #. Tag: para
 #: reference_accessor.xml:418
 #, no-c-format
 msgid "Enhanced: 2.1.0 Faster speed. Reimplemented as native-C."
-msgstr ""
+msgstr "Enhanced: 2.1.0 速度向上しました。C 言語で実装しなおしました。"
 
 #. Tag: para
 #: reference_accessor.xml:420
@@ -1071,7 +1109,7 @@ msgstr "Availability: 1.2.2"
 #: reference_accessor.xml:427
 #, no-c-format
 msgid "Classic Explode a Table of LineStrings into nodes"
-msgstr ""
+msgstr "ラインストリングのテーブルのノードへの古典的な分割"
 
 #. Tag: programlisting
 #: reference_accessor.xml:428
@@ -1095,6 +1133,21 @@ msgid ""
 "       2 |     2 | POINT(5 6)\n"
 "       2 |     3 | POINT(9 10)"
 msgstr ""
+"SELECT edge_id, (dp).path[1] As index, ST_AsText((dp).geom) As wktnode\n"
+"FROM (SELECT 1 As edge_id\n"
+"        , ST_DumpPoints(ST_GeomFromText('LINESTRING(1 2, 3 4, 10 10)')) AS dp\n"
+"     UNION ALL\n"
+"     SELECT 2 As edge_id\n"
+"        , ST_DumpPoints(ST_GeomFromText('LINESTRING(3 5, 5 6, 9 10)')) AS dp\n"
+"   ) As foo;\n"
+" edge_id | index |    wktnode\n"
+"---------+-------+--------------\n"
+"       1 |     1 | POINT(1 2)\n"
+"       1 |     2 | POINT(3 4)\n"
+"       1 |     3 | POINT(10 10)\n"
+"       2 |     1 | POINT(3 5)\n"
+"       2 |     2 | POINT(5 6)\n"
+"       2 |     3 | POINT(9 10)"
 
 #. Tag: title
 #: reference_accessor.xml:431 reference_accessor.xml:506
@@ -1159,6 +1212,58 @@ msgid ""
 " {5,2,1,4} | POINT(5 4)\n"
 "(29 rows)"
 msgstr ""
+"SELECT path, ST_AsText(geom)\n"
+"FROM (\n"
+"  SELECT (ST_DumpPoints(g.geom)).*\n"
+"  FROM\n"
+"    (SELECT\n"
+"       'GEOMETRYCOLLECTION(\n"
+"          POINT ( 0 1 ),\n"
+"          LINESTRING ( 0 3, 3 4 ),\n"
+"          POLYGON (( 2 0, 2 3, 0 2, 2 0 )),\n"
+"          POLYGON (( 3 0, 3 3, 6 3, 6 0, 3 0 ),\n"
+"                   ( 5 1, 4 2, 5 2, 5 1 )),\n"
+"          MULTIPOLYGON (\n"
+"                  (( 0 5, 0 8, 4 8, 4 5, 0 5 ),\n"
+"                   ( 1 6, 3 6, 2 7, 1 6 )),\n"
+"                  (( 5 4, 5 8, 6 7, 5 4 ))\n"
+"          )\n"
+"        )'::geometry AS geom\n"
+"    ) AS g\n"
+"  ) j;\n"
+"\n"
+"   path    | st_astext\n"
+"-----------+------------\n"
+" {1,1}     | POINT(0 1)\n"
+" {2,1}     | POINT(0 3)\n"
+" {2,2}     | POINT(3 4)\n"
+" {3,1,1}   | POINT(2 0)\n"
+" {3,1,2}   | POINT(2 3)\n"
+" {3,1,3}   | POINT(0 2)\n"
+" {3,1,4}   | POINT(2 0)\n"
+" {4,1,1}   | POINT(3 0)\n"
+" {4,1,2}   | POINT(3 3)\n"
+" {4,1,3}   | POINT(6 3)\n"
+" {4,1,4}   | POINT(6 0)\n"
+" {4,1,5}   | POINT(3 0)\n"
+" {4,2,1}   | POINT(5 1)\n"
+" {4,2,2}   | POINT(4 2)\n"
+" {4,2,3}   | POINT(5 2)\n"
+" {4,2,4}   | POINT(5 1)\n"
+" {5,1,1,1} | POINT(0 5)\n"
+" {5,1,1,2} | POINT(0 8)\n"
+" {5,1,1,3} | POINT(4 8)\n"
+" {5,1,1,4} | POINT(4 5)\n"
+" {5,1,1,5} | POINT(0 5)\n"
+" {5,1,2,1} | POINT(1 6)\n"
+" {5,1,2,2} | POINT(3 6)\n"
+" {5,1,2,3} | POINT(2 7)\n"
+" {5,1,2,4} | POINT(1 6)\n"
+" {5,2,1,1} | POINT(5 4)\n"
+" {5,2,1,2} | POINT(5 8)\n"
+" {5,2,1,3} | POINT(6 7)\n"
+" {5,2,1,4} | POINT(5 4)\n"
+"(29 rows)"
 
 #. Tag: programlisting
 #: reference_accessor.xml:445
@@ -1211,6 +1316,49 @@ msgid ""
 " {6,1,5} | POINT(0 0 1)\n"
 "(30 rows)"
 msgstr ""
+"-- 多面体サーフェスの立方体 --\n"
+"SELECT (g.gdump).path, ST_AsEWKT((g.gdump).geom) as wkt\n"
+"  FROM\n"
+"    (SELECT\n"
+"       ST_DumpPoints(ST_GeomFromEWKT('POLYHEDRALSURFACE( ((0 0 0, 0 0 1, 0 1 1, 0 1 0, 0 0 0)),\n"
+"((0 0 0, 0 1 0, 1 1 0, 1 0 0, 0 0 0)), ((0 0 0, 1 0 0, 1 0 1, 0 0 1, 0 0 0)),\n"
+"((1 1 0, 1 1 1, 1 0 1, 1 0 0, 1 1 0)),\n"
+"((0 1 0, 0 1 1, 1 1 1, 1 1 0, 0 1 0)), ((0 0 1, 1 0 1, 1 1 1, 0 1 1, 0 0 1)) )') ) AS gdump\n"
+"    ) AS g;\n"
+"-- 結果 --\n"
+"  path   |     wkt\n"
+"---------+--------------\n"
+" {1,1,1} | POINT(0 0 0)\n"
+" {1,1,2} | POINT(0 0 1)\n"
+" {1,1,3} | POINT(0 1 1)\n"
+" {1,1,4} | POINT(0 1 0)\n"
+" {1,1,5} | POINT(0 0 0)\n"
+" {2,1,1} | POINT(0 0 0)\n"
+" {2,1,2} | POINT(0 1 0)\n"
+" {2,1,3} | POINT(1 1 0)\n"
+" {2,1,4} | POINT(1 0 0)\n"
+" {2,1,5} | POINT(0 0 0)\n"
+" {3,1,1} | POINT(0 0 0)\n"
+" {3,1,2} | POINT(1 0 0)\n"
+" {3,1,3} | POINT(1 0 1)\n"
+" {3,1,4} | POINT(0 0 1)\n"
+" {3,1,5} | POINT(0 0 0)\n"
+" {4,1,1} | POINT(1 1 0)\n"
+" {4,1,2} | POINT(1 1 1)\n"
+" {4,1,3} | POINT(1 0 1)\n"
+" {4,1,4} | POINT(1 0 0)\n"
+" {4,1,5} | POINT(1 1 0)\n"
+" {5,1,1} | POINT(0 1 0)\n"
+" {5,1,2} | POINT(0 1 1)\n"
+" {5,1,3} | POINT(1 1 1)\n"
+" {5,1,4} | POINT(1 1 0)\n"
+" {5,1,5} | POINT(0 1 0)\n"
+" {6,1,1} | POINT(0 0 1)\n"
+" {6,1,2} | POINT(1 0 1)\n"
+" {6,1,3} | POINT(1 1 1)\n"
+" {6,1,4} | POINT(0 1 1)\n"
+" {6,1,5} | POINT(0 0 1)\n"
+"(30 rows)"
 
 #. Tag: programlisting
 #: reference_accessor.xml:446
@@ -1356,6 +1504,10 @@ msgid ""
 "geometry (<parameter>geom</parameter> field) and an array of integers "
 "(<parameter>path</parameter> field)."
 msgstr ""
+"ジオメトリーの辺を抽出する、集合を返す関数 (SRF=Set-Returning Function) です。<xref "
+"linkend=\"geometry_dump\"/> 行の集合を返します。各要素はジオメトリー "
+"(<parameter>geom</parameter> フィールド) と整数配列 (<parameter>path</parameter> "
+"フィールド) からなります。"
 
 #. Tag: para
 #: reference_accessor.xml:482
@@ -1381,6 +1533,14 @@ msgid ""
 "number (1 is outer; inner rings follow) and <varname>j</varname> is the "
 "segment start point position in the ring."
 msgstr ""
+"<parameter>path</parameter> フィールド (<varname>integer[]</varname>) "
+"は、与えられたジオメトリーの要素内の辺の始点位置を列挙するインデックスです。インデックスは "
+"1始まりです。たとえば、<varname>LINESTRING</varname> "
+"に対しては、<varname>LINESTRING</varname> の <varname>n番目</varname> の辺を "
+"<varname>i</varname> とすると、<varname>{i}</varname> "
+"となります。<varname>POLYGON</varname> に対しては、<varname>i</varname> をリング番号 "
+"(1が外側リング、続いて内側リング)、<varname>j</varname> "
+"をリングの辺の始点位置とすると、<varname>{i,j}</varname> となります。"
 
 #. Tag: para
 #: reference_accessor.xml:500
@@ -1411,6 +1571,24 @@ msgid ""
 " {2,1,3} │ LINESTRING(7 7,5 5)\n"
 "(5 rows)"
 msgstr ""
+"SELECT path, ST_AsText(geom)\n"
+"FROM (\n"
+"    SELECT (ST_DumpSegments(g.geom)).*\n"
+"    FROM (SELECT 'GEOMETRYCOLLECTION(\n"
+"    LINESTRING(1 1, 3 3, 4 4),\n"
+"    POLYGON((5 5, 6 6, 7 7, 5 5))\n"
+")'::geometry AS geom\n"
+"        ) AS g\n"
+") j;\n"
+"\n"
+"  path   │      st_astext\n"
+"---------------------------------\n"
+" {1,1}   │ LINESTRING(1 1,3 3)\n"
+" {1,2}   │ LINESTRING(3 3,4 4)\n"
+" {2,1,1} │ LINESTRING(5 5,6 6)\n"
+" {2,1,2} │ LINESTRING(6 6,7 7)\n"
+" {2,1,3} │ LINESTRING(7 7,5 5)\n"
+"(5 rows)"
 
 #. Tag: title
 #: reference_accessor.xml:511
@@ -1541,7 +1719,7 @@ msgstr "ST_NRings"
 msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the exterior and "
 "interior rings of a Polygon."
-msgstr ""
+msgstr "ポリゴンのリングごとの <varname>geometry_dump</varname> 行の集合を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:532
@@ -1562,6 +1740,10 @@ msgid ""
 "geometry (<parameter>geom</parameter> field) and an array of integers "
 "(<parameter>path</parameter> field)."
 msgstr ""
+"ジオメトリー要素を抽出する、集合を返す関数 (SRF=Set-Returning Function) です。<xref "
+"linkend=\"geometry_dump\"/> 行の集合を返します。各要素はジオメトリー "
+"(<parameter>geom</parameter> フィールド) と整数配列 (<parameter>path</parameter> "
+"フィールド) からなります。"
 
 #. Tag: para
 #: reference_accessor.xml:547
@@ -1572,6 +1754,9 @@ msgid ""
 "the polygon ring index. The exterior ring (shell) has index 0. The interior "
 "rings (holes) have indices of 1 and higher."
 msgstr ""
+"<parameter>geom</parameter> フィールドは、各々のリングを POLYGON "
+"として持ります。<parameter>path</parameter> フィールドはリングのインデックス番号を持つ配列長 1の整数配列です。外側リング "
+"(外周) はインデックス番号が 0番になります。内側リング (穴) は 1以上になります。"
 
 #. Tag: para
 #: reference_accessor.xml:553
@@ -1586,13 +1771,13 @@ msgstr ""
 #: reference_accessor.xml:554
 #, no-c-format
 msgid "Availability: PostGIS 1.1.3. Requires PostgreSQL 7.3 or higher."
-msgstr ""
+msgstr "Availability: PostGIS 1.1.3 PostgreSQL 7.3以上が必要です。"
 
 #. Tag: para
 #: reference_accessor.xml:561
 #, no-c-format
 msgid "General form of query."
-msgstr ""
+msgstr "クエリの一般的な形式。"
 
 #. Tag: programlisting
 #: reference_accessor.xml:562
@@ -1602,12 +1787,15 @@ msgid ""
 "          (ST_DumpRings(polyTable.geom)).geom As geom\n"
 "FROM polyTable;"
 msgstr ""
+"SELECT polyTable.field1, polyTable.field1,\n"
+"          (ST_DumpRings(polyTable.geom)).geom As geom\n"
+"FROM polyTable;"
 
 #. Tag: para
 #: reference_accessor.xml:563
 #, no-c-format
 msgid "A polygon with a single hole."
-msgstr ""
+msgstr "単一の穴を持つポリゴン"
 
 #. Tag: programlisting
 #: reference_accessor.xml:564
@@ -1638,6 +1826,22 @@ msgid ""
 "          |          -8149548 5132597 1,-8149695 5132675 1,-8149362 5132394 "
 "1))"
 msgstr ""
+"SELECT path, ST_AsEWKT(geom) As geom\n"
+"        FROM ST_DumpRings(\n"
+"                ST_GeomFromEWKT('POLYGON((-8149064 5133092 1,-8149064 5132986 1,-8148996 5132839 1,-8148972 5132767 1,-8148958 5132508 1,-8148941 5132466 1,-8148924 5132394 1,\n"
+"                -8148903 5132210 1,-8148930 5131967 1,-8148992 5131978 1,-8149237 5132093 1,-8149404 5132211 1,-8149647 5132310 1,-8149757 5132394 1,\n"
+"                -8150305 5132788 1,-8149064 5133092 1),\n"
+"                (-8149362 5132394 1,-8149446 5132501 1,-8149548 5132597 1,-8149695 5132675 1,-8149362 5132394 1))')\n"
+"                )  as foo;\n"
+" path |                                            geom\n"
+"----------------------------------------------------------------------------------------------------------------\n"
+"  {0} | POLYGON((-8149064 5133092 1,-8149064 5132986 1,-8148996 5132839 1,-8148972 5132767 1,-8148958 5132508 1,\n"
+"          |          -8148941 5132466 1,-8148924 5132394 1,\n"
+"          |          -8148903 5132210 1,-8148930 5131967 1,\n"
+"          |          -8148992 5131978 1,-8149237 5132093 1,\n"
+"          |          -8149404 5132211 1,-8149647 5132310 1,-8149757 5132394 1,-8150305 5132788 1,-8149064 5133092 1))\n"
+"  {1} | POLYGON((-8149362 5132394 1,-8149446 5132501 1,\n"
+"          |          -8149548 5132597 1,-8149695 5132675 1,-8149362 5132394 1))"
 
 #. Tag: para
 #: reference_accessor.xml:571
@@ -1726,12 +1930,16 @@ msgid ""
 "------------\n"
 " POINT(3 3)"
 msgstr ""
+"postgis=# SELECT ST_AsText(ST_EndPoint('LINESTRING(1 1, 2 2, 3 3)'::geometry));\n"
+" st_astext\n"
+"------------\n"
+" POINT(3 3)"
 
 #. Tag: para
 #: reference_accessor.xml:619
 #, no-c-format
 msgid "End point of a non-LineString is NULL"
-msgstr ""
+msgstr "ラインストリング以外の終端ポイントは NULL"
 
 #. Tag: programlisting
 #: reference_accessor.xml:620
@@ -1742,6 +1950,10 @@ msgid ""
 "----------\n"
 " t"
 msgstr ""
+"SELECT ST_EndPoint('POINT(1 1)'::geometry) IS NULL AS is_null;\n"
+"  is_null\n"
+"----------\n"
+" t"
 
 #. Tag: para
 #: reference_accessor.xml:622
@@ -1759,6 +1971,11 @@ msgid ""
 "--------------\n"
 " POINT(0 0 5)"
 msgstr ""
+"-- 3次元終端ポイント\n"
+"SELECT ST_AsEWKT(ST_EndPoint('LINESTRING(1 1 2, 1 2 3, 0 0 5)'));\n"
+"  st_asewkt\n"
+"--------------\n"
+" POINT(0 0 5)"
 
 #. Tag: para
 #: reference_accessor.xml:625
@@ -1776,6 +1993,10 @@ msgid ""
 "------------\n"
 " POINT(6 3)"
 msgstr ""
+"SELECT ST_AsText(ST_EndPoint('CIRCULARSTRING(5 2,-3 1.999999, -2 1, -4 2, 6 3)'::geometry));\n"
+" st_astext\n"
+"------------\n"
+" POINT(6 3)"
 
 #. Tag: para
 #: reference_accessor.xml:632
@@ -2431,13 +2652,13 @@ msgstr ""
 #: reference_accessor.xml:857
 #, no-c-format
 msgid "ST_HasArc"
-msgstr ""
+msgstr "ST_HasArc"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:859
 #, no-c-format
 msgid "Tests if a geometry contains a circular arc"
-msgstr ""
+msgstr "ジオメトリーに円弧が含まれているかどうかテストします。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:864
@@ -2474,6 +2695,10 @@ msgid ""
 "                --------\n"
 "                t"
 msgstr ""
+"SELECT ST_HasArc(ST_Collect('LINESTRING(1 2, 3 4, 5 6)', 'CIRCULARSTRING(1 1, 2 3, 4 5, 6 7, 5 6)'));\n"
+"                st_hasarc\n"
+"                --------\n"
+"                t"
 
 #. Tag: para
 #: reference_accessor.xml:892
@@ -2878,7 +3103,7 @@ msgstr "ST_IsEmpty"
 #: reference_accessor.xml:1072
 #, no-c-format
 msgid "Tests if a geometry is empty."
-msgstr ""
+msgstr "ジオメトリーが空かをテストします。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:1078
@@ -3121,7 +3346,7 @@ msgstr "ST_IsRing"
 #: reference_accessor.xml:1254
 #, no-c-format
 msgid "Tests if a LineString is closed and simple."
-msgstr ""
+msgstr "ラインストリングが閉じていてかつ単純であるかをテストします。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:1259
@@ -3305,7 +3530,7 @@ msgstr "ST_M"
 #: reference_accessor.xml:1353
 #, no-c-format
 msgid "Returns the M coordinate of a Point."
-msgstr ""
+msgstr "ポイントの M 値を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:1358
@@ -3373,7 +3598,7 @@ msgstr ""
 #: reference_accessor.xml:1397
 #, no-c-format
 msgid "ST_MemSize"
-msgstr ""
+msgstr "ST_MemSize"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:1399
@@ -3406,6 +3631,11 @@ msgid ""
 "object functions</ulink> pg_column_size, pg_size_pretty, pg_relation_size, "
 "pg_total_relation_size."
 msgstr ""
+"この関数は、PostgreSQLビルトイン<ulink "
+"url=\"https://www.postgresql.jp/document/current/html/functions-"
+"admin.html#FUNCTIONS-ADMIN-"
+"DBOBJECT\">データベースオブジェクト管理関数</ulink>のpg_column_size, pg_size_pretty, "
+"pg_relation_size, pg_total_relation_sizeを補完します。"
 
 #. Tag: para
 #: reference_accessor.xml:1417
@@ -3415,6 +3645,9 @@ msgid ""
 "lower than ST_MemSize. This is because pg_relation_size does not add toasted "
 "table contribution and large geometries are stored in TOAST tables."
 msgstr ""
+"テーブルのバイト単位のサイズを与える pg_relation_size は ST_Mem_Size より小さいバイト数が返ります。これは "
+"pg_relation_size が TOAST 化されたテーブルの寄与を追加せず、TOAST "
+"テーブルに格納された大きなジオメトリーを加えないためです。"
 
 #. Tag: para
 #: reference_accessor.xml:1419
@@ -3422,7 +3655,7 @@ msgstr ""
 msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
-msgstr ""
+msgstr "pg_total_relation_size - テーブル、TOAST テーブル、インデックスを含みます。"
 
 #. Tag: para
 #: reference_accessor.xml:1420
@@ -3431,12 +3664,14 @@ msgid ""
 "pg_column_size returns how much space a geometry would take in a column "
 "considering compression, so may be lower than ST_MemSize"
 msgstr ""
+"pg_column_size は、ジオメトリーがカラム内で取る領域がどれだけかを、圧縮を考慮して返します。そのため、ST_MemSize "
+"より小さくなることがあります。"
 
 #. Tag: para
 #: reference_accessor.xml:1427
 #, no-c-format
 msgid "Changed: 2.2.0 name changed to ST_MemSize to follow naming convention."
-msgstr ""
+msgstr "Changed: 2.2.0 命名規則に従うために ST_MemSize に変更しました。"
 
 #. Tag: programlisting
 #: reference_accessor.xml:1434
@@ -3471,6 +3706,30 @@ msgid ""
 "------------------------------------------------\n"
 "262144         96238         36.71188354492187500000"
 msgstr ""
+"-- マサチューセッツのデータセットでボストンが占めるバイト単位の容量を返します\n"
+"SELECT pg_size_pretty(SUM(ST_MemSize(geom))) as totgeomsum,\n"
+"pg_size_pretty(SUM(CASE WHEN town = 'BOSTON' THEN ST_MemSize(geom) ELSE 0 END)) As bossum,\n"
+"CAST(SUM(CASE WHEN town = 'BOSTON' THEN ST_MemSize(geom) ELSE 0 END)*1.00 /\n"
+"                SUM(ST_MemSize(geom))*100 As numeric(10,2)) As perbos\n"
+"FROM towns;\n"
+"\n"
+"totgeomsum        bossum        perbos\n"
+"----------        ------        ------\n"
+"1522 kB                30 kB        1.99\n"
+"\n"
+"\n"
+"SELECT ST_MemSize(ST_GeomFromText('CIRCULARSTRING(220268 150415,220227 150505,220227 150406)'));\n"
+"\n"
+"---\n"
+"73\n"
+"\n"
+"-- ジオメトリがテーブルに占める割合\n"
+"SELECT pg_total_relation_size('public.neighborhoods') As fulltable_size, sum(ST_MemSize(geom)) As geomsize,\n"
+"sum(ST_MemSize(geom))*1.00/pg_total_relation_size('public.neighborhoods')*100 As pergeom\n"
+"FROM neighborhoods;\n"
+"fulltable_size geomsize  pergeom\n"
+"------------------------------------------------\n"
+"262144         96238         36.71188354492187500000"
 
 #. Tag: refname
 #: reference_accessor.xml:1441
@@ -4266,7 +4525,7 @@ msgstr ""
 msgid ""
 "To obtain information about the position of each coordinate in the parent "
 "geometry use <xref linkend=\"ST_DumpPoints\"/>."
-msgstr ""
+msgstr "親ジオメトリーの個々の座標のポイントに関する情報を取得するには <xref linkend=\"ST_DumpPoints\"/> を使います。"
 
 #. Tag: para
 #: reference_accessor.xml:1890
@@ -4312,7 +4571,7 @@ msgstr "ST_StartPoint"
 #: reference_accessor.xml:1917
 #, no-c-format
 msgid "Returns the first point of a LineString."
-msgstr ""
+msgstr "ラインストリングの始点を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:1922
@@ -4351,6 +4610,8 @@ msgid ""
 "Enhanced: 3.2.0 returns a point for all geometries. Prior behavior returns "
 "NULLs if input was not a LineString."
 msgstr ""
+"Enhanced: 3.2.0 全てのジオメトリーのポイントを返すようになりました。以前のバージョンではラインストリング以外では NULL "
+"を返していました。"
 
 #. Tag: para
 #: reference_accessor.xml:1945
@@ -4374,7 +4635,7 @@ msgstr ""
 #: reference_accessor.xml:1957
 #, no-c-format
 msgid "Start point of a LineString"
-msgstr ""
+msgstr "ラインストリングの始端ポイント"
 
 #. Tag: programlisting
 #: reference_accessor.xml:1958
@@ -4385,12 +4646,16 @@ msgid ""
 "------------\n"
 " POINT(0 1)"
 msgstr ""
+"SELECT ST_AsText(ST_StartPoint('LINESTRING(0 1, 0 2)'::geometry));\n"
+" st_astext\n"
+"------------\n"
+" POINT(0 1)"
 
 #. Tag: para
 #: reference_accessor.xml:1960
 #, no-c-format
 msgid "Start point of a non-LineString is NULL"
-msgstr ""
+msgstr "ラインストリングでないものの始端ポイントはNULL"
 
 #. Tag: programlisting
 #: reference_accessor.xml:1961
@@ -4401,12 +4666,16 @@ msgid ""
 "----------\n"
 " t"
 msgstr ""
+"SELECT ST_StartPoint('POINT(0 1)'::geometry) IS NULL AS is_null;\n"
+"  is_null\n"
+"----------\n"
+" t"
 
 #. Tag: para
 #: reference_accessor.xml:1963
 #, no-c-format
 msgid "Start point of a 3D LineString"
-msgstr ""
+msgstr "3次元ラインストリングの始端ポイント"
 
 #. Tag: programlisting
 #: reference_accessor.xml:1964
@@ -4417,6 +4686,10 @@ msgid ""
 "------------\n"
 " POINT(0 1 1)"
 msgstr ""
+"SELECT ST_AsEWKT(ST_StartPoint('LINESTRING(0 1 1, 0 2 2)'::geometry));\n"
+" st_asewkt\n"
+"------------\n"
+" POINT(0 1 1)"
 
 #. Tag: para
 #: reference_accessor.xml:1966
@@ -4434,6 +4707,10 @@ msgid ""
 "------------\n"
 " POINT(5 2)"
 msgstr ""
+"SELECT ST_AsText(ST_StartPoint('CIRCULARSTRING(5 2,-3 1.999999, -2 1, -4 2, 6 3)'::geometry));\n"
+" st_astext\n"
+"------------\n"
+" POINT(5 2)"
 
 #. Tag: para
 #: reference_accessor.xml:1973
@@ -4620,7 +4897,7 @@ msgstr "ST_X"
 #: reference_accessor.xml:2058
 #, no-c-format
 msgid "Returns the X coordinate of a Point."
-msgstr ""
+msgstr "ポイントの X 値を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:2063
@@ -4649,6 +4926,8 @@ msgid ""
 "To get the minimum and maximum X value of geometry coordinates use the "
 "functions <xref linkend=\"ST_XMin\"/> and <xref linkend=\"ST_XMax\"/>."
 msgstr ""
+"ジオメトリーの X 値の最小値と最大値を得るには <xref linkend=\"ST_XMin\"/> と <xref "
+"linkend=\"ST_XMax\"/> を使います。"
 
 #. Tag: para
 #: reference_accessor.xml:2079
@@ -4706,7 +4985,7 @@ msgstr "ST_Y"
 #: reference_accessor.xml:2102
 #, no-c-format
 msgid "Returns the Y coordinate of a Point."
-msgstr ""
+msgstr "ポイントの Y 値を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:2107
@@ -4735,6 +5014,8 @@ msgid ""
 "To get the minimum and maximum Y value of geometry coordinates use the "
 "functions <xref linkend=\"ST_YMin\"/> and <xref linkend=\"ST_YMax\"/>."
 msgstr ""
+"ジオメトリーの値の最小値と最大値を得るには <xref linkend=\"ST_YMin\"/> と <xref "
+"linkend=\"ST_YMax\"/> を使います。"
 
 #. Tag: para
 #: reference_accessor.xml:2124
@@ -4792,7 +5073,7 @@ msgstr "ST_Z"
 #: reference_accessor.xml:2147
 #, no-c-format
 msgid "Returns the Z coordinate of a Point."
-msgstr ""
+msgstr "ポイントの Z 値を返します。"
 
 #. Tag: funcprototype
 #: reference_accessor.xml:2152
@@ -4821,6 +5102,8 @@ msgid ""
 "To get the minimum and maximum Z value of geometry coordinates use the "
 "functions <xref linkend=\"ST_ZMin\"/> and <xref linkend=\"ST_ZMax\"/>."
 msgstr ""
+"ジオメトリーの Z 値の最小値と最大値を得るには <xref linkend=\"ST_ZMin\"/> と <xref "
+"linkend=\"ST_ZMax\"/> を使います。"
 
 #. Tag: programlisting
 #: reference_accessor.xml:2176
@@ -4884,7 +5167,7 @@ msgstr "<para>ST_Geometry値の座標次元を返します。</para>"
 #: reference_accessor.xml:2208
 #, no-c-format
 msgid "Values are: 0 = 2D, 1 = 3D-M, 2 = 3D-Z, 3 = 4D."
-msgstr ""
+msgstr "値は 0=XY, 1=XYM, 2=XYZ, 3=XYZM となります。"
 
 #. Tag: programlisting
 #: reference_accessor.xml:2218
