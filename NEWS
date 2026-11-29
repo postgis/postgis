@@ -69,6 +69,9 @@ PostGIS 3.2.11
  - #5854, [raster] Compute skewed raster extents deterministically
           (Paul Ramsey / Clever Elephant)
 
+ - #5854, [raster] Preserve per-band nodata handling during warping
+          (Darafei Praliaskouski)
+
  - #5914, GT-718, [raster] Keep ST_Resample responsive to interrupts
           (Darafei Praliaskouski)
 

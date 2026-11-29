@@ -4,6 +4,7 @@
  * http://trac.osgeo.org/postgis/wiki/WKTRaster
  *
  * Copyright (C) 2013 Bborie Park <dustymugs@gmail.com>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright (C) 2011-2013 Regents of the University of California
  *   <bkpark@ucdavis.edu>
  * Copyright (C) 2010-2011 Jorge Arevalo <jorge.arevalo@deimos-space.com>
@@ -242,6 +243,162 @@ rt_raster_gdal_warp(rt_raster raster,
 	RASTER_DEBUG(3, "rt_raster_gdal_warp: starting");
 
 	assert(NULL != raster);
+
+	/*
+	 * GDAL cannot safely infer a shared nodata value for bands with mixed
+	 * nodata metadata. Warp each group separately so a synthetic value for a
+	 * band without nodata cannot mask valid pixels in another band.
+	 */
+	numBands = rt_raster_get_num_bands(raster);
+	for (uint32_t band = 0, band_count = (uint32_t)numBands; band < band_count; band++)
+	{
+		rtband = rt_raster_get_band(raster, band);
+		if (!rtband)
+		{
+			rterror("rt_raster_gdal_warp: Could not get band %u for checking nodata state", band);
+			return NULL;
+		}
+		if (rt_band_get_hasnodata_flag(rtband) != FALSE)
+			has_nodata_count++;
+	}
+
+	if (has_nodata_count > 0 && has_nodata_count < numBands)
+	{
+		const uint32_t band_count = (uint32_t)numBands;
+		const uint32_t nodata_band_count = (uint32_t)has_nodata_count;
+		const uint32_t data_band_count = band_count - nodata_band_count;
+
+		nodata_bands = rtalloc(sizeof(uint32_t) * nodata_band_count);
+		data_bands = rtalloc(sizeof(uint32_t) * data_band_count);
+		group_index = rtalloc(sizeof(int) * band_count);
+		group_has_nodata = rtalloc(sizeof(int) * band_count);
+		if (!nodata_bands || !data_bands || !group_index || !group_has_nodata)
+		{
+			rterror("rt_raster_gdal_warp: Could not allocate mixed nodata band mapping");
+			rtdealloc(nodata_bands);
+			rtdealloc(data_bands);
+			rtdealloc(group_index);
+			rtdealloc(group_has_nodata);
+			return NULL;
+		}
+
+		for (uint32_t band = 0; band < band_count; band++)
+		{
+			rtband = rt_raster_get_band(raster, band);
+			if (rt_band_get_hasnodata_flag(rtband) != FALSE)
+			{
+				nodata_bands[nodata_pos] = band;
+				group_index[band] = nodata_pos++;
+				group_has_nodata[band] = 1;
+			}
+			else
+			{
+				data_bands[data_pos] = band;
+				group_index[band] = data_pos++;
+				group_has_nodata[band] = 0;
+			}
+		}
+
+		nodata_src = rt_raster_from_band(raster, nodata_bands, nodata_band_count);
+		data_src = rt_raster_from_band(raster, data_bands, data_band_count);
+		if (!nodata_src || !data_src)
+		{
+			rterror("rt_raster_gdal_warp: Could not split mixed nodata raster");
+			if (nodata_src)
+				rt_raster_destroy(nodata_src);
+			if (data_src)
+				rt_raster_destroy(data_src);
+			rtdealloc(nodata_bands);
+			rtdealloc(data_bands);
+			rtdealloc(group_index);
+			rtdealloc(group_has_nodata);
+			return NULL;
+		}
+
+		nodata_warp = rt_raster_gdal_warp(nodata_src,
+						  src_srs,
+						  dst_srs,
+						  scale_x,
+						  scale_y,
+						  width,
+						  height,
+						  ul_xw,
+						  ul_yw,
+						  grid_xw,
+						  grid_yw,
+						  skew_x,
+						  skew_y,
+						  resample_alg,
+						  max_err);
+		data_warp = rt_raster_gdal_warp(data_src,
+						src_srs,
+						dst_srs,
+						scale_x,
+						scale_y,
+						width,
+						height,
+						ul_xw,
+						ul_yw,
+						grid_xw,
+						grid_yw,
+						skew_x,
+						skew_y,
+						resample_alg,
+						max_err);
+		rt_raster_destroy(nodata_src);
+		rt_raster_destroy(data_src);
+		if (!nodata_warp || !data_warp)
+		{
+			rterror("rt_raster_gdal_warp: Could not warp mixed nodata raster groups");
+			if (nodata_warp)
+				rt_raster_destroy(nodata_warp);
+			if (data_warp)
+				rt_raster_destroy(data_warp);
+			rtdealloc(nodata_bands);
+			rtdealloc(data_bands);
+			rtdealloc(group_index);
+			rtdealloc(group_has_nodata);
+			return NULL;
+		}
+
+		rast = rt_raster_clone(nodata_warp, 0);
+		if (!rast)
+		{
+			rterror("rt_raster_gdal_warp: Could not create mixed nodata output raster");
+			rt_raster_destroy(nodata_warp);
+			rt_raster_destroy(data_warp);
+			rtdealloc(nodata_bands);
+			rtdealloc(data_bands);
+			rtdealloc(group_index);
+			rtdealloc(group_has_nodata);
+			return NULL;
+		}
+
+		for (uint32_t band = 0; band < band_count; band++)
+		{
+			src = group_has_nodata[band] ? nodata_warp : data_warp;
+			if (rt_raster_copy_band(rast, src, group_index[band], band) < 0)
+			{
+				rterror("rt_raster_gdal_warp: Could not merge warped mixed nodata band");
+				rt_raster_destroy(rast);
+				rt_raster_destroy(nodata_warp);
+				rt_raster_destroy(data_warp);
+				rtdealloc(nodata_bands);
+				rtdealloc(data_bands);
+				rtdealloc(group_index);
+				rtdealloc(group_has_nodata);
+				return NULL;
+			}
+		}
+
+		rt_raster_destroy(nodata_warp);
+		rt_raster_destroy(data_warp);
+		rtdealloc(nodata_bands);
+		rtdealloc(data_bands);
+		rtdealloc(group_index);
+		rtdealloc(group_has_nodata);
+		return rast;
+	}
 
 	arg = _rti_warp_arg_init();
 	if (arg == NULL)
