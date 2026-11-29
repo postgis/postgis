@@ -49,6 +49,13 @@ test -n "${TOPONAME}" || {
   exit 1
 }
 
+# These values are SQL literals in the restore script; identifier quoting happens
+# later in format('%I'), so escape them here as E-strings.
+sql_literal() {
+  value=$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/''/g")
+  printf "E'%s'" "$value"
+}
+
 if test "${SKIP_LAYERS}" = "yes" -a "${ONLY_LAYERS}" = "yes"; then
   echo "--skip-layers conflicts with --only-layers" >&2
   exit 1
@@ -215,6 +222,12 @@ if test "$SKIP_LAYERS" = "no"; then # {
     if test "${child}" = '\N'; then
       child="null"
     fi
+
+    schema_literal=$(sql_literal "${schema}")
+    table_literal=$(sql_literal "${table}")
+    column_literal=$(sql_literal "${column}")
+    topology_literal=$(sql_literal "${TOPONAME}")
+    constraint_literal=$(sql_literal "check_topogeom_${column}")
     #echo "CHILD: ${child}" >&2
 
     cat <<EOF
@@ -222,12 +235,12 @@ if test "$SKIP_LAYERS" = "no"; then # {
 DO \$BODY\$
 DECLARE
   t topology.topology;
-  layer_table regclass := format('%I.%I', '${schema}', '${table}')::regclass;
-  feature_column name := '${column}';
-  old_constraint name := 'check_topogeom_${column}';
+  layer_table regclass := format('%I.%I', ${schema_literal}, ${table_literal})::regclass;
+  feature_column name := ${column_literal};
+  old_constraint name := ${constraint_literal};
 BEGIN
   SELECT * FROM topology.topology
-  WHERE name = '${TOPONAME}'
+  WHERE name = ${topology_literal}
   INTO STRICT t;
 
   -- A manual column rename leaves the exported layer and its check
@@ -246,7 +259,7 @@ BEGIN
       AND a.atttypid = 'topology.TopoGeometry'::regtype
       AND NOT a.attisdropped;
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'TopoGeometry column "%" not found in %', '${column}', layer_table;
+      RAISE EXCEPTION 'TopoGeometry column "%" not found in %', ${column_literal}, layer_table;
     END IF;
   END IF;
 
@@ -254,8 +267,8 @@ BEGIN
   INSERT INTO topology.layer VALUES (
     t.id,
     ${id},
-    '${schema}',
-    '${table}',
+    ${schema_literal},
+    ${table_literal},
     feature_column,
     ${typ},
     ${level},
@@ -267,7 +280,7 @@ BEGIN
   EXECUTE format(
     'SELECT pg_catalog.setval(\$1, max(id(%I)), true) FROM %s',
     feature_column, layer_table
-  ) USING format('%I.topogeo_s_${id}', '${TOPONAME}')::regclass;
+  ) USING format('%I.topogeo_s_${id}', ${topology_literal})::regclass;
 
   EXECUTE format('ALTER TABLE %s DROP CONSTRAINT IF EXISTS %I', layer_table, old_constraint);
 
