@@ -1713,6 +1713,17 @@ test_median_robustness(void)
 	do_median_test("POLYGON((1 0,0 1,1 2,2 1,1 0))", NULL, LW_TRUE, 1000);
 	do_median_test("POLYGON((1 0,0 1,1 2,2 1,1 0))", NULL, LW_FALSE, 1000);
 
+	/* An interrupt must not return the unrefined initial centroid. */
+	{
+		LWGEOM *geom = lwgeom_from_wkt("MULTIPOINT((0 0),(10 0))", LW_PARSER_CHECK_NONE);
+		lwgeom_request_interrupt();
+		LWPOINT *result = lwgeom_median(geom, 1e-8, 100, LW_FALSE);
+		lwgeom_cancel_interrupt();
+		CU_ASSERT_PTR_NULL(result);
+		lwpoint_free(result);
+		lwgeom_free(geom);
+	}
+
 	/* Median point is included */
 	do_median_test(
 	    "MULTIPOINT ZM ("

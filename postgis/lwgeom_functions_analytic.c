@@ -25,6 +25,7 @@
 #include "postgres.h"
 #include "funcapi.h"
 #include "fmgr.h"
+#include "miscadmin.h"
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h" /* For FP comparators. */
 #include "lwgeom_pg.h"
@@ -891,6 +892,8 @@ ST_GeometricMedian(PG_FUNCTION_ARGS)
 
 	if (!lwresult)
 	{
+		/* Preserve the original cancellation instead of masking it as a median error. */
+		CHECK_FOR_INTERRUPTS();
 		lwpgerror("Error computing geometric median.");
 		PG_RETURN_NULL();
 	}

@@ -45,13 +45,19 @@ calc_weighted_distances_3d(const POINT3D* curr, const POINT4D* points, uint32_t 
 }
 
 static uint32_t
-iterate_4d(POINT3D* curr, const POINT4D* points, const uint32_t npoints, const uint32_t max_iter, const double tol)
+iterate_4d(POINT3D *curr,
+	   const POINT4D *points,
+	   const uint32_t npoints,
+	   const uint32_t max_iter,
+	   const double tol,
+	   bool *interrupted)
 {
 	uint32_t i, iter;
 	double delta;
 	double sum_curr = 0, sum_next = 0;
 	int hit = LW_FALSE;
 	double *distances = lwalloc(npoints * sizeof(double));
+	*interrupted = false;
 
 	sum_curr = calc_weighted_distances_3d(curr, points, npoints, distances);
 
@@ -61,7 +67,8 @@ iterate_4d(POINT3D* curr, const POINT4D* points, const uint32_t npoints, const u
 		double denom = 0;
 
 		/* max_iter comes from the caller and goes up to INT_MAX */
-		LW_ON_INTERRUPT(break);
+		/* Keep cancellation distinct from convergence so callers cannot return a partial median. */
+		LW_ON_INTERRUPT(*interrupted = true; break);
 
 		/** Calculate denom to get the next point */
 		for (i = 0; i < npoints; i++)
@@ -238,6 +245,7 @@ lwmpoint_median(const LWMPOINT* g, double tol, uint32_t max_iter, char fail_if_n
 	uint32_t npoints = 0; /* we need to count this ourselves so we can exclude empties and weightless points */
 	uint32_t i;
 	int input_empty = LW_TRUE;
+	bool interrupted;
 	POINT3D median;
 	POINT4D* points = lwmpoint_extract_points_4d(g, &npoints, &input_empty);
 
@@ -260,9 +268,12 @@ lwmpoint_median(const LWMPOINT* g, double tol, uint32_t max_iter, char fail_if_n
 
 	median = init_guess(points, npoints);
 
-	i = iterate_4d(&median, points, npoints, max_iter, tol);
+	i = iterate_4d(&median, points, npoints, max_iter, tol, &interrupted);
 
 	lwfree(points);
+	if (interrupted)
+		/* The PostgreSQL wrapper rechecks the pending interrupt before reporting an error. */
+		return NULL;
 
 	if (fail_if_not_converged && i >= max_iter)
 	{
