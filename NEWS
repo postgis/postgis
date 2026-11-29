@@ -114,6 +114,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           1000 times faster (87 s to 0.1 s in our test): each strip is decoded
           once instead of once per tile (reported by Regina Obe;
           fixed by Darafei Praliaskouski)
+ - #5941, GT-1080, [raster] Import GDAL Float16 rasters as 16BF with GDAL 3.11
+          or later: the mapping was compiled out by a preprocessor test that is
+          never true (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #6158, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
           determinants (Waniya Badar)
  - #2038, GT-434, [topology] Node lines against edges moved by start snaps
