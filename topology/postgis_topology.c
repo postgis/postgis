@@ -2282,8 +2282,10 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	bool isnull;
 	Datum dat;
 	LWT_ELEMID edge_id;
+	char *quoted_schema;
 
 	initStringInfo(sql);
+	quoted_schema = quote_literal_cstr(topo->name);
 	appendStringInfo(sql,
 			 "SELECT nextval("
 			 "SUBSTRING(column_default, "
@@ -2292,7 +2294,9 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 			 ") "
 			 "FROM information_schema.columns "
 			 "WHERE table_schema = %s AND table_name='edge_data' AND column_name = 'edge_id' \n",
-			 quote_literal_cstr(topo->name));
+			 quoted_schema);
+	/* appendStringInfo copied the value into sql, so release its temporary allocation. */
+	pfree(quoted_schema);
 	spi_result = SPI_execute(sql->data, false, 0);
 	MemoryContextSwitchTo(oldcontext); /* switch back */
 	if (spi_result != SPI_OK_SELECT)
