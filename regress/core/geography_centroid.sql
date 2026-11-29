@@ -33,8 +33,9 @@ SELECT c, ST_AsText(ST_Centroid(g::geography), 10) FROM
     ('geog_centroid_sup_mpoly', 'MULTIPOLYGON (((40 40, 20 45, 45 30, 40 40)), ((20 35, 10 30, 10 10, 30 5, 45 20, 20 35), (30 20, 20 15, 20 25, 30 20)))')
 ) AS u(c, g);
 
--- empty members must not underflow segment/ring counts
-SELECT c, ST_AsText(ST_Centroid(g::geography))
+-- Empty members must not underflow segment/ring counts.
+-- Ignore platform-dependent rounding in the final digits.
+SELECT c, ST_AsText(ST_Centroid(g::geography), 12)
 FROM (VALUES
     ('empty_member_line', 'MULTILINESTRING (EMPTY, (0 0, 1 1))'),
     ('empty_member_poly', 'MULTIPOLYGON (EMPTY, ((0 0, 1 0, 1 1, 0 0)))'),
