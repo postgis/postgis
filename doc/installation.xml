@@ -1006,12 +1006,62 @@ All 2 tests passed.
     <programlisting language="bash">rpm -qa | grep postgresql</programlisting>
 
   <para>
+    <emphasis role="bold">PostGIS functions or types are not found.</emphasis>
+  </para>
+  <para>Run this query in the same connection that reports the error.
+    It checks whether the <varname>postgis</varname> extension is installed
+    and whether its schema is on this session's search path.</para>
+
+<programlisting language="sql" role="requires-external-state">SELECT current_database() AS db, n.nspname AS extension_schema,
+       n.nspname = ANY (current_schemas(true)) AS on_search_path,
+       has_schema_privilege(n.oid, 'USAGE') AS has_schema_usage
+FROM pg_extension AS e
+JOIN pg_namespace AS n ON n.oid = e.extnamespace
+WHERE e.extname = 'postgis';</programlisting>
+<screen>      db      | extension_schema | on_search_path | has_schema_usage
+--------------+------------------+----------------+------------------
+ install_docs | public           | t              | t
+(1 row)</screen>
+
+  <para>If the query returns no rows, no <code>postgis</code> extension is
+    registered in the current database. Direct legacy script installations
+    and old dumps that reference a missing older PostGIS library to the
+    <xref linkend="hard_upgrade"/> instructions. Check that you connected to
+    the intended database (see <xref linkend="create_spatial_db"/>). If
+    <varname>on_search_path</varname> is false, first check whether the session
+    role has <varname>USAGE</varname> on that schema. If it does, qualify the
+    function or type with the extension schema. If you add the schema to the
+    search path, ensure that only trusted roles have CREATE privileges on it.
+    If the schema is visible, check the function signature and which PostGIS
+    extension provides it.</para>
+
+  <para>
     <emphasis role="bold">Restoring an upgrade into a database without PostGIS.</emphasis>
   </para>
 
     <para>If your upgrade fails, make sure you are restoring into a database that already has PostGIS installed.</para>
 
     <programlisting language="sql">SELECT PostGIS_Full_Version();</programlisting>
+
+  <para>If a restore reports that the <type>raster</type> type is missing,
+    check the <varname>postgis_raster</varname> row in the
+    <xref linkend="make_install_postgis_extensions"/> query. Its
+    <varname>installed_version</varname> field shows whether the raster
+    extension is installed. If there is no row, install matching extension
+    files on the destination server. If <varname>installed_version</varname>
+    is empty, first check whether the restore will execute the extension
+    creation entry for <varname>postgis_raster</varname>. If it will, let that
+    entry install raster and check its first error if creation fails. A restore
+    filter or an edited <command>pg_restore -L</command> list can omit the
+    entry even when it is in the archive. If the restore will skip the entry,
+    install raster in the schema expected by the restore, with core PostGIS
+    already installed in that same schema. Raster cannot be installed in a
+    different schema from core PostGIS. If a version is
+    present, use <command>\dx postgis_raster</command> to check the extension's
+    schema and compare it with the schema named in the failed restore
+    statement. For an unqualified <type>raster</type> reference, check that the
+    restore role has <varname>USAGE</varname> on the extension schema and that
+    the restore session's search path includes it.</para>
 
   <para>
     Also check that configure has correctly detected the location and version
