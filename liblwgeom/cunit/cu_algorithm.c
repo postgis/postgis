@@ -1898,6 +1898,27 @@ test_lwpoly_construct_circle(void)
 }
 
 static void
+test_lwcurvepoly_force_clockwise_full_circle(void)
+{
+	LWGEOM *geom =
+	    lwgeom_from_wkt("CURVEPOLYGON(CIRCULARSTRING ZM (0 0 1 10,2 0 3 20,0 0 1 10))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(lwgeom_count_vertices(geom), 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+
+	lwgeom_force_clockwise(geom);
+	CU_ASSERT(lwgeom_count_vertices(geom) == 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+
+	lwgeom_force_counterclockwise(geom);
+	CU_ASSERT(lwgeom_count_vertices(geom) == 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+	lwgeom_free(geom);
+}
+
+static void
 test_kmeans(void)
 {
 	static int cluster_size = 100;
@@ -2040,6 +2061,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
+	PG_ADD_TEST(suite, test_lwcurvepoly_force_clockwise_full_circle);
 	PG_ADD_TEST(suite, test_trim_bits);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);
 }

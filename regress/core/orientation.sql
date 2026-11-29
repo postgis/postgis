@@ -145,7 +145,7 @@ SELECT '474', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURV
 -- Opposing arc corrections stay finite when each chord square would overflow.
 SELECT '475', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,1e154 1e154,2e154 0),CIRCULARSTRING(2e154 0,1e154 5e153,0 0)))'::geometry g) q;
 SELECT '476', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,1e154 1e154,2e154 0),CIRCULARSTRING(2e154 0,1e154 5e153,0 0)))'::geometry g) q;
--- A full circle has canonical CCW winding in either ring representation.
+-- A three-point full circle has no winding and satisfies either orientation.
 SELECT '477', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2 0,0 0))'::geometry g) q;
 SELECT '478', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,2 0,0 0)))'::geometry g) q;
 SELECT '479', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,10 0,0 0),(4 -1,4 1,6 1,6 -1,4 -1))'::geometry g) q;
@@ -155,7 +155,7 @@ SELECT '481', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURV
 SELECT '482', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE((0 0,134217728 134217729),(134217728 134217729,134217727 134217728),(134217727 134217728,0 0)))'::geometry g) q;
 SELECT '483', ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2 0,0 0))'::geometry g) q;
 SELECT '484', ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,2 0,0 0)))'::geometry g) q;
--- Translation preserves a full circle's winding and canonical representation.
+-- Translation preserves a full circle's lack of winding and representation.
 WITH circles AS (SELECT 'CURVEPOLYGON(CIRCULARSTRING(990000000000069.125 1800000000000000,990000000000069.25 1800000000000000,990000000000069.125 1800000000000000))'::geometry AS original)
 SELECT '485', ST_IsPolygonCW(original), ST_IsPolygonCCW(original),
        ST_IsPolygonCW(ST_Translate(original, '-990000000000069.125'::float8, '-1800000000000000'::float8)),
@@ -169,7 +169,7 @@ SELECT '487', direction, ST_IsPolygonCW(g), ST_IsPolygonCCW(g),
        ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g),
        ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g)
 FROM inputs;
--- Single three-point circles, including a full-range circle, are canonically CCW.
+-- Single three-point circles, including full-range circles, have no winding.
 SELECT '488', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2e155 0,0 0))'::geometry g) q;
 SELECT '489', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2e-170 0,0 0))'::geometry g) q;
 SELECT '490', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(-1e308 0,1e308 0,-1e308 0))'::geometry g) q;
