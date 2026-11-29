@@ -450,6 +450,34 @@ FROM (VALUES
 ORDER BY id;
 
 -- geometry encoding tests
+-- Exercise MVT serialization, deserialization, and combination in a parallel aggregate.
+CREATE TABLE mvt_parallel_test AS
+    SELECT ST_MakePoint(12, 34) AS geom FROM generate_series(1, 100000);
+ANALYZE mvt_parallel_test;
+SET parallel_setup_cost = 0;
+SET parallel_tuple_cost = 0;
+SET min_parallel_table_scan_size = 0;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_settings WHERE name = 'debug_parallel_query') THEN
+        PERFORM set_config('debug_parallel_query', 'on', false);
+    ELSE
+        PERFORM set_config('force_parallel_mode', 'on', false);
+    END IF;
+END;
+$$;
+SET max_parallel_workers_per_gather = 0;
+CREATE TEMP TABLE mvt_parallel_serial AS
+    SELECT ST_AsMVT(q, 'parallel', 4096, 'geom') AS tile
+    FROM (SELECT geom FROM mvt_parallel_test) AS q;
+SET max_parallel_workers_per_gather = 4;
+SELECT 'parallel_serial', serial.tile = (
+    SELECT ST_AsMVT(q, 'parallel', 4096, 'geom')
+    FROM (SELECT geom FROM mvt_parallel_test) AS q)
+FROM mvt_parallel_serial AS serial;
+DROP TABLE mvt_parallel_test;
+
+-- geometry encoding tests
 SELECT 'TG1', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'base64') FROM (SELECT 1 AS c1,
 	ST_AsMVTGeom(ST_GeomFromText('POINT(25 17)'),
 		ST_MakeBox2D(ST_Point(0, 0), ST_Point(4096, 4096)), 4096, 0, false) AS geom) AS q;
