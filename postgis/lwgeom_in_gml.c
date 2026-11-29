@@ -75,8 +75,9 @@ gmlSrs;
 #define XLINK_NS	((char *) "http://www.w3.org/1999/xlink")
 #define GML_NS		((char *) "http://www.opengis.net/gml")
 #define GML32_NS	((char *) "http://www.opengis.net/gml/3.2")
+#define MAX_GML_XLINK_EXPANSIONS 10000
 
-
+static int gml_xlink_expansions = 0;
 
 static void gml_lwpgerror(char *msg, __attribute__((__unused__)) int error_code)
 {
@@ -256,6 +257,10 @@ static xmlNodePtr get_xlink_node(xmlNodePtr xnode)
 	xmlXPathObject *xpath;
 	xmlNodePtr node, ret_node;
 	xmlChar *href, *p, *node_id;
+
+	/* Sibling XLinks can expand exponentially without being circular. */
+	if (++gml_xlink_expansions > MAX_GML_XLINK_EXPANSIONS)
+		gml_lwpgerror("invalid GML representation", 2);
 
 	href = xmlGetNsProp(xnode, (xmlChar *)"href", (xmlChar *) XLINK_NS);
 	p = href;
@@ -1936,6 +1941,7 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	int root_srid=SRID_UNKNOWN;
 
 	/* Begin to Parse XML doc */
+	gml_xlink_expansions = 0;
 	xmlInitParser();
 
 	xmldoc = xmlReadMemory(xml, xml_size, NULL, NULL, 0);
