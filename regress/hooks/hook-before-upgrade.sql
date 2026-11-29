@@ -23,6 +23,12 @@ CREATE FUNCTION upgrade_test_unrelated.postgis_full_version()
 RETURNS text
 LANGUAGE sql IMMUTABLE
 AS $decoy$SELECT 'decoy'::text$decoy$;
+-- This signature is removed during a PostGIS upgrade. A pre-GT-1038 helper
+-- would find it through the decoy version function and rename user code.
+CREATE FUNCTION upgrade_test_unrelated._ST_DistanceRectTree(g1 geometry, g2 geometry)
+RETURNS geometry
+LANGUAGE sql IMMUTABLE
+AS 'SELECT $1';
 
 -- Every installed PostGIS extension schema is eligible for cleanup.
 DO $$
