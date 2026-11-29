@@ -46,11 +46,21 @@ DECLARE
   deprecated_suffix_len INT := pg_catalog.length(deprecated_suffix);
 BEGIN
 
-	-- Fetch install namespace for PostGIS
-	SELECT n.oid
-	FROM pg_catalog.pg_proc p
-	JOIN pg_catalog.pg_namespace n ON p.pronamespace = n.oid
-	WHERE proname = 'postgis_full_version'
+	-- Fetch install namespace for PostGIS.
+	--
+	-- Anchor on the geometry type, not on a bare function name: the base form
+	-- of CREATE TYPE is superuser only, so an ordinary user cannot plant a
+	-- decoy, while anyone holding CREATE on a schema could define
+	-- postgis_full_version() there and have this pick their schema instead.
+	SELECT t.typnamespace
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	WHERE t.typname = 'geometry'
+	  AND t.typtype = 'b'
+	  AND l.lanname = 'c'
+	ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+	LIMIT 1
 	INTO postgis_namespace;
 
 	-- Find a function matching the given signature

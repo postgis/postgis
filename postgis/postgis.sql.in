@@ -3284,7 +3284,31 @@ DECLARE
 	rec record;
 	sql text;
 	var_schema text;
+	var_nsp oid;
 BEGIN
+
+	-- The schema PostGIS is installed in.
+	--
+	-- Anchor on the geometry type rather than on a bare function or type name:
+	-- the base form of CREATE TYPE is superuser only, so an ordinary user
+	-- cannot plant a decoy, while anyone holding CREATE on a schema could
+	-- define postgis_full_version() there and have the unpackaged branch below
+	-- install PostGIS into a schema of their choosing.
+	SELECT t.typnamespace, n.nspname
+	  FROM pg_catalog.pg_type t
+	  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	  JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	  JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	 WHERE t.typname = 'geometry'
+	   AND t.typtype = 'b'
+	   AND l.lanname = 'c'
+	 ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+	 LIMIT 1
+	  INTO var_nsp, var_schema;
+
+	IF var_schema IS NULL THEN
+		RAISE EXCEPTION 'Could not determine the schema PostGIS is installed in';
+	END IF;
 
 	FOR rec IN
 		SELECT name, default_version, installed_version
@@ -3310,15 +3334,19 @@ BEGIN
 				 rec.name = 'postgis'
 
 				 -- PostGIS raster is available if type 'raster' exists
+				 -- in the PostGIS schema
 				 OR ( rec.name = 'postgis_raster' AND EXISTS (
 							SELECT 1 FROM pg_catalog.pg_type
-							WHERE typname = 'raster' ) )
+							WHERE typname = 'raster'
+							AND typnamespace = var_nsp ) )
 
 				 -- PostGIS SFCGAL is available if
 				 -- 'postgis_sfcgal_version' function exists
+				 -- in the PostGIS schema
 				 OR ( rec.name = 'postgis_sfcgal' AND EXISTS (
 							SELECT 1 FROM pg_catalog.pg_proc
-							WHERE proname = 'postgis_sfcgal_version' ) )
+							WHERE proname = 'postgis_sfcgal_version'
+							AND pronamespace = var_nsp ) )
 
 				 -- PostGIS Topology is available if
 				 -- 'topology.topology' table exists
@@ -3329,12 +3357,7 @@ BEGIN
 							WHERE n.nspname = 'topology' AND c.relname = 'topology') )
 
 			THEN --}{ -- the code is unpackaged
-				-- Force install in same schema as postgis
-				SELECT INTO var_schema n.nspname
-				  FROM pg_namespace n, pg_proc p
-				  WHERE p.proname = 'postgis_full_version'
-					AND n.oid = p.pronamespace
-				  LIMIT 1;
+				-- Force install in same schema as postgis (var_schema, resolved above)
 				IF rec.name NOT IN('postgis_topology', 'postgis_tiger_geocoder')
 				THEN
 					sql := format(
