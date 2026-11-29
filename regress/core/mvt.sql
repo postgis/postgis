@@ -449,6 +449,30 @@ FROM (VALUES
 ) AS t(id, wkt, buffer, clip)
 ORDER BY id;
 
+-- Exercise the simple-ring vertex and coordinate limits around their boundaries.
+WITH params AS (
+	SELECT 66 AS id, 128 AS n, 1000.0 AS cx, 1000.0 AS cy, 500.0 AS radius, 4096 AS extent
+	UNION ALL SELECT 67, 129, 1000, 1000, 500, 4096
+	UNION ALL SELECT 68, 64, 67108364, 67108364, 500, 134217728
+	UNION ALL SELECT 69, 64, 67108365, 67108364, 500, 134217728
+), points AS (
+	SELECT p.id, p.extent, p.n, i,
+		round(p.cx + (p.radius + ((i * 7 + p.id * 11) % 31)) * cos(i * 2 * pi() / p.n)) AS x,
+		round(p.cy + (p.radius + ((i * 7 + p.id * 11) % 31)) * sin(i * 2 * pi() / p.n)) AS y
+	FROM params p CROSS JOIN LATERAL generate_series(0, p.n - 1) AS i
+), lines AS (
+	SELECT id, extent, ST_MakeLine(ST_MakePoint(x, y) ORDER BY i) AS line
+	FROM points GROUP BY id, extent
+), rings AS (
+	SELECT id, extent, ST_MakePolygon(ST_AddPoint(line, ST_StartPoint(line))) AS geom
+	FROM lines
+)
+SELECT 'PG66', id, ST_NPoints(ST_AsMVTGeom(
+	geom,
+	ST_MakeEnvelope(0, 0, extent, extent, 0),
+	extent, 0, true))
+FROM rings ORDER BY id;
+
 -- geometry encoding tests
 -- Exercise MVT serialization, deserialization, and combination in a parallel aggregate.
 CREATE TABLE mvt_parallel_test AS
