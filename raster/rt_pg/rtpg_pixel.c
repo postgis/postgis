@@ -1868,18 +1868,9 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 
 				/* set pixel */
 				if (arg->gv[i].pixval.nodata)
-					noerr = rt_band_set_pixel(band, xy[0], xy[1], nodataval, NULL);
+					rt_band_set_pixel(band, xy[0], xy[1], nodataval, NULL);
 				else
-					noerr = rt_band_set_pixel(band, xy[0], xy[1], arg->gv[i].pixval.value, NULL);
-
-				if (noerr != ES_NONE)
-				{
-					rtpg_setvaluesgv_arg_destroy(arg);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-					elog(ERROR, "RASTER_setPixelValuesGeomval: Could not set pixel value");
-					PG_RETURN_NULL();
-				}
+					rt_band_set_pixel(band, xy[0], xy[1], arg->gv[i].pixval.value, NULL);
 			}
 		}
 	}
@@ -1996,7 +1987,7 @@ RASTER_pixelOfValue(PG_FUNCTION_ARGS)
 
 	rt_pixel pixels = NULL;
 	rt_pixel pixels2 = NULL;
-	int count = 0;
+	uint32_t count = 0;
 	int i = 0;
 	int n = 0;
 	int call_cntr;
@@ -2144,14 +2135,10 @@ RASTER_pixelOfValue(PG_FUNCTION_ARGS)
 		rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
-		if (count < 1)
+		if (count == 0)
 		{
 			/* error */
-			if (count < 0)
-				elog(NOTICE, "Could not get the pixels of search values for band at index %d", nband);
-			/* no nearest pixel */
-			else
-				elog(NOTICE, "No pixels of search values found for band at index %d", nband);
+			elog(NOTICE, "No pixels of search values found for band at index %d", nband);
 
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
@@ -2239,7 +2226,7 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 
 	double x;
 	double y;
-	int count;
+	uint32_t count;
 	rt_pixel npixels = NULL;
 	double value = 0;
 	int hasvalue = 0;
@@ -2366,14 +2353,10 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 	count = rt_band_get_nearest_pixel(band, x, y, 0, 0, exclude_nodata_value, &npixels);
 	rt_band_destroy(band);
 	/* error or no neighbors */
-	if (count < 1)
+	if (count == 0)
 	{
 		/* error */
-		if (count < 0)
-			elog(NOTICE, "Could not get the nearest value for band at index %d", bandindex);
-		/* no nearest pixel */
-		else
-			elog(NOTICE, "No nearest value found for band at index %d", bandindex);
+		elog(NOTICE, "No nearest value found for band at index %d", bandindex);
 
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 2);
@@ -2385,12 +2368,11 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 	/* more than one nearest value, see which one is closest */
 	if (count > 1)
 	{
-		int i = 0;
 		LWPOLY *poly = NULL;
 		double lastdist = -1;
 		double dist;
 
-		for (i = 0; i < count; i++)
+		for (uint32_t i = 0; i < count; i++)
 		{
 			/* convex-hull of pixel */
 			poly = rt_raster_pixel_as_polygon(raster, npixels[i].x, npixels[i].y);
@@ -2456,7 +2438,7 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 	int isnodata = 0;
 
 	rt_pixel npixels = NULL;
-	int count;
+	uint32_t count;
 	double **value2D = NULL;
 	int **nodata2D = NULL;
 
@@ -2551,16 +2533,6 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 		count =
 		    rt_band_get_nearest_pixel(band, _x, _y, distance[0], distance[1], exclude_nodata_value, &npixels);
 		/* error */
-		if (count < 0)
-		{
-			elog(NOTICE, "Could not get the pixel's neighborhood for band at index %d", bandindex);
-
-			rt_band_destroy(band);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-
-			PG_RETURN_NULL();
-		}
 	}
 
 	/* get pixel's value */

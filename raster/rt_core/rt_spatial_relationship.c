@@ -1388,13 +1388,19 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 					       0,
 					       0.0, /* hasnodata, nodataval */
 					       0);  /* index */
+	if (band_num < 0)
+	{
+		rt_raster_destroy(rast_out);
+		rterror("Failed to create output band");
+		return NULL;
+	}
 
 	/* Get a reference to the new band */
 	band_out = rt_raster_get_band(rast_out, band_num);
 	if (!band_out)
 	{
 		rt_raster_destroy(rast_out);
-		rterror("%s: Failed to create output band", __func__);
+		rterror("Failed to create output band");
 		return NULL;
 	}
 	if (rt_pixtype_size(PT_32BF) != (int)sizeof(*geos_fractions))

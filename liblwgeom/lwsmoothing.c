@@ -40,7 +40,14 @@ static POINTARRAY * ptarray_chaikin(POINTARRAY *inpts, int preserve_endpoint, in
 	double *dlist;
 	double deltaval, quarter_delta, val1, val2;
 	uint32_t ndims = 2 + ptarray_has_z(inpts) + ptarray_has_m(inpts);
-	int new_npoints = inpts->npoints * 2;
+	size_t new_npoints, point_array_size;
+	if (!lw_size_mul((size_t)inpts->npoints, 2, &new_npoints) || new_npoints > UINT32_MAX ||
+	    !lw_size_mul(new_npoints, ndims * sizeof(double), &point_array_size) ||
+	    point_array_size > LW_MAX_ALLOC_SIZE - sizeof(POINTARRAY))
+	{
+		lwerror("smoothed point array exceeds the maximum allocation size");
+		return NULL;
+	}
 	opts = ptarray_construct_empty(FLAGS_GET_Z(inpts->flags), FLAGS_GET_M(inpts->flags), new_npoints);
 
 	dlist = (double*)(opts->serialized_pointlist);
@@ -115,6 +122,12 @@ static LWLINE* lwline_chaikin(const LWLINE *iline, int n_iterations)
 	for (j=0;j<n_iterations;j++)
 	{
 		pa_new = ptarray_chaikin(pa,1,LW_FALSE);
+		if (!pa_new)
+		{
+			if (j > 0)
+				ptarray_free(pa);
+			return NULL;
+		}
 		if(j>0)
 			ptarray_free(pa);
 		pa=pa_new;
@@ -142,6 +155,13 @@ static LWPOLY* lwpoly_chaikin(const LWPOLY *ipoly, int n_iterations, int preserv
 		for(j=0;j<n_iterations;j++)
 		{
 			pa_new = ptarray_chaikin(pa,preserve_endpoint,LW_TRUE);
+			if (!pa_new)
+			{
+				if (j > 0)
+					ptarray_free(pa);
+				lwpoly_free(opoly);
+				return NULL;
+			}
 			if(j>0)
 				ptarray_free(pa);
 			pa=pa_new;

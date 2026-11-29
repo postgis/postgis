@@ -88,7 +88,7 @@ test_band_metadata(void)
 
 	/* isnodata */
 	CU_ASSERT(!rt_band_get_isnodata_flag(band));
-	rt_band_check_is_nodata(band);
+	CU_ASSERT_TRUE(rt_band_check_is_nodata(band));
 	CU_ASSERT(rt_band_get_isnodata_flag(band));
 
 	rt_band_destroy(band);
@@ -136,7 +136,7 @@ test_band_metadata(void)
 	/* test rt_band_check_is_nodata */
 	rtdealloc(band->data.offline.mem);
 	band->data.offline.mem = NULL;
-	CU_ASSERT_EQUAL(rt_band_check_is_nodata(band), FALSE);
+	CU_ASSERT_FALSE(rt_band_check_is_nodata(band));
 
 	cu_free_raster(rast);
 }
@@ -1381,7 +1381,7 @@ test_band_new_offline_from_path(void)
 	CU_ASSERT_EQUAL(extband, 1);
 
 	/* test rt_band_check_is_nodata */
-	CU_ASSERT_EQUAL(rt_band_check_is_nodata(band), FALSE);
+	CU_ASSERT_FALSE(rt_band_check_is_nodata(band));
 
 	/* dimensions */
 	CU_ASSERT_EQUAL(rt_band_get_width(band), width);
