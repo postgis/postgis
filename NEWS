@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #6157, GT-1025, [geometry] ST_Split returns non-simple lines unchanged
+   for disjoint blades (Darafei Praliaskouski)
  - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
    raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
    Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
