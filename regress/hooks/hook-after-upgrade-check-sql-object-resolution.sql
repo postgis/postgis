@@ -2,6 +2,11 @@
 
 SELECT NOT EXISTS (
 	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
+) AND EXISTS (
+	SELECT 1 FROM pg_catalog.pg_extension_update_paths('postgis')
+	WHERE source = 'unpackaged'
+	  AND target = public.postgis_lib_version()
+	  AND path IS NOT NULL
 ) AS test_unpacked_install \gset
 \if :test_unpacked_install
 BEGIN;
@@ -20,6 +25,8 @@ BEGIN
 END;
 $$;
 ROLLBACK;
+\else
+\echo SKIP unpackaged packaging check: PostGIS is packaged, or this build's extension scripts are not installed
 \endif
 
 DO $$
