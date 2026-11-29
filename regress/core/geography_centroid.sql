@@ -6,12 +6,6 @@ SELECT c, ST_AsText(ST_Centroid(g::geography),6) FROM
     ('geog_centroid_mpt_pole_south', 'MULTIPOINT ( 90 -80, -90 -80)')
 ) AS u(c, g);
 
--- Empty multipoint members have no location and must not affect the centroid.
-SELECT 'empty_member_point_1', ST_AsText(ST_Centroid('MULTIPOINT(EMPTY,(1 2))'::geography), 6),
-  ST_AsText(ST_Centroid('MULTIPOINT(EMPTY,(1 2))'::geography), 9) = ST_AsText(ST_Centroid('POINT(1 2)'::geography), 9);
-SELECT 'empty_member_point_2', ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 2))'::geography), 6),
-  ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 2))'::geography), 9) = ST_AsText(ST_Centroid('MULTIPOINT((1 2),(3 2))'::geography), 9);
-
 -- check for IDL crossing
 SELECT c,  ST_X(gc.geom)::numeric(12,6) AS x, ST_Y(gc.geom)::numeric(12,6) AS y
 FROM
@@ -38,6 +32,12 @@ SELECT c, ST_AsText(ST_Centroid(g::geography), 10) FROM
     ('geog_centroid_sup_poly', 'POLYGON((10.9099 50.6917,10.9483 50.6917,10.9483 50.6732,10.9099 50.6732,10.9099 50.6917))'),
     ('geog_centroid_sup_mpoly', 'MULTIPOLYGON (((40 40, 20 45, 45 30, 40 40)), ((20 35, 10 30, 10 10, 30 5, 45 20, 20 35), (30 20, 20 15, 20 25, 30 20)))')
 ) AS u(c, g);
+
+-- Empty multipoint members have no location and must not affect the centroid.
+SELECT 'empty_member_point_1', ST_AsText(ST_Centroid('MULTIPOINT(EMPTY,(1 2))'::geography), 6),
+  ST_AsText(ST_Centroid('MULTIPOINT(EMPTY,(1 2))'::geography), 9) = ST_AsText(ST_Centroid('POINT(1 2)'::geography), 9);
+SELECT 'empty_member_point_2', ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 2))'::geography), 6),
+  ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 2))'::geography), 9) = ST_AsText(ST_Centroid('MULTIPOINT((1 2),(3 2))'::geography), 9);
 
 -- empty members must not underflow segment/ring counts
 SELECT c, ST_AsText(ST_Centroid(g::geography))
