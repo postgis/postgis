@@ -309,10 +309,11 @@ BEGIN
   USING t.id;
 
   -- Recreate the constraint with the new topology ID and column name.
+  -- Read the fields directly; helper names here could bind to search_path overloads.
   EXECUTE format(
     \$STATEMENT\$
       ALTER TABLE %s ADD CONSTRAINT %I CHECK (
-        topology_id(%I) = %L AND layer_id(%I) = ${id} AND type(%I) = ${typ}
+        (%I).topology_id = %L AND (%I).layer_id = ${id} AND (%I).type = ${typ}
       )
     \$STATEMENT\$,
     layer_table, 'check_topogeom_' || feature_column,
