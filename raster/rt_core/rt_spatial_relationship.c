@@ -1337,3 +1337,4 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2, i
 	*intersects = 0;
 	return ES_NONE;
 }
+

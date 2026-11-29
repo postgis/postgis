@@ -43,6 +43,25 @@ static LWGEOM* lwgeom_from_text(const char *str)
 	return r.geom;
 }
 
+static void
+test_lwgeom_contains_point_error_is_not_boundary(void)
+{
+	POINT2D point = {1, 0};
+	LWGEOM *line = lwgeom_from_text("LINESTRING(0 0,2 0,2 2,0 2,0 0)");
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+	CU_ASSERT_EQUAL(lwgeom_contains_point(line, &point), LW_BOUNDARY);
+	lwgeom_free(line);
+
+	LWGEOM *unsupported = lwgeom_from_text("POINT(1 0)");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(unsupported);
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwgeom_contains_point(unsupported, &point), LW_OUTSIDE);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_contains_point failed");
+	cu_error_msg_reset();
+	lwgeom_free(unsupported);
+}
+
 #define DIST2DTEST(str1, str2, res, accepted_error) \
 	do_test_mindistance_tolerance(str1, str2, res, __LINE__, lwgeom_mindistance2d_tolerance, accepted_error);\
 	do_test_mindistance_tolerance(str2, str1, res, __LINE__, lwgeom_mindistance2d_tolerance, accepted_error)
@@ -1680,6 +1699,7 @@ void measures_suite_setup(void);
 void measures_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("measures", NULL, NULL);
+	PG_ADD_TEST(suite, test_lwgeom_contains_point_error_is_not_boundary);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);

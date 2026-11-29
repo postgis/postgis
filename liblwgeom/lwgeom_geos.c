@@ -1636,7 +1636,7 @@ lwgeom_buildarea(const LWGEOM *geom)
 
 /* ------------ end of BuildArea stuff ---------------------------------------------------------------------} */
 
-int
+bool
 lwgeom_is_simple(const LWGEOM *geom)
 {
 	GEOSGeometry *g;
@@ -1644,12 +1644,15 @@ lwgeom_is_simple(const LWGEOM *geom)
 
 	/* Empty is always simple */
 	if (lwgeom_is_empty(geom))
-		return LW_TRUE;
+		return true;
 
 	initGEOS(lwnotice, lwgeom_geos_error);
 
 	if (!(g = LWGEOM2GEOS(geom, AUTOFIX)))
-		return -1;
+	{
+		lwerror("Geometry could not be converted to GEOS: %s", lwgeom_geos_errmsg);
+		return false;
+	}
 
 	simple = GEOSisSimple(g);
 	GEOSGeom_destroy(g);
@@ -1657,10 +1660,10 @@ lwgeom_is_simple(const LWGEOM *geom)
 	if (simple == 2) /* exception thrown */
 	{
 		lwerror("lwgeom_is_simple: %s", lwgeom_geos_errmsg);
-		return -1;
+		return false;
 	}
 
-	return simple ? LW_TRUE : LW_FALSE;
+	return simple != 0;
 }
 
 LWGEOM *

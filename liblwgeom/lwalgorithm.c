@@ -571,9 +571,10 @@ geohash_point(double longitude, double latitude, int precision)
 	 * error: lwgeom_geohash_precision() legitimately returns it for a box
 	 * wider than about 22 degrees in both axes, and the answer is then the
 	 * empty string. */
-	if (precision < 0 || precision > INT_MAX - LWVARHDRSZ)
+	if (precision < 0 || (size_t)precision > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
 	{
-		lwerror("Geohash precision is too large: %d (maximum %d)", precision, INT_MAX - LWVARHDRSZ);
+		lwerror(
+		    "Geohash precision is too large: %d (maximum %zu)", precision, LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
 		return NULL;
 	}
 

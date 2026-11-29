@@ -29,7 +29,7 @@ static void test_band_get_nearest_pixel() {
 	rt_raster rast;
 	rt_band band;
 	int x, y;
-	uint32_t rtn;
+	int64_t rtn;
 	const int maxX = 10;
 	const int maxY = 10;
 	rt_pixel npixels = NULL;
@@ -300,12 +300,15 @@ test_band_get_nearest_pixel_interrupt(void)
 	band = cu_add_band(rast, PT_32BUI, 1, 0);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 
+	cu_error_msg_reset();
 	lwgeom_request_interrupt();
 	result = rt_band_get_nearest_pixel(band, 16, 16, 8, 8, 1, &pixels);
 	lwgeom_cancel_interrupt();
 
-	CU_ASSERT_EQUAL(result, UINT32_MAX);
+	CU_ASSERT_EQUAL(result, 0);
 	CU_ASSERT_PTR_NULL(pixels);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Interrupted");
+	cu_error_msg_reset();
 	cu_free_raster(rast);
 }
 
@@ -395,6 +398,7 @@ static void test_pixel_set_to_array(){
 	rt_mask mask = NULL;
 	int x, y;
 	int rtn;
+	uint32_t count;
 	const int maxX = 10;
 	const int maxY = 10;
 	int maskX = 3;
@@ -453,7 +457,7 @@ static void test_pixel_set_to_array(){
 	mask->dimy = maskY;
 	mask->weighted = 0;
 
-       rtn = rt_band_get_nearest_pixel(
+	count = rt_band_get_nearest_pixel(
 		band,
 		4,4,
 		1, 1,
@@ -461,10 +465,10 @@ static void test_pixel_set_to_array(){
 		&npixels
 	);
 
-       CU_ASSERT_EQUAL(rtn,8);
+	   CU_ASSERT_EQUAL(count, 8);
 
        	rtn = rt_pixel_set_to_array(
-		npixels, rtn, mask,
+		npixels, count, mask,
 		4,4,
 		1, 1,
 		&value,
@@ -501,7 +505,7 @@ static void test_pixel_set_to_array(){
 	mask->weighted = 0;
 
 
-       rtn = rt_band_get_nearest_pixel(
+	count = rt_band_get_nearest_pixel(
 		band,
 		4,4,
 		1, 1,
@@ -509,10 +513,10 @@ static void test_pixel_set_to_array(){
 		&npixels
 	);
 
-       CU_ASSERT_EQUAL(rtn,8);
+       CU_ASSERT_EQUAL(count, 8);
 
        	rtn = rt_pixel_set_to_array(
-		npixels, rtn, mask,
+		npixels, count, mask,
 		4,4,
 		1, 1,
 		&value,
@@ -549,7 +553,7 @@ static void test_pixel_set_to_array(){
 	mask->dimy = maskY;
 	mask->weighted = 1;
 
-       rtn = rt_band_get_nearest_pixel(
+	count = rt_band_get_nearest_pixel(
 		band,
 		4,4,
 		1, 1,
@@ -557,10 +561,10 @@ static void test_pixel_set_to_array(){
 		&npixels
 	);
 
-       CU_ASSERT_EQUAL(rtn,8);
+       CU_ASSERT_EQUAL(count, 8);
 
        	rtn = rt_pixel_set_to_array(
-		npixels, rtn, mask,
+		npixels, count, mask,
 		4,4,
 		1, 1,
 		&value,
