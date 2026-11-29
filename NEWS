@@ -43,6 +43,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - GT-1108, [geometry] SP-GiST ND index scans prune branches by their XY
+          bounds: a selective &&& query visited every node before
+          (Darafei Praliaskouski)
  - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
           1000 times faster (87 s to 0.1 s in our test): each strip is decoded
           once instead of once per tile (requested by Regina Obe;

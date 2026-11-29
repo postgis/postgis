@@ -65,6 +65,7 @@
  *
  * Portions Copyright (c) 2018, Esteban Zimanyi, Arthur Lesuisse,
  * 		Université Libre de Bruxelles
+ * Portions Copyright (c) 2026, Darafei Praliaskouski
  * Portions Copyright (c) 1996-2016, PostgreSQL Global Development Group
  * Portions Copyright (c) 1994, Regents of the University of California
  *
@@ -186,7 +187,8 @@ static CubeGIDX *
 nextCubeBox(CubeGIDX *cube_box, GIDX *centroid, uint16_t octant)
 {
 	int ndims_parent = GIDX_NDIMS(cube_box->left);
-	int ndims_centroid = GIDX_NDIMS(centroid);
+	/* Higher-axis octant bits vary with key dimensionality; only XY is stable. */
+	int ndims_centroid = Min(GIDX_NDIMS(centroid), 2);
 	int ndims = Max(ndims_centroid, ndims_parent);
 	CubeGIDX *next_cube_box = (CubeGIDX *)palloc(sizeof(CubeGIDX));
 	GIDX *left = (GIDX *)palloc(GIDX_SIZE(ndims));
@@ -215,22 +217,30 @@ nextCubeBox(CubeGIDX *cube_box, GIDX *centroid, uint16_t octant)
 
 	for (int i = 0; i < ndims_centroid; i++)
 	{
-		if (GIDX_GET_MAX(next_cube_box->left, i) != FLT_MAX && GIDX_GET_MAX(centroid, i) != FLT_MAX)
+		bool split = GIDX_GET_MAX(centroid, i) != FLT_MAX;
+		bool bounded = split && isfinite(GIDX_GET_MIN(centroid, i)) && isfinite(GIDX_GET_MAX(centroid, i));
+
+		if (bounded)
 		{
 			if (octant & dim)
 				GIDX_GET_MIN(next_cube_box->right, i) = GIDX_GET_MAX(centroid, i);
 			else
 				GIDX_GET_MAX(next_cube_box->right, i) = GIDX_GET_MAX(centroid, i);
+		}
 
+		if (split)
 			dim = dim << 1;
 
+		if (bounded)
+		{
 			if (octant & dim)
 				GIDX_GET_MIN(next_cube_box->left, i) = GIDX_GET_MIN(centroid, i);
 			else
 				GIDX_GET_MAX(next_cube_box->left, i) = GIDX_GET_MIN(centroid, i);
-
-			dim = dim << 1;
 		}
+
+		if (split)
+			dim = dim << 1;
 	}
 
 	return next_cube_box;

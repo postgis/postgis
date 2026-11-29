@@ -8,3 +8,4 @@ nd_empty_build_geog|Index Scan|2|1,2|1
 nd_empty_insert_geog|Index Scan|2,3|1,2,3|1
 nd_nan_geog|1,2,3
 nd_nan_geom|1,2
+nd_overlap_special|Index Scan|1,4,5|1,4,5|t
