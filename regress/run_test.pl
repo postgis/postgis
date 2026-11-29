@@ -1582,6 +1582,8 @@ sub load_sql_file
 		$cmd .= "-c 'SET search_path TO $OPT_SCHEMA,topology'";
 		$cmd .= " -v \"opt_dumprestore=${OPT_DUMPRESTORE}\"";
 		$cmd .= " -v \"regdir=$REGDIR\"";
+		$cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
+		$cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
 		$cmd .= " -Xf $file $DB >> $REGRESS_LOG 2>&1";
 		#print "  $file\n" if $VERBOSE;
 		my $rv = system($cmd);
