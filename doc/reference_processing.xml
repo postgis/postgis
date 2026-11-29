@@ -2006,6 +2006,26 @@ SELECT ST_Polygonize(geom)
 FROM data;</programlisting>
 <screen role="visual-primary text-primary">GEOMETRYCOLLECTION(POLYGON((180 40,30 20,20 90,70 70,80 130,160 160,180 40),(150 80,120 130,80 60,150 80)), POLYGON((80 60,120 130,150 80,80 60)), POLYGON((80 130,70 70,20 90,20 160,70 190,80 130)), POLYGON((160 160,80 130,70 190,160 160)))</screen>
 
+<para>Node and polygonize the boundaries within each group. The internal divider
+in group 1 separates two faces, and the single boundary in group 2 produces
+one face.</para>
+<programlisting language="sql">WITH boundaries(group_id, geom) AS (
+    VALUES (1, ST_Boundary(ST_MakeEnvelope(0, 0, 2, 1))),
+           (1, ST_MakeLine(ST_Point(1, 0), ST_Point(1, 1))),
+           (2, ST_Boundary(ST_MakeEnvelope(4, 0, 5, 1)))
+), noded AS (
+    SELECT group_id, ST_Node(ST_Collect(geom)) AS geom
+    FROM boundaries
+    GROUP BY group_id
+)
+SELECT group_id, ST_NumGeometries(ST_Polygonize(ARRAY[geom])) AS faces
+FROM noded
+ORDER BY group_id;</programlisting>
+<screen> group_id | faces
+----------+-------
+        1 |     2
+        2 |     1
+(2 rows)</screen>
 
         <para>Polygonizing two polygon coverages and transferring attributes to the resultants:</para>
 <programlisting>WITH poly_a(id, geom) AS (VALUES
@@ -2089,7 +2109,7 @@ FROM (SELECT ST_Polygonize(geom_4269) AS polycoll
       <refnamediv>
         <refname>ST_ReducePrecision</refname>
 
-        <refpurpose>Returns a valid geometry with points rounded to a grid tolerance.</refpurpose>
+        <refpurpose>Rounds a geometry to a precision grid and preserves validity for valid input.</refpurpose>
       </refnamediv>
 
       <refsynopsisdiv>
@@ -2108,9 +2128,12 @@ FROM (SELECT ST_Polygonize(geom_4269) AS polycoll
       <refsection>
         <title>Description</title>
 
-        <para>Returns a valid geometry with all points rounded to the provided grid tolerance, and features below the tolerance removed.</para>
+        <para>Rounds all points to the provided grid tolerance and removes features below the tolerance.
+        For valid input, the result remains valid, with no ring self-intersections or collapsed components.
+        Use <xref linkend="ST_MakeValid"/> to repair invalid input before reducing its precision.
+        Invalid input can raise a topology exception.</para>
 
-        <para>Unlike <xref linkend="ST_SnapToGrid"/> the returned geometry will be valid, with no ring self-intersections or collapsed components.</para>
+        <para><xref linkend="ST_SnapToGrid"/> rounds vertices pointwise and removes collapsed collection members.</para>
 
 		<para>
         Precision reduction can be used to:
@@ -2161,6 +2184,36 @@ FROM data;</programlisting>
 <screen role="visual-primary text-primary visual-output-only visual-separate-output psql-expanded">-[ RECORD 1 ]------------------------------------------------
 input   | POLYGON((10 10,60 60.1,70 30,40 40,50 10,10 10))
 reduced | MULTIPOLYGON(((10 10,40 40,50 10,10 10)),((40 40,60 60,70 30,40 40)))</screen>
+        <para>Repair a self-intersecting polygon before reducing its precision.</para>
+        <programlisting language="sql">WITH input(geom) AS (
+    VALUES ('POLYGON((0 0,4 4,0 4,4 0,0 0))'::geometry)
+), reduced AS (
+    SELECT ST_ReducePrecision(ST_MakeValid(geom), 1) AS geom
+    FROM input
+)
+SELECT ST_IsValid(geom) AS is_valid, ST_NumGeometries(geom) AS parts
+FROM reduced;</programlisting>
+        <screen role="text-primary"> is_valid | parts
+----------+-------
+ t        |     2
+(1 row)</screen>
+
+<para>The grid size uses the units of the input coordinate system.
+The following polygon has a narrow connection that collapses on a one-unit
+grid. Pointwise snapping leaves a self-intersection. Reducing precision
+returns two valid polygonal parts.</para>
+<programlisting language="sql">WITH input AS (
+    SELECT 'POLYGON((0 0,2 0,2 0.8,3 0.8,3 0,5 0,5 3,3 3,3 1.2,
+                     2 1.2,2 3,0 3,0 0))'::geometry AS geom
+)
+SELECT ST_IsValid(ST_SnapToGrid(geom, 1)) AS snapped_valid,
+       ST_IsValid(ST_ReducePrecision(geom, 1)) AS reduced_valid,
+       ST_NumGeometries(ST_ReducePrecision(geom, 1)) AS reduced_parts
+FROM input;</programlisting>
+<screen role="text-primary"> snapped_valid | reduced_valid | reduced_parts
+---------------+---------------+---------------
+ f             | t             |             2
+(1 row)</screen>
       </refsection>
 
       <refsection>
@@ -2354,7 +2407,10 @@ np100_geometrygoesaway   | t</screen>
             Endpoints of linear geometry are preserved.
             </para>
 
-        <note><para>This function does not preserve boundaries shared between polygons.  Use <xref linkend="ST_CoverageSimplify"/> if this is required.</para></note>
+        <note><para>This function preserves topology within the input geometry.
+        A spatial relationship between two separately simplified geometries can
+        change. Use <xref linkend="ST_CoverageSimplify"/> for shared boundaries
+        of a polygonal coverage.</para></note>
 
         <para>Performed by the GEOS module.</para>
         <para role="availability" conformance="1.3.3">Availability: 1.3.3</para>
@@ -2385,6 +2441,16 @@ FROM (SELECT ST_Buffer('POINT(1 3)', 10, 12) AS geom) AS t;</programlisting>
 40);</programlisting>
 <screen role="visual-primary text-primary">MULTIPOLYGON(((90 110,80 180,10 170,20 110,90 110)),((40 80,100 100,170 180,190 70,140 10,40 80),(180 70,142.5 128.5,90 60,180 70)))</screen>
 
+            <para>On the measured line below, <xref linkend="ST_Simplify"/>
+            retains the M values of the surviving vertices. ST_SimplifyPreserveTopology
+            drops the M ordinate in this example.</para>
+<programlisting language="sql">SELECT ST_Simplify(geom, 1) AS simplified,
+       ST_SimplifyPreserveTopology(geom, 1) AS topology_preserved
+FROM (VALUES ('LINESTRING M (0 0 1,1 0 2,2 0 3)'::geometry)) AS input(geom);</programlisting>
+<screen role="text-primary">        simplified        | topology_preserved
+--------------------------+---------------------
+ LINESTRINGM(0 0 1,2 0 3) | LINESTRING(0 0,2 0)
+(1 row)</screen>
           </refsection>
 
           <refsection>
@@ -2828,6 +2894,31 @@ POLYGON((230 270,230 -45.71428571428574,36.81818181818182 92.27272727272727,135.
 POLYGON((230 -90,-110 -90,-110 43.33333333333332,36.81818181818182 92.27272727272727,230 -45.71428571428574,230 -90)))
 </screen>
 
+        <para>Build the diagram using all sites that can influence the area
+          of interest. A site outside a tile can still be the nearest site to
+          a location inside it. The <parameter>extend_to</parameter> argument
+          does not select sites or clip the diagram to a smaller tile. For a
+          tiled result, compute the diagram from the full input and then clip
+          the cells to the tiles.</para>
+
+<programlisting language="sql">WITH inputs(source, sites) AS (
+    VALUES ('all sites', 'MULTIPOINT((0 0),(0.6 0),(2 0))'::geometry),
+           ('tile only', 'MULTIPOINT((0 0),(0.6 0))'::geometry)
+)
+SELECT source, ST_X(site.geom) AS nearest_site_x
+FROM inputs
+CROSS JOIN LATERAL ST_Dump(
+    ST_VoronoiPolygons(sites, 0, ST_MakeEnvelope(0, -1, 1.6, 1))
+) AS cell
+CROSS JOIN LATERAL ST_Dump(sites) AS site
+WHERE ST_Covers(cell.geom, ST_Point(1.5, 0))
+  AND ST_Covers(cell.geom, site.geom)
+ORDER BY source;</programlisting>
+<screen>  source   | nearest_site_x
+-----------+----------------
+ all sites |              2
+ tile only |            0.6
+(2 rows)</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
