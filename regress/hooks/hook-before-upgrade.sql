@@ -1,6 +1,7 @@
 -- Stable-3.2 starts with varchar; simulate an already-upgraded text column so
 -- the dependency survives the following extension upgrade.
 ALTER TABLE spatial_ref_sys ALTER COLUMN srtext TYPE text;
+-- Preserve a user dependency on spatial_ref_sys.srtext when its type is text.
 DO $$
 BEGIN
   IF EXISTS (
@@ -15,8 +16,7 @@ BEGIN
 END;
 $$;
 
--- Recreate legacy functions as SECURITY DEFINER to prove upgrades reset both overloads.
-\i :top_builddir/regress/00-regress-install/share/contrib/postgis/legacy.sql
+-- Mark existing legacy overloads SECURITY DEFINER to prove upgrades reset both.
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
 

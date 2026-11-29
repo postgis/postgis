@@ -508,6 +508,9 @@ PostGIS 3.2.11
  - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
           time and timestamp according to the target column type
           (Darafei Praliaskouski)
+
+ - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
+          (Darafei Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)

@@ -38,6 +38,26 @@ BEGIN
 END;
 $$;
 
+-- Existing legacy installations may still have these SECURITY DEFINER from
+-- before the statistics privilege check was added to the C function.
+DO $$
+DECLARE
+    postgis_schema name;
+BEGIN
+    SELECT n.nspname INTO postgis_schema
+    FROM pg_extension e
+    JOIN pg_namespace n ON n.oid = e.extnamespace
+    WHERE e.extname = 'postgis';
+    postgis_schema := COALESCE(postgis_schema, current_schema());
+    IF to_regprocedure(format('%I.estimated_extent(text,text,text)', postgis_schema)) IS NOT NULL THEN
+        EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text,text) SECURITY INVOKER', postgis_schema);
+    END IF;
+    IF to_regprocedure(format('%I.estimated_extent(text,text)', postgis_schema)) IS NOT NULL THEN
+        EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text) SECURITY INVOKER', postgis_schema);
+    END IF;
+END;
+$$;
+
 -- First drop old aggregates
 DROP AGGREGATE IF EXISTS memgeomunion(geometry);
 DROP AGGREGATE IF EXISTS geomunion(geometry);
