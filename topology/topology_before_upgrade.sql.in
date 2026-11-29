@@ -18,6 +18,7 @@ DECLARE
   domain_array_oid oid;
   domain_base_type oid;
   domain_column record;
+  generated_columns jsonb;
   indirect_carriers text;
   old_session_replication_role text;
 BEGIN
@@ -32,6 +33,29 @@ BEGIN
     RETURN;
   END IF;
 
+  IF domain_base_type = old_domain_type::regtype THEN
+    SELECT COALESCE(
+      pg_catalog.jsonb_agg(
+        pg_catalog.jsonb_build_object(
+          'schema_name', n.nspname,
+          'relation_name', c.relname,
+          'column_name', a.attname,
+          'expression', pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+        ) ORDER BY a.attrelid, a.attnum
+      ), '[]'::jsonb
+    )
+    INTO generated_columns
+    FROM pg_catalog.pg_attribute AS a
+    JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    JOIN pg_catalog.pg_attrdef AS ad
+      ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.atttypid = domain_oid
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attgenerated = 's'
+      AND c.relkind IN ('r', 'p');
+  END IF;
+
   UPDATE pg_catalog.pg_type
   SET typbasetype = new_domain_type::regtype,
       typndims = (pg_catalog.length(new_domain_type) -
@@ -40,8 +64,9 @@ BEGIN
 
   -- Skip already-converted domains: even a no-op rewrite would fire table triggers.
   IF domain_base_type = old_domain_type::regtype THEN
-    -- These internal row rewrites must not invoke callbacks owned by the
-    -- application tables being upgraded.
+    -- Replica mode suppresses ordinary triggers but does not bypass row
+    -- security. The extension update runs as superuser, so RLS does not filter
+    -- these internal rewrites; event triggers remain governed by PostgreSQL.
     old_session_replication_role :=
       pg_catalog.current_setting('session_replication_role');
     PERFORM pg_catalog.set_config('session_replication_role', 'replica', true);
@@ -52,6 +77,7 @@ BEGIN
       JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
       WHERE a.atttypid = domain_oid
         AND a.attnum > 0 AND NOT a.attisdropped
+        AND a.attgenerated = ''
         AND c.relkind IN ('r', 'p')
     LOOP
       EXECUTE pg_catalog.format(
@@ -62,6 +88,52 @@ BEGIN
         domain_name
       );
     END LOOP;
+
+    -- PostgreSQL 17+ can reset a stored generated expression explicitly.
+    -- Older versions recompute it when an ordinary column is updated.
+    IF pg_catalog.current_setting('server_version_num')::integer >= 170000 THEN
+      FOR domain_column IN
+        SELECT entry.value ->> 'schema_name' AS schema_name,
+          entry.value ->> 'relation_name' AS relation_name,
+          entry.value ->> 'column_name' AS column_name,
+          entry.value ->> 'expression' AS expression
+        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+      LOOP
+        EXECUTE pg_catalog.format(
+          'ALTER TABLE ONLY %I.%I ALTER COLUMN %I SET EXPRESSION AS (%s)',
+          domain_column.schema_name,
+          domain_column.relation_name,
+          domain_column.column_name,
+          domain_column.expression
+        );
+      END LOOP;
+    ELSE
+      -- PostgreSQL 13-16 cannot set the same generated expression explicitly;
+      -- updating an ordinary column to itself recomputes stored generated values.
+      FOR domain_column IN
+        SELECT DISTINCT n.nspname AS schema_name,
+          c.relname AS relation_name,
+          a.attname AS column_name
+        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+        JOIN pg_catalog.pg_namespace AS n
+          ON n.nspname = entry.value ->> 'schema_name'
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+         AND c.relname = entry.value ->> 'relation_name'
+        JOIN pg_catalog.pg_attribute AS a
+          ON a.attrelid = c.oid
+         AND a.attnum > 0 AND NOT a.attisdropped
+         AND a.attgenerated = ''
+      LOOP
+        EXECUTE pg_catalog.format(
+          'UPDATE ONLY %I.%I SET %I = %I',
+          domain_column.schema_name,
+          domain_column.relation_name,
+          domain_column.column_name,
+          domain_column.column_name
+        );
+      END LOOP;
+    END IF;
 
     PERFORM pg_catalog.set_config(
       'session_replication_role', old_session_replication_role, true);
