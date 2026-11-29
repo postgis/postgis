@@ -229,20 +229,21 @@ CREATE OR REPLACE FUNCTION drop_dupe_featnames_generate_script() RETURNS text
 AS
 $$
 
-SELECT array_to_string(ARRAY(SELECT 'CREATE TEMPORARY TABLE dup AS
+SELECT array_to_string(ARRAY(SELECT 'CREATE TEMPORARY TABLE ' || pg_catalog.quote_ident(t.temp_table) || ' AS
 SELECT min(f.gid) As min_gid, f.tlid, lower(f.fullname) As fname
 	FROM ONLY ' || pg_catalog.quote_ident(t.table_schema) || '.' || pg_catalog.quote_ident(t.table_name) || ' As f
 	GROUP BY f.tlid, lower(f.fullname)
 	HAVING count(*) > 1;
 
 DELETE FROM ' || pg_catalog.quote_ident(t.table_schema) || '.' || pg_catalog.quote_ident(t.table_name) || ' AS feat
-WHERE EXISTS (SELECT tlid FROM dup WHERE feat.tlid = dup.tlid AND lower(feat.fullname) = dup.fname
+WHERE EXISTS (SELECT tlid FROM ' || pg_catalog.quote_ident(t.temp_table) || ' AS dup WHERE feat.tlid = dup.tlid AND lower(feat.fullname) = dup.fname
 		AND feat.gid > dup.min_gid);
-DROP TABLE dup;
+DROP TABLE ' || pg_catalog.quote_ident(t.temp_table) || ';
 CREATE INDEX ' || pg_catalog.quote_ident('idx_' || t.table_schema || '_' || t.table_name || '_tlid') || ' ON ' || pg_catalog.quote_ident(t.table_schema) || '.' || pg_catalog.quote_ident(t.table_name) || ' USING btree(tlid);
 ' As drop_sql_create_index
-FROM (SELECT table_name, table_schema FROM
-	information_schema.tables WHERE table_type OPERATOR(pg_catalog.=) 'BASE TABLE' AND (table_name LIKE '%featnames' ) AND table_schema IN('tiger','tiger_data')) As t
+FROM (SELECT table_name, table_schema,
+		'dup_' || pg_catalog.pg_backend_pid() || '_' || pg_catalog.md5(pg_catalog.random()::text || pg_catalog.clock_timestamp()::text) AS temp_table
+	FROM information_schema.tables WHERE table_type OPERATOR(pg_catalog.=) 'BASE TABLE' AND (table_name LIKE '%featnames' ) AND table_schema IN('tiger','tiger_data')) As t
 		LEFT JOIN pg_catalog.pg_indexes i ON
 			(i.tablename = t.table_name AND i.schemaname = t.table_schema
 				AND  indexdef LIKE '%btree%(%tlid%')
