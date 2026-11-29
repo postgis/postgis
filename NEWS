@@ -6,6 +6,9 @@ PostGIS 3.2.11
  - [raster] Support PostgreSQL 9.6 in callback validation
           (Darafei Praliaskouski)
 
+ - [raster] Resolve schema-local raster types on PostgreSQL 9.6
+          (Darafei Praliaskouski)
+
  - #6010, [raster] Exclude NODATA pixels before polygonizing
           (Paul Ramsey / Clever Elephant)
 
