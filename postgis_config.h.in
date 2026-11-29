@@ -109,6 +109,10 @@
 
 /* PROJ library version */
 #undef POSTGIS_PROJ_VERSION
+#undef POSTGIS_PROJ_PKG_DATA
+#undef POSTGIS_PROJ_PKG_DATA_EXPLICIT
+#undef HAVE_OPENAT
+#undef HAVE_FSTATAT
 
 /* Define to 1 if a warning is outputted every time a double is truncated */
 #undef POSTGIS_RASTER_WARN_ON_TRUNCATION

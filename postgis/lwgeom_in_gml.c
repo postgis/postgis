@@ -19,9 +19,9 @@
  **********************************************************************
  *
  * Copyright 2009 - 2010 Oslandia
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 /**
 * @file GML input routines.
@@ -58,6 +58,7 @@
 
 #include "../postgis_config.h"
 #include "lwgeom_pg.h"
+#include "pgis_proj.h"
 #include "liblwgeom.h"
 #include "lwgeom_transform.h"
 
@@ -355,8 +356,7 @@ gml_reproject_pa(POINTARRAY *pa, int32_t epsg_in, int32_t epsg_out)
 	snprintf(text_in, 16, "EPSG:%d", epsg_in);
 	snprintf(text_out, 16, "EPSG:%d", epsg_out);
 
-
-	lwp = lwproj_from_str(text_in, text_out);
+	lwp = lwproj_from_str_ctx(pgis_proj_context(), text_in, text_out);
 	if (!lwp)
 	{
 		gml_lwpgerror("Could not create LWPROJ*", 57);
@@ -393,7 +393,7 @@ gml_reproject_lwgeom(LWGEOM *geom, int32_t epsg_in, int32_t epsg_out)
 	snprintf(text_in, 16, "EPSG:%d", epsg_in);
 	snprintf(text_out, 16, "EPSG:%d", epsg_out);
 
-	lwp = lwproj_from_str(text_in, text_out);
+	lwp = lwproj_from_str_ctx(pgis_proj_context(), text_in, text_out);
 	if (!lwp)
 	{
 		gml_lwpgerror("Could not create LWPROJ*", 57);

@@ -3637,6 +3637,11 @@ BEGIN
 		fullver = fullver || ' (deprecated functions exist, upgrade is not complete)';
 	END IF;
 
+	IF pg_catalog.strpos(projver, ' FILE_ACCESS=SRID_ONLY') > 0 THEN
+		fullver = fullver || E'\nWARNING: PROJ cannot restrict file access. '
+			|| 'Free-form CRS definitions require superuser or pg_read_server_files. '
+			|| 'Build PostGIS with PROJ 9.6 or later and support for secure file opens.';
+	END IF;
 	RETURN fullver;
 END
 $$

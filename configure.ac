@@ -1155,6 +1155,22 @@ if test ! "$POSTGIS_PROJ_VERSION" -ge 61; then
 	AC_MSG_ERROR([PostGIS requires PROJ >= 6.1.0])
 fi
 
+AC_ARG_WITH([projdatadir],
+	[AS_HELP_STRING([--with-projdatadir=PATH], [absolute path to trusted PROJ package data])],
+	[PROJ_PKG_DATA="$withval"
+	 AC_DEFINE([POSTGIS_PROJ_PKG_DATA_EXPLICIT], [1], [Use only the specified PROJ package data directory])],
+	[if test -n "$PROJDIR"; then
+		PROJ_PKG_DATA="$PROJDIR/share/proj"
+	elif test -n "$PKG_CONFIG"; then
+		PROJ_PKG_DATA=`$PKG_CONFIG --variable=datadir proj`
+	fi])
+if test "$MINGWBUILD" = 1 && test -n "$PROJ_PKG_DATA" && command -v cygpath >/dev/null; then
+	PROJ_PKG_DATA=$(cygpath -m "$PROJ_PKG_DATA")
+fi
+PROJ_PKG_DATA=$(printf '%s' "$PROJ_PKG_DATA" | sed 's,/*$,,')
+AC_DEFINE_UNQUOTED([POSTGIS_PROJ_PKG_DATA], ["$PROJ_PKG_DATA"], [Trusted PROJ package data directory])
+AC_CHECK_FUNCS([openat fstatat])
+
 AC_DEFINE_UNQUOTED([POSTGIS_PROJ_VERSION], [$POSTGIS_PROJ_VERSION], [PROJ library version])
 AC_SUBST([POSTGIS_PROJ_VERSION])
 AC_SUBST([PROJ_CPPFLAGS])
@@ -1985,6 +2001,9 @@ else
   AC_MSG_RESULT([  PostgreSQL support:   DISABLED])
 fi
 AC_MSG_RESULT([  PROJ version:         ${PROJ_VERSION} (${POSTGIS_PROJ_VERSION})])
+if test "$POSTGIS_PROJ_VERSION" -lt 90600; then
+  AC_MSG_WARN([PROJ ${PROJ_VERSION}: insecure, cannot restrict file access. Free-form CRS definitions require superuser or pg_read_server_files. Upgrade PROJ to 9.6 or later.])
+fi
 AC_MSG_RESULT([  Libxml2 config:       ${XML2CONFIG}])
 AC_MSG_RESULT([  Libxml2 version:      ${POSTGIS_LIBXML2_VERSION}])
 AC_MSG_RESULT([  JSON-C support:       ${HAVE_JSON}])

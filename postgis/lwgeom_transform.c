@@ -37,7 +37,7 @@
 #include "lwgeodetic.h"
 #include "stringbuffer.h"
 #include "lwgeom_transform.h"
-
+#include "pgis_proj.h"
 
 Datum transform(PG_FUNCTION_ARGS);
 Datum transform_geom(PG_FUNCTION_ARGS);
@@ -135,7 +135,7 @@ Datum transform_geom(PG_FUNCTION_ARGS)
 
 	/* now we have a geometry, and input/output PJ structs. */
 	geom = lwgeom_from_gserialized(gser);
-	rv = lwgeom_transform_from_str(geom, input_srs, output_srs);
+	rv = lwgeom_transform_from_str_ctx(pgis_proj_text_context(), geom, input_srs, output_srs);
 	pfree(input_srs);
 	pfree(output_srs);
 
@@ -181,7 +181,7 @@ Datum transform_pipeline_geom(PG_FUNCTION_ARGS)
 	result_srid = PG_GETARG_INT32(3);
 
 	geom = lwgeom_from_gserialized(gser);
-	rv = lwgeom_transform_pipeline(geom, input_pipeline, is_forward);
+	rv = lwgeom_transform_pipeline_ctx(pgis_proj_text_context(), geom, input_pipeline, is_forward);
 	pfree(input_pipeline);
 
 	if (rv == LW_FAILURE)
@@ -228,6 +228,9 @@ Datum postgis_proj_version(PG_FUNCTION_ARGS)
 		stringbuffer_aprintf(&sb, " DATABASE_PATH=%s", proj_context_get_database_path(NULL));
 
 #endif
+
+	if (!pgis_proj_file_policy_available())
+		stringbuffer_append(&sb, " FILE_ACCESS=SRID_ONLY");
 
 	PG_RETURN_POINTER(cstring_to_text(stringbuffer_getstring(&sb)));
 }
@@ -339,7 +342,7 @@ srs_tuple_from_entry(const struct srs_entry* entry, TupleDesc tuple_desc)
 	HeapTuple tuple;
 	Datum tuple_data[7] = {0, 0, 0, 0, 0, 0, 0};
 	bool  tuple_null[7] = {true, true, true, true, true, true, true};
-	PJ_CONTEXT * ctx = NULL;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 	const char * const empty_options[2] = {NULL};
 	const char * const wkt_options[2] = {"MULTILINE=NO", NULL};
 	const char * srtext;
@@ -433,11 +436,10 @@ srs_state_codes(const char* auth_name, struct srs_data *state)
 	*/
 	#define ntypes 3
 	PJ_TYPE types[ntypes] = {PJ_TYPE_PROJECTED_CRS, PJ_TYPE_GEOGRAPHIC_CRS, PJ_TYPE_COMPOUND_CRS};
-	uint32_t j;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 
-	for (j = 0; j < ntypes; j++)
+	for (uint32_t j = 0; j < ntypes; j++)
 	{
-		PJ_CONTEXT *ctx = NULL;
 		int allow_deprecated = 0;
 		PJ_TYPE type = types[j];
 		PROJ_STRING_LIST codes_ptr = proj_get_codes_from_database(ctx, auth_name, type, allow_deprecated);
@@ -469,7 +471,7 @@ srs_find_planar(const char *auth_name, const LWGEOM *bounds, struct srs_data *st
 	PJ_TYPE types[1] = {PJ_TYPE_PROJECTED_CRS};
 	PROJ_CRS_INFO **crs_list_ptr, **crs_list;
 	int crs_count;
-	PJ_CONTEXT *ctx = NULL;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 
 	PROJ_CRS_LIST_PARAMETERS *params = proj_get_crs_list_parameters_create();
 	params->types = types;
