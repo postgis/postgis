@@ -219,8 +219,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-811, Remove pointer addresses from error and notice messages (Andrew Kroh)
  - GT-943, Make legacy Estimated_Extent use caller privileges
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
- - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
-          statistics (reported by Sven Klemm / Tiger Data;
+ - GT-1005, ST_EstimatedExtent and spatial statistics functions
+          reject access without table privileges or under row-level security
+          (reported by Sven Klemm / Tiger Data;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-814, [raster] Respect the enabled GDAL drivers setting (Andrew Kroh)
  - GT-857, [raster] Validate map-algebra callback signatures and privileges
