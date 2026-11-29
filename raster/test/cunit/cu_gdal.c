@@ -376,7 +376,7 @@ test_raster_to_gdal()
 	}
 
 	/* add check that band isn't NODATA */
-	CU_ASSERT_EQUAL(rt_band_check_is_nodata(band), FALSE);
+	CU_ASSERT_FALSE(rt_band_check_is_nodata(band));
 
 	gdal = rt_raster_to_gdal(raster, srs, "PNG", NULL, &gdalSize);
 	/*printf("gdalSize: %d\n", (int) gdalSize);*/

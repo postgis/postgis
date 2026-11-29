@@ -767,8 +767,7 @@ rt_errorstate rt_band_get_pixel(rt_band band, int x, int y, double *value, int *
  * to check for pixels with value
  * @param npixels : return set of rt_pixel object or NULL
  *
- * @return -1 on error, otherwise the number of rt_pixel objects
- * in npixels
+ * @return number of rt_pixel objects in npixels, or zero after an error
  */
 uint32_t rt_band_get_nearest_pixel(rt_band band,
 				   int x,
@@ -787,13 +786,13 @@ uint32_t rt_band_get_nearest_pixel(rt_band band,
  * @param searchcount : the number of search values
  * @param pixels : pixels with the search value
  *
- * @return -1 on error, otherwise number of pixels
+ * @return number of pixels, or zero after an error
  */
-int rt_band_get_pixel_of_value(rt_band band,
-			       int exclude_nodata_value,
-			       double *searchset,
-			       int searchcount,
-			       rt_pixel *pixels);
+uint32_t rt_band_get_pixel_of_value(rt_band band,
+				    int exclude_nodata_value,
+				    double *searchset,
+				    int searchcount,
+				    rt_pixel *pixels);
 
 /**
  * Returns the minimal possible value for the band according to the pixel type.
@@ -811,7 +810,7 @@ double rt_band_get_min_value(rt_band band);
  *
  * @return TRUE if the band is only nodata values, FALSE otherwise
  */
-int rt_band_check_is_nodata(rt_band band);
+bool rt_band_check_is_nodata(rt_band band);
 
 /**
  * Compare clamped value to band's clamped NODATA value
