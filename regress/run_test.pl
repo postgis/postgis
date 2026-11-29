@@ -2062,15 +2062,16 @@ sub drop_spatial
 	{
 		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_rtpostgis.sql");
 	}
-	if ( $OPT_WITH_SFCGAL )
-	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_sfcgal.sql");
-	}
 	if ( $OPT_LEGACY )
 	{
 		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_legacy.sql");
 	}
 	load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_postgis.sql");
+	if ( $OPT_WITH_SFCGAL )
+	{
+		# Uninstall SFCGAL after core; the reverse order can leave dependent aliases behind.
+		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_sfcgal.sql");
+	}
 
   	return 1;
 }
