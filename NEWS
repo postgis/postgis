@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-815, Check postgis.enable_outdb_rasters when creating out-db bands
+          (Andrew Kroh / ClickHouse)
+
  - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)
  - #5493, Preserve retired functions used by views during core and raster upgrades (Sandro Santilli)
  - #5033, Use SQL wrappers for retained deprecated C functions (Sandro Santilli)

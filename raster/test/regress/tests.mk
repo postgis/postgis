@@ -119,6 +119,7 @@ RASTER_TEST_SREL = \
 	$(topsrcdir)/raster/test/regress/rt_iscoveragetile
 
 RASTER_TEST_BUGS = \
+	$(topsrcdir)/raster/test/regress/rt_outdb_guc \
 	$(topsrcdir)/raster/test/regress/bug_test_car5 \
 	$(topsrcdir)/raster/test/regress/permitted_gdal_drivers \
 	$(topsrcdir)/raster/test/regress/tickets
