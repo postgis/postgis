@@ -15,3 +15,4 @@ DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 
 -- Drop deprecated functions
 \i :regdir/hooks/drop-deprecated-functions.sql
+\i :regdir/00-regress-install/share/contrib/postgis/uninstall_legacy.sql
