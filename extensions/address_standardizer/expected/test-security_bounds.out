@@ -124,4 +124,16 @@ SELECT 'security_bounds_ok' AS security_bounds_ok;
 --------------------
  security_bounds_ok
 (1 row)
-
+CREATE TEMP TABLE invalid_token_lex AS SELECT * FROM scanner_lex WHERE false;
+INSERT INTO invalid_token_lex VALUES (2, 1, 'BAD', 'SENTINEL', 30);
+DO $$
+DECLARE
+    result stdaddr;
+BEGIN
+    result := standardize_address('invalid_token_lex', 'scanner_gaz', 'scanner_rules', '1 BAD', '');
+    IF result.name IS DISTINCT FROM 'BAD' THEN
+        RAISE EXCEPTION 'invalid lexicon token affected output: %', result;
+    END IF;
+END
+$$;
+INSERT 0 1

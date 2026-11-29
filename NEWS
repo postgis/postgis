@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+- [address_standardizer] Reject out-of-range lexicon tokens
+  (reported by Dickson Wu; fixed by Darafei Praliaskouski)
 - [address_standardizer] Reject input beyond the morpheme array limit
   (reported by Zachariah Mithani / AploSec; fixed by Darafei Praliaskouski)
 
