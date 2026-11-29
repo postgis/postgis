@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2009-2011 Olivier Courtin <olivier.courtin@oslandia.com>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -67,8 +68,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 	static const char* default_prefix = "gml:"; /* default prefix */
 	const char* prefix = default_prefix;
 	const char* gml_id = NULL;
-	size_t len;
-	char *gml_id_buf, *prefix_buf;
+	char *prefix_buf;
 	text *prefix_text, *gml_id_text;
 
 	/*
@@ -121,12 +121,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		}
 		else
 		{
-			len = VARSIZE_ANY_EXHDR(prefix_text);
-			prefix_buf = palloc(len + 2); /* +2 is one for the ':' and one for term null */
-			memcpy(prefix_buf, VARDATA(prefix_text), len);
-			/* add colon and null terminate */
-			prefix_buf[len] = ':';
-			prefix_buf[len+1] = '\0';
+			prefix_buf = postgis_prepare_xml_prefix(prefix_text, "GML prefix");
 			prefix = prefix_buf;
 		}
 	}
@@ -141,11 +136,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		}
 		else
 		{
-			len = VARSIZE_ANY_EXHDR(gml_id_text);
-			gml_id_buf = palloc(len+1);
-			memcpy(gml_id_buf, VARDATA(gml_id_text), len);
-			gml_id_buf[len] = '\0';
-			gml_id = gml_id_buf;
+			gml_id = postgis_xml_escape_attr_value(text_to_cstring(gml_id_text));
 		}
 	}
 	argnum++;
@@ -378,13 +369,7 @@ Datum LWGEOM_asX3D(PG_FUNCTION_ARGS)
 		}
 		else
 		{
-			/* +2 is one for the ':' and one for term null */
-			defidbuf = palloc(VARSIZE_ANY_EXHDR(defid_text)+2);
-			memcpy(defidbuf, VARDATA(defid_text),
-			       VARSIZE_ANY_EXHDR(defid_text));
-			/* add colon and null terminate */
-			defidbuf[VARSIZE_ANY_EXHDR(defid_text)] = ':';
-			defidbuf[VARSIZE_ANY_EXHDR(defid_text)+1] = '\0';
+			defidbuf = postgis_prepare_xml_prefix(defid_text, "X3D defid");
 			defid = defidbuf;
 		}
 	}
