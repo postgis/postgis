@@ -187,10 +187,12 @@ CreateFeatureDirect(flatbuffers::FlatBufferBuilder &_fbb,
 	return FlatGeobuf::CreateFeature(_fbb, geometry, properties__, columns__);
 }
 
-inline const FlatGeobuf::Feature *GetFeature(const void *buf)
+inline const FlatGeobuf::Feature *
+GetFeature(const void *buf)
 { return flatbuffers::GetRoot<FlatGeobuf::Feature>(buf); }
 
-inline const FlatGeobuf::Feature *GetSizePrefixedFeature(const void *buf)
+inline const FlatGeobuf::Feature *
+GetSizePrefixedFeature(const void *buf)
 { return flatbuffers::GetSizePrefixedRoot<FlatGeobuf::Feature>(buf); }
 
 inline bool

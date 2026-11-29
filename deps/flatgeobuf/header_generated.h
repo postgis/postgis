@@ -573,10 +573,12 @@ CreateHeaderDirect(flatbuffers::FlatBufferBuilder &_fbb,
 					metadata__);
 }
 
-inline const FlatGeobuf::Header *GetHeader(const void *buf)
+inline const FlatGeobuf::Header *
+GetHeader(const void *buf)
 { return flatbuffers::GetRoot<FlatGeobuf::Header>(buf); }
 
-inline const FlatGeobuf::Header *GetSizePrefixedHeader(const void *buf)
+inline const FlatGeobuf::Header *
+GetSizePrefixedHeader(const void *buf)
 { return flatbuffers::GetSizePrefixedRoot<FlatGeobuf::Header>(buf); }
 
 inline bool

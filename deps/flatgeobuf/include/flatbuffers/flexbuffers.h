@@ -865,7 +865,8 @@ inline Reference GetRoot(const uint8_t *buffer, size_t size) {
   return Reference(end, byte_width, packed_type);
 }
 
-inline Reference GetRoot(const std::vector<uint8_t> &buffer)
+inline Reference
+GetRoot(const std::vector<uint8_t> &buffer)
 { return GetRoot(flatbuffers::vector_data(buffer), buffer.size()); }
 
 // Flags that configure how the Builder behaves.

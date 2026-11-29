@@ -230,7 +230,7 @@ static void test_wkb_out_multisurface(void) {}
 static void test_wkb_out_polyhedralsurface(void)
 {
 	//	cu_wkb("POLYHEDRALSURFACE(((0 0 0 0,0 0 1 0,0 1 0 2,0 0 0 0)),((0 0 0 0,0 1 0 0,1 0 0 4,0 0 0 0)),((0 0
-	//0 0,1 0 0 0,0 0 1 6,0 0 0 0)),((1 0 0 0,0 1 0 0,0 0 1 0,1 0 0 0)))"); 	CU_ASSERT_STRING_EQUAL(s, t);
+	// 0 0,1 0 0 0,0 0 1 6,0 0 0 0)),((1 0 0 0,0 1 0 0,0 0 1 0,1 0 0 0)))"); 	CU_ASSERT_STRING_EQUAL(s, t);
 	//	printf("\nnew: %s\nold: %s\n",s,t);
 }
 

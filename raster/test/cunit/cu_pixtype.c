@@ -44,7 +44,8 @@ test_pixtype_size()
 
 static void
 test_pixtype_alignment()
-{ /* rt_pixtype_alignment() just forwards to rt_pixtype_size() */ }
+{ /* rt_pixtype_alignment() just forwards to rt_pixtype_size() */
+}
 
 static void
 test_pixtype_name()

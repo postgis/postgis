@@ -995,11 +995,8 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
  * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
 rt_raster
-rt_raster_compute_skewed_raster(
-	rt_envelope extent,
-	double *skew,
-	double *scale
-) {
+rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
+{
 	double sx, syg, kx, ky, det;
 	double col_nums[4], row_nums[4];
 	double col_min, col_max, row_min, row_max;
@@ -1012,18 +1009,20 @@ rt_raster_compute_skewed_raster(
 	if (scale == NULL || skew == NULL)
 		return NULL;
 
-	if (FLT_EQ(scale[0], 0.0) || FLT_EQ(scale[1], 0.0)) {
+	if (FLT_EQ(scale[0], 0.0) || FLT_EQ(scale[1], 0.0))
+	{
 		rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
 		return NULL;
 	}
 
-	sx  = fabs(scale[0]);
-	syg = -fabs(scale[1]);   /* gt[5]: negative for north-up */
-	kx  = skew[0];
-	ky  = skew[1];
+	sx = fabs(scale[0]);
+	syg = -fabs(scale[1]); /* gt[5]: negative for north-up */
+	kx = skew[0];
+	ky = skew[1];
 	det = sx * syg - kx * ky;
 
-	if (FLT_EQ(det, 0.0)) {
+	if (FLT_EQ(det, 0.0))
+	{
 		rterror("rt_raster_compute_skewed_raster: Degenerate geotransform (determinant is zero)");
 		return NULL;
 	}
@@ -1040,11 +1039,16 @@ rt_raster_compute_skewed_raster(
 
 	col_min = col_max = col_nums[0];
 	row_min = row_max = row_nums[0];
-	for (i = 1; i < 4; i++) {
-		if (col_nums[i] < col_min) col_min = col_nums[i];
-		if (col_nums[i] > col_max) col_max = col_nums[i];
-		if (row_nums[i] < row_min) row_min = row_nums[i];
-		if (row_nums[i] > row_max) row_max = row_nums[i];
+	for (i = 1; i < 4; i++)
+	{
+		if (col_nums[i] < col_min)
+			col_min = col_nums[i];
+		if (col_nums[i] > col_max)
+			col_max = col_nums[i];
+		if (row_nums[i] < row_min)
+			row_min = row_nums[i];
+		if (row_nums[i] > row_max)
+			row_max = row_nums[i];
 	}
 
 	K1 = (det < 0.0) ? col_max : col_min;
@@ -1052,18 +1056,27 @@ rt_raster_compute_skewed_raster(
 
 	/* Tiny safety margin so FP rounding can't place boundary corners just outside */
 	eps = (fabs(K1) + fabs(K2) + fabs(det)) * DBL_EPSILON * 16.0;
-	if (det < 0.0) { K1 += eps; K2 += eps; }
-	else           { K1 -= eps; K2 -= eps; }
+	if (det < 0.0)
+	{
+		K1 += eps;
+		K2 += eps;
+	}
+	else
+	{
+		K1 -= eps;
+		K2 -= eps;
+	}
 
 	/* Solve: syg*ulx - kx*uly = K1,  -ky*ulx + sx*uly = K2 */
-	ulx = (sx  * K1 + kx  * K2) / det;
-	uly = (ky  * K1 + syg * K2) / det;
+	ulx = (sx * K1 + kx * K2) / det;
+	uly = (ky * K1 + syg * K2) / det;
 
-	width  = (int)floor((col_max - col_min) / fabs(det)) + 1;
+	width = (int)floor((col_max - col_min) / fabs(det)) + 1;
 	height = (int)floor((row_max - row_min) / fabs(det)) + 1;
 
 	raster = rt_raster_new(width, height);
-	if (raster == NULL) {
+	if (raster == NULL)
+	{
 		rterror("rt_raster_compute_skewed_raster: Could not create output raster");
 		return NULL;
 	}
@@ -1073,7 +1086,6 @@ rt_raster_compute_skewed_raster(
 
 	return raster;
 }
-
 
 /**
  * Return TRUE if the raster is empty. i.e. is NULL, width = 0 or height = 0
@@ -2707,12 +2719,9 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		RASTER_DEBUG(3, "Computing skewed extent's envelope");
 
-		skewedrast = rt_raster_compute_skewed_raster(
-			extent,
-			_skew,
-			_scale
-		);
-		if (skewedrast == NULL) {
+		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale);
+		if (skewedrast == NULL)
+		{
 			rterror("rt_raster_gdal_rasterize: Could not compute skewed raster");
 
 			OGR_G_DestroyGeometry(src_geom);

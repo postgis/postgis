@@ -1476,12 +1476,7 @@ rt_errorstate rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **peri
  *
  * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
-rt_raster
-rt_raster_compute_skewed_raster(
-	rt_envelope extent,
-	double *skew,
-	double *scale
-);
+rt_raster rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale);
 
 /**
  * Get a raster pixel as a polygon.

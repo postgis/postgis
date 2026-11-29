@@ -1132,7 +1132,7 @@ asgml3_poly_buf(const LWPOLY *poly,
 
 	ptr += pointArray_toGML3(poly->rings[0], ptr, precision, opts);
 	ptr += sprintf(ptr, "</%sposList></%sLinearRing></%sexterior>", prefix, prefix, prefix);
-	for (i=1; i<poly->nrings; i++)
+	for (i = 1; i < poly->nrings; i++)
 	{
 		ptr += sprintf(ptr, "<%sinterior><%sLinearRing>", prefix, prefix);
 		if (IS_DIMS(opts))

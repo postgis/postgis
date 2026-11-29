@@ -1005,17 +1005,20 @@ CreateSchemaDirect(flatbuffers::FlatBufferBuilder &_fbb,
 	    _fbb, objects__, enums__, file_ident__, file_ext__, root_table, services__, advanced_features);
 }
 
-inline const reflection::Schema *GetSchema(const void *buf)
+inline const reflection::Schema *
+GetSchema(const void *buf)
 { return flatbuffers::GetRoot<reflection::Schema>(buf); }
 
-inline const reflection::Schema *GetSizePrefixedSchema(const void *buf)
+inline const reflection::Schema *
+GetSizePrefixedSchema(const void *buf)
 { return flatbuffers::GetSizePrefixedRoot<reflection::Schema>(buf); }
 
 inline const char *SchemaIdentifier() {
   return "BFBS";
 }
 
-inline bool SchemaBufferHasIdentifier(const void *buf)
+inline bool
+SchemaBufferHasIdentifier(const void *buf)
 { return flatbuffers::BufferHasIdentifier(buf, SchemaIdentifier()); }
 
 inline bool
