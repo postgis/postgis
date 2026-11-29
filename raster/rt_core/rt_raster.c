@@ -1008,8 +1008,9 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 
 	if (scale == NULL || skew == NULL)
 		return NULL;
+	LW_ON_INTERRUPT(return NULL);
 
-	if (FLT_EQ(scale[0], 0.0) || FLT_EQ(scale[1], 0.0))
+	if ((scale[0] == 0.0 || isnan(scale[0])) || (scale[1] == 0.0 || isnan(scale[1])))
 	{
 		rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
 		return NULL;
@@ -1021,9 +1022,9 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	ky = skew[1];
 	det = sx * syg - kx * ky;
 
-	if (FLT_EQ(det, 0.0))
+	if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * (fabs(sx * syg) + fabs(kx * ky)))
 	{
-		rterror("rt_raster_compute_skewed_raster: Degenerate geotransform (determinant is zero)");
+		rterror("rt_raster_compute_skewed_raster: Degenerate or non-finite geotransform determinant");
 		return NULL;
 	}
 
@@ -2608,7 +2609,8 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	    3, "Suggested raster envelope: %f, %f, %f, %f", extent.MinX, extent.MinY, extent.MaxX, extent.MaxY);
 
 	/* user-defined scale */
-	if ((NULL != scale_x) && (NULL != scale_y) && (FLT_NEQ(*scale_x, 0.0)) && (FLT_NEQ(*scale_y, 0.0)))
+	if ((NULL != scale_x) && (NULL != scale_y) && (!isnan(*scale_x) && *scale_x != 0.0) &&
+	    (!isnan(*scale_y) && *scale_y != 0.0))
 	{
 		/* for now, force scale to be in left-right, top-down orientation */
 		_scale[0] = fabs(*scale_x);
@@ -2713,7 +2715,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	}
 
 	/* reprocess extent if skewed */
-	if (FLT_NEQ(_skew[0], 0.0) || FLT_NEQ(_skew[1], 0.0))
+	if ((!isnan(_skew[0]) && _skew[0] != 0.0) || (!isnan(_skew[1]) && _skew[1] != 0.0))
 	{
 		rt_raster skewedrast;
 
@@ -2953,7 +2955,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			_gt[1] = *scale_x;
 
 			/* check for skew */
-			if (NULL != skew_x && FLT_NEQ(*skew_x, 0.0))
+			if (NULL != skew_x && !isnan(*skew_x) && *skew_x != 0.0)
 				_gt[2] = *skew_x;
 		}
 		/* positive scale-y */
@@ -2978,7 +2980,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			_gt[5] = *scale_y;
 
 			/* check for skew */
-			if (NULL != skew_y && FLT_NEQ(*skew_y, 0.0))
+			if (NULL != skew_y && !isnan(*skew_y) && *skew_y != 0.0)
 				_gt[4] = *skew_y;
 		}
 	}

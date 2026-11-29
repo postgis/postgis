@@ -184,7 +184,7 @@ test_raster_compute_skewed_raster()
 	scale[0] = 0.0001;
 	scale[1] = -0.0001;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
 
 	CU_ASSERT(rast != NULL);
 	if (rast != NULL)
@@ -198,7 +198,7 @@ test_raster_compute_skewed_raster()
 	scale[0] = 0.00010000000000000005;
 	scale[1] = -0.00010000000000000005;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
 
 	CU_ASSERT(rast == NULL);
 	if (rast != NULL)
@@ -218,7 +218,7 @@ test_raster_compute_skewed_raster()
 	scale[0] = 0.0000001;
 	scale[1] = -0.0000001;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 1);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
 	CU_ASSERT(rast != NULL);
 	if (rast != NULL)
 		cu_free_raster(rast);
@@ -240,7 +240,7 @@ test_raster_compute_skewed_raster_interrupt(void)
 	extent.UpperLeftY = extent.MaxY;
 
 	lwgeom_request_interrupt();
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
 	lwgeom_cancel_interrupt();
 
 	CU_ASSERT_PTR_NULL(rast);
