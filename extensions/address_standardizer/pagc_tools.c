@@ -139,11 +139,11 @@ char_append(const char *div, char *dest, const char *src, int max_wid)
 	/* -- skip the delimitor if dest is empty -- */
 	if (*dest == SENTINEL)
 	{
-		append_string_to_max(dest, (char *)src, max_wid);
+		append_string_to_max(dest, src, max_wid);
 		return;
 	}
-	append_string_to_max(dest, (char *)div, max_wid);
-	append_string_to_max(dest, (char *)src, max_wid);
+	append_string_to_max(dest, div, max_wid);
+	append_string_to_max(dest, src, max_wid);
 }
 
 const char *
@@ -318,11 +318,12 @@ fast_reverse_endian(char *location_to_reverse, int bytes_to_reverse)
 pagc_tools.c (append_string_to_max ) = format.c (format_ncat)
 =================================================================*/
 void
-append_string_to_max(char *dest_buf_start, char *src_str_start, int buf_size)
+append_string_to_max(char *dest_buf_start, const char *src_str_start, int buf_size)
 {
 
 	char a;
-	char *d_ptr, *s_ptr, *buf_end;
+	char *d_ptr, *buf_end;
+	const char *s_ptr;
 
 	buf_end = dest_buf_start + buf_size - 1;
 	/* -- move to the end without reading beyond a full destination -- */

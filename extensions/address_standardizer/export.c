@@ -225,54 +225,54 @@ send_fields_to_stream(char **__standard_fields__, FILE *__dest_file__, int opt, 
 		{
 			if (opt < NO_FORMAT)
 			{
-				char *__source_start_tag__;
+				const char *__source_start_tag__;
 				if (is_landmark)
 				{
 					switch (loc)
 					{
 					case FEATNAME:
-						__source_start_tag__ = (char *)__land_field_start_tag__[0][opt];
+						__source_start_tag__ = __land_field_start_tag__[0][opt];
 						break;
 					case FEATTYPE:
-						__source_start_tag__ = (char *)__land_field_start_tag__[1][opt];
+						__source_start_tag__ = __land_field_start_tag__[1][opt];
 						break;
 					case FEATAREA:
-						__source_start_tag__ = (char *)__land_field_start_tag__[2][opt];
+						__source_start_tag__ = __land_field_start_tag__[2][opt];
 						break;
 					default:
-						__source_start_tag__ = (char *)__field_start_tag__[loc][opt];
+						__source_start_tag__ = __field_start_tag__[loc][opt];
 					}
 				}
 				else
 				{
-					__source_start_tag__ = (char *)__field_start_tag__[loc][opt];
+					__source_start_tag__ = __field_start_tag__[loc][opt];
 				}
 				append_string_to_max(__line_buf__, __source_start_tag__, STREAM_BUF_SIZE);
 			}
 			append_string_to_max(__line_buf__, __field_string__, STREAM_BUF_SIZE);
 			if (opt < NO_FORMAT)
 			{
-				char *__source_end_tag__;
+				const char *__source_end_tag__;
 				if (is_landmark)
 				{
 					switch (loc)
 					{
 					case FEATNAME:
-						__source_end_tag__ = (char *)__land_field_tag_end__[0][opt];
+						__source_end_tag__ = __land_field_tag_end__[0][opt];
 						break;
 					case FEATTYPE:
-						__source_end_tag__ = (char *)__land_field_tag_end__[1][opt];
+						__source_end_tag__ = __land_field_tag_end__[1][opt];
 						break;
 					case FEATAREA:
-						__source_end_tag__ = (char *)__land_field_tag_end__[2][opt];
+						__source_end_tag__ = __land_field_tag_end__[2][opt];
 						break;
 					default:
-						__source_end_tag__ = (char *)__field_tag_end__[loc][opt];
+						__source_end_tag__ = __field_tag_end__[loc][opt];
 					}
 				}
 				else
 				{
-					__source_end_tag__ = (char *)__field_tag_end__[loc][opt];
+					__source_end_tag__ = __field_tag_end__[loc][opt];
 				}
 				append_string_to_max(__line_buf__, __source_end_tag__, STREAM_BUF_SIZE);
 			}
