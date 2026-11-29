@@ -17,11 +17,13 @@ CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_domain_type(
 DECLARE
   domain_oid oid;
   domain_array_oid oid;
+  domain_base_type oid;
   domain_column record;
   indirect_carriers text;
+  old_session_replication_role text;
 BEGIN
-  SELECT t.oid, t.typarray
-  INTO domain_oid, domain_array_oid
+  SELECT t.oid, t.typarray, t.typbasetype
+  INTO domain_oid, domain_array_oid, domain_base_type
   FROM pg_catalog.pg_type AS t
   WHERE t.typnamespace = 'topology'::regnamespace
     AND t.typname = domain_name
@@ -37,22 +39,34 @@ BEGIN
                   pg_catalog.length(pg_catalog.replace(new_domain_type, '[]', ''))) / 2
   WHERE oid = domain_oid;
 
-  FOR domain_column IN
-    SELECT a.attrelid, a.attname
-    FROM pg_catalog.pg_attribute AS a
-    JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
-    WHERE a.atttypid = domain_oid
-      AND a.attnum > 0 AND NOT a.attisdropped
-      AND c.relkind IN ('r', 'p')
-  LOOP
-    EXECUTE pg_catalog.format(
-      'UPDATE ONLY %s SET %I = %I::text::topology.%I',
-      domain_column.attrelid::regclass,
-      domain_column.attname,
-      domain_column.attname,
-      domain_name
-    );
-  END LOOP;
+  -- Skip already-converted domains: even a no-op rewrite would fire table triggers.
+  IF domain_base_type = old_domain_type::regtype THEN
+    -- These internal row rewrites must not invoke callbacks owned by the
+    -- application tables being upgraded.
+    old_session_replication_role :=
+      pg_catalog.current_setting('session_replication_role');
+    PERFORM pg_catalog.set_config('session_replication_role', 'replica', true);
+
+    FOR domain_column IN
+      SELECT a.attrelid, a.attname
+      FROM pg_catalog.pg_attribute AS a
+      JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+      WHERE a.atttypid = domain_oid
+        AND a.attnum > 0 AND NOT a.attisdropped
+        AND c.relkind IN ('r', 'p')
+    LOOP
+      EXECUTE pg_catalog.format(
+        'UPDATE ONLY %s SET %I = %I::text::topology.%I',
+        domain_column.attrelid::regclass,
+        domain_column.attname,
+        domain_column.attname,
+        domain_name
+      );
+    END LOOP;
+
+    PERFORM pg_catalog.set_config(
+      'session_replication_role', old_session_replication_role, true);
+  END IF;
 
   SELECT pg_catalog.string_agg(carrier, ', ')
   INTO indirect_carriers
