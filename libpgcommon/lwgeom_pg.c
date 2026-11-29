@@ -610,36 +610,36 @@ postgis_guc_var_compare(const void *a, const void *b)
  * we have a potential conflict, of the sort experienced during an
  * extension upgrade.
  */
-int
+bool
 postgis_guc_find_option(const char *name)
 {
-	const char **key = &name;
-	struct config_generic **res;
+	struct config_generic *res;
 
-	/*
-	 * By equating const char ** with struct config_generic *, we are assuming
-	 * the name field is first in config_generic.
-	 */
 #if POSTGIS_PGSQL_VERSION >= 160
-	res = (struct config_generic **)find_option((void *)&key, false, true, ERROR);
+	/* PG16 changed find_option() to take the name, not its address. */
+	res = find_option(name, false, true, ERROR);
 #else
-	res = (struct config_generic **)bsearch((void *)&key,
-						(void *)get_guc_variables(),
-						GetNumConfigOptions(),
-						sizeof(struct config_generic *),
-						postgis_guc_var_compare);
+	{
+		const char **key = &name;
+		struct config_generic **res_ptr = (struct config_generic **)bsearch((void *)&key,
+										    (void *)get_guc_variables(),
+										    GetNumConfigOptions(),
+										    sizeof(struct config_generic *),
+										    postgis_guc_var_compare);
+		res = res_ptr ? *res_ptr : NULL;
+	}
 #endif
 
 	/* Found nothing? Good */
 	if (!res)
-		return 0;
+		return false;
 
 	/* Hm, you found something, but maybe it's just a placeholder? */
 	/* We'll consider a placehold a "not found" */
-	if ((*res)->flags & GUC_CUSTOM_PLACEHOLDER)
-		return 0;
+	if (res->flags & GUC_CUSTOM_PLACEHOLDER)
+		return false;
 
-	return 1;
+	return true;
 }
 
 /*
