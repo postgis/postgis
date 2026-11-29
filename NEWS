@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+- [tiger_geocoder] Quote identifiers in generated maintenance SQL
+  (Darafei Praliaskouski)
+
 - [address_standardizer] Safely truncate full output fields (reported by Bill Sahar; fixed by Darafei Praliaskouski)
 - [address_standardizer] Reject out-of-range lexicon tokens
   (reported by Dickson Wu; fixed by Darafei Praliaskouski)
