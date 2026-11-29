@@ -7648,7 +7648,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						spi_argcount[i]++;
 						argpos[i][j] = k++;
 
-						sprintf(place, "$%d", k);
+						sprintf(place, "$%u", k);
 					}
 					else
 						argpos[i][j] = 0;
