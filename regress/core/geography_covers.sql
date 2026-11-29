@@ -41,7 +41,7 @@ SELECT c, ST_Covers(g::geography, g::geography) FROM
     ('geog_covers_self_point', 'POINT (0 20)'),
     ('geog_covers_self_line', 'LINESTRING (35 35, 35 15, 15 15)'),
     ('geog_covers_self_polygon', 'POLYGON((0 40, 40 40, 40 0, 0 0, 0 40))')
-) AS u(c, g)
+) AS u(c, g);
 
 SELECT 'geog_covers_line_empty_member', ST_Covers(
 	'LINESTRING(0 0, 1 1)'::geography,
@@ -53,5 +53,5 @@ SELECT 'geog_covers_poly_empty_member', ST_Covers(
 );
 SELECT 'empty_member_distance', ST_DWithin('MULTIPOINT(EMPTY,(0 0))'::geography, 'POINT(1 0)'::geography, 1),
  ST_DWithin('MULTIPOINT(EMPTY,(0 0))'::geography, 'POINT(1 0)'::geography, 111320),
- round(ST_DistanceSpheroid('MULTIPOINT(EMPTY,(0 0))'::geometry, 'POINT(1 0)'::geometry)::numeric, 3),
+ round(ST_DistanceSpheroid('MULTIPOINT(EMPTY,(0 0))'::geometry, 'POINT(1 0)'::geometry, 'SPHEROID["WGS 84",6378137,298.257223563]')::numeric, 3),
  round(_ST_DistanceUnCached('POINT(1 0)'::geography, 'MULTIPOINT(EMPTY,(0 0))'::geography)::numeric, 3);
