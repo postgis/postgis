@@ -2,14 +2,14 @@
    "name": "postgis_topology",
    "abstract": "PostGIS Topology OGC/SQL-MM compliant spatial extender for PostgreSQL",
    "description": "This module provides GIS Topology geometry types and functions",
-   "version": "3.7.0dev",
+   "version": "3.8.0dev",
    "release_status": "stable",
    "maintainer": "PostGIS Steering Committee",
    "license": "gpl_2",
    "provides": {
       "postgis_raster": {
          "abstract": "PostGIS SQL/MM Topology types and functions",
-         "version": "3.7.0dev",
+         "version": "3.8.0dev",
          "file": "sql/postgis_topology.sql",
          "docfile": "doc/postgis.md"
       }
@@ -19,7 +19,7 @@
          "requires": {
             "plpgsql": 0,
             "PostgreSQL": "12",
-            "postgis_core": "3.7.0dev"
+            "postgis_core": "3.8.0dev"
          }
       }
    },

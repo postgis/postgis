@@ -10,7 +10,7 @@ TMPDIR="$(mktemp -d "${tmp_parent}/check_create_upgrade_replaced_function_errors
 trap 'rm -rf "${TMPDIR}"' EXIT
 
 cat > "${TMPDIR}/postgis.sql" <<'SQL'
--- INSTALL VERSION: 3.7.0dev
+-- INSTALL VERSION: 3.8.0dev
 -- Availability: 1.0.0
 -- Changed: 3.1.0 add a default argument
 -- Replaces ST_Test(geometry) deprecated in 3.1.0
@@ -19,7 +19,7 @@ AS 'MODULE_PATHNAME', 'ST_Test'
 LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
 -- Upgrade pass-through
 SELECT check_upgrade_guard(
-	'3.7.0dev',
+	'3.8.0dev',
 	postgis_lib_version()
 );
 SELECT discarded_without_upgrade_pass_through();
@@ -28,7 +28,7 @@ SQL
 cat > "${TMPDIR}/expected-pass-through.sql" <<'SQL'
 -- Upgrade pass-through
 SELECT check_upgrade_guard(
-	'3.7.0dev',
+	'3.8.0dev',
 	postgis_lib_version()
 );
 SQL
