@@ -19,7 +19,7 @@ msgstr ""
 #: database_tuning.xml:4
 #, no-c-format
 msgid "Performance Tuning"
-msgstr ""
+msgstr "Optimización del rendimiento"
 
 #. Tag: para
 #: database_tuning.xml:6
@@ -30,6 +30,11 @@ msgid ""
 "are usually large, so memory-related optimizations generally have more of an "
 "impact on PostGIS than other types of PostgreSQL queries."
 msgstr ""
+"El ajuste del rendimiento de PostGIS es muy similar al ajuste de cualquier "
+"carga de trabajo de PostgreSQL. La única consideración adicional es que las "
+"geometrías y las ráster suelen ser grandes, por lo que las optimizaciones "
+"relacionadas con la memoria suelen tener un mayor impacto en PostGIS que en "
+"otros tipos de consultas de PostgreSQL."
 
 #. Tag: para
 #: database_tuning.xml:10
@@ -68,18 +73,21 @@ msgid ""
 "In addition to the Postgres settings, PostGIS has some custom settings which "
 "are listed in <xref linkend=\"PostGIS_GUC\"/>."
 msgstr ""
+"Además de la configuración de Postgres, PostGIS tiene algunas "
+"configuraciones personalizadas que se enumeran en <xref "
+"linkend=\"PostGIS_GUC\"/>."
 
 #. Tag: title
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Inicio"
 
 #. Tag: para
 #: database_tuning.xml:21
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
-msgstr ""
+msgstr "Estos ajustes se configuran en <code>postgresql.conf</code>:"
 
 #. Tag: ulink
 #: database_tuning.xml:26
@@ -91,7 +99,7 @@ msgstr ""
 #: database_tuning.xml:31
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "Predeterminado: partición"
 
 #. Tag: para
 #: database_tuning.xml:36
@@ -107,7 +115,7 @@ msgstr ""
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "buffers_compartidos"
 
 #. Tag: para
 #: database_tuning.xml:50
@@ -122,6 +130,8 @@ msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
 msgstr ""
+"Configúre entre el 25 % y el 40 % de la RAM disponible. En Windows es "
+"posible que no pueda configurar un valor tan alto."
 
 #. Tag: para
 #: database_tuning.xml:62
@@ -138,7 +148,7 @@ msgstr ""
 #: database_tuning.xml:70
 #, no-c-format
 msgid "Default: 8"
-msgstr ""
+msgstr "Predeterminado: 18"
 
 #. Tag: para
 #: database_tuning.xml:75
@@ -147,6 +157,8 @@ msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
 msgstr ""
+"Establece el número máximo de procesos en segundo plano que el sistema puede"
+" admitir. Este parámetro solo se puede configurar al iniciar el servidor."
 
 #. Tag: title
 #: database_tuning.xml:85

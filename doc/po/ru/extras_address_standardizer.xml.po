@@ -1310,7 +1310,7 @@ msgstr ""
 #: extras_address_standardizer.xml:598 extras_address_standardizer.xml:660
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: extras_address_standardizer.xml:600

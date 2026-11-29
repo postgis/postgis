@@ -1625,7 +1625,7 @@ msgstr ""
 #: reference_output.xml:753
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
 
 #. Tag: title
 #: reference_output.xml:760

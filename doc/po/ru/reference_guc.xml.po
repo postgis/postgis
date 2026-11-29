@@ -76,7 +76,7 @@ msgstr ""
 #: reference_guc.xml:214 reference_guc.xml:256
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_guc.xml:25

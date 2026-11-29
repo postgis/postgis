@@ -87,7 +87,7 @@ msgstr ""
 #: reference_sfcgal.xml:1117
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:39 reference_sfcgal.xml:74 reference_sfcgal.xml:107
@@ -1593,7 +1593,7 @@ msgstr ""
 #: reference_sfcgal.xml:1224
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Esempio"
 
 #. Tag: para
 #: reference_sfcgal.xml:1225

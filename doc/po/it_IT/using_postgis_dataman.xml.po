@@ -3120,13 +3120,13 @@ msgstr ""
 #: using_postgis_dataman.xml:1650
 #, no-c-format
 msgid "(c|a|d|p) These are mutually exclusive options:"
-msgstr ""
+msgstr "(c|a|d|p) sono opzioni che is escludono una con l'altra:"
 
 #. Tag: term
 #: using_postgis_dataman.xml:1655
 #, no-c-format
 msgid "<term>-c</term>"
-msgstr ""
+msgstr "<term>-c</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1657
@@ -3140,7 +3140,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1665
 #, no-c-format
 msgid "<term>-a</term>"
-msgstr ""
+msgstr "<term>-a</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1667
@@ -3155,7 +3155,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1676
 #, no-c-format
 msgid "<term>-d</term>"
-msgstr ""
+msgstr "<term>-d</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1678
@@ -3169,7 +3169,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1685
 #, no-c-format
 msgid "<term>-p</term>"
-msgstr ""
+msgstr "<term>-p</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1687
@@ -3184,7 +3184,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1700
 #, no-c-format
 msgid "<term>-?</term>"
-msgstr ""
+msgstr "<term>-?</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1702
@@ -3226,7 +3226,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1732
 #, no-c-format
 msgid "<term>-k</term>"
-msgstr ""
+msgstr "<term>-k</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1734
@@ -3254,7 +3254,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1752
 #, no-c-format
 msgid "<term>-I</term>"
-msgstr ""
+msgstr "<term>-I</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1754
@@ -3342,7 +3342,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1810
 #, no-c-format
 msgid "<term>-e</term>"
-msgstr ""
+msgstr "<term>-e</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1812
@@ -3403,7 +3403,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1852
 #, no-c-format
 msgid "<term>-G</term>"
-msgstr ""
+msgstr "<term>-G</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1854
@@ -3782,7 +3782,7 @@ msgstr ""
 #: using_postgis_dataman.xml:2057
 #, no-c-format
 msgid "<term>-r</term>"
-msgstr ""
+msgstr "<term>-r</term>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:2060

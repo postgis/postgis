@@ -2373,7 +2373,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns geometry as a MARC21/XML record with a geographic datafield (034)."
-msgstr ""
+msgstr "ジオメトリーを、地理データフィールド (034) を持つ MARC21/XML データとして返します。"
 
 #. Tag: funcprototype
 #: reference_output.xml:928
@@ -2384,6 +2384,10 @@ msgid ""
 "choice=\"opt\"> <type>text </type> <parameter>format='hdddmmss'</parameter> "
 "</paramdef>"
 msgstr ""
+"<funcdef> text <function>ST_AsMARC21</function> </funcdef> <paramdef> "
+"<type>geometry </type> <parameter>geom</parameter> </paramdef> <paramdef "
+"choice=\"opt\"> <type>text </type> <parameter>format='hdddmmss'</parameter> "
+"</paramdef>"
 
 #. Tag: para
 #: reference_output.xml:949
@@ -2397,6 +2401,8 @@ msgid ""
 "and <varname>$g</varname> in all formats supported by the MARC21/XML "
 "standard. Valid formats are:"
 msgstr ""
+"この関数は与えられたジオメトリのバウンディングボックスを表現する<ulink "
+"url=\"https://www.loc.gov/marc/bibliographic/bd034.html\">コード化地図数値データ</ulink>を持つMARC21/XMLのデータを返します。<varname>format</varname>パラメータを使うと、MARC21/XMLが対応する全てのフォーマットにおける<varname>$d</varname>、<varname>$e</varname>、<varname>$f</varname>、<varname>$g</varname>サブフィールド内の座標を符号化できます。妥当なフォーマットは次の通りです。"
 
 #. Tag: para
 #: reference_output.xml:953
@@ -2404,47 +2410,47 @@ msgstr ""
 msgid ""
 "cardinal direction, degrees, minutes and seconds (default): "
 "<varname>hdddmmss</varname>"
-msgstr ""
+msgstr "経緯度識別値、度、分、秒 (デフォルト): <varname>hdddmmss</varname>"
 
 #. Tag: para
 #: reference_output.xml:954
 #, no-c-format
 msgid "decimal degrees with cardinal direction: <varname>hddd.dddddd</varname>"
-msgstr ""
+msgstr "経緯度識別値付き十進の度: <varname>hddd.dddddd</varname>"
 
 #. Tag: para
 #: reference_output.xml:955
 #, no-c-format
 msgid ""
 "decimal degrees without cardinal direction: <varname>ddd.dddddd</varname>"
-msgstr ""
+msgstr "経緯度識別値なし十進の度: <varname>ddd.dddddd</varname>"
 
 #. Tag: para
 #: reference_output.xml:956
 #, no-c-format
 msgid "decimal minutes with cardinal direction: <varname>hdddmm.mmmm</varname>"
-msgstr ""
+msgstr "経緯度識別値付き十進の分: <varname>hdddmm.mmmm</varname>"
 
 #. Tag: para
 #: reference_output.xml:957
 #, no-c-format
 msgid ""
 "decimal minutes without cardinal direction: <varname>dddmm.mmmm</varname>"
-msgstr ""
+msgstr "経緯度識別値なし十進の分: <varname>dddmm.mmmm</varname>"
 
 #. Tag: para
 #: reference_output.xml:958
 #, no-c-format
 msgid ""
 "decimal seconds with cardinal direction: <varname>hdddmmss.sss</varname>"
-msgstr ""
+msgstr "経緯度識別値付き十進の秒: <varname>hdddmmss.sss</varname>"
 
 #. Tag: para
 #: reference_output.xml:961
 #, no-c-format
 msgid ""
 "The decimal sign may be also a comma, e.g. <varname>hdddmm,mmmm</varname>."
-msgstr ""
+msgstr "小数点は <varname>hdddmm,mmmm</varname> のようにカンマでも構いません。"
 
 #. Tag: para
 #: reference_output.xml:962
@@ -2454,30 +2460,32 @@ msgid ""
 "after the decimal sign, e.g. <varname>hdddmm.mm</varname> for decimal "
 "minutes with a precision of two decimals."
 msgstr ""
+"10進数形式の精度は小数点以下の数字の数によって制限されます。十進の分で <varname>hdddmm.mm</varname> の場合には "
+"2桁の精度となります。"
 
 #. Tag: para
 #: reference_output.xml:963
 #, no-c-format
 msgid "This function ignores the Z and M dimensions."
-msgstr ""
+msgstr "この関数は Z 値と M 値を無視します。"
 
 #. Tag: para
 #: reference_output.xml:965
 #, no-c-format
 msgid "LOC MARC21/XML versions supported:"
-msgstr ""
+msgstr "対応する LOC MARC21/XML のバージョンは次の通りです。"
 
 #. Tag: ulink
 #: reference_output.xml:969
 #, no-c-format
 msgid "MARC21/XML 1.1"
-msgstr ""
+msgstr "MARC21/XML 1.1"
 
 #. Tag: para
 #: reference_output.xml:974
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "Availability: 3.3.0"
 
 #. Tag: para
 #: reference_output.xml:977
@@ -2486,6 +2494,7 @@ msgid ""
 "This function does not support non lon/lat geometries, as they are not "
 "supported by the MARC21/XML standard (Coded Cartographic Mathematical Data)."
 msgstr ""
+"この関数は経度/緯度でないジオメトリーには対応していません。MARC21/XML 標準 (コード化地図数値データ) で対応していないためです。"
 
 #. Tag: para
 #: reference_output.xml:981
@@ -2495,6 +2504,8 @@ msgid ""
 "reference system for Coded Cartographic Mathematical Data, which means that "
 "this information will be lost after conversion to MARC21/XML."
 msgstr ""
+"MARC21/XML 標準では、コード化地図数値データに空間参照系情報を与えることはできません。これは MARC21/XML "
+"への変換で空間参照系情報が失われることを意味します。"
 
 #. Tag: para
 #: reference_output.xml:991
@@ -2502,7 +2513,7 @@ msgstr ""
 msgid ""
 "Converting a <varname>POINT</varname> to MARC21/XML formated as hdddmmss "
 "(default)"
-msgstr ""
+msgstr "<varname>POINT</varname>のhdddmmss (デフォルト)を使ったMARC21/XMLへの変換"
 
 #. Tag: programlisting
 #: reference_output.xml:992
@@ -2534,7 +2545,7 @@ msgstr ""
 msgid ""
 "Converting a <varname>POLYGON</varname> to MARC21/XML formated in decimal "
 "degrees"
-msgstr ""
+msgstr "<varname>POLYGON</varname>の、十進の度を使ったMARC21/XMLへの変換"
 
 #. Tag: programlisting
 #: reference_output.xml:995
@@ -2568,6 +2579,7 @@ msgid ""
 "decimal minutes. The geometries order in the MARC21/XML output correspond to "
 "their order in the collection."
 msgstr ""
+"<varname>GEOMETRYCOLLECTION</varname>の、十進の分を使ったMARC21/XMLへの変換。MARC21/XML出力のジオメトリの順序はコレクション内の順序に対応しています。"
 
 #. Tag: programlisting
 #: reference_output.xml:998

@@ -442,7 +442,7 @@ msgstr ""
 #: extras_topology.xml:3652 extras_topology.xml:3705
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: extras_topology.xml:177

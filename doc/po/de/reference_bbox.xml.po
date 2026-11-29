@@ -83,6 +83,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Erweiterung: Mit 2.0.0 wurde die Unterstützung für polyedrische Oberflächen,"
+" Dreiecke und TIN eingeführt."
 
 #. Tag: para
 #: reference_bbox.xml:36 reference_bbox.xml:77 reference_bbox.xml:163
@@ -91,7 +93,7 @@ msgstr ""
 #: reference_bbox.xml:725
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_bbox.xml:37 reference_bbox.xml:78 reference_bbox.xml:264
@@ -115,7 +117,7 @@ msgstr "&T_support;"
 #: reference_bbox.xml:685 reference_bbox.xml:730
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: programlisting
 #: reference_bbox.xml:44
@@ -297,7 +299,7 @@ msgstr ""
 #: reference_bbox.xml:160
 #, no-c-format
 msgid "Availability: 1.0.0"
-msgstr ""
+msgstr "Verfügbarkeit: 1.0.0"
 
 #. Tag: para
 #: reference_bbox.xml:161

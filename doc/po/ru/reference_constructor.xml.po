@@ -328,7 +328,7 @@ msgstr ""
 #: reference_constructor.xml:706
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_constructor.xml:121

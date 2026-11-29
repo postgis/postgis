@@ -180,7 +180,7 @@ msgstr ""
 #: extras_historytable.xml:63 extras_historytable.xml:105
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: extras_historytable.xml:65

@@ -133,7 +133,7 @@ msgstr ""
 #: reference_cluster.xml:282
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_cluster.xml:77

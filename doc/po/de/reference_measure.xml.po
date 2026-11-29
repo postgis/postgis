@@ -1212,7 +1212,7 @@ msgstr ""
 #: reference_measure.xml:475
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
 
 #. Tag: para
 #: reference_measure.xml:478 reference_measure.xml:1178
@@ -2131,7 +2131,7 @@ msgstr ""
 #: reference_measure.xml:870
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
 
 #. Tag: para
 #: reference_measure.xml:871
@@ -3309,7 +3309,7 @@ msgstr ""
 #: reference_measure.xml:1426
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
 
 #. Tag: para
 #: reference_measure.xml:1427

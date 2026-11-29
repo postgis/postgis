@@ -58,7 +58,7 @@ msgstr ""
 #: reference_version.xml:510 reference_version.xml:556
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrição"
 
 #. Tag: para
 #: reference_version.xml:35
@@ -103,7 +103,7 @@ msgstr ""
 #: reference_version.xml:525 reference_version.xml:562
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemplos"
 
 #. Tag: programlisting
 #: reference_version.xml:54
@@ -138,7 +138,7 @@ msgstr ""
 #: reference_version.xml:568
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Veja também"
 
 #. Tag: para
 #: reference_version.xml:61
@@ -321,7 +321,7 @@ msgstr ""
 #: reference_version.xml:226
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "Disponibilidade: 1.5"
 
 #. Tag: programlisting
 #: reference_version.xml:232
@@ -554,7 +554,7 @@ msgstr ""
 #: reference_version.xml:423
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "Disponibilidade: 1.0.0RC1"
 
 #. Tag: programlisting
 #: reference_version.xml:429

@@ -98,7 +98,7 @@ msgstr ""
 #: reference_trajectory.xml:154 reference_trajectory.xml:208
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_trajectory.xml:49

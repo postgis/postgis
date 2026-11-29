@@ -75,25 +75,26 @@ msgstr ""
 #: database_tuning.xml:19
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Startup"
 
 #. Tag: para
 #: database_tuning.xml:21
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
 msgstr ""
+"Diese Einstellungen werden in <code>postgresql.conf</code> konfiguriert:"
 
 #. Tag: ulink
 #: database_tuning.xml:26
 #, no-c-format
 msgid "constraint_exclusion"
-msgstr ""
+msgstr "constraint_exclusion"
 
 #. Tag: para
 #: database_tuning.xml:31
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "Standard: Partition"
 
 #. Tag: para
 #: database_tuning.xml:36
@@ -104,18 +105,24 @@ msgid ""
 "force the planner to only analyze tables for constraint consideration if "
 "they are in an inherited hierarchy and not pay the planner penalty otherwise."
 msgstr ""
+"Dies wird im Allgemeinen für die Partitionierung von Tabellen verwendet. Die"
+" Voreinstellung hierfür ist \"partition\", was ideal für PostgreSQL 8.4 und "
+"höher ist, da es den Planer dazu zwingt, Tabellen nur dann auf "
+"Einschränkungen zu analysieren, wenn sie sich in einer vererbten Hierarchie "
+"befinden, und so im gegensätzlichen Fall keine unnötigen Kosten durch den "
+"Planer versursacht werden."
 
 #. Tag: ulink
 #: database_tuning.xml:45
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "shared_buffers"
 
 #. Tag: para
 #: database_tuning.xml:50
 #, no-c-format
 msgid "Default: ~128MB in PostgreSQL 9.6"
-msgstr ""
+msgstr "Standardwert: ~128MB in PostgreSQL 9.6"
 
 #. Tag: para
 #: database_tuning.xml:55
@@ -124,6 +131,8 @@ msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
 msgstr ""
+"Setzen Sie den Wert auf etwa 25 % bis 40 % des verfügbaren RAM. Unter "
+"Windows können Sie diesen Wert möglicherweise nicht so hoch einstellen."
 
 #. Tag: para
 #: database_tuning.xml:62
@@ -140,7 +149,7 @@ msgstr ""
 #: database_tuning.xml:70
 #, no-c-format
 msgid "Default: 8"
-msgstr ""
+msgstr "Standardwert: 8"
 
 #. Tag: para
 #: database_tuning.xml:75
@@ -149,12 +158,15 @@ msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
 msgstr ""
+"Setzt die maximale Anzahl an Hintergrundprozessen, die von dem System "
+"unterstützt werden. Dieser Parameter kann nur durch einen Serverstart "
+"gesetzt werden."
 
 #. Tag: title
 #: database_tuning.xml:85
 #, no-c-format
 msgid "Runtime"
-msgstr ""
+msgstr "Laufzeit"
 
 #. Tag: para
 #: database_tuning.xml:87
@@ -169,25 +181,29 @@ msgstr ""
 #: database_tuning.xml:94
 #, no-c-format
 msgid "Default: 1-4MB"
-msgstr ""
+msgstr "Standardwert: 1-4MB"
 
 #. Tag: para
 #: database_tuning.xml:99
 #, no-c-format
 msgid "Adjust up for large dbs, complex queries, lots of RAM"
 msgstr ""
+"Bitte passen Sie bei großen Datenbanken und für komplexe Abfragen mit "
+"entsprechend viel RAM an"
 
 #. Tag: para
 #: database_tuning.xml:104
 #, no-c-format
 msgid "Adjust down for many concurrent users or low RAM."
 msgstr ""
+"Bitte verringern Sie den Wert bei vielen gleichzeitigen Benutzern oder wenn "
+"nur wenig RAM vorhanden ist."
 
 #. Tag: para
 #: database_tuning.xml:109
 #, no-c-format
 msgid "If you have lots of RAM and few developers:"
-msgstr ""
+msgstr "Wenn Sie viel RAM und wenig Entwickler haben:"
 
 #. Tag: programlisting
 #: database_tuning.xml:111
@@ -208,7 +224,7 @@ msgstr ""
 #: database_tuning.xml:123
 #, no-c-format
 msgid "Default: 16-64MB"
-msgstr ""
+msgstr "Standardwert: 16-64MB"
 
 #. Tag: para
 #: database_tuning.xml:128

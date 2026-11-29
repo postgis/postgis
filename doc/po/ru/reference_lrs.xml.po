@@ -118,7 +118,7 @@ msgstr ""
 #: reference_lrs.xml:586
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_lrs.xml:61

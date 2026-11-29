@@ -22,18 +22,19 @@ msgstr ""
 #, no-c-format
 msgid "These functions determine spatial relationships between geometries."
 msgstr ""
+"Ces fonctions déterminent les relations spatiales entre les géométries."
 
 #. Tag: title
 #: reference_relationship.xml:8
 #, no-c-format
 msgid "Spatial Relationships"
-msgstr ""
+msgstr "Relations spatiales"
 
 #. Tag: title
 #: reference_relationship.xml:11
 #, no-c-format
 msgid "Topological Relationships"
-msgstr ""
+msgstr "Relations topologiques"
 
 #. Tag: refname
 #: reference_relationship.xml:15
@@ -57,6 +58,9 @@ msgid ""
 "<type>geometry</type> <parameter>geomA</parameter> </paramdef> <paramdef> "
 "<type>geometry</type> <parameter>geomB</parameter> </paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DIntersects</function></funcdef> <paramdef> "
+"<type>geometry</type> <parameter>geomA</parameter> </paramdef> <paramdef> "
+"<type>geometry</type> <parameter>geomB</parameter> </paramdef>"
 
 #. Tag: title
 #: reference_relationship.xml:37 reference_relationship.xml:89
@@ -72,7 +76,7 @@ msgstr ""
 #: reference_relationship.xml:1777
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -82,6 +86,10 @@ msgid ""
 "aforementioned returns true, then the geometries also spatially intersect. "
 "Disjoint implies false for spatial intersection."
 msgstr ""
+"Overlaps, Touches, Within impliquent tous une intersection spatiale. Si l'un"
+" des éléments susmentionnés renvoie un résultat positif, les géométries se "
+"recoupent également dans l'espace. Disjoint implique faux pour "
+"l'intersection spatiale."
 
 #. Tag: para
 #: reference_relationship.xml:42 reference_relationship.xml:500
@@ -89,52 +97,53 @@ msgstr ""
 #: reference_relationship.xml:1599 reference_relationship.xml:1655
 #, no-c-format
 msgid "&index_aware;"
-msgstr ""
+msgstr "&index_aware;"
 
 #. Tag: para
 #: reference_relationship.xml:44
 #, no-c-format
 msgid "Changed: 3.0.0 SFCGAL backend removed, GEOS backend supports TINs."
 msgstr ""
+"Modifié : 3.0.0 SFCGAL backend supprimé, GEOS backend supporte les TINs."
 
 #. Tag: para
 #: reference_relationship.xml:45 reference_relationship.xml:1255
 #: reference_relationship.xml:1546 reference_relationship.xml:1601
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilité : 2.0.0"
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1541
 #: reference_relationship.xml:1602
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1543
 #: reference_relationship.xml:1604
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:785
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
 
 #. Tag: title
 #: reference_relationship.xml:54 reference_relationship.xml:788
 #, no-c-format
 msgid "Geometry Examples"
-msgstr ""
+msgstr "Exemples de géométrie"
 
 #. Tag: programlisting
 #: reference_relationship.xml:55
@@ -153,7 +162,7 @@ msgstr ""
 #: reference_relationship.xml:58
 #, no-c-format
 msgid "TIN Examples"
-msgstr ""
+msgstr "Exemples TIN"
 
 #. Tag: programlisting
 #: reference_relationship.xml:59
@@ -203,6 +212,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Contains</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:91
@@ -243,6 +255,8 @@ msgid ""
 "&index_aware; To avoid index use, use the function <function>_ST_Contains</"
 "function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_Contains</function>."
 
 #. Tag: para
 #: reference_relationship.xml:108 reference_relationship.xml:337
@@ -251,7 +265,7 @@ msgstr ""
 #: reference_relationship.xml:1253 reference_relationship.xml:1462
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "Effectué par le module GEOS"
 
 #. Tag: para
 #: reference_relationship.xml:109 reference_relationship.xml:768
@@ -260,6 +274,9 @@ msgid ""
 "Enhanced: 2.3.0 Enhancement to PIP short-circuit extended to support "
 "MultiPoints with few points. Prior versions only supported point in polygon."
 msgstr ""
+"Amélioré : 2.3.0 Amélioration du court-circuit PIP étendu à la prise en "
+"charge des multipoints avec peu de points. Les versions précédentes ne "
+"prenaient en charge que les points dans les polygones."
 
 #. Tag: para
 #: reference_relationship.xml:112 reference_relationship.xml:267
@@ -272,6 +289,8 @@ msgstr ""
 msgid ""
 "Enhanced: 3.0.0 enabled support for <varname>GEOMETRYCOLLECTION</varname>"
 msgstr ""
+"Amélioration : 3.0.0 a permis la prise en charge de "
+"<varname>GEOMETRYCOLLECTION</varname>"
 
 #. Tag: para
 #: reference_relationship.xml:116 reference_relationship.xml:271
@@ -282,6 +301,8 @@ msgid ""
 "Do not use this function with invalid geometries. You will get unexpected "
 "results."
 msgstr ""
+"N'utilisez pas cette fonction avec des géométries non valides. Vous "
+"obtiendrez des résultats inattendus."
 
 #. Tag: para
 #: reference_relationship.xml:119 reference_relationship.xml:340
@@ -293,6 +314,8 @@ msgid ""
 "NOTE: this is the \"allowable\" version that returns a boolean, not an "
 "integer."
 msgstr ""
+"NOTE : il s'agit de la version \"autorisée\" qui renvoie un booléen et non "
+"un entier."
 
 #. Tag: para
 #: reference_relationship.xml:122
@@ -301,12 +324,14 @@ msgid ""
 "&sfs_compliant; s2.1.1.2 // s2.1.13.3 - same as within(geometry B, geometry "
 "A)"
 msgstr ""
+"&sfs_compliant; s2.1.1.2 // s2.1.13.3 - identique à within(geometry B, "
+"geometry A)"
 
 #. Tag: para
 #: reference_relationship.xml:124
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.31"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.31"
 
 #. Tag: title
 #: reference_relationship.xml:129 reference_relationship.xml:277
@@ -321,7 +346,7 @@ msgstr ""
 #: reference_relationship.xml:1791
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: para
 #: reference_relationship.xml:131
@@ -330,6 +355,8 @@ msgid ""
 "<function>ST_Contains</function> returns <varname>TRUE</varname> in the "
 "following situations:"
 msgstr ""
+"<function>ST_Contains</function> renvoie <varname>TRUE</varname> dans les "
+"situations suivantes :"
 
 #. Tag: para
 #: reference_relationship.xml:143
@@ -419,6 +446,9 @@ msgid ""
 "<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
 "linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, "
+"<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:223
@@ -441,6 +471,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_ContainsProperly</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>geomB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:245
@@ -454,7 +487,7 @@ msgstr ""
 #: reference_relationship.xml:247
 #, no-c-format
 msgid "A does not properly contain itself, but does contain itself."
-msgstr ""
+msgstr "A ne se contient pas proprement, mais se contient."
 
 #. Tag: para
 #: reference_relationship.xml:248
@@ -483,6 +516,8 @@ msgid ""
 "&index_aware; To avoid index use, use the function "
 "<function>_ST_ContainsProperly</function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_ContainsProperly</function>."
 
 #. Tag: para
 #: reference_relationship.xml:260
@@ -492,18 +527,22 @@ msgid ""
 "<xref linkend=\"ST_Intersects\"/> is that it can be computed more "
 "efficiently, with no need to compute topology at individual points."
 msgstr ""
+"L'avantage de ce prédicat par rapport à <xref linkend=\"ST_Contains\"/> et "
+"<xref linkend=\"ST_Intersects\"/> est qu'il peut être calculé plus "
+"efficacement, sans qu'il soit nécessaire de calculer la topologie en des "
+"points individuels."
 
 #. Tag: para
 #: reference_relationship.xml:263
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Effectué par le module GEOS."
 
 #. Tag: para
 #: reference_relationship.xml:264
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilité : 1.4.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:278
@@ -554,6 +593,10 @@ msgid ""
 "linkend=\"ST_Equals\"/>, <xref linkend=\"ST_Relate\"/>, <xref "
 "linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_Boundary\"/>, <xref linkend=\"ST_Contains\"/>, <xref "
+"linkend=\"ST_Covers\"/>, <xref linkend=\"ST_CoveredBy\"/>, <xref "
+"linkend=\"ST_Equals\"/>, <xref linkend=\"ST_Relate\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:289
@@ -596,18 +639,20 @@ msgid ""
 "&index_aware; To avoid index use, use the function <function>_ST_CoveredBy</"
 "function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_CoveredBy</function>."
 
 #. Tag: para
 #: reference_relationship.xml:338 reference_relationship.xml:411
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilité : 1.2.2"
 
 #. Tag: para
 #: reference_relationship.xml:343 reference_relationship.xml:416
 #, no-c-format
 msgid "Not an OGC standard, but Oracle has it too."
-msgstr ""
+msgstr "Il ne s'agit pas d'une norme de l'OGC, mais Oracle l'a également."
 
 #. Tag: programlisting
 #: reference_relationship.xml:348
@@ -635,6 +680,8 @@ msgid ""
 ", <xref linkend=\"ST_Covers\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
 "linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_Covers\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
+"linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:359
@@ -677,6 +724,8 @@ msgid ""
 "&index_aware; To avoid index use, use the function <function>_ST_Covers</"
 "function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_Covers</function>."
 
 #. Tag: para
 #: reference_relationship.xml:408
@@ -685,6 +734,8 @@ msgid ""
 "Enhanced: 2.4.0 Support for polygon in polygon and line in polygon added for "
 "geography type"
 msgstr ""
+"Amélioration : 2.4.0 Ajout de la prise en charge des polygones dans les "
+"polygones et des lignes dans les polygones pour le type geography"
 
 #. Tag: para
 #: reference_relationship.xml:409 reference_relationship.xml:1464
@@ -694,18 +745,22 @@ msgid ""
 "support MultiPoints with few points. Prior versions only supported point in "
 "polygon."
 msgstr ""
+"Amélioration : 2.3.0 Amélioration du court-circuit PIP pour la géométrie "
+"étendue à la prise en charge des multipoints avec peu de points. Les "
+"versions précédentes ne prenaient en charge que les points dans les "
+"polygones."
 
 #. Tag: para
 #: reference_relationship.xml:410
 #, no-c-format
 msgid "Availability: 1.5 - support for geography was introduced."
-msgstr ""
+msgstr "Disponibilité : 1.5 - le support de la geography a été introduit."
 
 #. Tag: para
 #: reference_relationship.xml:421
 #, no-c-format
 msgid "Geometry example"
-msgstr ""
+msgstr "Exemple géométrique"
 
 #. Tag: programlisting
 #: reference_relationship.xml:422
@@ -753,7 +808,7 @@ msgstr ""
 #: reference_relationship.xml:429
 #, no-c-format
 msgid ", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Within\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:435
@@ -776,6 +831,9 @@ msgid ""
 "<paramdef><type>geometry </type><parameter>g1</parameter></paramdef> "
 "<paramdef><type>geometry </type><parameter>g2</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Crosses</function></funcdef> "
+"<paramdef><type>geometry </type><parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type><parameter>g2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:456
@@ -801,6 +859,8 @@ msgstr ""
 #, no-c-format
 msgid "Geometries cross if their DE-9IM Intersection Matrix matches:"
 msgstr ""
+"Les géométries se croisent si leur matrice d'intersection DE-9IM correspond "
+":"
 
 #. Tag: para
 #: reference_relationship.xml:479
@@ -808,6 +868,8 @@ msgstr ""
 msgid ""
 "<code>T*T******</code> for Point/Line, Point/Area, and Line/Area situations"
 msgstr ""
+"<code>T*T******</code> pour les situations point/ligne, point/zone et "
+"ligne/zone"
 
 #. Tag: para
 #: reference_relationship.xml:483
@@ -815,12 +877,14 @@ msgstr ""
 msgid ""
 "<code>T*****T**</code> for Line/Point, Area/Point, and Area/Line situations"
 msgstr ""
+"<code>T*****T**</code> pour les situations Ligne/Point, Zone/Point et "
+"Zone/Ligne"
 
 #. Tag: para
 #: reference_relationship.xml:487
 #, no-c-format
 msgid "<code>0********</code> for Line/Line situations"
-msgstr ""
+msgstr "<code>0********</code> pour les situations ligne/ligne"
 
 #. Tag: para
 #: reference_relationship.xml:491
@@ -839,24 +903,28 @@ msgid ""
 "extends the definition to apply to Line/Point, Area/Point and Area/Line "
 "situations as well. This makes the relation symmetric."
 msgstr ""
+"La spécification OpenGIS Simple Features définit ce prédicat uniquement pour"
+" les situations Point/Ligne, Point/Zone, Ligne/Ligne et Ligne/Zone. Le STC /"
+" GEOS étend la définition pour qu'elle s'applique également aux situations "
+"Ligne/Point, Zone/Point et Zone/Ligne. Cela rend la relation symétrique."
 
 #. Tag: para
 #: reference_relationship.xml:506
 #, no-c-format
 msgid "&sfs_compliant; s2.1.13.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.13.3"
 
 #. Tag: para
 #: reference_relationship.xml:507
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.29"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.29"
 
 #. Tag: para
 #: reference_relationship.xml:513
 #, no-c-format
 msgid "The following situations all return <varname>true</varname>."
-msgstr ""
+msgstr "Les situations suivantes renvoient toutes <varname>true</varname>."
 
 #. Tag: para
 #: reference_relationship.xml:525
@@ -890,6 +958,8 @@ msgid ""
 "Consider a situation where a user has two tables: a table of roads and a "
 "table of highways."
 msgstr ""
+"Prenons le cas d'un utilisateur qui dispose de deux tables : une table de "
+"routes et une table d'autoroutes."
 
 #. Tag: programlisting
 #: reference_relationship.xml:573
@@ -919,6 +989,8 @@ msgstr ""
 msgid ""
 "To determine a list of roads that cross a highway, use a query similiar to:"
 msgstr ""
+"Pour obtenir une liste des routes qui traversent une autoroute, utilisez une"
+" requête similaire à :"
 
 #. Tag: programlisting
 #: reference_relationship.xml:588
@@ -933,7 +1005,7 @@ msgstr ""
 #: reference_relationship.xml:594
 #, no-c-format
 msgid ", <xref linkend=\"ST_Overlaps\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Overlaps\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:600
@@ -955,6 +1027,9 @@ msgid ""
 "<type>geometry</type> <parameter>A</parameter> </paramdef> <paramdef> "
 "<type>geometry</type> <parameter>B</parameter> </paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Disjoint</function></funcdef> <paramdef> "
+"<type>geometry</type> <parameter>A</parameter> </paramdef> <paramdef> "
+"<type>geometry</type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:622
@@ -975,13 +1050,13 @@ msgstr ""
 #: reference_relationship.xml:639
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2 //s2.1.13.3 - a.Relate(b, 'FF*FF****')"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2 //s2.1.13.3 - a.Relate(b, 'FF*FF****')"
 
 #. Tag: para
 #: reference_relationship.xml:641
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.26"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.26"
 
 #. Tag: programlisting
 #: reference_relationship.xml:646
@@ -1021,6 +1096,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Equals</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:675
@@ -1039,13 +1117,13 @@ msgstr ""
 #: reference_relationship.xml:687
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2"
 
 #. Tag: para
 #: reference_relationship.xml:688
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.24"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.24"
 
 #. Tag: para
 #: reference_relationship.xml:689
@@ -1054,6 +1132,8 @@ msgid ""
 "Changed: 2.2.0 Returns true even for invalid geometries if they are binary "
 "equal"
 msgstr ""
+"Modifié : 2.2.0 Retourne vrai même pour les géométries invalides si elles "
+"sont binairement égales"
 
 #. Tag: programlisting
 #: reference_relationship.xml:695
@@ -1081,6 +1161,8 @@ msgid ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Reverse\"/>, "
 "<xref linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Reverse\"/>, "
+"<xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:709
@@ -1123,6 +1205,9 @@ msgid ""
 "For geography, a distance tolerance of 0.00001 meters is used (so points "
 "that are very close are considered to intersect)."
 msgstr ""
+"Pour les objets de type geography, une tolérance de distance de 0,00001 "
+"mètre est utilisée (les points très proches sont donc considérés comme se "
+"croisant)."
 
 #. Tag: para
 #: reference_relationship.xml:751
@@ -1130,6 +1215,8 @@ msgstr ""
 msgid ""
 "Geometries intersect if their DE-9IM Intersection Matrix matches one of:"
 msgstr ""
+"Les géométries se croisent si leur matrice d'intersection DE-9IM correspond "
+"à l'un des éléments suivants :"
 
 #. Tag: code
 #: reference_relationship.xml:755
@@ -1163,6 +1250,9 @@ msgid ""
 "except <xref linkend=\"ST_Disjoint\"/>, which tests that geometries do NOT "
 "intersect."
 msgstr ""
+"L'intersection spatiale est impliquée par tous les autres tests de relations"
+" spatiales, à l'exception de <xref linkend=\"ST_Disjoint\"/>, qui teste que "
+"les géométries ne se croisent PAS."
 
 #. Tag: para
 #: reference_relationship.xml:766
@@ -1170,24 +1260,28 @@ msgstr ""
 msgid ""
 "Changed: 3.0.0 SFCGAL version removed and native support for 2D TINS added."
 msgstr ""
+"Modifié : 3.0.0 La version SFCGAL a été supprimée et la prise en charge "
+"native des TINS 2D a été ajoutée."
 
 #. Tag: para
 #: reference_relationship.xml:767
 #, no-c-format
 msgid "Enhanced: 2.5.0 Supports GEOMETRYCOLLECTION."
-msgstr ""
+msgstr "Amélioré : 2.5.0 Supporte GEOMETRYCOLLECTION."
 
 #. Tag: para
 #: reference_relationship.xml:769
 #, no-c-format
 msgid "Performed by the GEOS module (for geometry), geography is native"
-msgstr ""
+msgstr "Effectuée par le module GEOS (pour geometry), la geography est native"
 
 #. Tag: para
 #: reference_relationship.xml:770
 #, no-c-format
 msgid "Availability: 1.5 support for geography was introduced."
 msgstr ""
+"Disponibilité : la version 1.5 a introduit la prise en charge du type "
+"geography."
 
 #. Tag: para
 #: reference_relationship.xml:772
@@ -1196,6 +1290,8 @@ msgid ""
 "For geography, this function has a distance tolerance of about 0.00001 "
 "meters and uses the sphere rather than spheroid calculation."
 msgstr ""
+"Pour geography, cette fonction a une tolérance de distance d'environ 0,00001"
+" mètre et utilise la sphère plutôt que le calcul du sphéroïde."
 
 #. Tag: para
 #: reference_relationship.xml:779
@@ -1204,18 +1300,20 @@ msgid ""
 "&sfs_compliant; s2.1.1.2 //s2.1.13.3 - ST_Intersects(g1, g2 ) --&gt; Not "
 "(ST_Disjoint(g1, g2 ))"
 msgstr ""
+"&sfs_compliant; s2.1.1.2 //s2.1.13.3 - ST_Intersects(g1, g2 ) --&gt; Not "
+"(ST_Disjoint(g1, g2 ))"
 
 #. Tag: para
 #: reference_relationship.xml:782
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.27"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.27"
 
 #. Tag: para
 #: reference_relationship.xml:783
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: programlisting
 #: reference_relationship.xml:789
@@ -1249,7 +1347,7 @@ msgstr ""
 #: reference_relationship.xml:792
 #, no-c-format
 msgid "Geography Examples"
-msgstr ""
+msgstr "Exemples géographiques"
 
 #. Tag: programlisting
 #: reference_relationship.xml:793
@@ -1269,7 +1367,7 @@ msgstr ""
 #: reference_relationship.xml:797
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DIntersects\"/>, <xref linkend=\"ST_Disjoint\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_3DIntersects\"/>, <xref linkend=\"ST_Disjoint\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:803
@@ -1292,6 +1390,10 @@ msgid ""
 "paramdef> <paramdef><type>geometry </type> <parameter>linestringB</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_LineCrossingDirection</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>linestringA</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>linestringB</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:821
@@ -1301,60 +1403,64 @@ msgid ""
 "kind of crossing behavior exists between them. 0 indicates no crossing. This "
 "is only supported for <varname>LINESTRING</varname>s."
 msgstr ""
+"En ayant 2 lignes en entrée, renvoie un nombre entier entre -3 et 3 "
+"indiquant le type de croisement qui existe entre elles. 0 indique qu'il n'y "
+"a pas de croisement. Cette fonction n'est prise en charge que pour les "
+"<varname>LINESTRING</varname>s."
 
 #. Tag: para
 #: reference_relationship.xml:826
 #, no-c-format
 msgid "The crossing number has the following meaning:"
-msgstr ""
+msgstr "Le numéro de croisement a la signification suivante :"
 
 #. Tag: para
 #: reference_relationship.xml:829
 #, no-c-format
 msgid "0: LINE NO CROSS"
-msgstr ""
+msgstr "0 : LIGNE SANS CROISEMENT"
 
 #. Tag: para
 #: reference_relationship.xml:832
 #, no-c-format
 msgid "-1: LINE CROSS LEFT"
-msgstr ""
+msgstr "-1 : LIGNE CROISÉE À GAUCHE"
 
 #. Tag: para
 #: reference_relationship.xml:835
 #, no-c-format
 msgid "1: LINE CROSS RIGHT"
-msgstr ""
+msgstr "-1 : LIGNE CROISÉE À DROITE"
 
 #. Tag: para
 #: reference_relationship.xml:838
 #, no-c-format
 msgid "-2: LINE MULTICROSS END LEFT"
-msgstr ""
+msgstr "-2 : LIGNE MULTICROISEMENT EXTRÉMITÉ GAUCHE"
 
 #. Tag: para
 #: reference_relationship.xml:841
 #, no-c-format
 msgid "2: LINE MULTICROSS END RIGHT"
-msgstr ""
+msgstr "-2 : LIGNE MULTICROISEMENT EXTRÉMITÉ DROITE"
 
 #. Tag: para
 #: reference_relationship.xml:844
 #, no-c-format
 msgid "-3: LINE MULTICROSS END SAME FIRST LEFT"
-msgstr ""
+msgstr "-3 : LIGNE MULTICROISEMENT FIN IDENTIQUE AU PREMIER GAUCHE"
 
 #. Tag: para
 #: reference_relationship.xml:847
 #, no-c-format
 msgid "3: LINE MULTICROSS END SAME FIRST RIGHT"
-msgstr ""
+msgstr "-3 : LIGNE MULTICROISEMENT FIN IDENTIQUE AU PREMIER DROITE"
 
 #. Tag: para
 #: reference_relationship.xml:851
 #, no-c-format
 msgid "Availability: 1.4"
-msgstr ""
+msgstr "Disponibilité : 1.4"
 
 #. Tag: para
 #: reference_relationship.xml:857
@@ -1363,6 +1469,8 @@ msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> LINE CROSS LEFT and LINE CROSS "
 "RIGHT"
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> LIGNE CROISEE A GAUCHE et LIGNE "
+"CROISEE A DROITE"
 
 #. Tag: para
 #: reference_relationship.xml:865 reference_relationship.xml:878
@@ -1394,6 +1502,9 @@ msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> LINE MULTICROSS END SAME FIRST "
 "LEFT and LINE MULTICROSS END SAME FIRST RIGHT"
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> LIGNE MULTICROISEMENT FIN "
+"IDENTIQUE AU PREMIER GAUCHE et LIGNE MULTICROISEMENT FIN IDENTIQUE AU "
+"PREMIER DROITE"
 
 #. Tag: programlisting
 #: reference_relationship.xml:881
@@ -1418,6 +1529,8 @@ msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> LINE MULTICROSS END LEFT and "
 "LINE MULTICROSS END RIGHT"
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> LIGNE MULTICROISEMENT EXTRÉMITÉ "
+"GAUCHE et LIGNE MULTICROISEMENT EXTRÉMITÉ DROITE"
 
 #. Tag: programlisting
 #: reference_relationship.xml:894
@@ -1484,6 +1597,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_OrderingEquals</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:939
@@ -1493,6 +1609,9 @@ msgid ""
 "geometries are equal and the coordinates are in the same order; otherwise it "
 "returns f (FALSE)."
 msgstr ""
+"ST_OrderingEquals compare deux géométries et renvoie t (TRUE) si les "
+"géométries sont égales et si les coordonnées sont dans le même ordre ; "
+"sinon, il renvoie f (FALSE)."
 
 #. Tag: para
 #: reference_relationship.xml:944
@@ -1502,12 +1621,15 @@ msgid ""
 "SQL-MM. http://edndoc.esri.com/arcsde/9.1/sql_api/sqlapi3."
 "htm#ST_OrderingEquals"
 msgstr ""
+"Cette fonction est mise en œuvre conformément à la spécification SQL "
+"d'ArcSDE plutôt que SQL-MM. "
+"http://edndoc.esri.com/arcsde/9.1/sql_api/sqlapi3.htm#ST_OrderingEquals"
 
 #. Tag: para
 #: reference_relationship.xml:948
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.43"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.43"
 
 #. Tag: programlisting
 #: reference_relationship.xml:954
@@ -1540,7 +1662,7 @@ msgstr ""
 #: reference_relationship.xml:958
 #, no-c-format
 msgid ", <xref linkend=\"ST_Equals\"/>, <xref linkend=\"ST_Reverse\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Equals\"/>, <xref linkend=\"ST_Reverse\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:964
@@ -1564,6 +1686,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Overlaps</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:982
@@ -1583,19 +1708,21 @@ msgid ""
 "&index_aware; To avoid index use, use the function <function>_ST_Overlaps</"
 "function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_Overlaps</function>."
 
 #. Tag: para
 #: reference_relationship.xml:1002 reference_relationship.xml:1182
 #: reference_relationship.xml:1340
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2 // s2.1.13.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2 // s2.1.13.3"
 
 #. Tag: para
 #: reference_relationship.xml:1003
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.32"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.32"
 
 #. Tag: para
 #: reference_relationship.xml:1008
@@ -1604,6 +1731,8 @@ msgid ""
 "<function>ST_Overlaps</function> returns <varname>TRUE</varname> in the "
 "following situations:"
 msgstr ""
+"<function>ST_Overlaps</function> renvoie <varname>TRUE</varname> dans les "
+"situations suivantes :"
 
 #. Tag: para
 #: reference_relationship.xml:1019
@@ -1618,6 +1747,8 @@ msgid ""
 "A Point on a LineString is contained, but since it has lower dimension it "
 "does not overlap or cross."
 msgstr ""
+"Un point sur une LineString est contenu, mais comme il a une dimension "
+"inférieure, il ne se chevauche pas et ne se croise pas."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1053
@@ -1641,6 +1772,8 @@ msgid ""
 "A LineString that partly covers a Polygon intersects and crosses, but does "
 "not overlap since it has different dimension."
 msgstr ""
+"Une chaîne de lignes qui recouvre partiellement un polygone l'intersecte et "
+"le traverse, mais ne se chevauche pas car elle a des dimensions différentes."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1063
@@ -1664,6 +1797,9 @@ msgid ""
 "Two Polygons that intersect but with neither contained by the other overlap, "
 "but do not cross because their intersection has the same dimension."
 msgstr ""
+"Deux polygones qui se croisent mais dont aucun n'est contenu par l'autre se "
+"chevauchent, mais ne se croisent pas car leur intersection a la même "
+"dimension."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1073
@@ -1692,6 +1828,8 @@ msgid ""
 ", <xref linkend=\"ST_Crosses\"/>, <xref linkend=\"ST_Dimension\"/>, <xref "
 "linkend=\"ST_Intersects\"/>"
 msgstr ""
+", <xref linkend=\"ST_Crosses\"/>, <xref linkend=\"ST_Dimension\"/>, <xref "
+"linkend=\"ST_Intersects\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1087
@@ -1706,6 +1844,8 @@ msgid ""
 "Tests if two geometries have a topological relationship matching an "
 "Intersection Matrix pattern, or computes their Intersection Matrix"
 msgstr ""
+"Teste si deux géométries ont une relation topologique correspondant à un "
+"modèle de matrice d'intersection, ou calcule leur matrice d'intersection"
 
 #. Tag: funcsynopsis
 #: reference_relationship.xml:1096
@@ -1735,6 +1875,10 @@ msgid ""
 "en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended 9-Intersection Model</"
 "ulink> (DE-9IM)."
 msgstr ""
+"Ces fonctions permettent de tester et d'évaluer la relation spatiale "
+"(topologique) entre deux géométries, telle que définie par le <ulink "
+"url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended "
+"9-Intersection Model</ulink> (DE-9IM)."
 
 #. Tag: para
 #: reference_relationship.xml:1126
@@ -1745,6 +1889,11 @@ msgid ""
 "geometries. It is represented by a 9-character text string using the symbols "
 "'F', '0', '1', '2' (e.g. <code>'FF1FF0102'</code>)."
 msgstr ""
+"Le DE-9IM est une matrice à 9 éléments indiquant la dimension des "
+"intersections entre l'intérieur, la frontière et l'extérieur de deux "
+"géométries. Elle est représentée par une chaîne de texte de 9 caractères "
+"utilisant les symboles \"F\", \"0\", \"1\", \"2\" (par exemple, "
+"<code>'FF1FF0102'</code>)."
 
 #. Tag: para
 #: reference_relationship.xml:1132
@@ -1771,7 +1920,7 @@ msgstr ""
 #: reference_relationship.xml:1147 reference_relationship.xml:1250
 #, no-c-format
 msgid "For more information refer to <xref linkend=\"eval_spatial_rel\"/>."
-msgstr ""
+msgstr "Pour plus d'informations, voir <xref linkend=\"eval_spatial_rel\"/>."
 
 #. Tag: para
 #: reference_relationship.xml:1151
@@ -1781,6 +1930,9 @@ msgid ""
 "spatially related according to the given <varname>intersectionMatrixPattern</"
 "varname>."
 msgstr ""
+"<emphasis role=\"bold\">Variante 1:</emphasis> Teste si deux géométries sont"
+" spatialement liées selon le <varname>intersectionMatrixPattern</varname> "
+"donné."
 
 #. Tag: para
 #: reference_relationship.xml:1155
@@ -1792,6 +1944,11 @@ msgid ""
 "using a relationship pattern that requires intersection, then include the "
 "&amp;&amp; index call."
 msgstr ""
+"Contrairement à la plupart des prédicats de relations spatiales nommées, ce "
+"prédicat n'inclut PAS automatiquement un appel d'index. La raison en est que"
+" certaines relations sont vraies pour des géométries qui ne s'intersectent "
+"PAS (par exemple Disjoint). Si vous utilisez un modèle de relation qui "
+"nécessite une intersection, incluez l'appel à l'index &amp;&amp;."
 
 #. Tag: para
 #: reference_relationship.xml:1163
@@ -1801,6 +1958,11 @@ msgid ""
 "automatically use a spatial index where one exists. Also, they may implement "
 "performance optimizations which are not available with full relate evalation."
 msgstr ""
+"Il est préférable d'utiliser une fonction de relation nommée si elle est "
+"disponible, car elle utilise automatiquement un index spatial lorsqu'il "
+"existe. En outre, elles peuvent mettre en œuvre des optimisations de "
+"performance qui ne sont pas disponibles avec l'évaluation de la relation "
+"complète."
 
 #. Tag: para
 #: reference_relationship.xml:1169
@@ -1811,6 +1973,10 @@ msgid ""
 "matrix string can be tested for matching a DE-9IM pattern using <xref "
 "linkend=\"ST_RelateMatch\"/>."
 msgstr ""
+"<emphasis role=\"bold\">Variante 2:</emphasis> Renvoie la chaîne matricielle"
+" DE-9IM pour la relation spatiale entre les deux géométries d'entrée. La "
+"chaîne matricielle peut être testée pour vérifier si elle correspond à un "
+"modèle DE-9IM en utilisant <xref linkend=\"ST_RelateMatch\"/>."
 
 #. Tag: para
 #: reference_relationship.xml:1174
@@ -1829,24 +1995,29 @@ msgstr ""
 #, no-c-format
 msgid "This function is not in the OGC spec, but is implied. see s2.1.13.2"
 msgstr ""
+"Cette fonction ne figure pas dans la spécification de l'OGC, mais elle est "
+"implicite. voir s2.1.13.2"
 
 #. Tag: para
 #: reference_relationship.xml:1183
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3 : 5.1.25"
 
 #. Tag: para
 #: reference_relationship.xml:1185
 #, no-c-format
 msgid "Enhanced: 2.0.0 - added support for specifying boundary node rule."
 msgstr ""
+"Amélioration : 2.0.0 - ajout de la prise en charge de la spécification de "
+"boundary node rule."
 
 #. Tag: para
 #: reference_relationship.xml:1196
 #, no-c-format
 msgid "Using the boolean-valued function to test spatial relationships."
 msgstr ""
+"Utilisation de la fonction booléenne pour tester les relations spatiales."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1197
@@ -1870,6 +2041,9 @@ msgid ""
 "Testing a custom spatial relationship pattern as a query condition, with "
 "<code>&amp;&amp;</code> to enable using a spatial index."
 msgstr ""
+"Test d'un modèle de relation spatiale personnalisé comme condition de "
+"requête, avec <code>&amp;&amp;</code> pour permettre l'utilisation d'un "
+"index spatial."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1201
@@ -1889,7 +2063,7 @@ msgstr ""
 #: reference_relationship.xml:1203
 #, no-c-format
 msgid "Computing the intersection matrix for spatial relationships."
-msgstr ""
+msgstr "Calcul de la matrice d'intersection pour les relations spatiales."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1204
@@ -1919,6 +2093,12 @@ msgid ""
 "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
 "linkend=\"ST_Touches\"/>, <xref linkend=\"ST_Within\"/>"
 msgstr ""
+", <xref linkend=\"ST_RelateMatch\"/>, <xref linkend=\"ST_Contains\"/>, <xref"
+" linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, <xref "
+"linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Crosses\"/>, <xref "
+"linkend=\"ST_Disjoint\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
+"linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
+"linkend=\"ST_Touches\"/>, <xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1225
@@ -1932,6 +2112,8 @@ msgstr ""
 msgid ""
 "Tests if a DE-9IM Intersection Matrix matches an Intersection Matrix pattern"
 msgstr ""
+"Teste si une matrice d'intersection DE-9IM correspond à un modèle de matrice"
+" d'intersection"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1233
@@ -1942,6 +2124,10 @@ msgid ""
 "paramdef> <paramdef><type>text </type> <parameter>intersectionMatrixPattern</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_RelateMatch</function></funcdef> "
+"<paramdef><type>text </type> "
+"<parameter>intersectionMatrix</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>intersectionMatrixPattern</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1244
@@ -1952,6 +2138,12 @@ msgid ""
 "varname> value satisfies an <varname>intersectionMatrixPattern</varname>. "
 "Intersection matrix values can be computed by <xref linkend=\"ST_Relate\"/>."
 msgstr ""
+"Teste si une <ulink "
+"url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended "
+"9-Intersection Model</ulink> (DE-9IM) <varname>intersectionMatrix</varname> "
+"satisfait un <varname>intersectionMatrixPattern</varname>. Les valeurs de la"
+" matrice d'intersection peuvent être calculées par <xref "
+"linkend=\"ST_Relate\"/>."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1261
@@ -1969,6 +2161,9 @@ msgid ""
 "Patterns for common spatial relationships matched against intersection "
 "matrix values, for a line in various positions relative to a polygon"
 msgstr ""
+"Modèles de relations spatiales communes mis en correspondance avec les "
+"valeurs de la matrice d'intersection, pour une ligne dans différentes "
+"positions par rapport à un polygone"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1265
@@ -2006,7 +2201,7 @@ msgstr ""
 #: reference_relationship.xml:1271
 #, no-c-format
 msgid ", <xref linkend=\"ST_Relate\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Relate\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1277
@@ -2030,6 +2225,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Touches</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1300
@@ -2041,6 +2239,11 @@ msgid ""
 "relationship is always <varname>FALSE</varname>, since points do not have a "
 "boundary."
 msgstr ""
+"Retourne <varname>TRUE</varname> si A et B se croisent, mais que leurs "
+"intérieurs ne se croisent pas. De manière équivalente, A et B ont au moins "
+"un point en commun, et les points communs se situent dans au moins une "
+"frontière. Pour les entrées point/point, la relation est toujours "
+"<varname>FALSE</varname>, puisque les points n'ont pas de frontière."
 
 #. Tag: para
 #: reference_relationship.xml:1306
@@ -2055,24 +2258,26 @@ msgid ""
 "This relationship holds if the DE-9IM Intersection Matrix for the two "
 "geometries matches one of:"
 msgstr ""
+"Cette relation est valable si la matrice d'intersection DE-9IM pour les deux"
+" géométries correspond à l'une d'entre elles :"
 
 #. Tag: markup
 #: reference_relationship.xml:1320
 #, no-c-format
 msgid "FT*******"
-msgstr ""
+msgstr "FT*******"
 
 #. Tag: markup
 #: reference_relationship.xml:1324
 #, no-c-format
 msgid "F**T*****"
-msgstr ""
+msgstr "F**T*****"
 
 #. Tag: markup
 #: reference_relationship.xml:1328
 #, no-c-format
 msgid "F***T****"
-msgstr ""
+msgstr "F***T****"
 
 #. Tag: para
 #: reference_relationship.xml:1332
@@ -2081,12 +2286,14 @@ msgid ""
 "&index_aware; To avoid using an index, use <function>_ST_Touches</function> "
 "instead."
 msgstr ""
+"&index_aware; Pour éviter d'utiliser un index, utilisez plutôt la "
+"<function>_ST_Touches</function>."
 
 #. Tag: para
 #: reference_relationship.xml:1341
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.28"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.28"
 
 #. Tag: para
 #: reference_relationship.xml:1347
@@ -2095,6 +2302,8 @@ msgid ""
 "The <function>ST_Touches</function> predicate returns <varname>TRUE</"
 "varname> in the following examples."
 msgstr ""
+"Le prédicat <function>ST_Touches</function> renvoie <varname>TRUE</varname> "
+"dans les exemples suivants."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1417
@@ -2137,6 +2346,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Within</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1445
@@ -2177,18 +2389,20 @@ msgid ""
 "&index_aware; To avoid index use, use the function <function>_ST_Within</"
 "function>."
 msgstr ""
+"&index_aware; Pour éviter l'utilisation d'un index, utilisez la fonction "
+"<function>_ST_Within</function>."
 
 #. Tag: para
 #: reference_relationship.xml:1477
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.2 // s2.1.13.3 - a.Relate(b, 'T*F**F***')"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.2 // s2.1.13.3 - a.Relate(b, 'T*F**F***')"
 
 #. Tag: para
 #: reference_relationship.xml:1480
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.30"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.30"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1485
@@ -2221,12 +2435,14 @@ msgid ""
 ", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
 "linkend=\"ST_IsValid\"/>"
 msgstr ""
+", <xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
+"linkend=\"ST_IsValid\"/>"
 
 #. Tag: title
 #: reference_relationship.xml:1504
 #, no-c-format
 msgid "Distance Relationships"
-msgstr ""
+msgstr "Relations de distance"
 
 #. Tag: refname
 #: reference_relationship.xml:1508
@@ -2238,7 +2454,7 @@ msgstr ""
 #: reference_relationship.xml:1510
 #, no-c-format
 msgid "Tests if two 3D geometries are within a given 3D distance"
-msgstr ""
+msgstr "Teste si deux géométries 3D se trouvent à une distance 3D donnée"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1514
@@ -2250,6 +2466,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance_of_srid</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DDWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance_of_srid</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1532
@@ -2261,12 +2482,17 @@ msgid ""
 "function to make sense the source geometries must be in the same coordinate "
 "system (have the same SRID)."
 msgstr ""
+"Renvoie true si la distance 3D entre deux valeurs géométriques n'est pas "
+"supérieure à la distance <varname>distance_of_srid</varname>. La distance "
+"est spécifiée en unités définies par le système de référence spatial des "
+"géométries. Pour que cette fonction ait un sens, les géométries sources "
+"doivent se trouver dans le même système de coordonnées (avoir le même SRID)."
 
 #. Tag: para
 #: reference_relationship.xml:1544
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ?"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ?"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1552
@@ -2304,6 +2530,9 @@ msgid ""
 "linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_Distance\"/>, <xref "
 "linkend=\"ST_3DMaxDistance\"/>, <xref linkend=\"ST_Transform\"/>"
 msgstr ""
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref"
+" linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_Distance\"/>, <xref "
+"linkend=\"ST_3DMaxDistance\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1568
@@ -2316,6 +2545,8 @@ msgstr ""
 #, no-c-format
 msgid "Tests if two 3D geometries are entirely within a given 3D distance"
 msgstr ""
+"Teste si deux géométries 3D sont entièrement comprises dans une distance 3D "
+"donnée"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1575
@@ -2327,6 +2558,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_3DDFullyWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1593
@@ -2338,6 +2574,11 @@ msgid ""
 "source geometries must both be of the same coordinate projection, having the "
 "same SRID."
 msgstr ""
+"Renvoie true si les géométries 3D se trouvent à la distance spécifiée l'une "
+"de l'autre. La distance est spécifiée en unités définies par le système de "
+"référence spatiale des géométries. Pour que cette fonction ait un sens, les "
+"géométries sources doivent toutes deux avoir la même projection de "
+"coordonnées et le même SRID."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1610
@@ -2366,6 +2607,8 @@ msgid ""
 ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
 "linkend=\"ST_3DMaxDistance\"/>"
 msgstr ""
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref"
+" linkend=\"ST_3DMaxDistance\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1624
@@ -2389,6 +2632,11 @@ msgid ""
 "<paramdef><type>double precision </type> <parameter>distance</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_DFullyWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
+"<paramdef><type>double precision </type> "
+"<parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1649
@@ -2405,7 +2653,7 @@ msgstr ""
 #: reference_relationship.xml:1657
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Disponibilité : 1.5.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1662
@@ -2430,6 +2678,8 @@ msgid ""
 ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_3DDWithin\"/>, <xref "
 "linkend=\"ST_3DDFullyWithin\"/>"
 msgstr ""
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_3DDWithin\"/>, <xref "
+"linkend=\"ST_3DDFullyWithin\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1675
@@ -2441,7 +2691,7 @@ msgstr ""
 #: reference_relationship.xml:1677
 #, no-c-format
 msgid "Tests if two geometries are within a given distance"
-msgstr ""
+msgstr "Teste si deux géométries se trouvent à une distance donnée"
 
 #. Tag: funcsynopsis
 #: reference_relationship.xml:1681
@@ -2464,7 +2714,7 @@ msgstr ""
 #: reference_relationship.xml:1714
 #, no-c-format
 msgid "Returns true if the geometries are within a given distance"
-msgstr ""
+msgstr "Renvoie true si les géométries se trouvent à une distance donnée"
 
 #. Tag: para
 #: reference_relationship.xml:1716
@@ -2475,6 +2725,10 @@ msgid ""
 "the source geometries must be in the same coordinate system (have the same "
 "SRID)."
 msgstr ""
+"Pour le type <type>geometry</type> : la distance est spécifiée en unités "
+"définies par le système de référence spatiale des géométries. Pour que cette"
+" fonction ait un sens, les géométries sources doivent se trouver dans le "
+"même système de coordonnées (avoir le même SRID)."
 
 #. Tag: para
 #: reference_relationship.xml:1721
@@ -2489,7 +2743,7 @@ msgstr ""
 #: reference_relationship.xml:1726
 #, no-c-format
 msgid "Use <xref linkend=\"ST_3DDWithin\"/> for 3D geometries."
-msgstr ""
+msgstr "Utilisez <xref linkend=\"ST_3DDWithin\"/> pour les géométries 3D."
 
 #. Tag: para
 #: reference_relationship.xml:1729
@@ -2498,18 +2752,22 @@ msgid ""
 "This function call includes a bounding box comparison that makes use of any "
 "indexes that are available on the geometries."
 msgstr ""
+"Cet appel de fonction inclut une comparaison de la boîte de délimitation qui"
+" utilise tous les index disponibles sur les géométries."
 
 #. Tag: para
 #: reference_relationship.xml:1734
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1735
 #, no-c-format
 msgid "Availability: 1.5.0 support for geography was introduced"
 msgstr ""
+"Disponibilité : la prise en charge du type geography a été introduite dans "
+"la version 1.5.0"
 
 #. Tag: para
 #: reference_relationship.xml:1736
@@ -2519,12 +2777,17 @@ msgid ""
 "opengeo.org/2012/07/12/making-geography-faster/\">Making Geography faster</"
 "ulink> for details."
 msgstr ""
+"Amélioration : la version 2.1.0 a amélioré la vitesse de la géographie. Voir"
+" <ulink url=\"http://blog.opengeo.org/2012/07/12/making-geography-"
+"faster/\">Making Geography faster</ulink> pour plus de détails."
 
 #. Tag: para
 #: reference_relationship.xml:1737
 #, no-c-format
 msgid "Enhanced: 2.1.0 support for curved geometries was introduced."
 msgstr ""
+"Amélioration : la prise en charge des géométries courbes a été introduite "
+"dans la version 2.1.0."
 
 #. Tag: para
 #: reference_relationship.xml:1739
@@ -2535,6 +2798,11 @@ msgid ""
 "function used that logic. From 1.3.4, ST_DWithin uses a faster short-circuit "
 "distance function."
 msgstr ""
+"Avant la version 1.3, <xref linkend=\"ST_Expand\"/> était couramment utilisé"
+" en conjonction avec &amp;&amp; et ST_Distance pour tester la distance, et "
+"avant la version 1.3.4, cette fonction utilisait cette logique. À partir de "
+"la version 1.3.4, ST_DWithin utilise une fonction de distance de court-"
+"circuit plus rapide."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1747
@@ -2585,7 +2853,7 @@ msgstr ""
 #: reference_relationship.xml:1753
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DDWithin\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_3DDWithin\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1759
@@ -2610,6 +2878,11 @@ msgid ""
 "<paramdef><type>float </type> <parameter>center_y</parameter></paramdef> "
 "<paramdef><type>float </type> <parameter>radius</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_PointInsideCircle</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>a_point</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>center_x</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>center_y</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>radius</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1779
@@ -2619,6 +2892,9 @@ msgid ""
 "<varname>center_x</varname>,<varname>center_y</varname> and radius "
 "<varname>radius</varname>."
 msgstr ""
+"Retourne true si la géométrie est un point et se trouve à l'intérieur du "
+"cercle de centre <varname>center_x</varname>,<varname>center_y</varname> et "
+"de rayon <varname>radius</varname>."
 
 #. Tag: para
 #: reference_relationship.xml:1783
@@ -2626,18 +2902,22 @@ msgstr ""
 msgid ""
 "Does not use spatial indexes. Use <xref linkend=\"ST_DWithin\"/> instead."
 msgstr ""
+"N'utilise pas les index spatiaux. Utilisez plutôt <xref "
+"linkend=\"ST_DWithin\"/>."
 
 #. Tag: para
 #: reference_relationship.xml:1785
 #, no-c-format
 msgid "Availability: 1.2"
-msgstr ""
+msgstr "Disponibilité : 1.2"
 
 #. Tag: para
 #: reference_relationship.xml:1786
 #, no-c-format
 msgid "Changed: 2.2.0 In prior versions this was called ST_Point_Inside_Circle"
 msgstr ""
+"Modifié : 2.2.0 Dans les versions précédentes, cette fonction était appelée "
+"ST_Point_Inside_Circle"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1793

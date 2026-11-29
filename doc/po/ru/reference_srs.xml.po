@@ -94,7 +94,7 @@ msgstr ""
 #: reference_srs.xml:50 reference_srs.xml:94 reference_srs.xml:185
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_srs.xml:51

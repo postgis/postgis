@@ -26,12 +26,14 @@ msgid ""
 "These functions compute geometric constructions, or alter geometry size or "
 "shape."
 msgstr ""
+"Ces fonctions permettent de calculer des constructions géométriques ou de "
+"modifier la taille ou la forme d'une géométrie."
 
 #. Tag: title
 #: reference_processing.xml:11
 #, no-c-format
 msgid "Geometry Processing"
-msgstr ""
+msgstr "Traitement des géométries"
 
 #. Tag: refname
 #: reference_processing.xml:15
@@ -46,6 +48,8 @@ msgid ""
 "Computes a geometry covering all points within a given distance from a "
 "geometry."
 msgstr ""
+"Calcule une géométrie couvrant tous les points situés à une distance donnée "
+"d'une géométrie."
 
 #. Tag: funcsynopsis
 #: reference_processing.xml:23
@@ -104,6 +108,12 @@ msgid ""
 "returned. For points and lines negative distances always return empty "
 "results."
 msgstr ""
+"Calcule un POLYGONE ou un MULTIPOLYGONE représentant tous les points dont la"
+" distance par rapport à une geometry/geography est inférieure ou égale à une"
+" distance donnée. Une distance négative rétrécit la géométrie au lieu de "
+"l'étendre. Une distance négative peut réduire complètement un polygone, "
+"auquel cas POLYGON EMPTY est renvoyé. Pour les points et les lignes, les "
+"distances négatives renvoient toujours des résultats vides."
 
 #. Tag: para
 #: reference_processing.xml:65
@@ -113,6 +123,9 @@ msgid ""
 "Reference System of the geometry. For geography, the distance is specified "
 "in meters."
 msgstr ""
+"Pour les types geometry, la distance est spécifiée dans les unités du "
+"système de référence spatiale de la géométrie. Pour les types geography, la "
+"distance est spécifiée en mètres."
 
 #. Tag: para
 #: reference_processing.xml:69
@@ -124,6 +137,12 @@ msgid ""
 "style can be specifed by providing a list of blank-separated key=value pairs "
 "as follows:"
 msgstr ""
+"Le troisième paramètre facultatif contrôle la précision et le style du "
+"tampon. La précision des arcs de cercle dans le tampon est spécifiée en tant"
+" que nombre de segments de ligne utilisés pour approximer un quart de cercle"
+" (la valeur par défaut est de 8). Le style du tampon peut être spécifié en "
+"fournissant une liste de paires clé=valeur séparées par des blancs, comme "
+"suit :"
 
 #. Tag: para
 #: reference_processing.xml:76
@@ -132,6 +151,8 @@ msgid ""
 "'quad_segs=#' : number of line segments used to approximate a quarter circle "
 "(default is 8)."
 msgstr ""
+"'quad_segs=#' : nombre de segments de ligne utilisés pour approximer un "
+"quart de cercle (8 par défaut)."
 
 #. Tag: para
 #: reference_processing.xml:79
@@ -140,6 +161,8 @@ msgid ""
 "'endcap=round|flat|square' : endcap style (defaults to \"round\"). 'butt' is "
 "accepted as a synonym for 'flat'."
 msgstr ""
+"'endcap=round|flat|square' : style d'endcap (la valeur par défaut est "
+"\"round\"). 'butt' est accepté comme synonyme de 'flat'."
 
 #. Tag: para
 #: reference_processing.xml:82
@@ -148,6 +171,8 @@ msgid ""
 "'join=round|mitre|bevel' : join style (defaults to \"round\"). 'miter' is "
 "accepted as a synonym for 'mitre'."
 msgstr ""
+"'join=round|mitre|bevel' : style de jointure (la valeur par défaut est "
+"\"round\"). 'miter' est accepté comme synonyme de 'mitre'."
 
 #. Tag: para
 #: reference_processing.xml:85
@@ -156,6 +181,9 @@ msgid ""
 "'mitre_limit=#.#' : mitre ratio limit (only affects mitered join style). "
 "'miter_limit' is accepted as a synonym for 'mitre_limit'."
 msgstr ""
+"'mitre_limit=#.#' : limite du rapport d'angle (n'affecte que le style "
+"d'assemblage en angle). 'miter_limit' est accepté comme synonyme de "
+"'mitre_limit'."
 
 #. Tag: para
 #: reference_processing.xml:88
@@ -166,6 +194,11 @@ msgid ""
 "This is only applicable to LINESTRING geometry and does not affect POINT or "
 "POLYGON geometries. By default end caps are square."
 msgstr ""
+"side=both|left|right' : 'left' ou 'right' effectue une mise en mémoire "
+"tampon unilatérale sur la géométrie, le côté mis en mémoire tampon étant "
+"relatif à la direction de la ligne. Ceci ne s'applique qu'à la géométrie "
+"LINESTRING et n'affecte pas les géométries POINT ou POLYGONE. Par défaut, "
+"les embouts sont carrés."
 
 #. Tag: para
 #: reference_processing.xml:94
@@ -197,6 +230,9 @@ msgid ""
 "Buffering is sometimes used to perform a within-distance search. For this "
 "use case it is more efficient to use <xref linkend=\"ST_DWithin\"/>."
 msgstr ""
+"La mise en mémoire tampon est parfois utilisée pour effectuer une recherche "
+"à l'intérieur de la distance. Dans ce cas, il est plus efficace d'utiliser "
+"<xref linkend=\"ST_DWithin\"/>."
 
 #. Tag: para
 #: reference_processing.xml:110 reference_processing.xml:1381
@@ -205,6 +241,8 @@ msgid ""
 "This function ignores the Z dimension. It always gives a 2D result even when "
 "used on a 3D geometry."
 msgstr ""
+"Cette fonction ignore la dimension Z. Elle donne toujours un résultat en 2D,"
+" même lorsqu'elle est utilisée sur une géométrie en 3D."
 
 #. Tag: para
 #: reference_processing.xml:113
@@ -213,6 +251,9 @@ msgid ""
 "Enhanced: 2.5.0 - ST_Buffer geometry support was enhanced to allow for side "
 "buffering specification <code>side=both|left|right</code>."
 msgstr ""
+"Amélioration : 2.5.0 - La prise en charge de la géométrie ST_Buffer a été "
+"améliorée pour permettre la spécification de la mise en mémoire tampon "
+"latérale <code>side=both|left|right</code>."
 
 #. Tag: para
 #: reference_processing.xml:114
@@ -223,6 +264,11 @@ msgid ""
 "polygon roads with flat or square edges instead of rounded edges. Thin "
 "wrapper for geography was added."
 msgstr ""
+"Disponibilité : 1.5 - ST_Buffer a été amélioré pour prendre en charge "
+"différents types de terminaisons et de jointures. Ceux-ci sont utiles, par "
+"exemple, pour convertir les lignes de route en routes polygonales avec des "
+"bords plats ou carrés au lieu de bords arrondis. Un petit wrapper pour la "
+"geography a été ajouté."
 
 #. Tag: para
 #: reference_processing.xml:118 reference_processing.xml:738
@@ -233,19 +279,19 @@ msgstr ""
 #: reference_processing.xml:2281
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Effectué par le module GEOS."
 
 #. Tag: para
 #: reference_processing.xml:119 reference_processing.xml:676
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
 #: reference_processing.xml:120
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.30"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.30"
 
 #. Tag: title
 #: reference_processing.xml:124 reference_processing.xml:325
@@ -268,7 +314,7 @@ msgstr "Exemples"
 #: reference_processing.xml:135
 #, no-c-format
 msgid "quad_segs=8 (default)"
-msgstr ""
+msgstr "quad_segs=8 (par défaut)"
 
 #. Tag: programlisting
 #: reference_processing.xml:138
@@ -298,7 +344,7 @@ msgstr ""
 #: reference_processing.xml:158
 #, no-c-format
 msgid "endcap=round join=round (default)"
-msgstr ""
+msgstr "endcap=round join=round (par défaut)"
 
 #. Tag: programlisting
 #: reference_processing.xml:161
@@ -314,7 +360,7 @@ msgstr ""
 #: reference_processing.xml:169
 #, no-c-format
 msgid "endcap=square"
-msgstr ""
+msgstr "endcap=square"
 
 #. Tag: programlisting
 #: reference_processing.xml:172
@@ -330,7 +376,7 @@ msgstr ""
 #: reference_processing.xml:180
 #, no-c-format
 msgid "endcap=flat"
-msgstr ""
+msgstr "endcap=flat"
 
 #. Tag: programlisting
 #: reference_processing.xml:183
@@ -346,7 +392,7 @@ msgstr ""
 #: reference_processing.xml:192
 #, no-c-format
 msgid "join=bevel"
-msgstr ""
+msgstr "join=bevel"
 
 #. Tag: programlisting
 #: reference_processing.xml:195
@@ -362,7 +408,7 @@ msgstr ""
 #: reference_processing.xml:203
 #, no-c-format
 msgid "join=mitre mitre_limit=5.0 (default mitre limit)"
-msgstr ""
+msgstr "join=mitre mitre_limit=5.0 (limite de mitre par défaut)"
 
 #. Tag: programlisting
 #: reference_processing.xml:206
@@ -378,7 +424,7 @@ msgstr ""
 #: reference_processing.xml:214
 #, no-c-format
 msgid "join=mitre mitre_limit=1"
-msgstr ""
+msgstr "join=mitre mitre_limit=1"
 
 #. Tag: programlisting
 #: reference_processing.xml:217
@@ -394,7 +440,7 @@ msgstr ""
 #: reference_processing.xml:226
 #, no-c-format
 msgid "side=left"
-msgstr ""
+msgstr "side=left"
 
 #. Tag: programlisting
 #: reference_processing.xml:229
@@ -410,7 +456,7 @@ msgstr ""
 #: reference_processing.xml:237
 #, no-c-format
 msgid "side=right"
-msgstr ""
+msgstr "side=right"
 
 #. Tag: programlisting
 #: reference_processing.xml:240
@@ -426,7 +472,7 @@ msgstr ""
 #: reference_processing.xml:248
 #, no-c-format
 msgid "side=left join=mitre"
-msgstr ""
+msgstr "side=left join=mitre"
 
 #. Tag: programlisting
 #: reference_processing.xml:251
@@ -536,6 +582,9 @@ msgid ""
 "linkend=\"ST_Transform\"/>, <xref linkend=\"ST_Union\"/>, <xref "
 "linkend=\"ST_MakeValid\"/>"
 msgstr ""
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SetSRID\"/>, <xref "
+"linkend=\"ST_Transform\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_MakeValid\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:292
@@ -547,7 +596,7 @@ msgstr ""
 #: reference_processing.xml:294
 #, no-c-format
 msgid "Creates a polygonal geometry formed by the linework of a geometry."
-msgstr ""
+msgstr "Crée une géométrie polygonale formée par le tracé d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:299
@@ -556,6 +605,8 @@ msgid ""
 "<funcdef>geometry <function>ST_BuildArea</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_BuildArea</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:309
@@ -637,7 +688,7 @@ msgstr "ST_Centroid"
 #: reference_processing.xml:365
 #, no-c-format
 msgid "Returns the geometric center of a geometry."
-msgstr ""
+msgstr "Renvoie le centre géométrique d'une géométrie."
 
 #. Tag: funcsynopsis
 #: reference_processing.xml:369
@@ -668,6 +719,18 @@ msgid ""
 "supplied, they are converted to linestring with CurveToLine first, then same "
 "than for <varname>LINESTRING</varname>"
 msgstr ""
+"Calcule un point qui est le centre de masse géométrique d'une géométrie. "
+"Pour [<varname>MULTI</varname>]<varname>POINT</varname>s, le centroïde est "
+"la moyenne arithmétique des coordonnées entrées. Pour les "
+"[<varname>MULTI</varname>]<varname>LINESTRING</varname>s, le centroïde est "
+"calculé en utilisant la longueur pondérée de chaque segment de ligne. Pour "
+"les [<varname>MULTI</varname>]<varname>POLYGON</varname>s, le centroïde est "
+"calculé en termes de surface. Si une géométrie vide est fournie, une "
+"<varname>GEOMETRYCOLLECTION</varname> vide est renvoyée. Si "
+"<varname>NULL</varname> est fourni, <varname>NULL</varname> est renvoyé. Si "
+"<varname>CIRCULARSTRING</varname> ou <varname>COMPOUNDCURVE</varname> sont "
+"fournis, ils sont convertis en linestring avec CurveToLine d'abord, puis de "
+"la même manière que pour <varname>LINESTRING</varname>"
 
 #. Tag: para
 #: reference_processing.xml:404
@@ -677,6 +740,10 @@ msgid ""
 "component Geometries of highest dimension (since the lower-dimension "
 "geometries contribute zero \"weight\" to the centroid)."
 msgstr ""
+"Pour les entrées de dimensions mixtes, le résultat est égal au centroïde de "
+"la composante Géométries de la dimension la plus élevée (puisque les "
+"géométries de dimension inférieure n'apportent aucun \"poids\" au "
+"centroïde)."
 
 #. Tag: para
 #: reference_processing.xml:407
@@ -687,6 +754,11 @@ msgid ""
 "centroid of a C-shaped polygon. To construct a point guaranteed to lie in "
 "the interior of a polygon use <xref linkend=\"ST_PointOnSurface\"/>."
 msgstr ""
+"Notez que pour les géométries polygonales, le centroïde n'est pas "
+"nécessairement situé à l'intérieur du polygone. Par exemple, voir le "
+"diagramme ci-dessous du centroïde d'un polygone en forme de C. Pour "
+"construire un point garanti à l'intérieur d'un polygone, utilisez <xref "
+"linkend=\"ST_PointOnSurface\"/>."
 
 #. Tag: para
 #: reference_processing.xml:414
@@ -695,12 +767,17 @@ msgid ""
 "New in 2.3.0 : supports <varname>CIRCULARSTRING</varname> and "
 "<varname>COMPOUNDCURVE</varname> (using CurveToLine)"
 msgstr ""
+"Nouveau dans la version 2.3.0 : prend en charge "
+"<varname>CIRCULARSTRING</varname> et <varname>COMPOUNDCURVE</varname> (en "
+"utilisant CurveToLine)"
 
 #. Tag: para
 #: reference_processing.xml:416
 #, no-c-format
 msgid "Availability: 2.4.0 support for geography was introduced."
 msgstr ""
+"Disponibilité : la prise en charge du type geography a été introduite dans "
+"la version 2.4.0."
 
 #. Tag: para
 #: reference_processing.xml:418
@@ -712,7 +789,7 @@ msgstr "&sfs_compliant;"
 #: reference_processing.xml:419
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.4, 9.5.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.4, 9.5.5"
 
 #. Tag: para
 #: reference_processing.xml:425
@@ -775,7 +852,7 @@ msgstr ""
 #: reference_processing.xml:488
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeometricMedian\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeometricMedian\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:494
@@ -788,6 +865,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns a smoothed version of a geometry, using the Chaikin algorithm"
 msgstr ""
+"Renvoie une version lissée d'une géométrie, en utilisant l'algorithme "
+"Chaikin"
 
 #. Tag: funcprototype
 #: reference_processing.xml:500
@@ -835,6 +914,7 @@ msgstr ""
 msgid ""
 "This function handles 3D and the third dimension will affect the result."
 msgstr ""
+"Cette fonction gère la 3D et la troisième dimension affectera le résultat."
 
 #. Tag: para
 #: reference_processing.xml:520
@@ -851,7 +931,7 @@ msgstr ""
 #: reference_processing.xml:1288
 #, no-c-format
 msgid "Availability: 2.5.0"
-msgstr ""
+msgstr "Disponibilité : 2.5.0"
 
 #. Tag: para
 #: reference_processing.xml:528
@@ -876,7 +956,7 @@ msgstr ""
 #: reference_processing.xml:533 reference_processing.xml:846
 #, no-c-format
 msgid ", <xref linkend=\"ST_SimplifyVW\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SimplifyVW\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:540
@@ -902,6 +982,12 @@ msgid ""
 "parameter></paramdef> <paramdef choice=\"opt\"><type>boolean </type> "
 "<parameter>param_allow_holes = false</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_ConcaveHull</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>param_geom</parameter></paramdef> <paramdef><type>float </type> "
+"<parameter>param_pctconvex</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>boolean </type> <parameter>param_allow_holes = "
+"false</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:558
@@ -950,6 +1036,11 @@ msgid ""
 "are \"eroded\" from the triangulation. The triangles remaining form the "
 "concave hull."
 msgstr ""
+"Techniquement, la <varname>param_pctconvex</varname> détermine une longueur "
+"comme une fraction de la différence entre les arêtes les plus longues et les"
+" plus courtes dans la triangulation de Delaunay des points d'entrée. Les "
+"arêtes plus longues que cette longueur sont \"érodées\" de la triangulation."
+" Les triangles restants forment l'enveloppe concave."
 
 #. Tag: para
 #: reference_processing.xml:589
@@ -970,6 +1061,9 @@ msgid ""
 "geometries use <xref linkend=\"ST_Collect\"/> (e.g. "
 "<code>ST_ConcaveHull( ST_Collect( geom ), 0.80)</code>."
 msgstr ""
+"Il ne s'agit pas d'une fonction d'agrégation. Pour calculer l'enveloppe "
+"concave d'un ensemble de géométries, utilisez <xref linkend=\"ST_Collect\"/>"
+" (par exemple <code>ST_ConcaveHull( ST_Collect( geom ), 0.80)</code>."
 
 #. Tag: para
 #: reference_processing.xml:595 reference_processing.xml:1743
@@ -982,6 +1076,7 @@ msgstr "Disponibilité: 2.0.0"
 #, no-c-format
 msgid "Enhanced: 3.3.0, GEOS native implementation enabled for GEOS 3.11+"
 msgstr ""
+"Amélioré : 3.3.0, implémentation native de GEOS activée pour GEOS 3.11+"
 
 #. Tag: para
 #: reference_processing.xml:608
@@ -1071,6 +1166,8 @@ msgstr ""
 #, no-c-format
 msgid "Using with ST_Collect to compute the concave hull of a geometry set."
 msgstr ""
+"Utilisation avec ST_Collect pour calculer l'enveloppe concave d'un ensemble "
+"géométrique."
 
 #. Tag: programlisting
 #: reference_processing.xml:628
@@ -1101,7 +1198,7 @@ msgstr ""
 #: reference_processing.xml:640
 #, no-c-format
 msgid "Computes the convex hull of a geometry."
-msgstr ""
+msgstr "Calcule l'enveloppe convexe d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:645
@@ -1120,6 +1217,8 @@ msgid ""
 "Computes the convex hull of a geometry. The convex hull is the smallest "
 "convex geometry that encloses all geometries in the input."
 msgstr ""
+"Calcule l'enveloppe convexe d'une géométrie. L'enveloppe convexe est la plus"
+" petite géométrie convexe qui englobe toutes les géométries de l'entrée."
 
 #. Tag: para
 #: reference_processing.xml:658
@@ -1131,6 +1230,12 @@ msgid ""
 "\"shrink-wrapping\" the geometries. A convex hull is often used to determine "
 "an affected area based on a set of point observations."
 msgstr ""
+"On peut considérer l'enveloppe convexe comme la géométrie obtenue en "
+"enroulant un élastique autour d'un ensemble de géométries. Ceci est "
+"différent d'une <link linkend=\"ST_ConcaveHull\">concave hull</link> qui est"
+" analogue à un \"rétrécissement\" des géométries. Une enveloppe convexe est "
+"souvent utilisée pour déterminer une zone affectée sur la base d'un ensemble"
+" d'observations ponctuelles."
 
 #. Tag: para
 #: reference_processing.xml:665
@@ -1140,6 +1245,10 @@ msgid ""
 "more collinear points is a two-point LineString. The convex hull of one or "
 "more identical points is a Point."
 msgstr ""
+"Dans le cas général, l'enveloppe convexe est un polygone. L'enveloppe "
+"convexe de deux ou plusieurs points colinéaires est une LineString à deux "
+"points. L'enveloppe convexe d'un ou plusieurs points identiques est un "
+"Point."
 
 #. Tag: para
 #: reference_processing.xml:669
@@ -1149,6 +1258,10 @@ msgid ""
 "geometries, use <xref linkend=\"ST_Collect\"/> to aggregate them into a "
 "geometry collection (e.g. <code>ST_ConvexHull(ST_Collect(geom))</code>."
 msgstr ""
+"Il ne s'agit pas d'une fonction d'agrégation. Pour calculer l'enveloppe "
+"convexe d'un ensemble de géométries, utilisez <xref linkend=\"ST_Collect\"/>"
+" pour les agréger dans une collection de géométries (par exemple "
+"<code>ST_ConvexHull(ST_Collect(geom))</code>."
 
 #. Tag: para
 #: reference_processing.xml:674
@@ -1160,7 +1273,7 @@ msgstr "Réalisé par le module GEOS"
 #: reference_processing.xml:677
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.16"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.16"
 
 #. Tag: para
 #: reference_processing.xml:678 reference_processing.xml:740
@@ -1193,6 +1306,8 @@ msgstr ""
 #, no-c-format
 msgid "Using with ST_Collect to compute the convex hulls of geometry sets."
 msgstr ""
+"Utilisation avec ST_Collect pour calculer les enveloppes convexes des "
+"ensembles géométriques."
 
 #. Tag: programlisting
 #: reference_processing.xml:698
@@ -1212,6 +1327,8 @@ msgid ""
 ", <xref linkend=\"ST_ConcaveHull\"/>, <xref "
 "linkend=\"ST_MinimumBoundingCircle\"/>"
 msgstr ""
+", <xref linkend=\"ST_ConcaveHull\"/>, <xref "
+"linkend=\"ST_MinimumBoundingCircle\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:709
@@ -1223,7 +1340,7 @@ msgstr ""
 #: reference_processing.xml:711
 #, no-c-format
 msgid "Returns the Delaunay triangulation of the vertices of a geometry."
-msgstr ""
+msgstr "Renvoie la triangulation de Delaunay des sommets d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:718
@@ -1311,7 +1428,7 @@ msgstr ""
 #: reference_processing.xml:775
 #, no-c-format
 msgid "-- delaunay triangles as multilinestring"
-msgstr ""
+msgstr "-- triangles de delaunay en tant que multilignes"
 
 #. Tag: programlisting
 #: reference_processing.xml:778
@@ -1331,6 +1448,8 @@ msgstr ""
 #, no-c-format
 msgid "-- delaunay triangles of 45 points as 55 triangle polygons"
 msgstr ""
+"-- triangles de delaunay de 45 points sous forme de 55 polygones "
+"triangulaires"
 
 #. Tag: programlisting
 #: reference_processing.xml:789
@@ -1390,7 +1509,7 @@ msgstr ""
 #: reference_processing.xml:806
 #, no-c-format
 msgid "Removes vertices based on their M value"
-msgstr ""
+msgstr "Supprime les vertices en fonction de leur valeur M"
 
 #. Tag: funcprototype
 #: reference_processing.xml:811
@@ -1403,6 +1522,13 @@ msgid ""
 "parameter></paramdef> <paramdef><type>boolean</type> <parameter>returnM = "
 "false</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_FilterByM</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>double precision</type> "
+"<parameter>min</parameter></paramdef> <paramdef><type>double "
+"precision</type> <parameter>max = null</parameter></paramdef> "
+"<paramdef><type>boolean</type> <parameter>returnM = "
+"false</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:823
@@ -1417,6 +1543,15 @@ msgid ""
 "geometry collection geometries without enough points will just be left out "
 "silently."
 msgstr ""
+"Filtre les points de sommet en fonction de leur valeur M. Renvoie une "
+"géométrie contenant uniquement les points de sommet dont la valeur M est "
+"supérieure ou égale à la valeur min et inférieure ou égale à la valeur max. "
+"Si l'argument max-value est omis, seule la valeur min est prise en compte. "
+"Si le quatrième argument est omis, la valeur m ne figurera pas dans la "
+"géométrie résultante. Si la géométrie résultante a trop peu de points de "
+"vertex pour son type de géométrie, une géométrie vide sera renvoyée. Dans "
+"une collection de géométries, les géométries qui n'ont pas assez de points "
+"seront simplement éliminées silencieusement."
 
 #. Tag: para
 #: reference_processing.xml:829
@@ -1427,6 +1562,10 @@ msgid ""
 "its m-value. With ST_FilterByM it then is possible to get a simplified "
 "version of the geometry without any calculations, just by filtering"
 msgstr ""
+"Cette fonction est principalement destinée à être utilisée en conjonction "
+"avec ST_SetEffectiveArea. ST_EffectiveArea définit la surface effective d'un"
+" sommet dans sa valeur m. Avec ST_FilterByM, il est possible d'obtenir une "
+"version simplifiée de la géométrie sans aucun calcul, simplement en filtrant"
 
 #. Tag: para
 #: reference_processing.xml:832
@@ -1436,24 +1575,29 @@ msgid ""
 "meet the criteria compared to ST_FilterByM. ST_SimplifyVW returns the "
 "geometry with enough points while ST_FilterByM returns an empty geometry"
 msgstr ""
+"Il existe une différence entre ST_SimplifyVW et ST_FilterByM en ce qui "
+"concerne la géométrie renvoyée lorsque le nombre de points répondant aux "
+"critères n'est pas suffisant. ST_SimplifyVW renvoie la géométrie avec "
+"suffisamment de points alors que ST_FilterByM renvoie une géométrie vide"
 
 #. Tag: para
 #: reference_processing.xml:834
 #, no-c-format
 msgid "Note that the returned geometry might be invalid"
-msgstr ""
+msgstr "Notez que la géométrie renvoyée peut être invalide"
 
 #. Tag: para
 #: reference_processing.xml:835
 #, no-c-format
 msgid "This function returns all dimensions, including the Z and M values"
 msgstr ""
+"Cette fonction renvoie toutes les dimensions, y compris les valeurs Z et M"
 
 #. Tag: para
 #: reference_processing.xml:841
 #, no-c-format
 msgid "A linestring is filtered"
-msgstr ""
+msgstr "Une ligne est filtrée"
 
 #. Tag: programlisting
 #: reference_processing.xml:842
@@ -1479,6 +1623,7 @@ msgstr ""
 #, no-c-format
 msgid "Generates random points contained in a Polygon or MultiPolygon."
 msgstr ""
+"Génère des points aléatoires contenus dans un polygone ou un multipolygone."
 
 #. Tag: funcsynopsis
 #: reference_processing.xml:858
@@ -1508,13 +1653,13 @@ msgstr ""
 #: reference_processing.xml:2191 reference_processing.xml:2282
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Disponibilité : 2.3.0"
 
 #. Tag: para
 #: reference_processing.xml:891
 #, no-c-format
 msgid "Enhanced: 3.0.0, added seed parameter"
-msgstr ""
+msgstr "Amélioration : 3.0.0, ajout du paramètre seed"
 
 #. Tag: para
 #: reference_processing.xml:902
@@ -1523,6 +1668,8 @@ msgid ""
 "Generated 12 Points overlaid on top of original polygon using a random seed "
 "value 1996"
 msgstr ""
+"Génération de 12 points superposés au polygone original à l'aide d'une "
+"valeur du paramètre seed aléatoire 1996"
 
 #. Tag: programlisting
 #: reference_processing.xml:905
@@ -1547,7 +1694,7 @@ msgstr ""
 #: reference_processing.xml:916
 #, no-c-format
 msgid "Returns the geometric median of a MultiPoint."
-msgstr ""
+msgstr "Renvoie la médiane géométrique d'un MultiPoint."
 
 #. Tag: funcprototype
 #: reference_processing.xml:923
@@ -1561,6 +1708,13 @@ msgid ""
 "choice=\"opt\"><type>boolean</type> <parameter>fail_if_not_converged = "
 "false</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_GeometricMedian</function> </funcdef> "
+"<paramdef> <type>geometry</type> <parameter>geom</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float8</type> <parameter>tolerance = "
+"NULL</parameter></paramdef> <paramdef choice=\"opt\"><type>int</type> "
+"<parameter>max_iter = 10000</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>boolean</type> <parameter>fail_if_not_converged = "
+"false</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:938
@@ -1571,6 +1725,11 @@ msgid ""
 "distances to the input points. It provides a centrality measure that is less "
 "sensitive to outlier points than the centroid (center of mass)."
 msgstr ""
+"Calcule la médiane géométrique approximative d'une géométrie MultiPoint à "
+"l'aide de l'algorithme de Weiszfeld. La médiane géométrique est le point qui"
+" minimise la somme des distances aux points d'entrée. Elle fournit une "
+"mesure de centralité moins sensible aux points aberrants que le centroïde "
+"(centre de masse)."
 
 #. Tag: para
 #: reference_processing.xml:945
@@ -1583,6 +1742,12 @@ msgid ""
 "<varname>fail_if_not_converged</varname> is set to <code>false</code> (the "
 "default)."
 msgstr ""
+"L'algorithme itère jusqu'à ce que la variation de la distance entre les "
+"itérations successives soit inférieure au paramètre "
+"<varname>tolerance</varname> fourni. Si cette condition n'est pas remplie "
+"après <varname>max_iterations</varname> itérations, la fonction produit une "
+"erreur et se termine, à moins que <varname>fail_fif_not_converged</varname> "
+"ne soit fixé à <code>false</code> (par défaut)."
 
 #. Tag: para
 #: reference_processing.xml:952
@@ -1591,6 +1756,8 @@ msgid ""
 "If a <varname>tolerance</varname> argument is not provided, the tolerance "
 "value is calculated based on the extent of the input geometry."
 msgstr ""
+"Si l'argument <varname>tolerance</varname> n'est pas fourni, la valeur de la"
+" tolérance est calculée sur la base de l'étendue de la géométrie d'entrée."
 
 #. Tag: para
 #: reference_processing.xml:956
@@ -1599,12 +1766,15 @@ msgid ""
 "If present, the input point M values are interpreted as their relative "
 "weights."
 msgstr ""
+"Si elle est présente, les valeurs M des points d'entrée sont interprétées "
+"comme leurs poids relatifs."
 
 #. Tag: para
 #: reference_processing.xml:960
 #, no-c-format
 msgid "Enhanced: 2.5.0 Added support for M as weight of points."
 msgstr ""
+"Amélioré : 2.5.0 Ajout de la prise en charge de M comme poids des points."
 
 #. Tag: para
 #: reference_processing.xml:962
@@ -1647,7 +1817,7 @@ msgstr ""
 #: reference_processing.xml:997
 #, no-c-format
 msgid "Return the lines formed by sewing together a MultiLineString."
-msgstr ""
+msgstr "Renvoie les lignes formées par la couture d'une MultiLineString."
 
 #. Tag: funcsynopsis
 #: reference_processing.xml:1002
@@ -1670,6 +1840,10 @@ msgid ""
 "intersections. Lines are not joined across intersections of 3-way or greater "
 "degree."
 msgstr ""
+"Renvoie une LineString ou une MultiLineString formée par l'assemblage des "
+"éléments de ligne d'une MultiLineString. Les lignes sont jointes à leurs "
+"extrémités aux intersections à 2 voies. Les lignes ne sont pas jointes aux "
+"intersections à 3 voies ou plus."
 
 #. Tag: para
 #: reference_processing.xml:1024
@@ -1679,6 +1853,9 @@ msgid ""
 "will not change point order within LineStrings, so lines with opposite "
 "directions will not be merged"
 msgstr ""
+"Si <emphasis role=\"bold\">directed</emphasis> est TRUE, ST_LineMerge ne "
+"modifiera pas l'ordre des points dans les LineStrings, de sorte que les "
+"lignes ayant des directions opposées ne seront pas fusionnées"
 
 #. Tag: para
 #: reference_processing.xml:1028
@@ -1687,6 +1864,8 @@ msgid ""
 "Only use with MultiLineString/LineStrings. Other geometry types return an "
 "empty GeometryCollection"
 msgstr ""
+"A n'utiliser qu'avec les MultiLineString/LineStrings. Les autres types de "
+"géométrie renvoient une GeometryCollection vide"
 
 #. Tag: para
 #: reference_processing.xml:1031
@@ -1699,13 +1878,13 @@ msgstr ""
 #: reference_processing.xml:1033
 #, no-c-format
 msgid "This function strips the M dimension."
-msgstr ""
+msgstr "Cette fonction supprime la dimension M."
 
 #. Tag: para
 #: reference_processing.xml:1046
 #, no-c-format
 msgid "Merging lines with different orientation."
-msgstr ""
+msgstr "Fusionner des lignes d'orientation différente."
 
 #. Tag: programlisting
 #: reference_processing.xml:1052
@@ -1722,7 +1901,7 @@ msgstr ""
 #: reference_processing.xml:1062
 #, no-c-format
 msgid "Lines are not merged across intersections with degree > 2."
-msgstr ""
+msgstr "Les lignes ne sont pas fusionnées aux intersections de degré > 2."
 
 #. Tag: programlisting
 #: reference_processing.xml:1068
@@ -1743,6 +1922,8 @@ msgid ""
 "If merging is not possible due to non-touching lines, the original "
 "MultiLineString is returned."
 msgstr ""
+"Si la fusion n'est pas possible en raison de lignes qui ne se touchent pas, "
+"la MultiLineString d'origine est renvoyée."
 
 #. Tag: programlisting
 #: reference_processing.xml:1072
@@ -1777,7 +1958,7 @@ msgstr ""
 #: reference_processing.xml:1088
 #, no-c-format
 msgid "Example showing Z-dimension handling."
-msgstr ""
+msgstr "Exemple de traitement de la dimension Z."
 
 #. Tag: programlisting
 #: reference_processing.xml:1089
@@ -1796,7 +1977,7 @@ msgstr ""
 #: reference_processing.xml:1093
 #, no-c-format
 msgid ", <xref linkend=\"ST_LineSubstring\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_LineSubstring\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:1099
@@ -1808,7 +1989,7 @@ msgstr ""
 #: reference_processing.xml:1100
 #, no-c-format
 msgid "Computes the largest circle contained within a geometry."
-msgstr ""
+msgstr "Calcule le plus grand cercle contenu dans une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1105
@@ -1818,6 +1999,9 @@ msgid ""
 "<function>ST_MaximumInscribedCircle</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>(geometry, geometry, double precision) "
+"<function>ST_MaximumInscribedCircle</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:1114
@@ -1826,12 +2010,15 @@ msgid ""
 "Finds the largest circle that is contained within a (multi)polygon, or which "
 "does not overlap any lines and points. Returns a record with fields:"
 msgstr ""
+"Trouve le plus grand cercle contenu dans un (multi)polygone, ou qui ne "
+"chevauche aucune ligne ni aucun point. Renvoie un enregistrement avec des "
+"champs :"
 
 #. Tag: para
 #: reference_processing.xml:1119 reference_processing.xml:1243
 #, no-c-format
 msgid "<varname>center</varname> - center point of the circle"
-msgstr ""
+msgstr "<varname>center</varname> - point central du cercle"
 
 #. Tag: para
 #: reference_processing.xml:1120
@@ -1839,12 +2026,14 @@ msgstr ""
 msgid ""
 "<varname>nearest</varname> - a point on the geometry nearest to the center"
 msgstr ""
+"<varname>nearest</varname> - un point de la géométrie le plus proche du "
+"centre"
 
 #. Tag: para
 #: reference_processing.xml:1121 reference_processing.xml:1244
 #, no-c-format
 msgid "<varname>radius</varname> - radius of the circle"
-msgstr ""
+msgstr "<varname>radius</varname> - rayon du cercle"
 
 #. Tag: para
 #: reference_processing.xml:1124
@@ -1855,6 +2044,11 @@ msgid ""
 "circle is inscribed within the convex hull of the input, using the input "
 "lines and points as further boundaries."
 msgstr ""
+"Pour les entrées polygonales, le cercle est inscrit dans les anneaux de "
+"délimitation, en utilisant les anneaux internes comme limites. Pour les "
+"entrées linéaires et ponctuelles, le cercle est inscrit dans l'enveloppe "
+"convexe de l'entrée, en utilisant les lignes et les points de l'entrée comme"
+" autres limites."
 
 #. Tag: para
 #: reference_processing.xml:1128 reference_processing.xml:1698
@@ -1906,6 +2100,8 @@ msgid ""
 "<refpurpose>Returns the smallest circle polygon that contains a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne le plus petit cercle polygonal qui contient une "
+"géométrie.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_processing.xml:1172
@@ -1927,6 +2123,8 @@ msgstr ""
 msgid ""
 "<para>Returns the smallest circle polygon that contains a geometry.</para>"
 msgstr ""
+"<para>Retourne le plus petit cercle polygonal qui contient une "
+"géométrie.</para>"
 
 #. Tag: para
 #: reference_processing.xml:1184
@@ -1939,6 +2137,13 @@ msgid ""
 "increasing the number of segments. For applications where an approximation "
 "is not suitable <xref linkend=\"ST_MinimumBoundingRadius\"/> may be used."
 msgstr ""
+"Le cercle de délimitation est approximé par un polygone avec une valeur par "
+"défaut de 48 segments par quart de cercle. Le polygone étant une "
+"approximation du cercle de délimitation minimal, certains points de la "
+"géométrie d'entrée peuvent ne pas être contenus dans le polygone. "
+"L'approximation peut être améliorée en augmentant le nombre de segments. "
+"Pour les applications où une approximation ne convient pas, on peut utiliser"
+" <xref linkend=\"ST_MinimumBoundingRadius\"/>."
 
 #. Tag: para
 #: reference_processing.xml:1189
@@ -1957,6 +2162,9 @@ msgid ""
 "Bounding Circle is referred to as the <emphasis>Reock compactness score</"
 "emphasis>."
 msgstr ""
+"Le rapport de la surface d'un polygone divisée par la surface de son cercle "
+"circonscrit minimal est appelé <emphasis>Score de compacité de "
+"Reock</emphasis>."
 
 #. Tag: para
 #: reference_processing.xml:1195
@@ -2033,6 +2241,8 @@ msgid ""
 "Returns the center point and radius of the smallest circle that contains a "
 "geometry."
 msgstr ""
+"Renvoie le point central et le rayon du plus petit cercle contenant une "
+"géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1230
@@ -2042,6 +2252,9 @@ msgid ""
 "function></funcdef> <paramdef><type>geometry</type> <parameter>geom</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>(geometry, double precision) "
+"<function>ST_MinimumBoundingRadius</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:1239
@@ -2050,6 +2263,8 @@ msgid ""
 "Computes the center point and radius of the smallest circle that contains a "
 "geometry. Returns a record with fields:"
 msgstr ""
+"Calcule le point central et le rayon du plus petit cercle contenant une "
+"géométrie. Retourne un enregistrement avec des champs :"
 
 #. Tag: para
 #: reference_processing.xml:1247
@@ -2063,7 +2278,7 @@ msgstr ""
 #: reference_processing.xml:1248
 #, no-c-format
 msgid "Availability - 2.3.0"
-msgstr ""
+msgstr "Disponibilité - 2.3.0"
 
 #. Tag: para
 #: reference_processing.xml:1253
@@ -2094,7 +2309,7 @@ msgstr ""
 #: reference_processing.xml:1266
 #, no-c-format
 msgid "Returns a minimum-area rectangle containing a geometry."
-msgstr ""
+msgstr "Renvoie un rectangle de surface minimale contenant une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1271
@@ -2103,6 +2318,8 @@ msgid ""
 "<funcdef>geometry <function>ST_OrientedEnvelope</function></funcdef> "
 "<paramdef> <type>geometry</type> <parameter>geom</parameter> </paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_OrientedEnvelope</function></funcdef> "
+"<paramdef> <type>geometry</type> <parameter>geom</parameter> </paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:1283
@@ -2112,6 +2329,9 @@ msgid ""
 "more than one such rectangle may exist. May return a Point or LineString in "
 "the case of degenerate inputs."
 msgstr ""
+"Renvoie le rectangle rotatif de surface minimale entourant une géométrie. "
+"Notez qu'il peut exister plus d'un rectangle de ce type. Peut renvoyer un "
+"point ou une ligne dans le cas d'entrées dégénérées."
 
 #. Tag: programlisting
 #: reference_processing.xml:1303
@@ -2158,6 +2378,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns an offset line at a given distance and side from an input line."
 msgstr ""
+"Renvoie une ligne décalée par rapport à une distance et un côté donnés à "
+"partir d'une ligne en entrée."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1330
@@ -2184,6 +2406,10 @@ msgid ""
 "from the input geometry. Useful for computing parallel lines about a center "
 "line."
 msgstr ""
+"Renvoie une ligne décalée par rapport à une distance et un côté donnés à "
+"partir d'une ligne en entrée. Tous les points des géométries renvoyées ne "
+"sont pas plus éloignés que la distance donnée de la géométrie d'entrée. "
+"Utile pour calculer des lignes parallèles autour d'une ligne centrale."
 
 #. Tag: para
 #: reference_processing.xml:1350
@@ -2193,6 +2419,9 @@ msgid ""
 "retains the same direction. For a negative distance it is on the right side "
 "and in the opposite direction."
 msgstr ""
+"Pour une distance positive, le décalage se situe à gauche de la ligne "
+"d'entrée et conserve la même direction. Pour une distance négative, il se "
+"trouve sur le côté droit et dans la direction opposée."
 
 #. Tag: para
 #: reference_processing.xml:1355
@@ -2200,6 +2429,8 @@ msgstr ""
 msgid ""
 "Units of distance are measured in units of the spatial reference system."
 msgstr ""
+"Les unités de distance sont mesurées en unités du système de référence "
+"spatiale."
 
 #. Tag: para
 #: reference_processing.xml:1358
@@ -2208,6 +2439,8 @@ msgid ""
 "Note that output may be a MULTILINESTRING or EMPTY for some jigsaw-shaped "
 "input geometries."
 msgstr ""
+"Notez que la sortie peut être un MULTILINESTRING ou un EMPTY pour certaines "
+"géométries d'entrée en forme de puzzle."
 
 #. Tag: para
 #: reference_processing.xml:1361
@@ -2216,6 +2449,9 @@ msgid ""
 "The optional third parameter allows specifying a list of blank-separated "
 "key=value pairs to tweak operations as follows:"
 msgstr ""
+"Le troisième paramètre facultatif permet de spécifier une liste de paires "
+"clé/valeur séparées par des blancs afin de modifier les opérations comme "
+"suit :"
 
 #. Tag: para
 #: reference_processing.xml:1366
@@ -2224,6 +2460,8 @@ msgid ""
 "'quad_segs=#' : number of segments used to approximate a quarter circle "
 "(defaults to 8)."
 msgstr ""
+"'quad_segs=#' : nombre de segments utilisés pour approximer un quart de "
+"cercle (8 par défaut)."
 
 #. Tag: para
 #: reference_processing.xml:1369
@@ -2232,6 +2470,8 @@ msgid ""
 "'join=round|mitre|bevel' : join style (defaults to \"round\"). 'miter' is "
 "also accepted as a synonym for 'mitre'."
 msgstr ""
+"'join=round|mitre|bevel' : style de jointure (la valeur par défaut est "
+"\"round\"). 'miter' est également accepté comme synonyme de 'mitre'."
 
 #. Tag: para
 #: reference_processing.xml:1372
@@ -2240,12 +2480,15 @@ msgid ""
 "'mitre_limit=#.#' : mitre ratio limit (only affects mitred join style). "
 "'miter_limit' is also accepted as a synonym for 'mitre_limit'."
 msgstr ""
+"'mitre_limit=#.#' : limite du rapport de \"mitre\" (n'affecte que le style "
+"d'assemblage \"mitred\"). 'miter_limit' est également accepté comme synonyme"
+" de 'mitre_limit'."
 
 #. Tag: para
 #: reference_processing.xml:1378
 #, no-c-format
 msgid "Availability: 2.0"
-msgstr ""
+msgstr "Disponibilité : 2.0"
 
 #. Tag: para
 #: reference_processing.xml:1379
@@ -2253,6 +2496,8 @@ msgstr ""
 msgid ""
 "Enhanced: 2.5 - added support for GEOMETRYCOLLECTION and MULTILINESTRING"
 msgstr ""
+"Amélioration : 2.5 - ajout de la prise en charge de GEOMETRYCOLLECTION et "
+"MULTILINESTRING"
 
 #. Tag: para
 #: reference_processing.xml:1388
@@ -2429,6 +2674,8 @@ msgstr "ST_PointOnSurface"
 #, no-c-format
 msgid "Computes a point guaranteed to lie in a polygon, or on a geometry."
 msgstr ""
+"Calcule un point dont on garantit qu'il se trouve dans un polygone ou sur "
+"une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1482
@@ -2453,7 +2700,7 @@ msgstr ""
 #: reference_processing.xml:1499
 #, no-c-format
 msgid "&sfs_compliant; s3.2.14.2 // s3.2.18.2"
-msgstr ""
+msgstr "&sfs_compliant; s3.2.14.2 // s3.2.18.2"
 
 #. Tag: para
 #: reference_processing.xml:1500
@@ -2465,6 +2712,12 @@ msgid ""
 "seem to support this function only for surfaces. SQL Server 2008 supports "
 "all common geometry types."
 msgstr ""
+"&sqlmm_compliant; SQL-MM 3: 8.1.5, 9.5.6. Les spécifications définissent "
+"ST_PointOnSurface pour les géométries de surface uniquement. PostGIS étend "
+"la fonction pour prendre en charge tous les types de géométrie courants. "
+"D'autres bases de données (Oracle, DB2, ArcSDE) semblent ne prendre en "
+"charge cette fonction que pour les surfaces. SQL Server 2008 prend en charge"
+" tous les types de géométrie courants."
 
 #. Tag: para
 #: reference_processing.xml:1521
@@ -2521,6 +2774,9 @@ msgid ""
 "is guaranteed to lie within polygons, whereas the point computed by <xref "
 "linkend=\"ST_Centroid\"/> may be outside."
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> Le résultat de ST_PointOnSurface"
+" est garanti à l'intérieur des polygones, alors que le point calculé par "
+"<xref linkend=\"ST_Centroid\"/> peut se trouver à l'extérieur."
 
 #. Tag: para
 #: reference_processing.xml:1577
@@ -2547,7 +2803,7 @@ msgstr ""
 #: reference_processing.xml:1586
 #, no-c-format
 msgid ", <xref linkend=\"ST_MaximumInscribedCircle\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_MaximumInscribedCircle\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:1592
@@ -2562,6 +2818,8 @@ msgid ""
 "Computes a collection of polygons formed from the linework of a set of "
 "geometries."
 msgstr ""
+"Calcule une collection de polygones formés à partir du tracé d'un ensemble "
+"de géométries."
 
 #. Tag: funcsynopsis
 #: reference_processing.xml:1599
@@ -2669,6 +2927,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns a valid geometry with points rounded to a grid tolerance."
 msgstr ""
+"Renvoie une géométrie valide dont les points sont arrondis en fonction de la"
+" tolérance de la grille."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1659
@@ -2678,6 +2938,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>g</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>gridsize</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_ReducePrecision</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>gridsize</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:1673
@@ -2686,6 +2949,9 @@ msgid ""
 "Returns a valid geometry with all points rounded to the provided grid "
 "tolerance, and features below the tolerance removed."
 msgstr ""
+"Renvoie une géométrie valide dont tous les points sont arrondis à la "
+"tolérance de grille fournie, et dont les caractéristiques inférieures à la "
+"tolérance sont supprimées."
 
 #. Tag: para
 #: reference_processing.xml:1675
@@ -2694,24 +2960,28 @@ msgid ""
 "Unlike <xref linkend=\"ST_SnapToGrid\"/> the returned geometry will be "
 "valid, with no ring self-intersections or collapsed components."
 msgstr ""
+"Contrairement à <xref linkend=\"ST_SnapToGrid\"/>, la géométrie renvoyée "
+"sera valide, sans auto-intersections d'anneaux ni composants réduits."
 
 #. Tag: para
 #: reference_processing.xml:1677
 #, no-c-format
 msgid "Precision reduction can be used to:"
-msgstr ""
+msgstr "La réduction de précision peut être utilisée pour :"
 
 #. Tag: para
 #: reference_processing.xml:1680
 #, no-c-format
 msgid "match coordinate precision to the data accuracy"
 msgstr ""
+"faire correspondre la précision des coordonnées à la précision des données"
 
 #. Tag: para
 #: reference_processing.xml:1683
 #, no-c-format
 msgid "reduce the number of coordinates needed to represent a geometry"
 msgstr ""
+"réduire le nombre de coordonnées nécessaires pour représenter une géométrie"
 
 #. Tag: para
 #: reference_processing.xml:1686
@@ -2721,6 +2991,9 @@ msgid ""
 "formats such as WKT, GeoJSON or KML when the number of output decimal places "
 "is limited)."
 msgstr ""
+"garantir une sortie géométrique valide vers des formats qui utilisent une "
+"précision moindre (par exemple, des formats de texte tels que WKT, GeoJSON "
+"ou KML lorsque le nombre de décimales de sortie est limité)."
 
 #. Tag: para
 #: reference_processing.xml:1691
@@ -2729,6 +3002,8 @@ msgid ""
 "export valid geometry to systems which use lower or limited precision (e.g. "
 "SDE, Oracle tolerance value)"
 msgstr ""
+"exporter une géométrie valide vers des systèmes qui utilisent une précision "
+"plus faible ou limitée (par exemple, SDE, valeur de tolérance Oracle)"
 
 #. Tag: programlisting
 #: reference_processing.xml:1704
@@ -2754,7 +3029,7 @@ msgstr ""
 #: reference_processing.xml:1706
 #, no-c-format
 msgid "Precision reduction can reduce number of vertices"
-msgstr ""
+msgstr "La réduction de la précision permet de réduire le nombre de sommets"
 
 #. Tag: programlisting
 #: reference_processing.xml:1707
@@ -2772,6 +3047,8 @@ msgstr ""
 #, no-c-format
 msgid "Precision reduction splits polygons if needed to ensure validity"
 msgstr ""
+"La réduction de la précision divise les polygones si nécessaire pour "
+"garantir la validité"
 
 #. Tag: programlisting
 #: reference_processing.xml:1710
@@ -2789,7 +3066,7 @@ msgstr ""
 #: reference_processing.xml:1716
 #, no-c-format
 msgid ", <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_SimplifyVW\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_SimplifyVW\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:1722
@@ -2804,6 +3081,8 @@ msgid ""
 "Returns a collection containing paths shared by the two input linestrings/"
 "multilinestrings."
 msgstr ""
+"Renvoie une collection contenant les chemins partagés par les deux "
+"lignes/multilignes en entrée."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1728
@@ -2826,12 +3105,17 @@ msgid ""
 "collection, those going in the opposite direction are in the second element. "
 "The paths themselves are given in the direction of the first geometry."
 msgstr ""
+"Renvoie une collection contenant les chemins partagés par les deux "
+"géométries d'entrée. Ceux qui vont dans la même direction sont dans le "
+"premier élément de la collection, ceux qui vont dans la direction opposée "
+"sont dans le deuxième élément. Les chemins eux-mêmes sont donnés dans la "
+"direction de la première géométrie."
 
 #. Tag: title
 #: reference_processing.xml:1746
 #, no-c-format
 msgid "Examples: Finding shared paths"
-msgstr ""
+msgstr "Exemples : Trouver des chemins communs"
 
 #. Tag: para
 #: reference_processing.xml:1756
@@ -2891,7 +3175,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeometryN\"/>, <xref linkend=\"ST_NumGeometries\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeometryN\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:1796
@@ -2952,6 +3236,8 @@ msgid ""
 "Note that returned geometry might lose its simplicity (see <xref "
 "linkend=\"ST_IsSimple\"/>)"
 msgstr ""
+"Notez que la géométrie retournée peut perdre sa simplicité (voir <xref "
+"linkend=\"ST_IsSimple\"/>)"
 
 #. Tag: para
 #: reference_processing.xml:1835 reference_processing.xml:2015
@@ -2961,18 +3247,22 @@ msgid ""
 "Note topology may not be preserved and may result in invalid geometries. Use "
 "(see <xref linkend=\"ST_SimplifyPreserveTopology\"/>) to preserve topology."
 msgstr ""
+"Notez que la topologie peut ne pas être préservée et donner lieu à des "
+"géométries non valides. Utilisez (voir <xref "
+"linkend=\"ST_SimplifyPreserveTopology\"/>) pour préserver la topologie."
 
 #. Tag: para
 #: reference_processing.xml:1837
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilité : 1.2.2"
 
 #. Tag: para
 #: reference_processing.xml:1842
 #, no-c-format
 msgid "A circle simplified too much becomes a triangle, medium an octagon,"
 msgstr ""
+"Un cercle trop simplifié devient un triangle, moyennement un octogone,"
 
 #. Tag: programlisting
 #: reference_processing.xml:1843
@@ -3045,7 +3335,7 @@ msgstr ""
 #: reference_processing.xml:1883
 #, no-c-format
 msgid "Availability: 1.3.3"
-msgstr ""
+msgstr "Disponibilité : 1.3.3"
 
 #. Tag: para
 #: reference_processing.xml:1888
@@ -3089,6 +3379,8 @@ msgid ""
 "Computes a simplifed topology-preserving outer or inner hull of a polygonal "
 "geometry."
 msgstr ""
+"Calcule une enveloppe extérieure ou intérieure simplifiée préservant la "
+"topologie d'une géométrie polygonale."
 
 #. Tag: funcprototype
 #: reference_processing.xml:1906
@@ -3100,6 +3392,12 @@ msgid ""
 "parameter></paramdef> <paramdef choice=\"opt\"><type>boolean </type> "
 "<parameter>is_outer = true</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_SimplifyPolygonHull</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>param_geom</parameter></paramdef> <paramdef><type>float </type> "
+"<parameter>vertex_fraction</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>boolean </type> <parameter>is_outer = "
+"true</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:1918
@@ -3111,6 +3409,13 @@ msgid ""
 "geometry formed by a subset of the input vertices. MultiPolygons and holes "
 "are handled and produce a result with the same structure as the input."
 msgstr ""
+"Calcule une enveloppe extérieure ou intérieure simplifiée préservant la "
+"topologie d'une géométrie polygonale. Une enveloppe extérieure couvre "
+"complètement la géométrie d'entrée. Une enveloppe intérieure est entièrement"
+" couverte par la géométrie d'entrée. Le résultat est une géométrie "
+"polygonale formée par un sous-ensemble de sommets d'entrée. Les "
+"multipolygones et les trous sont gérés et produisent un résultat ayant la "
+"même structure que la géométrie d'entrée."
 
 #. Tag: para
 #: reference_processing.xml:1925
@@ -3123,6 +3428,14 @@ msgid ""
 "geometry. For outer hulls a value of 0.0 produces the convex hull (for a "
 "single polygon); for inner hulls it produces a triangle."
 msgstr ""
+"La réduction du nombre de sommets est contrôlée par le paramètre "
+"<varname>vertex_fraction</varname>, qui est un nombre compris entre 0 et 1. "
+"Les valeurs inférieures produisent des résultats plus simples, avec un "
+"nombre de vertex plus faible et une concavité moindre. Pour les enveloppes "
+"extérieures et intérieures, une fraction de sommet de 1,0 produit la "
+"géométrie originale. Pour les enveloppes extérieures, une valeur de 0,0 "
+"produit l'enveloppe convexe (pour un polygone unique) ; pour les enveloppes "
+"intérieures, elle produit un triangle."
 
 #. Tag: para
 #: reference_processing.xml:1932
@@ -3133,6 +3446,11 @@ msgid ""
 "is reached. It prevents edges from crossing, so the result is always a valid "
 "polygonal geometry."
 msgstr ""
+"Le processus de simplification consiste à supprimer progressivement les "
+"angles concaves qui contiennent le moins de surface, jusqu'à ce que "
+"l'objectif de nombre de vertex soit atteint. Il empêche les arêtes de se "
+"croiser, de sorte que le résultat est toujours une géométrie polygonale "
+"valide."
 
 #. Tag: para
 #: reference_processing.xml:1937
@@ -3141,6 +3459,9 @@ msgid ""
 "To get better results with geometries that contain relatively long line "
 "segments, it might be necessary to \"segmentize\" the input, as shown below."
 msgstr ""
+"Pour obtenir de meilleurs résultats avec des géométries contenant des "
+"segments de ligne relativement longs, il peut être nécessaire de "
+"\"segmenter\" l'entrée, comme indiqué ci-dessous."
 
 #. Tag: para
 #: reference_processing.xml:1940
@@ -3218,6 +3539,8 @@ msgid ""
 ", <xref linkend=\"ST_SimplifyVW\"/>, <xref linkend=\"ST_ConcaveHull\"/>, "
 "<xref linkend=\"ST_Segmentize\"/>"
 msgstr ""
+", <xref linkend=\"ST_SimplifyVW\"/>, <xref linkend=\"ST_ConcaveHull\"/>, "
+"<xref linkend=\"ST_Segmentize\"/>"
 
 #. Tag: refname
 #: reference_processing.xml:1993
@@ -3241,6 +3564,9 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>tolerance</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_SimplifyVW</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:2009
@@ -3300,6 +3626,8 @@ msgid ""
 "Sets the effective area for each vertex, using the Visvalingam-Whyatt "
 "algorithm."
 msgstr ""
+"Définit la surface effective de chaque sommet, en utilisant l'algorithme "
+"Visvalingam-Whyatt."
 
 #. Tag: funcprototype
 #: reference_processing.xml:2041
@@ -3310,6 +3638,11 @@ msgid ""
 "<paramdef><type>float</type> <parameter>threshold = 0</parameter></paramdef> "
 "<paramdef><type>integer</type> <parameter>set_area = 1</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_SetEffectiveArea</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>threshold = 0</parameter></paramdef>"
+" <paramdef><type>integer</type> <parameter>set_area = "
+"1</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:2052
@@ -3321,6 +3654,11 @@ msgid ""
 "returned, containing only vertices with an effective area greater than or "
 "equal to the threshold value."
 msgstr ""
+"Définit la surface effective de chaque sommet, en utilisant l'algorithme "
+"Visvalingam-Whyatt. La surface effective est stockée comme la valeur M du "
+"sommet. Si le paramètre optionnel \"theshold\" est utilisé, une géométrie "
+"simplifiée sera renvoyée, contenant uniquement les sommets dont la surface "
+"effective est supérieure ou égale à la valeur seuil."
 
 #. Tag: para
 #: reference_processing.xml:2057
@@ -3331,6 +3669,11 @@ msgid ""
 "the full geometry will be returned with effective areas as M-values, which "
 "can be used by the client to simplify very quickly."
 msgstr ""
+"Cette fonction peut être utilisée pour la simplification côté serveur "
+"lorsqu'un seuil est spécifié. Une autre option consiste à utiliser une "
+"valeur seuil de zéro. Dans ce cas, la géométrie complète sera renvoyée avec "
+"les surfaces effectives sous forme de valeurs M, qui peuvent être utilisées "
+"par le client pour simplifier très rapidement."
 
 #. Tag: para
 #: reference_processing.xml:2060
@@ -3341,12 +3684,18 @@ msgid ""
 "occurs on a object-by-object basis you can also feed a GeometryCollection to "
 "this function."
 msgstr ""
+"Cette fonction n'agit qu'avec des (multi)lignes et des (multi)polygones, "
+"mais vous pouvez l'appeler en toute sécurité avec n'importe quel type de "
+"géométrie. Comme la simplification se produit objet par objet, vous pouvez "
+"également utiliser une collection de géométries dans cette fonction."
 
 #. Tag: para
 #: reference_processing.xml:2072
 #, no-c-format
 msgid "The output geometry will lose all previous information in the M-values"
 msgstr ""
+"La géométrie de sortie perdra toutes les informations précédentes concernant"
+" les valeurs M"
 
 #. Tag: para
 #: reference_processing.xml:2073
@@ -3355,6 +3704,8 @@ msgid ""
 "This function handles 3D and the third dimension will affect the effective "
 "area"
 msgstr ""
+"Cette fonction gère la 3D et la troisième dimension affecte la surface "
+"effective"
 
 #. Tag: para
 #: reference_processing.xml:2079
@@ -3363,6 +3714,9 @@ msgid ""
 "Calculating the effective area of a LineString. Because we use a threshold "
 "value of zero, all vertices in the input geometry are returned."
 msgstr ""
+"Calcul de la surface effective d'une LineString. Comme nous utilisons une "
+"valeur seuil de zéro, tous les sommets de la géométrie d'entrée sont "
+"renvoyés."
 
 #. Tag: programlisting
 #: reference_processing.xml:2082
@@ -3390,7 +3744,7 @@ msgstr ""
 #: reference_processing.xml:2093
 #, no-c-format
 msgid "Computes the constrained Delaunay triangulation of polygons"
-msgstr ""
+msgstr "Calcule la triangulation de Delaunay contrainte des polygones"
 
 #. Tag: funcprototype
 #: reference_processing.xml:2098
@@ -3399,6 +3753,8 @@ msgid ""
 "<funcdef>geometry <function>ST_TriangulatePolygon</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_TriangulatePolygon</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_processing.xml:2107
@@ -3407,6 +3763,8 @@ msgid ""
 "Computes the constrained Delaunay triangulation of polygons. Holes and "
 "Multipolygons are supported."
 msgstr ""
+"Calcule la triangulation de Delaunay contrainte des polygones. Les trous et "
+"les multipolygones sont pris en charge."
 
 #. Tag: para
 #: reference_processing.xml:2110
@@ -3417,24 +3775,29 @@ msgid ""
 "with the maximum total interior angle over all possible triangulations. It "
 "provides the \"best quality\" triangulation of the polygon."
 msgstr ""
+"La \"constrained Delaunay triangulation\" d'un polygone est un ensemble de "
+"triangles formés à partir des sommets du polygone et le couvrant exactement,"
+" avec l'angle intérieur total maximal parmi toutes les triangulations "
+"possibles. Elle constitue la triangulation de \"meilleure qualité\" du "
+"polygone."
 
 #. Tag: para
 #: reference_processing.xml:2115
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "Disponibilité : 3.3.0"
 
 #. Tag: title
 #: reference_processing.xml:2119 reference_processing.xml:2124
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Exemple"
 
 #. Tag: para
 #: reference_processing.xml:2120
 #, no-c-format
 msgid "Triangulation of a square."
-msgstr ""
+msgstr "Triangulation d'un carré."
 
 #. Tag: programlisting
 #: reference_processing.xml:2121
@@ -3452,7 +3815,7 @@ msgstr ""
 #: reference_processing.xml:2125
 #, no-c-format
 msgid "Triangulation of the letter P."
-msgstr ""
+msgstr "Triangulation de la lettre P."
 
 #. Tag: programlisting
 #: reference_processing.xml:2126
@@ -3497,6 +3860,7 @@ msgstr ""
 msgid ""
 "Returns the boundaries of the Voronoi diagram of the vertices of a geometry."
 msgstr ""
+"Renvoie les limites des polygones de Voronoï des sommets d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:2152
@@ -3525,7 +3889,7 @@ msgstr ""
 #: reference_processing.xml:2178 reference_processing.xml:2268
 #, no-c-format
 msgid "Optional parameters:"
-msgstr ""
+msgstr "Paramètres optionnels :"
 
 #. Tag: para
 #: reference_processing.xml:2182 reference_processing.xml:2272
@@ -3590,6 +3954,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns the cells of the Voronoi diagram of the vertices of a geometry."
 msgstr ""
+"Renvoie les cellules de la représentation de Voronoï des sommets d'une "
+"géométrie."
 
 #. Tag: funcprototype
 #: reference_processing.xml:2240

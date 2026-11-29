@@ -167,7 +167,7 @@ msgstr ""
 #: reference_management.xml:411 reference_management.xml:502
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_management.xml:131

@@ -24,12 +24,14 @@ msgid ""
 "These functions work with the Spatial Reference System of geometries as "
 "defined in the <varname>spatial_ref_sys</varname> table."
 msgstr ""
+"Ces fonctions fonctionnent avec le système de référence spatiale des "
+"géométries défini dans la table <varname>spatial_ref_sys</varname>."
 
 #. Tag: title
 #: reference_srs.xml:10
 #, no-c-format
 msgid "Spatial Reference System Functions"
-msgstr ""
+msgstr "Fonctions des systèmes de référence spatiale"
 
 #. Tag: refname
 #: reference_srs.xml:14
@@ -41,7 +43,7 @@ msgstr ""
 #: reference_srs.xml:16
 #, no-c-format
 msgid "Set the SRID on a geometry."
-msgstr ""
+msgstr "Définir le SRID d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_srs.xml:21
@@ -51,12 +53,15 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
 "<paramdef><type>integer </type> <parameter>srid</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_SetSRID</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>integer </type> <parameter>srid</parameter></paramdef>"
 
 #. Tag: title
 #: reference_srs.xml:34 reference_srs.xml:81 reference_srs.xml:145
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_srs.xml:36
@@ -65,6 +70,8 @@ msgid ""
 "Sets the SRID on a geometry to a particular integer value. Useful in "
 "constructing bounding boxes for queries."
 msgstr ""
+"Définit le SRID d'une géométrie à une valeur entière particulière. Utile "
+"pour construire des boîtes de délimitation pour les requêtes."
 
 #. Tag: para
 #: reference_srs.xml:40
@@ -75,30 +82,35 @@ msgid ""
 "is assumed to be in. Use <xref linkend=\"ST_Transform\"/> if you want to "
 "transform the geometry into a new projection."
 msgstr ""
+"Cette fonction ne transforme en aucune façon les coordonnées de la géométrie"
+" - elle définit simplement les métadonnées définissant le système de "
+"référence spatiale dans lequel la géométrie est supposée se trouver. "
+"Utilisez <xref linkend=\"ST_Transform\"/> si vous souhaitez transformer la "
+"géométrie dans une nouvelle projection."
 
 #. Tag: para
 #: reference_srs.xml:45
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_srs.xml:46 reference_srs.xml:89 reference_srs.xml:179
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_srs.xml:50 reference_srs.xml:94 reference_srs.xml:185
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: para
 #: reference_srs.xml:51
 #, no-c-format
 msgid "-- Mark a point as WGS 84 long lat --"
-msgstr ""
+msgstr "-- Marquer un point comme WGS 84 long lat --"
 
 #. Tag: programlisting
 #: reference_srs.xml:52
@@ -116,6 +128,8 @@ msgid ""
 "-- Mark a point as WGS 84 long lat and then transform to web mercator "
 "(Spherical Mercator) --"
 msgstr ""
+"-- Marquer un point comme WGS 84 long lat puis le transformer en mercator "
+"web (Mercator Sphérique) --"
 
 #. Tag: programlisting
 #: reference_srs.xml:54
@@ -140,6 +154,8 @@ msgid ""
 ", <xref linkend=\"ST_SRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
 "linkend=\"UpdateGeometrySRID\"/>"
 msgstr ""
+", <xref linkend=\"ST_SRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
+"linkend=\"UpdateGeometrySRID\"/>"
 
 #. Tag: refname
 #: reference_srs.xml:67
@@ -151,7 +167,7 @@ msgstr ""
 #: reference_srs.xml:68
 #, no-c-format
 msgid "Returns the spatial reference identifier for a geometry."
-msgstr ""
+msgstr "Renvoie l'identifiant de référence spatiale d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_srs.xml:73
@@ -160,6 +176,8 @@ msgid ""
 "<funcdef>integer <function>ST_SRID</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_SRID</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef>"
 
 #. Tag: para
 #: reference_srs.xml:83
@@ -168,6 +186,8 @@ msgid ""
 "Returns the spatial reference identifier for the ST_Geometry as defined in "
 "spatial_ref_sys table. <xref linkend=\"spatial_ref_sys\"/>"
 msgstr ""
+"Renvoie l'identifiant de référence spatiale pour la ST_Geometry tel que "
+"défini dans la table spatial_ref_sys. <xref linkend=\"spatial_ref_sys\"/>"
 
 #. Tag: para
 #: reference_srs.xml:84
@@ -178,18 +198,23 @@ msgid ""
 "system to another. So verifying you have the right spatial reference system "
 "identifier is important if you plan to ever transform your geometries."
 msgstr ""
+"La table spatial_ref_sys est une table qui répertorie tous les systèmes de "
+"référence spatiale connus de PostGIS et qui est utilisée pour les "
+"transformations d'un système de référence spatiale à un autre. Il est donc "
+"important de vérifier que vous disposez du bon identifiant de système de "
+"référence spatiale si vous envisagez de transformer vos géométries."
 
 #. Tag: para
 #: reference_srs.xml:87
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.1"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.1"
 
 #. Tag: para
 #: reference_srs.xml:88
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3 : 5.1.5"
 
 #. Tag: programlisting
 #: reference_srs.xml:96
@@ -207,6 +232,8 @@ msgid ""
 ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
 "linkend=\"RT_ST_SRID\"/>, <xref linkend=\"TG_ST_SRID\"/>"
 msgstr ""
+", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
+"linkend=\"RT_ST_SRID\"/>, <xref linkend=\"TG_ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_srs.xml:107
@@ -221,6 +248,8 @@ msgid ""
 "Return a new geometry with coordinates transformed to a different spatial "
 "reference system."
 msgstr ""
+"Renvoie une nouvelle géométrie dont les coordonnées ont été transformées "
+"dans un système de référence spatial différent."
 
 #. Tag: funcsynopsis
 #: reference_srs.xml:114
@@ -260,6 +289,18 @@ msgid ""
 "functions with <varname>from_proj</varname>, input geometries must have a "
 "defined SRID."
 msgstr ""
+"Renvoie une nouvelle géométrie dont les coordonnées ont été transformées "
+"dans un système de référence spatiale différent. La référence spatiale de "
+"destination <varname>to_srid</varname> peut être identifiée par un paramètre"
+" entier SRID valide (c'est-à-dire qu'elle doit exister dans la table "
+"<varname>spatial_ref_sys</varname>). Il est également possible d'utiliser "
+"une référence spatiale définie comme une chaîne PROJ.4 pour "
+"<varname>to_proj</varname> et/ou <varname>from_proj</varname>, mais ces "
+"méthodes ne sont pas optimisées. Si le système de référence spatiale de "
+"destination est exprimé avec une chaîne PROJ.4 au lieu d'un SRID, le SRID de"
+" la géométrie de sortie sera mis à zéro. A l'exception des fonctions avec "
+"<varname>from_proj</varname>, les géométries d'entrée doivent avoir un SRID "
+"défini."
 
 #. Tag: para
 #: reference_srs.xml:161
@@ -270,6 +311,10 @@ msgid ""
 "reference system to another, while ST_SetSRID() simply changes the SRID "
 "identifier of the geometry."
 msgstr ""
+"ST_Transform est souvent confondu avec <xref linkend=\"ST_SetSRID\"/>. "
+"ST_Transform modifie en fait les coordonnées d'une géométrie d'un système de"
+" référence spatiale à un autre, tandis que ST_SetSRID() modifie simplement "
+"l'identifiant SRID de la géométrie."
 
 #. Tag: para
 #: reference_srs.xml:166
@@ -279,6 +324,9 @@ msgid ""
 "linkend=\"PostGIS_Full_Version\"/> to confirm you have PROJ support compiled "
 "in."
 msgstr ""
+"PostGIS doit être compilé avec le support PROJ. Utilisez <xref "
+"linkend=\"PostGIS_Full_Version\"/> pour confirmer que vous avez compilé le "
+"support PROJ."
 
 #. Tag: para
 #: reference_srs.xml:170
@@ -287,6 +335,9 @@ msgid ""
 "If using more than one transformation, it is useful to have a functional "
 "index on the commonly used transformations to take advantage of index usage."
 msgstr ""
+"Si l'on utilise plus d'une transformation, il est utile de disposer d'un "
+"index fonctionnel sur les transformations les plus couramment utilisées afin"
+" de tirer parti de l'utilisation de l'index."
 
 #. Tag: para
 #: reference_srs.xml:174
@@ -295,36 +346,44 @@ msgid ""
 "Prior to 1.3.4, this function crashes if used with geometries that contain "
 "CURVES. This is fixed in 1.3.4+"
 msgstr ""
+"Avant la version 1.3.4, cette fonction se bloquait si elle était utilisée "
+"avec des géométries contenant des CURVES. Ce problème est corrigé dans la "
+"version 1.3.4+"
 
 #. Tag: para
 #: reference_srs.xml:176
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr ""
+"Amélioration : 2.0.0 introduction du support des surfaces polyédriques."
 
 #. Tag: para
 #: reference_srs.xml:177
 #, no-c-format
 msgid "Enhanced: 2.3.0 support for direct PROJ.4 text was introduced."
 msgstr ""
+"Amélioration : la version 2.3.0 a introduit la prise en charge du texte "
+"PROJ.4 direct."
 
 #. Tag: para
 #: reference_srs.xml:178
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.6"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.6"
 
 #. Tag: para
 #: reference_srs.xml:180
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_srs.xml:186
 #, no-c-format
 msgid "Change Massachusetts state plane US feet geometry to WGS 84 long lat"
 msgstr ""
+"Changer la géométrie des pieds US du plan de l'État du Massachusetts en WGS "
+"84 long lat"
 
 #. Tag: programlisting
 #: reference_srs.xml:187
@@ -366,6 +425,11 @@ msgid ""
 "that leaves out null geometries which will both conserve space and make your "
 "index smaller and more efficient."
 msgstr ""
+"Exemple de création d'un index fonctionnel partiel. Pour les tables dont "
+"vous n'êtes pas sûr que toutes les géométries seront renseignées, il est "
+"préférable d'utiliser un index partiel qui laisse de côté les géométries "
+"nulles, ce qui permet à la fois de conserver de l'espace et de rendre votre "
+"index plus petit et plus efficace."
 
 #. Tag: programlisting
 #: reference_srs.xml:190
@@ -384,6 +448,8 @@ msgstr ""
 msgid ""
 "Examples of using PROJ.4 text to transform with custom spatial references."
 msgstr ""
+"Exemples d'utilisation du texte PROJ.4 pour transformer avec des références "
+"spatiales personnalisées."
 
 #. Tag: programlisting
 #: reference_srs.xml:193
@@ -415,7 +481,7 @@ msgstr ""
 #: reference_srs.xml:197
 #, no-c-format
 msgid "Configuring transformation behavior"
-msgstr ""
+msgstr "Configurer le comportement de transformation"
 
 #. Tag: para
 #: reference_srs.xml:198
@@ -430,6 +496,15 @@ msgid ""
 "<varname>proj4text</varname> value within the <varname>spatial_ref_sys</"
 "varname> table."
 msgstr ""
+"Parfois, la transformation de coordonnées impliquant un décalage de grille "
+"peut échouer, par exemple si PROJ.4 n'a pas été construit avec des fichiers "
+"de décalage de grille ou si la coordonnée ne se trouve pas dans la plage "
+"pour laquelle le décalage de grille est défini. Par défaut, PostGIS génère "
+"une erreur si un fichier de décalage de grille n'est pas présent, mais ce "
+"comportement peut être configuré pour chaque SRID, soit en testant "
+"différentes valeurs <varname>to_proj</varname> de texte PROJ.4, soit en "
+"modifiant la valeur <varname>proj4text</varname> dans la table "
+"<varname>spatial_ref_sys</varname>."
 
 #. Tag: para
 #: reference_srs.xml:208
@@ -438,6 +513,8 @@ msgid ""
 "For example, the proj4text parameter +datum=NAD87 is a shorthand form for "
 "the following +nadgrids parameter:"
 msgstr ""
+"Par exemple, le paramètre proj4text +datum=NAD87 est une forme abrégée du "
+"paramètre +nadgrids suivant :"
 
 #. Tag: programlisting
 #: reference_srs.xml:209
@@ -453,6 +530,10 @@ msgid ""
 "the end of the list is reached with no file having been appropriate (ie. "
 "found and overlapping) then an error is issued."
 msgstr ""
+"Le préfixe @ signifie qu'aucune erreur n'est signalée si les fichiers ne "
+"sont pas présents, mais si la fin de la liste est atteinte sans qu'aucun "
+"fichier n'ait été approprié (c'est-à-dire trouvé et se chevauchant), une "
+"erreur est émise."
 
 #. Tag: para
 #: reference_srs.xml:211
@@ -462,6 +543,9 @@ msgid ""
 "present, but that if all files were scanned without a hit a null "
 "transformation is applied you could use:"
 msgstr ""
+"Si, à l'inverse, vous voulez vous assurer qu'au moins les fichiers standard "
+"sont présents, mais que si tous les fichiers ont été analysés sans résultat,"
+" une transformation nulle est appliquée, vous pouvez utiliser :"
 
 #. Tag: programlisting
 #: reference_srs.xml:212
@@ -478,6 +562,11 @@ msgid ""
 "PostGIS so that transformations to SRID 4267 that didn't lie within the "
 "correct range did not throw an ERROR, you would use the following:"
 msgstr ""
+"Le fichier de décalage de grille nul est un fichier de décalage de grille "
+"valide couvrant le monde entier et n'appliquant aucun décalage. Ainsi, pour "
+"un exemple complet, si vous vouliez modifier PostGIS de manière à ce que les"
+" transformations du SRID 4267 qui ne se situent pas dans la plage correcte "
+"n'entraînent pas d'ERREUR, vous utiliseriez ce qui suit :"
 
 #. Tag: programlisting
 #: reference_srs.xml:214

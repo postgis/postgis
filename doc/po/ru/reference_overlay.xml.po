@@ -60,7 +60,7 @@ msgstr ""
 #: reference_overlay.xml:816
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Описание"
 
 #. Tag: para
 #: reference_overlay.xml:33
@@ -92,7 +92,7 @@ msgstr ""
 #: reference_overlay.xml:655 reference_overlay.xml:877
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_overlay.xml:48

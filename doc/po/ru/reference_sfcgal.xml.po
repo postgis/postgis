@@ -214,7 +214,7 @@ msgstr ""
 #: reference_sfcgal.xml:1124
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_sfcgal.xml:115
@@ -1576,7 +1576,7 @@ msgstr ""
 #: reference_sfcgal.xml:1224
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Пример"
 
 #. Tag: para
 #: reference_sfcgal.xml:1225

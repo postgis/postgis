@@ -124,14 +124,14 @@ msgstr ""
 #: reference_cluster.xml:72 reference_cluster.xml:197
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.3.0"
 
 #. Tag: title
 #: reference_cluster.xml:76 reference_cluster.xml:145 reference_cluster.xml:201
 #: reference_cluster.xml:282
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -259,7 +259,7 @@ msgstr ""
 #: reference_cluster.xml:141 reference_cluster.xml:278
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.2.0"
 
 #. Tag: programlisting
 #: reference_cluster.xml:146

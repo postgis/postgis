@@ -305,7 +305,7 @@ msgstr ""
 #: extras_tigergeocoder.xml:861 extras_tigergeocoder.xml:930
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: extras_tigergeocoder.xml:87

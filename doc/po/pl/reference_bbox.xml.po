@@ -63,7 +63,7 @@ msgstr ""
 #: reference_bbox.xml:670 reference_bbox.xml:715
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_bbox.xml:33
@@ -89,21 +89,21 @@ msgstr ""
 #: reference_bbox.xml:725
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_bbox.xml:37 reference_bbox.xml:78 reference_bbox.xml:264
 #: reference_bbox.xml:319 reference_bbox.xml:373
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_bbox.xml:38 reference_bbox.xml:79 reference_bbox.xml:265
 #: reference_bbox.xml:320 reference_bbox.xml:374
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: title
 #: reference_bbox.xml:42 reference_bbox.xml:85 reference_bbox.xml:168
@@ -113,7 +113,7 @@ msgstr ""
 #: reference_bbox.xml:685 reference_bbox.xml:730
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: programlisting
 #: reference_bbox.xml:44
@@ -146,7 +146,7 @@ msgstr ""
 #: reference_bbox.xml:692 reference_bbox.xml:737
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_bbox.xml:52
@@ -188,7 +188,7 @@ msgstr ""
 #: reference_bbox.xml:679 reference_bbox.xml:724
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: programlisting
 #: reference_bbox.xml:87

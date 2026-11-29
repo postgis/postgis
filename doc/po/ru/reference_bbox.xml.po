@@ -117,7 +117,7 @@ msgstr ""
 #: reference_bbox.xml:685 reference_bbox.xml:730
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_bbox.xml:44

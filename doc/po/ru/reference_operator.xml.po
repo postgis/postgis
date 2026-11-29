@@ -158,7 +158,7 @@ msgstr ""
 #: reference_operator.xml:1726 reference_operator.xml:1783
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_operator.xml:70

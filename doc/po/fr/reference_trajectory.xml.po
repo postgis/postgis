@@ -26,12 +26,17 @@ msgid ""
 "temporal data can be modeled by using relative times (such as the epoch) as "
 "the measure values."
 msgstr ""
+"Ces fonctions permettent de travailler avec des trajectoires. Une "
+"trajectoire est une géométrie linéaire avec des mesures croissantes (valeur "
+"M) sur chaque coordonnée. Les données spatio-temporelles peuvent être "
+"modélisées en utilisant des temps relatifs (comme l'époque) comme valeurs de"
+" mesure."
 
 #. Tag: title
 #: reference_trajectory.xml:12
 #, no-c-format
 msgid "Trajectory Functions"
-msgstr ""
+msgstr "Fonctions de trajectoire"
 
 #. Tag: refname
 #: reference_trajectory.xml:17
@@ -43,7 +48,7 @@ msgstr ""
 #: reference_trajectory.xml:18
 #, no-c-format
 msgid "Tests if the geometry is a valid trajectory."
-msgstr ""
+msgstr "Teste si la géométrie est une trajectoire valide."
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:23
@@ -52,13 +57,15 @@ msgid ""
 "<funcdef>boolean <function>ST_IsValidTrajectory</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>line</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_IsValidTrajectory</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>line</parameter></paramdef>"
 
 #. Tag: title
 #: reference_trajectory.xml:31 reference_trajectory.xml:80
 #: reference_trajectory.xml:137 reference_trajectory.xml:191
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_trajectory.xml:32
@@ -68,6 +75,10 @@ msgid ""
 "represented as a <varname>LINESTRING</varname> with measures (M values). The "
 "measure values must increase from each vertex to the next."
 msgstr ""
+"Teste si une géométrie encode une trajectoire valide. Une trajectoire valide"
+" est représentée comme une <varname>LINESTRING</varname> avec des mesures "
+"(valeurs M). Les valeurs de mesure doivent augmenter de chaque sommet au "
+"suivant."
 
 #. Tag: para
 #: reference_trajectory.xml:38
@@ -76,27 +87,29 @@ msgid ""
 "Valid trajectories are expected as input to spatio-temporal functions like "
 "<xref linkend=\"ST_ClosestPointOfApproach\"/>"
 msgstr ""
+"Les trajectoires valides sont attendues comme entrées pour des fonctions "
+"spatio-temporelles telles que <xref linkend=\"ST_ClosestPointOfApproach\"/>"
 
 #. Tag: para
 #: reference_trajectory.xml:42 reference_trajectory.xml:97
 #: reference_trajectory.xml:148 reference_trajectory.xml:202
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilité : 2.2.0"
 
 #. Tag: para
 #: reference_trajectory.xml:43 reference_trajectory.xml:98
 #: reference_trajectory.xml:149 reference_trajectory.xml:203
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: title
 #: reference_trajectory.xml:48 reference_trajectory.xml:102
 #: reference_trajectory.xml:154 reference_trajectory.xml:208
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_trajectory.xml:49
@@ -136,6 +149,7 @@ msgstr ""
 #, no-c-format
 msgid "Returns a measure at the closest point of approach of two trajectories."
 msgstr ""
+"Renvoie une mesure au point d'approche le plus proche de deux trajectoires."
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:71
@@ -145,6 +159,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>track1</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef>"
 msgstr ""
+"<funcdef>float8 <function>ST_ClosestPointOfApproach</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>track1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_trajectory.xml:82
@@ -162,6 +179,9 @@ msgid ""
 "\"ST_IsValidTrajectory\"/>. Null is returned if the trajectories do not "
 "overlap in their M ranges."
 msgstr ""
+"Les entrées doivent être des trajectoires valides comme vérifié par <xref "
+"linkend=\"ST_IsValidTrajectory\"/>. Null est retourné si les trajectoires ne"
+" se chevauchent pas dans leurs plages M."
 
 #. Tag: para
 #: reference_trajectory.xml:92
@@ -209,6 +229,8 @@ msgid ""
 ", <xref linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"ST_LocateAlong\"/>, "
 "<xref linkend=\"ST_AddMeasure\"/>"
 msgstr ""
+", <xref linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"ST_LocateAlong\"/>, "
+"<xref linkend=\"ST_AddMeasure\"/>"
 
 #. Tag: refname
 #: reference_trajectory.xml:120
@@ -223,6 +245,8 @@ msgid ""
 "Returns the distance between the closest point of approach of two "
 "trajectories."
 msgstr ""
+"Renvoie la distance entre le point d'approche le plus proche de deux "
+"trajectoires."
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:128
@@ -232,6 +256,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>track1</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef>"
 msgstr ""
+"<funcdef>float8 <function>ST_DistanceCPA</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>track1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_trajectory.xml:139
@@ -270,6 +297,8 @@ msgid ""
 ", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref linkend="
 "\"ST_AddMeasure\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_AddMeasure\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 
 #. Tag: refname
 #: reference_trajectory.xml:172
@@ -284,6 +313,8 @@ msgid ""
 "Tests if the closest point of approach of two trajectories is within the "
 "specified distance."
 msgstr ""
+"Teste si le point d'approche le plus proche de deux trajectoires se trouve "
+"dans la distance spécifiée."
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:181
@@ -294,6 +325,10 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>dist</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_CPAWithin</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>track1</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>track2</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>dist</parameter></paramdef>"
 
 #. Tag: para
 #: reference_trajectory.xml:193
@@ -302,6 +337,8 @@ msgid ""
 "Tests whether two moving objects have ever been closer than the specified "
 "distance."
 msgstr ""
+"Teste si deux objets en mouvement ont déjà été plus proches que la distance "
+"spécifiée."
 
 #. Tag: para
 #: reference_trajectory.xml:196
@@ -311,6 +348,9 @@ msgid ""
 "\"ST_IsValidTrajectory\"/>. False is returned if the trajectories do not "
 "overlap in their M ranges."
 msgstr ""
+"Les entrées doivent être des trajectoires valides comme vérifié par <xref "
+"linkend=\"ST_IsValidTrajectory\"/>. False est retourné si les trajectoires "
+"ne se chevauchent pas dans leurs plages M."
 
 #. Tag: programlisting
 #: reference_trajectory.xml:209
@@ -340,3 +380,5 @@ msgid ""
 ", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref linkend="
 "\"ST_DistanceCPA\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"geometry_distance_cpa\"/>"

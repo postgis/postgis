@@ -32,7 +32,7 @@ msgstr ""
 #: reference_transformation.xml:10
 #, no-c-format
 msgid "Affine Transformations"
-msgstr ""
+msgstr "Аффинные преобразования"
 
 #. Tag: refname
 #: reference_transformation.xml:14
@@ -44,7 +44,7 @@ msgstr ""
 #: reference_transformation.xml:16
 #, no-c-format
 msgid "Apply a 3D affine transformation to a geometry."
-msgstr ""
+msgstr "Провести трёхмерное аффинное преобразование данной геометрии"
 
 #. Tag: funcsynopsis
 #: reference_transformation.xml:20
@@ -190,7 +190,7 @@ msgstr ""
 #: reference_transformation.xml:432 reference_transformation.xml:490
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_transformation.xml:82

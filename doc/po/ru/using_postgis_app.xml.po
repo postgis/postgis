@@ -512,7 +512,7 @@ msgstr ""
 #: using_postgis_app.xml:300
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: using_postgis_app.xml:302

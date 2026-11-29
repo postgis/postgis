@@ -23,7 +23,7 @@ msgstr ""
 #: reference_accessor.xml:4
 #, no-c-format
 msgid "Geometry Accessors"
-msgstr ""
+msgstr "Accessori alla geometria"
 
 #. Tag: refname
 #: reference_accessor.xml:8
@@ -91,6 +91,9 @@ msgid ""
 "of which this Geometry instance is a member. The name of the instantiable "
 "subtype of Geometry is returned as a string."
 msgstr ""
+"OGC SPEC s2.1.1.1 - Restituisce il nome del sottotipo istanziabile di "
+"Geometry di cui questa istanza di Geometry è membro. Il nome del sottotipo "
+"istanziabile di Geometry viene restituito come stringa."
 
 #. Tag: para
 #: reference_accessor.xml:34
@@ -318,6 +321,12 @@ msgid ""
 "representational geometry primitives as discussed in the OGC SPEC, section "
 "3.12.2."
 msgstr ""
+"Restituisce la chiusura del confine combinatorio di questa geometria. Il "
+"confine combinatorio è definito come descritto nella sezione 3.12.3.2 di OGC"
+" SPEC. Poiché il risultato di questa funzione è una chiusura, e quindi "
+"topologicamente chiusa, il confine risultante può essere rappresentato "
+"utilizzando le primitive della geometria rappresentativa descritte nella "
+"sezione 3.12.2 di OGC SPEC."
 
 #. Tag: para
 #: reference_accessor.xml:89
@@ -347,13 +356,15 @@ msgstr "&sfs_compliant; OGC SPEC s2.1.1.1"
 #: reference_accessor.xml:94
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.17"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.17"
 
 #. Tag: para
 #: reference_accessor.xml:96
 #, no-c-format
 msgid "Enhanced: 2.1.0 support for Triangle was introduced"
 msgstr ""
+"Miglioramento: nella versione 2.1.0 è stato introdotto il supporto per "
+"Triangle"
 
 #. Tag: para
 #: reference_accessor.xml:97
@@ -361,6 +372,8 @@ msgstr ""
 msgid ""
 "Changed: 3.2.0 support for TIN, does not use geos, does not linearize curves"
 msgstr ""
+"Modificato: dalla versione 3.2.0 supporta TIN, non usa geos, non linearizza "
+"le curve"
 
 #. Tag: para
 #: reference_accessor.xml:112
@@ -450,7 +463,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ExteriorRing\"/>, <xref linkend=\"ST_MakePolygon\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_ExteriorRing\"/>, <xref linkend=\"ST_MakePolygon\"/>"
 
 #. Tag: refname
 #: reference_accessor.xml:147
@@ -462,7 +475,7 @@ msgstr ""
 #: reference_accessor.xml:149
 #, no-c-format
 msgid "Returns the diagonal of a geometry's bounding box."
-msgstr ""
+msgstr "Restituisce la diagonale del rettangolo di confine di una geometria."
 
 #. Tag: funcprototype
 #: reference_accessor.xml:154
@@ -483,6 +496,11 @@ msgid ""
 "each dimension in its start point and the maximum values in its end point. "
 "If the input geometry is empty, the diagonal line is a LINESTRING EMPTY."
 msgstr ""
+"Restituisce la diagonale del rettangolo di selezione della geometria fornita"
+" come una LineString. La diagonale è una LineString a 2 punti con i valori "
+"minimi di ciascuna dimensione nel punto iniziale e i valori massimi nel "
+"punto finale. Se la geometria di input è vuota, la diagonale è una "
+"LINESTRING EMPTY."
 
 #. Tag: para
 #: reference_accessor.xml:173
@@ -494,6 +512,12 @@ msgid ""
 "either case, the bounding box of the returned diagonal line always covers "
 "the input geometry."
 msgstr ""
+"Il parametro opzionale <varname>fits</varname> specifica se è necessario il "
+"miglior adattamento. Se false, può essere accettata la diagonale di un "
+"rettangolo di selezione un po' più grande (che è più veloce da calcolare per"
+" geometrie con molti vertici). In entrambi i casi, il rettangolo di "
+"selezione della linea diagonale restituita copre sempre la geometria in "
+"ingresso."
 
 #. Tag: para
 #: reference_accessor.xml:181
@@ -502,6 +526,8 @@ msgid ""
 "The returned geometry retains the SRID and dimensionality (Z and M presence) "
 "of the input geometry."
 msgstr ""
+"La geometria restituita conserva il SRID e la dimensionalità (presenza di Z "
+"e M) della geometria di input."
 
 #. Tag: para
 #: reference_accessor.xml:186
@@ -511,6 +537,9 @@ msgid ""
 "will be formally invalid (no interior). The result is still topologically "
 "valid."
 msgstr ""
+"Nei casi degenerati (cioè con un solo vertice in ingresso) la linestring "
+"restituita sarà formalmente non valida (nessun interno). Il risultato è "
+"comunque topologicamente valido."
 
 #. Tag: para
 #: reference_accessor.xml:192
@@ -584,6 +613,7 @@ msgstr ""
 #, no-c-format
 msgid "This is the MM compliant alias name for <xref linkend=\"ST_NDims\"/>"
 msgstr ""
+"Questo è il nome dell'alias conforme a MM per <xref linkend=\"ST_NDims\"/>"
 
 #. Tag: para
 #: reference_accessor.xml:240

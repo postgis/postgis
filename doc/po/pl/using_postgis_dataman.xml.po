@@ -3122,7 +3122,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1650
 #, no-c-format
 msgid "(c|a|d|p) These are mutually exclusive options:"
-msgstr ""
+msgstr "(c|a|d|p) Są opcjami wzajemnie wykluczającymi się:"
 
 #. Tag: term
 #: using_postgis_dataman.xml:1655

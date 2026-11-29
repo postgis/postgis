@@ -48,6 +48,10 @@ msgid ""
 "strk.kbt.io/projects/postgis/Paris2011_TopologyWithPostGIS_2_0."
 "pdf\">Topology with PostGIS 2.0 slide deck</ulink>."
 msgstr ""
+"La présentation de Sandro Santilli à la conférence PostGIS Day Paris 2011 "
+"donne un bon aperçu de PostGIS Topology et de son évolution <ulink "
+"url=\"http://strk.kbt.io/projects/postgis/Paris2011_TopologyWithPostGIS_2_0.pdf\">Topology"
+" with PostGIS 2.0 slide deck</ulink>."
 
 #. Tag: para
 #: extras_topology.xml:6
@@ -70,6 +74,12 @@ msgid ""
 "database. If you want to experiment with PostGIS topology and need some "
 "data, check out <xref linkend=\"Topology_Load_Tiger\"/>."
 msgstr ""
+"Un exemple de base de données SIG topologique est la base de données <ulink "
+"url=\"https://www.census.gov/geo/maps-data/data/tiger.html\">US Census "
+"Topologically Integrated Geographic Encoding and Referencing System "
+"(TIGER)</ulink>. Si vous souhaitez expérimenter la topologie PostGIS et avez"
+" besoin de quelques données, consultez <xref "
+"linkend=\"Topology_Load_Tiger\"/>."
 
 #. Tag: para
 #: extras_topology.xml:14
@@ -128,6 +138,10 @@ msgid ""
 "disabled specifying --without-topology configure option at build time as "
 "described in <xref linkend=\"postgis_installation\"/>"
 msgstr ""
+"Le support topologique est compilé par défaut à partir de PostGIS 2.0, et "
+"peut être désactivé en spécifiant l'option de configuration --without-"
+"topology au moment de la construction, comme décrit dans <xref "
+"linkend=\"postgis_installation\"/>"
 
 #. Tag: para
 #: extras_topology.xml:24
@@ -159,6 +173,7 @@ msgstr "getfaceedges_returntype"
 #, no-c-format
 msgid "A composite type that consists of a sequence number and an edge number."
 msgstr ""
+"Type composite composé d'un numéro de séquence et d'un numéro d'arête."
 
 #. Tag: title
 #: extras_topology.xml:40 extras_topology.xml:64 extras_topology.xml:113
@@ -196,6 +211,9 @@ msgid ""
 "is the return type for <varname>ST_GetFaceEdges</varname> and "
 "<varname>GetNodeEdges</varname> functions."
 msgstr ""
+"Type composite composé d'un numéro de séquence et d'un numéro d'arête. Il "
+"s'agit du type de retour pour les fonctions "
+"<varname>ST_GetFaceEdges</varname> et <varname>GetNodeEdges</varname>."
 
 #. Tag: para
 #: extras_topology.xml:49
@@ -225,7 +243,7 @@ msgstr ""
 #: extras_topology.xml:61
 #, no-c-format
 msgid "A composite type representing a topologically defined geometry."
-msgstr ""
+msgstr "Un type composite représentant une géométrie topologiquement définie."
 
 #. Tag: para
 #: extras_topology.xml:65
@@ -236,6 +254,10 @@ msgid ""
 "TopoGeometry are the properties: topology_id, layer_id, id integer, type "
 "integer."
 msgstr ""
+"Un type composite qui fait référence à une géométrie topologique dans une "
+"couche topologique spécifique, ayant un type et un identifiant spécifiques. "
+"Les éléments d'une TopoGeometry ont les propriétés suivantes : topology_id, "
+"layer_id, id integer, type integer."
 
 #. Tag: para
 #: extras_topology.xml:68
@@ -256,6 +278,10 @@ msgid ""
 "that the TopoGeometry belongs to. The combination of topology_id, layer_id "
 "provides a unique reference in the topology.layers table."
 msgstr ""
+"<varname>layer_id</varname> est un entier : L'identifiant de la couche dans "
+"la table des couches à laquelle la TopoGeometry appartient. La combinaison "
+"de topology_id, layer_id fournit une référence unique dans la table "
+"topology.layers."
 
 #. Tag: para
 #: extras_topology.xml:74
@@ -265,6 +291,9 @@ msgid ""
 "number that uniquely defines the topogeometry in the respective topology "
 "layer."
 msgstr ""
+"<varname>id</varname> est un nombre entier : L'id est le numéro de séquence "
+"autogénéré qui définit de manière unique la topogeometry dans la couche "
+"topologique correspondante."
 
 #. Tag: para
 #: extras_topology.xml:77
@@ -357,6 +386,9 @@ msgid ""
 "location of error. This is the return type for <varname>ValidateTopology</"
 "varname>."
 msgstr ""
+"Un type composite composé d'un message d'erreur et de id1 et id2 pour "
+"indiquer l'emplacement de l'erreur. Il s'agit du type de retour pour "
+"<varname>ValidateTopology</varname>."
 
 #. Tag: para
 #: extras_topology.xml:114
@@ -367,6 +399,10 @@ msgid ""
 "denote validation errors and the id1 and id2 to denote the ids of the "
 "topology objects involved in the error."
 msgstr ""
+"Un type composite composé d'un message d'erreur et de deux nombres entiers. "
+"La fonction <xref linkend=\"ValidateTopology\"/> renvoie un ensemble "
+"d'entiers pour indiquer les erreurs de validation et les id1 et id2 pour "
+"indiquer les id des objets topologiques concernés par l'erreur."
 
 #. Tag: para
 #: extras_topology.xml:117
@@ -382,6 +418,10 @@ msgid ""
 "simple, edge end node geometry mis-match, edge start node geometry mismatch, "
 "face overlaps face,face within face,"
 msgstr ""
+"Les descripteurs d'erreurs actuels sont les suivants : nœuds coïncidents, "
+"arête traversant un nœud, arête non simple, mauvaise correspondance de la "
+"géométrie de l'extrémité du nœud, mauvaise correspondance de la géométrie du"
+" début du nœud, face chevauchant la face, face à l'intérieur de la face,"
 
 #. Tag: para
 #: extras_topology.xml:121
@@ -408,12 +448,17 @@ msgid ""
 "table columns. The distinction between a domain and a type is that a domain "
 "is an existing type with a check constraint bound to it."
 msgstr ""
+"Cette section énumère les domaines PostgreSQL installés par PostGIS "
+"Topology. Les domaines peuvent être utilisés comme des types d'objets, en "
+"tant qu'objets de retour de fonctions ou de colonnes de tables. La "
+"distinction entre un domaine et un type est qu'un domaine est un type "
+"existant avec une contrainte de vérification liée à lui."
 
 #. Tag: title
 #: extras_topology.xml:145
 #, no-c-format
 msgid "Topology Domains"
-msgstr ""
+msgstr "Domaines de topologie"
 
 #. Tag: refname
 #: extras_topology.xml:149
@@ -427,6 +472,8 @@ msgstr ""
 msgid ""
 "An array of 2 integers generally used to identify a TopoGeometry component."
 msgstr ""
+"Un tableau de 2 entiers généralement utilisé pour identifier un composant "
+"TopoGeometry."
 
 #. Tag: para
 #: extras_topology.xml:154
@@ -435,6 +482,8 @@ msgid ""
 "An array of 2 integers used to represent one component of a simple or "
 "hierarchical <xref linkend=\"topogeometry\"/>."
 msgstr ""
+"Un tableau de 2 entiers utilisé pour représenter une composante d'une <xref "
+"linkend=\"topogeometry\"/> simple ou hiérarchique."
 
 #. Tag: para
 #: extras_topology.xml:158
@@ -446,6 +495,12 @@ msgid ""
 "TopoGeometry the first element of the array represents the identifier of a "
 "child TopoGeometry and the second element represents its layer identifier."
 msgstr ""
+"Dans le cas d'une TopoGeometry simple, le premier élément du tableau "
+"représente l'identifiant d'une primitive topologique et le deuxième élément "
+"représente son type (1:nœud, 2:arête, 3:face). Dans le cas d'une "
+"TopoGeometry hiérarchique, le premier élément du tableau représente "
+"l'identifiant d'une TopoGeometry enfant et le deuxième élément représente "
+"son identifiant de couche."
 
 #. Tag: para
 #: extras_topology.xml:167
@@ -455,6 +510,10 @@ msgid ""
 "come from the same child layer, as specified in the topology.layer record "
 "for the layer of the TopoGeometry being defined."
 msgstr ""
+"Pour une TopoGeometry hiérarchique donnée, tous les éléments TopoGeometry "
+"enfants proviendront de la même couche enfant, comme spécifié dans "
+"l'enregistrement topology.layer pour la couche de la TopoGeometry en cours "
+"de définition."
 
 #. Tag: title
 #: extras_topology.xml:176 extras_topology.xml:204 extras_topology.xml:295
@@ -519,6 +578,9 @@ msgid ""
 "<xref linkend=\"TopoGeom_addElement\"/>, <xref "
 "linkend=\"TopoGeom_remElement\"/>"
 msgstr ""
+", <xref linkend=\"topoelementarray\"/>, <xref linkend=\"topogeometry\"/>, "
+"<xref linkend=\"TopoGeom_addElement\"/>, <xref "
+"linkend=\"TopoGeom_remElement\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:196
@@ -530,7 +592,7 @@ msgstr ""
 #: extras_topology.xml:197
 #, no-c-format
 msgid "An array of TopoElement objects."
-msgstr ""
+msgstr "Un tableau d'objets TopoElement."
 
 #. Tag: para
 #: extras_topology.xml:201
@@ -539,6 +601,8 @@ msgid ""
 "An array of 1 or more TopoElement objects, generally used to pass around "
 "components of TopoGeometry objects."
 msgstr ""
+"Un tableau de 1 ou plusieurs objets TopoElement, généralement utilisé pour "
+"transmettre des composants d'objets TopoGeometry."
 
 #. Tag: programlisting
 #: extras_topology.xml:205
@@ -580,6 +644,8 @@ msgid ""
 ", <xref linkend=\"GetTopoGeomElementArray\"/>, <xref "
 "linkend=\"TopoElementArray_Agg\"/>"
 msgstr ""
+", <xref linkend=\"GetTopoGeomElementArray\"/>, <xref "
+"linkend=\"TopoElementArray_Agg\"/>"
 
 #. Tag: para
 #: extras_topology.xml:223
@@ -588,12 +654,15 @@ msgid ""
 "This section lists the Topology functions for building new Topology schemas, "
 "validating topologies, and managing TopoGeometry Columns"
 msgstr ""
+"Cette section énumère les fonctions topologiques permettant de créer de "
+"nouveaux schémas topologiques, de valider les topologies et de gérer les "
+"colonnes TopoGeometry"
 
 #. Tag: title
 #: extras_topology.xml:226
 #, no-c-format
 msgid "Topology and TopoGeometry Management"
-msgstr ""
+msgstr "Gestion de la topologie et de TopoGeometry"
 
 #. Tag: refname
 #: extras_topology.xml:229
@@ -608,6 +677,9 @@ msgid ""
 "Adds a topogeometry column to an existing table, registers this new column "
 "as a layer in topology.layer and returns the new layer_id."
 msgstr ""
+"Ajoute une colonne topogeometry à une table existante, enregistre cette "
+"nouvelle colonne en tant que couche dans topology.layer et renvoie le "
+"nouveau numéro d'identification de la couche."
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:234
@@ -641,6 +713,12 @@ msgid ""
 "also contain type and hierarchy information. We create a layer using the "
 "AddTopoGeometryColumn() function:"
 msgstr ""
+"Chaque objet TopoGeometry appartient à une couche spécifique d'une topologie"
+" spécifique. Avant de créer un objet TopoGeometry, il faut créer sa couche "
+"topologique. Une couche topologique est une association d'une table de "
+"caractéristiques avec la topologie. Elle contient également des informations"
+" sur le type et la hiérarchie. Nous créons une couche à l'aide de la "
+"fonction AddTopoGeometryColumn() :"
 
 #. Tag: para
 #: extras_topology.xml:281
@@ -649,6 +727,9 @@ msgid ""
 "This function will both add the requested column to the table and add a "
 "record to the topology.layer table with all the given info."
 msgstr ""
+"Cette fonction ajoutera la colonne demandée à la table et ajoutera un "
+"enregistrement à la table topology.layer avec toutes les informations "
+"données."
 
 #. Tag: para
 #: extras_topology.xml:282
@@ -659,6 +740,11 @@ msgid ""
 "Otherwise this layer will contain hierarchical TopoGeometries (composed by "
 "TopoGeometries from the child_layer)."
 msgstr ""
+"Si vous ne spécifiez pas [child_layer] (ou si vous lui attribuez la valeur "
+"NULL), cette couche contiendra des TopoGeometries basiques (composées "
+"d'éléments topologiques primitifs). Sinon, cette couche contiendra des "
+"TopoGeometries hiérarchiques (composées de TopoGéométries de la "
+"couche_enfant)."
 
 #. Tag: para
 #: extras_topology.xml:285
@@ -667,6 +753,9 @@ msgid ""
 "Once the layer is created (its id is returned by the AddTopoGeometryColumn "
 "function) you're ready to construct TopoGeometry objects in it"
 msgstr ""
+"Une fois la couche créée (son identifiant est renvoyé par la fonction "
+"AddTopoGeometryColumn), vous êtes prêt à y construire des objets "
+"TopoGeometry"
 
 #. Tag: para
 #: extras_topology.xml:286
@@ -684,7 +773,7 @@ msgstr ""
 #: extras_topology.xml:3333
 #, no-c-format
 msgid "Availability: 1.1"
-msgstr ""
+msgstr "DIsponibilité : 1.1"
 
 #. Tag: programlisting
 #: extras_topology.xml:296
@@ -717,6 +806,8 @@ msgid ""
 ", <xref linkend=\"toTopoGeom\"/>, <xref linkend=\"CreateTopology\"/>, <xref "
 "linkend=\"CreateTopoGeom\"/>"
 msgstr ""
+", <xref linkend=\"toTopoGeom\"/>, <xref linkend=\"CreateTopology\"/>, <xref "
+"linkend=\"CreateTopoGeom\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:314
@@ -732,6 +823,9 @@ msgid ""
 "topology.topology table and references to tables in that schema from the "
 "geometry_columns table."
 msgstr ""
+"À utiliser avec précaution : Abandonne un schéma de topologie et supprime sa"
+" référence dans la table topology.topology et les références aux tables de "
+"ce schéma dans la table geometry_columns."
 
 #. Tag: funcprototype
 #: extras_topology.xml:321
@@ -755,6 +849,11 @@ msgid ""
 "you care about. If the schema does not exist, it just removes reference "
 "entries the named schema."
 msgstr ""
+"Abandonne un schéma topologique et supprime sa référence dans la table "
+"topology.topology et les références aux tables de ce schéma dans la table "
+"geometry_columns. Cette fonction doit être utilisée avec précaution, car "
+"elle peut détruire des données qui vous sont chères. Si le schéma n'existe "
+"pas, elle supprime simplement les entrées de référence du schéma nommé."
 
 #. Tag: para
 #: extras_topology.xml:341
@@ -763,6 +862,8 @@ msgid ""
 "Cascade drops the ma_topo schema and removes all references to it in "
 "topology.topology and geometry_columns."
 msgstr ""
+"Cascade abandonne le schéma ma_topo et supprime toutes les références à ce "
+"schéma dans topology.topology et geometry_columns."
 
 #. Tag: programlisting
 #: extras_topology.xml:342
@@ -784,6 +885,9 @@ msgid ""
 "varname> in schema <varname>schema_name</varname> and unregisters the "
 "columns from topology.layer table."
 msgstr ""
+"Supprime la colonne topogeometry de la table nommée "
+"<varname>table_name</varname> dans le schéma <varname>schema_name</varname> "
+"et désenregistre les colonnes de la table topology.layer."
 
 #. Tag: funcprototype
 #: extras_topology.xml:361
@@ -811,6 +915,12 @@ msgid ""
 "first sets all values to NULL before dropping to bypass referential "
 "integrity checks."
 msgstr ""
+"Supprime la colonne topogeometry de la table nommée "
+"<varname>table_name</varname> dans le schéma <varname>schema_name</varname> "
+"et désenregistre les colonnes de la table topology.layer. Renvoie un résumé "
+"de l'état d'abandon. NOTE : il définit d'abord toutes les valeurs à NULL "
+"avant de procéder à l'abandon afin de contourner les contrôles d'intégrité "
+"référentielle."
 
 #. Tag: programlisting
 #: extras_topology.xml:383
@@ -832,6 +942,8 @@ msgid ""
 "Adds missing entries to topology.layer table by reading metadata from topo "
 "tables."
 msgstr ""
+"Ajoute les entrées manquantes à la table topology.layer en lisant les "
+"métadonnées des tables topo."
 
 #. Tag: funcprototype
 #: extras_topology.xml:403
@@ -840,6 +952,8 @@ msgid ""
 "<funcdef>setof record <function>Populate_Topology_Layer</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>setof record <function>Populate_Topology_Layer</function></funcdef>"
+" <paramdef></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:413
@@ -850,6 +964,10 @@ msgid ""
 "fixing up entries in topology catalog after restores of schemas with topo "
 "data."
 msgstr ""
+"Ajoute les entrées manquantes à la table <varname>topology.layer</varname> "
+"en inspectant les contraintes topologiques sur les tables. Cette fonction "
+"est utile pour corriger les entrées dans le catalogue topologique après la "
+"restauration de schémas contenant des données topographiques."
 
 #. Tag: para
 #: extras_topology.xml:415
@@ -859,12 +977,15 @@ msgid ""
 "<varname>schema_name</varname>, <varname>table_name</varname>, "
 "<varname>feature_column</varname>."
 msgstr ""
+"Elle renvoie la liste des entrées créées. Les colonnes retournées sont "
+"<varname>schema_name</varname>, <varname>table_name</varname>, "
+"<varname>feature_column</varname>."
 
 #. Tag: para
 #: extras_topology.xml:418
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Disponibilité : 2.3.0"
 
 #. Tag: programlisting
 #: extras_topology.xml:424
@@ -919,6 +1040,8 @@ msgid ""
 "<refpurpose>Takes a topology name and provides summary totals of types of "
 "objects in topology.</refpurpose>"
 msgstr ""
+"<refpurpose>Prend un nom de topologie et fournit des totaux récapitulatifs "
+"des types d'objets dans la topologie.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:444
@@ -939,6 +1062,8 @@ msgid ""
 "<para>Takes a topology name and provides summary totals of types of objects "
 "in topology.</para>"
 msgstr ""
+"<para>Prend un nom de topologie et fournit des totaux récapitulatifs des "
+"types d'objets dans la topologie.</para>"
 
 #. Tag: para
 #: extras_topology.xml:457 extras_topology.xml:1038 extras_topology.xml:1176
@@ -987,6 +1112,8 @@ msgid ""
 "Returns a set of validatetopology_returntype objects detailing issues with "
 "topology."
 msgstr ""
+"Renvoie un ensemble d'objets validatetopology_returntype détaillant les "
+"problèmes liés à la topologie."
 
 #. Tag: funcprototype
 #: extras_topology.xml:481
@@ -997,6 +1124,10 @@ msgid ""
 "parameter></paramdef> <paramdef choice=\"opt\"><type>geometry</type> "
 "<parameter>bbox</parameter></paramdef>"
 msgstr ""
+"<funcdef>setof validatetopology_returntype "
+"<function>ValidateTopology</function></funcdef> <paramdef><type>varchar "
+"</type> <parameter>toponame</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>geometry</type> <parameter>bbox</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:492
@@ -1006,6 +1137,9 @@ msgid ""
 "detailing issues with topology, optionally limiting the check to the area "
 "specified by the <varname>bbox</varname> parameter."
 msgstr ""
+"Renvoie un ensemble d'objets <xref linkend=\"validatetopology_returntype\"/>"
+" détaillant les problèmes de topologie, en limitant éventuellement la "
+"vérification à la zone spécifiée par le paramètre <varname>bbox</varname>."
 
 #. Tag: para
 #: extras_topology.xml:498
@@ -1014,97 +1148,101 @@ msgid ""
 "List of possible errors, what they mean and what the returned ids represent "
 "are displayed below:"
 msgstr ""
+"La liste des erreurs possibles, ce qu'elles signifient et ce que "
+"représentent les identifiants renvoyés est affichée ci-dessous :"
 
 #. Tag: entry
 #: extras_topology.xml:504
 #, no-c-format
 msgid "Error"
-msgstr ""
+msgstr "Erreur"
 
 #. Tag: entry
 #: extras_topology.xml:505
 #, no-c-format
 msgid "<entry>id1</entry>"
-msgstr ""
+msgstr "<entry>id1</entry>"
 
 #. Tag: entry
 #: extras_topology.xml:506
 #, no-c-format
 msgid "<entry>id2</entry>"
-msgstr ""
+msgstr "<entry>id2</entry>"
 
 #. Tag: entry
 #: extras_topology.xml:507
 #, no-c-format
 msgid "Meaning"
-msgstr ""
+msgstr "Signification"
 
 #. Tag: entry
 #: extras_topology.xml:512
 #, no-c-format
 msgid "coincident nodes"
-msgstr ""
+msgstr "nœuds coïncidents"
 
 #. Tag: entry
 #: extras_topology.xml:513
 #, no-c-format
 msgid "Identifier of first node."
-msgstr ""
+msgstr "Identifiant du premier nœud."
 
 #. Tag: entry
 #: extras_topology.xml:514
 #, no-c-format
 msgid "Identifier of second node."
-msgstr ""
+msgstr "Identifiant du second nœud."
 
 #. Tag: entry
 #: extras_topology.xml:515
 #, no-c-format
 msgid "Two nodes have the same geometry."
-msgstr ""
+msgstr "Deux nœuds ont la même géométrie."
 
 #. Tag: entry
 #: extras_topology.xml:520
 #, no-c-format
 msgid "edge crosses node"
-msgstr ""
+msgstr "l'arête croise le nœud"
 
 #. Tag: entry
 #: extras_topology.xml:521 extras_topology.xml:530 extras_topology.xml:539
 #: extras_topology.xml:557 extras_topology.xml:569
 #, no-c-format
 msgid "Identifier of the edge."
-msgstr ""
+msgstr "Identifiant de l'arête."
 
 #. Tag: entry
 #: extras_topology.xml:522
 #, no-c-format
 msgid "Identifier of the node."
-msgstr ""
+msgstr "Identifiant du nœud."
 
 #. Tag: entry
 #: extras_topology.xml:523
 #, no-c-format
 msgid "An edge has a node in its interior. See <xref linkend=\"ST_Relate\"/>."
-msgstr ""
+msgstr "Une arête a un nœud à l'intérieur. Voir <xref linkend=\"ST_Relate\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:529
 #, no-c-format
 msgid "invalid edge"
-msgstr ""
+msgstr "arête invalide"
 
 #. Tag: entry
 #: extras_topology.xml:532
 #, no-c-format
 msgid "An edge geometry is invalid. See <xref linkend=\"ST_IsValid\"/>."
 msgstr ""
+"La géométrie d'une arête n'est pas valide. Voir <xref "
+"linkend=\"ST_IsValid\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:538
 #, no-c-format
 msgid "edge not simple"
-msgstr ""
+msgstr "l'arête n'est pas simple"
 
 #. Tag: entry
 #: extras_topology.xml:541
@@ -1112,24 +1250,26 @@ msgstr ""
 msgid ""
 "An edge geometry has self-intersections. See <xref linkend=\"ST_IsSimple\"/>."
 msgstr ""
+"Une géométrie d'arête possède des auto-intersections. Voir <xref "
+"linkend=\"ST_IsSimple\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:547
 #, no-c-format
 msgid "edge crosses edge"
-msgstr ""
+msgstr "une arête croise une arête"
 
 #. Tag: entry
 #: extras_topology.xml:548
 #, no-c-format
 msgid "Identifier of first edge."
-msgstr ""
+msgstr "Identifiant de la première arête."
 
 #. Tag: entry
 #: extras_topology.xml:549
 #, no-c-format
 msgid "Identifier of second edge."
-msgstr ""
+msgstr "Identifiant de la deuxième arête."
 
 #. Tag: entry
 #: extras_topology.xml:550
@@ -1137,18 +1277,20 @@ msgstr ""
 msgid ""
 "Two edges have an interior intersection. See <xref linkend=\"ST_Relate\"/>."
 msgstr ""
+"Deux arêtes ont une intersection intérieure. Voir <xref "
+"linkend=\"ST_Relate\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:556
 #, no-c-format
 msgid "edge start node geometry mis-match"
-msgstr ""
+msgstr "arête début nœud géométrie inadéquate"
 
 #. Tag: entry
 #: extras_topology.xml:558
 #, no-c-format
 msgid "Identifier of the indicated start node."
-msgstr ""
+msgstr "Identifiant du nœud de départ indiqué."
 
 #. Tag: entry
 #: extras_topology.xml:561
@@ -1158,18 +1300,21 @@ msgid ""
 "match the first point of the edge geometry. See <xref "
 "linkend=\"ST_StartPoint\"/>."
 msgstr ""
+"La géométrie du nœud indiqué comme nœud de départ d'une arête ne correspond "
+"pas au premier point de la géométrie de l'arête. Voir <xref "
+"linkend=\"ST_StartPoint\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:568
 #, no-c-format
 msgid "edge end node geometry mis-match"
-msgstr ""
+msgstr "arête extrémité nœud géométrie non conforme"
 
 #. Tag: entry
 #: extras_topology.xml:570
 #, no-c-format
 msgid "Identifier of the indicated end node."
-msgstr ""
+msgstr "Identifiant du nœud final indiqué."
 
 #. Tag: entry
 #: extras_topology.xml:573
@@ -1179,18 +1324,21 @@ msgid ""
 "match the last point of the edge geometry. See <xref linkend=\"ST_EndPoint\"/"
 ">."
 msgstr ""
+"La géométrie du nœud indiqué comme nœud final d'une arête ne correspond pas "
+"au dernier point de la géométrie de l'arête. Voir <xref "
+"linkend=\"ST_EndPoint\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:580
 #, no-c-format
 msgid "face without edges"
-msgstr ""
+msgstr "face sans arêtes"
 
 #. Tag: entry
 #: extras_topology.xml:581
 #, no-c-format
 msgid "Identifier of the orphaned face."
-msgstr ""
+msgstr "Identifiant de la face orpheline."
 
 #. Tag: entry
 #: extras_topology.xml:585
@@ -1199,36 +1347,41 @@ msgid ""
 "No edge reports an existing face on either of its sides (left_face, "
 "right_face)."
 msgstr ""
+"Aucune arête ne signale une face existante sur l'un ou l'autre de ses côtés "
+"(face_gauche, face_droite)."
 
 #. Tag: entry
 #: extras_topology.xml:591
 #, no-c-format
 msgid "face has no rings"
-msgstr ""
+msgstr "la face n'a pas d'anneaux"
 
 #. Tag: entry
 #: extras_topology.xml:592
 #, no-c-format
 msgid "Identifier of the partially-defined face."
-msgstr ""
+msgstr "Identifiant de la face partiellement définie."
 
 #. Tag: entry
 #: extras_topology.xml:596
 #, no-c-format
 msgid "Edges reporting a face on their sides do not form a ring."
 msgstr ""
+"Les arêtes rapportant une face sur leurs côtés ne forment pas un anneau."
 
 #. Tag: entry
 #: extras_topology.xml:601
 #, no-c-format
 msgid "face has wrong mbr"
-msgstr ""
+msgstr "la face n'a pas le bon mbr (minimum bounding rectangle)"
 
 #. Tag: entry
 #: extras_topology.xml:602
 #, no-c-format
 msgid "Identifier of the face with wrong mbr cache."
 msgstr ""
+"Identifiant de la face avec un cache mbr (minimum bounding rectangle) "
+"erroné."
 
 #. Tag: entry
 #: extras_topology.xml:606
@@ -1237,12 +1390,15 @@ msgid ""
 "Minimum bounding rectangle of a face does not match minimum bounding box of "
 "the collection of edges reporting the face on their sides."
 msgstr ""
+"Le rectangle minimal de délimitation d'une face ne correspond pas au "
+"rectangle minimal de délimitation de la collection d'arêtes rapportant la "
+"face sur leurs côtés."
 
 #. Tag: entry
 #: extras_topology.xml:612
 #, no-c-format
 msgid "hole not in advertised face"
-msgstr ""
+msgstr "le trou n'est pas dans la face annoncée"
 
 #. Tag: entry
 #: extras_topology.xml:613 extras_topology.xml:685 extras_topology.xml:697
@@ -1252,6 +1408,8 @@ msgid ""
 "Signed identifier of an edge, identifying the ring. See <xref "
 "linkend=\"GetRingEdges\"/>."
 msgstr ""
+"Identifiant signé d'une arête, identifiant l'anneau. Voir <xref "
+"linkend=\"GetRingEdges\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:618
@@ -1260,18 +1418,20 @@ msgid ""
 "A ring of edges reporting a face on its exterior is contained in different "
 "face."
 msgstr ""
+"Un anneau d'arêtes rapportant une face sur son extérieur est contenu dans "
+"une face différente."
 
 #. Tag: entry
 #: extras_topology.xml:624
 #, no-c-format
 msgid "not-isolated node has not- containing_face"
-msgstr ""
+msgstr "le nœud non isolé a une face non-contenante"
 
 #. Tag: entry
 #: extras_topology.xml:625 extras_topology.xml:636
 #, no-c-format
 msgid "Identifier of the ill-defined node."
-msgstr ""
+msgstr "Identifiant du nœud mal défini."
 
 #. Tag: entry
 #: extras_topology.xml:629
@@ -1280,12 +1440,14 @@ msgid ""
 "A node which is reported as being on the boundary of one or more edges is "
 "indicating a containing face."
 msgstr ""
+"Un nœud signalé comme étant à la limite d'une ou plusieurs arêtes indique "
+"une face contenante."
 
 #. Tag: entry
 #: extras_topology.xml:635
 #, no-c-format
 msgid "isolated node has containing_face"
-msgstr ""
+msgstr "le nœud isolé a une face contenante"
 
 #. Tag: entry
 #: extras_topology.xml:640
@@ -1294,18 +1456,20 @@ msgid ""
 "A node which is not reported as being on the boundary of any edges is "
 "lacking the indication of a containing face."
 msgstr ""
+"Un nœud qui n'est pas signalé comme étant à la limite d'une arête n'a pas "
+"l'indication d'une face contenante."
 
 #. Tag: entry
 #: extras_topology.xml:646
 #, no-c-format
 msgid "isolated node has wrong containing_face"
-msgstr ""
+msgstr "Le nœud isolé n'a pas la bonne face contenante"
 
 #. Tag: entry
 #: extras_topology.xml:647
 #, no-c-format
 msgid "Identifier of the misrepresented node."
-msgstr ""
+msgstr "Identifiant du nœud mal représenté."
 
 #. Tag: entry
 #: extras_topology.xml:651
@@ -1315,24 +1479,29 @@ msgid ""
 "a containing face which is not the actual face containing it. See <xref "
 "linkend=\"GetFaceContainingPoint\"/>."
 msgstr ""
+"Un nœud qui n'est pas signalé comme étant à la limite d'une arête indique "
+"une face contenante qui n'est pas la face réelle qui le contient. Voir <xref"
+" linkend=\"GetFaceContainingPoint\"/>."
 
 #. Tag: entry
 #: extras_topology.xml:658
 #, no-c-format
 msgid "invalid next_right_edge"
-msgstr ""
+msgstr "next_right_edge invalide"
 
 #. Tag: entry
 #: extras_topology.xml:659 extras_topology.xml:672
 #, no-c-format
 msgid "Identifier of the misrepresented edge."
-msgstr ""
+msgstr "Identifiant de l'arête mal représentée."
 
 #. Tag: entry
 #: extras_topology.xml:662
 #, no-c-format
 msgid "Signed id of the edge which should be indicated as the next right edge."
 msgstr ""
+"Identifiant signé de l'arête qui doit être indiqué comme la prochaine arête "
+"droite."
 
 #. Tag: entry
 #: extras_topology.xml:665
@@ -1341,18 +1510,22 @@ msgid ""
 "The edge indicated as the next edge encountered walking on the right side of "
 "an edge is wrong."
 msgstr ""
+"L'arête indiquée comme le prochaine arête rencontrée en évoluant sur le côté"
+" droit d'une arête est faux."
 
 #. Tag: entry
 #: extras_topology.xml:671
 #, no-c-format
 msgid "invalid next_left_edge"
-msgstr ""
+msgstr "next_left_edge invalide"
 
 #. Tag: entry
 #: extras_topology.xml:675
 #, no-c-format
 msgid "Signed id of the edge which should be indicated as the next left edge."
 msgstr ""
+"Identifiant signé de l'arête qui doit être indiquée comme l'arête gauche "
+"suivante."
 
 #. Tag: entry
 #: extras_topology.xml:678
@@ -1361,12 +1534,14 @@ msgid ""
 "The edge indicated as the next edge encountered walking on the left side of "
 "an edge is wrong."
 msgstr ""
+"L'arête indiquée comme la prochaine arête rencontrée en évoluant sur le côté"
+" gauche d'une arête est faux."
 
 #. Tag: entry
 #: extras_topology.xml:684
 #, no-c-format
 msgid "mixed face labeling in ring"
-msgstr ""
+msgstr "étiquetage mixte des faces dans l'anneau"
 
 #. Tag: entry
 #: extras_topology.xml:690
@@ -1375,12 +1550,15 @@ msgid ""
 "Edges in a ring indicate conflicting faces on the walking side. This is also "
 "known as a \"Side Location Conflict\"."
 msgstr ""
+"Les arêtes d'un anneau indiquent des faces conflictuelles dans le sens de la"
+" progression. C'est ce que l'on appelle un \"Side Location Conflict\" "
+"(Conflit d'emplacement latéral)."
 
 #. Tag: entry
 #: extras_topology.xml:696
 #, no-c-format
 msgid "non-closed ring"
-msgstr ""
+msgstr "anneau non fermé"
 
 #. Tag: entry
 #: extras_topology.xml:702
@@ -1389,30 +1567,32 @@ msgid ""
 "A ring of edges formed by following next_left_edge/next_right_edge "
 "attributes starts and ends on different nodes."
 msgstr ""
+"Un anneau d'arêtes formé par les attributs next_left_edge/next_right_edge "
+"commence et se termine sur différents nœuds."
 
 #. Tag: entry
 #: extras_topology.xml:708
 #, no-c-format
 msgid "face has multiple shells"
-msgstr ""
+msgstr "la face a plusieurs enveloppes"
 
 #. Tag: entry
 #: extras_topology.xml:709
 #, no-c-format
 msgid "Identifier of the contended face."
-msgstr ""
+msgstr "Identifiant de la face contestée."
 
 #. Tag: entry
 #: extras_topology.xml:716
 #, no-c-format
 msgid "More than a one ring of edges indicate the same face on its interior."
-msgstr ""
+msgstr "Plus d'un anneau d'arêtes indique la même face à l'intérieur."
 
 #. Tag: para
 #: extras_topology.xml:725
 #, no-c-format
 msgid "Availability: 1.0.0"
-msgstr ""
+msgstr "Disponibilité : 1.0.0"
 
 #. Tag: para
 #: extras_topology.xml:727
@@ -1421,6 +1601,8 @@ msgid ""
 "Enhanced: 2.0.0 more efficient edge crossing detection and fixes for false "
 "positives that were existent in prior versions."
 msgstr ""
+"Amélioration : 2.0.0 détection plus efficace des croisements d'arêtes et "
+"correction des faux positifs qui existaient dans les versions précédentes."
 
 #. Tag: para
 #: extras_topology.xml:728
@@ -1429,6 +1611,8 @@ msgid ""
 "Changed: 2.2.0 values for id1 and id2 were swapped for 'edge crosses node' "
 "to be consistent with error description."
 msgstr ""
+"Modifié : 2.2.0 les valeurs pour id1 et id2 ont été échangées pour \"edge "
+"crosses node\" pour être cohérent avec la description de l'erreur."
 
 #. Tag: para
 #: extras_topology.xml:729
@@ -1437,6 +1621,8 @@ msgid ""
 "Changed: 3.2.0 added optional bbox parameter, perform face labeling and edge "
 "linking checks."
 msgstr ""
+"Modifié : 3.2.0 a ajouté le paramètre optionnel bbox, effectuant des "
+"vérifications de l'étiquetage des faces et de la liaison des arêtes."
 
 #. Tag: programlisting
 #: extras_topology.xml:735
@@ -1452,7 +1638,7 @@ msgstr ""
 #: extras_topology.xml:741
 #, no-c-format
 msgid ", <xref linkend=\"Topology_Load_Tiger\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"Topology_Load_Tiger\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:747
@@ -1465,6 +1651,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns info about invalid topology relation records"
 msgstr ""
+"Renvoie des informations sur les enregistrements de relations topologiques "
+"non valides"
 
 #. Tag: funcprototype
 #: extras_topology.xml:754
@@ -1474,6 +1662,9 @@ msgid ""
 "funcdef> <paramdef><type>varchar </type> <parameter>toponame</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>setof record "
+"<function>ValidateTopologyRelation</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>toponame</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:764
@@ -1482,13 +1673,15 @@ msgid ""
 "Returns a set records giving information about invalidities in the relation "
 "table of the topology."
 msgstr ""
+"Renvoie un ensemble d'enregistrements donnant des informations sur les "
+"invalidités dans la table des relations de la topologie."
 
 #. Tag: para
 #: extras_topology.xml:770 extras_topology.xml:823 extras_topology.xml:878
 #: extras_topology.xml:2198 extras_topology.xml:3424
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilité : 3.2.0"
 
 #. Tag: refname
 #: extras_topology.xml:783
@@ -1500,7 +1693,7 @@ msgstr ""
 #: extras_topology.xml:785
 #, no-c-format
 msgid "Returns a topology record by different means."
-msgstr ""
+msgstr "Renvoie un enregistrement topologique par différents moyens."
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:789
@@ -1531,6 +1724,8 @@ msgid ""
 "Takes a topology identifier or the identifier of a topology-related object "
 "and returns a topology.topology record."
 msgstr ""
+"Prend un identifiant de topologie ou l'identifiant d'un objet lié à la "
+"topologie et renvoie un enregistrement topology.topology."
 
 #. Tag: programlisting
 #: extras_topology.xml:829
@@ -1553,7 +1748,7 @@ msgstr ""
 #: extras_topology.xml:843
 #, no-c-format
 msgid "Returns a topology.layer record by different means."
-msgstr ""
+msgstr "Renvoie un enregistrement topology.layer par différents moyens."
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:847
@@ -1582,6 +1777,8 @@ msgid ""
 "Takes a layer identifier or the identifier of a topology-related object and "
 "returns a topology.layer record."
 msgstr ""
+"Prend un identifiant de couche ou l'identifiant d'un objet lié à la "
+"topologie et renvoie un enregistrement topology.layer."
 
 #. Tag: programlisting
 #: extras_topology.xml:884
@@ -1601,12 +1798,14 @@ msgid ""
 "This section discusses management of database statistics during topology "
 "building."
 msgstr ""
+"Cette section traite de la gestion des statistiques de la base de données "
+"pendant la construction de la topologie."
 
 #. Tag: title
 #: extras_topology.xml:905
 #, no-c-format
 msgid "Topology Statistics Management"
-msgstr ""
+msgstr "Gestion des statistiques de topologie"
 
 #. Tag: para
 #: extras_topology.xml:907
@@ -1617,6 +1816,11 @@ msgid ""
 "node with the new linework. For this reason it is useful that statistics "
 "about the data in the topology tables are up-to-date."
 msgstr ""
+"L'ajout d'éléments à une topologie déclenche de nombreuses requêtes dans la "
+"base de données pour trouver les arêtes existantes qui seront divisées, "
+"ajouter des nœuds et mettre à jour les arêtes qui formeront un nœud avec le "
+"nouveau réseau de lignes. C'est pourquoi il est utile que les statistiques "
+"relatives aux données contenues dans les tables de topologie soient à jour."
 
 #. Tag: para
 #: extras_topology.xml:915
@@ -1627,6 +1831,10 @@ msgid ""
 "in a topology would be overkill, so it is the caller's duty to take care of "
 "that."
 msgstr ""
+"Les fonctions d'insertion et d'édition de topologie de PostGIS ne mettent "
+"pas automatiquement à jour les statistiques, car une mise à jour des "
+"statistiques après chaque changement dans une topologie serait exagérée, et "
+"c'est donc à l'appelant de s'en charger."
 
 #. Tag: para
 #: extras_topology.xml:923
@@ -1637,18 +1845,24 @@ msgid ""
 "running transactions will need to run ANALYZE themselves, to use updated "
 "statistics."
 msgstr ""
+"Les statistiques mises à jour par autovacuum ne seront PAS visibles pour les"
+" transactions qui ont démarré avant la fin du processus d'autovacuum, de "
+"sorte que les transactions de longue durée devront exécuter ANALYZE elles-"
+"mêmes, pour utiliser les statistiques mises à jour."
 
 #. Tag: para
 #: extras_topology.xml:936
 #, no-c-format
 msgid "This section covers the topology functions for creating new topologies."
 msgstr ""
+"Cette section couvre les fonctions de topologie permettant de créer de "
+"nouvelles topologies."
 
 #. Tag: title
 #: extras_topology.xml:939
 #, no-c-format
 msgid "Topology Constructors"
-msgstr ""
+msgstr "Constructeurs de topologie"
 
 #. Tag: refname
 #: extras_topology.xml:943
@@ -1754,7 +1968,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_InitTopoGeo\"/>, <xref linkend=\"Topology_Load_Tiger\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_InitTopoGeo\"/>, <xref linkend=\"Topology_Load_Tiger\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:1012
@@ -1820,7 +2034,7 @@ msgstr ""
 #: extras_topology.xml:1055 extras_topology.xml:2696
 #, no-c-format
 msgid ", <xref linkend=\"CreateTopology\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CreateTopology\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:1061
@@ -1863,6 +2077,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.17"
 msgstr ""
+"&sqlmm_compliant; SQL-MM 3 Topo-Geo et Topo-Net 3 : Routine Details : X.3.17"
 
 #. Tag: programlisting
 #: extras_topology.xml:1087
@@ -1887,6 +2102,8 @@ msgid ""
 "<refpurpose>Adds a collection of geometries to a given empty topology and "
 "returns a message detailing success.</refpurpose>"
 msgstr ""
+"<refpurpose> Ajoute une collection de géométries à une topologie vide donnée"
+" et renvoie un message détaillant le succès.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:1110
@@ -1909,12 +2126,14 @@ msgid ""
 "<para>Adds a collection of geometries to a given empty topology and returns "
 "a message detailing success.</para>"
 msgstr ""
+"<para>Ajoute une collection de géométries à une topologie vide donnée et "
+"renvoie un message détaillant le succès.</para>"
 
 #. Tag: para
 #: extras_topology.xml:1125
 #, no-c-format
 msgid "Useful for populating an empty topology."
-msgstr ""
+msgstr "Utile pour remplir une topologie vide."
 
 #. Tag: para
 #: extras_topology.xml:1129 extras_topology.xml:1431 extras_topology.xml:1496
@@ -1923,7 +2142,7 @@ msgstr ""
 #: extras_topology.xml:3037
 #, no-c-format
 msgid "Availability: 2.0"
-msgstr ""
+msgstr "Disponibilité : 2.0"
 
 #. Tag: para
 #: extras_topology.xml:1130
@@ -1931,6 +2150,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details -- X.3.18"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details -- X.3.18"
 
 #. Tag: programlisting
 #: extras_topology.xml:1136
@@ -1991,6 +2211,8 @@ msgid ""
 "Adds a point to an existing topology using a tolerance and possibly "
 "splitting an existing edge."
 msgstr ""
+"Ajoute un point à une topologie existante en utilisant une tolérance et en "
+"divisant éventuellement une arête existante."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1157
@@ -2002,6 +2224,11 @@ msgid ""
 "<paramdef choice=\"opt\"><type>float8 </type> <parameter>tolerance</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>TopoGeo_AddPoint</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float8 </type> "
+"<parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:1169
@@ -2011,6 +2238,10 @@ msgid ""
 "point will snap to existing nodes or edges within given tolerance. An "
 "existing edge may be split by the snapped point."
 msgstr ""
+"Ajoute un point à une topologie existante et renvoie son identifiant. Le "
+"point donné s'accroche aux nœuds ou aux arêtes existants dans la limite "
+"d'une tolérance donnée. Une arête existante peut être divisée par le point "
+"accroché."
 
 #. Tag: para
 #: extras_topology.xml:1183
@@ -2044,6 +2275,11 @@ msgid ""
 "<paramdef choice=\"opt\"><type>float8 </type> <parameter>tolerance</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>SETOF integer <function>TopoGeo_AddLineString</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>aline</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float8 </type> "
+"<parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:1213
@@ -2062,6 +2298,9 @@ msgid ""
 "Updating statistics about topologies being loaded via this function is up to "
 "caller, see <xref linkend=\"Topology_StatsManagement\"/>."
 msgstr ""
+"La mise à jour des statistiques sur les topologies chargées via cette "
+"fonction est du ressort de l'appelant, voir <xref "
+"linkend=\"Topology_StatsManagement\"/>."
 
 #. Tag: para
 #: extras_topology.xml:1232
@@ -2084,6 +2323,9 @@ msgid ""
 "Adds a polygon to an existing topology using a tolerance and possibly "
 "splitting existing edges/faces. Returns face identifiers."
 msgstr ""
+"Ajoute un polygone à une topologie existante en utilisant une tolérance et "
+"en divisant éventuellement les arêtes/faces existantes. Renvoie les "
+"identifiants des faces."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1250
@@ -2095,6 +2337,11 @@ msgid ""
 "<paramdef choice=\"opt\"><type>float8 </type> <parameter>tolerance</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>SETOF integer <function>TopoGeo_AddPolygon</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoly</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float8 </type> "
+"<parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:1262
@@ -2105,6 +2352,11 @@ msgid ""
 "or edges within given tolerance. Existing edges and faces may be split by "
 "the boundary of the new polygon."
 msgstr ""
+"Ajoute un polygone à une topologie existante et renvoie un ensemble "
+"d'identifiants de face le constituant. La limite du polygone donné "
+"s'accrochera aux nœuds ou aux arêtes existants dans la limite d'une "
+"tolérance donnée. Les arêtes et les faces existantes peuvent être divisées "
+"par la limite du nouveau polygone."
 
 #. Tag: para
 #: extras_topology.xml:1281
@@ -2122,12 +2374,15 @@ msgid ""
 "splitting edges, faces, and nodes. All of these functions are defined by ISO "
 "SQL/MM."
 msgstr ""
+"Cette section traite des fonctions topologiques permettant d'ajouter, de "
+"déplacer, de supprimer et de diviser des arêtes, des faces et des nœuds. "
+"Toutes ces fonctions sont définies par ISO SQL/MM."
 
 #. Tag: title
 #: extras_topology.xml:1299
 #, no-c-format
 msgid "Topology Editors"
-msgstr ""
+msgstr "Éditeurs de topologie"
 
 #. Tag: refname
 #: extras_topology.xml:1303
@@ -2142,6 +2397,8 @@ msgid ""
 "Adds an isolated node to a face in a topology and returns the nodeid of the "
 "new node. If face is null, the node is still created."
 msgstr ""
+"Ajoute un noeud isolé à une face dans une topologie et renvoie le nodeid du "
+"nouveau noeud. Si la face est nulle, le noeud est quand même créé."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1310
@@ -2165,6 +2422,9 @@ msgid ""
 "existing face with faceid <varname>aface</varname> to a topology "
 "<varname>atopology</varname> and returns the nodeid of the new node."
 msgstr ""
+"Ajoute un noeud isolé avec un point <varname>apoint</varname> à une face "
+"existante avec un faceid <varname>aface</varname> à une topologie "
+"<varname>atopology</varname> et renvoie le nodeid du nouveau noeud."
 
 #. Tag: para
 #: extras_topology.xml:1323
@@ -2176,6 +2436,11 @@ msgid ""
 "boundaries) then an exception is thrown. If the point already exists as a "
 "node, an exception is thrown."
 msgstr ""
+"Si le système de référence spatiale (srid) de la géométrie du point n'est "
+"pas le même que la topologie, si le <varname>apoint</varname> n'est pas une "
+"géométrie de point, si le point est nul ou si le point croise une arête "
+"existante (même aux limites), une exception est levée. Si le point existe "
+"déjà en tant que nœud, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1325
@@ -2184,12 +2449,15 @@ msgid ""
 "If <varname>aface</varname> is not null and the <varname>apoint</varname> is "
 "not within the face, then an exception is thrown."
 msgstr ""
+"Si <varname>aface</varname> n'est pas null et que le "
+"<varname>apoint</varname> n'est pas à l'intérieur de la face, une exception "
+"est levée."
 
 #. Tag: para
 #: extras_topology.xml:1329
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X+1.3.1"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM: Topo-Net Routines : X+1.3.1"
 
 #. Tag: para
 #: extras_topology.xml:1342
@@ -2198,6 +2466,8 @@ msgid ""
 ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>, "
 "<xref linkend=\"ST_Intersects\"/>"
 msgstr ""
+", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>, "
+"<xref linkend=\"ST_Intersects\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:1348
@@ -2214,6 +2484,10 @@ msgid ""
 "<varname>anode</varname> and <varname>anothernode</varname> and returns the "
 "edge id of the new edge.</refpurpose>"
 msgstr ""
+"<refpurpose> Ajoute une arête isolée définie par la géométrie "
+"<varname>alinestring</varname> à une topologie reliant deux nœuds isolés "
+"existants <varname>anode</varname> et <varname>anothernode</varname> et "
+"renvoie l'identifiant de l'arête de la nouvelle arête.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:1355
@@ -2242,6 +2516,10 @@ msgid ""
 "<varname>anode</varname> and <varname>anothernode</varname> and returns the "
 "edge id of the new edge.</para>"
 msgstr ""
+"<para>Ajoute une arête isolée définie par la géométrie "
+"<varname>alinestring</varname> à une topologie reliant deux nœuds isolés "
+"existants <varname>anode</varname> et <varname>anothernode</varname> et "
+"renvoie l'identifiant de l'arête de la nouvelle arête.</para>"
 
 #. Tag: para
 #: extras_topology.xml:1369
@@ -2252,6 +2530,11 @@ msgid ""
 "null, or the nodes are contained in more than one face, or the nodes are "
 "start or end nodes of an existing edge, then an exception is thrown."
 msgstr ""
+"Si le système de référence spatiale (srid) de la géométrie "
+"<varname>alinestring</varname> n'est pas le même que la topologie, si l'un "
+"des arguments d'entrée est nul, si les noeuds sont contenus dans plus d'une "
+"face, ou si les noeuds sont des noeuds de départ ou d'arrivée d'une arête "
+"existante, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1371
@@ -2261,6 +2544,9 @@ msgid ""
 "<varname>anode</varname> and <varname>anothernode</varname> belong to, then "
 "an exception is thrown."
 msgstr ""
+"Si le <varname>alinestring</varname> ne se trouve pas à l'intérieur de la "
+"face à laquelle appartiennent le <varname>anode</varname> et le "
+"<varname>anothernode</varname>, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1372
@@ -2270,6 +2556,9 @@ msgid ""
 "the start and end points of the <varname>alinestring</varname> then an "
 "exception is thrown."
 msgstr ""
+"Si le <varname>anode</varname> et le <varname>anothernode</varname> ne sont "
+"pas les points de départ et d'arrivée du <varname>alinestring</varname>, une"
+" exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1376
@@ -2277,12 +2566,13 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.4"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.4"
 
 #. Tag: para
 #: extras_topology.xml:1389
 #, no-c-format
 msgid ", <xref linkend=\"ST_IsSimple\"/>, <xref linkend=\"ST_Within\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_IsSimple\"/>, <xref linkend=\"ST_Within\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:1395
@@ -2297,6 +2587,8 @@ msgid ""
 "Add a new edge and, if in doing so it splits a face, delete the original "
 "face and replace it with two new faces."
 msgstr ""
+"Ajoutez une nouvelle arête et, si elle divise une face, supprimez la face "
+"d'origine et remplacez-la par deux nouvelles faces."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1402
@@ -2324,6 +2616,9 @@ msgid ""
 "face and replace it with two new faces. Returns the id of the newly added "
 "edge."
 msgstr ""
+"Ajoutez une nouvelle arête et, si elle divise une face, supprimez la face "
+"d'origine et remplacez-la par deux nouvelles faces. Renvoie l'identifiant de"
+" l'arête nouvellement ajoutée."
 
 #. Tag: para
 #: extras_topology.xml:1421 extras_topology.xml:1487 extras_topology.xml:1550
@@ -2331,6 +2626,8 @@ msgstr ""
 #, no-c-format
 msgid "Updates all existing joined edges and relationships accordingly."
 msgstr ""
+"Met à jour toutes les arêtes jointes existantes et les relations en "
+"conséquence."
 
 #. Tag: para
 #: extras_topology.xml:1425 extras_topology.xml:1491
@@ -2342,6 +2639,12 @@ msgid ""
 "<varname>anode</varname> and <varname>anothernode</varname> are not the "
 "start and endpoints of <varname>acurve</varname> then an error is thrown."
 msgstr ""
+"Si l'un des arguments est nul, les nœuds donnés sont inconnus (doivent déjà "
+"exister dans la table <varname>node</varname> du schéma topologique), la "
+"<varname>acurve</varname> n'est pas une <varname>LINESTRING</varname>, le "
+"<varname>anode</varname> et <varname>anothernode</varname> ne sont pas les "
+"points de départ et d'arrivée de <varname>acurve</varname>, une erreur est "
+"générée."
 
 #. Tag: para
 #: extras_topology.xml:1428 extras_topology.xml:1494 extras_topology.xml:1687
@@ -2350,6 +2653,9 @@ msgid ""
 "If the spatial reference system (srid) of the <varname>acurve</varname> "
 "geometry is not the same as the topology an exception is thrown."
 msgstr ""
+"Si le système de référence spatiale (srid) de la géométrie "
+"<varname>acurve</varname> n'est pas le même que la topologie, une exception "
+"est levée."
 
 #. Tag: para
 #: extras_topology.xml:1432
@@ -2357,6 +2663,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.12"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.12"
 
 #. Tag: refname
 #: extras_topology.xml:1452
@@ -2371,6 +2678,8 @@ msgid ""
 "Add a new edge and, if in doing so it splits a face, modify the original "
 "face and add a new face."
 msgstr ""
+"Ajoutez une nouvelle arête et, si elle divise une face, modifiez la face "
+"d'origine et ajoutez une nouvelle face."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1459
@@ -2397,6 +2706,8 @@ msgid ""
 "Add a new edge and, if doing so splits a face, modify the original face and "
 "add a new one."
 msgstr ""
+"Ajouter une nouvelle arête et, si cela divise une face, modifier la face "
+"d'origine et en ajouter une nouvelle."
 
 #. Tag: para
 #: extras_topology.xml:1477
@@ -2406,12 +2717,15 @@ msgid ""
 "will not be possible if the face on the left side will need to be the "
 "Universe face (unbounded)."
 msgstr ""
+"Si possible, la nouvelle face sera créée sur le côté gauche de la nouvelle "
+"arête. Cela ne sera pas possible si la face du côté gauche doit être la face"
+" de l'univers (non borné)."
 
 #. Tag: para
 #: extras_topology.xml:1483
 #, no-c-format
 msgid "Returns the id of the newly added edge."
-msgstr ""
+msgstr "Renvoie l'identifiant de l'arête nouvellement ajoutée."
 
 #. Tag: para
 #: extras_topology.xml:1497
@@ -2419,6 +2733,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.13"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.13"
 
 #. Tag: refname
 #: extras_topology.xml:1517
@@ -2433,6 +2748,9 @@ msgid ""
 "<refpurpose>Removes an edge and, if the removed edge separated two faces, "
 "delete the original faces and replace them with a new face.</refpurpose>"
 msgstr ""
+"<refpurpose>Enlève une arête et, si l'arête enlevée séparait deux faces, "
+"supprime les faces originales et les remplace par une nouvelle "
+"face.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:1527
@@ -2453,6 +2771,8 @@ msgid ""
 "<para>Removes an edge and, if the removed edge separated two faces, delete "
 "the original faces and replace them with a new face.</para>"
 msgstr ""
+"<para>Supprime une arête et, si l'arête supprimée séparait deux faces, "
+"supprime les faces originales et les remplace par une nouvelle face.</para>"
 
 #. Tag: para
 #: extras_topology.xml:1543
@@ -2463,6 +2783,10 @@ msgid ""
 "confined with the universe face (possibly making the universe flood into the "
 "face on the other side)."
 msgstr ""
+"Renvoie l'identifiant d'une face nouvellement créée ou NULL, si aucune "
+"nouvelle face n'est créée. Aucune nouvelle face n'est créée lorsque l'arête "
+"supprimée est pendante, isolée ou confinée avec la face de l'univers (ce qui"
+" peut entraîner \"l'inondation de la face\" de l'autre côté de l'univers)."
 
 #. Tag: para
 #: extras_topology.xml:1554
@@ -2472,6 +2796,9 @@ msgid ""
 "TopoGeometry. Refuses to heal two faces if any TopoGeometry is defined by "
 "only one of them (and not the other)."
 msgstr ""
+"Refuse de supprimer une arête participant à la définition d'une TopoGeometry"
+" existante. Refuse de recoller deux faces si une TopoGeometry n'est définie "
+"que par l'une d'entre elles (et non par l'autre)."
 
 #. Tag: para
 #: extras_topology.xml:1561 extras_topology.xml:1629
@@ -2481,6 +2808,9 @@ msgid ""
 "the <varname>edge</varname> table of the topology schema), the topology name "
 "is invalid then an error is thrown."
 msgstr ""
+"Si l'un des arguments est nul, si l'arête donnée est inconnue (elle doit "
+"déjà exister dans la table <varname>edge</varname> du schéma topologique), "
+"si le nom de la topologie n'est pas valide, une erreur est générée."
 
 #. Tag: para
 #: extras_topology.xml:1569
@@ -2488,6 +2818,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.14"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.14"
 
 #. Tag: refname
 #: extras_topology.xml:1589
@@ -2541,6 +2872,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.15"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.15"
 
 #. Tag: refname
 #: extras_topology.xml:1657
@@ -2555,6 +2887,8 @@ msgid ""
 "<refpurpose>Changes the shape of an edge without affecting the topology "
 "structure.</refpurpose>"
 msgstr ""
+"<refpurpose>Modifie la forme d'une arête sans affecter la structure de la "
+"topologie.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:1666
@@ -2577,6 +2911,8 @@ msgid ""
 "<para>Changes the shape of an edge without affecting the topology structure."
 "</para>"
 msgstr ""
+"<para>Modifie la forme d'une arête sans affecter la structure de la "
+"topologie.</para>"
 
 #. Tag: para
 #: extras_topology.xml:1681
@@ -2587,6 +2923,11 @@ msgid ""
 "varname> is not a <varname>LINESTRING</varname>, or the modification would "
 "change the underlying topology then an error is thrown."
 msgstr ""
+"Si l'un des arguments est nul, si l'arête donnée n'existe pas dans la table "
+"<varname>edge</varname> du schéma topologique, si la "
+"<varname>acurve</varname> n'est pas une <varname>LINESTRING</varname>, ou si"
+" la modification changerait la topologie sous-jacente, une erreur est "
+"déclenchée."
 
 #. Tag: para
 #: extras_topology.xml:1688
@@ -2594,6 +2935,8 @@ msgstr ""
 msgid ""
 "If the new <varname>acurve</varname> is not simple, then an error is thrown."
 msgstr ""
+"Si la nouvelle <varname>acurve</varname> n'est pas simple, une erreur est "
+"générée."
 
 #. Tag: para
 #: extras_topology.xml:1690
@@ -2602,6 +2945,8 @@ msgid ""
 "If moving the edge from old to new position would hit an obstacle then an "
 "error is thrown."
 msgstr ""
+"Si le déplacement de l'arête de l'ancienne à la nouvelle position heurte un "
+"obstacle, une erreur est générée."
 
 #. Tag: para
 #: extras_topology.xml:1696 extras_topology.xml:3643 extras_topology.xml:3696
@@ -2613,7 +2958,7 @@ msgstr "Disponibilité: 1.1.0"
 #: extras_topology.xml:1699
 #, no-c-format
 msgid "Enhanced: 2.0.0 adds topological consistency enforcement"
-msgstr ""
+msgstr "Amélioration : 2.0.0 ajoute l'application de la cohérence topologique"
 
 #. Tag: para
 #: extras_topology.xml:1703
@@ -2621,6 +2966,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details X.3.6"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details X.3.6"
 
 #. Tag: programlisting
 #: extras_topology.xml:1709
@@ -2646,6 +2992,8 @@ msgid ""
 "Split an edge by creating a new node along an existing edge, modifying the "
 "original edge and adding a new edge."
 msgstr ""
+"Fractionner une arête en créant un nouveau nœud le long d'une arête "
+"existante, en modifiant l'arête d'origine et en ajoutant une nouvelle arête."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1730
@@ -2656,6 +3004,10 @@ msgid ""
 "<paramdef><type>integer </type> <parameter>anedge</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_ModEdgeSplit</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>integer </type> <parameter>anedge</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:1742
@@ -2665,12 +3017,18 @@ msgid ""
 "original edge and adding a new edge. Updates all existing joined edges and "
 "relationships accordingly. Returns the identifier of the newly added node."
 msgstr ""
+"Fractionner une arête en créant un nouveau nœud le long d'une arête "
+"existante, en modifiant l'arête d'origine et en ajoutant une nouvelle arête."
+" Cette opération met à jour toutes les arêtes jointes existantes et les "
+"relations en conséquence. Renvoie l'identifiant du nœud nouvellement ajouté."
 
 #. Tag: para
 #: extras_topology.xml:1751
 #, no-c-format
 msgid "Changed: 2.0 - In prior versions, this was misnamed ST_ModEdgesSplit"
 msgstr ""
+"Modifié : 2.0 - Dans les versions antérieures, cette fonction était mal "
+"nommée ST_ModEdgesSplit"
 
 #. Tag: para
 #: extras_topology.xml:1752 extras_topology.xml:1806 extras_topology.xml:1856
@@ -2678,6 +3036,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.9"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X.3.9"
 
 #. Tag: programlisting
 #: extras_topology.xml:1758
@@ -2706,6 +3065,8 @@ msgid ""
 ", <xref linkend=\"ST_ModEdgeHeal\"/>, <xref linkend=\"ST_NewEdgeHeal\"/>, "
 "<xref linkend=\"AddEdge\"/>"
 msgstr ""
+", <xref linkend=\"ST_ModEdgeHeal\"/>, <xref linkend=\"ST_NewEdgeHeal\"/>, "
+"<xref linkend=\"AddEdge\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:1775
@@ -2720,6 +3081,9 @@ msgid ""
 "Heals two edges by deleting the node connecting them, modifying the first "
 "edge and deleting the second edge. Returns the id of the deleted node."
 msgstr ""
+"Répare deux arêtes en supprimant le nœud qui les relie, en modifiant la "
+"première arête et en supprimant la seconde. Renvoie l'identifiant du nœud "
+"supprimé."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1785
@@ -2743,6 +3107,10 @@ msgid ""
 "edge and deleting the second edge. Returns the id of the deleted node. "
 "Updates all existing joined edges and relationships accordingly."
 msgstr ""
+"Répare deux arêtes en supprimant le nœud qui les relie, en modifiant la "
+"première arête et en supprimant la seconde. Renvoie l'identifiant du nœud "
+"supprimé. Met à jour toutes les arêtes jointes existantes et les relations "
+"en conséquence."
 
 #. Tag: refname
 #: extras_topology.xml:1822
@@ -2758,6 +3126,9 @@ msgid ""
 "and replacing them with an edge whose direction is the same as the first "
 "edge provided."
 msgstr ""
+"Répare deux arêtes en supprimant le nœud qui les relie, en supprimant les "
+"deux arêtes et en les remplaçant par une arête dont la direction est la même"
+" que la première arête fournie."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1833
@@ -2782,6 +3153,11 @@ msgid ""
 "edge provided. Returns the id of the new edge replacing the healed ones. "
 "Updates all existing joined edges and relationships accordingly."
 msgstr ""
+"Répare deux arêtes en supprimant le nœud qui les relie, en supprimant les "
+"deux arêtes et en les remplaçant par une arête dont la direction est la même"
+" que la première arête fournie. Renvoie l'identifiant de la nouvelle arête "
+"remplaçant les arêtes réparées. Met à jour toutes les arêtes jointes "
+"existantes et les relations en conséquence."
 
 #. Tag: refname
 #: extras_topology.xml:1873
@@ -2797,6 +3173,9 @@ msgid ""
 "<varname>apoint</varname> geometry exists as a node an error is thrown. "
 "Returns description of move."
 msgstr ""
+"Déplace un nœud isolé dans une topologie d'un point à un autre. Si la "
+"nouvelle géométrie <varname>apoint</varname> existe en tant que noeud, une "
+"erreur est générée. Retourne la description du déplacement."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1880
@@ -2807,6 +3186,10 @@ msgid ""
 "<paramdef><type>integer </type> <parameter>anode</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 msgstr ""
+"<funcdef>text <function>ST_MoveIsoNode</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>integer </type> <parameter>anode</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:1892
@@ -2815,6 +3198,9 @@ msgid ""
 "Moves an isolated node in a topology from one point to another. If new "
 "<varname>apoint</varname> geometry exists as a node an error is thrown."
 msgstr ""
+"Déplace un nœud isolé dans une topologie d'un point à un autre. Si la "
+"nouvelle géométrie <varname>apoint</varname> existe en tant que noeud, une "
+"erreur est générée."
 
 #. Tag: para
 #: extras_topology.xml:1893
@@ -2826,6 +3212,12 @@ msgid ""
 "the new location is in a different face (since 3.2.0) then an exception is "
 "thrown."
 msgstr ""
+"Si l'un des arguments est nul, si le <varname>apoint</varname> n'est pas un "
+"point, si le noeud existant n'est pas isolé (c'est un point de départ ou "
+"d'arrivée d'une arête existante), si l'emplacement du nouveau noeud coupe "
+"une arête existante (même aux points d'arrivée) ou si le nouvel emplacement "
+"se trouve dans une face différente (depuis la version 3.2.0), une exception "
+"est levée."
 
 #. Tag: para
 #: extras_topology.xml:1899
@@ -2834,18 +3226,22 @@ msgid ""
 "If the spatial reference system (srid) of the point geometry is not the same "
 "as the topology an exception is thrown."
 msgstr ""
+"Si le système de référence spatiale (srid) de la géométrie du point n'est "
+"pas le même que la topologie, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1904
 #, no-c-format
 msgid "Enhanced: 3.2.0 ensures the nod cannot be moved in a different face"
 msgstr ""
+"Amélioration : la version 3.2.0 garantit que le nœud ne peut pas être "
+"déplacé vers une autre face"
 
 #. Tag: para
 #: extras_topology.xml:1907
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.2"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.2"
 
 #. Tag: programlisting
 #: extras_topology.xml:1913
@@ -2879,6 +3275,10 @@ msgid ""
 "original edge and replacing it with two new edges. Returns the id of the new "
 "node created that joins the new edges."
 msgstr ""
+"Fractionne une arête en créant un nouveau nœud le long d'une arête "
+"existante, en supprimant l'arête d'origine et en la remplaçant par deux "
+"nouvelles arêtes. Renvoie l'identifiant du nouveau nœud créé qui relie les "
+"nouvelles arêtes."
 
 #. Tag: funcprototype
 #: extras_topology.xml:1931
@@ -2904,6 +3304,12 @@ msgid ""
 "new node created that joins the new edges. Updates all existing joined edges "
 "and relationships accordingly."
 msgstr ""
+"Divise une arête avec l'identifiant <varname>anedge</varname> en créant un "
+"nouveau noeud avec l'emplacement du point <varname>apoint</varname> le long "
+"de l'arête actuelle, en supprimant l'arête d'origine et en la remplaçant par"
+" deux nouvelles arêtes. Renvoie l'identifiant du nouveau nœud créé qui relie"
+" les nouvelles arêtes. Met à jour toutes les arêtes jointes existantes et "
+"les relations en conséquence."
 
 #. Tag: para
 #: extras_topology.xml:1951
@@ -2915,12 +3321,17 @@ msgid ""
 "correspond to an existing edge or the point is not within the edge then an "
 "exception is thrown."
 msgstr ""
+"Si le système de référence spatiale (srid) de la géométrie du point n'est "
+"pas le même que la topologie, si le <varname>apoint</varname> n'est pas une "
+"géométrie de point, si le point est nul, si le point existe déjà en tant que"
+" nœud, si l'arête ne correspond pas à une arête existante ou si le point "
+"n'est pas à l'intérieur de l'arête, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:1956
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.8"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.8"
 
 #. Tag: programlisting
 #: extras_topology.xml:1962
@@ -2955,6 +3366,9 @@ msgid ""
 "the node is not isolated (is start or end of an edge), then an exception is "
 "thrown.</refpurpose>"
 msgstr ""
+"<refpurpose>Supprime un noeud isolé et renvoie la description de l'action. "
+"Si le noeud n'est pas isolé (début ou fin d'une arête), une exception est "
+"levée.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:1986
@@ -2976,6 +3390,9 @@ msgid ""
 "node is not isolated (is start or end of an edge), then an exception is "
 "thrown.</para>"
 msgstr ""
+"<para>Supprime un noeud isolé et renvoie la description de l'action. Si le "
+"nœud n'est pas isolé (est le début ou la fin d'une arête), une exception est"
+" levée.</para>"
 
 #. Tag: para
 #: extras_topology.xml:2002 extras_topology.xml:2043
@@ -2983,6 +3400,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X+1.3.3"
 msgstr ""
+"&sqlmm_compliant; SQL-MM: Topo-Geo et Topo-Net 3: Routine Details: X+1.3.3"
 
 #. Tag: programlisting
 #: extras_topology.xml:2008 extras_topology.xml:2049
@@ -3008,6 +3426,8 @@ msgid ""
 "<refpurpose>Removes an isolated edge and returns description of action. If "
 "the edge is not isolated, then an exception is thrown.</refpurpose>"
 msgstr ""
+"<refpurpose>Supprime une arête isolée et renvoie la description de l'action."
+" Si l'arête n'est pas isolée, une exception est levée.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:2027
@@ -3017,6 +3437,9 @@ msgid ""
 "<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
 "<paramdef><type>integer </type> <parameter>anedge</parameter></paramdef>"
 msgstr ""
+"<funcdef>text <function>ST_RemoveIsoEdge</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>integer </type> <parameter>anedge</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2038
@@ -3025,12 +3448,14 @@ msgid ""
 "<para>Removes an isolated edge and returns description of action. If the "
 "edge is not isolated, then an exception is thrown.</para>"
 msgstr ""
+"<para>Supprime une arête isolée et renvoie la description de l'action. Si "
+"l'arête n'est pas isolée, une exception est levée.</para>"
 
 #. Tag: title
 #: extras_topology.xml:2062
 #, no-c-format
 msgid "Topology Accessors"
-msgstr ""
+msgstr "Accès à la topologie"
 
 #. Tag: refname
 #: extras_topology.xml:2065
@@ -3042,7 +3467,7 @@ msgstr ""
 #: extras_topology.xml:2067
 #, no-c-format
 msgid "Finds the edge-id of an edge that intersects a given point."
-msgstr ""
+msgstr "Trouve l'identifiant d'une arête qui coupe un point donné."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2072
@@ -3053,12 +3478,16 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>GetEdgeByPoint</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2085
 #, no-c-format
 msgid "Retrieves the id of an edge that intersects a Point."
-msgstr ""
+msgstr "Récupère l'identifiant d'une arête qui coupe un point."
 
 #. Tag: para
 #: extras_topology.xml:2086
@@ -3067,6 +3496,8 @@ msgid ""
 "The function returns an integer (id-edge) given a topology, a POINT and a "
 "tolerance. If tolerance = 0 then the point has to intersect the edge."
 msgstr ""
+"La fonction renvoie un entier (id-edge) à partir d'une topologie, d'un POINT"
+" et d'une tolérance. Si la tolérance = 0, le point doit couper l'arête."
 
 #. Tag: para
 #: extras_topology.xml:2087
@@ -3074,6 +3505,7 @@ msgstr ""
 msgid ""
 "If <varname>apoint</varname> doesn't intersect an edge, returns 0 (zero)."
 msgstr ""
+"Si <varname>apoint</varname> n'intersecte pas une arête, renvoie 0 (zéro)."
 
 #. Tag: para
 #: extras_topology.xml:2088
@@ -3082,6 +3514,8 @@ msgid ""
 "If use tolerance > 0 and there is more than one edge near the point then an "
 "exception is thrown."
 msgstr ""
+"Si la tolérance d'utilisation > 0 et qu'il y a plus d'une arête près du "
+"point, une exception est levée."
 
 #. Tag: para
 #: extras_topology.xml:2092 extras_topology.xml:2235
@@ -3089,19 +3523,23 @@ msgstr ""
 msgid ""
 "If tolerance = 0, the function uses ST_Intersects otherwise uses ST_DWithin."
 msgstr ""
+"Si la tolérance = 0, la fonction utilise ST_Intersects, sinon elle utilise "
+"ST_DWithin."
 
 #. Tag: para
 #: extras_topology.xml:2094 extras_topology.xml:2237 extras_topology.xml:2724
 #: extras_topology.xml:2842
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Effectué par le module GEOS."
 
 #. Tag: para
 #: extras_topology.xml:2101 extras_topology.xml:2244
 #, no-c-format
 msgid "These examples use edges we created in <xref linkend=\"AddEdge\"/>"
 msgstr ""
+"Ces exemples utilisent les arêtes que nous avons créées dans <xref "
+"linkend=\"AddEdge\"/>"
 
 #. Tag: programlisting
 #: extras_topology.xml:2102
@@ -3131,7 +3569,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"GetNodeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"GetNodeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2120
@@ -3143,7 +3581,7 @@ msgstr ""
 #: extras_topology.xml:2121
 #, no-c-format
 msgid "Finds face intersecting a given point."
-msgstr ""
+msgstr "Recherche la face intersectant un point donné."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2125
@@ -3154,12 +3592,17 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>GetFaceByPoint</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2136
 #, no-c-format
 msgid "Finds a face referenced by a Point, with given tolerance."
 msgstr ""
+"Recherche une face référencée par un point, avec une tolérance donnée."
 
 #. Tag: para
 #: extras_topology.xml:2140
@@ -3168,6 +3611,8 @@ msgid ""
 "The function will effectively look for a face intersecting a circle having "
 "the point as center and the tolerance as radius."
 msgstr ""
+"La fonction recherchera effectivement une face coupant un cercle dont le "
+"point est le centre et la tolérance le rayon."
 
 #. Tag: para
 #: extras_topology.xml:2145
@@ -3176,6 +3621,8 @@ msgid ""
 "If no face intersects the given query location, 0 is returned (universal "
 "face)."
 msgstr ""
+"Si aucune face n'intersecte l'emplacement de la requête, la valeur 0 est "
+"renvoyée (face universelle)."
 
 #. Tag: para
 #: extras_topology.xml:2149
@@ -3183,6 +3630,8 @@ msgstr ""
 msgid ""
 "If more than one face intersect the query location an exception is thrown."
 msgstr ""
+"Si plus d'une face croise l'emplacement de la requête, une exception est "
+"levée."
 
 #. Tag: para
 #: extras_topology.xml:2154
@@ -3191,6 +3640,8 @@ msgid ""
 "Enhanced: 3.2.0 more efficient implementation and clearer contract, stops "
 "working with invalid topologies."
 msgstr ""
+"Amélioration : 3.2.0 mise en œuvre plus efficace et contrat plus clair, "
+"arrêt du fonctionnement avec des topologies non valides."
 
 #. Tag: programlisting
 #: extras_topology.xml:2158
@@ -3223,6 +3674,8 @@ msgid ""
 ", <xref linkend=\"AddFace\"/>, <xref linkend=\"GetNodeByPoint\"/>, <xref "
 "linkend=\"GetEdgeByPoint\"/>"
 msgstr ""
+", <xref linkend=\"AddFace\"/>, <xref linkend=\"GetNodeByPoint\"/>, <xref "
+"linkend=\"GetEdgeByPoint\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2176
@@ -3234,7 +3687,7 @@ msgstr ""
 #: extras_topology.xml:2177
 #, no-c-format
 msgid "Finds the face containing a point."
-msgstr ""
+msgstr "Recherche la face contenant un point."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2181
@@ -3244,18 +3697,21 @@ msgid ""
 "<paramdef><type>text </type> <parameter>atopology</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>GetFaceContainingPoint</function></funcdef> "
+"<paramdef><type>text </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2191
 #, no-c-format
 msgid "Returns the id of the face containing a point."
-msgstr ""
+msgstr "Renvoie l'identifiant de la face contenant un point."
 
 #. Tag: para
 #: extras_topology.xml:2192
 #, no-c-format
 msgid "An exception is thrown if the point falls on a face boundary."
-msgstr ""
+msgstr "Une exception est levée si le point tombe sur la limite d'une face."
 
 #. Tag: para
 #: extras_topology.xml:2195
@@ -3264,6 +3720,8 @@ msgid ""
 "The function relies on a valid topology, using edge linking and face "
 "labeling."
 msgstr ""
+"La fonction repose sur une topologie valide, utilisant la liaison des arêtes"
+" et l'étiquetage des faces."
 
 #. Tag: refname
 #: extras_topology.xml:2210
@@ -3275,7 +3733,7 @@ msgstr ""
 #: extras_topology.xml:2212
 #, no-c-format
 msgid "Finds the node-id of a node at a point location."
-msgstr ""
+msgstr "Recherche l'identifiant d'un nœud à un point donné."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2217
@@ -3286,12 +3744,16 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>GetNodeByPoint</function></funcdef> "
+"<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>tol1</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2230
 #, no-c-format
 msgid "Retrieves the id of a node at a point location."
-msgstr ""
+msgstr "Récupère l'identifiant d'un nœud à un point donné."
 
 #. Tag: para
 #: extras_topology.xml:2231
@@ -3301,6 +3763,9 @@ msgid ""
 "tolerance. If tolerance = 0 means exact intersection, otherwise retrieves "
 "the node from an interval."
 msgstr ""
+"La fonction renvoie un entier (id-node) à partir d'une topologie, d'un POINT"
+" et d'une tolérance. Si tolérance = 0, il s'agit d'une intersection exacte, "
+"sinon le nœud est extrait d'un intervalle."
 
 #. Tag: para
 #: extras_topology.xml:2232
@@ -3308,6 +3773,7 @@ msgstr ""
 msgid ""
 "If <varname>apoint</varname> doesn't intersect a node, returns 0 (zero)."
 msgstr ""
+"Si <varname>apoint</varname> n'intersecte pas un noeud, renvoie 0 (zéro)."
 
 #. Tag: para
 #: extras_topology.xml:2233
@@ -3316,6 +3782,8 @@ msgid ""
 "If use tolerance > 0 and there is more than one node near the point then an "
 "exception is thrown."
 msgstr ""
+"Si la tolérance d'utilisation > 0 et qu'il y a plus d'un nœud près du point,"
+" une exception est levée."
 
 #. Tag: programlisting
 #: extras_topology.xml:2245
@@ -3344,7 +3812,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"GetEdgeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"GetEdgeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2263
@@ -3359,6 +3827,8 @@ msgid ""
 "<refpurpose>Returns the id of a topology in the topology.topology table "
 "given the name of the topology.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne l'identifiant d'une topologie dans la table "
+"topology.topology étant donné le nom de la topologie.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:2270 extras_topology.xml:2312
@@ -3377,6 +3847,8 @@ msgid ""
 "<para>Returns the id of a topology in the topology.topology table given the "
 "name of the topology.</para>"
 msgstr ""
+"<para>Retourne l'identifiant d'une topologie dans la table topology.topology"
+" en fonction du nom de la topologie.</para>"
 
 #. Tag: programlisting
 #: extras_topology.xml:2288
@@ -3395,6 +3867,8 @@ msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
 "<xref linkend=\"GetTopologySRID\"/>"
 msgstr ""
+", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
+"<xref linkend=\"GetTopologySRID\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2305
@@ -3409,6 +3883,8 @@ msgid ""
 "Returns the SRID of a topology in the topology.topology table given the name "
 "of the topology."
 msgstr ""
+"Renvoie le SRID d'une topologie dans la table topology.topology en fonction "
+"du nom de la topologie."
 
 #. Tag: para
 #: extras_topology.xml:2322
@@ -3417,6 +3893,8 @@ msgid ""
 "Returns the spatial reference id of a topology in the topology.topology "
 "table given the name of the topology."
 msgstr ""
+"Renvoie l'identifiant de référence spatiale d'une topologie dans la table "
+"topology.topology en fonction du nom de la topologie."
 
 #. Tag: programlisting
 #: extras_topology.xml:2330
@@ -3435,6 +3913,8 @@ msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
 "<xref linkend=\"GetTopologyID\"/>"
 msgstr ""
+", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
+"<xref linkend=\"GetTopologyID\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2347
@@ -3447,6 +3927,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns the name of a topology (schema) given the id of the topology."
 msgstr ""
+"Renvoie le nom d'une topologie (schéma) en fonction de l'identifiant de la "
+"topologie."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2354
@@ -3465,6 +3947,8 @@ msgid ""
 "Returns the topology name (schema) of a topology from the topology.topology "
 "table given the topology id of the topology."
 msgstr ""
+"Renvoie le nom de la topologie (schéma) d'une topologie de la table "
+"topology.topology en fonction de l'identifiant de la topologie."
 
 #. Tag: programlisting
 #: extras_topology.xml:2372
@@ -3483,6 +3967,8 @@ msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyID\"/>, <xref "
 "linkend=\"GetTopologySRID\"/>"
 msgstr ""
+", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyID\"/>, <xref"
+" linkend=\"GetTopologySRID\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2389
@@ -3495,6 +3981,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns a set of ordered edges that bound <varname>aface</varname>."
 msgstr ""
+"Renvoie un ensemble d'arêtes ordonnées qui délimitent "
+"<varname>aface</varname>."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2396
@@ -3518,6 +4006,9 @@ msgid ""
 "output consists of a sequence and edgeid. Sequence numbers start with value "
 "1."
 msgstr ""
+"Renvoie un ensemble d'arêtes ordonnées qui délimitent "
+"<varname>aface</varname>. Chaque sortie se compose d'une séquence et d'un "
+"numéro d'arête. Les numéros de séquence commencent par la valeur 1."
 
 #. Tag: para
 #: extras_topology.xml:2409
@@ -3527,6 +4018,9 @@ msgid ""
 "Order of edges follows a left-hand-rule (bound face is on the left of each "
 "directed edge)."
 msgstr ""
+"L'énumération des arêtes de chaque anneau commence par l'arête dont "
+"l'identifiant est le plus petit. L'ordre des arêtes suit la règle de la main"
+" gauche (la face liée se trouve à gauche de chaque arête dirigée)."
 
 #. Tag: para
 #: extras_topology.xml:2416
@@ -3534,6 +4028,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.5"
 msgstr ""
+"&sqlmm_compliant; SQL-MM 3 Topo-Geo et Topo-Net 3: Routine Details: X.3.5"
 
 #. Tag: programlisting
 #: extras_topology.xml:2422
@@ -3570,7 +4065,7 @@ msgstr ""
 #: extras_topology.xml:2429
 #, no-c-format
 msgid ", <xref linkend=\"AddFace\"/>, <xref linkend=\"ST_GetFaceGeometry\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"AddFace\"/>, <xref linkend=\"ST_GetFaceGeometry\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2439
@@ -3583,6 +4078,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns the polygon in the given topology with the specified face id."
 msgstr ""
+"Renvoie le polygone dans la topologie donnée avec l'identifiant de face "
+"spécifié."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2446
@@ -3603,6 +4100,8 @@ msgid ""
 "Returns the polygon in the given topology with the specified face id. Builds "
 "the polygon from the edges making up the face."
 msgstr ""
+"Renvoie le polygone dans la topologie donnée avec l'identifiant de face "
+"spécifié. Construit le polygone à partir des arêtes composant la face."
 
 #. Tag: para
 #: extras_topology.xml:2462
@@ -3610,6 +4109,7 @@ msgstr ""
 msgid ""
 "&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.16"
 msgstr ""
+"&sqlmm_compliant; SQL-MM 3 Topo-Geo et Topo-Net 3: Routine Details: X.3.16"
 
 #. Tag: programlisting
 #: extras_topology.xml:2468
@@ -3640,6 +4140,8 @@ msgid ""
 "Returns the ordered set of signed edge identifiers met by walking on an a "
 "given edge side."
 msgstr ""
+"Renvoie l'ensemble ordonné des identifiants d'arêtes signés rencontrés en "
+"évoluant sur un côté d'arête donné."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2490
@@ -3665,6 +4167,10 @@ msgid ""
 "given edge side. Each output consists of a sequence and a signed edge id. "
 "Sequence numbers start with value 1."
 msgstr ""
+"Renvoie l'ensemble ordonné des identifiants d'arêtes signés rencontrés en "
+"évoluant sur un côté d'arête donné. Chaque sortie se compose d'une séquence "
+"et d'un identifiant d'arête signé. Les numéros de séquence commencent par la"
+" valeur 1."
 
 #. Tag: para
 #: extras_topology.xml:2509
@@ -3674,6 +4180,10 @@ msgid ""
 "corresponding edge and follows the edge direction. If you pass a negative "
 "edge id, the walk starts on the right side of it and goes backward."
 msgstr ""
+"Si vous passez un identifiant d'arête positif, la marche commence du côté "
+"gauche de l'arête correspondante et suit la direction de l'arête. Si vous "
+"passez un identifiant d'arête négatif, la marche commence du côté droit de "
+"l'arête correspondante et va vers l'arrière."
 
 #. Tag: para
 #: extras_topology.xml:2516
@@ -3683,12 +4193,16 @@ msgid ""
 "returned by that function. This is meant to be a safety parameter when "
 "dealing with possibly invalid topologies."
 msgstr ""
+"Si <varname>max_edges</varname> n'est pas nul, cette fonction ne renvoie pas"
+" plus que ces enregistrements. Il s'agit d'un paramètre de sécurité dans le "
+"cas de topologies éventuellement non valides."
 
 #. Tag: para
 #: extras_topology.xml:2522
 #, no-c-format
 msgid "This function uses edge ring linking metadata."
 msgstr ""
+"Cette fonction utilise les métadonnées de liaison des anneaux des arêtes."
 
 #. Tag: para
 #: extras_topology.xml:2534
@@ -3706,7 +4220,7 @@ msgstr ""
 #: extras_topology.xml:2545
 #, no-c-format
 msgid "Returns an ordered set of edges incident to the given node."
-msgstr ""
+msgstr "Renvoie un ensemble ordonné d'arêtes incidentes au nœud donné."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2552
@@ -3730,6 +4244,12 @@ msgid ""
 "the given node. Closed edges will appear twice (with both signs). Order is "
 "clockwise starting from northbound."
 msgstr ""
+"Renvoie un ensemble ordonné d'arêtes incidentes au nœud donné. Chaque sortie"
+" se compose d'une séquence et d'un numéro d'arête signé. Les numéros de "
+"séquence commencent par la valeur 1. Une arête positive commence au nœud "
+"donné. Une arête négative se termine au nœud donné. Les arêtes fermées "
+"apparaissent deux fois (avec les deux signes). L'ordre est celui des "
+"aiguilles d'une montre en partant du nord."
 
 #. Tag: para
 #: extras_topology.xml:2574
@@ -3738,12 +4258,14 @@ msgid ""
 "This function computes ordering rather than deriving from metadata and is "
 "thus usable to build edge ring linking."
 msgstr ""
+"Cette fonction calcule l'ordre plutôt que de dériver des métadonnées et peut"
+" donc être utilisée pour établir des liens entre les anneaux des arêtes."
 
 #. Tag: para
 #: extras_topology.xml:2587
 #, no-c-format
 msgid ", <xref linkend=\"GetRingEdges\"/>, <xref linkend=\"ST_Azimuth\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"GetRingEdges\"/>, <xref linkend=\"ST_Azimuth\"/>"
 
 #. Tag: para
 #: extras_topology.xml:2601
@@ -3752,12 +4274,14 @@ msgid ""
 "This section covers the functions for processing topologies in non-standard "
 "ways."
 msgstr ""
+"Cette section couvre les fonctions permettant de traiter les topologies de "
+"manière non standard."
 
 #. Tag: title
 #: extras_topology.xml:2604
 #, no-c-format
 msgid "Topology Processing"
-msgstr ""
+msgstr "Traitement de la topologie"
 
 #. Tag: refname
 #: extras_topology.xml:2607
@@ -3770,6 +4294,8 @@ msgstr ""
 #, no-c-format
 msgid "Finds and registers all faces defined by topology edges."
 msgstr ""
+"Recherche et enregistre toutes les faces définies par les arêtes de la "
+"topologie."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2612
@@ -3786,12 +4312,16 @@ msgstr ""
 #, no-c-format
 msgid "Registers all faces that can be built out a topology edge primitives."
 msgstr ""
+"Enregistre toutes les faces qui peuvent être construites à partir d'une "
+"primitive d'arête topologique."
 
 #. Tag: para
 #: extras_topology.xml:2623
 #, no-c-format
 msgid "The target topology is assumed to contain no self-intersecting edges."
 msgstr ""
+"La topologie cible est supposée ne pas contenir d'arêtes s'auto-"
+"intersectant."
 
 #. Tag: para
 #: extras_topology.xml:2624
@@ -3800,6 +4330,8 @@ msgid ""
 "Already known faces are recognized, so it is safe to call Polygonize "
 "multiple times on the same topology."
 msgstr ""
+"Les faces déjà connues sont reconnues, de sorte qu'il est possible d'appeler"
+" Polygonize plusieurs fois sur la même topologie."
 
 #. Tag: para
 #: extras_topology.xml:2625 extras_topology.xml:2777
@@ -3808,12 +4340,14 @@ msgid ""
 "This function does not use nor set the next_left_edge and next_right_edge "
 "fields of the edge table."
 msgstr ""
+"Cette fonction n'utilise ni ne définit les champs next_left_edge et "
+"next_right_edge de la table des arêtes."
 
 #. Tag: para
 #: extras_topology.xml:2637
 #, no-c-format
 msgid ", <xref linkend=\"ST_Polygonize\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Polygonize\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2643
@@ -3829,6 +4363,9 @@ msgid ""
 "returns the nodeid of new node. If point already exists as node, the "
 "existing nodeid is returned."
 msgstr ""
+"Ajoute un nœud ponctuel à la table des nœuds dans le schéma topologique "
+"spécifié et renvoie le nodeid du nouveau nœud. Si le point existe déjà en "
+"tant que nœud, l'identifiant du nœud existant est renvoyé."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2650
@@ -3858,6 +4395,10 @@ msgid ""
 "<xref linkend=\"AddEdge\"/> function automatically adds start and end points "
 "of an edge when called so not necessary to explicitly add nodes of an edge."
 msgstr ""
+"Ajoute un nœud ponctuel à la table des nœuds dans le schéma topologique "
+"spécifié. La fonction <xref linkend=\"AddEdge\"/> ajoute automatiquement les"
+" points de départ et d'arrivée d'une arête lorsqu'elle est appelée, de sorte"
+" qu'il n'est pas nécessaire d'ajouter explicitement les nœuds d'une arête."
 
 #. Tag: para
 #: extras_topology.xml:2670
@@ -3867,6 +4408,9 @@ msgid ""
 "edge is split, depending on the <varname>allowEdgeSplitting</varname> "
 "parameter value."
 msgstr ""
+"Si une arête traversant le nœud est trouvée, une exception est levée ou "
+"l'arête est scindée, en fonction de la valeur du paramètre "
+"<varname>allowEdgeSplitting</varname>."
 
 #. Tag: para
 #: extras_topology.xml:2676
@@ -3875,6 +4419,8 @@ msgid ""
 "If <varname>computeContainingFace</varname> is true a newly added node would "
 "get the correct containing face computed."
 msgstr ""
+"Si <varname>computeContainingFace</varname> est true, un nœud nouvellement "
+"ajouté verra sa face contenante calculée correctement."
 
 #. Tag: para
 #: extras_topology.xml:2681
@@ -3883,6 +4429,8 @@ msgid ""
 "If the <varname>apoint</varname> geometry already exists as a node, the node "
 "is not added but the existing nodeid is returned."
 msgstr ""
+"Si la géométrie <varname>apoint</varname> existe déjà en tant que noeud, le "
+"noeud n'est pas ajouté mais le nodeid existant est renvoyé."
 
 #. Tag: programlisting
 #: extras_topology.xml:2690
@@ -3911,6 +4459,10 @@ msgid ""
 "specified linestring geometry and returns the edgeid of the new (or "
 "existing) edge."
 msgstr ""
+"Ajoute une arête linéaire à la table des arêtes et les points de départ et "
+"d'arrivée associés à la table des nœuds de points du schéma topologique "
+"spécifié en utilisant la géométrie linéaire spécifiée et renvoie "
+"l'identifiant de l'arête nouvelle (ou existante)."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2709
@@ -3933,6 +4485,11 @@ msgid ""
 "linestring geometry and returns the edgeid of the new or existing record. "
 "The newly added edge has \"universe\" face on both sides and links to itself."
 msgstr ""
+"Ajoute une arête à la table des arêtes et les nœuds associés à la table des "
+"nœuds du schéma <varname>toponame</varname> spécifié en utilisant la "
+"géométrie de ligne spécifiée et renvoie l'identifiant de l'arête du nouvel "
+"enregistrement ou de l'enregistrement existant. L'arête nouvellement ajoutée"
+" a une face \"univers\" des deux côtés et est liée à elle-même."
 
 #. Tag: para
 #: extras_topology.xml:2722
@@ -3942,6 +4499,9 @@ msgid ""
 "contained by an existing linestring edge, then an error is thrown and the "
 "edge is not added."
 msgstr ""
+"Si la géométrie <varname>aline</varname> croise, chevauche, contient ou est "
+"contenue par un bord de ligne existant, une erreur est générée et l'arête "
+"n'est pas ajoutée."
 
 #. Tag: para
 #: extras_topology.xml:2723
@@ -3951,6 +4511,9 @@ msgid ""
 "varname> as defined for the topology otherwise an invalid spatial reference "
 "sys error will be thrown."
 msgstr ""
+"La géométrie de <varname>aline</varname> doit avoir la même "
+"<varname>srid</varname> que celle définie pour la topologie, sinon une "
+"erreur sys de référence spatiale non valide sera levée."
 
 #. Tag: programlisting
 #: extras_topology.xml:2730
@@ -3983,7 +4546,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"spatial_ref_sys\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"spatial_ref_sys\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2746
@@ -3998,6 +4561,8 @@ msgid ""
 "<refpurpose>Registers a face primitive to a topology and gets its identifier."
 "</refpurpose>"
 msgstr ""
+"<refpurpose>Enregistre une primitive de face dans une topologie et obtient "
+"son identifiant.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:2753
@@ -4022,6 +4587,8 @@ msgid ""
 "<para>Registers a face primitive to a topology and gets its identifier.</"
 "para>"
 msgstr ""
+"<para>Enregistre une primitive de face dans une topologie et obtient son "
+"identifiant.</para>"
 
 #. Tag: para
 #: extras_topology.xml:2769
@@ -4032,6 +4599,11 @@ msgid ""
 "left_face and right_face fields. Isolated nodes contained in the face will "
 "also be updated to have a correct containing_face field value."
 msgstr ""
+"Pour une face nouvellement ajoutée, les arêtes formant ses limites et celles"
+" contenues dans la face seront mises à jour pour que les valeurs des champs "
+"left_face et right_face soient correctes. Les nœuds isolés contenus dans la "
+"face seront également mis à jour pour que la valeur du champ containing_face"
+" soit correcte."
 
 #. Tag: para
 #: extras_topology.xml:2781
@@ -4041,6 +4613,10 @@ msgid ""
 "edges). An exception is raised if: The polygon boundary is not fully defined "
 "by existing edges or the polygon overlaps an existing face."
 msgstr ""
+"La topologie cible est supposée valide (ne contenant pas d'arêtes se "
+"recoupant). Une exception est levée si : La limite du polygone n'est pas "
+"entièrement définie par les arêtes existantes ou le polygone chevauche une "
+"face existante."
 
 #. Tag: para
 #: extras_topology.xml:2783
@@ -4051,6 +4627,11 @@ msgid ""
 "existing face is returned; if <varname>force_new</varname> is true a new id "
 "will be assigned to the newly registered face."
 msgstr ""
+"Si la géométrie <varname>apolygon</varname> existe déjà en tant que face, "
+"alors : si <varname>force_new</varname> est false (par défaut), "
+"l'identifiant de la face existante est renvoyé ; si "
+"<varname>force_new</varname> est true, un nouvel identifiant sera attribué à"
+" la face nouvellement enregistrée."
 
 #. Tag: para
 #: extras_topology.xml:2791
@@ -4061,6 +4642,12 @@ msgid ""
 "in the edge, node an relation tables, nor will the MBR field of the existing "
 "face record be updated. It is up to the caller to deal with that."
 msgstr ""
+"Lorsqu'un nouvel enregistrement d'une face existante est effectué "
+"(force_new=true), aucune action ne sera entreprise pour résoudre les "
+"références pendantes à la face existante dans les tables d'arêtes, de nœuds "
+"et de relations, et le champ MBR (Minimum Bounding Rectangle) de "
+"l'enregistrement de la face existante ne sera pas mis à jour. C'est à "
+"l'appelant de s'en occuper."
 
 #. Tag: para
 #: extras_topology.xml:2798
@@ -4070,6 +4657,9 @@ msgid ""
 "varname> as defined for the topology otherwise an invalid spatial reference "
 "sys error will be thrown."
 msgstr ""
+"La géométrie <varname>apolygon</varname> doit avoir la même "
+"<varname>srid</varname> que celle définie pour la topologie, sinon une "
+"erreur sys de référence spatiale non valide sera déclenchée."
 
 #. Tag: programlisting
 #: extras_topology.xml:2807
@@ -4131,6 +4721,8 @@ msgid ""
 "Returns a \"simplified\" geometry version of the given TopoGeometry using "
 "the Douglas-Peucker algorithm."
 msgstr ""
+"Renvoie une version géométrique \"simplifiée\" de la TopoGeometry donnée en "
+"utilisant l'algorithme de Douglas-Peucker."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2826
@@ -4140,6 +4732,9 @@ msgid ""
 "<paramdef><type>TopoGeometry</type> <parameter>tg</parameter></paramdef> "
 "<paramdef><type>float8</type> <parameter>tolerance</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Simplify</function></funcdef> "
+"<paramdef><type>TopoGeometry</type> <parameter>tg</parameter></paramdef> "
+"<paramdef><type>float8</type> <parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2836
@@ -4148,18 +4743,22 @@ msgid ""
 "Returns a \"simplified\" geometry version of the given TopoGeometry using "
 "the Douglas-Peucker algorithm on each component edge."
 msgstr ""
+"Renvoie une version géométrique \"simplifiée\" de la TopoGeometry donnée en "
+"utilisant l'algorithme de Douglas-Peucker sur chaque arête de la composante."
 
 #. Tag: para
 #: extras_topology.xml:2839
 #, no-c-format
 msgid "The returned geometry may be non-simple or non-valid."
-msgstr ""
+msgstr "La géométrie renvoyée peut être non simple ou non valide."
 
 #. Tag: para
 #: extras_topology.xml:2840
 #, no-c-format
 msgid "Splitting component edges may help retaining simplicity/validity."
 msgstr ""
+"La séparation des arêtes des composants peut contribuer à préserver la "
+"simplicité et la validité."
 
 #. Tag: para
 #: extras_topology.xml:2843 extras_topology.xml:3591
@@ -4174,6 +4773,8 @@ msgid ""
 "Geometry <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_IsSimple\"/>, "
 "<xref linkend=\"ST_IsValid\"/>, <xref linkend=\"ST_ModEdgeSplit\"/>"
 msgstr ""
+"Geometry <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_IsSimple\"/>, "
+"<xref linkend=\"ST_IsValid\"/>, <xref linkend=\"ST_ModEdgeSplit\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2854
@@ -4188,6 +4789,8 @@ msgid ""
 "Removes topology primitives which not needed to define existing TopoGeometry "
 "objects."
 msgstr ""
+"Supprime les primitives topologiques qui ne sont pas nécessaires pour "
+"définir les objets TopoGeometry existants."
 
 #. Tag: funcprototype
 #: extras_topology.xml:2860
@@ -4197,6 +4800,9 @@ msgid ""
 "<paramdef><type>text</type> <parameter>topology_name</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>bbox</parameter></paramdef>"
 msgstr ""
+"<funcdef>int <function>RemoveUnusedPrimitives</function></funcdef> "
+"<paramdef><type>text</type> <parameter>topology_name</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>bbox</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:2870
@@ -4207,6 +4813,10 @@ msgid ""
 "topology validity (edge linking, face labeling) and TopoGeometry space "
 "occupation."
 msgstr ""
+"Recherche toutes les primitives (nœuds, arêtes, faces) qui ne sont pas "
+"strictement nécessaires pour représenter les objets TopoGeometry existants "
+"et les supprime, en maintenant la validité de la topologie (liaison des "
+"arêtes, étiquetage des faces) et l'occupation de l'espace TopoGeometry."
 
 #. Tag: para
 #: extras_topology.xml:2877
@@ -4216,18 +4826,21 @@ msgid ""
 "expanded to include merged faces (upon removing edges) or healed edges (upon "
 "removing nodes)."
 msgstr ""
+"Aucun nouvel identifiant de primitive n'est créé, mais les primitives "
+"existantes sont étendues pour inclure les faces fusionnées (en supprimant "
+"les arêtes) ou les arêtes réparées (en supprimant les nœuds)."
 
 #. Tag: para
 #: extras_topology.xml:2883
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "Disponibilité : 3.3.0"
 
 #. Tag: para
 #: extras_topology.xml:2888
 #, no-c-format
 msgid ", <xref linkend=\"ST_RemEdgeModFace\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_RemEdgeModFace\"/>"
 
 #. Tag: para
 #: extras_topology.xml:2901
@@ -4235,12 +4848,14 @@ msgstr ""
 msgid ""
 "This section covers the topology functions for creating new topogeometries."
 msgstr ""
+"Cette section couvre les fonctions de topologie permettant de créer de "
+"nouvelles topogéométries."
 
 #. Tag: title
 #: extras_topology.xml:2904
 #, no-c-format
 msgid "TopoGeometry Constructors"
-msgstr ""
+msgstr "Constructeurs de TopoGeometry"
 
 #. Tag: refname
 #: extras_topology.xml:2907
@@ -4255,6 +4870,8 @@ msgid ""
 "Creates a new topo geometry object from topo element array - tg_type: 1:"
 "[multi]point, 2:[multi]line, 3:[multi]poly, 4:collection"
 msgstr ""
+"Crée un nouvel objet géométrique topo à partir d'un tableau d'éléments topo "
+"- tg_type : 1 :[multi]point, 2 :[multi]ligne, 3 :[multi]poly, 4:collection"
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:2913
@@ -4290,6 +4907,9 @@ msgid ""
 "varname> and registers it in the relations table in the <varname>toponame</"
 "varname> schema."
 msgstr ""
+"Crée un objet topogéométrique pour la couche désignée par "
+"<varname>layer_id</varname> et l'enregistre dans la table des relations du "
+"schéma <varname>toponame</varname>."
 
 #. Tag: para
 #: extras_topology.xml:2935
@@ -4299,6 +4919,10 @@ msgid ""
 "[multi]line (lineal), 3:[multi]poly (areal), 4:collection. "
 "<varname>layer_id</varname> is the layer id in the topology.layer table."
 msgstr ""
+"<varname>tg_type</varname> est un nombre entier : 1 : [multi]point "
+"(ponctuel), 2 : [multi]ligne (linéaire), 3 : [multi]poly (aréolaire), "
+"4:collection. <varname>layer_id</varname> est l'identifiant de la couche "
+"dans la table topology.layer."
 
 #. Tag: para
 #: extras_topology.xml:2936
@@ -4308,6 +4932,10 @@ msgid ""
 "set of edges, areal layers are formed from a set of faces, and collections "
 "can be formed from a mixture of nodes, edges, and faces."
 msgstr ""
+"Les couches ponctuelles sont formées à partir d'un ensemble de nœuds, les "
+"couches linéaires sont formées à partir d'un ensemble d'arêtes, les couches "
+"aréales sont formées à partir d'un ensemble de faces, et les collections "
+"peuvent être formées à partir d'un mélange de nœuds, d'arêtes et de faces."
 
 #. Tag: para
 #: extras_topology.xml:2938
@@ -4315,6 +4943,7 @@ msgstr ""
 msgid ""
 "Omitting the array of components generates an empty TopoGeometry object."
 msgstr ""
+"L'omission du tableau de composants génère un objet TopoGeometry vide."
 
 #. Tag: title
 #: extras_topology.xml:2945
@@ -4329,6 +4958,9 @@ msgid ""
 "Create a topogeom in ri_topo schema for layer 2 (our ri_roads), of type (2) "
 "LINE, for the first edge (we loaded in <varname>ST_CreateTopoGeo</varname>)."
 msgstr ""
+"Créer un topogeom dans le schéma ri_topo pour la couche 2 (nos ri_roads), de"
+" type (2) LINE, pour la première arête (que nous avons chargée dans "
+"<varname>ST_CreateTopoGeo</varname>)."
 
 #. Tag: programlisting
 #: extras_topology.xml:2947
@@ -4353,6 +4985,11 @@ msgid ""
 "geometry of each block group. If our data was perfectly aligned, we could do "
 "this:"
 msgstr ""
+"Supposons que nous ayons des géométries qui doivent être formées à partir "
+"d'une collection de faces. Nous disposons par exemple d'un tableau de "
+"groupes de blocs et nous voulons connaître la géométrie topographique de "
+"chaque groupe de blocs. Si nos données étaient parfaitement alignées, nous "
+"pourrions le faire :"
 
 #. Tag: programlisting
 #: extras_topology.xml:2955
@@ -4426,6 +5063,9 @@ msgid ""
 "linkend=\"ST_GetFaceGeometry\"/>, <xref linkend=\"topoelementarray\"/>, "
 "<xref linkend=\"TopoElementArray_Agg\"/>"
 msgstr ""
+", <xref linkend=\"toTopoGeom\"/> <xref linkend=\"ST_CreateTopoGeo\"/>, <xref"
+" linkend=\"ST_GetFaceGeometry\"/>, <xref linkend=\"topoelementarray\"/>, "
+"<xref linkend=\"TopoElementArray_Agg\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:2976 extras_topology.xml:3284
@@ -4437,7 +5077,7 @@ msgstr ""
 #: extras_topology.xml:2978
 #, no-c-format
 msgid "Converts a simple Geometry into a topo geometry."
-msgstr ""
+msgstr "Convertit une géométrie simple en une géométrie topographique."
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:2982
@@ -4460,7 +5100,7 @@ msgstr ""
 #: extras_topology.xml:3003
 #, no-c-format
 msgid "Converts a simple Geometry into a <xref linkend=\"topogeometry\"/>."
-msgstr ""
+msgstr "Convertit une géométrie simple en une <xref linkend=\"topogeometry\"/>."
 
 #. Tag: para
 #: extras_topology.xml:3007
@@ -4471,6 +5111,10 @@ msgid ""
 "will be associated with the output TopoGeometry in the <varname>relation</"
 "varname> table."
 msgstr ""
+"Les primitives topologiques requises pour représenter la géométrie d'entrée "
+"seront ajoutées à la topologie sous-jacente, éventuellement en divisant les "
+"primitives existantes, et elles seront associées à la TopoGeometry de sortie"
+" dans la table <varname>relation</varname>."
 
 #. Tag: para
 #: extras_topology.xml:3014
@@ -4479,6 +5123,8 @@ msgid ""
 "Existing TopoGeometry objects (with the possible exception of "
 "<varname>topogeom</varname>, if given) will retain their shapes."
 msgstr ""
+"Les objets TopoGeometry existants (à l'exception éventuelle de "
+"<varname>topogeom</varname>, s'il en existe) conserveront leur forme."
 
 #. Tag: para
 #: extras_topology.xml:3019
@@ -4487,6 +5133,8 @@ msgid ""
 "When <varname>tolerance</varname> is given it will be used to snap the input "
 "geometry to existing primitives."
 msgstr ""
+"Lorsque <varname>tolerance</varname> est donné, il sera utilisé pour "
+"accrocher la géométrie d'entrée aux primitives existantes."
 
 #. Tag: para
 #: extras_topology.xml:3024
@@ -4496,6 +5144,9 @@ msgid ""
 "(<varname>layer_id</varname>) of the given topology (<varname>toponame</"
 "varname>)."
 msgstr ""
+"Dans le premier formulaire, une nouvelle TopoGéométrie sera créée pour la "
+"couche donnée (<varname>layer_id</varname>) de la topologie donnée "
+"(<varname>toponame</varname>)."
 
 #. Tag: para
 #: extras_topology.xml:3029
@@ -4506,18 +5157,23 @@ msgid ""
 "possibly adding space to its final shape. To have the new shape completely "
 "replace the old one see <xref linkend=\"clearTopoGeom\"/>."
 msgstr ""
+"Dans la seconde forme, les primitives résultant de la conversion seront "
+"ajoutées à la TopoGeometry préexistante (<varname>topogeom</varname>), "
+"ajoutant éventuellement de l'espace à sa forme finale. Pour que la nouvelle "
+"forme remplace complètement l'ancienne, voir <xref "
+"linkend=\"clearTopoGeom\"/>."
 
 #. Tag: para
 #: extras_topology.xml:3038
 #, no-c-format
 msgid "Enhanced: 2.1.0 adds the version taking an existing TopoGeometry."
-msgstr ""
+msgstr "Amélioré : 2.1.0 ajoute la version d'une TopoGeometry existante."
 
 #. Tag: para
 #: extras_topology.xml:3042
 #, no-c-format
 msgid "This is a full self-contained workflow"
-msgstr ""
+msgstr "Il s'agit d'un flux de travail complet et autonome"
 
 #. Tag: programlisting
 #: extras_topology.xml:3043
@@ -4579,6 +5235,9 @@ msgid ""
 "linkend=\"CreateTopoGeom\"/>, <xref linkend=\"TopologySummary\"/>, <xref "
 "linkend=\"clearTopoGeom\"/>"
 msgstr ""
+", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
+"linkend=\"CreateTopoGeom\"/>, <xref linkend=\"TopologySummary\"/>, <xref "
+"linkend=\"clearTopoGeom\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:3063
@@ -4593,6 +5252,8 @@ msgid ""
 "Returns a <varname>topoelementarray</varname> for a set of element_id, type "
 "arrays (topoelements)."
 msgstr ""
+"Renvoie un <varname>topoelementarray</varname> pour un ensemble de tableaux "
+"de type, element_id (topoelements)."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3069
@@ -4613,6 +5274,8 @@ msgid ""
 "Used to create a <xref linkend=\"topoelementarray\"/> from a set of <xref "
 "linkend=\"topoelement\"/>."
 msgstr ""
+"Utilisé pour créer un <xref linkend=\"topoelementarray\"/> à partir d'un "
+"ensemble de <xref linkend=\"topoelement\"/>."
 
 #. Tag: programlisting
 #: extras_topology.xml:3088
@@ -4629,7 +5292,7 @@ msgstr ""
 #: extras_topology.xml:3092 extras_topology.xml:3346
 #, no-c-format
 msgid ", <xref linkend=\"topoelementarray\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"topoelementarray\"/>"
 
 #. Tag: para
 #: extras_topology.xml:3100
@@ -4638,12 +5301,14 @@ msgid ""
 "This section covers the topology functions for editing existing "
 "topogeometries."
 msgstr ""
+"Cette section couvre les fonctions de topologie permettant d'éditer les "
+"topogeometries existantes."
 
 #. Tag: title
 #: extras_topology.xml:3103
 #, no-c-format
 msgid "TopoGeometry Editors"
-msgstr ""
+msgstr "Editeurs de TopoGeometry"
 
 #. Tag: refname
 #: extras_topology.xml:3107
@@ -4655,7 +5320,7 @@ msgstr ""
 #: extras_topology.xml:3109
 #, no-c-format
 msgid "Clears the content of a topo geometry."
-msgstr ""
+msgstr "Efface le contenu d'une géométrie topo."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3114
@@ -4665,6 +5330,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>topogeom</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>topogeometry <function>clearTopoGeom</function></funcdef> "
+"<paramdef><type>topogeometry </type> "
+"<parameter>topogeom</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3124
@@ -4675,12 +5343,16 @@ msgid ""
 "to replace the shape of existing objects and any dependent object in higher "
 "hierarchical levels."
 msgstr ""
+"Efface le contenu d'une <xref linkend=\"topogeometry\"/> en la transformant "
+"en une vide. Principalement utile en conjonction avec <xref "
+"linkend=\"toTopoGeom\"/> pour remplacer la forme des objets existants et de "
+"tout objet dépendant dans les niveaux hiérarchiques supérieurs."
 
 #. Tag: para
 #: extras_topology.xml:3132
 #, no-c-format
 msgid "Availability: 2.1"
-msgstr ""
+msgstr "Disponibilité : 2.1"
 
 #. Tag: programlisting
 #: extras_topology.xml:3136
@@ -4700,7 +5372,7 @@ msgstr ""
 #: extras_topology.xml:3151
 #, no-c-format
 msgid "Adds an element to the definition of a TopoGeometry."
-msgstr ""
+msgstr "Ajoute un élément à la définition d'une TopoGeometry."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3155
@@ -4710,6 +5382,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef> "
 "<paramdef><type>topoelement </type> <parameter>el</parameter></paramdef>"
 msgstr ""
+"<funcdef>topogeometry <function>TopoGeom_addElement</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef> "
+"<paramdef><type>topoelement </type> <parameter>el</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3166
@@ -4718,12 +5393,15 @@ msgid ""
 "Adds a <xref linkend=\"topoelement\"/> to the definition of a TopoGeometry "
 "object. Does not error out if the element is already part of the definition."
 msgstr ""
+"Ajoute un <xref linkend=\"topoelement\"/> à la définition d'un objet "
+"TopoGeometry. Il n'y a pas d'erreur si l'élément fait déjà partie de la "
+"définition."
 
 #. Tag: para
 #: extras_topology.xml:3173 extras_topology.xml:3216
 #, no-c-format
 msgid "Availability: 2.3"
-msgstr ""
+msgstr "Disponibilité : 2.3"
 
 #. Tag: programlisting
 #: extras_topology.xml:3177
@@ -4737,7 +5415,7 @@ msgstr ""
 #: extras_topology.xml:3183 extras_topology.xml:3226
 #, no-c-format
 msgid ", <xref linkend=\"CreateTopoGeom\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CreateTopoGeom\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:3192
@@ -4749,7 +5427,7 @@ msgstr ""
 #: extras_topology.xml:3194
 #, no-c-format
 msgid "Removes an element from the definition of a TopoGeometry."
-msgstr ""
+msgstr "Supprime un élément de la définition d'une TopoGeometry."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3199
@@ -4759,6 +5437,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef> "
 "<paramdef><type>topoelement </type> <parameter>el</parameter></paramdef>"
 msgstr ""
+"<funcdef>topogeometry <function>TopoGeom_remElement</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef> "
+"<paramdef><type>topoelement </type> <parameter>el</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3210
@@ -4767,6 +5448,8 @@ msgid ""
 "Removes a <xref linkend=\"topoelement\"/> from the definition of a "
 "TopoGeometry object."
 msgstr ""
+"Supprime une <xref linkend=\"topoelement\"/> de la définition d'un objet "
+"TopoGeometry."
 
 #. Tag: programlisting
 #: extras_topology.xml:3220
@@ -4788,6 +5471,8 @@ msgstr ""
 msgid ""
 "Adds element of a TopoGeometry to the definition of another TopoGeometry."
 msgstr ""
+"Ajoute un élément d'une TopoGeometry à la définition d'une autre "
+"TopoGeometry."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3240
@@ -4797,6 +5482,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>tgt</parameter></paramdef> "
 "<paramdef><type>topogeometry </type> <parameter>src</parameter></paramdef>"
 msgstr ""
+"<funcdef>topogeometry <function>TopoGeom_addTopoGeom</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tgt</parameter></paramdef> "
+"<paramdef><type>topogeometry </type> <parameter>src</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3251
@@ -4806,6 +5494,10 @@ msgid ""
 "another TopoGeometry, possibly changing its cached type (type attribute) to "
 "a collection, if needed to hold all elements in the source object."
 msgstr ""
+"Ajoute les éléments d'une <xref linkend=\"topogeometry\"/> à la définition "
+"d'une autre TopoGeometry, en changeant éventuellement son type mis en cache "
+"(attribut type) en une collection, si nécessaire pour contenir tous les "
+"éléments de l'objet source."
 
 #. Tag: para
 #: extras_topology.xml:3257
@@ -4815,12 +5507,15 @@ msgid ""
 "and, if hierarchically defined, need be composed by elements of the same "
 "child layer."
 msgstr ""
+"Les deux objets TopoGeometry doivent être définis par rapport à la même "
+"topologie et, s'ils sont définis hiérarchiquement, ils doivent être composés"
+" d'éléments de la même couche enfant."
 
 #. Tag: para
 #: extras_topology.xml:3264
 #, no-c-format
 msgid "Availability: 3.2"
-msgstr ""
+msgstr "Disponibilité : 3.2"
 
 #. Tag: programlisting
 #: extras_topology.xml:3268
@@ -4841,25 +5536,25 @@ msgstr ""
 #: extras_topology.xml:3274
 #, no-c-format
 msgid ", <xref linkend=\"clearTopoGeom\"/>, <xref linkend=\"CreateTopoGeom\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"clearTopoGeom\"/>, <xref linkend=\"CreateTopoGeom\"/>"
 
 #. Tag: refpurpose
 #: extras_topology.xml:3285
 #, no-c-format
 msgid "Adds a geometry shape to an existing topo geometry."
-msgstr ""
+msgstr "Ajoute une forme géométrique à une géométrie topographique existante."
 
 #. Tag: para
 #: extras_topology.xml:3289
 #, no-c-format
 msgid "Refer to <xref linkend=\"toTopoGeom\"/>."
-msgstr ""
+msgstr "Se référer à <xref linkend=\"toTopoGeom\"/>."
 
 #. Tag: title
 #: extras_topology.xml:3299
 #, no-c-format
 msgid "TopoGeometry Accessors"
-msgstr ""
+msgstr "Accès aux TopoGeometry"
 
 #. Tag: refname
 #: extras_topology.xml:3303
@@ -4875,6 +5570,9 @@ msgid ""
 "containing the topological elements and type of the given TopoGeometry "
 "(primitive elements)."
 msgstr ""
+"Renvoie un <varname>topoelementarray</varname> (un tableau de topoelements) "
+"contenant les éléments topologiques et le type de la TopoGeometry donnée "
+"(éléments primitifs)."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3310
@@ -4913,6 +5611,11 @@ msgid ""
 "similar to GetTopoGeomElements except it returns the elements as an array "
 "rather than as a dataset."
 msgstr ""
+"Renvoie un <xref linkend=\"topoelementarray\"/> contenant les éléments "
+"topologiques et le type de la TopoGeometry donnée (éléments primitifs). "
+"Cette fonction est similaire à GetTopoGeomElements, sauf qu'elle renvoie les"
+" éléments sous la forme d'un tableau plutôt que sous la forme d'un ensemble "
+"de données."
 
 #. Tag: para
 #: extras_topology.xml:3330 extras_topology.xml:3377
@@ -4921,6 +5624,9 @@ msgid ""
 "tg_id is the topogeometry id of the topogeometry object in the topology in "
 "the layer denoted by <varname>layer_id</varname> in the topology.layer table."
 msgstr ""
+"tg_id est l'identifiant topogeometry de l'objet topogeometry de la topologie"
+" dans la couche désignée par <varname>layer_id</varname> dans la table "
+"topology.layer."
 
 #. Tag: refname
 #: extras_topology.xml:3351
@@ -4936,6 +5642,9 @@ msgid ""
 "topological element_id,element_type of the given TopoGeometry (primitive "
 "elements)."
 msgstr ""
+"Renvoie un ensemble d'objets <varname>topoelement</varname> contenant les "
+"éléments topologiques element_id,element_type de la TopoGeometry donnée "
+"(éléments primitifs)."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3358
@@ -4980,6 +5689,8 @@ msgid ""
 ", <xref linkend=\"topoelement\"/>, <xref linkend=\"TopoGeom_addElement\"/>, "
 "<xref linkend=\"TopoGeom_remElement\"/>"
 msgstr ""
+", <xref linkend=\"topoelement\"/>, <xref linkend=\"TopoGeom_addElement\"/>, "
+"<xref linkend=\"TopoGeom_remElement\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:3404
@@ -4991,7 +5702,7 @@ msgstr ""
 #: extras_topology.xml:3405
 #, no-c-format
 msgid "Returns the spatial reference identifier for a topogeometry."
-msgstr ""
+msgstr "Renvoie l'identifiant de référence spatiale d'une topogeometry."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3410
@@ -5000,6 +5711,8 @@ msgid ""
 "<funcdef>integer <function>ST_SRID</function></funcdef> "
 "<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_SRID</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3420
@@ -5008,6 +5721,8 @@ msgid ""
 "Returns the spatial reference identifier for the ST_Geometry as defined in "
 "spatial_ref_sys table. <xref linkend=\"spatial_ref_sys\"/>"
 msgstr ""
+"Renvoie l'identifiant de référence spatiale pour la ST_Geometry tel que "
+"défini dans la table spatial_ref_sys. <xref linkend=\"spatial_ref_sys\"/>"
 
 #. Tag: para
 #: extras_topology.xml:3421
@@ -5018,6 +5733,11 @@ msgid ""
 "system to another. So verifying you have the right spatial reference system "
 "identifier is important if you plan to ever transform your geometries."
 msgstr ""
+"La table spatial_ref_sys est une table qui répertorie tous les systèmes de "
+"référence spatiale connus de PostGIS et qui est utilisée pour les "
+"transformations d'un système de référence spatiale à un autre. Il est donc "
+"important de vérifier que vous disposez du bon identifiant de système de "
+"référence spatiale si vous envisagez de transformer vos géométries."
 
 #. Tag: para
 #: extras_topology.xml:3425
@@ -5041,12 +5761,14 @@ msgid ""
 ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
 "linkend=\"ST_SRID\"/>"
 msgstr ""
+", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
+"linkend=\"ST_SRID\"/>"
 
 #. Tag: title
 #: extras_topology.xml:3445
 #, no-c-format
 msgid "TopoGeometry Outputs"
-msgstr ""
+msgstr "Sorties TopoGeometry"
 
 #. Tag: refname
 #: extras_topology.xml:3448
@@ -5058,7 +5780,7 @@ msgstr ""
 #: extras_topology.xml:3450
 #, no-c-format
 msgid "Returns the GML representation of a topogeometry."
-msgstr ""
+msgstr "Renvoie la représentation GML d'une topogeometry."
 
 #. Tag: funcsynopsis
 #: extras_topology.xml:3454
@@ -5158,6 +5880,12 @@ msgid ""
 "space. The precision (default: 15) and options (default 1) parameters, if "
 "given, are passed untouched to the underlying call to ST_AsGML."
 msgstr ""
+"Renvoie la représentation GML d'une topogeometry au format GML3. Si aucun "
+"<varname>nsprefix_in</varname> n'est spécifié, <varname>gml</varname> est "
+"utilisé. Fournir une chaîne de caractères vide pour nsprefix afin d'obtenir "
+"un espace de noms non qualifié. Les paramètres precision (par défaut : 15) "
+"et options (par défaut 1), s'ils sont donnés, sont transmis tels quels à "
+"l'appel sous-jacent à ST_AsGML."
 
 #. Tag: para
 #: extras_topology.xml:3517
@@ -5173,6 +5901,15 @@ msgid ""
 "be created automatically by adding a unique constraint to the fields. "
 "Example:"
 msgstr ""
+"Le paramètre <varname>visitedTable</varname>, s'il est donné, est utilisé "
+"pour garder une trace des éléments de nœud et d'arêtes visités afin "
+"d'utiliser des références croisées (xlink:xref) plutôt que de dupliquer les "
+"définitions. La table doit comporter (au moins) deux champs entiers : "
+"\"element_type\" et \"element_id\". L'utilisateur appelant doit avoir les "
+"privilèges de lecture et d'écriture sur la table donnée. Pour de meilleures "
+"performances, un index doit être défini sur <varname>element_type</varname> "
+"et <varname>element_id</varname>, dans cet ordre. Cet index sera créé "
+"automatiquement par l'ajout d'une contrainte d'unicité aux champs. Exemple :"
 
 #. Tag: programlisting
 #: extras_topology.xml:3523
@@ -5191,6 +5928,8 @@ msgid ""
 "The <varname>idprefix</varname> parameter, if given, will be prepended to "
 "Edge and Node tag identifiers."
 msgstr ""
+"Le paramètre <varname>idprefix</varname>, s'il est indiqué, sera ajouté aux "
+"identifiants des balises Edge et Node."
 
 #. Tag: para
 #: extras_topology.xml:3528
@@ -5199,6 +5938,8 @@ msgid ""
 "The <varname>gmlver</varname> parameter, if given, will be passed to the "
 "underlying ST_AsGML. Defaults to 3."
 msgstr ""
+"Le paramètre <varname>gmlver</varname>, s'il est donné, sera transmis au "
+"ST_AsGML sous-jacent. La valeur par défaut est 3."
 
 #. Tag: para
 #: extras_topology.xml:3537
@@ -5206,6 +5947,8 @@ msgstr ""
 msgid ""
 "This uses the topo geometry we created in <xref linkend=\"CreateTopoGeom\"/>"
 msgstr ""
+"Ceci utilise la géométrie topo que nous avons créée dans <xref "
+"linkend=\"CreateTopoGeom\"/>"
 
 #. Tag: programlisting
 #: extras_topology.xml:3538
@@ -5258,7 +6001,7 @@ msgstr ""
 #: extras_topology.xml:3539
 #, no-c-format
 msgid "Same exercise as previous without namespace"
-msgstr ""
+msgstr "Même exercice que le précédent sans namespace"
 
 #. Tag: programlisting
 #: extras_topology.xml:3540
@@ -5311,7 +6054,7 @@ msgstr ""
 #: extras_topology.xml:3546
 #, no-c-format
 msgid ", <xref linkend=\"ST_CreateTopoGeo\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_CreateTopoGeo\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:3551
@@ -5323,7 +6066,7 @@ msgstr ""
 #: extras_topology.xml:3553
 #, no-c-format
 msgid "Returns the TopoJSON representation of a topogeometry."
-msgstr ""
+msgstr "Renvoie la représentation TopoJSON d'une topogeometry."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3558
@@ -5334,6 +6077,10 @@ msgid ""
 "<paramdef><type>regclass </type> <parameter>edgeMapTable</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>text <function>AsTopoJSON</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef> "
+"<paramdef><type>regclass </type> "
+"<parameter>edgeMapTable</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3569
@@ -5344,6 +6091,11 @@ msgid ""
 "storage mapping of edge identifiers to arc indices. This is to be able to "
 "allow for a compact \"arcs\" array in the final document."
 msgstr ""
+"Renvoie la représentation TopoJSON d'une topogeometry. Si "
+"<varname>edgeMapTable</varname> n'est pas nul, il sera utilisé comme "
+"correspondance de consultation/stockage des identifiants d'arêtes aux "
+"indices d'arcs. Cela permet d'obtenir un tableau compact des \"arcs\" dans "
+"le document final."
 
 #. Tag: para
 #: extras_topology.xml:3572
@@ -5353,6 +6105,10 @@ msgid ""
 "\"serial\" and an \"edge_id\" of type integer; the code will query the table "
 "for \"edge_id\" so it is recommended to add an index on that field."
 msgstr ""
+"La table, si elle est donnée, doit avoir un champ \"arc_id\" de type "
+"\"serial\" et un champ \"edge_id\" de type integer ; le code interrogera la "
+"table pour \"edge_id\" et il est donc recommandé d'ajouter un index sur ce "
+"champ."
 
 #. Tag: para
 #: extras_topology.xml:3577
@@ -5361,6 +6117,8 @@ msgid ""
 "Arc indices in the TopoJSON output are 0-based but they are 1-based in the "
 "\"edgeMapTable\" table."
 msgstr ""
+"Les indices d'arc dans la sortie TopoJSON sont basés sur 0 mais ils sont "
+"basés sur 1 dans la table \"edgeMapTable\"."
 
 #. Tag: para
 #: extras_topology.xml:3583
@@ -5371,12 +6129,16 @@ msgid ""
 "the <ulink url=\"http://github.com/mbostock/topojson-specification/blob/"
 "master/README.md\">TopoJSON specification</ulink>."
 msgstr ""
+"Un document TopoJSON complet devra contenir, en plus des extraits renvoyés "
+"par cette fonction, les arcs proprement dits et quelques en-têtes. Voir le "
+"<ulink url=\"http://github.com/mbostock/topojson-"
+"specification/blob/master/README.md\">TopoJSON specification</ulink>."
 
 #. Tag: para
 #: extras_topology.xml:3592
 #, no-c-format
 msgid "Enhanced: 2.2.1 added support for puntal inputs"
-msgstr ""
+msgstr "Amélioration : 2.2.1 ajout de la prise en charge des entrées \"puntal\""
 
 #. Tag: programlisting
 #: extras_topology.xml:3604
@@ -5445,12 +6207,14 @@ msgid ""
 "This section lists the Topology functions used to check relationships "
 "between topogeometries and topology primitives"
 msgstr ""
+"Cette section énumère les fonctions de topologie utilisées pour vérifier les"
+" relations entre les topogeometries et les primitives topologiques"
 
 #. Tag: title
 #: extras_topology.xml:3615
 #, no-c-format
 msgid "Topology Spatial Relationships"
-msgstr ""
+msgstr "Relations spatiales de topologie"
 
 #. Tag: refname
 #: extras_topology.xml:3618
@@ -5465,6 +6229,8 @@ msgid ""
 "Returns true if two topogeometries are composed of the same topology "
 "primitives."
 msgstr ""
+"Retourne vrai si deux topogeometries sont composées des mêmes primitives "
+"topologiques."
 
 #. Tag: funcprototype
 #: extras_topology.xml:3625
@@ -5474,6 +6240,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef> "
 "<paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>Equals</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3636
@@ -5482,6 +6251,8 @@ msgid ""
 "Returns true if two topogeometries are composed of the same topology "
 "primitives: faces, edges, nodes."
 msgstr ""
+"Retourne vrai si deux topogeometries sont composées des mêmes primitives "
+"topologiques : faces, arêtes, nœuds."
 
 #. Tag: para
 #: extras_topology.xml:3640
@@ -5491,6 +6262,9 @@ msgid ""
 "collections. It also can not compare topogeometries from different "
 "topologies."
 msgstr ""
+"Cette fonction n'est pas prise en charge pour les topogeometries qui sont "
+"des collections de géométries. Elle ne permet pas non plus de comparer des "
+"topogeometries issues de topologies différentes."
 
 #. Tag: para
 #: extras_topology.xml:3647 extras_topology.xml:3700
@@ -5508,7 +6282,7 @@ msgstr ""
 #: extras_topology.xml:3661
 #, no-c-format
 msgid ", <xref linkend=\"ST_Equals\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Equals\"/>"
 
 #. Tag: refname
 #: extras_topology.xml:3667
@@ -5523,6 +6297,8 @@ msgid ""
 "<refpurpose>Returns true if any pair of primitives from the two "
 "topogeometries intersect.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne true si une paire de primitives des deux topogeometries"
+" s'intersectent.</refpurpose>"
 
 #. Tag: funcprototype
 #: extras_topology.xml:3674
@@ -5532,6 +6308,9 @@ msgid ""
 "<paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef> "
 "<paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>Intersects</function></funcdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef> "
+"<paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>"
 
 #. Tag: para
 #: extras_topology.xml:3685
@@ -5540,6 +6319,8 @@ msgid ""
 "<para>Returns true if any pair of primitives from the two topogeometries "
 "intersect.</para>"
 msgstr ""
+"<para>Retourne true si une paire de primitives des deux topogeometries "
+"s'intersectent.</para>"
 
 #. Tag: para
 #: extras_topology.xml:3692
@@ -5555,7 +6336,7 @@ msgstr ""
 #: extras_topology.xml:3720
 #, no-c-format
 msgid "Importing and exporting Topologies"
-msgstr ""
+msgstr "Importer et exporter des topologies"
 
 #. Tag: para
 #: extras_topology.xml:3722
@@ -5565,6 +6346,9 @@ msgid ""
 "you might want to export them into a file-based format for backup or "
 "transfer into another database."
 msgstr ""
+"Une fois que vous avez créé des topologies, et éventuellement des couches "
+"topologiques associées, vous pouvez les exporter dans un format de fichier "
+"pour les sauvegarder ou les transférer dans une autre base de données."
 
 #. Tag: para
 #: extras_topology.xml:3728
@@ -5577,6 +6361,13 @@ msgid ""
 "databases so that parameter of your topology will need to be changes upon "
 "restoring it."
 msgstr ""
+"L'utilisation des outils standards de dump/restauration de PostgreSQL est "
+"problématique car les topologies sont composées d'un ensemble de tables (4 "
+"pour les primitives, un nombre arbitraire pour les couches) et "
+"d'enregistrements dans des tables de métadonnées (topology.topology et "
+"topology.layer). De plus, les identifiants de topologie ne sont pas "
+"univoques d'une base de données à l'autre, de sorte que les paramètres de "
+"votre topologie devront être modifiés lors de sa restauration."
 
 #. Tag: para
 #: extras_topology.xml:3737
@@ -5586,6 +6377,9 @@ msgid ""
 "provided: <filename>pgtopo_export</filename> and <filename>pgtopo_import</"
 "filename>. Example usage:"
 msgstr ""
+"Afin de simplifier l'exportation/la restauration des topologies, une paire "
+"d'exécutables est fournie : <filename>pgtopo_export</filename> et "
+"<filename>pgtopo_import</filename>. Exemple d'utilisation :"
 
 #. Tag: programlisting
 #: extras_topology.xml:3742
@@ -5597,7 +6391,7 @@ msgstr ""
 #: extras_topology.xml:3745
 #, no-c-format
 msgid "Using the Topology exporter"
-msgstr ""
+msgstr "Utiliser l'exportateur de topologie"
 
 #. Tag: para
 #: extras_topology.xml:3747
@@ -5607,6 +6401,10 @@ msgid ""
 "and a topology and outputs a dump file which can be used to import the "
 "topology (and associated layers) into a new database."
 msgstr ""
+"Le script <filename>pgtopo_export</filename> prend le nom d'une base de "
+"données et d'une topologie et produit un fichier dump qui peut être utilisé "
+"pour importer la topologie (et les couches associées) dans une nouvelle base"
+" de données."
 
 #. Tag: para
 #: extras_topology.xml:3753
@@ -5618,6 +6416,12 @@ msgid ""
 "optionally specify an output filename with the <code>-f</code> commandline "
 "switch."
 msgstr ""
+"Par défaut, <filename>pgtopo_export</filename> écrit le fichier dump sur la "
+"sortie standard afin qu'il puisse être acheminé vers "
+"<filename>pgtopo_import</filename> ou redirigé vers un fichier (refusant "
+"d'écrire dans le terminal). Vous pouvez optionnellement spécifier un nom de "
+"fichier de sortie en utilisant l'argument <code>-f</code> dans la ligne de "
+"commandes."
 
 #. Tag: para
 #: extras_topology.xml:3761
@@ -5629,6 +6433,12 @@ msgid ""
 "which case you can request skipping the layers with the <code>--skip-layers</"
 "code> switch and deal with those separately."
 msgstr ""
+"Par défaut <filename>pgtopo_export</filename> inclut un dump de toutes les "
+"couches définies par rapport à la topologie donnée. Cela peut être plus de "
+"données que vous n'en avez besoin, ou peut ne pas fonctionner (dans le cas "
+"où vos tables de couches ont des dépendances complexes), auquel cas vous "
+"pouvez demander à ignorer les couches avec l'argument <code>--skip-"
+"layers</code> et les traiter séparément."
 
 #. Tag: para
 #: extras_topology.xml:3770
@@ -5637,6 +6447,9 @@ msgid ""
 "Invoking <filename>pgtopo_export</filename> with the <code>--help</code> (or "
 "<code>-h</code> for short) switch will always print short usage string."
 msgstr ""
+"En utilisant <filename>pgtopo_export</filename> avec l'argument "
+"<code>--help</code> (ou <code>-h</code> en abrégé) affichera toujours une "
+"courte chaîne de caractères sur l'utilisation."
 
 #. Tag: para
 #: extras_topology.xml:3777
@@ -5656,7 +6469,7 @@ msgstr ""
 #: extras_topology.xml:3793
 #, no-c-format
 msgid "Using the Topology importer"
-msgstr ""
+msgstr "Utiliser l'importateur de topologie"
 
 #. Tag: para
 #: extras_topology.xml:3795
@@ -5666,6 +6479,10 @@ msgid ""
 "code> format topology dump and a name to give to the topology to be created "
 "and outputs an SQL script reconstructing the topology and associated layers."
 msgstr ""
+"Le script <filename>pgtopo_import</filename> prend un dump topologique au "
+"format <code>pgtopo_export</code> et un nom à donner à la topologie à créer "
+"et produit un script SQL reconstruisant la topologie et les couches "
+"associées."
 
 #. Tag: para
 #: extras_topology.xml:3803
@@ -5676,6 +6493,10 @@ msgid ""
 "topology layers by properly linking all TopoGeometry values to their correct "
 "topology."
 msgstr ""
+"Le fichier SQL généré contiendra des instructions qui créent une topologie "
+"avec le nom donné, chargent les données primitives, restaurent et "
+"enregistrent toutes les couches de la topologie en liant correctement toutes"
+" les valeurs TopoGeometry à leur topologie correcte."
 
 #. Tag: para
 #: extras_topology.xml:3811
@@ -5686,6 +6507,11 @@ msgid ""
 "<filename>pgtopo_export</filename> in a pipeline. You can optionally specify "
 "an input filename with the <code>-f</code> commandline switch."
 msgstr ""
+"Par défaut, <filename>pgtopo_import</filename> lit le dump depuis l'entrée "
+"standard afin qu'il puisse être utilisé en conjonction avec "
+"<filename>pgtopo_export</filename> dans une chaîne de traitement. Vous "
+"pouvez optionnellement spécifier un nom de fichier d'entrée avec l'argument "
+"<code>-f</code> en ligne de commande."
 
 #. Tag: para
 #: extras_topology.xml:3819
@@ -5694,6 +6520,9 @@ msgid ""
 "By default <filename>pgtopo_import</filename> includes in the output SQL "
 "file the code to restore all layers found in the dump."
 msgstr ""
+"Par défaut, <filename>pgtopo_import</filename> inclut dans le fichier SQL de"
+" sortie le code permettant de restaurer toutes les couches trouvées dans le "
+"dump."
 
 #. Tag: para
 #: extras_topology.xml:3824
@@ -5704,6 +6533,10 @@ msgid ""
 "request skipping the layers with the <code>--skip-layers</code> switch and "
 "deal with those separately (or later)."
 msgstr ""
+"Ceci peut être indésirable ou ne pas fonctionner si votre base de données "
+"cible a déjà des tables avec le même nom que celles dans le dump. Dans ce "
+"cas, vous pouvez demander à ignorer les couches avec l'argument "
+"<code>--skip-layers</code> et les traiter séparément (ou plus tard)."
 
 #. Tag: para
 #: extras_topology.xml:3831
@@ -5714,6 +6547,11 @@ msgid ""
 "AFTER resolving the naming conflicts or to link layers to a different "
 "topology (say a spatially-simplified version of the starting topology)."
 msgstr ""
+"SQL pour charger et lier uniquement les couches à une topologie nommée peut "
+"être généré en utilisant l'argument <code>--only-layers</code>. Cela peut "
+"être utile pour charger des couches APRÈS avoir résolu les conflits de noms "
+"ou pour lier des couches à une topologie différente (par exemple une version"
+" spatialement simplifiée de la topologie de départ)."
 
 #, no-c-format
 #~ msgid ""
