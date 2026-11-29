@@ -48,9 +48,11 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
-  EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET search_PATH TO ' || quote_ident(toponame) || ','
-                                || search_path_backup;
+  -- This setting is transaction-local. Restore it explicitly on normal
+  -- completion; transaction or savepoint rollback also restores plain SET.
+  search_path_backup := pg_catalog.current_setting('search_path');
+  PERFORM pg_catalog.set_config(
+    'search_path', quote_ident(toponame) || ',' || search_path_backup, true);
 
   FOR layerrec IN SELECT * FROM topology.layer
   LOOP --{
@@ -132,7 +134,7 @@ BEGIN
     END IF; --} Layer is hierarchical
   END LOOP; --}
 
-  EXECUTE 'SET search_PATH TO ' || search_path_backup;
+  PERFORM pg_catalog.set_config('search_path', search_path_backup, true);
 END;
 $BODY$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
