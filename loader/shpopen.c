@@ -844,7 +844,7 @@ SHPRestoreSHX ( const char * pszLayer, const char * pszAccess, SAHooks *psHooks 
 	    nRealSHXContentSize += 8;
 	}
 	else
-        {
+	{
             psHooks->Error( "Error parsing .shp to restore .shx"  );
 
             psHooks->FClose( fpSHX );
@@ -1300,8 +1300,8 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 		memcpy(psObject->padfY, padfY, nSize);
 	if (padfZ != SHPLIB_NULLPTR && bHasZ)
 		memcpy(psObject->padfZ, padfZ, nSize);
-	if( padfM != SHPLIB_NULLPTR && bHasM )
-        {
+	if (padfM != SHPLIB_NULLPTR && bHasM)
+	{
             memcpy(psObject->padfM, padfM, nSize);
             psObject->bMeasureIsUsed = TRUE;
         }

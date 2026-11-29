@@ -872,7 +872,7 @@ class vector_downward {
   #else
   vector_downward(vector_downward &other)
   #endif  // defined(FLATBUFFERS_CPP98_STL)
-       // clang-format on
+	    // clang-format on
 	    : allocator_(other.allocator_), own_allocator_(other.own_allocator_), initial_size_(other.initial_size_),
 	      buffer_minalign_(other.buffer_minalign_), reserved_(other.reserved_), buf_(other.buf_), cur_(other.cur_),
 	      scratch_(other.scratch_)
