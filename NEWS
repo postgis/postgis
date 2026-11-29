@@ -6,6 +6,9 @@ PostGIS 3.5.8dev
  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
           ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
           raster data cannot be read (Darafei Praliaskouski)
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
