@@ -70,12 +70,8 @@ improve_structure(POINT4D *objs,
 
 	for (uint32_t cluster = first_cluster_to_split; cluster < k; cluster++)
 	{
-		if (!isfinite(radii[cluster]) || radii[cluster] <= max_radius_sq)
+		if (radii[cluster] <= max_radius_sq)
 			continue;
-
-		/* Each split adds one cluster, and arrays are sized to the input. */
-		if (new_k >= n)
-			break;
 
 		/* copy cluster alone */
 		uint32_t cluster_size = 0;
@@ -86,9 +82,7 @@ improve_structure(POINT4D *objs,
 			continue;
 
 		/* run 2-means on the cluster */
-		uint32_t split_k = kmeans(temp_objs, temp_clusters, cluster_size, temp_centers, temp_radii, 2, 0);
-		if (split_k != 2)
-			continue;
+		kmeans(temp_objs, temp_clusters, cluster_size, temp_centers, temp_radii, 2, 0);
 
 		/* replace cluster with split */
 		uint32_t d = 0;
