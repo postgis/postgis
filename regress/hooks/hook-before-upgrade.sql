@@ -14,6 +14,10 @@ BEGIN
 END;
 $$;
 
+\i :regdir/00-regress-install/share/contrib/postgis/legacy.sql
+ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
+ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
+
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),
