@@ -11,6 +11,9 @@ PostGIS 3.7.1dev
  - #6139, GT-1049, Fix CurvePolygon winding in ST_IsPolygonCW, ST_IsPolygonCCW,
    ST_ForcePolygonCW, ST_ForcePolygonCCW and ST_ForceRHR
    (Darafei Praliaskouski)
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
 
  - Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)
  - #2850, GH-1020, Preserve typed NaN when exporting DBF numeric fields (Darafei Praliaskouski)
