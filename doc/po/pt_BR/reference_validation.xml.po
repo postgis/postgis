@@ -60,7 +60,7 @@ msgstr ""
 #: reference_validation.xml:186 reference_validation.xml:235
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrição"
 
 #. Tag: para
 #: reference_validation.xml:44
@@ -102,7 +102,7 @@ msgstr ""
 #: reference_validation.xml:195 reference_validation.xml:285
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Desempenhado pelo módulo GEOS."
 
 #. Tag: para
 #: reference_validation.xml:63
@@ -114,7 +114,7 @@ msgstr ""
 #: reference_validation.xml:66
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_validation.xml:67
@@ -136,7 +136,7 @@ msgstr ""
 #: reference_validation.xml:360
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemplos"
 
 #. Tag: programlisting
 #: reference_validation.xml:82
@@ -157,7 +157,7 @@ msgstr ""
 #: reference_validation.xml:208 reference_validation.xml:364
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Veja também"
 
 #. Tag: para
 #: reference_validation.xml:88
@@ -237,7 +237,7 @@ msgstr ""
 #: reference_validation.xml:143 reference_validation.xml:287
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidade: 2.0.0"
 
 #. Tag: programlisting
 #: reference_validation.xml:149
@@ -542,7 +542,7 @@ msgstr ""
 #: reference_validation.xml:293
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_validation.xml:307

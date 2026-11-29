@@ -140,7 +140,7 @@ msgstr ""
 #: reference_validation.xml:360
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_validation.xml:82

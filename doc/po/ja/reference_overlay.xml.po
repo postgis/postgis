@@ -847,6 +847,9 @@ msgid ""
 "components (the boundary) are used for splitting the input. The result "
 "geometry is always a collection."
 msgstr ""
+"この関数は（MULTI)POINT、(MULTI)LINESTRING、(MULTI)POLYGON の境界による LINESTRING "
+"の分割と、LINESTRING による (MULTI)POLYGON の分割に対応します。(MULTI)POLYGON を刃として使うとき、線要素 "
+"(境界) は入力の分割に使われます。結果ジオメトリーは常にコレクションです。"
 
 #. Tag: para
 #: reference_overlay.xml:393
@@ -870,6 +873,8 @@ msgid ""
 "may be necessary to snap the input to the blade first, using <xref "
 "linkend=\"ST_Snap\"/> with a small tolerance."
 msgstr ""
+"入力と刃が数値の精度の問題でインターセクトしない場合には、入力が思ったように分割されない可能性があります。この状況を避けるには、先に、<xref "
+"linkend=\"ST_Snap\"/> に小さい許容値を与えて、入力を刃にスナップする必要があるかも知れません。"
 
 #. Tag: para
 #: reference_overlay.xml:406
@@ -990,7 +995,7 @@ msgstr ""
 #: reference_overlay.xml:489
 #, no-c-format
 msgid ", <xref linkend=\"ST_Union\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Union\"/>"
 
 #. Tag: refname
 #: reference_overlay.xml:497

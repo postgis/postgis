@@ -70,7 +70,7 @@ msgstr ""
 #: reference_relationship.xml:1777
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrição"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -100,27 +100,27 @@ msgstr ""
 #: reference_relationship.xml:1546 reference_relationship.xml:1601
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidade: 2.0.0"
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1541
 #: reference_relationship.xml:1602
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1543
 #: reference_relationship.xml:1604
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:785
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
@@ -132,7 +132,7 @@ msgstr ""
 #: reference_relationship.xml:54 reference_relationship.xml:788
 #, no-c-format
 msgid "Geometry Examples"
-msgstr ""
+msgstr "Exemplos de Geometria"
 
 #. Tag: programlisting
 #: reference_relationship.xml:55
@@ -177,7 +177,7 @@ msgstr ""
 #: reference_relationship.xml:1751 reference_relationship.xml:1798
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Veja também"
 
 #. Tag: refname
 #: reference_relationship.xml:69
@@ -249,7 +249,7 @@ msgstr ""
 #: reference_relationship.xml:1253 reference_relationship.xml:1462
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "Desempenhado pelo módulo GEOS"
 
 #. Tag: para
 #: reference_relationship.xml:109 reference_relationship.xml:768
@@ -319,7 +319,7 @@ msgstr ""
 #: reference_relationship.xml:1791
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemplos"
 
 #. Tag: para
 #: reference_relationship.xml:131
@@ -495,13 +495,13 @@ msgstr ""
 #: reference_relationship.xml:263
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Desempenhado pelo módulo GEOS."
 
 #. Tag: para
 #: reference_relationship.xml:264
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilidade: 1.4.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:278
@@ -599,7 +599,7 @@ msgstr ""
 #: reference_relationship.xml:338 reference_relationship.xml:411
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilidade: 1.2.2"
 
 #. Tag: para
 #: reference_relationship.xml:343 reference_relationship.xml:416
@@ -697,7 +697,7 @@ msgstr ""
 #: reference_relationship.xml:410
 #, no-c-format
 msgid "Availability: 1.5 - support for geography was introduced."
-msgstr ""
+msgstr "Disponibilidade: 1.5 - suporte para geografia foi introduzido."
 
 #. Tag: para
 #: reference_relationship.xml:421
@@ -1213,7 +1213,7 @@ msgstr ""
 #: reference_relationship.xml:783
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: programlisting
 #: reference_relationship.xml:789
@@ -1247,7 +1247,7 @@ msgstr ""
 #: reference_relationship.xml:792
 #, no-c-format
 msgid "Geography Examples"
-msgstr ""
+msgstr "Exemplos de Geografia"
 
 #. Tag: programlisting
 #: reference_relationship.xml:793
@@ -1832,7 +1832,7 @@ msgstr ""
 #: reference_relationship.xml:1183
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.25"
 
 #. Tag: para
 #: reference_relationship.xml:1185
@@ -2403,7 +2403,7 @@ msgstr ""
 #: reference_relationship.xml:1657
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Disponibilidade: 1.5.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1662
@@ -2501,7 +2501,7 @@ msgstr ""
 #: reference_relationship.xml:1734
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1735

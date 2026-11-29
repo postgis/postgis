@@ -59,7 +59,7 @@ msgstr ""
 #: reference_overlay.xml:816
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_overlay.xml:33
@@ -82,7 +82,7 @@ msgstr ""
 #: reference_overlay.xml:42 reference_overlay.xml:539
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: title
 #: reference_overlay.xml:47 reference_overlay.xml:106 reference_overlay.xml:229
@@ -91,7 +91,7 @@ msgstr ""
 #: reference_overlay.xml:655 reference_overlay.xml:877
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: programlisting
 #: reference_overlay.xml:48
@@ -109,7 +109,7 @@ msgstr ""
 #: reference_overlay.xml:888
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_overlay.xml:52
@@ -575,13 +575,13 @@ msgstr ""
 #: reference_overlay.xml:337
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_overlay.xml:339 reference_overlay.xml:760
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
 #: reference_overlay.xml:341

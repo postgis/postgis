@@ -194,7 +194,7 @@ msgstr ""
 #: reference_accessor.xml:2175 reference_accessor.xml:2216
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_accessor.xml:50

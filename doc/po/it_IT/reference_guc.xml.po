@@ -67,7 +67,7 @@ msgstr ""
 #: reference_guc.xml:20
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: title
 #: reference_guc.xml:24 reference_guc.xml:70 reference_guc.xml:147
@@ -499,7 +499,7 @@ msgstr ""
 #: reference_guc.xml:251
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: para
 #: reference_guc.xml:257

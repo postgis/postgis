@@ -105,7 +105,7 @@ msgstr ""
 #: reference_transaction.xml:257 reference_transaction.xml:298
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_transaction.xml:52

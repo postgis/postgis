@@ -67,6 +67,11 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"Il gruppo di sviluppo di PostGIS pianifica l e migliorie di necessarie a "
+"supportare meglio importanti funzionalita' GIS nelle aree degli standard "
+"spaziali OGC e SQL/MM, costrutti topologici avanzati (coperture, superfici, "
+"reti), sorgenti di dati per le interfacce utente da scrivania per "
+"visualizzare e modificare i dati GIS, e sistemi di accesso via web."
 
 #. Tag: title
 #: introduction.xml:21
@@ -124,6 +129,9 @@ msgid ""
 "documentation, alignment of PostGIS with PostgreSQL releases, X3D support, "
 "TIGER geocoder support, management functions."
 msgstr ""
+"Manutenzione dei buildbot, compilazione pacchetti windows sperimentali e di "
+"produzione, allineamento dei rilasci di PostGIS con quelli di PostgreSQL, "
+"supporto X3D, support geocoder TIGER, funzioni di gestione."
 
 #. Tag: term
 #: introduction.xml:47

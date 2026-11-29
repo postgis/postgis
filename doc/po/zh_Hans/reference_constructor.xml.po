@@ -34,7 +34,7 @@ msgstr "ST_Collect"
 #, no-c-format
 msgid ""
 "Creates a GeometryCollection or Multi* geometry from a set of geometries."
-msgstr ""
+msgstr "从一组几何图形创建 GeometryCollection 或 Multi* 几何图形。"
 
 #. Tag: funcsynopsis
 #: reference_constructor.xml:12
@@ -73,20 +73,22 @@ msgid ""
 "have the same or different types (homogeneous or heterogeneous). The input "
 "geometries are left unchanged within the collection."
 msgstr ""
+"将几何图形收集到几何图形集合中。 结果是 Multi* 或 "
+"GeometryCollection，具体取决于输入几何图形是否具有相同或不同类型（同质或异构）。输入几何图形在集合中保持不变。"
 
 #. Tag: para
 #: reference_constructor.xml:38 reference_constructor.xml:208
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 1:</emphasis> accepts two input geometries"
-msgstr ""
+msgstr "<emphasis role=\"bold\">第一种形式:</emphasis>接受两个输入几何图形"
 
 #. Tag: para
 #: reference_constructor.xml:39 reference_constructor.xml:209
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 2:</emphasis> accepts an array of geometries"
-msgstr ""
+msgstr "<emphasis role=\"bold\">第二种形式:</emphasis> 接受几何数组"
 
 #. Tag: para
 #: reference_constructor.xml:40
@@ -94,7 +96,7 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Variant 3:</emphasis> aggregate function accepting a "
 "rowset of geometries."
-msgstr ""
+msgstr "<emphasis role=\"bold\">第三种形式:</emphasis> 接受几何行集的聚合函数。"
 
 #. Tag: para
 #: reference_constructor.xml:42
@@ -124,7 +126,7 @@ msgstr ""
 msgid ""
 "Availability: 1.4.0 - ST_Collect(geomarray) was introduced. ST_Collect was "
 "enhanced to handle more geometries faster."
-msgstr ""
+msgstr "可用性：引入了 1.4.0 - ST_Collect（几何）。 ST_Collect已得到增强，可以更快地处理更多几何图形。"
 
 #. Tag: para
 #: reference_constructor.xml:58 reference_constructor.xml:115
@@ -132,13 +134,13 @@ msgstr ""
 #: reference_constructor.xml:427 reference_constructor.xml:701
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_constructor.xml:59
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_constructor.xml:63
@@ -150,7 +152,7 @@ msgstr ""
 #: reference_constructor.xml:64
 #, no-c-format
 msgid "Collect 2D points."
-msgstr ""
+msgstr "合并2D点。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:65
@@ -198,7 +200,7 @@ msgstr ""
 #: reference_constructor.xml:70
 #, no-c-format
 msgid "Collect curves."
-msgstr ""
+msgstr "合并曲线。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:71
@@ -235,7 +237,7 @@ msgstr ""
 #: reference_constructor.xml:75
 #, no-c-format
 msgid "Using an array constructor for a subquery."
-msgstr ""
+msgstr "使用子查询的数组构造函数。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:76
@@ -247,7 +249,7 @@ msgstr ""
 #: reference_constructor.xml:77
 #, no-c-format
 msgid "Using an array constructor for values."
-msgstr ""
+msgstr "使用数组构造函数来获取值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:78
@@ -272,7 +274,7 @@ msgstr ""
 #: reference_constructor.xml:82
 #, no-c-format
 msgid "Creating multiple collections by grouping geometries in a table."
-msgstr ""
+msgstr "通过在表中对几何进行分组来生成多个集合。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:83
@@ -326,12 +328,15 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>aMultiPoint</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_LineFromMultiPoint</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>aMultiPoint</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:111
 #, no-c-format
 msgid "<para>Creates a LineString from a MultiPoint geometry.</para>"
-msgstr ""
+msgstr "<para>从多点几何图形生成线串。</para>"
 
 #. Tag: para
 #: reference_constructor.xml:113
@@ -339,7 +344,7 @@ msgstr ""
 msgid ""
 "Use <xref linkend=\"ST_MakeLine\"/> to create lines from Point or LineString "
 "inputs."
-msgstr ""
+msgstr "使用<xref linkend=\"ST_MakeLine\"/> 从 Point 或 LineString 输入创建线。"
 
 #. Tag: title
 #: reference_constructor.xml:120 reference_constructor.xml:331
@@ -354,7 +359,7 @@ msgstr "例子"
 #: reference_constructor.xml:121
 #, no-c-format
 msgid "Create a 3D line string from a 3D MultiPoint"
-msgstr ""
+msgstr "从 3D 多点创建 3D 线串"
 
 #. Tag: programlisting
 #: reference_constructor.xml:122
@@ -371,7 +376,7 @@ msgstr ""
 #: reference_constructor.xml:129
 #, no-c-format
 msgid ", <xref linkend=\"ST_MakeLine\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_MakeLine\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:135
@@ -383,7 +388,7 @@ msgstr ""
 #: reference_constructor.xml:137
 #, no-c-format
 msgid "Creates a rectangular Polygon from minimum and maximum coordinates."
-msgstr ""
+msgstr "根据最小和最大坐标创建矩形多边形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:142
@@ -397,6 +402,13 @@ msgid ""
 "<paramdef choice=\"opt\"><type>integer</type> <parameter>srid=unknown</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakeEnvelope</function></funcdef> "
+"<paramdef><type>float</type> <parameter>xmin</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>ymin</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>xmax</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>ymax</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>integer</type> "
+"<parameter>srid=unknown</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:156
@@ -407,12 +419,14 @@ msgid ""
 "SRID. If no SRID is specified the unknown spatial reference system (SRID 0) "
 "is used."
 msgstr ""
+"根据最小值和最大值 X 和 Y 生成矩形多边形。 输入值必须与 SRID 指定的空间参考系统匹配。如果未指定 SRID，则使用未知空间参考系统 "
+"（SRID 0）。"
 
 #. Tag: para
 #: reference_constructor.xml:160
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "可用性：1.5"
 
 #. Tag: para
 #: reference_constructor.xml:161
@@ -420,7 +434,7 @@ msgstr ""
 msgid ""
 "Enhanced: 2.0: Ability to specify an envelope without specifying an SRID was "
 "introduced."
-msgstr ""
+msgstr "增强：2.0：引入了在不指定 SRID 的情况下指定外包矩形的功能。"
 
 #. Tag: title
 #: reference_constructor.xml:166
@@ -446,6 +460,8 @@ msgid ""
 ", <xref linkend=\"ST_MakeLine\"/>, <xref linkend=\"ST_MakePolygon\"/>, <xref "
 "linkend=\"ST_TileEnvelope\"/>"
 msgstr ""
+", <xref linkend=\"ST_MakeLine\"/>, <xref linkend=\"ST_MakePolygon\"/>, <xref"
+" linkend=\"ST_TileEnvelope\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:177
@@ -457,7 +473,7 @@ msgstr "ST_MakeLine"
 #: reference_constructor.xml:179
 #, no-c-format
 msgid "Creates a LineString from Point, MultiPoint, or LineString geometries."
-msgstr ""
+msgstr "从Point, MultiPoint,或LineString geometries创建LineString。"
 
 #. Tag: funcsynopsis
 #: reference_constructor.xml:183
@@ -480,7 +496,7 @@ msgstr ""
 msgid ""
 "Creates a LineString containing the points of Point, MultiPoint, or "
 "LineString geometries. Other geometry types cause an error."
-msgstr ""
+msgstr "创建包含 Point、MultiPoint 或 LineString 几何图形的点的 LineString。 其他几何类型会导致错误。"
 
 #. Tag: para
 #: reference_constructor.xml:210
@@ -491,6 +507,9 @@ msgid ""
 "<varname>ORDER BY</varname> in the function call, or a subquery with an "
 "<varname>ORDER BY</varname> clause."
 msgstr ""
+"<emphasis "
+"role=\"bold\">第三种形式：</emphasis>接受几何行集的聚合函数。为了确保输入几何的顺序，请在函数调用中使用<varname>ORDER"
+" BY</varname>，或使用带有<varname>ORDER BY</varname>子句的子查询。"
 
 #. Tag: para
 #: reference_constructor.xml:214
@@ -501,20 +520,22 @@ msgid ""
 "collapsed. <xref linkend=\"ST_RemoveRepeatedPoints\"/> can be used to "
 "collapse repeated points from the output LineString."
 msgstr ""
+"输入 LineString 开头的重复节点将折叠为单个点。 Point 和 MultiPoint 输入中的重复点不会折叠。 <xref "
+"linkend=\"ST_RemoveRepeatedPoints\"/>可用于折叠输出 LineString 中的重复点。"
 
 #. Tag: para
 #: reference_constructor.xml:222
 #, no-c-format
 msgid ""
 "Availability: 2.3.0 - Support for MultiPoint input elements was introduced"
-msgstr ""
+msgstr "可用性：2.3.0 - 引入了对MultiPoint输入元素的支持"
 
 #. Tag: para
 #: reference_constructor.xml:223
 #, no-c-format
 msgid ""
 "Availability: 2.0.0 - Support for LineString input elements was introduced"
-msgstr ""
+msgstr "可用性：2.0.0 - 引入了对 LineString 输入元素的支持"
 
 #. Tag: para
 #: reference_constructor.xml:224
@@ -523,6 +544,7 @@ msgid ""
 "Availability: 1.4.0 - ST_MakeLine(geomarray) was introduced. ST_MakeLine "
 "aggregate functions was enhanced to handle more points faster."
 msgstr ""
+"可用性：1.4.0 - 引入了 ST_MakeLine(geomarray)。 ST_MakeLine 聚合函数得到增强，可以更快地处理更多点。"
 
 #. Tag: title
 #: reference_constructor.xml:229
@@ -534,7 +556,7 @@ msgstr ""
 #: reference_constructor.xml:231
 #, no-c-format
 msgid "Create a line composed of two points."
-msgstr ""
+msgstr "生成一条由两个点组成的线。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:232
@@ -551,7 +573,7 @@ msgstr ""
 #: reference_constructor.xml:234
 #, no-c-format
 msgid "Create a 3D line from two 3D points."
-msgstr ""
+msgstr "从两个三维点生成三维线。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:235
@@ -568,7 +590,7 @@ msgstr ""
 #: reference_constructor.xml:237
 #, no-c-format
 msgid "Create a line from two disjoint LineStrings."
-msgstr ""
+msgstr "从两个未连接的线串生成一条线。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:238
@@ -592,7 +614,7 @@ msgstr ""
 #: reference_constructor.xml:244
 #, no-c-format
 msgid "Create a line from an array formed by a subquery with ordering."
-msgstr ""
+msgstr "从由带排序的子查询形成的数组创建一条线。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:245
@@ -606,7 +628,7 @@ msgstr ""
 #: reference_constructor.xml:247
 #, no-c-format
 msgid "Create a 3D line from an array of 3D points"
-msgstr ""
+msgstr "从三维点数组生成三维线"
 
 #. Tag: programlisting
 #: reference_constructor.xml:248
@@ -635,6 +657,8 @@ msgid ""
 "and creates one record for each track. The result geometries are LineStrings "
 "composed of the GPS track points in the order of travel."
 msgstr ""
+"此示例从一组轨迹中查询基于时间的 GPS 点序列，并为每个轨迹创建一条记录。 结果几何图形是由按行进顺序的 GPS 轨迹点组成的 "
+"LineStrings。"
 
 #. Tag: para
 #: reference_constructor.xml:257
@@ -642,7 +666,7 @@ msgstr ""
 msgid ""
 "Using aggregate <varname>ORDER BY</varname> provides a correctly-ordered "
 "LineString."
-msgstr ""
+msgstr "<varname>ORDER BY</varname>子句可用于以正确的顺序生成线串。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:258
@@ -659,7 +683,7 @@ msgstr ""
 msgid ""
 "Prior to PostgreSQL 9, ordering in a subquery can be used. However, "
 "sometimes the query plan may not respect the order of the subquery."
-msgstr ""
+msgstr "在PostgreSQL 9之前，可以使用子查询中的排序。但是，查询计划可能不遵循子查询的顺序。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:262
@@ -680,6 +704,9 @@ msgid ""
 "linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_MakePoint\"/>, <xref "
 "linkend=\"ST_Point\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsEWKT\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
+"linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_MakePoint\"/>, <xref "
+"linkend=\"ST_Point\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:280
@@ -691,7 +718,7 @@ msgstr ""
 #: reference_constructor.xml:282
 #, no-c-format
 msgid "Creates a 2D, 3DZ or 4D Point."
-msgstr ""
+msgstr "创建 2D、3DZ 或 4D 点。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:287
@@ -701,6 +728,9 @@ msgid ""
 "<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>y</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePoint</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef>"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:294
@@ -711,6 +741,10 @@ msgid ""
 "<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>z</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePoint</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>z</parameter></paramdef>"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:302
@@ -722,6 +756,11 @@ msgid ""
 "<paramdef><type>float</type> <parameter>z</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>m</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePoint</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>z</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>m</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:315
@@ -753,7 +792,7 @@ msgstr ""
 msgid ""
 "For geodetic coordinates, <varname>X</varname> is longitude and <varname>Y</"
 "varname> is latitude"
-msgstr ""
+msgstr "对于大地坐标，<varname>X</varname>是经度， <varname>Y</varname>是纬度"
 
 #. Tag: programlisting
 #: reference_constructor.xml:332
@@ -793,7 +832,7 @@ msgstr ""
 #: reference_constructor.xml:344
 #, no-c-format
 msgid "Creates a Point from X, Y and M values."
-msgstr ""
+msgstr "根据 X、Y 和 M 值创建一个点。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:349
@@ -804,6 +843,10 @@ msgid ""
 "<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>m</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePointM</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>m</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:361
@@ -825,13 +868,13 @@ msgstr ""
 msgid ""
 "is used for text output because <xref linkend=\"ST_AsText\"/> does not "
 "support M values."
-msgstr ""
+msgstr "ST_AsEWKT用于字符串输出。这是因为<xref linkend=\"ST_AsText\"/>与 M 值不对应。"
 
 #. Tag: para
 #: reference_constructor.xml:374
 #, no-c-format
 msgid "Create point with unknown SRID."
-msgstr ""
+msgstr "生成具有未知 SRID 的点。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:375
@@ -849,7 +892,7 @@ msgstr ""
 #: reference_constructor.xml:377
 #, no-c-format
 msgid "Create point with a measure in the WGS 84 geodetic coordinate system."
-msgstr ""
+msgstr "在 WGS 84 地理坐标系中生成具有 M 值的点。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:378
@@ -866,7 +909,7 @@ msgstr ""
 #: reference_constructor.xml:380
 #, no-c-format
 msgid "Get measure of created point."
-msgstr ""
+msgstr "获取生成点的 M 值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:381
@@ -895,7 +938,7 @@ msgstr ""
 #: reference_constructor.xml:393
 #, no-c-format
 msgid "Creates a Polygon from a shell and optional list of holes."
-msgstr ""
+msgstr "从壳和可选的孔列表创建多边形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:398
@@ -904,6 +947,8 @@ msgid ""
 "<funcdef>geometry <function>ST_MakePolygon</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePolygon</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef>"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:404
@@ -914,6 +959,11 @@ msgid ""
 "paramdef> <paramdef><type>geometry[]</type> <parameter>interiorlinestrings</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MakePolygon</function></funcdef> "
+"<paramdef><type>geometry</type> "
+"<parameter>outerlinestring</parameter></paramdef> "
+"<paramdef><type>geometry[]</type> "
+"<parameter>interiorlinestrings</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:415
@@ -921,14 +971,14 @@ msgstr ""
 msgid ""
 "Creates a Polygon formed by the given shell and optional array of holes. "
 "Input geometries must be closed LineStrings (rings)."
-msgstr ""
+msgstr "创建由给定壳和可选孔阵列形成的多边形。 输入几何图形必须是闭合的线串（环）。"
 
 #. Tag: para
 #: reference_constructor.xml:418
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 1:</emphasis> Accepts one shell LineString."
-msgstr ""
+msgstr "<emphasis role=\"bold\">形式1:</emphasis>接受单个外壳线串。"
 
 #. Tag: para
 #: reference_constructor.xml:419
@@ -938,6 +988,8 @@ msgid ""
 "an array of inner (hole) LineStrings. A geometry array can be constructed "
 "using the PostgreSQL array_agg(), ARRAY[] or ARRAY() constructs."
 msgstr ""
+"<emphasis role=\"bold\">形式2:</emphasis> 接受外壳 LineString 和内部（孔）LineString "
+"数组。可以使用 PostgreSQL array_agg()、ARRAY[] 或 ARRAY() 结构来构造几何数组。"
 
 #. Tag: para
 #: reference_constructor.xml:423 reference_constructor.xml:695
@@ -947,6 +999,8 @@ msgid ""
 "\"ST_LineMerge\"/> to generate a LineString, or <xref linkend=\"ST_Dump\"/> "
 "to extract LineStrings."
 msgstr ""
+"此函数不接受多行字符串。 使用 <xref linkend=\"ST_LineMerge\"/>生成线串。它还使用<xref "
+"linkend=\"ST_Dump\"/> 来提取线串。"
 
 #. Tag: title
 #: reference_constructor.xml:431
@@ -958,7 +1012,7 @@ msgstr ""
 #: reference_constructor.xml:432
 #, no-c-format
 msgid "Create a Polygon from a 2D LineString."
-msgstr ""
+msgstr "从 2D 线串生成多边形。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:433
@@ -975,6 +1029,8 @@ msgid ""
 "Create a Polygon from an open LineString, using <xref linkend=\"ST_StartPoint"
 "\"/> and <xref linkend=\"ST_AddPoint\"/> to close it."
 msgstr ""
+"使用 <xref linkend=\"ST_StartPoint\"/> 和 <xref "
+"linkend=\"ST_AddPoint\"/>闭合开放线串以生成面。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:437
@@ -991,7 +1047,7 @@ msgstr ""
 #: reference_constructor.xml:439
 #, no-c-format
 msgid "Create a Polygon from a 3D LineString"
-msgstr ""
+msgstr "从 3D 线串生成多边形"
 
 #. Tag: programlisting
 #: reference_constructor.xml:440
@@ -1009,7 +1065,7 @@ msgstr ""
 #: reference_constructor.xml:441
 #, no-c-format
 msgid "Create a Polygon from a LineString with measures"
-msgstr ""
+msgstr "从具有 M 值的线串生成多边形"
 
 #. Tag: programlisting
 #: reference_constructor.xml:442
@@ -1033,7 +1089,7 @@ msgstr ""
 #: reference_constructor.xml:447
 #, no-c-format
 msgid "Create a donut Polygon with an extra hole"
-msgstr ""
+msgstr "创建一个带有额外孔的环形多边形"
 
 #. Tag: programlisting
 #: reference_constructor.xml:448
@@ -1061,6 +1117,11 @@ msgid ""
 "this will produce an invalid polygon.) Using a LEFT JOIN ensures all "
 "provinces are included even if they have no lakes."
 msgstr ""
+"创建一组省份边界，其中的孔代表湖泊。输入是省份多边形/多边形表和水域线串表。 形成湖泊的线是通过使用<xref "
+"linkend=\"ST_IsClosed\"/>确定的。 使用<xref linkend=\"ST_Boundary\"/> 提取省份线条。 "
+"根据<code>ST_MakePolygon</code> 的要求，通过使用 <xref "
+"linkend=\"ST_LineMerge\"/>将边界强制为单个 LineString。 "
+"（但是，请注意，如果一个省份拥有多个区域或拥有岛屿，这将生成无效的多边形。）使用 LEFT JOIN 可确保包括所有省份，即使它们没有湖泊。"
 
 #. Tag: para
 #: reference_constructor.xml:462
@@ -1068,7 +1129,7 @@ msgstr ""
 msgid ""
 "The CASE construct is used because passing a null array into ST_MakePolygon "
 "results in a NULL return value."
-msgstr ""
+msgstr "使用 CASE 构造是因为将空数组传递到 ST_MakePolygon 会导致 NULL 返回值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:465
@@ -1091,7 +1152,7 @@ msgstr ""
 msgid ""
 "Another technique is to utilize a correlated subquery and the ARRAY() "
 "constructor that converts a row set to an array."
-msgstr ""
+msgstr "另一种技术是利用相关子查询和 ARRAY() 构造函数将行集转换为数组。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:469
@@ -1134,6 +1195,9 @@ msgid ""
 "<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>y</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Point</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef>"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:496
@@ -1144,6 +1208,11 @@ msgid ""
 "<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
 "<paramdef><type>integer</type> <parameter>srid=unknown</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Point</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>integer</type> "
+"<parameter>srid=unknown</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:508
@@ -1160,13 +1229,13 @@ msgstr ""
 msgid ""
 "Enhanced: 3.2.0 srid as an extra optional argument was added. Older installs "
 "require combining with ST_SetSRID to mark the srid on the geometry."
-msgstr ""
+msgstr "增强：3.2.0 srid作为额外的可选参数被添加。 较旧的安装需要与 ST_SetSRID 结合以在几何体上标记 srid。"
 
 #. Tag: para
 #: reference_constructor.xml:513
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 6.1.2"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 6.1.2"
 
 #. Tag: title
 #: reference_constructor.xml:519
@@ -1251,6 +1320,8 @@ msgid ""
 "example a point in Pennsylvania State Plane feet (SRID 2273) is projected to "
 "WGS84 (SRID 4326)."
 msgstr ""
+"如果点的坐标不在地理坐标系（如 WGS84）中，则必须先执行坐标变换，然后再将其投射到地理。在此示例中，宾夕法尼亚州平面英尺 （SRID 2273） "
+"上的点将转换为 WGS84 （SRID 4326）。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:542
@@ -1293,6 +1364,12 @@ msgid ""
 "choice=\"opt\"><type>integer</type> <parameter>srid=unknown</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_PointZ</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>z</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>integer</type> "
+"<parameter>srid=unknown</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:574
@@ -1300,7 +1377,7 @@ msgstr ""
 msgid ""
 "Returns an Point with the given X, Y and Z coordinate values, and optionally "
 "an SRID number."
-msgstr ""
+msgstr "生成具有给定 X、Y 和 Z 坐标值的点，如果给定，则还具有 SRID 值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:580
@@ -1327,6 +1404,8 @@ msgid ""
 ", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointM\"/>, <xref linkend="
 "\"ST_PointZM\"/>"
 msgstr ""
+", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointM\"/>, <xref "
+"linkend=\"ST_PointZM\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:593
@@ -1352,7 +1431,7 @@ msgstr ""
 msgid ""
 "Returns an Point with the given X, Y and M coordinate values, and optionally "
 "an SRID number."
-msgstr ""
+msgstr "生成一个点，该点给定了 X、Y 和 M 坐标值，如果给定，则还具有 SRID 值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:617
@@ -1379,6 +1458,8 @@ msgid ""
 ", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointZ\"/>, <xref linkend="
 "\"ST_PointZM\"/>"
 msgstr ""
+", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointZ\"/>, <xref "
+"linkend=\"ST_PointZM\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:631
@@ -1398,6 +1479,13 @@ msgid ""
 "choice=\"opt\"><type>integer</type> <parameter>srid=unknown</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_PointZM</function></funcdef> "
+"<paramdef><type>float</type> <parameter>x</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>y</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>z</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>m</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>integer</type> "
+"<parameter>srid=unknown</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:650
@@ -1405,7 +1493,7 @@ msgstr ""
 msgid ""
 "Returns an Point with the given X, Y, Z and M coordinate values, and "
 "optionally an SRID number."
-msgstr ""
+msgstr "生成一个点，该点给定了 X，Y，Z，M 坐标值，如果给定，则还具有 SRID 值。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:656
@@ -1432,6 +1520,8 @@ msgid ""
 ", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointM\"/>, <xref linkend="
 "\"ST_PointZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
 msgstr ""
+", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_PointM\"/>, <xref "
+"linkend=\"ST_PointZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:669
@@ -1443,7 +1533,7 @@ msgstr ""
 #: reference_constructor.xml:670
 #, no-c-format
 msgid "Creates a Polygon from a LineString with a specified SRID."
-msgstr ""
+msgstr "从具有指定 SRID 的线串创建多边形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:675
@@ -1454,6 +1544,10 @@ msgid ""
 "paramdef> <paramdef><type>integer </type> <parameter>srid</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Polygon</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>lineString</parameter></paramdef> <paramdef><type>integer </type>"
+" <parameter>srid</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:686
@@ -1461,7 +1555,7 @@ msgstr ""
 msgid ""
 "Returns a polygon built from the given LineString and sets the spatial "
 "reference system from the <varname>srid</varname>."
-msgstr ""
+msgstr "返回根据给定 LineString 构建的多边形，并根据<varname>srid</varname>设置空间参考系统。"
 
 #. Tag: para
 #: reference_constructor.xml:689
@@ -1469,7 +1563,7 @@ msgstr ""
 msgid ""
 "ST_Polygon is similar to <xref linkend=\"ST_MakePolygon\"/> Variant 1 with "
 "the addition of setting the SRID."
-msgstr ""
+msgstr "ST_Polygon类似于<xref linkend=\"ST_MakePolygon\"/> 格式 1，但添加了 SRID 设置。"
 
 #. Tag: para
 #: reference_constructor.xml:691
@@ -1478,24 +1572,26 @@ msgid ""
 "To create polygons with holes use <xref linkend=\"ST_MakePolygon\"/> Variant "
 "2 and then <xref linkend=\"ST_SetSRID\"/>."
 msgstr ""
+"要创建带孔的多边形，请使用 <xref linkend=\"ST_MakePolygon\"/> 格式 2，然后使用 <xref "
+"linkend=\"ST_SetSRID\"/>。"
 
 #. Tag: para
 #: reference_constructor.xml:699
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_constructor.xml:700
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.3.2"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 8.3.2"
 
 #. Tag: para
 #: reference_constructor.xml:708
 #, no-c-format
 msgid "Create a 2D polygon."
-msgstr ""
+msgstr "生成二维多边形。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:709
@@ -1512,7 +1608,7 @@ msgstr ""
 #: reference_constructor.xml:710
 #, no-c-format
 msgid "Create a 3D polygon."
-msgstr ""
+msgstr "生成三维多边形。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:711
@@ -1533,6 +1629,9 @@ msgid ""
 "linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_LineMerge\"/>, <xref "
 "linkend=\"ST_MakePolygon\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsText\"/>, <xref linkend=\"ST_GeomFromEWKT\"/>, <xref "
+"linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_LineMerge\"/>, <xref "
+"linkend=\"ST_MakePolygon\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:725
@@ -1548,6 +1647,10 @@ msgid ""
 "Web_Mercator_projection\">Web Mercator</ulink> (SRID:3857) using the <ulink "
 "url=\"https://en.wikipedia.org/wiki/Tiled_web_map\">XYZ tile system</ulink>."
 msgstr ""
+"使用 <ulink url=\"https://en.wikipedia.org/wiki/Tiled_web_map\">XYZ "
+"切片系统</ulink>在 <ulink "
+"url=\"https://en.wikipedia.org/wiki/Web_Mercator_projection\">Web "
+"Mercator</ulink> （SRID：3857） 中创建矩形多边形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:731
@@ -1562,6 +1665,15 @@ msgid ""
 "20037508.342789)</parameter></paramdef> <paramdef choice=\"opt"
 "\"><type>float</type> <parameter>margin=0.0</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_TileEnvelope</function></funcdef> "
+"<paramdef><type>integer</type> <parameter>tileZoom</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>tileX</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>tileY</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>geometry</type> "
+"<parameter>bounds=SRID=3857;LINESTRING(-20037508.342789 "
+"-20037508.342789,20037508.342789 20037508.342789)</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float</type> "
+"<parameter>margin=0.0</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:745
@@ -1599,13 +1711,13 @@ msgstr ""
 #: reference_constructor.xml:749
 #, no-c-format
 msgid "Enhanced: 3.1.0 Added margin parameter."
-msgstr ""
+msgstr "增强：添加了3.1.0 margin 参数。"
 
 #. Tag: para
 #: reference_constructor.xml:750
 #, no-c-format
 msgid "Availability: 3.0.0"
-msgstr ""
+msgstr "可用性：3.0.0"
 
 #. Tag: title
 #: reference_constructor.xml:754
@@ -1644,7 +1756,7 @@ msgstr ""
 msgid ""
 "Returns a set of hexagons and cell indices that completely cover the bounds "
 "of the geometry argument."
-msgstr ""
+msgstr "返回一组完全覆盖几何参数边界的六边形和单元格索引。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:773
@@ -1654,6 +1766,9 @@ msgid ""
 "<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>bounds</parameter></paramdef>"
 msgstr ""
+"<funcdef>setof record <function>ST_HexagonGrid</function></funcdef> "
+"<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>bounds</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:784
@@ -1666,13 +1781,17 @@ msgid ""
 "tiling of the plane, Tiling(SRS, Size). This function answers the question: "
 "what hexagons in a given Tiling(SRS, Size) overlap with a given bounds."
 msgstr ""
+"从平面六边形格网的概念开始。（不是地球仪的六边形格网，这不是<ulink "
+"url=\"https://github.com/uber/h3\">H3</ulink>格网方案。）对于给定的平面 SRS 和给定的边缘大小，从 "
+"SRS 的原点开始，有一种独特的平面六边形格网，Tiling(SRS, Size)。此函数回答了以下问题：给定 Tiling(SRS, Size) "
+"中的哪些六边形与给定边界重叠。"
 
 #. Tag: para
 #: reference_constructor.xml:796
 #, no-c-format
 msgid ""
 "The SRS for the output hexagons is the SRS provided by the bounds geometry."
-msgstr ""
+msgstr "输出六边形的 SRS 是边界几何体提供的 SRS。"
 
 #. Tag: para
 #: reference_constructor.xml:797
@@ -1681,14 +1800,14 @@ msgid ""
 "Doubling or tripling the edge size of the hexagon generates a new parent "
 "tiling that fits with the origin tiling. Unfortunately, it is not possible "
 "to generate parent hexagon tilings that the child tiles perfectly fit inside."
-msgstr ""
+msgstr "将六边形的边缘尺寸加倍或三倍会生成与原始格网相匹配的新父格网。不幸的是，不可能生成子格网完全适合内部的父六边形格网。"
 
 #. Tag: para
 #: reference_constructor.xml:805 reference_constructor.xml:861
 #: reference_constructor.xml:904 reference_constructor.xml:963
 #, no-c-format
 msgid "Availability: 3.1.0"
-msgstr ""
+msgstr "可用性：3.1.0"
 
 #. Tag: title
 #: reference_constructor.xml:810
@@ -1703,7 +1822,7 @@ msgid ""
 "To do a point summary against a hexagonal tiling, generate a hexagon grid "
 "using the extent of the points as the bounds, then spatially join to that "
 "grid."
-msgstr ""
+msgstr "要针对六边形格网进行点聚合，请使用点的范围作为边界生成六边形网格，然后在空间上连接到该网格。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:813
@@ -1752,6 +1871,8 @@ msgid ""
 "a prior table in the FROM list. So CROSS JOIN LATERAL, CROSS JOIN, or just "
 "plain , are equivalent constructs for this example."
 msgstr ""
+"当引用 FROM 列表中的先前表时，LATERAL关键字隐含在返回集合的函数中。因此，CROSS JOIN LATERAL、CROSS JOIN "
+"或简单的 CROSS JOIN LATERAL 是本示例的等效构造。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:826
@@ -1775,6 +1896,8 @@ msgid ""
 ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SquareGrid\"/>, <xref "
 "linkend=\"ST_TileEnvelope\"/>"
 msgstr ""
+", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SquareGrid\"/>, <xref "
+"linkend=\"ST_TileEnvelope\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:836
@@ -1788,7 +1911,7 @@ msgstr ""
 msgid ""
 "Returns a single hexagon, using the provided edge size and cell coordinate "
 "within the hexagon grid space."
-msgstr ""
+msgstr "使用提供的边尺寸和六边形网格空间内的单元坐标返回单个六边形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:843
@@ -1801,6 +1924,12 @@ msgid ""
 "<paramdef choice=\"opt\"><type>geometry</type> <parameter>origin</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Hexagon</function></funcdef> "
+"<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>cell_i</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>cell_j</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>geometry</type> "
+"<parameter>origin</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:856
@@ -1810,6 +1939,9 @@ msgid ""
 "but generates just one hexagon at the desired cell coordinate. Optionally, "
 "can adjust origin coordinate of the tiling, the default origin is at 0,0."
 msgstr ""
+"使用与 <xref "
+"linkend=\"ST_HexagonGrid\"/>相同的六边形格网概念，但在所需的单元格坐标处仅生成一个六边形。（可选）可以调整格网的原点坐标，默认原点为"
+" 0,0。"
 
 #. Tag: para
 #: reference_constructor.xml:859
@@ -1817,7 +1949,7 @@ msgstr ""
 msgid ""
 "Hexagons are generated with no SRID set, so use <xref linkend=\"ST_SetSRID\"/"
 "> to set the SRID to the one you expect."
-msgstr ""
+msgstr "生成的六边形没有设置 SRID，因此请使用 <xref linkend=\"ST_SetSRID\"/> 将 SRID 设置为您期望的值。"
 
 #. Tag: title
 #: reference_constructor.xml:865
@@ -1843,7 +1975,7 @@ msgstr ""
 #: reference_constructor.xml:870
 #, no-c-format
 msgid ", <xref linkend=\"ST_HexagonGrid\"/>, <xref linkend=\"ST_Square\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_HexagonGrid\"/>, <xref linkend=\"ST_Square\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:876
@@ -1857,7 +1989,7 @@ msgstr ""
 msgid ""
 "Returns a set of grid squares and cell indices that completely cover the "
 "bounds of the geometry argument."
-msgstr ""
+msgstr "返回一组完全覆盖几何参数边界的网格正方形和单元格索引。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:882
@@ -1867,6 +1999,9 @@ msgid ""
 "<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>bounds</parameter></paramdef>"
 msgstr ""
+"<funcdef>setof record <function>ST_SquareGrid</function></funcdef> "
+"<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>bounds</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:893
@@ -1878,13 +2013,15 @@ msgid ""
 "the question: what grids in a given Tiling(SRS, Size) overlap with a given "
 "bounds."
 msgstr ""
+"从平面正方形格网的概念开始。对于给定的平面 SRS 和给定的边缘尺寸，从 SRS 的原点开始，存在一个独特的平面方形格网，Tiling(SRS, "
+"Size)。此函数回答了以下问题：给定 Tiling(SRS, Size) 中的哪些网格与给定边界重叠。"
 
 #. Tag: para
 #: reference_constructor.xml:899
 #, no-c-format
 msgid ""
 "The SRS for the output squares is the SRS provided by the bounds geometry."
-msgstr ""
+msgstr "输出正方形的 SRS 是边界几何的 SRS。"
 
 #. Tag: para
 #: reference_constructor.xml:900
@@ -1893,7 +2030,7 @@ msgid ""
 "Doubling or edge size of the square generates a new parent tiling that "
 "perfectly fits with the original tiling. Standard web map tilings in "
 "mercator are just powers-of-two square grids in the mercator plane."
-msgstr ""
+msgstr "正方形的加倍或边缘大小会生成与原始格网完美契合的新父格网。墨卡托中的标准网络地图格网只是墨卡托平面中的两个平方网格的幂。"
 
 #. Tag: title
 #: reference_constructor.xml:909
@@ -1908,7 +2045,7 @@ msgid ""
 "The grid will fill the whole bounds of the country, so if you want just "
 "squares that touch the country you will have to filter afterwards with "
 "ST_Intersects."
-msgstr ""
+msgstr "网格将填充国家/地区的整个边界，因此如果您只想接触国家/地区的方块，则必须随后使用 ST_Intersects 进行过滤。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:912
@@ -1937,6 +2074,7 @@ msgid ""
 "Note the estimated extent might be off from actual extent, so be cautious "
 "and at very least make sure you've analyzed your table."
 msgstr ""
+"要针对方形格网进行点聚合，请使用点的范围作为边界生成方形网格，然后在空间上连接到该网格。请注意，估计范围可能与实际范围有所不同，因此请务必谨慎，至少确保您已分析了表。"
 
 #. Tag: programlisting
 #: reference_constructor.xml:919
@@ -1966,7 +2104,7 @@ msgstr ""
 msgid ""
 "This yields the same result as the first example but will be slower for a "
 "large number of points"
-msgstr ""
+msgstr "这会产生与第一个示例相同的结果，但对于大量点来说会变慢"
 
 #. Tag: programlisting
 #: reference_constructor.xml:925
@@ -1991,6 +2129,8 @@ msgid ""
 ", <xref linkend=\"ST_HexagonGrid\"/> , <xref linkend=\"ST_EstimatedExtent\"/"
 "> , <xref linkend=\"ST_SetSRID\"/>"
 msgstr ""
+", <xref linkend=\"ST_HexagonGrid\"/> , <xref "
+"linkend=\"ST_EstimatedExtent\"/> , <xref linkend=\"ST_SetSRID\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:938
@@ -2004,7 +2144,7 @@ msgstr ""
 msgid ""
 "Returns a single square, using the provided edge size and cell coordinate "
 "within the square grid space."
-msgstr ""
+msgstr "使用提供的边缘大小和正方形网格空间内的单元格坐标返回单个正方形。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:945
@@ -2017,6 +2157,12 @@ msgid ""
 "<paramdef choice=\"opt\"><type>geometry</type> <parameter>origin</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Square</function></funcdef> "
+"<paramdef><type>float8</type> <parameter>size</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>cell_i</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>cell_j</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>geometry</type> "
+"<parameter>origin</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:958
@@ -2026,6 +2172,9 @@ msgid ""
 "but generates just one square at the desired cell coordinate. Optionally, "
 "can adjust origin coordinate of the tiling, the default origin is at 0,0."
 msgstr ""
+"使用与<xref "
+"linkend=\"ST_SquareGrid\"/>相同的正方形格网概念，但仅在所需的单元格坐标处生成一个正方形。（可选）可以调整平铺的原点坐标，默认原点为"
+" 0,0。"
 
 #. Tag: para
 #: reference_constructor.xml:961
@@ -2054,7 +2203,7 @@ msgstr ""
 #: reference_constructor.xml:972
 #, no-c-format
 msgid ", <xref linkend=\"ST_SquareGrid\"/>, <xref linkend=\"ST_Hexagon\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SquareGrid\"/>, <xref linkend=\"ST_Hexagon\"/>"
 
 #. Tag: refname
 #: reference_constructor.xml:980
@@ -2068,7 +2217,7 @@ msgstr ""
 msgid ""
 "Returns the input letters rendered as geometry with a default start position "
 "at the origin and default text height of 100."
-msgstr ""
+msgstr "返回渲染为几何图形的输入字母，默认起始位置位于原点，默认文本高度为 100。"
 
 #. Tag: funcprototype
 #: reference_constructor.xml:985
@@ -2079,6 +2228,10 @@ msgid ""
 "<paramdef choice=\"opt\"><type>json</type> <parameter> font</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_Letters</function></funcdef> "
+"<paramdef><type>text</type> <parameter> letters</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>json</type> <parameter> "
+"font</parameter></paramdef>"
 
 #. Tag: para
 #: reference_constructor.xml:996
@@ -2092,6 +2245,9 @@ msgid ""
 "with the fonts having a height of 1000 units from the bottom of the "
 "descenders to the tops of the capitals."
 msgstr ""
+"使用内置字体将字符串渲染为多边形几何体。默认文本高度为 100.0，即从下行字母底部到大写字母顶部的距离。默认起始位置将基线的起点置于原点。 "
+"覆盖字体涉及传入一个 json 映射，以字符为键，并以 base64 编码的 TWKB 作为字体形状，字体从下行底部到大写顶部的高度为 1000 "
+"个单位。"
 
 #. Tag: para
 #: reference_constructor.xml:999
@@ -2101,12 +2257,14 @@ msgid ""
 "the text, first apply the <code>ST_Scale</code> function and then apply the "
 "<code>ST_Translate</code> function."
 msgstr ""
+"默认情况下，文本是在原点生成的，因此要重新定位文本并调整文本大小，请首先应用 <code>ST_Scale</code> "
+"函数，然后应用<code>ST_Translate</code>函数。"
 
 #. Tag: para
 #: reference_constructor.xml:1001
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "可用性： 3.3.0"
 
 #. Tag: title
 #: reference_constructor.xml:1005
@@ -2142,4 +2300,4 @@ msgstr ""
 #: reference_constructor.xml:1022
 #, no-c-format
 msgid ", <xref linkend=\"ST_Scale\"/>, <xref linkend=\"ST_Translate\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Scale\"/>, <xref linkend=\"ST_Translate\"/>"

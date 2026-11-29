@@ -25,6 +25,8 @@ msgstr ""
 #, no-c-format
 msgid "These functions assist in defining tables containing geometry columns."
 msgstr ""
+"Ces fonctions permettent de définir des tables contenant des colonnes "
+"géométriques."
 
 #. Tag: title
 #: reference_management.xml:10
@@ -506,7 +508,7 @@ msgstr ""
 #: reference_management.xml:287
 #, no-c-format
 msgid "Returns the SRID defined for a geometry column."
-msgstr ""
+msgstr "Renvoie le SRID défini pour une colonne géométrique."
 
 #. Tag: funcprototype
 #: reference_management.xml:292
@@ -533,6 +535,10 @@ msgid ""
 "properly added (e.g. with the <xref linkend=\"AddGeometryColumn\"/> "
 "function), this function will not work."
 msgstr ""
+"Renvoie le SRID entier de la colonne géométrique spécifiée en effectuant une"
+" recherche dans la table GEOMETRY_COLUMNS. Si la colonne géométrique n'a pas"
+" été correctement ajoutée (par exemple avec la fonction <xref "
+"linkend=\"AddGeometryColumn\"/>), cette fonction ne fonctionnera pas."
 
 #. Tag: programlisting
 #: reference_management.xml:313
@@ -557,6 +563,8 @@ msgid ""
 "Ensures geometry columns are defined with type modifiers or have appropriate "
 "spatial constraints."
 msgstr ""
+"Assure que les colonnes géométriques sont définies avec des modificateurs de"
+" type ou qu'elles sont soumises à des contraintes spatiales appropriées."
 
 #. Tag: funcsynopsis
 #: reference_management.xml:333
@@ -802,6 +810,8 @@ msgid ""
 "Updates the SRID of all features in a geometry column, and the table "
 "metadata."
 msgstr ""
+"Met à jour le SRID de tous les éléments d'une colonne géométrique et les "
+"métadonnées de la table."
 
 #. Tag: funcsynopsis
 #: reference_management.xml:438
@@ -864,6 +874,8 @@ msgid ""
 "Insert geometries into roads table with a SRID set already using <link "
 "linkend=\"ST_GeomFromEWKT\">EWKT format</link>:"
 msgstr ""
+"Insérer des géométries dans une table roads avec un jeu de SRID utilisant "
+"déjà le format <link linkend=\"ST_GeomFromEWKT\">EWKT</link> :"
 
 #. Tag: programlisting
 #: reference_management.xml:505

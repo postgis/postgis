@@ -26,12 +26,16 @@ msgid ""
 "invalidity. There is also a function to create a valid geometry out of an "
 "invalid one."
 msgstr ""
+"Ces fonctions vérifient si les géométries sont valides selon la norme SFS de"
+" l'OGC. Elles fournissent également des informations sur la nature et la "
+"localisation de l'invalidité. Il existe également une fonction permettant de"
+" créer une géométrie valide à partir d'une géométrie invalide."
 
 #. Tag: title
 #: reference_validation.xml:15
 #, no-c-format
 msgid "Geometry Validation"
-msgstr ""
+msgstr "Validation de la géométrie"
 
 #. Tag: refname
 #: reference_validation.xml:19
@@ -43,7 +47,7 @@ msgstr ""
 #: reference_validation.xml:21
 #, no-c-format
 msgid "Tests if a geometry is well-formed in 2D."
-msgstr ""
+msgstr "Teste si une géométrie est bien formée en 2D."
 
 #. Tag: funcsynopsis
 #: reference_validation.xml:26
@@ -62,7 +66,7 @@ msgstr ""
 #: reference_validation.xml:186 reference_validation.xml:235
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_validation.xml:44
@@ -73,6 +77,11 @@ msgid ""
 "only tested in 2 dimensions. For geometries that are invalid, a PostgreSQL "
 "NOTICE is emitted providing details of why it is not valid."
 msgstr ""
+"Teste si une valeur ST_Geometry est bien formée et valide en 2D selon les "
+"règles de l'OGC. Pour les géométries à 3 et 4 dimensions, la validité est "
+"toujours testée uniquement en 2 dimensions. Pour les géométries qui ne sont "
+"pas valides, une NOTICE PostgreSQL est émise fournissant les détails de la "
+"raison pour laquelle elle n'est pas valide."
 
 #. Tag: para
 #: reference_validation.xml:49
@@ -82,6 +91,9 @@ msgid ""
 "values are documented in <xref linkend=\"ST_IsValidDetail\"/> This version "
 "does not print a NOTICE explaining invalidity."
 msgstr ""
+"Pour la version avec le paramètre <varname>flags</varname>, les valeurs "
+"prises en charge sont documentées dans <xref linkend=\"ST_IsValidDetail\"/> "
+"Cette version n'imprime pas de NOTICE expliquant l'invalidité."
 
 #. Tag: para
 #: reference_validation.xml:54
@@ -90,6 +102,8 @@ msgid ""
 "For more information on the definition of geometry validity, refer to <xref "
 "linkend=\"OGC_Validity\"/>"
 msgstr ""
+"Pour plus d'informations sur la définition de la validité des géométries, "
+"reportez-vous à <xref linkend=\"OGC_Validity\"/>"
 
 #. Tag: para
 #: reference_validation.xml:58
@@ -98,31 +112,34 @@ msgid ""
 "SQL-MM defines the result of ST_IsValid(NULL) to be 0, while PostGIS returns "
 "NULL."
 msgstr ""
+"SQL-MM définit le résultat de ST_IsValid(NULL) comme étant 0, alors que "
+"PostGIS renvoie NULL."
 
 #. Tag: para
 #: reference_validation.xml:61 reference_validation.xml:142
 #: reference_validation.xml:195 reference_validation.xml:285
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Effectué par le module GEOS."
 
 #. Tag: para
 #: reference_validation.xml:63
 #, no-c-format
 msgid "The version accepting flags is available starting with 2.0.0."
 msgstr ""
+"La version acceptant les flags est disponible à partir de la version 2.0.0."
 
 #. Tag: para
 #: reference_validation.xml:66
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_validation.xml:67
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.9"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3 : 5.1.9"
 
 #. Tag: para
 #: reference_validation.xml:70
@@ -131,6 +148,8 @@ msgid ""
 "Neither OGC-SFS nor SQL-MM specifications include a flag argument for "
 "ST_IsValid. The flag is a PostGIS extension."
 msgstr ""
+"Les spécifications de l'OGC-SFS et de SQL-MM ne comprennent pas d'argument "
+"de type flag pour ST_IsValid. L'indicateur est une extension de PostGIS."
 
 #. Tag: title
 #: reference_validation.xml:80 reference_validation.xml:147
@@ -138,7 +157,7 @@ msgstr ""
 #: reference_validation.xml:360
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_validation.xml:82
@@ -166,7 +185,7 @@ msgstr "Voir aussi"
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_IsValidReason\"/>, <xref linkend=\"ST_IsValidDetail\"/>,"
-msgstr ""
+msgstr ", <xref linkend=\"ST_IsValidReason\"/>, <xref linkend=\"ST_IsValidDetail\"/>,"
 
 #. Tag: refname
 #: reference_validation.xml:99
@@ -181,6 +200,8 @@ msgid ""
 "Returns a <varname>valid_detail</varname> row stating if a geometry is valid "
 "or if not a reason and a location."
 msgstr ""
+"Renvoie une ligne <varname>valid_detail</varname> indiquant si une géométrie"
+" est valide ou sinon une raison et une localisation."
 
 #. Tag: funcprototype
 #: reference_validation.xml:106
@@ -191,6 +212,10 @@ msgid ""
 "<paramdef choice=\"opt\"><type>integer </type> <parameter>flags</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>valid_detail <function>ST_IsValidDetail</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>integer </type> "
+"<parameter>flags</parameter></paramdef>"
 
 #. Tag: para
 #: reference_validation.xml:117
@@ -201,6 +226,11 @@ msgid ""
 "(<varname>reason</varname>) stating a reason why it is invalid and a "
 "geometry (<varname>location</varname>) pointing out where it is invalid."
 msgstr ""
+"Renvoie une ligne <varname>valid_detail</varname>, contenant un booléen "
+"(<varname>valid</varname>) indiquant si une géométrie est valide, un varchar"
+" (<varname>reason</varname>) indiquant une raison pour laquelle elle est "
+"invalide et une géométrie (<varname>location</varname>) indiquant où elle "
+"est invalide."
 
 #. Tag: para
 #: reference_validation.xml:122
@@ -210,6 +240,9 @@ msgid ""
 "<xref linkend=\"ST_IsValidReason\"/> to generate a detailed report of "
 "invalid geometries."
 msgstr ""
+"Utile pour améliorer la combinaison de <xref linkend=\"ST_IsValid\"/> et "
+"<xref linkend=\"ST_IsValidReason\"/> afin de générer un rapport détaillé des"
+" géométries invalides."
 
 #. Tag: para
 #: reference_validation.xml:124
@@ -218,12 +251,14 @@ msgid ""
 "The optional <varname>flags</varname> parameter is a bitfield. It can have "
 "the following values:"
 msgstr ""
+"Le paramètre facultatif <varname>flags</varname> est un champ de type bit. "
+"Il peut avoir les valeurs suivantes :"
 
 #. Tag: para
 #: reference_validation.xml:128
 #, no-c-format
 msgid "0: Use usual OGC SFS validity semantics."
-msgstr ""
+msgstr "0 : utiliser la sémantique de validité habituelle de l'OGC SFS."
 
 #. Tag: para
 #: reference_validation.xml:133
@@ -234,12 +269,16 @@ msgid ""
 "this is the validity model used by those tools. Note that this is invalid "
 "under the OGC model."
 msgstr ""
+"1 : Considérer certains types d'anneaux auto-touchants (coquilles inversées "
+"et trous exverts) comme valides. Ceci est également connu sous le nom de "
+"\"flag ESRI\", car c'est le modèle de validité utilisé par ces outils. Notez"
+" que cela n'est pas valide selon le modèle OGC."
 
 #. Tag: para
 #: reference_validation.xml:143 reference_validation.xml:287
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilité : 2.0.0"
 
 #. Tag: programlisting
 #: reference_validation.xml:149
@@ -289,7 +328,7 @@ msgstr ""
 #: reference_validation.xml:156
 #, no-c-format
 msgid ", <xref linkend=\"ST_IsValidReason\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_IsValidReason\"/>"
 
 #. Tag: refname
 #: reference_validation.xml:165
@@ -303,6 +342,8 @@ msgstr ""
 msgid ""
 "Returns text stating if a geometry is valid, or a reason for invalidity."
 msgstr ""
+"Renvoie un texte indiquant si une géométrie est valide, ou la raison de son "
+"invalidité."
 
 #. Tag: funcsynopsis
 #: reference_validation.xml:171
@@ -322,6 +363,8 @@ msgstr ""
 msgid ""
 "Returns text stating if a geometry is valid, or if invalid a reason why."
 msgstr ""
+"Renvoie un texte indiquant si une géométrie est valide ou, si elle est "
+"invalide, une raison pour laquelle elle l'est."
 
 #. Tag: para
 #: reference_validation.xml:190
@@ -330,6 +373,8 @@ msgid ""
 "Useful in combination with <xref linkend=\"ST_IsValid\"/> to generate a "
 "detailed report of invalid geometries and reasons."
 msgstr ""
+"Utile en combinaison avec <xref linkend=\"ST_IsValid\"/> pour générer un "
+"rapport détaillé des géométries invalides et des raisons."
 
 #. Tag: para
 #: reference_validation.xml:192
@@ -338,18 +383,20 @@ msgid ""
 "Allowed <varname>flags</varname> are documented in <xref "
 "linkend=\"ST_IsValidDetail\"/>."
 msgstr ""
+"Les <varname>flags</varname> autorisés sont documentés dans <xref "
+"linkend=\"ST_IsValidDetail\"/>."
 
 #. Tag: para
 #: reference_validation.xml:196
 #, no-c-format
 msgid "Availability: 1.4"
-msgstr ""
+msgstr "Disponibilité : 1.4"
 
 #. Tag: para
 #: reference_validation.xml:197
 #, no-c-format
 msgid "Availability: 2.0 version taking flags."
-msgstr ""
+msgstr "Disponibilité : la version 2.0 prend des flags."
 
 #. Tag: programlisting
 #: reference_validation.xml:202
@@ -411,7 +458,7 @@ msgstr ""
 #: reference_validation.xml:210
 #, no-c-format
 msgid ", <xref linkend=\"ST_Summary\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Summary\"/>"
 
 #. Tag: refname
 #: reference_validation.xml:216
@@ -423,7 +470,7 @@ msgstr ""
 #: reference_validation.xml:217
 #, no-c-format
 msgid "Attempts to make an invalid geometry valid without losing vertices."
-msgstr ""
+msgstr "Tente de rendre valide une géométrie invalide sans perdre de sommets."
 
 #. Tag: funcsynopsis
 #: reference_validation.xml:221
@@ -445,6 +492,9 @@ msgid ""
 "geometry without losing any of the input vertices. Valid geometries are "
 "returned unchanged."
 msgstr ""
+"La fonction tente de créer une représentation valide d'une géométrie "
+"invalide donnée sans perdre aucun des sommets d'entrée. Les géométries "
+"valides sont retournées inchangées."
 
 #. Tag: para
 #: reference_validation.xml:242
@@ -453,6 +503,9 @@ msgid ""
 "Supported inputs are: POINTS, MULTIPOINTS, LINESTRINGS, MULTILINESTRINGS, "
 "POLYGONS, MULTIPOLYGONS and GEOMETRYCOLLECTIONS containing any mix of them."
 msgstr ""
+"Les types de données pris en charge sont : POINTS, MULTIPOINTS, LINESTRINGS,"
+" MULTILINESTRINGS, POLYGONS, MULTIPOLYGONS et GEOMETRYCOLLECTIONS contenant "
+"n'importe quel mélange de ces éléments."
 
 #. Tag: para
 #: reference_validation.xml:248
@@ -462,6 +515,9 @@ msgid ""
 "a collection of lower-to-equal dimension geometries, or a geometry of lower "
 "dimension."
 msgstr ""
+"En cas de diminution de dimension (total ou partiel), la géométrie de sortie"
+" peut être une collection de géométries de dimension inférieure à égale, ou "
+"une géométrie de dimension inférieure."
 
 #. Tag: para
 #: reference_validation.xml:254
@@ -469,6 +525,8 @@ msgstr ""
 msgid ""
 "Single polygons may become multi-geometries in case of self-intersections."
 msgstr ""
+"Les polygones simples peuvent devenir des multigéométries en cas d'auto-"
+"intersections."
 
 #. Tag: para
 #: reference_validation.xml:258
@@ -484,7 +542,7 @@ msgstr ""
 #: reference_validation.xml:264
 #, no-c-format
 msgid "The \"method\" key has two values."
-msgstr ""
+msgstr "La clé \"method\" a deux valeurs."
 
 #. Tag: para
 #: reference_validation.xml:268
@@ -494,6 +552,9 @@ msgid ""
 "extracting all lines, noding that linework together, then building a value "
 "output from the linework."
 msgstr ""
+"Le \"linework\" est l'algorithme original, et construit des géométries "
+"valides en extrayant d'abord toutes les lignes, en codant ce linework "
+"ensemble, puis en construisant une sortie de valeur à partir du linework."
 
 #. Tag: para
 #: reference_validation.xml:273
@@ -503,6 +564,9 @@ msgid ""
 "exterior rings, building new geometry by unioning exterior rings, and then "
 "differencing all interior rings."
 msgstr ""
+"La \"structure\" est un algorithme qui distingue les anneaux intérieurs et "
+"extérieurs, construisant une nouvelle géométrie en réunissant les anneaux "
+"extérieurs, puis en différenciant tous les anneaux intérieurs."
 
 #. Tag: para
 #: reference_validation.xml:279
@@ -513,24 +577,31 @@ msgid ""
 "components that collapse to a lower dimensionality, for example a one-point "
 "linestring would be dropped."
 msgstr ""
+"La clé \"keepcollapsed\" est uniquement valable pour l'algorithme "
+"\"structure\" et prend la valeur \"true\" ou \"false\". Lorsqu'elle est "
+"définie sur \"false\", les composants géométriques qui se réduisent à une "
+"dimension inférieure, par exemple une ligne à un point, sont abandonnés."
 
 #. Tag: para
 #: reference_validation.xml:288
 #, no-c-format
 msgid "Enhanced: 2.0.1, speed improvements"
-msgstr ""
+msgstr "Amélioré : 2.0.1, améliorations de la vitesse"
 
 #. Tag: para
 #: reference_validation.xml:289
 #, no-c-format
 msgid "Enhanced: 2.1.0, added support for GEOMETRYCOLLECTION and MULTIPOINT."
 msgstr ""
+"Amélioration : 2.1.0, ajout du support pour GEOMETRYCOLLECTION et "
+"MULTIPOINT."
 
 #. Tag: para
 #: reference_validation.xml:290
 #, no-c-format
 msgid "Enhanced: 3.1.0, added removal of Coordinates with NaN values."
 msgstr ""
+"Amélioration : 3.1.0, suppression des coordonnées avec des valeurs NaN."
 
 #. Tag: para
 #: reference_validation.xml:291
@@ -539,12 +610,14 @@ msgid ""
 "Enhanced: 3.2.0, added algorithm options, 'linework' and 'structure' which "
 "requires GEOS &gt;= 3.10.0."
 msgstr ""
+"Amélioration : 3.2.0, ajout d'options d'algorithme, 'linework' et "
+"'structure' qui nécessite GEOS &gt;= 3.10.0."
 
 #. Tag: para
 #: reference_validation.xml:293
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_validation.xml:307
@@ -650,4 +723,4 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Collect\"/>, <xref linkend=\"ST_CollectionExtract\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Collect\"/>, <xref linkend=\"ST_CollectionExtract\"/>"

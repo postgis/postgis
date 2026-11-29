@@ -91,7 +91,7 @@ msgstr ""
 #: reference_troubleshooting.xml:134
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:47

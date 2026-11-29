@@ -107,7 +107,7 @@ msgstr ""
 #: reference_version.xml:525 reference_version.xml:562
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_version.xml:54

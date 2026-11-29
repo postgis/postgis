@@ -104,7 +104,7 @@ msgstr ""
 #: reference_validation.xml:195 reference_validation.xml:285
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Wird vom GEOS Modul ausgeführt"
 
 #. Tag: para
 #: reference_validation.xml:63
@@ -116,7 +116,7 @@ msgstr ""
 #: reference_validation.xml:66
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_validation.xml:67
@@ -138,7 +138,7 @@ msgstr ""
 #: reference_validation.xml:360
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: programlisting
 #: reference_validation.xml:82

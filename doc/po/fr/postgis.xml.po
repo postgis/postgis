@@ -30,7 +30,7 @@ msgstr "Manuel PostGIS &last_release_version;"
 #: postgis.xml:151
 #, no-c-format
 msgid "The PostGIS Development Group"
-msgstr ""
+msgstr "Le groupe de développement PostGIS"
 
 #. Tag: affiliation
 #: postgis.xml:157

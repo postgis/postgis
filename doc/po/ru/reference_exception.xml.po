@@ -91,7 +91,7 @@ msgstr ""
 #: reference_exception.xml:129
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_exception.xml:42

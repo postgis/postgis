@@ -323,7 +323,7 @@ msgstr ""
 #: reference_relationship.xml:1791
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_relationship.xml:131

@@ -624,7 +624,7 @@ msgstr ""
 msgid ""
 "Takes MARC21/XML geographic data as input and returns a PostGIS geometry "
 "object."
-msgstr ""
+msgstr "MARC21/XML 地理データを入力に取り、PostGIS ジオメトリーオブジェクトを返します。"
 
 #. Tag: funcprototype
 #: reference_input.xml:278
@@ -633,6 +633,8 @@ msgid ""
 "<funcdef> geometry <function>ST_GeomFromMARC21</function> </funcdef> "
 "<paramdef> <type>text </type> <parameter>marcxml</parameter> </paramdef>"
 msgstr ""
+"<funcdef> geometry <function>ST_GeomFromMARC21</function> </funcdef> "
+"<paramdef> <type>text </type> <parameter>marcxml</parameter> </paramdef>"
 
 #. Tag: para
 #: reference_input.xml:293
@@ -646,24 +648,29 @@ msgid ""
 "<varname>GEOMETRYCOLLECTION</varname> will be returned. It returns NULL if "
 "the MARC21/XML record does not contain any geographic data (datafield:034)."
 msgstr ""
+"この関数は MARC21/XML データから PostGIS ジオメトリーを生成するものです。<varname>POINT</varname> または "
+"<varname>POLYGON</varname> を含みます。同じ MARC21/XML データで複数の地理データが存在する場合には、 "
+"<varname>MULTIPOINT</varname> または <varname>MULTIPOLYGON</varname> "
+"を返します。データにジオメトリータイプが混じっている場合には、<varname>GEOMETRYCOLLECTION</varname> "
+"を返します。MARC21/XML データに地理データ (データフィールド:034) を含まない場合には NULL を返します。"
 
 #. Tag: para
 #: reference_input.xml:300
 #, no-c-format
 msgid "LOC MARC21/XML versions supported:"
-msgstr ""
+msgstr "対応する LOC MARC21/XML のバージョンは次の通りです。"
 
 #. Tag: ulink
 #: reference_input.xml:304
 #, no-c-format
 msgid "MARC21/XML 1.1"
-msgstr ""
+msgstr "MARC21/XML 1.1"
 
 #. Tag: para
 #: reference_input.xml:309
 #, no-c-format
 msgid "Availability: 3.3.0, requires libxml2 2.6+"
-msgstr ""
+msgstr "Availability: 3.3.0 libxml2 2.6以上が必要です。"
 
 #. Tag: para
 #: reference_input.xml:312
@@ -674,6 +681,8 @@ msgid ""
 "coordinates, so this function will always return a geometry with "
 "<varname>SRID 0</varname>."
 msgstr ""
+"MARC21/XML コード化地理数値データでは、今のところコード化した座標の空間参照系を記述する手段がないため、この関数は常に "
+"<varname>SRID 0</varname> のジオメトリーを返すことになります。"
 
 #. Tag: para
 #: reference_input.xml:319
@@ -681,7 +690,7 @@ msgstr ""
 msgid ""
 "Returned <varname>POLYGON</varname> geometries will always be clockwise "
 "oriented."
-msgstr ""
+msgstr "返される <varname>POLYGON</varname> ジオメトリーは常に時計回り方向です。"
 
 #. Tag: para
 #: reference_input.xml:330
@@ -690,6 +699,8 @@ msgid ""
 "Converting MARC21/XML geographic data containing a single <varname>POINT</"
 "varname> encoded as <varname>hddd.dddddd</varname>"
 msgstr ""
+"<varname>POINT</varname> を一つ含み <varname>hddd.dddddd</varname> でエンコードした "
+"MARC21/XML 地理データの変換"
 
 #. Tag: programlisting
 #: reference_input.xml:331
@@ -723,6 +734,8 @@ msgid ""
 "Converting MARC21/XML geographic data containing a single <varname>POLYGON</"
 "varname> encoded as <varname>hdddmmss</varname>"
 msgstr ""
+"<varname>POLYGON</varname> を一つ含み <varname>hdddmmss</varname> でエンコードした "
+"MARC21/XML 地理データの変換"
 
 #. Tag: programlisting
 #: reference_input.xml:335
@@ -760,6 +773,8 @@ msgid ""
 "Converting MARC21/XML geographic data containing a <varname>POLYGON</"
 "varname> and a <varname>POINT</varname>:"
 msgstr ""
+"<varname>POLYGON</varname> と <varname>POINT</varname> を含む MARC21/XML "
+"地理データの変換:"
 
 #. Tag: programlisting
 #: reference_input.xml:339

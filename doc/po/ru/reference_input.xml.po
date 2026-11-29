@@ -229,7 +229,7 @@ msgstr ""
 #: reference_input.xml:1524 reference_input.xml:1567
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_input.xml:138

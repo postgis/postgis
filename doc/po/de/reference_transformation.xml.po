@@ -131,6 +131,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Erweiterung: Mit 2.0.0 wurde die Unterstützung für polyedrische Oberflächen,"
+" Dreiecke und TIN eingeführt."
 
 #. Tag: para
 #: reference_transformation.xml:69
@@ -147,6 +149,8 @@ msgid ""
 "Prior to 1.3.4, this function crashes if used with geometries that contain "
 "CURVES. This is fixed in 1.3.4+"
 msgstr ""
+"Vor 1.3.4 ist diese Funktion abgestürzt, wenn die Geometrien CURVES "
+"enthalten. Dies wurde mit 1.3.4+ behoben"
 
 #. Tag: para
 #: reference_transformation.xml:72 reference_transformation.xml:138
@@ -179,7 +183,7 @@ msgstr "&Z_support;"
 #: reference_transformation.xml:428 reference_transformation.xml:485
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_transformation.xml:80 reference_transformation.xml:145
@@ -188,7 +192,7 @@ msgstr ""
 #: reference_transformation.xml:432 reference_transformation.xml:490
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: programlisting
 #: reference_transformation.xml:82
@@ -613,7 +617,7 @@ msgstr ""
 #: reference_transformation.xml:375
 #, no-c-format
 msgid "&M_support;"
-msgstr ""
+msgstr "&M_support;"
 
 #. Tag: programlisting
 #: reference_transformation.xml:382
@@ -695,7 +699,7 @@ msgstr ""
 #: reference_transformation.xml:426
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Verfügbarkeit: 1.2.2"
 
 #. Tag: para
 #: reference_transformation.xml:433

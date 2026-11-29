@@ -3359,7 +3359,7 @@ msgstr ""
 msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
-msgstr ""
+msgstr "pg_total_relation_size 함수는 테이블, TOAST가 적용된 테이블 및 인덱스를 포함합니다."
 
 #. Tag: para
 #: reference_accessor.xml:1420

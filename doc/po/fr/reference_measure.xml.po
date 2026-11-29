@@ -27,12 +27,15 @@ msgid ""
 "These functions compute measurements of distance, area and angles. There are "
 "also functions to compute geometry values determined by measurements."
 msgstr ""
+"Ces fonctions permettent de calculer des mesures de distance, de surface et "
+"d'angle. Il existe également des fonctions permettant de calculer les "
+"valeurs géométriques déterminées par les mesures."
 
 #. Tag: title
 #: reference_measure.xml:10
 #, no-c-format
 msgid "Measurement Functions"
-msgstr ""
+msgstr "Fonctions de mesure"
 
 #. Tag: refname
 #: reference_measure.xml:14
@@ -44,7 +47,7 @@ msgstr "ST_Area"
 #: reference_measure.xml:16
 #, no-c-format
 msgid "Returns the area of a polygonal geometry."
-msgstr ""
+msgstr "Renvoie l'aire d'une géométrie polygonale."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:20
@@ -92,12 +95,20 @@ msgid ""
 "meters. To compute the area using the faster but less accurate spherical "
 "model use <varname>ST_Area(geog,false)</varname>."
 msgstr ""
+"Renvoie l'aire d'une géométrie polygonale. Pour les types geometry, une "
+"surface cartésienne 2D (planaire) est calculée, avec des unités spécifiées "
+"par le SRID. Pour les types geography, la surface est déterminée par défaut "
+"sur un sphéroïde avec des unités en mètres carrés. Pour calculer la surface "
+"en utilisant le modèle sphérique, plus rapide mais moins précis, utilisez "
+"<varname>ST_Area(geog,false)</varname>."
 
 #. Tag: para
 #: reference_measure.xml:41
 #, no-c-format
 msgid "Enhanced: 2.0.0 - support for 2D polyhedral surfaces was introduced."
 msgstr ""
+"Amélioration : 2.0.0 - la prise en charge des surfaces polyédriques 2D a été"
+" introduite."
 
 #. Tag: para
 #: reference_measure.xml:42 reference_measure.xml:408
@@ -107,24 +118,27 @@ msgid ""
 "improved accuracy and robustness. Requires PROJ &gt;= 4.9.0 to take "
 "advantage of the new feature."
 msgstr ""
+"Amélioration : 2.2.0 - mesure sur sphéroïde effectuée avec GeographicLib "
+"pour une meilleure précision et robustesse. Nécessite PROJ &gt;= 4.9.0 pour "
+"profiter de la nouvelle fonctionnalité."
 
 #. Tag: para
 #: reference_measure.xml:43 reference_measure.xml:409
 #, no-c-format
 msgid "Changed: 3.0.0 - does not depend on SFCGAL anymore."
-msgstr ""
+msgstr "Modifié : 3.0.0 - ne dépend plus de SFCGAL."
 
 #. Tag: para
 #: reference_measure.xml:44 reference_measure.xml:401
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_measure.xml:45
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.2, 9.5.3"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.2, 9.5.3"
 
 #. Tag: para
 #: reference_measure.xml:46 reference_measure.xml:317 reference_measure.xml:474
@@ -142,6 +156,10 @@ msgid ""
 "For 2.5D, may give a non-zero answer, but only for the faces that sit "
 "completely in XY plane."
 msgstr ""
+"Pour les surfaces polyédriques, ne prend en charge que les surfaces "
+"polyédriques 2D (pas 2.5D). Pour les surfaces 2.5D, la réponse peut être "
+"différente de zéro, mais uniquement pour les faces qui se trouvent "
+"entièrement dans le plan XY."
 
 #. Tag: title
 #: reference_measure.xml:52 reference_measure.xml:119 reference_measure.xml:199
@@ -166,6 +184,10 @@ msgid ""
 "conversion to get square meters. Note this is in square feet because "
 "EPSG:2249 is Massachusetts State Plane Feet"
 msgstr ""
+"Retourne la superficie en pieds carrés d'un terrain du Massachusetts et "
+"multipliez par la conversion pour obtenir des mètres carrés. Notez que la "
+"surface est exprimée en pieds carrés, car EPSG:2249 correspond aux pieds de "
+"plan de l'État du Massachusetts"
 
 #. Tag: programlisting
 #: reference_measure.xml:56
@@ -194,6 +216,11 @@ msgid ""
 "is Massachusetts State Plane Feet and transformed area is in square meters "
 "since EPSG:26986 is state plane Massachusetts meters"
 msgstr ""
+"Retourne la surface en pieds carrés et transformez-la en mètres du plan de "
+"l'État du Massachusetts (EPSG:26986) pour obtenir des mètres carrés. Notez "
+"qu'il s'agit de pieds carrés car 2249 est le plan de l'État du Massachusetts"
+" en pieds et que la surface transformée est en mètres carrés car EPSG:26986 "
+"est le plan de l'État du Massachusetts en mètres"
 
 #. Tag: programlisting
 #: reference_measure.xml:60
@@ -224,6 +251,12 @@ msgid ""
 "meters. This is just for demonstration to compare. Normally your table will "
 "be stored in geography data type already."
 msgstr ""
+"Retourne la surface en pieds carrés et en mètres carrés en utilisant le type"
+" de données geography. Notez que nous transformons notre geometry en "
+"geography (avant de pouvoir le faire, assurez-vous que votre géométrie est "
+"en WGS 84 long lat 4326). La geography se mesure toujours en mètres. Il "
+"s'agit d'une démonstration à des fins de comparaison. Normalement, votre "
+"table sera déjà stockée dans le type de données geography."
 
 #. Tag: programlisting
 #: reference_measure.xml:65
@@ -250,7 +283,7 @@ msgstr ""
 #: reference_measure.xml:67
 #, no-c-format
 msgid "If your data is in geography already:"
-msgstr ""
+msgstr "Si vos données sont déjà dans le type geography :"
 
 #. Tag: programlisting
 #: reference_measure.xml:68
@@ -300,7 +333,7 @@ msgstr "ST_Azimuth"
 #: reference_measure.xml:80
 #, no-c-format
 msgid "Returns the north-based azimuth of a line between two points."
-msgstr ""
+msgstr "Renvoie l'azimut basé sur le nord d'une ligne entre deux points."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:83
@@ -326,6 +359,12 @@ msgid ""
 "Southeast = 3&#x03C0;/4; South = &#x03C0;; Southwest 5&#x03C0;/4; West = "
 "3&#x03C0;/2; Northwest = 7&#x03C0;/4."
 msgstr ""
+"Renvoie l'azimut en radians du point cible par rapport au point d'origine, "
+"ou NULL si les deux points coïncident. L'angle d'azimut est un angle positif"
+" dans le sens des aiguilles d'une montre, référencé à partir de l'axe Y "
+"positif (geometry) ou du méridien Nord (geography) : North = 0; Northeast = "
+"&#x03C0;/4; East = &#x03C0;/2; Southeast = 3&#x03C0;/4; South = &#x03C0;; "
+"Southwest 5&#x03C0;/4; West = 3&#x03C0;/2; Northwest = 7&#x03C0;/4."
 
 #. Tag: para
 #: reference_measure.xml:105
@@ -335,6 +374,10 @@ msgid ""
 "url=\"https://en.wikipedia.org/wiki/Geodesics_on_an_ellipsoid\">inverse "
 "geodesic problem</ulink>."
 msgstr ""
+"Pour le type geography, la solution azimutale est connue sous le nom de "
+"<ulink "
+"url=\"https://en.wikipedia.org/wiki/Geodesics_on_an_ellipsoid\">inverse "
+"geodesic problem</ulink>."
 
 #. Tag: para
 #: reference_measure.xml:107
@@ -345,6 +388,10 @@ msgid ""
 "value in radians can be converted to degrees using the PostgreSQL function "
 "<varname>degrees()</varname>."
 msgstr ""
+"L'azimut est un concept mathématique défini comme l'angle entre un vecteur "
+"de référence et un point, avec des unités angulaires en radians. La valeur "
+"du résultat en radians peut être convertie en degrés à l'aide de la fonction"
+" PostgreSQL <varname>degrees()</varname>."
 
 #. Tag: para
 #: reference_measure.xml:110
@@ -356,18 +403,26 @@ msgid ""
 "trac.osgeo.org/postgis/wiki/UsersWikiplpgsqlfunctions\">PostGIS wiki</ulink> "
 "for an implementation of this."
 msgstr ""
+"L'azimut peut être utilisé conjointement avec <xref "
+"linkend=\"ST_Translate\"/> pour déplacer un objet le long de son axe "
+"perpendiculaire. Voir la fonction <varname>upgis_lineshift()</varname> dans "
+"le <ulink "
+"url=\"http://trac.osgeo.org/postgis/wiki/UsersWikiplpgsqlfunctions\">PostGIS"
+" wiki</ulink> pour une implémentation de ceci."
 
 #. Tag: para
 #: reference_measure.xml:113
 #, no-c-format
 msgid "Availability: 1.1.0"
-msgstr ""
+msgstr "Disponibilité : 1.1.0"
 
 #. Tag: para
 #: reference_measure.xml:114
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for geography was introduced."
 msgstr ""
+"Amélioration : la prise en charge du type geography a été introduite dans la"
+" version 2.0.0."
 
 #. Tag: para
 #: reference_measure.xml:115
@@ -377,12 +432,15 @@ msgid ""
 "improved accuracy and robustness. Requires PROJ &gt;= 4.9.0 to take "
 "advantage of the new feature."
 msgstr ""
+"Amélioration : 2.2.0 mesure sur sphéroïde effectuée avec GeographicLib pour "
+"améliorer la précision et la robustesse. Nécessite PROJ &gt;= 4.9.0 pour "
+"profiter de la nouvelle fonctionnalité."
 
 #. Tag: para
 #: reference_measure.xml:120
 #, no-c-format
 msgid "Geometry Azimuth in degrees"
-msgstr ""
+msgstr "Geometry Azimut en degrés"
 
 #. Tag: programlisting
 #: reference_measure.xml:121
@@ -422,6 +480,10 @@ msgid ""
 "linkend=\"ST_Project\"/>, <ulink url=\"http://www.postgresql.org/docs/"
 "current/interactive/functions-math.html\">PostgreSQL Math Functions</ulink>"
 msgstr ""
+", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_Translate\"/>, <xref "
+"linkend=\"ST_Project\"/>, <ulink "
+"url=\"http://www.postgresql.org/docs/current/interactive/functions-"
+"math.html\">PostgreSQL Math Functions</ulink>"
 
 #. Tag: refname
 #: reference_measure.xml:160
@@ -435,6 +497,7 @@ msgstr "ST_Area"
 msgid ""
 "Returns the angle between two vectors defined by 3 or 4 points, or 2 lines."
 msgstr ""
+"Renvoie l'angle entre deux vecteurs définis par 3 ou 4 points, ou 2 lignes."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:165
@@ -463,6 +526,7 @@ msgstr ""
 #, no-c-format
 msgid "Computes the clockwise angle between two vectors."
 msgstr ""
+"Calcule l'angle dans le sens des aiguilles d'une montre entre deux vecteurs."
 
 #. Tag: para
 #: reference_measure.xml:186
@@ -472,6 +536,9 @@ msgid ""
 "the points P1-P2-P3. If a 4th point provided computes the angle points P1-P2 "
 "and P3-P4"
 msgstr ""
+"<emphasis role=\"bold\">Variante 1:</emphasis> calcule l'angle formé par les"
+" points P1-P2-P3. Si un quatrième point est fourni, elle calcule l'angle "
+"formé par les points P1-P2 et P3-P4"
 
 #. Tag: para
 #: reference_measure.xml:187
@@ -481,6 +548,9 @@ msgid ""
 "vectors S1-E1 and S2-E2, defined by the start and end points of the input "
 "lines"
 msgstr ""
+"<emphasis role=\"bold\">Variante 2:</emphasis> calcule l'angle entre deux "
+"vecteurs S1-E1 et S2-E2, définis par les points de départ et d'arrivée des "
+"lignes d'entrée"
 
 #. Tag: para
 #: reference_measure.xml:191
@@ -490,6 +560,9 @@ msgid ""
 "result can be converted to degrees using the PostgreSQL function "
 "<varname>degrees()</varname>."
 msgstr ""
+"Le résultat est un angle positif compris entre 0 et 2&#x03C0; radians. Le "
+"résultat en radians peut être converti en degrés à l'aide de la fonction "
+"PostgreSQL <varname>degrees()</varname>."
 
 #. Tag: para
 #: reference_measure.xml:194
@@ -497,6 +570,7 @@ msgstr ""
 msgid ""
 "Note that <varname>ST_Angle(P1,P2,P3) = ST_Angle(P2,P1,P2,P3)</varname>."
 msgstr ""
+"Notez que <varname>ST_Angle(P1,P2,P3) = ST_Angle(P2,P1,P2,P3)</varname>."
 
 #. Tag: para
 #: reference_measure.xml:195
@@ -508,7 +582,7 @@ msgstr "Disponibilité: 2.0.0"
 #: reference_measure.xml:201
 #, no-c-format
 msgid "Angle between three points"
-msgstr ""
+msgstr "Angle entre trois points"
 
 #. Tag: programlisting
 #: reference_measure.xml:202
@@ -525,7 +599,7 @@ msgstr ""
 #: reference_measure.xml:204
 #, no-c-format
 msgid "Angle between vectors defined by four points"
-msgstr ""
+msgstr "Angle entre les vecteurs définis par quatre points"
 
 #. Tag: programlisting
 #: reference_measure.xml:205
@@ -544,6 +618,8 @@ msgstr ""
 #, no-c-format
 msgid "Angle between vectors defined by the start and end points of lines"
 msgstr ""
+"Angle entre les vecteurs définis par les points de départ et d'arrivée des "
+"lignes"
 
 #. Tag: programlisting
 #: reference_measure.xml:208
@@ -576,6 +652,8 @@ msgid ""
 "Returns the 2D point on g1 that is closest to g2. This is the first point of "
 "the shortest line from one geometry to the other."
 msgstr ""
+"Renvoie le point 2D sur g1 qui est le plus proche de g2. Il s'agit du "
+"premier point de la ligne la plus courte d'une géométrie à l'autre."
 
 #. Tag: funcprototype
 #: reference_measure.xml:229
@@ -594,6 +672,10 @@ msgid ""
 "to <varname>geom2</varname>. This is the first point of the shortest line "
 "between the geometries (as computed by <xref linkend=\"ST_ShortestLine\"/>)."
 msgstr ""
+"Renvoie le point bidimensionnel sur <varname>geom1</varname> qui est le plus"
+" proche de <varname>geom2</varname>. Il s'agit du premier point de la ligne "
+"la plus courte entre les géométries (telle que calculée par <xref "
+"linkend=\"ST_ShortestLine\"/>)."
 
 #. Tag: para
 #: reference_measure.xml:248
@@ -602,6 +684,8 @@ msgid ""
 "If you have a 3D Geometry, you may prefer to use <xref "
 "linkend=\"ST_3DClosestPoint\"/>."
 msgstr ""
+"Si vous avez une géométrie 3D, vous préférerez peut-être utiliser <xref "
+"linkend=\"ST_3DClosestPoint\"/>."
 
 #. Tag: para
 #: reference_measure.xml:249 reference_measure.xml:718
@@ -609,7 +693,7 @@ msgstr ""
 #: reference_measure.xml:1533
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Disponibilité : 1.5.0"
 
 #. Tag: para
 #: reference_measure.xml:260
@@ -618,6 +702,9 @@ msgid ""
 "The closest point for a Point and a LineString is the point itself. The "
 "closest point for a LineString and a Point is a point on the line."
 msgstr ""
+"Le point le plus proche d'un point et d'une LineString est le point lui-"
+"même. Le point le plus proche d'une LineString et d'un Point est un point de"
+" la ligne."
 
 #. Tag: programlisting
 #: reference_measure.xml:264
@@ -658,6 +745,8 @@ msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
 "linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_MaxDistance\"/>"
 msgstr ""
+", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref"
+" linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_MaxDistance\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:289
@@ -672,6 +761,8 @@ msgid ""
 "Returns the 3D point on g1 that is closest to g2. This is the first point of "
 "the 3D shortest line."
 msgstr ""
+"Renvoie le point 3D sur g1 qui est le plus proche de g2. Il s'agit du "
+"premier point de la ligne 3D la plus courte."
 
 #. Tag: funcprototype
 #: reference_measure.xml:297
@@ -693,6 +784,9 @@ msgid ""
 "first point of the 3D shortest line. The 3D length of the 3D shortest line "
 "is the 3D distance."
 msgstr ""
+"Renvoie le point tridimensionnel de g1 le plus proche de g2. Il s'agit du "
+"premier point de la ligne 3D la plus courte. La longueur 3D de la ligne 3D "
+"la plus courte est la distance 3D."
 
 #. Tag: para
 #: reference_measure.xml:315 reference_measure.xml:472
@@ -720,6 +814,9 @@ msgid ""
 "(instead of old behavior assuming 0 for missing Z). In case of 2D and 3D, Z "
 "is no longer assumed to be 0 for missing Z."
 msgstr ""
+"Modifié : 2.2.0 - si 2 géométries 2D sont saisies, un point 2D est renvoyé "
+"(au lieu de l'ancien comportement supposant 0 pour Z manquant). Dans le cas "
+"de 2D et 3D, Z n'est plus supposé être 0 pour Z manquant."
 
 #. Tag: para
 #: reference_measure.xml:328
@@ -847,7 +944,7 @@ msgstr "ST_Distance"
 #: reference_measure.xml:359
 #, no-c-format
 msgid "Returns the distance between two geometry or geography values."
-msgstr ""
+msgstr "Renvoie la distance entre deux valeurs de geometry ou geography."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:362
@@ -879,6 +976,9 @@ msgid ""
 "(planar) distance between two geometries, in projected units (spatial ref "
 "units)."
 msgstr ""
+"Pour les types <xref linkend=\"geometry\"/>, renvoie la distance cartésienne"
+" (planaire) minimale en 2D entre deux géométries, en unités projetées "
+"(unités de référence spatiales)."
 
 #. Tag: para
 #: reference_measure.xml:396
@@ -889,18 +989,22 @@ msgid ""
 "determined by the SRID. If <varname>use_spheroid</varname> is false, a "
 "faster spherical calculation is used."
 msgstr ""
+"Pour les types <xref linkend=\"geography\"/>, la valeur par défaut est la "
+"distance géodésique minimale entre deux géographies en mètres, calculée sur "
+"le sphéroïde déterminé par le SRID. Si <varname>use_spheroid</varname> est "
+"faux, un calcul sphérique plus rapide est utilisé."
 
 #. Tag: para
 #: reference_measure.xml:402
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.23"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.23"
 
 #. Tag: para
 #: reference_measure.xml:403
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_measure.xml:405
@@ -909,6 +1013,10 @@ msgid ""
 "Availability: 1.5.0 geography support was introduced in 1.5. Speed "
 "improvements for planar to better handle large or many vertex geometries"
 msgstr ""
+"Disponibilité : 1.5.0 La prise en charge du type geography a été introduite "
+"dans la version 1.5. Amélioration de la vitesse pour les géométries "
+"planaires afin de mieux gérer les géométries de grande taille ou à nombreux "
+"sommets"
 
 #. Tag: para
 #: reference_measure.xml:406
@@ -918,18 +1026,23 @@ msgid ""
 "boundlessgeo.com/2012/07/making-geography-faster/\">Making Geography faster</"
 "ulink> for details."
 msgstr ""
+"Amélioration : la version 2.1.0 a amélioré la vitesse pour le type "
+"geography. Voir <ulink url=\"http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</ulink> pour plus de détails."
 
 #. Tag: para
 #: reference_measure.xml:407
 #, no-c-format
 msgid "Enhanced: 2.1.0 - support for curved geometries was introduced."
 msgstr ""
+"Amélioration : 2.1.0 - la prise en charge des géométries courbes a été "
+"introduite."
 
 #. Tag: title
 #: reference_measure.xml:413 reference_measure.xml:800
 #, no-c-format
 msgid "Geometry Examples"
-msgstr ""
+msgstr "Exemples de géométrie"
 
 #. Tag: para
 #: reference_measure.xml:415
@@ -938,6 +1051,8 @@ msgid ""
 "Geometry example - units in planar degrees 4326 is WGS 84 long lat, units "
 "are degrees."
 msgstr ""
+"Exemple de géométrie - unités en degrés planaires 4326 est le long lat WGS "
+"84, les unités sont des degrés."
 
 #. Tag: programlisting
 #: reference_measure.xml:416
@@ -958,6 +1073,10 @@ msgid ""
 "popular web maps). Although the value is off, nearby ones can be compared "
 "correctly, which makes it a good choice for algorithms like KNN or KMeans."
 msgstr ""
+"Exemple de géométrie - unités en mètres (SRID : 3857, proportionnel aux "
+"pixels sur les cartes web populaires). Bien que la valeur soit erronée, les "
+"valeurs proches peuvent être comparées correctement, ce qui en fait un bon "
+"choix pour des algorithmes tels que KNN ou KMeans."
 
 #. Tag: programlisting
 #: reference_measure.xml:421
@@ -978,6 +1097,8 @@ msgid ""
 "Geometry example - units in meters (SRID: 3857 as above, but corrected by "
 "cos(lat) to account for distortion)"
 msgstr ""
+"Exemple de géométrie - unités en mètres (SRID : 3857 comme ci-dessus, mais "
+"corrigé par cos(lat) pour tenir compte de la distorsion)"
 
 #. Tag: programlisting
 #: reference_measure.xml:424
@@ -999,6 +1120,8 @@ msgid ""
 "Geometry example - units in meters (SRID: 26986 Massachusetts state plane "
 "meters) (most accurate for Massachusetts)"
 msgstr ""
+"Exemple de géométrie - unités en mètres (SRID : 26986 Massachusetts state "
+"plane meters) (plus précis pour le Massachusetts)"
 
 #. Tag: programlisting
 #: reference_measure.xml:427
@@ -1019,6 +1142,8 @@ msgid ""
 "Geometry example - units in meters (SRID: 2163 US National Atlas Equal area) "
 "(least accurate)"
 msgstr ""
+"Exemple de géométrie - unités en mètres (SRID : 2163 US National Atlas Equal"
+" area) (moins précis)"
 
 #. Tag: programlisting
 #: reference_measure.xml:430
@@ -1036,7 +1161,7 @@ msgstr ""
 #: reference_measure.xml:433 reference_measure.xml:806
 #, no-c-format
 msgid "Geography Examples"
-msgstr ""
+msgstr "Exemples géographiques"
 
 #. Tag: para
 #: reference_measure.xml:434
@@ -1045,6 +1170,8 @@ msgid ""
 "Same as geometry example but note units in meters - use sphere for slightly "
 "faster and less accurate computation."
 msgstr ""
+"Identique à l'exemple du type geometry, mais avec des unités en mètres - "
+"utiliser la sphère pour un calcul légèrement plus rapide et moins précis."
 
 #. Tag: programlisting
 #: reference_measure.xml:435
@@ -1090,6 +1217,8 @@ msgid ""
 "Returns the 3D cartesian minimum distance (based on spatial ref) between two "
 "geometries in projected units."
 msgstr ""
+"Renvoie la distance cartésienne minimale en 3D (basée sur la référence "
+"spatiale) entre deux géométries en unités projetées."
 
 #. Tag: funcprototype
 #: reference_measure.xml:454
@@ -1110,12 +1239,14 @@ msgid ""
 "Returns the 3-dimensional minimum cartesian distance between two geometries "
 "in projected units (spatial ref units)."
 msgstr ""
+"Renvoie la distance cartésienne minimale tridimensionnelle entre deux "
+"géométries en unités projetées (unités de référence spatiales)."
 
 #. Tag: para
 #: reference_measure.xml:475
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
 
 #. Tag: para
 #: reference_measure.xml:478 reference_measure.xml:1178
@@ -1124,12 +1255,14 @@ msgid ""
 "Changed: 2.2.0 - In case of 2D and 3D, Z is no longer assumed to be 0 for "
 "missing Z."
 msgstr ""
+"Modifié : 2.2.0 - Dans le cas de la 2D et de la 3D, Z n'est plus considéré "
+"comme égal à 0 en cas de Z manquant."
 
 #. Tag: para
 #: reference_measure.xml:479
 #, no-c-format
 msgid "Changed: 3.0.0 - SFCGAL version removed"
-msgstr ""
+msgstr "Modifié : 3.0.0 - Version SFCGAL supprimée"
 
 #. Tag: programlisting
 #: reference_measure.xml:485
@@ -1209,6 +1342,8 @@ msgid ""
 "Returns minimum distance in meters between two lon/lat geometries using a "
 "spherical earth model."
 msgstr ""
+"Renvoie la distance minimale en mètres entre deux géométries lon/lat en "
+"utilisant un modèle de terre sphérique."
 
 #. Tag: funcprototype
 #: reference_measure.xml:507
@@ -1220,6 +1355,12 @@ msgid ""
 "parameter></paramdef> <paramdef choice=\"opt\"><type>float8 </type> "
 "<parameter>radius=6371008</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_DistanceSphere</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>geomlonlatA</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>geomlonlatB</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>float8 </type> "
+"<parameter>radius=6371008</parameter></paramdef>"
 
 #. Tag: para
 #: reference_measure.xml:519
@@ -1230,6 +1371,10 @@ msgid ""
 "Faster than <xref linkend=\"ST_Distance_Spheroid\"/>, but less accurate. "
 "PostGIS Versions prior to 1.5 only implemented for points."
 msgstr ""
+"Renvoie la distance minimale en mètres entre deux points lon/lat. Utilise "
+"une terre sphérique et un rayon dérivé du sphéroïde défini par le SRID. Plus"
+" rapide que <xref linkend=\"ST_Distance_Spheroid\"/>, mais moins précis. "
+"PostGIS Versions antérieures à la version 1.5 uniquement pour les points."
 
 #. Tag: para
 #: reference_measure.xml:525 reference_measure.xml:575
@@ -1238,6 +1383,9 @@ msgid ""
 "Availability: 1.5 - support for other geometry types besides points was "
 "introduced. Prior versions only work with points."
 msgstr ""
+"Disponibilité : 1.5 - la prise en charge d'autres types de géométrie que les"
+" points a été introduite. Les versions précédentes ne fonctionnaient qu'avec"
+" des points."
 
 #. Tag: para
 #: reference_measure.xml:526
@@ -1245,6 +1393,8 @@ msgstr ""
 msgid ""
 "Changed: 2.2.0 In prior versions this used to be called ST_Distance_Sphere"
 msgstr ""
+"Modifié : 2.2.0 Dans les versions antérieures, cette fonction s'appelait "
+"ST_Distance_Sphere"
 
 #. Tag: programlisting
 #: reference_measure.xml:533
@@ -1290,6 +1440,8 @@ msgid ""
 "Returns the minimum distance between two lon/lat geometries using a "
 "spheroidal earth model."
 msgstr ""
+"Renvoie la distance minimale entre deux géométries lon/lat en utilisant un "
+"modèle de terre sphéroïdale."
 
 #. Tag: funcprototype
 #: reference_measure.xml:554
@@ -1301,6 +1453,12 @@ msgid ""
 "parameter></paramdef> <paramdef choice=\"opt\"><type>spheroid </"
 "type><parameter>measurement_spheroid=WGS84</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_DistanceSpheroid</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>geomlonlatA</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>geomlonlatB</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>spheroid "
+"</type><parameter>measurement_spheroid=WGS84</parameter></paramdef>"
 
 #. Tag: para
 #: reference_measure.xml:566
@@ -1310,6 +1468,9 @@ msgid ""
 "particular spheroid. See the explanation of spheroids given for <xref "
 "linkend=\"ST_Length_Spheroid\"/>."
 msgstr ""
+"Renvoie la distance minimale en mètres entre deux géométries lon/lat pour un"
+" sphéroïde donné. Voir l'explication des sphéroïdes donnée pour <xref "
+"linkend=\"ST_Length_Spheroid\"/>."
 
 #. Tag: para
 #: reference_measure.xml:570
@@ -1318,12 +1479,16 @@ msgid ""
 "This function does not look at the SRID of the geometry. It assumes the "
 "geometry coordinates are based on the provided spheroid."
 msgstr ""
+"Cette fonction ne prend pas en compte le SRID de la géométrie. Elle suppose "
+"que les coordonnées de la géométrie sont basées sur le sphéroïde fourni."
 
 #. Tag: para
 #: reference_measure.xml:576
 #, no-c-format
 msgid "Changed: 2.2.0 In prior versions this was called ST_Distance_Spheroid"
 msgstr ""
+"Modifié : 2.2.0 Dans les versions précédentes, cette fonction était appelée "
+"ST_Distance_Sphéroïde"
 
 #. Tag: programlisting
 #: reference_measure.xml:583
@@ -1352,7 +1517,7 @@ msgstr ""
 #: reference_measure.xml:590
 #, no-c-format
 msgid ", <xref linkend=\"ST_DistanceSphere\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_DistanceSphere\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:597
@@ -1364,7 +1529,7 @@ msgstr "ST_Distance"
 #: reference_measure.xml:599
 #, no-c-format
 msgid "Returns the Fréchet distance between two geometries."
-msgstr ""
+msgstr "Renvoie la distance de Fréchet entre deux géométries."
 
 #. Tag: funcprototype
 #: reference_measure.xml:604
@@ -1394,6 +1559,13 @@ msgid ""
 "points along the curves. Therefore it is often better than the Hausdorff "
 "distance."
 msgstr ""
+"Implémente l'algorithme de calcul de la distance de Fréchet limitée aux "
+"points discrets pour les deux géométries, basé sur <ulink "
+"url=\"http://www.kr.tuwien.ac.at/staff/eiter/et-"
+"archive/cdtr9464.pdf\">Computing Discrete Fréchet Distance</ulink>. La "
+"distance de Fréchet est une mesure de similarité entre les courbes qui tient"
+" compte de l'emplacement et de l'ordre des points le long des courbes. Elle "
+"est donc souvent meilleure que la distance de Hausdorff."
 
 #. Tag: para
 #: reference_measure.xml:624
@@ -1405,6 +1577,12 @@ msgid ""
 "Each segment will be split into a number of equal-length subsegments, whose "
 "fraction of the total length is closest to the given fraction."
 msgstr ""
+"Lorsque le paramètre optionnel densifyFrac est spécifié, cette fonction "
+"effectue une densification des segments avant de calculer la distance de "
+"Fréchet discrète. Le paramètre densifyFrac définit la fraction par laquelle "
+"chaque segment doit être densifié. Chaque segment sera divisé en un certain "
+"nombre de sous-segments de longueur égale, dont la fraction de la longueur "
+"totale est la plus proche de la fraction donnée."
 
 #. Tag: para
 #: reference_measure.xml:627 reference_measure.xml:707
@@ -1412,6 +1590,7 @@ msgstr ""
 msgid ""
 "Units are in the units of the spatial reference system of the geometries."
 msgstr ""
+"Les unités sont celles du système de référence spatiale des géométries."
 
 #. Tag: para
 #: reference_measure.xml:631
@@ -1420,6 +1599,9 @@ msgid ""
 "The current implementation supports only vertices as the discrete locations. "
 "This could be extended to allow an arbitrary density of points to be used."
 msgstr ""
+"L'implémentation actuelle ne prend en charge que les sommets en tant "
+"qu'emplacements discrets. Elle pourrait être étendue pour permettre "
+"l'utilisation d'une densité arbitraire de points."
 
 #. Tag: para
 #: reference_measure.xml:636
@@ -1429,12 +1611,15 @@ msgid ""
 "get. But, the computation time and the memory usage increase with the square "
 "of the number of subsegments."
 msgstr ""
+"Plus la valeur de densifyFrac spécifiée est petite, plus la distance de "
+"Fréchet est précise. Mais le temps de calcul et l'utilisation de la mémoire "
+"augmentent avec le carré du nombre de sous-segments."
 
 #. Tag: para
 #: reference_measure.xml:640 reference_measure.xml:1299
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Effectué par le module GEOS."
 
 #. Tag: para
 #: reference_measure.xml:641
@@ -1488,7 +1673,7 @@ msgstr "ST_HausdorffDistance"
 #: reference_measure.xml:662
 #, no-c-format
 msgid "Returns the Hausdorff distance between two geometries."
-msgstr ""
+msgstr "Renvoie la distance de Hausdorff entre deux géométries."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:666
@@ -1521,6 +1706,10 @@ msgid ""
 "Hausdorff distance is a measure of how similar or dissimilar 2 geometries "
 "are."
 msgstr ""
+"Renvoie la <ulink "
+"url=\"http://en.wikipedia.org/wiki/Hausdorff_distance\">distance de "
+"Hausdorff</ulink> entre deux géométries. La distance de Hausdorff est une "
+"mesure de la similarité ou de la dissemblance de deux géométries."
 
 #. Tag: para
 #: reference_measure.xml:699
@@ -1534,6 +1723,13 @@ msgid ""
 "subsegments whose fraction of the segment length is closest to the given "
 "fraction."
 msgstr ""
+"La fonction calcule en fait la \"Discrete Hausdorff Distance\". Il s'agit de"
+" la distance de Hausdorff calculée en des points discrets des géométries. Le"
+" paramètre <parameter>densifyFrac</parameter> peut être spécifié pour "
+"fournir une réponse plus précise en densifiant les segments avant de "
+"calculer la distance discrète de Hausdorff. Chaque segment est divisé en un "
+"certain nombre de sous-segments de longueur égale dont la fraction de la "
+"longueur du segment est la plus proche de la fraction donnée."
 
 #. Tag: para
 #: reference_measure.xml:711
@@ -1545,6 +1741,11 @@ msgid ""
 "each other, and roughly equal in length. This is a useful metric for line "
 "matching."
 msgstr ""
+"Cet algorithme n'est PAS équivalent à la distance standard de Hausdorff. "
+"Cependant, il calcule une approximation qui est correcte pour un large sous-"
+"ensemble de cas utiles. Un cas important est celui des lignes qui sont à peu"
+" près parallèles les unes aux autres et dont la longueur est à peu près "
+"égale. Il s'agit d'une métrique utile pour l'appariement des lignes."
 
 #. Tag: para
 #: reference_measure.xml:730
@@ -1574,6 +1775,8 @@ msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Hausdorff distance with "
 "densification."
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> Distance de Hausdorff avec "
+"densification."
 
 #. Tag: programlisting
 #: reference_measure.xml:738
@@ -1597,6 +1800,12 @@ msgid ""
 "building listed only once. <code>ORDER BY .. ST_HausdorffDistance</code> "
 "selects the parcel that is most similar to the building."
 msgstr ""
+"<emphasis role=\"bold\">Exemple:</emphasis> Pour chaque bâtiment, trouvez la"
+" parcelle qui le représente le mieux. Tout d'abord, nous exigeons que la "
+"parcelle intersecte la géométrie du bâtiment. <code>DISTINCT ON</code> "
+"garantit que chaque bâtiment ne sera listé qu'une seule fois. <code>ORDER BY"
+" .. ST_HausdorffDistance</code> sélectionne la parcelle qui est la plus "
+"similaire au bâtiment."
 
 #. Tag: programlisting
 #: reference_measure.xml:746
@@ -1620,7 +1829,7 @@ msgstr "ST_Length"
 #: reference_measure.xml:760
 #, no-c-format
 msgid "Returns the 2D length of a linear geometry."
-msgstr ""
+msgstr "Renvoie la longueur 2D d'une géométrie linéaire."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:763
@@ -1651,6 +1860,11 @@ msgid ""
 "0 is returned; use <xref linkend=\"ST_Perimeter\"/> instead. The units of "
 "length is determined by the spatial reference system of the geometry."
 msgstr ""
+"Pour les types geometry : renvoie la longueur cartésienne 2D de la géométrie"
+" s'il s'agit d'une LineString, MultiLineString, ST_Curve, ST_MultiCurve. "
+"Pour les géométries aréolaires, 0 est renvoyé ; utilisez <xref "
+"linkend=\"ST_Perimeter\"/> à la place. Les unités de longueur sont "
+"déterminées par le système de référence spatial de la géométrie."
 
 #. Tag: para
 #: reference_measure.xml:782
@@ -1670,6 +1884,8 @@ msgid ""
 "Currently for geometry this is an alias for ST_Length2D, but this may change "
 "to support higher dimensions."
 msgstr ""
+"Actuellement, pour la géométrie, il s'agit d'un alias de ST_Length2D, mais "
+"cela pourrait changer pour prendre en charge des dimensions plus élevées."
 
 #. Tag: para
 #: reference_measure.xml:789
@@ -1681,6 +1897,12 @@ msgid ""
 "geometry behavior. Please use ST_Perimeter if you want the perimeter of a "
 "polygon"
 msgstr ""
+"Modifié : 2.0.0 Rupture -- dans les versions précédentes, appliquer ceci à "
+"un MULTI/POLYGONE de type geography donnait le périmètre du "
+"POLYGONE/MULTIPOLYGONE. Dans la version 2.0.0, cette fonction a été modifiée"
+" pour retourner 0 afin d'être en ligne avec le comportement de la géométrie."
+" Veuillez utiliser ST_Perimeter si vous souhaitez obtenir le périmètre d'un "
+"polygone"
 
 #. Tag: para
 #: reference_measure.xml:792
@@ -1689,24 +1911,29 @@ msgid ""
 "For geography the calculation defaults to using a spheroidal model. To use "
 "the faster but less accurate spherical calculation use ST_Length(gg,false);"
 msgstr ""
+"Pour geography, le calcul utilise par défaut un modèle sphéroïdal. Pour "
+"utiliser le calcul sphérique, plus rapide mais moins précis, utilisez "
+"ST_Length(gg,false) ;"
 
 #. Tag: para
 #: reference_measure.xml:793 reference_measure.xml:1346
 #, no-c-format
 msgid "&sfs_compliant; s2.1.5.1"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.5.1"
 
 #. Tag: para
 #: reference_measure.xml:794
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 7.1.2, 9.3.4"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 7.1.2, 9.3.4"
 
 #. Tag: para
 #: reference_measure.xml:795
 #, no-c-format
 msgid "Availability: 1.5.0 geography support was introduced in 1.5."
 msgstr ""
+"Disponibilité : 1.5.0 La prise en charge du type geography a été introduite "
+"dans la version 1.5."
 
 #. Tag: para
 #: reference_measure.xml:796
@@ -1721,6 +1948,9 @@ msgid ""
 "Return length in feet for line string. Note this is in feet because "
 "EPSG:2249 is Massachusetts State Plane Feet"
 msgstr ""
+"Renvoie la longueur en pieds de la ligne. Notez que cette longueur est "
+"exprimée en pieds car EPSG:2249 correspond aux pieds du plan de l'État du "
+"Massachusetts"
 
 #. Tag: programlisting
 #: reference_measure.xml:803
@@ -1754,6 +1984,7 @@ msgstr ""
 #, no-c-format
 msgid "Return length of WGS 84 geography line"
 msgstr ""
+"Retourne la longueur d'une ligne de type geography avec le SRID WGS 84"
 
 #. Tag: programlisting
 #: reference_measure.xml:808
@@ -1795,6 +2026,8 @@ msgid ""
 "Returns the 2D length of a linear geometry. Alias for <varname>ST_Length</"
 "varname>"
 msgstr ""
+"Renvoie la longueur 2D d'une géométrie linéaire. Alias de "
+"<varname>ST_Length</varname>"
 
 #. Tag: funcprototype
 #: reference_measure.xml:825
@@ -1815,6 +2048,8 @@ msgid ""
 "Returns the 2D length of the geometry if it is a linestring or multi-"
 "linestring. This is an alias for <varname>ST_Length</varname>"
 msgstr ""
+"Renvoie la longueur 2D de la géométrie s'il s'agit d'une ligne ou d'une "
+"multiligne. C'est un alias de <varname>ST_Length</varname>"
 
 #. Tag: para
 #: reference_measure.xml:844
@@ -1832,7 +2067,7 @@ msgstr "ST_3DLength"
 #: reference_measure.xml:852
 #, no-c-format
 msgid "Returns the 3D length of a linear geometry."
-msgstr ""
+msgstr "Renvoie la longueur 3D d'une géométrie linéaire."
 
 #. Tag: funcprototype
 #: reference_measure.xml:857
@@ -1854,18 +2089,24 @@ msgid ""
 "LineString or MultiLineString. For 2-d lines it will just return the 2-d "
 "length (same as ST_Length and ST_Length2D)"
 msgstr ""
+"Renvoie la longueur tridimensionnelle ou bidimensionnelle de la géométrie "
+"s'il s'agit d'une LineString ou d'une MultiLineString. Pour les lignes à 2 "
+"dimensions, la longueur à 2 dimensions est renvoyée (comme ST_Length et "
+"ST_Length2D)"
 
 #. Tag: para
 #: reference_measure.xml:870
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
 
 #. Tag: para
 #: reference_measure.xml:871
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Length3D"
 msgstr ""
+"Modifié : 2.0.0 Dans les versions précédentes, cette fonction était appelée "
+"ST_Length3D"
 
 #. Tag: para
 #: reference_measure.xml:878
@@ -1874,6 +2115,9 @@ msgid ""
 "Return length in feet for a 3D cable. Note this is in feet because EPSG:2249 "
 "is Massachusetts State Plane Feet"
 msgstr ""
+"Longueur de retour en pieds pour un câble 3D. Notez que cette longueur est "
+"exprimée en pieds car EPSG:2249 correspond aux pieds du plan de l'État du "
+"Massachusetts"
 
 #. Tag: programlisting
 #: reference_measure.xml:880
@@ -1911,6 +2155,8 @@ msgstr ""
 msgid ""
 "Returns the 2D or 3D length/perimeter of a lon/lat geometry on a spheroid."
 msgstr ""
+"Renvoie la longueur/périmètre 2D ou 3D d'une géométrie lon/lat sur un "
+"sphéroïde."
 
 #. Tag: funcprototype
 #: reference_measure.xml:900
@@ -1935,6 +2181,10 @@ msgid ""
 "length is desired without reprojection. The spheroid is specified by a text "
 "value as follows:"
 msgstr ""
+"Calcule la longueur ou le périmètre d'une géométrie sur un ellipsoïde. Ceci "
+"est utile si les coordonnées de la géométrie sont en longitude/latitude et "
+"qu'une longueur est souhaitée sans reprojection. Le sphéroïde est spécifié "
+"par une valeur textuelle comme suit :"
 
 #. Tag: literallayout
 #: reference_measure.xml:916
@@ -1942,6 +2192,7 @@ msgstr ""
 msgid ""
 "SPHEROID[&lt;NAME&gt;,&lt;SEMI-MAJOR AXIS&gt;,&lt;INVERSE FLATTENING&gt;]"
 msgstr ""
+"SPHEROID[&lt;NAME&gt;,&lt;SEMI-MAJOR AXIS&gt;,&lt;INVERSE FLATTENING&gt;]"
 
 #. Tag: para
 #: reference_measure.xml:917
@@ -1959,7 +2210,7 @@ msgstr ""
 #: reference_measure.xml:920
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilité : 1.2.2"
 
 #. Tag: para
 #: reference_measure.xml:921
@@ -1968,6 +2219,8 @@ msgid ""
 "Changed: 2.2.0 In prior versions this was called ST_Length_Spheroid and had "
 "the alias ST_3DLength_Spheroid"
 msgstr ""
+"Modifié : 2.2.0 Dans les versions précédentes, cette fonction s'appelait "
+"ST_Length_Spheroid et avait l'alias ST_3DLength_Spheroid"
 
 #. Tag: programlisting
 #: reference_measure.xml:928
@@ -2008,7 +2261,7 @@ msgstr ""
 #: reference_measure.xml:935
 #, no-c-format
 msgid ", <xref linkend=\"ST_Length\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Length\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:942
@@ -2020,7 +2273,7 @@ msgstr "ST_LongestLine"
 #: reference_measure.xml:944
 #, no-c-format
 msgid "Returns the 2D longest line between two geometries."
-msgstr ""
+msgstr "Renvoie la ligne 2D la plus longue entre deux géométries."
 
 #. Tag: funcprototype
 #: reference_measure.xml:950
@@ -2042,6 +2295,9 @@ msgid ""
 "The line returned starts on <varname>g1</varname> and ends on <varname>g2</"
 "varname>."
 msgstr ""
+"Renvoie la plus longue ligne bidimensionnelle entre les points de deux "
+"géométries. La ligne renvoyée commence sur <varname>g1</varname> et se "
+"termine sur <varname>g2</varname>."
 
 #. Tag: para
 #: reference_measure.xml:968
@@ -2051,6 +2307,10 @@ msgid ""
 "the first longest line if more than one is found. The length of the line is "
 "equal to the distance returned by <xref linkend=\"ST_MaxDistance\"/>."
 msgstr ""
+"La ligne la plus longue se trouve toujours entre deux sommets. La fonction "
+"renvoie la première ligne la plus longue si plusieurs sont trouvées. La "
+"longueur de la ligne est égale à la distance renvoyée par <xref "
+"linkend=\"ST_MaxDistance\"/>."
 
 #. Tag: para
 #: reference_measure.xml:972
@@ -2128,6 +2388,8 @@ msgid ""
 ", <xref linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_3DLongestLine\"/>, "
 "<xref linkend=\"ST_MinimumBoundingCircle\"/>"
 msgstr ""
+", <xref linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_3DLongestLine\"/>,"
+" <xref linkend=\"ST_MinimumBoundingCircle\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:1029
@@ -2139,7 +2401,7 @@ msgstr "ST_3DLongestLine"
 #: reference_measure.xml:1031
 #, no-c-format
 msgid "Returns the 3D longest line between two geometries"
-msgstr ""
+msgstr "Renvoie la ligne 3D la plus longue entre deux géométries"
 
 #. Tag: funcprototype
 #: reference_measure.xml:1036
@@ -2162,6 +2424,11 @@ msgid ""
 "g1 and ends in g2. The 3D length of the line is equal to the distance "
 "returned by <xref linkend=\"ST_3DMaxDistance\"/>."
 msgstr ""
+"Renvoie la ligne tridimensionnelle la plus longue entre deux géométries. La "
+"fonction renvoie la première ligne la plus longue s'il y en a plusieurs. La "
+"ligne retournée commence en g1 et se termine en g2. La longueur 3D de la "
+"ligne est égale à la distance renvoyée par <xref "
+"linkend=\"ST_3DMaxDistance\"/>."
 
 #. Tag: para
 #: reference_measure.xml:1070
@@ -2285,6 +2552,8 @@ msgstr "ST_MaxDistance"
 msgid ""
 "Returns the 2D largest distance between two geometries in projected units."
 msgstr ""
+"Renvoie la plus grande distance 2D entre deux géométries en unités "
+"projetées."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1107
@@ -2307,6 +2576,9 @@ msgid ""
 "This is the length of the line returned by <xref linkend=\"ST_LongestLine\"/"
 ">."
 msgstr ""
+"Renvoie la distance maximale en 2D entre deux géométries, en unités "
+"projetées. La distance maximale se situe toujours entre deux sommets. C'est "
+"la longueur de la ligne renvoyée par <xref linkend=\"ST_LongestLine\"/>."
 
 #. Tag: para
 #: reference_measure.xml:1123
@@ -2315,12 +2587,14 @@ msgid ""
 "If g1 and g2 are the same geometry, returns the distance between the two "
 "vertices farthest apart in that geometry."
 msgstr ""
+"Si g1 et g2 sont la même géométrie, renvoie la distance entre les deux "
+"sommets les plus éloignés dans cette géométrie."
 
 #. Tag: para
 #: reference_measure.xml:1132
 #, no-c-format
 msgid "Maximum distance between a point and lines."
-msgstr ""
+msgstr "Distance maximale entre un point et des lignes."
 
 #. Tag: programlisting
 #: reference_measure.xml:1133
@@ -2341,7 +2615,7 @@ msgstr ""
 #: reference_measure.xml:1135
 #, no-c-format
 msgid "Maximum distance between vertices of a single geometry."
-msgstr ""
+msgstr "Distance maximale entre les sommets d'une même géométrie."
 
 #. Tag: programlisting
 #: reference_measure.xml:1136
@@ -2358,7 +2632,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_LongestLine\"/>, <xref linkend=\"ST_DFullyWithin\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_LongestLine\"/>, <xref linkend=\"ST_DFullyWithin\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:1148
@@ -2373,6 +2647,8 @@ msgid ""
 "Returns the 3D cartesian maximum distance (based on spatial ref) between two "
 "geometries in projected units."
 msgstr ""
+"Renvoie la distance maximale cartésienne 3D (basée sur la référence "
+"spatiale) entre deux géométries en unités projetées."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1155
@@ -2393,6 +2669,8 @@ msgid ""
 "Returns the 3-dimensional maximum cartesian distance between two geometries "
 "in projected units (spatial ref units)."
 msgstr ""
+"Renvoie la distance cartésienne maximale tridimensionnelle entre deux "
+"géométries en unités projetées (unités de référence spatiales)."
 
 #. Tag: programlisting
 #: reference_measure.xml:1184
@@ -2443,6 +2721,8 @@ msgid ""
 "Returns the minimum clearance of a geometry, a measure of a geometry's "
 "robustness."
 msgstr ""
+"Renvoie la clearance (le dégagement) d'une géométrie, une mesure de la "
+"robustesse d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1202
@@ -2465,6 +2745,14 @@ msgid ""
 "formats (such as WKT, KML, GML, GeoJSON), or binary formats that do not use "
 "double-precision floating point coordinates (e.g. MapInfo TAB)."
 msgstr ""
+"Il est possible qu'une géométrie réponde aux critères de validité selon "
+"<xref linkend=\"ST_IsValid\"/> (polygones) ou <xref "
+"linkend=\"ST_IsSimple\"/> (lignes), mais qu'elle devienne invalide si l'un "
+"de ses sommets est déplacé d'une petite distance. Cela peut se produire en "
+"raison d'une perte de précision lors de la conversion vers des formats texte"
+" (tels que WKT, KML, GML, GeoJSON) ou des formats binaires qui n'utilisent "
+"pas de coordonnées en virgule flottante à double précision (par exemple, "
+"MapInfo TAB)."
 
 #. Tag: para
 #: reference_measure.xml:1220
@@ -2475,12 +2763,18 @@ msgid ""
 "vertices of the geometry can be moved without creating an invalid geometry. "
 "Larger values of minimum clearance indicate greater robustness."
 msgstr ""
+"La clearance (le dégagement) minimum est une mesure quantitative de la "
+"résistance d'une géométrie aux changements de précision des coordonnées. Il "
+"s'agit de la plus grande distance à laquelle les sommets de la géométrie "
+"peuvent être déplacés sans créer une géométrie invalide. Des valeurs plus "
+"élevées de l'espace libre minimum indiquent une plus grande robustesse."
 
 #. Tag: para
 #: reference_measure.xml:1226
 #, no-c-format
 msgid "If a geometry has a minimum clearance of <varname>e</varname>, then:"
 msgstr ""
+"Si une géométrie a un dégagement minimal de <varname>e</varname>, alors.. :"
 
 #. Tag: para
 #: reference_measure.xml:1230
@@ -2489,6 +2783,8 @@ msgid ""
 "No two distinct vertices in the geometry are closer than the distance "
 "<varname>e</varname>."
 msgstr ""
+"Aucun des deux sommets distincts de la géométrie n'est plus proche que la "
+"distance <varname>e</varname>."
 
 #. Tag: para
 #: reference_measure.xml:1235
@@ -2497,6 +2793,8 @@ msgid ""
 "No vertex is closer than <varname>e</varname> to a line segement of which it "
 "is not an endpoint."
 msgstr ""
+"Aucun sommet n'est plus proche que <varname>e</varname> d'un segment de "
+"ligne dont il n'est pas l'extrémité."
 
 #. Tag: para
 #: reference_measure.xml:1242
@@ -2506,6 +2804,9 @@ msgid ""
 "MultiPoint whose points are identical), the return value is "
 "<varname>Infinity</varname>."
 msgstr ""
+"S'il n'existe pas de dégagement minimum pour une géométrie (par exemple un "
+"point unique ou un MultiPoint dont les points sont identiques), la valeur de"
+" retour est <varname>Infinity</varname>."
 
 #. Tag: para
 #: reference_measure.xml:1247
@@ -2515,6 +2816,9 @@ msgid ""
 "linkend=\"ST_ReducePrecision\"/> can reduce coordinate precision while "
 "ensuring that polygonal geometry remains valid."
 msgstr ""
+"Pour éviter les problèmes de validité causés par la perte de précision, "
+"<xref linkend=\"ST_ReducePrecision\"/> peut réduire la précision des "
+"coordonnées tout en s'assurant que la géométrie polygonale reste valide."
 
 #. Tag: para
 #: reference_measure.xml:1253
@@ -2554,6 +2858,8 @@ msgstr ""
 msgid ""
 "Returns the two-point LineString spanning a geometry's minimum clearance."
 msgstr ""
+"Renvoie la chaîne de lignes à deux points couvrant le dégagement (clearance)"
+" minimum d'une géométrie."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1283
@@ -2573,12 +2879,15 @@ msgid ""
 "the geometry does not have a minimum clearance, <varname>LINESTRING EMPTY</"
 "varname> is returned."
 msgstr ""
+"Renvoie les 2 points d'une LineString couvrant le dégagement (clearance) "
+"minimum d'une géométrie. Si la géométrie n'a pas de dégagement (clearance) "
+"minimum, <varname>LINESTRING EMPTY</varname> est retourné."
 
 #. Tag: para
 #: reference_measure.xml:1300
 #, no-c-format
 msgid "Availability: 2.3.0 - requires GEOS &gt;= 3.6.0"
-msgstr ""
+msgstr "Disponibilité : 2.3.0 - nécessite GEOS &gt;= 3.6.0"
 
 #. Tag: programlisting
 #: reference_measure.xml:1305
@@ -2602,6 +2911,8 @@ msgstr "ST_Perimeter"
 msgid ""
 "Returns the length of the boundary of a polygonal geometry or geography."
 msgstr ""
+"Renvoie la longueur de la limite d'une géométrie polygonale ou d'une "
+"géographie."
 
 #. Tag: funcsynopsis
 #: reference_measure.xml:1321
@@ -2625,6 +2936,12 @@ msgid ""
 "geometry types, units for perimeter measures are specified by the spatial "
 "reference system of the geometry."
 msgstr ""
+"Renvoie le périmètre 2D d'une geometry/geography s'il s'agit d'une "
+"ST_Surface, ST_MultiSurface (Polygone, MultiPolygone). 0 est retourné pour "
+"les géométries non réelles. Pour les géométries linéaires, utiliser <xref "
+"linkend=\"ST_Length\"/>. Pour les types geometry, les unités de mesure du "
+"périmètre sont spécifiées par le système de référence spatiale de la "
+"géométrie."
 
 #. Tag: para
 #: reference_measure.xml:1340
@@ -2644,18 +2961,21 @@ msgid ""
 "Currently this is an alias for ST_Perimeter2D, but this may change to "
 "support higher dimensions."
 msgstr ""
+"Il s'agit actuellement d'un alias de ST_Perimeter2D, mais cela pourrait "
+"changer pour prendre en charge des dimensions plus élevées."
 
 #. Tag: para
 #: reference_measure.xml:1347
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.3, 9.5.4"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.3, 9.5.4"
 
 #. Tag: para
 #: reference_measure.xml:1348
 #, no-c-format
 msgid "Availability 2.0.0: Support for geography was introduced"
 msgstr ""
+"Disponibilité 2.0.0 : La prise en charge du type geography a été introduite"
 
 #. Tag: title
 #: reference_measure.xml:1352
@@ -2670,6 +2990,9 @@ msgid ""
 "Return perimeter in feet for Polygon and MultiPolygon. Note this is in feet "
 "because EPSG:2249 is Massachusetts State Plane Feet"
 msgstr ""
+"Retourne le périmètre en pieds pour les polygones et les multi-polygones. "
+"Notez que ce périmètre est en pieds car EPSG:2249 est le plan de l'État du "
+"Massachusetts en pieds"
 
 #. Tag: programlisting
 #: reference_measure.xml:1355
@@ -2738,6 +3061,8 @@ msgid ""
 "Return perimeter in meters and feet for Polygon and MultiPolygon. Note this "
 "is geography (WGS 84 long lat)"
 msgstr ""
+"Renvoie le périmètre en mètres et en pieds pour les polygones et les multi-"
+"polygones. Notez qu'il s'agit de geography (WGS 84 long lat)"
 
 #. Tag: programlisting
 #: reference_measure.xml:1360
@@ -2796,6 +3121,8 @@ msgid ""
 "Returns the 2D perimeter of a polygonal geometry. Alias for "
 "<varname>ST_Perimeter</varname>."
 msgstr ""
+"Renvoie le périmètre 2D d'une géométrie polygonale. Alias de "
+"<varname>ST_Perimeter</varname>."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1378
@@ -2811,7 +3138,7 @@ msgstr ""
 #: reference_measure.xml:1388
 #, no-c-format
 msgid "Returns the 2-dimensional perimeter of a polygonal geometry."
-msgstr ""
+msgstr "Renvoie le périmètre bidimensionnel d'une géométrie polygonale."
 
 #. Tag: para
 #: reference_measure.xml:1392
@@ -2821,6 +3148,9 @@ msgid ""
 "may return the highest dimension perimeter for a geometry. This is still "
 "under consideration"
 msgstr ""
+"Il s'agit actuellement d'un alias de ST_Perimeter. Dans les versions "
+"futures, ST_Perimeter pourrait renvoyer le périmètre de la dimension la plus"
+" élevée pour une géométrie. Cette possibilité est encore à l'étude"
 
 #. Tag: refname
 #: reference_measure.xml:1406
@@ -2832,7 +3162,7 @@ msgstr "ST_3DPerimeter"
 #: reference_measure.xml:1408
 #, no-c-format
 msgid "Returns the 3D perimeter of a polygonal geometry."
-msgstr ""
+msgstr "Renvoie le périmètre 3D d'une géométrie polygonale."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1413
@@ -2852,18 +3182,22 @@ msgid ""
 "multi-polygon. If the geometry is 2-dimensional, then the 2-dimensional "
 "perimeter is returned."
 msgstr ""
+"Renvoie le périmètre tridimensionnel de la géométrie, s'il s'agit d'un "
+"polygone ou d'un multi-polygone. Si la géométrie est bidimensionnelle, le "
+"périmètre bidimensionnel est renvoyé."
 
 #. Tag: para
 #: reference_measure.xml:1426
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
 
 #. Tag: para
 #: reference_measure.xml:1427
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Perimeter3D"
 msgstr ""
+"Modifié : 2.0.0 Dans les versions antérieures, il s'appelait ST_Perimeter3D"
 
 #. Tag: para
 #: reference_measure.xml:1433
@@ -2872,6 +3206,8 @@ msgid ""
 "Perimeter of a slightly elevated polygon in the air in Massachusetts state "
 "plane feet"
 msgstr ""
+"Périmètre d'un polygone légèrement surélevé en l'air dans l'état du "
+"Massachusetts, en pieds de plan"
 
 #. Tag: programlisting
 #: reference_measure.xml:1434
@@ -2915,6 +3251,8 @@ msgid ""
 "Returns a point projected from a start point by a distance and bearing "
 "(azimuth)."
 msgstr ""
+"Renvoie un point projeté à partir d'un point de départ en fonction d'une "
+"distance et d'un azimut."
 
 #. Tag: funcprototype
 #: reference_measure.xml:1454
@@ -2939,6 +3277,8 @@ msgstr ""
 #, no-c-format
 msgid "The distance is given in meters. Negative values are supported."
 msgstr ""
+"La distance est indiquée en mètres. Les valeurs négatives sont prises en "
+"charge."
 
 #. Tag: para
 #: reference_measure.xml:1474
@@ -2956,12 +3296,14 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 2.4.0 Allow negative distance and non-normalized azimuth."
 msgstr ""
+"Amélioration : 2.4.0 Autorise les distances négatives et les azimuts non "
+"normalisés."
 
 #. Tag: title
 #: reference_measure.xml:1489
 #, no-c-format
 msgid "Example: Projected point at 100,000 meters and bearing 45 degrees"
-msgstr ""
+msgstr "Exemple : Point projeté à 100,000 mètres et relèvement de 45 degrés"
 
 #. Tag: programlisting
 #: reference_measure.xml:1491
@@ -2992,7 +3334,7 @@ msgstr ""
 #: reference_measure.xml:1506
 #, no-c-format
 msgid "Returns the 2D shortest line between two geometries"
-msgstr ""
+msgstr "Renvoie la ligne 2D la plus courte entre deux géométries"
 
 #. Tag: funcprototype
 #: reference_measure.xml:1511
@@ -3014,6 +3356,13 @@ msgid ""
 "of the line is the same as <xref linkend=\"ST_Distance\"/> returns for g1 "
 "and g2."
 msgstr ""
+"Renvoie la ligne bidimensionnelle la plus courte entre deux géométries. La "
+"ligne renvoyée commence dans <varname>geom1</varname> et se termine dans "
+"<varname>geom2</varname>. Si <varname>geom1</varname> et "
+"<varname>geom2</varname> se croisent, le résultat est une ligne dont le "
+"début et la fin se situent à un point d'intersection. La longueur de la "
+"ligne est la même que celle que <xref linkend=\"ST_Distance\"/> renvoie pour"
+" g1 et g2."
 
 #. Tag: para
 #: reference_measure.xml:1543
@@ -3059,6 +3408,8 @@ msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
 "linkend=\"ST_MaxDistance\"/>"
 msgstr ""
+", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref"
+" linkend=\"ST_MaxDistance\"/>"
 
 #. Tag: refname
 #: reference_measure.xml:1570
@@ -3070,7 +3421,7 @@ msgstr "ST_3DShortestLine"
 #: reference_measure.xml:1572
 #, no-c-format
 msgid "Returns the 3D shortest line between two geometries"
-msgstr ""
+msgstr "Renvoie la ligne 3D la plus courte entre deux géométries"
 
 #. Tag: funcprototype
 #: reference_measure.xml:1577
@@ -3098,6 +3449,16 @@ msgid ""
 "length of the line this function returns will always be the same as <xref "
 "linkend=\"ST_3DDistance\"/> returns for g1 and g2."
 msgstr ""
+"Renvoie la ligne tridimensionnelle la plus courte entre deux géométries. La "
+"fonction ne renvoie que la première ligne la plus courte, si la fonction en "
+"trouve plusieurs. Si g1 et g2 se croisent en un seul point, la fonction "
+"renvoie une ligne dont le début et la fin se trouvent à ce point "
+"d'intersection. Si g1 et g2 se croisent en plus d'un point, la fonction "
+"renvoie une ligne dont le début et la fin se situent au même point, mais qui"
+" peut être n'importe lequel des points d'intersection. La ligne renvoyée "
+"commencera toujours en g1 et se terminera en g2. La longueur 3D de la ligne "
+"renvoyée par cette fonction sera toujours la même que <xref "
+"linkend=\"ST_3DDistance\"/> renvoie pour g1 et g2."
 
 #. Tag: para
 #: reference_measure.xml:1615

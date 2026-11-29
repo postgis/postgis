@@ -22,12 +22,14 @@ msgstr ""
 #, no-c-format
 msgid "These functions report and upgrade PostGIS versions."
 msgstr ""
+"Ces fonctions permettent de signaler et de mettre à jour les versions de "
+"PostGIS."
 
 #. Tag: title
 #: reference_version.xml:10
 #, no-c-format
 msgid "Version Functions"
-msgstr ""
+msgstr "Fonctions de version"
 
 #. Tag: refname
 #: reference_version.xml:14
@@ -60,7 +62,7 @@ msgstr ""
 #: reference_version.xml:510 reference_version.xml:556
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_version.xml:35
@@ -79,7 +81,7 @@ msgstr ""
 #: reference_version.xml:44
 #, no-c-format
 msgid "Availability: 2.5.0"
-msgstr ""
+msgstr "Disponibilité : 2.5.0"
 
 #. Tag: para
 #: reference_version.xml:46
@@ -88,6 +90,8 @@ msgid ""
 "Changed: 3.3.0 support for upgrades from any PostGIS version. Does not work "
 "on all systems."
 msgstr ""
+"Modifié : 3.3.0 support pour les mises à jour à partir de n'importe quelle "
+"version de PostGIS. Ne fonctionne pas sur tous les systèmes."
 
 #. Tag: para
 #: reference_version.xml:47
@@ -95,6 +99,8 @@ msgstr ""
 msgid ""
 "Changed: 3.0.0 to repackage loose extensions and support postgis_raster."
 msgstr ""
+"Modifié : 3.0.0 pour repackager les extensions libres et supporter "
+"postgis_raster."
 
 #. Tag: title
 #: reference_version.xml:52 reference_version.xml:101 reference_version.xml:147
@@ -105,7 +111,7 @@ msgstr ""
 #: reference_version.xml:525 reference_version.xml:562
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_version.xml:54
@@ -151,6 +157,10 @@ msgid ""
 ">, <xref linkend=\"PostGIS_PROJ_Version\"/>, <xref "
 "linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:76
@@ -163,6 +173,8 @@ msgstr ""
 #, no-c-format
 msgid "Reports full PostGIS version and build configuration infos."
 msgstr ""
+"Donne des informations complètes sur la version de PostGIS et la "
+"configuration du packaging."
 
 #. Tag: funcprototype
 #: reference_version.xml:84
@@ -171,6 +183,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_Full_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Full_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:95
@@ -180,6 +194,10 @@ msgid ""
 "about synchronization between libraries and scripts suggesting upgrades as "
 "needed."
 msgstr ""
+"Donne des informations complètes sur la version de PostGIS et la "
+"configuration du packaging. Il fournit également des informations sur la "
+"synchronisation entre les bibliothèques et les scripts, suggérant des mises "
+"à niveau si nécessaire."
 
 #. Tag: programlisting
 #: reference_version.xml:103
@@ -205,6 +223,11 @@ msgid ""
 ">, <xref linkend=\"PostGIS_PROJ_Version\"/>, <xref "
 "linkend=\"PostGIS_Wagyu_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref "
+"linkend=\"PostGIS_Wagyu_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:123
@@ -216,7 +239,7 @@ msgstr ""
 #: reference_version.xml:125
 #, no-c-format
 msgid "Returns the version number of the GEOS library."
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie GEOS."
 
 #. Tag: funcprototype
 #: reference_version.xml:131
@@ -225,6 +248,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_GEOS_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_GEOS_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:142
@@ -233,6 +258,8 @@ msgid ""
 "Returns the version number of the GEOS library, or <varname>NULL</varname> "
 "if GEOS support is not enabled."
 msgstr ""
+"Renvoie le numéro de version de la librairie GEOS, ou "
+"<varname>NULL</varname> si le support GEOS n'est pas activé."
 
 #. Tag: programlisting
 #: reference_version.xml:149
@@ -253,6 +280,9 @@ msgid ""
 "linkend=\"PostGIS_LibXML_Version\"/>, <xref linkend=\"PostGIS_PROJ_Version\"/"
 ">, <xref linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:165
@@ -267,6 +297,8 @@ msgid ""
 "Returns the version number of the liblwgeom library. This should match the "
 "version of PostGIS."
 msgstr ""
+"Renvoie le numéro de version de la librairie liblwgeom. Cela devrait "
+"correspondre à la version de PostGIS."
 
 #. Tag: funcprototype
 #: reference_version.xml:173
@@ -275,12 +307,14 @@ msgid ""
 "<funcdef>text <function>PostGIS_Liblwgeom_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Liblwgeom_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:184
 #, no-c-format
 msgid "Returns the version number of the liblwgeom library/"
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie liblwgeom"
 
 #. Tag: programlisting
 #: reference_version.xml:190
@@ -303,7 +337,7 @@ msgstr ""
 #: reference_version.xml:208
 #, no-c-format
 msgid "Returns the version number of the libxml2 library."
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie libxml2."
 
 #. Tag: funcprototype
 #: reference_version.xml:214
@@ -312,18 +346,20 @@ msgid ""
 "<funcdef>text <function>PostGIS_LibXML_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_LibXML_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:225
 #, no-c-format
 msgid "Returns the version number of the LibXML2 library."
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie LibXML2."
 
 #. Tag: para
 #: reference_version.xml:226
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "Disponibilité : 1.5"
 
 #. Tag: programlisting
 #: reference_version.xml:232
@@ -344,6 +380,9 @@ msgid ""
 "linkend=\"PostGIS_PROJ_Version\"/>, <xref linkend=\"PostGIS_GEOS_Version\"/"
 ">, <xref linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref "
+"linkend=\"PostGIS_GEOS_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:248
@@ -356,6 +395,8 @@ msgstr ""
 #, no-c-format
 msgid "<refpurpose>Returns build date of the PostGIS library.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne la date de packaging de l'extension "
+"PostGIS.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:255
@@ -364,12 +405,14 @@ msgid ""
 "<funcdef>text <function>PostGIS_Lib_Build_Date</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Lib_Build_Date</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:266
 #, no-c-format
 msgid "<para>Returns build date of the PostGIS library.</para>"
-msgstr ""
+msgstr "<para>Retourne la date de packaging de l'extension PostGIS.</para>"
 
 #. Tag: programlisting
 #: reference_version.xml:272
@@ -394,6 +437,8 @@ msgstr ""
 msgid ""
 "<refpurpose>Returns the version number of the PostGIS library.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne le numéro de version de l'extension "
+"PostGIS.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:286
@@ -402,12 +447,14 @@ msgid ""
 "<funcdef>text <function>PostGIS_Lib_Version</function></funcdef> <paramdef></"
 "paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Lib_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:297
 #, no-c-format
 msgid "<para>Returns the version number of the PostGIS library.</para>"
-msgstr ""
+msgstr "<para>Retourne le numéro de version de l'extension PostGIS.</para>"
 
 #. Tag: programlisting
 #: reference_version.xml:303
@@ -428,6 +475,9 @@ msgid ""
 "linkend=\"PostGIS_LibXML_Version\"/>, <xref linkend=\"PostGIS_PROJ_Version\"/"
 ">, <xref linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:319
@@ -439,7 +489,7 @@ msgstr ""
 #: reference_version.xml:321
 #, no-c-format
 msgid "Returns the version number of the PROJ4 library."
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie PROJ4."
 
 #. Tag: funcprototype
 #: reference_version.xml:327
@@ -448,6 +498,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_PROJ_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_PROJ_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:338
@@ -476,6 +528,9 @@ msgid ""
 "linkend=\"PostGIS_Lib_Version\"/>, <xref linkend=\"PostGIS_LibXML_Version\"/"
 ">, <xref linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:361
@@ -487,7 +542,7 @@ msgstr ""
 #: reference_version.xml:363
 #, no-c-format
 msgid "Returns the version number of the internal Wagyu library."
-msgstr ""
+msgstr "Renvoie le numéro de version de la librairie interne de Wagyu."
 
 #. Tag: funcprototype
 #: reference_version.xml:368
@@ -496,6 +551,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_Wagyu_Version</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Wagyu_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:379
@@ -504,6 +561,8 @@ msgid ""
 "Returns the version number of the internal Wagyu library, or <varname>NULL</"
 "varname> if Wagyu support is not enabled."
 msgstr ""
+"Renvoie le numéro de version de la librairie interne Wagyu, ou "
+"<varname>NULL</varname> si le support Wagyu n'est pas activé."
 
 #. Tag: programlisting
 #: reference_version.xml:386
@@ -525,6 +584,10 @@ msgid ""
 "<xref linkend=\"PostGIS_LibXML_Version\"/>, <xref "
 "linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>, <xref linkend=\"PostGIS_Lib_Version\"/>,"
+" <xref linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:403
@@ -537,6 +600,7 @@ msgstr ""
 #, no-c-format
 msgid "<refpurpose>Returns build date of the PostGIS scripts.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne la date de packaging des scripts PostGIS.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:410
@@ -545,18 +609,20 @@ msgid ""
 "<funcdef>text <function>PostGIS_Scripts_Build_Date</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Scripts_Build_Date</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:421
 #, no-c-format
 msgid "<para>Returns build date of the PostGIS scripts.</para>"
-msgstr ""
+msgstr "<para>Retourne la date de packaging des scripts PostGIS.</para>"
 
 #. Tag: para
 #: reference_version.xml:423
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "Disponibilité : 1.0.0RC1"
 
 #. Tag: programlisting
 #: reference_version.xml:429
@@ -582,6 +648,8 @@ msgid ""
 "<refpurpose>Returns version of the PostGIS scripts installed in this "
 "database.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne la version des scripts PostGIS installés dans cette "
+"base de données.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:453
@@ -590,6 +658,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_Scripts_Installed</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Scripts_Installed</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:464
@@ -598,6 +668,8 @@ msgid ""
 "<para>Returns version of the PostGIS scripts installed in this database.</"
 "para>"
 msgstr ""
+"<para>Retourne la version des scripts PostGIS installés dans cette base de "
+"données.</para>"
 
 #. Tag: para
 #: reference_version.xml:468
@@ -608,12 +680,17 @@ msgid ""
 "upgrade an existing database. See the <link linkend=\"upgrading\">Upgrading</"
 "link> section for more info."
 msgstr ""
+"Si la sortie de cette fonction ne correspond pas à la sortie de <xref "
+"linkend=\"PostGIS_Scripts_Released\"/>, vous avez probablement manqué de "
+"mettre correctement à niveau une base de données existante. Consultez la "
+"section <link linkend=\"upgrading\">Upgrading</link> pour plus "
+"d'informations."
 
 #. Tag: para
 #: reference_version.xml:475 reference_version.xml:521
 #, no-c-format
 msgid "Availability: 0.9.0"
-msgstr ""
+msgstr "Disponibilité : 0.9.0"
 
 #. Tag: programlisting
 #: reference_version.xml:481
@@ -633,6 +710,8 @@ msgid ""
 ", <xref linkend=\"PostGIS_Scripts_Released\"/>, <xref "
 "linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_Scripts_Released\"/>, <xref "
+"linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:493
@@ -647,6 +726,8 @@ msgid ""
 "<refpurpose>Returns the version number of the postgis.sql script released "
 "with the installed PostGIS lib.</refpurpose>"
 msgstr ""
+"<refpurpose>Retourne le numéro de version du script postgis.sql publié avec "
+"la librairie PostGIS installée.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:501
@@ -655,6 +736,8 @@ msgid ""
 "<funcdef>text <function>PostGIS_Scripts_Released</function></funcdef> "
 "<paramdef></paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Scripts_Released</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:512
@@ -663,6 +746,8 @@ msgid ""
 "<para>Returns the version number of the postgis.sql script released with the "
 "installed PostGIS lib.</para>"
 msgstr ""
+"<para>Retourne le numéro de version du script postgis.sql publié avec la "
+"librairie PostGIS installée.</para>"
 
 #. Tag: para
 #: reference_version.xml:516
@@ -671,6 +756,9 @@ msgid ""
 "Starting with version 1.1.0 this function returns the same value of <xref "
 "linkend=\"PostGIS_Lib_Version\"/>. Kept for backward compatibility."
 msgstr ""
+"À partir de la version 1.1.0, cette fonction renvoie la même valeur de <xref"
+" linkend=\"PostGIS_Lib_Version\"/>. Conservée pour des raisons de "
+"rétrocompatibilité."
 
 #. Tag: programlisting
 #: reference_version.xml:527
@@ -690,6 +778,8 @@ msgid ""
 ", <xref linkend=\"PostGIS_Scripts_Installed\"/>, <xref "
 "linkend=\"PostGIS_Lib_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_Scripts_Installed\"/>, <xref "
+"linkend=\"PostGIS_Lib_Version\"/>"
 
 #. Tag: refname
 #: reference_version.xml:539
@@ -704,6 +794,8 @@ msgid ""
 "<refpurpose>Returns PostGIS version number and compile-time options.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>Retourne le numéro de version de PostGIS et les options de "
+"compilation.</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_version.xml:547
@@ -712,12 +804,16 @@ msgid ""
 "<funcdef>text <function>PostGIS_Version</function></funcdef> <paramdef></"
 "paramdef>"
 msgstr ""
+"<funcdef>text <function>PostGIS_Version</function></funcdef> "
+"<paramdef></paramdef>"
 
 #. Tag: para
 #: reference_version.xml:558
 #, no-c-format
 msgid "<para>Returns PostGIS version number and compile-time options.</para>"
 msgstr ""
+"<para>Retourne le numéro de version de PostGIS et les options de "
+"compilation.</para>"
 
 #. Tag: programlisting
 #: reference_version.xml:564
@@ -738,3 +834,7 @@ msgid ""
 "linkend=\"PostGIS_Lib_Version\"/>, <xref linkend=\"PostGIS_LibXML_Version\"/"
 ">, <xref linkend=\"PostGIS_PROJ_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_GEOS_Version\"/>, <xref "
+"linkend=\"PostGIS_Lib_Version\"/>, <xref "
+"linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_PROJ_Version\"/>"

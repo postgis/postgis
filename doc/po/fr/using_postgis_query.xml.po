@@ -61,7 +61,7 @@ msgstr ""
 #: using_postgis_query.xml:21
 #, no-c-format
 msgid "Dimensionally Extended 9-Intersection Model"
-msgstr ""
+msgstr "Modèle à 9 intersections dimensionnellement étendu"
 
 #. Tag: para
 #: using_postgis_query.xml:23
@@ -74,6 +74,12 @@ msgid ""
 "two geometries and to classify the relationship between the two geometries "
 "based on the entries in the resulting 'intersection' matrix.\""
 msgstr ""
+"Selon le <ulink url=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS "
+"Simple Features Implementation Specification for SQL</ulink>, \"l'approche "
+"de base pour comparer deux géométries consiste à effectuer des tests par "
+"paire des intersections entre les intérieurs, les limites et les extérieurs "
+"des deux géométries et à classer la relation entre les deux géométries sur "
+"la base des entrées de la matrice \"intersection\" résultante\"."
 
 #. Tag: para
 #: using_postgis_query.xml:32
@@ -82,12 +88,15 @@ msgid ""
 "In the theory of point-set topology, the points in a geometry embedded in 2-"
 "dimensional space are categorized into three sets:"
 msgstr ""
+"Dans la théorie de la topologie des ensembles de points, les points d'une "
+"géométrie intégrée dans un espace à deux dimensions sont classés en trois "
+"ensembles :"
 
 #. Tag: glossterm
 #: using_postgis_query.xml:38
 #, no-c-format
 msgid "<glossterm>Boundary</glossterm>"
-msgstr ""
+msgstr "<glossterm>Limites</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:41
@@ -99,12 +108,18 @@ msgid ""
 "is the two endpoints. For <varname>POLYGON</varname>s, the boundary is the "
 "linework of the exterior and interior rings."
 msgstr ""
+"La limite d'une géométrie est l'ensemble des géométries de la dimension "
+"immédiatement inférieure. Pour les <varname>POINT</varname>, qui ont une "
+"dimension de 0, la limite est l'ensemble vide. La limite d'une "
+"<varname>LINESTRING</varname> est constituée par ses deux extrémités. Pour "
+"les <varname>POLYGON</varname>, la limite est le réseau de lignes des "
+"anneaux extérieur et intérieur."
 
 #. Tag: glossterm
 #: using_postgis_query.xml:52
 #, no-c-format
 msgid "<glossterm>Interior</glossterm>"
-msgstr ""
+msgstr "<glossterm>Intérieur</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:55
@@ -116,12 +131,18 @@ msgid ""
 "between the endpoints. For <varname>POLYGON</varname>s, the interior is the "
 "areal surface inside the polygon."
 msgstr ""
+"L'intérieur d'une géométrie est constitué des points de la géométrie qui ne "
+"se trouvent pas dans la limite. Pour les <varname>POINT</varname>, "
+"l'intérieur est le point lui-même. L'intérieur d'une "
+"<varname>LINESTRING</varname> est l'ensemble des points situés entre les "
+"extrémités. Pour les <varname>POLYGON</varname>, l'intérieur est la surface "
+"aréale à l'intérieur du polygone."
 
 #. Tag: glossterm
 #: using_postgis_query.xml:66
 #, no-c-format
 msgid "<glossterm>Exterior</glossterm>"
-msgstr ""
+msgstr "<glossterm>Extérieur</glossterm>"
 
 #. Tag: para
 #: using_postgis_query.xml:69
@@ -131,6 +152,10 @@ msgid ""
 "embedded; in other words, all points not in the interior or on the boundary "
 "of the geometry. It is a 2-dimensional non-closed surface."
 msgstr ""
+"L'extérieur d'une géométrie est le reste de l'espace dans lequel la "
+"géométrie est intégrée ; en d'autres termes, tous les points qui ne se "
+"trouvent pas à l'intérieur ou sur la limite de la géométrie. Il s'agit d'une"
+" surface non fermée à 2 dimensions."
 
 #. Tag: para
 #: using_postgis_query.xml:78
@@ -143,6 +168,12 @@ msgid ""
 "dimensions can be formally represented in a 3x3 <emphasis role=\"bold"
 "\">intersection matrix</emphasis>."
 msgstr ""
+"Le <ulink url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended"
+" 9-Intersection Model</ulink> (DE-9IM) décrit la relation spatiale entre "
+"deux géométries en spécifiant les dimensions des 9 intersections entre les "
+"ensembles ci-dessus pour chaque géométrie. Les dimensions des intersections "
+"peuvent être représentées formellement dans une <emphasis "
+"role=\"bold\">matrice d'intersections</emphasis> de 3x3."
 
 #. Tag: para
 #: using_postgis_query.xml:85
@@ -155,6 +186,12 @@ msgid ""
 "dimension of a set <emphasis>s</emphasis> with the domain of <literal>{0,1,2,"
 "F}</literal>:"
 msgstr ""
+"Pour une géométrie <emphasis>g</emphasis>, les <emphasis>Limites</emphasis>,"
+" <emphasis>Intérieures</emphasis>, et <emphasis>Extérieures</emphasis> sont "
+"désignés par la notation <emphasis>I(g)</emphasis>, "
+"<emphasis>B(g)</emphasis>, et <emphasis>E(g)</emphasis>. En outre, "
+"<emphasis>dim(s)</emphasis> désigne la dimension d'un ensemble "
+"<emphasis>s</emphasis> dont le domaine est <literal>{0,1,2,F}</literal> :"
 
 #. Tag: para
 #: using_postgis_query.xml:97
@@ -172,13 +209,13 @@ msgstr "<literal>1</literal> =&gt; ligne"
 #: using_postgis_query.xml:105
 #, no-c-format
 msgid "<literal>2</literal> =&gt; area"
-msgstr ""
+msgstr "<literal>2</literal> =&gt; area"
 
 #. Tag: para
 #: using_postgis_query.xml:109
 #, no-c-format
 msgid "<literal>F</literal> =&gt; empty set"
-msgstr ""
+msgstr "<literal>F</literal> =&gt; ensemble vide"
 
 #. Tag: para
 #: using_postgis_query.xml:114
@@ -187,81 +224,83 @@ msgid ""
 "Using this notation, the intersection matrix for two geometries <emphasis>a</"
 "emphasis> and <emphasis>b</emphasis> is:"
 msgstr ""
+"En utilisant cette notation, la matrice d'intersection pour deux géométries "
+"<emphasis>a</emphasis> et <emphasis>b</emphasis> est :"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:123 using_postgis_query.xml:131
 #: using_postgis_query.xml:182 using_postgis_query.xml:195
 #, no-c-format
 msgid "<emphasis role=\"bold\">Interior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Intérieur</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:124 using_postgis_query.xml:137
 #: using_postgis_query.xml:185 using_postgis_query.xml:218
 #, no-c-format
 msgid "<emphasis role=\"bold\">Boundary</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Limite</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:125 using_postgis_query.xml:143
 #: using_postgis_query.xml:188 using_postgis_query.xml:241
 #, no-c-format
 msgid "<emphasis role=\"bold\">Exterior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Extérieur</emphasis>"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:132
 #, no-c-format
 msgid "dim( I(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:133
 #, no-c-format
 msgid "dim( I(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:134
 #, no-c-format
 msgid "dim( I(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( I(a) ∩ E(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:138
 #, no-c-format
 msgid "dim( B(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:139
 #, no-c-format
 msgid "dim( B(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:140
 #, no-c-format
 msgid "dim( B(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( B(a) ∩ E(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:144
 #, no-c-format
 msgid "dim( E(a) ∩ I(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ I(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:145
 #, no-c-format
 msgid "dim( E(a) ∩ B(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ B(b) )"
 
 #. Tag: emphasis
 #: using_postgis_query.xml:146
 #, no-c-format
 msgid "dim( E(a) ∩ E(b) )"
-msgstr ""
+msgstr "dim( E(a) ∩ E(b) )"
 
 #. Tag: para
 #: using_postgis_query.xml:153
@@ -347,12 +386,15 @@ msgid ""
 "represented as the text string '<emphasis role=\"bold\">212101212</"
 "emphasis>'."
 msgstr ""
+"En lisant de gauche à droite et de haut en bas, la matrice d'intersection "
+"est représentée par la chaîne de texte \"<emphasis "
+"role=\"bold\">212101212</emphasis>\"."
 
 #. Tag: para
 #: using_postgis_query.xml:272
 #, no-c-format
 msgid "For more information, refer to:"
-msgstr ""
+msgstr "Pour plus d'informations, voir :"
 
 #. Tag: para
 #: using_postgis_query.xml:276
@@ -362,24 +404,27 @@ msgid ""
 "Features Implementation Specification for SQL</ulink> (version 1.1, section "
 "2.1.13.2)"
 msgstr ""
+"<ulink url=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS Simple "
+"Features Implementation Specification for SQL</ulink> (version 1.1, section "
+"2.1.13.2)"
 
 #. Tag: ulink
 #: using_postgis_query.xml:281
 #, no-c-format
 msgid "Wikipedia: Dimensionally Extended Nine-Intersection Model (DE-9IM)"
-msgstr ""
+msgstr "Wikipedia : Dimensionally Extended Nine-Intersection Model (DE-9IM)"
 
 #. Tag: ulink
 #: using_postgis_query.xml:285
 #, no-c-format
 msgid "GeoTools: Point Set Theory and the DE-9IM Matrix"
-msgstr ""
+msgstr "GeoTools : Théorie des ensembles de points et matrice DE-9IM"
 
 #. Tag: title
 #: using_postgis_query.xml:292
 #, no-c-format
 msgid "Named Spatial Relationships"
-msgstr ""
+msgstr "Relations spatiales nommées"
 
 #. Tag: para
 #: using_postgis_query.xml:294
@@ -395,6 +440,16 @@ msgid ""
 "\"ST_Covers\"/>, <xref linkend=\"ST_CoveredBy\"/>, and <xref linkend="
 "\"ST_ContainsProperly\"/>."
 msgstr ""
+"Pour faciliter la détermination des relations spatiales communes, l'OGC SFS "
+"définit un ensemble de <emphasis>prédicats de relations "
+"spatiales</emphasis>. PostGIS fournit ces prédicats sous la forme des "
+"fonctions <xref linkend=\"ST_Contains\"/>, <xref linkend=\"ST_Crosses\"/>, "
+"<xref linkend=\"ST_Disjoint\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
+"linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
+"linkend=\"ST_Touches\"/>, <xref linkend=\"ST_Within\"/>. Il définit "
+"également les prédicats de relation non standard <xref "
+"linkend=\"ST_Covers\"/>, <xref linkend=\"ST_CoveredBy\"/>, et <xref "
+"linkend=\"ST_ContainsProperly\"/>."
 
 #. Tag: para
 #: using_postgis_query.xml:305
@@ -405,6 +460,11 @@ msgid ""
 "a spatial index if one is available, so there is no need to use the bounding "
 "box operator <code>&amp;&amp;</code> as well. For example:"
 msgstr ""
+"Les prédicats spatiaux sont généralement utilisés comme conditions dans les "
+"clauses SQL <code>WHERE</code> ou <code>JOIN</code>. Les prédicats spatiaux "
+"nommés utilisent automatiquement un index spatial s'il existe, de sorte "
+"qu'il n'est pas nécessaire d'utiliser également l'opérateur de boîte de "
+"délimitation <code>&amp;&amp;</code>. Par exemple :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:311
@@ -422,12 +482,15 @@ msgid ""
 "workshops/postgis-intro/spatial_relationships.html\">PostGIS Workshop.</"
 "ulink>"
 msgstr ""
+"Pour plus de détails et d'illustrations, voir l' <ulink "
+"url=\"https://postgis.net/workshops/postgis-"
+"intro/spatial_relationships.html\">Atelier PostGIS.</ulink>"
 
 #. Tag: title
 #: using_postgis_query.xml:319
 #, no-c-format
 msgid "General Spatial Relationships"
-msgstr ""
+msgstr "Relations spatiales générales"
 
 #. Tag: para
 #: using_postgis_query.xml:321
@@ -448,6 +511,13 @@ msgid ""
 "filter, since for linear features it returns <varname>true</varname> only "
 "where they cross at a point."
 msgstr ""
+"Prenons l'exemple d'un ensemble de données linéaires représentant un réseau "
+"routier. Il peut être nécessaire d'identifier tous les segments de route qui"
+" se croisent, non pas en un point, mais en une ligne (peut-être pour valider"
+" une règle commerciale). Dans ce cas, <xref linkend=\"ST_Crosses\"/> ne "
+"fournit pas le filtre spatial nécessaire, puisque pour les caractéristiques "
+"linéaires, il renvoie <varname>true</varname> uniquement lorsqu'elles se "
+"croisent en un point."
 
 #. Tag: para
 #: using_postgis_query.xml:339
@@ -542,6 +612,10 @@ msgid ""
 "representation augmented with the additional symbols <literal>{T,*}</"
 "literal>:"
 msgstr ""
+"Pour tester une relation spatiale particulière, un <emphasis "
+"role=\"bold\">modèle de matrice d'intersection</emphasis> est utilisé. Il "
+"s'agit de la représentation matricielle augmentée des symboles "
+"supplémentaires <literal>{T,*}</literal> :"
 
 #. Tag: para
 #: using_postgis_query.xml:410
@@ -550,12 +624,14 @@ msgid ""
 "<literal>T</literal> =&gt; intersection dimension is non-empty; i.e. is in "
 "<literal>{0,1,2}</literal>"
 msgstr ""
+"<literal>T</literal> =&gt; la dimension d'intersection est non vide ; c'est-"
+"à-dire qu'elle se trouve dans <literal>{0,1,2}</literal>"
 
 #. Tag: para
 #: using_postgis_query.xml:415
 #, no-c-format
 msgid "<literal>*</literal> =&gt; don't care"
-msgstr ""
+msgstr "<literal>*</literal> =&gt; indifférent"
 
 #. Tag: para
 #: using_postgis_query.xml:419
@@ -605,7 +681,7 @@ msgstr ""
 #: using_postgis_query.xml:439
 #, no-c-format
 msgid "Using Spatial Indexes"
-msgstr ""
+msgstr "Utilisation des index spatiaux"
 
 #. Tag: para
 #: using_postgis_query.xml:441
@@ -617,6 +693,12 @@ msgid ""
 "aware function must be used in a <code>WHERE</code> or <code>ON</code> "
 "clause of the query."
 msgstr ""
+"Lors de la construction de requêtes utilisant des conditions spatiales, il "
+"est important, pour de meilleures performances, de s'assurer qu'un index "
+"spatial est utilisé, s'il existe (voir <xref linkend=\"build-indexes\"/>). "
+"Pour ce faire, un opérateur spatial ou une fonction sensible à l'index doit "
+"être utilisé dans une clause <code>WHERE</code> ou <code>ON</code> de la "
+"requête."
 
 #. Tag: para
 #: using_postgis_query.xml:447
@@ -629,6 +711,12 @@ msgid ""
 "\"geometry_distance_knn\"/>; see <xref linkend=\"operators-distance\"/> for "
 "the full list.)"
 msgstr ""
+"Les opérateurs spatiaux comprennent les opérateurs de boîte de délimitation "
+"(dont le plus couramment utilisé est <xref linkend=\"geometry_overlaps\"/> ;"
+" voir <xref linkend=\"operators-bbox\"/> pour la liste complète) et les "
+"opérateurs de distance utilisés dans les requêtes sur les plus proches "
+"voisins (le plus courant étant <xref linkend=\"geometry_distance_knn\"/> ; "
+"voir <xref linkend=\"operators-distance\"/> pour la liste complète.)"
 
 #. Tag: para
 #: using_postgis_query.xml:455
@@ -645,6 +733,17 @@ msgid ""
 "<xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
 "linkend=\"ST_3DDFullyWithin\"/>, and <xref linkend=\"ST_3DDWithin\"/> .)"
 msgstr ""
+"Les fonctions tenant compte de l'index ajoutent automatiquement un opérateur"
+" de boîte de délimitation à la condition spatiale. Les fonctions tenant "
+"compte de l'index comprennent les prédicats de relation spatiale nommés "
+"<xref linkend=\"ST_Contains\"/>, <xref linkend=\"ST_ContainsProperly\"/>, "
+"<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Covers\"/>, <xref "
+"linkend=\"ST_Crosses\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
+"linkend=\"ST_Overlaps\"/>, <xref linkend=\"ST_Touches\"/>, <xref "
+"linkend=\"ST_Within\"/>, <xref linkend=\"ST_Within\"/>, et <xref "
+"linkend=\"ST_3DIntersects\"/>, et les prédicats de distance <xref "
+"linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
+"linkend=\"ST_3DDFullyWithin\"/>, et <xref linkend=\"ST_3DDWithin\"/> . )"
 
 #. Tag: para
 #: using_postgis_query.xml:476
@@ -654,6 +753,9 @@ msgid ""
 "emphasis> use indexes to optimize their operation. For example, the "
 "following query would be quite slow on a large table:"
 msgstr ""
+"Les fonctions telles que <xref linkend=\"ST_Distance\"/> n'utilisent "
+"<emphasis>pas</emphasis> les index pour optimiser leur fonctionnement. Par "
+"exemple, la requête suivante serait assez lente sur une grande table :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:481
@@ -674,6 +776,12 @@ msgid ""
 "specified point, ie. one <varname>ST_Distance()</varname> calculation is "
 "computed for <emphasis role=\"bold\">every</emphasis> row in the table."
 msgstr ""
+"Cette requête sélectionne toutes les géométries de la "
+"<code>geom_table</code> qui se trouvent à moins de 100 unités du point "
+"(100000, 200000). Elle sera lente car elle calcule la distance entre chaque "
+"point du tableau et le point spécifié, c'est-à-dire qu'un calcul "
+"<varname>ST_Distance()</varname> est effectué pour <emphasis "
+"role=\"bold\">chaque</emphasis> ligne du tableau."
 
 #. Tag: para
 #: using_postgis_query.xml:489
@@ -682,6 +790,8 @@ msgid ""
 "The number of rows processed can be reduced substantially by using the index-"
 "aware function <xref linkend=\"ST_DWithin\"/>:"
 msgstr ""
+"Le nombre de lignes traitées peut être considérablement réduit en utilisant "
+"la fonction d'indexation <xref linkend=\"ST_DWithin\"/> :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:493
@@ -707,6 +817,18 @@ msgid ""
 "required distance. The actual distance is then computed to confirm whether "
 "to include the record in the result set."
 msgstr ""
+"Cette requête sélectionne les mêmes géométries, mais de manière plus "
+"efficace. Ceci est possible en <varname>ST_DWithin()</varname> utilisant "
+"l'opérateur <varname>&amp;&amp;</varname> en interne sur une boîte de "
+"délimitation élargie de la géométrie de la requête. S'il existe un index "
+"spatial sur <code>geom</code>, le planificateur de requêtes reconnaîtra "
+"qu'il peut utiliser l'index pour réduire le nombre de lignes analysées avant"
+" de calculer la distance. L'index spatial permet d'extraire uniquement les "
+"enregistrements dont les boîtes de délimitation chevauchent l'étendue "
+"élargie et qui, par conséquent, <emphasis>pourraient</emphasis> se trouver à"
+" l'intérieur de la distance requise. La distance réelle est ensuite calculée"
+" pour confirmer l'inclusion de l'enregistrement dans l'ensemble des "
+"résultats."
 
 #. Tag: para
 #: using_postgis_query.xml:509
@@ -715,12 +837,15 @@ msgid ""
 "For more information and examples see the <ulink url=\"https://postgis.net/"
 "workshops/postgis-intro/indexing.html\">PostGIS Workshop</ulink>."
 msgstr ""
+"Pour plus d'informations et d'exemples, voir l' <ulink "
+"url=\"https://postgis.net/workshops/postgis-intro/indexing.html\">atelier de"
+" travail PostGIS</ulink>."
 
 #. Tag: title
 #: using_postgis_query.xml:516
 #, no-c-format
 msgid "Examples of Spatial SQL"
-msgstr ""
+msgstr "Exemples de SQL spatial"
 
 #. Tag: para
 #: using_postgis_query.xml:518
@@ -730,6 +855,9 @@ msgid ""
 "table of polygonal municipality boundaries. The definition of the "
 "<varname>bc_roads</varname> table is:"
 msgstr ""
+"Les exemples de cette section utilisent une table de routes linéaires et une"
+" table de limites de communes polygonales. La définition de la table "
+"<varname>bc_roads</varname> est la suivante :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:522
@@ -747,6 +875,8 @@ msgstr ""
 #, no-c-format
 msgid "The definition of the <varname>bc_municipality</varname> table is:"
 msgstr ""
+"La définition de la table <varname>bc_municipality</varname> est la suivante"
+" :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:527
@@ -765,12 +895,14 @@ msgstr ""
 #, no-c-format
 msgid "What is the total length of all roads, expressed in kilometers?"
 msgstr ""
+"Quelle est la longueur totale de toutes les routes, exprimée en kilomètres ?"
 
 #. Tag: para
 #: using_postgis_query.xml:537
 #, no-c-format
 msgid "You can answer this question with a very simple piece of SQL:"
 msgstr ""
+"Vous pouvez répondre à cette question à l'aide d'un code SQL très simple :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:540
@@ -787,7 +919,7 @@ msgstr ""
 #: using_postgis_query.xml:546
 #, no-c-format
 msgid "How large is the city of Prince George, in hectares?"
-msgstr ""
+msgstr "Quelle est la superficie de la ville de Prince George, en hectares ?"
 
 #. Tag: para
 #: using_postgis_query.xml:550
@@ -796,6 +928,8 @@ msgid ""
 "This query combines an attribute condition (on the municipality name) with a "
 "spatial calculation (of the polygon area):"
 msgstr ""
+"Cette requête combine une condition d'attribut (sur le nom de la "
+"municipalité) avec un calcul spatial (de la surface du polygone) :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:554
@@ -816,6 +950,8 @@ msgstr ""
 #, no-c-format
 msgid "What is the largest municipality in the province, by area?"
 msgstr ""
+"Quelle est la plus grande municipalité de la province, en termes de "
+"superficie ?"
 
 #. Tag: para
 #: using_postgis_query.xml:565
@@ -824,6 +960,9 @@ msgid ""
 "This query uses a spatial measurement as an ordering value. There are "
 "several ways of approaching this problem, but the most efficient is below:"
 msgstr ""
+"Cette requête utilise une mesure spatiale comme valeur de référence. Il "
+"existe plusieurs façons d'aborder ce problème, mais la plus efficace est la "
+"suivante :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:569
@@ -852,12 +991,21 @@ msgid ""
 "\" command we can easily select just the largest value without using an "
 "aggregate function like MAX()."
 msgstr ""
+"Notez que pour répondre à cette question, nous devons calculer la surface de"
+" chaque polygone. Si nous faisions cela souvent, il serait logique d'ajouter"
+" une colonne de surface à la table qui pourrait être indexée pour des "
+"raisons de performance. En ordonnant les résultats dans une direction "
+"décroissante et en utilisant la commande \"LIMIT\" de PostgreSQL, nous "
+"pouvons facilement sélectionner la plus grande valeur sans utiliser une "
+"fonction d'agrégation comme MAX()."
 
 #. Tag: para
 #: using_postgis_query.xml:583
 #, no-c-format
 msgid "What is the length of roads fully contained within each municipality?"
 msgstr ""
+"Quelle est la longueur des routes entièrement comprises dans chaque "
+"municipalité ?"
 
 #. Tag: para
 #: using_postgis_query.xml:588
@@ -868,6 +1016,10 @@ msgid ""
 "join condition (rather than the usual relational approach of joining on a "
 "common key):"
 msgstr ""
+"Il s'agit d'un exemple de \"jointure spatiale\", qui rassemble les données "
+"de deux tables (avec une jointure) en utilisant une interaction spatiale "
+"(\"contenu\") comme condition de jointure (plutôt que l'approche "
+"relationnelle habituelle de jointure sur une clé commune) :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:594
@@ -901,12 +1053,19 @@ msgid ""
 "datsets (several thousand records on several hundred) the response can be "
 "very fast."
 msgstr ""
+"Cette requête prend un certain temps, car chaque route du tableau est "
+"résumée dans le résultat final (environ 250 000 routes pour le tableau de "
+"l'exemple). Pour des ensembles de données plus petits (plusieurs milliers "
+"d'enregistrements sur plusieurs centaines), la réponse peut être très "
+"rapide."
 
 #. Tag: para
 #: using_postgis_query.xml:605
 #, no-c-format
 msgid "Create a new table with all the roads within the city of Prince George."
 msgstr ""
+"Créez un nouveau tableau avec toutes les routes de la ville de Prince "
+"George."
 
 #. Tag: para
 #: using_postgis_query.xml:610
@@ -918,6 +1077,12 @@ msgid ""
 "overlay is like a turbo-charged spatial join, and is useful for more exact "
 "analysis work:"
 msgstr ""
+"Il s'agit d'un exemple de \"superposition\", qui prend en compte deux "
+"tableaux et produit un nouveau tableau composé de résultats coupés dans "
+"l'espace. Contrairement à la \"jointure spatiale\" présentée ci-dessus, "
+"cette requête crée de nouvelles géométries. Une superposition est comme une "
+"jointure spatiale turbocompressée, et est utile pour des travaux d'analyse "
+"plus précis :"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:617
@@ -939,7 +1104,7 @@ msgstr ""
 #: using_postgis_query.xml:623
 #, no-c-format
 msgid "What is the length in kilometers of \"Douglas St\" in Victoria?"
-msgstr ""
+msgstr "Quelle est la longueur en kilomètres de \"Douglas St\" à Victoria ?"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:628
@@ -963,7 +1128,7 @@ msgstr ""
 #: using_postgis_query.xml:634
 #, no-c-format
 msgid "What is the largest municipality polygon that has a hole?"
-msgstr ""
+msgstr "Quel est le plus grand polygone municipal comportant un trou ?"
 
 #. Tag: programlisting
 #: using_postgis_query.xml:639

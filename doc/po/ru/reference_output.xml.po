@@ -180,7 +180,7 @@ msgstr ""
 #: reference_output.xml:1266 reference_output.xml:1456
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: programlisting
 #: reference_output.xml:83

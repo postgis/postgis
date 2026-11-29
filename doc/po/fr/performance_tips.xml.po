@@ -124,6 +124,10 @@ msgid ""
 "postgis-devel/2017-June/026209.html\">https://lists.osgeo.org/pipermail/"
 "postgis-devel/2017-June/026209.html</ulink>"
 msgstr ""
+"et un fil d'actualités plus récent sur PostGIS <ulink "
+"url=\"https://lists.osgeo.org/pipermail/postgis-"
+"devel/2017-June/026209.html\">https://lists.osgeo.org/pipermail/postgis-"
+"devel/2017-June/026209.html</ulink>"
 
 #. Tag: title
 #: performance_tips.xml:45
@@ -335,6 +339,13 @@ msgid ""
 "avoid this overhead, it may be feasible to pre-drop those additional "
 "dimensions once and forever:"
 msgstr ""
+"Il arrive parfois que vous ayez des données 3D ou 4D dans votre table, mais "
+"que vous y accédiez toujours à l'aide des fonctions ST_AsText() ou "
+"ST_AsBinary() conformes à OpenGIS qui ne produisent que des géométries 2D. "
+"Pour ce faire, elles appellent en interne la fonction ST_Force2D(), qui "
+"introduit une surcharge importante pour les géométries de grande taille. "
+"Pour éviter cette surcharge, il peut être possible de pré-déposer ces "
+"dimensions supplémentaires une fois pour toutes :"
 
 #. Tag: programlisting
 #: performance_tips.xml:118

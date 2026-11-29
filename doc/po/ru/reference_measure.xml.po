@@ -149,7 +149,7 @@ msgstr ""
 #: reference_measure.xml:1537 reference_measure.xml:1610
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Примеры"
 
 #. Tag: para
 #: reference_measure.xml:53

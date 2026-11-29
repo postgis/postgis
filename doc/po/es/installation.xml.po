@@ -421,6 +421,9 @@ msgid ""
 "Also make sure to enable the drivers you want to use as described in <xref "
 "linkend=\"raster_configuration\"/>."
 msgstr ""
+"GDAL (pseudo opcional) solo si no quieres raster puedes dejarlo fuera. "
+"También asegúrese de habilitar los controladores que desea utilizar como se "
+"describe en <xref linkend=\"raster_configuration\"/>."
 
 #. Tag: para
 #: installation.xml:229

@@ -1655,7 +1655,7 @@ msgstr ""
 #: extras_topology.xml:2198 extras_topology.xml:3424
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: refname
 #: extras_topology.xml:783
@@ -4382,7 +4382,7 @@ msgstr ""
 #: extras_topology.xml:2843 extras_topology.xml:3591
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: para
 #: extras_topology.xml:2848

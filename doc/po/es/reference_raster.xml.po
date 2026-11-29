@@ -205,7 +205,7 @@ msgstr ""
 #: reference_raster.xml:11684
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_raster.xml:31
@@ -296,7 +296,7 @@ msgstr ""
 #: reference_raster.xml:11715
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: refname
 #: reference_raster.xml:44
@@ -457,7 +457,7 @@ msgstr ""
 #: reference_raster.xml:181
 #, no-c-format
 msgid "Casting Behavior"
-msgstr ""
+msgstr "Comportamiento de la conversión de tipos de dato"
 
 #. Tag: para
 #: reference_raster.xml:182
@@ -466,30 +466,32 @@ msgid ""
 "This section lists the automatic as well as explicit casts allowed for this "
 "data type"
 msgstr ""
+"Esta sección lista las conversiones tanto automáticas como explícitas para "
+"este tipo de datos."
 
 #. Tag: entry
 #: reference_raster.xml:187
 #, no-c-format
 msgid "Cast To"
-msgstr ""
+msgstr "Convertir a"
 
 #. Tag: entry
 #: reference_raster.xml:188
 #, no-c-format
 msgid "Behavior"
-msgstr ""
+msgstr "Comportamiento"
 
 #. Tag: entry
 #: reference_raster.xml:191
 #, no-c-format
 msgid "geometry"
-msgstr ""
+msgstr "geometría"
 
 #. Tag: entry
 #: reference_raster.xml:192
 #, no-c-format
 msgid "automatic"
-msgstr ""
+msgstr "automática"
 
 #. Tag: refname
 #: reference_raster.xml:207
@@ -977,7 +979,7 @@ msgstr ""
 #: reference_raster.xml:10566 reference_raster.xml:11385
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidad: 2.0.0"
 
 #. Tag: title
 #: reference_raster.xml:571
@@ -1215,7 +1217,7 @@ msgstr ""
 #: reference_raster.xml:11710
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: programlisting
 #: reference_raster.xml:721
@@ -1994,7 +1996,7 @@ msgstr ""
 #: reference_raster.xml:1289
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Ejemplo"
 
 #. Tag: programlisting
 #: reference_raster.xml:1092
@@ -2195,7 +2197,7 @@ msgstr ""
 #: reference_raster.xml:11613 reference_raster.xml:11706
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilidad: 2.1.0"
 
 #. Tag: refname
 #: reference_raster.xml:1248
@@ -2255,7 +2257,7 @@ msgstr ""
 #: reference_raster.xml:5877
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilidad: 2.2.0"
 
 #. Tag: para
 #: reference_raster.xml:1290
@@ -4647,7 +4649,7 @@ msgstr ""
 #: reference_raster.xml:2728
 #, no-c-format
 msgid ", <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_raster.xml:2734
