@@ -22,30 +22,31 @@ msgid ""
 "These functions produce or operate on bounding boxes. They can also provide "
 "and accept geometry values, by using automatic or explicit casts."
 msgstr ""
+"これらの関数は、バウンディングボックスを生成または操作します。自動キャストまたは明示的なキャストを使って、ジオメトリー値を提供し、受け付けます。"
 
 #. Tag: para
 #: reference_bbox.xml:8
 #, no-c-format
 msgid "See also <xref linkend=\"PostGIS_BoxFunctions\"/>."
-msgstr ""
+msgstr "<xref linkend=\"PostGIS_BoxFunctions\"/> を参照して下さい。"
 
 #. Tag: title
 #: reference_bbox.xml:12
 #, no-c-format
 msgid "Bounding Box Functions"
-msgstr ""
+msgstr "バウンディングボックス関数"
 
 #. Tag: refname
 #: reference_bbox.xml:16
 #, no-c-format
 msgid "Box2D"
-msgstr ""
+msgstr "Box2D"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:18
 #, no-c-format
 msgid "Returns a BOX2D representing the 2D extent of a geometry."
-msgstr ""
+msgstr "ジオメトリーの 2次元範囲を表現する BOX2D を返します。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:23
@@ -54,6 +55,8 @@ msgid ""
 "<funcdef>box2d <function>Box2D</function></funcdef> <paramdef><type>geometry "
 "</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>box2d <function>Box2D</function></funcdef> <paramdef><type>geometry"
+" </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: title
 #: reference_bbox.xml:31 reference_bbox.xml:73 reference_bbox.xml:133
@@ -63,7 +66,7 @@ msgstr ""
 #: reference_bbox.xml:666 reference_bbox.xml:711
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "説明"
 
 #. Tag: para
 #: reference_bbox.xml:33
@@ -71,7 +74,7 @@ msgstr ""
 msgid ""
 "Returns a <xref linkend=\"box2d_type\"/> representing the 2D extent of the "
 "geometry."
-msgstr ""
+msgstr "ジオメトリーの 2次元範囲を表現する <xref linkend=\"box2d_type\"/> を返します。"
 
 #. Tag: para
 #: reference_bbox.xml:35 reference_bbox.xml:76 reference_bbox.xml:261
@@ -80,7 +83,7 @@ msgstr ""
 msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
-msgstr ""
+msgstr "Enhanced: 2.0.0 多面体サーフェス対応、三角対応、TIN 対応が導入されました。"
 
 #. Tag: para
 #: reference_bbox.xml:36 reference_bbox.xml:77 reference_bbox.xml:163
@@ -89,21 +92,21 @@ msgstr ""
 #: reference_bbox.xml:721
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_bbox.xml:37 reference_bbox.xml:78 reference_bbox.xml:264
 #: reference_bbox.xml:319 reference_bbox.xml:369
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_bbox.xml:38 reference_bbox.xml:79 reference_bbox.xml:265
 #: reference_bbox.xml:320 reference_bbox.xml:370
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: title
 #: reference_bbox.xml:42 reference_bbox.xml:85 reference_bbox.xml:168
@@ -113,7 +116,7 @@ msgstr ""
 #: reference_bbox.xml:681 reference_bbox.xml:726
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "例"
 
 #. Tag: programlisting
 #: reference_bbox.xml:44
@@ -125,6 +128,11 @@ msgid ""
 "---------\n"
 "BOX(1 2,5 6)"
 msgstr ""
+"SELECT Box2D(ST_GeomFromText('LINESTRING(1 2, 3 4, 5 6)'));\n"
+"\n"
+"box2d\n"
+"---------\n"
+"BOX(1 2,5 6)"
 
 #. Tag: programlisting
 #: reference_bbox.xml:45
@@ -137,6 +145,11 @@ msgid ""
 "--------\n"
 "BOX(220186.984375 150406,220288.25 150506.140625)"
 msgstr ""
+"SELECT Box2D(ST_GeomFromText('CIRCULARSTRING(220268 150415,220227 150505,220227 150406)'));\n"
+"\n"
+"box2d\n"
+"--------\n"
+"BOX(220186.984375 150406,220288.25 150506.140625)"
 
 #. Tag: title
 #: reference_bbox.xml:50 reference_bbox.xml:93 reference_bbox.xml:175
@@ -146,25 +159,25 @@ msgstr ""
 #: reference_bbox.xml:688 reference_bbox.xml:733
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "関連情報"
 
 #. Tag: para
 #: reference_bbox.xml:52
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromText\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:58
 #, no-c-format
 msgid "Box3D"
-msgstr ""
+msgstr "Box3D"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:60
 #, no-c-format
 msgid "Returns a BOX3D representing the 3D extent of a geometry."
-msgstr ""
+msgstr "ジオメトリーの 3次元範囲を表現する BOX3D を返します。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:65
@@ -173,6 +186,8 @@ msgid ""
 "<funcdef>box3d <function>Box3D</function></funcdef> <paramdef><type>geometry "
 "</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>box3d <function>Box3D</function></funcdef> <paramdef><type>geometry"
+" </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:75
@@ -180,7 +195,7 @@ msgstr ""
 msgid ""
 "Returns a <xref linkend=\"box3d_type\"/> representing the 3D extent of the "
 "geometry."
-msgstr ""
+msgstr "ジオメトリーの 3次元範囲を表現する <xref linkend=\"box3d_type\"/> を返します。"
 
 #. Tag: para
 #: reference_bbox.xml:80 reference_bbox.xml:367 reference_bbox.xml:495
@@ -188,7 +203,7 @@ msgstr ""
 #: reference_bbox.xml:675 reference_bbox.xml:720
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: programlisting
 #: reference_bbox.xml:87
@@ -200,6 +215,11 @@ msgid ""
 "---------\n"
 "BOX3D(1 2 3,5 6 5)"
 msgstr ""
+"SELECT Box3D(ST_GeomFromEWKT('LINESTRING(1 2 3, 3 4 5, 5 6 5)'));\n"
+"\n"
+"Box3d\n"
+"---------\n"
+"BOX3D(1 2 3,5 6 5)"
 
 #. Tag: programlisting
 #: reference_bbox.xml:88
@@ -212,24 +232,29 @@ msgid ""
 "--------\n"
 "BOX3D(220227 150406 1,220268 150415 1)"
 msgstr ""
+"SELECT Box3D(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 1,220227 150406 1)'));\n"
+"\n"
+"Box3d\n"
+"--------\n"
+"BOX3D(220227 150406 1,220268 150415 1)"
 
 #. Tag: para
 #: reference_bbox.xml:95
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromEWKT\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromEWKT\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:101
 #, no-c-format
 msgid "ST_EstimatedExtent"
-msgstr ""
+msgstr "ST_EstimatedExtent"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:103
 #, no-c-format
 msgid "Returns the estimated extent of a spatial table."
-msgstr ""
+msgstr "空間テーブルの推定範囲を返します。"
 
 #. Tag: funcsynopsis
 #: reference_bbox.xml:107
@@ -250,6 +275,22 @@ msgid ""
 "type> <parameter>table_name</parameter></paramdef> <paramdef><type>text </"
 "type> <parameter>geocolumn_name</parameter></paramdef> </funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>box2d "
+"<function>ST_EstimatedExtent</function></funcdef> <paramdef><type>text "
+"</type> <parameter>schema_name</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>table_name</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>geocolumn_name</parameter></paramdef> "
+"<paramdef><type>boolean </type> "
+"<parameter>parent_only</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>box2d "
+"<function>ST_EstimatedExtent</function></funcdef> <paramdef><type>text "
+"</type> <parameter>schema_name</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>table_name</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>geocolumn_name</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>box2d "
+"<function>ST_EstimatedExtent</function></funcdef> <paramdef><type>text "
+"</type> <parameter>table_name</parameter></paramdef> <paramdef><type>text "
+"</type> <parameter>geocolumn_name</parameter></paramdef> </funcprototype>"
 
 #. Tag: para
 #: reference_bbox.xml:135
@@ -261,6 +302,10 @@ msgid ""
 "faster than computing the exact extent of the table using <xref linkend="
 "\"ST_Extent\"/> or <xref linkend=\"ST_3DExtent\"/>."
 msgstr ""
+"空間テーブルの推定範囲を <xref linkend=\"box2d_type\"/> "
+"で返します。スキーマが指定されていない場合には現在のスキーマが使われます。推定範囲はジオメトリーカラムの統計情報から取得します。これは通常は、<xref"
+" linkend=\"ST_Extent\"/> または <xref linkend=\"ST_3DExtent\"/> "
+"を使ってテーブルの確定範囲を計算するより、ずっと早く計算できます。"
 
 #. Tag: para
 #: reference_bbox.xml:141
@@ -271,6 +316,9 @@ msgid ""
 "set to TRUE, only statistics for the given table are used and child tables "
 "are ignored."
 msgstr ""
+"指定が無い場合には、子テーブル (INHERITS を使って作られたテーブル) "
+"が存在するなら、そこから得られた統計情報も使用します。<varname>parent_only</varname> が TRUE "
+"の場合には、パラメーターで与えられたテーブルの統計情報だけが使用され、子テーブルの統計情報は無視されます。"
 
 #. Tag: para
 #: reference_bbox.xml:147
@@ -281,6 +329,9 @@ msgid ""
 "statistics are gathered by running <code>update_geometry_stats()</code> and "
 "the result extent is exact."
 msgstr ""
+"PostgreSQL 8.0.0以上では VACUUM ANALYZE で統計情報を集め、結果として得られる範囲は実際の 95% "
+"程度です。PostgreSQL 8.0.0より前の場合には、<code>update_geometry_stats()</code> "
+"で統計情報が集められ、結果の範囲は確定値です。"
 
 #. Tag: para
 #: reference_bbox.xml:154
@@ -290,18 +341,20 @@ msgid ""
 "function returns NULL. Prior to version 1.5.4 an exception was thrown "
 "instead."
 msgstr ""
+"統計情報が無い (空のテーブルまたは ANALYZE を実行していない) 場合には、この関数は NULL "
+"を返します。1.5.4より前では、代わりに例外が投げられていました。"
 
 #. Tag: para
 #: reference_bbox.xml:160
 #, no-c-format
 msgid "Availability: 1.0.0"
-msgstr ""
+msgstr "Availability: 1.0.0"
 
 #. Tag: para
 #: reference_bbox.xml:161
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Estimated_Extent."
-msgstr ""
+msgstr "Changed: 2.1.0 2.0.x までは ST_Estimated_Extent と呼ばれていました。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:170
@@ -315,25 +368,32 @@ msgid ""
 "--result--\n"
 "BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)"
 msgstr ""
+"SELECT ST_EstimatedExtent('ny', 'edges', 'geom');\n"
+"-- 結果 --\n"
+"BOX(-8877653 4912316,-8010225.5 5589284)\n"
+"\n"
+"SELECT ST_EstimatedExtent('feature_poly', 'geom');\n"
+"-- 結果 --\n"
+"BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)"
 
 #. Tag: para
 #: reference_bbox.xml:177
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DExtent\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_3DExtent\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:183
 #, no-c-format
 msgid "ST_Expand"
-msgstr ""
+msgstr "ST_Expand"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:184
 #, no-c-format
 msgid ""
 "Returns a bounding box expanded from another bounding box or a geometry."
-msgstr ""
+msgstr "他のバウンディングボックスまたはジオメトリーから拡張されたバウンディングボックスを返します。"
 
 #. Tag: funcsynopsis
 #: reference_bbox.xml:188
@@ -368,6 +428,35 @@ msgid ""
 "choice=\"opt\"><type>float</type> <parameter>dz=0</parameter></paramdef> </"
 "funcprototype>"
 msgstr ""
+"<funcprototype> <funcdef>geometry <function>ST_Expand</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>float</type> "
+"<parameter>units_to_expand</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>geometry <function>ST_Expand</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dx</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dy</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>float</type> <parameter>dz=0</parameter></paramdef> "
+"<paramdef choice=\"opt\"><type>float</type> "
+"<parameter>dm=0</parameter></paramdef> </funcprototype> <funcprototype> "
+"<funcdef>box2d <function>ST_Expand</function></funcdef> "
+"<paramdef><type>box2d </type> <parameter>box</parameter></paramdef> "
+"<paramdef><type>float</type> "
+"<parameter>units_to_expand</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>box2d <function>ST_Expand</function></funcdef> "
+"<paramdef><type>box2d </type> <parameter>box</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dx</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dy</parameter></paramdef> "
+"</funcprototype> <funcprototype> <funcdef>box3d "
+"<function>ST_Expand</function></funcdef> <paramdef><type>box3d </type> "
+"<parameter>box</parameter></paramdef> <paramdef><type>float</type> "
+"<parameter>units_to_expand</parameter></paramdef> </funcprototype> "
+"<funcprototype> <funcdef>box3d <function>ST_Expand</function></funcdef> "
+"<paramdef><type>box3d </type> <parameter>box</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dx</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>dy</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>float</type> <parameter>dz=0</parameter></paramdef> "
+"</funcprototype>"
 
 #. Tag: para
 #: reference_bbox.xml:236
@@ -379,6 +468,7 @@ msgid ""
 "precision. Can be used for distance queries, or to add a bounding box filter "
 "to a query to take advantage of a spatial index."
 msgstr ""
+"入力のバウンディングボックスから拡張したバウンディングボックスを返します。一つの距離を指定して全ての方向に拡張するものと、方向ごとに距離を指定して拡張するものとがあります。倍精度浮動小数点を使います。距離に関するクエリーで使いますし、空間インデックスの利点を得るために行うクエリーへのフィルターを追加するために使います。"
 
 #. Tag: para
 #: reference_bbox.xml:243
@@ -388,13 +478,15 @@ msgid ""
 "variants are provided that accept and return <xref linkend=\"box2d_type\"/> "
 "and <xref linkend=\"box3d_type\"/> data types."
 msgstr ""
+"ST_Expand は、ジオメトリーを受け付けジオメトリーを返す版だけでなく、<xref linkend=\"box2d_type\"/> や "
+"<xref linkend=\"box3d_type\"/> のデータ型を受け付けて返す形式もあります。"
 
 #. Tag: para
 #: reference_bbox.xml:248
 #, no-c-format
 msgid ""
 "Distances are in the units of the spatial reference system of the input."
-msgstr ""
+msgstr "距離の単位は入力の空間参照系の単位です。"
 
 #. Tag: para
 #: reference_bbox.xml:250
@@ -404,6 +496,8 @@ msgid ""
 "buffering expands a geometry in all directions, ST_Expand expands the "
 "bounding box along each axis."
 msgstr ""
+"ST_Expand は <xref linkend=\"ST_Buffer\"/> と似ていますが、ST_Buffer "
+"ではジオメトリーを全ての方向に拡張するのに対して、ST_Expand はバウンディングボックスを各軸に沿って拡張する点が異なります。"
 
 #. Tag: para
 #: reference_bbox.xml:255
@@ -415,6 +509,10 @@ msgid ""
 "20)') &lt; 10</code>. This has been replaced by the simpler and more "
 "efficient <xref linkend=\"ST_DWithin\"/> function."
 msgstr ""
+"1.3より前の版では、インデックス化可能な距離クエリーでは ST_Expand と <xref linkend=\"ST_Distance\"/> "
+"とが組み合わせて使われていました。たとえば <code>geom &amp;&amp; ST_Expand('POINT(10 20)', 10) "
+"AND ST_Distance(geom, 'POINT(10 20)') &lt; 10</code> "
+"といったようになります。これはより単純でより効率的な <xref linkend=\"ST_DWithin\"/> に置き換わりました。"
 
 #. Tag: para
 #: reference_bbox.xml:260
@@ -422,7 +520,7 @@ msgstr ""
 msgid ""
 "Availability: 1.5.0 behavior changed to output double precision instead of "
 "float4 coordinates."
-msgstr ""
+msgstr "Availability: 1.5.0 出力を float4 座標値から倍精度に変更しました。"
 
 #. Tag: para
 #: reference_bbox.xml:262
@@ -430,7 +528,7 @@ msgstr ""
 msgid ""
 "Enhanced: 2.3.0 support was added to expand a box by different amounts in "
 "different dimensions."
-msgstr ""
+msgstr "Enhanced: 2.3.0 異なる次元の異なる量によるボックスの拡張に対応するようになりました。"
 
 #. Tag: para
 #: reference_bbox.xml:271
@@ -438,7 +536,7 @@ msgstr ""
 msgid ""
 "Examples below use US National Atlas Equal Area (SRID=2163) which is a meter "
 "projection"
-msgstr ""
+msgstr "次に示す例では、メートル単位の投影法である米国ナショナルアトラス正積図法 (SRID=2163) を使っています。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:272
@@ -467,24 +565,42 @@ msgid ""
 " SRID=2163;POLYGON((2312970 110666,2312970 110686,2312990 110686,2312990 "
 "110666,2312970 110666))"
 msgstr ""
+"<!-- TODO: fix results of documentation to reflect new behavior -->\n"
+"-- ラインストリングのボックスを10メートル拡張したボックス\n"
+"SELECT CAST(ST_Expand(ST_GeomFromText('LINESTRING(2312980 110676,2312923 110701,2312892 110714)', 2163),10) As box2d);\n"
+"                                         st_expand\n"
+"------------------------------------\n"
+" BOX(2312882 110666,2312990 110724)\n"
+"\n"
+"-- 3次元ボックスを10メートル拡張した3次元ボックス\n"
+"SELECT ST_Expand(CAST('BOX3D(778783 2951741 1,794875 2970042.61545891 10)' As box3d),10)\n"
+"                                                          st_expand\n"
+"-----------------------------------------------------\n"
+" BOX3D(778773 2951731 -9,794885 2970052.61545891 20)\n"
+"\n"
+" -- ポイントジオメトリまわりで10メートル拡張したジオメトリの文字列表現\n"
+" SELECT ST_AsEWKT(ST_Expand(ST_GeomFromEWKT('SRID=2163;POINT(2312980 110676)'),10));\n"
+"                                                                                        st_asewkt\n"
+"-------------------------------------------------------------------------------------------------\n"
+" SRID=2163;POLYGON((2312970 110666,2312970 110686,2312990 110686,2312990 110666,2312970 110666))"
 
 #. Tag: para
 #: reference_bbox.xml:277
 #, no-c-format
 msgid ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:283
 #, no-c-format
 msgid "ST_Extent"
-msgstr ""
+msgstr "ST_Extent"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:284
 #, no-c-format
 msgid "Aggregate function that returns the bounding box of geometries."
-msgstr ""
+msgstr "ジオメトリーのバウンディングボックスを返す集約関数です。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:289
@@ -494,6 +610,9 @@ msgid ""
 "<paramdef><type>geometry set</type> <parameter>geomfield</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>box2d <function>ST_Extent</function></funcdef> "
+"<paramdef><type>geometry set</type> "
+"<parameter>geomfield</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:299
@@ -501,7 +620,7 @@ msgstr ""
 msgid ""
 "An aggregate function that returns a <xref linkend=\"box2d_type\"/> bounding "
 "box that bounds a set of geometries."
-msgstr ""
+msgstr "ジオメトリーの集合の <xref linkend=\"box2d_type\"/> バウンディングボックスを返す集約関数です。"
 
 #. Tag: para
 #: reference_bbox.xml:303 reference_bbox.xml:357
@@ -509,14 +628,14 @@ msgstr ""
 msgid ""
 "The bounding box coordinates are in the spatial reference system of the "
 "input geometries."
-msgstr ""
+msgstr "バウンディングボックスの座標は、入力ジオメトリーの空間参照系に従います。"
 
 #. Tag: para
 #: reference_bbox.xml:305
 #, no-c-format
 msgid ""
 "ST_Extent is similar in concept to Oracle Spatial/Locator's SDO_AGGR_MBR."
-msgstr ""
+msgstr "ST_Extent は Oracle Spatial/Locator の SDO_AGGR_MBR と似た発想のものです。"
 
 #. Tag: para
 #: reference_bbox.xml:308
@@ -525,6 +644,8 @@ msgid ""
 "ST_Extent returns boxes with only X and Y ordinates even with 3D geometries. "
 "To return XYZ ordinates use <xref linkend=\"ST_3DExtent\"/>."
 msgstr ""
+"ST_Extent は、3次元ジオメトリーであっても X 値と Y 値だけを持つボックスを返します。Z 値も得たいなら <xref "
+"linkend=\"ST_3DExtent\"/> を使います。"
 
 #. Tag: para
 #: reference_bbox.xml:313 reference_bbox.xml:360
@@ -534,12 +655,14 @@ msgid ""
 "linkend=\"ST_SetSRID\"/> to convert it into a geometry with SRID metadata. "
 "The SRID is the same as the input geometries."
 msgstr ""
+"返された <code>box3d</code> 値は SRID を含みません。<xref linkend=\"ST_SetSRID\"/> で SRID"
+" メタデータを持つジオメトリーに変換して下さい。SRID は入力ジオメトリーと同じです。"
 
 #. Tag: para
 #: reference_bbox.xml:326
 #, no-c-format
 msgid "Examples below use Massachusetts State Plane ft (SRID=2249)"
-msgstr ""
+msgstr "次に示す例では、フィート単位のマサチューセッツ州平面 (SRID=2249) を使っています。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:327
@@ -573,6 +696,30 @@ msgid ""
 "2970042.75,\n"
 " 794875.8125 2908247.25,739651.875 2908247.25))"
 msgstr ""
+"SELECT ST_Extent(geom) as bextent FROM sometable;\n"
+"                                         st_bextent\n"
+"------------------------------------\n"
+"BOX(739651.875 2908247.25,794875.8125 2970042.75)\n"
+"\n"
+"\n"
+"-- ジオメトリの各カテゴリの範囲を返します\n"
+"SELECT ST_Extent(geom) as bextent\n"
+"FROM sometable\n"
+"GROUP BY category ORDER BY category;\n"
+"\n"
+"                                          bextent                       |         name\n"
+"----------------------------------------------------+----------------\n"
+" BOX(778783.5625 2951741.25,794875.8125 2970042.75) | A\n"
+" BOX(751315.8125 2919164.75,765202.6875 2935417.25) | B\n"
+" BOX(739651.875 2917394.75,756688.375 2935866)      | C\n"
+"\n"
+"-- ジオメトリに強制的に戻し、ジオメトリのEWKT表現を表示します\n"
+"SELECT ST_SetSRID(ST_Extent(geom),2249) as bextent FROM sometable;\n"
+"\n"
+"                                bextent\n"
+"--------------------------------------------------------------------------------\n"
+" SRID=2249;POLYGON((739651.875 2908247.25,739651.875 2970042.75,794875.8125 2970042.75,\n"
+" 794875.8125 2908247.25,739651.875 2908247.25))"
 
 #. Tag: para
 #: reference_bbox.xml:332
@@ -584,13 +731,13 @@ msgstr ""
 #: reference_bbox.xml:338
 #, no-c-format
 msgid "ST_3DExtent"
-msgstr ""
+msgstr "ST_3DExtent"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:339
 #, no-c-format
 msgid "Aggregate function that returns the 3D bounding box of geometries."
-msgstr ""
+msgstr "ジオメトリーの 3次元バウンディングボックスを返す集約関数です。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:344
@@ -600,6 +747,9 @@ msgid ""
 "<paramdef><type>geometry set</type> <parameter>geomfield</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>box3d <function>ST_3DExtent</function></funcdef> "
+"<paramdef><type>geometry set</type> "
+"<parameter>geomfield</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:354
@@ -607,13 +757,13 @@ msgstr ""
 msgid ""
 "An aggregate function that returns a <xref linkend=\"box3d_type\"/> "
 "(includes Z ordinate) bounding box that bounds a set of geometries."
-msgstr ""
+msgstr "ジオメトリー集合の <xref linkend=\"box3d_type\"/> (Z 値を持つ) を返す集約関数です。"
 
 #. Tag: para
 #: reference_bbox.xml:366
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Extent3D"
-msgstr ""
+msgstr "Changed: 2.0.0 以前の版では ST_Extent3D と呼ばれていました。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:375
@@ -640,24 +790,43 @@ msgid ""
 "--------------------\n"
 " BOX3D(1 0 0,4 2 2)"
 msgstr ""
+"SELECT ST_3DExtent(foo.geom) As b3extent\n"
+"FROM (SELECT ST_MakePoint(x,y,z) As geom\n"
+"        FROM generate_series(1,3) As x\n"
+"                CROSS JOIN generate_series(1,2) As y\n"
+"                CROSS JOIN generate_series(0,2) As Z) As foo;\n"
+"          b3extent\n"
+"--------------------\n"
+" BOX3D(1 1 0,3 2 2)\n"
+"\n"
+"-- さまざまな標高を与えた曲線ストリングの範囲を得る\n"
+"SELECT ST_3DExtent(foo.geom) As b3extent\n"
+"FROM (SELECT ST_Translate(ST_Force_3DZ(ST_LineToCurve(ST_Buffer(ST_Point(x,y),1))),0,0,z) As geom\n"
+"        FROM generate_series(1,3) As x\n"
+"                CROSS JOIN generate_series(1,2) As y\n"
+"                CROSS JOIN generate_series(0,2) As Z) As foo;\n"
+"\n"
+"        b3extent\n"
+"--------------------\n"
+" BOX3D(1 0 0,4 2 2)"
 
 #. Tag: para
 #: reference_bbox.xml:380
 #, no-c-format
 msgid ", <xref linkend=\"ST_Force_3DZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Force_3DZ\"/>, <xref linkend=\"ST_SetSRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:386
 #, no-c-format
 msgid "ST_MakeBox2D"
-msgstr ""
+msgstr "ST_MakeBox2D"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:388
 #, no-c-format
 msgid "Creates a BOX2D defined by two 2D point geometries."
-msgstr ""
+msgstr "二つの 2次元のポイントジオメトリーで定義される BOX2D を生成します。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:393
@@ -668,6 +837,10 @@ msgid ""
 "paramdef> <paramdef><type>geometry </type> <parameter>pointUpRight</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>box2d <function>ST_MakeBox2D</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>pointLowLeft</parameter></paramdef> <paramdef><type>geometry "
+"</type> <parameter>pointUpRight</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:404
@@ -676,6 +849,8 @@ msgid ""
 "Creates a <xref linkend=\"box2d_type\"/> defined by two Point geometries. "
 "This is useful for doing range queries."
 msgstr ""
+"二つのポイントジオメトリーで定義される <xref linkend=\"box2d_type\"/> "
+"を生成します。これは範囲のクエリーを実行する時に便利です。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:412
@@ -691,24 +866,32 @@ msgid ""
 "528439.5625),\n"
 "        ST_Point(-987121.375 ,529933.1875)),2163)"
 msgstr ""
+"-- 米国ナショナルアトラス座標のバウンディングボックスに\n"
+"-- 完全に属するか一部属するフィーチャーの全てを返します。\n"
+"-- ここでは、ジオメトリはSRID = 2163 (米国ナショナルアトラス正積図法)\n"
+"-- で保存していると仮定します。\n"
+"SELECT feature_id, feature_name, geom\n"
+"FROM features\n"
+"WHERE geom &amp;&amp; ST_SetSRID(ST_MakeBox2D(ST_Point(-989502.1875, 528439.5625),\n"
+"        ST_Point(-987121.375 ,529933.1875)),2163)"
 
 #. Tag: para
 #: reference_bbox.xml:419 reference_bbox.xml:465
 #, no-c-format
 msgid ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:425
 #, no-c-format
 msgid "ST_3DMakeBox"
-msgstr ""
+msgstr "ST_3DMakeBox"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:427
 #, no-c-format
 msgid "Creates a BOX3D defined by two 3D point geometries."
-msgstr ""
+msgstr "二つの 3次元のポイントジオメトリーで定義される BOX3D を生成します。"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:431
@@ -719,25 +902,30 @@ msgid ""
 "parameter></paramdef> <paramdef><type>geometry </type> "
 "<parameter>point3DUpRightTop</parameter></paramdef>"
 msgstr ""
+"<funcdef>box3d <function>ST_3DMakeBox</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>point3DLowLeftBottom</parameter></paramdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>point3DUpRightTop</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:442
 #, no-c-format
 msgid ""
 "Creates a <xref linkend=\"box3d_type\"/> defined by two 3D Point geometries."
-msgstr ""
+msgstr "二つの 3次元ポイントジオメトリーで定義される <xref linkend=\"box3d_type\"/> が生成されます。"
 
 #. Tag: para
 #: reference_bbox.xml:449
 #, no-c-format
 msgid "This function supports 3D and will not drop the z-index."
-msgstr ""
+msgstr "この関数は 3次元に対応し、Z 値を削除しません。"
 
 #. Tag: para
 #: reference_bbox.xml:451
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_MakeBox3D"
-msgstr ""
+msgstr "Changed: 2.0.0以前の版では ST_MakeBox3D と呼ばれていました。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:458
@@ -750,12 +938,18 @@ msgid ""
 "--------\n"
 "BOX3D(-989502.1875 528439.5625 10,-987121.375 529933.1875 10)"
 msgstr ""
+"SELECT ST_3DMakeBox(ST_MakePoint(-989502.1875, 528439.5625, 10),\n"
+"        ST_MakePoint(-987121.375 ,529933.1875, 10)) As abb3d\n"
+"\n"
+"--bb3d--\n"
+"--------\n"
+"BOX3D(-989502.1875 528439.5625 10,-987121.375 529933.1875 10)"
 
 #. Tag: refname
 #: reference_bbox.xml:471
 #, no-c-format
 msgid "ST_XMax"
-msgstr ""
+msgstr "ST_XMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:473
@@ -764,6 +958,7 @@ msgid ""
 "<refpurpose>Returns the X maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの X の最大値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:478
@@ -772,13 +967,15 @@ msgid ""
 "<funcdef>float <function>ST_XMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_XMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:488
 #, no-c-format
 msgid ""
 "<para>Returns the X maxima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの X の最大値を返します。</para>"
 
 #. Tag: para
 #: reference_bbox.xml:491
@@ -788,6 +985,8 @@ msgid ""
 "and geometry values due to automatic casting. However, it will not accept a "
 "geometry or box2d text representation, since those do not auto-cast."
 msgstr ""
+"この関数は box3d だけをパラメーターに取るよう定義されていますが、自動キャストを介して box2d "
+"やジオメトリー値でも動作します。しかしながら、ジオメトリーや box2d の文字列表現は自動キャストを行わないため受け付けません。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:503
@@ -819,6 +1018,30 @@ msgid ""
 "--------\n"
 "220288.248780547"
 msgstr ""
+"SELECT ST_XMax('BOX3D(1 2 3, 4 5 6)');\n"
+"st_xmax\n"
+"-------\n"
+"4\n"
+"\n"
+"SELECT ST_XMax(ST_GeomFromText('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_xmax\n"
+"-------\n"
+"5\n"
+"\n"
+"SELECT ST_XMax(CAST('BOX(-3 2, 3 4)' As box2d));\n"
+"st_xmax\n"
+"-------\n"
+"3\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_XMax('LINESTRING(1 3, 5 6)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_XMax(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_xmax\n"
+"--------\n"
+"220288.248780547"
 
 #. Tag: para
 #: reference_bbox.xml:510 reference_bbox.xml:555
@@ -827,12 +1050,14 @@ msgid ""
 ", <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend="
 "\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:516
 #, no-c-format
 msgid "ST_XMin"
-msgstr ""
+msgstr "ST_XMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:518
@@ -841,6 +1066,7 @@ msgid ""
 "<refpurpose>Returns the X minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの X の最小値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:523
@@ -849,13 +1075,15 @@ msgid ""
 "<funcdef>float <function>ST_XMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_XMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:533
 #, no-c-format
 msgid ""
 "<para>Returns the X minima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの X の最小値を返します。</para>"
 
 #. Tag: para
 #: reference_bbox.xml:536 reference_bbox.xml:581 reference_bbox.xml:626
@@ -866,6 +1094,8 @@ msgid ""
 "and geometry values due to automatic casting. However it will not accept a "
 "geometry or box2d text representation, since those do not auto-cast."
 msgstr ""
+"この関数は BOX3D に対してのみ定義されていますが、自動キャストによって BOX2D "
+"やジオメトリー値でも動作します。しかしながら、ジオメトリーまたは BOX2D の文字列表現は、自動キャストを行わないため、受け付けません。"
 
 #. Tag: programlisting
 #: reference_bbox.xml:548
@@ -897,12 +1127,36 @@ msgid ""
 "--------\n"
 "220186.995121892"
 msgstr ""
+"SELECT ST_XMin('BOX3D(1 2 3, 4 5 6)');\n"
+"st_xmin\n"
+"-------\n"
+"1\n"
+"\n"
+"SELECT ST_XMin(ST_GeomFromText('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_xmin\n"
+"-------\n"
+"1\n"
+"\n"
+"SELECT ST_XMin(CAST('BOX(-3 2, 3 4)' As box2d));\n"
+"st_xmin\n"
+"-------\n"
+"-3\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_XMin('LINESTRING(1 3, 5 6)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_XMin(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_xmin\n"
+"--------\n"
+"220186.995121892"
 
 #. Tag: refname
 #: reference_bbox.xml:561
 #, no-c-format
 msgid "ST_YMax"
-msgstr ""
+msgstr "ST_YMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:563
@@ -911,6 +1165,7 @@ msgid ""
 "<refpurpose>Returns the Y maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの Y の最大値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:568
@@ -919,13 +1174,15 @@ msgid ""
 "<funcdef>float <function>ST_YMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_YMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:578
 #, no-c-format
 msgid ""
 "<para>Returns the Y maxima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの Y の最大値を返します。</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:593
@@ -957,6 +1214,30 @@ msgid ""
 "--------\n"
 "150506.126829327"
 msgstr ""
+"SELECT ST_YMax('BOX3D(1 2 3, 4 5 6)');\n"
+"st_ymax\n"
+"-------\n"
+"5\n"
+"\n"
+"SELECT ST_YMax(ST_GeomFromText('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_ymax\n"
+"-------\n"
+"6\n"
+"\n"
+"SELECT ST_YMax(CAST('BOX(-3 2, 3 4)' As box2d));\n"
+"st_ymax\n"
+"-------\n"
+"4\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_YMax('LINESTRING(1 3, 5 6)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_YMax(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_ymax\n"
+"--------\n"
+"150506.126829327"
 
 #. Tag: para
 #: reference_bbox.xml:600
@@ -965,12 +1246,14 @@ msgid ""
 ", <xref linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend="
 "\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:606
 #, no-c-format
 msgid "ST_YMin"
-msgstr ""
+msgstr "ST_YMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:608
@@ -979,6 +1262,7 @@ msgid ""
 "<refpurpose>Returns the Y minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの Y の最小値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:613
@@ -987,13 +1271,15 @@ msgid ""
 "<funcdef>float <function>ST_YMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_YMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:623
 #, no-c-format
 msgid ""
 "<para>Returns the Y minima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの Y の最小値を返します。</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:638
@@ -1025,6 +1311,30 @@ msgid ""
 "--------\n"
 "150406"
 msgstr ""
+"SELECT ST_YMin('BOX3D(1 2 3, 4 5 6)');\n"
+"st_ymin\n"
+"-------\n"
+"2\n"
+"\n"
+"SELECT ST_YMin(ST_GeomFromText('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_ymin\n"
+"-------\n"
+"3\n"
+"\n"
+"SELECT ST_YMin(CAST('BOX(-3 2, 3 4)' As box2d));\n"
+"st_ymin\n"
+"-------\n"
+"2\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_YMin('LINESTRING(1 3, 5 6)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_YMin(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_ymin\n"
+"--------\n"
+"150406"
 
 #. Tag: para
 #: reference_bbox.xml:645
@@ -1033,12 +1343,15 @@ msgid ""
 ", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref linkend="
 "\"ST_YMax\"/>, <xref linkend=\"ST_ZMax\"/>, <xref linkend=\"ST_ZMin\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref "
+"linkend=\"ST_YMax\"/>, <xref linkend=\"ST_ZMax\"/>, <xref "
+"linkend=\"ST_ZMin\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:651
 #, no-c-format
 msgid "ST_ZMax"
-msgstr ""
+msgstr "ST_ZMax"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:653
@@ -1047,6 +1360,7 @@ msgid ""
 "<refpurpose>Returns the Z maxima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの Z の最大値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:658
@@ -1055,13 +1369,15 @@ msgid ""
 "<funcdef>float <function>ST_ZMax</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_ZMax</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:668
 #, no-c-format
 msgid ""
 "<para>Returns the Z maxima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの Z の最大値を返します。</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:683
@@ -1093,6 +1409,30 @@ msgid ""
 "--------\n"
 "3"
 msgstr ""
+"SELECT ST_ZMax('BOX3D(1 2 3, 4 5 6)');\n"
+"st_zmax\n"
+"-------\n"
+"6\n"
+"\n"
+"SELECT ST_ZMax(ST_GeomFromEWKT('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_zmax\n"
+"-------\n"
+"7\n"
+"\n"
+"SELECT ST_ZMax('BOX3D(-3 2 1, 3 4 1)' );\n"
+"st_zmax\n"
+"-------\n"
+"1\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_ZMax('LINESTRING(1 3 4, 5 6 7)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_ZMax(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_zmax\n"
+"--------\n"
+"3"
 
 #. Tag: para
 #: reference_bbox.xml:690
@@ -1101,12 +1441,15 @@ msgid ""
 ", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref linkend="
 "\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref linkend=\"ST_ZMax\"/>"
 msgstr ""
+", <xref linkend=\"ST_XMin\"/>, <xref linkend=\"ST_XMax\"/>, <xref "
+"linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin\"/>, <xref "
+"linkend=\"ST_ZMax\"/>"
 
 #. Tag: refname
 #: reference_bbox.xml:696
 #, no-c-format
 msgid "ST_ZMin"
-msgstr ""
+msgstr "ST_ZMin"
 
 #. Tag: refpurpose
 #: reference_bbox.xml:698
@@ -1115,6 +1458,7 @@ msgid ""
 "<refpurpose>Returns the Z minima of a 2D or 3D bounding box or a geometry.</"
 "refpurpose>"
 msgstr ""
+"<refpurpose>2次元または 3次元のバウンディングボックスまたはジオメトリーの Z の最小値を返します。</refpurpose>"
 
 #. Tag: funcprototype
 #: reference_bbox.xml:703
@@ -1123,13 +1467,15 @@ msgid ""
 "<funcdef>float <function>ST_ZMin</function></funcdef> <paramdef><type>box3d "
 "</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_ZMin</function></funcdef> <paramdef><type>box3d "
+"</type> <parameter>aGeomorBox2DorBox3D</parameter></paramdef>"
 
 #. Tag: para
 #: reference_bbox.xml:713
 #, no-c-format
 msgid ""
 "<para>Returns the Z minima of a 2D or 3D bounding box or a geometry.</para>"
-msgstr ""
+msgstr "<para>2次元または 3次元のバウンディングボックスまたはジオメトリーの Z の最小値を返します。</para>"
 
 #. Tag: programlisting
 #: reference_bbox.xml:728
@@ -1161,6 +1507,30 @@ msgid ""
 "--------\n"
 "1"
 msgstr ""
+"SELECT ST_ZMin('BOX3D(1 2 3, 4 5 6)');\n"
+"st_zmin\n"
+"-------\n"
+"3\n"
+"\n"
+"SELECT ST_ZMin(ST_GeomFromEWKT('LINESTRING(1 3 4, 5 6 7)'));\n"
+"st_zmin\n"
+"-------\n"
+"4\n"
+"\n"
+"SELECT ST_ZMin('BOX3D(-3 2 1, 3 4 1)' );\n"
+"st_zmin\n"
+"-------\n"
+"1\n"
+"-- *これが動作しない*ことを見てみます\n"
+"-- 文字列表現をBOX3Dに自動キャストしようとするためです\n"
+"SELECT ST_ZMin('LINESTRING(1 3 4, 5 6 7)');\n"
+"\n"
+"--ERROR:  BOX3D parser - doesn't start with BOX3D(\n"
+"\n"
+"SELECT ST_ZMin(ST_GeomFromEWKT('CIRCULARSTRING(220268 150415 1,220227 150505 2,220227 150406 3)'));\n"
+"st_zmin\n"
+"--------\n"
+"1"
 
 #. Tag: para
 #: reference_bbox.xml:735
@@ -1170,3 +1540,6 @@ msgid ""
 "linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMax\"/>, <xref linkend=\"ST_YMin"
 "\"/>, <xref linkend=\"ST_ZMax\"/>"
 msgstr ""
+", <xref linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_XMin\"/>, <xref "
+"linkend=\"ST_XMax\"/>, <xref linkend=\"ST_YMax\"/>, <xref "
+"linkend=\"ST_YMin\"/>, <xref linkend=\"ST_ZMax\"/>"

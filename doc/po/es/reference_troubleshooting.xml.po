@@ -34,13 +34,13 @@ msgstr ""
 #: reference_troubleshooting.xml:14
 #, no-c-format
 msgid "PostGIS_AddBBox"
-msgstr ""
+msgstr "PostGIS_AddBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:16
 #, no-c-format
 msgid "Add bounding box to the geometry."
-msgstr ""
+msgstr "Agregue el cuadro delimitador a la geometría."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:21
@@ -49,13 +49,15 @@ msgid ""
 "<funcdef>geometry <function>PostGIS_AddBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>PostGIS_AddBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: title
 #: reference_troubleshooting.xml:29 reference_troubleshooting.xml:75
 #: reference_troubleshooting.xml:124
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_troubleshooting.xml:31
@@ -64,6 +66,9 @@ msgid ""
 "Add bounding box to the geometry. This would make bounding box based queries "
 "faster, but will increase the size of the geometry."
 msgstr ""
+"Agregue el cuadro delimitador a la geometría. Esto haría que las consultas "
+"basadas en cuadros delimitadores se agilizaran, pero aumentarían el tamaño "
+"de la geometría."
 
 #. Tag: para
 #: reference_troubleshooting.xml:36
@@ -74,20 +79,25 @@ msgid ""
 "you have an old install that is lacking bounding boxes. Then you need to "
 "drop the old and readd."
 msgstr ""
+"Los cuadros delimitadores se agregan automáticamente a las geometrías por lo"
+" que en general esto no es necesario a menos que el cuadro de delimitación "
+"generado de alguna manera se corrompe o se tiene una instalación antigua que"
+" carece de cuadros delimitadores. Entonces usted necesita eliminar el viejo "
+"y reagregar."
 
 #. Tag: para
 #: reference_troubleshooting.xml:40 reference_troubleshooting.xml:88
 #: reference_troubleshooting.xml:129
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_troubleshooting.xml:45 reference_troubleshooting.xml:93
 #: reference_troubleshooting.xml:134
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:47
@@ -103,25 +113,25 @@ msgstr ""
 #: reference_troubleshooting.xml:141
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: para
 #: reference_troubleshooting.xml:54
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>"
 
 #. Tag: refname
 #: reference_troubleshooting.xml:60
 #, no-c-format
 msgid "PostGIS_DropBBox"
-msgstr ""
+msgstr "PostGIS_DropBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:62
 #, no-c-format
 msgid "Drop the bounding box cache from the geometry."
-msgstr ""
+msgstr "Elimina el caché de cuadro delimitador de la geometría."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:67
@@ -130,6 +140,8 @@ msgid ""
 "<funcdef>geometry <function>PostGIS_DropBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>PostGIS_DropBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
 #: reference_troubleshooting.xml:77
@@ -141,6 +153,12 @@ msgid ""
 "when your ST_Intersects and other relation queries leave out geometries that "
 "rightfully should return true."
 msgstr ""
+"Elimina el caché de cuadro delimitador de la geometría. Esto reduce el "
+"tamaño de la geometría, pero hace más lentas las consultas basadas en el "
+"cuadro delimitador. También se utiliza para eliminar un cuadro delimitador "
+"corrupto. Un signo tale-tell de un cuadro delimitador dañado en caché es "
+"cuando su ST_Intersects y otras consultas de relación dejan fuera las "
+"geometrías que legítimamente deben devolver true."
 
 #. Tag: para
 #: reference_troubleshooting.xml:82
@@ -155,6 +173,16 @@ msgid ""
 "version without a dump reload will not correct already corrupted boxes. So "
 "one can manually correct using below and readd the bbox or do a dump reload."
 msgstr ""
+"Los cuadros delimitadores se agregan automáticamente a las geometrías y "
+"mejoran la velocidad de las consultas, por lo que en general esto no es "
+"necesario a menos que el cuadro delimitador generado de alguna manera se "
+"corrompa o tenga una instalación antigua que carezca de cuadros "
+"delimitadores. Entonces usted necesita eliminar el viejo y reagregar. Este "
+"tipo de corrupción se ha observado en la serie 8.3-8.3.6, por la cual las "
+"bboxes cacheadas no siempre se recalcularon cuando una geometría cambió y la"
+" actualización a una versión más reciente sin una recarga de volcado no "
+"corregirá las cajas ya corruptas. También uno puede corregir manualmente "
+"usando bajar y reagregar el Bbox o hace una recarga de la descarga."
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:95
@@ -178,19 +206,21 @@ msgstr ""
 #: reference_troubleshooting.xml:102
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
 
 #. Tag: refname
 #: reference_troubleshooting.xml:109
 #, no-c-format
 msgid "PostGIS_HasBBox"
-msgstr ""
+msgstr "PostGIS_HasBBox"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:111
 #, no-c-format
 msgid "Returns TRUE if the bbox of this geometry is cached, FALSE otherwise."
 msgstr ""
+"Devuelve TRUE si el bbox de la geometría está almacenado en caché, FALSE de "
+"lo contrario."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:116
@@ -199,6 +229,8 @@ msgid ""
 "<funcdef>boolean <function>PostGIS_HasBBox</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>PostGIS_HasBBox</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
 #: reference_troubleshooting.xml:126
@@ -208,6 +240,9 @@ msgid ""
 "<xref linkend=\"PostGIS_AddBBox\"/> and <xref linkend=\"PostGIS_DropBBox\"/> "
 "to control caching."
 msgstr ""
+"Devuelve TRUE si el bbox de la geometría está almacenado en caché, FALSE de "
+"lo contrario. Utilice <xref linkend=\"PostGIS_AddBBox\"/> y <xref "
+"linkend=\"PostGIS_DropBBox\"/> para controlar el almacenamiento en caché."
 
 #. Tag: programlisting
 #: reference_troubleshooting.xml:136
@@ -221,4 +256,4 @@ msgstr ""
 #: reference_troubleshooting.xml:143
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_DropBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_DropBBox\"/>"

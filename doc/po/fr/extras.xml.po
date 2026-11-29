@@ -22,7 +22,7 @@ msgstr ""
 #: extras.xml:3
 #, no-c-format
 msgid "PostGIS Extras"
-msgstr ""
+msgstr "PostGIS Extras"
 
 #. Tag: para
 #: extras.xml:5
@@ -33,9 +33,14 @@ msgid ""
 "PostGIS binary releases, but are usually PL/pgSQL based or standard shell "
 "scripts that can be run as is."
 msgstr ""
+"Ce chapitre documente les fonctionnalités trouvées dans le dossier extras "
+"des fichiers tarballs et du dépôt de sources de PostGIS. Celles-ci ne sont "
+"pas toujours packagées avec les versions binaires de PostGIS, mais sont "
+"généralement basées sur PL/pgSQL ou des scripts shell standard qui peuvent "
+"être exécutés tels quels."
 
 #. Tag: chapter
 #: extras.xml:6
 #, no-c-format
 msgid "&extras_address_standardizer; &extras_tigergeocoder;"
-msgstr ""
+msgstr "&extras_address_standardizer; &extras_tigergeocoder;"

@@ -78,7 +78,7 @@ msgstr ""
 #: reference_transformation.xml:419 reference_transformation.xml:471
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #: reference_transformation.xml:54
@@ -152,7 +152,7 @@ msgstr ""
 #: reference_transformation.xml:287 reference_transformation.xml:371
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_transformation.xml:73 reference_transformation.xml:139
@@ -160,7 +160,7 @@ msgstr ""
 #: reference_transformation.xml:288 reference_transformation.xml:374
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_transformation.xml:74 reference_transformation.xml:136
@@ -169,7 +169,7 @@ msgstr ""
 #: reference_transformation.xml:427 reference_transformation.xml:484
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_transformation.xml:75 reference_transformation.xml:137
@@ -177,7 +177,7 @@ msgstr ""
 #: reference_transformation.xml:428 reference_transformation.xml:485
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_transformation.xml:80 reference_transformation.xml:145
@@ -186,7 +186,7 @@ msgstr ""
 #: reference_transformation.xml:432 reference_transformation.xml:490
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: programlisting
 #: reference_transformation.xml:82
@@ -222,7 +222,7 @@ msgstr ""
 #: reference_transformation.xml:445 reference_transformation.xml:497
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #: reference_transformation.xml:89
@@ -611,7 +611,7 @@ msgstr ""
 #: reference_transformation.xml:375
 #, no-c-format
 msgid "&M_support;"
-msgstr ""
+msgstr "&M_support;"
 
 #. Tag: programlisting
 #: reference_transformation.xml:382
@@ -693,7 +693,7 @@ msgstr ""
 #: reference_transformation.xml:426
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Dostępność: 1.2.2"
 
 #. Tag: para
 #: reference_transformation.xml:433

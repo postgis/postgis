@@ -3396,7 +3396,7 @@ msgstr ""
 #: using_postgis_dataman.xml:1401
 #, no-c-format
 msgid "ST_Intersects"
-msgstr ""
+msgstr "ST_Intersects"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1404

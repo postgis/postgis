@@ -1744,6 +1744,9 @@ msgid ""
 "Updating statistics about topologies being loaded via this function is up to"
 " caller, see <xref linkend=\"Topology_StatsManagement\"/>."
 msgstr ""
+"Die Aktualisierung von Statistiken über Topologien, die über diese Funktion "
+"geladen werden, obliegt dem Aufrufer, siehe <xref "
+"linkend=\"Topology_StatsManagement\"/>."
 
 #. Tag: para
 #: extras_topology.xml:1064

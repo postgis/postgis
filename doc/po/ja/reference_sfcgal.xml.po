@@ -625,14 +625,14 @@ msgstr ""
 #: reference_sfcgal.xml:457
 #, no-c-format
 msgid "ST_ConstrainedDelaunayTriangles"
-msgstr ""
+msgstr "ST_ConstrainedDelaunayTriangles"
 
 #. Tag: refpurpose
 #: reference_sfcgal.xml:459
 #, no-c-format
 msgid ""
 "Return a constrained Delaunay triangulation around the given input geometry."
-msgstr ""
+msgstr "入力ジオメトリーの周りの制約付きドロネー三角形を返します。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:466
@@ -653,6 +653,9 @@ msgid ""
 "Constrained_Delaunay_triangulation\">Constrained Delaunay triangulation</"
 "ulink> around the vertices of the input geometry. Output is a TIN."
 msgstr ""
+"入力ジオメトリの周りの制約付きドロネー三角形 (<ulink "
+"url=\"https://en.wikipedia.org/wiki/Constrained_Delaunay_triangulation\">Constrained"
+" Delaunay triangulation</ulink>)を返します。出力はTINです。"
 
 #. Tag: para
 #: reference_sfcgal.xml:483
@@ -664,7 +667,7 @@ msgstr "Availability: 2.1.0"
 #: reference_sfcgal.xml:497
 #, no-c-format
 msgid "ST_ConstrainedDelaunayTriangles of 2 polygons"
-msgstr ""
+msgstr "二つのポリゴンのST_ConstrainedDelaunayTriangles"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:500
@@ -678,12 +681,18 @@ msgid ""
 "                   )\n"
 "           );"
 msgstr ""
+"select ST_ConstrainedDelaunayTriangles(\n"
+"               ST_Union(\n"
+"                       'POLYGON((175 150, 20 40, 50 60, 125 100, 175 150))'::geometry,\n"
+"                       ST_Buffer('POINT(110 170)'::geometry, 20)\n"
+"                   )\n"
+"           );"
 
 #. Tag: para
 #: reference_sfcgal.xml:507
 #, no-c-format
 msgid "of 2 polygons. Triangle edges cross polygon boundaries."
-msgstr ""
+msgstr "二つのポリゴン。三角形の辺はポリゴンの境界にクロスしています。"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:510
@@ -697,6 +706,12 @@ msgid ""
 "                   )\n"
 "           );"
 msgstr ""
+"select ST_DelaunayTriangles(\n"
+"               ST_Union(\n"
+"                       'POLYGON((175 150, 20 40, 50 60, 125 100, 175 150))'::geometry,\n"
+"                       ST_Buffer('POINT(110 170)'::geometry, 20)\n"
+"                   )\n"
+"           );"
 
 #. Tag: para
 #: reference_sfcgal.xml:519
@@ -1296,7 +1311,7 @@ msgstr "テッセレーションを施したポリゴン"
 #: reference_sfcgal.xml:879
 #, no-c-format
 msgid ", <xref linkend=\"ST_DelaunayTriangles\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_DelaunayTriangles\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:887

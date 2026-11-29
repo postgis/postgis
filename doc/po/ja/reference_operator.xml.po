@@ -26,7 +26,7 @@ msgstr "演算子"
 #: reference_operator.xml:6
 #, no-c-format
 msgid "Bounding Box Operators"
-msgstr ""
+msgstr "バウンディングボックス演算子"
 
 #. Tag: refname
 #: reference_operator.xml:10
@@ -1360,6 +1360,8 @@ msgid ""
 "representations, use <xref linkend=\"ST_OrderingEquals\"/> or <xref linkend="
 "\"ST_Equals\"/>"
 msgstr ""
+"この演算子は、同じ座標値と並び順である、全ての点で確実に同じジオメトリー/ジオグラフィだけを同じと考えます。「空間的に等価」、つまり、並び順は無視し、異なる表現でも同じ空間領域を占めるかどうかをテストするには、<xref"
+" linkend=\"ST_OrderingEquals\"/> または <xref linkend=\"ST_Equals\"/> を使います。"
 
 #. Tag: para
 #: reference_operator.xml:853
@@ -1378,6 +1380,9 @@ msgid ""
 "geometric equality. If you need bounding box equality, use <xref linkend="
 "\"ST_Geometry_Same\"/> instead."
 msgstr ""
+"Changed: 2.4.0, "
+"以前の版では、ジオメトリー自体の等価性でなくバウンディングボックスが等価かどうかを見ていました。バウンディングボックスが等価かどうかを知る必要がある場合には、替わりに"
+" <xref linkend=\"ST_Geometry_Same\"/> を使います。"
 
 #. Tag: programlisting
 #: reference_operator.xml:867

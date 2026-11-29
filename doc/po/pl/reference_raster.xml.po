@@ -1996,7 +1996,7 @@ msgstr "Dostępność: 2.0.0"
 #: reference_raster.xml:1289
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Przykład"
 
 #. Tag: programlisting
 #: reference_raster.xml:1092
@@ -2257,7 +2257,7 @@ msgstr ""
 #: reference_raster.xml:5877
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
 #: reference_raster.xml:1290

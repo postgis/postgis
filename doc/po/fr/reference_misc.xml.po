@@ -69,6 +69,8 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Amélioration : 2.0.0 introduction du support TIN, Triangles et surfaces "
+"polyédriques."
 
 #. Tag: para
 #: reference_misc.xml:26 reference_misc.xml:113 reference_misc.xml:395
@@ -90,7 +92,7 @@ msgstr "&curve_support;"
 #: reference_misc.xml:488
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_misc.xml:29 reference_misc.xml:71 reference_misc.xml:112
@@ -98,7 +100,7 @@ msgstr ""
 #: reference_misc.xml:489
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: title
 #: reference_misc.xml:34 reference_misc.xml:76 reference_misc.xml:118
@@ -107,7 +109,7 @@ msgstr ""
 #: reference_misc.xml:542
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_misc.xml:36
@@ -144,7 +146,7 @@ msgstr ""
 #: reference_misc.xml:549
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Voir aussi"
 
 #. Tag: refname
 #: reference_misc.xml:49
@@ -198,7 +200,7 @@ msgstr ""
 #: reference_misc.xml:85
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromText\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refname
 #: reference_misc.xml:91
@@ -340,13 +342,15 @@ msgstr ""
 #: reference_misc.xml:194
 #, no-c-format
 msgid "Availability: 1.0.0"
-msgstr ""
+msgstr "Disponibilité : 1.0.0"
 
 #. Tag: para
 #: reference_misc.xml:195
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Estimated_Extent."
 msgstr ""
+"Modifié : 2.1.0. Jusqu'à la version 2.0.x, cette fonction était appelée "
+"ST_Estimated_Extent."
 
 #. Tag: programlisting
 #: reference_misc.xml:204
@@ -464,6 +468,8 @@ msgid ""
 "Availability: 1.5.0 behavior changed to output double precision instead of "
 "float4 coordinates."
 msgstr ""
+"Disponibilité : 1.5.0 comportement modifié pour afficher les coordonnées en "
+"double précision au lieu des coordonnées float4."
 
 #. Tag: para
 #: reference_misc.xml:291
@@ -472,6 +478,8 @@ msgid ""
 "Enhanced: 2.3.0 support was added to expand a box by different amounts in "
 "different dimensions."
 msgstr ""
+"Amélioration : 2.3.0 : prise en charge de l'expansion d'une boîte par "
+"différentes quantités dans différentes dimensions."
 
 #. Tag: para
 #: reference_misc.xml:301
@@ -480,6 +488,8 @@ msgid ""
 "Examples below use US National Atlas Equal Area (SRID=2163) which is a meter "
 "projection"
 msgstr ""
+"Les exemples ci-dessous utilisent l'Atlas national américain Equal Area "
+"(SRID=2163) qui est une projection en mètres"
 
 #. Tag: programlisting
 #: reference_misc.xml:302
@@ -593,13 +603,15 @@ msgstr ""
 #: reference_misc.xml:344
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilité : 1.4.0"
 
 #. Tag: para
 #: reference_misc.xml:355
 #, no-c-format
 msgid "Examples below use Massachusetts State Plane ft (SRID=2249)"
 msgstr ""
+"Les exemples ci-dessous utilisent le plan de l'État du Massachusetts "
+"(SRID=2249)"
 
 #. Tag: programlisting
 #: reference_misc.xml:356
@@ -694,6 +706,8 @@ msgstr ""
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Extent3D"
 msgstr ""
+"Modifié : 2.0.0 Dans les versions précédentes, cette fonction était appelée "
+"ST_Extent3D"
 
 #. Tag: programlisting
 #: reference_misc.xml:403
@@ -801,6 +815,8 @@ msgid ""
 "<funcdef>integer <function>ST_MemSize</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_MemSize</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
 #: reference_misc.xml:478
@@ -815,6 +831,8 @@ msgid ""
 "This is a nice compliment to PostgreSQL built in functions pg_column_size, "
 "pg_size_pretty, pg_relation_size, pg_total_relation_size."
 msgstr ""
+"Cette fonction est un bon complément aux fonctions PostgreSQL natives "
+"pg_column_size, pg_size_pretty, pg_relation_size, pg_total_relation_size."
 
 #. Tag: para
 #: reference_misc.xml:480
@@ -824,6 +842,10 @@ msgid ""
 "lower than ST_MemSize. This is because pg_relation_size does not add toasted "
 "table contribution and large geometries are stored in TOAST tables."
 msgstr ""
+"pg_relation_size qui donne la taille en octets d'une table peut renvoyer une"
+" taille en octets inférieure à ST_MemSize. Cela est dû au fait que "
+"pg_relation_size n'ajoute pas la contribution des tables toasted et que les "
+"grandes géométries sont stockées dans les tables TOAST."
 
 #. Tag: para
 #: reference_misc.xml:482
@@ -832,6 +854,7 @@ msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
 msgstr ""
+"pg_total_relation_size - comprend la table, les tables toasted et les index."
 
 #. Tag: para
 #: reference_misc.xml:483
@@ -840,6 +863,9 @@ msgid ""
 "pg_column_size returns how much space a geometry would take in a column "
 "considering compression, so may be lower than ST_MemSize"
 msgstr ""
+"pg_column_size indique l'espace que prendrait une géométrie dans une colonne"
+" en tenant compte de la compression, et peut donc être inférieur à "
+"ST_MemSize"
 
 #. Tag: para
 #: reference_misc.xml:490
@@ -908,6 +934,11 @@ msgid ""
 "<paramdef><type>float </type> <parameter>center_y</parameter></paramdef> "
 "<paramdef><type>float </type> <parameter>radius</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_PointInsideCircle</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>a_point</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>center_x</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>center_y</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>radius</parameter></paramdef>"
 
 #. Tag: para
 #: reference_misc.xml:530
@@ -929,7 +960,7 @@ msgstr ""
 #: reference_misc.xml:536
 #, no-c-format
 msgid "Availability: 1.2"
-msgstr ""
+msgstr "Disponibilité : 1.2"
 
 #. Tag: para
 #: reference_misc.xml:537

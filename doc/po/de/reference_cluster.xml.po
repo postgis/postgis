@@ -31,7 +31,7 @@ msgstr ""
 #: reference_cluster.xml:12
 #, no-c-format
 msgid "ST_ClusterDBSCAN"
-msgstr ""
+msgstr "ST_ClusterDBSCAN"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:14
@@ -51,13 +51,18 @@ msgid ""
 "paramdef> <paramdef><type>integer </type> <parameter>minpoints</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
+"<paramdef><type>geometry winset </type> "
+"<parameter>geom</parameter></paramdef> <paramdef><type>float8 </type> "
+"<parameter>eps</parameter></paramdef> <paramdef><type>integer </type> "
+"<parameter>minpoints</parameter></paramdef>"
 
 #. Tag: title
 #: reference_cluster.xml:35 reference_cluster.xml:137 reference_cluster.xml:185
 #: reference_cluster.xml:286
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Beschreibung"
 
 #. Tag: para
 #: reference_cluster.xml:37
@@ -71,12 +76,22 @@ msgid ""
 "\"ST_Distance\">distance</link> (<varname>eps</varname>) and density "
 "(<varname>minpoints</varname>) parameters to construct each cluster."
 msgstr ""
+"Basierend auf einer 2D-Implementierung des <ulink "
+"url=\"https://en.wikipedia.org/wiki/DBSCAN\">Density-based spatial "
+"clustering of applications with noise (DBSCAN)</ulink> Algorithmus wird "
+"jeder gegebenen Geometrie eine Clusternummer zugewiesen. Im Unterschied zu "
+"<xref linkend=\"ST_ClusterKMeans\"/> muss die Anzahl der Cluster nicht "
+"festgelegt werden; stattdessen werden die Parameter für die gewünschte <link"
+" linkend=\"ST_Distance\"> Distanz </link> (<varname>eps</varname>) und die "
+"Dichte (<varname>minpoints</varname>) verwendet um die Cluster zu "
+"konstruieren."
 
 #. Tag: para
 #: reference_cluster.xml:44
 #, no-c-format
 msgid "An input geometry will be added to a cluster if it is either:"
 msgstr ""
+"Eine gegebene Geometrie wird zu einem Cluster hinzugefügt wenn sie entweder:"
 
 #. Tag: para
 #: reference_cluster.xml:48
@@ -86,6 +101,8 @@ msgid ""
 "\"ST_Distance\">distance</link> of at least <varname>minpoints</varname> "
 "input geometries (including itself) or"
 msgstr ""
+"Eine \"Kerngeometrie\" ist; d.h. innerhalb einer <link linkend=\"ST_Distance\">Entfernung</link> von <varname>eps</varname> zu mindestens <varname>minpoints</varname> geometrischen Objekten (inklusive der Kerngeometrie selbst) liegt,\n"
+"oder"
 
 #. Tag: para
 #: reference_cluster.xml:53
@@ -94,6 +111,9 @@ msgid ""
 "A \"border\" geometry, that is within <varname>eps</varname> <link linkend="
 "\"ST_Distance\">distance</link> of a core geometry."
 msgstr ""
+"Eine \"Randgeometrie\" ist;  d.h. die <link "
+"linkend=\"ST_Distance\">Entfernung</link> zu einer Kerngeometrie innerhalb "
+"von <varname>eps</varname> liegt."
 
 #. Tag: para
 #: reference_cluster.xml:60
@@ -109,6 +129,18 @@ msgid ""
 "clause is included in the window definition, but cluster assignments may "
 "differ from other implementations of the same algorithm."
 msgstr ""
+"Beachten Sie, dass die Grenzen einer Geometrie innerhalb der Entfernung "
+"<varname>eps</varname> von der eigentlichen Geometrie liegen und sich so in "
+"mehreren Clustern befinden kann; in diesem Fall ist jede Zuweisung richtig "
+"und die Grenzen der Geometrie werden willkürlich einem der verfügbaren "
+"Cluster zugewiesen. Dabei ist es möglich, dass ein korrekter Cluster aus "
+"weniger Geoobjekten erzeugt wird, als durch <varname>minpoints</varname> "
+"angegeben ist. Wenn die Zuweisung einer Geometriegrenze nicht eindeutig ist,"
+" dann können wiederholte Aufrufe an ST_ClusterDBSCAN dennoch identische "
+"Ergebnisse erzeugen falls eine ORDER BY Klausel in die Definition der "
+"Window-Funktion eingefügt wurde; die Zuweisung zu den Clustern kann sich "
+"allerdings bei anderen Implementierungen des gleichen Algorithmus "
+"unterscheiden."
 
 #. Tag: para
 #: reference_cluster.xml:68
@@ -117,19 +149,21 @@ msgid ""
 "Input geometries that do not meet the criteria to join any other cluster "
 "will be assigned a cluster number of NULL."
 msgstr ""
+"Wenn eine gegebene Geometrie die Kriterien zur Vereinigung mit einem anderen"
+" Cluster nicht erfüllt, dann wird ihr die Clusternummer NULL zugewiesen."
 
 #. Tag: para
 #: reference_cluster.xml:72 reference_cluster.xml:197
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.3.0"
 
 #. Tag: title
 #: reference_cluster.xml:76 reference_cluster.xml:145 reference_cluster.xml:201
 #: reference_cluster.xml:294
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -138,12 +172,16 @@ msgid ""
 "Assigning a cluster number to each polygon within 50 meters of each other. "
 "Require at least 2 polygons per cluster"
 msgstr ""
+"Polygonen die innerhalb von 50 Meter zueinander liegen eine Clusternummer "
+"zuweisen. Pro Cluster werden mindestens 2 Polygone benötigt."
 
 #. Tag: para
 #: reference_cluster.xml:89
 #, no-c-format
 msgid "within 50 meters at least 2 per cluster. singletons have NULL for cid"
 msgstr ""
+"innerhalb von 50 Meter - mindestens 2  pro Cluster. Bei einelementigen "
+"Mengen ist die cid NULL"
 
 #. Tag: programlisting
 #: reference_cluster.xml:92
@@ -158,6 +196,13 @@ msgid ""
 "            ST_GeomFromText('POINT(-71.04054 42.35141)', 4326), 26986),\n"
 "           500);"
 msgstr ""
+"SELECT name, ST_ClusterDBSCAN(geom, eps := 50, minpoints := 2) over () AS cid\n"
+"FROM boston_polys\n"
+"WHERE name > '' AND building > ''\n"
+"        AND ST_DWithin(geom,\n"
+"        ST_Transform(\n"
+"            ST_GeomFromText('POINT(-71.04054 42.35141)', 4326), 26986),\n"
+"           500);"
 
 #. Tag: screen
 #: reference_cluster.xml:95
@@ -187,6 +232,29 @@ msgid ""
 " World Trade Center West             |   NULL\n"
 "(20 rows)]]>"
 msgstr ""
+"<![CDATA[                name                 | bucket\n"
+"-------------------------------------+--------\n"
+" Manulife Tower                      |      0\n"
+" Park Lane Seaport I                 |      0\n"
+" Park Lane Seaport II                |      0\n"
+" Renaissance Boston Waterfront Hotel |      0\n"
+" Seaport Boston Hotel                |      0\n"
+" Seaport Hotel & World Trade Center  |      0\n"
+" Waterside Place                     |      0\n"
+" World Trade Center East             |      0\n"
+" 100 Northern Avenue                 |      1\n"
+" 100 Pier 4                          |      1\n"
+" The Institute of Contemporary Art   |      1\n"
+" 101 Seaport                         |      2\n"
+" District Hall                       |      2\n"
+" One Marina Park Drive               |      2\n"
+" Twenty Two Liberty                  |      2\n"
+" Vertex                              |      2\n"
+" Vertex                              |      2\n"
+" Watermark Seaport                   |      2\n"
+" Blue Hills Bank Pavilion            |   NULL\n"
+" World Trade Center West             |   NULL\n"
+"(20 rows)]]>"
 
 #. Tag: para
 #: reference_cluster.xml:103
@@ -195,6 +263,8 @@ msgid ""
 "Combining parcels with the same cluster number into a single geometry. This "
 "uses named argument calling"
 msgstr ""
+"Grundstücke mit gleicher Clusternummer werden in einer Einzelgeometrie "
+"kombiniert. Der Aufruf erfolgt über Schlüsselwortparameter"
 
 #. Tag: programlisting
 #: reference_cluster.xml:106
@@ -207,13 +277,17 @@ msgid ""
 "    FROM parcels) sq\n"
 "GROUP BY cid;"
 msgstr ""
+"SELECT cid, ST_Collect(geom) AS cluster_geom, array_agg(parcel_id) AS ids_in_cluster FROM (\n"
+"    SELECT parcel_id, ST_ClusterDBSCAN(geom, eps := 0.5, minpoints := 5) over () AS cid, geom\n"
+"    FROM parcels) sq\n"
+"GROUP BY cid;"
 
 #. Tag: title
 #: reference_cluster.xml:110 reference_cluster.xml:149
 #: reference_cluster.xml:256 reference_cluster.xml:298
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Siehe auch"
 
 #. Tag: para
 #: reference_cluster.xml:111
@@ -222,12 +296,14 @@ msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
 "\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 
 #. Tag: refname
 #: reference_cluster.xml:122
 #, no-c-format
 msgid "ST_ClusterIntersecting"
-msgstr ""
+msgstr "ST_ClusterIntersecting"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:124
@@ -243,6 +319,8 @@ msgid ""
 "<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
 "<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
+"<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:139
@@ -252,12 +330,16 @@ msgid ""
 "GeometryCollections, where each GeometryCollection represents an "
 "interconnected set of geometries."
 msgstr ""
+"ST_ClusterIntersecting ist eine Aggregatfunktion, die ein Feld mit "
+"GeometryCollections zurückgibt. Jede GeometryCollection (Sammelgeometrie) "
+"besteht aus den Komponenten der Geometrie, die untereinander verbundenen "
+"sind."
 
 #. Tag: para
 #: reference_cluster.xml:141 reference_cluster.xml:290
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.2.0"
 
 #. Tag: programlisting
 #: reference_cluster.xml:146
@@ -281,19 +363,34 @@ msgid ""
 "-1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
 "GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 msgstr ""
+"WITH testdata AS\n"
+"  (SELECT unnest(ARRAY['LINESTRING (0 0, 1 1)'::geometry,\n"
+"                       'LINESTRING (5 5, 4 4)'::geometry,\n"
+"                       'LINESTRING (6 6, 7 7)'::geometry,\n"
+"                       'LINESTRING (0 0, -1 -1)'::geometry,\n"
+"                       'POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0))'::geometry]) AS geom)\n"
+"\n"
+"SELECT ST_AsText(unnest(ST_ClusterIntersecting(geom))) FROM testdata;\n"
+"\n"
+"--result\n"
+"\n"
+"st_astext\n"
+"---------\n"
+"GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
+"GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 
 #. Tag: para
 #: reference_cluster.xml:150
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 
 #. Tag: refname
 #: reference_cluster.xml:162
 #, no-c-format
 msgid "ST_ClusterKMeans"
-msgstr ""
+msgstr "ST_ClusterKMeans"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:164
@@ -351,7 +448,7 @@ msgstr ""
 #: reference_cluster.xml:202
 #, no-c-format
 msgid "Generate dummy set of parcels for examples"
-msgstr ""
+msgstr "Erstellung von Pseudogrundstücken für die Beispiele"
 
 #. Tag: programlisting
 #: reference_cluster.xml:203
@@ -371,13 +468,13 @@ msgstr ""
 #: reference_cluster.xml:215
 #, no-c-format
 msgid "Original Parcels"
-msgstr ""
+msgstr "Ursprüngliche Grundstücke"
 
 #. Tag: para
 #: reference_cluster.xml:225
 #, no-c-format
 msgid "Parcels color-coded by cluster number (cid)"
-msgstr ""
+msgstr "Grundstücke nach der Clusternummer (cid) eingefärbt"
 
 #. Tag: programlisting
 #: reference_cluster.xml:228
@@ -489,7 +586,7 @@ msgstr ""
 #: reference_cluster.xml:270
 #, no-c-format
 msgid "ST_ClusterWithin"
-msgstr ""
+msgstr "ST_ClusterWithin"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:272
@@ -506,6 +603,9 @@ msgid ""
 "<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef> "
+"<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:288
@@ -516,6 +616,11 @@ msgid ""
 "geometries separated by no more than the specified distance. (Distances are "
 "Cartesian distances in the units of the SRID.)"
 msgstr ""
+"ST_ClusterWithin ist eine Aggregatfunktion, die ein Feld mit "
+"GeometryCollections zurückgibt. Jede GeometryCollection (Sammelgeometrie) "
+"besteht aus den Komponenten der Geometrie, die nicht weiter als die gegebene"
+" Distanz voneinander entfernt sind. (Distanzen sind kartesische Distanzen in"
+" den Einheiten der SRID.)"
 
 #. Tag: programlisting
 #: reference_cluster.xml:295
@@ -539,6 +644,21 @@ msgid ""
 "-1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
 "GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 msgstr ""
+"WITH testdata AS\n"
+"  (SELECT unnest(ARRAY['LINESTRING (0 0, 1 1)'::geometry,\n"
+"                       'LINESTRING (5 5, 4 4)'::geometry,\n"
+"                       'LINESTRING (6 6, 7 7)'::geometry,\n"
+"                       'LINESTRING (0 0, -1 -1)'::geometry,\n"
+"                       'POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0))'::geometry]) AS geom)\n"
+"\n"
+"SELECT ST_AsText(unnest(ST_ClusterWithin(geom, 1.4))) FROM testdata;\n"
+"\n"
+"--result\n"
+"\n"
+"st_astext\n"
+"---------\n"
+"GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
+"GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 
 #. Tag: para
 #: reference_cluster.xml:299
@@ -547,3 +667,5 @@ msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
 "\"ST_ClusterIntersecting\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>"

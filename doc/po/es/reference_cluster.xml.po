@@ -31,7 +31,7 @@ msgstr ""
 #: reference_cluster.xml:12
 #, no-c-format
 msgid "ST_ClusterDBSCAN"
-msgstr ""
+msgstr "ST_ClusterDBSCAN"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:14
@@ -57,7 +57,7 @@ msgstr ""
 #: reference_cluster.xml:286
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_cluster.xml:37
@@ -122,14 +122,14 @@ msgstr ""
 #: reference_cluster.xml:72 reference_cluster.xml:197
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Disponibilidad: 2.3.0"
 
 #. Tag: title
 #: reference_cluster.xml:76 reference_cluster.xml:145 reference_cluster.xml:201
 #: reference_cluster.xml:294
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -213,7 +213,7 @@ msgstr ""
 #: reference_cluster.xml:256 reference_cluster.xml:298
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: para
 #: reference_cluster.xml:111
@@ -227,7 +227,7 @@ msgstr ""
 #: reference_cluster.xml:122
 #, no-c-format
 msgid "ST_ClusterIntersecting"
-msgstr ""
+msgstr "ST_ClusterIntersecting"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:124
@@ -257,7 +257,7 @@ msgstr ""
 #: reference_cluster.xml:141 reference_cluster.xml:290
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilidad: 2.2.0"
 
 #. Tag: programlisting
 #: reference_cluster.xml:146
@@ -293,7 +293,7 @@ msgstr ""
 #: reference_cluster.xml:162
 #, no-c-format
 msgid "ST_ClusterKMeans"
-msgstr ""
+msgstr "ST_ClusterKMeans"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:164
@@ -489,7 +489,7 @@ msgstr ""
 #: reference_cluster.xml:270
 #, no-c-format
 msgid "ST_ClusterWithin"
-msgstr ""
+msgstr "ST_ClusterWithin"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:272

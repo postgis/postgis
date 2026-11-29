@@ -31,7 +31,7 @@ msgstr ""
 #: reference_cluster.xml:12
 #, no-c-format
 msgid "ST_ClusterDBSCAN"
-msgstr ""
+msgstr "ST_ClusterDBSCAN"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:14
@@ -51,13 +51,18 @@ msgid ""
 "paramdef> <paramdef><type>integer </type> <parameter>minpoints</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
+"<paramdef><type>geometry winset </type> "
+"<parameter>geom</parameter></paramdef> <paramdef><type>float8 </type> "
+"<parameter>eps</parameter></paramdef> <paramdef><type>integer </type> "
+"<parameter>minpoints</parameter></paramdef>"
 
 #. Tag: title
 #: reference_cluster.xml:35 reference_cluster.xml:137 reference_cluster.xml:185
 #: reference_cluster.xml:286
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "설명"
 
 #. Tag: para
 #: reference_cluster.xml:37
@@ -76,7 +81,7 @@ msgstr ""
 #: reference_cluster.xml:44
 #, no-c-format
 msgid "An input geometry will be added to a cluster if it is either:"
-msgstr ""
+msgstr "입력 도형이 다음과 같은 경우 클러스터에 해당 도형을 추가할 것입니다:"
 
 #. Tag: para
 #: reference_cluster.xml:48
@@ -109,6 +114,11 @@ msgid ""
 "clause is included in the window definition, but cluster assignments may "
 "differ from other implementations of the same algorithm."
 msgstr ""
+"경계 도형이 하나 이상의 클러스터에서 핵심 도형으로부터 <varname>eps</varname> 거리 안에 있을 수도 있다는 점에 "
+"주의하십시오. 이번 경우, 어느 쪽으로 할당해도 정확하며, 경계 도형은 가능한 클러스터 가운데 하나에 임의적으로 할당될 것입니다. 이런 "
+"경우에, 정확한 클러스터가 <varname>minpoints</varname> 밀도보다 적은 도형들과 함께 생성될 수도 있습니다. 경계 "
+"도형을 어느 쪽에 할당할지 모호한 경우, 윈도 정의에 ORDER BY 절이 포함돼 있다면 ST_ClusterDBSCAN 함수를 반복 "
+"호출했을 때 동일한 결과를 생성할 것이지만, 클러스터 할당이 동일 알고리즘의 다른 구현과 달라질 수도 있습니다."
 
 #. Tag: para
 #: reference_cluster.xml:68
@@ -116,20 +126,20 @@ msgstr ""
 msgid ""
 "Input geometries that do not meet the criteria to join any other cluster "
 "will be assigned a cluster number of NULL."
-msgstr ""
+msgstr "다른 어떤 클러스터에도 들어갈 기준을 만족하지 못 하는 입력 도형은 번호가 NULL인 클러스터에 할당될 것입니다."
 
 #. Tag: para
 #: reference_cluster.xml:72 reference_cluster.xml:197
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "2.3.0 버전부터 사용할 수 있습니다."
 
 #. Tag: title
 #: reference_cluster.xml:76 reference_cluster.xml:145 reference_cluster.xml:201
 #: reference_cluster.xml:294
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "예시"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -194,7 +204,7 @@ msgstr ""
 msgid ""
 "Combining parcels with the same cluster number into a single geometry. This "
 "uses named argument calling"
-msgstr ""
+msgstr "동일한 클러스터 번호를 가진 구획들을 단일 도형으로 통합합니다. 이번에는 호출할 때 명칭을 가진 인수를 이용합니다."
 
 #. Tag: programlisting
 #: reference_cluster.xml:106
@@ -207,13 +217,17 @@ msgid ""
 "    FROM parcels) sq\n"
 "GROUP BY cid;"
 msgstr ""
+"SELECT cid, ST_Collect(geom) AS cluster_geom, array_agg(parcel_id) AS ids_in_cluster FROM (\n"
+"    SELECT parcel_id, ST_ClusterDBSCAN(geom, eps := 0.5, minpoints := 5) over () AS cid, geom\n"
+"    FROM parcels) sq\n"
+"GROUP BY cid;"
 
 #. Tag: title
 #: reference_cluster.xml:110 reference_cluster.xml:149
 #: reference_cluster.xml:256 reference_cluster.xml:298
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "참고"
 
 #. Tag: para
 #: reference_cluster.xml:111
@@ -227,7 +241,7 @@ msgstr ""
 #: reference_cluster.xml:122
 #, no-c-format
 msgid "ST_ClusterIntersecting"
-msgstr ""
+msgstr "ST_ClusterIntersecting"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:124
@@ -243,6 +257,8 @@ msgid ""
 "<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
 "<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
+"<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:139
@@ -252,12 +268,14 @@ msgid ""
 "GeometryCollections, where each GeometryCollection represents an "
 "interconnected set of geometries."
 msgstr ""
+"ST_ClusterIntersecting은 도형 집합의 배열을 반환하는 종합 함수입니다. 이때 도형 집합은 도형들의 상호 연결된 집합을 "
+"나타냅니다."
 
 #. Tag: para
 #: reference_cluster.xml:141 reference_cluster.xml:290
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "2.2.0 버전부터 사용할 수 있습니다."
 
 #. Tag: programlisting
 #: reference_cluster.xml:146
@@ -281,19 +299,34 @@ msgid ""
 "-1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
 "GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 msgstr ""
+"WITH testdata AS\n"
+"  (SELECT unnest(ARRAY['LINESTRING (0 0, 1 1)'::geometry,\n"
+"                       'LINESTRING (5 5, 4 4)'::geometry,\n"
+"                       'LINESTRING (6 6, 7 7)'::geometry,\n"
+"                       'LINESTRING (0 0, -1 -1)'::geometry,\n"
+"                       'POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0))'::geometry]) AS geom)\n"
+"\n"
+"SELECT ST_AsText(unnest(ST_ClusterIntersecting(geom))) FROM testdata;\n"
+"\n"
+"-- 결과\n"
+"\n"
+"st_astext\n"
+"---------\n"
+"GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
+"GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 
 #. Tag: para
 #: reference_cluster.xml:150
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 
 #. Tag: refname
 #: reference_cluster.xml:162
 #, no-c-format
 msgid "ST_ClusterKMeans"
-msgstr ""
+msgstr "ST_ClusterKMeans"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:164
@@ -351,7 +384,7 @@ msgstr ""
 #: reference_cluster.xml:202
 #, no-c-format
 msgid "Generate dummy set of parcels for examples"
-msgstr ""
+msgstr "예시 용 가짜 구획 집합을 생성"
 
 #. Tag: programlisting
 #: reference_cluster.xml:203
@@ -371,13 +404,13 @@ msgstr ""
 #: reference_cluster.xml:215
 #, no-c-format
 msgid "Original Parcels"
-msgstr ""
+msgstr "원본 구획"
 
 #. Tag: para
 #: reference_cluster.xml:225
 #, no-c-format
 msgid "Parcels color-coded by cluster number (cid)"
-msgstr ""
+msgstr "클러스터 번호(cid)를 기준으로 색상 구분된 구획"
 
 #. Tag: programlisting
 #: reference_cluster.xml:228
@@ -489,7 +522,7 @@ msgstr ""
 #: reference_cluster.xml:270
 #, no-c-format
 msgid "ST_ClusterWithin"
-msgstr ""
+msgstr "ST_ClusterWithin"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:272
@@ -506,6 +539,9 @@ msgid ""
 "<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef> "
+"<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:288
@@ -539,6 +575,21 @@ msgid ""
 "-1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
 "GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 msgstr ""
+"WITH testdata AS\n"
+"  (SELECT unnest(ARRAY['LINESTRING (0 0, 1 1)'::geometry,\n"
+"                       'LINESTRING (5 5, 4 4)'::geometry,\n"
+"                       'LINESTRING (6 6, 7 7)'::geometry,\n"
+"                       'LINESTRING (0 0, -1 -1)'::geometry,\n"
+"                       'POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0))'::geometry]) AS geom)\n"
+"\n"
+"SELECT ST_AsText(unnest(ST_ClusterWithin(geom, 1.4))) FROM testdata;\n"
+"\n"
+"-- 결과\n"
+"\n"
+"st_astext\n"
+"---------\n"
+"GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))\n"
+"GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))"
 
 #. Tag: para
 #: reference_cluster.xml:299
@@ -547,3 +598,5 @@ msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
 "\"ST_ClusterIntersecting\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>"

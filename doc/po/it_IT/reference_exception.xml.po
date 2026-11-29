@@ -55,7 +55,7 @@ msgstr ""
 #: reference_exception.xml:119
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrizione"
 
 #. Tag: para
 #: reference_exception.xml:26
@@ -80,14 +80,14 @@ msgstr ""
 #: reference_exception.xml:124
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_exception.xml:40 reference_exception.xml:88
 #: reference_exception.xml:129
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: programlisting
 #: reference_exception.xml:42
@@ -103,7 +103,7 @@ msgstr ""
 #: reference_exception.xml:136
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Si veda anche"
 
 #. Tag: para
 #: reference_exception.xml:49

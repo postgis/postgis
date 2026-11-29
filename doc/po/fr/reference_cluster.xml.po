@@ -20,12 +20,14 @@ msgstr ""
 #, no-c-format
 msgid "These functions implement clustering algorithms for sets of geometries."
 msgstr ""
+"Ces fonctions mettent en œuvre des algorithmes de regroupement pour des "
+"ensembles de géométries."
 
 #. Tag: title
 #: reference_cluster.xml:8
 #, no-c-format
 msgid "Clustering Functions"
-msgstr ""
+msgstr "Fonctions de clustering"
 
 #. Tag: refname
 #: reference_cluster.xml:12
@@ -40,6 +42,8 @@ msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "DBSCAN algorithm."
 msgstr ""
+"Fonction Window qui renvoie un identifiant de cluster pour chaque géométrie "
+"d'entrée en utilisant l'algorithme DBSCAN."
 
 #. Tag: funcprototype
 #: reference_cluster.xml:19
@@ -51,13 +55,18 @@ msgid ""
 "paramdef> <paramdef><type>integer </type> <parameter>minpoints</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
+"<paramdef><type>geometry winset </type> "
+"<parameter>geom</parameter></paramdef> <paramdef><type>float8 </type> "
+"<parameter>eps</parameter></paramdef> <paramdef><type>integer </type> "
+"<parameter>minpoints</parameter></paramdef>"
 
 #. Tag: title
 #: reference_cluster.xml:35 reference_cluster.xml:137 reference_cluster.xml:185
 #: reference_cluster.xml:286
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_cluster.xml:37
@@ -94,6 +103,8 @@ msgid ""
 "A \"border\" geometry, that is within <varname>eps</varname> <link linkend="
 "\"ST_Distance\">distance</link> of a core geometry."
 msgstr ""
+"Une géométrie \"en bordure\", qui se trouve dans <varname>eps</varname> "
+"<link linkend=\"ST_Distance\">distance</link> d'une géométrie centrale."
 
 #. Tag: para
 #: reference_cluster.xml:60
@@ -122,14 +133,14 @@ msgstr ""
 #: reference_cluster.xml:72 reference_cluster.xml:197
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Disponibilité : 2.3.0"
 
 #. Tag: title
 #: reference_cluster.xml:76 reference_cluster.xml:145 reference_cluster.xml:201
 #: reference_cluster.xml:294
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: para
 #: reference_cluster.xml:77
@@ -213,7 +224,7 @@ msgstr ""
 #: reference_cluster.xml:256 reference_cluster.xml:298
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Voir aussi"
 
 #. Tag: para
 #: reference_cluster.xml:111
@@ -243,6 +254,8 @@ msgid ""
 "<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
 "<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
+"<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:139
@@ -257,7 +270,7 @@ msgstr ""
 #: reference_cluster.xml:141 reference_cluster.xml:290
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilité : 2.2.0"
 
 #. Tag: programlisting
 #: reference_cluster.xml:146
@@ -302,6 +315,8 @@ msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "K-means algorithm."
 msgstr ""
+"Fonction Window qui renvoie un identifiant de cluster pour chaque géométrie "
+"en entrée en utilisant l'algorithme K-means."
 
 #. Tag: funcprototype
 #: reference_cluster.xml:169
@@ -313,6 +328,11 @@ msgid ""
 "parameter></paramdef> <paramdef><type>float </type> <parameter>max_radius</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
+"<paramdef><type>geometry winset </type> "
+"<parameter>geom</parameter></paramdef> <paramdef><type>integer </type> "
+"<parameter>number_of_clusters</parameter></paramdef> <paramdef><type>float "
+"</type> <parameter>max_radius</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:187
@@ -324,6 +344,13 @@ msgid ""
 "distance between bounding box centers for 3D geometries. For POINT inputs, M "
 "coordinate will be treated as weight of input and has to be larger than 0."
 msgstr ""
+"Renvoie le numéro de cluster <ulink "
+"url=\"https://en.wikipedia.org/wiki/K-means_clustering\">K-means</ulink> "
+"pour chaque géométrie en entrée. La distance utilisée pour le clustering est"
+" la distance entre les centroïdes pour les géométries 2D, et la distance "
+"entre les centres des boîtes de délimitation pour les géométries 3D. Pour "
+"les entrées POINT, la coordonnée M sera traitée comme le poids de l'entrée "
+"et doit être supérieure à 0."
 
 #. Tag: para
 #: reference_cluster.xml:192
@@ -334,18 +361,24 @@ msgid ""
 "output has radius larger than <varname>max_radius</varname>. This is useful "
 "in reachability analysis."
 msgstr ""
+"<varname>max_radius</varname>, si elle est définie, fera en sorte que "
+"ST_ClusterKMeans génère plus de clusters que <varname>k</varname> en "
+"s'assurant qu'aucun cluster en sortie n'a un rayon plus grand que "
+"<varname>max_radius</varname>. Ceci est utile dans l'analyse "
+"d'accessibilité."
 
 #. Tag: para
 #: reference_cluster.xml:195
 #, no-c-format
 msgid "Enhanced: 3.2.0 Support for <varname>max_radius</varname>"
-msgstr ""
+msgstr "Amélioré : 3.2.0 Support pour <varname>max_radius</varname>"
 
 #. Tag: para
 #: reference_cluster.xml:196
 #, no-c-format
 msgid "Enhanced: 3.1.0 Support for 3D geometries and weights"
 msgstr ""
+"Amélioration : 3.1.0 Prise en charge des géométries et des poids en 3D"
 
 #. Tag: para
 #: reference_cluster.xml:202
@@ -377,7 +410,7 @@ msgstr ""
 #: reference_cluster.xml:225
 #, no-c-format
 msgid "Parcels color-coded by cluster number (cid)"
-msgstr ""
+msgstr "Parcelles codées en couleur par numéro de cluster (cid)"
 
 #. Tag: programlisting
 #: reference_cluster.xml:228
@@ -407,7 +440,7 @@ msgstr ""
 #: reference_cluster.xml:235
 #, no-c-format
 msgid "Partitioning parcel clusters by type:"
-msgstr ""
+msgstr "Partitionnement des clusters de parcelles par type :"
 
 #. Tag: programlisting
 #: reference_cluster.xml:236
@@ -506,6 +539,9 @@ msgid ""
 "<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
 "<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef> "
+"<paramdef><type>geometry set </type> <parameter>g</parameter></paramdef> "
+"<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:288

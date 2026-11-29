@@ -34,6 +34,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns a point interpolated along a line at a fractional location."
 msgstr ""
+"Renvoie un point interpolé le long d'une ligne à un emplacement "
+"fractionnaire."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:14
@@ -74,6 +76,8 @@ msgid ""
 "See <xref linkend=\"ST_LineLocatePoint\"/> for computing the line location "
 "nearest to a Point."
 msgstr ""
+"Voir <xref linkend=\"ST_LineLocatePoint\"/> pour calculer l'emplacement de "
+"la ligne la plus proche d'un point."
 
 #. Tag: para
 #: reference_lrs.xml:37
@@ -83,6 +87,9 @@ msgid ""
 "M, while <xref linkend=\"ST_3DLineInterpolatePoint\"/> computes points in 3D "
 "and only interpolates the M value."
 msgstr ""
+"Cette fonction calcule des points en 2D et interpole ensuite les valeurs de "
+"Z et M, tandis que <xref linkend=\"ST_3DLineInterpolatePoint\"/> calcule des"
+" points en 3D et n'interpole que la valeur M."
 
 #. Tag: para
 #: reference_lrs.xml:44
@@ -106,6 +113,8 @@ msgstr "Disponibilité : 0.8.2, support de Z et M ajouté en 1.1.1."
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Line_Interpolate_Point."
 msgstr ""
+"Modifié : 2.1.0. Jusqu'à la version 2.0.x, cette fonction était appelée "
+"ST_Line_Interpolate_Point."
 
 #. Tag: para
 #: reference_lrs.xml:50 reference_lrs.xml:179 reference_lrs.xml:303
@@ -127,7 +136,7 @@ msgstr "Exemples"
 #: reference_lrs.xml:61
 #, no-c-format
 msgid "A LineString with the interpolated point at 20% position (0.20)"
-msgstr ""
+msgstr "Une ligne avec le point interpolé à la position 20% (0.20)"
 
 #. Tag: programlisting
 #: reference_lrs.xml:64
@@ -149,7 +158,7 @@ msgstr ""
 #: reference_lrs.xml:66
 #, no-c-format
 msgid "The mid-point of a 3D line:"
-msgstr ""
+msgstr "Le point central d'une ligne 3D :"
 
 #. Tag: programlisting
 #: reference_lrs.xml:67
@@ -169,7 +178,7 @@ msgstr ""
 #: reference_lrs.xml:69
 #, no-c-format
 msgid "The closest point on a line to a point:"
-msgstr ""
+msgstr "Le point le plus proche d'un point sur une ligne :"
 
 #. Tag: programlisting
 #: reference_lrs.xml:70
@@ -213,6 +222,8 @@ msgstr "ST_InterpolatePoint"
 #, no-c-format
 msgid "Returns a point interpolated along a 3D line at a fractional location."
 msgstr ""
+"Renvoie un point interpolé le long d'une ligne 3D à un emplacement "
+"fractionnaire."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:94
@@ -223,6 +234,10 @@ msgid ""
 "paramdef> <paramdef><type>float8 </type> <parameter>a_fraction</parameter></"
 "paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_3DLineInterpolatePoint</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>a_linestring</parameter></paramdef> <paramdef><type>float8 "
+"</type> <parameter>a_fraction</parameter></paramdef>"
 
 #. Tag: para
 #: reference_lrs.xml:105
@@ -244,6 +259,8 @@ msgid ""
 "computes points in 2D and then interpolates the values for Z and M, while "
 "this function computes points in 3D and only interpolates the M value."
 msgstr ""
+"calcule des points en 2D et interpole ensuite les valeurs de Z et M, alors "
+"que cette fonction calcule des points en 3D et n'interpole que la valeur M."
 
 #. Tag: para
 #: reference_lrs.xml:118
@@ -255,7 +272,7 @@ msgstr "Disponibilité: 2.0.0"
 #: reference_lrs.xml:125
 #, no-c-format
 msgid "Return point 20% along 3D line"
-msgstr ""
+msgstr "Point de retour 20% le long de la ligne 3D"
 
 #. Tag: programlisting
 #: reference_lrs.xml:126
@@ -291,6 +308,8 @@ msgstr ""
 #, no-c-format
 msgid "Returns points interpolated along a line at a fractional interval."
 msgstr ""
+"Renvoie des points interpolés le long d'une ligne à un intervalle "
+"fractionnaire."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:152
@@ -330,7 +349,7 @@ msgstr ""
 #: reference_lrs.xml:178
 #, no-c-format
 msgid "Availability: 2.5.0"
-msgstr ""
+msgstr "Disponibilité : 2.5.0"
 
 #. Tag: para
 #: reference_lrs.xml:180 reference_lrs.xml:376 reference_lrs.xml:431
@@ -370,6 +389,8 @@ msgstr ""
 msgid ""
 "Returns the fractional location of the closest point on a line to a point."
 msgstr ""
+"Renvoie l'emplacement fractionnaire du point le plus proche d'un point sur "
+"une ligne."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:216
@@ -389,6 +410,9 @@ msgid ""
 "point on a LineString to the given Point, as a fraction of <link linkend="
 "\"ST_Length2D\">2d line</link> length."
 msgstr ""
+"Renvoie un flottant compris entre 0 et 1 représentant l'emplacement du point"
+" le plus proche du point donné sur une LineString, en tant que fraction de "
+"la <link linkend=\"ST_Length2D\">ligne 2D</link> longueur."
 
 #. Tag: para
 #: reference_lrs.xml:231
@@ -398,12 +422,16 @@ msgid ""
 "\"ST_LineInterpolatePoint\"/>) or a substring (<xref linkend="
 "\"ST_LineSubstring\"/>)."
 msgstr ""
+"Vous pouvez utiliser l'emplacement renvoyé pour extraire un point (<xref "
+"linkend=\"ST_LineInterpolatePoint\"/>) ou une sous-ligne (<xref "
+"linkend=\"ST_LineSubstring\"/>)."
 
 #. Tag: para
 #: reference_lrs.xml:234
 #, no-c-format
 msgid "This is useful for approximating numbers of addresses"
 msgstr ""
+"Cette méthode est utile pour calculer approximativement le nombre d'adresses"
 
 #. Tag: para
 #: reference_lrs.xml:236
@@ -416,6 +444,8 @@ msgstr "Disponibilité: 1.1.0"
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Line_Locate_Point."
 msgstr ""
+"Modifié : 2.1.0. Jusqu'à la version 2.0.x, cette fonction était appelée "
+"ST_Line_Locate_Point."
 
 #. Tag: programlisting
 #: reference_lrs.xml:244
@@ -463,6 +493,8 @@ msgid ""
 ", <xref linkend=\"ST_Length2D\"/>, <xref linkend=\"ST_LineInterpolatePoint\"/"
 ">, <xref linkend=\"ST_LineSubstring\"/>"
 msgstr ""
+", <xref linkend=\"ST_Length2D\"/>, <xref "
+"linkend=\"ST_LineInterpolatePoint\"/>, <xref linkend=\"ST_LineSubstring\"/>"
 
 #. Tag: refname
 #: reference_lrs.xml:257
@@ -475,6 +507,7 @@ msgstr ""
 #, no-c-format
 msgid "Returns the part of a line between two fractional locations."
 msgstr ""
+"Renvoie la partie d'une ligne située entre deux emplacements fractionnaires."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:264
@@ -497,6 +530,12 @@ msgid ""
 "the start and end locations as fractions of line length. The Z and M values "
 "are interpolated for added endpoints if present."
 msgstr ""
+"Calcule la ligne qui est la section de la ligne d'entrée commençant et se "
+"terminant aux emplacements fractionnaires donnés. Le premier argument doit "
+"être un LINESTRING. Les deuxième et troisième arguments sont des valeurs "
+"dans l'intervalle [0, 1] représentant les emplacements de début et de fin en"
+" tant que fractions de la longueur de la ligne. Les valeurs Z et M sont "
+"interpolées pour les points d'extrémité ajoutés, le cas échéant."
 
 #. Tag: para
 #: reference_lrs.xml:285
@@ -506,6 +545,8 @@ msgid ""
 "the same value this is equivalent to <xref linkend=\"ST_LineInterpolatePoint"
 "\"/>."
 msgstr ""
+"Si <varname>startfraction</varname> et <varname>endfraction</varname> ont la"
+" même valeur, cela équivaut à <xref linkend=\"ST_LineInterpolatePoint\"/>."
 
 #. Tag: para
 #: reference_lrs.xml:290
@@ -514,6 +555,9 @@ msgid ""
 "This only works with LINESTRINGs. To use on contiguous MULTILINESTRINGs "
 "first join them with <xref linkend=\"ST_LineMerge\"/>."
 msgstr ""
+"Cette méthode ne fonctionne qu'avec les LINESTRING. Pour l'utiliser sur des "
+"MULTILINESTRINGs contigues, il faut d'abord les joindre avec <xref "
+"linkend=\"ST_LineMerge\"/>."
 
 #. Tag: para
 #: reference_lrs.xml:296
@@ -531,18 +575,21 @@ msgstr ""
 #, no-c-format
 msgid "Availability: 1.1.0, Z and M supported added in 1.1.1"
 msgstr ""
+"Disponibilité : 1.1.0, prise en charge des Z et M ajoutée dans la 1.1.1"
 
 #. Tag: para
 #: reference_lrs.xml:302
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Line_Substring."
 msgstr ""
+"Modifié : 2.1.0. Jusqu'à la version 2.0.x, cette fonction était appelée "
+"ST_Line_Substring."
 
 #. Tag: para
 #: reference_lrs.xml:313
 #, no-c-format
 msgid "A LineString seen with 1/3 midrange overlaid (0.333, 0.666)"
-msgstr ""
+msgstr "Une LineString vue avec un intervalle tous les 1/3 (0.333, 0.666)"
 
 #. Tag: programlisting
 #: reference_lrs.xml:316
@@ -562,6 +609,8 @@ msgstr ""
 #, no-c-format
 msgid "If start and end locations are the same, the result is a POINT."
 msgstr ""
+"Si les points de départ et d'arrivée sont identiques, le résultat est un "
+"POINT."
 
 #. Tag: programlisting
 #: reference_lrs.xml:321
@@ -583,6 +632,9 @@ msgid ""
 "<varname>generate_series()</varname> with a CROSS JOIN LATERAL to produce "
 "the equivalent of a FOR loop."
 msgstr ""
+"Une requête pour découper une LineString en sections de longueur 100 ou "
+"moins. Elle utilise <varname>generate_series()</varname> avec un CROSS JOIN "
+"LATERAL pour produire l'équivalent d'une boucle FOR."
 
 #. Tag: programlisting
 #: reference_lrs.xml:329
@@ -625,6 +677,8 @@ msgid ""
 ", <xref linkend=\"ST_LineInterpolatePoint\"/>, <xref linkend=\"ST_LineMerge"
 "\"/>"
 msgstr ""
+", <xref linkend=\"ST_LineInterpolatePoint\"/>, <xref "
+"linkend=\"ST_LineMerge\"/>"
 
 #. Tag: refname
 #: reference_lrs.xml:342
@@ -637,6 +691,8 @@ msgstr "ST_LocateAlong"
 #, no-c-format
 msgid "Returns the point(s) on a geometry that match a measure value."
 msgstr ""
+"Renvoie le(s) point(s) d'une géométrie qui correspond(ent) à une valeur de "
+"mesure."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:349
@@ -648,6 +704,12 @@ msgid ""
 "paramdef> <paramdef choice=\"opt\"><type>float8 </type> <parameter>offset = "
 "0</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_LocateAlong</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>geom_with_measure</parameter></paramdef> <paramdef><type>float8 "
+"</type> <parameter>measure</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>float8 </type> <parameter>offset = "
+"0</parameter></paramdef>"
 
 #. Tag: para
 #: reference_lrs.xml:361
@@ -665,6 +727,9 @@ msgid ""
 "left or right of the input line by the specified distance. A positive offset "
 "will be to the left, and a negative one to the right."
 msgstr ""
+"Si le <varname>offset</varname> est fourni, le résultat est décalé à gauche "
+"ou à droite de la ligne d'entrée de la distance spécifiée. Un décalage "
+"positif se fera vers la gauche, et un décalage négatif vers la droite."
 
 #. Tag: para
 #: reference_lrs.xml:369
@@ -679,12 +744,14 @@ msgid ""
 "The semantic is specified by the <emphasis>ISO/IEC 13249-3 SQL/MM Spatial</"
 "emphasis> standard."
 msgstr ""
+"La sémantique est spécifiée par la norme <emphasis>ISO/IEC 13249-3 SQL/MM "
+"Spatial</emphasis>."
 
 #. Tag: para
 #: reference_lrs.xml:373
 #, no-c-format
 msgid "Availability: 1.1.0 by old name ST_Locate_Along_Measure."
-msgstr ""
+msgstr "Disponibilité : 1.1.0 sous l'ancien nom ST_Locate_Along_Measure."
 
 #. Tag: para
 #: reference_lrs.xml:374
@@ -693,6 +760,8 @@ msgid ""
 "Changed: 2.0.0 in prior versions this used to be called "
 "ST_Locate_Along_Measure."
 msgstr ""
+"Modifié : 2.0.0 dans les versions précédentes, cette fonction était appelée "
+"ST_Locate_Along_Measure."
 
 #. Tag: programlisting
 #: reference_lrs.xml:382
@@ -726,6 +795,8 @@ msgstr "ST_LocateBetween"
 #, no-c-format
 msgid "Returns the portions of a geometry that match a measure range."
 msgstr ""
+"Renvoie les parties d'une géométrie qui correspondent à un intervalle de "
+"mesure."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:402
@@ -738,6 +809,13 @@ msgid ""
 "paramdef> <paramdef choice=\"opt\"><type>float8 </type> <parameter>offset = "
 "0</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_LocateBetween</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>float8 </type> "
+"<parameter>measure_start</parameter></paramdef> <paramdef><type>float8 "
+"</type> <parameter>measure_end</parameter></paramdef> <paramdef "
+"choice=\"opt\"><type>float8 </type> <parameter>offset = "
+"0</parameter></paramdef>"
 
 #. Tag: para
 #: reference_lrs.xml:416
@@ -746,18 +824,22 @@ msgid ""
 "Return a geometry (collection) with the portions of the input measured "
 "geometry that match the specified measure range (inclusively)."
 msgstr ""
+"Renvoie une géométrie (collection) contenant les parties de la géométrie "
+"mesurée en entrée qui correspondent à l'intervalle de mesure spécifié "
+"(inclusivement)."
 
 #. Tag: para
 #: reference_lrs.xml:423 reference_lrs.xml:474
 #, no-c-format
 msgid "Clipping a non-convex POLYGON may produce invalid geometry."
 msgstr ""
+"Couper un POLYGONE non convexe peut produire une géométrie non valide."
 
 #. Tag: para
 #: reference_lrs.xml:427
 #, no-c-format
 msgid "Availability: 1.1.0 by old name ST_Locate_Between_Measures."
-msgstr ""
+msgstr "Disponibilité : 1.1.0 sous l'ancien nom ST_Locate_Between_Measures."
 
 #. Tag: para
 #: reference_lrs.xml:428
@@ -766,12 +848,16 @@ msgid ""
 "Changed: 2.0.0 - in prior versions this used to be called "
 "ST_Locate_Between_Measures."
 msgstr ""
+"Modifié : 2.0.0 - dans les versions précédentes, cette fonction s'appelait "
+"ST_Locate_Between_Measures."
 
 #. Tag: para
 #: reference_lrs.xml:429 reference_lrs.xml:477
 #, no-c-format
 msgid "Enhanced: 3.0.0 - added support for POLYGON, TIN, TRIANGLE."
 msgstr ""
+"Amélioration : 3.0.0 - ajout de la prise en charge du POLYGONE, du TIN et du"
+" TRIANGLE."
 
 #. Tag: programlisting
 #: reference_lrs.xml:437
@@ -800,6 +886,8 @@ msgstr "ST_LocateBetweenElevations"
 #, no-c-format
 msgid "Returns the portions of a geometry that lie in an elevation (Z) range."
 msgstr ""
+"Renvoie les parties d'une géométrie qui se trouvent dans un intervalle "
+"d'élévation (Z)."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:458
@@ -811,6 +899,11 @@ msgid ""
 "paramdef> <paramdef><type>float8 </type> <parameter>elevation_end</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_LocateBetweenElevations</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
+"<paramdef><type>float8 </type> "
+"<parameter>elevation_start</parameter></paramdef> <paramdef><type>float8 "
+"</type> <parameter>elevation_end</parameter></paramdef>"
 
 #. Tag: para
 #: reference_lrs.xml:471
@@ -867,6 +960,7 @@ msgstr "ST_InterpolatePoint"
 #, no-c-format
 msgid "Returns the interpolated measure of a geometry closest to a point."
 msgstr ""
+"Renvoie la mesure interpolée d'une géométrie la plus proche d'un point."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:506
@@ -919,7 +1013,7 @@ msgstr "ST_AddMeasure"
 #: reference_lrs.xml:544
 #, no-c-format
 msgid "Interpolates measures along a linear geometry."
-msgstr ""
+msgstr "Interpole les mesures le long d'une géométrie linéaire."
 
 #. Tag: funcprototype
 #: reference_lrs.xml:549
@@ -931,6 +1025,11 @@ msgid ""
 "parameter></paramdef> <paramdef><type>float8 </type> <parameter>measure_end</"
 "parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_AddMeasure</function></funcdef> "
+"<paramdef><type>geometry </type> "
+"<parameter>geom_mline</parameter></paramdef> <paramdef><type>float8 </type> "
+"<parameter>measure_start</parameter></paramdef> <paramdef><type>float8 "
+"</type> <parameter>measure_end</parameter></paramdef>"
 
 #. Tag: para
 #: reference_lrs.xml:562
@@ -941,6 +1040,11 @@ msgid ""
 "added. If the geometry has a measure dimension, it is over-written with new "
 "values. Only LINESTRINGS and MULTILINESTRINGS are supported."
 msgstr ""
+"Renvoie une géométrie dérivée avec des valeurs de mesure interpolées "
+"linéairement entre les points de départ et d'arrivée. Si la géométrie n'a "
+"pas de dimension de mesure, une dimension est ajoutée. Si la géométrie a une"
+" dimension de mesure, elle est remplacée par de nouvelles valeurs. Seuls les"
+" LINESTRINGS et MULTILINESTRINGS sont pris en charge."
 
 #. Tag: para
 #: reference_lrs.xml:564

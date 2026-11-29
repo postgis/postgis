@@ -33,13 +33,13 @@ msgstr "リリースノート"
 #: release_notes.xml:6
 #, no-c-format
 msgid "PostGIS 3.2.0 (Olivier Courtin Edition)"
-msgstr ""
+msgstr "PostGIS 3.2.0 (Olivier Courtin版)"
 
 #. Tag: para
 #: release_notes.xml:7
 #, no-c-format
 msgid "2021/12/18"
-msgstr ""
+msgstr "2021/12/18"
 
 #. Tag: para
 #: release_notes.xml:8 release_notes.xml:122 release_notes.xml:183
@@ -62,6 +62,9 @@ msgid ""
 "user testing as to the true impact of real-world queries. If you are running "
 "PG14+, you can reenable it by doing:"
 msgstr ""
+"新しいPostgreSQL "
+"14の高速インデックス構築で能率が低下するクエリがあるため、現実世界のクエリの本当の影響を見るユーザ試験が増えるまで、デフォルトでは機能を無効化することにしました。PostgreSQL"
+" 14以降を実行する場合には、次の操作を行うことで再有効化が可能です。"
 
 #. Tag: programlisting
 #: release_notes.xml:18
@@ -71,12 +74,15 @@ msgid ""
 "            ADD FUNCTION 11 (geometry)\n"
 "            geometry_gist_sortsupport_2d (internal);"
 msgstr ""
+"ALTER OPERATOR FAMILY gist_geometry_ops_2d USING gist\n"
+"            ADD FUNCTION 11 (geometry)\n"
+"            geometry_gist_sortsupport_2d (internal);"
 
 #. Tag: para
 #: release_notes.xml:19 release_notes.xml:134
 #, no-c-format
 msgid "To revert the change:"
-msgstr ""
+msgstr "変更を戻すには次のようにします。"
 
 #. Tag: programlisting
 #: release_notes.xml:20
@@ -85,12 +91,14 @@ msgid ""
 "ALTER OPERATOR FAMILY gist_geometry_ops_2d using gist\n"
 "        DROP FUNCTION 11 (geometry);"
 msgstr ""
+"ALTER OPERATOR FAMILY gist_geometry_ops_2d using gist\n"
+"        DROP FUNCTION 11 (geometry);"
 
 #. Tag: para
 #: release_notes.xml:21 release_notes.xml:137
 #, no-c-format
 msgid "and then reindex your gist indexes"
-msgstr ""
+msgstr "そして、GiSTインデックスの再構築を行います。"
 
 #. Tag: title
 #: release_notes.xml:24 release_notes.xml:213 release_notes.xml:304
@@ -106,6 +114,8 @@ msgid ""
 "5008, Empty geometries are not reported as being within Infinite distance by "
 "ST_DWithin (Sandro Santilli)"
 msgstr ""
+"5008, Empty geometries are not reported as being within Infinite distance by"
+" ST_DWithinで、空ジオメトリに対しては無限遠にあると正しく報告されない (Sandro Santilliさん)"
 
 #. Tag: para
 #: release_notes.xml:27
@@ -190,6 +200,7 @@ msgstr "4997, FlatGeobuf書式による入出力 (Björn Harrtellさん)"
 msgid ""
 "4575, GRANT SELECT on topology metadata tables to PUBLIC (Sandro Santilli)"
 msgstr ""
+"4575, トポロジのメタテーブルに対してGRANT SELECT ... TO PUBLICを実行 (Sandro Santilliさん)"
 
 #. Tag: para
 #: release_notes.xml:43
@@ -620,7 +631,7 @@ msgstr "リリース 3.2.0beta2"
 #: release_notes.xml:121
 #, no-c-format
 msgid "2021/12/04"
-msgstr ""
+msgstr "2021/12/04"
 
 #. Tag: programlisting
 #: release_notes.xml:133
@@ -630,6 +641,9 @@ msgid ""
 "        ADD FUNCTION 11 (geometry)\n"
 "        geometry_gist_sortsupport_2d (internal);"
 msgstr ""
+"ALTER OPERATOR FAMILY gist_geometry_ops_2d USING gist\n"
+"        ADD FUNCTION 11 (geometry)\n"
+"        geometry_gist_sortsupport_2d (internal);"
 
 #. Tag: programlisting
 #: release_notes.xml:135
@@ -638,12 +652,14 @@ msgid ""
 "ALTER OPERATOR FAMILY gist_geometry_ops_2d using gist\n"
 "     DROP FUNCTION 11 (geometry);"
 msgstr ""
+"ALTER OPERATOR FAMILY gist_geometry_ops_2d using gist\n"
+"     DROP FUNCTION 11 (geometry);"
 
 #. Tag: para
 #: release_notes.xml:139
 #, no-c-format
 msgid "Changes since PostGIS 3.2.0beta2 release:"
-msgstr ""
+msgstr "PostGIS 3.2.0beta2 リリース以降の変更点は次の通りです。"
 
 #. Tag: title
 #: release_notes.xml:141 release_notes.xml:163
@@ -669,7 +685,7 @@ msgstr "4997, FlatGeobuf書式による入出力 (Björn Harrtellさん)"
 #: release_notes.xml:146
 #, no-c-format
 msgid "5014, Crash on ST_TableFromFlatGeobuf (Björn Harrtell)"
-msgstr ""
+msgstr "5014, ST_TableFromFlatGeobufで異常終了する (Björn Harrtellさん)"
 
 #. Tag: para
 #: release_notes.xml:147
@@ -677,12 +693,13 @@ msgstr ""
 msgid ""
 "Rename ST_TableFromFlatGeobuf to ST_FromFlatGeobufToTable (Björn Harrtell)"
 msgstr ""
+"ST_TableFromFlatGeobufをST_FromFlatGeobufToTableに名称変更 (Björn Harrtellさん)"
 
 #. Tag: para
 #: release_notes.xml:149
 #, no-c-format
 msgid "PG14 fast index building disabled by default. (Paul Ramsey)"
-msgstr ""
+msgstr "PostgreSQL 14の高速インデックス構築はデフォルトで無効化しました。 (Paul Ramseyさん)"
 
 #. Tag: title
 #: release_notes.xml:154

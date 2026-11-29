@@ -21,7 +21,7 @@ msgstr ""
 #: reference_management.xml:5
 #, no-c-format
 msgid "These functions assist in defining tables containing geometry columns."
-msgstr ""
+msgstr "これらの関数は、ジオメトリーカラムを含むテーブルの定義を支援します。"
 
 #. Tag: title
 #: reference_management.xml:10
@@ -569,13 +569,13 @@ msgstr ""
 #: reference_management.xml:285
 #, no-c-format
 msgid "Find_SRID"
-msgstr ""
+msgstr "Find_SRID"
 
 #. Tag: refpurpose
 #: reference_management.xml:287
 #, no-c-format
 msgid "Returns the SRID defined for a geometry column."
-msgstr ""
+msgstr "ジオメトリーカラムで定義されている SRID を返します。"
 
 #. Tag: funcprototype
 #: reference_management.xml:292
@@ -604,6 +604,9 @@ msgid ""
 "properly added (e.g. with the <xref linkend=\"AddGeometryColumn\"/> "
 "function), this function will not work."
 msgstr ""
+"指定したジオメトリーカラム SRID 整数値を GEOMETRY_COLUMNS "
+"テーブルの探索によって返します。ジオメトリーカラムが正しく追加されていない (例: <xref "
+"linkend=\"AddGeometryColumn\"/> 関数) 場合には、この関数は動作しません。"
 
 #. Tag: programlisting
 #: reference_management.xml:313
@@ -614,6 +617,10 @@ msgid ""
 "----------\n"
 "4269"
 msgstr ""
+"SELECT Find_SRID('public', 'tiger_us_state_2007', 'geom_4269');\n"
+"find_srid\n"
+"----------\n"
+"4269"
 
 #. Tag: refname
 #: reference_management.xml:327
@@ -627,7 +634,7 @@ msgstr "Populate_Geometry_Columns"
 msgid ""
 "Ensures geometry columns are defined with type modifiers or have appropriate "
 "spatial constraints."
-msgstr ""
+msgstr "ジオメトリーカラムが型修飾子で定義されるか、適切な空間制約を持つようにします。"
 
 #. Tag: funcsynopsis
 #: reference_management.xml:333
@@ -910,7 +917,7 @@ msgstr "UpdateGeometrySRID"
 msgid ""
 "Updates the SRID of all features in a geometry column, and the table "
 "metadata."
-msgstr ""
+msgstr "ジオメトリーカラム内の全ての地物の SRID を更新し、テーブルのメタデータを更新します。"
 
 #. Tag: funcsynopsis
 #: reference_management.xml:438
@@ -972,6 +979,8 @@ msgid ""
 "Insert geometries into roads table with a SRID set already using <link "
 "linkend=\"ST_GeomFromEWKT\">EWKT format</link>:"
 msgstr ""
+"ジオメトリーを、<link linkend=\"ST_GeomFromEWKT\">EWKT 書式</link> を使って、SRID "
+"を持つ道路テーブルに挿入します:"
 
 #. Tag: programlisting
 #: reference_management.xml:505
@@ -982,6 +991,10 @@ msgid ""
 "SRID=4326;LINESTRING(10 10, 15 0)\n"
 "\\."
 msgstr ""
+"COPY roads (geom) FROM STDIN;\n"
+"SRID=4326;LINESTRING(0 0, 10 10)\n"
+"SRID=4326;LINESTRING(10 10, 15 0)\n"
+"\\."
 
 #. Tag: para
 #: reference_management.xml:507

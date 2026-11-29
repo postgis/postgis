@@ -26,6 +26,10 @@ msgid ""
 "spatial functions. For robustness, geometry coordinates have an exact "
 "rational number representation."
 msgstr ""
+"SFCGAL est une bibliothèque C++ autour de CGAL qui fournit des fonctions "
+"spatiales avancées en 2D et 3D. Pour des raisons de robustesse, les "
+"coordonnées géométriques sont représentées par des nombres rationnels "
+"exacts."
 
 #. Tag: para
 #: reference_sfcgal.xml:9
@@ -35,12 +39,16 @@ msgid ""
 "page (<ulink url=\"http://www.sfcgal.org\">http://www.sfcgal.org</ulink>). "
 "To enable the functions use <code>create extension postgis_sfcgal</code>."
 msgstr ""
+"Les instructions d'installation de la bibliothèque se trouvent sur la page "
+"d'accueil de SFCGAL (<ulink "
+"url=\"http://www.sfcgal.org\">http://www.sfcgal.org</ulink>). Pour activer "
+"les fonctions, utilisez <code>create extension postgis_sfcgal</code>."
 
 #. Tag: title
 #: reference_sfcgal.xml:16
 #, no-c-format
 msgid "SFCGAL Functions"
-msgstr ""
+msgstr "Fonctions SFCGAL"
 
 #. Tag: refname
 #: reference_sfcgal.xml:19
@@ -58,7 +66,7 @@ msgstr ""
 #: reference_sfcgal.xml:27
 #, no-c-format
 msgid "text <function>postgis_sfcgal_version</function>"
-msgstr ""
+msgstr "text <function>postgis_sfcgal_version</function>"
 
 #. Tag: title
 #: reference_sfcgal.xml:34 reference_sfcgal.xml:66 reference_sfcgal.xml:159
@@ -77,7 +85,7 @@ msgstr "Description"
 #: reference_sfcgal.xml:543 reference_sfcgal.xml:768 reference_sfcgal.xml:806
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilité : 2.1.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:37 reference_sfcgal.xml:69 reference_sfcgal.xml:162
@@ -156,7 +164,7 @@ msgstr ""
 #: reference_sfcgal.xml:813
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: para
 #: reference_sfcgal.xml:76 reference_sfcgal.xml:552 reference_sfcgal.xml:628
@@ -167,6 +175,10 @@ msgid ""
 "rendering in HTML using <ulink url=\"http://www.x3dom.org\">X3Dom HTML "
 "Javascript rendering library</ulink>."
 msgstr ""
+"Les images 3D ont été générées à l'aide de PostGIS <xref "
+"linkend=\"ST_AsX3D\"/> et rendues en HTML à l'aide de <ulink "
+"url=\"http://www.x3dom.org\">X3Dom HTML Javascript rendering "
+"library</ulink>."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:83
@@ -180,7 +192,7 @@ msgstr ""
 #: reference_sfcgal.xml:89
 #, no-c-format
 msgid "Original octagon formed from buffering point"
-msgstr ""
+msgstr "Octogone original formé à partir du point tampon"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:94
@@ -195,6 +207,7 @@ msgstr ""
 #, no-c-format
 msgid "Hexagon extruded 30 units along Z produces a PolyhedralSurfaceZ"
 msgstr ""
+"Un hexagone extrudé de 30 unités le long de Z produit une PolyhedralSurfaceZ"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:108
@@ -206,7 +219,7 @@ msgstr ""
 #: reference_sfcgal.xml:114
 #, no-c-format
 msgid "Original linestring"
-msgstr ""
+msgstr "Ligne d'origine"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:119
@@ -220,7 +233,7 @@ msgstr ""
 #: reference_sfcgal.xml:125
 #, no-c-format
 msgid "LineString Extruded along Z produces a PolyhedralSurfaceZ"
-msgstr ""
+msgstr "LineString extrudé le long de Z produit une PolyhedralSurfaceZ"
 
 #. Tag: title
 #: reference_sfcgal.xml:135 reference_sfcgal.xml:257 reference_sfcgal.xml:518
@@ -228,7 +241,7 @@ msgstr ""
 #: reference_sfcgal.xml:877 reference_sfcgal.xml:919
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Voir aussi"
 
 #. Tag: refname
 #: reference_sfcgal.xml:144
@@ -264,13 +277,13 @@ msgstr ""
 #: reference_sfcgal.xml:180 reference_sfcgal.xml:852
 #, no-c-format
 msgid "Original polygon"
-msgstr ""
+msgstr "Polygone d'origine"
 
 #. Tag: para
 #: reference_sfcgal.xml:189
 #, no-c-format
 msgid "Straight Skeleton of polygon"
-msgstr ""
+msgstr "Squelette d'un polygone"
 
 #. Tag: refname
 #: reference_sfcgal.xml:203
@@ -282,7 +295,7 @@ msgstr ""
 #: reference_sfcgal.xml:205
 #, no-c-format
 msgid "Compute the approximate medial axis of an areal geometry."
-msgstr ""
+msgstr "Calculer l'axe médian approximatif d'une géométrie aréolaire."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:210
@@ -291,6 +304,8 @@ msgid ""
 "<funcdef>geometry <function>ST_ApproximateMedialAxis</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_ApproximateMedialAxis</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
 #: reference_sfcgal.xml:220
@@ -301,13 +316,17 @@ msgid ""
 "(1.2.0+). Otherwise the function is just a wrapper around "
 "ST_StraightSkeleton (slower case)."
 msgstr ""
+"Renvoie un axe médian approximatif pour l'entrée aréolaire en se basant sur "
+"son squelette. Utilise une API spécifique à SFCGAL lorsqu'elle est "
+"construite avec une version compatible (1.2.0+). Sinon, la fonction est "
+"juste une enveloppe autour de ST_StraightSkeleton (cas le plus lent)."
 
 #. Tag: para
 #: reference_sfcgal.xml:227 reference_sfcgal.xml:619 reference_sfcgal.xml:694
 #: reference_sfcgal.xml:904 reference_sfcgal.xml:945 reference_sfcgal.xml:973
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilité : 2.2.0"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:235
@@ -321,7 +340,7 @@ msgstr ""
 #: reference_sfcgal.xml:246
 #, no-c-format
 msgid "A polygon and its approximate medial axis"
-msgstr ""
+msgstr "Un polygone et son axe médian approximatif"
 
 #. Tag: refname
 #: reference_sfcgal.xml:267
@@ -352,6 +371,8 @@ msgid ""
 "Availability: 2.2.0: This was documented in 2.1.0 but got accidentally left "
 "out in 2.1 release."
 msgstr ""
+"Disponibilité : 2.2.0 : Ce point était documenté dans la version 2.1.0 mais "
+"a été accidentellement omis dans la version 2.1."
 
 #. Tag: refname
 #: reference_sfcgal.xml:296
@@ -382,6 +403,9 @@ msgid ""
 "The function only applies to polygons. It returns -1 if the polygon is "
 "counterclockwise oriented and 1 if the polygon is clockwise oriented."
 msgstr ""
+"Cette fonction ne s'applique qu'aux polygones. Elle renvoie -1 si le "
+"polygone est orienté dans le sens inverse des aiguilles d'une montre et 1 "
+"s'il est orienté dans le sens des aiguilles d'une montre."
 
 #. Tag: refname
 #: reference_sfcgal.xml:325
@@ -415,7 +439,7 @@ msgstr "ST_MinkowskiSum"
 #: reference_sfcgal.xml:355
 #, no-c-format
 msgid "Performs Minkowski sum"
-msgstr ""
+msgstr "Effectue la somme de Minkowski"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:360
@@ -425,6 +449,9 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_MinkowskiSum</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_sfcgal.xml:371
@@ -433,6 +460,8 @@ msgid ""
 "This function performs a 2D minkowski sum of a point, line or polygon with a "
 "polygon."
 msgstr ""
+"Cette fonction effectue une somme de minkowski en 2D d'un point, d'une ligne"
+" ou d'un polygone avec un polygone."
 
 #. Tag: para
 #: reference_sfcgal.xml:372
@@ -443,6 +472,12 @@ msgid ""
 "planning and computer-aided design. More details on <ulink url=\"https://en."
 "wikipedia.org/wiki/Minkowski_addition\">Wikipedia Minkowski addition</ulink>."
 msgstr ""
+"Une somme de minkowski de deux géométries A et B est l'ensemble de tous les "
+"points qui sont la somme de n'importe quel point de A et B. Les sommes de "
+"minkowski sont souvent utilisées dans la planification des mouvements et la "
+"conception assistée par ordinateur. Plus de détails sur <ulink "
+"url=\"https://en.wikipedia.org/wiki/Minkowski_addition\">Wikipedia Addition "
+"de Minkowski</ulink>."
 
 #. Tag: para
 #: reference_sfcgal.xml:373
@@ -453,6 +488,10 @@ msgid ""
 "leading to possible cases of invalidity. The second parameter must be a 2D "
 "polygon."
 msgstr ""
+"Le premier paramètre peut être n'importe quelle géométrie 2D (point, ligne, "
+"polygone). Si une géométrie 3D est transmise, elle sera convertie en 2D en "
+"forçant Z à 0, ce qui peut entraîner des cas d'invalidité. Le second "
+"paramètre doit être un polygone 2D."
 
 #. Tag: para
 #: reference_sfcgal.xml:375
@@ -461,6 +500,9 @@ msgid ""
 "Implementation utilizes <ulink url=\"http://doc.cgal.org/latest/"
 "Minkowski_sum_2/\">CGAL 2D Minkowskisum</ulink>."
 msgstr ""
+"La mise en œuvre utilise <ulink "
+"url=\"http://doc.cgal.org/latest/Minkowski_sum_2/\">CGAL 2D "
+"Minkowskisum</ulink>."
 
 #. Tag: para
 #: reference_sfcgal.xml:383
@@ -469,18 +511,20 @@ msgid ""
 "Minkowski Sum of Linestring and circle polygon where Linestring cuts thru "
 "the circle"
 msgstr ""
+"Somme de Minkowski d'une ligne et d'un cercle polygonal où la ligne traverse"
+" le cercle"
 
 #. Tag: para
 #: reference_sfcgal.xml:395 reference_sfcgal.xml:430
 #, no-c-format
 msgid "Before Summing"
-msgstr ""
+msgstr "Avant la somme"
 
 #. Tag: para
 #: reference_sfcgal.xml:407
 #, no-c-format
 msgid "After summing"
-msgstr ""
+msgstr "Après la somme"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:416
@@ -516,7 +560,7 @@ msgstr ""
 #: reference_sfcgal.xml:418
 #, no-c-format
 msgid "Minkowski Sum of a polygon and multipoint"
-msgstr ""
+msgstr "Somme de Minkowski d'un polygone et d'un multipoint"
 
 #. Tag: para
 #: reference_sfcgal.xml:442
@@ -524,6 +568,7 @@ msgstr ""
 msgid ""
 "After summing: polygon is duplicated and translated to position of points"
 msgstr ""
+"Après la somme : le polygone est dupliqué et traduit en position de points"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:451
@@ -554,6 +599,8 @@ msgstr ""
 msgid ""
 "Return a constrained Delaunay triangulation around the given input geometry."
 msgstr ""
+"Renvoie une triangulation de Delaunay contrainte autour de la géométrie "
+"d'entrée donnée."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:466
@@ -574,18 +621,22 @@ msgid ""
 "Constrained_Delaunay_triangulation\">Constrained Delaunay triangulation</"
 "ulink> around the vertices of the input geometry. Output is a TIN."
 msgstr ""
+"Renvoie un <ulink "
+"url=\"https://en.wikipedia.org/wiki/Constrained_Delaunay_triangulation\">Constrained"
+" Delaunay triangulation</ulink> autour des sommets de la géométrie d'entrée."
+" Le résultat est un TIN."
 
 #. Tag: para
 #: reference_sfcgal.xml:483
 #, no-c-format
 msgid "Availability: 3.0.0"
-msgstr ""
+msgstr "Disponibilité : 3.0.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:497
 #, no-c-format
 msgid "ST_ConstrainedDelaunayTriangles of 2 polygons"
-msgstr ""
+msgstr "ST_ConstrainedDelaunayTriangles de 2 polygones"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:500
@@ -605,6 +656,8 @@ msgstr ""
 #, no-c-format
 msgid "of 2 polygons. Triangle edges cross polygon boundaries."
 msgstr ""
+"de 2 polygones. Les arêtes des triangles traversent les limites des "
+"polygones."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:510
@@ -637,7 +690,7 @@ msgstr ""
 #: reference_sfcgal.xml:527
 #, no-c-format
 msgid "Perform 3D intersection"
-msgstr ""
+msgstr "Réaliser une intersection 3D"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:532
@@ -647,12 +700,16 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_3DIntersection</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_sfcgal.xml:542
 #, no-c-format
 msgid "Return a geometry that is the shared portion between geom1 and geom2."
 msgstr ""
+"Renvoie une géométrie qui est la partie partagée entre geom1 et geom2."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:558 reference_sfcgal.xml:634 reference_sfcgal.xml:709
@@ -669,6 +726,8 @@ msgstr ""
 #, no-c-format
 msgid "Original 3D geometries overlaid. geom2 is shown semi-transparent"
 msgstr ""
+"Géométries 3D originales superposées. geom2 est représentée en semi-"
+"transparence"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:569
@@ -685,13 +744,13 @@ msgstr ""
 #: reference_sfcgal.xml:575
 #, no-c-format
 msgid "Intersection of geom1 and geom2"
-msgstr ""
+msgstr "Intersection de geom1 et geom2"
 
 #. Tag: para
 #: reference_sfcgal.xml:584
 #, no-c-format
 msgid "3D linestrings and polygons"
-msgstr ""
+msgstr "Lignes et polygones en 3D"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:585
@@ -712,7 +771,7 @@ msgstr ""
 #: reference_sfcgal.xml:587
 #, no-c-format
 msgid "Cube (closed Polyhedral Surface) and Polygon Z"
-msgstr ""
+msgstr "Cube (surface polyédrique fermée) et polygone Z"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:588
@@ -743,6 +802,8 @@ msgid ""
 "Intersection of 2 solids that result in volumetric intersection is also a "
 "solid (ST_Dimension returns 3)"
 msgstr ""
+"L'intersection de 2 solides qui résulte en une intersection volumétrique est"
+" également un solide (ST_Dimension renvoie 3)"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:592
@@ -796,7 +857,7 @@ msgstr ""
 #: reference_sfcgal.xml:603
 #, no-c-format
 msgid "Perform 3D difference"
-msgstr ""
+msgstr "Effectuer une différence 3D"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:608
@@ -806,12 +867,15 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
 "<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_3DDifference</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 
 #. Tag: para
 #: reference_sfcgal.xml:618
 #, no-c-format
 msgid "Returns that part of geom1 that is not part of geom2."
-msgstr ""
+msgstr "Renvoie la partie de geom1 qui ne fait pas partie de geom2."
 
 #. Tag: para
 #: reference_sfcgal.xml:640
@@ -819,6 +883,7 @@ msgstr ""
 msgid ""
 "Original 3D geometries overlaid. geom2 is the part that will be removed."
 msgstr ""
+"Géométries 3D originales superposées. geom2 est la partie qui sera retirée."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:645
@@ -835,7 +900,7 @@ msgstr ""
 #: reference_sfcgal.xml:651
 #, no-c-format
 msgid "What's left after removing geom2"
-msgstr ""
+msgstr "Ce qui reste après la suppression de geom2"
 
 #. Tag: para
 #: reference_sfcgal.xml:665
@@ -844,6 +909,8 @@ msgid ""
 ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> <xref "
 "linkend=\"ST_3DUnion\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> <xref "
+"linkend=\"ST_3DUnion\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:675
@@ -871,6 +938,7 @@ msgstr ""
 #, no-c-format
 msgid "Original 3D geometries overlaid. geom2 is the one with transparency."
 msgstr ""
+"Géométries 3D originales superposées. geom2 est celle qui est transparente."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:720
@@ -887,7 +955,7 @@ msgstr ""
 #: reference_sfcgal.xml:726
 #, no-c-format
 msgid "Union of geom1 and geom2"
-msgstr ""
+msgstr "Union de geom1 et geom2"
 
 #. Tag: para
 #: reference_sfcgal.xml:740
@@ -896,6 +964,8 @@ msgid ""
 ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> <xref "
 "linkend=\"ST_3DDifference\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> <xref "
+"linkend=\"ST_3DDifference\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:751
@@ -908,6 +978,8 @@ msgstr ""
 #, no-c-format
 msgid "Computes area of 3D surface geometries. Will return 0 for solids."
 msgstr ""
+"Calcule la surface des géométries de surface 3D. Retourne 0 pour les "
+"solides."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:758
@@ -916,6 +988,8 @@ msgid ""
 "<funcdef>float<function>ST_3DArea</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>"
 msgstr ""
+"<funcdef>float<function>ST_3DArea</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>"
 
 #. Tag: para
 #: reference_sfcgal.xml:776
@@ -924,6 +998,9 @@ msgid ""
 "Note: By default a PolyhedralSurface built from WKT is a surface geometry, "
 "not solid. It therefore has surface area. Once converted to a solid, no area."
 msgstr ""
+"Remarque : par défaut, une PolyhedralSurface construite à partir de WKT est "
+"une géométrie de surface, et non un solide. Elle possède donc une surface. "
+"Une fois convertie en solide, elle n'a plus de surface."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:777
@@ -950,6 +1027,8 @@ msgid ""
 ", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>, <xref "
 "linkend=\"ST_Area\"/>"
 msgstr ""
+", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>, <xref "
+"linkend=\"ST_Area\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:789
@@ -964,6 +1043,8 @@ msgid ""
 "Perform surface Tesselation of a polygon or polyhedralsurface and returns as "
 "a TIN or collection of TINS"
 msgstr ""
+"Effectue la tessellation de la surface d'un polygone ou d'une surface "
+"polyédrique et renvoie un TIN ou une collection de TINS"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:796
@@ -982,6 +1063,9 @@ msgid ""
 "Takes as input a surface such a MULTI(POLYGON) or POLYHEDRALSURFACE and "
 "returns a TIN representation via the process of tessellation using triangles."
 msgstr ""
+"Prend en entrée une surface telle que MULTI(POLYGON) ou POLYHEDRALSURFACE et"
+" renvoie une représentation TIN via le processus de tessellation à l'aide de"
+" triangles."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:819
@@ -1000,7 +1084,7 @@ msgstr ""
 #: reference_sfcgal.xml:825
 #, no-c-format
 msgid "Original Cube"
-msgstr ""
+msgstr "Cube d'origine"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:830
@@ -1019,7 +1103,7 @@ msgstr ""
 #: reference_sfcgal.xml:831
 #, no-c-format
 msgid "ST_AsText output:"
-msgstr ""
+msgstr "Sortie ST_AsText :"
 
 #. Tag: screen
 #: reference_sfcgal.xml:832
@@ -1038,7 +1122,7 @@ msgstr ""
 #: reference_sfcgal.xml:838
 #, no-c-format
 msgid "Tesselated Cube with triangles colored"
-msgstr ""
+msgstr "Cube tessellé avec triangles colorés"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:846
@@ -1061,7 +1145,7 @@ msgstr ""
 #: reference_sfcgal.xml:859
 #, no-c-format
 msgid "ST_AsText output"
-msgstr ""
+msgstr "Sortie ST_AsText"
 
 #. Tag: screen
 #: reference_sfcgal.xml:860
@@ -1076,13 +1160,13 @@ msgstr ""
 #: reference_sfcgal.xml:866
 #, no-c-format
 msgid "Tesselated Polygon"
-msgstr ""
+msgstr "Polygone tessellé"
 
 #. Tag: para
 #: reference_sfcgal.xml:879
 #, no-c-format
 msgid ", <xref linkend=\"ST_DelaunayTriangles\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_DelaunayTriangles\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:887
@@ -1097,6 +1181,8 @@ msgid ""
 "Computes the volume of a 3D solid. If applied to surface (even closed) "
 "geometries will return 0."
 msgstr ""
+"Calcule le volume d'un solide 3D. S'il est appliqué à des géométries de "
+"surface (même fermées), il renvoie 0."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:894
@@ -1105,12 +1191,14 @@ msgid ""
 "<funcdef>float <function>ST_Volume</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>"
 msgstr ""
+"<funcdef>float <function>ST_Volume</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>"
 
 #. Tag: title
 #: reference_sfcgal.xml:912
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Exemple"
 
 #. Tag: para
 #: reference_sfcgal.xml:913
@@ -1120,6 +1208,11 @@ msgid ""
 "than solid. To make them solid, you need to use <xref linkend=\"ST_MakeSolid"
 "\"/>. Areal geometries have no volume. Here is an example to demonstrate."
 msgstr ""
+"Lorsque des surfaces fermées sont créées avec WKT, elles sont traitées comme"
+" des surfaces aréolaires plutôt que comme des surfaces solides. Pour les "
+"rendre solides, vous devez utiliser <xref linkend=\"ST_MakeSolid\"/>. Les "
+"géométries aréolaires n'ont pas de volume. Voici un exemple pour le "
+"démontrer."
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:915
@@ -1143,7 +1236,7 @@ msgstr ""
 #: reference_sfcgal.xml:921
 #, no-c-format
 msgid ", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>"
 
 #. Tag: refname
 #: reference_sfcgal.xml:928
@@ -1159,6 +1252,9 @@ msgid ""
 "solid, the input geometry must be a closed Polyhedral Surface or a closed "
 "TIN."
 msgstr ""
+"Transformer la géométrie dans un solide. Aucune vérification n'est "
+"effectuée. Pour obtenir un solide valide, la géométrie d'entrée doit être "
+"une surface polyédrique fermée ou un TIN fermé."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:935
@@ -1179,6 +1275,8 @@ msgstr ""
 #, no-c-format
 msgid "Test if the geometry is a solid. No validity check is performed."
 msgstr ""
+"Teste si la géométrie est un solide. Aucun contrôle de validité n'est "
+"effectué."
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:963

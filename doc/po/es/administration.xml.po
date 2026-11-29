@@ -19,19 +19,19 @@ msgstr ""
 #: administration.xml:3
 #, no-c-format
 msgid "PostGIS Administration"
-msgstr ""
+msgstr "Administración de PostGIS"
 
 #. Tag: chapter
 #: administration.xml:3
 #, no-c-format
 msgid "&database_tuning;"
-msgstr ""
+msgstr "&database_tuning;"
 
 #. Tag: title
 #: administration.xml:9
 #, no-c-format
 msgid "Configuring raster support"
-msgstr ""
+msgstr "Configuración del soporte raster"
 
 #. Tag: para
 #: administration.xml:11
@@ -40,6 +40,8 @@ msgid ""
 "If you enabled raster support you may want to read below how to properly "
 "configure it."
 msgstr ""
+"Si ha activado el soporte raster, le recomendamos que lea a continuación "
+"cómo configurarlo correctamente."
 
 #. Tag: para
 #: administration.xml:16
@@ -57,19 +59,21 @@ msgstr ""
 #: administration.xml:19
 #, no-c-format
 msgid "If you want to enable offline raster:"
-msgstr ""
+msgstr "Si desea activar raster sin conexión:"
 
 #. Tag: programlisting
 #: administration.xml:20
 #, no-c-format
 msgid "POSTGIS_ENABLE_OUTDB_RASTERS=1"
-msgstr ""
+msgstr "POSTGIS_ENABLE_OUTDB_RASTERS=1"
 
 #. Tag: para
 #: administration.xml:21
 #, no-c-format
 msgid "Any other setting or no setting at all will disable out of db rasters."
 msgstr ""
+"Cualquier otro ajuste, o ningún ajuste, desactivará los rasters fuera de la "
+"db."
 
 #. Tag: para
 #: administration.xml:22
@@ -78,12 +82,14 @@ msgid ""
 "In order to enable all GDAL drivers available in your GDAL install, set this "
 "environment variable as follows"
 msgstr ""
+"Para habilitar todos los controladores de GDAL disponibles en su instalación"
+" de GDAL, configure esta variable de entorno del siguiente modo"
 
 #. Tag: programlisting
 #: administration.xml:23
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=ENABLE_ALL"
 
 #. Tag: para
 #: administration.xml:24
@@ -92,18 +98,20 @@ msgid ""
 "If you want to only enable specific drivers, set your environment variable "
 "as follows:"
 msgstr ""
+"Si sólo desea habilitar controladores específicos, configure su variable de "
+"entorno de la siguiente manera:"
 
 #. Tag: programlisting
 #: administration.xml:25
 #, no-c-format
 msgid "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
-msgstr ""
+msgstr "POSTGIS_GDAL_ENABLED_DRIVERS=\"GTiff PNG JPEG GIF XYZ\""
 
 #. Tag: para
 #: administration.xml:27
 #, no-c-format
 msgid "If you are on windows, do not quote the driver list"
-msgstr ""
+msgstr "Si está en windows, no cite la lista de controladores"
 
 #. Tag: para
 #: administration.xml:29
@@ -135,18 +143,20 @@ msgid ""
 "After you set the environment variables, you'll need to restart your "
 "PostgreSQL service for the changes to take effect."
 msgstr ""
+"Después de configurar las variables de entorno, deberá reiniciar el servicio"
+" PostgreSQL para que los cambios surtan efecto."
 
 #. Tag: title
 #: administration.xml:39
 #, no-c-format
 msgid "Creating spatial databases"
-msgstr ""
+msgstr "Creación de bases de datos espaciales"
 
 #. Tag: title
 #: administration.xml:42
 #, no-c-format
 msgid "Spatially enable database using EXTENSION"
-msgstr ""
+msgstr "Habilitar la base de datos espacial mediante EXTENSION"
 
 #. Tag: para
 #: administration.xml:44
@@ -165,6 +175,9 @@ msgid ""
 "the functions and comments. Raster and topology are packaged as a separate "
 "extension."
 msgstr ""
+"El núcleo de la extensión postgis incluye geometría, geografía, "
+"spatial_ref_sys y todas las funciones y comentarios. Raster y topología se "
+"empaquetan como una extensión separada."
 
 #. Tag: para
 #: administration.xml:55
@@ -172,6 +185,8 @@ msgstr ""
 msgid ""
 "Run the following SQL snippet in the database you want to enable spatially:"
 msgstr ""
+"Ejecute el siguiente fragmento de SQL en la base de datos que desee "
+"habilitar espacialmente:"
 
 #. Tag: programlisting
 #: administration.xml:57
@@ -188,6 +203,8 @@ msgstr ""
 #, no-c-format
 msgid "Spatially enable database without using EXTENSION (discouraged)"
 msgstr ""
+"Habilitar espacialmente la base de datos sin utilizar EXTENSION "
+"(desaconsejado)"
 
 #. Tag: para
 #: administration.xml:65
@@ -197,6 +214,9 @@ msgid ""
 "installed in the PostgreSQL extension directory (for example during testing, "
 "development or in a restricted environment)."
 msgstr ""
+"Por lo general, esto sólo es necesario si no puede o no quiere tener PostGIS"
+" instalado en el directorio de extensión de PostgreSQL (por ejemplo, durante"
+" las pruebas, el desarrollo o en un entorno restringido)."
 
 #. Tag: para
 #: administration.xml:70
@@ -206,6 +226,10 @@ msgid ""
 "by loading the various sql files located in <filename>[prefix]/share/"
 "contrib</filename> as specified during the build phase."
 msgstr ""
+"Para agregar objetos PostGIS y definiciones de funciones a su base de datos,"
+" cargue los distintos archivos sql ubicados en "
+"<filename>[prefix]/share/contrib</filename>, tal y como se especifica "
+"durante la fase de compilación."
 
 #. Tag: para
 #: administration.xml:77
@@ -216,6 +240,11 @@ msgid ""
 "objects are in the <filename>rtpostgis.sql</filename> script. Topology "
 "objects are in the <filename>topology.sql</filename> script."
 msgstr ""
+"Los objetos principales de PostGIS (tipos geométricos y geográficos, y sus "
+"funciones de soporte) se encuentran en el script "
+"<filename>postgis.sql</filename>. Los objetos ráster se encuentran en el "
+"script <filename>rtpostgis.sql</filename>. Los objetos topológicos se "
+"encuentran en el script <filename>topology.sql</filename>."
 
 #. Tag: para
 #: administration.xml:85
@@ -226,6 +255,11 @@ msgid ""
 "populate the <varname>spatial_ref_sys</varname> table. This will permit you "
 "to perform ST_Transform() operations on geometries."
 msgstr ""
+"Para obtener un conjunto completo de identificadores de definición del "
+"sistema de coordenadas EPSG, también puede cargar el archivo de definiciones"
+" <filename>spatial_ref_sys.sql</filename> y rellenar la tabla "
+"<varname>spatial_ref_sys</varname>. Esto le permitirá realizar operaciones "
+"ST_Transform() en geometrías."
 
 #. Tag: para
 #: administration.xml:92
@@ -236,12 +270,16 @@ msgid ""
 "by simply typing <command>\\dd [function_name]</command> from a "
 "<command>psql</command> terminal window."
 msgstr ""
+"Si desea añadir comentarios a las funciones de PostGIS, los encontrará en el"
+" script <filename>postgis_comments.sql</filename>. Los comentarios se pueden"
+" ver simplemente escribiendo <command>\\dd [nombre_función]</command> desde "
+"una ventana de terminal <command>psql</command>."
 
 #. Tag: para
 #: administration.xml:99
 #, no-c-format
 msgid "Run the following Shell commands in your terminal:"
-msgstr ""
+msgstr "Ejecute los siguientes comandos Shell en su terminal:"
 
 #. Tag: programlisting
 #: administration.xml:101
@@ -268,7 +306,7 @@ msgstr ""
 #: administration.xml:107
 #, no-c-format
 msgid "Create a spatially-enabled database from a template"
-msgstr ""
+msgstr "Crear una base de datos espacial desde una plantilla"
 
 #. Tag: para
 #: administration.xml:109
@@ -283,36 +321,44 @@ msgid ""
 "the database user must have been granted the privilege to create new "
 "databases."
 msgstr ""
+"Algunas de las distribuciones precompiladas de PostGIS (en particular los "
+"instaladores de Postgis &gt;= 1.1.5 para sistemas Win32) carga las funciones"
+" de PostGIS en una base de datos plantilla llamada "
+"<varname>template_postgis</varname>. Si la base de datos  "
+"<varname>template_postgis</varname> existe ya en nuestra instalación de "
+"PostgreSQL, los usuarios y aplicaciones podrán crear bases de datos "
+"espaciales con un simple comando. En ambos casos, el usuario de la base de "
+"datos debe tener privilegios para crear nuevas bases de datos"
 
 #. Tag: para
 #: administration.xml:120
 #, no-c-format
 msgid "From the shell:"
-msgstr ""
+msgstr "En la linea de comandos:"
 
 #. Tag: programlisting
 #: administration.xml:124
 #, no-c-format
 msgid "# createdb -T template_postgis my_spatial_db"
-msgstr ""
+msgstr "# createdb -T template_postgis my_spatial_db"
 
 #. Tag: para
 #: administration.xml:126
 #, no-c-format
 msgid "From SQL:"
-msgstr ""
+msgstr "Desde SQL:"
 
 #. Tag: programlisting
 #: administration.xml:130
 #, no-c-format
 msgid "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
-msgstr ""
+msgstr "postgres=# CREATE DATABASE my_spatial_db TEMPLATE=template_postgis"
 
 #. Tag: title
 #: administration.xml:136
 #, no-c-format
 msgid "Upgrading spatial databases"
-msgstr ""
+msgstr "Actualización de bases de datos espaciales"
 
 #. Tag: para
 #: administration.xml:138
@@ -321,6 +367,9 @@ msgid ""
 "Upgrading existing spatial databases can be tricky as it requires "
 "replacement or introduction of new PostGIS object definitions."
 msgstr ""
+"Actualizar las bases de datos espaciales existentes puede resultar "
+"complicado, ya que requiere sustituir o introducir nuevas definiciones de "
+"objetos PostGIS."
 
 #. Tag: para
 #: administration.xml:143
@@ -329,6 +378,9 @@ msgid ""
 "Unfortunately not all definitions can be easily replaced in a live database, "
 "so sometimes your best bet is a dump/reload process."
 msgstr ""
+"Desafortunadamente, no todas las definiciones se pueden reemplazar "
+"fácilmente en una base de datos activa, por lo que a veces la mejor opción "
+"es un proceso de volcado/recarga."
 
 #. Tag: para
 #: administration.xml:148
@@ -337,6 +389,9 @@ msgid ""
 "PostGIS provides a SOFT UPGRADE procedure for minor or bugfix releases, and "
 "a HARD UPGRADE procedure for major releases."
 msgstr ""
+"PostGIS proporciona un procedimiento de ACTUALIZACIÓN SUAVE para versiones "
+"menores o correcciones de errores, y un procedimiento de ACTUALIZACIÓN "
+"COMPLETA para versiones principales."
 
 #. Tag: para
 #: administration.xml:153
@@ -346,12 +401,15 @@ msgid ""
 "data. If you use the -Fc flag to pg_dump you will always be able to restore "
 "the dump with a HARD UPGRADE."
 msgstr ""
+"Antes de intentar actualizar PostGIS, siempre es recomendable hacer una "
+"copia de seguridad de sus datos. Si utiliza el indicador -Fc con pg_dump, "
+"siempre podrá restaurar el volcado con una ACTUALIZACIÓN DURO."
 
 #. Tag: title
 #: administration.xml:160
 #, no-c-format
 msgid "Soft upgrade"
-msgstr ""
+msgstr "Actualización suave"
 
 #. Tag: para
 #: administration.xml:162
@@ -362,12 +420,17 @@ msgid ""
 "way, then you should upgrade using the sql script way. Please refer to the "
 "appropriate."
 msgstr ""
+"Si instalaste la base de datos utilizando extensiones, necesitaras "
+"actualizar utilizando el modelo de extensiones tambien. Si instalaste "
+"utilizando el antiguo metodo de script sql, necesitaras actualizar el metodo"
+" de script sql. Consulta el metodo adecuado."
 
 #. Tag: title
 #: administration.xml:166
 #, no-c-format
 msgid "Soft Upgrade Pre 9.1+ or without extensions"
 msgstr ""
+"Actualización ligera anterior a la versión PostgreSQL 9.1+ o sin extensiones"
 
 #. Tag: para
 #: administration.xml:168
@@ -377,12 +440,15 @@ msgid ""
 "extensions. If you have extensions and try to upgrade with this approach "
 "you'll get messages like:"
 msgstr ""
+"Esta sección describe el método para quienes instalaron PostGIS sin utilizar"
+" extensiones solamente. Si tienes extensiones e intentas actualizar con este"
+" metodo, tendras mensajes como los siguientes:"
 
 #. Tag: programlisting
 #: administration.xml:172
 #, no-c-format
 msgid "can't drop ... because postgis extension depends on it"
-msgstr ""
+msgstr "no se puede suprimir ... porque la extensión postgis depende de el"
 
 #. Tag: para
 #: administration.xml:174
@@ -422,7 +488,7 @@ msgstr ""
 #: administration.xml:193
 #, no-c-format
 msgid "psql -f postgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f postgis_upgrade.sql -d your_spatial_database"
 
 #. Tag: para
 #: administration.xml:195
@@ -438,13 +504,13 @@ msgstr ""
 #: administration.xml:204
 #, no-c-format
 msgid "psql -f rtpostgis_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f rtpostgis_upgrade.sql -d your_spatial_database"
 
 #. Tag: programlisting
 #: administration.xml:205
 #, no-c-format
 msgid "psql -f topology_upgrade.sql -d your_spatial_database"
-msgstr ""
+msgstr "psql -f topology_upgrade.sql -d your_spatial_database"
 
 #. Tag: programlisting
 #: administration.xml:206
@@ -469,12 +535,15 @@ msgid ""
 "about the need to run this kind of upgrade using a \"procs need upgrade\" "
 "message."
 msgstr ""
+"La función <xref linkend=\"PostGIS_Full_Version\"/> debe darte la "
+"información sobre la necesidad de ejecutar este tipo de actualización "
+"utilizando el mensaje \"procs need upgrade\"."
 
 #. Tag: title
 #: administration.xml:225
 #, no-c-format
 msgid "Soft Upgrade 9.1+ using extensions"
-msgstr ""
+msgstr "Actualizacion ligera 9.1+ utilizando extensiones"
 
 #. Tag: para
 #: administration.xml:226
@@ -484,6 +553,9 @@ msgid ""
 "upgrade using extensions as well. Doing a minor upgrade with extensions, is "
 "fairly painless."
 msgstr ""
+"Si has instalado originalmente PostGIS con extensiones, entonces necesitas "
+"actualizar utilizando extensiones también. Hacer una actualización menor con"
+" extensiones es bastante sencillo."
 
 #. Tag: programlisting
 #: administration.xml:227
@@ -492,18 +564,20 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;\";"
 
 #. Tag: para
 #: administration.xml:228
 #, no-c-format
 msgid "If you get an error notice something like:"
-msgstr ""
+msgstr "Si recibe un aviso de error similar al siguiente:"
 
 #. Tag: programlisting
 #: administration.xml:229
 #, no-c-format
 msgid "No migration path defined for ... to &last_release_version;"
-msgstr ""
+msgstr "No migration path defined for ... to &last_release_version;"
 
 #. Tag: para
 #: administration.xml:230
@@ -513,12 +587,16 @@ msgid ""
 "<xref linkend=\"create_new_db_extensions\"/> and then restore your backup on "
 "top of this new database."
 msgstr ""
+"A continuación, deberá realizar una copia de seguridad de su base de datos, "
+"crear una nueva tal y como se describe en <xref "
+"linkend=\"create_new_db_extensions\"/> y, a continuación, restaurar su copia"
+" de seguridad sobre esta nueva base de datos."
 
 #. Tag: para
 #: administration.xml:231
 #, no-c-format
 msgid "If you get a notice message like:"
-msgstr ""
+msgstr "Si recibe un mensaje de aviso como:"
 
 #. Tag: programlisting
 #: administration.xml:232
@@ -538,6 +616,11 @@ msgid ""
 "in that case you can append \"next\" to the version string, and next time "
 "you'll need to drop the \"next\" suffix again:"
 msgstr ""
+"Entonces todo estará ya actualizado y podrá ignorarlo sin problema. "
+"<emphasis role=\"bold\">UNLESS</emphasis> que esté intentando actualizar de "
+"una versión de desarrollo a la siguiente (que no tiene un nuevo número de "
+"versión); en ese caso, puede añadir «next» a la cadena de la versión, y la "
+"próxima vez tendrá que eliminar el sufijo «next» de nuevo:"
 
 #. Tag: programlisting
 #: administration.xml:239
@@ -546,6 +629,8 @@ msgid ""
 "ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
 "ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 msgstr ""
+"ALTER EXTENSION postgis UPDATE TO \"&last_release_version;next\";\n"
+"ALTER EXTENSION postgis_topology UPDATE TO \"&last_release_version;next\";"
 
 #. Tag: para
 #: administration.xml:240
@@ -556,6 +641,10 @@ msgid ""
 "the backup just has <code>CREATE EXTENSION postgis</code> and thus picks up "
 "the newest latest version during restore."
 msgstr ""
+"Si instaló PostGIS originalmente sin especificar una versión, a menudo puede"
+" omitir la reinstalación de la extensión postgis antes de restaurar, ya que "
+"la copia de seguridad solo tiene <code>CREATE EXTENSION postgis</code> y, "
+"por lo tanto, toma la última versión más reciente durante la restauración."
 
 #. Tag: para
 #: administration.xml:244
@@ -578,7 +667,7 @@ msgstr ""
 #: administration.xml:259
 #, no-c-format
 msgid "Hard upgrade"
-msgstr ""
+msgstr "Actualización difícil"
 
 #. Tag: para
 #: administration.xml:261
@@ -590,6 +679,13 @@ msgid ""
 "Notes</link> appendix reports for each version whether you need a dump/"
 "reload (HARD UPGRADE) to upgrade."
 msgstr ""
+"Por ACTUALIZACIÓN COMPLETA nos referimos al volcado/recarga completa de "
+"bases de datos habilitadas para PostGIS. Necesita una ACTUALIZACIÓN COMPLETA"
+" cuando cambia el almacenamiento interno de los objetos PostGIS o cuando no "
+"es posible realizar una ACTUALIZACIÓN PARCIAL. El apéndice <link "
+"linkend=\"release_notes\">Notas de la versión</link> indica para cada "
+"versión si es necesario realizar un volcado/recarga (ACTUALIZACIÓN COMPLETA)"
+" para actualizar."
 
 #. Tag: para
 #: administration.xml:270
@@ -601,6 +697,12 @@ msgid ""
 "database with PostGIS installed without getting duplicate symbol errors or "
 "bringing forward deprecated objects."
 msgstr ""
+"El proceso copia de seguridad/recarga de datos esta asistido por el script "
+"postgis_restore.pl te toma en cuenta ignorar en la copia de seguridad todas "
+"las definiciones que pertenecen a PostGIS (incluyendo las antiguas), "
+"permitiéndote restaurar tus esquemas y datos en una base de datos con "
+"PostGIS instalado sin tener que duplicar errores o trayendo objetos "
+"rechazados."
 
 #. Tag: para
 #: administration.xml:279
@@ -610,12 +712,15 @@ msgid ""
 "\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
 "upgrade</ulink>."
 msgstr ""
+"Instruciones complementarias para windows están disponibles en <ulink "
+"url=\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
+"upgrade</ulink>."
 
 #. Tag: para
 #: administration.xml:282
 #, no-c-format
 msgid "The Procedure is as follows:"
-msgstr ""
+msgstr "El procedimiento es el siguiente:"
 
 #. Tag: para
 #: administration.xml:290
@@ -626,6 +731,10 @@ msgid ""
 "output. The user can be the owner of the db, need not be postgres super "
 "account."
 msgstr ""
+"Cree un volcado con «formato personalizado» de la base de datos que desea "
+"actualizar (llamémosla <varname>olddb</varname>) e incluya blobs binarios "
+"(-b) y salida detallada (-v). El usuario puede ser el propietario de la base"
+" de datos, no es necesario que sea la cuenta superusuario de Postgres."
 
 #. Tag: programlisting
 #: administration.xml:298
@@ -634,6 +743,8 @@ msgid ""
 "pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f \"/somepath/olddb."
 "backup\" olddb"
 msgstr ""
+"pg_dump -h localhost -p 5432 -U postgres -Fc -b -v -f "
+"\"/somepath/olddb.backup\" olddb"
 
 #. Tag: para
 #: administration.xml:304
@@ -644,6 +755,11 @@ msgid ""
 "\"create_new_db\"/> and <xref linkend=\"create_new_db_extensions\"/> for "
 "instructions on how to do this."
 msgstr ""
+"Realice una nueva instalación de PostGIS en una nueva base de datos; nos "
+"referiremos a esta base de datos como <varname>newdb</varname>. Consulte "
+"<xref linkend=\"create_new_db\"/> y <xref "
+"linkend=\"create_new_db_extensions\"/> para obtener instrucciones sobre cómo"
+" hacerlo."
 
 #. Tag: para
 #: administration.xml:311
@@ -655,6 +771,12 @@ msgid ""
 "If for any reason you really want your own overrides of standard entries "
 "just don't load the spatial_ref_sys.sql file when creating the new db."
 msgstr ""
+"Las entradas spatial_ref_sys que se encuentren en su volcado se restaurarán,"
+" pero no sustituirán a las existentes en spatial_ref_sys. Esto es para "
+"garantizar que las correcciones del conjunto oficial se propaguen "
+"correctamente a las bases de datos restauradas. Si por cualquier motivo "
+"desea realmente sustituir las entradas estándar, simplemente no cargue el "
+"archivo spatial_ref_sys.sql al crear la nueva base de datos."
 
 #. Tag: para
 #: administration.xml:321
@@ -668,6 +790,13 @@ msgid ""
 "functions can be later removed by loading <filename>uninstall_legacy.sql</"
 "filename>."
 msgstr ""
+"Si su base de datos es muy antigua o sabe que ha estado utilizando funciones"
+" obsoletas en sus vistas y funciones, es posible que tenga que cargar "
+"<filename>legacy.sql</filename> para que todas sus funciones y vistas, etc.,"
+" vuelvan a funcionar correctamente. Haga esto solo si es realmente "
+"necesario. Si es posible, considere actualizar sus vistas y funciones antes "
+"de realizar el volcado. Las funciones obsoletas se pueden eliminar "
+"posteriormente cargando <filename>uninstall_legacy.sql</filename>."
 
 #. Tag: para
 #: administration.xml:337
@@ -677,6 +806,10 @@ msgid ""
 "postgis_restore.pl. Unexpected errors, if any, will be printed to the "
 "standard error stream by psql. Keep a log of those."
 msgstr ""
+"Restaura tu copia de seguridad en tu nueva base de datos "
+"<varname>newdb</varname> utilizando el script postgis_restore.pl. Si "
+"aparecen errores inesperados, se imprimirán en la consola de psql. Ten un "
+"inventario de estos."
 
 #. Tag: programlisting
 #: administration.xml:345
@@ -685,12 +818,14 @@ msgid ""
 "perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost "
 "-p 5432 -U postgres newdb 2> errors.txt"
 msgstr ""
+"perl utils/postgis_restore.pl \"/somepath/olddb.backup\" | psql -h localhost"
+" -p 5432 -U postgres newdb 2> errors.txt"
 
 #. Tag: para
 #: administration.xml:351
 #, no-c-format
 msgid "Errors may arise in the following cases:"
-msgstr ""
+msgstr "Pueden surgir errores en los siguientes casos:"
 
 #. Tag: para
 #: administration.xml:357
@@ -704,6 +839,14 @@ msgid ""
 "to fix your code to stop using deprecated functions and drop them loading "
 "<filename>uninstall_legacy.sql</filename>."
 msgstr ""
+"Algunas de sus vistas o funciones utilizan objetos PostGIS obsoletos. Para "
+"solucionar esto, puede intentar cargar el script "
+"<filename>legacy.sql</filename> antes de restaurar o tendrá que restaurar a "
+"una versión de PostGIS que aún contenga esos objetos e intentar la migración"
+" de nuevo después de portar su código. Si la forma "
+"<filename>legacy.sql</filename> le funciona, no olvide corregir su código "
+"para dejar de utilizar funciones obsoletas y eliminarlas cargando "
+"<filename>uninstall_legacy.sql</filename>."
 
 #. Tag: para
 #: administration.xml:369

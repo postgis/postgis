@@ -2472,7 +2472,7 @@ msgstr ""
 #: reference_accessor.xml:857
 #, no-c-format
 msgid "ST_HasArc"
-msgstr ""
+msgstr "ST_HasArc"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:859
@@ -2515,6 +2515,10 @@ msgid ""
 "                --------\n"
 "                t"
 msgstr ""
+"SELECT ST_HasArc(ST_Collect('LINESTRING(1 2, 3 4, 5 6)', 'CIRCULARSTRING(1 1, 2 3, 4 5, 6 7, 5 6)'));\n"
+"                st_hasarc\n"
+"                --------\n"
+"                t"
 
 #. Tag: para
 #: reference_accessor.xml:892
@@ -3432,7 +3436,7 @@ msgstr ""
 #: reference_accessor.xml:1397
 #, no-c-format
 msgid "ST_MemSize"
-msgstr ""
+msgstr "ST_MemSize"
 
 #. Tag: refpurpose
 #: reference_accessor.xml:1399
@@ -3482,6 +3486,8 @@ msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
 msgstr ""
+"pg_total_relation_size - schließt die Tabelle, die TOAST-Tabellen und di "
+"Indizes mit ein."
 
 #. Tag: para
 #: reference_accessor.xml:1420

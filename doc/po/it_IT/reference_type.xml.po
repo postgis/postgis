@@ -56,6 +56,16 @@ msgid ""
 "function\" error. To prevent the error use an explicit cast to the desired "
 "box type."
 msgstr ""
+"Alcuni cast hanno <emphasis role=\"bold\">un comportamento "
+"esplicito</emphasis>, il che significa che il cast deve essere specificato "
+"usando la sintassi <varname>CAST(myval As sometype)</varname> o "
+"<varname>myval::sometype</varname>. Il casting esplicito evita il problema "
+"dei cast ambigui, che possono verificarsi quando si utilizza una funzione "
+"sovraccaricata che non supporta un determinato tipo. Ad esempio, una "
+"funzione può accettare un box2d o un box3d, ma non una geometria. Poiché la "
+"geometria ha un cast automatico per entrambi i tipi di box, questo produce "
+"un errore di \"funzione ambigua\". Per evitare l'errore, utilizzare un cast "
+"esplicito al tipo di box desiderato."
 
 #. Tag: para
 #: reference_type.xml:24
@@ -64,6 +74,8 @@ msgid ""
 "All data types can be cast to <varname>text</varname>, so this does not need "
 "to be specified explicitly."
 msgstr ""
+"Tutti i tipi di dati possono essere convertiti in <varname>text</varname>, "
+"quindi non è necessario specificarlo esplicitamente."
 
 #. Tag: title
 #: reference_type.xml:27

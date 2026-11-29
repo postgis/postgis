@@ -404,7 +404,7 @@ msgstr ""
 #: extras_tigergeocoder.xml:1040
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: programlisting
 #: extras_tigergeocoder.xml:128
@@ -1855,7 +1855,7 @@ msgstr ""
 #: extras_tigergeocoder.xml:769
 #, no-c-format
 msgid "&address_standardizer_required;"
-msgstr ""
+msgstr "&address_standardizer_required;"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:770
@@ -2003,6 +2003,10 @@ msgid ""
 "---------------------------------------\n"
 " 202 E Fremont St, Las Vegas, NV 89101"
 msgstr ""
+"SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, Nevada 89101')) As pretty_address;\n"
+"            pretty_address\n"
+"---------------------------------------\n"
+" 202 E Fremont St, Las Vegas, NV 89101"
 
 #. Tag: para
 #: extras_tigergeocoder.xml:865
@@ -2329,6 +2333,8 @@ msgid ""
 "<varname>topo_name</varname> The name of an existing PostGIS topology to "
 "load data into."
 msgstr ""
+"<varname>topo_name</varname> Il nome di una topologia PostGIS esistente in "
+"cui caricare i dati."
 
 #. Tag: para
 #: extras_tigergeocoder.xml:988

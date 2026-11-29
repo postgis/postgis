@@ -80,7 +80,7 @@ msgstr ""
 #: installation.xml:23
 #, no-c-format
 msgid "Compiling and Install from Source"
-msgstr ""
+msgstr "Compilación e instalación desde el código fuente"
 
 #. Tag: para
 #: installation.xml:26
@@ -261,7 +261,7 @@ msgstr ""
 #: installation.xml:108
 #, no-c-format
 msgid "git clone https://git.osgeo.org/gitea/postgis/postgis.git postgis"
-msgstr ""
+msgstr "git clone https://git.osgeo.org/gitea/postgis/postgis.git postgis"
 
 #. Tag: para
 #: installation.xml:110
@@ -429,6 +429,9 @@ msgid ""
 "Also make sure to enable the drivers you want to use as described in <xref "
 "linkend=\"raster_configuration\"/>."
 msgstr ""
+"GDAL (pseudo opcional) solo si no quieres raster puedes dejarlo fuera. "
+"También asegúrese de habilitar los controladores que desea utilizar como se "
+"describe en <xref linkend=\"raster_configuration\"/>."
 
 #. Tag: para
 #: installation.xml:228

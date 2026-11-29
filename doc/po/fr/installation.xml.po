@@ -272,7 +272,7 @@ msgstr ""
 #: installation.xml:108
 #, no-c-format
 msgid "git clone https://git.osgeo.org/gitea/postgis/postgis.git postgis"
-msgstr ""
+msgstr "git clone https://git.osgeo.org/gitea/postgis/postgis.git postgis"
 
 #. Tag: para
 #: installation.xml:110
@@ -528,6 +528,16 @@ msgid ""
 "installation. To disable this and use GEOS instead use the <varname>--"
 "without-wagyu</varname> during the configure step."
 msgstr ""
+"Pour permettre d'utiliser ST_AsMVT, la bibliothèque protobuf-c 1.1.0 ou "
+"supérieur (pour l'utilisation) et le compilateur protoc-c (pour la "
+"compilation) sont nécessaires. Également, pkg-config est nécessaire pour "
+"vérifier la version minimale correcte de protobuf-c. Voir <ulink "
+"url=\"https://github.com/protobuf-c/protobuf-c\">protobuf-c</ulink>. Par "
+"défaut, PostGIS utilise Wagyu pour valider les polygones MVT plus "
+"rapidement, ce qui nécessite un compilateur c++11. Ceci utilisera les "
+"CXXFLAGS et le même compilateur que l'installation PostgreSQL. Pour "
+"désactiver cela et utiliser GEOS à la place, utilisez la variable "
+"<varname>--without-wagyu</varname> pendant l'étape de configuration."
 
 #. Tag: para
 #: installation.xml:262
@@ -638,6 +648,14 @@ msgid ""
 "the minor version: e.g. <code>postgis-3.0</code> add this switch to your "
 "configure statement."
 msgstr ""
+"À partir de PostGIS 3.0, les fichiers de bibliothèque générés par défaut "
+"n'auront plus la version mineur dans le nom de fichier. Ceci signifie que "
+"les libs PostGIS 3 se termineront par <code>postgis-3</code>. Ceci a été "
+"fait pour faciliter l'usage de pg_upgrade, avec la contrainte que vous ne "
+"pouvez installer qu'une seule version de PostGIS 3 sur votre serveur. Pour "
+"basculer sur l'ancien comportement et avoir des fichiers qui incluent la "
+"version mineure : e.g. <code>postgis-3.0</code>, ajoutez ce paramètre dans "
+"la commande de configuration."
 
 #. Tag: para
 #: installation.xml:349
@@ -805,6 +823,9 @@ msgid ""
 "Disable topology support. There is no corresponding library as all logic "
 "needed for topology is in postgis-&last_release_version; library."
 msgstr ""
+"Désactive le support des topologies. Il n'y a pas de bibliothèque "
+"correspondante car toute la logique requise pour les topologies est incluse "
+"dans postgis-&last_release_version;."
 
 #. Tag: para
 #: installation.xml:502
@@ -848,6 +869,8 @@ msgid ""
 "Disable updating postgis_revision.h to match current HEAD of the git "
 "repository."
 msgstr ""
+"Désactive la mise à jour de postgis_revision.h à partir du HEAD courant du "
+"dépôt git."
 
 #. Tag: para
 #: installation.xml:529
@@ -920,6 +943,15 @@ msgid ""
 "doc folder so no need to make comments if installing from the tar ball. "
 "Comments are also included as part of the CREATE EXTENSION install."
 msgstr ""
+"À partir de PostGIS v1.4.0, toutes les fonctions ont leur commentaire généré"
+" à partir de la documentation. Si vous souhaitez installer ces commentaires "
+"dans votre base de données spatiale plus tard, exécutez la commande "
+"suivante, qui nécessite docbook. Les fichiers de commentaires pour PostGIS "
+"postgis_comments.sql et pour les autres paquets raster_comments.sql, "
+"topology_comments.sql sont aussi inclus dans le paquet tar.gz de la "
+"distribution, dans le répertoire doc, il est donc inutile d'utiliser cette "
+"commande si vous installez depuis l'archive tar. Les commentaires sont aussi"
+" inclus par l'installation via CREATE EXTENSION."
 
 #. Tag: command
 #: installation.xml:581 installation.xml:605
@@ -1040,6 +1072,12 @@ msgid ""
 "<ulink url=\"https://www.postgresql.org/docs/current/libpq-envars.html"
 "\">psql environment variables</ulink>"
 msgstr ""
+"<code>make check</code> utilise psql pour faire tourner les tests, et peut "
+"donc utiliser les variables d'environnement psql. Les variables classiques "
+"utiles à définir sont <varname>PGUSER</varname>,<varname>PGPORT</varname>, "
+"and <varname>PGHOST</varname>. Voir <ulink "
+"url=\"https://docs.postgresql.fr/current/libpq-envars.html\">variables "
+"d'environnement psql</ulink>"
 
 #. Tag: para
 #: installation.xml:613
@@ -1393,6 +1431,9 @@ msgid ""
 "If successful, make check will produce the output of almost 500 tests. The "
 "results will look similar to the following (numerous lines omitted below):"
 msgstr ""
+"Si réussi, make check sortira les résultats de près de 500 tests. Les "
+"résultats seront similaires à la sortie ci-dessous (avec de nombreuses "
+"lignes omises) :"
 
 #. Tag: programlisting
 #: installation.xml:706
@@ -1923,6 +1964,17 @@ msgid ""
 "for windows, the postgis_tiger_geocoder extension files will work on any OS "
 "since the extension is an SQL/plpgsql only extension."
 msgstr ""
+"L'extension géocodeur Tiger peut ne pas être distribué avec votre "
+"installation de PostGIS. Si vous n'avez pas l'extension géocodeur Tiger, ou "
+"si vous souhaitez utiliser une version plus récente de celle de votre "
+"installation, vous pouvez utiliser les fichiers "
+"<filename>share/extension/postgis_tiger_geocoder.*</filename> depuis les "
+"paquets disponibles à <ulink "
+"url=\"http://postgis.net/windows_downloads/\">Windows Unreleased "
+"Versions</ulink>, dans la section pour votre version de PostgreSQL. Même si "
+"ces paquets sont pour Windows, les fichiers d'extension "
+"postgis_tiger_geocoder fonctionneront quel que soit votre système "
+"d'exploitation car c'est une extension en SQL/plpgsql."
 
 #. Tag: title
 #: installation.xml:817
@@ -2112,12 +2164,18 @@ msgid ""
 "off by default because it takes quite a bit of time to load (20 to 60 "
 "minutes), takes up quite a bit of disk space, and is not used that often."
 msgstr ""
+"Depuis PostGIS 2.4.1, le chargement des données de \"ZIP Code Tabulation "
+"Area\" <varname>zcta5</varname> a été modifié pour charger les données "
+"actuelles zcta5, celui-ci est inclus dans <xref "
+"linkend=\"Loader_Generate_Nation_Script\"/> si activé. Le chargement est "
+"désactivé par défaut car cela prend du temps (20 à 60 minutes), occupe de "
+"l'espace disque, et n'est pas souvent utile."
 
 #. Tag: para
 #: installation.xml:842
 #, no-c-format
 msgid "To enable it, do the following:"
-msgstr ""
+msgstr "Pour l'activer, exécutez :"
 
 #. Tag: programlisting
 #: installation.xml:843
@@ -2136,6 +2194,11 @@ msgid ""
 "\"Reverse_Geocode\"/> function uses it if the returned address is missing a "
 "zip, which often happens with highway reverse geocoding."
 msgstr ""
+"Si disponible, la fonction <xref linkend=\"Geocode\"/> peut l'utiliser "
+"lorsqu'un filtre de frontière est utilisé avec des codes zips. La fonction "
+"<xref linkend=\"Reverse_Geocode\"/> l'utilise si l'adresse retournée n'a pas"
+" de code zip, ce qui arrive souvent avec le géocodage inverse sur des "
+"autoroutes."
 
 #. Tag: para
 #: installation.xml:847
@@ -2176,6 +2239,11 @@ msgid ""
 "make sure to use the name of your custom profile and copy the script to a ."
 "sh or .bat file. So for example to build the nation load:"
 msgstr ""
+"Puis exécutez la fonction SQL <xref "
+"linkend=\"Loader_Generate_Nation_Script\"/>, pour vous assurer que votre "
+"libellé de profil personnalisé est utilisé, et sauvegardez le script dans un"
+" fichier .sh ou .bat. Par exemple pour générer le script de chargement d'une"
+" nation :"
 
 #. Tag: programlisting
 #: installation.xml:852
@@ -2190,6 +2258,8 @@ msgstr ""
 #, no-c-format
 msgid "Run the generated nation load commandline scripts."
 msgstr ""
+"Exécutez en ligne de commande les scripts de chargement précédemment "
+"générés."
 
 #. Tag: programlisting
 #: installation.xml:856
@@ -2207,6 +2277,10 @@ msgid ""
 "in your <code>tiger_data</code> schema and they should be filled with data. "
 "Confirm you do by doing the following queries from psql or pgAdmin"
 msgstr ""
+"Lorsque vous avez terminé d'exécuter les scripts, vous devriez avoir trois "
+"tables dans votre schéma <code>tiger_data</code>, avec des données déjà "
+"remplies. Vous pouvez confirmer cela avec les requêtes suivantes, à exécuter"
+" dans psql ou pgAdmn"
 
 #. Tag: programlisting
 #: installation.xml:860
@@ -2266,6 +2340,9 @@ msgid ""
 "Alternatively you can load just these tables after loading state data using "
 "the <xref linkend=\"Loader_Generate_Census_Script\"/>"
 msgstr ""
+"Autrement, il est possible de charger juste ces tables après le chargement "
+"des données sur les états en utilisant le <xref "
+"linkend=\"Loader_Generate_Census_Script\"/>"
 
 #. Tag: para
 #: installation.xml:871
@@ -2274,6 +2351,8 @@ msgid ""
 "For each state you want to load data for, generate a state script <xref "
 "linkend=\"Loader_Generate_Script\"/>."
 msgstr ""
+"Pour chaque état dont vous voulez charger les données, générez un script "
+"d'état <xref linkend=\"Loader_Generate_Script\"/>."
 
 #. Tag: para
 #: installation.xml:871
@@ -2282,6 +2361,9 @@ msgid ""
 "DO NOT Generate the state script until you have already loaded the nation "
 "data, because the state script utilizes county list loaded by nation script."
 msgstr ""
+"NE GÉNÉREZ PAS le script d'état avant d'avoir chargé les données de nation, "
+"car le script d'état utilise la liste des comtés chargés par le script de "
+"nation."
 
 #. Tag: programlisting
 #: installation.xml:873
@@ -2519,6 +2601,15 @@ msgid ""
 "described in <xref linkend=\"installing_pagc_address_standardizer\"/> and "
 "install as an extension in your database."
 msgstr ""
+"Une des plaintes les plus récurrentes concerne la fonction <xref "
+"linkend=\"Normalize_Address\"/>, qui normalise l'adresse avant de la "
+"géocoder. La normalisation est loin d'être parfaite, et corriger ces "
+"imperfections consomme énormément de ressources. Par conséquent, nous avons "
+"intégré un autre projet qui a un moteur de standardisation d'adresses bien "
+"meilleur. Pour utiliser ce nouveau address_standardizer, compilez "
+"l'extension en suivant <xref "
+"linkend=\"installing_pagc_address_standardizer\"/> et installez l'extension "
+"dans votre base de données."
 
 #. Tag: para
 #: installation.xml:926
@@ -2674,6 +2765,11 @@ msgid ""
 "Note that you can install these piecemeal. You don't have to load all the "
 "states you want all at once. You can load them as you need them."
 msgstr ""
+"Pour charger les données d'états, voir <xref "
+"linkend=\"Loader_Generate_Script\"/> pour générer un script pour charger les"
+" données pour votre plateforme et les états que vous souhaitez. Note : vous "
+"pouvez les charger peu à peu, vous n'avez pas besoin de tout charger d'un "
+"coup. Vous pouvez les charger lorsque vous en avez besoin."
 
 #. Tag: para
 #: installation.xml:949

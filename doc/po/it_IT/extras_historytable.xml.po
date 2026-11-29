@@ -21,7 +21,7 @@ msgstr ""
 #: extras_historytable.xml:3
 #, no-c-format
 msgid "History Tracking"
-msgstr ""
+msgstr "Tracciamento Storico"
 
 #. Tag: para
 #: extras_historytable.xml:6
@@ -91,6 +91,12 @@ msgid ""
 "\"current_user\"()\n"
 " current_version | text                        | not null"
 msgstr ""
+"history_id      | integer                     | not null default\n"
+" date_added      | timestamp without time zone | not null default now()\n"
+" date_deleted    | timestamp without time zone |\n"
+" last_operation  | character varying(30)       | not null\n"
+" active_user     | character varying(90)       | not null default \"current_user\"()\n"
+" current_version | text                        | not null"
 
 #. Tag: para
 #: extras_historytable.xml:20
@@ -161,6 +167,9 @@ msgid ""
 "    WHERE date_added &lt; 'January 1, 2001' AND\n"
 "        ( date_deleted &gt;= 'January 1, 2001' OR date_deleted IS NULL );"
 msgstr ""
+"SELECT * FROM roads_history\n"
+"    WHERE date_added &lt; 'January 1, 2001' AND\n"
+"        ( date_deleted &gt;= 'January 1, 2001' OR date_deleted IS NULL );"
 
 #. Tag: refname
 #: extras_historytable.xml:38
@@ -269,6 +278,12 @@ msgid ""
 "insert, update, delete rules on the table. Any inserts,updates,deletes of "
 "the geometry are recorded in the history table."
 msgstr ""
+"Registra una tabella nella tabella history_information per il tracciamento e"
+" aggiunge anche una tabella con lo stesso nome della tabella data ma col "
+"prefisso <varname>history</varname> nello stesso schema della tabella "
+"originale. Aggiunge regole di insert, update e delete alla tabella. Ogni "
+"inserimento, aggiornamento o cancellazione della geometria viene registrato "
+"nella tabella storica."
 
 #. Tag: para
 #: extras_historytable.xml:97
@@ -278,6 +293,10 @@ msgid ""
 "<varname>geometry_columns</varname> and fails if the geometry column is not "
 "present in <varname>geometry_columns</varname> table."
 msgstr ""
+"Questa funzione attualmente si basa sulla registrazione di una colonna "
+"geometrica nella tabella <varname>geometry_columns</varname> e fallisce se "
+"la colonna geometrica non è presente nella tabella "
+"<varname>geometry_columns</varname>."
 
 #. Tag: programlisting
 #: extras_historytable.xml:107
@@ -304,3 +323,22 @@ msgid ""
 "------------------------+----------------+-----------------\n"
 " 2011-02-07 12:44:36.92 | INSERT         | 2"
 msgstr ""
+"CREATE TABLE roads(gid SERIAL PRIMARY KEY, road_name varchar(150));\n"
+"SELECT AddGeometryColumn('roads', 'geom', 26986, 'LINESTRING', 2);\n"
+"\n"
+"SELECT postgis_enable_history('public', 'roads', 'geom') As register_table;\n"
+"register_table\n"
+"--------------\n"
+"t\n"
+"\n"
+"INSERT INTO roads(road_name, geom)\n"
+"  VALUES('Test Street', ST_GeomFromText('LINESTRING(231660.5 832170,231647 832202,231627.5 832250.5)',26986));\n"
+"\n"
+"-- controlla i dettagli della transaction  --\n"
+"SELECT date_added, last_operation, current_version\n"
+"FROM roads_history\n"
+"WHERE road_name = 'Test Street' ORDER BY date_added DESC;\n"
+"\n"
+"       date_added       | last_operation | current_version\n"
+"------------------------+----------------+-----------------\n"
+" 2011-02-07 12:44:36.92 | INSERT         | 2"

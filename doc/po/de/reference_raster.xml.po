@@ -2705,7 +2705,7 @@ msgstr ""
 #: reference_raster.xml:1078
 #, no-c-format
 msgid "<term>id</term>"
-msgstr ""
+msgstr "<term>id</term>"
 
 #. Tag: para
 #: reference_raster.xml:1079
@@ -7857,6 +7857,8 @@ msgid ""
 "Returns name describing data type and size of values stored in each cell of "
 "given band."
 msgstr ""
+"Gibt eine Beschreibung des Datentyps und der Größe der Zellwerte in dem "
+"gegebenen Band zurück."
 
 #. Tag: para
 #: reference_raster.xml:3325
@@ -12586,6 +12588,11 @@ msgid ""
 "no <varname>maxerr</varname> is specified, which is the same value used in "
 "GDAL gdalwarp utility. If set to zero, no approximation takes place."
 msgstr ""
+"<varname>maxerr</varname> ist der Schwellenwert bei der "
+"Näherungstransformation des Skalierungsalgorithmus (in Pixeleinheiten). Ein "
+"Standardwert von 0.125 wird verwendet, wenn kein <varname>maxerr</varname> "
+"angegeben wird. Dies ist dergleiche Wert, welcher von gdalwarp verwendet "
+"wird. Wenn der Wert auf Null gesetzt ist, wird keine Annährung ausgeführt."
 
 #. Tag: para
 #: reference_raster.xml:4886

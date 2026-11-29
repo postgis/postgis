@@ -69,7 +69,7 @@ msgstr ""
 #: reference_transaction.xml:243 reference_transaction.xml:288
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descrizione"
 
 #. Tag: para
 #: reference_transaction.xml:41
@@ -101,7 +101,7 @@ msgstr ""
 #: reference_transaction.xml:257 reference_transaction.xml:298
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: programlisting
 #: reference_transaction.xml:52
@@ -126,7 +126,7 @@ msgstr ""
 #: reference_transaction.xml:264 reference_transaction.xml:305
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Si veda anche"
 
 #. Tag: refname
 #: reference_transaction.xml:65

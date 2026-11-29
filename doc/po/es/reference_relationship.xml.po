@@ -37,7 +37,7 @@ msgstr ""
 #: reference_relationship.xml:15
 #, no-c-format
 msgid "ST_3DIntersects"
-msgstr ""
+msgstr "ST_3DIntersects"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:17
@@ -70,7 +70,7 @@ msgstr ""
 #: reference_relationship.xml:1743
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #: reference_relationship.xml:38
@@ -100,27 +100,27 @@ msgstr ""
 #: reference_relationship.xml:1512 reference_relationship.xml:1567
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidad: 2.0.0"
 
 #. Tag: para
 #: reference_relationship.xml:47 reference_relationship.xml:1507
 #: reference_relationship.xml:1568
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_relationship.xml:49 reference_relationship.xml:1509
 #: reference_relationship.xml:1570
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_relationship.xml:50 reference_relationship.xml:903
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_relationship.xml:51
@@ -132,7 +132,7 @@ msgstr ""
 #: reference_relationship.xml:52
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: ?"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: ?"
 
 #. Tag: title
 #: reference_relationship.xml:55 reference_relationship.xml:906
@@ -183,13 +183,13 @@ msgstr ""
 #: reference_relationship.xml:1764
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: refname
 #: reference_relationship.xml:70
 #, no-c-format
 msgid "ST_Contains"
-msgstr ""
+msgstr "ST_Contains"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:72
@@ -255,7 +255,7 @@ msgstr ""
 #: reference_relationship.xml:1219 reference_relationship.xml:1428
 #, no-c-format
 msgid "Performed by the GEOS module"
-msgstr ""
+msgstr "Realizado por el módulo de GEOS"
 
 #. Tag: para
 #: reference_relationship.xml:110 reference_relationship.xml:886
@@ -325,7 +325,7 @@ msgstr ""
 #: reference_relationship.xml:1757
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: para
 #: reference_relationship.xml:132
@@ -428,7 +428,7 @@ msgstr ""
 #: reference_relationship.xml:224
 #, no-c-format
 msgid "ST_ContainsProperly"
-msgstr ""
+msgstr "ST_ContainsProperly"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:226
@@ -502,13 +502,13 @@ msgstr ""
 #: reference_relationship.xml:264
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Realizado por el módulo GEOS."
 
 #. Tag: para
 #: reference_relationship.xml:265
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Disponibilidad: 1.4.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:279
@@ -563,7 +563,7 @@ msgstr ""
 #: reference_relationship.xml:290
 #, no-c-format
 msgid "ST_CoveredBy"
-msgstr ""
+msgstr "ST_CoveredBy"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:292
@@ -605,7 +605,7 @@ msgstr ""
 #: reference_relationship.xml:339 reference_relationship.xml:412
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilidad: 1.2.2"
 
 #. Tag: para
 #: reference_relationship.xml:344 reference_relationship.xml:417
@@ -644,7 +644,7 @@ msgstr ""
 #: reference_relationship.xml:360
 #, no-c-format
 msgid "ST_Covers"
-msgstr ""
+msgstr "ST_Covers"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:362
@@ -763,7 +763,7 @@ msgstr ""
 #: reference_relationship.xml:436
 #, no-c-format
 msgid "ST_Crosses"
-msgstr ""
+msgstr "ST_Crosses"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:438
@@ -939,7 +939,7 @@ msgstr ""
 #: reference_relationship.xml:598
 #, no-c-format
 msgid "ST_LineCrossingDirection"
-msgstr ""
+msgstr "ST_LineCrossingDirection"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:600
@@ -1018,7 +1018,7 @@ msgstr ""
 #: reference_relationship.xml:646
 #, no-c-format
 msgid "Availability: 1.4"
-msgstr ""
+msgstr "Disponibilidad: 1.4"
 
 #. Tag: para
 #: reference_relationship.xml:664
@@ -1120,7 +1120,7 @@ msgstr ""
 #: reference_relationship.xml:731
 #, no-c-format
 msgid "ST_Disjoint"
-msgstr ""
+msgstr "ST_Disjoint"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:733
@@ -1188,7 +1188,7 @@ msgstr ""
 #: reference_relationship.xml:789
 #, no-c-format
 msgid "ST_Equals"
-msgstr ""
+msgstr "ST_Equals"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:791
@@ -1269,7 +1269,7 @@ msgstr ""
 #: reference_relationship.xml:841
 #, no-c-format
 msgid "ST_Intersects"
-msgstr ""
+msgstr "ST_Intersects"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:843
@@ -1361,7 +1361,7 @@ msgstr ""
 #: reference_relationship.xml:901
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: programlisting
 #: reference_relationship.xml:907
@@ -1421,7 +1421,7 @@ msgstr ""
 #: reference_relationship.xml:921
 #, no-c-format
 msgid "ST_OrderingEquals"
-msgstr ""
+msgstr "ST_OrderingEquals"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:923
@@ -1501,7 +1501,7 @@ msgstr ""
 #: reference_relationship.xml:965
 #, no-c-format
 msgid "ST_Overlaps"
-msgstr ""
+msgstr "ST_Overlaps"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:967
@@ -1625,7 +1625,7 @@ msgstr ""
 #: reference_relationship.xml:1053
 #, no-c-format
 msgid "ST_Relate"
-msgstr ""
+msgstr "ST_Relate"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1055
@@ -1851,7 +1851,7 @@ msgstr ""
 #: reference_relationship.xml:1191
 #, no-c-format
 msgid "ST_RelateMatch"
-msgstr ""
+msgstr "ST_RelateMatch"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1193
@@ -1939,7 +1939,7 @@ msgstr ""
 #: reference_relationship.xml:1243
 #, no-c-format
 msgid "ST_Touches"
-msgstr ""
+msgstr "ST_Touches"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1245
@@ -2046,7 +2046,7 @@ msgstr ""
 #: reference_relationship.xml:1389
 #, no-c-format
 msgid "ST_Within"
-msgstr ""
+msgstr "ST_Within"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1391
@@ -2064,6 +2064,9 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 msgstr ""
+"<funcdef>boolean <function>ST_Within</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>A</parameter></paramdef> "
+"<paramdef><type>geometry </type> <parameter>B</parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1411
@@ -2159,7 +2162,7 @@ msgstr ""
 #: reference_relationship.xml:1474
 #, no-c-format
 msgid "ST_3DDWithin"
-msgstr ""
+msgstr "ST_3DDWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1476
@@ -2236,7 +2239,7 @@ msgstr ""
 #: reference_relationship.xml:1534
 #, no-c-format
 msgid "ST_3DDFullyWithin"
-msgstr ""
+msgstr "ST_3DDFullyWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1536
@@ -2299,7 +2302,7 @@ msgstr ""
 #: reference_relationship.xml:1590
 #, no-c-format
 msgid "ST_DFullyWithin"
-msgstr ""
+msgstr "ST_DFullyWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1592
@@ -2333,7 +2336,7 @@ msgstr ""
 #: reference_relationship.xml:1623
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Disponibilidad: 1.5.0"
 
 #. Tag: programlisting
 #: reference_relationship.xml:1628
@@ -2363,7 +2366,7 @@ msgstr ""
 #: reference_relationship.xml:1641
 #, no-c-format
 msgid "ST_DWithin"
-msgstr ""
+msgstr "ST_DWithin"
 
 #. Tag: refpurpose
 #: reference_relationship.xml:1643
@@ -2431,7 +2434,7 @@ msgstr ""
 #: reference_relationship.xml:1700
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1701

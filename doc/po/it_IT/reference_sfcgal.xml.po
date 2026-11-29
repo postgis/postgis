@@ -77,7 +77,7 @@ msgstr "Descrizione"
 #: reference_sfcgal.xml:543 reference_sfcgal.xml:768 reference_sfcgal.xml:806
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:37 reference_sfcgal.xml:69 reference_sfcgal.xml:162
@@ -156,7 +156,7 @@ msgstr ""
 #: reference_sfcgal.xml:813
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Esempi"
 
 #. Tag: para
 #: reference_sfcgal.xml:76 reference_sfcgal.xml:552 reference_sfcgal.xml:628
@@ -228,7 +228,7 @@ msgstr ""
 #: reference_sfcgal.xml:877 reference_sfcgal.xml:919
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Si veda anche"
 
 #. Tag: refname
 #: reference_sfcgal.xml:144
@@ -307,7 +307,7 @@ msgstr ""
 #: reference_sfcgal.xml:904 reference_sfcgal.xml:945 reference_sfcgal.xml:973
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilità: 2.2.0"
 
 #. Tag: programlisting
 #: reference_sfcgal.xml:235
@@ -1110,7 +1110,7 @@ msgstr ""
 #: reference_sfcgal.xml:912
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Esempio"
 
 #. Tag: para
 #: reference_sfcgal.xml:913

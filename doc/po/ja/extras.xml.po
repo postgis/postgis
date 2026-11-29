@@ -41,7 +41,7 @@ msgstr ""
 #: extras.xml:6
 #, no-c-format
 msgid "&extras_address_standardizer; &extras_tigergeocoder;"
-msgstr ""
+msgstr "&extras_address_standardizer; &extras_tigergeocoder;"
 
 #, no-c-format
 #~ msgid "&extras_tigergeocoder;"

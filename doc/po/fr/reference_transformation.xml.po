@@ -23,12 +23,16 @@ msgid ""
 "\"https://en.wikipedia.org/wiki/Affine_transformation\">affine "
 "transformations</ulink>."
 msgstr ""
+"Ces fonctions modifient la position et la forme des géométries à l'aide de "
+"<ulink "
+"url=\"https://en.wikipedia.org/wiki/Affine_transformation\">transformations "
+"affines</ulink>."
 
 #. Tag: title
 #: reference_transformation.xml:10
 #, no-c-format
 msgid "Affine Transformations"
-msgstr ""
+msgstr "Transformations affines"
 
 #. Tag: refname
 #: reference_transformation.xml:14
@@ -40,7 +44,7 @@ msgstr ""
 #: reference_transformation.xml:16
 #, no-c-format
 msgid "Apply a 3D affine transformation to a geometry."
-msgstr ""
+msgstr "Appliquer une transformation affine 3D à une géométrie."
 
 #. Tag: funcsynopsis
 #: reference_transformation.xml:20
@@ -78,7 +82,7 @@ msgstr ""
 #: reference_transformation.xml:419 reference_transformation.xml:471
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Description"
 
 #. Tag: para
 #: reference_transformation.xml:54
@@ -87,6 +91,9 @@ msgid ""
 "Applies a 3D affine transformation to the geometry to do things like "
 "translate, rotate, scale in one step."
 msgstr ""
+"Applique une transformation affine 3D à la géométrie pour effectuer des "
+"opérations telles que la translation, la rotation et la mise à l'échelle en "
+"une seule étape."
 
 #. Tag: para
 #: reference_transformation.xml:55
@@ -103,6 +110,12 @@ msgid ""
 "z' = g*x + h*y + i*z + zoff</programlisting> All of the translate / scale "
 "functions below are expressed via such an affine transformation."
 msgstr ""
+"Version 1: L'appel <programlisting>ST_Affine(geom, a, b, c, d, e, f, g, h, i, xoff, yoff, zoff) </programlisting> représente la matrice de transformation <programlisting>/ a  b  c  xoff \\\n"
+"| d  e  f  yoff |\n"
+"| g  h  i  zoff |\n"
+"\\ 0  0  0     1 /</programlisting> et les sommets sont transformés comme suit : <programlisting>x' = a*x + b*y + c*z + xoff\n"
+"y' = d*x + e*y + f*z + yoff\n"
+"z' = g*x + h*y + i*z + zoff</programlisting> Toutes les fonctions de translation / mise à l'échelle ci-dessous sont exprimées par une telle transformation affine."
 
 #. Tag: para
 #: reference_transformation.xml:62
@@ -119,6 +132,12 @@ msgid ""
 "y' = d*x + e*y + yoff\n"
 "z' = z </programlisting> This method is a subcase of the 3D method above."
 msgstr ""
+"Version 2: Applique une transformation affine 2d à la géométrie. L'appel <programlisting>ST_Affine(geom, a, b, d, e, xoff, yoff)</programlisting> représente la matrice de transformation <programlisting>/  a  b  0  xoff  \\       /  a  b  xoff  \\\n"
+"|  d  e  0  yoff  | rsp.  |  d  e  yoff  |\n"
+"|  0  0  1     0  |       \\  0  0     1  /\n"
+"\\  0  0  0     1  /</programlisting> et les sommets sont transformés comme suit : <programlisting>x' = a*x + b*y + xoff\n"
+"y' = d*x + e*y + yoff\n"
+"z' = z </programlisting> Cette méthode est un sous-cas de la méthode 3D ci-dessus."
 
 #. Tag: para
 #: reference_transformation.xml:68 reference_transformation.xml:133
@@ -129,12 +148,16 @@ msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
 msgstr ""
+"Amélioration : 2.0.0 introduction du support TIN, Triangles et surfaces "
+"polyédriques."
 
 #. Tag: para
 #: reference_transformation.xml:69
 #, no-c-format
 msgid "Availability: 1.1.2. Name changed from Affine to ST_Affine in 1.2.2"
 msgstr ""
+"Disponibilité : 1.1.2. Le nom a été changé de Affine à ST_Affine dans la "
+"version 1.2.2"
 
 #. Tag: para
 #: reference_transformation.xml:70 reference_transformation.xml:283
@@ -145,6 +168,9 @@ msgid ""
 "Prior to 1.3.4, this function crashes if used with geometries that contain "
 "CURVES. This is fixed in 1.3.4+"
 msgstr ""
+"Avant la version 1.3.4, cette fonction se bloquait si elle était utilisée "
+"avec des géométries contenant des CURVES. Ce problème est corrigé dans la "
+"version 1.3.4+"
 
 #. Tag: para
 #: reference_transformation.xml:72 reference_transformation.xml:138
@@ -152,7 +178,7 @@ msgstr ""
 #: reference_transformation.xml:287 reference_transformation.xml:371
 #, no-c-format
 msgid "&P_support;"
-msgstr ""
+msgstr "&P_support;"
 
 #. Tag: para
 #: reference_transformation.xml:73 reference_transformation.xml:139
@@ -160,7 +186,7 @@ msgstr ""
 #: reference_transformation.xml:288 reference_transformation.xml:374
 #, no-c-format
 msgid "&T_support;"
-msgstr ""
+msgstr "&T_support;"
 
 #. Tag: para
 #: reference_transformation.xml:74 reference_transformation.xml:136
@@ -169,7 +195,7 @@ msgstr ""
 #: reference_transformation.xml:427 reference_transformation.xml:484
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_transformation.xml:75 reference_transformation.xml:137
@@ -177,7 +203,7 @@ msgstr ""
 #: reference_transformation.xml:428 reference_transformation.xml:485
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_transformation.xml:80 reference_transformation.xml:145
@@ -186,7 +212,7 @@ msgstr ""
 #: reference_transformation.xml:432 reference_transformation.xml:490
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Exemples"
 
 #. Tag: programlisting
 #: reference_transformation.xml:82
@@ -222,7 +248,7 @@ msgstr ""
 #: reference_transformation.xml:445 reference_transformation.xml:497
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Voir aussi"
 
 #. Tag: para
 #: reference_transformation.xml:89
@@ -231,6 +257,8 @@ msgid ""
 ", <xref linkend=\"ST_Scale\"/>, <xref linkend=\"ST_Translate\"/>, <xref "
 "linkend=\"ST_TransScale\"/>"
 msgstr ""
+", <xref linkend=\"ST_Scale\"/>, <xref linkend=\"ST_Translate\"/>, <xref "
+"linkend=\"ST_TransScale\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:96
@@ -242,7 +270,7 @@ msgstr ""
 #: reference_transformation.xml:98
 #, no-c-format
 msgid "Rotates a geometry about an origin point."
-msgstr ""
+msgstr "Fait pivoter une géométrie autour d'un point d'origine."
 
 #. Tag: funcsynopsis
 #: reference_transformation.xml:102
@@ -272,6 +300,11 @@ msgid ""
 "coordinates. If the origin is not specified, the geometry is rotated about "
 "POINT(0 0)."
 msgstr ""
+"Fait pivoter la géométrie rotRadians dans le sens inverse des aiguilles "
+"d'une montre autour du point d'origine. Le point d'origine de la rotation "
+"peut être spécifié sous la forme d'une géométrie POINT, ou sous la forme de "
+"coordonnées x et y. Si l'origine n'est pas spécifiée, la géométrie est "
+"tournée autour de POINT(0 0)."
 
 #. Tag: para
 #: reference_transformation.xml:134
@@ -280,12 +313,16 @@ msgid ""
 "Enhanced: 2.0.0 additional parameters for specifying the origin of rotation "
 "were added."
 msgstr ""
+"Amélioration : 2.0.0 des paramètres supplémentaires ont été ajoutés pour "
+"spécifier l'origine de la rotation."
 
 #. Tag: para
 #: reference_transformation.xml:135
 #, no-c-format
 msgid "Availability: 1.1.2. Name changed from Rotate to ST_Rotate in 1.2.2"
 msgstr ""
+"Disponibilité : 1.1.2. Nom modifié de Rotate en ST_Rotate dans la version "
+"1.2.2"
 
 #. Tag: programlisting
 #: reference_transformation.xml:147
@@ -323,6 +360,8 @@ msgid ""
 ", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateY\"/>, <xref "
 "linkend=\"ST_RotateZ\"/>"
 msgstr ""
+", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateY\"/>, <xref "
+"linkend=\"ST_RotateZ\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:160
@@ -334,7 +373,7 @@ msgstr ""
 #: reference_transformation.xml:162
 #, no-c-format
 msgid "Rotates a geometry about the X axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie autour de l'axe X."
 
 #. Tag: funcprototype
 #: reference_transformation.xml:167
@@ -344,12 +383,15 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_RotateX</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 
 #. Tag: para
 #: reference_transformation.xml:178
 #, no-c-format
 msgid "Rotates a geometry geomA - rotRadians about the X axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie geomA - rotRadians autour de l'axe X."
 
 #. Tag: para
 #: reference_transformation.xml:180
@@ -359,12 +401,17 @@ msgid ""
 "<code>ST_Affine(geomA, 1, 0, 0, 0, cos(rotRadians), -sin(rotRadians), 0, "
 "sin(rotRadians), cos(rotRadians), 0, 0, 0)</code>."
 msgstr ""
+"<code>ST_RotateX(geomA, rotRadians)</code> est un raccourci pour "
+"<code>ST_Affine(geomA, 1, 0, 0, 0, cos(rotRadians), -sin(rotRadians), 0, "
+"sin(rotRadians), cos(rotRadians), 0, 0, 0)</code>."
 
 #. Tag: para
 #: reference_transformation.xml:184
 #, no-c-format
 msgid "Availability: 1.1.2. Name changed from RotateX to ST_RotateX in 1.2.2"
 msgstr ""
+"Disponibilité : 1.1.2. Nom modifié de RotateX en ST_RotateX dans la version "
+"1.2.2"
 
 #. Tag: programlisting
 #: reference_transformation.xml:194
@@ -382,7 +429,7 @@ msgstr ""
 #: reference_transformation.xml:201
 #, no-c-format
 msgid ", <xref linkend=\"ST_RotateY\"/>, <xref linkend=\"ST_RotateZ\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_RotateY\"/>, <xref linkend=\"ST_RotateZ\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:207
@@ -394,7 +441,7 @@ msgstr ""
 #: reference_transformation.xml:209
 #, no-c-format
 msgid "Rotates a geometry about the Y axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie autour de l'axe Y."
 
 #. Tag: funcprototype
 #: reference_transformation.xml:214
@@ -404,12 +451,15 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_RotateY</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 
 #. Tag: para
 #: reference_transformation.xml:225
 #, no-c-format
 msgid "Rotates a geometry geomA - rotRadians about the y axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie geomA - rotRadians autour de l'axe y."
 
 #. Tag: para
 #: reference_transformation.xml:227
@@ -419,12 +469,17 @@ msgid ""
 "<code>ST_Affine(geomA, cos(rotRadians), 0, sin(rotRadians), 0, 1, 0, -"
 "sin(rotRadians), 0, cos(rotRadians), 0, 0, 0)</code>."
 msgstr ""
+"<code>ST_RotateY(geomA, rotRadians)</code> est un raccourci pour "
+"<code>ST_Affine(geomA, cos(rotRadians), 0, sin(rotRadians), 0, 1, 0, "
+"-sin(rotRadians), 0, cos(rotRadians), 0, 0, 0)</code>."
 
 #. Tag: para
 #: reference_transformation.xml:230
 #, no-c-format
 msgid "Availability: 1.1.2. Name changed from RotateY to ST_RotateY in 1.2.2"
 msgstr ""
+"Disponibilité : 1.1.2. Nom modifié de RotateY en ST_RotateY dans la version "
+"1.2.2"
 
 #. Tag: programlisting
 #: reference_transformation.xml:243
@@ -442,7 +497,7 @@ msgstr ""
 #: reference_transformation.xml:250
 #, no-c-format
 msgid ", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateZ\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateZ\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:256
@@ -454,7 +509,7 @@ msgstr ""
 #: reference_transformation.xml:258
 #, no-c-format
 msgid "Rotates a geometry about the Z axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie autour de l'axe Z."
 
 #. Tag: funcprototype
 #: reference_transformation.xml:263
@@ -464,18 +519,21 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_RotateZ</function></funcdef> "
+"<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>rotRadians</parameter></paramdef>"
 
 #. Tag: para
 #: reference_transformation.xml:274
 #, no-c-format
 msgid "Rotates a geometry geomA - rotRadians about the Z axis."
-msgstr ""
+msgstr "Fait pivoter une géométrie geomA - rotRadians autour de l'axe Z."
 
 #. Tag: para
 #: reference_transformation.xml:276
 #, no-c-format
 msgid "This is a synonym for ST_Rotate"
-msgstr ""
+msgstr "C'est un synonyme de ST_Rotate"
 
 #. Tag: para
 #: reference_transformation.xml:277
@@ -485,12 +543,17 @@ msgid ""
 "ST_Affine(geomA, cos(rotRadians), -sin(rotRadians), 0, sin(rotRadians), "
 "cos(rotRadians), 0, 0, 0, 1, 0, 0, 0)</code>."
 msgstr ""
+"<code>ST_RotateZ(geomA, rotRadians)</code> est un raccourci <code>SELECT "
+"ST_Affine(geomA, cos(rotRadians), -sin(rotRadians), 0, sin(rotRadians), "
+"cos(rotRadians), 0, 0, 0, 1, 0, 0, 0)</code>."
 
 #. Tag: para
 #: reference_transformation.xml:282
 #, no-c-format
 msgid "Availability: 1.1.2. Name changed from RotateZ to ST_RotateZ in 1.2.2"
 msgstr ""
+"Disponibilité : 1.1.2. Nom modifié de RotateZ en ST_RotateZ dans la version "
+"1.2.2"
 
 #. Tag: programlisting
 #: reference_transformation.xml:295
@@ -518,7 +581,7 @@ msgstr ""
 #: reference_transformation.xml:302
 #, no-c-format
 msgid ", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateY\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_RotateX\"/>, <xref linkend=\"ST_RotateY\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:308
@@ -530,7 +593,7 @@ msgstr ""
 #: reference_transformation.xml:310
 #, no-c-format
 msgid "Scales a geometry by given factors."
-msgstr ""
+msgstr "Met à l'échelle une géométrie en fonction de facteurs donnés."
 
 #. Tag: funcsynopsis
 #: reference_transformation.xml:314
@@ -563,6 +626,8 @@ msgid ""
 "Scales the geometry to a new size by multiplying the ordinates with the "
 "corresponding factor parameters."
 msgstr ""
+"Met la géométrie à l'échelle en multipliant les ordonnées par les paramètres"
+" factor correspondants."
 
 #. Tag: para
 #: reference_transformation.xml:354
@@ -573,6 +638,11 @@ msgid ""
 "supported dimensions. Missing dimensions in the <varname>factor</varname> "
 "point are equivalent to no scaling the corresponding dimension."
 msgstr ""
+"La version prenant une géométrie comme paramètre <varname>factor</varname> "
+"permet de passer un point 2d, 3dm, 3dz ou 4d pour définir le facteur "
+"d'échelle pour toutes les dimensions prises en charge. Les dimensions "
+"manquantes dans le point <varname>factor</varname> sont équivalentes à "
+"l'absence de mise à l'échelle de la dimension correspondante."
 
 #. Tag: para
 #: reference_transformation.xml:360
@@ -584,12 +654,18 @@ msgid ""
 "place relative to the actual origin, so all coordinates are just multipled "
 "by the scale factor."
 msgstr ""
+"La variante à trois géométries permet de transmettre une \"fausse origine\" "
+"pour la mise à l'échelle. Cela permet une \"mise à l'échelle sur place\", "
+"par exemple en utilisant le centroïde de la géométrie comme fausse origine. "
+"Sans fausse origine, la mise à l'échelle s'effectue par rapport à l'origine "
+"réelle, de sorte que toutes les coordonnées sont simplement multipliées par "
+"le facteur d'échelle."
 
 #. Tag: para
 #: reference_transformation.xml:367 reference_transformation.xml:483
 #, no-c-format
 msgid "Availability: 1.1.0."
-msgstr ""
+msgstr "Disponibilité : 1.1.0."
 
 #. Tag: para
 #: reference_transformation.xml:369
@@ -598,6 +674,9 @@ msgid ""
 "Enhanced: 2.2.0 support for scaling all dimension (<varname>factor</varname> "
 "parameter) was introduced."
 msgstr ""
+"Amélioration : La prise en charge de la mise à l'échelle de toutes les "
+"dimensions (paramètre <varname>factor</varname>) a été introduite dans la "
+"version 2.2.0."
 
 #. Tag: para
 #: reference_transformation.xml:370
@@ -606,12 +685,15 @@ msgid ""
 "Enhanced: 2.5.0 support for scaling relative to a local origin "
 "(<varname>origin</varname> parameter) was introduced."
 msgstr ""
+"Amélioration : la prise en charge de la mise à l'échelle par rapport à une "
+"origine locale (paramètre <varname>origin</varname>) a été introduite dans "
+"la version 2.5.0."
 
 #. Tag: para
 #: reference_transformation.xml:375
 #, no-c-format
 msgid "&M_support;"
-msgstr ""
+msgstr "&M_support;"
 
 #. Tag: programlisting
 #: reference_transformation.xml:382
@@ -650,7 +732,7 @@ msgstr ""
 #: reference_transformation.xml:389
 #, no-c-format
 msgid ", <xref linkend=\"ST_TransScale\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_TransScale\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:395
@@ -662,7 +744,7 @@ msgstr ""
 #: reference_transformation.xml:397
 #, no-c-format
 msgid "Translates a geometry by given offsets."
-msgstr ""
+msgstr "Traduit une géométrie en fonction de décalages donnés."
 
 #. Tag: funcsynopsis
 #: reference_transformation.xml:401
@@ -688,18 +770,23 @@ msgid ""
 "delta z units. Units are based on the units defined in spatial reference "
 "(SRID) for this geometry."
 msgstr ""
+"Renvoie une nouvelle géométrie dont les coordonnées sont des unités de "
+"translation delta x,delta y,delta z. Les unités sont basées sur les unités "
+"définies dans la référence spatiale (SRID) pour cette géométrie. Les unités "
+"sont basées sur les unités définies dans la référence spatiale (SRID) pour "
+"cette géométrie."
 
 #. Tag: para
 #: reference_transformation.xml:426
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Disponibilité : 1.2.2"
 
 #. Tag: para
 #: reference_transformation.xml:433
 #, no-c-format
 msgid "Move a point 1 degree longitude"
-msgstr ""
+msgstr "Déplacer un point de 1 degré de longitude"
 
 #. Tag: programlisting
 #: reference_transformation.xml:434
@@ -718,6 +805,7 @@ msgstr ""
 #, no-c-format
 msgid "Move a linestring 1 degree longitude and 1/2 degree latitude"
 msgstr ""
+"Déplacer une ligne d'un degré de longitude et d'un demi-degré de latitude"
 
 #. Tag: programlisting
 #: reference_transformation.xml:436
@@ -734,7 +822,7 @@ msgstr ""
 #: reference_transformation.xml:437
 #, no-c-format
 msgid "Move a 3d point"
-msgstr ""
+msgstr "Déplacer un point 3D"
 
 #. Tag: programlisting
 #: reference_transformation.xml:438
@@ -750,7 +838,7 @@ msgstr ""
 #: reference_transformation.xml:439
 #, no-c-format
 msgid "Move a curve and a point"
-msgstr ""
+msgstr "Déplacer une courbe et un point"
 
 #. Tag: programlisting
 #: reference_transformation.xml:440
@@ -768,7 +856,7 @@ msgstr ""
 #: reference_transformation.xml:446
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsText\"/>, <xref linkend=\"ST_GeomFromText\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_AsText\"/>, <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refname
 #: reference_transformation.xml:452
@@ -781,6 +869,8 @@ msgstr ""
 #, no-c-format
 msgid "Translates and scales a geometry by given offsets and factors."
 msgstr ""
+"Traduit et met à l'échelle une géométrie en fonction des paramètres offset "
+"et factor spécifiés."
 
 #. Tag: funcprototype
 #: reference_transformation.xml:459
@@ -793,6 +883,12 @@ msgid ""
 "<paramdef><type>float</type> <parameter>XFactor</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>YFactor</parameter></paramdef>"
 msgstr ""
+"<funcdef>geometry <function>ST_TransScale</function></funcdef> "
+"<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>deltaX</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>deltaY</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>XFactor</parameter></paramdef> "
+"<paramdef><type>float</type> <parameter>YFactor</parameter></paramdef>"
 
 #. Tag: para
 #: reference_transformation.xml:473
@@ -801,6 +897,8 @@ msgid ""
 "Translates the geometry using the deltaX and deltaY args, then scales it "
 "using the XFactor, YFactor args, working in 2D only."
 msgstr ""
+"Traduit la géométrie à l'aide des paramètres deltaX et deltaY, puis la met à"
+" l'échelle à l'aide des paramètres XFactor et YFactor, uniquement en 2D."
 
 #. Tag: para
 #: reference_transformation.xml:476
@@ -810,6 +908,9 @@ msgid ""
 "hand for <code>ST_Affine(geomA, XFactor, 0, 0, 0, YFactor, 0, 0, 0, 1, "
 "deltaX*XFactor, deltaY*YFactor, 0)</code>."
 msgstr ""
+"<code>ST_TransScale(geomA, deltaX, deltaY, XFactor, YFactor)</code> est un "
+"raccourci pour <code>ST_Affine(geomA, XFactor, 0, 0, 0, YFactor, 0, 0, 0, 1,"
+" deltaX*XFactor, deltaY*YFactor, 0)</code>."
 
 #. Tag: programlisting
 #: reference_transformation.xml:492
@@ -836,4 +937,4 @@ msgstr ""
 #: reference_transformation.xml:499
 #, no-c-format
 msgid ", <xref linkend=\"ST_Translate\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Translate\"/>"
