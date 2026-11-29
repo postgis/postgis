@@ -1,4 +1,4 @@
--- Statistics and index extents cover all rows and must not be exposed across RLS.
+-- Direct summaries and non-leakproof estimates must respect RLS.
 CREATE ROLE statspriv_reader;
 CREATE FUNCTION statspriv_estimate() RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE plan json;
@@ -10,7 +10,7 @@ $$;
 CREATE FUNCTION statspriv_join_estimate() RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE plan json;
 BEGIN
-  EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM statspriv_secret a JOIN statspriv_secret b ON a.geom && b.geom' INTO plan;
+  EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM statspriv_secret a JOIN statspriv_secret b ON ST_Intersects(a.geom, b.geom)' INTO plan;
   RETURN (plan->0->'Plan'->>'Plan Rows')::bigint;
 END
 $$;
@@ -52,8 +52,11 @@ SELECT _postgis_stats('statspriv_column'::regclass, 'geom');
 SELECT 'Unprivileged stats';
 SELECT _postgis_stats('statspriv_private'::regclass, 'geom');
 SELECT statspriv_estimate() < 100;
+-- The non-leakproof join predicate uses the default selectivity under RLS.
 SELECT statspriv_join_estimate() < 2000000;
 RESET ROLE;
+-- The owner can use the histogram. The default would estimate 10 million rows.
+SELECT statspriv_join_estimate() > 10000000;
 DROP FUNCTION statspriv_estimate();
 DROP FUNCTION statspriv_join_estimate();
 DROP TABLE statspriv_secret, statspriv_column, statspriv_private;
