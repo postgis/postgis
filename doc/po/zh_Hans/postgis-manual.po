@@ -4883,6 +4883,13 @@ msgid ""
 "relation (topogeo_id column from int4 to int8, element_id from int4 to int8) "
 "- topology (useslargeids column set to true)"
 msgstr ""
+"接受一个拓扑名称，并将其升级为支持大 ID（int8）的模式，适用于拓扑 ID 和各种基础要素 ID。升级内容包括：将 face 表的 face_id "
+"和 face_id_seq 从 int4 调整为 int8；将 node 表的 node_id、containing_face 以及 "
+"node_id_seq 从 int4 调整为 int8；将 edge_data 表中的 "
+"edge_id、start_node、end_node、left_face、right_face、next_left_edge、next_right_edge"
+" 以及序列 edge_data_edge_id_seq 全部从 int4 调整为 int8；将 relation 表中的 topogeo_id 和 "
+"element_id 从 int4 调整为 int8；最后在 topology 表中把 useslargeids 标记为 true，表示启用大 ID "
+"支持"
 
 #. Tag: title
 #, no-c-format
@@ -7994,7 +8001,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Compile without topology support."
-msgstr ""
+msgstr "不编译 topology 支持。"
 
 #. Tag: para
 #, no-c-format
@@ -33727,7 +33734,7 @@ msgstr ""
 msgid ""
 "The new raster will have the same georeference, width, and height as the "
 "original raster. Bands not designated are returned unchanged."
-msgstr ""
+msgstr "新生成的 raster 将与原始 raster 具有相同的地理参考、宽度和高度。未指定的波段保持原样返回，不做更改。"
 
 #. Tag: para
 #, no-c-format
@@ -34888,7 +34895,7 @@ msgstr "更改：2.1.0 在之前的版本中有时会返回多边形，更改为
 msgid ""
 "Calculates the fraction of each raster cell that is covered by a given "
 "geometry."
-msgstr ""
+msgstr "计算给定 geometry 覆盖到每个 raster 像元的比例。"
 
 #. Tag: para
 #, no-c-format
@@ -34902,11 +34909,14 @@ msgid ""
 "that is covered by the geometry. For linestrings, the value returned for "
 "each cell is the length contained in the cell."
 msgstr ""
+"计算给定 geometry 覆盖每个 raster 像元的比例。第一个参数是 raster，定义用于计算的网格几何；第二个参数是 "
+"geometry，与网格叠加并据此为每个像元赋值：对 Polygon 返回像元面积中被 geometry 覆盖的比例，对 LineString "
+"返回线在像元中所占的长度。"
 
 #. Tag: para
 #, no-c-format
 msgid "Availability: 3.6.0 Requires GEOS 3.14 or higher."
-msgstr ""
+msgstr "可用性：3.6.0 -- 需要 GEOS 3.14 或更高版本。"
 
 #. Tag: title
 #, no-c-format
@@ -38891,6 +38901,9 @@ msgid ""
 "parameter> specifies the type of buffer to create: 0: Rounded buffer "
 "(default) 1: Flat buffer 2: Square buffer"
 msgstr ""
+"生成以输入几何 <parameter>geom</parameter> 为中心、半径为 <parameter>radius</parameter> 的 "
+"3D 缓冲区，在三维空间中构建体积缓冲表示。<parameter>segments</parameter> 用于逼近曲面弧段，最少为 "
+"4；<parameter>buffer_type</parameter> 用于指定缓冲类型：0 为圆角（默认）、1 为平面、2 为方形"
 
 #. Tag: para
 #, no-c-format
@@ -39166,7 +39179,7 @@ msgstr ""
 msgid ""
 "Reduces the complexity of a geometry while preserving essential features and "
 "Z/M values."
-msgstr ""
+msgstr "在保留几何对象关键特征以及 Z/M 值的前提下，降低其复杂度。"
 
 #. Tag: para
 #, no-c-format
@@ -39174,7 +39187,7 @@ msgid ""
 "Simplifies a geometry using SFCGAL's simplification algorithm, which reduces "
 "the number of points or vertices while preserving the essential features of "
 "the geometry. This function preserves Z and M values during simplification."
-msgstr ""
+msgstr "使用 SFCGAL 的简化算法对几何进行简化，在保留几何关键特征的前提下减少点或顶点数量，并在简化过程中保留 Z 和 M 值。"
 
 #. Tag: para
 #, no-c-format
@@ -39185,13 +39198,17 @@ msgid ""
 "handling to preserve Z and M coordinates. When topology is preserved and "
 "geometries intersect, Z and M values are interpolated at intersection points."
 msgstr ""
+"该算法基于约束三角剖分，使用 <link "
+"xlink:href=\"https://doc.cgal.org/latest/Polyline_simplification_2/index.html\">CGAL"
+" Polyline Simplification 2</link> 库，并额外处理以保留 Z、M 坐标。当要求保持拓扑且几何间存在相交时，会在相交点对 "
+"Z 和 M 值进行插值处理。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "This function works well with 3D terrain-like geometries (2.5D) but is not "
 "designed for vertical surfaces like walls."
-msgstr ""
+msgstr "此函数适用于 类地形的 3D（2.5D）几何，但并不适合处理如墙体等垂直表面。"
 
 #. Tag: para
 #, no-c-format
@@ -39206,7 +39223,7 @@ msgstr "参数"
 #. Tag: para
 #, no-c-format
 msgid "Input geometry"
-msgstr ""
+msgstr "输入几何"
 
 #. Tag: parameter
 #, no-c-format
@@ -39218,12 +39235,12 @@ msgstr "threshold"
 msgid ""
 "Maximum distance threshold (in geometry unit) for simplification. The higher "
 "this value, the more simplified the resulting geometry will be."
-msgstr ""
+msgstr "最大距离阈值（以几何单位计），用于控制简化程度。值越大，输出几何被简化得就越多。"
 
 #. Tag: parameter
 #, no-c-format
 msgid "preserveTopology"
-msgstr ""
+msgstr "preserveTopology"
 
 #. Tag: para
 #, no-c-format
@@ -39232,16 +39249,17 @@ msgid ""
 "preserved. When geometries intersect in this mode, Z and M values at "
 "intersection points are interpolated. The default value is false."
 msgstr ""
+"如果设为 true，函数会确保几何的拓扑结构被保留；在此模式下，当几何发生相交时，相交点的 Z 和 M 值会进行插值处理。默认值为 false。"
 
 #. Tag: title
 #, no-c-format
 msgid "Return Value"
-msgstr ""
+msgstr "返回值"
 
 #. Tag: para
 #, no-c-format
 msgid "Returns a simplified geometry with preserved Z and M values."
-msgstr ""
+msgstr "返回一个保留了 Z 和 M 值的简化几何对象。"
 
 #. Tag: para
 #, no-c-format
@@ -39261,12 +39279,12 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_SimplifyPreserveTopology\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SimplifyPreserveTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes a 3D Alpha-wrapping strictly enclosing a geometry."
-msgstr ""
+msgstr "计算一个严格包围给定几何的 3D Alpha 包络。"
 
 #. Tag: para
 #, no-c-format
@@ -39277,6 +39295,10 @@ msgid ""
 "the input. It can be seen as an extension or refinement of an <link "
 "linkend=\"CG_AlphaShape\">alpha-shape</link>."
 msgstr ""
+"计算几何中点的 <link "
+"xlink:href=\"https://doc.cgal.org/latest/Alpha_wrap_3/index.html\">3D Alpha "
+"Wrapping</link>。Alpha wrapping 是一种封闭且可定向的曲面网格，能严格包住输入点集合，可视为 <link "
+"linkend=\"CG_AlphaShape\">alpha-shape</link> 的扩展或细化。"
 
 #. Tag: para
 #, no-c-format
@@ -41517,7 +41539,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "New Features"
-msgstr ""
+msgstr "新特性"
 
 #. Tag: para
 #, no-c-format
