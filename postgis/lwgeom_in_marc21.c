@@ -29,6 +29,7 @@
 #include "lwgeom_pg.h"
 #include <math.h>
 #include "liblwgeom.h"
+#include "lwascii.h"
 
 static LWGEOM* parse_marc21(xmlNodePtr xnode);
 
@@ -151,8 +152,8 @@ static int is_literal_valid(const char *literal) {
 
 	for (int j = coord_start; j < literal_length; j++) {
 
-		if (!isdigit(literal[j])) {
-
+		if (!lw_ascii_isdigit(literal[j]))
+		{
 
 			if (j < 3) {
 
@@ -180,9 +181,7 @@ static int is_literal_valid(const char *literal) {
 				return LW_FALSE;
 
 			}
-
 		}
-
 	}
 
 	POSTGIS_DEBUGF(2, "=> is_literal_valid returns LW_TRUE for \"%s\"",	literal);
@@ -226,7 +225,8 @@ static double parse_geo_literal(char *literal) {
 
 	literal_length = strlen(literal);
 
-	if (!isdigit(start_character)) start_literal = 1;
+	if (!lw_ascii_isdigit(start_character))
+		start_literal = 1;
 
 	POSTGIS_DEBUGF(2, "    start_literal=%d", start_literal);
 
