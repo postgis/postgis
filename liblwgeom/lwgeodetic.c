@@ -20,6 +20,7 @@
  *
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2009 David Skea <David.Skea@gov.bc.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -947,7 +948,7 @@ sphere_distance_cartesian(const POINT3D *s, const POINT3D *e)
  * Given two points on a unit sphere, calculate the direction from s to e.
  */
 double
-sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, double d)
+sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, __attribute__((__unused__)) double d)
 {
 	double heading;
 
@@ -959,8 +960,7 @@ sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, double d)
 	 * cosine alone rounds outside [-1, 1] for two points on one meridian,
 	 * where acos() answers NaN */
 	heading = atan2(sin(e->lon - s->lon) * cos(e->lat),
-		cos(s->lat) * sin(e->lat) - sin(s->lat) * cos(e->lat) * cos(e->lon - s->lon));
-	LWDEBUGF(4, "heading = %g, distance = %g", heading, d);
+			cos(s->lat) * sin(e->lat) - sin(s->lat) * cos(e->lat) * cos(e->lon - s->lon));
 
 	return heading;
 }
@@ -1311,17 +1311,17 @@ sphere_project(const GEOGRAPHIC_POINT *r, double distance, double azimuth, GEOGR
 	double lon1 = r->lon;
 	double lat2, lon2;
 
-	lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
-
-	/* If we're going straight up or straight down, we follow a meridian: the
-	 * one we start on up to the pole, and the opposite one past the pole,
-	 * where the second component of the general case below is negative */
-	if (FP_EQUALS(azimuth, M_PI) || FP_EQUALS(azimuth, 0.0))
+	/* A meridional path changes longitude when it crosses either pole. */
+	int is_meridional = FP_IS_ZERO(azimuth);
+	if (FP_EQUALS(fabs(azimuth), M_PI) || is_meridional)
 	{
-		lon2 = ( cos(d) - sin(lat1) * sin(lat2) < 0.0 ) ? lon1 + M_PI : lon1;
+		double meridian_lat = lat1 + (is_meridional ? d : -d);
+		lon2 = cos(meridian_lat) < 0.0 ? lon1 + M_PI : lon1;
+		lat2 = latitude_radians_normalize(meridian_lat);
 	}
 	else
 	{
+		lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
 		lon2 = lon1 + atan2(sin(azimuth) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2));
 	}
 

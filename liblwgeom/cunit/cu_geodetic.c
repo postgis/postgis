@@ -3,6 +3,7 @@
  * PostGIS - Spatial Types for PostgreSQL
  * http://postgis.net
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -99,7 +100,6 @@ test_sphere_direction(void)
 	CU_ASSERT_DOUBLE_EQUAL(dir, 0.0, 1e-14);
 	dir = sphere_direction(&e, &s, dist);
 	CU_ASSERT_DOUBLE_EQUAL(dir, M_PI, 1e-14);
-
 }
 
 static void
@@ -188,6 +188,12 @@ test_sphere_project(void)
 	sphere_project(&s, 3.0 * M_PI / 180.0, 0.0, &e);
 	CU_ASSERT_DOUBLE_EQUAL(fabs(e.lon), M_PI, 1e-14);
 	CU_ASSERT_DOUBLE_EQUAL(e.lat, 89.0 * M_PI / 180.0, 1e-14);
+
+	/* Keep a small offset from the pole when projecting due south. */
+	geographic_point_init(0, -88, &s);
+	sphere_project(&s, 2.00000001 * M_PI / 180.0, -M_PI, &e);
+	CU_ASSERT_DOUBLE_EQUAL(fabs(e.lon), M_PI, 1e-14);
+	CU_ASSERT_DOUBLE_EQUAL(e.lat, -89.99999999 * M_PI / 180.0, 1e-14);
 }
 
 #if 0
