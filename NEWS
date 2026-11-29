@@ -6,6 +6,9 @@ PostGIS 3.2.11
  - #6010, [raster] Exclude NODATA pixels before polygonizing
           (Paul Ramsey / Clever Elephant)
 
+ - #2536, GT-420, [topology] Mark editable catalogs in unpackaged upgrade scripts
+          (Darafei Praliaskouski)
+
  - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
           1000 times faster (87 s to 0.1 s in our test): each strip is decoded
           once instead of once per tile (reported by Regina Obe; fixed by
@@ -454,6 +457,237 @@ PostGIS 3.2.11
  - GT-1112, Initialize ST_ClusterKMeans cluster assignments before iteration
           (Darafei Praliaskouski)
 
+
+
+- #6163, GT-1017, [geography] Compute ST_Area(geography, false) on the sphere,
+          not on the spheroid scaled to its mean radius (Esteban Zimanyi)
+
+ - GT-941, ST_AsGeobuf encodes properties of domain types by their base type
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-951, Use unsigned indexes in rectangle trees (Darafei Praliaskouski)
+
+ - GT-955, Avoid selectivity crashes for NaN query geometries
+          (Darafei Praliaskouski)
+
+ - GT-953, Fix a memory leak when unstroking an empty polygon ring
+          (Darafei Praliaskouski)
+
+ - #6162, GT-957, GH-1199, Cache repeated envelopes and box2d casts in
+          ST_TileEnvelope and ST_MakeEnvelope queries (108.5 ms to 72.1 ms on a
+          200,000-point test) (John Carmack, Darafei Praliaskouski)
+
+ - GT-936, [sfcgal] Bind deprecated SFCGAL wrappers to their installed CG
+          functions (reported by Arunachalam TKS / Microsoft;
+          fixed by Darafei Praliaskouski)
+
+ - #1764, GT-893, GH-1059, [loader] Keep raster2pgsql overviews aligned,
+          including skew (Darafei Praliaskouski)
+
+ - #2924, GT-919, GH-957, [raster] Raster warps preserve skew and alignment with
+          default geotransforms (reported by Sandro Santilli;
+          fixed by Darafei Praliaskouski)
+
+ - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
+          along the second line, fixing the sign when crossings share a segment
+          (reported by fkcheng; fixed by Darafei Praliaskouski)
+
+ - GT-968, Spatial extent lookups work on GiST indexes with INCLUDE columns:
+          only key attributes are read (Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
+ - GT-974, [geometry] Stop spheroid text output at the stored name
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-966, [geometry] ST_ClosestPointOfApproach and ST_DistanceCPA return NULL
+          and ST_CPAWithin false for tracks without comparable measures;
+          ST_LineInterpolatePoints fills every point of a zero-length line
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-973, [loader] Reject partless lines in shp2pgsql simple mode
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - #5994, GT-964, [upgrade] Views kept from older versions can call the
+          four-argument ST_AsGeoJSON(record) after an upgrade
+          (reported by Paul Ramsey; fixed by Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
+ - GT-972, [loader] Avoid invalid access to short inner rings in shp2pgsql
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-965, [loader] Quote DBF field names in shp2pgsql SQL
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-980, GT-266, [topology] Fix compiler warnings for 64-bit IDs
+          (Nicklas Larsson, Darafei Praliaskouski)
+
+ - GT-985, [raster] Reject NaN quantile inputs (Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - #6063, GT-986, [upgrade] Keep application tables in other schemas when
+          postgis_restore skips same-named PostGIS objects
+          (reported by Robert Aussem; fixed by Darafei Praliaskouski)
+
+ - GT-983, [srs] ST_GeomFromGML resolves spatial references from the PostGIS
+          schema, independent of the caller's search_path (Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-984, [loader] Bound duplicate mapped field names in shp2pgsql
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-989, [raster] Preserve source nodata in ST_Clip with an empty nodata array
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-993, [raster] Reject out-of-range ST_MakeEmptyRaster dimensions
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - #4122, GT-997, GH-1086, [geography] Keep _ST_Expand bounds through I/O
+          (reported by Pavan Deolasee; fixed by Darafei Praliaskouski)
+
+ - GT-1001, [upgrade] Fix spaces in postgis_restore paths
+          (Darafei Praliaskouski)
+
+ - #6031, GT-585, [sfcgal] Fix CG_Extrude on multipolygons with empty members
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
+
+ - GT-999, Reject empty GML curve segments and bound recursive parsing
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-922, GH-1196, GiST @ scans keep EMPTY rows; REINDEX geometry GiST indexes
+          to apply (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)
+
+ - GT-1048, [raster] Keep ST_NearestValue, ST_Neighborhood and callback-based
+          ST_MapAlgebra nearest-pixel scans interruptible (Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-1015, [topology] ST_NewEdgesSplit preserves lineal TopoGeometry relations
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1033, [raster] Fix a NULL-band dereference in ST_Union
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-1024, Resolve helper calls in Populate_Geometry_Columns, AddGeometryColumn
+          and UpdateGeometrySRID (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1016, [topology] ValidateTopology, AsTopoJSON, AddNode, AddEdge and
+          AddFace keep the caller's search_path and take new IDs from the owning
+          sequences (reported by Arunachalam TKS / Microsoft, Sven Klemm /
+          Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
+ - GT-1023, ST_Transform and ST_AsGeoJSON(record) find the PostGIS schema when
+          PostGIS was installed from SQL scripts (reported by Sven Klemm /
+          Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
+ - GT-990, [raster] Respect the out-db setting in ST_FromGDALRaster input
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-996, ST_GeomFromGML and ST_GMLToSQL release the parsed XML document after
+          an error (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+
+PostGIS 3.7.0rc3
+2026/10/20
+
+This version requires GEOS 3.10+, PostgreSQL 14-19beta3, Proj 6.1+, and libgmp.
+To take advantage of all postgis extension features, GEOS 3.15+ is needed.
+To take advantage of all postgis_sfcgal extension features SFCGAL 2.3+ is needed.
+Python 3 is a new requirement to build the documentation.
+
+Visual examples in the docs are off by default. To build docs with them,
+configure with `--with-visual-examples` and make sure you have a running
+PostgreSQL instance; they are then generated automatically when building
+the docs (or explicitly with `make -C regress visual-examples`).
+
+ - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
+          statistics (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1047, Reject circular-arc linearizations above the supported segment count
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1043, Speed up ST_RemoveRepeatedPoints for zero-tolerance multipoints
+          (reported by Evgenios Gkritsis / Athena Research Center and
+          University of Piraeus, Constantinos Patsakis / Athena Research Center
+          and University of Piraeus, George C. Stergiopoulos /
+          AUEB (Athens University of Economics and Business);
+          fixed by Darafei Praliaskouski)
+
+ - #3701, GT-1029, [loader] Quote identifiers in pgsql2shp queries
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
+          raster_overviews views (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - #6157, GT-1025, [geometry] ST_Split returns non-simple lines unchanged for
+          disjoint blades (Darafei Praliaskouski)
+
+ - #6164, GT-1018, [geography] ST_LineLocatePoint returns correct fractions with
+          use_spheroid=false: the spheroid is initialized before sphere
+          calculations (Esteban Zimanyi)
+
+ - #6144, GT-1026, [raster] ST_CreateOverview rejects missing tile-height
+          constraints (reported by amorevosgeo; fixed by Darafei Praliaskouski)
+
+ - #6133, GT-1028, [geography] Fix geography interpolation on meridians and
+          preserve Z/M in ST_LineInterpolatePoint, ST_LineInterpolatePoints, and
+          ST_LineSubstring (Esteban Zimányi, Darafei Praliaskouski)
+
+ - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
+          security-barrier views (requested by Sandro Santilli;
+          implemented by Darafei Praliaskouski)
+
+ - GT-1036, [geography] Avoid crashes in geography ST_Covers and ST_CoveredBy
+          with empty collection members (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - #2133, GT-1056, [raster] Avoid iterator overhead in single-raster
+          ST_MapAlgebra expressions (reported by Regina Obe;
+          fixed by Darafei Praliaskouski)
+
+ - GT-1057, ST_AsMVTGeom, ST_GeometricMedian, ST_PixelAsPolygons and
+          ST_PixelAsCentroids respond to query cancellation; ST_GeoHash caps its
+          length at 20 characters; ST_Buffer and ST_OffsetCurve reject quad_segs
+          outside the range GEOS supports (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1038, [upgrade] postgis_extensions_upgrade() drops deprecated functions
+          only in the schema of the component being upgraded
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+
+ - GT-1044, ST_AsGeobuf handles empty polygon rings (Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+
+ - GT-1045, [topology] ValidateTopology, ValidateTopologyRelation and AsTopoJSON
+          refuse a topology schema that roles outside the caller's membership
+          can write to (reported by Arunachalam TKS / Microsoft, Sven Klemm /
+          Tiger Data; fixed by Darafei Praliaskouski)
+
+ - GT-1078, geography_columns matches the geography type by OID and ignores
+          same-named types from other schemas (reported by Sven Klemm /
+          Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
+          Darafei Praliaskouski)
+
+ - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
+          (Aleksander Alekseev / Tiger Data)
+
+ - #6130, #6128, GT-1004, [geography] Geography distance and intersection no
+          longer treat antipodal edge endpoints as touching (Esteban Zimányi /
+          Université libre de Bruxelles)
+
+ - #6139, GT-1049, [geometry] Fix CurvePolygon winding in ST_IsPolygonCW,
+          ST_IsPolygonCCW, ST_ForcePolygonCW, ST_ForcePolygonCCW and ST_ForceRHR
+          (Darafei Praliaskouski)
 
 PostGIS 3.2.10
 2026/04/14
