@@ -247,18 +247,18 @@ test_band_stats_small_sample_wide_raster(void)
 	rt_bandstats stats;
 	uint32_t x;
 
-	CU_ASSERT(raster != NULL);
+	CU_ASSERT(raster);
 	band = cu_add_band(raster, PT_8BUI, 0, 0);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT(band);
 	for (x = 0; x < 10; x++)
 		rt_band_set_pixel(band, x, 0, x + 1, NULL);
 
 	stats = rt_band_get_summary_stats(band, 0, 0.1, 1, NULL, NULL, NULL);
-	CU_ASSERT(stats != NULL);
+	CU_ASSERT(stats);
 	CU_ASSERT_EQUAL(stats->count, 10);
 	CU_ASSERT_EQUAL(stats->values[9], 10);
 
-	if (stats != NULL)
+	if (stats)
 	{
 		rtdealloc(stats->values);
 		rtdealloc(stats);

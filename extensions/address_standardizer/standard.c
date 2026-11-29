@@ -366,11 +366,11 @@ std_init()
 	STANDARDIZER *std;
 
 	std = (STANDARDIZER *)calloc(1, sizeof(STANDARDIZER));
-	if (std == NULL)
+	if (!std)
 		return NULL;
 
 	std->pagc_p = (PAGC_GLOBAL *)calloc(1, sizeof(PAGC_GLOBAL));
-	if (std->pagc_p == NULL)
+	if (!std->pagc_p)
 	{
 		free(std);
 		return NULL;
@@ -420,7 +420,7 @@ std_ready_standardizer(STANDARDIZER *std)
 {
 	std->misc_stand = init_stand_context(std->pagc_p, std->err_p, 1);
 
-	if (std->misc_stand == NULL)
+	if (!std->misc_stand)
 		return 1;
 	return 0;
 }
@@ -428,13 +428,13 @@ std_ready_standardizer(STANDARDIZER *std)
 void
 std_free(STANDARDIZER *std)
 {
-	if (std == NULL)
+	if (!std)
 		return;
 	DBG("Calling close_stand_process");
-	if (std->pagc_p != NULL)
+	if (std->pagc_p)
 	{
 		close_stand_process(std->pagc_p);
-		if (std->pagc_p->process_errors != NULL)
+		if (std->pagc_p->process_errors)
 		{
 			DBG("Calling close_errors");
 			close_errors(std->pagc_p->process_errors);
@@ -532,7 +532,7 @@ std_standardize_mm(STANDARDIZER *std, char *micro, char *macro, int options)
 	int err;
 
 	stand_address = std->misc_stand;
-	if (stand_address == NULL)
+	if (!stand_address)
 		return NULL;
 
 	if (!micro || (IS_BLANK(micro)))

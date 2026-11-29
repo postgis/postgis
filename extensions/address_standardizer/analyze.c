@@ -150,7 +150,7 @@ install_def_block_table(ENTRY **__hash_table__, ERR_PARAM *__err_param__)
 				 __err_param__,
 				 FALSE);
 		}
-		for (__standard_def__ = __lookup_entry__->DefList; __standard_def__ != NULL;
+		for (__standard_def__ = __lookup_entry__->DefList; __standard_def__;
 		     __standard_def__ = __standard_def__->Next)
 		{
 			if (strcmp(__standard_def__->Standard, __def_block_table__[i].standard) == 0)
@@ -159,7 +159,7 @@ install_def_block_table(ENTRY **__hash_table__, ERR_PARAM *__err_param__)
 			}
 			break;
 		}
-		if (__def_block_table__[i].definition == NULL)
+		if (!__def_block_table__[i].definition)
 		{
 			RET_ERR1("install_def_block_table: Could not find def_block definition for %s\n",
 				 __def_block_table__[i].standard,
@@ -201,7 +201,7 @@ uses macros PAGC_DESTROY_2D_ARRAY, FREE_AND_NULL
 void
 destroy_segments(STZ_PARAM *__stz_info__)
 {
-	if (__stz_info__ == NULL)
+	if (!__stz_info__)
 	{
 		return;
 	}
@@ -933,7 +933,7 @@ shallow_clause_scan(STAND_PARAM *__stand_param__, int cl, int pos)
 	__seg__->End = pos - 1;
 	__seg__->Start = 0;
 	/*-- <revision date='2006-11-02'> Substitute for GetOutputLink </revision> --*/
-	for (__kw__ = __output_link__[__stand_param__->registry[pos]][cl]; __kw__ != NULL; __kw__ = __kw__->OutputNext)
+	for (__kw__ = __output_link__[__stand_param__->registry[pos]][cl]; __kw__; __kw__ = __kw__->OutputNext)
 	{
 		/*-- once we get a short keyword, depart --*/
 		if (__kw__->Length < pos)
@@ -1497,7 +1497,7 @@ output_raw_elements(STAND_PARAM *__stand_param__, ERR_PARAM *__err_param__)
 	}
 	for (lex_pos = FIRST_LEX_POS; lex_pos < __stand_param__->LexNum; lex_pos++)
 	{
-		for (__def__ = __stand_param__->lex_vector[lex_pos].DefList; __def__ != NULL; __def__ = __def__->Next)
+		for (__def__ = __stand_param__->lex_vector[lex_pos].DefList; __def__; __def__ = __def__->Next)
 		{
 			if (__err_param__ == NULL)
 			{
@@ -1527,7 +1527,7 @@ output_raw_elements(STAND_PARAM *__stand_param__, ERR_PARAM *__err_param__)
 	for (stz_no = FIRST_STZ; stz_no < n; stz_no++)
 	{
 		STZ *__cur_stz__ = __stz_list__[stz_no];
-		if (__err_param__ == NULL)
+		if (!__err_param__)
 		{
 			printf("Raw standardization %d with score %f:\n", (stz_no), __cur_stz__->score);
 		}
@@ -1542,7 +1542,7 @@ output_raw_elements(STAND_PARAM *__stand_param__, ERR_PARAM *__err_param__)
 			__def__ = __cur_stz__->definitions[lex_pos];
 			/*-- 2010-11-18 : handle end STOPWORD --*/
 			k = __cur_stz__->output[lex_pos];
-			if (__err_param__ == NULL)
+			if (!__err_param__)
 			{
 				printf("\t(%d) Input %d (%s) text %s mapped to output %d (%s)\n",
 				       lex_pos,

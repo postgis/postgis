@@ -125,7 +125,7 @@ remove_default_defs(PAGC_GLOBAL *glo_p)
 {
 	DEFDEF i;
 
-	if (glo_p->default_def != NULL)
+	if (glo_p->default_def)
 	{
 		for (i = 0; i < DUNIT + 1; i++)
 		{
@@ -379,7 +379,7 @@ is_route(ENTRY *E)
 {
 	DEF *D;
 
-	for (D = E->DefList; D != NULL; D = D->Next)
+	for (D = E->DefList; D; D = D->Next)
 	{
 		if (is_symb_on_list(D->Type, RouteL))
 		{
@@ -805,7 +805,7 @@ new_defs(struct morph *morph_p, DEF **d_p, ENTRY *Cur, int pos, char *LTarget)
 
 	s = (morph_p + pos)->Sym;
 
-	if (Cur != NULL)
+	if (Cur)
 	{
 		return (Cur->DefList);
 	}
@@ -851,7 +851,7 @@ find_def_type(DEF *df, SYMB *slist)
 {
 	DEF *d;
 
-	for (d = df; d != NULL; d = d->Next)
+	for (d = df; d; d = d->Next)
 		if (is_symb_on_list(d->Type, slist))
 			return TRUE;
 	return FALSE;

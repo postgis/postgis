@@ -34,11 +34,11 @@ getStyles(LAYERSTYLE **headRef)
 	}
 
 	getResults = fgets(line, sizeof line, pFile);
-	while (getResults != NULL)
+	while (getResults)
 	{
 
 		// process defined styles
-		while ((getResults != NULL) && strncmp(line, "[Style]", 7) == 0)
+		while ((getResults) && strncmp(line, "[Style]", 7) == 0)
 		{
 			char *styleName = "DefaultStyle";
 			int pointSize = 5;
@@ -50,7 +50,7 @@ getStyles(LAYERSTYLE **headRef)
 			int polygonStrokeWidth = 0;
 
 			getResults = fgets(line, sizeof line, pFile);
-			while ((getResults != NULL) && (strncmp(line, "[Style]", 7) != 0))
+			while ((getResults) && (strncmp(line, "[Style]", 7) != 0))
 			{
 				char *ptr;
 

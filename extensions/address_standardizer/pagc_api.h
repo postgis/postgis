@@ -1095,7 +1095,7 @@ int tokenize_landmark_words(char *, char **);
 #define CLIENT_ERR(PTR) PTR->next_fatal = FALSE
 
 #define MEM_ERR(PTR, WHERE, RET) \
-	if (PTR == NULL) \
+	if (!PTR) \
 	{ \
 		RET_ERR("Insufficient Memory", WHERE, RET); \
 	}
@@ -1125,7 +1125,7 @@ int tokenize_landmark_words(char *, char **);
 		{ \
 			/* Manual calloc: PAGC_CALLOC_STRUC can't clean up prior rows */ \
 			temp_ptr[row_num] = (TYP *)calloc(COLS, sizeof(TYP)); \
-			if (temp_ptr[row_num] == NULL) \
+			if (!temp_ptr[row_num]) \
 			{ \
 				while (row_num) \
 				{ \
@@ -1140,7 +1140,7 @@ int tokenize_landmark_words(char *, char **);
 	}
 
 #define FREE_AND_NULL(PTR) \
-	if (PTR != NULL) \
+	if (PTR) \
 	{ \
 		free(PTR); \
 		PTR = NULL; \
@@ -1213,7 +1213,7 @@ macros for converting and verifying pagc_client args
 #define HANDLE_CHECK 1014
 
 #define CONVERT_HANDLE(NATIVE_PTR, CLIENT_PTR) \
-	if (CLIENT_PTR == NULL) \
+	if (!CLIENT_PTR) \
 		return FALSE; \
 	NATIVE_PTR = (CLIENT_HANDLE *)CLIENT_PTR; \
 	if (NATIVE_PTR->handle_check != HANDLE_CHECK) \
@@ -1257,7 +1257,7 @@ macros for converting and verifying pagc_client args
 
 #define READ_BETA_STRING(DEST, NUM) \
 	DEST = ds_attribute_read_string_field(ctx_p->_beta_attribute_interface, row_num, att->rs_fld_idx[NUM]); \
-	if (DEST == NULL) \
+	if (!DEST) \
 	return FALSE
 
 #define READ_BETA_INT(DEST, NUM) \

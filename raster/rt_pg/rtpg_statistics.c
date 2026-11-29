@@ -1867,7 +1867,7 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 				SPI_freetuptable(SPI_tuptable);
 				SPI_cursor_close(portal);
 				SPI_finish();
-				if (NULL != covvcnts)
+				if (covvcnts)
 					pfree(covvcnts);
 				if (search_values_count)
 					pfree(search_values);
@@ -1960,7 +1960,7 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 				SPI_cursor_close(portal);
 				SPI_finish();
 
-				if (NULL != covvcnts)
+				if (covvcnts)
 					pfree(covvcnts);
 				if (search_values_count) pfree(search_values);
 

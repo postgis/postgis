@@ -78,7 +78,7 @@ lex_init(ERR_PARAM *err_p)
 	PAGC_CALLOC_STRUC(lex, LEXICON, 1, err_p, NULL);
 
 	lex->hash_table = create_hash_table(err_p);
-	if (lex->hash_table == NULL)
+	if (!lex->hash_table)
 	{
 		lex_free(lex);
 		return NULL;
@@ -100,7 +100,7 @@ lex_add_entry(LEXICON *lex, int seq, char *word, char *stdword, SYMB token)
 void
 lex_free(LEXICON *lex)
 {
-	if (lex == NULL)
+	if (!lex)
 		return;
 	destroy_lexicon(lex->hash_table);
 	free(lex);
@@ -131,7 +131,7 @@ create_lexicon(PAGC_GLOBAL *glo_p, const char *lex_name, const char *gaz_name)
 		return NULL;
 	}
 	/* 2009-08-13 : support multiple lexicons */
-	if (gaz_name != NULL)
+	if (gaz_name)
 	{
 		if ((gaz_file = open_aux_file(glo_p, gaz_name)) == NULL)
 			return NULL;
@@ -256,7 +256,7 @@ destroy_lexicon(ENTRY **hash_table)
 	}
 	for (__i__ = 0; __i__ < LEXICON_HTABSIZE; __i__++)
 	{
-		for (__E__ = hash_table[__i__]; __E__ != NULL; __E__ = __F__)
+		for (__E__ = hash_table[__i__]; __E__; __E__ = __F__)
 		{
 			destroy_def_list(__E__->DefList);
 			__F__ = __E__->Next;
@@ -281,7 +281,7 @@ destroy_def_list(DEF *start_def)
 	DEF *cur_def;
 	DEF *next_def = NULL;
 
-	for (cur_def = start_def; cur_def != NULL; cur_def = next_def)
+	for (cur_def = start_def; cur_def; cur_def = next_def)
 	{
 		next_def = cur_def->Next;
 		/* -- Default definitions have no associated text -- */
@@ -307,7 +307,7 @@ find_entry(ENTRY **hash_table, char *lookup_str)
 	unsigned __hash_index__; /* -- 2006-11-20 : to return hash table pointer -- */
 
 	__hash_index__ = calc_hash(lookup_str);
-	for (__E__ = hash_table[__hash_index__]; __E__ != NULL; __E__ = __E__->Next)
+	for (__E__ = hash_table[__hash_index__]; __E__; __E__ = __E__->Next)
 	{
 		if (strcmp(lookup_str, __E__->Lookup) == 0)
 		{
@@ -387,7 +387,7 @@ add_dict_entry(ERR_PARAM *err_p, ENTRY **hash_table, char *lookup_str, int def_n
 	ENTRY *E;
 
 	E = find_entry(hash_table, lookup_str);
-	if (E == NULL)
+	if (!E)
 	{
 		unsigned hash_index;
 
@@ -407,7 +407,7 @@ add_dict_entry(ERR_PARAM *err_p, ENTRY **hash_table, char *lookup_str, int def_n
 	else
 	{
 		int err_stat;
-		if (E->DefList == NULL)
+		if (!E->DefList)
 		{
 			RET_ERR("add_dict_entry: Lexical entry lacks definition", err_p, ERR_FAIL);
 		}
@@ -431,7 +431,7 @@ append_new_def(ERR_PARAM *err_p, ENTRY *E, SYMB t, char *text, int def_num)
 {
 
 	DEF *D, *pd, *cd;
-	for (cd = E->DefList, pd = NULL; cd != NULL; cd = cd->Next)
+	for (cd = E->DefList, pd = NULL; cd; cd = cd->Next)
 	{
 		pd = cd;
 		/* -- avoid duplication except for local entries -- */
@@ -444,7 +444,7 @@ append_new_def(ERR_PARAM *err_p, ENTRY *E, SYMB t, char *text, int def_num)
 	{
 		return ERR_FAIL;
 	}
-	if (pd == NULL)
+	if (!pd)
 	{
 		E->DefList = D;
 	}

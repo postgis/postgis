@@ -58,7 +58,7 @@ init_errors(PAGC_GLOBAL *pagc_glo_p, const char *log_name)
 	ERR_REC *err_mem;
 
 	err_p = (ERR_PARAM *)malloc(sizeof(ERR_PARAM));
-	if (err_p == NULL)
+	if (!err_p)
 	{
 #ifndef NO_STDERR_OUTPUT
 		PRINT_ERROR("%s\n", "FATAL ERROR : Could not allocate memory for pagc_init_errors");
@@ -69,14 +69,14 @@ init_errors(PAGC_GLOBAL *pagc_glo_p, const char *log_name)
 	/* -- set up first record -- */
 	RESET_ERR_P;
 	/* -- a null log_name means we don't log , but collect -- */
-	if (log_name == NULL)
+	if (!log_name)
 	{
 		err_p->stream = NULL;
 	}
 	else
 	{
 		err_p->stream = open_error_log(log_name, pagc_glo_p->_file_sys, err_p);
-		if (err_p->stream == NULL)
+		if (!err_p->stream)
 		{
 			FREE_AND_NULL(err_p);
 #ifndef NO_STDERR_OUTPUT
@@ -98,7 +98,7 @@ close_errors(ERR_PARAM *err_p)
 	int is_fatal_error;
 	char err_out_buf[MAXSTRLEN];
 
-	if (err_p == NULL)
+	if (!err_p)
 	{
 		return;
 	}
@@ -134,7 +134,7 @@ turn_off_error_log(ERR_PARAM *err_p)
 {
 	ERR_REC *err_mem;
 
-	if ((err_p == NULL) || (err_p->stream == NULL))
+	if ((!err_p) || (!err_p->stream))
 	{
 		return FALSE;
 	}
@@ -156,7 +156,7 @@ empty_errors(ERR_PARAM *err_p, int *is_fatal, char *err_dest)
 
 	ERR_REC *err_mem;
 
-	if (err_p == NULL)
+	if (!err_p)
 	{
 		return FALSE;
 	}
@@ -199,7 +199,7 @@ open_error_log(const char *client_log_name, DS_Handle _file_sys_p, ERR_PARAM *er
 	char *alloc_log_name;
 	FILE *error_file;
 
-	if (client_log_name != NULL)
+	if (client_log_name)
 	{
 		/* -- will overwrite previous log in same location -- */
 		OPEN_ALLOCATED_NAME(
@@ -234,7 +234,7 @@ register_error(ERR_PARAM *err_p)
 		return;
 	}
 	/* -- print it out immediately, if we're logging -- */
-	if (err_p->stream != NULL)
+	if (err_p->stream)
 	{
 		fprintf(err_p->stream, "%s\n", err_p->error_buf);
 		fflush(err_p->stream);

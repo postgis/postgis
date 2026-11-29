@@ -382,7 +382,7 @@ rtpg_getSR(int32_t srid)
 	/* Resolve spatial_ref_sys in the install schema, not via search_path */
 	postgis_initialize_cache();
 	srs_table = postgis_spatial_ref_sys();
-	if (NULL == srs_table)
+	if (!srs_table)
 	{
 		elog(ERROR, "rtpg_getSR: Could not find the PostGIS installation schema");
 		return NULL;

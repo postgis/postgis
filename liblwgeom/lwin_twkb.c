@@ -272,7 +272,7 @@ static LWLINE* lwline_from_twkb_state(twkb_parse_state *s)
 	/* Read coordinates */
 	pa = ptarray_from_twkb_state(s, npoints);
 
-	if (pa == NULL)
+	if (!pa)
 		return lwline_construct_empty(SRID_UNKNOWN, s->has_z, s->has_m);
 
 	if( s->check & LW_PARSER_CHECK_MINPOINTS && pa->npoints < 2 )
@@ -317,7 +317,7 @@ static LWPOLY* lwpoly_from_twkb_state(twkb_parse_state *s)
 		POINTARRAY *pa = ptarray_from_twkb_state(s, npoints);
 
 		/* Skip empty rings */
-		if (pa == NULL)
+		if (!pa)
 			continue;
 
 		/* Force first and last points to be the same. */

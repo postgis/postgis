@@ -226,7 +226,7 @@ parse_file_name(const char *input_path_name, char global_path_separator, char *o
 	{
 		while (src < end_ptr)
 		{
-			if (dest != NULL)
+			if (dest)
 			{
 				*dest++ = *src;
 			}
@@ -235,7 +235,7 @@ parse_file_name(const char *input_path_name, char global_path_separator, char *o
 		src++;
 	}
 	/* -- copy from endptr to end to output file name -- */
-	if (dest != NULL)
+	if (dest)
 	{
 		BLANK_STRING(dest);
 	}
@@ -266,7 +266,7 @@ combine_path_file(char global_path_separator, char *input_head, char *input_tail
 	combine_buf[0] = global_path_separator;
 	combine_buf[1] = SENTINEL;
 
-	if ((input_head != NULL) && (input_head[0] != SENTINEL))
+	if (input_head && (input_head[0] != SENTINEL))
 	{
 		append_string_to_max(output_path_name, input_head, PATHNAME_LEN);
 
@@ -364,7 +364,7 @@ establish_directory(char *c_w_d, char *p_s)
 	char *c_w_d_ptr;
 
 	c_w_d_ptr = getcwd(c_w_d, (PATHNAME_LEN - 1));
-	if (c_w_d_ptr == NULL)
+	if (!c_w_d_ptr)
 	{
 		return FALSE;
 	}

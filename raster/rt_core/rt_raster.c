@@ -1076,7 +1076,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	height = (int)floor((row_max - row_min) / fabs(det)) + 1;
 
 	raster = rt_raster_new(width, height);
-	if (raster == NULL)
+	if (!raster)
 	{
 		rterror("rt_raster_compute_skewed_raster: Could not create output raster");
 		return NULL;
@@ -2609,8 +2609,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	    3, "Suggested raster envelope: %f, %f, %f, %f", extent.MinX, extent.MinY, extent.MaxX, extent.MaxY);
 
 	/* user-defined scale */
-	if ((NULL != scale_x) && (NULL != scale_y) && (!isnan(*scale_x) && *scale_x != 0.0) &&
-	    (!isnan(*scale_y) && *scale_y != 0.0))
+	if (scale_x && (scale_y) && (!isnan(*scale_x) && *scale_x != 0.0) && (!isnan(*scale_y) && *scale_y != 0.0))
 	{
 		/* for now, force scale to be in left-right, top-down orientation */
 		_scale[0] = fabs(*scale_x);
@@ -2955,7 +2954,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			_gt[1] = *scale_x;
 
 			/* check for skew */
-			if (NULL != skew_x && !isnan(*skew_x) && *skew_x != 0.0)
+			if (skew_x && !isnan(*skew_x) && *skew_x != 0.0)
 				_gt[2] = *skew_x;
 		}
 		/* positive scale-y */
@@ -2980,7 +2979,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			_gt[5] = *scale_y;
 
 			/* check for skew */
-			if (NULL != skew_y && !isnan(*skew_y) && *skew_y != 0.0)
+			if (skew_y && !isnan(*skew_y) && *skew_y != 0.0)
 				_gt[4] = *skew_y;
 		}
 	}
@@ -3406,7 +3405,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		dim[0] = _dim[i][0];
 		dim[1] = _dim[i][1];
 		raster = rt_raster_new(dim[0], dim[1]);
-		if (raster == NULL)
+		if (!raster)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
 			return ES_ERROR;
@@ -3451,7 +3450,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		RASTER_DEBUGF(4, "dim = (%d, %d)", dim[0], dim[1]);
 
 		raster = rt_raster_new(dim[0], dim[1]);
-		if (raster == NULL)
+		if (!raster)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
 			return ES_ERROR;
@@ -3494,7 +3493,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 			RASTER_DEBUG(3, "The two rasters provided have no intersection.  Returning no band raster");
 
 			raster = rt_raster_new(0, 0);
-			if (raster == NULL)
+			if (!raster)
 			{
 				rterror("rt_raster_from_two_rasters: Could not create output raster");
 				return ES_ERROR;
@@ -3528,7 +3527,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		dim[0] = off[2] - off[0] + 1;
 		dim[1] = off[3] - off[1] + 1;
 		raster = rt_raster_new(dim[0], dim[1]);
-		if (raster == NULL)
+		if (!raster)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
 			return ES_ERROR;

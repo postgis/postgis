@@ -3219,7 +3219,7 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 		}
 
 		/* The first available band creates the result raster. */
-		if (_rtn == NULL)
+		if (!_rtn)
 		{
 			uint32_t bandNums[1] = {0};
 			_rtn = rt_raster_from_band(_raster, bandNums, 1);

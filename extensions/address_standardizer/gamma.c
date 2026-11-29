@@ -59,7 +59,7 @@ rules_allocated_node_count(const RULES *rules)
 {
 	int node_count;
 
-	if (rules == NULL)
+	if (!rules)
 	{
 		return 0;
 	}
@@ -656,7 +656,7 @@ gamma.c (destroy_rules)
 void
 destroy_rules(RULE_PARAM *r_p)
 {
-	if (r_p != NULL)
+	if (r_p)
 	{
 		DBG("destroy_rules 1");
 		FREE_AND_NULL(r_p->rule_space);
@@ -720,7 +720,7 @@ classify_link(RULE_PARAM *r_p,
 	k->Type = c;
 	k->Weight = w;
 	last_key = o_l[u][c]; /* -- 2006-11-02 : arg -- */
-	if (last_key == NULL)
+	if (!last_key)
 	{
 		o_l[u][c] = k; /* -- 2006-11-02 : arg -- */
 	}
@@ -754,7 +754,7 @@ add_failure_linkage(KW ***o_l, NODE x, NODE u)
 		   appropriate chain -- */
 		fk = o_l[x][cl];
 		k = o_l[u][cl];
-		if (k == NULL)
+		if (!k)
 		{
 			o_l[u][cl] = fk;
 		}
@@ -762,11 +762,11 @@ add_failure_linkage(KW ***o_l, NODE x, NODE u)
 		{
 			/* -- since the chain will be already null-terminated, we only find
 			   the end of the chain if fk is non-null -- */
-			if (fk != NULL)
+			if (fk)
 			{
 				/* -- append to the end of the list and make sure that the longer
 				   lengths go first - this is probably redundant. -- */
-				while (k->OutputNext != NULL)
+				while (k->OutputNext)
 				{
 					k = k->OutputNext;
 				}
@@ -906,7 +906,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 	}
 
 #ifndef BUILD_API
-	if (name != NULL && name[0] != SENTINEL)
+	if (name && name[0] != SENTINEL)
 	{
 		OPEN_ALLOCATED_NAME(sts_name, "sts", sts_file, name, "wb+", _file_sys_p, err_p, FALSE);
 	}
@@ -924,7 +924,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 		}
 
 		found_count++;
-		if (sts_file == NULL)
+		if (!sts_file)
 		{
 			printf("\nRule %d is of type %d (%s)\n: ", i, k->Type, rule_type_names[k->Type]);
 			printf("Input : ");
@@ -936,7 +936,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 		}
 		for (OL = k->Input; *OL != FAIL; OL++)
 		{
-			if (sts_file == NULL)
+			if (!sts_file)
 			{
 				printf("|%d (%s)|", *OL, in_symb_name(*OL));
 			}
@@ -945,7 +945,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 				fprintf(sts_file, "|%d (%s)|", *OL, in_symb_name(*OL));
 			}
 		}
-		if (sts_file == NULL)
+		if (!sts_file)
 		{
 			printf("\nOutput: ");
 		}
@@ -956,7 +956,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 		/* -- output the output symbols -- */
 		for (OL = k->Output; *OL != FAIL; OL++)
 		{
-			if (sts_file == NULL)
+			if (!sts_file)
 			{
 				printf("|%d (%s)|", *OL, out_symb_name(*OL));
 			}
@@ -965,7 +965,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 				fprintf(sts_file, "|%d (%s)|", *OL, out_symb_name(*OL));
 			}
 		}
-		if (sts_file == NULL)
+		if (!sts_file)
 		{
 			printf("\nrank %d ( %f): hits %d out of %d\n",
 			       k->Weight,
@@ -993,7 +993,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 		k->hits = 0;
 		k->best = 0;
 	}
-	if (sts_file == NULL)
+	if (!sts_file)
 	{
 		printf("Found %d rules hit\n", found_count);
 	}
@@ -1004,7 +1004,7 @@ output_rule_statistics(RULE_PARAM *r_p, ERR_PARAM *err_p, char *name, DS_Handle 
 	/* -- start over -- */
 	r_p->total_key_hits = 0;
 	r_p->total_best_keys = 0;
-	if (sts_file != NULL)
+	if (sts_file)
 	{
 		fflush(sts_file);
 		fclose(sts_file);

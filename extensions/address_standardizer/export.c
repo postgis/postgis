@@ -276,7 +276,7 @@ send_fields_to_stream(char **__standard_fields__, FILE *__dest_file__, int opt, 
 				}
 				append_string_to_max(__line_buf__, __source_end_tag__, STREAM_BUF_SIZE);
 			}
-			if (__dest_file__ != NULL)
+			if (__dest_file__)
 			{
 				fprintf(__dest_file__, "%s", __line_buf__);
 			}
@@ -288,7 +288,7 @@ send_fields_to_stream(char **__standard_fields__, FILE *__dest_file__, int opt, 
 	}
 	if (opt < NO_FORMAT)
 	{
-		if (__dest_file__ != NULL)
+		if (__dest_file__)
 		{
 			fprintf(__dest_file__,
 				"%s\n",
@@ -299,7 +299,7 @@ send_fields_to_stream(char **__standard_fields__, FILE *__dest_file__, int opt, 
 			printf("%s\n", (is_landmark ? __landmark_record_end_tag__[opt] : __record_end_tag__[opt]));
 		}
 	}
-	if (__dest_file__ != NULL)
+	if (__dest_file__)
 	{
 		fflush(__dest_file__);
 	}
@@ -331,7 +331,7 @@ _get_standard_(STAND_PARAM *__stand_param__, int lex_pos, int output_sym)
 
 		DEF *__scan_DEF__;
 
-		for (__scan_DEF__ = __stand_param__->lex_vector[lex_pos].DefList; __scan_DEF__ != NULL;
+		for (__scan_DEF__ = __stand_param__->lex_vector[lex_pos].DefList; __scan_DEF__;
 		     __scan_DEF__ = __scan_DEF__->Next)
 		{
 			if (__scan_DEF__->Type == ORD)

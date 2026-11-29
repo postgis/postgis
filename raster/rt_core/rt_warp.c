@@ -552,8 +552,8 @@ rt_raster_gdal_warp(rt_raster raster,
 		_scale[1] = fabs((extent.MaxY - extent.MinY) / ((double)_dim[1]));
 	}
 
-	if (((NULL != scale_x) && (!isnan(*scale_x) && *scale_x != 0.0)) &&
-	    ((NULL != scale_y) && (!isnan(*scale_y) && *scale_y != 0.0)))
+	if ((scale_x && (!isnan(*scale_x) && *scale_x != 0.0)) &&
+	    (scale_y && (!isnan(*scale_y) && *scale_y != 0.0)))
 	{
 		_scale[0] = fabs(*scale_x);
 		_scale[1] = fabs(*scale_y);
@@ -562,7 +562,7 @@ rt_raster_gdal_warp(rt_raster raster,
 			_scale[0] /= 10;
 			_scale[1] /= 10;
 		}
-		else if (src_srs == NULL || dst_srs == NULL || strcmp(src_srs, dst_srs) == 0)
+		else if (!src_srs || !dst_srs || strcmp(src_srs, dst_srs) == 0)
 		{
 			if (rt_raster_get_envelope(raster, &extent) != ES_NONE)
 			{
@@ -584,8 +584,7 @@ rt_raster_gdal_warp(rt_raster raster,
 	{
 		_scale[0] = fabs(_gt[1]);
 		_scale[1] = fabs(_gt[5]);
-		if (NULL != src_srs && NULL != dst_srs && strcmp(src_srs, dst_srs) != 0 && NULL == skew_x &&
-		    NULL == skew_y)
+		if (src_srs && dst_srs && strcmp(src_srs, dst_srs) != 0 && !skew_x && !skew_y)
 		{
 			_dim[0] = suggested_dim[0];
 			_dim[1] = suggested_dim[1];
@@ -598,7 +597,7 @@ rt_raster_gdal_warp(rt_raster raster,
 	if (NULL != skew_x)
 	{
 		_skew[0] = *skew_x;
-		if (NULL != scale_x && *scale_x < 0.)
+		if (scale_x && *scale_x < 0.)
 			_skew[0] *= -1;
 	}
 	if (NULL != skew_y)
@@ -798,10 +797,10 @@ rt_raster_gdal_warp(rt_raster raster,
 	rt_raster_get_geotransform_matrix(rast, _gt);
 
 	/* handle negative scale-x or positive scale-y (same as original) */
-	if ((NULL != scale_x && *scale_x < 0.) || (NULL != scale_y && *scale_y > 0))
+	if ((scale_x && *scale_x < 0.) || (scale_y && *scale_y > 0))
 	{
 		double _w[2] = {0};
-		if (NULL != scale_x && *scale_x < 0.)
+		if (scale_x && *scale_x < 0.)
 		{
 			if (rt_raster_cell_to_geopoint(rast, rast->width, 0, &(_w[0]), &(_w[1]), NULL) != ES_NONE)
 			{
@@ -812,10 +811,10 @@ rt_raster_gdal_warp(rt_raster raster,
 			}
 			_gt[0] = _w[0];
 			_gt[1] = *scale_x;
-			if (NULL != skew_x && !isnan(*skew_x) && *skew_x != 0.0)
+			if (skew_x && !isnan(*skew_x) && *skew_x != 0.0)
 				_gt[2] = *skew_x;
 		}
-		if (NULL != scale_y && *scale_y > 0)
+		if (scale_y && *scale_y > 0)
 		{
 			if (rt_raster_cell_to_geopoint(rast, 0, rast->height, &(_w[0]), &(_w[1]), NULL) != ES_NONE)
 			{
@@ -826,7 +825,7 @@ rt_raster_gdal_warp(rt_raster raster,
 			}
 			_gt[3] = _w[1];
 			_gt[5] = *scale_y;
-			if (NULL != skew_y && !isnan(*skew_y) && *skew_y != 0.0)
+			if (skew_y && !isnan(*skew_y) && *skew_y != 0.0)
 				_gt[4] = *skew_y;
 		}
 	}

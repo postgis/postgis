@@ -1914,14 +1914,14 @@ _lwt_MakeRingShell(LWT_TOPOLOGY *topo, LWT_ELEMID *signed_edge_ids, uint64_t num
 				break;
 			}
 		}
-		if (edge == NULL)
+		if (!edge)
 		{
 			_lwt_release_edges(ring_edges, numedges);
 			lwerror("missing edge that was found in ring edges loop");
 			return NULL;
 		}
 
-		if (pa == NULL)
+		if (!pa)
 		{
 			pa = ptarray_clone_deep(edge->geom->points);
 			if (eid < 0)
@@ -3961,7 +3961,7 @@ lwt_RemIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID id)
 
 	n = 2;
 	edge = lwt_be_getEdgeByNode(topo, nid, &n, LWT_COL_EDGE_EDGE_ID);
-	if ((n == UINT64_MAX) || (edge == NULL))
+	if ((n == UINT64_MAX) || (!edge))
 	{
 		lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
 		return -1;
@@ -4510,7 +4510,7 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 	ids[1] = eid2;
 	nedges = 2;
 	edges = lwt_be_getEdgeById(topo, ids, &nedges, LWT_COL_EDGE_ALL);
-	if ((nedges == UINT64_MAX) || (edges == NULL))
+	if ((nedges == UINT64_MAX) || !edges)
 	{
 		lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
 		return -1;
@@ -6732,7 +6732,7 @@ _lwt_EdgeRingIterator_begin(LWT_EDGERING *er)
 	else
 		ret->curelem = NULL;
 	ret->curelemidx = 0;
-	ret->curidx = (ret->curelem == NULL || ret->curelem->left) ? 0 : ret->curelem->edge->geom->points->npoints - 1;
+	ret->curidx = (!ret->curelem || ret->curelem->left) ? 0 : ret->curelem->edge->geom->points->npoints - 1;
 	return ret;
 }
 
@@ -7193,7 +7193,7 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY *topo, LWT_EDGERING *ring, LWT_EDGERING
 		static const int STRTREE_NODE_CAPACITY = 10;
 		LWDEBUG(1, "Building STRtree");
 		shells->tree = GEOSSTRtree_create(STRTREE_NODE_CAPACITY);
-		if (shells->tree == NULL)
+		if (!shells->tree)
 		{
 			lwerror("Could not create GEOS STRTree: %s", lwgeom_geos_errmsg);
 			return -1;

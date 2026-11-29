@@ -557,7 +557,7 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 	/* specify SRID */
 	lwgeom_set_srid(mpoly, rt_raster_get_srid(raster));
 
-	if (mpoly != NULL)
+	if (mpoly)
 	{
 		/* convert to multi */
 		if (!lwgeom_is_collection(mpoly))
@@ -1285,7 +1285,7 @@ rt_raster_gdal_polygonize(
 		do
 		{
 			ggeom = (GEOSGeometry *)LWGEOM2GEOS(lwgeom, 0);
-			if (ggeom == NULL)
+			if (!ggeom)
 			{
 				rtwarn("Cannot test geometry for validity");
 				break;
@@ -1304,7 +1304,7 @@ rt_raster_gdal_polygonize(
 
 			/* make geometry valid */
 			lwgeomValid = lwgeom_make_valid(lwgeom);
-			if (lwgeomValid == NULL)
+			if (!lwgeomValid)
 			{
 				rtwarn("Cannot fix invalid geometry");
 				break;

@@ -262,7 +262,7 @@ DeleteNextSlotFromStdCache(StdPortalCache *STDCache)
 	MemoryContext old_context;
 
 	DBG("Enter: DeleteNextSlotFromStdCache");
-	if (STDCache->StdCache[STDCache->NextSlot].std != NULL)
+	if (STDCache->StdCache[STDCache->NextSlot].std)
 	{
 		StdCacheItem *ce = &STDCache->StdCache[STDCache->NextSlot];
 		DBG("Removing STD cache entry ('%s', '%s', '%s') index %d",
@@ -310,7 +310,7 @@ AddToStdPortalCache(StdPortalCache *STDCache, char *lextab, char *gaztab, char *
 		     rultab);
 
 	/* if the NextSlot in the cache is used, then delete it */
-	if (STDCache->StdCache[STDCache->NextSlot].std != NULL)
+	if (STDCache->StdCache[STDCache->NextSlot].std)
 	{
 #ifdef DEBUG
 		StdCacheItem *ce = &STDCache->StdCache[STDCache->NextSlot];
@@ -383,7 +383,7 @@ GetStdPortalCache(FunctionCallInfo fcinfo)
 
 	DBG("Enter: GetStdPortalCache");
 	/* create it if we don't already have one for this portal */
-	if (fcinfo->flinfo->fn_extra == NULL)
+	if (!fcinfo->flinfo->fn_extra)
 	{
 		MemoryContext old_context;
 
@@ -688,7 +688,7 @@ load_lex(LEXICON *lex, char *tab)
 
 	/* get the sql for the lexicon records and prepare the query */
 	SPIplan = SPI_prepare(sql, 0, NULL);
-	if (SPIplan == NULL)
+	if (!SPIplan)
 	{
 		elog(NOTICE, "load_lex: couldn't create query plan for the lex data via SPI (%s)", sql);
 		return -1;
@@ -705,7 +705,7 @@ load_lex(LEXICON *lex, char *tab)
 		// DBG("calling SPI_cursor_fetch");
 		SPI_cursor_fetch(SPIportal, TRUE, TUPLIMIT);
 
-		if (SPI_tuptable == NULL)
+		if (!SPI_tuptable)
 		{
 			elog(NOTICE, "load_lex: SPI_tuptable is NULL");
 			return -1;
@@ -816,7 +816,7 @@ load_rules(RULES *rules, char *tab)
 
 	/* get the sql for the lexicon records and prepare the query */
 	SPIplan = SPI_prepare(sql, 0, NULL);
-	if (SPIplan == NULL)
+	if (!SPIplan)
 	{
 		elog(NOTICE, "load_rules: couldn't create query plan for the rule data via SPI (%s)", sql);
 		return -1;
@@ -833,7 +833,7 @@ load_rules(RULES *rules, char *tab)
 		// DBG("calling SPI_cursor_fetch");
 		SPI_cursor_fetch(SPIportal, TRUE, TUPLIMIT);
 
-		if (SPI_tuptable == NULL)
+		if (!SPI_tuptable)
 		{
 			elog(NOTICE, "load_rules: SPI_tuptable is NULL");
 			return -1;

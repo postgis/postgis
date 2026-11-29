@@ -80,7 +80,7 @@ test_hash_get()
 	hash_t *hash = hash_new();
 	hash_set(hash, "foo", "bar");
 	assert(0 == strcmp("bar", hash_get(hash, "foo")));
-	assert(NULL == hash_get(hash, "bar"));
+	assert(!hash_get(hash, "bar"));
 }
 
 void

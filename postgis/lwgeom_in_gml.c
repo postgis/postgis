@@ -1362,7 +1362,7 @@ static LWGEOM* parse_gml_polygon(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	}
 
 	/* Exterior Ring is mandatory */
-	if (ppa == NULL || ppa[0] == NULL)
+	if (!ppa || !ppa[0])
 		gml_lwpgerror("invalid GML representation", 44);
 
 	if (srs.srid != *root_srid && *root_srid != SRID_UNKNOWN)
@@ -1473,7 +1473,7 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	parse_gml_srs(xnode, &srs);
 
 	/* PolygonPatch/exterior */
-	for (xa = xnode->children; xa != NULL; xa = xa->next)
+	for (xa = xnode->children; xa; xa = xa->next)
 	{
 		if (!is_gml_namespace(xa, false))
 			continue;
@@ -1481,7 +1481,7 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 			continue;
 
 		/* PolygonPatch/exterior/LinearRing */
-		for (xb = xa->children; xb != NULL; xb = xb->next)
+		for (xb = xa->children; xb; xb = xb->next)
 		{
 			if (xb->type != XML_ELEMENT_NODE)
 				continue;
@@ -1507,7 +1507,7 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 		gml_lwpgerror("invalid GML representation", 48);
 
 	/* PolygonPatch/interior */
-	for (ring = 1, xa = xnode->children; xa != NULL; xa = xa->next)
+	for (ring = 1, xa = xnode->children; xa; xa = xa->next)
 	{
 		if (xa->type != XML_ELEMENT_NODE)
 			continue;
@@ -1517,7 +1517,7 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 			continue;
 
 		/* PolygonPatch/interior/LinearRing */
-		for (xb = xa->children; xb != NULL; xb = xb->next)
+		for (xb = xa->children; xb; xb = xb->next)
 		{
 			if (xb->type != XML_ELEMENT_NODE)
 				continue;
@@ -1539,7 +1539,7 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	}
 
 	/* Exterior Ring is mandatory */
-	if (ppa == NULL || ppa[0] == NULL)
+	if (!ppa || !ppa[0])
 		gml_lwpgerror("invalid GML representation", 50);
 
 	if (srs.srid != *root_srid && *root_srid != SRID_UNKNOWN)
