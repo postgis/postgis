@@ -165,6 +165,16 @@ SELECT 'unrelated type metadata', count(*)
 	AND f_table_name = 'labels';
 DROP TABLE geometry_metadata.labels;
 DROP TYPE geometry_metadata.geometry;
+
+-- A same-named geography type must not appear in geography_columns.
+CREATE TYPE geometry_metadata.geography AS ENUM ('example');
+CREATE TABLE geometry_metadata.regions (region geometry_metadata.geography);
+SELECT 'unrelated geography type metadata', count(*)
+	FROM geography_columns
+	WHERE f_table_schema = 'geometry_metadata'
+	AND f_table_name = 'regions';
+DROP TABLE geometry_metadata.regions;
+DROP TYPE geometry_metadata.geography;
 DROP TABLE geometry_metadata.points;
 DROP SCHEMA geometry_metadata;
 
