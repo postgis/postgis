@@ -1136,6 +1136,8 @@ msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>BOX 3B</code>"
 msgstr ""
+"(numero di token <code>15</code>): Il <emphasis role=\"bold\">3B</emphasis> "
+"in <code>BOX 3B</code>"
 
 #. Tag: para
 #, no-c-format
@@ -1143,6 +1145,8 @@ msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
 "<code>RR 7</code>"
 msgstr ""
+"(numero di token <code>8</code>): Il <emphasis role=\"bold\">RR</emphasis> "
+"in <code>RR 7</code>"
 
 #. Tag: para
 #, no-c-format
@@ -1150,6 +1154,8 @@ msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
 "in <code>APT 3B</code>"
 msgstr ""
+"(numero di token <code>16</code>): Il <emphasis role=\"bold\">APT</emphasis>"
+" in <code>APT 3B</code>"
 
 #. Tag: para
 #, no-c-format
@@ -1188,7 +1194,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "integer: definition number?"
-msgstr ""
+msgstr "numero intero: definizione di numero?"
 
 #. Tag: para
 #, no-c-format
@@ -1198,7 +1204,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "text: the standardized replacement word"
-msgstr ""
+msgstr "testo: la parola sostitutiva standardizzata"
 
 #. Tag: para
 #, no-c-format
@@ -1241,13 +1247,15 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Address Standardizer Functions"
-msgstr ""
+msgstr "Funzioni di standardizzazione degli indirizzi"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Returns a json formatted text listing the parse tokens and standardizations"
 msgstr ""
+"Restituisce un testo formattato json che elenca i token di parse e le "
+"standardizzazioni"
 
 #. Tag: para
 #, no-c-format
@@ -1264,6 +1272,7 @@ msgstr ""
 #, no-c-format
 msgid "For single line addresses use just <varname>micro</varname>"
 msgstr ""
+"Per gli indirizzi a riga singola utilizzare solo <varname>micro</varname>"
 
 #. Tag: para
 #, no-c-format
@@ -1277,7 +1286,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Elements returned in the json document are"
-msgstr ""
+msgstr "Gli elementi restituiti nel documento json sono"
 
 #. Tag: para
 #, no-c-format
@@ -1294,6 +1303,9 @@ msgid ""
 "The set of rules matching the input and the corresponding score for each. "
 "The first rule (highest scoring) is what is used for standardization"
 msgstr ""
+"L'insieme delle regole che corrispondono all'input e il punteggio relativo "
+"per ciascuna di esse. La prima regola (con il punteggio più alto) è quella "
+"utilizzata per la standardizzazione."
 
 #. Tag: para
 #, no-c-format
@@ -1301,11 +1313,14 @@ msgid ""
 "The standardized address elements <xref linkend=\"stdaddr\"/> that would be "
 "returned when running <xref linkend=\"standardize_address\"/>"
 msgstr ""
+"Gli elementi di indirizzo standardizzati <xref linkend=\"stdaddr\"/> che "
+"verrebbero restituiti durante l'esecuzione di <xref "
+"linkend=\"standardize_address\"/>"
 
 #. Tag: para
 #, no-c-format
 msgid "Availability: 3.4.0"
-msgstr ""
+msgstr "Disponibilità: 3.4.0"
 
 #. Tag: title
 #, no-c-format
@@ -1315,12 +1330,13 @@ msgstr "Esempi"
 #. Tag: para
 #, no-c-format
 msgid "Using address_standardizer_data_us extension"
-msgstr ""
+msgstr "Utilizzo dell'estensione address_standardizer_data_us"
 
 #. Tag: para
 #, no-c-format
 msgid "Variant 1: Single line address and returning the input tokens"
 msgstr ""
+"Variante 1: indirizzo a riga singola e restituzione dei token di ingresso"
 
 #. Tag: para
 #, no-c-format
@@ -1328,6 +1344,8 @@ msgid ""
 "Variant 2: Multi line address and returning first rule input mappings and "
 "score"
 msgstr ""
+"Variante 2: indirizzo multilinea e restituzione delle mappature di ingresso "
+"della prima regola e del punteggio"
 
 #. Tag: title
 #, no-c-format
@@ -1340,11 +1358,13 @@ msgid ""
 ", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
 "linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Takes a 1 line address and breaks into parts"
-msgstr ""
+msgstr "Prende un indirizzo di 1 riga e lo suddivide in parti"
 
 #. Tag: para
 #, no-c-format
@@ -1364,12 +1384,12 @@ msgstr "Disponibilità: 2.2.0"
 #. Tag: para
 #, no-c-format
 msgid "Single Address"
-msgstr ""
+msgstr "Indirizzo singolo"
 
 #. Tag: para
 #, no-c-format
 msgid "Table of addresses"
-msgstr ""
+msgstr "Tabella degli indirizzi"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -1389,7 +1409,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Variant 1: Takes an address as a single line."
-msgstr ""
+msgstr "Variante 1: prende un indirizzo come una singola riga."
 
 #. Tag: para
 #, no-c-format
@@ -1405,6 +1425,8 @@ msgstr ""
 msgid ""
 "Variant 1: Single line address. This doesn't work well with non-US addresses"
 msgstr ""
+"Variante 1: indirizzo a riga singola. Non funziona bene con gli indirizzi "
+"non statunitensi."
 
 #. Tag: para
 #, no-c-format
@@ -1423,7 +1445,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Variant 2: As a two part Address"
-msgstr ""
+msgstr "Variante 2: come indirizzo in due parti"
 
 #. Tag: title
 #, no-c-format
@@ -2773,6 +2795,8 @@ msgid ""
 "<varname>topo_name</varname> The name of an existing PostGIS topology to "
 "load data into."
 msgstr ""
+"<varname>topo_name</varname> Il nome di una topologia PostGIS esistente in "
+"cui caricare i dati."
 
 #. Tag: para
 #, no-c-format
@@ -40099,7 +40123,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Spatial Queries"
-msgstr ""
+msgstr "Interrogazioni spaziali"
 
 #. Tag: para
 #, no-c-format
@@ -40110,11 +40134,17 @@ msgid ""
 "functions are available, how to use them in queries, and ensuring that "
 "appropriate indexes are in place to provide good performance."
 msgstr ""
+"La ragion d'essere delle basi di dati spaziali è quella di effettuare "
+"all'interno del database le interrogazioni che normalmente richiederebbero "
+"l'impiego di un sistema GIS desktop. Usare PostGIS in maniera efficace "
+"richiede la conoscienza di quali funzioni sono disponibili, come usarle "
+"nelle interrogazioni e la creazione di indici che garantiscano una buona "
+"performance."
 
 #. Tag: title
 #, no-c-format
 msgid "Determining Spatial Relationships"
-msgstr ""
+msgstr "Determinare le relazioni spaziali"
 
 #. Tag: para
 #, no-c-format
@@ -40122,11 +40152,13 @@ msgid ""
 "Spatial relationships indicate how two geometries interact with one another. "
 "They are a fundamental capability for querying geometry."
 msgstr ""
+"Le relazioni spaziali indicano come due geometrie interagiscono tra loro. "
+"Rappresentano la principale capacità di interrogazione delle geometries."
 
 #. Tag: title
 #, no-c-format
 msgid "Dimensionally Extended 9-Intersection Model"
-msgstr ""
+msgstr "Modello dimensionale esteso 9-Intersection"
 
 #. Tag: para
 #, no-c-format
@@ -40138,6 +40170,12 @@ msgid ""
 "two geometries and to classify the relationship between the two geometries "
 "based on the entries in the resulting 'intersection' matrix.\""
 msgstr ""
+"Secondo la specifica <link "
+"xlink:href=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS Simple "
+"Features Implementation Specification for SQL</link>, \"l'approccio di base "
+"per comparare due geometrie è quello di determinare l'interesezione tra gli "
+"interni, i confini e gli esterni di ognuna, classificando così la relazione "
+"tra le due geometrie attraverso la risultante matrice di 'intersezione'.\""
 
 #. Tag: para
 #, no-c-format
@@ -40145,6 +40183,8 @@ msgid ""
 "In the theory of point-set topology, the points in a geometry embedded in 2-"
 "dimensional space are categorized into three sets:"
 msgstr ""
+"Nella teoria della topologia degli insiemi di punti, i punti di una "
+"geometria nello spazio bidimensionale sono categorizzate in 3 insiemi:"
 
 #. Tag: glossterm
 #, no-c-format
@@ -40160,6 +40200,12 @@ msgid ""
 "is the two endpoints. For <varname>POLYGON</varname>s, the boundary is the "
 "linework of the exterior and interior rings."
 msgstr ""
+"Il confine di una geometria è l'insieme di geometrie della dimensione "
+"immediatamente inferiore. Per i <varname>POINT</varname>, che hanno "
+"dimensione 0, il confine è l'insieme vuoto. Il confine di una "
+"<varname>LINESTRING</varname> è l'insieme dei due punti estremi. Per i "
+"<varname>POLYGON</varname>, il confine è l'insieme delle linee che ne "
+"formano il ring esterno e i ring interni."
 
 #. Tag: glossterm
 #, no-c-format
@@ -40175,6 +40221,11 @@ msgid ""
 "between the endpoints. For <varname>POLYGON</varname>s, the interior is the "
 "areal surface inside the polygon."
 msgstr ""
+"L'interno di una geometria è costituito da quei punti della geometria che "
+"non sono parte del confine. Per i <varname>POINT</varname>, l'interno è il "
+"punto stesso. L'interno di una <varname>LINESTRING</varname> è l'insieme dei"
+" punti tra i due estremi. Per i <varname>POLYGON</varname>, l'interno è la "
+"superficie all'interno del poligono."
 
 #. Tag: glossterm
 #, no-c-format
@@ -40188,6 +40239,9 @@ msgid ""
 "embedded; in other words, all points not in the interior or on the boundary "
 "of the geometry. It is a 2-dimensional non-closed surface."
 msgstr ""
+"L'esterno di una geometria è lo spazio attorno al quale la geometria è "
+"immersa; in altre parole, tutti i punti che non fanno parte dell'interno o "
+"del confine della geometria. È una superficie non chiusa a 2 dimensioni."
 
 #. Tag: para
 #, no-c-format
@@ -40199,6 +40253,13 @@ msgid ""
 "dimensions can be formally represented in a 3x3 <emphasis "
 "role=\"bold\">intersection matrix</emphasis>."
 msgstr ""
+"L'articolo <link "
+"xlink:href=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended "
+"9-Intersection Model</link> (DE-9IM) descrive la relazione spatiale tra due "
+"geometrie specificando le dimensioni delle 9 intersezioni tra gli insiemi di"
+" punti sopracitati di ogni geometria. La dimensione dell'intersezione può "
+"essere formalmente rappresentata in una <emphasis role=\"bold\">matrice "
+"d'intersezione</emphasis> 3x3."
 
 #. Tag: para
 #, no-c-format
@@ -40210,6 +40271,12 @@ msgid ""
 "dimension of a set <emphasis>s</emphasis> with the domain of <literal>{0,1,2,"
 "F}</literal>:"
 msgstr ""
+"Per una geometria <emphasis>g</emphasis> <emphasis>Interno</emphasis>, "
+"<emphasis>Confine</emphasis> e <emphasis>Esterno</emphasis> si denotano "
+"usando la notazione <emphasis>I(g)</emphasis>, <emphasis>B(g)</emphasis> ed "
+"<emphasis>E(g)</emphasis>. Inoltre, <emphasis>dim(s)</emphasis> denota la "
+"dimensione di un insieme <emphasis>s</emphasis> nel dominio "
+"<literal>{0,1,2,F}</literal>:"
 
 #. Tag: para
 #, no-c-format
@@ -40237,21 +40304,23 @@ msgid ""
 "Using this notation, the intersection matrix for two geometries <emphasis>a</"
 "emphasis> and <emphasis>b</emphasis> is:"
 msgstr ""
+"Usando questa notazione, la matrice d'intersezione per due geometrie "
+"<emphasis>a</emphasis> e <emphasis>b</emphasis> è:"
 
 #. Tag: emphasis
 #, no-c-format
 msgid "<emphasis role=\"bold\">Interior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Interno</emphasis>"
 
 #. Tag: emphasis
 #, no-c-format
 msgid "<emphasis role=\"bold\">Boundary</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Confine</emphasis>"
 
 #. Tag: emphasis
 #, no-c-format
 msgid "<emphasis role=\"bold\">Exterior</emphasis>"
-msgstr ""
+msgstr "<emphasis role=\"bold\">Esterno</emphasis>"
 
 #. Tag: emphasis
 #, no-c-format
@@ -40371,11 +40440,14 @@ msgid ""
 "represented as the text string '<emphasis role=\"bold\">212101212</"
 "emphasis>'."
 msgstr ""
+"Leggendola da sinistra a destra e dall'alto verso il basso, la matrice "
+"d'intersezione viene rappresentata come la stringa di testo '<emphasis "
+"role=\"bold\">212101212</emphasis>'."
 
 #. Tag: para
 #, no-c-format
 msgid "For more information, refer to:"
-msgstr ""
+msgstr "Per maggiori informazioni si veda:"
 
 #. Tag: para
 #, no-c-format

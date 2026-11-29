@@ -20,7 +20,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Performance Tuning"
-msgstr ""
+msgstr "Optimización del rendimiento"
 
 #. Tag: para
 #, no-c-format
@@ -30,6 +30,11 @@ msgid ""
 "are usually large, so memory-related optimizations generally have more of an "
 "impact on PostGIS than other types of PostgreSQL queries."
 msgstr ""
+"El ajuste del rendimiento de PostGIS es muy similar al ajuste de cualquier "
+"carga de trabajo de PostgreSQL. La única consideración adicional es que las "
+"geometrías y las ráster suelen ser grandes, por lo que las optimizaciones "
+"relacionadas con la memoria suelen tener un mayor impacto en PostGIS que en "
+"otros tipos de consultas de PostgreSQL."
 
 #. Tag: para
 #, no-c-format
@@ -38,6 +43,10 @@ msgid ""
 "href=\"https://wiki.postgresql.org/wiki/"
 "Tuning_Your_PostgreSQL_Server\">Tuning your PostgreSQL Server</link>."
 msgstr ""
+"Para obtener información general sobre cómo optimizar PostgreSQL, consulte "
+"<link "
+"xlink:href=\"https://wiki.postgresql.org/wiki/Tuning_Your_PostgreSQL_Server\">Ajustar"
+" su servidor PostgreSQL</link>."
 
 #. Tag: para
 #, no-c-format
@@ -53,16 +62,19 @@ msgid ""
 "In addition to the Postgres settings, PostGIS has some custom settings which "
 "are listed in <xref linkend=\"PostGIS_GUC\"/>."
 msgstr ""
+"Además de la configuración de Postgres, PostGIS tiene algunas "
+"configuraciones personalizadas que se enumeran en <xref "
+"linkend=\"PostGIS_GUC\"/>."
 
 #. Tag: title
 #, no-c-format
 msgid "Startup"
-msgstr ""
+msgstr "Inicio"
 
 #. Tag: para
 #, no-c-format
 msgid "These settings are configured in <code>postgresql.conf</code>:"
-msgstr ""
+msgstr "Estos ajustes se configuran en <code>postgresql.conf</code>:"
 
 #. Tag: link
 #, fuzzy, no-c-format
@@ -72,7 +84,7 @@ msgstr "constraint_exclusion"
 #. Tag: para
 #, no-c-format
 msgid "Default: partition"
-msgstr ""
+msgstr "Predeterminado: partición"
 
 #. Tag: para
 #, no-c-format
@@ -86,7 +98,7 @@ msgstr ""
 #. Tag: link
 #, no-c-format
 msgid "shared_buffers"
-msgstr ""
+msgstr "buffers_compartidos"
 
 #. Tag: para
 #, no-c-format
@@ -99,6 +111,8 @@ msgid ""
 "Set to about 25% to 40% of available RAM. On windows you may not be able to "
 "set as high."
 msgstr ""
+"Configúre entre el 25 % y el 40 % de la RAM disponible. En Windows es "
+"posible que no pueda configurar un valor tan alto."
 
 #. Tag: para
 #, no-c-format
@@ -121,6 +135,8 @@ msgid ""
 "Sets the maximum number of background processes that the system can support. "
 "This parameter can only be set at server start."
 msgstr ""
+"Establece el número máximo de procesos en segundo plano que el sistema puede"
+" admitir. Este parámetro solo se puede configurar al iniciar el servidor."
 
 #. Tag: title
 #, no-c-format
@@ -6639,6 +6655,9 @@ msgid ""
 "xlink:href=\"https://trac.osgeo.org/postgis/ticket/4125\">https://trac.osgeo."
 "org/postgis/ticket/4125</link>."
 msgstr ""
+"Si se compila con PostgreSQL+JIT, se requiere la versión &gt;=6 de LLVM "
+"<link "
+"xlink:href=\"https://trac.osgeo.org/postgis/ticket/4125\">https://trac.osgeo.org/postgis/ticket/4125</link>."
 
 #. Tag: emphasis
 #, no-c-format
@@ -6652,6 +6671,9 @@ msgid ""
 "Also make sure to enable the drivers you want to use as described in <xref "
 "linkend=\"raster_configuration\"/>."
 msgstr ""
+"GDAL (pseudo opcional) solo si no quieres raster puedes dejarlo fuera. "
+"También asegúrese de habilitar los controladores que desea utilizar como se "
+"describe en <xref linkend=\"raster_configuration\"/>."
 
 #. Tag: para
 #, no-c-format

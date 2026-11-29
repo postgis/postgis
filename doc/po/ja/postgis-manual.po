@@ -17291,6 +17291,11 @@ msgid ""
 "href=\"https://www.postgresql.org/docs/current/sql-altersystem.html\">SQL "
 "ALTER SYSTEM</link>"
 msgstr ""
+"その他の使用例については <link "
+"xlink:href=\"https://www.postgresql.jp/document/current/html/sql-"
+"set.html\">SQL SET</link> と <link "
+"xlink:href=\"https://www.postgresql.jp/document/current/html/sql-"
+"altersystem.html\">SQL ALTER SYSTEM</link> を参照して下さい"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -17475,12 +17480,12 @@ msgstr ""
 msgid ""
 "To set and reset <varname>postgis.gdal_enabled_drivers</varname> for current "
 "session"
-msgstr ""
+msgstr "現在のセッションでの<varname>postgis.gdal_enabled_drivers</varname>の設定とリセット"
 
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database to specific drivers"
-msgstr ""
+msgstr "特定データベースへの新しい接続の全てに対する特定のドライバの設定"
 
 #. Tag: para
 #, no-c-format
@@ -17489,6 +17494,7 @@ msgid ""
 "user access. Also note that database, session, and user settings override "
 "this."
 msgstr ""
+"データベースクラスタの全体に対して全てのドライバを有効にする設定。スーパーユーザアカウントが必要です。データベース、セッション、ユーザの設定が優先されることに注意して下さい。"
 
 #. Tag: para
 #, no-c-format
@@ -17564,7 +17570,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database"
-msgstr ""
+msgstr "特定データベースへの新しい接続の全てに対する設定"
 
 #. Tag: para
 #, no-c-format
@@ -17572,6 +17578,7 @@ msgid ""
 "Setting for whole database cluster. Requires super user access. Also note "
 "that database, session, and user settings override this."
 msgstr ""
+"データベースクラスタの全体に対する設定。スーパーユーザアカウントが必要です。データベース、セッション、ユーザの設定が優先されることに注意して下さい。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -23866,6 +23873,8 @@ msgid ""
 "Canonical example for a Web Mercator tile using a computed tile bounds to "
 "query and clip geometry. This assumes the data.geom column has srid of 4326."
 msgstr ""
+"問い合わせとジオメトリーのクリッピングを行うために計算されたタイル境界を使う Web メルカトルのタイルの標準的な例です。data.geom カラムの "
+"SRID は 4326です。"
 
 #. Tag: para
 #, no-c-format
@@ -24631,7 +24640,7 @@ msgstr ""
 #. Tag: refsection
 #, no-c-format
 msgid "&overlay_gridsize_arg;"
-msgstr ""
+msgstr "&overlay_gridsize_arg;"
 
 #. Tag: para
 #, no-c-format
@@ -24688,6 +24697,8 @@ msgid ""
 ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
 "linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -24842,6 +24853,11 @@ msgid ""
 "linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
 "linkend=\"ST_Multi\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_ClipByBox2D\"/>, <xref linkend=\"ST_Dimension\"/>, <xref "
+"linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Force2D\"/>, <xref "
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
+"linkend=\"ST_Multi\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -25065,7 +25081,7 @@ msgstr ""
 msgid ""
 "<code>max_vertices</code> must be 5 or more, as 5 points are needed to "
 "represent a closed box."
-msgstr ""
+msgstr "閉じたボックスを表現するために必要なポイント数は 5個ですから、<code>max_vertices</code> は 5以上です。"
 
 #. Tag: para
 #, no-c-format
@@ -25169,6 +25185,8 @@ msgid ""
 ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
 "linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
+"linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -25269,6 +25287,9 @@ msgid ""
 "linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>, <xref "
 "linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, <xref "
+"linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -25422,6 +25443,9 @@ msgid ""
 "linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
 "linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, <xref "
+"linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: title
 #, no-c-format
@@ -42128,7 +42152,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Bug Fixes"
-msgstr ""
+msgstr "誤り訂正"
 
 #. Tag: para
 #, no-c-format
@@ -48909,6 +48933,9 @@ msgid ""
 "input vertices must fall already on the specified grid, see <xref "
 "linkend=\"ST_ReducePrecision\"/>."
 msgstr ""
+"元の<code>gridSize</code>を与える場合には "
+"(GEOS-3.9.0以上では必要)、全ての結果頂点が指定されたサイズのグリッドに落ちることが保証されます。予測できる結果を得るには、全ての入力頂点が既に指定したグリッドに落ちている必要があります。<xref"
+" linkend=\"ST_ReducePrecision\"/>をご覧ください。"
 
 #. Tag: para
 #, no-c-format
