@@ -156,6 +156,8 @@ SET postgis.gdal_enabled_drivers = 'GTiff';
 SELECT 'drv_enabled_addband_outdb', outdb_guc_addband_error('/nonexistent/path/outdb_guc.tif');
 SELECT 'drv_enabled_setbandpath', outdb_guc_setbandpath_error(rast, '/nonexistent/path/outdb_guc.tif')
 FROM raster_outdb_template WHERE rid = 1;
+SELECT 'empty_path_setbandpath', outdb_guc_setbandpath_error(rast, '')
+FROM raster_outdb_template WHERE rid = 1;
 
 -- the allow-list matches virtual file system handlers as path components
 SET postgis.gdal_enabled_drivers = 'GTiff';

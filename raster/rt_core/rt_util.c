@@ -486,8 +486,8 @@ rt_util_path_is_network_url(const char *fn)
  * the server's identity, so it needs the same permission as an open.
  * How: a URL anywhere in the path is network access. Otherwise GDAL 3.6+ is
  * asked with VSIIsLocal(); it answers for the outer handler only, so a path
- * that names a second /vsi handler is treated as network access too, while a
- * local archive (/vsizip//data/a.zip/a.tif) stays allowed. Older GDAL cannot
+ * that names a second /vsi handler is treated as network access too; local
+ * archives stay allowed unless a member name contains /vsi. Older GDAL cannot
  * tell: every /vsi path other than /vsimem needs the permission.
  * Opening stays stricter in PostgreSQL: rt_util_gdal_open() first applies
  * postgis.gdal_enabled_drivers, which refuses every /vsi path but /vsimem
@@ -504,7 +504,11 @@ rt_util_gdal_vsi_allowed(const char *fn)
 
 #if POSTGIS_GDAL_VERSION >= 30600
 	/* GDAL knows whether paths resolve to local files. */
-	if (VSIIsLocal(fn) && !strstr(fn + 1, "/vsi"))
+	/* Any second /vsi needs network permission; do not list handlers or boundary
+	 * characters. GDAL composes /vsizip//vsicurl/, /vsizip/{/vsicurl/...},
+	 * /vsisubfile/...,/vsicurl/... and /vsicached?file=/vsicurl/... forms, so
+	 * lists miss forms; archive members containing /vsi also need VSICURL. */
+	if (fn[0] != '\0' && VSIIsLocal(fn) && !strstr(fn + 1, "/vsi"))
 		return true;
 #else
 	/* Older GDAL: preserve the original rule for VSI paths. */
