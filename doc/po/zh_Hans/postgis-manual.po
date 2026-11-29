@@ -4389,6 +4389,8 @@ msgid ""
 ", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
 "linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
 msgstr ""
+", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
+"linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -4414,13 +4416,16 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddNode\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddNode\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Adds a linestring to an existing topology using a tolerance and possibly "
 "splitting existing edges/faces."
-msgstr ""
+msgstr "使用容差将线串添加到现有拓扑中，并在可能的情况下拆分边或面。"
 
 #. Tag: para
 #, no-c-format
@@ -4431,6 +4436,7 @@ msgid ""
 "existing nodes or edges within given tolerance. Existing edges and faces may "
 "be split by the line. New nodes and faces may be added."
 msgstr ""
+"使用容差将线串添加到现有拓扑中，并返回组成该线串的一组带符号的边标识符（负符号表示边的方向与输入线串相反）。指定的线将在给定的容差范围内捕捉到现有的节点或边。现有的边和面可能会被线拆分，并且可能会添加新的节点和面。"
 
 #. Tag: para
 #, no-c-format
@@ -4444,7 +4450,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Enhanced: 3.2.0 added support for returning signed identifier."
-msgstr ""
+msgstr "增强：3.2.0 版本新增了返回符号化标识符的功能。"
 
 #. Tag: para
 #, no-c-format
@@ -4453,6 +4459,9 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddEdge\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddEdge\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -4479,12 +4488,15 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddFace\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddFace\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Load a geometry into an existing topology, snapping and splitting as needed."
-msgstr ""
+msgstr "将几何图形加载到现有拓扑中，并在必要时执行捕捉和拆分操作。"
 
 #. Tag: para
 #, no-c-format
@@ -4492,7 +4504,7 @@ msgid ""
 "Loads a geometry into an existing topology. The given geometry will snap to "
 "existing nodes or edges within given tolerance. Existing edges and faces may "
 "be split as a consequence of the load."
-msgstr ""
+msgstr "将几何图形加载到现有拓扑中。给定的几何图形将在给定的容差范围内捕捉到现有的节点或边。现有的边和面可能会因加载操作而被拆分。"
 
 #. Tag: para
 #, no-c-format
@@ -4505,6 +4517,8 @@ msgid ""
 ", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
 "linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
+"linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"CreateTopology\"/>"
 
 #. Tag: title
 #, no-c-format
@@ -5600,7 +5614,7 @@ msgstr ""
 msgid ""
 "is deprecated as of 3.5.0. Use <xref linkend=\"TopoGeo_AddLineString\"/> "
 "instead."
-msgstr ""
+msgstr "在 3.5.0 版本中已弃用。请改用 <xref linkend=\"TopoGeo_AddLineString\"/>。"
 
 #. Tag: para
 #, no-c-format
@@ -10373,6 +10387,13 @@ msgid ""
 "&reference_cluster; &reference_bbox; &reference_lrs; &reference_trajectory; "
 "&reference_version; &reference_guc; &reference_troubleshooting;"
 msgstr ""
+"&reference_type; &reference_management; &reference_constructor; "
+"&reference_accessor; &reference_editor; &reference_validation; "
+"&reference_srs; &reference_input; &reference_output; &reference_operator; "
+"&reference_relationship; &reference_measure; &reference_overlay; "
+"&reference_processing; &reference_coverage; &reference_transformation; "
+"&reference_cluster; &reference_bbox; &reference_lrs; &reference_trajectory; "
+"&reference_version; &reference_guc; &reference_troubleshooting;"
 
 #. Tag: title
 #, no-c-format
@@ -10816,6 +10837,8 @@ msgid ""
 "represent the linear segments of the supplied geometry, while the "
 "<varname>CIRCULARSTRING</varname>s represent the arc segments."
 msgstr ""
+"<parameter>geom</parameter> 字段中的 <varname>LINESTRING</varname> 表示给定几何体的线段，而 "
+"<varname>CIRCULARSTRING</varname> 表示圆弧线段。"
 
 #. Tag: para
 #, no-c-format
@@ -11213,14 +11236,14 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Return the number of component curves in a CompoundCurve."
-msgstr ""
+msgstr "返回复合曲线中的曲线数量。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Return the number of component curves in a CompoundCurve, zero for an empty "
 "CompoundCurve, or NULL for a non-CompoundCurve input."
-msgstr ""
+msgstr "返回复合曲线中的曲线数量。如果输入为空的复合曲线，则返回0；如果不是复合曲线，则返回NULL。"
 
 #. Tag: para
 #, no-c-format
@@ -11228,11 +11251,13 @@ msgid ""
 ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
 "linkend=\"ST_NumInteriorRings\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 msgstr ""
+", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
+"linkend=\"ST_NumInteriorRings\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Returns the Nth component curve geometry of a CompoundCurve."
-msgstr ""
+msgstr "返回复合曲线（CompoundCurve）中的第N个曲线几何体。"
 
 #. Tag: para
 #, no-c-format
@@ -11241,6 +11266,7 @@ msgid ""
 "starts at 1. Returns NULL if the geometry is not a CompoundCurve or the "
 "index is out of range."
 msgstr ""
+"返回复合曲线（CompoundCurve）中的第N个曲线几何体。索引从1开始。如果输入的几何体不是复合曲线，或者索引超出范围，则返回NULL。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -12345,6 +12371,8 @@ msgid ""
 "afterwards remove the first and last double-quote character. For geometry "
 "column pass as is.\""
 msgstr ""
+"对于表名或命名空间（schema）的名称，如果包含特殊字符或引号，可能需要进行特殊处理。有些用户会使用“标识符转义规则”，“通过加上双引号来生成字符串，然后去掉最前面和最后面的双引号。而对于几何列（geometry"
+" column），则直接传递原始值，而不进行任何额外的处理。”"
 
 #. Tag: para
 #, no-c-format
@@ -15467,43 +15495,43 @@ msgstr ""
 msgid ""
 "This function can be used to quickly preprocess geometries that should be "
 "rendered only within certain bounds."
-msgstr ""
+msgstr "使用此函数可以对仅在特定范围内渲染的几何图形进行快速预处理。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Only geometries of type (MULTI)POLYGON and (MULTI)LINESTRING are evaluated. "
 "Other geometries keep unchanged."
-msgstr ""
+msgstr "只有（MULTI）POLYGON和（MULTI）LINESTRING类型的几何图形会被评估。其他几何图形不会被更改。"
 
 #. Tag: para
 #, no-c-format
 msgid "In contrast to <code>ST_ClipByBox2D()</code> this function"
-msgstr ""
+msgstr "这个函数与 <code>ST_ClipByBox2D()</code> 的区别如下"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "sorts out points without computing new intersection points which avoids "
 "rounding errors and usually increases performance,"
-msgstr ""
+msgstr "此函数通过对点进行排序而不计算新的交点，从而避免了舍入误差，并通常提高了效率，"
 
 #. Tag: para
 #, no-c-format
 msgid "returns a geometry with equal or similar point number,"
-msgstr ""
+msgstr "返回一个具有相同或接近点数的几何图形，"
 
 #. Tag: para
 #, no-c-format
 msgid "leads to the same rendering result within the specified view, and"
-msgstr ""
+msgstr "在指定的绘制范围内产生相同的绘制结果，"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "may introduce self-intersections which would make the resulting geometry "
 "invalid (see example below)."
-msgstr ""
+msgstr "可能会导致自交现象，从而使结果几何图形无效（请参见下方示例）。"
 
 #. Tag: para
 #, no-c-format
@@ -15514,6 +15542,8 @@ msgid ""
 "introduce rendering artifacts if the resulting coordinates are projected "
 "into another (non-cartesian) coordinate system before rendering."
 msgstr ""
+"如果将 <code>cartesian_hint</code> 设置为 "
+"<code>TRUE</code>，则算法会应用额外的优化，包括使用笛卡尔数学，进一步减少结果中的点数。需要注意的是，如果结果坐标被投影到其他（非笛卡尔）坐标系中，使用此可选参数可能会导致绘制中的不自然阴影或噪点。"
 
 #. Tag: para
 #, no-c-format
@@ -15522,6 +15552,8 @@ msgid ""
 "valid. This situation can be checked with <xref linkend=\"ST_IsValid\"/> and "
 "repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
+"对于多边形来说，当前此函数无法保证结果的有效性。可以通过 <xref linkend=\"ST_IsValid\"/> 来检查这种情况，并使用 "
+"<xref linkend=\"ST_MakeValid\"/> 来修复。"
 
 #. Tag: para
 #, no-c-format
@@ -15542,33 +15574,33 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_Intersection\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Intersection\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Removes small parts (polygon rings or linestrings) of a geometry."
-msgstr ""
+msgstr "删除几何图形中的所有小部分（多边形环或线串）。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Returns a <xref linkend=\"geometry\"/> without small parts (exterior or "
 "interior polygon rings, or linestrings)."
-msgstr ""
+msgstr "返回不包含小部分（外环、内环或线串）的 <xref linkend=\"geometry\"/>。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "This function can be used as preprocessing step for creating simplified "
 "maps, e. g. to remove small islands or holes."
-msgstr ""
+msgstr "此函数可用于地图简化中的预处理步骤，例如删除小岛屿或孔洞。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "It evaluates only geometries of type (MULTI)POLYGON and (MULTI)LINESTRING. "
 "Other geometries remain unchanged."
-msgstr ""
+msgstr "只有 (MULTI)POLYGON 和 (MULTI)LINESTRING 类型的几何体会被评估。其他几何体不会发生变化。"
 
 #. Tag: para
 #, no-c-format
@@ -15576,6 +15608,8 @@ msgid ""
 "If <parameter>minSizeX</parameter> is greater than 0, parts are sorted out "
 "if their width is smaller than <parameter>minSizeX</parameter>."
 msgstr ""
+"如果 <parameter>minSizeX</parameter> 大于 0，则会分割出宽度小于 "
+"<parameter>minSizeX</parameter> 的部分。"
 
 #. Tag: para
 #, no-c-format
@@ -15583,6 +15617,8 @@ msgid ""
 "If <parameter>minSizeY</parameter> is greater than 0, parts are sorted out "
 "if their height is smaller than <parameter>minSizeY</parameter>."
 msgstr ""
+"如果 <parameter>minSizeY</parameter> 大于 0，则会分割出高度小于 "
+"<parameter>minSizeY</parameter> 的部分。"
 
 #. Tag: para
 #, no-c-format
@@ -15590,76 +15626,78 @@ msgid ""
 "Both <parameter>minSizeX</parameter> and <parameter>minSizeY</parameter> are "
 "measured in coordinate system units of the geometry."
 msgstr ""
+"<parameter>minSizeX</parameter> 和 <parameter>minSizeY</parameter> "
+"都是以几何体坐标系的单位进行度量的。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "For polygon types, evaluation is done separately for each ring which can "
 "lead to one of the following results:"
-msgstr ""
+msgstr "对于多边形类型，评估是针对每个环单独进行的，可能会得出以下结果之一："
 
 #. Tag: para
 #, no-c-format
 msgid "the original geometry,"
-msgstr ""
+msgstr "原始几何图形，"
 
 #. Tag: para
 #, no-c-format
 msgid "a POLYGON with all rings with less vertices,"
-msgstr ""
+msgstr "所有环的顶点减少的多边形 (POLYGON)，"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "a POLYGON with a reduced number of interior rings (having possibly less "
 "vertices),"
-msgstr ""
+msgstr "内环数量减少的多边形 (POLYGON)（可能还会减少顶点数），"
 
 #. Tag: para
 #, no-c-format
 msgid "a POLYGON EMPTY, or"
-msgstr ""
+msgstr "POLYGON EMPTY，或者"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "a MULTIPOLYGON with a reduced number of polygons (having possibly less "
 "interior rings or vertices), or"
-msgstr ""
+msgstr "一个多边形数量减少的 MULTIPOLYGON（可能还减少了内部环的数量或顶点数），或者"
 
 #. Tag: para
 #, no-c-format
 msgid "a MULTIPOLYGON EMPTY."
-msgstr ""
+msgstr "MULTIPOLYGON EMPTY。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "For linestring types, evaluation is done for each linestring which can lead "
 "to one of the following results:"
-msgstr ""
+msgstr "对于线串类型，评估是针对每个线串进行的，因此可能会得出以下结果："
 
 #. Tag: para
 #, no-c-format
 msgid "a LINESTRING with a reduced number of vertices,"
-msgstr ""
+msgstr "一个顶点数减少的 LINESTRING，"
 
 #. Tag: para
 #, no-c-format
 msgid "a LINESTRING EMPTY,"
-msgstr ""
+msgstr "LINESTRING EMPTY,"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "a MULTILINESTRING with a reduced number of linestrings (having possibly less "
 "vertices), or"
-msgstr ""
+msgstr "一个线串数量减少的 MULTILINESTRING（可能还减少了顶点数），或者"
 
 #. Tag: para
 #, no-c-format
 msgid "a MULTILINESTRING EMPTY."
-msgstr ""
+msgstr "MULTILINESTRING EMPTY。"
 
 #. Tag: para
 #, no-c-format
@@ -16200,6 +16238,10 @@ msgid ""
 "href=\"https://www.postgresql.org/docs/current/sql-altersystem.html\">SQL "
 "ALTER SYSTEM</link>"
 msgstr ""
+"有关其他使用示例，请参阅 <link xlink:href=\"https://www.postgresql.org/docs/current/sql-"
+"set.html\">SQL SET</link> 和<link "
+"xlink:href=\"https://www.postgresql.org/docs/current/sql-"
+"altersystem.html\">SQL ALTER SYSTEM</link>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -16379,12 +16421,12 @@ msgstr ""
 msgid ""
 "To set and reset <varname>postgis.gdal_enabled_drivers</varname> for current "
 "session"
-msgstr ""
+msgstr "在当前会话中设置和重置 <varname>postgis.gdal_enabled_drivers</varname>"
 
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database to specific drivers"
-msgstr ""
+msgstr "为所有新连接到特定数据库的会话设置特定的驱动程序"
 
 #. Tag: para
 #, no-c-format
@@ -16392,7 +16434,7 @@ msgid ""
 "Setting for whole database cluster to enable all drivers. Requires super "
 "user access. Also note that database, session, and user settings override "
 "this."
-msgstr ""
+msgstr "为整个数据库集群设置以启用所有驱动程序。需要超级用户权限。请注意，数据库、会话和用户的设置会优先于此设置。"
 
 #. Tag: para
 #, no-c-format
@@ -16461,14 +16503,14 @@ msgstr "设置和重置当前会话的 <varname>postgis.enable_outdb_rasters</va
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database"
-msgstr ""
+msgstr "为所有新连接到特定数据库的会话设置"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Setting for whole database cluster. Requires super user access. Also note "
 "that database, session, and user settings override this."
-msgstr ""
+msgstr "为整个数据库集群设置。需要超级用户权限。请注意，数据库、会话和用户设置会优先于此设置。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -21942,7 +21984,7 @@ msgstr "支持 3D 几何形状："
 #. Tag: para
 #, no-c-format
 msgid "Options argument can be used to add BBOX and CRS in GeoJSON output:"
-msgstr ""
+msgstr "Options 参数用于在 GeoJSON 输出中添加 BBOX 或 CRS："
 
 #. Tag: para
 #, no-c-format
@@ -22444,6 +22486,7 @@ msgid ""
 "Canonical example for a Web Mercator tile using a computed tile bounds to "
 "query and clip geometry. This assumes the data.geom column has srid of 4326."
 msgstr ""
+"使用计算出的瓦片边界进行查询和裁剪几何的 Web Mercator 瓦片典型示例。本示例假设 data.geom 列的 SRID 为 4326。"
 
 #. Tag: para
 #, no-c-format
@@ -23172,7 +23215,7 @@ msgstr ""
 #. Tag: refsection
 #, no-c-format
 msgid "&overlay_gridsize_arg;"
-msgstr ""
+msgstr "&overlay_gridsize_arg;"
 
 #. Tag: para
 #, no-c-format
@@ -23227,6 +23270,8 @@ msgid ""
 ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
 "linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -23371,6 +23416,11 @@ msgid ""
 "linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
 "linkend=\"ST_Multi\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_ClipByBox2D\"/>, <xref linkend=\"ST_Dimension\"/>, <xref "
+"linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Force2D\"/>, <xref "
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
+"linkend=\"ST_Multi\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -23575,7 +23625,7 @@ msgstr ""
 msgid ""
 "<code>max_vertices</code> must be 5 or more, as 5 points are needed to "
 "represent a closed box."
-msgstr ""
+msgstr "<code>max_vertices</code> 必须不小于 5，因为表示一个封闭盒子至少需要 5 个点。"
 
 #. Tag: para
 #, no-c-format
@@ -23672,6 +23722,8 @@ msgid ""
 ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
 "linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
+"linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -23765,6 +23817,9 @@ msgid ""
 "linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>, <xref "
 "linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, <xref "
+"linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -23911,6 +23966,9 @@ msgid ""
 "linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
 "linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
+", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, <xref "
+"linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 
 #. Tag: title
 #, no-c-format
@@ -25297,7 +25355,7 @@ msgstr ""
 msgid ""
 "Behavior changed in GEOS 3.11 so offset curves now have the same direction "
 "as the input line, for both positive and negative offsets."
-msgstr ""
+msgstr "在 GEOS 3.11 中，行为发生了变化，因此在正负偏移下，偏移曲线与输入线具有相同的方向。"
 
 #. Tag: para
 #, no-c-format
@@ -25797,6 +25855,9 @@ msgid ""
 "geometry. For outer hulls a value of 0.0 produces the convex hull (for a "
 "single polygon); for inner hulls it produces a triangle."
 msgstr ""
+"顶点数的减少可以通过 <varname>vertex_fraction</varname> 参数进行控制。该参数的取值范围是 0 到 "
+"1。较小的值会使简化过程更加深入，顶点数减少，凹性降低。对于外部和内部的凹包，当 vertex_fraction 值为 1.0 "
+"时，会生成与原始几何体相同的形状；而当值为 0.0 时，对于外部凹包会生成凸包（单一多边形），而对于内部凹包则会生成三角形。"
 
 #. Tag: para
 #, no-c-format
@@ -30999,6 +31060,9 @@ msgid ""
 "varname> is set to TRUE, then touched pixels are included, otherwise only if "
 "the center of the pixel is in the geometry it is included."
 msgstr ""
+"返回由输入几何图形裁剪的栅格。如果未指定波段号，则处理所有波段。如果未指定 <varname>crop</varname> 或其值为 "
+"TRUE，则输出栅格将被裁剪。如果 <varname>touched</varname> 设置为 "
+"TRUE，则包括接触到的像素；否则，仅当像素的中心位于几何图形内时，才会包括该像素。"
 
 #. Tag: para
 #, no-c-format
@@ -36049,6 +36113,8 @@ msgid ""
 "In mathematical terms: <emphasis>ST_Touches(A, B) ⇔ (Int(A) ⋂ Int(B) = ∅) ∧ "
 "(A ⋂ B ≠ ∅) </emphasis>"
 msgstr ""
+"在数学术语中：<emphasis>ST_Touches(A, B) ⇔ (Int(A) ⋂ Int(B) = ∅) ∧ (A ⋂ B ≠ "
+"∅)</emphasis>"
 
 #. Tag: para
 #, no-c-format
@@ -36265,7 +36331,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Tests if a geometry is entirely inside a distance of another"
-msgstr ""
+msgstr "测试一个几何图形是否完全位于另一个几何图形的指定距离内"
 
 #. Tag: para
 #, no-c-format
@@ -36276,6 +36342,7 @@ msgid ""
 "distance is specified in units defined by the spatial reference system of "
 "the geometries."
 msgstr ""
+"当<code>g2</code>完全位于<code>g1</code>指定的<code>distance</code>距离范围内时，返回TRUE。从视觉上看，当<code>g2</code>完全包含在<code>g1</code>扩展<code>distance</code>距离的缓冲区内时，返回TRUE。"
 
 #. Tag: para
 #, no-c-format
@@ -36285,6 +36352,8 @@ msgid ""
 "Results will differ from prior versions, but should be closer to user "
 "expectations."
 msgstr ""
+"更改：3.5.0 版本：该函数的逻辑现在使用缓冲区内包含测试，而不是 ST_MaxDistance "
+"算法。结果可能与之前的版本不同，但应该更接近用户的预期。"
 
 #. Tag: para
 #, no-c-format
@@ -36545,28 +36614,28 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Calculates the area of a geometry"
-msgstr ""
+msgstr "计算几何图形的面积"
 
 #. Tag: para
 #, no-c-format
 msgid "Calculates the area of a geometry."
-msgstr ""
+msgstr "计算几何图形的面积。"
 
 #. Tag: para
 #, no-c-format
 msgid "Performed by the SFCGAL module"
-msgstr ""
+msgstr "由 SFCGAL 模块执行"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "NOTE: this function returns a double precision value representing the area."
-msgstr ""
+msgstr "注意：此函数返回一个表示面积的双精度浮动小数点数。"
 
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_Area\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Area\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -36593,6 +36662,8 @@ msgid ""
 ", <xref linkend=\"CG_MakeSolid\"/>, <xref linkend=\"CG_IsSolid\"/>, <xref "
 "linkend=\"CG_Area\"/>"
 msgstr ""
+", <xref linkend=\"CG_MakeSolid\"/>, <xref linkend=\"CG_IsSolid\"/>, <xref "
+"linkend=\"CG_Area\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -36604,7 +36675,7 @@ msgstr "计算 3D 实体的体积。 如果应用于表面（甚至闭合）几�
 #. Tag: para
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 9.1 (same as CG_3DVolume)"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 9.1（与CG_3DVolume相同）"
 
 #. Tag: para
 #, no-c-format
@@ -36614,11 +36685,13 @@ msgid ""
 "linkend=\"CG_MakeSolid\"/>. Areal geometries have no volume. Here is an "
 "example to demonstrate."
 msgstr ""
+"当你用WKT生成一个封闭的面时，它会被当作一个面而不是立体来处理。要将其转换为立体，您可以使用 <xref "
+"linkend=\"CG_MakeSolid\"/>。面几何体没有体积。以下是一个例子。"
 
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"CG_MakeSolid\"/>, <xref linkend=\"CG_IsSolid\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CG_MakeSolid\"/>, <xref linkend=\"CG_IsSolid\"/>"
 
 #. Tag: para
 #, no-c-format
@@ -36703,17 +36776,17 @@ msgstr "SFCGAL处理和关系函数"
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes the intersection of two geometries"
-msgstr ""
+msgstr "计算两个几何图形的相交（共享）部分"
 
 #. Tag: para
 #, no-c-format
 msgid "Computes the intersection of two geometries."
-msgstr ""
+msgstr "计算两个几何图形的交集（共享部分）。"
 
 #. Tag: para
 #, no-c-format
 msgid "NOTE: this function returns a geometry representing the intersection."
-msgstr ""
+msgstr "注意：此函数返回表示交集部分的几何图形。"
 
 #. Tag: para
 #, no-c-format
@@ -36721,40 +36794,42 @@ msgid ""
 ", <xref linkend=\"ST_3DIntersects\"/>, <xref linkend=\"ST_Intersects\"/>, "
 "<xref linkend=\"ST_Disjoint\"/>"
 msgstr ""
+", <xref linkend=\"ST_3DIntersects\"/>, <xref linkend=\"ST_Intersects\"/>, "
+"<xref linkend=\"ST_Disjoint\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Tests if two 3D geometries intersect"
-msgstr ""
+msgstr "测试两个三维几何图形是否相交"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Tests if two 3D geometries intersect. 3D geometries intersect if they have "
 "any point in common in the three-dimensional space."
-msgstr ""
+msgstr "测试两个三维几何图形是否相交。如果在三维空间中存在共同的点，则这两个三维几何图形相交。"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes the geometric difference between two geometries"
-msgstr ""
+msgstr "计算两个几何图形之间的几何差异"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Computes the geometric difference between two geometries. The resulting "
 "geometry is a set of points that are present in geomA but not in geomB."
-msgstr ""
+msgstr "计算两个几何图形之间的几何差异。返回的几何图形是一个点集，包含在 geomA 中但不在 geomB 中的点。"
 
 #. Tag: para
 #, no-c-format
 msgid "NOTE: this function returns a geometry."
-msgstr ""
+msgstr "注意：此函数返回几何图形。"
 
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_Difference\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Difference\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -36800,50 +36875,52 @@ msgid ""
 ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"CG_3DIntersection\"/> <xref "
 "linkend=\"CG_3DUnion\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"CG_3DIntersection\"/> <xref "
+"linkend=\"CG_3DUnion\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes the minimum distance between two geometries"
-msgstr ""
+msgstr "返回两个几何图形之间的最小距离"
 
 #. Tag: para
 #, no-c-format
 msgid "Computes the minimum distance between two geometries."
-msgstr ""
+msgstr "返回两个几何图形之间的最小距离。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "NOTE: this function returns a double precision value representing the "
 "distance."
-msgstr ""
+msgstr "注意：此函数返回一个表示距离的双精度浮动小数点数。"
 
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"CG_Distance\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CG_Distance\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes the minimum 3D distance between two geometries"
-msgstr ""
+msgstr "返回两个三维几何图形之间的最小距离"
 
 #. Tag: para
 #, no-c-format
 msgid "Computes the minimum 3D distance between two geometries."
-msgstr ""
+msgstr "返回两个几何图形之间的最小三维距离。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "NOTE: this function returns a double precision value representing the 3D "
 "distance."
-msgstr ""
+msgstr "注意：此函数返回一个表示三维距离的双精度浮动小数点数。"
 
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DDistance\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_3DDistance\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -36912,17 +36989,17 @@ msgstr "两个实体的交点也是实体（ST_Dimension返回3）"
 #. Tag: refpurpose
 #, no-c-format
 msgid "Computes the union of two geometries"
-msgstr ""
+msgstr "计算两个几何图形的合并"
 
 #. Tag: para
 #, no-c-format
 msgid "Computes the union of two geometries."
-msgstr ""
+msgstr "计算两个几何图形的合并。"
 
 #. Tag: para
 #, no-c-format
 msgid "NOTE: this function returns a geometry representing the union."
-msgstr ""
+msgstr "注意：此函数返回表示合并结果的几何图形。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -36956,7 +37033,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Perform 3D union using postgis_sfcgal."
-msgstr ""
+msgstr "使用 postgis_sfcgal 执行三维合并。"
 
 #. Tag: para
 #, no-c-format
@@ -36967,6 +37044,8 @@ msgid ""
 "it operates on rows of data, in the same way the SUM() and AVG() functions "
 "do and like most aggregates, it also ignores NULL geometries."
 msgstr ""
+"<emphasis "
+"role=\"bold\">集约函数形式:</emphasis>返回将几何行集合合并为一个三维几何的结果。CG_3DUnion()函数是一个“集约函数”，这意味着它与SUM()、MEAN()等函数以相同的方式操作多个数据行，并像大多数其他集约函数一样忽略NULL几何。"
 
 #. Tag: para
 #, no-c-format
@@ -36984,6 +37063,8 @@ msgid ""
 ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"CG_3DIntersection\"/> <xref "
 "linkend=\"CG_3DDifference\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"CG_3DIntersection\"/> <xref "
+"linkend=\"CG_3DDifference\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -37063,7 +37144,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 3.5.0 - requires SFCGAL &gt;= 1.4.1."
-msgstr ""
+msgstr "可用性：3.5.0 - 需要 SFCGAL&gt;= 1.4.1。"
 
 #. Tag: para
 #, no-c-format
@@ -37091,7 +37172,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"CG_OptimalAlphaShape\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CG_OptimalAlphaShape\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -37180,6 +37261,8 @@ msgid ""
 "(1.2.0+). Otherwise the function is just a wrapper around "
 "CG_StraightSkeleton (slower case)."
 msgstr ""
+"基于直骨架，返回实际输入的近似中心轴。如果在支持的版本（1.2.0+）下构建，将使用 SFCGAL 特有的 API；否则，此函数将是 "
+"CG_StraightSkeleton（较慢的情况）函数的封装。"
 
 #. Tag: para
 #, no-c-format
@@ -37226,6 +37309,9 @@ msgid ""
 ", <xref linkend=\"ST_TriangulatePolygon\"/>, <xref linkend=\"CG_Tesselate\"/"
 ">, <xref linkend=\"ST_ConcaveHull\"/>, <xref linkend=\"ST_Dump\"/>"
 msgstr ""
+", <xref linkend=\"ST_TriangulatePolygon\"/>, <xref "
+"linkend=\"CG_Tesselate\"/>, <xref linkend=\"ST_ConcaveHull\"/>, <xref "
+"linkend=\"ST_Dump\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -37285,6 +37371,9 @@ msgid ""
 "with CG_Extrude(polygon, 0, 0, body_height). The result is an union of these "
 "polyhedralsurfaces."
 msgstr ""
+"直线骨架的（历史上的）第一个使用例子可能是通过给定一个多边形屋顶，使用直线骨架方法来得出帐篷的布局。骨架的每个边都被从平面上升一定的偏移距离，确保水总是会落在轮廓的边缘（即屋顶的边界线），无论水从屋顶的任何地方落下，这样结果的屋顶就可以说是“正确的”。该函数计算这个多边形的挤压，别名“屋顶”。如果参数"
+" body_height 大于 0，则多边形将通过 CG_Extrude(polygon, 0, 0, body_height) "
+"来进行挤压。结果是这些多面体表面的组合。"
 
 #. Tag: para
 #, no-c-format
@@ -37463,7 +37552,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"CG_AlphaShape\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"CG_AlphaShape\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -37516,7 +37605,7 @@ msgstr "从几何体计算直骨架"
 #. Tag: para
 #, no-c-format
 msgid "Requires SFCGAL &gt;= 1.3.8 for option use_distance_as_m"
-msgstr ""
+msgstr "要使用任意参数 use_distance_as_m，需要 SFCGAL &gt;= 1.3.8"
 
 #. Tag: para
 #, no-c-format
@@ -37593,18 +37682,18 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Triangulates a polygonal geometry"
-msgstr ""
+msgstr "对多边形几何体进行三角剖分"
 
 #. Tag: para
 #, no-c-format
 msgid "Triangulates a polygonal geometry."
-msgstr ""
+msgstr "对多边形几何体进行三角剖分。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "NOTE: this function returns a geometry representing the triangulated result."
-msgstr ""
+msgstr "注意: 此函数返回表示三角剖分结果的几何对象。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -39504,12 +39593,12 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Returns the version number of the libjson-c library."
-msgstr ""
+msgstr "返回 libjson-c 库的版本号。"
 
 #. Tag: para
 #, no-c-format
 msgid "Returns the version number of the LibJSON-C library."
-msgstr ""
+msgstr "返回 LibJSON-C 库的版本号。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -39572,20 +39661,24 @@ msgid ""
 "<xref linkend=\"PostGIS_LibXML_Version\"/>, <xref "
 "linkend=\"PostGIS_Version\"/>"
 msgstr ""
+", <xref linkend=\"PostGIS_Full_Version\"/>, <xref "
+"linkend=\"PostGIS_GEOS_Version\"/>, <xref linkend=\"PostGIS_Lib_Version\"/>,"
+" <xref linkend=\"PostGIS_LibXML_Version\"/>, <xref "
+"linkend=\"PostGIS_Version\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Returns the version number of the PROJ library against which PostGIS was "
 "built."
-msgstr ""
+msgstr "返回用于构建 PostGIS 的 PROJ 库的版本号。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "Returns the version number of the PROJ library, or against which PostGIS was "
 "built."
-msgstr ""
+msgstr "返回的是用于构建 PostGIS 的 PROJ 库的版本号。"
 
 #. Tag: refpurpose
 #, no-c-format

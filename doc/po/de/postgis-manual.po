@@ -4931,6 +4931,8 @@ msgid ""
 ", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
 "linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
 msgstr ""
+", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
+"linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -4960,6 +4962,9 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddNode\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddNode\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -4967,6 +4972,8 @@ msgid ""
 "Adds a linestring to an existing topology using a tolerance and possibly "
 "splitting existing edges/faces."
 msgstr ""
+"Fügt einen Linienzug unter Berücksichtigung eines Toleranzwerts zu einer "
+"Topologie hinzu , wobei Kanten/Maschen dabei aufgetrennt werden können."
 
 #. Tag: para
 #, no-c-format
@@ -4977,6 +4984,13 @@ msgid ""
 "existing nodes or edges within given tolerance. Existing edges and faces may "
 "be split by the line. New nodes and faces may be added."
 msgstr ""
+"Fügt einen Linienzug zu einer bestehenden Topologie hinzu und gibt einen "
+"Satz vorzeichenbehafteter Kantenbezeichner zurück, aus denen dieser "
+"aufgebaut ist (ein negativer Bezeichner bedeutet, dass die Kante in die "
+"entgegengesetzte Richtung des gegebenen Linienzugs verläuft). Die angegebene"
+" Linie rastet an vorhandenen Knoten oder Kanten innerhalb einer gegebenen "
+"Toleranz ein. Vorhandene Kanten und Maschen können an der Linie aufgetrennt "
+"werden. Neue Knoten und Maschen können hinzugefügt werden."
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -4992,6 +5006,8 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 3.2.0 added support for returning signed identifier."
 msgstr ""
+"Erweitert: In Version 3.2.0 wurde Unterstützung für die Rückgabe signierter "
+"Identifikatoren hinzugefügt."
 
 #. Tag: para
 #, no-c-format
@@ -5000,6 +5016,9 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddEdge\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddEdge\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -5032,12 +5051,17 @@ msgid ""
 "linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddFace\"/>, <xref "
 "linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
+"linkend=\"TopoGeo_LoadGeometry\"/>, <xref linkend=\"AddFace\"/>, <xref "
+"linkend=\"CreateTopology\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Load a geometry into an existing topology, snapping and splitting as needed."
 msgstr ""
+"Laden Sie eine Geometrie in eine bestehende Topologie und fangen und teilen "
+"Sie sie nach Bedarf."
 
 #. Tag: para
 #, no-c-format
@@ -5046,6 +5070,10 @@ msgid ""
 "existing nodes or edges within given tolerance. Existing edges and faces may "
 "be split as a consequence of the load."
 msgstr ""
+"Lädt eine Geometrie in eine bestehende Topologie. Die gegebene Geometrie "
+"rastet an vorhandenen Knoten oder Kanten innerhalb der gegebenen Toleranz "
+"ein. Vorhandene Kanten und Flächen können als Folge des Ladevorgangs "
+"aufgetrennt werden."
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -5058,6 +5086,8 @@ msgid ""
 ", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
 "linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"CreateTopology\"/>"
 msgstr ""
+", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref "
+"linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"CreateTopology\"/>"
 
 #. Tag: title
 #, no-c-format
@@ -6324,6 +6354,8 @@ msgid ""
 "is deprecated as of 3.5.0. Use <xref linkend=\"TopoGeo_AddLineString\"/> "
 "instead."
 msgstr ""
+"Veraltet seit 3.5.0. Bitte verwenden Sie <xref "
+"linkend=\"TopoGeo_AddLineString\"/> stattdessen."
 
 #. Tag: para
 #, no-c-format
@@ -11142,7 +11174,7 @@ msgstr "PostGIS-Aggregat-Funktionen"
 #. Tag: section
 #, no-c-format
 msgid "&list_aggregates;"
-msgstr ""
+msgstr "&list_aggregates;"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -11163,7 +11195,7 @@ msgstr "PostGIS-Fenster-Funktionen"
 #. Tag: section
 #, no-c-format
 msgid "&list_window_functions;"
-msgstr ""
+msgstr "&list_window_functions;"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -11352,7 +11384,7 @@ msgstr "PostGIS-Funktionen zur Unterstützung polyedrischer Flächen"
 #. Tag: section
 #, no-c-format
 msgid "&list_polyhedral_geometry_functions;"
-msgstr ""
+msgstr "&list_polyhedral_geometry_functions;"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -11561,6 +11593,13 @@ msgid ""
 "&reference_cluster; &reference_bbox; &reference_lrs; &reference_trajectory; "
 "&reference_version; &reference_guc; &reference_troubleshooting;"
 msgstr ""
+"&reference_type; &reference_management; &reference_constructor; "
+"&reference_accessor; &reference_editor; &reference_validation; "
+"&reference_srs; &reference_input; &reference_output; &reference_operator; "
+"&reference_relationship; &reference_measure; &reference_overlay; "
+"&reference_processing; &reference_coverage; &reference_transformation; "
+"&reference_cluster; &reference_bbox; &reference_lrs; &reference_trajectory; "
+"&reference_version; &reference_guc; &reference_troubleshooting;"
 
 #. Tag: title
 #, no-c-format
@@ -12053,6 +12092,9 @@ msgid ""
 "represent the linear segments of the supplied geometry, while the "
 "<varname>CIRCULARSTRING</varname>s represent the arc segments."
 msgstr ""
+"Die Felder <parameter>geom</parameter> <varname> LINESTRING</varname>s "
+"stellen die linearen Segmente der gelieferten Geometrie dar, während die "
+"Felder <varname>CIRCULARSTRING</varname>s die Bogensegmente darstellen."
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -12486,7 +12528,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Return the number of component curves in a CompoundCurve."
-msgstr ""
+msgstr "Gibt die Anzahl der Kurvenkomponenten einer CompoundCurve zurück."
 
 #. Tag: para
 #, no-c-format
@@ -12494,6 +12536,9 @@ msgid ""
 "Return the number of component curves in a CompoundCurve, zero for an empty "
 "CompoundCurve, or NULL for a non-CompoundCurve input."
 msgstr ""
+"Gibt die Anzahl der Kurvenkomponenten einer CompoundCurve zurück, Null steht"
+" für eine leere CompoundCurve und NULL für keine Eingabe einer "
+"CompoundCurve."
 
 #. Tag: para
 #, no-c-format
@@ -12501,11 +12546,15 @@ msgid ""
 ", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
 "linkend=\"ST_NumInteriorRings\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 msgstr ""
+", <xref linkend=\"ST_Dump\"/>, <xref linkend=\"ST_ExteriorRing\"/>, <xref "
+"linkend=\"ST_NumInteriorRings\"/>, <xref linkend=\"ST_NumGeometries\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Returns the Nth component curve geometry of a CompoundCurve."
 msgstr ""
+"Gibt die N-te Geometrie einer Kurvenkomponente in einer CompoundCurve "
+"zurück."
 
 #. Tag: para
 #, no-c-format
@@ -12514,6 +12563,9 @@ msgid ""
 "starts at 1. Returns NULL if the geometry is not a CompoundCurve or the "
 "index is out of range."
 msgstr ""
+"Gibt die N-te Komponente einer Kurvengeometrie von einer CompoundCurve "
+"zurück. Der Index beginnt mit 1. Gibt NULL zurück, wenn die Geometrie keine "
+"CompoundCurve ist oder der Index außerhalb des Bereichs liegt."
 
 #. Tag: refpurpose
 #, fuzzy, no-c-format
@@ -13745,6 +13797,13 @@ msgid ""
 "afterwards remove the first and last double-quote character. For geometry "
 "column pass as is.\""
 msgstr ""
+"Namen für Tabellen und/oder Namensräume, die Sonderzeichen und "
+"Anführungszeichen enthalten, erfordern möglicherweise eine besondere "
+"Behandlung. Anmerkung eines Benutzers: \"Für die Bezeichnung von Schemata "
+"und Tabellen sollten Sie Escape-Regeln verwenden, um einen doppelt in "
+"Anführungszeichen gesetzten String zu erzeugen, und anschließend das erste "
+"und letzte Anführungszeichen entfernen. Für Geometriespalten können Sie den "
+"Namen unverändert angeben.\""
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -17302,11 +17361,14 @@ msgid ""
 "Only geometries of type (MULTI)POLYGON and (MULTI)LINESTRING are evaluated. "
 "Other geometries keep unchanged."
 msgstr ""
+"Es wird nur die Geometrie vom Typ (MULTI)POLYGON und (MULTI)LINESTRING "
+"ausgewertet. Die restliche Geometrie bleibt unverändert."
 
 #. Tag: para
 #, no-c-format
 msgid "In contrast to <code>ST_ClipByBox2D()</code> this function"
 msgstr ""
+"Im Gegensatz zu <code>ST_ClipByBox2D()</code> werden von dieser Funktion"
 
 #. Tag: para
 #, no-c-format
@@ -17314,16 +17376,20 @@ msgid ""
 "sorts out points without computing new intersection points which avoids "
 "rounding errors and usually increases performance,"
 msgstr ""
+"sortiert Punkte aus, ohne neue Schnittpunkte zu berechnen, was "
+"Rundungsfehler vermeidet und in der Regel die Leistung erhöht,"
 
 #. Tag: para
 #, no-c-format
 msgid "returns a geometry with equal or similar point number,"
 msgstr ""
+"gibt eine Geometrie mit gleicher oder ähnlicher Anzahl an Punkten zurück,"
 
 #. Tag: para
 #, no-c-format
 msgid "leads to the same rendering result within the specified view, and"
 msgstr ""
+"führt zu demselben Rendering-Ergebnis innerhalb der gegebenen Ansicht, und"
 
 #. Tag: para
 #, no-c-format
@@ -17331,6 +17397,8 @@ msgid ""
 "may introduce self-intersections which would make the resulting geometry "
 "invalid (see example below)."
 msgstr ""
+"es kann zu Selbstüberschneidungen kommen, welche die resultierende Geometrie"
+" ungültig machen können (siehe Beispiel unten)."
 
 #. Tag: para
 #, no-c-format
@@ -17341,6 +17409,13 @@ msgid ""
 "introduce rendering artifacts if the resulting coordinates are projected "
 "into another (non-cartesian) coordinate system before rendering."
 msgstr ""
+"Wenn <code>cartesian_hint</code> auf <code>true</code> gesetzt ist, wendet "
+"der Algorithmus zusätzliche Optimierungen unter Verwendung kartesischer "
+"Mathematik an, um die resultierende Punktanzahl weiter zu reduzieren. "
+"Beachten Sie bitte, dass die Verwendung dieser Option Rendering-Artefakte "
+"verursachen kann, wenn die resultierenden Koordinaten in ein anderes (nicht-"
+"kartesisches) Koordinatensystem projiziert werden, bevor sie gerendert "
+"werden.“"
 
 #. Tag: para
 #, no-c-format
@@ -17349,6 +17424,9 @@ msgid ""
 "valid. This situation can be checked with <xref linkend=\"ST_IsValid\"/> and "
 "repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
+"Für Polygone stellt diese Funktion derzeit nicht sicher, dass das Ergebnis "
+"gültig ist. Diese Situation kann mit <xref linkend=\"ST_IsValid\"/> "
+"überprüft und mit <xref linkend=\"ST_MakeValid\"/> repariert werden."
 
 #. Tag: para
 #, no-c-format
@@ -17369,12 +17447,12 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_Intersection\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_Intersection\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Removes small parts (polygon rings or linestrings) of a geometry."
-msgstr ""
+msgstr "Entfernt kleine Teile (Polygonringe oder Linienzüge) einer Geometrie."
 
 #. Tag: para
 #, no-c-format
@@ -17382,6 +17460,8 @@ msgid ""
 "Returns a <xref linkend=\"geometry\"/> without small parts (exterior or "
 "interior polygon rings, or linestrings)."
 msgstr ""
+"Gibt eine <xref linkend=\"geometry\"/> ohne kleine Teile (äußere oder innere"
+" Polygonringe oder Linienzüge) zurück."
 
 #. Tag: para
 #, no-c-format
@@ -17389,6 +17469,8 @@ msgid ""
 "This function can be used as preprocessing step for creating simplified "
 "maps, e. g. to remove small islands or holes."
 msgstr ""
+"Diese Funktion kann als Vorverarbeitungsschritt zur Erstellung vereinfachter"
+" Karten verwendet werden, z. B. um kleine Inseln oder Löcher zu entfernen."
 
 #. Tag: para
 #, no-c-format
@@ -17396,6 +17478,8 @@ msgid ""
 "It evaluates only geometries of type (MULTI)POLYGON and (MULTI)LINESTRING. "
 "Other geometries remain unchanged."
 msgstr ""
+"Es wertet nur Geometrien vom Typ (MULTI)POLYGON und (MULTI)LINESTRING aus. "
+"Andere Geometrien bleiben unverändert."
 
 #. Tag: para
 #, no-c-format
@@ -17403,6 +17487,9 @@ msgid ""
 "If <parameter>minSizeX</parameter> is greater than 0, parts are sorted out "
 "if their width is smaller than <parameter>minSizeX</parameter>."
 msgstr ""
+"Wenn <parameter>minSizeX</parameter> größer als 0 ist, werden Teile "
+"ausgeschlossen, wenn ihre Breite kleiner als <parameter>minSizeX</parameter>"
+" ist."
 
 #. Tag: para
 #, no-c-format
@@ -17410,6 +17497,9 @@ msgid ""
 "If <parameter>minSizeY</parameter> is greater than 0, parts are sorted out "
 "if their height is smaller than <parameter>minSizeY</parameter>."
 msgstr ""
+"Wenn <parameter>minSizeY</parameter> größer als 0 ist, werden Teile "
+"ausgeschlossen, wenn ihre Höhe kleiner als <parameter>minSizeY</parameter> "
+"ist."
 
 #. Tag: para
 #, no-c-format
@@ -17417,6 +17507,9 @@ msgid ""
 "Both <parameter>minSizeX</parameter> and <parameter>minSizeY</parameter> are "
 "measured in coordinate system units of the geometry."
 msgstr ""
+"Sowohl <parameter>minSizeX</parameter> als auch "
+"<parameter>minSizeY</parameter> werden in den Koordinatensystemeinheiten der"
+" Geometrie gemessen."
 
 #. Tag: para
 #, no-c-format
@@ -17424,16 +17517,18 @@ msgid ""
 "For polygon types, evaluation is done separately for each ring which can "
 "lead to one of the following results:"
 msgstr ""
+"Bei Polygonen wird die Auswertung für jeden Ring getrennt vorgenommen, was "
+"zu einem der folgenden Ergebnisse führen kann:"
 
 #. Tag: para
 #, no-c-format
 msgid "the original geometry,"
-msgstr ""
+msgstr "die ursprüngliche Geometrie,"
 
 #. Tag: para
 #, no-c-format
 msgid "a POLYGON with all rings with less vertices,"
-msgstr ""
+msgstr "ein POLYGON mit allen Ringen, die weniger Scheitelpunkte haben"
 
 #. Tag: para
 #, no-c-format
@@ -17441,11 +17536,13 @@ msgid ""
 "a POLYGON with a reduced number of interior rings (having possibly less "
 "vertices),"
 msgstr ""
+"ein POLYGON mit einer reduzierten Anzahl an inneren Ringen (möglicherweise "
+"mit weniger Scheitelpunkten),"
 
 #. Tag: para
 #, no-c-format
 msgid "a POLYGON EMPTY, or"
-msgstr ""
+msgstr "ein POLYGON EMPTY, oder"
 
 #. Tag: para
 #, no-c-format
@@ -17453,11 +17550,13 @@ msgid ""
 "a MULTIPOLYGON with a reduced number of polygons (having possibly less "
 "interior rings or vertices), or"
 msgstr ""
+"ein MULTIPOLYGON mit einer reduzierten Anzahl an Polygonen (möglicherweise "
+"weniger innere Ringe oder Scheitelpunkte), oder"
 
 #. Tag: para
 #, no-c-format
 msgid "a MULTIPOLYGON EMPTY."
-msgstr ""
+msgstr "ein MULTIPOLYGON EMPTY."
 
 #. Tag: para
 #, no-c-format
@@ -17465,16 +17564,18 @@ msgid ""
 "For linestring types, evaluation is done for each linestring which can lead "
 "to one of the following results:"
 msgstr ""
+"Bei Linienzügen wird die Auswertung für jeden Linienzug getrennt "
+"vorgenommen, was zu einem der folgenden Ergebnisse führen kann:"
 
 #. Tag: para
 #, no-c-format
 msgid "a LINESTRING with a reduced number of vertices,"
-msgstr ""
+msgstr "ein LINESTRING mit einer reduzierten Anzahl an Scheitelpunkten,"
 
 #. Tag: para
 #, no-c-format
 msgid "a LINESTRING EMPTY,"
-msgstr ""
+msgstr "ein LINESTRING LEER,"
 
 #. Tag: para
 #, no-c-format
@@ -17482,11 +17583,13 @@ msgid ""
 "a MULTILINESTRING with a reduced number of linestrings (having possibly less "
 "vertices), or"
 msgstr ""
+"ein MULTILINESTRING mit einer reduzierten Anzahl an Linienzügen "
+"(möglicherweise weniger Scheitelpunkten), oder"
 
 #. Tag: para
 #, no-c-format
 msgid "a MULTILINESTRING EMPTY."
-msgstr ""
+msgstr "ein MULTILINESTRING LEER."
 
 #. Tag: para
 #, no-c-format
@@ -18121,6 +18224,11 @@ msgid ""
 "href=\"https://www.postgresql.org/docs/current/sql-altersystem.html\">SQL "
 "ALTER SYSTEM</link>"
 msgstr ""
+"Weitere Anwendungsbeispiele finden Sie unter <link "
+"xlink:href=\"https://www.postgresql.org/docs/current/sql-set.html\">SQL "
+"SET</link> und <link "
+"xlink:href=\"https://www.postgresql.org/docs/current/sql-"
+"altersystem.html\">SQL ALTER SYSTEM</link>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -18312,11 +18420,15 @@ msgid ""
 "To set and reset <varname>postgis.gdal_enabled_drivers</varname> for current "
 "session"
 msgstr ""
+"Um <varname>postgis.gdal_enabled_drivers</varname> für die aktuelle Sitzung "
+"zu setzen oder zurückzusetzen"
 
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database to specific drivers"
 msgstr ""
+"Setzt bestimmte Treiber für alle neuen Verbindungen zu einer bestimmten "
+"Datenbank"
 
 #. Tag: para
 #, no-c-format
@@ -18325,6 +18437,9 @@ msgid ""
 "user access. Also note that database, session, and user settings override "
 "this."
 msgstr ""
+"Aktiviert alle Treiber für den gesamten Datenbank-Cluster. Erfordert "
+"Superuser-Zugriff. Beachten Sie auch, dass Datenbank-, Sitzungs- und "
+"Benutzereinstellungen dies überschreiben."
 
 #. Tag: para
 #, no-c-format
@@ -18400,7 +18515,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Set for all new connections to a specific database"
-msgstr ""
+msgstr "Für alle neuen Verbindungen zu einer bestimmten Datenbank aktivieren"
 
 #. Tag: para
 #, no-c-format
@@ -18408,6 +18523,9 @@ msgid ""
 "Setting for whole database cluster. Requires super user access. Also note "
 "that database, session, and user settings override this."
 msgstr ""
+"Für den gesamten Datenbank-Cluster aktivieren. Erfordert Superuser-Zugriff. "
+"Beachten Sie auch, dass Datenbank-, Sitzungs- und Benutzereinstellungen dies"
+" überschreiben."
 
 #. Tag: refpurpose
 #, fuzzy, no-c-format
@@ -24536,6 +24654,8 @@ msgstr "3D-Geometrien werden unterstützt:"
 #, no-c-format
 msgid "Options argument can be used to add BBOX and CRS in GeoJSON output:"
 msgstr ""
+"Das Argument options kann verwendet werden, um BBOX oder CRS in der GeoJSON-"
+"Ausgabe hinzuzufügen:"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -28302,6 +28422,9 @@ msgid ""
 "Behavior changed in GEOS 3.11 so offset curves now have the same direction "
 "as the input line, for both positive and negative offsets."
 msgstr ""
+"Durch die Änderung des Verhaltens in GEOS 3.11 haben versetzte Kurven nun "
+"die gleiche Richtung wie die Eingabelinie, sowohl bei positiven als auch bei"
+" negativen Versetzungen."
 
 #. Tag: para
 #, no-c-format
@@ -34718,6 +34841,12 @@ msgid ""
 "varname> is set to TRUE, then touched pixels are included, otherwise only if "
 "the center of the pixel is in the geometry it is included."
 msgstr ""
+"Gibt den nach der Eingabegeometrie zugeschnittenen Raster zurück. Falls die "
+"Bandnummer nicht angegeben ist, werden alle Bänder verarbeitet. Wenn "
+"<varname>crop</varname> nicht angegeben oder auf TRUE gesetzt ist, wird der "
+"Ausgaberaster entsprechend zugeschnitten. Wenn <varname>touched</varname> "
+"auf TRUE gesetzt ist, werden auch berührte Pixel einbezogen, andernfalls nur"
+" Pixel, bei denen sich der Mittelpunkt im Inneren der Geometrie befindet."
 
 #. Tag: para
 #, no-c-format
