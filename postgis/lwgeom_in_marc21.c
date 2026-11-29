@@ -372,6 +372,11 @@ static double parse_geo_literal(char *literal) {
 			pfree(min);
 			pfree(sec);
 		}
+		else
+		{
+			/* Do not return the zero-initialized angle for an unparsed separator. */
+			lwpgerror("parse error - invalid literal: \"%s\"", literal);
+		}
 	}
 
 	/**
