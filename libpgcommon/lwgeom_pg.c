@@ -31,6 +31,9 @@
 #include <utils/guc_tables.h>
 #include <utils/fmgroids.h>
 #include <utils/typcache.h>
+#include <libxml/tree.h>
+#include <libxml/entities.h>
+#include <mb/pg_wchar.h>
 #include <catalog/namespace.h>
 #include <catalog/pg_extension.h>
 #include <commands/extension.h>
@@ -285,24 +288,47 @@ postgis_spatial_ref_sys()
 	return POSTGIS_CONSTANTS->spatial_ref_sys;
 }
 
-void
-postgis_check_xml_name(const char *name, const char *what)
+char *
+postgis_prepare_xml_prefix(const text *prefix, const char *what)
 {
-	/*
-	 * Prefixes and ids are written straight into the markup, so a caller
-	 * supplied one can otherwise close the element or attribute and append
-	 * whatever it likes.  None of these characters may appear in an XML
-	 * Name, so nothing that was valid before is rejected here.
-	 */
-	static const char *forbidden = "<>&\"'/ \t\r\n";
+	char *server_prefix = text_to_cstring(prefix);
+	unsigned char *original_prefix = (unsigned char *)server_prefix;
+	unsigned char *utf8_prefix =
+	    pg_do_encoding_conversion(original_prefix, strlen(server_prefix), GetDatabaseEncoding(), PG_UTF8);
+	char *result;
 
-	if (!name || !*name)
-		return;
+	if (!utf8_prefix)
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid encoding in %s", what)));
+	if (xmlValidateNCName(utf8_prefix, 0) != 0)
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid XML name for %s", what)));
+	if (utf8_prefix != original_prefix)
+		pfree(utf8_prefix);
+	result = palloc(strlen(server_prefix) + 2);
+	strcpy(result, server_prefix);
+	strcat(result, ":");
+	pfree(server_prefix);
+	return result;
+}
 
-	if (strcspn(name, forbidden) != strlen(name))
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Invalid character in %s", what)));
+char *
+postgis_xml_escape_attr_value(const char *value)
+{
+	xmlChar *encoded = xmlEncodeSpecialChars(NULL, (const xmlChar *)value);
+	char *result;
+	if (!encoded)
+		ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("Could not escape XML attribute value")));
+	PG_TRY();
+	{
+		result = pstrdup((const char *)encoded);
+	}
+	PG_CATCH();
+	{
+		xmlFree(encoded);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFree(encoded);
+	return result;
 }
 
 /****************************************************************************************/

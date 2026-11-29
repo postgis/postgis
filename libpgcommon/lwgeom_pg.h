@@ -72,11 +72,12 @@ Oid postgis_oid(postgisType typ);
  */
 const char *postgis_spatial_ref_sys(void);
 
-/* Raise an error if name holds a character that would let it escape the XML
- * element or attribute it gets written into.  "what" names the argument in
- * the error message.  A NULL or empty name is accepted.
+/* Validate a non-NULL, nonempty PostgreSQL text prefix and return its
+ * server-encoded form with a trailing colon.  "what" names the argument in
+ * the error message.
  */
-void postgis_check_xml_name(const char *name, const char *what);
+char *postgis_prepare_xml_prefix(const text *prefix, const char *what);
+char *postgis_xml_escape_attr_value(const char *value);
 
 /****************************************************************************************/
 

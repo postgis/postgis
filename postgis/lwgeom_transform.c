@@ -282,15 +282,7 @@ Datum LWGEOM_asKML(PG_FUNCTION_ARGS)
 
 	if (VARSIZE_ANY_EXHDR(prefix_text) > 0)
 	{
-		/* +2 is one for the ':' and one for term null */
-		prefixbuf = palloc(VARSIZE_ANY_EXHDR(prefix_text)+2);
-		memcpy(prefixbuf, VARDATA_ANY(prefix_text),
-		       VARSIZE_ANY_EXHDR(prefix_text));
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = '\0';
-		postgis_check_xml_name(prefixbuf, "KML prefix");
-		/* add colon and null terminate */
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)+1] = '\0';
+		prefixbuf = postgis_prepare_xml_prefix(prefix_text, "KML prefix");
 		prefix = prefixbuf;
 	}
 
