@@ -925,7 +925,7 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	for (uint32_t y = 0; y < in_band_height; y++)
 	{
 		size_t offset = (in_band_height - y - 1) * (in_band_gdaltype_size * in_band_width);
-		rterr = rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
+		rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
 	}
 
 	out_pgrast = rt_raster_serialize(out_rast);

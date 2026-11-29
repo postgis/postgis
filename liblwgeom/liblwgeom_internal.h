@@ -48,6 +48,39 @@
 #include "liblwgeom.h"
 
 /**
+ * Overflow-checked size arithmetic, for sizes computed from counts that come
+ * from input (points, rings, bytes) before they reach lwalloc() or memcpy().
+ *
+ * lw_size_mul() computes a * b, lw_size_add() computes a + b.
+ *
+ * @return true with the result in *out when it fits in size_t; false when it
+ * would wrap around, leaving *out untouched. *out may be one of the operands'
+ * own variables, so sums can be accumulated in place.
+ *
+ * The helpers do not raise: the caller knows what was being sized and names
+ * it in its lwerror(). Fitting in size_t is not the same as being
+ * allocatable: compare the result with LW_MAX_ALLOC_SIZE as well.
+ */
+static inline bool
+lw_size_mul(size_t a, size_t b, size_t *out)
+{
+	if (a != 0 && b > SIZE_MAX / a)
+		return false;
+	*out = a * b;
+	return true;
+}
+
+/** a + b without wrap-around: see lw_size_mul(). */
+static inline bool
+lw_size_add(size_t a, size_t b, size_t *out)
+{
+	if (b > SIZE_MAX - a)
+		return false;
+	*out = a + b;
+	return true;
+}
+
+/**
  * Floating point comparators.
  */
 #define FP_TOLERANCE 1e-12
@@ -181,7 +214,7 @@ extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
  */
 #define LW_INSIDE 1
 #define LW_BOUNDARY 0
-#define LW_OUTSIDE -1
+#define LW_OUTSIDE (-1)
 
 /*
  * Internal prototypes
