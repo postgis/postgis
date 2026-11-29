@@ -6,7 +6,7 @@ SELECT NOT EXISTS (
 \if :test_unpacked_install
 BEGIN;
 SET LOCAL search_path = upgrade_test_unrelated, public;
-SELECT public.postgis_extensions_upgrade();
+SELECT public.postgis_extensions_upgrade(public.postgis_lib_version());
 DO $$
 BEGIN
 	IF NOT EXISTS (
