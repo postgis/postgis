@@ -11,6 +11,7 @@
 
 CC=@CC@
 top_builddir = @top_builddir@
+top_srcdir = @top_srcdir@
 SHELL = @SHELL@
 LIBTOOL = @LIBTOOL@
 
@@ -32,6 +33,7 @@ RTCORE_LDFLAGS=$(RT_CORE)/librtcore.a
 CC=@CC@
 CFLAGS = \
 	-I.. \
+	-DPOSTGIS_TOP_SRC_DIR='"$(realpath $(top_srcdir))"' \
 	$(LIBLWGEOM_CFLAGS) \
 	$(RTCORE_CFLAGS) \
 	$(PROJ_CFLAGS) \
