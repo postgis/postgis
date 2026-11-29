@@ -87,13 +87,17 @@ of implementation time.
 8. Run focused validation before submitting the patch.
 
 New features target `master` and the next minor or major PostGIS release, not
-the next micro bugfix release. Bug fixes may be backpatched to maintained stable
-branches when they are appropriate for that release line; check the branch's
-`Version.config` and top `NEWS` section before preparing a backpatch.
+the next micro bugfix release. Maintainers backpatch bug fixes by default to
+every supported stable branch where they apply. Check the branch's
+`Version.config` and top `NEWS` section before preparing a backpatch. See
+[Backpatching fixes](maintenance/backpatching.md) for the branch-level workflow.
 
 Patch submission basics:
 
 * Keep each patch focused on one ticket or reviewable topic.
+* In the pull request body, add a `Closes #NNNN` line for each Trac ticket
+  whose reported defect the patch fixes, including when targeting `master`.
+  Use `References #NNNN` if the patch leaves any part of the defect unfixed.
 * Add regression or CUnit coverage for behavior changes.
 * Run the focused local validation described in [Ubuntu setup](environment/ubuntu.md)
   and [Testing and debugging](testing/_index.md).

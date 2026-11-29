@@ -11,6 +11,10 @@ Use this checklist to propagate bug fixes between `master` and supported
 milestones, and draft state, see
 [Pull request metadata](pull-request-metadata.md).
 
+Backpatch bug fixes by default to every supported stable branch where the fix
+applies. Collect the fixes merged to `master` in one backpatch pull request per
+stable branch. Track backpatches by branch.
+
 ## Select Target Branches
 
 Determine the current support window from the release state. Fetch the
@@ -27,10 +31,9 @@ First scan from older branches towards newer branches. Compare adjacent release
 lines to find fixes committed directly to an older stable branch but missing
 from a newer branch or `master`.
 
-Then scan from newer branches towards older supported branches. For each fix,
-continue until the first branch where the bug or affected code does not exist.
-Do not introduce a feature or a new API only to make a fix apply to an older
-release.
+Then scan from newer branches towards older supported branches. Check each
+supported stable branch for the bug or affected code. Do not introduce a
+feature or a new API only to make a fix apply to an older release.
 
 Classify candidates by behavior, not by commit or pull request ranges. Include
 fixes for runtime correctness, crashes, security, installation, upgrades,
@@ -46,8 +49,11 @@ differences may include:
 * extension objects and upgrade paths;
 * regression fixtures and expected semantics.
 
-Stop when the affected behavior is absent or the fix would require unsupported
-infrastructure. Record the reason in the pull request or maintainer handoff.
+Skip a branch if the affected behavior is absent or the fix would require
+unsupported infrastructure. Record the reason in the pull request or maintainer
+handoff. If a fix cannot reasonably be ported to the branch of its Trac ticket's
+milestone, move the milestone to the lowest version that receives the fix.
+Close the ticket when the pull request that fixes the defect merges.
 
 ## Inspect Split Component Repositories
 
