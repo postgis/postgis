@@ -17,8 +17,14 @@ variables:
   steps-start-postgresql: &steps-start-postgresql
     - . ci/start-postgresql.sh
     - psql -c 'select version()' template1
+  check-regress-gate: &check-regress-gate |
+    case "$$(cat "$${CI_WORKSPACE}/.regress-gate")" in
+      0) ;;
+      78) echo "SKIP: see the regress gate verdict in autogen"; exit 0 ;;
+      *) echo "Missing or invalid regress gate verdict" >&2; exit 1 ;;
+    esac
   steps-pg-build: &steps-pg-build
-    - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
+    - *check-regress-gate
     - mkdir -p "$${BUILDDIR}"
     - cd "$${BUILDDIR}"
     - $${SRCDIR}/configure
@@ -30,7 +36,6 @@ variables:
     # make graph can otherwise race generation of files such as postgis.control.
     - make -j1
   steps-pg-test-all-upgrades: &steps-pg-test-all-upgrades
-    - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
     - cd "$${BUILDDIR}"
     - export CHECK_FIFO=check-$${UPGRADE_EXTENSION}.fifo
     - export CHECK_LOG=check-$${UPGRADE_EXTENSION}.log
@@ -58,6 +63,15 @@ steps:
     pull: true
     commands:
       - ./autogen.sh
+      # Share the verdict across containers so a later fetch cannot change it.
+      - |
+        export PATH=/usr/lib/postgresql/$${PGVER}/bin:$${PATH}
+        gate_status=0
+        python3 ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?
+        case "$${gate_status}" in
+          0|78) printf '%s\n' "$${gate_status}" > "$${CI_WORKSPACE}/.regress-gate" ;;
+          *) exit "$${gate_status}" ;;
+        esac
 
   build:
     image: *test-image
@@ -84,8 +98,8 @@ steps:
       - matrix:
           REGRESS_SUITE: preinstall
     commands:
+      - *check-regress-gate
       - <<: *steps-env
-      - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
       - <<: *steps-start-postgresql
       - if test "$${PGIS_GML_MEMORY_TESTS:-0}" = 1; then export PGIS_GML_MEMORY_TESTS=1; fi
       - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
@@ -97,8 +111,8 @@ steps:
       - matrix:
           REGRESS_SUITE: install
     commands:
+      - *check-regress-gate
       - <<: *steps-env
-      - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" install
       - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
@@ -110,8 +124,7 @@ steps:
       - matrix:
           REGRESS_SUITE: extension-upgrade
     commands:
-      - export SRCDIR=$${CI_WORKSPACE}
-      - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
+      - *check-regress-gate
       - <<: *steps-env
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" staged-install
@@ -125,8 +138,7 @@ steps:
       - matrix:
           REGRESS_SUITE: cluster-upgrade
     commands:
-      - export SRCDIR=$${CI_WORKSPACE}
-      - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
+      - *check-regress-gate
       - make -C build/pg$${PGVER} install
       - make -C build/pg$${SECOND_PGVER} install
       - export PGPORT=$$((20000 + ($${CI_PIPELINE_NUMBER:-0} % 1000) * 32 + ($${CI_WORKFLOW_NUMBER:-30} % 32)))
