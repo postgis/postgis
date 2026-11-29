@@ -19,7 +19,7 @@ CREATE OR REPLACE FUNCTION topology.FindTopology(topology.TopoGeometry)
 RETURNS topology.topology
 AS $$
     SELECT * FROM topology.topology
-    WHERE id = topology_id($1);
+    WHERE id = ($1).topology_id;
 $$ LANGUAGE 'sql';
 --}
 

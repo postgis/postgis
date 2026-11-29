@@ -24,10 +24,10 @@ CREATE OR REPLACE FUNCTION topology.GeometryType(tg topology.TopoGeometry)
 AS
 $$
 	SELECT CASE
-		WHEN type($1) = 1 THEN 'MULTIPOINT'
-		WHEN type($1) = 2 THEN 'MULTILINESTRING'
-		WHEN type($1) = 3 THEN 'MULTIPOLYGON'
-		WHEN type($1) = 4 THEN 'GEOMETRYCOLLECTION'
+		WHEN ($1).type = 1 THEN 'MULTIPOINT'
+		WHEN ($1).type = 2 THEN 'MULTILINESTRING'
+		WHEN ($1).type = 3 THEN 'MULTIPOLYGON'
+		WHEN ($1).type = 4 THEN 'GEOMETRYCOLLECTION'
 		ELSE 'UNEXPECTED'
 		END;
 $$
@@ -48,10 +48,10 @@ CREATE OR REPLACE FUNCTION topology.ST_GeometryType(tg topology.TopoGeometry)
 AS
 $$
 	SELECT CASE
-		WHEN type($1) = 1 THEN 'ST_MultiPoint'
-		WHEN type($1) = 2 THEN 'ST_MultiLinestring'
-		WHEN type($1) = 3 THEN 'ST_MultiPolygon'
-		WHEN type($1) = 4 THEN 'ST_GeometryCollection'
+		WHEN ($1).type = 1 THEN 'ST_MultiPoint'
+		WHEN ($1).type = 2 THEN 'ST_MultiLinestring'
+		WHEN ($1).type = 3 THEN 'ST_MultiPolygon'
+		WHEN ($1).type = 4 THEN 'ST_GeometryCollection'
 		ELSE 'ST_Unexpected'
 		END;
 $$

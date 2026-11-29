@@ -41,6 +41,12 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1024, Resolve helper calls in Populate_Geometry_Columns, AddGeometryColumn
+   and UpdateGeometrySRID (reported by Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-1024, Read TopoGeometry fields directly in TopologySummary and related
+   functions (reported by Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1030, ST_RemEdgeModFace and ST_RemEdgeNewFace handle many incident edges
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1037, [input] Bound ST_GeomFromMARC21 coordinate separator reads

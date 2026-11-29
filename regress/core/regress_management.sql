@@ -167,3 +167,49 @@ DROP TABLE geometry_metadata.labels;
 DROP TYPE geometry_metadata.geometry;
 DROP TABLE geometry_metadata.points;
 DROP SCHEMA geometry_metadata;
+
+-- Overloads in the extension schema must not intercept maintenance helpers.
+CREATE FUNCTION public.postgis_type_name(text, integer, boolean)
+	RETURNS varchar LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_type_name overload';
+	RETURN 'POINT';
+END $$;
+CREATE TABLE sec018_overload_geom (geom geometry);
+INSERT INTO sec018_overload_geom VALUES ('POINT(1 2)');
+SELECT populate_geometry_columns('sec018_overload_geom'::regclass);
+DROP TABLE sec018_overload_geom;
+DROP FUNCTION public.postgis_type_name(text, integer, boolean);
+
+CREATE FUNCTION public.postgis_constraint_srid(name, name, name)
+	RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_srid overload';
+END $$;
+CREATE TABLE sec018_constraint_srid_geom (geom geometry);
+INSERT INTO sec018_constraint_srid_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_srid_geom'::regclass, false);
+DROP TABLE sec018_constraint_srid_geom;
+DROP FUNCTION public.postgis_constraint_srid(name, name, name);
+
+CREATE FUNCTION public.postgis_constraint_dims(name, name, name)
+	RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_dims overload';
+END $$;
+CREATE TABLE sec018_constraint_dims_geom (geom geometry);
+INSERT INTO sec018_constraint_dims_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_dims_geom'::regclass, false);
+DROP TABLE sec018_constraint_dims_geom;
+DROP FUNCTION public.postgis_constraint_dims(name, name, name);
+
+CREATE FUNCTION public.postgis_constraint_type(name, name, name)
+	RETURNS varchar LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_type overload';
+END $$;
+CREATE TABLE sec018_constraint_type_geom (geom geometry);
+INSERT INTO sec018_constraint_type_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_type_geom'::regclass, false);
+DROP TABLE sec018_constraint_type_geom;
+DROP FUNCTION public.postgis_constraint_type(name, name, name);
