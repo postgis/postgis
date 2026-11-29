@@ -286,6 +286,12 @@ PostGIS 3.7.1dev
    (Darafei Praliaskouski)
  - #6162, GT-957, GH-1199, Cache repeated envelopes and box2d casts
    (John Carmack, Darafei Praliaskouski)
+
+* Hardening *
+
+ - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
+          that expand more than 10000 times instead of exhausting memory
+          (Darafei Praliaskouski)
 PostGIS 3.7.0
 2026/10/29
 
