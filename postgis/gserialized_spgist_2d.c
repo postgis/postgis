@@ -232,8 +232,8 @@ nextRectBox(RectBox *rect_box, BOX2DF *centroid, uint8 quadrant)
  * That is 4 of the 16 children of a node, paid only by "contained by" and
  * "same" queries; a genuine box with a huge x range is found there as well
  * and is rechecked. A key with NaN in xmin only, and a real xmax, would not
- * be found; no bounding box computed from geometry has that form, and
- * REINDEX converts such a key as well.
+ * be found; no bounding box computed from geometry has that form, because
+ * compress clamps non-finite bounds before storing a key.
  */
 static bool
 mayHoldEmpty(const RectBox *rect_box)
