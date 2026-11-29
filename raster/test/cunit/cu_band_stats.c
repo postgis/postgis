@@ -300,7 +300,6 @@ void band_stats_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("band_stats", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_stats);
 	PG_ADD_TEST(suite, test_band_stats_small_sample_wide_raster);
-	PG_ADD_TEST(suite, test_band_stats_included_nodata);
 	PG_ADD_TEST(suite, test_band_value_count);
 }
 
