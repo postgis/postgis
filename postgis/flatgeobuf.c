@@ -624,7 +624,22 @@ decode_properties(struct flatgeobuf_decode_ctx *ctx, Datum *values, bool *isnull
 				ereport(ERROR,
 					(errcode(ERRCODE_INVALID_DATETIME_FORMAT),
 					 errmsg("ST_FromFlatGeobuf: invalid datetime value \"%s\"", buf)));
-			values[ci] = TimestampTzGetDatum(dttz);
+			/* The wire value is timestamptz; convert to the requested Datum representation. */
+			switch (getBaseType(TupleDescAttr(ctx->tupdesc, ci)->atttypid))
+			{
+			case DATEOID:
+				values[ci] = DirectFunctionCall1(timestamptz_date, TimestampTzGetDatum(dttz));
+				break;
+			case TIMEOID:
+				values[ci] = DirectFunctionCall1(timestamptz_time, TimestampTzGetDatum(dttz));
+				break;
+			case TIMESTAMPOID:
+				values[ci] = DirectFunctionCall1(timestamptz_timestamp, TimestampTzGetDatum(dttz));
+				break;
+			default:
+				values[ci] = TimestampTzGetDatum(dttz);
+				break;
+			}
 			break;
 		}
 		// TODO: find out how to handle string to jsonb Datum
