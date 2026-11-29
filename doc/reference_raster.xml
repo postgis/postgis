@@ -6473,8 +6473,10 @@ ORDER BY idx;</programlisting>
 
             <note>
               <para>This function does not transform the raster in any way -
-              it simply sets meta data defining the spatial ref of the coordinate reference system that it's currently in.
-              Useful for transformations later.
+              it sets the metadata identifying the raster's existing
+              coordinate reference system. To reproject the pixels to a
+              different coordinate reference system, use
+              <xref linkend="RT_ST_Transform"/>.
               </para>
             </note>
           </refsection>
