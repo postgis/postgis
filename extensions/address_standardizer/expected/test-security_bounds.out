@@ -62,6 +62,10 @@ BEGIN
 	   OR standardized.name IS DISTINCT FROM 'MAIN' THEN
 		RAISE EXCEPTION 'scanner changed an address with trailing spaces';
 	END IF;
+	standardized := standardize_address('scanner_lex', 'scanner_gaz', 'scanner_rules', repeat('MAIN ', 70), '');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION 'scanner accepted too many morphemes';
+	END IF;
 END
 $scanner_bounds$;
 SELECT 'scanner_bounds_ok' AS scanner_bounds_ok;

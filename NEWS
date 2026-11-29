@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+- [address_standardizer] Reject input beyond the morpheme array limit
+  (reported by Zachariah Mithani / AploSec; fixed by Darafei Praliaskouski)
+
  - GT-888, Quote identifiers in ST_FindExtent dynamic queries
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
