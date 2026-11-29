@@ -327,6 +327,23 @@ END;
 $$;
 DROP TABLE overview_missing_height;
 
+-- Overview factors are valid throughout the integer range.
+CREATE TABLE overview_factor_ref (rast raster);
+CREATE TABLE overview_factor_large (rast raster);
+SELECT AddOverviewConstraints(
+  'overview_factor_large'::name, 'rast'::name,
+  'overview_factor_ref'::name, 'rast'::name, 1000000000);
+CREATE TABLE overview_factor_max (rast raster);
+SELECT AddOverviewConstraints(
+  'overview_factor_max'::name, 'rast'::name,
+  'overview_factor_ref'::name, 'rast'::name, 2147483647);
+SELECT o_table_name, overview_factor FROM raster_overviews
+WHERE o_table_name IN ('overview_factor_large', 'overview_factor_max')
+ORDER BY o_table_name;
+DROP TABLE overview_factor_max;
+DROP TABLE overview_factor_large;
+DROP TABLE overview_factor_ref;
+
 -- Reset the session environment
 -- possibly a bit harsh, but we had to set the search_path
 -- and need to reset it back to default.

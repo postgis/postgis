@@ -8545,12 +8545,17 @@ CREATE OR REPLACE VIEW raster_overviews AS
 		-- refuses to start in a parallel worker.  Without any gate a CHECK
 		-- that merely looks like an overview constraint breaks the view for
 		-- every reader, and the constraint name is no help, being the
-		-- caller's to choose.  pg_get_constraintdef() renders the factor as
-		-- bare decimal digits after a space; nine of them cannot overflow
-		-- integer, and split_part() yields '' when there is no second field
-		-- at all, which the pattern rejects.
-		CASE WHEN trim(both from split_part(s.consrc, ',', 2)) ~ '^[0-9]{1,9}$'
-			THEN trim(both from split_part(s.consrc, ',', 2))::integer
+		-- caller's to choose. pg_get_constraintdef() renders the factor as
+		-- bare decimal digits after a space. Reject more than ten digits, then
+		-- compare ten-digit values with INT_MAX before casting; equal-width
+		-- decimal strings sort numerically. split_part() yields '' when there
+		-- is no second field, which the pattern rejects.
+		CASE WHEN trim(both from split_part(s.consrc, ',', 2)) ~ '^[0-9]{1,10}$'
+			THEN CASE
+				WHEN length(trim(both from split_part(s.consrc, ',', 2))) < 10
+					OR trim(both from split_part(s.consrc, ',', 2)) <= '2147483647'
+				THEN trim(both from split_part(s.consrc, ',', 2))::integer
+			END
 		END AS overview_factor
 	FROM
 		pg_class c,
