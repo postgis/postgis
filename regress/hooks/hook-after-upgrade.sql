@@ -73,4 +73,5 @@ DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 
 -- Drop deprecated functions
 \i :regdir/hooks/drop-deprecated-functions.sql
-\i :regdir/00-regress-install/share/contrib/postgis/uninstall_legacy.sql
+-- :regdir is the source tree in out-of-tree builds, not the staged install.
+\i :staged_scripts_dir/uninstall_legacy.sql

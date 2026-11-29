@@ -1,4 +1,5 @@
-\i :regdir/00-regress-install/share/contrib/postgis/legacy.sql
+-- :regdir is the source tree, not the staged install in out-of-tree builds.
+\i :staged_scripts_dir/legacy.sql
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
 
