@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1030, ST_RemEdgeModFace and ST_RemEdgeNewFace handle many incident edges
+   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1037, [input] Bound ST_GeomFromMARC21 coordinate separator reads
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1006, [geometry] Ignore uncoded MARC21 subfields in ST_GeomFromMARC21
