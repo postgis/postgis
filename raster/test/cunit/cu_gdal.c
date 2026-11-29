@@ -23,6 +23,7 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include "../../loader/raster2pgsql_cache.h"
 
 static void
 test_gdal_configured(void)
@@ -775,6 +776,35 @@ test_gdal_to_raster_interrupt(void)
 	GDALClose(hds);
 }
 
+static void
+test_loader_cache_size(void)
+{
+	const uint64_t mib = UINT64_C(1024) * 1024;
+	const uint64_t budget = 1024 * mib;
+
+	/* Trac #5176: one 300-row sweep of a one-row-strip raster. */
+	CU_ASSERT(raster2pgsql_cache_band_size(637200, 2700, 300, 637200, 1, 1, true, budget) == UINT64_C(191236800));
+
+	/* A partial column uses a full block. Compare aligned and shifted tile rows. */
+	CU_ASSERT(raster2pgsql_cache_band_size(513, 512, 128, 256, 128, 2, true, budget) == 197376);
+	CU_ASSERT(raster2pgsql_cache_band_size(513, 512, 128, 256, 128, 2, false, budget) == 394752);
+
+	/* Selected bands can have different block grids and pixel sizes. */
+	uint64_t first = raster2pgsql_cache_band_size(128, 256, 32, 128, 16, 4, true, budget);
+	uint64_t second = raster2pgsql_cache_band_size(128, 256, 32, 64, 64, 16, false, budget - first);
+	CU_ASSERT(first + second == 280064);
+	CU_ASSERT(raster2pgsql_cache_band_size(128, 256, 32, 64, 64, 16, false, mib / 8) == mib / 8);
+
+	/* The final partial row and overflow are bounded by source height and RAM. */
+	CU_ASSERT(raster2pgsql_cache_band_size(256, 23, 32, 256, 16, 8, false, budget) == 66048);
+	CU_ASSERT(raster2pgsql_cache_band_size(
+		      UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, 16, true, budget) == budget);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 4 * budget, false) == budget);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 4 * budget, true) == 100 * mib);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 0, false) == 100 * mib);
+}
+
+
 /* register tests */
 void gdal_suite_setup(void);
 void
@@ -782,6 +812,7 @@ gdal_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("gdal", NULL, NULL);
 	PG_ADD_TEST(suite, test_gdal_configured);
+	PG_ADD_TEST(suite, test_loader_cache_size);
 	PG_ADD_TEST(suite, test_gdal_drivers);
 	PG_ADD_TEST(suite, test_gdal_rasterize);
 	PG_ADD_TEST(suite, test_gdal_polygonize);

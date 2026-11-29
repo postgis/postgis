@@ -3,6 +3,11 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
+          1000 times faster (87 s to 0.1 s in our test): each strip is decoded
+          once instead of once per tile (reported by Regina Obe; fixed by
+          Darafei Praliaskouski)
+
  - Fix a memory leak when unstroking an empty polygon ring
           (Darafei Praliaskouski)
 

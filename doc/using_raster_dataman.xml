@@ -7,6 +7,10 @@
 
     <sect2 id="RT_Raster_Loader">
 	<title>Using raster2pgsql to load rasters</title>
+	<para>
+        When loading in-database tiles from sources with wide GDAL blocks, <varname>raster2pgsql</varname> may raise GDAL's block cache so source blocks can be reused across adjacent tiles. Set the <varname>GDAL_CACHEMAX</varname> environment variable to control the cache limit.
+    </para>
+
     <para>
         The <varname>raster2pgsql</varname> is a raster loader executable that loads GDAL supported raster formats into sql suitable for loading into a PostGIS raster table.
         It is capable of loading folders of raster files as well as creating overviews of rasters. </para>
