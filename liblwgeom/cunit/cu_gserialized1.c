@@ -969,6 +969,15 @@ test_lwgeom_same(void)
 	lwgeom_free(geom);
 	lwgeom_free(geom2);
 
+	geom = lwgeom_from_hexwkb(
+	    "0115000000010000000200000000202020202020202020202020202020200000202020202020202020202020202020200004000000202020202020ffffffffffffff2020ff20202020202020202020202020202020",
+	    LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	geom2 = lwgeom_clone_deep(geom);
+	CU_ASSERT(lwgeom_same(geom, geom2));
+	lwgeom_free(geom);
+	lwgeom_free(geom2);
+
 	geom = lwgeom_from_wkt("POLYGON EMPTY", LW_PARSER_CHECK_NONE);
 	CU_ASSERT(lwgeom_same(geom, geom));
 	lwgeom_free(geom);
