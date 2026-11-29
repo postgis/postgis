@@ -97,7 +97,7 @@ standardize_address(PG_FUNCTION_ARGS)
 
 	DBG("back from fetch_stdaddr");
 
-	values = (char **)palloc(16 * sizeof(char *));
+	values = palloc(16 * sizeof(char *));
 	for (k = 0; k < 16; k++)
 	{
 		values[k] = NULL;
@@ -225,7 +225,7 @@ standardize_address1(PG_FUNCTION_ARGS)
 
 	/* create micro and macro from paddr */
 	micro = pstrdup(paddr->address1);
-	macro = (char *)palloc(k * sizeof(char));
+	macro = palloc(k * sizeof(char));
 
 	*macro = '\0';
 	if (paddr->city)
@@ -259,7 +259,7 @@ standardize_address1(PG_FUNCTION_ARGS)
 
 	DBG("back from fetch_stdaddr");
 
-	values = (char **)palloc(16 * sizeof(char *));
+	values = palloc(16 * sizeof(char *));
 	for (k = 0; k < 16; k++)
 	{
 		values[k] = NULL;

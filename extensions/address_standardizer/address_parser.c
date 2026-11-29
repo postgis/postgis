@@ -88,7 +88,7 @@ parse_address(PG_FUNCTION_ARGS)
 	}
 
 	DBG("setup values array for natts=%d", tupdesc->natts);
-	values = (char **)palloc(9 * sizeof(char *));
+	values = palloc(9 * sizeof(char *));
 	if (!values)
 	{
 		elog(ERROR, "parse_address: out of memory!");

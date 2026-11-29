@@ -167,7 +167,7 @@ static const double __ac_HASH_UPPER = 0.77;
 				j = 0; \
 			else \
 			{ \
-				new_flags = (uint32_t *)malloc(((new_n_buckets >> 4) + 1) * sizeof(uint32_t)); \
+				new_flags = malloc(((new_n_buckets >> 4) + 1) * sizeof(uint32_t)); \
 				memset(new_flags, 0xaa, ((new_n_buckets >> 4) + 1) * sizeof(uint32_t)); \
 				if (h->n_buckets < new_n_buckets) \
 				{ \

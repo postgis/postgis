@@ -1103,7 +1103,7 @@ int tokenize_landmark_words(char *, char **);
 /* ----------- ALLOCATION MACROS ----------- */
 
 #define PAGC_STORE_STR(DEST, SRC, WHERE, RET_VAL) \
-	DEST = (char *)malloc(sizeof(char) * (strlen(SRC) + 1)); \
+	DEST = malloc(sizeof(char) * (strlen(SRC) + 1)); \
 	MEM_ERR(DEST, WHERE, RET_VAL); \
 	BLANK_STRING(DEST); \
 	strcpy(DEST, SRC)
