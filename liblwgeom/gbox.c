@@ -1172,7 +1172,23 @@ static int lwcollection_calculate_gbox_cartesian(LWCOLLECTION *coll, GBOX *gbox)
 			}
 			else
 			{
-				gbox_merge(&subbox, gbox);
+				/* A geometry collection may contain 2D and 3D members. Its
+				 * XY bounds still cover every member even when their Z/M flags
+				 * differ, so do not discard those coordinates with the failed
+				 * dimensional merge. Preserve the first member's optional-axis
+				 * bounds, which define the dimensions represented by this GBOX.
+				 */
+				if (FLAGS_GET_ZM(subbox.flags) != FLAGS_GET_ZM(gbox->flags))
+				{
+					gbox->xmin = FP_MIN(gbox->xmin, subbox.xmin);
+					gbox->ymin = FP_MIN(gbox->ymin, subbox.ymin);
+					gbox->xmax = FP_MAX(gbox->xmax, subbox.xmax);
+					gbox->ymax = FP_MAX(gbox->ymax, subbox.ymax);
+				}
+				else
+				{
+					gbox_merge(&subbox, gbox);
+				}
 			}
 			result = LW_SUCCESS;
 		}
