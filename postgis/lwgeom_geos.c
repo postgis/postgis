@@ -949,9 +949,9 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 }
 
 /*
- * Read the quad_segs buffer parameter: a positive number of segments per
- * quarter circle. ST_Buffer(geometry, float8, integer) passes its count
- * through here as well.
+ * Read the quad_segs buffer parameter. GEOS treats zero as a bevel join and
+ * negative values as mitre limits, so preserve the historical atoi() input
+ * behavior while rejecting values that overflow GEOS's arithmetic.
  *
  * GEOS works out the segments of a full circle as 4 * quadrantSegments in an
  * int, so from 2^29 upwards that product overflows and the buffer comes back
@@ -959,8 +959,6 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
  * way in has its own overflow for a value that does not fit an int at all.
  * Both now say so instead.
  *
- * Zero and negative values are not segment counts and are refused; the join
- * style is chosen with join= and mitre_limit=.
  */
 static bool
 parse_quadrant_segments(const char *val, int *quadsegs)
@@ -970,12 +968,12 @@ parse_quadrant_segments(const char *val, int *quadsegs)
 
 	errno = 0;
 	parsed = strtol(val, &end, 10);
-	if (errno != 0 || end == val || *end != '\0' || parsed <= 0 || parsed > INT_MAX / 4)
+	if (errno != 0 || end == val || parsed < INT_MIN + 1 || parsed > INT_MAX / 4)
 	{
-		if (parsed <= 0 && errno == 0 && end != val && *end == '\0')
-			lwpgerror("quad_segs must be a positive number of segments, got %s", val);
-		else if (parsed > INT_MAX / 4 && errno == 0)
+		if (parsed > INT_MAX / 4 && errno == 0)
 			lwpgerror("quad_segs is too large: %s (maximum %d)", val, INT_MAX / 4);
+		else if (parsed < INT_MIN + 1 && errno == 0)
+			lwpgerror("quad_segs is too small: %s (minimum %d)", val, INT_MIN + 1);
 		else
 			lwpgerror("Invalid buffer parameter: quad_segs=%s", val);
 		return false;
