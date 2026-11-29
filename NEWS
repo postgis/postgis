@@ -279,6 +279,12 @@ PostGIS 3.7.1dev
           (Darafei Praliaskouski)
  - GT-1108, ST_GeomFromMARC21 rejects coordinate literals with misplaced
           separators (Darafei Praliaskouski)
+ - GT-1095, Keep GEOS simplicity errors distinct from false topology results
+          (Darafei Praliaskouski)
+ - GT-1095, Preserve point-in-curve errors instead of reporting boundary
+          (Darafei Praliaskouski)
+ - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
+          Praliaskouski)
 
 * Enhancements *
 
@@ -293,6 +299,8 @@ PostGIS 3.7.1dev
 
  - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
           that expand more than 10000 times instead of exhausting memory
+          (Darafei Praliaskouski)
+ - GT-1095, Reject geometry and raster sizes above supported limits
           (Darafei Praliaskouski)
 
 * Security *

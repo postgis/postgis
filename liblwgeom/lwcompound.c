@@ -208,15 +208,19 @@ int lwgeom_contains_point(const LWGEOM *geom, const POINT2D *pt)
 			return lwcompound_contains_point((LWCOMPOUND*)geom, pt);
 		case NURBSCURVETYPE:
 		{
-			int result;
 			LWLINE *lwline = lwnurbscurve_to_linestring((LWNURBSCURVE*)geom, 32);
-			result = ptarray_contains_point(lwline->points, pt);
+			if (!lwline)
+			{
+				lwerror("lwgeom_contains_point failed to linearize NURBS curve");
+				return LW_OUTSIDE;
+			}
+			int result = ptarray_contains_point(lwline->points, pt);
 			lwline_free(lwline);
 			return result;
 		}
 	}
 	lwerror("lwgeom_contains_point failed");
-	return LW_FAILURE;
+	return LW_OUTSIDE;
 }
 
 /*

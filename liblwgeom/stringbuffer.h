@@ -41,6 +41,7 @@ typedef struct
 	size_t capacity;
 	char *str_end;
 	char *str_start;
+	bool success;
 }
 stringbuffer_t;
 
@@ -67,15 +68,26 @@ extern int stringbuffer_trim_trailing_zeroes(stringbuffer_t *s);
  * If necessary, expand the stringbuffer_t internal buffer to accommodate the
  * specified additional size.
  */
-static inline void
+static inline bool
 stringbuffer_makeroom(stringbuffer_t *s, size_t size_to_add)
 {
 	size_t current_size = (s->str_end - s->str_start);
 	size_t capacity = s->capacity;
-	size_t required_size = current_size + size_to_add;
+	size_t required_size;
+	if (!lw_size_add(current_size, size_to_add, &required_size) || required_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("buffer exceeds the maximum allocation size");
+		s->success = false;
+		return false;
+	}
 
 	while (capacity < required_size)
-		capacity *= 2;
+	{
+		if (capacity > LW_MAX_ALLOC_SIZE / 2)
+			capacity = required_size;
+		else
+			capacity *= 2;
+	}
 
 	if (capacity > s->capacity)
 	{
@@ -83,6 +95,7 @@ stringbuffer_makeroom(stringbuffer_t *s, size_t size_to_add)
 		s->capacity = capacity;
 		s->str_end = s->str_start + current_size;
 	}
+	return true;
 }
 
 
@@ -92,8 +105,15 @@ stringbuffer_makeroom(stringbuffer_t *s, size_t size_to_add)
 inline static void
 stringbuffer_append_len(stringbuffer_t *s, const char *a, size_t alen)
 {
-	int alen0 = alen + 1; /* Length including null terminator */
-	stringbuffer_makeroom(s, alen0);
+	size_t alen0;
+	if (!lw_size_add(alen, 1, &alen0))
+	{
+		lwerror("string length overflow");
+		s->success = false;
+		return;
+	}
+	if (!stringbuffer_makeroom(s, alen0))
+		return;
 	memcpy(s->str_end, a, alen0);
 	s->str_end += alen;
 }
@@ -104,21 +124,23 @@ stringbuffer_append_len(stringbuffer_t *s, const char *a, size_t alen)
 inline static void
 stringbuffer_append(stringbuffer_t *s, const char *a)
 {
-	int alen = strlen(a); /* Length of string to append */
+	size_t alen = strlen(a); /* Length of string to append */
 	stringbuffer_append_len(s, a, alen);
 }
 
 inline static void
 stringbuffer_append_double(stringbuffer_t *s, double d, int precision)
 {
-	stringbuffer_makeroom(s, OUT_MAX_BYTES_DOUBLE);
+	if (!stringbuffer_makeroom(s, OUT_MAX_BYTES_DOUBLE))
+		return;
 	s->str_end += lwprint_double(d, precision, s->str_end);
 }
 
 inline static void
 stringbuffer_append_char(stringbuffer_t *s, char c)
 {
-	stringbuffer_makeroom(s, 1);
+	if (!stringbuffer_makeroom(s, 1))
+		return;
 	*(s->str_end) = c;
 	s->str_end++;
 }

@@ -894,7 +894,7 @@ rt_raster_iterator(rt_iterator itrset,
 	rt_pixel npixels;
 
 	int i = 0;
-	int status = 0;
+	int64_t status = 0;
 	int inextent = 0;
 	int x = 0;
 	int y = 0;
@@ -1353,7 +1353,7 @@ rt_raster_iterator(rt_iterator itrset,
 
 				/* neighborhood */
 				npixels = NULL;
-				status = 0;
+				uint32_t pixel_count = 0;
 				/* One-dimensional masks still require a neighborhood on the
 				 * non-zero axis; otherwise the callback sees only the center
 				 * pixel and NULLs for the rest of the row or column. */
@@ -1361,18 +1361,8 @@ rt_raster_iterator(rt_iterator itrset,
 				{
 					RASTER_DEBUG(4, "getting neighborhood");
 
-					status = rt_band_get_nearest_pixel(
+					pixel_count = rt_band_get_nearest_pixel(
 					    _param->band.rtband[i], x, y, distancex, distancey, 1, &npixels);
-					if (status < 0)
-					{
-						rterror("rt_raster_iterator: Could not get pixel neighborhood");
-
-						_rti_iterator_arg_destroy(_param);
-						rt_band_destroy(rtnband);
-						rt_raster_destroy(rtnrast);
-
-						return ES_ERROR;
-					}
 				}
 
 				/* get value of POI */
@@ -1409,9 +1399,9 @@ rt_raster_iterator(rt_iterator itrset,
 				}
 
 				/* add pixel to neighborhood */
-				status++;
-				if (status > 1)
-					npixels = (rt_pixel)rtrealloc(npixels, sizeof(struct rt_pixel_t) * status);
+				pixel_count++;
+				if (pixel_count > 1)
+					npixels = (rt_pixel)rtrealloc(npixels, sizeof(struct rt_pixel_t) * pixel_count);
 				else
 					npixels = (rt_pixel)rtalloc(sizeof(struct rt_pixel_t));
 
@@ -1426,21 +1416,21 @@ rt_raster_iterator(rt_iterator itrset,
 					return ES_ERROR;
 				}
 
-				npixels[status - 1].x = x;
-				npixels[status - 1].y = y;
-				npixels[status - 1].nodata = 1;
-				npixels[status - 1].value = value;
+				npixels[pixel_count - 1].x = x;
+				npixels[pixel_count - 1].y = y;
+				npixels[pixel_count - 1].nodata = 1;
+				npixels[pixel_count - 1].value = value;
 
 				/* set nodata flag */
 				if ((!_param->band.hasnodata[i] && inextent) || !isnodata)
 				{
-					npixels[status - 1].nodata = 0;
+					npixels[pixel_count - 1].nodata = 0;
 				}
-				RASTER_DEBUGF(4, "value, nodata: %f, %d", value, npixels[status - 1].nodata);
+				RASTER_DEBUGF(4, "value, nodata: %f, %d", value, npixels[pixel_count - 1].nodata);
 
 				/* convert set of rt_pixel to 2D array */
 				status = rt_pixel_set_to_array(npixels,
-							       status,
+							       pixel_count,
 							       mask,
 							       x,
 							       y,
