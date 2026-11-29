@@ -755,7 +755,10 @@ _PG_init(void)
 		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
 
 		if (drivers != NULL)
+		{
 			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+			rtpg_assignHookGDALEnabledDrivers(gdal_enabled_drivers, NULL);
+		}
 
 		elog(WARNING,
 		     "'%s' is already set and cannot be changed until you reconnect",

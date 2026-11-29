@@ -151,7 +151,7 @@ void pg_install_lwgeom_handlers(void);
  */
 int postgis_guc_name_compare(const char *namea, const char *nameb);
 int postgis_guc_var_compare(const void *a, const void *b);
-int postgis_guc_find_option(const char *name);
+bool postgis_guc_find_option(const char *name);
 
 /*
  * Standard macro for reporting parser errors to PostgreSQL
