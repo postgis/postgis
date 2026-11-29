@@ -25,7 +25,7 @@
 
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
-#include <ctype.h> /* for tolower */
+#include "lwascii.h"
 #include <limits.h>
 #include <stdbool.h>
 
@@ -712,7 +712,7 @@ decode_geohash_bbox(char *geohash, double *lat, double *lon, int precision)
 
 	for (int i = 0; i < precision; i++)
 	{
-		char c = tolower(geohash[i]);
+		char c = lw_ascii_tolower(geohash[i]);
 
 		/* Valid characters are all digits in base32 */
 		char *base32_pos = strchr(base32, c);

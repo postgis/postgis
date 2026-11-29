@@ -1965,8 +1965,9 @@ COMMIT;</programlisting>
       <term>-k</term>
       <listitem>
         <para>
-          Keep identifiers' case (column, schema and attributes). Note that attributes in Shapefile
-          are all UPPERCASE.
+          Preserve the case of table, schema and column names. By default,
+          <command>shp2pgsql</command> lowercases ASCII letters in these names.
+          UTF-8 characters outside ASCII retain their original spelling.
         </para>
       </listitem>
     </varlistentry>
@@ -2318,8 +2319,11 @@ WHERE
 		<varlistentry>
 		  <term>-m <varname>filename</varname></term>
 		  <listitem>
-			<para> Remap identifiers to ten character names.
-			The content of the file is lines of two symbols separated by
+			<para>Remap identifiers to names of at most ten bytes.
+			DBF field names are clipped at a character boundary. By default,
+			<command>pgsql2shp</command> uppercases ASCII letters and preserves
+			other characters.</para>
+			<para>The content of the file is lines of two symbols separated by
 			a single white space and no trailing or leading space:
 			VERYLONGSYMBOL SHORTONE
 			ANOTHERVERYLONGSYMBOL SHORTER

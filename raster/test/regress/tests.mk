@@ -145,6 +145,7 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedGrid \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedSourceOverview \
 	$(top_srcdir)/raster/test/regress/loader/BasicCopy \
+	$(top_srcdir)/raster/test/regress/loader/MultibyteNames \
 	$(top_srcdir)/raster/test/regress/loader/BasicFilename \
 	$(top_srcdir)/raster/test/regress/loader/BasicOutDB \
 	$(top_srcdir)/raster/test/regress/loader/Tiled10x10 \

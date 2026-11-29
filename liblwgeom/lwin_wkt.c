@@ -24,7 +24,7 @@
 
 
 #include <stdlib.h>
-#include <ctype.h> /* for isspace */
+#include "lwascii.h"
 
 #include "lwin_wkt.h"
 #include "lwin_wkt_parse.h"
@@ -87,8 +87,9 @@ static lwflags_t wkt_dimensionality(char *dimensionality)
 			FLAGS_SET_Z(flags,1);
 		else if( (dimensionality[i] == 'M') || (dimensionality[i] == 'm') )
 			FLAGS_SET_M(flags,1);
-		/* only a space is accepted in between */
-		else if( ! isspace(dimensionality[i]) ) break;
+		/* Only ASCII whitespace is accepted in between. */
+		else if (!lw_ascii_isspace(dimensionality[i]))
+			break;
 	}
 	return flags;
 }
