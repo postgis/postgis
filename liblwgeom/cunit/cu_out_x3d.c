@@ -119,7 +119,7 @@ out_x3d3_test_geoms(void)
 		poly->maxrings = 2;
 		lwvarlena_t *x3d = lwgeom_to_x3d3(geom, 0, 0, "");
 		CU_ASSERT_PTR_NOT_NULL_FATAL(x3d);
-		char *text = (char *)x3d->data;
+		char *text = x3d->data;
 		CU_ASSERT_PTR_NOT_NULL_FATAL(strstr(text, "coordIndex='0 1 2 -1 '"));
 		lwfree(x3d);
 		lwgeom_free(geom);

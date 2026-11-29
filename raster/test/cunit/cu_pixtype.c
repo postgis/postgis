@@ -93,16 +93,11 @@ test_pixtype_get_min_value()
 	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_2BUI), rt_util_clamp_to_2BUI((double) CHAR_MIN), DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_4BUI), rt_util_clamp_to_4BUI((double) CHAR_MIN), DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_8BUI), rt_util_clamp_to_8BUI((double) CHAR_MIN), DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(
-	    rt_pixtype_get_min_value(PT_8BSI), rt_util_clamp_to_8BSI((double)SCHAR_MIN), DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(
-	    rt_pixtype_get_min_value(PT_16BUI), rt_util_clamp_to_16BUI((double)SHRT_MIN), DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(
-	    rt_pixtype_get_min_value(PT_16BSI), rt_util_clamp_to_16BSI((double)SHRT_MIN), DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(
-	    rt_pixtype_get_min_value(PT_32BUI), rt_util_clamp_to_32BUI((double)INT_MIN), DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(
-	    rt_pixtype_get_min_value(PT_32BSI), rt_util_clamp_to_32BSI((double)INT_MIN), DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_8BSI), rt_util_clamp_to_8BSI(SCHAR_MIN), DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_16BUI), rt_util_clamp_to_16BUI(SHRT_MIN), DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_16BSI), rt_util_clamp_to_16BSI(SHRT_MIN), DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_32BUI), rt_util_clamp_to_32BUI(INT_MIN), DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_32BSI), rt_util_clamp_to_32BSI(INT_MIN), DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_32BF), -FLT_MAX, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rt_pixtype_get_min_value(PT_64BF), -DBL_MAX, DBL_EPSILON);
 

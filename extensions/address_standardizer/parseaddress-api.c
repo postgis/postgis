@@ -308,7 +308,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 		}
 #else
 		key = state;
-		val = (char *)hash_get(stH, key);
+		val = hash_get(stH, key);
 		if (val)
 		{
 			ret->st = pstrdup(val);

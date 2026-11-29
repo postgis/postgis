@@ -350,7 +350,7 @@ PGISDirectFunctionCall1(PGFunction func, Datum arg1)
 
 	/* Check for null result, returning a "NULL" Datum if indicated */
 	if (fcinfo.isnull)
-		return (Datum)0;
+		return 0;
 
 	return result;
 #else
@@ -366,7 +366,7 @@ PGISDirectFunctionCall1(PGFunction func, Datum arg1)
 
 	/* Check for null result, returning a "NULL" Datum if indicated */
 	if (fcinfo->isnull)
-		return (Datum)0;
+		return 0;
 
 	return result;
 #endif /* POSTGIS_PGSQL_VERSION < 120 */
@@ -394,7 +394,7 @@ PGISDirectFunctionCall2(PGFunction func, Datum arg1, Datum arg2)
 
 	/* Check for null result, returning a "NULL" Datum if indicated */
 	if (fcinfo.isnull)
-		return (Datum)0;
+		return 0;
 
 	return result;
 #else
@@ -412,7 +412,7 @@ PGISDirectFunctionCall2(PGFunction func, Datum arg1, Datum arg2)
 
 	/* Check for null result, returning a "NULL" Datum if indicated */
 	if (fcinfo->isnull)
-		return (Datum)0;
+		return 0;
 
 	return result;
 #endif /* POSTGIS_PGSQL_VERSION < 120 */
