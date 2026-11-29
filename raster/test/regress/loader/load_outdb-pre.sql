@@ -41,4 +41,3 @@ SELECT
 		1,
 		255
 	) AS rast
-
