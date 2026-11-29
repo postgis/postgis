@@ -1,6 +1,14 @@
 SELECT * FROM topology.layer;
 \d upgrade_test.feature
 
+DO $test$
+BEGIN
+  IF EXISTS (SELECT 1 FROM upgrade_test.domain_trigger_audit) THEN
+    RAISE EXCEPTION 'domain storage rewrite fired an application UPDATE trigger';
+  END IF;
+END
+$test$;
+
 DO $$
 DECLARE
 	call_count integer;
