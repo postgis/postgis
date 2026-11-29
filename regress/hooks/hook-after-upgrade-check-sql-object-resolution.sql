@@ -11,6 +11,15 @@ SELECT NOT EXISTS (
 \if :test_unpacked_install
 BEGIN;
 SET LOCAL search_path = upgrade_test_unrelated, public;
+
+DO $$
+BEGIN
+  IF pg_catalog.to_regclass('public.postgis_upgrade_test_srtext_view') IS NOT NULL THEN
+    PERFORM srtext FROM public.postgis_upgrade_test_srtext_view LIMIT 1;
+    DROP VIEW public.postgis_upgrade_test_srtext_view;
+  END IF;
+END;
+$$;
 SELECT public.postgis_extensions_upgrade(public.postgis_lib_version());
 DO $$
 BEGIN
@@ -28,6 +37,9 @@ ROLLBACK;
 \else
 \echo SKIP unpackaged packaging check: PostGIS is packaged, or this build's extension scripts are not installed
 \endif
+
+-- The assertion block rolls back; remove its fixture outside that transaction.
+DROP VIEW IF EXISTS public.postgis_upgrade_test_srtext_view;
 
 DO $$
 BEGIN
