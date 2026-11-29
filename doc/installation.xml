@@ -501,8 +501,11 @@ sh autogen.sh
           containing <filename>proj.db</filename> and any bundled grids and
           init files. By default, configure uses PROJ's pkg-config data
           directory or <filename>share/proj</filename> under
-          <option>--with-projdir</option>. Keep this directory and its parents
-          under administrator control.</para>
+          <option>--with-projdir</option>. For PostgreSQL builds, configure
+          checks that the selected path is absolute and contains
+          <filename>proj.db</filename>; use this option to select another
+          valid directory. Keep this directory and its parents under
+          administrator control.</para>
         <para>The Windows installer also looks for its bundled data under
           PostgreSQL's <filename>share/contrib</filename> directory when
           <option>--with-projdatadir</option> is omitted.</para>

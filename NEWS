@@ -21,23 +21,6 @@ postgis.proj GUC page has a query to find dependent objects. Roles able to
 write spatial_ref_sys can still store definitions that open server files on
 older PROJ, so restrict those write privileges and upgrade PROJ.
 
-With PROJ older than 9.6, ordinary roles cannot parse free-form CRS definitions
-or pipelines. Existing indexes, generated columns, and CHECK constraints using
-ST_Transform(geometry, text, ...) can make writes fail when evaluated by those
-roles. Find dependent objects with:
-
-  SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid)
-  FROM pg_depend AS d
-  JOIN pg_proc AS p ON d.refclassid = 'pg_proc'::regclass AND d.refobjid = p.oid
-  WHERE p.proname = 'st_transform'
-    AND p.proargtypes[0] = 'geometry'::regtype
-    AND p.proargtypes[1] = 'text'::regtype
-  ORDER BY 1;
-
-On PROJ 9.6 and later the file restriction also applies to SRIDs; roles able to
-write spatial_ref_sys can still store definitions that open server files on
-older PROJ, so restrict those write privileges and upgrade PROJ.
-
 Out-db raster paths that need the network are now refused before GDAL contacts
 them unless postgis.gdal_enabled_drivers contains VSICURL or ENABLE_ALL. This
 now covers ST_BandFileSize, ST_BandFileTimestamp and ST_BandMetaData, chained

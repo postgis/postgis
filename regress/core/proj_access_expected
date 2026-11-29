@@ -2,6 +2,7 @@ superuser|t
 ordinary role|t
 SRID transform|t
 PROJ database lookup|t
+geography measurement|t
 packaged grid remains available|t
 absolute external grid denied|t
 relative external grid denied|t

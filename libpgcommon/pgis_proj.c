@@ -268,7 +268,7 @@ pgis_proj_bundled_context(void)
 	if (!is_absolute_path(proj_data))
 		ereport(ERROR,
 			(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-			 errmsg("PostGIS was built without an absolute PROJ package data directory"),
+			 errmsg("PostGIS was built with an unusable PROJ package data directory \"%s\"", proj_data),
 			 errhint("Build PostGIS with --with-projdatadir pointing to the installed PROJ data.")));
 
 	const int capacity = sizeof(db_path);

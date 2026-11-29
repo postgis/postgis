@@ -85,6 +85,8 @@ FROM (VALUES (false), (true)) AS modes(pipeline);
 SELECT 'SRID transform',
        ST_SRID(ST_Transform(ST_SetSRID(ST_MakePoint(12, 45), 4326), 3857)) = 3857;
 SELECT 'PROJ database lookup', EXISTS (SELECT 1 FROM postgis_srs('EPSG', '4326'));
+SELECT 'geography measurement',
+       ST_Distance('POINT(0 0)'::geography, 'POINT(1 1)'::geography) > 100000;
 SELECT 'packaged grid remains available',
        ST_Distance(result, original) > 0.00001
        AND ST_Distance(result, original) < 0.01
