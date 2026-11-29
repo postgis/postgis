@@ -103,6 +103,10 @@ configure PostGIS with the absolute trusted PROJ data directory using
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #3318, GT-596, GH-941, [raster] Fix ST_MapAlgebra mask radius
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
+          1000 times faster (87 s to 0.1 s in our test): each strip is decoded
+          once instead of once per tile (reported by Regina Obe;
+          fixed by Darafei Praliaskouski)
  - #6158, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
           determinants (Waniya Badar)
  - #2038, GT-434, [topology] Node lines against edges moved by start snaps

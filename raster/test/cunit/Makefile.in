@@ -91,9 +91,12 @@ endif
 cu_tester: $(top_builddir)/raster/rt_core/librtcore.a $(OBJS)
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(CUNIT_LDFLAGS)
 
+cu_gdal.o: $(srcdir)/../../loader/raster2pgsql_cache.h
+
 # Command to build each of the .o files
 $(OBJS): %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
+
 
 $(top_builddir)/raster/rt_core/librtcore.a:
 	$(MAKE) -C $(top_builddir)/raster/rt_core
