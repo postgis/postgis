@@ -21,12 +21,19 @@ uses a 70-column line width for commit-message body text.
 
 Use parser-friendly tracker references:
 
-* `Closes #NNNN` for a Trac ticket only when the branch fully resolves that
-  ticket on the target branch.
-* `References #NNNN` for partial work, investigations, prerequisites, related
-  branches, or any change that does not complete the whole Trac ticket.
+* `Closes #NNNN` in the pull request body for every Trac ticket whose reported
+  defect the pull request fixes, including on `master`. Use a separate
+  `Closes` line for each ticket.
+* `References #NNNN` for changes that leave part or all of the reported
+  defect unfixed.
 * Full GitHub or Gitea pull request and issue URLs outside `NEWS`, so forge
   references cannot be confused with Trac tickets.
+
+When the landing method does not copy the pull request body into the resulting
+commit message, preserve the applicable bare Trac trailers in that commit
+message. Keep one `Closes #NNNN` line per fixed ticket in the pull request body,
+and close each ticket when the change merges to `master`, even when backpatches
+are still pending.
 
 If a pushed commit forgot the Trac reference, add the fixed branch and commit
 hash to the Trac ticket instead of rewriting public history only for metadata.
@@ -55,9 +62,11 @@ New features go to `master` and the next minor or major release. They should
 not be committed to stable branches without explicit PSC or release-manager
 permission.
 
-Stable branches normally receive bug fixes only. Before preparing a backpatch,
+Stable branches normally receive bug fixes only. Backpatch fixes by default to
+every supported stable branch where they apply. Before preparing a backpatch,
 check the branch's `Version.config` and top `NEWS` section to confirm that the
-release line is open and that the change fits that line.
+release line is open and that the change fits that line. See
+[Backpatching fixes](backpatching.md) for the branch-level workflow.
 
 During pre-release code freeze, restrict commits to bug fixes unless the PSC or
 release manager approves otherwise.

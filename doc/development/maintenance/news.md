@@ -86,6 +86,9 @@ the former top section when it was unreleased at the base ref.
 
 ## Backpatch
 
+Add the applicable `NEWS` entries for the fixes collected in each stable
+branch's [backpatch pull request](backpatching.md).
+
 For each target branch, check `Version.config` and the top `NEWS` section. Use
 similar wording across branches, changing release-specific facts. Stable
 branches usually need bug-fix wording, not new-feature wording.

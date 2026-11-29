@@ -30,10 +30,9 @@ to the same underlying branch. Do not synchronize labels blindly between
 mirrors, and do not assume a missing Gitea label means the GitHub queue is
 untriaged.
 
-Trac remains the project issue tracker and roadmap surface. Milestones on pull
-requests should be consistent with the Trac ticket milestone and the branch
-that will contain the fix. When they disagree, inspect the ticket and target
-branch before editing either forge.
+Trac remains the project issue tracker and roadmap surface. The Trac ticket
+milestone records the lowest release line expected to receive the fix. Pull
+request milestones follow their target release line.
 
 ## Drafts and Work In Progress
 
@@ -81,7 +80,7 @@ worse than no label.
 |-------|----------|-------------|
 | `needs rebase` | The branch is dirty, conflicting, based on an obsolete target, or the merge diff includes unrelated already-landed commits. | The branch is rebuilt on the current target and the forge reports a clean merge state. |
 | `needs ticket` | A substantive feature, bug fix, behavior change, or release-note-worthy change lacks a Trac ticket or other accepted public tracker. | The PR body links the Trac ticket or the maintainer explicitly records why no Trac ticket is needed. |
-| `needs NEWS` | The change is user-visible, release-note-worthy, security-relevant, ticketed, or part of a stable backpatch and the branch lacks the required `NEWS` entry. | `NEWS` has the correct top-section entry on every target branch, using `#NNNN`, `GH-NNN`, or `GT-NNN` only in `NEWS`. |
+| `needs NEWS` | The change is user-visible, release-note-worthy, security-relevant, ticketed, or part of a stable backpatch and the branch lacks the required `NEWS` entry. | The pull request adds the required entries to the target branch's current `NEWS` section, using `#NNNN`, `GH-NNN`, or `GT-NNN` as appropriate. |
 | `needs tests` | The branch changes behavior or fixes a bug without focused regression, CUnit, upgrade, or documentation validation where such coverage is practical. | The branch includes suitable tests or the PR body states the exact reason coverage is impractical. |
 | `changes requested` | A maintainer or review bot has requested changes that are still valid on the current head. | Current-head review threads are fixed, resolved, obsolete, or explicitly classified. |
 | `to merge` | A maintainer has finished review and the branch is waiting for final merge mechanics. Use sparingly. | The branch is merged, closed, or a later push requires renewed review. |
@@ -94,26 +93,25 @@ Check current review threads and the current head before keeping
 
 ## Milestones
 
-Use the milestone for the lowest release line that is expected to contain the
-change.
+Set each pull request's milestone for the release line it targets.
 
 * `master` feature and enhancement work normally targets the next minor release
   milestone, for example `3.7.0` during the 3.7 development cycle.
 * Stable-branch bug-fix pull requests target that branch's next patch release,
   for example a `stable-3.6` fix targets the next `3.6.x` milestone.
-* Backpatch families should assign one milestone per branch PR. Do not put the
-  `master` milestone on a `stable-*` PR, and do not put a stable milestone on a
-  `master`-only feature PR.
+* Each stable branch's consolidated backpatch pull request has one milestone,
+  for that branch's next patch release.
 * Documentation-only PRs get a milestone when they close a release-tracked
   Trac ticket, document release behavior, or belong to a release/backpatch
   family. Cosmetic typo fixes may have no milestone.
 * Test-only PRs get a milestone when they protect a release-tracked bug or
   unblock release CI. Pure harness cleanup may have no milestone.
 
-Before setting a milestone, inspect the Trac ticket milestone, the PR base
-branch, and the top `NEWS` section for that branch. If a Trac ticket is already
-milestoned to an older supported release, verify whether the fix really lands
-there or whether the ticket should be retargeted.
+Before setting a milestone, inspect the PR base branch, the top `NEWS` section
+for that branch, and any related Trac ticket milestone. If the fix cannot
+reasonably be ported to the branch of the ticket's milestone, move the ticket
+milestone to the lowest version that receives the fix. Close the ticket when
+the pull request that fixes the defect merges.
 
 ## Assignees and Reviewers
 
@@ -135,7 +133,7 @@ When opening or refreshing a pull request, apply metadata in this order:
 3. Add the type label or labels.
 4. Add process labels for missing blockers such as ticket, `NEWS`, tests, or
    rebase.
-5. Set the milestone from the base branch, Trac ticket, and release line.
+5. Set the pull request milestone from the base branch and release line.
 6. Re-read the pull request body, merge state, CI, and current review threads.
 7. Remove obsolete process labels after the branch is fixed.
 
