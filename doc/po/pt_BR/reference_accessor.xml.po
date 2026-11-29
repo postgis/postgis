@@ -1746,6 +1746,7 @@ msgid ""
 "pg_total_relation_size - includes, the table, the toasted tables, and the "
 "indexes."
 msgstr ""
+"pg_total_relation_size - inclui, a tabela, as tabelas toasted, e os índices."
 
 #. Tag: para
 #: reference_accessor.xml:1420

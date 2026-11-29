@@ -18,13 +18,13 @@ msgstr ""
 #: release_notes.xml:3
 #, no-c-format
 msgid "Appendix"
-msgstr ""
+msgstr "附录"
 
 #. Tag: subtitle
 #: release_notes.xml:4
 #, no-c-format
 msgid "Release Notes"
-msgstr ""
+msgstr "发行说明"
 
 #. Tag: title
 #: release_notes.xml:6
@@ -59,13 +59,13 @@ msgstr ""
 #: release_notes.xml:12
 #, no-c-format
 msgid "Many thanks to our translation teams, in particular:"
-msgstr ""
+msgstr "非常感谢我们的翻译团队，特别是："
 
 #. Tag: para
 #: release_notes.xml:13
 #, no-c-format
 msgid "Teramoto Ikuhiro (Japanese Team)"
-msgstr ""
+msgstr "Teramoto Ikuhiro (Japanese Team)"
 
 #. Tag: para
 #: release_notes.xml:14
@@ -245,7 +245,7 @@ msgstr ""
 #: release_notes.xml:44
 #, no-c-format
 msgid "Enhancements"
-msgstr ""
+msgstr "增强功能"
 
 #. Tag: para
 #: release_notes.xml:45
@@ -375,7 +375,7 @@ msgstr ""
 #: release_notes.xml:67
 #, no-c-format
 msgid "Breaking Changes"
-msgstr ""
+msgstr "重大变化"
 
 #. Tag: para
 #: release_notes.xml:68

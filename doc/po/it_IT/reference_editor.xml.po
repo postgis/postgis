@@ -27,18 +27,20 @@ msgid ""
 "These functions create modified geometries by changing type, structure or "
 "vertices."
 msgstr ""
+"Queste funzioni creano geometrie modificate cambiando tipo, struttura o "
+"vertici."
 
 #. Tag: title
 #: reference_editor.xml:10
 #, no-c-format
 msgid "Geometry Editors"
-msgstr ""
+msgstr "Editori di geometria"
 
 #. Tag: refpurpose
 #: reference_editor.xml:15
 #, no-c-format
 msgid "Add a point to a LineString."
-msgstr ""
+msgstr "Aggiunge un punto a una stringa di linee."
 
 #. Tag: funcprototype
 #: reference_editor.xml:19
@@ -90,6 +92,10 @@ msgid ""
 "parameter is omitted or is -1 the point is appended to the end of the "
 "LineString."
 msgstr ""
+"Aggiunge un punto a una stringa di linee prima dell'indice "
+"<parameter>position</parameter> (utilizzando un indice basato su 0). Se il "
+"parametro <parameter>position</parameter> è omesso o è -1, il punto viene "
+"aggiunto alla fine della stringa di linee."
 
 #. Tag: para
 #: reference_editor.xml:42 reference_editor.xml:1310 reference_editor.xml:1532
@@ -208,6 +214,9 @@ msgid ""
 "geometry containing only geometries of the highest dimension. So polygons "
 "are preferred over lines, which are preferred over points."
 msgstr ""
+"Se il tipo <parameter></parameter> non è specificato, restituisce una "
+"multigeometria contenente solo geometrie della dimensione più alta. Quindi i"
+" poligoni sono preferiti alle linee, che sono preferite ai punti."
 
 #. Tag: para
 #: reference_editor.xml:99
@@ -218,12 +227,16 @@ msgid ""
 "an EMPTY geometry is returned. Only points, lines and polygons are "
 "supported. The type numbers are:"
 msgstr ""
+"Se è specificato il tipo <parameter></parameter> , restituisce una "
+"multigeometria contenente solo quel tipo. Se non ci sono sottogeometrie del "
+"tipo giusto, viene restituita una geometria VUOTA. Sono supportati solo "
+"punti, linee e poligoni. I numeri di tipo sono:"
 
 #. Tag: para
 #: reference_editor.xml:103
 #, no-c-format
 msgid "1 == POINT"
-msgstr ""
+msgstr "1 == POINT"
 
 #. Tag: para
 #: reference_editor.xml:104
@@ -554,7 +567,7 @@ msgstr ""
 #: reference_editor.xml:320
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: para
 #: reference_editor.xml:322 reference_editor.xml:360 reference_editor.xml:637
@@ -845,7 +858,7 @@ msgstr ""
 #: reference_editor.xml:635 reference_editor.xml:732
 #, no-c-format
 msgid "Availability: 2.4.0"
-msgstr ""
+msgstr "Disponibilità: 2.4.0"
 
 #. Tag: para
 #: reference_editor.xml:642 reference_editor.xml:739
@@ -1086,7 +1099,7 @@ msgstr ""
 #: reference_editor.xml:985
 #, no-c-format
 msgid "Availability: 3.4.0"
-msgstr ""
+msgstr "Disponibilità: 3.4.0"
 
 #. Tag: title
 #: reference_editor.xml:990 reference_editor.xml:1145

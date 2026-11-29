@@ -485,7 +485,7 @@ msgstr ""
 #: reference_measure.xml:259
 #, no-c-format
 msgid "Enhanced: 3.4.0 - Support for geography."
-msgstr ""
+msgstr "Amélioré : 3.4.0 - Prise en charge de la geography."
 
 #. Tag: para
 #: reference_measure.xml:260 reference_measure.xml:729
@@ -2109,7 +2109,7 @@ msgstr ""
 #: reference_measure.xml:1494
 #, no-c-format
 msgid "Enhanced: 3.4.0 - support for geography."
-msgstr ""
+msgstr "Amélioré : 3.4.0 - Prise en charge de la geography."
 
 #. Tag: para
 #: reference_measure.xml:1505

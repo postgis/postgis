@@ -25,7 +25,7 @@ msgid ""
 "SFCGAL is a C++ wrapper library around CGAL that provides advanced 2D and 3D "
 "spatial functions. For robustness, geometry coordinates have an exact "
 "rational number representation."
-msgstr ""
+msgstr "SFCGAL是CGAL的C++封装库，提供高级的二维和三维空间函数。为了确保稳健性，几何坐标具有精确的有理数表示。"
 
 #. Tag: para
 #: reference_sfcgal.xml:9
@@ -46,13 +46,13 @@ msgstr ""
 #: reference_sfcgal.xml:21
 #, no-c-format
 msgid "<refpurpose>Returns the version of SFCGAL in use</refpurpose>"
-msgstr ""
+msgstr "<refpurpose>返回正在使用的 SFCGAL 版本</refpurpose>"
 
 #. Tag: funcdef
 #: reference_sfcgal.xml:27
 #, no-c-format
 msgid "text <function>postgis_sfcgal_version</function>"
-msgstr ""
+msgstr "文本 <function>postgis_sfcgal_version</function>描述"
 
 #. Tag: title
 #: reference_sfcgal.xml:34 reference_sfcgal.xml:69 reference_sfcgal.xml:104
@@ -71,7 +71,7 @@ msgstr "描述"
 #: reference_sfcgal.xml:36
 #, no-c-format
 msgid "<para>Returns the version of SFCGAL in use</para>"
-msgstr ""
+msgstr "<para>返回正在使用的 SFCGAL 版本</para>"
 
 #. Tag: para
 #: reference_sfcgal.xml:38 reference_sfcgal.xml:106 reference_sfcgal.xml:195
@@ -93,7 +93,7 @@ msgstr "可用性：2.1.0"
 #: reference_sfcgal.xml:1255
 #, no-c-format
 msgid "&sfcgal_required;"
-msgstr ""
+msgstr "&sfcgal_required;"
 
 #. Tag: para
 #: reference_sfcgal.xml:40 reference_sfcgal.xml:75 reference_sfcgal.xml:109
@@ -145,13 +145,13 @@ msgstr "相关信息"
 msgid ""
 "<refpurpose>Returns the full version of SFCGAL in use including CGAL and "
 "Boost versions</refpurpose>"
-msgstr ""
+msgstr "<refpurpose>返回正在使用的 SFCGAL 的完整版本，包括 CGAL 和 Boost 版本</refpurpose>"
 
 #. Tag: funcdef
 #: reference_sfcgal.xml:62
 #, no-c-format
 msgid "text <function>postgis_sfcgal_full_version</function>"
-msgstr ""
+msgstr "文本<function>postgis_sfcgal_full_version</function>"
 
 #. Tag: para
 #: reference_sfcgal.xml:71
@@ -159,19 +159,19 @@ msgstr ""
 msgid ""
 "<para>Returns the full version of SFCGAL in use including CGAL and Boost "
 "versions</para>"
-msgstr ""
+msgstr "<para>返回正在使用的 SFCGAL 的完整版本，包括 CGAL 和 Boost 版本</para>"
 
 #. Tag: para
 #: reference_sfcgal.xml:73 reference_sfcgal.xml:145
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "可用性： 3.3.0"
 
 #. Tag: refpurpose
 #: reference_sfcgal.xml:91
 #, no-c-format
 msgid "Computes area of 3D surface geometries. Will return 0 for solids."
-msgstr ""
+msgstr "计算 3D 表面几何形状的面积。 对于固体将返回 0。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:96
@@ -185,7 +185,7 @@ msgstr ""
 #: reference_sfcgal.xml:108
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 8.1, 10.5"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 8.1, 10.5"
 
 #. Tag: title
 #: reference_sfcgal.xml:114 reference_sfcgal.xml:153 reference_sfcgal.xml:204
@@ -204,6 +204,7 @@ msgid ""
 "Note: By default a PolyhedralSurface built from WKT is a surface geometry, "
 "not solid. It therefore has surface area. Once converted to a solid, no area."
 msgstr ""
+"注意：默认情况下，从 WKT 构建的 PolyhedralSurface 是曲面几何体，而不是实体。 因此它具有表面积。 一旦转换为实体，就没有面积了。"
 
 #. Tag: para
 #: reference_sfcgal.xml:122
@@ -217,7 +218,7 @@ msgstr ""
 #: reference_sfcgal.xml:130
 #, no-c-format
 msgid "Computes the 3D convex hull of a geometry."
-msgstr ""
+msgstr "计算几何体的 3D 凸包。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:135
@@ -237,13 +238,13 @@ msgstr ""
 #: reference_sfcgal.xml:171
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsX3D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_AsX3D\"/>"
 
 #. Tag: refpurpose
 #: reference_sfcgal.xml:179
 #, no-c-format
 msgid "Perform 3D intersection"
-msgstr ""
+msgstr "执行 3D 相交"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:184
@@ -258,13 +259,13 @@ msgstr ""
 #: reference_sfcgal.xml:194
 #, no-c-format
 msgid "Return a geometry that is the shared portion between geom1 and geom2."
-msgstr ""
+msgstr "返回作为 geom1 和 geom2 之间共享部分的几何图形。"
 
 #. Tag: para
 #: reference_sfcgal.xml:197 reference_sfcgal.xml:274 reference_sfcgal.xml:355
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
 
 #. Tag: para
 #: reference_sfcgal.xml:205 reference_sfcgal.xml:282 reference_sfcgal.xml:372
@@ -312,7 +313,7 @@ msgstr ""
 #: reference_sfcgal.xml:256
 #, no-c-format
 msgid "Perform 3D difference"
-msgstr ""
+msgstr "执行 3D 差异"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:261
@@ -327,14 +328,14 @@ msgstr ""
 #: reference_sfcgal.xml:271
 #, no-c-format
 msgid "Returns that part of geom1 that is not part of geom2."
-msgstr ""
+msgstr "返回 geom1 中不属于 geom2 的部分。"
 
 #. Tag: para
 #: reference_sfcgal.xml:272 reference_sfcgal.xml:352 reference_sfcgal.xml:548
 #: reference_sfcgal.xml:829 reference_sfcgal.xml:857 reference_sfcgal.xml:1254
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:294
@@ -404,7 +405,7 @@ msgstr ""
 #: reference_sfcgal.xml:421
 #, no-c-format
 msgid "Computes an Alpha-shape enclosing a geometry"
-msgstr ""
+msgstr "计算包围几何体的 Alpha 形状"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:426
@@ -438,6 +439,8 @@ msgid ""
 "produce more concave results. Alpha values greater than some data-dependent "
 "value produce the convex hull of the input."
 msgstr ""
+"“拟合紧密度”由 <varname>alpha </varname>参数控制，该参数的值可以从 0 到无穷大。 较小的 alpha 值会产生更凹的结果。"
+" 大于某些数据相关值的 Alpha 值会生成输入的凸包。"
 
 #. Tag: para
 #: reference_sfcgal.xml:454
@@ -458,7 +461,7 @@ msgstr ""
 msgid ""
 "The computed shape does not contain holes unless the optional "
 "<varname>allow_holes</varname> argument is specified as true."
-msgstr ""
+msgstr "除非将可选的<varname>allow_holes</varname>参数指定为true，否则计算的形状不包含孔。"
 
 #. Tag: para
 #: reference_sfcgal.xml:466
@@ -467,7 +470,7 @@ msgid ""
 "This function effectively computes a concave hull of a geometry in a similar "
 "way to <xref linkend=\"ST_ConcaveHull\"/>, but uses CGAL and a different "
 "algorithm."
-msgstr ""
+msgstr "该函数以与<xref linkend=\"ST_ConcaveHull\"/>类似的方式有效地计算几何体的凹壳，但使用 CGAL 和不同的算法。"
 
 #. Tag: para
 #: reference_sfcgal.xml:471 reference_sfcgal.xml:1009
@@ -509,7 +512,7 @@ msgstr ""
 #: reference_sfcgal.xml:526
 #, no-c-format
 msgid "Compute the approximate medial axis of an areal geometry."
-msgstr ""
+msgstr "计算几何区域的近似中轴。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:531
@@ -540,7 +543,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Return a constrained Delaunay triangulation around the given input geometry."
-msgstr ""
+msgstr "返回围绕给定输入几何体的约束 Delaunay 三角剖分。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:596
@@ -564,7 +567,7 @@ msgstr ""
 #: reference_sfcgal.xml:613
 #, no-c-format
 msgid "Availability: 3.0.0"
-msgstr ""
+msgstr "可用性：3.0.0"
 
 #. Tag: para
 #: reference_sfcgal.xml:627
@@ -590,7 +593,7 @@ msgstr ""
 #: reference_sfcgal.xml:663
 #, no-c-format
 msgid "Extrude a surface to a related volume"
-msgstr ""
+msgstr "将曲面挤出到相关体积"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:668
@@ -631,7 +634,7 @@ msgstr ""
 #: reference_sfcgal.xml:758
 #, no-c-format
 msgid "Force LHR orientation"
-msgstr ""
+msgstr "强制 LHR 方向"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:763
@@ -645,7 +648,7 @@ msgstr ""
 #: reference_sfcgal.xml:786
 #, no-c-format
 msgid "Check if a surface is or not planar"
-msgstr ""
+msgstr "检查表面是否平坦"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:791
@@ -667,7 +670,7 @@ msgstr ""
 #: reference_sfcgal.xml:814
 #, no-c-format
 msgid "Test if the geometry is a solid. No validity check is performed."
-msgstr ""
+msgstr "测试几何体是否为实体。 不执行有效性检查。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:819
@@ -684,7 +687,7 @@ msgid ""
 "Cast the geometry into a solid. No check is performed. To obtain a valid "
 "solid, the input geometry must be a closed Polyhedral Surface or a closed "
 "TIN."
-msgstr ""
+msgstr "将几何体铸造成实体。 不执行任何检查。 要获得有效的实体，输入几何图形必须是闭合多面体曲面或闭合 TIN。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:847
@@ -698,7 +701,7 @@ msgstr ""
 #: reference_sfcgal.xml:871
 #, no-c-format
 msgid "Performs Minkowski sum"
-msgstr ""
+msgstr "执行 Minkowski sum"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:876
@@ -715,7 +718,7 @@ msgstr ""
 msgid ""
 "This function performs a 2D minkowski sum of a point, line or polygon with a "
 "polygon."
-msgstr ""
+msgstr "此函数执行点、线或多边形与多边形的 2D minkowski 和。"
 
 #. Tag: para
 #: reference_sfcgal.xml:888
@@ -736,6 +739,8 @@ msgid ""
 "leading to possible cases of invalidity. The second parameter must be a 2D "
 "polygon."
 msgstr ""
+"第一个参数可以是任何 2D 几何图形（点、线串、多边形）。 如果传递 3D 几何图形，则会通过强制 Z 为 0 将其转换为 "
+"2D，从而可能导致无效的情况。 第二个参数必须是二维多边形。"
 
 #. Tag: para
 #: reference_sfcgal.xml:891
@@ -784,7 +789,7 @@ msgstr ""
 msgid ""
 "Computes an Alpha-shape enclosing a geometry using an \"optimal\" alpha "
 "value."
-msgstr ""
+msgstr "使用“最佳”alpha 值计算包围几何体的 Alpha 形状。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:981
@@ -803,7 +808,7 @@ msgstr ""
 msgid ""
 "Computes the \"optimal\" alpha-shape of the points in a geometry. The alpha-"
 "shape is computed using a value of α chosen so that:"
-msgstr ""
+msgstr "计算几何中点的“最佳”alpha 形状。 alpha 形状是使用所选的 α 值计算的，以便："
 
 #. Tag: para
 #: reference_sfcgal.xml:998
@@ -811,13 +816,13 @@ msgstr ""
 msgid ""
 "the number of polygon elements is equal to or smaller than "
 "<varname>nb_components</varname> (which defaults to 1)"
-msgstr ""
+msgstr "多边形元素的数量等于或小于<varname>nb_components</varname>（默认为1）"
 
 #. Tag: para
 #: reference_sfcgal.xml:1002
 #, no-c-format
 msgid "all input points are contained in the shape"
-msgstr ""
+msgstr "所有输入点都包含在形状中"
 
 #. Tag: para
 #: reference_sfcgal.xml:1005
@@ -825,7 +830,7 @@ msgstr ""
 msgid ""
 "The result will not contain holes unless the optional <varname>allow_holes</"
 "varname> argument is specified as true."
-msgstr ""
+msgstr "除非将可选的<varname>allow_holes</varname>参数指定为true，否则结果将不包含孔。"
 
 #. Tag: para
 #: reference_sfcgal.xml:1021
@@ -853,7 +858,7 @@ msgstr ""
 #: reference_sfcgal.xml:1053
 #, no-c-format
 msgid "Determine surface orientation"
-msgstr ""
+msgstr "确定表面方向"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:1058
@@ -869,13 +874,13 @@ msgstr ""
 msgid ""
 "The function only applies to polygons. It returns -1 if the polygon is "
 "counterclockwise oriented and 1 if the polygon is clockwise oriented."
-msgstr ""
+msgstr "该函数仅适用于多边形。 如果多边形是逆时针方向，则返回 -1；如果多边形是顺时针方向，则返回 1。"
 
 #. Tag: refpurpose
 #: reference_sfcgal.xml:1081
 #, no-c-format
 msgid "Compute a straight skeleton from a geometry"
-msgstr ""
+msgstr "从几何体计算直骨架"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:1086
@@ -920,6 +925,7 @@ msgid ""
 "Takes as input a surface such a MULTI(POLYGON) or POLYHEDRALSURFACE and "
 "returns a TIN representation via the process of tessellation using triangles."
 msgstr ""
+"将 MULTI(POLYGON) 或 POLYHEDRALSURFACE 等曲面作为输入，并通过使用三角形的细分过程返回 TIN 表示形式。"
 
 #. Tag: para
 #: reference_sfcgal.xml:1175
@@ -931,7 +937,7 @@ msgstr ""
 #: reference_sfcgal.xml:1181
 #, no-c-format
 msgid "ST_AsText output:"
-msgstr ""
+msgstr "ST_AsText 输出:"
 
 #. Tag: para
 #: reference_sfcgal.xml:1188
@@ -943,7 +949,7 @@ msgstr ""
 #: reference_sfcgal.xml:1209
 #, no-c-format
 msgid "ST_AsText output"
-msgstr ""
+msgstr "ST_AsText 输出"
 
 #. Tag: para
 #: reference_sfcgal.xml:1216
@@ -963,7 +969,7 @@ msgstr ""
 msgid ""
 "Computes the volume of a 3D solid. If applied to surface (even closed) "
 "geometries will return 0."
-msgstr ""
+msgstr "计算 3D 实体的体积。 如果应用于表面（甚至闭合）几何图形将返回 0。"
 
 #. Tag: funcprototype
 #: reference_sfcgal.xml:1244
@@ -983,7 +989,7 @@ msgstr ""
 #: reference_sfcgal.xml:1263
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "示例"
 
 #. Tag: para
 #: reference_sfcgal.xml:1264
@@ -994,6 +1000,8 @@ msgid ""
 "linkend=\"ST_MakeSolid\"/>. Areal geometries have no volume. Here is an "
 "example to demonstrate."
 msgstr ""
+"当使用 WKT 创建闭合曲面时，它们将被视为面而不是实体。 要使它们成为实体，您需要使用<xref "
+"linkend=\"ST_MakeSolid\"/>。 面积几何没有体积。 这里有一个例子来演示。"
 
 #. Tag: para
 #: reference_sfcgal.xml:1272

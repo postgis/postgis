@@ -206,6 +206,8 @@ msgid ""
 "In mathematical terms: <emphasis>ST_Contains(A, B) ⇔ (A ⋂ B = B) ∧ (Int(A) ⋂ "
 "Int(B) ≠ ∅) </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Contains(A, B) ⇔ (A ⋂ B = B) ∧ "
+"(Int(A) ⋂ Int(B) ≠ ∅). </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:100
@@ -462,6 +464,9 @@ msgid ""
 "Returns <varname>true</varname> if every point of B lies in the interior of "
 "A (or equivalently, no point of B lies in the the boundary or exterior of A)."
 msgstr ""
+"Retourne <varname>vrai</varname> si chaque point de B se trouve à "
+"l'intérieur de A (ou, de façon équivalente, si aucun point de B ne se trouve"
+" à la limite ou à l'extérieur de A)."
 
 #. Tag: para
 #: reference_relationship.xml:290
@@ -470,6 +475,8 @@ msgid ""
 "In mathematical terms: <emphasis>ST_ContainsProperly(A, B) ⇔ Int(A) ⋂ B = B "
 "</emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_ContainsProperly(A, B) ⇔ Int(A) ⋂ B ="
+" B </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:293
@@ -478,6 +485,8 @@ msgid ""
 "A contains B properly if the DE-9IM Intersection Matrix for the two "
 "geometries matches [T**FF*FF*]"
 msgstr ""
+"A contient B correctement si la matrice d'intersection DE-9IM pour les deux "
+"géométries correspond à [T**FF*FF*]"
 
 #. Tag: para
 #: reference_relationship.xml:296
@@ -576,6 +585,8 @@ msgstr ""
 msgid ""
 "In mathematical terms: <emphasis>ST_CoveredBy(A, B) ⇔ A ⋂ B = A </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_CoveredBy(A, B) ⇔ A ⋂ B = A "
+"</emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:377
@@ -657,6 +668,7 @@ msgstr ""
 msgid ""
 "In mathematical terms: <emphasis>ST_Covers(A, B) ⇔ A ⋂ B = B </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Covers(A, B) ⇔ A ⋂ B = B </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:456
@@ -770,6 +782,14 @@ msgid ""
 "geometries must not equal either geometry. Otherwise, it returns "
 "<varname>false</varname>. The crosses relation is symmetric and irreflexive."
 msgstr ""
+"Compare deux objets géométriques et renvoie <varname>true</varname> si leur "
+"intersection \"se croise spatialement\", c'est-à-dire que les géométries ont"
+" certains points intérieurs en commun, mais pas tous. L'intersection des "
+"intérieurs des géométries doit être non vide et doit avoir une dimension "
+"inférieure à la dimension maximale des deux géométries d'entrée, et "
+"l'intersection des deux géométries ne doit pas être égale à l'une ou l'autre"
+" géométrie. Sinon, il renvoie <varname>false</varname>. La relation entre "
+"les croix est symétrique et irréflexive."
 
 #. Tag: para
 #: reference_relationship.xml:533
@@ -779,6 +799,9 @@ msgid ""
 "&lt; max( dim( Int(A) ), dim( Int(B) ) )) ∧ (A ⋂ B ≠ A) ∧ (A ⋂ B ≠ B) </"
 "emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Crosses(A, B) ⇔ (dim( Int(A) ⋂ Int(B)"
+" ) &lt; max( dim( Int(A) ), dim( Int(B) ) )) ∧ (A ⋂ B ≠ A) ∧ (A ⋂ B ≠ B) "
+"</emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:536
@@ -818,6 +841,8 @@ msgid ""
 "the result is <varname>false</varname> for Point/Point and Area/Area "
 "situations"
 msgstr ""
+"le résultat est <varname>false</varname> pour les situations Point/Point et "
+"Area/Area"
 
 #. Tag: para
 #: reference_relationship.xml:556
@@ -926,6 +951,8 @@ msgid ""
 "Returns <varname>true</varname> if two geometries are disjoint. Geometries "
 "are disjoint if they have no point in common."
 msgstr ""
+"Renvoie <varname>true</varname> si deux géométries sont disjointes. Les "
+"géométries sont disjointes si elles n'ont aucun point en commun."
 
 #. Tag: para
 #: reference_relationship.xml:687
@@ -935,6 +962,9 @@ msgid ""
 "not disjoint. Disjoint implies that <xref linkend=\"ST_Intersects\"/> is "
 "false."
 msgstr ""
+"Si une autre relation spatiale est vraie pour une paire de géométries, "
+"celles-ci ne sont pas disjointes. La disjonction implique que <xref "
+"linkend=\"ST_Intersects\"/> est fausse."
 
 #. Tag: para
 #: reference_relationship.xml:691
@@ -942,6 +972,8 @@ msgstr ""
 msgid ""
 "In mathematical terms: <emphasis>ST_Disjoint(A, B) ⇔ A ⋂ B = ∅ </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Disjoint(A, B) ⇔ A ⋂ B = ∅ "
+"</emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:700
@@ -1000,12 +1032,22 @@ msgid ""
 "ST_OrderingEquals is a little more stringent than simply verifying order of "
 "points are the same)."
 msgstr ""
+"Renvoie <varname>true</varname> si les géométries données sont "
+"\"topologiquement égales\". Utilisez ceci pour une \"meilleure\" réponse que"
+" \"=\". L'égalité topologique signifie que les géométries ont la même "
+"dimension et que leurs ensembles de points occupent le même espace. Cela "
+"signifie que l'ordre des sommets peut être différent dans des géométries "
+"topologiquement égales. Pour vérifier que l'ordre des points est cohérent, "
+"utilisez <xref linkend=\"ST_OrderingEquals\"/> (il convient de noter que "
+"ST_OrderingEquals est un peu plus strict que la simple vérification de "
+"l'ordre des points)."
 
 #. Tag: para
 #: reference_relationship.xml:754
 #, no-c-format
 msgid "In mathematical terms: <emphasis>ST_Equals(A, B) ⇔ A = B </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Equals(A, B) ⇔ A = B </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:757
@@ -1014,6 +1056,8 @@ msgid ""
 "The following relation holds: <emphasis>ST_Equals(A, B) ⇔ ST_Within(A,B) ∧ "
 "ST_Within(B,A) </emphasis>"
 msgstr ""
+"La relation suivante est valable : <emphasis>ST_Equals(A, B) ⇔ "
+"ST_Within(A,B) ∧ ST_Within(B,A) </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:764
@@ -1062,6 +1106,8 @@ msgid ""
 "Returns <varname>true</varname> if two geometries intersect. Geometries "
 "intersect if they have any point in common."
 msgstr ""
+"Renvoie <varname>true</varname> si deux géométries se croisent. Les "
+"géométries se croisent si elles ont un point commun."
 
 #. Tag: para
 #: reference_relationship.xml:822
@@ -1080,6 +1126,8 @@ msgstr ""
 msgid ""
 "In mathematical terms: <emphasis>ST_Intersects(A, B) ⇔ A ⋂ B ≠ ∅ </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Intersects(A, B) ⇔ A ⋂ B ≠ ∅ "
+"</emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:829
@@ -1424,6 +1472,12 @@ msgid ""
 "equivalently, neither one covers the other). The overlaps relation is "
 "symmetric and irreflexive."
 msgstr ""
+"Renvoie TRUE si les géométries A et B se \"chevauchent spatialement\". Deux "
+"géométries se chevauchent si elles ont la même dimension, si leurs "
+"intérieurs se croisent dans cette dimension et si chacune a au moins un "
+"point à l'intérieur de l'autre (ou, de manière équivalente, si aucune des "
+"deux ne recouvre l'autre). La relation de chevauchement est symétrique et "
+"irréflexive."
 
 #. Tag: para
 #: reference_relationship.xml:1057
@@ -1432,6 +1486,8 @@ msgid ""
 "In mathematical terms: <emphasis>ST_Overlaps(A, B) ⇔ ( dim(A) = dim(B) = "
 "dim( Int(A) ⋂ Int(B) )) ∧ (A ⋂ B ≠ A) ∧ (A ⋂ B ≠ B) </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Overlaps(A, B) ⇔ ( dim(A) = dim(B) = "
+"dim( Int(A) ⋂ Int(B) )). ∧ (A ⋂ B ≠ A) ∧ (A ⋂ B ≠ B) </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:1060
@@ -2034,6 +2090,8 @@ msgid ""
 "In mathematical terms: <emphasis>ST_Within(A, B) ⇔ (A ⋂ B = A) ∧ (Int(A) ⋂ "
 "Int(B) ≠ ∅) </emphasis>"
 msgstr ""
+"En termes mathématiques : <emphasis>ST_Within(A, B) ⇔ (A ⋂ B = A) ∧ (Int(A) "
+"⋂ Int(B) ≠ ∅). </emphasis>"
 
 #. Tag: para
 #: reference_relationship.xml:1551
@@ -2044,6 +2102,10 @@ msgid ""
 "<code>ST_Within(B,A) = true</code>, then the two geometries must be "
 "topologically equal (<code>ST_Equals(A,B) = true</code>)."
 msgstr ""
+"La relation within est réflexive : toute géométrie est à l'intérieur d'elle-"
+"même. La relation est antisymétrique : si <code>ST_Within(A,B) = true</code>"
+" et <code>ST_Within(B,A) = true</code>, alors les deux géométries doivent "
+"être topologiquement égales (<code>ST_Equals(A,B) = true</code>)."
 
 #. Tag: para
 #: reference_relationship.xml:1555

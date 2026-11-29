@@ -44,7 +44,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Opis"
 
 #. Tag: para
 #, no-c-format
@@ -63,17 +63,17 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: title
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Przykłady"
 
 #. Tag: title
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Zobacz także"
 
 #. Tag: para
 #, no-c-format
@@ -372,12 +372,12 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "&Z_support;"
-msgstr ""
+msgstr "&Z_support;"
 
 #. Tag: para
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
 #, no-c-format

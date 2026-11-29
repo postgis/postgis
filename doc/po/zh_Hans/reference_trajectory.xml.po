@@ -25,19 +25,19 @@ msgid ""
 "geometry with increasing measures (M value) on each coordinate. Spatio-"
 "temporal data can be modeled by using relative times (such as the epoch) as "
 "the measure values."
-msgstr ""
+msgstr "这些函数支持处理轨迹。 轨迹是每个坐标上具有递增度量（M 值）的线性几何。 时空数据可以使用相对时间（例如历元）作为度量值来建模。"
 
 #. Tag: title
 #: reference_trajectory.xml:12
 #, no-c-format
 msgid "Trajectory Functions"
-msgstr ""
+msgstr "轨迹函数"
 
 #. Tag: refpurpose
 #: reference_trajectory.xml:18
 #, no-c-format
 msgid "Tests if the geometry is a valid trajectory."
-msgstr ""
+msgstr "测试几何图形是否为有效轨迹。"
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:23
@@ -62,6 +62,8 @@ msgid ""
 "represented as a <varname>LINESTRING</varname> with measures (M values). The "
 "measure values must increase from each vertex to the next."
 msgstr ""
+"测试几何体是否编码有效的轨迹。 有效轨迹表示为带有度量（M 值）的<varname> LINESTRING</varname>。 "
+"测量值必须从每个顶点到下一个顶点增加。"
 
 #. Tag: para
 #: reference_trajectory.xml:38
@@ -69,14 +71,14 @@ msgstr ""
 msgid ""
 "Valid trajectories are expected as input to spatio-temporal functions like "
 "<xref linkend=\"ST_ClosestPointOfApproach\"/>"
-msgstr ""
+msgstr "预计有效轨迹作为时空函数（如 <xref linkend=\"ST_ClosestPointOfApproach\"/>）的输入"
 
 #. Tag: para
 #: reference_trajectory.xml:42 reference_trajectory.xml:97
 #: reference_trajectory.xml:148 reference_trajectory.xml:202
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: reference_trajectory.xml:43 reference_trajectory.xml:98
@@ -103,7 +105,7 @@ msgstr "相关信息"
 #: reference_trajectory.xml:64
 #, no-c-format
 msgid "Returns a measure at the closest point of approach of two trajectories."
-msgstr ""
+msgstr "返回两条轨迹最接近点处的测量值。"
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:71
@@ -130,6 +132,8 @@ msgid ""
 "linkend=\"ST_IsValidTrajectory\"/>. Null is returned if the trajectories do "
 "not overlap in their M ranges."
 msgstr ""
+"输入必须是经 <xref linkend=\"ST_IsValidTrajectory\"/> 检查的有效轨迹。 如果轨迹在其 M 范围内不重叠，则返回"
+" Null。"
 
 #. Tag: para
 #: reference_trajectory.xml:92
@@ -146,6 +150,8 @@ msgid ""
 ", <xref linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"ST_LocateAlong\"/>, "
 "<xref linkend=\"ST_AddMeasure\"/>"
 msgstr ""
+", <xref linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"ST_LocateAlong\"/>, "
+"<xref linkend=\"ST_AddMeasure\"/>"
 
 #. Tag: refpurpose
 #: reference_trajectory.xml:121
@@ -153,7 +159,7 @@ msgstr ""
 msgid ""
 "Returns the distance between the closest point of approach of two "
 "trajectories."
-msgstr ""
+msgstr "返回两条轨迹的最近接近点之间的距离。"
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:128
@@ -178,6 +184,8 @@ msgid ""
 ", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
 "linkend=\"ST_AddMeasure\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_AddMeasure\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 
 #. Tag: refpurpose
 #: reference_trajectory.xml:173
@@ -185,7 +193,7 @@ msgstr ""
 msgid ""
 "Tests if the closest point of approach of two trajectories is within the "
 "specified distance."
-msgstr ""
+msgstr "测试两条轨迹的最近接近点是否在指定距离内。"
 
 #. Tag: funcprototype
 #: reference_trajectory.xml:181
@@ -203,7 +211,7 @@ msgstr ""
 msgid ""
 "Tests whether two moving objects have ever been closer than the specified "
 "distance."
-msgstr ""
+msgstr "测试两个移动物体是否曾经比指定距离更近。"
 
 #. Tag: para
 #: reference_trajectory.xml:196
@@ -213,6 +221,8 @@ msgid ""
 "linkend=\"ST_IsValidTrajectory\"/>. False is returned if the trajectories do "
 "not overlap in their M ranges."
 msgstr ""
+"输入必须是经 <xref linkend=\"ST_IsValidTrajectory\"/> 检查的有效轨迹。 如果轨迹在其 M 范围内不重叠，则返回"
+" False。"
 
 #. Tag: para
 #: reference_trajectory.xml:215
@@ -221,3 +231,5 @@ msgid ""
 ", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
 "linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"geometry_distance_cpa\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_DistanceCPA\"/>, <xref linkend=\"geometry_distance_cpa\"/>"

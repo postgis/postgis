@@ -168,6 +168,8 @@ msgstr "Cette méthode prend en charge les types Circular String et Curve."
 msgid ""
 "For geography this is a thin wrapper around the geometry implementation."
 msgstr ""
+"Pour le type geography, il s'agit d'un fin wrapper autour de "
+"l'implémentation de la géométrie."
 
 #. Tag: para
 #: xsl-config.xml:88
@@ -241,40 +243,40 @@ msgstr "Cette fonction prend en charge la 3D et ne supprime pas l'indice z."
 #: xsl-config.xml:169
 #, no-c-format
 msgid "New in this release"
-msgstr ""
+msgstr "Nouveautés de cette version"
 
 #. Tag: para
 #: xsl-config.xml:172
 #, no-c-format
 msgid "Enhanced in this release"
-msgstr ""
+msgstr "Améliorations dans cette version"
 
 #. Tag: para
 #: xsl-config.xml:175
 #, no-c-format
 msgid "Aggregate"
-msgstr ""
+msgstr "Agrégat"
 
 #. Tag: para
 #: xsl-config.xml:178
 #, no-c-format
 msgid "Window function"
-msgstr ""
+msgstr "Fonction Window"
 
 #. Tag: para
 #: xsl-config.xml:181
 #, no-c-format
 msgid "Requires GEOS (3.9,3.10,3.11,3.12) or higher"
-msgstr ""
+msgstr "Nécessite GEOS (3.9,3.10,3.11,3.12) ou une version plus récente"
 
 #. Tag: para
 #: xsl-config.xml:184
 #, no-c-format
 msgid "2.5/3D support"
-msgstr ""
+msgstr "Support 2.5/3D"
 
 #. Tag: para
 #: xsl-config.xml:187
 #, no-c-format
 msgid "Supports geography"
-msgstr ""
+msgstr "Prise en charge du type geography"

@@ -34,6 +34,12 @@ msgid ""
 "Victoria, British Columbia, Canada, specializing in data integration and "
 "custom software development."
 msgstr ""
+"PostGIS es una extensión espacial para la base de datos relacional "
+"PostgreSQL que fue creada por Refractions Research Inc, como un proyecto de "
+"investigación tecnológica de bases de datos espaciales. Refractions es una "
+"empresa consultora de SIG y bases de datos de Victoria, Columbia Británica "
+"(Canadá), especializada en integración de datos y desarrollo de software a "
+"medida."
 
 #. Tag: para
 #, no-c-format
@@ -42,6 +48,9 @@ msgid ""
 "by many FOSS4G developers and organizations all over the world that gain "
 "great benefit from its functionality and versatility."
 msgstr ""
+"PostGIS es ahora un proyecto de la Fundación OSGeo y es desarrollado y "
+"financiado por muchos desarrolladores FOSS4G y organizaciones de todo el "
+"mundo que obtienen grandes beneficios de su funcionalidad y versatilidad."
 
 #. Tag: para
 #, no-c-format
@@ -52,6 +61,12 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"El grupo de desarrollo del proyecto PostGIS tiene previsto apoyar y mejorar "
+"PostGIS para que soporte mejor una serie de importantes funcionalidades SIG "
+"en las áreas de estándares espaciales OGC y SQL/MM, construcciones "
+"topológicas avanzadas (coberturas, superficies, redes), fuente de datos para"
+" herramientas de interfaz de usuario de escritorio para la visualización y "
+"edición de datos SIG, y herramientas de acceso basadas en web."
 
 #. Tag: title
 #, no-c-format

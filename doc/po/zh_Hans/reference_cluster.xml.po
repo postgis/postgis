@@ -21,13 +21,13 @@ msgstr ""
 #: reference_cluster.xml:5
 #, no-c-format
 msgid "These functions implement clustering algorithms for sets of geometries."
-msgstr ""
+msgstr "这些函数为几何图形集实现聚类算法。"
 
 #. Tag: title
 #: reference_cluster.xml:8
 #, no-c-format
 msgid "Clustering Functions"
-msgstr ""
+msgstr "聚类函数"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:14
@@ -35,7 +35,7 @@ msgstr ""
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "DBSCAN algorithm."
-msgstr ""
+msgstr "使用 DBSCAN 算法返回每个输入几何图形的簇 id 的窗口函数。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:19
@@ -73,7 +73,7 @@ msgstr ""
 #: reference_cluster.xml:44
 #, no-c-format
 msgid "An input geometry is added to a cluster if it is either:"
-msgstr ""
+msgstr "如果输入几何体满足以下任一条件，则将其添加到簇中："
 
 #. Tag: para
 #: reference_cluster.xml:48
@@ -83,6 +83,8 @@ msgid ""
 "linkend=\"ST_Distance\">distance</link> of at least <varname>minpoints</"
 "varname> input geometries (including itself); or"
 msgstr ""
+"在<varname>eps</varname> <link "
+"linkend=\"ST_Distance\">距离</link>内的“核心”几何图形，至少有<varname>minpoints</varname>个输入几何图形（包括它自己）；或"
 
 #. Tag: para
 #: reference_cluster.xml:53
@@ -91,6 +93,8 @@ msgid ""
 "A \"border\" geometry, that is within <varname>eps</varname> <link "
 "linkend=\"ST_Distance\">distance</link> of a core geometry."
 msgstr ""
+"“边界”几何图形，位于核心几何图形的 <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">距离</link> 内。"
 
 #. Tag: para
 #: reference_cluster.xml:60
@@ -106,6 +110,10 @@ msgid ""
 "code> clause in the window definition. Ambiguous cluster assignments may "
 "differ from other DBSCAN implementations."
 msgstr ""
+"请注意，边界几何图形可能位于多个集群中核心几何图形的 <varname>eps</varname> 距离内。 "
+"任一分配都是正确的，因此边界几何图形将被任意分配给可用集群之一。 在这种情况下，可以使用少于 <varname>minpoints</varname> "
+"几何图形生成正确的簇。 为了确保边界几何形状的确定性分配（以便重复调用 ST_ClusterDBSCAN 将产生相同的结果），请在窗口定义中使用 "
+"<code>ORDER BY</code> 子句。 不明确的簇分配可能与其他 DBSCAN 实现不同。"
 
 #. Tag: para
 #: reference_cluster.xml:70
@@ -113,13 +121,13 @@ msgstr ""
 msgid ""
 "Geometries that do not meet the criteria to join any cluster are assigned a "
 "cluster number of NULL."
-msgstr ""
+msgstr "不满足加入任何簇的条件的几何图形将被分配簇号 NULL。"
 
 #. Tag: para
 #: reference_cluster.xml:74 reference_cluster.xml:246
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "可用性：2.3.0"
 
 #. Tag: para
 #: reference_cluster.xml:75 reference_cluster.xml:337 reference_cluster.xml:384
@@ -157,7 +165,7 @@ msgstr ""
 msgid ""
 "A example showing combining parcels with the same cluster number into "
 "geometry collections."
-msgstr ""
+msgstr "显示将具有相同簇编号的地块组合成几何集合的示例。"
 
 #. Tag: title
 #: reference_cluster.xml:113 reference_cluster.xml:158
@@ -176,12 +184,16 @@ msgid ""
 "linkend=\"ST_ClusterIntersectingWin\"/>, <xref linkend=\"ST_ClusterWithin\"/"
 ">, <xref linkend=\"ST_ClusterWithinWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>, <xref "
+"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:129
 #, no-c-format
 msgid "Aggregate function that clusters input geometries into connected sets."
-msgstr ""
+msgstr "将输入几何图形聚类成连接集的聚合函数。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:134
@@ -200,12 +212,14 @@ msgid ""
 "Each geometry in a cluster intersects at least one other geometry in the "
 "cluster, and does not intersect any geometry in other clusters."
 msgstr ""
+"一个聚合函数，返回 GeometryCollections 数组，将输入几何图形划分为不相交的连接簇。 "
+"簇中的每个几何图形与该簇中的至少一个其他几何图形相交，并且不与其他簇中的任何几何图形相交。"
 
 #. Tag: para
 #: reference_cluster.xml:150 reference_cluster.xml:336
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: reference_cluster.xml:159 reference_cluster.xml:199
@@ -214,6 +228,8 @@ msgid ""
 ", <xref linkend=\"ST_ClusterWithin\"/>, <xref "
 "linkend=\"ST_ClusterWithinWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterWithin\"/>, <xref "
+"linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:173
@@ -221,7 +237,7 @@ msgstr ""
 msgid ""
 "Window function that returns a cluster id for each input geometry, "
 "clustering input geometries into connected sets."
-msgstr ""
+msgstr "窗口函数，返回每个输入几何图形的簇 ID，将输入几何图形聚类到连接的集合中。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:178
@@ -241,6 +257,7 @@ msgid ""
 "leaving the cluster. The return value is the cluster number that the "
 "geometry argument participates in, or null for null inputs."
 msgstr ""
+"一种窗口函数，用于构建相交的连接几何图形簇。 可以在不离开集群的情况下遍历集群中的所有几何图形。 返回值是几何参数参与的簇号，或者对于空输入为空。"
 
 #. Tag: para
 #: reference_cluster.xml:190 reference_cluster.xml:383
@@ -254,7 +271,7 @@ msgstr "可用性：3.4.0"
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "K-means algorithm."
-msgstr ""
+msgstr "使用 K 均值算法返回每个输入几何图形的簇 id 的窗口函数。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:218
@@ -287,18 +304,21 @@ msgid ""
 "output has radius larger than <varname>max_radius</varname>. This is useful "
 "in reachability analysis."
 msgstr ""
+"<varname>max_radius</varname> 如果设置，将导致 ST_ClusterKMeans 生成比 "
+"<varname>k</varname> 更多的簇，确保输出中没有簇的半径大于 <varname>max_radius</varname>。 "
+"这在可达性分析中很有用。"
 
 #. Tag: para
 #: reference_cluster.xml:244
 #, no-c-format
 msgid "Enhanced: 3.2.0 Support for <varname>max_radius</varname>"
-msgstr ""
+msgstr "增强：3.2.0 支持<varname> max_radius</varname>"
 
 #. Tag: para
 #: reference_cluster.xml:245
 #, no-c-format
 msgid "Enhanced: 3.1.0 Support for 3D geometries and weights"
-msgstr ""
+msgstr "增强：3.1.0 支持 3D 几何和权重"
 
 #. Tag: para
 #: reference_cluster.xml:251
@@ -316,7 +336,7 @@ msgstr ""
 #: reference_cluster.xml:266
 #, no-c-format
 msgid "Partitioning parcel clusters by type:"
-msgstr ""
+msgstr "按类型划分地块集群："
 
 #. Tag: para
 #: reference_cluster.xml:270
@@ -348,12 +368,17 @@ msgid ""
 ">, <xref linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, "
 "<xref linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
 msgstr ""
+", <xref linkend=\"ST_ClusterIntersectingWin\"/>, <xref "
+"linkend=\"ST_ClusterWithinWin\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>, "
+"<xref linkend=\"ST_Subdivide\"/>, <xref linkend=\"ST_Force_3D\"/>, <xref "
+"linkend=\"ST_Force_4D\"/>,"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:311
 #, no-c-format
 msgid "Aggregate function that clusters geometries by separation distance."
-msgstr ""
+msgstr "按间隔距离对几何图形进行聚合的聚合函数。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:316
@@ -375,6 +400,9 @@ msgid ""
 "in the same cluster. Distances are Cartesian distances in the units of the "
 "SRID."
 msgstr ""
+"返回 GeometryCollections 数组的聚合函数，其中每个集合都是包含一些输入几何图形的簇。 "
+"聚类将输入几何图形划分为多个集合，其中每个几何图形都在同一簇中至少一个其他几何图形的指定<parameter>距离</parameter>内。 距离是以"
+" SRID 为单位的笛卡尔距离。"
 
 #. Tag: para
 #: reference_cluster.xml:334
@@ -392,6 +420,9 @@ msgid ""
 "linkend=\"ST_ClusterIntersecting\"/>, <xref "
 "linkend=\"ST_ClusterIntersectingWin\"/>"
 msgstr ""
+", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>"
 
 #. Tag: refpurpose
 #: reference_cluster.xml:360
@@ -399,7 +430,7 @@ msgstr ""
 msgid ""
 "Window function that returns a cluster id for each input geometry, "
 "clustering using separation distance."
-msgstr ""
+msgstr "窗口函数，返回每个输入几何图形的簇 ID，使用分离距离进行聚类。"
 
 #. Tag: funcprototype
 #: reference_cluster.xml:365
@@ -421,6 +452,9 @@ msgid ""
 "geometry in the same cluster. Distances are Cartesian distances in the units "
 "of the SRID."
 msgstr ""
+"返回每个输入几何图形的簇号的窗口函数。 "
+"聚类将几何图形划分为多个集合，其中每个几何图形都在同一簇中至少一个其他几何图形的指定<varname>距离</varname>内。 距离是以 SRID "
+"为单位的笛卡尔距离。"
 
 #. Tag: para
 #: reference_cluster.xml:382
@@ -438,3 +472,6 @@ msgid ""
 "linkend=\"ST_ClusterIntersecting\"/>, <xref "
 "linkend=\"ST_ClusterIntersectingWin\"/>,"
 msgstr ""
+", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterIntersectingWin\"/>,"

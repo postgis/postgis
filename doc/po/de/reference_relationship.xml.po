@@ -131,7 +131,7 @@ msgstr "&T_support;"
 #: reference_relationship.xml:51
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1"
 
 #. Tag: title
 #: reference_relationship.xml:54 reference_relationship.xml:866
@@ -317,7 +317,7 @@ msgstr ""
 #: reference_relationship.xml:1896
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: para
 #: reference_relationship.xml:142
@@ -468,13 +468,13 @@ msgstr ""
 #: reference_relationship.xml:310
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Wird vom GEOS Modul ausgeführt"
 
 #. Tag: para
 #: reference_relationship.xml:311
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "Verfügbarkeit: 1.4.0"
 
 #. Tag: para
 #: reference_relationship.xml:330
@@ -537,7 +537,7 @@ msgstr ""
 #: reference_relationship.xml:395 reference_relationship.xml:479
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "Verfügbarkeit: 1.2.2"
 
 #. Tag: para
 #: reference_relationship.xml:400 reference_relationship.xml:484
@@ -621,7 +621,7 @@ msgstr ""
 #: reference_relationship.xml:478
 #, no-c-format
 msgid "Availability: 1.5 - support for geography was introduced."
-msgstr ""
+msgstr "Verfügbarkeit: 1.5 - Unterstützung von geograpischen Koordinaten."
 
 #. Tag: para
 #: reference_relationship.xml:489
@@ -1040,13 +1040,13 @@ msgstr ""
 #: reference_relationship.xml:861
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_relationship.xml:870
 #, no-c-format
 msgid "Geography Examples"
-msgstr ""
+msgstr "Beispiele für den geographischen Datentyp "
 
 #. Tag: para
 #: reference_relationship.xml:875
@@ -1473,7 +1473,7 @@ msgstr ""
 #: reference_relationship.xml:1267
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.25"
 
 #. Tag: para
 #: reference_relationship.xml:1269
@@ -1886,7 +1886,7 @@ msgstr ""
 #: reference_relationship.xml:1762
 #, no-c-format
 msgid "Availability: 1.5.0"
-msgstr ""
+msgstr "Verfügbarkeit: 1.5.0"
 
 #. Tag: para
 #: reference_relationship.xml:1773
@@ -1945,7 +1945,7 @@ msgstr ""
 #: reference_relationship.xml:1839
 #, no-c-format
 msgid "&sfs_compliant;"
-msgstr ""
+msgstr "&sfs_compliant;"
 
 #. Tag: para
 #: reference_relationship.xml:1840

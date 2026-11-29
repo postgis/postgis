@@ -36,7 +36,7 @@ msgstr ""
 #: reference_troubleshooting.xml:16
 #, no-c-format
 msgid "Add bounding box to the geometry."
-msgstr ""
+msgstr "Fügt der Geometrie ein umschreibendes Rechteck bei."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:21
@@ -60,6 +60,9 @@ msgid ""
 "Add bounding box to the geometry. This would make bounding box based queries "
 "faster, but will increase the size of the geometry."
 msgstr ""
+"Fügt der Geometrie ein umschreibendes Rechteck bei. Dies beschleunigt "
+"Abfragen, die sich auf die umschreibenden Rechtecke beziehen, erhöht aber "
+"die Größe der Geometrie."
 
 #. Tag: para
 #: reference_troubleshooting.xml:36
@@ -76,14 +79,14 @@ msgstr ""
 #: reference_troubleshooting.xml:129
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_troubleshooting.xml:45 reference_troubleshooting.xml:93
 #: reference_troubleshooting.xml:134
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: title
 #: reference_troubleshooting.xml:52 reference_troubleshooting.xml:100
@@ -96,13 +99,13 @@ msgstr "Siehe auch"
 #: reference_troubleshooting.xml:54
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:62
 #, no-c-format
 msgid "Drop the bounding box cache from the geometry."
-msgstr ""
+msgstr "Löscht die umschreibenden Rechtecke der Geometrie."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:67
@@ -122,6 +125,12 @@ msgid ""
 "when your ST_Intersects and other relation queries leave out geometries that "
 "rightfully should return true."
 msgstr ""
+"Löscht die umschreibenden Rechtecke der Geometrie. Dies verringert die Größe"
+" der Geometrie, macht aber die auf umschreibenden Rechtecken aufbauenden "
+"Abfragen langsamer. Wird auch zum Löschen eines beschädigten umschreibenden "
+"Rechtecks benutzt. Ein guter Hinweis auf ein beschädigtes umschreibendes "
+"Rechteck ist, wenn ST_Intersects und andere Abfragen über räumliche "
+"Beziehungen, Geometrien auslassen die eigentlich TRUE zurückgeben sollten."
 
 #. Tag: para
 #: reference_troubleshooting.xml:82
@@ -141,13 +150,15 @@ msgstr ""
 #: reference_troubleshooting.xml:102
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_HasBBox\"/>, <xref linkend=\"Box2D\"/>"
 
 #. Tag: refpurpose
 #: reference_troubleshooting.xml:111
 #, no-c-format
 msgid "Returns TRUE if the bbox of this geometry is cached, FALSE otherwise."
 msgstr ""
+"Gibt TRUE zurück, wenn die BBox der Geometrie zwischengespeichert ist, "
+"andernfalls wird FALSE zurückgegeben."
 
 #. Tag: funcprototype
 #: reference_troubleshooting.xml:116
@@ -165,9 +176,12 @@ msgid ""
 "<xref linkend=\"PostGIS_AddBBox\"/> and <xref linkend=\"PostGIS_DropBBox\"/> "
 "to control caching."
 msgstr ""
+"Gibt TRUE zurück, wenn die BBox der Geometrie zwischengespeichert ist, sonst"
+" FALSE. Benutzen Sie bitte <xref linkend=\"PostGIS_AddBBox\"/> und <xref "
+"linkend=\"PostGIS_DropBBox\"/> um das Zwischenspeichern zu steuern."
 
 #. Tag: para
 #: reference_troubleshooting.xml:143
 #, no-c-format
 msgid ", <xref linkend=\"PostGIS_DropBBox\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"PostGIS_DropBBox\"/>"

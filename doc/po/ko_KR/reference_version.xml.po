@@ -54,7 +54,7 @@ msgstr ""
 #: reference_version.xml:601
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "설명"
 
 #. Tag: para
 #: reference_version.xml:34
@@ -106,7 +106,7 @@ msgstr ""
 #: reference_version.xml:607
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "예시"
 
 #. Tag: title
 #: reference_version.xml:59 reference_version.xml:108 reference_version.xml:154
@@ -117,7 +117,7 @@ msgstr ""
 #: reference_version.xml:576 reference_version.xml:613
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "참고"
 
 #. Tag: para
 #: reference_version.xml:61
@@ -283,7 +283,7 @@ msgstr ""
 #: reference_version.xml:270
 #, no-c-format
 msgid "Availability: 1.5"
-msgstr ""
+msgstr "1.5 버전부터 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_version.xml:282
@@ -439,7 +439,7 @@ msgstr ""
 #: reference_version.xml:468
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
-msgstr ""
+msgstr "1.0.0RC1 버전부터 사용할 수 있습니다."
 
 #. Tag: refpurpose
 #: reference_version.xml:492

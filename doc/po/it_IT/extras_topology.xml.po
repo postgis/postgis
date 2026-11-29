@@ -693,7 +693,7 @@ msgstr ""
 #: extras_topology.xml:339 extras_topology.xml:422 extras_topology.xml:3229
 #, no-c-format
 msgid "Availability: 3.4.0"
-msgstr ""
+msgstr "Disponibilità: 3.4.0"
 
 #. Tag: para
 #: extras_topology.xml:352
@@ -1395,7 +1395,7 @@ msgstr ""
 #: extras_topology.xml:2312 extras_topology.xml:3575
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: refpurpose
 #: extras_topology.xml:878
@@ -3390,7 +3390,7 @@ msgstr ""
 #: extras_topology.xml:2957 extras_topology.xml:3742
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilità: 2.1.0"
 
 #. Tag: para
 #: extras_topology.xml:2962

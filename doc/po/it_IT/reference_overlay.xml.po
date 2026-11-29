@@ -176,7 +176,7 @@ msgstr ""
 #: reference_overlay.xml:656 reference_overlay.xml:879
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
 #: reference_overlay.xml:101

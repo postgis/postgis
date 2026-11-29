@@ -119,13 +119,13 @@ msgstr ""
 #: reference_cluster.xml:74 reference_cluster.xml:246
 #, no-c-format
 msgid "Availability: 2.3.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.3.0"
 
 #. Tag: para
 #: reference_cluster.xml:75 reference_cluster.xml:337 reference_cluster.xml:384
 #, no-c-format
 msgid "&curve_support;"
-msgstr ""
+msgstr "&curve_support;"
 
 #. Tag: title
 #: reference_cluster.xml:79 reference_cluster.xml:154 reference_cluster.xml:194
@@ -133,7 +133,7 @@ msgstr ""
 #: reference_cluster.xml:389
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: para
 #: reference_cluster.xml:80
@@ -205,7 +205,7 @@ msgstr ""
 #: reference_cluster.xml:150 reference_cluster.xml:336
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.2.0"
 
 #. Tag: para
 #: reference_cluster.xml:159 reference_cluster.xml:199

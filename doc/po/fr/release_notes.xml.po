@@ -67,13 +67,13 @@ msgstr ""
 #: release_notes.xml:12
 #, no-c-format
 msgid "Many thanks to our translation teams, in particular:"
-msgstr ""
+msgstr "Un grand merci à nos équipes de traduction, en particulier :"
 
 #. Tag: para
 #: release_notes.xml:13
 #, no-c-format
 msgid "Teramoto Ikuhiro (Japanese Team)"
-msgstr ""
+msgstr "Teramoto Ikuhiro (Japanese Team)"
 
 #. Tag: para
 #: release_notes.xml:14
@@ -253,7 +253,7 @@ msgstr ""
 #: release_notes.xml:44
 #, no-c-format
 msgid "Enhancements"
-msgstr ""
+msgstr "Améliorations"
 
 #. Tag: para
 #: release_notes.xml:45
@@ -383,7 +383,7 @@ msgstr ""
 #: release_notes.xml:67
 #, no-c-format
 msgid "Breaking Changes"
-msgstr ""
+msgstr "Changements avec rupture"
 
 #. Tag: para
 #: release_notes.xml:68

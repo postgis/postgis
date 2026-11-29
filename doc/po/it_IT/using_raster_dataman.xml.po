@@ -1401,6 +1401,9 @@ msgid ""
 "directory for each record. Requires you have plpython installed. Should work "
 "fine with both plpythonu and plpython3u."
 msgstr ""
+"Si tratta di una funzione plpython che crea un file per ogni record nella "
+"directory del server. Richiede la presenza di plpython. Dovrebbe funzionare "
+"bene sia con plpythonu che plpython3u."
 
 #. Tag: title
 #: using_raster_dataman.xml:568

@@ -280,7 +280,7 @@ msgstr ""
 #: reference_output.xml:187
 #, no-c-format
 msgid "Well-Known Binary (WKB)"
-msgstr ""
+msgstr "Well-Known Binary (WKB)"
 
 #. Tag: refpurpose
 #: reference_output.xml:192
@@ -459,7 +459,7 @@ msgstr ""
 #: reference_output.xml:383
 #, no-c-format
 msgid "Other Formats"
-msgstr ""
+msgstr "Altri formati"
 
 #. Tag: refpurpose
 #: reference_output.xml:388
@@ -494,6 +494,10 @@ msgid ""
 "be preserved in Encoded Polyline. Value should be the same on encoding and "
 "decoding, or coordinates will be incorrect."
 msgstr ""
+"Opzionale <varname>precision</varname> specifica quante cifre decimali "
+"saranno conservate nella polilinea codificata. Il valore deve essere lo "
+"stesso nella codifica e nella decodifica, altrimenti le coordinate non "
+"saranno corrette."
 
 #. Tag: para
 #: reference_output.xml:407 reference_output.xml:1273
@@ -569,7 +573,7 @@ msgstr ""
 #: reference_output.xml:469
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "Disponibilità: 3.2.0"
 
 #. Tag: refpurpose
 #: reference_output.xml:477
@@ -593,7 +597,7 @@ msgstr ""
 #: reference_output.xml:505 reference_output.xml:1049 reference_output.xml:1154
 #, no-c-format
 msgid "Availability: 2.4.0"
-msgstr ""
+msgstr "Disponibilità: 2.4.0"
 
 #. Tag: refpurpose
 #: reference_output.xml:519
@@ -1150,13 +1154,13 @@ msgstr ""
 #: reference_output.xml:963
 #, no-c-format
 msgid "LOC MARC21/XML versions supported:"
-msgstr ""
+msgstr "Versioni LOC MARC21/XML supportate:"
 
 #. Tag: ulink
 #: reference_output.xml:967
 #, no-c-format
 msgid "MARC21/XML 1.1"
-msgstr ""
+msgstr "MARC21/XML 1.1"
 
 #. Tag: para
 #: reference_output.xml:972

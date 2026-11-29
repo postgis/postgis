@@ -23,13 +23,13 @@ msgstr ""
 msgid ""
 "These functions convert geometry objects into various textual or binary "
 "formats."
-msgstr ""
+msgstr "这些函数将几何对象转换为各种文本或二进制格式。"
 
 #. Tag: title
 #: reference_output.xml:10
 #, no-c-format
 msgid "Geometry Output"
-msgstr ""
+msgstr "几何输出"
 
 #. Tag: title
 #: reference_output.xml:13
@@ -43,7 +43,7 @@ msgstr "Well-Known Text (WKT)"
 msgid ""
 "Return the Well-Known Text (WKT) representation of the geometry with SRID "
 "meta data."
-msgstr ""
+msgstr "使用 SRID 元数据返回几何图形的已知文本 (WKT) 表示形式。"
 
 #. Tag: title
 #: reference_output.xml:45 reference_output.xml:127 reference_output.xml:219
@@ -66,6 +66,8 @@ msgid ""
 "used to reduce the maximum number of decimal digits after floating point "
 "used in output (defaults to 15)."
 msgstr ""
+"返回以 SRID 为前缀的几何图形的已知的文本表示形式（WKT)。 可选的<parameter> "
+"maxdecimaldigits</parameter> 参数可用于减少输出中使用的浮点后的最大十进制位数（默认为 15）。"
 
 #. Tag: para
 #: reference_output.xml:51
@@ -73,7 +75,7 @@ msgstr ""
 msgid ""
 "To perform the inverse conversion of EWKT representation to PostGIS geometry "
 "use <xref linkend=\"ST_GeomFromEWKT\"/>."
-msgstr ""
+msgstr "要执行 EWKT 表示形式到 PostGIS 几何图形的逆转换，请使用<xref linkend=\"ST_GeomFromEWKT\"/>。"
 
 #. Tag: para
 #: reference_output.xml:55 reference_output.xml:149 reference_output.xml:557
@@ -84,6 +86,8 @@ msgid ""
 "geometry to become invalid. To avoid this use <xref "
 "linkend=\"ST_ReducePrecision\"/> with a suitable gridsize first."
 msgstr ""
+"使用 <parameter>maxdecimaldigits</parameter> 参数可能会导致输出几何图形无效。 为了避免这种情况，首先使用 "
+"<xref linkend=\"ST_ReducePrecision\"/> 和合适的网格大小。"
 
 #. Tag: para
 #: reference_output.xml:63
@@ -91,7 +95,7 @@ msgstr ""
 msgid ""
 "The WKT spec does not include the SRID. To get the OGC WKT format use <xref "
 "linkend=\"ST_AsText\"/>."
-msgstr ""
+msgstr "WKT 规范不包括 SRID。 要获取 OGC WKT 格式，请使用 <xref linkend=\"ST_AsText\"/>。"
 
 #. Tag: para
 #: reference_output.xml:66
@@ -101,12 +105,14 @@ msgid ""
 "use <xref linkend=\"ST_AsBinary\"/> or <xref linkend=\"ST_AsEWKB\"/> format "
 "for transport."
 msgstr ""
+"WKT 格式不保持精度，因此为了防止浮动截断，请使用<xref linkend=\"ST_AsBinary\"/> 或 <xref "
+"linkend=\"ST_AsEWKB\"/> 格式进行传输。"
 
 #. Tag: para
 #: reference_output.xml:70
 #, no-c-format
 msgid "Enhanced: 3.1.0 support for optional precision parameter."
-msgstr ""
+msgstr "增强：3.1.0 支持可选精度参数。"
 
 #. Tag: para
 #: reference_output.xml:71
@@ -114,7 +120,7 @@ msgstr ""
 msgid ""
 "Enhanced: 2.0.0 support for Geography, Polyhedral surfaces, Triangles and "
 "TIN was introduced."
-msgstr ""
+msgstr "增强：2.0.0 引入了对地理、多面体曲面、三角形和 TIN 的支持。"
 
 #. Tag: para
 #: reference_output.xml:73 reference_output.xml:252 reference_output.xml:314
@@ -174,6 +180,8 @@ msgid ""
 ", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
 "linkend=\"ST_GeomFromEWKT\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
+"linkend=\"ST_GeomFromEWKT\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:100
@@ -181,7 +189,7 @@ msgstr ""
 msgid ""
 "Return the Well-Known Text (WKT) representation of the geometry/geography "
 "without SRID metadata."
-msgstr ""
+msgstr "返回不带 SRID 元数据的几何/地理的已知文本 (WKT) 表示形式。"
 
 #. Tag: para
 #: reference_output.xml:129
@@ -193,6 +201,8 @@ msgid ""
 "number of digits after the decimal point in output ordinates (defaults to "
 "15)."
 msgstr ""
+"返回几何/地理的 OGC <link linkend=\"OpenGISWKBWKT\">已知文本</link> (WKT) 表示形式。 可选的 "
+"<parameter>maxdecimaldigits </parameter>参数可用于限制输出坐标中小数点后的位数（默认为 15）。"
 
 #. Tag: para
 #: reference_output.xml:133
@@ -200,7 +210,7 @@ msgstr ""
 msgid ""
 "To perform the inverse conversion of WKT representation to PostGIS geometry "
 "use <xref linkend=\"ST_GeomFromText\"/>."
-msgstr ""
+msgstr "要执行 WKT 表示形式到 PostGIS 几何图形的逆转换，请使用<xref linkend=\"ST_GeomFromText\"/>。"
 
 #. Tag: para
 #: reference_output.xml:137
@@ -210,6 +220,8 @@ msgid ""
 "the SRID as part of the output representation, use the non-standard PostGIS "
 "function <xref linkend=\"ST_AsEWKT\"/>"
 msgstr ""
+"标准 OGC WKT 表示不包括 SRID。 要将 SRID 作为输出表示的一部分，请使用非标准 PostGIS 函数<xref "
+"linkend=\"ST_AsEWKT\"/>"
 
 #. Tag: para
 #: reference_output.xml:142
@@ -221,18 +233,21 @@ msgid ""
 "format (see <xref linkend=\"ST_AsBinary\"/> and <parameter>maxdecimaldigits</"
 "parameter>)."
 msgstr ""
+"WKT 中数字的文本表示可能无法保持完整的浮点精度。 为了确保数据存储或传输的完全准确性，最好使用<link "
+"linkend=\"OpenGISWKBWKT\">已知的二进制</link> (WKB) 格式（请参阅 <xref "
+"linkend=\"ST_AsBinary\"/> 和 <parameter>maxdecimaldigits</parameter>）。"
 
 #. Tag: para
 #: reference_output.xml:156
 #, no-c-format
 msgid "Availability: 1.5 - support for geography was introduced."
-msgstr ""
+msgstr "可用性：1.5 - 引入了地理支持。"
 
 #. Tag: para
 #: reference_output.xml:157
 #, no-c-format
 msgid "Enhanced: 2.5 - optional parameter precision introduced."
-msgstr ""
+msgstr "增强：2.5 - 引入了可选的精度参数。"
 
 #. Tag: para
 #: reference_output.xml:158 reference_output.xml:247
@@ -244,13 +259,13 @@ msgstr "&sfs_compliant; s2.1.1.1"
 #: reference_output.xml:159
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.25"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.25"
 
 #. Tag: para
 #: reference_output.xml:168
 #, no-c-format
 msgid "Full precision output is the default."
-msgstr ""
+msgstr "默认情况下为全精度输出。"
 
 #. Tag: para
 #: reference_output.xml:171
@@ -258,7 +273,7 @@ msgstr ""
 msgid ""
 "The <parameter>maxdecimaldigits</parameter> argument can be used to limit "
 "output precision."
-msgstr ""
+msgstr "<parameter>maxdecimaldigits </parameter>参数用于限制输出精度。"
 
 #. Tag: para
 #: reference_output.xml:179
@@ -267,6 +282,8 @@ msgid ""
 ", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsEWKT\"/>, <xref "
 "linkend=\"ST_GeomFromText\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsEWKT\"/>, <xref "
+"linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: title
 #: reference_output.xml:187
@@ -280,7 +297,7 @@ msgstr "已知的二进制文件 (WKB)"
 msgid ""
 "Return the OGC/ISO Well-Known Binary (WKB) representation of the geometry/"
 "geography without SRID meta data."
-msgstr ""
+msgstr "返回不带 SRID 元数据的几何/地理的 OGC/ISO 已知的二进制 (WKB) 表示形式。"
 
 #. Tag: para
 #: reference_output.xml:221
@@ -300,7 +317,7 @@ msgid ""
 "WKB format is useful to read geometry data from the database and maintaining "
 "full numeric precision. This avoids the precision rounding that can happen "
 "with text formats such as WKT."
-msgstr ""
+msgstr "WKB 格式对于从数据库读取几何数据并保持完整的数值精度非常有用。 这避免了 WKT 等文本格式可能发生的精确舍入。"
 
 #. Tag: para
 #: reference_output.xml:230
@@ -308,7 +325,7 @@ msgstr ""
 msgid ""
 "To perform the inverse conversion of WKB to PostGIS geometry use <xref "
 "linkend=\"ST_GeomFromWKB\"/>."
-msgstr ""
+msgstr "要执行 WKB 到 PostGIS 几何图形的逆转换，请使用<xref linkend=\"ST_GeomFromWKB\"/>。"
 
 #. Tag: para
 #: reference_output.xml:233
@@ -317,6 +334,8 @@ msgid ""
 "The OGC/ISO WKB format does not include the SRID. To get the EWKB format "
 "which does include the SRID use <xref linkend=\"ST_AsEWKB\"/>"
 msgstr ""
+"OGC/ISO WKB 格式不包括 SRID。 要获取包含 SRID 的 EWKB 格式，请使用<xref "
+"linkend=\"ST_AsEWKB\"/>"
 
 #. Tag: para
 #: reference_output.xml:237
@@ -326,6 +345,8 @@ msgid ""
 "hex encoding. If your GUI tools require the old behavior, then SET "
 "bytea_output='escape' in your database."
 msgstr ""
+"PostgreSQL 9.0 中的默认行为已更改为以十六进制编码输出 bytea。 如果您的 GUI 工具需要旧行为，请在数据库中设置 SET "
+"bytea_output='escape'。"
 
 #. Tag: para
 #: reference_output.xml:241 reference_output.xml:313
@@ -333,27 +354,27 @@ msgstr ""
 msgid ""
 "Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was "
 "introduced."
-msgstr ""
+msgstr "增强功能：引入了2.0.0 对多面体曲面、三角形和三角网的支持。"
 
 #. Tag: para
 #: reference_output.xml:242
 #, no-c-format
 msgid ""
 "Enhanced: 2.0.0 support for higher coordinate dimensions was introduced."
-msgstr ""
+msgstr "增强：2.0.0支持更高坐标维度。"
 
 #. Tag: para
 #: reference_output.xml:243
 #, no-c-format
 msgid ""
 "Enhanced: 2.0.0 support for specifying endian with geography was introduced."
-msgstr ""
+msgstr "增强：2.0.0支持地理中的字节序。"
 
 #. Tag: para
 #: reference_output.xml:244 reference_output.xml:608 reference_output.xml:747
 #, no-c-format
 msgid "Availability: 1.5.0 geography support was introduced."
-msgstr ""
+msgstr "可用性：1.5.0支持地理位置。"
 
 #. Tag: para
 #: reference_output.xml:245
@@ -366,12 +387,16 @@ msgid ""
 "<code>ST_AsBinary('POINT(1 2)'::geometry);</code>. If that is not possible, "
 "then install <filename>legacy.sql</filename>."
 msgstr ""
+"更改：2.0.0 此函数的输入不能是未知的——必须是几何图形。 <code>ST_AsBinary('POINT(1 2)') "
+"</code>等结构不再有效，您将收到<code> n st_asbinary(unknown) is not unique error</code>。"
+" 类似的代码需要更改为 <code>ST_AsBinary('POINT(1 2)'::geometry);</code>。 "
+"如果不可能，请安装<filename>legacy.sql</filename>。"
 
 #. Tag: para
 #: reference_output.xml:248
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.37"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.37"
 
 #. Tag: para
 #: reference_output.xml:266
@@ -380,6 +405,8 @@ msgid ""
 ", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsTWKB\"/>, <xref "
 "linkend=\"ST_AsText\"/>,"
 msgstr ""
+", <xref linkend=\"ST_AsEWKB\"/>, <xref linkend=\"ST_AsTWKB\"/>, <xref "
+"linkend=\"ST_AsText\"/>,"
 
 #. Tag: refpurpose
 #: reference_output.xml:278
@@ -387,7 +414,7 @@ msgstr ""
 msgid ""
 "Return the Extended Well-Known Binary (EWKB) representation of the geometry "
 "with SRID meta data."
-msgstr ""
+msgstr "返回带有 SRID 元数据的几何图形的扩展已知的二进制 (EWKB) 表示形式。"
 
 #. Tag: para
 #: reference_output.xml:297
@@ -406,7 +433,7 @@ msgstr ""
 msgid ""
 "To perform the inverse conversion of EWKB to PostGIS geometry use <xref "
 "linkend=\"ST_GeomFromEWKB\"/>."
-msgstr ""
+msgstr "要执行 EWKB 到 PostGIS 几何图形的逆转换，请使用 <xref linkend=\"ST_GeomFromEWKB\"/>。"
 
 #. Tag: para
 #: reference_output.xml:309
@@ -415,12 +442,14 @@ msgid ""
 "To get the OGC/ISO WKB format use <xref linkend=\"ST_AsBinary\"/>. Note that "
 "OGC/ISO WKB format does not include the SRID."
 msgstr ""
+"要获取 OGC/ISO WKB 格式，请使用 <xref linkend=\"ST_AsBinary\"/>。 请注意，OGC/ISO WKB "
+"格式不包括 SRID。"
 
 #. Tag: para
 #: reference_output.xml:331
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromEWKB\"/>, <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_GeomFromEWKB\"/>, <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:339
@@ -428,7 +457,7 @@ msgstr ""
 msgid ""
 "Returns a Geometry in HEXEWKB format (as text) using either little-endian "
 "(NDR) or big-endian (XDR) encoding."
-msgstr ""
+msgstr "使用小端 (NDR) 或大端 (XDR) 编码返回 HEXEWKB 格式（作为文本）的几何图形。"
 
 #. Tag: para
 #: reference_output.xml:361
@@ -437,13 +466,13 @@ msgid ""
 "Returns a Geometry in HEXEWKB format (as text) using either little-endian "
 "(NDR) or big-endian (XDR) encoding. If no encoding is specified, then NDR is "
 "used."
-msgstr ""
+msgstr "使用小端 (NDR) 或大端 (XDR) 编码返回 HEXEWKB 格式（作为文本）的几何图形。 如果未指定编码，则使用 NDR。"
 
 #. Tag: para
 #: reference_output.xml:365
 #, no-c-format
 msgid "Availability: 1.2.2"
-msgstr ""
+msgstr "可用性：1.2.2"
 
 #. Tag: title
 #: reference_output.xml:383
@@ -455,7 +484,7 @@ msgstr "其它格式"
 #: reference_output.xml:388
 #, no-c-format
 msgid "Returns an Encoded Polyline from a LineString geometry."
-msgstr ""
+msgstr "从 LineString 几何体返回编码折线。"
 
 #. Tag: funcprototype
 #: reference_output.xml:393
@@ -484,12 +513,13 @@ msgid ""
 "be preserved in Encoded Polyline. Value should be the same on encoding and "
 "decoding, or coordinates will be incorrect."
 msgstr ""
+"可选<varname>precision</varname>指定编码折线中将保留多少个小数位。 编码和解码时的值应该相同，否则坐标将不正确。"
 
 #. Tag: para
 #: reference_output.xml:407 reference_output.xml:1273
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "可用性：2.2.0"
 
 #. Tag: para
 #: reference_output.xml:412
@@ -523,7 +553,7 @@ msgstr ""
 #: reference_output.xml:433
 #, no-c-format
 msgid "Return a FlatGeobuf representation of a set of rows."
-msgstr ""
+msgstr "返回一组行的 FlatGeobuf 表示形式。"
 
 #. Tag: para
 #: reference_output.xml:458
@@ -538,14 +568,14 @@ msgstr ""
 #: reference_output.xml:465 reference_output.xml:502 reference_output.xml:1145
 #, no-c-format
 msgid "<varname>row</varname> row data with at least a geometry column."
-msgstr ""
+msgstr "<varname>row </varname>至少包含一个几何列的行数据。"
 
 #. Tag: para
 #: reference_output.xml:466
 #, no-c-format
 msgid ""
 "<varname>index</varname> toggle spatial index creation. Default is false."
-msgstr ""
+msgstr "<varname>index </varname>切换空间索引生成。 默认值为 FALSE。"
 
 #. Tag: para
 #: reference_output.xml:467 reference_output.xml:503
@@ -553,19 +583,19 @@ msgstr ""
 msgid ""
 "<varname>geom_name</varname> is the name of the geometry column in the row "
 "data. If NULL it will default to the first found geometry column."
-msgstr ""
+msgstr "<varname>geom_name </varname>行数据中几何列的列名。 如果为 NULL，则它是找到的第一个几何列。"
 
 #. Tag: para
 #: reference_output.xml:469
 #, no-c-format
 msgid "Availability: 3.2.0"
-msgstr ""
+msgstr "可用性：3.2.0"
 
 #. Tag: refpurpose
 #: reference_output.xml:477
 #, no-c-format
 msgid "Return a Geobuf representation of a set of rows."
-msgstr ""
+msgstr "返回一组行的 Geobuf 表示。"
 
 #. Tag: para
 #: reference_output.xml:496
@@ -583,7 +613,7 @@ msgstr ""
 #: reference_output.xml:505 reference_output.xml:1049 reference_output.xml:1154
 #, no-c-format
 msgid "Availability: 2.4.0"
-msgstr ""
+msgstr "可用性：2.4.0"
 
 #. Tag: refpurpose
 #: reference_output.xml:519
@@ -611,6 +641,9 @@ msgid ""
 "using EPSG:4326 and are outputting the geometry only for display, "
 "<varname>maxdecimaldigits</varname>=6 can be a good choice for many maps."
 msgstr ""
+"<varname>maxdecimaldigits </varname>参数可用于减少输出中使用的最大小数位数（默认为 9）。 如果您使用 "
+"EPSG:4326 并且输出几何图形仅用于显示，则<varname> maxdecimaldigits</varname>=6 "
+"对于许多地图来说可能是一个不错的选择。"
 
 #. Tag: para
 #: reference_output.xml:564
@@ -618,37 +651,37 @@ msgstr ""
 msgid ""
 "The <varname>options</varname> argument can be used to add BBOX or CRS in "
 "GeoJSON output:"
-msgstr ""
+msgstr "<varname>options </varname>参数可用于在 GeoJSON 输出中添加 BBOX 或 CRS："
 
 #. Tag: para
 #: reference_output.xml:567
 #, no-c-format
 msgid "0: means no option"
-msgstr ""
+msgstr "0：表示没有选项"
 
 #. Tag: para
 #: reference_output.xml:571
 #, no-c-format
 msgid "1: GeoJSON BBOX"
-msgstr ""
+msgstr "1：GeoJSON BBOX"
 
 #. Tag: para
 #: reference_output.xml:575
 #, no-c-format
 msgid "2: GeoJSON Short CRS (e.g EPSG:4326)"
-msgstr ""
+msgstr "2：GeoJSON 短 CRS（例如 EPSG：4326）"
 
 #. Tag: para
 #: reference_output.xml:579
 #, no-c-format
 msgid "4: GeoJSON Long CRS (e.g urn:ogc:def:crs:EPSG::4326)"
-msgstr ""
+msgstr "4：GeoJSON 长 CRS（例如 urn:ogc:def:crs:EPSG::4326）"
 
 #. Tag: para
 #: reference_output.xml:583
 #, no-c-format
 msgid "8: GeoJSON Short CRS if not EPSG:4326 (default)"
-msgstr ""
+msgstr "8：GeoJSON 短 CRS，如果不是 EPSG：4326（默认）"
 
 #. Tag: para
 #: reference_output.xml:588
@@ -661,6 +694,10 @@ msgid ""
 "necessary geometry can be projected into WGS84 using <xref "
 "linkend=\"ST_Transform\"/>: <code>ST_Transform( geom, 4326 )</code>."
 msgstr ""
+"GeoJSON 规范规定多边形使用右手定则定向，并且某些客户端需要此方向。 这可以通过使用<xref "
+"linkend=\"ST_ForcePolygonCCW\"/> 来确保。 该规范还要求几何图形位于 WGS84 坐标系 (SRID = 4326) "
+"中。 如果需要，可以使用 <xref linkend=\"ST_Transform\"/>将几何图形投影到 WGS84 "
+"中：<code>ST_Transform( geom, 4326 )</code>。"
 
 #. Tag: para
 #: reference_output.xml:597
@@ -675,55 +712,55 @@ msgstr ""
 #: reference_output.xml:601
 #, no-c-format
 msgid "OpenLayers GeoJSON Example"
-msgstr ""
+msgstr "OpenLayers GeoJSON Example"
 
 #. Tag: ulink
 #: reference_output.xml:602
 #, no-c-format
 msgid "Leaflet GeoJSON Example"
-msgstr ""
+msgstr "Leaflet GeoJSON Example"
 
 #. Tag: ulink
 #: reference_output.xml:603
 #, no-c-format
 msgid "Mapbox GL GeoJSON Example"
-msgstr ""
+msgstr "Mapbox GL GeoJSON Example"
 
 #. Tag: para
 #: reference_output.xml:607
 #, no-c-format
 msgid "Availability: 1.3.4"
-msgstr ""
+msgstr "可用性：1.3.4"
 
 #. Tag: para
 #: reference_output.xml:609
 #, no-c-format
 msgid "Changed: 2.0.0 support default args and named args."
-msgstr ""
+msgstr "更改：2.0.0 支持默认参数和命名参数。"
 
 #. Tag: para
 #: reference_output.xml:610
 #, no-c-format
 msgid "Changed: 3.0.0 support records as input"
-msgstr ""
+msgstr "更改：3.0.0 支持记录作为输入"
 
 #. Tag: para
 #: reference_output.xml:611
 #, no-c-format
 msgid "Changed: 3.0.0 output SRID if not EPSG:4326."
-msgstr ""
+msgstr "更改：3.0.0 输出 SRID（如果不是 EPSG：4326）。"
 
 #. Tag: para
 #: reference_output.xml:618
 #, no-c-format
 msgid "Generate a FeatureCollection:"
-msgstr ""
+msgstr "生成特征集合："
 
 #. Tag: para
 #: reference_output.xml:622
 #, no-c-format
 msgid "Generate a Feature:"
-msgstr ""
+msgstr "生成一个特征："
 
 #. Tag: para
 #: reference_output.xml:626
@@ -739,26 +776,26 @@ msgstr ""
 msgid ""
 "Don't forget to transform your data to WGS84 longitude, latitude to conform "
 "with the GeoJSON specification:"
-msgstr ""
+msgstr "不要忘记将数据转换为 WGS84 经度、纬度以符合 GeoJSON 规范："
 
 #. Tag: para
 #: reference_output.xml:634
 #, no-c-format
 msgid "3D geometries are supported:"
-msgstr ""
+msgstr "支持 3D 几何形状："
 
 #. Tag: para
 #: reference_output.xml:641
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ForcePolygonCCW\"/>, <xref linkend=\"ST_Transform\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_ForcePolygonCCW\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:650
 #, no-c-format
 msgid "Return the geometry as a GML version 2 or 3 element."
-msgstr ""
+msgstr "将几何图形作为 GML 版本 2 或 3 元素返回。"
 
 #. Tag: para
 #: reference_output.xml:696
@@ -770,12 +807,14 @@ msgid ""
 "<varname>maxdecimaldigits</varname> argument may be used to reduce the "
 "maximum number of decimal places used in output (defaults to 15)."
 msgstr ""
+"将几何图形作为地理标记语言 (GML) 元素返回。 版本参数（如果指定）可以是 2 或 3。如果未指定版本参数，则默认值为 2。 "
+"<varname>maxdecimaldigits </varname>参数可用于减少输出中使用的最大小数位数（默认为 15） ）。"
 
 #. Tag: para
 #: reference_output.xml:710
 #, no-c-format
 msgid "GML 2 refer to 2.1.2 version, GML 3 to 3.1.1 version"
-msgstr ""
+msgstr "GML 2指2.1.2版本，GML 3指3.1.1版本"
 
 #. Tag: para
 #: reference_output.xml:711
@@ -783,25 +822,25 @@ msgstr ""
 msgid ""
 "The 'options' argument is a bitfield. It could be used to define CRS output "
 "type in GML output, and to declare data as lat/lon:"
-msgstr ""
+msgstr "“选项”参数是一个位字段。 它可用于在 GML 输出中定义 CRS 输出类型，并将数据声明为纬度/经度："
 
 #. Tag: para
 #: reference_output.xml:715
 #, no-c-format
 msgid "0: GML Short CRS (e.g EPSG:4326), default value"
-msgstr ""
+msgstr "0：GML 短 CRS（例如 EPSG:4326），默认值"
 
 #. Tag: para
 #: reference_output.xml:719
 #, no-c-format
 msgid "1: GML Long CRS (e.g urn:ogc:def:crs:EPSG::4326)"
-msgstr ""
+msgstr "1：GML 长 CRS（例如 urn:ogc:def:crs:EPSG::4326）"
 
 #. Tag: para
 #: reference_output.xml:723
 #, no-c-format
 msgid "2: For GML 3 only, remove srsDimension attribute from output."
-msgstr ""
+msgstr "2：仅对于 GML 3，从输出中删除 srsDimension 属性。"
 
 #. Tag: para
 #: reference_output.xml:727
@@ -809,7 +848,7 @@ msgstr ""
 msgid ""
 "4: For GML 3 only, use &lt;LineString&gt; rather than &lt;Curve&gt; tag for "
 "lines."
-msgstr ""
+msgstr "4：仅对于 GML 3，对线使用 &lt;LineString&gt; 而不是 &lt;Curve&gt; 标记。"
 
 #. Tag: para
 #: reference_output.xml:731
@@ -825,7 +864,7 @@ msgstr ""
 #: reference_output.xml:737
 #, no-c-format
 msgid "32: Output the box of the geometry (envelope)."
-msgstr ""
+msgstr "32：输出几何体的边框（最小外接矩形）。"
 
 #. Tag: para
 #: reference_output.xml:742
@@ -833,13 +872,13 @@ msgstr ""
 msgid ""
 "The 'namespace prefix' argument may be used to specify a custom namespace "
 "prefix or no prefix (if empty). If null or omitted 'gml' prefix is used"
-msgstr ""
+msgstr "“命名空间前缀”参数可用于指定自定义命名空间前缀或无前缀（如果为空）。 如果使用 null 或省略 'gml' 前缀"
 
 #. Tag: para
 #: reference_output.xml:746
 #, no-c-format
 msgid "Availability: 1.3.2"
-msgstr ""
+msgstr "可用性：1.3.2"
 
 #. Tag: para
 #: reference_output.xml:748
@@ -850,30 +889,32 @@ msgid ""
 "Support for Polyhedral surfaces and TINS was introduced. Option 32 was "
 "introduced to output the box."
 msgstr ""
+"增强： 2.0.0 引入了前缀支持。 引入了 GML3 的选项 4，以允许使用 LineString 而不是线条的 Curve 标记。 "
+"引入了对多面体曲面和 TINS 的 GML3 支持。 引入选项 32 来输出该框。"
 
 #. Tag: para
 #: reference_output.xml:749
 #, no-c-format
 msgid "Changed: 2.0.0 use default named args"
-msgstr ""
+msgstr "更改：2.0.0 使用默认命名参数"
 
 #. Tag: para
 #: reference_output.xml:750
 #, no-c-format
 msgid "Enhanced: 2.1.0 id support was introduced, for GML 3."
-msgstr ""
+msgstr "增强：针对 GML 3 引入了 2.1.0 id 支持。"
 
 #. Tag: para
 #: reference_output.xml:752
 #, no-c-format
 msgid "Only version 3+ of ST_AsGML supports Polyhedral Surfaces and TINS."
-msgstr ""
+msgstr "仅 ST_AsGML 版本 3 +支持多面体曲面和 TINS。"
 
 #. Tag: para
 #: reference_output.xml:753
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
-msgstr ""
+msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
 
 #. Tag: title
 #: reference_output.xml:760
@@ -891,7 +932,7 @@ msgstr ""
 #: reference_output.xml:785
 #, no-c-format
 msgid "Return the geometry as a KML element."
-msgstr ""
+msgstr "将几何图形作为 KML 元素返回。"
 
 #. Tag: para
 #: reference_output.xml:811
@@ -899,7 +940,7 @@ msgstr ""
 msgid ""
 "Return the geometry as a Keyhole Markup Language (KML) element. default "
 "maximum number of decimal places is 15, default namespace is no prefix."
-msgstr ""
+msgstr "将几何图形作为 Keyhole 标记语言 (KML) 元素返回。 默认最大小数位数为 15，默认命名空间无前缀。"
 
 #. Tag: para
 #: reference_output.xml:824
@@ -909,43 +950,45 @@ msgid ""
 "linkend=\"PostGIS_Full_Version\"/> to confirm you have proj support compiled "
 "in."
 msgstr ""
+"需要在 Proj 支持下编译 PostGIS。 使用 <xref "
+"linkend=\"PostGIS_Full_Version\"/>确认您已编译项目支持。"
 
 #. Tag: para
 #: reference_output.xml:828
 #, no-c-format
 msgid ""
 "Availability: 1.2.2 - later variants that include version param came in 1.3.2"
-msgstr ""
+msgstr "可用性：1.2.2 - 包含版本参数的更高版本出现在 1.3.2 中"
 
 #. Tag: para
 #: reference_output.xml:831
 #, no-c-format
 msgid "Enhanced: 2.0.0 - Add prefix namespace, use default and named args"
-msgstr ""
+msgstr "增强：2.0.0 - 添加前缀命名空间，使用默认和命名参数"
 
 #. Tag: para
 #: reference_output.xml:834
 #, no-c-format
 msgid "Changed: 3.0.0 - Removed the \"versioned\" variant signature"
-msgstr ""
+msgstr "更改：3.0.0 - 删除了“版本化”变体签名"
 
 #. Tag: para
 #: reference_output.xml:838
 #, no-c-format
 msgid "AsKML output will not work with geometries that do not have an SRID"
-msgstr ""
+msgstr "AsKML 输出不适用于没有 SRID 的几何图形"
 
 #. Tag: para
 #: reference_output.xml:851
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsGML\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_AsGML\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:858
 #, no-c-format
 msgid "Return the Degrees, Minutes, Seconds representation of the given point."
-msgstr ""
+msgstr "返回给定点的度、分、秒表示形式。"
 
 #. Tag: funcprototype
 #: reference_output.xml:863
@@ -960,7 +1003,7 @@ msgstr ""
 #: reference_output.xml:874
 #, no-c-format
 msgid "Returns the Degrees, Minutes, Seconds representation of the point."
-msgstr ""
+msgstr "返回点的度、分和秒表示形式。"
 
 #. Tag: para
 #: reference_output.xml:877
@@ -970,6 +1013,7 @@ msgid ""
 "coordinates are normalized in the output to the \"normal\" range (-180 to "
 "+180 for lon, -90 to +90 for lat)."
 msgstr ""
+"假设该点位于纬度/经度投影中。 X（经度）和 Y（纬度）坐标在输出中标准化为“正常”范围（经度为 -180 到 180，纬度为 -90 到 90）。"
 
 #. Tag: para
 #: reference_output.xml:880
@@ -981,6 +1025,8 @@ msgid ""
 "direction (NSEW). DMS tokens may be repeated to indicate desired width and "
 "precision (\"SSS.SSSS\" means \" 1.0023\")."
 msgstr ""
+"text 参数是一个格式字符串，包含结果文本的格式，类似于日期格式字符串。 有效标记为“D”表示度、“M”表示分钟、“S”表示秒、“C”表示基本方向 "
+"(NSEW)。 DMS 令牌可以重复以指示所需的宽度和精度（“SSS.SSSS”表示“1.0023”）。"
 
 #. Tag: para
 #: reference_output.xml:885
@@ -992,6 +1038,8 @@ msgid ""
 "is also omitted, degrees are shown as decimal with as many digits precision "
 "as you specify."
 msgstr ""
+"“M”、“S”和“C”是可选的。 如果省略“C”，则南或西的度数将显示为“-”符号。 如果省略“S”，分钟将显示为十进制，其精度位数与您指定的位数相同。"
+" 如果还省略“M”，则度数将显示为十进制，其精度与您指定的位数相同。"
 
 #. Tag: para
 #: reference_output.xml:890
@@ -999,56 +1047,56 @@ msgstr ""
 msgid ""
 "If the format string is omitted (or zero-length) a default format will be "
 "used."
-msgstr ""
+msgstr "如果格式字符串被省略（或零长度），则将使用默认格式。"
 
 #. Tag: para
 #: reference_output.xml:894
 #, no-c-format
 msgid "Availability: 2.0"
-msgstr ""
+msgstr "可用性：2.0"
 
 #. Tag: para
 #: reference_output.xml:900
 #, no-c-format
 msgid "Default format."
-msgstr ""
+msgstr "默认格式。"
 
 #. Tag: para
 #: reference_output.xml:902
 #, no-c-format
 msgid "Providing a format (same as the default)."
-msgstr ""
+msgstr "指定格式（与默认值相同）。"
 
 #. Tag: para
 #: reference_output.xml:904
 #, no-c-format
 msgid "Characters other than D, M, S, C and . are just passed through."
-msgstr ""
+msgstr "除 D、M、S 和 C 以外的字符仅通过。"
 
 #. Tag: para
 #: reference_output.xml:906
 #, no-c-format
 msgid "Signed degrees instead of cardinal directions."
-msgstr ""
+msgstr "有符号的度数而不是基本方向。"
 
 #. Tag: para
 #: reference_output.xml:908
 #, no-c-format
 msgid "Decimal degrees."
-msgstr ""
+msgstr "十进制度数。"
 
 #. Tag: para
 #: reference_output.xml:910
 #, no-c-format
 msgid "Excessively large values are normalized."
-msgstr ""
+msgstr "过大的值被归一化。"
 
 #. Tag: refpurpose
 #: reference_output.xml:920
 #, no-c-format
 msgid ""
 "Returns geometry as a MARC21/XML record with a geographic datafield (034)."
-msgstr ""
+msgstr "将几何图形返回为带有地理数据字段 (034) 的 MARC21/XML 记录。"
 
 #. Tag: funcprototype
 #: reference_output.xml:926
@@ -1079,47 +1127,47 @@ msgstr ""
 msgid ""
 "cardinal direction, degrees, minutes and seconds (default): "
 "<varname>hdddmmss</varname>"
-msgstr ""
+msgstr "纬度和经度标识，度、分、秒（默认）： <varname>hdddmmss</varname>"
 
 #. Tag: para
 #: reference_output.xml:952
 #, no-c-format
 msgid "decimal degrees with cardinal direction: <varname>hddd.dddddd</varname>"
-msgstr ""
+msgstr "带经度和纬度标识的十进制度： <varname>hddd.dddddd</varname>"
 
 #. Tag: para
 #: reference_output.xml:953
 #, no-c-format
 msgid ""
 "decimal degrees without cardinal direction: <varname>ddd.dddddd</varname>"
-msgstr ""
+msgstr "没有经度和纬度标识的十进制度： <varname>ddd.dddddd</varname>"
 
 #. Tag: para
 #: reference_output.xml:954
 #, no-c-format
 msgid "decimal minutes with cardinal direction: <varname>hdddmm.mmmm</varname>"
-msgstr ""
+msgstr "带有经度和纬度标识的小数分钟： <varname>hdddmm.mmmm</varname>"
 
 #. Tag: para
 #: reference_output.xml:955
 #, no-c-format
 msgid ""
 "decimal minutes without cardinal direction: <varname>dddmm.mmmm</varname>"
-msgstr ""
+msgstr "不带纬度和经度标识的小数分钟： <varname>dddmm.mmmm</varname>"
 
 #. Tag: para
 #: reference_output.xml:956
 #, no-c-format
 msgid ""
 "decimal seconds with cardinal direction: <varname>hdddmmss.sss</varname>"
-msgstr ""
+msgstr "带有经度和纬度标识的小数秒： <varname>hdddmmss.sss</varname>"
 
 #. Tag: para
 #: reference_output.xml:959
 #, no-c-format
 msgid ""
 "The decimal sign may be also a comma, e.g. <varname>hdddmm,mmmm</varname>."
-msgstr ""
+msgstr "小数点符号也可以是逗号，例如 <varname>hddddmm，mmmm</varname>。"
 
 #. Tag: para
 #: reference_output.xml:960
@@ -1128,13 +1176,13 @@ msgid ""
 "The precision of decimal formats can be limited by the number of characters "
 "after the decimal sign, e.g. <varname>hdddmm.mm</varname> for decimal "
 "minutes with a precision of two decimals."
-msgstr ""
+msgstr "小数格式的精度可能受到小数点后字符数的限制，例如 <varname>hdddmm.mm</varname> 表示小数分钟，精度为两位小数。"
 
 #. Tag: para
 #: reference_output.xml:961
 #, no-c-format
 msgid "This function ignores the Z and M dimensions."
-msgstr ""
+msgstr "此函数忽略 Z 和 M维度。"
 
 #. Tag: para
 #: reference_output.xml:963
@@ -1152,7 +1200,7 @@ msgstr "MARC21/XML 1.1"
 #: reference_output.xml:972
 #, no-c-format
 msgid "Availability: 3.3.0"
-msgstr ""
+msgstr "可用性： 3.3.0"
 
 #. Tag: para
 #: reference_output.xml:975
@@ -1160,7 +1208,7 @@ msgstr ""
 msgid ""
 "This function does not support non lon/lat geometries, as they are not "
 "supported by the MARC21/XML standard (Coded Cartographic Mathematical Data)."
-msgstr ""
+msgstr "此函数不支持非经度/纬度几何形状，因为它们不受 MARC21/XML 标准（编码制图数学数据）支持。"
 
 #. Tag: para
 #: reference_output.xml:979
@@ -1170,6 +1218,7 @@ msgid ""
 "reference system for Coded Cartographic Mathematical Data, which means that "
 "this information will be lost after conversion to MARC21/XML."
 msgstr ""
+"MARC21/XML 标准没有提供任何方法来注释编码制图数学数据的空间参考系统，这意味着这些信息在转换为 MARC21/XML 后将会丢失。"
 
 #. Tag: para
 #: reference_output.xml:989
@@ -1200,7 +1249,7 @@ msgstr ""
 #: reference_output.xml:1009
 #, no-c-format
 msgid "Transforms a geometry into the coordinate space of a MVT tile."
-msgstr ""
+msgstr "将几何图形转换为 MVT 瓦片的坐标空间。"
 
 #. Tag: funcprototype
 #: reference_output.xml:1013
@@ -1235,7 +1284,7 @@ msgstr ""
 msgid ""
 "The function attempts to preserve geometry validity, and corrects it if "
 "needed. This may cause the result geometry to collapse to a lower dimension."
-msgstr ""
+msgstr "该函数尝试保持几何有效性，并在需要时进行纠正。 这可能会导致结果几何体塌陷到较低的维度。"
 
 #. Tag: para
 #: reference_output.xml:1035
@@ -1245,6 +1294,8 @@ msgid ""
 "be provided, so the geometry can be transformed, and clipped if required. "
 "The bounds can be generated using <xref linkend=\"ST_TileEnvelope\"/>."
 msgstr ""
+"必须提供目标地图坐标空间中瓦片的矩形边界，以便可以变换几何图形，并在需要时进行裁剪。 可以使用<xref "
+"linkend=\"ST_TileEnvelope\"/>生成边界。"
 
 #. Tag: para
 #: reference_output.xml:1039
@@ -1252,7 +1303,7 @@ msgstr ""
 msgid ""
 "This function is used to convert geometry into the tile coordinate space "
 "required by <xref linkend=\"ST_AsMVT\"/>."
-msgstr ""
+msgstr "<xref linkend=\"ST_AsMVT\"/>函数用于将几何图形转换为 ST_AsMVT 所需的瓦片坐标空间。"
 
 #. Tag: para
 #: reference_output.xml:1043
@@ -1260,7 +1311,7 @@ msgstr ""
 msgid ""
 "<varname>geom</varname> is the geometry to transform, in the coordinate "
 "system of the target map."
-msgstr ""
+msgstr "<varname>geom</varname> 是目标地图坐标系中要变换的几何图形。"
 
 #. Tag: para
 #: reference_output.xml:1044
@@ -1268,7 +1319,7 @@ msgstr ""
 msgid ""
 "<varname>bounds</varname> is the rectangular bounds of the tile in map "
 "coordinate space, with no buffer."
-msgstr ""
+msgstr "<varname>bounds</varname> 是瓦片在地图坐标空间中的矩形边界，没有缓冲区。"
 
 #. Tag: para
 #: reference_output.xml:1045
@@ -1285,7 +1336,7 @@ msgstr ""
 msgid ""
 "<varname>buffer</varname> is the buffer size in tile coordinate space for "
 "geometry clippig. Defaults to 256."
-msgstr ""
+msgstr "<varname>buffer</varname>是切片坐标空间中用于裁剪几何图形的缓冲区大小。 默认值为 256。"
 
 #. Tag: para
 #: reference_output.xml:1047
@@ -1293,7 +1344,7 @@ msgstr ""
 msgid ""
 "<varname>clip_geom</varname> is a boolean to control if geometries are "
 "clipped or encoded as-is. Defaults to true."
-msgstr ""
+msgstr "<varname>Clip_geom </varname>是一个布尔值，用于控制几何图形是否按原样剪切或编码。 默认为 true。"
 
 #. Tag: para
 #: reference_output.xml:1052
@@ -1303,6 +1354,8 @@ msgid ""
 "polygons. This library is faster and produces more correct results than the "
 "GEOS default, but it might drop small polygons."
 msgstr ""
+"从 3.0 开始，可以在配置时选择 Wagyu 来剪辑和验证 MVT 多边形。 该库比 GEOS "
+"默认库速度更快，产生的结果更正确，但它可能会丢失小多边形。"
 
 #. Tag: para
 #: reference_output.xml:1060
@@ -1319,12 +1372,14 @@ msgid ""
 ", <xref linkend=\"ST_TileEnvelope\"/>, <xref "
 "linkend=\"PostGIS_Wagyu_Version\"/>"
 msgstr ""
+", <xref linkend=\"ST_TileEnvelope\"/>, <xref "
+"linkend=\"PostGIS_Wagyu_Version\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:1080
 #, no-c-format
 msgid "Aggregate function returning a MVT representation of a set of rows."
-msgstr ""
+msgstr "返回一组行的 MVT 表示形式的聚合函数。"
 
 #. Tag: para
 #: reference_output.xml:1120
@@ -1358,6 +1413,8 @@ msgid ""
 "Tiles with multiple layers can be created by concatenating multiple calls to "
 "this function using <varname>||</varname> or <varname>STRING_AGG</varname>."
 msgstr ""
+"可以通过使用<varname> ||</varname> 连接对此函数的多个调用来创建具有多层的切片。 或 "
+"使用<varname>STRING_AGG</varname>。"
 
 #. Tag: para
 #: reference_output.xml:1141
@@ -1367,6 +1424,8 @@ msgid ""
 "the row. However you can use <xref linkend=\"ST_AsMVTGeom\"/> to prepare a "
 "geometry collection for inclusion."
 msgstr ""
+"不要将 <varname>GEOMETRYCOLLECTION</varname> 作为行中的元素进行调用。 但是，您可以使用 <xref "
+"linkend=\"ST_AsMVTGeom\"/> 准备要包含的几何集合。"
 
 #. Tag: para
 #: reference_output.xml:1146
@@ -1374,7 +1433,7 @@ msgstr ""
 msgid ""
 "<varname>name</varname> is the name of the layer. Default is the string "
 "\"default\"."
-msgstr ""
+msgstr "<varname>name</varname>是图层名称。 默认值为字符串“default”。"
 
 #. Tag: para
 #: reference_output.xml:1147
@@ -1382,7 +1441,7 @@ msgstr ""
 msgid ""
 "<varname>extent</varname> is the tile extent in screen space as defined by "
 "the specification. Default is 4096."
-msgstr ""
+msgstr "<varname>extent</varname>是规范定义的屏幕空间中的切片范围。 如果为 NULL，则默认值为 4096。"
 
 #. Tag: para
 #: reference_output.xml:1148
@@ -1407,30 +1466,32 @@ msgid ""
 "as Feature ID, and any subsequent column will be added as a property. JSON "
 "properties are not supported."
 msgstr ""
+"<varname>feature_id_name</varname> 是行数据中功能 ID 列的名称。 如果为 NULL 或负数，则不设置功能 ID。 "
+"匹配名称和有效类型（smallint、integer、bigint）的第一列将用作功能 ID，任何后续列将添加为属性。 不支持 JSON 属性。"
 
 #. Tag: para
 #: reference_output.xml:1152
 #, no-c-format
 msgid "Enhanced: 3.0 - added support for Feature ID."
-msgstr ""
+msgstr "增强：3.0 - 添加了对要素 ID 的支持。"
 
 #. Tag: para
 #: reference_output.xml:1153
 #, no-c-format
 msgid "Enhanced: 2.5.0 - added support parallel query."
-msgstr ""
+msgstr "增强：2.5.0 - 添加了对并行查询的支持。"
 
 #. Tag: para
 #: reference_output.xml:1165
 #, no-c-format
 msgid ", <xref linkend=\"ST_TileEnvelope\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_TileEnvelope\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:1175
 #, no-c-format
 msgid "Returns SVG path data for a geometry."
-msgstr ""
+msgstr "返回几何体的 SVG 路径数据。"
 
 #. Tag: para
 #: reference_output.xml:1198
@@ -1444,6 +1505,10 @@ msgid ""
 "'rel' is 1. Multipoint geometries are delimited by commas (\",\"), "
 "GeometryCollection geometries are delimited by semicolons (\";\")."
 msgstr ""
+"将几何图形作为标量矢量图形 (SVG) 路径数据返回。 使用 1 作为第二个参数可以根据相对移动实现路径数据，默认值（或 0）使用绝对移动。 "
+"第三个参数可用于减少输出中使用的最大十进制位数（默认为 15）。 当 'rel' arg 为 0 时，点几何图形将渲染为 cx/cy，当 'rel' "
+"arg 为 1 时，将渲染为 x/y。多点几何图形由逗号 (\",\") 分隔，GeometryCollection 几何图形由分号 (\";\") "
+"分隔 。"
 
 #. Tag: para
 #: reference_output.xml:1207
@@ -1458,13 +1523,13 @@ msgstr ""
 #: reference_output.xml:1210
 #, no-c-format
 msgid "Enhanced: 3.4.0 to support all curve types"
-msgstr ""
+msgstr "增强：3.4.0 支持所有曲线类型"
 
 #. Tag: para
 #: reference_output.xml:1211
 #, no-c-format
 msgid "Changed: 2.0.0 to use default args and support named args"
-msgstr ""
+msgstr "更改： 2.0.0 - 添加了对默认参数和命名参数的支持"
 
 #. Tag: para
 #: reference_output.xml:1213
@@ -1480,25 +1545,25 @@ msgstr ""
 #: reference_output.xml:1223
 #, no-c-format
 msgid "Circular string"
-msgstr ""
+msgstr "圆弧"
 
 #. Tag: para
 #: reference_output.xml:1226
 #, no-c-format
 msgid "Multi-curve"
-msgstr ""
+msgstr "多曲线"
 
 #. Tag: para
 #: reference_output.xml:1229
 #, no-c-format
 msgid "Multi-surface"
-msgstr ""
+msgstr "多曲面"
 
 #. Tag: refpurpose
 #: reference_output.xml:1236
 #, no-c-format
 msgid "Returns the geometry as TWKB, aka \"Tiny Well-Known Binary\""
-msgstr ""
+msgstr "返回几何形式为 TWKB，又名“微小的已知的二进制”"
 
 #. Tag: para
 #: reference_output.xml:1264
@@ -1520,6 +1585,8 @@ msgid ""
 "value of 1 implies that the first digit to the right of the decimal point "
 "will be preserved."
 msgstr ""
+"小数位参数控制输出中存储的精度。 默认情况下，值在编码前四舍五入到最接近的单位。 如果要传输更高的精度，请增加数字。 例如，值 1 "
+"表示将保留小数点右侧的第一位数字。"
 
 #. Tag: para
 #: reference_output.xml:1266
@@ -1531,6 +1598,8 @@ msgid ""
 "your client software has a use for them, as they just use up space (and "
 "saving space is the point of TWKB)."
 msgstr ""
+"大小和边界框参数控制输出中是否包含有关对象的编码长度和对象边界的可选信息。 默认情况下，它们不是。 "
+"除非您的客户端软件需要使用它们，否则不要打开它们，因为它们只会占用空间（节省空间是 TWKB 的目的）。"
 
 #. Tag: para
 #: reference_output.xml:1267
@@ -1559,7 +1628,7 @@ msgstr ""
 #: reference_output.xml:1272
 #, no-c-format
 msgid "Enhanced: 2.4.0 memory and speed improvements."
-msgstr ""
+msgstr "增强：2.4.0 内存和速度改进。"
 
 #. Tag: para
 #: reference_output.xml:1280
@@ -1568,7 +1637,7 @@ msgid ""
 "To create an aggregate TWKB object including identifiers aggregate the "
 "desired geometries and objects first, using \"array_agg()\", then call the "
 "appropriate TWKB function."
-msgstr ""
+msgstr "要创建包含标识符的聚合 TWKB 对象，请首先使用“array_agg()”聚合所需的几何图形和对象，然后调用适当的 TWKB 函数。"
 
 #. Tag: para
 #: reference_output.xml:1288
@@ -1577,6 +1646,8 @@ msgid ""
 ", <xref linkend=\"ST_AsBinary\"/>, <xref linkend=\"ST_AsEWKB\"/>, <xref "
 "linkend=\"ST_AsEWKT\"/>, <xref linkend=\"ST_GeomFromText\"/>"
 msgstr ""
+", <xref linkend=\"ST_AsBinary\"/>, <xref linkend=\"ST_AsEWKB\"/>, <xref "
+"linkend=\"ST_AsEWKT\"/>, <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refpurpose
 #: reference_output.xml:1296
@@ -1584,7 +1655,7 @@ msgstr ""
 msgid ""
 "Returns a Geometry in X3D xml node element format: ISO-IEC-19776-1.2-"
 "X3DEncodings-XML"
-msgstr ""
+msgstr "返回 X3D xml 节点元素格式的几何图形：ISO-IEC-19776-1.2-X3DEncodings-XML"
 
 #. Tag: funcprototype
 #: reference_output.xml:1301
@@ -1619,12 +1690,15 @@ msgid ""
 "settled on. Feel free to post a bug ticket if you have thoughts on the idea "
 "or ways we can allow people to denote their preferred mappings."
 msgstr ""
+"有多种选项可用于将 PostGIS 几何图形转换为 X3D，因为 X3D 几何类型不会直接映射到 PostGIS 几何类型，而一些较新的 X3D "
+"类型可能是我们避免的更好的映射，因为大多数渲染工具当前不支持它们。 这些是我们已经确定的映射。 "
+"如果您对我们允许人们表示他们首选映射的想法或方式有任何想法，请随时发布错误通知单。"
 
 #. Tag: para
 #: reference_output.xml:1317
 #, no-c-format
 msgid "Below is how we currently map PostGIS 2D/3D types to X3D types"
-msgstr ""
+msgstr "以下是我们目前如何将 PostGIS 2D/3D 类型映射到 X3D 类型"
 
 #. Tag: para
 #: reference_output.xml:1320
@@ -1636,6 +1710,9 @@ msgid ""
 "code> outputs in database form (long,lat or X,Y), but X3D default of lat/"
 "lon, y/x may be preferred."
 msgstr ""
+"“选项”参数是一个位字段。 对于 PostGIS 2.2 ，这用于表示是否用 X3D GeoCooperatives 地理空间节点表示坐标以及是否翻转 "
+"x/y 轴。 默认情况下，<code>ST_AsX3D</code> 以数据库形式输出（long、lat 或 X、Y），但 X3D 默认为 "
+"lat/lon、y/x 可能是首选。"
 
 #. Tag: para
 #: reference_output.xml:1324
@@ -1643,7 +1720,7 @@ msgstr ""
 msgid ""
 "0: X/Y in database order (e.g. long/lat = X,Y is standard database order), "
 "default value, and non-spatial coordinates (just regular old Coordinate tag)."
-msgstr ""
+msgstr "0：数据库顺序中的 X/Y（例如，经/纬度 = X,Y 是标准数据库顺序）、默认值和非空间坐标（只是常规的旧坐标标签）。"
 
 #. Tag: para
 #: reference_output.xml:1328
@@ -1652,7 +1729,7 @@ msgid ""
 "1: Flip X and Y. If used in conjunction with the GeoCoordinate option "
 "switch, then output will be default \"latitude_first\" and coordinates will "
 "be flipped as well."
-msgstr ""
+msgstr "1：翻转X和Y。如果与地理坐标选项开关结合使用，则输出将默认为“latitude_first”，并且坐标也会翻转。"
 
 #. Tag: para
 #: reference_output.xml:1332
@@ -1673,25 +1750,25 @@ msgstr ""
 #: reference_output.xml:1342
 #, no-c-format
 msgid "PostGIS Type"
-msgstr ""
+msgstr "PostGIS类型"
 
 #. Tag: entry
 #: reference_output.xml:1343
 #, no-c-format
 msgid "2D X3D Type"
-msgstr ""
+msgstr "2D X3D类型"
 
 #. Tag: entry
 #: reference_output.xml:1344
 #, no-c-format
 msgid "3D X3D Type"
-msgstr ""
+msgstr "3D X3D类型"
 
 #. Tag: entry
 #: reference_output.xml:1349
 #, no-c-format
 msgid "LINESTRING"
-msgstr ""
+msgstr "LINESTRING"
 
 #. Tag: entry
 #: reference_output.xml:1350 reference_output.xml:1355
@@ -1703,55 +1780,55 @@ msgstr ""
 #: reference_output.xml:1351
 #, no-c-format
 msgid "LineSet"
-msgstr ""
+msgstr "LineSet"
 
 #. Tag: entry
 #: reference_output.xml:1354
 #, no-c-format
 msgid "MULTILINESTRING"
-msgstr ""
+msgstr "MULTILINESTRING"
 
 #. Tag: entry
 #: reference_output.xml:1356
 #, no-c-format
 msgid "IndexedLineSet"
-msgstr ""
+msgstr "IndexedLineSet"
 
 #. Tag: entry
 #: reference_output.xml:1359
 #, no-c-format
 msgid "MULTIPOINT"
-msgstr ""
+msgstr "MULTIPOINT"
 
 #. Tag: entry
 #: reference_output.xml:1360
 #, no-c-format
 msgid "Polypoint2D"
-msgstr ""
+msgstr "Polypoint2D"
 
 #. Tag: entry
 #: reference_output.xml:1361
 #, no-c-format
 msgid "PointSet"
-msgstr ""
+msgstr "PointSet"
 
 #. Tag: entry
 #: reference_output.xml:1364
 #, no-c-format
 msgid "POINT"
-msgstr ""
+msgstr "POINT"
 
 #. Tag: entry
 #: reference_output.xml:1365 reference_output.xml:1366
 #, no-c-format
 msgid "outputs the space delimited coordinates"
-msgstr ""
+msgstr "输出以空格分隔的坐标"
 
 #. Tag: entry
 #: reference_output.xml:1369
 #, no-c-format
 msgid "(MULTI) POLYGON, POLYHEDRALSURFACE"
-msgstr ""
+msgstr "(MULTI) POLYGON, POLYHEDRALSURFACE"
 
 #. Tag: entry
 #: reference_output.xml:1370
@@ -1763,25 +1840,25 @@ msgstr ""
 #: reference_output.xml:1371
 #, no-c-format
 msgid "IndexedFaceSet (inner rings currently output as another faceset)"
-msgstr ""
+msgstr "IndexedFaceSet（内环当前输出为另一个面集）"
 
 #. Tag: entry
 #: reference_output.xml:1374
 #, no-c-format
 msgid "<entry>TIN</entry>"
-msgstr ""
+msgstr "<entry>TIN</entry>"
 
 #. Tag: entry
 #: reference_output.xml:1375
 #, no-c-format
 msgid "TriangleSet2D (Not Yet Implemented)"
-msgstr ""
+msgstr "TriangleSet2D（尚未实现）"
 
 #. Tag: entry
 #: reference_output.xml:1376
 #, no-c-format
 msgid "IndexedTriangleSet"
-msgstr ""
+msgstr "IndexedTriangleSet（索引三角形集）"
 
 #. Tag: para
 #: reference_output.xml:1381
@@ -1789,7 +1866,7 @@ msgstr ""
 msgid ""
 "2D geometry support not yet complete. Inner rings currently just drawn as "
 "separate polygons. We are working on these."
-msgstr ""
+msgstr "2D 几何支持尚未完成。 内环当前仅绘制为单独的多边形。 我们正在研究这些。"
 
 #. Tag: para
 #: reference_output.xml:1382
@@ -1824,7 +1901,7 @@ msgstr ""
 #: reference_output.xml:1385
 #, no-c-format
 msgid "Availability: 2.0.0: ISO-IEC-19776-1.2-X3DEncodings-XML"
-msgstr ""
+msgstr "可用性： 2.0.0： ISO-IEC-19776-1.2-X3DEncodings-XML"
 
 #. Tag: para
 #: reference_output.xml:1386
@@ -1832,7 +1909,7 @@ msgstr ""
 msgid ""
 "Enhanced: 2.2.0: Support for GeoCoordinates and axis (x/y, long/lat) "
 "flipping. Look at options for details."
-msgstr ""
+msgstr "增强：2.2.0：添加了对反转地理坐标和轴（x/y、经度/纬度）的支持。 有关详细信息，请参阅选项。"
 
 #. Tag: title
 #: reference_output.xml:1398
@@ -1884,7 +1961,7 @@ msgstr ""
 #: reference_output.xml:1436
 #, no-c-format
 msgid "Return a GeoHash representation of the geometry."
-msgstr ""
+msgstr "返回几何图形的 GeoHash 表示形式。"
 
 #. Tag: funcprototype
 #: reference_output.xml:1441
@@ -1914,7 +1991,7 @@ msgid ""
 "Non-point geometry values with non-zero extent can also be mapped to GeoHash "
 "codes. The precision of the code depends on the geographic extent of the "
 "geometry."
-msgstr ""
+msgstr "具有非零范围的非点几何值也可以映射到 GeoHash 代码。 代码的精度取决于几何的地理范围。"
 
 #. Tag: para
 #: reference_output.xml:1462
@@ -1929,6 +2006,9 @@ msgid ""
 "precision. The box determined by the GeoHash code always contains the input "
 "feature."
 msgstr ""
+"如果未指定 <varname>maxchars</varname>，则返回的 GeoHash 代码适用于包含输入几何图形的最小单元格。 Points "
+"返回精度为 20 个字符的 GeoHash（大约足以容纳输入的完整双精度）。 其他几何类型可能会返回精度较低的 "
+"GeoHash，具体取决于几何形状的范围。 较大的几何图形的精度较低，较小的几何图形的精度较高。 由 GeoHash 代码确定的框始终包含输入特征。"
 
 #. Tag: para
 #: reference_output.xml:1468
@@ -1939,19 +2019,20 @@ msgid ""
 "representation of the input geometry. For non-points, the starting point of "
 "the calculation is the center of the bounding box of the geometry."
 msgstr ""
+"如果指定了<varname>maxchars</varname>参数，则返回的GeoHash代码最多包含指定数量的字符。它映射到输入几何体的（可能）较低精度表示。对于非点几何体，计算的起始点是几何体边界框的中心点。"
 
 #. Tag: para
 #: reference_output.xml:1472
 #, no-c-format
 msgid "Availability: 1.4.0"
-msgstr ""
+msgstr "可用性：1.4.0"
 
 #. Tag: para
 #: reference_output.xml:1475
 #, no-c-format
 msgid ""
 "ST_GeoHash requires input geometry to be in geographic (lon/lat) coordinates."
-msgstr ""
+msgstr "ST_GeoHash 要求输入几何图形采用地理（经度/纬度）坐标。"
 
 #. Tag: para
 #: reference_output.xml:1488
@@ -1960,3 +2041,5 @@ msgid ""
 ", <xref linkend=\"ST_PointFromGeoHash\"/>, <xref "
 "linkend=\"ST_Box2dFromGeoHash\"/>"
 msgstr ""
+", <xref linkend=\"ST_PointFromGeoHash\"/>, <xref "
+"linkend=\"ST_Box2dFromGeoHash\"/>"

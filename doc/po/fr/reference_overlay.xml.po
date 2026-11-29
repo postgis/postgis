@@ -192,13 +192,13 @@ msgstr "Effectué par le module GEOS"
 #: reference_overlay.xml:768 reference_overlay.xml:874
 #, no-c-format
 msgid "Enhanced: 3.1.0 accept a gridSize parameter."
-msgstr ""
+msgstr "Amélioration : 3.1.0 accepte un paramètre gridSize."
 
 #. Tag: para
 #: reference_overlay.xml:98
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter."
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.9.0 pour utiliser le paramètre gridSize."
 
 #. Tag: para
 #: reference_overlay.xml:100 reference_overlay.xml:225
@@ -346,7 +346,7 @@ msgstr ""
 #: reference_overlay.xml:220
 #, no-c-format
 msgid "Enhanced: 3.1.0 accept a gridSize parameter"
-msgstr ""
+msgstr "Amélioration : 3.1.0 accepte un paramètre gridSize"
 
 #. Tag: para
 #: reference_overlay.xml:221 reference_overlay.xml:549
@@ -354,7 +354,7 @@ msgstr ""
 #: reference_overlay.xml:875
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter"
-msgstr ""
+msgstr "Nécessite GEOS &gt;= 3.9.0 pour utiliser le paramètre gridSize"
 
 #. Tag: para
 #: reference_overlay.xml:222 reference_overlay.xml:876
@@ -711,6 +711,8 @@ msgid ""
 "Split a MultiLineString by a Point, where the point lies exactly on both "
 "LineStrings elements."
 msgstr ""
+"Divise une MultiLineString par un point, où le point se trouve exactement "
+"sur les deux éléments de la LineString."
 
 #. Tag: para
 #: reference_overlay.xml:489

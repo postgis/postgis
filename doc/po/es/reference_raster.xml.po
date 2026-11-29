@@ -73,7 +73,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 #. Tag: para
 #, no-c-format
@@ -88,7 +88,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "See Also"
-msgstr ""
+msgstr "Ver también"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -211,7 +211,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Casting Behavior"
-msgstr ""
+msgstr "Comportamiento de la conversión de tipos de dato"
 
 #. Tag: para
 #, no-c-format
@@ -219,26 +219,28 @@ msgid ""
 "This section lists the automatic as well as explicit casts allowed for this "
 "data type"
 msgstr ""
+"Esta sección lista las conversiones tanto automáticas como explícitas para "
+"este tipo de datos."
 
 #. Tag: entry
 #, no-c-format
 msgid "Cast To"
-msgstr ""
+msgstr "Convertir a"
 
 #. Tag: entry
 #, no-c-format
 msgid "Behavior"
-msgstr ""
+msgstr "Comportamiento"
 
 #. Tag: entry
 #, no-c-format
 msgid "geometry"
-msgstr ""
+msgstr "geometría"
 
 #. Tag: entry
 #, no-c-format
 msgid "automatic"
-msgstr ""
+msgstr "automática"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -548,7 +550,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 2.0.0"
-msgstr ""
+msgstr "Disponibilidad: 2.0.0"
 
 #. Tag: title
 #, no-c-format
@@ -609,7 +611,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Ejemplos"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -945,7 +947,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Example"
-msgstr ""
+msgstr "Ejemplo"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -1055,7 +1057,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 2.1.0"
-msgstr ""
+msgstr "Disponibilidad: 2.1.0"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -1100,7 +1102,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Disponibilidad: 2.2.0"
 
 #. Tag: para
 #, no-c-format
@@ -2122,7 +2124,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ", <xref linkend=\"ST_SRID\"/>"
-msgstr ""
+msgstr ", <xref linkend=\"ST_SRID\"/>"
 
 #. Tag: refpurpose
 #, no-c-format

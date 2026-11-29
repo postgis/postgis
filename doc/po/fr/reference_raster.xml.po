@@ -1052,7 +1052,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The raster to generate the contour of"
-msgstr ""
+msgstr "Le raster pour générer le contour de"
 
 #. Tag: varname
 #, no-c-format
@@ -1062,7 +1062,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The band to generate the contour of"
-msgstr ""
+msgstr "La bande pour générer le contour de"
 
 #. Tag: varname
 #, no-c-format
@@ -1072,7 +1072,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The elevation interval between contours generated"
-msgstr ""
+msgstr "Intervalle d'élévation entre les courbes de niveau générées"
 
 #. Tag: varname
 #, no-c-format
@@ -1086,6 +1086,10 @@ msgid ""
 "normally zero, but could be different. To generate 10m contours at 5, 15, "
 "25, ... the LEVEL_BASE would be 5."
 msgstr ""
+"La \"base\" par rapport à laquelle les intervalles de contour sont appliqués"
+" ; elle est normalement égale à zéro, mais peut être différente. Pour "
+"générer des courbes de niveau de 10 m à 5, 15, 25, ... le LEVEL_BASE serait "
+"de 5."
 
 #. Tag: varname
 #, no-c-format
@@ -1103,6 +1107,8 @@ msgid ""
 "If <literal>true</literal>, contour polygons will be created, rather than "
 "polygon lines."
 msgstr ""
+"Si <literal>true</literal>, des polygones de contour seront créés, plutôt "
+"que des lignes de polygone."
 
 #. Tag: para
 #, no-c-format
@@ -6976,6 +6982,9 @@ msgid ""
 "of an SQL or PL/pgSQL function, cast to a regprocedure. An example PL/pgSQL "
 "function example is:"
 msgstr ""
+"Le paramètre <varname>callbackfunc</varname> doit être le nom et la "
+"signature d'une fonction SQL ou PL/pgSQL, transformée en une regprocedure. "
+"Un exemple de fonction PL/pgSQL est le suivant :"
 
 #. Tag: para
 #, no-c-format
@@ -6993,6 +7002,19 @@ msgid ""
 "<varname>userargs</varname> is for passing through any user-specified "
 "arguments."
 msgstr ""
+"Le <varname>callbackfunc</varname> doit avoir trois arguments : un tableau "
+"de double précision à 3 dimensions, un tableau d'entiers à 2 dimensions et "
+"un tableau de texte variadique à 1 dimension. Le premier argument "
+"<varname>valeur</varname> est l'ensemble des valeurs (en double précision) "
+"de toutes les matrices d'entrée. Les trois dimensions (où les index sont "
+"basés sur 1) sont : trame #, ligne y, colonne x. Le deuxième argument "
+"<varname>position</varname> est l'ensemble des positions des pixels de la "
+"trame de sortie et des trames d'entrée. La dimension extérieure (où les "
+"indices sont basés sur 0) est la trame #. La position à l'indice 0 de la "
+"dimension extérieure est la position en pixels de la trame de sortie. Pour "
+"chaque dimension extérieure, il y a deux éléments dans la dimension "
+"intérieure pour X et Y. Le troisième argument <varname>userargs</varname> "
+"sert à transmettre les arguments spécifiés par l'utilisateur."
 
 #. Tag: para
 #, no-c-format
@@ -7002,6 +7024,11 @@ msgid ""
 "type> type. To pass the above example PL/pgSQL function as an argument, the "
 "SQL for the argument is:"
 msgstr ""
+"Passer un argument de type <type>regprocedure</type> à une fonction SQL "
+"nécessite de passer la signature complète de la fonction, puis de la "
+"convertir en un type <type>regprocedure</type>. Pour passer la fonction "
+"PL/pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
+"suivant :"
 
 #. Tag: para
 #, no-c-format
@@ -7010,6 +7037,9 @@ msgid ""
 "function arguments, quotes around the name and argument types, and a cast to "
 "a <type>regprocedure</type>."
 msgstr ""
+"Notez que l'argument contient le nom de la fonction, les types des arguments"
+" de la fonction, des guillemets autour du nom et des types d'arguments, "
+"ainsi qu'un cast vers un <type>regprocedure</type>."
 
 #. Tag: term
 #, no-c-format
@@ -7888,6 +7918,9 @@ msgid ""
 "signature of a SQL or PL/pgSQL function, cast to a regprocedure. A very "
 "simple and quite useless PL/pgSQL function example is:"
 msgstr ""
+"Le paramètre <varname>onerasteruserfunc</varname> doit être le nom et la "
+"signature d'une fonction SQL ou PL/pgSQL, transformée en regprocedure. Un "
+"exemple de fonction PL/pgSQL très simple et assez inutile est le suivant :"
 
 #. Tag: para
 #, no-c-format
@@ -7900,6 +7933,14 @@ msgid ""
 "parameters to <xref linkend=\"RT_ST_MapAlgebraFct\"/> shall be passed "
 "through to the <varname>userfunction</varname>."
 msgstr ""
+"La <varname>fonction utilisateur</varname> peut accepter deux ou trois "
+"arguments : une valeur flottante, un tableau d'entiers facultatif et un "
+"tableau de texte variable. Le premier argument est la valeur d'une cellule "
+"matricielle individuelle (quel que soit le type de données matricielles). Le"
+" deuxième argument est la position de la cellule de traitement actuelle sous"
+" la forme '{x,y}'. Le troisième argument indique que tous les paramètres "
+"restants de <xref linkend=\"RT_ST_MapAlgebraFct\"/> doivent être transmis à "
+"la <varname>fonction utilisateur</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -7909,6 +7950,11 @@ msgid ""
 "type> type. To pass the above example PL/pgSQL function as an argument, the "
 "SQL for the argument is:"
 msgstr ""
+"Passer un argument de type <type>regprodedure</type> à une fonction SQL "
+"nécessite de passer la signature complète de la fonction, puis de la "
+"convertir en un type <type>regprocedure</type>. Pour passer la fonction "
+"PL/pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
+"suivant :"
 
 #. Tag: para
 #, no-c-format
@@ -8012,6 +8058,9 @@ msgid ""
 "signature of an SQL or PL/pgSQL function, cast to a regprocedure. An example "
 "PL/pgSQL function example is:"
 msgstr ""
+"Le paramètre <varname>tworastuserfunc</varname> doit être le nom et la "
+"signature d'une fonction SQL ou PL/pgSQL, transformée en une regprocedure. "
+"Un exemple de fonction PL/pgSQL est le suivant :"
 
 #. Tag: para
 #, no-c-format
@@ -8026,6 +8075,17 @@ msgid ""
 "parameters to <xref linkend=\"RT_ST_MapAlgebraFct2\"/> shall be passed "
 "through to the <varname>tworastuserfunc</varname>."
 msgstr ""
+"La <varname>tworastuserfunc</varname> peut accepter trois ou quatre "
+"arguments : une valeur de double précision, une valeur de double précision, "
+"un tableau d'entiers facultatif et un tableau de texte variable. Le premier "
+"argument est la valeur d'une cellule matricielle individuelle dans "
+"<varname>rast1</varname> (quel que soit le type de données matricielles). Le"
+" deuxième argument est la valeur d'une cellule de trame individuelle dans "
+"<varname>rast2</varname>. Le troisième argument est la position de la "
+"cellule de traitement actuelle sous la forme '{x,y}'. Le quatrième argument "
+"indique que tous les paramètres restants de <xref "
+"linkend=\"RT_ST_MapAlgebraFct2\"/> doivent être transmis au "
+"<varname>tworastuserfunc</varname>."
 
 #. Tag: para
 #, no-c-format

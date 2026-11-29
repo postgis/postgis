@@ -64,6 +64,11 @@ msgid ""
 "(coverages, surfaces, networks), data source for desktop user interface "
 "tools for viewing and editing GIS data, and web-based access tools."
 msgstr ""
+"Il gruppo di sviluppo di PostGIS pianifica l e migliorie di necessarie a "
+"supportare meglio importanti funzionalita' GIS nelle aree degli standard "
+"spaziali OGC e SQL/MM, costrutti topologici avanzati (coperture, superfici, "
+"reti), sorgenti di dati per le interfacce utente da scrivania per "
+"visualizzare e modificare i dati GIS, e sistemi di accesso via web."
 
 #. Tag: title
 #, no-c-format

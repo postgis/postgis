@@ -72,13 +72,13 @@ msgstr ""
 #: reference_overlay.xml:866
 #, no-c-format
 msgid "Performed by the GEOS module."
-msgstr ""
+msgstr "Wird vom GEOS Modul ausgeführt"
 
 #. Tag: para
 #: reference_overlay.xml:42 reference_overlay.xml:546
 #, no-c-format
 msgid "Availability: 2.2.0"
-msgstr ""
+msgstr "Verfügbarkeit: 2.2.0"
 
 #. Tag: title
 #: reference_overlay.xml:47 reference_overlay.xml:107 reference_overlay.xml:231
@@ -87,7 +87,7 @@ msgstr ""
 #: reference_overlay.xml:664 reference_overlay.xml:888
 #, no-c-format
 msgid "Examples"
-msgstr ""
+msgstr "Beispiele"
 
 #. Tag: title
 #: reference_overlay.xml:51 reference_overlay.xml:148 reference_overlay.xml:250
@@ -176,7 +176,7 @@ msgstr ""
 #: reference_overlay.xml:656 reference_overlay.xml:879
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
-msgstr ""
+msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
 #: reference_overlay.xml:101

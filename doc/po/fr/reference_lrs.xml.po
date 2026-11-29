@@ -406,6 +406,7 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 3.4.0 - Support for geography was introduced."
 msgstr ""
+"Amélioration : 3.4.0 - La prise en charge de la géographie a été introduite."
 
 #. Tag: para
 #: reference_lrs.xml:337
@@ -454,6 +455,8 @@ msgstr ""
 msgid ""
 "Geography implementation measures along a spheroid, geometry along a line"
 msgstr ""
+"Mesures de mise en œuvre de la geography le long d'un sphéroïde, geometry le"
+" long d'une ligne"
 
 #. Tag: para
 #: reference_lrs.xml:375
