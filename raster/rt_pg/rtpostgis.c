@@ -636,9 +636,9 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 		elog(WARNING, "%s set.", GDAL_VSICURL);
 
 	/*
-	 * Tell rt_core whether the networked /vsi* handlers may be used.  Its
-	 * own gdal_enabled_drivers is never assigned from here, so without this
-	 * the VSICURL gate does not apply to anything the core opens or stats.
+	 * Tell rt_core whether network paths may be used. The stat calls in
+	 * rt_band.c and the URL test in rt_util_gdal_open() read this flag, so
+	 * the driver list is parsed in one place: here.
 	 */
 	rt_util_gdal_set_vsi_enabled(enable_all || vsicurl);
 

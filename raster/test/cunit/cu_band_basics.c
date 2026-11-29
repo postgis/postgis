@@ -24,6 +24,7 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include "gdal_version.h"
 
 static void
 test_band_metadata(void)
@@ -140,6 +141,118 @@ test_band_metadata(void)
 
 	cu_free_raster(rast);
 }
+
+#if GDAL_VERSION_NUM >= 3090000
+static uint32_t gdal_network_mock_calls;
+
+/* GDAL's VSI plugin stat callback: the int result and -1 for failure are its contract. */
+static int
+test_vsi_mock_stat(void *user_data, const char *filename, VSIStatBufL *stat_buf, int flags)
+{
+	(void)user_data;
+	(void)filename;
+	(void)stat_buf;
+	(void)flags;
+	gdal_network_mock_calls++;
+	return -1;
+}
+
+static void *
+test_vsi_mock_open(void *user_data, const char *filename, const char *access)
+{
+	(void)user_data;
+	(void)filename;
+	(void)access;
+	gdal_network_mock_calls++;
+	return NULL;
+}
+
+static void
+test_band_metadata_stat_policy(void)
+{
+	const char *path = "/vsicurl/http://example.invalid/mock-postgis-stat-test.tif";
+	rt_band band = rt_band_new_offline(1, 1, PT_8BUI, 0, 0, 0, path);
+	extern bool enable_outdb_rasters;
+	extern char *gdal_enabled_drivers;
+	bool saved_outdb = enable_outdb_rasters;
+	char *saved_drivers = gdal_enabled_drivers;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	enable_outdb_rasters = true;
+	gdal_enabled_drivers = "GTiff";
+	rt_util_gdal_set_vsi_enabled(false);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(rt_util_gdal_open(path, GA_ReadOnly, 0));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(rt_band_get_file_size(band), 0);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_band_get_file_size: Cannot stat VSICURL file. VSICURL disabled");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(rt_band_get_file_timestamp(band), 0);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_band_get_file_timestamp: Cannot stat VSICURL file. VSICURL disabled");
+
+	/* Enabling VSICURL makes the path eligible; no network I/O is attempted. */
+	gdal_enabled_drivers = "GTiff VSICURL";
+	rt_util_gdal_set_vsi_enabled(true);
+	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(path));
+
+	rt_band_destroy(band);
+	enable_outdb_rasters = saved_outdb;
+	gdal_enabled_drivers = saved_drivers;
+	rt_util_gdal_set_vsi_enabled(true);
+}
+
+static void
+test_gdal_network_handler_policy(void)
+{
+	static const char *const paths[] = {
+	    "/vsizip//vsis3/bucket/a.zip/a.tif",
+	    "/vsitar//vsigs/b/a.tar/a.tif",
+	    "/vsisubfile/0_100,/vsis3/bucket/a.tif",
+	};
+	extern char *gdal_enabled_drivers;
+	char *saved_drivers = gdal_enabled_drivers;
+	const char *local_zip =
+	    "/vsizip/" POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.zip/testraster.tif";
+	VSIFilesystemPluginCallbacksStruct *callbacks = VSIAllocFilesystemPluginCallbacksStruct();
+	callbacks->pUserData = &gdal_network_mock_calls;
+	callbacks->stat = test_vsi_mock_stat;
+	callbacks->open = test_vsi_mock_open;
+	CU_ASSERT_EQUAL(VSIInstallPluginHandler("/vsis3/", callbacks), 0);
+	CU_ASSERT_EQUAL(VSIInstallPluginHandler("/vsigs/", callbacks), 0);
+	rt_util_gdal_register_all(1);
+
+	gdal_enabled_drivers = "GTiff";
+	rt_util_gdal_set_vsi_enabled(false);
+	for (uint32_t i = 0; i < 3; i++)
+	{
+		uint32_t calls = gdal_network_mock_calls;
+		CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(paths[i]));
+		cu_error_msg_reset();
+		CU_ASSERT_PTR_NULL(rt_util_gdal_open(paths[i], GA_ReadOnly, 0));
+		CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled");
+		CU_ASSERT_EQUAL(gdal_network_mock_calls, calls);
+	}
+	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(local_zip));
+
+	gdal_enabled_drivers = "GTiff VSICURL";
+	rt_util_gdal_set_vsi_enabled(true);
+	for (uint32_t i = 0; i < 3; i++)
+	{
+		uint32_t calls = gdal_network_mock_calls;
+		CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(paths[i]));
+		CU_ASSERT_PTR_NULL(rt_util_gdal_open(paths[i], GA_ReadOnly, 0));
+		CU_ASSERT_TRUE(gdal_network_mock_calls > calls);
+	}
+
+	gdal_enabled_drivers = saved_drivers;
+	rt_util_gdal_set_vsi_enabled(true);
+	CU_ASSERT_EQUAL(VSIRemovePluginHandler("/vsis3/"), 0);
+	CU_ASSERT_EQUAL(VSIRemovePluginHandler("/vsigs/"), 0);
+	VSIFreeFilesystemPluginCallbacksStruct(callbacks);
+}
+
+#endif
 
 static void
 test_band_pixtype_1BB(void)
@@ -1296,6 +1409,10 @@ band_basics_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("band_basics", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_metadata);
+#if GDAL_VERSION_NUM >= 3090000
+	PG_ADD_TEST(suite, test_band_metadata_stat_policy);
+	PG_ADD_TEST(suite, test_gdal_network_handler_policy);
+#endif
 	PG_ADD_TEST(suite, test_band_pixtype_1BB);
 	PG_ADD_TEST(suite, test_band_pixtype_2BUI);
 	PG_ADD_TEST(suite, test_band_pixtype_4BUI);
