@@ -318,7 +318,7 @@ test_gdal_polygonize_interrupt(void)
 	rt_geomval gv = NULL;
 
 	rt = fillRasterToPolygonize(0, 0.0);
-	CU_ASSERT(rt);
+	CU_ASSERT(rt != NULL);
 
 	/* Why: confirm that the GDAL callback honours liblwgeom interrupts (#4222). */
 	lwgeom_request_interrupt();
@@ -646,11 +646,11 @@ test_gdal_warp_preserves_data(void)
 	/* Handle to TIFF */
 	GDALAllRegister();
 	hDS_in = GDALOpen(filename, GA_ReadOnly);
-	CU_ASSERT(hDS_in);
+	CU_ASSERT(hDS_in != NULL);
 
 	/* Read TIFF into memory as rt_raster */
 	rast_in = rt_raster_from_gdal_dataset(hDS_in);
-	CU_ASSERT(rast_in);
+	CU_ASSERT(rast_in != NULL);
 
 	/* Warp raster using default options */
 	rast_out = rt_raster_gdal_warp(rast_in,
@@ -668,7 +668,7 @@ test_gdal_warp_preserves_data(void)
 				       NULL, // &skew_x, &skew_y,
 				       alg,
 				       max_err);
-	CU_ASSERT(rast_out);
+	CU_ASSERT(rast_out != NULL);
 
 	band_count_in = rt_raster_get_num_bands(rast_in);
 	band_count_out = rt_raster_get_num_bands(rast_out);
@@ -681,8 +681,8 @@ test_gdal_warp_preserves_data(void)
 		rt_band band_in = rt_raster_get_band(rast_in, i);
 		rt_band band_out = rt_raster_get_band(rast_out, i);
 
-		CU_ASSERT(band_in);
-		CU_ASSERT(band_out);
+		CU_ASSERT(band_in != NULL);
+		CU_ASSERT(band_out != NULL);
 
 		stats_in = rt_band_get_summary_stats(band_in, 1, 1, 0, NULL, NULL, NULL);
 		stats_out = rt_band_get_summary_stats(band_out, 1, 1, 0, NULL, NULL, NULL);
@@ -719,10 +719,10 @@ test_gdal_warp_callback_interrupt(void)
 
 	GDALAllRegister();
 	hds = GDALOpen(filename, GA_ReadOnly);
-	CU_ASSERT_FATAL(hds);
+	CU_ASSERT_FATAL(hds != NULL);
 
 	rast_in = rt_raster_from_gdal_dataset(hds);
-	CU_ASSERT_FATAL(rast_in);
+	CU_ASSERT_FATAL(rast_in != NULL);
 
 	/* Use the no-skew path so only GDAL progress can request cancellation. */
 	gdal_warp_interrupt_callback_count = 0;
@@ -763,7 +763,7 @@ test_gdal_to_raster_interrupt(void)
 
 	GDALAllRegister();
 	hds = GDALOpen(filename, GA_ReadOnly);
-	CU_ASSERT_FATAL(hds);
+	CU_ASSERT_FATAL(hds != NULL);
 
 	lwgeom_request_interrupt();
 	rast = rt_raster_from_gdal_dataset(hds);

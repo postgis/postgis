@@ -219,7 +219,7 @@ test_raster_compute_skewed_raster()
 	scale[1] = -0.0000001;
 
 	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
-	CU_ASSERT(rast);
+	CU_ASSERT(rast != NULL);
 	if (rast)
 		cu_free_raster(rast);
 }
