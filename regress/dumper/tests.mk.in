@@ -18,6 +18,7 @@ TESTS += \
 	$(top_srcdir)/regress/dumper/literalsrid \
 	$(top_srcdir)/regress/dumper/realtable \
 	$(top_srcdir)/regress/dumper/quotednames \
+	$(top_srcdir)/regress/dumper/multibyte_names \
 	$(top_srcdir)/regress/dumper/quotednames-schema \
 	$(top_srcdir)/regress/dumper/noquerytemp \
 	$(top_srcdir)/regress/dumper/nullsintable \

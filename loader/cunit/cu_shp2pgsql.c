@@ -14,6 +14,8 @@
 #include "cu_tester.h"
 #include "../shp2pgsql-core.h"
 #include <string.h>
+#include <locale.h>
+#include <ctype.h>
 
 /* Test functions */
 static void test_ShpLoaderSimpleLineParts(void);
@@ -23,6 +25,7 @@ void test_ShpLoaderGetSQLHeader_drop_prepare(void);
 void test_ShpLoaderGetSQLHeader_if_not_exists_table_modifier(void);
 void test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier(void);
 void test_ShpLoaderFIDColumnSQL(void);
+void test_ShpLoaderAcceptsSingleByteFIDColumn(void);
 void test_ShpLoaderRejectsInvalidFIDColumn(void);
 void test_ShpLoaderOpenShapeRejectsZip(void);
 void test_FindPolygonsOnePointInnerRing(void);
@@ -58,6 +61,8 @@ register_shp2pgsql_suite(void)
 				 "test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier()",
 				 test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier)) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderFIDColumnSQL()", test_ShpLoaderFIDColumnSQL)) ||
+	    (!CU_add_test(
+		pSuite, "test_ShpLoaderAcceptsSingleByteFIDColumn()", test_ShpLoaderAcceptsSingleByteFIDColumn)) ||
 	    (NULL ==
 	     CU_add_test(pSuite, "test_ShpLoaderRejectsInvalidFIDColumn()", test_ShpLoaderRejectsInvalidFIDColumn)) ||
 	    (!CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing)) ||
@@ -100,6 +105,38 @@ test_FindPolygonsOnePointInnerRing(void)
 	free(geometry);
 	ShpLoaderDestroy(state);
 	free(config.encoding);
+}
+
+void
+test_ShpLoaderAcceptsSingleByteFIDColumn(void)
+{
+	SHPLOADERCONFIG config;
+	SHPLOADERSTATE *state;
+	char *header = NULL;
+	char *old_locale = strdup(setlocale(LC_CTYPE, NULL));
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(old_locale);
+	if (!setlocale(LC_CTYPE, "en_US.ISO-8859-1"))
+	{
+		CU_PASS("single-byte locale is unavailable");
+		free(old_locale);
+		return;
+	}
+	CU_ASSERT(isalpha(0xe9));
+
+	set_loader_config_defaults(&config);
+	config.table = "loadedshp";
+	config.readshape = 0;
+	config.fid_col = "\351name";
+	state = ShpLoaderCreate(&config);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(strstr(header, "\351name"));
+	free(header);
+	ShpLoaderDestroy(state);
+	free(config.encoding);
+
+	CU_ASSERT_PTR_NOT_NULL(setlocale(LC_CTYPE, old_locale));
+	free(old_locale);
 }
 
 /*

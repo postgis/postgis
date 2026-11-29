@@ -268,6 +268,8 @@ PostGIS 3.7.1dev
    Darafei Praliaskouski)
  - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
    (Aleksander Alekseev / Tiger Data)
+ - #6153, GT-1020, Fold ASCII syntax and loader names independently of locale
+   (reported by Greg Troxel, Regina Obe; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 

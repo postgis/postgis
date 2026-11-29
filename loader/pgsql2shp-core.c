@@ -23,6 +23,7 @@
 #include "../postgis_config.h"
 
 #define _GNU_SOURCE /* for vasprintf */
+#include <ctype.h>
 #include <stdio.h>
 
 #include "pgsql2shp-core.h"
@@ -41,6 +42,7 @@
 
 #include "../liblwgeom/stringbuffer.h"
 #include "../liblwgeom/liblwgeom.h"  /* for LWGEOM struct and funx */
+#include "lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
 /* Maximum DBF field width (according to ARCGIS) */
@@ -828,7 +830,7 @@ goodDBFValue(char *in, char fieldType)
 	switch (fieldType)
 	{
 	case FTLogical:
-		buf[0] = toupper(in[0]);
+		buf[0] = lw_ascii_toupper(in[0]);
 		buf[1] = '\0';
 		return buf;
 	case FTDate:
@@ -845,6 +847,56 @@ goodDBFValue(char *in, char fieldType)
 	default:
 		return in;
 	}
+}
+
+/*
+ * DBF names have a byte limit. Walk whole characters because a multibyte
+ * client encoding can use ASCII-valued trail bytes.
+ */
+static void
+copy_dbf_name(char *dst, const char *src, size_t limit, int encoding, bool keep_case)
+{
+	size_t remaining = strlen(src);
+	if (remaining > limit)
+		remaining = limit;
+
+	while (remaining)
+	{
+		size_t width = PQmblen(src, encoding);
+		if (width > remaining)
+			break;
+
+		if (width == 1 && !keep_case)
+			*dst = lw_ascii_toupper(*src);
+		else
+			memcpy(dst, src, width);
+
+		src += width;
+		dst += width;
+		remaining -= width;
+	}
+	*dst = '\0';
+}
+
+static bool
+dbf_names_equal(const char *left, const char *right, int encoding)
+{
+	while (*left && *right)
+	{
+		int width = PQmblen(left, encoding);
+		if (width != PQmblen(right, encoding))
+			return false;
+		if (width == 1)
+		{
+			if (lw_ascii_toupper(*left) != lw_ascii_toupper(*right))
+				return false;
+		}
+		else if (strncmp(left, right, width))
+			return false;
+		left += width;
+		right += width;
+	}
+	return *left == *right;
 }
 
 char *
@@ -1495,6 +1547,8 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	return SHPDUMPEROK;
 }
 
+static void ShpDumperCloseTableOnError(SHPDUMPERSTATE *state);
+
 /* Open the specified table in preparation for extracting rows */
 int
 ShpDumperOpenTable(SHPDUMPERSTATE *state)
@@ -1502,6 +1556,7 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 	PGresult *res = NULL;
 
 	char buf[256];
+	int encoding = PQclientEncoding(state->conn);
 	int gidfound = 0, i, j, status;
 	int ret = SHPDUMPEROK;
 	int fieldtuples;
@@ -1664,6 +1719,7 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 
 		int dbffieldtype, dbffieldsize, dbffielddecs;
 		char *dbffieldname;
+		const char *mapped;
 
 		if (state->config->usrquery)
 		{
@@ -1730,47 +1786,52 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 		 * becomes __xmin when escaped
 		 */
 
-		/* Limit dbf field name to 10-digits */
-		dbffieldname = malloc(11);
-		strncpy(dbffieldname, ptr, 10);
-		dbffieldname[10] = '\0';
-
-		/* If a column map file has been passed in,
-		 * use this to create the dbf field name from
-		 * the PostgreSQL column name */
+		dbffieldname = NULL;
+		if (dbffieldtype != 9)
 		{
-			const char *mapped = colmap_dbf_by_pg(&state->column_map, pgfieldname);
-			if (mapped)
+			/* Apply the column map and the DBF limit of ten bytes. */
+			mapped = colmap_dbf_by_pg(&state->column_map, pgfieldname);
+			dbffieldname = malloc(11);
+			if (!dbffieldname)
 			{
-				strncpy(dbffieldname, mapped, 10);
-				dbffieldname[10] = '\0';
+				snprintf(state->message, SHPDUMPERMSGLEN, _("Out of memory naming DBF field"));
+				PQclear(res);
+				ShpDumperCloseTableOnError(state);
+				return SHPDUMPERERR;
 			}
-		}
+			copy_dbf_name(
+			    dbffieldname, mapped ? mapped : ptr, 10, encoding, state->config->keep_fieldname_case);
 
-		/*
-		 * make sure the fields all have unique names,
-		 */
-		tmpint = 1;
-		for (j = 0; j < state->fieldcount; j++)
-		{
-			if (!strncasecmp(dbffieldname, state->dbffieldnames[j], 10))
+			/* Rescan suffixes until the matching index reaches fieldcount. */
+			for (tmpint = 0; tmpint <= 100; tmpint++)
 			{
-				sprintf(dbffieldname, "%.7s_%.2d", ptr, abs(tmpint) % 100);
-				tmpint++;
-				continue;
+				if (tmpint > 0)
+				{
+					copy_dbf_name(
+					    dbffieldname, ptr, 7, encoding, state->config->keep_fieldname_case);
+					sprintf(dbffieldname + strlen(dbffieldname), "_%.2d", tmpint % 100);
+				}
+				for (j = 0; j < state->fieldcount; j++)
+					if (dbf_names_equal(dbffieldname, state->dbffieldnames[j], encoding))
+						break;
+				if (j == state->fieldcount)
+					break;
 			}
-		}
-
-		/* make UPPERCASE if keep_fieldname_case = 0 */
-		if (!state->config->keep_fieldname_case)
-		{
-			size_t nameit;
-			for (nameit = 0; nameit < strlen(dbffieldname); nameit++)
-				dbffieldname[nameit] = toupper(dbffieldname[nameit]);
+			if (tmpint > 100)
+			{
+				snprintf(state->message,
+					 SHPDUMPERMSGLEN,
+					 _("Unable to generate a unique DBF field name for %s\n"),
+					 pgfieldname);
+				free(dbffieldname);
+				PQclear(res);
+				ShpDumperCloseTableOnError(state);
+				return SHPDUMPERERR;
+			}
 		}
 
 		/* Issue warning if column has been renamed */
-		if (strcasecmp(dbffieldname, pgfieldname))
+		if (dbffieldname && !dbf_names_equal(dbffieldname, pgfieldname, encoding))
 		{
 			snprintf(buf, sizeof(buf), _("Warning, field %s renamed to %s\n"), pgfieldname, dbffieldname);
 			/* Note: we concatenate all warnings from the main loop as this is useful information */
@@ -2016,10 +2077,9 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 			}
 		}
 
-		LWDEBUGF(3, "DBF FIELD_NAME: %s, SIZE: %d\n", dbffieldname, dbffieldsize);
-
 		if (dbffieldtype != 9)
 		{
+			LWDEBUGF(3, "DBF FIELD_NAME: %s, SIZE: %d\n", dbffieldname, dbffieldsize);
 			/* Add the field to the DBF file */
 			if (DBFAddField(state->dbf, dbffieldname, dbffieldtype, dbffieldsize, dbffielddecs) == -1)
 			{
