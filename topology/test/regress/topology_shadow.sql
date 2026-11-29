@@ -36,12 +36,19 @@ INSERT INTO public.sec036_shadow_polygons(topo) VALUES (
 
 GRANT INSERT ON public.sec036_shadow_calls TO :"shadow_test_role";
 GRANT INSERT ON public.sec036_shadow_calls TO :"shadow_type_owner_role";
+GRANT INSERT ON public.sec036_shadow_calls TO :"shadow_member_role", :"shadow_reader_role";
+-- Resolve the geometry type because the harness schema variable includes a trailing dot.
+SELECT n.nspname AS postgis_schema
+FROM pg_catalog.pg_type t
+JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry') \gset
+GRANT USAGE ON SCHEMA :"postgis_schema" TO :"shadow_test_role", :"shadow_member_role", :"shadow_reader_role", :"shadow_type_owner_role";
 GRANT USAGE ON SCHEMA sec036_fake_postgis TO :"shadow_test_role";
 GRANT CREATE ON SCHEMA sec036_fake_postgis TO :"shadow_type_owner_role";
 GRANT USAGE ON SCHEMA sec036_fake_postgis TO :"shadow_type_owner_role";
 GRANT USAGE ON SCHEMA public TO :"shadow_type_owner_role";
 SET ROLE :"shadow_type_owner_role";
-CREATE DOMAIN sec036_fake_postgis.geometry AS public.geometry;
+CREATE DOMAIN sec036_fake_postgis.geometry AS :schema geometry;
 CREATE FUNCTION sec036_fake_postgis.st_isvalid(:schema geometry) RETURNS boolean
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -50,13 +57,13 @@ BEGIN
 END $$;
 RESET ROLE;
 SET ROLE :"shadow_test_role";
-CREATE FUNCTION :"shadow_test_role".st_isvalid(geometry) RETURNS boolean
+CREATE FUNCTION :"shadow_test_role".st_isvalid(:schema geometry) RETURNS boolean
 LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO public.sec036_shadow_calls VALUES ('st_isvalid');
   RETURN true;
 END $$;
-CREATE FUNCTION :"shadow_test_role".st_xmin(geometry) RETURNS double precision
+CREATE FUNCTION :"shadow_test_role".st_xmin(:schema geometry) RETURNS double precision
 LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO public.sec036_shadow_calls VALUES ('st_xmin');
