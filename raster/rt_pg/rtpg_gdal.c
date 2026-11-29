@@ -73,71 +73,47 @@ rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
 /* ----------------------------------------------------------------
  * Returns raster from GDAL raster
  * ---------------------------------------------------------------- */
-PG_FUNCTION_INFO_V1(RASTER_fromGDALRaster);
-Datum
-RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
-{
-	bytea *bytea_data;
-	uint8_t *data;
-	int data_len = 0;
-	VSILFILE *volatile vsifp = NULL;
-	GDALDatasetH volatile hdsSrc = NULL;
-	int32_t srid = -1; /* -1 for NULL */
-
-	rt_pgraster *pgraster = NULL;
+typedef struct rtpg_gdal_input {
+	VSILFILE *vsi_file;
+	GDALDatasetH dataset;
 	rt_raster raster;
+} rtpg_gdal_input;
 
-	/* NULL if NULL */
-	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();
-
-	/* get data */
-	bytea_data = (bytea *)PG_GETARG_BYTEA_P(0);
-	data = (uint8_t *)VARDATA(bytea_data);
-	data_len = VARSIZE_ANY_EXHDR(bytea_data);
-
-	/* process srid */
-	/* NULL srid means try to determine SRID from bytea */
-	if (!PG_ARGISNULL(1))
-		srid = clamp_srid(PG_GETARG_INT32(1));
-
-	/* register all GDAL drivers */
-	rt_util_gdal_register_all(0);
-
-	PG_TRY();
+static void
+load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
+{
+	/* create memory "file" */
+	input->vsi_file = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
+	if (!input->vsi_file)
 	{
-		/* create memory "file" */
-		vsifp = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
-		if (!vsifp)
-		{
-			elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
-		}
+		elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
+	}
 
-		/*
-		 * Do not let a GDAL descriptor read its named sources while out-db access
-		 * is disabled. The post-open file list below is a second check, not a gate
-		 * on GDAL's open-time file access.
-		 */
-		if (enable_outdb_rasters)
-			hdsSrc = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
-		else
-			hdsSrc = rt_util_gdal_open_standalone("/vsimem/in.dat", GA_ReadOnly, 1);
-		if (!hdsSrc)
-		{
-			elog(
-			    ERROR,
-			    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters");
-		}
+	/*
+	 * Do not let a GDAL descriptor read its named sources while out-db access
+	 * is disabled. The post-open file list below is a second check, not a gate
+	 * on GDAL's open-time file access.
+	 */
+	if (enable_outdb_rasters)
+		input->dataset = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
+	else
+		input->dataset = rt_util_gdal_open_standalone("/vsimem/in.dat", GA_ReadOnly, 1);
+	if (!input->dataset)
+	{
+		elog(
+		    ERROR,
+		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters");
+	}
 
 #if POSTGIS_DEBUG_LEVEL > 3
 	{
-		GDALDriverH hdrv = GDALGetDatasetDriver(hdsSrc);
+		GDALDriverH hdrv = GDALGetDatasetDriver(input->dataset);
 
 		POSTGIS_RT_DEBUGF(4,
 				  "Input GDAL Raster info: %s, (%d x %d)",
 				  GDALGetDriverShortName(hdrv),
-				  GDALGetRasterXSize(hdsSrc),
-				  GDALGetRasterYSize(hdsSrc));
+				  GDALGetRasterXSize(input->dataset),
+				  GDALGetRasterYSize(input->dataset));
 	}
 #endif
 
@@ -149,7 +125,7 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	 */
 	if (!enable_outdb_rasters)
 	{
-		char **files = GDALGetFileList(hdsSrc);
+		char **files = GDALGetFileList(input->dataset);
 		int i;
 		int nfiles = CSLCount(files);
 
@@ -162,19 +138,55 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 			elog(ERROR,
 			     "RASTER_fromGDALRaster: Input references an external file. "
 			     "Enable out-db rasters to permit that");
-			PG_RETURN_NULL();
 		}
 		CSLDestroy(files);
 	}
 
-	/* convert GDAL raster to raster */
-	raster = rt_raster_from_gdal_dataset(hdsSrc);
-	}
-	PG_FINALLY();
+	/* convert GDAL dataset to raster */
+	input->raster = rt_raster_from_gdal_dataset(input->dataset);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_fromGDALRaster);
+Datum
+RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
+{
+	bytea *bytea_data;
+	uint8_t *data;
+	rtpg_gdal_input *input;
+	int32_t srid;
+
+	rt_pgraster *pgraster = NULL;
+	rt_raster raster;
+
+	/* NULL if NULL */
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	/* get data */
+	bytea_data = (bytea *)PG_GETARG_BYTEA_P(0);
+	data = (uint8_t *)VARDATA(bytea_data);
+	input = palloc0(sizeof(rtpg_gdal_input));
+
+	/* register all GDAL drivers */
+	rt_util_gdal_register_all(0);
+
+	PG_TRY();
 	{
-		rtpg_gdal_close_input(hdsSrc, vsifp);
+		load_raster_from_gdal(data, VARSIZE_ANY_EXHDR(bytea_data), input);
+	}
+	PG_CATCH();
+	{
+		rtpg_gdal_close_input(input->dataset, input->vsi_file);
+		pfree(input);
+		PG_RE_THROW();
 	}
 	PG_END_TRY();
+	rtpg_gdal_close_input(input->dataset, input->vsi_file);
+	raster = input->raster;
+	pfree(input);
+
+	/* NULL srid means try to determine SRID from bytea */
+	srid = PG_ARGISNULL(1) ? -1 : clamp_srid(PG_GETARG_INT32(1));
 
 	PG_FREE_IF_COPY(bytea_data, 0);
 
