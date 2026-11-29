@@ -283,6 +283,22 @@ clean_geos_split_suite(void)
 	return 0;
 }
 
+static void
+test_lwgeom_split_multiline_m_dimensions(void)
+{
+	LWGEOM *geom, *blade, *result;
+
+	geom = lwgeom_from_wkt("MULTILINESTRING M ((0 0 1,1 0 2),(4 0 1,6 0 2))", LW_PARSER_CHECK_NONE);
+	blade = lwgeom_from_wkt("LINESTRING(5 -1,5 1)", LW_PARSER_CHECK_NONE);
+	result = lwgeom_split(geom, blade);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+	CU_ASSERT_FALSE(FLAGS_GET_M(result->flags));
+
+	lwgeom_free(result);
+	lwgeom_free(blade);
+	lwgeom_free(geom);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -293,4 +309,5 @@ split_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("split", NULL, clean_geos_split_suite);
 	PG_ADD_TEST(suite, test_lwline_split_by_point_to);
 	PG_ADD_TEST(suite, test_lwgeom_split);
+	PG_ADD_TEST(suite, test_lwgeom_split_multiline_m_dimensions);
 }

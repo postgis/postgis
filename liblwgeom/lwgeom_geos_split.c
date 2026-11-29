@@ -69,7 +69,10 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	    lwgeom_calculate_gbox(blade_in, &box2) == LW_SUCCESS && !gbox_overlaps_2d(&box1, &box2))
 	{
 		components = lwalloc(sizeof(LWGEOM *));
-		components[0] = lwline_as_lwgeom(lwline_clone_deep(lwline_in));
+		/* GEOS split output drops M, so keep the disjoint result's dimensions
+		 * consistent when other members of the same collection are split. */
+		components[0] =
+		    lwline_as_lwgeom(lwline_force_dims(lwline_in, FLAGS_GET_Z(lwline_in->flags), 0, 0.0, 0.0));
 		return (LWGEOM *)lwcollection_construct(COLLECTIONTYPE, lwline_in->srid, NULL, 1, components);
 	}
 
