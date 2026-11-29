@@ -113,7 +113,7 @@ _lwtype_upper_name(int type, char *buf, size_t buflen)
 	ptr = buf;
 	while (*ptr)
 	{
-		*ptr = toupper(*ptr);
+		*ptr = pg_ascii_toupper(*ptr);
 		++ptr;
 	}
 }

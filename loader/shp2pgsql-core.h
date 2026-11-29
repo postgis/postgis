@@ -16,7 +16,6 @@
 #include <string.h>
 #include <stdlib.h>
 #include <locale.h>
-#include <ctype.h>
 #include <unistd.h>
 #include <errno.h>
 #include <sys/types.h>
@@ -223,7 +222,6 @@ typedef struct shp_loader_state {
 } SHPLOADERSTATE;
 
 /* Externally accessible functions */
-void strtolower(char *s);
 void set_loader_config_defaults(SHPLOADERCONFIG *config);
 
 SHPLOADERSTATE *ShpLoaderCreate(SHPLOADERCONFIG *config);
