@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-1108, Bound repeated GML XLink expansion to prevent excessive memory use (Darafei Praliaskouski)
+
  - [raster] Support PostgreSQL 9.6 in callback validation
           (Darafei Praliaskouski)
 
