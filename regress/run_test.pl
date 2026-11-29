@@ -1638,6 +1638,9 @@ sub load_sql_file
         $cmd .= "-c 'SET search_path TO $OPT_SCHEMA,topology'";
         $cmd .= " -v \"opt_dumprestore=${OPT_DUMPRESTORE}\"";
         $cmd .= " -v \"regdir=$REGDIR\"";
+        # regdir is the source tree; hook fixtures need the out-of-tree stage.
+        $cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
+        $cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
         $cmd .= " -Xf $file $DB > $tmplog 2>&1";
         #print "  $file\n" if $VERBOSE;
         my $rv = system($cmd);
