@@ -76,7 +76,8 @@ DO $test$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM upgrade_test.domain_test
-    WHERE a[1] = 1 AND a[2] = 2 AND b[1][1] = 2 AND b[1][2] = 3
+    WHERE a = '{1,2}'::topology.topoelement
+      AND b = '{{2,3}}'::topology.topoelementarray
   ) THEN
     RAISE EXCEPTION 'topoelement domain storage was not rewritten';
   END IF;
