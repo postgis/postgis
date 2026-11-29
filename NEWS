@@ -3,6 +3,7 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+- GT-114, Test upgrade hooks with an ST_Union view on pre-12 PostgreSQL (Sandro Santilli)
 - [tiger_geocoder] Quote identifiers in generated maintenance SQL
   (Darafei Praliaskouski)
 - [tiger_geocoder] Set the install search path without executing configuration text
