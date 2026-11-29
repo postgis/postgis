@@ -624,21 +624,36 @@ test_gdal_warp_callback_interrupt(void)
 	GDALClose(hds);
 }
 
+static int gdal_to_raster_interrupt_callback_count = 0;
+
+static void
+gdal_to_raster_request_interrupt_after_band(void)
+{
+	gdal_to_raster_interrupt_callback_count++;
+	if (gdal_to_raster_interrupt_callback_count == 2)
+		lwgeom_request_interrupt();
+}
+
 static void
 test_gdal_to_raster_interrupt(void)
 {
 	const char *filename = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/Projected.tif";
 	GDALDatasetH hds = NULL;
 	rt_raster rast = NULL;
+	lwinterrupt_callback *previous_callback;
 
 	GDALAllRegister();
 	hds = GDALOpen(filename, GA_ReadOnly);
 	CU_ASSERT_FATAL(hds != NULL);
 
-lwgeom_request_interrupt();
+	gdal_to_raster_interrupt_callback_count = 0;
+	previous_callback = lwgeom_register_interrupt_callback(gdal_to_raster_request_interrupt_after_band);
 	rast = rt_raster_from_gdal_dataset(hds);
+	lwgeom_register_interrupt_callback(previous_callback);
 	lwgeom_cancel_interrupt();
 	CU_ASSERT_PTR_NULL(rast);
+	CU_ASSERT_EQUAL(gdal_to_raster_interrupt_callback_count, 2);
+
 	if (rast)
 		rt_raster_destroy(rast);
 	GDALClose(hds);

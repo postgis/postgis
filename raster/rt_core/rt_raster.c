@@ -2092,6 +2092,21 @@ rt_raster_to_gdal_mem(rt_raster raster,
  * rt_raster_from_gdal_dataset()
  ******************************************************************************/
 
+static void
+rt_raster_destroy_with_bands(rt_raster raster)
+{
+	uint16_t band_count;
+
+	if (!raster)
+		return;
+
+	band_count = rt_raster_get_num_bands(raster);
+	/* rt_raster_destroy() frees the band array but does not own its bands. */
+	for (uint16_t i = 0; i < band_count; i++)
+		rt_band_destroy(rt_raster_get_band(raster, i));
+	rt_raster_destroy(raster);
+}
+
 /**
  * Return a raster from a GDAL dataset
  *
@@ -2204,13 +2219,15 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	/* copy bands */
 	for (i = 1; i <= numBands; i++)
 	{
+		/* Poll while copying outside GDAL progress callbacks. */
+		LW_ON_INTERRUPT(rt_raster_destroy_with_bands(rast); return NULL);
 		RASTER_DEBUGF(3, "Processing band %d of %d", i, numBands);
 		gdband = NULL;
 		gdband = GDALGetRasterBand(ds, i);
 		if (NULL == gdband)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not get GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		RASTER_DEBUGF(4, "gdband @ %p", gdband);
@@ -2223,7 +2240,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (pt == PT_END)
 		{
 			rterror("rt_raster_from_gdal_dataset: Unknown pixel type for GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		{
@@ -2231,7 +2248,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 			if (ptlen_value < 1)
 			{
 				rterror("rt_raster_from_gdal_dataset: Invalid pixel type for band");
-				rt_raster_destroy(rast);
+				rt_raster_destroy_with_bands(rast);
 				return NULL;
 			}
 			ptlen = (uint32_t)ptlen_value;
@@ -2252,7 +2269,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (idx < 0)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for raster band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		band = rt_raster_get_band(rast, idx);
@@ -2265,7 +2282,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		    !rt_util_size_mul(valueslen, (size_t)nYBlockSize, &valueslen))
 		{
 			rterror("rt_raster_from_gdal_dataset: Invalid or oversized GDAL block size");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		nXBlocks = (width + nXBlockSize - 1) / nXBlockSize;
@@ -2278,7 +2295,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (values == NULL)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for GDAL band pixel values");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		RASTER_DEBUGF(3, "values @ %p of length = %zu", values, valueslen);
@@ -2287,6 +2304,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		{
 			for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
 			{
+				LW_ON_INTERRUPT(rtdealloc(values); rt_raster_destroy_with_bands(rast); return NULL);
 				x = iXBlock * nXBlockSize;
 				y = iYBlock * nYBlockSize;
 				RASTER_DEBUGF(4, "(iXBlock, iYBlock) = (%d, %d)", iXBlock, iYBlock);
@@ -2314,7 +2332,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				{
 					rterror("rt_raster_from_gdal_dataset: Could not get data from GDAL raster");
 					rtdealloc(values);
-					rt_raster_destroy(rast);
+					rt_raster_destroy_with_bands(rast);
 					return NULL;
 				}
 
