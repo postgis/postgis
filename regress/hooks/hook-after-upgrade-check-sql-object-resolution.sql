@@ -1,4 +1,6 @@
 -- These assertions require the fixtures created by hook-before-upgrade.sql.
+-- Use the script version: hook-before-upgrade.sql deliberately breaks C probin
+-- paths, so postgis_lib_version() could load a system library instead.
 
 DO $$
 BEGIN
@@ -12,12 +14,14 @@ BEGIN
 END;
 $$;
 
+-- A server-version guard was tried first, but no PostgreSQL version supported
+-- by master would satisfy it. Check for the actual unpackaged update path.
 SELECT NOT EXISTS (
 	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
 ) AND EXISTS (
 	SELECT 1 FROM pg_catalog.pg_extension_update_paths('postgis')
 	WHERE source = 'unpackaged'
-	  AND target = public.postgis_lib_version()
+	  AND target = pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1)
 	  AND path IS NOT NULL
 ) AS test_unpacked_install \gset
 \if :test_unpacked_install
@@ -32,9 +36,41 @@ BEGIN
   END IF;
 END;
 $$;
-SELECT public.postgis_extensions_upgrade(public.postgis_lib_version());
+-- Hide the real name while postgis_extensions_upgrade() chooses its schema.
+-- The old name-based lookup would then select the foreign decoy; restore the
+-- real function at CREATE EXTENSION start so scripts can attach public objects.
+ALTER FUNCTION public.postgis_full_version()
+RENAME TO postgis_full_version_test_backup;
+CREATE FUNCTION upgrade_test_unrelated.restore_postgis_full_version()
+RETURNS event_trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+	IF pg_catalog.to_regprocedure('public.postgis_full_version()') IS NULL THEN
+		ALTER FUNCTION public.postgis_full_version_test_backup()
+		RENAME TO postgis_full_version;
+	END IF;
+END;
+$$;
+CREATE EVENT TRIGGER restore_postgis_full_version
+ON ddl_command_start
+WHEN TAG IN ('CREATE EXTENSION')
+EXECUTE FUNCTION upgrade_test_unrelated.restore_postgis_full_version();
+-- Raster was loaded during the suite; avoid reloading its GUC in this backend.
+SELECT pg_catalog.to_regtype('public.raster') IS NOT NULL AS test_raster_present \gset
+\if :test_raster_present
+-- The raster objects are unpackaged here, so dropping the extension is too late.
+ALTER TYPE public.raster RENAME TO postgis_test_raster_disabled;
+\endif
+SELECT public.postgis_extensions_upgrade(pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1));
 DO $$
 BEGIN
+	IF to_regprocedure('public.postgis_full_version()') IS NULL THEN
+		RAISE EXCEPTION 'unpackaged upgrade did not restore the public version function';
+	END IF;
+	IF to_regprocedure('public.postgis_full_version_test_backup()') IS NOT NULL THEN
+		RAISE EXCEPTION 'unpackaged upgrade did not restore the renamed public function';
+	END IF;
 	IF NOT EXISTS (
 		SELECT 1
 		FROM pg_catalog.pg_extension e
@@ -47,7 +83,7 @@ END;
 $$;
 ROLLBACK;
 \else
-\echo SKIP unpackaged packaging check: PostGIS is packaged, or this build's extension scripts are not installed
+\echo SKIP unpackaged packaging check: PostGIS is packaged or extension scripts are missing
 \endif
 
 -- The assertion block rolls back; remove its fixture outside that transaction.
@@ -62,6 +98,11 @@ BEGIN
 	END IF;
 	IF to_regprocedure('upgrade_test_unrelated.postgis_full_version()') IS NULL THEN
 		RAISE EXCEPTION 'upgrade removed the foreign postgis_full_version decoy';
+	END IF;
+	IF to_regprocedure(
+		'upgrade_test_unrelated._st_distancerecttree(geometry,geometry)'
+	) IS NULL THEN
+		RAISE EXCEPTION 'upgrade renamed a function in the foreign postgis_full_version schema';
 	END IF;
 	IF EXISTS (
 		SELECT 1
@@ -123,6 +164,10 @@ BEGIN
 		RAISE EXCEPTION 'upgrade helper overload was called';
 	END IF;
 	IF pg_catalog.to_regnamespace('upgrade_test_unrelated') IS NOT NULL THEN
+		DROP EVENT TRIGGER IF EXISTS restore_postgis_full_version;
+		DROP FUNCTION IF EXISTS upgrade_test_unrelated.restore_postgis_full_version();
+		DROP FUNCTION IF EXISTS public.postgis_full_version_test_backup();
+		DROP FUNCTION upgrade_test_unrelated._st_distancerecttree(geometry, geometry);
 		DROP FUNCTION upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker();
 		DROP FUNCTION upgrade_test_unrelated.postgis_full_version();
 		DROP SCHEMA upgrade_test_unrelated;
