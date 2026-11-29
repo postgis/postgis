@@ -19,12 +19,14 @@
  **********************************************************************
  *
  * Copyright 2008 Paul Ramsey
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
 #include <ctype.h> /* for tolower */
+#include <limits.h>
 #include <stdbool.h>
 
 int
@@ -567,9 +569,23 @@ geohash_point(double longitude, double latitude, int precision)
 	double lat[2], lon[2], mid;
 	char bits[] = {16, 8, 4, 2, 1};
 	int bit = 0, ch = 0;
-	lwvarlena_t *v = lwalloc(precision + LWVARHDRSZ);
+	lwvarlena_t *v;
+	char *geohash;
+
+	/* precision + LWVARHDRSZ overflows int near INT_MAX and the negative
+	 * result reaches the allocator as an enormous size_t.  Zero is not an
+	 * error: lwgeom_geohash_precision() legitimately returns it for a box
+	 * wider than about 22 degrees in both axes, and the answer is then the
+	 * empty string. */
+	if (precision < 0 || precision > INT_MAX - LWVARHDRSZ)
+	{
+		lwerror("Geohash precision is too large: %d (maximum %d)", precision, INT_MAX - LWVARHDRSZ);
+		return NULL;
+	}
+
+	v = lwalloc(precision + LWVARHDRSZ);
 	LWSIZE_SET(v->size, precision + LWVARHDRSZ);
-	char *geohash = v->data;
+	geohash = v->data;
 
 	lat[0] = -90.0;
 	lat[1] = 90.0;
@@ -872,6 +888,11 @@ lwgeom_geohash(const LWGEOM *lwgeom, int precision)
 	if (precision <= 0)
 	{
 		precision = lwgeom_geohash_precision(gbox, &gbox_bounds);
+	}
+	else if (precision > 20)
+	{
+		/* Twenty characters hold the documented full double-precision point. */
+		precision = 20;
 	}
 
 	/*

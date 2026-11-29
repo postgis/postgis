@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "CUnit/Basic.h"
 
 #include "liblwgeom_internal.h"
@@ -1057,6 +1058,10 @@ test_geohash_point(void)
 {
 	lwvarlena_t *geohash;
 
+	geohash = geohash_point(0, 0, 0);
+	ASSERT_VARLENA_EQUAL(geohash, "");
+	lwfree(geohash);
+
 	geohash = geohash_point(0, 0, 16);
 	// printf("\ngeohash %s\n",geohash);
 	ASSERT_VARLENA_EQUAL(geohash, "s000000000000000");
@@ -1071,6 +1076,12 @@ test_geohash_point(void)
 	// printf("\ngeohash %s\n",geohash);
 	ASSERT_VARLENA_EQUAL(geohash, "kkqnpkue9ktbpe5");
 	lwfree(geohash);
+
+	cu_error_msg_reset();
+	geohash = geohash_point(0, 0, INT_MAX);
+	CU_ASSERT_PTR_NULL(geohash);
+	ASSERT_STRING_EQUAL(cu_error_msg, "Geohash precision is too large: 2147483647 (maximum 2147483643)");
+	cu_error_msg_reset();
 }
 
 static void

@@ -21,10 +21,15 @@
  * Copyright 2009-2014 Sandro Santilli <strk@kbt.io>
  * Copyright 2008 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2001-2003 Refractions Research Inc.
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
 #include "../postgis_config.h"
+
+/* C */
+#include <errno.h>
+#include <limits.h>
 
 /* PostgreSQL */
 #include "postgres.h"
@@ -1008,6 +1013,43 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+/*
+ * Read the quad_segs buffer parameter: a positive number of segments per
+ * quarter circle. ST_Buffer(geometry, float8, integer) passes its count
+ * through here as well.
+ *
+ * GEOS works out the segments of a full circle as 4 * quadrantSegments in an
+ * int, so from 2^29 upwards that product overflows and the buffer comes back
+ * as POLYGON EMPTY with no indication that anything went wrong. atoi() on the
+ * way in has its own overflow for a value that does not fit an int at all.
+ * Both now say so instead.
+ *
+ * Zero and negative values are not segment counts and are refused; the join
+ * style is chosen with join= and mitre_limit=.
+ */
+static bool
+parse_quadrant_segments(const char *val, int *quadsegs)
+{
+	char *end;
+	long parsed;
+
+	errno = 0;
+	parsed = strtol(val, &end, 10);
+	if (errno != 0 || end == val || *end != '\0' || parsed <= 0 || parsed > INT_MAX / 4)
+	{
+		if (parsed <= 0 && errno == 0 && end != val && *end == '\0')
+			lwpgerror("quad_segs must be a positive number of segments, got %s", val);
+		else if (parsed > INT_MAX / 4 && errno == 0)
+			lwpgerror("quad_segs is too large: %s (maximum %d)", val, INT_MAX / 4);
+		else
+			lwpgerror("Invalid buffer parameter: quad_segs=%s", val);
+		return false;
+	}
+
+	*quadsegs = (int)parsed;
+	return true;
+}
+
 PG_FUNCTION_INFO_V1(buffer);
 Datum
 buffer(PG_FUNCTION_ARGS)
@@ -1161,7 +1203,8 @@ buffer(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else if (!strcmp(key, "side"))
 			{
@@ -1396,7 +1439,8 @@ ST_OffsetCurve(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else
 			{

@@ -73,7 +73,7 @@ The buffer style can be specified by
 providing a list of blank-separated key=value pairs as follows:
 <itemizedlist>
 <listitem>
-<para>'quad_segs=#' : number of line segments used to approximate a quarter circle (default is 8).</para>
+<para>'quad_segs=#' : number of line segments used to approximate a quarter circle (default is 8; must be positive).</para>
 </listitem>
 <listitem>
 <para>'endcap=round|flat|square' : endcap style (defaults to "round"). 'butt' is accepted as a synonym for 'flat'.</para>
@@ -1724,7 +1724,7 @@ The optional third parameter allows specifying a list of blank-separated
 key=value pairs to tweak operations as follows:
 <itemizedlist>
 <listitem>
-<para>'quad_segs=#' : number of segments used to approximate a quarter circle (defaults to 8).</para>
+<para>'quad_segs=#' : number of segments used to approximate a quarter circle (defaults to 8; must be positive).</para>
 </listitem>
 <listitem>
 <para>'join=round|mitre|bevel' : join style (defaults to "round"). 'miter' is also accepted as a synonym for 'mitre'.</para>
