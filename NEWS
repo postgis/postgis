@@ -41,6 +41,8 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #5423, GT-1050, Fix out-of-tree EPUB generation
+   (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #6160, GT-1021, Add FlatGeobuf schemas and identify the vector tile schema
    license (reported by Bas Couwenberg / Debian; fixed by Darafei Praliaskouski)
  - #6133, GT-1028, Fix geography interpolation on meridians and preserve Z/M in

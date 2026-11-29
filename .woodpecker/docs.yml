@@ -123,6 +123,14 @@ steps:
       - make -C build-docs/doc/ pdf
     when:
       - path: *when_path
+  build-epub:
+    image: *test_image
+    pull: true
+    depends_on: [ build-images, check-xml ]
+    commands:
+      - make -C build-docs/doc/ epub
+    when:
+      - path: *when_path
 
   # DO NOT EDIT PAST THIS LINE, use update-docs-localized.sh to update #
 ### TARGET check-xml
