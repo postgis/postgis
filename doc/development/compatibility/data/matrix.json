@@ -413,6 +413,13 @@
     ],
     "proj": [
       {
+        "postgis": "3.8",
+        "versions": ["9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.2", "8.1", "8.0", "7.2", "7.1", "7.0", "6.3", "6.2", "6.1"],
+        "status": "supported",
+        "note": "PROJ before 9.6 cannot enforce server-file restrictions during CRS parsing; roles that can write spatial_ref_sys can store file-opening SRID definitions.",
+        "source": "tag:HEAD:configure.ac"
+      },
+      {
         "postgis": "1.2",
         "versions": ["9.8", "9.7", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.2", "8.1", "8.0", "7.2", "7.1", "7.0", "6.3", "6.2", "6.1", "6.0", "5.2", "5.1", "5.0", "4.9", "4.8", "4.7", "4.6", "4.5"],
         "status": "feature-limited",

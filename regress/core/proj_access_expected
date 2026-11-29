@@ -1,0 +1,16 @@
+superuser|t
+ordinary role|t
+SRID transform|t
+PROJ database lookup|t
+packaged grid remains available|t
+absolute external grid denied|t
+relative external grid denied|t
+external geoid grid denied|t
+optional external grid remains optional|t
+WKT PARAMETERFILE denied|t
+PROJJSON external grid denied|t
+optional grid fallback|t
+packaged init dictionary|t
+legacy warning|t
+server file reader|t
+ordinary role after switch|t

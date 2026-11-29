@@ -1,6 +1,17 @@
 PostGIS 3.8.0dev
 2027/xx/xx
 
+PROJ file access from coordinate transformations is now restricted to
+superusers and roles with the privileges of pg_read_server_files. Other roles
+can read only the installed PROJ data directory. On PROJ 9.6 and later this
+also applies to CRS definitions loaded through SRIDs. On older PROJ versions
+those roles can no longer pass free-form CRS definitions or pipelines to
+ST_Transform and ST_TransformPipeline, SRIDs keep working, and a role able to
+write spatial_ref_sys can still install an SRID definition that opens a server
+file: restrict those write privileges and upgrade PROJ. Packagers must
+configure PostGIS with the absolute trusted PROJ data directory using
+--with-projdatadir.
+
 
 * New Features *
 
@@ -44,6 +55,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1046, Enforce server-file privileges for PROJ transformations
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
  - GT-1009, [geography] Reject truncated ST_GeogFromWKB payloads
    (Aleksander Alekseev / Tiger Data)
  - GT-1078, Match the geography_columns view by type OID, not by name

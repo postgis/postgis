@@ -2540,6 +2540,7 @@ int lwgeom_is_simple(const LWGEOM *lwgeom);
  ******************************************************************************/
 
 int lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr);
+int lwgeom_transform_from_str_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *instr, const char *outstr);
 /**
  * Transform (reproject) a geometry in-place.
  * @param geom the geometry to transform
@@ -2555,6 +2556,7 @@ int box3d_transform(GBOX *box, LWPROJ *pj);
  * the source srs: is_latlong (geometric or not) and spheroid values
  */
 LWPROJ *lwproj_from_str(const char* str_in, const char* str_out);
+LWPROJ *lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out);
 
 /**
  * Transform (reproject) a geometry in-place using a PROJ pipeline.
@@ -2567,6 +2569,7 @@ LWPROJ *lwproj_from_str(const char* str_in, const char* str_out);
  * 		  direction.
  */
 int lwgeom_transform_pipeline(LWGEOM *geom, const char* pipeline, bool is_forward);
+int lwgeom_transform_pipeline_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *pipeline, bool is_forward);
 
 /**
  * Allocate a new LWPROJ containing the reference to the PROJ's PJ using a

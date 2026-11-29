@@ -243,6 +243,11 @@
       <para>Requires PostGIS be compiled with PROJ support.  Use <xref linkend="PostGIS_Full_Version"/> to confirm you have PROJ support compiled in.</para>
     </note>
 
+    <para>PROJ file access restrictions and configuration are described in
+      <xref linkend="proj_configuration"/>. The same rules apply to the text
+      arguments of <xref linkend="ST_TransformPipeline"/> and
+      <xref linkend="ST_InverseTransformPipeline"/>.</para>
+
     <note>
       <para>If using more than one transformation, it is useful to have a functional index on the commonly used
       transformations to take advantage of index usage.</para>

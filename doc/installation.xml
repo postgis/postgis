@@ -495,6 +495,21 @@ sh autogen.sh
     </varlistentry>
 
     <varlistentry>
+      <term><option>--with-projdatadir=DIR</option></term>
+      <listitem>
+        <para>Set the absolute path to the trusted PROJ package data directory
+          containing <filename>proj.db</filename> and any bundled grids and
+          init files. By default, configure uses PROJ's pkg-config data
+          directory or <filename>share/proj</filename> under
+          <option>--with-projdir</option>. Keep this directory and its parents
+          under administrator control.</para>
+        <para>The Windows installer also looks for its bundled data under
+          PostgreSQL's <filename>share/contrib</filename> directory when
+          <option>--with-projdatadir</option> is omitted.</para>
+      </listitem>
+    </varlistentry>
+
+    <varlistentry>
       <term><option>--with-libiconv=DIR</option></term>
       <listitem>
       <para>

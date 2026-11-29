@@ -4,6 +4,7 @@
  * http://postgis.net
  *
  * Copyright (C) 2001-2003 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -25,6 +26,7 @@
 #include "lwgeom_pg.h"
 #include "lwgeom_cache.h"
 #include "lwgeom_transform.h"
+#include "pgis_proj.h"
 
 /* C headers */
 #include <float.h>
@@ -42,8 +44,7 @@
  */
 #define PROJ_BACKEND_HASH_SIZE 256
 
-/* Global to hold the Proj object cache */
-PROJSRSCache *PROJ_CACHE = NULL;
+static PROJSRSCache *proj_cache;
 
 /**
  * Utility structure to get many potential string representations
@@ -56,7 +57,7 @@ typedef struct {
 } PjStrs;
 
 /* Internal Cache API */
-static LWPROJ *AddToPROJSRSCache(PROJSRSCache *PROJCache, int32_t srid_from, int32_t srid_to);
+static LWPROJ *AddToPROJSRSCache(PROJSRSCache *PROJCache, PJ_CONTEXT *ctx, int32_t srid_from, int32_t srid_to);
 static void DeleteFromPROJSRSCache(PROJSRSCache *PROJCache, uint32_t position);
 
 static void
@@ -85,16 +86,24 @@ PROJSRSDestroyPortalCache(void *portalCache)
 		if (cache->PROJSRSCache[i].projection)
 			PROJSRSDestroyPJ(cache->PROJSRSCache[i].projection);
 	}
+	proj_cache = NULL;
+}
+
+void
+lwproj_clear_srid_cache(void)
+{
+	if (proj_cache)
+		MemoryContextDelete(proj_cache->PROJSRSCacheContext);
 }
 
 /**
  * Get the Proj cache entry from the global variable if one exists.
  * If it doesn't exist, make a new blank one and return it.
  */
-PROJSRSCache *
+static PROJSRSCache *
 GetPROJSRSCache(void)
 {
-	PROJSRSCache *cache = PROJ_CACHE;
+	PROJSRSCache *cache = proj_cache;
 	if (!cache)
 	{
 		/* Put proj cache in a child of the CacheContext */
@@ -115,7 +124,7 @@ GetPROJSRSCache(void)
 		callback->arg = (void *)cache;
 		MemoryContextRegisterResetCallback(context, callback);
 
-		PROJ_CACHE = cache;
+		proj_cache = cache;
 	}
 	return cache;
 }
@@ -415,7 +424,7 @@ pgstrs_get_entry(const PjStrs *strs, int n)
  * which is the definition for the other half of the transformation.
  */
 static LWPROJ *
-AddToPROJSRSCache(PROJSRSCache *PROJCache, int32_t srid_from, int32_t srid_to)
+AddToPROJSRSCache(PROJSRSCache *PROJCache, PJ_CONTEXT *ctx, int32_t srid_from, int32_t srid_to)
 {
 	MemoryContext oldContext;
 
@@ -448,7 +457,7 @@ AddToPROJSRSCache(PROJSRSCache *PROJCache, int32_t srid_from, int32_t srid_to)
 		if (!(pj_from_str && pj_to_str))
 			continue;
 
-		projection = lwproj_from_str(pj_from_str, pj_to_str);
+		projection = lwproj_from_str_ctx(ctx, pj_from_str, pj_to_str);
 		if (projection)
 			break;
 	}
@@ -533,6 +542,7 @@ DeleteFromPROJSRSCache(PROJSRSCache *PROJCache, uint32_t position)
 int
 lwproj_lookup(int32_t srid_from, int32_t srid_to, LWPROJ **pj)
 {
+	PJ_CONTEXT *ctx = pgis_proj_context();
 	/* get or initialize the cache for this round */
 	PROJSRSCache *proj_cache = GetPROJSRSCache();
 	if (!proj_cache)
@@ -543,7 +553,7 @@ lwproj_lookup(int32_t srid_from, int32_t srid_to, LWPROJ **pj)
 	*pj = GetProjectionFromPROJCache(proj_cache, srid_from, srid_to);
 	if (*pj == NULL)
 	{
-		*pj = AddToPROJSRSCache(proj_cache, srid_from, srid_to);
+		*pj = AddToPROJSRSCache(proj_cache, ctx, srid_from, srid_to);
 	}
 
 	return *pj != NULL;

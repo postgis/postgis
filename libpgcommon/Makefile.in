@@ -25,6 +25,7 @@ VPATH = $(srcdir)
 SA_OBJS = \
 	gserialized_gist.o \
 	lwgeom_transform.o \
+	pgis_proj.o \
 	lwgeom_cache.o \
 	lwgeom_pg.o \
 	shared_gserialized.o
@@ -34,6 +35,7 @@ SA_HEADERS = \
 	lwgeom_pg.h \
 	lwgeom_pg_typmod.h \
 	lwgeom_transform.h \
+	pgis_proj.h \
 	lwgeom_cache.h \
 	gserialized_gist.h
 

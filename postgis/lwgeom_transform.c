@@ -37,7 +37,7 @@
 #include "lwgeodetic.h"
 #include "stringbuffer.h"
 #include "lwgeom_transform.h"
-
+#include "pgis_proj.h"
 
 Datum transform(PG_FUNCTION_ARGS);
 Datum transform_geom(PG_FUNCTION_ARGS);
@@ -45,108 +45,6 @@ Datum transform_pipeline_geom(PG_FUNCTION_ARGS);
 Datum postgis_proj_version(PG_FUNCTION_ARGS);
 Datum postgis_proj_compiled_version(PG_FUNCTION_ARGS);
 Datum LWGEOM_asKML(PG_FUNCTION_ARGS);
-
-/*
- * A CRS or coordinate operation handed to ST_Transform()/ST_TransformPipeline()
- * as text reaches PROJ verbatim, and PROJ opens whatever grid or init file the
- * definition names, including an absolute path chosen by the caller. That lets
- * any SQL user probe the server file system, and naming a FIFO or another
- * blocking device parks the backend inside open(2) for good: pg_cancel_backend()
- * does not get it out of there. Where PROJ was built with network support the
- * same hole fetches arbitrary URLs.
- *
- * Grids are meant to be referenced by bare file name and located through PROJ's
- * own search path, so refuse definitions that spell out a path or a URL. The
- * test runs over whitespace/punctuation separated tokens rather than over
- * "+key=" values because the very same file reference is expressible in
- * PROJ string, WKT (PARAMETERFILE) and PROJJSON form.
- */
-#define PROJ_STR_DELIMITERS " \t\r\n\v\f\"',=[]{}()<>;"
-
-static bool
-proj_str_token_is_path(const char *tok, size_t len)
-{
-	size_t i;
-
-	/*
-	 * A URL. The only one that legitimately turns up in a definition is the
-	 * PROJJSON "$schema" value, which is declarative and never dereferenced.
-	 */
-	for (i = 0; i + 3 <= len; i++)
-	{
-		if (strncmp(tok + i, "://", 3) != 0)
-			continue;
-		if (len > 24 && strncmp(tok, "http://proj.org/schemas/", 24) == 0)
-			return false;
-		if (len > 25 && strncmp(tok, "https://proj.org/schemas/", 25) == 0)
-			return false;
-		return true;
-	}
-
-	/*
-	 * PROJ lets a grid name carry one or more leading '@' to mark the grid
-	 * optional, so "@/etc/passwd" names the same file as "/etc/passwd".  Step
-	 * over the prefix before the path tests below.  Making '@' a delimiter
-	 * instead would split "@https://host/x" and hide it from the URL test
-	 * above, which is why that test runs on the token as it was found.
-	 */
-	while (len > 0 && tok[0] == '@')
-	{
-		tok++;
-		len--;
-	}
-
-	/* Absolute path or UNC share. A lone '/' is a word in many CRS names. */
-	if (len > 1 && (tok[0] == '/' || tok[0] == '\\'))
-		return true;
-
-	/* Home relative path */
-	if (len > 1 && tok[0] == '~' && (tok[1] == '/' || tok[1] == '\\'))
-		return true;
-
-	/* Windows drive letter */
-	if (len > 2 && tok[1] == ':' && (tok[2] == '/' || tok[2] == '\\') &&
-	    ((tok[0] >= 'A' && tok[0] <= 'Z') || (tok[0] >= 'a' && tok[0] <= 'z')))
-		return true;
-
-	/* A ".." component anywhere, so a relative name cannot walk out either */
-	for (i = 0; i + 2 <= len; i++)
-	{
-		if (tok[i] != '.' || tok[i + 1] != '.')
-			continue;
-		if (i > 0 && tok[i - 1] != '/' && tok[i - 1] != '\\')
-			continue;
-		if (i + 2 == len || tok[i + 2] == '/' || tok[i + 2] == '\\')
-			return true;
-	}
-
-	return false;
-}
-
-static void
-proj_str_reject_file_references(const char *str)
-{
-	const char *p = str;
-
-	while (*p)
-	{
-		size_t len;
-
-		p += strspn(p, PROJ_STR_DELIMITERS);
-		len = strcspn(p, PROJ_STR_DELIMITERS);
-		if (!len)
-			break;
-		if (proj_str_token_is_path(p, len))
-			ereport(ERROR,
-				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("coordinate reference definition names a file system path or a URL: \"%.*s\"",
-					(int)len,
-					p),
-				 errhint("Grid and init files are referenced by name only and are located "
-					 "through the PROJ search path.")));
-		p += len;
-	}
-}
 
 /**
  * transform( GEOMETRY, INT (output srid) )
@@ -235,12 +133,9 @@ Datum transform_geom(PG_FUNCTION_ARGS)
 	output_srs = text_to_cstring(PG_GETARG_TEXT_P(2));
 	result_srid = PG_GETARG_INT32(3);
 
-	proj_str_reject_file_references(input_srs);
-	proj_str_reject_file_references(output_srs);
-
 	/* now we have a geometry, and input/output PJ structs. */
 	geom = lwgeom_from_gserialized(gser);
-	rv = lwgeom_transform_from_str(geom, input_srs, output_srs);
+	rv = lwgeom_transform_from_str_ctx(pgis_proj_text_context(), geom, input_srs, output_srs);
 	pfree(input_srs);
 	pfree(output_srs);
 
@@ -285,10 +180,8 @@ Datum transform_pipeline_geom(PG_FUNCTION_ARGS)
 	is_forward = PG_GETARG_BOOL(2);
 	result_srid = PG_GETARG_INT32(3);
 
-	proj_str_reject_file_references(input_pipeline);
-
 	geom = lwgeom_from_gserialized(gser);
-	rv = lwgeom_transform_pipeline(geom, input_pipeline, is_forward);
+	rv = lwgeom_transform_pipeline_ctx(pgis_proj_text_context(), geom, input_pipeline, is_forward);
 	pfree(input_pipeline);
 
 	if (rv == LW_FAILURE)
@@ -335,6 +228,9 @@ Datum postgis_proj_version(PG_FUNCTION_ARGS)
 		stringbuffer_aprintf(&sb, " DATABASE_PATH=%s", proj_context_get_database_path(NULL));
 
 #endif
+
+	if (!pgis_proj_file_policy_available())
+		stringbuffer_append(&sb, " FILE_ACCESS=SRID_ONLY");
 
 	PG_RETURN_POINTER(cstring_to_text(stringbuffer_getstring(&sb)));
 }
@@ -446,7 +342,7 @@ srs_tuple_from_entry(const struct srs_entry* entry, TupleDesc tuple_desc)
 	HeapTuple tuple;
 	Datum tuple_data[7] = {0, 0, 0, 0, 0, 0, 0};
 	bool  tuple_null[7] = {true, true, true, true, true, true, true};
-	PJ_CONTEXT * ctx = NULL;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 	const char * const empty_options[2] = {NULL};
 	const char * const wkt_options[2] = {"MULTILINE=NO", NULL};
 	const char * srtext;
@@ -540,11 +436,10 @@ srs_state_codes(const char* auth_name, struct srs_data *state)
 	*/
 	#define ntypes 3
 	PJ_TYPE types[ntypes] = {PJ_TYPE_PROJECTED_CRS, PJ_TYPE_GEOGRAPHIC_CRS, PJ_TYPE_COMPOUND_CRS};
-	uint32_t j;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 
-	for (j = 0; j < ntypes; j++)
+	for (uint32_t j = 0; j < ntypes; j++)
 	{
-		PJ_CONTEXT *ctx = NULL;
 		int allow_deprecated = 0;
 		PJ_TYPE type = types[j];
 		PROJ_STRING_LIST codes_ptr = proj_get_codes_from_database(ctx, auth_name, type, allow_deprecated);
@@ -576,7 +471,7 @@ srs_find_planar(const char *auth_name, const LWGEOM *bounds, struct srs_data *st
 	PJ_TYPE types[1] = {PJ_TYPE_PROJECTED_CRS};
 	PROJ_CRS_INFO **crs_list_ptr, **crs_list;
 	int crs_count;
-	PJ_CONTEXT *ctx = NULL;
+	PJ_CONTEXT *ctx = pgis_proj_context();
 
 	PROJ_CRS_LIST_PARAMETERS *params = proj_get_crs_list_parameters_create();
 	params->types = types;

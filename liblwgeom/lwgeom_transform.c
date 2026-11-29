@@ -19,9 +19,9 @@
  **********************************************************************
  *
  * Copyright (C) 2001-2003 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include "../postgis_config.h"
 #include "liblwgeom_internal.h"
@@ -47,7 +47,7 @@ to_dec(POINT4D *pt)
 /***************************************************************************/
 
 LWPROJ *
-lwproj_from_str(const char* str_in, const char* str_out)
+lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 {
 	uint8_t source_is_latlong = LW_FALSE;
 	double semi_major_metre = DBL_MAX, semi_minor_metre = DBL_MAX;
@@ -56,7 +56,7 @@ lwproj_from_str(const char* str_in, const char* str_out)
 	if (! (str_in && str_out))
 		return NULL;
 
-	PJ* pj = proj_create_crs_to_crs(PJ_DEFAULT_CTX, str_in, str_out, NULL);
+	PJ *pj = proj_create_crs_to_crs(ctx, str_in, str_out, NULL);
 	if (!pj)
 		return NULL;
 
@@ -65,42 +65,37 @@ lwproj_from_str(const char* str_in, const char* str_out)
 	/* that info in the cache */
 	if (strcmp(str_in, str_out) == 0)
 	{
-		PJ *pj_source_crs = proj_get_source_crs(PJ_DEFAULT_CTX, pj);
+		PJ *pj_source_crs = proj_get_source_crs(ctx, pj);
 		PJ *pj_ellps;
 		PJ_TYPE pj_type = proj_get_type(pj_source_crs);
 		if (pj_type == PJ_TYPE_UNKNOWN)
 		{
 			proj_destroy(pj);
-			lwerror("%s: unable to access source crs type", __func__);
+			lwerror("lwproj_from_str: unable to access source crs type");
 			return NULL;
 		}
 		source_is_latlong = (pj_type == PJ_TYPE_GEOGRAPHIC_2D_CRS) || (pj_type == PJ_TYPE_GEOGRAPHIC_3D_CRS);
 
-		pj_ellps = proj_get_ellipsoid(PJ_DEFAULT_CTX, pj_source_crs);
+		pj_ellps = proj_get_ellipsoid(ctx, pj_source_crs);
 		proj_destroy(pj_source_crs);
 		if (!pj_ellps)
 		{
 			proj_destroy(pj);
-			lwerror("%s: unable to access source crs ellipsoid", __func__);
+			lwerror("lwproj_from_str: unable to access source crs ellipsoid");
 			return NULL;
 		}
-		if (!proj_ellipsoid_get_parameters(PJ_DEFAULT_CTX,
-						   pj_ellps,
-						   &semi_major_metre,
-						   &semi_minor_metre,
-						   NULL,
-						   NULL))
+		if (!proj_ellipsoid_get_parameters(ctx, pj_ellps, &semi_major_metre, &semi_minor_metre, NULL, NULL))
 		{
 			proj_destroy(pj_ellps);
 			proj_destroy(pj);
-			lwerror("%s: unable to access source crs ellipsoid parameters", __func__);
+			lwerror("lwproj_from_str: unable to access source crs ellipsoid parameters");
 			return NULL;
 		}
 		proj_destroy(pj_ellps);
 	}
 
 	/* Add in an axis swap if necessary */
-	PJ* pj_norm = proj_normalize_for_visualization(PJ_DEFAULT_CTX, pj);
+	PJ *pj_norm = proj_normalize_for_visualization(ctx, pj);
 	/* Swap failed for some reason? Fall back to coordinate operation */
 	if (!pj_norm)
 		pj_norm = pj;
@@ -118,14 +113,14 @@ lwproj_from_str(const char* str_in, const char* str_out)
 	return lp;
 }
 
-LWPROJ *
-lwproj_from_str_pipeline(const char* str_pipeline, bool is_forward)
+static LWPROJ *
+lwproj_from_str_pipeline_ctx(PJ_CONTEXT *ctx, const char *str_pipeline, bool is_forward)
 {
 	/* Usable inputs? */
 	if (!str_pipeline)
 		return NULL;
 
-	PJ* pj = proj_create(PJ_DEFAULT_CTX, str_pipeline);
+	PJ *pj = proj_create(ctx, str_pipeline);
 	if (!pj)
 		return NULL;
 
@@ -134,7 +129,7 @@ lwproj_from_str_pipeline(const char* str_pipeline, bool is_forward)
 		return NULL;
 
 	/* Add in an axis swap if necessary */
-	PJ* pj_norm = proj_normalize_for_visualization(PJ_DEFAULT_CTX, pj);
+	PJ *pj_norm = proj_normalize_for_visualization(ctx, pj);
 	if (!pj_norm)
 		pj_norm = pj;
 	/* Swap is not a copy of input? Clean up input */
@@ -154,12 +149,12 @@ lwproj_from_str_pipeline(const char* str_pipeline, bool is_forward)
 }
 
 int
-lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
+lwgeom_transform_from_str_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *instr, const char *outstr)
 {
-	LWPROJ *lp = lwproj_from_str(instr, outstr);
+	LWPROJ *lp = lwproj_from_str_ctx(ctx, instr, outstr);
 	if (!lp)
 	{
-		PJ *pj_in = proj_create(PJ_DEFAULT_CTX, instr);
+		PJ *pj_in = proj_create(ctx, instr);
 		if (!pj_in)
 		{
 			proj_errno_reset(NULL);
@@ -167,14 +162,14 @@ lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
 		}
 		proj_destroy(pj_in);
 
-		PJ *pj_out = proj_create(PJ_DEFAULT_CTX, outstr);
+		PJ *pj_out = proj_create(ctx, outstr);
 		if (!pj_out)
 		{
 			proj_errno_reset(NULL);
 			lwerror("could not parse proj string '%s'", outstr);
 		}
 		proj_destroy(pj_out);
-		lwerror("%s: Failed to transform", __func__);
+		lwerror("lwgeom_transform_from_str: Failed to transform");
 		return LW_FAILURE;
 	}
 	int ret = lwgeom_transform(geom, lp);
@@ -184,19 +179,19 @@ lwgeom_transform_from_str(LWGEOM *geom, const char* instr, const char* outstr)
 }
 
 int
-lwgeom_transform_pipeline(LWGEOM *geom, const char* pipelinestr, bool is_forward)
+lwgeom_transform_pipeline_ctx(PJ_CONTEXT *ctx, LWGEOM *geom, const char *pipelinestr, bool is_forward)
 {
-	LWPROJ *lp = lwproj_from_str_pipeline(pipelinestr, is_forward);
+	LWPROJ *lp = lwproj_from_str_pipeline_ctx(ctx, pipelinestr, is_forward);
 	if (!lp)
 	{
-		PJ *pj_in = proj_create(PJ_DEFAULT_CTX, pipelinestr);
+		PJ *pj_in = proj_create(ctx, pipelinestr);
 		if (!pj_in)
 		{
 			proj_errno_reset(NULL);
 			lwerror("could not parse coordinate operation '%s'", pipelinestr);
 		}
 		proj_destroy(pj_in);
-		lwerror("%s: Failed to transform", __func__);
+		lwerror("lwgeom_transform_pipeline: Failed to transform");
 		return LW_FAILURE;
 	}
 	int ret = lwgeom_transform(geom, lp);
@@ -204,6 +199,22 @@ lwgeom_transform_pipeline(LWGEOM *geom, const char* pipelinestr, bool is_forward
 	lwfree(lp);
 	return ret;
 }
+
+LWPROJ *
+lwproj_from_str(const char *str_in, const char *str_out)
+{ return lwproj_from_str_ctx(PJ_DEFAULT_CTX, str_in, str_out); }
+
+LWPROJ *
+lwproj_from_str_pipeline(const char *str_pipeline, bool is_forward)
+{ return lwproj_from_str_pipeline_ctx(PJ_DEFAULT_CTX, str_pipeline, is_forward); }
+
+int
+lwgeom_transform_from_str(LWGEOM *geom, const char *instr, const char *outstr)
+{ return lwgeom_transform_from_str_ctx(PJ_DEFAULT_CTX, geom, instr, outstr); }
+
+int
+lwgeom_transform_pipeline(LWGEOM *geom, const char *pipelinestr, bool is_forward)
+{ return lwgeom_transform_pipeline_ctx(PJ_DEFAULT_CTX, geom, pipelinestr, is_forward); }
 
 int
 box3d_transform(GBOX *gbox, LWPROJ *pj)
