@@ -52,13 +52,15 @@ def check_credit(entry):
                 break
     if start is None or not flat[start - 1].isspace():
         return ["entry must end with exactly one credit group"]
-    if re.search(r"\((?:reported|fixed) by [^()]*\)\s*$", flat[:start]):
+    if re.search(r"\((?:reported|requested|fixed|implemented) by [^()]*\)\s*$", flat[:start]):
         return ["entry must end with exactly one credit group"]
     groups = [flat[start + 1:-1]]
     credit = groups[0]
-    if not ("; fixed by " in credit and credit.startswith("reported by ")):
-        if re.match(r"^(?:reported by|fixed by) ", credit):
-            return ["credit group must use the combined reported by / fixed by form"]
+    # A fix is "reported by A; fixed by B", a feature "requested by A; implemented by B".
+    combined = ((credit.startswith("reported by ") and "; fixed by " in credit) or
+                (credit.startswith("requested by ") and "; implemented by " in credit))
+    if not combined and re.match(r"^(?:reported|requested|fixed|implemented) by ", credit):
+        return ["credit group must use the combined reported by / fixed by form"]
     try:
         people = split_news_people(credit)
     except CreditValidationError:
