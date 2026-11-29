@@ -13,6 +13,8 @@ PostGIS 3.2.11
 
  - [tiger_geocoder] Avoid temporary-table collisions in parallel TIGER loads (Darafei Praliaskouski)
 
+ - GT-1071, Handle empty points in zero-tolerance ST_RemoveRepeatedPoints (Darafei Praliaskouski)
+
  - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin, ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 
  - #5905, GT-954, [geometry] Bound ST_Dump, ST_DumpPoints and ST_DumpSegments nesting and keep complete paths (reported by dmyzl; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
