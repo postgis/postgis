@@ -63,6 +63,11 @@ jobs:
           libxml2:p
           postgresql:p
 
+    - name: Download PROJ grid used by regressions
+      if: steps.changed-surface.outputs.skip != 'true'
+      run: |
+        projsync --system-directory --file de_adv_BETA2007.tif
+
     - name: '🚧 Build TOOL'
       if: steps.changed-surface.outputs.skip != 'true'
       run: |
