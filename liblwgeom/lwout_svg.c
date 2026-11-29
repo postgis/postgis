@@ -310,7 +310,7 @@ assvg_multiline_size(const LWMLINE *mline, int relative, int precision)
 		emitted++;
 	}
 	if (emitted > 1)
-		size += sizeof(" ") * (emitted - 1);   /* SVG whitespace separators */
+		size += sizeof(" ") * (emitted - 1); /* SVG whitespace separators */
 
 	return size;
 }
@@ -329,7 +329,7 @@ assvg_multiline_buf(const LWMLINE *mline, char *output, int relative, int precis
 		if (lwgeom_is_empty((LWGEOM *)line))
 			continue;
 		if (emitted++)
-			ptr += sprintf(ptr, " ");  /* SVG whitespace separator */
+			ptr += sprintf(ptr, " "); /* SVG whitespace separator */
 		ptr += assvg_line_buf(line, ptr, relative, precision);
 	}
 
