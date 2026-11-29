@@ -248,6 +248,8 @@ PostGIS 3.7.1dev
  - GT-1022, [geography] Skip empty members when computing ST_Centroid
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
+ - GT-1071, GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints
+   (Darafei Praliaskouski)
 
 * Enhancements *
 
