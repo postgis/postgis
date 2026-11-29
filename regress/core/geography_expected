@@ -69,6 +69,8 @@ lrs_llp_1|0.50
 lrs_llp_2|0.00
 lrs_llp_3|1.00
 ERROR:  geography_line_locate_point: 2nd arg is not a point
+lrs_llp_6164_2d|0.255396
+lrs_llp_6164_3d|0.499984
 lrs_substr_1|LINESTRING(9.28 23.25,18.97 25.93)
 ticket_6076_length|110574.389
 ticket_6076_perimeter|378793.448
