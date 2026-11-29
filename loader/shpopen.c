@@ -1210,7 +1210,7 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
     psObject = STATIC_CAST(SHPObject *, calloc(1,sizeof(SHPObject)));
     if (!psObject)
     {
-        return NULL;
+	    return NULL;
     }
     psObject->nSHPType = nSHPType;
     psObject->nShapeId = nShapeId;
@@ -1258,12 +1258,12 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
         psObject->panPartType = STATIC_CAST(int *,
             malloc(sizeof(int) * psObject->nParts));
 
-        if (!psObject->panPartStart || !psObject->panPartType)
-        {
-            SHPDestroyObject(psObject);
-            return NULL;
-        }
-        psObject->panPartStart[0] = 0;
+	if (!psObject->panPartStart || !psObject->panPartType)
+	{
+		SHPDestroyObject(psObject);
+		return NULL;
+	}
+	psObject->panPartStart[0] = 0;
         psObject->panPartType[0] = SHPP_RING;
 
         for( i = 0; i < nParts; i++ )
@@ -1293,14 +1293,13 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
                                              calloc(sizeof(double),nVertices));
         psObject->padfZ = STATIC_CAST(double *, padfZ && bHasZ ? malloc(nSize) :
                                              calloc(sizeof(double),nVertices));
-        psObject->padfM = STATIC_CAST(double *, padfM && bHasM ? malloc(nSize) :
-                                             calloc(nVertices, sizeof(double)));
-        if (!psObject->padfX || !psObject->padfY || !psObject->padfZ || !psObject->padfM)
-        {
-            SHPDestroyObject(psObject);
-            return NULL;
-        }
-        if( padfX != SHPLIB_NULLPTR )
+	psObject->padfM = STATIC_CAST(double *, padfM &&bHasM ? malloc(nSize) : calloc(nVertices, sizeof(double)));
+	if (!psObject->padfX || !psObject->padfY || !psObject->padfZ || !psObject->padfM)
+	{
+		SHPDestroyObject(psObject);
+		return NULL;
+	}
+	if( padfX != SHPLIB_NULLPTR )
             memcpy(psObject->padfX, padfX, nSize);
         if( padfY != SHPLIB_NULLPTR )
             memcpy(psObject->padfY, padfY, nSize);

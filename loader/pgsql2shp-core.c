@@ -221,8 +221,7 @@ create_polygon(SHPDUMPERSTATE *state, LWPOLY *lwpolygon)
 
 	/* malloc(0) may return NULL, so only treat non-NULL as a
 	 * failure when a non-zero amount was actually requested. */
-	if ((lwpolygon->nrings > 0 && !shpparts) ||
-	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	if ((lwpolygon->nrings > 0 && !shpparts) || (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
 	{
 		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
 		return NULL;
@@ -335,8 +334,7 @@ create_multipolygon(SHPDUMPERSTATE *state, LWMPOLY *lwmultipolygon)
 
 	/* malloc(0) may return NULL, so only treat non-NULL as a
 	 * failure when a non-zero amount was actually requested. */
-	if ((shpringtotal > 0 && !shpparts) ||
-	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	if ((shpringtotal > 0 && !shpparts) || (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
 	{
 		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
 		return NULL;
@@ -507,8 +505,7 @@ create_multilinestring(SHPDUMPERSTATE *state, LWMLINE *lwmultilinestring)
 
 	/* malloc(0) may return NULL, so only treat non-NULL as a
 	 * failure when a non-zero amount was actually requested. */
-	if ((lwmultilinestring->ngeoms > 0 && !shpparts) ||
-	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	if ((lwmultilinestring->ngeoms > 0 && !shpparts) || (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
 	{
 		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
 		return NULL;
@@ -2153,7 +2150,6 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 	return SHPDUMPEROK;
 }
 
-
 /*
  * Finalize the DBF and SHP output files after a row-processing error.
  * Unlike ShpDumperCloseTable() this does not generate the projection
@@ -2261,7 +2257,10 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 			obj = SHPCreateSimpleObject(SHPT_NULL, 0, NULL, NULL, NULL);
 			if (obj == NULL)
 			{
-				snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory creating NULL shape for record %d"), state->currow);
+				snprintf(state->message,
+					 SHPDUMPERMSGLEN,
+					 _("Error: out of memory creating NULL shape for record %d"),
+					 state->currow);
 				ShpDumperCloseTableOnError(state);
 				return SHPDUMPERERR;
 			}
@@ -2293,7 +2292,10 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					hexewkb_binary = PQunescapeBytea((unsigned char *)val, &hexewkb_len);
 					if (!hexewkb_binary)
 					{
-						snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory unescaping geometry for record %d"), state->currow);
+						snprintf(state->message,
+							 SHPDUMPERMSGLEN,
+							 _("Error: out of memory unescaping geometry for record %d"),
+							 state->currow);
 						ShpDumperCloseTableOnError(state);
 						return SHPDUMPERERR;
 					}
@@ -2309,7 +2311,10 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					hexewkb = malloc(hexewkb_len + 1);
 					if (hexewkb == NULL)
 					{
-						snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory decoding geometry for record %d"), state->currow);
+						snprintf(state->message,
+							 SHPDUMPERMSGLEN,
+							 _("Error: out of memory decoding geometry for record %d"),
+							 state->currow);
 						ShpDumperCloseTableOnError(state);
 						return SHPDUMPERERR;
 					}
@@ -2327,9 +2332,13 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 
 			if (hexewkb == NULL)
 			{
-				snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory decoding geometry for record %d"), state->currow);
+				snprintf(state->message,
+					 SHPDUMPERMSGLEN,
+					 _("Error: out of memory decoding geometry for record %d"),
+					 state->currow);
 				ShpDumperCloseTableOnError(state);
-				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				if (hexewkb_binary)
+					PQfreemem(hexewkb_binary);
 				return SHPDUMPERERR;
 			}
 
@@ -2344,7 +2353,8 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					 _("Error parsing HEXEWKB for record %d"),
 					 state->currow);
 				PQclear(state->fetchres);
-				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				if (hexewkb_binary)
+					PQfreemem(hexewkb_binary);
 				free(hexewkb);
 				return SHPDUMPERERR;
 			}
@@ -2393,7 +2403,8 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					 state->currow);
 				ShpDumperCloseTableOnError(state);
 				free(hexewkb);
-				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				if (hexewkb_binary)
+					PQfreemem(hexewkb_binary);
 				SHPDestroyObject(obj);
 				lwgeom_free(lwgeom);
 				return SHPDUMPERERR;
@@ -2407,7 +2418,8 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					 state->currow);
 				ShpDumperCloseTableOnError(state);
 				free(hexewkb);
-				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				if (hexewkb_binary)
+					PQfreemem(hexewkb_binary);
 				lwgeom_free(lwgeom);
 				return SHPDUMPERERR;
 			}
@@ -2421,7 +2433,8 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 				snprintf(state->message, SHPDUMPERMSGLEN, _("Error writing shape %d"), state->currow);
 				PQclear(state->fetchres);
 				free(hexewkb);
-				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				if (hexewkb_binary)
+					PQfreemem(hexewkb_binary);
 				SHPDestroyObject(obj);
 				return SHPDUMPERERR;
 			}
