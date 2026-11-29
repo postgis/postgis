@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2017 Danny Götte <danny.goette@fem.tu-ilmenau.de>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -104,16 +105,19 @@ geography_centroid(PG_FUNCTION_ARGS)
 	case MULTIPOINTTYPE: {
 		LWMPOINT *mpoints = lwgeom_as_lwmpoint(lwgeom);
 
-		/* average between all points */
-		uint32_t size = mpoints->ngeoms;
-		POINT3DM *points = palloc(size * sizeof(POINT3DM));
+		/* Average only points that have a location. */
+		uint32_t size = 0;
+		POINT3DM *points = palloc(mpoints->ngeoms * sizeof(POINT3DM));
 
 		uint32_t i;
-		for (i = 0; i < size; i++)
+		for (i = 0; i < mpoints->ngeoms; i++)
 		{
-			points[i].x = lwpoint_get_x(mpoints->geoms[i]);
-			points[i].y = lwpoint_get_y(mpoints->geoms[i]);
-			points[i].m = 1;
+			if (lwpoint_is_empty(mpoints->geoms[i]))
+				continue;
+			points[size].x = lwpoint_get_x(mpoints->geoms[i]);
+			points[size].y = lwpoint_get_y(mpoints->geoms[i]);
+			points[size].m = 1;
+			size++;
 		}
 
 		lwpoint_out = geography_centroid_from_wpoints(srid, points, size);
