@@ -45,7 +45,7 @@
 #endif
 
 /** Gate unrestricted PROJ file access on PostgreSQL's server-file privilege. */
-static bool
+bool
 pgis_proj_can_read_server_files(void)
 { return has_privs_of_role(GetUserId(), ROLE_PG_READ_SERVER_FILES); }
 
@@ -338,7 +338,7 @@ pgis_proj_file_policy_available(void)
 }
 
 /** Select a context according to this role's server-file privileges. */
-static PJ_CONTEXT *
+PJ_CONTEXT *
 pgis_proj_context_for_role(bool can_read_files)
 {
 #if PGIS_PROJ_BUNDLED_FILE_API
@@ -347,22 +347,15 @@ pgis_proj_context_for_role(bool can_read_files)
 
 	if (pgis_proj_file_policy_available())
 	{
-		/* PROJ shares parsed init and grid caches across contexts. Clear them
-		 * whenever the privilege boundary changes to avoid cross-role reuse. */
+		/* PROJ documents proj_cleanup() after PJ and PJ_CONTEXT objects have
+		 * been freed. Here those objects stay alive: on PROJ 9.6 and later,
+		 * init-cache entries are cloned and SQLite handles and grids are shared
+		 * pointers owned per PJ. Flush on both role transitions so a definition
+		 * cached for one search path cannot affect the other role. The
+		 * alternative, destroying both caches and the restricted context on
+		 * every transition, rebuilt each transformation on every role change. */
 		if (last_can_read_files >= 0 && last_can_read_files != can_read_files)
-		{
-			lwproj_clear_srid_cache();
-			if (bundled)
-			{
-				bundled = proj_context_destroy(bundled);
-#ifndef WIN32
-				/* The next restricted context must pin the directory again. */
-				close(proj_data_fd);
-				proj_data_fd = -1;
-#endif
-			}
 			proj_cleanup();
-		}
 		last_can_read_files = can_read_files;
 
 		if (!can_read_files)

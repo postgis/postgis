@@ -15,6 +15,8 @@
 
 bool pgis_proj_file_policy_available(void);
 PJ_CONTEXT *pgis_proj_context(void);
+PJ_CONTEXT *pgis_proj_context_for_role(bool can_read_files);
+bool pgis_proj_can_read_server_files(void);
 PJ_CONTEXT *pgis_proj_text_context(void);
 
 #endif

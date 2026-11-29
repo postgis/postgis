@@ -4,6 +4,29 @@ CREATE ROLE proj_access_user;
 CREATE ROLE proj_access_reader;
 GRANT pg_read_server_files TO proj_access_reader;
 
+CREATE TEMP TABLE proj_access_trusted_grid (should_check boolean, result geometry);
+WITH proj_data AS (
+  SELECT regexp_replace(split_part(postgis_proj_version(), 'DATABASE_PATH=', 2), '/[^/]*$', '') AS directory
+),
+grid_path AS (
+  SELECT directory || '/../' || regexp_replace(directory, '^.*/', '') || '/BETA2007.gsb' AS path
+  FROM proj_data
+)
+INSERT INTO spatial_ref_sys (srid, auth_name, auth_srid, srtext, proj4text)
+SELECT 990001, 'LOCAL', 990001, '',
+       '+proj=longlat +ellps=bessel +nadgrids=@' || path || ' +no_defs'
+FROM grid_path
+WHERE strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+ON CONFLICT (srid) DO UPDATE SET srtext = EXCLUDED.srtext, proj4text = EXCLUDED.proj4text;
+
+INSERT INTO proj_access_trusted_grid
+SELECT strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0,
+       CASE WHEN strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+            THEN ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001)
+            ELSE NULL END;
+GRANT SELECT ON proj_access_trusted_grid TO proj_access_user;
+GRANT SELECT ON proj_access_trusted_grid TO proj_access_reader;
+
 CREATE FUNCTION pg_temp.proj_access_pipeline(point geometry, operation text,
                                             result_srid integer)
 RETURNS geometry
@@ -82,6 +105,12 @@ SELECT 'ordinary role',
        bool_and(pg_temp.proj_access_freeform(pipeline) =
          (strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'ordinary role cannot reuse the privileged SRID grid cache',
+       CASE WHEN should_check
+            THEN NOT ST_Equals(
+              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            ELSE true END
+FROM proj_access_trusted_grid;
 SELECT 'SRID transform',
        ST_SRID(ST_Transform(ST_SetSRID(ST_MakePoint(12, 45), 4326), 3857)) = 3857;
 SELECT 'PROJ database lookup', EXISTS (SELECT 1 FROM postgis_srs('EPSG', '4326'));
@@ -339,6 +368,12 @@ SELECT 'legacy warning',
 SET LOCAL ROLE proj_access_reader;
 SELECT 'server file reader', bool_and(pg_temp.proj_access_freeform(pipeline))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'privileged SRID grid cache remains available',
+       CASE WHEN should_check
+            THEN ST_Equals(
+              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            ELSE true END
+FROM proj_access_trusted_grid;
 
 SET LOCAL ROLE proj_access_user;
 SELECT 'ordinary role after switch',

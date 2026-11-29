@@ -50,7 +50,6 @@ typedef struct srs_precision {
 } srs_precision;
 
 /* Prototypes */
-void lwproj_clear_srid_cache(void);
 int lwproj_lookup(int32_t srid_from, int32_t srid_to, LWPROJ **pj);
 int lwproj_is_latlong(const LWPROJ *pj);
 int spheroid_init_from_srid(int32_t srid, SPHEROID *s);

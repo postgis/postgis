@@ -1,5 +1,6 @@
 superuser|t
 ordinary role|t
+ordinary role cannot reuse the privileged SRID grid cache|t
 SRID transform|t
 PROJ database lookup|t
 geography measurement|t
@@ -14,4 +15,5 @@ optional grid fallback|t
 packaged init dictionary|t
 legacy warning|t
 server file reader|t
+privileged SRID grid cache remains available|t
 ordinary role after switch|t
