@@ -46,6 +46,13 @@
 #include "rtpostgis.h"
 #include "rtpg_internal.h"
 
+#if POSTGIS_PGSQL_VERSION < 100
+/* PostgreSQL 9.6 predates FLOAT8ARRAYOID. */
+#ifndef FLOAT8ARRAYOID
+#define FLOAT8ARRAYOID 1022
+#endif
+#endif
+
 /* n-raster MapAlgebra */
 Datum RASTER_nMapAlgebra(PG_FUNCTION_ARGS);
 Datum RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS);

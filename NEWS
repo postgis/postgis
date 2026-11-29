@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - [raster] Support PostgreSQL 9.6 in callback validation
+          (Darafei Praliaskouski)
+
  - #6010, [raster] Exclude NODATA pixels before polygonizing
           (Paul Ramsey / Clever Elephant)
 
