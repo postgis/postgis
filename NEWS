@@ -10,6 +10,9 @@ PostGIS 3.8.0dev
 
 * Enhancements *
 
+ - #2940, GT-1055, [shp2pgsql-gui] Allow reprojection with explicit SRID pair
+   (reported by Regina Obe / Paragon Corporation; fixed by Darafei
+   Praliaskouski)
  - #3610, GT-921, GH-958, Store generated garden test logs as JSONB
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - GT-887, Check contributor credits for duplicates and ordering

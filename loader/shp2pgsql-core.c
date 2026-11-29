@@ -16,8 +16,10 @@
 
 #include "../postgis_config.h"
 
+#include <errno.h>
 #include <math.h> /* for isnan */
 #include <stdint.h>
+#include <stdlib.h>
 #include <strings.h>
 
 #include "shp2pgsql-core.h"
@@ -54,6 +56,51 @@ int PIP(Point P, Point *V, int n);
 int FindPolygons(SHPObject *obj, Ring ***Out);
 void ReleasePolygons(Ring **polys, int npolys);
 static int shp_loader_is_zip_archive(const char *filename);
+
+static int
+shp_loader_parse_srid_value(const char **text, int *srid)
+{
+	char *end;
+	long value;
+	errno = 0;
+	value = strtol(*text, &end, 10);
+	if (end == *text || errno == ERANGE || value < -1 || value > SRID_MAXIMUM)
+		return 0;
+	while (*end && isspace((unsigned char)*end))
+		end++;
+	*srid = value;
+	*text = end;
+	return 1;
+}
+
+int
+ShpLoaderSetSRID(const char *text, SHPLOADERCONFIG *config)
+{
+	int parsed_from_srid = SRID_UNKNOWN;
+	int parsed_to_srid;
+
+	if (!text || !*text || !config)
+		return 0;
+
+	if (!shp_loader_parse_srid_value(&text, &parsed_from_srid))
+		return 0;
+	if (*text == ':')
+	{
+		text++;
+		if (!shp_loader_parse_srid_value(&text, &parsed_to_srid) || parsed_from_srid < 0 || parsed_to_srid < 0)
+			return 0;
+	}
+	else
+	{
+		parsed_to_srid = parsed_from_srid < 0 ? SRID_UNKNOWN : parsed_from_srid;
+		parsed_from_srid = SRID_UNKNOWN;
+	}
+	if (*text)
+		return 0;
+	config->shp_sr_id = parsed_from_srid;
+	config->sr_id = parsed_to_srid;
+	return 1;
+}
 
 static int
 shp_loader_is_zip_archive(const char *filename)

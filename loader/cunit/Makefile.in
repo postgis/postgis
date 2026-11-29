@@ -98,8 +98,23 @@ $(LOADER_OBJS):
 all: cu_tester
 
 # Build and run the unit tester
-check: cu_tester
+check: cu_tester check-gui
 	@cd "$(srcdir)" && "$(abspath ./cu_tester)"
+
+ifneq (@GTK_BUILD@,)
+check-gui: cu_shp2pgsql_gui_test
+	@if command -v xvfb-run >/dev/null 2>&1 && command -v xauth >/dev/null 2>&1; then xvfb-run -a ./cu_shp2pgsql_gui_test; else echo "Skipping GTK test: xvfb-run or xauth is unavailable"; fi
+
+cu_shp2pgsql_gui_test: $(LOADER_OBJS) $(srcdir)/cu_shp2pgsql_gui.c $(top_srcdir)/loader/shp2pgsql-gui.c $(top_srcdir)/loader/shp2pgsql-core.h $(top_srcdir)/loader/pgsql2shp-core.h $(top_srcdir)/loader/loader_actions.h
+	$(LIBTOOL) --mode=link \
+	$(CC) $(CFLAGS) $(CUNIT_CPPFLAGS) $(GTK_CFLAGS) $(PGSQL_FE_CPPFLAGS) \
+	-DGUI_SOURCE='"$(abspath $(top_srcdir)/loader/shp2pgsql-gui.c)"' \
+	$(srcdir)/cu_shp2pgsql_gui.c $(LOADER_OBJS) -o $@ \
+	$(LIBLWGEOM) $(GTK_LIBS) $(LDFLAGS)
+else
+check-gui:
+	@:
+endif
 
 endif
 
@@ -118,6 +133,7 @@ cu_shp2pgsql.o: ../shp2pgsql-core.h ../loader_actions.h
 clean:
 	rm -f $(OBJS)
 	rm -f cu_tester
+	rm -f cu_shp2pgsql_gui_test
 
 distclean: clean
 	rm -f Makefile
