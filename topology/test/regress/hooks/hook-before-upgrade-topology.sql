@@ -13,6 +13,22 @@ INSERT INTO upgrade_test.domain_test values (
   '{{2,3}}'::topology.topoelementarray
 );
 
+-- Rewriting domain columns during upgrade must not fire table-owned triggers.
+CREATE TABLE upgrade_test.domain_trigger_audit(fired boolean NOT NULL);
+CREATE TABLE upgrade_test.domain_trigger_carrier(val topology.topoelementarray);
+INSERT INTO upgrade_test.domain_trigger_carrier
+VALUES ('{{2,3}}'::topology.topoelementarray);
+CREATE FUNCTION upgrade_test.record_domain_update()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO upgrade_test.domain_trigger_audit VALUES (true);
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER domain_update_audit
+AFTER UPDATE ON upgrade_test.domain_trigger_carrier
+FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
+
 -- An unqualified pg_get_function_result(regprocedure) call in an upgrade
 -- script can select this exact-match overload instead of the pg_catalog
 -- function, whose argument is oid. Keep the overload harmless: record the
