@@ -21,6 +21,9 @@ configure PostGIS with the absolute trusted PROJ data directory using
 
 * Enhancements *
 
+ - #4688, GT-1041, GH-991, Speed up ST_Intersection of a rectangle with points
+   and lines it covers (reported by Paul Ramsey; fixed by Darafei
+   Praliaskouski)
  - #2940, GT-1055, [shp2pgsql-gui] Allow reprojection with explicit SRID pair
    (reported by Regina Obe / Paragon Corporation; fixed by Darafei
    Praliaskouski)
