@@ -871,6 +871,7 @@ sub run_simple_sql
 	my $cmd = "psql -v \"VERBOSITY=terse\" "
 		. " -v \"regdir=$REGDIR\""
 		. " -v \"top_builddir=$TOP_BUILDDIR\""
+		. " -v \"schema=$OPT_SCHEMA.\""
 		. " -tXAq $DB < $sql > $tmpfile 2>&1";
 	#print($cmd);
 	my $rv = system($cmd);
