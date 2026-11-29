@@ -2339,6 +2339,14 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				/* if block width is same as raster width, shortcut */
 				if (nXBlocks == 1 && nYBlockSize > 1 && nXValid == width)
 				{
+					if (nYValid > 0 && nXValid > UINT32_MAX / nYValid)
+					{
+						rterror("GDAL block pixel count is too large");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
+					uint32_t valid_pixels = nXValid * nYValid;
 					x = 0;
 					y = nYBlockSize * iYBlock;
 
@@ -2346,8 +2354,14 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 						      "Setting set of pixel lines at (%d, %d) for %d pixels",
 						      x,
 						      y,
-						      nXValid * nYValid);
-					rt_band_set_pixel_line(band, x, y, values, nXValid * nYValid);
+						      valid_pixels);
+					if (rt_band_set_pixel_line(band, x, y, values, valid_pixels) != ES_NONE)
+					{
+						rterror("Could not set raster band pixels");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
 				}
 				else
 				{
@@ -2359,7 +2373,13 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 						RASTER_DEBUGF(
 						    4, "Setting pixel line at (%d, %d) for %d pixels", x, y, nXValid);
-						rt_band_set_pixel_line(band, x, y, ptr, nXValid);
+						if (rt_band_set_pixel_line(band, x, y, ptr, nXValid) != ES_NONE)
+						{
+							rterror("Could not set raster band pixels");
+							rtdealloc(values);
+							rt_raster_destroy(rast);
+							return NULL;
+						}
 						ptr += (nXValid * ptlen);
 					}
 				}
