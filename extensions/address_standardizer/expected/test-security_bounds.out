@@ -119,6 +119,18 @@ END
 $$;
 NOTICE:  load_roles: failed to add rule 1 (7): 1 -1 5 -1 5 0
 NOTICE:  bad-rule-type: CreateStd: failed to load 't_bad_rule_type' for rules
+DO $long_house_number$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', repeat('0', 249) || ' Main St', 'Boston MA 02101');
+	IF standardized IS NULL OR standardized.house_num IS DISTINCT FROM '0' THEN
+		RAISE EXCEPTION 'long house number was not safely truncated: %', standardized;
+	END IF;
+END
+$long_house_number$;
+
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------

@@ -27,6 +27,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 #include "pagc_common.h"
 #include "pagc_tools.h"
 
+#ifndef BUILD_API
+#define BUILD_API
+#endif
+
 #ifndef MAXOUTSYM
 #define MAXOUTSYM 18
 #endif
@@ -342,12 +346,13 @@ void append_string_to_max( char *dest_buf_start ,
    char a ;
    char *d_ptr , *s_ptr , *buf_end ;
 
-   /* -- move to end of current contents of buffer -- */
+   buf_end = dest_buf_start + buf_size - 1;
+   /* -- move to the end without reading beyond a full destination -- */
    d_ptr = dest_buf_start ;
-   while ( ( a = *d_ptr ) != SENTINEL ) {
-      d_ptr ++ ;
+   while (d_ptr < buf_end && (a = *d_ptr) != SENTINEL)
+   {
+	   d_ptr++;
    }
-   buf_end = dest_buf_start + buf_size - 1 ;
 
    if ( d_ptr >= buf_end ) {
 #ifndef BUILD_API
@@ -357,10 +362,9 @@ void append_string_to_max( char *dest_buf_start ,
 #endif
       exit( 1 ) ;
 #else
-      /* TODO if postgresql we can throw and error or notice
-         but for now we will just truncate the string */
-      *d_ptr = SENTINEL ;
-      return;
+	   /* Keep PostgreSQL callers alive and terminate at the last valid byte. */
+	   *buf_end = SENTINEL;
+	   return;
 #endif
    }
    s_ptr = src_str_start ;
@@ -437,5 +441,3 @@ static void conform_directory_separator( char * path_name ) {
 }
 /* ..... END OF IFDEF MSYS_POSIX ..... */
 #endif
-
-
