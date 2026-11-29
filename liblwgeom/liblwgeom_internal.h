@@ -33,6 +33,7 @@
 #include "lwgeom_log.h"
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -46,6 +47,24 @@
 #endif
 
 #include "liblwgeom.h"
+
+static inline bool
+lw_size_mul(size_t a, size_t b, size_t *out)
+{
+	if (a != 0 && b > SIZE_MAX / a)
+		return false;
+	*out = a * b;
+	return true;
+}
+
+static inline bool
+lw_size_add(size_t a, size_t b, size_t *out)
+{
+	if (b > SIZE_MAX - a)
+		return false;
+	*out = a + b;
+	return true;
+}
 
 /**
  * Floating point comparators.
@@ -165,7 +184,7 @@ extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
  */
 #define LW_INSIDE 1
 #define LW_BOUNDARY 0
-#define LW_OUTSIDE -1
+#define LW_OUTSIDE (-1)
 
 /*
  * Internal prototypes

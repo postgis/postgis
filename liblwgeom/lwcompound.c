@@ -190,7 +190,8 @@ int lwgeom_contains_point(const LWGEOM *geom, const POINT2D *pt)
 			return lwcompound_contains_point((LWCOMPOUND*)geom, pt);
 	}
 	lwerror("lwgeom_contains_point failed");
-	return LW_FAILURE;
+	/* No out parameter: the error is raised; outside is safest if a C handler returns. */
+	return LW_OUTSIDE;
 }
 
 /*

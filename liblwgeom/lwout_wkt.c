@@ -102,7 +102,16 @@ static void ptarray_to_wkt_sb(const POINTARRAY *ptarray, stringbuffer_t *sb, int
 	if ( variant & ( WKT_ISO | WKT_EXTENDED ) )
 		dimensions = FLAGS_NDIMS(ptarray->flags);
 
-	stringbuffer_makeroom(sb, 2 + ((OUT_MAX_BYTES_DOUBLE + 1) * dimensions * ptarray->npoints));
+	size_t point_size;
+	size_t output_size;
+	if (!lw_size_mul((size_t)OUT_MAX_BYTES_DOUBLE + 1, (size_t)dimensions, &point_size) ||
+	    !lw_size_mul(point_size, ptarray->npoints, &point_size) || !lw_size_add(point_size, 2, &output_size) ||
+	    output_size > LW_MAX_ALLOC_SIZE || !stringbuffer_makeroom(sb, output_size))
+	{
+		lwerror("ptarray_to_wkt_sb: output exceeds the maximum allocation size");
+		sb->success = false;
+		return;
+	}
 	/* Opening paren? */
 	if ( ! (variant & WKT_NO_PARENS) )
 		stringbuffer_append_len(sb, "(", 1);

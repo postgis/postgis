@@ -864,6 +864,13 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	{
 		size_t offset = (in_band_height - y - 1) * (in_band_gdaltype_size * in_band_width);
 		rterr = rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
+		if (rterr != ES_NONE)
+		{
+			rt_raster_destroy(out_rast);
+			rt_raster_destroy(in_rast);
+			elog(ERROR, "%s: Could not copy output data into raster band", __func__);
+			PG_RETURN_NULL();
+		}
 	}
 
 	out_pgrast = rt_raster_serialize(out_rast);

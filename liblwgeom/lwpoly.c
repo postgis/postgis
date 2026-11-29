@@ -251,9 +251,17 @@ lwpoly_add_ring(LWPOLY *poly, POINTARRAY *pa)
 	/* We have used up our storage, add some more. */
 	if( poly->nrings >= poly->maxrings )
 	{
-		int new_maxrings = 2 * (poly->nrings + 1);
-		poly->rings = lwrealloc(poly->rings, new_maxrings * sizeof(POINTARRAY*));
-		poly->maxrings = new_maxrings;
+		size_t new_maxrings, ring_array_size;
+		if (!lw_size_add((size_t)poly->nrings, 1, &new_maxrings) ||
+		    !lw_size_mul(new_maxrings, 2, &new_maxrings) || new_maxrings > UINT32_MAX ||
+		    !lw_size_mul(new_maxrings, sizeof(POINTARRAY *), &ring_array_size) ||
+		    ring_array_size > LW_MAX_ALLOC_SIZE)
+		{
+			lwerror("%s: polygon ring array exceeds the maximum allocation size", __func__);
+			return LW_FAILURE;
+		}
+		poly->rings = lwrealloc(poly->rings, ring_array_size);
+		poly->maxrings = (uint32_t)new_maxrings;
 	}
 
 	/* Add the new ring entry. */

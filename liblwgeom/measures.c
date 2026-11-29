@@ -1944,13 +1944,21 @@ lw_dist2d_fast_ptarray_ptarray(POINTARRAY *l1, POINTARRAY *l2, DISTPTS *dl, GBOX
 	POINT2D c1, c2;
 	const POINT2D *theP;
 	float min1X, max1X, max1Y, min1Y, min2X, max2X, max2Y, min2Y;
-	int t;
-	int n1 = l1->npoints;
-	int n2 = l2->npoints;
+	uint32_t t;
+	uint32_t n1 = l1->npoints;
+	uint32_t n2 = l2->npoints;
+	size_t list1_size, list2_size;
 
 	LISTSTRUCT *list1, *list2;
-	list1 = (LISTSTRUCT *)lwalloc(sizeof(LISTSTRUCT) * n1);
-	list2 = (LISTSTRUCT *)lwalloc(sizeof(LISTSTRUCT) * n2);
+	if (!lw_size_mul(sizeof(LISTSTRUCT), (size_t)n1, &list1_size) ||
+	    !lw_size_mul(sizeof(LISTSTRUCT), (size_t)n2, &list2_size) || list1_size > LW_MAX_ALLOC_SIZE ||
+	    list2_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("%s: point count exceeds the maximum allocation size", __func__);
+		return LW_FAILURE;
+	}
+	list1 = (LISTSTRUCT *)lwalloc(list1_size);
+	list2 = (LISTSTRUCT *)lwalloc(list2_size);
 
 	LWDEBUG(2, "lw_dist2d_fast_ptarray_ptarray is called");
 

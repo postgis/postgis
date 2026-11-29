@@ -854,11 +854,21 @@ lwgeom_to_wkb_varlena(const LWGEOM *geom, uint8_t variant)
 	/* Hex string takes twice as much space as binary, but No NULL ending in varlena */
 	if (variant & WKB_HEX)
 	{
+		if (b_size > (LW_MAX_ALLOC_SIZE - LWVARHDRSZ) / 2)
+		{
+			lwerror("lwgeom_to_wkb_varlena: WKB exceeds the maximum varlena size");
+			return NULL;
+		}
 		b_size = 2 * b_size;
+	}
+	else if (b_size > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror("lwgeom_to_wkb_varlena: WKB exceeds the maximum varlena size");
+		return NULL;
 	}
 
 	lwvarlena_t *buffer = (lwvarlena_t *)lwalloc(b_size + LWVARHDRSZ);
-	int written_size = lwgeom_to_wkb_write_buf(geom, variant, (uint8_t *)buffer->data);
+	ptrdiff_t written_size = lwgeom_to_wkb_write_buf(geom, variant, (uint8_t *)buffer->data);
 	if (written_size != (ptrdiff_t)b_size)
 	{
 		char *wkt = lwgeom_to_wkt(geom, WKT_EXTENDED, 15, NULL);

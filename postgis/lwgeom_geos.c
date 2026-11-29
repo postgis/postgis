@@ -2742,7 +2742,7 @@ issimple(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom;
 	LWGEOM *lwgeom_in;
-	int result;
+	bool result;
 
 	POSTGIS_DEBUG(2, "issimple called");
 
@@ -2755,11 +2755,6 @@ issimple(PG_FUNCTION_ARGS)
 	result = lwgeom_is_simple(lwgeom_in);
 	lwgeom_free(lwgeom_in);
 	PG_FREE_IF_COPY(geom, 0);
-
-	if (result == -1)
-	{
-		PG_RETURN_NULL(); /*never get here */
-	}
 
 	PG_RETURN_BOOL(result);
 }

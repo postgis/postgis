@@ -2900,8 +2900,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 								  (int)_offset[1] + y,
 								  nvals);
 						if (rt_band_set_pixel_line(
-							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals) !=
-						    ES_NONE)
+							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals) != ES_NONE)
 						{
 
 							pfree(itrset);
@@ -5265,6 +5264,12 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 				 "a raster filled with nodata");
 
 		ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		if (ret < 0)
+		{
+			rt_raster_destroy(newrast);
+			elog(ERROR, "RASTER_mapAlgebraExpr: Could not create output band");
+			PG_RETURN_NULL();
+		}
 
 		/* Free memory */
 		if (initexpr)
@@ -5301,7 +5306,13 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 		POSTGIS_RT_DEBUGF(
 		    4, "RASTER_mapAlgebraExpr: New raster has %d bands", rt_raster_get_num_bands(newrast));
 
-		rt_raster_copy_band(newrast, raster, nband - 1, 0);
+		ret = rt_raster_copy_band(newrast, raster, nband - 1, 0);
+		if (ret < 0)
+		{
+			rt_raster_destroy(newrast);
+			elog(ERROR, "RASTER_mapAlgebraExpr: Could not copy output band");
+			PG_RETURN_NULL();
+		}
 
 		POSTGIS_RT_DEBUGF(
 		    4, "RASTER_mapAlgebraExpr: New raster now has %d bands", rt_raster_get_num_bands(newrast));
@@ -5398,6 +5409,12 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	 * new initial value
 	 **/
 	ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	if (ret < 0)
+	{
+		rt_raster_destroy(newrast);
+		elog(ERROR, "RASTER_mapAlgebraExpr: Could not create output band");
+		PG_RETURN_NULL();
+	}
 
 	/**
 	 * Optimization: If expression is NULL, or all the pixels could be set in
@@ -5661,7 +5678,22 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 					POSTGIS_RT_DEBUGF(3, "RASTER_mapAlgebraExpr: new value = %f", newval);
 				}
 
-				rt_band_set_pixel(newband, x, y, newval, NULL);
+				if (rt_band_set_pixel(newband, x, y, newval, NULL) != ES_NONE)
+				{
+					if (initexpr != NULL)
+					{
+						SPI_freeplan(spi_plan);
+						SPI_finish();
+						pfree(values);
+						pfree(nulls);
+						pfree(initexpr);
+					}
+					rt_raster_destroy(raster);
+					PG_FREE_IF_COPY(pgraster, 0);
+					rt_raster_destroy(newrast);
+					elog(ERROR, "RASTER_mapAlgebraExpr: Could not set pixel value");
+					PG_RETURN_NULL();
+				}
 			}
 		}
 	}
@@ -6048,6 +6080,12 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 				 "a raster filled with nodata");
 
 		ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		if (ret < 0)
+		{
+			rt_raster_destroy(newrast);
+			elog(ERROR, "RASTER_mapAlgebraFct: Could not create output band");
+			PG_RETURN_NULL();
+		}
 
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
@@ -6070,6 +6108,12 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 	 * new initial value
 	 **/
 	ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	if (ret < 0)
+	{
+		rt_raster_destroy(newrast);
+		elog(ERROR, "RASTER_mapAlgebraFct: Could not create output band");
+		PG_RETURN_NULL();
+	}
 
 	/* Get the new raster band */
 	newband = rt_raster_get_band(newrast, 0);
@@ -6181,7 +6225,14 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 
 				POSTGIS_RT_DEBUGF(3, "RASTER_mapAlgebraFct: new value = %f", newval);
 
-				rt_band_set_pixel(newband, x, y, newval, NULL);
+				if (rt_band_set_pixel(newband, x, y, newval, NULL) != ES_NONE)
+				{
+					rt_raster_destroy(raster);
+					PG_FREE_IF_COPY(pgraster, 0);
+					rt_raster_destroy(newrast);
+					elog(ERROR, "RASTER_mapAlgebraFct: Could not set pixel value");
+					PG_RETURN_NULL();
+				}
 			}
 		}
 	}
@@ -6550,7 +6601,13 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 				 "RASTER_mapAlgebraFctNgb: Band is a nodata band, returning "
 				 "a raster filled with nodata");
 
-		rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+		if (ret < 0)
+		{
+			rt_raster_destroy(newrast);
+			elog(ERROR, "RASTER_mapAlgebraFctNgb: Could not create output band");
+			PG_RETURN_NULL();
+		}
 
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
@@ -6572,7 +6629,13 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 	 * Create the raster receiving all the computed values. Initialize it to the
 	 * new initial value
 	 **/
-	rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	ret = rt_raster_generate_new_band(newrast, newpixeltype, newinitialvalue, TRUE, newnodatavalue, 0);
+	if (ret < 0)
+	{
+		rt_raster_destroy(newrast);
+		elog(ERROR, "RASTER_mapAlgebraFctNgb: Could not create output band");
+		PG_RETURN_NULL();
+	}
 
 	/* Get the new raster band */
 	newband = rt_raster_get_band(newrast, 0);
@@ -6855,7 +6918,18 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 
 				POSTGIS_RT_DEBUGF(3, "RASTER_mapAlgebraFctNgb: new value = %f", newval);
 
-				rt_band_set_pixel(newband, x, y, newval, NULL);
+				if (rt_band_set_pixel(newband, x, y, newval, NULL) != ES_NONE)
+				{
+					pfree(neighborNulls);
+					pfree(neighborData);
+					pfree(strFromText);
+					pfree(txtCallbackParam);
+					rt_raster_destroy(raster);
+					PG_FREE_IF_COPY(pgraster, 0);
+					rt_raster_destroy(newrast);
+					elog(ERROR, "RASTER_mapAlgebraFctNgb: Could not set pixel value");
+					PG_RETURN_NULL();
+				}
 			}
 
 			/* reset the number of null items in the neighborhood */

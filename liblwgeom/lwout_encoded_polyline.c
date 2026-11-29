@@ -71,6 +71,7 @@ pointarray_to_encoded_polyline(const POINTARRAY *pa, int precision)
 	const POINT2D* prevPoint;
 	int* delta;
 	stringbuffer_t* sb;
+	size_t delta_size;
 	double scale = pow(10, precision);
 
 	/* Empty input is empty string */
@@ -81,7 +82,13 @@ pointarray_to_encoded_polyline(const POINTARRAY *pa, int precision)
 		return v;
 	}
 
-	delta = lwalloc(2 * sizeof(int) * pa->npoints);
+	if (!lw_size_mul(2 * sizeof(int), (size_t)pa->npoints, &delta_size) ||
+	    delta_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("pointarray_to_encoded_polyline: point count exceeds the maximum allocation size");
+		return NULL;
+	}
+	delta = lwalloc(delta_size);
 
 	/* Take the double value and multiply it by 1x10^precision, rounding the
 	 * result */
