@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
+   raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
+   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - #3701, GT-1029, [loader] Quote identifiers in pgsql2shp queries
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1043, Speed up ST_RemoveRepeatedPoints for zero-tolerance multipoints
