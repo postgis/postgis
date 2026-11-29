@@ -150,3 +150,10 @@ T15|t
 13||SECOND||||||||||||||
 14||SECOND||||||||||||||
 ||SECOND||||||||||||||
+empty-raster|0|0|0||
+minimum-valid-pixel|2|2|4326||1
+missing-band|0|0|0||
+rast1-alias|2|2|4326|255|11
+ERROR:  rtpg_nmapalgebra_rastbandarg_process: Band number provided for rastbandarg at index 0 must be greater than zero (1-based)
+ERROR:  RASTER_nMapAlgebraExpr: Invalid pixel type: 32bf
+t
