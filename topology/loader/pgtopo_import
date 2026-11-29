@@ -246,9 +246,11 @@ BEGIN
   -- A manual column rename leaves the exported layer and its check
   -- constraint with the old name. The restored constraint still references
   -- the column by number, so recover the new name before registering it.
+  -- The archived name may have been reused by an unrelated column.
   IF NOT EXISTS (
     SELECT FROM pg_catalog.pg_attribute
-    WHERE attrelid = layer_table AND attname = feature_column AND NOT attisdropped
+    WHERE attrelid = layer_table AND attname = feature_column
+      AND atttypid = 'topology.TopoGeometry'::regtype AND NOT attisdropped
   ) THEN
     SELECT a.attname INTO feature_column
     FROM pg_catalog.pg_constraint c

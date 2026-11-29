@@ -42,6 +42,7 @@ SELECT topology.AddTopoGeometryColumn('topo5284', 'a''b', 'features', 'old_topo'
 INSERT INTO "a'b".features VALUES
   (1, topology.toTopoGeom('POINT(1 2)'::geometry, 'topo5284', 1));
 ALTER TABLE "a'b".features RENAME COLUMN old_topo TO "new.topo";
+ALTER TABLE "a'b".features ADD COLUMN old_topo integer;
 SQL
 
 psql -Xq -v ON_ERROR_STOP=1 "${TARGET_DB}" <<'SQL'
