@@ -250,6 +250,9 @@ PostGIS 3.7.1dev
    Tiger Data, Darafei Praliaskouski)
  - GT-1071, GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints
    (Darafei Praliaskouski)
+ - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+   ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
+   (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 
 * Enhancements *
 

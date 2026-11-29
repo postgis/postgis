@@ -58,3 +58,9 @@ SELECT 'geog_covers_donut', ST_Covers(
 	ST_BUFFER('Point(0 0)'::geography, 50000),
 	'Polygon((0.1 0.2, 0.1 0.3, 0.2 0.3, 0.2 0.2, 0.1 0.2), (0.15 0.22, 0.15 0.25, 0.18 0.25, 0.18 0.22, 0.15 0.22))'::geography
 	);
+
+-- Empty members do not contribute to the minimum geography distance.
+SELECT 'empty_member_distance', ST_DWithin('MULTIPOINT(EMPTY,(0 0))'::geography, 'POINT(1 0)'::geography, 1),
+ ST_DWithin('MULTIPOINT(EMPTY,(0 0))'::geography, 'POINT(1 0)'::geography, 111320),
+ round(ST_DistanceSpheroid('MULTIPOINT(EMPTY,(0 0))'::geometry, 'POINT(1 0)'::geometry)::numeric, 3),
+ round(_ST_DistanceUnCached('POINT(1 0)'::geography, 'MULTIPOINT(EMPTY,(0 0))'::geography)::numeric, 3);
