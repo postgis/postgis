@@ -27,3 +27,4 @@ BEGIN
 	END LOOP;
 END;
 $DROPALL$;
+\i :regdir/00-regress-install/share/contrib/postgis/uninstall_legacy.sql
