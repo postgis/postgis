@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - #6133, GT-1028, Fix geography interpolation on meridians and preserve Z/M in
+   ST_LineInterpolatePoint, ST_LineInterpolatePoints, and ST_LineSubstring
+   (Esteban Zimányi, Darafei Praliaskouski)
  - #6144, GT-1026, ST_CreateOverview rejects missing tile-height constraints
    (reported by amorevosgeo; fixed by Darafei Praliaskouski)
  - #6164, GT-1018, ST_LineLocatePoint initializes the spheroid before sphere

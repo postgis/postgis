@@ -69,6 +69,9 @@ lrs_lip_pole_sphere|POINT(180 89)
 lrs_lip_meridian_sphere|POINT(0 -79.254)
 lrs_lip_z|POINT Z (5 0 5)
 lrs_lip_zm|MULTIPOINT ZM ((5 0 5 10),(10 0 10 20))
+lrs_lip_m_overflow_midpoint|0
+lrs_lip_m_overflow_endpoint|1e+308
+lrs_lip_m_infinite_start|t
 lrs_llp_1|0.50
 lrs_llp_2|0.00
 lrs_llp_3|1.00
