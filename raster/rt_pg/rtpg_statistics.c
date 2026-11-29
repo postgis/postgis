@@ -2094,7 +2094,7 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 		SPI_cursor_fetch(portal, TRUE, 1);
 		while (SPI_processed == 1 && SPI_tuptable != NULL) {
 			tupdesc = SPI_tuptable->tupdesc;
-			if (SPI_gettypeid(tupdesc, 1) != raster_type_oid)
+			if (getBaseType(SPI_gettypeid(tupdesc, 1)) != raster_type_oid)
 			{
 				SPI_freetuptable(SPI_tuptable);
 				SPI_cursor_close(portal);
