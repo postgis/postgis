@@ -1328,6 +1328,8 @@ ShpDumperCreate(SHPDUMPERCONFIG *config)
 
 	/* Set any state defaults */
 	state->conn = NULL;
+	state->dbf = NULL;
+	state->shp = NULL;
 	state->outtype = 's';
 	state->outshptype = 0;
 	state->geom_oid = 0;
@@ -1336,6 +1338,7 @@ ShpDumperCreate(SHPDUMPERCONFIG *config)
 	state->table = NULL;
 	state->geo_col_name = NULL;
 	state->fetch_query = NULL;
+	state->fetchres = NULL;
 	state->main_scan_query = NULL;
 	state->dbffieldnames = NULL;
 	state->dbffieldtypes = NULL;
@@ -2227,7 +2230,8 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 static void
 ShpDumperCloseTableOnError(SHPDUMPERSTATE *state)
 {
-	PQclear(state->fetchres);
+	if (state->fetchres)
+		PQclear(state->fetchres);
 	state->fetchres = NULL;
 
 	if (state->dbf)
