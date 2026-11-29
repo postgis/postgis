@@ -41,6 +41,9 @@ PostGIS 3.8.0dev
 
 * Bug Fixes *
 
+ - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+   ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
+   (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
  - GT-1071, GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints
    (Darafei Praliaskouski)
  - GT-1063, Refresh 3.8 development metadata and extension upgrade paths
