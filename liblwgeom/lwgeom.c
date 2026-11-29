@@ -304,7 +304,11 @@ lwcurvepoly_ring_has_orientation(const LWGEOM *ring, int orientation, int *is_fu
 			if (is_full_circle)
 				*is_full_circle = LW_TRUE;
 			*is_determinate = LW_TRUE;
-			return orientation == LW_COUNTERCLOCKWISE;
+			/* This ring has no winding. Calling it CCW (GT-1049 did) makes force-CW
+			 * unable to satisfy is-CW because reversal leaves its bytes unchanged;
+			 * splitting it into semicircles changes the stored geometry and differs
+			 * from 3.7.0. Treat it as either orientation and leave it untouched. */
+			return LW_TRUE;
 		}
 	}
 	if (is_full_circle)
