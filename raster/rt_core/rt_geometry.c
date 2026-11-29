@@ -1175,9 +1175,11 @@ rt_raster_gdal_polygonize(
 	/* Preserve distinct integer pixels outside the floating buffer's precision. */
 	GDALRasterBandH mask_band = iBandHasNodataValue ? GDALGetMaskBand(gdal_band) : NULL;
 	if (rt_band_get_pixtype(band) == PT_32BF || rt_band_get_pixtype(band) == PT_64BF)
-		cplerr = GDALFPolygonize(gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALFPolygonize");
+		cplerr = GDALFPolygonize(
+		    gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALFPolygonize");
 	else
-		cplerr = GDALPolygonize(gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALPolygonize");
+		cplerr = GDALPolygonize(
+		    gdal_band, mask_band, hLayer, iPixVal, NULL, rt_util_gdal_progress_func, (void *)"GDALPolygonize");
 
 	if (cplerr != CE_None) {
 		rterror("rt_raster_gdal_polygonize: Could not polygonize GDAL band");
