@@ -1974,3 +1974,17 @@ SELECT '#6157.b', ST_AsText(ST_Split(
 SELECT '#6157.c', ST_AsText(ST_Split(
   'LINESTRING(0 0,10 10)'::geometry,
   'LINESTRING(0 2,10 2)'::geometry));
+-- Two lines with antipodal endpoints but no common point.
+WITH lines(a, b) AS (VALUES (geography 'LINESTRING(-90 0,0 0)', geography 'LINESTRING(90 0,0 60)'))
+SELECT '#6130', round(ST_Distance(a, b)::numeric, 1),
+  round(ST_Distance(a, b, false)::numeric, 1), ST_Intersects(a, b),
+  ST_DWithin(a, b, 1000), ST_AsText(ST_ShortestLine(a, b), 3)
+FROM lines;
+
+-- #6128: only the northern polygon contains the prime-meridian point.
+WITH polygons(name, geog) AS (VALUES
+  ('north', geography 'POLYGON((-10 10,-5 10,5 20,5 30,-5 40,-10 40,-10 10))'),
+  ('west', geography 'POLYGON((-180 -35.4101725284,-175 -30,-175 -20,-180 -15.1725999559,-180 -35.4101725284))'),
+  ('east', geography 'POLYGON((180 -15.1725999559,175 -10,170 -10,170 -40,175 -40,180 -35.4101725284,180 -15.1725999559))')
+)
+SELECT '#6128', name, ST_Intersects(geog, geography 'POINT(0 25)') FROM polygons;

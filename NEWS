@@ -55,6 +55,8 @@ configure PostGIS with the absolute trusted PROJ data directory using
 
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, [geography] Fix antipodal geography edges
+   (Esteban Zimányi / Université libre de Bruxelles)
  - GT-1046, Enforce server-file privileges for PROJ transformations
    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
    Tiger Data, Darafei Praliaskouski)
