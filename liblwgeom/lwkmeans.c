@@ -70,7 +70,9 @@ improve_structure(POINT4D *objs,
 
 	for (uint32_t cluster = first_cluster_to_split; cluster < k; cluster++)
 	{
-		if (!isfinite(radii[cluster]) || radii[cluster] <= max_radius_sq)
+		/* Finite coordinates can still overflow the squared radius; do not
+		 * skip that cluster, since max_radius still requires splitting it. */
+		if (radii[cluster] <= max_radius_sq)
 			continue;
 
 		/* Each split adds one cluster, and arrays are sized to the input. */
