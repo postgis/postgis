@@ -1,5 +1,17 @@
 -- These assertions require the fixtures created by hook-before-upgrade.sql.
 
+DO $$
+BEGIN
+	IF (SELECT count(*) FROM pg_proc WHERE proname = 'estimated_extent') <> 2
+		OR EXISTS (
+			SELECT 1 FROM pg_proc
+			WHERE proname = 'estimated_extent' AND prosecdef
+		) THEN
+		RAISE EXCEPTION 'legacy Estimated_Extent overloads must run as invoker after upgrade';
+	END IF;
+END;
+$$;
+
 SELECT NOT EXISTS (
 	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
 ) AND EXISTS (
