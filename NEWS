@@ -212,9 +212,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
- - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
-          security-barrier views (requested by Sandro Santilli;
-          implemented by Darafei Praliaskouski)
+ - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries
+          through security-barrier views; non-leakproof spatial operators use
+          default selectivity under row-level security or security-barrier views
+          (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
  - GT-811, Remove pointer addresses from error and notice messages (Andrew Kroh)
  - GT-943, Make legacy Estimated_Extent use caller privileges
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
