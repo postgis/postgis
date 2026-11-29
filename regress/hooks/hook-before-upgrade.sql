@@ -2,6 +2,7 @@
 SELECT pg_catalog.substring(postgis_lib_version(), '^[0-9]+')::integer >= 3
   AS upgrade_test_can_load_legacy \gset
 \if :upgrade_test_can_load_legacy
+-- :regdir is the source tree; use staged scripts and load legacy SQL only for PostGIS 3+.
 \i :staged_scripts_dir/legacy.sql
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
