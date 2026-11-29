@@ -2221,6 +2221,7 @@ int rt_util_gdal_configured(void);
 	register all GDAL drivers
 */
 int rt_util_gdal_register_all(int force_register_all);
+int rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *pProgressArg);
 
 /*
 	is the driver registered?

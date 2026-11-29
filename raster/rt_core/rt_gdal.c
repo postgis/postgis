@@ -4,6 +4,7 @@
  * http://trac.osgeo.org/postgis/wiki/WKTRaster
  *
  * Copyright (C) 2021 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -48,6 +49,30 @@ typedef struct
 	} dst;
 
 } _rti_contour_arg;
+
+
+/* ---------------------------------------------------------------- */
+/* GDAL progress callback for PostGIS interrupt handling */
+/* ---------------------------------------------------------------- */
+
+int
+rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *pProgressArg)
+{
+	(void)dfComplete;
+	(void)pszMessage;
+	(void)pProgressArg;
+
+	if (_lwgeom_interrupt_callback)
+		(*_lwgeom_interrupt_callback)();
+
+	if (_lwgeom_interrupt_requested)
+	{
+		lwgeom_cancel_interrupt();
+		return FALSE;
+	}
+
+	return TRUE;
+}
 
 
 static void

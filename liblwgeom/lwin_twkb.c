@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2014 Nicklas Avén
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -52,6 +53,7 @@ typedef struct
 	uint8_t has_z;
 	uint8_t has_m;
 	uint8_t is_empty;
+	uint8_t error;
 
 	/* Precision factors to convert ints to double */
 	double factor;
@@ -659,6 +661,7 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s)
 			break;
 		/* Unknown type! */
 		default:
+			s->error = LW_TRUE;
 			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(s->lwtype));
 			break;
 	}
