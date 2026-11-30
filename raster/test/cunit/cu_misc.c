@@ -142,6 +142,7 @@ test_util_gdal_open(void)
 		GDALClose(ds);
 
 	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
+	/* GDAL before 3.6 cannot prove this nested path is local. */
 	rt_util_gdal_set_vsi_enabled(true);
 	cu_error_msg_reset();
 	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);

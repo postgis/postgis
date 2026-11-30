@@ -243,12 +243,14 @@ SELECT 'local_zip_metadata_with_vsi', filesize > 0 AND filetimestamp > 0
 FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
 SET postgis.gdal_enabled_drivers = 'GTiff';
 -- GDAL before 3.6 cannot distinguish local VSI paths from network handlers.
-SELECT 'local_zip_metadata',
-	CASE WHEN postgis_gdal_version() ~ 'GDAL [0-2]\.|GDAL 3\.[0-5]\.'
-		THEN NOT COALESCE(filesize > 0 AND filetimestamp > 0, false)
-		ELSE COALESCE(filesize > 0 AND filetimestamp > 0, false)
-	END
-FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
+SELECT 'local_zip_metadata_matches_policy',
+       COALESCE(filesize > 0 AND filetimestamp > 0, false) =
+       (split_part(gdal.version, '.', 1)::integer > 3 OR
+        (split_part(gdal.version, '.', 1)::integer = 3 AND
+         split_part(gdal.version, '.', 2)::integer >= 6))
+FROM outdb_guc_local_zip,
+     LATERAL ST_BandMetaData(rast),
+     LATERAL (SELECT split_part(postgis_gdal_version(), ' ', 2) AS version) AS gdal;
 DROP TABLE outdb_guc_local_zip;
 
 SET postgis.gdal_enabled_drivers = 'GTiff VSICURL';
