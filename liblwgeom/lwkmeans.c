@@ -294,6 +294,10 @@ kmeans(POINT4D *objs,
 
 	kmeans_init(objs, n, centers, cur_k);
 	/* One iteration of kmeans needs to happen without shortcuts to fully initialize structures */
+	/* A zeroed assignment would look unchanged for points in cluster 0 and could leave other
+	 * entries uninitialized; seed an impossible cluster id so update_r writes every result. */
+	for (uint32_t i = 0; i < n; i++)
+		clusters[i] = UINT32_MAX;
 	update_r(objs, clusters, n, centers, radii, cur_k);
 	update_means(objs, clusters, n, centers, cur_k);
 	for (uint32_t t = 0; t < KMEANS_MAX_ITERATIONS; t++)
