@@ -128,20 +128,27 @@ if(!defined($POSTGIS_TOC)) {
   open( DUMP, '<' . $POSTGIS_TOC) || die "$me:\tCannot open TOC file '$POSTGIS_TOC'\n";
 }
 my $filter_schema = $POSTGIS_SCHEMA;
-my @toc = <DUMP>;
 my $srs_data = qr/ TABLE DATA ([^ ]*) spatial_ref_sys /;
 # Keep signature-only filtering when the archive cannot identify one schema.
 if ( !defined($filter_schema) ) {
   my %srs_schemas;
-  foreach my $l ( @toc ) {
+  while ( my $l = <DUMP> ) {
     next if $l =~ /^\;/;
     $srs_schemas{$1} = 1 if $l =~ $srs_data;
   }
+  close(DUMP) || die "$me: pg_restore returned an error\n";
   ($filter_schema) = keys %srs_schemas if keys(%srs_schemas) == 1;
+
+  # The schema-discovery pass must not retain every archive entry in memory.
+  if ( !defined($POSTGIS_TOC) ) {
+    open( DUMP, '-|', 'pg_restore', '-f', '-', '-l', $dumpfile ) || die "$me:\tCannot open dump file '$dumpfile'\n";
+  } else {
+    open( DUMP, '<' . $POSTGIS_TOC) || die "$me:\tCannot open TOC file '$POSTGIS_TOC'\n";
+  }
 }
 
 open( MANIFEST, ">$manifest" ) || die "$me:\tCannot open manifest file '$manifest'\n";
-foreach my $l ( @toc ) {
+while ( my $l = <DUMP> ) {
 
   next if $l =~ /^\;/;
   my ($sigHR, $schema) = linesignature($l);

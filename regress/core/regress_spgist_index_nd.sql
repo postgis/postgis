@@ -1,4 +1,4 @@
-﻿
+
 CREATE OR REPLACE FUNCTION qnodes(q text) RETURNS text
 LANGUAGE 'plpgsql' AS
 $$
@@ -161,6 +161,42 @@ insert into tbl_spgist_nd_nan_geom values (1, 'POINT(15 15)'), (2, ST_MakePoint(
 create index tbl_spgist_nd_nan_geom_idx on tbl_spgist_nd_nan_geom
 	using spgist (g spgist_geometry_ops_nd);
 select 'nd_nan_geom', string_agg(id::text, ',' order by id) from tbl_spgist_nd_nan_geom;
+
+-- Compare sequential and indexed &&& results with EMPTY and NaN keys.
+create table tbl_spgist_nd_overlap_special (id int, g geometry);
+insert into tbl_spgist_nd_overlap_special values
+    (1, 'POINT Z (1 2 3)'),
+    (2, 'POINT Z (50 50 50)'),
+    (3, 'POINT EMPTY'),
+    (4, ST_MakePoint('NaN', 'NaN', 'NaN')),
+    (5, 'POINT(1 2)');
+create index tbl_spgist_nd_overlap_special_idx on tbl_spgist_nd_overlap_special
+    using spgist (g spgist_geometry_ops_nd);
+create table tbl_spgist_nd_overlap_special_results (scan text, id int);
+
+set enable_indexscan = off;
+set enable_bitmapscan = off;
+set enable_seqscan = on;
+insert into tbl_spgist_nd_overlap_special_results
+select 'seq', id from tbl_spgist_nd_overlap_special
+where g &&& 'POLYGON Z ((0 0 0, 10 0 0, 10 10 10, 0 10 10, 0 0 0))'::geometry;
+
+set enable_indexscan = on;
+set enable_bitmapscan = off;
+set enable_seqscan = off;
+insert into tbl_spgist_nd_overlap_special_results
+select 'index', id from tbl_spgist_nd_overlap_special
+where g &&& 'POLYGON Z ((0 0 0, 10 0 0, 10 10 10, 0 10 10, 0 0 0))'::geometry;
+select 'nd_overlap_special',
+    qnodes($q$select id from tbl_spgist_nd_overlap_special where g &&&
+        'POLYGON Z ((0 0 0, 10 0 0, 10 10 10, 0 10 10, 0 0 0))'::geometry$q$),
+    (select string_agg(id::text, ',' order by id) from tbl_spgist_nd_overlap_special_results where scan = 'seq'),
+    (select string_agg(id::text, ',' order by id) from tbl_spgist_nd_overlap_special_results where scan = 'index'),
+    (select array_agg(id order by id) from tbl_spgist_nd_overlap_special_results where scan = 'seq') =
+    (select array_agg(id order by id) from tbl_spgist_nd_overlap_special_results where scan = 'index');
+
+drop table tbl_spgist_nd_overlap_special_results;
+drop table tbl_spgist_nd_overlap_special;
 
 drop table tbl_spgist_nd_build_geom;
 drop table tbl_spgist_nd_insert_geom;

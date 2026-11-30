@@ -280,6 +280,17 @@ INSERT INTO test_valuecount_coverage VALUES
 	(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '8BUI'::text, 2, 2));
 SELECT count(*) FROM ST_ValueCount('test_valuecount_coverage', 'rast', 1, TRUE, ARRAY[1]::double precision[], 0);
 
+CREATE DOMAIN valuecount_raster_domain AS raster;
+CREATE TEMP TABLE test_valuecount_domain_coverage (rast valuecount_raster_domain);
+INSERT INTO test_valuecount_domain_coverage VALUES (
+	ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '8BUI'::text, 1, 0)
+);
+SELECT count(*) FROM ST_ValueCount(
+	'test_valuecount_domain_coverage', 'rast', 1, TRUE, ARRAY[1]::double precision[], 0
+);
+DROP TABLE test_valuecount_domain_coverage;
+DROP DOMAIN valuecount_raster_domain;
+
 SAVEPOINT test;
 SELECT ST_ValueCount('test', 'rast', 2);
 ROLLBACK TO SAVEPOINT test;

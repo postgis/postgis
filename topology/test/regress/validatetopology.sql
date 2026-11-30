@@ -319,16 +319,15 @@ SELECT topology.DropTopology('sec035_search_path_test');
 -- Topology edits must use the catalog sequence, not execute the column default.
 DO $$
 DECLARE
-  marker_count integer;
+  marker_called boolean;
   message text;
 BEGIN
   PERFORM topology.CreateTopology('sec035_populate_test');
-  CREATE TABLE public.sec035_default_marker (called boolean);
+  CREATE SEQUENCE public.sec035_default_marker_seq;
   CREATE FUNCTION public.sec035_default_function() RETURNS bigint
   LANGUAGE plpgsql AS $func$
   BEGIN
-    INSERT INTO public.sec035_default_marker VALUES (true);
-    RETURN pg_catalog.nextval('sec035_populate_test.node_node_id_seq'::regclass);
+    RETURN pg_catalog.nextval('public.sec035_default_marker_seq'::regclass);
   END;
   $func$;
   ALTER TABLE sec035_populate_test.node
@@ -342,14 +341,15 @@ BEGIN
       RAISE;
     END IF;
   END;
-  SELECT count(*) INTO marker_count FROM public.sec035_default_marker;
-  IF marker_count <> 0 THEN
+  -- Sequence state survives the expected exception subtransaction rollback.
+  SELECT is_called INTO marker_called FROM public.sec035_default_marker_seq;
+  IF marker_called THEN
     RAISE EXCEPTION 'AddNode executed the node_id default';
   END IF;
   ALTER TABLE sec035_populate_test.node
     ALTER COLUMN node_id SET DEFAULT pg_catalog.nextval('sec035_populate_test.node_node_id_seq'::regclass);
   DROP FUNCTION public.sec035_default_function();
-  DROP TABLE public.sec035_default_marker;
+  DROP SEQUENCE public.sec035_default_marker_seq;
   PERFORM topology.DropTopology('sec035_populate_test');
 END
 $$;

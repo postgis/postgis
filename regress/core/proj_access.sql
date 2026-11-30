@@ -4,6 +4,29 @@ CREATE ROLE proj_access_user;
 CREATE ROLE proj_access_reader;
 GRANT pg_read_server_files TO proj_access_reader;
 
+CREATE TEMP TABLE proj_access_trusted_grid (should_check boolean, result geometry);
+WITH proj_data AS (
+  SELECT regexp_replace(split_part(postgis_proj_version(), 'DATABASE_PATH=', 2), '/[^/]*$', '') AS directory
+),
+grid_path AS (
+  SELECT directory || '/../' || regexp_replace(directory, '^.*/', '') || '/BETA2007.gsb' AS path
+  FROM proj_data
+)
+INSERT INTO spatial_ref_sys (srid, auth_name, auth_srid, srtext, proj4text)
+SELECT 990001, 'LOCAL', 990001, '',
+       '+proj=longlat +ellps=bessel +nadgrids=@' || path || ' +no_defs'
+FROM grid_path
+WHERE strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+ON CONFLICT (srid) DO UPDATE SET srtext = EXCLUDED.srtext, proj4text = EXCLUDED.proj4text;
+
+INSERT INTO proj_access_trusted_grid
+SELECT strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0,
+       CASE WHEN strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+            THEN ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001)
+            ELSE NULL END;
+GRANT SELECT ON proj_access_trusted_grid TO proj_access_user;
+GRANT SELECT ON proj_access_trusted_grid TO proj_access_reader;
+
 CREATE FUNCTION pg_temp.proj_access_pipeline(point geometry, operation text,
                                             result_srid integer)
 RETURNS geometry
@@ -35,30 +58,53 @@ END
 $$;
 
 CREATE FUNCTION pg_temp.proj_access_grid(grid text)
-RETURNS boolean
+RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
-  point geometry := ST_SetSRID(ST_MakePoint(12, 45), 4326);
+  point geometry := ST_SetSRID(ST_MakePoint(13, 52, 10), 4326);
+  error_state text;
+  error_message text;
 BEGIN
   PERFORM ST_TransformPipeline(point,
-    '+proj=pipeline +step +proj=hgridshift +grids=' || grid, 4326);
-  RETURN true;
+    '+proj=pipeline +step +proj=vgridshift +grids=' || grid, 4326);
+  RETURN 'allowed';
 EXCEPTION WHEN OTHERS THEN
-  RETURN false;
+  GET STACKED DIAGNOSTICS
+    error_state = RETURNED_SQLSTATE,
+    error_message = MESSAGE_TEXT;
+  -- A privileged positive control proves this grid parses; preserve every
+  -- other error so bad fixtures cannot be mistaken for the access policy.
+  IF error_state = 'XX000'
+     AND error_message LIKE 'could not parse coordinate operation %'
+     AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
+    RETURN 'denied by PostGIS policy';
+  END IF;
+  RETURN error_state || ': ' || error_message;
 END
 $$;
 
 CREATE FUNCTION pg_temp.proj_access_geoid(grid text)
-RETURNS boolean
+RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
   point geometry := ST_SetSRID(ST_MakePoint(12, 45, 10), 4326);
+  error_state text;
+  error_message text;
 BEGIN
   PERFORM ST_TransformPipeline(point,
     '+proj=pipeline +step +proj=vgridshift +grids=' || grid, 4326);
-  RETURN true;
+  RETURN 'allowed';
 EXCEPTION WHEN OTHERS THEN
-  RETURN false;
+  GET STACKED DIAGNOSTICS
+    error_state = RETURNED_SQLSTATE,
+    error_message = MESSAGE_TEXT;
+  -- The valid geoid is checked for a privileged role below for the same reason.
+  IF error_state = 'XX000'
+     AND error_message LIKE 'could not parse coordinate operation %'
+     AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
+    RETURN 'denied by PostGIS policy';
+  END IF;
+  RETURN error_state || ': ' || error_message;
 END
 $$;
 
@@ -76,15 +122,25 @@ $$;
 
 SELECT 'superuser', bool_and(pg_temp.proj_access_freeform(pipeline))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'valid external grid allowed to superuser',
+       pg_temp.proj_access_geoid(:'projaccess_vertical') = 'allowed';
 
 SET LOCAL ROLE proj_access_user;
 SELECT 'ordinary role',
        bool_and(pg_temp.proj_access_freeform(pipeline) =
          (strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'ordinary role cannot reuse the privileged SRID grid cache',
+       CASE WHEN should_check
+            THEN NOT ST_Equals(
+              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            ELSE true END
+FROM proj_access_trusted_grid;
 SELECT 'SRID transform',
        ST_SRID(ST_Transform(ST_SetSRID(ST_MakePoint(12, 45), 4326), 3857)) = 3857;
 SELECT 'PROJ database lookup', EXISTS (SELECT 1 FROM postgis_srs('EPSG', '4326'));
+SELECT 'geography measurement',
+       ST_Distance('POINT(0 0)'::geography, 'POINT(1 1)'::geography) > 100000;
 SELECT 'packaged grid remains available',
        ST_Distance(result, original) > 0.00001
        AND ST_Distance(result, original) < 0.01
@@ -92,13 +148,13 @@ FROM (VALUES (ST_SetSRID(ST_MakePoint(13, 52), 4326))) AS points(original)
 CROSS JOIN LATERAL (SELECT ST_TransformPipeline(
   original, '+proj=hgridshift +grids=BETA2007.gsb', 4326) AS result) AS moved;
 SELECT 'absolute external grid denied',
-       NOT pg_temp.proj_access_grid('/etc/passwd');
+       pg_temp.proj_access_grid(:'projaccess_horizontal') = 'denied by PostGIS policy';
 SELECT 'relative external grid denied',
-       NOT pg_temp.proj_access_grid('../../../../etc/passwd');
+       pg_temp.proj_access_grid(:'projaccess_horizontal_rel') = 'denied by PostGIS policy';
 SELECT 'external geoid grid denied',
-       NOT pg_temp.proj_access_geoid('/etc/passwd');
+       pg_temp.proj_access_geoid(:'projaccess_vertical') = 'denied by PostGIS policy';
 SELECT 'optional external grid remains optional',
-       pg_temp.proj_access_grid('@/etc/passwd');
+       pg_temp.proj_access_grid('@' || :'projaccess_horizontal') = 'allowed';
 SELECT 'WKT PARAMETERFILE denied',
        NOT pg_temp.proj_access_operation($wkt$
 COORDINATEOPERATION["NAD27 to WGS 84 (33)",
@@ -337,6 +393,12 @@ SELECT 'legacy warning',
 SET LOCAL ROLE proj_access_reader;
 SELECT 'server file reader', bool_and(pg_temp.proj_access_freeform(pipeline))
 FROM (VALUES (false), (true)) AS modes(pipeline);
+SELECT 'privileged SRID grid cache remains available',
+       CASE WHEN should_check
+            THEN ST_Equals(
+              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            ELSE true END
+FROM proj_access_trusted_grid;
 
 SET LOCAL ROLE proj_access_user;
 SELECT 'ordinary role after switch',

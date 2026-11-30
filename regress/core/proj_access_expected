@@ -1,7 +1,10 @@
 superuser|t
+valid external grid allowed to superuser|t
 ordinary role|t
+ordinary role cannot reuse the privileged SRID grid cache|t
 SRID transform|t
 PROJ database lookup|t
+geography measurement|t
 packaged grid remains available|t
 absolute external grid denied|t
 relative external grid denied|t
@@ -13,4 +16,5 @@ optional grid fallback|t
 packaged init dictionary|t
 legacy warning|t
 server file reader|t
+privileged SRID grid cache remains available|t
 ordinary role after switch|t

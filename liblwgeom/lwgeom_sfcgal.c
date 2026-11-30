@@ -659,7 +659,8 @@ SFCGAL2LWGEOM(const sfcgal_geometry_t *geom, int force3D, int32_t srid)
 			for (i = 0; i < ngeoms; i++)
 			{
 				const sfcgal_geometry_t *g = sfcgal_geometry_collection_geometry_n(geom, i);
-				geoms[i] = SFCGAL2LWGEOM(g, want3d && sfcgal_geometry_is_empty(g), srid);
+				/* force3D applies to every member; limiting it to empties leaves mixed dimensions. */
+				geoms[i] = SFCGAL2LWGEOM(g, want3d, srid);
 				if (FLAGS_GET_SOLID(geoms[i]->flags))
 					++nsolids;
 			}

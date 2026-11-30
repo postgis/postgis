@@ -58,6 +58,13 @@ test -n "${TOPONAME}" || {
   exit 1
 }
 
+# These values are SQL literals in the restore script; identifier quoting happens
+# later in format('%I'), so escape them here as E-strings.
+sql_literal() {
+  value=$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/''/g")
+  printf "E'%s'" "$value"
+}
+
 if test "${SKIP_LAYERS}" = "yes" -a "${ONLY_LAYERS}" = "yes"; then
   echo "--skip-layers conflicts with --only-layers" >&2
   exit 1
@@ -235,6 +242,12 @@ if test "$SKIP_LAYERS" = "no"; then # {
     if test "${child}" = '\N'; then
       child="null"
     fi
+
+    schema_literal=$(sql_literal "${schema}")
+    table_literal=$(sql_literal "${table}")
+    column_literal=$(sql_literal "${column}")
+    topology_literal=$(sql_literal "${TOPONAME}")
+    constraint_literal=$(sql_literal "check_topogeom_${column}")
     #echo "CHILD: ${child}" >&2
 
     cat <<EOF
@@ -242,20 +255,22 @@ if test "$SKIP_LAYERS" = "no"; then # {
 DO \$BODY\$
 DECLARE
   t topology.topology;
-  layer_table regclass := format('%I.%I', '${schema}', '${table}')::regclass;
-  feature_column name := '${column}';
-  old_constraint name := 'check_topogeom_${column}';
+  layer_table regclass := format('%I.%I', ${schema_literal}, ${table_literal})::regclass;
+  feature_column name := ${column_literal};
+  old_constraint name := ${constraint_literal};
 BEGIN
   SELECT * FROM topology.topology
-  WHERE name = '${TOPONAME}'
+  WHERE name = ${topology_literal}
   INTO STRICT t;
 
   -- A manual column rename leaves the exported layer and its check
   -- constraint with the old name. The restored constraint still references
   -- the column by number, so recover the new name before registering it.
+  -- The archived name may have been reused by an unrelated column.
   IF NOT EXISTS (
     SELECT FROM pg_catalog.pg_attribute
-    WHERE attrelid = layer_table AND attname = feature_column AND NOT attisdropped
+    WHERE attrelid = layer_table AND attname = feature_column
+      AND atttypid = 'topology.TopoGeometry'::regtype AND NOT attisdropped
   ) THEN
     SELECT a.attname INTO feature_column
     FROM pg_catalog.pg_constraint c
@@ -266,7 +281,7 @@ BEGIN
       AND a.atttypid = 'topology.TopoGeometry'::regtype
       AND NOT a.attisdropped;
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'TopoGeometry column "%" not found in %', '${column}', layer_table;
+      RAISE EXCEPTION 'TopoGeometry column "%" not found in %', ${column_literal}, layer_table;
     END IF;
   END IF;
 
@@ -274,8 +289,8 @@ BEGIN
   INSERT INTO topology.layer VALUES (
     t.id,
     ${id},
-    '${schema}',
-    '${table}',
+    ${schema_literal},
+    ${table_literal},
     feature_column,
     ${typ},
     ${level},
@@ -287,7 +302,7 @@ BEGIN
   EXECUTE format(
     'SELECT pg_catalog.setval(\$1, max(id(%I)), true) FROM %s',
     feature_column, layer_table
-  ) USING format('%I.topogeo_s_${id}', '${TOPONAME}')::regclass;
+  ) USING format('%I.topogeo_s_${id}', ${topology_literal})::regclass;
 
   EXECUTE format('ALTER TABLE %s DROP CONSTRAINT IF EXISTS %I', layer_table, old_constraint);
 
@@ -296,10 +311,11 @@ BEGIN
   USING t.id;
 
   -- Recreate the constraint with the new topology ID and column name.
+  -- Read the fields directly; helper names here could bind to search_path overloads.
   EXECUTE format(
     \$STATEMENT\$
       ALTER TABLE %s ADD CONSTRAINT %I CHECK (
-        topology_id(%I) = %L AND layer_id(%I) = ${id} AND type(%I) = ${typ}
+        (%I).topology_id = %L AND (%I).layer_id = ${id} AND (%I).type = ${typ}
       )
     \$STATEMENT\$,
     layer_table, 'check_topogeom_' || feature_column,

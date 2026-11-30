@@ -1,6 +1,25 @@
 SELECT * FROM topology.layer;
 \d upgrade_test.feature
 
+DO $test$
+BEGIN
+  IF EXISTS (SELECT 1 FROM upgrade_test.domain_trigger_audit) THEN
+    RAISE EXCEPTION 'domain storage rewrite fired an application UPDATE trigger';
+  END IF;
+END
+$test$;
+
+DO $test$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM upgrade_test.domain_generated_carrier
+    WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+  ) THEN
+    RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+  END IF;
+END
+$test$;
+
 DO $$
 DECLARE
 	call_count integer;

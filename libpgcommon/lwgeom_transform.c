@@ -44,7 +44,7 @@
  */
 #define PROJ_BACKEND_HASH_SIZE 256
 
-static PROJSRSCache *proj_cache;
+static PROJSRSCache *proj_cache[2];
 
 /**
  * Utility structure to get many potential string representations
@@ -86,14 +86,9 @@ PROJSRSDestroyPortalCache(void *portalCache)
 		if (cache->PROJSRSCache[i].projection)
 			PROJSRSDestroyPJ(cache->PROJSRSCache[i].projection);
 	}
-	proj_cache = NULL;
-}
-
-void
-lwproj_clear_srid_cache(void)
-{
-	if (proj_cache)
-		MemoryContextDelete(proj_cache->PROJSRSCacheContext);
+	for (uint32_t i = 0; i < (uint32_t)lengthof(proj_cache); i++)
+		if (proj_cache[i] == cache)
+			proj_cache[i] = NULL;
 }
 
 /**
@@ -101,9 +96,10 @@ lwproj_clear_srid_cache(void)
  * If it doesn't exist, make a new blank one and return it.
  */
 static PROJSRSCache *
-GetPROJSRSCache(void)
+GetPROJSRSCache(bool can_read_files)
 {
-	PROJSRSCache *cache = proj_cache;
+	const int cache_index = can_read_files ? 1 : 0;
+	PROJSRSCache *cache = proj_cache[cache_index];
 	if (!cache)
 	{
 		/* Put proj cache in a child of the CacheContext */
@@ -124,7 +120,7 @@ GetPROJSRSCache(void)
 		callback->arg = (void *)cache;
 		MemoryContextRegisterResetCallback(context, callback);
 
-		proj_cache = cache;
+		proj_cache[cache_index] = cache;
 	}
 	return cache;
 }
@@ -542,18 +538,19 @@ DeleteFromPROJSRSCache(PROJSRSCache *PROJCache, uint32_t position)
 int
 lwproj_lookup(int32_t srid_from, int32_t srid_to, LWPROJ **pj)
 {
-	PJ_CONTEXT *ctx = pgis_proj_context();
+	bool can_read_files = pgis_proj_can_read_server_files();
+	PJ_CONTEXT *ctx = pgis_proj_context_for_role(can_read_files);
 	/* get or initialize the cache for this round */
-	PROJSRSCache *proj_cache = GetPROJSRSCache();
-	if (!proj_cache)
+	PROJSRSCache *role_cache = GetPROJSRSCache(can_read_files);
+	if (!role_cache)
 		return LW_FAILURE;
 
 	postgis_initialize_cache();
 	/* Add the output srid to the cache if it's not already there */
-	*pj = GetProjectionFromPROJCache(proj_cache, srid_from, srid_to);
+	*pj = GetProjectionFromPROJCache(role_cache, srid_from, srid_to);
 	if (*pj == NULL)
 	{
-		*pj = AddToPROJSRSCache(proj_cache, ctx, srid_from, srid_to);
+		*pj = AddToPROJSRSCache(role_cache, ctx, srid_from, srid_to);
 	}
 
 	return *pj != NULL;

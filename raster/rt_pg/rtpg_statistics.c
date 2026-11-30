@@ -598,12 +598,9 @@ rtpg_summarystats_arg_copy(rtpg_summarystats_arg src)
 static void
 rtpg_summarystats_arg_merge(rtpg_summarystats_arg dst, rtpg_summarystats_arg src)
 {
+	/* Each partial applies its row arguments already; merge the resulting stats. */
 	uint64_t dst_count = dst->cK;
 	uint64_t src_count = src->cK;
-
-	if (dst->band_index != src->band_index || dst->exclude_nodata_value != src->exclude_nodata_value ||
-	    !FLT_EQ(dst->sample, src->sample))
-		elog(ERROR, "RASTER_summaryStats_combinefn: Cannot combine states with different aggregate parameters");
 
 	if (src->stats->count < 1)
 		return;
@@ -711,7 +708,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 	MemoryContext aggcontext;
 	MemoryContext oldcontext;
 	rtpg_summarystats_arg state = NULL;
-	bool skiparg = FALSE;
 
 	int i = 0;
 
@@ -748,12 +744,10 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		skiparg = FALSE;
 	}
 	else {
 		POSTGIS_RT_DEBUG(3, "State variable already exists");
 		state = (rtpg_summarystats_arg) PG_GETARG_POINTER(0);
-		skiparg = TRUE;
 	}
 
 	/* raster arg is NOT NULL */
@@ -774,12 +768,10 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 		}
 	}
 
+	/* SQL aggregate arguments may vary by input row, so refresh state each time. */
 	do {
 		Oid calltype;
 		int nargs = 0;
-
-		if (skiparg)
-			break;
 
 		/* 4 or 5 total possible args */
 		nargs = PG_NARGS();
@@ -2094,7 +2086,7 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 		SPI_cursor_fetch(portal, TRUE, 1);
 		while (SPI_processed == 1 && SPI_tuptable != NULL) {
 			tupdesc = SPI_tuptable->tupdesc;
-			if (SPI_gettypeid(tupdesc, 1) != raster_type_oid)
+			if (getBaseType(SPI_gettypeid(tupdesc, 1)) != raster_type_oid)
 			{
 				SPI_freetuptable(SPI_tuptable);
 				SPI_cursor_close(portal);

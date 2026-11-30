@@ -12,6 +12,15 @@
 
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --topology
 
+# The round trip needs the installed tools; running it with the base install
+# avoids repeating the same import coverage in every regression matrix target.
+# The base-install job already runs this round trip once, so other matrix targets add no coverage.
+.PHONY: check-pgtopo-import
+check-pgtopo-import:
+	@test -n "$(PGIS_REG_TMPDIR)" -a -n "$(PGTOPO_EXPORTER)" -a -n "$(PGTOPO_IMPORTER)"
+	mkdir -p "$(PGIS_REG_TMPDIR)"
+	PGIS_REG_TMPDIR="$(PGIS_REG_TMPDIR)" $(srcdir)/test_pgtopo_import.sh "$(PGTOPO_EXPORTER)" "$(PGTOPO_IMPORTER)"
+
 override RUNTESTFLAGS_INTERNAL := \
   --before-upgrade-script $(top_srcdir)/topology/test/regress/hooks/hook-before-upgrade-topology.sql \
   $(RUNTESTFLAGS_INTERNAL) \

@@ -28,7 +28,7 @@ ERROR:  ST_FromFlatGeobuf: invalid datetime value "infinity"
 --- Exotic roundtrips ---
 E1|0|t|POINT(1.1 2.1)|f
 --- Type mismatch detection ---
-ERROR:  ST_FromFlatGeobuf: first column (feature id) must be integer, not text
+ERROR:  ST_FromFlatGeobuf: first column (feature id) must be smallint, integer, or bigint, not text
 ERROR:  ST_FromFlatGeobuf: second column must be geometry, not text
 FM3|0|POINT(1 2)
 ERROR:  flatgeobuf: column "val" type mismatch: file type "Long" is not compatible with PostgreSQL type text
@@ -48,4 +48,12 @@ ERROR:  inspect_table: Column 'geom' is not of geometry type
 FG1|11|t|33|value
 FG2|0|t|10
 FG2|1|t|
+FG_A3|2020-01-02|03:04:05|2020-01-02 03:04:05
+FG_A3|||
+FG_GEOGRAPHY|t
+FG_ID_INT2|0
+FG_ID_INT8|0
 FG3|t
+FG4|2020-01-02
+FG5|03:04:05
+FG6|2020-01-02 03:04:05

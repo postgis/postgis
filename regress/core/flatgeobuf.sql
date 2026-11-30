@@ -334,19 +334,37 @@ SELECT 'FG2', id, leading_null IS NULL, value
 FROM fgb_all_null_properties;
 DROP TABLE fgb_all_null_properties;
 
--- PostgreSQL types without FlatGeobuf property mappings are rejected.
+-- Temporal values use ISO strings so they can round-trip through a string column.
+CREATE TEMP TABLE fgb_a3_roundtrip (
+    id integer, geom geometry, date_value date, time_value time,
+    timestamp_value timestamp
+);
+INSERT INTO fgb_a3_roundtrip
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_a3_roundtrip, (
+    SELECT ST_AsFlatGeobuf(q) FROM (VALUES
+        ('POINT(1 1)'::geometry, '2020-01-02'::date, '03:04:05'::time,
+            '2020-01-02 03:04:05'::timestamp),
+        ('POINT(2 2)'::geometry, NULL::date, NULL::time, NULL::timestamp)
+    ) AS q(geom, date_value, time_value, timestamp_value)
+));
+SELECT 'FG_A3', date_value, time_value, timestamp_value
+FROM fgb_a3_roundtrip ORDER BY id;
+DROP TABLE fgb_a3_roundtrip;
+
+-- Non-NULL jsonb and bytea values remain unsupported.
 DO $$
 DECLARE
     type_sql text;
 BEGIN
-    FOREACH type_sql IN ARRAY ARRAY[
-        'date', 'time', 'timestamp without time zone', 'jsonb', 'bytea'
-    ] LOOP
+    FOREACH type_sql IN ARRAY ARRAY['jsonb', 'bytea'] LOOP
         BEGIN
-            EXECUTE format(
-                'SELECT ST_AsFlatGeobuf(q) FROM '
-                '(SELECT ST_MakePoint(0, 0) AS geom, NULL::%s AS value) q',
-                type_sql);
+            IF type_sql = 'jsonb' THEN
+                EXECUTE 'SELECT ST_AsFlatGeobuf(q) FROM '
+                    '(SELECT ST_MakePoint(0, 0) AS geom, ''{}''::jsonb AS value) q';
+            ELSE
+                EXECUTE 'SELECT ST_AsFlatGeobuf(q) FROM '
+                    '(SELECT ST_MakePoint(0, 0) AS geom, decode(''00'', ''hex'') AS value) q';
+            END IF;
             RAISE EXCEPTION 'ST_AsFlatGeobuf accepted property type %', type_sql;
         EXCEPTION WHEN OTHERS THEN
             IF SQLERRM LIKE 'ST_AsFlatGeobuf accepted property type %' THEN
@@ -359,6 +377,47 @@ BEGIN
     END LOOP;
 END $$;
 
+SELECT 'FG_GEOGRAPHY', ST_AsFlatGeobuf(q, false, 'g') IS NOT NULL
+FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) q;
+
+CREATE TEMP TABLE fgb_id_int2 (id smallint, geom geometry);
+INSERT INTO fgb_id_int2
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int2,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT2', id FROM fgb_id_int2;
+
+CREATE TEMP TABLE fgb_id_int8 (id bigint, geom geometry);
+INSERT INTO fgb_id_int8
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int8,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT8', id FROM fgb_id_int8;
+
 SELECT 'FG3', ST_AsFlatGeobuf(q) IS NOT NULL FROM (
     SELECT NULL::geometry, '2026-01-01 00:00:00+00'::timestamptz AS supported_value
 ) q;
+
+-- DateTime properties are converted to the target PostgreSQL type.
+SET TIME ZONE 'UTC';
+CREATE TEMP TABLE fgb_datetime_date (id integer, geom geometry, value date);
+SELECT 'FG4', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_date, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_time (id integer, geom geometry, value time);
+SELECT 'FG5', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_time, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_timestamp (id integer, geom geometry, value timestamp);
+SELECT 'FG6', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_timestamp, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+DROP TABLE fgb_datetime_date, fgb_datetime_time, fgb_datetime_timestamp;
+RESET TIME ZONE;

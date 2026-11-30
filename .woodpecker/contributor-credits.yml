@@ -1,7 +1,7 @@
 labels:
   platform: linux/amd64
 when:
-  event: [push, tag]
+  event: [push, pull_request, tag]
 
 clone:
   # Seed public objects from the mirror. The next step fetches the exact SHA from Gitea.

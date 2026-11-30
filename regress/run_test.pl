@@ -902,6 +902,7 @@ sub run_simple_sql
 	my $cmd = "psql -v \"VERBOSITY=terse\" "
 		. " -v \"regdir=$REGDIR\""
 		. " -v \"top_builddir=$TOP_BUILDDIR\""
+		. " -v \"schema=$OPT_SCHEMA.\""
 		. " -tXAq $DB < $sql > $tmpfile 2>&1";
 	#print($cmd);
 	my $rv = system($cmd);
@@ -1002,6 +1003,10 @@ sub run_simple_test
           . " -v \"regdir=$REGDIR\""
           . " -v \"top_builddir=$TOP_BUILDDIR\""
           . " -v \"schema=$OPT_SCHEMA.\""
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL'}) ? " -v \"projaccess_horizontal=$ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_VERTICAL'}) ? " -v \"projaccess_vertical=$ENV{'POSTGIS_PROJ_ACCESS_VERTICAL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL_REL'}) ? " -v \"projaccess_horizontal_rel=$ENV{'POSTGIS_PROJ_ACCESS_HORIZONTAL_REL'}\"" : "")
+	  . (defined($ENV{'POSTGIS_PROJ_ACCESS_VERTICAL_REL'}) ? " -v \"projaccess_vertical_rel=$ENV{'POSTGIS_PROJ_ACCESS_VERTICAL_REL'}\"" : "")
           . " -c \"SET search_path TO public,$OPT_SCHEMA,topology\""
           . " -tXAq -f $sqlfile $DB > $outfile 2>&1";
 	my $rv = system($cmd);
@@ -1638,6 +1643,9 @@ sub load_sql_file
         $cmd .= "-c 'SET search_path TO $OPT_SCHEMA,topology'";
         $cmd .= " -v \"opt_dumprestore=${OPT_DUMPRESTORE}\"";
         $cmd .= " -v \"regdir=$REGDIR\"";
+        # regdir is the source tree; hook fixtures need the out-of-tree stage.
+        $cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
+        $cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
         $cmd .= " -Xf $file $DB > $tmplog 2>&1";
         #print "  $file\n" if $VERBOSE;
         my $rv = system($cmd);
@@ -2062,15 +2070,16 @@ sub drop_spatial
 	{
 		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_rtpostgis.sql");
 	}
-	if ( $OPT_WITH_SFCGAL )
-	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_sfcgal.sql");
-	}
 	if ( $OPT_LEGACY )
 	{
 		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_legacy.sql");
 	}
 	load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_postgis.sql");
+	if ( $OPT_WITH_SFCGAL )
+	{
+		# Uninstall SFCGAL after core; the reverse order can leave dependent aliases behind.
+		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_sfcgal.sql");
+	}
 
   	return 1;
 }

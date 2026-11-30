@@ -449,6 +449,58 @@ FROM (VALUES
 ) AS t(id, wkt, buffer, clip)
 ORDER BY id;
 
+-- Exercise the simple-ring vertex and coordinate limits around their boundaries.
+WITH params AS (
+	SELECT 66 AS id, 128 AS n, 1000.0 AS cx, 1000.0 AS cy, 500.0 AS radius, 4096 AS extent
+	UNION ALL SELECT 67, 129, 1000, 1000, 500, 4096
+	UNION ALL SELECT 68, 64, 67108364, 67108364, 500, 134217728
+	UNION ALL SELECT 69, 64, 67108365, 67108364, 500, 134217728
+), points AS (
+	SELECT p.id, p.extent, p.n, i,
+		round(p.cx + (p.radius + ((i * 7 + p.id * 11) % 31)) * cos(i * 2 * pi() / p.n)) AS x,
+		round(p.cy + (p.radius + ((i * 7 + p.id * 11) % 31)) * sin(i * 2 * pi() / p.n)) AS y
+	FROM params p CROSS JOIN LATERAL generate_series(0, p.n - 1) AS i
+), lines AS (
+	SELECT id, extent, ST_MakeLine(ST_MakePoint(x, y) ORDER BY i) AS line
+	FROM points GROUP BY id, extent
+), rings AS (
+	SELECT id, extent, ST_MakePolygon(ST_AddPoint(line, ST_StartPoint(line))) AS geom
+	FROM lines
+)
+SELECT 'PG66', id, ST_NPoints(ST_AsMVTGeom(
+	geom,
+	ST_MakeEnvelope(0, 0, extent, extent, 0),
+	extent, 0, true))
+FROM rings ORDER BY id;
+
+-- geometry encoding tests
+-- Exercise MVT serialization, deserialization, and combination in a parallel aggregate.
+CREATE TABLE mvt_parallel_test AS
+    SELECT ST_MakePoint(12, 34) AS geom FROM generate_series(1, 100000);
+ANALYZE mvt_parallel_test;
+SET parallel_setup_cost = 0;
+SET parallel_tuple_cost = 0;
+SET min_parallel_table_scan_size = 0;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_settings WHERE name = 'debug_parallel_query') THEN
+        PERFORM set_config('debug_parallel_query', 'on', false);
+    ELSE
+        PERFORM set_config('force_parallel_mode', 'on', false);
+    END IF;
+END;
+$$;
+SET max_parallel_workers_per_gather = 0;
+CREATE TEMP TABLE mvt_parallel_serial AS
+    SELECT ST_AsMVT(q, 'parallel', 4096, 'geom') AS tile
+    FROM (SELECT geom FROM mvt_parallel_test) AS q;
+SET max_parallel_workers_per_gather = 4;
+SELECT 'parallel_serial', serial.tile = (
+    SELECT ST_AsMVT(q, 'parallel', 4096, 'geom')
+    FROM (SELECT geom FROM mvt_parallel_test) AS q)
+FROM mvt_parallel_serial AS serial;
+DROP TABLE mvt_parallel_test;
+
 -- geometry encoding tests
 SELECT 'TG1', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'base64') FROM (SELECT 1 AS c1,
 	ST_AsMVTGeom(ST_GeomFromText('POINT(25 17)'),

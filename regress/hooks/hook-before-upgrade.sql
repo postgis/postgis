@@ -1,3 +1,24 @@
+-- Keep a user dependency on an already-text srtext column through upgrade.
+-- Older schemas still needing a type change intentionally do not get this view.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+      AND attname = 'srtext'
+      AND atttypid = 'pg_catalog.text'::pg_catalog.regtype
+      AND NOT attisdropped
+  ) THEN
+    EXECUTE 'CREATE VIEW postgis_upgrade_test_srtext_view AS SELECT srtext FROM spatial_ref_sys';
+  END IF;
+END;
+$$;
+
+-- :regdir is the source tree, not the staged install in out-of-tree builds.
+\i :staged_scripts_dir/legacy.sql
+ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
+ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
+
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),
@@ -18,6 +39,12 @@ CREATE FUNCTION upgrade_test_unrelated.postgis_full_version()
 RETURNS text
 LANGUAGE sql IMMUTABLE
 AS $decoy$SELECT 'decoy'::text$decoy$;
+-- This signature is removed during a PostGIS upgrade. A pre-GT-1038 helper
+-- would find it through the decoy version function and rename user code.
+CREATE FUNCTION upgrade_test_unrelated._ST_DistanceRectTree(g1 geometry, g2 geometry)
+RETURNS geometry
+LANGUAGE sql IMMUTABLE
+AS 'SELECT $1';
 
 -- Every installed PostGIS extension schema is eligible for cleanup.
 DO $$

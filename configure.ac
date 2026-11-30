@@ -1158,6 +1158,7 @@ fi
 AC_ARG_WITH([projdatadir],
 	[AS_HELP_STRING([--with-projdatadir=PATH], [absolute path to trusted PROJ package data])],
 	[PROJ_PKG_DATA="$withval"
+	 PROJ_PKG_DATA_EXPLICIT=yes
 	 AC_DEFINE([POSTGIS_PROJ_PKG_DATA_EXPLICIT], [1], [Use only the specified PROJ package data directory])],
 	[if test -n "$PROJDIR"; then
 		PROJ_PKG_DATA="$PROJDIR/share/proj"
@@ -1168,6 +1169,21 @@ if test "$MINGWBUILD" = 1 && test -n "$PROJ_PKG_DATA" && command -v cygpath >/de
 	PROJ_PKG_DATA=$(cygpath -m "$PROJ_PKG_DATA")
 fi
 PROJ_PKG_DATA=$(printf '%s' "$PROJ_PKG_DATA" | sed 's,/*$,,')
+dnl Packaging-only builds without PostgreSQL do not need a runtime PROJ data path.
+if test "x$PG_CONFIG" != "xno"; then
+	case "$PROJ_PKG_DATA" in
+		/*|[[A-Za-z]]:[[\\/]]*) ;;
+		*) AC_MSG_ERROR([PROJ package data directory "$PROJ_PKG_DATA" is not an absolute path; set --with-projdatadir]) ;;
+	esac
+	if test ! -f "$PROJ_PKG_DATA/proj.db"; then
+		if test "x$PROJ_PKG_DATA_EXPLICIT" = "xyes"; then
+			 dnl Explicit paths can name data staged for runtime or a cross build.
+			AC_MSG_WARN([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db at build time])
+		else
+			AC_MSG_ERROR([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db; set --with-projdatadir])
+		fi
+	fi
+fi
 AC_DEFINE_UNQUOTED([POSTGIS_PROJ_PKG_DATA], ["$PROJ_PKG_DATA"], [Trusted PROJ package data directory])
 AC_CHECK_FUNCS([openat fstatat])
 

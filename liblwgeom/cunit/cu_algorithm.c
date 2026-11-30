@@ -1713,6 +1713,17 @@ test_median_robustness(void)
 	do_median_test("POLYGON((1 0,0 1,1 2,2 1,1 0))", NULL, LW_TRUE, 1000);
 	do_median_test("POLYGON((1 0,0 1,1 2,2 1,1 0))", NULL, LW_FALSE, 1000);
 
+	/* An interrupt must not return the unrefined initial centroid. */
+	{
+		LWGEOM *geom = lwgeom_from_wkt("MULTIPOINT((0 0),(10 0))", LW_PARSER_CHECK_NONE);
+		lwgeom_request_interrupt();
+		LWPOINT *result = lwgeom_median(geom, 1e-8, 100, LW_FALSE);
+		lwgeom_cancel_interrupt();
+		CU_ASSERT_PTR_NULL(result);
+		lwpoint_free(result);
+		lwgeom_free(geom);
+	}
+
 	/* Median point is included */
 	do_median_test(
 	    "MULTIPOINT ZM ("
@@ -1898,6 +1909,27 @@ test_lwpoly_construct_circle(void)
 }
 
 static void
+test_lwcurvepoly_force_clockwise_full_circle(void)
+{
+	LWGEOM *geom =
+	    lwgeom_from_wkt("CURVEPOLYGON(CIRCULARSTRING ZM (0 0 1 10,2 0 3 20,0 0 1 10))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(lwgeom_count_vertices(geom), 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+
+	lwgeom_force_clockwise(geom);
+	CU_ASSERT(lwgeom_count_vertices(geom) == 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+
+	lwgeom_force_counterclockwise(geom);
+	CU_ASSERT(lwgeom_count_vertices(geom) == 3);
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+	CU_ASSERT(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+	lwgeom_free(geom);
+}
+
+static void
 test_kmeans(void)
 {
 	static int cluster_size = 100;
@@ -1938,6 +1970,27 @@ test_kmeans(void)
 	lwfree(geoms);
 
 	return;
+}
+
+static void
+test_kmeans_overflowed_radius(void)
+{
+	LWGEOM *geoms[2];
+	int *clusters;
+
+	geoms[0] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 0, 0));
+	geoms[1] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 1e155, 0));
+
+	clusters = lwgeom_cluster_kmeans((const LWGEOM **)geoms, 2, 1, 1.0);
+	CU_ASSERT_PTR_NOT_NULL(clusters);
+	if (clusters)
+	{
+		CU_ASSERT_NOT_EQUAL(clusters[0], clusters[1]);
+		lwfree(clusters);
+	}
+
+	for (uint32_t i = 0; i < 2; i++)
+		lwgeom_free(geoms[i]);
 }
 
 static void
@@ -2037,9 +2090,11 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lw_arc_center);
 	PG_ADD_TEST(suite, test_point_density);
 	PG_ADD_TEST(suite, test_kmeans);
+	PG_ADD_TEST(suite, test_kmeans_overflowed_radius);
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
+	PG_ADD_TEST(suite, test_lwcurvepoly_force_clockwise_full_circle);
 	PG_ADD_TEST(suite, test_trim_bits);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);
 }

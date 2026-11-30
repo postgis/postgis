@@ -442,16 +442,36 @@ rt_pg_vsi_load_all_options(void)
 static bool
 rt_pg_vsi_option_is_path(const char *option)
 {
-	static const char *const path_markers[] = {
-	    "file", "path", "jar", "bundle", "credentials", "sslcert", "sslkey", NULL};
+	/*
+	 * Keep unknown path-valued options denied: an exact path allowlist would
+	 * accept new GDAL file options by default. The marker rule instead needs
+	 * explicit exceptions for the documented AWS profile names.
+	 */
+	static const char *const path_markers[] = {"file",
+						   "path",
+						   "jar",
+						   "bundle",
+						   "credentials",
+						   "sslcert",
+						   "sslkey",
+						   "cainfo",
+						   "capath",
+						   "netrc",
+						   "token_file",
+						   NULL};
+	static const char *const non_path_options[] = {"aws_profile", "aws_default_profile", NULL};
 	const char *const *marker;
+	const char *const *exception;
 
 	/* option_list_parse() has already lowercased the keys */
-	for (marker = path_markers; *marker; marker++)
+	for (exception = non_path_options; *exception; exception++)
 	{
-		if (strstr(option, *marker) != NULL)
-			return true;
+		if (strcmp(option, *exception) == 0)
+			return false;
 	}
+	for (marker = path_markers; *marker; marker++)
+		if (strstr(option, *marker))
+			return true;
 
 	return false;
 }
@@ -820,7 +840,10 @@ _PG_init(void)
 		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
 
 		if (drivers != NULL)
+		{
 			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+			rtpg_assignHookGDALEnabledDrivers(gdal_enabled_drivers, NULL);
+		}
 
 		elog(WARNING,
 		     "'%s' is already set and cannot be changed until you reconnect",

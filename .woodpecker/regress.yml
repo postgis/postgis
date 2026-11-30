@@ -134,6 +134,7 @@ steps:
       - <<: *steps-env
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" install
+      - if test "$${REGRESS_TARGET}" = installcheck-base; then make -C "$${BUILDDIR}/topology/test" check-pgtopo-import PGIS_REG_TMPDIR="$${BUILDDIR}/.tmp" PGTOPO_EXPORTER="$(command -v pgtopo_export)" PGTOPO_IMPORTER="$(command -v pgtopo_import)"; fi
       - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
 
   test-upgrades:

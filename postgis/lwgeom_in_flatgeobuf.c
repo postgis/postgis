@@ -116,7 +116,8 @@ flatgeobuf_type_compatible(uint8_t fgb_type, Oid pgtype)
 	case flatgeobuf_column_type_double:
 		return pgtype == FLOAT8OID;
 	case flatgeobuf_column_type_string:
-		return pgtype == TEXTOID || pgtype == VARCHAROID;
+		return pgtype == TEXTOID || pgtype == VARCHAROID || pgtype == DATEOID || pgtype == TIMEOID ||
+		       pgtype == TIMESTAMPOID;
 	case flatgeobuf_column_type_datetime:
 		return pgtype == DATEOID || pgtype == TIMEOID || pgtype == TIMESTAMPOID || pgtype == TIMESTAMPTZOID;
 	case flatgeobuf_column_type_json:
@@ -207,6 +208,7 @@ pgis_fromflatgeobuf(PG_FUNCTION_ARGS)
 	FuncCallContext *funcctx;
 
 	TupleDesc tupdesc;
+	Oid fid_type;
 	bytea *data;
 	MemoryContext oldcontext;
 
@@ -278,15 +280,15 @@ pgis_fromflatgeobuf(PG_FUNCTION_ARGS)
 					ctx->ctx->columns_size,
 					tupdesc->natts - 2)));
 
-		/* Positions 0 (fid) and 1 (geom) are fixed: the decoder writes an int4
-		 * fid into slot 0 and a geometry value into slot 1, so the target type's
-		 * first two columns must match or heap_form_tuple would interpret those
-		 * datums as the wrong (caller-declared) types. */
-		if (getBaseType(TupleDescAttr(tupdesc, 0)->atttypid) != INT4OID)
-			ereport(ERROR,
-				(errcode(ERRCODE_DATATYPE_MISMATCH),
-				 errmsg("ST_FromFlatGeobuf: first column (feature id) must be integer, not %s",
-					format_type_be(TupleDescAttr(tupdesc, 0)->atttypid))));
+		/* The decoder builds the feature ID Datum for the declared integer type. */
+		fid_type = getBaseType(TupleDescAttr(tupdesc, 0)->atttypid);
+		if (fid_type != INT2OID && fid_type != INT4OID && fid_type != INT8OID)
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_DATATYPE_MISMATCH),
+			     errmsg(
+				 "ST_FromFlatGeobuf: first column (feature id) must be smallint, integer, or bigint, not %s",
+				 format_type_be(TupleDescAttr(tupdesc, 0)->atttypid))));
 		if (getBaseType(TupleDescAttr(tupdesc, 1)->atttypid) != postgis_oid(GEOMETRYOID))
 			ereport(ERROR,
 				(errcode(ERRCODE_DATATYPE_MISMATCH),

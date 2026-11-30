@@ -34,6 +34,13 @@ SELECT 'poly boundary rhr side=left', ST_AsText(ST_Normalize(ST_Buffer(
 
 -- Reject a quadrant count whose multiplication by four would overflow GEOS.
 SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=536870912');
-SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=-3');
-SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=0');
+SELECT 'buffer option negative accepted',
+       NOT ST_IsEmpty(ST_Buffer('POINT(0 0)', 1, 'quad_segs=-3'));
+SELECT 'buffer option zero accepted',
+       NOT ST_IsEmpty(ST_Buffer('POINT(0 0)', 1, 'quad_segs=0'));
+SELECT 'buffer integer zero', ST_IsEmpty(ST_Buffer('POINT(0 0)', 1, 0));
+SELECT 'buffer option zero', ST_IsEmpty(ST_Buffer('POINT(0 0)', 1, 'quad_segs=0'));
+SELECT 'offset negative', ST_IsEmpty(ST_OffsetCurve('LINESTRING(0 0,1 0)', 1, 'quad_segs=-3'));
+SELECT 'buffer numeric prefix', ST_IsEmpty(ST_Buffer('POINT(0 0)', 1, 'quad_segs=8.0'));
+SELECT ST_Buffer('POINT(0 0)', 1, 'quad_segs=-2147483648');
 

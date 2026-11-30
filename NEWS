@@ -3,14 +3,23 @@ PostGIS 3.8.0dev
 
 PROJ file access from coordinate transformations is now restricted to
 superusers and roles with the privileges of pg_read_server_files. Other roles
-can read only the installed PROJ data directory. On PROJ 9.6 and later this
-also applies to CRS definitions loaded through SRIDs. On older PROJ versions
-those roles can no longer pass free-form CRS definitions or pipelines to
-ST_Transform and ST_TransformPipeline, SRIDs keep working, and a role able to
-write spatial_ref_sys can still install an SRID definition that opens a server
-file: restrict those write privileges and upgrade PROJ. Packagers must
-configure PostGIS with the absolute trusted PROJ data directory using
---with-projdatadir.
+can read only regular files directly in the compiled-in PROJ data directory.
+PROJ_DATA, PROJ_LIB, the projsync user-writable directory, subdirectories, and
+symbolic links are not visible to those roles. PROJ may silently select a
+different operation, so results can differ by role. Install required grids as
+regular files directly in the configured directory, or use a superuser or a
+role with pg_read_server_files. On PROJ 9.6 and later this also applies to
+coordinate definitions loaded through SRIDs. Packagers must configure PostGIS
+with the absolute trusted directory using --with-projdatadir; configure checks
+that it is absolute and contains proj.db.
+
+With PROJ older than 9.6, ordinary roles can no longer pass free-form CRS
+definitions or pipelines to ST_Transform and ST_TransformPipeline. Existing
+indexes, generated columns, and CHECK constraints using ST_Transform(geometry,
+text, ...) can make writes fail when evaluated by those roles. The manual's
+postgis.proj GUC page has a query to find dependent objects. Roles able to
+write spatial_ref_sys can still store definitions that open server files on
+older PROJ, so restrict those write privileges and upgrade PROJ.
 
 Out-db raster paths that need the network are now refused before GDAL contacts
 them unless postgis.gdal_enabled_drivers contains VSICURL or ENABLE_ALL. This
@@ -43,6 +52,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - GT-1108, [geometry] SP-GiST ND index scans prune branches by their XY
+          bounds: a selective &&& query visited every node before
+          (Darafei Praliaskouski)
  - #5176, GT-1052, [raster] raster2pgsql loads TIFFs stored in wide strips about
           1000 times faster (87 s to 0.1 s in our test): each strip is decoded
           once instead of once per tile (requested by Regina Obe;
@@ -93,6 +105,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1108, ST_GeomFromMARC21 rejects coordinate literals with misplaced
+          separators (Darafei Praliaskouski)
+ - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
+          time and timestamp according to the target column type
+          (Darafei Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)
@@ -209,14 +226,18 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
+          (Darafei Praliaskouski)
  - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
-          security-barrier views (requested by Sandro Santilli;
-          implemented by Darafei Praliaskouski)
+          security-barrier views; non-leakproof spatial operators use default
+          selectivity under row-level security or security-barrier views
+          (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
  - GT-811, Remove pointer addresses from error and notice messages (Andrew Kroh)
  - GT-943, Make legacy Estimated_Extent use caller privileges
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
- - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
-          statistics (reported by Sven Klemm / Tiger Data;
+ - GT-1005, ST_EstimatedExtent and spatial statistics functions
+          reject access without table privileges or under row-level security
+          (reported by Sven Klemm / Tiger Data;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-814, [raster] Respect the enabled GDAL drivers setting (Andrew Kroh)
  - GT-857, [raster] Validate map-algebra callback signatures and privileges
@@ -283,6 +304,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Hardening *
 
+ - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
+          that expand more than 10000 times instead of exhausting memory
+          (Darafei Praliaskouski)
  - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting and keep
           complete ST_Dump paths (reported by dmyzl;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
