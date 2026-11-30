@@ -750,8 +750,9 @@ rt_raster_deserialize_failed(rt_raster raster, uint32_t nbands)
 static rt_raster
 rt_raster_deserialize_truncated(const char *caller, rt_raster raster, uint32_t band_index, const char *field)
 {
+	rt_raster_deserialize_failed(raster, band_index + 1);
 	rterror("%s: Premature end of serialized raster reading band %u %s", caller, band_index, field);
-	return rt_raster_deserialize_failed(raster, band_index + 1);
+	return NULL;
 }
 
 /**
@@ -807,8 +808,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	memcpy(rast, serialized, sizeof(struct rt_raster_serialized_t));
 	if (!pg_varlena && rast->size != serialized_size)
 	{
-		rterror("%s: Serialized raster size does not match input length", __func__);
 		rtdealloc(rast);
+		rterror("%s: Serialized raster size does not match input length", __func__);
 		return NULL;
 	}
 	if (pg_varlena)
@@ -827,15 +828,15 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	RASTER_DEBUG(3, "rt_raster_deserialize: Allocating memory for bands");
 	if (!rt_util_size_mul(rast->numBands, sizeof(rt_band), &bands_size))
 	{
-		rterror("%s: Too many bands", __func__);
 		rtdealloc(rast);
+		rterror("%s: Too many bands", __func__);
 		return NULL;
 	}
 	rast->bands = rtalloc(bands_size);
 	if (!rast->bands)
 	{
-		rterror("%s: Out of memory allocating bands", __func__);
 		rtdealloc(rast);
+		rterror("%s: Out of memory allocating bands", __func__);
 		return NULL;
 	}
 
@@ -852,8 +853,9 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		rt_band band = rtalloc(sizeof(*band));
 		if (!band)
 		{
+			rt_raster_deserialize_failed(rast, i);
 			rterror("%s: Out of memory allocating rt_band during deserialization", __func__);
-			return rt_raster_deserialize_failed(rast, i);
+			return NULL;
 		}
 		memset(band, 0, sizeof(struct rt_band_t));
 
@@ -864,9 +866,14 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
+		if (band->pixtype > PT_64BF)
+		{
+			/* Clean up before raising: the error handler may not return. */
+			rt_raster_deserialize_failed(rast, i + 1);
+			rterror("%s: Invalid pixel type for band %u", __func__, i);
+			return NULL;
+		}
 		pixbytes = rt_pixtype_size_for(__func__, band->pixtype);
-		if (pixbytes < 1)
-			return rt_raster_deserialize_failed(rast, i + 1);
 
 		RASTER_DEBUGF(
 		    3, "rt_raster_deserialize: band %u with pixel type %s", i, rt_pixtype_name(band->pixtype));
@@ -936,8 +943,9 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			break;
 		}
 		default: {
+			rt_raster_deserialize_failed(rast, i + 1);
 			rterror("%s: Unknown pixeltype %d", __func__, band->pixtype);
-			return rt_raster_deserialize_failed(rast, i + 1);
+			return NULL;
 		}
 		}
 
@@ -962,15 +970,17 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			pathend = memchr(ptr, '\0', rt_util_size_from_signed(end - ptr));
 			if (!pathend)
 			{
+				rt_raster_deserialize_failed(rast, i + 1);
 				rterror("%s: Unterminated offline band path", __func__);
-				return rt_raster_deserialize_failed(rast, i + 1);
+				return NULL;
 			}
 			pathlen = rt_util_size_from_signed(pathend - ptr);
 			band->data.offline.path = rtalloc(pathlen + 1);
 			if (!band->data.offline.path)
 			{
+				rt_raster_deserialize_failed(rast, i + 1);
 				rterror("%s: Could not allocate memory for offline band path", __func__);
-				return rt_raster_deserialize_failed(rast, i + 1);
+				return NULL;
 			}
 
 			memcpy(band->data.offline.path, ptr, pathlen);
