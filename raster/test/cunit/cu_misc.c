@@ -141,6 +141,8 @@ static void
 test_util_gdal_open(void)
 {
 	extern char *gdal_enabled_drivers;
+	/* GDAL before 3.6 cannot prove this nested path is local. */
+	rt_util_gdal_set_vsi_enabled(true);
 	char *saved_drivers = gdal_enabled_drivers;
 	/* The legacy VSICURL gate also covers local VSI paths. */
 	const char *path = "/vsisubfile/0," POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
@@ -171,7 +173,12 @@ test_util_gdal_open(void)
 		GDALClose(ds);
 
 	/* enabled drivers, no VSICURL */
+#if POSTGIS_GDAL_VERSION >= 30600
 	gdal_enabled_drivers = enabled;
+#else
+	/* Without VSIIsLocal(), even a local archive cannot be distinguished safely. */
+	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(local_zip));
+#endif
 	ds = rt_util_gdal_open("/vsicurl/http://download.osgeo.org/gdal/data/gtiff/small_world.tif", GA_ReadOnly, 0);
 	CU_ASSERT(ds == NULL);
 
