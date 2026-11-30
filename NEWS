@@ -47,6 +47,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - #2325, GH-1036, Set nodata for multiple raster bands (Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
 
