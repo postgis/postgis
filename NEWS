@@ -292,7 +292,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-888, Quote identifiers in ST_FindExtent dynamic queries
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-868, Quote identifiers when creating tables from FlatGeobuf
-          (reported by code 666; fixed by Ariel Mashraki)
+          (reported by MPGODMATCH; fixed by Ariel Mashraki)
  - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
           (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-988, [topology] Quote TopoGeometry constraint identifiers
