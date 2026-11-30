@@ -29,6 +29,8 @@ PostGIS 3.4.7
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
           (Darafei Praliaskouski)
+ - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+          versions whose option list omits it (Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
