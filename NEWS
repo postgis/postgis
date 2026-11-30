@@ -37,6 +37,10 @@ PostGIS 3.4.7
           to a hierarchical TopoGeometry (Darafei Praliaskouski)
  - #2038, GT-434, [topology] Node lines against edges moved by start snaps
    (reported by Wim Nederend; fixed by Darafei Praliaskouski)
+ - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
+          TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
+          Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
+          Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
