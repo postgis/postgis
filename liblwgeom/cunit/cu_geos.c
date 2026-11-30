@@ -205,7 +205,29 @@ test_geos_intersection_rectangle_shortcut(void)
 			/* A zero grid uses floating-precision overlay and skips the shortcut. */
 			LWGEOM *expected = lwgeom_intersection_prec(first, second, 0);
 			LWGEOM *out = lwgeom_intersection(first, second);
-			CU_ASSERT_TRUE((expected && out) ? lwgeom_same(out, expected) : out == expected);
+			if (geom->type == TINTYPE)
+			{
+				/* GEOS 3.10 precision overlay rejects TINs; ordinary overlay returns their polygonal
+				 * intersection. Compare with GEOS topological equality because overlay output ordering
+				 * differs across GEOS versions. */
+				LWGEOM *tin_expected =
+				    lwgeom_from_wkt("POLYGON((1 1,1 2,2 1,1 1))", LW_PARSER_CHECK_NONE);
+				GEOSGeometry *geos_out = out ? LWGEOM2GEOS(out, 0) : NULL;
+				GEOSGeometry *geos_expected = LWGEOM2GEOS(tin_expected, 0);
+				CU_ASSERT_TRUE(geos_out && geos_expected);
+				if (geos_out && geos_expected)
+					CU_ASSERT_EQUAL(GEOSEquals(geos_out, geos_expected), 1);
+				if (geos_out)
+					GEOSGeom_destroy(geos_out);
+				if (geos_expected)
+					GEOSGeom_destroy(geos_expected);
+				lwgeom_free(tin_expected);
+			}
+			else
+			{
+				CU_ASSERT_TRUE((expected && out) ? lwgeom_same(out, expected) : out == expected);
+			}
+
 			lwgeom_free(expected);
 			lwgeom_free(out);
 		}
