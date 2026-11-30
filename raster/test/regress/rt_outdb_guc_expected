@@ -55,7 +55,7 @@ size_local_gtiff|ok
 timestamp_local_gtiff|ok
 WARNING:  VSICURL set.
 local_zip_metadata_with_vsi|t
-local_zip_metadata|t
+local_zip_metadata_matches_policy|t
 WARNING:  VSICURL set.
 WARNING:  VSICURL set.
 local_zip_member_metadata_with_vsi|t
