@@ -974,6 +974,8 @@ sub run_simple_test
 		return 0;
 	}
 
+	$expected = orioledb_expected_file($expected);
+
 	if ( ! $OPT_EXPECT )
 	{
 		if ( ! -r "$expected" )
@@ -1017,6 +1019,11 @@ sub run_simple_test
 
 	# Strip the lines we don't care about
 	@lines = grep(!/^\s+$/, @lines);
+
+	# OrioleDB storage: drop the informational bridge-index notice (and its
+	# DETAIL) emitted on non-btree index creation, so heap expected files match.
+	@lines = grep(!/^(psql.*)?NOTICE:  index bridging is enabled for orioledb table /, @lines);
+	@lines = grep(!/^(psql.*)?DETAIL:  index access method '.*' is (supported only via|requested with) index bridging for OrioleDB table/, @lines);
 
 	# Morph values into expected forms
 	for ( my $i = 0; $i < @lines; $i++ )
@@ -1065,6 +1072,19 @@ sub run_simple_test
 	}
 
 	return 1;
+}
+
+# OrioleDB storage (e.g. initdb with PG_TEST_INITDB_TABLE_AM=orioledb):
+# prefer <expected>.orioledb where plans or physical layout legitimately
+# differ from heap (e.g. Custom Scan nodes, BRIN range counts).
+sub orioledb_expected_file
+{
+	my $expected = shift;
+	my $orioledb_expected = "${expected}.orioledb";
+
+	return $expected unless -r $orioledb_expected;
+	return sql("SHOW default_table_access_method") eq 'orioledb' ?
+		$orioledb_expected : $expected;
 }
 
 sub endian_expected_file
