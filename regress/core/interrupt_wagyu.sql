@@ -22,9 +22,7 @@ SELECT ST_AsMVTGeom(geom, ST_MakeEnvelope(-0.5, -0.5, 0.5, 0.5), 4096, 0, true)
 FROM _wagyu_input;
 ROLLBACK;
 
-SELECT _timecheck('Wagyu clipping', '350ms');
+SELECT _timecheck('Wagyu clipping');
 
-DROP FUNCTION _timecheck(text, interval);
 DROP FUNCTION _timecheck(text);
-DROP FUNCTION _timecheck_baseline(text);
 DROP FUNCTION _timecheck_start();
