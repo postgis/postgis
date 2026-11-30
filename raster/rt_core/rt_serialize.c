@@ -1097,15 +1097,11 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 rt_raster
 rt_raster_deserialize_with_size(const void *serialized, size_t serialized_size, int header_only)
-{
-	return rt_raster_deserialize_with_size_internal(serialized, serialized_size, header_only, FALSE);
-}
+{ return rt_raster_deserialize_with_size_internal(serialized, serialized_size, header_only, FALSE); }
 
 rt_raster
 rt_raster_deserialize_pgraster(const void *serialized, size_t serialized_size, int header_only)
-{
-	return rt_raster_deserialize_with_size_internal(serialized, serialized_size, header_only, TRUE);
-}
+{ return rt_raster_deserialize_with_size_internal(serialized, serialized_size, header_only, TRUE); }
 
 rt_raster
 rt_raster_deserialize(void *serialized, int header_only)
