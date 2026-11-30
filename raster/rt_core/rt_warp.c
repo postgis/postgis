@@ -204,7 +204,6 @@ rt_raster_gdal_warp(rt_raster raster,
 	char *dst_options[] = {"SUBCLASS=VRTWarpedDataset", NULL};
 	_rti_warp_arg arg = NULL;
 
-	int nodata_count = 0;
 	int has_nodata_count = 0;
 
 	GDALRasterBandH band;
