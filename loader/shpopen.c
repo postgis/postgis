@@ -1285,9 +1285,9 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
     if( nVertices > 0 )
     {
         size_t nSize = sizeof(double) * nVertices;
-	psObject->padfX = STATIC_CAST(double *, padfX ? malloc(nSize) : calloc(sizeof(double), nVertices));
-	psObject->padfY = STATIC_CAST(double *, padfY ? malloc(nSize) : calloc(sizeof(double), nVertices));
-	psObject->padfZ = STATIC_CAST(double *, padfZ &&bHasZ ? malloc(nSize) : calloc(sizeof(double), nVertices));
+	psObject->padfX = STATIC_CAST(double *, padfX ? malloc(nSize) : calloc(nVertices, sizeof(double)));
+	psObject->padfY = STATIC_CAST(double *, padfY ? malloc(nSize) : calloc(nVertices, sizeof(double)));
+	psObject->padfZ = STATIC_CAST(double *, padfZ &&bHasZ ? malloc(nSize) : calloc(nVertices, sizeof(double)));
 	psObject->padfM = STATIC_CAST(double *, padfM &&bHasM ? malloc(nSize) : calloc(nVertices, sizeof(double)));
 	if (!psObject->padfX || !psObject->padfY || !psObject->padfZ || !psObject->padfM)
 	{
