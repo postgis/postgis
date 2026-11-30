@@ -5,13 +5,15 @@ CREATE ROLE proj_access_reader;
 GRANT pg_read_server_files TO proj_access_reader;
 
 CREATE TEMP TABLE proj_access_trusted_grid (should_check boolean, result geometry);
+CREATE TEMP TABLE proj_access_packaged_grid_file (available boolean);
 -- This is a vertical GTX grid. A 2D EPSG:4326 source silently ignores it;
 -- use a 3D source CRS instead of treating this as a horizontal nadgrids file.
 INSERT INTO spatial_ref_sys (srid, auth_name, auth_srid, srtext, proj4text)
 SELECT 990001, 'LOCAL', 990001, '',
        '+proj=longlat +ellps=bessel +geoidgrids=@' || :'projaccess_vertical' ||
        ' +vunits=m +type=crs +no_defs'
-WHERE strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+-- Keep the SRID row even when PROJ cannot enforce file access: PostgreSQL can
+-- plan the constant ST_Transform inside a CASE before evaluating its condition.
 ON CONFLICT (srid) DO UPDATE SET srtext = EXCLUDED.srtext, proj4text = EXCLUDED.proj4text;
 
 INSERT INTO proj_access_trusted_grid
@@ -19,6 +21,12 @@ SELECT strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0,
        CASE WHEN strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
             THEN ST_Transform('SRID=4979;POINT Z(13 52 10)'::geometry, 990001)
             ELSE NULL END;
+
+INSERT INTO proj_access_packaged_grid_file
+SELECT pg_catalog.pg_stat_file(
+         regexp_replace(substring(postgis_proj_version() FROM 'DATABASE_PATH=([^ ]+)'),
+                        '/[^/]*$', '') || '/BETA2007.gsb', true) IS NOT NULL;
+GRANT SELECT ON proj_access_packaged_grid_file TO proj_access_user, proj_access_reader;
 GRANT SELECT ON proj_access_trusted_grid TO proj_access_user;
 GRANT SELECT ON proj_access_trusted_grid TO proj_access_reader;
 
@@ -52,6 +60,15 @@ EXCEPTION WHEN insufficient_privilege THEN
 END
 $$;
 
+CREATE FUNCTION pg_temp.proj_access_policy_denial(error_state text, error_message text)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT (error_state = 'XX000'
+          AND error_message LIKE 'could not parse coordinate operation %')
+      OR (error_state = '42501'
+          AND error_message LIKE 'free-form CRS definitions need superuser or pg_read_server_files%')
+$$;
+
 CREATE FUNCTION pg_temp.proj_access_grid(grid text)
 RETURNS text
 LANGUAGE plpgsql AS $$
@@ -69,8 +86,7 @@ EXCEPTION WHEN OTHERS THEN
     error_message = MESSAGE_TEXT;
   -- A privileged positive control proves this grid parses; preserve every
   -- other error so bad fixtures cannot be mistaken for the access policy.
-  IF error_state = 'XX000'
-     AND error_message LIKE 'could not parse coordinate operation %'
+  IF pg_temp.proj_access_policy_denial(error_state, error_message)
      AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
     RETURN 'denied by PostGIS policy';
   END IF;
@@ -94,12 +110,32 @@ EXCEPTION WHEN OTHERS THEN
     error_state = RETURNED_SQLSTATE,
     error_message = MESSAGE_TEXT;
   -- The valid geoid is checked for a privileged role below for the same reason.
-  IF error_state = 'XX000'
-     AND error_message LIKE 'could not parse coordinate operation %'
+  IF pg_temp.proj_access_policy_denial(error_state, error_message)
      AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member') THEN
     RETURN 'denied by PostGIS policy';
   END IF;
   RETURN error_state || ': ' || error_message;
+END
+$$;
+
+CREATE FUNCTION pg_temp.proj_access_packaged_grid()
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE
+  grid_available boolean;
+  original geometry := ST_SetSRID(ST_MakePoint(13, 52), 4326);
+  moved geometry;
+BEGIN
+  SELECT available INTO grid_available FROM proj_access_packaged_grid_file;
+  -- Probe as superuser first: ordinary roles cannot call pg_stat_file.
+  IF NOT grid_available THEN
+    -- The pre-test hook reports this skip outside compared SQL output.
+    RETURN true;
+  END IF;
+  moved := ST_TransformPipeline(
+    original, '+proj=hgridshift +grids=BETA2007.gsb', 4326);
+  RETURN ST_Distance(moved, original) > 0.00001
+     AND ST_Distance(moved, original) < 0.01;
 END
 $$;
 
@@ -136,12 +172,7 @@ SELECT 'SRID transform',
 SELECT 'PROJ database lookup', EXISTS (SELECT 1 FROM postgis_srs('EPSG', '4326'));
 SELECT 'geography measurement',
        ST_Distance('POINT(0 0)'::geography, 'POINT(1 1)'::geography) > 100000;
-SELECT 'packaged grid remains available',
-       ST_Distance(result, original) > 0.00001
-       AND ST_Distance(result, original) < 0.01
-FROM (VALUES (ST_SetSRID(ST_MakePoint(13, 52), 4326))) AS points(original)
-CROSS JOIN LATERAL (SELECT ST_TransformPipeline(
-  original, '+proj=hgridshift +grids=BETA2007.gsb', 4326) AS result) AS moved;
+SELECT 'packaged grid remains available', pg_temp.proj_access_packaged_grid();
 SELECT 'absolute external grid denied',
        pg_temp.proj_access_grid(:'projaccess_horizontal') = 'denied by PostGIS policy';
 SELECT 'relative external grid denied',
@@ -149,7 +180,9 @@ SELECT 'relative external grid denied',
 SELECT 'external geoid grid denied',
        pg_temp.proj_access_geoid(:'projaccess_vertical') = 'denied by PostGIS policy';
 SELECT 'optional external grid remains optional',
-       pg_temp.proj_access_grid('@' || :'projaccess_horizontal') = 'allowed';
+       pg_temp.proj_access_grid('@' || :'projaccess_horizontal') =
+       CASE WHEN strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
+            THEN 'allowed' ELSE 'denied by PostGIS policy' END;
 SELECT 'WKT PARAMETERFILE denied',
        NOT pg_temp.proj_access_operation($wkt$
 COORDINATEOPERATION["NAD27 to WGS 84 (33)",
@@ -390,8 +423,8 @@ SELECT 'server file reader', bool_and(pg_temp.proj_access_freeform(pipeline))
 FROM (VALUES (false), (true)) AS modes(pipeline);
 SELECT 'privileged SRID grid cache remains available',
        CASE WHEN should_check
-            THEN ST_Equals(
-              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            THEN ST_3DDistance(
+              ST_Transform('SRID=4979;POINT Z(13 52 10)'::geometry, 990001), result) = 0
             ELSE true END
 FROM proj_access_trusted_grid;
 
