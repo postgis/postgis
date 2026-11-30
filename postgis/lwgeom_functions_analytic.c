@@ -674,9 +674,7 @@ LWGEOM_line_substring(PG_FUNCTION_ARGS)
  */
 static double
 determineSide(const POINT2D *seg1, const POINT2D *seg2, const POINT2D *point)
-{
-	return ((seg2->x - seg1->x) * (point->y - seg1->y) - (point->x - seg1->x) * (seg2->y - seg1->y));
-}
+{ return ((seg2->x - seg1->x) * (point->y - seg1->y) - (point->x - seg1->x) * (seg2->y - seg1->y)); }
 
 /*
  * This function doesn't test that the point falls on the line defined by
