@@ -167,6 +167,8 @@ test_util_gdal_open(void)
 	if (ds)
 		GDALClose(ds);
 
+	/* GDAL before 3.6 cannot prove this nested path is local. */
+	rt_util_gdal_set_vsi_enabled(true);
 	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
 	cu_error_msg_reset();
 	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
@@ -197,7 +199,12 @@ test_util_gdal_path_policy(void)
 	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(NULL));
 	for (uint32_t i = 0; i < 3; i++)
 		CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(nested_handlers[i]));
+#if POSTGIS_GDAL_VERSION >= 30600
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(local_zip));
+#else
+	/* Without VSIIsLocal(), even a local archive cannot be distinguished safely. */
+	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(local_zip));
+#endif
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/vsimem/a.tif"));
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/tmp/a.tif"));
 
