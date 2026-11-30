@@ -7,16 +7,17 @@ set client_min_messages to WARNING;
 -- ST_Segmentize
 -----------------
 
--- Loaded-runner scheduling delay can exceed a fixed threshold after PostgreSQL
--- has already canceled the statement, so measure the local baseline instead.
+CREATE TEMP TABLE _segmentize_input AS
+SELECT ST_Collect(ST_MakeLine(ST_Point(i, 0), ST_Point(i + 0.5, 0))) AS geom
+FROM generate_series(1, 100) AS i;
+
 SELECT _timecheck_start();
-SELECT pg_sleep(2);
-SELECT _timecheck_baseline('segmentize');
 
 BEGIN;
 SET LOCAL statement_timeout TO 100;
 -- would run for many seconds if uninterruptible...
-SELECT 'segmentize', ST_NPoints(ST_Segmentize(ST_MakeLine(ST_Point(4,39), ST_Point(1,41)), 1e-8));
+SELECT 'segmentize', bool_and(ST_Segmentize(geom, 1e-6) IS NOT NULL)
+FROM _segmentize_input CROSS JOIN generate_series(1, 30);
 ROLLBACK;
 
 SELECT _timecheck('segmentize');
@@ -24,6 +25,5 @@ SELECT _timecheck('segmentize');
 SELECT '1',ST_AsText(ST_Segmentize('LINESTRING(0 0,4 0)'::geometry, 2));
 
 DROP FUNCTION _timecheck(text);
-DROP FUNCTION _timecheck(text, interval);
-DROP FUNCTION _timecheck_baseline(text);
 DROP FUNCTION _timecheck_start();
+DROP TABLE _segmentize_input;
