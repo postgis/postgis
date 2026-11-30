@@ -110,6 +110,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
           time and timestamp according to the target column type
           (Darafei Praliaskouski)
+ - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+          versions whose option list omits it (Darafei Praliaskouski)
  - GT-1095, Keep GEOS simplicity errors distinct from false topology results
           (Darafei Praliaskouski)
  - GT-1095, Preserve point-in-curve errors instead of reporting boundary
