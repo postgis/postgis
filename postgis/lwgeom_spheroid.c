@@ -173,9 +173,7 @@ mu2(double azimuth, SPHEROID *sphere)
  */
 double
 bigA(double u2)
-{
-	return 1.0 + u2 / 256.0 * (64.0 + u2 * (-12.0 + 5.0 * u2));
-}
+{ return 1.0 + u2 / 256.0 * (64.0 + u2 * (-12.0 + 5.0 * u2)); }
 
 /*
  * Support function for distance calc
@@ -186,9 +184,7 @@ bigA(double u2)
  */
 double
 bigB(double u2)
-{
-	return u2 / 512.0 * (128.0 + u2 * (-64.0 + 37.0 * u2));
-}
+{ return u2 / 512.0 * (128.0 + u2 * (-64.0 + 37.0 * u2)); }
 
 double
 distance_ellipse(double lat1, double long1, double lat2, double long2, SPHEROID *sphere)
