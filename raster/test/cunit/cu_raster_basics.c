@@ -23,6 +23,7 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include <setjmp.h>
 
 static void
 test_raster_new(void)
@@ -241,6 +242,15 @@ static void *poisoned_allocations[32];
 static size_t poisoned_allocation_count;
 static size_t poisoned_largest_allocation;
 static size_t poisoned_foreign_deallocations;
+static jmp_buf raster_deserialize_error_jmp;
+
+static void
+raster_deserialize_longjmp_error_handler(const char *fmt, va_list ap)
+{
+	(void)fmt;
+	(void)ap;
+	longjmp(raster_deserialize_error_jmp, 1);
+}
 
 static void *
 raster_overflow_allocator(size_t size)
@@ -502,6 +512,37 @@ test_raster_band_duplicate_allocation_failure_cleanup(void)
 }
 
 static void
+test_raster_deserialize_frees_before_raising_truncation_error(void)
+{
+	static const union {
+		struct rt_raster_serialized_t header;
+		uint8_t bytes[72];
+	} testcase = {.bytes = {
+			  0x41, 0x00, 0x00, 0x00, 0x20, 0x20, 0x01, 0x00, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
+			  0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
+			  0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
+			  0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
+			  0x20, 0x20, 0x20, 0x20, 0xc9, 0x20, 0x20, 0x20, 0x20, 0x20, 0x00, 0x20,
+		      }};
+
+	poisoned_allocator_reset();
+	rt_set_handlers(poisoned_allocator,
+			default_rt_reallocator,
+			poisoned_deallocator,
+			raster_deserialize_longjmp_error_handler,
+			default_rt_info_handler,
+			default_rt_warning_handler);
+
+	/* The serialized header ends before its out-db band number. */
+	if (setjmp(raster_deserialize_error_jmp) == 0)
+		(void)rt_raster_deserialize((void *)testcase.bytes, FALSE);
+
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
+		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
+	cu_install_raster_handlers();
+}
+
+static void
 test_raster_size_aware_roundtrips(void)
 {
 	rt_raster raster;
@@ -560,5 +601,6 @@ raster_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_deserialize_pgraster_uses_input_length);
 	PG_ADD_TEST(suite, test_raster_readers_destroy_only_initialized_bands);
 	PG_ADD_TEST(suite, test_raster_band_duplicate_allocation_failure_cleanup);
+	PG_ADD_TEST(suite, test_raster_deserialize_frees_before_raising_truncation_error);
 	PG_ADD_TEST(suite, test_raster_size_aware_roundtrips);
 }
