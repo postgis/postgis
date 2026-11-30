@@ -117,6 +117,7 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	int32 typmod_type = TYPMOD_GET_TYPE(typmod);
 	int32 typmod_z = TYPMOD_GET_Z(typmod);
 	int32 typmod_m = TYPMOD_GET_M(typmod);
+	bool is_geodetic;
 
 	POSTGIS_DEBUG(2, "Entered function");
 
@@ -140,7 +141,7 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	{
 		LWPOINT *empty_point = lwpoint_construct_empty(geom_srid, geom_z, geom_m);
 		geom_type = POINTTYPE;
-		bool is_geodetic = gserialized_is_geodetic(gser);
+		is_geodetic = gserialized_is_geodetic(gser);
 		/* Do not pfree(gser): it may be the caller's own datum. Count on the
 		 * caller memory context cleaning up the dangling gserialized (as the
 		 * MULTI-promotion branch below does). */
