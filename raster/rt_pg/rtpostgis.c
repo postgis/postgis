@@ -430,7 +430,8 @@ rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 	for (i = 0; i < olist_sz; i += 2)
 	{
 		found = stringlist_find(vsi_option_stringlist, olist[i]);
-		if (!found)
+		/* GDAL documents AWS_PROFILE since 3.2, but older VSI metadata omits it. */
+		if (!found && strcmp(olist[i], "aws_profile") != 0)
 		{
 			elog(WARNING, "'%s' is not a legal VSI network file option", olist[i]);
 			pfree(newoptions);
