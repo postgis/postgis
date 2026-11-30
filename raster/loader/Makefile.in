@@ -83,10 +83,14 @@ LDFLAGS = \
 
 all: $(RASTER2PGSQL)
 
-raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h ../../loader/loader_actions.h
+rtloader_encoding.o: rtloader_encoding.c rtloader_encoding.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
 
-$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o
+raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h ../../loader/loader_actions.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
+
+
+$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o rtloader_encoding.o
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
 installdir:

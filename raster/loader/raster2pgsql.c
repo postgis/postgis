@@ -26,6 +26,7 @@
  */
 
 #include "raster2pgsql.h"
+#include "rtloader_encoding.h"
 #include "raster2pgsql_cache.h"
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
