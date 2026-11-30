@@ -8,6 +8,9 @@ PostGIS 3.2.11
 
  - GT-1114, Test local VSI path policy safely with GDAL 3.5
           (Darafei Praliaskouski)
+
+ - GT-1111, Use one 3100 ms tolerance for interrupt tests
+          (Darafei Praliaskouski)
  - GT-1108, Recompute TWKB bounds for mixed-dimension collections
           (Darafei Praliaskouski)
 

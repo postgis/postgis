@@ -7,10 +7,11 @@ DECLARE
   lap INTERVAL;
 BEGIN
   lap := now()-t FROM _time;
-  -- The preceding query's expected ERROR proves it was cancelled. Keep wall-clock
-  -- timing out of the stable output, since loaded CI workers can delay reporting
-  -- after PostgreSQL has already interrupted the statement.
-  ret := label || ' interrupted';
+  IF lap <= tolerated THEN
+    ret := label || ' interrupted on time';
+  ELSE
+    ret := label || ' interrupted late';
+  END IF;
   UPDATE _time SET t = now();
   RETURN ret;
 END;
@@ -32,6 +33,7 @@ UPDATE _time SET t = now(); -- reset time as creating tables spends some
 -- ST_Buffer
 -----------------
 
+UPDATE _time SET t = clock_timestamp();
 BEGIN;
 SET LOCAL statement_timeout TO 100;
 
@@ -40,7 +42,7 @@ ROLLBACK;
 --( select (st_dumppoints(st_buffer(st_makepoint(0,0),10000,100000))).geom g) foo;
 -- it may take some more to interrupt st_buffer, see
 -- https://travis-ci.org/postgis/postgis/builds/40211116#L2222-L2223
-SELECT _timecheck('buffer', '300ms');
+SELECT _timecheck('buffer', '3100ms');
 
 -- Not affected by old timeout
 SELECT '1', ST_NPoints(ST_Buffer('POINT(4 0)'::geometry, 2, 1));
