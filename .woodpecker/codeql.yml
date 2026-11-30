@@ -54,11 +54,13 @@ steps:
         --ram=2048
         --source-root="$${CI_WORKSPACE}"
         --command=ci/woodie/codeql_build.sh
+      # The full security-and-quality suite (GitHub Actions already runs the default one). CodeQL gives
+      # the Java heap about a third of --ram: at 2048 GuardedFree.ql ran out of its 692 MiB heap.
       - >-
         "$${CODEQL_HOME}/codeql" database analyze "$${CODEQL_DB}"
         cpp-security-and-quality.qls
         --threads=1
-        --ram=2048
+        --ram=6144
         --format=sarif-latest
         --output="$${CODEQL_SARIF}"
       - >-
