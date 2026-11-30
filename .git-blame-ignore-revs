@@ -330,3 +330,15 @@ b03c0f157285feb6a60248c59b1b7876973e55d9
 e562e3295c343a7080a539668570041d02db0597
 # 2026-11-28 Darafei Praliaskouski: Format rectangle tree files with clang-format (GT-951)
 7831223efb84316496adf918553c31417e48c089
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.7.1 backport
+dd101b470aadcd1c6f8220bae23eab902994f8af
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.6.5 backport
+3bad1e57219c7f6114f4865b60eef77c4aede0ee
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.5.8 backport
+7d1e1b6376071762976ad26e5c1eea9fb45c4c91
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.4.7 backport
+e4a05bc45c00d8c6906cf122d860f110ac3cd664
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.3.11 backport
+a0d4f6324c4f3c63a54875a9d8f34833a7ffd246
+# 2026-12-01 Darafei Praliaskouski: Format C sources ahead of the 3.2.11 backport
+98e41e2ccf8665898024497c3f957fc072c9e21e
