@@ -23,6 +23,7 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include <setjmp.h>
 
 static void
 test_raster_new(void)
@@ -241,6 +242,15 @@ static void *poisoned_allocations[32];
 static size_t poisoned_allocation_count;
 static size_t poisoned_largest_allocation;
 static size_t poisoned_foreign_deallocations;
+static jmp_buf raster_deserialize_error_jmp;
+
+static void
+raster_deserialize_longjmp_error_handler(const char *fmt, va_list ap)
+{
+	(void)fmt;
+	(void)ap;
+	longjmp(raster_deserialize_error_jmp, 1);
+}
 
 static void *
 raster_overflow_allocator(size_t size)
@@ -471,7 +481,36 @@ test_raster_readers_destroy_only_initialized_bands(void)
 
 	CU_ASSERT_EQUAL(poisoned_foreign_deallocations, 0);
 	CU_ASSERT_TRUE(poisoned_largest_allocation < 1024);
-	for (size_t i = 0; i < poisoned_allocation_count; i++)
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
+		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
+	rt_install_default_allocators();
+	cu_restore_rt_error_handler();
+}
+
+static void
+test_raster_deserialize_frees_before_raising_error(void)
+{
+	uint8_t serialized[sizeof(struct rt_raster_serialized_t) + 3] = {0};
+	struct rt_raster_serialized_t *header = (struct rt_raster_serialized_t *)serialized;
+
+	header->size = sizeof(serialized);
+	header->numBands = 1;
+	serialized[sizeof(*header)] = 0x80 | PT_8BUI;
+	serialized[sizeof(*header) + 1] = 0; /* nodata */
+	serialized[sizeof(*header) + 2] = 0; /* band number; path is absent */
+
+	poisoned_allocator_reset();
+	rt_set_handlers(poisoned_allocator,
+			default_rt_reallocator,
+			poisoned_deallocator,
+			raster_deserialize_longjmp_error_handler,
+			default_rt_info_handler,
+			default_rt_warning_handler);
+
+	if (setjmp(raster_deserialize_error_jmp) == 0)
+		(void)rt_raster_deserialize_with_size(serialized, sizeof(serialized), FALSE);
+
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
 		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
 	rt_install_default_allocators();
 	cu_restore_rt_error_handler();
@@ -562,6 +601,7 @@ raster_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_deserialize_rejects_declared_size_past_input);
 	PG_ADD_TEST(suite, test_raster_deserialize_pgraster_uses_input_length);
 	PG_ADD_TEST(suite, test_raster_readers_destroy_only_initialized_bands);
+	PG_ADD_TEST(suite, test_raster_deserialize_frees_before_raising_error);
 	PG_ADD_TEST(suite, test_raster_band_duplicate_allocation_failure_cleanup);
 	PG_ADD_TEST(suite, test_raster_size_aware_roundtrips);
 }

@@ -3,6 +3,8 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - GT-1115, Free raster allocations before reporting deserialize errors
+          (Darafei Praliaskouski)
  - GT-1108, Recompute TWKB bounds for mixed-dimension collections
           (Darafei Praliaskouski)
 
