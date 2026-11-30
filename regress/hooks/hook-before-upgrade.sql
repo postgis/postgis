@@ -16,10 +16,6 @@ BEGIN
 END;
 $$;
 
--- Mark existing legacy overloads SECURITY DEFINER to prove upgrades reset both.
-ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
-ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
-
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),
@@ -103,6 +99,23 @@ FROM upgrade_test;
 -- the upgrade procedure to replace them all
 UPDATE pg_proc SET probin = probin || '-uninstalled'
 WHERE probin like '%postgis%';
+
+-- Install legacy wrappers after invalidating the old library paths. This
+-- provides the old signatures for the upgrade assertion without making the
+-- current library path invalid during the dump-and-restore test.
+\i :top_builddir/regress/00-regress-install/share/contrib/postgis/legacy_minimal.sql
+
+-- Mark existing legacy overloads SECURITY DEFINER to prove upgrades reset both.
+DO $$
+BEGIN
+    IF pg_catalog.to_regprocedure('Estimated_Extent(text,text,text)') IS NOT NULL THEN
+        EXECUTE 'ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER';
+    END IF;
+    IF pg_catalog.to_regprocedure('Estimated_Extent(text,text)') IS NOT NULL THEN
+        EXECUTE 'ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER';
+    END IF;
+END;
+$$;
 
 -- Ensure upgrades restore ST_EstimatedExtent to SECURITY INVOKER.
 ALTER FUNCTION ST_EstimatedExtent(text, text) SECURITY DEFINER;

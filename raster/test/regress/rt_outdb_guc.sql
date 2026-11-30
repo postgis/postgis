@@ -156,7 +156,7 @@ SET postgis.gdal_enabled_drivers = 'GTiff';
 SELECT 'drv_enabled_addband_outdb', outdb_guc_addband_error('/nonexistent/path/outdb_guc.tif');
 SELECT 'drv_enabled_setbandpath', outdb_guc_setbandpath_error(rast, '/nonexistent/path/outdb_guc.tif')
 FROM raster_outdb_template WHERE rid = 1;
-SELECT 'empty_path_setbandpath', outdb_guc_setbandpath_error(rast, '')
+SELECT 'empty_path_setbandpath', regexp_replace(outdb_guc_setbandpath_error(rast, ''), '[[:space:]]+$', '')
 FROM raster_outdb_template WHERE rid = 1;
 
 -- the allow-list matches virtual file system handlers as path components
@@ -242,7 +242,12 @@ SELECT ST_AddBand(
 SELECT 'local_zip_metadata_with_vsi', filesize > 0 AND filetimestamp > 0
 FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
 SET postgis.gdal_enabled_drivers = 'GTiff';
-SELECT 'local_zip_metadata', filesize > 0 AND filetimestamp > 0
+-- GDAL before 3.6 cannot distinguish local VSI paths from network handlers.
+SELECT 'local_zip_metadata',
+	CASE WHEN postgis_gdal_version() ~ 'GDAL [0-2]\.|GDAL 3\.[0-5]\.'
+		THEN NOT COALESCE(filesize > 0 AND filetimestamp > 0, false)
+		ELSE COALESCE(filesize > 0 AND filetimestamp > 0, false)
+	END
 FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
 DROP TABLE outdb_guc_local_zip;
 

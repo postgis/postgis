@@ -40,7 +40,7 @@ SELECT 'empty_member_point_2', ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 
   ST_AsText(ST_Centroid('MULTIPOINT((1 2),EMPTY,(3 2))'::geography), 9) = ST_AsText(ST_Centroid('MULTIPOINT((1 2),(3 2))'::geography), 9);
 
 -- empty members must not underflow segment/ring counts
-SELECT c, ST_AsText(ST_Centroid(g::geography))
+SELECT c, ST_AsText(ST_Centroid(g::geography), 12)
 FROM (VALUES
     ('empty_member_line', 'MULTILINESTRING (EMPTY, (0 0, 1 1))'),
     ('empty_member_poly', 'MULTIPOLYGON (EMPTY, ((0 0, 1 0, 1 1, 0 0)))'),

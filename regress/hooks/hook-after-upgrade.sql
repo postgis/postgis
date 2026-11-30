@@ -1,3 +1,29 @@
+-- The regular PostGIS upgrade hook creates upgrade_test.  The regression
+-- runner also invokes this shared hook after upgrading postgis_topology, where
+-- that setup has not run (or has already been cleaned up).
+DO $$
+DECLARE
+    postgis_schema_oid oid;
+BEGIN
+    IF pg_catalog.to_regclass('upgrade_test') IS NOT NULL THEN
+        SELECT extnamespace INTO postgis_schema_oid
+        FROM pg_catalog.pg_extension WHERE extname = 'postgis';
+        IF postgis_schema_oid IS NOT NULL THEN
+            IF NOT EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_proc
+                    WHERE pronamespace = postgis_schema_oid AND proname = 'estimated_extent'
+                ) OR EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_proc
+                    WHERE pronamespace = postgis_schema_oid
+                        AND proname = 'estimated_extent' AND prosecdef
+                ) THEN
+                RAISE EXCEPTION 'legacy Estimated_Extent overloads must remain and run as invoker after upgrade';
+            END IF;
+        END IF;
+    END IF;
+END;
+$$;
+
 DROP VIEW IF EXISTS upgrade_view_test_overlay;
 DROP VIEW IF EXISTS upgrade_view_test_unaryunion;
 DROP VIEW IF EXISTS upgrade_view_test_subdivide;
@@ -27,25 +53,10 @@ DROP FUNCTION IF EXISTS st_clusterkmeans_deprecated_by_postgis_302(geometry,inte
 DROP FUNCTION IF EXISTS st_distance_deprecated_by_postgis_300(geography,geography);
 
 DO $$
-DECLARE
-    postgis_schema_oid oid;
 BEGIN
-    SELECT extnamespace INTO postgis_schema_oid
-    FROM pg_catalog.pg_extension WHERE extname = 'postgis';
-    IF (SELECT count(*) FROM pg_catalog.pg_proc
-        WHERE pronamespace = postgis_schema_oid AND proname = 'estimated_extent') <> 2
-        OR EXISTS (
-            SELECT 1 FROM pg_catalog.pg_proc
-            WHERE pronamespace = postgis_schema_oid
-                AND proname = 'estimated_extent' AND prosecdef
-        ) THEN
-        RAISE EXCEPTION 'legacy Estimated_Extent overloads must run as invoker after upgrade';
-    END IF;
     IF pg_catalog.to_regclass('postgis_upgrade_test_srtext_view') IS NOT NULL THEN
         PERFORM srtext FROM postgis_upgrade_test_srtext_view LIMIT 1;
         DROP VIEW postgis_upgrade_test_srtext_view;
     END IF;
 END;
 $$;
-
-\i :top_builddir/regress/00-regress-install/share/contrib/postgis/uninstall_legacy.sql

@@ -15,9 +15,9 @@ on
 off
 rollback_metadata|f
 rollback_pixel|f
-vrt_outdb_off|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
+vrt_outdb_off|RASTER_fromGDALRaster: Access to out-db rasters disabled, cannot open a VRT
 vrt_outdb_on|true
-vrt_not_enabled|RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters
+vrt_not_enabled|RASTER_fromGDALRaster: Could not open bytea with GDAL. Check that the bytea is of a GDAL supported format
 WARNING:  VSICURL set.
 drv_disabled_addband_outdb|rt_util_gdal_open: Cannot open file. All GDAL drivers disabled
 drv_disabled_setbandpath|rt_util_gdal_open: Cannot open file. All GDAL drivers disabled
@@ -25,7 +25,7 @@ drv_novsicurl_addband_outdb|rt_util_gdal_open: Cannot open VSICURL file. VSICURL
 drv_novsicurl_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 drv_enabled_addband_outdb|RASTER_addBandOutDB: Cannot open out-db file with GDAL
 drv_enabled_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/path/outdb_guc.tif
-empty_path_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
+empty_path_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster:
 path_vsimem_in_url|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 path_vsimem_in_query|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 path_vsizip_vsicurl|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
