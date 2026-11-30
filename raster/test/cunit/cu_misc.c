@@ -23,6 +23,32 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include "../../loader/rtloader_encoding.h"
+
+#ifdef POSTGIS_PGSQL_VERSION
+/* Keep server headers out of this GDAL-linked frontend test: both define stat. */
+enum
+{
+	TEST_PG_UTF8 = 6,
+	TEST_PG_SJIS = 35
+};
+#endif
+
+static void
+test_ascii_casefold_preserves_multibyte_trail(void)
+{
+#ifdef POSTGIS_PGSQL_VERSION
+	char value[] = {'R', (char)0x83, 'A', '\0'};
+	rtloader_ascii_strtolower_encoding(value, TEST_PG_SJIS);
+	CU_ASSERT_EQUAL(value[0], 'r');
+	CU_ASSERT_EQUAL((unsigned char)value[1], 0x83);
+	CU_ASSERT_EQUAL(value[2], 'A');
+
+	char utf8[] = "Foldßİ列";
+	rtloader_ascii_strtolower_encoding(utf8, TEST_PG_UTF8);
+	CU_ASSERT_STRING_EQUAL(utf8, "foldßİ列");
+#endif
+}
 
 static void
 test_rgb_to_hsv(void)
@@ -198,6 +224,7 @@ misc_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("misc", NULL, NULL);
 	PG_ADD_TEST(suite, test_rgb_to_hsv);
+	PG_ADD_TEST(suite, test_ascii_casefold_preserves_multibyte_trail);
 	PG_ADD_TEST(suite, test_hsv_to_rgb);
 	PG_ADD_TEST(suite, test_util_gdal_open);
 	PG_ADD_TEST(suite, test_util_gdal_path_policy);

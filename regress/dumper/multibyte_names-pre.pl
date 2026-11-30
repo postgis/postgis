@@ -7,13 +7,20 @@ use Symbol qw(gensym);
 
 our ($DB, $OPT_SCHEMA);
 local $ENV{PGCLIENTENCODING} = 'UTF8';
+my $windows = $^O =~ /^(?:MSWin32|msys|cygwin)$/i;
 my $dir = tempdir('multibyte-names-XXXXXX',
     DIR => ($ENV{PGIS_REG_TMPDIR} || File::Spec->tmpdir()), CLEANUP => 1);
 my $shape = File::Spec->catfile($dir, 'data');
-my $query = qq{SELECT 7 AS "1234567_01", 8 AS "12345678", 9 AS "12345678列",
-    ${OPT_SCHEMA}.ST_Point(1, 2) AS geom};
+my $table = 'multibyte_names_' . $$;
+my $create_sql = File::Spec->catfile($dir, 'create.sql');
+open(my $create, '>', $create_sql) or die "Could not write $create_sql: $!";
+print {$create} qq{CREATE TABLE "$table" AS
+SELECT 7 AS "1234567_01", 8 AS "12345678", 9 AS "12345678列",
+    ${OPT_SCHEMA}.ST_Point(1, 2) AS geom;\n};
+close($create) or die "Could not finish writing $create_sql: $!";
+load_sql_file($create_sql, 1) or die "Could not create $table";
 
-system(pgsql2shp(), '-f', $shape, $DB, $query) == 0
+system(pgsql2shp(), '-f', $shape, $DB, "$OPT_SCHEMA.$table") == 0
     or die "Could not dump multibyte names";
 
 open(my $dbf, '<:raw', "$shape.dbf") or die "Could not read $shape.dbf: $!";
@@ -46,6 +53,8 @@ for my $index (0 .. 2)
     $value_offset += $width;
 }
 close($dbf);
+system('psql', '--no-psqlrc', '--quiet', '-d', $DB, '-c', "DROP TABLE $OPT_SCHEMA.\"$table\"") == 0
+    or die "Could not drop $table";
 
 my $collision_query = 'SELECT ' . join(', ', map { "$_ AS \"abcdefghij_$_\"" } 1 .. 102);
 my $stderr = gensym;
@@ -60,7 +69,8 @@ die "Missing unique-name error: $output$errors"
     unless "$output$errors" =~ /Unable to generate a unique DBF field name/;
 
 my $sql = File::Spec->catfile($dir, 'import.sql');
-foreach my $mode (['Foldßİ列'], ['Literalßİ列', '-k'])
+foreach my $mode ([$windows ? 'folded_import' : 'Foldßİ列'],
+                  [$windows ? 'literal_import' : 'Literalßİ列', '-k'])
 {
     my ($table, @opts) = @$mode;
     open(my $loader, '-|', shp2pgsql(), '-W', 'UTF-8', @opts, "$shape.shp",
@@ -70,6 +80,17 @@ foreach my $mode (['Foldßİ列'], ['Literalßİ列', '-k'])
     close($loader) or die "Could not import $shape";
     close($out) or die "Could not finish writing $sql: $!";
     load_sql_file($sql, 1) or die "Could not load $sql";
+}
+
+if ($windows)
+{
+    # Windows argv uses the system code page, so rename through UTF-8 SQL instead.
+    print "SKIP: shp2pgsql multibyte table-name argv case; SQL names remain covered\n";
+    open(my $rename, '>', $sql) or die "Could not write $sql: $!";
+    print {$rename} qq{ALTER TABLE $OPT_SCHEMA.folded_import RENAME TO "foldßİ列";\n};
+    print {$rename} qq{ALTER TABLE $OPT_SCHEMA.literal_import RENAME TO "Literalßİ列";\n};
+    close($rename) or die "Could not finish writing $sql: $!";
+    load_sql_file($sql, 1) or die "Could not rename imported tables";
 }
 
 1;
