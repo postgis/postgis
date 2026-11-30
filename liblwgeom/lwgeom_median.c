@@ -45,7 +45,7 @@ calc_weighted_distances_3d(const POINT3D* curr, const POINT4D* points, uint32_t 
 }
 
 static uint32_t
-iterate_4d(POINT3D* curr, const POINT4D* points, const uint32_t npoints, const uint32_t max_iter, const double tol)
+iterate_4d(POINT3D *curr, const POINT4D *points, const uint32_t npoints, const uint32_t max_iter, const double tol)
 {
 	uint32_t i, iter;
 	double delta;
