@@ -30,7 +30,7 @@ CTAGS = ctags
 PERL = @PERL@
 top_srcdir = @top_srcdir@
 top_builddir = @top_builddir@
-PYTHON3 ?= $(shell command -v python3 2>/dev/null)
+PYTHON3 ?= @PYTHON3@
 
 # todo: add more rules here, like uninstall, clean...
 all install uninstall noop clean distclean check-unit:
@@ -108,7 +108,7 @@ check-news:
 	else \
 		$(PYTHON3) -B $(top_srcdir)/utils/docs/tests/test_check_news.py; \
 	fi
-	$(top_srcdir)/utils/docs/check_news.sh $(top_srcdir)
+	PYTHON3="$(PYTHON3)" $(top_srcdir)/utils/docs/check_news.sh $(top_srcdir)
 
 .PHONY: check-contributor-credits
 check-contributor-credits:

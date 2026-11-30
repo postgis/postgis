@@ -159,7 +159,7 @@ endif
 
 # DBLatex's dblatex script for PDF generation from DocBook
 DBLATEX=@DBLATEX@
-PYTHON3 ?= $(shell command -v python3 2>/dev/null)
+PYTHON3 ?= @PYTHON3@
 
 # Gettext for translated documentation
 MSGCAT=@MSGCAT@
