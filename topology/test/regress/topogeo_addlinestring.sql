@@ -276,7 +276,7 @@ SELECT 't3280', 'L1' || topology.TopoGeo_AddLinestring('bug3280',
  ::geometry);
 SELECT 't3280', 'L2' || topology.TopoGeo_AddLinestring('bug3280',
  '010200000003000000EC51B89E320F3841333333B3A9C852415649EE1F280F384164E065F493C85241A4703D8A230F38410AD7A37094C85241'
- ::geometry);
+ ::geometry) ORDER BY 2;
 SELECT 't3280', 'L1b' || l
  FROM (SELECT * FROM bug3280.edge where edge_id = 1) AS e
     CROSS JOIN LATERAL topology.TopoGeo_AddLinestring('bug3280', geom) AS l
@@ -953,3 +953,18 @@ SELECT '#2038.open.insert', count(*) FROM TopoGeo_AddLineString('t2038_open',
               72.9130010661966 20.9562352183313)');
 SELECT '#2038.open.invalid', count(*) FROM ValidateTopology('t2038_open');
 SELECT DropTopology('t2038_open');
+
+-- PR 1107 review: vertices discarded by cleaning must not split existing edges.
+SELECT 'r2.a.setup', CreateTopology('r2_a') > 0;
+SELECT 'r2.a.seed', count(*) FROM TopoGeo_AddLineString('r2_a', 'LINESTRING(0 0,10 0)');
+SELECT 'r2.a.insert', count(*) FROM TopoGeo_AddLineString('r2_a',
+  'LINESTRING(5 0.1,5 0.2,5 0.1)', tolerance => 1);
+SELECT 'r2.a.edges', count(*), string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM r2_a.edge;
+SELECT DropTopology('r2_a');
+
+SELECT 'r2.b.setup', CreateTopology('r2_b') > 0;
+SELECT 'r2.b.seed', count(*) FROM TopoGeo_AddLineString('r2_b', 'LINESTRING(0 0,10 0)');
+SELECT 'r2.b.insert', count(*) FROM TopoGeo_AddLineString('r2_b',
+  'LINESTRING(5 1.2,5 0.5,10 1.2)', tolerance => 1);
+SELECT 'r2.b.edges', count(*), string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM r2_b.edge;
+SELECT DropTopology('r2_b');

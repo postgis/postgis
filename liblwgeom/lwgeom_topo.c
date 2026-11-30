@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <inttypes.h> /* for PRId64 */
 #include <math.h>
+#include <string.h>
 
 #ifdef WIN32
 #define LWTFMT_ELEMID "lld"
@@ -6339,6 +6340,58 @@ _lwt_overlay_split_points(const LWGEOM *xset)
 	return lwcollection_as_lwgeom(points);
 }
 
+typedef struct {
+	POINT2D a;
+	POINT2D b;
+	bool is_vertex;
+	uint32_t edge_index;
+} LWT_SNAP_INDEX_ITEM;
+
+typedef struct {
+	POINT2D point;
+	double tolerance_sqr;
+	bool near_vertex;
+	bool *near_segments;
+	bool *exact_hits;
+} LWT_SNAP_INDEX_QUERY;
+
+static int
+_lwt_indexed_distance_to_line(const LWGEOM *edge_geom, const GEOSGeometry *noded_g, double *distance, int *equal)
+{
+	GEOSGeometry *edge_g = LWGEOM2GEOS(edge_geom, 0);
+	int result = GEOSDistance(edge_g, noded_g, distance);
+	if (result && equal && *distance == 0.0)
+		*equal = GEOSEquals(edge_g, noded_g);
+	GEOSGeom_destroy(edge_g);
+	return result;
+}
+
+static void
+_lwt_release_indexed_distance_inputs(GEOSGeometry *noded_g, LWGEOM *noded)
+{
+	GEOSGeom_destroy(noded_g);
+	if (noded)
+		lwgeom_free(noded);
+}
+
+static void
+_lwt_snap_index_query_callback(void *item, void *userdata)
+{
+	LWT_SNAP_INDEX_ITEM *candidate = item;
+	LWT_SNAP_INDEX_QUERY *query = userdata;
+	double distance_sqr = candidate->is_vertex ? distance2d_sqr_pt_pt(&query->point, &candidate->a)
+						   : distance2d_sqr_pt_seg(&query->point, &candidate->a, &candidate->b);
+	if (distance_sqr < query->tolerance_sqr)
+	{
+		if (candidate->is_vertex)
+			query->near_vertex = true;
+		else
+			query->near_segments[candidate->edge_index] = true;
+		if (distance_sqr == 0.0)
+			query->exact_hits[candidate->edge_index] = true;
+	}
+}
+
 static LWT_ELEMID *
 _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int handleFaceSplit)
 {
@@ -6424,8 +6477,11 @@ _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int hand
 	LWDEBUGF(1, "BOX expanded by %g is %.15g %.15g, %.15g %.15g", tol, qbox.xmin, qbox.ymin, qbox.xmax, qbox.ymax);
 
 	LWGEOM **nearby = 0;
+	LWGEOM **prepass_edges = 0;
 	int nearbyindex = 0;
 	int nearbycount = 0;
+	int nearbyedgecount = 0;
+	int prepass_count = 0;
 
 	/* 2.0. Find edges falling within tol distance */
 	edges = lwt_be_getEdgeWithinBox2D(topo, &qbox, &numedges, LWT_COL_EDGE_ALL, 0);
@@ -6435,31 +6491,173 @@ _lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int hand
 		lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
 		return NULL;
 	}
-	LWDEBUGF(
-	    1, "Line has %u points, its bbox intersects %" PRIu64 " edges bboxes", line->points->npoints, numedges);
+
+	/* Prepare nearby edges once for both the pre-pass and the later overlay.
+	 * Bbox overlap alone is not enough: on a long input line it can otherwise
+	 * make every input vertex scan every segment of unrelated edges. */
 	if (numedges)
 	{
+		GEOSGeometry *noded_g = LWGEOM2GEOS(noded, 0);
+		nearby = lwalloc(numedges * sizeof(LWGEOM *));
+		prepass_edges = lwalloc(numedges * sizeof(LWGEOM *));
+		for (uint64_t edge_index = 0; edge_index < numedges; edge_index++)
 		{
-			/* collect those whose distance from us is < tol */
-			nearbycount += numedges;
-			nearby = lwalloc(numedges * sizeof(LWGEOM *));
-			for (i = 0; i < numedges; ++i)
+			LW_ON_INTERRUPT(return NULL);
+			LWGEOM *edge_geom = lwline_as_lwgeom(edges[edge_index].geom);
+			double distance;
+			int equal = 0;
+			if (0 == _lwt_indexed_distance_to_line(edge_geom, noded_g, &distance, &equal))
 			{
-				LW_ON_INTERRUPT(return NULL);
-				LWT_ISO_EDGE *e = &(edges[i]);
-				LWGEOM *g = lwline_as_lwgeom(e->geom);
-				LWDEBUGF(
-				    2, "Computing distance from edge %d having %d points", i, e->geom->points->npoints);
-				double dist = lwgeom_mindistance2d(g, noded);
-				/* must be closer than tolerated, unless distance is zero */
-				if (dist && dist >= tol)
-					continue;
-				nearby[nearbyindex++] = g;
+				_lwt_release_indexed_distance_inputs(noded_g, noded);
+				lwerror("GEOSDistance error: %s", lwgeom_geos_errmsg);
+				return NULL;
 			}
-			LWDEBUGF(1, "Found %d edges closer than tolerance (%g)", nearbyindex, tol);
+			if (distance == 0.0 || distance < tol)
+				nearby[nearbyindex++] = edge_geom;
+			/* A coincident edge needs no pre-split. A zero whole-line
+			 * distance still qualifies when only part of the lines overlap. */
+			if ((distance == 0.0 && equal == 0) || (distance > 0.0 && distance < tol))
+				prepass_edges[prepass_count++] = edge_geom;
+		}
+		_lwt_release_indexed_distance_inputs(noded_g, NULL);
+		nearbyedgecount = nearbyindex;
+	}
+	/* Stable: a zero tolerance was already replaced by the automatic one. */
+	if (tol > 0 && prepass_count > 0)
+	{
+		uint64_t index_size = 0;
+		uint64_t index_offset = 0;
+		GEOSSTRtree *segment_tree = GEOSSTRtree_create(10);
+		LWT_SNAP_INDEX_ITEM *index_items;
+		GEOSGeometry **index_envelopes;
+		for (int edge_index = 0; edge_index < prepass_count; edge_index++)
+		{
+			const POINTARRAY *points = lwgeom_as_lwline(prepass_edges[edge_index])->points;
+			index_size += 2 * points->npoints - 1;
+		}
+		index_items = lwalloc(index_size * sizeof(LWT_SNAP_INDEX_ITEM));
+		index_envelopes = lwalloc(index_size * sizeof(GEOSGeometry *));
+		for (int edge_index = 0; edge_index < prepass_count; edge_index++)
+		{
+			const POINTARRAY *points = lwgeom_as_lwline(prepass_edges[edge_index])->points;
+			for (uint32_t point_index = 0; point_index < points->npoints; point_index++)
+			{
+				LWT_SNAP_INDEX_ITEM *item = &index_items[index_offset];
+				getPoint2d_p(points, point_index, &item->a);
+				item->b = item->a;
+				item->is_vertex = true;
+				item->edge_index = edge_index;
+				index_envelopes[index_offset] = make_geos_point(item->a.x, item->a.y);
+				GEOSSTRtree_insert(segment_tree, index_envelopes[index_offset], item);
+				index_offset++;
+				if (point_index + 1 < points->npoints)
+				{
+					item = &index_items[index_offset];
+					item->a = *getPoint2d_cp(points, point_index);
+					item->b = *getPoint2d_cp(points, point_index + 1);
+					item->is_vertex = false;
+					item->edge_index = edge_index;
+					index_envelopes[index_offset] =
+					    make_geos_segment(item->a.x, item->a.y, item->b.x, item->b.y);
+					GEOSSTRtree_insert(segment_tree, index_envelopes[index_offset], item);
+					index_offset++;
+				}
+			}
+		}
+		bool *near_segments = lwalloc(prepass_count * sizeof(bool));
+		bool *exact_hits = lwalloc(prepass_count * sizeof(bool));
+		LWCOLLECTION *parts = lwgeom_as_lwcollection(noded);
+		uint32_t nparts = parts ? parts->ngeoms : 1;
+		int changed = 0;
+		for (uint32_t part = 0; part < nparts; part++)
+		{
+			LWGEOM *part_geom = parts ? parts->geoms[part] : noded;
+			LWLINE *candidate_line = lwgeom_as_lwline(part_geom);
+			if (!candidate_line)
+				continue;
+			for (uint32_t vertex_index = 1; vertex_index + 1 < candidate_line->points->npoints;
+			     vertex_index++)
+			{
+				LWPOINT *vertex = lwline_get_lwpoint(candidate_line, vertex_index);
+				const POINT2D *point = getPoint2d_cp(vertex->point, 0);
+				memset(near_segments, 0, prepass_count * sizeof(bool));
+				memset(exact_hits, 0, prepass_count * sizeof(bool));
+				LWT_SNAP_INDEX_QUERY query = {
+				    {point->x, point->y}, tol * tol, false, near_segments, exact_hits};
+				GEOSGeometry *query_envelope =
+				    make_geos_segment(point->x - tol, point->y - tol, point->x + tol, point->y + tol);
+				GEOSSTRtree_query(segment_tree, query_envelope, _lwt_snap_index_query_callback, &query);
+				GEOSGeom_destroy(query_envelope);
+				/* Existing vertices have priority over edge interiors in the
+				 * normal snap; exact hits are left to overlay. */
+				int near_edge = 0;
+				for (int edge_index = 0; edge_index < prepass_count && !near_edge; edge_index++)
+					near_edge = near_segments[edge_index] && !exact_hits[edge_index];
+				near_edge &= !query.near_vertex;
+				if (near_edge)
+				{
+					/* Exact hits and vertices already within tolerance of a node
+					 * are handled by the normal snap; only project near-edge
+					 * vertices that would otherwise miss the edge. */
+					LWT_ELEMID id = _lwt_AddPoint(topo, vertex, tol, handleFaceSplit, true, NULL);
+					if (id < 0)
+					{
+						lwpoint_free(vertex);
+						lwgeom_free(noded);
+						return NULL;
+					}
+					changed |= id > 0;
+				}
+				lwpoint_free(vertex);
+			}
+		}
+		lwfree(near_segments);
+		lwfree(exact_hits);
+		GEOSSTRtree_destroy(segment_tree);
+		for (uint64_t index = 0; index < index_size; index++)
+			GEOSGeom_destroy(index_envelopes[index]);
+		lwfree(index_envelopes);
+		lwfree(index_items);
+		if (changed)
+		{
+			if (nearby)
+				lwfree(nearby);
+			nearby = NULL;
+			nearbyindex = 0;
+			nearbyedgecount = 0;
+			_lwt_release_edges(edges, numedges);
+			edges = lwt_be_getEdgeWithinBox2D(topo, &qbox, &numedges, LWT_COL_EDGE_ALL, 0);
+			if (numedges == UINT64_MAX)
+			{
+				lwgeom_free(noded);
+				lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
+				return NULL;
+			}
 		}
 	}
-	int nearbyedgecount = nearbyindex;
+	if (prepass_edges)
+		lwfree(prepass_edges);
+	if (!nearby && numedges)
+	{
+		GEOSGeometry *noded_g = LWGEOM2GEOS(noded, 0);
+		nearby = lwalloc(numedges * sizeof(LWGEOM *));
+		for (i = 0; i < numedges; ++i)
+		{
+			LW_ON_INTERRUPT(return NULL);
+			LWGEOM *edge_geom = lwline_as_lwgeom(edges[i].geom);
+			double distance;
+			if (0 == _lwt_indexed_distance_to_line(edge_geom, noded_g, &distance, NULL))
+			{
+				_lwt_release_indexed_distance_inputs(noded_g, noded);
+				lwerror("GEOSDistance error: %s", lwgeom_geos_errmsg);
+				return NULL;
+			}
+			if (distance == 0.0 || distance < tol)
+				nearby[nearbyindex++] = edge_geom;
+		}
+		_lwt_release_indexed_distance_inputs(noded_g, NULL);
+		nearbyedgecount = nearbyindex;
+	}
 
 	/* 2.1. Find isolated nodes falling within tol distance
 	 *

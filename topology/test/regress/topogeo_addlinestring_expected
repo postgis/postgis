@@ -40,11 +40,11 @@ cross|E|LINESTRING(47 17.6,44 17)
 cross|E|LINESTRING(49 18,47 17.6)
 snap|3
 snap|N||POINT(21.2 20.5)
-snap|N||POINT(22.35 22)
+snap|N||POINT(22.5 22)
 snap|N||POINT(18 22.2)
-snap|E|LINESTRING(22.35 22,35 22)
-snap|E|LINESTRING(22.35 22,21.2 20.5)
-snap|E|LINESTRING(21 22,22.35 22)
+snap|E|LINESTRING(22.5 22,35 22)
+snap|E|LINESTRING(22.5 22,21.2 20.5)
+snap|E|LINESTRING(21 22,22.5 22)
 snap|E|LINESTRING(18 22.2,21 22)
 snap_again|3
 crossover|4
@@ -167,9 +167,9 @@ iso_ex_2segs|28
 Topology 'city_data' dropped
 t3280.start|t
 t3280|L11
-t3280|L22
-t3280|L1b2
-t3280|L1b4
+t3280|L21
+t3280|L23
+t3280|L1b1
 t3280.end|Topology 'bug3280' dropped
 t3380.start|t
 t3380.L1|1
@@ -282,3 +282,13 @@ Topology 't2038_closed' dropped
 #2038.open.insert|2
 #2038.open.invalid|0
 Topology 't2038_open' dropped
+r2.a.setup|t
+r2.a.seed|1
+r2.a.insert|0
+r2.a.edges|1|LINESTRING(0 0,10 0)
+Topology 'r2_a' dropped
+r2.b.setup|t
+r2.b.seed|1
+r2.b.insert|1
+r2.b.edges|2|LINESTRING(0 0,10 0)|LINESTRING(5 1.2,10 1.2)
+Topology 'r2_b' dropped

@@ -68,6 +68,8 @@ TESTS += \
 	$(topsrcdir)/topology/test/regress/topo2.5d.sql \
 	$(topsrcdir)/topology/test/regress/topoelementarray_agg.sql \
 	$(topsrcdir)/topology/test/regress/topoelement.sql \
+	$(topsrcdir)/topology/test/regress/topogeo_addlinestring_6122.sql \
+	$(topsrcdir)/topology/test/regress/topogeo_addlinestring_5786.sql \
 	$(topsrcdir)/topology/test/regress/topogeo_addlinestring.sql \
 	$(topsrcdir)/topology/test/regress/topogeo_addpoint.sql \
 	$(topsrcdir)/topology/test/regress/topogeo_addpolygon.sql \
