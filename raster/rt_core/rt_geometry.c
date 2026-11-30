@@ -1011,7 +1011,6 @@ rt_raster_gdal_polygonize(
 	int *pnElements
 ) {
 	CPLErr cplerr = CE_None;
-	char *pszQuery;
 	long j;
 	OGRSFDriverH ogr_drv = NULL;
 	GDALDriverH gdal_drv = NULL;
@@ -1211,8 +1210,6 @@ rt_raster_gdal_polygonize(
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
 		OGR_Fld_Destroy(hFldDfn);
 		OGR_DS_DeleteLayer(memdatasource, 0);
-		if (NULL != pszQuery)
-			rtdealloc(pszQuery);
 		OGRReleaseDataSource(memdatasource);
 
 		return NULL;
@@ -1243,8 +1240,6 @@ rt_raster_gdal_polygonize(
 			if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
 			OGR_Fld_Destroy(hFldDfn);
 			OGR_DS_DeleteLayer(memdatasource, 0);
-			if (NULL != pszQuery)
-				rtdealloc(pszQuery);
 			OGRReleaseDataSource(memdatasource);
 
 			return NULL;
