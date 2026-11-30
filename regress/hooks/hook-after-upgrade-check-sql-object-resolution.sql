@@ -16,6 +16,12 @@ $$;
 
 -- A server-version guard was tried first, but no PostgreSQL version supported
 -- by master would satisfy it. Check for the actual unpackaged update path.
+-- pg_extension_update_paths raises if PostgreSQL cannot see the extension
+-- control file; probe availability first instead of treating that as a test error.
+SELECT EXISTS (
+	SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'postgis'
+) AS postgis_extension_available \gset
+\if :postgis_extension_available
 SELECT NOT EXISTS (
 	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
 ) AND EXISTS (
@@ -24,6 +30,10 @@ SELECT NOT EXISTS (
 	  AND target = pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1)
 	  AND path IS NOT NULL
 ) AS test_unpacked_install \gset
+\else
+\set test_unpacked_install false
+\echo SKIP unpackaged packaging check: PostgreSQL cannot find the PostGIS extension control file
+\endif
 \if :test_unpacked_install
 BEGIN;
 SET LOCAL search_path = upgrade_test_unrelated, public;

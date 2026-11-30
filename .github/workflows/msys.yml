@@ -86,6 +86,10 @@ jobs:
             echo "===== $f ====="
             sed -n '1,400p' "$f"
           done
+          if [ -f /d/a/_tmp/pgis_reg/regress_log.tmp ]; then
+            echo "===== regress_log.tmp ====="
+            cat /d/a/_tmp/pgis_reg/regress_log.tmp
+          fi
           echo "::endgroup::"
           exit "$status"
         }
