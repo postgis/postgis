@@ -285,6 +285,8 @@ PostGIS 3.7.1dev
           (Darafei Praliaskouski)
  - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
           Praliaskouski)
+ - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+          versions whose option list omits it (Darafei Praliaskouski)
 
 * Enhancements *
 
