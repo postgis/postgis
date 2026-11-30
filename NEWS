@@ -110,6 +110,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
           time and timestamp according to the target column type
           (Darafei Praliaskouski)
+ - GT-1095, Keep GEOS simplicity errors distinct from false topology results
+          (Darafei Praliaskouski)
+ - GT-1095, Preserve point-in-curve errors instead of reporting boundary
+          (Darafei Praliaskouski)
+ - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
+          Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)
@@ -306,6 +312,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
           that expand more than 10000 times instead of exhausting memory
+          (Darafei Praliaskouski)
+ - GT-1095, Reject geometry and raster sizes above supported limits
           (Darafei Praliaskouski)
  - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting and keep
           complete ST_Dump paths (reported by dmyzl;

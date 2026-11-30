@@ -86,13 +86,23 @@ Declare loop counters in the for statement when they are not needed after the lo
 
 Types and return values in new and changed code:
 
-- A yes/no answer is `bool` with `true`/`false`: not `int`, `char`,
-  `LW_TRUE`/`LW_FALSE` or GDAL's `TRUE`/`FALSE`.
-- An answer and an error never share one return value (no "1, 0, or -1 on
-  error"). Return a pointer that is `NULL` on failure, or return `bool` for
-  "it worked" and pass the answer through an out parameter. Return the failure
-  value after `lwerror()` or `rterror()` too: unit tests, and `rterror()` in
-  raster2pgsql, continue past them.
+- A yes/no answer is `bool` with `true`/`false` and nothing else: not `int`,
+  `char`, `LW_TRUE`/`LW_FALSE` or GDAL's `TRUE`/`FALSE`, and no third value
+  such as `-1` for an error.
+- Errors are raised with `lwerror()` or `rterror()`, not returned: inside
+  PostgreSQL neither comes back. A function returns only its answer, in its
+  natural type. After raising, it returns the safest answer for a caller that
+  does continue (unit tests, raster2pgsql): `false`, zero, empty, `NULL`,
+  "outside", never a value that means something else. State in the function's
+  documentation what it returns after an error.
+- Call sites do not compare a result with `-1`, `LW_TRUE` or `LW_FALSE`. When
+  a fix makes every caller longer, it belongs inside the function.
+- An out parameter is for a real second result, or for a failure that is an
+  ordinary outcome the caller acts on, such as parsing input or opening a
+  file: then return `bool`, or a pointer that is `NULL`.
+- `true` means it worked. A variable that holds such a result is named for
+  success (`success`, `found`, `valid`): never `bool err`, `bool failed` or
+  a status where zero is the good value.
 - Raster functions that return `rt_errorstate` are compared by name
   (`!= ES_NONE`) and never tested as a truth value: there zero means success.
 - A size in bytes is `size_t`. PostgreSQL stores and allocates at most
@@ -115,6 +125,14 @@ Macros should be ALL_UPPERCASE.
 Enumerations should be ALL_UPPERCASE.
 
 Comments should be written in C style (/* .... */) and not C++ style (//)
+
+When code was rewritten because the obvious way was wrong, say so where the
+code is: name the alternative that was tried or looks simpler, and why it is
+not used. "A list of handler names would miss `/vsizip/{/vsicurl/...}`, so any
+second `/vsi` counts" saves the next reader from proposing the list again.
+The commit message is not enough: it is not in front of whoever edits the
+line next.
+
 When describing a function,  the description should be right above the function and should start with /**
 This is so the function description can be picked up by the doxygen autodocumentor.  For example
 

@@ -336,24 +336,6 @@ gserialized2_range_available(const uint8_t *ptr, const uint8_t *end, size_t len)
 }
 
 static int
-gserialized2_checked_mul(size_t a, size_t b, size_t *out)
-{
-	if (a != 0 && b > SIZE_MAX / a)
-		return LW_FAILURE;
-	*out = a * b;
-	return LW_SUCCESS;
-}
-
-static int
-gserialized2_checked_add(size_t a, size_t b, size_t *out)
-{
-	if (b > SIZE_MAX - a)
-		return LW_FAILURE;
-	*out = a + b;
-	return LW_SUCCESS;
-}
-
-static int
 gserialized2_payload_bounds(const GSERIALIZED *g, uint8_t **start, uint8_t **end)
 {
 	size_t hsz;
@@ -390,7 +372,7 @@ gserialized2_read_uint32_checked(uint8_t *ptr, uint8_t *end, const char *field)
 static int
 gserialized2_pointarray_payload_size(uint32_t npoints, lwflags_t lwflags, size_t *nbytes)
 {
-	if (gserialized2_checked_mul((size_t)npoints, sizeof(double) * FLAGS_NDIMS(lwflags), nbytes) == LW_FAILURE)
+	if (!lw_size_mul((size_t)npoints, sizeof(double) * FLAGS_NDIMS(lwflags), nbytes))
 	{
 		lwerror("%s: GSERIALIZED point count overflows payload size", __func__);
 		return LW_FAILURE;
@@ -437,7 +419,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 		uint8_t *ring_counts = data_ptr + 2 * sizeof(uint32_t);
 		uint32_t i;
 
-		if (gserialized2_checked_mul((size_t)count, sizeof(uint32_t), &ring_counts_size) == LW_FAILURE)
+		if (!lw_size_mul((size_t)count, sizeof(uint32_t), &ring_counts_size))
 		{
 			lwerror("%s: GSERIALIZED ring count overflows payload size", __func__);
 			return LW_FAILURE;
@@ -456,14 +438,14 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 			    ring_counts + i * sizeof(uint32_t), data_end, "ring point count");
 			if (gserialized2_pointarray_payload_size(npoints, lwflags, &ring_point_bytes) == LW_FAILURE)
 				return LW_FAILURE;
-			if (gserialized2_checked_add(point_bytes_sum, ring_point_bytes, &point_bytes_sum) == LW_FAILURE)
+			if (!lw_size_add(point_bytes_sum, ring_point_bytes, &point_bytes_sum))
 			{
 				lwerror("%s: GSERIALIZED polygon coordinate size overflows", __func__);
 				return LW_FAILURE;
 			}
 		}
 		consumed = 2 * sizeof(uint32_t) + ring_counts_padded_size;
-		if (gserialized2_checked_add(consumed, point_bytes_sum, &consumed) == LW_FAILURE)
+		if (!lw_size_add(consumed, point_bytes_sum, &consumed))
 		{
 			lwerror("%s: GSERIALIZED polygon size overflows", __func__);
 			return LW_FAILURE;
@@ -526,17 +508,16 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 		    gserialized2_read_uint32_checked(data_ptr + 3 * sizeof(uint32_t), data_end, "NURBS weight count");
 		nknots =
 		    gserialized2_read_uint32_checked(data_ptr + 4 * sizeof(uint32_t), data_end, "NURBS knot count");
-		if (gserialized2_checked_mul((size_t)nweights, sizeof(double), &weight_bytes) == LW_FAILURE ||
-		    gserialized2_checked_mul((size_t)nknots, sizeof(double), &knot_bytes) == LW_FAILURE)
+		if (!lw_size_mul((size_t)nweights, sizeof(double), &weight_bytes) ||
+		    !lw_size_mul((size_t)nknots, sizeof(double), &knot_bytes))
 		{
 			lwerror("%s: GSERIALIZED NURBS vector size overflows", __func__);
 			return LW_FAILURE;
 		}
 		if (gserialized2_pointarray_payload_size(count, lwflags, &point_bytes) == LW_FAILURE)
 			return LW_FAILURE;
-		if (gserialized2_checked_add(consumed, weight_bytes, &consumed) == LW_FAILURE ||
-		    gserialized2_checked_add(consumed, knot_bytes, &consumed) == LW_FAILURE ||
-		    gserialized2_checked_add(consumed, point_bytes, &consumed) == LW_FAILURE)
+		if (!lw_size_add(consumed, weight_bytes, &consumed) || !lw_size_add(consumed, knot_bytes, &consumed) ||
+		    !lw_size_add(consumed, point_bytes, &consumed))
 		{
 			lwerror("%s: GSERIALIZED NURBS size overflows", __func__);
 			return LW_FAILURE;
@@ -1908,6 +1889,11 @@ GSERIALIZED* gserialized2_from_lwgeom(LWGEOM *geom, size_t *size)
 
 	/* Set up the uint8_t buffer into which we are going to write the serialized geometry. */
 	expected_size = gserialized2_from_lwgeom_size(geom);
+	if (expected_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("geometry exceeds the maximum varlena size");
+		return NULL;
+	}
 	ptr = lwalloc(expected_size);
 	g = (GSERIALIZED*)(ptr);
 
@@ -2554,7 +2540,13 @@ GSERIALIZED* gserialized2_set_gbox(GSERIALIZED *g, GBOX *gbox)
 	else
 	{
 		size_t varsize_in = LWSIZE_GET(g->size);
-		size_t varsize_out = varsize_in + box_size;
+		size_t varsize_out;
+		if (varsize_in > LW_MAX_ALLOC_SIZE - box_size)
+		{
+			lwerror("geometry exceeds the maximum varlena size");
+			return NULL;
+		}
+		varsize_out = varsize_in + box_size;
 		uint8_t *ptr_out, *ptr_in, *ptr;
 		g_out = lwalloc(varsize_out);
 		ptr_out = (uint8_t*)g_out;

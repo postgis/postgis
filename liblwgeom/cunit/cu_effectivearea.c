@@ -27,6 +27,7 @@ static void do_test_lwgeom_effectivearea(POINTARRAY *pa,double *the_areas,int av
 	EFFECTIVE_AREAS *ea;
 
 	ea=initiate_effectivearea(pa);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ea);
 	ptarray_calc_areas(ea,avoid_collaps,1,0);
 
 	for (i=0;i<pa->npoints;i++)

@@ -140,26 +140,6 @@ wkb_parse_state_advance(wkb_parse_state *s, size_t next)
 	s->pos += next;
 }
 
-static inline int
-wkb_checked_mul_size(size_t a, size_t b, size_t *result)
-{
-	if (a != 0 && b > SIZE_MAX / a)
-		return LW_FALSE;
-
-	*result = a * b;
-	return LW_TRUE;
-}
-
-static inline int
-wkb_checked_add_size(size_t a, size_t b, size_t *result)
-{
-	if (b > SIZE_MAX - a)
-		return LW_FALSE;
-
-	*result = a + b;
-	return LW_TRUE;
-}
-
 /**
  * Resolve a raw WKB type number into the parser state' internal type and flags.
  *
@@ -445,8 +425,8 @@ static POINTARRAY* ptarray_from_wkb_state(wkb_parse_state *s)
 		return ptarray_construct(s->has_z, s->has_m, npoints);
 
 	/* Does the data we want to read exist? */
-	if (!wkb_checked_mul_size((size_t)npoints, ndims, &pa_size) ||
-	    !wkb_checked_mul_size(pa_size, WKB_DOUBLE_SIZE, &pa_size))
+	if (!lw_size_mul((size_t)npoints, ndims, &pa_size) ||
+	    !lw_size_mul(pa_size, WKB_DOUBLE_SIZE, &pa_size))
 	{
 		s->error = LW_TRUE;
 		lwerror("Pointarray length (%d) is too large", npoints);
@@ -895,7 +875,7 @@ static LWNURBSCURVE* lwnurbscurve_from_wkb_state(wkb_parse_state *s)
 		return NULL;
 	}
 	const size_t min_point_size = 2 + (2 + (s->has_z ? 1 : 0) + (s->has_m ? 1 : 0)) * WKB_DOUBLE_SIZE;
-	if (!wkb_checked_mul_size((size_t)npoints, min_point_size, &pa_size))
+	if (!lw_size_mul((size_t)npoints, min_point_size, &pa_size))
 	{
 		lwerror("WKB NURBSCURVE: control point count (%u) too large", npoints);
 		return NULL;
@@ -906,12 +886,12 @@ static LWNURBSCURVE* lwnurbscurve_from_wkb_state(wkb_parse_state *s)
 
 	/* Does the data we want to read exist? */
 	ndims = 2 + s->has_z + s->has_m;
-	if (!wkb_checked_mul_size((size_t)npoints, ndims, &point_payload_size) ||
-	    !wkb_checked_mul_size(point_payload_size, WKB_DOUBLE_SIZE, &point_payload_size) ||
-	    !wkb_checked_mul_size((size_t)npoints, sizeof(double), &weights_size) ||
-	    !wkb_checked_mul_size((size_t)npoints, sizeof(char) * 2, &point_tags_size) ||
-	    !wkb_checked_add_size(point_payload_size, weights_size, &pa_size) ||
-	    !wkb_checked_add_size(pa_size, point_tags_size, &pa_size))
+	if (!lw_size_mul((size_t)npoints, ndims, &point_payload_size) ||
+	    !lw_size_mul(point_payload_size, WKB_DOUBLE_SIZE, &point_payload_size) ||
+	    !lw_size_mul((size_t)npoints, sizeof(double), &weights_size) ||
+	    !lw_size_mul((size_t)npoints, sizeof(char) * 2, &point_tags_size) ||
+	    !lw_size_add(point_payload_size, weights_size, &pa_size) ||
+	    !lw_size_add(pa_size, point_tags_size, &pa_size))
 	{
 		lwerror("WKB NURBSCURVE: control point count (%u) too large", npoints);
 		return NULL;
