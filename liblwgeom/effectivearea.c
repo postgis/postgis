@@ -31,10 +31,9 @@ initiate_effectivearea(const POINTARRAY *inpts)
 	LWDEBUG(2, "Entered  initiate_effectivearea");
 	EFFECTIVE_AREAS *ea;
 	size_t initial_size, result_size;
-	if (inpts->npoints > INT_MAX ||
-	    !lw_size_mul((size_t)inpts->npoints, sizeof(areanode), &initial_size) ||
-	    !lw_size_mul((size_t)inpts->npoints, sizeof(double), &result_size) ||
-	    initial_size > LW_MAX_ALLOC_SIZE || result_size > LW_MAX_ALLOC_SIZE)
+	if (inpts->npoints > INT_MAX || !lw_size_mul((size_t)inpts->npoints, sizeof(areanode), &initial_size) ||
+	    !lw_size_mul((size_t)inpts->npoints, sizeof(double), &result_size) || initial_size > LW_MAX_ALLOC_SIZE ||
+	    result_size > LW_MAX_ALLOC_SIZE)
 	{
 		lwerror("initiate_effectivearea: point count exceeds the maximum allocation size");
 		return NULL;

@@ -462,31 +462,17 @@ test_pixel_set_to_array()
 	mask->dimy = maskY;
 	mask->weighted = 0;
 
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 
-		CU_ASSERT_EQUAL(count, 8);
+	CU_ASSERT_EQUAL(count, 8);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	rtn = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_EQUAL(nodata[1][1],1);
+	rtdealloc(npixels);
+	CU_ASSERT_EQUAL(rtn, ES_NONE);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_EQUAL(nodata[1][1], 1);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);
@@ -509,34 +495,19 @@ test_pixel_set_to_array()
 	mask->dimy = maskY;
 	mask->weighted = 0;
 
-
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 	CU_ASSERT_EQUAL(count, 8);
 
-       CU_ASSERT_EQUAL(rtn,8);
+	CU_ASSERT_EQUAL(rtn, 8);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	rtn = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_NOT_EQUAL(nodata[0][0],1);
-       CU_ASSERT_DOUBLE_EQUAL(value[0][0],1,.01);
+	rtdealloc(npixels);
+	CU_ASSERT_EQUAL(rtn, ES_NONE);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_NOT_EQUAL(nodata[0][0], 1);
+	CU_ASSERT_DOUBLE_EQUAL(value[0][0], 1, .01);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);
@@ -559,32 +530,18 @@ test_pixel_set_to_array()
 	mask->dimy = maskY;
 	mask->weighted = 1;
 
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 
-		CU_ASSERT_EQUAL(count, 8);
+	CU_ASSERT_EQUAL(count, 8);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	rtn = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_NOT_EQUAL(nodata[0][0],1);
-       CU_ASSERT_DOUBLE_EQUAL(value[0][0],0.5,0.1);
+	rtdealloc(npixels);
+	CU_ASSERT_EQUAL(rtn, ES_NONE);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_NOT_EQUAL(nodata[0][0], 1);
+	CU_ASSERT_DOUBLE_EQUAL(value[0][0], 0.5, 0.1);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);

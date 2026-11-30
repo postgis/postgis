@@ -82,8 +82,7 @@ pointarray_to_encoded_polyline(const POINTARRAY *pa, int precision)
 		return v;
 	}
 
-	if (!lw_size_mul(2 * sizeof(int), (size_t)pa->npoints, &delta_size) ||
-	    delta_size > LW_MAX_ALLOC_SIZE)
+	if (!lw_size_mul(2 * sizeof(int), (size_t)pa->npoints, &delta_size) || delta_size > LW_MAX_ALLOC_SIZE)
 	{
 		lwerror("pointarray_to_encoded_polyline: point count exceeds the maximum allocation size");
 		return NULL;

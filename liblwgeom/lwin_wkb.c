@@ -422,8 +422,7 @@ static POINTARRAY* ptarray_from_wkb_state(wkb_parse_state *s)
 		return ptarray_construct(s->has_z, s->has_m, npoints);
 
 	/* Does the data we want to read exist? */
-	if (!lw_size_mul((size_t)npoints, ndims, &pa_size) ||
-	    !lw_size_mul(pa_size, WKB_DOUBLE_SIZE, &pa_size))
+	if (!lw_size_mul((size_t)npoints, ndims, &pa_size) || !lw_size_mul(pa_size, WKB_DOUBLE_SIZE, &pa_size))
 	{
 		s->error = LW_TRUE;
 		lwerror("Pointarray length (%d) is too large", npoints);

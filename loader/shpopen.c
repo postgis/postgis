@@ -845,16 +845,16 @@ SHPRestoreSHX ( const char * pszLayer, const char * pszAccess, SAHooks *psHooks 
 	}
 	else
 	{
-            psHooks->Error( "Error parsing .shp to restore .shx"  );
+		psHooks->Error("Error parsing .shp to restore .shx");
 
-            psHooks->FClose( fpSHX );
-            psHooks->FClose( fpSHP );
+		psHooks->FClose(fpSHX);
+		psHooks->FClose(fpSHP);
 
-            free( pabySHXHeader );
-            free( pszFullname );
+		free(pabySHXHeader);
+		free(pszFullname);
 
-            return( 0 );
-        }
+		return (0);
+	}
     }
 
     nRealSHXContentSize /= 2; // Bytes counted -> WORDs
@@ -1302,9 +1302,9 @@ SHPCreateObject( int nSHPType, int nShapeId, int nParts,
 		memcpy(psObject->padfZ, padfZ, nSize);
 	if (padfM != SHPLIB_NULLPTR && bHasM)
 	{
-            memcpy(psObject->padfM, padfM, nSize);
-            psObject->bMeasureIsUsed = TRUE;
-        }
+		memcpy(psObject->padfM, padfM, nSize);
+		psObject->bMeasureIsUsed = TRUE;
+	}
     }
 
 /* -------------------------------------------------------------------- */

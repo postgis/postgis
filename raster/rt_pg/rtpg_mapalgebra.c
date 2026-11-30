@@ -2900,7 +2900,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 								  (int)_offset[1] + y,
 								  nvals);
 						if (rt_band_set_pixel_line(
-							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals) != ES_NONE)
+							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals) !=
+						    ES_NONE)
 						{
 
 							pfree(itrset);

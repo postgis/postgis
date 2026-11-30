@@ -999,12 +999,11 @@ test_geohash_point(void)
 	cu_error_msg_reset();
 	geohash = geohash_point(0, 0, (int)too_large_precision);
 	CU_ASSERT_PTR_NULL(geohash);
-	snprintf(
-	    expected_error,
-	    sizeof(expected_error),
-	    "Geohash precision is too large: %zu (maximum %zu)",
-	    too_large_precision,
-	    LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+	snprintf(expected_error,
+		 sizeof(expected_error),
+		 "Geohash precision is too large: %zu (maximum %zu)",
+		 too_large_precision,
+		 LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
 	ASSERT_STRING_EQUAL(cu_error_msg, expected_error);
 	cu_error_msg_reset();
 }

@@ -557,8 +557,7 @@ geohash_point(double longitude, double latitude, int precision)
 	 * empty string. */
 	if (precision < 0 || (size_t)precision > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
 	{
-		lwerror(
-		    "Geohash precision is too large: %d (maximum %zu)", precision, LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+		lwerror("Geohash precision is too large: %d (maximum %zu)", precision, LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
 		return NULL;
 	}
 

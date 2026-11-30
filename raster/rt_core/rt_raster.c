@@ -2335,7 +2335,8 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				{
 					if (nYValid > 0 && (uint32_t)nXValid > UINT32_MAX / (uint32_t)nYValid)
 					{
-						rterror("rt_raster_from_gdal_dataset: GDAL block pixel count is too large");
+						rterror(
+						    "rt_raster_from_gdal_dataset: GDAL block pixel count is too large");
 						rtdealloc(values);
 						rt_raster_destroy(rast);
 						return NULL;
@@ -2351,7 +2352,8 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 						      valid_pixels);
 					if (rt_band_set_pixel_line(band, x, y, values, valid_pixels) != ES_NONE)
 					{
-						rterror("rt_raster_from_gdal_dataset: Could not set raster band pixels");
+						rterror(
+						    "rt_raster_from_gdal_dataset: Could not set raster band pixels");
 						rtdealloc(values);
 						rt_raster_destroy(rast);
 						return NULL;
@@ -2367,9 +2369,11 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 						RASTER_DEBUGF(
 						    4, "Setting pixel line at (%d, %d) for %d pixels", x, y, nXValid);
-						if (rt_band_set_pixel_line(band, x, y, ptr, (uint32_t)nXValid) != ES_NONE)
+						if (rt_band_set_pixel_line(band, x, y, ptr, (uint32_t)nXValid) !=
+						    ES_NONE)
 						{
-							rterror("rt_raster_from_gdal_dataset: Could not set raster band pixels");
+							rterror(
+							    "rt_raster_from_gdal_dataset: Could not set raster band pixels");
 							rtdealloc(values);
 							rt_raster_destroy(rast);
 							return NULL;
