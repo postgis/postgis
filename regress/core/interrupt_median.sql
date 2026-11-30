@@ -11,9 +11,7 @@ SELECT ST_GeometricMedian(
 );
 ROLLBACK;
 
-SELECT _timecheck('geometric median', '350ms');
+SELECT _timecheck('geometric median');
 
-DROP FUNCTION _timecheck(text, interval);
 DROP FUNCTION _timecheck(text);
-DROP FUNCTION _timecheck_baseline(text);
 DROP FUNCTION _timecheck_start();
