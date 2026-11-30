@@ -242,8 +242,15 @@ SELECT ST_AddBand(
 SELECT 'local_zip_metadata_with_vsi', filesize > 0 AND filetimestamp > 0
 FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
 SET postgis.gdal_enabled_drivers = 'GTiff';
-SELECT 'local_zip_metadata', filesize > 0 AND filetimestamp > 0
-FROM outdb_guc_local_zip, LATERAL ST_BandMetaData(rast);
+-- GDAL 3.5 cannot prove a local archive is not a nested remote VSI path.
+SELECT 'local_zip_metadata_matches_policy',
+       COALESCE(filesize > 0 AND filetimestamp > 0, false) =
+       (split_part(gdal.version, '.', 1)::integer > 3 OR
+        (split_part(gdal.version, '.', 1)::integer = 3 AND
+         split_part(gdal.version, '.', 2)::integer >= 6))
+FROM outdb_guc_local_zip,
+     LATERAL ST_BandMetaData(rast),
+     LATERAL (SELECT split_part(postgis_gdal_version(), ' ', 2) AS version) AS gdal;
 DROP TABLE outdb_guc_local_zip;
 
 SET postgis.gdal_enabled_drivers = 'GTiff VSICURL';
