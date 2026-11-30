@@ -240,7 +240,11 @@ if test "x$XMLLINT" = "x"; then
 	CAN_BUILD_COMMENTS=no
 fi
 
-AC_PATH_PROG([PYTHON3], [python3], [])
+dnl Python 3 may be installed only as "python" (Debian's python-is-python3).
+AC_PATH_PROGS([PYTHON3], [python3 python], [])
+if test "x$PYTHON3" != "x" && ! "$PYTHON3" -c 'import sys; sys.exit(sys.version_info[[0]] != 3)' >/dev/null 2>&1; then
+	PYTHON3=
+fi
 if test "x$PYTHON3" = "x"; then
 	AC_MSG_WARN([python3 is not installed so documentation visual examples cannot be generated])
 fi
@@ -1160,10 +1164,35 @@ AC_ARG_WITH([projdatadir],
 	[PROJ_PKG_DATA="$withval"
 	 PROJ_PKG_DATA_EXPLICIT=yes
 	 AC_DEFINE([POSTGIS_PROJ_PKG_DATA_EXPLICIT], [1], [Use only the specified PROJ package data directory])],
-	[if test -n "$PROJDIR"; then
+	[PROJ_PKG_DATA=
+	 dnl An explicit PROJ prefix selects both the library and its matching data.
+	if test -n "$PROJDIR" && test -f "$PROJDIR/share/proj/proj.db"; then
 		PROJ_PKG_DATA="$PROJDIR/share/proj"
-	elif test -n "$PKG_CONFIG"; then
-		PROJ_PKG_DATA=`$PKG_CONFIG --variable=datadir proj`
+	fi
+	if test -z "$PROJ_PKG_DATA" && test -n "$PKG_CONFIG"; then
+		PROJ_PKG_DATA_CANDIDATE=`$PKG_CONFIG --variable=datadir proj 2>/dev/null`
+		case "$PROJ_PKG_DATA_CANDIDATE" in
+			/*) if test -f "$PROJ_PKG_DATA_CANDIDATE/proj.db"; then PROJ_PKG_DATA="$PROJ_PKG_DATA_CANDIDATE"; fi ;;
+		esac
+		if test -z "$PROJ_PKG_DATA"; then
+			PROJ_PREFIX=`$PKG_CONFIG --variable=prefix proj 2>/dev/null`
+			if test -n "$PROJ_PREFIX" && test -f "$PROJ_PREFIX/share/proj/proj.db"; then
+				PROJ_PKG_DATA="$PROJ_PREFIX/share/proj"
+			fi
+		fi
+	fi
+	if test -z "$PROJ_PKG_DATA" && command -v projinfo >/dev/null 2>&1; then
+		 dnl Search paths may start with user-writable or environment-selected data, which must not become trusted package data.
+		 dnl An empty HOME would turn the filter into "/*" and discard every path, hence the placeholder.
+		PROJ_PKG_DATA=`env -u PROJ_DATA -u PROJ_LIB projinfo --searchpaths 2>/dev/null | while IFS= read -r proj_path; do
+			case "$proj_path" in
+				/*)
+					case "$proj_path/" in
+						"${HOME:-/nonexistent}"/*|"${XDG_DATA_HOME:-${HOME:-/nonexistent}/.local/share}"/*) continue ;;
+					esac
+					if test -f "$proj_path/proj.db"; then echo "$proj_path"; fi ;;
+			esac
+		done | tail -n 1`
 	fi])
 if test "$MINGWBUILD" = 1 && test -n "$PROJ_PKG_DATA" && command -v cygpath >/dev/null; then
 	PROJ_PKG_DATA=$(cygpath -m "$PROJ_PKG_DATA")
@@ -1172,16 +1201,24 @@ PROJ_PKG_DATA=$(printf '%s' "$PROJ_PKG_DATA" | sed 's,/*$,,')
 dnl Packaging-only builds without PostgreSQL do not need a runtime PROJ data path.
 if test "x$PG_CONFIG" != "xno"; then
 	case "$PROJ_PKG_DATA" in
+		"")
+			if test "x$PROJ_PKG_DATA_EXPLICIT" = "xyes"; then
+				AC_MSG_ERROR([PROJ package data directory "$PROJ_PKG_DATA" is not an absolute path; set --with-projdatadir])
+			fi ;;
 		/*|[[A-Za-z]]:[[\\/]]*) ;;
 		*) AC_MSG_ERROR([PROJ package data directory "$PROJ_PKG_DATA" is not an absolute path; set --with-projdatadir]) ;;
 	esac
-	if test ! -f "$PROJ_PKG_DATA/proj.db"; then
-		if test "x$PROJ_PKG_DATA_EXPLICIT" = "xyes"; then
-			 dnl Explicit paths can name data staged for runtime or a cross build.
-			AC_MSG_WARN([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db at build time])
-		else
-			AC_MSG_ERROR([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db; set --with-projdatadir])
+	if test -n "$PROJ_PKG_DATA"; then
+		if test ! -f "$PROJ_PKG_DATA/proj.db"; then
+			if test "x$PROJ_PKG_DATA_EXPLICIT" = "xyes"; then
+				 dnl Explicit paths can name data staged for runtime or a cross build.
+				AC_MSG_WARN([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db at build time])
+			else
+				AC_MSG_WARN([PROJ package data directory "$PROJ_PKG_DATA" does not contain proj.db; set --with-projdatadir])
+			fi
 		fi
+	elif test -z "$PROJ_PKG_DATA" && test "x$PROJ_PKG_DATA_EXPLICIT" != "xyes"; then
+		AC_MSG_WARN([could not determine the PROJ data directory; set --with-projdatadir for ordinary-role PROJ operations])
 	fi
 fi
 AC_DEFINE_UNQUOTED([POSTGIS_PROJ_PKG_DATA], ["$PROJ_PKG_DATA"], [Trusted PROJ package data directory])

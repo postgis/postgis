@@ -138,3 +138,6 @@ jobs:
       run: |
         xmllint --xinclude --noent doc/postgis.xml > postgis-out.xml 2>/dev/null
         python3 utils/docs/docbook_qa.py lint-source --fail-on warning --max-warnings 0 postgis-out.xml
+
+    - name: 'NEWS validation'
+      run: sh utils/docs/check_news.sh .

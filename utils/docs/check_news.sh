@@ -228,14 +228,29 @@ if test "${TICKET_REFS}" = "yes"; then
 fi
 
 NEWS_CHECK_SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
-if test -n "${NEWS_BASE_REF}"; then
-  if ! python3 "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" --base-ref "${NEWS_BASE_REF}" NEWS; then
-    exit 1
+# Use the interpreter the caller found; Python 3 may be installed only as
+# "python" (Debian's python-is-python3), and a "python" that is Python 2 does not count.
+if test -z "${PYTHON3:-}"; then
+  for candidate in python3 python; do
+    if command -v "${candidate}" >/dev/null 2>&1 &&
+       "${candidate}" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+      PYTHON3=${candidate}
+      break
+    fi
+  done
+fi
+if test -n "${PYTHON3:-}"; then
+  if test -n "${NEWS_BASE_REF}"; then
+    if ! "${PYTHON3}" "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" --base-ref "${NEWS_BASE_REF}" NEWS; then
+      exit 1
+    fi
+  else
+    if ! "${PYTHON3}" "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" NEWS; then
+      exit 1
+    fi
   fi
 else
-  if ! python3 "${NEWS_CHECK_SCRIPT_DIR}/check_news_entries.py" NEWS; then
-    exit 1
-  fi
+  echo "SKIP: NEWS entry validation needs Python 3"
 fi
 
 exit 0
