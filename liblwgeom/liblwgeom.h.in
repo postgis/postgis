@@ -29,7 +29,9 @@
 #ifndef _LIBLWGEOM_H
 #define _LIBLWGEOM_H 1
 
+#ifndef PG_VERSION_NUM
 #include <stdbool.h>
+#endif
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>

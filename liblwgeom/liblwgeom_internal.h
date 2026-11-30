@@ -33,7 +33,9 @@
 #include "lwgeom_log.h"
 
 #include <assert.h>
+#ifndef PG_VERSION_NUM
 #include <stdbool.h>
+#endif
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>

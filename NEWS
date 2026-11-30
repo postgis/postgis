@@ -3,6 +3,9 @@ PostGIS 3.2.11
 
 * Bug Fixes *
 
+ - Fix compilation with PostgreSQL 9.6
+          (Darafei Praliaskouski)
+
  - GT-1115, Free raster allocations before reporting deserialize errors
           (Darafei Praliaskouski)
 
