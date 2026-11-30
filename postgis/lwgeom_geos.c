@@ -889,9 +889,7 @@ ST_Union(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(symdifference);
 Datum
 symdifference(PG_FUNCTION_ARGS)
-{
-	PG_RETURN_DATUM(DirectFunctionCall2(ST_SymDifference, PG_GETARG_DATUM(0), PG_GETARG_DATUM(1)));
-}
+{ PG_RETURN_DATUM(DirectFunctionCall2(ST_SymDifference, PG_GETARG_DATUM(0), PG_GETARG_DATUM(1))); }
 
 /**
  *  @example symdifference {@link #symdifference} - SELECT ST_SymDifference(
