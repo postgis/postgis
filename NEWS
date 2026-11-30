@@ -17,6 +17,8 @@ PostGIS 3.5.8dev
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
           (Darafei Praliaskouski)
+ - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+          versions whose option list omits it (Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
