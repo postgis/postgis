@@ -25,6 +25,10 @@ PostGIS 3.5.8dev
           to a hierarchical TopoGeometry (Darafei Praliaskouski)
  - #2038, GT-434, [topology] Node lines against edges moved by start snaps
    (reported by Wim Nederend; fixed by Darafei Praliaskouski)
+ - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
+          TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
+          Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
+          Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
