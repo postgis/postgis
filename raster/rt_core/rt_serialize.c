@@ -772,6 +772,24 @@ rt_raster_serialize(rt_raster raster) {
 	return ret;
 }
 
+/* Only the initialized prefix of the band array belongs to this reader. */
+static rt_raster
+rt_raster_deserialize_failed(rt_raster raster, uint32_t nbands)
+{
+	for (uint32_t i = 0; i < nbands; i++)
+		rt_band_destroy(raster->bands[i]);
+	rt_raster_destroy(raster);
+	return NULL;
+}
+
+static rt_raster
+rt_raster_deserialize_truncated(const char *caller, rt_raster raster, uint32_t band_index, const char *field)
+{
+	rt_raster_deserialize_failed(raster, band_index + 1);
+	rterror("%s: Premature end of serialized raster reading band %u %s", caller, band_index, field);
+	return NULL;
+}
+
 /**
  * Return a raster from a serialized form.
  *
@@ -792,7 +810,6 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	const uint8_t *end = NULL;
 	size_t bands_size;
 	uint16_t i = 0;
-	uint16_t j = 0;
 #ifdef WORDS_BIGENDIAN
 	uint8_t littleEndian = LW_FALSE;
 #else
@@ -827,8 +844,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	memcpy(rast, serialized, sizeof(struct rt_raster_serialized_t));
 	if (!pg_varlena && rast->size != serialized_size)
 	{
-		rterror("rt_raster_deserialize: Serialized raster size does not match input length");
 		rtdealloc(rast);
+		rterror("%s: Serialized raster size does not match input length", __func__);
 		return NULL;
 	}
 	if (pg_varlena)
@@ -848,16 +865,16 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	{
 		if (!rt_util_size_mul(rast->numBands, sizeof(rt_band), &bands_size))
 		{
-			rterror("rt_raster_deserialize: Too many bands");
 			rtdealloc(rast);
+			rterror("rt_raster_deserialize: Too many bands");
 			return NULL;
 		}
 		rast->bands = rtalloc(bands_size);
 	}
 	if (rast->bands == NULL)
 	{
-		rterror("rt_raster_deserialize: Out of memory allocating bands");
 		rtdealloc(rast);
+		rterror("%s: Out of memory allocating bands", __func__);
 		return NULL;
 	}
 	memset(rast->bands, 0, bands_size);
@@ -878,27 +895,27 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		band = rtalloc(sizeof(struct rt_band_t));
 		if (!band)
 		{
-			rterror("rt_raster_deserialize: Out of memory allocating rt_band during deserialization");
-			for (j = 0; j < i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
+			rt_raster_deserialize_failed(rast, i);
+			rterror("%s: Out of memory allocating rt_band during deserialization", __func__);
 			return NULL;
 		}
 		memset(band, 0, sizeof(struct rt_band_t));
 
 		rast->bands[i] = band;
 		if (ptr == end)
-		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
-		}
+			return rt_raster_deserialize_truncated("rt_raster_deserialize", rast, i, "type");
 
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
+		if (band->pixtype > PT_64BF)
+		{
+			/* Clean up before raising: the error handler may not return. */
+			rt_raster_deserialize_failed(rast, i + 1);
+			rterror("%s: Invalid pixel type for band %u", __func__, i);
+			return NULL;
+		}
+		pixbytes = rt_pixtype_size_for(__func__, band->pixtype);
 
 		RASTER_DEBUGF(
 		    3, "rt_raster_deserialize: band %d with pixel type %s", i, rt_pixtype_name(band->pixtype));
@@ -913,20 +930,14 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 		/* Advance by data padding */
 		pixbytes = rt_pixtype_size(band->pixtype);
-		if (pixbytes < 1) {
+		if (pixbytes < 1)
+		{
+			rt_raster_deserialize_failed(rast, i + 1);
 			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
-			for (j = 0; j <= i; j++) rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
 			return NULL;
 		}
 		if ((size_t)(end - ptr) < (size_t)pixbytes * 2 - 1)
-		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading nodata value");
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
-			return NULL;
-		}
+			return rt_raster_deserialize_truncated("rt_raster_deserialize", rast, i, "nodata value");
 		ptr += pixbytes - 1;
 
 		/* Read nodata value */
@@ -977,10 +988,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			break;
 		}
 		default: {
-			rterror("rt_raster_deserialize: Unknown pixeltype %d", band->pixtype);
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
-			rt_raster_destroy(rast);
+			rt_raster_deserialize_failed(rast, i + 1);
+			rterror("%s: Unknown pixeltype %d", __func__, band->pixtype);
 			return NULL;
 		}
 		}
@@ -998,14 +1007,7 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 			/* Read band number */
 			if (ptr == end)
-			{
-				rterror(
-				    "rt_raster_deserialize: Premature end of serialized raster reading offline band");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
-			}
+				return rt_raster_deserialize_truncated("rt_raster_deserialize", rast, i, "offline band");
 			band->data.offline.bandNum = *ptr;
 			ptr += 1;
 
@@ -1013,20 +1015,16 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			pathend = memchr(ptr, '\0', (size_t)(end - ptr));
 			if (pathend == NULL)
 			{
-				rterror("rt_raster_deserialize: Unterminated offline band path");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
+				rt_raster_deserialize_failed(rast, i + 1);
+				rterror("%s: Unterminated offline band path", __func__);
 				return NULL;
 			}
 			pathlen = (size_t)(pathend - ptr);
 			band->data.offline.path = rtalloc(sizeof(char) * (pathlen + 1));
 			if (band->data.offline.path == NULL)
 			{
-				rterror("rt_raster_deserialize: Could not allocate memory for offline band path");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
+				rt_raster_deserialize_failed(rast, i + 1);
+				rterror("%s: Could not allocate memory for offline band path", __func__);
 				return NULL;
 			}
 
@@ -1045,10 +1043,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			    !rt_util_size_mul(numval, (size_t)pixbytes, &datasize) ||
 			    datasize > (size_t)(end - ptr))
 			{
+				rt_raster_deserialize_failed(rast, i + 1);
 				rterror("rt_raster_deserialize: Premature end of serialized raster reading band data");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
 				return NULL;
 			}
 			band->data.mem = (uint8_t*) ptr;
@@ -1062,13 +1058,7 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		{
 			size_t padding = (8 - ((size_t)(ptr - beg) % 8)) % 8;
 			if (padding > (size_t)(end - ptr))
-			{
-				rterror("rt_raster_deserialize: Premature end of serialized raster reading padding");
-				for (j = 0; j <= i; j++)
-					rt_band_destroy(rast->bands[j]);
-				rt_raster_destroy(rast);
-				return NULL;
-			}
+				return rt_raster_deserialize_truncated("rt_raster_deserialize", rast, i, "padding");
 			ptr += padding;
 		}
 
