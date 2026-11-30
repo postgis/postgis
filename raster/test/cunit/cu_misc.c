@@ -142,6 +142,7 @@ test_util_gdal_open(void)
 		GDALClose(ds);
 
 	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
+	rt_util_gdal_set_vsi_enabled(true);
 	cu_error_msg_reset();
 	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
 	CU_ASSERT_PTR_NOT_NULL(ds);

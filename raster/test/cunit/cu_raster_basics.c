@@ -358,6 +358,7 @@ test_raster_serializers_reject_oversized_band(void)
 	CU_ASSERT_EQUAL(raster_overflow_alloc_size, SIZE_MAX);
 
 	rt_install_default_allocators();
+	cu_restore_rt_error_handler();
 	cu_free_raster(raster);
 }
 
@@ -473,6 +474,7 @@ test_raster_readers_destroy_only_initialized_bands(void)
 	for (size_t i = 0; i < poisoned_allocation_count; i++)
 		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
 	rt_install_default_allocators();
+	cu_restore_rt_error_handler();
 }
 
 static void
@@ -498,6 +500,7 @@ test_raster_band_duplicate_allocation_failure_cleanup(void)
 	CU_ASSERT_EQUAL(fail_nth_allocation_count, 2);
 	CU_ASSERT_EQUAL(fail_nth_deallocation_count, 1);
 	rt_install_default_allocators();
+	cu_restore_rt_error_handler();
 	rt_band_destroy(source);
 }
 

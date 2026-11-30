@@ -498,7 +498,7 @@ test_pixel_set_to_array()
 	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 	CU_ASSERT_EQUAL(count, 8);
 
-	CU_ASSERT_EQUAL(rtn, 8);
+	CU_ASSERT_EQUAL(count, 8);
 
 	rtn = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
