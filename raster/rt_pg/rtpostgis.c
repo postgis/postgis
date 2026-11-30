@@ -407,9 +407,7 @@ rt_pg_vsi_load_all_options(void)
 
 static bool
 rt_pg_vsi_option_is_aws_profile(const char *option)
-{
-	return strcmp(option, "aws_profile") == 0 || strcmp(option, "aws_default_profile") == 0;
-}
+{ return strcmp(option, "aws_profile") == 0 || strcmp(option, "aws_default_profile") == 0; }
 
 /*
  * Some of the options GDAL advertises for its network file systems name a
