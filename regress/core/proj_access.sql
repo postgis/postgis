@@ -5,24 +5,19 @@ CREATE ROLE proj_access_reader;
 GRANT pg_read_server_files TO proj_access_reader;
 
 CREATE TEMP TABLE proj_access_trusted_grid (should_check boolean, result geometry);
-WITH proj_data AS (
-  SELECT regexp_replace(split_part(postgis_proj_version(), 'DATABASE_PATH=', 2), '/[^/]*$', '') AS directory
-),
-grid_path AS (
-  SELECT directory || '/../' || regexp_replace(directory, '^.*/', '') || '/BETA2007.gsb' AS path
-  FROM proj_data
-)
+-- This is a vertical GTX grid. A 2D EPSG:4326 source silently ignores it;
+-- use a 3D source CRS instead of treating this as a horizontal nadgrids file.
 INSERT INTO spatial_ref_sys (srid, auth_name, auth_srid, srtext, proj4text)
 SELECT 990001, 'LOCAL', 990001, '',
-       '+proj=longlat +ellps=bessel +nadgrids=@' || path || ' +no_defs'
-FROM grid_path
+       '+proj=longlat +ellps=bessel +geoidgrids=@' || :'projaccess_vertical' ||
+       ' +vunits=m +type=crs +no_defs'
 WHERE strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
 ON CONFLICT (srid) DO UPDATE SET srtext = EXCLUDED.srtext, proj4text = EXCLUDED.proj4text;
 
 INSERT INTO proj_access_trusted_grid
 SELECT strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0,
        CASE WHEN strpos(postgis_proj_version(), ' FILE_ACCESS=SRID_ONLY') = 0
-            THEN ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001)
+            THEN ST_Transform('SRID=4979;POINT Z(13 52 10)'::geometry, 990001)
             ELSE NULL END;
 GRANT SELECT ON proj_access_trusted_grid TO proj_access_user;
 GRANT SELECT ON proj_access_trusted_grid TO proj_access_reader;
@@ -132,8 +127,8 @@ SELECT 'ordinary role',
 FROM (VALUES (false), (true)) AS modes(pipeline);
 SELECT 'ordinary role cannot reuse the privileged SRID grid cache',
        CASE WHEN should_check
-            THEN NOT ST_Equals(
-              ST_Transform('SRID=4326;POINT(13 52)'::geometry, 990001), result)
+            THEN ST_3DDistance(
+              ST_Transform('SRID=4979;POINT Z(13 52 10)'::geometry, 990001), result) > 0
             ELSE true END
 FROM proj_access_trusted_grid;
 SELECT 'SRID transform',
