@@ -311,6 +311,11 @@ gserialized1_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 			size_t ring_point_bytes;
 			uint32_t npoints = gserialized1_read_uint32_checked(
 			    ring_counts + i * sizeof(uint32_t), data_end, "ring point count");
+			if (npoints == 0)
+			{
+				lwerror("Polygon ring must contain at least one point");
+				return LW_FAILURE;
+			}
 			if (gserialized1_pointarray_payload_size(npoints, lwflags, &ring_point_bytes) == LW_FAILURE)
 				return LW_FAILURE;
 			if (!lw_size_add(point_bytes_sum, ring_point_bytes, &point_bytes_sum))

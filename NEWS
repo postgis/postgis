@@ -287,6 +287,8 @@ PostGIS 3.7.1dev
           Praliaskouski)
  - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
           versions whose option list omits it (Darafei Praliaskouski)
+ - GT-1137, OSSFuzz testcase 5971201128988672, Reject GSERIALIZED polygon
+          rings without points (Darafei Praliaskouski)
 
 * Enhancements *
 
