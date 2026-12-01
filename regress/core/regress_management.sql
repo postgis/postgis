@@ -144,3 +144,72 @@ SELECT 'foreign after typmod', 2, 4326, 'POINT';
 SELECT 'foreign constraints', 1;
 SELECT 'foreign after constraints', 2, 4326, 'POINT';
 \endif
+
+-- Register a geometry column in a schema outside the search path.
+CREATE SCHEMA geometry_metadata;
+CREATE TABLE geometry_metadata.points (geom geometry);
+INSERT INTO geometry_metadata.points VALUES ('SRID=4326;POINT(1 2)');
+SELECT 'populate geometry metadata',
+	populate_geometry_columns('geometry_metadata.points'::regclass);
+SELECT 'registered geometry metadata', coord_dimension, srid, type
+	FROM geometry_columns
+	WHERE f_table_schema = 'geometry_metadata'
+	AND f_table_name = 'points'
+	AND f_geometry_column = 'geom';
+-- A column of an unrelated type does not belong in spatial metadata.
+CREATE TYPE geometry_metadata.geometry AS ENUM ('example');
+CREATE TABLE geometry_metadata.labels (label geometry_metadata.geometry);
+SELECT 'unrelated type metadata', count(*)
+	FROM geometry_columns
+	WHERE f_table_schema = 'geometry_metadata'
+	AND f_table_name = 'labels';
+DROP TABLE geometry_metadata.labels;
+DROP TYPE geometry_metadata.geometry;
+DROP TABLE geometry_metadata.points;
+DROP SCHEMA geometry_metadata;
+
+-- Overloads in the extension schema must not intercept maintenance helpers.
+CREATE FUNCTION public.postgis_type_name(text, integer, boolean)
+	RETURNS varchar LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_type_name overload';
+	RETURN 'POINT';
+END $$;
+CREATE TABLE sec018_overload_geom (geom geometry);
+INSERT INTO sec018_overload_geom VALUES ('POINT(1 2)');
+SELECT populate_geometry_columns('sec018_overload_geom'::regclass);
+DROP TABLE sec018_overload_geom;
+DROP FUNCTION public.postgis_type_name(text, integer, boolean);
+
+CREATE FUNCTION public.postgis_constraint_srid(name, name, name)
+	RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_srid overload';
+END $$;
+CREATE TABLE sec018_constraint_srid_geom (geom geometry);
+INSERT INTO sec018_constraint_srid_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_srid_geom'::regclass, false);
+DROP TABLE sec018_constraint_srid_geom;
+DROP FUNCTION public.postgis_constraint_srid(name, name, name);
+
+CREATE FUNCTION public.postgis_constraint_dims(name, name, name)
+	RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_dims overload';
+END $$;
+CREATE TABLE sec018_constraint_dims_geom (geom geometry);
+INSERT INTO sec018_constraint_dims_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_dims_geom'::regclass, false);
+DROP TABLE sec018_constraint_dims_geom;
+DROP FUNCTION public.postgis_constraint_dims(name, name, name);
+
+CREATE FUNCTION public.postgis_constraint_type(name, name, name)
+	RETURNS varchar LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'unexpected postgis_constraint_type overload';
+END $$;
+CREATE TABLE sec018_constraint_type_geom (geom geometry);
+INSERT INTO sec018_constraint_type_geom VALUES ('SRID=4326;POINT(3 4)');
+SELECT populate_geometry_columns('sec018_constraint_type_geom'::regclass, false);
+DROP TABLE sec018_constraint_type_geom;
+DROP FUNCTION public.postgis_constraint_type(name, name, name);

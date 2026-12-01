@@ -9,6 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -26,11 +27,85 @@
  *
  */
 
-#include <ctype.h> /* for isspace */
 #include <postgres.h> /* for palloc */
 #include <executor/spi.h>
+#include <utils/memutils.h>
+#include <miscadmin.h>
+#include <access/htup_details.h>
+#include <catalog/pg_proc.h>
+#include <utils/acl.h>
+#include <utils/builtins.h>
+#include <utils/lsyscache.h>
+#include <utils/syscache.h>
 
+#include "lwgeom_pg.h" /* for postgis_spatial_ref_sys */
 #include "rtpg_internal.h"
+#include "lwascii.h"
+
+/**
+ * Validate a user-supplied raster map algebra callback before invoking it.
+ *
+ * A callback arrives as a regprocedure OID and is called through fmgr. That
+ * path does not perform the SQL executor's EXECUTE privilege check, and a
+ * mismatched signature can make fmgr interpret a Datum as the wrong type
+ * (including dereferencing a by-value pixel as a pointer). Check the current
+ * user's EXECUTE privilege and compare the return and argument types recorded
+ * in pg_proc with the Datums the raster code will pass. fmgr_info is not the
+ * source for this validation: it prepares a call target, but does not establish
+ * the SQL signature expected by these call sites.
+ *
+ * This is called once during setup of each SQL map algebra invocation, before
+ * pixel iteration; it is not called for each pixel.
+ */
+void
+rtpg_assert_callback(const char *caller, Oid proc, Oid expected_return, int nargs, const Oid *expected)
+{
+	HeapTuple tuple;
+	Form_pg_proc form;
+	AclResult aclresult;
+
+#if POSTGIS_PGSQL_VERSION >= 160
+	aclresult = object_aclcheck(ProcedureRelationId, proc, GetUserId(), ACL_EXECUTE);
+#else
+	aclresult = pg_proc_aclcheck(proc, GetUserId(), ACL_EXECUTE);
+#endif
+	if (aclresult != ACLCHECK_OK)
+		aclcheck_error(aclresult, OBJECT_FUNCTION, get_func_name(proc));
+
+	tuple = SearchSysCache1(PROCOID, ObjectIdGetDatum(proc));
+	if (!HeapTupleIsValid(tuple))
+		ereport(ERROR,
+			(errcode(ERRCODE_UNDEFINED_FUNCTION),
+			 errmsg("%s: cache lookup failed for function %u", caller, proc)));
+	form = (Form_pg_proc)GETSTRUCT(tuple);
+	if (OidIsValid(expected_return) && form->prorettype != expected_return)
+	{
+		ReleaseSysCache(tuple);
+		ereport(ERROR,
+			(errcode(ERRCODE_DATATYPE_MISMATCH),
+			 errmsg("%s: Function provided must return %s", caller, format_type_be(expected_return))));
+	}
+	if (form->pronargs != nargs)
+	{
+		ReleaseSysCache(tuple);
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: Function provided must have %d input parameters", caller, nargs)));
+	}
+	for (int i = 0; i < nargs; i++)
+	{
+		if (form->proargtypes.values[i] == expected[i])
+			continue;
+		ReleaseSysCache(tuple);
+		ereport(ERROR,
+			(errcode(ERRCODE_DATATYPE_MISMATCH),
+			 errmsg("%s: Parameter %d of the function provided must be of type %s",
+				caller,
+				i + 1,
+				format_type_be(expected[i]))));
+	}
+	ReleaseSysCache(tuple);
+}
 
 /* string replacement function taken from
  * http://ubuntuforums.org/showthread.php?s=aa6f015109fd7e4c7e30d2fd8b717497&t=141670&page=3
@@ -97,10 +172,8 @@ rtpg_strreplace(
 
 char *
 rtpg_strtoupper(char * str) {
-	int j;
-
-	for (j = strlen(str) - 1; j >= 0; j--)
-		str[j] = toupper(str[j]);
+	for (char *ch = str; *ch; ch++)
+		*ch = pg_ascii_toupper(*ch);
 
 	return str;
 }
@@ -116,14 +189,17 @@ rtpg_chartrim(const char *input, char *remove) {
 	else if (!*input)
 		return (char *) input;
 
-	/* trim left */
-	while (strchr(remove, *input) != NULL)
+	/* trim left (stop at the terminator: strchr(remove, '\0') matches) */
+	while (*input && strchr(remove, *input) != NULL)
 		input++;
 
-	/* trim right */
+	/* trim right (never step before the start of the string) */
 	ptr = ((char *) input) + strlen(input);
-	while (strchr(remove, *--ptr) != NULL)
+	while (ptr > input && strchr(remove, *(ptr - 1)) != NULL)
+	{
+		ptr--;
 		offset++;
+	}
 
 	rtn = palloc(sizeof(char) * (strlen(input) - offset + 1));
 	if (!rtn) {
@@ -234,14 +310,14 @@ rtpg_trim(const char *input) {
 		return (char *) input;
 
 	/* trim left */
-	while (isspace(*input) && *input != '\0')
+	while (lw_ascii_isspace(*input))
 		input++;
 
 	/* trim right */
 	inputlen = strlen(input);
 	if (inputlen) {
 		ptr = ((char *) input) + inputlen;
-		while (isspace(*--ptr))
+		while (lw_ascii_isspace(*--ptr))
 			offset++;
 	}
 
@@ -289,6 +365,7 @@ rtpg_getSR(int32_t srid)
 	HeapTuple tuple;
 	char *tmp = NULL;
 	char *srs = NULL;
+	const char *srs_table = NULL;
 
 /*
 SELECT
@@ -306,7 +383,15 @@ WHERE srid = X
 LIMIT 1
 */
 
-	len = sizeof(char) * (strlen("SELECT CASE WHEN (upper(auth_name) = 'EPSG' OR upper(auth_name) = 'EPSGA') AND length(COALESCE(auth_srid::text, '')) > 0 THEN upper(auth_name) || ':' || auth_srid WHEN length(COALESCE(auth_name, '') || COALESCE(auth_srid::text, '')) > 0 THEN COALESCE(auth_name, '') || COALESCE(auth_srid::text, '') ELSE '' END, proj4text, srtext FROM spatial_ref_sys WHERE srid =  LIMIT 1") + MAX_INT_CHARLEN + 1);
+	/* Resolve spatial_ref_sys in the install schema, not via search_path */
+	postgis_initialize_cache();
+	srs_table = postgis_spatial_ref_sys();
+	if (NULL == srs_table) {
+		elog(ERROR, "rtpg_getSR: Could not find the PostGIS installation schema");
+		return NULL;
+	}
+
+	len = sizeof(char) * (strlen("SELECT CASE WHEN (upper(auth_name) = 'EPSG' OR upper(auth_name) = 'EPSGA') AND length(COALESCE(auth_srid::text, '')) > 0 THEN upper(auth_name) || ':' || auth_srid WHEN length(COALESCE(auth_name, '') || COALESCE(auth_srid::text, '')) > 0 THEN COALESCE(auth_name, '') || COALESCE(auth_srid::text, '') ELSE '' END, proj4text, srtext FROM  WHERE srid =  LIMIT 1") + strlen(srs_table) + MAX_INT_CHARLEN + 1);
 	sql = (char *) palloc(len);
 	if (NULL == sql) {
 		elog(ERROR, "rtpg_getSR: Could not allocate memory for sql\n");
@@ -321,7 +406,7 @@ LIMIT 1
 	}
 
 	/* execute query */
-	snprintf(sql, len, "SELECT CASE WHEN (upper(auth_name) = 'EPSG' OR upper(auth_name) = 'EPSGA') AND length(COALESCE(auth_srid::text, '')) > 0 THEN upper(auth_name) || ':' || auth_srid WHEN length(COALESCE(auth_name, '') || COALESCE(auth_srid::text, '')) > 0 THEN COALESCE(auth_name, '') || COALESCE(auth_srid::text, '') ELSE '' END, proj4text, srtext FROM spatial_ref_sys WHERE srid = %d LIMIT 1", srid);
+	snprintf(sql, len, "SELECT CASE WHEN (upper(auth_name) = 'EPSG' OR upper(auth_name) = 'EPSGA') AND length(COALESCE(auth_srid::text, '')) > 0 THEN upper(auth_name) || ':' || auth_srid WHEN length(COALESCE(auth_name, '') || COALESCE(auth_srid::text, '')) > 0 THEN COALESCE(auth_name, '') || COALESCE(auth_srid::text, '') ELSE '' END, proj4text, srtext FROM %s WHERE srid = %d LIMIT 1", srs_table, srid);
 	POSTGIS_RT_DEBUGF(4, "SRS query: %s", sql);
 	spi_result = SPI_execute(sql, TRUE, 0);
 	SPI_pfree(sql);
@@ -382,4 +467,23 @@ LIMIT 1
 	}
 
 	return srs;
+}
+
+void
+rtpg_assert_neighborhood_size(const char *caller, int32_t distancex, int32_t distancey)
+{
+	uint64_t cells;
+
+	if (distancex < 0 || distancey < 0)
+		return;
+	if (distancex > UINT16_MAX || distancey > UINT16_MAX)
+		ereport(ERROR,
+			(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+			 errmsg("%s: Distance for X and Y axis must be at most %d", caller, UINT16_MAX)));
+
+	cells = ((uint64_t)distancex * 2 + 1) * ((uint64_t)distancey * 2 + 1);
+	if (cells > MaxAllocSize / sizeof(double))
+		ereport(ERROR,
+			(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+			 errmsg("%s: Neighborhood is too large to materialize", caller)));
 }

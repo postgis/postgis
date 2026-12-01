@@ -4,6 +4,7 @@
  * http://postgis.net
  *
  * Copyright (C) 2001-2003 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -22,6 +23,7 @@
 #include "../postgis_config.h"
 
 #define _GNU_SOURCE /* for vasprintf */
+#include <ctype.h>
 #include <stdio.h>
 
 #include "pgsql2shp-core.h"
@@ -40,6 +42,7 @@
 
 #include "../liblwgeom/stringbuffer.h"
 #include "../liblwgeom/liblwgeom.h"  /* for LWGEOM struct and funx */
+#include "lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
 /* Maximum DBF field width (according to ARCGIS) */
@@ -119,20 +122,34 @@ create_point_empty(SHPDUMPERSTATE *state, LWPOINT *lwpoint)
 	return obj;
 }
 
+static void
+free_shape_arrays(double *x, double *y, double *z, double *m, int *parts)
+{
+	free(x);
+	free(y);
+	free(z);
+	free(m);
+	free(parts);
+}
+
 static SHPObject *
 create_point(SHPDUMPERSTATE *state, LWPOINT *lwpoint)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 
 	double *xpts, *ypts, *zpts, *mpts;
-
 	/* Allocate storage for points */
 	xpts = malloc(sizeof(double));
 	ypts = malloc(sizeof(double));
 	zpts = malloc(sizeof(double));
 	mpts = malloc(sizeof(double));
 
+	if (!xpts || !ypts || !zpts || !mpts)
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, NULL);
+		return NULL;
+	}
 	/* Grab the point: note getPoint4d will correctly handle
 	the case where the POINTs don't contain Z or M coordinates */
 	p4d = getPoint4d(lwpoint->point, 0);
@@ -145,7 +162,6 @@ create_point(SHPDUMPERSTATE *state, LWPOINT *lwpoint)
 	LWDEBUGF(4, "Point: %g %g %g %g", xpts[0], ypts[0], zpts[0], mpts[0]);
 
 	obj = SHPCreateObject(state->outshptype, -1, 0, NULL, NULL, 1, xpts, ypts, zpts, mpts);
-
 	free(xpts);
 	free(ypts);
 	free(zpts);
@@ -157,7 +173,7 @@ create_point(SHPDUMPERSTATE *state, LWPOINT *lwpoint)
 static SHPObject *
 create_multipoint(SHPDUMPERSTATE *state, LWMPOINT *lwmultipoint)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 	uint32_t i;
 
@@ -168,6 +184,14 @@ create_multipoint(SHPDUMPERSTATE *state, LWMPOINT *lwmultipoint)
 	ypts = malloc(sizeof(double) * lwmultipoint->ngeoms);
 	zpts = malloc(sizeof(double) * lwmultipoint->ngeoms);
 	mpts = malloc(sizeof(double) * lwmultipoint->ngeoms);
+
+	/* malloc(0) may return NULL, so only treat non-NULL as a
+	 * failure when a non-zero amount was actually requested. */
+	if (lwmultipoint->ngeoms > 0 && (!xpts || !ypts || !zpts || !mpts))
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, NULL);
+		return NULL;
+	}
 
 	/* Grab the points: note getPoint4d will correctly handle
 	the case where the POINTs don't contain Z or M coordinates */
@@ -196,7 +220,7 @@ create_multipoint(SHPDUMPERSTATE *state, LWMPOINT *lwmultipoint)
 static SHPObject *
 create_polygon(SHPDUMPERSTATE *state, LWPOLY *lwpolygon)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 	uint32_t i, j;
 
@@ -216,6 +240,15 @@ create_polygon(SHPDUMPERSTATE *state, LWPOLY *lwpolygon)
 	ypts = malloc(sizeof(double) * shppointtotal);
 	zpts = malloc(sizeof(double) * shppointtotal);
 	mpts = malloc(sizeof(double) * shppointtotal);
+
+	/* malloc(0) may return NULL, so only treat non-NULL as a
+	 * failure when a non-zero amount was actually requested. */
+	if ((lwpolygon->nrings > 0 && !shpparts) ||
+	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
+		return NULL;
+	}
 
 	LWDEBUGF(4, "Total number of points: %d", shppointtotal);
 
@@ -293,7 +326,7 @@ create_polygon(SHPDUMPERSTATE *state, LWPOLY *lwpolygon)
 static SHPObject *
 create_multipolygon(SHPDUMPERSTATE *state, LWMPOLY *lwmultipolygon)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 	uint32_t i, j, k;
 
@@ -321,6 +354,15 @@ create_multipolygon(SHPDUMPERSTATE *state, LWMPOLY *lwmultipolygon)
 	ypts = malloc(sizeof(double) * shppointtotal);
 	zpts = malloc(sizeof(double) * shppointtotal);
 	mpts = malloc(sizeof(double) * shppointtotal);
+
+	/* malloc(0) may return NULL, so only treat non-NULL as a
+	 * failure when a non-zero amount was actually requested. */
+	if ((shpringtotal > 0 && !shpparts) ||
+	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
+		return NULL;
+	}
 
 	LWDEBUGF(4, "Total number of rings: %d   Total number of points: %d", shpringtotal, shppointtotal);
 
@@ -414,7 +456,7 @@ create_multipolygon(SHPDUMPERSTATE *state, LWMPOLY *lwmultipolygon)
 static SHPObject *
 create_linestring(SHPDUMPERSTATE *state, LWLINE *lwlinestring)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 	uint32_t i;
 
@@ -425,6 +467,14 @@ create_linestring(SHPDUMPERSTATE *state, LWLINE *lwlinestring)
 	ypts = malloc(sizeof(double) * lwlinestring->points->npoints);
 	zpts = malloc(sizeof(double) * lwlinestring->points->npoints);
 	mpts = malloc(sizeof(double) * lwlinestring->points->npoints);
+
+	/* malloc(0) may return NULL, so only treat non-NULL as a
+	 * failure when a non-zero amount was actually requested. */
+	if (lwlinestring->points->npoints > 0 && (!xpts || !ypts || !zpts || !mpts))
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, NULL);
+		return NULL;
+	}
 
 	/* Grab the points: note getPoint4d will correctly handle
 	the case where the POINTs don't contain Z or M coordinates */
@@ -454,7 +504,7 @@ create_linestring(SHPDUMPERSTATE *state, LWLINE *lwlinestring)
 static SHPObject *
 create_multilinestring(SHPDUMPERSTATE *state, LWMLINE *lwmultilinestring)
 {
-	SHPObject *obj;
+	SHPObject *obj = NULL;
 	POINT4D p4d;
 	uint32_t i, j;
 
@@ -476,6 +526,15 @@ create_multilinestring(SHPDUMPERSTATE *state, LWMLINE *lwmultilinestring)
 	ypts = malloc(sizeof(double) * shppointtotal);
 	zpts = malloc(sizeof(double) * shppointtotal);
 	mpts = malloc(sizeof(double) * shppointtotal);
+
+	/* malloc(0) may return NULL, so only treat non-NULL as a
+	 * failure when a non-zero amount was actually requested. */
+	if ((lwmultilinestring->ngeoms > 0 && !shpparts) ||
+	    (shppointtotal > 0 && (!xpts || !ypts || !zpts || !mpts)))
+	{
+		free_shape_arrays(xpts, ypts, zpts, mpts, shpparts);
+		return NULL;
+	}
 
 	/* Iterate through each linestring setting up shpparts to point to the beginning of each line */
 	for (i = 0; i < lwmultilinestring->ngeoms; i++)
@@ -563,39 +622,17 @@ static int
 is_clockwise(int num_points, double *x, double *y, double *z)
 {
 	int i;
-	double x_change, y_change, area;
-	double *x_new, *y_new; /* the points, translated to the origin
-				* for safer accuracy */
-
-	x_new = (double *)malloc(sizeof(double) * num_points);
-	y_new = (double *)malloc(sizeof(double) * num_points);
-	area = 0.0;
-	x_change = x[0];
-	y_change = y[0];
-
-	for (i = 0; i < num_points; i++)
-	{
-		x_new[i] = x[i] - x_change;
-		y_new[i] = y[i] - y_change;
-	}
+	double x0 = x[0], y0 = y[0];
+	double area = 0.0;
 
 	for (i = 0; i < num_points - 1; i++)
 	{
-		/* calculate the area	 */
-		area += (x[i] * y[i + 1]) - (y[i] * x[i + 1]);
+		/* calculate the area relative to the first point
+		 * for safer accuracy with large coordinates */
+		area += (x[i] - x0) * (y[i + 1] - y0) - (y[i] - y0) * (x[i + 1] - x0);
 	}
-	if (area > 0)
-	{
-		free(x_new);
-		free(y_new);
-		return 0; /*counter-clockwise */
-	}
-	else
-	{
-		free(x_new);
-		free(y_new);
-		return 1; /*clockwise */
-	}
+
+	return area > 0.0 ? 0 : 1;
 }
 
 static char *
@@ -638,11 +675,23 @@ ShpDumperGetDataSource(SHPDUMPERSTATE *state, const char *alias)
 		return source;
 	}
 
-	if (state->schema)
-		source = core_asprintf(
-		    "\"%s\".\"%s\"%s%s", state->schema, state->table, alias ? " AS " : "", alias ? alias : "");
-	else
-		source = core_asprintf("\"%s\"%s%s", state->table, alias ? " AS " : "", alias ? alias : "");
+	{
+		char *quoted_table = quote_identifier(state->table);
+		char *quoted_schema = state->schema ? quote_identifier(state->schema) : NULL;
+		if (!quoted_table || (state->schema && !quoted_schema))
+		{
+			free(quoted_table);
+			free(quoted_schema);
+			return NULL;
+		}
+		if (state->schema)
+			source = core_asprintf(
+			    "%s.%s%s%s", quoted_schema, quoted_table, alias ? " AS " : "", alias ? alias : "");
+		else
+			source = core_asprintf("%s%s%s", quoted_table, alias ? " AS " : "", alias ? alias : "");
+		free(quoted_table);
+		free(quoted_schema);
+	}
 
 	return source;
 }
@@ -781,7 +830,7 @@ goodDBFValue(char *in, char fieldType)
 	switch (fieldType)
 	{
 	case FTLogical:
-		buf[0] = toupper(in[0]);
+		buf[0] = lw_ascii_toupper(in[0]);
 		buf[1] = '\0';
 		return buf;
 	case FTDate:
@@ -800,6 +849,56 @@ goodDBFValue(char *in, char fieldType)
 	}
 }
 
+/*
+ * DBF names have a byte limit. Walk whole characters because a multibyte
+ * client encoding can use ASCII-valued trail bytes.
+ */
+static void
+copy_dbf_name(char *dst, const char *src, size_t limit, int encoding, bool keep_case)
+{
+	size_t remaining = strlen(src);
+	if (remaining > limit)
+		remaining = limit;
+
+	while (remaining)
+	{
+		size_t width = PQmblen(src, encoding);
+		if (width > remaining)
+			break;
+
+		if (width == 1 && !keep_case)
+			*dst = lw_ascii_toupper(*src);
+		else
+			memcpy(dst, src, width);
+
+		src += width;
+		dst += width;
+		remaining -= width;
+	}
+	*dst = '\0';
+}
+
+static bool
+dbf_names_equal(const char *left, const char *right, int encoding)
+{
+	while (*left && *right)
+	{
+		int width = PQmblen(left, encoding);
+		if (width != PQmblen(right, encoding))
+			return false;
+		if (width == 1)
+		{
+			if (lw_ascii_toupper(*left) != lw_ascii_toupper(*right))
+				return false;
+		}
+		else if (strncmp(left, right, width))
+			return false;
+		left += width;
+		right += width;
+	}
+	return *left == *right;
+}
+
 char *
 convert_bytes_to_hex(uint8_t *ewkb, size_t size)
 {
@@ -808,6 +907,11 @@ convert_bytes_to_hex(uint8_t *ewkb, size_t size)
 
 	/* Convert the byte stream to a hex string using liblwgeom's deparse_hex function */
 	hexewkb = malloc(size * 2 + 1);
+	if (!hexewkb)
+	{
+		return NULL;
+	}
+
 	for (i = 0; i < size; ++i)
 		deparse_hex(ewkb[i], &hexewkb[i * 2]);
 	hexewkb[size * 2] = '\0';
@@ -836,81 +940,74 @@ projFileCreate(SHPDUMPERSTATE *state)
 
 	char *srtext;
 	char *query;
-	char esc_schema[1024];
-	char esc_table[1024];
-	char esc_geo_col_name[1024];
-
-	int error, result;
+	char *source;
+	char *quoted_geo_col_name;
+	const char *paramValues[3];
+	int nParams = 0;
+	int result;
 	PGresult *res;
-
-	/***********
-	*** I'm multiplying by 2 instead of 3 because I am too lazy to figure out how many characters to add
-	*** after escaping if any **/
-	PQescapeStringConn(state->conn, esc_table, table, strlen(table), &error);
-	PQescapeStringConn(state->conn, esc_geo_col_name, geo_col_name, strlen(geo_col_name), &error);
-
-	/** make our address space large enough to hold query with table/schema **/
 
 	/**************************************************
 	 * Get what kind of spatial ref is the selected geometry field
-	 * We first check the geometry_columns table for a match and then if no match do a distinct against the table
-	 * NOTE: COALESCE does a short-circuit check returning the faster query result and skipping the second if first
-	 * returns something Escaping quotes in the schema and table in query may not be necessary except to prevent
-	 * malicious attacks or should someone be crazy enough to have quotes or other weird character in their table,
-	 * column or schema names
+	 * In table mode, first look up the projection in geometry_columns. If that
+	 * lookup has no match, derive it from the selected table's rows.
+	 * COALESCE skips the row-derived query when the catalog has a match.
 	 **************************************************/
-	if (state->config->usrquery)
+	source = ShpDumperGetDataSource(state, "g");
+	quoted_geo_col_name = quote_identifier(geo_col_name);
+	if (!source || !quoted_geo_col_name)
+		query = NULL;
+	else if (state->config->usrquery)
 	{
-		char *source = ShpDumperGetDataSource(state, "g");
-		char *quoted_geo_col_name = quote_identifier(geo_col_name);
-		if (!source || !quoted_geo_col_name)
-		{
-			free(source);
-			free(quoted_geo_col_name);
-			snprintf(state->message, SHPDUMPERMSGLEN, _("WARNING: Out of memory building prj query"));
-			return SHPDUMPERWARN;
-		}
 		query = core_asprintf(
 		    "SELECT COALESCE((SELECT CASE WHEN COUNT(DISTINCT sr.srid) > 1 THEN 'm' ELSE MAX(sr.srtext) END As srtext "
 		    " FROM %s INNER JOIN spatial_ref_sys sr ON sr.srid = ST_SRID((g.%s)::geometry)) , ' ') As srtext ",
 		    source,
 		    quoted_geo_col_name);
-		free(quoted_geo_col_name);
-		free(source);
 	}
 	else if (schema)
 	{
-		PQescapeStringConn(state->conn, esc_schema, schema, strlen(schema), &error);
 		query = core_asprintf(
 		    "SELECT COALESCE((SELECT sr.srtext "
 		    " FROM  geometry_columns As gc INNER JOIN spatial_ref_sys sr ON sr.srid = gc.srid "
-		    " WHERE gc.f_table_schema = '%s' AND gc.f_table_name = '%s' AND gc.f_geometry_column = '%s' LIMIT 1),  "
+		    " WHERE gc.f_table_schema = $1 AND gc.f_table_name = $2 AND gc.f_geometry_column = $3 LIMIT 1),  "
 		    " (SELECT CASE WHEN COUNT(DISTINCT sr.srid) > 1 THEN 'm' ELSE MAX(sr.srtext) END As srtext "
-		    " FROM \"%s\".\"%s\" As g INNER JOIN spatial_ref_sys sr ON sr.srid = ST_SRID((g.\"%s\")::geometry)) , ' ') As srtext ",
-		    esc_schema,
-		    esc_table,
-		    esc_geo_col_name,
-		    schema,
-		    table,
-		    geo_col_name);
+		    " FROM %s INNER JOIN spatial_ref_sys sr ON sr.srid = ST_SRID((g.%s)::geometry)) , ' ') As srtext ",
+		    source,
+		    quoted_geo_col_name);
+		paramValues[0] = schema;
+		paramValues[1] = table;
+		paramValues[2] = geo_col_name;
+		nParams = 3;
 	}
 	else
 	{
 		query = core_asprintf(
 		    "SELECT COALESCE((SELECT sr.srtext "
 		    " FROM  geometry_columns As gc INNER JOIN spatial_ref_sys sr ON sr.srid = gc.srid "
-		    " WHERE gc.f_table_name = '%s' AND gc.f_geometry_column = '%s' AND pg_table_is_visible((gc.f_table_schema || '.' || gc.f_table_name)::regclass) LIMIT 1),  "
+		    " WHERE gc.f_table_name = $1 AND gc.f_geometry_column = $2 AND pg_table_is_visible(to_regclass(format('%%I.%%I', gc.f_table_schema, gc.f_table_name))) LIMIT 1),  "
 		    " (SELECT CASE WHEN COUNT(DISTINCT sr.srid) > 1 THEN 'm' ELSE MAX(sr.srtext) END as srtext "
-		    " FROM \"%s\" As g INNER JOIN spatial_ref_sys sr ON sr.srid = ST_SRID((g.\"%s\")::geometry)), ' ') As srtext ",
-		    esc_table,
-		    esc_geo_col_name,
-		    table,
-		    geo_col_name);
+		    " FROM %s INNER JOIN spatial_ref_sys sr ON sr.srid = ST_SRID((g.%s)::geometry)), ' ') As srtext ",
+		    source,
+		    quoted_geo_col_name);
+		paramValues[0] = table;
+		paramValues[1] = geo_col_name;
+		nParams = 2;
+	}
+	free(source);
+	free(quoted_geo_col_name);
+	if (!query)
+	{
+		snprintf(state->message, SHPDUMPERMSGLEN, _("WARNING: Out of memory building prj query"));
+		return SHPDUMPERWARN;
 	}
 
 	LWDEBUGF(3, "%s\n", query);
 
-	res = PQexec(state->conn, query);
+	if (nParams)
+		res = PQexecParams(state->conn, query, nParams, NULL, paramValues, NULL, NULL, 0);
+	else
+		res = PQexec(state->conn, query);
 
 	if (!res || PQresultStatus(res) != PGRES_TUPLES_OK)
 	{
@@ -1017,76 +1114,33 @@ getTableInfo(SHPDUMPERSTATE *state)
 	 */
 
 	PGresult *res;
-	char *query;
+	char *query = NULL;
+	char *source;
+	char *quoted_geo_col_name = NULL;
 	int tmpint;
 
+	source = ShpDumperGetDataSource(state, NULL);
 	if (state->geo_col_name)
+		quoted_geo_col_name = quote_identifier(state->geo_col_name);
+	if (source && quoted_geo_col_name)
 	{
-		if (state->config->usrquery)
-		{
-			char *source = ShpDumperGetDataSource(state, NULL);
-			char *quoted_geo_col_name = quote_identifier(state->geo_col_name);
-			if (!source || !quoted_geo_col_name)
-			{
-				free(source);
-				free(quoted_geo_col_name);
-				snprintf(state->message,
-					 SHPDUMPERMSGLEN,
-					 _("ERROR: Out of memory building table metadata query"));
-				return SHPDUMPERERR;
-			}
-
-			query = core_asprintf(
-			    "SELECT count(1), max(ST_zmflag(%s::geometry)), geometrytype(%s::geometry) FROM %s GROUP BY 3",
-			    quoted_geo_col_name,
-			    quoted_geo_col_name,
-			    source);
-			free(quoted_geo_col_name);
-			free(source);
-		}
-		/* Include geometry information */
-		else if (state->schema)
-		{
-			query = core_asprintf(
-			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM \"%s\".\"%s\" GROUP BY 3",
-			    state->geo_col_name,
-			    state->geo_col_name,
-			    state->schema,
-			    state->table);
-		}
-		else
-		{
-			query = core_asprintf(
-			    "SELECT count(1), max(ST_zmflag(\"%s\"::geometry)), geometrytype(\"%s\"::geometry) FROM \"%s\" GROUP BY 3",
-			    state->geo_col_name,
-			    state->geo_col_name,
-			    state->table);
-		}
+		query = core_asprintf(
+		    "SELECT count(1), max(ST_zmflag(%s::geometry)), geometrytype(%s::geometry) FROM %s GROUP BY 3",
+		    quoted_geo_col_name,
+		    quoted_geo_col_name,
+		    source);
 	}
-	else
+	else if (source && !state->geo_col_name)
 	{
 		/* Otherwise... just a row count will do */
-		if (state->config->usrquery)
-		{
-			char *source = ShpDumperGetDataSource(state, NULL);
-			if (!source)
-			{
-				snprintf(state->message,
-					 SHPDUMPERMSGLEN,
-					 _("ERROR: Out of memory building table metadata query"));
-				return SHPDUMPERERR;
-			}
-			query = core_asprintf("SELECT count(1) FROM %s", source);
-			free(source);
-		}
-		else if (state->schema)
-		{
-			query = core_asprintf("SELECT count(1) FROM \"%s\".\"%s\"", state->schema, state->table);
-		}
-		else
-		{
-			query = core_asprintf("SELECT count(1) FROM \"%s\"", state->table);
-		}
+		query = core_asprintf("SELECT count(1) FROM %s", source);
+	}
+	free(source);
+	free(quoted_geo_col_name);
+	if (!query)
+	{
+		snprintf(state->message, SHPDUMPERMSGLEN, _("ERROR: Out of memory building table metadata query"));
+		return SHPDUMPERERR;
 	}
 
 	LWDEBUGF(3, "Table metadata query: %s\n", query);
@@ -1344,6 +1398,8 @@ ShpDumperCreate(SHPDUMPERCONFIG *config)
 
 	/* Set any state defaults */
 	state->conn = NULL;
+	state->dbf = NULL;
+	state->shp = NULL;
 	state->outtype = 's';
 	state->outshptype = 0;
 	state->geom_oid = 0;
@@ -1352,6 +1408,7 @@ ShpDumperCreate(SHPDUMPERCONFIG *config)
 	state->table = NULL;
 	state->geo_col_name = NULL;
 	state->fetch_query = NULL;
+	state->fetchres = NULL;
 	state->main_scan_query = NULL;
 	state->dbffieldnames = NULL;
 	state->dbffieldtypes = NULL;
@@ -1493,6 +1550,8 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	return SHPDUMPEROK;
 }
 
+static void ShpDumperCloseTableOnError(SHPDUMPERSTATE *state);
+
 /* Open the specified table in preparation for extracting rows */
 int
 ShpDumperOpenTable(SHPDUMPERSTATE *state)
@@ -1500,6 +1559,7 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 	PGresult *res = NULL;
 
 	char buf[256];
+	int encoding = PQclientEncoding(state->conn);
 	int gidfound = 0, i, j, status;
 	int ret = SHPDUMPEROK;
 	int fieldtuples;
@@ -1559,38 +1619,36 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 
 	if (!state->config->usrquery)
 	{
-		stringbuffer_init(&sb);
+		const char *metadataQuery;
+		const char *paramValues[2];
+		int paramCount;
+
 		/* Get the list of columns and their types for the selected table */
 		if (state->schema)
 		{
-			stringbuffer_aprintf(&sb,
-					     "SELECT a.attname, a.atttypid, "
-					     "a.atttypmod, a.attlen FROM "
-					     "pg_attribute a, pg_class c, pg_namespace n WHERE "
-					     "n.nspname = '%s' AND a.attrelid = c.oid AND "
-					     "n.oid = c.relnamespace AND "
-					     "a.atttypid != 0 AND "
-					     "a.attnum > 0 AND c.relname = '%s'",
-					     state->schema,
-					     state->table);
+			metadataQuery =
+			    "SELECT a.attname, a.atttypid, a.atttypmod, a.attlen FROM "
+			    "pg_attribute a, pg_class c, pg_namespace n WHERE "
+			    "n.nspname = $1 AND a.attrelid = c.oid AND "
+			    "n.oid = c.relnamespace AND a.atttypid != 0 AND "
+			    "a.attnum > 0 AND c.relname = $2";
+			paramValues[0] = state->schema;
+			paramValues[1] = state->table;
+			paramCount = 2;
 		}
 		else
 		{
-			stringbuffer_aprintf(&sb,
-					     "SELECT a.attname, a.atttypid, "
-					     "a.atttypmod, a.attlen FROM "
-					     "pg_attribute a, pg_class c WHERE "
-					     "a.attrelid = c.oid and a.attnum > 0 AND "
-					     "a.atttypid != 0 AND "
-					     "c.relname = '%s' AND "
-					     "pg_catalog.pg_table_is_visible(c.oid)",
-					     state->table);
+			metadataQuery =
+			    "SELECT a.attname, a.atttypid, a.atttypmod, a.attlen FROM "
+			    "pg_attribute a, pg_class c WHERE a.attrelid = c.oid "
+			    "AND a.attnum > 0 AND a.atttypid != 0 AND c.relname = $1 "
+			    "AND pg_catalog.pg_table_is_visible(c.oid)";
+			paramValues[0] = state->table;
+			paramCount = 1;
 		}
 
-		LWDEBUGF(3, "query is: %s\n", stringbuffer_getstring(&sb));
-
-		res = PQexec(state->conn, stringbuffer_getstring(&sb));
-		stringbuffer_release(&sb);
+		LWDEBUGF(3, "query is: %s\n", metadataQuery);
+		res = PQexecParams(state->conn, metadataQuery, paramCount, NULL, paramValues, NULL, NULL, 0);
 
 		if (!res || PQresultStatus(res) != PGRES_TUPLES_OK)
 		{
@@ -1664,6 +1722,7 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 
 		int dbffieldtype, dbffieldsize, dbffielddecs;
 		char *dbffieldname;
+		const char *mapped;
 
 		if (state->config->usrquery)
 		{
@@ -1730,47 +1789,52 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 		 * becomes __xmin when escaped
 		 */
 
-		/* Limit dbf field name to 10-digits */
-		dbffieldname = malloc(11);
-		strncpy(dbffieldname, ptr, 10);
-		dbffieldname[10] = '\0';
-
-		/* If a column map file has been passed in,
-		 * use this to create the dbf field name from
-		 * the PostgreSQL column name */
+		dbffieldname = NULL;
+		if (dbffieldtype != 9)
 		{
-			const char *mapped = colmap_dbf_by_pg(&state->column_map, pgfieldname);
-			if (mapped)
+			/* Apply the column map and the DBF limit of ten bytes. */
+			mapped = colmap_dbf_by_pg(&state->column_map, pgfieldname);
+			dbffieldname = malloc(11);
+			if (!dbffieldname)
 			{
-				strncpy(dbffieldname, mapped, 10);
-				dbffieldname[10] = '\0';
+				snprintf(state->message, SHPDUMPERMSGLEN, _("Out of memory naming DBF field"));
+				PQclear(res);
+				ShpDumperCloseTableOnError(state);
+				return SHPDUMPERERR;
 			}
-		}
+			copy_dbf_name(
+			    dbffieldname, mapped ? mapped : ptr, 10, encoding, state->config->keep_fieldname_case);
 
-		/*
-		 * make sure the fields all have unique names,
-		 */
-		tmpint = 1;
-		for (j = 0; j < state->fieldcount; j++)
-		{
-			if (!strncasecmp(dbffieldname, state->dbffieldnames[j], 10))
+			/* Rescan suffixes until the matching index reaches fieldcount. */
+			for (tmpint = 0; tmpint <= 100; tmpint++)
 			{
-				sprintf(dbffieldname, "%.7s_%.2d", ptr, abs(tmpint) % 100);
-				tmpint++;
-				continue;
+				if (tmpint > 0)
+				{
+					copy_dbf_name(
+					    dbffieldname, ptr, 7, encoding, state->config->keep_fieldname_case);
+					sprintf(dbffieldname + strlen(dbffieldname), "_%.2d", tmpint % 100);
+				}
+				for (j = 0; j < state->fieldcount; j++)
+					if (dbf_names_equal(dbffieldname, state->dbffieldnames[j], encoding))
+						break;
+				if (j == state->fieldcount)
+					break;
 			}
-		}
-
-		/* make UPPERCASE if keep_fieldname_case = 0 */
-		if (!state->config->keep_fieldname_case)
-		{
-			size_t nameit;
-			for (nameit = 0; nameit < strlen(dbffieldname); nameit++)
-				dbffieldname[nameit] = toupper(dbffieldname[nameit]);
+			if (tmpint > 100)
+			{
+				snprintf(state->message,
+					 SHPDUMPERMSGLEN,
+					 _("Unable to generate a unique DBF field name for %s\n"),
+					 pgfieldname);
+				free(dbffieldname);
+				PQclear(res);
+				ShpDumperCloseTableOnError(state);
+				return SHPDUMPERERR;
+			}
 		}
 
 		/* Issue warning if column has been renamed */
-		if (strcasecmp(dbffieldname, pgfieldname))
+		if (dbffieldname && !dbf_names_equal(dbffieldname, pgfieldname, encoding))
 		{
 			snprintf(buf, sizeof(buf), _("Warning, field %s renamed to %s\n"), pgfieldname, dbffieldname);
 			/* Note: we concatenate all warnings from the main loop as this is useful information */
@@ -1984,6 +2048,7 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 			if (dbffieldsize == -1)
 			{
 				free(dbffieldname);
+				PQclear(res);
 				return 0;
 			}
 
@@ -2015,10 +2080,9 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 			}
 		}
 
-		LWDEBUGF(3, "DBF FIELD_NAME: %s, SIZE: %d\n", dbffieldname, dbffieldsize);
-
 		if (dbffieldtype != 9)
 		{
+			LWDEBUGF(3, "DBF FIELD_NAME: %s, SIZE: %d\n", dbffieldname, dbffieldsize);
 			/* Add the field to the DBF file */
 			if (DBFAddField(state->dbf, dbffieldname, dbffieldtype, dbffieldsize, dbffielddecs) == -1)
 			{
@@ -2069,7 +2133,10 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 	/* Now we have generated the field lists, grab some info about the table */
 	status = getTableInfo(state);
 	if (status == SHPDUMPERERR)
+	{
+		PQclear(res);
 		return SHPDUMPERERR;
+	}
 
 	LWDEBUGF(3, "rows: %d\n", state->rowcount);
 	LWDEBUGF(3, "shptype: %c\n", state->outtype);
@@ -2310,6 +2377,28 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 	return ret;
 }
 
+
+/*
+ * Finalize the DBF and SHP output files after a row-processing error.
+ * Unlike ShpDumperCloseTable() this does not generate the projection
+ * file, whose core_asprintf() would exit() the process on out-of-memory
+ * and whose messages could overwrite the recorded error. Closing the
+ * files here only releases resources (no allocation), so the recorded
+ * error is left intact for the caller to report.
+ */
+static void
+ShpDumperCloseTableOnError(SHPDUMPERSTATE *state)
+{
+	if (state->fetchres)
+		PQclear(state->fetchres);
+	state->fetchres = NULL;
+
+	if (state->dbf)
+		DBFClose(state->dbf);
+	if (state->shp)
+		SHPClose(state->shp);
+}
+
 /* Append the next row to the output shapefile */
 int
 ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
@@ -2410,6 +2499,12 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 		if (PQgetisnull(state->fetchres, state->curresrow, geocolnum))
 		{
 			obj = SHPCreateSimpleObject(SHPT_NULL, 0, NULL, NULL, NULL);
+			if (obj == NULL)
+			{
+				snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory creating NULL shape for record %d"), state->currow);
+				ShpDumperCloseTableOnError(state);
+				return SHPDUMPERERR;
+			}
 			if (SHPWriteObject(state->shp, -1, obj) == -1)
 			{
 				snprintf(state->message,
@@ -2436,6 +2531,12 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					/* Input is bytea encoded text field, so it must be unescaped and
 					then converted to hexewkb string */
 					hexewkb_binary = PQunescapeBytea((unsigned char *)val, &hexewkb_len);
+					if (!hexewkb_binary)
+					{
+						snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory unescaping geometry for record %d"), state->currow);
+						ShpDumperCloseTableOnError(state);
+						return SHPDUMPERERR;
+					}
 					hexewkb = convert_bytes_to_hex(hexewkb_binary, hexewkb_len);
 				}
 				else
@@ -2446,6 +2547,12 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					copy directly to hexewkb */
 					hexewkb_len = PQgetlength(state->fetchres, state->curresrow, geocolnum);
 					hexewkb = malloc(hexewkb_len + 1);
+					if (hexewkb == NULL)
+					{
+						snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory decoding geometry for record %d"), state->currow);
+						ShpDumperCloseTableOnError(state);
+						return SHPDUMPERERR;
+					}
 					strncpy(hexewkb, val, hexewkb_len + 1);
 				}
 			}
@@ -2456,6 +2563,14 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 				/* Input is binary field - must convert to hexewkb string */
 				hexewkb_len = PQgetlength(state->fetchres, state->curresrow, geocolnum);
 				hexewkb = convert_bytes_to_hex((unsigned char *)val, hexewkb_len);
+			}
+
+			if (hexewkb == NULL)
+			{
+				snprintf(state->message, SHPDUMPERMSGLEN, _("Error: out of memory decoding geometry for record %d"), state->currow);
+				ShpDumperCloseTableOnError(state);
+				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				return SHPDUMPERERR;
 			}
 
 			LWDEBUGF(4, "HexEWKB - length: %lu  value: %s", strlen(hexewkb), hexewkb);
@@ -2469,6 +2584,7 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					 _("Error parsing HEXEWKB for record %d"),
 					 state->currow);
 				PQclear(state->fetchres);
+				if (hexewkb_binary) PQfreemem(hexewkb_binary);
 				free(hexewkb);
 				return SHPDUMPERERR;
 			}
@@ -2515,8 +2631,24 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 					 _("Unknown WKB type (%d) for record %d"),
 					 lwgeom->type,
 					 state->currow);
-				PQclear(state->fetchres);
+				ShpDumperCloseTableOnError(state);
+				free(hexewkb);
+				if (hexewkb_binary) PQfreemem(hexewkb_binary);
 				SHPDestroyObject(obj);
+				lwgeom_free(lwgeom);
+				return SHPDUMPERERR;
+			}
+
+			if (obj == NULL)
+			{
+				snprintf(state->message,
+					 SHPDUMPERMSGLEN,
+					 _("Error: out of memory creating shape for record %d"),
+					 state->currow);
+				ShpDumperCloseTableOnError(state);
+				free(hexewkb);
+				if (hexewkb_binary) PQfreemem(hexewkb_binary);
+				lwgeom_free(lwgeom);
 				return SHPDUMPERERR;
 			}
 
@@ -2528,6 +2660,8 @@ ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state)
 			{
 				snprintf(state->message, SHPDUMPERMSGLEN, _("Error writing shape %d"), state->currow);
 				PQclear(state->fetchres);
+				free(hexewkb);
+				if (hexewkb_binary) PQfreemem(hexewkb_binary);
 				SHPDestroyObject(obj);
 				return SHPDUMPERERR;
 			}
@@ -2618,32 +2752,4 @@ ShpDumperDestroy(SHPDUMPERSTATE *state)
 		/* Free the state itself */
 		free(state);
 	}
-}
-
-/*
- * quote_identifier()
- *		Properly double-quote a SQL identifier.
- *  Copied from PostgreSQL pg_upgrade/util.c
- */
-char *
-quote_identifier(const char *s)
-{
-	char *result = malloc(strlen(s) * 2 + 3);
-	char *r = result;
-
-	if (result == NULL)
-		return NULL;
-
-	*r++ = '"';
-	while (*s)
-	{
-		if (*s == '"')
-			*r++ = *s;
-		*r++ = *s;
-		s++;
-	}
-	*r++ = '"';
-	*r++ = '\0';
-
-	return result;
 }

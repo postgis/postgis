@@ -21,6 +21,7 @@
  * Copyright (C) 2001-2006 Refractions Research Inc.
  * Copyright (C) 2017      Sandro Santilli <strk@kbt.io>
  * Copyright (C) 2018      Daniel Baston <dbaston@gmail.com>
+ * Copyright (C) 2026      Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -28,6 +29,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
+#include <limits.h>
 
 #include "../postgis_config.h"
 
@@ -251,6 +253,33 @@ angle_increment_using_max_angle(double tol)
 	return tol;
 }
 
+static int
+lwstroke_checked_segment_count(double count)
+{
+	if (!(count >= 0) || count > INT_MAX - 1)
+	{
+		lwerror("%g segments required to meet the tolerance, at most %d are supported", count, INT_MAX - 1);
+		return -1;
+	}
+	return count;
+}
+
+static void
+lwstroke_free_geom_array(LWGEOM **geoms, uint32_t count)
+{
+	for (uint32_t i = 0; i < count; i++)
+		lwgeom_free(geoms[i]);
+	lwfree(geoms);
+}
+
+static void
+lwstroke_free_ptarray_array(POINTARRAY **ptarrays, uint32_t count)
+{
+	for (uint32_t i = 0; i < count; i++)
+		ptarray_free(ptarrays[i]);
+	lwfree(ptarrays);
+}
+
 /**
  * Segmentize an arc
  *
@@ -389,7 +418,12 @@ lwarc_linearize(POINTARRAY *to,
 	 * we want shrink the increment enough so that we get two segments
 	 * for a standard arc, or three segments for a complete circle. */
 	int min_segs = is_circle ? 3 : 2;
-	segments = ceil(total_angle / increment);
+	double segments_needed = ceil(total_angle / increment);
+
+	/* Reserve room for endpoint arithmetic and validate each recomputed count. */
+	segments = lwstroke_checked_segment_count(segments_needed);
+	if (segments < 0)
+		return -1;
 	if (segments < min_segs)
 	{
 		segments = min_segs;
@@ -403,7 +437,9 @@ lwarc_linearize(POINTARRAY *to,
 		if (flags & LW_LINEARIZE_FLAG_RETAIN_ANGLE)
 		{
 			/* Number of complete steps */
-			segments = trunc(total_angle / increment);
+			segments = lwstroke_checked_segment_count(trunc(total_angle / increment));
+			if (segments < 0)
+				return -1;
 
 			/* Figure out the angle remainder, i.e. the amount of the angle
 			 * that is left after we can take no more complete angle
@@ -426,7 +462,9 @@ lwarc_linearize(POINTARRAY *to,
 		else
 		{
 			/* Number of segments in output */
-			segments = ceil(total_angle / increment);
+			segments = lwstroke_checked_segment_count(ceil(total_angle / increment));
+			if (segments < 0)
+				return -1;
 			/* Tweak increment to be regular for all the arc */
 			increment = total_angle / segments;
 
@@ -644,6 +682,11 @@ lwcompound_linearize(const LWCOMPOUND *icompound, double tol, LW_LINEARIZE_TOLER
 		if (geom->type == CIRCSTRINGTYPE)
 		{
 			tmp = lwcircstring_linearize((LWCIRCSTRING *)geom, tol, tolerance_type, flags);
+			if (!tmp)
+			{
+				ptarray_free(ptarray);
+				return NULL;
+			}
 			for (j = 0; j < tmp->points->npoints; j++)
 			{
 				getPoint4d_p(tmp->points, j, &p);
@@ -665,7 +708,7 @@ lwcompound_linearize(const LWCOMPOUND *icompound, double tol, LW_LINEARIZE_TOLER
 			tmp = lwnurbscurve_linearize((LWNURBSCURVE *)geom, tol, tolerance_type, flags);
 			if (!tmp)
 			{
-				lwerror("%s: failed to linearize NURBS curve component", __func__);
+				ptarray_free(ptarray);
 				return NULL;
 			}
 			for (j = 0; j < tmp->points->npoints; j++)
@@ -678,6 +721,7 @@ lwcompound_linearize(const LWCOMPOUND *icompound, double tol, LW_LINEARIZE_TOLER
 		else
 		{
 			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			ptarray_free(ptarray);
 			return NULL;
 		}
 	}
@@ -713,6 +757,11 @@ lwcurvepoly_linearize(const LWCURVEPOLY *curvepoly, double tol, LW_LINEARIZE_TOL
 		if (tmp->type == CIRCSTRINGTYPE)
 		{
 			line = lwcircstring_linearize((LWCIRCSTRING *)tmp, tol, tolerance_type, flags);
+			if (!line)
+			{
+				lwstroke_free_ptarray_array(ptarray, i);
+				return NULL;
+			}
 			ptarray[i] = ptarray_clone_deep(line->points);
 			lwline_free(line);
 		}
@@ -724,6 +773,11 @@ lwcurvepoly_linearize(const LWCURVEPOLY *curvepoly, double tol, LW_LINEARIZE_TOL
 		else if (tmp->type == COMPOUNDTYPE)
 		{
 			line = lwcompound_linearize((LWCOMPOUND *)tmp, tol, tolerance_type, flags);
+			if (!line)
+			{
+				lwstroke_free_ptarray_array(ptarray, i);
+				return NULL;
+			}
 			ptarray[i] = ptarray_clone_deep(line->points);
 			lwline_free(line);
 		}
@@ -732,7 +786,7 @@ lwcurvepoly_linearize(const LWCURVEPOLY *curvepoly, double tol, LW_LINEARIZE_TOL
 			line = lwnurbscurve_linearize((LWNURBSCURVE *)tmp, tol, tolerance_type, flags);
 			if (!line)
 			{
-				lwerror("%s: failed to linearize NURBS curve ring", __func__);
+				lwstroke_free_ptarray_array(ptarray, i);
 				return NULL;
 			}
 			ptarray[i] = ptarray_clone_deep(line->points);
@@ -741,6 +795,7 @@ lwcurvepoly_linearize(const LWCURVEPOLY *curvepoly, double tol, LW_LINEARIZE_TOL
 		else
 		{
 			lwerror("Invalid ring type found in CurvePoly.");
+			lwstroke_free_ptarray_array(ptarray, i);
 			return NULL;
 		}
 	}
@@ -805,6 +860,11 @@ lwmcurve_linearize(const LWMCURVE *mcurve, double tol, LW_LINEARIZE_TOLERANCE_TY
 			lwerror("Unsupported geometry found in MultiCurve.");
 			return NULL;
 		}
+		if (!lines[i])
+		{
+			lwstroke_free_geom_array(lines, i);
+			return NULL;
+		}
 	}
 
 	ogeom = (LWMLINE *)lwcollection_construct(MULTILINETYPE, mcurve->srid, NULL, mcurve->ngeoms, lines);
@@ -839,6 +899,11 @@ lwmsurface_linearize(const LWMSURFACE *msurface, double tol, LW_LINEARIZE_TOLERA
 		if (tmp->type == CURVEPOLYTYPE)
 		{
 			polys[i] = (LWGEOM *)lwcurvepoly_linearize((LWCURVEPOLY *)tmp, tol, type, flags);
+			if (!polys[i])
+			{
+				lwstroke_free_geom_array(polys, i);
+				return NULL;
+			}
 		}
 		else if (tmp->type == POLYGONTYPE)
 		{
@@ -849,6 +914,11 @@ lwmsurface_linearize(const LWMSURFACE *msurface, double tol, LW_LINEARIZE_TOLERA
 				ptarray[j] = ptarray_clone_deep(poly->rings[j]);
 			}
 			polys[i] = (LWGEOM *)lwpoly_construct(msurface->srid, NULL, poly->nrings, ptarray);
+			if (!polys[i])
+			{
+				lwstroke_free_geom_array(polys, i);
+				return NULL;
+			}
 		}
 	}
 	ogeom = (LWMPOLY *)lwcollection_construct(MULTIPOLYGONTYPE, msurface->srid, NULL, msurface->ngeoms, polys);
@@ -905,6 +975,11 @@ lwcollection_linearize(const LWCOLLECTION *collection, double tol, LW_LINEARIZE_
 		default:
 			geoms[i] = lwgeom_clone_deep(tmp);
 			break;
+		}
+		if (!geoms[i])
+		{
+			lwstroke_free_geom_array(geoms, i);
+			return NULL;
 		}
 	}
 	ocol = lwcollection_construct(COLLECTIONTYPE, collection->srid, NULL, collection->ngeoms, geoms);
@@ -1360,6 +1435,11 @@ lwpolygon_unstroke(const LWPOLY *poly)
 	for (i = 0; i < poly->nrings; i++)
 	{
 		geoms[i] = pta_unstroke(poly->rings[i], poly->srid);
+		/* pta_unstroke returns NULL for an empty (0-point) ring; keep it as an
+		 * empty linestring so the reconstructed geometry stays well-formed. */
+		if (!geoms[i])
+			geoms[i] =
+			    lwline_as_lwgeom(lwline_construct(poly->srid, NULL, ptarray_clone_deep(poly->rings[i])));
 		if (geoms[i]->type == CIRCSTRINGTYPE || geoms[i]->type == COMPOUNDTYPE)
 		{
 			hascurve = 1;
@@ -1369,8 +1449,9 @@ lwpolygon_unstroke(const LWPOLY *poly)
 	{
 		for (i = 0; i < poly->nrings; i++)
 		{
-			lwfree(geoms[i]); /* TODO: should this be lwgeom_free instead ? */
+			lwgeom_free(geoms[i]);
 		}
+		lwfree(geoms);
 		return lwgeom_clone_deep((LWGEOM *)poly);
 	}
 

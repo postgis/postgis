@@ -44,7 +44,6 @@ DECLARE
   leftmostEdge BIGINT;
   shell GEOMETRY;
 BEGIN
-
   sql := format(
     $$
       SELECT
@@ -110,7 +109,7 @@ BEGIN
             ST_Reverse(e.geom)
           END
           ORDER BY r.sequence
-        ) outerRing
+        )
       FROM edgering r, %1$I.edge e
       WHERE e.edge_id = abs(r.edge)
     $$,
@@ -130,24 +129,27 @@ BEGIN
 END;
 $BODY$ LANGUAGE 'plpgsql' STABLE; --}
 
--- Assumes search_path has topology schema first
 -- Changed: 3.6.0 uses bigint for IDs
 -- Replaces _validatetopologygetringedges(integer) deprecated in 3.6.0
-CREATE OR REPLACE FUNCTION topology._ValidateTopologyGetRingEdges(starting_edge bigint)
+-- Changed: 3.8.0 takes the topology name
+-- Replaces _validatetopologygetringedges(bigint) deprecated in 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyGetRingEdges(atopology varchar, starting_edge bigint)
 RETURNS bigint[]
 AS
 $BODY$
 DECLARE
   ret bigint[];
+  sql text;
 BEGIN
+  sql := format($sql$
   WITH RECURSIVE edgering AS (
     SELECT
-      starting_edge as signed_edge_id,
+      $1 as signed_edge_id,
       edge_id,
       next_left_edge,
       next_right_edge
-    FROM edge_data
-    WHERE edge_id = abs(starting_edge)
+    FROM %1$I.edge_data
+    WHERE edge_id = abs($1)
       UNION
     SELECT
       CASE WHEN p.signed_edge_id < 0 THEN
@@ -158,7 +160,7 @@ BEGIN
       e.edge_id,
       e.next_left_edge,
       e.next_right_edge
-    FROM edge_data e, edgering p
+    FROM %1$I.edge_data e, edgering p
     WHERE e.edge_id =
       CASE WHEN p.signed_edge_id < 0 THEN
         abs(p.next_right_edge)
@@ -167,8 +169,8 @@ BEGIN
       END
   )
   SELECT array_agg(signed_edge_id)
-  FROM edgering
-  INTO ret;
+  FROM edgering$sql$, atopology);
+  EXECUTE sql USING starting_edge INTO ret;
 
   RETURN ret;
 END;
@@ -229,10 +231,13 @@ LANGUAGE 'plpgsql' IMMUTABLE STRICT;
 -- NOTE: if start_node/end_node values are incorrect the behavior
 --       of this function is undefined
 --
--- NOTE: assumes search_path was set before calling this function
+-- The topology tables are referenced with their schema; trusted functions
+-- are resolved through the caller's search_path.
 --
 -- Changed: 3.6.0 uses bigint for IDs
-CREATE OR REPLACE FUNCTION topology._ValidateTopologyEdgeLinking(bbox geometry DEFAULT NULL)
+-- Changed: 3.8.0 takes the topology name
+-- Replaces _validatetopologyedgelinking(geometry) deprecated in 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyEdgeLinking(atopology varchar, bbox geometry DEFAULT NULL)
 RETURNS SETOF topology.ValidateTopology_ReturnType
 AS
 $BODY$
@@ -242,20 +247,21 @@ DECLARE
   last_node_id bigint;
   last_node_first_edge RECORD;
   last_node_prev_edge RECORD;
+  sql text;
 BEGIN
   RAISE NOTICE 'Checking edge linking';
   -- NOTE: this check relies on correct start_node and end_node
   --       for edges, if those are not correct the results
   --       of this check do not make much sense.
-  FOR rec IN --{
+  sql := format($sql$
       WITH
       nodes AS (
         SELECT node_id
-        FROM node
+        FROM %1$I.node
         WHERE containing_face IS NULL
         AND (
-          bbox IS NULL
-          OR geom && bbox
+          $1 IS NULL
+          OR geom && $1
         )
       ),
       incident_edges AS (
@@ -267,7 +273,7 @@ BEGIN
           e.next_left_edge,
           e.next_right_edge,
           ST_RemoveRepeatedPoints(e.geom) as edge_geom
-        FROM edge_data e, nodes n
+        FROM %1$I.edge_data e, nodes n
         WHERE e.start_node = n.node_id
         or e.end_node = n.node_id
       ),
@@ -297,8 +303,8 @@ BEGIN
         FROM edge_star
       )
       SELECT * FROM sequenced_edge_star
-      ORDER BY node_id, seq
-  LOOP --}{
+      ORDER BY node_id, seq$sql$, atopology);
+  FOR rec IN EXECUTE sql USING bbox LOOP --}{
     IF last_node_id IS NULL OR last_node_id != rec.node_id
     THEN --{
       IF last_node_id IS NOT NULL
@@ -386,13 +392,16 @@ LANGUAGE 'c' IMMUTABLE STRICT;
 --       the behavior of this function is undefined, use
 --       _ValidateTopologyEdgeLinking to verify that
 --
--- NOTE: assumes search_path was set before calling this function
+-- The topology schema is supplied explicitly; trusted functions are resolved
+-- through the caller's search_path.
 --
 -- Creates a pg_temp.hole_check table
 -- Creates a pg_temp.shell_check table
 --
 -- Changed: 3.6.0 uses bigint for IDs
-CREATE OR REPLACE FUNCTION topology._ValidateTopologyRings(bbox geometry DEFAULT NULL)
+-- Changed: 3.8.0 takes the topology name
+-- Replaces _validatetopologyrings(geometry) deprecated in 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyRings(atopology varchar, bbox geometry DEFAULT NULL)
 RETURNS SETOF topology.ValidateTopology_ReturnType
 AS --{
 $BODY$
@@ -403,8 +412,8 @@ DECLARE
   found_rings INT := 0;
   found_shells INT := 0;
   found_holes INT := 0;
+  sql text;
 BEGIN
-
   CREATE TEMP TABLE shell_check (
     face_id bigint PRIMARY KEY,
     ring_geom geometry
@@ -421,17 +430,17 @@ BEGIN
 
   -- Find all rings that can be formed on both sides
   -- of selected edges
-  FOR rec IN
+  sql := format($sql$
     WITH --{
     considered_edges AS (
-      SELECT e.* FROM edge_data e, node n
+      SELECT e.* FROM %1$I.edge_data e, %1$I.node n
       WHERE
         ( e.start_node = n.node_id OR e.end_node = n.node_id )
         AND
-        ( bbox IS NULL OR n.geom && bbox )
+        ( $1 IS NULL OR n.geom && $1 )
     ),
     forward_rings AS (
-      SELECT topology._ValidateTopologyGetRingEdges(e.edge_id) edges
+      SELECT topology._ValidateTopologyGetRingEdges(%1$L, e.edge_id) edges
       FROM considered_edges e
     ),
     forward_rings_with_id AS (
@@ -447,7 +456,7 @@ BEGIN
       FROM forward_rings_with_id
     ),
     backward_rings AS (
-      SELECT topology._ValidateTopologyGetRingEdges(-e.edge_id) edges
+      SELECT topology._ValidateTopologyGetRingEdges(%1$L, -e.edge_id) edges
       FROM considered_edges e
       WHERE -edge_id NOT IN (
         SELECT x FROM (
@@ -506,13 +515,13 @@ BEGIN
         count(distinct abs(signed_edge_id)) distinct_edges
       FROM
         all_rings_with_ring_ordinal_edge r,
-        edge_data e
+        %1$I.edge_data e
       WHERE e.edge_id = abs(r.signed_edge_id)
       GROUP BY ring_id
     ) --}{
     SELECT ring_id, geom as ring_geom, side_faces, distinct_edges, num_edges
-    FROM all_rings_with_ring_geom
-  LOOP --}{
+    FROM all_rings_with_ring_geom$sql$, atopology);
+  FOR rec IN EXECUTE sql USING bbox LOOP --}{
 
     found_rings := found_rings + 1;
 
@@ -640,7 +649,7 @@ DECLARE
   invalid_faces bigint[];
   has_invalid_edge_linking BOOLEAN := false;
   has_invalid_rings BOOLEAN := false;
-  search_path_backup text;
+  sql text;
   containing_face bigint;
 BEGIN
 
@@ -662,10 +671,6 @@ BEGIN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
   END IF;
 
-  EXECUTE 'SHOW search_path' INTO search_path_backup;
-  EXECUTE 'SET search_PATH TO ' || quote_ident(toponame) || ','
-                                || search_path_backup;
-
   IF bbox IS NOT NULL THEN
     RAISE NOTICE 'Limiting topology checking to bbox %', ST_AsEWKT(ST_Envelope(bbox));
   END IF;
@@ -673,21 +678,21 @@ BEGIN
 
   -- Check for coincident nodes
   RAISE NOTICE 'Checking for coincident nodes';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT a.node_id as id1, b.node_id as id2
-    FROM
-      node a,
-      node b
+    FROM %1$I.node a,
+      %1$I.node b
     WHERE a.node_id < b.node_id
     AND a.geom = b.geom
     AND (
-      bbox IS NULL
+      $1 IS NULL
       OR (
-        a.geom && bbox
+        a.geom && $1
         AND
-        b.geom && bbox
+        b.geom && $1
       )
     )
+  $sql$, toponame) USING bbox
   LOOP
     retrec.error = 'coincident nodes';
     retrec.id1 = rec.id1;
@@ -698,22 +703,22 @@ BEGIN
   -- Check for edge crossed nodes
   -- TODO: do this in the single edge loop
   RAISE NOTICE 'Checking for edges crossing nodes';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT n.node_id as nid, e.edge_id as eid
-    FROM
-      node n,
-      edge e
+    FROM %1$I.node n,
+      %1$I.edge e
     WHERE e.start_node != n.node_id
     AND e.end_node != n.node_id
     AND ST_Within(n.geom, e.geom)
     AND (
-      bbox IS NULL
+      $1 IS NULL
       OR (
-        n.geom && bbox
+        n.geom && $1
         AND
-        e.geom && bbox
+        e.geom && $1
       )
     )
+  $sql$, toponame) USING bbox
   LOOP
     retrec.error = 'edge crosses node';
     retrec.id1 = rec.eid; -- edge_id
@@ -723,14 +728,15 @@ BEGIN
 
   -- Scan all edges
   RAISE NOTICE 'Checking for invalid or not-simple edges';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT e.geom, e.edge_id::int8 as id1, e.left_face::int8, e.right_face::int8
-    FROM edge e
+    FROM %1$I.edge e
     WHERE (
-      bbox IS NULL
-      OR e.geom && bbox
+      $1 IS NULL
+      OR e.geom && $1
     )
     ORDER BY edge_id
+  $sql$, toponame) USING bbox
   LOOP --{
 
     -- Any invalid edge becomes a cancer for higher level complexes
@@ -769,34 +775,34 @@ BEGIN
 
   -- Check for edge crossing
   RAISE NOTICE 'Checking for crossing edges';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT
       e1.edge_id as id1,
       e2.edge_id as id2,
       e1.geom as g1,
       e2.geom as g2,
       topology.TopoEdgesHaveInteriorIntersection(e1.geom, e2.geom) as cross
-    FROM
-      edge e1,
-      edge e2
+    FROM %1$I.edge e1,
+      %1$I.edge e2
     WHERE
       e1.edge_id < e2.edge_id
       AND e1.geom && e2.geom
       AND (
-        invalid_edges IS NULL OR (
-          NOT e1.edge_id = ANY (invalid_edges)
+        $1 IS NULL OR (
+          NOT e1.edge_id = ANY ($1)
           AND
-          NOT e2.edge_id = ANY (invalid_edges)
+          NOT e2.edge_id = ANY ($1)
         )
       )
       AND (
-        bbox IS NULL
+        $2 IS NULL
         OR (
-          e1.geom && bbox
+          e1.geom && $2
           AND
-          e2.geom && bbox
+          e2.geom && $2
         )
       )
+  $sql$, toponame) USING invalid_edges, bbox
   LOOP --{
 
     IF rec.cross THEN
@@ -812,17 +818,17 @@ BEGIN
   -- Check for edge start_node geometry mismatch
   -- TODO: move this in the first edge table scan
   RAISE NOTICE 'Checking for edges start_node mismatch';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT e.edge_id as id1, n.node_id as id2
-    FROM
-      edge e,
-      node n
+    FROM %1$I.edge e,
+      %1$I.node n
     WHERE e.start_node = n.node_id
     AND NOT ST_Equals(ST_StartPoint(e.geom), n.geom)
     AND (
-      bbox IS NULL
-      OR e.geom && bbox
+      $1 IS NULL
+      OR e.geom && $1
     )
+  $sql$, toponame) USING bbox
   LOOP --{
     retrec.error = 'edge start node geometry mismatch';
     retrec.id1 = rec.id1;
@@ -833,17 +839,17 @@ BEGIN
   -- Check for edge end_node geometry mismatch
   -- TODO: move this in the first edge table scan
   RAISE NOTICE 'Checking for edges end_node mismatch';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT e.edge_id as id1, n.node_id as id2
-    FROM
-      edge e,
-      node n
+    FROM %1$I.edge e,
+      %1$I.node n
     WHERE e.end_node = n.node_id
     AND NOT ST_Equals(ST_EndPoint(e.geom), n.geom)
     AND (
-      bbox IS NULL
-      OR e.geom && bbox
+      $1 IS NULL
+      OR e.geom && $1
     )
+  $sql$, toponame) USING bbox
   LOOP --{
     retrec.error = 'edge end node geometry mismatch';
     retrec.id1 = rec.id1;
@@ -853,19 +859,20 @@ BEGIN
 
   -- Check for faces w/out edges
   RAISE NOTICE 'Checking for faces without edges';
-  FOR rec IN
+  FOR rec IN EXECUTE format($sql$
     SELECT f.face_id::int8 as id1
-    FROM face f
-    LEFT JOIN edge_data e ON (
+    FROM %1$I.face f
+    LEFT JOIN %1$I.edge_data e ON (
       f.face_id = e.left_face OR
       f.face_id = e.right_face
     )
     WHERE f.face_id > 0
     AND (
-      bbox IS NULL
-      OR mbr && bbox
+      $1 IS NULL
+      OR mbr && $1
     )
     AND e.edge_id IS NULL
+  $sql$, toponame) USING bbox
   LOOP --{
     invalid_faces := array_append(invalid_faces, rec.id1);
     retrec.error = 'face without edges';
@@ -876,7 +883,7 @@ BEGIN
 
   -- Validate edge linking
   -- NOTE: relies on correct start_node/end_node on edges
-  FOR rec IN SELECT * FROM topology._ValidateTopologyEdgeLinking(bbox)
+  FOR rec IN SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox)
   LOOP
     RETURN next rec;
     has_invalid_edge_linking := true;
@@ -889,7 +896,7 @@ BEGIN
   END IF;
 
   --- Validate edge rings
-  FOR rec IN SELECT * FROM topology._ValidateTopologyRings(bbox)
+  FOR rec IN SELECT * FROM topology._ValidateTopologyRings(toponame, bbox)
   LOOP
     RETURN next rec;
     has_invalid_rings := true;
@@ -907,16 +914,13 @@ BEGIN
   RAISE NOTICE 'Constructing geometry of all faces';
   -- TODO: only construct exterior ring
 
+  sql := format($sql$
   CREATE TEMP TABLE face_check ON COMMIT DROP AS
-  SELECT
-    sc.face_id,
-    sc.ring_geom AS shell,
-    f.mbr
-  FROM
-    pg_temp.shell_check sc, face f
-  WHERE
-    f.face_id = sc.face_id
-  ;
+  SELECT sc.face_id, sc.ring_geom AS shell, f.mbr
+  FROM pg_temp.shell_check sc, %1$I.face f
+  WHERE f.face_id = sc.face_id
+  $sql$, toponame);
+  EXECUTE sql;
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   GET DIAGNOSTICS affected_rows = ROW_COUNT;
@@ -933,19 +937,18 @@ BEGIN
   -- This is done to still be able to check MBR consistency
   -- See https://trac.osgeo.org/postgis/ticket/5766#comment:6
   --
+  sql := format($sql$
   INSERT INTO pg_temp.face_check
   SELECT face_id,
-    CASE WHEN face_id = 0 THEN
-      NULL
-    ELSE
-      topology._ValidateTopologyGetFaceShellMaximalEdgeRing(toponame, face_id)
+    CASE WHEN face_id = 0 THEN NULL
+    ELSE topology._ValidateTopologyGetFaceShellMaximalEdgeRing($2, face_id)
     END as real_shell,
     mbr
-  FROM face
-  WHERE ( bbox IS NULL OR mbr && bbox )
+  FROM %1$I.face
+  WHERE ( $1 IS NULL OR mbr && $1 )
   AND (
-    CASE WHEN invalid_faces IS NOT NULL THEN
-      NOT face_id = ANY(invalid_faces)
+    CASE WHEN $3 IS NOT NULL THEN
+      NOT face_id = ANY($3)
     ELSE
       TRUE
     END
@@ -953,11 +956,12 @@ BEGIN
   AND face_id NOT IN (
     SELECT face_id FROM pg_temp.face_check
   );
+  $sql$, toponame);
+  EXECUTE sql USING bbox, toponame, invalid_faces;
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   GET DIAGNOSTICS affected_rows = ROW_COUNT;
-  RAISE DEBUG 'Added % missing faces in face_check table',
-    affected_rows;
+  RAISE DEBUG 'Added % missing faces in face_check table', affected_rows;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
 
   -- Build a gist index on geom
@@ -1059,20 +1063,16 @@ BEGIN
   -- Check nodes have correct containing_face (#3233)
   -- NOTE: relies on correct edge linking
   RAISE NOTICE 'Checking for node containing_face correctness';
-  FOR rec IN
-    SELECT
-      n.node_id,
-      n.geom geom,
-      n.containing_face,
-      e.edge_id
-    FROM node n
-    LEFT JOIN edge e ON (
+  FOR rec IN EXECUTE format($sql$
+    SELECT n.node_id, n.geom, n.containing_face, e.edge_id
+    FROM %1$I.node n
+    LEFT JOIN %1$I.edge e ON (
       e.start_node = n.node_id OR
       e.end_node = n.node_id
     )
     WHERE
-     ( bbox IS NULL OR n.geom && bbox )
-  LOOP --{
+     ( $1 IS NULL OR n.geom && $1 )
+  $sql$, toponame) USING bbox LOOP --{
 
     IF rec.edge_id IS NOT NULL
     THEN --{
@@ -1123,11 +1123,10 @@ BEGIN
   DROP TABLE pg_temp.hole_check;
   DROP TABLE pg_temp.face_check;
 
-  EXECUTE 'SET search_PATH TO ' || search_path_backup;
 
   RETURN;
 END
 $$
-LANGUAGE 'plpgsql' VOLATILE; -- NOTE: we need VOLATILE to use SHOW
+LANGUAGE 'plpgsql' VOLATILE;
 --} ValidateTopology(toponame, bbox)
 

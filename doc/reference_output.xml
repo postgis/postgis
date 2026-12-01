@@ -522,6 +522,11 @@ SELECT ST_AsEWKT(ST_LineFromEncodedPolyline(
       Return a FlatGeobuf representation (<link xlink:href="http://flatgeobuf.org">http://flatgeobuf.org</link>)
       of a set of rows corresponding to a FeatureCollection.
 
+      Property values support boolean, integer, floating-point, text, varchar,
+      and finite timestamp with time zone columns. Other property types,
+      including date, time, timestamp without time zone, jsonb, and bytea, are
+      rejected.
+
       NOTE: PostgreSQL bytea cannot exceed 1GB.
     </para>
 

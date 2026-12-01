@@ -2,6 +2,7 @@
  *
  * WKTRaster - Raster Types for PostGIS
  *
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright (C) 2011-2013 Regents of the University of California
  *   <bkpark@ucdavis.edu>
  * Copyright (C) 2010-2011 Jorge Arevalo <jorge.arevalo@deimos-space.com>
@@ -23,7 +24,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
- *
  */
 
 #include <postgres.h>
@@ -41,6 +41,7 @@
 #include "access/htup_details.h" /* for heap_form_tuple() */
 
 #include "rtpostgis.h"
+#include "rtpg_internal.h"
 
 /* Get pixel value */
 Datum RASTER_getPixelValue(PG_FUNCTION_ARGS);
@@ -359,6 +360,22 @@ RASTER_getGeometryValues(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(gserialized_from_lwgeom(lwgeom_out, NULL));
 }
 
+/* The buffers and the raster belong to PostgreSQL memory contexts. */
+static size_t
+rtpg_pixel_array_sizes(const char *caller, int width, int height, size_t *values_size, size_t *nodata_size)
+{
+	size_t pixels;
+
+	if (width < 0 || height < 0 ||
+	    !rt_util_size_mul(rt_util_size_from_signed(width), rt_util_size_from_signed(height), &pixels) ||
+	    !rt_util_size_mul(pixels, sizeof(Datum), values_size) ||
+	    !rt_util_size_mul(pixels, sizeof(bool), nodata_size) || !AllocSizeIsValid(*values_size) ||
+	    !AllocSizeIsValid(*nodata_size))
+		elog(ERROR, "%s: Raster dimensions are too large for pixel arrays", caller);
+
+	return pixels;
+}
+
 /* ---------------------------------------------------------------- */
 /*  ST_DumpValues function                                          */
 /* ---------------------------------------------------------------- */
@@ -366,8 +383,8 @@ RASTER_getGeometryValues(PG_FUNCTION_ARGS)
 typedef struct rtpg_dumpvalues_arg_t *rtpg_dumpvalues_arg;
 struct rtpg_dumpvalues_arg_t {
 	int numbands;
-	int rows;
-	int columns;
+	uint16_t rows;
+	uint16_t columns;
 
 	int *nbands; /* 0-based */
 	Datum **values;
@@ -461,6 +478,9 @@ RASTER_dumpValues(PG_FUNCTION_ARGS)
 		int numbands = 0;
 		int j = 0;
 		bool exclude_nodata_value = TRUE;
+		size_t npixels;
+		size_t values_size;
+		size_t nodata_size;
 
 		ArrayType *array;
 		Oid etype;
@@ -636,6 +656,7 @@ RASTER_dumpValues(PG_FUNCTION_ARGS)
 
 		arg1->rows = rt_raster_get_height(raster);
 		arg1->columns = rt_raster_get_width(raster);
+		npixels = rtpg_pixel_array_sizes(__func__, arg1->columns, arg1->rows, &values_size, &nodata_size);
 
 		/* exclude_nodata_value */
 		if (!PG_ARGISNULL(2))
@@ -677,8 +698,8 @@ RASTER_dumpValues(PG_FUNCTION_ARGS)
 			}
 
 			/* allocate memory for values and nodata flags */
-			arg1->values[z] = palloc(sizeof(Datum) * arg1->rows * arg1->columns);
-			arg1->nodata[z] = palloc(sizeof(bool) * arg1->rows * arg1->columns);
+			arg1->values[z] = palloc(values_size);
+			arg1->nodata[z] = palloc(nodata_size);
 			if (arg1->values[z] == NULL || arg1->nodata[z] == NULL)
 			{
 				rtpg_dumpvalues_arg_destroy(arg1);
@@ -688,16 +709,16 @@ RASTER_dumpValues(PG_FUNCTION_ARGS)
 				elog(ERROR, "RASTER_dumpValues: Could not allocate memory for pixel values");
 				SRF_RETURN_DONE(funcctx);
 			}
-			memset(arg1->values[z], 0, sizeof(Datum) * arg1->rows * arg1->columns);
-			memset(arg1->nodata[z], 0, sizeof(bool) * arg1->rows * arg1->columns);
+			memset(arg1->values[z], 0, values_size);
+			memset(arg1->nodata[z], 0, nodata_size);
 
 			i = 0;
 
 			/* shortcut if band is NODATA */
 			if (rt_band_get_isnodata_flag(band))
 			{
-				for (i = (arg1->rows * arg1->columns) - 1; i >= 0; i--)
-					arg1->nodata[z][i] = TRUE;
+				for (uint32_t pi = 0; pi < npixels; pi++)
+					arg1->nodata[z][pi] = TRUE;
 				continue;
 			}
 
@@ -1847,18 +1868,9 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 
 				/* set pixel */
 				if (arg->gv[i].pixval.nodata)
-					noerr = rt_band_set_pixel(band, xy[0], xy[1], nodataval, NULL);
+					rt_band_set_pixel(band, xy[0], xy[1], nodataval, NULL);
 				else
-					noerr = rt_band_set_pixel(band, xy[0], xy[1], arg->gv[i].pixval.value, NULL);
-
-				if (noerr != ES_NONE)
-				{
-					rtpg_setvaluesgv_arg_destroy(arg);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-					elog(ERROR, "RASTER_setPixelValuesGeomval: Could not set pixel value");
-					PG_RETURN_NULL();
-				}
+					rt_band_set_pixel(band, xy[0], xy[1], arg->gv[i].pixval.value, NULL);
 			}
 		}
 	}
@@ -1975,7 +1987,7 @@ RASTER_pixelOfValue(PG_FUNCTION_ARGS)
 
 	rt_pixel pixels = NULL;
 	rt_pixel pixels2 = NULL;
-	int count = 0;
+	uint32_t count = 0;
 	int i = 0;
 	int n = 0;
 	int call_cntr;
@@ -2123,14 +2135,10 @@ RASTER_pixelOfValue(PG_FUNCTION_ARGS)
 		rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
-		if (count < 1)
+		if (count == 0)
 		{
 			/* error */
-			if (count < 0)
-				elog(NOTICE, "Could not get the pixels of search values for band at index %d", nband);
-			/* no nearest pixel */
-			else
-				elog(NOTICE, "No pixels of search values found for band at index %d", nband);
+			elog(NOTICE, "No pixels of search values found for band at index %d", nband);
 
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
@@ -2218,7 +2226,7 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 
 	double x;
 	double y;
-	int count;
+	uint32_t count;
 	rt_pixel npixels = NULL;
 	double value = 0;
 	int hasvalue = 0;
@@ -2345,14 +2353,10 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 	count = rt_band_get_nearest_pixel(band, x, y, 0, 0, exclude_nodata_value, &npixels);
 	rt_band_destroy(band);
 	/* error or no neighbors */
-	if (count < 1)
+	if (count == 0)
 	{
 		/* error */
-		if (count < 0)
-			elog(NOTICE, "Could not get the nearest value for band at index %d", bandindex);
-		/* no nearest pixel */
-		else
-			elog(NOTICE, "No nearest value found for band at index %d", bandindex);
+		elog(NOTICE, "No nearest value found for band at index %d", bandindex);
 
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 2);
@@ -2364,12 +2368,11 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 	/* more than one nearest value, see which one is closest */
 	if (count > 1)
 	{
-		int i = 0;
 		LWPOLY *poly = NULL;
 		double lastdist = -1;
 		double dist;
 
-		for (i = 0; i < count; i++)
+		for (uint32_t i = 0; i < count; i++)
 		{
 			/* convex-hull of pixel */
 			poly = rt_raster_pixel_as_polygon(raster, npixels[i].x, npixels[i].y);
@@ -2435,7 +2438,7 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 	int isnodata = 0;
 
 	rt_pixel npixels = NULL;
-	int count;
+	uint32_t count;
 	double **value2D = NULL;
 	int **nodata2D = NULL;
 
@@ -2451,6 +2454,8 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 	int16 typlen;
 	bool typbyval;
 	char typalign;
+	size_t values_size;
+	size_t nodata_size;
 
 	/* pgraster is null, return nothing */
 	if (PG_ARGISNULL(0))
@@ -2494,7 +2499,6 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 		PG_FREE_IF_COPY(pgraster, 0);
 		PG_RETURN_NULL();
 	}
-	distance[0] = (uint16_t)distance[0];
 
 	/* distance Y axis */
 	distance[1] = PG_GETARG_INT32(5);
@@ -2505,7 +2509,7 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 		PG_FREE_IF_COPY(pgraster, 0);
 		PG_RETURN_NULL();
 	}
-	distance[1] = (uint16_t)distance[1];
+	rtpg_assert_neighborhood_size("RASTER_neighborhood", distance[0], distance[1]);
 
 	/* exclude_nodata_value flag */
 	if (!PG_ARGISNULL(6))
@@ -2529,16 +2533,6 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 		count =
 		    rt_band_get_nearest_pixel(band, _x, _y, distance[0], distance[1], exclude_nodata_value, &npixels);
 		/* error */
-		if (count < 0)
-		{
-			elog(NOTICE, "Could not get the pixel's neighborhood for band at index %d", bandindex);
-
-			rt_band_destroy(band);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-
-			PG_RETURN_NULL();
-		}
 	}
 
 	/* get pixel's value */
@@ -2610,10 +2604,11 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 	}
 
 	/* 1D arrays for values and nodata from 2D arrays */
-	value1D = palloc(sizeof(Datum) * dim[0] * dim[1]);
-	nodata1D = palloc(sizeof(bool) * dim[0] * dim[1]);
+	rtpg_pixel_array_sizes(__func__, dim[0], dim[1], &values_size, &nodata_size);
+	value1D = palloc(values_size);
+	nodata1D = palloc(nodata_size);
 
-	if (value1D == NULL || nodata1D == NULL)
+	if (!value1D || !nodata1D)
 	{
 
 		for (i = 0; i < dim[0]; i++)

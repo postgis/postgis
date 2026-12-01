@@ -123,15 +123,35 @@ if(!defined($POSTGIS_TOC)) {
   print STDERR "  Writing manifest of things to read from dump file...\n"
     if $DEBUG;
 
-  open( DUMP, "pg_restore -f - -l $dumpfile |" ) || die "$me:\tCannot open dump file '$dumpfile'\n";
+  open( DUMP, '-|', 'pg_restore', '-f', '-', '-l', $dumpfile ) || die "$me:\tCannot open dump file '$dumpfile'\n";
 } else {
   open( DUMP, '<' . $POSTGIS_TOC) || die "$me:\tCannot open TOC file '$POSTGIS_TOC'\n";
 }
+my $filter_schema = $POSTGIS_SCHEMA;
+my $srs_data = qr/ TABLE DATA ([^ ]*) spatial_ref_sys /;
+# Keep signature-only filtering when the archive cannot identify one schema.
+if ( !defined($filter_schema) ) {
+  my %srs_schemas;
+  while ( my $l = <DUMP> ) {
+    next if $l =~ /^\;/;
+    $srs_schemas{$1} = 1 if $l =~ $srs_data;
+  }
+  close(DUMP) || die "$me: pg_restore returned an error\n";
+  ($filter_schema) = keys %srs_schemas if keys(%srs_schemas) == 1;
+
+  # The schema-discovery pass must not retain every archive entry in memory.
+  if ( !defined($POSTGIS_TOC) ) {
+    open( DUMP, '-|', 'pg_restore', '-f', '-', '-l', $dumpfile ) || die "$me:\tCannot open dump file '$dumpfile'\n";
+  } else {
+    open( DUMP, '<' . $POSTGIS_TOC) || die "$me:\tCannot open TOC file '$POSTGIS_TOC'\n";
+  }
+}
+
 open( MANIFEST, ">$manifest" ) || die "$me:\tCannot open manifest file '$manifest'\n";
-while( my $l = <DUMP> ) {
+while ( my $l = <DUMP> ) {
 
   next if $l =~ /^\;/;
-  my $sigHR = linesignature($l);
+  my ($sigHR, $schema) = linesignature($l);
   next unless length($sigHR);
   my $sig = $sigHR;
   # always skip associated comments associated to objects,
@@ -145,7 +165,7 @@ while( my $l = <DUMP> ) {
 
 	if ( not defined ($POSTGIS_SCHEMA) )
 	{
-		if ( $l =~ / TABLE DATA ([^ ]*) spatial_ref_sys / )
+		if ( $l =~ $srs_data )
 		{
 			$POSTGIS_SCHEMA = $1;
 			print STDERR "  Setting postgis schema to $POSTGIS_SCHEMA, as found in the dump\n"
@@ -153,7 +173,11 @@ while( my $l = <DUMP> ) {
 		}
 	}
 
-  if ( $skip{$sig} ) {
+  # A schema-qualified signature must never match an application object.
+  if ( $skip{"$schema:$sig"} ||
+       ( $skip{$sig} &&
+         ( !defined($filter_schema) || $schema eq $filter_schema ||
+           $schema eq 'topology' || $schema eq 'pg_catalog' || $schema eq '-' ) ) ) {
     print STDERR "SKIP: $sigHR\n" if $DEBUG;
     next
   }
@@ -170,7 +194,7 @@ close(DUMP) || die "$me: pg_restore returned an error\n";
 #
 print STDERR "  Writing ASCII to stdout...\n"
   if $DEBUG;
-open( INPUT, "pg_restore -f - -L $manifest $dumpfile |") || die "$me:\tCan't run pg_restore\n";
+open( INPUT, '-|', 'pg_restore', '-f', '-', '-L', $manifest, $dumpfile ) || die "$me:\tCan't run pg_restore\n";
 
 if ( defined $POSTGIS_SCHEMA ) {
   print STDOUT "SET search_path = \"" . $POSTGIS_SCHEMA . "\";\n";
@@ -400,6 +424,7 @@ sub linesignature {
 
   my $line = shift;
   my $sig;
+  my $schema = '-';
 
   $line =~ s/\n$//;
   $line =~ s/\r$//;
@@ -408,15 +433,16 @@ sub linesignature {
   $line =~ s/SHELL TYPE/SHELLTYPE/;
   $line =~ s/PROCEDURAL LANGUAGE/PROCEDURALLANGUAGE/;
   $line =~ s/SEQUENCE SET/SEQUENCE_SET/;
+  $line =~ s/SEQUENCE OWNED BY/SEQUENCE/;
 
-  if( $line =~ /^(\d+)\; (\d+) (\d+) FK (\w+) (\w+) (.*) (\w*)/ ) {
+  if( $line =~ /^(\d+)\; (\d+) (\d+) FK (\w+) (\S+) (.*) (\w*)/ ) {
     $sig = "FK " . $4 . " " . $6;
+    $schema = $5;
   }
   # We strip argument names from function comments
-  elsif ( $line =~ /COMMENT \w+ FUNCTION ([^\(]*)\((.*)\)/ )
+  elsif ( $line =~ /COMMENT (\S+) FUNCTION ([^\(]*)\((.*)\)/ )
   {
-    my $name = $1;
-    my $args = $2;
+    ($schema, my $name, my $args) = ($1, $2, $3);
     my @args = split('\s*,\s*', $args);
 
     # No inout indicator or out parameters for function signatures
@@ -430,8 +456,10 @@ sub linesignature {
   elsif( $line =~ /^(\d+)\; (\d+) (\d+) (\w+) - (\w+) (.*) (\w*)/ ) {
     $sig = $4 . " " . $5 . " " . $6;
   }
-  elsif( $line =~ /^(\d+)\; (\d+) (\d+) (\w+) (\w+) (.*) (\w*)/ ) {
+  elsif( $line =~ /^(\d+)\; (\d+) (\d+) (\w+) (\S+) (.*) (\w*)/ ) {
     $sig = $4 . " " . $6;
+    # Legacy operator-family signatures already include their schema in $sig.
+    $schema = $5 unless $4 eq 'OPERATOR' && $5 eq 'FAMILY';
   }
   elsif( $line =~ /PROCEDURALLANGUAGE.*plpgsql/ ) {
     $sig = "PROCEDURAL LANGUAGE plpgsql";
@@ -448,10 +476,9 @@ sub linesignature {
   }
 
   # Strip schema from signature
-  # TODO: restrict to POSTGIS_SCHEMA
   $sig =~ s/[^\.(, ]*\.//g;
 
-  return $sig;
+  return ($sig, $schema);
 
 }
 
@@ -578,17 +605,18 @@ sub strip_argument_names {
 
 ######################################################################
 # Here are all the signatures we want to skip but we cannot derive
-# from current source
+# from current source. Prefix with "schema:" to restrict a signature
+# to that schema.
 #
 __END__
 ACL SCHEMA topology
 ACL TABLE geography_columns
 ACL TABLE geometry_columns
-ACL TABLE layer
+topology:ACL TABLE layer
 ACL TABLE raster_columns
 ACL TABLE raster_overviews
 ACL TABLE spatial_ref_sys
-ACL TABLE topology
+topology:ACL TABLE topology
 CAST (box2d AS box3d)
 CAST (box2d AS geometry)
 CAST (box3d AS box)
@@ -647,15 +675,15 @@ CAST (path AS geometry)
 CAST (point AS geometry)
 CAST (polygon AS geometry)
 CAST (text AS geometry)
-CONSTRAINT layer layer_pkey
-CONSTRAINT layer layer_schema_name_table_name_feature_column_key
+topology:CONSTRAINT layer layer_pkey
+topology:CONSTRAINT layer layer_schema_name_table_name_feature_column_key
 CONSTRAINT spatial_ref_sys spatial_ref_sys_pkey
-CONSTRAINT topology topology_name_key
-CONSTRAINT topology topology_pkey
-DEFAULT topology id
+topology:CONSTRAINT topology topology_name_key
+topology:CONSTRAINT topology topology_pkey
+topology:DEFAULT topology id
 DOMAIN topoelement
 DOMAIN topoelementarray
-FK CONSTRAINT layer layer_topology_id_fkey
+topology:FK CONSTRAINT layer layer_topology_id_fkey
 FUNCTION jsonb(geometry)
 FUNCTION json(geometry)
 FUNCTION lockrow(text, text, text, text, timestamp without time zone)
@@ -807,7 +835,7 @@ RULE geometry_columns geometry_columns_insert
 RULE geometry_columns geometry_columns_update
 SCHEMA topology
 SEQUENCE BY topology topology_id_seq
-SEQUENCE topology_id_seq
+topology:SEQUENCE topology_id_seq
 SEQUENCE topology topology_id_seq
 SHELLTYPE box2d
 SHELLTYPE box2df
@@ -818,10 +846,10 @@ SHELLTYPE gidx
 SHELLTYPE raster
 SHELLTYPE spheroid
 TABLEDATA spatial_ref_sys
-TABLE layer
+topology:TABLE layer
 TABLE spatial_ref_sys
-TABLE topology
-TRIGGER layer layer_integrity_checks
+topology:TABLE topology
+topology:TRIGGER layer layer_integrity_checks
 VIEW geography_columns
 VIEW geometry_columns
 VIEW raster_columns

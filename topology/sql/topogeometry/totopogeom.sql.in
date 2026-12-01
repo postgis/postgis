@@ -141,25 +141,26 @@ DECLARE
 BEGIN
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
-  RAISE DEBUG 'TopoGeometry is "%", its topology_id is "%"', tg, topology_id(tg);
+  RAISE DEBUG 'TopoGeometry is "%", its topology_id is "%"', tg, (tg).topology_id;
 #endif
 
   -- Get topology information
   SELECT id, name FROM topology.topology
     INTO topology_info
-    WHERE id = topology_id(tg);
+    WHERE id = (tg).topology_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No topology with id "%" in topology.topology',
-                    topology_id(tg);
+                    (tg).topology_id;
   END IF;
 
-  alayer := layer_id(tg);
+  alayer := (tg).layer_id;
   atopology := topology_info.name;
 
   IF atolerance < 0 AND atolerance != -1 THEN
     RAISE EXCEPTION 'Tolerance must be -1 or >=0';
   END IF;
 
+  -- Keep the whole-input tolerance when inserting the dumped components.
   IF atolerance = -1 THEN
     tolerance := topology._st_mintolerance(topology_info.name, ageom);
   ELSE
@@ -177,7 +178,7 @@ BEGIN
       END as typename
     FROM topology.layer l
       INTO STRICT layer_info
-      WHERE l.layer_id = layer_id(tg)
+      WHERE l.layer_id = (tg).layer_id
       AND l.topology_id = topology_info.id;
   EXCEPTION
     WHEN NO_DATA_FOUND THEN
@@ -238,7 +239,7 @@ BEGIN
   -- and add them to the definition of it. We add them as soon
   -- as possible so that each element can further edit the
   -- definition by splitting
-  FOR rec IN SELECT id(tg), alayer as lyr,
+  FOR rec IN SELECT (tg).id, alayer as lyr,
     geom, ST_Dimension(gd.geom) as dims
     FROM ST_Dump(ageom) AS gd
     WHERE NOT ST_IsEmpty(gd.geom)
@@ -252,10 +253,10 @@ BEGIN
               SELECT topology.topogeo_addPoint(atopology, rec.geom, tolerance)
                 WHERE rec.dims = 0
               UNION ALL
-              SELECT topology.topogeo_addLineString(atopology, rec.geom, tolerance)
+              SELECT topology._topogeo_addLineString(atopology, rec.geom, tolerance, -1, atolerance = -1)
                 WHERE rec.dims = 1
               UNION ALL
-              SELECT topology.topogeo_addPolygon(atopology, rec.geom, tolerance)
+              SELECT topology._topogeo_addPolygon(atopology, rec.geom, tolerance, atolerance = -1)
                 WHERE rec.dims = 2
             ) AS f(primitive)
     LOOP

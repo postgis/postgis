@@ -41,14 +41,12 @@ DECLARE
   ringtxt TEXT[];
   comptxt TEXT[];
   edges_found BOOLEAN;
-  old_search_path TEXT;
   all_faces int8[];
   faces int8[];
   shell_faces int8[];
   visited_edges int8[];
   looking_for_holes BOOLEAN;
 BEGIN
-
   IF tg IS NULL THEN
     RETURN NULL;
   END IF;
@@ -112,10 +110,6 @@ BEGIN
   ELSIF tg.type = 3 THEN -- areal
 
     json := '{ "type": "MultiPolygon", "arcs": [';
-
-    EXECUTE 'SHOW search_path' INTO old_search_path;
-    EXECUTE 'SET search_path TO ' || quote_ident(toponame) || ',' || old_search_path;
-
     SELECT array_agg(id) as f
     FROM ( SELECT (topology.GetTopoGeomElements(tg))[1] as id ) as f
     INTO all_faces;
@@ -129,6 +123,7 @@ BEGIN
     looking_for_holes := false;
     shell_faces := ARRAY[]::int8[];
 
+    sql := format($sql$
     CREATE TEMP TABLE _postgis_topology_astopojson_tmp_edges
     ON COMMIT DROP
     AS
@@ -144,11 +139,12 @@ BEGIN
          e.right_face,
          e.next_right_edge,
          e.next_left_edge
-    FROM edge e
+    FROM %1$I.edge e
     WHERE
-         ( e.left_face = ANY ( all_faces ) OR
-           e.right_face = ANY ( all_faces ) )
-    ;
+         ( e.left_face = ANY ( $1 ) OR
+           e.right_face = ANY ( $1 ) )
+    $sql$, toponame);
+    EXECUTE sql USING all_faces;
     CREATE INDEX on _postgis_topology_astopojson_tmp_edges (edge_id);
 
     LOOP -- { until all edges were visited
@@ -316,8 +312,6 @@ FROM _edgepath
     DROP TABLE _postgis_topology_astopojson_tmp_edges;
 
     json := json || array_to_string(comptxt, ',') || ']}';
-
-    EXECUTE 'SET search_path TO ' || old_search_path;
 
   ELSIF tg.type = 4 THEN -- collection
     RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';

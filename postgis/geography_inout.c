@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2009-2011 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -211,7 +212,6 @@ geography_as_gml(PG_FUNCTION_ARGS)
 	char *prefix_buf = "";
 	text *prefix_text, *id_text = NULL;
 	const char *id = NULL;
-	char *id_buf;
 
 	/*
 	 * Two potential callers, one starts with GML version,
@@ -249,12 +249,7 @@ geography_as_gml(PG_FUNCTION_ARGS)
 	/* Condition the prefix argument */
 	if (VARSIZE_ANY_EXHDR(prefix_text) > 0)
 	{
-		/* +2 is one for the ':' and one for term null */
-		prefix_buf = palloc(VARSIZE_ANY_EXHDR(prefix_text) + 2);
-		memcpy(prefix_buf, VARDATA_ANY(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
-		/* add colon and null terminate */
-		prefix_buf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
-		prefix_buf[VARSIZE_ANY_EXHDR(prefix_text) + 1] = '\0';
+		prefix_buf = postgis_prepare_xml_prefix(prefix_text, "GML prefix");
 		prefix = prefix_buf;
 	}
 	else
@@ -264,10 +259,7 @@ geography_as_gml(PG_FUNCTION_ARGS)
 
 	if (VARSIZE_ANY_EXHDR(id_text) > 0)
 	{
-		id_buf = palloc(VARSIZE_ANY_EXHDR(id_text) + 2);
-		memcpy(id_buf, VARDATA(id_text), VARSIZE_ANY_EXHDR(id_text));
-		id_buf[VARSIZE_ANY_EXHDR(id_text) + 1] = '\0';
-		id = id_buf;
+		id = postgis_xml_escape_attr_value(text_to_cstring(id_text));
 	}
 
 	if (option & 1)
@@ -336,12 +328,7 @@ geography_as_kml(PG_FUNCTION_ARGS)
 
 	if (VARSIZE_ANY_EXHDR(prefix_text) > 0)
 	{
-		/* +2 is one for the ':' and one for term null */
-		prefixbuf = palloc(VARSIZE_ANY_EXHDR(prefix_text) + 2);
-		memcpy(prefixbuf, VARDATA(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
-		/* add colon and null terminate */
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text) + 1] = '\0';
+		prefixbuf = postgis_prepare_xml_prefix(prefix_text, "KML prefix");
 		prefix = prefixbuf;
 	}
 	else
@@ -465,7 +452,8 @@ geography_from_binary(PG_FUNCTION_ARGS)
 {
 	char *wkb_bytea = (char *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
 	GSERIALIZED *gser = NULL;
-	size_t wkb_size = VARSIZE(wkb_bytea);
+	/* The parser must only see the payload, not the varlena header. */
+	size_t wkb_size = VARSIZE_ANY_EXHDR(wkb_bytea);
 	uint8_t *wkb = (uint8_t *)VARDATA(wkb_bytea);
 	LWGEOM *lwgeom = lwgeom_from_wkb(wkb, wkb_size, LW_PARSER_CHECK_NONE);
 

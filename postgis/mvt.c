@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2016-2017 Björn Harrtell <bjorn@wololo.org>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -27,6 +28,8 @@
 #include <float.h>
 #include <math.h>
 
+#include "postgres.h"
+#include "miscadmin.h"
 #include "mvt.h"
 #include "lwgeom_geos.h"
 
@@ -177,6 +180,12 @@ encode_ptarray(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer, int32_t *px
 		c++;
 	}
 
+	/* An empty line or ring has no vertices: emitting the MOVE_TO/LINE_TO
+	 * headers here would write past the (zero-length) buffer and underflow
+	 * the c - 1 line count. Contribute nothing instead. */
+	if (type != MVT_POINT && c == 0)
+		return 0;
+
 	/* determine initial move and eventual line command */
 	if (type == MVT_POINT)
 	{
@@ -209,9 +218,8 @@ static void
 encode_point(struct feature_builder *feature, LWPOINT *point)
 {
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POINT;
-	feature->n_geometry = 3;
 	feature->geometry = palloc(sizeof(*feature->geometry) * 3);
-	encode_ptarray_initial(MVT_POINT, point->point, feature->geometry);
+	feature->n_geometry = encode_ptarray_initial(MVT_POINT, point->point, feature->geometry);
 }
 
 static void
@@ -259,7 +267,7 @@ encode_poly(struct feature_builder *feature, LWPOLY *lwpoly)
 	size_t c = 0, offset = 0;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwpoly->nrings; i++)
-		c += 3 + ((lwpoly->rings[i]->npoints - 1) * 2);
+		c += 3 + ((lwpoly->rings[i]->npoints ? lwpoly->rings[i]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwpoly->nrings; i++)
 		offset += encode_ptarray(MVT_RING, lwpoly->rings[i], feature->geometry + offset, &px, &py);
@@ -276,7 +284,7 @@ encode_mpoly(struct feature_builder *feature, LWMPOLY *lwmpoly)
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
-			c += 3 + ((poly->rings[j]->npoints - 1) * 2);
+			c += 3 + ((poly->rings[j]->npoints ? poly->rings[j]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
@@ -314,7 +322,30 @@ get_tuple_desc(mvt_agg_context *ctx)
 	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
 	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
 	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
+	ctx->column_cache.tuptype = tupType;
+	ctx->column_cache.tuptypmod = tupTypmod;
 	return tupdesc;
+}
+
+/*
+ * The column layout is cached from the first row, but a record argument can
+ * change shape between rows (UNION ALL of differently shaped ROW()s).
+ * Deforming a later row with the first row's descriptor reinterprets its
+ * datums, so refuse the mismatch instead.
+ *
+ * Rows whose row types differ only in a column's typmod or collation are the
+ * same layout and are accepted: that is what a UNION ALL of a typed and an
+ * untyped geometry column looks like, and it is the ordinary shape of a tile
+ * query.
+ */
+static void
+check_tuple_desc(mvt_agg_context *ctx)
+{
+	if (!pg_rowtype_layout_matches(ctx->column_cache.tuptype,
+				       ctx->column_cache.tuptypmod,
+				       HeapTupleHeaderGetTypeId(ctx->row),
+				       HeapTupleHeaderGetTypMod(ctx->row)))
+		elog(ERROR, "mvt_agg_transfn: all rows must share the same column layout");
 }
 
 static uint32_t
@@ -925,6 +956,8 @@ mvt_clip_and_validate(LWGEOM *lwgeom, uint8_t basic_type, uint32_t extent, uint3
 	}
 
 	clipped_lwgeom = lwgeom_wagyu_clip_by_box(lwgeom, &clip_box);
+	/* Wagyu reports an interrupt by returning NULL after unwinding its C++ stack. */
+	CHECK_FOR_INTERRUPTS();
 
 	return clipped_lwgeom;
 }
@@ -1051,11 +1084,19 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 	/* geom_index is the cached index of the geometry. if missing, it needs to be initialized */
 	if (ctx->geom_index == UINT32_MAX)
 		parse_column_keys(ctx);
+	else
+		check_tuple_desc(ctx);
 
 	/* Get the geometry column */
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
 	if (isnull) /* Skip rows that have null geometry */
 		return;
+
+	if (ctx->column_cache.column_oid[ctx->geom_index] != postgis_oid(GEOMETRYOID))
+		elog(ERROR,
+		     "%s: Column '%s' is not of geometry type",
+		     __func__,
+		     TupleDescAttr(ctx->column_cache.tupdesc, ctx->geom_index)->attname.data);
 
 	/* Allocate a new feature object */
 	feature_init(&feature_builder);

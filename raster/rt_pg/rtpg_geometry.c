@@ -29,6 +29,7 @@
 #include <postgres.h>
 #include <fmgr.h>
 #include <funcapi.h>
+#include <miscadmin.h>
 #include <utils/lsyscache.h> /* for get_typlenbyvalalign */
 #include <utils/array.h> /* for ArrayType */
 #include <catalog/pg_type.h> /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
@@ -404,8 +405,9 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 		bool exclude_nodata_value = TRUE;
 		bool nocolumnx = FALSE;
 		bool norowy = FALSE;
-		int x = 0;
-		int y = 0;
+		/* 64 bit so that x++ past a bounds of INT_MAX cannot wrap and loop forever */
+		int64 x = 0;
+		int64 y = 0;
 		int bounds[4] = {0};
 		int pixcount = 0;
 		double value = 0;
@@ -520,11 +522,15 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 			/* columnx */
 			for (x = bounds[0]; x <= bounds[1]; x++) {
 
+				CHECK_FOR_INTERRUPTS();
+
 				value = 0;
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE) {
+					if (rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata) !=
+					    ES_NONE)
+					{
 
 						for (i = 0; i < pixcount; i++)
 							lwgeom_free(pix[i].geom);
@@ -547,7 +553,7 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 				}
 
 				/* geometry */
-				poly = rt_raster_pixel_as_polygon(raster, x - 1, y - 1);
+				poly = rt_raster_pixel_as_polygon(raster, (int)(x - 1), (int)(y - 1));
 				if (!poly) {
 					for (i = 0; i < pixcount; i++)
 						lwgeom_free(pix[i].geom);
@@ -582,8 +588,8 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 				POSTGIS_RT_DEBUGF(5, "geom @ %p", pix[pixcount].geom);
 
 				/* x, y */
-				pix[pixcount].x = x;
-				pix[pixcount].y = y;
+				pix[pixcount].x = (int)x;
+				pix[pixcount].y = (int)y;
 
 				/* value */
 				pix[pixcount].value = value;
@@ -712,8 +718,9 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 		bool exclude_nodata_value = TRUE;
 		bool nocolumnx = TRUE;
 		bool norowy = TRUE;
-		int x = 0;
-		int y = 0;
+		/* 64 bit so that x++ past a bounds of INT_MAX cannot wrap and loop forever */
+		int64 x = 0;
+		int64 y = 0;
 		int bounds[4] = {0};
 		int pixcount = 0;
 		double value = 0;
@@ -830,11 +837,15 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 			/* columnx */
 			for (x = bounds[0]; x <= bounds[1]; x++) {
 
+				CHECK_FOR_INTERRUPTS();
+
 				value = 0;
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, x - 1, y - 1, &value, &isnodata) != ES_NONE) {
+					if (rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata) !=
+					    ES_NONE)
+					{
 						/* free already created centroid points */
 						for (i = 0; i < pixcount; i++)
 							lwgeom_free(pix[i].geom);
@@ -857,7 +868,7 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 				}
 
 				/* geometry */
-				point = rt_raster_pixel_as_centroid_point(raster, x - 1, y - 1);
+				point = rt_raster_pixel_as_centroid_point(raster, (int)(x - 1), (int)(y - 1));
 				if (!point) {
 					/*  free already created centroid points */
 					for (i = 0; i < pixcount; i++)
@@ -898,8 +909,8 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 				POSTGIS_RT_DEBUGF(5, "geom @ %p", pix[pixcount].geom);
 
 				/* set pixel coordinates */
-				pix[pixcount].x = x;
-				pix[pixcount].y = y;
+				pix[pixcount].x = (int)x;
+				pix[pixcount].y = (int)y;
 
 				/* set pixel value */
 				pix[pixcount].value = value;

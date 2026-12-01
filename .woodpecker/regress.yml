@@ -87,6 +87,7 @@ steps:
       - <<: *steps-env
       - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
       - <<: *steps-start-postgresql
+      - if test "$${PGIS_GML_MEMORY_TESTS:-0}" = 1; then export PGIS_GML_MEMORY_TESTS=1; fi
       - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
 
   test-install:
@@ -156,6 +157,7 @@ matrix:
       REGRESS_SUITE: preinstall
       REGRESS_TARGET: check
       UPGRADE_EXTENSION: none
+      PGIS_GML_MEMORY_TESTS: "1"
     - PGVER: "18"
       SECOND_PGVER: "0"
       REGRESS_SUITE: preinstall

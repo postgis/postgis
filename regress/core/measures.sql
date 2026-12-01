@@ -246,6 +246,14 @@ select st_3ddistance('linestring(0 0,1 1,2 0)'::geometry, 'linestring(0 2 3, 3 2
 --distance with 3d as first point and 2d as second
 select st_3ddistance('linestring(0 0 1,1 1 2,2 0 3)'::geometry, 'linestring(0 2, 3 2)'::geometry);
 
+-- Empty operands return SQL NULL from the 3D closest-point family.
+select 'empty-3dclosestpoint-first', ST_3DClosestPoint('POINT Z EMPTY'::geometry, 'LINESTRING(0 0,1 1)'::geometry) IS NULL;
+select 'empty-3dclosestpoint-second', ST_3DClosestPoint('LINESTRING(0 0,1 1)'::geometry, 'POINT Z EMPTY'::geometry) IS NULL;
+select 'empty-3dshortestline-first', ST_3DShortestLine('POINT Z EMPTY'::geometry, 'LINESTRING(0 0,1 1)'::geometry) IS NULL;
+select 'empty-3dshortestline-second', ST_3DShortestLine('LINESTRING(0 0,1 1)'::geometry, 'POINT Z EMPTY'::geometry) IS NULL;
+select 'empty-3dlongestline-first', ST_3DLongestLine('POINT Z EMPTY'::geometry, 'LINESTRING(0 0,1 1)'::geometry) IS NULL;
+select 'empty-3dlongestline-second', ST_3DLongestLine('LINESTRING(0 0,1 1)'::geometry, 'POINT Z EMPTY'::geometry) IS NULL;
+
 select ST_AsText(ST_3DClosestPoint('POINT(0 0 0)', 'POINT(0 0)'));
 select ST_AsText(ST_3DShortestLine('LINESTRING(2 1, 3 0)', 'LINESTRING(0 0 2, 3 3 -4)'));
 
@@ -329,3 +337,148 @@ SELECT
 	'#5782',
 	ST_Distance(a,q) < ST_Distance(b,q)
 FROM inp;
+
+CREATE TEMP TABLE spheroid_names AS
+SELECT id, format('SPHEROID["%s",6378137,298.257222101]', name)::spheroid AS s
+FROM (VALUES (1, 'GRS_1980'),
+             (2, 'ABCDEFGHIJKLMNOPQRS'),
+             (3, 'ABCDEFGHIJKLMNOPé')) AS names(id, name);
+SELECT 'spheroid_name', id, s::text FROM spheroid_names ORDER BY id;
+DROP TABLE spheroid_names;
+
+-- The closest pair joins an arc endpoint to the segment interior.
+SELECT '#6152', ST_AsText(ST_ShortestLine(arc, seg), 5),
+       ST_AsText(ST_ShortestLine(seg, arc), 5)
+FROM (VALUES ('CIRCULARSTRING(5 8.66025, 4.22618 9.06308, 3.4202 9.39693)'::geometry,
+              'LINESTRING(2 0, 2 9.5)'::geometry)) AS g(arc, seg);
+
+-- Reversing the segment must not change the closest pair.
+SELECT '#6152-reverse-segment', ST_AsText(ST_ShortestLine(seg, arc)),
+       ST_AsText(ST_ShortestLine(ST_Reverse(seg), arc))
+FROM (VALUES ('LINESTRING(0 0, 0 3)'::geometry,
+              'CIRCULARSTRING(-3 4, 0 5, 3 4)'::geometry)) AS g(seg, arc);
+
+-- Arc and point-arc order must preserve the closest-point result order.
+WITH inputs AS (
+  SELECT 'CIRCULARSTRING(0 1,1 0,0 -1)'::geometry AS arc,
+         'CIRCULARSTRING(-2 2,-2 2,-2 2)'::geometry AS point_arc
+)
+SELECT 'arc-point-arc', ST_AsText(ST_ShortestLine(arc, point_arc)),
+       ST_AsText(ST_ClosestPoint(arc, point_arc))
+FROM inputs
+UNION ALL
+SELECT 'point-arc-arc', ST_AsText(ST_ShortestLine(point_arc, arc)),
+       ST_AsText(ST_ClosestPoint(point_arc, arc))
+FROM inputs;
+
+-- Exact arc endpoints and middle vertices must have zero distance.
+WITH inputs AS (
+  SELECT 'CIRCULARSTRING(-1 -1,-1 -2,2 -3)'::geometry AS endpoint_arc,
+         'POINT(2 -3)'::geometry AS endpoint,
+         'CIRCULARSTRING(0 0,1 2,2 1)'::geometry AS middle_arc,
+         'POINT(1 2)'::geometry AS middle
+)
+SELECT '#6152-exact-arc-endpoint',
+       ST_Distance(endpoint, endpoint_arc) = 0,
+       ST_Distance(endpoint_arc, endpoint) = 0,
+       ST_DWithin(endpoint, endpoint_arc, 0),
+       ST_DWithin(endpoint_arc, endpoint, 0),
+       ST_StartPoint(ST_ShortestLine(endpoint, endpoint_arc)) = endpoint,
+       ST_EndPoint(ST_ShortestLine(endpoint, endpoint_arc)) = endpoint,
+       ST_StartPoint(ST_ShortestLine(endpoint_arc, endpoint)) = endpoint,
+       ST_EndPoint(ST_ShortestLine(endpoint_arc, endpoint)) = endpoint
+FROM inputs
+UNION ALL
+SELECT '#6152-exact-arc-middle-vertex',
+       ST_Distance(middle, middle_arc) = 0,
+       ST_Distance(middle_arc, middle) = 0,
+       ST_DWithin(middle, middle_arc, 0),
+       ST_DWithin(middle_arc, middle, 0),
+       ST_StartPoint(ST_ShortestLine(middle, middle_arc)) = middle,
+       ST_EndPoint(ST_ShortestLine(middle, middle_arc)) = middle,
+       ST_StartPoint(ST_ShortestLine(middle_arc, middle)) = middle,
+       ST_EndPoint(ST_ShortestLine(middle_arc, middle)) = middle
+FROM inputs;
+
+-- Radial distance from a radius-eight circle is exactly three in either order.
+WITH inputs AS (
+  SELECT 'POINT(3 4)'::geometry AS p,
+         'CIRCULARSTRING(0 8,0 -8,0 8)'::geometry AS arc
+)
+SELECT '#6152-ordinary-radius', ST_Distance(p,arc), ST_Distance(arc,p),
+       ST_DWithin(p,arc,3), ST_DWithin(arc,p,3),
+       ST_AsText(ST_ClosestPoint(arc,p))
+FROM inputs;
+
+-- Scale subnormal offsets before normalizing their direction.
+WITH inputs AS (
+  SELECT 'POINT(1e-323 1e-323)'::geometry AS p,
+         'CIRCULARSTRING(0 1,0 -1,0 1)'::geometry AS arc,
+         'POINT(0 0)'::geometry AS center
+)
+SELECT '#6152-subnormal-diagonal',
+       abs(ST_Distance(p,arc) - 1) < 1e-12,
+       abs(ST_Distance(arc,p) - 1) < 1e-12,
+       ST_DWithin(p,arc,0.98), ST_DWithin(arc,p,0.98),
+       ST_X(ST_ClosestPoint(arc,p)) BETWEEN 0.70 AND 0.72,
+       ST_Y(ST_ClosestPoint(arc,p)) BETWEEN 0.70 AND 0.72,
+       ST_AsText(ST_ClosestPoint(arc,p)),
+       ST_Distance(center,ST_ClosestPoint(arc,p)) <= 1
+FROM inputs;
+
+-- Exact points on the circle must remain at zero distance in either order.
+WITH inputs AS (
+  SELECT 'CIRCULARSTRING(0 25,0 -25,0 25)'::geometry AS arc,
+         'POINT(7 24)'::geometry AS p,
+         'LINESTRING(7 24,7 24)'::geometry AS s
+)
+SELECT '#6152-on-circle-point', ST_Distance(p,arc) = 0,
+       ST_DWithin(p,arc,0), ST_Distance(arc,p) = 0,
+       ST_DWithin(arc,p,0)
+FROM inputs
+UNION ALL
+SELECT '#6152-on-circle-zero-length-segment', ST_Distance(s,arc) = 0,
+       ST_DWithin(s,arc,0), ST_Distance(arc,s) = 0,
+       ST_DWithin(arc,s,0)
+FROM inputs;
+
+-- A near-center point must retain its radial distance without underflow.
+WITH inputs AS (
+  SELECT 'POINT(1e-307 0)'::geometry AS p,
+         'CIRCULARSTRING(0 1e-30,0 -1e-30,0 1e-30)'::geometry AS arc
+)
+SELECT '#6152-near-center-underflow',
+       ST_Distance(p, arc) BETWEEN 0.99e-30 AND 1.01e-30,
+       ST_DWithin(p, arc, 0),
+       ST_Distance(arc, p) BETWEEN 0.99e-30 AND 1.01e-30,
+       ST_DWithin(arc, p, 0)
+FROM inputs;
+
+WITH inputs AS (
+  SELECT 'CIRCULARSTRING(0 1,1 0,0 -1)'::geometry AS arc,
+         'CIRCULARSTRING(0 0,0 0,0 0)'::geometry AS center
+)
+SELECT 'arc-center', ST_AsText(ST_ShortestLine(arc, center)),
+       ST_AsText(ST_ClosestPoint(arc, center))
+FROM inputs;
+
+-- Collinear arcs must preserve the closest-pair order in either input order.
+WITH inputs AS (
+  SELECT 'CIRCULARSTRING(0 1,1 0,0 -1)'::geometry AS arc,
+         'CIRCULARSTRING(-0.5 -2,-0.5 0,-0.5 0.9)'::geometry AS collinear
+)
+SELECT '#6152-collinear-arc-order', ST_AsText(ST_ShortestLine(arc,collinear)),
+       ST_AsText(ST_ClosestPoint(arc,collinear)),
+       ST_AsText(ST_ShortestLine(collinear,arc)),
+       ST_AsText(ST_ClosestPoint(collinear,arc)), ST_Distance(arc,collinear)
+FROM inputs;
+
+-- A near-center point uses radial projection and remains within the radius.
+WITH inputs AS (
+  SELECT 'POINT(0.0000000000001 -0.0000000000005)'::geometry AS p,
+         'CIRCULARSTRING(0 1,1 0,0 -1)'::geometry AS arc
+)
+SELECT '#6152-near-center', ST_Distance(p,arc) <= 1,
+       ST_DWithin(p,arc,1), ST_DWithin(arc,p,1),
+       ST_Distance(arc,p) <= 1
+FROM inputs;

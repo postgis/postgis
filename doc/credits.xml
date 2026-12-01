@@ -252,6 +252,9 @@
 		<listitem>
 			<para>
 				<simplelist type="vert" columns="3">
+					<member>amorevosgeo</member>
+					<member>dmyzl</member>
+					<member>fkcheng</member>
 					<member><link xlink:href="https://github.com/amwps290">@amwps290</link> (GitHub user)</member>
 					<member><link xlink:href="https://github.com/kannes">@kannes</link> (GitHub user: Hannes)</member>
 					<member><link xlink:href="https://github.com/sunhm89">@sunhm89</link> (GitHub user)</member>
@@ -259,6 +262,8 @@
 					<member>Adrien Berchet</member>
 					<member>Alex Bodnaru</member>
 					<member>Alex Mayrhofer</member>
+					<member>Aleksander Alekseev</member>
+					<member>Zachariah Mithani</member>
 					<member>Andrea Peri</member>
 					<member>Andreas Forø Tollefsen</member>
 					<member>Andreas Neumann</member>
@@ -296,12 +301,14 @@
 					<member>Christian Schroeder</member>
 					<member>Christoph Berg</member>
 					<member>Christoph Moench-Tegeder</member>
+					<member>Constantinos Patsakis</member>
 					<member>Dan Faudemer</member>
 					<member>Dan Levy</member>
 					<member>Dane Springmeyer</member>
 					<member>Daniel Nylander</member>
 					<member>Dapeng Wang</member>
 					<member>Daryl Herzmann</member>
+					<member>Dawid Żak</member>
 					<member>Dave Fuhry</member>
 					<member>David G. Johnston</member>
 					<member>David Garnier</member>
@@ -320,14 +327,17 @@
 					<member>Eugene Antimirov</member>
 					<member>Evan Si</member>
 					<member>Even Rouault</member>
+					<member>Evgenios Gkritsis</member>
 					<member>Fabrice Fontaine</member>
 					<member>Florentin Drogeanu</member>
 					<member>Florian Weimer</member>
 					<member>François Bonzon</member>
 					<member>Frank Warmerdam</member>
+					<member>George C. Stergiopoulos</member>
 					<member>George Silva</member>
 					<member>Gerald Fenoy</member>
 					<member>Gino Lucrezi</member>
+					<member>Giovanni Cimolin da Silva</member>
 					<member>Giovanni Zezza</member>
 					<member>Grant Hutchins</member>
 					<member>Greg Troxel</member>
@@ -339,6 +349,7 @@
 					<member>Haribabu Kommi</member>
 					<member>Harrissou Sant-anna</member>
 					<member>Havard Tveite</member>
+					<member>Henni</member>
 					<member>Ignacio Brodin</member>
 					<member>IIDA Tetsushi</member>
 					<member>Ingvild Nystuen</member>
@@ -405,14 +416,18 @@
 					<member>Mitchell Henke</member>
 					<member>Nathan Wagner</member>
 					<member>Nathaniel Clay</member>
+					<member>Nicklas Larsson</member>
+					<member>Nitish Ramaraj</member>
 					<member>Nicolas Roelandt</member>
 					<member>Nikita Shulga</member>
 					<member>Nikolai Berkoff</member>
 					<member>Norman Barker</member>
 					<member>Norman Vine</member>
 					<member>Patricia Tozer</member>
+					<member>Patrick Stählin</member>
 					<member>Paul Norman</member>
 					<member>Paulo Cesar Coronado</member>
+					<member>Pavan Deolasee</member>
 					<member>Pavel Seleznev</member>
 					<member>Pawel Ostrowski</member>
 					<member>Peter Nguyen</member>
@@ -422,6 +437,7 @@
 					<member>Ralph Mason</member>
 					<member>Rémi Cura</member>
 					<member>Richard Greenwood</member>
+					<member>Robert Aussem</member>
 					<member>Robert Coup</member>
 					<member>Rodrigo Smarzaro</member>
 					<member>Roger Crew</member>
@@ -438,6 +454,7 @@
 					<member>Steffen Macke</member>
 					<member>Stepan Kuzmin</member>
 					<member>Stephen Frost</member>
+					<member>Sven Klemm</member>
 					<member>Stephen Woodbridge</member>
 					<member>Steven Ottens</member>
 					<member>Svyatoslav Bogdanov</member>
@@ -454,6 +471,7 @@
 					<member>Vincent Mora</member>
 					<member>Vincent Picavet</member>
 					<member>Volf Tomáš</member>
+					<member>Wim Nederend</member>
 					<member>Xing Lin</member>
 					<member>Yoichi Kayama</member>
 					<member>Yuri Astrakhan</member>
@@ -470,9 +488,13 @@
 			<para>These are corporate entities that have contributed developer time, hosting, or direct monetary funding to the PostGIS project.
 			      In alphabetical order:
 			<itemizedlist>
+				<listitem><simpara><link xlink:href="https://aplosec.si/">AploSec</link></simpara></listitem>
                 <listitem><simpara><link xlink:href="https://aiven.io">Aiven</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://arrival3d.com">Arrival 3D</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://artemissecurity.com/">Artemis Security</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="http://gfoss.it">Associazione Italiana per l'Informazione Geografica Libera (GFOSS.it)</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://www.athena-innovation.gr/en/">Athena Research Center</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://www.aueb.gr/en">AUEB (Athens University of Economics and Business)</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.ausvet.com.au">AusVet</link></simpara></listitem>
 				<listitem><simpara>Avencia</simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.azavea.com">Azavea</link></simpara></listitem>
@@ -489,6 +511,7 @@
 				<listitem><simpara><link xlink:href="https://www.faunalia.eu">Faunalia</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://gov.bc.ca">Geographic Data BC</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.google.com">Google</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://www.tigerdata.com">Tiger Data</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.highgo.com">HighGo</link></simpara></listitem>
 				<listitem><simpara>Hunter Systems Group</simpara></listitem>
 				<listitem><simpara><link xlink:href="https://iitmpravartak.org.in/">IITM Pravartak Security Team</link></simpara></listitem>
@@ -515,10 +538,12 @@
 				<listitem><simpara><link xlink:href="http://www.refractions.net">Refractions Research</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.regione.toscana.it">Regione Toscana - SITA</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.safe.com">Safe Software</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://swmansion.com/">Software Mansion</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.siriusopensource.com/en-us">Sirius Corporation plc</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="http://www.uster.ch">Stadt Uster</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.ucdavis.edu">UC Davis Center for Vectorborne Diseases</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.ulaval.ca">Université Laval</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://www.unipi.gr/en/">University of Piraeus</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.census.gov">U.S. Census Bureau</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://hiu.state.gov">U.S. Department of State (HIU)</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.zonarsystems.com">Zonar Systems</link></simpara></listitem>

@@ -11,6 +11,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -528,9 +529,7 @@ rt_raster_generate_new_band(rt_raster raster,
 	rt_band band = NULL;
 	uint16_t width = 0;
 	uint16_t height = 0;
-	size_t numval = 0;
 	size_t datasize = 0;
-	int pixbytes = 0;
 	int oldnumbands = 0;
 	int numbands = 0;
 	void *mem = NULL;
@@ -547,21 +546,16 @@ rt_raster_generate_new_band(rt_raster raster,
 	/* Determine size of memory block to allocate and allocate it */
 	width = rt_raster_get_width(raster);
 	height = rt_raster_get_height(raster);
-	pixbytes = rt_pixtype_size(pixtype);
-	if (pixbytes < 1)
-	{
-		rterror("rt_raster_generate_new_band: Invalid pixel type for band allocation");
+	int pixbytes = rt_pixtype_size_for(__func__, pixtype);
+	/*
+	 * Keep this historical cap even when size_t can represent a larger
+	 * allocation.  Raster serialization stores the byte count in uint32_t,
+	 * so allowing a larger band here only defers rejection to a later path.
+	 */
+	if (!rt_band_data_size(__func__, width, height, pixbytes, UINT32_MAX, &datasize))
 		return -1;
-	}
-	numval = (size_t)width * height;
-	if (numval > UINT32_MAX / (size_t)pixbytes)
-	{
-		rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
-		return -1;
-	}
-	datasize = numval * (size_t)pixbytes;
 
-	mem = (int *)rtalloc(datasize);
+	mem = rtalloc(datasize);
 	if (!mem)
 	{
 		rterror("rt_raster_generate_new_band: Could not allocate memory for band");
@@ -895,10 +889,16 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	rt_raster raster;
 	int i;
 
+	/*
+	 * GDAL progress callbacks do not cover this local extent calculation,
+	 * so poll the registered interrupt callback in the PostGIS loop too.
+	 */
+	LW_ON_INTERRUPT(return NULL);
+
 	if (scale == NULL || skew == NULL)
 		return NULL;
 
-	if (FLT_EQ(scale[0], 0.0) || FLT_EQ(scale[1], 0.0))
+	if ((scale[0] == 0.0 || isnan(scale[0])) || (scale[1] == 0.0 || isnan(scale[1])))
 	{
 		rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
 		return NULL;
@@ -910,9 +910,9 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	ky = skew[1];
 	det = sx * syg - kx * ky;
 
-	if (FLT_EQ(det, 0.0))
+	if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * (fabs(sx * syg) + fabs(kx * ky)))
 	{
-		rterror("rt_raster_compute_skewed_raster: Degenerate geotransform (determinant is zero)");
+		rterror("rt_raster_compute_skewed_raster: Degenerate or non-finite geotransform determinant");
 		return NULL;
 	}
 
@@ -930,6 +930,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	row_min = row_max = row_nums[0];
 	for (i = 1; i < 4; i++)
 	{
+		LW_ON_INTERRUPT(return NULL);
 		if (col_nums[i] < col_min)
 			col_min = col_nums[i];
 		if (col_nums[i] > col_max)
@@ -1563,6 +1564,21 @@ rt_raster_gdal_drivers(uint32_t *drv_count, uint8_t can_write)
  * rt_raster_to_gdal_mem()
  ******************************************************************************/
 
+/* GDAL returns block dimensions as signed ints. */
+static int
+rt_gdal_block_buffer_size(const char *caller, int width, int height, size_t pixel_size, size_t *size)
+{
+	size_t pixels;
+	if (width < 1 || height < 1 ||
+	    !rt_util_size_mul(rt_util_size_from_signed(width), rt_util_size_from_signed(height), &pixels) ||
+	    !rt_util_size_mul(pixels, pixel_size, size))
+	{
+		rterror("%s: Invalid or oversized GDAL block size", caller);
+		return 0;
+	}
+	return 1;
+}
+
 /**
  * Return GDAL dataset using GDAL MEM driver from raster.
  *
@@ -1840,19 +1856,27 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			int iXMax, iYMax;
 
 			int x, y, z;
-			uint32_t valueslen = 0;
+			size_t valueslen = 0;
 			int16_t *values = NULL;
 			double value = 0.;
 
 			/* this makes use of GDAL's "natural" blocks */
 			GDALGetBlockSize(band, &nXBlockSize, &nYBlockSize);
+			if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, sizeof(*values), &valueslen))
+			{
+				if (allocBandNums)
+					rtdealloc(bandNums);
+				if (allocNodataValues)
+					rtdealloc(excludeNodataValues);
+				GDALClose(ds);
+				return 0;
+			}
 			nXBlocks = (width + nXBlockSize - 1) / nXBlockSize;
 			nYBlocks = (height + nYBlockSize - 1) / nYBlockSize;
 			RASTER_DEBUGF(4, "(nXBlockSize, nYBlockSize) = (%d, %d)", nXBlockSize, nYBlockSize);
 			RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%d, %d)", nXBlocks, nYBlocks);
 
 			/* length is for the desired pixel type */
-			valueslen = rt_pixtype_size(PT_16BSI) * nXBlockSize * nYBlockSize;
 			values = rtalloc(valueslen);
 			if (NULL == values)
 			{
@@ -1985,6 +2009,21 @@ rt_raster_to_gdal_mem(rt_raster raster,
  * rt_raster_from_gdal_dataset()
  ******************************************************************************/
 
+static void
+rt_raster_destroy_with_bands(rt_raster raster)
+{
+	uint16_t band_count;
+
+	if (!raster)
+		return;
+
+	band_count = rt_raster_get_num_bands(raster);
+	/* rt_raster_destroy() frees the band array but does not own its bands. */
+	for (uint16_t i = 0; i < band_count; i++)
+		rt_band_destroy(rt_raster_get_band(raster, i));
+	rt_raster_destroy(raster);
+}
+
 /**
  * Return a raster from a GDAL dataset
  *
@@ -2024,7 +2063,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	uint32_t iY;
 
 	uint8_t *values = NULL;
-	uint32_t valueslen = 0;
+	size_t valueslen = 0;
 	uint8_t *ptr = NULL;
 
 	assert(NULL != ds);
@@ -2097,13 +2136,15 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	/* copy bands */
 	for (i = 1; i <= numBands; i++)
 	{
+		/* Poll while copying outside GDAL progress callbacks. */
+		LW_ON_INTERRUPT(rt_raster_destroy_with_bands(rast); return NULL);
 		RASTER_DEBUGF(3, "Processing band %d of %d", i, numBands);
 		gdband = NULL;
 		gdband = GDALGetRasterBand(ds, i);
 		if (NULL == gdband)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not get GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		RASTER_DEBUGF(4, "gdband @ %p", gdband);
@@ -2116,10 +2157,18 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (pt == PT_END)
 		{
 			rterror("rt_raster_from_gdal_dataset: Unknown pixel type for GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
-		ptlen = rt_pixtype_size(pt);
+		{
+			int _ptlen = rt_pixtype_size_for(__func__, pt);
+			if (_ptlen < 1)
+			{
+				rt_raster_destroy_with_bands(rast);
+				return NULL;
+			}
+			ptlen = (uint32_t)_ptlen;
+		}
 
 		/* size: width and height */
 		width = GDALGetRasterBandXSize(gdband);
@@ -2136,7 +2185,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (idx < 0)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for raster band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		band = rt_raster_get_band(rast, idx);
@@ -2144,26 +2193,31 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 		/* this makes use of GDAL's "natural" blocks */
 		GDALGetBlockSize(gdband, &nXBlockSize, &nYBlockSize);
+		if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, ptlen, &valueslen))
+		{
+			rt_raster_destroy_with_bands(rast);
+			return NULL;
+		}
 		nXBlocks = (width + nXBlockSize - 1) / nXBlockSize;
 		nYBlocks = (height + nYBlockSize - 1) / nYBlockSize;
 		RASTER_DEBUGF(4, "(nXBlockSize, nYBlockSize) = (%d, %d)", nXBlockSize, nYBlockSize);
 		RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%d, %d)", nXBlocks, nYBlocks);
 
 		/* allocate memory for values */
-		valueslen = ptlen * nXBlockSize * nYBlockSize;
 		values = rtalloc(valueslen);
 		if (values == NULL)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for GDAL band pixel values");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
-		RASTER_DEBUGF(3, "values @ %p of length = %d", values, valueslen);
+		RASTER_DEBUGF(3, "values @ %p of length = %zu", values, valueslen);
 
 		for (iYBlock = 0; iYBlock < nYBlocks; iYBlock++)
 		{
 			for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
 			{
+				LW_ON_INTERRUPT(rtdealloc(values); rt_raster_destroy_with_bands(rast); return NULL);
 				x = iXBlock * nXBlockSize;
 				y = iYBlock * nYBlockSize;
 				RASTER_DEBUGF(4, "(iXBlock, iYBlock) = (%d, %d)", iXBlock, iYBlock);
@@ -2191,13 +2245,21 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				{
 					rterror("rt_raster_from_gdal_dataset: Could not get data from GDAL raster");
 					rtdealloc(values);
-					rt_raster_destroy(rast);
+					rt_raster_destroy_with_bands(rast);
 					return NULL;
 				}
 
 				/* if block width is same as raster width, shortcut */
 				if (nXBlocks == 1 && nYBlockSize > 1 && nXValid == width)
 				{
+					if (nYValid > 0 && nXValid > UINT32_MAX / nYValid)
+					{
+						rterror("GDAL block pixel count is too large");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
+					uint32_t valid_pixels = nXValid * nYValid;
 					x = 0;
 					y = nYBlockSize * iYBlock;
 
@@ -2205,8 +2267,14 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 						      "Setting set of pixel lines at (%d, %d) for %d pixels",
 						      x,
 						      y,
-						      nXValid * nYValid);
-					rt_band_set_pixel_line(band, x, y, values, nXValid * nYValid);
+						      valid_pixels);
+					if (rt_band_set_pixel_line(band, x, y, values, valid_pixels) != ES_NONE)
+					{
+						rterror("Could not set raster band pixels");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
 				}
 				else
 				{
@@ -2218,7 +2286,13 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 						RASTER_DEBUGF(
 						    4, "Setting pixel line at (%d, %d) for %d pixels", x, y, nXValid);
-						rt_band_set_pixel_line(band, x, y, ptr, nXValid);
+						if (rt_band_set_pixel_line(band, x, y, ptr, nXValid) != ES_NONE)
+						{
+							rterror("Could not set raster band pixels");
+							rtdealloc(values);
+							rt_raster_destroy(rast);
+							return NULL;
+						}
 						ptr += (nXValid * ptlen);
 					}
 				}
@@ -2379,8 +2453,8 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	GDALDatasetH _ds = NULL;
 	GDALRasterBandH _band = NULL;
 
-	uint16_t _width = 0;
-	uint16_t _height = 0;
+	uint16_t _width;
+	uint16_t _height;
 
 	RASTER_DEBUG(3, "starting");
 
@@ -3062,13 +3136,11 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		double val = 0;
 		int nodata = 0;
-		int hasnodata = 0;
+		uint32_t hasnodata = 0;
 		double nodataval = 0;
-		int x = 0;
-		int y = 0;
 
 		oldband = rt_raster_get_band(rast, i);
-		if (oldband == NULL)
+		if (!oldband)
 		{
 			rterror("rt_raster_gdal_rasterize: Could not get band %d of output raster", i);
 			_rti_rasterize_arg_destroy(arg);
@@ -3081,24 +3153,34 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			continue;
 
 		/* hasnodata, nodataval */
-		hasnodata = rt_band_get_hasnodata_flag(oldband);
+		hasnodata = rt_band_get_hasnodata_flag(oldband) != 0;
 		if (hasnodata)
 			rt_band_get_nodata(oldband, &nodataval);
 
 		/* allocate data */
-		data = rtalloc((size_t)rt_pixtype_size(arg->pixtype[i]) * _width * _height);
-		if (data == NULL)
 		{
-			rterror("rt_raster_gdal_rasterize: Could not allocate memory for band data");
-			_rti_rasterize_arg_destroy(arg);
-			rt_raster_destroy(rast);
-			return NULL;
+			size_t datasize;
+			int pixbytes = rt_pixtype_size_for(__func__, arg->pixtype[i]);
+			if (!rt_band_data_size(__func__, _width, _height, pixbytes, SIZE_MAX, &datasize))
+			{
+				_rti_rasterize_arg_destroy(arg);
+				rt_raster_destroy(rast);
+				return NULL;
+			}
+			data = rtalloc(datasize);
+			if (!data)
+			{
+				rterror("%s: Could not allocate memory for band data", __func__);
+				_rti_rasterize_arg_destroy(arg);
+				rt_raster_destroy(rast);
+				return NULL;
+			}
+			memset(data, 0, datasize);
 		}
-		memset(data, 0, (size_t)rt_pixtype_size(arg->pixtype[i]) * _width * _height);
 
 		/* create new band of correct type */
 		band = rt_band_new_inline(_width, _height, arg->pixtype[i], hasnodata, nodataval, data);
-		if (band == NULL)
+		if (!band)
 		{
 			rterror("rt_raster_gdal_rasterize: Could not create band");
 			rtdealloc(data);
@@ -3111,9 +3193,9 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		rt_band_set_ownsdata_flag(band, 1);
 
 		/* copy pixel by pixel */
-		for (x = 0; x < _width; x++)
+		for (uint16_t x = 0; x < _width; x++)
 		{
-			for (y = 0; y < _height; y++)
+			for (uint16_t y = 0; y < _height; y++)
 			{
 				err = rt_band_get_pixel(oldband, x, y, &val, &nodata);
 				if (err != ES_NONE)

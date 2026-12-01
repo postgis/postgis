@@ -131,3 +131,36 @@ GRANT SELECT ON raster_columns TO PUBLIC;
 DROP TABLE IF EXISTS ticket_2821_raster_overviews;
 DROP TABLE IF EXISTS ticket_2821_raster_columns;
 DROP ROLE ticket_2821_user;
+
+-----------------------------------------------------------------------
+--- Malformed CHECK constraints do not break raster metadata views
+-----------------------------------------------------------------------
+
+CREATE SCHEMA malformed_raster_metadata;
+CREATE FUNCTION malformed_raster_metadata._overview_constraint(
+	ov raster, factor integer, refschema name, reftable name, refcolumn name
+)
+	RETURNS boolean AS $$ SELECT TRUE $$
+	LANGUAGE sql IMMUTABLE;
+
+CREATE TABLE malformed_raster_metadata.bad_raster (
+	rid integer,
+	rast raster
+);
+ALTER TABLE malformed_raster_metadata.bad_raster
+	ADD CONSTRAINT malformed_srid CHECK (ST_SRID(rast) = abs(rid));
+ALTER TABLE malformed_raster_metadata.bad_raster
+	ADD CONSTRAINT malformed_overview CHECK (
+		malformed_raster_metadata._overview_constraint(
+			rast, abs(rid), 'public'::name, 'source'::name, 'rast'::name
+		)
+	);
+
+SELECT r_table_name, srid FROM raster_columns
+WHERE r_table_name = 'bad_raster';
+SELECT o_table_name, overview_factor FROM raster_overviews
+WHERE o_table_name = 'bad_raster';
+
+DROP TABLE malformed_raster_metadata.bad_raster;
+DROP FUNCTION malformed_raster_metadata._overview_constraint(raster, integer, name, name, name);
+DROP SCHEMA malformed_raster_metadata;

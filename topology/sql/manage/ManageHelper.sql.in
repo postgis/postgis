@@ -33,7 +33,7 @@ BEGIN
         WHERE setdatabase = (
             SELECT oid
             FROM pg_catalog.pg_database
-            WHERE datname = current_database()
+            WHERE datname = pg_catalog.current_database()
         ) and setrole = 0
     )
     SELECT regexp_replace(config, '^search_path=', '')
@@ -61,17 +61,19 @@ BEGIN
         RAISE NOTICE 'cur_search_path from pg_settings is %', var_cur_search_path;
     END IF;
 
-    IF var_cur_search_path LIKE '%' || quote_ident(a_schema_name) || '%' THEN
+    -- The configured schema may be writable; pin catalog calls to pg_catalog.
+    IF var_cur_search_path LIKE '%' || pg_catalog.quote_ident(a_schema_name) || '%' THEN
         var_result := a_schema_name || ' already in database search_path';
     ELSE
         var_cur_search_path := var_cur_search_path || ', '
-                       || quote_ident(a_schema_name);
-        EXECUTE 'ALTER DATABASE ' || quote_ident(current_database())
-                             || ' SET search_path = ' || var_cur_search_path;
+                       || pg_catalog.quote_ident(a_schema_name);
+        PERFORM pg_catalog.set_config('search_path', var_cur_search_path, false);
+        EXECUTE 'ALTER DATABASE ' || pg_catalog.quote_ident(pg_catalog.current_database())
+                             || ' SET search_path FROM CURRENT';
         var_result := a_schema_name || ' has been added to end of database search_path ';
     END IF;
 
-    EXECUTE 'SET search_path = ' || var_cur_search_path;
+    PERFORM pg_catalog.set_config('search_path', var_cur_search_path, false);
 
   RETURN var_result;
 END

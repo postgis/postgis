@@ -17,6 +17,7 @@
 
 #include "liblwgeom_internal.h"
 #include "cu_tester.h"
+extern lwvarlena_t *lwgeom_to_x3d3(const LWGEOM *geom, int precision, int opts, const char *defid);
 
 static void
 do_x3d3_test(char *in, char *out, int precision, int option)
@@ -31,21 +32,33 @@ do_x3d3_test(char *in, char *out, int precision, int option)
 	lwfree(v);
 }
 
+static char *
+x3d3_output_text(const LWGEOM *geom, int precision, int option)
+{
+	lwvarlena_t *v = lwgeom_to_x3d3(geom, precision, option, "");
+	if (!v)
+		return NULL;
+
+	size_t len = LWSIZE_GET(v->size) - LWVARHDRSZ;
+	if (len == SIZE_MAX)
+	{
+		lwfree(v);
+		return NULL;
+	}
+	char *out = lwalloc(len + 1);
+	memcpy(out, v->data, len);
+	out[len] = '\0';
+	lwfree(v);
+	return out;
+}
+
 static void
 do_x3d3_contains(char *in, char *needle, int precision, int option)
 {
 	LWGEOM *g = lwgeom_from_wkt(in, LW_PARSER_CHECK_NONE);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
-	lwvarlena_t *v = lwgeom_to_x3d3(g, precision, option, "");
-	size_t len;
-	char *out;
-
-	CU_ASSERT_PTR_NOT_NULL_FATAL(v);
-	len = LWSIZE_GET(v->size) - LWVARHDRSZ;
-	out = lwalloc(len + 1);
-
-	memcpy(out, v->data, len);
-	out[len] = '\0';
+	char *out = x3d3_output_text(g, precision, option);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
 
 	if (!strstr(out, needle))
 	{
@@ -56,7 +69,6 @@ do_x3d3_contains(char *in, char *needle, int precision, int option)
 		CU_PASS();
 
 	lwfree(out);
-	lwfree(v);
 	lwgeom_free(g);
 }
 
@@ -65,16 +77,8 @@ do_x3d3_not_contains(char *in, char *needle, int precision, int option)
 {
 	LWGEOM *g = lwgeom_from_wkt(in, LW_PARSER_CHECK_NONE);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
-	lwvarlena_t *v = lwgeom_to_x3d3(g, precision, option, "");
-	size_t len;
-	char *out;
-
-	CU_ASSERT_PTR_NOT_NULL_FATAL(v);
-	len = LWSIZE_GET(v->size) - LWVARHDRSZ;
-	out = lwalloc(len + 1);
-
-	memcpy(out, v->data, len);
-	out[len] = '\0';
+	char *out = x3d3_output_text(g, precision, option);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
 
 	if (strstr(out, needle))
 	{
@@ -85,8 +89,20 @@ do_x3d3_not_contains(char *in, char *needle, int precision, int option)
 		CU_PASS();
 
 	lwfree(out);
-	lwfree(v);
 	lwgeom_free(g);
+}
+
+static void
+out_x3d3_empty_polyhedral_patch(void)
+{
+	const char *wkb =
+	    "010f0000000200000001030000000000000001030000000100000004000000000000000000000000000000000000000000000000000000000000000000f03f000000000000f03f000000000000f03f00000000000000000000000000000000";
+	LWGEOM *geom = lwgeom_from_hexwkb(wkb, LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	lwvarlena_t *out = lwgeom_to_x3d3(geom, 15, 0, "");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+	lwfree(out);
+	lwgeom_free(geom);
 }
 
 static void
@@ -172,6 +188,23 @@ out_x3d3_test_geoms(void)
 	    "<IndexedLineSet  coordIndex='0 1 2 -1 3 4 5'><Coordinate point='0 1 0 2 3 0 4 5 0 6 7 0 8 9 0 10 11 0 ' /></IndexedLineSet>",
 	    0,
 	    0);
+
+	/* Empty interior rings must not generate coordinate indices. */
+	{
+		LWGEOM *geom = lwgeom_from_wkt("MULTIPOLYGON(((0 0,1 0,1 1,0 0)))", LW_PARSER_CHECK_NONE);
+		LWCOLLECTION *multi = (LWCOLLECTION *)geom;
+		LWPOLY *poly = (LWPOLY *)multi->geoms[0];
+		poly->rings = lwrealloc(poly->rings, sizeof(POINTARRAY *) * 2);
+		poly->rings[1] = ptarray_construct_empty(LW_FALSE, LW_FALSE, 0);
+		poly->nrings = 2;
+		poly->maxrings = 2;
+		char *text = x3d3_output_text(geom, 0, 0);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(text);
+		/* Search only a terminated copy: the output's varlena payload is not a C string. */
+		CU_ASSERT_PTR_NOT_NULL(strstr(text, "coordIndex='0 1 2 -1 '"));
+		lwfree(text);
+		lwgeom_free(geom);
+	}
 
 	/* MultiPolygon */
 	do_x3d3_test(
@@ -319,4 +352,5 @@ out_x3d_suite_setup(void)
 	PG_ADD_TEST(suite, out_x3d3_test_precision);
 	PG_ADD_TEST(suite, out_x3d3_test_geoms);
 	PG_ADD_TEST(suite, out_x3d3_test_option);
+	PG_ADD_TEST(suite, out_x3d3_empty_polyhedral_patch);
 }

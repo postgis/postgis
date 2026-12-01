@@ -100,6 +100,15 @@ SELECT
 	ST_Value(rast, 2, 1, 1)
 FROM u;
 
+-- A NULL band argument leaves no band data to process.
+WITH v(rast) AS (
+	VALUES (
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 5, 0)
+	)
+)
+SELECT 'null-band', ST_Union(rast, NULL::int, 'LAST') IS NOT NULL
+FROM v;
+
 WITH v(rast) AS (
 	VALUES (
 		ST_AddBand(
@@ -497,11 +506,18 @@ FROM (
 ) foo
 ORDER BY uniontype, y, x;
 
-DROP TABLE IF EXISTS raster_union_in;
-DROP TABLE IF EXISTS raster_union_out;
-
 -- Some toxic input
 SELECT 'none', ST_Union(r) from ( select null::raster r where false ) f;
 SELECT 'null', ST_Union(null::raster);
 --#4699 crash
 SELECT 'null-1', ST_Union(null::raster,1);
+-- Empty input must not dereference uninitialized MEAN/RANGE working rasters.
+SELECT 'null-mean', ST_Union(NULL::raster, 1, 'MEAN');
+SELECT 'null-range', ST_Union(NULL::raster, 1, 'RANGE');
+
+-- A NULL unionarg before a valid band must not leave the valid argument at a stale index.
+SELECT ST_Metadata(ST_Union(rast, ARRAY[NULL, ROW(1, 'SUM')]::unionarg[]))
+FROM raster_union_in WHERE rid = 1;
+
+DROP TABLE IF EXISTS raster_union_in;
+DROP TABLE IF EXISTS raster_union_out;

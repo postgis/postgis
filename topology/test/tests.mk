@@ -69,6 +69,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/share_sequences.sql \
 	$(top_srcdir)/topology/test/regress/sqlmm.sql \
 	$(top_srcdir)/topology/test/regress/st_addedgemodface.sql \
+	$(top_srcdir)/topology/test/regress/st_addedgenewfaces_large.sql \
 	$(top_srcdir)/topology/test/regress/st_addedgenewfaces.sql \
 	$(top_srcdir)/topology/test/regress/st_addisoedge.sql \
 	$(top_srcdir)/topology/test/regress/st_addisonode.sql \
@@ -101,6 +102,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_type.sql \
 	$(top_srcdir)/topology/test/regress/topojson.sql \
+	$(top_srcdir)/topology/test/regress/topology_shadow.sql \
 	$(top_srcdir)/topology/test/regress/topology_error_location.sql \
 	$(top_srcdir)/topology/test/regress/topologysummary.sql \
 	$(top_srcdir)/topology/test/regress/totaltopologysize.sql \

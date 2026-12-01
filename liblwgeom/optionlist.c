@@ -25,30 +25,8 @@
 #include "liblwgeom_internal.h"
 #include "optionlist.h"
 
-#include <ctype.h>  // tolower
+#include "lwascii.h"
 #include <string.h> // strtok
-
-static void
-option_list_string_to_lower(char* key)
-{
-	if (!key) return;
-	while (*key) {
-		*key = tolower(*key);
-		key++;
-	}
-	return;
-}
-
-// static void
-// option_list_string_to_upper(char* key)
-// {
-// 	if (!key) return;
-// 	while (*key) {
-// 		*key = toupper(*key);
-// 		key++;
-// 	}
-// 	return;
-// }
 
 const char*
 option_list_search(char** olist, const char* key)
@@ -113,7 +91,7 @@ option_list_parse(char* input, char** olist)
 		/* point value entry to just after separator */
 		olist[i+1] = ++val;
 		/* all keys forced to lower case */
-		option_list_string_to_lower(key);
+		lw_ascii_strtolower(key);
 	}
 }
 

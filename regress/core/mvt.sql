@@ -583,6 +583,10 @@ SELECT 'TU2';
 SELECT encode(ST_AsMVT(1, 'test', 4096, 'geom'), 'base64');
 SELECT 'TU3', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'base64')
 	FROM (SELECT NULL::integer AS c1, NULL AS geom) AS q;
+SELECT 'TU4', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'base64')
+	FROM (SELECT 1 AS c1, 1::bigint AS geom) AS q;
+SELECT 'TU5', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'base64')
+	FROM (SELECT 1 AS c1, 'POINT(1 1)'::text AS geom) AS q;
 
 -- Ticket #3922 (Check for crash)
 SELECT '#3922', St_GeometryType(ST_AsMVTGeom(
@@ -741,3 +745,55 @@ WITH geom AS (
 	SELECT 3 as id, 'TRIANGLE EMPTY'::geometry geom
 )
 select '#4399', id, 'ST_AsMVTGeom', ST_AsText(ST_AsMVTGeom(geom, ST_MakeBox2D(ST_Point(0, 0), ST_Point(32, 32))))::text from geom order by id asc;
+
+-- https://trac.osgeo.org/postgis/ticket/6148
+-- NULL rows are skipped by ST_AsMVT
+CREATE TEMP TABLE mvt_null_row (id int, geom geometry);
+INSERT INTO mvt_null_row VALUES (1, 'POINT(1 1)'), (2, 'POINT(2 2)'), (3, 'POINT(3 3)');
+SELECT '#6148.a', ST_AsMVT(NULL::mvt_null_row) = (SELECT ST_AsMVT(t) FROM mvt_null_row t WHERE false);
+SELECT '#6148.b', ST_AsMVT(CASE WHEN id = 2 THEN NULL::mvt_null_row ELSE t END) =
+	(SELECT ST_AsMVT(t) FROM mvt_null_row t WHERE id <> 2)
+FROM mvt_null_row t;
+SELECT '#6148.c', ST_AsMVT(CASE WHEN id = 1 THEN NULL::mvt_null_row ELSE t END) =
+	(SELECT ST_AsMVT(t) FROM mvt_null_row t WHERE id <> 1)
+FROM mvt_null_row t;
+DROP TABLE mvt_null_row;
+
+-- NULL values of a non-row type are still rejected
+SELECT '#6148.d', ST_AsMVT(NULL::int);
+
+-- Empty points have no encoded geometry commands.
+SELECT 'POINT EMPTY', encode(ST_AsMVT(q, 'test', 4096, 'geom'), 'hex')
+FROM (SELECT 'POINT EMPTY'::geometry AS geom) AS q;
+
+-- Reject rows with a different record layout instead of deforming them
+-- through the first row's cached descriptor.
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsMVT(v.r)
+        FROM (
+            SELECT ROW('POINT(0 0)'::geometry, 1::integer) AS r
+            UNION ALL
+            SELECT ROW(1::integer, 'POINT(1 1)'::geometry)
+        ) AS v;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'mvt_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'MVT accepted rows with different record layouts';
+END;
+$$;
+
+-- Empty line components contribute no MVT geometry commands.
+WITH q(geom) AS (
+    VALUES
+        ('MULTILINESTRING((0 0,1 1),(2 2,3 3),(4 4,5 5))'::geometry),
+        ('MULTILINESTRING((0 0,1 1),EMPTY)'::geometry)
+)
+SELECT 'EL1', octet_length(ST_AsMVT(q)) > 0 FROM q;

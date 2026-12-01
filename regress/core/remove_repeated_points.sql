@@ -28,6 +28,8 @@ SELECT 15, ST_AsText(ST_RemoveRepeatedPoints('MULTIPOINT(0 0, 0 0, 1 1, 2 2)'::g
 SELECT 16, ST_AsText(ST_RemoveRepeatedPoints('MULTIPOINT(0 0, 0 0, 1 1, 2 2)'::geometry,0.1));
 SELECT 17, ST_AsText(ST_RemoveRepeatedPoints('MULTIPOINT(0 0, 0 0, 1 1, 4 4)'::geometry,2));
 SELECT 18, ST_AsText(ST_RemoveRepeatedPoints('POLYGON((-215922 5325694,-218080 5321866,-218693 5322119,-216112 5325812,-215922 5325694))'::geometry, 10000));
+SELECT 21, ST_AsText(ST_RemoveRepeatedPoints('MULTIPOINT((1 0),(0 1),EMPTY,(1 0))'::geometry, 0));
+SELECT 22, ST_AsText(ST_RemoveRepeatedPoints('MULTIPOINT((1 0),(0 1),(1 0))'::geometry, 0));
 
 -- Updates the output bbox
 WITH geom AS
@@ -37,3 +39,17 @@ WITH geom AS
 Select 19, ST_AsText(g) as geometry, postgis_getbbox(g) AS box from geom;
 
 SELECT 20, ST_AsText(ST_RemoveRepeatedPoints('NURBSCURVE(2, (0 0, 1 1, 2 0))'::geometry));
+
+-- Exercise the degenerate zero-tolerance dimension pass on a large MULTIPOINT.
+CREATE TEMP TABLE remove_repeated_points_40k AS
+SELECT ST_GeomFromText(
+  'MULTIPOINT(' || string_agg('(' || (i % 20000) || ' ' || (i / 20000) || ')', ',') || ',(0 0))'
+) AS geom
+FROM generate_series(0, 39999) AS i;
+SET statement_timeout = '5s';
+SELECT ST_NPoints(ST_RemoveRepeatedPoints(geom, 0.0))
+FROM remove_repeated_points_40k;
+SELECT sum(ST_NPoints(ST_RemoveRepeatedPoints(geom, 0.0)))
+FROM remove_repeated_points_40k CROSS JOIN generate_series(1, 16);
+RESET statement_timeout;
+DROP TABLE remove_repeated_points_40k;

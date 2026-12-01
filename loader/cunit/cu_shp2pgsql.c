@@ -3,6 +3,7 @@
  * PostGIS - Spatial Types for PostgreSQL
  * http://postgis.net
  * Copyright 2010 LISAsoft Pty Ltd
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -13,16 +14,22 @@
 #include "cu_tester.h"
 #include "../shp2pgsql-core.h"
 #include <string.h>
+#include <locale.h>
+#include <ctype.h>
 
 /* Test functions */
+static void test_ShpLoaderSimpleLineParts(void);
 void test_ShpLoaderCreate(void);
 void test_ShpLoaderDestroy(void);
 void test_ShpLoaderGetSQLHeader_drop_prepare(void);
 void test_ShpLoaderGetSQLHeader_if_not_exists_table_modifier(void);
 void test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier(void);
 void test_ShpLoaderFIDColumnSQL(void);
+void test_ShpLoaderAcceptsSingleByteFIDColumn(void);
 void test_ShpLoaderRejectsInvalidFIDColumn(void);
 void test_ShpLoaderOpenShapeRejectsZip(void);
+void test_FindPolygonsOnePointInnerRing(void);
+static void test_ShpLoaderDuplicateMappedFieldName(void);
 
 SHPLOADERCONFIG *loader_config;
 SHPLOADERSTATE *loader_state;
@@ -42,6 +49,7 @@ register_shp2pgsql_suite(void)
 	}
 
 	if ((NULL == CU_add_test(pSuite, "test_ShpLoaderCreate()", test_ShpLoaderCreate)) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderSimpleLineParts()", test_ShpLoaderSimpleLineParts) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderDestroy()", test_ShpLoaderDestroy)) ||
 	    (NULL == CU_add_test(pSuite,
 				 "test_ShpLoaderGetSQLHeader_drop_prepare()",
@@ -53,14 +61,82 @@ register_shp2pgsql_suite(void)
 				 "test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier()",
 				 test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier)) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderFIDColumnSQL()", test_ShpLoaderFIDColumnSQL)) ||
+	    (!CU_add_test(
+		pSuite, "test_ShpLoaderAcceptsSingleByteFIDColumn()", test_ShpLoaderAcceptsSingleByteFIDColumn)) ||
 	    (NULL ==
 	     CU_add_test(pSuite, "test_ShpLoaderRejectsInvalidFIDColumn()", test_ShpLoaderRejectsInvalidFIDColumn)) ||
-	    (NULL == CU_add_test(pSuite, "test_ShpLoaderOpenShapeRejectsZip()", test_ShpLoaderOpenShapeRejectsZip)))
+	    (!CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing)) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderOpenShapeRejectsZip()", test_ShpLoaderOpenShapeRejectsZip) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName))
 	{
 		CU_cleanup_registry();
 		return NULL;
 	}
 	return pSuite;
+}
+
+void
+test_FindPolygonsOnePointInnerRing(void)
+{
+	int starts[] = {0, 4};
+	double x[] = {0, 0, 10, 10, 2};
+	double y[] = {0, 10, 10, 0, 2};
+	double z[] = {0, 0, 0, 0, 0};
+	double m[] = {0, 0, 0, 0, 0};
+	SHPObject object = {0};
+	SHPLOADERCONFIG config;
+	SHPLOADERSTATE *state;
+	char *geometry = NULL;
+
+	object.nParts = 2;
+	object.panPartStart = starts;
+	object.nVertices = 5;
+	object.padfX = x;
+	object.padfY = y;
+	object.padfZ = z;
+	object.padfM = m;
+
+	set_loader_config_defaults(&config);
+	config.use_wkt = 1;
+	state = ShpLoaderCreate(&config);
+	CU_ASSERT_EQUAL_FATAL(GeneratePolygonGeometry(state, &object, &geometry), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+	CU_ASSERT_STRING_EQUAL(geometry, "MULTIPOLYGON(((0 0,0 10,10 10,10 0),(2 2)))");
+	free(geometry);
+	ShpLoaderDestroy(state);
+	free(config.encoding);
+}
+
+void
+test_ShpLoaderAcceptsSingleByteFIDColumn(void)
+{
+	SHPLOADERCONFIG config;
+	SHPLOADERSTATE *state;
+	char *header = NULL;
+	char *old_locale = strdup(setlocale(LC_CTYPE, NULL));
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(old_locale);
+	if (!setlocale(LC_CTYPE, "en_US.ISO-8859-1"))
+	{
+		CU_PASS("single-byte locale is unavailable");
+		free(old_locale);
+		return;
+	}
+	CU_ASSERT(isalpha(0xe9));
+
+	set_loader_config_defaults(&config);
+	config.table = "loadedshp";
+	config.readshape = 0;
+	config.fid_col = "\351name";
+	state = ShpLoaderCreate(&config);
+	CU_ASSERT_EQUAL_FATAL(ShpLoaderGetSQLHeader(state, &header), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(strstr(header, "\351name"));
+	free(header);
+	ShpLoaderDestroy(state);
+	free(config.encoding);
+
+	CU_ASSERT_PTR_NOT_NULL(setlocale(LC_CTYPE, old_locale));
+	free(old_locale);
 }
 
 /*
@@ -271,4 +347,81 @@ test_ShpLoaderOpenShapeRejectsZip(void)
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
 	CU_ASSERT_PTR_NULL(strstr(loader_state->message, "does not read .zip archives"));
 	ShpLoaderDestroy(loader_state);
+}
+
+static void
+test_ShpLoaderSimpleLineParts(void)
+{
+	const struct {
+		int parts;
+		int status;
+		const char *message;
+	} cases[] = {
+	    {0, SHPLOADERERR, "Line has 0 parts. The -S switch requires exactly one."},
+	    {1, SHPLOADEROK, ""},
+	    {2, SHPLOADERERR, "Line has 2 parts. The -S switch requires exactly one."},
+	};
+	SHPLOADERCONFIG config = {.simple_geometries = 1, .use_wkt = 1};
+	int starts[] = {0, 2};
+	double x[] = {0, 1, 2, 3};
+	double y[] = {0, 1, 0, 1};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+		SHPObject object = {.nSHPType = SHPT_ARC,
+				    .nParts = cases[i].parts,
+				    .panPartStart = starts,
+				    .nVertices = 2 * cases[i].parts,
+				    .padfX = x,
+				    .padfY = y};
+		char *geometry = NULL;
+
+		CU_ASSERT_EQUAL(GenerateLineStringGeometry(&state, &object, &geometry), cases[i].status);
+		CU_ASSERT_STRING_EQUAL(state.message, cases[i].message);
+		if (cases[i].status == SHPLOADEROK)
+		{
+			CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+			CU_ASSERT_STRING_EQUAL(geometry, "LINESTRING(0 0,1 1)");
+		}
+		else
+			CU_ASSERT_PTR_NULL(geometry);
+		free(geometry);
+	}
+}
+
+static void
+test_ShpLoaderDuplicateMappedFieldName(void)
+{
+	const struct {
+		char *map_file;
+		const char *first_name;
+		const char *second_name;
+	} cases[] = {
+	    {"../../regress/loader/FIDColumn-duplicate.map",
+	     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa__1"},
+	    {"../../regress/loader/FIDColumn-duplicate-utf8.map",
+	     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xc3\xa9"
+	     "aa",
+	     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa__1"},
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		SHPLOADERCONFIG config;
+		SHPLOADERSTATE *state;
+		set_loader_config_defaults(&config);
+		config.quoteidentifiers = 1;
+		config.readshape = 0;
+		config.shp_file = "../../regress/loader/FIDColumn";
+		config.column_map_filename = cases[i].map_file;
+		state = ShpLoaderCreate(&config);
+		CU_ASSERT_NOT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADERERR);
+		CU_ASSERT_FATAL(state->num_fields >= 2);
+		CU_ASSERT_STRING_EQUAL(state->field_names[0], cases[i].first_name);
+		CU_ASSERT_STRING_EQUAL(state->field_names[1], cases[i].second_name);
+		ShpLoaderDestroy(state);
+		free(config.encoding);
+	}
 }

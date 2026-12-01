@@ -122,6 +122,8 @@ D7|POINT(1 4094)
 TU2
 ERROR:  pgis_asmvt_transfn: parameter row cannot be other than a rowtype
 TU3|
+ERROR:  mvt_agg_transfn: Column 'geom' is not of geometry type
+ERROR:  mvt_agg_transfn: Column 'geom' is not of geometry type
 #3922|t
 #4294_Horizontal|LINESTRING(0 10,0 5)
 #4294_Vertical|LINESTRING(0 10,5 10)
@@ -146,3 +148,9 @@ Ag==
 #4399|1|ST_AsMVTGeom|TRIANGLE((0 4096,128 3968,0 3968,0 4096))
 #4399|2|ST_AsMVTGeom|TRIANGLE((0 4096,128 3968,0 3968,0 4096))
 #4399|3|ST_AsMVTGeom|
+#6148.a|t
+#6148.b|t
+#6148.c|t
+ERROR:  pgis_asmvt_transfn: parameter row cannot be other than a rowtype
+POINT EMPTY|1a0f0a0474657374120218012880207802
+EL1|t

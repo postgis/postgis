@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "CUnit/Basic.h"
 
 #include "liblwgeom_internal.h"
@@ -402,6 +403,17 @@ test_lwline_crossing_bugs(void)
 	lwline_free(l2);
 }
 
+/* #5772: crossings at the same position retain encounter order. */
+static void
+test_lwline_crossing_tie(void)
+{
+	LWLINE *p = (LWLINE *)lwgeom_from_wkt("LINESTRING(-1 -1,1 1,1 -1,-1 1)", LW_PARSER_CHECK_NONE);
+	LWLINE *q = (LWLINE *)lwgeom_from_wkt("LINESTRING(0 -2,0 2)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(lwline_crossing_direction(p, q), LINE_MULTICROSS_END_SAME_FIRST_LEFT);
+	lwline_free(p);
+	lwline_free(q);
+}
+
 static void
 test_lwpoint_set_ordinate(void)
 {
@@ -545,6 +557,27 @@ test_lwline_interpolate_points(void)
 	CU_ASSERT_FALSE(ptarray_has_z(rpa));
 	CU_ASSERT_FALSE(ptarray_has_m(rpa));
 	ptarray_free(rpa);
+
+	LWLINE *stationary =
+	    lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING ZM (1 2 3 4, 1 2 5 6)", LW_PARSER_CHECK_NONE));
+	const struct {
+		char repeat;
+		uint32_t count;
+	} cases[] = {{LW_FALSE, 1}, {LW_TRUE, 4}};
+
+	pta = getPoint4d(stationary->points, 1);
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		rpa = lwline_interpolate_points(stationary, 0.25, cases[i].repeat);
+		CU_ASSERT_EQUAL_FATAL(rpa->npoints, cases[i].count);
+		for (uint32_t j = 0; j < rpa->npoints; j++)
+		{
+			ptb = getPoint4d(rpa, j);
+			ASSERT_POINT4D_EQUAL(pta, ptb, eps);
+		}
+		ptarray_free(rpa);
+	}
+	lwline_free(stationary);
 
 	lwgeom_free(lwline_as_lwgeom(line));
 	lwgeom_free(lwline_as_lwgeom(line2d));
@@ -1024,6 +1057,12 @@ static void
 test_geohash_point(void)
 {
 	lwvarlena_t *geohash;
+	char expected_error[128];
+	size_t too_large_precision = LW_MAX_ALLOC_SIZE - LWVARHDRSZ + 1;
+
+	geohash = geohash_point(0, 0, 0);
+	ASSERT_VARLENA_EQUAL(geohash, "");
+	lwfree(geohash);
 
 	geohash = geohash_point(0, 0, 16);
 	// printf("\ngeohash %s\n",geohash);
@@ -1039,6 +1078,18 @@ test_geohash_point(void)
 	// printf("\ngeohash %s\n",geohash);
 	ASSERT_VARLENA_EQUAL(geohash, "kkqnpkue9ktbpe5");
 	lwfree(geohash);
+
+	cu_error_msg_reset();
+	geohash = geohash_point(0, 0, (int)too_large_precision);
+	CU_ASSERT_PTR_NULL(geohash);
+	snprintf(
+	    expected_error,
+	    sizeof(expected_error),
+	    "Geohash precision is too large: %zu (maximum %zu)",
+	    too_large_precision,
+	    LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected_error);
+	cu_error_msg_reset();
 }
 
 static void
@@ -1242,6 +1293,27 @@ test_lwgeom_remove_repeated_points(void)
 	char *ewkt;
 	char *ewkt_exp;
 	int modified = LW_FALSE;
+
+	/* Constant-coordinate multipoints exercise the zero-tolerance fast path. */
+	const struct {
+		const char *wkt;
+		int modified;
+		uint32_t vertices;
+	} multipoints[] = {
+	    {"MULTIPOINT(0 0,1 0,2 0,3 0,4 0,5 0,6 0,7 0)", LW_FALSE, 8},
+	    {"MULTIPOINT(0 0,1 0,1 0,2 0)", LW_TRUE, 3},
+	    {"MULTIPOINT(0 0,0 0,1 1,1 1)", LW_TRUE, 2},
+	    {"MULTIPOINT(0 0,0 1,0 1,0 2)", LW_TRUE, 3},
+	    {"MULTIPOINT(0 0,0 0,0 0)", LW_TRUE, 1},
+	};
+	for (uint32_t i = 0; i < sizeof(multipoints) / sizeof(multipoints[0]); i++)
+	{
+		g = lwgeom_from_wkt(multipoints[i].wkt, LW_PARSER_CHECK_NONE);
+		modified = lwgeom_remove_repeated_points_in_place(g, 0);
+		ASSERT_INT_EQUAL(modified, multipoints[i].modified);
+		ASSERT_INT_EQUAL(lwgeom_count_vertices(g), multipoints[i].vertices);
+		lwgeom_free(g);
+	}
 
 	g = lwgeom_from_wkt("LINESTRING(0 0,1 1,1 1,1 1,1.707 1.707)", LW_PARSER_CHECK_NONE);
 	modified = lwgeom_remove_repeated_points_in_place(g, 0.001);
@@ -1877,6 +1949,27 @@ test_kmeans(void)
 }
 
 static void
+test_kmeans_overflowed_radius(void)
+{
+	LWGEOM *geoms[2];
+	int *clusters;
+
+	geoms[0] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 0, 0));
+	geoms[1] = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, 1e155, 0));
+
+	clusters = lwgeom_cluster_kmeans((const LWGEOM **)geoms, 2, 1, 1.0);
+	CU_ASSERT_PTR_NOT_NULL(clusters);
+	if (clusters)
+	{
+		CU_ASSERT_NOT_EQUAL(clusters[0], clusters[1]);
+		lwfree(clusters);
+	}
+
+	for (uint32_t i = 0; i < 2; i++)
+		lwgeom_free(geoms[i]);
+}
+
+static void
 test_trim_bits(void)
 {
 	POINTARRAY *pta = ptarray_construct_empty(LW_TRUE, LW_TRUE, 2);
@@ -1951,6 +2044,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwline_crossing_short_lines);
 	PG_ADD_TEST(suite, test_lwline_crossing_long_lines);
 	PG_ADD_TEST(suite, test_lwline_crossing_bugs);
+	PG_ADD_TEST(suite, test_lwline_crossing_tie);
 	PG_ADD_TEST(suite, test_lwpoint_set_ordinate);
 	PG_ADD_TEST(suite, test_lwpoint_get_ordinate);
 	PG_ADD_TEST(suite, test_point_interpolate);
@@ -1972,6 +2066,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lw_arc_center);
 	PG_ADD_TEST(suite, test_point_density);
 	PG_ADD_TEST(suite, test_kmeans);
+	PG_ADD_TEST(suite, test_kmeans_overflowed_radius);
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
