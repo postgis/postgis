@@ -41,6 +41,23 @@ SET LOCAL search_path = upgrade_test_unrelated, public;
 DO $$
 BEGIN
   IF pg_catalog.to_regclass('public.postgis_upgrade_test_srtext_view') IS NOT NULL THEN
+    IF (SELECT atttypid FROM pg_catalog.pg_attribute
+        WHERE attrelid = 'public.spatial_ref_sys'::pg_catalog.regclass
+          AND attname = 'srtext' AND NOT attisdropped)
+       <> 'pg_catalog.text'::pg_catalog.regtype THEN
+      RAISE EXCEPTION 'spatial_ref_sys.srtext was not widened to text';
+    END IF;
+    IF pg_catalog.obj_description(
+         'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass,
+         'pg_class') <> 'srtext upgrade dependency test'
+       OR NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_class relation,
+           LATERAL pg_catalog.aclexplode(relation.relacl) privilege
+         WHERE relation.oid = 'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass
+           AND privilege.grantee = 0 AND privilege.privilege_type = 'SELECT'
+       ) THEN
+      RAISE EXCEPTION 'srtext view comment or PUBLIC grant was not preserved';
+    END IF;
     PERFORM srtext FROM public.postgis_upgrade_test_srtext_view LIMIT 1;
     DROP VIEW public.postgis_upgrade_test_srtext_view;
   END IF;
