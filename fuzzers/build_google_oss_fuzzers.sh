@@ -41,7 +41,7 @@ POSTGIS_PACKAGE_RUNTIME_LIBS="${POSTGIS_PACKAGE_RUNTIME_LIBS:-1}"
 target_local_cflags()
 {
     case "$1" in
-        raster_deserialize_fuzzer)
+		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "-I$POSTGIS_SOURCE_DIR/raster/rt_core -I$POSTGIS_BUILD_DIR/raster/rt_core -I$POSTGIS_SOURCE_DIR/raster -I$POSTGIS_BUILD_DIR/raster -I$POSTGIS_SOURCE_DIR -I$POSTGIS_BUILD_DIR"
             ;;
     esac
@@ -50,7 +50,7 @@ target_local_cflags()
 target_cflags()
 {
     case "$1" in
-        raster_deserialize_fuzzer)
+		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "$GDAL_CFLAGS"
             ;;
     esac
@@ -59,7 +59,7 @@ target_cflags()
 target_libs()
 {
     case "$1" in
-        raster_deserialize_fuzzer)
+		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "$POSTGIS_BUILD_DIR/raster/rt_core/librtcore.a $GDAL_LIBS"
             ;;
     esac
