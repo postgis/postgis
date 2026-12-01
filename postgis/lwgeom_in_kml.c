@@ -114,7 +114,6 @@ Datum geom_from_kml(PG_FUNCTION_ARGS)
 	if (!xmldoc || (xmlroot = xmlDocGetRootElement(xmldoc)) == NULL)
 	{
 		xmlFreeDoc(xmldoc);
-		xmlCleanupParser();
 		lwpgerror("invalid KML representation");
 	}
 
@@ -145,7 +144,6 @@ Datum geom_from_kml(PG_FUNCTION_ARGS)
 	lwgeom_free(lwgeom);
 
 	xmlFreeDoc(xmldoc);
-	xmlCleanupParser();
 
 	PG_RETURN_POINTER(geom);
 }

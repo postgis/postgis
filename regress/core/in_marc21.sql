@@ -23,6 +23,17 @@ SELECT 'invalid_xml_1',ST_GeomFromMARC21('<x></x><record></record>');
 -- ERROR: invalid MARC21/XML
 SELECT 'invalid_xml_2',ST_GeomFromMARC21('<record></record><x></x>');
 
+-- Repeated malformed documents must not tear down libxml2 for this backend.
+DO $$ BEGIN
+  FOR i IN 1..3 LOOP
+    BEGIN
+      PERFORM ST_GeomFromMARC21('<x>');
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END;
+  END LOOP;
+  PERFORM ST_GeomFromMARC21('<record></record>');
+END $$;
+
 -- ERROR: Value of subfield "d" is too short. 
 --        Parameter requires at least degrees with 3 digits.
 SELECT 'd_too_short',
