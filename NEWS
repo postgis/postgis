@@ -105,6 +105,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1137, OSSFuzz testcase 5971201128988672, Reject GSERIALIZED polygon
+          rings without points (Darafei Praliaskouski)
  - GT-1108, ST_GeomFromMARC21 rejects coordinate literals with misplaced
           separators (Darafei Praliaskouski)
  - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,
