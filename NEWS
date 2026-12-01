@@ -289,6 +289,8 @@ PostGIS 3.7.1dev
           versions whose option list omits it (Darafei Praliaskouski)
  - GT-1137, OSSFuzz testcase 5971201128988672, Reject GSERIALIZED polygon
           rings without points (Darafei Praliaskouski)
+ - GT-1133, Keep libxml2 parser state alive between GML, KML and MARC21 calls
+          (Darafei Praliaskouski)
 
 * Enhancements *
 

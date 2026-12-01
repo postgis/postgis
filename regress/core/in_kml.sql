@@ -320,3 +320,14 @@ SELECT 'double_31', ST_AsEWKT(ST_GeomFromKML('<kml:Point><kml:coordinates>1,$0%@
 -- ERROR: mixed coordinate dimension
 SELECT 'mixed_dims_1', ST_AsEWKT(ST_GeomFromKML('<kml:Point><kml:coordinates>1,2 1,2,3</kml:coordinates></kml:Point>'));
 SELECT 'mixed_dims_2', ST_AsEWKT(ST_GeomFromKML('<kml:Point><kml:coordinates>1,2,3 1,2</kml:coordinates></kml:Point>'));
+
+-- Repeated malformed documents must not tear down libxml2 for this backend.
+DO $$ BEGIN
+  FOR i IN 1..3 LOOP
+    BEGIN
+      PERFORM ST_GeomFromKML('<foo>');
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END;
+  END LOOP;
+  PERFORM ST_GeomFromKML('<kml:Point><kml:coordinates>1,2</kml:coordinates></kml:Point>');
+END $$;

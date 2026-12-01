@@ -2233,12 +2233,12 @@ lwgeom_from_gml(const char *xml, int xml_size)
 
 	/* Begin to Parse XML doc */
 	gml_xlink_expansions = 0;
+	/* libxml2 global parser state is shared for the lifetime of this backend. */
 	xmlInitParser();
 
 	xmldoc = xmlReadMemory(xml, xml_size, NULL, NULL, 0);
 	if (!xmldoc)
 	{
-		xmlCleanupParser();
 		gml_lwpgerror("invalid GML representation", 1);
 		return NULL;
 	}
@@ -2247,7 +2247,6 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	if (!xmlroot)
 	{
 		xmlFreeDoc(xmldoc);
-		xmlCleanupParser();
 		gml_lwpgerror("invalid GML representation", 1);
 		return NULL;
 	}
@@ -2258,7 +2257,6 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	 * released on the way out or every rejected input leaks it.
 	 */
 	parse_gml_document(xmldoc, xmlroot, &lwgeom, &hasz, &root_srid);
-	xmlCleanupParser();
 	/* shouldn't we be releasing xmldoc too here ? */
 
 	if ( root_srid != SRID_UNKNOWN )
