@@ -105,6 +105,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1133, Keep libxml2 parser state alive between GML, KML and MARC21 calls
+          (Darafei Praliaskouski)
  - GT-1136, [srs] Allow extension upgrades to widen spatial_ref_sys.srtext with
           dependent user views (Darafei Praliaskouski)
  - GT-1137, OSSFuzz testcase 5971201128988672, Reject GSERIALIZED polygon
