@@ -64,7 +64,21 @@ check-required:
 check-corpus: dummyfuzzers
 	@set -e; \
 	for fuzzer in $(FUZZER_NAMES); do \
-		"$(FUZZER_OUT)/$${fuzzer}"; \
+		echo "Starting fuzzer $${fuzzer}"; \
+		status=0; \
+		"$(FUZZER_OUT)/$${fuzzer}" || status=$$?; \
+		if [ "$${status}" -ne 0 ]; then \
+			echo "Fuzzer $${fuzzer} exited with status $${status} (127 on Windows: not found or a DLL is missing)"; \
+			ls -l "$(FUZZER_OUT)/$${fuzzer}"*; \
+			for tool in ntldd ldd; do \
+				if command -v $${tool} >/dev/null 2>&1; then \
+					$${tool} "$(FUZZER_OUT)/$${fuzzer}" || true; \
+					break; \
+				fi; \
+			done; \
+			echo "PATH=$${PATH}"; \
+			exit "$${status}"; \
+		fi; \
 	done
 	@set -e; \
 	if command -v python3 >/dev/null 2>&1 && python3 -m zipfile --help >/dev/null 2>&1; then \

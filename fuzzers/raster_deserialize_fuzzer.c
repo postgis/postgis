@@ -13,7 +13,7 @@
  *
  ****************************************************************************/
 
-#include <setjmp.h>
+#include "fuzzer_jmp.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,7 +22,7 @@
 #include "librtcore.h"
 #include "rt_serialize.h"
 
-static jmp_buf jmpBuf;
+static postgis_fuzzer_jmp_buf jmpBuf;
 static void *current_serialized = NULL;
 
 static void
@@ -45,7 +45,7 @@ rt_error_handler(const char *fmt, va_list ap)
 	(void)fmt;
 	(void)ap;
 	cleanup_serialized();
-	longjmp(jmpBuf, 1);
+	POSTGIS_FUZZER_LONGJMP(jmpBuf);
 }
 
 int
@@ -164,7 +164,7 @@ destroy_raster_with_bands(rt_raster raster)
 int
 LLVMFuzzerTestOneInput(const uint8_t *buf, size_t len)
 {
-	if (setjmp(jmpBuf))
+	if (POSTGIS_FUZZER_SETJMP(jmpBuf))
 	{
 		cleanup_serialized();
 		return 0;
