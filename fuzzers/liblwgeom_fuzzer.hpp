@@ -16,7 +16,7 @@
 #ifndef POSTGIS_LIBLWGEOM_FUZZER_HPP
 #define POSTGIS_LIBLWGEOM_FUZZER_HPP
 
-#include <setjmp.h>
+#include "fuzzer_jmp.h"
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -25,12 +25,12 @@ extern "C" {
 #include "liblwgeom.h"
 }
 
-static jmp_buf postgis_lwgeom_fuzzer_jmp_buf;
+static postgis_fuzzer_jmp_buf postgis_lwgeom_fuzzer_jmp_buf;
 static void **postgis_lwgeom_fuzzer_ptrs = NULL;
 static size_t postgis_lwgeom_fuzzer_count = 0;
 static size_t postgis_lwgeom_fuzzer_capacity = 0;
 
-#define POSTGIS_LWGEOM_FUZZER_SETJMP() setjmp(postgis_lwgeom_fuzzer_jmp_buf)
+#define POSTGIS_LWGEOM_FUZZER_SETJMP() POSTGIS_FUZZER_SETJMP(postgis_lwgeom_fuzzer_jmp_buf)
 
 static int
 postgis_lwgeom_fuzzer_track_add(void *ptr)
@@ -138,7 +138,7 @@ static void
 postgis_lwgeom_fuzzer_errorreporter(const char *, va_list)
 {
 	postgis_lwgeom_fuzzer_cleanup_allocations();
-	longjmp(postgis_lwgeom_fuzzer_jmp_buf, 1);
+	POSTGIS_FUZZER_LONGJMP(postgis_lwgeom_fuzzer_jmp_buf);
 }
 
 static void
