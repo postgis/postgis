@@ -1,18 +1,8 @@
--- Keep a user dependency on an already-text srtext column through upgrade.
--- Older schemas still needing a type change intentionally do not get this view.
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_catalog.pg_attribute
-    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
-      AND attname = 'srtext'
-      AND atttypid = 'pg_catalog.text'::pg_catalog.regtype
-      AND NOT attisdropped
-  ) THEN
-    EXECUTE 'CREATE VIEW postgis_upgrade_test_srtext_view AS SELECT srtext FROM spatial_ref_sys';
-  END IF;
-END;
-$$;
+-- Keep a user dependency on srtext through upgrade for both varchar and text
+-- source schemas. The varchar case exercises the type widening itself.
+CREATE VIEW postgis_upgrade_test_srtext_view AS SELECT srtext FROM spatial_ref_sys;
+COMMENT ON VIEW postgis_upgrade_test_srtext_view IS 'srtext upgrade dependency test';
+GRANT SELECT ON postgis_upgrade_test_srtext_view TO PUBLIC;
 
 -- :regdir is the source tree, not the staged install in out-of-tree builds.
 \i :staged_scripts_dir/legacy.sql

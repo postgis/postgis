@@ -19,10 +19,15 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
--- WKT2 definitions can exceed the former 2048-character limit.
--- Check the catalog before ALTER: an unconditional ALTER fails with a dependent
--- view even when the column is already text, and takes a table lock for nothing.
+-- WKT2 definitions can exceed the former 2048-character limit. PostgreSQL
+-- refuses ALTER COLUMN TYPE while views depend on the column, so preserve and
+-- recreate those views around the widening. Replacing the column or using
+-- CASCADE would lose data or user objects; already-text installs need no work.
 DO $$
+DECLARE
+  view_rec record;
+  grant_rec record;
+  saved_views jsonb;
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -32,8 +37,121 @@ BEGIN
       AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
       AND NOT attisdropped
   ) THEN
+    -- Extension updates run with temp-table creation restricted. Keep this
+    -- bounded catalog snapshot in the PL/pgSQL invocation instead.
+    WITH RECURSIVE dependent_views(view_oid, depth) AS (
+      SELECT DISTINCT rewrite.ev_class, 0
+      FROM pg_catalog.pg_depend dependency
+      JOIN pg_catalog.pg_rewrite rewrite ON rewrite.oid = dependency.objid
+      WHERE dependency.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass
+        AND dependency.refobjid = 'spatial_ref_sys'::pg_catalog.regclass
+        AND dependency.refobjsubid = (
+          SELECT attnum FROM pg_catalog.pg_attribute
+          WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+            AND attname = 'srtext' AND NOT attisdropped
+        )
+      UNION ALL
+      SELECT DISTINCT rewrite.ev_class, dependent_views.depth + 1
+      FROM dependent_views
+      JOIN pg_catalog.pg_depend dependency
+        ON dependency.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass
+       AND dependency.refobjid = dependent_views.view_oid
+      JOIN pg_catalog.pg_rewrite rewrite ON rewrite.oid = dependency.objid
+      WHERE rewrite.ev_class <> dependent_views.view_oid
+    )
+    SELECT COALESCE(jsonb_agg(to_jsonb(saved_view)), '[]'::jsonb) INTO saved_views
+    FROM (
+    SELECT DISTINCT ON (relation.oid)
+      relation.oid AS view_oid,
+      namespace.nspname AS schema_name,
+      relation.relname AS view_name,
+      pg_catalog.pg_get_viewdef(relation.oid, true) AS view_definition,
+      pg_catalog.pg_get_userbyid(relation.relowner) AS owner_name,
+      relation.relowner AS owner_oid,
+      EXISTS (
+        SELECT 1 FROM pg_catalog.pg_depend membership
+        WHERE membership.classid = 'pg_catalog.pg_class'::pg_catalog.regclass
+          AND membership.objid = relation.oid
+          AND membership.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+          AND membership.deptype = 'e'
+      ) AS extension_member,
+      relation.relacl AS view_acl,
+      pg_catalog.obj_description(relation.oid, 'pg_class') AS view_comment,
+      COALESCE((SELECT check_option FROM information_schema.views
+                WHERE table_schema = namespace.nspname
+                  AND table_name = relation.relname), 'NONE') AS check_option,
+      dependent_views.depth
+    FROM dependent_views
+    JOIN pg_catalog.pg_class relation ON relation.oid = dependent_views.view_oid
+    JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
+    WHERE relation.relkind = 'v'
+    ORDER BY relation.oid, dependent_views.depth DESC
+    ) saved_view;
+
+    -- Drop downstream views first so no CASCADE can remove unrecorded objects.
+    FOR view_rec IN
+      SELECT * FROM jsonb_to_recordset(saved_views) AS saved(
+        view_oid oid, schema_name name, view_name name, view_definition text,
+        owner_name name, owner_oid oid, extension_member boolean,
+        view_acl aclitem[], view_comment text,
+        check_option text, depth integer) ORDER BY depth DESC
+    LOOP
+      EXECUTE format('DROP VIEW %I.%I', view_rec.schema_name, view_rec.view_name);
+    END LOOP;
+
     ALTER TABLE spatial_ref_sys
     ALTER COLUMN srtext TYPE text;
+
+    -- Restore in dependency order, then reinstate ownership, grants and comments.
+    FOR view_rec IN
+      SELECT * FROM jsonb_to_recordset(saved_views) AS saved(
+        view_oid oid, schema_name name, view_name name, view_definition text,
+        owner_name name, owner_oid oid, extension_member boolean,
+        view_acl aclitem[], view_comment text,
+        check_option text, depth integer) ORDER BY depth
+    LOOP
+      EXECUTE format('CREATE VIEW %I.%I AS %s%s',
+        view_rec.schema_name, view_rec.view_name, view_rec.view_definition,
+        CASE view_rec.check_option
+          WHEN 'LOCAL' THEN ' WITH LOCAL CHECK OPTION'
+          WHEN 'CASCADED' THEN ' WITH CASCADED CHECK OPTION'
+          ELSE ''
+        END);
+      EXECUTE format('ALTER VIEW %I.%I OWNER TO %I',
+        view_rec.schema_name, view_rec.view_name, view_rec.owner_name);
+      IF NOT view_rec.extension_member THEN
+        EXECUTE format('ALTER EXTENSION postgis DROP VIEW %I.%I',
+          view_rec.schema_name, view_rec.view_name);
+      END IF;
+      IF view_rec.view_acl IS NOT NULL THEN
+        FOR grant_rec IN
+          SELECT grantee.rolname AS grantee_name,
+                 privilege.privilege_type,
+                 privilege.is_grantable
+          FROM pg_catalog.aclexplode(view_rec.view_acl) privilege
+          JOIN pg_catalog.pg_roles grantee ON grantee.oid = privilege.grantee
+          WHERE privilege.grantee <> view_rec.owner_oid
+        LOOP
+          EXECUTE format('GRANT %s ON %I.%I TO %I%s',
+            grant_rec.privilege_type, view_rec.schema_name, view_rec.view_name,
+            grant_rec.grantee_name,
+            CASE WHEN grant_rec.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+        END LOOP;
+        FOR grant_rec IN
+          SELECT privilege.privilege_type, privilege.is_grantable
+          FROM pg_catalog.aclexplode(view_rec.view_acl) privilege
+          WHERE privilege.grantee = 0
+        LOOP
+          EXECUTE format('GRANT %s ON %I.%I TO PUBLIC%s',
+            grant_rec.privilege_type, view_rec.schema_name, view_rec.view_name,
+            CASE WHEN grant_rec.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+        END LOOP;
+      END IF;
+      IF view_rec.view_comment IS NOT NULL THEN
+        EXECUTE format('COMMENT ON VIEW %I.%I IS %L',
+          view_rec.schema_name, view_rec.view_name, view_rec.view_comment);
+      END IF;
+    END LOOP;
   END IF;
 END;
 $$;
