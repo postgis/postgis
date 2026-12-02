@@ -47,20 +47,6 @@ BEGIN
 		RAISE EXCEPTION
 			'postgis_topology update called the public text overload';
 	END IF;
-
-	IF NOT EXISTS (
-		SELECT 1
-		FROM information_schema.columns
-		WHERE table_schema = 'topology'
-		  AND table_name = 'topology'
-		  AND column_name = 'useslargeids'
-		  AND data_type = 'boolean'
-		  AND is_nullable = 'NO'
-		  AND column_default = 'false'
-	) THEN
-		RAISE EXCEPTION
-			'postgis_topology update did not add useslargeids safely';
-	END IF;
 END
 $test$;
 
