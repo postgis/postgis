@@ -81,4 +81,3 @@ $BODY$
 SET search_path = pg_catalog, pg_temp
 LANGUAGE 'plpgsql' VOLATILE STRICT
 ;
-
