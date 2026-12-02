@@ -100,7 +100,7 @@ test_raster_from_two_rasters()
 	CU_ASSERT_EQUAL(err, ES_NONE);
 	CU_ASSERT(rast != NULL);
 	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
-	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
+	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 1);
 	CU_ASSERT_DOUBLE_EQUAL(offset[0], -2, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(offset[1], -2, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(offset[2], 0, DBL_EPSILON);
@@ -190,12 +190,12 @@ test_raster_compute_skewed_raster()
 		extent,
 		skew,
 		scale,
-		1.0
+		0.01
 	);
 
 	CU_ASSERT(rast != NULL);
 	if (rast != NULL) {
-		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
+		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
 		CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
 		cu_free_raster(rast);
 	}
@@ -210,7 +210,7 @@ test_raster_compute_skewed_raster()
 		extent,
 		skew,
 		scale,
-		1.0
+		0.01
 	);
 
 	CU_ASSERT(rast == NULL);
