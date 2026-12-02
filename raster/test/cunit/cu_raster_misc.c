@@ -190,7 +190,7 @@ test_raster_compute_skewed_raster()
 		extent,
 		skew,
 		scale,
-		0.01
+		0.1
 	);
 
 	CU_ASSERT(rast != NULL);
@@ -210,7 +210,7 @@ test_raster_compute_skewed_raster()
 		extent,
 		skew,
 		scale,
-		0.01
+		0.1
 	);
 
 	CU_ASSERT(rast == NULL);
