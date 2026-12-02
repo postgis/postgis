@@ -32,3 +32,8 @@ BEGIN
   END LOOP;
 END;
 $BODY$ LANGUAGE 'plpgsql';
+
+-- This helper is only needed while the extension upgrade is running.
+DROP FUNCTION IF EXISTS _postgis_topology_upgrade_domain_type(
+  text, text, text, text
+);
