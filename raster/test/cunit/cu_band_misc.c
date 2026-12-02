@@ -287,7 +287,6 @@ static void test_band_get_nearest_pixel() {
 	cu_free_raster(rast);
 }
 
-static void test_band_get_pixel_of_value() {
 static void
 test_band_get_nearest_pixel_interrupt(void)
 {
