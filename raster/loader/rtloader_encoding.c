@@ -9,10 +9,15 @@
  **********************************************************************/
 
 #include "raster2pgsql.h"
-#include "lwascii.h"
 #ifdef POSTGIS_PGSQL_VERSION
 #include <libpq-fe.h>
 #endif
+
+static unsigned char
+rtloader_ascii_tolower(unsigned char ch)
+{
+	return ch >= 'A' && ch <= 'Z' ? ch + ('a' - 'A') : ch;
+}
 
 #ifdef POSTGIS_PGSQL_VERSION
 void
@@ -22,7 +27,7 @@ rtloader_ascii_strtolower_encoding(char *str, int encoding)
 	{
 		int width = PQmblenBounded(str, encoding);
 		if (width == 1)
-			*str = lw_ascii_tolower(*str);
+			*str = rtloader_ascii_tolower((unsigned char)*str);
 		str += width;
 	}
 }
@@ -38,7 +43,7 @@ rtloader_ascii_strtolower(char *str)
 	while (*str)
 	{
 		if ((unsigned char)*str < 0x80)
-			*str = lw_ascii_tolower(*str);
+			*str = rtloader_ascii_tolower((unsigned char)*str);
 		str++;
 	}
 #endif
