@@ -123,14 +123,18 @@ assert_gserialized_bytea_roundtrip(LWGEOM *lwgeom)
 	postgis_fuzzer_assert(FLAGS_GET_Z(lwgeom->flags) == FLAGS_GET_Z(from_bytea->flags));
 	postgis_fuzzer_assert(FLAGS_GET_M(lwgeom->flags) == FLAGS_GET_M(from_bytea->flags));
 
-	/* WKB does not preserve GSERIALIZED-only metadata. Empty points may be
-	 * stored as NaN coordinates in GSERIALIZED but represented with no points
-	 * after WKB parsing, so compare those representations as equivalent.
+	/* WKB bytea does not preserve GSERIALIZED-only metadata such as geodetic flags.
+	 * Arbitrary GSERIALIZED input can carry a bbox or out-of-range SRID that is
+	 * normalized after geometry->bytea->geometry. Compare semantic geometry after
+	 * applying the same normalization. Empty points may be stored as NaN
+	 * coordinates in GSERIALIZED but represented with no points after WKB parsing,
+	 * so compare those representations as equivalent.
 	 */
 	lwgeom_drop_bbox(lwgeom);
 	lwgeom_drop_bbox(from_bytea);
 	lwgeom_set_srid(lwgeom, from_bytea->srid);
 	postgis_fuzzer_assert(lwgeom_same_after_wkb_normalization(lwgeom, from_bytea));
+
 	lwgeom_free(from_bytea);
 	lwfree(first);
 	lwfree(second);
