@@ -127,10 +127,10 @@ rt_band_get_summary_stats(
 
 	uint32_t do_sample = 0;
 	uint32_t sample_size = 0;
+	uint32_t sample_capacity = 0;
 	uint32_t sample_per = 0;
 	uint32_t sample_int = 0;
 	uint32_t i = 0;
-	uint32_t j = 0;
 	double sum = 0;
 	uint32_t k = 0;
 	double M = 0;
@@ -245,9 +245,12 @@ rt_band_get_summary_stats(
 
 	RASTER_DEBUGF(3, "sampling %d of %d available pixels w/ %d per set"
 		, sample_size, (band->width * band->height), sample_per);
+	/* Sampling visits each column independently, so rounding can produce
+	 * more collected values than the rounded total sample_size. */
+	sample_capacity = band->width * sample_per;
 
 	if (inc_vals) {
-		values = rtalloc(sizeof(double) * sample_size);
+		values = rtalloc(sizeof(double) * sample_capacity);
 		if (NULL == values) {
 			rtwarn("Could not allocate memory for values");
 			inc_vals = 0;
@@ -269,7 +272,8 @@ rt_band_get_summary_stats(
 	stats->values = NULL;
 	stats->sorted = 0;
 
-	for (x = 0, j = 0, k = 0; x < band->width; x++) {
+	for (x = 0, k = 0; x < band->width; x++)
+	{
 		y = -1;
 		diff = 0;
 
@@ -286,7 +290,6 @@ rt_band_get_summary_stats(
 
 			rtn = rt_band_get_pixel(band, x, y, &value, &isnodata);
 
-			j++;
 			if (rtn == ES_NONE && (!exclude_nodata_value || (exclude_nodata_value && !isnodata))) {
 
 				/* inc_vals set, collect pixel values */
@@ -346,7 +349,8 @@ rt_band_get_summary_stats(
 	if (k > 0) {
 		if (inc_vals) {
 			/* free unused memory */
-			if (sample_size != k) {
+			if (sample_capacity != k)
+			{
 				values = rtrealloc(values, k * sizeof(double));
 			}
 
@@ -553,7 +557,8 @@ rt_band_get_histogram(
 	else
 		tmp = qmax;
 	for (i = 0; i < bin_count;) {
-		for (j = 0; j < bin_width_count; j++) {
+		for (j = 0; j < bin_width_count && i < bin_count; j++)
+		{
 			bins[i].count = 0;
 			bins->percent = -1;
 
@@ -657,6 +662,21 @@ rt_band_get_histogram(
 * rt_band_get_quantiles()
 ******************************************************************************/
 
+static int
+quantiles_are_valid(const double *quantiles, uint32_t count)
+{
+	/* An inclusive range check also rejects NaN. */
+	for (uint32_t i = 0; i < count; i++)
+	{
+		if (!(quantiles[i] >= 0.0 && quantiles[i] <= 1.0))
+		{
+			rterror("Quantile value not between 0 and 1");
+			return 0;
+		}
+	}
+	return 1;
+}
+
 /**
  * Compute the default set of or requested quantiles for a set of data
  * the quantile formula used is same as Excel and R default method
@@ -716,15 +736,9 @@ rt_band_get_quantiles(
 			quantiles[i] = ((double) i) / quantiles_count;
 		quantiles_count++;
 	}
+	else if (quantiles_count > 0 && !quantiles_are_valid(quantiles, quantiles_count))
+		return NULL;
 
-	/* check quantiles */
-	for (i = 0; i < quantiles_count; i++) {
-		if (quantiles[i] < 0. || quantiles[i] > 1.) {
-			rterror("rt_band_get_quantiles: Quantile value not between 0 and 1");
-			if (init_quantiles) rtdealloc(quantiles);
-			return NULL;
-		}
-	}
 	quicksort(quantiles, quantiles + quantiles_count - 1);
 
 	/* initialize rt_quantile */
@@ -1082,15 +1096,9 @@ rt_band_get_quantiles_stream(
 				quantiles[i] = ((double) i) / quantiles_count;
 			quantiles_count++;
 		}
+		else if (!quantiles_are_valid(quantiles, quantiles_count))
+			return NULL;
 
-		/* check quantiles */
-		for (i = 0; i < quantiles_count; i++) {
-			if (quantiles[i] < 0. || quantiles[i] > 1.) {
-				rterror("rt_band_get_quantiles_stream: Quantile value not between 0 and 1");
-				if (init_quantiles) rtdealloc(quantiles);
-				return NULL;
-			}
-		}
 		quicksort(quantiles, quantiles + quantiles_count - 1);
 
 		/* initialize linked-list set */

@@ -5,6 +5,7 @@
  *
  * Copyright (C) 2008 OpenGeo.org
  * Copyright (C) 2009 Mark Cave-Ayland <mark.cave-ayland@siriusit.co.uk>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -19,6 +20,7 @@
 
 #include "shp2pgsql-core.h"
 #include "../liblwgeom/liblwgeom.h"
+#include "../liblwgeom/lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
 /* Internal ring/point structures */
@@ -45,7 +47,6 @@ char *escape_copy_string(char *str);
 char *escape_insert_string(char *str);
 
 int GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, int force_multi);
-int GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry);
 int PIP(Point P, Point *V, int n);
 int FindPolygons(SHPObject *obj, Ring ***Out);
 void ReleasePolygons(Ring **polys, int npolys);
@@ -323,11 +324,11 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 	FLAGS_SET_Z(dims, state->has_z);
 	FLAGS_SET_M(dims, state->has_m);
 
-	if (state->config->simple_geometries == 1 && obj->nParts > 1)
+	if (state->config->simple_geometries == 1 && obj->nParts != 1)
 	{
 		snprintf(state->message,
 			 SHPLOADERMSGLEN,
-			 _("We have a Multilinestring with %d parts, can't use -S switch!"),
+			 _("Line has %d parts. The -S switch requires exactly one."),
 			 obj->nParts);
 
 		return SHPLOADERERR;
@@ -428,6 +429,34 @@ PIP(Point P, Point *V, int n)
 	return (cn & 1); /* 0 if even (out), and 1 if odd (in) */
 }
 
+static void
+ShpLoaderFreeFieldMetadata(SHPLOADERSTATE *state)
+{
+	for (int i = 0; i < state->num_fields; i++)
+		free(state->field_names ? state->field_names[i] : NULL);
+	free(state->field_names);
+	free(state->types);
+	free(state->widths);
+	free(state->precisions);
+	free(state->pgfieldtypes);
+	free(state->col_names);
+	state->field_names = NULL;
+	state->types = NULL;
+	state->widths = NULL;
+	state->precisions = NULL;
+	state->pgfieldtypes = NULL;
+	state->col_names = NULL;
+	state->num_fields = 0;
+}
+
+static int
+ShpLoaderOpenShapeFieldAllocFailure(SHPLOADERSTATE *state)
+{
+	ShpLoaderFreeFieldMetadata(state);
+	snprintf(state->message, SHPLOADERMSGLEN, "unable to allocate memory for field information");
+	return SHPLOADERERR;
+}
+
 int
 FindPolygons(SHPObject *obj, Ring ***Out)
 {
@@ -517,15 +546,7 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 	/* of which they are within */
 	for (pi = 0; pi < in_index; pi++)
 	{
-		Point pt, pt2;
-		int i;
 		Ring *inner = Inner[pi], *outer = NULL;
-
-		pt.x = inner->list[0].x;
-		pt.y = inner->list[0].y;
-
-		pt2.x = inner->list[1].x;
-		pt2.y = inner->list[1].y;
 
 		/*
 		 * If we assume that the case of the "big polygon w/o hole
@@ -534,14 +555,14 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 		 * will assign the little polygon's hole to the little polygon
 		 * w/o a lot of extra fancy containment logic here
 		 */
-		for (i = out_index - 1; i >= 0; i--)
+		for (int i = out_index - 1; i >= 0; i--)
 		{
-			int in;
+			Ring *candidate = Outer[i];
 
-			in = PIP(pt, Outer[i]->list, Outer[i]->n);
-			if (in || PIP(pt2, Outer[i]->list, Outer[i]->n))
+			if (PIP(inner->list[0], candidate->list, candidate->n) ||
+			    (inner->n > 1 && PIP(inner->list[1], candidate->list, candidate->n)))
 			{
-				outer = Outer[i];
+				outer = candidate;
 				break;
 			}
 		}
@@ -732,14 +753,11 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
  * External functions (defined in shp2pgsql-core.h)
  */
 
-/* Convert the string to lower case */
-void
+/* Convert ASCII letters to lower case without changing multibyte text. */
+static void
 strtolower(char *s)
 {
-	size_t j;
-
-	for (j = 0; j < strlen(s); j++)
-		s[j] = tolower(s[j]);
+	lw_ascii_strtolower(s);
 }
 
 /* Default configuration settings */
@@ -1095,8 +1113,14 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 	state->types = (DBFFieldType *)malloc(state->num_fields * sizeof(int));
 	state->widths = malloc(state->num_fields * sizeof(int));
 	state->precisions = malloc(state->num_fields * sizeof(int));
-	state->pgfieldtypes = malloc(state->num_fields * sizeof(char *));
-	state->col_names = malloc((state->num_fields + 2) * sizeof(char) * MAXFIELDNAMELEN);
+	state->pgfieldtypes = calloc(state->num_fields, sizeof(char *));
+	state->col_names = calloc((size_t)state->num_fields * (2 * MAXFIELDNAMELEN + 3) +
+				      (state->config->readshape ? strlen(state->geo_col) : 0) + 1,
+				  sizeof(char));
+	int fields_allocated = !state->num_fields || (state->field_names && state->types && state->widths &&
+						      state->precisions && state->pgfieldtypes);
+	if (!state->col_names || !fields_allocated)
+		return ShpLoaderOpenShapeFieldAllocFailure(state);
 
 	strcpy(state->col_names, "");
 	/* Generate a string of comma separated column names of the form "col1, col2 ... colN" for the SQL
@@ -1191,8 +1215,19 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 		{
 			if (strcmp(state->field_names[z], name) == 0)
 			{
-				strncat(name, "__", MAXFIELDNAMELEN - 1);
-				snprintf(name + strlen(name), MAXFIELDNAMELEN - 1 - strlen(name), "%i", j);
+				char suffix[MAXFIELDNAMELEN];
+				snprintf(suffix, sizeof(suffix), "__%i", j);
+				const size_t suffix_length = strlen(suffix);
+				const size_t prefix_limit = sizeof(name) - suffix_length - 1;
+				size_t prefix_length = strlen(name);
+				if (prefix_length > prefix_limit)
+				{
+					prefix_length = prefix_limit;
+					/* Drop the whole UTF-8 character if the cut falls inside it. */
+					while (prefix_length > 0 && (name[prefix_length] & 0xc0) == 0x80)
+						prefix_length--;
+				}
+				memcpy(name + prefix_length, suffix, suffix_length + 1);
 				break;
 			}
 		}
@@ -1256,18 +1291,17 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 			return SHPLOADERERR;
 		}
 
-		strcat(state->col_names, "\"");
-		strcat(state->col_names, name);
+		if (!state->pgfieldtypes[j])
+			return ShpLoaderOpenShapeFieldAllocFailure(state);
 
+		{
+			char quoted[2 * MAXFIELDNAMELEN + 3];
+			quote_identifier_buf(name, quoted);
+			strcat(state->col_names, quoted);
+		}
+		/* Don't include last comma if its the last field and no geometry field will follow */
 		if (state->config->readshape == 1 || j < (state->num_fields - 1))
-		{
-			/* Don't include last comma if its the last field and no geometry field will follow */
-			strcat(state->col_names, "\",");
-		}
-		else
-		{
-			strcat(state->col_names, "\"");
-		}
+			strcat(state->col_names, ",");
 	}
 
 	/* Append the geometry column if required */
@@ -1368,7 +1402,9 @@ ShpLoaderGetSQLHeader(SHPLOADERSTATE *state, char **strheader)
 		/* Generate the field types based upon the shapefile information */
 		for (j = 0; j < state->num_fields; j++)
 		{
-			stringbuffer_aprintf(sb, ",\n\"%s\" ", state->field_names[j]);
+			char quoted[2 * MAXFIELDNAMELEN + 3];
+			quote_identifier_buf(state->field_names[j], quoted);
+			stringbuffer_aprintf(sb, ",\n%s ", quoted);
 
 			/* First output the raw field type string */
 			stringbuffer_aprintf(sb, "%s", state->pgfieldtypes[j]);

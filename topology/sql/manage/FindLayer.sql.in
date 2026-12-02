@@ -19,8 +19,8 @@ CREATE OR REPLACE FUNCTION topology.FindLayer(tg topology.TopoGeometry)
 RETURNS topology.layer
 AS $$
     SELECT * FROM topology.layer
-    WHERE topology_id = topology_id($1)
-    AND layer_id = layer_id($1)
+    WHERE topology_id = ($1).topology_id
+    AND layer_id = ($1).layer_id
 $$ LANGUAGE 'sql';
 --}
 

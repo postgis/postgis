@@ -46,6 +46,16 @@
 
 /*****************************************************************************/
 
+static double
+interpolate_ordinate_spheroid(double a, double b, double fraction)
+{
+	double difference = b - a;
+	/* Avoid overflow for finite endpoints without changing non-finite semantics. */
+	if (isfinite(a) && isfinite(b) && !isfinite(difference))
+		return a * (1 - fraction) + b * fraction;
+	return a + difference * fraction;
+}
+
 /***********************************************************************
  * ST_LineSubstring for geographies
  ***********************************************************************/
@@ -82,6 +92,25 @@ interpolate_point4d_spheroid(const POINT4D *p1, const POINT4D *p2, POINT4D *p, c
 		dir = spheroid_direction(&g1, &g2, s);
 		/* Compute interpolation point */
 		success = spheroid_project(&g1, s, dist * f, dir, &g);
+	}
+
+	/* Use the Cartesian helper for X/Y if the spheroid projection fails. */
+	interpolate_point4d(p1, p2, p, f);
+	/* Geography needs stable finite-overflow handling and exact endpoints for Z/M. */
+	if (f == 0)
+	{
+		p->z = p1->z;
+		p->m = p1->m;
+	}
+	else if (f == 1)
+	{
+		p->z = p2->z;
+		p->m = p2->m;
+	}
+	else
+	{
+		p->z = interpolate_ordinate_spheroid(p1->z, p2->z, f);
+		p->m = interpolate_ordinate_spheroid(p1->m, p2->m, f);
 	}
 
 	/* If success, use newly computed lat and lon,
@@ -305,16 +334,34 @@ geography_interpolate_points(const LWLINE *line, double length_fraction, const S
 		else
 			segment_length_frac = spheroid_distance(&g1, &g2, s) / length;
 
+		/* Duplicate vertices produce zero-length geodetic segments. Skip them
+		 * before endpoint tolerance matching because spheroid interpolation with
+		 * identical endpoints has no stable direction. */
+		if (segment_length_frac <= 0.0)
+		{
+			p1 = p2;
+			g1 = g2;
+			continue;
+		}
+
 		/* If our target distance is before the total length we've seen
 		 * so far. create a new point some distance down the current
 		 * segment.
 		 */
-		while (length_fraction < length_fraction_consumed + segment_length_frac &&
+		while (length_fraction <= length_fraction_consumed + segment_length_frac + FP_TOLERANCE &&
 		       points_found < points_to_interpolate)
 		{
+			double segment_end_fraction = length_fraction_consumed + segment_length_frac;
+			double segment_fraction;
 			geog2cart(&g1, &q1);
 			geog2cart(&g2, &q2);
-			double segment_fraction = (length_fraction - length_fraction_consumed) / segment_length_frac;
+			/* The endpoint tolerance compensates for 32-bit accumulated fraction
+			 * drift, but it must clamp before segment normalization so short
+			 * segments are not extrapolated. */
+			if (length_fraction > segment_end_fraction)
+				segment_fraction = 1.0;
+			else
+				segment_fraction = (length_fraction - length_fraction_consumed) / segment_length_frac;
 			interpolate_point4d_spheroid(&p1, &p2, &pt, s, segment_fraction);
 			ptarray_set_point4d(opa, points_found++, &pt);
 			length_fraction += length_fraction_increment;
@@ -331,7 +378,7 @@ geography_interpolate_points(const LWLINE *line, double length_fraction, const S
 	if (points_found < points_to_interpolate)
 	{
 		getPoint4d_p(ipa, ipa->npoints - 1, &pt);
-		ptarray_set_point4d(opa, points_found, &pt);
+		ptarray_set_point4d(opa, points_found++, &pt);
 	}
 
 	if (opa->npoints <= 1)

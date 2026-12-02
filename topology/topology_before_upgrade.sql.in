@@ -8,15 +8,170 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_domain_type(
+  domain_name text,
+  old_domain_type text,
+  new_domain_type text,
+  deprecated_in_version text
+) RETURNS void AS $$
+DECLARE
+  domain_oid oid;
+  domain_array_oid oid;
+  domain_base_type oid;
+  domain_column record;
+  generated_columns jsonb;
+  indirect_carriers text;
+  old_session_replication_role text;
+BEGIN
+  SELECT t.oid, t.typarray, t.typbasetype
+  INTO domain_oid, domain_array_oid, domain_base_type
+  FROM pg_catalog.pg_type AS t
+  WHERE t.typnamespace = 'topology'::regnamespace
+    AND t.typname = domain_name
+    AND t.typbasetype IN (old_domain_type::regtype, new_domain_type::regtype);
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  IF domain_base_type = old_domain_type::regtype THEN
+    SELECT COALESCE(
+      pg_catalog.jsonb_agg(
+        pg_catalog.jsonb_build_object(
+          'schema_name', n.nspname,
+          'relation_name', c.relname,
+          'column_name', a.attname,
+          'expression', pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+        ) ORDER BY a.attrelid, a.attnum
+      ), '[]'::jsonb
+    )
+    INTO generated_columns
+    FROM pg_catalog.pg_attribute AS a
+    JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    JOIN pg_catalog.pg_attrdef AS ad
+      ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.atttypid = domain_oid
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attgenerated = 's'
+      AND c.relkind IN ('r', 'p');
+  END IF;
+
+  UPDATE pg_catalog.pg_type
+  SET typbasetype = new_domain_type::regtype,
+      typndims = (pg_catalog.length(new_domain_type) -
+                  pg_catalog.length(pg_catalog.replace(new_domain_type, '[]', ''))) / 2
+  WHERE oid = domain_oid;
+
+  -- Skip already-converted domains: even a no-op rewrite would fire table triggers.
+  IF domain_base_type = old_domain_type::regtype THEN
+    -- Replica mode suppresses ordinary triggers but does not bypass row
+    -- security. The extension update runs as superuser, so RLS does not filter
+    -- these internal rewrites; event triggers remain governed by PostgreSQL.
+    old_session_replication_role :=
+      pg_catalog.current_setting('session_replication_role');
+    PERFORM pg_catalog.set_config('session_replication_role', 'replica', true);
+
+    FOR domain_column IN
+      SELECT a.attrelid, a.attname
+      FROM pg_catalog.pg_attribute AS a
+      JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+      WHERE a.atttypid = domain_oid
+        AND a.attnum > 0 AND NOT a.attisdropped
+        AND a.attgenerated = ''
+        AND c.relkind IN ('r', 'p')
+    LOOP
+      EXECUTE pg_catalog.format(
+        'UPDATE ONLY %s SET %I = %I::text::topology.%I',
+        domain_column.attrelid::regclass,
+        domain_column.attname,
+        domain_column.attname,
+        domain_name
+      );
+    END LOOP;
+
+    -- PostgreSQL 17+ can reset a stored generated expression explicitly.
+    -- Older versions recompute it when an ordinary column is updated.
+    IF pg_catalog.current_setting('server_version_num')::integer >= 170000 THEN
+      FOR domain_column IN
+        SELECT entry.value ->> 'schema_name' AS schema_name,
+          entry.value ->> 'relation_name' AS relation_name,
+          entry.value ->> 'column_name' AS column_name,
+          entry.value ->> 'expression' AS expression
+        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+      LOOP
+        EXECUTE pg_catalog.format(
+          'ALTER TABLE ONLY %I.%I ALTER COLUMN %I SET EXPRESSION AS (%s)',
+          domain_column.schema_name,
+          domain_column.relation_name,
+          domain_column.column_name,
+          domain_column.expression
+        );
+      END LOOP;
+    ELSE
+      -- PostgreSQL 13-16 cannot set the same generated expression explicitly;
+      -- updating an ordinary column to itself recomputes stored generated values.
+      FOR domain_column IN
+        SELECT DISTINCT n.nspname AS schema_name,
+          c.relname AS relation_name,
+          a.attname AS column_name
+        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+        JOIN pg_catalog.pg_namespace AS n
+          ON n.nspname = entry.value ->> 'schema_name'
+        JOIN pg_catalog.pg_class AS c
+          ON c.relnamespace = n.oid
+         AND c.relname = entry.value ->> 'relation_name'
+        JOIN pg_catalog.pg_attribute AS a
+          ON a.attrelid = c.oid
+         AND a.attnum > 0 AND NOT a.attisdropped
+         AND a.attgenerated = ''
+      LOOP
+        EXECUTE pg_catalog.format(
+          'UPDATE ONLY %I.%I SET %I = %I',
+          domain_column.schema_name,
+          domain_column.relation_name,
+          domain_column.column_name,
+          domain_column.column_name
+        );
+      END LOOP;
+    END IF;
+
+    PERFORM pg_catalog.set_config(
+      'session_replication_role', old_session_replication_role, true);
+  END IF;
+
+  SELECT pg_catalog.string_agg(carrier, ', ')
+  INTO indirect_carriers
+  FROM (
+    SELECT DISTINCT pg_catalog.format('%s.%I', a.attrelid::regclass, a.attname) AS carrier
+    FROM pg_catalog.pg_attribute AS a
+    JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_type AS t ON t.oid = a.atttypid
+    WHERE a.attnum > 0 AND NOT a.attisdropped
+      AND (a.atttypid = domain_array_oid OR t.typelem = domain_oid
+        OR t.typbasetype = domain_oid
+        OR (c.relkind = 'm' AND a.atttypid = domain_oid)
+        OR (t.typtype = 'c' AND EXISTS (
+          SELECT 1 FROM pg_catalog.pg_attribute AS ca
+          WHERE ca.attrelid = t.typrelid AND ca.atttypid = domain_oid
+            AND ca.attnum > 0 AND NOT ca.attisdropped
+        )))
+  ) AS carriers;
+
+  IF indirect_carriers IS NOT NULL THEN
+    RAISE WARNING 'Topology.% has indirect domain carriers that were not rewritten: %',
+      domain_name, indirect_carriers;
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+
 -- These are functions where the argument names may have changed  --
 -- so have to be dropped before upgrade can happen for 9.0+ --
 -- argument names changed --
 -- we might want to take toTopoGeom one out before release since
 -- I don't think too many people installed the bad name
 SELECT _postgis_drop_function_by_signature('topology.toTopoGeom(Geometry, varchar, int, float8)', 'xxx');
-
--- used to be in public, will now be moved to topology
-SELECT _postgis_drop_function_by_signature('public.postgis_topology_scripts_installed()', 'xxx');
 
 -- Removed in 2.2.0 when topology API moved to liblwgeom
 SELECT _postgis_drop_function_by_signature('topology._ST_RemEdgeCheck(varchar, integer, integer, integer, integer)', '2.2.0');
@@ -42,8 +197,6 @@ SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar, int
 SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar)', '3.6.0');
 -- Upgrade casts, domains, and types from integer to bigint
 SELECT _postgis_drop_cast_by_types('topogeometry', 'integer[]', '3.6.0');
-SELECT _postgis_topology_upgrade_domain_type('topoelement','integer[]','bigint[]','3.6.0');
-SELECT _postgis_topology_upgrade_domain_type('topoelementarray','integer[][]','bigint[][]','3.6.0');
 SELECT _postgis_add_column_to_table('topology.topology'::regclass, 'useslargeids'::name, 'BOOLEAN'::text, true, 'false'::text, '3.6.0'::text);
 -- Return edge identifiers as bigint
 SELECT _postgis_drop_function_by_signature('topology.findVertexSegmentPairsBelowDistance(varchar, float8)', '3.6.0');

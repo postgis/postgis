@@ -1,3 +1,4 @@
+geography_by_name|t
 T1|GAEiCgoICgYIABoCFio=
 T2|Cgh0ZXN0X3N0cgoMdGVzdF9wb3NfaW50Cgx0ZXN0X25lZ19pbnQKDHRlc3RfbnVtZXJpYwoKdGVz
 dF9mbG9hdBgAIjoKOAoICAIaBAICAgJqBgoEdGVzdGoCGAFqAiABagUKAzEuMWoJEZqZmZmZmfE/
@@ -15,3 +16,7 @@ T10|EAMYACILCgkKBwgAGgMCBAY=
 #4916.a|
 #4916.b|
 #4916.b|
+ERROR:  encode_keys: Column 'geom' is not of geometry type
+empty_polygon_ring|180022060a040a020804
+empty_hole_ring|180022100a0e0a0c08041a080000020000020101
+empty_multipolygon_ring|1800220a0a080a06080512020100

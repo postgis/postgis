@@ -2,6 +2,7 @@
 
 /* The lexer */
 
+#include "lwascii.h"
 #include <stdio.h>
 #include <string.h>
 #include "lwin_wkt.h"

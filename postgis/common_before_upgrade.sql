@@ -46,11 +46,21 @@ DECLARE
   deprecated_suffix_len INT := pg_catalog.length(deprecated_suffix);
 BEGIN
 
-	-- Fetch install namespace for PostGIS
-	SELECT n.oid
-	FROM pg_catalog.pg_proc p
-	JOIN pg_catalog.pg_namespace n ON p.pronamespace = n.oid
-	WHERE proname = 'postgis_full_version'
+	-- Fetch install namespace for PostGIS.
+	--
+	-- Anchor on the geometry type, not on a bare function name: the base form
+	-- of CREATE TYPE is superuser only, so an ordinary user cannot plant a
+	-- decoy, while anyone holding CREATE on a schema could define
+	-- postgis_full_version() there and have this pick their schema instead.
+	SELECT t.typnamespace
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	WHERE t.typname = 'geometry'
+	  AND t.typtype = 'b'
+	  AND l.lanname = 'c'
+	ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+	LIMIT 1
 	INTO postgis_namespace;
 
 	-- Find a function matching the given signature
@@ -167,49 +177,6 @@ BEGIN
 	);
 	EXECUTE sql;
 
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_domain_type(
-  domain_name text,
-	old_domain_type text,
-	new_domain_type text,
-	deprecated_in_version text
-) RETURNS void AS $$
-DECLARE
-	detail TEXT;
-	-- We need the base types of the old and new types - if multidimensional (int[][]), we need just one dimension at most
-	old_base_type TEXT := pg_catalog.regexp_replace(old_domain_type, E'(\\[\\])+$', '[]');
-	new_base_type TEXT := pg_catalog.regexp_replace(new_domain_type, E'(\\[\\])+$', '[]');
-	array_dims INT := (SELECT count(*) FROM pg_catalog.regexp_matches (old_domain_type, E'\\[\\]', 'g'));
-BEGIN
-	IF EXISTS (SELECT 1 FROM pg_catalog.pg_type AS t
-		WHERE  typnamespace::regnamespace::text = 'topology'
-		AND typname::text ILIKE domain_name
-		AND typbasetype::regtype::text ILIKE old_base_type
-    AND typndims = array_dims)
-  	THEN
-		BEGIN
-			-- HACK: We need to swap out the base type and number of dimensions
-			UPDATE pg_catalog.pg_type
-			SET typbasetype = new_base_type::regtype::oid, typndims = array_dims
-			WHERE typnamespace::regnamespace::text = 'topology'
-			AND typname::text ILIKE domain_name
-			AND typbasetype::regtype::text ILIKE old_base_type
-			AND typndims = array_dims;
-
-			RAISE INFO 'Upgraded % from % to %', domain_name, old_domain_type, new_domain_type;
-		EXCEPTION
-		WHEN others THEN
-			GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-			RAISE WARNING 'Could not modify % from % to %, got % (%)',
-				domain_name, old_domain_type, new_domain_type, SQLERRM, SQLSTATE USING DETAIL = detail;
-			RETURN;
-		END;
-	ELSE
-		RAISE DEBUG 'Deprecated domain (topology.% with type %) does not exist', domain_name, old_domain_type;
-		RETURN;
-	END IF;
 END;
 $$ LANGUAGE plpgsql;
 

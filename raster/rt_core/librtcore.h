@@ -337,6 +337,8 @@ void rt_set_handlers_options(rt_allocator allocator,
  * @return the pixel type's byte size
  */
 int rt_pixtype_size(rt_pixtype pixtype);
+/* Report an invalid pixel type under the calling function's name. */
+int rt_pixtype_size_for(const char *caller, rt_pixtype pixtype);
 
 /**
  * Return alignment requirements for data in the given pixel type.
@@ -775,8 +777,7 @@ rt_errorstate rt_band_get_pixel(rt_band band, int x, int y, double *value, int *
  * to check for pixels with value
  * @param npixels : return set of rt_pixel object or NULL
  *
- * @return -1 on error, otherwise the number of rt_pixel objects
- * in npixels
+ * @return number of rt_pixel objects in npixels, or zero after an error
  */
 uint32_t rt_band_get_nearest_pixel(rt_band band,
 				   int x,
@@ -795,13 +796,13 @@ uint32_t rt_band_get_nearest_pixel(rt_band band,
  * @param searchcount : the number of search values
  * @param pixels : pixels with the search value
  *
- * @return -1 on error, otherwise number of pixels
+ * @return number of pixels, or zero after an error
  */
-int rt_band_get_pixel_of_value(rt_band band,
-			       int exclude_nodata_value,
-			       double *searchset,
-			       int searchcount,
-			       rt_pixel *pixels);
+uint32_t rt_band_get_pixel_of_value(rt_band band,
+				    int exclude_nodata_value,
+				    double *searchset,
+				    int searchcount,
+				    rt_pixel *pixels);
 
 /**
  * Returns the minimal possible value for the band according to the pixel type.
@@ -819,7 +820,7 @@ double rt_band_get_min_value(rt_band band);
  *
  * @return TRUE if the band is only nodata values, FALSE otherwise
  */
-int rt_band_check_is_nodata(rt_band band);
+bool rt_band_check_is_nodata(rt_band band);
 
 /**
  * Compare clamped value to band's clamped NODATA value
@@ -1491,16 +1492,18 @@ rt_errorstate rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **peri
 /*
  * Compute skewed extent that covers unskewed extent.
  *
- * @param envelope : unskewed extent of type rt_envelope
- * @param skew : pointer to 2-element array (x, y) of skew
- * @param scale : pointer to 2-element array (x, y) of scale
- * @param tolerance : value between 0 and 1 where the smaller the tolerance
- * results in an extent approaching the "minimum" skewed extent.
- * If value <= 0, tolerance = 0.1.  If value > 1, tolerance = 1.
+ * @param extent : unskewed extent of type rt_envelope
+ * @param skew   : pointer to 2-element array {skew_x, skew_y}
+ * @param scale  : pointer to 2-element array {fabs(scale_x), fabs(scale_y)}
  *
- * @return skewed raster who's extent covers unskewed extent, NULL on error
+ * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
-rt_raster rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale, double tolerance);
+rt_raster
+rt_raster_compute_skewed_raster(
+	rt_envelope extent,
+	double *skew,
+	double *scale
+);
 
 /**
  * Get a raster pixel as a polygon.
@@ -1594,7 +1597,19 @@ rt_raster rt_raster_deserialize_with_size(const void *serialized, size_t seriali
  */
 rt_raster rt_raster_deserialize_pgraster(const void *serialized, size_t serialized_size, int header_only);
 
+/* Return 0 on overflow and leave result untouched. */
 int rt_util_size_mul(size_t left, size_t right, size_t *result);
+/* Accumulate up to limit, leaving size unchanged on failure. */
+int rt_util_size_add(size_t *size, size_t add, size_t limit);
+/* Convert a size validated by the caller or a distance between ordered pointers. */
+static inline size_t
+rt_util_size_from_signed(intmax_t value)
+{
+	assert(value >= 0);
+	return (size_t)value;
+}
+/* Check the inline band payload against limit. Pixel width comes from rt_pixtype_size_for. */
+int rt_band_data_size(const char *caller, uint16_t width, uint16_t height, int pixbytes, size_t limit, size_t *size);
 
 /**
  * Return TRUE if the raster is empty. i.e. is NULL, width = 0 or height = 0
@@ -2268,6 +2283,7 @@ int rt_util_gdal_driver_registered(const char *drv);
 	wrapper for GDALOpen and GDALOpenShared
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
+GDALDatasetH rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared);
 
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 

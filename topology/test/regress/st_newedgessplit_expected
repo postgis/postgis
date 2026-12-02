@@ -36,6 +36,14 @@ seq_reset|1|1|1
 robust.1|E1|N3
 robust.2|t|t
 Topology 'city_data' dropped
+sec112|Ttrue
+sec112|N1
+sec112|N2
+sec112|E1
+sec112|L1
+sec112|N3
+sec112|both_split_edges_referenced=true
+sec112|Topology 'sec112' dropped
 ---
 #5795|Regression test starting
 #5795|Create t5795

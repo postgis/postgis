@@ -1,6 +1,25 @@
 SELECT * FROM topology.layer;
 \d upgrade_test.feature
 
+DO $test$
+BEGIN
+  IF EXISTS (SELECT 1 FROM upgrade_test.domain_trigger_audit) THEN
+    RAISE EXCEPTION 'domain storage rewrite fired an application UPDATE trigger';
+  END IF;
+END
+$test$;
+
+DO $test$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM upgrade_test.domain_generated_carrier
+    WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+  ) THEN
+    RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+  END IF;
+END
+$test$;
+
 DO $$
 DECLARE
 	call_count integer;
@@ -72,6 +91,23 @@ SELECT topology.FixCorruptTopoGeometryColumn(schema_name, table_name, feature_co
 \d upgrade_test.feature
 -- See https://trac.osgeo.org/postgis/ticket/5102
 SELECT topology.CopyTopology('upgrade_test', 'upgrade_test_copy');
+DO $test$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM upgrade_test.domain_test
+    WHERE a = '{1,2}'::topology.topoelement
+      AND b = '{{2,3}}'::topology.topoelementarray
+  ) THEN
+    RAISE EXCEPTION 'topoelement domain storage was not rewritten';
+  END IF;
+END
+$test$;
+
+INSERT INTO upgrade_test.domain_test values (
+  '{1,2}'::topology.topoelement,
+  '{{2,3}}'::topology.topoelementarray
+);
+
 SELECT * FROM topology.layer;
 
 INSERT INTO upgrade_test.domain_test values (

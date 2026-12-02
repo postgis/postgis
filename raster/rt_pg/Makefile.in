@@ -157,7 +157,7 @@ rtpostgis_upgrade.sql.in: rtpostgis.sql ../../utils/create_upgrade.pl
 
 rtpostgis_upgrade.sql: ../../postgis/common_before_upgrade.sql rtpostgis_upgrade_cleanup.sql rtpostgis_upgrade.sql.in rtpostgis_drop.sql ../../postgis/common_after_upgrade.sql
 	echo 'BEGIN;' > $@
-	cat $^ | sed -e 's/^BEGIN;$$//' -e 's/^COMMIT;$$//' >> $@
+	cat $^ | sed -e 's/^BEGIN;$$//' -e 's/^COMMIT;$$//' | $(PERL) -pe "s/\@POSTGIS_UPGRADE_EXTENSION\@/postgis_raster/g" >> $@
 	echo 'COMMIT;' >> $@
 
 uninstall_rtpostgis.sql: rtpostgis.sql ../../utils/create_uninstall.pl

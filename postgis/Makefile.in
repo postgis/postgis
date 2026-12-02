@@ -252,7 +252,7 @@ postgis_upgrade.sql.in: postgis.sql ../utils/create_upgrade.pl
 
 postgis_upgrade.sql: common_before_upgrade.sql postgis_before_upgrade.sql postgis_upgrade.sql.in postgis_after_upgrade.sql common_after_upgrade.sql
 	echo "BEGIN;" > $@
-	cat $^ >> $@
+	cat $^ | $(PERL) -pe "s/\@POSTGIS_UPGRADE_EXTENSION\@/postgis/g" >> $@
 	echo "COMMIT;" >> $@
 
 # SQL objects are also dependent on postgis_config.h for PostgreSQL version

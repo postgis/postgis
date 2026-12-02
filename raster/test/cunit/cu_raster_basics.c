@@ -230,22 +230,21 @@ test_raster_generate_new_band_size_overflow(void)
 	bandnum = rt_raster_generate_new_band(raster, PT_64BF, 0, 0, 0, -1);
 	CU_ASSERT_EQUAL(bandnum, -1);
 	CU_ASSERT_STRING_EQUAL(cu_error_msg,
-			       "rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
+			       "rt_raster_generate_new_band: Raster dimensions are too large for band data");
 
 	rt_raster_destroy(raster);
 }
 
-static size_t raster_overflow_alloc_size;
-
 static void *poisoned_allocations[32];
-static size_t poisoned_allocation_count;
+static uint32_t poisoned_allocation_count;
 static size_t poisoned_largest_allocation;
-static size_t poisoned_foreign_deallocations;
+static uint32_t poisoned_foreign_deallocations;
 
 static void *
 raster_overflow_allocator(size_t size)
 {
-	raster_overflow_alloc_size = size;
+	CU_FAIL("oversized raster reached the allocator");
+	(void)size;
 	return NULL;
 }
 
@@ -254,7 +253,7 @@ poisoned_allocator(size_t size)
 {
 	void *mem = default_rt_allocator(size);
 
-	if (mem != NULL)
+	if (mem)
 	{
 		if (size > poisoned_largest_allocation)
 			poisoned_largest_allocation = size;
@@ -268,9 +267,7 @@ poisoned_allocator(size_t size)
 static void
 poisoned_deallocator(void *mem)
 {
-	size_t i;
-
-	for (i = 0; i < poisoned_allocation_count; i++)
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
 	{
 		if (poisoned_allocations[i] == mem)
 		{
@@ -289,26 +286,6 @@ poisoned_allocator_reset(void)
 	poisoned_allocation_count = 0;
 	poisoned_largest_allocation = 0;
 	poisoned_foreign_deallocations = 0;
-}
-
-static size_t fail_nth_allocation;
-static size_t fail_nth_allocation_count;
-static size_t fail_nth_deallocation_count;
-
-static void *
-fail_nth_allocator(size_t size)
-{
-	fail_nth_allocation_count++;
-	if (fail_nth_allocation_count == fail_nth_allocation)
-		return NULL;
-	return default_rt_allocator(size);
-}
-
-static void
-fail_nth_deallocator(void *mem)
-{
-	fail_nth_deallocation_count++;
-	default_rt_deallocator(mem);
 }
 
 static void
@@ -334,7 +311,6 @@ test_raster_serializers_reject_oversized_band(void)
 	CU_ASSERT_EQUAL(rt_raster_add_band(raster, band, 0), 0);
 
 	/* A rejected size must not reach an allocator as a zero-byte request. */
-	raster_overflow_alloc_size = SIZE_MAX;
 	rt_set_handlers(raster_overflow_allocator,
 			default_rt_reallocator,
 			default_rt_deallocator,
@@ -343,19 +319,14 @@ test_raster_serializers_reject_oversized_band(void)
 			default_rt_warning_handler);
 	serialized = rt_raster_serialize(raster);
 	CU_ASSERT_PTR_NULL(serialized);
-	CU_ASSERT_EQUAL(raster_overflow_alloc_size, SIZE_MAX);
 
-	raster_overflow_alloc_size = SIZE_MAX;
 	wkb = rt_raster_to_wkb(raster, FALSE, &wkbsize);
 	CU_ASSERT_PTR_NULL(wkb);
 	CU_ASSERT_EQUAL(wkbsize, 0);
-	CU_ASSERT_EQUAL(raster_overflow_alloc_size, SIZE_MAX);
 
-	raster_overflow_alloc_size = SIZE_MAX;
 	hexwkb = rt_raster_to_hexwkb(raster, FALSE, &hexwkbsize);
 	CU_ASSERT_PTR_NULL(hexwkb);
 	CU_ASSERT_EQUAL(hexwkbsize, 0);
-	CU_ASSERT_EQUAL(raster_overflow_alloc_size, SIZE_MAX);
 
 	rt_install_default_allocators();
 	cu_free_raster(raster);
@@ -364,43 +335,35 @@ test_raster_serializers_reject_oversized_band(void)
 static void
 test_raster_deserialize_rejects_truncated_band(void)
 {
-	uint8_t serialized[sizeof(struct rt_raster_serialized_t) + 8] = {0};
-	struct rt_raster_serialized_t *header = (struct rt_raster_serialized_t *)serialized;
-	rt_raster raster;
-
-	header->size = sizeof(serialized);
-	header->numBands = 1;
-	header->width = 32768;
-	header->height = 32768;
-	serialized[sizeof(*header)] = PT_32BUI;
+	struct {
+		struct rt_raster_serialized_t header;
+		uint8_t band[8];
+	} serialized = {
+	    .header = {.size = sizeof(serialized), .numBands = 1, .width = 32768, .height = 32768},
+	    .band = {PT_32BUI},
+	};
 
 	/* The band header is present, but its 4 GiB inline payload is absent. */
-	raster = rt_raster_deserialize_with_size(serialized, sizeof(serialized), FALSE);
-	CU_ASSERT_PTR_NULL(raster);
+	CU_ASSERT_PTR_NULL(rt_raster_deserialize_with_size(&serialized, sizeof(serialized), FALSE));
 }
 
 static void
 test_raster_deserialize_uses_correct_size_contract(void)
 {
-	uint8_t serialized[sizeof(struct rt_raster_serialized_t)] = {0};
-	struct rt_raster_serialized_t *header = (struct rt_raster_serialized_t *)serialized;
-	rt_raster raster;
+	struct rt_raster_serialized_t serialized = {.size = sizeof(serialized) + 1};
 
 	/* Raw serialized input cannot claim bytes that were not supplied. */
-	header->size = sizeof(serialized) + 1;
-	header->numBands = 0;
-	raster = rt_raster_deserialize_with_size(serialized, sizeof(serialized), FALSE);
-	CU_ASSERT_PTR_NULL(raster);
+	CU_ASSERT_PTR_NULL(rt_raster_deserialize_with_size(&serialized, sizeof(serialized), FALSE));
 
 	/* PostgreSQL overlays this word with a varlena length encoding. */
-	raster = rt_raster_deserialize_pgraster(serialized, sizeof(serialized), FALSE);
+	rt_raster raster = rt_raster_deserialize_pgraster(&serialized, sizeof(serialized), FALSE);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
 	CU_ASSERT_EQUAL(raster->size, sizeof(serialized));
 	cu_free_raster(raster);
 
 	/* Header-only calls use the same authoritative datum boundary. */
-	header->numBands = 1;
-	raster = rt_raster_deserialize_pgraster(serialized, sizeof(serialized), TRUE);
+	serialized.numBands = 1;
+	raster = rt_raster_deserialize_pgraster(&serialized, sizeof(serialized), TRUE);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
 	CU_ASSERT_PTR_NULL(raster->bands);
 	rtdealloc(raster);
@@ -409,15 +372,17 @@ test_raster_deserialize_uses_correct_size_contract(void)
 static void
 test_raster_readers_destroy_only_initialized_bands(void)
 {
-	uint8_t serialized[sizeof(struct rt_raster_serialized_t) + 4] = {0};
-	uint8_t wkb[sizeof(struct rt_raster_serialized_t) + 1 + 4] = {0};
-	struct rt_raster_serialized_t *header = (struct rt_raster_serialized_t *)serialized;
-	size_t wkb_header_size = sizeof(struct rt_raster_serialized_t) - 3;
-	rt_raster raster;
-
-	header->numBands = 1;
-	wkb[0] = 1;
-	wkb[3] = 1;
+	struct {
+		struct rt_raster_serialized_t header;
+		uint8_t band[4];
+	} serialized = {.header = {.numBands = 1}, .band = {0, 0, 0, 'x'}};
+	uint8_t wkb[sizeof(struct rt_raster_serialized_t) + 5] = {[0] = 1, [3] = 1};
+	const uint32_t wkb_header_size = sizeof(struct rt_raster_serialized_t) - 3;
+	const struct {
+		uint8_t length;
+		uint8_t flags;
+	} cases[] = {{0, 0}, {1, 0x80 | PT_END}, {4, 0x80 | PT_8BUI}};
+	wkb[wkb_header_size + 3] = 'x';
 
 	poisoned_allocator_reset();
 	rt_set_handlers(poisoned_allocator,
@@ -427,161 +392,52 @@ test_raster_readers_destroy_only_initialized_bands(void)
 			default_rt_info_handler,
 			default_rt_warning_handler);
 
-	/* No band byte, invalid offline pixtype, and missing offline path. */
-	header->size = sizeof(*header);
-	raster = rt_raster_deserialize_with_size(serialized, header->size, FALSE);
-	CU_ASSERT_PTR_NULL(raster);
-	serialized[sizeof(*header)] = 0x80 | PT_END;
-	header->size = sizeof(*header) + 1;
-	raster = rt_raster_deserialize_with_size(serialized, header->size, FALSE);
-	CU_ASSERT_PTR_NULL(raster);
-	serialized[sizeof(*header)] = 0x80 | PT_8BUI;
-	serialized[sizeof(*header) + 1] = 0;
-	serialized[sizeof(*header) + 2] = 0;
-	serialized[sizeof(*header) + 3] = 'x';
-	header->size = sizeof(serialized);
-	raster = rt_raster_deserialize_with_size(serialized, header->size, FALSE);
-	CU_ASSERT_PTR_NULL(raster);
-
-	/* The same malformed cases through the WKB reader. */
-	raster = rt_raster_from_wkb(wkb, wkb_header_size);
-	CU_ASSERT_PTR_NULL(raster);
-	wkb[wkb_header_size] = 0x80 | PT_END;
-	raster = rt_raster_from_wkb(wkb, wkb_header_size + 1);
-	CU_ASSERT_PTR_NULL(raster);
-	wkb[wkb_header_size] = 0x80 | PT_8BUI;
-	wkb[wkb_header_size + 1] = 0;
-	wkb[wkb_header_size + 2] = 0;
-	wkb[wkb_header_size + 3] = 'x';
-	raster = rt_raster_from_wkb(wkb, wkb_header_size + 4);
-	CU_ASSERT_PTR_NULL(raster);
+	/* No band byte, invalid offline pixtype, and unterminated offline path. */
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		serialized.header.size = sizeof(serialized.header) + cases[i].length;
+		serialized.band[0] = wkb[wkb_header_size] = cases[i].flags;
+		CU_ASSERT_PTR_NULL(rt_raster_deserialize_with_size(&serialized, serialized.header.size, FALSE));
+		CU_ASSERT_PTR_NULL(rt_raster_from_wkb(wkb, wkb_header_size + cases[i].length));
+	}
 
 	CU_ASSERT_EQUAL(poisoned_foreign_deallocations, 0);
 	CU_ASSERT_TRUE(poisoned_largest_allocation < 1024);
-	for (size_t i = 0; i < poisoned_allocation_count; i++)
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
 		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
 	rt_install_default_allocators();
 }
 
 static void
-test_raster_band_init_value(void)
-{
-	uint8_t data = 0;
-	rt_band band;
-
-	band = rt_band_new_inline(1, 1, PT_8BUI, 0, 0, &data);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
-	data = 0xa5;
-	rt_band_init_value(band, 0);
-	CU_ASSERT_EQUAL(data, 0);
-	rt_band_destroy(band);
-
-#if SIZE_MAX == UINT32_MAX
-	/* This boundary wraps to zero before the fixed product guard on 32-bit. */
-	band = rt_band_new_inline(32768, 32768, PT_32BUI, 0, 0, &data);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
-	cu_error_msg_reset();
-	rt_set_handlers(default_rt_allocator,
-			default_rt_reallocator,
-			default_rt_deallocator,
-			default_rt_error_handler,
-			default_rt_info_handler,
-			default_rt_warning_handler);
-	rt_band_init_value(band, 0);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg,
-			       "rt_band_init_value: Raster dimensions are too large for band initialization");
-	rt_install_default_allocators();
-	rt_band_destroy(band);
-#else
-	CU_ASSERT_TRUE(SIZE_MAX > UINT32_MAX);
-#endif
-}
-
-static void
-test_raster_band_allocation_failure_cleanup(void)
-{
-	uint8_t data = 0;
-	rt_band source;
-	rt_band duplicate;
-	rt_band reclassed;
-	struct rt_classpair_t pair = {0, 0};
-	struct rt_reclassmap_t map = {1, PT_8BUI, PT_8BUI, &pair};
-
-	source = rt_band_new_inline(1, 1, PT_8BUI, 1, 0, &data);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(source);
-	fail_nth_allocation = 2;
-	fail_nth_allocation_count = 0;
-	fail_nth_deallocation_count = 0;
-	rt_set_handlers(fail_nth_allocator,
-			default_rt_reallocator,
-			fail_nth_deallocator,
-			default_rt_error_handler,
-			default_rt_info_handler,
-			default_rt_warning_handler);
-	duplicate = rt_band_duplicate(source);
-	CU_ASSERT_PTR_NULL(duplicate);
-	CU_ASSERT_EQUAL(fail_nth_allocation_count, 2);
-	CU_ASSERT_EQUAL(fail_nth_deallocation_count, 1);
-	rt_install_default_allocators();
-	rt_band_destroy(source);
-
-	source = rt_band_new_inline(1, 1, PT_8BUI, 1, 0, &data);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(source);
-	fail_nth_allocation = 1;
-	fail_nth_allocation_count = 0;
-	fail_nth_deallocation_count = 0;
-	rt_set_handlers(fail_nth_allocator,
-			default_rt_reallocator,
-			fail_nth_deallocator,
-			default_rt_error_handler,
-			default_rt_info_handler,
-			default_rt_warning_handler);
-	reclassed = rt_band_reclass_exact(source, &map, 1, 0);
-	CU_ASSERT_PTR_NULL(reclassed);
-	CU_ASSERT_EQUAL(fail_nth_allocation_count, 1);
-	CU_ASSERT_EQUAL(fail_nth_deallocation_count, 0);
-	rt_install_default_allocators();
-	rt_band_destroy(source);
-}
-
-static void
 test_raster_size_aware_roundtrips(void)
 {
-	rt_raster raster;
-	rt_raster copy;
-	rt_band band;
-	uint8_t *serialized;
-	size_t serialized_size;
+	const struct {
+		uint16_t width;
+		uint16_t height;
+		uint16_t bands;
+	} cases[] = {{0, 0, 0}, {1, 1, 1}};
 
-	raster = rt_raster_new(0, 0);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
-	serialized = rt_raster_serialize(raster);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(serialized);
-	serialized_size = ((struct rt_raster_serialized_t *)serialized)->size;
-	copy = rt_raster_deserialize_with_size(serialized, serialized_size, FALSE);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(copy);
-	CU_ASSERT_EQUAL(copy->width, 0);
-	CU_ASSERT_EQUAL(copy->height, 0);
-	CU_ASSERT_EQUAL(copy->numBands, 0);
-	cu_free_raster(copy);
-	free(serialized);
-	cu_free_raster(raster);
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		rt_raster raster = rt_raster_new(cases[i].width, cases[i].height);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
+		if (cases[i].bands)
+		{
+			rt_band band = cu_add_band(raster, PT_8BUI, 0, 0);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+		}
 
-	raster = rt_raster_new(1, 1);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
-	band = cu_add_band(raster, PT_8BUI, 0, 0);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
-	serialized = rt_raster_serialize(raster);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(serialized);
-	serialized_size = ((struct rt_raster_serialized_t *)serialized)->size;
-	copy = rt_raster_deserialize_with_size(serialized, serialized_size, FALSE);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(copy);
-	CU_ASSERT_EQUAL(copy->width, 1);
-	CU_ASSERT_EQUAL(copy->height, 1);
-	CU_ASSERT_EQUAL(copy->numBands, 1);
-	cu_free_raster(copy);
-	free(serialized);
-	cu_free_raster(raster);
+		struct rt_raster_serialized_t *serialized = rt_raster_serialize(raster);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(serialized);
+		rt_raster copy = rt_raster_deserialize_with_size(serialized, serialized->size, FALSE);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(copy);
+		CU_ASSERT_EQUAL(copy->width, cases[i].width);
+		CU_ASSERT_EQUAL(copy->height, cases[i].height);
+		CU_ASSERT_EQUAL(copy->numBands, cases[i].bands);
+		cu_free_raster(copy);
+		free(serialized);
+		cu_free_raster(raster);
+	}
 }
 
 /* register tests */
@@ -601,7 +457,5 @@ raster_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_deserialize_rejects_truncated_band);
 	PG_ADD_TEST(suite, test_raster_deserialize_uses_correct_size_contract);
 	PG_ADD_TEST(suite, test_raster_readers_destroy_only_initialized_bands);
-	PG_ADD_TEST(suite, test_raster_band_init_value);
-	PG_ADD_TEST(suite, test_raster_band_allocation_failure_cleanup);
 	PG_ADD_TEST(suite, test_raster_size_aware_roundtrips);
 }

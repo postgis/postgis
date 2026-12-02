@@ -1,2 +1,11 @@
 #5384.geom|<Point srsName="EPSG:4326"><coordinates>0,0</coordinates></Point>
 #5384.geog|<Point srsName="EPSG:4326"><coordinates>0,0</coordinates></Point>
+#xmlnames.gml.good|t
+ERROR:  Invalid XML name for GML prefix
+#xmlnames.gml.escaped-id|t
+ERROR:  Invalid XML name for GML prefix
+ERROR:  Invalid XML name for KML prefix
+#xmlnames.geog.good-id|t
+#xmlnames.geog.escaped-id|t
+ERROR:  Invalid XML name for KML prefix
+ERROR:  Invalid XML name for X3D defid

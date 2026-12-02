@@ -1,4 +1,6 @@
 --set client_min_messages to DEBUG3;
+SELECT 'geography_by_name', ST_AsGeobuf(q, 'g') IS NOT NULL
+FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) AS q;
 SELECT 'T1', encode(ST_AsGeobuf(q, 'geom'), 'base64')
     FROM (SELECT ST_MakePoint(1.1, 2.1) AS geom) AS q;
 SELECT 'T2', encode(ST_AsGeobuf(q, 'geom'), 'base64')
@@ -36,3 +38,48 @@ FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 SELECT '#4916.b', ST_AsGeobuf(NULL::pg_class) over (order by b)
 FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 	         ('POINT(1 1)'::geometry, 'A0006', 302)) t(g, a, b);
+SELECT 'T11', encode(ST_AsGeobuf(q, 'geom'), 'base64')
+    FROM (SELECT 1::bigint AS geom) AS q;
+
+-- Reject rows with a different record layout instead of deforming them
+-- through the first row's cached descriptor.
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsGeobuf(v.r)
+        FROM (
+            SELECT ROW('POINT(0 0)'::geometry, 1::integer) AS r
+            UNION ALL
+            SELECT ROW(1::integer, 'POINT(1 1)'::geometry)
+        ) AS v;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'geobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'Geobuf accepted rows with different record layouts';
+END;
+$$;
+
+-- Empty polygon rings from hex WKB must not underflow the encoded point count.
+WITH geom AS (
+    SELECT '01030000000100000000000000'::geometry AS geom
+)
+SELECT 'empty_polygon_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;
+
+WITH geom AS (
+    SELECT '0103000000020000000500000000000000000000000000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000000000000000000000000000000000000000000000000000'::geometry AS geom
+)
+SELECT 'empty_hole_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;
+
+WITH geom AS (
+    SELECT '01060000000100000001030000000100000000000000'::geometry AS geom
+)
+SELECT 'empty_multipolygon_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT geom FROM geom) AS q;

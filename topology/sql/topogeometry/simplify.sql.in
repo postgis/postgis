@@ -72,11 +72,11 @@ BEGIN
       || ' AND '
       || ' pr.layer_id = ' || tg.layer_id
       || ' AND '
-      || ' id('||quote_ident(child_layer_info.feature_column)
-      || ') = pr.element_id '
+      || ' ('||quote_ident(child_layer_info.feature_column)
+      || ').id = pr.element_id '
       || ' AND '
-      || 'layer_id('||quote_ident(child_layer_info.feature_column)
-      || ') = pr.element_type ';
+      || '('||quote_ident(child_layer_info.feature_column)
+      || ').layer_id = pr.element_type ';
     RAISE DEBUG '%', sql;
     EXECUTE sql INTO geom;
 

@@ -140,13 +140,14 @@ BEGIN
   --
   -- Add constraints on TopoGeom column
   --
+  -- Select composite fields directly so field access is unambiguous.
   EXECUTE 'ALTER TABLE ' || tab::text
-    || ' ADD CONSTRAINT "check_topogeom_' || col || '" CHECK ('
-       'topology_id(' || quote_ident(col) || ') = ' || topoid
+    || ' ADD CONSTRAINT ' || quote_ident('check_topogeom_' || col) || ' CHECK ('
+       '(' || quote_ident(col) || ').topology_id = ' || topoid
     || ' AND '
-       'layer_id(' || quote_ident(col) || ') = ' || newlayer_id
+       '(' || quote_ident(col) || ').layer_id = ' || newlayer_id
     || ' AND '
-       'type(' || quote_ident(col) || ') = ' || intlayertype
+       '(' || quote_ident(col) || ').type = ' || intlayertype
     || ');';
 
   --

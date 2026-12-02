@@ -6905,25 +6905,40 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint(rastschema name, rasttable na
 	$$ LANGUAGE 'plpgsql' VOLATILE STRICT
 	COST 100;
 
+-- The constraint text is parsed with string functions and pieces of it are
+-- then cast to the type the column is supposed to have.  Any CHECK on a
+-- raster column can be made to match the pattern, and the name is the
+-- caller's to choose, so no amount of matching can tell a constraint
+-- AddRasterConstraints() wrote from one that only looks like it.  The cast is
+-- therefore allowed to fail: an unexpected value yields NULL for that one
+-- cell instead of breaking raster_columns for every reader of the table.
 CREATE OR REPLACE FUNCTION _raster_constraint_info_srid(rastschema name, rasttable name, rastcolumn name)
 	RETURNS integer AS $$
-	SELECT
-		regexp_replace(
-			split_part(s.consrc, ' = ', 2),
-			E'[\\(\\)]', '', 'g'
-		)::integer
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-		    FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%st_srid(% = %';
-	$$ LANGUAGE sql STABLE STRICT
+	DECLARE
+		info integer;
+	BEGIN
+		SELECT
+			regexp_replace(
+				split_part(s.consrc, ' = ', 2),
+				E'[\\(\\)]', '', 'g'
+			)::integer
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+			    FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%st_srid(% = %';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_raster_constraint_srid(rastschema name, rasttable name, rastcolumn name)
@@ -6975,34 +6990,41 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_srid(rastschema name, rasttab
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_scale(rastschema name, rasttable name, rastcolumn name, axis char)
 	RETURNS double precision AS $$
-	WITH c AS (SELECT
-		regexp_replace(
-			replace(
-				split_part(
-					split_part(s.consrc, ' = ', 2),
-					'::', 1
+	DECLARE
+		info double precision;
+	BEGIN
+		WITH c AS (SELECT
+			regexp_replace(
+				replace(
+					split_part(
+						split_part(s.consrc, ' = ', 2),
+						'::', 1
+					),
+					'round(', ''
 				),
-				'round(', ''
-			),
-			E'[ ''''\\(\\)]', '', 'g'
-		)::text AS val
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-		    FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%st_scale' || $4 || '(% = %')
--- if it is a comma separated list of two numbers then need to use round
-   SELECT CASE WHEN split_part(c.val,',', 2) > ''
-        THEN round( split_part(c.val, ',',1)::numeric, split_part(c.val,',',2)::integer )::float8
-        ELSE c.val::float8 END
-        FROM c;
-	$$ LANGUAGE sql STABLE STRICT
+				E'[ ''''\\(\\)]', '', 'g'
+			)::text AS val
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+			    FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%st_scale' || $4 || '(% = %')
+		SELECT CASE WHEN split_part(c.val,',', 2) > ''
+			THEN round(split_part(c.val, ',',1)::numeric, split_part(c.val,',',2)::integer)::float8
+			ELSE c.val::float8 END
+		INTO info
+		FROM c;
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_raster_constraint_scale(rastschema name, rasttable name, rastcolumn name, axis char)
@@ -7066,28 +7088,36 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_scale(rastschema name, rastta
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_blocksize(rastschema name, rasttable name, rastcolumn name, axis text)
 	RETURNS integer AS $$
-	SELECT
-		CASE
-			WHEN strpos(s.consrc, 'ANY (ARRAY[') > 0 THEN
-				split_part((substring(s.consrc FROM E'ARRAY\\[(.*?){1}\\]')), ',', 1)::integer
-			ELSE
-				regexp_replace(
-					split_part(s.consrc, '= ', 2),
-					E'[\\(\\)]', '', 'g'
-				)::integer
-			END
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%st_' || $4 || '(%= %';
-	$$ LANGUAGE sql STABLE STRICT
+	DECLARE
+		info integer;
+	BEGIN
+		SELECT
+			CASE
+				WHEN strpos(s.consrc, 'ANY (ARRAY[') > 0 THEN
+					split_part((substring(s.consrc FROM E'ARRAY\\[(.*?){1}\\]')), ',', 1)::integer
+				ELSE
+					regexp_replace(
+						split_part(s.consrc, '= ', 2),
+						E'[\\(\\)]', '', 'g'
+					)::integer
+				END
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%st_' || $4 || '(%= %';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_raster_constraint_blocksize(rastschema name, rasttable name, rastcolumn name, axis text)
@@ -7152,20 +7182,28 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_blocksize(rastschema name, ra
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_extent(rastschema name, rasttable name, rastcolumn name)
 	RETURNS geometry AS $$
-	SELECT
-		trim(both '''' from split_part(trim(split_part(s.consrc, ' @ ', 2)), '::', 1))::geometry
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%st_envelope(% @ %';
-	$$ LANGUAGE sql STABLE STRICT
+	DECLARE
+		info geometry;
+	BEGIN
+		SELECT
+			trim(both '''' from split_part(trim(split_part(s.consrc, ' @ ', 2)), '::', 1))::geometry
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%st_envelope(% @ %';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_raster_constraint_extent(rastschema name, rasttable name, rastcolumn name)
@@ -7471,23 +7509,31 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_regular_blocking(rastschema n
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_num_bands(rastschema name, rasttable name, rastcolumn name)
 	RETURNS integer AS $$
-	SELECT
-		regexp_replace(
-			split_part(s.consrc, ' = ', 2),
-			E'[\\(\\)]', '', 'g'
-		)::integer
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%st_numbands(%';
-	$$ LANGUAGE sql STABLE STRICT
+	DECLARE
+		info integer;
+	BEGIN
+		SELECT
+			regexp_replace(
+				split_part(s.consrc, ' = ', 2),
+				E'[\\(\\)]', '', 'g'
+			)::integer
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%st_numbands(%';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_raster_constraint_num_bands(rastschema name, rasttable name, rastcolumn name)
@@ -7538,28 +7584,36 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_num_bands(rastschema name, ra
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_pixel_types(rastschema name, rasttable name, rastcolumn name)
 	RETURNS text[] AS $$
-	SELECT
-		trim(
-			both '''' from split_part(
-				regexp_replace(
-					split_part(s.consrc, ' = ', 2),
-					E'[\\(\\)]', '', 'g'
-				),
-				'::', 1
-			)
-		)::text[]
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%_raster_constraint_pixel_types(%';
-	$$ LANGUAGE sql STABLE STRICT
+	DECLARE
+		info text[];
+	BEGIN
+		SELECT
+			trim(
+				both '''' from split_part(
+					regexp_replace(
+						split_part(s.consrc, ' = ', 2),
+						E'[\\(\\)]', '', 'g'
+					),
+					'::', 1
+				)
+			)::text[]
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%_raster_constraint_pixel_types(%';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _raster_constraint_pixel_types(rast raster)
@@ -7625,28 +7679,36 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_pixel_types(rastschema name, 
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_nodata_values(rastschema name, rasttable name, rastcolumn name)
 	RETURNS double precision[] AS $$
-	SELECT
-		trim(both '''' from
-			split_part(
-				regexp_replace(
-					split_part(s.consrc, ' = ', 2),
-					E'[\\(\\)]', '', 'g'
-				),
-				'::', 1
-			)
-		)::double precision[]
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%_raster_constraint_nodata_values(%';
-	$$ LANGUAGE sql STABLE STRICT;
+	DECLARE
+		info double precision[];
+	BEGIN
+		SELECT
+			trim(both '''' from
+				split_part(
+					regexp_replace(
+						split_part(s.consrc, ' = ', 2),
+						E'[\\(\\)]', '', 'g'
+					),
+					'::', 1
+				)
+			)::double precision[]
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%_raster_constraint_nodata_values(%';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT;
 
 -- Availability: 2.0.0
 -- Changed: 2.2.0
@@ -7718,28 +7780,36 @@ CREATE OR REPLACE FUNCTION _drop_raster_constraint_nodata_values(rastschema name
 
 CREATE OR REPLACE FUNCTION _raster_constraint_info_out_db(rastschema name, rasttable name, rastcolumn name)
 	RETURNS boolean[] AS $$
-	SELECT
-		trim(
-			both '''' from split_part(
-				regexp_replace(
-					split_part(s.consrc, ' = ', 2),
-					E'[\\(\\)]', '', 'g'
-				),
-				'::', 1
-			)
-		)::boolean[]
-	FROM pg_class c, pg_namespace n, pg_attribute a
-			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-			FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%_raster_constraint_out_db(%';
-	$$ LANGUAGE sql STABLE STRICT;
+	DECLARE
+		info boolean[];
+	BEGIN
+		SELECT
+			trim(
+				both '''' from split_part(
+					regexp_replace(
+						split_part(s.consrc, ' = ', 2),
+						E'[\\(\\)]', '', 'g'
+					),
+					'::', 1
+				)
+			)::boolean[]
+		INTO info
+		FROM pg_class c, pg_namespace n, pg_attribute a
+				, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+				FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%_raster_constraint_out_db(%';
+		RETURN info;
+	EXCEPTION WHEN others THEN
+		RETURN NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT;
 
 CREATE OR REPLACE FUNCTION _raster_constraint_out_db(rast raster)
 	RETURNS boolean[] AS
@@ -8344,24 +8414,41 @@ CREATE OR REPLACE VIEW raster_columns AS
 	FROM
 		pg_class c,
 		pg_attribute a,
-		pg_type t,
 		pg_namespace n
-	WHERE t.typname = 'raster'::name
-		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+	WHERE a.attisdropped = false
+		AND a.atttypid = '@extschema@.raster'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
-		AND c.relkind = ANY (ARRAY['r'::"char", 'v'::"char", 'm'::"char", 'f'::"char", 'p'::"char"] )
-		AND NOT pg_is_other_temp_schema(c.relnamespace)  AND has_table_privilege(c.oid, 'SELECT'::text);
+		AND c.relkind = ANY (ARRAY['r'::pg_catalog."char", 'v'::pg_catalog."char", 'm'::pg_catalog."char", 'f'::pg_catalog."char", 'p'::pg_catalog."char"] )
+		AND NOT pg_catalog.pg_is_other_temp_schema(c.relnamespace) AND pg_catalog.has_column_privilege(c.oid, a.attname,'SELECT'::text);
 
 ------------------------------------------------------------------------------
 -- overview constraint functions
 -------------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION _overview_constraint(ov raster, factor integer, refschema name, reftable name, refcolumn name)
-	RETURNS boolean AS
-	$$ SELECT COALESCE((SELECT TRUE FROM @extschema@.raster_columns WHERE r_table_catalog = current_database() AND r_table_schema = $3 AND r_table_name = $4 AND r_raster_column = $5), FALSE) $$
-	LANGUAGE 'sql' STABLE
+	RETURNS boolean AS $$
+	SELECT COALESCE((
+		SELECT TRUE
+		FROM pg_catalog.pg_class c
+		JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+		WHERE n.nspname = $3
+			AND c.relname = $4
+			AND a.attname = $5
+			AND a.attisdropped = false
+			AND a.atttypid = pg_catalog.pg_typeof($1)::pg_catalog.oid
+			AND c.relkind = ANY (ARRAY[
+				'r'::pg_catalog."char",
+				'v'::pg_catalog."char",
+				'm'::pg_catalog."char",
+				'f'::pg_catalog."char",
+				'p'::pg_catalog."char"
+			])
+			AND NOT pg_catalog.pg_is_other_temp_schema(c.relnamespace)
+			AND pg_catalog.has_column_privilege(c.oid, a.attname, 'SELECT'::text)
+	), FALSE)
+	$$ LANGUAGE 'sql' STABLE
 	COST 100;
 
 -- Changed: 3.1.2
@@ -8373,23 +8460,31 @@ CREATE OR REPLACE FUNCTION _overview_constraint_info(
 		OUT factor integer
 	)
 	AS $$
-	SELECT
-		split_part(split_part(s.consrc, '''::name', 1), '''', 2)::name,
-		split_part(split_part(s.consrc, '''::name', 2), '''', 2)::name,
-		split_part(split_part(s.consrc, '''::name', 3), '''', 2)::name,
-		trim(both from split_part(s.consrc, ',', 2))::integer
-	FROM pg_class c, pg_namespace n, pg_attribute a
-		, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
-		    FROM pg_constraint) AS s
-	WHERE n.nspname = $1
-		AND c.relname = $2
-		AND a.attname = $3
-		AND a.attrelid = c.oid
-		AND s.connamespace = n.oid
-		AND s.conrelid = c.oid
-		AND a.attnum = ANY (s.conkey)
-		AND s.consrc LIKE '%_overview_constraint(%' LIMIT 1
-	$$ LANGUAGE sql STABLE STRICT
+	BEGIN
+		SELECT
+			split_part(split_part(s.consrc, '''::name', 1), '''', 2)::name,
+			split_part(split_part(s.consrc, '''::name', 2), '''', 2)::name,
+			split_part(split_part(s.consrc, '''::name', 3), '''', 2)::name,
+			trim(both from split_part(s.consrc, ',', 2))::integer
+		INTO refschema, reftable, refcolumn, factor
+		FROM pg_class c, pg_namespace n, pg_attribute a
+			, (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
+			    FROM pg_constraint) AS s
+		WHERE n.nspname = $1
+			AND c.relname = $2
+			AND a.attname = $3
+			AND a.attrelid = c.oid
+			AND s.connamespace = n.oid
+			AND s.conrelid = c.oid
+			AND a.attnum = ANY (s.conkey)
+			AND s.consrc LIKE '%_overview_constraint(%' LIMIT 1;
+	EXCEPTION WHEN others THEN
+		refschema := NULL;
+		reftable := NULL;
+		refcolumn := NULL;
+		factor := NULL;
+	END;
+	$$ LANGUAGE 'plpgsql' STABLE STRICT
   COST 100;
 
 CREATE OR REPLACE FUNCTION _add_overview_constraint(
@@ -8444,20 +8539,42 @@ CREATE OR REPLACE VIEW raster_overviews AS
 		split_part(split_part(s.consrc, '''::name', 1), '''', 2)::name AS r_table_schema,
 		split_part(split_part(s.consrc, '''::name', 2), '''', 2)::name AS r_table_name,
 		split_part(split_part(s.consrc, '''::name', 3), '''', 2)::name AS r_raster_column,
-		trim(both from split_part(s.consrc, ',', 2))::integer AS overview_factor
+		-- This view parses the constraint text in its own body and so cannot
+		-- carry an exception handler.  Test the one field of it that is not
+		-- plain text before casting it, the way geometry_columns gates its
+		-- regex-parsed constraint text, rather than letting the cast fail:
+		-- a handler would mean a subtransaction per row, which PostgreSQL
+		-- refuses to start in a parallel worker.  Without any gate a CHECK
+		-- that merely looks like an overview constraint breaks the view for
+		-- every reader, and the constraint name is no help, being the
+		-- caller's to choose. pg_get_constraintdef() renders the factor as
+		-- bare decimal digits after a space. Reject more than ten digits, then
+		-- compare ten-digit values with INT_MAX before casting; equal-width
+		-- decimal strings sort numerically. split_part() yields '' when there
+		-- is no second field, which the pattern rejects.
+		CASE WHEN trim(both from split_part(s.consrc, ',', 2)) ~ '^[0-9]{1,10}$'
+			THEN CASE
+				WHEN length(trim(both from split_part(s.consrc, ',', 2))) < 10
+					OR trim(both from split_part(s.consrc, ',', 2)) <= '2147483647'
+				THEN trim(both from split_part(s.consrc, ',', 2))::integer
+			END
+		END AS overview_factor
 	FROM
 		pg_class c,
 		pg_attribute a,
-		pg_type t,
 		pg_namespace n,
 		(SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) As consrc
 		    FROM pg_constraint) AS s
-	WHERE t.typname = 'raster'::name
-		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+	WHERE a.attisdropped = false
+		AND a.atttypid = '@extschema@.raster'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
-		AND c.relkind = ANY(ARRAY['r'::char, 'v'::char, 'm'::char, 'f'::char])
+		AND c.relkind = ANY(ARRAY[
+			'r'::pg_catalog."char",
+			'v'::pg_catalog."char",
+			'm'::pg_catalog."char",
+			'f'::pg_catalog."char"
+		])
 		AND s.connamespace = n.oid
 		AND s.conrelid = c.oid
 		AND s.consrc LIKE '%_overview_constraint(%'
@@ -8784,10 +8901,10 @@ BEGIN
       --RAISE DEBUG 'sfx/sfy: %, %', sfx, sfy;
       --RAISE DEBUG 'tile extent %', te;
       sql := 'SELECT count(*),  @extschema@.ST_Clip(  @extschema@.ST_Union(  @extschema@.ST_SnapToGrid(  @extschema@.ST_Rescale(  @extschema@.ST_Clip(' || quote_ident(col)
-          || ',  @extschema@.ST_Expand($3, greatest($1,$2))),$1, $2, $6), $4, $5, $1, $2)), $3) g FROM ' || tab::text
+          || ',  @extschema@.ST_Expand($3, greatest($1,$2))),$1, $2, $6), $4, $5, $1, $2)), COALESCE(@extschema@.ST_Intersection($3, @extschema@.ST_Expand($7, abs($1) / 2.0, abs($2) / 2.0)), $3)) g FROM ' || tab::text
           || ' WHERE  @extschema@.ST_Intersects(' || quote_ident(col) || ', $3)';
       --RAISE DEBUG 'SQL: %', sql;
-      FOR rec IN EXECUTE sql USING sfx, sfy, te, ipx, ipy, algo LOOP
+      FOR rec IN EXECUTE sql USING sfx, sfy, te, ipx, ipy, algo, ext LOOP
         --RAISE DEBUG '% source tiles intersect target tile %,% with extent %', rec.count, tx, ty, te::@extschema@.box2d;
         IF rec.g IS NULL THEN
           RAISE WARNING 'No source tiles cover target tile %,% with extent %',
@@ -8837,7 +8954,7 @@ BEGIN
   IF sinfo.sfx IS NULL or sinfo.sfy IS NULL THEN
     RAISE EXCEPTION 'cannot create overview without scale constraint, try select AddRasterConstraints(''%'', ''%'');', tab::text, col;
   END IF;
-  IF sinfo.tw IS NULL or sinfo.tw IS NULL THEN
+  IF sinfo.tw IS NULL or sinfo.th IS NULL THEN
     RAISE EXCEPTION 'cannot create overview without tilesize constraint, try select AddRasterConstraints(''%'', ''%'');', tab::text, col;
   END IF;
   IF sinfo.ext IS NULL THEN
@@ -8850,7 +8967,7 @@ BEGIN
   ttab := 'o_' || factor || '_' || sinfo.tab;
   sql := 'CREATE TABLE ' || quote_ident(sinfo.sch)
       || '.' || quote_ident(ttab)
-      || ' AS SELECT @extschema@.ST_Retile($1, $2, $3, $4, $5, $6, $7) '
+      || ' AS SELECT @extschema@.ST_Retile($1, $2, $3, $4, $5, $6, $7, $8) '
       || quote_ident(col);
   EXECUTE sql USING tab, col, sinfo.ext,
                     sinfo.sfx * factor, sinfo.sfy * factor,

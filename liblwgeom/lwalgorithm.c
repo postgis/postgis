@@ -19,12 +19,14 @@
  **********************************************************************
  *
  * Copyright 2008 Paul Ramsey
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
-#include <ctype.h> /* for tolower */
+#include "lwascii.h"
+#include <limits.h>
 #include <stdbool.h>
 
 int
@@ -455,6 +457,8 @@ lwline_crossing_direction(const LWLINE *l1, const LWLINE *l2)
 
 	for (i = 1; i < pa2->npoints; i++)
 	{
+		int segment_first_cross = 0;
+		double segment_first_t = 0.0;
 
 		/* Update second point of q to next value */
 		q2 = getPoint2d_cp(pa2, i);
@@ -476,16 +480,26 @@ lwline_crossing_direction(const LWLINE *l1, const LWLINE *l2)
 			{
 				LWDEBUG(4, "this_cross == SEG_CROSS_LEFT");
 				cross_left++;
-				if (!first_cross)
-					first_cross = SEG_CROSS_LEFT;
 			}
 
 			if (this_cross == SEG_CROSS_RIGHT)
 			{
 				LWDEBUG(4, "this_cross == SEG_CROSS_RIGHT");
 				cross_right++;
-				if (!first_cross)
-					first_cross = SEG_CROSS_RIGHT;
+			}
+
+			/* Crossings on the same q segment need ordering along q. */
+			if (!first_cross && (this_cross == SEG_CROSS_LEFT || this_cross == SEG_CROSS_RIGHT))
+			{
+				const double dx = p2->x - p1->x;
+				const double dy = p2->y - p1->y;
+				const double t = ((p1->x - q1->x) * dy - (p1->y - q1->y) * dx) /
+						 ((q2->x - q1->x) * dy - (q2->y - q1->y) * dx);
+				if (!segment_first_cross || t < segment_first_t)
+				{
+					segment_first_cross = this_cross;
+					segment_first_t = t;
+				}
 			}
 
 			/*
@@ -507,6 +521,8 @@ lwline_crossing_direction(const LWLINE *l1, const LWLINE *l2)
 			p1 = p2;
 		}
 
+		if (!first_cross)
+			first_cross = segment_first_cross;
 		/* Turn second point of q into first point */
 		q1 = q2;
 	}
@@ -553,9 +569,24 @@ geohash_point(double longitude, double latitude, int precision)
 	double lat[2], lon[2], mid;
 	char bits[] = {16, 8, 4, 2, 1};
 	int bit = 0, ch = 0;
-	lwvarlena_t *v = lwalloc(precision + LWVARHDRSZ);
+	lwvarlena_t *v;
+	char *geohash;
+
+	/* precision + LWVARHDRSZ overflows int near INT_MAX and the negative
+	 * result reaches the allocator as an enormous size_t.  Zero is not an
+	 * error: lwgeom_geohash_precision() legitimately returns it for a box
+	 * wider than about 22 degrees in both axes, and the answer is then the
+	 * empty string. */
+	if (precision < 0 || (size_t)precision > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror(
+		    "Geohash precision is too large: %d (maximum %zu)", precision, LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+		return NULL;
+	}
+
+	v = lwalloc(precision + LWVARHDRSZ);
 	LWSIZE_SET(v->size, precision + LWVARHDRSZ);
-	char *geohash = v->data;
+	geohash = v->data;
 
 	lat[0] = -90.0;
 	lat[1] = 90.0;
@@ -688,7 +719,7 @@ decode_geohash_bbox(char *geohash, double *lat, double *lon, int precision)
 
 	for (int i = 0; i < precision; i++)
 	{
-		char c = tolower(geohash[i]);
+		char c = lw_ascii_tolower(geohash[i]);
 
 		/* Valid characters are all digits in base32 */
 		char *base32_pos = strchr(base32, c);
@@ -858,6 +889,11 @@ lwgeom_geohash(const LWGEOM *lwgeom, int precision)
 	if (precision <= 0)
 	{
 		precision = lwgeom_geohash_precision(gbox, &gbox_bounds);
+	}
+	else if (precision > 20)
+	{
+		/* Twenty characters hold the documented full double-precision point. */
+		precision = 20;
 	}
 
 	/*

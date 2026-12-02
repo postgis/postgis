@@ -30,9 +30,6 @@
 #include <math.h>
 #include <limits.h>
 
-/** Max depth in a geometry. Matches the default YYINITDEPTH for WKT */
-#define LW_PARSER_MAX_DEPTH 200
-
 /**
 * Used for passing the parse state between the parsing functions.
 */
@@ -368,7 +365,13 @@ static POINTARRAY* ptarray_from_wkb_state(wkb_parse_state *s)
 
 	if( s->has_z ) ndims++;
 	if( s->has_m ) ndims++;
-	pa_size = (size_t)npoints * ndims * WKB_DOUBLE_SIZE;
+	if (!lw_size_mul((size_t)npoints, ndims, &pa_size) ||
+	    !lw_size_mul(pa_size, WKB_DOUBLE_SIZE, &pa_size))
+	{
+		s->error = LW_TRUE;
+		lwerror("Pointarray length (%d) is too large", npoints);
+		return NULL;
+	}
 
 	/* Empty! */
 	if( npoints == 0 )

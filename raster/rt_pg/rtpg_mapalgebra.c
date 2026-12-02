@@ -101,7 +101,7 @@ typedef struct {
 
 typedef struct rtpg_nmapalgebra_arg_t *rtpg_nmapalgebra_arg;
 struct rtpg_nmapalgebra_arg_t {
-	int numraster;
+	uint32_t numraster;
 	rt_pgraster **pgraster;
 	rt_raster *raster;
 	uint8_t *isempty;  /* flag indicating if raster is empty */
@@ -166,11 +166,9 @@ rtpg_nmapalgebra_arg_init(void)
 static void
 rtpg_nmapalgebra_arg_destroy(rtpg_nmapalgebra_arg arg)
 {
-	int i = 0;
-
 	if (arg->raster != NULL)
 	{
-		for (i = 0; i < arg->numraster; i++)
+		for (uint32_t i = 0; i < arg->numraster; i++)
 		{
 			if (arg->raster[i] == NULL || !arg->ownsdata[i])
 				continue;
@@ -196,9 +194,9 @@ rtpg_nmapalgebra_arg_destroy(rtpg_nmapalgebra_arg arg)
 static int
 rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 				     ArrayType *array,
-				     int *allnull,
-				     int *allempty,
-				     int *noband)
+				     uint32_t *allnull,
+				     uint32_t *allempty,
+				     uint32_t *noband)
 {
 	Oid etype;
 	Datum *e;
@@ -206,14 +204,13 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 	int16 typlen;
 	bool typbyval;
 	char typalign;
-	int n = 0;
+	int nelems = 0;
+	uint32_t n;
 
 	HeapTupleHeader tup;
 	bool isnull;
 	Datum tupv;
 
-	int i;
-	int j;
 	int nband;
 
 	if (arg == NULL || array == NULL)
@@ -225,13 +222,14 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 	etype = ARR_ELEMTYPE(array);
 	get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
 
-	deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &n);
+	deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &nelems);
 
-	if (!n)
+	if (nelems <= 0)
 	{
 		elog(ERROR, "rtpg_nmapalgebra_rastbandarg_process: Invalid argument for rastbandarg");
 		return 0;
 	}
+	n = (uint32_t)nelems;
 
 	/* prep arg */
 	arg->numraster = n;
@@ -254,8 +252,8 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 	*allempty = 0;
 	*noband = 0;
 
-	/* process each element */
-	for (i = 0; i < n; i++)
+	/* Compact non-NULL inputs as they are processed. */
+	for (uint32_t i = 0, k = 0; i < n; i++)
 	{
 		if (nulls[i])
 		{
@@ -263,20 +261,21 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 			continue;
 		}
 
-		POSTGIS_RT_DEBUGF(4, "Processing rastbandarg at index %d", i);
+		POSTGIS_RT_DEBUGF(4, "Processing rastbandarg at index %u", i);
 
-		arg->raster[i] = NULL;
-		arg->isempty[i] = 0;
-		arg->ownsdata[i] = 1;
-		arg->nband[i] = 0;
-		arg->hasband[i] = 0;
+		arg->pgraster[k] = NULL;
+		arg->raster[k] = NULL;
+		arg->isempty[k] = 0;
+		arg->ownsdata[k] = 1;
+		arg->nband[k] = 0;
+		arg->hasband[k] = 0;
 
 		/* each element is a tuple */
 		tup = (HeapTupleHeader)DatumGetPointer(e[i]);
-		if (NULL == tup)
+		if (!tup)
 		{
 			elog(ERROR,
-			     "rtpg_nmapalgebra_rastbandarg_process: Invalid argument for rastbandarg at index %d",
+			     "rtpg_nmapalgebra_rastbandarg_process: Invalid argument for rastbandarg at index %u",
 			     i);
 			return 0;
 		}
@@ -287,52 +286,54 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 		if (isnull)
 		{
 			elog(NOTICE,
-			     "First argument (nband) of rastbandarg at index %d is NULL. Assuming NULL raster",
+			     "First argument (nband) of rastbandarg at index %u is NULL. Assuming NULL raster",
 			     i);
-			arg->isempty[i] = 1;
-			arg->ownsdata[i] = 0;
+			arg->isempty[k] = 1;
+			arg->ownsdata[k] = 0;
 
 			(*allnull)++;
 			(*allempty)++;
 			(*noband)++;
 
+			k++;
 			continue;
 		}
 
-		arg->pgraster[i] = (rt_pgraster *)PG_DETOAST_DATUM(tupv);
+		arg->pgraster[k] = (rt_pgraster *)PG_DETOAST_DATUM(tupv);
 
 		/* see if this is a copy of an existing pgraster */
-		for (j = 0; j < i; j++)
+		for (uint32_t j = 0; j < k; j++)
 		{
-			if (!arg->isempty[j] && (arg->pgraster[i] == arg->pgraster[j]))
+			if (!arg->isempty[j] && (arg->pgraster[k] == arg->pgraster[j]))
 			{
 				POSTGIS_RT_DEBUG(4, "raster matching existing same raster found");
-				arg->raster[i] = arg->raster[j];
-				arg->ownsdata[i] = 0;
+				arg->raster[k] = arg->raster[j];
+				arg->ownsdata[k] = 0;
 				break;
 			}
 		}
 
-		if (arg->ownsdata[i])
+		if (arg->ownsdata[k])
 		{
 			POSTGIS_RT_DEBUG(4, "deserializing raster");
-			arg->raster[i] = rt_raster_deserialize(arg->pgraster[i], FALSE);
-			if (arg->raster[i] == NULL)
+			arg->raster[k] = rt_raster_deserialize(arg->pgraster[k], FALSE);
+			if (arg->raster[k] == NULL)
 			{
 				elog(ERROR,
-				     "rtpg_nmapalgebra_rastbandarg_process: Could not deserialize raster at index %d",
+				     "rtpg_nmapalgebra_rastbandarg_process: Could not deserialize raster at index %u",
 				     i);
 				return 0;
 			}
 		}
 
 		/* is raster empty? */
-		arg->isempty[i] = rt_raster_is_empty(arg->raster[i]);
-		if (arg->isempty[i])
+		arg->isempty[k] = rt_raster_is_empty(arg->raster[k]);
+		if (arg->isempty[k])
 		{
 			(*allempty)++;
 			(*noband)++;
 
+			k++;
 			continue;
 		}
 
@@ -343,7 +344,7 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 		{
 			nband = 1;
 			elog(NOTICE,
-			     "First argument (nband) of rastbandarg at index %d is NULL. Assuming nband = %d",
+			     "First argument (nband) of rastbandarg at index %u is NULL. Assuming nband = %d",
 			     i,
 			     nband);
 		}
@@ -354,18 +355,24 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 		{
 			elog(
 			    ERROR,
-			    "rtpg_nmapalgebra_rastbandarg_process: Band number provided for rastbandarg at index %d must be greater than zero (1-based)",
+			    "rtpg_nmapalgebra_rastbandarg_process: Band number provided for rastbandarg at index %u must be greater than zero (1-based)",
 			    i);
 			return 0;
 		}
 
-		arg->nband[i] = nband - 1;
-		arg->hasband[i] = rt_raster_has_band(arg->raster[i], arg->nband[i]);
-		if (!arg->hasband[i])
+		arg->nband[k] = nband - 1;
+		arg->hasband[k] = rt_raster_has_band(arg->raster[k], arg->nband[k]);
+		if (!arg->hasband[k])
 		{
 			(*noband)++;
 			POSTGIS_RT_DEBUGF(4, "Band at index %d not found in raster", nband);
 		}
+		k++;
+	}
+	if (!arg->numraster)
+	{
+		elog(ERROR, "rtpg_nmapalgebra_rastbandarg_process: Invalid argument for rastbandarg");
+		return 0;
 	}
 
 	if (arg->numraster < n)
@@ -386,7 +393,7 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 		}
 	}
 
-	POSTGIS_RT_DEBUGF(4, "arg->numraster = %d", arg->numraster);
+	POSTGIS_RT_DEBUGF(4, "arg->numraster = %u", arg->numraster);
 
 	return 1;
 }
@@ -564,11 +571,12 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 	int *maskDims;
 	int x, y;
 
-	int i = 0;
+	uint32_t i = 0;
+	uint32_t raster_index = 0;
 	int noerr = 0;
-	int allnull = 0;
-	int allempty = 0;
-	int noband = 0;
+	uint32_t allnull = 0;
+	uint32_t allempty = 0;
+	uint32_t noband = 0;
 
 	rt_raster raster = NULL;
 	rt_band band = NULL;
@@ -595,7 +603,7 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	POSTGIS_RT_DEBUGF(4, "allnull, allempty, noband = %d, %d, %d", allnull, allempty, noband);
+	POSTGIS_RT_DEBUGF(4, "allnull, allempty, noband = %u, %u, %u", allnull, allempty, noband);
 
 	/* all rasters are NULL, return NULL */
 	if (allnull == arg->numraster)
@@ -644,6 +652,7 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		elog(ERROR, "RASTER_nMapAlgebra: Distance for X and Y axis must be greater than or equal to zero");
 		PG_RETURN_NULL();
 	}
+	rtpg_assert_neighborhood_size("RASTER_nMapAlgebra", arg->distance[0], arg->distance[1]);
 
 	/* extent type (5) */
 	if (!PG_ARGISNULL(5))
@@ -754,7 +763,7 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		/* allocate mem for mask array */
 		arg->mask->values = palloc(sizeof(double *) * maskDims[0]);
 		arg->mask->nodata = palloc(sizeof(int *) * maskDims[0]);
-		for (i = 0; i < maskDims[0]; i++)
+		for (int i = 0; i < maskDims[0]; i++)
 		{
 			arg->mask->values[i] = (double *)palloc(sizeof(double) * maskDims[1]);
 			arg->mask->nodata[i] = (int *)palloc(sizeof(int) * maskDims[1]);
@@ -788,9 +797,11 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 			}
 		}
 
-		/*set mask dimensions*/
-		arg->mask->dimx = maskDims[0];
-		arg->mask->dimy = maskDims[1];
+		/* PostgreSQL reports array dimensions as rows, columns; raster
+		 * neighborhoods use x, y distances.  Keep both orders explicit so
+		 * non-square masks address the intended axis. */
+		arg->mask->dimx = maskDims[1];
+		arg->mask->dimy = maskDims[0];
 		if (maskDims[0] == 1 && maskDims[1] == 1)
 		{
 			arg->distance[0] = 0;
@@ -798,8 +809,8 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		}
 		else
 		{
-			arg->distance[0] = maskDims[0] % 2;
-			arg->distance[1] = maskDims[1] % 2;
+			arg->distance[0] = (maskDims[1] - 1) / 2;
+			arg->distance[1] = (maskDims[0] - 1) / 2;
 		}
 	} /*end if else argisnull*/
 
@@ -919,6 +930,15 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 			    NOTICE,
 			    "Function provided is VOLATILE. Unless required and for best performance, function should be IMMUTABLE or STABLE");
 
+		{
+			const Oid expected[3] = {FLOAT8ARRAYOID, INT4ARRAYOID, TEXTARRAYOID};
+			rtpg_assert_callback("RASTER_nMapAlgebra",
+					     arg->callback.ufc_noid,
+					     InvalidOid,
+					     arg->callback.ufl_info.fn_nargs,
+					     expected);
+		}
+
 		/* prep function call data */
 		InitFunctionCallInfoData(*(arg->callback.ufc_info),
 					 &(arg->callback.ufl_info),
@@ -971,17 +991,21 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		break;
 	}
 	/* find first viable band */
-	if (!arg->hasband[i])
+	raster_index = i;
+	if (!arg->hasband[raster_index])
 	{
-		for (i = 0; i < arg->numraster; i++)
+		for (uint32_t band_index = 0; band_index < arg->numraster; band_index++)
 		{
-			if (arg->hasband[i])
+			if (arg->hasband[band_index])
+			{
+				raster_index = band_index;
 				break;
+			}
 		}
-		if (i >= arg->numraster)
-			i = arg->numraster - 1;
+		if (!arg->hasband[raster_index])
+			raster_index = arg->numraster - 1;
 	}
-	band = rt_raster_get_band(arg->raster[i], arg->nband[i]);
+	band = rt_raster_get_band(arg->raster[raster_index], arg->nband[raster_index]);
 
 	/* set pixel type if PT_END */
 	if (arg->pixtype == PT_END)
@@ -1010,11 +1034,11 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 	}
 
 	/* set itrset */
-	for (i = 0; i < arg->numraster; i++)
+	for (uint32_t iterator_index = 0; iterator_index < arg->numraster; iterator_index++)
 	{
-		itrset[i].raster = arg->raster[i];
-		itrset[i].nband = arg->nband[i];
-		itrset[i].nbnodata = 1;
+		itrset[iterator_index].raster = arg->raster[iterator_index];
+		itrset[iterator_index].nband = arg->nband[iterator_index];
+		itrset[iterator_index].nbnodata = 1;
 	}
 
 	/* pass everything to iterator */
@@ -1095,7 +1119,6 @@ static rtpg_nmapalgebraexpr_arg
 rtpg_nmapalgebraexpr_arg_init(int cnt, char **kw)
 {
 	rtpg_nmapalgebraexpr_arg arg = NULL;
-	int i = 0;
 
 	arg = palloc(sizeof(struct rtpg_nmapalgebraexpr_arg_t));
 	if (arg == NULL)
@@ -1115,7 +1138,7 @@ rtpg_nmapalgebraexpr_arg_init(int cnt, char **kw)
 	arg->callback.kw.val = kw;
 
 	arg->callback.exprcount = 3;
-	for (i = 0; i < arg->callback.exprcount; i++)
+	for (int i = 0; i < arg->callback.exprcount; i++)
 	{
 		arg->callback.expr[i].spi_plan = NULL;
 		arg->callback.expr[i].spi_argcount = 0;
@@ -1417,15 +1440,15 @@ RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS)
 	rt_iterator itrset;
 	uint16_t exprpos[3] = {1, 4, 5};
 
-	int i = 0;
+	uint32_t i = 0;
 	int j = 0;
 	int k = 0;
 
-	int numraster = 0;
+	uint32_t numraster = 0;
 	int err = 0;
-	int allnull = 0;
-	int allempty = 0;
-	int noband = 0;
+	uint32_t allnull = 0;
+	uint32_t allempty = 0;
+	uint32_t noband = 0;
 	int len = 0;
 
 	TupleDesc tupdesc;
@@ -1471,7 +1494,7 @@ RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	POSTGIS_RT_DEBUGF(4, "allnull, allempty, noband = %d, %d, %d", allnull, allempty, noband);
+	POSTGIS_RT_DEBUGF(4, "allnull, allempty, noband = %u, %u, %u", allnull, allempty, noband);
 
 	/* all rasters are NULL, return NULL */
 	if (allnull == arg->bandarg->numraster)
@@ -1584,7 +1607,7 @@ RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS)
 			4 - nodata1expr => spi_plan[1]
 			5 - nodata2expr => spi_plan[2]
 	*/
-	for (i = 0; i < arg->callback.exprcount; i++)
+	for (int i = 0; i < arg->callback.exprcount; i++)
 	{
 		char *expr = NULL;
 		char *tmp = NULL;
@@ -1889,31 +1912,29 @@ struct rtpg_union_band_arg_t {
 	int nband; /* source raster's band index, 0-based */
 	rtpg_union_type uniontype;
 
-	int numraster;
+	uint32_t numraster;
 	rt_raster *raster;
 };
 
 typedef struct rtpg_union_arg_t *rtpg_union_arg;
 struct rtpg_union_arg_t {
-	int numband; /* number of bandargs */
+	uint32_t numband; /* number of bandargs */
 	rtpg_union_band_arg bandarg;
 };
 
 static void
 rtpg_union_arg_destroy(rtpg_union_arg arg)
 {
-	int i = 0;
-	int j = 0;
 	int k = 0;
 
 	if (arg->bandarg != NULL)
 	{
-		for (i = 0; i < arg->numband; i++)
+		for (uint32_t i = 0; i < arg->numband; i++)
 		{
 			if (!arg->bandarg[i].numraster)
 				continue;
 
-			for (j = 0; j < arg->bandarg[i].numraster; j++)
+			for (uint32_t j = 0; j < arg->bandarg[i].numraster; j++)
 			{
 				if (arg->bandarg[i].raster[j] == NULL)
 					continue;
@@ -2091,13 +2112,13 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 	int16 typlen;
 	bool typbyval;
 	char typalign;
-	int n = 0;
+	int nelems = 0;
+	uint32_t n;
 
 	HeapTupleHeader tup;
 	bool isnull;
 	Datum tupv;
 
-	int i;
 	int nband = 1;
 	char *utypename = NULL;
 	rtpg_union_type utype = UT_LAST;
@@ -2105,13 +2126,14 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 	etype = ARR_ELEMTYPE(array);
 	get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
 
-	deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &n);
+	deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &nelems);
 
-	if (!n)
+	if (nelems <= 0)
 	{
 		elog(ERROR, "rtpg_union_unionarg_process: Invalid argument for unionarg");
 		return 0;
 	}
+	n = (uint32_t)nelems;
 
 	/* prep arg */
 	arg->numband = n;
@@ -2122,8 +2144,8 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 		return 0;
 	}
 
-	/* process each element */
-	for (i = 0; i < n; i++)
+	/* Compact non-NULL inputs as they are processed. */
+	for (uint32_t i = 0, k = 0; i < n; i++)
 	{
 		if (nulls[i])
 		{
@@ -2131,11 +2153,11 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 			continue;
 		}
 
-		POSTGIS_RT_DEBUGF(4, "Processing unionarg at index %d", i);
+		POSTGIS_RT_DEBUGF(4, "Processing unionarg at index %u", i);
 
 		/* each element is a tuple */
 		tup = (HeapTupleHeader)DatumGetPointer(e[i]);
-		if (NULL == tup)
+		if (!tup)
 		{
 			elog(ERROR, "rtpg_union_unionarg_process: Invalid argument for unionarg");
 			return 0;
@@ -2170,16 +2192,22 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 			utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
 		}
 
-		arg->bandarg[i].uniontype = utype;
-		arg->bandarg[i].nband = nband - 1;
-		arg->bandarg[i].raster = NULL;
+		arg->bandarg[k].uniontype = utype;
+		arg->bandarg[k].nband = nband - 1;
+		arg->bandarg[k].raster = NULL;
 
 		if (utype != UT_MEAN && utype != UT_RANGE)
 		{
-			arg->bandarg[i].numraster = 1;
+			arg->bandarg[k].numraster = 1;
 		}
 		else
-			arg->bandarg[i].numraster = 2;
+			arg->bandarg[k].numraster = 2;
+		k++;
+	}
+	if (!arg->numband)
+	{
+		elog(ERROR, "rtpg_union_unionarg_process: Invalid argument for unionarg");
+		return 0;
 	}
 
 	if (arg->numband < n)
@@ -2199,8 +2227,8 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 static int
 rtpg_union_noarg(rtpg_union_arg arg, rt_raster raster)
 {
-	int numbands;
-	int i;
+	uint32_t numbands;
+	uint32_t first_new_band;
 
 	if (rt_raster_is_empty(raster))
 		return 1;
@@ -2221,11 +2249,11 @@ rtpg_union_noarg(rtpg_union_arg arg, rt_raster raster)
 		return 0;
 	}
 
-	i = arg->numband;
+	first_new_band = arg->numband;
 	arg->numband = numbands;
-	for (; i < arg->numband; i++)
+	for (uint32_t i = first_new_band; i < arg->numband; i++)
 	{
-		POSTGIS_RT_DEBUGF(4, "Adding bandarg for band at index %d", i);
+		POSTGIS_RT_DEBUGF(4, "Adding bandarg for band at index %u", i);
 		arg->bandarg[i].uniontype = UT_LAST;
 		arg->bandarg[i].nband = i;
 		arg->bandarg[i].numraster = 1;
@@ -2275,8 +2303,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	double _offset[4] = {0.};
 	int nbnodata = 0; /* 1 if adding bands */
 
-	int i = 0;
-	int j = 0;
 	int k = 0;
 
 	rt_iterator itrset;
@@ -2367,8 +2393,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 			{
 			/* UNION type */
 			case TEXTOID: {
-				int idx = 0;
-				int numband = 0;
+				uint32_t idx = 0;
+				uint32_t numband = 0;
 
 				POSTGIS_RT_DEBUG(4, "Processing arg 3 as UNION type");
 				nbnodata = 1;
@@ -2377,13 +2403,13 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
 				POSTGIS_RT_DEBUGF(4, "Union type: %s", utypename);
 
-				POSTGIS_RT_DEBUGF(4, "iwr->numband: %d", iwr->numband);
+				POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
 				/* see if we need to append new bands */
 				if (raster)
 				{
 					idx = iwr->numband;
 					numband = rt_raster_get_num_bands(raster);
-					POSTGIS_RT_DEBUGF(4, "numband: %d", numband);
+					POSTGIS_RT_DEBUGF(4, "numband: %u", numband);
 
 					/* only worry about appended bands */
 					if (numband > iwr->numband)
@@ -2392,8 +2418,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 
 				if (!iwr->numband)
 					iwr->numband = 1;
-				POSTGIS_RT_DEBUGF(4, "iwr->numband: %d", iwr->numband);
-				POSTGIS_RT_DEBUGF(4, "numband, idx: %d, %d", numband, idx);
+				POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
+				POSTGIS_RT_DEBUGF(4, "numband, idx: %u, %u", numband, idx);
 
 				/* bandarg set. only possible after the first call to function */
 				if (iwr->bandarg)
@@ -2432,7 +2458,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				}
 
 				/* set initial values for bands that are "new" */
-				for (i = idx; i < iwr->numband; i++)
+				for (uint32_t i = idx; i < iwr->numband; i++)
 				{
 					iwr->bandarg[i].uniontype = utype;
 					iwr->bandarg[i].nband = i;
@@ -2522,7 +2548,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 		}
 
 		/* UNION type */
-		if (nargs > 3 && !PG_ARGISNULL(3))
+		/* bandarg is only set when the band argument is not NULL */
+		if (nargs > 3 && !PG_ARGISNULL(3) && iwr->numband > 0)
 		{
 			utypename = text_to_cstring(PG_GETARG_TEXT_P(3));
 			utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
@@ -2536,15 +2563,15 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 		}
 
 		/* allocate space for pointers to rt_raster */
-		for (i = 0; i < iwr->numband; i++)
+		for (uint32_t i = 0; i < iwr->numband; i++)
 		{
-			POSTGIS_RT_DEBUGF(4, "iwr->bandarg[%d].raster @ %p", i, iwr->bandarg[i].raster);
+			POSTGIS_RT_DEBUGF(4, "iwr->bandarg[%u].raster @ %p", i, iwr->bandarg[i].raster);
 
 			/* no need to allocate */
 			if (iwr->bandarg[i].raster != NULL)
 				continue;
 
-			POSTGIS_RT_DEBUGF(4, "Allocating space for working rasters of band %d", i);
+			POSTGIS_RT_DEBUGF(4, "Allocating space for working rasters of band %u", i);
 
 			iwr->bandarg[i].raster = (rt_raster *)palloc(sizeof(rt_raster) * iwr->bandarg[i].numraster);
 			if (iwr->bandarg[i].raster == NULL)
@@ -2567,7 +2594,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 			/* add new working rt_raster but only if working raster already exists */
 			if (i > 0 && !rt_raster_is_empty(iwr->bandarg[0].raster[0]))
 			{
-				for (j = 0; j < iwr->bandarg[i].numraster; j++)
+				for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
 				{
 					iwr->bandarg[i].raster[j] =
 					    rt_raster_clone(iwr->bandarg[0].raster[0], 0); /* shallow clone */
@@ -2629,11 +2656,11 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	}
 
 	/* by band to UNION */
-	for (i = 0; i < iwr->numband; i++)
+	for (uint32_t i = 0; i < iwr->numband; i++)
 	{
 
 		/* by raster */
-		for (j = 0; j < iwr->bandarg[i].numraster; j++)
+		for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
 		{
 			reuserast = 0;
 
@@ -3030,8 +3057,6 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 	rt_raster _raster = NULL;
 	rt_pgraster *pgraster = NULL;
 
-	int i = 0;
-	int j = 0;
 	rt_iterator itrset = NULL;
 	rt_band _band = NULL;
 	int noerr = 1;
@@ -3064,10 +3089,16 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	for (i = 0; i < iwr->numband; i++)
+	for (uint32_t i = 0; i < iwr->numband; i++)
 	{
 		if (iwr->bandarg[i].uniontype == UT_MEAN || iwr->bandarg[i].uniontype == UT_RANGE)
 		{
+			/* nothing was unioned for this band */
+			if (iwr->bandarg[i].raster[0] == NULL || iwr->bandarg[i].raster[1] == NULL ||
+			    !rt_raster_has_band(iwr->bandarg[i].raster[0], 0) ||
+			    !rt_raster_has_band(iwr->bandarg[i].raster[1], 0))
+				continue;
+
 			/* raster containing the SUM or MAX is at index 1 */
 			_band = rt_raster_get_band(iwr->bandarg[i].raster[1], 0);
 
@@ -3137,15 +3168,15 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 				continue;
 		}
 
-		/* first band, _rtn doesn't exist */
-		if (i < 1)
+		/* The first available band creates the result raster. */
+		if (_rtn == NULL)
 		{
 			uint32_t bandNums[1] = {0};
 			_rtn = rt_raster_from_band(_raster, bandNums, 1);
 			status = (_rtn == NULL) ? -1 : 0;
 		}
 		else
-			status = rt_raster_copy_band(_rtn, _raster, 0, i);
+			status = rt_raster_copy_band(_rtn, _raster, 0, rt_raster_get_num_bands(_rtn));
 
 		POSTGIS_RT_DEBUG(4, "destroying source rasters");
 
@@ -3155,7 +3186,7 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 			rt_raster_destroy(_raster);
 		}
 
-		for (j = 0; j < iwr->bandarg[i].numraster; j++)
+		for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
 		{
 			if (iwr->bandarg[i].raster[j] == NULL)
 				continue;
@@ -3569,7 +3600,8 @@ RASTER_clip(PG_FUNCTION_ARGS)
 		deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &k);
 
 		/* it doesn't matter if there are more nodataval */
-		for (i = 0, j = 0; i < arg->numbands; i++, j++)
+		/* an empty array has no element to cap j to, so skip the loop */
+		for (i = 0, j = 0; k > 0 && i < arg->numbands; i++, j++)
 		{
 			/* cap j to the last nodataval element */
 			if (j >= k)
@@ -4059,7 +4091,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 				for (c = 0; c < dash_n; c++)
 				{
 					/* need to handle: (-9999-100 -> "(", "9999", "100" */
-					if (c < 1 && strlen(dash_set[c]) == 1 &&
+					if (c < 1 && c + 1 < dash_n && strlen(dash_set[c]) == 1 &&
 					    (strchr(dash_set[c], '(') != NULL || strchr(dash_set[c], '[') != NULL ||
 					     strchr(dash_set[c], ')') != NULL || strchr(dash_set[c], ']') != NULL))
 					{
@@ -6019,6 +6051,16 @@ RASTER_mapAlgebraFct(PG_FUNCTION_ARGS)
 	else
 		k = 2;
 
+	{
+		const Oid expected2[2] = {FLOAT8OID, TEXTARRAYOID};
+		const Oid expected3[3] = {FLOAT8OID, INT4ARRAYOID, TEXTARRAYOID};
+		rtpg_assert_callback("RASTER_mapAlgebraFct",
+				     oid,
+				     FLOAT8OID,
+				     cbinfo.fn_nargs,
+				     cbinfo.fn_nargs == 2 ? expected2 : expected3);
+	}
+
 	if (func_volatile(oid) == 'v')
 	{
 		elog(
@@ -6476,6 +6518,11 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
+	{
+		const Oid expected[3] = {FLOAT8ARRAYOID, TEXTOID, TEXTARRAYOID};
+		rtpg_assert_callback("RASTER_mapAlgebraFctNgb", oid, FLOAT8OID, cbinfo.fn_nargs, expected);
+	}
+
 	if (func_volatile(oid) == 'v')
 	{
 		elog(
@@ -6595,7 +6642,6 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 	}
 
 	ngbwidth = PG_GETARG_INT32(3);
-	winwidth = ngbwidth * 2 + 1;
 
 	/* Get the height of the neighborhood */
 	if (PG_ARGISNULL(4) || PG_GETARG_INT32(4) <= 0)
@@ -6621,6 +6667,8 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 	}
 
 	ngbheight = PG_GETARG_INT32(4);
+	rtpg_assert_neighborhood_size("RASTER_mapAlgebraFctNgb", ngbwidth, ngbheight);
+	winwidth = ngbwidth * 2 + 1;
 	winheight = ngbheight * 2 + 1;
 
 	/* Get the type of NODATA behavior for the neighborhoods. */
@@ -7275,9 +7323,10 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		break;
 	}
 
-	/* both rasters do not have specified bands */
-	if ((!_isempty[0] && !rt_raster_has_band(_rast[0], bandindex[0] - 1)) &&
-	    (!_isempty[1] && !rt_raster_has_band(_rast[1], bandindex[1] - 1)))
+	/* neither raster provides the specified band */
+	/* an empty raster never does, so it counts as missing here */
+	if ((_isempty[0] || !rt_raster_has_band(_rast[0], bandindex[0] - 1)) &&
+	    (_isempty[1] || !rt_raster_has_band(_rast[1], bandindex[1] - 1)))
 	{
 		elog(
 		    NOTICE,
@@ -7337,7 +7386,8 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	/* pixtype is PT_END, get pixtype based upon extent */
 	if (pixtype == PT_END)
 	{
-		if ((extenttype == ET_SECOND && !_isempty[1]) || _isempty[0])
+		if (_band[0] == NULL ||
+		    (_band[1] != NULL && ((extenttype == ET_SECOND && !_isempty[1]) || _isempty[0])))
 			pixtype = rt_band_get_pixtype(_band[1]);
 		else
 			pixtype = rt_band_get_pixtype(_band[0]);
@@ -7475,7 +7525,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						spi_argcount[i]++;
 						argpos[i][j] = k++;
 
-						sprintf(place, "$%d", k);
+						sprintf(place, "$%u", k);
 					}
 					else
 						argpos[i][j] = 0;
@@ -7728,6 +7778,15 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 				PG_RETURN_NULL();
 			}
 
+			{
+				const Oid expected3[3] = {FLOAT8OID, FLOAT8OID, TEXTARRAYOID};
+				const Oid expected4[4] = {FLOAT8OID, FLOAT8OID, INT4ARRAYOID, TEXTARRAYOID};
+				rtpg_assert_callback("RASTER_mapAlgebra2",
+						     ufc_noid,
+						     FLOAT8OID,
+						     ufl_info.fn_nargs,
+						     ufl_info.fn_nargs == 3 ? expected3 : expected4);
+			}
 			if (func_volatile(ufc_noid) == 'v')
 			{
 				elog(

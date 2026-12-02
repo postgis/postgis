@@ -19,7 +19,7 @@
  **********************************************************************
  *
  * Copyright 2012 (C) Paul Ramsey <pramsey@cleverelephant.ca>
- * Copyright 2025 (C) Darafei Praliaskouski <me@komzpa.net>
+ * Copyright 2025-2026 (C) Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -84,7 +84,6 @@ dimensionality cases. (2D geometry) &&& (3D column), etc.
 
 #include "utils/builtins.h"
 #include "utils/datum.h"
-#include "utils/snapmgr.h"
 #include "utils/fmgroids.h"
 #include "funcapi.h"
 #include "access/heapam.h"
@@ -101,7 +100,9 @@ dimensionality cases. (2D geometry) &&& (3D column), etc.
 #include "utils/lsyscache.h"
 #include "utils/builtins.h"
 #include "utils/syscache.h"
+#include "utils/acl.h"
 #include "utils/rel.h"
+#include "utils/rls.h"
 #include "utils/selfuncs.h"
 
 #include "../postgis_config.h"
@@ -146,8 +147,8 @@ static Oid table_get_spatial_index(Oid tbl_oid, int16 attnum, int *key_type, int
 static GBOX *spatial_index_read_extent(Oid idx_oid, int idx_att_num, int key_type);
 
 /* Other prototypes */
-float8 gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode);
-float8 gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode);
+float8 gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode, Oid opfuncoid);
+float8 gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode, Oid opfuncoid);
 
 /* Old Prototype */
 Datum geometry_estimated_extent(PG_FUNCTION_ARGS);
@@ -859,6 +860,30 @@ pg_get_nd_stats(const Oid table_oid, AttrNumber att_num, int mode, bool only_par
  * is true this function only searches for stats in the parent
  * table ignoring any statistic collected from the children.
  */
+/**
+ * A pg_statistic row, and equally the bounding box on the root page of a GiST
+ * index, summarises every row of the table, the rows the caller is not allowed
+ * to see included. The functions that take a table and column name are callable
+ * by anybody, so before handing any of that back require what the pg_stats view
+ * requires: SELECT on the table or on the column, and no row level security
+ * standing between this role and the rows the summary was built from.
+ */
+static void
+pg_check_stats_access(Oid table_oid, AttrNumber att_num)
+{
+	Oid userid = GetUserId();
+
+	if (pg_class_aclcheck(table_oid, userid, ACL_SELECT) != ACLCHECK_OK &&
+	    pg_attribute_aclcheck(table_oid, att_num, userid, ACL_SELECT) != ACLCHECK_OK)
+		aclcheck_error(ACLCHECK_NO_PRIV, OBJECT_TABLE, get_rel_name(table_oid));
+
+	if (check_enable_rls(table_oid, InvalidOid, true) == RLS_ENABLED)
+		ereport(ERROR,
+			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			 errmsg("permission denied for table %s", get_rel_name(table_oid)),
+			 errdetail("Statistics summarise rows that row level security hides from this role.")));
+}
+
 static ND_STATS *
 pg_get_nd_stats_by_name(const Oid table_oid, const text *att_text, int mode, bool only_parent)
 {
@@ -881,6 +906,9 @@ pg_get_nd_stats_by_name(const Oid table_oid, const text *att_text, int mode, boo
 		elog(ERROR, "attribute name is null");
 		return NULL;
 	}
+
+	/* Only the SQL callable helpers reach here, the planner uses pg_get_nd_stats() */
+	pg_check_stats_access(table_oid, att_num);
 
 	return pg_get_nd_stats(table_oid, att_num, mode, only_parent);
 }
@@ -1132,15 +1160,13 @@ gserialized_gist_joinsel_2d(PG_FUNCTION_ARGS)
 }
 
 double
-gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode)
+gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, int mode, Oid opfuncoid)
 {
 	float8 selectivity;
-	Oid relid1, relid2;
 	ND_STATS *stats1, *stats2;
 	Node *arg1 = (Node *)linitial(args);
 	Node *arg2 = (Node *)lsecond(args);
-	Var *var1 = (Var *)arg1;
-	Var *var2 = (Var *)arg2;
+	VariableStatData vardata1, vardata2;
 
 	POSTGIS_DEBUGF(2, "%s: entered function", __func__);
 
@@ -1152,29 +1178,39 @@ gserialized_joinsel_internal(PlannerInfo *root, List *args, JoinType jointype, i
 		return DEFAULT_ND_JOINSEL;
 	}
 
-	/* What are the Oids of our tables/relations? */
-	relid1 = rt_fetch(var1->varno, root->parse->rtable)->relid;
-	relid2 = rt_fetch(var2->varno, root->parse->rtable)->relid;
+	/*
+	 * Both histograms describe every row of their table. Let a non-leakproof
+	 * operator see them only where the caller could have read the rows itself,
+	 * the same test core applies to its own estimators.
+	 */
+	examine_variable(root, arg1, 0, &vardata1);
+	examine_variable(root, arg2, 0, &vardata2);
+	if (!vardata1.statsTuple || !vardata2.statsTuple || !statistic_proc_security_check(&vardata1, opfuncoid) ||
+	    !statistic_proc_security_check(&vardata2, opfuncoid))
+	{
+		ReleaseVariableStats(vardata1);
+		ReleaseVariableStats(vardata2);
+		return DEFAULT_ND_JOINSEL;
+	}
 
-	/* Pull the stats from the stats system. */
-	stats1 = pg_get_nd_stats(relid1, var1->varattno, mode, false);
-	stats2 = pg_get_nd_stats(relid2, var2->varattno, mode, false);
+	/* Parse the same statistics tuples whose access was checked above. */
+	stats1 = pg_nd_stats_from_tuple(vardata1.statsTuple, mode);
+	stats2 = pg_nd_stats_from_tuple(vardata2.statsTuple, mode);
+	ReleaseVariableStats(vardata1);
+	ReleaseVariableStats(vardata2);
 
 	/* If we can't get stats, we have to stop here! */
 	if (!stats1)
 	{
-		POSTGIS_DEBUGF(2,
-			       "%s: cannot find stats for \"%s\"",
-			       __func__,
-			       get_rel_name(relid2) ? get_rel_name(relid2) : "NULL");
+		if (stats2)
+			pfree(stats2);
+		POSTGIS_DEBUGF(2, "%s: cannot find stats", __func__);
 		return DEFAULT_ND_JOINSEL;
 	}
 	else if (!stats2)
 	{
-		POSTGIS_DEBUGF(2,
-			       "%s: cannot find stats for \"%s\"",
-			       __func__,
-			       get_rel_name(relid2) ? get_rel_name(relid2) : "NULL");
+		pfree(stats1);
+		POSTGIS_DEBUGF(2, "%s: cannot find stats", __func__);
 		return DEFAULT_ND_JOINSEL;
 	}
 
@@ -1198,7 +1234,7 @@ Datum
 gserialized_gist_joinsel(PG_FUNCTION_ARGS)
 {
 	PlannerInfo *root = (PlannerInfo *)PG_GETARG_POINTER(0);
-	/* Oid operator = PG_GETARG_OID(1); */
+	Oid operator_oid = PG_GETARG_OID(1);
 	List *args = (List *)PG_GETARG_POINTER(2);
 	JoinType jointype = (JoinType)PG_GETARG_INT16(3);
 	int mode = PG_GETARG_INT32(4);
@@ -1219,7 +1255,7 @@ gserialized_gist_joinsel(PG_FUNCTION_ARGS)
 		PG_RETURN_FLOAT8(DEFAULT_ND_JOINSEL);
 	}
 
-	PG_RETURN_FLOAT8(gserialized_joinsel_internal(root, args, jointype, mode));
+	PG_RETURN_FLOAT8(gserialized_joinsel_internal(root, args, jointype, mode, get_opcode(operator_oid)));
 }
 
 /**
@@ -1836,9 +1872,8 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 	nd_box_from_gbox(box, &nd_box);
 
 	/*
-	 * To return 2D stats on an ND sample, we need to make the
-	 * 2D box cover the full range of the other dimensions in the
-	 * histogram.
+	 * In 2D mode, bounds on other dimensions do not affect the estimate.
+	 * Decide the dimensionality before validating or clamping query bounds.
 	 */
 	POSTGIS_DEBUGF(3, " mode: %d", mode);
 	if (mode == 2)
@@ -1847,6 +1882,22 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 		ndims_max = 2;
 	}
 
+	/* Clamp infinite bounds to the histogram domain; NaN has no ordering. */
+	for (d = 0; d < ndims_max; d++)
+	{
+		if (isnan(nd_box.min[d]) || isnan(nd_box.max[d]))
+			return FALLBACK_ND_SEL;
+		if (isinf(nd_box.min[d]))
+			nd_box.min[d] = nd_box.min[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+		if (isinf(nd_box.max[d]))
+			nd_box.max[d] = nd_box.max[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+	}
+
+	/*
+	 * To return 2D stats on an ND sample, we need to make the
+	 * 2D box cover the full range of the other dimensions in the
+	 * histogram.
+	 */
 	POSTGIS_DEBUGF(3, " nd_stats->extent: %s", nd_box_to_json(&(nd_stats->extent), nd_stats->ndims));
 	POSTGIS_DEBUGF(3, " nd_box: %s", nd_box_to_json(&(nd_box), gbox_ndims(box)));
 
@@ -2096,7 +2147,7 @@ gserialized_gist_sel_nd(PG_FUNCTION_ARGS)
  */
 
 float8
-gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode)
+gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode, Oid opfuncoid)
 {
 	VariableStatData vardata;
 	Node *other = NULL;
@@ -2147,7 +2198,21 @@ gserialized_sel_internal(PlannerInfo *root, List *args, int varRelid, int mode)
 
 	if (!vardata.statsTuple)
 	{
+		ReleaseVariableStats(vardata);
 		POSTGIS_DEBUGF(1, "%s: no statistics available on table. Empty? Need to ANALYZE?", __func__);
+		return DEFAULT_ND_SEL;
+	}
+
+	/*
+	 * The histogram describes every row of the table, including the ones a
+	 * security barrier view or an RLS policy keeps from this role, so a
+	 * non-leakproof operator may only see it when the role could have read
+	 * those rows itself. This is the test core applies to its own estimators.
+	 */
+	if (!statistic_proc_security_check(&vardata, opfuncoid))
+	{
+		ReleaseVariableStats(vardata);
+		POSTGIS_DEBUGF(2, "%s: not allowed to read the statistics of this relation", __func__);
 		return DEFAULT_ND_SEL;
 	}
 
@@ -2165,11 +2230,11 @@ Datum
 gserialized_gist_sel(PG_FUNCTION_ARGS)
 {
 	PlannerInfo *root = (PlannerInfo *)PG_GETARG_POINTER(0);
-	// Oid operator_oid = PG_GETARG_OID(1);
+	Oid operator_oid = PG_GETARG_OID(1);
 	List *args = (List *)PG_GETARG_POINTER(2);
 	int varRelid = PG_GETARG_INT32(3);
 	int mode = PG_GETARG_INT32(4);
-	float8 selectivity = gserialized_sel_internal(root, args, varRelid, mode);
+	float8 selectivity = gserialized_sel_internal(root, args, varRelid, mode, get_opcode(operator_oid));
 	POSTGIS_DEBUGF(2, "%s: selectivity is %g", __func__, selectivity);
 	PG_RETURN_FLOAT8(selectivity);
 }
@@ -2177,9 +2242,7 @@ gserialized_gist_sel(PG_FUNCTION_ARGS)
 /************************************************************************/
 
 /*
- * Given an index and table column, confirm the
- * index was built on that column, and return the
- * corresponding index attribute for that column.
+ * Return the index attribute number for a table column used as an index key.
  */
 static int16
 index_has_attr(Oid index_oid, Oid table_oid, int16 table_attnum)
@@ -2199,8 +2262,8 @@ index_has_attr(Oid index_oid, Oid table_oid, int16 table_attnum)
 	if (index_form->indrelid != table_oid)
 		elog(ERROR, "table=%u and index=%u are not related", table_oid, index_oid);
 
-	/* Check if the attnum is in the indkey array */
-	for (int16 i = 0; i < (int16)(index_form->indkey.dim1); i++)
+	/* Only key columns are stored in internal index tuples. */
+	for (int16 i = 0; i < index_form->indnkeyatts; i++)
 	{
 		if (index_form->indkey.values[i] == table_attnum)
 		{
@@ -2310,11 +2373,26 @@ table_get_spatial_index(Oid table_oid, int16 attnum, int *key_type, int16 *idx_a
 	return InvalidOid;
 }
 
+typedef struct GistExtentPage {
+	BlockNumber block;
+	GistNSN parent_lsn;
+	struct GistExtentPage *next;
+} GistExtentPage;
+
+static GistExtentPage *
+gist_extent_push(GistExtentPage *pending, BlockNumber block, GistNSN parent_lsn)
+{
+	GistExtentPage *item = palloc(sizeof(*item));
+
+	item->block = block;
+	item->parent_lsn = parent_lsn;
+	item->next = pending;
+	return item;
+}
+
 /*
- * Given an index and indexed attribute, look up
- * the keys in the top page of the index, and using
- * the appropriate key type, return a box that is the
- * union of all those keys.
+ * Union the keys in the GiST root. A mixed 2D subtree uses float-limit
+ * bounds as a marker, so read its children to recover the real extent.
  */
 static GBOX *
 spatial_index_read_extent(Oid idx_oid, int idx_att_num, int key_type)
@@ -2323,58 +2401,87 @@ spatial_index_read_extent(Oid idx_oid, int idx_att_num, int key_type)
 	GIDX *bounds_gidx = NULL;
 	GBOX *gbox = NULL;
 	Relation idx_rel;
-	Buffer buffer;
-	Page page;
-	unsigned long offset;
-	unsigned long offset_max;
+	GistExtentPage *pending;
 
 	if (!idx_oid)
 		return NULL;
 
 	idx_rel = index_open(idx_oid, AccessShareLock);
-	buffer = ReadBuffer(idx_rel, GIST_ROOT_BLKNO);
-	page = (Page)BufferGetPage(buffer);
-	offset = FirstOffsetNumber;
-	offset_max = PageGetMaxOffsetNumber(page);
-	while (offset <= offset_max)
+	pending = gist_extent_push(NULL, GIST_ROOT_BLKNO, InvalidXLogRecPtr);
+	while (pending)
 	{
-		ItemId iid = PageGetItemId(page, offset);
-		IndexTuple ituple;
-		if (!iid)
+		GistExtentPage *item = pending;
+		Buffer buffer;
+		Page page;
+		GISTPageOpaque opaque;
+		bool is_leaf;
+		OffsetNumber max_offset;
+		GistNSN page_lsn;
+
+		CHECK_FOR_INTERRUPTS();
+		pending = item->next;
+		buffer = ReadBuffer(idx_rel, item->block);
+		LockBuffer(buffer, GIST_SHARE);
+		gistcheckpage(idx_rel, buffer);
+		page = BufferGetPage(buffer);
+		opaque = GistPageGetOpaque(page);
+
+		/* As in gistScanPage, follow splits newer than the downlink we
+		 * read, including splits whose parent update is still pending. */
+		if (!XLogRecPtrIsInvalid(item->parent_lsn) &&
+		    (GistFollowRight(page) || item->parent_lsn < GistPageGetNSN(page)) &&
+		    BlockNumberIsValid(opaque->rightlink))
+			pending = gist_extent_push(pending, opaque->rightlink, item->parent_lsn);
+		pfree(item);
+
+		if (GistPageIsDeleted(page))
 		{
-			ReleaseBuffer(buffer);
-			index_close(idx_rel, AccessShareLock);
-			return NULL;
+			UnlockReleaseBuffer(buffer);
+			continue;
 		}
-		ituple = (IndexTuple)PageGetItem(page, iid);
-		if (!GistTupleIsInvalid(ituple))
+
+		is_leaf = GistPageIsLeaf(page);
+		max_offset = PageGetMaxOffsetNumber(page);
+		page_lsn = BufferGetLSNAtomic(buffer);
+		for (OffsetNumber offset = FirstOffsetNumber; offset <= max_offset; offset = OffsetNumberNext(offset))
 		{
+			IndexTuple ituple = (IndexTuple)PageGetItem(page, PageGetItemId(page, offset));
 			bool isnull;
-			Datum idx_attr = index_getattr(ituple, idx_att_num, idx_rel->rd_att, &isnull);
-			if (!isnull)
+			Datum idx_attr;
+
+			if (GistTupleIsInvalid(ituple))
+				continue;
+			idx_attr = index_getattr(ituple, idx_att_num, RelationGetDescr(idx_rel), &isnull);
+			if (isnull)
+				continue;
+
+			if (key_type == STATISTIC_KIND_2D)
 			{
-				if (key_type == STATISTIC_KIND_2D)
-				{
-					BOX2DF *b = (BOX2DF *)DatumGetPointer(idx_attr);
-					if (bounds_2df)
-						box2df_merge(bounds_2df, b);
-					else
-						bounds_2df = box2df_copy(b);
-				}
+				BOX2DF *box = (BOX2DF *)DatumGetPointer(idx_attr);
+
+				if (box2df_is_empty(box))
+					continue;
+				if (!is_leaf && box2df_may_have_empty(box))
+					pending = gist_extent_push(
+					    pending, ItemPointerGetBlockNumber(&ituple->t_tid), page_lsn);
+				else if (bounds_2df)
+					box2df_merge(bounds_2df, box);
 				else
-				{
-					GIDX *b = (GIDX *)DatumGetPointer(idx_attr);
-					if (bounds_gidx)
-						gidx_merge(&bounds_gidx, b);
-					else
-						bounds_gidx = gidx_copy(b);
-				}
+					bounds_2df = box2df_copy(box);
+			}
+			else
+			{
+				GIDX *box = (GIDX *)DatumGetPointer(idx_attr);
+
+				if (bounds_gidx)
+					gidx_merge(&bounds_gidx, box);
+				else
+					bounds_gidx = gidx_copy(box);
 			}
 		}
-		offset++;
+		UnlockReleaseBuffer(buffer);
 	}
 
-	ReleaseBuffer(buffer);
 	index_close(idx_rel, AccessShareLock);
 
 	if (key_type == STATISTIC_KIND_2D && bounds_2df)
@@ -2427,6 +2534,9 @@ _postgis_gserialized_index_extent(PG_FUNCTION_ARGS)
 	att_num = get_attnum(tbl_oid, col);
 	if (att_num == InvalidAttrNumber)
 		PG_RETURN_NULL();
+
+	/* The root page of the index bounds every row, readable or not */
+	pg_check_stats_access(tbl_oid, att_num);
 
 	idx_oid = table_get_spatial_index(tbl_oid, att_num, &key_type, &idx_att_num);
 	if (!idx_oid)
@@ -2528,6 +2638,9 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 		elog(ERROR, "column %s.\"%s\" must be a geometry or geography", nsp_tbl, col);
 	}
 
+	/* Both the index root and the statistics bound every row, readable or not */
+	pg_check_stats_access(tbl_oid, attnum);
+
 	/* Read the extent from the head of the spatial index */
 	/* works if there is a spatial index */
 	idx_oid = table_get_spatial_index(tbl_oid, attnum, &key_type, &idx_attnum);
@@ -2551,7 +2664,7 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 			stats_mode = 3;
 
 		/* ND stats include an extent for the histogram */
-		nd_stats = pg_get_nd_stats_by_name(tbl_oid, coltxt, stats_mode, only_parent);
+		nd_stats = pg_get_nd_stats(tbl_oid, attnum, stats_mode, only_parent);
 
 		/* Error out on no stats */
 		if (!nd_stats)

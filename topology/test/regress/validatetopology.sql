@@ -5,6 +5,7 @@ set client_min_messages to ERROR;
 
 -- See ticket #1789
 select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+
 COPY t.node (node_id, containing_face, geom) FROM stdin;
 1	\N	01010000000000000000E065C002000000008056C0
 2	\N	01010000000000000000E065C000000000008056C0
@@ -52,6 +53,25 @@ SELECT null from ( select topology.DropTopology('t') ) as dt;
 \i :top_builddir/topology/test/load_topology.sql
 
 SELECT 'unexpected_city_data_invalidities', * FROM ValidateTopology('city_data');
+
+-- Validators must restore a caller search_path with quoted schema names.
+CREATE SCHEMA "quoted schema";
+DO $$
+DECLARE
+  caller_path text := '"quoted schema", public, topology';
+BEGIN
+  PERFORM pg_catalog.set_config('search_path', caller_path, true);
+  PERFORM topology.ValidateTopology('city_data');
+  IF pg_catalog.current_setting('search_path') <> caller_path THEN
+    RAISE EXCEPTION 'ValidateTopology did not restore search_path';
+  END IF;
+  PERFORM topology.ValidateTopologyRelation('city_data');
+  IF pg_catalog.current_setting('search_path') <> caller_path THEN
+    RAISE EXCEPTION 'ValidateTopologyRelation did not restore search_path';
+  END IF;
+END
+$$;
+DROP SCHEMA "quoted schema";
 
 -- Test correctness of edge linking
 -- See https://trac.osgeo.org/postgis/ticket/3042
@@ -222,3 +242,130 @@ ROLLBACK;
 
 SELECT NULL FROM topology.DropTopology('city_data');
 
+-- See https://trac.osgeo.org/postgis/ticket/6065
+BEGIN;
+SELECT NULL FROM topology.CreateTopology ('t6065');
+INSERT INTO t6065.node (node_id, geom) VALUES
+( 1, 'POINT(17.42207545158684 69.11091383590066)' ),
+( 2, 'POINT(17.622976580401446 69.12848944101118)' ),
+( 3, 'POINT(17.42207545158653 69.11091383590062)' ),
+( 4, 'POINT(17.422075702665087 69.11091383235977)' );
+INSERT INTO t6065.face (face_id, mbr)
+VALUES
+( 1, 'POLYGON((17.42207545158684 69.11091383235974,17.42207545158684 69.11091383590066,17.422075702665087 69.11091383590066,17.422075702665087 69.11091383235974,17.42207545158684 69.11091383235974))' ),
+( 2, 'POLYGON((17.42207545158653 69.11091383235974,17.42207545158653 69.12848944101118,17.622976580401446 69.12848944101118,17.622976580401446 69.11091383235974,17.42207545158653 69.11091383235974))' );
+INSERT INTO t6065.edge (edge_id,start_node,end_node,next_left_edge,next_right_edge,left_face,right_face,geom)
+VALUES
+( 1,1,4,3,4,2,1,'LINESTRING(17.42207545158684 69.11091383590066,17.422075702665087 69.11091383235977)' ),
+( 2,3,1,1,2,2,2,'LINESTRING(17.42207545158653 69.11091383590062,17.42207545158684 69.11091383590066)' ),
+( 3,4,2,-3,-4,2,2,'LINESTRING(17.422075702665087 69.11091383235977,17.579930758184094 69.12294910230447,17.622976580401446 69.12848944101118)' ),
+( 4,1,4,-1,-2,1,2,'LINESTRING(17.42207545158684 69.11091383590066,17.42207570266477 69.11091383235974,17.422075702665087 69.11091383235977)' );
+SELECT '#6065', 'invalidities', * FROM topology.ValidateTopology('t6065');
+ROLLBACK;
+
+
+
+-- A stored search_path is data, not executable SQL. Exercise the dynamic
+-- search_path handling with a harmless marker statement.
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('sec035_search_path_test');
+  PERFORM pg_catalog.set_config(
+    'search_path',
+    'public,x;CREATE/**/TABLE/**/IF/**/NOT/**/EXISTS/**/public.sec035_search_path_marker/**/AS/**/SELECT/**/current_user/**/AS/**/who;--',
+    true
+  );
+  PERFORM topology.ValidateTopology('sec035_search_path_test');
+END
+$$;
+SELECT to_regclass('public.sec035_search_path_marker') IS NOT NULL;
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+SELECT topology.DropTopology('sec035_search_path_test');
+
+-- Topology edits must use the catalog sequence, not execute the column default.
+DO $$
+DECLARE
+  marker_called boolean;
+  message text;
+BEGIN
+  PERFORM topology.CreateTopology('sec035_populate_test');
+  CREATE SEQUENCE public.sec035_default_marker_seq;
+  CREATE FUNCTION public.sec035_default_function() RETURNS bigint
+  LANGUAGE plpgsql AS $func$
+  BEGIN
+    RETURN pg_catalog.nextval('public.sec035_default_marker_seq'::regclass);
+  END;
+  $func$;
+  ALTER TABLE sec035_populate_test.node
+    ALTER COLUMN node_id SET DEFAULT public.sec035_default_function();
+  BEGIN
+    PERFORM topology.AddNode('sec035_populate_test', 'POINT(1 1)');
+    RAISE EXCEPTION 'default without a sequence dependency unexpectedly accepted';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS message = MESSAGE_TEXT;
+    IF message NOT LIKE 'Could not find a sequence dependency for %.%' THEN
+      RAISE;
+    END IF;
+  END;
+  -- Sequence state survives the expected exception subtransaction rollback.
+  SELECT is_called INTO marker_called FROM public.sec035_default_marker_seq;
+  IF marker_called THEN
+    RAISE EXCEPTION 'AddNode executed the node_id default';
+  END IF;
+  ALTER TABLE sec035_populate_test.node
+    ALTER COLUMN node_id SET DEFAULT pg_catalog.nextval('sec035_populate_test.node_node_id_seq'::regclass);
+  DROP FUNCTION public.sec035_default_function();
+  DROP SEQUENCE public.sec035_default_marker_seq;
+  PERFORM topology.DropTopology('sec035_populate_test');
+END
+$$;
+
+-- Sequence lookup rejects ambiguous or absent DEFAULT dependencies, while
+-- retaining the identity-column fallback.
+DO $$
+DECLARE
+  message text;
+BEGIN
+  CREATE SCHEMA sec035_sequence_test;
+  CREATE SEQUENCE sec035_sequence_test.first_seq;
+  CREATE SEQUENCE sec035_sequence_test.second_seq;
+  CREATE TABLE sec035_sequence_test.ambiguous_id (
+    id bigint DEFAULT nextval('sec035_sequence_test.first_seq'::regclass)
+            + nextval('sec035_sequence_test.second_seq'::regclass)
+  );
+  CREATE TABLE sec035_sequence_test.dropped_default_id (id serial);
+  ALTER TABLE sec035_sequence_test.dropped_default_id ALTER COLUMN id DROP DEFAULT;
+  CREATE TABLE sec035_sequence_test.identity_id (
+    id bigint GENERATED BY DEFAULT AS IDENTITY
+  );
+
+  BEGIN
+    PERFORM topology._NextPrimaryKeyValue('sec035_sequence_test', 'ambiguous_id', 'id');
+    RAISE EXCEPTION 'ambiguous default unexpectedly accepted';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS message = MESSAGE_TEXT;
+    IF message NOT LIKE 'Column %.% default depends on multiple sequences' THEN
+      RAISE;
+    END IF;
+    RAISE NOTICE 'ambiguous default rejected';
+  END;
+
+  BEGIN
+    PERFORM topology._NextPrimaryKeyValue('sec035_sequence_test', 'dropped_default_id', 'id');
+    RAISE EXCEPTION 'column without sequence default unexpectedly accepted';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS message = MESSAGE_TEXT;
+    IF message NOT LIKE 'Could not find a sequence dependency for %.%' THEN
+      RAISE;
+    END IF;
+    RAISE NOTICE 'dropped serial default rejected';
+  END;
+
+  IF topology._NextPrimaryKeyValue('sec035_sequence_test', 'identity_id', 'id') <> 1 THEN
+    RAISE EXCEPTION 'identity sequence fallback returned an unexpected value';
+  END IF;
+  RAISE NOTICE 'identity sequence fallback accepted';
+  DROP SCHEMA sec035_sequence_test CASCADE;
+END
+$$;

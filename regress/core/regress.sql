@@ -138,6 +138,12 @@ select '110', ST_NRings('MULTIPOLYGON( ((0 0, 10 0, 10 10, 0 10, 0 0)),( (0 0, 1
 
 select '111', ST_MemSize(PostGIS_DropBBOX('MULTIPOLYGON( ((0 0, 10 0, 10 10, 0 10, 0 0)),( (0 0, 10 0, 10 10, 0 10, 0 0),(5 5, 7 5, 7 7 , 5 7, 5 5) ) ,( (0 0, 10 0, 10 10, 0 10, 0 0),(5 5, 7 5, 7 7, 5 7, 5 5),(1 1,2 1, 2 2, 1 2, 1 1) ) )'::GEOMETRY)) as value;
 
+SELECT 'interior_ring_bbox', postgis_hasbbox(ring), Box2D(ring)
+FROM (
+  SELECT ST_InteriorRingN(postgis_addbbox(
+    'POLYGON((0 0, 3 0, 3 3, 0 3, 0 0), (1 1, 1 2, 2 2, 2 1, 1 1))'::geometry), 1) AS ring
+) AS input;
+
 select '112',ST_NumGeometries('GEOMETRYCOLLECTION(POINT(1 1), LINESTRING( 1 1 , 2 2, 3 3),MULTIPOINT(1 1, 2 2))'::GEOMETRY) as value;
 
 ---selection
@@ -281,6 +287,46 @@ select '251', ST_AsText(ST_TileEnvelope(10,300,387, margin => 0.1), 2);
 select '252', ST_AsText(ST_TileEnvelope(10,300,387, margin => 0.5), 2);
 select '253', ST_AsText(ST_TileEnvelope(10,300,387, margin => 2), 2);
 select '254', ST_AsText(ST_TileEnvelope(10,300,387, margin => -0.3), 2);
+-- cached call sites whose arguments change from row to row, and repeat
+select '255', (select ST_AsText(ST_TileEnvelope(z, x, y), 2)) FROM (VALUES (1, 0, 0), (1, 0, 0), (1, 1, 0), (2, 3, 1), (2, 3, 1), (1, 0, 0), (1, 1, 0)) AS t(z, x, y);
+select '256', (select ST_AsText(ST_MakeEnvelope(a, b, a + 1, b + 1, 4326))) FROM (VALUES (0, 0), (0, 0), (1, 2), (0, 0), (1, 2)) AS t(a, b);
+select '257', (select Box2D(g)) FROM (VALUES ('POINT(1 2)'::geometry), ('POINT(1 2)'), ('LINESTRING(0 0,3 4)'), ('POINT EMPTY'), ('POINT(1 2)'), ('LINESTRING(0 0,3 4)')) AS t(g);
+CREATE FUNCTION pg_temp.tile_text(z int, x int) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RETURN ST_AsText(ST_TileEnvelope(z, x, 0), 2) || ' ' || ST_AsText(ST_MakeEnvelope(x, z, x + 1, z + 1)) || ' ' || Box2D(ST_MakeEnvelope(z, x, z + 1, x + 1))::text; END $$;
+select '258', pg_temp.tile_text(z, x) FROM (VALUES (1, 0), (1, 0), (2, 1), (2, 1), (1, 0), (2, 1)) AS t(z, x);
+select '259', (select ST_AsText(ST_TileEnvelope(z, x, y, margin => m), 2)) FROM (VALUES (2, 1, 1, 0.0), (2, 1, 1, 0.0), (2, 1, 1, 0.5)) AS t(z, x, y, m);
+select '260', (select ST_AsEWKT(ST_TileEnvelope(1, 0, 0, b))) FROM (VALUES ('SRID=3857;LINESTRING(0 0,100 100)'::geometry), ('SRID=3857;LINESTRING(0 0,100 100)'), ('SRID=3857;LINESTRING(0 0,200 200)'), ('SRID=4326;LINESTRING(0 0,200 200)')) AS t(b);
+select '261', (select ST_AsEWKT(ST_MakeEnvelope(0, 0, 1, 1, s))) FROM (VALUES (4326), (4326), (3857)) AS t(s);
+
+-- The legacy C declaration can only be installed by a superuser.
+DO $$
+DECLARE
+  bounds geometry := 'SRID=3857;LINESTRING(0 0,100 100)';
+BEGIN
+  IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+    EXECUTE format(
+      'CREATE FUNCTION pg_temp.tile_envelope_legacy(int, int, int, geometry)
+       RETURNS geometry AS %L, %L LANGUAGE C IMMUTABLE STRICT',
+      (SELECT probin FROM pg_proc WHERE oid = 'st_tileenvelope(int,int,int,geometry,float8)'::regprocedure),
+      'ST_TileEnvelope');
+    PERFORM set_config('plan_cache_mode', 'force_generic_plan', true);
+    IF (SELECT bool_and(ST_AsEWKT(pg_temp.tile_envelope_legacy(1, 0, 0, bounds))
+            IS NOT DISTINCT FROM ST_AsEWKT(ST_TileEnvelope(1, 0, 0, bounds, 0)))
+        FROM generate_series(1, 2)) IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'The legacy tile envelope must use zero margin';
+    END IF;
+    DROP FUNCTION pg_temp.tile_envelope_legacy(int, int, int, geometry);
+  END IF;
+END
+$$;
+
+-- Preserve each SRID conversion notice even with a cacheable call site.
+SET plan_cache_mode = force_generic_plan;
+PREPARE envelope_notice(int) AS
+  SELECT '262', ST_SRID(ST_MakeEnvelope(0, 0, 1, 1, $1))
+  FROM generate_series(1, 2);
+EXECUTE envelope_notice(-1);
+DEALLOCATE envelope_notice;
+RESET plan_cache_mode;
 
 -- ST_Hexagon()
 select '300', ST_AsText(ST_Hexagon(10, 0, 0), 5);

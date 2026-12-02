@@ -16,6 +16,8 @@
 
 #include "cu_tester.h"
 #include "liblwgeom.h"
+#include "lwgeom_sfcgal.h"
+#include <SFCGAL/capi/sfcgal_c.h>
 
 extern LWGEOM *lwgeom_sfcgal_noop(const LWGEOM *geom_in);
 
@@ -130,6 +132,33 @@ test_sfcgal_noop(void)
 	}
 }
 
+static void
+test_sfcgal_force3d_empty_collection_member(void)
+{
+	sfcgal_geometry_t *source;
+	LWGEOM *result;
+
+	sfcgal_init();
+	source = sfcgal_geometry_collection_create();
+	sfcgal_geometry_collection_add_geometry(source, sfcgal_point_create());
+	sfcgal_geometry_collection_add_geometry(source, sfcgal_point_create_from_xy(1, 1));
+	result = SFCGAL2LWGEOM(source, 1, 0);
+	if (!result)
+	{
+		CU_ASSERT_PTR_NOT_NULL(result);
+		sfcgal_geometry_delete(source);
+		return;
+	}
+
+	CU_ASSERT(FLAGS_GET_Z(result->flags));
+	CU_ASSERT_EQUAL(((LWCOLLECTION *)result)->ngeoms, 2);
+	CU_ASSERT(FLAGS_GET_Z(((LWCOLLECTION *)result)->geoms[0]->flags));
+	CU_ASSERT(FLAGS_GET_Z(((LWCOLLECTION *)result)->geoms[1]->flags));
+
+	lwgeom_free(result);
+	sfcgal_geometry_delete(source);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -139,4 +168,5 @@ sfcgal_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("sfcgal", NULL, NULL);
 	PG_ADD_TEST(suite, test_sfcgal_noop);
+	PG_ADD_TEST(suite, test_sfcgal_force3d_empty_collection_member);
 }

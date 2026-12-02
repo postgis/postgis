@@ -526,11 +526,9 @@ rt_raster_generate_new_band(rt_raster raster,
 			    int index)
 {
 	rt_band band = NULL;
-	size_t width = 0;
-	size_t height = 0;
-	size_t numval = 0;
+	uint16_t width = 0;
+	uint16_t height = 0;
 	size_t datasize = 0;
-	int pixbytes = 0;
 	int oldnumbands = 0;
 	int numbands = 0;
 	void *mem = NULL;
@@ -547,34 +545,23 @@ rt_raster_generate_new_band(rt_raster raster,
 	/* Determine size of memory block to allocate and allocate it */
 	width = rt_raster_get_width(raster);
 	height = rt_raster_get_height(raster);
-	if (height != 0 && width > SIZE_MAX / height)
-	{
-		rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
+	int pixbytes = rt_pixtype_size_for(__func__, pixtype);
+	/*
+	 * Keep this historical cap even when size_t can represent a larger
+	 * allocation.  Raster serialization stores the byte count in uint32_t,
+	 * so allowing a larger band here only defers rejection to a later path.
+	 */
+	if (!rt_band_data_size(__func__, width, height, pixbytes, UINT32_MAX, &datasize))
 		return -1;
-	}
-	pixbytes = rt_pixtype_size(pixtype);
-	if (pixbytes < 1)
-	{
-		rterror("rt_raster_generate_new_band: Invalid pixel type for band allocation");
-		return -1;
-	}
-	numval = width * height;
-	/* Serialized raster band data is represented by a uint32_t byte count. */
-	if (numval > UINT32_MAX / (size_t)pixbytes)
-	{
-		rterror("rt_raster_generate_new_band: Raster dimensions are too large for band allocation");
-		return -1;
-	}
-	datasize = numval * (size_t)pixbytes;
 
-	mem = (int *)rtalloc(datasize);
+	mem = rtalloc(datasize);
 	if (!mem)
 	{
 		rterror("rt_raster_generate_new_band: Could not allocate memory for band");
 		return -1;
 	}
 
-	band = rt_band_new_inline((uint16_t)width, (uint16_t)height, pixtype, hasnodata, nodatavalue, mem);
+	band = rt_band_new_inline(width, height, pixtype, hasnodata, nodatavalue, mem);
 	if (!band)
 	{
 		rterror("rt_raster_generate_new_band: Could not add band to raster. Aborting");
@@ -880,397 +867,99 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
  ******************************************************************************/
 
 /*
- * Compute skewed extent that covers unskewed extent.
+ * Compute skewed raster extent that covers the given unskewed extent.
+ * Uses a direct linear-algebra solution rather than an iterative approach.
  *
- * @param envelope : unskewed extent of type rt_envelope
- * @param skew : pointer to 2-element array (x, y) of skew
- * @param scale : pointer to 2-element array (x, y) of scale
- * @param tolerance : value between 0 and 1 where the smaller the tolerance
- * results in an extent approaching the "minimum" skewed extent.
- * If value <= 0, tolerance = 0.1. If value > 1, tolerance = 1.
+ * @param extent : unskewed extent of type rt_envelope
+ * @param skew   : pointer to 2-element array {skew_x, skew_y}
+ * @param scale  : pointer to 2-element array {fabs(scale_x), fabs(scale_y)}
  *
- * @return skewed raster who's extent covers unskewed extent, NULL on error
+ * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
 rt_raster
-rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale, double tolerance)
-{
-	uint32_t run = 0;
-	uint32_t max_run = 1;
-	double dbl_run = 0;
-
-	int rtn;
-	int covers = 0;
+rt_raster_compute_skewed_raster(
+	rt_envelope extent,
+	double *skew,
+	double *scale
+) {
+	double sx, syg, kx, ky, det, det_scale;
+	double col_nums[4], row_nums[4];
+	double col_min, col_max, row_min, row_max;
+	double K1, K2, eps;
+	double ulx, uly;
+	int width, height;
 	rt_raster raster;
-	double _gt[6] = {0};
-	double _igt[6] = {0};
-	int _d[2] = {1, -1};
-	int _dlast = 0;
-	int _dlastpos = 0;
-	double _w[2] = {0};
-	double _r[2] = {0};
-	double _xy[2] = {0};
 	int i;
-	int j;
-	int x;
-	int y;
 
-	LWGEOM *geom = NULL;
-	GEOSGeometry *sgeom = NULL;
-	GEOSGeometry *ngeom = NULL;
+	LW_ON_INTERRUPT(return NULL);
 
-	if ((tolerance < 0.) || FLT_EQ(tolerance, 0.))
-	{
-		tolerance = 0.1;
-	}
-	else if (tolerance > 1.)
-		tolerance = 1;
-
-	dbl_run = tolerance;
-	while (dbl_run < 10)
-	{
-		dbl_run *= 10.;
-		max_run *= 10;
-	}
-
-	/* scale must be provided */
-	if (scale == NULL)
+	if (scale == NULL || skew == NULL)
 		return NULL;
-	for (i = 0; i < 2; i++)
-	{
-		if (FLT_EQ(scale[i], 0.0))
-		{
-			rterror("rt_raster_compute_skewed_raster: Scale cannot be zero");
-			return 0;
-		}
 
-		if (i < 1)
-			_gt[1] = fabs(scale[i] * tolerance);
-		else
-			_gt[5] = fabs(scale[i] * tolerance);
-	}
-	/* conform scale-y to be negative */
-	_gt[5] *= -1;
-
-	/* skew not provided or skew is zero, return raster of correct dim and spatial attributes */
-	if ((skew == NULL) || (FLT_EQ(skew[0], 0.0) && FLT_EQ(skew[1], 0.0)))
-	{
-		int _dim[2] = {
-		    (int)fmax((fabs(extent.MaxX - extent.MinX) + (fabs(scale[0]) / 2.)) / fabs(scale[0]), 1),
-		    (int)fmax((fabs(extent.MaxY - extent.MinY) + (fabs(scale[1]) / 2.)) / fabs(scale[1]), 1)};
-
-		raster = rt_raster_new(_dim[0], _dim[1]);
-		if (raster == NULL)
-		{
-			rterror("rt_raster_compute_skewed_raster: Could not create output raster");
-			return NULL;
-		}
-
-		rt_raster_set_offsets(raster, extent.MinX, extent.MaxY);
-		rt_raster_set_scale(raster, fabs(scale[0]), -1 * fabs(scale[1]));
-		rt_raster_set_skews(raster, skew[0], skew[1]);
-
-		return raster;
-	}
-
-	/* direction to shift upper-left corner */
-	if (skew[0] > 0.)
-		_d[0] = -1;
-	if (skew[1] < 0.)
-		_d[1] = 1;
-
-	/* geotransform */
-	_gt[0] = extent.UpperLeftX;
-	_gt[2] = skew[0] * tolerance;
-	_gt[3] = extent.UpperLeftY;
-	_gt[4] = skew[1] * tolerance;
-
-	RASTER_DEBUGF(
-	    4, "Initial geotransform: %f, %f, %f, %f, %f, %f", _gt[0], _gt[1], _gt[2], _gt[3], _gt[4], _gt[5]);
-	RASTER_DEBUGF(4, "Delta: %d, %d", _d[0], _d[1]);
-
-	/* simple raster */
-	if ((raster = rt_raster_new(1, 1)) == NULL)
-	{
-		rterror("rt_raster_compute_skewed_raster: Out of memory allocating extent raster");
-		return NULL;
-	}
-	rt_raster_set_geotransform_matrix(raster, _gt);
-
-	/* get inverse geotransform matrix */
-	if (!GDALInvGeoTransform(_gt, _igt))
-	{
-		rterror("rt_raster_compute_skewed_raster: Could not compute inverse geotransform matrix");
-		rt_raster_destroy(raster);
-		return NULL;
-	}
-	RASTER_DEBUGF(
-	    4, "Inverse geotransform: %f, %f, %f, %f, %f, %f", _igt[0], _igt[1], _igt[2], _igt[3], _igt[4], _igt[5]);
-
-	/* shift along axis */
-	for (i = 0; i < 2; i++)
-	{
-		covers = 0;
-		run = 0;
-
-		RASTER_DEBUGF(3, "Shifting along %s axis", i < 1 ? "X" : "Y");
-
-		do
-		{
-
-			/* prevent possible infinite loop */
-			if (run > max_run)
-			{
-				rterror(
-				    "rt_raster_compute_skewed_raster: Could not compute skewed extent due to check preventing infinite loop");
-				rt_raster_destroy(raster);
-				return NULL;
-			}
-
-			/*
-				check the four corners that they are covered along the specific axis
-				pixel column should be >= 0
-			*/
-			for (j = 0; j < 4; j++)
-			{
-				switch (j)
-				{
-				/* upper-left */
-				case 0:
-					_xy[0] = extent.MinX;
-					_xy[1] = extent.MaxY;
-					break;
-				/* lower-left */
-				case 1:
-					_xy[0] = extent.MinX;
-					_xy[1] = extent.MinY;
-					break;
-				/* lower-right */
-				case 2:
-					_xy[0] = extent.MaxX;
-					_xy[1] = extent.MinY;
-					break;
-				/* upper-right */
-				case 3:
-					_xy[0] = extent.MaxX;
-					_xy[1] = extent.MaxY;
-					break;
-				}
-
-				rtn = rt_raster_geopoint_to_cell(raster, _xy[0], _xy[1], &(_r[0]), &(_r[1]), _igt);
-				if (rtn != ES_NONE)
-				{
-					rterror(
-					    "rt_raster_compute_skewed_raster: Could not compute raster pixel for spatial coordinates");
-					rt_raster_destroy(raster);
-					return NULL;
-				}
-
-				RASTER_DEBUGF(4, "Point %d at cell %d x %d", j, (int)_r[0], (int)_r[1]);
-
-				/* raster doesn't cover point */
-				if ((int)_r[i] < 0)
-				{
-					RASTER_DEBUGF(4, "Point outside of skewed extent: %d", j);
-					covers = 0;
-
-					if (_dlastpos != j)
-					{
-						_dlast = (int)_r[i];
-						_dlastpos = j;
-					}
-					else if ((int)_r[i] < _dlast)
-					{
-						RASTER_DEBUG(4, "Point going in wrong direction.  Reversing direction");
-						_d[i] *= -1;
-						_dlastpos = -1;
-						run = 0;
-					}
-
-					break;
-				}
-
-				covers++;
-			}
-
-			if (!covers)
-			{
-				x = 0;
-				y = 0;
-				if (i < 1)
-					x = _d[i] * fabs(_r[i]);
-				else
-					y = _d[i] * fabs(_r[i]);
-
-				rtn = rt_raster_cell_to_geopoint(raster, x, y, &(_w[0]), &(_w[1]), _gt);
-				if (rtn != ES_NONE)
-				{
-					rterror(
-					    "rt_raster_compute_skewed_raster: Could not compute spatial coordinates for raster pixel");
-					rt_raster_destroy(raster);
-					return NULL;
-				}
-
-				/* adjust ul */
-				if (i < 1)
-					_gt[0] = _w[i];
-				else
-					_gt[3] = _w[i];
-				rt_raster_set_geotransform_matrix(raster, _gt);
-				RASTER_DEBUGF(4,
-					      "Shifted geotransform: %f, %f, %f, %f, %f, %f",
-					      _gt[0],
-					      _gt[1],
-					      _gt[2],
-					      _gt[3],
-					      _gt[4],
-					      _gt[5]);
-
-				/* get inverse geotransform matrix */
-				if (!GDALInvGeoTransform(_gt, _igt))
-				{
-					rterror(
-					    "rt_raster_compute_skewed_raster: Could not compute inverse geotransform matrix");
-					rt_raster_destroy(raster);
-					return NULL;
-				}
-				RASTER_DEBUGF(4,
-					      "Inverse geotransform: %f, %f, %f, %f, %f, %f",
-					      _igt[0],
-					      _igt[1],
-					      _igt[2],
-					      _igt[3],
-					      _igt[4],
-					      _igt[5]);
-			}
-
-			run++;
-		} while (!covers);
-	}
-
-	/* covers test */
-	rtn = rt_raster_geopoint_to_cell(raster, extent.MaxX, extent.MinY, &(_r[0]), &(_r[1]), _igt);
-	if (rtn != ES_NONE)
-	{
-		rterror("rt_raster_compute_skewed_raster: Could not compute raster pixel for spatial coordinates");
-		rt_raster_destroy(raster);
+	if (!isfinite(scale[0]) || !isfinite(scale[1]) || scale[0] == 0.0 || scale[1] == 0.0 ||
+	    !isfinite(skew[0]) || !isfinite(skew[1])) {
+		rterror("rt_raster_compute_skewed_raster: Scale and skew must be finite, and scale cannot be zero");
 		return NULL;
 	}
 
-	RASTER_DEBUGF(4, "geopoint %f x %f at cell %d x %d", extent.MaxX, extent.MinY, (int)_r[0], (int)_r[1]);
+	sx  = fabs(scale[0]);
+	syg = -fabs(scale[1]);   /* gt[5]: negative for north-up */
+	kx  = skew[0];
+	ky  = skew[1];
+	det = sx * syg - kx * ky;
 
-	raster->width = _r[0];
-	raster->height = _r[1];
-
-	/* initialize GEOS */
-	initGEOS(rtinfo, lwgeom_geos_error);
-
-	/* create reference LWPOLY */
-	{
-		LWPOLY *npoly = rt_util_envelope_to_lwpoly(extent);
-		if (npoly == NULL)
-		{
-			rterror("rt_raster_compute_skewed_raster: Could not build extent's geometry for covers test");
-			rt_raster_destroy(raster);
-			return NULL;
-		}
-
-		ngeom = (GEOSGeometry *)LWGEOM2GEOS(lwpoly_as_lwgeom(npoly), 0);
-		lwpoly_free(npoly);
+	det_scale = fabs(sx * syg) + fabs(kx * ky);
+	if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * det_scale) {
+		rterror("rt_raster_compute_skewed_raster: Degenerate or non-finite geotransform determinant");
+		return NULL;
 	}
 
-	do
-	{
-		covers = 0;
+	/* col_num(x,y) = syg*x - kx*y,  row_num(x,y) = -ky*x + sx*y */
+	col_nums[0] = syg * extent.MinX - kx * extent.MaxY;
+	col_nums[1] = syg * extent.MaxX - kx * extent.MaxY;
+	col_nums[2] = syg * extent.MaxX - kx * extent.MinY;
+	col_nums[3] = syg * extent.MinX - kx * extent.MinY;
+	row_nums[0] = -ky * extent.MinX + sx * extent.MaxY;
+	row_nums[1] = -ky * extent.MaxX + sx * extent.MaxY;
+	row_nums[2] = -ky * extent.MaxX + sx * extent.MinY;
+	row_nums[3] = -ky * extent.MinX + sx * extent.MinY;
 
-		/* construct sgeom from raster */
-		if ((rt_raster_get_convex_hull(raster, &geom) != ES_NONE) || geom == NULL)
-		{
-			rterror(
-			    "rt_raster_compute_skewed_raster: Could not build skewed extent's geometry for covers test");
-			GEOSGeom_destroy(ngeom);
-			rt_raster_destroy(raster);
-			return NULL;
-		}
-
-		sgeom = (GEOSGeometry *)LWGEOM2GEOS(geom, 0);
-		lwgeom_free(geom);
-
-		covers = GEOSRelatePattern(sgeom, ngeom, "******FF*");
-		GEOSGeom_destroy(sgeom);
-
-		if (covers == 2)
-		{
-			rterror("rt_raster_compute_skewed_raster: Could not run covers test");
-			GEOSGeom_destroy(ngeom);
-			rt_raster_destroy(raster);
-			return NULL;
-		}
-
-		if (!covers)
-		{
-			raster->width++;
-			raster->height++;
-		}
-	} while (!covers);
-
-	RASTER_DEBUGF(
-	    4, "Skewed extent does cover normal extent with dimensions %d x %d", raster->width, raster->height);
-
-	raster->width = (int)((((double)raster->width) * fabs(_gt[1]) + fabs(scale[0] / 2.)) / fabs(scale[0]));
-	raster->height = (int)((((double)raster->height) * fabs(_gt[5]) + fabs(scale[1] / 2.)) / fabs(scale[1]));
-	_gt[1] = fabs(scale[0]);
-	_gt[5] = -1 * fabs(scale[1]);
-	_gt[2] = skew[0];
-	_gt[4] = skew[1];
-	rt_raster_set_geotransform_matrix(raster, _gt);
-
-	/* minimize width/height */
-	for (i = 0; i < 2; i++)
-	{
-		covers = 1;
-		do
-		{
-			if (i < 1)
-				raster->width--;
-			else
-				raster->height--;
-
-			/* construct sgeom from raster */
-			if ((rt_raster_get_convex_hull(raster, &geom) != ES_NONE) || geom == NULL)
-			{
-				rterror(
-				    "rt_raster_compute_skewed_raster: Could not build skewed extent's geometry for minimizing dimensions");
-				GEOSGeom_destroy(ngeom);
-				rt_raster_destroy(raster);
-				return NULL;
-			}
-
-			sgeom = (GEOSGeometry *)LWGEOM2GEOS(geom, 0);
-			lwgeom_free(geom);
-
-			covers = GEOSRelatePattern(sgeom, ngeom, "******FF*");
-			GEOSGeom_destroy(sgeom);
-
-			if (covers == 2)
-			{
-				rterror(
-				    "rt_raster_compute_skewed_raster: Could not run covers test for minimizing dimensions");
-				GEOSGeom_destroy(ngeom);
-				rt_raster_destroy(raster);
-				return NULL;
-			}
-		} while (covers);
-
-		if (i < 1)
-			raster->width++;
-		else
-			raster->height++;
+	col_min = col_max = col_nums[0];
+	row_min = row_max = row_nums[0];
+	for (i = 1; i < 4; i++) {
+		if (col_nums[i] < col_min) col_min = col_nums[i];
+		if (col_nums[i] > col_max) col_max = col_nums[i];
+		if (row_nums[i] < row_min) row_min = row_nums[i];
+		if (row_nums[i] > row_max) row_max = row_nums[i];
 	}
 
-	GEOSGeom_destroy(ngeom);
+	K1 = (det < 0.0) ? col_max : col_min;
+	K2 = (det < 0.0) ? row_max : row_min;
+
+	/* Tiny safety margin so FP rounding can't place boundary corners just outside */
+	eps = (fabs(K1) + fabs(K2) + fabs(det)) * DBL_EPSILON * 16.0;
+	if (det < 0.0) { K1 += eps; K2 += eps; }
+	else           { K1 -= eps; K2 -= eps; }
+
+	/* Solve: syg*ulx - kx*uly = K1,  -ky*ulx + sx*uly = K2 */
+	ulx = (sx  * K1 + kx  * K2) / det;
+	uly = (ky  * K1 + syg * K2) / det;
+
+	width  = (int)floor((col_max - col_min) / fabs(det)) + 1;
+	height = (int)floor((row_max - row_min) / fabs(det)) + 1;
+
+	raster = rt_raster_new(width, height);
+	if (raster == NULL) {
+		rterror("rt_raster_compute_skewed_raster: Could not create output raster");
+		return NULL;
+	}
+	rt_raster_set_offsets(raster, ulx, uly);
+	rt_raster_set_scale(raster, fabs(scale[0]), -fabs(scale[1]));
+	rt_raster_set_skews(raster, skew[0], skew[1]);
 
 	return raster;
 }
+
 
 /**
  * Return TRUE if the raster is empty. i.e. is NULL, width = 0 or height = 0
@@ -1859,6 +1548,21 @@ rt_raster_gdal_drivers(uint32_t *drv_count, uint8_t can_write)
  * rt_raster_to_gdal_mem()
  ******************************************************************************/
 
+/* GDAL returns block dimensions as signed ints. */
+static int
+rt_gdal_block_buffer_size(const char *caller, int width, int height, size_t pixel_size, size_t *size)
+{
+	size_t pixels;
+	if (width < 1 || height < 1 ||
+	    !rt_util_size_mul(rt_util_size_from_signed(width), rt_util_size_from_signed(height), &pixels) ||
+	    !rt_util_size_mul(pixels, pixel_size, size))
+	{
+		rterror("%s: Invalid or oversized GDAL block size", caller);
+		return 0;
+	}
+	return 1;
+}
+
 /**
  * Return GDAL dataset using GDAL MEM driver from raster.
  *
@@ -2142,11 +1846,8 @@ rt_raster_to_gdal_mem(rt_raster raster,
 
 			/* this makes use of GDAL's "natural" blocks */
 			GDALGetBlockSize(band, &nXBlockSize, &nYBlockSize);
-			if (nXBlockSize <= 0 || nYBlockSize <= 0 ||
-			    !rt_util_size_mul((size_t)rt_pixtype_size(PT_16BSI), (size_t)nXBlockSize, &valueslen) ||
-			    !rt_util_size_mul(valueslen, (size_t)nYBlockSize, &valueslen))
+			if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, sizeof(*values), &valueslen))
 			{
-				rterror("rt_raster_to_gdal_mem: Invalid or oversized GDAL block size");
 				if (allocBandNums)
 					rtdealloc(bandNums);
 				if (allocNodataValues)
@@ -2292,6 +1993,21 @@ rt_raster_to_gdal_mem(rt_raster raster,
  * rt_raster_from_gdal_dataset()
  ******************************************************************************/
 
+static void
+rt_raster_destroy_with_bands(rt_raster raster)
+{
+	uint16_t band_count;
+
+	if (!raster)
+		return;
+
+	band_count = rt_raster_get_num_bands(raster);
+	/* rt_raster_destroy() frees the band array but does not own its bands. */
+	for (uint16_t i = 0; i < band_count; i++)
+		rt_band_destroy(rt_raster_get_band(raster, i));
+	rt_raster_destroy(raster);
+}
+
 /**
  * Return a raster from a GDAL dataset
  *
@@ -2404,13 +2120,15 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	/* copy bands */
 	for (i = 1; i <= numBands; i++)
 	{
+		/* Poll while copying outside GDAL progress callbacks. */
+		LW_ON_INTERRUPT(rt_raster_destroy_with_bands(rast); return NULL);
 		RASTER_DEBUGF(3, "Processing band %d of %d", i, numBands);
 		gdband = NULL;
 		gdband = GDALGetRasterBand(ds, i);
 		if (NULL == gdband)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not get GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		RASTER_DEBUGF(4, "gdband @ %p", gdband);
@@ -2423,15 +2141,14 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (pt == PT_END)
 		{
 			rterror("rt_raster_from_gdal_dataset: Unknown pixel type for GDAL band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		{
-			int _ptlen = rt_pixtype_size(pt);
+			int _ptlen = rt_pixtype_size_for(__func__, pt);
 			if (_ptlen < 1)
 			{
-				rterror("rt_raster_from_gdal_dataset: Invalid pixel type for band");
-				rt_raster_destroy(rast);
+				rt_raster_destroy_with_bands(rast);
 				return NULL;
 			}
 			ptlen = (uint32_t)_ptlen;
@@ -2452,7 +2169,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (idx < 0)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for raster band");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		band = rt_raster_get_band(rast, idx);
@@ -2460,12 +2177,9 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 		/* this makes use of GDAL's "natural" blocks */
 		GDALGetBlockSize(gdband, &nXBlockSize, &nYBlockSize);
-		if (nXBlockSize <= 0 || nYBlockSize <= 0 ||
-		    !rt_util_size_mul((size_t)ptlen, (size_t)nXBlockSize, &valueslen) ||
-		    !rt_util_size_mul(valueslen, (size_t)nYBlockSize, &valueslen))
+		if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, ptlen, &valueslen))
 		{
-			rterror("rt_raster_from_gdal_dataset: Invalid or oversized GDAL block size");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		nXBlocks = (width + nXBlockSize - 1) / nXBlockSize;
@@ -2478,7 +2192,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		if (values == NULL)
 		{
 			rterror("rt_raster_from_gdal_dataset: Could not allocate memory for GDAL band pixel values");
-			rt_raster_destroy(rast);
+			rt_raster_destroy_with_bands(rast);
 			return NULL;
 		}
 		RASTER_DEBUGF(3, "values @ %p of length = %zu", values, valueslen);
@@ -2487,6 +2201,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		{
 			for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
 			{
+				LW_ON_INTERRUPT(rtdealloc(values); rt_raster_destroy_with_bands(rast); return NULL);
 				x = iXBlock * nXBlockSize;
 				y = iYBlock * nYBlockSize;
 				RASTER_DEBUGF(4, "(iXBlock, iYBlock) = (%d, %d)", iXBlock, iYBlock);
@@ -2514,13 +2229,21 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 				{
 					rterror("rt_raster_from_gdal_dataset: Could not get data from GDAL raster");
 					rtdealloc(values);
-					rt_raster_destroy(rast);
+					rt_raster_destroy_with_bands(rast);
 					return NULL;
 				}
 
 				/* if block width is same as raster width, shortcut */
 				if (nXBlocks == 1 && nYBlockSize > 1 && nXValid == width)
 				{
+					if (nYValid > 0 && nXValid > UINT32_MAX / nYValid)
+					{
+						rterror("GDAL block pixel count is too large");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
+					uint32_t valid_pixels = nXValid * nYValid;
 					x = 0;
 					y = nYBlockSize * iYBlock;
 
@@ -2528,8 +2251,14 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 						      "Setting set of pixel lines at (%d, %d) for %d pixels",
 						      x,
 						      y,
-						      nXValid * nYValid);
-					rt_band_set_pixel_line(band, x, y, values, nXValid * nYValid);
+						      valid_pixels);
+					if (rt_band_set_pixel_line(band, x, y, values, valid_pixels) != ES_NONE)
+					{
+						rterror("Could not set raster band pixels");
+						rtdealloc(values);
+						rt_raster_destroy(rast);
+						return NULL;
+					}
 				}
 				else
 				{
@@ -2541,7 +2270,13 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 						RASTER_DEBUGF(
 						    4, "Setting pixel line at (%d, %d) for %d pixels", x, y, nXValid);
-						rt_band_set_pixel_line(band, x, y, ptr, nXValid);
+						if (rt_band_set_pixel_line(band, x, y, ptr, nXValid) != ES_NONE)
+						{
+							rterror("Could not set raster band pixels");
+							rtdealloc(values);
+							rt_raster_destroy(rast);
+							return NULL;
+						}
 						ptr += (nXValid * ptlen);
 					}
 				}
@@ -2702,8 +2437,8 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	GDALDatasetH _ds = NULL;
 	GDALRasterBandH _band = NULL;
 
-	size_t _width = 0;
-	size_t _height = 0;
+	uint16_t _width;
+	uint16_t _height;
 
 	RASTER_DEBUG(3, "starting");
 
@@ -2908,9 +2643,12 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		RASTER_DEBUG(3, "Computing skewed extent's envelope");
 
-		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale, 0.01);
-		if (skewedrast == NULL)
-		{
+		skewedrast = rt_raster_compute_skewed_raster(
+			extent,
+			_skew,
+			_scale
+		);
+		if (skewedrast == NULL) {
 			rterror("rt_raster_gdal_rasterize: Could not compute skewed raster");
 
 			OGR_G_DestroyGeometry(src_geom);
@@ -3377,13 +3115,11 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 
 		double val = 0;
 		int nodata = 0;
-		int hasnodata = 0;
+		uint32_t hasnodata = 0;
 		double nodataval = 0;
-		size_t x = 0;
-		size_t y = 0;
 
 		oldband = rt_raster_get_band(rast, i);
-		if (oldband == NULL)
+		if (!oldband)
 		{
 			rterror("rt_raster_gdal_rasterize: Could not get band %d of output raster", i);
 			_rti_rasterize_arg_destroy(arg);
@@ -3396,44 +3132,34 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			continue;
 
 		/* hasnodata, nodataval */
-		hasnodata = rt_band_get_hasnodata_flag(oldband);
+		hasnodata = rt_band_get_hasnodata_flag(oldband) != 0;
 		if (hasnodata)
 			rt_band_get_nodata(oldband, &nodataval);
 
 		/* allocate data */
 		{
-			int _pixbytes = rt_pixtype_size(arg->pixtype[i]);
-			if (_height != 0 && _width > SIZE_MAX / _height)
+			size_t datasize;
+			int pixbytes = rt_pixtype_size_for(__func__, arg->pixtype[i]);
+			if (!rt_band_data_size(__func__, _width, _height, pixbytes, SIZE_MAX, &datasize))
 			{
-				rterror("rt_raster_gdal_rasterize: Raster dimensions are too large for band data");
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
 				return NULL;
 			}
-			size_t _numval = _width * _height;
-			if (_pixbytes < 1 || (_numval != 0 && (size_t)_pixbytes > SIZE_MAX / _numval))
+			data = rtalloc(datasize);
+			if (!data)
 			{
-				rterror("rt_raster_gdal_rasterize: Raster dimensions are too large for band data");
+				rterror("%s: Could not allocate memory for band data", __func__);
 				_rti_rasterize_arg_destroy(arg);
 				rt_raster_destroy(rast);
 				return NULL;
 			}
-			size_t _datasize = _numval * (size_t)_pixbytes;
-			data = rtalloc(_datasize);
-			if (data == NULL)
-			{
-				rterror("rt_raster_gdal_rasterize: Could not allocate memory for band data");
-				_rti_rasterize_arg_destroy(arg);
-				rt_raster_destroy(rast);
-				return NULL;
-			}
-			memset(data, 0, _datasize);
+			memset(data, 0, datasize);
 		}
 
 		/* create new band of correct type */
-		band = rt_band_new_inline(
-		    (uint16_t)_width, (uint16_t)_height, arg->pixtype[i], hasnodata, nodataval, data);
-		if (band == NULL)
+		band = rt_band_new_inline(_width, _height, arg->pixtype[i], hasnodata, nodataval, data);
+		if (!band)
 		{
 			rterror("rt_raster_gdal_rasterize: Could not create band");
 			rtdealloc(data);
@@ -3446,9 +3172,9 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		rt_band_set_ownsdata_flag(band, 1);
 
 		/* copy pixel by pixel */
-		for (x = 0; x < _width; x++)
+		for (uint16_t x = 0; x < _width; x++)
 		{
-			for (y = 0; y < _height; y++)
+			for (uint16_t y = 0; y < _height; y++)
 			{
 				err = rt_band_get_pixel(oldband, x, y, &val, &nodata);
 				if (err != ES_NONE)

@@ -15,6 +15,7 @@
 #include "../postgis_config.h"
 
 #include "shp2pgsql-core.h"
+#include "lwascii.h"
 #include "../liblwgeom/liblwgeom.h" /* for SRID_UNKNOWN */
 
 #define xstr(s) str(s)
@@ -346,9 +347,9 @@ main(int argc, char **argv)
 	if (!config->quoteidentifiers)
 	{
 		if (config->table)
-			strtolower(config->table);
+			lw_ascii_strtolower(config->table);
 		if (config->schema)
-			strtolower(config->schema);
+			lw_ascii_strtolower(config->schema);
 	}
 
 	/* Create the shapefile state object */
