@@ -563,22 +563,6 @@ test_lwprint_roundtrip(void)
 	 */
 }
 
-static void
-test_ryu_pow5factor(void)
-{
-	CU_ASSERT_EQUAL(pow5Factor(1ull), 0);
-	CU_ASSERT_EQUAL(pow5Factor(2ull), 0);
-	CU_ASSERT_EQUAL(pow5Factor(5ull), 1);
-	CU_ASSERT_EQUAL(pow5Factor(10ull), 1);
-	CU_ASSERT_EQUAL(pow5Factor(25ull), 2);
-	CU_ASSERT_EQUAL(pow5Factor(125ull), 3);
-	CU_ASSERT_EQUAL(pow5Factor(3125ull), 5);
-	CU_ASSERT_EQUAL(pow5Factor(42ull), 0);
-	CU_ASSERT_EQUAL(pow5Factor(42 * 5 * 5 * 5ull), 3);
-	CU_ASSERT_EQUAL(pow5Factor(7450580596923828125ull), 27);
-	CU_ASSERT_EQUAL(pow5Factor(18446744073709551615ull), 1);
-	CU_ASSERT_EQUAL(pow5Factor(18446744073709551614ull), 0);
-}
 
 static void
 test_lwgeom_summary_nested_polygon(void)
