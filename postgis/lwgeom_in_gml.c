@@ -49,6 +49,7 @@
 #include "postgres.h"
 #include "executor/spi.h"
 #include "utils/builtins.h"
+#include "miscadmin.h"
 
 #include <libxml/tree.h>
 #include <libxml/parser.h>
