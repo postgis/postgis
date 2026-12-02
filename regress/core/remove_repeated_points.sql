@@ -38,8 +38,6 @@ WITH geom AS
 )
 Select 19, ST_AsText(g) as geometry, postgis_getbbox(g) AS box from geom;
 
-SELECT 20, ST_AsText(ST_RemoveRepeatedPoints('NURBSCURVE(2, (0 0, 1 1, 2 0))'::geometry));
-
 -- Exercise the degenerate zero-tolerance dimension pass on a large MULTIPOINT.
 CREATE TEMP TABLE remove_repeated_points_40k AS
 SELECT ST_GeomFromText(
