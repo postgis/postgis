@@ -25,5 +25,12 @@ DROP FUNCTION IF EXISTS st_dwithin_deprecated_by_postgis_300(geography,geography
 DROP FUNCTION IF EXISTS st_dwithin_deprecated_by_postgis_300(text,text,float8);
 DROP FUNCTION IF EXISTS st_clusterkmeans_deprecated_by_postgis_302(geometry,integer);
 DROP FUNCTION IF EXISTS st_distance_deprecated_by_postgis_300(geography,geography);
-\i :staged_scripts_dir/uninstall_legacy.sql
+-- Remove user-schema fixtures created by the upgrade test.
+DROP EVENT TRIGGER IF EXISTS restore_postgis_full_version;
+DROP FUNCTION IF EXISTS upgrade_test_unrelated.restore_postgis_full_version();
+DROP FUNCTION IF EXISTS public.postgis_full_version_test_backup();
+DROP FUNCTION IF EXISTS upgrade_test_unrelated._st_distancerecttree(geometry, geometry);
+DROP FUNCTION IF EXISTS upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker();
+DROP FUNCTION IF EXISTS upgrade_test_unrelated.postgis_full_version();
+DROP SCHEMA IF EXISTS upgrade_test_unrelated;
 \i :staged_scripts_dir/uninstall_legacy.sql
