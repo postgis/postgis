@@ -45,7 +45,7 @@
 PG_MODULE_MAGIC;
 
 static void
-interrupt_geos_callback()
+interrupt_geos_callback(void)
 {
 #ifdef WIN32
 	if (UNBLOCKED_SIGNAL_QUEUE())
@@ -63,7 +63,7 @@ interrupt_geos_callback()
 }
 
 static void
-interrupt_liblwgeom_callback()
+interrupt_liblwgeom_callback(void)
 {
 #ifdef WIN32
 	if (UNBLOCKED_SIGNAL_QUEUE())
