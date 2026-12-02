@@ -14,6 +14,7 @@
  ****************************************************************************/
 
 #include <assert.h>
+#include <cmath>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -50,6 +51,54 @@ geometry_to_bytea(const LWGEOM *lwgeom)
 	return lwgeom_to_wkb_varlena(lwgeom, WKB_NDR | WKB_EXTENDED);
 }
 
+static bool
+point_is_wkb_empty(const LWPOINT *point)
+{
+	if (lwpoint_is_empty(point))
+		return true;
+	if (point->point->npoints != 1)
+		return false;
+
+	POINT4D coordinates;
+	getPoint4d_p(point->point, 0, &coordinates);
+	/* WKB empty-point recognition is based on the XY ordinates; Z/M may
+	 * retain values when an arbitrary GSERIALIZED point is serialized.
+	 */
+	return std::isnan(coordinates.x) && std::isnan(coordinates.y);
+}
+
+static bool
+lwgeom_same_after_wkb_normalization(const LWGEOM *first, const LWGEOM *second)
+{
+	if (first->type != second->type || FLAGS_GET_ZM(first->flags) != FLAGS_GET_ZM(second->flags))
+		return false;
+
+	if (first->type == POINTTYPE)
+	{
+		bool first_empty = point_is_wkb_empty((const LWPOINT *)first);
+		bool second_empty = point_is_wkb_empty((const LWPOINT *)second);
+		if (first_empty || second_empty)
+			return first_empty && second_empty;
+	}
+
+	if (lwgeom_is_collection(first))
+	{
+		const LWCOLLECTION *first_collection = (const LWCOLLECTION *)first;
+		const LWCOLLECTION *second_collection = (const LWCOLLECTION *)second;
+		if (first_collection->ngeoms != second_collection->ngeoms)
+			return false;
+
+		for (uint32_t i = 0; i < first_collection->ngeoms; i++)
+			if (!lwgeom_same_after_wkb_normalization(first_collection->geoms[i],
+								 second_collection->geoms[i]))
+				return false;
+
+		return true;
+	}
+
+	return lwgeom_same(first, second);
+}
+
 static void
 assert_gserialized_bytea_roundtrip(LWGEOM *lwgeom)
 {
@@ -77,12 +126,14 @@ assert_gserialized_bytea_roundtrip(LWGEOM *lwgeom)
 	/* WKB bytea does not preserve GSERIALIZED-only metadata such as geodetic flags.
 	 * Arbitrary GSERIALIZED input can carry a bbox or out-of-range SRID that is
 	 * normalized after geometry->bytea->geometry. Compare semantic geometry after
-	 * applying the same normalization.
+	 * applying the same normalization. Empty points may be stored as NaN
+	 * coordinates in GSERIALIZED but represented with no points after WKB parsing,
+	 * so compare those representations as equivalent.
 	 */
 	lwgeom_drop_bbox(lwgeom);
 	lwgeom_drop_bbox(from_bytea);
 	lwgeom_set_srid(lwgeom, from_bytea->srid);
-	postgis_fuzzer_assert(lwgeom_same(lwgeom, from_bytea));
+	postgis_fuzzer_assert(lwgeom_same_after_wkb_normalization(lwgeom, from_bytea));
 
 	lwgeom_free(from_bytea);
 	lwfree(first);
