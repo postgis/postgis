@@ -1794,7 +1794,7 @@ _lwt_MakeRingShell(LWT_TOPOLOGY *topo, LWT_ELEMID *signed_edge_ids, uint64_t num
   numedges = 0;
   edge_ids = lwalloc(sizeof(LWT_ELEMID)*num_signed_edge_ids);
   for (i=0; i<num_signed_edge_ids; ++i) {
-    int absid = llabs(signed_edge_ids[i]);
+    LWT_ELEMID absid = llabs(signed_edge_ids[i]);
     int found = 0;
     /* Do not add the same edge twice */
     for (j=0; j<numedges; ++j) {
