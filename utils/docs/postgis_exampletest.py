@@ -39,6 +39,37 @@ CAPABILITY_VERSION_QUERIES = {
         ") THEN '1.0.0' ELSE '' END"
     ),
 }
+VISUAL_FIXTURE_RE = re.compile(r":visual_fixture_([a-z][a-z0-9_]*)\b")
+
+
+def load_visual_fixtures():
+    fixture_dir = Path(__file__).with_name("visual_example_fixtures")
+    fixtures = {}
+    for path in sorted(fixture_dir.iterdir()):
+        if path.suffix == ".sql":
+            fixtures[path.stem] = path.read_text(encoding="utf-8").strip()
+        elif path.suffix == ".png":
+            image = base64.b64encode(path.read_bytes()).decode("ascii")
+            fixtures[path.stem] = f"ST_FromGDALRaster(decode('{image}', 'base64'))"
+    return fixtures
+
+
+def visual_fixture_validation_sql(name, values_sql):
+    """Build checks for a hidden (name, geometry) fixture."""
+    if not re.search(r"\bST_GeomFromText\s*\(", values_sql, re.I):
+        return None
+    return f"""WITH fixture(name, geom) AS (VALUES {values_sql}),
+invalid AS (
+    SELECT name, ST_IsValidReason(geom) AS reason
+    FROM fixture WHERE NOT ST_IsValid(geom)
+), conflicts AS (
+    SELECT a.name AS name, b.name AS other
+    FROM fixture a JOIN fixture b ON a.name < b.name
+    WHERE ST_Intersects(a.geom, b.geom)
+)
+SELECT 'invalid', name, reason FROM invalid
+UNION ALL
+SELECT 'intersects', name, other FROM conflicts"""
 FUNCTION_CAPABILITY_REQUIREMENTS = (
     ("raster", (1, 0, 0), re.compile(
         r"\b(?:ST_(?:AddBand|AsPNG|AsRaster|Band|Clip|ColorMap|ConvexHull|"
@@ -171,6 +202,7 @@ VISUAL_ROW_PANELS_ROLE = "visual-row-panels"
 VISUAL_MATRIX_3X3_ROLE = "visual-matrix-3x3"
 VISUAL_OVERLAY_ROLE = "visual-overlay"
 VISUAL_TESSELLATION_ROLE = "visual-tessellation"
+VISUAL_MAP_ROLE = "visual-map"
 SVG_PALETTES = {
     "Code": ("#2878b8", "#59a4d8", "#0f5f9c"),
     "Output": ("#a62c2b", "#d95f3d", "#ef8a47"),
@@ -522,7 +554,10 @@ class ExampleTester:
         precision-aware point formatter used by documented WKT output, then
         sort the normalized areal components.
         """
-        point_key = f"ST_AsEWKT(point.geom, {digits})"
+        grid_size = "1" if digits == 0 else f"1e-{digits}"
+        point_key = (
+            f"ST_AsEWKT(ST_SnapToGrid(point.geom, {grid_size}), {digits})"
+        )
         return (
             "(SELECT jsonb_agg(face_key ORDER BY face_key) FROM (SELECT "
             "face_path, jsonb_agg(ring_key ORDER BY ring_path) AS face_key "
@@ -781,13 +816,22 @@ class ExampleTester:
             line = line.strip()
             if not line or re.match(r"^\(\d+ rows?\)$", line):
                 continue
-            rows.append(self.split_psql_row(line) if re.search(r"│|\s+\|\s+", line) else [line])
+            geometry_pipe = re.search(
+                r"\)\|(?=(?:SRID=)?(?:POINT|LINESTRING|POLYGON|MULTI|GEOMETRY|CURVE|TRIANGLE|TIN|POLYHEDRALSURFACE)\b)",
+                line,
+                re.I,
+            )
+            rows.append(
+                self.split_psql_row(line)
+                if re.search(r"│|\s+\|\s+", line) or geometry_pipe
+                else [line]
+            )
         return rows
 
     def split_psql_row(self, line):
         if "│" in line:
             return [part.strip() for part in line.split("│")]
-        parts = re.split(r"\s+\|\s+", line)
+        parts = re.split(r"\s*\|\s*", line)
         if len(parts) > 1 and parts[-1].endswith("|"):
             parts[-1] = parts[-1][:-1]
             parts.append("")
@@ -1254,6 +1298,7 @@ class ExampleTester:
         same input/output layer semantics as executed examples, so retain those
         aliases without introducing a SQL parser dependency.
         """
+        query = self.expand_visual_fixtures(query)
         masked = list(query)
         for start, end in self.quoted_ranges(query):
             masked[start:end] = " " * (end - start)
@@ -1308,6 +1353,31 @@ class ExampleTester:
                 header = header[1:-1].replace('""', '"')
             headers.append(header)
         return headers
+
+    def expand_visual_fixtures(self, query):
+        names = set(VISUAL_FIXTURE_RE.findall(query))
+        if not names:
+            return query
+        fixtures = load_visual_fixtures()
+        missing = sorted(names - fixtures.keys())
+        if missing:
+            raise RuntimeError("Unknown visual example fixture(s): " + ", ".join(missing))
+        return VISUAL_FIXTURE_RE.sub(lambda match: fixtures[match.group(1)], query)
+
+    def validate_visual_fixtures(self, database):
+        """Reject invalid or overlapping hidden footprint fixtures before rendering."""
+        fixture_dir = Path(__file__).with_name("visual_example_fixtures")
+        for path in sorted(fixture_dir.glob("*.sql")):
+            values_sql = path.read_text(encoding="utf-8").strip()
+            query = visual_fixture_validation_sql(path.stem, values_sql)
+            if query is None:
+                continue
+            rows = self.run_psql_query(database, query)
+            if rows:
+                details = "; ".join(" / ".join(row) for row in rows)
+                raise RuntimeError(
+                    f"Invalid visual fixture {path.name}: {details}"
+                )
 
     def query_is_auto_safe(self, query):
         if query is None:
@@ -1396,6 +1466,7 @@ class ExampleTester:
         visual_hide_output_area_vertices = screen is not None and self.has_role(
             screen, VISUAL_HIDE_OUTPUT_AREA_VERTICES_ROLE
         )
+        visual_map = screen is not None and self.has_role(screen, VISUAL_MAP_ROLE)
         if visual_separate_output and visual_overlay:
             raise RuntimeError(
                 f"Visual example {self.source_label(node)} cannot request both "
@@ -1427,6 +1498,7 @@ class ExampleTester:
             "visual_preferred": visual["preferred"] if visual is not None else False,
             "visual_direction": visual_direction,
             "visual_hide_output_area_vertices": visual_hide_output_area_vertices,
+            "visual_map": visual_map,
             "visual_output_only": visual_output_only,
             "visual_separate_output": visual_separate_output,
             "visual_row_panels": visual_row_panels,
@@ -1628,6 +1700,7 @@ class ExampleTester:
         return seconds + 15.0
 
     def query_output_types(self, database, query):
+        query = self.expand_visual_fixtures(query)
         query = re.sub(r";\s*$", "", query.strip())
         cmd = [
             "psql", "-X", "-A", "-t", "-F", "\t", "-P", "footer=off",
@@ -1823,6 +1896,7 @@ class ExampleTester:
 
     def run_examples(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1):
         all_examples = self.examples()
+        self.validate_visual_fixtures(database)
         required_capabilities = {
             requirement["name"]
             for example in all_examples
@@ -1956,7 +2030,8 @@ class ExampleTester:
             raise RuntimeError(f"Could not parse manual example test at {example['label']}")
 
         try:
-            actual = self.run_psql_query(database, example["query"])
+            query = self.expand_visual_fixtures(example["query"])
+            actual = self.run_psql_query(database, query)
             if example.get("visual_kind") == "explicit" or (
                 (
                     self.expected_has_hexwkb(example["expected"])
@@ -1964,7 +2039,7 @@ class ExampleTester:
                 )
             ):
                 actual = self.prepare_visual_rows(
-                    actual, self.query_output_types(database, example["query"])
+                    actual, self.query_output_types(database, query)
                 )
         except RuntimeError as exc:
             raise RuntimeError(f"Example test failed to run: {example['label']}\n{exc}") from exc
@@ -2150,6 +2225,11 @@ SELECT json_build_object(
       'dimension', ST_Dimension(geom), 'srid', ST_SRID(geom),
       'x', CASE WHEN ST_GeometryType(geom) = 'ST_Point' THEN ST_X(geom) END,
       'y', CASE WHEN ST_GeometryType(geom) = 'ST_Point' THEN -ST_Y(geom) END,
+      'centroid', CASE WHEN ST_Dimension(geom) > 0 THEN json_build_array(
+        ST_X(ST_PointOnSurface(render_geom)),
+        ST_Y(ST_PointOnSurface(render_geom))
+      ) END,
+      'label_area', CASE WHEN ST_Dimension(geom) = 2 THEN ST_Area(render_geom) END,
       'points', CASE
         WHEN ST_Dimension(render_geom) = 0
         THEN (
@@ -2163,7 +2243,7 @@ SELECT json_build_object(
       END,
       'vertices', CASE
         WHEN root_type IN ('LINESTRING', 'POLYGON', 'TRIANGLE')
-          AND total_points <= 64
+          AND total_points <= 128
         THEN (
           SELECT json_agg(json_build_array(ST_X(vertex.geom), -ST_Y(vertex.geom)))
           FROM ST_DumpPoints(geom) AS vertex
@@ -2226,20 +2306,12 @@ SELECT json_build_object(
         rows = math.ceil(count / columns)
         gap = 14
         outer = 20
-        label_height = 24 if count > 1 else 0
+        label_height = 24
         cell_width = (560 - gap * (columns - 1)) / columns
-        cell_height = 520 if count == 1 else 320
-        available_scale = min(
-            min(cell_width / image["width"], cell_height / image["height"])
-            for image in images
-        )
-        shared_scale = (
-            max(1, math.floor(available_scale))
-            if available_scale >= 1 else available_scale
-        )
+        shared_scale = min(cell_width / image["width"] for image in images)
+        cell_height = max(image["height"] * shared_scale for image in images)
         svg_height = outer + rows * (label_height + cell_height) + (rows - 1) * gap + 44
         panels = []
-        legends = []
         source_indexes = {"Code": 0, "Output": 0}
         for index, image in enumerate(images):
             column = index % columns
@@ -2257,11 +2329,10 @@ SELECT json_build_object(
                 f"{source_indexes[image['source']]}"
             )
             label = html.escape(image["label"])
-            if count > 1:
-                panels.append(
-                    f'<text class="frame-label" x="{left + cell_width / 2:.12g}" '
-                    f'y="{top + 16:.12g}" text-anchor="middle">{label}</text>'
-                )
+            panels.append(
+                f'<text class="frame-label" x="{left + cell_width / 2:.12g}" '
+                f'y="{top + 16:.12g}" text-anchor="middle">{label}</text>'
+            )
             panels.append(
                 f'<rect class="image-background" x="{x:.12g}" y="{y:.12g}" '
                 f'width="{width:.12g}" height="{height:.12g}" fill="white"/>'
@@ -2272,13 +2343,6 @@ SELECT json_build_object(
                 f'href="data:{image["media_type"]};base64,{image["data"]}"/>'
                 '</g>'
             )
-            if count == 1:
-                legends.append(
-                    f'<g class="legend-row" data-postgis-geometry-id="{layer_id}" '
-                    f'transform="translate(20 {svg_height - 26})">'
-                    '<rect width="11" height="11" rx="2" fill="#a62c2b"/>'
-                    f'<text x="16" y="10">{label}</text></g>'
-                )
         safe_id = html.escape(visual_id, quote=True)
         return (
             '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -2288,10 +2352,9 @@ SELECT json_build_object(
             '<style>.frame-label{font-family:sans-serif;font-size:12px;font-weight:600;fill:#344}'
             '.geometry-layer{opacity:1;transition:opacity 90ms ease}'
             '.image-layer image{image-rendering:crisp-edges;image-rendering:pixelated}'
-            '.legend-row text{font-family:sans-serif;font-size:12px;fill:#344}'
-            'svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.18}'
+            'svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.2}'
             '.geometry-layer.active{filter:brightness(.72)}</style>\n'
-            + ''.join(panels) + '\n' + ''.join(legends) + '\n</svg>\n'
+            + ''.join(panels) + '\n</svg>\n'
         )
 
     def render_image_visual_example(self, example, actual):
@@ -2482,6 +2545,21 @@ SELECT json_build_object(
                 })
         if not layers:
             raise RuntimeError(f"Visual example {example['visual_id']} has no geometry input or output")
+        coordinate_annotation = None
+        if example["visual_id"].startswith("visual-st-azimuth-"):
+            degree_index = next(
+                (index for index, header in enumerate(headers) if header.lower() == "degrees"),
+                None,
+            )
+            if degree_index is not None and actual:
+                coordinate_annotation = f"{float(actual[0][degree_index]):.3f}°"
+        elif example["visual_id"].startswith("visual-cg-3ddistance-"):
+            distance_index = next(
+                (index for index, header in enumerate(headers) if header.lower() == "distance"),
+                None,
+            )
+            if distance_index is not None and actual:
+                coordinate_annotation = f"distance = {float(actual[0][distance_index]):g}"
         output_omitted = False
         try:
             payload = self.visual_payload(database, layers)
@@ -2550,6 +2628,12 @@ SELECT json_build_object(
                 ),
                 matrix_3x3=example.get("visual_matrix_3x3", False),
                 show_tessellation=example.get("visual_tessellation", False),
+                map_style=example.get("visual_map", False),
+                coordinate_style=(
+                    example["visual_id"].startswith("visual-st-azimuth-")
+                    or example["visual_id"].startswith("visual-rt-st-pixelwidth-")
+                ),
+                coordinate_annotation=coordinate_annotation,
             ),
         }
 
@@ -3541,7 +3625,9 @@ FROM rendered_and_edge_patches
             paths.setdefault(parent_path, []).append(vertex["point"])
         return list(paths.values())
 
-    def project_3d_payload(self, payload, database=None, show_tessellation=False):
+    def project_3d_payload(
+        self, payload, database=None, show_tessellation=False, view_override=None
+    ):
         """Project every frame consistently when the visual contains a Z surface."""
         frames = payload.get("frames") or [{"id": "Overlay", "bounds": payload["bounds"]}]
         area_types = {
@@ -3570,7 +3656,9 @@ FROM rendered_and_edge_patches
             frame_id = str(frame["id"])
             if frame_id not in three_dimensional_frames:
                 continue
-            if shared_3d_view is not None:
+            if view_override is not None:
+                frame_views[frame_id] = view_override
+            elif shared_3d_view is not None:
                 frame_views[frame_id] = shared_3d_view
             else:
                 frame_points = [
@@ -3968,6 +4056,9 @@ FROM rendered_and_edge_patches
         hide_output_area_vertices=False,
         matrix_3x3=False,
         show_tessellation=False,
+        map_style=False,
+        coordinate_style=False,
+        coordinate_annotation=None,
     ):
         if any(
             part.get("has_z") and part.get("points_xyz")
@@ -3978,13 +4069,18 @@ FROM rendered_and_edge_patches
             for part in payload.get("parts") or []
         ):
             payload = self.project_3d_payload(
-                payload, database=database, show_tessellation=show_tessellation
+                payload,
+                database=database,
+                show_tessellation=show_tessellation,
+                view_override=(0.0, -0.08, 1.0)
+                if visual_id.startswith("visual-cg-3dalphawrapping-") else None,
             )
         frames = payload.get("frames") or [{
             "id": "Overlay",
             "bounds": payload["bounds"],
         }]
         frame_count = len(frames)
+        has_3d_frames = any(frame.get("three_dimensional") for frame in frames)
         show_frame_labels = frame_count > 1 or any(
             frame.get("three_dimensional") for frame in frames
         )
@@ -4037,15 +4133,22 @@ FROM rendered_and_edge_patches
             panel_rows = math.ceil(frame_count / panel_columns)
             frame_positions = None
         panel_gap = 20 if frame_count > 1 else 0
-        svg_width = 900 if frame_count == 3 or frame_rows else 600
+        svg_width = (
+            1320 if has_3d_frames else
+            500 if map_style else 900 if frame_count == 3 or frame_rows else 600
+        )
         plot_width = svg_width - 40
         panel_width = (plot_width - panel_gap * (panel_columns - 1)) / panel_columns
         plot_top = 30 if show_frame_labels else 12
-        panel_height = 322 - plot_top if panel_rows == 1 else 220
+        panel_height = (
+            1000 if has_3d_frames and visual_id.startswith("visual-cg-3d") else
+            392 if map_style else 322 - plot_top if panel_rows == 1 else 220
+        )
         plot_bottom = plot_top + panel_rows * panel_height + panel_gap * (panel_rows - 1)
         layouts = {}
         backgrounds = []
         frame_labels = []
+        coordinate_annotations = []
         grid = []
         for frame_index, frame in enumerate(frames):
             frame_id = str(frame["id"])
@@ -4089,10 +4192,33 @@ FROM rendered_and_edge_patches
                 "translate_x": translate_x,
                 "translate_y": translate_y,
             }
-            backgrounds.append(
+            if coordinate_annotation and not visual_id.startswith("visual-st-azimuth-"):
+                annotation_x = (
+                    panel_left + panel_width / 2
+                    if visual_id.startswith("visual-cg-3ddistance-")
+                    else panel_left + 18
+                )
+                annotation_y = (
+                    panel_top + panel_height / 2 - 30
+                    if visual_id.startswith("visual-cg-3ddistance-")
+                    else panel_top + 24
+                )
+                annotation_anchor = (
+                    ' text-anchor="middle"'
+                    if visual_id.startswith("visual-cg-3ddistance-")
+                    else ""
+                )
+                coordinate_annotations.append(
+                    f'<text class="coordinate-annotation" x="{annotation_x:.12g}" '
+                    f'y="{annotation_y:.12g}"{annotation_anchor} '
+                    'stroke="white" stroke-width="6" paint-order="stroke">'
+                    f'{html.escape(coordinate_annotation)}</text>'
+                )
+            if (coordinate_style or frame_count > 1) and not map_style:
+                backgrounds.append(
                 f'<rect class="plot-background" x="{panel_left:.12g}" y="{panel_top}" '
                 f'width="{panel_width:.12g}" height="{panel_height}" fill="#fbfcfd"/>'
-            )
+                )
             if show_frame_labels:
                 frame_label = str(frame.get("label", frame_id))
                 if frame.get("three_dimensional"):
@@ -4101,11 +4227,17 @@ FROM rendered_and_edge_patches
                         else f"{frame_label} (3D view)"
                     )
                 frame_labels.append(
-                    f'<text class="frame-label" x="{(panel_left + panel_right) / 2:.12g}" y="{panel_top - 10}" '
+                    f'<text class="frame-label{" three-dimensional" if frame.get("three_dimensional") else ""}" '
+                    f'x="{(panel_left + panel_right) / 2:.12g}" y="{panel_top - 10}" '
                     f'text-anchor="middle">{html.escape(frame_label)}</text>'
                 )
 
-            if frame.get("three_dimensional"):
+            if (
+                frame.get("three_dimensional")
+                or map_style
+                or not coordinate_style
+                or visual_id.startswith(("visual-st-azimuth-", "visual-rt-st-pixelwidth-"))
+            ):
                 continue
             step = self.grid_step(max(max_x - min_x, max_y - min_y))
             first_x = math.ceil(min_x / step) * step
@@ -4117,7 +4249,7 @@ FROM rendered_and_edge_patches
                 x = translate_x + value * scale
                 grid.append(
                     f'<line x1="{x:.12g}" y1="{panel_top}" x2="{x:.12g}" y2="{panel_bottom}" '
-                    'stroke="#dce2e7" stroke-width="1"/>'
+                    'stroke="#c9d2dc" stroke-width="1"/>'
                 )
                 if panel_left + 18 <= x <= panel_right - 18:
                     grid.append(
@@ -4158,8 +4290,10 @@ FROM rendered_and_edge_patches
         frame_order = {str(frame["id"]): index for index, frame in enumerate(frames)}
         source_order = {"Code": 0, "Output": 1}
         legend = []
+        feature_labels = []
         source_indexes = {"Code": 0, "Output": 0}
         parts_by_ord = {}
+        legend_styles = {}
         for part in payload.get("parts") or []:
             parts_by_ord.setdefault(part["ord"], []).append(part)
         for ordinal, parts in sorted(parts_by_ord.items()):
@@ -4176,11 +4310,57 @@ FROM rendered_and_edge_patches
             scale = layout["scale"]
             source_index = source_indexes[source]
             source_indexes[source] += 1
-            color = SVG_PALETTES[source][source_index % len(SVG_PALETTES[source])]
+            label = re.sub(r"\s+", "_", str(parts[0].get("label", "")).strip().lower())
+            is_3d_boolean_input = (
+                visual_id.startswith((
+                    "visual-cg-3ddifference-",
+                    "visual-cg-3dintersection-",
+                    "visual-cg-3dunion-",
+                    "visual-cg-3dintersects-",
+                ))
+                and (label in {"inputs", "first_geometry", "second_geometry", "input_a", "input_b"}
+                     or source == "Code")
+            )
+            color = (
+                SVG_PALETTES["Code"][0]
+                if is_3d_boolean_input
+                else SVG_PALETTES[source][source_index % len(SVG_PALETTES[source])]
+            )
+            if map_style and source == "Output":
+                text = str(parts[0]["label"])
+                match = re.search(r"(?:cluster\s+)?(noise|\d+)\b", text, re.I)
+                if match:
+                    cluster = match.group(1)
+                    color = {
+                        "0": "#73acd1", "1": "#cce7a5", "2": "#67b66d",
+                        "noise": "#c85c60",
+                    }.get(cluster.lower(), "#777777")
+            label_colors = {
+                "first_geometry": "#a62c2b",
+                "input_a": "#a62c2b",
+                "input_cube": "#a62c2b",
+                "input_linestring": "#a62c2b",
+                "cube": "#a62c2b",
+                "linestring": "#a62c2b",
+                "second_geometry": "#59a4d8",
+                "input_b": "#59a4d8",
+                "input_polygon": "#59a4d8",
+                "polygon": "#59a4d8",
+                "difference": "#ef8a47",
+                "intersection": "#ef8a47",
+                "result": "#ef8a47",
+                "shortest_line": "#ef8a47",
+                "union_result": "#ef8a47",
+            }
+            if visual_id.startswith("visual-cg-3d") and (
+                has_3d_frames or visual_id.startswith("visual-cg-3dintersection-")
+            ):
+                color = label_colors.get(label, color)
             geometry_id = f"{visual_id}-{source.lower()}-{source_index + 1}"
             hidden_edge_shapes = []
             visible_edge_shapes = []
             shapes = []
+            legend_face_styles = []
             face_shapes_3d = []
             is_3d_geometry = any(part.get("is_3d_face") for part in parts)
             root_type = parts[0].get("root_type", "").upper()
@@ -4193,11 +4373,12 @@ FROM rendered_and_edge_patches
                 } for part in parts)
                 and root_type != "POLYHEDRALSURFACE"
                 and not any(part.get("is_3d_face") for part in parts)
+                and not is_3d_boolean_input
             )
             for part_index, part in enumerate(parts):
                 part_color = (
                     SVG_PALETTES[source][(source_index + part_index) % len(SVG_PALETTES[source])]
-                    if multipart_areas else color
+                    if multipart_areas and not map_style else color
                 )
                 if str(part.get("dimension")) == "0" or part["type"].upper() in {"POINT", "MULTIPOINT"}:
                     points = part.get("points") or [[part.get("x"), part.get("y")]]
@@ -4218,6 +4399,14 @@ FROM rendered_and_edge_patches
                             f'A {radius:.12g} {radius:.12g} 0 1 0 {point_x - radius:.12g} {point_y:.12g} Z" '
                             f'fill="{part_color}" stroke="white" stroke-width="{1.2 / scale:.12g}"/>'
                         )
+                        if visual_id.startswith("visual-st-azimuth-") and parts[0]["label"] in {"A", "B"}:
+                            shapes.append(
+                                f'<text x="{point_x + 10 / scale:.12g}" '
+                                f'y="{point_y - 10 / scale:.12g}" '
+                                f'font-family="sans-serif" font-size="18" font-weight="700" '
+                                f'fill="#17212b" stroke="white" stroke-width="{3 / scale:.12g}" '
+                                f'paint-order="stroke">{html.escape(parts[0]["label"])}</text>'
+                            )
                 else:
                     if not part.get("svg"):
                         raise RuntimeError(
@@ -4233,14 +4422,23 @@ FROM rendered_and_edge_patches
                         "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
                     } else "line"
                     fill = color if dimension_class == "area" else "none"
-                    stroke_color = part_color
+                    stroke_color = (
+                        {
+                            "#73acd1": "#3f7598", "#cce7a5": "#7d9959",
+                            "#67b66d": "#3e7e45", "#c85c60": "#963d42",
+                        }.get(color, part_color)
+                        if map_style and source == "Output" else part_color
+                    )
                     if part.get("is_3d_face"):
                         shade = float(part["shade"])
                         if part.get("smooth_3d_side"):
                             shade = self.SMOOTH_3D_SIDE_SHADE
                         elif part.get("smooth_3d_cap"):
                             shade = max(shade, self.SMOOTH_3D_CAP_MIN_SHADE)
-                        part_color = self.shade_color(part_color, shade)
+                        part_color = (
+                            part_color if is_3d_boolean_input or label in label_colors
+                            else self.shade_color(part_color, shade)
+                        )
                         # Separate edge paths carry the visible/hidden linework.
                         stroke_color = self.shade_color(part_color, 0.68)
                         edge_stroke_color = self.shade_color(color, 0.34)
@@ -4248,6 +4446,8 @@ FROM rendered_and_edge_patches
                         edge_stroke_color = stroke_color
                     stroke_pixels = (
                         5 if source == "Code" and dimension_class == "line"
+                        else 5 if "shortest_line" in str(part.get("label", "")).lower()
+                        else 1.25 if map_style and dimension_class == "area"
                         else 1.2 if part.get("is_3d_face")
                         else 1.8 if root_type == "POLYHEDRALSURFACE"
                         else 3
@@ -4294,20 +4494,35 @@ FROM rendered_and_edge_patches
                             'stroke-linecap="round" stroke-linejoin="round" '
                             'pointer-events="none"/>'
                         )
+                    show_intersection_tin = (
+                        visual_id == "visual-cg-3dintersection-02"
+                        and source == "Output"
+                    )
                     fill_opacity = (
-                        1 if part.get("fill_3d_face", True)
+                        0.18 if visual_id.startswith("visual-cg-3dalphawrapping-") and source == "Output"
+                        else 0.38 if is_3d_boolean_input
+                        else 1 if show_intersection_tin
+                        else 1 if part.get("fill_3d_face", True)
                         else 0
-                    ) if part.get("is_3d_face") else 0.24 if dimension_class == "area" else 0
+                    ) if part.get("is_3d_face") else (
+                        1
+                    ) if dimension_class == "area" else 0
                     stroke_opacity = (
                         0 if edge_segments_3d_ready
                         else 1 if part.get("fill_3d_face", True)
                         else 0
                     ) if part.get("is_3d_face") else 1
+                    if part.get("is_3d_face") and dimension_class == "area" and fill != "none":
+                        legend_face_styles.append((part_color, fill_opacity))
                     face_patches_3d = part.get("face_patches_3d") or []
                     face_patches_3d_ready = part.get(
                         "face_patches_3d_ready", bool(face_patches_3d)
                     )
-                    if part.get("is_3d_face") and not part.get("fill_3d_face", True):
+                    if (
+                        part.get("is_3d_face")
+                        and not part.get("fill_3d_face", True)
+                        and not show_intersection_tin
+                    ):
                         face_svg_paths = []
                     elif face_patches_3d:
                         face_svg_paths = [
@@ -4316,7 +4531,7 @@ FROM rendered_and_edge_patches
                                 float(patch.get("depth", part.get("depth", 0))),
                             )
                             for patch in face_patches_3d
-                            if patch.get("draw", True)
+                            if patch.get("draw", True) or show_intersection_tin
                         ]
                     elif face_patches_3d_ready:
                         face_svg_paths = []
@@ -4335,14 +4550,25 @@ FROM rendered_and_edge_patches
                             f' data-postgis-depth="{face_depth:.12g}"'
                             if part.get("is_3d_face") else ""
                         )
+                        projection_dash = (
+                            f' stroke-dasharray="{5 / scale:.12g} {4 / scale:.12g}"'
+                            if dimension_class == "line"
+                            and "projection" in str(part.get("label", "")).lower()
+                            else f' stroke-dasharray="{8 / scale:.12g} {5 / scale:.12g}"'
+                            if visual_id.startswith("visual-rt-st-pixelwidth-")
+                            and dimension_class == "line"
+                            and str(parts[0]["label"]).replace(" ", "").replace("_", "").lower().startswith(("ib", "jb"))
+                            else ""
+                        )
                         face_shape = (
                             f'<path class="{dimension_class}"{face_attributes} d="{face_svg}" '
                             f'stroke="{face_stroke_color}" '
                             f'fill="{part_color if dimension_class == "area" else fill}" '
                             f'fill-opacity="{fill_opacity}" '
                             f'stroke-opacity="{face_stroke_opacity}" '
+                            f'{projection_dash} '
                             'fill-rule="evenodd" '
-                            f'stroke-width="{face_stroke_width:.12g}" '
+                            f'stroke-width="{face_stroke_width * (2 if visual_id.startswith("visual-rt-st-pixelwidth-") and str(parts[0]["label"]).replace(" ", "").replace("_", "").lower().startswith(("ib", "jb")) else 1):.12g}" '
                             'stroke-linecap="round" stroke-linejoin="round"/>'
                         )
                         if part.get("is_3d_face"):
@@ -4365,6 +4591,98 @@ FROM rendered_and_edge_patches
                     vertices = part.get("vertices") or []
                     if len(vertices) > 1 and vertices[0] == vertices[-1]:
                         vertices = vertices[:-1]
+                    if (
+                        visual_id.startswith("visual-st-azimuth-")
+                        and str(parts[0]["label"]).lower() == "angle arc"
+                        and vertices
+                        and coordinate_annotation
+                    ):
+                        arc_midpoint = vertices[len(vertices) // 2]
+                        shapes.append(
+                            f'<text x="{float(arc_midpoint[0]) + 3 / scale:.12g}" '
+                            f'y="{float(arc_midpoint[1]) - 5 / scale:.12g}" '
+                            f'font-family="sans-serif" font-size="{16 / scale:.12g}" font-weight="700" '
+                            f'fill="#17212b" stroke="white" stroke-width="{3 / scale:.12g}" '
+                            f'paint-order="stroke">{html.escape(coordinate_annotation)}</text>'
+                        )
+                        if len(vertices) >= 2:
+                            end_x, end_y = map(float, vertices[-1])
+                            prior_x, prior_y = map(float, vertices[-2])
+                            length = math.hypot(end_x - prior_x, end_y - prior_y)
+                            if length:
+                                ux, uy = (end_x - prior_x) / length, (end_y - prior_y) / length
+                                tip_x = end_x - ux * (4 / scale)
+                                tip_y = end_y - uy * (4 / scale)
+                                back = 12 / scale
+                                side = 7 / scale
+                                shapes.append(
+                                    f'<path d="M {tip_x:.12g} {tip_y:.12g} '
+                                    f'L {tip_x - ux * back - uy * side:.12g} {tip_y - uy * back + ux * side:.12g} '
+                                    f'L {tip_x - ux * back + uy * side:.12g} {tip_y - uy * back - ux * side:.12g} Z" '
+                                    'fill="#ef8a47" stroke="white" stroke-width="0.5"/>'
+                                )
+                    if (
+                        visual_id.startswith("visual-st-azimuth-")
+                        and str(parts[0]["label"]).lower() == "direction"
+                        and len(vertices) >= 2
+                    ):
+                        for label, vertex in zip(("A", "B"), (vertices[0], vertices[-1])):
+                            shapes.append(
+                                f'<text x="{float(vertex[0]) + 8 / scale:.12g}" '
+                                f'y="{float(vertex[1]) - 8 / scale:.12g}" '
+                                f'font-family="sans-serif" font-size="18" font-weight="700" '
+                                f'fill="#17212b" stroke="white" stroke-width="{3 / scale:.12g}" '
+                                f'paint-order="stroke">{label}</text>'
+                            )
+                    if visual_id.startswith("visual-rt-st-pixelwidth-") and vertices:
+                        layer_label = str(parts[0]["label"])
+                        normalized_label = layer_label.replace(" ", "").replace("_", "").lower()
+                        is_basis = normalized_label.startswith(("ib", "jb"))
+                        label = (
+                            "i_b" if normalized_label.startswith("ib") else "j_b"
+                            if is_basis else layer_label.split(" (", 1)[0]
+                            if " (" in layer_label else
+                            layer_label.removesuffix(" projection")
+                        )
+                        anchor = vertices[-1] if is_basis else vertices[len(vertices) // 2]
+                        label_x = float(anchor[0]) + (18 if label == "i_b" else -14) / scale if is_basis else float(anchor[0]) + 5 / scale
+                        label_y = float(anchor[1]) - (30 if is_basis else 7) / scale
+                        text_anchor = ' text-anchor="end"' if label == "j_b" else ""
+                        shapes.append(
+                            f'<text x="{label_x:.12g}" y="{label_y:.12g}"{text_anchor} '
+                            f'font-family="sans-serif" font-size="{14 / scale:.12g}" font-weight="700" '
+                            f'fill="#17212b" stroke="white" stroke-width="{3 / scale:.12g}" '
+                            f'paint-order="stroke">{html.escape(label)}</text>'
+                        )
+                        if normalized_label.startswith("ib") and len(vertices) >= 2:
+                            origin_x, origin_y = [float(value) for value in vertices[0]]
+                            tip_x, tip_y = [float(value) for value in vertices[-1]]
+                            angle = math.atan2(tip_y - origin_y, tip_x - origin_x)
+                            radius = 30 / scale
+                            arc_points = [
+                                (
+                                    origin_x + radius * math.cos(angle * step / 24),
+                                    origin_y + radius * math.sin(angle * step / 24),
+                                )
+                                for step in range(25)
+                            ]
+                            arc_path = "M " + " L ".join(
+                                f"{x:.12g} {y:.12g}" for x, y in arc_points
+                            )
+                            shapes.append(
+                                f'<path d="{arc_path}" fill="none" stroke="#315b86" '
+                                f'stroke-width="{2 / scale:.12g}"/>'
+                            )
+                            middle_angle = angle / 2
+                            label_svg_x = origin_x + (radius + 15 / scale) * math.cos(middle_angle)
+                            label_svg_y = origin_y + (radius + 15 / scale) * math.sin(middle_angle)
+                            shapes.append(
+                                f'<text x="{label_svg_x:.12g}" y="{label_svg_y:.12g}" '
+                                f'text-anchor="middle" font-family="sans-serif" '
+                                f'font-size="{14 / scale:.12g}" font-weight="700" '
+                                f'fill="#315b86" stroke="white" stroke-width="{3 / scale:.12g}" '
+                                f'paint-order="stroke">θ_i</text>'
+                            )
                     if dimension_class == "line" and not part.get("closed") and len(vertices) >= 2:
                         end_x, end_y = [float(value) for value in vertices[-1]]
                         previous_x, previous_y = [float(value) for value in vertices[-2]]
@@ -4386,6 +4704,20 @@ FROM rendered_and_edge_patches
                                 f'L {base_x - perpendicular_x:.12g} {base_y - perpendicular_y:.12g} Z" '
                                 f'fill="{part_color}" stroke="white" stroke-width="{0.7 / scale:.12g}"/>'
                             )
+                            layer_name = str(parts[0]["label"]).replace(" ", "").replace("_", "").lower()
+                            if visual_id.startswith("visual-rt-st-pixelwidth-") and (
+                                layer_name.startswith(("ib", "jb", "xaxis", "yaxis"))
+                            ):
+                                tip_x = end_x - unit_x * (4 / scale)
+                                tip_y = end_y - unit_y * (4 / scale)
+                                back = 14 / scale
+                                half_width = 8 / scale
+                                shapes.append(
+                                    f'<path d="M {tip_x:.12g} {tip_y:.12g} '
+                                    f'L {tip_x - unit_x * back - unit_y * half_width:.12g} {tip_y - unit_y * back + unit_x * half_width:.12g} '
+                                    f'L {tip_x - unit_x * back + unit_y * half_width:.12g} {tip_y - unit_y * back - unit_x * half_width:.12g} Z" '
+                                    f'fill="{part_color}" stroke="white" stroke-width="{0.8 / scale:.12g}"/>'
+                                )
                     if show_direction and dimension_class == "area":
                         direction_paths = part.get("direction_paths") or [vertices]
                         for direction_path in direction_paths:
@@ -4436,7 +4768,11 @@ FROM rendered_and_edge_patches
                                     f'd="{arrow_path}" fill="{part_color}" stroke="{part_color}" '
                                     f'stroke-width="{0.35 / scale:.12g}"/>'
                                 )
-                    show_vertices = (
+                    azimuth_arc = (
+                        visual_id.startswith("visual-st-azimuth-")
+                        and str(parts[0]["label"]).lower() == "angle arc"
+                    )
+                    show_vertices = not azimuth_arc and (
                         source == "Code"
                         or dimension_class == "line"
                         or (
@@ -4449,6 +4785,8 @@ FROM rendered_and_edge_patches
                             )
                         )
                     )
+                    if map_style and source == "Output":
+                        show_vertices = False
                     if show_vertices:
                         vertex_radius = (
                             3 * self.marker_density_scale(
@@ -4476,6 +4814,22 @@ FROM rendered_and_edge_patches
                             f'text-anchor="middle" font-size="{9 / scale:.12g}" '
                             f'fill="{part_color}" font-family="sans-serif" font-weight="700" '
                             f'pointer-events="none">1</text></g>'
+                        )
+                if map_style and source == "Output":
+                    center = part.get("centroid")
+                    label_match = re.search(r"\bcluster\s+(\d+)\b", str(part["label"]), re.I)
+                    if center and label_match:
+                        label = html.escape(label_match.group(1))
+                        area = float(part.get("label_area") or 0)
+                        # Keep cluster IDs legible at the manual's displayed size,
+                        # including on the smallest footprint in the illustration.
+                        label_size = max(12, min(14, math.sqrt(area) * 0.32))
+                        shapes.append(
+                            f'<text x="{float(center[0]):.12g}" y="{-float(center[1]):.12g}" '
+                            'text-anchor="middle" dominant-baseline="central" '
+                            f'font-family="sans-serif" font-size="{label_size / scale:.12g}" '
+                            'font-weight="700" fill="#17212b" stroke="#fff" '
+                            f'stroke-width="{1.5 / scale:.12g}" paint-order="stroke">{label}</text>'
                         )
             def geometry_group(contents):
                 return (
@@ -4517,6 +4871,10 @@ FROM rendered_and_edge_patches
                     )
                 if shapes:
                     scene["annotations"].append(geometry_group("".join(shapes)))
+            if legend_face_styles:
+                legend_styles[geometry_id] = max(
+                    set(legend_face_styles), key=legend_face_styles.count
+                )
             else:
                 group_svg = geometry_group(
                     "".join(shapes) + "".join(hidden_edge_shapes)
@@ -4531,25 +4889,65 @@ FROM rendered_and_edge_patches
                     area_groups.append(group_svg)
                 else:
                     line_groups.append(group_svg)
-            legend.append((geometry_id, color, parts[0]["label"]))
+            point_only_layer = all(
+                part.get("type", "").upper() in {"POINT", "MULTIPOINT"}
+                or str(part.get("dimension")) == "0"
+                for part in parts
+            )
+            if has_3d_frames and visual_id.startswith("visual-cg-3d"):
+                label = re.sub(r"\s+", "_", str(parts[0].get("label", "")).strip().lower())
+                if label in {"first_geometry", "input_a", "input_cube"}:
+                    legend.append((geometry_id, color, "Input A"))
+                elif label in {"second_geometry", "input_b", "input_polygon"}:
+                    legend.append((geometry_id, color, "Input B"))
+                elif source == "Code":
+                    legend.append((geometry_id, color, f"Input {chr(65 + source_index)}"))
+                elif label.startswith(("input", "source")):
+                    legend.append((geometry_id, color, f"Input {chr(65 + source_index)}"))
+                elif label in {
+                    "buffer", "convex_hull", "difference", "intersection",
+                    "result", "shortest_line", "union", "union_result",
+                    "wrapped_surface",
+                }:
+                    legend.append((geometry_id, color, "Result"))
+            elif map_style or (
+                coordinate_style
+                and not point_only_layer
+                and not visual_id.startswith(("visual-st-azimuth-", "visual-rt-st-pixelwidth-"))
+            ):
+                legend.append((geometry_id, color, parts[0]["label"]))
 
         legend_svg = []
-        cursor_x = 20
-        cursor_y = plot_bottom + 32
-        for geometry_id, color, label in legend:
+        cursor_y = plot_bottom + 28 if has_3d_frames else plot_bottom + 32
+        legend_widths = [max(80, 44 + len(label) * 8) for _id, _color, label in legend]
+        legend_width = sum(legend_widths)
+        cursor_x = max(20, (svg_width - legend_width) / 2) if has_3d_frames else 20
+        swatch_size = 14 if has_3d_frames else 11
+        text_size = 13 if has_3d_frames else 12
+        text_x = 19 if has_3d_frames else 16
+        text_y = 13 if has_3d_frames else 10
+        for legend_index, (geometry_id, color, label) in enumerate(legend):
             safe_label = html.escape(label)
-            item_width = max(72, 34 + len(label) * 7)
+            item_width = legend_widths[legend_index]
             if cursor_x + item_width > svg_width - 20 and cursor_x > 20:
                 cursor_x = 20
                 cursor_y += 22
+            color, fill_opacity = legend_styles.get(geometry_id, (color, None))
+            semantic_input = label in {"Input A", "Input B"} and visual_id.startswith((
+                "visual-cg-3ddifference-", "visual-cg-3dintersection-",
+                "visual-cg-3dunion-", "visual-cg-3dintersects-",
+            ))
+            if fill_opacity is None:
+                fill_opacity = 0.38 if semantic_input else 1
+            swatch_opacity = f' fill-opacity="{fill_opacity:g}"' if fill_opacity != 1 else ""
             legend_svg.append(
                 f'<g class="legend-row" data-postgis-geometry-id="{geometry_id}" transform="translate({cursor_x} {cursor_y})">'
-                f'<rect width="11" height="11" rx="2" fill="{color}"/>'
-                f'<text x="16" y="10" font-family="sans-serif" font-size="12" fill="#344">{safe_label}</text></g>'
+                f'<rect width="{swatch_size}" height="{swatch_size}" rx="2" fill="{color}"{swatch_opacity}/>'
+                f'<text x="{text_x}" y="{text_y}" font-family="sans-serif" font-size="{text_size}" fill="#344">{safe_label}</text></g>'
             )
             cursor_x += item_width
 
-        svg_height = cursor_y + 26
+        svg_height = plot_bottom + 12 if map_style else cursor_y + 26
         three_d_groups = []
         for scene_key in sorted(three_d_scenes):
             scene = three_d_scenes[scene_key]
@@ -4564,11 +4962,13 @@ FROM rendered_and_edge_patches
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_width}" height="{svg_height}" viewBox="0 0 {svg_width} {svg_height}" role="img" aria-labelledby="{safe_id}-title">\n'
             f'<title id="{safe_id}-title">Input and output geometries for {safe_id}</title>\n'
-            '<style>.plot-grid line{stroke:#dce2e7;stroke-width:1}.plot-grid text{font-family:sans-serif;font-size:9px;fill:#667887;fill-opacity:.56;paint-order:stroke;stroke:#fbfcfd;stroke-width:2.5px;stroke-opacity:.76}.frame-label{font-family:sans-serif;font-size:12px;font-weight:600;fill:#344}.geometry-layer{opacity:1;transition:opacity 90ms ease}.line,.area{stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke}.point,.vertex{pointer-events:all}.legend-row{cursor:default}.legend-row text{font-family:sans-serif;font-size:12px;fill:#344}svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.18}.geometry-layer.active{filter:brightness(.72)}</style>\n'
+            f'<style>.plot-grid line{{stroke:#c9d2dc;stroke-width:1}}.plot-grid text{{font-family:sans-serif;font-size:12px;fill:#526273}}.frame-label{{font-family:sans-serif;font-size:13px;font-weight:700;fill:#24364b}}.frame-label.three-dimensional{{font-size:16px}}.coordinate-annotation{{font-family:sans-serif;font-size:16px;font-weight:700;fill:#24364b}}.geometry-layer{{opacity:1;transition:opacity 90ms ease}}.line,.area{{stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke}}.point,.vertex{{pointer-events:all}}.legend-row{{cursor:default}}.legend-row text{{font-family:sans-serif;font-size:{text_size}px;fill:#24364b}}svg:has(.geometry-layer.active) .geometry-layer:not(.active){{opacity:.2}}.geometry-layer.active{{filter:brightness(.72)}}</style>\n'
+            + (f'<rect width="{svg_width}" height="{svg_height}" fill="#fff"/>\n' if map_style else "")
             + "".join(backgrounds) + "\n" + "".join(frame_labels) + "\n"
             '<g class="plot-grid" aria-hidden="true">' + "".join(grid) + '</g>\n'
             + "".join(area_groups + three_d_groups + line_groups + point_groups)
-            + '\n' + "".join(legend_svg) + '\n</svg>\n'
+            + '\n' + "".join(coordinate_annotations) + "\n"
+            + "".join(legend_svg) + '\n</svg>\n'
         )
 
     def publish_visual_examples(self, render_dir, visuals):

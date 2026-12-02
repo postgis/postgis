@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                 xmlns:d="http://docbook.org/ns/docbook"
-                exclude-result-prefixes="d"
+                xmlns:m="http://www.w3.org/1998/Math/MathML"
+                exclude-result-prefixes="d m"
                 version="1.0">
 
 <!--
@@ -11,6 +12,14 @@
 -->
 <xsl:include href="postgis-block-labels-common.xsl"/>
 <xsl:param name="postgis.visual.manifest" select="''"/>
+
+<!-- dblatex's MathML converter preserves display style but ignores mathsize;
+     enlarge display equations for the printed manual as well as HTML. -->
+<xsl:template match="m:math[@display='block']">
+  <xsl:text>&#10;\[\Large </xsl:text>
+  <xsl:apply-templates/>
+  <xsl:text>\]&#10;</xsl:text>
+</xsl:template>
 
 <xsl:template name="postgis-dblatex-block-label">
   <xsl:param name="kind"/>
@@ -38,11 +47,84 @@
   </xsl:choose>
 </xsl:template>
 
+<!-- Split only overlong source lines, at the last comma or space within the
+     first 100 characters.  This keeps ordinary listings byte-for-byte stable
+     while preventing TeX from measuring a huge unbreakable horizontal box. -->
+<xsl:template name="postgis-dblatex-wrap-lines">
+  <xsl:param name="text"/>
+  <xsl:choose>
+    <xsl:when test="contains($text, '&#10;')">
+      <xsl:call-template name="postgis-dblatex-wrap-line">
+        <xsl:with-param name="line" select="substring-before($text, '&#10;')"/>
+      </xsl:call-template>
+      <xsl:text>&#10;</xsl:text>
+      <xsl:call-template name="postgis-dblatex-wrap-lines">
+        <xsl:with-param name="text" select="substring-after($text, '&#10;')"/>
+      </xsl:call-template>
+    </xsl:when>
+    <xsl:otherwise>
+      <xsl:call-template name="postgis-dblatex-wrap-line">
+        <xsl:with-param name="line" select="$text"/>
+      </xsl:call-template>
+    </xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template name="postgis-dblatex-wrap-line">
+  <xsl:param name="line"/>
+  <xsl:choose>
+    <xsl:when test="string-length($line) &gt; 100">
+      <xsl:variable name="prefix" select="substring($line, 1, 100)"/>
+      <xsl:variable name="cut">
+        <xsl:call-template name="postgis-dblatex-last-break">
+          <xsl:with-param name="text" select="$prefix"/>
+          <xsl:with-param name="position" select="1"/>
+          <xsl:with-param name="last" select="0"/>
+        </xsl:call-template>
+      </xsl:variable>
+      <xsl:variable name="cut.position">
+        <xsl:choose>
+          <xsl:when test="number($cut) &gt; 0"><xsl:value-of select="$cut"/></xsl:when>
+          <xsl:otherwise>100</xsl:otherwise>
+        </xsl:choose>
+      </xsl:variable>
+      <xsl:value-of select="substring($line, 1, number($cut.position))"/>
+      <xsl:text>&#10;</xsl:text>
+      <xsl:call-template name="postgis-dblatex-wrap-line">
+        <xsl:with-param name="line" select="substring($line, number($cut.position) + 1)"/>
+      </xsl:call-template>
+    </xsl:when>
+    <xsl:otherwise><xsl:value-of select="$line"/></xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
+<xsl:template name="postgis-dblatex-last-break">
+  <xsl:param name="text"/>
+  <xsl:param name="position"/>
+  <xsl:param name="last"/>
+  <xsl:choose>
+    <xsl:when test="$position &gt; string-length($text)"><xsl:value-of select="$last"/></xsl:when>
+    <xsl:otherwise>
+      <xsl:variable name="char" select="substring($text, $position, 1)"/>
+      <xsl:call-template name="postgis-dblatex-last-break">
+        <xsl:with-param name="text" select="$text"/>
+        <xsl:with-param name="position" select="$position + 1"/>
+        <xsl:with-param name="last" select="number($position * ($char = ' ' or $char = ',')) + number($last * not($char = ' ' or $char = ','))"/>
+      </xsl:call-template>
+    </xsl:otherwise>
+  </xsl:choose>
+</xsl:template>
+
 <xsl:template match="d:programlisting|programlisting">
   <xsl:call-template name="postgis-dblatex-block-label">
     <xsl:with-param name="kind" select="'code'"/>
   </xsl:call-template>
-  <xsl:apply-imports/>
+  <xsl:variable name="listing">
+    <xsl:apply-imports/>
+  </xsl:variable>
+  <xsl:call-template name="postgis-dblatex-wrap-lines">
+    <xsl:with-param name="text" select="string($listing)"/>
+  </xsl:call-template>
 </xsl:template>
 
 <xsl:template match="d:screen|screen">
@@ -106,11 +188,17 @@
 		  </xsl:when>
 		  <xsl:when test="contains($role.tokens, ' text-primary ') or string-length(normalize-space(.)) &gt; 600">
 		    <xsl:text>&#10;\begingroup\lstset{basicstyle=\ttfamily\scriptsize}&#10;</xsl:text>
-		    <xsl:apply-imports/>
+		    <xsl:variable name="output"><xsl:apply-imports/></xsl:variable>
+		    <xsl:call-template name="postgis-dblatex-wrap-lines">
+		      <xsl:with-param name="text" select="string($output)"/>
+		    </xsl:call-template>
 		    <xsl:text>&#10;\endgroup&#10;</xsl:text>
 		  </xsl:when>
 		  <xsl:otherwise>
-		    <xsl:apply-imports/>
+		    <xsl:variable name="output"><xsl:apply-imports/></xsl:variable>
+		    <xsl:call-template name="postgis-dblatex-wrap-lines">
+		      <xsl:with-param name="text" select="string($output)"/>
+		    </xsl:call-template>
 		  </xsl:otherwise>
 		</xsl:choose>
 	</xsl:if>

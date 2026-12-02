@@ -82,6 +82,18 @@ Raster-returning SQL examples are also executed at build time; their exact
 pixels are embedded in the generated SVG container rather than checked in as a
 manual screenshot.
 
+For a large visual input, put its SQL expression or source PNG in
+`utils/docs/visual_example_fixtures/<name>.sql` or `<name>.png`, then reference
+it as `:visual_fixture_<name>`. The renderer expands the token only when it
+executes or inspects the query. PNG fixtures become
+`ST_FromGDALRaster(decode(...))` expressions. Add a short sentence beside each
+fixture-backed example to state its provenance and license.
+
+Write formulas as DocBook MathML inside `equation` or `informalequation`.
+The HTML DocBook XSL transform copies MathML into the page; dblatex converts
+the same markup to TeX for PDF output. The DocBook Relax NG check accepts
+MathML; the legacy DTD and XSD do not accept MathML children in equations.
+
 ### Optional backends and figures
 
 An example is rendered only when the backend it needs is present. Two mechanisms

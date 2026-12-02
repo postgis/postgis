@@ -979,6 +979,10 @@ tr.question td {
 .equation {
     font-style: italic;
 }
+
+math[display="block"] {
+    font-size: 180%;
+}
 .command, .code, .varname, .filename {
     font-size: 1.05em;
     font-weight: normal;

@@ -18,7 +18,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from postgis_exampletest import ExampleTester, QueryRows, parse_source_example
+from postgis_exampletest import (
+    ExampleTester, QueryRows, parse_source_example, visual_fixture_validation_sql,
+)
 
 
 @contextlib.contextmanager
@@ -54,6 +56,15 @@ class ExampleTestParserTest(unittest.TestCase):
         )
         self.assertEqual([], rows)
 
+    def test_visual_geometry_fixture_validation_checks_validity_and_intersections(self):
+        query = visual_fixture_validation_sql(
+            "footprints",
+            "('a', ST_GeomFromText('POLYGON((0 0,1 0,0 0))'))",
+        )
+        self.assertIn("ST_IsValidReason", query)
+        self.assertIn("ST_Intersects", query)
+        self.assertIn("fixture(name, geom)", query)
+
     def test_non_empty_psql_table_rows_are_parsed(self):
         rows = self.tester.expected_rows_from_psql_lines(
             [
@@ -64,6 +75,15 @@ class ExampleTestParserTest(unittest.TestCase):
             ]
         )
         self.assertEqual([["postgis", "3.7.0dev", "null"]], rows)
+
+    def test_adjacent_wkt_values_split_without_spaces_around_pipe(self):
+        rows = self.tester.expected_rows_from_psql_lines([
+            "MULTIPOINT Z ((0 0 0))|POLYHEDRALSURFACE Z (((0 0 0,1 0 0,0 0 0)))",
+        ])
+        self.assertEqual(
+            [["MULTIPOINT Z ((0 0 0))", "POLYHEDRALSURFACE Z (((0 0 0,1 0 0,0 0 0)))"]],
+            rows,
+        )
 
     def test_unicode_psql_table_rows_are_parsed(self):
         rows = self.tester.expected_rows_from_psql_lines(
@@ -658,7 +678,7 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
             expected_wkt_digits=0,
         )
         self.assertEqual(2, query.count("jsonb_agg(face_key ORDER BY face_key)"))
-        self.assertEqual(2, query.count("ST_AsEWKT(point.geom, 0)"))
+        self.assertEqual(2, query.count("ST_AsEWKT(ST_SnapToGrid(point.geom, 1), 0)"))
         self.assertNotIn("ST_HausdorffDistance", query)
 
     def test_psql_environment_sets_default_query_timeout(self):
@@ -761,13 +781,15 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertIn('image-rendering:pixelated', svg)
         self.assertIn('data-postgis-geometry-id="raster-example-output-1"', svg)
         self.assertIn('>grayscale</text>', svg)
+        self.assertNotIn('class="legend-row"', svg)
 
-    def test_image_svg_uses_integer_upscale_for_pixel_art(self):
+    def test_image_svg_fills_raster_panel_without_legend_box(self):
         svg = self.tester.visual_image_svg("pixels", [{
             "source": "Output", "label": "Output", "media_type": "image/png",
             "width": 150, "height": 90, "data": "YWJj",
         }])
-        self.assertRegex(svg, r'<image[^>]+width="450"[^>]+height="270"')
+        self.assertRegex(svg, r'<image[^>]+width="560"[^>]+height="336"')
+        self.assertNotIn('class="legend-row"', svg)
 
     def test_image_gallery_uses_one_shared_pixel_scale(self):
         svg = self.tester.visual_image_svg("crop", [
@@ -777,7 +799,7 @@ class ExampleTestComparisonTest(unittest.TestCase):
              "width": 150, "height": 150, "data": "Yg=="},
         ])
         dimensions = re.findall(r'<image[^>]+width="([0-9.]+)"[^>]+height="([0-9.]+)"', svg)
-        self.assertEqual([("200", "200"), ("150", "150")], dimensions)
+        self.assertEqual([("273", "273"), ("204.75", "204.75")], dimensions)
 
     def test_multipolygon_ring_start_and_polygon_order_are_canonicalized(self):
         self.assertTrue(
@@ -856,6 +878,7 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertIn("GeometryType(actual) IN ('POLYGON', 'MULTIPOLYGON', 'TRIANGLE')", queries[0])
         self.assertIn("ST_Normalize(actual)", queries[0])
         self.assertIn("generate_subscripts(points, 1)", queries[0])
+        self.assertIn("ST_SnapToGrid(point.geom, 1e-12)", queries[0])
         self.assertIn("jsonb_agg(face_key ORDER BY face_key)", queries[0])
         self.assertNotIn("array_agg(face_key ORDER BY face_key)", queries[0])
 
@@ -866,7 +889,9 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertEqual(2, query.count("jsonb_agg(face_key ORDER BY face_key)"))
         self.assertEqual(2, query.count("ST_Dump("))
         self.assertIn("ST_Normalize", query)
-        self.assertEqual(2, query.count("ST_AsEWKT(point.geom, 12)"))
+        self.assertEqual(
+            2, query.count("ST_AsEWKT(ST_SnapToGrid(point.geom, 1e-12), 12)")
+        )
         self.assertNotIn("ST_GeomFromEWKT(ST_AsEWKT", query)
         self.assertNotIn("refentry", query.lower())
 
@@ -883,7 +908,7 @@ class ExampleTestComparisonTest(unittest.TestCase):
             "00", expected_wkt="POLYGON Z EMPTY", actual_type="POLYGON",
         )
         self.assertEqual(2, query.count("generate_subscripts(points, 1)"))
-        self.assertEqual(2, query.count("ST_AsEWKT(point.geom, 0)"))
+        self.assertEqual(2, query.count("ST_AsEWKT(ST_SnapToGrid(point.geom, 1), 0)"))
         self.assertIn("points[rotation:array_length(points, 1)]", query)
         self.assertIn("IS NOT DISTINCT FROM", query)
         self.assertNotIn("regexp_replace", query)
@@ -1105,6 +1130,7 @@ class ExampleTestRunnerTest(unittest.TestCase):
             )
         tester.examples = lambda: examples
         tester.check_environment = lambda database: None
+        tester.validate_visual_fixtures = lambda database: None
         tester.run_psql_query = lambda database, query: actual_rows[query]
         return tester
 
@@ -1276,6 +1302,24 @@ class VisualExampleTest(unittest.TestCase):
     def setUp(self):
         self.tester = ExampleTester.__new__(ExampleTester)
 
+    def test_named_sql_fixtures_expand_only_at_execution(self):
+        query = "SELECT :visual_fixture_dbscan_points"
+        expanded = self.tester.expand_visual_fixtures(query)
+        self.assertEqual(query, "SELECT :visual_fixture_dbscan_points")
+        self.assertIn("ST_GeomFromText", expanded)
+        self.assertNotIn(":visual_fixture_", expanded)
+
+    def test_png_fixture_expands_to_a_raster_expression(self):
+        expanded = self.tester.expand_visual_fixtures(
+            "SELECT :visual_fixture_apple AS rast"
+        )
+        self.assertIn("ST_FromGDALRaster(decode('", expanded)
+        self.assertIn("', 'base64'))", expanded)
+
+    def test_unknown_visual_fixture_is_an_error(self):
+        with self.assertRaisesRegex(RuntimeError, "Unknown visual example fixture"):
+            self.tester.expand_visual_fixtures("SELECT :visual_fixture_missing")
+
     def point_radius(self, svg):
         match = re.search(r'class="point" d="M [^"]+ A ([0-9.]+) ([0-9.]+) 0 1 0', svg)
         self.assertIsNotNone(match)
@@ -1296,6 +1340,7 @@ class VisualExampleTest(unittest.TestCase):
                     {"ord": 2, "source": "Output", "label": "Output 1", "type": "POLYGON", "svg": "M 0 0 L 10 0 10 -10 Z"},
                 ],
             },
+            coordinate_style=True,
         )
         self.assertIn('viewBox="0 0 600 380"', svg)
         self.assertIn('class="plot-grid"', svg)
@@ -1311,17 +1356,17 @@ class VisualExampleTest(unittest.TestCase):
             'd="M 0 0 L 10 0 10 -10 Z" stroke="#a62c2b" fill="#a62c2b"',
             svg,
         )
-        self.assertIn('fill-opacity="0.24"', svg)
+        self.assertIn('fill-opacity="1"', svg)
         self.assertIn('stroke-opacity="1"', svg)
         self.assertRegex(svg, r'fill-rule="evenodd" stroke-width="[0-9.]+"')
         self.assertIn('.geometry-layer.active{filter:brightness(.72)}', svg)
-        self.assertIn('svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.18}', svg)
-        self.assertIn('stroke="#dce2e7" stroke-width="1"', svg)
+        self.assertIn('svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.2}', svg)
+        self.assertIn('stroke="#c9d2dc" stroke-width="1"', svg)
         self.assertIn('<text class="grid-label grid-label-x"', svg)
         self.assertIn('<text class="grid-label grid-label-y"', svg)
         self.assertIn('>0</text>', svg)
         self.assertIn('>10</text>', svg)
-        self.assertIn('<rect width="11" height="11" rx="2" fill="#2878b8"/>', svg)
+        self.assertNotRegex(svg, r'<g class="legend-row"[^>]*buffer-example-code-1')
         self.assertIn('<rect width="11" height="11" rx="2" fill="#a62c2b"/>', svg)
         self.assertLess(
             svg.index('data-postgis-geometry-id="buffer-example-output-1"'),
@@ -1610,7 +1655,7 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn("'source_point_count', source_point_count", queries[0])
         self.assertIn("'marker_scale', marker_scale", queries[0])
         self.assertIn("root_type IN ('LINESTRING', 'POLYGON', 'TRIANGLE')", queries[0])
-        self.assertIn("AND total_points <= 64", queries[0])
+        self.assertIn("AND total_points <= 128", queries[0])
         self.assertNotIn("AND ST_NPoints(geom) <= 64", queries[0])
         self.assertNotIn("ST_Scale", queries[0])
 
@@ -1732,7 +1777,7 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn("'visible', visible", queries[0])
         self.assertNotIn("'visible', visible_boundary AND", queries[0])
 
-    def test_ordinary_2d_svg_remains_byte_stable(self):
+    def test_ordinary_2d_svg_uses_illustration_style(self):
         svg = self.tester.visual_svg(
             "buffer-example",
             {
@@ -1749,10 +1794,10 @@ class VisualExampleTest(unittest.TestCase):
                 ],
             },
         )
-        self.assertEqual(
-            "ad9f03873ee58dbb970b5fab66598bf146db51f76331217814abeddbff05ae0b",
-            hashlib.sha256(svg.encode()).hexdigest(),
-        )
+        self.assertNotIn('<rect class="plot-background"', svg)
+        self.assertNotIn('<line x1=', svg)
+        self.assertNotIn('class="legend-row"', svg)
+        self.assertIn('fill-opacity="1"', svg)
 
     def test_z_surface_faces_are_projected_back_to_front_without_culling_fill(self):
         payload = {
@@ -1801,6 +1846,66 @@ class VisualExampleTest(unittest.TestCase):
         self.assertEqual(2, svg.count('class="visible-edge"'))
         self.assertNotIn('fill-opacity="0.82"', svg)
         self.assertNotIn('stroke="#dce2e7" stroke-width="1"', svg)
+
+    def test_3d_boolean_inputs_are_translucent_and_panels_exceed_400px(self):
+        ring = [[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0], [0, 0, 0]]
+        payload = {
+            "frames": [
+                {"id": "Code", "bounds": [0, 0, 4, 4]},
+                {"id": "Output", "bounds": [0, 0, 4, 4]},
+            ],
+            "parts": [
+                {"ord": 1, "source": "Code", "label": "input",
+                 "frame": "Code", "root_type": "POLYHEDRALSURFACE",
+                 "type": "POLYGON", "svg": "unused", "has_z": True,
+                 "points_xyz": xyz_vertices(ring, ring=True)},
+                {"ord": 2, "source": "Output", "label": "result",
+                 "frame": "Output", "root_type": "POLYHEDRALSURFACE",
+                 "type": "POLYGON", "svg": "unused", "has_z": True,
+                 "points_xyz": xyz_vertices(ring, ring=True)},
+            ],
+        }
+
+        svg = self.tester.visual_svg("visual-cg-3ddifference-01", payload)
+
+        self.assertIn('width="1320"', svg)
+        self.assertIn('fill-opacity="0.38"', svg)
+        self.assertIn('fill-opacity="1"', svg)
+        self.assertIn('class="visible-edge"', svg)
+
+    def test_3d_legend_matches_semantic_layer_colors_and_is_readable(self):
+        ring = [[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0], [0, 0, 0]]
+        parts = []
+        for ordinal, label in enumerate(("first_geometry", "second_geometry", "difference"), 1):
+            parts.append({
+                "ord": ordinal,
+                "source": "Output",
+                "label": label,
+                "frame": "Overlay",
+                "root_type": "POLYHEDRALSURFACE",
+                "type": "POLYGON",
+                "svg": "unused",
+                "has_z": True,
+                "points_xyz": xyz_vertices(ring, ring=True),
+            })
+        svg = self.tester.visual_svg("visual-cg-3ddifference-01", {
+            "frames": [{"id": "Overlay", "bounds": [0, 0, 4, 4]}],
+            "parts": parts,
+        })
+        self.assertIn('fill="#a62c2b" fill-opacity="0.38"', svg)
+        self.assertIn('fill="#59a4d8" fill-opacity="0.38"', svg)
+        self.assertIn('fill="#ef8a47" fill-opacity="1"', svg)
+        self.assertIn('<rect width="14" height="14" rx="2" fill="#a62c2b" fill-opacity="0.38"/>', svg)
+        self.assertIn('font-size:13px', svg)
+        rows = re.findall(r'<g class="legend-row"[^>]+transform="translate\(([^ ]+) ([^)]+)\)"', svg)
+        self.assertEqual(3, len(rows))
+        self.assertGreater(float(rows[0][0]), 20)
+        distance_svg = self.tester.visual_svg("visual-cg-3ddistance-01", {
+            "frames": [{"id": "Overlay", "bounds": [0, 0, 4, 4]}],
+            "parts": parts[:2],
+        })
+        self.assertIn('<rect width="14" height="14" rx="2" fill="#a62c2b"/>', distance_svg)
+        self.assertIn('<rect width="14" height="14" rx="2" fill="#59a4d8"/>', distance_svg)
 
     def test_wide_3d_scene_keeps_source_x_axis_readable(self):
         points = [
@@ -1890,7 +1995,7 @@ class VisualExampleTest(unittest.TestCase):
         self.assertEqual([-10, 10], depths)
         self.assertLess(svg.index('data-postgis-depth="10"'), svg.index('class="hidden-edge"'))
         self.assertLess(svg.index('class="hidden-edge"'), svg.index('class="visible-edge"'))
-        self.assertEqual(2, svg.count('class="legend-row"'))
+        self.assertNotIn('class="legend-row"', svg)
 
     def test_3d_output_scene_paints_after_code_scene(self):
         parts = []
@@ -2276,8 +2381,8 @@ class VisualExampleTest(unittest.TestCase):
         self.assertTrue(projected["parts"][1]["fill_3d_face"])
 
         svg = self.tester.visual_svg("separate-2d-3d-fill", payload)
-        self.assertEqual(1, svg.count('fill-opacity="0.24"'))
-        self.assertEqual(1, svg.count('fill-opacity="1"'))
+        self.assertEqual(2, svg.count('fill-opacity="1"'))
+        self.assertEqual(2, svg.count('fill-opacity="1"'))
         self.assertNotIn('fill-opacity="0"', svg)
 
     def test_mixed_frame_projects_2d_footprint_with_3d_roof(self):
@@ -3016,7 +3121,7 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn(">Code (3D view)</text>", svg)
         self.assertIn(">Output</text>", svg)
         self.assertNotIn(">Output (3D view)</text>", svg)
-        self.assertIn('stroke="#dce2e7" stroke-width="1"', svg)
+        self.assertNotIn('stroke="#dce2e7" stroke-width="1"', svg)
 
     def test_3d_frame_projects_zero_z_point_and_line(self):
         payload = {
@@ -3439,8 +3544,8 @@ class VisualExampleTest(unittest.TestCase):
             "visual_refentry": "labels", "visual_screen": 1,
             "visual_preferred": True, "visual_kind": "geometry-output",
         }, actual)
-        self.assertIn(">center</text>", visual["svg"])
-        self.assertIn(">nearest</text>", visual["svg"])
+        self.assertEqual(["center", "nearest"], [layer["label"] for layer in visual["layers"]])
+        self.assertNotIn('class="legend-row"', visual["svg"])
 
     def test_render_visual_example_groups_multirow_outputs_by_cluster_column(self):
         captured = []
@@ -3463,7 +3568,8 @@ class VisualExampleTest(unittest.TestCase):
         self.assertEqual(["cluster A", "cluster A", "cluster B"], [layer["label"] for layer in captured])
         self.assertEqual([1, 1, 2], [layer["ord"] for layer in captured])
         self.assertEqual(2, len(visual["layers"]))
-        self.assertEqual(2, visual["svg"].count('class="legend-row"'))
+        self.assertEqual(["cluster A", "cluster B"], [layer["label"] for layer in visual["layers"]])
+        self.assertNotIn('class="legend-row"', visual["svg"])
 
     def test_render_visual_example_uses_text_companion_for_cluster_labels(self):
         captured = []
@@ -3490,7 +3596,11 @@ class VisualExampleTest(unittest.TestCase):
             ["cid 0: Melbourne, Sydney", "cid 1: Boston, New York"],
             [layer["label"] for layer in captured],
         )
-        self.assertIn(">cid 0: Melbourne, Sydney</text>", visual["svg"])
+        self.assertEqual(
+            ["cid 0: Melbourne, Sydney", "cid 1: Boston, New York"],
+            [layer["label"] for layer in visual["layers"]],
+        )
+        self.assertNotIn('class="legend-row"', visual["svg"])
 
     def test_render_visual_example_reads_marker_scale_companion_column(self):
         captured = []
@@ -3552,7 +3662,8 @@ class VisualExampleTest(unittest.TestCase):
         self.assertEqual("010300000000000000", captured[-1]["hexwkb"])
         self.assertIsNone(captured[-1]["wkt"])
         self.assertEqual("Output", captured[-1]["label"])
-        self.assertIn(">Output</text>", visual["svg"])
+        self.assertEqual(["Output"], [layer["label"] for layer in visual["layers"]])
+        self.assertNotIn('class="legend-row"', visual["svg"])
 
     def test_native_geometry_visual_exposes_raw_hex_alongside_readable_ewkt(self):
         self.tester.visual_payload = lambda database, layers: {
@@ -3695,7 +3806,8 @@ class VisualExampleTest(unittest.TestCase):
             "visual_refentry": "labels", "visual_screen": 2,
             "visual_preferred": True, "visual_kind": "geometry-output",
         }, actual)
-        self.assertIn(">Output</text>", visual["svg"])
+        self.assertEqual(["Output"], [layer["label"] for layer in visual["layers"]])
+        self.assertNotIn('class="legend-row"', visual["svg"])
         self.assertNotIn(">polysnapped</text>", visual["svg"])
 
     def test_render_visual_example_keeps_single_output_alias_in_comparison(self):
@@ -3713,8 +3825,8 @@ class VisualExampleTest(unittest.TestCase):
             "visual_refentry": "labels", "visual_screen": 3,
             "visual_preferred": True, "visual_kind": "geometry-output",
         }, actual)
-        self.assertIn(">input</text>", visual["svg"])
-        self.assertIn(">distance segment</text>", visual["svg"])
+        self.assertEqual(["input", "distance segment"], [layer["label"] for layer in visual["layers"]])
+        self.assertNotIn('class="legend-row"', visual["svg"])
 
     def test_svg_distinguishes_parts_of_multipart_areas(self):
         svg = self.tester.visual_svg(

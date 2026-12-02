@@ -844,14 +844,11 @@ else
 endif
 
 check-xml: postgis-out.xml
+	# MathML equations are valid DocBook extensions in Relax NG, but the legacy DTD and XSD reject them.
 	# TODO: --schematron http://docbook.org/xml/5.0/sch/docbook.sch
 	# See https://trac.osgeo.org/postgis/ticket/5532
 	$(XMLLINT) --noout --nonet \
-		--valid --loaddtd \
 		--relaxng $(DOCBOOK5_RNG) \
-		$<
-	$(XMLLINT) --noout --nonet \
-		--schema $(DOCBOOK5_XSD) \
 		$<
 
 check-cheatsheets: cheatsheets
