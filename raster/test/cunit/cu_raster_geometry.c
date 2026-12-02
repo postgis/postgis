@@ -283,6 +283,7 @@ static void test_raster_surface(void) {
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt("MULTIPOLYGON(((0 0,0 -5,5 -5,5 0,0 0)))", LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(gobserved), lwgeom_area(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -295,6 +296,7 @@ static void test_raster_surface(void) {
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt("MULTIPOLYGON(((1 0,1 -1,0 -1,0 -5,4 -5,5 -5,5 0,1 0)))", LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(gobserved), lwgeom_area(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -308,6 +310,7 @@ static void test_raster_surface(void) {
 	gexpected = lwgeom_from_wkt("MULTIPOLYGON(((1 0,1 -1,0 -1,0 -5,4 -5,5 -5,5 0,1 0),(1 -1,1 -2,2 -2,2 -1,1 -1)))",
 				    LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(gobserved), lwgeom_area(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -322,6 +325,7 @@ static void test_raster_surface(void) {
 	    "MULTIPOLYGON(((1 -1,1 0,5 0,5 -5,4 -5,0 -5,0 -1,1 -1),(1 -1,1 -2,2 -2,2 -1,1 -1),(2 -2,2 -3,3 -3,3 -2,2 -2)))",
 	    LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_perimeter(gobserved), lwgeom_perimeter(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -336,6 +340,7 @@ static void test_raster_surface(void) {
 	    "MULTIPOLYGON(((1 -1,1 0,5 0,5 -5,4 -5,0 -5,0 -1,1 -1),(1 -1,1 -2,2 -2,2 -1,1 -1),(2 -2,2 -3,3 -3,3 -2,2 -2),(3 -3,3 -4,4 -4,4 -3,3 -3)))",
 	    LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_perimeter(gobserved), lwgeom_perimeter(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -350,6 +355,7 @@ static void test_raster_surface(void) {
 	    "MULTIPOLYGON(((4 -4,4 -5,0 -5,0 -1,1 -1,1 -2,2 -2,2 -3,3 -3,3 -4,4 -4)),((1 -1,1 0,5 0,5 -4,4 -4,4 -3,3 -3,3 -2,2 -2,2 -1,1 -1)))",
 	    LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(gobserved), lwgeom_area(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -367,6 +373,7 @@ static void test_raster_surface(void) {
 	    "MULTIPOLYGON(((1 -4,2 -4,2 -3,3 -3,3 -4,4 -4,4 -5,3 -5,1 -5,1 -4)),((1 -4,0 -4,0 -1,1 -1,1 -2,2 -2,2 -3,1 -3,1 -4)),((3 -2,4 -2,4 -1,5 -1,5 -4,4 -4,4 -3,3 -3,3 -2)),((3 -2,2 -2,2 -1,1 -1,1 0,4 0,4 -1,3 -1,3 -2)))",
 	    LW_PARSER_CHECK_NONE);
 	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(gobserved), lwgeom_area(gexpected), FLT_EPSILON);
+	lwgeom_free(gexpected);
 	lwmpoly_free(mpoly);
 	mpoly = NULL;
 
@@ -633,8 +640,7 @@ static void test_raster_get_pixel_bilinear(void) {
 
 	CU_ASSERT_EQUAL(err, ES_NONE);
 	// printf("xw = %g, yw = %g, value = %g, nodata = %d\n", xr, yr, value, nodata);
-
-
+	cu_free_raster(rast);
 }
 
 /* register tests */

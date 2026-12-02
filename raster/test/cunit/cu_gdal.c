@@ -1132,10 +1132,12 @@ test_gdal_warp_preserves_data(void)
 		CU_ASSERT_DOUBLE_EQUAL(stats_in->min, stats_out->min, fabs(stats_in->min) * tolerance);
 		CU_ASSERT_DOUBLE_EQUAL(stats_in->max, stats_out->max, fabs(stats_in->max) * tolerance);
 		CU_ASSERT_DOUBLE_EQUAL(stats_in->mean, stats_out->mean, fabs(stats_in->mean) * tolerance);
+		rtdealloc(stats_in);
+		rtdealloc(stats_out);
 	}
 
-	rt_raster_destroy(rast_in);
-	rt_raster_destroy(rast_out);
+	cu_free_raster(rast_in);
+	cu_free_raster(rast_out);
 	GDALClose(hDS_in);
 }
 
@@ -1191,8 +1193,8 @@ test_gdal_warp_callback_interrupt(void)
 	CU_ASSERT_PTR_NULL(rast_out);
 
 	if (rast_out)
-		rt_raster_destroy(rast_out);
-	rt_raster_destroy(rast_in);
+		cu_free_raster(rast_out);
+	cu_free_raster(rast_in);
 	GDALClose(hds);
 }
 

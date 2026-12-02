@@ -207,6 +207,10 @@ void
 test_ShpLoaderDestroy(void)
 {
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
+	loader_state = NULL;
+	loader_config = NULL;
 }
 
 void
@@ -243,6 +247,8 @@ test_ShpLoaderGetSQLHeader_drop_prepare(void)
 
 	free(header);
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
 }
 
 void
@@ -275,6 +281,8 @@ test_ShpLoaderGetSQLHeader_if_not_exists_table_modifier(void)
 
 	free(header);
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
 }
 
 void
@@ -296,6 +304,8 @@ test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier(void)
 
 	free(footer);
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
 }
 
 void
@@ -371,6 +381,8 @@ test_ShpLoaderOpenShapeRejectsZip(void)
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
 	CU_ASSERT_PTR_NOT_NULL(strstr(loader_state->message, "does not read .zip archives"));
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
 
 	loader_config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
 	set_loader_config_defaults(loader_config);
@@ -381,6 +393,8 @@ test_ShpLoaderOpenShapeRejectsZip(void)
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
 	CU_ASSERT_PTR_NULL(strstr(loader_state->message, "does not read .zip archives"));
 	ShpLoaderDestroy(loader_state);
+	free(loader_config->encoding);
+	free(loader_config);
 }
 
 static void

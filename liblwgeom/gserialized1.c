@@ -55,9 +55,12 @@ gserialized1_buffer_size(const GSERIALIZED *g)
 {
 	size_t gsize = LWSIZE_GET(g->size);
 #if defined(POSTGIS_ASAN_ALLOCATOR_SIZE)
-	size_t allocated_size = __sanitizer_get_allocated_size(g);
-	if (allocated_size > 0 && allocated_size < gsize)
-		return allocated_size;
+	if (__sanitizer_get_ownership(g))
+	{
+		size_t allocated_size = __sanitizer_get_allocated_size(g);
+		if (allocated_size > 0 && allocated_size < gsize)
+			return allocated_size;
+	}
 #endif
 	return gsize;
 }
