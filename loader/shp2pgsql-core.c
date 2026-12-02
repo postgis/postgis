@@ -20,6 +20,7 @@
 
 #include "shp2pgsql-core.h"
 #include "../liblwgeom/liblwgeom.h"
+#include "../liblwgeom/lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
 /* Internal ring/point structures */
@@ -752,14 +753,11 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
  * External functions (defined in shp2pgsql-core.h)
  */
 
-/* Convert the string to lower case */
-void
+/* Convert ASCII letters to lower case without changing multibyte text. */
+static void
 strtolower(char *s)
 {
-	size_t j;
-
-	for (j = 0; j < strlen(s); j++)
-		s[j] = tolower(s[j]);
+	lw_ascii_strtolower(s);
 }
 
 /* Default configuration settings */
