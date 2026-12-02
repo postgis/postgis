@@ -742,6 +742,7 @@ char *yytext;
 
 /* The lexer */
 
+#include "lwascii.h"
 #include <stdio.h>
 #include <string.h>
 #include "lwin_wkt.h"
@@ -1216,7 +1217,12 @@ YY_DECL
 #line 97 "lwin_wkt_lex.l"
 				{
 					LWDEBUG(5, "DIMENSIONALITY");
-					wkt_yylval.stringvalue = wkt_yytext;
+					if (wkt_yyleng == 2)
+						wkt_yylval.stringvalue = "ZM";
+					else if (lw_ascii_toupper(wkt_yytext[0]) == 'Z')
+						wkt_yylval.stringvalue = "Z";
+					else
+						wkt_yylval.stringvalue = "M";
 					return DIMENSIONALITY_TOK;
 				}
 				YY_BREAK
