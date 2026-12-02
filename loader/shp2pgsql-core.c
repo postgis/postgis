@@ -1293,9 +1293,6 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 			return SHPLOADERERR;
 		}
 
-		strcat(state->col_names, "\"");
-		strcat(state->col_names, name);
-
 		if (!state->pgfieldtypes[j])
 			return ShpLoaderOpenShapeFieldAllocFailure(state);
 
