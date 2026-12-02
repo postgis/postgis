@@ -1448,6 +1448,25 @@ test_gserialized1_short_polygon_ring_roundtrip(void)
 }
 
 static void
+test_gserialized1_malformed_empty_polygon_ring(void)
+{
+	LWGEOM *lwgeom = lwgeom_from_wkt("POLYGON((0 0, 1 0, 1 1, 0 0))", LW_PARSER_CHECK_NONE);
+	GSERIALIZED *g;
+	uint8_t *payload;
+	uint32_t npoints = 0;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(lwgeom);
+	g = gserialized1_from_lwgeom(lwgeom, NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+	payload = gserialized1_test_payload_p(g);
+	memcpy(payload + 2 * sizeof(uint32_t), &npoints, sizeof(npoints));
+	assert_gserialized1_malformed_rejected(g);
+
+	lwgeom_free(lwgeom);
+	lwfree(g);
+}
+
+static void
 test_gserialized1_malformed_declared_size(void)
 {
 	LWGEOM *lwgeom = lwgeom_from_wkt("POINT(1 1)", LW_PARSER_CHECK_NONE);
@@ -1505,4 +1524,5 @@ gserialized1_suite_setup(void)
 	PG_ADD_TEST(suite, test_gserialized1_malformed_polygon_ring_count);
 	PG_ADD_TEST(suite, test_gserialized1_short_polygon_ring_roundtrip);
 	PG_ADD_TEST(suite, test_gserialized1_malformed_declared_size);
+	PG_ADD_TEST(suite, test_gserialized1_malformed_empty_polygon_ring);
 }

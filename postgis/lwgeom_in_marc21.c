@@ -70,14 +70,12 @@ Datum ST_GeomFromMARC21(PG_FUNCTION_ARGS) {
 
 	if (!xmldoc || (xmlroot = xmlDocGetRootElement(xmldoc)) == NULL) {
 		xmlFreeDoc(xmldoc);
-		xmlCleanupParser();
 		lwpgerror("invalid MARC21/XML document.");
 	}
 
 	lwgeom = parse_marc21(xmlroot);
 
 	xmlFreeDoc(xmldoc);
-	xmlCleanupParser();
 
 	if (lwgeom == NULL) {
 
