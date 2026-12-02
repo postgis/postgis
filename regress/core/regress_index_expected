@@ -10,8 +10,6 @@ scan_seq|Index Scan
 27373|POINT(125.017705 130.219927)
 33863|POINT(131.608071 127.468328)
 45851|POINT(130.986464 132.890625)
-gist 2d @ idx|Index Scan|11
-gist 2d ~ idx|Index Scan|11
 gist 2d @ empty far|Index Scan|2
 gist 2d @ empty near|Index Scan|2002
 gist 2d @ empty pages far|Index Scan|1000
