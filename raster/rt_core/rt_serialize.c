@@ -919,6 +919,14 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			rt_raster_destroy(rast);
 			return NULL;
 		}
+		if ((size_t)(end - ptr) < (size_t)pixbytes * 2 - 1)
+		{
+			rterror("rt_raster_deserialize: Premature end of serialized raster reading nodata value");
+			for (j = 0; j <= i; j++)
+				rt_band_destroy(rast->bands[j]);
+			rt_raster_destroy(rast);
+			return NULL;
+		}
 		ptr += pixbytes - 1;
 
 		/* Read nodata value */
@@ -1030,8 +1038,19 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		}
 		else
 		{
-			/* Register data */
-			const size_t datasize = (size_t)rast->width * rast->height * (size_t)pixbytes;
+			/* Register data only after proving the full inline payload is present. */
+			size_t numval;
+			size_t datasize;
+			if (!rt_util_size_mul((size_t)rast->width, (size_t)rast->height, &numval) ||
+			    !rt_util_size_mul(numval, (size_t)pixbytes, &datasize) ||
+			    datasize > (size_t)(end - ptr))
+			{
+				rterror("rt_raster_deserialize: Premature end of serialized raster reading band data");
+				for (j = 0; j <= i; j++)
+					rt_band_destroy(rast->bands[j]);
+				rt_raster_destroy(rast);
+				return NULL;
+			}
 			band->data.mem = (uint8_t*) ptr;
 			ptr += datasize;
 		}
