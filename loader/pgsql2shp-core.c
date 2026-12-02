@@ -2666,4 +2666,3 @@ ShpDumperDestroy(SHPDUMPERSTATE *state)
 		free(state);
 	}
 }
-
