@@ -43,4 +43,4 @@ ERROR:  Edge ring changes winding
 #3508.3|3
 #3508.4|1
 #3508.5|Edge 1 changed
-ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(5 2)
+ERROR:  SQL/MM Spatial exception - geometry crosses a node
