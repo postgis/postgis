@@ -1161,6 +1161,28 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale,
 
 	RASTER_DEBUGF(4, "geopoint %f x %f at cell %d x %d", extent.MaxX, extent.MinY, (int)_r[0], (int)_r[1]);
 
+	raster->width = (int)_r[0];
+	raster->height = (int)_r[1];
+
+	/* Initialize GEOS for the coverage comparison below. */
+	initGEOS(rtinfo, lwgeom_geos_error);
+	{
+		LWPOLY *npoly = rt_util_envelope_to_lwpoly(extent);
+		if (npoly == NULL)
+		{
+			rterror("rt_raster_compute_skewed_raster: Could not build extent geometry for covers test");
+			rt_raster_destroy(raster);
+			return NULL;
+		}
+		ngeom = (GEOSGeometry *)LWGEOM2GEOS(lwpoly_as_lwgeom(npoly), 0);
+		lwpoly_free(npoly);
+		if (ngeom == NULL)
+		{
+			rterror("rt_raster_compute_skewed_raster: Could not convert extent geometry for covers test");
+			rt_raster_destroy(raster);
+			return NULL;
+		}
+	}
 
 	do
 	{
