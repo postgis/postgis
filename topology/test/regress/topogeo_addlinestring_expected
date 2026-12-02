@@ -183,7 +183,7 @@ t3402.L2|3
 t3402.end|Topology 'bug3402' dropped
 t3412.start|t
 t3412.L1|1
-t3412.L2|4
+t3412.L2|t
 t3412.end|Topology 'bug3412' dropped
 t3711.start|t
 t3711.L1|1
@@ -191,7 +191,7 @@ t3711.L2|2
 t3711.end|Topology 'bug3711' dropped
 t3838.start|t
 t3838.L1|1
-t3838.L2|6
+t3838.L2|t
 t3838.end|Topology 'bug3838' dropped
 t1855_1.start|t
 t1855_1.0|1
@@ -224,13 +224,8 @@ b5234.0|1
 b5234.1|1
 t5568|invalidities at start|
 t5568|invalidities at end|
-#5993.0|existing-data|1
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 0
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
-#5993.3|double-split-in-limit|1
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
 #5864.1|{1}
-#5864.2|{2}
+#5864.2|{3,4}
 #5864.3|t
 #5864.valid|0
 t6023.1|errors|

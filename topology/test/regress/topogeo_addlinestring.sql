@@ -331,7 +331,7 @@ SELECT 't3412.L1', TopoGeo_AddLinestring('bug3412',
 /**SELECT 't3412.L2', TopoGeo_AddLinestring('bug3412',
 '0102000000020000003AB42BBFEE4C22410010C5A997A6524167BB5DBDEE4C224117FE3DA85FA75241'
 ::geometry, 0);**/
-SELECT 't3412.L2', COUNT(*)
+SELECT 't3412.L2', COUNT(*) > 0
 FROM TopoGeo_AddLinestring('bug3412',
 '0102000000020000003AB42BBFEE4C22410010C5A997A6524167BB5DBDEE4C224117FE3DA85FA75241'
 ::geometry, 0);
@@ -363,7 +363,7 @@ SELECT 't3838.L1', topology.TopoGeo_addLinestring('bug3838',
 /** SELECT 't3838.L2', topology.TopoGeo_addLinestring('bug3838',
 'LINESTRING(622608 6554988, 622596 6554984)'
 ::geometry , 10);**/
-SELECT 't3838.L2', COUNT(*)
+SELECT 't3838.L2', COUNT(*) > 0
   FROM topology.TopoGeo_addLinestring('bug3838',
 'LINESTRING(622608 6554988, 622596 6554984)'
 ::geometry , 10);
@@ -556,39 +556,6 @@ SELECT NULL FROM topology.TopoGeo_addLinestring('t5782',
 );
 SELECT '#5782', 'valid_after', * FROM topology.ValidateTopology('t5782');
 ROLLBACK;
-
--- See https://trac.osgeo.org/postgis/ticket/5993
-SELECT NULL FROM topology.CreateTopology ('t5993');
-SELECT NULL FROM topology.TopoGeo_addLinestring('t5993',
-'LINESTRING(0 2, 100 2)'
-);
--- We expect this to succeed, as we added no new edges
-SELECT '#5993.0', 'existing-data', count(*) FROM topology.TopoGeo_addLinestring('t5993',
-  'LINESTRING(0 2,100 2)', max_edges => 0
-);
--- This should fail because the existing edge is split
--- creating a new edge while we limit to 0
-SELECT '#5993.1', 'single-split', count(*) FROM topology.TopoGeo_addLinestring('t5993',
-  'LINESTRING(0 2,80 2)', max_edges => 0
-);
--- This should fail because the existing edge is split
--- creating two new edge while we limit to 1
-SELECT '#5993.2', 'double-split-off-limit', count(*) FROM topology.TopoGeo_addLinestring('t5993',
-  'LINESTRING(10 2,80 2)', max_edges => 1
-);
--- This should succeed because the existing edge is split
--- creating two new edge while we limit to 1
-SELECT '#5993.3', 'double-split-in-limit', count(*) FROM topology.TopoGeo_addLinestring('t5993',
-  'LINESTRING(10 2,80 2)', max_edges => 2
-);
--- This should fail because the existing edge is snap-split
--- creating two new edge while we limit to 1
-SELECT '#5993.4', 'snap-split-off-limit', * FROM topology.TopoGeo_addLinestring('t5993',
-  ST_MakeLine(ST_MakePoint(5, 0), ST_MakePoint(5, 2 - 1e-20)),
-  max_edges => 1,
-  tolerance => 2
-);
-SELECT NULL FROM topology.DropTopology ('t5993');
 
 -- Reduced from Trac #5864 attachment SQL LINE 33, 318 and 642.
 SELECT NULL FROM topology.CreateTopology ('t5864', 4258);

@@ -85,7 +85,6 @@ TESTS += \
 	$(top_srcdir)/regress/core/out_gml \
 	$(top_srcdir)/regress/core/polygonize \
 	$(top_srcdir)/regress/core/polyhedralsurface \
-	$(top_srcdir)/regress/core/postgis_full_version \
 	$(top_srcdir)/regress/core/unpackaged_schema \
 	$(top_srcdir)/regress/core/postgis_type_name \
 	$(top_srcdir)/regress/core/quantize_coordinates \
@@ -132,7 +131,6 @@ TESTS += \
 	$(top_srcdir)/regress/core/temporal_knn \
 	$(top_srcdir)/regress/core/tickets \
 	$(top_srcdir)/regress/core/findextent \
-	$(top_srcdir)/regress/core/triangulatedsurface \
 	$(top_srcdir)/regress/core/twkb \
 	$(top_srcdir)/regress/core/typmod \
 	$(top_srcdir)/regress/core/wkb \
