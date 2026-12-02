@@ -189,7 +189,8 @@ test_raster_compute_skewed_raster(void)
 	rast = rt_raster_compute_skewed_raster(
 		extent,
 		skew,
-		scale
+		scale,
+		0.01
 	);
 
 	CU_ASSERT(rast != NULL);
@@ -208,7 +209,8 @@ test_raster_compute_skewed_raster(void)
 	rast = rt_raster_compute_skewed_raster(
 		extent,
 		skew,
-		scale
+		scale,
+		0.01
 	);
 
 	CU_ASSERT(rast == NULL);
@@ -234,7 +236,7 @@ test_raster_compute_skewed_raster_interrupt(void)
 	extent.UpperLeftY = extent.MaxY;
 
 	lwgeom_request_interrupt();
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale);
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0.01);
 	lwgeom_cancel_interrupt();
 
 	CU_ASSERT_PTR_NULL(rast);
