@@ -291,6 +291,8 @@ static void test_band_get_pixel_of_value() {
 static void
 test_band_get_nearest_pixel_interrupt(void)
 {
+	/* Earlier suites can reset the process-global raster callbacks. */
+	cu_install_raster_handlers();
 	rt_raster rast = rt_raster_new(32, 32);
 	rt_band band;
 	rt_pixel pixels = NULL;
