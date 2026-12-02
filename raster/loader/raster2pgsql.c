@@ -27,7 +27,6 @@
 
 #include "raster2pgsql.h"
 #include "lwascii.h"
-#include <libpq-fe.h>
 #include "rtloader_encoding.h"
 #include "raster2pgsql_cache.h"
 #include "cpl_vsi.h"
@@ -86,19 +85,6 @@ rt_init_allocators(void)
 
 static char *rtloader_alloc_sprintf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
-static void
-rtloader_ascii_strtolower(char *str)
-{
-	int encoding = PQenv2encoding();
-
-	while (*str)
-	{
-		int width = PQmblenBounded(str, encoding);
-		if (width == 1)
-			*str = lw_ascii_tolower((unsigned char)*str);
-		str += width;
-	}
-}
 
 static char *
 rtloader_alloc_sprintf(const char *fmt, ...)
