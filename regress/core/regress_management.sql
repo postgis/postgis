@@ -190,4 +190,3 @@ INSERT INTO sec018_constraint_type_geom VALUES ('SRID=4326;POINT(3 4)');
 SELECT populate_geometry_columns('sec018_constraint_type_geom'::regclass, false);
 DROP TABLE sec018_constraint_type_geom;
 DROP FUNCTION public.postgis_constraint_type(name, name, name);
-
