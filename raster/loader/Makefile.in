@@ -86,7 +86,7 @@ all: $(RASTER2PGSQL)
 rtloader_encoding.o: rtloader_encoding.c rtloader_encoding.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
 
-raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h ../../loader/loader_actions.h
+raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
 
 

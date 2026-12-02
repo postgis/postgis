@@ -26,6 +26,8 @@
  */
 
 #include "raster2pgsql.h"
+#include "lwascii.h"
+#include <libpq-fe.h>
 #include "rtloader_encoding.h"
 #include "raster2pgsql_cache.h"
 #include "cpl_vsi.h"
@@ -80,6 +82,53 @@ rt_init_allocators(void)
 			loader_rt_error_handler,
 			loader_rt_info_handler,
 			loader_rt_warning_handler);
+}
+
+static char *rtloader_alloc_sprintf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+static void
+rtloader_ascii_strtolower(char *str)
+{
+	int encoding = PQenv2encoding();
+
+	while (*str)
+	{
+		int width = PQmblenBounded(str, encoding);
+		if (width == 1)
+			*str = lw_ascii_tolower((unsigned char)*str);
+		str += width;
+	}
+}
+
+static char *
+rtloader_alloc_sprintf(const char *fmt, ...)
+{
+	int len;
+	char *result;
+	size_t result_size = 1; /* trailing NUL */
+	va_list ap;
+	va_list ap2;
+
+	va_start(ap, fmt);
+	va_copy(ap2, ap);
+	len = vsnprintf(NULL, 0, fmt, ap);
+	va_end(ap);
+	if (len < 0 || !rt_util_size_add(&result_size, rt_util_size_from_signed(len), SIZE_MAX))
+	{
+		va_end(ap2);
+		return NULL;
+	}
+
+	result = rtalloc(result_size);
+	if (!result)
+	{
+		va_end(ap2);
+		return NULL;
+	}
+
+	vsnprintf(result, result_size, fmt, ap2);
+	va_end(ap2);
+	return result;
 }
 
 static void
@@ -204,17 +253,6 @@ strreplace(const char *str, const char *oldstr, const char *newstr, int *count)
 	return result;
 }
 
-static char *
-strtolower(char *str)
-{
-	int j;
-
-	for (j = strlen(str) - 1; j >= 0; j--)
-		str[j] = tolower(str[j]);
-
-	return str;
-}
-
 /* split a string based on a delimiter */
 static char **
 strsplit(const char *str, const char *delimiter, uint32_t *n)
@@ -295,8 +333,7 @@ static char *
 trim(const char *input)
 {
 	char *rtn;
-	char *ptr;
-	uint32_t offset = 0;
+	const char *end;
 	size_t len = 0;
 
 	if (!input)
@@ -305,22 +342,23 @@ trim(const char *input)
 		return (char *)input;
 
 	/* trim left */
-	while (isspace(*input))
+	while (lw_ascii_isspace((unsigned char)*input))
 		input++;
 
 	/* trim right */
-	ptr = ((char *)input) + strlen(input);
-	while (isspace(*--ptr))
-		offset++;
+	end = input + strlen(input);
+	while (end > input && lw_ascii_isspace((unsigned char)end[-1]))
+		end--;
 
-	len = strlen(input) - offset + 1;
-	rtn = rtalloc(sizeof(char) * len);
+	len = (size_t)(end - input);
+	rtn = rtalloc(len + 1);
 	if (NULL == rtn)
 	{
 		rterror(_("trim: Not enough memory"));
 		return NULL;
 	}
-	strncpy(rtn, input, len);
+	memcpy(rtn, input, len);
+	rtn[len] = '\0';
 
 	return rtn;
 }
@@ -3394,17 +3432,17 @@ main(int argc, char **argv)
 	if (!config->quoteident)
 	{
 		if (config->schema != NULL)
-			config->schema = strtolower(config->schema);
+			rtloader_ascii_strtolower(config->schema);
 		if (config->table != NULL)
-			config->table = strtolower(config->table);
+			rtloader_ascii_strtolower(config->table);
 		if (config->raster_column != NULL)
-			config->raster_column = strtolower(config->raster_column);
+			rtloader_ascii_strtolower(config->raster_column);
 		if (config->file_column_name != NULL)
-			config->file_column_name = strtolower(config->file_column_name);
+			rtloader_ascii_strtolower(config->file_column_name);
 		if (config->tablespace != NULL)
-			config->tablespace = strtolower(config->tablespace);
+			rtloader_ascii_strtolower(config->tablespace);
 		if (config->idx_tablespace != NULL)
-			config->idx_tablespace = strtolower(config->idx_tablespace);
+			rtloader_ascii_strtolower(config->idx_tablespace);
 	}
 
 	/****************************************************************************
