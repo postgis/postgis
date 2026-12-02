@@ -14,6 +14,7 @@
 #include "../shp2pgsql-core.h"
 #include "../shapefil.h"
 #include <string.h>
+#include <unistd.h>
 
 /* Test functions */
 void test_ShpLoaderCreate(void);
@@ -163,17 +164,42 @@ test_FindPolygonsOnePointInnerRing(void)
 static void
 test_ShpLoaderDuplicateMappedFieldName(void)
 {
+	char tmpdir[] = "/tmp/postgis-loader-map-XXXXXX";
+	char shape[256], map_path[256];
+	const char *long_name = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 	SHPLOADERCONFIG config;
 	SHPLOADERSTATE *state;
+	DBFHandle dbf;
+	FILE *map;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(mkdtemp(tmpdir));
+	snprintf(shape, sizeof(shape), "%s/input", tmpdir);
+	snprintf(map_path, sizeof(map_path), "%s/map.txt", tmpdir);
+	dbf = DBFCreate(shape);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(dbf);
+	CU_ASSERT_NOT_EQUAL_FATAL(DBFAddField(dbf, "FIELDONE", FTString, 8, 0), -1);
+	CU_ASSERT_NOT_EQUAL_FATAL(DBFAddField(dbf, "FIELDTWO", FTString, 8, 0), -1);
+	DBFClose(dbf);
+	map = fopen(map_path, "w");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(map);
+	fprintf(map, "%s FIELDONE\n%s FIELDTWO\n", long_name, long_name);
+	fclose(map);
+
 	set_loader_config_defaults(&config);
 	config.quoteidentifiers = 1;
 	config.readshape = 0;
-	config.shp_file = "../../regress/loader/FIDColumn";
-	config.column_map_filename = "../../regress/loader/FIDColumn-duplicate.map";
+	config.shp_file = shape;
+	config.column_map_filename = map_path;
 	state = ShpLoaderCreate(&config);
 	CU_ASSERT_NOT_EQUAL_FATAL(ShpLoaderOpenShape(state), SHPLOADERERR);
-	CU_ASSERT_FATAL(state->num_fields >= 2);
+	CU_ASSERT_EQUAL(state->num_fields, 2);
+	CU_ASSERT_STRING_EQUAL(state->field_names[0], long_name);
 	CU_ASSERT_STRING_EQUAL(state->field_names[1], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa__1");
 	ShpLoaderDestroy(state);
 	free(config.encoding);
+	unlink(map_path);
+	char path[260];
+	snprintf(path, sizeof(path), "%s.dbf", shape);
+	unlink(path);
+	rmdir(tmpdir);
 }
