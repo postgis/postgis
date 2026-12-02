@@ -19,6 +19,7 @@ override RUNTESTFLAGS_INTERNAL := \
 
 TESTS += \
 	$(top_srcdir)/topology/test/regress/addedge.sql \
+	$(top_srcdir)/topology/test/regress/addtosearchpath.sql \
 	$(top_srcdir)/topology/test/regress/addface2.5d.sql \
 	$(top_srcdir)/topology/test/regress/addface.sql \
 	$(top_srcdir)/topology/test/regress/addnode.sql \
