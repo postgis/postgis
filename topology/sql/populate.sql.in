@@ -96,6 +96,8 @@ DECLARE
 	rec RECORD;
   containing_face int;
   seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -165,6 +167,23 @@ BEGIN
   WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.node', atopology))
     AND a.attname = 'node_id';
   IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.node', atopology))
+      AND a.attname = 'node_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
+  IF seqid IS NULL THEN
     RAISE EXCEPTION 'Could not find a sequence dependency for %.node_id', atopology;
   END IF;
   nodeid := pg_catalog.nextval(seqid::regclass)::int;
@@ -215,6 +234,8 @@ DECLARE
 	rec RECORD;
   ix geometry;
   seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -353,6 +374,23 @@ BEGIN
   WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', atopology))
     AND a.attname = 'edge_id';
   IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', atopology))
+      AND a.attname = 'edge_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
+  IF seqid IS NULL THEN
     RAISE EXCEPTION 'Could not find a sequence dependency for %.edge_id', atopology;
   END IF;
   edgeid := pg_catalog.nextval(seqid::regclass)::int;
@@ -463,6 +501,8 @@ DECLARE
   segnum int;
   numsegs int;
   seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
   --
   -- Atopology and apoly are required
@@ -631,6 +671,23 @@ BEGIN
   JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
   WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.face', atopology))
     AND a.attname = 'face_id';
+  IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.face', atopology))
+      AND a.attname = 'face_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
   IF seqid IS NULL THEN
     RAISE EXCEPTION 'Could not find a sequence dependency for %.face_id', atopology;
   END IF;
