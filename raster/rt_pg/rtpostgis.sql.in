@@ -8322,7 +8322,6 @@ CREATE OR REPLACE VIEW raster_columns AS
 	FROM
 		pg_class c,
 		pg_attribute a,
-		pg_type t,
 		pg_namespace n
 	WHERE a.attisdropped = false
 		AND a.atttypid = '@extschema@.raster'::regtype
