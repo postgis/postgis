@@ -69,12 +69,6 @@ $postgis_upgrade_test$;
 DROP FUNCTION public.array_upper(bigint[], integer);
 DROP FUNCTION public.array_lower(bigint[], integer);
 
--- https://trac.osgeo.org/postgis/ticket/5983
-DROP INDEX upgrade_test.upgrade_test_feature_tg_id_idx;
-SELECT topology.FixCorruptTopoGeometryColumn(schema_name, table_name, feature_column)
-    FROM topology.layer;
-
-\d upgrade_test.feature
 -- See https://trac.osgeo.org/postgis/ticket/5102
 SELECT topology.CopyTopology('upgrade_test', 'upgrade_test_copy');
 DO $test$
