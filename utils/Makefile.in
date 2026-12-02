@@ -123,10 +123,9 @@ check-regress:
 
 check: check-unit
 
-create_upgrade_replaced_function_errors_check:
-	srcdir=$(srcdir) PERL=$(PERL) $(SHELL) $(srcdir)/check_create_upgrade_replaced_function_errors.sh
-
-check-unit: postgis_restore-check create_upgrade_replaced_function_errors_check postgis_restore_toc_memory_check
+# The replaced-function check is only present on newer development branches.
+# Keep the stable-3.6 utility checks that have source files in this branch.
+check-unit: postgis_restore-check postgis_restore_toc_memory_check
 
 postgis_restore_toc_memory_check: postgis_restore.pl
 	$(SHELL) $(srcdir)/tests/postgis_restore_toc_memory.sh $(CURDIR)/postgis_restore.pl

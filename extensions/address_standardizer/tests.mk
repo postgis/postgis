@@ -8,6 +8,5 @@
 # *
 # **********************************************************************
 
-TESTS += \
-	$(top_srcdir)/extensions/address_standardizer/regress/scanner_bounds.sql \
-	$(top_srcdir)/extensions/address_standardizer/test-rule-bounds
+# These are C unit tests and are run by extensions/Makefile.in's check-unit.
+# They are not SQL regression inputs for regress/run_test.pl.
