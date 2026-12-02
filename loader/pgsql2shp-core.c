@@ -1996,13 +1996,23 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 		free(quoted);
 	}
 
-	if (state->schema)
 	{
-		stringbuffer_aprintf(&sb, " FROM \"%s\".\"%s\"", state->schema, state->table);
-	}
-	else
-	{
-		stringbuffer_aprintf(&sb, " FROM \"%s\"", state->table);
+		char *quoted_table = quote_identifier(state->table);
+		char *quoted_schema = state->schema ? quote_identifier(state->schema) : NULL;
+		if (!quoted_table || (state->schema && !quoted_schema))
+		{
+			free(quoted_table);
+			free(quoted_schema);
+			stringbuffer_release(&sb);
+			snprintf(state->message, SHPDUMPERMSGLEN, "%s", _("Out of memory quoting table identifier"));
+			return SHPDUMPERERR;
+		}
+		if (quoted_schema)
+			stringbuffer_aprintf(&sb, " FROM %s.%s", quoted_schema, quoted_table);
+		else
+			stringbuffer_aprintf(&sb, " FROM %s", quoted_table);
+		free(quoted_table);
+		free(quoted_schema);
 	}
 
 	/* Order by 'gid' (if found) */
