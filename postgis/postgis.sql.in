@@ -6427,7 +6427,8 @@ SELECT current_database()::character varying(256) AS f_table_catalog,
                   s.conrelid,
                   s.conkey,
                   (pg_catalog.regexp_match(s.consrc, $$geometrytype\(\w+\)\s*=\s*'(\w+)'$$, 'i'))[1]::pg_catalog.text AS type
-             FROM s
+             FROM (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) AS consrc
+                   FROM pg_catalog.pg_constraint) AS s
             WHERE s.consrc OPERATOR(pg_catalog.~*) $$geometrytype\(\w+\)\s*=\s*'\w+'$$::pg_catalog.text
      ) st ON st.conrelid OPERATOR(pg_catalog.=) c.oid AND (a.attnum OPERATOR(pg_catalog.=) ANY (st.conkey))
      LEFT JOIN (
@@ -6435,7 +6436,8 @@ SELECT current_database()::character varying(256) AS f_table_catalog,
                   s.conrelid,
                   s.conkey,
                   (pg_catalog.regexp_match(s.consrc, $$ndims\(\w+\)\s*=\s*(\d+)$$, 'i'))[1]::integer AS ndims
-             FROM s
+             FROM (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) AS consrc
+                   FROM pg_catalog.pg_constraint) AS s
             WHERE s.consrc OPERATOR(pg_catalog.~*) $$ndims\(\w+\)\s*=\s*\d+$$::pg_catalog.text
      ) sn ON sn.conrelid OPERATOR(pg_catalog.=) c.oid AND (a.attnum OPERATOR(pg_catalog.=) ANY (sn.conkey))
      LEFT JOIN (
@@ -6443,7 +6445,8 @@ SELECT current_database()::character varying(256) AS f_table_catalog,
                   s.conrelid,
                   s.conkey,
                   (pg_catalog.regexp_match(s.consrc, $$srid\(\w+\)\s*=\s*(\d+)$$, 'i'))[1]::integer As srid
-             FROM s
+             FROM (SELECT connamespace, conrelid, conkey, pg_get_constraintdef(oid) AS consrc
+                   FROM pg_catalog.pg_constraint) AS s
             WHERE s.consrc OPERATOR(pg_catalog.~*) $$srid\(\w+\)\s*=\s*\d+$$::pg_catalog.text
      ) sr ON sr.conrelid OPERATOR(pg_catalog.=) c.oid AND (a.attnum OPERATOR(pg_catalog.=) ANY (sr.conkey))
   WHERE (c.relkind OPERATOR(pg_catalog.=) ANY (ARRAY['r'::pg_catalog."char", 'v'::pg_catalog."char", 'm'::pg_catalog."char", 'f'::pg_catalog."char", 'p'::pg_catalog."char"]))
