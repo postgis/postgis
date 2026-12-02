@@ -131,19 +131,34 @@ test_ShpLoaderSimpleLineParts(void)
 static void
 test_FindPolygonsOnePointInnerRing(void)
 {
-	SHPLOADERCONFIG config = {0};
-	SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
 	int starts[] = {0, 4};
-	double x[] = {0, 10, 10, 0, 2};
-	double y[] = {0, 0, 10, 10, 2};
-	SHPObject object = {.nSHPType = SHPT_POLYGON, .nParts = 2, .panPartStart = starts,
-			    .nVertices = 5, .padfX = x, .padfY = y};
+	double x[] = {0, 0, 10, 10, 2};
+	double y[] = {0, 10, 10, 0, 2};
+	double z[] = {0, 0, 0, 0, 0};
+	double m[] = {0, 0, 0, 0, 0};
+	SHPObject object = {0};
+	SHPLOADERCONFIG config;
+	SHPLOADERSTATE *state;
 	char *geometry = NULL;
 
-	CU_ASSERT_EQUAL(GeneratePolygonGeometry(&state, &object, &geometry), SHPLOADEROK);
-	free(geometry);
-}
+	object.nParts = 2;
+	object.panPartStart = starts;
+	object.nVertices = 5;
+	object.padfX = x;
+	object.padfY = y;
+	object.padfZ = z;
+	object.padfM = m;
 
+	set_loader_config_defaults(&config);
+	config.use_wkt = 1;
+	state = ShpLoaderCreate(&config);
+	CU_ASSERT_EQUAL_FATAL(GeneratePolygonGeometry(state, &object, &geometry), SHPLOADEROK);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+	CU_ASSERT_STRING_EQUAL(geometry, "MULTIPOLYGON(((0 0,0 10,10 10,10 0),(2 2)))");
+	free(geometry);
+	ShpLoaderDestroy(state);
+	free(config.encoding);
+}
 
 static void
 test_ShpLoaderDuplicateMappedFieldName(void)
