@@ -1410,7 +1410,6 @@ ShpDumperOpenTable(SHPDUMPERSTATE *state)
 
 	stringbuffer_init(&sb);
 	/* Get the list of columns and their types for the selected table */
-	if (state->schema)
 	{
 		stringbuffer_aprintf(&sb,
 				     "SELECT a.attname, a.atttypid, "
