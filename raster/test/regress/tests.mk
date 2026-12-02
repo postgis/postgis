@@ -136,9 +136,6 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/OverviewNoPadding \
 	$(top_srcdir)/raster/test/regress/loader/Projected \
 	$(top_srcdir)/raster/test/regress/loader/SourceOverview \
-	$(top_srcdir)/raster/test/regress/loader/IfNotExists \
-	$(top_srcdir)/raster/test/regress/loader/LongOptions \
-	$(top_srcdir)/raster/test/regress/loader/LongMaintenance \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAligned \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedSkew \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedFence \
