@@ -2542,82 +2542,6 @@ geometry_estimated_extent(PG_FUNCTION_ARGS)
 /************************************************************************/
 
 /*
- * Return the index attribute number for a table column used as an index key.
- */
-static int16
-index_has_attr(Oid index_oid, Oid table_oid, int16 table_attnum)
-{
-	HeapTuple index_tuple;
-	Form_pg_index index_form;
-	int16 index_attnum = InvalidAttrNumber;
-
-	/* Check if the index is on the desired column */
-	index_tuple = SearchSysCache1(INDEXRELID, ObjectIdGetDatum(index_oid));
-	if (!HeapTupleIsValid(index_tuple))
-		elog(ERROR, "cache lookup failed for index %u", index_oid);
-
-	index_form = (Form_pg_index)GETSTRUCT(index_tuple);
-
-	/* Something went wrong, this index isn't on our table of interest */
-	if (index_form->indrelid != table_oid)
-		elog(ERROR, "table=%u and index=%u are not related", table_oid, index_oid);
-
-	/* Only key columns are stored in internal index tuples. */
-	for (int16 i = 0; i < index_form->indnkeyatts; i++)
-	{
-		if (index_form->indkey.values[i] == table_attnum)
-		{
-			index_attnum = i + 1;
-			break;
-		}
-	}
-	ReleaseSysCache(index_tuple);
-	return index_attnum;
-}
-
-/*
- * Given an index return the access method.
- * (We only work with GIST access method.)
- */
-static int
-index_get_am(Oid index_oid)
-{
-	int index_am;
-	Form_pg_class index_rel_form;
-	HeapTuple index_rel_tuple = SearchSysCache1(RELOID, ObjectIdGetDatum(index_oid));
-
-	if (!HeapTupleIsValid(index_rel_tuple))
-		elog(ERROR, "cache lookup failed for index %u", index_oid);
-
-	index_rel_form = (Form_pg_class)GETSTRUCT(index_rel_tuple);
-	index_am = index_rel_form->relam;
-	ReleaseSysCache(index_rel_tuple);
-	return index_am;
-}
-
-/*
- * Given an index and index attribute, lookup the
- * key type (box2df or gidx) of that index column.
- */
-static int
-index_get_keytype(Oid index_oid, int16 index_attnum)
-{
-	Oid atttypid = InvalidOid;
-	Form_pg_attribute att_form;
-
-	/* Get the key type for the index key? */
-	HeapTuple att_tuple = SearchSysCache2(ATTNUM, ObjectIdGetDatum(index_oid), Int16GetDatum(index_attnum));
-
-	if (!HeapTupleIsValid(att_tuple))
-		elog(ERROR, "cache lookup failed for index %u attribute %d", index_oid, index_attnum);
-
-	att_form = (Form_pg_attribute)GETSTRUCT(att_tuple);
-	atttypid = att_form->atttypid;
-	ReleaseSysCache(att_tuple);
-	return atttypid;
-}
-
-/*
  * Given a table and attribute number, find any
  * "spatial index" of that attribute. For our purposes
  * a spatial index is one we can read the top page of,
@@ -2635,7 +2559,7 @@ table_get_spatial_index(Oid tbl_oid, text *col, int *key_type, int *att_num)
 
 	/* Lookup our spatial index key types */
 	Oid b2d_oid = postgis_oid(BOX2DFOID);
-	Oid gdx_oid = postgis_oid(BOX3DOID);
+	Oid gdx_oid = postgis_oid(GIDXOID);
 
 	if (!(b2d_oid && gdx_oid))
 		return InvalidOid;
@@ -2708,7 +2632,7 @@ spatial_index_read_extent(Oid idx_oid, int key_type, int att_num)
 		return NULL;
 
 	idx_rel = index_open(idx_oid, AccessShareLock);
-	if (idx_att_num < 1 || idx_att_num > IndexRelationGetNumberOfKeyAttributes(idx_rel))
+	if (att_num < 1 || att_num > IndexRelationGetNumberOfKeyAttributes(idx_rel))
 	{
 		index_close(idx_rel, AccessShareLock);
 		return NULL;

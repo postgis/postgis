@@ -14,6 +14,8 @@ PostGIS 3.3.11
           Praliaskouski)
  - GT-1095, Reject geometry and raster sizes above supported limits
           (Darafei Praliaskouski)
+ - #5734, Return an empty indexed geography extent after the table is truncated
+          (Darafei Praliaskouski)
  - #5734, Estimate geography extent more correctly (Paul Ramsey)
 
  - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)
