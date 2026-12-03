@@ -105,6 +105,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
+          ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
+          raster data cannot be read (Darafei Praliaskouski)
  - GT-1133, Keep libxml2 parser state alive between GML, KML and MARC21 calls
           (Darafei Praliaskouski)
  - #6105, Render manual figures from query examples and typeset formulae
