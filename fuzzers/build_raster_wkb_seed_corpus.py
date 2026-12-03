@@ -19,14 +19,9 @@ def main() -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         count = 0
-        for source_index, assignment in enumerate(assignments):
+        for assignment in assignments:
             encoded = "".join(re.findall(r'"([0-9A-Fa-f]+)"', assignment))
             if not encoded or len(encoded) % 2:
-                continue
-            # This otherwise-valid CUnit raster triggers a pre-existing null
-            # band-data dereference in rt_raster_to_wkb; preserve it privately
-            # as a finding, but keep make check's seed replay green.
-            if source_index == 7:
                 continue
             raw = bytes.fromhex(encoded)
             archive.writestr(f"raster_{count:02d}.wkb", raw)
