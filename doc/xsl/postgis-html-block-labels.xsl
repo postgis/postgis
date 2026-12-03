@@ -3,8 +3,9 @@
                 xmlns:d="http://docbook.org/ns/docbook"
                 xmlns:exsl="http://exslt.org/common"
                 xmlns:h="http://www.w3.org/1999/xhtml"
+                xmlns:mml="http://www.w3.org/1998/Math/MathML"
                 xmlns="http://www.w3.org/1999/xhtml"
-                exclude-result-prefixes="d exsl h"
+                exclude-result-prefixes="d exsl h mml"
                 version="1.0">
 
 <!--
@@ -16,6 +17,15 @@
 <xsl:include href="postgis-block-labels-common.xsl"/>
 <xsl:param name="postgis.visual.manifest" select="''"/>
 <xsl:param name="postgis.visual.version" select="''"/>
+
+<!-- HTML parsers only enter MathML integration for the unprefixed <math>
+     element.  Emit MathML's default namespace so browsers typeset equations. -->
+<xsl:template match="mml:*">
+  <xsl:element name="{local-name()}" namespace="http://www.w3.org/1998/Math/MathML">
+    <xsl:copy-of select="@*"/>
+    <xsl:apply-templates/>
+  </xsl:element>
+</xsl:template>
 
 <!-- Keep a semantic hook around literal syntax collections.  The upstream
      DocBook itemized-list template uses role internally and does not retain it

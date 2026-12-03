@@ -584,7 +584,7 @@ SELECT ST_AsEWKT(ST_LineFromEncodedPolyline(
 
     <refsection>
     <title>Examples</title>
-    <programlisting language="sql">SELECT encode(ST_AsGeobuf(q, 'geom'), 'base64')
+    <programlisting language="sql" role="requires-protobuf-1.1.0">SELECT encode(ST_AsGeobuf(q, 'geom'), 'base64')
 FROM (SELECT 'POLYGON((0 0,0 1,1 1,1 0,0 0))'::geometry AS geom) AS q;</programlisting>
 <screen role="text-primary">GAAiEAoOCgwIBBoIAAAAAgIAAAE=</screen>
     </refsection>
