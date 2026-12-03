@@ -129,6 +129,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
           Praliaskouski)
+ - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
+          TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
+          Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
+          Darafei Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)
