@@ -11,11 +11,14 @@ $test$;
 
 DO $test$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM upgrade_test.domain_generated_carrier
-    WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
-  ) THEN
-    RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+  -- Absent where the fixture cannot be created: see hook-before-upgrade-topology.sql
+  IF pg_catalog.to_regclass('upgrade_test.domain_generated_carrier') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM upgrade_test.domain_generated_carrier
+      WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+    ) THEN
+      RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+    END IF;
   END IF;
 END
 $test$;
@@ -98,6 +101,34 @@ INSERT INTO upgrade_test.domain_test values (
 SELECT * FROM upgrade_test.domain_test;
 SELECT topology.DropTopology('upgrade_test');
 SELECT topology.DropTopology('upgrade_test_copy');
+
+-- Verify topology upgrade cleanup removed only extension membership for a
+-- deprecated function that remains required by a user view, then remove the
+-- fixture before the later DROP EXTENSION regression.
+DO $$
+BEGIN
+	IF pg_catalog.to_regprocedure(
+		'topology.upgrade_test_dependency_deprecated_by_postgis_marker()'
+	) IS NOT NULL THEN
+		IF pg_catalog.to_regclass('topology.upgrade_test_dependency_view') IS NULL THEN
+			RAISE EXCEPTION 'topology upgrade removed a deprecated function required by a view';
+		END IF;
+		IF EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+			WHERE d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+			  AND d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+			  AND d.objid = pg_catalog.to_regprocedure(
+				'topology.upgrade_test_dependency_deprecated_by_postgis_marker()')
+			  AND d.deptype = 'e' AND e.extname = 'postgis_topology'
+		) THEN
+			RAISE EXCEPTION 'topology upgrade retained membership for a deprecated dependent function';
+		END IF;
+		DROP VIEW topology.upgrade_test_dependency_view;
+		DROP FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+	END IF;
+END;
+$$;
 
 SET search_path = topology, public;
 \i :regdir/hooks/issue-009-signature-helper-after.sql

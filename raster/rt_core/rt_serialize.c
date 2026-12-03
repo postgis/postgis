@@ -908,8 +908,21 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
-		if (band->pixtype > PT_64BF)
+		switch (band->pixtype)
 		{
+		case PT_1BB:
+		case PT_2BUI:
+		case PT_4BUI:
+		case PT_8BSI:
+		case PT_8BUI:
+		case PT_16BSI:
+		case PT_16BUI:
+		case PT_32BSI:
+		case PT_32BUI:
+		case PT_32BF:
+		case PT_64BF:
+			break;
+		default:
 			/* Clean up before raising: the error handler may not return. */
 			rt_raster_deserialize_failed(rast, i + 1);
 			rterror("%s: Invalid pixel type for band %u", __func__, i);

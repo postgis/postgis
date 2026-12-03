@@ -4,7 +4,9 @@
 
 DO $$
 BEGIN
-	IF (SELECT count(*) FROM pg_proc WHERE proname = 'estimated_extent') <> 2
+	-- None when upgrading from a version older than 3.0: hook-before-upgrade.sql
+	-- cannot load the legacy fixture there.
+	IF (SELECT count(*) FROM pg_proc WHERE proname = 'estimated_extent') NOT IN (0, 2)
 		OR EXISTS (
 			SELECT 1 FROM pg_proc
 			WHERE proname = 'estimated_extent' AND prosecdef

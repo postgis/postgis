@@ -25,6 +25,7 @@
 
 
 #include "postgres.h"
+#include "access/htup_details.h"
 #include "fmgr.h"
 #include "funcapi.h"
 #include "utils/builtins.h"
@@ -391,7 +392,7 @@ srs_tuple_from_entry(const struct srs_entry* entry, TupleDesc tuple_desc)
 }
 
 static struct srs_data *
-srs_state_init()
+srs_state_init(void)
 {
 	struct srs_data *state = palloc0(sizeof(*state));
 	state->capacity = 8192;

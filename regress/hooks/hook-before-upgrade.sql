@@ -1,7 +1,13 @@
 -- :regdir is the source tree, not the staged install in out-of-tree builds.
+-- The staged legacy.sql wraps functions of PostGIS 3.0 and later, so it cannot
+-- be loaded into a database that still runs an older version.
+SELECT pg_catalog.substring(postgis_lib_version(), '^[0-9]+')::integer >= 3
+  AS upgrade_test_can_load_legacy \gset
+\if :upgrade_test_can_load_legacy
 \i :staged_scripts_dir/legacy.sql
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
+\endif
 
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES

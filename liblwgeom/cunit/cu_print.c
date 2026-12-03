@@ -16,6 +16,7 @@
 
 #include "liblwgeom_internal.h"
 #include "cu_tester.h"
+#include "../../deps/ryu/d2s_intrinsics.h"
 
 static void
 test_lwpoint_to_latlon_assert_format(char *point_wkt, const char *format, const char *expected)
@@ -606,4 +607,5 @@ print_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_summary_nested_polygon);
 	PG_ADD_TEST(suite, test_lwprint);
 	PG_ADD_TEST(suite, test_lwprint_roundtrip);
+	PG_ADD_TEST(suite, test_ryu_pow5factor);
 }

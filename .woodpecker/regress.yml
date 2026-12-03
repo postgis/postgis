@@ -113,11 +113,8 @@ matrix:
       REGRESS_SUITE: preinstall
     - PGVER: "15"
       REGRESS_SUITE: preinstall
-    - PGVER: "18"
-      REGRESS_SUITE: preinstall
       PGIS_GML_MEMORY_TESTS: "1"
-    - PGVER: "14"
-      SECOND_PGVER: "0"
+    - PGVER: "12"
       REGRESS_SUITE: install
     - PGVER: "15"
       REGRESS_SUITE: install

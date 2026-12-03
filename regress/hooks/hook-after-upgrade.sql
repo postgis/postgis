@@ -13,6 +13,16 @@ DROP TABLE IF EXISTS upgrade_test;
 -- Drop any upgrade test data
 DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 
+-- The dependency fixture view keeps a deprecated function alive across the
+-- upgrade: remove it first, or the function and the topology schema cannot go.
+DO $$
+BEGIN
+	IF pg_catalog.to_regclass('topology.upgrade_test_dependency_view') IS NOT NULL THEN
+		DROP VIEW topology.upgrade_test_dependency_view;
+	END IF;
+END;
+$$;
+
 -- Drop functions deprecated on upgrade
 DO LANGUAGE 'plpgsql' $DROPALL$
 DECLARE

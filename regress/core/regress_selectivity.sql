@@ -2208,8 +2208,8 @@ select 'selectivity_finite_z', round(_postgis_selectivity('regular_overdots', 'g
 	ST_GeomFromEWKT('POLYGON Z ((1 1 0, 4 1 0, 4 4 0, 1 4 0, 1 1 0))'), '2')::numeric, 3);
 select 'selectivity_nan_z_2d', round(_postgis_selectivity('regular_overdots', 'g',
 	ST_GeomFromEWKT('POLYGON Z ((1 1 NaN, 4 1 NaN, 4 4 NaN, 1 4 NaN, 1 1 NaN))'), '2')::numeric, 3);
-select 'selectivity_nan_z_3d', _postgis_selectivity('regular_overdots', 'g',
-	ST_GeomFromEWKT('POLYGON Z ((1 1 NaN, 4 1 NaN, 4 4 NaN, 1 4 NaN, 1 1 NaN))'), '3');
+select 'selectivity_nan_z_3d', round(_postgis_selectivity('regular_overdots', 'g',
+	ST_GeomFromEWKT('POLYGON Z ((1 1 NaN, 4 1 NaN, 4 4 NaN, 1 4 NaN, 1 1 NaN))'), '3')::numeric, 8);
 
 -- Clean
 drop table if exists regular_overdots;

@@ -122,7 +122,7 @@ ellipsoid_out(PG_FUNCTION_ARGS)
 {
 	SPHEROID *sphere = (SPHEROID *)PG_GETARG_POINTER(0);
 	/* Stored names can end in the middle of a multibyte character. */
-	int name_len = pg_encoding_verifymbstr(GetDatabaseEncoding(), sphere->name, SPHEROID_NAME_STORED);
+	int name_len = pg_mbcliplen(sphere->name, SPHEROID_NAME_STORED, SPHEROID_NAME_STORED);
 
 	PG_RETURN_CSTRING(
 	    psprintf("SPHEROID(\"%.*s\",%.15g,%.15g)", name_len, sphere->name, sphere->a, 1.0 / sphere->f));

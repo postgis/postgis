@@ -271,7 +271,7 @@ postgis_oid(postgisType typ)
 }
 
 void
-postgis_initialize_cache()
+postgis_initialize_cache(void)
 {
 	/* Cache the info if we don't already have it */
 	if (!POSTGIS_CONSTANTS)
@@ -279,7 +279,7 @@ postgis_initialize_cache()
 }
 
 const char *
-postgis_spatial_ref_sys()
+postgis_spatial_ref_sys(void)
 {
 	if (!POSTGIS_CONSTANTS)
 		return NULL;
