@@ -1,0 +1,1 @@
+ERROR:  rt_band_load_offline_data: Cannot open offline raster: /nonexistent/t.tif

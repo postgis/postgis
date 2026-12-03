@@ -519,6 +519,18 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 	assert(NULL != raster);
 	assert(NULL != wkbsize);
 
+	/* Fail before sizing an in-db representation from dimensions when an
+	 * out-db source cannot be read. */
+	if (outasin)
+	{
+		for (uint32_t i = 0; i < raster->numBands; ++i)
+		{
+			rt_band band = raster->bands[i];
+			if (band->offline && !rt_band_get_data(band))
+				return NULL;
+		}
+	}
+
 	RASTER_DEBUG(2, "rt_raster_to_wkb: about to call rt_raster_wkb_size");
 
 	*wkbsize = rt_raster_wkb_size(raster, outasin);
@@ -681,7 +693,17 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 			}
 			RASTER_DEBUGF(4, "rt_raster_to_wkb: Copying %zu bytes", datasize);
 
-			memcpy(ptr, rt_band_get_data(band), datasize);
+			{
+				void *data = rt_band_get_data(band);
+				if (datasize > 0 && !data)
+				{
+					rterror("rt_raster_to_wkb: Could not read offline band data");
+					rtdealloc(wkb);
+					return NULL;
+				}
+				if (datasize > 0)
+					memcpy(ptr, data, datasize);
+			}
 
 			ptr += datasize;
 		}
