@@ -16,6 +16,7 @@ PostGIS 3.4.7
           (Darafei Praliaskouski)
  - #5734, Return an empty indexed geography extent after the table is truncated
           (Darafei Praliaskouski)
+ - Correct the geography line-locate-point error message (Darafei Praliaskouski)
   - #5652, GT-863, Build raster upgrade SQL when raster is disabled (Regina Obe)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
