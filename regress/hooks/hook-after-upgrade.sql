@@ -1,4 +1,32 @@
 -- TODO: move all these views and tables under postgis_upgrade_test_data
+
+-- The topology view must keep its deprecated function through upgrade, but
+-- both fixtures must be removed before uninstall tests drop the topology schema.
+DO $$
+BEGIN
+	IF pg_catalog.to_regprocedure(
+		'topology.upgrade_test_dependency_deprecated_by_postgis_marker()'
+	) IS NOT NULL THEN
+		IF pg_catalog.to_regclass('topology.upgrade_test_dependency_view') IS NULL THEN
+			RAISE EXCEPTION 'topology upgrade removed a deprecated function required by a view';
+		END IF;
+		IF EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+			WHERE d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+			  AND d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+			  AND d.objid = pg_catalog.to_regprocedure(
+				'topology.upgrade_test_dependency_deprecated_by_postgis_marker()')
+			  AND d.deptype = 'e' AND e.extname = 'postgis_topology'
+		) THEN
+			RAISE EXCEPTION 'topology upgrade retained membership for a deprecated dependent function';
+		END IF;
+		DROP VIEW topology.upgrade_test_dependency_view;
+		DROP FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+	END IF;
+END;
+$$;
+
 DO $upgrade_test_operator$
 BEGIN
 	IF pg_catalog.to_regclass('public.upgrade_test_operator_calls') IS NOT NULL THEN
