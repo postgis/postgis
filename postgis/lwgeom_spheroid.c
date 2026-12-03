@@ -29,6 +29,7 @@
 #include <string.h>
 #include <stdio.h>
 
+#include "mb/pg_wchar.h"
 #include "access/gist.h"
 #include "access/itup.h"
 
@@ -47,6 +48,8 @@
  * in  'SPHEROID["GRS_1980",6378137,298.257222101]'
  * is 1234.000
  */
+/* CREATE TYPE spheroid in postgis.sql.in stores only 65 bytes. */
+#define SPHEROID_NAME_STORED (65 - offsetof(SPHEROID, name))
 
 /* PG-exposed  */
 Datum ellipsoid_in(PG_FUNCTION_ARGS);
@@ -102,6 +105,9 @@ ellipsoid_in(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
+	/* Keep parsing consistent with the bytes retained by PostgreSQL storage. */
+	sphere->name[SPHEROID_NAME_STORED] = '\0';
+
 	sphere->f = 1.0 / rf;
 	sphere->b = sphere->a - (1.0 / rf) * sphere->a;
 	sphere->e_sq = ((sphere->a * sphere->a) - (sphere->b * sphere->b)) / (sphere->a * sphere->a);
@@ -115,13 +121,11 @@ Datum
 ellipsoid_out(PG_FUNCTION_ARGS)
 {
 	SPHEROID *sphere = (SPHEROID *)PG_GETARG_POINTER(0);
-	char *result;
-	size_t sz = MAX_DIGS_DOUBLE + MAX_DIGS_DOUBLE + 20 + 9 + 2;
-	result = palloc(sz);
+	/* Stored names can end in the middle of a multibyte character. */
+	int name_len = pg_mbcliplen(sphere->name, SPHEROID_NAME_STORED, SPHEROID_NAME_STORED);
 
-	snprintf(result, sz, "SPHEROID(\"%s\",%.15g,%.15g)", sphere->name, sphere->a, 1.0 / sphere->f);
-
-	PG_RETURN_CSTRING(result);
+	PG_RETURN_CSTRING(
+	    psprintf("SPHEROID(\"%.*s\",%.15g,%.15g)", name_len, sphere->name, sphere->a, 1.0 / sphere->f));
 }
 
 /*
@@ -544,6 +548,7 @@ LWGEOM_distance_sphere(PG_FUNCTION_ARGS)
 		s.radius = PG_GETARG_FLOAT8(2);
 	}
 	s.a = s.b = s.radius;
+	s.f = s.e_sq = 0.0;
 
 	PG_RETURN_DATUM(DirectFunctionCall4(geometry_distance_spheroid,
 					    PG_GETARG_DATUM(0),

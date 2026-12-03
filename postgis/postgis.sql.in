@@ -1169,7 +1169,7 @@ DECLARE
 	columnname alias for $3;
 	myrec RECORD;
 BEGIN
-	FOR myrec IN EXECUTE 'SELECT @extschema@.ST_Extent("' || columnname || '") As extent FROM "' || schemaname || '"."' || tablename || '"' LOOP
+	FOR myrec IN EXECUTE 'SELECT @extschema@.ST_Extent(' || quote_ident(columnname) || ') As extent FROM ' || quote_ident(schemaname) || '.' || quote_ident(tablename) LOOP
 		return myrec.extent;
 	END LOOP;
 END;
@@ -1189,7 +1189,7 @@ DECLARE
 	myrec RECORD;
 
 BEGIN
-	FOR myrec IN EXECUTE 'SELECT @extschema@.ST_Extent("' || columnname || '") As extent FROM "' || tablename || '"' LOOP
+	FOR myrec IN EXECUTE 'SELECT @extschema@.ST_Extent(' || quote_ident(columnname) || ') As extent FROM ' || quote_ident(tablename) LOOP
 		return myrec.extent;
 	END LOOP;
 END;
@@ -2122,15 +2122,17 @@ BEGIN
 	inserted := 0;
 
 	-- Count the number of geometry columns in all tables and views
+	--
+	-- Match the type by OID, not by name: a column of some other type that
+	-- happens to be called 'geometry' is not ours, and probing it below runs
+	-- whatever cast its owner put between that type and this one.
 	SELECT count(DISTINCT c.oid) INTO probed
 	FROM pg_class c,
 		 pg_attribute a,
-		 pg_type t,
 		 pg_namespace n
 	WHERE c.relkind IN('r','v','f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns' ;
@@ -2142,12 +2144,10 @@ BEGIN
 	SELECT DISTINCT ON (c.oid) c.oid, n.nspname, c.relname
 		FROM pg_class c,
 			 pg_attribute a,
-			 pg_type t,
 			 pg_namespace n
 		WHERE c.relkind IN( 'r', 'f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns'
@@ -2213,12 +2213,10 @@ BEGIN
 	SELECT n.nspname, c.relname, a.attname, c.relkind
 		FROM pg_class c,
 			 pg_attribute a,
-			 pg_type t,
 			 pg_namespace n
 		WHERE c.relkind IN('r', 'f', 'p')
-		AND t.typname = 'geometry'
 		AND a.attisdropped = false
-		AND a.atttypid = t.oid
+		AND a.atttypid = '@extschema@.geometry'::regtype
 		AND a.attrelid = c.oid
 		AND c.relnamespace = n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%'
@@ -2248,21 +2246,22 @@ BEGIN
 			END IF;
 			gsrid := gc.srid; gtype := gc.type; gndims := gc.dims;
 
+			-- Match the helper's declared argument types explicitly.
 			IF use_typmod THEN
 				BEGIN
 					EXECUTE 'ALTER TABLE ' || quote_ident(gcs.nspname) || '.' || quote_ident(gcs.relname) || ' ALTER COLUMN ' || quote_ident(gcs.attname) ||
-						' TYPE geometry(' || @extschema@.postgis_type_name(gtype, gndims, true) || ', ' || gsrid::text  || ') ';
+						' TYPE geometry(' || @extschema@.postgis_type_name(gtype::varchar, gndims, true) || ', ' || gsrid::text  || ') ';
 					inserted := inserted + 1;
 				EXCEPTION
 						WHEN invalid_parameter_value OR feature_not_supported THEN
-						RAISE WARNING 'Could not convert ''%'' in ''%.%'' to use typmod with srid %, type %: %', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), gsrid, @extschema@.postgis_type_name(gtype, gndims, true), SQLERRM;
+						RAISE WARNING 'Could not convert ''%'' in ''%.%'' to use typmod with srid %, type %: %', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), gsrid, @extschema@.postgis_type_name(gtype::varchar, gndims, true), SQLERRM;
 							gc_is_valid := false;
 				END;
 
 			ELSE
 				-- Try to apply srid check to column
 				constraint_successful = false;
-				IF (gsrid > 0 AND @extschema@.postgis_constraint_srid(gcs.nspname, gcs.relname,gcs.attname) IS NULL ) THEN
+				IF (gsrid > 0 AND @extschema@.postgis_constraint_srid(gcs.nspname::text, gcs.relname::text, gcs.attname::text) IS NULL ) THEN
 					BEGIN
 						EXECUTE 'ALTER TABLE ONLY ' || quote_ident(gcs.nspname) || '.' || quote_ident(gcs.relname) ||
 								 ' ADD CONSTRAINT ' || quote_ident('enforce_srid_' || gcs.attname) ||
@@ -2276,7 +2275,7 @@ BEGIN
 				END IF;
 
 				-- Try to apply ndims check to column
-				IF (gndims IS NOT NULL AND @extschema@.postgis_constraint_dims(gcs.nspname, gcs.relname,gcs.attname) IS NULL ) THEN
+				IF (gndims IS NOT NULL AND @extschema@.postgis_constraint_dims(gcs.nspname::text, gcs.relname::text, gcs.attname::text) IS NULL ) THEN
 					BEGIN
 						EXECUTE 'ALTER TABLE ONLY ' || quote_ident(gcs.nspname) || '.' || quote_ident(gcs.relname) || '
 								 ADD CONSTRAINT ' || quote_ident('enforce_dims_' || gcs.attname) || '
@@ -2290,7 +2289,7 @@ BEGIN
 				END IF;
 
 				-- Try to apply geometrytype check to column
-				IF (gtype IS NOT NULL AND @extschema@.postgis_constraint_type(gcs.nspname, gcs.relname,gcs.attname) IS NULL ) THEN
+				IF (gtype IS NOT NULL AND @extschema@.postgis_constraint_type(gcs.nspname::text, gcs.relname::text, gcs.attname::text) IS NULL ) THEN
 					BEGIN
 						EXECUTE 'ALTER TABLE ONLY ' || quote_ident(gcs.nspname) || '.' || quote_ident(gcs.relname) || '
 						ADD CONSTRAINT ' || quote_ident('enforce_geotype_' || gcs.attname) || '
@@ -2347,7 +2346,9 @@ DECLARE
 BEGIN
 
 	-- Verify geometry type
-	IF (@extschema@.postgis_type_name(new_type,new_dim) IS NULL )
+	-- Call with the declared argument types so no better matching overload
+	-- in the install schema can take the call (see populate_geometry_columns)
+	IF (@extschema@.postgis_type_name(new_type, new_dim, true) IS NULL )
 	THEN
 		RAISE EXCEPTION 'Invalid type name "%(%)" - valid ones are:
 	POINT, MULTIPOINT,
@@ -2432,7 +2433,7 @@ BEGIN
 		 sql := 'ALTER TABLE ' ||
 			quote_ident(real_schema) || '.' || quote_ident(table_name)
 			|| ' ADD COLUMN ' || quote_ident(column_name) ||
-			' geometry(' || @extschema@.postgis_type_name(new_type, new_dim) || ', ' || new_srid::text || ')';
+			' geometry(' || @extschema@.postgis_type_name(new_type, new_dim, true) || ', ' || new_srid::text || ')';
 		RAISE DEBUG '%', sql;
 	ELSE
 		sql := 'ALTER TABLE ' ||
@@ -2752,7 +2753,9 @@ BEGIN
 		END IF;
 	END IF;
 
-	IF @extschema@.postgis_constraint_srid(real_schema, table_name, column_name) IS NOT NULL THEN
+	-- Declared argument types, so no better matching overload in the install
+	-- schema can take the call (see populate_geometry_columns)
+	IF @extschema@.postgis_constraint_srid(real_schema::text, table_name::text, column_name::text) IS NOT NULL THEN
 	-- srid was enforced with constraints before, keep it that way.
 		-- Make up constraint name
 		cname = 'enforce_srid_'  || column_name;
@@ -3103,7 +3106,31 @@ DECLARE
 	rec record;
 	sql text;
 	var_schema text;
+	var_nsp oid;
 BEGIN
+
+	-- The schema PostGIS is installed in.
+	--
+	-- Anchor on the geometry type rather than on a bare function or type name:
+	-- the base form of CREATE TYPE is superuser only, so an ordinary user
+	-- cannot plant a decoy, while anyone holding CREATE on a schema could
+	-- define postgis_full_version() there and have the unpackaged branch below
+	-- install PostGIS into a schema of their choosing.
+	SELECT t.typnamespace, n.nspname
+	  FROM pg_catalog.pg_type t
+	  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	  JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	  JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	 WHERE t.typname = 'geometry'
+	   AND t.typtype = 'b'
+	   AND l.lanname = 'c'
+	 ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+	 LIMIT 1
+	  INTO var_nsp, var_schema;
+
+	IF var_schema IS NULL THEN
+		RAISE EXCEPTION 'Could not determine the schema PostGIS is installed in';
+	END IF;
 
 	FOR rec IN
 		SELECT name, default_version, installed_version
@@ -3130,15 +3157,19 @@ BEGIN
 				 rec.name = 'postgis'
 
 				 -- PostGIS raster is available if type 'raster' exists
+				 -- in the PostGIS schema
 				 OR ( rec.name = 'postgis_raster' AND EXISTS (
 							SELECT 1 FROM pg_catalog.pg_type
-							WHERE typname = 'raster' ) )
+							WHERE typname = 'raster'
+							AND typnamespace = var_nsp ) )
 
 				 -- PostGIS SFCGAL is available if
 				 -- 'postgis_sfcgal_version' function exists
+				 -- in the PostGIS schema
 				 OR ( rec.name = 'postgis_sfcgal' AND EXISTS (
 							SELECT 1 FROM pg_catalog.pg_proc
-							WHERE proname = 'postgis_sfcgal_version' ) )
+							WHERE proname = 'postgis_sfcgal_version'
+							AND pronamespace = var_nsp ) )
 
 				 -- PostGIS Topology is available if
 				 -- 'topology.topology' table exists
@@ -3153,12 +3184,7 @@ BEGIN
 							JOIN pg_catalog.pg_namespace n ON (c.relnamespace = n.oid )
 							WHERE n.nspname = 'tiger' AND c.relname = 'geocode_settings') )
 			THEN --}{ -- the code is unpackaged
-				-- Force install in same schema as postgis
-				SELECT INTO var_schema n.nspname
-				  FROM pg_namespace n, pg_proc p
-				  WHERE p.proname = 'postgis_full_version'
-					AND n.oid = p.pronamespace
-				  LIMIT 1;
+				-- Force install in same schema as postgis (var_schema, resolved above)
 				IF rec.name NOT IN('postgis_topology', 'postgis_tiger_geocoder')
 				THEN
 					sql := format(
@@ -6398,7 +6424,6 @@ CREATE OR REPLACE VIEW geometry_columns AS
    FROM pg_class c
 	 JOIN pg_attribute a ON a.attrelid = c.oid AND NOT a.attisdropped
 	 JOIN pg_namespace n ON c.relnamespace = n.oid
-	 JOIN pg_type t ON a.atttypid = t.oid
 	 LEFT JOIN ( SELECT s.connamespace,
 			s.conrelid,
 			s.conkey,
@@ -6427,8 +6452,10 @@ CREATE OR REPLACE VIEW geometry_columns AS
 
 ) sr ON sr.connamespace = n.oid AND sr.conrelid = c.oid AND (a.attnum = ANY (sr.conkey))
   WHERE (c.relkind = ANY (ARRAY['r'::"char", 'v'::"char", 'm'::"char", 'f'::"char", 'p'::"char"]))
-  AND NOT c.relname = 'raster_columns'::name AND t.typname = 'geometry'::name
+  AND NOT c.relname = 'raster_columns'::name
+  AND a.atttypid = '@extschema@.geometry'::regtype
   AND NOT pg_is_other_temp_schema(c.relnamespace)
+
   -- A stale MVCC snapshot can still see a dropped pg_class row (#6038).
   -- Re-resolve the qualified relation name only when the schema is visible,
   -- because to_regclass reports permission errors for inaccessible schemas.
@@ -6457,7 +6484,7 @@ CREATE OR REPLACE VIEW geometry_columns AS
     )
     OR EXISTS (
       SELECT 1
-      FROM aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) AS acl
+      FROM aclexplode(COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))) AS acl
       WHERE acl.privilege_type = 'SELECT'
         AND (acl.grantee = 0 OR pg_has_role(acl.grantee, 'USAGE'))
     )

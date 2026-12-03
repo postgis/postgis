@@ -170,18 +170,17 @@ CREATE OR REPLACE VIEW geography_columns AS
 		postgis_typmod_srid(a.atttypmod) AS srid,
 		postgis_typmod_type(a.atttypmod) AS type
 	FROM
-		pg_class c,
-		pg_attribute a,
-		pg_type t,
-		pg_namespace n
-	WHERE t.typname = 'geography'
-		AND a.attisdropped = false
-		AND a.atttypid = t.oid
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
-		AND c.relkind = ANY (ARRAY['r'::"char", 'v'::"char", 'm'::"char", 'f'::"char", 'p'::"char"] )
-		AND NOT pg_is_other_temp_schema(c.relnamespace)
-		AND has_table_privilege( c.oid, 'SELECT'::text );
+		pg_catalog.pg_class c,
+		pg_catalog.pg_attribute a,
+		pg_catalog.pg_namespace n
+	-- By OID, not by name: another type called 'geography' is not ours
+	WHERE a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geography'::pg_catalog.regtype
+		AND a.attisdropped OPERATOR(pg_catalog.=) false
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
+		AND c.relkind OPERATOR(pg_catalog.=) ANY (ARRAY['r'::pg_catalog."char", 'v'::pg_catalog."char", 'm'::pg_catalog."char", 'f'::pg_catalog."char", 'p'::pg_catalog."char"] )
+		AND NOT pg_catalog.pg_is_other_temp_schema(c.relnamespace)
+		AND pg_catalog.has_column_privilege(c.oid, a.attname, 'SELECT'::pg_catalog.text);
 
 -- Availability: 1.5.0
 CREATE OR REPLACE FUNCTION geography(geometry)
@@ -504,7 +503,7 @@ CREATE OR REPLACE FUNCTION ST_Distance(text, text)
 	$$ SELECT @extschema@.ST_Distance($1::@extschema@.geometry, $2::@extschema@.geometry);  $$
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
--- Only expands the bounding box, the actual geometry will remain unchanged, use with care.
+-- Returns a geography carrying the expanded geocentric bounds for index filtering.
 -- Availability: 1.5.0
 CREATE OR REPLACE FUNCTION _ST_Expand(geography, float8)
 	RETURNS geography

@@ -48,6 +48,7 @@
 
 #include "postgres.h"
 #include "executor/spi.h"
+#include "miscadmin.h"
 #include "utils/builtins.h"
 
 #include <libxml/tree.h>
@@ -64,6 +65,9 @@
 Datum geom_from_gml(PG_FUNCTION_ARGS);
 static LWGEOM *lwgeom_from_gml(const char *wkt, int xml_size);
 static LWGEOM* parse_gml(xmlNodePtr xnode, bool *hasz, int *root_srid);
+static void parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim);
+static void parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim);
+static void parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid);
 
 typedef struct struct_gmlSrs
 {
@@ -75,8 +79,9 @@ gmlSrs;
 #define XLINK_NS	((char *) "http://www.w3.org/1999/xlink")
 #define GML_NS		((char *) "http://www.opengis.net/gml")
 #define GML32_NS	((char *) "http://www.opengis.net/gml/3.2")
+#define MAX_GML_XLINK_EXPANSIONS 10000
 
-
+static int gml_xlink_expansions = 0;
 
 static void gml_lwpgerror(char *msg, __attribute__((__unused__)) int error_code)
 {
@@ -257,6 +262,10 @@ static xmlNodePtr get_xlink_node(xmlNodePtr xnode)
 	xmlNodePtr node, ret_node;
 	xmlChar *href, *p, *node_id;
 
+	/* Sibling XLinks can expand exponentially without being circular. */
+	if (++gml_xlink_expansions > MAX_GML_XLINK_EXPANSIONS)
+		gml_lwpgerror("invalid GML representation", 2);
+
 	href = xmlGetNsProp(xnode, (xmlChar *)"href", (xmlChar *) XLINK_NS);
 	p = href;
 	p++; /* ignore '#' first char */
@@ -382,11 +391,13 @@ gml_is_srs_axis_order_gis_friendly(int32_t srid)
 	char query[256];
 	int is_axis_order_gis_friendly, err;
 
+	/* Resolve spatial_ref_sys in the PostGIS install schema, not search_path. */
+	postgis_initialize_cache();
+
 	if (SPI_OK_CONNECT != SPI_connect ())
 		lwpgerror("gml_is_srs_axis_order_gis_friendly: could not connect to SPI manager");
 
-	sprintf(query, "SELECT srtext \
-                        FROM spatial_ref_sys WHERE srid='%d'", srid);
+	snprintf(query, sizeof(query), "SELECT srtext FROM %s WHERE srid=%d", postgis_spatial_ref_sys(), srid);
 
 	err = SPI_exec(query, 1);
 	if (err < 0) lwpgerror("gml_is_srs_axis_order_gis_friendly: error executing query %d", err);
@@ -781,10 +792,10 @@ static POINTARRAY* parse_gml_coord(xmlNodePtr xnode, bool *hasz)
 static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
 {
 	xmlChar *dimension, *gmlpos;
-	int dim, gml_dim;
+	int dim;
+	int gml_dim = 0;
 	POINTARRAY *dpa;
-	char *pos, *p;
-	bool digit;
+	char *pos;
 	POINT4D pt = {0, 0, 0, 0};
 
 	/* HasZ, !HasM, 1 Point */
@@ -811,36 +822,78 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
     /* gml:pos pattern: 	x1 y1
         * 			x1 y1 z1
         */
-    for (p=pos, gml_dim=0, digit=false ; *pos ; pos++)
-    {
-        if (isdigit(*pos)) digit = true;
-        if (digit && (*pos == ' ' || *(pos+1) == '\0'))
-        {
-            if (*pos == ' ') *pos = '\0';
-            gml_dim++;
-            if 	(gml_dim == 1)
-                pt.x = parse_gml_double(p, true, true);
-            else if (gml_dim == 2)
-                pt.y = parse_gml_double(p, true, true);
-            else if (gml_dim == 3)
-                pt.z = parse_gml_double(p, true, true);
-
-            p = pos+1;
-            digit = false;
-        }
-    }
-    xmlFree(gmlpos);
+    parse_gml_pos_content(gmlpos, pos, &pt, &gml_dim);
 
     /* Test again coherent dimensions on each coord */
-    if (gml_dim == 2) *hasz = false;
+    if (gml_dim == 2)
+	    *hasz = false;
     if (gml_dim < 2 || gml_dim > 3 || gml_dim != dim)
-        gml_lwpgerror("invalid GML representation", 26);
+	    gml_lwpgerror("invalid GML representation", 26);
 
     ptarray_append_point(dpa, &pt, LW_FALSE);
 
-	return dpa; /* ptarray_clone_deep(dpa); */
+    return dpa;
 }
 
+static void
+parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim)
+{
+	PG_TRY();
+	{
+		parse_gml_pos_values(pos, pt, gml_dim);
+	}
+	PG_CATCH();
+	{
+		xmlFree(gmlpos);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFree(gmlpos);
+}
+
+static void
+parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim)
+{
+	char *p;
+	bool digit;
+
+	for (p = pos, *gml_dim = 0, digit = false; *pos; pos++)
+	{
+		if (isdigit(*pos))
+			digit = true;
+		if (digit && (*pos == ' ' || *(pos + 1) == '\0'))
+		{
+			if (*pos == ' ')
+				*pos = '\0';
+			(*gml_dim)++;
+			if (*gml_dim == 1)
+				pt->x = parse_gml_double(p, true, true);
+			else if (*gml_dim == 2)
+				pt->y = parse_gml_double(p, true, true);
+			else if (*gml_dim == 3)
+				pt->z = parse_gml_double(p, true, true);
+
+			p = pos + 1;
+			digit = false;
+		}
+	}
+}
+
+static void
+parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid)
+{
+	PG_TRY();
+	{
+		*lwgeom = parse_gml(xmlroot, hasz, root_srid);
+	}
+	PG_CATCH();
+	{
+		xmlFreeDoc(xmldoc);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFreeDoc(xmldoc);
+}
 
 /**
  * Parse gml:posList
@@ -929,6 +982,9 @@ static POINTARRAY* parse_gml_data(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	xmlNodePtr xa, xb;
 	gmlSrs srs;
 	bool found;
+
+	/* XLink cycles can recurse through pointProperty without parse_gml(). */
+	check_stack_depth();
 
 	pa = NULL;
 
@@ -1931,6 +1987,7 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	int root_srid=SRID_UNKNOWN;
 
 	/* Begin to Parse XML doc */
+	gml_xlink_expansions = 0;
 	xmlInitParser();
 
 	xmldoc = xmlReadMemory(xml, xml_size, NULL, NULL, 0);
@@ -1950,9 +2007,7 @@ lwgeom_from_gml(const char *xml, int xml_size)
 		return NULL;
 	}
 
-	lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
-
-	xmlFreeDoc(xmldoc);
+	parse_gml_document(xmldoc, xmlroot, &lwgeom, &hasz, &root_srid);
 	xmlCleanupParser();
 	/* shouldn't we be releasing xmldoc too here ? */
 
@@ -1984,6 +2039,13 @@ static LWGEOM* parse_gml(xmlNodePtr xnode, bool *hasz, int *root_srid)
 {
 	xmlNodePtr xa = xnode;
 	gmlSrs srs;
+
+	/*
+	 * An xlink:href may point at a sibling subtree rather than an ancestor,
+	 * which get_xlink_node() does not treat as a circular reference, so two
+	 * subtrees referencing each other recurse until the stack is exhausted.
+	 */
+	check_stack_depth();
 
 	/* Scroll forward to the root node */
 	while (xa != NULL &&

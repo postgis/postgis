@@ -45,8 +45,8 @@ typedef struct LWT_ISO_EDGE_TABLE_T {
 static int
 compare_iso_edges_by_id(const void *si1, const void *si2)
 {
-	int a = ((LWT_ISO_EDGE *)si1)->edge_id;
-	int b = ((LWT_ISO_EDGE *)si2)->edge_id;
+	LWT_ELEMID a = ((LWT_ISO_EDGE *)si1)->edge_id;
+	LWT_ELEMID b = ((LWT_ISO_EDGE *)si2)->edge_id;
 	if ( a < b )
 		return -1;
 	else if ( a > b )

@@ -487,9 +487,8 @@ rt_raster_serialized_size_add(size_t *size, size_t add)
 }
 
 static uint32_t
-rt_raster_serialized_size(rt_raster raster)
-{
-	size_t size = sizeof(struct rt_raster_serialized_t);
+rt_raster_serialized_size(rt_raster raster) {
+	size_t size = sizeof (struct rt_raster_serialized_t);
 	uint16_t i = 0;
 
 	assert(NULL != raster);
@@ -533,23 +532,7 @@ rt_raster_serialized_size(rt_raster raster)
 		else
 		{
 			/* Add space for raster band data */
-			size_t numval;
-			size_t datasize;
-
-			if ((size_t)raster->height != 0 && (size_t)raster->width > SIZE_MAX / (size_t)raster->height)
-			{
-				rterror("rt_raster_serialized_size: Raster dimensions are too large");
-				return 0;
-			}
-			numval = (size_t)raster->width * (size_t)raster->height;
-			if (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval)
-			{
-				rterror("rt_raster_serialized_size: Raster dimensions are too large");
-				return 0;
-			}
-			datasize = (size_t)pixbytes * numval;
-			if (!rt_raster_serialized_size_add(&size, datasize))
-				return 0;
+			size += (size_t)pixbytes * raster->width * raster->height;
 		}
 
 		RASTER_DEBUGF(3, "Size before alignment is %zu", size);
@@ -568,7 +551,12 @@ rt_raster_serialized_size(rt_raster raster)
 		RASTER_DEBUGF(3, "Size after alignment is %zu", size);
 	}
 
-	return (uint32_t)size;
+	if (size > UINT32_MAX) {
+		rterror("rt_raster_serialized_size: Raster serialized size exceeds maximum representable size");
+		return 0;
+	}
+
+	return size;
 }
 
 /**
@@ -577,12 +565,11 @@ rt_raster_serialized_size(rt_raster raster)
  *
  * Serialized form is documented in doc/RFC1-SerializedFormat.
  */
-void *
-rt_raster_serialize(rt_raster raster)
-{
+void*
+rt_raster_serialize(rt_raster raster) {
 	size_t size = 0;
-	uint8_t *ret = NULL;
-	uint8_t *ptr = NULL;
+	uint8_t* ret = NULL;
+	uint8_t* ptr = NULL;
 	uint16_t i = 0;
 
 	assert(NULL != raster);
@@ -926,17 +913,15 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 
 		/* Advance by data padding */
 		pixbytes = rt_pixtype_size(band->pixtype);
-		if (pixbytes < 1)
-		{
+		if (pixbytes < 1) {
 			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
-			for (j = 0; j <= i; j++)
-				rt_band_destroy(rast->bands[j]);
+			for (j = 0; j <= i; j++) rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
 			return NULL;
 		}
-		if ((size_t)(2 * pixbytes - 1) > (size_t)(end - ptr))
+		if ((size_t)(end - ptr) < (size_t)pixbytes * 2 - 1)
 		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
+			rterror("rt_raster_deserialize: Premature end of serialized raster reading nodata value");
 			for (j = 0; j <= i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
@@ -1053,11 +1038,12 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		}
 		else
 		{
-			/* Register data */
+			/* Register data only after proving the full inline payload is present. */
 			size_t numval;
 			size_t datasize;
-			if (!rt_util_size_mul(rast->width, rast->height, &numval) ||
-			    !rt_util_size_mul(numval, (size_t)pixbytes, &datasize) || datasize > (size_t)(end - ptr))
+			if (!rt_util_size_mul((size_t)rast->width, (size_t)rast->height, &numval) ||
+			    !rt_util_size_mul(numval, (size_t)pixbytes, &datasize) ||
+			    datasize > (size_t)(end - ptr))
 			{
 				rterror("rt_raster_deserialize: Premature end of serialized raster reading band data");
 				for (j = 0; j <= i; j++)
@@ -1065,7 +1051,7 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 				rt_raster_destroy(rast);
 				return NULL;
 			}
-			band->data.mem = (uint8_t *)ptr;
+			band->data.mem = (uint8_t*) ptr;
 			ptr += datasize;
 		}
 

@@ -96,8 +96,7 @@ ST_AsGeoJsonRow(PG_FUNCTION_ARGS)
 	char *geom_column = PG_ARGISNULL(1) ? "" : text_to_cstring(geom_column_text);
 	int32 maxdecimaldigits = PG_GETARG_INT32(2);
 	bool do_pretty = PG_GETARG_BOOL(3);
-	text *id_column_text = PG_GETARG_TEXT_P(4);
-	char *id_column = PG_ARGISNULL(4) ? "" : text_to_cstring(id_column_text);
+	char *id_column = "";
 	StringInfoData result;
 	Oid geom_oid = InvalidOid;
 	Oid geog_oid = InvalidOid;
@@ -109,7 +108,11 @@ ST_AsGeoJsonRow(PG_FUNCTION_ARGS)
 
 	if (strlen(geom_column) == 0)
 		geom_column = NULL;
-	if (strlen(id_column) == 0)
+
+	/* Views preserved during upgrade can still call the four-argument form. */
+	if (PG_NARGS() > 4 && !PG_ARGISNULL(4))
+		id_column = text_to_cstring(PG_GETARG_TEXT_PP(4));
+	if (!*id_column)
 		id_column = NULL;
 
 	initStringInfo(&result);
@@ -195,6 +198,10 @@ composite_to_geojson(FunctionCallInfo fcinfo,
 			val = heap_getattr(tuple, i + 1, tupdesc, &isnull);
 			if (!isnull)
 			{
+				Oid typoid = getBaseType(att->atttypid);
+				if (typoid != geom_oid && typoid != geog_oid)
+					elog(ERROR, "%s: Column '%s' is not of geometry type", __func__, attname);
+
 				appendStringInfo(
 				    result,
 				    "%s",

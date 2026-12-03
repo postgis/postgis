@@ -10,6 +10,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -45,6 +46,9 @@
 #include "rtpg_internal.h"
 #include "stringbuffer.h"
 
+/* Defined in rt_band.c, tracks the postgis.enable_outdb_rasters GUC */
+extern bool enable_outdb_rasters;
+
 /* convert GDAL raster to raster */
 Datum RASTER_fromGDALRaster(PG_FUNCTION_ARGS);
 
@@ -56,19 +60,100 @@ Datum RASTER_setGDALOpenOptions(PG_FUNCTION_ARGS);
 /* warp a raster using GDAL Warp API */
 Datum RASTER_GDALWarp(PG_FUNCTION_ARGS);
 
+static void
+rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
+{
+	if (dataset)
+		GDALClose(dataset);
+	if (vsi_file)
+		VSIFCloseL(vsi_file);
+	VSIUnlink("/vsimem/in.dat");
+}
+
 /* ----------------------------------------------------------------
  * Returns raster from GDAL raster
  * ---------------------------------------------------------------- */
+typedef struct rtpg_gdal_input {
+	VSILFILE *vsi_file;
+	GDALDatasetH dataset;
+	rt_raster raster;
+} rtpg_gdal_input;
+
+static void
+load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
+{
+	/* create memory "file" */
+	input->vsi_file = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
+	if (!input->vsi_file)
+	{
+		elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
+	}
+
+	/*
+	 * Do not let a GDAL descriptor read its named sources while out-db access
+	 * is disabled. The post-open file list below is a second check, not a gate
+	 * on GDAL's open-time file access.
+	 */
+	if (enable_outdb_rasters)
+		input->dataset = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
+	else
+		input->dataset = rt_util_gdal_open_standalone("/vsimem/in.dat", GA_ReadOnly, 1);
+	if (!input->dataset)
+	{
+		elog(
+		    ERROR,
+		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters");
+	}
+
+#if POSTGIS_DEBUG_LEVEL > 3
+	{
+		GDALDriverH hdrv = GDALGetDatasetDriver(input->dataset);
+
+		POSTGIS_RT_DEBUGF(4,
+				  "Input GDAL Raster info: %s, (%d x %d)",
+				  GDALGetDriverShortName(hdrv),
+				  GDALGetRasterXSize(input->dataset),
+				  GDALGetRasterYSize(input->dataset));
+	}
+#endif
+
+	/*
+	 * The bytea has to describe itself.  Formats such as VRT can name other
+	 * files in their header, and GDAL happily opens them, which would turn
+	 * this into a read of any file the server can reach.  Out-db rasters are
+	 * the feature for referencing files, so require them to be enabled.
+	 */
+	if (!enable_outdb_rasters)
+	{
+		char **files = GDALGetFileList(input->dataset);
+		int i;
+		int nfiles = CSLCount(files);
+
+		for (i = 0; i < nfiles; i++)
+		{
+			if (strcmp(files[i], "/vsimem/in.dat") == 0)
+				continue;
+
+			CSLDestroy(files);
+			elog(ERROR,
+			     "RASTER_fromGDALRaster: Input references an external file. "
+			     "Enable out-db rasters to permit that");
+		}
+		CSLDestroy(files);
+	}
+
+	/* convert GDAL dataset to raster */
+	input->raster = rt_raster_from_gdal_dataset(input->dataset);
+}
+
 PG_FUNCTION_INFO_V1(RASTER_fromGDALRaster);
 Datum
 RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 {
 	bytea *bytea_data;
 	uint8_t *data;
-	int data_len = 0;
-	VSILFILE *vsifp = NULL;
-	GDALDatasetH hdsSrc;
-	int32_t srid = -1; /* -1 for NULL */
+	rtpg_gdal_input *input;
+	int32_t srid;
 
 	rt_pgraster *pgraster = NULL;
 	rt_raster raster;
@@ -80,54 +165,29 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	/* get data */
 	bytea_data = (bytea *)PG_GETARG_BYTEA_P(0);
 	data = (uint8_t *)VARDATA(bytea_data);
-	data_len = VARSIZE_ANY_EXHDR(bytea_data);
-
-	/* process srid */
-	/* NULL srid means try to determine SRID from bytea */
-	if (!PG_ARGISNULL(1))
-		srid = clamp_srid(PG_GETARG_INT32(1));
-
-	/* create memory "file" */
-	vsifp = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
-	if (vsifp == NULL)
-	{
-		PG_FREE_IF_COPY(bytea_data, 0);
-		elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
-		PG_RETURN_NULL();
-	}
+	input = palloc0(sizeof(rtpg_gdal_input));
 
 	/* register all GDAL drivers */
 	rt_util_gdal_register_all(0);
 
-	/* open GDAL raster */
-	hdsSrc = rt_util_gdal_open("/vsimem/in.dat", GA_ReadOnly, 1);
-	if (hdsSrc == NULL)
+	PG_TRY();
 	{
-		VSIFCloseL(vsifp);
-		PG_FREE_IF_COPY(bytea_data, 0);
-		elog(
-		    ERROR,
-		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. Check that the bytea is of a GDAL supported format");
-		PG_RETURN_NULL();
+		load_raster_from_gdal(data, VARSIZE_ANY_EXHDR(bytea_data), input);
 	}
-
-#if POSTGIS_DEBUG_LEVEL > 3
+	PG_CATCH();
 	{
-		GDALDriverH hdrv = GDALGetDatasetDriver(hdsSrc);
-
-		POSTGIS_RT_DEBUGF(4,
-				  "Input GDAL Raster info: %s, (%d x %d)",
-				  GDALGetDriverShortName(hdrv),
-				  GDALGetRasterXSize(hdsSrc),
-				  GDALGetRasterYSize(hdsSrc));
+		rtpg_gdal_close_input(input->dataset, input->vsi_file);
+		pfree(input);
+		PG_RE_THROW();
 	}
-#endif
+	PG_END_TRY();
+	rtpg_gdal_close_input(input->dataset, input->vsi_file);
+	raster = input->raster;
+	pfree(input);
 
-	/* convert GDAL raster to raster */
-	raster = rt_raster_from_gdal_dataset(hdsSrc);
+	/* NULL srid means try to determine SRID from bytea */
+	srid = PG_ARGISNULL(1) ? -1 : clamp_srid(PG_GETARG_INT32(1));
 
-	GDALClose(hdsSrc);
-	VSIFCloseL(vsifp);
 	PG_FREE_IF_COPY(bytea_data, 0);
 
 	if (raster == NULL)
@@ -862,7 +922,7 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	for (uint32_t y = 0; y < in_band_height; y++)
 	{
 		size_t offset = (in_band_height - y - 1) * (in_band_gdaltype_size * in_band_width);
-		rterr = rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
+		rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
 	}
 
 	out_pgrast = rt_raster_serialize(out_rast);
@@ -988,7 +1048,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(4))
 	{
 		scale[0] = PG_GETARG_FLOAT8(4);
-		if (FLT_NEQ(scale[0], 0.0))
+		if (!isnan(scale[0]) && scale[0] != 0.0)
 			scale_x = &scale[0];
 	}
 
@@ -996,7 +1056,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(5))
 	{
 		scale[1] = PG_GETARG_FLOAT8(5);
-		if (FLT_NEQ(scale[1], 0.0))
+		if (!isnan(scale[1]) && scale[1] != 0.0)
 			scale_y = &scale[1];
 	}
 
@@ -1018,7 +1078,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(8))
 	{
 		skew[0] = PG_GETARG_FLOAT8(8);
-		if (FLT_NEQ(skew[0], 0.0))
+		if (!isnan(skew[0]) && skew[0] != 0.0)
 			skew_x = &skew[0];
 	}
 
@@ -1026,7 +1086,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(9))
 	{
 		skew[1] = PG_GETARG_FLOAT8(9);
-		if (FLT_NEQ(skew[1], 0.0))
+		if (!isnan(skew[1]) && skew[1] != 0.0)
 			skew_y = &skew[1];
 	}
 

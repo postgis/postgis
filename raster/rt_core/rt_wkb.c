@@ -478,8 +478,7 @@ rt_raster_wkb_size_add(size_t *size, size_t add)
 }
 
 static uint32_t
-rt_raster_wkb_size(rt_raster raster, int outasin)
-{
+rt_raster_wkb_size(rt_raster raster, int outasin) {
 	size_t size = RT_WKB_HDR_SZ;
 	uint16_t i = 0;
 
@@ -520,25 +519,18 @@ rt_raster_wkb_size(rt_raster raster, int outasin)
 		}
 		else
 		{
-			size_t numval;
 			size_t datasize;
 
 			/* Add space for actual data */
-			if ((size_t)raster->height != 0 && (size_t)raster->width > SIZE_MAX / (size_t)raster->height)
-			{
-				rterror("rt_raster_wkb_size: Raster dimensions are too large");
-				return 0;
-			}
-			numval = (size_t)raster->width * (size_t)raster->height;
-			if (numval != 0 && (size_t)pixbytes > SIZE_MAX / numval)
-			{
-				rterror("rt_raster_wkb_size: Raster dimensions are too large");
-				return 0;
-			}
-			datasize = (size_t)pixbytes * numval;
-			if (!rt_raster_wkb_size_add(&size, datasize))
+			if (!rt_band_data_size(__func__, raster->width, raster->height, pixbytes, SIZE_MAX, &datasize) ||
+			    !rt_raster_wkb_size_add(&size, datasize))
 				return 0;
 		}
+	}
+
+	if (size > UINT32_MAX) {
+		rterror("rt_raster_wkb_size: Raster WKB size exceeds maximum representable size");
+		return 0;
 	}
 
 	return (uint32_t)size;
@@ -725,7 +717,7 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 		{
 			/* Write data */
 			size_t datasize = (size_t)raster->width * raster->height * (size_t)pixbytes;
-			RASTER_DEBUGF(4, "rt_raster_to_wkb: Copying %zu bytes", datasize);
+			RASTER_DEBUGF(4, "rt_raster_to_wkb: Copying %d bytes", datasize);
 
 			memcpy(ptr, rt_band_get_data(band), datasize);
 

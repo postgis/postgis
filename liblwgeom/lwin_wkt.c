@@ -24,7 +24,7 @@
 
 
 #include <stdlib.h>
-#include <ctype.h> /* for isspace */
+#include "lwascii.h"
 
 #include "lwin_wkt.h"
 #include "lwin_wkt_parse.h"
@@ -87,12 +87,32 @@ static lwflags_t wkt_dimensionality(char *dimensionality)
 			FLAGS_SET_Z(flags,1);
 		else if( (dimensionality[i] == 'M') || (dimensionality[i] == 'm') )
 			FLAGS_SET_M(flags,1);
-		/* only a space is accepted in between */
-		else if( ! isspace(dimensionality[i]) ) break;
+		/* Only ASCII whitespace is accepted in between. */
+		else if (!lw_ascii_isspace(dimensionality[i]))
+			break;
 	}
 	return flags;
 }
 
+/**
+ * Set the Z/M flags on a pointarray, but only when its stored coordinate
+ * count already matches the requested dimensionality. A ZM tag on an outer
+ * collection must not widen a narrower inner pointarray, or later reads would
+ * run past each vertex (heap over-read / info leak / crash).
+ */
+static int
+wkt_parser_set_pa_dims(POINTARRAY *pa, int hasz, int hasm)
+{
+	uint32_t ndims = 2 + hasz + hasm;
+	if (!pa)
+		return LW_SUCCESS;
+	uint32_t pa_ndims = FLAGS_NDIMS(pa->flags);
+	if (pa->npoints > 0 && pa_ndims != ndims)
+		return LW_FAILURE;
+	FLAGS_SET_Z(pa->flags, hasz);
+	FLAGS_SET_M(pa->flags, hasm);
+	return LW_SUCCESS;
+}
 
 /**
 * Force the dimensionality of a geometry to match the dimensionality
@@ -116,11 +136,8 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 		case POINTTYPE:
 		{
 			LWPOINT *pt = (LWPOINT*)geom;
-			if ( pt->point )
-			{
-				FLAGS_SET_Z(pt->point->flags, hasz);
-				FLAGS_SET_M(pt->point->flags, hasm);
-			}
+			if (LW_FAILURE == wkt_parser_set_pa_dims(pt->point, hasz, hasm))
+				return LW_FAILURE;
 			break;
 		}
 		case TRIANGLETYPE:
@@ -128,31 +145,24 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 		case LINETYPE:
 		{
 			LWLINE *ln = (LWLINE*)geom;
-			if ( ln->points )
-			{
-				FLAGS_SET_Z(ln->points->flags, hasz);
-				FLAGS_SET_M(ln->points->flags, hasm);
-			}
+			if (LW_FAILURE == wkt_parser_set_pa_dims(ln->points, hasz, hasm))
+				return LW_FAILURE;
 			break;
 		}
 		case POLYGONTYPE:
 		{
 			LWPOLY *poly = (LWPOLY*)geom;
 			for ( i = 0; i < poly->nrings; i++ )
-			{
-				if( poly->rings[i] )
-				{
-					FLAGS_SET_Z(poly->rings[i]->flags, hasz);
-					FLAGS_SET_M(poly->rings[i]->flags, hasm);
-				}
-			}
+				if (LW_FAILURE == wkt_parser_set_pa_dims(poly->rings[i], hasz, hasm))
+					return LW_FAILURE;
 			break;
 		}
 		case CURVEPOLYTYPE:
 		{
 			LWCURVEPOLY *poly = (LWCURVEPOLY*)geom;
 			for ( i = 0; i < poly->nrings; i++ )
-				wkt_parser_set_dims(poly->rings[i], flags);
+				if (LW_FAILURE == wkt_parser_set_dims(poly->rings[i], flags))
+					return LW_FAILURE;
 			break;
 		}
 		default:
@@ -161,7 +171,8 @@ static int wkt_parser_set_dims(LWGEOM *geom, lwflags_t flags)
 			{
 				LWCOLLECTION *col = (LWCOLLECTION*)geom;
 				for ( i = 0; i < col->ngeoms; i++ )
-					wkt_parser_set_dims(col->geoms[i], flags);
+					if (LW_FAILURE == wkt_parser_set_dims(col->geoms[i], flags))
+						return LW_FAILURE;
 				return LW_SUCCESS;
 			}
 			else
@@ -709,6 +720,18 @@ LWGEOM* wkt_parser_collection_new(LWGEOM *geom)
 		return NULL;
 	}
 
+	/*
+	 * The grammar nests one collection per level without going through
+	 * lwcollection_add_lwgeom(), so the depth limit has to be applied here
+	 * too.  Recursive readers and writers cannot walk deeper than this.
+	 */
+	if (lwgeom_depth_exceeds(geom, LW_PARSER_MAX_DEPTH - 1))
+	{
+		lwgeom_free(geom);
+		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		return NULL;
+	}
+
 	/* Create our geometry array */
 	geoms = lwalloc(sizeof(LWGEOM*) * ngeoms);
 	geoms[0] = geom;
@@ -830,6 +853,20 @@ LWGEOM* wkt_parser_collection_add_geom(LWGEOM *col, LWGEOM *geom)
 	/* Toss error on null geometry input */
 	if( ! (geom && col) )
 	{
+		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		return NULL;
+	}
+
+	/*
+	 * lwcollection_add_lwgeom() enforces the same limit, but it reports it
+	 * with lwerror(), which longjmps straight out of wkt_yyparse() and
+	 * leaks the Bison stack.  Catch it here instead and let the parser
+	 * unwind through its own error path.
+	 */
+	if (lwgeom_depth_exceeds(geom, LW_PARSER_MAX_DEPTH - 1))
+	{
+		lwgeom_free(col);
+		lwgeom_free(geom);
 		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
 		return NULL;
 	}

@@ -142,6 +142,36 @@ select 'A1', id, ST_AsText(geom), bool_1, int_1, int_2, smallint_1, bigint_1, fl
     ) q)
 );
 
+select '--- Invalid datetime detection ---';
+select 'DT1' from ST_FromFlatGeobuf(null::flatgeobuf_a1, (
+    select decode(replace(encode(ST_AsFlatGeobuf(q), 'hex'),
+        '323031362d30362d32332030333a34343a35322e3133343132352b3030',
+        '3939393939393939393939393939393939393939393939393939393939'), 'hex')
+    from (select null::geometry, true::boolean as bool_1, 1::integer as int_1,
+        2::integer as int_2, 3::smallint as smallint_1, 4::bigint as bigint_1,
+        1.2::real as float_1, 1.3::double precision as double_1,
+        '2016-06-22 20:44:52.134125-07'::timestamptz as timestamptz_1,
+        'hello'::text as string_1) q));
+
+-- Special timestamps have no broken-down date fields.
+SELECT 'DT-infinity', timestamptz_1 FROM ST_FromFlatGeobuf(NULL::flatgeobuf_a1, (
+    SELECT decode(replace(encode(ST_AsFlatGeobuf(q), 'hex'),
+        '323031362d30362d32332030333a34343a35322e3133343132352b3030',
+        encode(convert_to(rpad('infinity', 29, ' '), 'UTF8'), 'hex')), 'hex')
+    FROM (SELECT NULL::geometry, true::boolean AS bool_1, 1::integer AS int_1,
+        2::integer AS int_2, 3::smallint AS smallint_1, 4::bigint AS bigint_1,
+        1.2::real AS float_1, 1.3::double precision AS double_1,
+        '2016-06-22 20:44:52.134125-07'::timestamptz AS timestamptz_1,
+        'hello'::text AS string_1) q));
+
+DO $$ BEGIN
+    PERFORM ST_AsFlatGeobuf(q) FROM (
+        SELECT ST_MakePoint(0, 0) AS geom, 'infinity'::timestamptz AS ts
+    ) q;
+    RAISE EXCEPTION 'ST_AsFlatGeobuf accepted an infinite timestamp';
+EXCEPTION WHEN SQLSTATE '22008' THEN NULL;
+END $$;
+
 select '--- Exotic roundtrips ---';
 
 -- 2D Point geometry at column index 2
@@ -159,6 +189,24 @@ select 'E1', id, bool_1, ST_AsText(geom), bool_2 from ST_FromFlatGeobuf(null::fl
 );
 
 select '--- Type mismatch detection ---';
+
+-- The first two output fields are decoded as int4 fid and geometry.
+create type flatgeobuf_bad_fid as (fid text, geom geometry);
+create type flatgeobuf_bad_geom as (fid integer, geom text);
+create domain flatgeobuf_fid_domain as integer;
+create domain flatgeobuf_geom_domain as geometry;
+create type flatgeobuf_domain_fields as (fid flatgeobuf_fid_domain, geom flatgeobuf_geom_domain);
+select 'FM1' from ST_FromFlatGeobuf(null::flatgeobuf_bad_fid, (
+    select ST_AsFlatGeobuf(q) from (select ST_MakePoint(1, 2)) q));
+select 'FM2' from ST_FromFlatGeobuf(null::flatgeobuf_bad_geom, (
+    select ST_AsFlatGeobuf(q) from (select ST_MakePoint(1, 2)) q));
+select 'FM3', fid, ST_AsText(geom) from ST_FromFlatGeobuf(null::flatgeobuf_domain_fields, (
+    select ST_AsFlatGeobuf(q) from (select ST_MakePoint(1, 2)) q));
+drop type flatgeobuf_bad_fid;
+drop type flatgeobuf_bad_geom;
+drop type flatgeobuf_domain_fields;
+drop domain flatgeobuf_fid_domain;
+drop domain flatgeobuf_geom_domain;
 
 -- Setup: a long (bigint) column and a text column in separate tables
 select ST_FromFlatGeobufToTable('public', 'flatgeobuf_mm_long', (select ST_AsFlatGeobuf(q) fgb from (select
@@ -213,3 +261,163 @@ drop table if exists public.flatgeobuf_qi;
 drop table if exists public.flatgeobuf_mm_long;
 drop table if exists public.flatgeobuf_mm_text;
 drop table if exists public.flatgeobuf_mm_twocols;
+
+-- https://trac.osgeo.org/postgis/ticket/6147
+-- NULL rows are skipped by ST_AsFlatGeobuf
+CREATE TEMP TABLE fgb_null_row (id int, geom geometry);
+INSERT INTO fgb_null_row VALUES (1, 'POINT(1 1)'), (2, 'POINT(2 2)'), (3, 'POINT(3 3)');
+SELECT '#6147.a', ST_AsFlatGeobuf(NULL::fgb_null_row) IS NULL;
+SELECT '#6147.b', ST_AsFlatGeobuf(CASE WHEN id = 2 THEN NULL::fgb_null_row ELSE t END) =
+	(SELECT ST_AsFlatGeobuf(t) FROM fgb_null_row t WHERE id <> 2)
+FROM fgb_null_row t;
+SELECT '#6147.c', ST_AsFlatGeobuf(CASE WHEN id = 1 THEN NULL::fgb_null_row ELSE t END) =
+	(SELECT ST_AsFlatGeobuf(t) FROM fgb_null_row t WHERE id <> 1)
+FROM fgb_null_row t;
+DROP TABLE fgb_null_row;
+
+-- NULL values of a non-row type are still rejected
+SELECT '#6147.d', ST_AsFlatGeobuf(NULL::int);
+select 'TG1', ST_AsFlatGeobuf(q, false, 'geom') from (select 1::bigint as geom) q;
+
+-- Reject rows with a different record layout instead of deforming them
+-- through the first row's cached descriptor.
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsFlatGeobuf(v.r)
+        FROM (
+            SELECT ROW('POINT(0 0)'::geometry, 1::integer) AS r
+            UNION ALL
+            SELECT ROW(1::integer, 'POINT(1 1)'::geometry)
+        ) AS v;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'flatgeobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'FlatGeobuf accepted rows with different record layouts';
+END;
+$$;
+
+-- Property indexes advance across NULL values, and varchar values are encoded.
+CREATE TEMP TABLE fgb_property_roundtrip (
+    id integer, geom geometry, before_null integer, null_value text,
+    after_null integer, varchar_value varchar
+);
+INSERT INTO fgb_property_roundtrip
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_property_roundtrip, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT ST_MakePoint(1, 2) AS geom, 11::integer AS before_null,
+            NULL::text AS null_value, 33::integer AS after_null,
+            'value'::varchar AS varchar_value
+    ) AS q
+));
+SELECT 'FG1', before_null, null_value IS NULL, after_null, varchar_value
+FROM fgb_property_roundtrip;
+DROP TABLE fgb_property_roundtrip;
+
+-- A row with no properties must not inherit the preceding feature's values.
+CREATE TEMP TABLE fgb_all_null_properties (
+    id integer, geom geometry, leading_null text, value integer
+);
+INSERT INTO fgb_all_null_properties
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_all_null_properties,
+    (SELECT ST_AsFlatGeobuf(q) FROM (VALUES
+        ('POINT(1 1)'::geometry, NULL::text, 10),
+        ('POINT(2 2)'::geometry, NULL::text, NULL::integer)
+    ) AS q(geom, leading_null, value)));
+SELECT 'FG2', id, leading_null IS NULL, value
+FROM fgb_all_null_properties;
+DROP TABLE fgb_all_null_properties;
+
+-- Temporal values use ISO strings so they can round-trip through a string column.
+CREATE TEMP TABLE fgb_a3_roundtrip (
+    id integer, geom geometry, date_value date, time_value time,
+    timestamp_value timestamp
+);
+INSERT INTO fgb_a3_roundtrip
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_a3_roundtrip, (
+    SELECT ST_AsFlatGeobuf(q) FROM (VALUES
+        ('POINT(1 1)'::geometry, '2020-01-02'::date, '03:04:05'::time,
+            '2020-01-02 03:04:05'::timestamp),
+        ('POINT(2 2)'::geometry, NULL::date, NULL::time, NULL::timestamp)
+    ) AS q(geom, date_value, time_value, timestamp_value)
+));
+SELECT 'FG_A3', date_value, time_value, timestamp_value
+FROM fgb_a3_roundtrip ORDER BY id;
+DROP TABLE fgb_a3_roundtrip;
+
+-- Non-NULL jsonb and bytea values remain unsupported.
+DO $$
+DECLARE
+    type_sql text;
+BEGIN
+    FOREACH type_sql IN ARRAY ARRAY['jsonb', 'bytea'] LOOP
+        BEGIN
+            IF type_sql = 'jsonb' THEN
+                EXECUTE 'SELECT ST_AsFlatGeobuf(q) FROM '
+                    '(SELECT ST_MakePoint(0, 0) AS geom, ''{}''::jsonb AS value) q';
+            ELSE
+                EXECUTE 'SELECT ST_AsFlatGeobuf(q) FROM '
+                    '(SELECT ST_MakePoint(0, 0) AS geom, decode(''00'', ''hex'') AS value) q';
+            END IF;
+            RAISE EXCEPTION 'ST_AsFlatGeobuf accepted property type %', type_sql;
+        EXCEPTION WHEN OTHERS THEN
+            IF SQLERRM LIKE 'ST_AsFlatGeobuf accepted property type %' THEN
+                RAISE;
+            END IF;
+            IF SQLERRM NOT LIKE '%column type not supported%' THEN
+                RAISE;
+            END IF;
+        END;
+    END LOOP;
+END $$;
+
+SELECT 'FG_GEOGRAPHY', ST_AsFlatGeobuf(q, false, 'g') IS NOT NULL
+FROM (SELECT 'POINT(1 2)'::geography AS g, 1 AS id) q;
+
+CREATE TEMP TABLE fgb_id_int2 (id smallint, geom geometry);
+INSERT INTO fgb_id_int2
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int2,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT2', id FROM fgb_id_int2;
+
+CREATE TEMP TABLE fgb_id_int8 (id bigint, geom geometry);
+INSERT INTO fgb_id_int8
+SELECT * FROM ST_FromFlatGeobuf(NULL::fgb_id_int8,
+    (SELECT ST_AsFlatGeobuf(q) FROM (SELECT 'POINT(1 1)'::geometry AS geom) q));
+SELECT 'FG_ID_INT8', id FROM fgb_id_int8;
+
+SELECT 'FG3', ST_AsFlatGeobuf(q) IS NOT NULL FROM (
+    SELECT NULL::geometry, '2026-01-01 00:00:00+00'::timestamptz AS supported_value
+) q;
+
+-- DateTime properties are converted to the target PostgreSQL type.
+SET TIME ZONE 'UTC';
+CREATE TEMP TABLE fgb_datetime_date (id integer, geom geometry, value date);
+SELECT 'FG4', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_date, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_time (id integer, geom geometry, value time);
+SELECT 'FG5', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_time, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+CREATE TEMP TABLE fgb_datetime_timestamp (id integer, geom geometry, value timestamp);
+SELECT 'FG6', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_timestamp, (
+    SELECT ST_AsFlatGeobuf(q) FROM (
+        SELECT 'POINT(1 1)'::geometry AS geom,
+            '2020-01-02 03:04:05+00'::timestamptz AS value
+    ) q
+));
+DROP TABLE fgb_datetime_date, fgb_datetime_time, fgb_datetime_timestamp;
+RESET TIME ZONE;

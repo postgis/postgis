@@ -34,6 +34,16 @@
 #include "librtcore.h"
 #include "librtcore_internal.h"
 
+static int
+_rti_warp_progress(double complete, const char *message, void *arg)
+{
+	(void)complete;
+	(void)message;
+	(void)arg;
+	LW_ON_INTERRUPT(return FALSE);
+	return TRUE;
+}
+
 /******************************************************************************
  * rt_raster_gdal_warp()
  ******************************************************************************/
@@ -100,6 +110,31 @@ _rti_warp_arg_init()
 	arg->transform.func = NULL;
 
 	return arg;
+}
+
+/*
+ * Use ceiling semantics so fractional output dimensions cover the source
+ * extent, but keep nearly integral dimensions rounded for compatibility.
+ */
+static int
+_rti_warp_ceil_dimension(double extent_size, double scale)
+{
+	double pixels;
+	double rounded;
+
+	if (scale == 0.0 || isnan(scale))
+	{
+		rterror("rt_raster_gdal_warp: Scale cannot be zero");
+		return 0;
+	}
+
+	pixels = fabs(extent_size) / scale;
+	rounded = floor(pixels + 0.5);
+
+	if (FLT_EQ(pixels, rounded))
+		return (int)fmax(rounded, 1);
+
+	return (int)fmax(ceil(pixels), 1);
 }
 
 static void
@@ -217,6 +252,7 @@ rt_raster_gdal_warp(rt_raster raster,
 	rt_envelope extent;
 
 	int _dim[2] = {0};
+	int suggested_dim[2] = {0};
 	double _skew[2] = {0};
 	double _scale[2] = {0};
 	int ul_user = 0;
@@ -556,6 +592,8 @@ rt_raster_gdal_warp(rt_raster raster,
 		_rti_warp_arg_destroy(arg);
 		return NULL;
 	}
+	suggested_dim[0] = _dim[0];
+	suggested_dim[1] = _dim[1];
 	GDALDestroyGenImgProjTransformer(arg->transform.arg.transform);
 	arg->transform.arg.transform = NULL;
 
@@ -601,8 +639,8 @@ rt_raster_gdal_warp(rt_raster raster,
 		_scale[1] = fabs((extent.MaxY - extent.MinY) / ((double)_dim[1]));
 	}
 
-	/* user-defined scale */
-	if (((NULL != scale_x) && (FLT_NEQ(*scale_x, 0.0))) && ((NULL != scale_y) && (FLT_NEQ(*scale_y, 0.0))))
+	if (((NULL != scale_x) && ((!isnan(*scale_x) && *scale_x != 0.0))) &&
+	    ((NULL != scale_y) && ((!isnan(*scale_y) && *scale_y != 0.0))))
 	{
 		_scale[0] = fabs(*scale_x);
 		_scale[1] = fabs(*scale_y);
@@ -617,6 +655,15 @@ rt_raster_gdal_warp(rt_raster raster,
 			_scale[0] /= 10;
 			_scale[1] /= 10;
 		}
+		else if (src_srs == NULL || dst_srs == NULL || strcmp(src_srs, dst_srs) == 0)
+		{
+			if (rt_raster_get_envelope(raster, &extent) != ES_NONE)
+			{
+				rterror("rt_raster_gdal_warp: Could not get source raster envelope");
+				_rti_warp_arg_destroy(arg);
+				return NULL;
+			}
+		}
 	}
 	else if (((NULL != scale_x) && (NULL == scale_y)) || ((NULL == scale_x) && (NULL != scale_y)))
 	{
@@ -625,11 +672,17 @@ rt_raster_gdal_warp(rt_raster raster,
 		return NULL;
 	}
 
-	/* scale not defined, use suggested */
-	if (FLT_EQ(_scale[0], 0.0) && FLT_EQ(_scale[1], 0.0))
+	/* scale not defined: use suggested */
+	if ((_scale[0] == 0.0 || isnan(_scale[0])) && (_scale[1] == 0.0 || isnan(_scale[1])))
 	{
 		_scale[0] = fabs(_gt[1]);
 		_scale[1] = fabs(_gt[5]);
+		if (NULL != src_srs && NULL != dst_srs && strcmp(src_srs, dst_srs) != 0 && NULL == skew_x &&
+		    NULL == skew_y)
+		{
+			_dim[0] = suggested_dim[0];
+			_dim[1] = suggested_dim[1];
+		}
 	}
 
 	RASTER_DEBUGF(4, "Using scale: %f x %f", _scale[0], -1 * _scale[1]);
@@ -664,14 +717,14 @@ rt_raster_gdal_warp(rt_raster raster,
 
 	RASTER_DEBUGF(4, "Using skew: %f x %f", _skew[0], _skew[1]);
 
-	/* reprocess extent if skewed */
-	if (FLT_NEQ(_skew[0], 0.0) || FLT_NEQ(_skew[1], 0.0))
+	/* Compute the output grid parameters when skew is requested. */
+	if ((!isnan(_skew[0]) && _skew[0] != 0.0) || (!isnan(_skew[1]) && _skew[1] != 0.0))
 	{
 		rt_raster skewedrast;
 
 		RASTER_DEBUG(3, "Computing skewed extent's envelope");
 
-		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale, 0.01);
+		skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale);
 		if (skewedrast == NULL)
 		{
 			rterror("rt_raster_gdal_warp: Could not compute skewed raster");
@@ -692,9 +745,9 @@ rt_raster_gdal_warp(rt_raster raster,
 
 	/* dimensions not defined, compute */
 	if (!_dim[0])
-		_dim[0] = (int)fmax((fabs(extent.MaxX - extent.MinX) + (_scale[0] / 2.)) / _scale[0], 1);
+		_dim[0] = _rti_warp_ceil_dimension(extent.MaxX - extent.MinX, _scale[0]);
 	if (!_dim[1])
-		_dim[1] = (int)fmax((fabs(extent.MaxY - extent.MinY) + (_scale[1] / 2.)) / _scale[1], 1);
+		_dim[1] = _rti_warp_ceil_dimension(extent.MaxY - extent.MinY, _scale[1]);
 
 	/* temporary raster */
 	rast = rt_raster_new(_dim[0], _dim[1]);
@@ -867,9 +920,7 @@ rt_raster_gdal_warp(rt_raster raster,
 
 			_gt[0] = _w[0];
 			_gt[1] = *scale_x;
-
-			/* check for skew */
-			if (NULL != skew_x && FLT_NEQ(*skew_x, 0.0))
+			if (NULL != skew_x && (!isnan(*skew_x) && *skew_x != 0.0))
 				_gt[2] = *skew_x;
 		}
 		/* positive scale-y */
@@ -885,9 +936,7 @@ rt_raster_gdal_warp(rt_raster raster,
 
 			_gt[3] = _w[1];
 			_gt[5] = *scale_y;
-
-			/* check for skew */
-			if (NULL != skew_y && FLT_NEQ(*skew_y, 0.0))
+			if (NULL != skew_y && (!isnan(*skew_y) && *skew_y != 0.0))
 				_gt[4] = *skew_y;
 		}
 	}
@@ -1040,6 +1089,9 @@ rt_raster_gdal_warp(rt_raster raster,
 	arg->wopts->hDstDS = arg->dst.ds;
 	arg->wopts->pfnTransformer = arg->transform.func;
 	arg->wopts->pTransformerArg = arg->transform.arg.transform;
+	/* Route long GDAL warp operations through the registered interrupt hook. */
+	arg->wopts->pfnProgress = _rti_warp_progress;
+	arg->wopts->pProgressArg = (void *)"GDALWarp";
 	arg->wopts->papszWarpOptions = (char **)CPLMalloc(sizeof(char *) * 3);
 	arg->wopts->papszWarpOptions[0] = (char *)CPLMalloc(sizeof(char) * (strlen("INIT_DEST=NO_DATA") + 1));
 	strcpy(arg->wopts->papszWarpOptions[0], "INIT_DEST=NO_DATA");

@@ -13,3 +13,10 @@ Topology temp01 populated
 5 max edge_id temp02.edge_data
 5 max node_id temp02.node
 0 max face_id temp02.face
+t
+2001
+2002
+2003
+2004
+2005
+2003

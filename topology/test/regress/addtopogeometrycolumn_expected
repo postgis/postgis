@@ -27,4 +27,7 @@ T12|12
 10|public|feature|tg10|2|0|
 11|public|feature|tg11|3|0|
 12|public|feature|tg12|4|0|
+check_topogeom_g"y
+14
+Layer 14 (public.feature4.tg) dropped
 Topology 'tt' dropped

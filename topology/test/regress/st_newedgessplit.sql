@@ -144,6 +144,26 @@ DROP TABLE t;
 DROP FUNCTION check_changes();
 SELECT DropTopology('city_data');
 
+-- Splitting an edge referenced by a lineal TopoGeometry must retain both
+-- replacement edges in the relation table.
+SELECT 'sec112|T' || (topology.CreateTopology('sec112', 0, 0) > 0);
+SELECT 'sec112|N' || topology.ST_AddIsoNode('sec112', 0, 'POINT(0 0)');
+SELECT 'sec112|N' || topology.ST_AddIsoNode('sec112', 0, 'POINT(10 0)');
+SELECT 'sec112|E' || topology.ST_AddIsoEdge('sec112', 1, 2, 'LINESTRING(0 0, 10 0)');
+CREATE TABLE sec112.feature (id integer);
+SELECT 'sec112|L' || topology.AddTopoGeometryColumn('sec112', 'sec112', 'feature', 'geom', 'LINESTRING');
+INSERT INTO sec112.feature (id, geom) VALUES
+  (1, topology.CreateTopoGeom('sec112', 2, 1, '{{1,2}}'));
+SELECT 'sec112|N' || topology.ST_NewEdgesSplit('sec112', 1, 'POINT(5 0)');
+-- Check this feature's exact replacement ids; a row count could accept the old edge and an unrelated edge.
+SELECT 'sec112|both_split_edges_referenced=' ||
+       (array_agg(element_id ORDER BY element_id) = ARRAY[2,3])::text
+FROM sec112.relation
+WHERE layer_id = 1
+  AND topogeo_id = (SELECT (geom).id FROM sec112.feature WHERE id = 1);
+DROP TABLE sec112.feature;
+SELECT 'sec112|' || topology.DropTopology('sec112');
+
 select '---';
 
 -- Regression test for ST_NewEdgesSplit can cause invalid topology
