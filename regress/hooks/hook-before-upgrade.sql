@@ -5,7 +5,7 @@ COMMENT ON VIEW postgis_upgrade_test_srtext_view IS 'srtext upgrade dependency t
 GRANT SELECT ON postgis_upgrade_test_srtext_view TO PUBLIC;
 
 -- :regdir is the source tree, not the staged install in out-of-tree builds.
-\i :staged_scripts_dir/legacy.sql
+\i :scripts_dir/legacy.sql
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
 

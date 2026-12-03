@@ -135,7 +135,8 @@ steps:
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" install
       - if test "$${REGRESS_TARGET}" = installcheck-base; then make -C "$${BUILDDIR}/topology/test" check-pgtopo-import PGIS_REG_TMPDIR="$${BUILDDIR}/.tmp" PGTOPO_EXPORTER="$(command -v pgtopo_export)" PGTOPO_IMPORTER="$(command -v pgtopo_import)"; fi
-      - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
+      # This installed-mode test must not recreate the staged scripts it is meant to exclude.
+      - if test "$${REGRESS_TARGET}" = installcheck-base; then rm -rf "$${BUILDDIR}/regress/00-regress-install" && make -o staged-install -C "$${BUILDDIR}" $${REGRESS_TARGET}; else make -C "$${BUILDDIR}" $${REGRESS_TARGET}; fi
 
   test-upgrades:
     image: *test-image
