@@ -111,4 +111,4 @@ DROP FUNCTION IF EXISTS upgrade_test_unrelated.user_logic_deprecated_by_postgis_
 DROP FUNCTION IF EXISTS upgrade_test_unrelated.postgis_full_version();
 DROP SCHEMA IF EXISTS upgrade_test_unrelated;
 -- :regdir is the source tree in out-of-tree builds, not the staged install.
-\i :staged_scripts_dir/uninstall_legacy.sql
+\i :scripts_dir/uninstall_legacy.sql
