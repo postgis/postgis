@@ -390,6 +390,11 @@ sub staged_scripts_dir
     $STAGED_SCRIPTS_DIR;
 }
 
+sub test_scripts_dir
+{
+	return scriptdir($libver, $OPT_EXTENSIONS);
+}
+
 sub scriptdir
 {
 	my ( $version, $systemwide ) = @_;
@@ -1585,6 +1590,7 @@ sub load_sql_file
 		$cmd .= " -v \"regdir=$REGDIR\"";
 		$cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
 		$cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
+		$cmd .= " -v \"scripts_dir=" . test_scripts_dir() . "\"";
 		$cmd .= " -Xf $file $DB >> $REGRESS_LOG 2>&1";
 		#print "  $file\n" if $VERBOSE;
 		my $rv = system($cmd);
