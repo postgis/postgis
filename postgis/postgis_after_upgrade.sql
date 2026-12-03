@@ -119,7 +119,8 @@ BEGIN
         END);
       EXECUTE format('ALTER VIEW %I.%I OWNER TO %I',
         view_rec.schema_name, view_rec.view_name, view_rec.owner_name);
-      IF NOT view_rec.extension_member THEN
+      IF NOT view_rec.extension_member
+         AND EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis') THEN
         EXECUTE format('ALTER EXTENSION postgis DROP VIEW %I.%I',
           view_rec.schema_name, view_rec.view_name);
       END IF;

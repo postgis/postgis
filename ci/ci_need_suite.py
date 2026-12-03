@@ -65,6 +65,7 @@ LOADER_GLOBS = (
 UPGRADE_GLOBS = (
     "Version.config",
     "spatial_ref_sys.sql",
+    "postgis/postgis_after_upgrade.sql",
     "extensions/**",
     "postgis/*.sql.in",
     "raster/rt_pg/*.sql.in",
