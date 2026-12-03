@@ -101,7 +101,8 @@ steps:
       - gate_status=0; python3 $${SRCDIR}/ci/ci_need_suite.py "$${REGRESS_SUITE}" --target "$${REGRESS_TARGET}" --extension "$${UPGRADE_EXTENSION}" --upgrade-surface || gate_status=$$?; if test "$${gate_status}" = 78; then exit 0; elif test "$${gate_status}" != 0; then exit "$${gate_status}"; fi
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" install
-      - make -C "$${BUILDDIR}" $${REGRESS_TARGET}
+      # This installed-mode test must not recreate the staged scripts it is meant to exclude.
+      - if test "$${REGRESS_TARGET}" = installcheck-base; then rm -rf "$${BUILDDIR}/regress/00-regress-install" && make -o staged-install -C "$${BUILDDIR}" $${REGRESS_TARGET}; else make -C "$${BUILDDIR}" $${REGRESS_TARGET}; fi
 
   test-upgrades:
     image: *test-image

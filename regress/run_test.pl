@@ -412,6 +412,11 @@ sub staged_scripts_dir
     $STAGED_SCRIPTS_DIR;
 }
 
+sub test_scripts_dir
+{
+	return scriptdir($libver, $OPT_EXTENSIONS);
+}
+
 sub scriptdir
 {
 	my ( $version, $systemwide ) = @_;
@@ -1624,7 +1629,7 @@ sub load_sql_file
         $cmd .= " -v \"regdir=$REGDIR\"";
         # regdir is the source tree; hook fixtures need the out-of-tree stage.
         $cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
-        $cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
+        $cmd .= " -v \"scripts_dir=" . test_scripts_dir() . "\"";
         $cmd .= " -Xf $file $DB > $tmplog 2>&1";
         #print "  $file\n" if $VERBOSE;
         my $rv = system($cmd);
@@ -1842,27 +1847,27 @@ sub upgrade_spatial
 
     print "Upgrading PostGIS in '${DB}' using scripts from $scriptdir\n" ;
 
-    my $script = "${STAGED_SCRIPTS_DIR}/postgis_upgrade.sql";
+    my $script = test_scripts_dir() . "/postgis_upgrade.sql";
     print "Upgrading core\n";
     return 0 unless load_sql_file($script, 1);
 
     if ( $OPT_WITH_TOPO )
     {
-        $script = "${STAGED_SCRIPTS_DIR}/topology_upgrade.sql";
+        $script = test_scripts_dir() . "/topology_upgrade.sql";
         print "Upgrading topology\n";
         return 0 unless load_sql_file($script, 1);
     }
 
     if ( $OPT_WITH_RASTER )
     {
-        $script = "${STAGED_SCRIPTS_DIR}/rtpostgis_upgrade.sql";
+        $script = test_scripts_dir() . "/rtpostgis_upgrade.sql";
         print "Upgrading raster\n";
         return 0 unless load_sql_file($script, 1);
     }
 
     if ( $OPT_WITH_SFCGAL )
     {
-        $script = "${STAGED_SCRIPTS_DIR}/sfcgal_upgrade.sql";
+        $script = test_scripts_dir() . "/sfcgal_upgrade.sql";
         print "Upgrading sfcgal\n";
         return 0 unless load_sql_file($script, 1);
     }
@@ -2043,21 +2048,21 @@ sub drop_spatial
 
   	if ( $OPT_WITH_TOPO )
 	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_topology.sql");
+		load_sql_file(test_scripts_dir() . "/uninstall_topology.sql");
 	}
 	if ( $OPT_WITH_RASTER )
 	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_rtpostgis.sql");
+		load_sql_file(test_scripts_dir() . "/uninstall_rtpostgis.sql");
 	}
 	if ( $OPT_WITH_SFCGAL )
 	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_sfcgal.sql");
+		load_sql_file(test_scripts_dir() . "/uninstall_sfcgal.sql");
 	}
 	if ( $OPT_LEGACY )
 	{
-		load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_legacy.sql");
+		load_sql_file(test_scripts_dir() . "/uninstall_legacy.sql");
 	}
-	load_sql_file("${STAGED_SCRIPTS_DIR}/uninstall_postgis.sql");
+	load_sql_file(test_scripts_dir() . "/uninstall_postgis.sql");
 
   	return 1;
 }
