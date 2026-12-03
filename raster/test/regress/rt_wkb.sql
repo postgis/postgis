@@ -152,6 +152,14 @@ SELECT
 FROM foo
 WHERE encode(ST_AsWKB(ST_RastFromWKB(wkbin)), 'base64') = encode(wkbout, 'base64');
 
+-- Materializing a missing offline band must error instead of dereferencing NULL.
+SELECT ST_AsBinary(ST_RastFromWKB(decode(
+	'00000000013FF000000000000040000000000000004008000000000000' ||
+	'4010000000000000401400000000000040180000000000000000000A' ||
+	'00030002C5FFFF032F6E6F6E6578697374656E742F742E74696600',
+	'hex'
+)), TRUE);
+
 -----------------------------------------------------------------------
 --- ST_FromHexWKB
 -----------------------------------------------------------------------
