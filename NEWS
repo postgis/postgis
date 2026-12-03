@@ -14,6 +14,8 @@ PostGIS 3.4.7
           Praliaskouski)
  - GT-1095, Reject geometry and raster sizes above supported limits
           (Darafei Praliaskouski)
+ - #5734, Return an empty indexed geography extent after the table is truncated
+          (Darafei Praliaskouski)
   - #5652, GT-863, Build raster upgrade SQL when raster is disabled (Regina Obe)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
