@@ -459,19 +459,6 @@ rt_raster_from_hexwkb(const char *hexwkb, uint32_t hexwkbsize)
 	return ret;
 }
 
-static int
-rt_raster_wkb_size_add(size_t *size, size_t add)
-{
-	if (add > UINT32_MAX - *size)
-	{
-		rterror("rt_raster_wkb_size: Raster WKB size exceeds maximum representable size");
-		return 0;
-	}
-
-	*size += add;
-	return 1;
-}
-
 static uint32_t
 rt_raster_wkb_size(rt_raster raster, int outasin)
 {

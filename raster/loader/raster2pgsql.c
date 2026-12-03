@@ -90,40 +90,6 @@ rt_init_allocators(void)
 			loader_rt_warning_handler);
 }
 
-static char *rtloader_alloc_sprintf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-
-
-static char *
-rtloader_alloc_sprintf(const char *fmt, ...)
-{
-	int len;
-	char *result;
-	size_t result_size = 1; /* trailing NUL */
-	va_list ap;
-	va_list ap2;
-
-	va_start(ap, fmt);
-	va_copy(ap2, ap);
-	len = vsnprintf(NULL, 0, fmt, ap);
-	va_end(ap);
-	if (len < 0 || !rt_util_size_add(&result_size, rt_util_size_from_signed(len), SIZE_MAX))
-	{
-		va_end(ap2);
-		return NULL;
-	}
-
-	result = rtalloc(result_size);
-	if (!result)
-	{
-		va_end(ap2);
-		return NULL;
-	}
-
-	vsnprintf(result, result_size, fmt, ap2);
-	va_end(ap2);
-	return result;
-}
-
 static void
 raster_destroy(rt_raster raster)
 {

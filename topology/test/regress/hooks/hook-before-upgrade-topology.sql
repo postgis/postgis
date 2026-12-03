@@ -35,8 +35,17 @@ CREATE TABLE upgrade_test.domain_generated_carrier (
   val topology.topoelementarray
     GENERATED ALWAYS AS (source) STORED
 );
-INSERT INTO upgrade_test.domain_generated_carrier (source)
-VALUES ('{{2,3}}'::topology.topoelementarray);
+-- PostgreSQL 12 checks the domain of a stored generated column before
+-- computing it, and the TopoElementArray domain of PostGIS 3.0 rejects NULL,
+-- so such a row cannot exist there: drop the fixture instead of failing.
+DO $fixture$
+BEGIN
+  INSERT INTO upgrade_test.domain_generated_carrier (source)
+  VALUES ('{{2,3}}'::topology.topoelementarray);
+EXCEPTION WHEN check_violation THEN
+  DROP TABLE upgrade_test.domain_generated_carrier;
+END
+$fixture$;
 
 -- An unqualified pg_get_function_result(regprocedure) call in an upgrade
 -- script can select this exact-match overload instead of the pg_catalog
