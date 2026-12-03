@@ -1,3 +1,6 @@
+-- The after-create-db hook reinstalls this sentinel in the recreated database.
+DROP FUNCTION IF EXISTS public.acldefault(pg_catalog.text, pg_catalog.oid);
+
 -- #6063: Application tables can share the names of topology catalogs.
 CREATE SCHEMA restore_app;
 CREATE TABLE restore_app.layer (id integer PRIMARY KEY);

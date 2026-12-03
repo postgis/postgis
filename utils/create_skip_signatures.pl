@@ -168,6 +168,13 @@ while (<>)
 	{
 		my $origline = $_;
 		my $line = $origline;
+		while ( $line !~ /;\s*$/ )
+		{
+			my $next = <>;
+			last unless defined $next;
+			$line .= $next;
+		}
+		$line =~ s/\r?\n/ /g;
 
 		$line =~ s/DROP FUNCTION IF EXISTS //;
 

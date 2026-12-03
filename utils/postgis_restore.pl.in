@@ -110,6 +110,8 @@ my %skip = ();
 while(my $l = <DATA>) {
   chop($l);
   print STDERR "DATA: $l\n" if $DEBUG;
+  # Dump archives list both shell and completed types; use one skip key.
+  $l =~ s/^SHELLTYPE/TYPE/;
   $l =~ s/\s//g;
   $skip{$l} = 1;
 }
