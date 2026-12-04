@@ -3,6 +3,8 @@ PostGIS 3.7.1dev
 
 * Bug Fixes *
 
+ - GT-1155, [raster] Build with -Werror no longer fails on PostgreSQL 19
+          against GDAL headers (Darafei Praliaskouski)
  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
           ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
           raster data cannot be read (Darafei Praliaskouski)
