@@ -18,6 +18,8 @@ PostGIS 3.7.1dev
           TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
           Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
           Darafei Praliaskouski)
+ - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
 
  - Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)
  - #2850, GH-1020, Preserve typed NaN when exporting DBF numeric fields (Darafei Praliaskouski)

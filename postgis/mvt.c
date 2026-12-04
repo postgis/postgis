@@ -41,7 +41,8 @@
 #define uthash_fatal(msg) lwerror("uthash: fatal error (out of memory)")
 #define uthash_malloc(sz) palloc(sz)
 #define uthash_free(ptr, sz) pfree(ptr)
-/* Note: set UTHASH_FUNCTION (not HASH_FUNCTION) to change the hash function */
+/* HASH_SAX avoids HASH_JEN's switch fallthrough warnings in macro expansions. */
+#define UTHASH_FUNCTION HASH_SAX
 #include "uthash.h"
 
 #include "vector_tile.pb-c.h"
