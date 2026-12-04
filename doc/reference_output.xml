@@ -1319,6 +1319,14 @@ SELECT ST_AsMARC21('SRID=4326;GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.51666666
     <para><varname>buffer</varname> is the buffer size in tile coordinate space for geometry clippig. Defaults to 256.</para>
     <para><varname>clip_geom</varname> is a boolean to control if geometries are clipped or encoded as-is. Defaults to true.</para>
 
+    <para>Input with one polygon part is clipped with the even-odd rule.
+        Input with several non-empty polygon parts, such as a
+        <type>MultiPolygon</type> or a <type>GeometryCollection</type> of
+        polygons, is clipped with the non-zero rule, so overlapping parts become
+        one polygon. Rings that overlap themselves and holes nested inside holes
+        may be interpreted differently on the two paths. To repair invalid input,
+        use <xref linkend="ST_MakeValid"/> first.</para>
+
     <para role="availability" conformance="2.4.0">Availability: 2.4.0</para>
 
         <note>
@@ -1332,6 +1340,12 @@ SELECT ST_AsMARC21('SRID=4326;GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.51666666
     ST_MakeBox2D(ST_Point(0, 0), ST_Point(4096, 4096)),
     4096, 0, false);</programlisting>
 <screen role="text-primary">MULTIPOLYGON(((5 4096,10 4091,10 4096,5 4096)),((5 4096,0 4101,0 4096,5 4096)))</screen>
+
+    <para>Repair questionable input before converting it to tile coordinates:</para>
+    <programlisting language="sql" role="requires-protobuf-1.1.0">SELECT ST_AsMVTGeom(
+    ST_MakeValid('POLYGON((0 0, 10 10, 0 10, 10 0, 0 0))'::geometry),
+    ST_MakeBox2D(ST_Point(0, 0), ST_Point(20, 20)), 20, 0, true);</programlisting>
+<screen role="text-primary">MULTIPOLYGON(((5 15,10 20,0 20,5 15)),((10 10,5 15,0 10,10 10)))</screen>
 
     <para>Canonical example for a Web Mercator tile using a computed tile bounds to query and clip geometry. This assumes the data.geom column has srid of 4326.
     </para>

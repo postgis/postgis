@@ -27,6 +27,7 @@
 #define USE_WAGYU_INTERRUPT
 #include "mapbox/geometry/wagyu/wagyu.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <limits>
 #include <vector>
@@ -72,20 +73,12 @@ lwpoly_to_vwgpoly(const LWPOLY *geom, const GBOX *box)
 	{
 		assert(geom_clipped->geoms[i]->type == POLYGONTYPE);
 		LWPOLY *poly = (LWPOLY *)geom_clipped->geoms[i];
+		wagyu_polygon pol;
 		for (std::uint32_t ring = 0; ring < poly->nrings; ring++)
 		{
-			wagyu_polygon pol;
 			pol.push_back(ptarray_to_wglinearring(poly->rings[ring]));
-
-			/* If it has an inner ring, push it too */
-			ring++;
-			if (ring != poly->nrings)
-			{
-				pol.push_back(ptarray_to_wglinearring(poly->rings[ring]));
-			}
-
-			vp.push_back(pol);
 		}
+		vp.push_back(pol);
 	}
 
 	lwgeom_free((LWGEOM *)geom_clipped_x);
@@ -112,9 +105,8 @@ lwmpoly_to_vwgpoly(const LWMPOLY *geom, const GBOX *box)
 /**
  * Transforms a liblwgeom geometry (types POLYGONTYPE or MULTIPOLYGONTYPE)
  * into an array of mapbox::geometry (polygon)
- * A single lwgeom polygon can lead to N mapbox polygon as odd numbered rings
- * are treated as new polygons (and even numbered treated as holes in the
- * previous rings)
+ * Each clipped lwgeom polygon becomes one mapbox polygon: its first ring is
+ * the shell and the following rings are its holes.
  */
 static vwpolygon
 lwgeom_to_vwgpoly(const LWGEOM *geom, const GBOX *box)
@@ -127,6 +119,26 @@ lwgeom_to_vwgpoly(const LWGEOM *geom, const GBOX *box)
 		return lwmpoly_to_vwgpoly(reinterpret_cast<const LWMPOLY *>(geom), box);
 	default:
 		return vwpolygon();
+	}
+}
+
+static std::size_t
+lwgeom_polygon_count(const LWGEOM *geom)
+{
+	switch (geom->type)
+	{
+	case POLYGONTYPE:
+		return reinterpret_cast<const LWPOLY *>(geom)->nrings > 0 ? 1 : 0;
+	case MULTIPOLYGONTYPE:
+	{
+		const LWMPOLY *mpoly = reinterpret_cast<const LWMPOLY *>(geom);
+		std::size_t count = 0;
+		for (std::uint32_t i = 0; i < mpoly->ngeoms; i++)
+			count += mpoly->geoms[i]->nrings > 0;
+		return count;
+	}
+	default:
+		return 0;
 	}
 }
 
@@ -215,18 +227,33 @@ __lwgeom_wagyu_clip_by_box(const LWGEOM *geom, const GBOX *bbox)
 	}
 
 	wagyu::wagyu<wagyu_coord_type> clipper;
+	const bool multiple_polygons = lwgeom_polygon_count(geom) > 1;
 	for (auto &poly : vpsubject)
 	{
-		for (auto &lr : poly)
+		for (std::size_t ring = 0; ring < poly.size(); ring++)
 		{
+			auto &lr = poly[ring];
 			if (!lr.empty())
 			{
+				/* Non-zero fill unions overlapping members when each shell and hole
+				 * contributes the correct winding. Keep the historical even-odd path
+				 * for one polygon; in multi-polygon input, nested holes and self-overlaps
+				 * have non-zero winding and are filled.
+				 */
+				if (multiple_polygons)
+				{
+					const bool exterior = ring == 0;
+					const double area = wagyu::area(lr);
+					if ((exterior && area < 0) || (!exterior && area > 0))
+						std::reverse(lr.begin(), lr.end());
+				}
 				clipper.add_ring(lr, wagyu::polygon_type_subject);
 			}
 		}
 	}
 
-	clipper.execute(wagyu::clip_type_union, solution, wagyu::fill_type_even_odd, wagyu::fill_type_even_odd);
+	const auto fill = multiple_polygons ? wagyu::fill_type_non_zero : wagyu::fill_type_even_odd;
+	clipper.execute(wagyu::clip_type_union, solution, fill, fill);
 
 	LWGEOM *g = wgmpoly_to_lwgeom(solution);
 	if (g)
