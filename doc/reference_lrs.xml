@@ -635,7 +635,10 @@ FROM data;</programlisting>
 
 		<para>If the <varname>offset</varname> is provided, the result
         is offset to the left or right of the input line by the specified distance.
-        A positive offset will be to the left, and a negative one to the right.</para>
+        A positive offset will be to the left, and a negative one to the right.
+        A line that is offset comes back with X and Y only: the offset curve has new
+        vertices that do not correspond to input vertices, so their Z and M values are
+        not defined. With an offset of zero Z and M are kept.</para>
 
 		<para>Clipping a non-convex POLYGON may produce invalid geometry.</para>
 
