@@ -1940,6 +1940,10 @@ FROM data;</programlisting>
                 copy. Extrusion can raise the dimensionality of the result,
                 for example from a surface to a volume.
             </para>
+            <para>
+                M values of the input are not carried to the result: the
+                faces created by the extrusion have no defined measure.
+            </para>
             <para role="availability" conformance="3.5.0">Availability: 3.5.0</para>
             <para>&sfcgal_required;</para>
             <para>&Z_support;</para>
