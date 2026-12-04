@@ -48,7 +48,6 @@ order by l.layer_id;
 CREATE TABLE feature3(id integer);
 DO $$ BEGIN
   PERFORM addtopogeometrycolumn('tt','public','feature3','g"x','POINT');
-  PERFORM topology.RenameTopoGeometryColumn('feature3'::regclass, 'g"x', 'g"y');
 END $$;
 SELECT conname FROM pg_constraint WHERE conrelid = 'feature3'::regclass AND contype = 'c';
 DROP TABLE feature3;

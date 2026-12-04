@@ -25,6 +25,23 @@ DROP FUNCTION IF EXISTS st_dwithin_deprecated_by_postgis_300(geography,geography
 DROP FUNCTION IF EXISTS st_dwithin_deprecated_by_postgis_300(text,text,float8);
 DROP FUNCTION IF EXISTS st_clusterkmeans_deprecated_by_postgis_302(geometry,integer);
 DROP FUNCTION IF EXISTS st_distance_deprecated_by_postgis_300(geography,geography);
+-- This user function was created in the PostGIS schema before the upgrade;
+-- it is intentionally not an extension member and must be removed explicitly.
+DO $$
+DECLARE
+	schema_name name;
+BEGIN
+	SELECT n.nspname INTO schema_name
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c';
+	IF schema_name IS NOT NULL THEN
+		EXECUTE pg_catalog.format('DROP FUNCTION IF EXISTS %I.upgrade_test_deprecated_by_postgis_marker()', schema_name);
+	END IF;
+END;
+$$;
 -- Remove user-schema fixtures created by the upgrade test.
 DROP EVENT TRIGGER IF EXISTS restore_postgis_full_version;
 DROP FUNCTION IF EXISTS upgrade_test_unrelated.restore_postgis_full_version();

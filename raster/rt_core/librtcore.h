@@ -114,13 +114,16 @@
 #endif
 
 #include <stdio.h>  /* for printf, sprintf */
+#include <assert.h> /* for assert */
 #include <stdlib.h> /* For size_t, srand and rand */
+#include <assert.h>
 #include <stdint.h> /* For C99 int types */
 #include <string.h> /* for memcpy, strlen, etc */
 #include <float.h>  /* for FLT_EPSILON, DBL_EPSILON and float type limits */
 #include <limits.h> /* for integer type limits */
 
 #include "liblwgeom.h"
+#include "liblwgeom_internal.h"
 
 /* Older GDAL headers contain legacy declarations rejected by PGXS -Werror. */
 #if defined(__GNUC__) || defined(__clang__)

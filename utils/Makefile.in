@@ -127,4 +127,4 @@ check: check-unit
 check-unit: postgis_restore-check postgis_restore_toc_memory_check
 
 postgis_restore_toc_memory_check: postgis_restore.pl
-	$(SHELL) $(srcdir)/tests/postgis_restore_toc_memory.sh $(CURDIR)/postgis_restore.pl
+	$(SHELL) $(top_srcdir)/utils/tests/postgis_restore_toc_memory.sh $(CURDIR)/postgis_restore.pl

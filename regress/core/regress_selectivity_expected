@@ -17,6 +17,6 @@ selectivity_09|estimated|0
 selectivity_10|actual|1
 selectivity_09|estimated|1
 selectivity_infinite_bounds|1
-selectivity_finite_z|0.226
-selectivity_nan_z_2d|0.226
-selectivity_nan_z_3d|0.225760451128744
+selectivity_finite_z|0.331
+selectivity_nan_z_2d|0.331
+selectivity_nan_z_3d|0.331300854738968

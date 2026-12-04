@@ -519,11 +519,11 @@ rt_raster_wkb_size(rt_raster raster, int outasin) {
 		}
 		else
 		{
-			size_t numval;
 			size_t datasize;
-
 			/* Add space for actual data */
-			size += (size_t)pixbytes * raster->width * raster->height;
+			if (!rt_band_data_size(__func__, raster->width, raster->height, pixbytes, SIZE_MAX, &datasize) ||
+			    !rt_raster_wkb_size_add(&size, datasize))
+				return 0;
 		}
 	}
 
