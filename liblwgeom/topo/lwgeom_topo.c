@@ -8088,7 +8088,34 @@ _lwt_AddLineEdge(LWT_TOPOLOGY *topo,
 				lwgeom_free(tmp);
 			tmp = tmp2;
 
-			/* check if the so-decimated edge collapsed to single-point */
+			/* A-B-A still contains the segment A-B. Reprocess it as an open
+			 * edge so B gets normal endpoint snapping and edge handling. */
+			if (nid[0] == nid[1] && edge->points->npoints == 3 &&
+			    p2d_same(getPoint2d_cp(edge->points, 0),
+				     getPoint2d_cp(edge->points, edge->points->npoints - 1)))
+			{
+				LWLINE *open_edge = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(edge)));
+				int previousNewEdges = numNewEdges ? *numNewEdges : 0;
+				int reprocessedNewEdges = 0;
+				LWT_ELEMID reprocessedId;
+
+				open_edge->points->npoints = 2;
+				reprocessedId = _lwt_AddLineEdge(topo,
+								 open_edge,
+								 tol,
+								 startExactNodeSnap,
+								 0,
+								 handleFaceSplit,
+								 forward,
+								 &reprocessedNewEdges);
+				lwline_free(open_edge);
+				if (numNewEdges)
+					*numNewEdges = previousNewEdges + reprocessedNewEdges;
+				lwgeom_free(tmp);
+				return reprocessedId;
+			}
+
+			/* A two-point edge whose endpoints snapped to one node is a point. */
 			if (nid[0] == nid[1] && edge->points->npoints == 2)
 			{
 				lwgeom_free(tmp);
