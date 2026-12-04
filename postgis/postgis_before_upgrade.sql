@@ -20,6 +20,24 @@
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 
+-- Acquire the rewrite lock before any other upgrade statement can modify
+-- spatial_ref_sys rows. Auto-vacuum may hold ShareUpdateExclusiveLock while
+-- waiting for this transaction's tuple changes; taking the lock later can
+-- deadlock with that wait.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute
+    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+      AND attname = 'srtext'
+      AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
+      AND NOT attisdropped
+  ) THEN
+    LOCK TABLE spatial_ref_sys IN ACCESS EXCLUSIVE MODE;
+  END IF;
+END;
+$$;
 -- Helper function to drop functions when they match the full signature
 -- Requires schema, name and __exact arguments__ as extracted from pg_catalog.pg_get_function_arguments
 -- You can extract the old function arguments using a query like:
