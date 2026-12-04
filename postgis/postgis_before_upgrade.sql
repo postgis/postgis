@@ -20,6 +20,25 @@
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 
+-- Acquire the rewrite lock before any other upgrade statement can modify
+-- spatial_ref_sys rows. Auto-vacuum may hold ShareUpdateExclusiveLock while
+-- waiting for this transaction's tuple changes; taking the lock later can
+-- deadlock with that wait.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute
+    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+      AND attname = 'srtext'
+      AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
+      AND NOT attisdropped
+  ) THEN
+    LOCK TABLE spatial_ref_sys IN ACCESS EXCLUSIVE MODE;
+  END IF;
+END;
+$$;
+
 -- FUNCTION AddGeometryColumn signature dropped
 -- (catalog_name character varying, schema_name character varying, table_name character varying, column_name character varying, new_srid integer, new_type character varying, new_dim integer, use_typmod boolean)
 SELECT _postgis_drop_function_by_identity
