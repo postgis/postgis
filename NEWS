@@ -3,6 +3,10 @@ PostGIS 3.5.8dev
 
 * Bug Fixes *
 
+ - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
+          ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
+          raster data cannot be read (Darafei Praliaskouski)
+
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
   - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)

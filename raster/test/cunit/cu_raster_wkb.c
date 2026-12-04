@@ -5,6 +5,7 @@
  * Copyright (C) 2012 Regents of the University of California
  *   <bkpark@ucdavis.edu>
  * Copyright (C) 2009  Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -808,11 +809,58 @@ static void test_raster_wkb() {
 */
 }
 
+static void
+test_raster_wkb_bad_offline_band(void)
+{
+	/* A one-character missing path with huge dimensions must fail before the
+	 * writer sizes an in-db payload from those dimensions. */
+	const char *hexwkb =
+	    "01000001000000000000019F860100019F8601000000000086860AFFFFFFFFFF"
+	    "0086A00A000000003200019F86000000000000003C0AFFFFFFFFFF0086A00A00"
+	    "7800";
+	rt_raster raster = rt_raster_from_hexwkb(hexwkb, strlen(hexwkb));
+	uint32_t size = 0;
+	uint8_t *wkb = NULL;
+	CU_ASSERT_PTR_NOT_NULL(raster);
+	if (!raster)
+		return;
+	wkb = rt_raster_to_wkb(raster, TRUE, &size);
+	CU_ASSERT_PTR_NULL(wkb);
+	if (raster)
+		cu_free_raster(raster);
+}
+
+static void
+test_raster_wkb_offline_roundtrip(void)
+{
+	/* A structurally valid offline band remains serializable as offline WKB.
+	 * Materializing a missing source must fail cleanly instead of memcpy(NULL). */
+	const char *hexwkb =
+	    "00000000013FF000000000000040000000000000004008000000000000"
+	    "4010000000000000401400000000000040180000000000000000000A"
+	    "00030002C5FFFF032F6E6F6E6578697374656E742F742E74696600";
+	rt_raster raster = rt_raster_from_hexwkb(hexwkb, strlen(hexwkb));
+	uint32_t size = 0;
+	uint8_t *wkb;
+	CU_ASSERT_PTR_NOT_NULL(raster);
+	if (!raster)
+		return;
+	wkb = rt_raster_to_wkb(raster, FALSE, &size);
+	CU_ASSERT_PTR_NOT_NULL(wkb);
+	CU_ASSERT_EQUAL(size, 84);
+	rtdealloc(wkb);
+	wkb = rt_raster_to_wkb(raster, TRUE, &size);
+	CU_ASSERT_PTR_NULL(wkb);
+	cu_free_raster(raster);
+}
+
 /* register tests */
 void raster_wkb_suite_setup(void);
 void raster_wkb_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("raster_wkb", NULL, NULL);
 	PG_ADD_TEST(suite, test_raster_wkb);
+	PG_ADD_TEST(suite, test_raster_wkb_bad_offline_band);
+	PG_ADD_TEST(suite, test_raster_wkb_offline_roundtrip);
 }
 
