@@ -11,6 +11,8 @@ PostGIS 3.5.8dev
           Tiger Data, Darafei Praliaskouski)
  - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
+          (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 

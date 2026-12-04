@@ -7503,6 +7503,21 @@ _lwt_AddLineEdge(LWT_TOPOLOGY *topo, LWLINE *edge, double tol, int handleFaceSpl
 				lwgeom_free(tmp);
 			tmp = tmp2;
 
+			/* A-B-A still contains A-B; reprocess it as an open edge. */
+			if (nid[0] == nid[1] && edge->points->npoints == 3 &&
+			    p2d_same(getPoint2d_cp(edge->points, 0),
+				     getPoint2d_cp(edge->points, edge->points->npoints - 1)))
+			{
+				LWLINE *open_edge = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(edge)));
+				LWT_ELEMID reprocessed_id;
+
+				open_edge->points->npoints = 2;
+				reprocessed_id = _lwt_AddLineEdge(topo, open_edge, tol, handleFaceSplit, forward);
+				lwline_free(open_edge);
+				lwgeom_free(tmp);
+				return reprocessed_id;
+			}
+
 			/* check if the so-decimated edge collapsed to single-point */
 			if (nid[0] == nid[1] && edge->points->npoints == 2)
 			{
