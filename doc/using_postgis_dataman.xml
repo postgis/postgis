@@ -1698,9 +1698,8 @@ SELECT f_table_name, f_geometry_column, srid, type
 	PostGIS/PostgreSQL database: using formatted SQL statements or using the
 	Shapefile loader.</para>
 
-    <para>For formats supported by GDAL, see the
-      <link xlink:href="https://gdal.org/en/stable/drivers/vector/pg.html">GDAL
-      PostgreSQL driver</link>. To import OpenStreetMap data, see the
+    <para>For GeoPackage and other formats supported by GDAL, see
+      <xref linkend="ogr2ogr-usage"/>. To import OpenStreetMap data, see the
       <link xlink:href="https://osm2pgsql.org/doc/manual.html">osm2pgsql manual</link>.</para>
 	<section xml:id="load-data-sql">
 	  <title>Using SQL to Load Data</title>
@@ -2310,6 +2309,45 @@ pgsql2shp [<options>] <database> <query>
 		  </listitem>
 		</varlistentry>
 	  </variablelist>
+	</section>
+
+	<section xml:id="ogr2ogr-usage">
+	  <title>Loading and Dumping GeoPackage and Other Formats with ogr2ogr</title>
+
+	  <para><link xlink:href="https://gdal.org/en/stable/programs/ogr2ogr.html"><command>ogr2ogr</command></link>
+	  can load vector data into PostGIS and dump it to formats such as GeoPackage, GeoJSON and FlatGeobuf;
+	  the <link xlink:href="https://gdal.org/en/stable/drivers/vector/index.html">GDAL vector drivers list</link>
+	  says which formats each driver reads and writes.
+	  The following examples use the
+	  <link xlink:href="https://gdal.org/en/stable/drivers/vector/pg.html">GDAL PostgreSQL driver</link>
+	  and the <link xlink:href="https://gdal.org/en/stable/drivers/vector/gpkg.html">GDAL GeoPackage driver</link>.
+	  They assume a PostGIS-enabled database <varname>mydb</varname> and a GeoPackage with a
+	  <varname>roads</varname> layer that has a <varname>name</varname> attribute.
+	  The two loading examples are alternatives: each creates new tables.</para>
+
+	  <para>Load every layer of a GeoPackage into the schema <varname>public</varname>:</para>
+
+	  <programlisting language="bash"><![CDATA[
+ogr2ogr -f PostgreSQL PG:"dbname=mydb" input.gpkg -lco SCHEMA=public
+]]></programlisting>
+
+	  <para>Load one layer into a named table with a geometry column called <varname>geom</varname>:</para>
+
+	  <programlisting language="bash"><![CDATA[
+ogr2ogr -f PostgreSQL PG:"dbname=mydb" input.gpkg roads \
+    -nln public.roads -lco GEOMETRY_NAME=geom
+]]></programlisting>
+
+	  <para>Dump a table, or the result of a query, into a GeoPackage:</para>
+
+	  <programlisting language="bash"><![CDATA[
+ogr2ogr -f GPKG roads.gpkg PG:"dbname=mydb" public.roads
+ogr2ogr -f GPKG m_roads.gpkg PG:"dbname=mydb" \
+    -sql "SELECT * FROM public.roads WHERE name LIKE 'M%'" -nln m_roads
+]]></programlisting>
+
+	  <para>To read a GeoPackage from SQL without loading it, see
+	  <link xlink:href="https://github.com/pramsey/pgsql-ogr-fdw">ogr_fdw</link>.</para>
 	</section>
   </section>
 
