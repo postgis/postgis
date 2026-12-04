@@ -1277,6 +1277,10 @@ FROM test;</programlisting>
             Lines are not joined across intersections of 3-way or greater degree.
             </para>
 
+			<para>End points are matched in XY only. Z values are carried along but not
+			compared, so lines that meet in XY at different heights are merged, and a
+			vertical segment (same XY, different Z) is dropped.</para>
+
 			<para>If <emphasis role="bold">directed</emphasis> is TRUE, then ST_LineMerge
 			will not change point order within LineStrings, so lines with opposite directions
 			will not be merged</para>
