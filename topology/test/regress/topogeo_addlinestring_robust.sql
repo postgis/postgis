@@ -181,6 +181,67 @@ SELECT * FROM runTest('#5711',
   0
 ) WHERE true ;
 
+-- #5310: every rotation and reversal must preserve the snapped A-B segment.
+DO $$
+DECLARE
+  input geometry;
+  topo_name text;
+  stored geometry;
+  lines geometry[] := ARRAY[
+    'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry,
+    'LINESTRING(100 0.06,0 0,100 0,100 0.06)'::geometry,
+    'LINESTRING(0 0,100 0,100 0.06,0 0)'::geometry,
+    'LINESTRING(100 0,0 0,100 0.06,100 0)'::geometry,
+    'LINESTRING(0 0,100 0.06,100 0,0 0)'::geometry,
+    'LINESTRING(100 0.06,100 0,0 0,100 0.06)'::geometry
+  ];
+BEGIN
+  FOREACH input IN ARRAY lines LOOP
+    topo_name := 't5310_' || array_position(lines, input)::text;
+    PERFORM topology.CreateTopology(topo_name, 0, 0.05);
+    PERFORM topology.TopoGeo_AddPoint(topo_name, 'POINT(100 0.03)'::geometry, 0);
+    PERFORM topology.TopoGeo_AddLineString(topo_name, input, 0.05);
+    EXECUTE format('SELECT ST_Union(geom) FROM %I.edge_data', topo_name)
+      INTO stored;
+    IF ST_Equals(stored, 'LINESTRING(0 0,100 0.03)'::geometry) IS DISTINCT FROM TRUE OR
+       EXISTS (SELECT FROM topology.ValidateTopology(topo_name)) THEN
+      RAISE EXCEPTION '#5310 linework changed for %', input;
+    END IF;
+    PERFORM topology.DropTopology(topo_name);
+  END LOOP;
+END
+$$;
+SELECT '#5310|cyclic_linework_preserved';
+
+-- #5310: ordinary open lines and an explicit zero tolerance stay unchanged.
+DO $$
+DECLARE
+  stored geometry;
+BEGIN
+  PERFORM topology.CreateTopology('t5310_open', 0, 0.05);
+  PERFORM topology.TopoGeo_AddLineString(
+    't5310_open', 'LINESTRING(0 0,1 1,2 0)'::geometry, 0.05);
+  SELECT ST_Union(geom) INTO stored FROM t5310_open.edge_data;
+  IF ST_Equals(stored, 'LINESTRING(0 0,1 1,2 0)'::geometry) IS DISTINCT FROM TRUE OR
+     EXISTS (SELECT FROM topology.ValidateTopology('t5310_open')) THEN
+    RAISE EXCEPTION '#5310 changed an open three-point line';
+  END IF;
+  PERFORM topology.DropTopology('t5310_open');
+
+  PERFORM topology.CreateTopology('t5310_zero', 0, 0.05);
+  PERFORM topology.TopoGeo_AddPoint('t5310_zero', 'POINT(100 0.03)'::geometry, 0);
+  PERFORM topology.TopoGeo_AddLineString(
+    't5310_zero', 'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry, 0);
+  SELECT ST_Union(geom) INTO stored FROM t5310_zero.edge_data;
+  IF ST_Equals(stored, 'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry) IS DISTINCT FROM TRUE OR
+     EXISTS (SELECT FROM topology.ValidateTopology('t5310_zero')) THEN
+    RAISE EXCEPTION '#5310 changed the explicit zero-tolerance path';
+  END IF;
+  PERFORM topology.DropTopology('t5310_zero');
+END
+$$;
+SELECT '#5310|open_and_zero_tolerance_unchanged';
+
 DROP FUNCTION runTest(text, geometry[], geometry, float8, bool);
 
 -- Ticket #5886: a near miss on the second line must not let a later
