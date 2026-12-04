@@ -450,6 +450,8 @@ PostGIS 3.6.5dev
  - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
+ - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
 PostGIS 3.6.4
 2026/06/08
 
