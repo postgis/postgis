@@ -1421,40 +1421,6 @@ fi
 
 
 dnl ===========================================================================
-dnl Detect GTK+2.0 for GUI
-dnl ===========================================================================
-
-AC_ARG_WITH([gui],
-	[AS_HELP_STRING([--with-gui], [compile the data import GUI (requires GTK+2.0)])],
-	[GUI="$withval"], [GUI="no"])
-
-if test "x$GUI" = "xyes"; then
-	AC_MSG_RESULT([GUI: Build requested, checking for dependencies (GTK+2.0)])
-	dnl Try to find the GTK libs with pkgconfig
-	AM_PATH_GTK_2_0([2.8.0], [GTK_BUILD="gui"], [GTK_BUILD=""])
-
-	dnl Add -mwindows to MinGW GUI build
-	case $host in
-		*mingw32*)
-			GTK_WIN32_FLAGS=-mwindows
-			GTK_WIN32_RES=shp2pgsql-gui.res
-                        GTK_WIN32_BUILD=gui-win32
-			;;
-	esac
-fi
-
-
-
-AC_SUBST([GTK_CFLAGS])
-AC_SUBST([GTK_LIBS])
-AC_SUBST([GTK_WIN32_FLAGS])
-AC_SUBST([GTK_WIN32_RES])
-AC_SUBST([GTK_BUILD])
-AC_SUBST([IGE_MAC_CFLAGS])
-AC_SUBST([IGE_MAC_LIBS])
-
-
-dnl ===========================================================================
 dnl Allow the developer to turn on expensive checks and debugging flags
 dnl with --enable-debug
 dnl

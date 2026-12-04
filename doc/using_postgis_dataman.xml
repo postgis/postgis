@@ -1795,11 +1795,6 @@ FROM parsed;]]></programlisting>
     command-line programs. Enabling the PostGIS extension in a database
     does not install these programs. If they are missing from your PATH,
     check whether your distribution provides a separate PostGIS tools package.</para>
-  <para>There is also a <filename>shp2pgsql-gui</filename> graphical interface with most
-	of the options as the command-line loader.
-    This may be easier to use for one-off non-scripted loading or if you are new to PostGIS.
-	It can also be configured as a plugin to PgAdminIII.
-	</para>
 
   <variablelist>
     <varlistentry>

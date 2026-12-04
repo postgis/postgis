@@ -30,6 +30,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Breaking Changes *
 
+ - #4666, shp2pgsql-gui removed (Darafei Praliaskouski)
  - GT-591, #2630, Rename the misspelled UpdateGeometrySRID argument
           catalogn_name to catalog_name; calls that name it must follow
           (Darafei Praliaskouski; Sandro Santilli)
@@ -96,8 +97,6 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Tiger Data, Darafei Praliaskouski)
  - GT-799, [srs] Allow custom WKT2 definitions longer than 2048 characters in
           spatial_ref_sys (Darafei Praliaskouski)
- - #2940, GT-1055, [shp2pgsql-gui] Allow reprojection with explicit SRID pair
-          (requested by Regina Obe; implemented by Darafei Praliaskouski)
  - #1558, GT-419, Document RETURNS TABLE signatures with returned columns
           (Darafei Praliaskouski)
  - GT-593, GH-913, #1689, Document ST_FindExtent (reported by Mike Taves;

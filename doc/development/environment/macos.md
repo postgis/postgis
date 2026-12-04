@@ -14,7 +14,7 @@ see [macOS coverage options](../testing/macos-coverage-options.md).
 
 At the time of this note, the job uses `macos-latest`, Homebrew, PostgreSQL 18,
 and clang through ccache. It builds the topology, SFCGAL, and protobuf paths,
-but disables raster, GUI, and interrupt tests:
+but disables raster and interrupt tests:
 
 ```sh
 brew update
@@ -46,7 +46,6 @@ Then it runs:
 ```sh
 ./autogen.sh
 ./configure \
-  --without-gui \
   --without-interrupt-tests \
   --with-topology \
   --without-raster \

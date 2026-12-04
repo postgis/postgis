@@ -1927,16 +1927,6 @@
       "source": "postgis-configure-ac-2026-07-29"
     },
     {
-      "id": "gtk2",
-      "label": "GTK+ 2.0",
-      "kind": "tooling",
-      "requirement": "optional --with-gui",
-      "minimum": "2.8.0",
-      "detected_by": ["AM_PATH_GTK_2_0"],
-      "used_for": ["shp2pgsql GUI"],
-      "source": "postgis-configure-ac-2026-07-29"
-    },
-    {
       "id": "cunit",
       "label": "CUnit",
       "kind": "test",
