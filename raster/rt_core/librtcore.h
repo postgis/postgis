@@ -121,6 +121,11 @@
 
 #include "liblwgeom_internal.h"
 
+/* Older GDAL headers contain legacy declarations rejected by PGXS -Werror. */
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstrict-prototypes"
+#endif
 #include "gdal.h"
 #include "gdalgrid.h" /* for ParseAlgorithmAndOptions */
 #include "gdal_frmts.h"
@@ -131,6 +136,9 @@
 #include "cpl_minixml.h"
 #include "ogr_api.h"
 #include "ogr_srs_api.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #include "postgis_config.h"
 #include "raster_config.h"
