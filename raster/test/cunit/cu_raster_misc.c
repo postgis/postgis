@@ -4,6 +4,7 @@
  *
  * Copyright (C) 2012 Regents of the University of California
  *   <bkpark@ucdavis.edu>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -161,17 +162,81 @@ test_raster_compute_skewed_raster()
 	extent.UpperLeftX = extent.MinX;
 	extent.UpperLeftY = extent.MaxY;
 
-	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0);
+	rast = rt_raster_compute_skewed_raster(
+		extent,
+		skew,
+		scale, 0.01);
 
 	CU_ASSERT(rast != NULL);
-	/* Check disabled: See https://trac.osgeo.org/postgis/ticket/4379
-	 * CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
-	 */
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 3);
-	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_offset(rast), -0.5, DBL_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_offset(rast), 0, DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_offset(rast), -8.0/17.0, 1e-8);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_offset(rast), -2.0/17.0, 1e-8);
 
 	cu_free_raster(rast);
+	/* Test a small but valid determinant. */
+	extent.MinX = 0;
+	extent.MaxX = 0.0001;
+	extent.MaxY = 0;
+	extent.MinY = -0.0001;
+	extent.UpperLeftX = extent.MinX;
+	extent.UpperLeftY = extent.MaxY;
+
+	skew[0] = 0.0001;
+	skew[1] = 0;
+	scale[0] = 0.0001;
+	scale[1] = -0.0001;
+
+	rast = rt_raster_compute_skewed_raster(
+		extent,
+		skew,
+		scale, 0.01);
+
+	CU_ASSERT(rast != NULL);
+	if (rast != NULL) {
+		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 3);
+		CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
+		cu_free_raster(rast);
+	}
+
+	/* Test a nearly singular geotransform. */
+	skew[0] = 0.0001;
+	skew[1] = -0.0001;
+	scale[0] = 0.00010000000000000005;
+	scale[1] = -0.00010000000000000005;
+
+	rast = rt_raster_compute_skewed_raster(
+		extent,
+		skew,
+		scale, 0.01);
+
+	CU_ASSERT(rast == NULL);
+	if (rast != NULL) {
+		cu_free_raster(rast);
+	}
+
+}
+
+static void
+test_raster_compute_skewed_raster_interrupt(void)
+{
+	rt_envelope extent;
+	rt_raster rast;
+	double skew[2] = {0.25, 0.25};
+	double scale[2] = {1, -1};
+
+	extent.MinX = 0;
+	extent.MaxY = 0;
+	extent.MaxX = 2;
+	extent.MinY = -2;
+	extent.UpperLeftX = extent.MinX;
+	extent.UpperLeftY = extent.MaxY;
+
+	lwgeom_request_interrupt();
+	rast = rt_raster_compute_skewed_raster(extent, skew, scale, 0.01);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT_PTR_NULL(rast);
 }
 
 /* register tests */
@@ -184,4 +249,5 @@ raster_misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_geopoint_to_cell);
 	PG_ADD_TEST(suite, test_raster_from_two_rasters);
 	PG_ADD_TEST(suite, test_raster_compute_skewed_raster);
+	PG_ADD_TEST(suite, test_raster_compute_skewed_raster_interrupt);
 }

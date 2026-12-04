@@ -71,6 +71,9 @@ test_ShpDumperCreate(void)
 	dumper_state = ShpDumperCreate(dumper_config);
 	CU_ASSERT_PTR_NOT_NULL(dumper_state);
 	CU_ASSERT_EQUAL(dumper_state->config->fetchsize, 100);
+	CU_ASSERT_PTR_NULL(dumper_state->fetchres);
+	CU_ASSERT_PTR_NULL(dumper_state->dbf);
+	CU_ASSERT_PTR_NULL(dumper_state->shp);
 }
 
 void

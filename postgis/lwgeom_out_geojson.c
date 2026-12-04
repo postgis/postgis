@@ -66,7 +66,9 @@ static void composite_to_geojson(FunctionCallInfo fcinfo,
 				 bool use_line_feeds,
 				 Oid geom_oid,
 				 Oid geog_oid);
+#if POSTGIS_PGSQL_VERSION < 190
 static void composite_to_json(Datum composite, StringInfo result, bool use_line_feeds);
+#endif
 static void
 datum_to_json(Datum val, bool is_null, StringInfo result, JsonTypeCategory tcategory, Oid outfuncoid, bool key_scalar);
 static void json_categorize_type(Oid typoid, JsonTypeCategory *tcategory, Oid *outfuncoid);
@@ -176,6 +178,10 @@ composite_to_geojson(FunctionCallInfo fcinfo,
 			val = heap_getattr(tuple, i + 1, tupdesc, &isnull);
 			if (!isnull)
 			{
+				Oid typoid = getBaseType(att->atttypid);
+				if (typoid != geom_oid && typoid != geog_oid)
+					elog(ERROR, "%s: Column '%s' is not of geometry type", __func__, attname);
+
 				appendStringInfo(
 				    result,
 				    "%s",
@@ -474,6 +480,8 @@ array_to_json_internal(Datum array, StringInfo result, bool use_line_feeds)
 /*
  * Turn a composite / record into JSON.
  */
+#if POSTGIS_PGSQL_VERSION < 190
+#if POSTGIS_PGSQL_VERSION < 190
 static void
 composite_to_json(Datum composite, StringInfo result, bool use_line_feeds)
 {
@@ -538,6 +546,8 @@ composite_to_json(Datum composite, StringInfo result, bool use_line_feeds)
 	appendStringInfoChar(result, '}');
 	ReleaseTupleDesc(tupdesc);
 }
+#endif
+#endif
 
 /*
  * Process a single dimension of an array.

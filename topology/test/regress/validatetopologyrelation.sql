@@ -48,3 +48,20 @@ ORDER BY 3,4,5;
 SELECT topology.DropTopology('city_data');
 DROP SCHEMA features CASCADE;
 
+-- Stored search_path text must not be executed as SQL.
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('sec035_search_path_test');
+  PERFORM pg_catalog.set_config(
+    'search_path',
+    'public,x;CREATE/**/TABLE/**/IF/**/NOT/**/EXISTS/**/public.sec035_search_path_marker/**/AS/**/SELECT/**/current_user/**/AS/**/who;--',
+    true
+  );
+  PERFORM topology.ValidateTopologyRelation('sec035_search_path_test');
+END
+$$;
+SELECT to_regclass('public.sec035_search_path_marker') IS NOT NULL;
+DROP TABLE IF EXISTS public.sec035_search_path_marker;
+SELECT topology.DropTopology('sec035_search_path_test');
+

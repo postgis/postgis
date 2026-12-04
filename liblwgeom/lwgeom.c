@@ -20,6 +20,7 @@
  *
  * Copyright (C) 2001-2006 Refractions Research Inc.
  * Copyright (C) 2017-2018 Daniel Baston <dbaston@gmail.com>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -1600,6 +1601,35 @@ cmp_point_y(const void *pa, const void *pb)
 	return 0;
 }
 
+static int
+cmp_coord(const double a, const double b)
+{
+	if (isnan(a))
+		return isnan(b) ? 0 : 1;
+	if (isnan(b))
+		return -1;
+	return (a > b) ? 1 : ((a < b) ? -1 : 0);
+}
+
+static int
+cmp_point_x_y(const void *pa, const void *pb)
+{
+	LWPOINT *const *p1 = pa;
+	LWPOINT *const *p2 = pb;
+	const POINT2D *pt1 = lwpoint_is_empty(*p1) ? NULL : getPoint2d_cp((*p1)->point, 0);
+	const POINT2D *pt2 = lwpoint_is_empty(*p2) ? NULL : getPoint2d_cp((*p2)->point, 0);
+	if (pt1 && pt2)
+	{
+		int cmp_x = cmp_coord(pt1->x, pt2->x);
+		return cmp_x ? cmp_x : cmp_coord(pt1->y, pt2->y);
+	}
+	if (pt1)
+		return -1;
+	if (pt2)
+		return 1;
+	return 0;
+}
+
 int
 lwgeom_remove_repeated_points_in_place(LWGEOM *geom, double tolerance)
 {
@@ -1649,6 +1679,38 @@ lwgeom_remove_repeated_points_in_place(LWGEOM *geom, double tolerance)
 	case MULTIPOINTTYPE: {
 		double tolsq = tolerance * tolerance;
 		LWMPOINT *mpt = (LWMPOINT *)geom;
+		if (!mpt->ngeoms)
+			break;
+
+		if (tolerance == 0)
+		{
+			qsort(mpt->geoms, mpt->ngeoms, sizeof(LWPOINT *), cmp_point_x_y);
+			uint32_t out = 0;
+			for (uint32_t i = 0; i < mpt->ngeoms; i++)
+			{
+				LWPOINT *point = mpt->geoms[i];
+				if (lwpoint_is_empty(point))
+				{
+					lwpoint_free(point);
+					geometry_modified = LW_TRUE;
+					continue;
+				}
+				const POINT2D *current = getPoint2d_cp(point->point, 0);
+				if (out > 0)
+				{
+					const POINT2D *previous = getPoint2d_cp(mpt->geoms[out - 1]->point, 0);
+					if (previous->x == current->x && previous->y == current->y)
+					{
+						lwpoint_free(point);
+						geometry_modified = LW_TRUE;
+						continue;
+					}
+				}
+				mpt->geoms[out++] = point;
+			}
+			mpt->ngeoms = out;
+			break;
+		}
 
 		for (uint8_t dim = 0; dim < 2; dim++)
 		{

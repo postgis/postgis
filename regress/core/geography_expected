@@ -49,6 +49,18 @@ dwithin_poly_line_1|t
 dwithin_poly_poly_1|f
 dwithin_poly_poly_2|t
 dwithin_poly_poly_3|t
+#4122|geography|t|t|t|f|f|f
+#4122-expanded-carrier|t|t|t
+Paris|t
+Quito|t
+back axis|t
+east axis|t
+high latitude|t
+north pole|t
+off axis|t
+origin|t
+south pole|t
+west axis|t
 #5456|0
 lrs_empty_1|
 lrs_empty_2|
@@ -61,11 +73,28 @@ lrs_lip_2|POINT(4.35 50.85)
 lrs_lip_3|POINT(37.62 55.76)
 lrs_lip_4|MULTIPOINT((7.27 51.73),(10.3 52.54),(13.43 53.27),(16.67 53.91),(20 54.47),(23.42 54.93),(26.9 55.29),(30.44 55.55),(34.02 55.7),(37.62 55.76))
 lrs_lip_5|MULTIPOINT((7.27 51.73),(10.29 52.54),(13.43 53.27),(16.67 53.91),(20 54.46),(23.42 54.92),(26.9 55.29),(30.44 55.55),(34.02 55.7),(37.62 55.76))
+lrs_lip_6073_short_segment|t
+lrs_lip_6073_duplicate_start|t
+lrs_lip_pole_sphere|POINT(180 89)
+lrs_lip_meridian_sphere|POINT(0 -79.254)
+lrs_lip_z|POINT Z (5 0 5)
+lrs_lip_zm|MULTIPOINT ZM ((5 0 5 10),(10 0 10 20))
+lrs_lip_m_overflow_midpoint|0
+lrs_lip_m_overflow_endpoint|1e+308
+lrs_lip_m_infinite_start|t
 lrs_llp_1|0.50
 lrs_llp_2|0.00
 lrs_llp_3|1.00
-ERROR:  geography_line_locate_point: 2st arg is not a point
+ERROR:  geography_line_locate_point: 2nd arg is not a point
+lrs_llp_6164_2d|0.255396
+lrs_llp_6164_3d|0.499984
 lrs_substr_1|LINESTRING(9.28 23.25,18.97 25.93)
-lrs_sl_1|LINESTRING(25 42.79,25 40)
 ticket_6076_length|110574.389
 ticket_6076_perimeter|378793.448
+sphere_area_equator|12364031799
+sphere_area_40n|872084782500
+lrs_sl_1|LINESTRING(25 42.79,25 40)
+#5895.sphere|12370146.652
+#5895.distance|12391246.377
+#5895.closest|POINT(-93.75194 32.090847)
+#5895.county|10230919.837

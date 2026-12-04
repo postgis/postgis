@@ -275,7 +275,9 @@ Available GDAL raster formats:
                <varlistentry>
                   <term>-q</term>
                   <listitem>
-                    <para>Wrap PostgreSQL identifiers in quotes.</para>
+                    <para>Preserve the spelling of PostgreSQL identifiers. By default,
+                    ASCII letters in identifiers are converted to lowercase and
+                    UTF-8 characters outside ASCII retain their original spelling.</para>
                   </listitem>
                 </varlistentry>
 

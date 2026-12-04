@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <ctype.h>
 #include <unistd.h>
 #include <errno.h>
 #include <math.h>
@@ -142,6 +141,9 @@ typedef struct shp_dumper_state
 	/* Number of non-spatial fields in DBF output file */
 	int fieldcount;
 
+	/* Generate a DBF id when geometry-only output has no attributes */
+	int generate_dbf_id;
+
 	/* Number of rows in the database table */
 	int num_records;
 
@@ -202,4 +204,3 @@ int ShpDumperGetRecordCount(SHPDUMPERSTATE *state);
 int ShpLoaderGenerateShapeRow(SHPDUMPERSTATE *state);
 int ShpDumperCloseTable(SHPDUMPERSTATE *state);
 void ShpDumperDestroy(SHPDUMPERSTATE *state);
-char *quote_identifier(const char *s);

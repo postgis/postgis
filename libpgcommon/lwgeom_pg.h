@@ -60,7 +60,7 @@ extern postgisConstants *POSTGIS_CONSTANTS;
 
 /* Infer the install location of postgis, and thus the namespace to use
  * when looking up the type name, and cache oids */
-void postgis_initialize_cache();
+void postgis_initialize_cache(void);
 
 /* Useful if postgis_initialize_cache() has been called before.
  * Otherwise it tries to do a bare lookup */
@@ -70,7 +70,14 @@ Oid postgis_oid(postgisType typ);
  * Note that it's length can be up to strlen(schema) + "." + strlen("spatial_ref_sys") + NULL, i.e: 80 bytes
  * Only useful if postgis_initialize_cache has been called before. Otherwise returns "spatial_ref_sys"
  */
-const char *postgis_spatial_ref_sys();
+const char *postgis_spatial_ref_sys(void);
+
+/* Validate a non-NULL, nonempty PostgreSQL text prefix and return its
+ * server-encoded form with a trailing colon.  "what" names the argument in
+ * the error message.
+ */
+char *postgis_prepare_xml_prefix(const text *prefix, const char *what);
+char *postgis_xml_escape_attr_value(const char *value);
 
 /****************************************************************************************/
 
@@ -172,6 +179,19 @@ extern void pg_unparser_errhint(LWGEOM_UNPARSER_RESULT *lwg_unparser_result);
 	{ \
 		lwgeom_cancel_interrupt(); \
 	}
+
+/**
+ * Do two record types describe the same column layout?
+ *
+ * A record Datum carries a (typeid, typmod) pair that identifies its row type,
+ * but two different pairs can still describe the very same columns: the typmod
+ * of a transient record type is assigned per RowExpr, and the equality behind
+ * it also takes atttypmod and attcollation into account, neither of which says
+ * anything about how the tuple is laid out or read.  Callers that cache a
+ * TupleDesc taken from the first row of a set use this to decide whether a
+ * later row may be deformed through it.
+ */
+bool pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2);
 
 /**
  * Utility method to call the serialization and then set the

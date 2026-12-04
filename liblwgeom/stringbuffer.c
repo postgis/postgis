@@ -41,6 +41,7 @@ stringbuffer_init_with_size(stringbuffer_t *s, size_t size)
 	s->str_start = lwalloc(size);
 	s->str_end = s->str_start;
 	s->capacity = size;
+	s->success = true;
 	memset(s->str_start, 0, size);
 }
 
@@ -72,6 +73,11 @@ stringbuffer_t*
 stringbuffer_create_with_size(size_t size)
 {
 	stringbuffer_t *s;
+	if (size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("buffer exceeds the maximum allocation size");
+		return NULL;
+	}
 
 	s = lwalloc(sizeof(stringbuffer_t));
 	stringbuffer_init_with_size(s, size);
@@ -101,6 +107,7 @@ stringbuffer_clear(stringbuffer_t *s)
 {
 	s->str_start[0] = '\0';
 	s->str_end = s->str_start;
+	s->success = true;
 }
 
 /**
@@ -124,6 +131,8 @@ stringbuffer_lastchar(stringbuffer_t *s)
 const char*
 stringbuffer_getstring(stringbuffer_t *s)
 {
+	if (!s->success)
+		return NULL;
 	return s->str_start;
 }
 
@@ -135,7 +144,12 @@ stringbuffer_getstring(stringbuffer_t *s)
 char*
 stringbuffer_getstringcopy(stringbuffer_t *s)
 {
-	size_t size = (s->str_end - s->str_start) + 1;
+	size_t size;
+	if (!s->success || !lw_size_add(s->str_end - s->str_start, 1, &size) || size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("string exceeds the maximum allocation size");
+		return NULL;
+	}
 	char *str = lwalloc(size);
 	memcpy(str, s->str_start, size);
 	str[size - 1] = '\0';
@@ -146,7 +160,13 @@ lwvarlena_t *
 stringbuffer_getvarlena(stringbuffer_t *s)
 {
 	lwvarlena_t *output = (lwvarlena_t *)(s->str_start);
-	LWSIZE_SET(output->size, (s->str_end - s->str_start));
+	size_t size = s->str_end - s->str_start;
+	if (!s->success || size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("string exceeds the maximum varlena size");
+		return NULL;
+	}
+	LWSIZE_SET(output->size, size);
 	return output;
 }
 
@@ -154,6 +174,11 @@ lwvarlena_t *
 stringbuffer_getvarlenacopy(stringbuffer_t *s)
 {
 	size_t size = (s->str_end - s->str_start);
+	if (!s->success || size > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror("string exceeds the maximum varlena size");
+		return NULL;
+	}
 	lwvarlena_t *output = (lwvarlena_t *)lwalloc(size + LWVARHDRSZ);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 
@@ -223,7 +248,8 @@ stringbuffer_avprintf(stringbuffer_t *s, const char *fmt, va_list ap)
 	/*     or Windows vsnprintf returned an error code. */
 	if ( len >= maxlen )
 	{
-		stringbuffer_makeroom(s, len + 1);
+		if (!stringbuffer_makeroom(s, (size_t)len + 1))
+			return 0; /* The error was raised; append nothing if execution continues. */
 		maxlen = (s->capacity - (s->str_end - s->str_start));
 
 		/* Try to print a second time */

@@ -888,6 +888,35 @@ SELECT
 	ST_Metadata(ST_Resize(rast, 0.5, 0.5)) AS resize
 FROM foo;
 
+-- ticket #2800: ST_Rescale should expand, not shrink, to cover the input extent
+WITH src AS (
+	SELECT ST_AddBand(
+		ST_MakeEmptyRaster(256, 256, -180, 90, 0.00719999999999928, -0.00719999999999928, 0, 0, 4326),
+		1, '8BUI', 1, 0
+	) AS rast
+), rescaled AS (
+	SELECT rast, ST_Rescale(rast, 0.6, 0.6) AS rescale
+	FROM src
+), meta AS (
+	SELECT ST_Metadata(rescale) AS meta,
+		ST_Covers(ST_Envelope(rescale), ST_Envelope(rast)) AS covers_input
+	FROM rescaled
+)
+SELECT '#2800',
+	covers_input,
+	(meta).width,
+	(meta).height,
+	round((meta).scalex::numeric, 3) AS scalex,
+	round((meta).scaley::numeric, 3) AS scaley,
+	round((meta).upperleftx::numeric, 3) AS upperleftx,
+	round((meta).upperlefty::numeric, 3) AS upperlefty
+FROM meta;
+
+-- Small non-zero scales remain valid when computing output dimensions.
+SELECT '#2800-tiny', ST_Width(ST_Rescale(
+  ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1e-7, -1e-7, 0, 0, 0), 1, '8BUI', 1),
+  5e-8, 5e-8));
+
 -- Mixed nodata/no-nodata bands keep declared nodata without treating no-nodata NaN as invalid
 WITH src AS (
 	SELECT ST_SetValue(
@@ -934,3 +963,15 @@ SELECT
 	ST_Value(mixed_rast, 1, 2, 1) IS NULL = (ST_Value(single_rast, 1, 2, 1) IS NULL) AS mixed_bilinear_matches,
 	ST_BandNoDataValue(mixed_rast, 2) IS NULL AS mixed_bilinear_keeps_no_nodata
 FROM warped;
+
+-- ST_Reskew keeps small non-zero scales and skews instead of rejecting or zeroing them
+SELECT
+	s AS scale,
+	ST_SkewX(ST_Reskew(rast, 1e-6, 1e-6)) AS skewx,
+	ST_SkewY(ST_Reskew(rast, 1e-6, 1e-6)) AS skewy,
+	ST_SkewX(ST_Reskew(rast, 1e-9)) AS tiny_skew
+FROM (
+	SELECT s, ST_AddBand(ST_MakeEmptyRaster(20, 20, 0, 0, s, -s, 0, 0, 4326), '8BUI'::text, 1, 0) AS rast
+	FROM unnest(ARRAY[1e-5, 1e-6, 2e-7, 1e-7]) AS s
+) AS t
+ORDER BY s DESC;

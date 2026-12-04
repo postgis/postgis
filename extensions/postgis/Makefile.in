@@ -132,7 +132,7 @@ sql/spatial_ref_sys_config_dump.sql: ../../spatial_ref_sys.sql ../../utils/creat
 sql/postgis_upgrade_for_extension.sql: ../../postgis/common_before_upgrade.sql ../../postgis/postgis_before_upgrade.sql sql/postgis_upgrade_for_extension.sql.in ../../postgis/postgis_after_upgrade.sql ../../postgis/common_after_upgrade.sql | sql
 	#strip BEGIN/COMMIT since these are not allowed in extensions
 	# WARNING: we should make sure these are not internal to function bodies
-	cat $^ | $(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' > $@
+	cat $^ | $(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g ; s/\@POSTGIS_UPGRADE_EXTENSION\@/postgis/g' > $@
 
 sql/postgis_upgrade_for_extension.sql.in: sql/postgis_for_extension.sql ../../utils/create_upgrade.pl | sql
 	$(PERL) @top_srcdir@/utils/create_upgrade.pl $< > $@

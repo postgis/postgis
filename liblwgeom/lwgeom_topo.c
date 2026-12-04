@@ -424,33 +424,6 @@ lwt_be_computeFaceMBR(const LWT_TOPOLOGY *topo, LWT_ELEMID face)
  *
  ************************************************************************/
 
-static LWGEOM *
-_lwt_toposnap(LWGEOM *src, LWGEOM *tgt, double tol)
-{
-  LWGEOM *tmp = src;
-  LWGEOM *tmp2;
-  int changed;
-  int iterations = 0;
-
-  int maxiterations = lwgeom_count_vertices(tgt);
-
-  /* GEOS snapping can be unstable */
-  /* See https://trac.osgeo.org/geos/ticket/760 */
-  do {
-    tmp2 = lwgeom_snap(tmp, tgt, tol);
-    ++iterations;
-    changed = ( lwgeom_count_vertices(tmp2) != lwgeom_count_vertices(tmp) );
-    LWDEBUGF(2, "After iteration %d, geometry changed ? %d (%d vs %d vertices)", iterations, changed, lwgeom_count_vertices(tmp2), lwgeom_count_vertices(tmp));
-    if ( tmp != src ) lwgeom_free(tmp);
-    tmp = tmp2;
-  } while ( changed && iterations <= maxiterations );
-
-  LWDEBUGF(1, "It took %d/%d iterations to properly snap",
-              iterations, maxiterations);
-
-  return tmp;
-}
-
 static void
 _lwt_release_faces(LWT_ISO_FACE *faces, int num_faces)
 {
@@ -1794,7 +1767,7 @@ _lwt_MakeRingShell(LWT_TOPOLOGY *topo, LWT_ELEMID *signed_edge_ids, uint64_t num
   numedges = 0;
   edge_ids = lwalloc(sizeof(LWT_ELEMID)*num_signed_edge_ids);
   for (i=0; i<num_signed_edge_ids; ++i) {
-    int absid = llabs(signed_edge_ids[i]);
+    LWT_ELEMID absid = llabs(signed_edge_ids[i]);
     int found = 0;
     /* Do not add the same edge twice */
     for (j=0; j<numedges; ++j) {
@@ -2106,7 +2079,7 @@ _lwt_AddFaceSplit( LWT_TOPOLOGY* topo,
       /* (2.1) skip edges whose ID is in the list of boundary edges */
       for ( j=0; j<num_signed_edge_ids; ++j )
       {
-        int seid = signed_edge_ids[j]; /* signed ring edge id */
+        LWT_ELEMID seid = signed_edge_ids[j]; /* signed ring edge id */
         if ( seid == e->edge_id )
         {
           /* IDEA: remove entry from signed_edge_ids, to speed next loop ? */
@@ -3412,6 +3385,9 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, LWLINE *geom)
 	  return -1;
   }
   // 3. if any node beside endnodes are found:
+  /* Sweeping isolated nodes in face 0 does not change their face. */
+  const int isolated_in_universal_face = oldedge->face_left == 0 && oldedge->face_right == 0 &&
+      oldedge->next_left == -edge_id && oldedge->next_right == edge_id;
   if ( numnodes > ( 1 + isclosed ? 0 : 1 ) )
   {{
     //   3.2. bail out if any node is in one and not the other
@@ -3420,6 +3396,7 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, LWLINE *geom)
       LWT_ISO_NODE *n = &(nodes[i]);
       if ( n->node_id == oldedge->start_node ) continue;
       if ( n->node_id == oldedge->end_node ) continue;
+      if (isolated_in_universal_face && n->containing_face == 0) continue;
       const POINT2D *pt = getPoint2d_cp(n->geom->point, 0);
       int ocont = ptarray_contains_point_partial(oldedge->geom->points, pt, isclosed, NULL) == LW_INSIDE;
       int ncont = ptarray_contains_point_partial(geom->points, pt, isclosed, NULL) == LW_INSIDE;
@@ -3984,9 +3961,9 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
 	uint64_t i, nedges, nfaces, fields;
 	LWT_ISO_EDGE *edge = NULL;
 	LWT_ISO_EDGE *upd_edge = NULL;
-	LWT_ISO_EDGE upd_edge_left[2];
+	LWT_ISO_EDGE *upd_edge_left = NULL;
 	int nedge_left = 0;
-	LWT_ISO_EDGE upd_edge_right[2];
+	LWT_ISO_EDGE *upd_edge_right = NULL;
 	int nedge_right = 0;
 	LWT_ISO_NODE upd_node[2];
 	int nnode = 0;
@@ -4054,6 +4031,8 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
 	  return -1;
   }
   nedge_left = nedge_right = 0;
+  upd_edge_left = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
+  upd_edge_right = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
   for ( i=0; i<nedges; ++i )
   {
     LWT_ISO_EDGE *e = &(upd_edge[i]);
@@ -4093,31 +4072,25 @@ _lwt_RemEdge( LWT_TOPOLOGY* topo, LWT_ELEMID edge_id, int modFace )
     }
   }
 
+  int update_result = 0;
   if ( nedge_left )
   {
     LWDEBUGF(1, "updating %d 'next_left' edges", nedge_left);
-    /* update edges in upd_edge_left set next_left */
-    int result = lwt_be_updateEdgesById(topo, &(upd_edge_left[0]), nedge_left, LWT_COL_EDGE_NEXT_LEFT);
-    if (result == -1)
-    {
-      _lwt_release_edges(edge, 1);
-      lwfree(upd_edge);
-      lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
-      return -1;
-    }
+    update_result = lwt_be_updateEdgesById(topo, &(upd_edge_left[0]), nedge_left, LWT_COL_EDGE_NEXT_LEFT);
   }
-  if ( nedge_right )
+  if ( update_result != -1 && nedge_right )
   {
     LWDEBUGF(1, "updating %d 'next_right' edges", nedge_right);
-    /* update edges in upd_edge_right set next_right */
-    int result = lwt_be_updateEdgesById(topo, &(upd_edge_right[0]), nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
-    if (result == -1)
-    {
-      _lwt_release_edges(edge, 1);
-      lwfree(upd_edge);
-      lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
-      return -1;
-    }
+    update_result = lwt_be_updateEdgesById(topo, &(upd_edge_right[0]), nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
+  }
+  lwfree(upd_edge_left);
+  lwfree(upd_edge_right);
+  if ( update_result == -1 )
+  {
+    _lwt_release_edges(edge, 1);
+    lwfree(upd_edge);
+    lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
+    return -1;
   }
   LWDEBUGF(1, "releasing %" PRIu64 " updateable edges in %p", nedges, upd_edge);
   lwfree(upd_edge);
@@ -5284,7 +5257,7 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
       -- a projected point internally, so we need another way.
       */
       snaptol = _lwt_minTolerance(prj);
-      snapedge = _lwt_toposnap(g, prj, snaptol);
+      snapedge = lwgeom_snap(g, prj, snaptol);
       snapline = lwgeom_as_lwline(snapedge);
 
       LWDEBUGF(1, "Edge snapped with tolerance %g", snaptol);
@@ -5336,6 +5309,25 @@ _lwt_AddPoint(LWT_TOPOLOGY* topo, LWPOINT* point, double tol, int
         LWDEBUG(1, "Snapping did not move first point");
       }
 #endif
+
+      /* Snapping may also move the last point; preserve its topology node. */
+      getPoint4d_p(e->geom->points, e->geom->points->npoints - 1, &p1);
+      getPoint4d_p(snapline->points, snapline->points->npoints - 1, &p2);
+      LWDEBUGF(1, "Edge last point is %g %g, snapline last point is %g %g",
+               p1.x, p1.y, p2.x, p2.y);
+      if (p1.x != p2.x || p1.y != p2.y)
+      {
+        LWDEBUG(1, "Snapping moved last point, re-adding it");
+        if (LW_SUCCESS != ptarray_insert_point(snapline->points, &p1,
+                                               snapline->points->npoints))
+        {
+          lwgeom_free(prj);
+          lwgeom_free(snapedge);
+          _lwt_release_edges(edges, num);
+          lwerror("Could not preserve snapped edge endpoint");
+          return -1;
+        }
+      }
 
       if ( -1 == lwt_ChangeEdgeGeom( topo, edge_id, snapline ) )
       {
@@ -5950,7 +5942,7 @@ _lwt_AddLine(LWT_TOPOLOGY* topo, LWLINE* line, double tol, int* nedges,
 
     LWDEBUGG(1, elems, "Collected nearby elements");
 
-    tmp = _lwt_toposnap(noded, elems, tol);
+    tmp = lwgeom_snap(noded, elems, tol);
     lwgeom_free(noded);
     noded = tmp;
     LWDEBUGG(1, noded, "Elements-snapped");
@@ -6361,8 +6353,8 @@ typedef struct LWT_ISO_EDGE_TABLE_T {
 static int
 compare_iso_edges_by_id(const void *si1, const void *si2)
 {
-	int a = ((LWT_ISO_EDGE *)si1)->edge_id;
-	int b = ((LWT_ISO_EDGE *)si2)->edge_id;
+	LWT_ELEMID a = ((LWT_ISO_EDGE *)si1)->edge_id;
+	LWT_ELEMID b = ((LWT_ISO_EDGE *)si2)->edge_id;
 	if ( a < b )
 		return -1;
 	else if ( a > b )

@@ -3,6 +3,20 @@ PostGIS 3.4.7
  
 * Bug Fixes *
 
+ - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
+          ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
+          raster data cannot be read (Darafei Praliaskouski)
+ - GT-1095, Keep GEOS simplicity errors distinct from false topology results
+          (Darafei Praliaskouski)
+ - GT-1095, Preserve point-in-curve errors instead of reporting boundary
+          (Darafei Praliaskouski)
+ - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
+          Praliaskouski)
+ - GT-1095, Reject geometry and raster sizes above supported limits
+          (Darafei Praliaskouski)
+ - #5734, Return an empty indexed geography extent after the table is truncated
+          (Darafei Praliaskouski)
+ - Correct the geography line-locate-point error message (Darafei Praliaskouski)
   - #5652, GT-863, Build raster upgrade SQL when raster is disabled (Regina Obe)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)

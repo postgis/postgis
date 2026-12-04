@@ -48,6 +48,7 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	GEOSGeometry *gdiff; /* difference */
 	GEOSGeometry *g1;
 	GEOSGeometry *g2;
+	GBOX box1, box2;
 	int ret;
 
 	/* ASSERT blade_in is LINE or MULTILINE */
@@ -61,6 +62,19 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	 *  2. The lines cross
 	 *      -> Return a collection of all elements resulting from the split
 	 */
+	/* Avoid GEOS predicates and splitting for clearly disjoint inputs. Apart
+	 * from being cheaper, this preserves non-simple lines that some GEOS
+	 * operations cannot safely process. */
+	if (lwgeom_calculate_gbox(lwline_as_lwgeom(lwline_in), &box1) == LW_SUCCESS &&
+	    lwgeom_calculate_gbox(blade_in, &box2) == LW_SUCCESS && !gbox_overlaps_2d(&box1, &box2))
+	{
+		components = lwalloc(sizeof(LWGEOM *));
+		/* GEOS split output drops M, so keep the disjoint result's dimensions
+		 * consistent when other members of the same collection are split. */
+		components[0] =
+		    lwline_as_lwgeom(lwline_force_dims(lwline_in, FLAGS_GET_Z(lwline_in->flags), 0, 0.0, 0.0));
+		return (LWGEOM *)lwcollection_construct(COLLECTIONTYPE, lwline_in->srid, NULL, 1, components);
+	}
 
 	initGEOS(lwgeom_geos_error, lwgeom_geos_error);
 
@@ -114,7 +128,15 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	/* GEOS 3.15 added an explicit splitter. Older GEOS relies on the
 	 * side-effect of GEOSDifference returning the input split at the
 	 * crossing points of the (non-overlapping) blade. */
-	gdiff = GEOSSplit(g1, g2);
+	ret = GEOSIntersects(g1, g2);
+	if (ret == 2)
+	{
+		GEOSGeom_destroy(g1);
+		GEOSGeom_destroy(g2);
+		lwerror("%s", lwgeom_geos_errmsg);
+		return NULL;
+	}
+	gdiff = ret ? GEOSSplit(g1, g2) : GEOSGeom_clone(g1);
 #else
 	gdiff = GEOSDifference(g1, g2);
 #endif
@@ -123,7 +145,7 @@ lwline_split_by_line(const LWLINE *lwline_in, const LWGEOM *blade_in)
 	if (gdiff == NULL)
 	{
 #if POSTGIS_GEOS_VERSION >= 31500
-		lwerror("GEOSSplit: %s", lwgeom_geos_errmsg);
+		lwerror("%s: %s", ret ? "GEOSSplit" : "GEOSGeom_clone", lwgeom_geos_errmsg);
 #else
 		lwerror("GEOSDifference: %s", lwgeom_geos_errmsg);
 #endif

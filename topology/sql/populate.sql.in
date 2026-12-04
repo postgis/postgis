@@ -28,6 +28,8 @@
 -- 3.5527136788005009294e-15 for the starting value of 9.0
 --
 -- }{
+
+
 CREATE OR REPLACE FUNCTION topology._st_mintolerance(ageom Geometry)
   RETURNS float8
 AS $$
@@ -93,6 +95,9 @@ DECLARE
 	nodeid int;
 	rec RECORD;
   containing_face int;
+  seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -152,13 +157,36 @@ BEGIN
 	--
 	-- Get new node id from sequence
 	--
-	FOR rec IN EXECUTE 'SELECT nextval(' ||
-		quote_literal(
-			quote_ident(atopology) || '.node_node_id_seq'
-		) || ')'
-	LOOP
-		nodeid = rec.nextval;
-	END LOOP;
+  SELECT d.refobjid INTO seqid
+  FROM pg_catalog.pg_attribute a
+  JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+  JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_attrdef'::regclass
+                             AND d.objid = ad.oid
+                             AND d.refclassid = 'pg_catalog.pg_class'::regclass
+  JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
+  WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.node', atopology))
+    AND a.attname = 'node_id';
+  IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.node', atopology))
+      AND a.attname = 'node_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
+  IF seqid IS NULL THEN
+    RAISE EXCEPTION 'Could not find a sequence dependency for %.node_id', atopology;
+  END IF;
+  nodeid := pg_catalog.nextval(seqid::regclass)::int;
 
 	--
 	-- Insert the new row
@@ -205,6 +233,9 @@ DECLARE
 	edgeid int;
 	rec RECORD;
   ix geometry;
+  seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
 	--
 	-- Atopology and apoint are required
@@ -333,13 +364,36 @@ BEGIN
 	--
 	-- Get new edge id from sequence
 	--
-	FOR rec IN EXECUTE 'SELECT nextval(' ||
-		quote_literal(
-			quote_ident(atopology) || '.edge_data_edge_id_seq'
-		) || ')'
-	LOOP
-		edgeid = rec.nextval;
-	END LOOP;
+  SELECT d.refobjid INTO seqid
+  FROM pg_catalog.pg_attribute a
+  JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+  JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_attrdef'::regclass
+                             AND d.objid = ad.oid
+                             AND d.refclassid = 'pg_catalog.pg_class'::regclass
+  JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
+  WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', atopology))
+    AND a.attname = 'edge_id';
+  IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', atopology))
+      AND a.attname = 'edge_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
+  IF seqid IS NULL THEN
+    RAISE EXCEPTION 'Could not find a sequence dependency for %.edge_id', atopology;
+  END IF;
+  edgeid := pg_catalog.nextval(seqid::regclass)::int;
 
 	--
 	-- Insert the new row
@@ -446,6 +500,9 @@ DECLARE
   loc float8;
   segnum int;
   numsegs int;
+  seqid oid;
+  default_expr text;
+  sequence_name text;
 BEGIN
   --
   -- Atopology and apoly are required
@@ -605,13 +662,36 @@ BEGIN
   --
   -- Get new face id from sequence
   --
-  FOR rec IN EXECUTE 'SELECT nextval(' ||
-    quote_literal(
-      quote_ident(atopology) || '.face_face_id_seq'
-    ) || ')'
-  LOOP
-    faceid = rec.nextval;
-  END LOOP;
+  SELECT d.refobjid INTO seqid
+  FROM pg_catalog.pg_attribute a
+  JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+  JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_attrdef'::regclass
+                             AND d.objid = ad.oid
+                             AND d.refclassid = 'pg_catalog.pg_class'::regclass
+  JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S'
+  WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.face', atopology))
+    AND a.attname = 'face_id';
+  IF seqid IS NULL THEN
+    SELECT pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
+    INTO default_expr
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+    WHERE a.attrelid = pg_catalog.to_regclass(pg_catalog.format('%I.face', atopology))
+      AND a.attname = 'face_id';
+
+    -- A constant text argument is late-bound and has no pg_depend edge.
+    -- Accept only the built-in nextval call with a literal sequence name.
+    IF default_expr ~ E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$' THEN
+      sequence_name := substring(default_expr FROM E'^nextval\\(\\(''(.*)''::text\\)::regclass\\)$');
+      sequence_name := replace(sequence_name, '''''', '''');
+      seqid := sequence_name::regclass;
+    END IF;
+  END IF;
+
+  IF seqid IS NULL THEN
+    RAISE EXCEPTION 'Could not find a sequence dependency for %.face_id', atopology;
+  END IF;
+  faceid := pg_catalog.nextval(seqid::regclass)::int;
 
   --
   -- Insert new face

@@ -40,7 +40,7 @@ static void RTreeFree(RTREE_NODE* root);
 * Allocate a fresh clean RTREE_POLY_CACHE
 */
 static RTREE_POLY_CACHE*
-RTreeCacheCreate()
+RTreeCacheCreate(void)
 {
 	RTREE_POLY_CACHE* result;
 	result = lwalloc(sizeof(RTREE_POLY_CACHE));

@@ -9,12 +9,15 @@
  *
  **********************************************************************/
 
+#include <ctype.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "CUnit/Basic.h"
 
 #include "liblwgeom_internal.h"
+#include "lwascii.h"
 #include "optionlist.h"
 #include "stringlist.h"
 #include "cu_tester.h"
@@ -270,6 +273,24 @@ static void test_gbox_serialized_size(void)
 	CU_ASSERT_EQUAL(gbox_serialized_size(flags),24);
 }
 
+/* #6153 */
+static void
+test_ascii_bytes(void)
+{
+	CU_ASSERT_PTR_NOT_NULL_FATAL(setlocale(LC_CTYPE, "C"));
+	for (uint32_t i = 0; i < 256; i++)
+	{
+		unsigned char byte = i;
+		bool ascii = byte < 128;
+		char ch;
+		memcpy(&ch, &byte, sizeof(ch));
+		CU_ASSERT_EQUAL(lw_ascii_isspace(ch), ascii && isspace(byte));
+		CU_ASSERT_EQUAL(lw_ascii_isdigit(ch), ascii && isdigit(byte));
+		CU_ASSERT_EQUAL(lw_ascii_tolower(ch), ascii ? tolower(byte) : byte);
+		CU_ASSERT_EQUAL(lw_ascii_toupper(ch), ascii ? toupper(byte) : byte);
+	}
+}
+
 static void test_optionlist(void)
 {
 	size_t sz;
@@ -312,6 +333,12 @@ static void test_optionlist(void)
 	CU_ASSERT_EQUAL(2, sz);
 	CU_ASSERT_STRING_EQUAL("key1=value1", olist[0]);
 	CU_ASSERT_STRING_EQUAL("key2='value2 value3'", olist[1]);
+
+	memset(olist, 0, sizeof(olist));
+	strcpy(input, "Ißİ列=VALUEßİ列");
+	option_list_parse(input, olist);
+	ASSERT_STRING_EQUAL("ißİ列", olist[0]);
+	ASSERT_STRING_EQUAL("VALUEßİ列", olist[1]);
 }
 
 
@@ -359,6 +386,7 @@ void misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_clone);
 	PG_ADD_TEST(suite, test_lwmpoint_from_lwgeom);
 	PG_ADD_TEST(suite, test_gbox_serialized_size);
+	PG_ADD_TEST(suite, test_ascii_bytes);
 	PG_ADD_TEST(suite, test_optionlist);
 	PG_ADD_TEST(suite, test_stringlist);
 }

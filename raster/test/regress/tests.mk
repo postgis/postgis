@@ -10,6 +10,9 @@
 # *
 # **********************************************************************
 
+POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
+INTERRUPTTESTS=@INTERRUPTTESTS@
+
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --raster
 
 override RUNTESTFLAGS_INTERNAL := \
@@ -24,6 +27,10 @@ RASTER_TEST_FIRST = \
 
 RASTER_TEST_LAST = \
 	$(top_srcdir)/raster/test/regress/clean
+
+ifeq ($(INTERRUPTTESTS),yes)
+RASTER_TEST_INTERRUPT = $(top_srcdir)/raster/test/regress/interrupt_pixels
+endif
 
 RASTER_TEST_METADATA = \
 	$(top_srcdir)/raster/test/regress/check_raster_columns \
@@ -128,7 +135,16 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Basic \
 	$(top_srcdir)/raster/test/regress/loader/OverviewNoPadding \
 	$(top_srcdir)/raster/test/regress/loader/Projected \
+	$(top_srcdir)/raster/test/regress/loader/SourceOverview \
+	$(top_srcdir)/raster/test/regress/loader/OverviewAligned \
+	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedSkew \
+	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedFence \
+	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedGrid \
+	$(top_srcdir)/raster/test/regress/loader/OverviewAlignedSourceOverview \
+	$(top_srcdir)/raster/test/regress/loader/SignedPadding \
+	$(top_srcdir)/raster/test/regress/loader/Float64Padding \
 	$(top_srcdir)/raster/test/regress/loader/BasicCopy \
+	$(top_srcdir)/raster/test/regress/loader/MultibyteNames \
 	$(top_srcdir)/raster/test/regress/loader/BasicFilename \
 	$(top_srcdir)/raster/test/regress/loader/BasicOutDB \
 	$(top_srcdir)/raster/test/regress/loader/Tiled10x10 \
@@ -143,6 +159,7 @@ RASTER_TESTS := $(RASTER_TEST_FIRST) \
 	$(RASTER_TEST_PROPS) $(RASTER_TEST_BANDPROPS) \
 	$(RASTER_TEST_UTILITY) $(RASTER_TEST_MAPALGEBRA) $(RASTER_TEST_SREL) \
 	$(RASTER_TEST_BUGS) \
+	$(RASTER_TEST_INTERRUPT) \
 	$(RASTER_TEST_LOADER) \
 	$(RASTER_TEST_LAST)
 

@@ -75,6 +75,7 @@ steps:
     commands:
       - <<: *steps-env
       - <<: *steps-start-postgresql
+      - if test "$${PGIS_GML_MEMORY_TESTS:-0}" = 1; then export PGIS_GML_MEMORY_TESTS=1; fi
       - <<: *steps-pg-test-preinstall
 
   test-install:
@@ -112,6 +113,7 @@ matrix:
       REGRESS_SUITE: preinstall
     - PGVER: "15"
       REGRESS_SUITE: preinstall
+      PGIS_GML_MEMORY_TESTS: "1"
     - PGVER: "12"
       REGRESS_SUITE: install
     - PGVER: "15"

@@ -33,17 +33,39 @@ DECLARE
     sql TEXT;
     detail TEXT;
     hint TEXT;
+    upgrade_extension CONSTANT TEXT := '@POSTGIS_UPGRADE_EXTENSION@';
 BEGIN
 
     -- Try to drop all deprecated functions,
     -- and report failure to do so as a WARNING
     -- for the user to handle.
     --
+    -- The build substitutes the extension name that owns this upgrade script.
+    -- Unpackaged core and raster use the geometry schema; unpackaged topology
+    -- uses its fixed topology schema and also checks its historical public alias.
     FOR rec IN
 
-        SELECT *, oid::regprocedure as proc
-        FROM pg_catalog.pg_proc
-        WHERE proname ~ 'deprecated_by_postgis'
+        SELECT p.*, pg_catalog.format('%I.%I(%s)', n.nspname, p.proname,
+            pg_catalog.pg_get_function_identity_arguments(p.oid)) as proc
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+        WHERE (p.proname ~ 'deprecated_by_postgis'
+               AND p.pronamespace = COALESCE(
+                   (SELECT e.extnamespace FROM pg_catalog.pg_extension e
+                    WHERE e.extname = upgrade_extension),
+                   CASE WHEN upgrade_extension = 'postgis_topology'
+                        THEN pg_catalog.to_regnamespace('topology')
+                        ELSE (SELECT t.typnamespace
+                              FROM pg_catalog.pg_type t
+                              JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+                              JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+                              WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
+                              ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+                              LIMIT 1)
+                   END))
+            OR (upgrade_extension = 'postgis_topology'
+                AND n.nspname = 'public'
+                AND p.proname = 'postgis_topology_scripts_installed')
 
     LOOP --{
 
@@ -76,8 +98,8 @@ BEGIN
                 rec.proc, SQLERRM
             USING DETAIL = detail, HINT = hint;
 
-            -- Drop the function from any extension it is part of
-            -- so dump/reloads still work
+            -- Detach only true membership in the extension being upgraded,
+            -- so dump/reloads still work without changing other dependencies
             FOR extrec IN
                 SELECT e.extname
                 FROM
@@ -87,7 +109,9 @@ BEGIN
                     d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND
                     d.refobjid = e.oid AND
                     d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass AND
-                    d.objid = rec.proc::oid
+                    d.objid = rec.oid AND
+                    d.deptype = 'e' AND
+                    e.extname = upgrade_extension
             LOOP
                 RAISE DEBUG 'Unpackaging % from extension %', rec.proc, extrec.extname;
                 sql := pg_catalog.format('ALTER EXTENSION %I DROP FUNCTION %s', extrec.extname, rec.proc);

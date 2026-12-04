@@ -21,10 +21,15 @@
  * Copyright 2009-2014 Sandro Santilli <strk@kbt.io>
  * Copyright 2008 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2001-2003 Refractions Research Inc.
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
 #include "../postgis_config.h"
+
+/* C */
+#include <errno.h>
+#include <limits.h>
 
 /* PostgreSQL */
 #include "postgres.h"
@@ -1107,6 +1112,41 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+/*
+ * Read the quad_segs buffer parameter. GEOS treats zero as a bevel join and
+ * negative values as mitre limits, so preserve the historical atoi() input
+ * behavior while rejecting values that overflow GEOS's arithmetic.
+ *
+ * GEOS works out the segments of a full circle as 4 * quadrantSegments in an
+ * int, so from 2^29 upwards that product overflows and the buffer comes back
+ * as POLYGON EMPTY with no indication that anything went wrong. atoi() on the
+ * way in has its own overflow for a value that does not fit an int at all.
+ * Both now say so instead.
+ *
+ */
+static bool
+parse_quadrant_segments(const char *val, int *quadsegs)
+{
+	char *end;
+	long parsed;
+
+	errno = 0;
+	parsed = strtol(val, &end, 10);
+	if (errno != 0 || end == val || parsed < INT_MIN + 1 || parsed > INT_MAX / 4)
+	{
+		if (parsed > INT_MAX / 4 && errno == 0)
+			lwpgerror("quad_segs is too large: %s (maximum %d)", val, INT_MAX / 4);
+		else if (parsed < INT_MIN + 1 && errno == 0)
+			lwpgerror("quad_segs is too small: %s (minimum %d)", val, INT_MIN + 1);
+		else
+			lwpgerror("Invalid buffer parameter: quad_segs=%s", val);
+		return false;
+	}
+
+	*quadsegs = (int)parsed;
+	return true;
+}
+
 PG_FUNCTION_INFO_V1(buffer);
 Datum
 buffer(PG_FUNCTION_ARGS)
@@ -1260,7 +1300,8 @@ buffer(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else if (!strcmp(key, "side"))
 			{
@@ -1495,7 +1536,8 @@ ST_OffsetCurve(PG_FUNCTION_ARGS)
 			else if (!strcmp(key, "quad_segs"))
 			{
 				/* quadrant segments is an int */
-				quadsegs = atoi(val);
+				if (!parse_quadrant_segments(val, &quadsegs))
+					break;
 			}
 			else
 			{
@@ -1663,6 +1705,7 @@ ST_ClipByBox2d(PG_FUNCTION_ARGS)
 	GSERIALIZED *result;
 	LWGEOM *lwgeom1, *lwresult;
 	GBOX bbox1 = {0};
+	GBOX box2 = {0};
 	GBOX *bbox2;
 	uint8_t type;
 	int32_t srid;
@@ -1674,9 +1717,17 @@ ST_ClipByBox2d(PG_FUNCTION_ARGS)
 		PG_RETURN_DATUM(PG_GETARG_DATUM(geom_idx));
 	}
 
-	/* WARNING: this is really a BOX2DF, use only xmin and ymin fields */
-	bbox2 = (GBOX *)PG_GETARG_POINTER(box2d_idx);
-	bbox2->flags = 0;
+	/* Copy into a local box so we do not mutate the caller's box2d datum in
+	 * place. WARNING: this is really a BOX2DF, use only xmin/xmax/ymin/ymax. */
+	{
+		GBOX *input_box = (GBOX *)PG_GETARG_POINTER(box2d_idx);
+		box2.xmin = input_box->xmin;
+		box2.xmax = input_box->xmax;
+		box2.ymin = input_box->ymin;
+		box2.ymax = input_box->ymax;
+		box2.flags = 0;
+	}
+	bbox2 = &box2;
 
 	/* If bbox1 is strictly contained by bbox2, return input geometry */
 	if (bbox2->xmin < bbox1.xmin && bbox2->xmax > bbox1.xmax && bbox2->ymin < bbox1.ymin &&
@@ -2886,11 +2937,6 @@ issimple(PG_FUNCTION_ARGS)
 	result = lwgeom_is_simple(lwgeom_in);
 	lwgeom_free(lwgeom_in);
 	PG_FREE_IF_COPY(geom, 0);
-
-	if (result == -1)
-	{
-		PG_RETURN_NULL(); /*never get here */
-	}
 
 	PG_RETURN_BOOL(result);
 }

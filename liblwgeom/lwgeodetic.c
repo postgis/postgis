@@ -20,6 +20,7 @@
  *
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright 2009 David Skea <David.Skea@gov.bc.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -947,30 +948,19 @@ sphere_distance_cartesian(const POINT3D *s, const POINT3D *e)
  * Given two points on a unit sphere, calculate the direction from s to e.
  */
 double
-sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, double d)
+sphere_direction(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e, __attribute__((__unused__)) double d)
 {
-	double heading = 0.0;
-	double f;
+	double heading;
 
 	/* Starting from the poles? Special case. */
 	if (FP_IS_ZERO(cos(s->lat)))
 		return (s->lat > 0.0) ? M_PI : 0.0;
 
-	f = (sin(e->lat) - sin(s->lat) * cos(d)) / (sin(d) * cos(s->lat));
-	if (FP_EQUALS(f, 1.0))
-		heading = 0.0;
-	else if (FP_EQUALS(f, -1.0))
-		heading = M_PI;
-	else if (fabs(f) > 1.0)
-	{
-		LWDEBUGF(4, "f = %g", f);
-		heading = acos(f);
-	}
-	else
-		heading = acos(f);
-
-	if (sin(e->lon - s->lon) < 0.0)
-		heading = -1 * heading;
+	/* The heading is read from both components of the initial bearing: its
+	 * cosine alone rounds outside [-1, 1] for two points on one meridian,
+	 * where acos() answers NaN */
+	heading = atan2(sin(e->lon - s->lon) * cos(e->lat),
+			cos(s->lat) * sin(e->lat) - sin(s->lat) * cos(e->lat) * cos(e->lon - s->lon));
 
 	return heading;
 }
@@ -1321,16 +1311,17 @@ sphere_project(const GEOGRAPHIC_POINT *r, double distance, double azimuth, GEOGR
 	double lon1 = r->lon;
 	double lat2, lon2;
 
-	lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
-
-	/* If we're going straight up or straight down, we don't need to calculate the longitude */
-	/* TODO: this isn't quite true, what if we're going over the pole? */
-	if (FP_EQUALS(azimuth, M_PI) || FP_EQUALS(azimuth, 0.0))
+	/* A meridional path changes longitude when it crosses either pole. */
+	int is_meridional = FP_IS_ZERO(azimuth);
+	if (FP_EQUALS(fabs(azimuth), M_PI) || is_meridional)
 	{
-		lon2 = r->lon;
+		double meridian_lat = lat1 + (is_meridional ? d : -d);
+		lon2 = cos(meridian_lat) < 0.0 ? lon1 + M_PI : lon1;
+		lat2 = latitude_radians_normalize(meridian_lat);
 	}
 	else
 	{
+		lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(azimuth));
 		lon2 = lon1 + atan2(sin(azimuth) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2));
 	}
 
@@ -2323,6 +2314,8 @@ lwgeom_distance_spheroid(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, const SPH
 		for (i = 0; i < col->ngeoms; i++)
 		{
 			double geom_distance = lwgeom_distance_spheroid(col->geoms[i], lwgeom2, spheroid, tolerance);
+			if (geom_distance < 0.0)
+				continue;
 			if (geom_distance < distance)
 				distance = geom_distance;
 			if (distance <= tolerance)
@@ -2341,6 +2334,8 @@ lwgeom_distance_spheroid(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, const SPH
 		for (i = 0; i < col->ngeoms; i++)
 		{
 			double geom_distance = lwgeom_distance_spheroid(lwgeom1, col->geoms[i], spheroid, tolerance);
+			if (geom_distance < 0.0)
+				continue;
 			if (geom_distance < distance)
 				distance = geom_distance;
 			if (distance <= tolerance)
@@ -2422,6 +2417,8 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 
 		for (i = 0; i < col->ngeoms; i++)
 		{
+			if (lwgeom_is_empty(col->geoms[i]))
+				continue;
 			if (lwgeom_covers_lwgeom_sphere(col->geoms[i], lwgeom2))
 			{
 				return LW_TRUE;
@@ -2438,6 +2435,8 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 
 		for (i = 0; i < col->ngeoms; i++)
 		{
+			if (lwgeom_is_empty(col->geoms[i]))
+				continue;
 			if (!lwgeom_covers_lwgeom_sphere(lwgeom1, col->geoms[i]))
 			{
 				return LW_FALSE;
@@ -2651,9 +2650,14 @@ lwpoly_intersects_line(const LWPOLY *lwpoly, const POINTARRAY *line)
 {
 	uint32_t i, j, k;
 	POINT3D pa1, pa2, pb1, pb2;
+
+	/* Nulls and empties don't intersect anything */
+	if (!lwpoly || lwgeom_is_empty((LWGEOM *)lwpoly) || !line || line->npoints == 0)
+		return LW_FALSE;
+
 	for (i = 0; i < lwpoly->nrings; i++)
 	{
-		for (j = 0; j < lwpoly->rings[i]->npoints - 1; j++)
+		for (j = 0; j + 1 < lwpoly->rings[i]->npoints; j++)
 		{
 			const POINT2D *a1 = getPoint2d_cp(lwpoly->rings[i], j);
 			const POINT2D *a2 = getPoint2d_cp(lwpoly->rings[i], j + 1);
@@ -2662,7 +2666,7 @@ lwpoly_intersects_line(const LWPOLY *lwpoly, const POINTARRAY *line)
 			ll2cart(a1, &pa1);
 			ll2cart(a2, &pa2);
 
-			for (k = 0; k < line->npoints - 1; k++)
+			for (k = 0; k + 1 < line->npoints; k++)
 			{
 				const POINT2D *b1 = getPoint2d_cp(line, k);
 				const POINT2D *b2 = getPoint2d_cp(line, k + 1);
@@ -2694,6 +2698,10 @@ lwline_covers_lwpoint(const LWLINE *lwline, const LWPOINT *lwpoint)
 	uint32_t i;
 	GEOGRAPHIC_POINT p;
 	GEOGRAPHIC_EDGE e;
+
+	/* Nulls and empties cover nothing */
+	if (!lwline || lwgeom_is_empty((LWGEOM *)lwline) || !lwpoint || lwgeom_is_empty((LWGEOM *)lwpoint))
+		return LW_FALSE;
 
 	for (i = 0; i < lwline->points->npoints - 1; i++)
 	{
@@ -2727,6 +2735,10 @@ lwline_covers_lwline(const LWLINE *lwline1, const LWLINE *lwline2)
 	GEOGRAPHIC_POINT p1, p2;
 	int start = LW_FALSE;
 	int changed = LW_FALSE;
+
+	/* Nulls and empties cover nothing */
+	if (!lwline1 || lwgeom_is_empty((LWGEOM *)lwline1) || !lwline2 || lwgeom_is_empty((LWGEOM *)lwline2))
+		return LW_FALSE;
 
 	/* first point on line */
 	if (!lwline_covers_lwpoint(lwline1, lwline_get_lwpoint(lwline2, 0)))

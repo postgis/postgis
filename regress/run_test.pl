@@ -866,6 +866,7 @@ sub run_simple_sql
 	my $cmd = "psql -v \"VERBOSITY=terse\" "
 		. " -v \"regdir=$REGDIR\""
 		. " -v \"top_builddir=$TOP_BUILDDIR\""
+		. " -v \"schema=$OPT_SCHEMA.\""
 		. " -tXAq $DB < $sql > $tmpfile 2>&1";
 	#print($cmd);
 	my $rv = system($cmd);
@@ -1582,6 +1583,8 @@ sub load_sql_file
 		$cmd .= "-c 'SET search_path TO $OPT_SCHEMA,topology'";
 		$cmd .= " -v \"opt_dumprestore=${OPT_DUMPRESTORE}\"";
 		$cmd .= " -v \"regdir=$REGDIR\"";
+		$cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
+		$cmd .= " -v \"staged_scripts_dir=$STAGED_SCRIPTS_DIR\"";
 		$cmd .= " -Xf $file $DB >> $REGRESS_LOG 2>&1";
 		#print "  $file\n" if $VERBOSE;
 		my $rv = system($cmd);
@@ -2148,7 +2151,10 @@ ORDER BY 1;
 sub dump_db
 {
     my $rv;
-    my $DBDUMP = $TMPDIR . '/' . $DB . '.dump';
+    # Exercise restore with a space in the archive path.
+    my $dumpdir = "$TMPDIR/dump files";
+    mkpath $dumpdir;
+    my $DBDUMP = "$dumpdir/$DB.dump";
 
     foreach my $hook (@OPT_HOOK_BEFORE_DUMP)
     {
@@ -2158,7 +2164,7 @@ sub dump_db
 
     print "Dumping database '${DB}'\n";
 
-    $rv = system("pg_dump -Fc -f${DBDUMP} ${DB} >> $REGRESS_LOG 2>&1");
+    $rv = system("pg_dump -Fc -f \"${DBDUMP}\" ${DB} >> $REGRESS_LOG 2>&1");
     if ( $rv ) {
         fail("Could not dump ${DB}", $REGRESS_LOG);
         return undef;
@@ -2186,10 +2192,10 @@ sub restore_db
 
     if ( $ext_dump ) {
         print "Restoring database '${DB}' using pg_restore\n";
-        $rv = system("pg_restore -d ${DB} ${DBDUMP} >> $REGRESS_LOG 2>&1");
+        $rv = system("pg_restore -d ${DB} \"${DBDUMP}\" >> $REGRESS_LOG 2>&1");
     } else {
         print "Restoring database '${DB}' using postgis_restore.pl\n";
-        my $cmd = postgis_restore() . " ${DBDUMP} | psql --set ON_ERROR_STOP=1 -X ${DB} >> $REGRESS_LOG 2>&1";
+        my $cmd = postgis_restore() . " \"${DBDUMP}\" | psql --set ON_ERROR_STOP=1 -X ${DB} >> $REGRESS_LOG 2>&1";
         $rv = system($cmd);
     }
     if ( $rv ) {

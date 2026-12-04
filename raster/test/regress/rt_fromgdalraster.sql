@@ -80,3 +80,27 @@ SELECT
 	ST_SummaryStats(rast, 3)
 FROM foo
 ORDER BY rid;
+
+-- A GDAL read error must release /vsimem/in.dat so the next import can use it.
+SET postgis.enable_outdb_rasters = true;
+SET postgis.gdal_enabled_drivers = 'GTiff VRT';
+DO $test$
+DECLARE
+	bad_vrt bytea := convert_to(
+		'<VRTDataset rasterXSize="1" rasterYSize="1"><VRTRasterBand dataType="Byte" band="1"><SimpleSource><SourceFilename relativeToVRT="0">/nonexistent/postgis-vrt-source.tif</SourceFilename><SourceBand>1</SourceBand><SrcRect xOff="0" yOff="0" xSize="1" ySize="1"/><DstRect xOff="0" yOff="0" xSize="1" ySize="1"/></SimpleSource></VRTRasterBand></VRTDataset>',
+		'UTF8');
+BEGIN
+	BEGIN
+		PERFORM ST_FromGDALRaster(bad_vrt);
+		RAISE EXCEPTION 'expected unreadable VRT source to fail';
+	EXCEPTION WHEN OTHERS THEN
+		IF SQLERRM = 'expected unreadable VRT source to fail' THEN
+			RAISE;
+		END IF;
+	END;
+	PERFORM ST_FromGDALRaster(ST_AsGDALRaster(
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), '8BUI'), 'GTiff'));
+END
+$test$;
+RESET postgis.enable_outdb_rasters;
+SET postgis.gdal_enabled_drivers = 'GTiff PNG';
