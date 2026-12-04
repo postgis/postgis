@@ -72,6 +72,11 @@ PG61|
 PG62|POLYGON((0 100,0 90,10 90,10 100,0 100))
 PG63|100|t
 PG64|
+#6098.MultiPolygon|t
+#6098.GeometryCollection|t
+#6098.OppositeWinding|t
+MVT same-wound hole|300
+MVT island in hole|272
 PG65|1|POLYGON((80 20,80 80,20 80,20 20,80 20))
 PG65|2|POLYGON((80 20,80 80,20 80,20 20,80 20))
 PG65|3|POLYGON((20 80,20 20,80 20,80 80,20 80))
@@ -179,3 +184,7 @@ ERROR:  pgis_asmvt_transfn: parameter row cannot be other than a rowtype
 POINT EMPTY|1a0f0a0474657374120218012880207802
 cstring ownership|179
 EL1|t
+R2.a|396
+R2.b|396
+R2.c|387
+R2.d|396
