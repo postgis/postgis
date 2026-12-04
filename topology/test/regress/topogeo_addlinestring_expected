@@ -224,3 +224,5 @@ b5234.0|1
 b5234.1|1
 t5568|invalidities at start|
 t5568|invalidities at end|
+#5310|cyclic_linework_preserved
+#5310|open_and_zero_tolerance_unchanged
