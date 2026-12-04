@@ -80,6 +80,10 @@ jobs:
             echo "===== $f ====="
             sed -n '1,400p' "$f"
           done
+          if [ -f logfile ]; then
+            echo "===== PostgreSQL server logfile ====="
+            cat logfile
+          fi
           echo "::endgroup::"
           exit "$status"
         }
