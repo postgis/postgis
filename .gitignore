@@ -123,13 +123,11 @@ liblwgeom/liblwgeom.h
 liblwgeom/Makefile
 libtool
 loader/cunit/cu_tester
-loader/cunit/cu_shp2pgsql_gui_test
 loader/cunit/Makefile
 loader/Makefile
 loader/pgsql2shp
 loader/postgis
 loader/shp2pgsql
-loader/shp2pgsql-gui
 ltmain.sh
 macros/libtool.m4
 macros/lt~obsolete.m4

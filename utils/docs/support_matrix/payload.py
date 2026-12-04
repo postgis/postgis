@@ -232,7 +232,6 @@ PROJECT_URLS = {
     "cgal": "https://www.cgal.org/",
     "cunit": "https://cunit.sourceforge.net/",
     "gettext": "https://www.gnu.org/software/gettext/",
-    "gtk2": "https://www.gtk.org/",
     "wagyu": "https://github.com/mapbox/wagyu",
     "ryu": "https://github.com/ulfjack/ryu",
     "flatgeobuf": "https://flatgeobuf.org/",

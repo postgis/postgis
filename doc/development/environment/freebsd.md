@@ -12,7 +12,7 @@ when checking platform-specific dependencies or flags.
 At the time of this note, the job runs FreeBSD 14.3 through
 `vmactions/freebsd-vm`, switches the package repository from quarterly to
 latest, installs PostgreSQL 17 packages, and builds with clang through ccache.
-It builds the topology, SFCGAL, and protobuf paths, but disables raster and GUI:
+It builds the topology, SFCGAL, and protobuf paths, but disables raster:
 
 ```sh
 sed -i.bak \
@@ -49,7 +49,6 @@ find . -name "*.pl" | xargs sed -i '' 's|/usr/bin/perl|/usr/bin/env perl|'
   CFLAGS="-isystem /usr/local/include -Wall -fno-omit-frame-pointer -Werror" \
   LDFLAGS="-L/usr/local/lib" \
   --with-libiconv-prefix=/usr/local \
-  --without-gui \
   --with-topology \
   --without-raster \
   --with-sfcgal=/usr/local/bin/sfcgal-config \

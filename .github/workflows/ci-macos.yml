@@ -103,7 +103,6 @@ jobs:
 
           ./autogen.sh
           ./configure \
-            --without-gui \
             --without-interrupt-tests \
             --with-topology \
             --without-raster \

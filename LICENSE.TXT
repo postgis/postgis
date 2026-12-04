@@ -39,9 +39,7 @@ These are under a BSD-3-Clause license - refer to doc/xsl/LICENSE file
 
 -- Files under macros/ are imported third-party build macros. Where a file
 contains a copyright, copying notice, or special exception, that file notice is
-authoritative for redistribution. macros/gtk-2.0.m4 contains Owen Taylor's
-AM_PATH_GTK_2_0 macro and currently carries author attribution but no embedded
-copying notice.
+authoritative for redistribution.
 
 -- extras/ogc_test_suite/1_schema.sql and 2_queries.sql are adapted from the
 1998 Open GIS Consortium Simple Features conformance test suite. The files

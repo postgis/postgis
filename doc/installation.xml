@@ -273,15 +273,6 @@ sh autogen.sh
       <link xlink:href="https://www.gnu.org/software/gettext/">https://www.gnu.org/software/gettext/</link>.
     </para>
     </listitem>
-    <listitem>
-    <para>
-      GTK (requires GTK+2.0, 2.8+) to compile the shp2pgsql-gui shape file loader.
-      <link xlink:href="http://www.gtk.org/">
-      http://www.gtk.org/
-      </link>
-      .
-    </para>
-    </listitem>
 
     <listitem>
     <para>
@@ -534,15 +525,6 @@ sh autogen.sh
     </varlistentry>
 
     <varlistentry>
-      <term><option>--with-gui</option></term>
-      <listitem>
-      <para>
-        Compile the data import GUI (requires GTK+2.0).  This will create shp2pgsql-gui graphical interface
-        to shp2pgsql.
-      </para>
-      </listitem>
-    </varlistentry>
-    <varlistentry>
       <term><option>--without-raster</option></term>
       <listitem>
       <para>
@@ -564,8 +546,7 @@ sh autogen.sh
       <para>
         By default PostGIS will try to detect gettext support and compile with it, however if you run into incompatibility issues that
         cause breakage of loader, you can disable it entirely with this command.  Refer to ticket <link xlink:href="http://trac.osgeo.org/postgis/ticket/748">http://trac.osgeo.org/postgis/ticket/748</link> for an example issue solved by configuring with this.
-        NOTE: that you aren't missing much by turning this off.  This is used for international help/label support for the GUI loader which is not yet documented
-        and still experimental.
+        Gettext localizes messages of the loader and dumper command-line tools.
       </para>
       </listitem>
     </varlistentry>
@@ -897,8 +878,6 @@ Running tests
 
 Run tests: 51
 Failed: 0
-
--- if you built --with-gui, you should see this too
 
      CUnit - A unit testing framework for C - Version 2.1-2
      http://cunit.sourceforge.net/

@@ -96,7 +96,6 @@ jobs:
               CFLAGS="-isystem /usr/local/include -Wall -fno-omit-frame-pointer -Werror" \
               LDFLAGS="-L/usr/local/lib" \
               --with-libiconv-prefix=/usr/local \
-              --without-gui \
               --with-topology \
               --without-raster \
               --with-sfcgal=/usr/local/bin/sfcgal-config \
