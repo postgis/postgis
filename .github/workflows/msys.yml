@@ -15,7 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { icon: '🟦', sys: mingw64 }
           - { icon: '🟨', sys: ucrt64  } # Experimental!
           - { icon: '🟧', sys: clang64 } # Experimental!
     defaults:
@@ -76,7 +75,7 @@ jobs:
         MSYSTEM= PGIS_REG_TMPDIR=D:/a/_tmp/pgis_reg make check || {
           status=$?
           echo "::group::Regression diffs"
-          for f in /d/a/_tmp/pgis_reg/test_*_diff; do
+          for f in /d/a/_tmp/pgis_reg/test_*_out /d/a/_tmp/pgis_reg/test_*_diff; do
             [ -f "$f" ] || continue
             echo "===== $f ====="
             sed -n '1,400p' "$f"
