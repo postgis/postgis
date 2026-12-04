@@ -3521,15 +3521,44 @@ the vertex is NOT an endpoint of the segment but the distance between
 them is below the given tolerance.
                 </para>
 
+                <para>
+Each pair can indicate a snapping opportunity missed at the given tolerance.
+A pair does not by itself make the topology invalid, and rebuilding with this
+tolerance does not guarantee that the vertex and the segment are joined.
+                </para>
+
+                <para>
+The tolerance is independent of the one the topology was built with. With a
+larger tolerance the function also reports vertices that lie closer than
+that to a node where their edge meets another edge, since they are within the
+tolerance of a segment of that other edge incident to the node.
+                </para>
+
+                <para>
+The number of rows is not the number of problems: a vertex is reported once
+for every segment it is close to, so one spot can give several rows, and
+splitting an edge there can give more.
+                </para>
+
                 <!-- use this format if new function -->
                 <para role="availability" conformance="3.7">Availability: 3.7</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<para>The second line ends 0.1 from the first one. Built with tolerance 0.2 the lines are not joined and the topology is valid, yet the function reports the end vertex at the same tolerance.</para>
+				<programlisting language="sql">SELECT topology.CreateTopology('fvsp_example', 0, 0);
+SELECT topology.TopoGeo_AddLineString('fvsp_example', 'LINESTRING(0 0,10 0)', 0.2);
+SELECT topology.TopoGeo_AddLineString('fvsp_example', 'LINESTRING(5 0.1,5 5)', 0.2);
+SELECT seg_edge, vert_edge, ST_AsText(vert_geom)
+FROM topology.FindVertexSegmentPairsBelowDistance('fvsp_example', 0.2);</programlisting>
 			</refsection>
 
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
 				<para>
-<xref linkend="ValidateTopologyPrecision"/>
+<xref linkend="ValidateTopologyPrecision"/>, <xref linkend="TopoGeo_AddPoint"/>
 				</para>
 			</refsection>
 		</refentry>
