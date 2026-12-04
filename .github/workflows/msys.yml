@@ -89,6 +89,10 @@ jobs:
             echo "===== regress_log.tmp ====="
             cat /d/a/_tmp/pgis_reg/regress_log.tmp
           fi
+          if [ -f logfile ]; then
+            echo "===== PostgreSQL server logfile ====="
+            cat logfile
+          fi
           echo "::endgroup::"
           exit "$status"
         }
