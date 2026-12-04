@@ -894,6 +894,15 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
       For geography, a distance tolerance of 0.00001 meters is used
       (so points that are very close are considered to intersect).</para>
 
+      <para>
+      For geometry no tolerance is used: the test is exact.
+      A point computed on a line, for example by <xref linkend="ST_ClosestPoint"/>
+      or <xref linkend="ST_LineInterpolatePoint"/>, is rounded to the nearest
+      coordinates a floating point number can hold, and those are usually a hair
+      off the line. Such a point does not intersect the line it was computed from.
+      To test whether a computed point lies on a line use
+      <xref linkend="ST_DWithin"/> with a small distance.</para>
+
     <para>In mathematical terms:
     <emphasis>ST_Intersects(A, B) ⇔ A ⋂ B ≠ ∅ </emphasis></para>
 
@@ -939,6 +948,17 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
 <screen role="visual-primary text-primary">f</screen>
 <programlisting language="sql">SELECT ST_Intersects('POINT(0 0)'::geometry, 'LINESTRING ( 0 0,0 2 )'::geometry);</programlisting>
 <screen role="visual-primary text-primary">t</screen>
+<para>The closest point on a line to another point is computed, so it is
+not exactly on the line. <code>ST_Intersects</code> is false; <code>ST_DWithin</code> finds it.</para>
+<programlisting language="sql">SELECT ST_AsText(pt) AS closest_point,
+       ST_Intersects(pt, line) AS intersects,
+       ST_DWithin(pt, line, 1e-9) AS dwithin
+FROM (SELECT line, ST_ClosestPoint(line, 'POINT(1 1)') AS pt
+      FROM (SELECT 'LINESTRING(0 0,3 1)'::geometry AS line) AS l) AS t;</programlisting>
+<screen role="text-primary"> closest_point  | intersects | dwithin
+----------------+------------+---------
+ POINT(1.2 0.4) | f          | t
+(1 row)</screen>
 <para>This example looks up rows in a table; for faster lookup, the geometry column should have a GiST index.</para>
 <programlisting language="sql" role="requires-external-state">SELECT id, name FROM cities WHERE ST_Intersects(geom, 'SRID=4326;POLYGON((28 53,27.707 52.293,27 52,26.293 52.293,26 53,26.293 53.707,27 54,27.707 53.707,28 53))');</programlisting>
 <screen role="text-primary"> id | name
@@ -955,7 +975,7 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
     </refsection>
     <refsection>
       <title>See Also</title>
-      <para><xref linkend="geometry_overlaps"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Disjoint"/></para>
+      <para><xref linkend="geometry_overlaps"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Disjoint"/>, <xref linkend="ST_DWithin"/></para>
     </refsection>
   </refentry>
 
