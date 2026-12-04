@@ -56,3 +56,15 @@ t1946.0|1
 t1946.1|2
 t1946.2|1
 t1946.end|Topology 'bug1946' dropped
+t5310.setup|t
+t5310.first|1
+t5310.second|1
+t5310.face_hole_equals_expected|t
+t5310.hole_faces|1
+t5310.valid|0
+t5310.end|Topology 't5310' dropped
+t5310.triangle.setup|t
+t5310.triangle|1
+t5310.triangle.equals|t
+t5310.triangle.valid|0
+t5310.triangle.end|Topology 't5310_triangle' dropped

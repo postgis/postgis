@@ -245,6 +245,8 @@ PostGIS 3.3.11
           Tiger Data, Darafei Praliaskouski)
  - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
+          (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
 PostGIS 3.3.10
 2026-04-14
 
