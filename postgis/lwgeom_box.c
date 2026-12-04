@@ -28,11 +28,15 @@
 #include "access/gist.h"
 #include "access/itup.h"
 #include "fmgr.h"
+#include "../postgis_config.h"
+#if POSTGIS_PGSQL_VERSION >= 120
 #include "optimizer/optimizer.h"
+#else
+#include "optimizer/var.h"
+#endif
 #include "utils/elog.h"
 #include "utils/geo_decls.h"
 
-#include "../postgis_config.h"
 #include "lwgeom_pg.h"
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"

@@ -111,6 +111,8 @@ while(my $l = <DATA>) {
   chop($l);
   print STDERR "DATA: $l\n" if $DEBUG;
   $l =~ s/\s//g;
+  # The dump signature is normalized from SHELLTYPE to TYPE below.
+  $l =~ s/^SHELLTYPE/TYPE/;
   $skip{$l} = 1;
 }
 
@@ -706,7 +708,6 @@ FUNCTION st_min4ma(double precision[], text, text[])
 FUNCTION st_mindist4ma(double precision[], integer[], text[])
 FUNCTION st_range4ma(double precision[], integer[], text[])
 FUNCTION st_range4ma(double precision[], text, text[])
-FUNCTION st_rastertoworldcoord(raster, integer, integer)
 FUNCTION _st_roughness4ma(double precision[], integer[], text[])
 FUNCTION st_setvalues(raster, integer, integer, integer, double precision[], boolean[], boolean)
 FUNCTION _st_setvalues(raster, integer, integer, integer, double precision[], boolean[], boolean, double precision, boolean)

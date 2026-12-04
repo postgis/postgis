@@ -3,6 +3,8 @@ PostGIS 3.3.11
 
 * Bug Fixes and Enhancements *
 
+ - Preserve PostgreSQL 11 compatibility in backported raster and envelope code (Darafei Praliaskouski)
+ - Keep restore signatures complete when upgrade function drops span lines (Darafei Praliaskouski)
  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
           ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
           raster data cannot be read (Darafei Praliaskouski)

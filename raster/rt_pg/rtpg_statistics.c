@@ -1805,10 +1805,16 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 		}
 
 		/* Resolve the raster type in the function's schema. */
+#if POSTGIS_PGSQL_VERSION >= 120
 		raster_type_oid = GetSysCacheOid2(TYPENAMENSP,
 						  Anum_pg_type_oid,
 						  PointerGetDatum("raster"),
 						  ObjectIdGetDatum(get_func_namespace(fcinfo->flinfo->fn_oid)));
+#else
+		raster_type_oid = GetSysCacheOid2(TYPENAMENSP,
+						  PointerGetDatum("raster"),
+						  ObjectIdGetDatum(get_func_namespace(fcinfo->flinfo->fn_oid)));
+#endif
 		if (!OidIsValid(raster_type_oid))
 			elog(ERROR, "RASTER_valueCountCoverage: raster type is not installed");
 

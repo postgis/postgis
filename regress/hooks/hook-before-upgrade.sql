@@ -8,6 +8,17 @@ ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
 \endif
 
+-- Keep geometry_columns from binding an overload in a writable schema.
+-- Create it after restore so the test fixture is not dumped and recreated.
+CREATE FUNCTION public.acldefault(pg_catalog.text, pg_catalog.oid)
+RETURNS pg_catalog.aclitem[]
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'public.acldefault(text,oid) must not be called';
+END;
+$$;
+
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),

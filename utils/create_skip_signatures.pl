@@ -132,10 +132,28 @@ sub handle_function_signature {
 }
 
 my $in_signature_array = 0;
+my $pending_function_drop;
 
 while (<>)
 {
 	#print "XXX 0 $_";
+
+	# Function signatures may be formatted across lines. Keep collecting the
+	# DROP statement so the generated restore skip list remains complete.
+	if ( defined $pending_function_drop )
+	{
+		$pending_function_drop .= $_;
+		if ( /;/ )
+		{
+			my $line = $pending_function_drop;
+			$line =~ s/DROP FUNCTION IF EXISTS //;
+			$line =~ s/ *--.*//;
+			$line =~ s/\s+/ /g;
+			handle_function_signature($line);
+			undef $pending_function_drop;
+		}
+		next;
+	}
 
 	# Retired function signatures listed for a DO block loop
 	# EXAMPLE: FOREACH signature IN ARRAY ARRAY[
@@ -189,17 +207,18 @@ while (<>)
 	# Function signature
 	elsif ( /^DROP FUNCTION IF EXISTS/ )
 	{
-		my $origline = $_;
-		my $line = $origline;
-
-		$line =~ s/DROP FUNCTION IF EXISTS //;
-
-		# We don't want to ALWAYS strip comments
-		# because we might handle 'Replaces' comment
-		# at some point
-		$line =~ s/ *--.*//;
-
-		handle_function_signature($line);
+		$pending_function_drop = $_;
+		if ( /;/ )
+		{
+			my $line = $pending_function_drop;
+			$line =~ s/DROP FUNCTION IF EXISTS //;
+			# We don't want to ALWAYS strip comments because we might handle
+			# 'Replaces' comment at some point.
+			$line =~ s/ *--.*//;
+			$line =~ s/\s+/ /g;
+			handle_function_signature($line);
+			undef $pending_function_drop;
+		}
 	}
 
 	# Deprecated function signature

@@ -25,13 +25,17 @@
 
 #include "postgres.h"
 #include "fmgr.h"
+#include "../postgis_config.h"
+#if POSTGIS_PGSQL_VERSION >= 120
 #include "optimizer/optimizer.h"
+#else
+#include "optimizer/var.h"
+#endif
 #include "utils/array.h"
 #include "utils/builtins.h"
 #include "utils/elog.h"
 #include "utils/geo_decls.h"
 
-#include "../postgis_config.h"
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
 #include "lwgeom_pg.h"
