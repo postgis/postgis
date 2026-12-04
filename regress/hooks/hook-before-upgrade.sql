@@ -4,7 +4,7 @@
 SELECT pg_catalog.substring(postgis_lib_version(), '^[0-9]+')::integer >= 3
   AS upgrade_test_can_load_legacy \gset
 \if :upgrade_test_can_load_legacy
-\i :staged_scripts_dir/legacy.sql
+\i :scripts_dir/legacy.sql
 ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
 ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
 \endif

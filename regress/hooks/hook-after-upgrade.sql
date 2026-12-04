@@ -45,4 +45,4 @@ DROP FUNCTION IF EXISTS upgrade_test_unrelated._st_distancerecttree(geometry, ge
 DROP FUNCTION IF EXISTS upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker();
 DROP FUNCTION IF EXISTS upgrade_test_unrelated.postgis_full_version();
 DROP SCHEMA IF EXISTS upgrade_test_unrelated;
-\i :staged_scripts_dir/uninstall_legacy.sql
+\i :scripts_dir/uninstall_legacy.sql
