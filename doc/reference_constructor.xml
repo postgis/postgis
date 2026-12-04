@@ -46,11 +46,22 @@
         <para><emphasis role="bold">Variant 3:</emphasis> aggregate function accepting a rowset of geometries.</para>
 
         <warning><para><function>ST_Collect</function> does not dissolve boundaries
-        or resolve overlaps. Collecting overlapping polygons can produce an invalid
-        <type>MultiPolygon</type>. If the result must be a valid polygonal geometry
-        with overlaps merged, use <xref linkend="ST_Union"/> instead.
-        <function>ST_Union</function> also splits linestrings at intersections and
-        may return a single geometry after dissolving boundaries.</para></warning>
+        or resolve overlaps. A <type>MultiPolygon</type> is valid only when its
+        polygons do not overlap and touch at points only, so collecting polygons
+        that overlap or share an edge produces an invalid <type>MultiPolygon</type>,
+        even though every input is valid. Check the result with
+        <xref linkend="ST_IsValid"/>. To get a valid result:</para>
+        <itemizedlist>
+          <listitem><para>merge the polygons with <xref linkend="ST_Union"/>.
+          <function>ST_Union</function> also splits linestrings at intersections and
+          may return a single geometry after dissolving boundaries;</para></listitem>
+          <listitem><para>if the polygons should stay separate but overlap or leave
+          slivers because they were digitized independently, clean them first with
+          <xref linkend="ST_CoverageClean"/>;</para></listitem>
+          <listitem><para>if they only need to travel together, wrap the result in
+          <xref linkend="ST_Force_Collection"/>: a GeometryCollection puts no
+          constraint on how its members relate.</para></listitem>
+        </itemizedlist></warning>
 
         <para>ST_LineMerge joins the lines of a MultiLineString at shared
         endpoints of degree two. See <xref linkend="ST_LineMerge"/> for details.</para>
