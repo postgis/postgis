@@ -22,7 +22,13 @@ pg_stop()
 trap pg_stop EXIT
 
 sh autogen.sh
-./configure --with-pgconfig=${PGPATH}/bin/pg_config --with-geosconfig=${GEOS_PATH}/bin/geos-config --with-library-minor-version \
+# PostGIS reads PROJ data only from the directory chosen at build time.
+# /usr/share/proj lacks the optional grids, so use the jenkins copy with them.
+PROJDATA_OPT=
+if [ -f "$HOME/proj-data/proj.db" ]; then
+    PROJDATA_OPT="--with-projdatadir=$HOME/proj-data"
+fi
+./configure ${PROJDATA_OPT} --with-pgconfig=${PGPATH}/bin/pg_config --with-geosconfig=${GEOS_PATH}/bin/geos-config --with-library-minor-version \
     --without-interrupt-tests --prefix=${PGPATH}
 #make clean
 make
@@ -33,10 +39,7 @@ make install
 make check RUNTESTFLAGS="-v --extension"
 err_status=$?
 
-# Optional PROJ grids are not installed on this worker. Grid-dependent manual
-# examples are marked requires-external-state, so run the remaining examples
-# without the global optional-grid preflight.
-make garden EXAMPLETEST_CHECK_ENVIRONMENT=no
+make garden
 err_status=$?
 
 utils/check_all_upgrades.sh \
