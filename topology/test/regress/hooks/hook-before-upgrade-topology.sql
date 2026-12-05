@@ -42,6 +42,20 @@ CREATE TABLE upgrade_test.domain_generated_carrier (
 INSERT INTO upgrade_test.domain_generated_carrier (source)
 VALUES ('{{2,3}}'::topology.topoelementarray);
 
+-- PostgreSQL 14 aborts assert-enabled servers in ALTER DOMAIN ... ADD CONSTRAINT
+-- (typecmds.c, get_rels_with_domain) when a stored generated column has the
+-- domain type: the column is counted twice. Drop the fixture there rather
+-- than crash the server; other versions keep the coverage.
+DO $fixture$
+BEGIN
+  IF pg_catalog.current_setting('server_version_num')::integer
+       BETWEEN 140000 AND 149999
+  THEN
+    DROP TABLE upgrade_test.domain_generated_carrier;
+  END IF;
+END
+$fixture$;
+
 -- An unqualified pg_get_function_result(regprocedure) call in an upgrade
 -- script can select this exact-match overload instead of the pg_catalog
 -- function, whose argument is oid. Keep the overload harmless: record the
