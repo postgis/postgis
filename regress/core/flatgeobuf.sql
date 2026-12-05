@@ -346,12 +346,12 @@ DECLARE
     error_message text;
 BEGIN
     BEGIN
-        PERFORM ST_AsFlatGeobuf(v.r)
-        FROM (
-            SELECT ROW('POINT(0 0)'::geometry, 1::integer) AS r
-            UNION ALL
-            SELECT ROW(1::integer, 'POINT(1 1)'::geometry)
-        ) AS v;
+        -- Rows of different shapes come from one expression: before
+        -- PostgreSQL 11 a record column of a subquery cannot be read at all.
+        PERFORM ST_AsFlatGeobuf(CASE WHEN n = 1
+            THEN ROW('POINT(0 0)'::geometry, 1::integer)
+            ELSE ROW(1::integer, 'POINT(1 1)'::geometry) END)
+        FROM generate_series(1, 2) AS n;
     EXCEPTION WHEN SQLSTATE 'XX000' THEN
         GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
         IF error_message <> 'flatgeobuf_agg_transfn: all rows must share the same column layout' THEN
