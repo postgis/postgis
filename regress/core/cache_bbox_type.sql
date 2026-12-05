@@ -2,7 +2,7 @@
 CREATE DOMAIN pg_temp.geometry AS bytea;
 CREATE TEMP TABLE cache_bbox_type_test (g pg_temp.geometry);
 CREATE TRIGGER cache_bbox_type_test_trigger BEFORE INSERT ON cache_bbox_type_test
-  FOR EACH ROW EXECUTE FUNCTION postgis_cache_bbox('g');
+  FOR EACH ROW EXECUTE PROCEDURE postgis_cache_bbox('g');
 
 DO $$
 BEGIN
