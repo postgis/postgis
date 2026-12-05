@@ -1438,16 +1438,9 @@ CREATE TABLE a AS
 SELECT x AS id, ST_Point(40000 + 10000, -100000 , 27700) AS geom
 FROM generate_series(1,1000000) AS x ;
 
-/** PG16 force_parallel_mode was renamed to debug_parallel_query, thus the need for this procedure **/
-CREATE OR REPLACE PROCEDURE p_force_parellel_mode(param_state text) language plpgsql AS
-$$
-BEGIN
-	UPDATE pg_settings SET setting = param_state WHERE name IN('debug_parallel_query','force_parallel_mode');
-END;
-$$;
-
+/** PG16 renamed force_parallel_mode to debug_parallel_query; DO blocks work on PG<11, which lacks procedures **/
 set max_parallel_workers_per_gather=3;
-CALL p_force_parellel_mode('on');
+DO $$ BEGIN UPDATE pg_settings SET setting = 'on' WHERE name IN('debug_parallel_query','force_parallel_mode'); END $$;
 DROP TABLE IF EXISTS object_list_temp;
 WITH object_list AS (
 	SELECT '#5139'::text AS t, id, to_jsonb(geom) AS json_data
@@ -1462,7 +1455,7 @@ DROP TABLE IF EXISTS object_list_temp;
 DROP TABLE IF EXISTS a;
 reset max_parallel_workers_per_gather;
 
-CALL p_force_parellel_mode('off');
+DO $$ BEGIN UPDATE pg_settings SET setting = 'off' WHERE name IN('debug_parallel_query','force_parallel_mode'); END $$;
 
 
 SET client_min_messages TO NOTICE;
@@ -1537,5 +1530,3 @@ INSERT INTO t6146 VALUES (NULL);
 SELECT '#6146.a', ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, NULL::geometry) IS NULL FROM t6146;
 SELECT '#6146.b', ST_AsText(ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, 'POINT(1 2 3)'::geometry)) FROM t6146;
 DROP TABLE t6146;
-
-DROP PROCEDURE IF EXISTS p_force_parellel_mode(text);
