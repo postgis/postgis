@@ -78,6 +78,7 @@ typedef struct rtpg_gdal_input {
 	VSILFILE *vsi_file;
 	GDALDatasetH dataset;
 	rt_raster raster;
+	const char *error;
 } rtpg_gdal_input;
 
 static void
@@ -87,7 +88,8 @@ load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
 	input->vsi_file = VSIFileFromMemBuffer("/vsimem/in.dat", data, data_len, FALSE);
 	if (!input->vsi_file)
 	{
-		elog(ERROR, "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL");
+		input->error = "RASTER_fromGDALRaster: Could not load bytea into memory file for use by GDAL";
+		return;
 	}
 
 	/*
@@ -101,9 +103,9 @@ load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
 		input->dataset = rt_util_gdal_open_standalone("/vsimem/in.dat", GA_ReadOnly, 1);
 	if (!input->dataset)
 	{
-		elog(
-		    ERROR,
-		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters");
+		input->error =
+		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. The format may be unsupported or disallowed by postgis.gdal_enabled_drivers or postgis.enable_outdb_rasters";
+		return;
 	}
 
 #if POSTGIS_DEBUG_LEVEL > 3
@@ -136,9 +138,9 @@ load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
 				continue;
 
 			CSLDestroy(files);
-			elog(ERROR,
-			     "RASTER_fromGDALRaster: Input references an external file. "
-			     "Enable out-db rasters to permit that");
+			input->error = "RASTER_fromGDALRaster: Input references an external file. "
+				       "Enable out-db rasters to permit that";
+			return;
 		}
 		CSLDestroy(files);
 	}
@@ -183,6 +185,18 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	}
 	PG_END_TRY();
 	rtpg_gdal_close_input(input->dataset, input->vsi_file);
+	if (input->error)
+	{
+		/*
+		 * Raise load errors here, outside PG_TRY and after GDAL is closed:
+		 * a longjmp out of PG_TRY after a failed GDALOpenEx crashes MinGW-w64
+		 * ucrt64 backends with STATUS_BAD_STACK.
+		 */
+		const char *error = input->error;
+
+		pfree(input);
+		elog(ERROR, "%s", error);
+	}
 	raster = input->raster;
 	pfree(input);
 
