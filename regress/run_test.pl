@@ -1336,7 +1336,7 @@ sub count_postgis_objects
 sub create_db
 {
 	my $createcmd = "createdb --encoding=UTF-8 --template=template0 --lc-collate=C";
-	if ( $pgvernum ge 150000 ) {
+	if ( $pgvernum >= 150000 ) {
 		$createcmd .= " --locale=C --locale-provider=libc"
 	}
 	$createcmd .= " $DB > $REGRESS_LOG";
@@ -1577,7 +1577,7 @@ sub package_extension_sql
 	my ($extname, $extver) = @_;
 	my $sql;
 
-	if ( $pgvernum lt 130000 ) {
+	if ( $pgvernum < 130000 ) {
 		$sql = "CREATE EXTENSION ${extname} VERSION '${extver}' FROM unpackaged;";
 	} else {
 		$sql = "CREATE EXTENSION ${extname} VERSION unpackaged;";
