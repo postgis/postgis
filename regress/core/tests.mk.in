@@ -14,6 +14,7 @@
 
 POSTGIS_PGSQL_VERSION=@POSTGIS_PGSQL_VERSION@
 POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
+POSTGIS_PROJ_VERSION=@POSTGIS_PROJ_VERSION@
 HAVE_JSON=@HAVE_JSON@
 HAVE_SPGIST=@HAVE_SPGIST@
 INTERRUPTTESTS=@INTERRUPTTESTS@
@@ -147,6 +148,12 @@ TESTS += \
 TESTS_SLOW = \
 	$(topsrcdir)/regress/core/concave_hull_hard \
 	$(topsrcdir)/regress/core/knn_recheck
+
+# WKT2 definitions in spatial_ref_sys need PROJ 6 or later.
+ifeq ($(shell expr "$(POSTGIS_PROJ_VERSION)" ">=" 60),1)
+	TESTS += \
+		$(topsrcdir)/regress/core/regress_proj_wkt2
+endif
 
 ifeq ($(shell expr "$(POSTGIS_PGSQL_VERSION)" ">=" 120),1)
 	TESTS += \
