@@ -11,11 +11,14 @@ $test$;
 
 DO $test$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM upgrade_test.domain_generated_carrier
-    WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
-  ) THEN
-    RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+  -- The fixture exists only on PostgreSQL 12+ (generated columns).
+  IF current_setting('server_version_num')::integer >= 120000 THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM upgrade_test.domain_generated_carrier
+      WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+    ) THEN
+      RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
+    END IF;
   END IF;
 END
 $test$;

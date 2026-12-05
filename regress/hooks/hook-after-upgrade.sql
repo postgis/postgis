@@ -42,6 +42,37 @@ BEGIN
 	END IF;
 END;
 $$;
+-- The dependent topology view keeps its deprecated function; drop both so
+-- the extension can be uninstalled.
+-- stable-3.3 upgrades do not retire these test aliases; drop them here.
+DROP FUNCTION IF EXISTS public.postgis_topology_scripts_installed();
+DO $$
+DECLARE
+	s name;
+BEGIN
+	FOR s IN SELECT DISTINCT n.nspname FROM pg_catalog.pg_proc p
+		JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+		WHERE p.proname = 'upgrade_test_extension_deprecated_by_postgis_marker'
+	LOOP
+		EXECUTE pg_catalog.format('DROP FUNCTION %I.upgrade_test_extension_deprecated_by_postgis_marker()', s);
+	END LOOP;
+END;
+$$;
+DROP VIEW IF EXISTS topology.upgrade_test_dependency_view;
+DROP FUNCTION IF EXISTS topology.upgrade_test_topology_deprecated_by_postgis_marker();
+DO $$
+BEGIN
+	IF pg_catalog.to_regprocedure('topology.upgrade_test_dependency_deprecated_by_postgis_marker()') IS NOT NULL THEN
+		IF EXISTS (SELECT 1 FROM pg_catalog.pg_depend
+			WHERE classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+			  AND objid = 'topology.upgrade_test_dependency_deprecated_by_postgis_marker()'::pg_catalog.regprocedure
+			  AND deptype = 'e') THEN
+			ALTER EXTENSION postgis_topology DROP FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+		END IF;
+		DROP FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+	END IF;
+END;
+$$;
 -- Remove user-schema fixtures created by the upgrade test.
 DROP EVENT TRIGGER IF EXISTS restore_postgis_full_version;
 DROP FUNCTION IF EXISTS upgrade_test_unrelated.restore_postgis_full_version();

@@ -1,0 +1,8 @@
+GT-968.included_geom|
+GT-968.key_geom|BOX(1 2,1 2)
+NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
+NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
+262|0
+262|0
+LINESTRING(5 5,0 0,10 0,5 5)|t
+BOX(0 0,10 10)|t

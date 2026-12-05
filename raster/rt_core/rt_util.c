@@ -501,7 +501,7 @@ rt_util_gdal_vsi_allowed(const char *fn)
 	if (rt_util_path_is_network_url(fn))
 		return gdal_vsi_enabled;
 
-#if POSTGIS_GDAL_VERSION >= 30600
+#if POSTGIS_GDAL_VERSION >= 36
 	/* GDAL knows whether paths resolve to local files. */
 	/* Any second /vsi needs network permission; do not list handlers or boundary
 	 * characters. GDAL composes /vsizip//vsicurl/, /vsizip/{/vsicurl/...},

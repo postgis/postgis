@@ -229,15 +229,6 @@ select '4.b box',_postgis_index_extent('test', 'geom2');
 -- select '6.b null', _postgis_index_extent('test', 'geom2');
 drop table test cascade;
 
-BEGIN;
-CREATE TABLE extent_include (key_geom geometry, included_geom geometry);
-INSERT INTO extent_include VALUES (ST_MakePoint(1, 2), ST_MakePoint(3, 4));
-CREATE INDEX ON extent_include USING GiST (key_geom) INCLUDE (included_geom);
-SELECT 'GT-968.' || col, _postgis_index_extent('extent_include', col)
-FROM (VALUES ('key_geom'), ('included_geom')) AS cases(col)
-ORDER BY col;
-ROLLBACK;
-
 
 -- Geography estimated extent
 -- See https://trac.osgeo.org/postgis/ticket/5734

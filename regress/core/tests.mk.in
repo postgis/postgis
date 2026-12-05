@@ -157,7 +157,8 @@ TESTS_SLOW = \
 
 ifeq ($(shell expr "$(POSTGIS_PGSQL_VERSION)" ">=" 120),1)
 	TESTS += \
-		$(top_srcdir)/regress/core/computed_columns
+		$(top_srcdir)/regress/core/computed_columns \
+		$(top_srcdir)/regress/core/pg12_syntax
 endif
 
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 30700),1)

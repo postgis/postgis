@@ -30,13 +30,21 @@ AFTER UPDATE ON upgrade_test.domain_trigger_carrier
 FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
 
 -- Stored generated domain columns must be refreshed without assigning to them.
-CREATE TABLE upgrade_test.domain_generated_carrier (
-  source topology.topoelementarray,
-  val topology.topoelementarray
-    GENERATED ALWAYS AS (source) STORED
-);
-INSERT INTO upgrade_test.domain_generated_carrier (source)
-VALUES ('{{2,3}}'::topology.topoelementarray);
+-- Generated columns need PostgreSQL 12.
+DO $$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 120000 THEN
+    EXECUTE $sql$
+      CREATE TABLE upgrade_test.domain_generated_carrier (
+        source topology.topoelementarray,
+        val topology.topoelementarray
+          GENERATED ALWAYS AS (source) STORED
+      )$sql$;
+    INSERT INTO upgrade_test.domain_generated_carrier (source)
+    VALUES ('{{2,3}}'::topology.topoelementarray);
+  END IF;
+END
+$$;
 
 -- An unqualified pg_get_function_result(regprocedure) call in an upgrade
 -- script can select this exact-match overload instead of the pg_catalog
