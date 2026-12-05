@@ -453,7 +453,7 @@ rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 
 static char *gdal_datapath = NULL;
 static char *gdal_vsi_options = NULL;
-static char *gdal_enabled_drivers = NULL;
+extern char *gdal_enabled_drivers;
 /* Defined in rt_band.c and used by the offline-band access guards. */
 extern bool enable_outdb_rasters;
 static bool gdal_cpl_debug = false;
@@ -635,6 +635,13 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 	if (vsicurl)
 		elog(WARNING, "%s set.", GDAL_VSICURL);
 
+	/*
+	 * Tell rt_core whether network paths may be used. The stat calls in
+	 * rt_band.c and the URL test in rt_util_gdal_open() read this flag, so
+	 * the driver list is parsed in one place: here.
+	 */
+	rt_util_gdal_set_vsi_enabled(enable_all || vsicurl);
+
 	/* destroy the driver manager */
 	/* this is the only way to ensure GDAL_SKIP is recognized */
 	GDALDestroyDriverManager();
@@ -753,6 +760,14 @@ _PG_init(void)
 		/* In this narrow case the previously installed GUC is tied to the callback in */
 		/* the previously loaded library. Probably this is happening during an */
 		/* upgrade, so the old library is where the callback ties to. */
+		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
+
+		if (drivers != NULL)
+		{
+			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+			rtpg_assignHookGDALEnabledDrivers(gdal_enabled_drivers, NULL);
+		}
+
 		elog(WARNING,
 		     "'%s' is already set and cannot be changed until you reconnect",
 		     "postgis.gdal_enabled_drivers");
