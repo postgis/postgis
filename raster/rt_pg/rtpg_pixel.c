@@ -366,7 +366,7 @@ struct rtpg_dumpvalues_arg_t {
 };
 
 static rtpg_dumpvalues_arg
-rtpg_dumpvalues_arg_init()
+rtpg_dumpvalues_arg_init(void)
 {
 	rtpg_dumpvalues_arg arg = NULL;
 
@@ -1427,7 +1427,7 @@ struct rtpg_setvaluesgv_geomval_t {
 };
 
 static rtpg_setvaluesgv_arg
-rtpg_setvaluesgv_arg_init()
+rtpg_setvaluesgv_arg_init(void)
 {
 	rtpg_setvaluesgv_arg arg = palloc(sizeof(struct rtpg_setvaluesgv_arg_t));
 	if (arg == NULL)

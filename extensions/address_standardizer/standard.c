@@ -361,7 +361,7 @@ typedef struct STDADDR_s {  // define as required
 */
 
 STANDARDIZER *
-std_init()
+std_init(void)
 {
 	STANDARDIZER *std;
 
