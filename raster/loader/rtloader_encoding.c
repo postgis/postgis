@@ -20,12 +20,28 @@ rtloader_ascii_tolower(unsigned char ch)
 }
 
 #ifdef POSTGIS_PGSQL_VERSION
+/* PQmblenBounded() first appeared in libpq 14; emulate it for older clients. */
+static int
+rtloader_mblen_bounded(const char *str, int encoding)
+{
+#if POSTGIS_PGSQL_VERSION >= 140
+	return PQmblenBounded(str, encoding);
+#else
+	int width = PQmblen(str, encoding);
+	int i;
+	for (i = 1; i < width; i++)
+		if (str[i] == '\0')
+			return i;
+	return width;
+#endif
+}
+
 void
 rtloader_ascii_strtolower_encoding(char *str, int encoding)
 {
 	while (*str)
 	{
-		int width = PQmblenBounded(str, encoding);
+		int width = rtloader_mblen_bounded(str, encoding);
 		if (width == 1)
 			*str = rtloader_ascii_tolower((unsigned char)*str);
 		str += width;
