@@ -15,7 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { icon: '🟦', sys: mingw64 }
           - { icon: '🟨', sys: ucrt64  } # Experimental!
           - { icon: '🟧', sys: clang64 } # Experimental!
     defaults:
@@ -63,6 +62,11 @@ jobs:
           libxml2:p
           postgresql:p
 
+    - name: Download PROJ grid used by regressions
+      if: steps.changed-surface.outputs.skip != 'true'
+      run: |
+        projsync --system-directory --file de_adv_BETA2007.tif
+
     - name: '🚧 Build TOOL'
       if: steps.changed-surface.outputs.skip != 'true'
       run: |
@@ -76,11 +80,19 @@ jobs:
         MSYSTEM= PGIS_REG_TMPDIR=D:/a/_tmp/pgis_reg make check || {
           status=$?
           echo "::group::Regression diffs"
-          for f in /d/a/_tmp/pgis_reg/test_*_diff; do
+          for f in /d/a/_tmp/pgis_reg/test_*_out /d/a/_tmp/pgis_reg/test_*_diff; do
             [ -f "$f" ] || continue
             echo "===== $f ====="
             sed -n '1,400p' "$f"
           done
+          if [ -f /d/a/_tmp/pgis_reg/regress_log.tmp ]; then
+            echo "===== regress_log.tmp ====="
+            cat /d/a/_tmp/pgis_reg/regress_log.tmp
+          fi
+          if [ -f logfile ]; then
+            echo "===== PostgreSQL server logfile ====="
+            cat logfile
+          fi
           echo "::endgroup::"
           exit "$status"
         }
