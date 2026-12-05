@@ -18,6 +18,11 @@ PostGIS 3.4.7
           (Darafei Praliaskouski)
  - Correct the geography line-locate-point error message (Darafei Praliaskouski)
   - #5652, GT-863, Build raster upgrade SQL when raster is disabled (Regina Obe)
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+ - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
