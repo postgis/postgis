@@ -158,6 +158,33 @@ steps:
     when:
       - path: *when_path
 
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: *test_image
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    depends_on:
+      - name: build-html
+        optional: true
+      - name: build-chunked-html
+        optional: true
+      - name: build-pdf
+        optional: true
+      - name: build-epub
+        optional: true
+      - name: html-be
+        optional: true
+      - name: check-cheatsheets-be
+        optional: true
+      - name: pdf-localized
+        optional: true
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'
+
   # DO NOT EDIT PAST THIS LINE, use update-docs-localized.sh to update #
 ### TARGET check-xml
   # Localized check-xml steps are intentionally chained to cap memory per step; this is a memory-control

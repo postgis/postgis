@@ -34,3 +34,15 @@ steps:
     pull: true
     commands:
       - sh ci/woodie/postgis_tools.sh
+
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: repo.osgeo.org/postgis/build-test:debian13
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'

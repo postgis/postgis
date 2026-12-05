@@ -89,6 +89,23 @@ steps:
       - make check RUNTESTFLAGS="--verbose $${QA_REGRESS_HOOKS} --after-create-db-script $${SRCDIR}/regress/hooks/standard-conforming-strings-off.sql"
       - make check-fuzzers FUZZER_CHECK_REQUIRED=1
 
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: *test-image
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    depends_on:
+      - name: usan-clang
+        optional: true
+      - name: standard-conforming-strings-off
+        optional: true
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'
+
 # Every matrix entry is an independent workflow. Keep this file to cheap modes
 # that should protect every pull request; expensive modes live in qa-expensive.
 matrix:

@@ -72,5 +72,20 @@ steps:
       - lcov --capture --directory "$${BUILDDIR}" --output-file "$${BUILDDIR}/coverage.info" --ignore-errors source
       - lcov --list "$${BUILDDIR}/coverage.info"
 
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: *test-image
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    depends_on:
+      - name: coverage
+        optional: true
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'
+
 # Coverage is much more expensive than the sanitizer and string-literal smoke
 # modes, so keep it off pull-request fan-out.

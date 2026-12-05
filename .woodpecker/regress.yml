@@ -165,6 +165,27 @@ steps:
       - export PGPORT=$$((20000 + ($${CI_PIPELINE_NUMBER:-0} % 1000) * 32 + ($${CI_WORKFLOW_NUMBER:-30} % 32)))
       - su postgres -c 'utils/check_cluster_upgrade.sh -i regress/hooks/cluster-upgrade-geography.sql /usr/lib/postgresql/'$${PGVER}'/bin/pg_config /usr/lib/postgresql/'$${SECOND_PGVER}'/bin/pg_config'
 
+  # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
+  extended-diagnostics:
+    image: *test-image
+    pull: false
+    failure: ignore
+    when:
+      - status: [success, failure]
+    depends_on:
+      - name: test-preinstall
+        optional: true
+      - name: test-install
+        optional: true
+      - name: test-upgrades
+        optional: true
+      - name: test-cluster-upgrade
+        optional: true
+    entrypoint:
+      - sh
+      - -c
+      - 'for f in /usr/local/bin/sac_dns_debug.py ci/sac_dns_debug.py; do if test -f "$${f}"; then timeout 120 python3 -u "$${f}" --observe-ci --seconds 20 --rounds 2 --out /tmp/sac-dns-results; exit 0; fi; done; echo "sac_dns_debug.py not found; clone diagnostics skipped"; exit 0'
+
 # Every entry is an independent workflow with its own clone, workspace,
 # containers, PostgreSQL instance, and regression database. Splitting at this
 # boundary lets Woodpecker schedule the long suites across agents safely.
