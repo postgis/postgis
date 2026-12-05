@@ -178,9 +178,10 @@
     },
     {
       "name": "GitLab mirror",
-      "provider": "gitlab",
+      "provider": "disabled",
       "required": false,
-      "message": "Optional: the GitLab.com mirror runs amd64 and i386 jobs when its CI quota allows; it provides the only 32-bit coverage and is not release gating."
+      "status": "retired",
+      "message": "Retired: GitLab.com mirror jobs stop with no more compute minutes available, and 32-bit coverage now comes from the Woodpecker portability armhf job. Re-enable only with a funded runner."
     },
     {
       "name": "INAF GitLab mirror",

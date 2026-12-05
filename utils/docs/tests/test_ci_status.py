@@ -458,8 +458,12 @@ class CIStatusTest(unittest.TestCase):
         checks = {check["name"]: check for check in config["checks"]}
         self.assertIn("api.cirrus-ci.com", checks["Cirrus CI"]["message"])
         self.assertIn("fails TLS", checks["Cirrus CI"]["message"])
-        self.assertIn("quota allows", checks["GitLab mirror"]["message"])
-        self.assertIn("only 32-bit coverage", checks["GitLab mirror"]["message"])
+        # GitLab.com mirror jobs have no compute minutes; it was retired in
+        # July, re-enabled in November and failed again. Keep it retired
+        # until a funded runner exists.
+        self.assertEqual("disabled", checks["GitLab mirror"]["provider"])
+        self.assertIn("compute minutes", checks["GitLab mirror"]["message"])
+        self.assertIn("portability armhf", checks["GitLab mirror"]["message"])
         self.assertIn("stale failed mirror results", checks["INAF GitLab mirror"]["message"])
 
     def test_apply_staleness_labels_passed_and_failed_results(self):
