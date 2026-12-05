@@ -139,38 +139,82 @@ test_hsv_to_rgb()
 }
 
 static void
-test_util_gdal_open()
+test_util_gdal_open(void)
 {
 	extern char *gdal_enabled_drivers;
-
+	char *saved_drivers = gdal_enabled_drivers;
+	/* The legacy VSICURL gate also covers local VSI paths. */
+	const char *path = "/vsisubfile/0," POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
 	GDALDatasetH ds;
-
-	char *disable_all = GDAL_DISABLE_ALL;
-	char *enabled = "GTiff JPEG PNG";
-	// char *enabled_vsi = "GTiff JPEG PNG VSICURL";
 
 	rt_util_gdal_register_all(1);
 
 	/* all drivers disabled */
-	gdal_enabled_drivers = disable_all;
+	gdal_enabled_drivers = GDAL_DISABLE_ALL;
 	ds = rt_util_gdal_open("/tmp/foo", GA_ReadOnly, 0);
 	CU_ASSERT(ds == NULL);
 
-	/* can't test VSICURL if HTTP driver not found */
-	if (!rt_util_gdal_driver_registered("HTTP"))
-		return;
+	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
+	rt_util_gdal_set_vsi_enabled(false);
+	cu_error_msg_reset();
+	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
+#if POSTGIS_GDAL_VERSION >= 36
+	CU_ASSERT_PTR_NOT_NULL(ds);
+#else
+	CU_ASSERT_PTR_NULL(ds);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled");
+#endif
+	if (ds)
+		GDALClose(ds);
 
-	/* enabled drivers, no VSICURL */
-	gdal_enabled_drivers = enabled;
-	ds = rt_util_gdal_open("/vsicurl/http://download.osgeo.org/gdal/data/gtiff/small_world.tif", GA_ReadOnly, 0);
-	CU_ASSERT(ds == NULL);
+	/* GDAL before 3.6 cannot prove this nested path is local. */
+	rt_util_gdal_set_vsi_enabled(true);
+	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
+	cu_error_msg_reset();
+	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
+	CU_ASSERT_PTR_NOT_NULL(ds);
+	if (ds)
+		GDALClose(ds);
 
-	/* enabled drivers with VSICURL */
-	/* disabled as we don't want network access as a requirement */
-	// gdal_enabled_drivers = enabled_vsi;
-	// ds = rt_util_gdal_open("/vsicurl/http://download.osgeo.org/gdal/data/gtiff/small_world.tif", GA_ReadOnly, 0);
-	// CU_ASSERT(ds != NULL);
-	// GDALClose(ds);
+	cu_error_msg_reset();
+	gdal_enabled_drivers = saved_drivers;
+	rt_util_gdal_set_vsi_enabled(true);
+}
+
+static void
+test_util_gdal_path_policy(void)
+{
+	extern char *gdal_enabled_drivers;
+	char *saved_drivers = gdal_enabled_drivers;
+	const char *local_zip =
+	    "/vsizip/" POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.zip/testraster.tif";
+	static const char *const nested_handlers[] = {
+	    "/vsizip//vsis3/bucket/a.zip/a.tif",
+	    "/vsitar//vsigs/b/a.tar/a.tif",
+	    "/vsisubfile/0_100,/vsis3/bucket/a.tif",
+	};
+
+	gdal_enabled_drivers = "GTiff";
+	rt_util_gdal_set_vsi_enabled(false);
+	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(NULL));
+	for (uint32_t i = 0; i < 3; i++)
+		CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(nested_handlers[i]));
+#if POSTGIS_GDAL_VERSION >= 36
+	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(local_zip));
+#else
+	/* Without VSIIsLocal(), even a local archive cannot be distinguished safely. */
+	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(local_zip));
+#endif
+	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/vsimem/a.tif"));
+	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/tmp/a.tif"));
+
+	gdal_enabled_drivers = "GTiff VSICURL";
+	rt_util_gdal_set_vsi_enabled(true);
+	for (uint32_t i = 0; i < 3; i++)
+		CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(nested_handlers[i]));
+
+	gdal_enabled_drivers = saved_drivers;
+	rt_util_gdal_set_vsi_enabled(true);
 }
 
 /* register tests */
@@ -183,4 +227,5 @@ misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_ascii_casefold_preserves_multibyte_trail);
 	PG_ADD_TEST(suite, test_hsv_to_rgb);
 	PG_ADD_TEST(suite, test_util_gdal_open);
+	PG_ADD_TEST(suite, test_util_gdal_path_policy);
 }
