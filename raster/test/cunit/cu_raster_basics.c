@@ -488,7 +488,7 @@ test_raster_band_duplicate_allocation_failure_cleanup(void)
 	CU_ASSERT_PTR_NULL(duplicate);
 	CU_ASSERT_EQUAL(fail_nth_allocation_count, 2);
 	CU_ASSERT_EQUAL(fail_nth_deallocation_count, 1);
-	rt_install_default_allocators();
+	cu_install_raster_handlers();
 	rt_band_destroy(source);
 }
 
