@@ -15,6 +15,8 @@ PostGIS 3.5.8dev
           (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
  - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
+          (Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
