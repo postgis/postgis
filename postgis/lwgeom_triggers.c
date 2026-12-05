@@ -91,6 +91,9 @@ Datum cache_bbox(PG_FUNCTION_ARGS)
 
 	tupdesc = trigdata->tg_relation->rd_att;
 
+	/* Initialize the cache before connecting: its lookup connects to SPI itself */
+	postgis_initialize_cache();
+
 	/* Connect to SPI manager */
 	if ((ret = SPI_connect()) < 0)
 		elog(ERROR, "cache_bbox: SPI_connect returned %d", ret);
@@ -104,7 +107,6 @@ Datum cache_bbox(PG_FUNCTION_ARGS)
 	/* Make sure the target column really is the geometry type, by OID rather
 	 * than by type name (a domain named "geometry" over bytea would otherwise
 	 * pass and feed a raw datum to LWGEOM_addBBOX). */
-	postgis_initialize_cache();
 	if (SPI_gettypeid(tupdesc, attno) != postgis_oid(GEOMETRYOID))
 		elog(ERROR, "trigger %s requested to apply to a non-geometry field (%s)", trigger->tgname, trigger->tgargs[0]);
 
