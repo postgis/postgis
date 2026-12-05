@@ -249,6 +249,8 @@ PostGIS 3.3.11
           (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
  - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
+          (Darafei Praliaskouski)
 PostGIS 3.3.10
 2026-04-14
 
