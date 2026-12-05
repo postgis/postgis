@@ -11,6 +11,26 @@ tg2tg.stale_copy|4|4|GEOMETRYCOLLECTION(LINESTRING(9 0,9 1),POINT(9 9))
 tg2tg.stale_copy_partial|4|GEOMETRYCOLLECTION(LINESTRING(9 0,9 1),MULTIPOINT((9 9),(11 11)))
 tg2tg.pol2pol|MULTIPOLYGON(((0 0,0 10,10 10,10 0,0 0)))
 tg2tg.pol2pol|GEOMETRYCOLLECTION(POLYGON((0 0,0 10,10 10,10 0,0 0)),POINT(0 0))
+st_union.signed_edge|1|t|t|{1}|1|t|t
+st_union.both_directions|1|3|{1}|1
+st_union.both_directions|2|3|{-1}|1
+st_union.both_directions|3|2|{1}|1
+st_union.both_directions|3|3|{1}|1
+st_union.poi2poi|MULTIPOINT((0 0),(1 1))|t|{{1,1}}|{{2,1}}
+st_union.null|t
+st_union.zm|MULTIPOINT Z ((0 0 6),(1 1 4))
+st_union.same_input|MULTIPOINT((1 1))|t|{{1,1}}
+st_union.collection|GEOMETRYCOLLECTION(LINESTRING(3 0,2 0),POINT(2 2))
+st_union.empty_poi|MULTIPOINT((1 1))|t|{}|{{1,1}}
+st_union.empty_second|MULTIPOINT((1 1))
+st_union.both_empty|MULTIPOINT EMPTY
+st_union.collection_layer_points|1|4|MULTIPOINT((7 7),(8 8))
+st_union.collection_layer_points_column|23514
+st_union.hier_poi2poi|MULTIPOINT((0 0),(1 1))|t|{{1,1},{2,1}}|{{1,1}}|{{2,1}}
+st_union.hier_simple|Cannot add components of non-hierarchical TopoGeometry to a hierarchical TopoGeometry
+st_union.simple_hier|Cannot add components of hierarchical TopoGeometry to a non-hierarchical TopoGeometry
+st_union.different_topology|TopoGeometry objects need be defined on the same topology
+st_union.same_srid_different_topology|TopoGeometry objects need be defined on the same topology
 6
 7
 hierarchical_point_type|1
@@ -23,6 +43,11 @@ nested_hierarchical_point_type|1
 collection_child_points_type|1
 collection_source_points_type|1
 collection_source_edge_type|4
+st_union.collection_layer_first|4|12
+st_union.point_layer_first|Union of type 4 does not fit layer 11 of type 1
+st_union.stale_type|1|2|Union of type 4 does not fit layer 11 of type 1
+st_union.stale_type|2|1|Union of type 4 does not fit layer 11 of type 1
 large_ids_flat_type|1
 large_ids_hierarchical_type|1
 large_ids_above_int4|t
+st_union.different_child_layers|Cannot add components of hierarchical TopoGeometry to a hierarchical TopoGeometry based on different layer

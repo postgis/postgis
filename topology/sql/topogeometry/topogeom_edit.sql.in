@@ -288,3 +288,145 @@ END
 $BODY$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
 -- }
+
+-- {
+-- Raise if a TopoGeometry's type no longer fits its layer, as when a union
+-- built in a POINT layer had to become a collection.
+--
+-- }{
+CREATE OR REPLACE FUNCTION topology._TopoGeom_checkLayerType(tg topology.TopoGeometry)
+RETURNS void
+AS
+$BODY$
+DECLARE
+  layer_type integer;
+BEGIN
+  SELECT feature_type FROM topology.layer
+  WHERE topology_id = topology_id(tg) AND layer_id = layer_id(tg)
+  INTO layer_type;
+  IF layer_type != 4 AND layer_type != type(tg) THEN
+    RAISE EXCEPTION 'Union of type % does not fit layer % of type %',
+      type(tg), layer_id(tg), layer_type
+      USING HINT = 'Put an input from a layer that can hold the result first';
+  END IF;
+END
+$BODY$
+LANGUAGE 'plpgsql' STABLE;
+-- }
+
+-- {
+-- Leave one orientation of every edge referenced in both directions by
+-- a TopoGeometry. The orientation in preferred is kept; when preferred has
+-- both or neither, the positive one is. Only edges whose absolute ID is in
+-- edges are examined, or all of them when edges is NULL.
+--
+-- }{
+CREATE OR REPLACE FUNCTION topology._TopoGeom_dedupeEdges(toponame text,
+  tg_id bigint, tg_layer integer, edges bigint[], preferred bigint[])
+RETURNS void
+AS
+$BODY$
+DECLARE
+  candidates text;
+  victims bigint[];
+BEGIN
+  IF edges IS NULL THEN
+    candidates := format($sql$
+      SELECT r.element_id FROM %1$I.relation r
+      WHERE r.layer_id = $2 AND r.topogeo_id = $1 AND r.element_type = 2
+    $sql$, toponame);
+  ELSE
+    -- Look only at the given edges, in both directions, through the index.
+    candidates := format($sql$
+      SELECT r.element_id FROM %1$I.relation r
+      WHERE r.layer_id = $2 AND r.topogeo_id = $1
+        AND r.element_id = ANY($3 || ARRAY(SELECT -e FROM unnest($3) e))
+        AND r.element_type = 2
+    $sql$, toponame);
+  END IF;
+
+  -- Collect the orientation to drop for every edge present both ways:
+  -- when only one direction is preferred it stays, else the positive one.
+  EXECUTE format($sql$
+    WITH both_ways AS (
+      SELECT abs(element_id) AS edge
+      FROM (%2$s) c
+      GROUP BY abs(element_id)
+      HAVING bool_or(element_id > 0) AND bool_or(element_id < 0)
+    ),
+    pref AS (
+      SELECT abs(p) AS edge, bool_or(p > 0) AS pos, bool_or(p < 0) AS neg
+      FROM unnest($4) p
+      GROUP BY abs(p)
+    )
+    SELECT array_agg(CASE
+      WHEN coalesce(pref.neg, false) AND NOT coalesce(pref.pos, false)
+      THEN b.edge
+      ELSE -b.edge
+    END)
+    FROM both_ways b
+    LEFT JOIN pref ON pref.edge = b.edge
+    $sql$,
+    toponame, candidates
+  ) USING tg_id, tg_layer, edges, preferred
+  INTO victims;
+
+  -- Delete by array so the index is used even when the planner has no
+  -- statistics for a TopoGeometry created moments ago.
+  IF victims IS NOT NULL THEN
+    EXECUTE format($sql$
+      DELETE FROM %1$I.relation
+      WHERE layer_id = $2 AND topogeo_id = $1
+        AND element_id = ANY($3) AND element_type = 2
+    $sql$,
+    toponame
+    ) USING tg_id, tg_layer, victims;
+  END IF;
+END
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE;
+-- }
+
+-- {
+-- Return the union of two TopoGeometry objects without changing either input.
+--
+-- }{
+CREATE OR REPLACE FUNCTION topology.ST_Union(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+  RETURNS topology.TopoGeometry
+AS
+$BODY$
+DECLARE
+  topo topology.topology;
+  ret topology.TopoGeometry;
+  preferred bigint[];
+BEGIN
+  topo := topology.FindTopology(tg1);
+
+  IF topology_id(tg1) != topology_id(tg2) THEN
+    RAISE EXCEPTION 'TopoGeometry objects need be defined on the same topology';
+  END IF;
+
+  -- Start empty and add both inputs through TopoGeom_addTopoGeom, so the
+  -- result type comes from the elements and not from tg1's stored type.
+  ret := topology.CreateTopoGeom(topo.name, type(tg1), layer_id(tg1));
+  ret := topology.TopoGeom_addTopoGeom(ret, tg1);
+  ret := topology.TopoGeom_addTopoGeom(ret, tg2);
+  PERFORM topology._TopoGeom_checkLayerType(ret);
+
+  -- A signed edge ID encodes direction, but the set union contains one edge.
+  -- Keep the first input's direction when both inputs reference that edge.
+  EXECUTE format($sql$
+    SELECT array_agg(element_id) FROM %1$I.relation
+    WHERE topogeo_id = $1 AND layer_id = $2 AND element_type = 2
+    $sql$,
+    topo.name
+  ) USING id(tg1), layer_id(tg1)
+  INTO preferred;
+  PERFORM topology._TopoGeom_dedupeEdges(topo.name, id(ret), layer_id(ret),
+    NULL, preferred);
+
+  RETURN ret;
+END
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE STRICT;
+-- }

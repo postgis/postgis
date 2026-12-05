@@ -30,6 +30,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Breaking Changes *
 
+ - #4847, GT-409, [topology] With topology in search_path, ST_Union(a, b) on
+          TopoGeometry values returns a new TopoGeometry and writes it to the
+          topology; cast the inputs to geometry to keep the old result
+          (Darafei Praliaskouski)
  - #4666, shp2pgsql-gui removed (Darafei Praliaskouski)
  - GT-591, #2630, Rename the misspelled UpdateGeometrySRID argument
           catalogn_name to catalog_name; calls that name it must follow
@@ -48,6 +52,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
+          inputs (Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
 
