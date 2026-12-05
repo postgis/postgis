@@ -30,6 +30,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Breaking Changes *
 
+ - #4848, GT-421, [topology] With topology in search_path, ST_Union(tg) over
+          TopoGeometry values returns a new TopoGeometry and writes it to the
+          topology; aggregate tg::geometry to keep the old result
+          (Darafei Praliaskouski)
  - #4847, GT-409, [topology] With topology in search_path, ST_Union(a, b) on
           TopoGeometry values returns a new TopoGeometry and writes it to the
           topology; cast the inputs to geometry to keep the old result
@@ -52,6 +56,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - #4848, GT-421, [topology] Add ST_Union aggregate for TopoGeometry
+          (Darafei Praliaskouski)
  - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
           inputs (Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+

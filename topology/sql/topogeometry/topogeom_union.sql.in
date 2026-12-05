@@ -1,0 +1,108 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- {
+--  Aggregate union transition function for TopoGeometry values
+--
+-- }{
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ST_Union(state topology.TopoGeometry, src topology.TopoGeometry)
+  RETURNS topology.TopoGeometry
+AS
+$$
+DECLARE
+  topo_name TEXT;
+  src_edges bigint[];
+  preferred bigint[];
+BEGIN
+  IF src IS NULL THEN
+    RETURN state;
+  END IF;
+
+  SELECT name
+  FROM topology.topology
+  WHERE id = topology_id(src)
+  INTO STRICT topo_name;
+
+  IF state IS NULL THEN
+    state := topology.CreateTopoGeom(
+      topo_name,
+      type(src),
+      layer_id(src)
+    );
+  END IF;
+
+  -- A signed edge ID encodes direction, but the union contains each edge
+  -- once. Note the direction the state already has for this input's edges,
+  -- add the input in place, then drop the extra orientations. Only this
+  -- input's edges are looked at, so each row costs what the input does.
+  EXECUTE format($sql$
+    SELECT array_agg(DISTINCT abs(element_id)) FROM %1$I.relation
+    WHERE layer_id = $2 AND topogeo_id = $1 AND element_type = 2
+    $sql$,
+    topo_name
+  ) USING id(src), layer_id(src)
+  INTO src_edges;
+
+  -- Arrays keep the lookups on the index even though the planner has no
+  -- statistics for a state created moments ago.
+  IF src_edges IS NOT NULL THEN
+    EXECUTE format($sql$
+      SELECT array_agg(element_id) FROM %1$I.relation
+      WHERE layer_id = $2 AND topogeo_id = $1
+        AND element_id = ANY($3 || ARRAY(SELECT -e FROM unnest($3) e))
+        AND element_type = 2
+      $sql$,
+      topo_name
+    ) USING id(state), layer_id(state), src_edges
+    INTO preferred;
+  END IF;
+
+  -- The state is private to this aggregate, so add to it in place rather
+  -- than through the binary ST_Union, which would copy the accumulated
+  -- relation into a new TopoGeometry on every row.
+  state := topology.TopoGeom_addTopoGeom(state, src);
+  PERFORM topology._TopoGeom_checkLayerType(state);
+
+  IF src_edges IS NOT NULL THEN
+    PERFORM topology._TopoGeom_dedupeEdges(topo_name, id(state),
+      layer_id(state), src_edges, preferred);
+  END IF;
+
+  RETURN state;
+END
+$$
+LANGUAGE 'plpgsql' VOLATILE;
+-- }
+
+-- {
+--  Aggregate union final function: the state is the result
+--
+-- }{
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ST_Union_final(state topology.TopoGeometry)
+  RETURNS topology.TopoGeometry
+AS 'SELECT state'
+LANGUAGE 'sql' IMMUTABLE;
+-- }
+
+-- The transition function adds each input to one TopoGeometry in place,
+-- so a result already returned would change with later rows. READ_WRITE
+-- tells PostgreSQL so, which keeps the aggregate out of window frames.
+-- Availability: 3.8.0
+CREATE AGGREGATE topology.ST_Union(topology.TopoGeometry) (
+  SFUNC = topology._ST_Union,
+  STYPE = topology.TopoGeometry,
+  FINALFUNC = topology._ST_Union_final,
+  FINALFUNC_MODIFY = READ_WRITE,
+  PARALLEL = unsafe
+);

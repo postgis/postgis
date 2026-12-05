@@ -4526,6 +4526,77 @@ JOIN mylayer AS b ON a.id = 1 AND b.id = 2;
 			</refsection>
 		</refentry>
 
+    <refentry xml:id="Topology_ST_Union">
+			<refnamediv>
+				<refname>ST_Union</refname>
+				<refpurpose>Returns a TopoGeometry containing the union of a set of TopoGeometry objects.</refpurpose>
+			</refnamediv>
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>topogeometry <function>ST_Union</function></funcdef>
+					<paramdef><type>topogeometry set</type> <parameter>tgfield</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+                <title>Description</title>
+
+                <para>
+Aggregate function that returns a new <xref linkend="topogeometry"/>
+containing all non-NULL input TopoGeometry elements. NULL values are
+ignored. If all inputs are NULL, the aggregate returns NULL.
+                </para>
+
+                <para>
+The first non-NULL input determines the output topology and layer, and its
+type is the starting type. Later inputs are added with
+<xref linkend="TopoGeom_addTopoGeom"/>, so they must satisfy the same
+topology and compatibility rules, and the type widens to a collection when
+the elements need it. If the layer cannot hold the widened type, the
+aggregate raises an error; order the inputs (<code>ORDER BY</code>) so that
+one from a layer that can hold the result comes first.
+                </para>
+
+                <para>
+An edge referenced directly in both directions appears once in the result,
+in the direction it first had. This applies to the edge references of a
+simple layer: in a hierarchical layer two child TopoGeometries may still
+reference an edge in opposite directions. The result is built in place, so
+the aggregate cannot be used as a window function.
+                </para>
+
+                <para>
+Every call writes a new TopoGeometry definition to the topology, even when
+only the geometry is wanted. Keep the result, or remove it later with
+<xref linkend="clearTopoGeom"/>. To union the geometry alone, aggregate
+<code>topo::geometry</code> with the geometry <code>ST_Union</code>.
+                </para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+			<refsection>
+				<title>Examples</title>
+				<para>Store one TopoGeometry per region, built from parcel
+TopoGeometries. The results belong to the parcels' layer, so they are kept in
+a table of their own rather than in a column registered for another layer.</para>
+				<programlisting>CREATE TABLE region_unions AS
+SELECT region_id, topology.ST_Union(topo ORDER BY parcel_id) AS topo
+FROM parcels
+GROUP BY region_id;
+				</programlisting>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+        <para>
+<xref linkend="TopoGeom_addTopoGeom"/>,
+<xref linkend="CreateTopoGeom"/>
+        </para>
+			</refsection>
+		</refentry>
+
     <refentry xml:id="toTopoGeom_editor_proxy">
 			<refnamediv>
         <refname>toTopoGeom</refname>
