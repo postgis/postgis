@@ -142,21 +142,15 @@ static void
 test_util_gdal_open(void)
 {
 	extern char *gdal_enabled_drivers;
-	/* GDAL before 3.6 cannot prove this nested path is local. */
-	rt_util_gdal_set_vsi_enabled(true);
 	char *saved_drivers = gdal_enabled_drivers;
 	/* The legacy VSICURL gate also covers local VSI paths. */
 	const char *path = "/vsisubfile/0," POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
 	GDALDatasetH ds;
 
-	char *disable_all = GDAL_DISABLE_ALL;
-	char *enabled = "GTiff JPEG PNG";
-	// char *enabled_vsi = "GTiff JPEG PNG VSICURL";
-
 	rt_util_gdal_register_all(1);
 
 	/* all drivers disabled */
-	gdal_enabled_drivers = disable_all;
+	gdal_enabled_drivers = GDAL_DISABLE_ALL;
 	ds = rt_util_gdal_open("/tmp/foo", GA_ReadOnly, 0);
 	CU_ASSERT(ds == NULL);
 
@@ -173,15 +167,14 @@ test_util_gdal_open(void)
 	if (ds)
 		GDALClose(ds);
 
-	/* enabled drivers, no VSICURL */
-#if POSTGIS_GDAL_VERSION >= 30600
-	gdal_enabled_drivers = enabled;
-#else
-	/* Without VSIIsLocal(), even a local archive cannot be distinguished safely. */
-	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(local_zip));
-#endif
-	ds = rt_util_gdal_open("/vsicurl/http://download.osgeo.org/gdal/data/gtiff/small_world.tif", GA_ReadOnly, 0);
-	CU_ASSERT(ds == NULL);
+	/* GDAL before 3.6 cannot prove this nested path is local. */
+	rt_util_gdal_set_vsi_enabled(true);
+	gdal_enabled_drivers = "GTiff " GDAL_VSICURL;
+	cu_error_msg_reset();
+	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
+	CU_ASSERT_PTR_NOT_NULL(ds);
+	if (ds)
+		GDALClose(ds);
 
 	cu_error_msg_reset();
 	gdal_enabled_drivers = saved_drivers;
@@ -206,7 +199,12 @@ test_util_gdal_path_policy(void)
 	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(NULL));
 	for (uint32_t i = 0; i < 3; i++)
 		CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(nested_handlers[i]));
+#if POSTGIS_GDAL_VERSION >= 30600
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(local_zip));
+#else
+	/* Without VSIIsLocal(), even a local archive cannot be distinguished safely. */
+	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(local_zip));
+#endif
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/vsimem/a.tif"));
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed("/tmp/a.tif"));
 

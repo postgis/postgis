@@ -862,7 +862,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
-		if (band->pixtype > PT_64BF)
+		/* 9 is a gap here: it becomes PT_16BF in 3.7, which this branch lacks. */
+		if (band->pixtype > PT_64BF || band->pixtype == PT_32BUI + 1)
 		{
 			/* Clean up before raising: the error handler may not return. */
 			rt_raster_deserialize_failed(rast, i + 1);
