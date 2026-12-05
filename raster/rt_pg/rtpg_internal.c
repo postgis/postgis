@@ -71,7 +71,11 @@ rtpg_assert_callback(const char *caller, Oid proc, Oid expected_return, int narg
 	aclresult = pg_proc_aclcheck(proc, GetUserId(), ACL_EXECUTE);
 #endif
 	if (aclresult != ACLCHECK_OK)
+#if POSTGIS_PGSQL_VERSION >= 110
 		aclcheck_error(aclresult, OBJECT_FUNCTION, get_func_name(proc));
+#else
+		aclcheck_error(aclresult, ACL_KIND_PROC, get_func_name(proc));
+#endif
 
 	tuple = SearchSysCache1(PROCOID, ObjectIdGetDatum(proc));
 	if (!HeapTupleIsValid(tuple))
