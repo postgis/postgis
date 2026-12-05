@@ -42,8 +42,8 @@
 
 #include "librtcore.h"
 
-/* PostgreSQL 9.6's bool is char; GDAL's stdbool.h can redefine bool later. */
-#if POSTGIS_PGSQL_VERSION < 100
+/* Before PostgreSQL 11 bool is char; GDAL's stdbool.h can redefine bool later. */
+#if POSTGIS_PGSQL_VERSION < 110
 #ifdef bool
 #undef bool
 #endif
