@@ -5623,7 +5623,6 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
   const POINT2D *pt = getPoint2d_cp(point->point, 0);
   uint64_t num = 0, found = 0;
   LWT_ISO_EDGE *edges;
-  LWT_ISO_NODE *nodes;
   POINTARRAY *segpa;
   LWLINE *segline;
   LWT_ELEMID id = 0;
@@ -5640,18 +5639,18 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
       return 0; /* self-intersection */
   }
 
-  /* A node at the local scale is the exact answer. */
-  nodes = lwt_be_getNodeWithinDistance2D(topo, point, localTol, &num, LWT_COL_NODE_NODE_ID, 1);
+  /*
+   * A node at the local scale is the exact answer.  Only count them:
+   * fetched nodes without LWT_COL_NODE_GEOM carry no geometry to free.
+   */
+  lwt_be_getNodeWithinDistance2D(topo, point, localTol, &num, 0, -1);
   if (num == UINT64_MAX)
   {
     lwerror("Backend error: %s", lwt_be_lastErrorMessage(topo->be_iface));
     return -1;
   }
   if (num)
-  {
-    _lwt_release_nodes(nodes, num);
     return 0;
-  }
 
   edges = lwt_be_getEdgeWithinDistance2D(topo, point, maxTol, &num, LWT_COL_EDGE_ALL, 0);
   if (num == UINT64_MAX)
