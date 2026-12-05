@@ -3,6 +3,11 @@
 -- Copyright (C) 2021 University of Münster (WWU), Germany
 -- Written by Jim Jones <jim.jones@uni-muenster.de>
 
+-- Keep the short decimal-seconds separator probe exercised in memory-sanitized runs.
+SELECT 'short_literal', ST_AsText(ST_GeomFromMARC21('<record><datafield tag="034" ind1="1" ind2=" "><subfield code="d">W0790.</subfield><subfield code="e">W0790000</subfield><subfield code="f">N0540000</subfield><subfield code="g">N0540000</subfield></datafield></record>'));
+
+SELECT 'short_coordinate_pair', ST_AsText(ST_GeomFromMARC21('<record><datafield tag="034" ind1="1" ind2=" "><subfield code="d">W0790.</subfield><subfield code="e">W0790.</subfield><subfield code="f">N0540.</subfield><subfield code="g">N0540.</subfield></datafield></record>'));
+
 -- ERROR: Empty string
 SELECT 'empty_string',ST_GeomFromMARC21('');
 
@@ -794,3 +799,15 @@ SELECT 'geocollection_1',
 	  <subfield code="g">S0514450</subfield>
     </datafield>
   </record>'),5);      
+
+-- A subfield without a code attribute is ignored.
+SELECT 'missing_subfield_code', ST_AsText(ST_GeomFromMARC21('
+  <record>
+    <datafield tag="034" ind1="0" ind2=" ">
+      <subfield code="d">W1204600</subfield>
+      <subfield code="e">W1202600</subfield>
+      <subfield code="f">N0354700</subfield>
+      <subfield code="g">N0454700</subfield>
+      <subfield>ignored</subfield>
+    </datafield>
+  </record>'),5);

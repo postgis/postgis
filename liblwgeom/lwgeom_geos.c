@@ -20,7 +20,7 @@
  *
  * Copyright 2011-2020 Sandro Santilli <strk@kbt.io>
  * Copyright 2015-2018 Daniel Baston <dbaston@gmail.com>
- * Copyright 2017-2018 Darafei Praliaskouski <me@komzpa.net>
+ * Copyright 2017-2018, 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -1607,7 +1607,7 @@ lwgeom_buildarea(const LWGEOM *geom)
 
 /* ------------ end of BuildArea stuff ---------------------------------------------------------------------} */
 
-int
+bool
 lwgeom_is_simple(const LWGEOM *geom)
 {
 	GEOSGeometry *g;
@@ -1615,12 +1615,15 @@ lwgeom_is_simple(const LWGEOM *geom)
 
 	/* Empty is always simple */
 	if (lwgeom_is_empty(geom))
-		return LW_TRUE;
+		return true;
 
 	initGEOS(lwnotice, lwgeom_geos_error);
 
 	if (!(g = LWGEOM2GEOS(geom, AUTOFIX)))
-		return -1;
+	{
+		lwerror("Geometry could not be converted to GEOS: %s", lwgeom_geos_errmsg);
+		return false;
+	}
 
 	simple = GEOSisSimple(g);
 	GEOSGeom_destroy(g);
@@ -1628,10 +1631,10 @@ lwgeom_is_simple(const LWGEOM *geom)
 	if (simple == 2) /* exception thrown */
 	{
 		lwerror("lwgeom_is_simple: %s", lwgeom_geos_errmsg);
-		return -1;
+		return false;
 	}
 
-	return simple ? LW_TRUE : LW_FALSE;
+	return simple != 0;
 }
 
 LWGEOM *
@@ -2050,14 +2053,39 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 	return mpt;
 }
 
-/* Allocate points to sub-geometries by area, then call lwgeom_poly_to_points and bundle up final result in a single
+typedef struct {
+	double remainder;
+	uint32_t index;
+} LWPOINT_REMAINDER;
+
+static int
+compare_point_remainders(const void *a, const void *b)
+{
+	const LWPOINT_REMAINDER *ra = a;
+	const LWPOINT_REMAINDER *rb = b;
+	if (ra->remainder > rb->remainder)
+		return -1;
+	if (ra->remainder < rb->remainder)
+		return 1;
+	if (ra->index < rb->index)
+		return -1;
+	if (ra->index > rb->index)
+		return 1;
+	return 0;
+}
+
+/* Allocate points to sub-geometries by area, then call lwpoly_to_points and bundle up final result in a single
  * multipoint. */
 LWMPOINT *
 lwmpoly_to_points(const LWMPOLY *lwmpoly, uint32_t npoints, int32_t seed)
 {
 	const LWGEOM *lwgeom = (LWGEOM *)lwmpoly;
 	double area;
-	uint32_t i;
+	uint32_t eligible = 0;
+	uint32_t allocated = 0;
+	int valid = 1;
+	uint32_t *sub_npoints;
+	LWPOINT_REMAINDER *remainders;
 	LWMPOINT *mpt = NULL;
 
 	if (lwgeom_get_type(lwgeom) != MULTIPOLYGONTYPE)
@@ -2069,14 +2097,51 @@ lwmpoly_to_points(const LWMPOLY *lwmpoly, uint32_t npoints, int32_t seed)
 		return NULL;
 
 	area = lwgeom_area(lwgeom);
+	if (!isfinite(area) || area <= 0.0)
+		return NULL;
+	sub_npoints = lwalloc(sizeof(uint32_t) * lwmpoly->ngeoms);
+	remainders = lwalloc(sizeof(LWPOINT_REMAINDER) * lwmpoly->ngeoms);
 
-	for (i = 0; i < lwmpoly->ngeoms; i++)
+	for (uint32_t i = 0; i < lwmpoly->ngeoms; i++)
 	{
 		double sub_area = lwpoly_area(lwmpoly->geoms[i]);
-		int sub_npoints = lround(npoints * sub_area / area);
-		if (sub_npoints > 0)
+		double ratio;
+		double share;
+		double whole_share;
+		ratio = sub_area / area;
+		share = ratio * npoints;
+		whole_share = floor(share);
+		valid = isfinite(sub_area) && sub_area >= 0.0 && isfinite(share) && share >= 0.0 && share <= npoints &&
+			whole_share <= npoints - allocated;
+		if (!valid)
+			break;
+		sub_npoints[i] = whole_share;
+		allocated += sub_npoints[i];
+		if (sub_area > 0.0)
 		{
-			LWMPOINT *sub_mpt = lwpoly_to_points(lwmpoly->geoms[i], sub_npoints, seed);
+			remainders[eligible].remainder = share - whole_share;
+			remainders[eligible].index = i;
+			eligible++;
+		}
+	}
+
+	/* Independent rounding can lose or add points. Allocate the remainder to the
+	 * parts with the largest fractional shares so the requested total is exact. */
+	if (!valid || npoints - allocated > eligible)
+	{
+		lwfree(sub_npoints);
+		lwfree(remainders);
+		return NULL;
+	}
+	qsort(remainders, eligible, sizeof(LWPOINT_REMAINDER), compare_point_remainders);
+	for (uint32_t i = 0; i < npoints - allocated; i++)
+		sub_npoints[remainders[i].index]++;
+
+	for (uint32_t i = 0; i < lwmpoly->ngeoms; i++)
+	{
+		if (sub_npoints[i] > 0)
+		{
+			LWMPOINT *sub_mpt = lwpoly_to_points(lwmpoly->geoms[i], sub_npoints[i], seed);
 			if (!mpt)
 				mpt = sub_mpt;
 			else
@@ -2091,6 +2156,8 @@ lwmpoly_to_points(const LWMPOLY *lwmpoly, uint32_t npoints, int32_t seed)
 			}
 		}
 	}
+	lwfree(sub_npoints);
+	lwfree(remainders);
 	return mpt;
 }
 

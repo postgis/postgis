@@ -23,14 +23,17 @@ CREATE OR REPLACE FUNCTION AsText(geometry)
 	LANGUAGE 'c' IMMUTABLE STRICT;
 
 -- Deprecation in 1.2.3
+-- Invoker rights on purpose: the C function now checks that the caller may
+-- read the table, and SECURITY DEFINER would have that check look at the
+-- owner of this function instead.
 CREATE OR REPLACE FUNCTION Estimated_Extent(text,text,text) RETURNS box2d AS
 	'MODULE_PATHNAME', 'geometry_estimated_extent'
-	LANGUAGE 'c' IMMUTABLE STRICT SECURITY DEFINER;
+	LANGUAGE 'c' IMMUTABLE STRICT;
 
 -- Deprecation in 1.2.3
 CREATE OR REPLACE FUNCTION Estimated_Extent(text,text) RETURNS box2d AS
 	'MODULE_PATHNAME', 'geometry_estimated_extent'
-	LANGUAGE 'c' IMMUTABLE STRICT SECURITY DEFINER;
+	LANGUAGE 'c' IMMUTABLE STRICT;
 
 -- Deprecation in 1.2.3
 CREATE OR REPLACE FUNCTION GeomFromText(text, int4)

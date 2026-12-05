@@ -122,3 +122,6 @@ SELECT 'geojson_options_16', ST_AsGeoJSON(geography(ST_GeomFromEWKT('SRID=4326;L
 -- Precision
 SELECT 'text_precision_01', ST_AsText(geography(GeomFromEWKT('SRID=4326;POINT(111.1111111 1.1111111)')));
 SELECT 'text_precision_02', ST_AsText(geography(GeomFromEWKT('SRID=4326;POINT(111.1111111 1.1111111)')),2);
+
+-- Truncated WKB must not read beyond the bytea payload.
+SELECT 'truncated_wkb', ST_GeogFromWKB(decode('0101000000000000000000F03F000000000000','hex'));

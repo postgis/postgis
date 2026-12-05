@@ -58,3 +58,16 @@ SELECT 'ST_3DUnion (aggregate)', ABS(ST_Volume(ST_3DUnion(g))) - 40 < 1e-12 FROM
      'ST_IsSolid',
      ST_IsSolid(geom)
  FROM solid;
+
+-- Ticket #6031: empty members retain the extruded collection's Z dimension.
+SET client_min_messages TO ERROR;
+WITH extrusion AS (
+    SELECT ST_Extrude(
+        ST_GeomFromText('MULTIPOLYGON (((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)), EMPTY)', 4326),
+        20.1, 20.1, 20.1
+    ) AS geom
+)
+SELECT 'ST_Extrude #6031 mixed empty', ST_NDims(geom), ST_NumGeometries(geom),
+    ST_SRID(geom), ST_IsEmpty(ST_GeometryN(geom, 2))
+FROM extrusion;
+RESET client_min_messages;

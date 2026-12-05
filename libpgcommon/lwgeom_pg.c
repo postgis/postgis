@@ -8,6 +8,7 @@
  * Copyright (C) 2009-2011 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright (C) 2008      Mark Cave-Ayland <mark.cave-ayland@siriusit.co.uk>
  * Copyright (C) 2004-2007 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -29,6 +30,10 @@
 #include <utils/guc.h>
 #include <utils/guc_tables.h>
 #include <utils/fmgroids.h>
+#include <utils/typcache.h>
+#include <libxml/tree.h>
+#include <libxml/entities.h>
+#include <mb/pg_wchar.h>
 #include <catalog/namespace.h>
 #include <catalog/pg_extension.h>
 #include <commands/extension.h>
@@ -105,15 +110,34 @@ postgis_get_extension_schema(Oid ext_oid)
 	return result;
 }
 
+/*
+ * Locate an unpackaged install, which has no pg_extension row to ask.
+ *
+ * The anchor is the geometry type rather than the postgis_full_version()
+ * function: CREATE TYPE in its base form is superuser only, so a base type
+ * named 'geometry' with a C input function cannot be planted by an ordinary
+ * user.  Matching on a bare proname could be: anyone holding CREATE on any
+ * schema, including a schema of their own, only had to define
+ * postgis_full_version() to make this lookup find two rows and fail hard, and
+ * the hard failure hit every session of every user, not just their own.
+ */
 static Oid
-postgis_get_full_version_schema()
+postgis_get_type_schema()
 {
 	const char *query =
-	    "SELECT pronamespace "
-	    " FROM pg_catalog.pg_proc "
-	    " WHERE proname = 'postgis_full_version'";
+	    "SELECT t.typnamespace, pg_catalog.pg_type_is_visible(t.oid) "
+	    " FROM pg_catalog.pg_type t "
+	    " JOIN pg_catalog.pg_proc p ON p.oid = t.typinput "
+	    " JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
+	    " WHERE t.typname = 'geometry' "
+	    "   AND t.typtype = 'b' "
+	    "   AND l.lanname = 'c' "
+	    " ORDER BY 2 DESC, t.oid";
 	int spi_result;
-	Oid funcNameSpaceOid;
+	uint64 nmatches;
+	Oid typeNameSpaceOid = InvalidOid;
+	bool visible = false;
+
 	if (SPI_OK_CONNECT != SPI_connect())
 	{
 		elog(ERROR, "%s: could not connect to SPI manager", __func__);
@@ -125,37 +149,39 @@ postgis_get_full_version_schema()
 
 	if (spi_result != SPI_OK_SELECT || SPI_tuptable == NULL)
 	{
+		SPI_finish();
 		elog(ERROR, "%s: error executing query %d", __func__, spi_result);
-		SPI_finish();
 		return InvalidOid;
 	}
 
-	/* Read back the OID of the function namespace, only if one result returned
-	  If more than one, then this install is f..cked.
-		If 0 then postgis is not installed at all */
-	if (SPI_processed == 1)
+	nmatches = SPI_processed;
+	if (nmatches > 0)
 	{
-		TupleDesc tupdesc;
-		SPITupleTable *tuptable = SPI_tuptable;
-		HeapTuple tuple;
+		TupleDesc tupdesc = SPI_tuptable->tupdesc;
+		HeapTuple tuple = SPI_tuptable->vals[0];
+		char *nsp = SPI_getvalue(tuple, tupdesc, 1);
+		char *vis = SPI_getvalue(tuple, tupdesc, 2);
 
-		tupdesc = SPI_tuptable->tupdesc;
-		tuptable = SPI_tuptable;
-		tuple = tuptable->vals[0];
-		funcNameSpaceOid = atoi(SPI_getvalue(tuple, tupdesc, 1));
-
-		if (SPI_tuptable)
-			SPI_freetuptable(tuptable);
-		SPI_finish();
-	}
-	else
-	{
-		elog(ERROR, "Cannot determine install schema of postgis_full_version function.");
-		SPI_finish();
-		return InvalidOid;
+		/* Rows are ordered so that a type reachable through search_path comes first */
+		visible = (vis && vis[0] == 't');
+		if (nsp)
+			typeNameSpaceOid = (Oid)strtoul(nsp, NULL, 10);
 	}
 
-	return funcNameSpaceOid;
+	SPI_freetuptable(SPI_tuptable);
+	SPI_finish();
+
+	if (!nmatches)
+		elog(ERROR, "Cannot determine install schema: no 'geometry' type found");
+
+	/* Several installs and no way to tell which one the caller means */
+	if (nmatches > 1 && !visible)
+		elog(ERROR,
+		     "Cannot determine install schema: the 'geometry' type exists in %lu schemas "
+		     "and none of them is in search_path",
+		     (unsigned long)nmatches);
+
+	return typeNameSpaceOid;
 }
 
 /* Cache type lookups in per-session location */
@@ -170,7 +196,7 @@ getPostgisConstants()
 	}
 	else
 	{
-		nsp_oid = postgis_get_full_version_schema();
+		nsp_oid = postgis_get_type_schema();
 	}
 
 	/* early exit if we cannot lookup nsp_name, cf #4067 */
@@ -272,6 +298,49 @@ postgis_spatial_ref_sys()
 	if (!POSTGIS_CONSTANTS)
 		return NULL;
 	return POSTGIS_CONSTANTS->spatial_ref_sys;
+}
+
+char *
+postgis_prepare_xml_prefix(const text *prefix, const char *what)
+{
+	char *server_prefix = text_to_cstring(prefix);
+	unsigned char *original_prefix = (unsigned char *)server_prefix;
+	unsigned char *utf8_prefix =
+	    pg_do_encoding_conversion(original_prefix, strlen(server_prefix), GetDatabaseEncoding(), PG_UTF8);
+	char *result;
+
+	if (!utf8_prefix)
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid encoding in %s", what)));
+	if (xmlValidateNCName(utf8_prefix, 0) != 0)
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid XML name for %s", what)));
+	if (utf8_prefix != original_prefix)
+		pfree(utf8_prefix);
+	result = palloc(strlen(server_prefix) + 2);
+	strcpy(result, server_prefix);
+	strcat(result, ":");
+	pfree(server_prefix);
+	return result;
+}
+
+char *
+postgis_xml_escape_attr_value(const char *value)
+{
+	xmlChar *encoded = xmlEncodeSpecialChars(NULL, (const xmlChar *)value);
+	char *result;
+	if (!encoded)
+		ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("Could not escape XML attribute value")));
+	PG_TRY();
+	{
+		result = pstrdup((const char *)encoded);
+	}
+	PG_CATCH();
+	{
+		xmlFree(encoded);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+	xmlFree(encoded);
+	return result;
 }
 
 /****************************************************************************************/
@@ -532,36 +601,86 @@ postgis_guc_var_compare(const void *a, const void *b)
  * we have a potential conflict, of the sort experienced during an
  * extension upgrade.
  */
-int
+bool
 postgis_guc_find_option(const char *name)
 {
-	const char **key = &name;
-	struct config_generic **res;
+	struct config_generic *res;
 
-	/*
-	 * By equating const char ** with struct config_generic *, we are assuming
-	 * the name field is first in config_generic.
-	 */
 #if POSTGIS_PGSQL_VERSION >= 160
-	res = (struct config_generic **)find_option((void *)&key, false, true, ERROR);
+	/* PG16 changed find_option() to take the name, not its address. */
+	res = find_option(name, false, true, ERROR);
 #else
-	res = (struct config_generic **)bsearch((void *)&key,
-						(void *)get_guc_variables(),
-						GetNumConfigOptions(),
-						sizeof(struct config_generic *),
-						postgis_guc_var_compare);
+	{
+		const char **key = &name;
+		struct config_generic **res_ptr = (struct config_generic **)bsearch((void *)&key,
+										    (void *)get_guc_variables(),
+										    GetNumConfigOptions(),
+										    sizeof(struct config_generic *),
+										    postgis_guc_var_compare);
+		res = res_ptr ? *res_ptr : NULL;
+	}
 #endif
 
 	/* Found nothing? Good */
 	if (!res)
-		return 0;
+		return false;
 
 	/* Hm, you found something, but maybe it's just a placeholder? */
 	/* We'll consider a placehold a "not found" */
-	if ((*res)->flags & GUC_CUSTOM_PLACEHOLDER)
-		return 0;
+	if (res->flags & GUC_CUSTOM_PLACEHOLDER)
+		return false;
 
-	return 1;
+	return true;
+}
+
+/*
+ * Do two record types describe the same column layout?
+ *
+ * The cheap test is the (typeid, typmod) pair, and for the overwhelmingly
+ * common case of one row type throughout a set that is all that runs.  It is
+ * however stricter than it looks: a transient record type gets a typmod of
+ * its own per RowExpr, and the comparison that hands them out also looks at
+ * atttypmod and attcollation.  A UNION ALL whose branches differ only in a
+ * column's typmod therefore produces two record typmods for rows that are
+ * physically and semantically identical.
+ *
+ * So on a mismatch compare what actually matters to a caller that deforms a
+ * tuple through a cached descriptor: the number of attributes and, per
+ * attribute, its name, its type and its physical placement.
+ */
+bool
+pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2)
+{
+	TupleDesc tupdesc1, tupdesc2;
+	bool matches = true;
+	int i;
+
+	if (typeid1 == typeid2 && typmod1 == typmod2)
+		return true;
+
+	tupdesc1 = lookup_rowtype_tupdesc(typeid1, typmod1);
+	tupdesc2 = lookup_rowtype_tupdesc(typeid2, typmod2);
+
+	if (tupdesc1->natts != tupdesc2->natts)
+		matches = false;
+
+	for (i = 0; matches && i < tupdesc1->natts; i++)
+	{
+		Form_pg_attribute att1 = TupleDescAttr(tupdesc1, i);
+		Form_pg_attribute att2 = TupleDescAttr(tupdesc2, i);
+
+		/* atttypmod and attcollation are deliberately not compared */
+		if (att1->atttypid != att2->atttypid || att1->attisdropped != att2->attisdropped ||
+		    att1->attlen != att2->attlen || att1->attbyval != att2->attbyval ||
+		    att1->attalign != att2->attalign ||
+		    strncmp(NameStr(att1->attname), NameStr(att2->attname), NAMEDATALEN) != 0)
+			matches = false;
+	}
+
+	ReleaseTupleDesc(tupdesc2);
+	ReleaseTupleDesc(tupdesc1);
+
+	return matches;
 }
 
 #if POSTGIS_PGSQL_VERSION < 120
@@ -589,6 +708,7 @@ CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum
 	return result;
 }
 #else
+
 /* PgSQL 12+ still lacks 3-argument version of these functions */
 Datum
 CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3)

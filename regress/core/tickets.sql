@@ -1533,3 +1533,33 @@ SELECT '#5357', ST_AsText(ST_LineFromEncodedPolyline('__nphBgcoeiA?@', 6), 6);
 SELECT '#5597', ST_AsGeoJSON(r.*) from (values (null::geometry)) as r(geom);
 
 SELECT '#5350',  ST_AsSVG(ST_GeomFromText('GEOMETRYCOLLECTION (POINT EMPTY, LINESTRING (0 0, 1 1))',4326), 3, 5 );
+-- https://trac.osgeo.org/postgis/ticket/6146
+CREATE TEMP TABLE t6146 (x box2d);
+INSERT INTO t6146 VALUES (NULL);
+SELECT '#6146.a', ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, NULL::geometry) IS NULL FROM t6146;
+SELECT '#6146.b', ST_AsText(ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, 'POINT(1 2 3)'::geometry)) FROM t6146;
+DROP TABLE t6146;
+
+-- #5772: order crossings along the second line, split or unsplit.
+WITH lines AS (
+  SELECT 'LINESTRING(-1 -1, 1 -1, 1 1, -1 1)'::geometry AS a,
+         'LINESTRING(0 2, 0 -2)'::geometry AS b,
+         'LINESTRING(0 2, 0 0, 0 -2)'::geometry AS b_split
+)
+SELECT '#5772', ST_LineCrossingDirection(a, b),
+       ST_LineCrossingDirection(a, b_split),
+       ST_LineCrossingDirection(ST_Reverse(a), ST_Reverse(b))
+FROM lines;
+
+-- https://trac.osgeo.org/postgis/ticket/6157
+SELECT '#6157.a', ST_AsText(ST_Split(
+  'LINESTRING(0 0,0 10,10 10,0 10,0 20)'::geometry,
+  'LINESTRING(100 100,101 101)'::geometry));
+SELECT '#6157.b', ST_AsText(ST_Split(
+  'LINESTRING(0 0,10 10,10 0,0 10)'::geometry,
+  'LINESTRING(100 100,101 101)'::geometry));
+-- A simple line isolates splitting at the blade from GEOS-version-dependent
+-- noding at a self-intersection of the input line.
+SELECT '#6157.c', ST_AsText(ST_Split(
+  'LINESTRING(0 0,10 10)'::geometry,
+  'LINESTRING(0 2,10 2)'::geometry));

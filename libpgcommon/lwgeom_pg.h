@@ -61,7 +61,7 @@ extern postgisConstants *POSTGIS_CONSTANTS;
 
 /* Infer the install location of postgis, and thus the namespace to use
  * when looking up the type name, and cache oids */
-void postgis_initialize_cache();
+void postgis_initialize_cache(void);
 
 /* Useful if postgis_initialize_cache() has been called before.
  * Otherwise it tries to do a bare lookup */
@@ -71,7 +71,14 @@ Oid postgis_oid(postgisType typ);
  * Note that it's length can be up to strlen(schema) + "." + strlen("spatial_ref_sys") + NULL, i.e: 80 bytes
  * Only useful if postgis_initialize_cache has been called before. Otherwise returns "spatial_ref_sys"
  */
-const char *postgis_spatial_ref_sys();
+const char *postgis_spatial_ref_sys(void);
+
+/* Validate a non-NULL, nonempty PostgreSQL text prefix and return its
+ * server-encoded form with a trailing colon.  "what" names the argument in
+ * the error message.
+ */
+char *postgis_prepare_xml_prefix(const text *prefix, const char *what);
+char *postgis_xml_escape_attr_value(const char *value);
 
 /****************************************************************************************/
 
@@ -88,13 +95,23 @@ void pg_install_lwgeom_handlers(void);
 
 /* Argument handling macros */
 #define PG_GETARG_GSERIALIZED_P(varno) ((GSERIALIZED *)PG_DETOAST_DATUM(PG_GETARG_DATUM(varno)))
+
 #define PG_GETARG_GSERIALIZED_P_COPY(varno) ((GSERIALIZED *)PG_DETOAST_DATUM_COPY(PG_GETARG_DATUM(varno)))
+
 #define PG_GSERIALIZED_DATUM_NEEDS_DETOAST(datum) \
 	(VARATT_IS_EXTENDED((datum)) || VARATT_IS_EXTERNAL((datum)) || VARATT_IS_COMPRESSED((datum)))
+
+#if POSTGIS_PGSQL_VERSION >= 190
+#define PG_GETARG_GSERIALIZED_HEADER(varno) \
+	PG_GSERIALIZED_DATUM_NEEDS_DETOAST(DatumGetPointer(PG_GETARG_DATUM(varno))) \
+	? ((GSERIALIZED *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(varno), 0, gserialized_max_header_size())) \
+	: ((GSERIALIZED *)(PG_GETARG_POINTER(varno)))
+#else
 #define PG_GETARG_GSERIALIZED_HEADER(varno) \
 	PG_GSERIALIZED_DATUM_NEEDS_DETOAST(PG_GETARG_DATUM(varno)) \
 	? ((GSERIALIZED *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(varno), 0, gserialized_max_header_size())) \
 	: ((GSERIALIZED *)(PG_GETARG_DATUM(varno)))
+#endif
 
 /* Debugging macros */
 #if POSTGIS_DEBUG_LEVEL > 0
@@ -134,7 +151,7 @@ void pg_install_lwgeom_handlers(void);
  */
 int postgis_guc_name_compare(const char *namea, const char *nameb);
 int postgis_guc_var_compare(const void *a, const void *b);
-int postgis_guc_find_option(const char *name);
+bool postgis_guc_find_option(const char *name);
 
 /*
  * Standard macro for reporting parser errors to PostgreSQL
@@ -163,6 +180,19 @@ extern void pg_unparser_errhint(LWGEOM_UNPARSER_RESULT *lwg_unparser_result);
 	{ \
 		lwgeom_cancel_interrupt(); \
 	}
+
+/**
+ * Do two record types describe the same column layout?
+ *
+ * A record Datum carries a (typeid, typmod) pair that identifies its row type,
+ * but two different pairs can still describe the very same columns: the typmod
+ * of a transient record type is assigned per RowExpr, and the equality behind
+ * it also takes atttypmod and attcollation into account, neither of which says
+ * anything about how the tuple is laid out or read.  Callers that cache a
+ * TupleDesc taken from the first row of a set use this to decide whether a
+ * later row may be deformed through it.
+ */
+bool pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2);
 
 /**
  * Utility method to call the serialization and then set the

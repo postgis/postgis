@@ -1,3 +1,24 @@
+-- legacy.sql wraps functions only available in PostGIS 3.0 and newer.
+SELECT pg_catalog.substring(postgis_lib_version(), '^[0-9]+')::integer >= 3
+  AS upgrade_test_can_load_legacy \gset
+\if :upgrade_test_can_load_legacy
+-- :regdir is the source tree; use staged scripts and load legacy SQL only for PostGIS 3+.
+\i :staged_scripts_dir/legacy.sql
+ALTER FUNCTION Estimated_Extent(text,text,text) SECURITY DEFINER;
+ALTER FUNCTION Estimated_Extent(text,text) SECURITY DEFINER;
+\endif
+
+-- Keep geometry_columns from binding an overload in a writable schema.
+-- Create it after restore so the test fixture is not dumped and recreated.
+CREATE FUNCTION public.acldefault(pg_catalog.text, pg_catalog.oid)
+RETURNS pg_catalog.aclitem[]
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'public.acldefault(text,oid) must not be called';
+END;
+$$;
+
 CREATE TABLE upgrade_test(g1 geometry, g2 geography);
 INSERT INTO upgrade_test(g1,g2) VALUES
 ('POINT(0 0)', 'LINESTRING(0 0, 1 1)'),
@@ -24,6 +45,106 @@ BEGIN
 	END IF;
 END;
 $BODY$ LANGUAGE 'plpgsql';
+
+-- Unrelated user functions must not be mistaken for PostGIS upgrade debris.
+CREATE SCHEMA upgrade_test_unrelated;
+CREATE FUNCTION upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker()
+RETURNS integer
+LANGUAGE sql IMMUTABLE
+AS 'SELECT 42';
+CREATE FUNCTION upgrade_test_unrelated.postgis_full_version()
+RETURNS text
+LANGUAGE sql IMMUTABLE
+AS $decoy$SELECT 'decoy'::text$decoy$;
+-- This signature is removed during a PostGIS upgrade. A pre-GT-1038 helper
+-- would find it through the decoy version function and rename user code.
+CREATE FUNCTION upgrade_test_unrelated._ST_DistanceRectTree(g1 geometry, g2 geometry)
+RETURNS geometry
+LANGUAGE sql IMMUTABLE
+AS 'SELECT $1';
+
+-- Every installed PostGIS extension schema is eligible for cleanup.
+DO $$
+DECLARE
+	extension_schema name;
+BEGIN
+	FOR extension_schema IN
+		SELECT DISTINCT n.nspname
+		FROM pg_catalog.pg_extension e
+		JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+		WHERE e.extname IN ('postgis', 'postgis_raster')
+	LOOP
+		EXECUTE format(
+			'CREATE FUNCTION %I.upgrade_test_extension_deprecated_by_postgis_marker() '
+			'RETURNS integer LANGUAGE sql IMMUTABLE AS %L',
+			extension_schema, 'SELECT 42'
+		);
+	END LOOP;
+END;
+$$;
+-- Add a topology alias only when topology is installed. This exercises the
+-- component's own cleanup without fabricating a topology catalog in core tests.
+DO $$
+DECLARE
+  topology_schema name;
+BEGIN
+  SELECT n.nspname INTO topology_schema
+  FROM pg_catalog.pg_extension e
+  JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+  WHERE e.extname = 'postgis_topology';
+  IF topology_schema IS NOT NULL THEN
+    EXECUTE format(
+      'CREATE FUNCTION %I.upgrade_test_topology_deprecated_by_postgis_marker() '
+      'RETURNS integer LANGUAGE sql IMMUTABLE AS %L',
+      topology_schema, 'SELECT 42');
+  END IF;
+END;
+$$;
+
+-- A dependent topology view must keep the deprecated function in place, while
+-- the upgrade removes only its extension membership.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis_topology') THEN
+    EXECUTE format(
+      'CREATE FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker() RETURNS integer LANGUAGE sql IMMUTABLE AS %L',
+      'SELECT 42');
+    ALTER EXTENSION postgis_topology
+      ADD FUNCTION topology.upgrade_test_dependency_deprecated_by_postgis_marker();
+    EXECUTE 'CREATE VIEW topology.upgrade_test_dependency_view AS SELECT topology.upgrade_test_dependency_deprecated_by_postgis_marker()';
+  END IF;
+END;
+$$;
+
+-- The pre-2.2 topology version function lived in public and must disappear on upgrade.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis_topology') THEN
+    EXECUTE format(
+      'CREATE FUNCTION public.postgis_topology_scripts_installed() RETURNS text LANGUAGE sql IMMUTABLE AS %L',
+      'SELECT ''legacy''');
+  END IF;
+END;
+$$;
+
+-- A deprecated PostGIS alias in our own schema must still be cleaned up.
+DO $$
+DECLARE
+	schema_name name;
+BEGIN
+	SELECT n.nspname INTO schema_name
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+	WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c';
+	EXECUTE format(
+		'CREATE FUNCTION %I.upgrade_test_deprecated_by_postgis_marker() '
+		'RETURNS integer LANGUAGE sql IMMUTABLE AS %L',
+		schema_name, 'SELECT 42'
+	);
+END;
+$$;
 
 -- Add view using overlay functions
 CREATE VIEW upgrade_view_test_overlay AS

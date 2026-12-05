@@ -19,6 +19,7 @@ override RUNTESTFLAGS_INTERNAL := \
 
 TESTS += \
 	$(top_srcdir)/topology/test/regress/addedge.sql \
+	$(top_srcdir)/topology/test/regress/addtosearchpath.sql \
 	$(top_srcdir)/topology/test/regress/addface2.5d.sql \
 	$(top_srcdir)/topology/test/regress/addface.sql \
 	$(top_srcdir)/topology/test/regress/addnode.sql \
@@ -71,6 +72,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topoelementarray_agg.sql \
 	$(top_srcdir)/topology/test/regress/topoelement.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_robust.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpolygon.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_addtopogeom.sql \
@@ -78,6 +80,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_type.sql \
 	$(top_srcdir)/topology/test/regress/topojson.sql \
+	$(top_srcdir)/topology/test/regress/share_sequences.sql \
 	$(top_srcdir)/topology/test/regress/topologysummary.sql \
 	$(top_srcdir)/topology/test/regress/totopogeom.sql \
 	$(top_srcdir)/topology/test/regress/validatetopology.sql \

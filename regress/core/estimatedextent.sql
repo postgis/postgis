@@ -229,6 +229,30 @@ select '4.b box',_postgis_index_extent('test', 'geom2');
 -- select '6.b null', _postgis_index_extent('test', 'geom2');
 drop table test cascade;
 
+
+-- Geography estimated extent
+-- See https://trac.osgeo.org/postgis/ticket/5734
+--
+BEGIN;
+CREATE TABLE t(g geography);
+INSERT INTO t SELECT ST_MakePoint(n,n) FROM generate_series(0,10) n;
+ANALYZE t;
+SELECT '#5734.noindex', ST_AsText(
+	ST_BoundingDiagonal(ST_EstimatedExtent('t','g')),
+	0
+);
+CREATE INDEX ON t USING GIST (g);
+SELECT '#5734.index', ST_AsText(
+	ST_BoundingDiagonal(ST_EstimatedExtent('t','g')),
+	0
+);
+TRUNCATE t;
+SELECT '#5734.index_nodata', ST_AsText(
+	ST_BoundingDiagonal(ST_EstimatedExtent('t','g')),
+	0
+);
+ROLLBACK;
+
 -- Check NOTICE message
 create table test (id serial primary key, geom1 geometry, geom2 geometry);
 insert into test (geom1, geom2) select NULL, NULL;

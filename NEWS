@@ -3,6 +3,23 @@ PostGIS 3.3.11
 
 * Bug Fixes and Enhancements *
 
+ - Preserve PostgreSQL 11 compatibility in backported raster and envelope code (Darafei Praliaskouski)
+ - Keep restore signatures complete when upgrade function drops span lines (Darafei Praliaskouski)
+ - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
+          ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
+          raster data cannot be read (Darafei Praliaskouski)
+ - GT-1095, Keep GEOS simplicity errors distinct from false topology results
+          (Darafei Praliaskouski)
+ - GT-1095, Preserve point-in-curve errors instead of reporting boundary
+          (Darafei Praliaskouski)
+ - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
+          Praliaskouski)
+ - GT-1095, Reject geometry and raster sizes above supported limits
+          (Darafei Praliaskouski)
+ - #5734, Return an empty indexed geography extent after the table is truncated
+          (Darafei Praliaskouski)
+ - #5734, Estimate geography extent more correctly (Paul Ramsey)
+
  - Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)
  - #5493, Preserve retired functions used by views during core and raster upgrades (Sandro Santilli)
  - Check that upgrades restore ST_EstimatedExtent caller privileges (Sandro Santilli)
@@ -219,7 +236,15 @@ PostGIS 3.3.11
  - GH-898, Fix ST_DFullyWithin indexed plans and large-coordinate
    ring-orientation precision regressions (Darafei Praliaskouski)
 
+* Bug Fixes *
 
+
+
+ - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+ - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
 PostGIS 3.3.10
 2026-04-14
 

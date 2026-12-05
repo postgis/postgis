@@ -32,6 +32,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <errno.h>
+#include <limits.h>
 
 #include "utils/elog.h"
 #include "utils/array.h"
@@ -140,7 +141,7 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	{
 		LWPOINT *empty_point = lwpoint_construct_empty(geom_srid, geom_z, geom_m);
 		geom_type = POINTTYPE;
-		pfree(gser);
+		/* gser may be owned by the caller (for example an array element). */
 		if ( gserialized_is_geodetic(gser) )
 			gser = geography_serialize(lwpoint_as_lwgeom(empty_point));
 		else
@@ -150,6 +151,10 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	/* Typmod has a preference for SRID, but geometry does not? Harmonize the geometry SRID. */
 	if ( typmod_srid > 0 && geom_srid == 0 )
 	{
+		/* The input datum may be borrowed, so make a writable result first. */
+		GSERIALIZED *copy = palloc(VARSIZE(gser));
+		memcpy(copy, gser, VARSIZE(gser));
+		gser = copy;
 		gserialized_set_srid(gser, typmod_srid);
 		geom_srid = typmod_srid;
 	}

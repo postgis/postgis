@@ -21,7 +21,15 @@
  * Copyright 2012-2020 Oslandia <infos@oslandia.com>
  *
  **********************************************************************/
+#if defined(__GNUC__) || defined(__clang__)
+/* SFCGAL 1.3.7 headers trigger this warning with PostgreSQL 19 PGXS flags. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstrict-prototypes"
+#endif
 #include "SFCGAL/capi/sfcgal_c.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 #include "postgres.h"
 #include "fmgr.h"
 #include "utils/builtins.h"

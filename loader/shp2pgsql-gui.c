@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 #include "libpq-fe.h"
 #include "shp2pgsql-core.h"
+#include "lwascii.h"
 #include "pgsql2shp-core.h"
 
 #define GUI_RCSID "shp2pgsql-gui $Revision$"
@@ -900,7 +901,6 @@ create_new_file_config(const char *filename)
 {
 	SHPLOADERCONFIG *loader_file_config;
 	char *table_start, *table_end;
-	int i;
 
 	/* Generate a new configuration by copying the global options first and then
 	   adding in the specific values for this file */
@@ -934,11 +934,7 @@ create_new_file_config(const char *filename)
 	loader_file_config->table[table_end - table_start] = '\0';
 
 	/* Force the table name to lower case */
-	for (i = 0; i < table_end - table_start; i++)
-	{
-		if (isupper(loader_file_config->table[i]) != 0)
-			loader_file_config->table[i] = tolower(loader_file_config->table[i]);
-	}
+	lw_ascii_strtolower(loader_file_config->table);
 
 	/* Set the default schema to public */
 	loader_file_config->schema = strdup("public");
@@ -2481,7 +2477,7 @@ pgui_validate_connection()
 	{
 		for (i = 0; i < strlen(conn->port); i++)
 		{
-			if (!isdigit(conn->port[i]))
+			if (!lw_ascii_isdigit(conn->port[i]))
 			{
 				pgui_seterr(_("The connection port must be numeric!"));
 				return 0;

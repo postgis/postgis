@@ -444,6 +444,26 @@ END;
 $BODY$ LANGUAGE 'plpgsql';
 ROLLBACK;
 
+-------------------------------------------------------------------------
+-- Update sets must accommodate malformed topologies with many incident edges
+-------------------------------------------------------------------------
+BEGIN;
+SELECT topology.CreateTopology('t050', 0, 0, false) > 0;
+INSERT INTO t050.node VALUES (1, NULL, 'POINT(0 0)');
+INSERT INTO t050.edge_data
+  (edge_id, start_node, end_node, next_left_edge, abs_next_left_edge,
+   next_right_edge, abs_next_right_edge, left_face, right_face, geom)
+VALUES
+  (1, 1, 1, 1, 1, -1, 1, 0, 0, 'LINESTRING(0 0,1 0,0 1,0 0)');
+INSERT INTO t050.edge_data
+  (edge_id, start_node, end_node, next_left_edge, abs_next_left_edge,
+   next_right_edge, abs_next_right_edge, left_face, right_face, geom)
+SELECT edge_id, 1, 1, 1, 1, -1, 1, 0, 0,
+       ST_GeomFromText(format('LINESTRING(0 0,%s 0,0 %s,0 0)', edge_id, edge_id), 0)
+FROM generate_series(2, 41) AS edge_id;
+SELECT topology.ST_RemEdgeModFace('t050', 1);
+ROLLBACK;
+
 ----------------------------
 -- Clean up
 ----------------------------

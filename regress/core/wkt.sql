@@ -343,6 +343,9 @@ SELECT g,
 'GEOMETRYCOLLECTION ZM (MULTIPOLYGON ZM (((0 0 5 4,10 0 5 4,10 10 5 4,0 10 5 4,0 0 5 4),(2 2 5 4,2 5 5 4,5 5 5 4,5 2 5 4,2 2 5 4))),POINT ZM (0 0 5 4),MULTILINESTRING ZM ((0 0 5 4, 2 0 5 4),(1 1 5 4, 2 2 5 4)))'
 ::text as g ) as foo;
 
+-- Reject dimension mismatches hidden by nested collections.
+SELECT ST_AsText('GEOMETRYCOLLECTION Z (GEOMETRYCOLLECTION(POINT(0 0 0), LINESTRING(1 1,2 2,3 3,4 4)))'::geometry);
+
 -- CIRCULARSTRING --
 
 SELECT g, -- invalid
@@ -664,3 +667,20 @@ SELECT g,
 -- fall through to the WKT parser, giving a clean parse error
 SELECT 'srid_prefix_ok', ST_AsEWKT(g::geometry) FROM (SELECT 'SRID=4326;POINT(1 2)'::text AS g) x;
 SELECT 'srid_prefix_no_semicolon', ST_AsEWKT(g::geometry) FROM (SELECT 'SRID=1'::text AS g) x;
+
+-- Deep collection nesting is rejected before recursive writers can overflow.
+DO $$
+DECLARE
+  rejected boolean := false;
+BEGIN
+  BEGIN
+    PERFORM ST_AsTWKB(ST_GeomFromText(
+      repeat('GEOMETRYCOLLECTION(', 3500) || 'POINT(0 0)' || repeat(')', 3500)));
+  EXCEPTION WHEN OTHERS THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'deeply nested geometry was accepted';
+  END IF;
+END
+$$;

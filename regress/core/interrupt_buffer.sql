@@ -1,20 +1,4 @@
-CREATE TEMPORARY TABLE _time AS SELECT now() t;
-
-CREATE FUNCTION _timecheck(label text, tolerated interval) RETURNS text
-AS $$
-DECLARE
-  ret TEXT;
-  lap INTERVAL;
-BEGIN
-  lap := now()-t FROM _time;
-  -- The preceding query's expected ERROR proves it was cancelled. Keep wall-clock
-  -- timing out of the stable output, since loaded CI workers can delay reporting
-  -- after PostgreSQL has already interrupted the statement.
-  ret := label || ' interrupted';
-  UPDATE _time SET t = now();
-  RETURN ret;
-END;
-$$ LANGUAGE 'plpgsql' VOLATILE;
+set client_min_messages to WARNING;
 
 CREATE TEMP TABLE _inputs AS
 SELECT 1::int as id, ST_Collect(g) g FROM (
@@ -22,11 +6,13 @@ SELECT 1::int as id, ST_Collect(g) g FROM (
    ST_Point(cos(radians(x)),sin(radians(270-x))),
    ST_Point(sin(radians(x)),cos(radians(60-x)))
    ) g
- FROM generate_series(1,720) x
+ FROM generate_series(1,360) x
  ) foo
 ;
 
-UPDATE _time SET t = now(); -- reset time as creating tables spends some
+\i :regdir/utils/timecheck.sql
+
+SELECT _timecheck_start();
 
 -----------------
 -- ST_Buffer
@@ -35,13 +21,14 @@ UPDATE _time SET t = now(); -- reset time as creating tables spends some
 BEGIN;
 SET LOCAL statement_timeout TO 100;
 
-select ST_Buffer(g,100) from _inputs WHERE id = 1;
+select bool_and(ST_Buffer(g,100) IS NOT NULL) from _inputs CROSS JOIN generate_series(1,2) AS rep WHERE id = 1;
 ROLLBACK;
 --( select (st_dumppoints(st_buffer(st_makepoint(0,0),10000,100000))).geom g) foo;
 -- it may take some more to interrupt st_buffer, see
-SELECT _timecheck('buffer', '300ms');
+SELECT _timecheck('buffer');
 
 -- Not affected by old timeout
 SELECT '1', ST_NPoints(ST_Buffer('POINT(4 0)'::geometry, 2, 1));
 
-DROP FUNCTION _timecheck(text, interval);
+DROP FUNCTION _timecheck(text);
+DROP FUNCTION _timecheck_start();

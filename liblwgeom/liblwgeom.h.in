@@ -303,7 +303,7 @@ extern void lwgeom_cancel_interrupt(void);
  * the callback, if you want (see lwgeom_request_interrupt).
  *
  */
-typedef void (lwinterrupt_callback)();
+typedef void (lwinterrupt_callback)(void);
 extern lwinterrupt_callback *lwgeom_register_interrupt_callback(lwinterrupt_callback *);
 
 
@@ -324,6 +324,9 @@ typedef struct lwvarlena_t
 } lwvarlena_t;
 
 #define LWVARHDRSZ ((int32_t) sizeof(int32_t))
+
+/* Maximum size representable by the varlena length field and accepted by palloc. */
+#define LW_MAX_ALLOC_SIZE ((size_t)0x3FFFFFFF)
 
 /**
 * Macro for reading the size from the GSERIALIZED size attribute.
@@ -2447,10 +2450,9 @@ LWGEOM* lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int jo
 /*
  * Return true if the input geometry is "simple" as per OGC defn.
  *
- * @return 1 if simple, 0 if non-simple, -1 on exception (lwerror is called
- *         in that case)
+ * @return true if simple, false if not simple or an error was raised
  */
-int lwgeom_is_simple(const LWGEOM *lwgeom);
+bool lwgeom_is_simple(const LWGEOM *lwgeom);
 
 
 /*******************************************************************************

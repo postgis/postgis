@@ -26,3 +26,5 @@ invalid-hierarchical|TopoGeometry references unexistent child|5|2|4
 invalid-hierarchical|TopoGeometry references unexistent child|6|1|1
 invalid-hierarchical|TopoGeometry references unexistent child|6|1|2
 Topology 'city_data' dropped
+f
+Topology 'sec035_search_path_test' dropped

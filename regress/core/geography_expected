@@ -49,5 +49,22 @@ dwithin_poly_line_1|t
 dwithin_poly_poly_1|f
 dwithin_poly_poly_2|t
 dwithin_poly_poly_3|t
+#4122|geography|t|t|t|f|f|f
+#4122-expanded-carrier|t|t|t
+Paris|t
+Quito|t
+back axis|t
+east axis|t
+high latitude|t
+north pole|t
+off axis|t
+origin|t
+south pole|t
+west axis|t
 ticket_6076_length|110574.389
 ticket_6076_perimeter|378793.448
+sphere_area_equator|12364031799
+sphere_area_40n|872084782500
+#5895.sphere|12370146.652
+#5895.distance|12391246.377
+#5895.county|10230919.837

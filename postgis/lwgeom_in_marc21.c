@@ -29,6 +29,7 @@
 #include "lwgeom_pg.h"
 #include <math.h>
 #include "liblwgeom.h"
+#include "lwascii.h"
 
 static LWGEOM* parse_marc21(xmlNodePtr xnode);
 
@@ -43,6 +44,7 @@ static LWGEOM* parse_marc21(xmlNodePtr xnode);
  *    https://www.loc.gov/marc/bibliographic/bd034.html
  *
  * Copyright (C) 2021 University of Münster (WWU), Germany
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Written by Jim Jones <jim.jones@uni-muenster.de>
  *
  **********************************************************************/
@@ -149,8 +151,8 @@ static int is_literal_valid(const char *literal) {
 
 	for (int j = coord_start; j < literal_length; j++) {
 
-		if (!isdigit(literal[j])) {
-
+		if (!lw_ascii_isdigit(literal[j]))
+		{
 
 			if (j < 3) {
 
@@ -178,15 +180,17 @@ static int is_literal_valid(const char *literal) {
 				return LW_FALSE;
 
 			}
-
 		}
-
 	}
 
 	POSTGIS_DEBUGF(2, "=> is_literal_valid returns LW_TRUE for \"%s\"",	literal);
 	return LW_TRUE;
 
 }
+
+static inline bool
+has_decimal_separator_at(const char *literal, size_t position, size_t literal_length)
+{ return position < literal_length && literal[position] == '.'; }
 
 static double parse_geo_literal(char *literal) {
 
@@ -220,7 +224,8 @@ static double parse_geo_literal(char *literal) {
 
 	literal_length = strlen(literal);
 
-	if (!isdigit(start_character)) start_literal = 1;
+	if (!lw_ascii_isdigit(start_character))
+		start_literal = 1;
 
 	POSTGIS_DEBUGF(2, "    start_literal=%d", start_literal);
 
@@ -286,8 +291,12 @@ static double parse_geo_literal(char *literal) {
 
 		}
 
-		/* checks if the literal is encoded in decimal degrees */
-		if (literal[start_literal + numdigits_degrees] == '.') {
+		/*
+		 * is_literal_valid() allows literals shorter than the fixed separator
+		 * offsets, so check the length before each read.
+		 */
+		if (has_decimal_separator_at(literal, start_literal + numdigits_degrees, literal_length))
+		{
 
 			/**
 			 * decimal degrees: hddd.dddddd (hemisphere-degrees.decimal degrees)
@@ -304,9 +313,10 @@ static double parse_geo_literal(char *literal) {
 
 			POSTGIS_DEBUGF(2, "    parsed decimal degrees: %s", dec);
 			pfree(dec);
-
-		/* checks if the literal is encoded in decimal minutes */
-		} else if (literal[start_literal + numdigits_degrees + numdigits_minutes] == '.') {
+		}
+		else if (has_decimal_separator_at(
+			     literal, start_literal + numdigits_degrees + numdigits_minutes, literal_length))
+		{
 
 			/**
 			 * decimal minutes: hdddmm.mmmm (cardinal direction|degrees|minutes.decimal minutes)
@@ -328,9 +338,12 @@ static double parse_geo_literal(char *literal) {
 			result = atof(dgr) + (atof(min) / 60);
 
 			pfree(min);
-
-		/* checks if the literal is encoded in decimal seconds */
-		} else if (literal[start_literal + numdigits_degrees + numdigits_minutes + numdigits_seconds] == '.') {
+		}
+		else if (has_decimal_separator_at(literal,
+						  start_literal + numdigits_degrees + numdigits_minutes +
+						      numdigits_seconds,
+						  literal_length))
+		{
 
 			/**
 			 * decimal seconds: hdddmmss.sss (hemisphere-degrees-minutes-seconds.decimal seconds)
@@ -357,9 +370,12 @@ static double parse_geo_literal(char *literal) {
 			POSTGIS_DEBUGF(2, "    parsed decimal seconds: %s", sec);
 			pfree(min);
 			pfree(sec);
-
 		}
-
+		else
+		{
+			/* Do not return the zero-initialized angle for an unparsed separator. */
+			lwpgerror("parse error - invalid literal: \"%s\"", literal);
+		}
 	}
 
 	/**
@@ -427,6 +443,10 @@ parse_marc21(xmlNodePtr xnode) {
 				continue;
 
 			code = (char*) xmlGetProp(subfield, (xmlChar*) "code");
+
+			/* a <subfield> without a code attribute cannot match below */
+			if (!code)
+				continue;
 
 			if ((strcmp(code, "d") != 0 &&
 			     strcmp(code, "e") != 0 &&

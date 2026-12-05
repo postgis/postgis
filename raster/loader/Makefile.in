@@ -43,6 +43,8 @@ LIBLWGEOM_CFLAGS = -I$(top_builddir)/liblwgeom -I$(top_srcdir)/liblwgeom
 LIBGDAL_CFLAGS=@LIBGDAL_CFLAGS@
 LIBGDAL_LDFLAGS=@LIBGDAL_LDFLAGS@
 LIBGDAL_DEPLIBS_LDFLAGS=@LIBGDAL_DEPLIBS_LDFLAGS@
+PGSQL_FE_CPPFLAGS=@PGSQL_FE_CPPFLAGS@
+PGSQL_FE_LDFLAGS=@PGSQL_FE_LDFLAGS@
 PROJ_CFLAGS=@PROJ_CPPFLAGS@
 GEOS_CFLAGS=@GEOS_CPPFLAGS@
 GEOS_LDFLAGS=@GEOS_LDFLAGS@
@@ -62,6 +64,7 @@ CFLAGS = \
 	@CFLAGS@ @PICFLAGS@ \
 	$(RTCORE_CFLAGS) \
 	$(LIBLWGEOM_CFLAGS) \
+	$(PGSQL_FE_CPPFLAGS) \
 	$(PROJ_CFLAGS) \
 	$(LIBGDAL_CFLAGS) \
 	$(GEOS_CFLAGS) \
@@ -71,6 +74,7 @@ CFLAGS = \
 LDFLAGS = \
 	@LDFLAGS@ \
 	$(LIBLWGEOM_LDFLAGS) \
+	$(PGSQL_FE_LDFLAGS) \
 	$(LIBGDAL_LDFLAGS) \
 	$(LIBGDAL_DEPLIBS_LDFLAGS) \
 	$(GEOS_LDFLAGS) \
@@ -79,10 +83,14 @@ LDFLAGS = \
 
 all: $(RASTER2PGSQL)
 
-raster2pgsql.o: raster2pgsql.c
+rtloader_encoding.o: rtloader_encoding.c rtloader_encoding.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
 
-$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o
+raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
+
+
+$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o rtloader_encoding.o
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
 installdir:

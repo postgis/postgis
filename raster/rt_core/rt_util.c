@@ -10,6 +10,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2025-2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -37,6 +38,33 @@ rt_util_size_mul(size_t left, size_t right, size_t *result)
 	if (left != 0 && right > SIZE_MAX / left)
 		return 0;
 	*result = left * right;
+	return 1;
+}
+
+int
+rt_util_size_add(size_t *size, size_t add, size_t limit)
+{
+	if (*size > limit || add > limit - *size)
+		return 0;
+	*size += add;
+	return 1;
+}
+
+int
+rt_band_data_size(const char *caller, uint16_t width, uint16_t height, int pixbytes, size_t limit, size_t *size)
+{
+	size_t bytes;
+
+	/* The pixel type lookup has already reported this error. */
+	if (pixbytes < 1)
+		return 0;
+	if (!rt_util_size_mul(width, height, &bytes) ||
+	    !rt_util_size_mul(bytes, rt_util_size_from_signed(pixbytes), &bytes) || bytes > limit)
+	{
+		rterror("%s: Raster dimensions are too large for band data", caller);
+		return 0;
+	}
+	*size = bytes;
 	return 1;
 }
 
@@ -424,10 +452,94 @@ rt_util_gdal_driver_registered(const char *drv)
 char *gdal_enabled_drivers = NULL;
 
 /*
-	wrapper for GDALOpen and GDALOpenShared
+ * May the networked /vsi* handlers be used?
+ *
+ * The embedder decides: the PostgreSQL module sets this from
+ * postgis.gdal_enabled_drivers.  Standalone users of rt_core, such as
+ * raster2pgsql, keep the previous behaviour of allowing them.
+ */
+static bool gdal_vsi_enabled = true;
+
+void
+rt_util_gdal_set_vsi_enabled(bool enabled)
+{ gdal_vsi_enabled = enabled; }
+
+/*
+ * Does fn use a network URL rather than a local file or VSI handler?
+ * GDAL's HTTP driver accepts URLs directly, outside the VSI namespace.
+ */
+static bool
+rt_util_path_is_network_url(const char *fn)
+{
+	/* VSIIsLocal() checks the outer handler; nested URLs need the same gate. */
+	return strstr(fn, "http://") || strstr(fn, "https://") || strstr(fn, "ftp://");
+}
+
+/*
+ * Is this path reachable under the current network access policy?
+ *
+ * What: one answer for every place the raster core touches a band's path:
+ * opening it (rt_util_gdal_open) and asking for its size or timestamp
+ * (rt_band_get_file_size, rt_band_get_file_timestamp, ST_BandMetaData).
+ * Why: a stat on /vsicurl/ or a cloud handler is a network request made with
+ * the server's identity, so it needs the same permission as an open.
+ * How: a URL anywhere in the path is network access. Otherwise GDAL 3.6+ is
+ * asked with VSIIsLocal(); it answers for the outer handler only, so a path
+ * that names a second /vsi handler is treated as network access too; local
+ * archives stay allowed unless a member name contains /vsi. Older GDAL cannot
+ * tell: every /vsi path other than /vsimem needs the permission.
+ * Opening stays stricter in PostgreSQL: rt_util_gdal_open() first applies
+ * postgis.gdal_enabled_drivers, which refuses every /vsi path but /vsimem
+ * without VSICURL, exactly as before this predicate existed.
+ */
+bool
+rt_util_gdal_vsi_allowed(const char *fn)
+{
+	if (!fn)
+		return false;
+
+	if (rt_util_path_is_network_url(fn))
+		return gdal_vsi_enabled;
+
+#if POSTGIS_GDAL_VERSION >= 36
+	/* GDAL knows whether paths resolve to local files. */
+	/* Any second /vsi needs network permission; do not list handlers or boundary
+	 * characters. GDAL composes /vsizip//vsicurl/, /vsizip/{/vsicurl/...},
+	 * /vsisubfile/...,/vsicurl/... and /vsicached?file=/vsicurl/... forms, so
+	 * lists miss forms; archive members containing /vsi also need VSICURL. */
+	if (fn[0] != '\0' && VSIIsLocal(fn) && !strstr(fn + 1, "/vsi"))
+		return true;
+#else
+	/* Older GDAL: preserve the original rule for VSI paths. */
+	if (strncmp(fn, "/vsi", 4) != 0 || (strncmp(fn, "/vsimem", 7) == 0 && (fn[7] == '\0' || fn[7] == '/')))
+		return true;
+#endif
+
+	return gdal_vsi_enabled;
+}
+
+/*
+	GDAL drivers that can open other datasets or files named by the input.
+	User-provided bytea must not reach these drivers while out-db access is off.
+	The list follows GDAL's security guidance and includes MRF, whose file list
+	does not expose every data file it opens.
 */
-GDALDatasetH
-rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
+static const char *const gdal_external_reference_drivers[] = {
+    "VRT", "GTI",   "MBTiles", "KMLSUPEROVERLAY", "RasterLite", "PCIDSK", "PDF",  "RPFTOC", "RS2",      "WMS", "WCS",
+    "WFS", "OAPIF", "OGCAPI",  "STACIT",          "STACTA",     "HTTP",   "WMTS", "DAAS",   "PLMOSAIC", "MRF", NULL};
+
+static int
+rt_util_gdal_is_external_reference_driver(const char *driver_name)
+{
+	for (uint32_t i = 0; gdal_external_reference_drivers[i]; i++)
+		if (strcmp(driver_name, gdal_external_reference_drivers[i]) == 0)
+			return 1;
+
+	return 0;
+}
+
+static GDALDatasetH
+rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone)
 {
 	char *vsi_options_str = rtoptions("gdal_vsi_options");
 
@@ -482,16 +594,54 @@ rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
 		}
 	}
 
+	/*
+	 * The test above only looks for "/vsi" in the path. This predicate,
+	 * shared with the stat calls in rt_band.c, also refuses URLs that
+	 * GDAL's HTTP driver would fetch.
+	 */
+	if (!rt_util_gdal_vsi_allowed(fn))
+	{
+		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return NULL;
+	}
+
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |
 		     (shared ? GDAL_OF_SHARED : 0);
 
-	return GDALOpenEx(fn /* filename */,
-			  open_flags,
-			  NULL, /* allowed drivers */
-			  NULL, /* open options */
-			  NULL  /* sibling files */
-	);
+	const char **allowed_drivers = NULL;
+	if (standalone)
+	{
+		int driver_count = GDALGetDriverCount();
+		allowed_drivers = rtalloc(sizeof(*allowed_drivers) * (driver_count + 1));
+		int allowed_count = 0;
+
+		for (int i = 0; i < driver_count; i++)
+		{
+			GDALDriverH driver = GDALGetDriver(i);
+			const char *driver_name;
+
+			if (!driver)
+				continue;
+			driver_name = GDALGetDriverShortName(driver);
+			if (rt_util_gdal_is_external_reference_driver(driver_name))
+				continue;
+			allowed_drivers[allowed_count++] = driver_name;
+		}
+		allowed_drivers[allowed_count] = NULL;
+	}
+	GDALDatasetH dataset = GDALOpenEx(fn, open_flags, allowed_drivers, NULL, NULL);
+	if (allowed_drivers)
+		rtdealloc(allowed_drivers);
+	return dataset;
 }
+
+GDALDatasetH
+rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0); }
+
+GDALDatasetH
+rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1); }
 
 void
 rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext)

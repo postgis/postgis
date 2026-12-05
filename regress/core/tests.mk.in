@@ -21,15 +21,20 @@ INTERRUPTTESTS=@INTERRUPTTESTS@
 current_dir := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
 RUNTESTFLAGS_INTERNAL += \
+  --after-create-db-script $(top_srcdir)/regress/hooks/hook-after-create-db.sql \
+  --before-dump-script $(top_srcdir)/regress/hooks/hook-before-dump.sql \
+  --after-restore-script $(top_srcdir)/regress/hooks/hook-after-restore.sql \
   --before-upgrade-script $(top_srcdir)/regress/hooks/hook-before-upgrade.sql \
   --after-upgrade-script  $(top_srcdir)/regress/hooks/hook-after-upgrade.sql \
   --after-create-script   $(top_srcdir)/regress/hooks/hook-after-create.sql \
   --before-uninstall-script $(top_srcdir)/regress/hooks/hook-before-uninstall.sql
 
 TESTS += \
+	$(top_srcdir)/regress/core/x3d_empty_polyhedral_patch \
 	$(top_srcdir)/regress/core/affine \
 	$(top_srcdir)/regress/core/bestsrid \
 	$(top_srcdir)/regress/core/binary \
+	$(top_srcdir)/regress/core/cache_bbox_type \
 	$(top_srcdir)/regress/core/boundary \
 	$(top_srcdir)/regress/core/box2d \
 	$(top_srcdir)/regress/core/chaikin \
@@ -42,8 +47,10 @@ TESTS += \
 	$(top_srcdir)/regress/core/dumpsegments \
 	$(top_srcdir)/regress/core/empty \
 	$(top_srcdir)/regress/core/estimatedextent \
+	$(top_srcdir)/regress/core/statistics_privileges \
 	$(top_srcdir)/regress/core/forcecurve \
 	$(top_srcdir)/regress/core/flatgeobuf \
+	$(top_srcdir)/regress/core/generate_points_multipolygon \
 	$(top_srcdir)/regress/core/geography \
 	$(top_srcdir)/regress/core/geography_centroid \
 	$(top_srcdir)/regress/core/geography_covers \
@@ -73,6 +80,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/out_gml \
 	$(top_srcdir)/regress/core/polygonize \
 	$(top_srcdir)/regress/core/polyhedralsurface \
+	$(top_srcdir)/regress/core/unpackaged_schema \
 	$(top_srcdir)/regress/core/postgis_type_name \
 	$(top_srcdir)/regress/core/quantize_coordinates \
 	$(top_srcdir)/regress/core/regress \
@@ -114,6 +122,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/temporal \
 	$(top_srcdir)/regress/core/temporal_knn \
 	$(top_srcdir)/regress/core/tickets \
+	$(top_srcdir)/regress/core/findextent \
 	$(top_srcdir)/regress/core/twkb \
 	$(top_srcdir)/regress/core/typmod \
 	$(top_srcdir)/regress/core/wkb \
@@ -148,7 +157,8 @@ TESTS_SLOW = \
 
 ifeq ($(shell expr "$(POSTGIS_PGSQL_VERSION)" ">=" 120),1)
 	TESTS += \
-		$(top_srcdir)/regress/core/computed_columns
+		$(top_srcdir)/regress/core/computed_columns \
+		$(top_srcdir)/regress/core/pg12_syntax
 endif
 
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 30700),1)
@@ -200,7 +210,11 @@ ifeq ($(INTERRUPTTESTS),yes)
 	TESTS += \
 		$(top_srcdir)/regress/core/interrupt \
 		$(top_srcdir)/regress/core/interrupt_relate \
-		$(top_srcdir)/regress/core/interrupt_buffer
+		$(top_srcdir)/regress/core/interrupt_buffer \
+		$(top_srcdir)/regress/core/interrupt_median
+ifeq ($(HAVE_PROTOBUF),yes)
+	TESTS += $(top_srcdir)/regress/core/interrupt_wagyu
+endif
 endif
 
 ifeq ($(HAVE_JSON),yes)
@@ -212,9 +226,10 @@ endif
 
 ifeq ($(HAVE_SPGIST),yes)
 	TESTS += \
-	$(top_srcdir)/regress/core/regress_spgist_index_2d \
-	$(top_srcdir)/regress/core/regress_spgist_index_3d \
-	$(top_srcdir)/regress/core/regress_spgist_index_nd
+		$(top_srcdir)/regress/core/regress_spgist_index_2d \
+		$(top_srcdir)/regress/core/regress_spgist_index_3d \
+		$(top_srcdir)/regress/core/regress_spgist_index_nd \
+		$(top_srcdir)/regress/core/regress_spgist_index_empty
 endif
 
 ifeq (@HAVE_PROTOBUF@,yes)
@@ -224,4 +239,10 @@ ifeq (@HAVE_PROTOBUF@,yes)
 		$(top_srcdir)/regress/core/mvt \
 		$(top_srcdir)/regress/core/mvt_jsonb \
 		$(top_srcdir)/regress/core/geobuf
+endif
+
+# This Linux-only test reads the backend's /proc RSS. Opt in only on a Linux
+# regression job that can run the memory probe.
+ifeq ($(PGIS_GML_MEMORY_TESTS),1)
+TESTS += $(top_srcdir)/regress/core/in_gml_memory
 endif
