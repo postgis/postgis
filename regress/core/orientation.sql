@@ -104,3 +104,77 @@ SELECT '442', ST_Area('POLYGON ((1.9029580275885475e47 2.1370106480605854e-29, 2
 SELECT '443', ST_IsPolygonCW( 'POLYGON ((3e120 1.0000000000000002e220, 3e155 -1e-50, 3e155 -1.0000000000000003e140, 3e120 1.0000000000000002e220))');
 SELECT '444', ST_IsPolygonCCW('POLYGON ((3e120 1.0000000000000002e220, 3e155 -1e-50, 3e155 -1.0000000000000003e140, 3e120 1.0000000000000002e220))');
 SELECT '445', ST_Area('POLYGON ((3e120 1.0000000000000002e220, 3e155 -1e-50, 3e155 -1.0000000000000003e140, 3e120 1.0000000000000002e220))') > 1e295;
+
+-- CurvePolygon orientation follows signed area across line and arc segments.
+SELECT '450', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 5,10 0),(10 0,10 10,0 10,0 0)))'::geometry g) q;
+SELECT '451', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 5,10 0),(10 0,10 10,0 10,0 0)))'::geometry g) q;
+-- A circle represented by two arcs, in both directions.
+SELECT '452', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry g) q;
+SELECT '453', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry g) q;
+-- A clearly non-zero crescent and its reverse.
+SELECT '454', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 5,10 0),(10 0,0 0)))'::geometry g) q;
+SELECT '455', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 5,10 0),(10 0,0 0)))'::geometry g) q;
+-- Interior rings have the opposite orientation from the exterior.
+SELECT '456', ST_IsPolygonCW('CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),(2 0,5 -2,8 0,5 2,2 0))');
+SELECT '457', ST_IsPolygonCCW('CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),(2 0,5 2,8 0,5 -2,2 0))');
+SELECT '458', ST_IsPolygonCW('CURVEPOLYGON EMPTY');
+SELECT '459', ST_IsPolygonCCW('CURVEPOLYGON EMPTY');
+-- Correctly oriented input stays unchanged; incorrectly oriented rings are reversed.
+SELECT '460', ST_AsText(ST_ForcePolygonCCW(ST_Reverse(g))) = ST_AsText(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry g) q;
+SELECT '461', ST_AsText(ST_ForcePolygonCW(g)) = ST_AsText(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry g) q;
+WITH clockwise AS (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry AS g)
+SELECT '462', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(ST_Reverse(g)) FROM clockwise;
+WITH clockwise AS (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))'::geometry AS g)
+SELECT '463', ST_AsEWKB(ST_ForcePolygonCW(ST_Reverse(g))) = ST_AsEWKB(g) FROM clockwise;
+-- Translation must not change the winding of a linear ring.
+SELECT '464', ST_IsPolygonCCW('CURVEPOLYGON((100000000 100000000,100000001 100000000,100000001 100000001,100000000 100000001,100000000 100000000))');
+SELECT '465', ST_IsPolygonCW('CURVEPOLYGON((100000000 100000000,100000000 100000001,100000001 100000001,100000001 100000000,100000000 100000000))');
+-- A major arc and its reverse must keep opposite signed winding.
+SELECT '466', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(1 0,-1 0,0 1),(0 1,1 0)))'::geometry g) q;
+SELECT '467', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(1 0,-1 0,0 1),(0 1,1 0)))'::geometry g) q;
+-- A short, shallow arc and its reverse exercise the small-sweep correction.
+SELECT '468', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 0.0001,10 0),(10 0,0 0)))'::geometry g) q;
+SELECT '469', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 0.0001,10 0),(10 0,0 0)))'::geometry g) q;
+-- Keep winding for the very shallow short arc and its reverse.
+SELECT '472', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,0.01 0.00000001,0.02 0),(0.02 0,0 0)))'::geometry g) q;
+SELECT '473', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,0.01 0.00000001,0.02 0),(0.02 0,0 0)))'::geometry g) q;
+-- A NURBS hole makes the entire CurvePolygon orientation indeterminate; forcing preserves it.
+SELECT '470', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),NURBSCURVE(2,(2 0,5 2,8 0,5 -2,2 0)))'::geometry g) q;
+SELECT '471', ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),NURBSCURVE(2,(2 0,5 2,8 0,5 -2,2 0)))'::geometry g) q;
+SELECT '474', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),NURBSCURVE(2,(2 0,5 2,8 0,5 -2,2 0)))'::geometry g) q;
+-- Opposing arc corrections stay finite when each chord square would overflow.
+SELECT '475', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,1e154 1e154,2e154 0),CIRCULARSTRING(2e154 0,1e154 5e153,0 0)))'::geometry g) q;
+SELECT '476', ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,1e154 1e154,2e154 0),CIRCULARSTRING(2e154 0,1e154 5e153,0 0)))'::geometry g) q;
+-- A full circle has canonical CCW winding in either ring representation.
+SELECT '477', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2 0,0 0))'::geometry g) q;
+SELECT '478', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,2 0,0 0)))'::geometry g) q;
+SELECT '479', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,10 0,0 0),(4 -1,4 1,6 1,6 -1,4 -1))'::geometry g) q;
+SELECT '480', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2 0,0 0))'::geometry g) q;
+SELECT '481', ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,2 0,0 0)))'::geometry g) q;
+-- A compound ring containing only line segments uses the linear point-array orientation.
+SELECT '482', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE((0 0,134217728 134217729),(134217728 134217729,134217727 134217728),(134217727 134217728,0 0)))'::geometry g) q;
+SELECT '483', ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2 0,0 0))'::geometry g) q;
+SELECT '484', ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g) FROM (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,2 0,0 0)))'::geometry g) q;
+-- Translation preserves a full circle's winding and canonical representation.
+WITH circles AS (SELECT 'CURVEPOLYGON(CIRCULARSTRING(990000000000069.125 1800000000000000,990000000000069.25 1800000000000000,990000000000069.125 1800000000000000))'::geometry AS original)
+SELECT '485', ST_IsPolygonCW(original), ST_IsPolygonCCW(original),
+       ST_IsPolygonCW(ST_Translate(original, '-990000000000069.125'::float8, '-1800000000000000'::float8)),
+       ST_IsPolygonCCW(ST_Translate(original, '-990000000000069.125'::float8, '-1800000000000000'::float8))
+FROM circles;
+-- A shallow crescent retains its signed winding and force-function encoding.
+WITH ring AS (SELECT 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,10 0.001,20 0),(20 0,10 0.0009,0 0)))'::geometry AS g),
+inputs AS (SELECT 'forward' AS direction, g FROM ring UNION ALL SELECT 'reverse', ST_Reverse(g) FROM ring)
+SELECT '487', direction, ST_IsPolygonCW(g), ST_IsPolygonCCW(g),
+       ST_IsPolygonCW(ST_Reverse(g)), ST_IsPolygonCCW(ST_Reverse(g)),
+       ST_AsEWKB(ST_ForcePolygonCW(g)) = ST_AsEWKB(g),
+       ST_AsEWKB(ST_ForcePolygonCCW(g)) = ST_AsEWKB(g)
+FROM inputs;
+-- Single three-point circles, including a full-range circle, are canonically CCW.
+SELECT '488', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2e155 0,0 0))'::geometry g) q;
+SELECT '489', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(0 0,2e-170 0,0 0))'::geometry g) q;
+SELECT '490', ST_IsPolygonCW(g), ST_IsPolygonCCW(g) FROM (SELECT 'CURVEPOLYGON(CIRCULARSTRING(-1e308 0,1e308 0,-1e308 0))'::geometry g) q;
+WITH circles AS (SELECT 'CURVEPOLYGON(CIRCULARSTRING(990000000000069.125 1800000000000000,990000000000069.25 1800000000000000,990000000000069.125 1800000000000000))'::geometry AS original)
+SELECT '486', ST_AsEWKB(ST_ForcePolygonCCW(original)) = ST_AsEWKB(original),
+       ST_AsEWKB(ST_ForcePolygonCCW(ST_Translate(original, '-990000000000069.125'::float8, '-1800000000000000'::float8))) =
+       ST_AsEWKB(ST_Translate(original, '-990000000000069.125'::float8, '-1800000000000000'::float8))
+FROM circles;

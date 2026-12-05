@@ -39,6 +39,9 @@
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
 
+/* variable for PostgreSQL GUC: postgis.enable_outdb_rasters */
+bool enable_outdb_rasters = true;
+
 /**
  * Create an in-db rt_band with no data
  *
@@ -364,6 +367,19 @@ rt_band_new_offline_from_path(uint16_t width,
 	GDALDataType gdpixtype;
 	rt_pixtype pt = PT_END;
 
+	if (!enable_outdb_rasters)
+	{
+		rterror("rt_band_new_offline_from_path: Access to offline bands disabled");
+		return NULL;
+	}
+
+	/*
+	 * Registering an out-db band is deliberately not gated on
+	 * enable_outdb_rasters: that is how raster2pgsql and the regression
+	 * fixtures create them, and the GUC governs reading the data.  The
+	 * networked /vsi* handlers are still refused by rt_util_gdal_open().
+	 */
+
 	/* open outdb raster file */
 	rt_util_gdal_register_all(0);
 	hdsSrc = rt_util_gdal_open(path, GA_ReadOnly, 1);
@@ -571,9 +587,6 @@ rt_band_get_data(rt_band band)
 		return band->data.mem;
 }
 
-/* variable for PostgreSQL GUC: postgis.enable_outdb_rasters */
-bool enable_outdb_rasters = true;
-
 /**
  * Load offline band's data.  Loaded data is internally owned
  * and should not be released by the caller.  Data will be
@@ -773,6 +786,13 @@ rt_band_get_file_size(rt_band band)
 		return 0;
 	}
 
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_size: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return 0;
+	}
+
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{
 		rterror("rt_band_get_file_size: Cannot access file");
@@ -797,6 +817,13 @@ rt_band_get_file_timestamp(rt_band band)
 	if (!enable_outdb_rasters)
 	{
 		rterror("rt_band_get_file_timestamp: Access to offline bands disabled");
+		return 0;
+	}
+
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_timestamp: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return 0;
 	}
 

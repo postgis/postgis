@@ -824,9 +824,12 @@ the given vertex <parameter>point</parameter>.
 			<title>Description</title>
 
 			<para>
-				Forces (Multi)Polygons to use a counter-clockwise orientation for
-				their exterior ring, and a clockwise orientation for their interior
-				rings.  Non-polygonal geometries are returned unchanged.
+				Forces (Multi)Polygons and CurvePolygons to use a counter-clockwise
+				orientation for their exterior ring, and a clockwise orientation for their
+				interior rings. A CurvePolygon represented by a single full-circle arc
+				retains its canonical counter-clockwise representation. A CurvePolygon
+				containing a NURBS ring or segment is returned unchanged. Non-polygonal
+				geometries are returned unchanged.
 			</para>
 
 			<para role="availability" conformance="2.4.0">Availability: 2.4.0</para>
@@ -879,9 +882,12 @@ FROM data;</programlisting>
 			<title>Description</title>
 
 			<para>
-				Forces (Multi)Polygons to use a clockwise orientation for
+				Forces (Multi)Polygons and CurvePolygons to use a clockwise orientation for
 				their exterior ring, and a counter-clockwise orientation for their interior
-				rings.  Non-polygonal geometries are returned unchanged.
+				rings. A CurvePolygon represented by a single full-circle arc retains its
+				canonical counter-clockwise representation. A CurvePolygon containing a NURBS
+				ring or segment is returned unchanged. Non-polygonal geometries are returned
+				unchanged.
 			</para>
 
 			<para role="availability" conformance="2.4.0">Availability: 2.4.0</para>
