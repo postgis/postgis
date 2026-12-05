@@ -11,6 +11,7 @@
 
 CC=@CC@
 top_builddir = @top_builddir@
+top_srcdir = @top_srcdir@
 SHELL = @SHELL@
 LIBTOOL = @LIBTOOL@
 
@@ -32,6 +33,7 @@ RTCORE_LDFLAGS=$(RT_CORE)/librtcore.a
 CC=@CC@
 CFLAGS = \
 	-I.. \
+	-DPOSTGIS_TOP_SRC_DIR='"$(realpath $(top_srcdir))"' \
 	$(LIBLWGEOM_CFLAGS) \
 	$(RTCORE_CFLAGS) \
 	$(PROJ_CFLAGS) \
@@ -82,6 +84,8 @@ endif
 # Build the main unit test executable
 cu_tester: $(RT_CORE)/librtcore.a $(OBJS)
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(CUNIT_LDFLAGS)
+
+cu_gdal.o: $(top_srcdir)/raster/loader/raster2pgsql_cache.h
 
 # Command to build each of the .o files
 $(OBJS): %.o: %.c

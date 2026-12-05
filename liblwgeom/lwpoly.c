@@ -23,7 +23,6 @@
  *
  **********************************************************************/
 
-
 /* basic LWPOLY manipulation */
 
 #include <stdio.h>
@@ -252,9 +251,17 @@ lwpoly_add_ring(LWPOLY *poly, POINTARRAY *pa)
 	/* We have used up our storage, add some more. */
 	if( poly->nrings >= poly->maxrings )
 	{
-		int new_maxrings = 2 * (poly->nrings + 1);
-		poly->rings = lwrealloc(poly->rings, new_maxrings * sizeof(POINTARRAY*));
-		poly->maxrings = new_maxrings;
+		size_t new_maxrings, ring_array_size;
+		if (!lw_size_add((size_t)poly->nrings, 1, &new_maxrings) ||
+		    !lw_size_mul(new_maxrings, 2, &new_maxrings) || new_maxrings > UINT32_MAX ||
+		    !lw_size_mul(new_maxrings, sizeof(POINTARRAY *), &ring_array_size) ||
+		    ring_array_size > LW_MAX_ALLOC_SIZE)
+		{
+			lwerror("%s: polygon ring array exceeds the maximum allocation size", __func__);
+			return LW_FAILURE;
+		}
+		poly->rings = lwrealloc(poly->rings, ring_array_size);
+		poly->maxrings = (uint32_t)new_maxrings;
 	}
 
 	/* Add the new ring entry. */
@@ -270,18 +277,17 @@ lwpoly_force_clockwise(LWPOLY *poly)
 	uint32_t i;
 
 	/* No-op empties */
-	if ( lwpoly_is_empty(poly) )
+	if (lwpoly_is_empty(poly))
 		return;
 
 	/* External ring */
-	if ( ptarray_isccw(poly->rings[0]) )
+	if (ptarray_isccw(poly->rings[0]))
 		ptarray_reverse_in_place(poly->rings[0]);
 
 	/* Internal rings */
-	for (i=1; i<poly->nrings; i++)
-		if ( ! ptarray_isccw(poly->rings[i]) )
+	for (i = 1; i < poly->nrings; i++)
+		if (!ptarray_isccw(poly->rings[i]))
 			ptarray_reverse_in_place(poly->rings[i]);
-
 }
 
 int
@@ -289,14 +295,14 @@ lwpoly_is_clockwise(LWPOLY *poly)
 {
 	uint32_t i;
 
-	if ( lwpoly_is_empty(poly) )
+	if (lwpoly_is_empty(poly))
 		return LW_TRUE;
 
-	if ( ptarray_isccw(poly->rings[0]) )
+	if (ptarray_isccw(poly->rings[0]))
 		return LW_FALSE;
 
-	for ( i = 1; i < poly->nrings; i++)
-		if ( !ptarray_isccw(poly->rings[i]) )
+	for (i = 1; i < poly->nrings; i++)
+		if (!ptarray_isccw(poly->rings[i]))
 			return LW_FALSE;
 
 	return LW_TRUE;
@@ -415,7 +421,8 @@ lwpoly_force_dims(const LWPOLY *poly, int hasz, int hasm, double zval, double mv
 	return polyout;
 }
 
-uint32_t lwpoly_count_vertices(LWPOLY *poly)
+uint32_t
+lwpoly_count_vertices(LWPOLY *poly)
 {
 	uint32_t i = 0;
 	uint32_t v = 0; /* vertices */
@@ -556,5 +563,3 @@ lwpoly_contains_point(const LWPOLY *poly, const POINT2D *pt)
 	else
 		return t;
 }
-
-

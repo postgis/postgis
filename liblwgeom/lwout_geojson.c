@@ -54,6 +54,12 @@ lwgeom_to_geojson(const LWGEOM *geom, const char *srs, int precision, int has_bb
 
 	if (has_bbox)
 	{
+		/* This release also uses precision in the output-size estimate for
+		 * coordinates. Bound it here so a bbox request cannot trigger an
+		 * enormous allocation before the values reach the formatter. */
+		precision = FP_MAX(0, precision);
+		precision = FP_MIN(OUT_DEFAULT_DECIMAL_DIGITS, precision);
+
 		/* Whether these are geography or geometry,
 		   the GeoJSON expects a cartesian bounding box */
 		lwgeom_calculate_gbox_cartesian(geom, &tmp);
@@ -63,32 +69,29 @@ lwgeom_to_geojson(const LWGEOM *geom, const char *srs, int precision, int has_bb
 	switch (type)
 	{
 	case POINTTYPE:
-		return asgeojson_point((LWPOINT*)geom, srs, bbox, precision);
+		return asgeojson_point((LWPOINT *)geom, srs, bbox, precision);
 	case LINETYPE:
-		return asgeojson_line((LWLINE*)geom, srs, bbox, precision);
+		return asgeojson_line((LWLINE *)geom, srs, bbox, precision);
 	case POLYGONTYPE:
-		return asgeojson_poly((LWPOLY*)geom, srs, bbox, precision);
+		return asgeojson_poly((LWPOLY *)geom, srs, bbox, precision);
 	case MULTIPOINTTYPE:
-		return asgeojson_multipoint((LWMPOINT*)geom, srs, bbox, precision);
+		return asgeojson_multipoint((LWMPOINT *)geom, srs, bbox, precision);
 	case MULTILINETYPE:
-		return asgeojson_multiline((LWMLINE*)geom, srs, bbox, precision);
+		return asgeojson_multiline((LWMLINE *)geom, srs, bbox, precision);
 	case MULTIPOLYGONTYPE:
-		return asgeojson_multipolygon((LWMPOLY*)geom, srs, bbox, precision);
+		return asgeojson_multipolygon((LWMPOLY *)geom, srs, bbox, precision);
 	case TRIANGLETYPE:
 		return asgeojson_triangle((LWTRIANGLE *)geom, srs, bbox, precision);
 	case TINTYPE:
 	case COLLECTIONTYPE:
-		return asgeojson_collection((LWCOLLECTION*)geom, srs, bbox, precision);
+		return asgeojson_collection((LWCOLLECTION *)geom, srs, bbox, precision);
 	default:
-		lwerror("lwgeom_to_geojson: '%s' geometry type not supported",
-		        lwtype_name(type));
+		lwerror("lwgeom_to_geojson: '%s' geometry type not supported", lwtype_name(type));
 	}
 
 	/* Never get here */
 	return NULL;
 }
-
-
 
 /**
  * Handle SRS
@@ -113,10 +116,8 @@ asgeojson_srs_buf(char *output, const char *srs)
 	ptr += sprintf(ptr, "\"crs\":{\"type\":\"name\",");
 	ptr += sprintf(ptr, "\"properties\":{\"name\":\"%s\"}},", srs);
 
-	return (ptr-output);
+	return (ptr - output);
 }
-
-
 
 /**
  * Handle Bbox
@@ -145,18 +146,28 @@ asgeojson_bbox_buf(char *output, GBOX *bbox, int hasz, int precision)
 {
 	char *ptr = output;
 
-	if (!hasz)
-		ptr += sprintf(ptr, "\"bbox\":[%.*f,%.*f,%.*f,%.*f],",
-		               precision, bbox->xmin, precision, bbox->ymin,
-		               precision, bbox->xmax, precision, bbox->ymax);
-	else
-		ptr += sprintf(ptr, "\"bbox\":[%.*f,%.*f,%.*f,%.*f,%.*f,%.*f],",
-		               precision, bbox->xmin, precision, bbox->ymin, precision, bbox->zmin,
-		               precision, bbox->xmax, precision, bbox->ymax, precision, bbox->zmax);
+	ptr += sprintf(ptr, "\"bbox\":[");
+	ptr += lwprint_double(bbox->xmin, precision, ptr);
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->ymin, precision, ptr);
+	if (hasz)
+	{
+		*ptr++ = ',';
+		ptr += lwprint_double(bbox->zmin, precision, ptr);
+	}
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->xmax, precision, ptr);
+	*ptr++ = ',';
+	ptr += lwprint_double(bbox->ymax, precision, ptr);
+	if (hasz)
+	{
+		*ptr++ = ',';
+		ptr += lwprint_double(bbox->zmax, precision, ptr);
+	}
+	ptr += sprintf(ptr, "],");
 
-	return (ptr-output);
+	return (ptr - output);
 }
-
 
 
 /**
@@ -172,11 +183,13 @@ asgeojson_point_size(const LWPOINT *point, const char *srs, GBOX *bbox, int prec
 	size += sizeof("{'type':'Point',");
 	size += sizeof("'coordinates':}");
 
-	if ( lwpoint_is_empty(point) )
+	if (lwpoint_is_empty(point))
 		size += 2; /* [] */
 
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(point->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(point->flags), precision);
 
 	return size;
 }
@@ -187,16 +200,18 @@ asgeojson_point_buf(const LWPOINT *point, const char *srs, char *output, GBOX *b
 	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"Point\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(point->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(point->flags), precision);
 
 	ptr += sprintf(ptr, "\"coordinates\":");
-	if ( lwpoint_is_empty(point) )
+	if (lwpoint_is_empty(point))
 		ptr += sprintf(ptr, "[]");
 	ptr += pointArray_to_geojson(point->point, ptr, precision);
 	ptr += sprintf(ptr, "}");
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -266,8 +281,10 @@ asgeojson_line_size(const LWLINE *line, const char *srs, GBOX *bbox, int precisi
 	int size;
 
 	size = sizeof("{'type':'LineString',");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(line->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(line->flags), precision);
 	size += sizeof("'coordinates':[]}");
 	size += pointArray_geojson_size(line->points, precision);
 
@@ -277,16 +294,18 @@ asgeojson_line_size(const LWLINE *line, const char *srs, GBOX *bbox, int precisi
 static size_t
 asgeojson_line_buf(const LWLINE *line, const char *srs, char *output, GBOX *bbox, int precision)
 {
-	char *ptr=output;
+	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"LineString\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(line->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(line->flags), precision);
 	ptr += sprintf(ptr, "\"coordinates\":[");
 	ptr += pointArray_to_geojson(line->points, ptr, precision);
 	ptr += sprintf(ptr, "]}");
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -299,8 +318,6 @@ asgeojson_line(const LWLINE *line, const char *srs, GBOX *bbox, int precision)
 	return output;
 }
 
-
-
 /**
  * Polygon Geometry
  */
@@ -312,10 +329,12 @@ asgeojson_poly_size(const LWPOLY *poly, const char *srs, GBOX *bbox, int precisi
 	uint32_t i;
 
 	size = sizeof("{\"type\":\"Polygon\",");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(poly->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(poly->flags), precision);
 	size += sizeof("\"coordinates\":[");
-	for (i=0; i<poly->nrings; i++)
+	for (i = 0; i < poly->nrings; i++)
 	{
 		size += pointArray_geojson_size(poly->rings[i], precision);
 		size += sizeof("[]");
@@ -331,22 +350,25 @@ asgeojson_poly_buf(const LWPOLY *poly, const char *srs, char *output, GBOX *bbox
 {
 	uint32_t i;
 
-	char *ptr=output;
+	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"Polygon\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(poly->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(poly->flags), precision);
 	ptr += sprintf(ptr, "\"coordinates\":[");
-	for (i=0; i<poly->nrings; i++)
+	for (i = 0; i < poly->nrings; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");
+		if (i)
+			ptr += sprintf(ptr, ",");
 		ptr += sprintf(ptr, "[");
 		ptr += pointArray_to_geojson(poly->rings[i], ptr, precision);
 		ptr += sprintf(ptr, "]");
 	}
 	ptr += sprintf(ptr, "]}");
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -359,8 +381,6 @@ asgeojson_poly(const LWPOLY *poly, const char *srs, GBOX *bbox, int precision)
 	return output;
 }
 
-
-
 /**
  * Multipoint Geometry
  */
@@ -368,19 +388,21 @@ asgeojson_poly(const LWPOLY *poly, const char *srs, GBOX *bbox, int precision)
 static size_t
 asgeojson_multipoint_size(const LWMPOINT *mpoint, const char *srs, GBOX *bbox, int precision)
 {
-	LWPOINT * point;
+	LWPOINT *point;
 	int size;
 	uint32_t i, ngeoms = mpoint->ngeoms;
 
 	size = sizeof("{'type':'MultiPoint',");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(mpoint->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(mpoint->flags), precision);
 	size += sizeof("'coordinates':[]}");
 
 	if (lwgeom_is_empty((LWGEOM*)mpoint))
 		ngeoms = 0;
 
-	for (i=0; i<ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
 		point = mpoint->geoms[i];
 		size += pointArray_geojson_size(point->point, precision);
@@ -395,19 +417,22 @@ asgeojson_multipoint_buf(const LWMPOINT *mpoint, const char *srs, char *output, 
 {
 	LWPOINT *point;
 	uint32_t i, ngeoms = mpoint->ngeoms;
-	char *ptr=output;
+	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"MultiPoint\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mpoint->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mpoint->flags), precision);
 	ptr += sprintf(ptr, "\"coordinates\":[");
 
-	if (lwgeom_is_empty((LWGEOM*)mpoint))
+	if (lwgeom_is_empty((LWGEOM *)mpoint))
 		ngeoms = 0;
 
-	for (i=0; i<ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");
+		if (i)
+			ptr += sprintf(ptr, ",");
 		point = mpoint->geoms[i];
 		ptr += pointArray_to_geojson(point->point, ptr, precision);
 	}
@@ -426,8 +451,6 @@ asgeojson_multipoint(const LWMPOINT *mpoint, const char *srs, GBOX *bbox, int pr
 	return output;
 }
 
-
-
 /**
  * Multiline Geometry
  */
@@ -435,19 +458,21 @@ asgeojson_multipoint(const LWMPOINT *mpoint, const char *srs, GBOX *bbox, int pr
 static size_t
 asgeojson_multiline_size(const LWMLINE *mline, const char *srs, GBOX *bbox, int precision)
 {
-	LWLINE * line;
+	LWLINE *line;
 	int size;
 	uint32_t i, ngeoms = mline->ngeoms;
 
 	size = sizeof("{'type':'MultiLineString',");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(mline->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(mline->flags), precision);
 	size += sizeof("'coordinates':[]}");
 
 	if (lwgeom_is_empty((LWGEOM*)mline))
 		ngeoms = 0;
 
-	for (i=0 ; i<ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
 		line = mline->geoms[i];
 		size += pointArray_geojson_size(line->points, precision);
@@ -463,19 +488,22 @@ asgeojson_multiline_buf(const LWMLINE *mline, const char *srs, char *output, GBO
 {
 	LWLINE *line;
 	uint32_t i, ngeoms = mline->ngeoms;
-	char *ptr=output;
+	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"MultiLineString\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mline->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mline->flags), precision);
 	ptr += sprintf(ptr, "\"coordinates\":[");
 
-	if (lwgeom_is_empty((LWGEOM*)mline))
+	if (lwgeom_is_empty((LWGEOM *)mline))
 		ngeoms = 0;
 
-	for (i=0; i<ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");
+		if (i)
+			ptr += sprintf(ptr, ",");
 		ptr += sprintf(ptr, "[");
 		line = mline->geoms[i];
 		ptr += pointArray_to_geojson(line->points, ptr, precision);
@@ -497,8 +525,6 @@ asgeojson_multiline(const LWMLINE *mline, const char *srs, GBOX *bbox, int preci
 	return output;
 }
 
-
-
 /**
  * MultiPolygon Geometry
  */
@@ -511,17 +537,19 @@ asgeojson_multipolygon_size(const LWMPOLY *mpoly, const char *srs, GBOX *bbox, i
 	uint32_t i, j, ngeoms = mpoly->ngeoms;
 
 	size = sizeof("{'type':'MultiPolygon',");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(mpoly->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(mpoly->flags), precision);
 	size += sizeof("'coordinates':[]}");
 
-	if (lwgeom_is_empty((LWGEOM*)mpoly))
+	if (lwgeom_is_empty((LWGEOM *)mpoly))
 		ngeoms = 0;
 
-	for (i=0; i < ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
 		poly = mpoly->geoms[i];
-		for (j=0 ; j <poly->nrings ; j++)
+		for (j = 0; j < poly->nrings; j++)
 		{
 			size += pointArray_geojson_size(poly->rings[j], precision);
 			size += sizeof("[]");
@@ -539,11 +567,13 @@ asgeojson_multipolygon_buf(const LWMPOLY *mpoly, const char *srs, char *output, 
 {
 	LWPOLY *poly;
 	uint32_t i, j, ngeoms = mpoly->ngeoms;
-	char *ptr=output;
+	char *ptr = output;
 
 	ptr += sprintf(ptr, "{\"type\":\"MultiPolygon\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mpoly->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(mpoly->flags), precision);
 	ptr += sprintf(ptr, "\"coordinates\":[");
 
 	if (lwgeom_is_empty((LWGEOM*)mpoly))
@@ -551,12 +581,14 @@ asgeojson_multipolygon_buf(const LWMPOLY *mpoly, const char *srs, char *output, 
 
 	for (i=0; i < ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");
+		if (i)
+			ptr += sprintf(ptr, ",");
 		ptr += sprintf(ptr, "[");
 		poly = mpoly->geoms[i];
-		for (j=0 ; j < poly->nrings ; j++)
+		for (j = 0; j < poly->nrings; j++)
 		{
-			if (j) ptr += sprintf(ptr, ",");
+			if (j)
+				ptr += sprintf(ptr, ",");
 			ptr += sprintf(ptr, "[");
 			ptr += pointArray_to_geojson(poly->rings[j], ptr, precision);
 			ptr += sprintf(ptr, "]");
@@ -578,8 +610,6 @@ asgeojson_multipolygon(const LWMPOLY *mpoly, const char *srs, GBOX *bbox, int pr
 	return output;
 }
 
-
-
 /**
  * Collection Geometry
  */
@@ -592,14 +622,16 @@ asgeojson_collection_size(const LWCOLLECTION *col, const char *srs, GBOX *bbox, 
 	LWGEOM *subgeom;
 
 	size = sizeof("{'type':'GeometryCollection',");
-	if (srs) size += asgeojson_srs_size(srs);
-	if (bbox) size += asgeojson_bbox_size(FLAGS_GET_Z(col->flags), precision);
+	if (srs)
+		size += asgeojson_srs_size(srs);
+	if (bbox)
+		size += asgeojson_bbox_size(FLAGS_GET_Z(col->flags), precision);
 	size += sizeof("'geometries':");
 
-	if (lwgeom_is_empty((LWGEOM*)col))
+	if (lwgeom_is_empty((LWGEOM *)col))
 		ngeoms = 0;
 
-	for (i=0; i<ngeoms; i++)
+	for (i = 0; i < ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		size += asgeojson_geom_size(subgeom, NULL, precision);
@@ -614,12 +646,14 @@ static size_t
 asgeojson_collection_buf(const LWCOLLECTION *col, const char *srs, char *output, GBOX *bbox, int precision)
 {
 	uint32_t i, ngeoms = col->ngeoms;
-	char *ptr=output;
+	char *ptr = output;
 	LWGEOM *subgeom;
 
 	ptr += sprintf(ptr, "{\"type\":\"GeometryCollection\",");
-	if (srs) ptr += asgeojson_srs_buf(ptr, srs);
-	if (col->ngeoms && bbox) ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(col->flags), precision);
+	if (srs)
+		ptr += asgeojson_srs_buf(ptr, srs);
+	if (col->ngeoms && bbox)
+		ptr += asgeojson_bbox_buf(ptr, bbox, FLAGS_GET_Z(col->flags), precision);
 	ptr += sprintf(ptr, "\"geometries\":[");
 
 	if (lwgeom_is_empty((LWGEOM*)col))
@@ -627,7 +661,8 @@ asgeojson_collection_buf(const LWCOLLECTION *col, const char *srs, char *output,
 
 	for (i=0; i<ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");
+		if (i)
+			ptr += sprintf(ptr, ",");
 		subgeom = col->geoms[i];
 		ptr += asgeojson_geom_buf(subgeom, ptr, NULL, precision);
 	}
@@ -646,8 +681,6 @@ asgeojson_collection(const LWCOLLECTION *col, const char *srs, GBOX *bbox, int p
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
 }
-
-
 
 static size_t
 asgeojson_geom_size(const LWGEOM *geom, GBOX *bbox, int precision)
@@ -674,25 +707,24 @@ asgeojson_geom_size(const LWGEOM *geom, GBOX *bbox, int precision)
 	}
 }
 
-
 static size_t
 asgeojson_geom_buf(const LWGEOM *geom, char *output, GBOX *bbox, int precision)
 {
 	int type = geom->type;
-	char *ptr=output;
+	char *ptr = output;
 
 	switch (type)
 	{
 	case POINTTYPE:
-		ptr += asgeojson_point_buf((LWPOINT*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_point_buf((LWPOINT *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	case LINETYPE:
-		ptr += asgeojson_line_buf((LWLINE*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_line_buf((LWLINE *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	case POLYGONTYPE:
-		ptr += asgeojson_poly_buf((LWPOLY*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_poly_buf((LWPOLY *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	case TRIANGLETYPE:
@@ -700,23 +732,24 @@ asgeojson_geom_buf(const LWGEOM *geom, char *output, GBOX *bbox, int precision)
 		break;
 
 	case MULTIPOINTTYPE:
-		ptr += asgeojson_multipoint_buf((LWMPOINT*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_multipoint_buf((LWMPOINT *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	case MULTILINETYPE:
-		ptr += asgeojson_multiline_buf((LWMLINE*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_multiline_buf((LWMLINE *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	case MULTIPOLYGONTYPE:
-		ptr += asgeojson_multipolygon_buf((LWMPOLY*)geom, NULL, ptr, bbox, precision);
+		ptr += asgeojson_multipolygon_buf((LWMPOLY *)geom, NULL, ptr, bbox, precision);
 		break;
 
 	default:
-		if (bbox) lwfree(bbox);
+		if (bbox)
+			lwfree(bbox);
 		lwerror("GeoJson: geometry not supported.");
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static size_t
@@ -771,7 +804,7 @@ pointArray_to_geojson(POINTARRAY *pa, char *output, int precision)
 	}
 	*ptr = '\0';
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 /**

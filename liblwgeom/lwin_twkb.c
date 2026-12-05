@@ -19,9 +19,9 @@
  **********************************************************************
  *
  * Copyright (C) 2014 Nicklas Avén
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include <math.h>
 #include "liblwgeom_internal.h"
@@ -52,6 +52,7 @@ typedef struct
 	uint8_t has_z;
 	uint8_t has_m;
 	uint8_t is_empty;
+	uint8_t error;
 
 	/* Precision factors to convert ints to double */
 	double factor;
@@ -84,7 +85,7 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s);
 */
 static inline void twkb_parse_state_advance(twkb_parse_state *s, size_t next)
 {
-	if( (s->pos + next) > s->twkb_end)
+	if ((s->pos + next) > s->twkb_end)
 	{
 		lwerror("%s: TWKB structure does not match expected size!", __func__);
 		// lwnotice("TWKB structure does not match expected size!");
@@ -173,7 +174,8 @@ static uint8_t byte_from_twkb_state(twkb_parse_state *s)
 #if __clang_major__ >= 4
 __attribute__((no_sanitize("unsigned-integer-overflow")))
 #endif
-static inline void safe_add_int64(int64_t* pa, int64_t b)
+static inline void
+safe_add_int64(int64_t *pa, int64_t b)
 {
 	uint64_t u_a = (uint64_t)*pa;
 	uint64_t u_b = (uint64_t)b;
@@ -206,24 +208,24 @@ static POINTARRAY* ptarray_from_twkb_state(twkb_parse_state *s, uint32_t npoints
 		int j = 0;
 		/* X */
 		safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-		dlist[ndims*i + j] = s->coords[j] / s->factor;
+		dlist[ndims * i + j] = s->coords[j] / s->factor;
 		j++;
 		/* Y */
 		safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-		dlist[ndims*i + j] = s->coords[j] / s->factor;
+		dlist[ndims * i + j] = s->coords[j] / s->factor;
 		j++;
 		/* Z */
-		if ( s->has_z )
+		if (s->has_z)
 		{
 			safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-			dlist[ndims*i + j] = s->coords[j] / s->factor_z;
+			dlist[ndims * i + j] = s->coords[j] / s->factor_z;
 			j++;
 		}
 		/* M */
-		if ( s->has_m )
+		if (s->has_m)
 		{
 			safe_add_int64(&(s->coords[j]), twkb_parse_state_varint(s));
-			dlist[ndims*i + j] = s->coords[j] / s->factor_m;
+			dlist[ndims * i + j] = s->coords[j] / s->factor_m;
 			j++;
 		}
 	}
@@ -270,7 +272,7 @@ static LWLINE* lwline_from_twkb_state(twkb_parse_state *s)
 	/* Read coordinates */
 	pa = ptarray_from_twkb_state(s, npoints);
 
-	if( pa == NULL )
+	if (!pa)
 		return lwline_construct_empty(SRID_UNKNOWN, s->has_z, s->has_m);
 
 	if( s->check & LW_PARSER_CHECK_MINPOINTS && pa->npoints < 2 )
@@ -315,7 +317,7 @@ static LWPOLY* lwpoly_from_twkb_state(twkb_parse_state *s)
 		POINTARRAY *pa = ptarray_from_twkb_state(s, npoints);
 
 		/* Skip empty rings */
-		if( pa == NULL )
+		if (!pa)
 			continue;
 
 		/* Force first and last points to be the same. */
@@ -590,7 +592,6 @@ static void header_from_twkb_state(twkb_parse_state *s)
 */
 LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s)
 {
-	GBOX bbox;
 	LWGEOM *geom = NULL;
 	uint32_t has_bbox = LW_FALSE;
 	int i;
@@ -606,31 +607,31 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s)
 		s->coords[i] = 0.0;
 	}
 
-	/* Read the bounding box, is there is one */
+	/* Consume the bounding box, if there is one. The embedded bbox is
+	 * attacker-controlled; trusting it would corrupt &&/GiST/BRIN results, so
+	 * we discard the values here and recompute from the geometry below. The
+	 * bytes must still be read to keep the stream position correct. */
 	if ( s->has_bbox )
 	{
-		/* Initialize */
 		has_bbox = s->has_bbox;
-		memset(&bbox, 0, sizeof(GBOX));
-		bbox.flags = lwflags(s->has_z, s->has_m, 0);
 
 		/* X */
-		bbox.xmin = twkb_parse_state_double(s, s->factor);
-		bbox.xmax = bbox.xmin + twkb_parse_state_double(s, s->factor);
+		(void)twkb_parse_state_double(s, s->factor);
+		(void)twkb_parse_state_double(s, s->factor);
 		/* Y */
-		bbox.ymin = twkb_parse_state_double(s, s->factor);
-		bbox.ymax = bbox.ymin + twkb_parse_state_double(s, s->factor);
+		(void)twkb_parse_state_double(s, s->factor);
+		(void)twkb_parse_state_double(s, s->factor);
 		/* Z */
 		if ( s->has_z )
 		{
-			bbox.zmin = twkb_parse_state_double(s, s->factor_z);
-			bbox.zmax = bbox.zmin + twkb_parse_state_double(s, s->factor_z);
+			(void)twkb_parse_state_double(s, s->factor_z);
+			(void)twkb_parse_state_double(s, s->factor_z);
 		}
 		/* M */
 		if ( s->has_m )
 		{
-			bbox.mmin = twkb_parse_state_double(s, s->factor_m);
-			bbox.mmax = bbox.mmin + twkb_parse_state_double(s, s->factor_m);
+			(void)twkb_parse_state_double(s, s->factor_m);
+			(void)twkb_parse_state_double(s, s->factor_m);
 		}
 	}
 
@@ -660,16 +661,23 @@ LWGEOM* lwgeom_from_twkb_state(twkb_parse_state *s)
 			break;
 		/* Unknown type! */
 		default:
+			s->error = LW_TRUE;
 			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(s->lwtype));
 			break;
 	}
 
+	if (s->error)
+	{
+		lwgeom_free(geom);
+		return NULL;
+	}
+
+	/* Recompute a trustworthy bbox from the actual coordinates */
 	if (has_bbox && geom)
-		geom->bbox = gbox_clone(&bbox);
+		lwgeom_refresh_bbox(geom);
 
 	return geom;
 }
-
 
 /**
 * WKB inputs *must* have a declared size, to prevent malformed WKB from reading

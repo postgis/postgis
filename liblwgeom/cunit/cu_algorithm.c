@@ -978,6 +978,8 @@ static void
 test_geohash_point(void)
 {
 	lwvarlena_t *geohash;
+	char expected_error[128];
+	size_t too_large_precision = LW_MAX_ALLOC_SIZE - LWVARHDRSZ + 1;
 
 	geohash = geohash_point(0, 0, 16);
 	// printf("\ngeohash %s\n",geohash);
@@ -993,6 +995,17 @@ test_geohash_point(void)
 	// printf("\ngeohash %s\n",geohash);
 	ASSERT_VARLENA_EQUAL(geohash, "kkqnpkue9ktbpe5");
 	lwfree(geohash);
+
+	cu_error_msg_reset();
+	geohash = geohash_point(0, 0, (int)too_large_precision);
+	CU_ASSERT_PTR_NULL(geohash);
+	snprintf(expected_error,
+		 sizeof(expected_error),
+		 "Geohash precision is too large: %zu (maximum %zu)",
+		 too_large_precision,
+		 LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected_error);
+	cu_error_msg_reset();
 }
 
 static void

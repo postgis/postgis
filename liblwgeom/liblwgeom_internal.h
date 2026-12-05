@@ -33,6 +33,9 @@
 #include "lwgeom_log.h"
 
 #include <assert.h>
+#ifndef PG_VERSION_NUM
+#include <stdbool.h>
+#endif
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -46,6 +49,24 @@
 #endif
 
 #include "liblwgeom.h"
+
+static inline bool
+lw_size_mul(size_t a, size_t b, size_t *out)
+{
+	if (a != 0 && b > SIZE_MAX / a)
+		return false;
+	*out = a * b;
+	return true;
+}
+
+static inline bool
+lw_size_add(size_t a, size_t b, size_t *out)
+{
+	if (b > SIZE_MAX - a)
+		return false;
+	*out = a + b;
+	return true;
+}
 
 /**
  * Floating point comparators.
@@ -78,6 +99,20 @@
 #define NO_VALUE 0.0
 #define NO_Z_VALUE NO_VALUE
 #define NO_M_VALUE NO_VALUE
+
+/**
+ * Maximum nesting of collections within collections.  Matches the default
+ * YYINITDEPTH for WKT.  Recursive readers and writers walk one stack frame
+ * per level, so the limit has to be enforced wherever a collection is built.
+ */
+#define LW_PARSER_MAX_DEPTH 200
+
+/**
+ * Return LW_TRUE if geom nests collections more than max_depth levels deep.
+ * Recursion is bounded by max_depth, so this is safe to call on untrusted
+ * geometries.
+ */
+extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
 
 /**
  * Well-Known Text (WKT) Output Variant Types
@@ -151,7 +186,7 @@
  */
 #define LW_INSIDE 1
 #define LW_BOUNDARY 0
-#define LW_OUTSIDE -1
+#define LW_OUTSIDE (-1)
 
 /*
  * Internal prototypes

@@ -547,9 +547,23 @@ geohash_point(double longitude, double latitude, int precision)
 	double lat[2], lon[2], mid;
 	char bits[] = {16, 8, 4, 2, 1};
 	int bit = 0, ch = 0;
-	lwvarlena_t *v = lwalloc(precision + LWVARHDRSZ);
+	lwvarlena_t *v;
+	char *geohash;
+
+	/* precision + LWVARHDRSZ overflows int near INT_MAX and the negative
+	 * result reaches the allocator as an enormous size_t.  Zero is not an
+	 * error: lwgeom_geohash_precision() legitimately returns it for a box
+	 * wider than about 22 degrees in both axes, and the answer is then the
+	 * empty string. */
+	if (precision < 0 || (size_t)precision > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror("Geohash precision is too large: %d (maximum %zu)", precision, LW_MAX_ALLOC_SIZE - LWVARHDRSZ);
+		return NULL;
+	}
+
+	v = lwalloc(precision + LWVARHDRSZ);
 	LWSIZE_SET(v->size, precision + LWVARHDRSZ);
-	char *geohash = v->data;
+	geohash = v->data;
 
 	lat[0] = -90.0;
 	lat[1] = 90.0;

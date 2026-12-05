@@ -29,7 +29,7 @@
 struct LISTNODE
 {
 	struct LISTNODE* next;
-	void* item;
+	void *item;
 };
 typedef struct LISTNODE LISTNODE;
 
@@ -49,8 +49,8 @@ struct LWPOINTITERATOR
 	char allow_modification;
 };
 
-static LISTNODE*
-prepend_node(void* g, LISTNODE* front)
+static LISTNODE *
+prepend_node(void *g, LISTNODE *front)
 {
 	LISTNODE* n = lwalloc(sizeof(LISTNODE));
 	n->item = g;
@@ -68,7 +68,7 @@ pop_node(LISTNODE* i)
 }
 
 static int
-add_lwgeom_to_stack(LWPOINTITERATOR* s, LWGEOM* g)
+add_lwgeom_to_stack(LWPOINTITERATOR *s, LWGEOM *g)
 {
 	if (lwgeom_is_empty(g))
 		return LW_FAILURE;
@@ -80,8 +80,8 @@ add_lwgeom_to_stack(LWPOINTITERATOR* s, LWGEOM* g)
 /** Return a pointer to the first of one or more LISTNODEs holding the POINTARRAYs
  *  of a geometry.  Will not handle GeometryCollections.
  */
-static LISTNODE*
-extract_pointarrays_from_lwgeom(LWGEOM* g)
+static LISTNODE *
+extract_pointarrays_from_lwgeom(LWGEOM *g)
 {
 	switch(lwgeom_get_type(g))
 	{
@@ -130,7 +130,7 @@ unroll_collection(LWPOINTITERATOR* s)
 
 	for (i = c->ngeoms - 1; i >= 0; i--)
 	{
-		LWGEOM* g = lwcollection_getsubgeom(c, i);
+		LWGEOM *g = lwcollection_getsubgeom(c, i);
 
 		add_lwgeom_to_stack(s, g);
 	}
@@ -165,7 +165,7 @@ lwpointiterator_advance(LWPOINTITERATOR* s)
 	 * decompose it into its POINTARRARYs. */
 	if (!s->pointarrays)
 	{
-		LWGEOM* g;
+		LWGEOM *g;
 		unroll_collections(s);
 
 		if (!s->geoms)

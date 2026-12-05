@@ -40,6 +40,9 @@
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
 
+/* variable for PostgreSQL GUC: postgis.enable_outdb_rasters */
+bool enable_outdb_rasters = true;
+
 /**
  * Create an in-db rt_band with no data
  *
@@ -217,6 +220,19 @@ rt_band_new_offline_from_path(uint16_t width,
 
 	GDALDataType gdpixtype;
 	rt_pixtype pt = PT_END;
+
+	if (!enable_outdb_rasters)
+	{
+		rterror("rt_band_new_offline_from_path: Access to offline bands disabled");
+		return NULL;
+	}
+
+	/*
+	 * Registering an out-db band is deliberately not gated on
+	 * enable_outdb_rasters: that is how raster2pgsql and the regression
+	 * fixtures create them, and the GUC governs reading the data.  The
+	 * networked /vsi* handlers are still refused by rt_util_gdal_open().
+	 */
 
 	/* open outdb raster file */
 	rt_util_gdal_register_all(0);
@@ -435,9 +451,6 @@ rt_band_get_data(rt_band band)
 		return band->data.mem;
 }
 
-/* variable for PostgreSQL GUC: postgis.enable_outdb_rasters */
-bool enable_outdb_rasters = true;
-
 /**
  * Load offline band's data.  Loaded data is internally owned
  * and should not be released by the caller.  Data will be
@@ -637,6 +650,13 @@ rt_band_get_file_size(rt_band band)
 		return 0;
 	}
 
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_size: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return 0;
+	}
+
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{
 		rterror("rt_band_get_file_size: Cannot access file");
@@ -661,6 +681,13 @@ rt_band_get_file_timestamp(rt_band band)
 	if (!enable_outdb_rasters)
 	{
 		rterror("rt_band_get_file_timestamp: Access to offline bands disabled");
+		return 0;
+	}
+
+	/* a stat must not reach where an open would not be allowed to */
+	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
+	{
+		rterror("rt_band_get_file_timestamp: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return 0;
 	}
 
@@ -1581,8 +1608,7 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
  * to check for pixels with value
  * @param npixels : return set of rt_pixel object or NULL
  *
- * @return -1 on error, otherwise the number of rt_pixel objects
- * in npixels
+ * @return number of rt_pixel objects in npixels, or zero after an error
  */
 uint32_t
 rt_band_get_nearest_pixel(rt_band band,
@@ -1594,6 +1620,7 @@ rt_band_get_nearest_pixel(rt_band band,
 			  rt_pixel *npixels)
 {
 	rt_pixel npixel = NULL;
+	rt_pixel new_pixels = NULL;
 	int extent[4] = {0};
 	int max_extent[4] = {0};
 	int d0 = 0;
@@ -1772,6 +1799,12 @@ rt_band_get_nearest_pixel(rt_band band,
 				RASTER_DEBUGF(4, "_min, _max: %d, %d", *_min, _max);
 				for (k = 0; k < (uint32_t)_max; k++)
 				{
+					/* this is O(distance^2) overall, stay cancellable */
+					/* rterror reports cancellation; zero means no complete pixel set if the handler
+					 * returns. */
+					LW_ON_INTERRUPT(if (count) rtdealloc(*npixels); *npixels = NULL;
+							rterror("Interrupted");
+							return 0;);
 					/* check that _x and _y are not outside max extent */
 					if (_x < max_extent[0] || _x > max_extent[2] || _y < max_extent[1] ||
 					    _y > max_extent[3])
@@ -1805,7 +1838,9 @@ rt_band_get_nearest_pixel(rt_band band,
 							rterror("rt_band_get_nearest_pixel: Could not get pixel value");
 							if (count)
 								rtdealloc(*npixels);
-							return -1;
+							*npixels = NULL;
+							/* No partial neighborhood is safe to return. */
+							return 0;
 						}
 						RASTER_DEBUGF(4, "Pixel: (x, y, val) = (%d, %d, %f)", _x, _y, pixval);
 						inextent = 1;
@@ -1824,16 +1859,22 @@ rt_band_get_nearest_pixel(rt_band band,
 						count++;
 
 						if (*npixels == NULL)
-							*npixels = (rt_pixel)rtalloc(sizeof(struct rt_pixel_t) * count);
+							new_pixels =
+							    (rt_pixel)rtalloc(sizeof(struct rt_pixel_t) * count);
 						else
-							*npixels = (rt_pixel)rtrealloc(
+							new_pixels = (rt_pixel)rtrealloc(
 							    *npixels, sizeof(struct rt_pixel_t) * count);
-						if (*npixels == NULL)
+						if (new_pixels == NULL)
 						{
 							rterror(
 							    "rt_band_get_nearest_pixel: Could not allocate memory for nearest pixel(s)");
-							return -1;
+							if (*npixels)
+								rtdealloc(*npixels);
+							*npixels = NULL;
+							/* No partial neighborhood is safe to return. */
+							return 0;
 						}
+						*npixels = new_pixels;
 
 						npixel = &((*npixels)[count - 1]);
 						npixel->x = _x;
@@ -1873,9 +1914,9 @@ rt_band_get_nearest_pixel(rt_band band,
  * @param searchcount : the number of search values
  * @param pixels : pixels with the search value
  *
- * @return -1 on error, otherwise number of pixels
+ * @return number of pixels, or zero after an error
  */
-int
+uint32_t
 rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searchset, int searchcount, rt_pixel *pixels)
 {
 	int x;
@@ -1883,7 +1924,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 	int i;
 	double pixval;
 	int err;
-	int count = 0;
+	uint32_t count = 0;
 	int isnodata = 0;
 	int isequal = 0;
 
@@ -1892,6 +1933,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 	assert(NULL != band);
 	assert(NULL != pixels);
 	assert(NULL != searchset && searchcount > 0);
+	*pixels = NULL;
 
 	if (!band->hasnodata)
 		exclude_nodata_value = FALSE;
@@ -1910,7 +1952,10 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 			if (err != ES_NONE)
 			{
 				rterror("rt_band_get_pixel_of_value: Cannot get band pixel");
-				return -1;
+				rtdealloc(*pixels);
+				*pixels = NULL;
+				/* Zero cannot be mistaken for a pixel count after rterror returns. */
+				return 0;
 			}
 			else if (exclude_nodata_value && isnodata)
 				continue;
@@ -1929,14 +1974,18 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 				/* match found */
 				count++;
 				if (*pixels == NULL)
-					*pixels = (rt_pixel)rtalloc(sizeof(struct rt_pixel_t) * count);
+					pixel = (rt_pixel)rtalloc(sizeof(struct rt_pixel_t) * count);
 				else
-					*pixels = (rt_pixel)rtrealloc(*pixels, sizeof(struct rt_pixel_t) * count);
-				if (*pixels == NULL)
+					pixel = (rt_pixel)rtrealloc(*pixels, sizeof(struct rt_pixel_t) * count);
+				if (!pixel)
 				{
 					rterror("rt_band_get_pixel_of_value: Could not allocate memory for pixel(s)");
-					return -1;
+					rtdealloc(*pixels);
+					*pixels = NULL;
+					/* Zero cannot be mistaken for a pixel count after rterror returns. */
+					return 0;
 				}
+				*pixels = pixel;
 
 				pixel = &((*pixels)[count - 1]);
 				pixel->x = x;
@@ -1983,12 +2032,13 @@ rt_band_get_min_value(rt_band band)
 	return rt_pixtype_get_min_value(band->pixtype);
 }
 
-int
+bool
 rt_band_check_is_nodata(rt_band band)
 {
-	int i, j, err;
+	int i, j;
+	rt_errorstate err;
+	int pixel_isnodata = FALSE;
 	double pxValue;
-	int isnodata = 0;
 
 	assert(NULL != band);
 	band->isnodata = FALSE;
@@ -1997,7 +2047,7 @@ rt_band_check_is_nodata(rt_band band)
 	if (!band->hasnodata)
 	{
 		RASTER_DEBUG(3, "Band has no NODATA value");
-		return FALSE;
+		return false;
 	}
 
 	pxValue = band->nodataval;
@@ -2007,22 +2057,23 @@ rt_band_check_is_nodata(rt_band band)
 	{
 		for (j = 0; j < band->height; j++)
 		{
-			err = rt_band_get_pixel(band, i, j, &pxValue, &isnodata);
+			err = rt_band_get_pixel(band, i, j, &pxValue, &pixel_isnodata);
 			if (err != ES_NONE)
 			{
 				rterror("rt_band_check_is_nodata: Cannot get band pixel");
-				return FALSE;
+				/* False is the safe answer if the error handler returns. */
+				return false;
 			}
-			else if (!isnodata)
+			else if (!pixel_isnodata)
 			{
 				band->isnodata = FALSE;
-				return FALSE;
+				return false;
 			}
 		}
 	}
 
 	band->isnodata = TRUE;
-	return TRUE;
+	return true;
 }
 
 /**

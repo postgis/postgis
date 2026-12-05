@@ -22,15 +22,18 @@
  *
  **********************************************************************/
 
+#include "../postgis_config.h"
 
 #include "postgres.h"
 #include "fmgr.h"
+#include "funcapi.h"
+#if POSTGIS_PGSQL_VERSION >= 190
+#include "access/htup_details.h"
+#endif
 #include "utils/builtins.h"
 
-#include "../postgis_config.h"
 #include "liblwgeom.h"
 #include "lwgeom_transform.h"
-
 
 Datum transform(PG_FUNCTION_ARGS);
 Datum transform_geom(PG_FUNCTION_ARGS);
@@ -74,7 +77,7 @@ Datum transform(PG_FUNCTION_ARGS)
 		PG_RETURN_POINTER(geom);
 
 	postgis_initialize_cache();
-	if ( GetLWPROJ(srid_from, srid_to, &pj) == LW_FAILURE )
+	if (GetLWPROJ(srid_from, srid_to, &pj) == LW_FAILURE)
 	{
 		PG_FREE_IF_COPY(geom, 0);
 		elog(ERROR, "ST_Transform: Failure reading projections from spatial_ref_sys.");
@@ -157,7 +160,7 @@ Datum postgis_proj_version(PG_FUNCTION_ARGS)
 	text *result = cstring_to_text(ver);
 #else
 	PJ_INFO pji = proj_info();
-	text *result = 	cstring_to_text(pji.version);
+	text *result = cstring_to_text(pji.version);
 #endif
 	PG_RETURN_POINTER(result);
 }
@@ -197,12 +200,11 @@ Datum LWGEOM_asKML(PG_FUNCTION_ARGS)
 	if (VARSIZE_ANY_EXHDR(prefix_text) > 0)
 	{
 		/* +2 is one for the ':' and one for term null */
-		prefixbuf = palloc(VARSIZE_ANY_EXHDR(prefix_text)+2);
-		memcpy(prefixbuf, VARDATA(prefix_text),
-		       VARSIZE_ANY_EXHDR(prefix_text));
+		prefixbuf = palloc(VARSIZE_ANY_EXHDR(prefix_text) + 2);
+		memcpy(prefixbuf, VARDATA(prefix_text), VARSIZE_ANY_EXHDR(prefix_text));
 		/* add colon and null terminate */
 		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)] = ':';
-		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text)+1] = '\0';
+		prefixbuf[VARSIZE_ANY_EXHDR(prefix_text) + 1] = '\0';
 		prefix = prefixbuf;
 	}
 

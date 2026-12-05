@@ -128,3 +128,6 @@ select 'dwithin_poly_poly_3', ST_DWithin('POLYGON((1 1, -2 -2, -3 0, 1 1))'::geo
 -- Ticket #6076
 SELECT 'ticket_6076_length', round(ST_Length(ST_GeogFromText('GEOMETRYCOLLECTION (POINT (5 5), LINESTRING (0 0, 0 1), POLYGON ((0 0, 0 1, 1 0, 0 0)))'))::numeric, 3);
 SELECT 'ticket_6076_perimeter', round(ST_Perimeter(ST_GeogFromText('GEOMETRYCOLLECTION (POINT (5 5), LINESTRING (0 0, 0 1), POLYGON ((0 0, 0 1, 1 0, 0 0)))'))::numeric, 3);
+-- The requested spherical area uses the sphere of mean radius, not a scaled spheroid.
+SELECT 'sphere_area_equator', round(ST_Area('POLYGON((0 0,1 0,1 1,0 1,0 0))'::geography, false)::numeric);
+SELECT 'sphere_area_40n', round(ST_Area('POLYGON((0 40,10 40,10 50,0 50,0 40))'::geography, false)::numeric);

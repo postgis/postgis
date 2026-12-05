@@ -37,6 +37,8 @@
 
 #include "rtpostgis.h"
 
+extern bool enable_outdb_rasters;
+
 /* Raster and band creation */
 Datum RASTER_makeEmpty(PG_FUNCTION_ARGS);
 Datum RASTER_addBand(PG_FUNCTION_ARGS);
@@ -448,7 +450,7 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 	if (srcnband < 1)
 	{
 		elog(NOTICE, "Invalid band index for source rasters (must be 1-based).  Returning original raster");
-		if (raster != NULL)
+		if (raster)
 		{
 			rt_raster_destroy(raster);
 			PG_RETURN_POINTER(pgraster);
@@ -468,7 +470,7 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 		{
 			elog(NOTICE,
 			     "Invalid band index for destination raster (must be 1-based).  Returning original raster");
-			if (raster != NULL)
+			if (raster)
 			{
 				rt_raster_destroy(raster);
 				PG_RETURN_POINTER(pgraster);
@@ -481,7 +483,7 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 		appendband = TRUE;
 
 	/* additional processing of dstnband */
-	if (raster != NULL)
+	if (raster)
 	{
 		dstnumbands = rt_raster_get_num_bands(raster);
 
@@ -551,7 +553,7 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 			pfree(nulls);
 			pfree(e);
 			rt_raster_destroy(src);
-			if (raster != NULL)
+			if (raster)
 			{
 				rt_raster_destroy(raster);
 				PG_RETURN_POINTER(pgraster);
@@ -608,7 +610,7 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 		dstnumbands++;
 	}
 
-	if (raster != NULL)
+	if (raster)
 	{
 		pgrtn = rt_raster_serialize(raster);
 		rt_raster_destroy(raster);
@@ -687,7 +689,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 	if (PG_ARGISNULL(2))
 	{
 		elog(NOTICE, "Out-db raster file not provided. Returning original raster");
-		if (pgraster != NULL)
+		if (pgraster)
 		{
 			rt_raster_destroy(raster);
 			PG_RETURN_POINTER(pgraster);
@@ -701,7 +703,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 		if (!strlen(outdbfile))
 		{
 			elog(NOTICE, "Out-db raster file not provided. Returning original raster");
-			if (pgraster != NULL)
+			if (pgraster)
 			{
 				rt_raster_destroy(raster);
 				PG_RETURN_POINTER(pgraster);
@@ -735,7 +737,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 		case INT4OID:
 			break;
 		default:
-			if (pgraster != NULL)
+			if (pgraster)
 			{
 				rt_raster_destroy(raster);
 				PG_FREE_IF_COPY(pgraster, 0);
@@ -750,7 +752,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 		srcnband = palloc(sizeof(int) * numsrcnband);
 		if (srcnband == NULL)
 		{
-			if (pgraster != NULL)
+			if (pgraster)
 			{
 				rt_raster_destroy(raster);
 				PG_FREE_IF_COPY(pgraster, 0);
@@ -781,7 +783,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 			srcnband = repalloc(srcnband, sizeof(int) * j);
 			if (srcnband == NULL)
 			{
-				if (pgraster != NULL)
+				if (pgraster)
 				{
 					rt_raster_destroy(raster);
 					PG_FREE_IF_COPY(pgraster, 0);
@@ -808,7 +810,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 	/* validate input */
 
 	/* make sure dstnband is valid */
-	if (raster != NULL)
+	if (raster)
 	{
 		numbands = rt_raster_get_num_bands(raster);
 		if (!appendband)
@@ -831,12 +833,22 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 			dstnband = numbands + 1;
 	}
 
+	if (!enable_outdb_rasters)
+	{
+		if (raster != NULL)
+			rt_raster_destroy(raster);
+		if (pgraster != NULL)
+			PG_FREE_IF_COPY(pgraster, 0);
+		elog(ERROR, "RASTER_addBandOutDB: Access to out-db rasters disabled");
+		PG_RETURN_NULL();
+	}
+
 	/* open outdb raster file */
 	rt_util_gdal_register_all(0);
 	hdsOut = rt_util_gdal_open(outdbfile, GA_ReadOnly, 1);
 	if (hdsOut == NULL)
 	{
-		if (pgraster != NULL)
+		if (pgraster)
 		{
 			rt_raster_destroy(raster);
 			PG_FREE_IF_COPY(pgraster, 0);

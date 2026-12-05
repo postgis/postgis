@@ -470,3 +470,5 @@ makepolygon-null-holes|4
 #5571|t
 #5597|{"type": "Feature", "geometry": null, "properties": {}}
 #5350|M 0 0 l 1 -1
+#6146.a|t
+#6146.b|POINT Z (1 2 3)

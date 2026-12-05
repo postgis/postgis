@@ -99,3 +99,10 @@ select 'addMeasure2', ST_AsText(ST_AddMeasure('LINESTRING(0 0, 9 0, 10 0)', 10, 
 
 select 'interpolatePoint1', ST_InterpolatePoint('LINESTRINGM(0 0 0, 10 0 4)', 'POINT(5 0)');
 select 'interpolatePoint2', ST_InterpolatePoint('LINESTRINGM(0 0 0, 10 0 4)', 'POINT(7.5 0)');
+
+--
+select 'locate_between_empty', ST_AsText(ST_LocateBetween('MULTILINESTRING M EMPTY'::geometry, 1, 1));
+select 'locate_along_empty_mline', ST_AsText(ST_LocateAlong('MULTILINESTRING M EMPTY'::geometry, 1));
+select 'locate_along_empty_line', ST_AsText(ST_LocateAlong('LINESTRING M EMPTY'::geometry, 1));
+select 'locate_between_empty_line', ST_AsText(ST_LocateBetween('LINESTRING M EMPTY'::geometry, 1, 1));
+select 'locate_between_empty_range', ST_AsText(ST_LocateBetween('MULTILINESTRING M EMPTY'::geometry, 1, 2));

@@ -1530,7 +1530,11 @@ compute_gserialized_stats_mode(VacAttrStats *stats,
 		notnull_cnt++;
 
 		/* Give backend a chance of interrupting us */
+#if POSTGIS_PGSQL_VERSION >= 180
+		vacuum_delay_point(true);
+#else
 		vacuum_delay_point();
+#endif
 	}
 
 	/*
@@ -1541,7 +1545,11 @@ compute_gserialized_stats_mode(VacAttrStats *stats,
 	 * we have an average of 5 features for each cell so the histogram isn't
 	 * so sparse.
 	 */
+#if POSTGIS_PGSQL_VERSION >= 170
+	histo_cells_target = (int)pow((double)(stats->attstattarget), (double)ndims);
+#else
 	histo_cells_target = (int)pow((double)(stats->attr->attstattarget), (double)ndims);
+#endif
 	histo_cells_target = Min(histo_cells_target, ndims * 10000);
 	histo_cells_target = Min(histo_cells_target, (int)(total_rows / 5));
 	POSTGIS_DEBUGF(3, " stats->attr->attstattarget: %d", stats->attr->attstattarget);
@@ -1550,16 +1558,6 @@ compute_gserialized_stats_mode(VacAttrStats *stats,
 	/* If there's no useful features, we can't work out stats */
 	if (!notnull_cnt)
 	{
-#if POSTGIS_DEBUG_LEVEL > 0
-		Oid relation_oid = stats->attr->attrelid;
-		char *relation_name = get_rel_name(relation_oid);
-		char *namespace = get_namespace_name(get_rel_namespace(relation_oid));
-		elog(DEBUG1,
-		     "PostGIS: Unable to compute statistics for \"%s.%s.%s\": No non-null/empty features",
-		     namespace ? namespace : "(NULL)",
-		     relation_name ? relation_name : "(NULL)",
-		     stats->attr->attname.data);
-#endif /* POSTGIS_DEBUG_LEVEL > 0 */
 		stats->stats_valid = false;
 		return;
 	}
@@ -1745,7 +1743,6 @@ compute_gserialized_stats_mode(VacAttrStats *stats,
 		const ND_BOX *nd_box;
 		ND_IBOX nd_ibox;
 		int at[ND_DIMS];
-		int d;
 		double num_cells = 0;
 		double tmp_volume = 1.0;
 		double min[ND_DIMS] = {0.0, 0.0, 0.0, 0.0};
@@ -1757,7 +1754,11 @@ compute_gserialized_stats_mode(VacAttrStats *stats,
 			continue; /* Skip Null'ed out hard deviants */
 
 		/* Give backend a chance of interrupting us */
+#if POSTGIS_PGSQL_VERSION >= 180
+		vacuum_delay_point(true);
+#else
 		vacuum_delay_point();
+#endif
 
 		/* Find the cells that overlap with this box and put them into the ND_IBOX */
 		nd_box_overlap(nd_stats, nd_box, &nd_ibox);
@@ -1999,11 +2000,7 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 	/* Initialize nd_box. */
 	nd_box_from_gbox(box, &nd_box);
 
-	/*
-	 * To return 2D stats on an ND sample, we need to make the
-	 * 2D box cover the full range of the other dimensions in the
-	 * histogram.
-	 */
+	/* In 2D mode, bounds on other dimensions do not affect the estimate. */
 	POSTGIS_DEBUGF(3, " mode: %d", mode);
 	if (mode == 2)
 	{
@@ -2011,6 +2008,22 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 		ndims_max = 2;
 	}
 
+	/* Clamp infinite bounds to the histogram domain; NaN has no ordering. */
+	for (d = 0; d < ndims_max; d++)
+	{
+		if (isnan(nd_box.min[d]) || isnan(nd_box.max[d]))
+			return FALLBACK_ND_SEL;
+		if (isinf(nd_box.min[d]))
+			nd_box.min[d] = nd_box.min[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+		if (isinf(nd_box.max[d]))
+			nd_box.max[d] = nd_box.max[d] < 0 ? nd_stats->extent.min[d] : nd_stats->extent.max[d];
+	}
+
+	/*
+	 * To return 2D stats on an ND sample, we need to make the
+	 * 2D box cover the full range of the other dimensions in the
+	 * histogram.
+	 */
 	POSTGIS_DEBUGF(3, " nd_stats->extent: %s", nd_box_to_json(&(nd_stats->extent), nd_stats->ndims));
 	POSTGIS_DEBUGF(3, " nd_box: %s", nd_box_to_json(&(nd_box), gbox_ndims(box)));
 

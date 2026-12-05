@@ -840,8 +840,8 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	memcpy(rast, serialized, sizeof(struct rt_raster_serialized_t));
 	if (!pg_varlena && rast->size != serialized_size)
 	{
-		rterror("rt_raster_deserialize: Serialized raster size does not match input length");
 		rtdealloc(rast);
+		rterror("rt_raster_deserialize: Serialized raster size does not match input length");
 		return NULL;
 	}
 	if (pg_varlena)
@@ -861,16 +861,16 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 	{
 		if (!rt_util_size_mul(rast->numBands, sizeof(rt_band), &bands_size))
 		{
-			rterror("rt_raster_deserialize: Too many bands");
 			rtdealloc(rast);
+			rterror("rt_raster_deserialize: Too many bands");
 			return NULL;
 		}
 		rast->bands = rtalloc(bands_size);
 	}
 	if (rast->bands == NULL)
 	{
-		rterror("rt_raster_deserialize: Out of memory allocating bands");
 		rtdealloc(rast);
+		rterror("rt_raster_deserialize: Out of memory allocating bands");
 		return NULL;
 	}
 	memset(rast->bands, 0, bands_size);
@@ -891,10 +891,10 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		band = rtalloc(sizeof(struct rt_band_t));
 		if (!band)
 		{
-			rterror("rt_raster_deserialize: Out of memory allocating rt_band during deserialization");
 			for (j = 0; j < i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Out of memory allocating rt_band during deserialization");
 			return NULL;
 		}
 		memset(band, 0, sizeof(struct rt_band_t));
@@ -902,16 +902,24 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		rast->bands[i] = band;
 		if (ptr == end)
 		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
 			for (j = 0; j <= i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
 			return NULL;
 		}
 
 		type = *ptr;
 		ptr++;
 		band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
+		if (band->pixtype > PT_64BF)
+		{
+			for (j = 0; j <= i; j++)
+				rt_band_destroy(rast->bands[j]);
+			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
+			return NULL;
+		}
 
 		RASTER_DEBUGF(
 		    3, "rt_raster_deserialize: band %d with pixel type %s", i, rt_pixtype_name(band->pixtype));
@@ -928,18 +936,18 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 		pixbytes = rt_pixtype_size(band->pixtype);
 		if (pixbytes < 1)
 		{
-			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
 			for (j = 0; j <= i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Invalid pixel type for band %d", i);
 			return NULL;
 		}
 		if ((size_t)(2 * pixbytes - 1) > (size_t)(end - ptr))
 		{
-			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
 			for (j = 0; j <= i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Premature end of serialized raster reading band %d", i);
 			return NULL;
 		}
 		ptr += pixbytes - 1;
@@ -992,10 +1000,10 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			break;
 		}
 		default: {
-			rterror("rt_raster_deserialize: Unknown pixeltype %d", band->pixtype);
 			for (j = 0; j <= i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_deserialize: Unknown pixeltype %d", band->pixtype);
 			return NULL;
 		}
 		}
@@ -1014,11 +1022,11 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			/* Read band number */
 			if (ptr == end)
 			{
-				rterror(
-				    "rt_raster_deserialize: Premature end of serialized raster reading offline band");
 				for (j = 0; j <= i; j++)
 					rt_band_destroy(rast->bands[j]);
 				rt_raster_destroy(rast);
+				rterror(
+				    "rt_raster_deserialize: Premature end of serialized raster reading offline band");
 				return NULL;
 			}
 			band->data.offline.bandNum = *ptr;
@@ -1028,20 +1036,20 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			pathend = memchr(ptr, '\0', (size_t)(end - ptr));
 			if (pathend == NULL)
 			{
-				rterror("rt_raster_deserialize: Unterminated offline band path");
 				for (j = 0; j <= i; j++)
 					rt_band_destroy(rast->bands[j]);
 				rt_raster_destroy(rast);
+				rterror("rt_raster_deserialize: Unterminated offline band path");
 				return NULL;
 			}
 			pathlen = (size_t)(pathend - ptr);
 			band->data.offline.path = rtalloc(sizeof(char) * (pathlen + 1));
 			if (band->data.offline.path == NULL)
 			{
-				rterror("rt_raster_deserialize: Could not allocate memory for offline band path");
 				for (j = 0; j <= i; j++)
 					rt_band_destroy(rast->bands[j]);
 				rt_raster_destroy(rast);
+				rterror("rt_raster_deserialize: Could not allocate memory for offline band path");
 				return NULL;
 			}
 
@@ -1059,10 +1067,10 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			if (!rt_util_size_mul(rast->width, rast->height, &numval) ||
 			    !rt_util_size_mul(numval, (size_t)pixbytes, &datasize) || datasize > (size_t)(end - ptr))
 			{
-				rterror("rt_raster_deserialize: Premature end of serialized raster reading band data");
 				for (j = 0; j <= i; j++)
 					rt_band_destroy(rast->bands[j]);
 				rt_raster_destroy(rast);
+				rterror("rt_raster_deserialize: Premature end of serialized raster reading band data");
 				return NULL;
 			}
 			band->data.mem = (uint8_t *)ptr;
@@ -1077,10 +1085,10 @@ rt_raster_deserialize_with_size_internal(const void *serialized,
 			size_t padding = (8 - ((size_t)(ptr - beg) % 8)) % 8;
 			if (padding > (size_t)(end - ptr))
 			{
-				rterror("rt_raster_deserialize: Premature end of serialized raster reading padding");
 				for (j = 0; j <= i; j++)
 					rt_band_destroy(rast->bands[j]);
 				rt_raster_destroy(rast);
+				rterror("rt_raster_deserialize: Premature end of serialized raster reading padding");
 				return NULL;
 			}
 			ptr += padding;

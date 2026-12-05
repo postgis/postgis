@@ -34,7 +34,6 @@ void dump_bytes( char *a, int numb)
 	}
 }
 
-
 // need to find the OID coresponding to the GEOMETRY type
 //
 // select OID from pg_type where typname = 'wkb';

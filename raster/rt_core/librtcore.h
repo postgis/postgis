@@ -122,6 +122,11 @@
 
 #include "liblwgeom.h"
 
+/* Older GDAL headers contain legacy declarations rejected by PGXS -Werror. */
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstrict-prototypes"
+#endif
 #include "gdal.h"
 #include "gdalgrid.h" /* for ParseAlgorithmAndOptions */
 #include "gdal_frmts.h"
@@ -132,6 +137,9 @@
 #include "cpl_minixml.h"
 #include "ogr_api.h"
 #include "ogr_srs_api.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #include "../../postgis_config.h"
 #include "../raster_config.h"
@@ -765,8 +773,7 @@ rt_errorstate rt_band_get_pixel(rt_band band, int x, int y, double *value, int *
  * to check for pixels with value
  * @param npixels : return set of rt_pixel object or NULL
  *
- * @return -1 on error, otherwise the number of rt_pixel objects
- * in npixels
+ * @return number of rt_pixel objects in npixels, or zero after an error
  */
 uint32_t rt_band_get_nearest_pixel(rt_band band,
 				   int x,
@@ -785,13 +792,13 @@ uint32_t rt_band_get_nearest_pixel(rt_band band,
  * @param searchcount : the number of search values
  * @param pixels : pixels with the search value
  *
- * @return -1 on error, otherwise number of pixels
+ * @return number of pixels, or zero after an error
  */
-int rt_band_get_pixel_of_value(rt_band band,
-			       int exclude_nodata_value,
-			       double *searchset,
-			       int searchcount,
-			       rt_pixel *pixels);
+uint32_t rt_band_get_pixel_of_value(rt_band band,
+				    int exclude_nodata_value,
+				    double *searchset,
+				    int searchcount,
+				    rt_pixel *pixels);
 
 /**
  * Returns the minimal possible value for the band according to the pixel type.
@@ -809,7 +816,7 @@ double rt_band_get_min_value(rt_band band);
  *
  * @return TRUE if the band is only nodata values, FALSE otherwise
  */
-int rt_band_check_is_nodata(rt_band band);
+bool rt_band_check_is_nodata(rt_band band);
 
 /**
  * Compare clamped value to band's clamped NODATA value
@@ -1470,16 +1477,13 @@ rt_errorstate rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **peri
 /*
  * Compute skewed extent that covers unskewed extent.
  *
- * @param envelope : unskewed extent of type rt_envelope
- * @param skew : pointer to 2-element array (x, y) of skew
- * @param scale : pointer to 2-element array (x, y) of scale
- * @param tolerance : value between 0 and 1 where the smaller the tolerance
- * results in an extent approaching the "minimum" skewed extent.
- * If value <= 0, tolerance = 0.1.  If value > 1, tolerance = 1.
+ * @param extent : unskewed extent of type rt_envelope
+ * @param skew   : pointer to 2-element array {skew_x, skew_y}
+ * @param scale  : pointer to 2-element array {fabs(scale_x), fabs(scale_y)}
  *
- * @return skewed raster who's extent covers unskewed extent, NULL on error
+ * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
-rt_raster rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale, double tolerance);
+rt_raster rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale);
 
 /**
  * Get a raster pixel as a polygon.
@@ -2221,6 +2225,7 @@ int rt_util_gdal_configured(void);
 	register all GDAL drivers
 */
 int rt_util_gdal_register_all(int force_register_all);
+int rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *pProgressArg);
 
 /*
 	is the driver registered?
@@ -2231,6 +2236,16 @@ int rt_util_gdal_driver_registered(const char *drv);
 	wrapper for GDALOpen and GDALOpenShared
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
+
+/*
+	may the networked /vsi* handlers be used? set by the embedder
+*/
+void rt_util_gdal_set_vsi_enabled(bool enabled);
+
+/*
+	is fn reachable under the current /vsi* policy?
+*/
+bool rt_util_gdal_vsi_allowed(const char *fn);
 
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 

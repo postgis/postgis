@@ -30,16 +30,19 @@ TESTS += \
 	$(topsrcdir)/regress/core/affine \
 	$(topsrcdir)/regress/core/bestsrid \
 	$(topsrcdir)/regress/core/binary \
+	$(topsrcdir)/regress/core/cache_bbox_type \
 	$(topsrcdir)/regress/core/boundary \
 	$(topsrcdir)/regress/core/box2d \
 	$(topsrcdir)/regress/core/chaikin \
 	$(topsrcdir)/regress/core/filterm \
+	$(topsrcdir)/regress/core/findextent \
 	$(topsrcdir)/regress/core/cluster \
 	$(topsrcdir)/regress/core/concave_hull\
 	$(topsrcdir)/regress/core/ctors \
 	$(topsrcdir)/regress/core/curvetoline \
 	$(topsrcdir)/regress/core/dump \
 	$(topsrcdir)/regress/core/dumppoints \
+	$(topsrcdir)/regress/core/generate_points_multipolygon \
 	$(topsrcdir)/regress/core/dumpsegments \
 	$(topsrcdir)/regress/core/empty \
 	$(topsrcdir)/regress/core/estimatedextent \
@@ -48,6 +51,7 @@ TESTS += \
 	$(topsrcdir)/regress/core/geography \
 	$(topsrcdir)/regress/core/geography_centroid \
 	$(topsrcdir)/regress/core/geography_covers \
+	$(topsrcdir)/regress/core/geography_spheroid_init \
 	$(topsrcdir)/regress/core/geometric_median \
   $(topsrcdir)/regress/core/geos_noop \
 	$(topsrcdir)/regress/core/hausdorff \
@@ -125,7 +129,6 @@ TESTS += \
 	$(topsrcdir)/regress/core/node \
 	$(topsrcdir)/regress/core/unaryunion \
 	$(topsrcdir)/regress/core/clean \
-	$(topsrcdir)/regress/core/relate_bnr \
 	$(topsrcdir)/regress/core/delaunaytriangles \
 	$(topsrcdir)/regress/core/clipbybox2d \
 	$(topsrcdir)/regress/core/subdivide \
@@ -137,6 +140,7 @@ TESTS += \
 	$(topsrcdir)/regress/core/oriented_envelope \
 	$(topsrcdir)/regress/core/point_coordinates \
 	$(topsrcdir)/regress/core/out_geojson \
+	$(topsrcdir)/regress/core/x3d_empty_polyhedral_patch \
   $(topsrcdir)/regress/core/wrapx
 
 # Slow slow tests
@@ -172,6 +176,11 @@ endif
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 31000),1)
 	TESTS += \
 		$(topsrcdir)/regress/core/geos310
+endif
+
+ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" "<=" 31200),1)
+	TESTS += \
+		$(topsrcdir)/regress/core/relate_bnr
 endif
 
 ifeq ($(INTERRUPTTESTS),yes)

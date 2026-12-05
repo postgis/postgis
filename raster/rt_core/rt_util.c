@@ -5,6 +5,7 @@
  *
  * Copyright (C) 2011-2013 Regents of the University of California
  *   <bkpark@ucdavis.edu>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright (C) 2010-2011 Jorge Arevalo <jorge.arevalo@deimos-space.com>
  * Copyright (C) 2010-2011 David Zwarg <dzwarg@azavea.com>
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
@@ -424,8 +425,73 @@ rt_util_gdal_driver_registered(const char *drv)
 char *gdal_enabled_drivers = NULL;
 
 /*
-	wrapper for GDALOpen and GDALOpenShared
-*/
+ * May the networked /vsi* handlers be used?
+ *
+ * The embedder decides: the PostgreSQL module sets this from
+ * postgis.gdal_enabled_drivers.  Standalone users of rt_core, such as
+ * raster2pgsql, keep the previous behaviour of allowing them.
+ */
+static bool gdal_vsi_enabled = true;
+
+void
+rt_util_gdal_set_vsi_enabled(bool enabled)
+{ gdal_vsi_enabled = enabled; }
+
+/*
+ * Does fn use a network URL rather than a local file or VSI handler?
+ * GDAL's HTTP driver accepts URLs directly, outside the VSI namespace.
+ */
+static bool
+rt_util_path_is_network_url(const char *fn)
+{
+	/* VSIIsLocal() checks the outer handler; nested URLs need the same gate. */
+	return strstr(fn, "http://") || strstr(fn, "https://") || strstr(fn, "ftp://");
+}
+
+/*
+ * Is this path reachable under the current network access policy?
+ *
+ * What: one answer for every place the raster core touches a band's path:
+ * opening it (rt_util_gdal_open) and asking for its size or timestamp
+ * (rt_band_get_file_size, rt_band_get_file_timestamp, ST_BandMetaData).
+ * Why: a stat on /vsicurl/ or a cloud handler is a network request made with
+ * the server's identity, so it needs the same permission as an open.
+ * How: a URL anywhere in the path is network access. Otherwise GDAL 3.6+ is
+ * asked with VSIIsLocal(); it answers for the outer handler only, so a path
+ * that names a second /vsi handler is treated as network access too; local
+ * archives stay allowed unless a member name contains /vsi. Older GDAL cannot
+ * tell: every /vsi path other than /vsimem needs the permission.
+ * Opening stays stricter in PostgreSQL: rt_util_gdal_open() first applies
+ * postgis.gdal_enabled_drivers, which refuses every /vsi path but /vsimem
+ * without VSICURL, exactly as before this predicate existed.
+ */
+bool
+rt_util_gdal_vsi_allowed(const char *fn)
+{
+	if (!fn)
+		return false;
+
+	if (rt_util_path_is_network_url(fn))
+		return gdal_vsi_enabled;
+
+#if POSTGIS_GDAL_VERSION >= 306
+	/* GDAL knows whether paths resolve to local files. */
+	/* Any second /vsi needs network permission; do not list handlers or boundary
+	 * characters. GDAL composes /vsizip//vsicurl/, /vsizip/{/vsicurl/...},
+	 * /vsisubfile/...,/vsicurl/... and /vsicached?file=/vsicurl/... forms, so
+	 * lists miss forms; archive members containing /vsi also need VSICURL. */
+	/* Reject nested handlers before GDAL can probe them while checking locality. */
+	if (fn[0] != '\0' && !strstr(fn + 1, "/vsi") && VSIIsLocal(fn))
+		return true;
+#else
+	/* Older GDAL: preserve the original rule for VSI paths. */
+	if (strncmp(fn, "/vsi", 4) != 0 || (strncmp(fn, "/vsimem", 7) == 0 && (fn[7] == '\0' || fn[7] == '/')))
+		return true;
+#endif
+
+	return gdal_vsi_enabled;
+}
+/* Wrapper for GDALOpen and GDALOpenShared. */
 GDALDatasetH
 rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
 {
@@ -480,6 +546,17 @@ rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
 			rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 			return NULL;
 		}
+	}
+
+	/*
+	 * The test above only looks for "/vsi" in the path. This predicate,
+	 * shared with the stat calls in rt_band.c, also refuses URLs that
+	 * GDAL's HTTP driver would fetch.
+	 */
+	if (!rt_util_gdal_vsi_allowed(fn))
+	{
+		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return NULL;
 	}
 
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |

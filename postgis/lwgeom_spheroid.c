@@ -526,6 +526,7 @@ LWGEOM_distance_sphere(PG_FUNCTION_ARGS)
 	/* Init to WGS84 */
 	spheroid_init(&s, 6378137.0, 6356752.314245179498);
 	s.a = s.b = s.radius;
+	s.f = s.e_sq = 0.0;
 
 	PG_RETURN_DATUM(DirectFunctionCall4(geometry_distance_spheroid,
 					    PG_GETARG_DATUM(0),

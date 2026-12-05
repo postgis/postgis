@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 /**
 * @file GML input routines.
 * Ability to parse GML geometry fragment and to return an LWGEOM
@@ -75,8 +74,9 @@ gmlSrs;
 #define XLINK_NS	((char *) "http://www.w3.org/1999/xlink")
 #define GML_NS		((char *) "http://www.opengis.net/gml")
 #define GML32_NS	((char *) "http://www.opengis.net/gml/3.2")
+#define MAX_GML_XLINK_EXPANSIONS 10000
 
-
+static int gml_xlink_expansions = 0;
 
 static void gml_lwpgerror(char *msg, __attribute__((__unused__)) int error_code)
 {
@@ -143,7 +143,7 @@ is_gml_element(xmlNodePtr xn, const char *gml_name)
 	/* If there's a colon in the element name, */
 	/* move past it before checking for equality with */
 	/* the element name we are looking for */
-	node_name = (char*)xn->name;
+	node_name = (char *)xn->name;
 	colon_pos = strchr(node_name, ':');
 	if (colon_pos)
 		node_name = colon_pos + 1;
@@ -264,6 +264,10 @@ static xmlNodePtr get_xlink_node(xmlNodePtr xnode)
 	xmlNodePtr node, ret_node;
 	xmlChar *href, *p, *node_id;
 
+	/* Sibling XLinks can expand exponentially without being circular. */
+	if (++gml_xlink_expansions > MAX_GML_XLINK_EXPANSIONS)
+		gml_lwpgerror("invalid GML representation", 2);
+
 	href = xmlGetNsProp(xnode, (xmlChar *)"href", (xmlChar *) XLINK_NS);
 	p = href;
 	p++; /* ignore '#' first char */
@@ -347,8 +351,10 @@ gml_reproject_pa(POINTARRAY *pa, int32_t srid_in, int32_t srid_out)
 	LWPROJ pj;
 	char *text_in, *text_out;
 
-	if (srid_in == SRID_UNKNOWN) return pa; /* nothing to do */
-	if (srid_out == SRID_UNKNOWN) gml_lwpgerror("invalid GML representation", 3);
+	if (srid_in == SRID_UNKNOWN)
+		return pa; /* nothing to do */
+	if (srid_out == SRID_UNKNOWN)
+		gml_lwpgerror("invalid GML representation", 3);
 
 	text_in = GetProj4String(srid_in);
 	text_out = GetProj4String(srid_out);
@@ -359,7 +365,7 @@ gml_reproject_pa(POINTARRAY *pa, int32_t srid_in, int32_t srid_out)
 	lwfree(text_in);
 	lwfree(text_out);
 
-	if ( ptarray_transform(pa, &pj) == LW_FAILURE )
+	if (ptarray_transform(pa, &pj) == LW_FAILURE)
 	{
 		elog(ERROR, "gml_reproject_pa: reprojection failed");
 	}
@@ -391,7 +397,6 @@ gml_reproject_pa(POINTARRAY *pa, int32_t epsg_in, int32_t epsg_out)
 	snprintf(text_in, 16, "EPSG:%d", epsg_in);
 	snprintf(text_out, 16, "EPSG:%d", epsg_out);
 
-
 	lwp = lwproj_from_str(text_in, text_out);
 	if (!lwp)
 	{
@@ -412,7 +417,6 @@ gml_reproject_pa(POINTARRAY *pa, int32_t epsg_in, int32_t epsg_out)
 
 #endif /* POSTGIS_PROJ_VERSION */
 
-
 /**
  * Return 1 if the SRS definition from the authority has a GIS friendly order,
  * that is easting,northing. This is typically true for most projected CRS
@@ -428,8 +432,10 @@ gml_is_srs_axis_order_gis_friendly(int32_t srid)
 	if (SPI_OK_CONNECT != SPI_connect ())
 		lwpgerror("gml_is_srs_axis_order_gis_friendly: could not connect to SPI manager");
 
-	sprintf(query, "SELECT srtext \
-                        FROM spatial_ref_sys WHERE srid='%d'", srid);
+	sprintf(query,
+		"SELECT srtext \
+                        FROM spatial_ref_sys WHERE srid='%d'",
+		srid);
 
 	err = SPI_exec(query, 1);
 	if (err < 0) lwpgerror("gml_is_srs_axis_order_gis_friendly: error executing query %d", err);
@@ -854,34 +860,37 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
     /* gml:pos pattern: 	x1 y1
         * 			x1 y1 z1
         */
-    for (p=pos, gml_dim=0, digit=false ; *pos ; pos++)
+    for (p = pos, gml_dim = 0, digit = false; *pos; pos++)
     {
-        if (isdigit(*pos)) digit = true;
-        if (digit && (*pos == ' ' || *(pos+1) == '\0'))
-        {
-            if (*pos == ' ') *pos = '\0';
-            gml_dim++;
-            if 	(gml_dim == 1)
-                pt.x = parse_gml_double(p, true, true);
-            else if (gml_dim == 2)
-                pt.y = parse_gml_double(p, true, true);
-            else if (gml_dim == 3)
-                pt.z = parse_gml_double(p, true, true);
+	    if (isdigit(*pos))
+		    digit = true;
+	    if (digit && (*pos == ' ' || *(pos + 1) == '\0'))
+	    {
+		    if (*pos == ' ')
+			    *pos = '\0';
+		    gml_dim++;
+		    if (gml_dim == 1)
+			    pt.x = parse_gml_double(p, true, true);
+		    else if (gml_dim == 2)
+			    pt.y = parse_gml_double(p, true, true);
+		    else if (gml_dim == 3)
+			    pt.z = parse_gml_double(p, true, true);
 
-            p = pos+1;
-            digit = false;
-        }
+		    p = pos + 1;
+		    digit = false;
+	    }
     }
     xmlFree(gmlpos);
 
     /* Test again coherent dimensions on each coord */
-    if (gml_dim == 2) *hasz = false;
+    if (gml_dim == 2)
+	    *hasz = false;
     if (gml_dim < 2 || gml_dim > 3 || gml_dim != dim)
-        gml_lwpgerror("invalid GML representation", 26);
+	    gml_lwpgerror("invalid GML representation", 26);
 
     ptarray_append_point(dpa, &pt, LW_FALSE);
 
-	return dpa; /* ptarray_clone_deep(dpa); */
+    return dpa; /* ptarray_clone_deep(dpa); */
 }
 
 
@@ -952,7 +961,6 @@ static POINTARRAY* parse_gml_poslist(xmlNodePtr xnode, bool *hasz)
 
 	return dpa; /* ptarray_clone_deep(dpa); */
 }
-
 
 /**
  * Parse data coordinates
@@ -1134,10 +1142,10 @@ static LWGEOM* parse_gml_curve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	bool found=false;
 	gmlSrs srs;
 	LWGEOM *geom=NULL;
-	POINTARRAY *pa=NULL;
-	POINTARRAY **ppa=NULL;
-	uint32 npoints=0;
-	xmlChar *interpolation=NULL;
+	POINTARRAY *pa = NULL;
+	POINTARRAY **ppa = NULL;
+	uint32 npoints = 0;
+	xmlChar *interpolation = NULL;
 
 	if (is_xlink(xnode)) xnode = get_xlink_node(xnode);
 	if (xnode == NULL)
@@ -1156,7 +1164,7 @@ static LWGEOM* parse_gml_curve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	}
 	if (!found) gml_lwpgerror("invalid GML representation", 37);
 
-	ppa = (POINTARRAY**) lwalloc(sizeof(POINTARRAY*));
+	ppa = (POINTARRAY **)lwalloc(sizeof(POINTARRAY *));
 
 	/* Processing each gml:LineStringSegment */
 	for (xa = xa->children, lss=0; xa != NULL ; xa = xa->next)
@@ -1164,19 +1172,20 @@ static LWGEOM* parse_gml_curve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 		if (xa->type != XML_ELEMENT_NODE) continue;
 		if (!is_gml_namespace(xa, false)) continue;
 
-		if (!is_gml_element(xa, "LineStringSegment")) continue;
+		if (!is_gml_element(xa, "LineStringSegment"))
+			continue;
 
 		/* GML SF is restricted to linear interpolation  */
 		interpolation = gmlGetProp(xa, "interpolation");
 		if (interpolation != NULL)
 		{
-			if (strcmp((char *) interpolation, "linear"))
+			if (strcmp((char *)interpolation, "linear"))
 				gml_lwpgerror("invalid GML representation", 38);
 			xmlFree(interpolation);
 		}
 
-		if (lss > 0) ppa = (POINTARRAY**) lwrealloc((POINTARRAY *) ppa,
-			                   sizeof(POINTARRAY*) * (lss + 1));
+		if (lss > 0)
+			ppa = (POINTARRAY **)lwrealloc((POINTARRAY *)ppa, sizeof(POINTARRAY *) * (lss + 1));
 
 		ppa[lss] = parse_gml_data(xa->children, hasz, root_srid);
 		npoints += ppa[lss]->npoints;
@@ -1187,7 +1196,8 @@ static LWGEOM* parse_gml_curve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	if (lss == 0) gml_lwpgerror("invalid GML representation", 40);
 
 	/* Most common case, a single segment */
-	if (lss == 1) pa = ppa[0];
+	if (lss == 1)
+		pa = ppa[0];
 
 	if (lss > 1)
 	{
@@ -1229,10 +1239,11 @@ static LWGEOM* parse_gml_curve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	lwfree(ppa);
 
 	parse_gml_srs(xnode, &srs);
-	if (srs.reverse_axis) pa = ptarray_flip_coordinates(pa);
+	if (srs.reverse_axis)
+		pa = ptarray_flip_coordinates(pa);
 	if (srs.srid != *root_srid && *root_srid != SRID_UNKNOWN)
 		gml_reproject_pa(pa, srs.srid, *root_srid);
-	geom = (LWGEOM *) lwline_construct(*root_srid, NULL, pa);
+	geom = (LWGEOM *)lwline_construct(*root_srid, NULL, pa);
 
 	return geom;
 }
@@ -1306,22 +1317,23 @@ static LWGEOM* parse_gml_polygon(xmlNodePtr xnode, bool *hasz, int *root_srid)
 		{
 			if (xb->type != XML_ELEMENT_NODE) continue;
 			if (!is_gml_namespace(xb, false)) continue;
-			if (!is_gml_element(xb, "LinearRing")) continue;
+			if (!is_gml_element(xb, "LinearRing"))
+				continue;
 
-			ppa = (POINTARRAY**) lwalloc(sizeof(POINTARRAY*));
+			ppa = (POINTARRAY **)lwalloc(sizeof(POINTARRAY *));
 			ppa[0] = parse_gml_data(xb->children, hasz, root_srid);
 
-			if (ppa[0]->npoints < 4
-			        || (!*hasz && !ptarray_is_closed_2d(ppa[0]))
-			        ||  (*hasz && !ptarray_is_closed_3d(ppa[0])))
+			if (ppa[0]->npoints < 4 || (!*hasz && !ptarray_is_closed_2d(ppa[0])) ||
+			    (*hasz && !ptarray_is_closed_3d(ppa[0])))
 				gml_lwpgerror("invalid GML representation", 43);
 
-			if (srs.reverse_axis) ppa[0] = ptarray_flip_coordinates(ppa[0]);
+			if (srs.reverse_axis)
+				ppa[0] = ptarray_flip_coordinates(ppa[0]);
 		}
 	}
 
 	/* Found an <exterior> or <outerBoundaryIs> but no rings?!? We're outa here! */
-	if ( ! ppa )
+	if (!ppa)
 		gml_lwpgerror("invalid GML representation", 43);
 
 	for (ring=1, xa = xnode->children ; xa != NULL ; xa = xa->next)
@@ -1338,31 +1350,32 @@ static LWGEOM* parse_gml_polygon(xmlNodePtr xnode, bool *hasz, int *root_srid)
 		{
 			if (xb->type != XML_ELEMENT_NODE) continue;
 			if (!is_gml_namespace(xb, false)) continue;
-			if (!is_gml_element(xb, "LinearRing")) continue;
+			if (!is_gml_element(xb, "LinearRing"))
+				continue;
 
-			ppa = (POINTARRAY**) lwrealloc((POINTARRAY *) ppa,
-			                               sizeof(POINTARRAY*) * (ring + 1));
+			ppa = (POINTARRAY **)lwrealloc((POINTARRAY *)ppa, sizeof(POINTARRAY *) * (ring + 1));
 			ppa[ring] = parse_gml_data(xb->children, hasz, root_srid);
 
-			if (ppa[ring]->npoints < 4
-			        || (!*hasz && !ptarray_is_closed_2d(ppa[ring]))
-			        ||  (*hasz && !ptarray_is_closed_3d(ppa[ring])))
+			if (ppa[ring]->npoints < 4 || (!*hasz && !ptarray_is_closed_2d(ppa[ring])) ||
+			    (*hasz && !ptarray_is_closed_3d(ppa[ring])))
 				gml_lwpgerror("invalid GML representation", 43);
 
-			if (srs.reverse_axis) ppa[ring] = ptarray_flip_coordinates(ppa[ring]);
+			if (srs.reverse_axis)
+				ppa[ring] = ptarray_flip_coordinates(ppa[ring]);
 			ring++;
 		}
 	}
 
 	/* Exterior Ring is mandatory */
-	if (ppa == NULL || ppa[0] == NULL) gml_lwpgerror("invalid GML representation", 44);
+	if (!ppa || !ppa[0])
+		gml_lwpgerror("invalid GML representation", 44);
 
 	if (srs.srid != *root_srid && *root_srid != SRID_UNKNOWN)
 	{
-		for (i=0 ; i < ring ; i++)
+		for (i = 0; i < ring; i++)
 			gml_reproject_pa(ppa[i], srs.srid, *root_srid);
 	}
-	geom = (LWGEOM *) lwpoly_construct(*root_srid, NULL, ring, ppa);
+	geom = (LWGEOM *)lwpoly_construct(*root_srid, NULL, ring, ppa);
 
 	return geom;
 }
@@ -1442,11 +1455,11 @@ static LWGEOM* parse_gml_triangle(xmlNodePtr xnode, bool *hasz, int *root_srid)
  */
 static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 {
-	xmlChar *interpolation=NULL;
-	POINTARRAY **ppa=NULL;
-	LWGEOM *geom=NULL;
+	xmlChar *interpolation = NULL;
+	POINTARRAY **ppa = NULL;
+	LWGEOM *geom = NULL;
 	xmlNodePtr xa, xb;
-	int i, ring=0;
+	int i, ring = 0;
 	gmlSrs srs;
 
 	/* PolygonPatch */
@@ -1465,24 +1478,28 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	parse_gml_srs(xnode, &srs);
 
 	/* PolygonPatch/exterior */
-	for (xa = xnode->children ; xa != NULL ; xa = xa->next)
+	for (xa = xnode->children; xa; xa = xa->next)
 	{
-		if (!is_gml_namespace(xa, false)) continue;
-		if (!is_gml_element(xa, "exterior")) continue;
+		if (!is_gml_namespace(xa, false))
+			continue;
+		if (!is_gml_element(xa, "exterior"))
+			continue;
 
 		/* PolygonPatch/exterior/LinearRing */
-		for (xb = xa->children ; xb != NULL ; xb = xb->next)
+		for (xb = xa->children; xb; xb = xb->next)
 		{
-			if (xb->type != XML_ELEMENT_NODE) continue;
-			if (!is_gml_namespace(xb, false)) continue;
-			if (!is_gml_element(xb, "LinearRing")) continue;
+			if (xb->type != XML_ELEMENT_NODE)
+				continue;
+			if (!is_gml_namespace(xb, false))
+				continue;
+			if (!is_gml_element(xb, "LinearRing"))
+				continue;
 
-			ppa = (POINTARRAY**) lwalloc(sizeof(POINTARRAY*));
+			ppa = (POINTARRAY **)lwalloc(sizeof(POINTARRAY *));
 			ppa[0] = parse_gml_data(xb->children, hasz, root_srid);
 
-			if (ppa[0]->npoints < 4
-			        || (!*hasz && !ptarray_is_closed_2d(ppa[0]))
-			        ||  (*hasz && !ptarray_is_closed_3d(ppa[0])))
+			if (ppa[0]->npoints < 4 || (!*hasz && !ptarray_is_closed_2d(ppa[0])) ||
+			    (*hasz && !ptarray_is_closed_3d(ppa[0])))
 				gml_lwpgerror("invalid GML representation", 48);
 
 			if (srs.reverse_axis)
@@ -1491,29 +1508,32 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	}
 
 	/* Interior but no Exterior ! */
-	if ( ! ppa )
-	 	gml_lwpgerror("invalid GML representation", 48);
+	if (!ppa)
+		gml_lwpgerror("invalid GML representation", 48);
 
 	/* PolygonPatch/interior */
-	for (ring=1, xa = xnode->children ; xa != NULL ; xa = xa->next)
+	for (ring = 1, xa = xnode->children; xa; xa = xa->next)
 	{
-		if (xa->type != XML_ELEMENT_NODE) continue;
-		if (!is_gml_namespace(xa, false)) continue;
-		if (!is_gml_element(xa, "interior")) continue;
+		if (xa->type != XML_ELEMENT_NODE)
+			continue;
+		if (!is_gml_namespace(xa, false))
+			continue;
+		if (!is_gml_element(xa, "interior"))
+			continue;
 
 		/* PolygonPatch/interior/LinearRing */
-		for (xb = xa->children ; xb != NULL ; xb = xb->next)
+		for (xb = xa->children; xb; xb = xb->next)
 		{
-			if (xb->type != XML_ELEMENT_NODE) continue;
-			if (!is_gml_element(xb, "LinearRing")) continue;
+			if (xb->type != XML_ELEMENT_NODE)
+				continue;
+			if (!is_gml_element(xb, "LinearRing"))
+				continue;
 
-			ppa = (POINTARRAY**) lwrealloc((POINTARRAY *) ppa,
-			                               sizeof(POINTARRAY*) * (ring + 1));
+			ppa = (POINTARRAY **)lwrealloc((POINTARRAY *)ppa, sizeof(POINTARRAY *) * (ring + 1));
 			ppa[ring] = parse_gml_data(xb->children, hasz, root_srid);
 
-			if (ppa[ring]->npoints < 4
-			        || (!*hasz && !ptarray_is_closed_2d(ppa[ring]))
-			        || ( *hasz && !ptarray_is_closed_3d(ppa[ring])))
+			if (ppa[ring]->npoints < 4 || (!*hasz && !ptarray_is_closed_2d(ppa[ring])) ||
+			    (*hasz && !ptarray_is_closed_3d(ppa[ring])))
 				gml_lwpgerror("invalid GML representation", 49);
 
 			if (srs.reverse_axis)
@@ -1524,14 +1544,15 @@ static LWGEOM* parse_gml_patch(xmlNodePtr xnode, bool *hasz, int *root_srid)
 	}
 
 	/* Exterior Ring is mandatory */
-	if (ppa == NULL || ppa[0] == NULL) gml_lwpgerror("invalid GML representation", 50);
+	if (!ppa || !ppa[0])
+		gml_lwpgerror("invalid GML representation", 50);
 
 	if (srs.srid != *root_srid && *root_srid != SRID_UNKNOWN)
 	{
-		for (i=0 ; i < ring ; i++)
+		for (i = 0; i < ring; i++)
 			gml_reproject_pa(ppa[i], srs.srid, *root_srid);
 	}
-	geom = (LWGEOM *) lwpoly_construct(*root_srid, NULL, ring, ppa);
+	geom = (LWGEOM *)lwpoly_construct(*root_srid, NULL, ring, ppa);
 
 	return geom;
 }
@@ -1764,15 +1785,15 @@ static LWGEOM* parse_gml_mcurve(xmlNodePtr xnode, bool *hasz, int *root_srid)
 			for (xb = xa->children ; xb != NULL ; xb = xb->next)
 			{
 				if (xb != NULL)
-					geom = (LWGEOM*)lwmline_add_lwline((LWMLINE*)geom,
-				                                       (LWLINE*)parse_gml(xb, hasz, root_srid));
+					geom = (LWGEOM *)lwmline_add_lwline((LWMLINE *)geom,
+									    (LWLINE *)parse_gml(xb, hasz, root_srid));
 			}
 		}
 		else if (is_gml_element(xa, "curveMember"))
 		{
 			if (xa->children != NULL)
-				geom = (LWGEOM*)lwmline_add_lwline((LWMLINE*)geom,
-				                                   (LWLINE*)parse_gml(xa->children, hasz, root_srid));
+				geom = (LWGEOM *)lwmline_add_lwline((LWMLINE *)geom,
+								    (LWLINE *)parse_gml(xa->children, hasz, root_srid));
 		}
 	}
 
@@ -1849,15 +1870,15 @@ static LWGEOM* parse_gml_msurface(xmlNodePtr xnode, bool *hasz, int *root_srid)
 			for (xb = xa->children ; xb != NULL ; xb = xb->next)
 			{
 				if (xb != NULL)
-					geom = (LWGEOM*)lwmpoly_add_lwpoly((LWMPOLY*)geom,
-				                                       (LWPOLY*)parse_gml(xb, hasz, root_srid));
+					geom = (LWGEOM *)lwmpoly_add_lwpoly((LWMPOLY *)geom,
+									    (LWPOLY *)parse_gml(xb, hasz, root_srid));
 			}
 		}
 		else if (is_gml_element(xa, "surfaceMember"))
 		{
 			if (xa->children != NULL)
-				geom = (LWGEOM*)lwmpoly_add_lwpoly((LWMPOLY*)geom,
-				                                   (LWPOLY*)parse_gml(xa->children, hasz, root_srid));
+				geom = (LWGEOM *)lwmpoly_add_lwpoly((LWMPOLY *)geom,
+								    (LWPOLY *)parse_gml(xa->children, hasz, root_srid));
 		}
 	}
 
@@ -1974,6 +1995,7 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	int root_srid=SRID_UNKNOWN;
 
 	/* Begin to Parse XML doc */
+	gml_xlink_expansions = 0;
 	xmlInitParser();
 
 	xmldoc = xmlReadMemory(xml, xml_size, NULL, NULL, 0);

@@ -958,10 +958,10 @@ add_loader_file_config_to_list(SHPLOADERCONFIG *loader_file_config)
 {
 	GtkTreeIter iter;
 #define MAXLEN 16
-	char srid[MAXLEN+1];
+	char srid[MAXLEN + 1];
 
 	/* Convert SRID into string */
-	if ( MAXLEN+1 <= snprintf(srid, MAXLEN+1, "%d", loader_file_config->sr_id) )
+	if (MAXLEN + 1 <= snprintf(srid, MAXLEN + 1, "%d", loader_file_config->sr_id))
 	{
 		pgui_logf("Invalid SRID requiring more than %d digits: %d", MAXLEN, loader_file_config->sr_id);
 		pgui_raise_error_dialogue();
@@ -1510,7 +1510,19 @@ pgui_action_import(GtkWidget *widget, gpointer data)
 		loader_file_config = (SHPLOADERCONFIG *)gptr;
 
 		pgui_logf("\n==============================");
-		pgui_logf("Importing with configuration: %s, %s, %s, %s, mode=%c, dump=%d, simple=%d, geography=%d, index=%d, shape=%d, srid=%d", loader_file_config->table, loader_file_config->schema, loader_file_config->geo_col, loader_file_config->shp_file, loader_file_config->opt, loader_file_config->dump_format, loader_file_config->simple_geometries, loader_file_config->geography, loader_file_config->createindex, loader_file_config->readshape, loader_file_config->sr_id);
+		pgui_logf(
+		    "Importing with configuration: %s, %s, %s, %s, mode=%c, dump=%d, simple=%d, geography=%d, index=%d, shape=%d, srid=%d",
+		    loader_file_config->table,
+		    loader_file_config->schema,
+		    loader_file_config->geo_col,
+		    loader_file_config->shp_file,
+		    loader_file_config->opt,
+		    loader_file_config->dump_format,
+		    loader_file_config->simple_geometries,
+		    loader_file_config->geography,
+		    loader_file_config->createindex,
+		    loader_file_config->readshape,
+		    loader_file_config->sr_id);
 
 		/*
 		 * Loop through the items in the shapefile
@@ -2018,12 +2030,17 @@ update_loader_file_config_from_listview_iter(GtkTreeIter *iter, SHPLOADERCONFIG 
 	gchar *schema, *table, *geo_col, *srid;
 
 	/* Grab the main values for this file */
-	gtk_tree_model_get(GTK_TREE_MODEL(import_file_list_store), iter,
-		IMPORT_SCHEMA_COLUMN, &schema,
-		IMPORT_TABLE_COLUMN, &table,
-		IMPORT_GEOMETRY_COLUMN, &geo_col,
-		IMPORT_SRID_COLUMN, &srid,
-		-1);
+	gtk_tree_model_get(GTK_TREE_MODEL(import_file_list_store),
+			   iter,
+			   IMPORT_SCHEMA_COLUMN,
+			   &schema,
+			   IMPORT_TABLE_COLUMN,
+			   &table,
+			   IMPORT_GEOMETRY_COLUMN,
+			   &geo_col,
+			   IMPORT_SRID_COLUMN,
+			   &srid,
+			   -1);
 
 	/* Update the schema */
 	if (loader_file_config->schema)
@@ -2182,7 +2199,7 @@ pgui_action_handle_loader_edit(GtkCellRendererText *renderer,
 	gint columnindex;
 	SHPLOADERCONFIG *loader_file_config;
 #define MAXLEN 16
-	char srid[MAXLEN+1];
+	char srid[MAXLEN + 1];
 
 	/* Empty doesn't fly */
 	if (strlen(new_text) == 0)
@@ -2201,19 +2218,24 @@ pgui_action_handle_loader_edit(GtkCellRendererText *renderer,
 	update_loader_file_config_from_listview_iter(&iter, loader_file_config);
 
 	/* Now refresh the listview UI row with the new configuration */
-	if ( MAXLEN+1 <= snprintf(srid, MAXLEN+1, "%d", loader_file_config->sr_id) )
+	if (MAXLEN + 1 <= snprintf(srid, MAXLEN + 1, "%d", loader_file_config->sr_id))
 	{
 		pgui_logf("Invalid SRID requiring more than %d digits: %d", MAXLEN, loader_file_config->sr_id);
 		pgui_raise_error_dialogue();
 		srid[MAXLEN] = '\0';
 	}
 
-	gtk_list_store_set(import_file_list_store, &iter,
-	                   IMPORT_SCHEMA_COLUMN, loader_file_config->schema,
-	                   IMPORT_TABLE_COLUMN, loader_file_config->table,
-	                   IMPORT_GEOMETRY_COLUMN, loader_file_config->geo_col,
-	                   IMPORT_SRID_COLUMN, srid,
-	                   -1);
+	gtk_list_store_set(import_file_list_store,
+			   &iter,
+			   IMPORT_SCHEMA_COLUMN,
+			   loader_file_config->schema,
+			   IMPORT_TABLE_COLUMN,
+			   loader_file_config->table,
+			   IMPORT_GEOMETRY_COLUMN,
+			   loader_file_config->geo_col,
+			   IMPORT_SRID_COLUMN,
+			   srid,
+			   -1);
 
 	return;
 }
@@ -2625,7 +2647,12 @@ pgui_create_progress_dialog()
 {
 	GtkWidget *vbox_progress, *table_progress;
 
-	dialog_progress = gtk_dialog_new_with_buttons(_("Working..."), GTK_WINDOW(window_main), GTK_DIALOG_DESTROY_WITH_PARENT, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, NULL);
+	dialog_progress = gtk_dialog_new_with_buttons(_("Working..."),
+						      GTK_WINDOW(window_main),
+						      GTK_DIALOG_DESTROY_WITH_PARENT,
+						      GTK_STOCK_CANCEL,
+						      GTK_RESPONSE_CANCEL,
+						      NULL);
 
 	gtk_window_set_modal(GTK_WINDOW(dialog_progress), TRUE);
 	gtk_window_set_keep_above(GTK_WINDOW(dialog_progress), TRUE);
@@ -2728,13 +2755,14 @@ pgui_create_loader_options_dialog()
 	pgui_create_options_dialog_add_label(table_options, _("Load into GEOGRAPHY column"), 0.0, 6);
 	checkbutton_loader_options_geography = gtk_check_button_new();
 	align_options_center = gtk_alignment_new( 0.5, 0.5, 0.0, 1.0 );
-	gtk_table_attach_defaults(GTK_TABLE(table_options), align_options_center, 0, 1, 6, 7 );
+	gtk_table_attach_defaults(GTK_TABLE(table_options), align_options_center, 0, 1, 6, 7);
 	gtk_container_add (GTK_CONTAINER (align_options_center), checkbutton_loader_options_geography);
 
-	pgui_create_options_dialog_add_label(table_options, _("Generate simple geometries instead of MULTI geometries"), 0.0, 7);
+	pgui_create_options_dialog_add_label(
+	    table_options, _("Generate simple geometries instead of MULTI geometries"), 0.0, 7);
 	checkbutton_loader_options_simplegeoms = gtk_check_button_new();
 	align_options_center = gtk_alignment_new( 0.5, 0.5, 0.0, 1.0 );
-	gtk_table_attach_defaults(GTK_TABLE(table_options), align_options_center, 0, 1, 7, 8 );
+	gtk_table_attach_defaults(GTK_TABLE(table_options), align_options_center, 0, 1, 7, 8);
 	gtk_container_add (GTK_CONTAINER (align_options_center), checkbutton_loader_options_simplegeoms);
 
 	/* Catch the response from the dialog */
@@ -3311,9 +3339,9 @@ pgui_create_main_window(const SHPCONNECTIONCONFIG *conn)
 	gtk_window_set_default_size(GTK_WINDOW(window_main), 180, 500);
 
 	/* Connect the destroy event of the window with our pgui_quit function
-	*  When the window is about to be destroyed we get a notificaiton and
-	*  stop the main GTK loop
-	*/
+	 *  When the window is about to be destroyed we get a notificaiton and
+	 *  stop the main GTK loop
+	 */
 	g_signal_connect(G_OBJECT(window_main), "destroy", G_CALLBACK(pgui_quit), NULL);
 
 	/* Connection row */

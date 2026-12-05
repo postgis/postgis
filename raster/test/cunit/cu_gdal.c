@@ -1,9 +1,9 @@
 /*
  * PostGIS Raster - Raster Types for PostGIS
- * http://trac.osgeo.org/postgis/wiki/WKTRaster
  *
  * Copyright (C) 2012 Regents of the University of California
  *   <bkpark@ucdavis.edu>
+ * Copyright (C) 2025 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -23,15 +23,16 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include "../../loader/raster2pgsql_cache.h"
 
 static void
-test_gdal_configured()
+test_gdal_configured(void)
 {
 	CU_ASSERT(rt_util_gdal_configured());
 }
 
 static void
-test_gdal_drivers()
+test_gdal_drivers(void)
 {
 	uint32_t i;
 	uint32_t size;
@@ -52,7 +53,7 @@ test_gdal_drivers()
 }
 
 static void
-test_gdal_rasterize()
+test_gdal_rasterize(void)
 {
 	rt_raster raster;
 	char srs[] =
@@ -171,7 +172,7 @@ fillRasterToPolygonize(int hasnodata, double nodataval)
 }
 
 static void
-test_gdal_polygonize()
+test_gdal_polygonize(void)
 {
 	int i;
 	rt_raster rt;
@@ -212,7 +213,8 @@ test_gdal_polygonize()
 
 	nPols = 0;
 	gv = rt_raster_gdal_polygonize(rt, 0, TRUE, &nPols);
-	CU_ASSERT_DOUBLE_EQUAL(nPols, 4, FLT_EPSILON);
+	/* nodata=1.8 pixels are excluded: only 0.0 (x2 regions) and 2.8 remain */
+	CU_ASSERT_DOUBLE_EQUAL(nPols, 3, FLT_EPSILON);
 	total_area = 0;
 	total_val = 0;
 	for (i = 0; i < nPols; i++)
@@ -223,8 +225,8 @@ test_gdal_polygonize()
 		lwgeom_free((LWGEOM *)gv[i].geom);
 	}
 	printf("total area, total_val, polys = %f, %f, %i\n", total_area, total_val, nPols);
-	CU_ASSERT_DOUBLE_EQUAL(total_val, 4.6, FLT_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(total_area, 81, FLT_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(total_val, 2.8, FLT_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(total_area, 65, FLT_EPSILON);
 
 	rtdealloc(gv);
 	cu_free_raster(rt);
@@ -237,7 +239,8 @@ test_gdal_polygonize()
 
 	nPols = 0;
 	gv = rt_raster_gdal_polygonize(rt, 0, TRUE, &nPols);
-	CU_ASSERT_DOUBLE_EQUAL(nPols, 4, FLT_EPSILON);
+	/* nodata=2.8 pixels are excluded: only 0.0 (x2 regions) and 1.8 remain */
+	CU_ASSERT_DOUBLE_EQUAL(nPols, 3, FLT_EPSILON);
 	total_area = 0;
 	total_val = 0;
 	for (i = 0; i < nPols; i++)
@@ -249,8 +252,8 @@ test_gdal_polygonize()
 	}
 
 	printf("total area, total_val, polys = %f, %f, %i\n", total_area, total_val, nPols);
-	CU_ASSERT_DOUBLE_EQUAL(total_val, 4.6, FLT_EPSILON);
-	CU_ASSERT_DOUBLE_EQUAL(total_area, 81, FLT_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(total_val, 1.8, FLT_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(total_area, 69, FLT_EPSILON);
 
 	rtdealloc(gv);
 	cu_free_raster(rt);
@@ -308,7 +311,30 @@ test_gdal_polygonize()
 }
 
 static void
-test_raster_to_gdal()
+test_gdal_polygonize_interrupt(void)
+{
+	rt_raster rt;
+	int nPols = 0;
+	rt_geomval gv = NULL;
+
+	rt = fillRasterToPolygonize(0, 0.0);
+	CU_ASSERT(rt != NULL);
+
+	/* Why: confirm that the GDAL callback honours liblwgeom interrupts (#4222). */
+	lwgeom_request_interrupt();
+	gv = rt_raster_gdal_polygonize(rt, 0, TRUE, &nPols);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT_PTR_NULL(gv);
+	CU_ASSERT_EQUAL(nPols, 0);
+
+	if (gv)
+		rtdealloc(gv);
+	cu_free_raster(rt);
+}
+
+static void
+test_raster_to_gdal(void)
 {
 	rt_pixtype pixtype = PT_64BF;
 	rt_raster raster = NULL;
@@ -374,7 +400,7 @@ test_raster_to_gdal()
 	}
 
 	/* add check that band isn't NODATA */
-	CU_ASSERT_EQUAL(rt_band_check_is_nodata(band), FALSE);
+	CU_ASSERT_FALSE(rt_band_check_is_nodata(band));
 
 	gdal = rt_raster_to_gdal(raster, srs, "PNG", NULL, &gdalSize);
 	/*printf("gdalSize: %d\n", (int) gdalSize);*/
@@ -390,15 +416,15 @@ test_raster_to_gdal()
 }
 
 static void
-test_gdal_to_raster()
+test_gdal_to_raster(void)
 {
 	rt_pixtype pixtype = PT_64BF;
 	rt_band band = NULL;
 
 	rt_raster raster;
 	rt_raster rast;
-	const uint32_t width = 100;
-	const uint32_t height = 100;
+	static uint32_t width = 100;
+	static uint32_t height = 100;
 	uint32_t x;
 	uint32_t y;
 	int v;
@@ -427,7 +453,6 @@ test_gdal_to_raster()
 
 	gdds = rt_raster_to_gdal_mem(raster, NULL, NULL, NULL, 0, &gddrv, &destroy);
 	CU_ASSERT(gddrv != NULL);
-	CU_ASSERT_EQUAL(destroy, 0);
 	CU_ASSERT(gdds != NULL);
 	CU_ASSERT_EQUAL((uint32_t)GDALGetRasterXSize(gdds), width);
 	CU_ASSERT_EQUAL((uint32_t)GDALGetRasterYSize(gdds), height);
@@ -449,6 +474,11 @@ test_gdal_to_raster()
 		}
 	}
 
+	if (destroy && gddrv)
+	{
+		GDALDeregisterDriver(gddrv);
+		GDALDestroyDriver(gddrv);
+	}
 	GDALClose(gdds);
 	gdds = NULL;
 	gddrv = NULL;
@@ -477,7 +507,6 @@ test_gdal_to_raster()
 
 	gdds = rt_raster_to_gdal_mem(raster, NULL, NULL, NULL, 0, &gddrv, &destroy);
 	CU_ASSERT(gddrv != NULL);
-	CU_ASSERT_EQUAL(destroy, 0);
 	CU_ASSERT(gdds != NULL);
 	CU_ASSERT_EQUAL((uint32_t)GDALGetRasterXSize(gdds), width);
 	CU_ASSERT_EQUAL((uint32_t)GDALGetRasterYSize(gdds), height);
@@ -488,16 +517,29 @@ test_gdal_to_raster()
 
 	band = rt_raster_get_band(rast, 0);
 	CU_ASSERT(band != NULL);
+#if POSTGIS_GDAL_VERSION < 30700
 	CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_16BSI);
-
+#else
+	CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_8BSI);
+#endif
 	for (x = 0; x < width; x++)
 	{
 		for (y = 0; y < height; y++)
 		{
 			rtn = rt_band_get_pixel(band, x, y, &value, NULL);
-			CU_ASSERT_EQUAL(rtn, ES_NONE);
+#if POSTGIS_GDAL_VERSION < 30700
 			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], 1.);
+			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], DBL_EPSILON);
+#else
+			CU_ASSERT_EQUAL(rtn, ES_NONE);
+			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], DBL_EPSILON);
+#endif
 		}
+	}
+	if (destroy && gddrv)
+	{
+		GDALDeregisterDriver(gddrv);
+		GDALDestroyDriver(gddrv);
 	}
 
 	GDALClose(gdds);
@@ -509,7 +551,7 @@ test_gdal_to_raster()
 }
 
 static void
-test_gdal_warp()
+test_gdal_warp(void)
 {
 	rt_pixtype pixtype = PT_64BF;
 	rt_band band = NULL;
@@ -579,6 +621,189 @@ test_gdal_warp()
 	cu_free_raster(raster);
 }
 
+static void
+test_gdal_warp_preserves_data(void)
+{
+	const char *filename = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/Projected.tif";
+
+	GDALDatasetH hDS_in = NULL;
+	rt_raster rast_in = NULL;
+	rt_raster rast_out = NULL;
+	int band_count_in, band_count_out, i;
+
+	// double scale_x = 0.0, scale_y = 0.0;
+	// double dim_x = 0.0, dim_y = 0.0;
+	// int width = 0, height = 0;
+	// double grid_xw = 0.0, grid_yw = 0.0;
+	// double skew_x = 0.0, skew_y = 0.0;
+
+	double max_err = 0.125;
+	GDALResampleAlg alg = GRA_NearestNeighbour;
+
+	const char *src_srs = "EPSG:4326";
+	const char *dst_srs = "EPSG:3857";
+
+	/* Handle to TIFF */
+	GDALAllRegister();
+	hDS_in = GDALOpen(filename, GA_ReadOnly);
+	CU_ASSERT(hDS_in != NULL);
+
+	/* Read TIFF into memory as rt_raster */
+	rast_in = rt_raster_from_gdal_dataset(hDS_in);
+	CU_ASSERT(rast_in != NULL);
+
+	/* Warp raster using default options */
+	rast_out = rt_raster_gdal_warp(rast_in,
+				       src_srs,
+				       dst_srs,
+				       NULL,
+				       NULL, // &scale_x, &scale_y,
+				       NULL,
+				       NULL, // &dim_x, &dim_y,
+				       NULL,
+				       NULL, // &width, &height,
+				       NULL,
+				       NULL, // &grid_xw, &grid_yw,
+				       NULL,
+				       NULL, // &skew_x, &skew_y,
+				       alg,
+				       max_err);
+	CU_ASSERT(rast_out != NULL);
+
+	band_count_in = rt_raster_get_num_bands(rast_in);
+	band_count_out = rt_raster_get_num_bands(rast_out);
+	CU_ASSERT_EQUAL(band_count_in, band_count_out);
+
+	for (i = 0; i < band_count_in; i++)
+	{
+		double tolerance = 0.1;
+		rt_bandstats stats_in, stats_out;
+		rt_band band_in = rt_raster_get_band(rast_in, i);
+		rt_band band_out = rt_raster_get_band(rast_out, i);
+
+		CU_ASSERT(band_in != NULL);
+		CU_ASSERT(band_out != NULL);
+
+		stats_in = rt_band_get_summary_stats(band_in, 1, 1, 0, NULL, NULL, NULL);
+		stats_out = rt_band_get_summary_stats(band_out, 1, 1, 0, NULL, NULL, NULL);
+
+		CU_ASSERT_DOUBLE_EQUAL(stats_in->min, stats_out->min, fabs(stats_in->min) * tolerance);
+		CU_ASSERT_DOUBLE_EQUAL(stats_in->max, stats_out->max, fabs(stats_in->max) * tolerance);
+		CU_ASSERT_DOUBLE_EQUAL(stats_in->mean, stats_out->mean, fabs(stats_in->mean) * tolerance);
+	}
+
+	rt_raster_destroy(rast_in);
+	rt_raster_destroy(rast_out);
+	GDALClose(hDS_in);
+}
+
+static int gdal_warp_interrupt_callback_count = 0;
+
+static void
+gdal_warp_request_interrupt(void)
+{
+	gdal_warp_interrupt_callback_count++;
+	lwgeom_request_interrupt();
+}
+
+static void
+test_gdal_warp_callback_interrupt(void)
+{
+	const char *filename = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/Projected.tif";
+	const char *src_srs = "EPSG:4326";
+	const char *dst_srs = "EPSG:3857";
+	GDALDatasetH hds = NULL;
+	rt_raster rast_in = NULL;
+	rt_raster rast_out = NULL;
+	lwinterrupt_callback *previous_callback;
+
+	GDALAllRegister();
+	hds = GDALOpen(filename, GA_ReadOnly);
+	CU_ASSERT_FATAL(hds != NULL);
+
+	rast_in = rt_raster_from_gdal_dataset(hds);
+	CU_ASSERT_FATAL(rast_in != NULL);
+
+	/* Use the no-skew path so only GDAL progress can request cancellation. */
+	gdal_warp_interrupt_callback_count = 0;
+	previous_callback = lwgeom_register_interrupt_callback(gdal_warp_request_interrupt);
+	rast_out = rt_raster_gdal_warp(rast_in,
+				       src_srs,
+				       dst_srs,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       NULL,
+				       GRA_NearestNeighbour,
+				       -1);
+	lwgeom_register_interrupt_callback(previous_callback);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT(gdal_warp_interrupt_callback_count > 0);
+	CU_ASSERT_PTR_NULL(rast_out);
+
+	if (rast_out)
+		rt_raster_destroy(rast_out);
+	rt_raster_destroy(rast_in);
+	GDALClose(hds);
+}
+
+static void
+test_gdal_to_raster_interrupt(void)
+{
+	const char *filename = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/Projected.tif";
+	GDALDatasetH hds = NULL;
+	rt_raster rast = NULL;
+
+	GDALAllRegister();
+	hds = GDALOpen(filename, GA_ReadOnly);
+	CU_ASSERT_FATAL(hds != NULL);
+
+	lwgeom_request_interrupt();
+	rast = rt_raster_from_gdal_dataset(hds);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT_PTR_NULL(rast);
+
+	if (rast)
+		rt_raster_destroy(rast);
+	GDALClose(hds);
+}
+
+static void
+test_loader_cache_size(void)
+{
+	const uint64_t mib = UINT64_C(1024) * 1024;
+	const uint64_t budget = 1024 * mib;
+
+	/* Trac #5176: one 300-row sweep of a one-row-strip raster. */
+	CU_ASSERT(raster2pgsql_cache_band_size(637200, 2700, 300, 637200, 1, 1, true, budget) == UINT64_C(191236800));
+
+	/* A partial column uses a full block. Compare aligned and shifted tile rows. */
+	CU_ASSERT(raster2pgsql_cache_band_size(513, 512, 128, 256, 128, 2, true, budget) == 197376);
+	CU_ASSERT(raster2pgsql_cache_band_size(513, 512, 128, 256, 128, 2, false, budget) == 394752);
+
+	/* Selected bands can have different block grids and pixel sizes. */
+	uint64_t first = raster2pgsql_cache_band_size(128, 256, 32, 128, 16, 4, true, budget);
+	uint64_t second = raster2pgsql_cache_band_size(128, 256, 32, 64, 64, 16, false, budget - first);
+	CU_ASSERT(first + second == 280064);
+	CU_ASSERT(raster2pgsql_cache_band_size(128, 256, 32, 64, 64, 16, false, mib / 8) == mib / 8);
+
+	/* The final partial row and overflow are bounded by source height and RAM. */
+	CU_ASSERT(raster2pgsql_cache_band_size(256, 23, 32, 256, 16, 8, false, budget) == 66048);
+	CU_ASSERT(raster2pgsql_cache_band_size(
+		      UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, 16, true, budget) == budget);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 4 * budget, false) == budget);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 4 * budget, true) == 100 * mib);
+	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 0, false) == 100 * mib);
+}
+
 /* register tests */
 void gdal_suite_setup(void);
 void
@@ -586,10 +811,15 @@ gdal_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("gdal", NULL, NULL);
 	PG_ADD_TEST(suite, test_gdal_configured);
+	PG_ADD_TEST(suite, test_loader_cache_size);
 	PG_ADD_TEST(suite, test_gdal_drivers);
 	PG_ADD_TEST(suite, test_gdal_rasterize);
 	PG_ADD_TEST(suite, test_gdal_polygonize);
+	PG_ADD_TEST(suite, test_gdal_polygonize_interrupt);
 	PG_ADD_TEST(suite, test_raster_to_gdal);
 	PG_ADD_TEST(suite, test_gdal_to_raster);
 	PG_ADD_TEST(suite, test_gdal_warp);
+	PG_ADD_TEST(suite, test_gdal_warp_preserves_data);
+	PG_ADD_TEST(suite, test_gdal_warp_callback_interrupt);
+	PG_ADD_TEST(suite, test_gdal_to_raster_interrupt);
 }

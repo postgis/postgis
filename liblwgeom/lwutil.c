@@ -57,25 +57,22 @@ lwdebuglogger lwdebug_var = default_debuglogger;
 
 #define LW_MSG_MAXLEN 256
 
-static char *lwgeomTypeName[] =
-{
-	"Unknown",
-	"Point",
-	"LineString",
-	"Polygon",
-	"MultiPoint",
-	"MultiLineString",
-	"MultiPolygon",
-	"GeometryCollection",
-	"CircularString",
-	"CompoundCurve",
-	"CurvePolygon",
-	"MultiCurve",
-	"MultiSurface",
-	"PolyhedralSurface",
-	"Triangle",
-	"Tin"
-};
+static char *lwgeomTypeName[] = {"Unknown",
+				 "Point",
+				 "LineString",
+				 "Polygon",
+				 "MultiPoint",
+				 "MultiLineString",
+				 "MultiPolygon",
+				 "GeometryCollection",
+				 "CircularString",
+				 "CompoundCurve",
+				 "CurvePolygon",
+				 "MultiCurve",
+				 "MultiSurface",
+				 "PolyhedralSurface",
+				 "Triangle",
+				 "Tin"};
 
 /*
  * Default allocators
@@ -215,7 +212,7 @@ lwdebug(int level, const char *fmt, ...)
 const char*
 lwtype_name(uint8_t type)
 {
-	if ( type > 15 )
+	if (type > 15)
 	{
 		/* assert(0); */
 		return "Invalid type";
@@ -265,7 +262,8 @@ lwstrdup(const char* a)
  *    1 - end truncation (i.e. characters are removed from the end)
  */
 
-char *lwmessage_truncate(char *str, int startpos, int endpos, int maxlength, int truncdirection)
+char *
+lwmessage_truncate(char *str, int startpos, int endpos, int maxlength, int truncdirection)
 {
 	char *output;
 	char *outstart;
@@ -344,10 +342,10 @@ clamp_srid(int32_t srid)
 			lwnotice("SRID value %d converted to the officially unknown SRID value %d", srid, newsrid);
 		}
 	} else if ( srid > SRID_MAXIMUM ) {
-    newsrid = SRID_USER_MAXIMUM + 1 +
-      /* -1 is to reduce likelyhood of clashes */
-      /* NOTE: must match implementation in postgis_restore.pl */
-      ( srid % ( SRID_MAXIMUM - SRID_USER_MAXIMUM - 1 ) );
+		newsrid = SRID_USER_MAXIMUM + 1 +
+			  /* -1 is to reduce likelyhood of clashes */
+			  /* NOTE: must match implementation in postgis_restore.pl */
+			  (srid % (SRID_MAXIMUM - SRID_USER_MAXIMUM - 1));
 		lwnotice("SRID value %d > SRID_MAXIMUM converted to %d", srid, newsrid);
 	}
 
@@ -371,87 +369,85 @@ struct geomtype_struct
    before it. Otherwise if we search for "POINT" at the top of the
    list we would also match MULTIPOINT, for example. */
 
-struct geomtype_struct geomtype_struct_array[] =
-{
-	{ "GEOMETRYCOLLECTIONZM", COLLECTIONTYPE, 1, 1 },
-	{ "GEOMETRYCOLLECTIONZ", COLLECTIONTYPE, 1, 0 },
-	{ "GEOMETRYCOLLECTIONM", COLLECTIONTYPE, 0, 1 },
-	{ "GEOMETRYCOLLECTION", COLLECTIONTYPE, 0, 0 },
+struct geomtype_struct geomtype_struct_array[] = {{"GEOMETRYCOLLECTIONZM", COLLECTIONTYPE, 1, 1},
+						  {"GEOMETRYCOLLECTIONZ", COLLECTIONTYPE, 1, 0},
+						  {"GEOMETRYCOLLECTIONM", COLLECTIONTYPE, 0, 1},
+						  {"GEOMETRYCOLLECTION", COLLECTIONTYPE, 0, 0},
 
-	{ "GEOMETRYZM", 0, 1, 1 },
-	{ "GEOMETRYZ", 0, 1, 0 },
-	{ "GEOMETRYM", 0, 0, 1 },
-	{ "GEOMETRY", 0, 0, 0 },
+						  {"GEOMETRYZM", 0, 1, 1},
+						  {"GEOMETRYZ", 0, 1, 0},
+						  {"GEOMETRYM", 0, 0, 1},
+						  {"GEOMETRY", 0, 0, 0},
 
-	{ "POLYHEDRALSURFACEZM", POLYHEDRALSURFACETYPE, 1, 1 },
-	{ "POLYHEDRALSURFACEZ", POLYHEDRALSURFACETYPE, 1, 0 },
-	{ "POLYHEDRALSURFACEM", POLYHEDRALSURFACETYPE, 0, 1 },
-	{ "POLYHEDRALSURFACE", POLYHEDRALSURFACETYPE, 0, 0 },
+						  {"POLYHEDRALSURFACEZM", POLYHEDRALSURFACETYPE, 1, 1},
+						  {"POLYHEDRALSURFACEZ", POLYHEDRALSURFACETYPE, 1, 0},
+						  {"POLYHEDRALSURFACEM", POLYHEDRALSURFACETYPE, 0, 1},
+						  {"POLYHEDRALSURFACE", POLYHEDRALSURFACETYPE, 0, 0},
 
-	{ "TINZM", TINTYPE, 1, 1 },
-	{ "TINZ", TINTYPE, 1, 0 },
-	{ "TINM", TINTYPE, 0, 1 },
-	{ "TIN", TINTYPE, 0, 0 },
+						  {"TINZM", TINTYPE, 1, 1},
+						  {"TINZ", TINTYPE, 1, 0},
+						  {"TINM", TINTYPE, 0, 1},
+						  {"TIN", TINTYPE, 0, 0},
 
-	{ "CIRCULARSTRINGZM", CIRCSTRINGTYPE, 1, 1 },
-	{ "CIRCULARSTRINGZ", CIRCSTRINGTYPE, 1, 0 },
-	{ "CIRCULARSTRINGM", CIRCSTRINGTYPE, 0, 1 },
-	{ "CIRCULARSTRING", CIRCSTRINGTYPE, 0, 0 },
+						  {"CIRCULARSTRINGZM", CIRCSTRINGTYPE, 1, 1},
+						  {"CIRCULARSTRINGZ", CIRCSTRINGTYPE, 1, 0},
+						  {"CIRCULARSTRINGM", CIRCSTRINGTYPE, 0, 1},
+						  {"CIRCULARSTRING", CIRCSTRINGTYPE, 0, 0},
 
-	{ "COMPOUNDCURVEZM", COMPOUNDTYPE, 1, 1 },
-	{ "COMPOUNDCURVEZ", COMPOUNDTYPE, 1, 0 },
-	{ "COMPOUNDCURVEM", COMPOUNDTYPE, 0, 1 },
-	{ "COMPOUNDCURVE", COMPOUNDTYPE, 0, 0 },
+						  {"COMPOUNDCURVEZM", COMPOUNDTYPE, 1, 1},
+						  {"COMPOUNDCURVEZ", COMPOUNDTYPE, 1, 0},
+						  {"COMPOUNDCURVEM", COMPOUNDTYPE, 0, 1},
+						  {"COMPOUNDCURVE", COMPOUNDTYPE, 0, 0},
 
-	{ "CURVEPOLYGONZM", CURVEPOLYTYPE, 1, 1 },
-	{ "CURVEPOLYGONZ", CURVEPOLYTYPE, 1, 0 },
-	{ "CURVEPOLYGONM", CURVEPOLYTYPE, 0, 1 },
-	{ "CURVEPOLYGON", CURVEPOLYTYPE, 0, 0 },
+						  {"CURVEPOLYGONZM", CURVEPOLYTYPE, 1, 1},
+						  {"CURVEPOLYGONZ", CURVEPOLYTYPE, 1, 0},
+						  {"CURVEPOLYGONM", CURVEPOLYTYPE, 0, 1},
+						  {"CURVEPOLYGON", CURVEPOLYTYPE, 0, 0},
 
-	{ "MULTICURVEZM", MULTICURVETYPE, 1, 1 },
-	{ "MULTICURVEZ", MULTICURVETYPE, 1, 0 },
-	{ "MULTICURVEM", MULTICURVETYPE, 0, 1 },
-	{ "MULTICURVE", MULTICURVETYPE, 0, 0 },
+						  {"MULTICURVEZM", MULTICURVETYPE, 1, 1},
+						  {"MULTICURVEZ", MULTICURVETYPE, 1, 0},
+						  {"MULTICURVEM", MULTICURVETYPE, 0, 1},
+						  {"MULTICURVE", MULTICURVETYPE, 0, 0},
 
-	{ "MULTISURFACEZM", MULTISURFACETYPE, 1, 1 },
-	{ "MULTISURFACEZ", MULTISURFACETYPE, 1, 0 },
-	{ "MULTISURFACEM", MULTISURFACETYPE, 0, 1 },
-	{ "MULTISURFACE", MULTISURFACETYPE, 0, 0 },
+						  {"MULTISURFACEZM", MULTISURFACETYPE, 1, 1},
+						  {"MULTISURFACEZ", MULTISURFACETYPE, 1, 0},
+						  {"MULTISURFACEM", MULTISURFACETYPE, 0, 1},
+						  {"MULTISURFACE", MULTISURFACETYPE, 0, 0},
 
-	{ "MULTILINESTRINGZM", MULTILINETYPE, 1, 1 },
-	{ "MULTILINESTRINGZ", MULTILINETYPE, 1, 0 },
-	{ "MULTILINESTRINGM", MULTILINETYPE, 0, 1 },
-	{ "MULTILINESTRING", MULTILINETYPE, 0, 0 },
+						  {"MULTILINESTRINGZM", MULTILINETYPE, 1, 1},
+						  {"MULTILINESTRINGZ", MULTILINETYPE, 1, 0},
+						  {"MULTILINESTRINGM", MULTILINETYPE, 0, 1},
+						  {"MULTILINESTRING", MULTILINETYPE, 0, 0},
 
-	{ "MULTIPOLYGONZM", MULTIPOLYGONTYPE, 1, 1 },
-	{ "MULTIPOLYGONZ", MULTIPOLYGONTYPE, 1, 0 },
-	{ "MULTIPOLYGONM", MULTIPOLYGONTYPE, 0, 1 },
-	{ "MULTIPOLYGON", MULTIPOLYGONTYPE, 0, 0 },
+						  {"MULTIPOLYGONZM", MULTIPOLYGONTYPE, 1, 1},
+						  {"MULTIPOLYGONZ", MULTIPOLYGONTYPE, 1, 0},
+						  {"MULTIPOLYGONM", MULTIPOLYGONTYPE, 0, 1},
+						  {"MULTIPOLYGON", MULTIPOLYGONTYPE, 0, 0},
 
-	{ "MULTIPOINTZM", MULTIPOINTTYPE, 1, 1 },
-	{ "MULTIPOINTZ", MULTIPOINTTYPE, 1, 0 },
-	{ "MULTIPOINTM", MULTIPOINTTYPE, 0, 1 },
-	{ "MULTIPOINT", MULTIPOINTTYPE, 0, 0 },
+						  {"MULTIPOINTZM", MULTIPOINTTYPE, 1, 1},
+						  {"MULTIPOINTZ", MULTIPOINTTYPE, 1, 0},
+						  {"MULTIPOINTM", MULTIPOINTTYPE, 0, 1},
+						  {"MULTIPOINT", MULTIPOINTTYPE, 0, 0},
 
-	{ "LINESTRINGZM", LINETYPE, 1, 1 },
-	{ "LINESTRINGZ", LINETYPE, 1, 0 },
-	{ "LINESTRINGM", LINETYPE, 0, 1 },
-	{ "LINESTRING", LINETYPE, 0, 0 },
+						  {"LINESTRINGZM", LINETYPE, 1, 1},
+						  {"LINESTRINGZ", LINETYPE, 1, 0},
+						  {"LINESTRINGM", LINETYPE, 0, 1},
+						  {"LINESTRING", LINETYPE, 0, 0},
 
-	{ "TRIANGLEZM", TRIANGLETYPE, 1, 1 },
-	{ "TRIANGLEZ", TRIANGLETYPE, 1, 0 },
-	{ "TRIANGLEM", TRIANGLETYPE, 0, 1 },
-	{ "TRIANGLE", TRIANGLETYPE, 0, 0 },
+						  {"TRIANGLEZM", TRIANGLETYPE, 1, 1},
+						  {"TRIANGLEZ", TRIANGLETYPE, 1, 0},
+						  {"TRIANGLEM", TRIANGLETYPE, 0, 1},
+						  {"TRIANGLE", TRIANGLETYPE, 0, 0},
 
-	{ "POLYGONZM", POLYGONTYPE, 1, 1 },
-	{ "POLYGONZ", POLYGONTYPE, 1, 0 },
-	{ "POLYGONM", POLYGONTYPE, 0, 1 },
-	{ "POLYGON", POLYGONTYPE, 0, 0 },
+						  {"POLYGONZM", POLYGONTYPE, 1, 1},
+						  {"POLYGONZ", POLYGONTYPE, 1, 0},
+						  {"POLYGONM", POLYGONTYPE, 0, 1},
+						  {"POLYGON", POLYGONTYPE, 0, 0},
 
-	{ "POINTZM", POINTTYPE, 1, 1 },
-	{ "POINTZ", POINTTYPE, 1, 0 },
-	{ "POINTM", POINTTYPE, 0, 1 },
-	{ "POINT", POINTTYPE, 0, 0 }
+						  {"POINTZM", POINTTYPE, 1, 1},
+						  {"POINTZ", POINTTYPE, 1, 0},
+						  {"POINTM", POINTTYPE, 0, 1},
+						  {"POINT", POINTTYPE, 0, 0}
 
 };
 #define GEOMTYPE_STRUCT_ARRAY_LEN (sizeof geomtype_struct_array/sizeof(struct geomtype_struct))
@@ -463,7 +459,8 @@ struct geomtype_struct geomtype_struct_array[] =
 * We could also count on PgSQL sending us *lower* case inputs, as it seems to do that
 * regardless of the case the user provides for the type arguments.
 */
-const char dumb_upper_map[128] = "................................................0123456789.......ABCDEFGHIJKLMNOPQRSTUVWXYZ......ABCDEFGHIJKLMNOPQRSTUVWXYZ.....";
+const char dumb_upper_map[128] =
+    "................................................0123456789.......ABCDEFGHIJKLMNOPQRSTUVWXYZ......ABCDEFGHIJKLMNOPQRSTUVWXYZ.....";
 
 static char dumb_toupper(int in)
 {
@@ -504,7 +501,7 @@ int geometry_type_from_string(const char *str, uint8_t *type, int *z, int *m)
 
 	str_len = strlen(str);
 	/* Empty string is not a valid type */
-	if(str_len == 0)
+	if (str_len == 0)
 		return LW_FAILURE;
 
 	/* Initialize. */

@@ -112,9 +112,7 @@ lwcollection_construct_empty(uint8_t type, int32_t srid, char hasz, char hasm)
 
 LWGEOM *
 lwcollection_getsubgeom(LWCOLLECTION *col, int gnum)
-{
-	return (LWGEOM *)col->geoms[gnum];
-}
+{ return (LWGEOM *)col->geoms[gnum]; }
 
 /**
  * @brief Clone #LWCOLLECTION object. #POINTARRAY are not copied.
@@ -182,6 +180,33 @@ void lwcollection_reserve(LWCOLLECTION *col, uint32_t ngeoms)
 }
 
 /**
+ * Return LW_TRUE if geom nests collections more than max_depth levels deep.
+ * Bails out as soon as the limit is passed, so the recursion here is bounded
+ * by max_depth.
+ */
+int
+lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth)
+{
+	const LWCOLLECTION *col;
+	uint32_t i;
+
+	if (!geom || !lwgeom_is_collection(geom))
+		return LW_FALSE;
+
+	if (!max_depth)
+		return LW_TRUE;
+
+	col = (const LWCOLLECTION *)geom;
+	for (i = 0; i < col->ngeoms; i++)
+	{
+		if (lwgeom_depth_exceeds(col->geoms[i], max_depth - 1))
+			return LW_TRUE;
+	}
+
+	return LW_FALSE;
+}
+
+/**
 * Appends geom to the collection managed by col. Does not copy or
 * clone, simply takes a reference on the passed geom.
 */
@@ -198,6 +223,13 @@ LWCOLLECTION* lwcollection_add_lwgeom(LWCOLLECTION *col, const LWGEOM *geom)
 	/* Check type compatibility */
 	if ( ! lwcollection_allows_subtype(col->type, geom->type) ) {
 		lwerror("%s cannot contain %s element", lwtype_name(col->type), lwtype_name(geom->type));
+		return NULL;
+	}
+
+	/* Recursive readers and writers cannot walk arbitrarily deep nesting */
+	if (lwgeom_depth_exceeds(geom, LW_PARSER_MAX_DEPTH - 1))
+	{
+		lwerror("Collection is nested more than %d levels deep", LW_PARSER_MAX_DEPTH);
 		return NULL;
 	}
 
@@ -496,8 +528,8 @@ lwcollection_force_dims(const LWCOLLECTION *col, int hasz, int hasm, double zval
 	return colout;
 }
 
-
-uint32_t lwcollection_count_vertices(LWCOLLECTION *col)
+uint32_t
+lwcollection_count_vertices(LWCOLLECTION *col)
 {
 	uint32_t i = 0;
 	uint32_t v = 0; /* vertices */
@@ -523,14 +555,13 @@ int lwcollection_allows_subtype(int collectiontype, int subtype)
 	if ( collectiontype == MULTIPOLYGONTYPE &&
 	        subtype == POLYGONTYPE )
 		return LW_TRUE;
-	if ( collectiontype == COMPOUNDTYPE &&
-	        (subtype == LINETYPE || subtype == CIRCSTRINGTYPE) )
+	if (collectiontype == COMPOUNDTYPE && (subtype == LINETYPE || subtype == CIRCSTRINGTYPE))
 		return LW_TRUE;
-	if ( collectiontype == CURVEPOLYTYPE &&
-	        (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE) )
+	if (collectiontype == CURVEPOLYTYPE &&
+	    (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE))
 		return LW_TRUE;
-	if ( collectiontype == MULTICURVETYPE &&
-	        (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE) )
+	if (collectiontype == MULTICURVETYPE &&
+	    (subtype == CIRCSTRINGTYPE || subtype == LINETYPE || subtype == COMPOUNDTYPE))
 		return LW_TRUE;
 	if ( collectiontype == MULTISURFACETYPE &&
 	        (subtype == POLYGONTYPE || subtype == CURVEPOLYTYPE) )
@@ -554,5 +585,3 @@ lwcollection_startpoint(const LWCOLLECTION* col, POINT4D* pt)
 
 	return lwgeom_startpoint(col->geoms[0], pt);
 }
-
-

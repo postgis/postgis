@@ -244,13 +244,13 @@ inline void box2df_validate(BOX2DF *b)
 	return;
 }
 
-bool box2df_overlaps(const BOX2DF *a, const BOX2DF *b)
+bool
+box2df_overlaps(const BOX2DF *a, const BOX2DF *b)
 {
-	if ( !a || !b || box2df_is_empty(a) || box2df_is_empty(b) )
+	if (!a || !b || box2df_is_empty(a) || box2df_is_empty(b))
 		return false;
 
-	if ( (a->xmin > b->xmax) || (b->xmin > a->xmax) ||
-	     (a->ymin > b->ymax) || (b->ymin > a->ymax) )
+	if ((a->xmin > b->xmax) || (b->xmin > a->xmax) || (a->ymin > b->ymax) || (b->ymin > a->ymax))
 	{
 		return false;
 	}
@@ -1027,7 +1027,7 @@ static inline bool gserialized_gist_consistent_internal_2d(BOX2DF *key, BOX2DF *
 		break;
 	case RTContainedByStrategyNumber:
 	case RTOldContainedByStrategyNumber:
-		retval = (bool) box2df_overlaps(key, query);
+		retval = box2df_overlaps(key, query);
 		break;
 
 	/* To one side */
@@ -1113,14 +1113,12 @@ Datum gserialized_gist_consistent_2d(PG_FUNCTION_ARGS)
 	if (GIST_LEAF(entry))
 	{
 		result = gserialized_gist_consistent_leaf_2d(
-		             (BOX2DF*)DatumGetPointer(entry->key),
-		             &query_gbox_index, strategy);
+		    (BOX2DF *)DatumGetPointer(entry->key), &query_gbox_index, strategy);
 	}
 	else
 	{
 		result = gserialized_gist_consistent_internal_2d(
-		             (BOX2DF*)DatumGetPointer(entry->key),
-		             &query_gbox_index, strategy);
+		    (BOX2DF *)DatumGetPointer(entry->key), &query_gbox_index, strategy);
 	}
 
 	PG_RETURN_BOOL(result);
@@ -1291,24 +1289,25 @@ Datum gserialized_gist_penalty_2d(PG_FUNCTION_ARGS)
 ** GiST support function. Merge all the boxes in a page into one master box.
 */
 PG_FUNCTION_INFO_V1(gserialized_gist_union_2d);
-Datum gserialized_gist_union_2d(PG_FUNCTION_ARGS)
+Datum
+gserialized_gist_union_2d(PG_FUNCTION_ARGS)
 {
-	GistEntryVector	*entryvec = (GistEntryVector *) PG_GETARG_POINTER(0);
-	int *sizep = (int *) PG_GETARG_POINTER(1); /* Size of the return value */
-	int	numranges, i;
+	GistEntryVector *entryvec = (GistEntryVector *)PG_GETARG_POINTER(0);
+	int *sizep = (int *)PG_GETARG_POINTER(1); /* Size of the return value */
+	int numranges, i;
 	BOX2DF *box_cur, *box_union;
 
 	POSTGIS_DEBUG(4, "[GIST] 'union' function called");
 
 	numranges = entryvec->n;
 
-	box_cur = (BOX2DF*) DatumGetPointer(entryvec->vector[0].key);
+	box_cur = (BOX2DF *)DatumGetPointer(entryvec->vector[0].key);
 
 	box_union = box2df_copy(box_cur);
 
-	for ( i = 1; i < numranges; i++ )
+	for (i = 1; i < numranges; i++)
 	{
-		box_cur = (BOX2DF*) DatumGetPointer(entryvec->vector[i].key);
+		box_cur = (BOX2DF *)DatumGetPointer(entryvec->vector[i].key);
 		box2df_merge(box_union, box_cur);
 	}
 
@@ -1317,7 +1316,6 @@ Datum gserialized_gist_union_2d(PG_FUNCTION_ARGS)
 	POSTGIS_DEBUGF(4, "[GIST] 'union', numranges(%i), pageunion %s", numranges, box2df_to_string(box_union));
 
 	PG_RETURN_POINTER(box_union);
-
 }
 
 /*
@@ -1427,8 +1425,7 @@ fallbackSplit(GistEntryVector *entryvec, GIST_SPLITVEC *v)
 {
 	OffsetNumber i,
 				maxoff;
-	BOX2DF	   *unionL = NULL,
-			   *unionR = NULL;
+	BOX2DF *unionL = NULL, *unionR = NULL;
 	int			nbytes;
 
 	maxoff = entryvec->n - 1;
@@ -1440,14 +1437,14 @@ fallbackSplit(GistEntryVector *entryvec, GIST_SPLITVEC *v)
 
 	for (i = FirstOffsetNumber; i <= maxoff; i = OffsetNumberNext(i))
 	{
-		BOX2DF	   *cur = (BOX2DF *) DatumGetPointer(entryvec->vector[i].key);
+		BOX2DF *cur = (BOX2DF *)DatumGetPointer(entryvec->vector[i].key);
 
 		if (i <= (maxoff - FirstOffsetNumber + 1) / 2)
 		{
 			v->spl_left[v->spl_nleft] = i;
 			if (unionL == NULL)
 			{
-				unionL = (BOX2DF *) palloc(sizeof(BOX2DF));
+				unionL = (BOX2DF *)palloc(sizeof(BOX2DF));
 				*unionL = *cur;
 			}
 			else
@@ -1460,7 +1457,7 @@ fallbackSplit(GistEntryVector *entryvec, GIST_SPLITVEC *v)
 			v->spl_right[v->spl_nright] = i;
 			if (unionR == NULL)
 			{
-				unionR = (BOX2DF *) palloc(sizeof(BOX2DF));
+				unionR = (BOX2DF *)palloc(sizeof(BOX2DF));
 				*unionR = *cur;
 			}
 			else
@@ -1471,12 +1468,12 @@ fallbackSplit(GistEntryVector *entryvec, GIST_SPLITVEC *v)
 	}
 
 	if (v->spl_ldatum_exists)
-		adjustBox(unionL, (BOX2DF *) DatumGetPointer(v->spl_ldatum));
-	v->spl_ldatum = BoxPGetDatum(unionL);
+		adjustBox(unionL, (BOX2DF *)DatumGetPointer(v->spl_ldatum));
+	v->spl_ldatum = PointerGetDatum(unionL);
 
 	if (v->spl_rdatum_exists)
-		adjustBox(unionR, (BOX2DF *) DatumGetPointer(v->spl_rdatum));
-	v->spl_rdatum = BoxPGetDatum(unionR);
+		adjustBox(unionR, (BOX2DF *)DatumGetPointer(v->spl_rdatum));
+	v->spl_rdatum = PointerGetDatum(unionR);
 
 	v->spl_ldatum_exists = v->spl_rdatum_exists = false;
 }
@@ -1764,9 +1761,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 	OffsetNumber i,
 				maxoff;
 	ConsiderSplitContext context;
-	BOX2DF	   *box,
-			   *leftBox,
-			   *rightBox;
+	BOX2DF *box, *leftBox, *rightBox;
 	int			dim,
 				commonEntriesCount;
 	SplitInterval *intervalsLower,
@@ -1790,7 +1785,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 	 */
 	for (i = FirstOffsetNumber; i <= maxoff; i = OffsetNumberNext(i))
 	{
-		box = (BOX2DF *) DatumGetPointer(entryvec->vector[i].key);
+		box = (BOX2DF *)DatumGetPointer(entryvec->vector[i].key);
 		if (i == FirstOffsetNumber)
 			context.boundingBox = *box;
 		else
@@ -1814,7 +1809,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 		/* Project each entry as an interval on the selected axis. */
 		for (i = FirstOffsetNumber; i <= maxoff; i = OffsetNumberNext(i))
 		{
-			box = (BOX2DF *) DatumGetPointer(entryvec->vector[i].key);
+			box = (BOX2DF *)DatumGetPointer(entryvec->vector[i].key);
 			if (dim == 0)
 			{
 				intervalsLower[i - FirstOffsetNumber].lower = box->xmin;
@@ -2010,7 +2005,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 		/*
 		 * Get upper and lower bounds along selected axis.
 		 */
-		box = (BOX2DF *) DatumGetPointer(entryvec->vector[i].key);
+		box = (BOX2DF *)DatumGetPointer(entryvec->vector[i].key);
 		if (context.dim == 0)
 		{
 			lower = box->xmin;
@@ -2062,7 +2057,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 		 * Calculate minimum number of entries that must be placed in both
 		 * groups, to reach LIMIT_RATIO.
 		 */
-		int			m = ceil(LIMIT_RATIO * (double) nentries);
+		int m = ceil(LIMIT_RATIO * (double)nentries);
 
 		/*
 		 * Calculate delta between penalties of join "common entries" to
@@ -2070,9 +2065,8 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 		 */
 		for (i = 0; i < commonEntriesCount; i++)
 		{
-			box = (BOX2DF *) DatumGetPointer(entryvec->vector[
-												commonEntries[i].index].key);
-			commonEntries[i].delta = Abs(box2df_penalty(leftBox, box) - box2df_penalty(rightBox, box));
+			box = (BOX2DF *)DatumGetPointer(entryvec->vector[commonEntries[i].index].key);
+			commonEntries[i].delta = fabs(box2df_penalty(leftBox, box) - box2df_penalty(rightBox, box));
 		}
 
 		/*
@@ -2086,8 +2080,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 		 */
 		for (i = 0; i < commonEntriesCount; i++)
 		{
-			box = (BOX2DF *) DatumGetPointer(entryvec->vector[
-												commonEntries[i].index].key);
+			box = (BOX2DF *)DatumGetPointer(entryvec->vector[commonEntries[i].index].key);
 
 			/*
 			 * Check if we have to place this entry in either group to achieve

@@ -28,19 +28,18 @@
 
 #include "lwgeom_cache.h"
 
-
 /*
-* Generic statement caching infrastructure. We cache
-* the following kinds of objects:
-*
-*   geometries-with-trees
-*      PreparedGeometry, RTree, CIRC_TREE, RECT_TREE
-*
-* Each GenericCache* has a type, and after that
-* some data. Similar to generic LWGEOM*. Test that
-* the type number is what you expect before casting
-* and de-referencing struct members.
-*/
+ * Generic statement caching infrastructure. We cache
+ * the following kinds of objects:
+ *
+ *   geometries-with-trees
+ *      PreparedGeometry, RTree, CIRC_TREE, RECT_TREE
+ *
+ * Each GenericCache* has a type, and after that
+ * some data. Similar to generic LWGEOM*. Test that
+ * the type number is what you expect before casting
+ * and de-referencing struct members.
+ */
 typedef struct {
 	int type;
 	char data[1];

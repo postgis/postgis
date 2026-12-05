@@ -38,6 +38,12 @@ select 'T11', addtopogeometrycolumn('tt','public','feature',
 select 'T12', addtopogeometrycolumn('tt','public','feature',
 	'tg12','GEOMETRY');
 
+-- Constraint identifiers quote embedded double quotes in column names.
+create table feature3(id integer);
+select addtopogeometrycolumn('tt','public','feature3','g"x','POINT');
+select conname from pg_constraint where conrelid = 'feature3'::regclass and contype = 'c';
+drop table feature3;
+
 select l.layer_id, l.schema_name, l.table_name, l.feature_column,
  l.feature_type, l.level, l.child_id
 from topology.layer l, topology.topology t

@@ -28,8 +28,6 @@
  */
 
 #include <postgres.h>
-#include <fmgr.h>
-#include <funcapi.h> /* for SRF */
 #include <miscadmin.h>
 #include <utils/builtins.h>      /* for text_to_cstring() */
 #include <access/htup_details.h> /* for heap_form_tuple() */
@@ -51,6 +49,7 @@ Datum RASTER_fromGDALRaster(PG_FUNCTION_ARGS);
 /* convert raster to GDAL raster */
 Datum RASTER_asGDALRaster(PG_FUNCTION_ARGS);
 Datum RASTER_getGDALDrivers(PG_FUNCTION_ARGS);
+extern bool enable_outdb_rasters;
 Datum RASTER_setGDALOpenOptions(PG_FUNCTION_ARGS);
 
 /* warp a raster using GDAL Warp API */
@@ -108,6 +107,17 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 		elog(
 		    ERROR,
 		    "RASTER_fromGDALRaster: Could not open bytea with GDAL. Check that the bytea is of a GDAL supported format");
+		PG_RETURN_NULL();
+	}
+
+	/* A VRT in user-supplied bytea can name files that GDAL reads from the
+	 * server. Treat opening it as out-db access. */
+	if (!enable_outdb_rasters && strcmp(GDALGetDriverShortName(GDALGetDatasetDriver(hdsSrc)), "VRT") == 0)
+	{
+		GDALClose(hdsSrc);
+		VSIFCloseL(vsifp);
+		PG_FREE_IF_COPY(bytea_data, 0);
+		elog(ERROR, "RASTER_fromGDALRaster: Access to out-db rasters disabled, cannot open a VRT");
 		PG_RETURN_NULL();
 	}
 
@@ -768,7 +778,11 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	in_band_height = rt_band_get_height(in_band);
 	in_band_pixtype = rt_band_get_pixtype(in_band);
 	in_band_gdaltype = rt_util_pixtype_to_gdal_datatype(in_band_pixtype);
+#if GDAL_VERSION_NUM >= 2040000
+	in_band_gdaltype_size = GDALGetDataTypeSizeBytes(in_band_gdaltype);
+#else
 	in_band_gdaltype_size = GDALGetDataTypeSize(in_band_gdaltype) / 8;
+#endif
 
 	/* Quickly copy options struct into local memory context, so we */
 	/* don't have malloc'ed memory lying around */
@@ -864,6 +878,13 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	{
 		size_t offset = (in_band_height - y - 1) * (in_band_gdaltype_size * in_band_width);
 		rterr = rt_band_set_pixel_line(out_band, 0, y, out_data + offset, in_band_width);
+		if (rterr != ES_NONE)
+		{
+			rt_raster_destroy(out_rast);
+			rt_raster_destroy(in_rast);
+			elog(ERROR, "%s: Could not copy output data into raster band", __func__);
+			PG_RETURN_NULL();
+		}
 	}
 
 	out_pgrast = rt_raster_serialize(out_rast);
@@ -989,7 +1010,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(4))
 	{
 		scale[0] = PG_GETARG_FLOAT8(4);
-		if (FLT_NEQ(scale[0], 0.0))
+		if (!isnan(scale[0]) && scale[0] != 0.0)
 			scale_x = &scale[0];
 	}
 
@@ -997,7 +1018,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(5))
 	{
 		scale[1] = PG_GETARG_FLOAT8(5);
-		if (FLT_NEQ(scale[1], 0.0))
+		if (!isnan(scale[1]) && scale[1] != 0.0)
 			scale_y = &scale[1];
 	}
 
@@ -1019,7 +1040,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(8))
 	{
 		skew[0] = PG_GETARG_FLOAT8(8);
-		if (FLT_NEQ(skew[0], 0.0))
+		if (!isnan(skew[0]) && skew[0] != 0.0)
 			skew_x = &skew[0];
 	}
 
@@ -1027,7 +1048,7 @@ RASTER_GDALWarp(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(9))
 	{
 		skew[1] = PG_GETARG_FLOAT8(9);
-		if (FLT_NEQ(skew[1], 0.0))
+		if (!isnan(skew[1]) && skew[1] != 0.0)
 			skew_y = &skew[1];
 	}
 

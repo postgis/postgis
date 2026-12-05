@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 #include "CUnit/Basic.h"
 
 #include "liblwgeom_internal.h"
@@ -22,12 +23,43 @@
 #include "measures3d.h"
 #include "lwtree.h"
 
+static jmp_buf empty_compound_error_jmp;
+static int expecting_empty_compound_error;
+
+static void
+empty_compound_errorreporter(const char *fmt, va_list ap)
+{
+	if (expecting_empty_compound_error)
+		longjmp(empty_compound_error_jmp, 1);
+	vsnprintf(cu_error_msg, MAX_CUNIT_ERROR_LENGTH, fmt, ap);
+	cu_error_msg[MAX_CUNIT_ERROR_LENGTH] = '\0';
+}
+
 static LWGEOM* lwgeom_from_text(const char *str)
 {
 	LWGEOM_PARSER_RESULT r;
 	if( LW_FAILURE == lwgeom_parse_wkt(&r, (char*)str, LW_PARSER_CHECK_NONE) )
 		return NULL;
 	return r.geom;
+}
+
+static void
+test_lwgeom_contains_point_error_is_not_boundary(void)
+{
+	POINT2D point = {1, 0};
+	LWGEOM *line = lwgeom_from_text("LINESTRING(0 0,2 0,2 2,0 2,0 0)");
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+	CU_ASSERT_EQUAL(lwgeom_contains_point(line, &point), LW_BOUNDARY);
+	lwgeom_free(line);
+
+	LWGEOM *unsupported = lwgeom_from_text("POINT(1 0)");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(unsupported);
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwgeom_contains_point(unsupported, &point), LW_OUTSIDE);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_contains_point failed");
+	cu_error_msg_reset();
+	lwgeom_free(unsupported);
 }
 
 #define DIST2DTEST(str1, str2, res, accepted_error) \
@@ -230,7 +262,6 @@ static void test_mindistance2d_tolerance(void)
 		"CURVEPOLYGON(CIRCULARSTRING(7874821 8715927,8907663 8715927,8844683 7750316,7937800 7750316,7874821 8715927))",
 		"POINT(5433865 8243495)", 2271704.2698450615, default_accepted_error);
 
-
 	/* Ticket 5989 */
 	DIST2DTEST(
 		"CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0, -1 5, 0 10), (0 10, -10 10, -10 0, 0 0)))",
@@ -241,6 +272,38 @@ static void test_mindistance2d_tolerance(void)
 		"MULTISURFACE(CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(25493681.3085 6678739.6419,25493637.8256 6678776.2541,25493599.9716 6678818.6604),(25493599.9716 6678818.6604,25493583.8816 6678839.494,25493590.9591 6678844.9594,25493566.9698 6678851.9051,25493526.5793 6678861.0985,25493487.3853 6678868.2546,25493447.392 6678871.7846,25493429.5033 6678876.6846,25493435.0147 6678857.4594,25493454.9254 6678821.6192,25493452.4867 6678816.1292,25493402.3226 6678828.2153,25493354.7526 6678837.8291,25493349.0217 6678838.9873,25493310.914 6678843.6926,25493306.3784 6678859.9295,25493294.1011 6678858.7864,25493169.9028 6678847.2212,25493127.549 6678843.2773,25493057.8888 6678834.6763,25493017.4547 6678826.7261,25492928.2395 6678821.5524,25492909.1067 6678795.0681,25492946.9544 6678794.8193,25492967.1292 6678794.6866,25493010.8878 6678795.9163,25493111.5564 6678804.3109,25493113.4069 6678799.5694,25493134.2375 6678806.0729),CIRCULARSTRING(25493134.2375 6678806.0729,25493223.038 6678812.0533,25493311.4919 6678802.1948,25493317.3589 6678800.9679,25493323.2107 6678799.6707),(25493323.2107 6678799.6707,25493362.6615 6678792.3924,25493364.6948 6678785.173,25493375.0512 6678781.6008,25493404.9736 6678771.2798),CIRCULARSTRING(25493404.9736 6678771.2798,25493486.8049 6678737.6728,25493566.8862 6678700.0859),(25493566.8862 6678700.0859,25493574.903 6678714.0761,25493600.2214 6678702.8803,25493654.1114 6678670.2493,25493669.7219 6678659.2147,25493677.0288 6678653.353,25493684.6468 6678648.4119,25493724.0447 6678623.7638,25493800.1925 6678583.5847,25493805.6261 6678586.1292,25493811.9258 6678582.3016,25493812.8413 6678583.0522,25493846.581 6678558.6541,25493884.2653 6678531.6272,25493900.9168 6678580.1258,25493830.7852 6678630.9518,25493789.0848 6678661.2736,25493746.1612 6678692.485,25493686.5413 6678735.8369,25493681.3085 6678739.6419))))",
 		"POLYGON ((25492929.752797972 6678919.124091367,25493008.675235115 6678876.783133076,25493098.02917443 6678854.33589699,25493139.669701554 6678977.913508233,25493122.946292613 6679011.427315322,25493050.53388224 6679068.791126598,25493140.33593199 6679140.958135231,25492931.688606273 6679401.2946243705,25492799.289171 6679295.949040241,25492651.5177725 6679115.144800108,25492929.752797972 6678919.124091367))",
 		14.5, 1.0);
+}
+
+static void
+test_empty_compound_curvepoly_outer_ring(void)
+{
+	LWGEOM *line1 = lwgeom_from_wkt("LINESTRING(2 2, 3 2, 3 3, 2 2)", LW_PARSER_CHECK_NONE);
+	LWGEOM *line2 = lwgeom_from_wkt("LINESTRING(4 4, 5 4, 5 5, 4 4)", LW_PARSER_CHECK_NONE);
+	LWCURVEPOLY *cp1 = lwcurvepoly_construct_empty(SRID_UNKNOWN, 0, 0);
+	LWCURVEPOLY *cp2 = lwcurvepoly_construct_empty(SRID_UNKNOWN, 0, 0);
+	DISTPTS dl;
+	lwcurvepoly_add_ring(cp1, lwcompound_as_lwgeom(lwcompound_construct_empty(SRID_UNKNOWN, 0, 0)));
+	lwcurvepoly_add_ring(cp1, line1);
+	lwcurvepoly_add_ring(cp2, lwcompound_as_lwgeom(lwcompound_construct_empty(SRID_UNKNOWN, 0, 0)));
+	lwcurvepoly_add_ring(cp2, line2);
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lwgeom_set_handlers(NULL, NULL, NULL, empty_compound_errorreporter, NULL);
+	if (setjmp(empty_compound_error_jmp) == 0)
+	{
+		expecting_empty_compound_error = 1;
+		(void)lw_dist2d_curvepoly_curvepoly(cp1, cp2, &dl);
+		expecting_empty_compound_error = 0;
+		cu_test_restore_error_handlers();
+		lwgeom_free(lwcurvepoly_as_lwgeom(cp1));
+		lwgeom_free(lwcurvepoly_as_lwgeom(cp2));
+		CU_FAIL("Expected lwerror for empty compound curve ring");
+		return;
+	}
+	expecting_empty_compound_error = 0;
+	cu_test_restore_error_handlers();
+	lwgeom_free(lwcurvepoly_as_lwgeom(cp1));
+	lwgeom_free(lwcurvepoly_as_lwgeom(cp2));
+	CU_PASS();
 }
 
 static void
@@ -754,6 +817,25 @@ test_lwgeom_locate_along(void)
 	lwgeom_free(geom);
 	lwgeom_free(out);
 	ASSERT_STRING_EQUAL(str, "MULTIPOINT M (55.226131 55.226131 105)");
+	lwfree(str);
+
+	/* An empty multilinestring gives an empty multipoint, like an empty linestring */
+	geom = lwgeom_from_wkt("MULTILINESTRING M EMPTY", LW_PARSER_CHECK_NONE);
+	out = lwgeom_locate_along(geom, measure, 0.0);
+	CU_ASSERT_PTR_NOT_NULL(out);
+	str = lwgeom_to_wkt(out, WKT_ISO, 6, NULL);
+	lwgeom_free(geom);
+	lwgeom_free(out);
+	ASSERT_STRING_EQUAL(str, "MULTIPOINT M EMPTY");
+	lwfree(str);
+
+	geom = lwgeom_from_wkt("LINESTRING M EMPTY", LW_PARSER_CHECK_NONE);
+	out = lwgeom_locate_along(geom, measure, 0.0);
+	CU_ASSERT_PTR_NOT_NULL(out);
+	str = lwgeom_to_wkt(out, WKT_ISO, 6, NULL);
+	lwgeom_free(geom);
+	lwgeom_free(out);
+	ASSERT_STRING_EQUAL(str, "MULTIPOINT M EMPTY");
 	lwfree(str);
 }
 
@@ -1275,6 +1357,26 @@ test_lw_dist2d_ptarray_ptarrayarc(void)
 }
 
 static void
+test_lw_dist2d_ptarrayarc_ptarrayarc_rejects_even_point_count(void)
+{
+	DISTPTS dl;
+	int rv;
+	LWLINE *valid;
+	LWLINE *invalid;
+
+	valid = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(-1 0, 0 1, 1 0)"));
+	invalid = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(-2 2, -1 2, 1 2, 2 2)"));
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	cu_error_msg_reset();
+	rv = lw_dist2d_ptarrayarc_ptarrayarc(valid->points, invalid->points, &dl);
+	CU_ASSERT_EQUAL(rv, LW_FAILURE);
+	ASSERT_STRING_EQUAL(cu_error_msg, "lw_dist2d_ptarrayarc_ptarrayarc called with non-arc input");
+
+	lwgeom_free((LWGEOM *)invalid);
+	lwgeom_free((LWGEOM *)valid);
+}
+
+static void
 test_lwgeom_tcpa(void)
 {
 	LWGEOM *g1, *g2;
@@ -1568,7 +1670,9 @@ void measures_suite_setup(void);
 void measures_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("measures", NULL, NULL);
+	PG_ADD_TEST(suite, test_lwgeom_contains_point_error_is_not_boundary);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
+	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);
 	PG_ADD_TEST(suite, test_rect_tree_contains_point);
 	PG_ADD_TEST(suite, test_rect_tree_intersects_tree);
@@ -1580,6 +1684,7 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_lw_arc_length);
 	PG_ADD_TEST(suite, test_lw_dist2d_pt_ptarrayarc);
 	PG_ADD_TEST(suite, test_lw_dist2d_ptarray_ptarrayarc);
+	PG_ADD_TEST(suite, test_lw_dist2d_ptarrayarc_ptarrayarc_rejects_even_point_count);
 	PG_ADD_TEST(suite, test_lwgeom_tcpa);
 	PG_ADD_TEST(suite, test_lwgeom_is_trajectory);
 	PG_ADD_TEST(suite, test_rect_tree_distance_tree);

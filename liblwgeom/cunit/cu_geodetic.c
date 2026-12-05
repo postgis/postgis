@@ -1661,6 +1661,21 @@ test_gbox_to_string_truncated(void)
 	lwfree(c);
 }
 
+static void
+test_lwgeom_covers_sphere_empty_collection(void)
+{
+	LWGEOM *covering = lwgeom_from_wkt("POINT(1 1)", LW_PARSER_CHECK_NONE);
+	LWGEOM *empty = lwgeom_from_wkt("GEOMETRYCOLLECTION(POINT EMPTY)", LW_PARSER_CHECK_NONE);
+	LWGEOM *covered = lwgeom_from_wkt("GEOMETRYCOLLECTION(POINT(1 1))", LW_PARSER_CHECK_NONE);
+
+	CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(covering, empty), LW_FALSE);
+	CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(covering, covered), LW_TRUE);
+
+	lwgeom_free(covering);
+	lwgeom_free(empty);
+	lwgeom_free(covered);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1692,4 +1707,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_ptarray_contains_point_sphere);
 	PG_ADD_TEST(suite, test_ptarray_contains_point_sphere_iowa);
 	PG_ADD_TEST(suite, test_gbox_to_string_truncated);
+	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
 }

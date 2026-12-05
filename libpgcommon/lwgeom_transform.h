@@ -55,7 +55,7 @@ char *GetProj4String(int32_t srid);
 #endif
 
 /* Prototypes */
-PROJSRSCache *GetPROJSRSCache();
+PROJSRSCache *GetPROJSRSCache(void);
 int GetLWPROJ(int32_t srid_from, int32_t srid_to, LWPROJ **pj);
 int spheroid_init_from_srid(int32_t srid, SPHEROID *s);
 void srid_check_latlong(int32_t srid);

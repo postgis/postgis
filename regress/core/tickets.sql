@@ -1438,8 +1438,16 @@ CREATE TABLE a AS
 SELECT x AS id, ST_Point(40000 + 10000, -100000 , 27700) AS geom
 FROM generate_series(1,1000000) AS x ;
 
+/** PG16 force_parallel_mode was renamed to debug_parallel_query, thus the need for this procedure **/
+CREATE OR REPLACE PROCEDURE p_force_parellel_mode(param_state text) language plpgsql AS
+$$
+BEGIN
+	UPDATE pg_settings SET setting = param_state WHERE name IN('debug_parallel_query','force_parallel_mode');
+END;
+$$;
+
 set max_parallel_workers_per_gather=3;
-set force_parallel_mode=on;
+CALL p_force_parellel_mode('on');
 DROP TABLE IF EXISTS object_list_temp;
 WITH object_list AS (
 	SELECT '#5139'::text AS t, id, to_jsonb(geom) AS json_data
@@ -1453,7 +1461,9 @@ SELECT t, id FROM object_list_temp ORDER BY id;
 DROP TABLE IF EXISTS object_list_temp;
 DROP TABLE IF EXISTS a;
 reset max_parallel_workers_per_gather;
-reset force_parallel_mode;
+
+CALL p_force_parellel_mode('off');
+
 
 SET client_min_messages TO NOTICE;
 -- https://trac.osgeo.org/postgis/ticket/5315
@@ -1521,3 +1531,11 @@ SELECT '#5571', ST_GeneratePoints(
 SELECT '#5597', ST_AsGeoJSON(r.*) from (values (null::geometry)) as r(geom);
 
 SELECT '#5350',  ST_AsSVG(ST_GeomFromText('GEOMETRYCOLLECTION (POINT EMPTY, LINESTRING (0 0, 1 1))',4326), 3, 5 );
+-- https://trac.osgeo.org/postgis/ticket/6146
+CREATE TEMP TABLE t6146 (x box2d);
+INSERT INTO t6146 VALUES (NULL);
+SELECT '#6146.a', ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, NULL::geometry) IS NULL FROM t6146;
+SELECT '#6146.b', ST_AsText(ST_CombineBBox(CASE WHEN x IS NULL THEN box3d(x) END, 'POINT(1 2 3)'::geometry)) FROM t6146;
+DROP TABLE t6146;
+
+DROP PROCEDURE IF EXISTS p_force_parellel_mode(text);

@@ -8,6 +8,7 @@
  * Copyright 2009 Mark Cave-Ayland <mark.cave-ayland@siriusit.co.uk>
  * Copyright (C) 2011 Regents of the University of California
  *   <bkpark@ucdavis.edu>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -26,6 +27,10 @@
  */
 
 #include "raster2pgsql.h"
+#include "raster2pgsql_cache.h"
+#include "cpl_vsi.h"
+#include <stdbool.h>
+#include <stdint.h>
 #include "gdal_vrt.h"
 #include "ogr_srs_api.h"
 #include <assert.h>
@@ -1393,6 +1398,133 @@ add_overview_constraints(const char *ovschema,
 	return 1;
 }
 
+/* Sum the natural block footprints of the bands GDAL reads. */
+static void
+raise_block_cache(GDALDatasetH source, const RASTERINFO *info, GIntBig tile_width, GIntBig tile_height)
+{
+	GIntBig current = GDALGetCacheMax64();
+	GIntBig usable_ram = CPLGetUsablePhysicalRAM();
+	bool user_configured = CPLGetConfigOption("GDAL_CACHEMAX", NULL);
+	GIntBig limit = raster2pgsql_cache_limit(current, usable_ram > 0 ? usable_ram : 0, user_configured);
+	if (limit == current)
+		return;
+
+	/* Pixel-interleaved drivers can cache the other bands during a read. */
+	const char *interleave = GDALGetMetadataItem(source, "INTERLEAVE", "IMAGE_STRUCTURE");
+	bool interleaved = interleave && EQUAL(interleave, "PIXEL");
+	int raster_bands = GDALGetRasterCount(source);
+	uint32_t bands = info->nband_count;
+	if (interleaved && raster_bands > 0)
+		bands = (uint32_t)raster_bands;
+
+	GIntBig required = 0;
+	for (uint32_t i = 0; i < bands && required < limit; i++)
+	{
+		int band_number = interleaved ? (int)i + 1 : info->nband[i];
+		GDALRasterBandH band = GDALGetRasterBand(source, band_number);
+		if (!band)
+			continue;
+
+		int block_width, block_height;
+		GDALGetBlockSize(band, &block_width, &block_height);
+		if (block_width < 1 || block_height < 1)
+			continue;
+		/* Only retain blocks across tiles when a source block spans tile columns. */
+		if (block_width <= tile_width)
+			continue;
+
+		bool aligned = tile_height % block_height == 0;
+		required += raster2pgsql_cache_band_size(GDALGetRasterBandXSize(band),
+							 GDALGetRasterBandYSize(band),
+							 tile_height,
+							 block_width,
+							 block_height,
+							 GDALGetDataTypeSizeBytes(GDALGetRasterDataType(band)),
+							 aligned,
+							 limit - required);
+	}
+
+	if (required > current)
+	{
+		CPLDebug("raster2pgsql", "Raising GDAL block cache to " CPL_FRMT_GIB " bytes", required);
+		GDALSetCacheMax64(required);
+	}
+}
+
+/* Read base tiles directly so GDAL can reuse source blocks across tile columns. */
+static rt_raster
+read_raster_tile(GDALDatasetH source, const RASTERINFO *info, const int size[2], const int offset[2], double gt[6])
+{
+	rt_raster rast = rt_raster_new(size[0], size[1]);
+	if (!rast)
+		return NULL;
+
+	rt_raster_set_geotransform_matrix(rast, gt);
+	rt_raster_set_srid(rast, info->srid);
+	int width = GDALGetRasterXSize(source) - offset[0];
+	int height = GDALGetRasterYSize(source) - offset[1];
+	if (width > size[0])
+		width = size[0];
+	if (height > size[1])
+		height = size[1];
+
+	for (uint32_t i = 0; i < info->nband_count; i++)
+	{
+		GDALDataType type = info->gdalbandtype[i];
+		double nodata = info->nodataval[i];
+		int index = rt_raster_generate_new_band(rast, info->bandtype[i], 0, info->hasnodata[i], nodata, i);
+		if (index < 0)
+		{
+			raster_destroy(rast);
+			return NULL;
+		}
+		rt_band band = rt_raster_get_band(rast, index);
+		/* Fill padded cells in the target type, avoiding the approximate-zero
+		 * conversion used by the Float64 band initializer. */
+		if (info->hasnodata[i] && (width != size[0] || height != size[1]))
+		{
+			uint8_t *data = rt_band_get_data(band);
+			int pixel_bytes = GDALGetDataTypeSizeBytes(type);
+			for (int y = 0; y < size[1]; y++)
+			{
+				int x_start = y < height ? width : 0;
+				int count = size[0] - x_start;
+				if (count > 0)
+					GDALCopyWords(&nodata,
+						      GDT_Float64,
+						      0,
+						      data + ((size_t)y * size[0] + x_start) * pixel_bytes,
+						      type,
+						      pixel_bytes,
+						      count);
+			}
+		}
+		GDALRasterBandH gdal_band = GDALGetRasterBand(source, info->nband[i]);
+		int pixel_bytes = GDALGetDataTypeSizeBytes(type);
+		if (GDALRasterIO(gdal_band,
+				 GF_Read,
+				 offset[0],
+				 offset[1],
+				 width,
+				 height,
+				 rt_band_get_data(band),
+				 width,
+				 height,
+				 type,
+				 pixel_bytes,
+				 size[0] * pixel_bytes) != CE_None)
+		{
+			raster_destroy(rast);
+			return NULL;
+		}
+
+		/* The initial fill value says nothing about the pixels just read. */
+		if (info->hasnodata[i])
+			rt_band_set_isnodata_flag(band, 0);
+	}
+	return rast;
+}
+
 static int
 build_overview(int idx,
 	       RTLOADERCFG *config,
@@ -2006,10 +2138,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 	/* in-db raster */
 	else
 	{
-		VRTDatasetH hdsDst;
-		VRTSourcedRasterBandH hbandDst;
+		if (ntiles[0] > 1)
+			raise_block_cache(hdsSrc, info, info->tile_size[0], info->tile_size[1]);
 
-		/* each tile is a VRT with constraints set for just the data required for the tile */
 		for (ytile = 0; ytile < ntiles[1]; ytile++)
 		{
 
@@ -2046,51 +2177,14 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				);
 				*/
 
-				/* create VRT dataset */
-				hdsDst = VRTCreate(_tile_size[0], _tile_size[1]);
-				/*
-			GDALSetDescription(hdsDst, fn);
-				*/
-				GDALSetProjection(hdsDst, info->srs);
-				GDALSetGeoTransform(hdsDst, gt);
-
-				/* add bands as simple sources */
-				for (i = 0; i < info->nband_count; i++)
+				const int offset[2] = {xtile * info->tile_size[0], ytile * info->tile_size[1]};
+				rast = read_raster_tile(hdsSrc, info, _tile_size, offset, gt);
+				if (!rast)
 				{
-					GDALAddBand(hdsDst, info->gdalbandtype[i], NULL);
-					hbandDst = (VRTSourcedRasterBandH)GDALGetRasterBand(hdsDst, i + 1);
-
-					if (info->hasnodata[i])
-						GDALSetRasterNoDataValue(hbandDst, info->nodataval[i]);
-
-					VRTAddSimpleSource(hbandDst,
-							   GDALGetRasterBand(hdsSrc, info->nband[i]),
-							   xtile * info->tile_size[0],
-							   ytile * info->tile_size[1],
-							   _tile_size[0],
-							   _tile_size[1],
-							   0,
-							   0,
-							   _tile_size[0],
-							   _tile_size[1],
-							   "near",
-							   VRT_NODATA_UNSET);
-				}
-
-				/* make sure VRT reflects all changes */
-				VRTFlushCache(hdsDst);
-
-				/* convert VRT dataset to rt_raster */
-				rast = rt_raster_from_gdal_dataset(hdsDst);
-				if (rast == NULL)
-				{
-					rterror(_("convert_raster: Could not convert VRT dataset to PostGIS raster"));
-					GDALClose(hdsDst);
+					rterror(_("Could not read raster tile"));
+					GDALClose(hdsSrc);
 					return 0;
 				}
-
-				/* set srid if provided */
-				rt_raster_set_srid(rast, info->srid);
 
 				/* inspect each band of raster where band is NODATA */
 				numbands = rt_raster_get_num_bands(rast);
@@ -2109,15 +2203,13 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				if (!hex && !tile_is_nodata)
 				{
 					rterror(_("convert_raster: Could not convert PostGIS raster to hex WKB"));
-					GDALClose(hdsDst);
+					GDALClose(hdsSrc);
 					return 0;
 				}
 
 				/* add hexwkb to tileset */
 				if (!tile_is_nodata)
 					append_stringbuffer(tileset, hex);
-
-				GDALClose(hdsDst);
 
 				/* flush if tileset gets too big */
 				if (tileset->length > 10)

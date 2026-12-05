@@ -36,3 +36,72 @@ FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 SELECT '#4916.b', ST_AsGeobuf(NULL::pg_class) over (order by b)
 FROM (VALUES ('POINT(0 0)'::geometry, 'A0006', 300),
 	         ('POINT(1 1)'::geometry, 'A0006', 302)) t(g, a, b);
+-- NULL rows are skipped by ST_AsGeobuf
+CREATE TEMP TABLE geobuf_null_row (id int, geom geometry);
+INSERT INTO geobuf_null_row VALUES (1, 'POINT(1 1)'), (2, 'POINT(2 2)'), (3, 'POINT(3 3)');
+SELECT 'null_row.a', ST_AsGeobuf(NULL::geobuf_null_row) IS NULL;
+SELECT 'null_row.b', ST_AsGeobuf(CASE WHEN id = 2 THEN NULL::geobuf_null_row ELSE t END) =
+	(SELECT ST_AsGeobuf(t) FROM geobuf_null_row t WHERE id <> 2)
+FROM geobuf_null_row t;
+SELECT 'null_row.c', ST_AsGeobuf(CASE WHEN id = 3 THEN NULL::geobuf_null_row ELSE t END) =
+	(SELECT ST_AsGeobuf(t) FROM geobuf_null_row t WHERE id <> 3)
+FROM geobuf_null_row t;
+DROP TABLE geobuf_null_row;
+
+SELECT 'T11', encode(ST_AsGeobuf(q, 'geom'), 'base64')
+    FROM (SELECT 1::bigint AS geom) AS q;
+
+-- Reject rows with a different record layout instead of deforming them
+-- through the first row's cached descriptor.
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsGeobuf(v.r)
+        FROM (
+            SELECT ROW('POINT(0 0)'::geometry, 1::integer) AS r
+            UNION ALL
+            SELECT ROW(1::integer, 'POINT(1 1)'::geometry)
+        ) AS v;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'geobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'Geobuf accepted rows with different record layouts';
+END;
+$$;
+
+-- Domains whose names resemble built-in types must use their base type's
+-- Datum representation when encoding properties.
+CREATE SCHEMA geobuf_test;
+CREATE DOMAIN geobuf_test.int2 AS text;
+CREATE DOMAIN geobuf_test.int4 AS text;
+CREATE DOMAIN geobuf_test.int8 AS text;
+CREATE DOMAIN geobuf_test.float4 AS text;
+CREATE DOMAIN geobuf_test.float8 AS text;
+WITH q AS (
+    SELECT 'POINT(1 1)'::geometry AS geom,
+           'small'::geobuf_test.int2 AS val_int2,
+           'medium'::geobuf_test.int4 AS val_int4,
+           'large'::geobuf_test.int8 AS val_int8,
+           'single'::geobuf_test.float4 AS val_float4,
+           'double'::geobuf_test.float8 AS val_float8
+),
+q_text AS (
+    SELECT geom, val_int2::text AS val_int2, val_int4::text AS val_int4,
+           val_int8::text AS val_int8, val_float4::text AS val_float4,
+           val_float8::text AS val_float8
+    FROM q
+)
+SELECT 'domain_type_dispatch', ST_AsGeobuf(q, 'geom') = ST_AsGeobuf(q_text, 'geom')
+FROM q, q_text;
+DROP DOMAIN geobuf_test.int2;
+DROP DOMAIN geobuf_test.int4;
+DROP DOMAIN geobuf_test.int8;
+DROP DOMAIN geobuf_test.float4;
+DROP DOMAIN geobuf_test.float8;
+DROP SCHEMA geobuf_test;

@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 /** @file
 *
 * SVG output routines.
@@ -45,9 +44,8 @@ static lwvarlena_t *assvg_collection(const LWCOLLECTION *col, int relative, int 
 static size_t assvg_geom_size(const LWGEOM *geom, int relative, int precision);
 static size_t assvg_geom_buf(const LWGEOM *geom, char *output, int relative, int precision);
 static size_t pointArray_svg_size(POINTARRAY *pa, int precision);
-static size_t pointArray_svg_rel(POINTARRAY *pa, char * output, int close_ring, int precision);
-static size_t pointArray_svg_abs(POINTARRAY *pa, char * output, int close_ring, int precision);
-
+static size_t pointArray_svg_rel(POINTARRAY *pa, char *output, int close_ring, int precision);
+static size_t pointArray_svg_abs(POINTARRAY *pa, char *output, int close_ring, int precision);
 
 /**
  * Takes a GEOMETRY and returns a SVG representation
@@ -59,7 +57,7 @@ lwgeom_to_svg(const LWGEOM *geom, int precision, int relative)
 	int type = geom->type;
 
 	/* Empty varlena for empties */
-	if( lwgeom_is_empty(geom) )
+	if (lwgeom_is_empty(geom))
 	{
 		lwvarlena_t *v = lwalloc(LWVARHDRSZ);
 		LWSIZE_SET(v->size, LWVARHDRSZ);
@@ -69,35 +67,33 @@ lwgeom_to_svg(const LWGEOM *geom, int precision, int relative)
 	switch (type)
 	{
 	case POINTTYPE:
-		ret = assvg_point((LWPOINT*)geom, relative, precision);
+		ret = assvg_point((LWPOINT *)geom, relative, precision);
 		break;
 	case LINETYPE:
-		ret = assvg_line((LWLINE*)geom, relative, precision);
+		ret = assvg_line((LWLINE *)geom, relative, precision);
 		break;
 	case POLYGONTYPE:
-		ret = assvg_polygon((LWPOLY*)geom, relative, precision);
+		ret = assvg_polygon((LWPOLY *)geom, relative, precision);
 		break;
 	case MULTIPOINTTYPE:
-		ret = assvg_multipoint((LWMPOINT*)geom, relative, precision);
+		ret = assvg_multipoint((LWMPOINT *)geom, relative, precision);
 		break;
 	case MULTILINETYPE:
-		ret = assvg_multiline((LWMLINE*)geom, relative, precision);
+		ret = assvg_multiline((LWMLINE *)geom, relative, precision);
 		break;
 	case MULTIPOLYGONTYPE:
-		ret = assvg_multipolygon((LWMPOLY*)geom, relative, precision);
+		ret = assvg_multipolygon((LWMPOLY *)geom, relative, precision);
 		break;
 	case COLLECTIONTYPE:
-		ret = assvg_collection((LWCOLLECTION*)geom, relative, precision);
+		ret = assvg_collection((LWCOLLECTION *)geom, relative, precision);
 		break;
 
 	default:
-		lwerror("lwgeom_to_svg: '%s' geometry type not supported",
-		        lwtype_name(type));
+		lwerror("lwgeom_to_svg: '%s' geometry type not supported", lwtype_name(type));
 	}
 
 	return ret;
 }
-
 
 /**
  * Point Geometry
@@ -109,16 +105,18 @@ assvg_point_size(__attribute__((__unused__)) const LWPOINT *point, int circle, i
 	size_t size;
 
 	size = (OUT_MAX_BYTES_DOUBLE + precision) * 2;
-	if (circle) size += sizeof("cx='' cy=''");
-	else size += sizeof("x='' y=''");
+	if (circle)
+		size += sizeof("cx='' cy=''");
+	else
+		size += sizeof("x='' y=''");
 
 	return size;
 }
 
 static size_t
-assvg_point_buf(const LWPOINT *point, char * output, int circle, int precision)
+assvg_point_buf(const LWPOINT *point, char *output, int circle, int precision)
 {
-	char *ptr=output;
+	char *ptr = output;
 	char x[OUT_DOUBLE_BUFFER_SIZE];
 	char y[OUT_DOUBLE_BUFFER_SIZE];
 	POINT2D pt;
@@ -128,10 +126,12 @@ assvg_point_buf(const LWPOINT *point, char * output, int circle, int precision)
 	lwprint_double(pt.x, precision, x);
 	lwprint_double(-pt.y, precision, y);
 
-	if (circle) ptr += sprintf(ptr, "x=\"%s\" y=\"%s\"", x, y);
-	else ptr += sprintf(ptr, "cx=\"%s\" cy=\"%s\"", x, y);
+	if (circle)
+		ptr += sprintf(ptr, "x=\"%s\" y=\"%s\"", x, y);
+	else
+		ptr += sprintf(ptr, "cx=\"%s\" cy=\"%s\"", x, y);
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -143,7 +143,6 @@ assvg_point(const LWPOINT *point, int circle, int precision)
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
 }
-
 
 /**
  * Line Geometry
@@ -161,9 +160,9 @@ assvg_line_size(const LWLINE *line, __attribute__((__unused__)) int relative, in
 }
 
 static size_t
-assvg_line_buf(const LWLINE *line, char * output, int relative, int precision)
+assvg_line_buf(const LWLINE *line, char *output, int relative, int precision)
 {
-	char *ptr=output;
+	char *ptr = output;
 
 	/* Start path with SVG MoveTo */
 	ptr += sprintf(ptr, "M ");
@@ -172,7 +171,7 @@ assvg_line_buf(const LWLINE *line, char * output, int relative, int precision)
 	else
 		ptr += pointArray_svg_abs(line->points, ptr, 1, precision);
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -185,7 +184,6 @@ assvg_line(const LWLINE *line, int relative, int precision)
 	return v;
 }
 
-
 /**
  * Polygon Geometry
  */
@@ -194,9 +192,9 @@ static size_t
 assvg_polygon_size(const LWPOLY *poly, __attribute__((__unused__)) int relative, int precision)
 {
 	uint32_t i;
-	size_t size=0;
+	size_t size = 0;
 
-	for (i=0; i<poly->nrings; i++)
+	for (i = 0; i < poly->nrings; i++)
 		size += pointArray_svg_size(poly->rings[i], precision) + sizeof(" ");
 	size += sizeof("M  Z") * poly->nrings;
 
@@ -204,29 +202,30 @@ assvg_polygon_size(const LWPOLY *poly, __attribute__((__unused__)) int relative,
 }
 
 static size_t
-assvg_polygon_buf(const LWPOLY *poly, char * output, int relative, int precision)
+assvg_polygon_buf(const LWPOLY *poly, char *output, int relative, int precision)
 {
 	uint32_t i;
-	char *ptr=output;
+	char *ptr = output;
 
-	for (i=0; i<poly->nrings; i++)
+	for (i = 0; i < poly->nrings; i++)
 	{
-		if (i) ptr += sprintf(ptr, " ");	/* Space beetween each ring */
-		ptr += sprintf(ptr, "M ");		/* Start path with SVG MoveTo */
+		if (i)
+			ptr += sprintf(ptr, " "); /* Space beetween each ring */
+		ptr += sprintf(ptr, "M ");        /* Start path with SVG MoveTo */
 
 		if (relative)
 		{
 			ptr += pointArray_svg_rel(poly->rings[i], ptr, 0, precision);
-			ptr += sprintf(ptr, " z");	/* SVG closepath */
+			ptr += sprintf(ptr, " z"); /* SVG closepath */
 		}
 		else
 		{
 			ptr += pointArray_svg_abs(poly->rings[i], ptr, 0, precision);
-			ptr += sprintf(ptr, " Z");	/* SVG closepath */
+			ptr += sprintf(ptr, " Z"); /* SVG closepath */
 		}
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -239,7 +238,6 @@ assvg_polygon(const LWPOLY *poly, int relative, int precision)
 	return v;
 }
 
-
 /**
  * Multipoint Geometry
  */
@@ -248,15 +246,15 @@ static size_t
 assvg_multipoint_size(const LWMPOINT *mpoint, int relative, int precision)
 {
 	const LWPOINT *point;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mpoint->ngeoms ; i++)
+	for (i = 0; i < mpoint->ngeoms; i++)
 	{
 		point = mpoint->geoms[i];
 		size += assvg_point_size(point, relative, precision);
 	}
-	size += sizeof(",") * --i;  /* Arbitrary comma separator */
+	size += sizeof(",") * --i; /* Arbitrary comma separator */
 
 	return size;
 }
@@ -266,16 +264,17 @@ assvg_multipoint_buf(const LWMPOINT *mpoint, char *output, int relative, int pre
 {
 	const LWPOINT *point;
 	uint32_t i;
-	char *ptr=output;
+	char *ptr = output;
 
-	for (i=0 ; i<mpoint->ngeoms ; i++)
+	for (i = 0; i < mpoint->ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, ",");  /* Arbitrary comma separator */
+		if (i)
+			ptr += sprintf(ptr, ","); /* Arbitrary comma separator */
 		point = mpoint->geoms[i];
 		ptr += assvg_point_buf(point, ptr, relative, precision);
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -288,7 +287,6 @@ assvg_multipoint(const LWMPOINT *mpoint, int relative, int precision)
 	return v;
 }
 
-
 /**
  * Multiline Geometry
  */
@@ -297,15 +295,20 @@ static size_t
 assvg_multiline_size(const LWMLINE *mline, int relative, int precision)
 {
 	const LWLINE *line;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mline->ngeoms ; i++)
+	uint32_t emitted = 0;
+	for (i = 0; i < mline->ngeoms; i++)
 	{
 		line = mline->geoms[i];
+		if (lwgeom_is_empty((LWGEOM *)line))
+			continue;
 		size += assvg_line_size(line, relative, precision);
+		emitted++;
 	}
-	size += sizeof(" ") * --i;   /* SVG whitespace Separator */
+	if (emitted > 1)
+		size += sizeof(" ") * (emitted - 1); /* SVG whitespace separators */
 
 	return size;
 }
@@ -315,16 +318,20 @@ assvg_multiline_buf(const LWMLINE *mline, char *output, int relative, int precis
 {
 	const LWLINE *line;
 	uint32_t i;
-	char *ptr=output;
+	uint32_t emitted = 0;
+	char *ptr = output;
 
-	for (i=0 ; i<mline->ngeoms ; i++)
+	for (i = 0; i < mline->ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, " ");  /* SVG whitespace Separator */
 		line = mline->geoms[i];
+		if (lwgeom_is_empty((LWGEOM *)line))
+			continue;
+		if (emitted++)
+			ptr += sprintf(ptr, " "); /* SVG whitespace separator */
 		ptr += assvg_line_buf(line, ptr, relative, precision);
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -337,7 +344,6 @@ assvg_multiline(const LWMLINE *mline, int relative, int precision)
 	return v;
 }
 
-
 /*
  * Multipolygon Geometry
  */
@@ -346,15 +352,15 @@ static size_t
 assvg_multipolygon_size(const LWMPOLY *mpoly, int relative, int precision)
 {
 	const LWPOLY *poly;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mpoly->ngeoms ; i++)
+	for (i = 0; i < mpoly->ngeoms; i++)
 	{
 		poly = mpoly->geoms[i];
 		size += assvg_polygon_size(poly, relative, precision);
 	}
-	size += sizeof(" ") * --i;   /* SVG whitespace Separator */
+	size += sizeof(" ") * --i; /* SVG whitespace Separator */
 
 	return size;
 }
@@ -364,16 +370,17 @@ assvg_multipolygon_buf(const LWMPOLY *mpoly, char *output, int relative, int pre
 {
 	const LWPOLY *poly;
 	uint32_t i;
-	char *ptr=output;
+	char *ptr = output;
 
-	for (i=0 ; i<mpoly->ngeoms ; i++)
+	for (i = 0; i < mpoly->ngeoms; i++)
 	{
-		if (i) ptr += sprintf(ptr, " ");  /* SVG whitespace Separator */
+		if (i)
+			ptr += sprintf(ptr, " "); /* SVG whitespace Separator */
 		poly = mpoly->geoms[i];
 		ptr += assvg_polygon_buf(poly, ptr, relative, precision);
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
 
 static lwvarlena_t *
@@ -386,20 +393,19 @@ assvg_multipolygon(const LWMPOLY *mpoly, int relative, int precision)
 	return v;
 }
 
-
 /**
-* Collection Geometry
-*/
+ * Collection Geometry
+ */
 
 static size_t
 assvg_collection_size(const LWCOLLECTION *col, int relative, int precision)
 {
 	uint32_t i = 0;
 	uint32_t n = 0;
-	size_t size=0;
+	size_t size = 0;
 	const LWGEOM *subgeom;
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		if (lwgeom_is_empty(subgeom))
@@ -411,7 +417,8 @@ assvg_collection_size(const LWCOLLECTION *col, int relative, int precision)
 	if (n)
 		size += sizeof(";") * (n - 1);
 
-	if (size == 0) size++; /* GEOMETRYCOLLECTION EMPTY, space for null terminator */
+	if (size == 0)
+		size++; /* GEOMETRYCOLLECTION EMPTY, space for null terminator */
 
 	return size;
 }
@@ -421,13 +428,13 @@ assvg_collection_buf(const LWCOLLECTION *col, char *output, int relative, int pr
 {
 	uint32_t i;
 	uint32_t n = 0;
-	char *ptr=output;
+	char *ptr = output;
 	const LWGEOM *subgeom;
 
 	/* EMPTY GEOMETRYCOLLECTION */
 	*ptr = '\0';
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		if (lwgeom_is_empty(subgeom))
@@ -450,88 +457,83 @@ assvg_collection(const LWCOLLECTION *col, int relative, int precision)
 	return v;
 }
 
-
 static size_t
 assvg_geom_buf(const LWGEOM *geom, char *output, int relative, int precision)
 {
     int type = geom->type;
-	char *ptr=output;
+    char *ptr = output;
 
-	switch (type)
-	{
-	case POINTTYPE:
-		ptr += assvg_point_buf((LWPOINT*)geom, ptr, relative, precision);
-		break;
+    switch (type)
+    {
+    case POINTTYPE:
+	    ptr += assvg_point_buf((LWPOINT *)geom, ptr, relative, precision);
+	    break;
 
-	case LINETYPE:
-		ptr += assvg_line_buf((LWLINE*)geom, ptr, relative, precision);
-		break;
+    case LINETYPE:
+	    ptr += assvg_line_buf((LWLINE *)geom, ptr, relative, precision);
+	    break;
 
-	case POLYGONTYPE:
-		ptr += assvg_polygon_buf((LWPOLY*)geom, ptr, relative, precision);
-		break;
+    case POLYGONTYPE:
+	    ptr += assvg_polygon_buf((LWPOLY *)geom, ptr, relative, precision);
+	    break;
 
-	case MULTIPOINTTYPE:
-		ptr += assvg_multipoint_buf((LWMPOINT*)geom, ptr, relative, precision);
-		break;
+    case MULTIPOINTTYPE:
+	    ptr += assvg_multipoint_buf((LWMPOINT *)geom, ptr, relative, precision);
+	    break;
 
-	case MULTILINETYPE:
-		ptr += assvg_multiline_buf((LWMLINE*)geom, ptr, relative, precision);
-		break;
+    case MULTILINETYPE:
+	    ptr += assvg_multiline_buf((LWMLINE *)geom, ptr, relative, precision);
+	    break;
 
-	case MULTIPOLYGONTYPE:
-		ptr += assvg_multipolygon_buf((LWMPOLY*)geom, ptr, relative, precision);
-		break;
+    case MULTIPOLYGONTYPE:
+	    ptr += assvg_multipolygon_buf((LWMPOLY *)geom, ptr, relative, precision);
+	    break;
 
-	default:
-		lwerror("assvg_geom_buf: '%s' geometry type not supported.",
-		        lwtype_name(type));
-	}
+    default:
+	    lwerror("assvg_geom_buf: '%s' geometry type not supported.", lwtype_name(type));
+    }
 
-	return (ptr-output);
+    return (ptr - output);
 }
-
 
 static size_t
 assvg_geom_size(const LWGEOM *geom, int relative, int precision)
 {
-    int type = geom->type;
+	int type = geom->type;
 	size_t size = 0;
 
 	switch (type)
 	{
 	case POINTTYPE:
-		size = assvg_point_size((LWPOINT*)geom, relative, precision);
+		size = assvg_point_size((LWPOINT *)geom, relative, precision);
 		break;
 
 	case LINETYPE:
-		size = assvg_line_size((LWLINE*)geom, relative, precision);
+		size = assvg_line_size((LWLINE *)geom, relative, precision);
 		break;
 
 	case POLYGONTYPE:
-		size = assvg_polygon_size((LWPOLY*)geom, relative, precision);
+		size = assvg_polygon_size((LWPOLY *)geom, relative, precision);
 		break;
 
 	case MULTIPOINTTYPE:
-		size = assvg_multipoint_size((LWMPOINT*)geom, relative, precision);
+		size = assvg_multipoint_size((LWMPOINT *)geom, relative, precision);
 		break;
 
 	case MULTILINETYPE:
-		size = assvg_multiline_size((LWMLINE*)geom, relative, precision);
+		size = assvg_multiline_size((LWMLINE *)geom, relative, precision);
 		break;
 
 	case MULTIPOLYGONTYPE:
-		size = assvg_multipolygon_size((LWMPOLY*)geom, relative, precision);
+		size = assvg_multipolygon_size((LWMPOLY *)geom, relative, precision);
 		break;
 
 	default:
-		lwerror("assvg_geom_size: '%s' geometry type not supported.",
-		        lwtype_name(type));
+		lwerror("assvg_geom_size: '%s' geometry type not supported.", lwtype_name(type));
 	}
 
 	return size;
 }
-
 
 static size_t
 pointArray_svg_rel(POINTARRAY *pa, char *output, int close_ring, int precision)
@@ -552,32 +554,34 @@ pointArray_svg_rel(POINTARRAY *pa, char *output, int close_ring, int precision)
 		f = pow(10, precision);
 	}
 
-	if (close_ring) end = pa->npoints;
-	else end = pa->npoints - 1;
+	if (close_ring)
+		end = pa->npoints;
+	else
+		end = pa->npoints - 1;
 
 	/* Starting point */
 	pt = getPoint2d_cp(pa, 0);
 
-	x = round(pt->x*f)/f;
-	y = round(pt->y*f)/f;
+	x = round(pt->x * f) / f;
+	y = round(pt->y * f) / f;
 
 	lwprint_double(x, precision, sx);
 	lwprint_double(-y, precision, sy);
-	ptr += sprintf(ptr,"%s %s l", sx, sy);
+	ptr += sprintf(ptr, "%s %s l", sx, sy);
 
 	/* accum */
 	accum_x = x;
 	accum_y = y;
 
 	/* All the following ones */
-	for (i=1 ; i < end ; i++)
+	for (i = 1; i < end; i++)
 	{
 		// lpt = pt;
 
 		pt = getPoint2d_cp(pa, i);
 
-		x = round(pt->x*f)/f;
-		y = round(pt->y*f)/f;
+		x = round(pt->x * f) / f;
+		y = round(pt->y * f) / f;
 		dx = x - accum_x;
 		dy = y - accum_y;
 
@@ -587,12 +591,11 @@ pointArray_svg_rel(POINTARRAY *pa, char *output, int close_ring, int precision)
 		accum_x += dx;
 		accum_y += dy;
 
-		ptr += sprintf(ptr," %s %s", sx, sy);
+		ptr += sprintf(ptr, " %s %s", sx, sy);
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
-
 
 /**
  * Returns maximum size of rendered pointarray in bytes.
@@ -608,30 +611,31 @@ pointArray_svg_abs(POINTARRAY *pa, char *output, int close_ring, int precision)
 
 	ptr = output;
 
-	if (close_ring) end = pa->npoints;
-	else end = pa->npoints - 1;
+	if (close_ring)
+		end = pa->npoints;
+	else
+		end = pa->npoints - 1;
 
-	for (i=0 ; i < end ; i++)
+	for (i = 0; i < end; i++)
 	{
 		getPoint2d_p(pa, i, &pt);
 
 		lwprint_double(pt.x, precision, x);
 		lwprint_double(-pt.y, precision, y);
 
-		if (i == 1) ptr += sprintf(ptr, " L ");
-		else if (i) ptr += sprintf(ptr, " ");
-		ptr += sprintf(ptr,"%s %s", x, y);
+		if (i == 1)
+			ptr += sprintf(ptr, " L ");
+		else if (i)
+			ptr += sprintf(ptr, " ");
+		ptr += sprintf(ptr, "%s %s", x, y);
 	}
 
-	return (ptr-output);
+	return (ptr - output);
 }
-
 
 /**
  * Returns maximum size of rendered pointarray in bytes.
  */
 static size_t
 pointArray_svg_size(POINTARRAY *pa, int precision)
-{
-	return (OUT_MAX_BYTES_DOUBLE + precision + sizeof(" ")) * 2 * pa->npoints + sizeof(" L ");
-}
+{ return (OUT_MAX_BYTES_DOUBLE + precision + sizeof(" ")) * 2 * pa->npoints + sizeof(" L "); }

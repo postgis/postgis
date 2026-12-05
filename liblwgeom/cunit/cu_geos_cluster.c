@@ -271,7 +271,7 @@ static void do_dbscan_test(struct dbscan_test_info test)
 	LWGEOM** geoms = WKTARRAY2LWGEOM(test.wkt_inputs, test.num_geoms);
 	UNIONFIND* uf = UF_create(test.num_geoms);
 	uint32_t* ids;
-	char* in_a_cluster;
+	char *in_a_cluster;
 	uint32_t i;
 
 	union_dbscan(geoms, test.num_geoms, uf, test.eps, test.min_points, &in_a_cluster);

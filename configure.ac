@@ -63,7 +63,7 @@ AC_SUBST([PICFLAGS])
 
 AC_LIBTOOL_COMPILER_OPTION([if $compiler supports -fno-math-errno], [_cv_nomatherrno], [-fno-math-errno], [], [CFLAGS="$CFLAGS -fno-math-errno"], [])
 AC_LIBTOOL_COMPILER_OPTION([if $compiler supports -fno-signed-zeros], [_cv_nosignedzeros], [-fno-signed-zeros], [], [CFLAGS="$CFLAGS -fno-signed-zeros"], [])
-AC_LIBTOOL_COMPILER_OPTION([if $compiler supports -std=gnu99], [_cv_std], -std=gnu99, [], [CFLAGS="-std=gnu99 $CFLAGS"], [])
+AC_LIBTOOL_COMPILER_OPTION([if $compiler supports -std=gnu11], [_cv_std], -std=gnu11, [], [CFLAGS="-std=gnu11 $CFLAGS"], [])
 
 
 dnl
@@ -476,11 +476,6 @@ if test "x$LIBLWGEOM_ONLY" = "xno"; then
   dnl Ensure that we are using PostgreSQL >= 9.6
   if test $POSTGIS_PGSQL_VERSION -lt 96; then
     AC_MSG_ERROR([PostGIS requires PostgreSQL >= 9.6])
-  fi
-
-  dnl Ensure that we are using PostgreSQL < 15
-  if test $POSTGIS_PGSQL_VERSION -gt 150; then
-    AC_MSG_ERROR([PostGIS requires PostgreSQL <= 15])
   fi
 
   HAVE_SPGIST=no

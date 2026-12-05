@@ -74,14 +74,12 @@ int main(int argc, char *argv[])
 	/* install the custom error handler */
 	lwgeom_set_handlers(0, 0, 0, cu_error_reporter, 0);
 
-	rt_set_handlers(
-		default_rt_allocator,
-		default_rt_reallocator,
-		default_rt_deallocator,
-		cu_error_reporter,
-		default_rt_info_handler,
-		default_rt_warning_handler
-	);
+	rt_set_handlers(default_rt_allocator,
+			default_rt_reallocator,
+			default_rt_deallocator,
+			cu_error_reporter,
+			default_rt_info_handler,
+			default_rt_warning_handler);
 
 	/* initialize the CUnit test registry */
 	if (CUE_SUCCESS != CU_initialize_registry())
@@ -202,6 +200,17 @@ int main(int argc, char *argv[])
 static void cu_error_reporter(const char *fmt, va_list ap) {
   vsnprintf (cu_error_msg, MAX_CUNIT_MSG_LENGTH, fmt, ap);
   cu_error_msg[MAX_CUNIT_MSG_LENGTH]='\0';
+}
+
+void
+cu_restore_rt_error_handler(void)
+{
+	rt_set_handlers(default_rt_allocator,
+			default_rt_reallocator,
+			default_rt_deallocator,
+			cu_error_reporter,
+			default_rt_info_handler,
+			default_rt_warning_handler);
 }
 
 void cu_error_msg_reset() {

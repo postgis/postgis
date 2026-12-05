@@ -15,7 +15,7 @@
 #include "c.h"              /* for UINT64_FORMAT and uint64 */
 #include "utils/builtins.h" /* for cstring_to_text */
 #include "utils/elog.h"
-#include "utils/memutils.h"  /* for TopMemoryContext */
+#include "utils/memutils.h" /* for TopMemoryContext */
 #include "utils/array.h"     /* for ArrayType */
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
 #include "lib/stringinfo.h"
@@ -53,7 +53,7 @@
  */
 PG_MODULE_MAGIC;
 
-LWT_BE_IFACE *be_iface;
+static LWT_BE_IFACE *be_iface;
 
 /*
  * Private data we'll use for this backend
@@ -75,7 +75,7 @@ struct LWT_BE_DATA_T {
 	int topoLoadFailMessageFlavor; /* 0:sql, 1:AddPoint */
 };
 
-LWT_BE_DATA be_data;
+static LWT_BE_DATA be_data;
 
 struct LWT_BE_TOPOLOGY_T {
 	LWT_BE_DATA *be_data;

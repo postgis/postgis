@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2021 Björn Harrtell <bjorn@wololo.org>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -167,16 +168,14 @@ get_column_type(Oid typoid)
 	case TEXTOID:
 	case VARCHAROID:
 		return flatgeobuf_column_type_string;
-	case JSONBOID:
-		return flatgeobuf_column_type_json;
-	case BYTEAOID:
-		return flatgeobuf_column_type_binary;
-	case DATEOID:
-	case TIMEOID:
-	case TIMESTAMPOID:
 	case TIMESTAMPTZOID:
 		return flatgeobuf_column_type_datetime;
 	}
+	/*
+	 * Only declare what encode_properties() can actually write.  Claiming a
+	 * column type it has no case for used to emit the column index with no
+	 * value after it, which shifts every following property in the feature.
+	 */
 	elog(ERROR, "flatgeobuf: get_column_type: '%d' column type not supported", typoid);
 }
 
@@ -196,6 +195,8 @@ inspect_table(struct flatgeobuf_agg_ctx *ctx)
 
 	columns = palloc(sizeof(flatgeobuf_column *) * natts);
 	ctx->tupdesc = tupdesc;
+	ctx->tuptype = tupType;
+	ctx->tuptypmod = tupTypmod;
 
 	// inspect columns
 	// NOTE: last element will be unused if geom attr is found
@@ -217,6 +218,8 @@ inspect_table(struct flatgeobuf_agg_ctx *ctx)
 		{
 			if (!geom_found && strcmp(key, ctx->geom_name) == 0)
 			{
+				if (typoid != postgis_oid(GEOMETRYOID))
+					elog(ERROR, "%s: Column '%s' is not of geometry type", __func__, key);
 				ctx->geom_index = i;
 				geom_found = true;
 				continue;
@@ -305,11 +308,15 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			continue;
 		datum = GetAttributeByNum(ctx->row, i + 1, &isnull);
 		if (isnull)
+		{
+			/* a NULL still occupies a column index, only the value is absent */
+			ci++;
 			continue;
+		}
+		typoid = getBaseType(TupleDescAttr(ctx->tupdesc, i)->atttypid);
 		ensure_properties_size(ctx, offset + sizeof(ci));
 		flatgeobuf_write_le16(ctx->ctx->properties + offset, ci);
 		offset += sizeof(ci);
-		typoid = getBaseType(TupleDescAttr(ctx->tupdesc, i)->atttypid);
 		switch (typoid)
 		{
 		case BOOLOID:
@@ -349,6 +356,7 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			offset += sizeof(double_value);
 			break;
 		case TEXTOID:
+		case VARCHAROID:
 			string_value = text_to_cstring(DatumGetTextP(datum));
 			len = strlen(string_value);
 			ensure_properties_size(ctx, offset + sizeof(len));
@@ -365,7 +373,11 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			const char *tzn = NULL;
 			TimestampTz timestamp;
 			timestamp = DatumGetTimestampTz(datum);
-			timestamp2tm(timestamp, &tz, &tm, &fsec, &tzn, NULL);
+			if (TIMESTAMP_NOT_FINITE(timestamp) ||
+			    timestamp2tm(timestamp, &tz, &tm, &fsec, &tzn, NULL) != 0)
+				ereport(ERROR,
+					(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+					 errmsg("ST_AsFlatGeobuf: cannot write infinite or out-of-range timestamp")));
 			string_value = palloc(MAXDATELEN + 1);
 			EncodeDateTime(&tm, fsec, true, tz, tzn, USE_ISO_DATES, string_value);
 			len = strlen(string_value);
@@ -391,11 +403,9 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 		ci++;
 	}
 
+	ctx->ctx->properties_len = offset;
 	if (offset > 0)
-	{
 		POSTGIS_DEBUGF(3, "offset %ld", offset);
-		ctx->ctx->properties_len = offset;
-	}
 }
 
 void
@@ -470,12 +480,12 @@ decode_properties(struct flatgeobuf_decode_ctx *ctx, Datum *values, bool *isnull
 			break;
 		}
 		case flatgeobuf_column_type_byte: {
-			int8_t value;
-			if (offset + sizeof(int8_t) > size)
+			char value;
+			if (offset + sizeof(char) > size)
 				elog(ERROR, "flatgeobuf: decode_properties: Invalid size for byte value");
-			memcpy(&value, data + offset, sizeof(int8_t));
-			values[ci] = Int8GetDatum(value);
-			offset += sizeof(int8_t);
+			memcpy(&value, data + offset, sizeof(char));
+			values[ci] = CharGetDatum(value);
+			offset += sizeof(char);
 			break;
 		}
 		case flatgeobuf_column_type_ubyte: {
@@ -579,10 +589,14 @@ decode_properties(struct flatgeobuf_decode_ctx *ctx, Datum *values, bool *isnull
 			int ftype[MAXDATEFIELDS];
 			int dtype;
 			int nf;
+			int rc;
 			struct pg_tm tt, *tm = &tt;
 			fsec_t fsec;
 			int tzp;
 			TimestampTz dttz;
+#if POSTGIS_PGSQL_VERSION >= 160
+			DateTimeErrorExtra extra;
+#endif
 			if (offset + sizeof(len) > size)
 				elog(ERROR, "flatgeobuf: decode_properties: Invalid size for datetime value");
 			len = flatgeobuf_read_le32(data + offset);
@@ -591,12 +605,40 @@ decode_properties(struct flatgeobuf_decode_ctx *ctx, Datum *values, bool *isnull
 				elog(ERROR, "flatgeobuf: decode_properties: datetime length exceeds buffer");
 			buf = palloc0((Size)len + 1);
 			memcpy(buf, (const char *)data + offset, len);
-			ParseDateTime((const char *)buf, workbuf, sizeof(workbuf), field, ftype, MAXDATEFIELDS, &nf);
-
-			DecodeDateTime(field, ftype, nf, &dtype, tm, &fsec, &tzp);
-			tm2timestamp(tm, fsec, &tzp, &dttz);
-			values[ci] = TimestampTzGetDatum(dttz);
 			offset += len;
+			while (len > 0 && buf[len - 1] == ' ')
+				buf[--len] = '\0';
+			if (ParseDateTime(
+				(const char *)buf, workbuf, sizeof(workbuf), field, ftype, MAXDATEFIELDS, &nf) != 0)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_DATETIME_FORMAT),
+					 errmsg("ST_FromFlatGeobuf: invalid datetime value \"%s\"", buf)));
+
+#if POSTGIS_PGSQL_VERSION >= 160
+			rc = DecodeDateTime(field, ftype, nf, &dtype, tm, &fsec, &tzp, &extra);
+#else
+			rc = DecodeDateTime(field, ftype, nf, &dtype, tm, &fsec, &tzp);
+#endif
+			if (rc != 0 || dtype != DTK_DATE || tm2timestamp(tm, fsec, &tzp, &dttz) != 0)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_DATETIME_FORMAT),
+					 errmsg("ST_FromFlatGeobuf: invalid datetime value \"%s\"", buf)));
+			/* The wire value is timestamptz; convert to the requested Datum representation. */
+			switch (getBaseType(TupleDescAttr(ctx->tupdesc, ci)->atttypid))
+			{
+			case DATEOID:
+				values[ci] = DirectFunctionCall1(timestamptz_date, TimestampTzGetDatum(dttz));
+				break;
+			case TIMEOID:
+				values[ci] = DirectFunctionCall1(timestamptz_time, TimestampTzGetDatum(dttz));
+				break;
+			case TIMESTAMPOID:
+				values[ci] = DirectFunctionCall1(timestamptz_timestamp, TimestampTzGetDatum(dttz));
+				break;
+			default:
+				values[ci] = TimestampTzGetDatum(dttz);
+				break;
+			}
 			break;
 		}
 		// TODO: find out how to handle string to jsonb Datum
@@ -700,6 +742,18 @@ flatgeobuf_agg_transfn(struct flatgeobuf_agg_ctx *ctx)
 
 	if (ctx->ctx->features_count == 0)
 		inspect_table(ctx);
+	/*
+	 * The column layout is cached from the first row, but a record argument
+	 * can change shape between rows (UNION ALL of differently shaped
+	 * ROW()s); reading a later row through it reinterprets its datums.
+	 * Row types that differ only in a column's typmod or collation describe
+	 * the same layout and are accepted.
+	 */
+	else if (!pg_rowtype_layout_matches(ctx->tuptype,
+					    ctx->tuptypmod,
+					    HeapTupleHeaderGetTypeId(ctx->row),
+					    HeapTupleHeaderGetTypMod(ctx->row)))
+		elog(ERROR, "flatgeobuf_agg_transfn: all rows must share the same column layout");
 
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
 	if (!isnull)

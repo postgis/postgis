@@ -23,15 +23,37 @@
  **********************************************************************/
 
 #include "effectivearea.h"
+#include <limits.h>
 
 EFFECTIVE_AREAS *
 initiate_effectivearea(const POINTARRAY *inpts)
 {
 	LWDEBUG(2, "Entered  initiate_effectivearea");
 	EFFECTIVE_AREAS *ea;
+	size_t initial_size, result_size;
+	if (inpts->npoints > INT_MAX || !lw_size_mul((size_t)inpts->npoints, sizeof(areanode), &initial_size) ||
+	    !lw_size_mul((size_t)inpts->npoints, sizeof(double), &result_size) || initial_size > LW_MAX_ALLOC_SIZE ||
+	    result_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("initiate_effectivearea: point count exceeds the maximum allocation size");
+		return NULL;
+	}
 	ea = lwalloc(sizeof(EFFECTIVE_AREAS));
-	ea->initial_arealist = lwalloc(inpts->npoints * sizeof(areanode));
-	ea->res_arealist = lwalloc(inpts->npoints * sizeof(double));
+	if (!ea)
+		return NULL;
+	ea->initial_arealist = lwalloc(initial_size);
+	ea->res_arealist = lwalloc(result_size);
+	if (!ea->initial_arealist || !ea->res_arealist)
+	{
+		lwerror("initiate_effectivearea: could not allocate point areas");
+		if (ea)
+		{
+			lwfree(ea->initial_arealist);
+			lwfree(ea->res_arealist);
+			lwfree(ea);
+		}
+		return NULL;
+	}
 	ea->inpts = inpts;
 	return ea;
 }
@@ -419,6 +441,8 @@ ptarray_set_effective_area(POINTARRAY *inpts, int avoid_collaps, int set_area, d
 	else
 		set_m = FLAGS_GET_M(inpts->flags);
 	ea = initiate_effectivearea(inpts);
+	if (!ea)
+		return NULL;
 
 	opts = ptarray_construct_empty(FLAGS_GET_Z(inpts->flags), set_m, inpts->npoints);
 

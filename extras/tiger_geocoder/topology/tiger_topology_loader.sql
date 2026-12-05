@@ -33,6 +33,8 @@ CREATE OR REPLACE FUNCTION tiger.topology_load_tiger(IN toponame varchar,
 $$
 DECLARE
 	var_sql text;
+	-- A per-backend name avoids colliding with a caller temp table or another session.
+	var_tmp_edge text := 'tmp_edge_' || pg_catalog.pg_backend_pid();
 	var_rgeom @extschema:postgis@.geometry;
 	var_statefp text;
 	var_rcnt bigint;
@@ -65,25 +67,25 @@ BEGIN
 							te AS t LEFT JOIN te As tl ON (t.tnidf = tl.tnidt AND t.tfidl = tl.tfidl)
 							 LEFT JOIN te As tr ON (t.tnidt = tr.tnidf AND t.tfidr = tr.tfidr)
 						';
-	EXECUTE var_sql USING var_statefp, var_rgeom, var_srid, var_precision;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_rgeom, var_srid, var_precision;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_rcnt::text || ' edges holding in temporary. ';
 	var_sql := 'ALTER TABLE tmp_edge ADD CONSTRAINT pk_tmp_edge PRIMARY KEY(edge_id );';
-	EXECUTE var_sql;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 	-- CREATE node indexes on temporary edges
 	var_sql := 'CREATE INDEX idx_tmp_edge_start_node ON tmp_edge USING btree (start_node ); CREATE INDEX idx_tmp_edge_end_node ON tmp_edge USING btree (end_node );';
 
-	EXECUTE var_sql;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 
 	-- CREATE face indexes on temporary edges
 	var_sql := 'CREATE INDEX idx_tmp_edge_left_face ON tmp_edge USING btree (left_face ); CREATE INDEX idx_tmp_edge_right_face ON tmp_edge USING btree (right_face );';
 
-	EXECUTE var_sql;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 
 	-- CREATE edge indexes on temporary edges
 	var_sql := 'CREATE INDEX idx_tmp_edge_next_left_edge ON tmp_edge USING btree (next_left_edge ); CREATE INDEX idx_tmp_edge_next_right_edge ON tmp_edge USING btree (next_right_edge);';
 
-	EXECUTE var_sql;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 
 	-- start load in faces
 	var_sql := 'INSERT INTO ' || quote_ident(toponame) || '.face(face_id, mbr)
@@ -93,7 +95,7 @@ BEGIN
 							(  tfid IN(SELECT left_face FROM tmp_edge)
 								OR tfid IN(SELECT right_face FROM tmp_edge) OR @extschema:postgis@.ST_Covers($2, the_geom) )
 						AND tfid NOT IN(SELECT face_id FROM ' || quote_ident(toponame) || '.face) ';
-	EXECUTE var_sql USING var_statefp, var_rgeom, var_srid;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_rgeom, var_srid;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_result || var_rcnt::text || ' faces added. ';
    -- end load in faces
@@ -117,7 +119,7 @@ BEGIN
 							ON (t.tnidf = tl.tnidt AND t.tfidl = tl.tfidl)
 		LEFT JOIN te As tr ON (t.tnidt = tr.tnidf AND t.tfidr = tr.tfidr)
 		';
-	EXECUTE var_sql USING var_statefp, var_srid, var_precision;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_srid, var_precision;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_result || var_rcnt::text || ' edges of faces added. ';
 	-- start load in nodes
@@ -133,7 +135,7 @@ BEGIN
 						WHERE n.node_id IS NULL) As f
 						WHERE tnid NOT IN(SELECT node_id FROM  ' || quote_ident(toponame) || '.node)
 				 ';
-	EXECUTE var_sql USING var_statefp, var_rgeom;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_rgeom;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_result || ' ' || var_rcnt::text || ' nodes added. ';
 
@@ -146,7 +148,7 @@ BEGIN
 						AND tfid IN(SELECT face_id FROM ' || quote_ident(toponame) || '.face)
 						) As f
 					WHERE @extschema:postgis@.ST_ContainsProperly(f.the_geom, @extschema:postgis@.ST_Transform(n.geom,4269)) ';
-	EXECUTE var_sql USING var_statefp, var_rgeom;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_rgeom;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_result || ' ' || var_rcnt::text || ' nodes contained in a face. ';
    -- end Mark nodes contained in faces
@@ -156,14 +158,14 @@ BEGIN
         UPDATE tmp_edge SET next_right_edge = -1*edge_id WHERE next_right_edge IS NULL OR next_right_edge NOT IN(SELECT edge_id FROM tmp_edge);
         UPDATE tmp_edge SET left_face = 0 WHERE left_face NOT IN(SELECT face_id FROM ' || quote_ident(toponame) || '.face);
         UPDATE tmp_edge SET right_face = 0 WHERE right_face NOT IN(SELECT face_id FROM ' || quote_ident(toponame) || '.face);';
-   EXECUTE var_sql;
+   EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 
    -- force edges start and end points to match the start and end nodes --
    var_sql := 'UPDATE tmp_edge SET geom = @extschema:postgis@.ST_SetPoint(@extschema:postgis@.ST_SetPoint(tmp_edge.geom, 0, s.geom), @extschema:postgis@.ST_NPoints(tmp_edge.geom) - 1,e.geom)
                 FROM ' || quote_ident(toponame) || '.node AS s, ' || quote_ident(toponame) || '.node As e
                 WHERE s.node_id = tmp_edge.start_node AND e.node_id = tmp_edge.end_node AND
                     ( NOT @extschema:postgis@.ST_Equals(s.geom, @extschema:postgis@.ST_StartPoint(tmp_edge.geom) ) OR NOT @extschema:postgis@.ST_Equals(e.geom, @extschema:postgis@.ST_EndPoint(tmp_edge.geom) ) ) '  ;
-    EXECUTE var_sql;
+    EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
     GET DIAGNOSTICS var_rcnt = ROW_COUNT;
     var_result := var_result || ' ' || var_rcnt::text || ' edge start end corrected. ';
    -- TODO: Load in edges --
@@ -174,11 +176,11 @@ BEGIN
 						tmp_edge AS t
 						WHERE t.edge_id NOT IN(SELECT edge_id FROM ' || quote_ident(toponame) || '.edge)
 					';
-	EXECUTE var_sql USING var_statefp, var_rgeom;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge) USING var_statefp, var_rgeom;
 	GET DIAGNOSTICS var_rcnt = ROW_COUNT;
 	var_result := var_result || ' ' || var_rcnt::text || ' edges added. ';
 	var_sql = 'DROP TABLE tmp_edge;';
-	EXECUTE var_sql;
+	EXECUTE pg_catalog.replace(var_sql, 'tmp_edge', var_tmp_edge);
 	RETURN var_result;
 END
 $$

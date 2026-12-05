@@ -164,7 +164,7 @@ inline uint64_t ReadUInt64(const uint8_t *data, uint8_t byte_width) {
     return ReadSizedScalar<uint64_t, uint8_t, uint16_t, uint32_t, uint64_t>(
              data, byte_width);
   #endif
-  // clang-format on
+	// clang-format on
 }
 
 inline double ReadDouble(const uint8_t *data, uint8_t byte_width) {
@@ -322,7 +322,7 @@ class FixedTypedVector : public Object {
   Type ElementType() { return type_; }
   uint8_t size() { return len_; }
 
- private:
+private:
   Type type_;
   uint8_t len_;
 };
@@ -367,24 +367,17 @@ void AppendToString(std::string &s, T &&v, bool keys_quoted) {
 
 class Reference {
  public:
-  Reference()
-      : data_(nullptr),
-        parent_width_(0),
-        byte_width_(BIT_WIDTH_8),
-        type_(FBT_NULL) {}
+   Reference() : data_(nullptr), parent_width_(0), byte_width_(BIT_WIDTH_8), type_(FBT_NULL) {}
 
-  Reference(const uint8_t *data, uint8_t parent_width, uint8_t byte_width,
-            Type type)
-      : data_(data),
-        parent_width_(parent_width),
-        byte_width_(byte_width),
-        type_(type) {}
+   Reference(const uint8_t *data, uint8_t parent_width, uint8_t byte_width, Type type)
+       : data_(data), parent_width_(parent_width), byte_width_(byte_width), type_(type)
+   {}
 
-  Reference(const uint8_t *data, uint8_t parent_width, uint8_t packed_type)
-      : data_(data), parent_width_(parent_width) {
-    byte_width_ = 1U << static_cast<BitWidth>(packed_type & 3);
-    type_ = static_cast<Type>(packed_type >> 2);
-  }
+   Reference(const uint8_t *data, uint8_t parent_width, uint8_t packed_type) : data_(data), parent_width_(parent_width)
+   {
+	   byte_width_ = 1U << static_cast<BitWidth>(packed_type & 3);
+	   type_ = static_cast<Type>(packed_type >> 2);
+   }
 
   Type GetType() const { return type_; }
 
@@ -572,10 +565,11 @@ class Reference {
       auto keys = m.Keys();
       auto vals = m.Values();
       for (size_t i = 0; i < keys.size(); i++) {
-        keys[i].ToString(true, keys_quoted, s);
-        s += ": ";
-        vals[i].ToString(true, keys_quoted, s);
-        if (i < keys.size() - 1) s += ", ";
+	      keys[i].ToString(true, keys_quoted, s);
+	      s += ": ";
+	      vals[i].ToString(true, keys_quoted, s);
+	      if (i < keys.size() - 1)
+		      s += ", ";
       }
       s += " }";
     } else if (IsVector()) {
@@ -871,9 +865,9 @@ inline Reference GetRoot(const uint8_t *buffer, size_t size) {
   return Reference(end, byte_width, packed_type);
 }
 
-inline Reference GetRoot(const std::vector<uint8_t> &buffer) {
-  return GetRoot(flatbuffers::vector_data(buffer), buffer.size());
-}
+inline Reference
+GetRoot(const std::vector<uint8_t> &buffer)
+{ return GetRoot(flatbuffers::vector_data(buffer), buffer.size()); }
 
 // Flags that configure how the Builder behaves.
 // The "Share" flags determine if the Builder automatically tries to pool
@@ -1067,9 +1061,7 @@ class Builder FLATBUFFERS_FINAL_CLASS {
   size_t Blob(const void *data, size_t len) {
     return CreateBlob(data, len, 0, FBT_BLOB);
   }
-  size_t Blob(const std::vector<uint8_t> &v) {
-    return CreateBlob(flatbuffers::vector_data(v), v.size(), 0, FBT_BLOB);
-  }
+  size_t Blob(const std::vector<uint8_t> &v) { return CreateBlob(flatbuffers::vector_data(v), v.size(), 0, FBT_BLOB); }
 
   // TODO(wvo): support all the FlexBuffer types (like flexbuffers::String),
   // e.g. Vector etc. Also in overloaded versions.
@@ -1121,27 +1113,24 @@ class Builder FLATBUFFERS_FINAL_CLASS {
     // step automatically when appliccable, and encourage people to write in
     // sorted fashion.
     // std::sort is typically already a lot faster on sorted data though.
-    auto dict =
-        reinterpret_cast<TwoValue *>(flatbuffers::vector_data(stack_) + start);
-    std::sort(dict, dict + len,
-              [&](const TwoValue &a, const TwoValue &b) -> bool {
-                auto as = reinterpret_cast<const char *>(
-                    flatbuffers::vector_data(buf_) + a.key.u_);
-                auto bs = reinterpret_cast<const char *>(
-                    flatbuffers::vector_data(buf_) + b.key.u_);
-                auto comp = strcmp(as, bs);
-                // We want to disallow duplicate keys, since this results in a
-                // map where values cannot be found.
-                // But we can't assert here (since we don't want to fail on
-                // random JSON input) or have an error mechanism.
-                // Instead, we set has_duplicate_keys_ in the builder to
-                // signal this.
-                // TODO: Have to check for pointer equality, as some sort
-                // implementation apparently call this function with the same
-                // element?? Why?
-                if (!comp && &a != &b) has_duplicate_keys_ = true;
-                return comp < 0;
-              });
+    auto dict = reinterpret_cast<TwoValue *>(flatbuffers::vector_data(stack_) + start);
+    std::sort(dict, dict + len, [&](const TwoValue &a, const TwoValue &b) -> bool {
+	    auto as = reinterpret_cast<const char *>(flatbuffers::vector_data(buf_) + a.key.u_);
+	    auto bs = reinterpret_cast<const char *>(flatbuffers::vector_data(buf_) + b.key.u_);
+	    auto comp = strcmp(as, bs);
+	    // We want to disallow duplicate keys, since this results in a
+	    // map where values cannot be found.
+	    // But we can't assert here (since we don't want to fail on
+	    // random JSON input) or have an error mechanism.
+	    // Instead, we set has_duplicate_keys_ in the builder to
+	    // signal this.
+	    // TODO: Have to check for pointer equality, as some sort
+	    // implementation apparently call this function with the same
+	    // element?? Why?
+	    if (!comp && &a != &b)
+		    has_duplicate_keys_ = true;
+	    return comp < 0;
+    });
     // First create a vector out of all keys.
     // TODO(wvo): if kBuilderFlagShareKeyVectors is true, see if we can share
     // the first vector.
@@ -1194,9 +1183,7 @@ class Builder FLATBUFFERS_FINAL_CLASS {
     Key(key);
     Vector(elems, len);
   }
-  template<typename T> void Vector(const std::vector<T> &vec) {
-    Vector(flatbuffers::vector_data(vec), vec.size());
-  }
+  template <typename T> void Vector(const std::vector<T> &vec) { Vector(flatbuffers::vector_data(vec), vec.size()); }
 
   template<typename F> size_t TypedVector(F f) {
     auto start = StartVector();
@@ -1597,11 +1584,9 @@ class Builder FLATBUFFERS_FINAL_CLASS {
   struct KeyOffsetCompare {
     explicit KeyOffsetCompare(const std::vector<uint8_t> &buf) : buf_(&buf) {}
     bool operator()(size_t a, size_t b) const {
-      auto stra =
-          reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + a);
-      auto strb =
-          reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + b);
-      return strcmp(stra, strb) < 0;
+	    auto stra = reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + a);
+	    auto strb = reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + b);
+	    return strcmp(stra, strb) < 0;
     }
     const std::vector<uint8_t> *buf_;
   };
@@ -1611,11 +1596,9 @@ class Builder FLATBUFFERS_FINAL_CLASS {
     explicit StringOffsetCompare(const std::vector<uint8_t> &buf)
         : buf_(&buf) {}
     bool operator()(const StringOffset &a, const StringOffset &b) const {
-      auto stra = reinterpret_cast<const char *>(
-          flatbuffers::vector_data(*buf_) + a.first);
-      auto strb = reinterpret_cast<const char *>(
-          flatbuffers::vector_data(*buf_) + b.first);
-      return strncmp(stra, strb, (std::min)(a.second, b.second) + 1) < 0;
+	    auto stra = reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + a.first);
+	    auto strb = reinterpret_cast<const char *>(flatbuffers::vector_data(*buf_) + b.first);
+	    return strncmp(stra, strb, (std::min)(a.second, b.second) + 1) < 0;
     }
     const std::vector<uint8_t> *buf_;
   };

@@ -23,7 +23,6 @@
  *
  **********************************************************************/
 
-
 #include "varint.h"
 #include "lwgeom_log.h"
 #include "liblwgeom.h"
@@ -206,5 +205,3 @@ int8_t unzigzag8(uint8_t val)
 		((int8_t)(val >> 1)) :
 		(-1 * (int8_t)((val+1) >> 1));
 }
-
-

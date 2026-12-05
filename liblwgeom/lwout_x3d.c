@@ -121,9 +121,7 @@ asx3d3_point_sb(const LWPOINT *point,
 
 static int
 asx3d3_line_coords_sb(const LWLINE *line, int precision, int opts, stringbuffer_t *sb)
-{
-	return ptarray_to_x3d3_sb(line->points, precision, opts, lwline_is_closed(line), sb);
-}
+{ return ptarray_to_x3d3_sb(line->points, precision, opts, lwline_is_closed(line), sb); }
 
 /* Calculate the coordIndex property of the IndexedLineSet for the multilinestring
 and add to string buffer */
@@ -184,7 +182,8 @@ asx3d3_mpoly_coordindex_sb(const LWMPOLY *psur, stringbuffer_t *sb)
 		patch = (LWPOLY *)psur->geoms[i];
 		for (l = 0; l < patch->nrings; l++)
 		{
-			np = patch->rings[l]->npoints - 1;
+			/* guard npoints - 1 underflow for an empty (0-point) ring */
+			np = patch->rings[l]->npoints ? patch->rings[l]->npoints - 1 : 0;
 			for (k = 0; k < np; k++)
 			{
 				if (k)
@@ -274,9 +273,7 @@ asx3d3_triangle_sb(const LWTRIANGLE *triangle,
 		   int opts,
 		   __attribute__((__unused__)) const char *defid,
 		   stringbuffer_t *sb)
-{
-	return ptarray_to_x3d3_sb(triangle->points, precision, opts, 1, sb);
-}
+{ return ptarray_to_x3d3_sb(triangle->points, precision, opts, 1, sb); }
 
 /*
  * Don't call this with single-geoms inspected!
@@ -384,6 +381,8 @@ asx3d3_psurface_sb(const LWPSURFACE *psur, int precision, int opts, const char *
 	for (i = 0; i < psur->ngeoms; i++)
 	{
 		patch = (LWPOLY *)psur->geoms[i];
+		if (patch->nrings == 0)
+			continue; /* skip empty patch; it has no rings */
 		np = patch->rings[0]->npoints - 1;
 		for (k = 0; k < np; k++)
 		{

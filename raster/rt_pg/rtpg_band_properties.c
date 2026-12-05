@@ -31,8 +31,6 @@
 #define _LARGEFILE64_SOURCE 1
 
 #include <postgres.h>
-#include <fmgr.h>
-#include <funcapi.h>
 #include <utils/builtins.h>  /* for text_to_cstring() */
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include "utils/array.h"     /* for ArrayType */
@@ -740,7 +738,8 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 
 			bmd[i].filesize = 0;
 			bmd[i].timestamp = 0;
-			if (bmd[i].bandpath && enable_outdb_rasters)
+			/* a stat must not reach where an open would not be allowed to */
+			if (bmd[i].bandpath && enable_outdb_rasters && rt_util_gdal_vsi_allowed(bmd[i].bandpath))
 			{
 				VSIStatBufL sStat;
 				if (VSIStatL(bmd[i].bandpath, &sStat) == 0)

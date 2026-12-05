@@ -17,3 +17,6 @@ geog_covered_poly_line_out|f
 geog_covers_self_point|t
 geog_covers_self_line|t
 geog_covers_self_polygon|t
+geog_covers_line_empty_member|t
+geog_covers_poly_empty_member|t
+empty_member_distance|f|t|111319.491|111319.491

@@ -4,6 +4,7 @@
  * http://trac.osgeo.org/postgis/wiki/WKTRaster
  *
  * Copyright (C) 2021 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -28,8 +29,8 @@
 #include "librtcore_internal.h"
 
 /******************************************************************************
-* rt_raster_gdal_warp()
-******************************************************************************/
+ * rt_raster_gdal_warp()
+ ******************************************************************************/
 
 typedef struct
 {
@@ -49,6 +50,29 @@ typedef struct
 
 } _rti_contour_arg;
 
+
+/* ---------------------------------------------------------------- */
+/* GDAL progress callback for PostGIS interrupt handling */
+/* ---------------------------------------------------------------- */
+
+int
+rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *pProgressArg)
+{
+	(void)dfComplete;
+	(void)pszMessage;
+	(void)pProgressArg;
+
+	if (_lwgeom_interrupt_callback)
+		(*_lwgeom_interrupt_callback)();
+
+	if (_lwgeom_interrupt_requested)
+	{
+		lwgeom_cancel_interrupt();
+		return FALSE;
+	}
+
+	return TRUE;
+}
 
 static void
 _rti_contour_arg_init(_rti_contour_arg* arg)
@@ -75,13 +99,12 @@ _rti_contour_arg_destroy(_rti_contour_arg* arg)
 	return FALSE;
 }
 
-
-
 /**
  * Return palloc'ed list of contours.
  * @param src_raster : raster to generate contour from
  * @param options : CSList of OPTION=VALUE strings for the
- *   contour routine, see https://gdal.org/api/gdal_alg.html?highlight=contour#_CPPv419GDALContourGenerate15GDALRasterBandHddiPdidPvii16GDALProgressFuncPv
+ *   contour routine, see
+ * https://gdal.org/api/gdal_alg.html?highlight=contour#_CPPv419GDALContourGenerate15GDALRasterBandHddiPdidPvii16GDALProgressFuncPv
  * @param src_srs : Coordinate reference system string for raster
  * @param ncontours : Output parameter for length of contour list
  * @param contours : Output palloc'ed list of contours, caller to free
@@ -158,18 +181,23 @@ int rt_raster_gdal_contour(
 	//   GDALProgressFunc pfnProgress, void *pProgressArg );
 
 	int use_no_data = 0;
-	double no_data_value = GDALGetRasterNoDataValue(hBand, &use_no_data);;
+	double no_data_value = GDALGetRasterNoDataValue(hBand, &use_no_data);
+	;
 
 	/* Run the contouring routine, filling up the OGR layer */
-	cplerr = GDALContourGenerate(
-		hBand,
-		contour_interval, contour_base,
-		fixed_level_count, fixed_levels,
-		use_no_data, no_data_value,
-		arg.dst.lyr, 0, 1, // OGRLayer, idFieldNum, elevFieldNum
-		NULL,              // GDALProgressFunc pfnProgress
-		NULL               // void *pProgressArg
-		);
+	cplerr = GDALContourGenerate(hBand,
+				     contour_interval,
+				     contour_base,
+				     fixed_level_count,
+				     fixed_levels,
+				     use_no_data,
+				     no_data_value,
+				     arg.dst.lyr,
+				     0,
+				     1,    // OGRLayer, idFieldNum, elevFieldNum
+				     NULL, // GDALProgressFunc pfnProgress
+				     NULL  // void *pProgressArg
+	);
 
 	if (cplerr != CE_None)
 		return _rti_contour_arg_destroy(&arg);
@@ -219,4 +247,3 @@ int rt_raster_gdal_contour(
 	/* Done */
 	return TRUE;
 }
-

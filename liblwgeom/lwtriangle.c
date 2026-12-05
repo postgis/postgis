@@ -111,9 +111,7 @@ lwtriangle_force_clockwise(LWTRIANGLE *triangle)
 
 int
 lwtriangle_is_clockwise(LWTRIANGLE *triangle)
-{
-	return !ptarray_isccw(triangle->points);
-}
+{ return !ptarray_isccw(triangle->points); }
 
 void
 lwtriangle_release(LWTRIANGLE *lwtriangle)

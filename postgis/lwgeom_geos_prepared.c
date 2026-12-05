@@ -338,8 +338,8 @@ PrepGeomCacheCleaner(GeomCache *cache)
 	return LW_SUCCESS;
 }
 
-static GeomCache*
-PrepGeomCacheAllocator()
+static GeomCache *
+PrepGeomCacheAllocator(void)
 {
 	PrepGeomCache* prepcache = palloc(sizeof(PrepGeomCache));
 	memset(prepcache, 0, sizeof(PrepGeomCache));

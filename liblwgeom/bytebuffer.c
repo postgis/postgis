@@ -35,6 +35,16 @@
 void
 bytebuffer_init_with_size(bytebuffer_t *s, size_t size)
 {
+	s->success = true;
+	s->capacity = BYTEBUFFER_STATICSIZE;
+	s->buf_start = s->buf_static;
+	s->readcursor = s->writecursor = s->buf_static;
+	if (size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("bytebuffer_init_with_size: buffer exceeds the maximum allocation size");
+		s->success = false;
+		return;
+	}
 	if ( size < BYTEBUFFER_STATICSIZE )
 	{
 		s->capacity = BYTEBUFFER_STATICSIZE;
@@ -65,25 +75,38 @@ bytebuffer_destroy_buffer(bytebuffer_t *s)
 }
 
 /**
-* If necessary, expand the bytebuffer_t internal buffer to accomodate the
+* If necessary, expand the bytebuffer_t internal buffer to accommodate the
 * specified additional size.
 */
-static inline void
+static inline bool
 bytebuffer_makeroom(bytebuffer_t *s, size_t size_to_add)
 {
-	LWDEBUGF(2,"Entered bytebuffer_makeroom with space need of %d", size_to_add);
+	LWDEBUGF(2, "Entered bytebuffer_makeroom with space need of %zu", size_to_add);
+	if (!s->success)
+		return false;
 	size_t current_write_size = (s->writecursor - s->buf_start);
 	size_t capacity = s->capacity;
-	size_t required_size = current_write_size + size_to_add;
+	size_t required_size;
+	if (!lw_size_add(current_write_size, size_to_add, &required_size) || required_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("bytebuffer_makeroom: buffer exceeds the maximum allocation size");
+		s->success = false;
+		return false;
+	}
 
-	LWDEBUGF(2,"capacity = %d and required size = %d",capacity ,required_size);
+	LWDEBUGF(2, "capacity = %zu and required size = %zu", capacity, required_size);
 	while (capacity < required_size)
-		capacity *= 2;
+	{
+		if (capacity > LW_MAX_ALLOC_SIZE / 2)
+			capacity = required_size;
+		else
+			capacity *= 2;
+	}
 
 	if ( capacity > s->capacity )
 	{
 		size_t current_read_size = (s->readcursor - s->buf_start);
-		LWDEBUGF(4,"We need to realloc more memory. New capacity is %d", capacity);
+		LWDEBUGF(4, "We need to realloc more memory. New capacity is %d", capacity);
 		if ( s->buf_start == s->buf_static )
 		{
 			s->buf_start = lwalloc(capacity);
@@ -97,7 +120,7 @@ bytebuffer_makeroom(bytebuffer_t *s, size_t size_to_add)
 		s->writecursor = s->buf_start + current_write_size;
 		s->readcursor = s->buf_start + current_read_size;
 	}
-	return;
+	return true;
 }
 
 /** Returns a copy of the internal buffer */
@@ -105,6 +128,11 @@ lwvarlena_t *
 bytebuffer_get_buffer_varlena(const bytebuffer_t *s)
 {
 	size_t bufsz = bytebuffer_getlength(s);
+	if (!s->success || bufsz > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror("bytebuffer_get_buffer_varlena: buffer exceeds the maximum varlena size");
+		return NULL;
+	}
 	lwvarlena_t *v = lwalloc(bufsz + LWVARHDRSZ);
 	memcpy(v->data, s->buf_start, bufsz);
 	LWSIZE_SET(v->size, bufsz + LWVARHDRSZ);
@@ -115,6 +143,12 @@ bytebuffer_get_buffer_varlena(const bytebuffer_t *s)
 const uint8_t*
 bytebuffer_get_buffer(const bytebuffer_t *s, size_t *buffer_length)
 {
+	if (!s->success)
+	{
+		if (buffer_length)
+			*buffer_length = 0;
+		return NULL;
+	}
 	if ( buffer_length )
 		*buffer_length = bytebuffer_getlength(s);
 	return s->buf_start;
@@ -127,7 +161,8 @@ void
 bytebuffer_append_byte(bytebuffer_t *s, const uint8_t val)
 {
 	LWDEBUGF(2,"Entered bytebuffer_append_byte with value %d", val);
-	bytebuffer_makeroom(s, 1);
+	if (!bytebuffer_makeroom(s, 1))
+		return;
 	*(s->writecursor)=val;
 	s->writecursor += 1;
 	return;
@@ -140,8 +175,14 @@ void
 bytebuffer_append_bytebuffer(bytebuffer_t *write_to,bytebuffer_t *write_from )
 {
 	LWDEBUG(2,"bytebuffer_append_bytebuffer");
+	if (!write_from->success)
+	{
+		write_to->success = false;
+		return;
+	}
 	size_t size = bytebuffer_getlength(write_from);
-	bytebuffer_makeroom(write_to, size);
+	if (!bytebuffer_makeroom(write_to, size))
+		return;
 	memcpy(write_to->writecursor, write_from->buf_start, size);
 	write_to->writecursor += size;
 	return;
@@ -153,7 +194,8 @@ bytebuffer_append_bytebuffer(bytebuffer_t *write_to,bytebuffer_t *write_from )
 void
 bytebuffer_append_varint(bytebuffer_t *b, const int64_t val)
 {
-	bytebuffer_makeroom(b, 16);
+	if (!bytebuffer_makeroom(b, 16))
+		return;
 	b->writecursor += varint_s64_encode_buf(val, b->writecursor);
 	return;
 }
@@ -164,7 +206,8 @@ bytebuffer_append_varint(bytebuffer_t *b, const int64_t val)
 void
 bytebuffer_append_uvarint(bytebuffer_t *b, const uint64_t val)
 {
-	bytebuffer_makeroom(b, 16);
+	if (!bytebuffer_makeroom(b, 16))
+		return;
 	b->writecursor += varint_u64_encode_buf(val, b->writecursor);
 	return;
 }
@@ -175,6 +218,8 @@ bytebuffer_append_uvarint(bytebuffer_t *b, const uint64_t val)
 size_t
 bytebuffer_getlength(const bytebuffer_t *s)
 {
+	if (!s->success)
+		return 0;
 	return (size_t)(s->writecursor - s->buf_start);
 }
 
@@ -269,7 +314,8 @@ void
 bytebuffer_append_bulk(bytebuffer_t *s, void * start, size_t size)
 {
 	LWDEBUGF(2,"bytebuffer_append_bulk with size %d",size);
-	bytebuffer_makeroom(s, size);
+	if (!bytebuffer_makeroom(s, size))
+		return;
 	memcpy(s->writecursor, start, size);
 	s->writecursor += size;
 	return;
@@ -292,7 +338,8 @@ bytebuffer_append_int(bytebuffer_t *buf, const int val, int swap)
 		lwerror("Machine int size is not %d bytes!", WKB_INT_SIZE);
 	}
 
-	bytebuffer_makeroom(buf, WKB_INT_SIZE);
+	if (!bytebuffer_makeroom(buf, WKB_INT_SIZE))
+		return;
 	/* Machine/request arch mismatch, so flip byte order */
 	if ( swap)
 	{
@@ -337,7 +384,8 @@ bytebuffer_append_double(bytebuffer_t *buf, const double val, int swap)
 		lwerror("Machine double size is not %d bytes!", WKB_DOUBLE_SIZE);
 	}
 
-	bytebuffer_makeroom(buf, WKB_DOUBLE_SIZE);
+	if (!bytebuffer_makeroom(buf, WKB_DOUBLE_SIZE))
+		return;
 
 	/* Machine/request arch mismatch, so flip byte order */
 	if ( swap )

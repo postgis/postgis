@@ -62,6 +62,10 @@ BEGIN
 	   OR standardized.name IS DISTINCT FROM 'MAIN' THEN
 		RAISE EXCEPTION 'scanner changed an address with trailing spaces';
 	END IF;
+	standardized := standardize_address('scanner_lex', 'scanner_gaz', 'scanner_rules', repeat('MAIN ', 70), '');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION 'scanner accepted too many morphemes';
+	END IF;
 END
 $scanner_bounds$;
 SELECT 'scanner_bounds_ok' AS scanner_bounds_ok;
@@ -115,9 +119,33 @@ END
 $$;
 NOTICE:  load_roles: failed to add rule 1 (7): 1 -1 5 -1 5 0
 NOTICE:  bad-rule-type: CreateStd: failed to load 't_bad_rule_type' for rules
+DO $long_house_number$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', repeat('0', 249) || ' Main St', 'Boston MA 02101');
+	IF standardized IS NULL OR standardized.house_num IS DISTINCT FROM '0' THEN
+		RAISE EXCEPTION 'long house number was not safely truncated: %', standardized;
+	END IF;
+END
+$long_house_number$;
+
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------
  security_bounds_ok
 (1 row)
-
+CREATE TEMP TABLE invalid_token_lex AS SELECT * FROM scanner_lex WHERE false;
+INSERT INTO invalid_token_lex VALUES (2, 1, 'BAD', 'SENTINEL', 30);
+DO $$
+DECLARE
+    result stdaddr;
+BEGIN
+    result := standardize_address('invalid_token_lex', 'scanner_gaz', 'scanner_rules', '1 BAD', '');
+    IF result.name IS DISTINCT FROM 'BAD' THEN
+        RAISE EXCEPTION 'invalid lexicon token affected output: %', result;
+    END IF;
+END
+$$;
+INSERT 0 1

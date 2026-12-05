@@ -43,43 +43,44 @@
  * Return Nth vertex in GEOSGeometry as a POINT.
  * May return NULL if the geometry has NO vertex.
  */
-GEOSGeometry* LWGEOM_GEOS_getPointN(const GEOSGeometry*, uint32_t);
-GEOSGeometry*
-LWGEOM_GEOS_getPointN(const GEOSGeometry* g_in, uint32_t n)
+GEOSGeometry *LWGEOM_GEOS_getPointN(const GEOSGeometry *, uint32_t);
+GEOSGeometry *
+LWGEOM_GEOS_getPointN(const GEOSGeometry *g_in, uint32_t n)
 {
 	uint32_t dims = 0;
-	const GEOSCoordSequence* seq_in;
+	const GEOSCoordSequence *seq_in;
 	GEOSCoordSeq seq_out;
 	double val;
 	uint32_t sz = 0;
 	int gn;
-	GEOSGeometry* ret;
+	GEOSGeometry *ret;
 
 	switch (GEOSGeomTypeId(g_in))
 	{
 	case GEOS_MULTIPOINT:
 	case GEOS_MULTILINESTRING:
 	case GEOS_MULTIPOLYGON:
-	case GEOS_GEOMETRYCOLLECTION:
-	{
+	case GEOS_GEOMETRYCOLLECTION: {
 		for (gn = 0; gn < GEOSGetNumGeometries(g_in); ++gn)
 		{
-			const GEOSGeometry* g = GEOSGetGeometryN(g_in, gn);
+			const GEOSGeometry *g = GEOSGetGeometryN(g_in, gn);
 			ret = LWGEOM_GEOS_getPointN(g, n);
-			if (ret) return ret;
+			if (ret)
+				return ret;
 		}
 		break;
 	}
 
-	case GEOS_POLYGON:
-	{
+	case GEOS_POLYGON: {
 		ret = LWGEOM_GEOS_getPointN(GEOSGetExteriorRing(g_in), n);
-		if (ret) return ret;
+		if (ret)
+			return ret;
 		for (gn = 0; gn < GEOSGetNumInteriorRings(g_in); ++gn)
 		{
-			const GEOSGeometry* g = GEOSGetInteriorRingN(g_in, gn);
+			const GEOSGeometry *g = GEOSGetInteriorRingN(g_in, gn);
 			ret = LWGEOM_GEOS_getPointN(g, n);
-			if (ret) return ret;
+			if (ret)
+				return ret;
 		}
 		break;
 	}
@@ -91,23 +92,34 @@ LWGEOM_GEOS_getPointN(const GEOSGeometry* g_in, uint32_t n)
 	}
 
 	seq_in = GEOSGeom_getCoordSeq(g_in);
-	if (!seq_in) return NULL;
-	if (!GEOSCoordSeq_getSize(seq_in, &sz)) return NULL;
-	if (!sz) return NULL;
+	if (!seq_in)
+		return NULL;
+	if (!GEOSCoordSeq_getSize(seq_in, &sz))
+		return NULL;
+	if (!sz)
+		return NULL;
 
-	if (!GEOSCoordSeq_getDimensions(seq_in, &dims)) return NULL;
+	if (!GEOSCoordSeq_getDimensions(seq_in, &dims))
+		return NULL;
 
 	seq_out = GEOSCoordSeq_create(1, dims);
-	if (!seq_out) return NULL;
+	if (!seq_out)
+		return NULL;
 
-	if (!GEOSCoordSeq_getX(seq_in, n, &val)) return NULL;
-	if (!GEOSCoordSeq_setX(seq_out, n, val)) return NULL;
-	if (!GEOSCoordSeq_getY(seq_in, n, &val)) return NULL;
-	if (!GEOSCoordSeq_setY(seq_out, n, val)) return NULL;
+	if (!GEOSCoordSeq_getX(seq_in, n, &val))
+		return NULL;
+	if (!GEOSCoordSeq_setX(seq_out, n, val))
+		return NULL;
+	if (!GEOSCoordSeq_getY(seq_in, n, &val))
+		return NULL;
+	if (!GEOSCoordSeq_setY(seq_out, n, val))
+		return NULL;
 	if (dims > 2)
 	{
-		if (!GEOSCoordSeq_getZ(seq_in, n, &val)) return NULL;
-		if (!GEOSCoordSeq_setZ(seq_out, n, val)) return NULL;
+		if (!GEOSCoordSeq_getZ(seq_in, n, &val))
+			return NULL;
+		if (!GEOSCoordSeq_setZ(seq_out, n, val))
+			return NULL;
 	}
 
 	return GEOSGeom_createPoint(seq_out);
@@ -366,8 +378,8 @@ lwcollection_make_geos_friendly(LWCOLLECTION* g)
 /*
  * Fully node given linework
  */
-static GEOSGeometry*
-LWGEOM_GEOS_nodeLines(const GEOSGeometry* lines)
+static GEOSGeometry *
+LWGEOM_GEOS_nodeLines(const GEOSGeometry *lines)
 {
 	/* GEOS3.7 GEOSNode fails on regression tests */
 	/* GEOS3.7 GEOSUnaryUnion fails on regression tests */
@@ -375,7 +387,8 @@ LWGEOM_GEOS_nodeLines(const GEOSGeometry* lines)
 	/* union of first point with geometry */
 	GEOSGeometry *unioned, *point;
 	point = LWGEOM_GEOS_getPointN(lines, 0);
-	if (!point) return NULL;
+	if (!point)
+		return NULL;
 	unioned = GEOSUnion(lines, point);
 	GEOSGeom_destroy(point);
 	return unioned;
@@ -385,19 +398,20 @@ LWGEOM_GEOS_nodeLines(const GEOSGeometry* lines)
  * We expect initGEOS being called already.
  * Will return NULL on error (expect error handler being called by then)
  */
-static GEOSGeometry*
-LWGEOM_GEOS_makeValidPolygon(const GEOSGeometry* gin)
+static GEOSGeometry *
+LWGEOM_GEOS_makeValidPolygon(const GEOSGeometry *gin)
 {
 	GEOSGeom gout;
 	GEOSGeom geos_bound;
 	GEOSGeom geos_cut_edges, geos_area, collapse_points;
-	GEOSGeometry* vgeoms[3]; /* One for area, one for cut-edges */
+	GEOSGeometry *vgeoms[3]; /* One for area, one for cut-edges */
 	unsigned int nvgeoms = 0;
 
 	assert(GEOSGeomTypeId(gin) == GEOS_POLYGON || GEOSGeomTypeId(gin) == GEOS_MULTIPOLYGON);
 
 	geos_bound = GEOSBoundary(gin);
-	if (!geos_bound) return NULL;
+	if (!geos_bound)
+		return NULL;
 
 	/* Use noded boundaries as initial "cut" edges */
 
@@ -412,8 +426,8 @@ LWGEOM_GEOS_makeValidPolygon(const GEOSGeometry* gin)
 	/* NOTE: the noding process may drop lines collapsing to points.
 	 *       We want to retrieve any of those */
 	{
-		GEOSGeometry* pi;
-		GEOSGeometry* po;
+		GEOSGeometry *pi;
+		GEOSGeometry *po;
 
 		pi = GEOSGeom_extractUniquePoints(geos_bound);
 		if (!pi)
@@ -464,10 +478,10 @@ LWGEOM_GEOS_makeValidPolygon(const GEOSGeometry* gin)
 	 */
 	while (GEOSGetNumGeometries(geos_cut_edges))
 	{
-		GEOSGeometry* new_area = 0;
-		GEOSGeometry* new_area_bound = 0;
-		GEOSGeometry* symdif = 0;
-		GEOSGeometry* new_cut_edges = 0;
+		GEOSGeometry *new_area = 0;
+		GEOSGeometry *new_area_bound = 0;
+		GEOSGeometry *symdif = 0;
+		GEOSGeometry *new_cut_edges = 0;
 
 #ifdef LWGEOM_PROFILE_MAKEVALID
 		lwnotice("ST_MakeValid: building area from %d edges", GEOSGetNumGeometries(geos_cut_edges));
@@ -590,22 +604,22 @@ LWGEOM_GEOS_makeValidPolygon(const GEOSGeometry* gin)
 	return gout;
 }
 
-static GEOSGeometry*
-LWGEOM_GEOS_makeValidLine(const GEOSGeometry* gin)
+static GEOSGeometry *
+LWGEOM_GEOS_makeValidLine(const GEOSGeometry *gin)
 {
-	GEOSGeometry* noded;
+	GEOSGeometry *noded;
 	noded = LWGEOM_GEOS_nodeLines(gin);
 	return noded;
 }
 
-static GEOSGeometry*
-LWGEOM_GEOS_makeValidMultiLine(const GEOSGeometry* gin)
+static GEOSGeometry *
+LWGEOM_GEOS_makeValidMultiLine(const GEOSGeometry *gin)
 {
-	GEOSGeometry** lines;
-	GEOSGeometry** points;
-	GEOSGeometry* mline_out = 0;
-	GEOSGeometry* mpoint_out = 0;
-	GEOSGeometry* gout = 0;
+	GEOSGeometry **lines;
+	GEOSGeometry **points;
+	GEOSGeometry *mline_out = 0;
+	GEOSGeometry *mpoint_out = 0;
+	GEOSGeometry *gout = 0;
 	uint32_t nlines = 0, nlines_alloc;
 	uint32_t npoints = 0;
 	uint32_t ngeoms = 0, nsubgeoms;
@@ -614,13 +628,13 @@ LWGEOM_GEOS_makeValidMultiLine(const GEOSGeometry* gin)
 	ngeoms = GEOSGetNumGeometries(gin);
 
 	nlines_alloc = ngeoms;
-	lines = lwalloc(sizeof(GEOSGeometry*) * nlines_alloc);
-	points = lwalloc(sizeof(GEOSGeometry*) * ngeoms);
+	lines = lwalloc(sizeof(GEOSGeometry *) * nlines_alloc);
+	points = lwalloc(sizeof(GEOSGeometry *) * ngeoms);
 
 	for (i = 0; i < ngeoms; ++i)
 	{
-		const GEOSGeometry* g = GEOSGetGeometryN(gin, i);
-		GEOSGeometry* vg;
+		const GEOSGeometry *g = GEOSGetGeometryN(gin, i);
+		GEOSGeometry *vg;
 		vg = LWGEOM_GEOS_makeValidLine(g);
 		/* Drop any invalid or empty geometry */
 		if (!vg)
@@ -639,10 +653,10 @@ LWGEOM_GEOS_makeValidMultiLine(const GEOSGeometry* gin)
 		{
 			nsubgeoms = GEOSGetNumGeometries(vg);
 			nlines_alloc += nsubgeoms;
-			lines = lwrealloc(lines, sizeof(GEOSGeometry*) * nlines_alloc);
+			lines = lwrealloc(lines, sizeof(GEOSGeometry *) * nlines_alloc);
 			for (j = 0; j < nsubgeoms; ++j)
 			{
-				const GEOSGeometry* gc = GEOSGetGeometryN(vg, j);
+				const GEOSGeometry *gc = GEOSGetGeometryN(vg, j);
 				/* NOTE: ownership of the cloned geoms will be
 				 *       taken by final collection */
 				lines[nlines++] = GEOSGeom_clone(gc);
@@ -695,11 +709,11 @@ LWGEOM_GEOS_makeValidMultiLine(const GEOSGeometry* gin)
  * We expect initGEOS being called already.
  * Will return NULL on error (expect error handler being called by then)
  */
-static GEOSGeometry*
-LWGEOM_GEOS_makeValidCollection(const GEOSGeometry* gin)
+static GEOSGeometry *
+LWGEOM_GEOS_makeValidCollection(const GEOSGeometry *gin)
 {
 	int nvgeoms;
-	GEOSGeometry** vgeoms;
+	GEOSGeometry **vgeoms;
 	GEOSGeom gout;
 	int i;
 
@@ -710,7 +724,7 @@ LWGEOM_GEOS_makeValidCollection(const GEOSGeometry* gin)
 		return 0;
 	}
 
-	vgeoms = lwalloc(sizeof(GEOSGeometry*) * nvgeoms);
+	vgeoms = lwalloc(sizeof(GEOSGeometry *) * nvgeoms);
 	if (!vgeoms)
 	{
 		lwerror("LWGEOM_GEOS_makeValidCollection: out of memory");
@@ -747,10 +761,10 @@ LWGEOM_GEOS_makeValidCollection(const GEOSGeometry* gin)
 	return gout;
 }
 
-GEOSGeometry*
-LWGEOM_GEOS_makeValid(const GEOSGeometry* gin)
+GEOSGeometry *
+LWGEOM_GEOS_makeValid(const GEOSGeometry *gin)
 {
-	GEOSGeometry* gout;
+	GEOSGeometry *gout;
 	char ret_char;
 #if POSTGIS_DEBUG_LEVEL >= 3
 	LWGEOM *geos_geom;
@@ -785,10 +799,8 @@ LWGEOM_GEOS_makeValid(const GEOSGeometry* gin)
 #if POSTGIS_DEBUG_LEVEL >= 3
 	geos_geom = GEOS2LWGEOM(gin, 0);
 	geom_ewkt = lwgeom_to_ewkt(geos_geom);
-	LWDEBUGF(3,
-		 "Geometry [%s] is still not valid: %s. Will try to clean up further.",
-		 geom_ewkt,
-		 lwgeom_geos_errmsg);
+	LWDEBUGF(
+	    3, "Geometry [%s] is still not valid: %s. Will try to clean up further.", geom_ewkt, lwgeom_geos_errmsg);
 	lwgeom_free(geos_geom);
 	lwfree(geom_ewkt);
 #endif
@@ -827,8 +839,7 @@ LWGEOM_GEOS_makeValid(const GEOSGeometry* gin)
 		break; /* we've done */
 
 	case GEOS_POLYGON:
-	case GEOS_MULTIPOLYGON:
-	{
+	case GEOS_MULTIPOLYGON: {
 		gout = LWGEOM_GEOS_makeValidPolygon(gin);
 		if (!gout) /* an exception or something */
 		{
@@ -839,8 +850,7 @@ LWGEOM_GEOS_makeValid(const GEOSGeometry* gin)
 		break; /* we've done */
 	}
 
-	case GEOS_GEOMETRYCOLLECTION:
-	{
+	case GEOS_GEOMETRYCOLLECTION: {
 		gout = LWGEOM_GEOS_makeValidCollection(gin);
 		if (!gout) /* an exception or something */
 		{
@@ -851,9 +861,8 @@ LWGEOM_GEOS_makeValid(const GEOSGeometry* gin)
 		break; /* we've done */
 	}
 
-	default:
-	{
-		char* typname = GEOSGeomType(gin);
+	default: {
+		char *typname = GEOSGeomType(gin);
 		lwnotice("ST_MakeValid: doesn't support geometry type: %s", typname);
 		GEOSFree(typname);
 		return NULL;

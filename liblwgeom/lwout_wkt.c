@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
 #include "stringbuffer.h"
@@ -103,7 +102,16 @@ static void ptarray_to_wkt_sb(const POINTARRAY *ptarray, stringbuffer_t *sb, int
 	if ( variant & ( WKT_ISO | WKT_EXTENDED ) )
 		dimensions = FLAGS_NDIMS(ptarray->flags);
 
-	stringbuffer_makeroom(sb, 2 + ((OUT_MAX_BYTES_DOUBLE + 1) * dimensions * ptarray->npoints));
+	size_t point_size;
+	size_t output_size;
+	if (!lw_size_mul((size_t)OUT_MAX_BYTES_DOUBLE + 1, (size_t)dimensions, &point_size) ||
+	    !lw_size_mul(point_size, ptarray->npoints, &point_size) || !lw_size_add(point_size, 2, &output_size) ||
+	    output_size > LW_MAX_ALLOC_SIZE || !stringbuffer_makeroom(sb, output_size))
+	{
+		lwerror("ptarray_to_wkt_sb: output exceeds the maximum allocation size");
+		sb->success = false;
+		return;
+	}
 	/* Opening paren? */
 	if ( ! (variant & WKT_NO_PARENS) )
 		stringbuffer_append_len(sb, "(", 1);
@@ -220,11 +228,10 @@ static void lwcircstring_to_wkt_sb(const LWCIRCSTRING *circ, stringbuffer_t *sb,
 	ptarray_to_wkt_sb(circ->points, sb, precision, variant);
 }
 
-
 /*
-* Multi-points do not wrap their sub-members in parens, unlike other multi-geometries.
-*   MULTPOINT(0 0, 1 1) instead of MULTIPOINT((0 0),(1 1))
-*/
+ * Multi-points do not wrap their sub-members in parens, unlike other multi-geometries.
+ *   MULTPOINT(0 0, 1 1) instead of MULTIPOINT((0 0),(1 1))
+ */
 static void lwmpoint_to_wkt_sb(const LWMPOINT *mpoint, stringbuffer_t *sb, int precision, uint8_t variant)
 {
 	uint32_t i = 0;
@@ -245,7 +252,7 @@ static void lwmpoint_to_wkt_sb(const LWMPOINT *mpoint, stringbuffer_t *sb, int p
 		if ( i > 0 )
 			stringbuffer_append_len(sb, ",", 1);
 		/* We don't want type strings or parens on our subgeoms */
-		lwpoint_to_wkt_sb(mpoint->geoms[i], sb, precision, variant | WKT_NO_PARENS | WKT_NO_TYPE );
+		lwpoint_to_wkt_sb(mpoint->geoms[i], sb, precision, variant | WKT_NO_PARENS | WKT_NO_TYPE);
 	}
 	stringbuffer_append_len(sb, ")", 1);
 }
@@ -575,8 +582,8 @@ static void lwtin_to_wkt_sb(const LWTIN *tin, stringbuffer_t *sb, int precision,
 }
 
 /*
-* POLYHEDRALSURFACE
-*/
+ * POLYHEDRALSURFACE
+ */
 static void lwpsurface_to_wkt_sb(const LWPSURFACE *psurf, stringbuffer_t *sb, int precision, uint8_t variant)
 {
 	uint32_t i = 0;
@@ -605,15 +612,17 @@ static void lwpsurface_to_wkt_sb(const LWPSURFACE *psurf, stringbuffer_t *sb, in
 	stringbuffer_append_len(sb, ")", 1);
 }
 
-
 /*
-* Generic GEOMETRY
-*/
+ * Generic GEOMETRY
+ */
 static void lwgeom_to_wkt_sb(const LWGEOM *geom, stringbuffer_t *sb, int precision, uint8_t variant)
 {
-	LWDEBUGF(4, "lwgeom_to_wkt_sb: type %s, hasz %d, hasm %d",
-		lwtype_name(geom->type), (geom->type),
-		FLAGS_GET_Z(geom->flags)?1:0, FLAGS_GET_M(geom->flags)?1:0);
+	LWDEBUGF(4,
+		 "lwgeom_to_wkt_sb: type %s, hasz %d, hasm %d",
+		 lwtype_name(geom->type),
+		 (geom->type),
+		 FLAGS_GET_Z(geom->flags) ? 1 : 0,
+		 FLAGS_GET_M(geom->flags) ? 1 : 0);
 
 	switch (geom->type)
 	{

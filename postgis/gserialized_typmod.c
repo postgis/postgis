@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -32,6 +33,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <errno.h>
+#include <limits.h>
 
 #include "utils/elog.h"
 #include "utils/array.h"
@@ -40,10 +42,9 @@
 #include "catalog/pg_type.h" /* for CSTRINGOID */
 
 #include "liblwgeom.h"         /* For standard geometry types. */
-#include "lwgeom_pg.h"       /* For debugging macros. */
-#include "geography.h"	     /* For utility functions. */
-#include "lwgeom_transform.h" /* for srid_is_latlon */
-
+#include "lwgeom_pg.h"         /* For debugging macros. */
+#include "geography.h"         /* For utility functions. */
+#include "lwgeom_transform.h"  /* for srid_is_latlon */
 
 Datum geography_typmod_in(PG_FUNCTION_ARGS);
 Datum geometry_typmod_in(PG_FUNCTION_ARGS);
@@ -117,6 +118,7 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	int32 typmod_type = TYPMOD_GET_TYPE(typmod);
 	int32 typmod_z = TYPMOD_GET_Z(typmod);
 	int32 typmod_m = TYPMOD_GET_M(typmod);
+	bool is_geodetic;
 
 	POSTGIS_DEBUG(2, "Entered function");
 
@@ -140,8 +142,11 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	{
 		LWPOINT *empty_point = lwpoint_construct_empty(geom_srid, geom_z, geom_m);
 		geom_type = POINTTYPE;
-		pfree(gser);
-		if ( gserialized_is_geodetic(gser) )
+		is_geodetic = gserialized_is_geodetic(gser);
+		/* Do not pfree(gser): it may be the caller's own datum. Count on the
+		 * caller memory context cleaning up the dangling gserialized (as the
+		 * MULTI-promotion branch below does). */
+		if ( is_geodetic )
 			gser = geography_serialize(lwpoint_as_lwgeom(empty_point));
 		else
 			gser = geometry_serialize(lwpoint_as_lwgeom(empty_point));
@@ -150,6 +155,10 @@ GSERIALIZED* postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod)
 	/* Typmod has a preference for SRID, but geometry does not? Harmonize the geometry SRID. */
 	if ( typmod_srid > 0 && geom_srid == 0 )
 	{
+		/* The input datum may be borrowed, so make a writable result first. */
+		GSERIALIZED *copy = palloc(VARSIZE(gser));
+		memcpy(copy, gser, VARSIZE(gser));
+		gser = copy;
 		gserialized_set_srid(gser, typmod_srid);
 		geom_srid = typmod_srid;
 	}
@@ -443,4 +452,3 @@ Datum postgis_typmod_srid(PG_FUNCTION_ARGS)
 		PG_RETURN_INT32(0);
 	PG_RETURN_INT32(TYPMOD_GET_SRID(typmod));
 }
-

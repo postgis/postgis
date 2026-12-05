@@ -23,8 +23,6 @@
  *
  **********************************************************************/
 
-
-
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
 
@@ -223,7 +221,7 @@ getPoint3dz_p(const POINTARRAY *pa, uint32_t n, POINT3DZ *op)
 		return 0;
 	}
 
-	//assert(n < pa->npoints); --causes point emtpy/point empty to crash
+	// assert(n < pa->npoints); --causes point emtpy/point empty to crash
 	if ( n>=pa->npoints )
 	{
 		lwnotice("%s [%d] called with n=%d and npoints=%d", __FILE__, __LINE__, n, pa->npoints);
@@ -444,13 +442,11 @@ void printPA(POINTARRAY *pa)
 	POINT4D pt;
 	char *mflag;
 
-
 	if ( FLAGS_GET_M(pa->flags) ) mflag = "M";
 	else mflag = "";
 
 	lwnotice("      POINTARRAY%s{", mflag);
-	lwnotice("                 ndims=%i,   ptsize=%zu",
-	         FLAGS_NDIMS(pa->flags), ptarray_point_size(pa));
+	lwnotice("                 ndims=%i,   ptsize=%zu", FLAGS_NDIMS(pa->flags), ptarray_point_size(pa));
 	lwnotice("                 npoints = %u", pa->npoints);
 
 	if (!pa)
@@ -650,7 +646,8 @@ void
 interpolate_point4d(const POINT4D *A, const POINT4D *B, POINT4D *I, double F)
 {
 #if PARANOIA_LEVEL > 0
-	if (F < 0 || F > 1) lwerror("interpolate_point4d: invalid F (%g)", F);
+	if (F < 0 || F > 1)
+		lwerror("interpolate_point4d: invalid F (%g)", F);
 #endif
 	I->x=A->x+((B->x-A->x)*F);
 	I->y=A->y+((B->y-A->y)*F);
@@ -661,13 +658,11 @@ interpolate_point4d(const POINT4D *A, const POINT4D *B, POINT4D *I, double F)
 
 int _lwgeom_interrupt_requested = 0;
 void
-lwgeom_request_interrupt() {
-  _lwgeom_interrupt_requested = 1;
-}
+lwgeom_request_interrupt()
+{ _lwgeom_interrupt_requested = 1; }
 void
-lwgeom_cancel_interrupt() {
-  _lwgeom_interrupt_requested = 0;
-}
+lwgeom_cancel_interrupt()
+{ _lwgeom_interrupt_requested = 0; }
 
 lwinterrupt_callback *_lwgeom_interrupt_callback = 0;
 lwinterrupt_callback *

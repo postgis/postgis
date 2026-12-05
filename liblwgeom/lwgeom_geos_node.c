@@ -22,7 +22,6 @@
  *
  **********************************************************************/
 
-
 #include "lwgeom_geos.h"
 #include "liblwgeom_internal.h"
 

@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2016-2017 Björn Harrtell <bjorn@wololo.org>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -45,7 +46,8 @@
 #define uthash_fatal(msg) lwerror("uthash: fatal error (out of memory)")
 #define uthash_malloc(sz) palloc(sz)
 #define uthash_free(ptr, sz) pfree(ptr)
-/* Note: set UTHASH_FUNCTION (not HASH_FUNCTION) to change the hash function */
+/* HASH_SAX avoids HASH_JEN's switch fallthrough warnings in macro expansions. */
+#define UTHASH_FUNCTION HASH_SAX
 #include "uthash.h"
 
 #include "vector_tile.pb-c.h"
@@ -86,9 +88,7 @@ c_int(enum mvt_cmd_id id, uint32_t count)
 
 static inline uint32_t
 p_int(int32_t value)
-{
-	return ((uint32_t)value << 1) ^ (value >> 31);
-}
+{ return ((uint32_t)value << 1) ^ (value >> 31); }
 
 static uint32_t
 encode_ptarray(__attribute__((__unused__)) mvt_agg_context *ctx,
@@ -124,6 +124,12 @@ encode_ptarray(__attribute__((__unused__)) mvt_agg_context *ctx,
 		c++;
 	}
 
+	/* An empty line or ring has no vertices: emitting the MOVE_TO/LINE_TO
+	 * headers here would write past the (zero-length) buffer and underflow
+	 * the c - 1 line count. Contribute nothing instead. */
+	if (type != MVT_POINT && c == 0)
+		return 0;
+
 	/* determine initial move and eventual line command */
 	if (type == MVT_POINT)
 	{
@@ -157,9 +163,8 @@ encode_point(mvt_agg_context *ctx, LWPOINT *point)
 {
 	VectorTile__Tile__Feature *feature = ctx->feature;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POINT;
-	feature->n_geometry = 3;
 	feature->geometry = palloc(sizeof(*feature->geometry) * 3);
-	encode_ptarray_initial(ctx, MVT_POINT, point->point, feature->geometry);
+	feature->n_geometry = encode_ptarray_initial(ctx, MVT_POINT, point->point, feature->geometry);
 }
 
 static void
@@ -212,7 +217,7 @@ encode_poly(mvt_agg_context *ctx, LWPOLY *lwpoly)
 	VectorTile__Tile__Feature *feature = ctx->feature;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwpoly->nrings; i++)
-		c += 3 + ((lwpoly->rings[i]->npoints - 1) * 2);
+		c += 3 + ((lwpoly->rings[i]->npoints ? lwpoly->rings[i]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwpoly->nrings; i++)
 		offset += encode_ptarray(ctx, MVT_RING, lwpoly->rings[i], feature->geometry + offset, &px, &py);
@@ -230,7 +235,7 @@ encode_mpoly(mvt_agg_context *ctx, LWMPOLY *lwmpoly)
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
-			c += 3 + ((poly->rings[j]->npoints - 1) * 2);
+			c += 3 + ((poly->rings[j]->npoints ? poly->rings[j]->npoints - 1 : 0) * 2);
 	feature->geometry = palloc(sizeof(*feature->geometry) * c);
 	for (i = 0; i < lwmpoly->ngeoms; i++)
 		for (j = 0; poly = lwmpoly->geoms[i], j < poly->nrings; j++)
@@ -268,7 +273,30 @@ get_tuple_desc(mvt_agg_context *ctx)
 	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
 	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
 	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
+	ctx->column_cache.tuptype = tupType;
+	ctx->column_cache.tuptypmod = tupTypmod;
 	return tupdesc;
+}
+
+/*
+ * The column layout is cached from the first row, but a record argument can
+ * change shape between rows (UNION ALL of differently shaped ROW()s).
+ * Deforming a later row with the first row's descriptor reinterprets its
+ * datums, so refuse the mismatch instead.
+ *
+ * Rows whose row types differ only in a column's typmod or collation are the
+ * same layout and are accepted: that is what a UNION ALL of a typed and an
+ * untyped geometry column looks like, and it is the ordinary shape of a tile
+ * query.
+ */
+static void
+check_tuple_desc(mvt_agg_context *ctx)
+{
+	if (!pg_rowtype_layout_matches(ctx->column_cache.tuptype,
+				       ctx->column_cache.tuptypmod,
+				       HeapTupleHeaderGetTypeId(ctx->row),
+				       HeapTupleHeaderGetTypMod(ctx->row)))
+		elog(ERROR, "mvt_agg_transfn: all rows must share the same column layout");
 }
 
 static uint32_t
@@ -743,7 +771,9 @@ parse_values(mvt_agg_context *ctx)
 			add_value_as_string(ctx, text_to_cstring(DatumGetTextP(datum)), tags, k);
 			break;
 		case CSTRINGOID:
-			add_value_as_string(ctx, DatumGetCString(datum), tags, k);
+			/* add_value_as_string takes ownership of the string; the Datum may
+			 * point into tuple storage, so pass an owned copy. */
+			add_value_as_string(ctx, pstrdup(DatumGetCString(datum)), tags, k);
 			break;
 		default:
 			parse_datum_as_string(ctx, typoid, datum, tags, k);
@@ -867,6 +897,7 @@ mvt_clip_and_validate_geos(LWGEOM *lwgeom, uint8_t basic_type, uint32_t extent, 
 	{
 		gridspec grid = {0, 0, 0, 0, 1, 1, 0, 0};
 		GBOX bgbox;
+		bgbox.flags = 0;
 		bgbox.xmax = bgbox.ymax = (double)extent + (double)buffer;
 		bgbox.xmin = bgbox.ymin = -(double)buffer;
 		bgbox.flags = 0;
@@ -1029,6 +1060,11 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 	/*	VectorTile__Tile__Feature **features = layer->features; */
 	POSTGIS_DEBUG(2, "mvt_agg_transfn called");
 
+	if (ctx->geom_index == UINT32_MAX)
+		parse_column_keys(ctx);
+	else
+		check_tuple_desc(ctx);
+
 	if (layer->n_features >= ctx->features_capacity)
 	{
 		size_t new_capacity = ctx->features_capacity * 2;
@@ -1036,9 +1072,6 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 		ctx->features_capacity = new_capacity;
 		POSTGIS_DEBUGF(3, "mvt_agg_transfn new_capacity: %zd", new_capacity);
 	}
-
-	if (ctx->geom_index == UINT32_MAX)
-		parse_column_keys(ctx);
 
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
 	POSTGIS_DEBUGF(3, "mvt_agg_transfn ctx->geom_index: %d", ctx->geom_index);
@@ -1049,6 +1082,12 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 		POSTGIS_DEBUG(3, "mvt_agg_transfn got null geom");
 		return;
 	}
+
+	if (ctx->column_cache.column_oid[ctx->geom_index] != postgis_oid(GEOMETRYOID))
+		elog(ERROR,
+		     "%s: Column '%s' is not of geometry type",
+		     __func__,
+		     TupleDescAttr(ctx->column_cache.tupdesc, ctx->geom_index)->attname.data);
 
 	feature = palloc(sizeof(*feature));
 	vector_tile__tile__feature__init(feature);
@@ -1083,6 +1122,288 @@ mvt_ctx_to_tile(mvt_agg_context *ctx)
 	return tile;
 }
 
+/*
+ * The tile is written directly, in the bytes vector_tile__tile__pack writes:
+ * fields in number order, packed repeated fields and minimal varints.
+ * protobuf-c gets there by walking its field descriptors for every feature
+ * and every value, twice. A tile with unknown fields, which only an unpacked
+ * foreign tile could carry, is still packed by protobuf-c.
+ */
+typedef struct {
+	size_t size;
+	size_t tags_size;
+	size_t geometry_size;
+} mvt_feature_size;
+
+typedef struct {
+	size_t size;
+	mvt_feature_size *features;
+	size_t *values;
+} mvt_layer_size;
+
+static inline size_t
+mvt_varint_size(uint64_t v)
+{
+	size_t n = 1;
+	while (v >= 0x80)
+	{
+		v >>= 7;
+		n++;
+	}
+	return n;
+}
+
+static inline uint8_t *
+mvt_put_varint(uint8_t *p, uint64_t v)
+{
+	while (v >= 0x80)
+	{
+		*p++ = (uint8_t)(v | 0x80);
+		v >>= 7;
+	}
+	*p++ = (uint8_t)v;
+	return p;
+}
+
+static inline uint8_t *
+mvt_put_fixed(uint8_t *p, uint64_t v, int bytes)
+{
+	int i;
+	for (i = 0; i < bytes; i++)
+		*p++ = (uint8_t)(v >> (8 * i));
+	return p;
+}
+
+static inline uint64_t
+mvt_zigzag64(int64_t v)
+{ return ((uint64_t)v << 1) ^ (uint64_t)(v >> 63); }
+
+/* Size of a length-delimited field with a one-byte tag */
+static inline size_t
+mvt_field_size(size_t len)
+{ return 1 + mvt_varint_size(len) + len; }
+
+static inline size_t
+mvt_packed_size(const uint32_t *v, size_t n)
+{
+	size_t s = 0, i;
+	for (i = 0; i < n; i++)
+		s += mvt_varint_size(v[i]);
+	return s;
+}
+
+static inline uint8_t *
+mvt_put_bytes(uint8_t *p, uint8_t tag, const char *s, size_t len)
+{
+	*p++ = tag;
+	p = mvt_put_varint(p, len);
+	memcpy(p, s, len);
+	return p + len;
+}
+
+static size_t
+mvt_value_size(const VectorTile__Tile__Value *v)
+{
+	switch (v->test_oneof_case)
+	{
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE:
+		return mvt_field_size(strlen(v->string_value));
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE:
+		return 1 + 4;
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE:
+		return 1 + 8;
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_INT_VALUE:
+		return 1 + mvt_varint_size((uint64_t)v->int_value);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_UINT_VALUE:
+		return 1 + mvt_varint_size(v->uint_value);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_SINT_VALUE:
+		return 1 + mvt_varint_size(mvt_zigzag64(v->sint_value));
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_BOOL_VALUE:
+		return 1 + 1;
+	default:
+		return 0;
+	}
+}
+
+static uint8_t *
+mvt_put_value(uint8_t *p, const VectorTile__Tile__Value *v)
+{
+	union {
+		float f;
+		uint32_t u;
+	} f32;
+	union {
+		double d;
+		uint64_t u;
+	} f64;
+
+	switch (v->test_oneof_case)
+	{
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE:
+		return mvt_put_bytes(p, (1 << 3) | 2, v->string_value, strlen(v->string_value));
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE:
+		*p++ = (2 << 3) | 5;
+		f32.f = v->float_value;
+		return mvt_put_fixed(p, f32.u, 4);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE:
+		*p++ = (3 << 3) | 1;
+		f64.d = v->double_value;
+		return mvt_put_fixed(p, f64.u, 8);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_INT_VALUE:
+		*p++ = (4 << 3);
+		return mvt_put_varint(p, (uint64_t)v->int_value);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_UINT_VALUE:
+		*p++ = (5 << 3);
+		return mvt_put_varint(p, v->uint_value);
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_SINT_VALUE:
+		*p++ = (6 << 3);
+		return mvt_put_varint(p, mvt_zigzag64(v->sint_value));
+	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_BOOL_VALUE:
+		*p++ = (7 << 3);
+		*p++ = v->bool_value ? 1 : 0;
+		return p;
+	default:
+		return p;
+	}
+}
+
+static size_t
+mvt_feature_size_of(const VectorTile__Tile__Feature *f, mvt_feature_size *fs)
+{
+	size_t s = 0;
+	if (f->has_id)
+		s += 1 + mvt_varint_size(f->id);
+	fs->tags_size = mvt_packed_size(f->tags, f->n_tags);
+	if (f->n_tags)
+		s += mvt_field_size(fs->tags_size);
+	s += 1 + mvt_varint_size((uint64_t)(int64_t)(int32_t)f->type);
+	fs->geometry_size = mvt_packed_size(f->geometry, f->n_geometry);
+	if (f->n_geometry)
+		s += mvt_field_size(fs->geometry_size);
+	fs->size = s;
+	return s;
+}
+
+static uint8_t *
+mvt_put_feature(uint8_t *p, const VectorTile__Tile__Feature *f, const mvt_feature_size *fs)
+{
+	size_t i;
+	if (f->has_id)
+	{
+		*p++ = (1 << 3);
+		p = mvt_put_varint(p, f->id);
+	}
+	if (f->n_tags)
+	{
+		*p++ = (2 << 3) | 2;
+		p = mvt_put_varint(p, fs->tags_size);
+		for (i = 0; i < f->n_tags; i++)
+			p = mvt_put_varint(p, f->tags[i]);
+	}
+	*p++ = (3 << 3);
+	p = mvt_put_varint(p, (uint64_t)(int64_t)(int32_t)f->type);
+	if (f->n_geometry)
+	{
+		*p++ = (4 << 3) | 2;
+		p = mvt_put_varint(p, fs->geometry_size);
+		for (i = 0; i < f->n_geometry; i++)
+			p = mvt_put_varint(p, f->geometry[i]);
+	}
+	return p;
+}
+
+/* Sizes the layer, or returns false when a message in it has unknown fields */
+static bool
+mvt_layer_size_of(const VectorTile__Tile__Layer *l, mvt_layer_size *ls)
+{
+	size_t s = mvt_field_size(strlen(l->name)), i;
+
+	if (l->base.n_unknown_fields)
+		return false;
+	ls->features = palloc(sizeof(mvt_feature_size) * (l->n_features ? l->n_features : 1));
+	ls->values = palloc(sizeof(size_t) * (l->n_values ? l->n_values : 1));
+	for (i = 0; i < l->n_features; i++)
+	{
+		if (l->features[i]->base.n_unknown_fields)
+			return false;
+		s += mvt_field_size(mvt_feature_size_of(l->features[i], &ls->features[i]));
+	}
+	for (i = 0; i < l->n_keys; i++)
+		s += mvt_field_size(strlen(l->keys[i]));
+	for (i = 0; i < l->n_values; i++)
+	{
+		if (l->values[i]->base.n_unknown_fields)
+			return false;
+		ls->values[i] = mvt_value_size(l->values[i]);
+		s += mvt_field_size(ls->values[i]);
+	}
+	s += 1 + mvt_varint_size(l->extent);
+	s += 1 + mvt_varint_size(l->version);
+	ls->size = s;
+	return true;
+}
+
+static uint8_t *
+mvt_put_layer(uint8_t *p, const VectorTile__Tile__Layer *l, const mvt_layer_size *ls)
+{
+	size_t i;
+	p = mvt_put_bytes(p, (1 << 3) | 2, l->name, strlen(l->name));
+	for (i = 0; i < l->n_features; i++)
+	{
+		*p++ = (2 << 3) | 2;
+		p = mvt_put_varint(p, ls->features[i].size);
+		p = mvt_put_feature(p, l->features[i], &ls->features[i]);
+	}
+	for (i = 0; i < l->n_keys; i++)
+		p = mvt_put_bytes(p, (3 << 3) | 2, l->keys[i], strlen(l->keys[i]));
+	for (i = 0; i < l->n_values; i++)
+	{
+		*p++ = (4 << 3) | 2;
+		p = mvt_put_varint(p, ls->values[i]);
+		p = mvt_put_value(p, l->values[i]);
+	}
+	*p++ = (5 << 3);
+	p = mvt_put_varint(p, l->extent);
+	*p++ = (15 << 3);
+	p = mvt_put_varint(p, l->version);
+	return p;
+}
+
+static bytea *
+mvt_tile_pack(const VectorTile__Tile *tile)
+{
+	mvt_layer_size *ls = palloc(sizeof(mvt_layer_size) * (tile->n_layers ? tile->n_layers : 1));
+	size_t len = 0, i;
+	uint8_t *p;
+	bytea *ba;
+
+	for (i = 0; i < tile->n_layers && !tile->base.n_unknown_fields; i++)
+	{
+		if (!mvt_layer_size_of(tile->layers[i], &ls[i]))
+			break;
+		len += mvt_field_size(ls[i].size);
+	}
+	if (tile->base.n_unknown_fields || i < tile->n_layers)
+	{
+		len = vector_tile__tile__get_packed_size(tile);
+		ba = palloc(VARHDRSZ + len);
+		vector_tile__tile__pack(tile, (uint8_t *)VARDATA(ba));
+		SET_VARSIZE(ba, VARHDRSZ + len);
+		return ba;
+	}
+
+	ba = palloc(VARHDRSZ + len);
+	SET_VARSIZE(ba, VARHDRSZ + len);
+	p = (uint8_t *)VARDATA(ba);
+	for (i = 0; i < tile->n_layers; i++)
+	{
+		*p++ = (3 << 3) | 2;
+		p = mvt_put_varint(p, ls[i].size);
+		p = mvt_put_layer(p, tile->layers[i], &ls[i]);
+	}
+	return ba;
+}
+
 static bytea *
 mvt_ctx_to_bytea(mvt_agg_context *ctx)
 {
@@ -1090,7 +1411,6 @@ mvt_ctx_to_bytea(mvt_agg_context *ctx)
 	/* We should only have a filled slot when all the work of building */
 	/* out the data is complete, so after a serialize/deserialize cycle */
 	/* or after a context combine */
-	size_t len;
 	bytea *ba;
 
 	if (!ctx)
@@ -1107,17 +1427,13 @@ mvt_ctx_to_bytea(mvt_agg_context *ctx)
 	/* Zero features => empty bytea output */
 	if (ctx->layer && ctx->layer->n_features == 0)
 	{
-		bytea *ba = palloc(VARHDRSZ);
+		ba = palloc(VARHDRSZ);
 		SET_VARSIZE(ba, VARHDRSZ);
 		return ba;
 	}
 
 	/* Serialize the Tile */
-	len = VARHDRSZ + vector_tile__tile__get_packed_size(ctx->tile);
-	ba = palloc(len);
-	vector_tile__tile__pack(ctx->tile, (uint8_t *)VARDATA(ba));
-	SET_VARSIZE(ba, len);
-	return ba;
+	return mvt_tile_pack(ctx->tile);
 }
 
 bytea *

@@ -88,12 +88,12 @@ inline size_t GetTypeSizeInline(reflection::BaseType base_type, int type_index,
 }
 
 // Get the root, regardless of what type it is.
-inline Table *GetAnyRoot(uint8_t *flatbuf) {
-  return GetMutableRoot<Table>(flatbuf);
-}
-inline const Table *GetAnyRoot(const uint8_t *flatbuf) {
-  return GetRoot<Table>(flatbuf);
-}
+inline Table *
+GetAnyRoot(uint8_t *flatbuf)
+{ return GetMutableRoot<Table>(flatbuf); }
+inline const Table *
+GetAnyRoot(const uint8_t *flatbuf)
+{ return GetRoot<Table>(flatbuf); }
 
 // Get a field's default, if you know it's an integer, and its exact type.
 template<typename T> T GetFieldDefaultI(const reflection::Field &field) {
@@ -377,16 +377,14 @@ inline void SetAnyVectorElemS(VectorOfAny *vec, reflection::BaseType elem_type,
 // a vector into a relative offset, such that it is not affected by resizes.
 template<typename T, typename U> class pointer_inside_vector {
  public:
-  pointer_inside_vector(T *ptr, std::vector<U> &vec)
-      : offset_(reinterpret_cast<uint8_t *>(ptr) -
-                reinterpret_cast<uint8_t *>(flatbuffers::vector_data(vec))),
-        vec_(vec) {}
+   pointer_inside_vector(T *ptr, std::vector<U> &vec)
+       : offset_(reinterpret_cast<uint8_t *>(ptr) - reinterpret_cast<uint8_t *>(flatbuffers::vector_data(vec))),
+	 vec_(vec)
+   {}
 
-  T *operator*() const {
-    return reinterpret_cast<T *>(
-        reinterpret_cast<uint8_t *>(flatbuffers::vector_data(vec_)) + offset_);
-  }
-  T *operator->() const { return operator*(); }
+   T *operator*() const
+   { return reinterpret_cast<T *>(reinterpret_cast<uint8_t *>(flatbuffers::vector_data(vec_)) + offset_); }
+   T *operator->() const { return operator*(); }
 
  private:
   size_t offset_;

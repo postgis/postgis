@@ -26,6 +26,9 @@ extern char cu_error_msg[];
 /* Resets cu_error_msg back to blank. */
 void cu_error_msg_reset(void);
 
+/* Restore CUnit's raster error reporter after tests replace rt_set_handlers. */
+void cu_restore_rt_error_handler(void);
+
 /* free raster object */
 void cu_free_raster(rt_raster raster);
 

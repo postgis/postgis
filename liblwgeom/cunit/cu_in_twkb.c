@@ -222,8 +222,6 @@ static void test_twkb_in_precision(void)
 	precision = 0;
 }
 
-
-
 static void
 test_twkb_in_coordinate_delta_overflow(void)
 {
@@ -258,7 +256,6 @@ test_twkb_in_coordinate_delta_overflow(void)
 	lwgeom_free(geom);
 }
 
-
 static void
 test_twkb_in_deep_collection(void)
 {
@@ -290,6 +287,31 @@ test_twkb_in_deep_collection(void)
 	lwfree(twkb);
 }
 
+static void
+test_twkb_in_mixed_dimension_collection_bbox(void)
+{
+	const char *wkts[] = {"GEOMETRYCOLLECTION(POINT Z(0 0 1),POINT(100 100))",
+			      "GEOMETRYCOLLECTION(POINT(100 100),POINT Z(0 0 1))"};
+
+	for (uint32_t i = 0; i < sizeof(wkts) / sizeof(wkts[0]); i++)
+	{
+		LWGEOM *source = lwgeom_from_wkt(wkts[i], LW_PARSER_CHECK_NONE);
+		lwvarlena_t *twkb = lwgeom_to_twkb(source, TWKB_BBOX, 0, 0, 0);
+		LWGEOM *decoded = lwgeom_from_twkb(
+		    (const uint8_t *)twkb->data, LWSIZE_GET(twkb->size) - LWVARHDRSZ, LW_PARSER_CHECK_NONE);
+		const GBOX *bbox = lwgeom_get_bbox(decoded);
+
+		CU_ASSERT_DOUBLE_EQUAL(bbox->xmin, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(bbox->ymin, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(bbox->xmax, 100.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(bbox->ymax, 100.0, 1e-12);
+
+		lwgeom_free(decoded);
+		lwgeom_free(source);
+		lwfree(twkb);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -307,4 +329,5 @@ void twkb_in_suite_setup(void)
 	PG_ADD_TEST(suite, test_twkb_in_precision);
 	PG_ADD_TEST(suite, test_twkb_in_coordinate_delta_overflow);
 	PG_ADD_TEST(suite, test_twkb_in_deep_collection);
+	PG_ADD_TEST(suite, test_twkb_in_mixed_dimension_collection_bbox);
 }

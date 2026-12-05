@@ -1207,9 +1207,7 @@ YY_DECL
 			case 19:
 				YY_RULE_SETUP
 #line 95 "lwin_wkt_lex.l"
-				{
-					return EMPTY_TOK;
-				}
+				{ return EMPTY_TOK; }
 				YY_BREAK
 			case 20:
 				YY_RULE_SETUP

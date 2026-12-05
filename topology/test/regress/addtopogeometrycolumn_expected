@@ -15,6 +15,8 @@ T9|9
 T10|10
 T11|11
 T12|12
+13
+check_topogeom_g"x
 1|public|feature|tg|1|0|
 2|public|feature|tg2|2|0|
 3|public|feature|tg3|3|0|
@@ -27,4 +29,5 @@ T12|12
 10|public|feature|tg10|2|0|
 11|public|feature|tg11|3|0|
 12|public|feature|tg12|4|0|
+13|public|feature3|g"x|1|0|
 Topology 'tt' dropped

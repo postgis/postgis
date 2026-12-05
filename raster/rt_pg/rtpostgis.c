@@ -10,6 +10,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -255,7 +256,7 @@ rt_pg_options(const char *varname)
 /*  GDAL allowed config options for VSI filesystems */
 /* ---------------------------------------------------------------- */
 
-stringlist_t *vsi_option_stringlist = NULL;
+static stringlist_t *vsi_option_stringlist = NULL;
 
 #if POSTGIS_GDAL_VERSION < 23
 
@@ -405,6 +406,50 @@ rt_pg_vsi_load_all_options(void)
 #endif /* POSTGIS_GDAL_VERSION < 23 */
 
 static bool
+rt_pg_vsi_option_is_aws_profile(const char *option)
+{ return strcmp(option, "aws_profile") == 0 || strcmp(option, "aws_default_profile") == 0; }
+
+/*
+ * Some of the options GDAL advertises for its network file systems name a
+ * file for libcurl to read or write. They are applied process wide with
+ * CPLSetConfigOption(), so allowing them here would let any user make the
+ * backend read a local file into an outgoing request, or drop one on disk.
+ * Credential and tuning options, which is what this GUC exists for, are not
+ * affected.
+ */
+static bool
+rt_pg_vsi_option_is_path(const char *option)
+{
+	/*
+	 * Keep unknown path-valued options denied: an exact path allowlist would
+	 * accept new GDAL file options by default. The marker rule instead needs
+	 * explicit exceptions for the documented AWS profile names.
+	 */
+	static const char *const path_markers[] = {"file",
+						   "path",
+						   "jar",
+						   "bundle",
+						   "credentials",
+						   "sslcert",
+						   "sslkey",
+						   "cainfo",
+						   "capath",
+						   "netrc",
+						   "token_file",
+						   NULL};
+	const char *const *marker;
+
+	/* option_list_parse() has already lowercased the keys */
+	if (rt_pg_vsi_option_is_aws_profile(option))
+		return false;
+	for (marker = path_markers; *marker; marker++)
+		if (strstr(option, *marker))
+			return true;
+
+	return false;
+}
+
+static bool
 rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 {
 	size_t olist_sz, i;
@@ -425,18 +470,29 @@ rt_pg_vsi_check_options(char **newval, void **extra, GucSource source)
 	option_list_parse(newoptions, olist);
 	olist_sz = option_list_length(olist);
 	if (olist_sz % 2 != 0)
+	{
+		pfree(newoptions);
 		return false;
+	}
 
 	for (i = 0; i < olist_sz; i += 2)
 	{
 		found = stringlist_find(vsi_option_stringlist, olist[i]);
-		if (!found)
+		if (!found && !rt_pg_vsi_option_is_aws_profile(olist[i]))
 		{
 			elog(WARNING, "'%s' is not a legal VSI network file option", olist[i]);
 			pfree(newoptions);
 			return false;
 		}
+
+		if (rt_pg_vsi_option_is_path(olist[i]))
+		{
+			elog(WARNING, "'%s' names a file and cannot be set here", olist[i]);
+			pfree(newoptions);
+			return false;
+		}
 	}
+	pfree(newoptions);
 	return true;
 }
 
@@ -626,6 +682,13 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 	if (vsicurl)
 		elog(WARNING, "%s set.", GDAL_VSICURL);
 
+	/*
+	 * Tell rt_core whether network paths may be used. The stat calls in
+	 * rt_band.c and the URL test in rt_util_gdal_open() read this flag, so
+	 * the driver list is parsed in one place: here.
+	 */
+	rt_util_gdal_set_vsi_enabled(enable_all || vsicurl);
+
 	/* destroy the driver manager */
 	/* this is the only way to ensure GDAL_SKIP is recognized */
 	GDALDestroyDriverManager();
@@ -720,6 +783,11 @@ _PG_init(void)
 		/* In this narrow case the previously installed GUC is tied to the callback in */
 		/* the previously loaded library. Probably this is happening during an */
 		/* upgrade, so the old library is where the callback ties to. */
+		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
+
+		if (drivers != NULL)
+			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+
 		elog(WARNING, "'%s' is already set and cannot be changed until you reconnect", "postgis.gdal_datapath");
 	}
 	else
@@ -744,6 +812,14 @@ _PG_init(void)
 		/* In this narrow case the previously installed GUC is tied to the callback in */
 		/* the previously loaded library. Probably this is happening during an */
 		/* upgrade, so the old library is where the callback ties to. */
+		const char *drivers = GetConfigOptionByName("postgis.gdal_enabled_drivers", NULL, true);
+
+		if (drivers != NULL)
+		{
+			gdal_enabled_drivers = MemoryContextStrdup(TopMemoryContext, drivers);
+			rtpg_assignHookGDALEnabledDrivers(gdal_enabled_drivers, NULL);
+		}
+
 		elog(WARNING,
 		     "'%s' is already set and cannot be changed until you reconnect",
 		     "postgis.gdal_enabled_drivers");

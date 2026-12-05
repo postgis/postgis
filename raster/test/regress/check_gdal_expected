@@ -1,4 +1,39 @@
 invalid_path
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "GDAL_HTTP_HEADER_FILE=/tmp/postgis-header"
+AWS_PROFILE=test
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "GDAL_HTTP_NETRC_FILE=/tmp/postgis-netrc"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "AWS_WEB_IDENTITY_TOKEN_FILE=/tmp/postgis-token"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "GDAL_CURL_CA_BUNDLE=/tmp/postgis-ca"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_FILE_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_PATH_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_JAR_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_BUNDLE_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_CREDENTIALS_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_SSLCERT_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_SSLKEY_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_CAINFO_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_CAPATH_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_NETRC_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "MADE_UP_TOKEN_FILE_OPTION=value"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "CPL_AWS_CREDENTIALS_FILE=/tmp/postgis-credentials"
+AWS_DEFAULT_PROFILE=test
+ERROR:  invalid value for parameter "postgis.gdal_vsi_options": "GS_OAUTH2_PRIVATE_KEY_FILE=/tmp/postgis-key"
+AWS_DEFAULT_PROFILE=test
 t
 DISABLE_ALL
 ENABLE_ALL
@@ -6,4 +41,6 @@ t
 GTiff PNG JPEG
 t
 DISABLE_ALL
+t
+t
 t

@@ -44,6 +44,7 @@ typedef struct
 	uint8_t *writecursor;
 	uint8_t *readcursor;
 	uint8_t buf_static[BYTEBUFFER_STATICSIZE];
+	bool success;
 }
 bytebuffer_t;
 
