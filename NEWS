@@ -86,6 +86,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #3472, GT-706, ST_AsX3D can emit collection members without Shape wrappers
           (requested by Tom van Tilburg; implemented by Darafei Praliaskouski)
+ - #1195, GT-435, [topology] Allow CopyTopology to skip layers
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #2211, GH-1046, [raster] Add Map Algebra, Reclass, and PL/pgSQL raster
           application examples to the manual (Darafei Praliaskouski)
  - #5914, GT-718, [raster] Keep ST_Resample responsive to interrupts
