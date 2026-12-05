@@ -79,6 +79,17 @@ Avoid routine new branches in the official repository. When a temporary branch
 is needed only to run the full CI bot set before landing, prefix it with
 `test/`.
 
+## Related Projects
+
+For changes involving dependencies such as SFCGAL and for compatibility
+checks with downstream projects, follow the
+[related-project guidelines](../governance/_index.md#related-projects-to-check-before-major-releases).
+When adapting PostGIS to an upstream change, include a reference to the
+corresponding issue or commit.
+
+Consult the [PostGIS project inventory](../governance/project-inventory.md)
+for component repositories.
+
 ## After Pushing
 
 After each pushed branch update or landing commit, read back:
