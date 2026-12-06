@@ -173,7 +173,7 @@ SELECT 'empty_path_missing_file',
        CASE WHEN outdb_guc_setbandpath_error(rast, '') LIKE
                       'rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled%'
             THEN true
-            ELSE position('rt_util_gdal_open: Cannot open local file:' in
+            ELSE position('rt_band_new_offline_from_path: Cannot open offline raster:' in
                            outdb_guc_setbandpath_error(rast, '')) > 0
        END
 FROM raster_outdb_template WHERE rid = 1;
