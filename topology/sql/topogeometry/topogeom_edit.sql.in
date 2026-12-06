@@ -113,6 +113,8 @@ DECLARE
   sql TEXT;
   topo topology.topology;
   srcElementTypes int[];
+  srcElementIds bigint[];
+  childLayer topology.layer;
   srcLayer topology.layer;
   tgtLayer topology.layer;
   maxElemType int;
@@ -156,6 +158,24 @@ BEGIN
 
   -- Add every element of the source TopoGeometry to
   -- the definition of the target TopoGeometry
+  -- Skip references the target already holds before they reach the
+  -- relation triggers, which would otherwise run once for each of them.
+  -- The target's references are looked up by the source element ids,
+  -- so the cost follows the source size, not the target's. A NOT EXISTS
+  -- probe was tried and rejected: for a target without statistics the
+  -- planner probed only by (layer_id, topogeo_id) and rescanned the rows
+  -- the same INSERT was adding, which is quadratic. EXCEPT reads both
+  -- sides before the INSERT starts. The source ids are passed as a
+  -- parameter so the lookup is an index condition, not a filter; they
+  -- only narrow that lookup, so a source reference added after they were
+  -- read is still copied, through ON CONFLICT.
+  -- ON CONFLICT still covers a concurrent insert of the same reference.
+  EXECUTE format(
+    'SELECT array_agg(element_id) FROM %I.relation'
+    ' WHERE topogeo_id = $1 AND layer_id = $2',
+    topo.name
+  ) INTO srcElementIds USING (src).id, (src).layer_id;
+
   sql := format($$
 WITH inserted AS (
   INSERT INTO %1$I.relation(
@@ -164,18 +184,31 @@ WITH inserted AS (
     element_id,
     element_type
   )
-  SELECT %2$s, %3$s, element_id, element_type
-  FROM %1$I.relation
-  WHERE topogeo_id = %4$L
-  AND layer_id = %5$L
-  EXCEPT
-  SELECT %2$s, %3$s, element_id, element_type
-  FROM %1$I.relation
-  WHERE topogeo_id = %2$L
-  AND layer_id = %3$L
-  RETURNING element_type
+  SELECT %2$s, %3$s, n.element_id, n.element_type
+  FROM (
+    SELECT s.element_id, s.element_type
+    FROM %1$I.relation s
+    WHERE s.topogeo_id = %4$L
+    AND s.layer_id = %5$L
+    EXCEPT
+    SELECT t.element_id, t.element_type
+    FROM %1$I.relation t
+    WHERE t.topogeo_id = %2$s
+    AND t.layer_id = %3$s
+    AND t.element_id = ANY($1)
+  ) n
+  ON CONFLICT DO NOTHING
+  RETURNING 1
 )
-SELECT array_agg(DISTINCT element_type) FROM inserted
+-- The type comes from every source element, not only the inserted ones:
+-- a reference that another call already added still has to widen the
+-- type this call returns. Reading the source here, in the statement that
+-- inserts, gives both the same snapshot. A data-modifying WITH always
+-- runs in full.
+SELECT array_agg(DISTINCT s.element_type), array_agg(s.element_id)
+FROM %1$I.relation s
+WHERE s.topogeo_id = %4$L
+AND s.layer_id = %5$L
     $$,
     topo.name,      -- %1
     (tgt).id,        -- %2
@@ -186,14 +219,50 @@ SELECT array_agg(DISTINCT element_type) FROM inserted
 
   RAISE DEBUG 'SQL: %', sql;
 
-  EXECUTE sql INTO srcElementTypes;
+  EXECUTE sql INTO srcElementTypes, srcElementIds USING srcElementIds;
 
-  -- TODO: Check layer's feature_type compatibility ?
-  -- or let the relationTrigger take care of it ?
---  IF tgtLayer.feature_type != 4 THEN -- 'mixed' typed target can accept anything
---    IF srcLayer.feature_type != tgtLayer.feature_type THEN
---    END IF;
---  END IF;
+  -- In a hierarchical layer, relation.element_type stores the child layer ID,
+  -- not a geometry type code, and the child layer's feature_type only says
+  -- what that layer allows. Descend to the primitives of the source to
+  -- learn their types. A collection target accepts anything, so skip it.
+  IF srcLayer.child_id IS NOT NULL AND srcElementIds IS NOT NULL
+     AND (tgt).type != 4
+  THEN
+    SELECT * FROM topology.layer
+    WHERE topology_id = topo.id
+      AND layer_id = srcLayer.child_id
+    INTO childLayer;
+  END IF;
+
+  -- RelationTrigger checks every primitive of a non-hierarchical layer
+  -- against its feature_type, so when that type matches the target there
+  -- is nothing to look up. COLLECTION and deeper hierarchies are walked.
+  IF childLayer.child_id IS NULL AND childLayer.feature_type = (tgt).type THEN
+    srcElementTypes := ARRAY[(tgt).type];
+  ELSIF childLayer.layer_id IS NOT NULL THEN
+    EXECUTE format($$
+WITH RECURSIVE members(layer_id, topogeo_id) AS (
+  SELECT $1, unnest($2)
+  UNION
+  SELECT r.element_type, r.element_id
+  FROM members m
+  JOIN topology.layer l
+    ON l.topology_id = $3 AND l.layer_id = m.layer_id
+   AND l.child_id IS NOT NULL
+  JOIN %1$I.relation r
+    ON r.topogeo_id = m.topogeo_id AND r.layer_id = m.layer_id
+)
+SELECT array_agg(DISTINCT r.element_type ORDER BY r.element_type)
+FROM members m
+JOIN topology.layer l
+  ON l.topology_id = $3 AND l.layer_id = m.layer_id
+ AND l.child_id IS NULL
+JOIN %1$I.relation r
+  ON r.topogeo_id = m.topogeo_id AND r.layer_id = m.layer_id
+    $$, topo.name)
+    USING srcLayer.child_id, srcElementIds, topo.id
+    INTO srcElementTypes;
+  END IF;
 
   RAISE DEBUG 'Target type: %', (tgt).type;
   RAISE DEBUG 'Detected source element types: %', srcElementTypes;
@@ -202,7 +271,7 @@ SELECT array_agg(DISTINCT element_type) FROM inserted
   IF (tgt).type != 4 -- collection TopoGeometry accept anything
   THEN
     IF array_upper(srcElementTypes, 1) > 1
-    OR srcElementTypes[1] != tgt.type
+    OR srcElementTypes[1] != (tgt).type
     THEN
       -- source is mixed-typed or typed differently from
       -- target, so we turn target type to collection

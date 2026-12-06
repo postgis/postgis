@@ -104,6 +104,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1229, [topology] Preserve the geometry type when adding elements
+          to a hierarchical TopoGeometry (Darafei Praliaskouski)
  - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
           files before opening them with GDAL (Darafei Praliaskouski)
  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
