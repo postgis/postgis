@@ -27,9 +27,13 @@
  *
  */
 
+/* For VSIStatBufL on platforms using stat64. */
+#define _LARGEFILE64_SOURCE 1
+
 #include "librtcore.h"
 #include "librtcore_internal.h"
 #include "optionlist.h"
+#include "cpl_vsi.h"
 
 int
 rt_util_size_mul(size_t left, size_t right, size_t *result)
@@ -621,6 +625,34 @@ rt_util_gdal_vsi_allowed(const char *fn)
 	return gdal_vsi_enabled;
 }
 
+/* Check local dataset files before GDAL parses driver-specific filenames. */
+static bool
+rt_util_gdal_local_path_exists(const char *fn)
+{
+	VSIStatBufL statbuf;
+	const char *path = fn;
+	char *subdataset_path = NULL;
+	bool exists;
+
+	if (!fn || rt_util_path_is_network_url(fn) || strstr(fn, "/vsi"))
+		return true;
+
+#if GDAL_VERSION_NUM >= 3080000
+	GDALSubdatasetInfoH info = GDALGetSubdatasetInfo(fn);
+	if (info)
+	{
+		subdataset_path = GDALSubdatasetInfoGetPathComponent(info);
+		GDALDestroySubdatasetInfo(info);
+		if (subdataset_path)
+			path = subdataset_path;
+	}
+#endif
+
+	exists = VSIStatL(path, &statbuf) == 0;
+	CPLFree(subdataset_path);
+	return exists;
+}
+
 /*
 	GDAL drivers that can open other datasets or files named by the input.
 	User-provided bytea must not reach these drivers while out-db access is off.
@@ -642,7 +674,7 @@ rt_util_gdal_is_external_reference_driver(const char *driver_name)
 }
 
 static GDALDatasetH
-rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone)
+rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone, int outdb)
 {
 	char *vsi_options_str = rtoptions("gdal_vsi_options");
 
@@ -707,6 +739,11 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return NULL;
 	}
+	if (outdb && !rt_util_gdal_local_path_exists(fn))
+	{
+		rterror("rt_util_gdal_open: Cannot open local file: %s", fn);
+		return NULL;
+	}
 
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |
 		     (shared ? GDAL_OF_SHARED : 0);
@@ -740,11 +777,15 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 
 GDALDatasetH
 rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
-{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0); }
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0, 0); }
+
+GDALDatasetH
+rt_util_gdal_open_outdb(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0, 1); }
 
 GDALDatasetH
 rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared)
-{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1); }
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1, 0); }
 
 void
 rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext)

@@ -26,6 +26,8 @@ PostGIS 3.7.1dev
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
           (Darafei Praliaskouski)
+ - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
+          files before opening them with GDAL (Darafei Praliaskouski)
 
  - Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)
  - #2850, GH-1020, Preserve typed NaN when exporting DBF numeric fields (Darafei Praliaskouski)
