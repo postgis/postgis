@@ -141,7 +141,22 @@ Specify the filename column name. This implies \-F.
 Create overview tables for the raster. Separate multiple factors with commas.
 Overview table names follow the pattern o_<overview factor>_<table>. Created
 overviews are stored in the database and are not affected by \-R. If a source
-raster already has an overview with matching dimensions, that overview is reused.
+raster has an overview with matching dimensions and alignment, the default
+nearest-neighbor method can reuse it.
+.TP
+\fB\-\-overview\-resampling\fR <\fIalgorithm\fR>
+Set the resampling algorithm for overview tables created with \-l. Supported
+values are near (default), bilinear, cubic, cubicspline, lanczos, average,
+mode, min, max, med, q1, q3, sum, and rms. Non-nearest overview resampling
+methods require GDAL >= 3.5.0. A warning is emitted if specified without \-l.
+Methods other than near resample the full-resolution input and exclude NODATA
+pixels. Bilinear, cubic, cubicspline, and lanczos keep cells whose centers fall
+inside the source raster. If no center falls inside a source raster, the loader
+warns and skips that raster at the requested overview factor. An empty
+overview table stays available for later appends. Both raster_overviews
+registration and any requested constraints wait until this load emits tiles
+for that factor or the table already contains rows from earlier loads.
+The other non-nearest methods include partial cells at the input edges.
 .TP
 \fB\-q\fR, \fB\-\-quote\fR
 Wrap PostgreSQL identifiers in quotes.

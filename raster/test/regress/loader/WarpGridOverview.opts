@@ -1,0 +1,1 @@
+--warp -s 0:3857 --resolution 15000,12000 --target-aligned-pixels -l 2 --overview-resampling=average -Y -F -t 3x4 "{regdir}/WarpGridWest.tif"

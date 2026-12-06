@@ -511,6 +511,11 @@ usage()
 	      "      one factor, separate with comma(,). Overview table name follows\n"
 	      "      the pattern o_<overview factor>_<table>. Created overview is\n"
 	      "      stored in the database and is not affected by -R.\n"));
+	printf(
+	    _("  --overview-resampling <algorithm> Resampling algorithm for\n"
+	      "      overviews created with -l. Supported values: near (default),\n"
+	      "      and (requiring GDAL >= 3.5.0) bilinear, cubic, cubicspline,\n"
+	      "      lanczos, average, mode, min, max, med, q1, q3, sum, rms.\n"));
 	printf(_("  -q, --quote Wrap PostgreSQL identifiers in quotes.\n"));
 	printf(_("  -I  Alias for --create-index.\n"));
 	printf(
@@ -864,6 +869,280 @@ rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, int *aligned)
 	return 1;
 }
 
+static bool
+parse_overview_resampling(const char *name, GDALResampleAlg *algorithm, bool *requires_newer_gdal)
+{
+#if GDAL_VERSION_NUM >= 3050000
+	static const struct {
+		const char *name;
+		GDALResampleAlg algorithm;
+	} methods[] = {
+	    {"near", GRA_NearestNeighbour},
+	    {"bilinear", GRA_Bilinear},
+	    {"cubic", GRA_Cubic},
+	    {"cubicspline", GRA_CubicSpline},
+	    {"lanczos", GRA_Lanczos},
+	    {"average", GRA_Average},
+	    {"mode", GRA_Mode},
+	    {"min", GRA_Min},
+	    {"max", GRA_Max},
+	    {"med", GRA_Med},
+	    {"q1", GRA_Q1},
+	    {"q3", GRA_Q3},
+	    {"sum", GRA_Sum},
+	    {"rms", GRA_RMS},
+	};
+
+	*requires_newer_gdal = false;
+	for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++)
+	{
+		if (CSEQUAL(name, methods[i].name))
+		{
+			*algorithm = methods[i].algorithm;
+			return true;
+		}
+	}
+	return false;
+#else
+	static const char *const non_nearest_methods[] = {
+	    "bilinear",
+	    "cubic",
+	    "cubicspline",
+	    "lanczos",
+	    "average",
+	    "mode",
+	    "min",
+	    "max",
+	    "med",
+	    "q1",
+	    "q3",
+	    "sum",
+	    "rms",
+	};
+
+	*requires_newer_gdal = false;
+	if (CSEQUAL(name, "near"))
+	{
+		*algorithm = GRA_NearestNeighbour;
+		return true;
+	}
+	for (size_t i = 0; i < sizeof(non_nearest_methods) / sizeof(non_nearest_methods[0]); i++)
+	{
+		if (CSEQUAL(name, non_nearest_methods[i]))
+		{
+			*requires_newer_gdal = true;
+			return false;
+		}
+	}
+	return false;
+#endif
+}
+
+#if GDAL_VERSION_NUM >= 3050000
+static GDALDatasetH
+free_warped_overview_error(GDALDatasetH hdsOv, GDALWarpOptions *warp_options, void *transformer_arg)
+{
+	if (transformer_arg)
+		GDALDestroyGenImgProjTransformer(transformer_arg);
+	if (warp_options)
+		GDALDestroyWarpOptions(warp_options);
+	if (hdsOv)
+		GDALClose(hdsOv);
+	return NULL;
+}
+
+static bool
+init_warped_overview_bands(GDALDatasetH hdsOv,
+			   GDALWarpOptions *warp_options,
+			   const RASTERINFO *info,
+			   bool has_nodata,
+			   uint32_t band_count)
+{
+	uint32_t dst_idx = 0;
+
+	warp_options->nBandCount = band_count;
+	warp_options->panSrcBands = CPLCalloc(band_count, sizeof(int));
+	warp_options->panDstBands = CPLCalloc(band_count, sizeof(int));
+	if (!warp_options->panSrcBands || !warp_options->panDstBands)
+	{
+		rterror(_("Could not allocate GDAL warp band mapping"));
+		return false;
+	}
+
+	if (has_nodata)
+	{
+		warp_options->padfSrcNoDataReal = CPLCalloc(band_count, sizeof(double));
+		warp_options->padfDstNoDataReal = CPLCalloc(band_count, sizeof(double));
+		if (!warp_options->padfSrcNoDataReal || !warp_options->padfDstNoDataReal)
+		{
+			rterror(_("Could not allocate GDAL warp NODATA arrays"));
+			return false;
+		}
+	}
+
+	for (uint32_t i = 0; i < info->nband_count; i++)
+	{
+		GDALRasterBandH hbandOv = NULL;
+
+		if ((info->hasnodata[i] != 0) != has_nodata)
+			continue;
+
+		warp_options->panSrcBands[dst_idx] = (int)(i + 1);
+		warp_options->panDstBands[dst_idx] = dst_idx + 1;
+		if (GDALAddBand(hdsOv, info->gdalbandtype[i], NULL) != CE_None)
+		{
+			rterror(_("Could not add band to temporary VRT"));
+			return false;
+		}
+		hbandOv = GDALGetRasterBand(hdsOv, dst_idx + 1);
+		if (!hbandOv)
+		{
+			rterror(_("Could not get temporary VRT band"));
+			return false;
+		}
+		if (has_nodata)
+		{
+			double nodata = info->nodataval[i];
+			if (rt_util_clamp_nodata(info->bandtype[i], nodata, &nodata) != ES_NONE)
+				return false;
+			GDALSetRasterNoDataValue(hbandOv, nodata);
+			warp_options->padfSrcNoDataReal[dst_idx] = nodata;
+			warp_options->padfDstNoDataReal[dst_idx] = nodata;
+		}
+		dst_idx++;
+	}
+
+	/*
+	 * Empty destination pixels must retain NODATA for NODATA bands and 0
+	 * without triggering GDAL errors on non-NODATA bands.
+	 */
+	warp_options->papszWarpOptions =
+	    CSLSetNameValue(warp_options->papszWarpOptions, "INIT_DEST", has_nodata ? "NO_DATA" : "0");
+	return true;
+}
+
+static bool
+overview_uses_pixel_centers(GDALResampleAlg algorithm)
+{
+	return algorithm == GRA_Bilinear || algorithm == GRA_Cubic || algorithm == GRA_CubicSpline ||
+	       algorithm == GRA_Lanczos;
+}
+
+/*
+ * Expose only the selected full-resolution data bands without GDAL mask bands
+ * so non-nearest overviews match base-band pixels instead of filling masked
+ * cells with INIT_DEST=0 when no NODATA sentinel is declared.
+ */
+static GDALDatasetH
+open_plain_source_vrt(GDALDatasetH hdsSrc, const RASTERINFO *info)
+{
+	GDALDatasetH hdsPlain = VRTCreate(info->dim[0], info->dim[1]);
+	double gt[6];
+
+	if (!hdsPlain)
+	{
+		rterror(_("Could not create temporary source VRT"));
+		return NULL;
+	}
+	memcpy(gt, info->gt, sizeof(gt));
+	GDALSetProjection(hdsPlain, info->srs);
+	GDALSetGeoTransform(hdsPlain, gt);
+
+	for (uint32_t i = 0; i < info->nband_count; i++)
+	{
+		GDALRasterBandH hbandSrc = GDALGetRasterBand(hdsSrc, info->nband[i]);
+		VRTSourcedRasterBandH hbandDst = NULL;
+
+		if (!hbandSrc || GDALAddBand(hdsPlain, info->gdalbandtype[i], NULL) != CE_None)
+		{
+			rterror(_("Could not add band to temporary source VRT"));
+			GDALClose(hdsPlain);
+			return NULL;
+		}
+		hbandDst = (VRTSourcedRasterBandH)GDALGetRasterBand(hdsPlain, (int)(i + 1));
+		if (!hbandDst || VRTAddSimpleSource(hbandDst,
+						    hbandSrc,
+						    0,
+						    0,
+						    info->dim[0],
+						    info->dim[1],
+						    0,
+						    0,
+						    info->dim[0],
+						    info->dim[1],
+						    "near",
+						    VRT_NODATA_UNSET) != CE_None)
+		{
+			rterror(_("Could not bind source band in temporary VRT"));
+			GDALClose(hdsPlain);
+			return NULL;
+		}
+	}
+
+	VRTFlushCache(hdsPlain);
+	return hdsPlain;
+}
+
+/* RasterIO reserves reducer enum values, so use a Warped VRT for non-nearest methods. */
+static GDALDatasetH
+open_warped_overview(GDALDatasetH hdsSrc,
+		     GDALResampleAlg algorithm,
+		     const RASTERINFO *info,
+		     double gt[6],
+		     const double dst_pixels[6],
+		     const int dim[2],
+		     bool has_nodata,
+		     uint32_t band_count)
+{
+	GDALDriverH vrt_driver = GDALGetDriverByName("VRT");
+	char *dst_options[] = {"SUBCLASS=VRTWarpedDataset", NULL};
+	GDALDatasetH hdsOv =
+	    vrt_driver ? GDALCreate(vrt_driver, "", dim[0], dim[1], 0, GDT_Unknown, dst_options) : NULL;
+	GDALWarpOptions *warp_options = NULL;
+
+	if (!hdsOv)
+	{
+		rterror(_("Could not create temporary VRT"));
+		return NULL;
+	}
+	GDALSetProjection(hdsOv, info->srs);
+	GDALSetGeoTransform(hdsOv, gt);
+
+	warp_options = GDALCreateWarpOptions();
+	if (!warp_options)
+	{
+		rterror(_("Could not create GDAL warp options"));
+		return free_warped_overview_error(hdsOv, NULL, NULL);
+	}
+	warp_options->hSrcDS = hdsSrc;
+	warp_options->hDstDS = hdsOv;
+	warp_options->eResampleAlg = algorithm;
+
+	if (!init_warped_overview_bands(hdsOv, warp_options, info, has_nodata, band_count))
+		return free_warped_overview_error(hdsOv, warp_options, NULL);
+
+	/* Resample the input grid, even when --warp has reprojected it.
+	 * Going through the world geotransforms can round a cell boundary
+	 * across an adjacent source pixel. Keep the map transform as metadata. */
+	const double src_pixels[6] = {0, 1, 0, 0, 0, 1};
+	warp_options->pfnTransformer = GDALGenImgProjTransform;
+	warp_options->pTransformerArg = GDALCreateGenImgProjTransformer3(NULL, src_pixels, NULL, dst_pixels);
+	if (!warp_options->pTransformerArg)
+	{
+		rterror(_("Could not create GDAL image transformer"));
+		return free_warped_overview_error(hdsOv, warp_options, NULL);
+	}
+	if (GDALInitializeWarpedVRT(hdsOv, warp_options) != CE_None)
+	{
+		rterror(_("Could not initialize the overview warp"));
+		return free_warped_overview_error(hdsOv, warp_options, warp_options->pTransformerArg);
+	}
+	GDALDestroyWarpOptions(warp_options);
+	GDALFlushCache(hdsOv);
+	return hdsOv;
+}
+#endif
+
 /* Open a lazily evaluated warp of the whole dataset so every tile and
  * overview of this input is read from the same destination grid. */
 static GDALDatasetH
@@ -929,9 +1208,15 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 		for (int band = 1; band <= bands; band++)
 		{
 			int has_nodata;
-			double nodata = GDALGetRasterNoDataValue(GDALGetRasterBand(source, band), &has_nodata);
+			GDALRasterBandH hband = GDALGetRasterBand(source, band);
+			double nodata = GDALGetRasterNoDataValue(hband, &has_nodata);
+			double effective = has_nodata ? nodata : config->nodataval;
+			rt_pixtype pixtype = rt_util_gdal_datatype_to_pixtype(GDALGetRasterDataType(hband));
 			char number[32];
-			CPLsnprintf(number, sizeof(number), "%.17g", has_nodata ? nodata : config->nodataval);
+
+			if (pixtype != PT_END)
+				rt_util_clamp_nodata(pixtype, effective, &effective);
+			CPLsnprintf(number, sizeof(number), "%.17g", effective);
 			stringbuffer_aprintf(&values, "%s%s", band == 1 ? "" : " ", number);
 		}
 		args = CSLAddString(args, "-dstnodata");
@@ -957,7 +1242,7 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 		  const int dim[2],
 		  const double dst_offset[2],
 		  const double dst_size[2],
-		  int use_source_overview)
+		  bool use_source_overview)
 {
 	GDALDatasetH hdsOv = VRTCreate(dim[0], dim[1]);
 	if (!hdsOv)
@@ -1034,6 +1319,7 @@ init_config(RTLOADERCFG *config)
 	config->overview_count = 0;
 	config->overview = NULL;
 	config->overview_table = NULL;
+	config->overview_resampling = GRA_NearestNeighbour;
 	config->quoteident = 0;
 	config->srid = config->out_srid = SRID_UNKNOWN;
 	config->warp = false;
@@ -1616,13 +1902,45 @@ escape_sql_literal(const char *str)
 	return quoted;
 }
 
+/* An append or CREATE IF NOT EXISTS can leave an existing table populated
+ * even when this run emitted no tiles. Test it in a separate statement:
+ * a WHERE EXISTS on the constraint call itself keeps the table open and
+ * prevents ALTER TABLE. Takes ownership of the command, returns NULL on error. */
+static char *
+constraint_block(char *command, const char *schema, const char *check_table)
+{
+	char *body;
+	char *quoted;
+	char *sql;
+
+	if (check_table)
+		body =
+		    rtloader_alloc_sprintf("BEGIN\n  IF NOT EXISTS (SELECT FROM %s%s) THEN RETURN; END IF;\n  %s\nEND",
+					   schema ? schema : "",
+					   check_table,
+					   command);
+	else
+		body = rtloader_alloc_sprintf("BEGIN\n  %s\nEND", command);
+	rtdealloc(command);
+	if (!body)
+		return NULL;
+	quoted = escape_sql_literal(body);
+	rtdealloc(body);
+	if (!quoted)
+		return NULL;
+	sql = rtloader_alloc_sprintf("DO E'%s';", quoted);
+	rtdealloc(quoted);
+	return sql;
+}
+
 static int
 add_raster_constraints(const char *schema,
 		       const char *table,
 		       const char *column,
 		       int regular_blocking,
 		       int max_extent,
-		       int commit_between_constraints,
+		       bool commit_between_constraints,
+		       bool check_table,
 		       STRINGBUFFER *buffer)
 {
 	char *sql = NULL;
@@ -1676,31 +1994,22 @@ add_raster_constraints(const char *schema,
 	{
 		/* The loader emits SQL offline. Detect the procedure on the target
 		 * server, and leave CALL in a non-atomic context so it can commit. */
-		char *body = rtloader_alloc_sprintf(
-		    "BEGIN\n"
-		    "  IF EXISTS (SELECT FROM pg_catalog.pg_proc WHERE prokind = 'p' AND oid = "
+		sql = rtloader_alloc_sprintf(
+		    "IF EXISTS (SELECT FROM pg_catalog.pg_proc WHERE prokind = 'p' AND oid = "
 		    "pg_catalog.to_regprocedure('addrasterconstraintsinsteps(name,name,name,"
 		    "boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)')) THEN\n"
 		    "    CALL AddRasterConstraintsInSteps(%s,TRUE);\n"
 		    "  ELSE\n"
 		    "    PERFORM AddRasterConstraints(%s);\n"
-		    "  END IF;\n"
-		    "END",
+		    "  END IF;",
 		    args,
 		    args);
-		if (body)
-		{
-			char *quoted = escape_sql_literal(body);
-			if (quoted)
-			{
-				sql = rtloader_alloc_sprintf("DO E'%s';", quoted);
-				rtdealloc(quoted);
-			}
-			rtdealloc(body);
-		}
 	}
 	else if (args)
-		sql = rtloader_alloc_sprintf("SELECT AddRasterConstraints(%s);", args);
+		sql = rtloader_alloc_sprintf("%s AddRasterConstraints(%s);", check_table ? "PERFORM" : "SELECT", args);
+
+	if (sql && (check_table || commit_between_constraints))
+		sql = constraint_block(sql, schema, check_table ? table : NULL);
 
 	if (args)
 		rtdealloc(args);
@@ -1721,6 +2030,7 @@ add_overview_constraints(const char *ovschema,
 			 const char *table,
 			 const char *column,
 			 const int factor,
+			 bool check_table,
 			 STRINGBUFFER *buffer)
 {
 	char *sql = NULL;
@@ -1783,7 +2093,8 @@ add_overview_constraints(const char *ovschema,
 	_column = strreplace(_tmp, "'", "''", NULL);
 	rtdealloc(_tmp);
 
-	sql = rtloader_alloc_sprintf("SELECT AddOverviewConstraints('%s','%s','%s','%s','%s','%s',%d);",
+	sql = rtloader_alloc_sprintf("%s AddOverviewConstraints('%s','%s','%s','%s','%s','%s',%d);",
+				     check_table ? "PERFORM" : "SELECT",
 				     (_ovschema != NULL ? _ovschema : ""),
 				     _ovtable,
 				     _ovcolumn,
@@ -1791,6 +2102,8 @@ add_overview_constraints(const char *ovschema,
 				     _table,
 				     _column,
 				     factor);
+	if (sql && check_table)
+		sql = constraint_block(sql, ovschema, ovtable);
 	if (sql == NULL)
 	{
 		rterror(_("add_overview_constraints: Could not allocate memory for AddOverviewConstraints statement"));
@@ -1933,6 +2246,7 @@ check_tile_padding_nodata(const RTLOADERCFG *config, const RASTERINFO *info, con
 /* Read base tiles directly so GDAL can reuse source blocks across tile columns. */
 static rt_raster
 read_raster_tile(GDALDatasetH source,
+		 GDALDatasetH data_source,
 		 const RASTERINFO *info,
 		 const int size[2],
 		 const int origin[2],
@@ -1942,6 +2256,8 @@ read_raster_tile(GDALDatasetH source,
 		 double gt[6])
 {
 	rt_raster rast = rt_raster_new(size[0], size[1]);
+	int nodata_band = 1;
+	int data_band = 1;
 	if (!rast)
 		return NULL;
 
@@ -1977,7 +2293,20 @@ read_raster_tile(GDALDatasetH source,
 					      size[0]);
 		}
 
-		GDALRasterBandH gdal_band = GDALGetRasterBand(source, band_map ? band_map[i] : (int)i + 1);
+		GDALDatasetH band_source = source;
+		int band_number = band_map ? band_map[i] : (int)i + 1;
+		/* Mixed overview bands are warped in two independent NODATA groups. */
+		if (data_source)
+		{
+			if (info->hasnodata[i])
+				band_number = nodata_band++;
+			else
+			{
+				band_source = data_source;
+				band_number = data_band++;
+			}
+		}
+		GDALRasterBandH gdal_band = GDALGetRasterBand(band_source, band_number);
 		if (GDALRasterIO(gdal_band,
 				 GF_Read,
 				 origin[0] + dst_offset[0],
@@ -2002,6 +2331,33 @@ read_raster_tile(GDALDatasetH source,
 	return rast;
 }
 
+#if GDAL_VERSION_NUM >= 3050000
+static GDALDatasetH
+open_overview_source(const RTLOADERCFG *config, int idx, bool nearest)
+{
+	if (!nearest && !config->warp)
+	{
+		const char *const open_options[] = {"OVERVIEW_LEVEL=NONE", NULL};
+		return GDALOpenEx(config->rt_file[idx], GA_ReadOnly | GDAL_OF_RASTER, NULL, open_options, NULL);
+	}
+	return open_input_raster(config, idx);
+}
+#endif
+
+static int
+close_overview_datasets(GDALDatasetH hdsSrc, GDALDatasetH hdsPlainSrc, GDALDatasetH hdsOv, GDALDatasetH hdsDataOv)
+{
+	if (hdsDataOv)
+		GDALClose(hdsDataOv);
+	if (hdsOv)
+		GDALClose(hdsOv);
+	if (hdsPlainSrc)
+		GDALClose(hdsPlainSrc);
+	if (hdsSrc)
+		GDALClose(hdsSrc);
+	return 0;
+}
+
 static int
 build_overview(int idx,
 	       RTLOADERCFG *config,
@@ -2009,11 +2365,18 @@ build_overview(int idx,
 	       RASTERINFO *refinfo,
 	       int align_to_ref,
 	       uint32_t ovx,
+	       bool *has_tiles,
 	       STRINGBUFFER *tileset,
 	       STRINGBUFFER *buffer)
 {
+	static const double alignment_epsilon = 1e-12;
+#if GDAL_VERSION_NUM >= 3050000
+	const bool nearest = config->overview_resampling == GRA_NearestNeighbour;
+#endif
 	GDALDatasetH hdsSrc;
-	VRTDatasetH hdsOv;
+	GDALDatasetH hdsPlainSrc = NULL;
+	GDALDatasetH hdsOv = NULL;
+	GDALDatasetH hdsDataOv = NULL;
 	double gtOv[6] = {0.};
 	int dimOv[2] = {0};
 	double dst_offset[2] = {0};
@@ -2021,7 +2384,6 @@ build_overview(int idx,
 
 	int factor;
 	const char *ovtable = NULL;
-	int use_source_overview;
 
 	int tile_size[2] = {0};
 	int _tile_size[2] = {0};
@@ -2040,8 +2402,12 @@ build_overview(int idx,
 	char *hex;
 	uint32_t hexlen = 0;
 
+#if GDAL_VERSION_NUM >= 3050000
+	hdsSrc = open_overview_source(config, idx, nearest);
+#else
 	hdsSrc = open_input_raster(config, idx);
-	if (hdsSrc == NULL)
+#endif
+	if (!hdsSrc)
 	{
 		rterror(_("build_overview: Could not open raster: %s"), config->rt_file[idx]);
 		return 0;
@@ -2068,23 +2434,57 @@ build_overview(int idx,
 		return 0;
 	}
 
-	dimOv[0] = (int)(info->dim[0] + (factor / 2)) / factor;
-	dimOv[1] = (int)(info->dim[1] + (factor / 2)) / factor;
-	dst_size[0] = dimOv[0];
-	dst_size[1] = dimOv[1];
-
 	/* adjust scale */
 	gtOv[1] *= factor;
 	gtOv[2] *= factor;
 	gtOv[4] *= factor;
 	gtOv[5] *= factor;
 
+#if GDAL_VERSION_NUM >= 3050000
+	if (align_to_ref && !nearest)
+	{
+		double source_basis[6] = {0, info->gt[1], info->gt[2], 0, info->gt[4], info->gt[5]};
+		double inverse[6];
+		double ref_cell[2];
+
+		if (!GDALInvGeoTransform(source_basis, inverse))
+		{
+			rterror(_("Could not invert source raster geotransform"));
+			return close_overview_datasets(hdsSrc, NULL, NULL, NULL);
+		}
+
+		/* Subtract origins before inverting to avoid losing small offsets
+		 * at large map coordinates. Work in source pixels because an
+		 * aligned source can run in the opposite direction to the reference. */
+		GDALApplyGeoTransform(
+		    inverse, refinfo->gt[0] - info->gt[0], refinfo->gt[3] - info->gt[3], &ref_cell[0], &ref_cell[1]);
+		for (uint32_t axis = 0; axis < 2; axis++)
+		{
+			/* The origins are aligned on the base grid. Snap to a coarse
+			 * cell corner at or before the start of the source. */
+			ref_cell[axis] = round(ref_cell[axis]);
+			double phase = fmod(ref_cell[axis], factor);
+			overview_origin_offset[axis] = phase > 0 ? phase - factor : phase;
+		}
+
+		/* Anchor the snapped corner at the reference origin so nearly
+		 * identical input origins produce the same world grid. */
+		source_basis[0] = refinfo->gt[0];
+		source_basis[3] = refinfo->gt[3];
+		GDALApplyGeoTransform(source_basis,
+				      overview_origin_offset[0] - ref_cell[0],
+				      overview_origin_offset[1] - ref_cell[1],
+				      &gtOv[0],
+				      &gtOv[3]);
+	}
+	else if (align_to_ref)
+#else
 	if (align_to_ref)
+#endif
 	{
 		double invgt[6] = {0.};
 		double snapped[2];
 		double origin[2];
-		static const double alignment_epsilon = 1e-12;
 
 		if (config->tile_origin_set)
 		{
@@ -2113,29 +2513,107 @@ build_overview(int idx,
 		{
 			snapped[axis] = floor((origin[axis] / factor) + alignment_epsilon) * factor;
 			overview_origin_offset[axis] = snapped[axis] - origin[axis];
-			double offset = -overview_origin_offset[axis] / factor;
-			if (offset > alignment_epsilon)
-			{
-				/* VRT windows are integer-valued: round the start and derive
-				 * width from the rounded extent to avoid shifting pixels. */
-				dimOv[axis] =
-				    (int)floor(offset + info->dim[axis] / (double)factor + 0.5 - alignment_epsilon);
-				dst_offset[axis] = floor(offset + 0.5);
-				dst_size[axis] = dimOv[axis] - dst_offset[axis];
-			}
 		}
 		GDALApplyGeoTransform(refinfo->gt, snapped[0], snapped[1], &gtOv[0], &gtOv[3]);
 	}
 
+#if GDAL_VERSION_NUM >= 3050000
+	const bool use_centers = overview_uses_pixel_centers(config->overview_resampling);
+#endif
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+#if GDAL_VERSION_NUM >= 3050000
+		if (!nearest)
+		{
+			/* Reducers can use the part of a cell that overlaps the source.
+			 * Interpolation requires a center inside it. Otherwise GDAL
+			 * fills the entire cell, even in bands without NODATA. */
+			const double half = factor / 2.0;
+			if (use_centers && overview_origin_offset[axis] + half < 0)
+			{
+				overview_origin_offset[axis] += factor;
+				gtOv[0] += gtOv[axis + 1];
+				gtOv[3] += gtOv[axis + 4];
+			}
+			double extent = info->dim[axis] - overview_origin_offset[axis];
+			dimOv[axis] = (int)ceil((extent - (use_centers ? half : 0)) / factor);
+			if (dimOv[axis] <= 0)
+			{
+				rtwarn(
+				    _("Skipping overview factor %d for %s: no overview pixel center falls inside the source"),
+				    factor,
+				    config->rt_file[idx]);
+				GDALClose(hdsSrc);
+				return 1;
+			}
+			continue;
+		}
+#endif
+
+		double offset = -overview_origin_offset[axis] / factor;
+		/* The nearest VRT maps the full source onto an integer window. */
+		dimOv[axis] = (int)(info->dim[axis] + (factor / 2)) / factor;
+		if (offset > alignment_epsilon)
+		{
+			dimOv[axis] = (int)floor(offset + info->dim[axis] / (double)factor + 0.5 - alignment_epsilon);
+			dst_offset[axis] = floor(offset + 0.5);
+		}
+		dst_size[axis] = dimOv[axis] - dst_offset[axis];
+	}
+
+#if GDAL_VERSION_NUM >= 3050000
+	if (nearest)
+	{
+		/* Reuse a matching source overview only if its grid was not shifted. */
+		bool use_source_overview =
+		    dst_offset[0] == 0 && dst_offset[1] == 0 && source_has_matching_overviews(hdsSrc, info, dimOv);
+		hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview);
+	}
+	else
+	{
+		hdsPlainSrc = open_plain_source_vrt(hdsSrc, info);
+		if (!hdsPlainSrc)
+			return close_overview_datasets(hdsSrc, NULL, NULL, NULL);
+
+		uint32_t nodata_count = 0;
+		for (uint32_t j = 0; j < info->nband_count; j++)
+			if (info->hasnodata[j])
+				nodata_count++;
+
+		/* Warp bands without NODATA separately so their NaNs remain data. */
+		uint32_t first_count = nodata_count ? nodata_count : info->nband_count;
+		const double dst_pixels[6] = {
+		    overview_origin_offset[0], factor, 0, overview_origin_offset[1], 0, factor};
+		hdsOv = open_warped_overview(hdsPlainSrc,
+					     config->overview_resampling,
+					     info,
+					     gtOv,
+					     dst_pixels,
+					     dimOv,
+					     nodata_count > 0,
+					     first_count);
+		if (hdsOv && first_count < info->nband_count)
+		{
+			hdsDataOv = open_warped_overview(hdsPlainSrc,
+							 config->overview_resampling,
+							 info,
+							 gtOv,
+							 dst_pixels,
+							 dimOv,
+							 false,
+							 info->nband_count - first_count);
+			if (!hdsDataOv)
+				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, NULL);
+		}
+	}
+#else
 	/* Reuse a matching source overview only if its grid was not shifted. */
-	use_source_overview =
+	bool use_source_overview =
 	    dst_offset[0] == 0 && dst_offset[1] == 0 && source_has_matching_overviews(hdsSrc, info, dimOv);
 	hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview);
+#endif
 	if (!hdsOv)
-	{
-		GDALClose(hdsSrc);
-		return 0;
-	}
+		return close_overview_datasets(hdsSrc, hdsPlainSrc, NULL, NULL);
 
 	/* decide on tile size */
 	if (!config->tile_size[0])
@@ -2157,11 +2635,7 @@ build_overview(int idx,
 	}
 	if (!rt_tile_grid_init(&grid, overview_origin_cell, dimOv, tile_size) ||
 	    !check_tile_padding_nodata(config, info, &grid, dimOv))
-	{
-		GDALClose(hdsOv);
-		GDALClose(hdsSrc);
-		return 0;
-	}
+		return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 
 	ntiles[0] = grid.count[0];
 	ntiles[1] = grid.count[1];
@@ -2170,7 +2644,6 @@ build_overview(int idx,
 	memcpy(gt, gtOv, sizeof(double) * 6);
 
 	/* tile overview */
-	/* each tile is a VRT with constraints set for just the data required for the tile */
 	for (ytile = 0; ytile < ntiles[1]; ytile++)
 	{
 
@@ -2189,13 +2662,12 @@ build_overview(int idx,
 			/* compute tile's upper-left corner */
 			GDALApplyGeoTransform(gtOv, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
-			rast = read_raster_tile(hdsOv, info, _tile_size, tile_origin, src_offset, src_size, NULL, gt);
+			rast = read_raster_tile(
+			    hdsOv, hdsDataOv, info, _tile_size, tile_origin, src_offset, src_size, NULL, gt);
 			if (rast == NULL)
 			{
 				rterror(_("Could not read overview tile"));
-				GDALClose(hdsOv);
-				GDALClose(hdsSrc);
-				return 0;
+				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 
 			/* convert rt_raster to hexwkb */
@@ -2205,13 +2677,12 @@ build_overview(int idx,
 			if (hex == NULL)
 			{
 				rterror(_("build_overview: Could not convert PostGIS raster to hex WKB"));
-				GDALClose(hdsOv);
-				GDALClose(hdsSrc);
-				return 0;
+				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 
 			/* add hexwkb to tileset */
 			append_stringbuffer(tileset, hex);
+			*has_tiles = true;
 
 			/* flush if tileset gets too big */
 			if (tileset->length >= config->max_tiles_per_copy)
@@ -2220,9 +2691,7 @@ build_overview(int idx,
 				{
 					rterror(_(
 					    "build_overview: Could not convert raster tiles into INSERT or COPY statements"));
-					GDALClose(hdsOv);
-					GDALClose(hdsSrc);
-					return 0;
+					return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 				}
 
 				rtdealloc_stringbuffer(tileset, 0);
@@ -2230,13 +2699,17 @@ build_overview(int idx,
 		}
 	}
 
-	GDALClose(hdsOv);
-	GDALClose(hdsSrc);
+	close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
 	return 1;
 }
 
 static int
-convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+convert_raster(int idx,
+	       RTLOADERCFG *config,
+	       RASTERINFO *info,
+	       bool *has_tiles,
+	       STRINGBUFFER *tileset,
+	       STRINGBUFFER *buffer)
 {
 	GDALDatasetH hdsSrc;
 	GDALRasterBandH hbandSrc;
@@ -2592,7 +3065,10 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 
 				/* add hexwkb to tileset */
 				if (hex)
+				{
 					append_stringbuffer(tileset, hex);
+					*has_tiles = true;
+				}
 
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
@@ -2635,7 +3111,7 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				GDALApplyGeoTransform(info->gt, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
 				rast = read_raster_tile(
-				    hdsSrc, info, _tile_size, tile_origin, src_offset, src_size, info->nband, gt);
+				    hdsSrc, NULL, info, _tile_size, tile_origin, src_offset, src_size, info->nband, gt);
 
 				if (!rast)
 				{
@@ -2666,7 +3142,10 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 
 				/* add hexwkb to tileset */
 				if (hex)
+				{
 					append_stringbuffer(tileset, hex);
+					*has_tiles = true;
+				}
 
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
@@ -2693,6 +3172,10 @@ static int
 process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 {
 	uint32_t i = 0;
+	/* Remember tiles across files and COPY batches. A file can contribute
+	 * to only some levels, and NODATA checks can omit every base tile. */
+	bool base_has_tiles = false;
+	bool overview_has_tiles[MAXOVFACTOR + 1] = {false};
 
 	assert(config != NULL);
 	assert(config->table != NULL);
@@ -2802,7 +3285,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			init_stringbuffer(&tileset);
 
 			/* convert raster */
-			if (!convert_raster(i, config, &rastinfo, &tileset, buffer))
+			if (!convert_raster(i, config, &rastinfo, &base_has_tiles, &tileset, buffer))
 			{
 				rterror(_("process_rasters: Could not process raster: %s"), config->rt_file[i]);
 				rtdealloc_rastinfo(&rastinfo);
@@ -2837,8 +3320,15 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 
 				for (uint32_t j = 0; j < config->overview_count; j++)
 				{
-					if (!build_overview(
-						i, config, &rastinfo, &refinfo, align_to_ref, j, &tileset, buffer))
+					if (!build_overview(i,
+							    config,
+							    &rastinfo,
+							    &refinfo,
+							    align_to_ref,
+							    j,
+							    &overview_has_tiles[config->overview[j]],
+							    &tileset,
+							    buffer))
 					{
 						rterror(
 						    _("process_rasters: Could not create overview of factor %d for raster %s"),
@@ -2938,16 +3428,19 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 		}
 	}
 
-	/* add constraints */
+	/* Without -l, retain the usual base-table constraint SQL. */
+	const bool new_tables = config->plan.create_table == LOADER_CREATE_ALWAYS;
 	if (config->plan.add_constraints)
 	{
-		if (!add_raster_constraints(config->schema,
-					    config->table,
-					    config->raster_column,
-					    config->regular_blocking,
-					    config->max_extent,
-					    !config->transaction,
-					    buffer))
+		const bool check_base = config->overview_count && !base_has_tiles;
+		if ((!check_base || !new_tables) && !add_raster_constraints(config->schema,
+									    config->table,
+									    config->raster_column,
+									    config->regular_blocking,
+									    config->max_extent,
+									    !config->transaction,
+									    check_base,
+									    buffer))
 		{
 			rterror(_("process:rasters: Could not add AddRasterConstraints statement to string buffer"));
 			return 0;
@@ -2957,12 +3450,16 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 		{
 			for (i = 0; i < config->overview_count; i++)
 			{
+				const bool check_table = !overview_has_tiles[config->overview[i]];
+				if (check_table && new_tables)
+					continue;
 				if (!add_raster_constraints(config->schema,
 							    config->overview_table[i],
 							    config->raster_column,
 							    config->regular_blocking,
 							    config->max_extent,
 							    !config->transaction,
+							    check_table,
 							    buffer))
 				{
 					rterror(_(
@@ -2978,6 +3475,9 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	{
 		for (i = 0; i < config->overview_count; i++)
 		{
+			const bool check_table = !overview_has_tiles[config->overview[i]];
+			if (check_table && new_tables)
+				continue;
 			if (!add_overview_constraints(config->schema,
 						      config->overview_table[i],
 						      config->raster_column,
@@ -2985,6 +3485,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						      config->table,
 						      config->raster_column,
 						      config->overview[i],
+						      check_table,
 						      buffer))
 			{
 				rterror(_(
@@ -3055,6 +3556,7 @@ int
 main(int argc, char **argv)
 {
 	RTLOADERCFG *config = NULL;
+	bool overview_resampling_set = false;
 	STRINGBUFFER *buffer = NULL;
 	uint32_t i = 0;
 	uint32_t j = 0;
@@ -3462,6 +3964,30 @@ main(int argc, char **argv)
 				}
 			}
 		}
+		/* overview resampling algorithm */
+		else if (option_matches(argv[argit], NULL, "--overview-resampling"))
+		{
+			optarg = option_value(argc, argv, &argit, "--overview-resampling");
+			if (!optarg || !*optarg)
+			{
+				rterror(_("--overview-resampling requires an algorithm"));
+				exit_config_error(config);
+			}
+			bool requires_newer_gdal = false;
+			if (!parse_overview_resampling(optarg, &config->overview_resampling, &requires_newer_gdal))
+			{
+				if (requires_newer_gdal)
+					rterror(
+					    _("Overview resampling algorithm '%s' requires GDAL >= 3.5.0 (built against GDAL %s)"),
+					    optarg,
+					    GDAL_RELEASE_NAME);
+				else
+					rterror(_("Unsupported overview resampling algorithm: %s"), optarg);
+				exit_config_error(config);
+			}
+
+			overview_resampling_set = true;
+		}
 		/* quote identifiers */
 		else if (CSEQUAL(argv[argit], "-q") || CSEQUAL(argv[argit], "--quote"))
 		{
@@ -3689,6 +4215,9 @@ main(int argc, char **argv)
 			strncpy(config->rt_file[config->rt_file_count - 1], argv[argit], len);
 		}
 	}
+
+	if (overview_resampling_set && config->overview_count == 0)
+		rtwarn(_("--overview-resampling has no effect without -l/--overview-factor"));
 
 	if (config->target_aligned_pixels && config->warp_resolution[0] == 0)
 	{

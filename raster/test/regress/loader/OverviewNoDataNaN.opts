@@ -1,0 +1,1 @@
+-I -C -s 3765 -l 2 --overview-resampling average -N nan

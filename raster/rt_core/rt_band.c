@@ -986,76 +986,19 @@ rt_band_set_nodata(rt_band band, double val, int *converted)
 	    3, "rt_band_set_nodata: setting nodata value %g with band type %s", val, rt_pixtype_name(pixtype));
 
 	/* return -1 on out of range */
-	switch (pixtype)
+	if (rt_util_clamp_nodata(pixtype, val, &band->nodataval) != ES_NONE)
 	{
-	case PT_1BB: {
-		band->nodataval = rt_util_clamp_to_1BB(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_2BUI: {
-		band->nodataval = rt_util_clamp_to_2BUI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_4BUI: {
-		band->nodataval = rt_util_clamp_to_4BUI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_8BSI: {
-		band->nodataval = rt_util_clamp_to_8BSI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_8BUI: {
-		band->nodataval = rt_util_clamp_to_8BUI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_16BSI: {
-		band->nodataval = rt_util_clamp_to_16BSI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_16BUI: {
-		band->nodataval = rt_util_clamp_to_16BUI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_32BSI: {
-		band->nodataval = rt_util_clamp_to_32BSI(val);
-		checkvalint = band->nodataval;
-		break;
-	}
-	case PT_32BUI: {
-		band->nodataval = rt_util_clamp_to_32BUI(val);
-		checkvaluint = band->nodataval;
-		break;
-	}
-	case PT_16BF: {
-		float half = rt_util_clamp_to_16F(val);
-		/* Persist the exact half-float encoding so nodata comparisons stay bitwise-stable. */
-		band->nodataval = rt_util_float16_to_float(rt_util_float_to_float16(half));
-		checkvalfloat = (float)band->nodataval;
-		break;
-	}
-	case PT_32BF: {
-		band->nodataval = rt_util_clamp_to_32F(val);
-		checkvalfloat = band->nodataval;
-		break;
-	}
-	case PT_64BF: {
-		band->nodataval = val;
-		checkvaldouble = band->nodataval;
-		break;
-	}
-	default: {
-		rterror("rt_band_set_nodata: Unknown pixeltype %d", pixtype);
 		band->hasnodata = 0;
 		return ES_ERROR;
 	}
-	}
+	if (pixtype == PT_32BUI)
+		checkvaluint = (uint32_t)band->nodataval;
+	else if (pixtype == PT_16BF || pixtype == PT_32BF)
+		checkvalfloat = (float)band->nodataval;
+	else if (pixtype == PT_64BF)
+		checkvaldouble = band->nodataval;
+	else
+		checkvalint = (int32_t)band->nodataval;
 
 	RASTER_DEBUGF(3, "rt_band_set_nodata: band->hasnodata = %d", band->hasnodata);
 	RASTER_DEBUGF(3, "rt_band_set_nodata: band->nodataval = %f", band->nodataval);

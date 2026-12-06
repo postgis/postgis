@@ -1,0 +1,2 @@
+-I -C -s 3765 -t 3x3 -l 3,12,16,22 --copy=1 --overview-resampling cubic
+"{regdir}/OverviewCubicEdgesBase.tif"

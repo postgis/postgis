@@ -1,0 +1,4 @@
+-l 3 --overview-resampling max -F
+"{regdir}/OverviewGridPhaseReference.tif"
+"{regdir}/OverviewGridPhaseReverseX.tif"
+"{regdir}/OverviewGridPhaseReverseY.tif"
