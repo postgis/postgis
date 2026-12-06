@@ -7,5 +7,22 @@ tg2tg.poi2poi|MULTIPOINT((0 0),(1 1))
 tg2tg.poi2mix|GEOMETRYCOLLECTION(LINESTRING(1 1,0 0),POINT(0 0))
 tg2tg.lin2lin|MULTILINESTRING((0 0,2 0),(0 1,1 1,2 1))
 tg2tg.lin2mix|GEOMETRYCOLLECTION(LINESTRING(0 0,2 0),POINT(0 0))
+tg2tg.stale_copy|4|4|GEOMETRYCOLLECTION(LINESTRING(9 0,9 1),POINT(9 9))
+tg2tg.stale_copy_partial|4|GEOMETRYCOLLECTION(LINESTRING(9 0,9 1),MULTIPOINT((9 9),(11 11)))
 tg2tg.pol2pol|MULTIPOLYGON(((0 0,0 10,10 10,10 0,0 0)))
 tg2tg.pol2pol|GEOMETRYCOLLECTION(POLYGON((0 0,0 10,10 10,10 0,0 0)),POINT(0 0))
+6
+7
+hierarchical_point_type|1
+nested_hierarchical_point_type|1
+8
+9
+10
+11
+12
+collection_child_points_type|1
+collection_source_points_type|1
+collection_source_edge_type|4
+large_ids_flat_type|1
+large_ids_hierarchical_type|1
+large_ids_near_int4|t
