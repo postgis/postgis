@@ -819,12 +819,25 @@ test_loader_cache_size(void)
 }
 
 /* register tests */
+static void test_gdal_local_path_exists(void) {
+	/* Database connection strings name no file and go to GDAL */
+	CU_ASSERT(rt_util_gdal_local_path_exists("PG:host=/nonexistent dbname=x table=y"));
+	CU_ASSERT(rt_util_gdal_local_path_exists("pg:dbname=x"));
+	CU_ASSERT(rt_util_gdal_local_path_exists("GEORASTER:user/pass@db,t,c"));
+	/* Missing files are refused, also behind a file driver prefix */
+	CU_ASSERT(!rt_util_gdal_local_path_exists("/nonexistent/x.tif"));
+	CU_ASSERT(!rt_util_gdal_local_path_exists("HDF5:/nonexistent/x.h5:x"));
+	CU_ASSERT(!rt_util_gdal_local_path_exists("HDF5:%s0: "));
+	CU_ASSERT(!rt_util_gdal_local_path_exists("PGX:host=x"));
+}
+
 void gdal_suite_setup(void);
 void
 gdal_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("gdal", NULL, NULL);
 	PG_ADD_TEST(suite, test_gdal_configured);
+	PG_ADD_TEST(suite, test_gdal_local_path_exists);
 	PG_ADD_TEST(suite, test_loader_cache_size);
 	PG_ADD_TEST(suite, test_gdal_drivers);
 	PG_ADD_TEST(suite, test_gdal_rasterize);
