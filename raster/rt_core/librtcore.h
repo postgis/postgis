@@ -2248,6 +2248,12 @@ void rt_util_gdal_set_vsi_enabled(bool enabled);
 */
 bool rt_util_gdal_vsi_allowed(const char *fn);
 
+/*
+	does the local file an out-db dataset name points to exist?
+	true for names that are not local files
+*/
+bool rt_util_gdal_local_path_exists(const char *fn);
+
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 
 void rt_util_to_ogr_envelope(rt_envelope ext, OGREnvelope *env);
