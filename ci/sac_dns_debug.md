@@ -9,7 +9,9 @@ workflow or manually selected runner is needed.
 
 The observer reads the original clone logs of its own workflow (matrix variants
 included) through the anonymous Woodie API. A healthy clone gets a short per-step
-summary and a `SAC_DNS_OK` line. A network error starts bounded follow-up tests
+summary, a `SAC_DNS_OK` line and a `SAC_DNS_BASELINE` line with one direct
+query to each known resolver, so resolver reachability is known for healthy
+runs too, not only after a failure. A network error starts bounded follow-up tests
 (DNS over UDP/TCP/no-EDNS to the configured resolvers, system lookup, HTTPS to
 `gitea.osgeo.org`) and produces a diagnosis with evidence, likely causes, suggested
 fixes and verification steps. Errors that an existing clone retry already

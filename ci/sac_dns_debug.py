@@ -2089,6 +2089,25 @@ def print_clone_steps(incident):
         print('  note: ' + (str(item.get('operation', '')) + ': ' + str(item.get('message', item)) if isinstance(item, dict) else str(item))[:300], flush=True)
 
 
+def baseline_probe(marker):
+    """Query every known resolver once on a healthy clone.
+
+    Without this, resolver reachability is measured only after a failure, so a
+    resolver that never answers looks like a cause of the failure.
+    """
+    try:
+        meta = inventory(argparse.Namespace(upstream=[], compare_resolver=[], observer_mode=True, ci=True,
+                                            incident=None, prepare_ci=False, rounds=0,
+                                            seconds=0, skip_git=True))
+        resolvers = list(dict.fromkeys(meta['configured_resolvers'] + meta['upstream_resolvers'] +
+                                       meta['compare_resolvers']))
+        results = {r: dns_probe(r, TARGET, 'A', 'udp', 2)['outcome'] for r in resolvers[:6]}
+    except Exception as error:  # the observer must never fail the workflow
+        results = {'error': str(error)[:200]}
+    print('SAC_DNS_BASELINE ' + json.dumps({'agent': marker.get('agent'), 'resolvers': results},
+                                           separators=(',', ':')), flush=True)
+
+
 def observe_ci(args):
     """Observe the actual clone before deciding whether active probes are useful."""
     command = [sys.executable, str(Path(__file__).resolve()), '--incident-worker']
@@ -2124,6 +2143,7 @@ def observe_ci(args):
     if incident.get('incident_found') is False and incident.get('source_status') == 'ok':
         marker['clone_steps_checked'] = len(incident.get('steps', []))
         print('SAC_DNS_OK ' + json.dumps(marker, separators=(',', ':')), flush=True)
+        baseline_probe(marker)
         return 0
     print(('SAC_DNS_INCIDENT ' if policy['observed_incident'] else 'SAC_DNS_OBSERVER_GAP ') +
           json.dumps(marker, separators=(',', ':')), flush=True)
