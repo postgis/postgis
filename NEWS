@@ -33,6 +33,8 @@ PostGIS 3.4.7
           versions whose option list omits it (Darafei Praliaskouski)
  - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
           files before opening them with GDAL (Darafei Praliaskouski)
+ - GT-1229, [topology] Preserve the geometry type when adding elements
+          to a hierarchical TopoGeometry (Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
