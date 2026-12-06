@@ -46,10 +46,17 @@
 
 /*****************************************************************************/
 
-static double
+double
 interpolate_ordinate_spheroid(double a, double b, double fraction)
 {
-	double difference = b - a;
+	double difference;
+
+	if (fraction == 0.0)
+		return a;
+	if (fraction == 1.0)
+		return b;
+
+	difference = b - a;
 	/* Avoid overflow for finite endpoints without changing non-finite semantics. */
 	if (isfinite(a) && isfinite(b) && !isfinite(difference))
 		return a * (1 - fraction) + b * fraction;

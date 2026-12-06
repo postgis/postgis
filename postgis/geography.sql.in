@@ -938,4 +938,27 @@ CREATE OR REPLACE FUNCTION ST_LineInterpolatePoint(text, float8)
 	$$ SELECT @extschema@.ST_LineInterpolatePoint($1::@extschema@.geometry, $2);  $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AddMeasure(geography, float8, float8)
+	RETURNS geography
+	AS 'MODULE_PATHNAME', 'geography_add_measure'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0 - this prevents unknown from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION ST_AddMeasure(text, float8, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_AddMeasure($1::@extschema@.geometry, $2, $3);
+	END;
+
+-- Availability: 3.8.0 - this prevents bytea from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION ST_AddMeasure(bytea, float8, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_AddMeasure($1::@extschema@.geometry, $2, $3);
+	END;
+
 ----------------------------------------------------------------
