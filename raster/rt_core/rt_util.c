@@ -524,7 +524,7 @@ rt_util_gdal_vsi_allowed(const char *fn)
 }
 
 /* Check local dataset files before GDAL parses driver-specific filenames. */
-static bool
+bool
 rt_util_gdal_local_path_exists(const char *fn)
 {
 	VSIStatBufL statbuf;
@@ -533,6 +533,16 @@ rt_util_gdal_local_path_exists(const char *fn)
 	bool exists;
 
 	if (!fn || rt_util_path_is_network_url(fn) || strstr(fn, "/vsi"))
+		return true;
+
+	/*
+	 * Database drivers take a connection string, not a file, so there is
+	 * nothing to stat; postgis.gdal_enabled_drivers still decides whether
+	 * they open. Only these prefixes pass: a general rule such as "no slash
+	 * after the prefix" would also pass names like HDF5:%s0:, which reach
+	 * file drivers that parse them.
+	 */
+	if (STARTS_WITH_CI(fn, "PG:") || STARTS_WITH_CI(fn, "GEORASTER:"))
 		return true;
 
 #if GDAL_VERSION_NUM >= 3080000
