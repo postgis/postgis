@@ -2299,6 +2299,7 @@ int rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *
 	wrapper for GDALOpen and GDALOpenShared
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
+GDALDatasetH rt_util_gdal_open_outdb(const char *fn, GDALAccess fn_access, int shared);
 GDALDatasetH rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared);
 
 /*
@@ -2310,6 +2311,12 @@ void rt_util_gdal_set_vsi_enabled(bool enabled);
 	is fn reachable under the current /vsi* policy?
 */
 bool rt_util_gdal_vsi_allowed(const char *fn);
+
+/*
+	does the local file an out-db dataset name points to exist?
+	true for names that are not local files
+*/
+bool rt_util_gdal_local_path_exists(const char *fn);
 
 void rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext);
 

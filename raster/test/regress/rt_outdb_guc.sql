@@ -156,17 +156,31 @@ SET postgis.gdal_enabled_drivers = 'GTiff';
 SELECT 'drv_enabled_addband_outdb', outdb_guc_addband_error('/nonexistent/path/outdb_guc.tif');
 SELECT 'drv_enabled_setbandpath', outdb_guc_setbandpath_error(rast, '/nonexistent/path/outdb_guc.tif')
 FROM raster_outdb_template WHERE rid = 1;
-SELECT 'empty_path_setbandpath_matches_gdal',
-       outdb_guc_setbandpath_error(rast, '') LIKE
-       CASE WHEN split_part(gdal.version, '.', 1)::integer > 3 OR
-                      (split_part(gdal.version, '.', 1)::integer = 3 AND
-                       split_part(gdal.version, '.', 2)::integer >= 6)
-            THEN 'rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled%'
-            ELSE 'rt_band_new_offline_from_path: Cannot open offline raster:%'
+
+-- Refuse missing local files before GDAL parses driver-specific filenames.
+SET postgis.gdal_enabled_drivers = 'ENABLE_ALL';
+SELECT 'missing_local_outdb', outdb_guc_setbandpath_error(rast, '/nonexistent/x.tif')
+FROM raster_outdb_template WHERE rid = 1;
+SELECT 'missing_hdf5_outdb', outdb_guc_setbandpath_error(rast, 'HDF5:/nonexistent/%s0:x')
+FROM raster_outdb_template WHERE rid = 1;
+-- A subdataset name of an existing file still opens, with any GDAL version
+SELECT 'existing_subdataset_outdb',
+	outdb_guc_setbandpath_error(rast, 'GTIFF_DIR:1:' || ST_BandPath(rast, 1))
+FROM raster_outdb_template WHERE rid = 1;
+SELECT 'hdf5_format_string_outdb', position(
+	'rt_band_new_offline_from_path: Cannot open offline raster:' in
+	outdb_guc_setbandpath_error(rast, 'HDF5:%s0: ')
+) > 0
+FROM raster_outdb_template WHERE rid = 1;
+SET postgis.gdal_enabled_drivers = 'GTiff';
+SELECT 'empty_path_missing_file',
+       CASE WHEN outdb_guc_setbandpath_error(rast, '') LIKE
+                      'rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled%'
+            THEN true
+            ELSE position('rt_band_new_offline_from_path: Cannot open offline raster:' in
+                           outdb_guc_setbandpath_error(rast, '')) > 0
        END
-FROM raster_outdb_template,
-     LATERAL (SELECT split_part(postgis_gdal_version(), ' ', 2) AS version) AS gdal
-WHERE rid = 1;
+FROM raster_outdb_template WHERE rid = 1;
 
 -- the allow-list matches virtual file system handlers as path components
 SET postgis.gdal_enabled_drivers = 'GTiff';

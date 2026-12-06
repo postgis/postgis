@@ -25,7 +25,11 @@ drv_novsicurl_addband_outdb|rt_util_gdal_open: Cannot open VSICURL file. VSICURL
 drv_novsicurl_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 drv_enabled_addband_outdb|RASTER_addBandOutDB: Cannot open out-db file with GDAL
 drv_enabled_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/path/outdb_guc.tif
-empty_path_setbandpath_matches_gdal|t
+missing_local_outdb|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/x.tif
+missing_hdf5_outdb|rt_band_new_offline_from_path: Cannot open offline raster: HDF5:/nonexistent/%s0:x
+existing_subdataset_outdb|ok
+hdf5_format_string_outdb|t
+empty_path_missing_file|t
 path_vsimem_in_url|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 path_vsimem_in_query|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 path_vsizip_vsicurl|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
