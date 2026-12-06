@@ -374,7 +374,7 @@ rt_band_new_offline_from_path(uint16_t width,
 
 	/* open outdb raster file */
 	rt_util_gdal_register_all(0);
-	hdsSrc = rt_util_gdal_open(path, GA_ReadOnly, 1);
+	hdsSrc = rt_util_gdal_open_outdb(path, GA_ReadOnly, 1);
 	if (hdsSrc == NULL && !force)
 	{
 		rterror("rt_band_new_offline_from_path: Cannot open offline raster: %s", path);
@@ -625,7 +625,7 @@ rt_band_load_offline_data(rt_band band)
 	}
 
 	rt_util_gdal_register_all(0);
-	hdsSrc = rt_util_gdal_open(band->data.offline.path, GA_ReadOnly, 1);
+	hdsSrc = rt_util_gdal_open_outdb(band->data.offline.path, GA_ReadOnly, 1);
 	if (hdsSrc == NULL)
 	{
 		rterror("rt_band_load_offline_data: Cannot open offline raster: %s", band->data.offline.path);
