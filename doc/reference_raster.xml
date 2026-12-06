@@ -10088,10 +10088,163 @@ WHERE t1.rid = 1
                     <para>
                         <xref linkend="rastbandarg"/>,
                         <xref linkend="RT_ST_Union"/>,
+                        <xref linkend="RT_ST_Circle"/>,
+                        <xref linkend="RT_ST_Annulus"/>,
+                        <xref linkend="RT_ST_Wedge"/>,
                         <xref linkend="RT_ST_MapAlgebra_expr"/>
                     </para>
                 </refsection>
 
+            </refentry>
+
+            <refentry xml:id="RT_ST_Circle">
+                <refnamediv>
+                    <refname>ST_Circle</refname>
+                    <refpurpose>Returns focal statistics over a circular neighborhood.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Circle</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>radius</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>operation</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>customextent=NULL</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>Applies one of the built-in focal-statistics operations to each pixel using a circular mask centered on that pixel. Pixels whose distance from the center pixel is at most <varname>radius</varname> are included. Radius is measured in pixels and must be between 0 and 5792. The supported operations are <code>MAX</code>, <code>MEAN</code>, <code>MIN</code>, <code>RANGE</code>, <code>STDDEV</code>, <code>SUM</code>, and <code>DISTINCT</code>.</para>
+                    <para>This is a convenience wrapper around <xref linkend="RT_ST_MapAlgebra"/> using the callback-function variant with a generated mask. Out-of-raster and <varname>NODATA</varname> pixels do not contribute to the statistics. The result for a neighborhood without valid pixels follows the selected callback. For example, <code>SUM</code> and <code>DISTINCT</code> return 0 while <code>MIN</code> returns <varname>NODATA</varname>. The <varname>pixeltype</varname>, <varname>extenttype</varname>, and <varname>customextent</varname> arguments have the same meaning as in <xref linkend="RT_ST_MapAlgebra"/>.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">WITH test AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT ST_Value(ST_Circle(rast, 1, 1, 'SUM', '32BF'), 3, 3)
+FROM test;</programlisting>
+<screen role="text-primary">5</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Annulus"/>,
+                        <xref linkend="RT_ST_Wedge"/>,
+                        <xref linkend="RT_ST_MapAlgebra"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_Annulus">
+                <refnamediv>
+                    <refname>ST_Annulus</refname>
+                    <refpurpose>Returns focal statistics over an annular neighborhood.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Annulus</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>innerradius</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>outerradius</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>operation</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>customextent=NULL</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>Applies one of the built-in focal-statistics operations to each pixel using an annulus mask centered on that pixel. Pixels whose distance from the center pixel is between <varname>innerradius</varname> and <varname>outerradius</varname> inclusive are included. Both radii must be between 0 and 5792 pixels, and <varname>innerradius</varname> must be at most <varname>outerradius</varname>.</para>
+                    <para>Supported operations are <code>MAX</code>, <code>MEAN</code>, <code>MIN</code>, <code>RANGE</code>, <code>STDDEV</code>, <code>SUM</code>, and <code>DISTINCT</code>.</para>
+                    <para>See <xref linkend="RT_ST_Circle"/> for how the operations handle NoData and empty neighborhoods.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">WITH test AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT ST_Value(ST_Annulus(rast, 1, 1, 2, 'SUM', '32BF'), 3, 3)
+FROM test;</programlisting>
+<screen role="text-primary">12</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Circle"/>,
+                        <xref linkend="RT_ST_Wedge"/>,
+                        <xref linkend="RT_ST_MapAlgebra"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_Wedge">
+                <refnamediv>
+                    <refname>ST_Wedge</refname>
+                    <refpurpose>Returns focal statistics over a wedge-shaped neighborhood.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Wedge</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>innerradius</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>outerradius</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>thetastart</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>thetaend</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>operation</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>customextent=NULL</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>Applies one of the built-in focal-statistics operations to each pixel using a wedge mask centered on that pixel. Angles are in radians, measured clockwise from the direction of decreasing row index. Both angles must be finite and <varname>thetaend</varname> must be greater than <varname>thetastart</varname>. The endpoints are included. A span of at least 2π includes all directions. When <varname>innerradius</varname> is 0, the center pixel is included regardless of the angular range. The radii have the same bounds as in <xref linkend="RT_ST_Annulus"/>.</para>
+                    <para>Supported operations are <code>MAX</code>, <code>MEAN</code>, <code>MIN</code>, <code>RANGE</code>, <code>STDDEV</code>, <code>SUM</code>, and <code>DISTINCT</code>.</para>
+                    <para>See <xref linkend="RT_ST_Circle"/> for how the operations handle NoData and empty neighborhoods.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">WITH test AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT ST_Value(ST_Wedge(rast, 1, 0, 1, 0, pi(), 'SUM', '32BF'), 3, 3)
+FROM test;</programlisting>
+<screen role="text-primary">4</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Circle"/>,
+                        <xref linkend="RT_ST_Annulus"/>,
+                        <xref linkend="RT_ST_MapAlgebra"/>
+                    </para>
+                </refsection>
             </refentry>
 
             <refentry xml:id="RT_ST_MapAlgebra_expr">
