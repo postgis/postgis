@@ -42,9 +42,10 @@ CREATE TYPE topology.GetFaceEdges_ReturnType AS (
 -- Availability: 1.1.0
 --
 -- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 returns TABLE(sequence integer, edge bigint)
 -- Replaces st_getfaceedges(varchar, integer) deprecated in 3.6.0
 CREATE OR REPLACE FUNCTION topology.ST_GetFaceEdges(toponame varchar, face_id bigint)
-  RETURNS SETOF topology.GetFaceEdges_ReturnType AS
+  RETURNS TABLE(sequence integer, edge bigint) AS
 	'MODULE_PATHNAME', 'ST_GetFaceEdges'
   LANGUAGE 'c' STABLE;
 --} ST_GetFaceEdges

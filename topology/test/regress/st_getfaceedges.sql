@@ -1,5 +1,7 @@
 set client_min_messages to ERROR;
 
+SELECT pg_get_function_result('topology.ST_GetFaceEdges(varchar, bigint)'::regprocedure);
+
 SELECT topology.CreateTopology('tt') > 0;
 
 SELECT topology.ST_GetFaceEdges(null, null);
@@ -27,6 +29,12 @@ SELECT 'F1', (topology.ST_GetFaceEdges('tt', 1)).*;
 SELECT 'F2', (topology.ST_GetFaceEdges('tt', 2)).*;
 
 SELECT 'F0', (topology.ST_GetFaceEdges('tt', 0)).*;
+
+BEGIN;
+SET LOCAL search_path = public;
+SELECT 'col_access|F2', sequence, edge
+	FROM topology.ST_GetFaceEdges('tt', 2) ORDER BY sequence;
+COMMIT;
 
 SELECT topology.DropTopology('tt');
 

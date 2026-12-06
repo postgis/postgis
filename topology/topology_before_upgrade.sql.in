@@ -222,3 +222,27 @@ $postgis_upgrade$;
 -- 3.8.0
 SELECT _postgis_drop_function_by_signature('topology._install_edge_link_update_trigger(name)', '3.8.0');
 SELECT _postgis_drop_function_by_signature('topology._install_edge_insert_trigger(name)', '3.8.0');
+-- Return TABLE(sequence integer, edge bigint) instead of topology.GetFaceEdges_ReturnType
+DO $postgis_upgrade$
+DECLARE
+	sig text;
+	old_result text;
+BEGIN
+	FOREACH sig IN ARRAY ARRAY[
+		'topology.ST_GetFaceEdges(varchar, bigint)',
+		'topology.GetRingEdges(varchar, bigint, int)',
+		'topology.GetNodeEdges(varchar, bigint)'
+	]
+	LOOP
+		BEGIN
+			old_result := pg_catalog.pg_get_function_result(sig::regprocedure);
+			IF old_result ILIKE '%getfaceedges_returntype%' THEN
+				PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
+			END IF;
+		EXCEPTION
+			WHEN undefined_function THEN
+				NULL;
+		END;
+	END LOOP;
+END
+$postgis_upgrade$;
