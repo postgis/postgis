@@ -80,6 +80,17 @@
       ]
     },
     {
+      "name": "Woodpecker / MSYS2 Native Windows",
+      "provider": "disabled",
+      "required": false,
+      "status": "disabled",
+      "branches": [
+        "master"
+      ],
+      "url": "https://gitea.osgeo.org/postgis/postgis/src/branch/${branch}/.woodpecker/msys2-native-windows.yml",
+      "message": "Tracked under the aggregate Woodpecker pipeline on master; per-workflow filtering is not split out of the Woodpecker status context yet."
+    },
+    {
       "name": "GitHub Actions / Codespell",
       "provider": "github_actions",
       "required": true,
