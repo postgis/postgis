@@ -645,10 +645,7 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		return NULL;
 	}
 	if (outdb && !rt_util_gdal_local_path_exists(fn))
-	{
-		rterror("rt_util_gdal_open: Cannot open local file: %s", fn);
 		return NULL;
-	}
 
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |
 		     (shared ? GDAL_OF_SHARED : 0);
