@@ -140,6 +140,12 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                     </para>
                 </note>
 
+                <warning>
+                    <para>
+                        When these drivers are enabled for out-db rasters, any role that can run SQL can make the server, as the PostgreSQL operating-system user, open any path it names through GDAL. Readable files can be returned as pixel values. A GDAL or format-library bug triggered by a crafted file can crash the backend and restart all sessions. With <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname>, the server can also make requests to URLs chosen by that role. Enable only the drivers you need, such as <literal>GTiff COG</literal>, and do not enable out-db rasters in databases with untrusted users.
+                    </para>
+                </warning>
+
                 <note>
                     <para>
                         In the standard PostGIS installation, <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL.
@@ -161,7 +167,7 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                 <para>Set and reset <varname>postgis.gdal_enabled_drivers</varname> for the current session.</para>
 
                 <programlisting>
-SET postgis.gdal_enabled_drivers = 'ENABLE_ALL';
+SET postgis.gdal_enabled_drivers = 'GTiff COG';
 SET postgis.gdal_enabled_drivers = default;
                 </programlisting>
 
@@ -214,6 +220,12 @@ SET postgis.gdal_enabled_drivers = default;
                         Even if <varname>postgis.enable_outdb_rasters</varname> is True, the GUC <varname>postgis.gdal_enabled_drivers</varname> determines the accessible raster formats.
                     </para>
                 </note>
+
+                <warning>
+                    <para>
+                        When out-db rasters are enabled, any role that can run SQL can make the server, as the PostgreSQL operating-system user, open any path it names through GDAL. Readable files can be returned as pixel values. A GDAL or format-library bug triggered by a crafted file can crash the backend and restart all sessions. With <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname>, the server can also make requests to URLs chosen by that role. Enable only the drivers you need, such as <literal>GTiff COG</literal>, and do not enable out-db rasters in databases with untrusted users.
+                    </para>
+                </warning>
 
                 <note>
                     <para>

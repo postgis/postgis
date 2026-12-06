@@ -2299,6 +2299,7 @@ int rt_util_gdal_progress_func(double dfComplete, const char *pszMessage, void *
 	wrapper for GDALOpen and GDALOpenShared
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
+GDALDatasetH rt_util_gdal_open_outdb(const char *fn, GDALAccess fn_access, int shared);
 GDALDatasetH rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared);
 
 /*

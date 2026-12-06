@@ -66,7 +66,9 @@ check_wkb_roundtrip(const uint8_t *data, uint32_t size)
 		return;
 
 	uint32_t encoded_size = 0;
-	uint8_t *encoded = rt_raster_to_wkb(raster, TRUE, &encoded_size);
+	/* Keep out-db bands as file references; materializing them would turn this
+	 * WKB parser fuzzer into a GDAL file-opening fuzzer. */
+	uint8_t *encoded = rt_raster_to_wkb(raster, FALSE, &encoded_size);
 	destroy_raster_with_bands(raster);
 	if (!encoded)
 		return;
