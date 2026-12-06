@@ -51,7 +51,7 @@ TECHNICAL_NEWS_RE = re.compile(
     r"^[A-Z][A-Z0-9.+-]*\s+\d[\w.+-]*$",
     re.I,
 )
-NEWS_PERSON_SEPARATOR_RE = re.compile(r"\s*(?:,|/|;|&)\s*|\s+and\s+", re.I)
+NEWS_PERSON_SEPARATOR_RE = re.compile(r"\s*(?:,\s*(?:and\s+)?|/|;|&)\s*|\s+and\s+", re.I)
 
 
 class CreditValidationError(RuntimeError):
