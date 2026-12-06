@@ -2804,7 +2804,7 @@ Returns the id of the new node created that joins the new edges.
 Updates all existing joined edges and relationships accordingly.
 		</para>
 
-                <para>If the spatial reference system (srid) of the point geometry is not the same as the topology, the <varname>apoint</varname> is not a point geometry, the point is null, the point already exists as a node, the edge does not correspond to an existing edge or the point is not within the edge then an exception is thrown.</para>
+                <para>If the spatial reference system (srid) of the point geometry is not the same as the topology, the <varname>apoint</varname> is not a point geometry, the point is null, the point already exists as a node, the edge does not correspond to an existing edge or the point is not within the edge then an exception is thrown. If the topology has a non-zero precision, a point within that tolerance of the edge is snapped onto the edge before splitting, without moving the edge.</para>
 
 
 				<para>To load a nearby point feature into a registered layer, use
@@ -2814,6 +2814,7 @@ Updates all existing joined edges and relationships accordingly.
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="1.1">Availability: 1.1 </para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 support for splitting with a point within the topology precision of the edge.</para>
 	<para>&sqlmm_compliant; SQL-MM: Topo-Net Routines:  X.3.8</para>
 			</refsection>
 
@@ -2826,6 +2827,22 @@ Updates all existing joined edges and relationships accordingly.
 				<para>Split the new edge.</para>
 <programlisting>SELECT topology.ST_NewEdgesSplit('ma_topo', 2, ST_GeomFromText('POINT(227578.5 893913.5)', 26986)) AS newnodeid;</programlisting>
 <screen>6</screen>
+				<para>With a topology precision of 0.5, a nearby point is snapped onto the edge before splitting.</para>
+<programlisting>SELECT 'created' FROM (SELECT topology.CreateTopology('snap_topo', 26986, 0.5)) AS t;</programlisting>
+<screen>created</screen>
+<programlisting>SELECT topology.ST_AddIsoNode('snap_topo', 0, 'SRID=26986;POINT(227575.8 893917.2)'::geometry) AS nodeid;</programlisting>
+<screen>1</screen>
+<programlisting>SELECT topology.ST_AddIsoNode('snap_topo', 0, 'SRID=26986;POINT(227591.9 893900.4)'::geometry) AS nodeid;</programlisting>
+<screen>2</screen>
+<programlisting>SELECT topology.ST_AddIsoEdge('snap_topo', 1, 2, 'SRID=26986;LINESTRING(227575.8 893917.2,227591.9 893900.4)'::geometry) AS edgeid;</programlisting>
+<screen>1</screen>
+<programlisting>SELECT topology.ST_NewEdgesSplit('snap_topo', 1, 'SRID=26986;POINT(227578.909683258 893913.955113122)'::geometry) AS nodeid;</programlisting>
+<screen>3</screen>
+<programlisting>SELECT ST_AsText(ST_SnapToGrid(geom, 0.001)) FROM snap_topo.edge ORDER BY edge_id;</programlisting>
+<screen>LINESTRING(227575.8 893917.2,227578.91 893913.955)
+LINESTRING(227578.91 893913.955,227591.9 893900.4)</screen>
+				<programlisting>SELECT topology.DropTopology('snap_topo');</programlisting>
+				<screen>Topology 'snap_topo' dropped</screen>
 			</refsection>
 
 			<!-- Optionally add a "See Also" section -->

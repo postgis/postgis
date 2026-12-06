@@ -292,6 +292,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Robert Aussem; fixed by Darafei Praliaskouski)
  - GT-1001, [upgrade] Fix spaces in postgis_restore paths
           (Darafei Praliaskouski)
+ - GT-416, #785, [topology] ST_NewEdgesSplit honors non-zero topology precision
+          when splitting near an edge (Darafei Praliaskouski)
 
 * Security *
 

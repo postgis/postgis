@@ -35,6 +35,57 @@ E|37|sn28|en18|nl8|nr-7|lf0|rf4
 seq_reset|1|1|1
 robust.1|E1|N3
 robust.2|t|t
+#785.start
+#785.N1
+#785.N2
+#785.E1
+#785.N3|POINT(227578.909683258 893913.955113122)
+#785.node|POINT(227578.91 893913.955)
+#785.edge|2|1|3|LINESTRING(227575.8 893917.2,227578.91 893913.955)
+#785.edge|3|3|2|LINESTRING(227578.91 893913.955,227591.9 893900.4)
+ERROR:  SQL/MM Spatial exception - point not on edge
+#785.endpoint.edges|2|t
+ERROR:  SQL/MM Spatial exception - point not on edge
+ERROR:  SQL/MM Spatial exception - point not on edge
+ERROR:  ST_NewEdgesSplit third argument must be a point geometry
+ERROR:  SQL/MM Spatial exception - empty point
+ERROR:  Geometry SRID (4326) does not match column SRID (26986)
+#785.valid|0
+#785.drop
+#785.multi.start
+1
+2
+1
+3
+#785.multi.edge|2|LINESTRING(0 0,5 0)
+#785.multi.edge|3|LINESTRING(5 0,10 0)
+4
+4
+ERROR:  SQL/MM Spatial exception - point not on edge
+#785.loop.split|5
+#785.multi.valid|0
+ERROR:  SQL/MM Spatial exception - coincident node
+#785.multi.drop
+#785.z.start
+1
+2
+1
+#785.z.immutable|3|SRID=26986;POINT(5 0.2 999)
+#785.z.node|3|SRID=26986;POINT(5 0 15)
+#785.z.edge|2|SRID=26986;LINESTRING(0 0 10,5 0 15)
+#785.z.edge|3|SRID=26986;LINESTRING(5 0 15,10 0 20)
+ERROR:  Column has Z dimension but geometry does not
+ERROR:  Geometry has M dimension but column does not
+#785.z.valid|0
+#785.z.drop
+#785.zd.start
+1
+2
+1
+#785.zd.split|3
+#785.zd.parity|t|t|t|t|t|POINT Z (0.9 0.3 30)|LINESTRING Z (0 0 0,0.9 0.3 30)|LINESTRING Z (0.9 0.3 30,3 1 100)
+#785.zd.valid|0
+#785.zd.drop
 Topology 'city_data' dropped
 sec112|Ttrue
 sec112|N1

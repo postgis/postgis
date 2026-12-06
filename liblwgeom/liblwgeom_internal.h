@@ -557,9 +557,17 @@ enum LWSEGMENT_INTERSECTION
  * Return 2 if the point is on the interior of the line (only case in which
  * a split happens).
  *
- * NOTE: the components pushed to the output vector have their SRID stripped
+ * NOTE: the components pushed to the output vector have their SRID stripped.
+ * If projected_out is non-NULL, the split vertex keeps the projected X/Y
+ * coordinates (instead of forcing the input point's X/Y) and is returned
+ * in *projected_out when a split happens.
  */
 int lwline_split_by_point_to(const LWLINE *ln, const LWPOINT *pt, LWMLINE *to);
+int lwline_split_by_point_to_segment(const LWLINE *ln,
+				     const LWPOINT *pt,
+				     LWMLINE *to,
+				     uint32_t seg,
+				     POINT4D *projected_out);
 
 /** Ensure the collection can hold at least up to ngeoms geometries */
 void lwcollection_reserve(LWCOLLECTION *col, uint32_t ngeoms);

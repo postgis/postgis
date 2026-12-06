@@ -232,6 +232,14 @@ lwline_split_by_mpoint(const LWLINE *lwline_in, const LWMPOINT *mp)
 
 int
 lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLINE *v)
+{ return lwline_split_by_point_to_segment(lwline_in, blade_in, v, UINT32_MAX, NULL); }
+
+int
+lwline_split_by_point_to_segment(const LWLINE *lwline_in,
+				 const LWPOINT *blade_in,
+				 LWMLINE *v,
+				 uint32_t seg,
+				 POINT4D *projected_out)
 {
 	double mindist_sqr = -1;
 	POINT4D pt, pt_projected;
@@ -239,7 +247,7 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 	POINTARRAY *ipa = lwline_in->points;
 	POINTARRAY *pa1;
 	POINTARRAY *pa2;
-	uint32_t i, nsegs, seg = UINT32_MAX;
+	uint32_t i, nsegs;
 
 	/* Possible outcomes:
 	 *
@@ -254,41 +262,46 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 	 *      -> Return 2
 	 */
 
+	/* Find closest segment unless the caller already selected one. */
+	if (ipa->npoints < 1 || blade_in->point->npoints < 1)
+		return 0; /* empty input */
+
 	getPoint4d_p(blade_in->point, 0, &pt);
-
-	/* Find closest segment */
-	if (ipa->npoints < 1)
-		return 0; /* empty input line */
-	getPoint4d_p(ipa, 0, &p1);
 	nsegs = ipa->npoints - 1;
-	for (i = 0; i < nsegs; i++)
+	if (seg == UINT32_MAX)
 	{
-		getPoint4d_p(ipa, i + 1, &p2);
-		double dist_sqr = distance2d_sqr_pt_seg((POINT2D *)&pt, (POINT2D *)&p1, (POINT2D *)&p2);
-		LWDEBUGF(4,
-			 "Distance (squared) of point %.15g %.15g to segment %.15g %.15g, %.15g %.15g: %.15g",
-			 pt.x,
-			 pt.y,
-			 p1.x,
-			 p1.y,
-			 p2.x,
-			 p2.y,
-			 dist_sqr);
-		if (i == 0 || dist_sqr < mindist_sqr)
+		getPoint4d_p(ipa, 0, &p1);
+		for (i = 0; i < nsegs; i++)
 		{
-			mindist_sqr = dist_sqr;
-			seg = i;
-			if (mindist_sqr == 0.0)
-				break; /* can't be closer than ON line */
+			getPoint4d_p(ipa, i + 1, &p2);
+			double dist_sqr = distance2d_sqr_pt_seg((POINT2D *)&pt, (POINT2D *)&p1, (POINT2D *)&p2);
+			LWDEBUGF(4,
+				 "Distance (squared) of point %.15g %.15g to segment %.15g %.15g, %.15g %.15g: %.15g",
+				 pt.x,
+				 pt.y,
+				 p1.x,
+				 p1.y,
+				 p2.x,
+				 p2.y,
+				 dist_sqr);
+			if (i == 0 || dist_sqr < mindist_sqr)
+			{
+				mindist_sqr = dist_sqr;
+				seg = i;
+				if (mindist_sqr == 0.0)
+					break; /* can't be closer than ON line */
+			}
+			p1 = p2;
 		}
-		p1 = p2;
+
+		LWDEBUGF(3, "Closest segment: %d", seg);
+		LWDEBUGF(3, "mindist: %.15g", mindist_sqr);
+
+		/* No intersection */
+		if (mindist_sqr > 0)
+			return 0;
 	}
-
-	LWDEBUGF(3, "Closest segment: %d", seg);
-	LWDEBUGF(3, "mindist: %.15g", mindist_sqr);
-
-	/* No intersection */
-	if (mindist_sqr > 0)
+	else if (seg >= nsegs)
 		return 0;
 
 	/* empty or single-point line, intersection on boundary */
@@ -303,12 +316,15 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 	getPoint4d_p(ipa, seg, &p1);
 	getPoint4d_p(ipa, seg + 1, &p2);
 	closest_point_on_segment(&pt, &p1, &p2, &pt_projected);
-	/* But X and Y we want the ones of the input point,
-	 * as on some architectures the interpolation math moves the
-	 * coordinates (see #3422)
-	 */
-	pt_projected.x = pt.x;
-	pt_projected.y = pt.y;
+	if (!projected_out)
+	{
+		/* But X and Y we want the ones of the input point,
+		 * as on some architectures the interpolation math moves the
+		 * coordinates (see #3422)
+		 */
+		pt_projected.x = pt.x;
+		pt_projected.y = pt.y;
+	}
 
 	LWDEBUGF(3,
 		 "Projected point:(%.15g %.15g), seg:%d, p1:(%.15g %.15g), p2:(%.15g %.15g)",
@@ -321,9 +337,9 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 		 p2.y);
 
 	/* When closest point == an endpoint, this is a boundary intersection.
-	 * Compare only X and Y since pt_projected.x/y were forced to pt.x/y above,
-	 * and Z/M may be NaN when line coordinates are very large (causing Inf/Inf
-	 * in closest_point_on_segment). See #5916. */
+	 * Compare only X and Y since pt_projected.x/y may be forced to pt.x/y
+	 * above, and Z/M may be NaN when line coordinates are very large
+	 * (causing Inf/Inf in closest_point_on_segment). See #5916. */
 	if (((seg == nsegs - 1) && (pt_projected.x == p2.x) && (pt_projected.y == p2.y)) ||
 	    ((seg == 0) && (pt_projected.x == p1.x) && (pt_projected.y == p1.y)))
 	{
@@ -350,14 +366,17 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 		ptarray_append_point(pa2, &p1, LW_FALSE);
 	}
 
-	/* NOTE: I've seen empty pointarrays with loc != 0 and loc != 1 */
-	if (pa1->npoints == 0 || pa2->npoints == 0)
+	/* Reject degenerate 0- or 1-point halves (e.g. duplicate vertices near boundary). */
+	if (pa1->npoints < 2 || pa2->npoints < 2)
 	{
 		ptarray_free(pa1);
 		ptarray_free(pa2);
 		/* Intersection is on the boundary */
 		return 1;
 	}
+
+	if (projected_out)
+		*projected_out = pt_projected;
 
 	lwmline_add_lwline(v, lwline_construct(SRID_UNKNOWN, NULL, pa1));
 	lwmline_add_lwline(v, lwline_construct(SRID_UNKNOWN, NULL, pa2));
