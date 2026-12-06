@@ -93,6 +93,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-384, #813, [topology] Support collection TopoGeometry output in AsGML
           (Darafei Praliaskouski)
+ - #4861, GT-415, [topology] Add PointOnFace helper for topology faces
+          (Darafei Praliaskouski)
 
 * Performance *
 

@@ -6048,6 +6048,227 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 	return outg;
 }
 
+/*
+ * Check in-memory whether (x, y) lies strictly inside the face bounded by
+ * edges[0..numfaceedges-1] (including holes and dangling edges) without any
+ * SPI queries or polygonization. Any point within boundary_tol of any edge
+ * (including dangling edges) is rejected so returned points strictly satisfy
+ * ST_ContainsProperly(face_geom, pt).
+ */
+static int
+_lwt_PointInFaceEdges(LWT_ELEMID faceid,
+		      const LWT_ISO_EDGE *edges,
+		      uint64_t numfaceedges,
+		      double x,
+		      double y,
+		      double boundary_tol)
+{
+	POINT2D pt = {x, y};
+	double tol_sq = boundary_tol * boundary_tol;
+	bool inside = false;
+	bool has_boundary = false;
+
+	for (uint64_t k = 0; k < numfaceedges; k++)
+	{
+		LWLINE *edge = edges[k].geom;
+		const GBOX *box;
+		const POINTARRAY *pa;
+		uint32_t nseg;
+		bool is_boundary_edge;
+
+		if (!edge || !edge->points || edge->points->npoints < 2)
+			continue;
+
+		is_boundary_edge = (edges[k].face_left != edges[k].face_right) &&
+				   (edges[k].face_left == faceid || edges[k].face_right == faceid);
+		if (is_boundary_edge)
+			has_boundary = true;
+
+		box = lwgeom_get_bbox(lwline_as_lwgeom(edge));
+		if (box)
+		{
+			if (y < box->ymin - boundary_tol || y > box->ymax + boundary_tol)
+				continue;
+			if (x > box->xmax + boundary_tol)
+				continue;
+			if (!is_boundary_edge && x < box->xmin - boundary_tol)
+				continue;
+		}
+
+		pa = edge->points;
+		nseg = pa->npoints - 1;
+		for (uint32_t s = 0; s < nseg; s++)
+		{
+			POINT2D p0, p1;
+			getPoint2d_p(pa, s, &p0);
+			getPoint2d_p(pa, s + 1, &p1);
+
+			if (distance2d_sqr_pt_seg(&pt, &p0, &p1) <= tol_sq)
+				return 0;
+
+			if (is_boundary_edge && ((p0.y > y) != (p1.y > y)))
+			{
+				double cross = (p1.x - p0.x) * (y - p0.y) - (p1.y - p0.y) * (x - p0.x);
+				if ((p1.y > p0.y && cross > 0.0) || (p1.y < p0.y && cross < 0.0))
+					inside = !inside;
+			}
+		}
+	}
+
+	return (has_boundary && inside) ? 1 : 0;
+}
+
+static int
+_lwt_SampleFacePoint(LWT_TOPOLOGY *topo,
+		     LWT_ELEMID faceid,
+		     const LWT_ISO_EDGE *edges,
+		     uint64_t numfaceedges,
+		     LWGEOM **out)
+{
+	enum
+	{
+		MAX_SAMPLED_EDGES = 8,
+		MAX_SAMPLED_SEGMENTS_PER_EDGE = 4,
+		MAX_CANDIDATE_CHECKS = 128,
+		MAX_PROBES_PER_SEG = 10
+	};
+	uint64_t edge_step = numfaceedges > MAX_SAMPLED_EDGES ? numfaceedges / MAX_SAMPLED_EDGES : 1;
+	uint64_t sampled_edges = 0;
+	int candidate_checks = 0;
+
+	*out = NULL;
+	for (uint64_t i = 0;
+	     i < numfaceedges && sampled_edges < MAX_SAMPLED_EDGES && candidate_checks < MAX_CANDIDATE_CHECKS;)
+	{
+		LWLINE *edge = edges[i].geom;
+		int side;
+		if ((edges[i].face_left == faceid && edges[i].face_right == faceid) ||
+		    (edges[i].face_left != faceid && edges[i].face_right != faceid) || !edge ||
+		    edge->points->npoints < 2)
+		{
+			i++;
+			continue;
+		}
+		side = edges[i].face_left == faceid ? 1 : -1;
+		sampled_edges++;
+		i += edge_step;
+
+		uint32_t nseg = edge->points->npoints - 1;
+		uint32_t seg_step = nseg > MAX_SAMPLED_SEGMENTS_PER_EDGE ? nseg / MAX_SAMPLED_SEGMENTS_PER_EDGE : 1;
+		uint32_t sampled_segs = 0;
+		for (uint32_t j = 0; j < nseg && sampled_segs < MAX_SAMPLED_SEGMENTS_PER_EDGE &&
+				     candidate_checks < MAX_CANDIDATE_CHECKS;
+		     j += seg_step)
+		{
+			POINT2D p0, p1;
+			getPoint2d_p(edge->points, j, &p0);
+			getPoint2d_p(edge->points, j + 1, &p1);
+			double dx = p1.x - p0.x;
+			double dy = p1.y - p0.y;
+			double length = hypot(dx, dy);
+			if (!(length > 0) || !isfinite(length))
+				continue;
+
+			sampled_segs++;
+			double mx = p0.x + dx / 2;
+			double my = p0.y + dy / 2;
+			double nx = -dy / length * side;
+			double ny = dx / length * side;
+			double offset = length / 8;
+			for (int attempt = 0; attempt < MAX_PROBES_PER_SEG && candidate_checks < MAX_CANDIDATE_CHECKS;
+			     attempt++, offset /= 2)
+			{
+				double x = mx + nx * offset;
+				double y = my + ny * offset;
+				if (!isfinite(x) || !isfinite(y) || (x == mx && y == my))
+					break;
+
+				double boundary_tolerance = FP_MAX(1.0, FP_MAX(fabs(x), fabs(y))) * 1e-12;
+				if (offset <= boundary_tolerance)
+					break;
+
+				candidate_checks++;
+				if (_lwt_PointInFaceEdges(faceid, edges, numfaceedges, x, y, boundary_tolerance))
+				{
+					*out = lwpoint_as_lwgeom(lwpoint_make2d(topo->srid, x, y));
+					return 1;
+				}
+			}
+		}
+	}
+	return 0;
+}
+
+LWGEOM *
+lwt_GetFacePoint(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
+{
+	uint64_t numfaceedges = 1;
+	LWT_ISO_EDGE *edges;
+	int fields = LWT_COL_EDGE_GEOM | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
+	LWGEOM *point = NULL;
+
+	if (faceid == 0)
+	{
+		lwerror("SQL/MM Spatial exception - universal face has no geometry");
+		return NULL;
+	}
+
+	edges = lwt_be_getEdgeByFace(topo, &faceid, &numfaceedges, fields, NULL);
+	if (numfaceedges == UINT64_MAX)
+	{
+		PGTOPO_BE_ERROR();
+		return NULL;
+	}
+	if (numfaceedges == 0)
+	{
+		uint64_t count = 1;
+		LWT_ISO_FACE *face = lwt_be_getFaceById(topo, &faceid, &count, LWT_COL_FACE_FACE_ID);
+		if (count == UINT64_MAX)
+		{
+			PGTOPO_BE_ERROR();
+			return NULL;
+		}
+		if (count == 0)
+		{
+			lwerror("SQL/MM Spatial exception - non-existent face.");
+			return NULL;
+		}
+		lwfree(face);
+		if (count > 1)
+		{
+			lwerror("Corrupted topology: multiple face records have face_id=%" LWTFMT_ELEMID, faceid);
+			return NULL;
+		}
+		lwnotice("Corrupted topology: face %" LWTFMT_ELEMID " has no associated edges.", faceid);
+		LWGEOM *empty_face = lwpoly_as_lwgeom(lwpoly_construct_empty(topo->srid, topo->hasZ, 0));
+		point = lwgeom_pointonsurface(empty_face);
+		lwgeom_free(empty_face);
+		return point;
+	}
+
+	/*
+	 * An edge midpoint offset toward its face is a cheap interior-point
+	 * candidate. Validate it strictly in-memory against the face's edges via
+	 * Jordan ray-casting and boundary-distance checks to avoid extra SPI
+	 * queries and polygonization in the common case.
+	 */
+	int rc = _lwt_SampleFacePoint(topo, faceid, edges, numfaceedges, &point);
+	_lwt_release_edges(edges, numfaceedges);
+	if (rc != 0)
+		return point;
+
+	/*
+	 * Fall back to full face polygonization + PointOnSurface for corrupt
+	 * faces or geometries too narrow to admit a sampled offset candidate.
+	 */
+	LWGEOM *face = lwt_GetFaceGeometry(topo, faceid);
+	if (!face)
+		return NULL;
+	point = lwgeom_pointonsurface(face);
+	lwgeom_free(face);
+	return point;
+}
+
 /* Find which edge from the "edges" set defines the next
  * portion of the given "ring".
  *

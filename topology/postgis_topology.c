@@ -5499,11 +5499,8 @@ ST_AddEdgeNewFaces(PG_FUNCTION_ARGS)
 	PG_RETURN_INT64(edge_id);
 }
 
-/* ST_GetFaceGeometry(atopology, aface) */
-Datum ST_GetFaceGeometry(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(ST_GetFaceGeometry);
-Datum
-ST_GetFaceGeometry(PG_FUNCTION_ARGS)
+static Datum
+_topology_face_geom_op(PG_FUNCTION_ARGS, LWGEOM *(*op)(LWT_TOPOLOGY *, LWT_ELEMID), const char *op_name)
 {
 	text *toponame_text;
 	char *toponame;
@@ -5542,12 +5539,12 @@ ST_GetFaceGeometry(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	POSTGIS_DEBUG(1, "Calling lwt_GetFaceGeometry");
-	lwgeom = lwt_GetFaceGeometry(topo, face_id);
-	POSTGIS_DEBUG(1, "lwt_GetFaceGeometry returned");
+	POSTGIS_DEBUGF(1, "Calling %s", op_name);
+	lwgeom = op(topo, face_id);
+	POSTGIS_DEBUGF(1, "%s returned", op_name);
 	lwt_FreeTopology(topo);
 
-	if (lwgeom == NULL)
+	if (!lwgeom)
 	{
 		/* should never reach this point, as lwerror would raise an exception */
 		SPI_finish();
@@ -5559,12 +5556,26 @@ ST_GetFaceGeometry(PG_FUNCTION_ARGS)
 	geom = geometry_serialize(lwgeom);
 	MemoryContextSwitchTo(spi_context);
 
-	/* No need to free lwgeom here because it will go away with the SPI context */
+	/* No need to free lwgeom here because they will go away with the SPI context */
 
 	SPI_finish();
 
 	PG_RETURN_POINTER(geom);
 }
+
+/* ST_GetFaceGeometry(atopology, aface) */
+Datum ST_GetFaceGeometry(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_GetFaceGeometry);
+Datum
+ST_GetFaceGeometry(PG_FUNCTION_ARGS)
+{ return _topology_face_geom_op(fcinfo, lwt_GetFaceGeometry, "lwt_GetFaceGeometry"); }
+
+/* PointOnFace(atopology, aface) */
+Datum PointOnFace(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(PointOnFace);
+Datum
+PointOnFace(PG_FUNCTION_ARGS)
+{ return _topology_face_geom_op(fcinfo, lwt_GetFacePoint, "lwt_GetFacePoint"); }
 
 typedef struct FACEEDGESSTATE {
 	LWT_ELEMID *elems;
