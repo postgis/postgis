@@ -163,6 +163,10 @@ SELECT 'missing_local_outdb', outdb_guc_setbandpath_error(rast, '/nonexistent/x.
 FROM raster_outdb_template WHERE rid = 1;
 SELECT 'missing_hdf5_outdb', outdb_guc_setbandpath_error(rast, 'HDF5:/nonexistent/%s0:x')
 FROM raster_outdb_template WHERE rid = 1;
+-- A subdataset name of an existing file still opens, with any GDAL version
+SELECT 'existing_subdataset_outdb',
+	outdb_guc_setbandpath_error(rast, 'GTIFF_DIR:1:' || ST_BandPath(rast, 1))
+FROM raster_outdb_template WHERE rid = 1;
 SELECT 'hdf5_format_string_outdb', position(
 	'rt_band_new_offline_from_path: Cannot open offline raster:' in
 	outdb_guc_setbandpath_error(rast, 'HDF5:%s0: ')
