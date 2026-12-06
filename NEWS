@@ -31,6 +31,8 @@ PostGIS 3.4.7
           (Darafei Praliaskouski)
  - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
           versions whose option list omits it (Darafei Praliaskouski)
+ - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
+          files before opening them with GDAL (Darafei Praliaskouski)
 
   - #5790, Resolve extension objects in their installed schema (Regina Obe)
   - Use size_t for geometry and raster serialization size arithmetic (Even Rouault)
