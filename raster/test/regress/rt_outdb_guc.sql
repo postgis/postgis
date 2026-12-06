@@ -164,7 +164,7 @@ FROM raster_outdb_template WHERE rid = 1;
 SELECT 'missing_hdf5_outdb', outdb_guc_setbandpath_error(rast, 'HDF5:/nonexistent/%s0:x')
 FROM raster_outdb_template WHERE rid = 1;
 SELECT 'hdf5_format_string_outdb', position(
-	'rt_util_gdal_open: Cannot open local file:' in
+	'rt_band_new_offline_from_path: Cannot open offline raster:' in
 	outdb_guc_setbandpath_error(rast, 'HDF5:%s0: ')
 ) > 0
 FROM raster_outdb_template WHERE rid = 1;
