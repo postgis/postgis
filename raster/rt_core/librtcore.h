@@ -2254,6 +2254,7 @@ int rt_util_gdal_driver_registered(const char *drv);
 	wrapper for GDALOpen and GDALOpenShared
 */
 GDALDatasetH rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared);
+GDALDatasetH rt_util_gdal_open_outdb(const char *fn, GDALAccess fn_access, int shared);
 GDALDatasetH rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared);
 
 /*
