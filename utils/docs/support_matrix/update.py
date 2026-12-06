@@ -890,6 +890,11 @@ def parse_geos(page: str, existing: list[dict[str, Any]]) -> list[dict[str, Any]
         }
     for item in existing:
         if item.get("version") not in by_bucket:
+            # A development series has no row in the release table until its
+            # first release; keep it instead of retiring it as end-of-life.
+            if item.get("lifecycle") == "development":
+                by_bucket[item["version"]] = dict(item)
+                continue
             eol_item = dict(item)
             eol_item["lifecycle"] = "eol"
             eol_item["eol"] = True

@@ -29,6 +29,12 @@
       "title": "PostGIS 3.7 ST_IsSimpleDetail GEOS requirement"
     },
     {
+      "id": "postgis-pg20-develop-fix",
+      "url": "https://gitea.osgeo.org/postgis/postgis/commit/6654d414c601ec89a97710d7d9973bb437c295de",
+      "title": "PostGIS fix for postgresql-develop (PostgreSQL 20)",
+      "as_of": "2026-09-28"
+    },
+    {
       "id": "postgis-3.7-release",
       "url": "https://postgis.net/2026/10/PostGIS-3.7.0/",
       "title": "PostGIS 3.7.0 release announcement"
@@ -73,6 +79,20 @@
   ],
   "compatibility_edges": {
     "postgresql": [
+      {
+        "postgis": "3.8",
+        "versions": ["20"],
+        "status": "known-compatible",
+        "note": "PostgreSQL 20 is in development; builds against postgresql-develop since 6654d414c6.",
+        "source": "postgis-pg20-develop-fix"
+      },
+      {
+        "postgis": "3.7",
+        "versions": ["20"],
+        "status": "known-compatible",
+        "note": "PostgreSQL 20 is in development; builds against postgresql-develop since 6654d414c6.",
+        "source": "postgis-pg20-develop-fix"
+      },
       {
         "postgis": "3.8",
         "versions": ["19", "18", "17", "16", "15"],
@@ -156,7 +176,7 @@
       },
       {
         "postgis": "1.2",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.3", "7.2", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.3", "7.2", "7.1"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -169,7 +189,7 @@
       },
       {
         "postgis": "1.1",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.1"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -182,7 +202,7 @@
       },
       {
         "postgis": "1.0",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "7.1"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -195,7 +215,7 @@
       },
       {
         "postgis": "0.9",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -208,7 +228,7 @@
       },
       {
         "postgis": "0.8",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -221,41 +241,48 @@
       },
       {
         "postgis": "0.7",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4"],
         "status": "unsupported",
         "note": "Outside the PostgreSQL range documented by the release README/NEWS/Makefile archaeology for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.6",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
         "status": "unknown",
         "note": "The release evidence requires a PostgreSQL source tree but does not name exact PostgreSQL majors; keep this as an evidence gap rather than inferring a green cell from release date.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.5",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
         "status": "unknown",
         "note": "The release evidence requires a PostgreSQL source tree but does not name exact PostgreSQL majors; keep this as an evidence gap rather than inferring a green cell from release date.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.2",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
         "status": "unknown",
         "note": "The release evidence requires a PostgreSQL source tree but does not name exact PostgreSQL majors; keep this as an evidence gap rather than inferring a green cell from release date.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.1",
-        "versions": ["19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
+        "versions": ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9.6", "9.5", "9.4", "9.3", "9.2", "9.1", "9.0", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1"],
         "status": "unknown",
         "note": "The release evidence requires a PostgreSQL source tree but does not name exact PostgreSQL majors; keep this as an evidence gap rather than inferring a green cell from release date.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       }
     ],
     "geos": [
+      {
+        "postgis": "3.7",
+        "versions": ["3.16"],
+        "status": "supported",
+        "note": "GEOS 3.16 enables ST_IsSimpleDetail in addition to split, coverage edges and minimum spanning trees.",
+        "source": "postgis-3.7-geos-simple-detail"
+      },
       {
         "postgis": "3.7",
         "versions": ["3.15"],
@@ -279,7 +306,7 @@
       },
       {
         "postgis": "1.2",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.0"],
         "status": "unsupported",
         "note": "Outside the GEOS family documented for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -293,7 +320,7 @@
       },
       {
         "postgis": "1.1",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.0"],
         "status": "unsupported",
         "note": "Outside the GEOS family documented for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -307,7 +334,7 @@
       },
       {
         "postgis": "1.0",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
         "status": "unsupported",
         "note": "Outside the GEOS family documented for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -321,7 +348,7 @@
       },
       {
         "postgis": "0.9",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
         "status": "unsupported",
         "note": "Outside the GEOS family documented for this legacy PostGIS line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
@@ -335,42 +362,42 @@
       },
       {
         "postgis": "0.8",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2"],
         "status": "unsupported",
         "note": "Outside the old GEOS family implied by this release line.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.7",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
         "status": "not-applicable",
         "note": "No GEOS support is documented for this release line; GEOS appears in later 0.8 era evidence.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.6",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
         "status": "not-applicable",
         "note": "No GEOS support is documented for this release line; GEOS appears in later 0.8 era evidence.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.5",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
         "status": "not-applicable",
         "note": "No GEOS support is documented for this release line; GEOS appears in later 0.8 era evidence.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.2",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
         "status": "not-applicable",
         "note": "No GEOS support is documented for this release line; GEOS appears in later 0.8 era evidence.",
         "source": "postgis-legacy-readme-news-2026-07-29"
       },
       {
         "postgis": "0.1",
-        "versions": ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
+        "versions": ["3.16", "3.15", "3.14", "3.13", "3.12", "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.1", "2.2", "2.0"],
         "status": "not-applicable",
         "note": "No GEOS support is documented for this release line; GEOS appears in later 0.8 era evidence.",
         "source": "postgis-legacy-readme-news-2026-07-29"
