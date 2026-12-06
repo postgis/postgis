@@ -3,6 +3,8 @@ PostGIS 3.7.1dev
 
 * Bug Fixes *
 
+ - GT-1229, [topology] Preserve the geometry type when adding elements
+          to a hierarchical TopoGeometry (Darafei Praliaskouski)
  - GT-1155, [raster] Build with -Werror no longer fails on PostgreSQL 19
           against GDAL headers (Darafei Praliaskouski)
  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
