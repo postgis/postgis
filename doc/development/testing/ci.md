@@ -94,10 +94,10 @@ only overlap part of its defect class.
 | Debbie Linux regression classes | Jenkins Debbie and Woodpecker | Mostly covered by Woodpecker's Linux regression and expensive QA workflows. Debbie still remains useful for its exact Jenkins host, dependency, and release-job environment. |
 | Make Dist | Jenkins Debbie | In flight in <https://gitea.osgeo.org/postgis/postgis/pulls/534>. Until that lands, Woodpecker does not check source distribution tarballs. |
 | FreeBSD and Bessie | GitHub Actions FreeBSD and Jenkins Bessie | In flight in <https://gitea.osgeo.org/postgis/postgis/pulls/549>. YAML running on a Linux container is not FreeBSD parity; this needs a FreeBSD VM or agent surface. |
-| 32-bit ARM and extra portability tiers | Woodpecker portability | Covered by `.woodpecker/portability.yml` (native `-funsigned-char` and alignment UBSan builds plus QEMU `armhf`, `arm64`, and `s390x` tiers with `binfmt_misc` preflight probes on `tag` and `cron` runs, <https://gitea.osgeo.org/postgis/postgis/pulls/516>, <https://gitea.osgeo.org/postgis/postgis/pulls/550>). Plain armhf emulation is useful for pointer-width and alignment assumptions, while the native `-funsigned-char` and `-fsanitize=alignment,undefined` builds test signedness and strict alignment directly. |
-| 64-bit ARM | Jenkins Berrie64 | Partly covered by the `arm64-berrie64-qemu` child in `.woodpecker/portability.yml` on amd64 agents through QEMU arm64 emulation. This is build, ABI, CUnit, install, and focused regression coverage, not Berrie64 parity. |
+| 32-bit ARM and extra portability tiers | Woodpecker portability | Covered by `.woodpecker/portability.yml` (native `-funsigned-char` and alignment UBSan builds plus QEMU `armhf` and `s390x` tiers with `binfmt_misc` preflight probes on `tag` and `cron` runs, <https://gitea.osgeo.org/postgis/postgis/pulls/516>, <https://gitea.osgeo.org/postgis/postgis/pulls/550>). Plain armhf emulation is useful for pointer-width and alignment assumptions, while the native `-funsigned-char` and `-fsanitize=alignment,undefined` builds test signedness and strict alignment directly. |
+| 64-bit ARM | Jenkins Berrie64 and Woodpecker | `.woodpecker/linux-arm64.yml` runs the portability build and focused regressions on a native `linux/arm64` agent for tags and cron. This covers native ARM64 execution for those checks; it does not replace Berrie64 garden or all-upgrades coverage. |
 | CodeQL | GitHub Actions | In flight as Woodpecker configuration carried separately. Woodpecker can build a CodeQL database and produce SARIF, but GitHub remains authoritative for code-scanning upload, annotations, and alert management unless Woodie artifact retention and SARIF consumption are also configured. |
-| macOS | GitHub Actions macOS | Not coverable by Woodpecker YAML on Linux. See [macOS coverage options](macos-coverage-options.md) for the actual choices, costs, licensing boundary, and current recommendation. |
+| macOS | GitHub Actions and Woodpecker | GitHub Actions retains its existing macOS job. `.woodpecker/macos.yml` adds native Darwin ARM64 coverage on the registered Apple agent for pushes, pull requests, and tags. Fork pull-request pipelines must remain subject to Woodpecker's approval policy. |
 | Native Windows MSYS2 and Winnie | GitHub Actions MSYS2 and Jenkins Winnie | Not covered natively by Linux Woodpecker. MinGW+Wine coverage is valuable ABI/runtime coverage but not native Windows parity. A Woodpecker replacement would need a licensed native Windows agent, registered with Woodie and owned like any other CI host. |
 
 The companion inventory and debugging documents are deliberately narrower than
@@ -152,10 +152,10 @@ Linux Woodpecker's MinGW+Wine job as MinGW ABI/runtime coverage only.
 macOS cannot be covered by Linux containers, Wine, or cross-compilation. Darwin
 libc, the Mach-O dynamic loader, Homebrew's dependency graph, Apple clang, the
 filesystem, and codesign or SIP-adjacent behavior have to run on macOS to be
-meaningful. The realistic choices are documented in
-[macOS coverage options](macos-coverage-options.md): keep GitHub Actions as the
-Darwin lane, run a hosted or project-owned Apple Woodpecker agent, or accept no
-Darwin coverage.
+meaningful. GitHub Actions retains its existing macOS job, and
+`.woodpecker/macos.yml` adds native Darwin ARM64 coverage on a registered Apple
+agent. See [macOS coverage options](macos-coverage-options.md) for the service
+boundary and the agent ownership requirements.
 
 ### ARM
 
@@ -169,14 +169,11 @@ garden and all-upgrades coverage. QEMU can compile and run a smaller smoke
 suite, but it makes the expensive suites too slow and can hide timing,
 atomic-operation, kernel, and native scheduling behavior.
 
-The `arm64-berrie64-qemu` Woodpecker portability child is therefore an explicit
-stopgap, not parity. It runs on amd64 agents through QEMU because the current
-fleet has no registered `linux/arm64` agent. The covered signal is still useful:
-64-bit ARM ABI shape, pointer width, alignment-sensitive execution, char
-signedness, byte order, dependency detection, build correctness, liblwgeom
-CUnit, extension install, and focused regressions. It does not cover native CPU
-timing, atomic operations, kernel behavior, scheduler behavior, garden,
-all-upgrades, or release-grade Berrie64 evidence.
+The separate `.woodpecker/linux-arm64.yml` workflow runs the focused portability
+suite on a native `linux/arm64` agent for tags and cron. This adds native CPU,
+kernel, and scheduler behavior to the build, CUnit, install, and focused
+regression signal. It does not include Berrie64 garden or all-upgrades coverage,
+so it is not a replacement for that broader release evidence.
 
 ## Woodie API and Pipeline Approvals
 

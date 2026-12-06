@@ -7,7 +7,7 @@ when:
 # This workflow keeps the existing amd64 CI honest by attacking ABI properties
 # that normal amd64 builds cannot falsify.
 #
-# All three emulated tier images pin their platform manifest digest because the
+# Both emulated tier images pin their platform manifest digest because the
 # Docker backend does not pass a per-step platform override; a tag-only pull
 # from an amd64 daemon asks Docker Hub for an amd64 variant and fails before
 # QEMU can run.
@@ -15,9 +15,9 @@ when:
 # Tier 1: armhf via arm32v7/debian under QEMU. This mirrors berrie: 32-bit
 # pointers and long, unsigned char, and stricter alignment than amd64.
 #
-# Tier 2: arm64 via arm64v8/debian under QEMU. This is an emulated stopgap for
-# the Berrie64 class, not native Berrie64 parity. It proves 64-bit ARM build and
-# regression execution while the project has no native linux/arm64 Woodie agent.
+# Tier 2: arm64 moved to native `linux/arm64` execution in
+# `.woodpecker/linux-arm64.yml` once a native ARM64 Woodie agent became
+# available.
 #
 # Tier 3: s390x via s390x/debian under QEMU. This is the practical big-endian
 # target for WKB/EWKB, TWKB, raster byte order, hashes, and integer memcpy paths.
@@ -36,10 +36,6 @@ when:
 variables:
   native-image: &native-image repo.osgeo.org/postgis/build-test:debian13
   binfmt-image: &binfmt-image debian:trixie-slim
-  arm64-when: &arm64-when
-    - event: push
-      branch: [master, stable-*]
-    - event: cron
   s390x-when: &s390x-when
     - event: [push, tag, cron]
       branch: master
@@ -209,31 +205,6 @@ steps:
       # would trap, while also keeping integer/undefined checks enabled.
       - export PORTABILITY_CFLAGS="-g3 -O0 -fno-omit-frame-pointer -fsanitize=alignment,undefined -fno-sanitize-recover=alignment"
       - export PORTABILITY_LDFLAGS="-fsanitize=alignment,undefined"
-      - *abi-env
-      - *start-postgresql
-      - *build-and-test
-
-  preflight-arm64-binfmt:
-    image: *binfmt-image
-    pull: true
-    when: *arm64-when
-    commands:
-      - export FOREIGN_DEB_ARCH=arm64
-      - export FOREIGN_UNAME_RE='^aarch64$'
-      - *binfmt-preflight
-
-  arm64-berrie64-qemu:
-    image: arm64v8/debian:trixie-slim@sha256:8b5033c95ca60cdffb0e0f4c446e5f714e82d8960a9ef4153c0eaf13e988b0ea
-    pull: true
-    # Keep this off broad pull-request runs. The emulated arm64 tier preserves
-    # the former standalone arm64 workflow's branch and cron coverage without
-    # making every contributor wait for expensive QEMU regression coverage.
-    when: *arm64-when
-    commands:
-      - uname -m | grep -E '^aarch64$'
-      - export PORTABILITY_TIER=arm64-berrie64-qemu
-      - export PORTABILITY_CFLAGS="-O2 -Wall -Werror -fno-omit-frame-pointer"
-      - *prepare-debian
       - *abi-env
       - *start-postgresql
       - *build-and-test
