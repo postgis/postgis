@@ -646,6 +646,71 @@ rt_util_gdal_local_path_exists(const char *fn)
 		if (subdataset_path)
 			path = subdataset_path;
 	}
+#else
+	/*
+	 * Without GDALGetSubdatasetInfo a driver-prefixed subdataset name, such
+	 * as NETCDF:"/path/file.nc":var, GTIFF_DIR:1:/path/file.tif or
+	 * HDF4_SDS:UNKNOWN:"/path/file.hdf":0, cannot be split by GDAL, and stat
+	 * on the whole name fails even when the file exists. Unless the whole
+	 * name is a file, look for the file where these names put it: inside
+	 * the quotes when there are any, otherwise right after the driver
+	 * prefix, or after one more field made only of capitals, digits and
+	 * underscores. The file must be a regular file. A one-letter prefix is
+	 * a Windows drive, not a driver.
+	 */
+	{
+		const char *colon = strchr(fn, ':');
+		if (colon && colon - fn > 1 && !memchr(fn, '/', colon - fn) && !memchr(fn, '\\', colon - fn) &&
+		    VSIStatL(fn, &statbuf) != 0)
+		{
+			char *rest = CPLStrdup(colon + 1);
+			char *open_quote = strchr(rest, '"');
+			char *starts[2] = {rest, NULL};
+			bool found = false;
+
+			if (open_quote)
+			{
+				char *close_quote = strchr(open_quote + 1, '"');
+				if (close_quote)
+				{
+					*close_quote = '\0';
+					found = VSIStatL(open_quote + 1, &statbuf) == 0 && VSI_ISREG(statbuf.st_mode);
+				}
+				CPLFree(rest);
+				return found;
+			}
+
+			/* A short field such as a directory index or UNKNOWN may precede the path */
+			{
+				char *field_end = strchr(rest, ':');
+				if (field_end && field_end > rest && strspn(rest, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == (size_t)(field_end - rest))
+					starts[1] = field_end + 1;
+			}
+
+			for (int i = 0; i < 2 && !found; i++)
+			{
+				char *b = starts[i];
+				if (!b)
+					continue;
+				/* The path runs from b up to one of the following colons or to the end */
+				for (char *e = strchr(b, ':'); !found; e = strchr(e + 1, ':'))
+				{
+					char save = 0;
+					if (e)
+					{
+						save = *e;
+						*e = '\0';
+					}
+					found = *b && VSIStatL(b, &statbuf) == 0 && VSI_ISREG(statbuf.st_mode);
+					if (!e)
+						break;
+					*e = save;
+				}
+			}
+			CPLFree(rest);
+			return found;
+		}
+	}
 #endif
 
 	exists = VSIStatL(path, &statbuf) == 0;
