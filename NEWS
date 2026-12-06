@@ -263,6 +263,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           quadrant in ST_LineToCurve
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
+ - #2325, GT-1239, GH-1036, [raster] Set nodata for multiple bands with
+          ST_SetBandNoDataValue. Cast untyped band arguments.
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #2691, GT-1343, Compute ST_Area directly on circular arcs in curved polygons
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2998, GT-381, [topology] Refresh primitive-table statistics after

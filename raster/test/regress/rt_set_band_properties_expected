@@ -1,0 +1,21 @@
+1|11|12
+1|t|14
+1|14|
+NOTICE:  Could not find raster band of index 999 when setting NODATA. Returning original raster
+1|3|3
+ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays must have the same length
+1|3|t
+NOTICE:  Invalid band index (must use 1-based). Nodata value not set. Returning original raster
+1|3
+NOTICE:  Invalid band index (must use 1-based). Nodata value not set. Returning original raster
+1|3
+t
+ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays cannot be NULL
+ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays cannot be NULL
+ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays must be 1-dimensional
+ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays must be 1-dimensional
+1|t|t
+1|t|16
+ERROR:  function st_setbandnodatavalue(unknown, unknown, unknown) is not unique at character 40
+5
+5|6
