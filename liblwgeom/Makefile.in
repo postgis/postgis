@@ -254,12 +254,24 @@ $(LT_TOPO_OBJS): %.lo: %.c
 	@mkdir -p $(dir $@)
 	$(LIBTOOL) --mode=compile $(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-lwin_wkt_parse.c lwin_wkt_parse.h: lwin_wkt_parse.y
+# Bison writes both outputs. Use the C file as the sole generation target
+# so parallel builds also work with GNU Make versions before 4.3.
+lwin_wkt_parse.c: lwin_wkt_parse.y
 	@test -n "$(YACC)" || { \
 			echo "No yacc found, cannot build parser" >&2; \
 			false; \
 	}
-	$(YACC) -p wkt_yy -o'lwin_wkt_parse.c' -d $<
+	$(YACC) -p wkt_yy -o'$@' -d $<
+
+# Recover if only the header was removed. VPATH also finds the generated
+# pair shipped in source tarballs, which can build without Bison.
+ifeq ($(wildcard lwin_wkt_parse.h $(srcdir)/lwin_wkt_parse.h),)
+.PHONY: force-wkt-parser
+lwin_wkt_parse.c: force-wkt-parser
+endif
+
+lwin_wkt_parse.h: lwin_wkt_parse.c
+	@:
 
 lwin_wkt_lex.c: lwin_wkt_lex.l
 	@test -n "$(LEX)" || { \
