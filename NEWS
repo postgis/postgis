@@ -13,6 +13,8 @@ PostGIS 3.2.11
           (Darafei Praliaskouski)
  - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
           versions whose option list omits it (Darafei Praliaskouski)
+ - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
+          files before opening them with GDAL (Darafei Praliaskouski)
 
  - GT-1115, Free raster allocations before reporting deserialize errors
           (Darafei Praliaskouski)
