@@ -320,6 +320,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #5958, [raster] Document the VRT loading workflow for tile-set overviews
           (Darafei Praliaskouski)
+ - #4402, GT-1207, GH-1106, [raster] Time and commit raster constraints in steps
+          (reported by osgeoap; fixed by Darafei Praliaskouski)
  - GT-1048, [raster] Keep ST_NearestValue, ST_Neighborhood and callback-based
           ST_MapAlgebra nearest-pixel scans interruptible (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)

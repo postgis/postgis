@@ -1602,15 +1602,31 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 	return 1;
 }
 
+/* Escape the contents of an E'...' literal independently of server settings. */
+static char *
+escape_sql_literal(const char *str)
+{
+	char *escaped = strreplace(str, "\\", "\\\\", NULL);
+	char *quoted;
+	if (!escaped)
+		return NULL;
+
+	quoted = strreplace(escaped, "'", "''", NULL);
+	rtdealloc(escaped);
+	return quoted;
+}
+
 static int
 add_raster_constraints(const char *schema,
 		       const char *table,
 		       const char *column,
 		       int regular_blocking,
 		       int max_extent,
+		       int commit_between_constraints,
 		       STRINGBUFFER *buffer)
 {
 	char *sql = NULL;
+	char *args = NULL;
 
 	char *_tmp = NULL;
 	char *_schema = NULL;
@@ -1626,46 +1642,75 @@ add_raster_constraints(const char *schema,
 		_tmp = chartrim(schema, ".");
 		_schema = chartrim(_tmp, "\"");
 		rtdealloc(_tmp);
-		_tmp = strreplace(_schema, "'", "''", NULL);
+		_tmp = escape_sql_literal(_schema);
 		rtdealloc(_schema);
 		_schema = _tmp;
 	}
 
 	/* table */
 	_tmp = chartrim(table, "\"");
-	_table = strreplace(_tmp, "'", "''", NULL);
+	_table = escape_sql_literal(_tmp);
 	rtdealloc(_tmp);
 
 	/* column */
 	_tmp = chartrim(column, "\"");
-	_column = strreplace(_tmp, "'", "''", NULL);
+	_column = escape_sql_literal(_tmp);
 	rtdealloc(_tmp);
 
-	sql = rtloader_alloc_sprintf(
-	    "SELECT AddRasterConstraints('%s','%s','%s',TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,%s,TRUE,TRUE,TRUE,TRUE,%s);",
-	    (_schema != NULL ? _schema : ""),
-	    _table,
-	    _column,
-	    (regular_blocking ? "TRUE" : "FALSE"),
-	    (max_extent ? "TRUE" : "FALSE"));
-	if (sql == NULL)
-	{
-		rterror(_("add_raster_constraints: Could not allocate memory for AddRasterConstraints statement"));
-		if (_schema != NULL)
-			rtdealloc(_schema);
+	if ((!schema || _schema) && _table && _column)
+		args = rtloader_alloc_sprintf(
+		    "E'%s'::name,E'%s'::name,E'%s'::name,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,%s,TRUE,TRUE,TRUE,TRUE,%s",
+		    (_schema ? _schema : ""),
+		    _table,
+		    _column,
+		    (regular_blocking ? "TRUE" : "FALSE"),
+		    (max_extent ? "TRUE" : "FALSE"));
+	if (_schema)
+		rtdealloc(_schema);
+	if (_table)
 		rtdealloc(_table);
+	if (_column)
 		rtdealloc(_column);
+
+	if (args && commit_between_constraints)
+	{
+		/* The loader emits SQL offline. Detect the procedure on the target
+		 * server, and leave CALL in a non-atomic context so it can commit. */
+		char *body = rtloader_alloc_sprintf(
+		    "BEGIN\n"
+		    "  IF EXISTS (SELECT FROM pg_catalog.pg_proc WHERE prokind = 'p' AND oid = "
+		    "pg_catalog.to_regprocedure('addrasterconstraintsinsteps(name,name,name,"
+		    "boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)')) THEN\n"
+		    "    CALL AddRasterConstraintsInSteps(%s,TRUE);\n"
+		    "  ELSE\n"
+		    "    PERFORM AddRasterConstraints(%s);\n"
+		    "  END IF;\n"
+		    "END",
+		    args,
+		    args);
+		if (body)
+		{
+			char *quoted = escape_sql_literal(body);
+			if (quoted)
+			{
+				sql = rtloader_alloc_sprintf("DO E'%s';", quoted);
+				rtdealloc(quoted);
+			}
+			rtdealloc(body);
+		}
+	}
+	else if (args)
+		sql = rtloader_alloc_sprintf("SELECT AddRasterConstraints(%s);", args);
+
+	if (args)
+		rtdealloc(args);
+	if (!sql)
+	{
+		rterror(_("Could not allocate memory for AddRasterConstraints statement"));
 		return 0;
 	}
 
-	if (_schema != NULL)
-		rtdealloc(_schema);
-	rtdealloc(_table);
-	rtdealloc(_column);
-
-	append_sql_to_buffer(buffer, sql);
-
-	return 1;
+	return append_sql_to_buffer(buffer, sql);
 }
 
 static int
@@ -2901,6 +2946,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					    config->raster_column,
 					    config->regular_blocking,
 					    config->max_extent,
+					    !config->transaction,
 					    buffer))
 		{
 			rterror(_("process:rasters: Could not add AddRasterConstraints statement to string buffer"));
@@ -2916,6 +2962,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 							    config->raster_column,
 							    config->regular_blocking,
 							    config->max_extent,
+							    !config->transaction,
 							    buffer))
 				{
 					rterror(_(

@@ -36,6 +36,7 @@ endif
 RASTER_TEST_METADATA = \
 	$(top_srcdir)/raster/test/regress/security_raster_columns \
 	$(top_srcdir)/raster/test/regress/check_raster_columns \
+	$(top_srcdir)/raster/test/regress/check_raster_constraints_debug \
 	$(top_srcdir)/raster/test/regress/check_raster_overviews
 
 RASTER_TEST_IO = \
@@ -143,6 +144,7 @@ RASTER_TEST_BUGS = \
 
 RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Basic \
+	$(top_srcdir)/raster/test/regress/loader/BasicNoTransaction \
 	$(top_srcdir)/raster/test/regress/loader/AppendBand \
 	$(top_srcdir)/raster/test/regress/loader/Projected \
 	$(top_srcdir)/raster/test/regress/loader/AppendWarpedBand \

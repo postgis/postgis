@@ -1,5 +1,21 @@
 raster_columns
 t
+ERROR:  invalid transaction termination
+NULL
+1
+t
+0|1
+t
+per-axis commits|4|4
+t
+regular-blocking commits|2|2
+t
+WARNING:  Unable to add constraint: 'extent'.  Skipping
+2
+0|1|
+t
+empty_variadic_constraints_ok
+t
 test_raster_columns|rast|0|1|1|2|2|t|f|1|{8BUI}|{0}|POLYGON((-2 -2,-2 4,4 4,4 -2,-2 -2))
 t
 test_raster_columns|rast|0|||||f|f||||

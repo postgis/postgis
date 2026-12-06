@@ -263,10 +263,10 @@ $(SQL_OBJS): ../postgis_config.h ../postgis_revision.h
 
 postgis.sql: sqldefines.h geography.sql.in postgis_brin.sql.in postgis_spgist.sql.in postgis_letters.sql
 
-uninstall_postgis.sql: postgis.sql ../utils/create_uninstall.pl
+uninstall_postgis.sql: postgis.sql ../utils/create_uninstall.pl ../utils/PostGISSignatures.pm
 	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
 
-uninstall_legacy.sql: legacy.sql ../utils/create_uninstall.pl
+uninstall_legacy.sql: legacy.sql ../utils/create_uninstall.pl ../utils/PostGISSignatures.pm
 	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
 
 distclean: clean

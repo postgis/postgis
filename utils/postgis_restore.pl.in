@@ -439,19 +439,19 @@ sub linesignature {
     $sig = "FK " . $4 . " " . $6;
     $schema = $5;
   }
-  # We strip argument names from function comments
-  elsif ( $line =~ /COMMENT (\S+) FUNCTION ([^\(]*)\((.*)\)/ )
+  # We strip argument names from function/procedure comments
+  elsif ( $line =~ /COMMENT (\S+) (FUNCTION|PROCEDURE) ([^\(]*)\((.*)\)/ )
   {
-    ($schema, my $name, my $args) = ($1, $2, $3);
+    ($schema, my $kind, my $name, my $args) = ($1, $2, $3, $4);
     my @args = split('\s*,\s*', $args);
 
-    # No inout indicator or out parameters for function signatures
+    # No inout indicator or out parameters for function/procedure signatures
     my @inonly_args = clean_inout_arguments(@args);
 
-    # For *function* signature we are supposed to strip argument names
+    # For *function/procedure* signature we are supposed to strip argument names
     my @unnamed_args = strip_argument_names(@inonly_args);
 
-    $sig = "COMMENT FUNCTION $name(" . join(', ', @unnamed_args) . ")";
+    $sig = "COMMENT $kind $name(" . join(', ', @unnamed_args) . ")";
   }
   elsif( $line =~ /^(\d+)\; (\d+) (\d+) (\w+) - (\w+) (.*) (\w*)/ ) {
     $sig = $4 . " " . $5 . " " . $6;
@@ -558,8 +558,8 @@ sub clean_inout_arguments {
 		# check for out and inout indicators
 		if ( $a =~ m/([^ ]*) (.*)/ )
 		{
-			# Skip from the first out parameter onward
-			last if $1 eq 'OUT';
+			# Skip out parameters
+			next if $1 eq 'OUT';
 
 			# Hide the inout indicator
 			$a = $2 if $1 eq 'INOUT';

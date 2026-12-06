@@ -13,6 +13,9 @@
 use warnings;
 use strict;
 use POSIX 'strftime';
+use FindBin;
+use lib $FindBin::Bin;
+use PostGISSignatures qw(strip_default read_signature_definition);
 
 eval "exec perl -w $0 $@"
 	if (0);
@@ -39,6 +42,7 @@ my $scriptname = @ARGV ? $ARGV[0] : '-';
 my @aggs = ();
 my @casts = ();
 my @funcs = ();
+my @procs = ();
 my @types = ();
 my %type_funcs = ();
 my @ops = ();
@@ -48,23 +52,17 @@ my @tables = ();
 my @sequences = ();
 my @schemas = ();
 
-sub strip_default {
-	my $line = shift;
-	# strip quotes first
-	$line =~ s/'[^']*'//ig;
-	# drop default then
-	$line =~ s/DEFAULT [^,)]*//ig;
-	return $line;
-}
-
 while( my $line = <>)
 {
 	if ($line =~ /^create (or replace )?function/i) {
 		my $defn = $line;
-		while( not $defn =~ /\)/ ) {
-			$defn .= <>;
-		}
+		$defn = read_signature_definition($defn, *ARGV);
 		push (@funcs, $defn)
+	}
+	elsif ($line =~ /^create (or replace )?procedure/i) {
+		my $defn = $line;
+		$defn = read_signature_definition($defn, *ARGV);
+		push (@procs, $defn)
 	}
 	elsif ($line =~ /^create or replace view\s*(\w+)/i) {
 		push (@views, $1);
@@ -295,12 +293,33 @@ foreach my $fn ( @funcs )
 		my $fn_nm = $1;
 		my $fn_arg = $2;
 
+		$fn_arg =~ s/\-\-.*\n//g;
+		$fn_arg =~ s/\n//g;
 		$fn_arg = strip_default($fn_arg);
 		add_if_not_exists("FUNCTION $fn_nm ($fn_arg)");
 	}
 	else
 	{
 		die "Couldn't parse FUNCTION line: $fn\n";
+	}
+}
+
+print "-- Register all procedures.\n";
+foreach my $proc ( @procs )
+{
+	if ($proc =~ /.* procedure ([^(]+)\((.*)\)/is ) # can be multiline
+	{
+		my $proc_nm = $1;
+		my $proc_arg = $2;
+
+		$proc_arg =~ s/\-\-.*\n//g;
+		$proc_arg =~ s/\n//g;
+		$proc_arg = strip_default($proc_arg);
+		add_if_not_exists("PROCEDURE $proc_nm ($proc_arg)");
+	}
+	else
+	{
+		die "Couldn't parse PROCEDURE line: $proc\n";
 	}
 }
 
@@ -338,6 +357,7 @@ BEGIN
 	FOR rec IN
 		SELECT
 			p.oid,
+			p.prokind,
 			p.proowner,
 			e.extowner,
 			r.rolsuper
@@ -360,7 +380,8 @@ BEGIN
 					rec.oid::regprocedure, rec.proowner::regrole,
 					rec.extowner::regrole;
 			sql := pg_catalog.format(
-				'ALTER FUNCTION %s OWNER TO %I',
+				'ALTER %s %s OWNER TO %I',
+				CASE rec.prokind WHEN 'p' THEN 'PROCEDURE' WHEN 'a' THEN 'AGGREGATE' ELSE 'FUNCTION' END,
 				rec.oid::regprocedure,
 				rec.extowner::regrole
 			);
