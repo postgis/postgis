@@ -39,10 +39,13 @@
 #include <catalog/pg_type.h>     /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
 #include <utils/memutils.h>      /* For TopMemoryContext */
 #include <ctype.h>
+#include <gmp.h>
 #include <strings.h>
+#include <math.h>
 
 #include "../../postgis_config.h"
 
+#include "lwgeom_pg.h"
 #include "rtpostgis.h"
 #include "rtpg_internal.h"
 #include "stringbuffer.h"
@@ -71,6 +74,323 @@ rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
 		VSIFCloseL(vsi_file);
 	if (VSIUnlink("/vsimem/in.dat") != 0)
 		elog(DEBUG1, "could not remove GDAL input memory file: %m");
+}
+
+Datum RASTER_isVisible(PG_FUNCTION_ARGS);
+
+/**
+ * Solve the affine inverse before rounding to a cell. Subtracting a large
+ * origin or applying a rounded inverse can move a coordinate across an edge,
+ * even with extended precision. All six coefficients are binary rationals.
+ */
+static bool
+rtpg_isvisible_cells(rt_raster rast, const double *gt, const POINT4D *points, int cell[2][2])
+{
+	mpq_t a, b, c, d, det, dx, dy, coord, tmp;
+	mpz_t index;
+	const uint16_t size[] = {rt_raster_get_width(rast), rt_raster_get_height(rast)};
+	bool valid, inside = true;
+
+	for (uint32_t i = 0; i < 6; i++)
+		if (!isfinite(gt[i]))
+			elog(ERROR, "RASTER_isVisible: Non-finite raster transform");
+
+	mpq_inits(a, b, c, d, det, dx, dy, coord, tmp, NULL);
+	mpz_init(index);
+	mpq_set_d(a, gt[1]);
+	mpq_set_d(b, gt[2]);
+	mpq_set_d(c, gt[4]);
+	mpq_set_d(d, gt[5]);
+	mpq_mul(det, a, d);
+	mpq_mul(tmp, b, c);
+	mpq_sub(det, det, tmp);
+	valid = mpq_sgn(det) != 0;
+	for (uint32_t i = 0; valid && inside && i < 2; i++)
+	{
+		mpq_set_d(dx, points[i].x);
+		mpq_set_d(tmp, gt[0]);
+		mpq_sub(dx, dx, tmp);
+		mpq_set_d(dy, points[i].y);
+		mpq_set_d(tmp, gt[3]);
+		mpq_sub(dy, dy, tmp);
+		for (uint32_t axis = 0; axis < 2; axis++)
+		{
+			mpq_mul(coord, axis ? a : d, axis ? dy : dx);
+			mpq_mul(tmp, axis ? c : b, axis ? dx : dy);
+			mpq_sub(coord, coord, tmp);
+			mpq_div(coord, coord, det);
+			if (mpq_sgn(coord) < 0 || mpq_cmp_ui(coord, size[axis], 1) >= 0)
+			{
+				inside = false;
+				break;
+			}
+			mpz_fdiv_q(index, mpq_numref(coord), mpq_denref(coord));
+			cell[i][axis] = (int)mpz_get_ui(index);
+		}
+	}
+	mpz_clear(index);
+	mpq_clears(a, b, c, d, det, dx, dy, coord, tmp, NULL);
+	if (!valid)
+		elog(ERROR, "RASTER_isVisible: Could not compute source raster coordinates");
+	return inside;
+}
+
+/** Convert the squared length of the segment to a curvature correction
+ * in the projected DEM's linear units. The spheroid radius is in metres. */
+static void
+rtpg_isvisible_curvature(mpq_t bulge, int32_t srid, const double *gt, int dx, int dy)
+{
+	double radius = 0, units = 0;
+	OGRErr error = OGRERR_FAILURE;
+	char *srs_text;
+	OGRSpatialReferenceH srs;
+	mpq_t x, y, scale;
+
+	if (srid == SRID_UNKNOWN)
+		return;
+	srs_text = rtpg_getSR(srid);
+	if (!srs_text)
+		return;
+	srs = OSRNewSpatialReference(NULL);
+	if (srs && OSRSetFromUserInput(srs, srs_text) == OGRERR_NONE && OSRIsProjected(srs))
+	{
+		radius = OSRGetSemiMajor(srs, &error);
+		units = OSRGetLinearUnits(srs, NULL);
+	}
+	if (srs)
+		OSRDestroySpatialReference(srs);
+	pfree(srs_text);
+	if (error != OGRERR_NONE || !isfinite(radius) || radius <= 0 || !isfinite(units) || units <= 0)
+		return;
+
+	mpq_inits(x, y, scale, NULL);
+	for (uint32_t i = 1; i <= 4; i += 3)
+	{
+		mpq_set_d(x, gt[i]);
+		mpq_set_si(scale, dx, 1);
+		mpq_mul(x, x, scale);
+		mpq_set_d(y, gt[i + 1]);
+		mpq_set_si(scale, dy, 1);
+		mpq_mul(y, y, scale);
+		mpq_add(x, x, y);
+		mpq_mul(x, x, x);
+		mpq_add(bulge, bulge, x);
+	}
+	mpq_set_d(x, units);
+	mpq_set_d(y, radius);
+	mpq_mul(bulge, bulge, x);
+	mpq_div(bulge, bulge, y);
+	/* Atmospheric refraction coefficient 0.85714 divided by two. */
+	mpq_set_ui(scale, 42857, 100000);
+	mpq_mul(bulge, bulge, scale);
+	mpq_clears(x, y, scale, NULL);
+}
+
+typedef struct {
+	mpq_t start, rise, bulge;
+	mpq_t time, clearance;
+	/* Reuse the working storage across all crossed patches. */
+	mpq_t t, w, right, peak, tmp, span;
+} rtpg_sightline;
+
+/**
+ * At a patch boundary the terrain is a weighted sum of two samples.
+ * Along a segment within the patch, the bilinear surface is quadratic.
+ * Use exact signs so even a one-ulp change at tangency is observable.
+ */
+static bool
+rtpg_isvisible_patch(rtpg_sightline *line,
+		     const double *z,
+		     uint32_t nx,
+		     uint32_t ny,
+		     uint32_t ix,
+		     uint32_t iy,
+		     bool cross_x)
+{
+	const uint32_t steps = cross_x ? nx : ny;
+	const uint32_t end = (cross_x ? ix : iy) + 1;
+	const uint32_t offset = cross_x ? end * ny - iy * nx : end * nx - ix * ny;
+	mpq_ptr t = line->t, w = line->w, right = line->right;
+	mpq_ptr peak = line->peak, tmp = line->tmp, span = line->span;
+	bool clear;
+
+	mpq_set_ui(t, end, steps);
+	mpq_canonicalize(t);
+	mpq_set_ui(w, offset, steps);
+	mpq_canonicalize(w);
+
+	/* Clearance at t = sightline - terrain - bulge * t * (1 - t). */
+	mpq_set_d(tmp, z[cross_x ? 1 : 2]);
+	mpq_set_d(right, z[3]);
+	mpq_sub(right, right, tmp);
+	mpq_mul(right, right, w);
+	mpq_add(right, right, tmp);
+	mpq_sub(right, line->start, right);
+	mpq_mul(tmp, line->rise, t);
+	mpq_add(right, right, tmp);
+	mpq_set_ui(tmp, 1, 1);
+	mpq_sub(tmp, tmp, t);
+	mpq_mul(tmp, tmp, t);
+	mpq_mul(tmp, tmp, line->bulge);
+	mpq_sub(right, right, tmp);
+	clear = mpq_sgn(right) >= 0;
+
+	if (clear)
+	{
+		/* For local u in [0,1], clearance equals
+		 * L(1-u)^2 + R u^2 - P u(1-u). With L,R >= 0 a negative
+		 * value exists precisely when P > 0 and P^2 > 4 L R. */
+		mpq_set_d(peak, z[1]);
+		mpq_set_d(tmp, z[2]);
+		mpq_add(peak, peak, tmp);
+		mpq_set_d(tmp, z[0]);
+		mpq_sub(peak, peak, tmp);
+		mpq_set_d(tmp, z[3]);
+		mpq_sub(peak, peak, tmp);
+		mpq_set_ui(tmp, nx * ny, 1);
+		mpq_mul(peak, peak, tmp);
+		mpq_add(peak, peak, line->bulge);
+		mpq_sub(span, t, line->time);
+		mpq_mul(span, span, span);
+		mpq_mul(peak, peak, span);
+		mpq_sub(peak, peak, line->clearance);
+		mpq_sub(peak, peak, right);
+		if (mpq_sgn(peak) > 0)
+		{
+			mpq_mul(peak, peak, peak);
+			mpq_mul(tmp, line->clearance, right);
+			mpq_mul_2exp(tmp, tmp, 2);
+			clear = mpq_cmp(peak, tmp) <= 0;
+		}
+		mpq_set(line->clearance, right);
+		mpq_set(line->time, t);
+	}
+	return clear;
+}
+
+static double
+rtpg_isvisible_sample(rt_band band, int x, int y)
+{
+	double value;
+	if (rt_band_get_pixel(band, x, y, &value, NULL) != ES_NONE)
+		elog(ERROR, "RASTER_isVisible: Could not read DEM sample");
+	return value;
+}
+
+/** Follow only the intersected patches. A viewshed propagates elevations
+ * from other directions and can give different results for the reverse ray. */
+static bool
+rtpg_isvisible_trace(rtpg_sightline *line,
+		     rt_band band,
+		     const double *gt,
+		     int32_t srid,
+		     int cell[2][2],
+		     const POINT4D *points)
+{
+	const int dx = cell[1][0] - cell[0][0], dy = cell[1][1] - cell[0][1];
+	const uint32_t nx = abs(dx), ny = abs(dy);
+	const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+	uint32_t ix = 0, iy = 0;
+	int x = cell[0][0], y = cell[0][1];
+	double start = rtpg_isvisible_sample(band, x, y);
+	double finish = rtpg_isvisible_sample(band, cell[1][0], cell[1][1]);
+
+	if (!isfinite(start) || !isfinite(finish))
+		return false;
+	if (!nx && !ny)
+		return true;
+
+	rtpg_isvisible_curvature(line->bulge, srid, gt, dx, dy);
+	mpq_set_d(line->clearance, points[0].z);
+	mpq_set_d(line->start, start);
+	mpq_add(line->start, line->start, line->clearance);
+	mpq_set_d(line->rise, finish);
+	mpq_set_d(line->tmp, points[1].z);
+	mpq_add(line->rise, line->rise, line->tmp);
+	mpq_sub(line->rise, line->rise, line->start);
+
+	while (ix < nx || iy < ny)
+	{
+		/* Compare (ix + 1) / nx and (iy + 1) / ny without rounding.
+		 * Each factor fits in 16 bits. At corners advance both axes. */
+		const uint32_t tx = (ix + 1) * ny, ty = (iy + 1) * nx;
+		double z[4];
+
+		CHECK_FOR_INTERRUPTS();
+		z[0] = rtpg_isvisible_sample(band, x, y);
+		z[1] = sx ? rtpg_isvisible_sample(band, x + sx, y) : z[0];
+		z[2] = sy ? rtpg_isvisible_sample(band, x, y + sy) : z[0];
+		z[3] = sx && sy ? rtpg_isvisible_sample(band, x + sx, y + sy) : sx ? z[1] : z[2];
+		for (uint32_t i = 0; i < 4; i++)
+			if (!isfinite(z[i]))
+				return false;
+		if (!rtpg_isvisible_patch(line, z, nx, ny, ix, iy, tx <= ty))
+			return false;
+
+		if (tx <= ty)
+		{
+			ix++;
+			x += sx;
+		}
+		if (ty <= tx)
+		{
+			iy++;
+			y += sy;
+		}
+	}
+	return true;
+}
+
+/* A context callback also releases GMP storage on error or cancellation
+ * without a longjmp into the module on mixed MinGW/MSVC builds. */
+static void
+rtpg_isvisible_cleanup(void *arg)
+{
+	rtpg_sightline *line = arg;
+
+	if (line)
+	{
+		mpq_clears(line->start, line->rise, line->bulge, line->time, line->clearance, NULL);
+		mpq_clears(line->t, line->w, line->right, line->peak, line->tmp, line->span, NULL);
+		pfree(line);
+	}
+}
+
+static bool
+rtpg_isvisible_run(rt_raster rast, const POINT4D *points, bool curvature)
+{
+	double gt[6];
+	int cell[2][2];
+	rt_band band;
+	rtpg_sightline *line;
+	MemoryContextCallback *cb;
+	bool visible;
+
+	if (rt_raster_is_empty(rast))
+		return false;
+	if (!rt_raster_get_num_bands(rast))
+		elog(ERROR, "RASTER_isVisible: Raster has no bands");
+
+	/* Reject outside points before accessing an out-of-database band. */
+	rt_raster_get_geotransform_matrix(rast, gt);
+	if (!rtpg_isvisible_cells(rast, gt, points, cell) || points[0].z < 0 || points[1].z < 0)
+		return false;
+	band = rt_raster_get_band(rast, 0);
+	if (rt_band_is_offline(band) && !rt_band_get_data(band))
+		elog(ERROR, "RASTER_isVisible: Could not read offline raster band");
+
+	cb = palloc(sizeof(*cb));
+	line = palloc(sizeof(*line));
+	mpq_inits(line->start, line->rise, line->bulge, line->time, line->clearance, NULL);
+	mpq_inits(line->t, line->w, line->right, line->peak, line->tmp, line->span, NULL);
+	cb->arg = line;
+	cb->func = rtpg_isvisible_cleanup;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, cb);
+	visible =
+	    rtpg_isvisible_trace(line, band, gt, curvature ? rt_raster_get_srid(rast) : SRID_UNKNOWN, cell, points);
+	rtpg_isvisible_cleanup(line);
+	cb->arg = NULL;
+	return visible;
 }
 
 /* ----------------------------------------------------------------
@@ -741,6 +1061,40 @@ RASTER_Contour(PG_FUNCTION_ARGS)
 	{
 		SRF_RETURN_DONE(funcctx);
 	}
+}
+
+PG_FUNCTION_INFO_V1(RASTER_isVisible);
+Datum
+RASTER_isVisible(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	rt_raster rast = rt_raster_deserialize(pgraster, FALSE);
+	POINT4D points[2];
+	bool visible;
+
+	if (!rast)
+		elog(ERROR, "%s: Could not deserialize raster", __func__);
+	for (uint32_t i = 0; i < 2; i++)
+	{
+		GSERIALIZED *gser = PG_GETARG_GSERIALIZED_P(i + 1);
+		POINT4D *pt = &points[i];
+
+		if (gserialized_get_type(gser) != POINTTYPE || gserialized_peek_first_point(gser, pt) == LW_FAILURE)
+			elog(ERROR, "%s: point %c must be a non-empty point geometry", __func__, 'A' + (int)i);
+		if (gserialized_get_srid(gser) != clamp_srid(rt_raster_get_srid(rast)))
+			elog(ERROR, "%s: Raster and point geometries do not have the same SRID", __func__);
+		if (!gserialized_has_z(gser))
+			pt->z = 0;
+		if (!isfinite(pt->x) || !isfinite(pt->y) || !isfinite(pt->z))
+			elog(ERROR, "%s: point coordinates must be finite", __func__);
+		PG_FREE_IF_COPY(gser, i + 1);
+	}
+	visible = rtpg_isvisible_run(rast, points, PG_GETARG_BOOL(3));
+	for (uint16_t i = 0; i < rt_raster_get_num_bands(rast); i++)
+		rt_band_destroy(rt_raster_get_band(rast, i));
+	rt_raster_destroy(rast);
+	PG_FREE_IF_COPY(pgraster, 0);
+	PG_RETURN_BOOL(visible);
 }
 
 static int
