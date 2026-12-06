@@ -1795,6 +1795,78 @@ DROP SCHEMA test3103a;
 DROP SCHEMA test3103b;
 
 -- -------------------------------------------------------------------------------------
+-- #2023, AddGeometryColumn accepting regclass table name
+CREATE TABLE public.test2023 (
+  id integer);
+SELECT '#2023', trim(trailing FROM AddGeometryColumn('public.test2023'::regclass, 'geom', 4326, 'POINT', 2));
+DO $$
+DECLARE
+  table_reg regclass := 'public.test2023'::regclass;
+BEGIN
+  PERFORM AddGeometryColumn(table_reg, 'geom_regclass', 4326, 'POINT', 2);
+  PERFORM AddGeometryColumn(format('%I.%I', 'public', 'test2023')::regclass, 'geom_format', 4326, 'POINT', 2);
+END
+$$;
+SELECT '#2023', f_table_schema, f_table_name, f_geometry_column, coord_dimension, srid, type
+ FROM geometry_columns
+ WHERE f_table_schema = 'public'
+   AND f_table_name = 'test2023'
+ ORDER BY f_geometry_column;
+DROP TABLE IF EXISTS public.test2023;
+
+CREATE SCHEMA test2023;
+CREATE TABLE test2023."MixedCase" (
+  id integer);
+SELECT '#2023-search-path', trim(trailing FROM AddGeometryColumn('test2023."MixedCase"'::regclass, 'geom', 3857, 'LINESTRING', 2));
+BEGIN;
+DO $$
+BEGIN
+  PERFORM set_config('search_path', 'test2023,' || current_setting('search_path'), true);
+END
+$$;
+SELECT '#2023-literal', trim(trailing FROM AddGeometryColumn('MixedCase', 'geom_literal', 4326, 'POINT', 2));
+DO $$
+DECLARE
+  table_text text := 'MixedCase';
+  table_name name := 'MixedCase';
+BEGIN
+  PERFORM AddGeometryColumn(table_text, 'geom_text', 4326, 'POINT', 2);
+  PERFORM AddGeometryColumn(table_name, 'geom_name', 4326, 'POINT', 2);
+END
+$$;
+CREATE TABLE test2023."my-table" (
+  id integer);
+SELECT '#2023-hyphen', trim(trailing FROM AddGeometryColumn('my-table', 'geom', 4326, 'POINT', 2));
+DROP TABLE test2023."my-table";
+COMMIT;
+SELECT '#2023-search-path', f_table_schema, f_table_name, f_geometry_column, coord_dimension, srid, type
+ FROM geometry_columns
+ WHERE f_table_schema = 'test2023'
+   AND f_table_name = 'MixedCase'
+ ORDER BY f_geometry_column;
+DROP TABLE IF EXISTS test2023."MixedCase";
+
+CREATE TABLE test2023."BeforeRename" (
+  id integer);
+DO $$
+DECLARE
+  table_oid regclass := 'test2023."BeforeRename"'::regclass;
+BEGIN
+  ALTER TABLE test2023."BeforeRename" RENAME TO "AfterRename";
+  PERFORM AddGeometryColumn(table_oid, 'geom_constraints', 4326, 'POINT', 2, false);
+END
+$$;
+SELECT '#2023-oid', f_table_schema, f_table_name, f_geometry_column, coord_dimension, srid, type
+ FROM geometry_columns
+ WHERE f_table_schema = 'test2023'
+   AND f_table_name = 'AfterRename'
+ ORDER BY f_geometry_column;
+DROP TABLE IF EXISTS test2023."AfterRename";
+DROP SCHEMA test2023;
+SELECT '#2023-null', AddGeometryColumn(NULL::regclass, 'geom', 4326, 'POINT', 2) IS NULL;
+SELECT '#2023-zero', AddGeometryColumn(0::regclass, 'geom', 4326, 'POINT', 2);
+
+-- -------------------------------------------------------------------------------------
 -- #4828, geometry_columns should ignore pending NOT VALID SRID checks
 CREATE TABLE test4828 (
   geom geometry

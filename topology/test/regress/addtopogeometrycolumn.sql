@@ -111,8 +111,47 @@ DROP FUNCTION public.id(topology.TopoGeometry);
 DROP FUNCTION public.layer_id(topology.TopoGeometry);
 DROP FUNCTION public.topology_id(topology.TopoGeometry);
 DROP FUNCTION public.type(topology.TopoGeometry);
+-- #2023, regclass can replace the schema/table pair when no layer id is required.
+select '#2023', topology.addtopogeometrycolumn('tt','public.feature2'::regclass,'ticket2023','POINT');
+select '#2023-null-layerid', topology.addtopogeometrycolumn('tt','public.feature2'::regclass,'ticket2023_null',null,'POINT');
+do $$
+declare
+  table_text text := 'public.feature2';
+begin
+  perform topology.addtopogeometrycolumn('tt', table_text, 'ticket2023_text', 'POINT');
+  perform topology.addtopogeometrycolumn('tt', format('%I.%I', 'public', 'feature2'), 'ticket2023_format', 1015, 'LINE', null);
+end
+$$;
+create schema test2023_topo;
+create table test2023_topo."FeatureCase"(id integer);
+begin;
+do $$
+begin
+  perform set_config('search_path', 'public', true);
+end
+$$;
+select '#2023-search-path', topology.addtopogeometrycolumn('tt','test2023_topo."FeatureCase"'::regclass,'ticket2023_schema','POINT');
+select '#2023-layerid', topology.addtopogeometrycolumn('tt','test2023_topo."FeatureCase"'::regclass,'ticket2023_layer',2023,'LINE',null);
+create table test2023_topo."FeatureBeforeRename"(id integer);
+do $$
+declare
+  feature_table regclass := 'test2023_topo."FeatureBeforeRename"'::regclass;
+begin
+  alter table test2023_topo."FeatureBeforeRename" rename to "FeatureAfterRename";
+  perform topology.addtopogeometrycolumn('tt',feature_table,'ticket2023_oid','POLYGON');
+end
+$$;
+commit;
+select '#2023-layer', l.layer_id, l.schema_name, l.table_name, l.feature_column, l.feature_type
+from topology.layer l, topology.topology t
+where l.topology_id = t.id
+  and t.name = 'tt'
+  and l.schema_name = 'test2023_topo'
+order by l.layer_id;
 
 drop table feature;
 drop table feature2;
+drop table test2023_topo."FeatureCase";
+drop table test2023_topo."FeatureAfterRename";
+drop schema test2023_topo;
 select droptopology('tt');
-

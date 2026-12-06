@@ -61,4 +61,11 @@ T12.2|1012
 check_topogeom_g"y
 1015
 Layer 1015 (public.feature4.tg) dropped
+#2023|1016
+#2023-null-layerid|1017
+#2023-search-path|1020
+#2023-layerid|2023
+#2023-layer|1020|test2023_topo|FeatureCase|ticket2023_schema|1
+#2023-layer|2023|test2023_topo|FeatureCase|ticket2023_layer|2
+#2023-layer|2024|test2023_topo|FeatureAfterRename|ticket2023_oid|3
 Topology 'tt' dropped

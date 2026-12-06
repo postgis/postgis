@@ -541,6 +541,20 @@ public|test5978|shape|2|4326|POINT
 #3103.2|3857
 #3103.3|test3103b|3857
 #3103.3|test3103a|4326
+#2023|public.test2023.geom SRID:4326 TYPE:POINT DIMS:2
+#2023|public|test2023|geom|2|4326|POINT
+#2023|public|test2023|geom_format|2|4326|POINT
+#2023|public|test2023|geom_regclass|2|4326|POINT
+#2023-search-path|test2023.MixedCase.geom SRID:3857 TYPE:LINESTRING DIMS:2
+#2023-literal|test2023.MixedCase.geom_literal SRID:4326 TYPE:POINT DIMS:2
+#2023-hyphen|test2023.my-table.geom SRID:4326 TYPE:POINT DIMS:2
+#2023-search-path|test2023|MixedCase|geom|2|3857|LINESTRING
+#2023-search-path|test2023|MixedCase|geom_literal|2|4326|POINT
+#2023-search-path|test2023|MixedCase|geom_name|2|4326|POINT
+#2023-search-path|test2023|MixedCase|geom_text|2|4326|POINT
+#2023-oid|test2023|AfterRename|geom_constraints|2|4326|POINT
+#2023-null|t
+ERROR:  AddGeometryColumn() - table not found
 #4828|4326
 #5987|LINESTRING(20 20,20.1 20,20.2 19.9)|LINESTRING(20 20,20.1 20,20.2 19.9)
 #5962|MULTIPOINT((1 1),(3 4))|POINT(1 1)
