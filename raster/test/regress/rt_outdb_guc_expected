@@ -7,7 +7,7 @@ off_setbandpath|rt_band_new_offline_from_path: Access to offline bands disabled
 on_metadata|t
 on_pixel|t
 on_addband_outdb|RASTER_addBandOutDB: Cannot open out-db file with GDAL
-on_setbandpath|rt_util_gdal_open: Cannot open local file: /nonexistent/path/outdb_guc.tif
+on_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/path/outdb_guc.tif
 off
 reset_metadata|f
 reset_pixel|f
@@ -24,9 +24,9 @@ drv_disabled_setbandpath|rt_util_gdal_open: Cannot open file. All GDAL drivers d
 drv_novsicurl_addband_outdb|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 drv_novsicurl_setbandpath|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
 drv_enabled_addband_outdb|RASTER_addBandOutDB: Cannot open out-db file with GDAL
-drv_enabled_setbandpath|rt_util_gdal_open: Cannot open local file: /nonexistent/path/outdb_guc.tif
-missing_local_outdb|rt_util_gdal_open: Cannot open local file: /nonexistent/x.tif
-missing_hdf5_outdb|rt_util_gdal_open: Cannot open local file: HDF5:/nonexistent/%s0:x
+drv_enabled_setbandpath|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/path/outdb_guc.tif
+missing_local_outdb|rt_band_new_offline_from_path: Cannot open offline raster: /nonexistent/x.tif
+missing_hdf5_outdb|rt_band_new_offline_from_path: Cannot open offline raster: HDF5:/nonexistent/%s0:x
 hdf5_format_string_outdb|t
 empty_path_missing_file|t
 path_vsimem_in_url|rt_util_gdal_open: Cannot open VSICURL file. VSICURL disabled
