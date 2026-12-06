@@ -373,6 +373,12 @@ class ContributorCreditValidationTest(unittest.TestCase):
             ),
         )
 
+    def test_oxford_comma_preserves_fixer_names(self):
+        self.assertEqual(
+            ["Sven Klemm", "Aleksander Alekseev", "Darafei Praliaskouski"],
+            split_news_people("reported by Sven Klemm, Tiger Data; fixed by Aleksander Alekseev, Tiger Data, and Darafei Praliaskouski"),
+        )
+
     def test_news_organization_attribution_must_be_registered(self):
         self.fixture.initial_commit(
             "Alice Example",
