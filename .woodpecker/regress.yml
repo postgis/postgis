@@ -102,7 +102,7 @@ steps:
 
   installcheck-pg15:
     image: *test-image
-    depends_on: build-pg15
+    depends_on: gml-memorycheck-pg15
     environment:
       PGVER: 15
     commands:
