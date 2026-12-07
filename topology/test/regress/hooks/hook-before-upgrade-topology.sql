@@ -32,7 +32,8 @@ FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
 -- Stored generated domain columns must be refreshed without assigning to them.
 -- Generated columns need PostgreSQL 12.
 CREATE TABLE upgrade_test.domain_generated_fixture(created boolean NOT NULL);
-INSERT INTO upgrade_test.domain_generated_fixture VALUES (true);
+INSERT INTO upgrade_test.domain_generated_fixture
+VALUES (current_setting('server_version_num')::integer >= 120000);
 DO $$
 DECLARE
   old_check text;
