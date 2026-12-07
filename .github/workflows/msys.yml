@@ -1,5 +1,7 @@
 name: MSYS2
-on: [push, pull_request]
+on:
+  push:
+  pull_request: ~
 
 jobs:
   mingw:
@@ -23,7 +25,23 @@ jobs:
       # see https://github.com/msys2/setup-msys2
     - name: checkout
       uses: actions/checkout@v6
+      with:
+        fetch-depth: 50
+    - name: Check changed surface
+      id: changed-surface
+      shell: bash
+      run: |
+        set +e
+        python3 utils/ci_need_suite.py github-ci
+        gate_status=$?
+        set -e
+        if test "${gate_status}" = 78; then
+          echo "skip=true" >> "${GITHUB_OUTPUT}"
+          exit 0
+        fi
+        exit "${gate_status}"
     - name: '${{ matrix.icon }} Setup MSYS2'
+      if: steps.changed-surface.outputs.skip != 'true'
       uses: msys2/setup-msys2@v2
       with:
         msystem: ${{ matrix.sys }}
@@ -45,12 +63,33 @@ jobs:
           postgresql:p
 
     - name: '🚧 Build TOOL'
+      if: steps.changed-surface.outputs.skip != 'true'
       run: |
         MSYSTEM= /${{ matrix.sys }}/bin/initdb -D D:/a/_tmp/psql --encoding=UTF8
-        MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl -D D:/a/_tmp/psql -l logfile start
+        MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl -D D:/a/_tmp/psql -l D:/a/_tmp/postgresql.log start
         MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl register -N "postgresql" -U "NT AUTHORITY\NetworkService" -D D:/a/_tmp/psql -w -S demand
         MSYSTEM= /${{ matrix.sys }}/bin/createuser -U `whoami` -s postgres
         MSYSTEM= ./autogen.sh
         MSYSTEM= ./configure --with-pgconfig=/${{ matrix.sys }}/bin/pg_config --without-protobuf
         MSYSTEM= make
-        MSYSTEM= make check
+        MSYSTEM= PGIS_REG_TMPDIR=D:/a/_tmp/pgis_reg make check || {
+          status=$?
+          echo "::group::Regression diffs"
+          for f in /d/a/_tmp/pgis_reg/test_*_diff; do
+            [ -f "$f" ] || continue
+            echo "===== $f ====="
+            sed -n '1,400p' "$f"
+          done
+          if [ -f /d/a/_tmp/postgresql.log ]; then
+            echo "===== PostgreSQL server logfile ====="
+            cat /d/a/_tmp/postgresql.log
+          fi
+          echo "::endgroup::"
+          exit "$status"
+        }
+
+    # Stop the server started above: a postgres left running holds files
+    # open, and the runner's post-job checkout cleanup then fails.
+    - name: Stop PostgreSQL
+      if: always() && steps.changed-surface.outputs.skip != 'true'
+      run: MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl -D D:/a/_tmp/psql stop -m fast || true

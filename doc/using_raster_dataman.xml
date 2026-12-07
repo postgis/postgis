@@ -419,14 +419,15 @@ raster2pgsql \
         Once the table is loaded, you need to give the database permission to read from remote rasters, by setting two permissions, <xref linkend="postgis_enable_outdb_rasters"/> and <xref linkend="postgis_gdal_enabled_drivers"/>.
     </para>
     <programlisting>SET postgis.enable_outdb_rasters = true;
-SET postgis.gdal_enabled_drivers TO 'ENABLE_ALL';
+SET postgis.gdal_enabled_drivers TO 'GTiff COG VSICURL';
     </programlisting>
     <para>
         To make the changes sticky, set them directly on your database. You will need to re-connect to experience the new settings.
     </para>
     <programlisting>ALTER DATABASE your_db SET postgis.enable_outdb_rasters = true;
-ALTER DATABASE your_db SET postgis.gdal_enabled_drivers TO 'ENABLE_ALL';
+ALTER DATABASE your_db SET postgis.gdal_enabled_drivers TO 'GTiff COG VSICURL';
     </programlisting>
+    <warning><para>When out-db rasters are enabled, any role that can run SQL can make the server, as the PostgreSQL operating-system user, open any path it names through GDAL. Readable files can be returned as pixel values. A GDAL or format-library bug in a crafted file can crash the backend and restart all sessions. With VSICURL or ENABLE_ALL, the server can make requests to URLs chosen by that role. Enable only the drivers you need, such as <literal>GTiff COG</literal>, and do not enable out-db rasters in databases with untrusted users.</para></warning>
     <para>
         For non-public rasters, you may have to provide access keys to read from the cloud rasters. The same keys you used to write the <varname>raster2pgsql</varname> call can be set for use inside the database, with the <xref linkend="postgis_gdal_vsi_options"/> configuration. Note that multiple options can be set by space-separating the <varname>key=value</varname> pairs.
     </para>
