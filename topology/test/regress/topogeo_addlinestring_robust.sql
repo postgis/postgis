@@ -161,6 +161,282 @@ LANGUAGE 'plpgsql';
 
 SET client_min_messages to WARNING;
 
+-- #5310: every rotation and reversal must preserve the snapped A-B segment.
+DO $$
+DECLARE
+  input geometry;
+  topo_name text;
+  stored geometry;
+  lines geometry[] := ARRAY[
+    'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry,
+    'LINESTRING(100 0.06,0 0,100 0,100 0.06)'::geometry,
+    'LINESTRING(0 0,100 0,100 0.06,0 0)'::geometry,
+    'LINESTRING(100 0,0 0,100 0.06,100 0)'::geometry,
+    'LINESTRING(0 0,100 0.06,100 0,0 0)'::geometry,
+    'LINESTRING(100 0.06,100 0,0 0,100 0.06)'::geometry
+  ];
+BEGIN
+  FOREACH input IN ARRAY lines LOOP
+    topo_name := 't5310_' || array_position(lines, input)::text;
+    PERFORM topology.CreateTopology(topo_name, 0, 0.05);
+    PERFORM topology.TopoGeo_AddPoint(topo_name, 'POINT(100 0.03)'::geometry, 0);
+    PERFORM topology.TopoGeo_AddLineString(topo_name, input, 0.05);
+    EXECUTE format('SELECT ST_Union(geom) FROM %I.edge_data', topo_name)
+      INTO stored;
+    IF ST_Equals(stored, 'LINESTRING(0 0,100 0.03)'::geometry) IS DISTINCT FROM TRUE OR
+       EXISTS (SELECT FROM topology.ValidateTopology(topo_name)) THEN
+      RAISE EXCEPTION '#5310 linework changed for %', input;
+    END IF;
+    PERFORM topology.DropTopology(topo_name);
+  END LOOP;
+END
+$$;
+SELECT '#5310|cyclic_linework_preserved';
+
+-- #5310: ordinary open lines and an explicit zero tolerance stay unchanged.
+DO $$
+DECLARE
+  stored geometry;
+BEGIN
+  PERFORM topology.CreateTopology('t5310_open', 0, 0.05);
+  PERFORM topology.TopoGeo_AddLineString(
+    't5310_open', 'LINESTRING(0 0,1 1,2 0)'::geometry, 0.05);
+  SELECT ST_Union(geom) INTO stored FROM t5310_open.edge_data;
+  IF ST_Equals(stored, 'LINESTRING(0 0,1 1,2 0)'::geometry) IS DISTINCT FROM TRUE OR
+     EXISTS (SELECT FROM topology.ValidateTopology('t5310_open')) THEN
+    RAISE EXCEPTION '#5310 changed an open three-point line';
+  END IF;
+  PERFORM topology.DropTopology('t5310_open');
+
+  -- A zero tolerance selects the topology precision on this branch; give
+  -- the topology none so the explicit zero-tolerance path is exercised.
+  PERFORM topology.CreateTopology('t5310_zero', 0, 0);
+  PERFORM topology.TopoGeo_AddPoint('t5310_zero', 'POINT(100 0.03)'::geometry, 0);
+  PERFORM topology.TopoGeo_AddLineString(
+    't5310_zero', 'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry, 0);
+  SELECT ST_Union(geom) INTO stored FROM t5310_zero.edge_data;
+  IF ST_Equals(stored, 'LINESTRING(100 0,100 0.06,0 0,100 0)'::geometry) IS DISTINCT FROM TRUE OR
+     EXISTS (SELECT FROM topology.ValidateTopology('t5310_zero')) THEN
+    RAISE EXCEPTION '#5310 changed the explicit zero-tolerance path';
+  END IF;
+  PERFORM topology.DropTopology('t5310_zero');
+END
+$$;
+SELECT '#5310|open_and_zero_tolerance_unchanged';
+-- Both crossings must share nodes with the existing line. A missed snap
+-- can leave two nearly coincident nodes and a spurious connecting edge.
+CREATE FUNCTION run5722(p_scale float8, p_tolerance float8)
+RETURNS TABLE (
+  stage text,
+  nodes bigint,
+  edges bigint,
+  issues bigint,
+  relation_consistent boolean,
+  shared_crossings boolean
+) AS
+$$
+DECLARE
+  v_original_line geometry := ST_Scale('LINESTRING(
+    -11.968112622212203 0.651457829865329,
+      8.13909499443551  0.334122751124234,
+    -11.964143711257549 0.31568377154268)', p_scale, p_scale);
+  v_inserted_line geometry := ST_Scale('LINESTRING(
+    -0.65145782986533 -11.968112622212203,
+    -0.159231454672685  8.13973141470126)', p_scale, p_scale);
+  v_layer_id integer;
+  v_topogeo_id bigint;
+  v_inserted_edges bigint[];
+BEGIN
+  PERFORM topology.CreateTopology('ticket5722');
+  PERFORM topology.TopoGeo_AddLineString('ticket5722', v_original_line);
+
+  CREATE TABLE ticket5722.features(id integer);
+  v_layer_id := topology.AddTopoGeometryColumn(
+    'ticket5722', 'ticket5722', 'features', 'tg', 'LINESTRING');
+  INSERT INTO ticket5722.features
+  VALUES (1, topology.toTopoGeom(v_original_line, 'ticket5722', v_layer_id, 0));
+  SELECT (tg).id INTO v_topogeo_id FROM ticket5722.features WHERE id = 1;
+
+  RETURN QUERY
+    SELECT
+      'after first line'::text,
+      (SELECT count(*) FROM ticket5722.node),
+      (SELECT count(*) FROM ticket5722.edge),
+      (SELECT count(*) FROM topology.ValidateTopology('ticket5722')),
+      (SELECT count(*) > 0 AND bool_and(e.edge_id IS NOT NULL)
+       FROM ticket5722.relation r
+       LEFT JOIN ticket5722.edge e ON e.edge_id = abs(r.element_id)
+       WHERE r.layer_id = v_layer_id AND r.topogeo_id = v_topogeo_id AND r.element_type = 2)
+        AND (SELECT ST_HausdorffDistance(f.tg::geometry, v_original_line) <= GREATEST(1e-15, p_scale * 1e-14)
+             FROM ticket5722.features f WHERE f.id = 1),
+      NULL::boolean;
+
+  SELECT array_agg(topogeo_addlinestring)
+  INTO v_inserted_edges
+  FROM topology.TopoGeo_AddLineString('ticket5722', v_inserted_line, p_tolerance);
+
+  RETURN QUERY SELECT
+    'after crossing line'::text,
+    (SELECT count(*) FROM ticket5722.node),
+    (SELECT count(*) FROM ticket5722.edge),
+    (SELECT count(*) FROM topology.ValidateTopology('ticket5722')),
+    (SELECT count(*) > 0 AND bool_and(e.edge_id IS NOT NULL)
+     FROM ticket5722.relation r
+     LEFT JOIN ticket5722.edge e ON e.edge_id = abs(r.element_id)
+     WHERE r.layer_id = v_layer_id AND r.topogeo_id = v_topogeo_id AND r.element_type = 2)
+      AND (SELECT ST_HausdorffDistance(f.tg::geometry, v_original_line) <= GREATEST(1e-15, p_scale * 1e-14)
+           FROM ticket5722.features f WHERE f.id = 1),
+    (SELECT ST_NumGeometries(ST_CollectionExtract(ST_Intersection(v_original_line, v_inserted_line), 1)) = 2)
+      AND (WITH original_nodes AS (
+             SELECT e.start_node AS node_id
+             FROM ticket5722.relation r JOIN ticket5722.edge e
+               ON e.edge_id = abs(r.element_id)
+             WHERE r.layer_id = v_layer_id AND r.topogeo_id = v_topogeo_id AND r.element_type = 2
+             UNION
+             SELECT e.end_node
+             FROM ticket5722.relation r JOIN ticket5722.edge e
+               ON e.edge_id = abs(r.element_id)
+             WHERE r.layer_id = v_layer_id AND r.topogeo_id = v_topogeo_id AND r.element_type = 2
+           ), inserted_nodes AS (
+             SELECT e.start_node AS node_id
+             FROM ticket5722.edge e
+             WHERE e.edge_id = ANY(v_inserted_edges)
+             UNION
+             SELECT e.end_node
+             FROM ticket5722.edge e
+             WHERE e.edge_id = ANY(v_inserted_edges)
+           ), shared_nodes AS (
+             SELECT node_id FROM original_nodes
+             INTERSECT
+             SELECT node_id FROM inserted_nodes
+           )
+           SELECT count(*) = 2 FROM shared_nodes);
+  PERFORM topology.DropTopology('ticket5722');
+END;
+$$ LANGUAGE plpgsql;
+
+SELECT label, stage, nodes, edges, issues, relation_consistent, shared_crossings
+FROM (VALUES
+  (1, '#5722 zero', 1::float8, 0::float8),
+  (2, '#5722 auto', 1::float8, -1::float8),
+  (3, '#5722 scaled zero', 0.1::float8, 0::float8),
+  (4, '#5722 scaled auto', 0.1::float8, -1::float8)
+) AS cases(test_order, label, scale, tolerance)
+CROSS JOIN LATERAL run5722(scale, tolerance) AS result
+ORDER BY test_order;
+DROP FUNCTION run5722(float8, float8);
+
+-- PR 1176 review: crossing repair must not use the magnitude of unrelated
+-- input vertices.  Expected results are those of the code before #5722.
+-- p_far scales the distant vertex up and the nearby node/edge offset down.
+CREATE FUNCTION run1176(p_case int, p_far float8, p_tolerance float8)
+RETURNS text AS
+$$
+DECLARE
+  d float8 := 0.001 / p_far;
+  v_lines geometry[] := '{}';
+  v_iso geometry;
+  v_iso_id bigint;
+  v_points geometry[];
+  v_new geometry;
+  v_line geometry;
+  v_lines_kept boolean := true;
+  v_result text;
+BEGIN
+  PERFORM topology.CreateTopology('pr1176');
+  IF p_case = 1 THEN
+    v_lines := ARRAY['LINESTRING(0 -1,0 1)'::geometry];
+    v_iso := ST_MakePoint(d, d);
+    v_new := ST_MakeLine(ARRAY[ST_MakePoint(-1, 0), ST_MakePoint(1, 0), ST_MakePoint(1e12 * p_far, 1)]);
+    v_points := ARRAY[ST_MakePoint(0, 0)];
+  ELSIF p_case = 2 THEN
+    v_lines := ARRAY['LINESTRING(0 -1,0 1)'::geometry,
+                     ST_MakeLine(ST_MakePoint(d, -1), ST_MakePoint(d, 1))];
+    v_new := ST_MakeLine(ARRAY[ST_MakePoint(-1, 0), ST_MakePoint(1, 0), ST_MakePoint(1e12 * p_far, 1)]);
+    v_points := ARRAY[ST_MakePoint(0, 0), ST_MakePoint(d, 0)];
+  ELSIF p_case = 3 THEN
+    v_iso := ST_MakePoint(0, d);
+    v_new := ST_MakeLine(ST_MakePoint(0, 0), ST_MakePoint(1e12 * p_far, 0));
+    v_points := ARRAY[ST_MakePoint(0, 0)];
+  ELSE
+    v_iso := ST_MakePoint(0, d);
+    v_new := ST_MakeLine(ARRAY[ST_MakePoint(0, 0), ST_MakePoint(1, 0), ST_MakePoint(1e12 * p_far, 0)]);
+    v_points := ARRAY[ST_MakePoint(0, 0)];
+  END IF;
+
+  FOREACH v_line IN ARRAY v_lines LOOP
+    PERFORM topology.TopoGeo_AddLineString('pr1176', v_line, 0);
+  END LOOP;
+  IF v_iso IS NOT NULL THEN
+    v_iso_id := topology.ST_AddIsoNode('pr1176', 0, v_iso);
+  END IF;
+
+  BEGIN
+    PERFORM topology.TopoGeo_AddLineString('pr1176', v_new, p_tolerance);
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM topology.DropTopology('pr1176');
+    RETURN 'ERROR: ' || SQLERRM;
+  END;
+
+  -- every input line (existing and new) is exactly the union of the edges it covers
+  FOREACH v_line IN ARRAY v_lines || v_new LOOP
+    v_lines_kept := v_lines_kept AND coalesce(
+      (SELECT ST_Equals(ST_Union(e.geom), v_line)
+       FROM pr1176.edge e WHERE ST_Covers(v_line, e.geom)), false);
+  END LOOP;
+
+  SELECT concat_ws('|',
+    (SELECT count(*) FROM pr1176.node),
+    (SELECT count(*) FROM pr1176.edge),
+    (SELECT count(*) FROM topology.ValidateTopology('pr1176')),
+    'lines_kept=' || v_lines_kept,
+    -- the isolated node keeps its id and exact position and stays isolated
+    'iso_kept=' || coalesce((
+      SELECT ST_Equals(n.geom, v_iso)
+        AND NOT EXISTS (SELECT 1 FROM pr1176.edge e WHERE v_iso_id IN (e.start_node, e.end_node))
+      FROM pr1176.node n WHERE n.node_id = v_iso_id), v_iso IS NULL),
+    -- each expected crossing/endpoint is its own node, exactly placed
+    'distinct_nodes=' || ((SELECT count(DISTINCT n.node_id) FROM pr1176.node n, unnest(v_points) p
+      WHERE ST_Equals(n.geom, p)) = array_length(v_points, 1)))
+  INTO v_result;
+  PERFORM topology.DropTopology('pr1176');
+  RETURN v_result;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Requested or automatic tolerance larger than the offset legitimately snaps.
+-- On this branch a zero tolerance selects the automatic tolerance, so the
+-- tol 0 rows match the tol -1 rows.
+SELECT format('#1176.%s|far %s|tol %s', c, f, t), run1176(c, f, t)
+FROM unnest(ARRAY[1, 2, 3, 4]) c,
+     unnest(ARRAY[1::float8, 1e6]) f,
+     unnest(ARRAY[0::float8, 1e-6, -1]) t
+ORDER BY c, f, t;
+
+DROP FUNCTION run1176(int, float8, float8);
+
+-- The adjacent segments of this closed polygon differ greatly in scale.
+-- Keep the inserted ring valid in the presence of a nearby isolated node.
+SELECT NULL FROM topology.CreateTopology('closed_polygon_tol');
+SELECT 'closed-node', topology.ST_AddIsoNode('closed_polygon_tol', 0, 'POINT(0.001 0)');
+SELECT 'closed-addpolygon', count(*) > 0
+FROM topology.TopoGeo_AddPolygon(
+  'closed_polygon_tol',
+  'POLYGON((0 0, 1000000000000 0, 1 1, 0 0))',
+  0
+);
+SELECT 'closed-valid', count(*)
+FROM topology.ValidateTopology('closed_polygon_tol');
+SELECT 'closed-faces', count(*)
+FROM closed_polygon_tol.face
+WHERE face_id > 0;
+SELECT 'closed-edges',
+  count(*),
+  bool_and(ST_IsClosed(geom) = (start_node = end_node))
+FROM closed_polygon_tol.edge
+WHERE edge_id > 0;
+SELECT topology.DropTopology('closed_polygon_tol');
+
 DROP FUNCTION runTest(text, geometry[], geometry, float8, bool);
 
 -- Ticket #5859: insert a ring that partly follows an existing edge.
@@ -195,3 +471,145 @@ BEGIN
   PERFORM topology.DropTopology('t5859');
 END
 $$;
+
+-- PR 1176 review: an exact self-intersection must not move onto a
+-- nearby foreign isolated node.
+CREATE FUNCTION review1176_self(p_tolerance float8) RETURNS text AS $$
+DECLARE
+  line geometry := 'LINESTRING(-1000000000000 0,1000000000000 0,0 -1,0 1)';
+  r text;
+BEGIN
+  PERFORM topology.CreateTopology('review1176_self');
+  PERFORM topology.ST_AddIsoNode('review1176_self', 0, 'POINT(0.001 0.001)');
+  PERFORM topology.TopoGeo_AddLineString('review1176_self', line, p_tolerance);
+  SELECT format('nodes %s|edges %s|line_kept %s|iso_kept %s|invalid %s',
+    (SELECT count(*) FROM review1176_self.node),
+    (SELECT count(*) FROM review1176_self.edge),
+    (SELECT ST_Equals(ST_Union(geom), line) FROM review1176_self.edge),
+    (SELECT count(*) FROM review1176_self.node
+      WHERE geom = 'POINT(0.001 0.001)'::geometry AND containing_face IS NOT NULL),
+    (SELECT count(*) FROM topology.ValidateTopology('review1176_self')))
+  INTO r;
+  PERFORM topology.DropTopology('review1176_self');
+  RETURN r;
+END
+$$ LANGUAGE plpgsql;
+SELECT 'review1176_self|tol 0|' || review1176_self(0);
+SELECT 'review1176_self|tol 1e-6|' || review1176_self(1e-6);
+DROP FUNCTION review1176_self(float8);
+
+-- PR 1176 review: crossings of two close parallel edges stay distinct.
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('review1176_edges');
+  PERFORM topology.TopoGeo_AddLineString('review1176_edges',
+    'LINESTRING(-1 -0.3333333333333333,1 0.3333333333333333)', 0);
+  PERFORM topology.TopoGeo_AddLineString('review1176_edges',
+    'LINESTRING(-1 -0.3323333333333333,1 0.3343333333333333)', 0);
+  PERFORM topology.TopoGeo_AddLineString('review1176_edges',
+    'LINESTRING(0.1 -1000000000000,0.1 1000000000000)', 0);
+END
+$$;
+SELECT 'review1176_edges|' || (SELECT count(*) FROM review1176_edges.node)
+  || '|' || (SELECT count(*) FROM review1176_edges.edge)
+  || '|' || (SELECT count(*) FROM topology.ValidateTopology('review1176_edges'));
+SELECT NULL FROM topology.DropTopology('review1176_edges');
+
+-- PR 1176 review: a drifted crossing must not move onto the nearby
+-- original endpoint of the crossed edge, nor onto a foreign node.
+CREATE FUNCTION review1176_endpoint(p_iso boolean, p_tolerance float8) RETURNS text AS $$
+DECLARE
+  vline geometry := 'LINESTRING(0.1 -1000000000000,0.1 1000000000000)';
+  vedges bigint[];
+  r text;
+BEGIN
+  PERFORM topology.CreateTopology('review1176_ep');
+  PERFORM topology.TopoGeo_AddLineString('review1176_ep',
+    'LINESTRING(-1 -0.3333333333333333,0.102 0.034)', 0);
+  IF p_iso THEN
+    PERFORM topology.ST_AddIsoNode('review1176_ep', 0,
+      'POINT(0.10001 0.03334333333333333)');
+  END IF;
+  SELECT array_agg(e) INTO vedges
+    FROM topology.TopoGeo_AddLineString('review1176_ep', vline, p_tolerance) e;
+  SELECT format('nodes %s|edges %s|crossing_degree %s|end_degree %s|iso_kept %s|line_kept %s|invalid %s',
+    (SELECT count(*) FROM review1176_ep.node),
+    (SELECT count(*) FROM review1176_ep.edge),
+    (SELECT count(*) FROM review1176_ep.edge e, review1176_ep.node n
+      WHERE n.node_id IN (e.start_node, e.end_node)
+        AND ST_DWithin(n.geom, 'POINT(0.1 0.0333333333333333)', 1e-9)),
+    (SELECT count(*) FROM review1176_ep.edge e, review1176_ep.node n
+      WHERE n.node_id IN (e.start_node, e.end_node)
+        AND n.geom = 'POINT(0.102 0.034)'::geometry),
+    (SELECT count(*) FROM review1176_ep.node
+      WHERE geom = 'POINT(0.10001 0.03334333333333333)'::geometry
+        AND containing_face IS NOT NULL),
+    -- every vertex of the inserted line stays on x = 0.1
+    (SELECT max(abs(ST_X(dp.geom) - 0.1)) < 1e-9 AND min(ST_Y(dp.geom)) = -1e12 AND max(ST_Y(dp.geom)) = 1e12
+       FROM review1176_ep.edge e, ST_DumpPoints(e.geom) dp
+      WHERE e.edge_id IN (SELECT abs(x) FROM unnest(vedges) x)),
+    (SELECT count(*) FROM topology.ValidateTopology('review1176_ep')))
+  INTO r;
+  PERFORM topology.DropTopology('review1176_ep');
+  RETURN r;
+END
+$$ LANGUAGE plpgsql;
+SELECT 'review1176_endpoint|tol 0|' || review1176_endpoint(false, 0);
+SELECT 'review1176_endpoint|iso|tol 0|' || review1176_endpoint(true, 0);
+SELECT 'review1176_endpoint|iso|tol 1e-6|' || review1176_endpoint(true, 1e-6);
+DROP FUNCTION review1176_endpoint(boolean, float8);
+
+-- PR 1176 review: an exact self-intersection of the input line must stay
+-- a separate node from a nearby crossing with an existing edge on the
+-- same input segment.
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('review1176_selfx');
+  PERFORM topology.TopoGeo_AddLineString('review1176_selfx',
+    'LINESTRING(0.001 -0.0005,0.001 0.0005)', 0);
+  PERFORM topology.TopoGeo_AddLineString('review1176_selfx',
+    'LINESTRING(-1000000000000 0,1000000000000 0,0 -1,0 1)', 0);
+END
+$$;
+SELECT 'review1176_selfx|nodes ' || (SELECT count(*) FROM review1176_selfx.node)
+  || '|edges ' || (SELECT count(*) FROM review1176_selfx.edge)
+  || '|self_node ' || (SELECT count(*) FROM review1176_selfx.node
+                        WHERE ST_Equals(geom, 'POINT(0 0)'))
+  || '|crossing_node ' || (SELECT count(*) FROM review1176_selfx.node
+                            WHERE ST_Equals(geom, 'POINT(0.001 0)'))
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('review1176_selfx'));
+SELECT NULL FROM topology.DropTopology('review1176_selfx');
+
+-- PR 1176 review: the crossing repair radius must not reach a foreign
+-- isolated node next to the crossing.
+-- Stable branches share a known limitation here (base rejects this line
+-- too); report the outcome as one explicit row instead of an error cascade.
+CREATE FUNCTION review1176_foreign() RETURNS text AS $$
+DECLARE
+  r text;
+BEGIN
+  PERFORM topology.CreateTopology('review1176_foreign');
+  BEGIN
+    PERFORM topology.TopoGeo_AddLineString('review1176_foreign',
+      'LINESTRING(-1 -0.3333333333333333,1 0.3333333333333333)', 0);
+    PERFORM topology.ST_AddIsoNode('review1176_foreign', 0,
+      'POINT(0.1000000000000004 0.03333333333333333)');
+    PERFORM topology.TopoGeo_AddLineString('review1176_foreign',
+      'LINESTRING(0.1 -1,0.1 1)', 0);
+    SELECT 'nodes ' || (SELECT count(*) FROM review1176_foreign.node)
+      || '|edges ' || (SELECT count(*) FROM review1176_foreign.edge)
+      || '|iso_face ' || (SELECT containing_face FROM review1176_foreign.node n
+                           WHERE ST_Equals(n.geom, 'POINT(0.1000000000000004 0.03333333333333333)')
+                             AND NOT EXISTS (SELECT 1 FROM review1176_foreign.edge e
+                                              WHERE n.node_id IN (e.start_node, e.end_node)))
+      || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('review1176_foreign'))
+    INTO r;
+  EXCEPTION WHEN OTHERS THEN
+    r := 'error ' || SQLERRM;
+  END;
+  PERFORM topology.DropTopology('review1176_foreign');
+  RETURN r;
+END
+$$ LANGUAGE plpgsql;
+SELECT 'review1176_foreign|' || review1176_foreign();
+DROP FUNCTION review1176_foreign();
