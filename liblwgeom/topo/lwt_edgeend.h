@@ -34,7 +34,6 @@ typedef struct LWT_EDGEEND_t {
   POINT2D p0; /* point incident to the node */
   POINT2D p1; /* point away from the node */
   int outgoing; /* 1 if p0 is the start_node of the parent edge, 0 if it is the end_node of it */
-  double azimuth; /* azimuth of the edge end (p0 to p1) */
 } LWT_EDGEEND;
 
 /*

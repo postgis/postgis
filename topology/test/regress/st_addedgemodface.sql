@@ -590,6 +590,20 @@ SELECT NULL FROM ST_AddIsoNode('t6143', NULL, 'POINT(-1 -0.00000000001)'); -- en
 SELECT 't6143', 'edge accepted', ST_AddEdgeModFace('t6143', 3, 4, 'LINESTRING(100000 -10000, -1 -0.00000000001)');
 ROLLBACK;
 
+-----------------------------------------------------
+-- Corrupted zero-length edge rejected on adjacent-edge check
+-----------------------------------------------------
+BEGIN;
+SELECT 't_degen', 'start';
+SELECT NULL FROM CreateTopology('t_degen');
+SELECT NULL FROM ST_AddIsoNode('t_degen', 0, 'POINT(0 0)');
+SELECT NULL FROM ST_AddIsoNode('t_degen', 0, 'POINT(1 0)');
+SELECT NULL FROM ST_AddIsoNode('t_degen', 0, 'POINT(0 1)');
+SELECT NULL FROM ST_AddEdgeModFace('t_degen', 1, 2, 'LINESTRING(0 0, 1 0)');
+UPDATE t_degen.edge_data SET geom = 'LINESTRING(0 0, 0 0)' WHERE edge_id = 1;
+SELECT 't_degen', 'unexpected success', ST_AddEdgeModFace('t_degen', 1, 3, 'LINESTRING(0 0, 0 1)');
+ROLLBACK;
+
 ---------------------------------------------------------------------
 -- Cleanups
 ---------------------------------------------------------------------

@@ -50,3 +50,13 @@ review1176_endpoint|iso|tol 0|nodes 6|edges 4|crossing_degree 4|end_degree 1|iso
 review1176_endpoint|iso|tol 1e-6|nodes 6|edges 4|crossing_degree 4|end_degree 1|iso_kept 1|line_kept t|invalid 0
 review1176_selfx|nodes 6|edges 6|self_node 1|crossing_node 1|invalid 0
 review1176_foreign|nodes 6|edges 4|iso_face 0|invalid 0
+#5722|multi|edges 2|d 1e-15|scale 1000000|pf f|rv t|ir t|sign -1|tol -1|line invalid 0|nodes 8|edges 8|added 6|invalid 0
+#5722|multi|edges 2|d 1e-15|scale 1|pf f|rv f|ir f|sign 1|tol -1|line invalid 0|nodes 8|edges 8|added 6|invalid 0
+#5722|multi|edges 2|d 2.3e-16|scale 1|pf f|rv f|ir f|sign -1|tol 0|line invalid 0|nodes 8|edges 8|added 6|invalid 0
+#5722|multi|edges 3|d 1e-15|scale 1000000|pf t|rv f|ir f|sign 1|tol -1|line invalid 0|nodes 10|edges 12|added 5|invalid 0
+#5722|multi|edges 3|d 2.3e-16|scale 1000000|pf f|rv f|ir f|sign 1|tol -1|line invalid 0|nodes 10|edges 10|added 7|invalid 0
+#5722|multi|edges 3|d 2e-15|scale 1|pf f|rv t|ir f|sign -1|tol -1|line invalid 0|nodes 12|edges 12|added 9|invalid 0
+#5722|multi|edges 4|d 1e-15|scale 1|pf f|rv f|ir t|sign 1|tol 0|line invalid 0|nodes 12|edges 12|added 8|invalid 0
+#5722|multi|edges 4|d 2.3e-16|scale 1|pf t|rv f|ir t|sign 1|tol 0|line invalid 0|nodes 13|edges 17|added 5|invalid 0
+ERROR:  Adding line to topology requires creating more edges than the requested limit of 4
+#5722|max_edges=5|line invalid 0|nodes 10|edges 12|added 5|invalid 0

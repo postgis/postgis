@@ -47,3 +47,38 @@ N20|2|26
 N21|1|25
 N22|1|-25
 Topology 'city_data' dropped
+#5722|1|2
+#5722|2|4
+#5722|3|1
+#5722|4|3
+#5722|5|5
+#5722|links|1|3
+#5722|links|2|4
+#5722|links|3|5
+#5722|links|4|1
+#5722|links|5|2
+srid_empty|gne|1|1
+srid_empty|gne|2|2
+Topology 't_srid_empty' dropped
+3d_empty|gne|1|1
+3d_empty|gne|2|2
+Topology 't_3d_empty' dropped
+sort_overflow|{1,2}
+sort_underflow|{1,2}
+sort_inf|{1,2}
+sort_nan|{2,1}
+sort_null_empty|{3,1,2}
+sort_parallel|_checknodeedgelinking|s
+sort_parallel|_sortedgeends|s
+sort_subnormal|{2,1}|{2,3}|{3,1}|{2,3,1}|{2,3,1}
+3d_vert|out|gne|1|1
+3d_vert|out|gne|2|2
+3d_vert|out|gne|3|3
+3d_vert|in|gne|1|4
+3d_vert|in|gne|2|-5
+3d_vert|in|gne|3|6
+Topology 't_3d_vert' dropped
+1e308|gne|1|1
+1e308|gne|2|2
+1e308|gne|3|3
+Topology 't_1e308' dropped

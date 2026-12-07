@@ -85,19 +85,15 @@ lwt_edgeEnd_fromEdge( const LWT_ISO_EDGE *edge, int outgoing )
     return NULL;
   }
 
-  if ( ! azimuth_pt_pt(&(ee->p0), &(ee->p1), &(ee->azimuth)) ) {
-    lwerror("error computing azimuth of endpoint [%.15g %.15g,%.15g %.15g]",
-            ee->p0.x, ee->p0.y,
-            ee->p1.x, ee->p1.y
-    );
-    return NULL;
+  if (!isfinite(ee->p0.x) || !isfinite(ee->p0.y) || !isfinite(ee->p1.x) || !isfinite(ee->p1.y) ||
+      (ee->p0.x == ee->p1.x && ee->p0.y == ee->p1.y))
+  {
+	  lwerror(
+	      "error computing azimuth of endpoint [%.15g %.15g,%.15g %.15g]", ee->p0.x, ee->p0.y, ee->p1.x, ee->p1.y);
+	  return NULL;
   }
 
-  LWDEBUGF(1, "Azimuth of segment [%.15g %.15g,%.15g %.15g] = %.15g",
-            ee->p0.x, ee->p0.y,
-            ee->p1.x, ee->p1.y,
-            ee->azimuth
-  );
+  LWDEBUGF(1, "Direction of segment [%.15g %.15g,%.15g %.15g]", ee->p0.x, ee->p0.y, ee->p1.x, ee->p1.y);
 
   return ee;
 }

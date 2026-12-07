@@ -629,70 +629,84 @@ lwt_AddIsoNode(LWT_TOPOLOGY *topo, LWT_ELEMID face, LWPOINT *pt, int skipISOChec
 }
 
 /**
- * Exact sign of the 2D cross product (q-p1) x (p2-p1), that is the
- * orientation of q with respect to the directed segment (p1,p2).
+ * Exact sign of the 2D cross product (b1-b0) x (a1-a0).
  *
  * The computation is carried out with exact rational arithmetic using
  * the GNU Multiple Precision Library, so the sign cannot be fooled by
- * floating point cancellation when the magnitude of the coordinates is
- * much larger than the distances between the segments.
+ * floating point cancellation or overflow.
  *
- * The coordinates are expected to be finite, non-finite values are not
- * representable in the rationals.
+ * Only finite coordinates are representable in the rationals; non-finite
+ * inputs raise lwerror before any GMP allocation so no SIGFPE or heap leak
+ * can occur.
  *
  * @return -1, 0 or 1, the sign of the exact cross product
  */
 static int
-lwt_segment_side_exact(const POINT2D *p1, const POINT2D *p2, const POINT2D *q)
+lwt_vector_cross_exact(const POINT2D *a0, const POINT2D *a1, const POINT2D *b0, const POINT2D *b1)
 {
-	mpq_t x1, y1, x2, y2, xq, yq;
-	mpq_t vx, vy, t1, t2, t3;
+	mpq_t xa0, ya0, xa1, ya1, xb0, yb0, xb1, yb1;
+	mpq_t ax, ay, bx, by, t1, t2;
 	int side;
 
-	mpq_init(x1);
-	mpq_init(y1);
-	mpq_init(x2);
-	mpq_init(y2);
-	mpq_init(xq);
-	mpq_init(yq);
-	mpq_init(vx);
-	mpq_init(vy);
+	if (!isfinite(a0->x) || !isfinite(a0->y) || !isfinite(a1->x) || !isfinite(a1->y) || !isfinite(b0->x) ||
+	    !isfinite(b0->y) || !isfinite(b1->x) || !isfinite(b1->y))
+	{
+		lwerror("Non-finite coordinate in lwt_vector_cross_exact");
+		return 0;
+	}
+
+	mpq_init(xa0);
+	mpq_init(ya0);
+	mpq_init(xa1);
+	mpq_init(ya1);
+	mpq_init(xb0);
+	mpq_init(yb0);
+	mpq_init(xb1);
+	mpq_init(yb1);
+	mpq_init(ax);
+	mpq_init(ay);
+	mpq_init(bx);
+	mpq_init(by);
 	mpq_init(t1);
 	mpq_init(t2);
-	mpq_init(t3);
 
 	/* Exact conversion of the double coordinates to rationals */
-	mpq_set_d(x1, p1->x);
-	mpq_set_d(y1, p1->y);
-	mpq_set_d(x2, p2->x);
-	mpq_set_d(y2, p2->y);
-	mpq_set_d(xq, q->x);
-	mpq_set_d(yq, q->y);
+	mpq_set_d(xa0, a0->x);
+	mpq_set_d(ya0, a0->y);
+	mpq_set_d(xa1, a1->x);
+	mpq_set_d(ya1, a1->y);
+	mpq_set_d(xb0, b0->x);
+	mpq_set_d(yb0, b0->y);
+	mpq_set_d(xb1, b1->x);
+	mpq_set_d(yb1, b1->y);
 
-	/* v = p2 - p1 */
-	mpq_sub(vx, x2, x1);
-	mpq_sub(vy, y2, y1);
+	/* a = a1 - a0, b = b1 - b0 */
+	mpq_sub(ax, xa1, xa0);
+	mpq_sub(ay, ya1, ya0);
+	mpq_sub(bx, xb1, xb0);
+	mpq_sub(by, yb1, yb0);
 
-	/* t3 = (qx-p1x) * (p2y-p1y) - (p2x-p1x) * (qy-p1y) */
-	mpq_sub(t1, xq, x1);
-	mpq_sub(t2, yq, y1);
-	mpq_mul(t3, t1, vy);
-	mpq_mul(t1, vx, t2);
-	mpq_sub(t3, t3, t1);
+	/* t1 = bx * ay - ax * by */
+	mpq_mul(t1, bx, ay);
+	mpq_mul(t2, ax, by);
+	mpq_sub(t1, t1, t2);
 
-	side = mpq_sgn(t3);
+	side = mpq_sgn(t1);
 
-	mpq_clear(x1);
-	mpq_clear(y1);
-	mpq_clear(x2);
-	mpq_clear(y2);
-	mpq_clear(xq);
-	mpq_clear(yq);
-	mpq_clear(vx);
-	mpq_clear(vy);
+	mpq_clear(xa0);
+	mpq_clear(ya0);
+	mpq_clear(xa1);
+	mpq_clear(ya1);
+	mpq_clear(xb0);
+	mpq_clear(yb0);
+	mpq_clear(xb1);
+	mpq_clear(yb1);
+	mpq_clear(ax);
+	mpq_clear(ay);
+	mpq_clear(bx);
+	mpq_clear(by);
 	mpq_clear(t1);
 	mpq_clear(t2);
-	mpq_clear(t3);
 
 	return side;
 }
@@ -709,69 +723,125 @@ lwt_segment_side_exact(const POINT2D *p1, const POINT2D *p2, const POINT2D *q)
 #define LWT_ORIENT2D_ERRBOUND ((3.0 + 16.0 * DBL_EPSILON) * DBL_EPSILON)
 
 /**
+ * Sign of the 2D cross product (b1-b0) x (a1-a0).
+ *
+ * Evaluated in double precision with Shewchuk's rigorous rounding-error
+ * filter, falling back to exact rational arithmetic on cancellation,
+ * underflow, overflow, or non-finite inputs.
+ *
+ * @return -1, 0 or 1, the sign of the exact cross product
+ */
+static int
+lwt_vector_cross_robust(const POINT2D *a0, const POINT2D *a1, const POINT2D *b0, const POINT2D *b1)
+{
+	double ax, ay, bx, by;
+	double detleft, detright, det, detsum, errbound;
+
+	ax = a1->x - a0->x;
+	ay = a1->y - a0->y;
+	bx = b1->x - b0->x;
+	by = b1->y - b0->y;
+
+	detleft = bx * ay;
+	detright = ax * by;
+	det = detleft - detright;
+
+	if (!isfinite(det))
+		return lwt_vector_cross_exact(a0, a1, b0, b1);
+
+	if (detleft > 0.0)
+	{
+		if (detright < 0.0)
+			return SIGNUM(det); /* no cancellation, sign is safe */
+		if (detright == 0.0)
+		{
+			if (ax != 0.0 && by != 0.0)
+				return lwt_vector_cross_exact(a0, a1, b0, b1); /* product underflow */
+			return 1;
+		}
+		if (detleft < DBL_MIN || detright < DBL_MIN)
+			return lwt_vector_cross_exact(a0, a1, b0, b1); /* subnormal product underflow */
+		detsum = detleft + detright;
+	}
+	else if (detleft < 0.0)
+	{
+		if (detright > 0.0)
+			return SIGNUM(det); /* no cancellation, sign is safe */
+		if (detright == 0.0)
+		{
+			if (ax != 0.0 && by != 0.0)
+				return lwt_vector_cross_exact(a0, a1, b0, b1); /* product underflow */
+			return -1;
+		}
+		if (detleft > -DBL_MIN || detright > -DBL_MIN)
+			return lwt_vector_cross_exact(a0, a1, b0, b1); /* subnormal product underflow */
+		detsum = -detleft - detright;
+	}
+	else
+	{
+		if (bx != 0.0 && ay != 0.0)
+			return lwt_vector_cross_exact(a0, a1, b0, b1); /* product underflow */
+		if (detright > 0.0)
+			return -1;
+		if (detright < 0.0)
+			return 1;
+		return lwt_vector_cross_exact(a0, a1, b0, b1);
+	}
+
+	errbound = LWT_ORIENT2D_ERRBOUND * detsum;
+	if (errbound >= DBL_MIN && (det > errbound || -det > errbound))
+		return SIGNUM(det);
+
+	return lwt_vector_cross_exact(a0, a1, b0, b1);
+}
+
+/**
  * Sign of the 2D cross product (q-p1) x (p2-p1), that is the orientation
  * of q with respect to the directed segment (p1,p2).
- *
- * The determinant is first evaluated in double precision together with a
- * rigorous bound on the rounding error. When its sign is certain the
- * result is returned immediately, which is the common case. Only when the
- * double result falls within the error band, where floating point
- * cancellation could fool the sign, the exact rational arithmetic of
- * lwt_segment_side_exact is used. This keeps the exactness of the
- * predicate while avoiding the cost of the GNU Multiple Precision
- * Library for well conditioned inputs.
  *
  * @return -1, 0 or 1, the sign of the exact cross product
  */
 static int
 lwt_segment_side_robust(const POINT2D *p1, const POINT2D *p2, const POINT2D *q)
 {
-	double detleft, detright, det, detsum, errbound;
-
 	/*
 	 * A point equal to a segment endpoint is trivially on its line, and
 	 * this is a very common case for topologically connected edges, so it
-	 * is worth short-circuiting before any arithmetic.
+	 * is worth short-circuiting before any arithmetic (for finite points).
 	 */
-	if ((q->x == p1->x && q->y == p1->y) || (q->x == p2->x && q->y == p2->y))
+	if (isfinite(p1->x) && isfinite(p1->y) && isfinite(p2->x) && isfinite(p2->y) &&
+	    ((q->x == p1->x && q->y == p1->y) || (q->x == p2->x && q->y == p2->y)))
 		return 0;
 
-	detleft = (q->x - p1->x) * (p2->y - p1->y);
-	detright = (p2->x - p1->x) * (q->y - p1->y);
-	det = detleft - detright;
-
-	if (detleft > 0.0)
-	{
-		if (detright <= 0.0)
-			return SIGNUM(det); /* no cancellation, sign is safe */
-		detsum = detleft + detright;
-	}
-	else if (detleft < 0.0)
-	{
-		if (detright >= 0.0)
-			return SIGNUM(det); /* no cancellation, sign is safe */
-		detsum = -detleft - detright;
-	}
-	else
-	{
-		/*
-		 * detleft is zero, either exactly or by underflow, then the sign of
-		 * det is the opposite of the sign of detright. Trust a non-zero
-		 * detright, fall back to the exact predicate when it is zero too.
-		 */
-		if (detright > 0.0)
-			return -1;
-		if (detright < 0.0)
-			return 1;
-		return lwt_segment_side_exact(p1, p2, q);
-	}
-
-	errbound = LWT_ORIENT2D_ERRBOUND * detsum;
-	if (det > errbound || -det > errbound)
-		return SIGNUM(det);
-
-	return lwt_segment_side_exact(p1, p2, q);
+	return lwt_vector_cross_robust(p1, p2, p1, q);
 }
+
+/*
+ * Compare the directions of the rays a0->a1 and b0->b1
+ * by azimuth (clockwise from north), exactly.
+ *
+ * Rounded azimuths of nearly parallel rays can be equal, or ordered
+ * against their geometry, which made the edge links around a node
+ * disagree with faces derived from the edge geometries.
+ *
+ * @return -1 if a0->a1 comes first clockwise from north, 1 if b0->b1 does,
+ *         0 if both rays have the same direction
+ */
+int
+lwt_edgeEnd_compareDirections(const POINT2D *a0, const POINT2D *a1, const POINT2D *b0, const POINT2D *b1)
+{
+	/* rays with azimuth in [0, PI) come first */
+	int ha = (a1->x > a0->x || (a1->x == a0->x && a1->y > a0->y)) ? 0 : 1;
+	int hb = (b1->x > b0->x || (b1->x == b0->x && b1->y > b0->y)) ? 0 : 1;
+	if (ha != hb)
+		return ha < hb ? -1 : 1;
+	/* b on the right of a is clockwise from a */
+	return -lwt_vector_cross_robust(a0, a1, b0, b1);
+}
+
+int
+lwt_edgeEnd_compareDirection(const POINT2D *node, const POINT2D *a, const POINT2D *b)
+{ return lwt_edgeEnd_compareDirections(node, a, node, b); }
 
 /**
  * Is P in the extent (bounding box) of the (A1,A2) segment?
@@ -1841,15 +1911,28 @@ lwt_NewEdgesSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOC
 typedef struct edgeend_t {
 	/* Signed identifier of next clockwise edge (+outgoing,-incoming) */
 	LWT_ELEMID nextCW;
-	/* Identifier of face between myaz and next CW edge */
+	/* Identifier of face between this edgeend and next CW edge */
 	LWT_ELEMID cwFace;
 	/* Signed identifier of next counterclockwise edge (+outgoing,-incoming) */
 	LWT_ELEMID nextCCW;
-	/* Identifier of face between myaz and next CCW edge */
+	/* Identifier of face between this edgeend and next CCW edge */
 	LWT_ELEMID ccwFace;
 	int was_isolated;
-	double myaz; /* azimuth of edgeend geometry */
+	POINT2D np;  /* node point of edgeend */
+	POINT2D myp; /* first point of edgeend geometry distinct from np */
 } edgeend;
+
+/* Set the direction of an edgeend, returns 0 on non-finite or collapsed input */
+static int
+_lwt_EdgeEndSetDirection(edgeend *ee, const POINT2D *node, const POINT2D *p)
+{
+	if (!isfinite(node->x) || !isfinite(node->y) || !isfinite(p->x) || !isfinite(p->y) ||
+	    (node->x == p->x && node->y == p->y))
+		return 0;
+	ee->np = *node;
+	ee->myp = *p;
+	return 1;
+}
 
 /*
  * Get first distinct vertex from endpoint
@@ -1915,40 +1998,77 @@ _lwt_InitEdgeEndByLine(edgeend *fee, edgeend *lee, LWLINE *edge, POINT2D *fp, PO
 		lwerror("Invalid edge (no two distinct vertices exist)");
 		return -1;
 	}
-	if (!azimuth_pt_pt(fp, &pt, &(fee->myaz)))
+	if (!_lwt_EdgeEndSetDirection(fee, fp, &pt))
 	{
 		lwerror("error computing azimuth of first edgeend [%.15g %.15g,%.15g %.15g]", fp->x, fp->y, pt.x, pt.y);
 		return -2;
 	}
-	LWDEBUGF(1, "azimuth of first edge end [%.15g %.15g,%.15g %.15g] is %g", fp->x, fp->y, pt.x, pt.y, fee->myaz);
+	LWDEBUGF(1, "direction of first edge end is [%.15g %.15g,%.15g %.15g]", fp->x, fp->y, pt.x, pt.y);
 
-	/* Compute azimuth of second edge end */
-	LWDEBUG(1, "computing azimuth of second edge end");
+	/* Compute direction of second edge end */
+	LWDEBUG(1, "computing direction of second edge end");
 	if (!_lwt_FirstDistinctVertex2D(pa, lp, pa->npoints - 1, -1, &pt))
 	{
 		lwerror("Invalid edge (no two distinct vertices exist)");
 		return -1;
 	}
-	if (!azimuth_pt_pt(lp, &pt, &(lee->myaz)))
+	if (!_lwt_EdgeEndSetDirection(lee, lp, &pt))
 	{
 		lwerror("error computing azimuth of last edgeend [%.15g %.15g,%.15g %.15g]", lp->x, lp->y, pt.x, pt.y);
 		return -2;
 	}
-	LWDEBUGF(1, "azimuth of last edge end [%.15g %.15g,%.15g %.15g] is %g", lp->x, lp->y, pt.x, pt.y, lee->myaz);
+	LWDEBUGF(1, "direction of last edge end is [%.15g %.15g,%.15g %.15g]", lp->x, lp->y, pt.x, pt.y);
 
 	return 0;
 }
 
 /*
+ * Position of edge end p around a node going clockwise from the reference
+ * edge end of data: 0 for the ends following it or sharing its direction,
+ * 1 for the ends preceding it.
+ */
+static int
+_lwt_EdgeEndGroup(const edgeend *data, const POINT2D *p)
+{
+	int cmp = lwt_edgeEnd_compareDirection(&data->np, &data->myp, p);
+	return cmp > 0 ? 1 : 0;
+}
+
+/*
+ * Compare two edge ends by their clockwise distance from the reference
+ * edge end of data, exactly.
+ */
+static int
+_lwt_EdgeEndCompareFrom(const edgeend *data, const POINT2D *a, LWT_ELEMID asid, const POINT2D *b, LWT_ELEMID bsid)
+{
+	int ga = _lwt_EdgeEndGroup(data, a);
+	int gb = _lwt_EdgeEndGroup(data, b);
+	int cmp;
+	if (ga != gb)
+		return ga < gb ? -1 : 1;
+	cmp = lwt_edgeEnd_compareDirection(&data->np, a, b);
+	if (cmp)
+		return cmp;
+	return asid < bsid ? -1 : asid > bsid ? 1 : 0;
+}
+
+/*
  * Find the first edges encountered going clockwise and counterclockwise
- * around a node, starting from the given azimuth, and take
+ * around a node, starting from the given edge end, and take
  * note of the face on both sides.
+ *
+ * Edge ends are ordered by the exact direction of their first segment
+ * (lwt_edgeEnd_compareDirection), and edge ends sharing a direction by
+ * signed edge id, as ValidateTopology does.  Comparing rounded azimuths
+ * linked nearly parallel edge ends in an order that disagreed with their
+ * geometry, so faces derived from the geometry ended up inconsistent with
+ * the edge links.
  *
  * @param topo the topology to load edges from
  * @param node the identifier of the node to analyze
- * @param data input (myaz) / output (nextCW, nextCCW) parameter
+ * @param data input (np, myp) / output (nextCW, nextCCW) parameter
  * @param other edgeend, if also incident to given node (closed edge).
- * @param myedge_id identifier of the edge id that data->myaz belongs to
+ * @param myedge_id identifier of the edge id that data belongs to
  * @return number of incident edges found
  *
  */
@@ -1958,31 +2078,32 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 	LWT_ISO_EDGE *edges;
 	uint64_t numedges = 1;
 	uint64_t i;
-	double minaz, maxaz;
-	double az, azdif;
+	bool found = false;
+	POINT2D cwp, ccwp;
+	LWT_ELEMID cwsid = 0, ccwsid = 0;
 
 	data->nextCW = data->nextCCW = 0;
 	data->cwFace = data->ccwFace = -1;
 
 	if (other)
 	{
-		azdif = other->myaz - data->myaz;
-		if (azdif < 0)
-			azdif += 2 * M_PI;
-		minaz = maxaz = azdif;
-		/* TODO: set nextCW/nextCCW/cwFace/ccwFace to other->something ? */
+		/* The other end of a closed edge: nextCW/nextCCW 0 stand for it */
+		cwp = ccwp = other->myp;
+		cwsid = ccwsid = 0;
+		found = true;
 		LWDEBUGF(1,
 			 "Other edge end has cwFace=%" LWTFMT_ELEMID " and ccwFace=%" LWTFMT_ELEMID,
 			 other->cwFace,
 			 other->ccwFace);
 	}
-	else
-	{
-		minaz = maxaz = -1;
-	}
 
-	LWDEBUGF(
-	    1, "Looking for edges incident to node %" LWTFMT_ELEMID " and adjacent to azimuth %g", node, data->myaz);
+	LWDEBUGF(1,
+		 "Looking for edges incident to node %" LWTFMT_ELEMID " and adjacent to [%.15g %.15g,%.15g %.15g]",
+		 node,
+		 data->np.x,
+		 data->np.y,
+		 data->myp.x,
+		 data->myp.y);
 
 	/* Get incident edges */
 	edges = lwt_be_getEdgeByNode(topo, &node, &numedges, LWT_COL_EDGE_ALL);
@@ -1992,7 +2113,7 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 		return 0;
 	}
 
-	LWDEBUGF(1, "getEdgeByNode returned %" PRIu64 " edges, minaz=%g, maxaz=%g", numedges, minaz, maxaz);
+	LWDEBUGF(1, "getEdgeByNode returned %" PRIu64 " edges", numedges);
 
 	/* For each incident edge-end (1 or 2): */
 	for (i = 0; i < numedges; ++i)
@@ -2016,46 +2137,29 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 
 		if (pa->npoints < 2)
 		{
-			{
-				LWT_ELEMID id = edge->edge_id;
-				_lwt_release_edges(edges, numedges);
-				lwgeom_free(cleangeom);
-				lwerror("corrupted topology: edge %" LWTFMT_ELEMID " does not have two distinct points",
-					id);
-				return -1;
-			}
+			LWT_ELEMID id = edge->edge_id;
+			_lwt_release_edges(edges, numedges);
+			lwgeom_free(cleangeom);
+			lwerror("corrupted topology: edge %" LWTFMT_ELEMID " does not have two distinct points", id);
+			return -1;
 		}
 
-		if (edge->start_node == node)
+		for (int outgoing = 1; outgoing >= 0; --outgoing)
 		{
-			getPoint2d_p(pa, 0, &p1);
-			if (!_lwt_FirstDistinctVertex2D(pa, &p1, 0, 1, &p2))
+			LWT_ELEMID sid;
+			if (outgoing ? edge->start_node != node : edge->end_node != node)
+				continue;
+			if (outgoing)
 			{
-				lwerror("Edge %" LWTFMT_ELEMID " has no distinct vertices: [%.15g %.15g,%.15g %.15g]: ",
-					edge->edge_id,
-					p1.x,
-					p1.y,
-					p2.x,
-					p2.y);
-				return -1;
-			}
-			LWDEBUGF(1,
-				 "edge %" LWTFMT_ELEMID " starts on node %" LWTFMT_ELEMID
-				 ", edgeend is [%.15g %.15g,%.15g %.15g]",
-				 edge->edge_id,
-				 node,
-				 p1.x,
-				 p1.y,
-				 p2.x,
-				 p2.y);
-			if (!azimuth_pt_pt(&p1, &p2, &az))
-			{
+				getPoint2d_p(pa, 0, &p1);
+				p2 = p1;
+				if (!_lwt_FirstDistinctVertex2D(pa, &p1, 0, 1, &p2))
 				{
 					LWT_ELEMID id = edge->edge_id;
 					_lwt_release_edges(edges, numedges);
 					lwgeom_free(cleangeom);
-					lwerror("error computing azimuth of edge %" LWTFMT_ELEMID
-						" first edgeend [%.15g %.15g,%.15g %.15g]",
+					lwerror("Edge %" LWTFMT_ELEMID
+						" has no distinct vertices: [%.15g %.15g,%.15g %.15g]: ",
 						id,
 						p1.x,
 						p1.y,
@@ -2063,93 +2167,19 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 						p2.y);
 					return -1;
 				}
-			}
-			azdif = az - data->myaz;
-			LWDEBUGF(
-			    1, "azimuth of edge %" LWTFMT_ELEMID ": %.15g (diff: %.15g)", edge->edge_id, az, azdif);
-
-			if (azdif < 0)
-				azdif += 2 * M_PI;
-			if (minaz == -1)
-			{
-				minaz = maxaz = azdif;
-				data->nextCW = data->nextCCW = edge->edge_id; /* outgoing */
-				data->cwFace = edge->face_left;
-				data->ccwFace = edge->face_right;
-				LWDEBUGF(1,
-					 "new nextCW and nextCCW edge is %" LWTFMT_ELEMID
-					 ", outgoing, "
-					 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-					 " (face_right is new ccwFace, face_left is new cwFace)",
-					 edge->edge_id,
-					 edge->face_left,
-					 edge->face_right);
+				sid = edge->edge_id;
 			}
 			else
 			{
-				if (azdif < minaz)
-				{
-					data->nextCW = edge->edge_id; /* outgoing */
-					data->cwFace = edge->face_left;
-					LWDEBUGF(1,
-						 "new nextCW edge is %" LWTFMT_ELEMID
-						 ", outgoing, "
-						 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-						 " (previous had minaz=%g, face_left is new cwFace)",
-						 edge->edge_id,
-						 edge->face_left,
-						 edge->face_right,
-						 minaz);
-					minaz = azdif;
-				}
-				else if (azdif > maxaz)
-				{
-					data->nextCCW = edge->edge_id; /* outgoing */
-					data->ccwFace = edge->face_right;
-					LWDEBUGF(1,
-						 "new nextCCW edge is %" LWTFMT_ELEMID
-						 ", outgoing, "
-						 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-						 " (previous had maxaz=%g, face_right is new ccwFace)",
-						 edge->edge_id,
-						 edge->face_left,
-						 edge->face_right,
-						 maxaz);
-					maxaz = azdif;
-				}
-			}
-		}
-
-		if (edge->end_node == node)
-		{
-			getPoint2d_p(pa, pa->npoints - 1, &p1);
-			if (!_lwt_FirstDistinctVertex2D(pa, &p1, pa->npoints - 1, -1, &p2))
-			{
-				lwerror("Edge %" LWTFMT_ELEMID " has no distinct vertices: [%.15g %.15g,%.15g %.15g]: ",
-					edge->edge_id,
-					p1.x,
-					p1.y,
-					p2.x,
-					p2.y);
-				return -1;
-			}
-			LWDEBUGF(1,
-				 "edge %" LWTFMT_ELEMID " ends on node %" LWTFMT_ELEMID
-				 ", edgeend is [%.15g %.15g,%.15g %.15g]",
-				 edge->edge_id,
-				 node,
-				 p1.x,
-				 p1.y,
-				 p2.x,
-				 p2.y);
-			if (!azimuth_pt_pt(&p1, &p2, &az))
-			{
+				getPoint2d_p(pa, pa->npoints - 1, &p1);
+				p2 = p1;
+				if (!_lwt_FirstDistinctVertex2D(pa, &p1, pa->npoints - 1, -1, &p2))
 				{
 					LWT_ELEMID id = edge->edge_id;
 					_lwt_release_edges(edges, numedges);
 					lwgeom_free(cleangeom);
-					lwerror("error computing azimuth of edge %" LWTFMT_ELEMID
-						" last edgeend [%.15g %.15g,%.15g %.15g]",
+					lwerror("Edge %" LWTFMT_ELEMID
+						" has no distinct vertices: [%.15g %.15g,%.15g %.15g]: ",
 						id,
 						p1.x,
 						p1.y,
@@ -2157,60 +2187,36 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 						p2.y);
 					return -1;
 				}
+				sid = -edge->edge_id;
 			}
-			azdif = az - data->myaz;
-			LWDEBUGF(
-			    1, "azimuth of edge %" LWTFMT_ELEMID ": %.15g (diff: %.15g)", edge->edge_id, az, azdif);
-			if (azdif < 0)
-				azdif += 2 * M_PI;
-			if (minaz == -1)
+			LWDEBUGF(1,
+				 "edge end %" LWTFMT_ELEMID " on node %" LWTFMT_ELEMID " is [%.15g %.15g,%.15g %.15g]",
+				 sid,
+				 node,
+				 p1.x,
+				 p1.y,
+				 p2.x,
+				 p2.y);
+
+			/* Faces on the clockwise and counterclockwise side of this end */
+			LWT_ELEMID cwSideFace = outgoing ? edge->face_left : edge->face_right;
+			LWT_ELEMID ccwSideFace = outgoing ? edge->face_right : edge->face_left;
+
+			if (!found || _lwt_EdgeEndCompareFrom(data, &p2, sid, &cwp, cwsid) < 0)
 			{
-				minaz = maxaz = azdif;
-				data->nextCW = data->nextCCW = -edge->edge_id; /* incoming */
-				data->cwFace = edge->face_right;
-				data->ccwFace = edge->face_left;
-				LWDEBUGF(1,
-					 "new nextCW and nextCCW edge is %" LWTFMT_ELEMID
-					 ", incoming, "
-					 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-					 " (face_right is new cwFace, face_left is new ccwFace)",
-					 edge->edge_id,
-					 edge->face_left,
-					 edge->face_right);
+				data->nextCW = sid;
+				data->cwFace = cwSideFace;
+				cwp = p2;
+				cwsid = sid;
 			}
-			else
+			if (!found || _lwt_EdgeEndCompareFrom(data, &p2, sid, &ccwp, ccwsid) > 0)
 			{
-				if (azdif < minaz)
-				{
-					data->nextCW = -edge->edge_id; /* incoming */
-					data->cwFace = edge->face_right;
-					LWDEBUGF(1,
-						 "new nextCW edge is %" LWTFMT_ELEMID
-						 ", incoming, "
-						 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-						 " (previous had minaz=%g, face_right is new cwFace)",
-						 edge->edge_id,
-						 edge->face_left,
-						 edge->face_right,
-						 minaz);
-					minaz = azdif;
-				}
-				else if (azdif > maxaz)
-				{
-					data->nextCCW = -edge->edge_id; /* incoming */
-					data->ccwFace = edge->face_left;
-					LWDEBUGF(1,
-						 "new nextCCW edge is %" LWTFMT_ELEMID
-						 ", outgoing, from start point, "
-						 "with face_left %" LWTFMT_ELEMID " and face_right %" LWTFMT_ELEMID
-						 " (previous had maxaz=%g, face_left is new ccwFace)",
-						 edge->edge_id,
-						 edge->face_left,
-						 edge->face_right,
-						 maxaz);
-					maxaz = azdif;
-				}
+				data->nextCCW = sid;
+				data->ccwFace = ccwSideFace;
+				ccwp = p2;
+				ccwsid = sid;
 			}
+			found = true;
 		}
 
 		lwgeom_free(cleangeom);
@@ -2219,16 +2225,17 @@ _lwt_FindAdjacentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID node, edgeend *data, edgee
 		_lwt_release_edges(edges, numedges);
 
 	LWDEBUGF(1,
-		 "edges adjacent to azimuth %g"
+		 "edges adjacent to [%.15g %.15g,%.15g %.15g]"
 		 " (incident to node %" LWTFMT_ELEMID
 		 ")"
-		 ": CW:%" LWTFMT_ELEMID "(%g) CCW:%" LWTFMT_ELEMID "(%g)",
-		 data->myaz,
+		 ": CW:%" LWTFMT_ELEMID " CCW:%" LWTFMT_ELEMID,
+		 data->np.x,
+		 data->np.y,
+		 data->myp.x,
+		 data->myp.y,
 		 node,
 		 data->nextCW,
-		 minaz,
-		 data->nextCCW,
-		 maxaz);
+		 data->nextCCW);
 
 	if (myedge_id < 1 && numedges && data->cwFace != data->ccwFace)
 	{
@@ -2978,6 +2985,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 	newedge.geom = geom;
 	newedge.face_left = -1;
 	newedge.face_right = -1;
+	LWT_ELEMID isoFace = -1; /* containing face of isolated endpoints */
 	/* TODO: should do the repeated points removal in 2D space */
 	cleangeom = lwgeom_remove_repeated_points(lwline_as_lwgeom(geom), 0);
 
@@ -3000,7 +3008,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 		lwerror("Invalid edge (no two distinct vertices exist)");
 		return -1;
 	}
-	if (!azimuth_pt_pt(&p1, &pn, &span.myaz))
+	if (!_lwt_EdgeEndSetDirection(&span, &p1, &pn))
 	{
 		lwgeom_free(cleangeom);
 		lwerror("error computing azimuth of first edgeend [%.15g %.15g,%.15g %.15g]", p1.x, p1.y, pn.x, pn.y);
@@ -3018,7 +3026,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 		return -1;
 	}
 	lwgeom_free(cleangeom);
-	if (!azimuth_pt_pt(&p2, &pn, &epan.myaz))
+	if (!_lwt_EdgeEndSetDirection(&epan, &p2, &pn))
 	{
 		lwerror("error computing azimuth of last edgeend [%.15g %.15g,%.15g %.15g]", p2.x, p2.y, pn.x, pn.y);
 		return -1;
@@ -3053,17 +3061,17 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 		LWT_ISO_NODE *node = &(endpoints[i]);
 		if (modFace != -1 && node->containing_face != -1)
 		{
-			if (newedge.face_left == -1)
+			if (isoFace == -1)
 			{
-				newedge.face_left = newedge.face_right = node->containing_face;
+				isoFace = node->containing_face;
 			}
-			else if (newedge.face_left != node->containing_face)
+			else if (isoFace != node->containing_face)
 			{
 				_lwt_release_nodes(endpoints, num_nodes);
 				lwerror(
 				    "SQL/MM Spatial exception - geometry crosses an edge"
 				    " (endnodes in faces %" LWTFMT_ELEMID " and %" LWTFMT_ELEMID ")",
-				    newedge.face_left,
+				    isoFace,
 				    node->containing_face);
 			}
 		}
@@ -3213,7 +3221,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 		{
 			if (newedge.face_right == -1)
 			{
-				newedge.face_right = span.ccwFace;
+				newedge.face_right = epan.ccwFace;
 			}
 			else if (newedge.face_right != epan.ccwFace)
 			{
@@ -3230,7 +3238,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 			}
 			if (newedge.face_left == -1)
 			{
-				newedge.face_left = span.cwFace;
+				newedge.face_left = epan.cwFace;
 			}
 			else if (newedge.face_left != epan.cwFace)
 			{
@@ -3260,6 +3268,25 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, LWL
 			 newedge.next_left,
 			 prev_right);
 	}
+
+	/*
+	 * An edge with no connected endpoint lies in the face containing its
+	 * isolated endpoints.  When an endpoint is connected, the faces come
+	 * from the exact order of the edges around it instead: the containing
+	 * face of an isolated endpoint was computed from distances, which
+	 * cannot tell nearly coincident edges apart, and it used to override
+	 * the connected start node silently.
+	 */
+	if (modFace != -1 && newedge.face_left == -1 && newedge.face_right == -1)
+		newedge.face_left = newedge.face_right = isoFace;
+	/*
+	 * A side facing the other end of a closed edge has no face (-1):
+	 * the edge has the same face on both sides then.
+	 */
+	else if (modFace != -1 && newedge.face_left == -1)
+		newedge.face_left = newedge.face_right;
+	else if (modFace != -1 && newedge.face_right == -1)
+		newedge.face_right = newedge.face_left;
 
 	/*
 	 * If we don't have faces setup by now we must have encountered
@@ -4163,7 +4190,7 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, LWLINE *geom)
 	 */
 
 	edgeend span_pre, epan_pre;
-	/* initialize span_pre.myaz and epan_pre.myaz with existing edge */
+	/* initialize span_pre and epan_pre with existing edge */
 	int res = _lwt_InitEdgeEndByLine(&span_pre, &epan_pre, oldedge->geom, &p1, &p2);
 	if (res)
 		return -1; /* lwerror should have been raised */
@@ -4239,7 +4266,7 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, LWLINE *geom)
 	 * Check edge adjacency after
 	 */
 	edgeend span_post, epan_post;
-	/* initialize epan_post.myaz and epan_post.myaz */
+	/* initialize span_post and epan_post */
 	res = _lwt_InitEdgeEndByLine(&span_post, &epan_post, geom, &p1, &p2);
 	if (res)
 		return -1; /* lwerror should have been raised */
@@ -6029,6 +6056,10 @@ _lwt_SnapEdge_checkMotion(LWT_TOPOLOGY *topo,
 	return 0;
 }
 
+/*
+ * Snap an edge to an existing node and split it there.
+ * Return number of newly created edges (0 or 1) on success, -1 on error.
+ */
 static int
 _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 			    LWT_ISO_NODE *node,
@@ -6157,7 +6188,7 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 						return -1; /* lwerror should have been raised */
 					}
 				}
-				if (!azimuth_pt_pt(pt, &op, &(splitNodeEdgeEnds[n].myaz)))
+				if (!_lwt_EdgeEndSetDirection(&(splitNodeEdgeEnds[n]), pt, &op))
 				{
 					lwerror("error computing azimuth of split endpoint [%.15g %.15g,%.15g %.15g]",
 						op.x,
@@ -6167,14 +6198,12 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 					return -1;
 				}
 				LWDEBUGF(1,
-					 "Azimuth of split component %" PRIu64
-					 " edgeend [%.15g %.15g,%.15g %.15g] is %.15g",
+					 "Direction of split component %" PRIu64 " edgeend [%.15g %.15g,%.15g %.15g]",
 					 n,
 					 op.x,
 					 op.y,
 					 pt->x,
-					 pt->y,
-					 splitNodeEdgeEnds[n].myaz);
+					 pt->y);
 				ret = _lwt_FindAdjacentEdges(topo, node->node_id, &(splitNodeEdgeEnds[n]), NULL, -1);
 				if (!ret)
 				{
@@ -7100,7 +7129,7 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 			}
 		}
 
-		return 0;
+		return 1;
 	}
 	else if (replacedBy[0] != 0 && replacedBy[1] != 0)
 	{
@@ -7393,6 +7422,8 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
  * @param preOverlay restrict splitting to the interior of one off-point edge
  * @param moved if not-null will be set to 0 if the point was added
  *              w/out any snapping or 1 otherwise.
+ * @param numSplitEdges if not-null will be set to the number of new edges
+ *                      created by splitting existing edges.
  *
  * @return id of the new node, 0 if no edge was found below tolerance or -1 on error
  *
@@ -7404,12 +7435,16 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 			    LWPOINT *point,
 			    double tol,
 			    bool preOverlay,
-			    int *moved)
+			    int *moved,
+			    int *numSplitEdges)
 {
+	if (numSplitEdges)
+		*numSplitEdges = 0;
 	if (preOverlay && num != 1)
 		return 0;
 
 	uint64_t i, j;
+	int created = 0;
 	scored_edge *sorted = lwalloc(sizeof(scored_edge) * num);
 	LWT_ISO_EDGE *edges2 = NULL;
 	LWT_ISO_NODE node;
@@ -7520,11 +7555,15 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 		{
 			{
 				int ret = _lwt_SnapEdgeToExistingNode(topo, &node, e, tol);
-				if (ret != 0)
+				if (ret < 0)
 				{
+					lwgeom_free(prj);
+					if (edges2)
+						lwfree(edges2);
 					lwerror("Something went wrong with _lwt_SnapEdgeToExistingNode");
 					return -1;
 				}
+				created += ret;
 				continue;
 			}
 		}
@@ -7650,6 +7689,7 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 			lwerror("lwt_ModEdgeSplit failed");
 			return -1;
 		}
+		created++;
 
 		/*
 		 * TODO: decimate the two new edges with the given tolerance ?
@@ -7669,6 +7709,8 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 
 	if (edges2)
 		lwfree(edges2);
+	if (numSplitEdges)
+		*numSplitEdges = created;
 	return node.node_id;
 }
 
@@ -7798,10 +7840,8 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " edges", edgeTol, num);
 	if (num)
 	{
-		id = _lwt_SplitAllEdgesToNewNode(topo, edges, num, point, edgeTol, preOverlay, moved);
+		id = _lwt_SplitAllEdgesToNewNode(topo, edges, num, point, edgeTol, preOverlay, moved, numSplitEdges);
 		_lwt_release_edges(edges, num);
-		if (numSplitEdges && (!preOverlay || id > 0))
-			*numSplitEdges = num;
 	}
 
 	if (id == 0 && !preOverlay)
@@ -7873,6 +7913,49 @@ _lwt_InputSegmentScale(const POINTARRAY *pa, const POINT2D *p, uint32_t *segment
 }
 
 /*
+ * Nodes already assigned to noded endpoints by the current _lwt_AddLine
+ * call.  Components of one noded line share their crossing points exactly,
+ * so a crossing met again from the next component reuses the node chosen
+ * the first time, even when that node was projected onto an existing edge
+ * and no longer lies exactly at the noded coordinates.
+ */
+typedef struct {
+	POINT2D pt;
+	LWT_ELEMID node;
+} LWT_NODED_ENDPOINT;
+
+typedef struct {
+	LWT_NODED_ENDPOINT *items;
+	uint32_t count;
+	uint32_t capacity;
+} _lwt_NodedEndpoints;
+
+static LWT_ELEMID
+_lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
+{
+	for (uint32_t i = 0; seen && i < seen->count; ++i)
+		if (p2d_same(&seen->items[i].pt, pt))
+			return seen->items[i].node;
+	return 0;
+}
+
+static void
+_lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID node)
+{
+	if (!seen || _lwt_NodedEndpointsFind(seen, pt))
+		return;
+	if (seen->count == seen->capacity)
+	{
+		seen->capacity = seen->capacity ? seen->capacity * 2 : 8;
+		seen->items = seen->items ? lwrealloc(seen->items, sizeof(LWT_NODED_ENDPOINT) * seen->capacity)
+					  : lwalloc(sizeof(LWT_NODED_ENDPOINT) * seen->capacity);
+	}
+	seen->items[seen->count].pt = *pt;
+	seen->items[seen->count].node = node;
+	seen->count++;
+}
+
+/*
  * Add a noded endpoint that GEOS may have computed with drift relative to
  * the input segment it lies on, by splitting only the existing edges that
  * cross that input segment and lie within maxTol of the endpoint.  Returns
@@ -7896,6 +7979,7 @@ _lwt_InputSegmentScale(const POINTARRAY *pa, const POINT2D *p, uint32_t *segment
 static LWT_ELEMID
 _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 		      const POINTARRAY *inputPoints,
+		      const _lwt_NodedEndpoints *seen,
 		      uint32_t segment,
 		      LWPOINT *point,
 		      double localTol,
@@ -7911,6 +7995,9 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 	LWT_ELEMID id = 0;
 	double best = -1;
 	double *dist;
+
+	if (numSplitEdges)
+		*numSplitEdges = 0;
 
 	for (uint32_t i = 1; i < inputPoints->npoints; ++i)
 	{
@@ -7978,57 +8065,84 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 	}
 	lwfree(dist);
 
+	/*
+	 * GEOS computes one crossing per existing edge.  When this call
+	 * already split some of these edges at one node for a nearby crossing,
+	 * this is the same crossing: join the remaining edges to that node.
+	 * Splitting them again next to it would snap the edges back and forth
+	 * across each other.
+	 */
+	LWT_ELEMID shared = 0;
+	for (uint64_t i = 0; i < found && !shared; ++i)
+	{
+		const POINTARRAY *epa = edges[i].geom->points;
+		for (uint32_t k = 0; seen && k < seen->count && !shared; ++k)
+		{
+			LWT_ELEMID n = seen->items[k].node;
+			const POINT2D *np = NULL;
+			if (n == edges[i].start_node)
+				np = getPoint2d_cp(epa, 0);
+			else if (n == edges[i].end_node)
+				np = getPoint2d_cp(epa, epa->npoints - 1);
+			if (np && distance2d_sqr_pt_pt(np, pt) <= maxTol * maxTol)
+				shared = n;
+		}
+	}
+	if (shared)
+	{
+		uint64_t nn = 1;
+		int nsplit = 0;
+		LWT_ISO_NODE *sharedNode = lwt_be_getNodeById(topo, &shared, &nn, LWT_COL_NODE_ALL);
+		if (nn != 1)
+		{
+			_lwt_release_edges(edges, num);
+			if (nn == UINT64_MAX)
+				PGTOPO_BE_ERROR();
+			else
+				lwerror("Node %" LWTFMT_ELEMID " disappeared during operations", shared);
+			return -1;
+		}
+		/* Join the closest edges first, so none is moved past another */
+		scored_edge *join = lwalloc(sizeof(scored_edge) * found);
+		uint64_t njoin = 0;
+		for (uint64_t i = 0; i < found; ++i)
+		{
+			if (edges[i].start_node == shared || edges[i].end_node == shared)
+				continue;
+			join[njoin].edge = &edges[i];
+			join[njoin++].score =
+			    lwgeom_mindistance2d(lwline_as_lwgeom(edges[i].geom), lwpoint_as_lwgeom(sharedNode->geom));
+		}
+		qsort(join, njoin, sizeof(scored_edge), compare_scored_edge);
+		for (uint64_t i = 0; i < njoin; ++i)
+		{
+			int ret =
+			    _lwt_SnapEdgeToExistingNode(topo, sharedNode, join[i].edge, 2 * join[i].score + localTol);
+			if (ret < 0)
+			{
+				lwfree(join);
+				_lwt_release_nodes(sharedNode, 1);
+				_lwt_release_edges(edges, num);
+				return -1;
+			}
+			nsplit += ret;
+		}
+		lwfree(join);
+		_lwt_release_nodes(sharedNode, 1);
+		_lwt_release_edges(edges, num);
+		*moved = 1;
+		if (numSplitEdges)
+			*numSplitEdges = nsplit;
+		return shared;
+	}
+
 	if (found)
 	{
-		id = _lwt_SplitAllEdgesToNewNode(topo, edges, found, point, best + localTol, false, moved);
-		if (id > 0 && numSplitEdges)
-			*numSplitEdges = found;
+		id = _lwt_SplitAllEdgesToNewNode(
+		    topo, edges, found, point, best + localTol, false, moved, numSplitEdges);
 	}
 	_lwt_release_edges(edges, num);
 	return id;
-}
-
-/*
- * Nodes already assigned to noded endpoints by the current _lwt_AddLine
- * call.  Components of one noded line share their crossing points exactly,
- * so a crossing met again from the next component reuses the node chosen
- * the first time, even when that node was projected onto an existing edge
- * and no longer lies exactly at the noded coordinates.
- */
-typedef struct {
-	POINT2D pt;
-	LWT_ELEMID node;
-} LWT_NODED_ENDPOINT;
-
-typedef struct {
-	LWT_NODED_ENDPOINT *items;
-	uint32_t count;
-	uint32_t capacity;
-} _lwt_NodedEndpoints;
-
-static LWT_ELEMID
-_lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
-{
-	for (uint32_t i = 0; seen && i < seen->count; ++i)
-		if (p2d_same(&seen->items[i].pt, pt))
-			return seen->items[i].node;
-	return 0;
-}
-
-static void
-_lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID node)
-{
-	if (!seen || _lwt_NodedEndpointsFind(seen, pt))
-		return;
-	if (seen->count == seen->capacity)
-	{
-		seen->capacity = seen->capacity ? seen->capacity * 2 : 8;
-		seen->items = seen->items ? lwrealloc(seen->items, sizeof(LWT_NODED_ENDPOINT) * seen->capacity)
-					  : lwalloc(sizeof(LWT_NODED_ENDPOINT) * seen->capacity);
-	}
-	seen->items[seen->count].pt = *pt;
-	seen->items[seen->count].node = node;
-	seen->count++;
 }
 
 static double
@@ -8192,8 +8306,15 @@ _lwt_AddLineEdge(LWT_TOPOLOGY *topo,
 		pointSplitEdges = 0;
 		nid[end] = 0;
 		if (edgeTol[end] > localTol[end])
-			nid[end] = _lwt_AddCrossingPoint(
-			    topo, inputPoints, segment[end], point, localTol[end], edgeTol[end], &mm, &pointSplitEdges);
+			nid[end] = _lwt_AddCrossingPoint(topo,
+							 inputPoints,
+							 seen,
+							 segment[end],
+							 point,
+							 localTol[end],
+							 edgeTol[end],
+							 &mm,
+							 &pointSplitEdges);
 		if (!nid[end])
 		{
 			nodeTol = exactNodeSnap[end] ? 0.0 : localTol[end];
@@ -8303,6 +8424,21 @@ _lwt_AddLineEdge(LWT_TOPOLOGY *topo,
 			{
 				LWDEBUGF(
 				    1, "Made-valid snapped edge collapsed to %s", lwtype_name(lwgeom_get_type(tmp)));
+				lwgeom_free(tmp);
+				return 0;
+			}
+		}
+
+		/*
+		 * Both ends on one node and no other vertex: a component joining
+		 * two crossings that were resolved to the same node collapsed.
+		 */
+		if (nid[0] == nid[1])
+		{
+			POINT2D op;
+			if (!_lwt_FirstDistinctVertex2D(edge->points, getPoint2d_cp(edge->points, 0), 0, 1, &op))
+			{
+				LWDEBUG(1, "Snapped edge collapsed to its node");
 				lwgeom_free(tmp);
 				return 0;
 			}
@@ -9603,7 +9739,7 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 
 		/* let's do azimuth computation */
 		edgeend ee;
-		if (!azimuth_pt_pt(closestPointOnEdge, queryPoint, &ee.myaz))
+		if (!_lwt_EdgeEndSetDirection(&ee, closestPointOnEdge, queryPoint))
 		{
 			lwerror("error computing azimuth of query point [%.15g %.15g,%.15g %.15g]",
 				closestPointOnEdge->x,
@@ -9614,7 +9750,7 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 			return -1;
 		}
 
-		LWDEBUGF(1, "Query point azimuth is %g", ee.myaz);
+		LWDEBUGF(1, "Query point edgeend [%.15g %.15g,%.15g %.15g]", ee.np.x, ee.np.y, ee.myp.x, ee.myp.y);
 
 		int found = _lwt_FindAdjacentEdges(topo, closestNode, &ee, NULL, -1);
 		if (!found)
