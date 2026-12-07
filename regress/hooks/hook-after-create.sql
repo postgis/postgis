@@ -12,7 +12,10 @@ DECLARE
 	attacker_oid oid := 'public.acldefault(text,oid)'::regprocedure::oid;
 BEGIN
 	-- Pinned catalog objects do not have normal dependency records.
-	IF EXISTS (
+	-- Only check the current build's scripts here; upgrade/downgrade paths
+	-- starting from an older pre-fix release are verified after upgrade.
+	IF postgis_scripts_installed() = postgis_scripts_released()
+	   AND EXISTS (
 		SELECT 1
 		FROM pg_catalog.pg_depend AS d
 		JOIN pg_catalog.pg_rewrite AS r ON r.oid = d.objid
