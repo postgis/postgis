@@ -1421,6 +1421,187 @@ test_iterator_dynamic_nodata_collision_free(void)
 	}
 }
 
+static uint32_t convolve_interrupt_calls;
+
+static void
+convolve_request_interrupt(void)
+{
+	if (++convolve_interrupt_calls >= 2)
+		lwgeom_request_interrupt();
+}
+
+static void
+test_band_convolve(void)
+{
+	rt_raster src_rast = rt_raster_new(4, 3), dst_rast = rt_raster_new(4, 3), ref_rast = rt_raster_new(4, 3);
+	rt_band src = cu_add_band(src_rast, PT_32BF, 1, -9999.0);
+	rt_band dst = cu_add_band(dst_rast, PT_64BF, 1, -9999.0);
+	rt_band ref = cu_add_band(ref_rast, PT_64BF, 1, -9999.0);
+	const double vals[12] = {1, 2, -9999, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+	const double k3x3[9] = {0, 1, 99, 2, 3, 0, -1, 0, 2};
+	const bool knull[9] = {false, false, true, false, false, false, false, true, false};
+	double k[3], k2d[9], wsum = 0.0;
+
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 4; x++)
+			CU_ASSERT_TRUE(rt_band_set_pixel(src, x, y, vals[y * 4 + x], NULL));
+
+	/* 2D unnormalized convolution with NULL kernel cells */
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k3x3, NULL, knull, 3, 3, false, false));
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 4; x++)
+		{
+			double expected = 0.0, got = 0.0;
+			bool isn = false;
+
+			for (int ky = 0; ky < 3; ky++)
+				for (int kx = 0; kx < 3; kx++)
+				{
+					int sx = (int)x + kx - 1, sy = (int)y + ky - 1;
+					size_t ki = (size_t)ky * 3 + (size_t)kx;
+
+					if (!knull[ki] && sx >= 0 && sx < 4 && sy >= 0 && sy < 3 &&
+					    vals[sy * 4 + sx] != -9999.0)
+						expected += vals[sy * 4 + sx] * k3x3[ki];
+				}
+			CU_ASSERT_TRUE(rt_band_get_pixel(dst, x, y, &got, &isn));
+			CU_ASSERT_FALSE(isn);
+			CU_ASSERT_DOUBLE_EQUAL(got, expected, 1e-12);
+		}
+
+	/* Separable normalized Gaussian matches 2D normalized reference */
+	for (int d = 0; d < 3; d++)
+		wsum += (k[d] = exp(-(double)((d - 1) * (d - 1)) / 2.0));
+	for (int d = 0; d < 3; d++)
+		k[d] /= wsum;
+	for (int y = 0; y < 3; y++)
+		for (int x = 0; x < 3; x++)
+			k2d[y * 3 + x] = k[y] * k[x];
+
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k, k, NULL, 3, 3, true, true));
+	CU_ASSERT_TRUE(rt_band_convolve(src, ref, k2d, NULL, NULL, 3, 3, false, true));
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 4; x++)
+		{
+			double a = 0.0, b = 0.0;
+			bool na = false, nb = false;
+			CU_ASSERT_TRUE(rt_band_get_pixel(dst, x, y, &a, &na));
+			CU_ASSERT_TRUE(rt_band_get_pixel(ref, x, y, &b, &nb));
+			CU_ASSERT_FALSE(na);
+			CU_ASSERT_FALSE(nb);
+			CU_ASSERT_DOUBLE_EQUAL(a, b, 1e-12);
+		}
+
+	/* All-NODATA: normalized keeps NODATA, unnormalized writes 0; constant 255 never overshoots */
+	rt_band_init_value(src, -9999.0);
+	rt_band_set_isnodata_flag(src, 1);
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k, k, NULL, 3, 3, true, true));
+	CU_ASSERT_EQUAL(rt_band_get_isnodata_flag(dst), 1);
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k2d, NULL, NULL, 3, 3, false, false));
+	CU_ASSERT_EQUAL(rt_band_get_isnodata_flag(dst), 0);
+	{
+		double v = -1.0;
+		bool isn = true;
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 0, 0, &v, &isn));
+		CU_ASSERT_FALSE(isn);
+		CU_ASSERT_DOUBLE_EQUAL(v, 0.0, DBL_EPSILON);
+	}
+	rt_band_init_value(src, 255.0);
+	rt_band_set_isnodata_flag(src, 0);
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k, k, NULL, 3, 3, true, true));
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 4; x++)
+		{
+			double v = 0.0;
+			bool isn = true;
+			CU_ASSERT_TRUE(rt_band_get_pixel(dst, x, y, &v, &isn));
+			CU_ASSERT_TRUE(v <= 255.0);
+			CU_ASSERT_DOUBLE_EQUAL(v, 255.0, DBL_EPSILON);
+		}
+
+	/* Missing normalized windows fail without dst NODATA; NaN follows dst NODATA sentinel */
+	{
+		rt_raster nd_rast = rt_raster_new(4, 3);
+		rt_band nd_dst = cu_add_band(nd_rast, PT_64BF, 0, 0.0);
+		double v = 0.0;
+		bool isn = true;
+
+		rt_band_init_value(src, -9999.0);
+		rt_band_set_isnodata_flag(src, 1);
+		CU_ASSERT_FALSE(rt_band_convolve(src, nd_dst, k, k, NULL, 3, 3, true, true));
+
+		rt_band_set_isnodata_flag(src, 0);
+		rt_band_set_pixel(src, 0, 0, NAN, NULL);
+		CU_ASSERT_TRUE(rt_band_convolve(src, dst, k, k, NULL, 3, 3, true, true));
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 0, 0, &v, &isn));
+		CU_ASSERT_FALSE(isn);
+		CU_ASSERT_TRUE(isnan(v));
+
+		cu_free_raster(nd_rast);
+	}
+
+	/* 1x1 -0.0 emits +0.0 bits even under -fno-signed-zeros; constant DBL_MAX stays finite */
+	{
+		rt_raster z_rast = rt_raster_new(1, 1), zo_rast = rt_raster_new(1, 1);
+		rt_raster m_rast = rt_raster_new(3, 1), mo_rast = rt_raster_new(3, 1);
+		rt_band z_src = cu_add_band(z_rast, PT_64BF, 1, NAN), z_dst = cu_add_band(zo_rast, PT_64BF, 1, NAN);
+		rt_band m_src = cu_add_band(m_rast, PT_64BF, 1, NAN), m_dst = cu_add_band(mo_rast, PT_64BF, 1, NAN);
+		double k1 = 1.0, v = 0.0;
+		uint64_t bits = 1;
+		bool isn = true;
+
+		rt_band_set_pixel(z_src, 0, 0, -0.0, NULL);
+		CU_ASSERT_TRUE(rt_band_convolve(z_src, z_dst, &k1, &k1, NULL, 1, 1, true, true));
+		CU_ASSERT_TRUE(rt_band_get_pixel(z_dst, 0, 0, &v, &isn));
+		CU_ASSERT_FALSE(isn);
+		memcpy(&bits, &v, sizeof(bits));
+		CU_ASSERT_EQUAL(bits, 0);
+
+		rt_band_init_value(m_src, DBL_MAX);
+		CU_ASSERT_TRUE(rt_band_convolve(m_src, m_dst, k, &k1, NULL, 3, 1, true, true));
+		CU_ASSERT_TRUE(rt_band_get_pixel(m_dst, 1, 0, &v, &isn));
+		CU_ASSERT_FALSE(isn);
+		CU_ASSERT_DOUBLE_EQUAL(v, DBL_MAX, 0.0);
+
+		cu_free_raster(z_rast);
+		cu_free_raster(zo_rast);
+		cu_free_raster(m_rast);
+		cu_free_raster(mo_rast);
+	}
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+	cu_free_raster(ref_rast);
+}
+
+static void
+test_band_convolve_interrupt(void)
+{
+	rt_raster src_rast = rt_raster_new(256, 256), dst_rast = rt_raster_new(256, 256);
+	rt_band src = cu_add_band(src_rast, PT_32BF, 0, 0.0), dst = cu_add_band(dst_rast, PT_64BF, 1, NAN);
+	const double k3[3] = {0.25, 0.5, 0.25};
+	const double k3x3[9] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
+	lwinterrupt_callback *prev;
+
+	rt_band_init_value(src, 1.0);
+	convolve_interrupt_calls = 0;
+	prev = lwgeom_register_interrupt_callback(convolve_request_interrupt);
+	CU_ASSERT_FALSE(rt_band_convolve(src, dst, k3, k3, NULL, 3, 3, true, true));
+	lwgeom_register_interrupt_callback(prev);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_TRUE(convolve_interrupt_calls >= 2);
+
+	convolve_interrupt_calls = 0;
+	prev = lwgeom_register_interrupt_callback(convolve_request_interrupt);
+	CU_ASSERT_FALSE(rt_band_convolve(src, dst, k3x3, NULL, NULL, 3, 3, false, false));
+	lwgeom_register_interrupt_callback(prev);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_TRUE(convolve_interrupt_calls >= 2);
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1432,5 +1613,6 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_iterator_dynamic_nodata_collision_free);
 	PG_ADD_TEST(suite, test_band_reclass);
 	PG_ADD_TEST(suite, test_raster_colormap);
+	PG_ADD_TEST(suite, test_band_convolve);
+	PG_ADD_TEST(suite, test_band_convolve_interrupt);
 }
-

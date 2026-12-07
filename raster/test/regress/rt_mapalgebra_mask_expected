@@ -608,10 +608,14 @@ ERROR:  Convolution matrix dimensions must be odd
 ERROR:  Convolution matrix must be a two-dimensional array
 ERROR:  Convolution matrix values must be finite
 ERROR:  Convolution matrix values must be finite
-ERROR:  RASTER_nMapAlgebra: Mask dimensions must be at most 65535
+ERROR:  ST_Convolution: Mask dimensions must be at most 65535
 st_convolution_max_width|36
 st_convolution_null_elem|10
 st_convolution_null_inputs|t|t
+st_convolution_null_nband|750
+st_convolution_missing_band|t|t
+st_convolution_all_nodata|0
+st_convolution_positive_zero|t|t|5
 legacy-mask-extent|32BF|5|255|9|64BF
 right|{{2,3,-99},{-99,6,-99}}
 up|{{-99,-99,-99},{2,4,6}}
@@ -641,3 +645,27 @@ weighted-zero-sign|sparse-negative|128
 weighted-zero-sign|dense-negative|128
 weighted-zero-sign|sparse-positive|0
 legacy-null-mask-options|101
+st_blur_impulse|20.417996|12.124841
+st_blur_defaults|t|20.417996|10
+st_blur_bands_and_grid|t|64BF|64BF|10|50
+st_blur_input_nodata_collision|10|10
+st_blur_hole|4|4|t|6
+st_blur_all_nodata|t
+st_blur_large_finite|t
+st_blur_zero_rings|t
+st_blur_pixel_types|t
+st_blur_white_rgb|t
+st_blur_small_weight|t
+st_blur_infinite_sample|-inf
+st_blur_nulls|t|t|t
+st_blur_no_bands|t
+st_blur_empty_band|t|64BF
+st_blur_singular_grid|27|t
+st_blur_sigma_0_015_subnormal|t|t|t
+st_blur_max_dimension|t
+st_blur_zero_sign_transpose|t
+ERROR:  ST_Blur: Sigma is too large; required kernel radius exceeds 32767
+ERROR:  Sigma must be finite and greater than zero
+ERROR:  Sigma must be finite and greater than zero
+ERROR:  Sigma must be finite and greater than zero
+ERROR:  Sigma must be finite and greater than zero
