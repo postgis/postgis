@@ -116,8 +116,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
- - #5722, GT-1267, [topology] TopoGeo_AddLineString no longer corrupts edge links
-          when its line crosses nearly coincident edges at one point
+ - #5722, GT-1267, [topology] TopoGeo_AddLineString no longer corrupts edge
+          links when its line crosses nearly coincident edges at one point
           (Darafei Praliaskouski)
  - GT-1229, [topology] Preserve the geometry type when adding elements
           to a hierarchical TopoGeometry (Darafei Praliaskouski)
