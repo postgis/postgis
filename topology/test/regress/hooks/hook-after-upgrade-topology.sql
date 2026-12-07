@@ -10,9 +10,15 @@ END
 $test$;
 
 DO $test$
+DECLARE
+  fixture_created boolean;
 BEGIN
-  -- The fixture exists only on PostgreSQL 12+ (generated columns).
-  IF current_setting('server_version_num')::integer >= 120000 THEN
+  SELECT created INTO fixture_created
+  FROM upgrade_test.domain_generated_fixture;
+  IF fixture_created THEN
+    IF pg_catalog.to_regclass('upgrade_test.domain_generated_carrier') IS NULL THEN
+      RAISE EXCEPTION 'topology upgrade removed the stored generated-column fixture';
+    END IF;
     IF NOT EXISTS (
       SELECT 1 FROM upgrade_test.domain_generated_carrier
       WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
@@ -20,6 +26,7 @@ BEGIN
       RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
     END IF;
   END IF;
+  DROP TABLE upgrade_test.domain_generated_fixture;
 END
 $test$;
 
