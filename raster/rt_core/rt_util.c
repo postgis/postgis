@@ -28,9 +28,13 @@
  *
  */
 
+/* For VSIStatBufL on platforms using stat64. */
+#define _LARGEFILE64_SOURCE 1
+
 #include "librtcore.h"
 #include "librtcore_internal.h"
 #include "optionlist.h"
+#include "cpl_vsi.h"
 
 int
 rt_util_size_mul(size_t left, size_t right, size_t *result)
@@ -518,6 +522,109 @@ rt_util_gdal_vsi_allowed(const char *fn)
 	return gdal_vsi_enabled;
 }
 
+/* Check local dataset files before GDAL parses driver-specific filenames. */
+bool
+rt_util_gdal_local_path_exists(const char *fn)
+{
+	VSIStatBufL statbuf;
+	const char *path = fn;
+	char *subdataset_path = NULL;
+	bool exists;
+
+	if (!fn || rt_util_path_is_network_url(fn) || strstr(fn, "/vsi"))
+		return true;
+
+	/*
+	 * Database drivers take a connection string, not a file, so there is
+	 * nothing to stat; postgis.gdal_enabled_drivers still decides whether
+	 * they open. Only these prefixes pass: a general rule such as "no slash
+	 * after the prefix" would also pass names like HDF5:%s0:, which reach
+	 * file drivers that parse them.
+	 */
+	if (STARTS_WITH_CI(fn, "PG:") || STARTS_WITH_CI(fn, "GEORASTER:"))
+		return true;
+
+#if GDAL_VERSION_NUM >= 3080000
+	GDALSubdatasetInfoH info = GDALGetSubdatasetInfo(fn);
+	if (info)
+	{
+		subdataset_path = GDALSubdatasetInfoGetPathComponent(info);
+		GDALDestroySubdatasetInfo(info);
+		if (subdataset_path)
+			path = subdataset_path;
+	}
+#else
+	/*
+	 * Without GDALGetSubdatasetInfo a driver-prefixed subdataset name, such
+	 * as NETCDF:"/path/file.nc":var, GTIFF_DIR:1:/path/file.tif or
+	 * HDF4_SDS:UNKNOWN:"/path/file.hdf":0, cannot be split by GDAL, and stat
+	 * on the whole name fails even when the file exists. Unless the whole
+	 * name is a file, look for the file where these names put it: inside
+	 * the quotes when there are any, otherwise right after the driver
+	 * prefix, or after one more field made only of capitals, digits and
+	 * underscores. The file must be a regular file. A one-letter prefix is
+	 * a Windows drive, not a driver.
+	 */
+	{
+		const char *colon = strchr(fn, ':');
+		if (colon && colon - fn > 1 && !memchr(fn, '/', colon - fn) && !memchr(fn, '\\', colon - fn) &&
+		    VSIStatL(fn, &statbuf) != 0)
+		{
+			char *rest = CPLStrdup(colon + 1);
+			char *open_quote = strchr(rest, '"');
+			char *starts[2] = {rest, NULL};
+			bool found = false;
+
+			if (open_quote)
+			{
+				char *close_quote = strchr(open_quote + 1, '"');
+				if (close_quote)
+				{
+					*close_quote = '\0';
+					found = VSIStatL(open_quote + 1, &statbuf) == 0 && VSI_ISREG(statbuf.st_mode);
+				}
+				CPLFree(rest);
+				return found;
+			}
+
+			/* A short field such as a directory index or UNKNOWN may precede the path */
+			{
+				char *field_end = strchr(rest, ':');
+				if (field_end && field_end > rest && strspn(rest, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == (size_t)(field_end - rest))
+					starts[1] = field_end + 1;
+			}
+
+			for (int i = 0; i < 2 && !found; i++)
+			{
+				char *b = starts[i];
+				if (!b)
+					continue;
+				/* The path runs from b up to one of the following colons or to the end */
+				for (char *e = strchr(b, ':'); !found; e = strchr(e + 1, ':'))
+				{
+					char save = 0;
+					if (e)
+					{
+						save = *e;
+						*e = '\0';
+					}
+					found = *b && VSIStatL(b, &statbuf) == 0 && VSI_ISREG(statbuf.st_mode);
+					if (!e)
+						break;
+					*e = save;
+				}
+			}
+			CPLFree(rest);
+			return found;
+		}
+	}
+#endif
+
+	exists = VSIStatL(path, &statbuf) == 0;
+	CPLFree(subdataset_path);
+	return exists;
+}
+
 /*
 	GDAL drivers that can open other datasets or files named by the input.
 	User-provided bytea must not reach these drivers while out-db access is off.
@@ -539,7 +646,7 @@ rt_util_gdal_is_external_reference_driver(const char *driver_name)
 }
 
 static GDALDatasetH
-rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone)
+rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int standalone, int outdb)
 {
 	char *vsi_options_str = rtoptions("gdal_vsi_options");
 
@@ -604,6 +711,8 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return NULL;
 	}
+	if (outdb && !rt_util_gdal_local_path_exists(fn))
+		return NULL;
 
 	open_flags = GDAL_OF_RASTER | GDAL_OF_VERBOSE_ERROR | (fn_access == GA_Update ? GDAL_OF_UPDATE : 0) |
 		     (shared ? GDAL_OF_SHARED : 0);
@@ -637,11 +746,15 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 
 GDALDatasetH
 rt_util_gdal_open(const char *fn, GDALAccess fn_access, int shared)
-{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0); }
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0, 0); }
+
+GDALDatasetH
+rt_util_gdal_open_outdb(const char *fn, GDALAccess fn_access, int shared)
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 0, 1); }
 
 GDALDatasetH
 rt_util_gdal_open_standalone(const char *fn, GDALAccess fn_access, int shared)
-{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1); }
+{ return rt_util_gdal_open_impl(fn, fn_access, shared, 1, 0); }
 
 void
 rt_util_from_ogr_envelope(OGREnvelope env, rt_envelope *ext)
