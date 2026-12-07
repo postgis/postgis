@@ -75,11 +75,30 @@ rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
  * Returns raster from GDAL raster
  * ---------------------------------------------------------------- */
 typedef struct rtpg_gdal_input {
+	MemoryContextCallback cb;
 	VSILFILE *vsi_file;
 	GDALDatasetH dataset;
 	rt_raster raster;
 	const char *error;
 } rtpg_gdal_input;
+
+/*
+ * Release the GDAL handles when the calling memory context goes away, which
+ * also covers an ERROR raised by rterror() while loading. Winnie builds
+ * PostGIS with MinGW against MSVC-built PostgreSQL, where a longjmp into a
+ * PG_TRY of the module crashes the backend with STATUS_BAD_STACK, so the
+ * cleanup cannot be a PG_CATCH.
+ */
+static void
+rtpg_gdal_input_cleanup(void *arg)
+{
+	rtpg_gdal_input *input = (rtpg_gdal_input *)arg;
+
+	if (input->dataset || input->vsi_file)
+		rtpg_gdal_close_input(input->dataset, input->vsi_file);
+	input->dataset = NULL;
+	input->vsi_file = NULL;
+}
 
 static void
 load_raster_from_gdal(uint8_t *data, int data_len, rtpg_gdal_input *input)
@@ -173,32 +192,15 @@ RASTER_fromGDALRaster(PG_FUNCTION_ARGS)
 	/* register all GDAL drivers */
 	rt_util_gdal_register_all(0);
 
-	PG_TRY();
-	{
-		load_raster_from_gdal(data, VARSIZE_ANY_EXHDR(bytea_data), input);
-	}
-	PG_CATCH();
-	{
-		rtpg_gdal_close_input(input->dataset, input->vsi_file);
-		pfree(input);
-		PG_RE_THROW();
-	}
-	PG_END_TRY();
-	rtpg_gdal_close_input(input->dataset, input->vsi_file);
-	if (input->error)
-	{
-		/*
-		 * Raise load errors here, outside PG_TRY and after GDAL is closed:
-		 * a longjmp out of PG_TRY after a failed GDALOpenEx crashes MinGW-w64
-		 * ucrt64 backends with STATUS_BAD_STACK.
-		 */
-		const char *error = input->error;
+	input->cb.func = rtpg_gdal_input_cleanup;
+	input->cb.arg = input;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &input->cb);
 
-		pfree(input);
-		elog(ERROR, "%s", error);
-	}
+	load_raster_from_gdal(data, VARSIZE_ANY_EXHDR(bytea_data), input);
+	rtpg_gdal_input_cleanup(input);
+	if (input->error)
+		elog(ERROR, "%s", input->error);
 	raster = input->raster;
-	pfree(input);
 
 	/* NULL srid means try to determine SRID from bytea */
 	srid = PG_ARGISNULL(1) ? -1 : clamp_srid(PG_GETARG_INT32(1));
