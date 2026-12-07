@@ -130,29 +130,37 @@ lwt_edgeEnd_compare(const void *i1, const void *i2)
 {
 	const LWT_EDGEEND *ee1 = *(const LWT_EDGEEND **)i1;
 	const LWT_EDGEEND *ee2 = *(const LWT_EDGEEND **)i2;
-  int ret;
-	if ( ee1->azimuth < ee2->azimuth )
-		ret = -1;
-	else if ( ee1->azimuth > ee2->azimuth )
-		ret = 1;
-	else if (ee1->edge->edge_id < ee2->edge->edge_id)
-		ret = -1;
-	else if (ee1->edge->edge_id > ee2->edge->edge_id)
-		ret = 1;
-	else if (ee1->outgoing < ee2->outgoing)
-		ret = -1;
-	else if (ee1->outgoing > ee2->outgoing)
-		ret = 1;
-	else
-		ret = 0;
+	/*
+	 * Order by exact direction, then edge ends sharing a direction by
+	 * signed edge id (incoming ends negative), as _lwt_FindAdjacentEdges
+	 * and ValidateTopology do.
+	 */
+	int ret = lwt_edgeEnd_compareDirection(&(ee1->p0), &(ee1->p1), &(ee2->p1));
+	if (!ret)
+	{
+		LWT_ELEMID id1 = ee1->outgoing ? ee1->edge->edge_id : -ee1->edge->edge_id;
+		LWT_ELEMID id2 = ee2->outgoing ? ee2->edge->edge_id : -ee2->edge->edge_id;
+		ret = id1 < id2 ? -1 : id1 > id2 ? 1 : 0;
+	}
 
-  LWDEBUGF(4, "qsort comparator for %s edge %lld with azimuth %g and %s edge %lld with azimuth %g returning %d",
-      ee1->outgoing ? "outgoing" : "incoming", ee1->edge->edge_id, ee1->azimuth,
-      ee2->outgoing ? "outgoing" : "incoming", ee2->edge->edge_id, ee2->azimuth,
-      ret
-  );
+	LWDEBUGF(4,
+		 "qsort comparator for %s edge %" LWTFMT_ELEMID " [%.15g %.15g,%.15g %.15g] and %s edge %" LWTFMT_ELEMID
+		 " [%.15g %.15g,%.15g %.15g] returning %d",
+		 ee1->outgoing ? "outgoing" : "incoming",
+		 ee1->edge->edge_id,
+		 ee1->p0.x,
+		 ee1->p0.y,
+		 ee1->p1.x,
+		 ee1->p1.y,
+		 ee2->outgoing ? "outgoing" : "incoming",
+		 ee2->edge->edge_id,
+		 ee2->p0.x,
+		 ee2->p0.y,
+		 ee2->p1.x,
+		 ee2->p1.y,
+		 ret);
 
-  return ret;
+	return ret;
 }
 
 static void
@@ -171,10 +179,15 @@ lwt_EdgeEndStar_debugPrint( const LWT_EDGEEND_STAR *star )
   for ( uint64_t i=0; i<star->numEdgeEnds; ++i )
   {
     LWT_EDGEEND *ee = star->edgeEnds[i];
-    lwdebug(1, " EdgeEnd %" PRIu64 " is %s edge %" LWTFMT_ELEMID ", azimuth=%.15g",
-      i, ee->outgoing ? "outgoing" : "incoming",
-      ee->edge->edge_id, ee->azimuth
-    );
+    lwdebug(1,
+	    " EdgeEnd %" PRIu64 " is %s edge %" LWTFMT_ELEMID ", [%.15g %.15g,%.15g %.15g]",
+	    i,
+	    ee->outgoing ? "outgoing" : "incoming",
+	    ee->edge->edge_id,
+	    ee->p0.x,
+	    ee->p0.y,
+	    ee->p1.x,
+	    ee->p1.y);
   }
 }
 

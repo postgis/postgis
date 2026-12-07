@@ -640,3 +640,70 @@ SELECT 'review1176_foreign|nodes ' || (SELECT count(*) FROM review1176_foreign.n
                                           WHERE n.node_id IN (e.start_node, e.end_node)))
   || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('review1176_foreign'));
 SELECT NULL FROM topology.DropTopology('review1176_foreign');
+
+-- #5722 nearly coincident edges: parallel copies of the first segment of
+-- the original line, offset by d, 2d, ... (sign 1 above, -1 below), are
+-- added as isolated edges before (pf) or after the line, optionally
+-- reversed (rv), then a line crossing them all is added (ir: reversed).
+-- Edge ends at the nodes there have equal or misordered rounded azimuths.
+-- Every call must give a valid topology.  d = 2.3e-16 is the smallest
+-- offset that moves every vertex of a copy at both scales.
+CREATE FUNCTION multi5722(p_edges int, p_d float8, p_scale float8,
+  p_parfirst bool, p_rev bool, p_insrev bool, p_sign float8, p_tol float8,
+  p_max_edges int DEFAULT -1)
+RETURNS text AS $$
+DECLARE
+  v_orig geometry := ST_Scale('LINESTRING(-11.968112622212203 0.651457829865329, 8.13909499443551 0.334122751124234, -11.964143711257549 0.31568377154268)'::geometry, p_scale, p_scale);
+  v_ins geometry := ST_Scale('LINESTRING(-0.65145782986533 -11.968112622212203, -0.159231454672685 8.13973141470126)'::geometry, p_scale, p_scale);
+  v_par geometry;
+  v_before int;
+  r text := '';
+BEGIN
+  PERFORM topology.CreateTopology('multi5722');
+  IF NOT p_parfirst THEN
+    PERFORM topology.TopoGeo_AddLineString('multi5722', v_orig);
+    r := r || 'line invalid ' || (SELECT count(*) FROM topology.ValidateTopology('multi5722')) || '|';
+  END IF;
+  FOR i IN 1 .. p_edges - 1 LOOP
+    v_par := ST_Translate(ST_LineSubstring(ST_MakeLine(ST_PointN(v_orig, 1), ST_PointN(v_orig, 2)), 0.05, 0.95),
+      0, p_sign * i * p_d * p_scale);
+    IF p_rev THEN v_par := ST_Reverse(v_par); END IF;
+    PERFORM topology.ST_AddIsoEdge('multi5722',
+      topology.ST_AddIsoNode('multi5722', NULL, ST_StartPoint(v_par)),
+      topology.ST_AddIsoNode('multi5722', NULL, ST_EndPoint(v_par)),
+      v_par);
+  END LOOP;
+  IF p_parfirst THEN
+    PERFORM topology.TopoGeo_AddLineString('multi5722', v_orig);
+    r := r || 'line invalid ' || (SELECT count(*) FROM topology.ValidateTopology('multi5722')) || '|';
+  END IF;
+  IF p_insrev THEN v_ins := ST_Reverse(v_ins); END IF;
+  SELECT count(*) INTO v_before FROM multi5722.edge;
+  PERFORM topology.TopoGeo_AddLineString('multi5722', v_ins, p_tol, p_max_edges);
+  SELECT r || format('nodes %s|edges %s|added %s|invalid %s',
+    (SELECT count(*) FROM multi5722.node),
+    (SELECT count(*) FROM multi5722.edge),
+    (SELECT count(*) FROM multi5722.edge) - v_before,
+    (SELECT count(*) FROM topology.ValidateTopology('multi5722')))
+  INTO r;
+  PERFORM topology.DropTopology('multi5722');
+  RETURN r;
+END
+$$ LANGUAGE plpgsql;
+SELECT format('#5722|multi|edges %s|d %s|scale %s|pf %s|rv %s|ir %s|sign %s|tol %s|%s',
+    n, d, s, pf, rv, ir, sg, t, multi5722(n, d, s, pf, rv, ir, sg, t))
+  FROM (VALUES
+    (2, 1e-15::float8, 1::float8, false, false, false, 1, -1),
+    (3, 2.3e-16, 1e6, false, false, false, 1, -1),
+    (3, 2e-15, 1, false, true, false, -1, -1),
+    (2, 1e-15, 1e6, false, true, true, -1, -1),
+    (3, 1e-15, 1e6, true, false, false, 1, -1),
+    (2, 2.3e-16, 1, false, false, false, -1, 0),
+    (4, 2.3e-16, 1, true, false, true, 1, 0),
+    (4, 1e-15, 1, false, false, true, 1, 0)
+  ) v(n, d, s, pf, rv, ir, sg, t)
+  ORDER BY 1;
+-- max_edges must count only actually inserted edges: crossing inserts 5 edges
+SELECT '#5722|max_edges=4', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 4);
+SELECT '#5722|max_edges=5', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 5);
+DROP FUNCTION multi5722(int, float8, float8, bool, bool, bool, float8, float8, int);

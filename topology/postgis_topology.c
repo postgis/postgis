@@ -13,9 +13,11 @@
 
 #include "postgres.h"
 #include "fmgr.h"
+#include "miscadmin.h"      /* for CHECK_FOR_INTERRUPTS */
 #include "c.h"              /* for UINT64_FORMAT and uint64 */
 #include "utils/builtins.h" /* for cstring_to_text, pg_lltoa, pg_ulltoa_n */
 #include "utils/elog.h"
+#include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include "utils/memutils.h"  /* for transaction contexts */
 #include "utils/array.h"     /* for ArrayType */
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
@@ -34,6 +36,7 @@
 #include "lwgeom_log.h"
 #include "lwgeom_pg.h"
 
+#include <math.h>
 #include <stdarg.h>
 
 #ifndef __GNUC__
@@ -6122,4 +6125,316 @@ TopoEdgesHaveInteriorIntersection(PG_FUNCTION_ARGS)
 	PG_FREE_IF_COPY(geom2, 1);
 
 	PG_RETURN_BOOL(ret);
+}
+
+/*
+ * Extract the node endpoint and first distinct finite 2D vertex of an edge end
+ * from its edge LINESTRING geometry Datum. Matches _lwt_FirstDistinctVertex2D.
+ * Positive id uses the outgoing end (start -> forward), negative id uses the
+ * incoming end (end -> backward). Returns 1 if a valid 2D direction was found,
+ * 0 for NULL/empty/degenerate/non-finite cases.
+ */
+static int
+topo_edge_end_extract(Datum geom_datum, int64 id, POINT2D *e, POINT2D *f, const char *fnname)
+{
+	GSERIALIZED *g = (GSERIALIZED *)PG_DETOAST_DATUM(geom_datum);
+	int found = 0;
+
+	if (gserialized_get_type(g) != LINETYPE)
+	{
+		if ((Pointer)g != DatumGetPointer(geom_datum))
+			pfree(g);
+		lwpgerror("%s needs LINESTRING geometries", fnname);
+		return 0;
+	}
+
+	if (!gserialized_is_empty(g) && id != 0)
+	{
+		LWGEOM *lg = lwgeom_from_gserialized(g);
+		const POINTARRAY *pa = lwgeom_as_lwline(lg)->points;
+		if (pa && pa->npoints >= 2)
+		{
+			int64 start = id > 0 ? 0 : (int64)pa->npoints - 1;
+			int64 step = id > 0 ? 1 : -1;
+			int64 stop = id > 0 ? (int64)pa->npoints : -1;
+			POINT2D p0;
+
+			getPoint2d_p(pa, (uint32_t)start, &p0);
+			if (isfinite(p0.x) && isfinite(p0.y))
+			{
+				for (int64 j = start + step; j != stop; j += step)
+				{
+					POINT2D pk;
+					getPoint2d_p(pa, (uint32_t)j, &pk);
+					if (pk.x == p0.x && pk.y == p0.y)
+						continue;
+					if (isfinite(pk.x) && isfinite(pk.y))
+					{
+						*e = p0;
+						*f = pk;
+						found = 1;
+					}
+					break;
+				}
+			}
+		}
+		lwgeom_free(lg);
+	}
+
+	if ((Pointer)g != DatumGetPointer(geom_datum))
+		pfree(g);
+	return found;
+}
+
+typedef struct {
+	int64 id;
+	int64 next;
+	bool next_is_null;
+	int dir; /* 0 if the edge end has no direction */
+	POINT2D e;
+	POINT2D f;
+} TopoEdgeEndSortItem;
+
+static int
+topo_edge_end_sort_cmp(const void *va, const void *vb)
+{
+	const TopoEdgeEndSortItem *a = (const TopoEdgeEndSortItem *)va;
+	const TopoEdgeEndSortItem *b = (const TopoEdgeEndSortItem *)vb;
+
+	CHECK_FOR_INTERRUPTS();
+
+	if (a->dir != b->dir)
+		return b->dir - a->dir;
+	if (a->dir)
+	{
+		int cmp = lwt_edgeEnd_compareDirections(&a->e, &a->f, &b->e, &b->f);
+		if (cmp)
+			return cmp;
+	}
+	return a->id < b->id ? -1 : a->id > b->id ? 1 : 0;
+}
+
+/*
+ * _SortEdgeEnds(ids bigint[], geoms geometry[])
+ *
+ * Return the signed ids of the edge ends incident to a node sorted
+ * clockwise from north, the way liblwgeom links them: by the exact
+ * direction of each edge end's first segment with distinct XY, then by
+ * signed id. Edge ends without a direction (NULL, empty, non-finite, or
+ * collapsed 2D edges) come last, like NULL azimuths used to.
+ */
+Datum _SortEdgeEnds(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_SortEdgeEnds);
+Datum
+_SortEdgeEnds(PG_FUNCTION_ARGS)
+{
+	ArrayType *aids = PG_GETARG_ARRAYTYPE_P(0);
+	ArrayType *ageoms = PG_GETARG_ARRAYTYPE_P(1);
+	Datum *ids, *geoms;
+	bool *id_nulls, *geom_nulls;
+	int nids, ngeoms;
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	TopoEdgeEndSortItem *items;
+	ArrayType *result;
+
+	deconstruct_array(aids, INT8OID, 8, FLOAT8PASSBYVAL, 'd', &ids, &id_nulls, &nids);
+	get_typlenbyvalalign(ARR_ELEMTYPE(ageoms), &typlen, &typbyval, &typalign);
+	deconstruct_array(ageoms, ARR_ELEMTYPE(ageoms), typlen, typbyval, typalign, &geoms, &geom_nulls, &ngeoms);
+
+	if (ngeoms != nids)
+	{
+		pfree(ids);
+		pfree(id_nulls);
+		pfree(geoms);
+		pfree(geom_nulls);
+		PG_FREE_IF_COPY(aids, 0);
+		PG_FREE_IF_COPY(ageoms, 1);
+		lwpgerror("_SortEdgeEnds needs one geometry per edge end");
+		PG_RETURN_NULL();
+	}
+
+	items = palloc(sizeof(TopoEdgeEndSortItem) * (nids ? nids : 1));
+	for (int i = 0; i < nids; ++i)
+	{
+		CHECK_FOR_INTERRUPTS();
+		if (id_nulls[i])
+		{
+			pfree(items);
+			pfree(ids);
+			pfree(id_nulls);
+			pfree(geoms);
+			pfree(geom_nulls);
+			PG_FREE_IF_COPY(aids, 0);
+			PG_FREE_IF_COPY(ageoms, 1);
+			lwpgerror("_SortEdgeEnds got a NULL id");
+			PG_RETURN_NULL();
+		}
+		items[i].id = DatumGetInt64(ids[i]);
+		items[i].next = 0;
+		items[i].next_is_null = true;
+		items[i].dir =
+		    geom_nulls[i]
+			? 0
+			: topo_edge_end_extract(geoms[i], items[i].id, &items[i].e, &items[i].f, "_SortEdgeEnds");
+	}
+
+	if (nids > 1)
+		pg_qsort(items, nids, sizeof(TopoEdgeEndSortItem), topo_edge_end_sort_cmp);
+
+	for (int i = 0; i < nids; ++i)
+		ids[i] = Int64GetDatum(items[i].id);
+
+	result = construct_array(ids, nids, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+
+	pfree(items);
+	pfree(ids);
+	pfree(id_nulls);
+	pfree(geoms);
+	pfree(geom_nulls);
+	PG_FREE_IF_COPY(aids, 0);
+	PG_FREE_IF_COPY(ageoms, 1);
+
+	PG_RETURN_ARRAYTYPE_P(result);
+}
+
+/*
+ * _CheckNodeEdgeLinking(ids bigint[], nexts bigint[], geoms geometry[])
+ *
+ * Check edge-end linking around a single node in exact clockwise order from
+ * north. Uses a zero-geometry fast path when degree is 1 or 2 and nexts form
+ * a valid cycle. Returns NULL if all links are valid, or bigint[] pairs
+ * [bad_signed_edge_id, expected_signed_edge_id, ...] in clockwise order.
+ */
+Datum _CheckNodeEdgeLinking(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_CheckNodeEdgeLinking);
+Datum
+_CheckNodeEdgeLinking(PG_FUNCTION_ARGS)
+{
+	ArrayType *aids = PG_GETARG_ARRAYTYPE_P(0);
+	ArrayType *anexts = PG_GETARG_ARRAYTYPE_P(1);
+	ArrayType *ageoms = PG_GETARG_ARRAYTYPE_P(2);
+	Datum *ids = NULL, *nexts = NULL, *geoms = NULL;
+	bool *id_nulls = NULL, *next_nulls = NULL, *geom_nulls = NULL;
+	int nids = 0, nnexts = 0, ngeoms = 0;
+	int geom_items;
+	ArrayType *result = NULL;
+
+	deconstruct_array(aids, INT8OID, 8, FLOAT8PASSBYVAL, 'd', &ids, &id_nulls, &nids);
+	deconstruct_array(anexts, INT8OID, 8, FLOAT8PASSBYVAL, 'd', &nexts, &next_nulls, &nnexts);
+	geom_items = ArrayGetNItems(ARR_NDIM(ageoms), ARR_DIMS(ageoms));
+
+	if (nnexts != nids || geom_items != nids)
+	{
+		pfree(ids);
+		pfree(id_nulls);
+		pfree(nexts);
+		pfree(next_nulls);
+		PG_FREE_IF_COPY(aids, 0);
+		PG_FREE_IF_COPY(anexts, 1);
+		PG_FREE_IF_COPY(ageoms, 2);
+		lwpgerror("_CheckNodeEdgeLinking needs matching ids, nexts, and geometries");
+		PG_RETURN_NULL();
+	}
+
+	for (int i = 0; i < nids; ++i)
+	{
+		if (id_nulls[i])
+		{
+			pfree(ids);
+			pfree(id_nulls);
+			pfree(nexts);
+			pfree(next_nulls);
+			PG_FREE_IF_COPY(aids, 0);
+			PG_FREE_IF_COPY(anexts, 1);
+			PG_FREE_IF_COPY(ageoms, 2);
+			lwpgerror("_CheckNodeEdgeLinking got a NULL id");
+			PG_RETURN_NULL();
+		}
+	}
+
+	if (nids == 0)
+		goto cleanup;
+
+	if (nids == 1)
+	{
+		int64 id0 = DatumGetInt64(ids[0]);
+		if (!next_nulls[0] && DatumGetInt64(nexts[0]) != id0)
+		{
+			Datum err[2] = {ids[0], ids[0]};
+			result = construct_array(err, 2, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+		}
+		goto cleanup;
+	}
+
+	if (nids == 2)
+	{
+		int64 id0 = DatumGetInt64(ids[0]);
+		int64 id1 = DatumGetInt64(ids[1]);
+		if ((next_nulls[0] || DatumGetInt64(nexts[0]) == id1) &&
+		    (next_nulls[1] || DatumGetInt64(nexts[1]) == id0))
+			goto cleanup;
+	}
+
+	{
+		int16 typlen;
+		bool typbyval;
+		char typalign;
+		TopoEdgeEndSortItem *items;
+		Datum *err_datums;
+		int nerr = 0;
+
+		get_typlenbyvalalign(ARR_ELEMTYPE(ageoms), &typlen, &typbyval, &typalign);
+		deconstruct_array(
+		    ageoms, ARR_ELEMTYPE(ageoms), typlen, typbyval, typalign, &geoms, &geom_nulls, &ngeoms);
+
+		items = palloc(sizeof(TopoEdgeEndSortItem) * nids);
+		for (int i = 0; i < nids; ++i)
+		{
+			CHECK_FOR_INTERRUPTS();
+			items[i].id = DatumGetInt64(ids[i]);
+			items[i].next_is_null = next_nulls[i];
+			items[i].next = next_nulls[i] ? 0 : DatumGetInt64(nexts[i]);
+			items[i].dir =
+			    geom_nulls[i]
+				? 0
+				: topo_edge_end_extract(
+				      geoms[i], items[i].id, &items[i].e, &items[i].f, "_CheckNodeEdgeLinking");
+		}
+
+		pg_qsort(items, nids, sizeof(TopoEdgeEndSortItem), topo_edge_end_sort_cmp);
+
+		err_datums = palloc(sizeof(Datum) * 2 * nids);
+		for (int i = 0; i < nids; ++i)
+		{
+			int64 next_id = items[(i + 1) % nids].id;
+			if (!items[i].next_is_null && items[i].next != next_id)
+			{
+				err_datums[nerr++] = Int64GetDatum(items[i].id);
+				err_datums[nerr++] = Int64GetDatum(next_id);
+			}
+		}
+
+		if (nerr > 0)
+			result = construct_array(err_datums, nerr, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+
+		pfree(err_datums);
+		pfree(items);
+		pfree(geoms);
+		pfree(geom_nulls);
+	}
+
+cleanup:
+	pfree(ids);
+	pfree(id_nulls);
+	pfree(nexts);
+	pfree(next_nulls);
+	PG_FREE_IF_COPY(aids, 0);
+	PG_FREE_IF_COPY(anexts, 1);
+	PG_FREE_IF_COPY(ageoms, 2);
+
+	if (result)
+		PG_RETURN_ARRAYTYPE_P(result);
+	PG_RETURN_NULL();
 }

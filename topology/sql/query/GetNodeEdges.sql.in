@@ -15,7 +15,8 @@
 -- Return a list of edges (sequence, id) incident to the given node.
 --
 -- Edge ids are signed, they are negative if the node is their endpoint.
--- Sequence numbers start with 1 ordering edges by azimuth (clockwise).
+-- Sequence numbers start with 1 ordering edges clockwise by the exact
+-- direction of their first segment, then by signed id.
 --
 -- GetNodeEdges(atopology, anode)
 --
@@ -26,39 +27,29 @@ CREATE OR REPLACE FUNCTION topology.GetNodeEdges(atopology varchar, anode bigint
 AS
 $BODY$
 DECLARE
-  curedge bigint;
-  nextedge bigint;
-  rec RECORD;
-  retrec topology.GetFaceEdges_ReturnType;
-  n int;
   sql text;
 BEGIN
 
-  n := 0;
+  -- Same order as liblwgeom links edges: exact direction, then signed id
   sql := format(
     $$
-      WITH incident_edges AS (
-        SELECT
-          edge_id,
-          start_node,
-          end_node,
-          ST_RemoveRepeatedPoints(geom) as geom
+      WITH edge_star AS (
+        SELECT edge_id, geom
         FROM %1$I.edge_data
         WHERE start_node = $1
-        or end_node = $1
+          UNION ALL
+        SELECT -edge_id, geom
+        FROM %1$I.edge_data
+        WHERE end_node = $1
       )
-      SELECT
-        edge_id,
-        ST_Azimuth(ST_StartPoint(geom), ST_PointN(geom, 2)) as az
-      FROM incident_edges
-      WHERE start_node = $1
-        UNION ALL
-      SELECT
-        -edge_id,
-        ST_Azimuth(ST_EndPoint(geom), ST_PointN(geom, ST_NumPoints(geom)-1))
-      FROM incident_edges
-      WHERE end_node = $1
-      ORDER BY az
+      SELECT o.seq::int AS sequence, o.edge_id AS edge
+      FROM unnest((
+        SELECT topology._SortEdgeEnds(
+          array_agg(edge_id),
+          array_agg(geom))
+        FROM edge_star
+      )) WITH ORDINALITY AS o(edge_id, seq)
+      ORDER BY o.seq
     $$,
     atopology
   );
@@ -66,17 +57,7 @@ BEGIN
   RAISE DEBUG 'sql: %', sql;
 #endif
 
-  FOR rec IN EXECUTE sql USING anode
-  LOOP -- incident edges {
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-    RAISE DEBUG 'Edge:% az:%', rec.edge_id, rec.az;
-#endif
-    n := n + 1;
-    retrec.sequence := n;
-    retrec.edge := rec.edge_id;
-    RETURN NEXT retrec;
-  END LOOP; -- incident edges }
+  RETURN QUERY EXECUTE sql USING anode;
 
 END
 $BODY$

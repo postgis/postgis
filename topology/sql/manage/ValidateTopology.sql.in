@@ -242,11 +242,6 @@ RETURNS SETOF topology.ValidateTopology_ReturnType
 AS
 $BODY$
 DECLARE
-  retrec topology.ValidateTopology_ReturnType;
-  rec RECORD;
-  last_node_id bigint;
-  last_node_first_edge RECORD;
-  last_node_prev_edge RECORD;
   sql text;
 BEGIN
   RAISE NOTICE 'Checking edge linking';
@@ -264,113 +259,61 @@ BEGIN
           OR geom && $1
         )
       ),
-      incident_edges AS (
+      edge_star AS (
         SELECT
           n.node_id,
           e.edge_id,
-          e.start_node,
-          e.end_node,
-          e.next_left_edge,
-          e.next_right_edge,
-          ST_RemoveRepeatedPoints(e.geom) as edge_geom
-        FROM %1$I.edge_data e, nodes n
-        WHERE e.start_node = n.node_id
-        or e.end_node = n.node_id
-      ),
-      edge_star AS (
-        SELECT
-          node_id,
-          edge_id,
-          next_left_edge,
-          next_right_edge,
-          ST_Azimuth(ST_StartPoint(edge_geom), ST_PointN(edge_geom, 2)) as az
-        FROM incident_edges
-        WHERE start_node = node_id
+          e.next_right_edge AS next_edge,
+          e.geom
+        FROM %1$I.edge_data e
+        JOIN nodes n ON e.start_node = n.node_id
           UNION ALL
         SELECT
-          node_id,
-          -edge_id,
-          next_left_edge,
-          next_right_edge,
-          ST_Azimuth(ST_EndPoint(edge_geom), ST_PointN(edge_geom, ST_NumPoints(edge_geom)-1))
-        FROM incident_edges
-        WHERE end_node = node_id
+          n.node_id,
+          -e.edge_id,
+          e.next_left_edge AS next_edge,
+          e.geom
+        FROM %1$I.edge_data e
+        JOIN nodes n ON e.end_node = n.node_id
       ),
-      sequenced_edge_star AS (
+      bad_nodes AS (
         SELECT
-          row_number() over (partition by node_id order by az, edge_id) seq,
-          *
+          node_id,
+          topology._CheckNodeEdgeLinking(
+            array_agg(edge_id),
+            array_agg(next_edge),
+            array_agg(geom)
+          ) AS errs
         FROM edge_star
+        GROUP BY node_id
       )
-      SELECT * FROM sequenced_edge_star
-      ORDER BY node_id, seq$sql$, atopology);
-  FOR rec IN EXECUTE sql USING bbox LOOP --}{
-    IF last_node_id IS NULL OR last_node_id != rec.node_id
-    THEN --{
-      IF last_node_id IS NOT NULL
-      THEN
-        -- Check that last edge (CW from prev one) is correctly linked
-        retrec := topology._CheckEdgeLinking(
-          last_node_first_edge.edge_id,
-          last_node_prev_edge.edge_id,
-          last_node_prev_edge.next_left_edge,
-          last_node_prev_edge.next_right_edge
-        );
-        IF retrec IS NOT NULL
-        THEN
-          RETURN NEXT retrec;
-        END IF;
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-        RAISE DEBUG 'Finished analysis of edge star around node %', last_node_id;
-#endif /* POSTGIS_TOPOLOGY_DEBUG */
-      END IF;
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-      RAISE DEBUG 'Analyzing edge star around node %', rec.node_id;
-#endif /* POSTGIS_TOPOLOGY_DEBUG */
-      last_node_id = rec.node_id;
-      last_node_first_edge = rec;
-    ELSE --}{
-      -- Check that this edge (CW from last one) is correctly linked
-      retrec := topology._CheckEdgeLinking(
-        rec.edge_id,
-        last_node_prev_edge.edge_id,
-        last_node_prev_edge.next_left_edge,
-        last_node_prev_edge.next_right_edge
-      );
-      IF retrec IS NOT NULL
-      THEN
-        RETURN NEXT retrec;
-      END IF;
-    END IF; --}
-    last_node_prev_edge = rec;
-  END LOOP; --}
-  IF last_node_id IS NOT NULL THEN --{
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-    RAISE DEBUG 'Out of loop: last_node_id: %', last_node_id;
-    RAISE DEBUG 'Out of loop: last_node_first_edge edge_id:% next_left_edge:%', last_node_first_edge.edge_id, last_node_first_edge.next_left_edge;
-    RAISE DEBUG 'Out of loop: last_node_prev_edge edge_id:% next_left_edge:%', last_node_prev_edge.edge_id, last_node_prev_edge.next_left_edge;
-    RAISE DEBUG 'Out of loop: last_node_first_edge: %', last_node_first_edge;
-#endif /* POSTGIS_TOPOLOGY_DEBUG */
-    -- Check that last edge (CW from prev one) is correctly linked
-    retrec := topology._CheckEdgeLinking(
-      last_node_first_edge.edge_id,
-      last_node_prev_edge.edge_id,
-      last_node_prev_edge.next_left_edge,
-      last_node_prev_edge.next_right_edge
-      );
-    IF retrec IS NOT NULL
-    THEN
-      RETURN NEXT retrec;
-    END IF;
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-    RAISE DEBUG 'Finished analysis of edge star around node % (out of loop)', last_node_id;
-#endif /* POSTGIS_TOPOLOGY_DEBUG */
-  END IF; --}
-
-
+      SELECT
+        CASE WHEN b.errs[i] > 0
+          THEN 'invalid next_right_edge'
+          ELSE 'invalid next_left_edge'
+        END::varchar AS error,
+        abs(b.errs[i])::bigint AS id1,
+        b.errs[i + 1]::bigint AS id2
+      FROM bad_nodes b
+      CROSS JOIN LATERAL generate_series(1, array_length(b.errs, 1), 2) AS i
+      WHERE b.errs IS NOT NULL
+      ORDER BY b.node_id, i$sql$, atopology);
+  RETURN QUERY EXECUTE sql USING bbox;
 END;
 $BODY$ --}
 LANGUAGE 'plpgsql' VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._SortEdgeEnds(ids bigint[], geoms geometry[])
+RETURNS bigint[] AS
+	'MODULE_PATHNAME', '_SortEdgeEnds'
+LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._CheckNodeEdgeLinking(ids bigint[], nexts bigint[], geoms geometry[])
+RETURNS bigint[] AS
+	'MODULE_PATHNAME', '_CheckNodeEdgeLinking'
+LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
 
 CREATE OR REPLACE FUNCTION topology.TopoRingIsCCW(areal geometry)
 RETURNS BOOLEAN AS

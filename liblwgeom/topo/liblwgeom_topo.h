@@ -1415,6 +1415,27 @@ LWGEOM *lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID face);
 int lwt_IsTopoRingCCW(const POINTARRAY *pa);
 
 /**
+ * Compare the directions of the rays from node to a and from node to b
+ * by azimuth (clockwise from north), exactly.
+ *
+ * Edge ends around a node are ordered by this, and edge ends sharing a
+ * direction by signed edge id (incoming ends negative).
+ *
+ * @return -1 if a comes first clockwise from north, 1 if b does, 0 if
+ *         both rays have the same direction
+ */
+int lwt_edgeEnd_compareDirection(const POINT2D *node, const POINT2D *a, const POINT2D *b);
+
+/**
+ * Compare the directions of the rays a0->a1 and b0->b1 by azimuth
+ * (clockwise from north), exactly, without translating onto a common origin.
+ *
+ * @return -1 if a0->a1 comes first clockwise from north, 1 if b0->b1 does,
+ *         0 if both rays have the same direction
+ */
+int lwt_edgeEnd_compareDirections(const POINT2D *a0, const POINT2D *a1, const POINT2D *b0, const POINT2D *b1);
+
+/**
  * Do two lines intersect anywhere but on a point shared by both of their
  * boundaries, evaluated with exact arithmetic?
  *
