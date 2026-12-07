@@ -65,9 +65,7 @@
 Datum geom_from_gml(PG_FUNCTION_ARGS);
 static LWGEOM *lwgeom_from_gml(const char *wkt, int xml_size);
 static LWGEOM* parse_gml(xmlNodePtr xnode, bool *hasz, int *root_srid);
-static void parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim);
 static void parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim);
-static void parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid);
 
 typedef struct struct_gmlSrs
 {
@@ -816,13 +814,14 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
 
     /* We retrieve gml:pos string */
     gmlpos = xmlNodeGetContent(xnode);
-    pos = (char *) gmlpos;
+    pos = pstrdup((char *) gmlpos);
+    xmlFree(gmlpos);
     while (isspace(*pos)) pos++;	/* Eat extra whitespaces if any */
 
     /* gml:pos pattern: 	x1 y1
         * 			x1 y1 z1
         */
-    parse_gml_pos_content(gmlpos, pos, &pt, &gml_dim);
+    parse_gml_pos_values(pos, &pt, &gml_dim);
 
     /* Test again coherent dimensions on each coord */
     if (gml_dim == 2)
@@ -833,22 +832,6 @@ static POINTARRAY* parse_gml_pos(xmlNodePtr xnode, bool *hasz)
     ptarray_append_point(dpa, &pt, LW_FALSE);
 
     return dpa;
-}
-
-static void
-parse_gml_pos_content(xmlChar *gmlpos, char *pos, POINT4D *pt, int *gml_dim)
-{
-	PG_TRY();
-	{
-		parse_gml_pos_values(pos, pt, gml_dim);
-	}
-	PG_CATCH();
-	{
-		xmlFree(gmlpos);
-		PG_RE_THROW();
-	}
-	PG_END_TRY();
-	xmlFree(gmlpos);
 }
 
 static void
@@ -879,22 +862,6 @@ parse_gml_pos_values(char *pos, POINT4D *pt, int *gml_dim)
 	}
 }
 
-static void
-parse_gml_document(xmlDocPtr xmldoc, xmlNodePtr xmlroot, LWGEOM **lwgeom, bool *hasz, int *root_srid)
-{
-	PG_TRY();
-	{
-		*lwgeom = parse_gml(xmlroot, hasz, root_srid);
-	}
-	PG_CATCH();
-	{
-		xmlFreeDoc(xmldoc);
-		PG_RE_THROW();
-	}
-	PG_END_TRY();
-	xmlFreeDoc(xmldoc);
-}
-
 /**
  * Parse gml:posList
  */
@@ -922,7 +889,8 @@ static POINTARRAY* parse_gml_poslist(xmlNodePtr xnode, bool *hasz)
 
 	/* Retrieve gml:posList string */
 	gmlposlist = xmlNodeGetContent(xnode);
-	poslist = (char *) gmlposlist;
+	poslist = pstrdup((char *) gmlposlist);
+	xmlFree(gmlposlist);
 
 	/* HasZ?, !HasM, 1 point */
 	dpa = ptarray_construct_empty(1, 0, 1);
@@ -957,8 +925,6 @@ static POINTARRAY* parse_gml_poslist(xmlNodePtr xnode, bool *hasz)
 			digit = false;
 		}
 	}
-
-	xmlFree(gmlposlist);
 
 	return dpa; /* ptarray_clone_deep(dpa); */
 }
@@ -1977,6 +1943,28 @@ static LWGEOM* parse_gml_coll(xmlNodePtr xnode, bool *hasz, int *root_srid)
 /**
  * Read GML
  */
+/*
+ * libxml2 allocates outside PostgreSQL memory contexts, and the parser raises
+ * errors for anything it does not accept.  Free the document from a reset
+ * callback of the calling context instead of PG_TRY: a longjmp into a
+ * PG_TRY of a MinGW-built module crashes backends of MSVC-built PostgreSQL
+ * (Winnie, #6165), see also RASTER_fromGDALRaster.
+ */
+typedef struct
+{
+	MemoryContextCallback cb;
+	xmlDocPtr doc;
+} gml_doc_cleanup;
+
+static void
+gml_doc_cleanup_callback(void *arg)
+{
+	gml_doc_cleanup *cleanup = (gml_doc_cleanup *)arg;
+	if (cleanup->doc)
+		xmlFreeDoc(cleanup->doc);
+	cleanup->doc = NULL;
+}
+
 static LWGEOM *
 lwgeom_from_gml(const char *xml, int xml_size)
 {
@@ -1985,6 +1973,7 @@ lwgeom_from_gml(const char *xml, int xml_size)
 	LWGEOM *lwgeom = NULL;
 	bool hasz=true;
 	int root_srid=SRID_UNKNOWN;
+	gml_doc_cleanup *cleanup;
 
 	/* Begin to Parse XML doc */
 	gml_xlink_expansions = 0;
@@ -2007,9 +1996,17 @@ lwgeom_from_gml(const char *xml, int xml_size)
 		return NULL;
 	}
 
-	parse_gml_document(xmldoc, xmlroot, &lwgeom, &hasz, &root_srid);
+	cleanup = palloc0(sizeof(*cleanup));
+	cleanup->doc = xmldoc;
+	cleanup->cb.func = gml_doc_cleanup_callback;
+	cleanup->cb.arg = cleanup;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &cleanup->cb);
+
+	lwgeom = parse_gml(xmlroot, &hasz, &root_srid);
+
+	xmlFreeDoc(xmldoc);
+	cleanup->doc = NULL;
 	xmlCleanupParser();
-	/* shouldn't we be releasing xmldoc too here ? */
 
 	if ( root_srid != SRID_UNKNOWN )
 		lwgeom->srid = root_srid;
