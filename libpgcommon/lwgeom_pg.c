@@ -315,16 +315,9 @@ postgis_xml_escape_attr_value(const char *value)
 	char *result;
 	if (!encoded)
 		ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("Could not escape XML attribute value")));
-	PG_TRY();
-	{
-		result = pstrdup((const char *)encoded);
-	}
-	PG_CATCH();
-	{
-		xmlFree(encoded);
-		PG_RE_THROW();
-	}
-	PG_END_TRY();
+	/* No PG_TRY here: see lwgeom_from_gml for why MinGW modules avoid it. */
+	result = palloc(strlen((const char *)encoded) + 1);
+	strcpy(result, (const char *)encoded);
 	xmlFree(encoded);
 	return result;
 }
