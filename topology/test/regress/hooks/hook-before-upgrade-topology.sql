@@ -31,7 +31,11 @@ FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
 
 -- Stored generated domain columns must be refreshed without assigning to them.
 -- Generated columns need PostgreSQL 12.
+CREATE TABLE upgrade_test.domain_generated_fixture(created boolean NOT NULL);
+INSERT INTO upgrade_test.domain_generated_fixture VALUES (true);
 DO $$
+DECLARE
+  old_check text;
 BEGIN
   IF current_setting('server_version_num')::integer >= 120000 THEN
     EXECUTE $sql$
@@ -40,8 +44,26 @@ BEGIN
         val topology.topoelementarray
           GENERATED ALWAYS AS (source) STORED
       )$sql$;
-    INSERT INTO upgrade_test.domain_generated_carrier (source)
-    VALUES ('{{2,3}}'::topology.topoelementarray);
+    BEGIN
+      INSERT INTO upgrade_test.domain_generated_carrier (source)
+      VALUES ('{{2,3}}'::topology.topoelementarray);
+    EXCEPTION WHEN check_violation THEN
+      SELECT pg_catalog.pg_get_constraintdef(c.oid) INTO old_check
+      FROM pg_catalog.pg_constraint c
+      WHERE c.contypid = 'topology.topoelementarray'::regtype
+        AND pg_catalog.pg_get_constraintdef(c.oid) ~ 'IS NOT NULL';
+      IF current_setting('server_version_num')::integer < 140000
+         AND old_check IS NOT NULL THEN
+        -- PostgreSQL 12 and 13 check the generated-column domain before
+        -- computing it, and the TopoElementArray domain of PostGIS 2.5 and
+        -- 3.0 rejects the NULL seen at that point. Later domains and servers
+        -- accept the row, so every other failure is still raised.
+        DROP TABLE upgrade_test.domain_generated_carrier;
+        UPDATE upgrade_test.domain_generated_fixture SET created = false;
+      ELSE
+        RAISE;
+      END IF;
+    END;
   END IF;
 END
 $$;
