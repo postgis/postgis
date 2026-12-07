@@ -2259,7 +2259,13 @@ lw_dist2d_pt_seg(const POINT2D *p, const POINT2D *A, const POINT2D *B, DISTPTS *
 	/* Measure the interior distance before rounding the projected coordinates. */
 	cross = (A->y - p->y) * dx - (A->x - p->x) * dy;
 	distance = fabs(cross / length_squared) * sqrt(length_squared);
-	if (cross == 0)
+	/*
+	 * Compare the two products instead of testing cross == 0: compilers may
+	 * fuse the subtraction above into a multiply-add (gcc does by default on
+	 * aarch64), rounding only one product, so a point on AB yields a tiny
+	 * nonzero cross. The same test is used since 3.3.
+	 */
+	if ((A->y - p->y) * dx == (A->x - p->x) * dy)
 		lw_dist2d_distpts_set(dl, 0, p, p);
 	else if (distance < dl->distance)
 	{
