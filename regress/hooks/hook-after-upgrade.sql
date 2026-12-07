@@ -17,3 +17,23 @@ DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 \i :regdir/hooks/drop-deprecated-functions.sql
 -- :regdir is the source tree in out-of-tree builds, not the staged install.
 \i :scripts_dir/uninstall_legacy.sql
+
+DO $$
+DECLARE
+	attacker_oid oid := pg_catalog.to_regprocedure('public.acldefault(pg_catalog.text,pg_catalog.oid)')::oid;
+	geom_cols regclass := pg_catalog.to_regclass('public.geometry_columns');
+BEGIN
+	-- Pinned catalog objects do not have normal dependency records.
+	IF attacker_oid IS NOT NULL AND geom_cols IS NOT NULL AND EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_depend AS d
+		JOIN pg_catalog.pg_rewrite AS r ON r.oid = d.objid
+		WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass
+		  AND d.refclassid = 'pg_catalog.pg_proc'::regclass
+		  AND d.refobjid = attacker_oid
+		  AND r.ev_class = geom_cols
+	) THEN
+		RAISE EXCEPTION 'geometry_columns depends on public.acldefault(text,oid)';
+	END IF;
+END;
+$$;
