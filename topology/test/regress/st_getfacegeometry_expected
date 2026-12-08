@@ -1,6 +1,11 @@
 t
 f1 (with hole)|POLYGON((0 0,0 10,10 10,10 0,0 0),(2 2,8 2,8 8,2 8,2 2))
 f2 (fill hole)|POLYGON((2 2,2 8,8 8,8 2,2 2))
+f5 (bad labels)|POLYGON((20 0,20 10,30 10,30 0,20 0))
+f10 (two holes)|POLYGON((40 0,40 10,50 10,50 0,40 0),(42 2,44 2,44 4,42 4,42 2),(46 6,48 6,48 8,46 8,46 6))
+f20 (large hole)|POLYGON((60 0,60 10,70 10,70 0,60 0),(60.5 0.5,69.5 0.5,69.5 9.5,60.5 9.5,60.5 0.5))
+f30 (same-face bridge)|POLYGON((80 0,80 10,90 10,90 0,80 0))
+f40 (invalid linked order fallback)|t
 ERROR:  SQL/MM Spatial exception - universal face has no geometry
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
@@ -10,3 +15,86 @@ ERROR:  SQL/MM Spatial exception - non-existent face.
 NOTICE:  Corrupted topology: face 4 could not be constructed only from edges knowing about it (like edge 4).
 POLYGON EMPTY
 Topology 'tt' dropped
+t
+1
+3
+t
+t|1|98
+Topology 'fg_touch_shell' dropped
+t
+1
+2
+4
+5
+t
+t|2|96
+Topology 'fg_touch_holes' dropped
+t
+1
+2
+t|50
+Topology 'fg_lost_label' dropped
+t
+1
+3
+t
+dangle_intact|t|0|100
+dangle_lost_label|t|0|100
+Topology 'fg_dangling' dropped
+t
+1
+3
+4
+t
+bridge_intact|t|1|98
+bridge_lost_label|t|1|98
+Topology 'fg_bridge_hole' dropped
+t
+1
+2
+3
+t
+disjoint_corrupt|t|ST_MultiPolygon|t
+Topology 'fg_disjoint_corrupt' dropped
+t
+1
+2
+3
+t
+concave_corrupt|t|ST_MultiPolygon|t
+Topology 'fg_concave_corrupt' dropped
+t
+1
+2
+concave_geos_valid_hole|t|1|396
+3
+4
+concave_geos_corrupt|t|ST_MultiPolygon|2|496
+Topology 'fg_concave_geos_corrupt' dropped
+t
+1
+2
+3
+t
+nested_holes_corrupt|t|ST_MultiPolygon|68
+Topology 'fg_nested_holes_corrupt' dropped
+t
+1
+2
+4
+t
+touch_holes_diag|t|2|92
+Topology 'fg_touch_holes_diag' dropped
+t
+1
+3
+6
+7
+touch_diamonds_pinch|t
+Topology 'fg_touch_diamonds_pinch' dropped
+t
+1
+4
+5
+hole_touch_shell_twice|t
+Topology 'fg_hole_touch_shell_twice' dropped

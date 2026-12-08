@@ -72,6 +72,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - #4680, #4966, GT-422, [topology] Build ST_GetFaceGeometry boundaries from
+          next-edge links after using face labels only to find seed edges
+          (Darafei Praliaskouski)
  - #3319, GT-424, [topology] Avoid reconstructing face geometry in
           TopoGeo_AddPolygon when the polygon covers the face MBR
           (Darafei Praliaskouski)
