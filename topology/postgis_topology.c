@@ -19,6 +19,7 @@
 #include "utils/elog.h"
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include "utils/memutils.h"  /* for transaction contexts */
+#include "utils/hsearch.h"   /* for HTAB */
 #include "utils/array.h"     /* for ArrayType */
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
 #include "lib/stringinfo.h"
@@ -65,6 +66,47 @@ static LWT_BE_IFACE *be_iface;
 /*
  * Private data we'll use for this backend
  */
+typedef struct {
+	LWT_ELEMID old_edge;
+	LWT_ELEMID *pieces;
+	uint32_t npieces;
+	uint32_t maxpieces;
+} TOPOGEO_SPLIT_ENTRY;
+
+typedef struct {
+	LWT_ELEMID edge_id;
+} TOPOGEO_EDGE_ID_ENTRY;
+
+typedef struct {
+	LWT_ELEMID old_edge;
+	uint32_t split_idx;
+} TOPOGEO_OLD_EDGE_ENTRY;
+
+typedef struct TOPOGEO_PIECE_REF {
+	uint32_t split_idx;
+	uint32_t piece_pos;
+	struct TOPOGEO_PIECE_REF *next;
+} TOPOGEO_PIECE_REF;
+
+typedef struct {
+	LWT_ELEMID piece_id;
+	TOPOGEO_PIECE_REF first;
+} TOPOGEO_PIECE_MAP_ENTRY;
+
+typedef struct TOPOGEO_SPLIT_TRACKER {
+	const LWT_BE_TOPOLOGY *target_topo;
+	int target_topo_id;
+	struct TOPOGEO_SPLIT_TRACKER *prev_tracker;
+	HTAB *created_edges_htab;
+	HTAB *old_edges_htab;
+	HTAB *piece_map_htab;
+	TOPOGEO_SPLIT_ENTRY *splits;
+	uint32_t nsplits;
+	uint32_t maxsplits;
+	MemoryContext memctx;
+	MemoryContext parent_ctx;
+} TOPOGEO_SPLIT_TRACKER;
+
 #define MAXERRLEN 256
 struct LWT_BE_DATA_T {
 	char lastErrorMsg[MAXERRLEN];
@@ -80,6 +122,8 @@ struct LWT_BE_DATA_T {
 	bool data_changed;
 
 	int topoLoadFailMessageFlavor; /* 0:sql, 1:AddPoint */
+	TOPOGEO_SPLIT_TRACKER *split_tracker;
+	const LWT_BE_TOPOLOGY *last_loaded_topo;
 };
 
 static LWT_BE_DATA be_data;
@@ -115,6 +159,330 @@ lwt_be_uint64_to_str(uint64 value, char *buf)
 	return buf;
 }
 
+static void
+split_tracker_ensure_memctx(TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	if (!tracker->memctx)
+	{
+		MemoryContext parent = tracker->parent_ctx ? tracker->parent_ctx : CurrentMemoryContext;
+		tracker->memctx = AllocSetContextCreate(parent, "TopoGeoSplitTracker", ALLOCSET_DEFAULT_SIZES);
+	}
+}
+
+static HTAB *
+split_tracker_create_htab(TOPOGEO_SPLIT_TRACKER *tracker, const char *name, Size keysize, Size entrysize)
+{
+	HASHCTL ctl;
+
+	memset(&ctl, 0, sizeof(ctl));
+	ctl.keysize = keysize;
+	ctl.entrysize = entrysize;
+	ctl.hcxt = tracker->memctx;
+	return hash_create(name, 16, &ctl, HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
+}
+
+static void
+split_tracker_ensure_split_htabs(TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	split_tracker_ensure_memctx(tracker);
+	if (!tracker->old_edges_htab)
+		tracker->old_edges_htab = split_tracker_create_htab(
+		    tracker, "TopoGeoOldEdges", sizeof(LWT_ELEMID), sizeof(TOPOGEO_OLD_EDGE_ENTRY));
+	if (!tracker->piece_map_htab)
+		tracker->piece_map_htab = split_tracker_create_htab(
+		    tracker, "TopoGeoPieceMap", sizeof(LWT_ELEMID), sizeof(TOPOGEO_PIECE_MAP_ENTRY));
+}
+
+static void
+split_tracker_destroy_htabs(TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	if (!tracker)
+		return;
+	if (tracker->memctx)
+	{
+		MemoryContextDelete(tracker->memctx);
+		tracker->memctx = NULL;
+	}
+	tracker->created_edges_htab = NULL;
+	tracker->old_edges_htab = NULL;
+	tracker->piece_map_htab = NULL;
+}
+
+static void
+split_tracker_destroy(TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	if (!tracker)
+		return;
+	split_tracker_destroy_htabs(tracker);
+	if (tracker->splits)
+	{
+		for (uint32_t i = 0; i < tracker->nsplits; ++i)
+		{
+			if (tracker->splits[i].pieces)
+				pfree(tracker->splits[i].pieces);
+		}
+		pfree(tracker->splits);
+		tracker->splits = NULL;
+	}
+	tracker->nsplits = 0;
+	tracker->maxsplits = 0;
+}
+
+static bool
+split_tracker_entry_has_piece(TOPOGEO_SPLIT_TRACKER *tracker, uint32_t split_idx, LWT_ELEMID piece_id)
+{
+	TOPOGEO_PIECE_MAP_ENTRY *map_entry;
+	TOPOGEO_PIECE_REF *ref;
+
+	if (!tracker->piece_map_htab)
+		return false;
+
+	map_entry = hash_search(tracker->piece_map_htab, &piece_id, HASH_FIND, NULL);
+	if (!map_entry)
+		return false;
+
+	for (ref = &map_entry->first; ref != NULL; ref = ref->next)
+	{
+		if (ref->split_idx == split_idx)
+			return true;
+	}
+	return false;
+}
+
+static void
+split_tracker_piece_map_add(TOPOGEO_SPLIT_TRACKER *tracker,
+			    LWT_ELEMID piece_id,
+			    uint32_t split_idx,
+			    uint32_t piece_pos)
+{
+	bool found;
+	TOPOGEO_PIECE_MAP_ENTRY *map_entry = hash_search(tracker->piece_map_htab, &piece_id, HASH_ENTER, &found);
+
+	if (!found)
+	{
+		map_entry->first.split_idx = split_idx;
+		map_entry->first.piece_pos = piece_pos;
+		map_entry->first.next = NULL;
+	}
+	else
+	{
+		TOPOGEO_PIECE_REF *ref = MemoryContextAlloc(tracker->memctx, sizeof(TOPOGEO_PIECE_REF));
+		ref->split_idx = split_idx;
+		ref->piece_pos = piece_pos;
+		ref->next = map_entry->first.next;
+		map_entry->first.next = ref;
+	}
+}
+
+static void
+split_tracker_piece_map_update_pos(TOPOGEO_SPLIT_TRACKER *tracker,
+				   LWT_ELEMID piece_id,
+				   uint32_t split_idx,
+				   uint32_t new_pos)
+{
+	TOPOGEO_PIECE_MAP_ENTRY *map_entry = hash_search(tracker->piece_map_htab, &piece_id, HASH_FIND, NULL);
+	TOPOGEO_PIECE_REF *ref;
+
+	if (!map_entry)
+		return;
+
+	for (ref = &map_entry->first; ref != NULL; ref = ref->next)
+	{
+		if (ref->split_idx == split_idx)
+		{
+			ref->piece_pos = new_pos;
+			return;
+		}
+	}
+}
+
+static void
+split_tracker_append_piece(TOPOGEO_SPLIT_TRACKER *tracker, uint32_t split_idx, LWT_ELEMID piece_id)
+{
+	TOPOGEO_SPLIT_ENTRY *entry = &tracker->splits[split_idx];
+	uint32_t pos;
+
+	if (split_tracker_entry_has_piece(tracker, split_idx, piece_id))
+		return;
+
+	if (entry->npieces == entry->maxpieces)
+	{
+		MemoryContext oldctx =
+		    MemoryContextSwitchTo(tracker->parent_ctx ? tracker->parent_ctx : CurrentMemoryContext);
+		uint32_t new_cap = entry->maxpieces ? (entry->maxpieces * 2) : 4;
+		entry->pieces = entry->pieces
+				    ? repalloc(entry->pieces, sizeof(LWT_ELEMID) * new_cap)
+				    : palloc(sizeof(LWT_ELEMID) * new_cap);
+		entry->maxpieces = new_cap;
+		MemoryContextSwitchTo(oldctx);
+	}
+
+	pos = entry->npieces++;
+	entry->pieces[pos] = piece_id;
+	split_tracker_piece_map_add(tracker, piece_id, split_idx, pos);
+}
+
+static void
+split_tracker_replace_piece(TOPOGEO_SPLIT_TRACKER *tracker,
+			    uint32_t split_idx,
+			    uint32_t piece_pos,
+			    LWT_ELEMID new_edge1,
+			    LWT_ELEMID new_edge2)
+{
+	TOPOGEO_SPLIT_ENTRY *entry = &tracker->splits[split_idx];
+	uint32_t last_idx = --entry->npieces;
+
+	if (piece_pos < last_idx)
+	{
+		LWT_ELEMID moved = entry->pieces[last_idx];
+		entry->pieces[piece_pos] = moved;
+		split_tracker_piece_map_update_pos(tracker, moved, split_idx, piece_pos);
+	}
+
+	split_tracker_append_piece(tracker, split_idx, new_edge1);
+	split_tracker_append_piece(tracker, split_idx, new_edge2);
+}
+
+static void
+split_tracker_record_inserted(TOPOGEO_SPLIT_TRACKER *tracker, const LWT_ISO_EDGE *edges, uint64_t numelems)
+{
+	if (!numelems)
+		return;
+
+	split_tracker_ensure_memctx(tracker);
+	if (!tracker->created_edges_htab)
+		tracker->created_edges_htab = split_tracker_create_htab(
+		    tracker, "TopoGeoCreatedEdges", sizeof(LWT_ELEMID), sizeof(TOPOGEO_EDGE_ID_ENTRY));
+
+	for (uint64_t i = 0; i < numelems; ++i)
+	{
+		LWT_ELEMID edge_id = edges[i].edge_id;
+		hash_search(tracker->created_edges_htab, &edge_id, HASH_ENTER, NULL);
+	}
+}
+
+static void
+split_tracker_record_split(TOPOGEO_SPLIT_TRACKER *tracker,
+			   LWT_ELEMID split_edge,
+			   LWT_ELEMID new_edge1,
+			   LWT_ELEMID new_edge2)
+{
+	TOPOGEO_PIECE_MAP_ENTRY *pm;
+	bool already_tracked;
+	bool is_created;
+
+	split_tracker_ensure_split_htabs(tracker);
+
+	pm = hash_search(tracker->piece_map_htab, &split_edge, HASH_FIND, NULL);
+	if (pm)
+	{
+		if (new_edge2 != -1)
+		{
+			if (!pm->first.next)
+			{
+				uint32_t sidx = pm->first.split_idx;
+				uint32_t k = pm->first.piece_pos;
+				hash_search(tracker->piece_map_htab, &split_edge, HASH_REMOVE, NULL);
+				split_tracker_replace_piece(tracker, sidx, k, new_edge1, new_edge2);
+			}
+			else
+			{
+				uint32_t nrefs = 0;
+				TOPOGEO_PIECE_REF *refs;
+				TOPOGEO_PIECE_REF *extra;
+
+				for (TOPOGEO_PIECE_REF *r = &pm->first; r != NULL; r = r->next)
+					++nrefs;
+
+				refs = MemoryContextAlloc(tracker->memctx, sizeof(TOPOGEO_PIECE_REF) * nrefs);
+				nrefs = 0;
+				for (TOPOGEO_PIECE_REF *r = &pm->first; r != NULL; r = r->next)
+					refs[nrefs++] = *r;
+
+				extra = pm->first.next;
+				hash_search(tracker->piece_map_htab, &split_edge, HASH_REMOVE, NULL);
+				while (extra)
+				{
+					TOPOGEO_PIECE_REF *next = extra->next;
+					pfree(extra);
+					extra = next;
+				}
+
+				for (uint32_t i = 0; i < nrefs; ++i)
+					split_tracker_replace_piece(
+					    tracker, refs[i].split_idx, refs[i].piece_pos, new_edge1, new_edge2);
+				pfree(refs);
+			}
+		}
+		else
+		{
+			if (!pm->first.next)
+			{
+				split_tracker_append_piece(tracker, pm->first.split_idx, new_edge1);
+			}
+			else
+			{
+				uint32_t nrefs = 0;
+				uint32_t *sidxs;
+
+				for (TOPOGEO_PIECE_REF *r = &pm->first; r != NULL; r = r->next)
+					++nrefs;
+
+				sidxs = MemoryContextAlloc(tracker->memctx, sizeof(uint32_t) * nrefs);
+				nrefs = 0;
+				for (TOPOGEO_PIECE_REF *r = &pm->first; r != NULL; r = r->next)
+					sidxs[nrefs++] = r->split_idx;
+
+				for (uint32_t i = 0; i < nrefs; ++i)
+					split_tracker_append_piece(tracker, sidxs[i], new_edge1);
+				pfree(sidxs);
+			}
+		}
+	}
+
+	already_tracked = (hash_search(tracker->old_edges_htab, &split_edge, HASH_FIND, NULL) != NULL);
+	is_created = (tracker->created_edges_htab != NULL &&
+		      hash_search(tracker->created_edges_htab, &split_edge, HASH_FIND, NULL) != NULL);
+
+	if (!already_tracked && !is_created)
+	{
+		uint32_t sidx;
+		TOPOGEO_SPLIT_ENTRY *entry;
+		TOPOGEO_OLD_EDGE_ENTRY *old_entry;
+
+		if (tracker->nsplits == tracker->maxsplits)
+		{
+			MemoryContext oldctx =
+			    MemoryContextSwitchTo(tracker->parent_ctx ? tracker->parent_ctx : CurrentMemoryContext);
+			uint32_t new_cap = tracker->maxsplits ? (tracker->maxsplits * 2) : 4;
+			tracker->splits = tracker->splits
+					      ? repalloc(tracker->splits, sizeof(TOPOGEO_SPLIT_ENTRY) * new_cap)
+					      : palloc(sizeof(TOPOGEO_SPLIT_ENTRY) * new_cap);
+			tracker->maxsplits = new_cap;
+			MemoryContextSwitchTo(oldctx);
+		}
+
+		sidx = tracker->nsplits++;
+		entry = &tracker->splits[sidx];
+		memset(entry, 0, sizeof(*entry));
+		entry->old_edge = split_edge;
+
+		old_entry = hash_search(tracker->old_edges_htab, &split_edge, HASH_ENTER, NULL);
+		old_entry->split_idx = sidx;
+
+		if (new_edge2 != -1)
+		{
+			split_tracker_append_piece(tracker, sidx, new_edge1);
+			split_tracker_append_piece(tracker, sidx, new_edge2);
+		}
+		else
+		{
+			split_tracker_append_piece(tracker, sidx, split_edge);
+			split_tracker_append_piece(tracker, sidx, new_edge1);
+		}
+	}
+}
+
 static void cberror(const LWT_BE_DATA *be, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
 static void
@@ -129,6 +497,25 @@ cberror(const LWT_BE_DATA *be_in, const char *fmt, ...)
 	be->lastErrorMsg[MAXERRLEN - 1] = '\0';
 
 	va_end(ap);
+}
+
+static bool
+split_tracker_reject_reentrant(const LWT_BE_TOPOLOGY *topo)
+{
+	TOPOGEO_SPLIT_TRACKER *t;
+	if (!topo || !topo->be_data)
+		return false;
+	for (t = topo->be_data->split_tracker; t; t = t->prev_tracker)
+	{
+		if (t->target_topo && t->target_topo_id == topo->id && t->target_topo != topo)
+		{
+			cberror(topo->be_data,
+				"Re-entrant modification of topology \"%s\" during TopoGeo_AddLineStringDetails is not supported",
+				topo->name);
+			return true;
+		}
+	}
+	return false;
 }
 
 static void
@@ -301,6 +688,8 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 		       topo->precision);
 
 	SPI_freetuptable(SPI_tuptable);
+
+	((LWT_BE_DATA *)be)->last_loaded_topo = topo;
 
 	return topo;
 }
@@ -1777,6 +2166,9 @@ cb_insertNodes(const LWT_BE_TOPOLOGY *topo, LWT_ISO_NODE *nodes, uint64_t numele
 	StringInfo sql = &sqldata;
 	uint64_t i;
 
+	if (split_tracker_reject_reentrant(topo))
+		return 0;
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "INSERT INTO %s.node (", topo->quoted_name);
 	addNodeFields(sql, LWT_COL_NODE_ALL);
@@ -1840,6 +2232,9 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 	uint64_t i;
 	int needsEdgeIdReturn = 0;
 
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
+
 	initStringInfo(sql);
 	/* NOTE: we insert into "edge", on which an insert rule is defined */
 	appendStringInfo(sql, "INSERT INTO %s.edge_data (", topo->quoted_name);
@@ -1894,6 +2289,9 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 
 	SPI_freetuptable(SPI_tuptable);
 
+	if (topo->be_data->split_tracker && topo->be_data->split_tracker->target_topo == topo)
+		split_tracker_record_inserted(topo->be_data->split_tracker, edges, numelems);
+
 	return SPI_processed;
 }
 
@@ -1906,6 +2304,9 @@ cb_insertFaces(const LWT_BE_TOPOLOGY *topo, LWT_ISO_FACE *faces, uint64_t numele
 	StringInfo sql = &sqldata;
 	uint64_t i;
 	int needsFaceIdReturn = 0;
+
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
 
 	initStringInfo(sql);
 	appendStringInfo(sql, "INSERT INTO %s.face (", topo->quoted_name);
@@ -1977,6 +2378,9 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "UPDATE %s.edge_data SET ", topo->quoted_name);
 	addEdgeUpdate(sql, upd_edge, upd_fields, 1, updSet);
@@ -2027,6 +2431,9 @@ cb_updateNodes(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "UPDATE %s.node SET ", topo->quoted_name);
 	addNodeUpdate(sql, upd_node, upd_fields, 1, updSet);
@@ -2073,6 +2480,9 @@ cb_updateNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_NODE *nodes, uint6
 	StringInfo sql = &sqldata;
 	const char *sep = "";
 	const char *sep1 = ",";
+
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
 
 	if (!fields)
 	{
@@ -2147,6 +2557,9 @@ cb_updateFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_FACE *faces, uint6
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return UINT64_MAX;
+
 	initStringInfo(sql);
 	appendStringInfoString(sql, "WITH newfaces(id,mbr) AS ( VALUES ");
 	for (i = 0; i < numfaces; ++i)
@@ -2195,6 +2608,9 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 	StringInfo sql = &sqldata;
 	const char *sep = "";
 	const char *sep1 = ",";
+
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
 
 	if (!fields)
 	{
@@ -2287,6 +2703,9 @@ cb_deleteEdges(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *sel_edge, int se
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "DELETE FROM %s.edge_data WHERE ", topo->quoted_name);
 	addEdgeUpdate(sql, sel_edge, sel_fields, 0, updSel);
@@ -2322,6 +2741,9 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	Datum dat;
 	LWT_ELEMID edge_id;
 	char *quoted_schema;
+
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
 
 	initStringInfo(sql);
 	quoted_schema = quote_literal_cstr(topo->name);
@@ -2383,6 +2805,9 @@ cb_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *topo,
 	StringInfo sql = &sqldata;
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
+
+	if (split_tracker_reject_reentrant(topo))
+		return 0;
 
 	initStringInfo(sql);
 	if (new_edge2 == -1)
@@ -2502,6 +2927,9 @@ cb_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *topo,
 
 	POSTGIS_DEBUGF(1, "cb_updateTopoGeomEdgeSplit: updated %d topogeoms", ntopogeoms);
 
+	if (topo->be_data->split_tracker && topo->be_data->split_tracker->target_topo == topo)
+		split_tracker_record_split(topo->be_data->split_tracker, split_edge, new_edge1, new_edge2);
+
 	pfree(sqldata.data);
 	return 1;
 }
@@ -2518,6 +2946,9 @@ cb_updateTopoGeomFaceSplit(const LWT_BE_TOPOLOGY *topo,
 	StringInfo sql = &sqldata;
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
+
+	if (split_tracker_reject_reentrant(topo))
+		return 0;
 
 	POSTGIS_DEBUGF(1,
 		       "cb_updateTopoGeomFaceSplit signalled "
@@ -3095,6 +3526,9 @@ cb_updateTopoGeomFaceHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face1, LWT_ELE
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return 0;
+
 	POSTGIS_DEBUG(1, "cb_updateTopoGeomFaceHeal enter ");
 
 	/* delete oldfaces (not equal to newface) from the
@@ -3200,6 +3634,9 @@ cb_updateTopoGeomEdgeHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELE
 	int spi_result;
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
+
+	if (split_tracker_reject_reentrant(topo))
+		return 0;
 
 	/* delete old edges (not equal to new edge) from the
 	 * set of primitives defining the TopoGeometries found before */
@@ -3476,6 +3913,9 @@ cb_deleteFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "DELETE FROM %s.face WHERE face_id IN (", topo->quoted_name);
 	for (uint64_t i = 0; i < numelems; ++i)
@@ -3511,6 +3951,9 @@ cb_deleteNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	int spi_result;
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
+
+	if (split_tracker_reject_reentrant(topo))
+		return -1;
 
 	initStringInfo(sql);
 	appendStringInfo(sql, "DELETE FROM %s.node WHERE node_id IN (", topo->quoted_name);
@@ -3848,6 +4291,13 @@ xact_callback(XactEvent event, void *arg)
 	LWT_BE_DATA *data = (LWT_BE_DATA *)arg;
 	POSTGIS_DEBUGF(1, "xact_callback called with event %d", event);
 	data->data_changed = false;
+	while (data->split_tracker)
+	{
+		TOPOGEO_SPLIT_TRACKER *prev = data->split_tracker->prev_tracker;
+		split_tracker_destroy(data->split_tracker);
+		data->split_tracker = prev;
+	}
+	data->last_loaded_topo = NULL;
 }
 
 /*
@@ -3872,6 +4322,8 @@ _PG_init(void)
 	/* initialize backend data */
 	be_data.data_changed = false;
 	be_data.topoLoadFailMessageFlavor = 0;
+	be_data.split_tracker = NULL;
+	be_data.last_loaded_topo = NULL;
 
 	/* hook on transaction end to reset data_changed */
 	RegisterXactCallback(xact_callback, &be_data);
@@ -5365,22 +5817,317 @@ TopoGeo_AddPoint(PG_FUNCTION_ARGS)
 	PG_RETURN_INT64(node_id);
 }
 
-/*  TopoGeo_AddLinestring(atopology, point, tolerance) */
+typedef struct {
+	LWT_ELEMID *elems;
+	int nelems;
+	int elem_idx;
+	TOPOGEO_SPLIT_ENTRY *splits;
+	uint32_t nsplits;
+	uint32_t split_idx;
+	uint32_t piece_idx;
+	text *input_label;
+	text *split_label;
+} TOPOGEO_LINESTRING_DETAILS_STATE;
+
+static int
+cmp_elemid(const void *a, const void *b)
+{
+	const LWT_ELEMID *pa = a, *pb = b;
+	if (*pa < *pb)
+		return -1;
+	if (*pa > *pb)
+		return 1;
+	return 0;
+}
+
+static int
+cmp_split_entry(const void *a, const void *b)
+{
+	const TOPOGEO_SPLIT_ENTRY *pa = a, *pb = b;
+	if (pa->old_edge < pb->old_edge)
+		return -1;
+	if (pa->old_edge > pb->old_edge)
+		return 1;
+	return 0;
+}
+
+/*
+ * Verify in the current SPI connection that every positive edge identifier
+ * TopoGeo_AddLineStringDetails is about to emit still exists in edge_data.
+ * Must be called in a scratch SPI memory context before returning any rows.
+ */
+static void
+topogeo_check_edges_exist(const char *topo_name,
+			  const LWT_ELEMID *elems,
+			  int nelems,
+			  const TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	size_t max_ids = (nelems > 0 && elems) ? (size_t)nelems : 0;
+	LWT_ELEMID *edge_ids;
+	Datum *datums;
+	size_t nids = 0;
+	ArrayType *ids_arr;
+	Oid argtypes[1] = { INT8ARRAYOID };
+	Datum values[1];
+	const char *qident;
+	StringInfoData sql;
+	int spi_result;
+
+	if (!topo_name)
+		return;
+
+	for (uint32_t s = 0; s < tracker->nsplits; ++s)
+		max_ids += tracker->splits[s].npieces;
+
+	if (max_ids == 0)
+		return;
+
+	edge_ids = palloc(sizeof(LWT_ELEMID) * max_ids);
+	if (elems)
+	{
+		for (int i = 0; i < nelems; ++i)
+		{
+			LWT_ELEMID id = elems[i] < 0 ? -elems[i] : elems[i];
+			if (id > 0)
+				edge_ids[nids++] = id;
+		}
+	}
+	for (uint32_t s = 0; s < tracker->nsplits; ++s)
+	{
+		const TOPOGEO_SPLIT_ENTRY *entry = &tracker->splits[s];
+		for (uint32_t p = 0; p < entry->npieces; ++p)
+		{
+			LWT_ELEMID id = entry->pieces[p];
+			if (id > 0)
+				edge_ids[nids++] = id;
+		}
+	}
+
+	if (nids == 0)
+	{
+		pfree(edge_ids);
+		return;
+	}
+
+	if (nids > 1)
+	{
+		size_t unique_n = 1;
+		qsort(edge_ids, nids, sizeof(LWT_ELEMID), cmp_elemid);
+		for (size_t i = 1; i < nids; ++i)
+		{
+			if (edge_ids[i] != edge_ids[unique_n - 1])
+				edge_ids[unique_n++] = edge_ids[i];
+		}
+		nids = unique_n;
+	}
+
+	datums = palloc(sizeof(Datum) * nids);
+	for (size_t i = 0; i < nids; ++i)
+		datums[i] = Int64GetDatum((int64)edge_ids[i]);
+	pfree(edge_ids);
+
+	ids_arr = construct_array(datums, (int)nids, INT8OID, sizeof(int64), FLOAT8PASSBYVAL, TYPALIGN_DOUBLE);
+	pfree(datums);
+
+	qident = quote_identifier(topo_name);
+	initStringInfo(&sql);
+	appendStringInfo(&sql,
+			 "SELECT id "
+			 "FROM pg_catalog.unnest($1::bigint[]) AS u(id) "
+			 "WHERE NOT EXISTS ("
+			 "  SELECT 1 FROM %s.edge_data e WHERE e.edge_id = u.id"
+			 ") "
+			 "ORDER BY id "
+			 "LIMIT 1",
+			 qident);
+	if (qident != topo_name)
+		pfree((char *)qident);
+
+	values[0] = PointerGetDatum(ids_arr);
+	spi_result = SPI_execute_with_args(sql.data, 1, argtypes, values, NULL, false, 1);
+	pfree(sql.data);
+	pfree(ids_arr);
+
+	if (spi_result != SPI_OK_SELECT)
+		lwpgerror("unexpected return (%d) from edge survival check query", spi_result);
+
+	if (SPI_processed > 0)
+	{
+		bool isnull = false;
+		Datum val = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+		LWT_ELEMID missing_id = isnull ? 0 : (LWT_ELEMID)DatumGetInt64(val);
+		SPI_freetuptable(SPI_tuptable);
+		lwpgerror("Topology \"%s\" edge %" LWTFMT_ELEMID " was removed during TopoGeo_AddLineStringDetails",
+			  topo_name,
+			  missing_id);
+	}
+	SPI_freetuptable(SPI_tuptable);
+}
+
+static bool
+topogeo_addlinestring_run(FunctionCallInfo fcinfo,
+			  MemoryContext result_ctx,
+			  TOPOGEO_SPLIT_TRACKER *tracker,
+			  LWT_ELEMID **elems_out,
+			  int *nelems_out)
+{
+	text *toponame_text;
+	char *toponame;
+	double tol;
+	GSERIALIZED *geom;
+	LWGEOM *lwgeom;
+	LWLINE *ln;
+	int max_new_edges = -1; /* defaults to unlimited */
+	int pre_flavor;
+	TOPOGEO_SPLIT_TRACKER *prev_tracker;
+	MemoryContext oldcontext;
+	LWT_TOPOLOGY *volatile topo = NULL;
+	LWT_ELEMID *volatile elems = NULL;
+	bool automatic;
+	bool volatile completed = false;
+	char errmsg_buf[128];
+	const char *err = NULL;
+
+	*elems_out = NULL;
+	*nelems_out = -1;
+
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2))
+	{
+		lwpgerror("SQL/MM Spatial exception - null argument");
+		return false;
+	}
+
+	if (PG_NARGS() > 3 && !PG_ARGISNULL(3))
+		max_new_edges = PG_GETARG_INT32(3);
+
+	toponame_text = PG_GETARG_TEXT_P(0);
+	toponame = text_to_cstring(toponame_text);
+	PG_FREE_IF_COPY(toponame_text, 0);
+
+	geom = PG_GETARG_GSERIALIZED_P(1);
+	lwgeom = lwgeom_from_gserialized(geom);
+	ln = lwgeom_as_lwline(lwgeom);
+	tol = PG_GETARG_FLOAT8(2);
+
+	if (!ln)
+	{
+		char typebuf[32];
+		_lwtype_upper_name(lwgeom_get_type(lwgeom), typebuf, 32);
+		snprintf(errmsg_buf,
+			 sizeof(errmsg_buf),
+			 "Invalid geometry type (%s) passed to TopoGeo_AddLinestring, expected LINESTRING",
+			 typebuf);
+		err = errmsg_buf;
+	}
+	else if (tol < 0 && tol != -1)
+	{
+		err = "Tolerance must be -1 or >=0 ";
+	}
+	else if (SPI_OK_CONNECT != SPI_connect())
+	{
+		err = "Could not connect to SPI";
+	}
+
+	if (err || !ln)
+	{
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 1);
+		pfree(toponame);
+		if (err)
+			lwpgerror("%s", err);
+		return false;
+	}
+
+	pre_flavor = be_data.topoLoadFailMessageFlavor;
+	prev_tracker = be_data.split_tracker;
+	oldcontext = CurrentMemoryContext;
+	automatic = tol == -1 || (PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4));
+	if (tracker)
+	{
+		tracker->parent_ctx = result_ctx;
+		tracker->prev_tracker = prev_tracker;
+		tracker->target_topo = NULL;
+		tracker->target_topo_id = 0;
+	}
+
+	be_data.last_loaded_topo = NULL;
+	topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
+	toponame = NULL;
+	if (!topo)
+	{
+		PG_FREE_IF_COPY(geom, 1);
+		return false;
+	}
+
+	/* Nothing to do if line is empty */
+	if (lwline_is_empty(ln))
+	{
+		*nelems_out = 0;
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 1);
+		lwt_FreeTopology(topo);
+		be_data.last_loaded_topo = NULL;
+		SPI_finish();
+		return false;
+	}
+
+	PG_TRY();
+	{
+		char *topo_name = NULL;
+		MemoryContextSwitchTo(result_ctx);
+		if (tracker)
+		{
+			tracker->target_topo = be_data.last_loaded_topo;
+			tracker->target_topo_id =
+			    be_data.last_loaded_topo ? be_data.last_loaded_topo->id : 0;
+			if (tracker->target_topo && tracker->target_topo->name)
+				topo_name = MemoryContextStrdup(oldcontext, tracker->target_topo->name);
+			be_data.split_tracker = tracker;
+		}
+		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
+		elems = lwt_AddLineWithSnap(topo, ln, tol, nelems_out, max_new_edges, automatic);
+		POSTGIS_DEBUG(1, "lwt_AddLine returned");
+		if (tracker && *nelems_out >= 0)
+		{
+			MemoryContextSwitchTo(oldcontext);
+			topogeo_check_edges_exist(topo_name, elems, *nelems_out, tracker);
+		}
+		if (topo_name)
+			pfree(topo_name);
+		completed = true;
+	}
+	PG_FINALLY();
+	{
+		be_data.topoLoadFailMessageFlavor = pre_flavor;
+		be_data.split_tracker = tracker ? tracker->prev_tracker : prev_tracker;
+		if (!completed && tracker)
+			split_tracker_destroy(tracker);
+		MemoryContextSwitchTo(oldcontext);
+	}
+	PG_END_TRY();
+
+	lwgeom_free(lwgeom);
+	PG_FREE_IF_COPY(geom, 1);
+	if (topo)
+		lwt_FreeTopology(topo);
+	be_data.last_loaded_topo = NULL;
+
+	POSTGIS_DEBUG(1, "TopoGeo_AddLinestring calling SPI_finish");
+	SPI_finish();
+
+	if (!topo || *nelems_out < 0)
+		return false;
+
+	*elems_out = elems;
+	return true;
+}
+
+/*  TopoGeo_AddLinestring(atopology, line, tolerance, max_edges) */
 Datum TopoGeo_AddLinestring(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeo_AddLinestring);
 Datum
 TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 {
-	text *toponame_text;
-	char *toponame;
-	double tol;
-	LWT_ELEMID *elems;
-	int nelems;
-	GSERIALIZED *geom;
-	LWGEOM *lwgeom;
-	LWLINE *ln;
-	int max_new_edges = -1; /* defaults to unlimited */
-	LWT_TOPOLOGY *topo;
 	FuncCallContext *funcctx;
 	MemoryContext oldcontext, newcontext;
 	FACEEDGESSTATE *state;
@@ -5389,104 +6136,23 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 
 	if (SRF_IS_FIRSTCALL())
 	{
-		bool automatic;
+		LWT_ELEMID *elems = NULL;
+		int nelems = 0;
 
 		POSTGIS_DEBUG(1, "TopoGeo_AddLinestring first call");
 		funcctx = SRF_FIRSTCALL_INIT();
 		newcontext = funcctx->multi_call_memory_ctx;
 
-		if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2))
-		{
-			lwpgerror("SQL/MM Spatial exception - null argument");
+		if (!topogeo_addlinestring_run(fcinfo, newcontext, NULL, &elems, &nelems))
 			PG_RETURN_NULL();
-		}
-
-		if (PG_NARGS() > 3 && !PG_ARGISNULL(3))
-		{
-			max_new_edges = PG_GETARG_INT32(3);
-		}
-
-		toponame_text = PG_GETARG_TEXT_P(0);
-		toponame = text_to_cstring(toponame_text);
-		PG_FREE_IF_COPY(toponame_text, 0);
-
-		geom = PG_GETARG_GSERIALIZED_P(1);
-		lwgeom = lwgeom_from_gserialized(geom);
-		ln = lwgeom_as_lwline(lwgeom);
-		if (!ln)
-		{
-			{
-				char buf[32];
-				_lwtype_upper_name(lwgeom_get_type(lwgeom), buf, 32);
-				lwgeom_free(lwgeom);
-				PG_FREE_IF_COPY(geom, 1);
-				lwpgerror(
-				    "Invalid geometry type (%s) passed to "
-				    "TopoGeo_AddLinestring, expected LINESTRING",
-				    buf);
-				PG_RETURN_NULL();
-			}
-		}
-
-		tol = PG_GETARG_FLOAT8(2);
-		if (tol < 0 && tol != -1)
-		{
-			lwgeom_free(lwgeom);
-			PG_FREE_IF_COPY(geom, 1);
-			lwpgerror("Tolerance must be -1 or >=0 ");
-			PG_RETURN_NULL();
-		}
-
-		if (SPI_OK_CONNECT != SPI_connect())
-		{
-			lwgeom_free(lwgeom);
-			PG_FREE_IF_COPY(geom, 1);
-			lwpgerror("Could not connect to SPI");
-			PG_RETURN_NULL();
-		}
-
-		topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
-		if (!topo)
-			PG_RETURN_NULL();
-
-		/* Nothing to do if line is empty */
-		if (lwline_is_empty(ln))
-		{
-			lwgeom_free(lwgeom);
-			PG_FREE_IF_COPY(geom, 1);
-			lwt_FreeTopology(topo);
-			SPI_finish();
-			PG_RETURN_NULL();
-		}
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
-
-		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
-		automatic = tol == -1 || (PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4));
-		elems = lwt_AddLineWithSnap(topo, ln, tol, &nelems, max_new_edges, automatic);
-		POSTGIS_DEBUG(1, "lwt_AddLine returned");
-		lwgeom_free(lwgeom);
-		PG_FREE_IF_COPY(geom, 1);
-		lwt_FreeTopology(topo);
-
-		if (nelems < 0)
-		{
-			/* should never reach this point, as lwerror would raise an exception */
-			SPI_finish();
-			PG_RETURN_NULL();
-		}
-
 		state = lwalloc(sizeof(FACEEDGESSTATE));
 		state->elems = elems;
 		state->nelems = nelems;
 		state->curr = 0;
 		funcctx->user_fctx = state;
-
-		POSTGIS_DEBUG(1, "TopoGeo_AddLinestring calling SPI_finish");
-
 		MemoryContextSwitchTo(oldcontext);
-
-		SPI_finish();
 	}
 
 	POSTGIS_DEBUG(1, "Per-call invocation");
@@ -5510,9 +6176,123 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 	id = state->elems[state->curr++];
 	POSTGIS_DEBUGF(1, "TopoGeo_AddLinestring: cur:%d, val:%" LWTFMT_ELEMID, state->curr - 1, id);
 
-	result = Int64GetDatum((int64)id);
+	result = Int64GetDatum(id);
 
 	SRF_RETURN_NEXT(funcctx, result);
+}
+
+/*  TopoGeo_AddLineStringDetails(atopology, line, tolerance, max_edges) */
+Datum TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddLineStringDetails);
+Datum
+TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
+{
+	FuncCallContext *funcctx;
+	MemoryContext oldcontext, newcontext;
+	TOPOGEO_LINESTRING_DETAILS_STATE *state;
+	HeapTuple tuple;
+	Datum values[4];
+	bool isnull[4] = {false, false, false, false};
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		TOPOGEO_SPLIT_TRACKER tracker = {0};
+		LWT_ELEMID *elems = NULL;
+		int nelems = 0;
+		bool ok;
+
+		funcctx = SRF_FIRSTCALL_INIT();
+		newcontext = funcctx->multi_call_memory_ctx;
+
+		oldcontext = MemoryContextSwitchTo(newcontext);
+		if (get_call_result_type(fcinfo, NULL, &funcctx->tuple_desc) != TYPEFUNC_COMPOSITE)
+		{
+			MemoryContextSwitchTo(oldcontext);
+			ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("function returning record called in context that cannot accept type record")));
+		}
+		funcctx->tuple_desc = BlessTupleDesc(funcctx->tuple_desc);
+		MemoryContextSwitchTo(oldcontext);
+
+		ok = topogeo_addlinestring_run(fcinfo, newcontext, &tracker, &elems, &nelems);
+
+		oldcontext = MemoryContextSwitchTo(newcontext);
+		split_tracker_destroy_htabs(&tracker);
+		state = palloc0(sizeof(TOPOGEO_LINESTRING_DETAILS_STATE));
+		if (ok && (nelems > 0 || tracker.nsplits > 0))
+		{
+			state->elems = elems;
+			state->nelems = nelems;
+			state->splits = tracker.splits;
+			state->nsplits = tracker.nsplits;
+			state->input_label = cstring_to_text("input");
+			state->split_label = cstring_to_text("split");
+
+			if (tracker.nsplits > 1)
+				qsort(tracker.splits, tracker.nsplits, sizeof(TOPOGEO_SPLIT_ENTRY), cmp_split_entry);
+
+			for (uint32_t i = 0; i < tracker.nsplits; ++i)
+			{
+				TOPOGEO_SPLIT_ENTRY *entry = &tracker.splits[i];
+				if (entry->npieces > 1)
+					qsort(entry->pieces, entry->npieces, sizeof(LWT_ELEMID), cmp_elemid);
+			}
+		}
+		else
+		{
+			split_tracker_destroy(&tracker);
+			if (nelems > 0 && elems)
+				lwfree(elems);
+		}
+
+		funcctx->user_fctx = state;
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	funcctx = SRF_PERCALL_SETUP();
+	state = funcctx->user_fctx;
+
+	if (state->elem_idx < state->nelems)
+	{
+		LWT_ELEMID sid = state->elems[state->elem_idx++];
+		values[0] = PointerGetDatum(state->input_label);
+		isnull[1] = true;
+		values[2] = Int64GetDatum(sid < 0 ? -sid : sid);
+		values[3] = Int64GetDatum(sid);
+		tuple = heap_form_tuple(funcctx->tuple_desc, values, isnull);
+		SRF_RETURN_NEXT(funcctx, HeapTupleGetDatum(tuple));
+	}
+
+	while (state->split_idx < state->nsplits && state->piece_idx >= state->splits[state->split_idx].npieces)
+	{
+		if (state->splits[state->split_idx].pieces)
+			pfree(state->splits[state->split_idx].pieces);
+		state->split_idx++;
+		state->piece_idx = 0;
+	}
+
+	if (state->split_idx < state->nsplits)
+	{
+		const TOPOGEO_SPLIT_ENTRY *entry = &state->splits[state->split_idx];
+		values[0] = PointerGetDatum(state->split_label);
+		values[1] = Int64GetDatum(entry->old_edge);
+		values[2] = Int64GetDatum(entry->pieces[state->piece_idx++]);
+		isnull[3] = true;
+		tuple = heap_form_tuple(funcctx->tuple_desc, values, isnull);
+		SRF_RETURN_NEXT(funcctx, HeapTupleGetDatum(tuple));
+	}
+
+	if (state->splits)
+		pfree(state->splits);
+	if (state->input_label)
+		pfree(state->input_label);
+	if (state->split_label)
+		pfree(state->split_label);
+	if (state->nelems > 0)
+		lwfree(state->elems);
+	pfree(state);
+	SRF_RETURN_DONE(funcctx);
 }
 
 /*  _TopoGeo_AddLinestringNoFace(atopology, point, tolerance) */

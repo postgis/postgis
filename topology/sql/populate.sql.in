@@ -798,6 +798,20 @@ CREATE OR REPLACE FUNCTION topology._TopoGeo_AddLineString(atopology varchar, al
   LANGUAGE 'c' VOLATILE;
 
 --{
+--  TopoGeo_AddLineStringDetails(toponame, linegeom, tolerance, max_edges)
+--
+--  Add a LineString into a topology and report inserted line edges and split
+--  side effects on pre-existing edges.
+--
+-- Availability: 3.8.0
+--
+CREATE OR REPLACE FUNCTION topology.TopoGeo_AddLineStringDetails(atopology varchar, aline geometry, tolerance float8 DEFAULT -1, max_edges int DEFAULT -1)
+	RETURNS TABLE(event text, old_edge bigint, edge bigint, signed_edge bigint) AS
+	'MODULE_PATHNAME', 'TopoGeo_AddLineStringDetails'
+  LANGUAGE 'c' VOLATILE;
+--} TopoGeo_AddLineStringDetails
+
+--{
 --  TopoGeo_AddPolygon(toponame, polygeom, tolerance)
 --
 --  Add a Polygon into a topology
