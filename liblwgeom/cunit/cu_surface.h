@@ -19,6 +19,7 @@
 
 /* Test functions */
 void triangle_parse(void);
+void triangle_slope(void);
 void tin_parse(void);
 void polyhedralsurface_parse(void);
 void surface_dimension(void);
