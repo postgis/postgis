@@ -22,13 +22,15 @@
 #include "utils/hsearch.h"   /* for HTAB */
 #include "utils/array.h"     /* for ArrayType */
 #include "utils/typcache.h"  /* for lookup_rowtype_tupdesc */
-#include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
+#include "catalog/namespace.h" /* for get_namespace_oid */
+#include "catalog/pg_type.h"   /* for INT4OID, TEXTOID, REGCLASSOID */
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
 #include "access/xact.h"         /* for RegisterXactCallback */
 #include "executor/executor.h"   /* for GetAttributeByName() */
 #include "funcapi.h"             /* for FuncCallContext */
 #include "executor/spi.h"        /* this is what you need to work with SPI */
+#include "utils/syscache.h"      /* for GetSysCacheOid2 */
 #include "inttypes.h"            /* for PRId64 */
 #include "../postgis_config.h"
 
@@ -535,6 +537,142 @@ _lwtype_upper_name(int type, char *buf, size_t buflen)
 		*ptr = pg_ascii_toupper(*ptr);
 		++ptr;
 	}
+}
+
+PG_FUNCTION_INFO_V1(AsTopoJSONRow);
+Datum
+AsTopoJSONRow(PG_FUNCTION_ARGS)
+{
+	Datum composite;
+	HeapTupleHeader td;
+	Oid tupType;
+	int32 tupTypmod;
+	TupleDesc tupdesc;
+	HeapTupleData tmptup = {0};
+	char *topogeom_column = NULL;
+	Oid topo_nsp;
+	Oid topogeom_oid;
+	int topogeom_attnum = -1;
+	bool wrong_type = false;
+	Datum topogeom = 0;
+	Datum values[2];
+	Oid argtypes[2];
+	char nulls[2] = {' ', ' '};
+	bool isnull = true;
+	int spi_result;
+	text *result = NULL;
+	MemoryContext oldcontext = CurrentMemoryContext;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	composite = PG_GETARG_DATUM(0);
+	if (!PG_ARGISNULL(1))
+	{
+		topogeom_column = text_to_cstring(PG_GETARG_TEXT_PP(1));
+		if (!topogeom_column[0])
+		{
+			pfree(topogeom_column);
+			topogeom_column = NULL;
+		}
+	}
+
+	topo_nsp = get_namespace_oid("topology", true);
+	if (!OidIsValid(topo_nsp))
+		ereport(ERROR, (errmsg("could not resolve topology schema")));
+
+	topogeom_oid =
+	    GetSysCacheOid2(TYPENAMENSP, Anum_pg_type_oid, CStringGetDatum("topogeometry"), ObjectIdGetDatum(topo_nsp));
+	if (!OidIsValid(topogeom_oid))
+		ereport(ERROR, (errmsg("could not resolve topology.TopoGeometry type")));
+
+	td = DatumGetHeapTupleHeader(composite);
+	tupType = HeapTupleHeaderGetTypeId(td);
+	tupTypmod = HeapTupleHeaderGetTypMod(td);
+	tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
+
+	tmptup.t_len = HeapTupleHeaderGetDatumLength(td);
+	ItemPointerSetInvalid(&tmptup.t_self);
+	tmptup.t_tableOid = InvalidOid;
+	tmptup.t_data = td;
+
+	for (int i = 0; i < tupdesc->natts; i++)
+	{
+		Form_pg_attribute att = TupleDescAttr(tupdesc, i);
+
+		if (att->attisdropped)
+			continue;
+
+		if (topogeom_column && strcmp(NameStr(att->attname), topogeom_column) != 0)
+			continue;
+
+		if (getBaseType(att->atttypid) == topogeom_oid)
+		{
+			topogeom_attnum = i + 1;
+			topogeom = heap_getattr(&tmptup, topogeom_attnum, tupdesc, &isnull);
+			break;
+		}
+
+		if (topogeom_column)
+		{
+			wrong_type = true;
+			break;
+		}
+	}
+
+	ReleaseTupleDesc(tupdesc);
+
+	if (wrong_type)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("column \"%s\" is not of type topology.TopoGeometry", topogeom_column)));
+
+	if (topogeom_attnum < 0)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 topogeom_column ? errmsg("topology.TopoGeometry column \"%s\" does not exist", topogeom_column)
+					 : errmsg("record contains no topology.TopoGeometry column")));
+
+	if (topogeom_column)
+		pfree(topogeom_column);
+
+	if (isnull)
+		PG_RETURN_NULL();
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "could not connect to SPI manager");
+
+	values[0] = topogeom;
+	argtypes[0] = topogeom_oid;
+	argtypes[1] = REGCLASSOID;
+	if (PG_ARGISNULL(2))
+		nulls[1] = 'n';
+	else
+		values[1] = ObjectIdGetDatum(PG_GETARG_OID(2));
+
+	spi_result = SPI_execute_with_args("SELECT topology.AsTopoJSON($1, $2)", 2, argtypes, values, nulls, false, 1);
+	if (spi_result != SPI_OK_SELECT || SPI_processed != 1)
+	{
+		SPI_finish();
+		elog(ERROR, "unexpected return (%d) from topology.AsTopoJSON", spi_result);
+	}
+
+	{
+		Datum json_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+
+		if (!isnull)
+		{
+			MemoryContextSwitchTo(oldcontext);
+			result = DatumGetTextPCopy(json_datum);
+		}
+	}
+
+	SPI_finish();
+
+	if (!result)
+		PG_RETURN_NULL();
+
+	PG_RETURN_TEXT_P(result);
 }
 
 /* Return an lwalloc'ed geometrical representation of the box */

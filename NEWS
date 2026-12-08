@@ -176,6 +176,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Bioeconomy Research (NIBIO); fixed by Darafei Praliaskouski)
  - #2103, GT-392, shp2pgsql can load Shapefiles directly into TopoGeometry
           columns (Darafei Praliaskouski)
+ - #5205, GT-380, [topology] Allow AsTopoJSON to take a feature record
+          (Darafei Praliaskouski)
 
 * Bug Fixes *
 
