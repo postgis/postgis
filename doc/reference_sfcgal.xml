@@ -1206,7 +1206,7 @@ FROM solids;</programlisting>
         <refsection>
             <title>Examples</title>
         <para>Union two overlapping octagonal prisms.</para>
-        <programlisting language="sql">WITH bases AS (
+        <programlisting language="sql" role="documented-output">WITH bases AS (
   SELECT ST_Buffer(ST_Point(0::double precision, 0::double precision), 3, 2) AS first_base,
          ST_Buffer(ST_Point(0::double precision, 0::double precision), 3, 2) AS second_base
 ), solids AS (
