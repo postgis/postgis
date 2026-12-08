@@ -18,6 +18,7 @@
 --   OPERATOR &&(TopoGeometry, TopoGeometry)
 --   FUNCTION overlaps(TopoGeometry, TopoGeometry)
 --   FUNCTION intersects(TopoGeometry, TopoGeometry)
+--   FUNCTION InteriorsIntersect(TopoGeometry, TopoGeometry)
 --   FUNCTION equals(TopoGeometry, TopoGeometry)
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -490,6 +491,16 @@ END
 $$
 LANGUAGE 'plpgsql' STABLE STRICT;
 --} intersects(TopoGeometry, TopoGeometry)
+
+--{
+-- InteriorsIntersect(TopoGeometry, TopoGeometry)
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.InteriorsIntersect(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+  RETURNS bool
+  AS 'MODULE_PATHNAME', 'TopoGeometry_interiors_intersect'
+  LANGUAGE 'c' STABLE STRICT;
+--} InteriorsIntersect(TopoGeometry, TopoGeometry)
 
 --{
 --  equals(TopoGeometry, TopoGeometry)

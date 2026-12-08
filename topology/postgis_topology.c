@@ -31,6 +31,7 @@
 #include "funcapi.h"             /* for FuncCallContext */
 #include "executor/spi.h"        /* this is what you need to work with SPI */
 #include "utils/syscache.h"      /* for GetSysCacheOid2 */
+#include "utils/guc.h"           /* for NewGUCNestLevel, set_config_option, AtEOXact_GUC */
 #include "inttypes.h"            /* for PRId64 */
 #include "../postgis_config.h"
 
@@ -9571,4 +9572,574 @@ TopoGeometry_overlaps(PG_FUNCTION_ARGS)
 	gbox_float_round(&box1);
 	gbox_float_round(&box2);
 	PG_RETURN_BOOL(gbox_overlaps_2d(&box1, &box2) == LW_TRUE);
+}
+
+typedef struct {
+	int32 topology_id;
+	bool topology_isnull;
+	int32 layer_id;
+	int64 id;
+	int32 type;
+} TopoIIGeomInfo;
+
+typedef struct {
+	int32 layer_id;
+	int32 level;
+	bool valid;
+} TopoIILayerEntry;
+
+typedef struct {
+	int32 topology_id;
+	bool valid;
+	char *name;
+	char *quoted_name;
+	SPIPlanPtr puntal_plan;
+	SPIPlanPtr areal_plan;
+	SPIPlanPtr lineal_plan;
+	TopoIILayerEntry *layers;
+	uint32_t nlayers;
+	uint32_t cap_layers;
+} TopoIITopoEntry;
+
+typedef struct {
+	MemoryContextCallback reset_cb;
+	MemoryContext mcxt;
+	TimestampTz xact_start;
+	CommandId cid;
+	bool have_stamp;
+	char *postgis_schema_quoted;
+	char *safe_search_path;
+	SPIPlanPtr topo_plan;
+	SPIPlanPtr layer_plan;
+	SPIPlanPtr relate_plan;
+	Oid relate_tg_oid;
+	TopoIITopoEntry *topos;
+	uint32_t ntopos;
+	uint32_t cap_topos;
+} TopoIICache;
+
+static void __attribute__((noreturn, format(printf, 1, 2)))
+topo_ii_spi_error(const char *fmt, ...)
+{
+	char buf[512];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	SPI_finish();
+	ereport(ERROR, (errmsg("%s", buf)));
+}
+
+static void
+topo_ii_free_plan(SPIPlanPtr *plan)
+{
+	if (*plan)
+	{
+		SPI_freeplan(*plan);
+		*plan = NULL;
+	}
+}
+
+static void
+topo_ii_free_topo_plans(TopoIITopoEntry *entry)
+{
+	topo_ii_free_plan(&entry->puntal_plan);
+	topo_ii_free_plan(&entry->areal_plan);
+	topo_ii_free_plan(&entry->lineal_plan);
+}
+
+static void
+topo_ii_cache_cleanup(void *arg)
+{
+	TopoIICache *cache = (TopoIICache *)arg;
+
+	topo_ii_free_plan(&cache->topo_plan);
+	topo_ii_free_plan(&cache->layer_plan);
+	topo_ii_free_plan(&cache->relate_plan);
+	for (uint32_t i = 0; i < cache->ntopos; ++i)
+		topo_ii_free_topo_plans(&cache->topos[i]);
+}
+
+static TopoIICache *
+topo_ii_get_cache(FunctionCallInfo fcinfo)
+{
+	TopoIICache *cache = NULL;
+	TimestampTz xact_start = GetCurrentTransactionStartTimestamp();
+	CommandId cid = GetCurrentCommandId(false);
+
+	if (fcinfo->flinfo && fcinfo->flinfo->fn_extra)
+		cache = (TopoIICache *)fcinfo->flinfo->fn_extra;
+
+	if (!cache)
+	{
+		MemoryContext mcxt = fcinfo->flinfo ? fcinfo->flinfo->fn_mcxt : CurrentMemoryContext;
+		cache = (TopoIICache *)MemoryContextAllocZero(mcxt, sizeof(TopoIICache));
+		cache->mcxt = mcxt;
+		cache->reset_cb.func = topo_ii_cache_cleanup;
+		cache->reset_cb.arg = cache;
+		MemoryContextRegisterResetCallback(mcxt, &cache->reset_cb);
+		if (fcinfo->flinfo)
+			fcinfo->flinfo->fn_extra = cache;
+	}
+
+	if (!cache->have_stamp || cache->xact_start != xact_start || cache->cid != cid)
+	{
+		for (uint32_t i = 0; i < cache->ntopos; ++i)
+		{
+			cache->topos[i].valid = false;
+			for (uint32_t j = 0; j < cache->topos[i].nlayers; ++j)
+				cache->topos[i].layers[j].valid = false;
+		}
+		cache->xact_start = xact_start;
+		cache->cid = cid;
+		cache->have_stamp = true;
+	}
+
+	return cache;
+}
+
+static SPIPlanPtr
+topo_ii_prepare_plan(const char *sql, int nargs, Oid *argtypes)
+{
+	SPIPlanPtr plan = SPI_prepare(sql, nargs, argtypes);
+	if (!plan)
+		topo_ii_spi_error("Unexpected return (%d) preparing InteriorsIntersect query: %s", SPI_result, sql);
+	if (SPI_keepplan(plan) != 0)
+	{
+		SPI_freeplan(plan);
+		topo_ii_spi_error("Failed to keep InteriorsIntersect query plan");
+	}
+	return plan;
+}
+
+static void
+topo_ii_exec_select(SPIPlanPtr plan, Datum *values, int limit, const char *err_ctx)
+{
+	int rc = SPI_execute_plan(plan, values, NULL, false, limit);
+	if (rc != SPI_OK_SELECT)
+		topo_ii_spi_error("Unexpected return (%d) %s", rc, err_ctx);
+}
+
+static void
+topo_ii_extract_info(HeapTupleHeader tg, TopoIIGeomInfo *out)
+{
+	bool isnull;
+	Datum val;
+
+	val = GetAttributeByNum(tg, 1, &isnull);
+	out->topology_isnull = isnull;
+	out->topology_id = isnull ? 0 : DatumGetInt32(val);
+
+	val = GetAttributeByNum(tg, 2, &isnull);
+	if (isnull)
+		topo_ii_spi_error("Invalid TopoGeometry: layer_id is NULL");
+	out->layer_id = DatumGetInt32(val);
+
+	val = GetAttributeByNum(tg, 3, &isnull);
+	if (isnull)
+		topo_ii_spi_error("Invalid TopoGeometry: id is NULL");
+	out->id = DatumGetInt64(val);
+
+	val = GetAttributeByNum(tg, 4, &isnull);
+	if (isnull)
+		topo_ii_spi_error("Invalid TopoGeometry: type is NULL");
+	out->type = DatumGetInt32(val);
+}
+
+static TopoIITopoEntry *
+topo_ii_get_topo_entry(TopoIICache *cache, int32 topology_id)
+{
+	TopoIITopoEntry *entry = NULL;
+	Datum values[1];
+	Datum name_datum;
+	bool isnull;
+	char *name;
+
+	for (uint32_t i = 0; i < cache->ntopos; ++i)
+	{
+		if (cache->topos[i].topology_id == topology_id)
+		{
+			entry = &cache->topos[i];
+			break;
+		}
+	}
+
+	if (entry && entry->valid)
+		return entry;
+
+	if (!cache->topo_plan)
+	{
+		Oid argtypes[1] = {INT4OID};
+		cache->topo_plan =
+		    topo_ii_prepare_plan("SELECT name FROM topology.topology WHERE id = $1", 1, argtypes);
+	}
+
+	values[0] = Int32GetDatum(topology_id);
+	topo_ii_exec_select(cache->topo_plan, values, 1, "looking up topology");
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		topo_ii_spi_error("Invalid TopoGeometry (unexistent topology id %d)", topology_id);
+	}
+
+	name_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	name = isnull ? NULL : TextDatumGetCString(name_datum);
+	if (!name)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		topo_ii_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
+	}
+
+	{
+		MemoryContext oldcontext = MemoryContextSwitchTo(cache->mcxt);
+		if (!entry)
+		{
+			if (cache->ntopos == cache->cap_topos)
+			{
+				uint32_t new_cap = cache->cap_topos ? cache->cap_topos * 2 : 4;
+				cache->topos = cache->topos ? repalloc(cache->topos, sizeof(TopoIITopoEntry) * new_cap)
+							    : palloc(sizeof(TopoIITopoEntry) * new_cap);
+				cache->cap_topos = new_cap;
+			}
+			entry = &cache->topos[cache->ntopos++];
+			memset(entry, 0, sizeof(TopoIITopoEntry));
+			entry->topology_id = topology_id;
+		}
+		else if (strcmp(entry->name, name) != 0)
+		{
+			topo_ii_free_topo_plans(entry);
+			pfree(entry->name);
+			pfree(entry->quoted_name);
+			entry->name = NULL;
+		}
+		if (!entry->name)
+		{
+			entry->name = pstrdup(name);
+			entry->quoted_name = pstrdup(quote_identifier(name));
+		}
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	entry->valid = true;
+	pfree(name);
+	SPI_freetuptable(SPI_tuptable);
+	return entry;
+}
+
+static int32
+topo_ii_get_layer_level(TopoIICache *cache, TopoIITopoEntry *topo, int32 layer_id)
+{
+	TopoIILayerEntry *lentry = NULL;
+	Datum values[2];
+	Datum dat;
+	bool isnull;
+	int32 level;
+
+	for (uint32_t i = 0; i < topo->nlayers; ++i)
+	{
+		if (topo->layers[i].layer_id == layer_id)
+		{
+			lentry = &topo->layers[i];
+			break;
+		}
+	}
+
+	if (lentry && lentry->valid)
+		return lentry->level;
+
+	if (!cache->layer_plan)
+	{
+		Oid argtypes[2] = {INT4OID, INT4OID};
+		cache->layer_plan = topo_ii_prepare_plan(
+		    "SELECT level FROM topology.layer WHERE topology_id = $1 AND layer_id = $2", 2, argtypes);
+	}
+
+	values[0] = Int32GetDatum(topo->topology_id);
+	values[1] = Int32GetDatum(layer_id);
+	topo_ii_exec_select(cache->layer_plan, values, 1, "looking up topology layer");
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		topo_ii_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
+	}
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	level = isnull ? 0 : DatumGetInt32(dat);
+	SPI_freetuptable(SPI_tuptable);
+
+	if (!lentry)
+	{
+		MemoryContext oldcontext = MemoryContextSwitchTo(cache->mcxt);
+		if (topo->nlayers == topo->cap_layers)
+		{
+			uint32_t new_cap = topo->cap_layers ? topo->cap_layers * 2 : 4;
+			topo->layers = topo->layers ? repalloc(topo->layers, sizeof(TopoIILayerEntry) * new_cap)
+						    : palloc(sizeof(TopoIILayerEntry) * new_cap);
+			topo->cap_layers = new_cap;
+		}
+		lentry = &topo->layers[topo->nlayers++];
+		lentry->layer_id = layer_id;
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	lentry->level = level;
+	lentry->valid = true;
+	return level;
+}
+
+static bool
+topo_ii_run_shared_elem_fast(TopoIITopoEntry *topo, const TopoIIGeomInfo *info1, const TopoIIGeomInfo *info2)
+{
+	SPIPlanPtr *plan_slot = (info1->type == 1) ? &topo->puntal_plan : &topo->areal_plan;
+	Datum values[4] = {Int32GetDatum(info1->layer_id),
+			   Int64GetDatum(info1->id),
+			   Int32GetDatum(info2->layer_id),
+			   Int64GetDatum(info2->id)};
+	bool intersects;
+
+	if (!*plan_slot)
+	{
+		Oid argtypes[4] = {INT4OID, INT8OID, INT4OID, INT8OID};
+		StringInfoData sql;
+
+		initStringInfo(&sql);
+		appendStringInfo(&sql,
+				 "SELECT 1 "
+				 "FROM %1$s.relation r1 "
+				 "JOIN %1$s.relation r2 ON r2.element_id = r1.element_id "
+				 "WHERE r1.layer_id = $1 AND r1.topogeo_id = $2 AND r1.element_type = %2$d "
+				 "  AND r2.layer_id = $3 AND r2.topogeo_id = $4 AND r2.element_type = %2$d "
+				 "LIMIT 1",
+				 topo->quoted_name,
+				 info1->type);
+		*plan_slot = topo_ii_prepare_plan(sql.data, 4, argtypes);
+		pfree(sql.data);
+	}
+
+	topo_ii_exec_select(*plan_slot, values, 1, "checking shared topology element");
+	intersects = SPI_processed > 0;
+	SPI_freetuptable(SPI_tuptable);
+	return intersects;
+}
+
+/*
+ * Return 1 if the two level-0 lineal TopoGeometries share any edge (guaranteed
+ * interior intersection), 0 if they share neither edges nor endpoint nodes
+ * (guaranteed disjoint), or 2 if they share at least one endpoint node without
+ * sharing an edge (caller must fall back to ST_Relate for crossing/T-junction/
+ * closed-loop semantics).
+ */
+static int32
+topo_ii_check_lineal_fast(TopoIITopoEntry *topo, const TopoIIGeomInfo *info1, const TopoIIGeomInfo *info2)
+{
+	Datum values[4] = {Int32GetDatum(info1->layer_id),
+			   Int64GetDatum(info1->id),
+			   Int32GetDatum(info2->layer_id),
+			   Int64GetDatum(info2->id)};
+	Datum dat;
+	bool isnull;
+	int32 status;
+
+	if (!topo->lineal_plan)
+	{
+		Oid argtypes[4] = {INT4OID, INT8OID, INT4OID, INT8OID};
+		StringInfoData sql;
+
+		initStringInfo(&sql);
+		appendStringInfo(&sql,
+				 "WITH r1 AS ("
+				 "  SELECT pg_catalog.abs(r.element_id) AS edge_id "
+				 "  FROM %1$s.relation r "
+				 "  WHERE r.layer_id = $1 AND r.topogeo_id = $2 AND r.element_type = 2"
+				 "), "
+				 "r2 AS ("
+				 "  SELECT pg_catalog.abs(r.element_id) AS edge_id "
+				 "  FROM %1$s.relation r "
+				 "  WHERE r.layer_id = $3 AND r.topogeo_id = $4 AND r.element_type = 2"
+				 "), "
+				 "n1 AS ("
+				 "  SELECT e.start_node AS node_id FROM r1 JOIN %1$s.edge_data e ON e.edge_id = "
+				 "r1.edge_id "
+				 "  UNION ALL "
+				 "  SELECT e.end_node AS node_id FROM r1 JOIN %1$s.edge_data e ON e.edge_id = "
+				 "r1.edge_id"
+				 "), "
+				 "n2 AS ("
+				 "  SELECT e.start_node AS node_id FROM r2 JOIN %1$s.edge_data e ON e.edge_id = "
+				 "r2.edge_id "
+				 "  UNION ALL "
+				 "  SELECT e.end_node AS node_id FROM r2 JOIN %1$s.edge_data e ON e.edge_id = "
+				 "r2.edge_id"
+				 ") "
+				 "SELECT CASE "
+				 "  WHEN EXISTS (SELECT 1 FROM r1 JOIN r2 ON r1.edge_id = r2.edge_id) THEN 1 "
+				 "  WHEN EXISTS (SELECT 1 FROM n1 JOIN n2 ON n1.node_id = n2.node_id) THEN 2 "
+				 "  ELSE 0 "
+				 "END",
+				 topo->quoted_name);
+		topo->lineal_plan = topo_ii_prepare_plan(sql.data, 4, argtypes);
+		pfree(sql.data);
+	}
+
+	topo_ii_exec_select(topo->lineal_plan, values, 1, "checking lineal topology relations");
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		return 0;
+	}
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	status = isnull ? 0 : DatumGetInt32(dat);
+	SPI_freetuptable(SPI_tuptable);
+	return status;
+}
+
+static void
+topo_ii_ensure_postgis_schema(TopoIICache *cache)
+{
+	int rc;
+	Datum dat;
+	bool isnull;
+	char *schema_quoted;
+	MemoryContext oldcontext;
+	StringInfoData sp;
+
+	if (cache->postgis_schema_quoted)
+		return;
+
+	rc = SPI_execute(
+	    "SELECT pg_catalog.quote_ident(n.nspname) "
+	    "FROM pg_catalog.pg_proc p "
+	    "JOIN pg_catalog.pg_type t ON t.oid = p.prorettype "
+	    "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+	    "WHERE p.oid = 'topology.geometry(topology.topogeometry)'::pg_catalog.regprocedure",
+	    true,
+	    1);
+	if (rc != SPI_OK_SELECT || SPI_processed == 0)
+		topo_ii_spi_error("Could not determine PostGIS schema for topology.Geometry");
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	schema_quoted = isnull ? NULL : TextDatumGetCString(dat);
+	SPI_freetuptable(SPI_tuptable);
+	if (!schema_quoted)
+		topo_ii_spi_error("Could not determine PostGIS schema for topology.Geometry");
+
+	oldcontext = MemoryContextSwitchTo(cache->mcxt);
+	cache->postgis_schema_quoted = pstrdup(schema_quoted);
+	initStringInfo(&sp);
+	appendStringInfo(&sp, "pg_catalog, %s, topology, pg_temp", cache->postgis_schema_quoted);
+	cache->safe_search_path = sp.data;
+	MemoryContextSwitchTo(oldcontext);
+
+	pfree(schema_quoted);
+}
+
+static bool
+topo_ii_relate_fallback(TopoIICache *cache, Datum tg1_datum, Datum tg2_datum, Oid tg_oid)
+{
+	Datum values[2] = {tg1_datum, tg2_datum};
+	int save_nestlevel;
+	Datum dat;
+	bool isnull;
+	bool ret;
+
+	topo_ii_ensure_postgis_schema(cache);
+
+	if (!cache->relate_plan || cache->relate_tg_oid != tg_oid)
+	{
+		Oid argtypes[2] = {tg_oid, tg_oid};
+		StringInfoData sql;
+
+		topo_ii_free_plan(&cache->relate_plan);
+		initStringInfo(&sql);
+		appendStringInfo(&sql,
+				 "SELECT %s.ST_Relate(topology.Geometry($1), topology.Geometry($2), 'T********')",
+				 cache->postgis_schema_quoted);
+		cache->relate_plan = topo_ii_prepare_plan(sql.data, 2, argtypes);
+		cache->relate_tg_oid = tg_oid;
+		pfree(sql.data);
+	}
+
+	save_nestlevel = NewGUCNestLevel();
+	set_config_option(
+	    "search_path", cache->safe_search_path, PGC_USERSET, PGC_S_SESSION, GUC_ACTION_SAVE, true, 0, false);
+
+	topo_ii_exec_select(cache->relate_plan, values, 1, "evaluating ST_Relate fallback");
+	ret = false;
+	if (SPI_processed > 0)
+	{
+		dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+		ret = !isnull && DatumGetBool(dat);
+	}
+	SPI_freetuptable(SPI_tuptable);
+
+	AtEOXact_GUC(true, save_nestlevel);
+	return ret;
+}
+
+Datum TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeometry_interiors_intersect);
+Datum
+TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
+{
+	Datum tg1_datum = PG_GETARG_DATUM(0);
+	Datum tg2_datum = PG_GETARG_DATUM(1);
+	HeapTupleHeader tg1 = DatumGetHeapTupleHeader(tg1_datum);
+	HeapTupleHeader tg2 = DatumGetHeapTupleHeader(tg2_datum);
+	TopoIICache *cache;
+	TopoIIGeomInfo info1;
+	TopoIIGeomInfo info2;
+	TopoIITopoEntry *topo;
+	int32 level1;
+	int32 level2;
+	bool result;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+	{
+		lwpgerror("Could not connect to SPI manager");
+		PG_RETURN_NULL();
+	}
+
+	topo_ii_extract_info(tg1, &info1);
+	topo_ii_extract_info(tg2, &info2);
+
+	if (info1.topology_isnull != info2.topology_isnull ||
+	    (!info1.topology_isnull && info1.topology_id != info2.topology_id))
+		topo_ii_spi_error("Cannot compare TopoGeometries from different topologies");
+	if (info1.topology_isnull)
+		topo_ii_spi_error("Invalid TopoGeometry: topology_id is NULL");
+
+	cache = topo_ii_get_cache(fcinfo);
+	topo = topo_ii_get_topo_entry(cache, info1.topology_id);
+	level1 = topo_ii_get_layer_level(cache, topo, info1.layer_id);
+	level2 = (info2.layer_id == info1.layer_id) ? level1 : topo_ii_get_layer_level(cache, topo, info2.layer_id);
+
+	if (info1.type < 1 || info1.type > 4)
+		topo_ii_spi_error("Invalid TopoGeometries (unknown type %d)", info1.type);
+	if (info2.type < 1 || info2.type > 4)
+		topo_ii_spi_error("Invalid TopoGeometries (unknown type %d)", info2.type);
+
+	if (level1 == 0 && level2 == 0 && info1.type == info2.type && (info1.type == 1 || info1.type == 3))
+	{
+		result = topo_ii_run_shared_elem_fast(topo, &info1, &info2);
+	}
+	else if (level1 == 0 && level2 == 0 && info1.type == 2 && info2.type == 2)
+	{
+		int32 lineal_status = topo_ii_check_lineal_fast(topo, &info1, &info2);
+		if (lineal_status == 1)
+			result = true;
+		else if (lineal_status == 0)
+			result = false;
+		else
+			result = topo_ii_relate_fallback(cache, tg1_datum, tg2_datum, HeapTupleHeaderGetTypeId(tg1));
+	}
+	else
+	{
+		result = topo_ii_relate_fallback(cache, tg1_datum, tg2_datum, HeapTupleHeaderGetTypeId(tg1));
+	}
+
+	SPI_finish();
+	PG_RETURN_BOOL(result);
 }
