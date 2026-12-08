@@ -146,10 +146,12 @@ without touching all band data.
 
 ## WKB And HexWKB
 
-`raster_in` and `raster_out`, implemented by `RASTER_in` and `RASTER_out` in
+`raster_in`, `raster_out`, `raster_recv`, and `raster_send`, implemented by
+`RASTER_in`, `RASTER_out`, `RASTER_recv`, and `RASTER_to_bytea` in
 `raster/rt_pg/rtpg_inout.c`, use HexWKB for the SQL type's textual input and
-output. `ST_AsWKB`, `ST_AsBinary`, `ST_AsHexWKB`, `ST_RastFromWKB`, and
-`ST_RastFromHexWKB` are implemented through `raster/rt_pg/rtpg_wkb.c`.
+output and WKB for PostgreSQL's binary protocol. `ST_AsWKB`, `ST_AsBinary`,
+`ST_AsHexWKB`, `ST_RastFromWKB`, and `ST_RastFromHexWKB` are implemented through
+`raster/rt_pg/rtpg_wkb.c`.
 
 The WKB reader and writer live in `raster/rt_core/rt_wkb.c`. WKB starts with an
 endianness byte and version number, then writes the raster header fields from

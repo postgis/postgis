@@ -1037,6 +1037,19 @@ rt_raster rt_raster_new(uint32_t width, uint32_t height);
 rt_raster rt_raster_from_wkb(const uint8_t *wkb, uint32_t wkbsize);
 
 /**
+ * Construct an rt_raster from a binary WKB representation, rejecting invalid
+ * endianness flags and trailing unparsed bytes.
+ *
+ * @param wkb : an octet stream
+ * @param wkbsize : size (in bytes) of the wkb octet stream
+ *
+ * @return an rt_raster or NULL on error (out of memory or
+ *         malformed WKB).
+ *
+ */
+rt_raster rt_raster_from_wkb_strict(const uint8_t *wkb, uint32_t wkbsize);
+
+/**
  * Construct an rt_raster from a text HEXWKB representation
  *
  * @param hexwkb : an hex-encoded stream
@@ -1082,6 +1095,9 @@ char *rt_raster_to_hexwkb(rt_raster raster, int outasin, uint32_t *hexwkbsize);
  * @param raster : the raster to destroy
  */
 void rt_raster_destroy(rt_raster raster);
+
+/* Destroy a raster that owns its bands, such as a deserialized raster. */
+void rt_raster_destroy_with_bands(rt_raster raster);
 
 /* Get number of bands */
 uint16_t rt_raster_get_num_bands(rt_raster raster);

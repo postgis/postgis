@@ -1,1 +1,11 @@
 NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
+raster_recv|raster_send
+t
+8|0
+/tmp/rt_bytea_outdb.tif|t|256|0
+10|20|4326
+ERROR:  rt_raster_from_wkb: wkb size (3) < min size (61)
+ERROR:  rt_raster_from_wkb: Invalid endianness 2
+ERROR:  rt_raster_from_wkb: WKB version 1 unsupported
+ERROR:  rt_raster_from_wkb: 4 bytes of WKB remained unparsed
+0

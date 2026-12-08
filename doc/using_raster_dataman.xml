@@ -639,6 +639,25 @@ SQL
 	</orderedlist>
     </section>
 
+    <section xml:id="RT_Binary_IO">
+      <title>Transferring rasters in binary format</title>
+      <para>PostgreSQL clients can use binary parameters and results for
+        <type>raster</type> values. PostgreSQL also uses the same type hooks
+        for raster columns in <command>COPY</command> with
+        <literal>FORMAT binary</literal>. Each raster value is transferred as
+        raster Well-Known Binary (WKB), the format used by
+        <xref linkend="RT_ST_AsBinary"/> and <xref linkend="RT_ST_RastFromWKB"/>.</para>
+      <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      <para>The send function returns the same bytes as
+        <function>ST_AsWKB</function> with its default arguments.</para>
+      <programlisting language="sql">SELECT raster_send(rast) = ST_AsWKB(rast) AS same_wkb
+FROM (SELECT ST_MakeEmptyRaster(2, 2, 0, 0, 1) AS rast) AS example;</programlisting>
+      <screen> same_wkb
+----------
+ t
+(1 row)</screen>
+    </section>
+
     <section xml:id="RT_OutDB_Check">
       <title>Checking registered out-db rasters</title>
       <para>After loading a GeoTIFF into <varname>raster_tiles</varname> with

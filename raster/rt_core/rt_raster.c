@@ -2111,7 +2111,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
  * rt_raster_from_gdal_dataset()
  ******************************************************************************/
 
-static void
+void
 rt_raster_destroy_with_bands(rt_raster raster)
 {
 	uint16_t band_count;
