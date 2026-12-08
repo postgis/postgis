@@ -2158,11 +2158,25 @@ CREATE OR REPLACE FUNCTION ST_RotateX(geometry,float8)
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateX(geomA geometry, rotRadians float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateX'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_RotateY(geometry,float8)
 	RETURNS geometry
 	AS 'SELECT @extschema@.ST_Affine($1,  cos($2), 0, sin($2),  0, 1, 0,  -sin($2), 0, cos($2), 0,  0, 0)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateY(geomA geometry, rotRadians float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateY'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
@@ -2177,6 +2191,20 @@ CREATE OR REPLACE FUNCTION ST_Translate(geometry,float8,float8)
 	RETURNS geometry
 	AS 'SELECT @extschema@.ST_Translate($1, $2, $3, 0)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateXYZ(geomA geometry, rotRadiansX float8, rotRadiansY float8, rotRadiansZ float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateXYZ'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateXYZ(geomA geometry, rotRadiansX float8, rotRadiansY float8, rotRadiansZ float8)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateXYZ'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 2.2.0
