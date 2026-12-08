@@ -1,0 +1,61 @@
+street R1 signs|2|1|1
+street R1 signs|2|2|1
+street R2 signs|2|3|1
+street R4 signs count|0
+sign S1 streets|3|1|2
+parcel P1 streets|3|1|2
+parcel P5 streets count|0
+street R3 parcels count|0
+parcel P5 parcels|P5
+null 4-arg|0
+null 2-arg|0
+null target 2-arg|0
+empty tg|0
+missing tg_id|0
+ERROR:  Topology 'no_such_topo' does not exist
+ERROR:  Layer 999 does not exist
+ERROR:  Layer 999 does not exist
+ERROR:  Invalid TopoGeometry (unexistent topology id 999999)
+Topology 'city_data' dropped
+neg-edge poly->line|1
+neg-edge poly->line|3
+neg-edge line->poly|1
+isolated node->poly|0
+hier2->poly|1
+poly->hier2|1
+coll->poly|1
+poly->coll|1|4
+same-stmt 4-arg|1
+same-stmt 2-arg|1
+shadowed search_path|1
+shadowed search_path|3
+empty search_path|1
+empty search_path|3
+1
+3
+1
+Topology 'My "Weird" ''Topo''' dropped
+large_ids 4-arg|2|3000000001
+large_ids 4-arg|2|3000000002
+large_ids 2-arg|1|3000000001
+Topology 'big_topo' dropped
+internal_edge_topo invalid count|0
+internal edge same face|1
+area_f1->lines|line_boundary
+area_f1->lines|line_hole
+line_internal->polys|0
+area_f1->pts|pt_boundary
+area_f1->pts|pt_hole
+pt_internal->polys|0
+line_boundary->polys|area_f1
+line_boundary->polys|area_multi
+area_multi->lines|line_boundary
+line_hole->polys|area_f1
+line_hole->polys|area_f2
+pt_hole->polys|area_f1
+pt_hole->polys|area_f2
+area_hier->lines|line_boundary
+line_hole->hpolys|0
+pt_hole->hpolys|0
+line_boundary->hpolys|area_hier
+Topology 'internal_edge_topo' dropped

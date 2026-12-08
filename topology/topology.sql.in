@@ -83,6 +83,11 @@
 --    topological elements of the given TopoGeometry (primitive
 --    elements)
 --
+-- FUNCTION GetRelatedTopoGeom(toponame, layer_id, topogeom_id, target_layer_id)
+-- FUNCTION GetRelatedTopoGeom(TopoGeometry, target_layer_id)
+--    Returns a set of TopoGeometry objects from target_layer_id sharing
+--    at least one topology node with the given TopoGeometry.
+--
 -- FUNCTION ValidateTopology(toponame)
 --    Run validity checks on the topology, returning, for each
 --    detected error, a 3-columns row containing error string
@@ -1104,6 +1109,253 @@ $$
 LANGUAGE 'sql' STABLE STRICT;
 
 --} GetTopoGeomElements()
+
+--{
+-- GetRelatedTopoGeom(toponame, layer_id, tg_id, target_layer_id)
+-- GetRelatedTopoGeom(TopoGeometry, target_layer_id)
+--
+-- Returns a set of TopoGeometry objects from target_layer_id sharing at least
+-- one topology node with the given TopoGeometry.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.GetRelatedTopoGeom(toponame varchar, layer_id integer, tg_id bigint, target_layer_id integer)
+  RETURNS SETOF topology.TopoGeometry
+AS
+$$
+DECLARE
+  topoid integer;
+  lyr topology.layer;
+  target_lyr topology.layer;
+  rec RECORD;
+  ret topology.TopoGeometry;
+  query text;
+BEGIN
+  SELECT id INTO topoid
+    FROM topology.topology WHERE name = toponame;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Topology % does not exist', pg_catalog.quote_literal(toponame);
+  END IF;
+
+  SELECT * INTO lyr
+    FROM topology.layer l
+    WHERE l.topology_id = topoid
+      AND l.layer_id = GetRelatedTopoGeom.layer_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Layer % does not exist', layer_id;
+  END IF;
+
+  SELECT * INTO target_lyr
+    FROM topology.layer l
+    WHERE l.topology_id = topoid
+      AND l.layer_id = GetRelatedTopoGeom.target_layer_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Layer % does not exist', target_layer_id;
+  END IF;
+
+  query := pg_catalog.format($fmt$
+    WITH RECURSIVE
+      src_elems(element_type, element_id, level) AS (
+        SELECT r.element_type, pg_catalog.abs(r.element_id)::bigint, l.level
+        FROM %1$I.relation r
+        JOIN topology.layer l
+          ON l.topology_id = $1 AND l.layer_id = r.layer_id
+        WHERE r.layer_id = $2 AND r.topogeo_id = $3
+        UNION
+        SELECT r.element_type, pg_catalog.abs(r.element_id)::bigint, l.level
+        FROM src_elems s
+        JOIN %1$I.relation r
+          ON s.level > 0 AND r.layer_id = s.element_type AND r.topogeo_id = s.element_id
+        JOIN topology.layer l
+          ON l.topology_id = $1 AND l.layer_id = r.layer_id
+      ),
+      src_faces(face_id) AS (
+        SELECT DISTINCT s.element_id
+        FROM src_elems s
+        WHERE s.level = 0 AND s.element_type = 3 AND s.element_id != 0
+      ),
+      -- A face-set boundary edge has exactly one side in the set; internal
+      -- dangling edges (left_face = right_face) and shared interior edges
+      -- between two faces of the same TopoGeometry are excluded.
+      source_nodes(node_id) AS (
+        SELECT s.element_id
+        FROM src_elems s
+        WHERE s.level = 0 AND s.element_type = 1
+        UNION
+        SELECT v.n::bigint
+        FROM src_elems s
+        JOIN %1$I.edge_data e
+          ON s.level = 0 AND s.element_type = 2 AND e.edge_id = s.element_id
+        CROSS JOIN LATERAL (VALUES (e.start_node), (e.end_node)) AS v(n)
+        UNION
+        SELECT v.n::bigint
+        FROM src_faces sf
+        JOIN %1$I.edge_data e
+          ON (e.left_face = sf.face_id OR e.right_face = sf.face_id)
+         AND e.left_face != e.right_face
+        CROSS JOIN LATERAL (VALUES (e.start_node), (e.end_node)) AS v(n)
+        WHERE (EXISTS (SELECT 1 FROM src_faces lf WHERE lf.face_id = e.left_face))
+           <> (EXISTS (SELECT 1 FROM src_faces rf WHERE rf.face_id = e.right_face))
+      ),
+      incident_edges AS (
+        SELECT DISTINCT e.edge_id, e.left_face, e.right_face
+        FROM source_nodes sn
+        JOIN %1$I.edge_data e
+          ON e.start_node = sn.node_id OR e.end_node = sn.node_id
+      ),
+      target_layers(layer_id, level, child_id) AS (
+        SELECT l.layer_id, l.level, l.child_id
+        FROM topology.layer l
+        WHERE l.topology_id = $1 AND l.layer_id = $4
+        UNION
+        SELECT c.layer_id, c.level, c.child_id
+        FROM target_layers tl
+        JOIN topology.layer c
+          ON tl.level > 0 AND c.topology_id = $1 AND c.layer_id = tl.child_id
+      ),
+      direct_primitives(element_type, element_id) AS (
+        SELECT 1, sn.node_id
+        FROM source_nodes sn
+        UNION
+        SELECT 2, ie.edge_id::bigint
+        FROM incident_edges ie
+      ),
+      direct_matched(layer_id, topogeo_id) AS (
+        SELECT r.layer_id, r.topogeo_id::bigint
+        FROM direct_primitives dp
+        JOIN %1$I.relation r
+          ON r.element_type = dp.element_type
+         AND r.element_id = ANY(
+           CASE WHEN dp.element_type = 2
+             THEN ARRAY[dp.element_id, -dp.element_id]
+             ELSE ARRAY[dp.element_id]
+           END
+         )
+        JOIN target_layers tl
+          ON tl.layer_id = r.layer_id AND tl.level = 0
+        UNION
+        SELECT r.layer_id, r.topogeo_id::bigint
+        FROM direct_matched dm
+        JOIN %1$I.relation r
+          ON r.element_type = dm.layer_id
+         AND r.element_id IN (dm.topogeo_id, -dm.topogeo_id)
+        JOIN target_layers tl
+          ON tl.layer_id = r.layer_id AND tl.level > 0
+      ),
+      candidate_faces(face_id) AS (
+        SELECT DISTINCT vf.f::bigint
+        FROM incident_edges ie
+        CROSS JOIN LATERAL (VALUES (ie.left_face), (ie.right_face)) AS vf(f)
+        WHERE ie.left_face != ie.right_face
+          AND vf.f != 0
+      ),
+      face_matched(layer_id, topogeo_id) AS (
+        SELECT r.layer_id, r.topogeo_id::bigint
+        FROM candidate_faces cf
+        JOIN %1$I.relation r
+          ON r.element_type = 3
+         AND r.element_id = cf.face_id
+        JOIN target_layers tl
+          ON tl.layer_id = r.layer_id AND tl.level = 0
+        UNION
+        SELECT r.layer_id, r.topogeo_id::bigint
+        FROM face_matched fm
+        JOIN %1$I.relation r
+          ON r.element_type = fm.layer_id
+         AND r.element_id IN (fm.topogeo_id, -fm.topogeo_id)
+        JOIN target_layers tl
+          ON tl.layer_id = r.layer_id AND tl.level > 0
+      ),
+      face_candidates(topogeo_id) AS (
+        SELECT DISTINCT fm.topogeo_id
+        FROM face_matched fm
+        WHERE fm.layer_id = $4
+          AND NOT EXISTS (
+            SELECT 1 FROM direct_matched dm
+            WHERE dm.layer_id = $4 AND dm.topogeo_id = fm.topogeo_id
+          )
+      ),
+      cand_elems(root_id, element_type, element_id, level) AS (
+        SELECT fc.topogeo_id, r.element_type, pg_catalog.abs(r.element_id)::bigint, l.level
+        FROM face_candidates fc
+        JOIN %1$I.relation r
+          ON r.layer_id = $4 AND r.topogeo_id = fc.topogeo_id
+        JOIN topology.layer l
+          ON l.topology_id = $1 AND l.layer_id = r.layer_id
+        UNION
+        SELECT ce.root_id, r.element_type, pg_catalog.abs(r.element_id)::bigint, l.level
+        FROM cand_elems ce
+        JOIN %1$I.relation r
+          ON ce.level > 0 AND r.layer_id = ce.element_type AND r.topogeo_id = ce.element_id
+        JOIN topology.layer l
+          ON l.topology_id = $1 AND l.layer_id = r.layer_id
+      ),
+      cand_faces(root_id, face_id) AS (
+        SELECT DISTINCT ce.root_id, ce.element_id
+        FROM cand_elems ce
+        WHERE ce.level = 0 AND ce.element_type = 3 AND ce.element_id != 0
+      ),
+      verified_face_candidates(topogeo_id) AS (
+        SELECT fc.topogeo_id
+        FROM face_candidates fc
+        WHERE EXISTS (
+          SELECT 1
+          FROM incident_edges ie
+          WHERE ie.left_face != ie.right_face
+            AND (EXISTS (
+              SELECT 1 FROM cand_faces cf
+              WHERE cf.root_id = fc.topogeo_id AND cf.face_id = ie.left_face
+            )) <> (EXISTS (
+              SELECT 1 FROM cand_faces cf
+              WHERE cf.root_id = fc.topogeo_id AND cf.face_id = ie.right_face
+            ))
+        )
+      )
+    SELECT dm.topogeo_id
+    FROM direct_matched dm
+    WHERE dm.layer_id = $4
+    UNION
+    SELECT vfc.topogeo_id
+    FROM verified_face_candidates vfc
+    ORDER BY 1
+    $fmt$,
+    toponame
+  );
+
+  FOR rec IN EXECUTE query USING topoid, layer_id, tg_id, target_layer_id
+  LOOP
+    ret.topology_id = topoid;
+    ret.layer_id = target_layer_id;
+    ret.id = rec.topogeo_id;
+    ret.type = target_lyr.feature_type;
+    RETURN NEXT ret;
+  END LOOP;
+
+  RETURN;
+END;
+$$
+LANGUAGE 'plpgsql' VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.GetRelatedTopoGeom(tg topology.TopoGeometry, target_layer_id integer)
+  RETURNS SETOF topology.TopoGeometry
+AS
+$$
+DECLARE
+  toponame varchar;
+BEGIN
+  toponame := topology.GetTopologyName(tg.topology_id);
+  IF toponame IS NULL THEN
+    RAISE EXCEPTION 'Invalid TopoGeometry (unexistent topology id %)', tg.topology_id;
+  END IF;
+  RETURN QUERY
+    SELECT * FROM topology.GetRelatedTopoGeom(toponame,
+      tg.layer_id, tg.id, target_layer_id);
+  RETURN;
+END;
+$$
+LANGUAGE 'plpgsql' VOLATILE STRICT;
+
+--} GetRelatedTopoGeom()
 
 --{
 -- Geometry(TopoGeometry)
