@@ -1,0 +1,155 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- Recompute the next_left_edge and next_right_edge links of edges incident
+-- to nodes selected by the optional bounding box.
+--
+-- Returns number of updated edge rows.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.RecomputeEdgeLinking(
+  atopology text,
+  bbox GEOMETRY DEFAULT NULL
+)
+RETURNS BIGINT AS
+$BODY$
+DECLARE
+  topo topology.topology;
+  postgis_schema name;
+  bbox_srid integer;
+  sql TEXT;
+  updatedEdges BIGINT;
+BEGIN
+  IF pg_catalog.current_setting('transaction_isolation')
+    NOT IN ('read committed', 'read uncommitted')
+  THEN
+    RAISE EXCEPTION
+      'RecomputeEdgeLinking requires READ COMMITTED transaction isolation';
+  END IF;
+
+  topo := topology.findTopology(atopology);
+  IF topo.id IS NULL THEN
+    RAISE EXCEPTION 'Could not find topology "%"', atopology;
+  END IF;
+
+  SELECT n.nspname
+  FROM pg_catalog.pg_type t
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE t.oid = pg_catalog.pg_typeof(bbox)
+  INTO postgis_schema;
+
+  IF bbox IS NOT NULL THEN
+    EXECUTE pg_catalog.format('SELECT %I.ST_SRID($1)', postgis_schema) USING bbox INTO bbox_srid;
+    IF bbox_srid IS DISTINCT FROM topo.srid THEN
+      RAISE EXCEPTION 'Geometry SRID (%) does not match topology SRID (%)', bbox_srid, topo.srid;
+    END IF;
+  END IF;
+
+  EXECUTE pg_catalog.format('LOCK TABLE %I.edge_data IN SHARE ROW EXCLUSIVE MODE', topo.name);
+
+  sql := pg_catalog.format(
+    $$
+      WITH
+      nodes AS (
+        SELECT node_id
+        FROM %1$I.node
+        WHERE containing_face IS NULL
+        AND (
+          $1 IS NULL
+          OR geom OPERATOR(%2$I.&&) $1
+        )
+      ),
+      edge_star AS (
+        SELECT
+          n.node_id,
+          e.edge_id,
+          e.geom
+        FROM %1$I.edge_data e
+        JOIN nodes n ON e.start_node = n.node_id
+          UNION ALL
+        SELECT
+          n.node_id,
+          -e.edge_id AS edge_id,
+          e.geom
+        FROM %1$I.edge_data e
+        JOIN nodes n ON e.end_node = n.node_id
+      ),
+      sorted_stars AS (
+        SELECT
+          node_id,
+          topology._SortEdgeEnds(
+            pg_catalog.array_agg(edge_id),
+            pg_catalog.array_agg(geom)
+          ) AS sorted_ids
+        FROM edge_star
+        GROUP BY node_id
+      ),
+      sequenced_edge_star AS (
+        SELECT
+          s.node_id,
+          u.edge_id,
+          u.seq
+        FROM sorted_stars s
+        CROSS JOIN LATERAL pg_catalog.unnest(s.sorted_ids) WITH ORDINALITY AS u(edge_id, seq)
+      ),
+      links AS (
+        SELECT
+          edge_id,
+          COALESCE(
+            lead(edge_id) OVER (
+              PARTITION BY node_id
+              ORDER BY seq
+            ),
+            first_value(edge_id) OVER (
+              PARTITION BY node_id
+              ORDER BY seq
+            )
+          ) AS next_edge
+        FROM sequenced_edge_star
+      ),
+      edge_links AS (
+        SELECT
+          pg_catalog.abs(edge_id) AS edge_id,
+          pg_catalog.max(next_edge) FILTER (WHERE edge_id < 0) AS next_left_edge,
+          pg_catalog.max(next_edge) FILTER (WHERE edge_id > 0) AS next_right_edge
+        FROM links
+        GROUP BY pg_catalog.abs(edge_id)
+      ),
+      updated AS (
+        UPDATE %1$I.edge_data e
+        SET
+          next_left_edge = COALESCE(el.next_left_edge, e.next_left_edge),
+          abs_next_left_edge = COALESCE(pg_catalog.abs(el.next_left_edge), e.abs_next_left_edge),
+          next_right_edge = COALESCE(el.next_right_edge, e.next_right_edge),
+          abs_next_right_edge = COALESCE(pg_catalog.abs(el.next_right_edge), e.abs_next_right_edge)
+        FROM edge_links el
+        WHERE e.edge_id = el.edge_id
+        AND (
+          e.next_left_edge IS DISTINCT FROM COALESCE(el.next_left_edge, e.next_left_edge)
+          OR e.abs_next_left_edge IS DISTINCT FROM COALESCE(pg_catalog.abs(el.next_left_edge), e.abs_next_left_edge)
+          OR e.next_right_edge IS DISTINCT FROM COALESCE(el.next_right_edge, e.next_right_edge)
+          OR e.abs_next_right_edge IS DISTINCT FROM COALESCE(pg_catalog.abs(el.next_right_edge), e.abs_next_right_edge)
+        )
+        RETURNING e.edge_id
+      )
+      SELECT pg_catalog.count(*) FROM updated
+    $$,
+    topo.name,
+    postgis_schema
+  );
+
+  EXECUTE sql INTO updatedEdges USING bbox;
+  RETURN updatedEdges;
+END
+$BODY$
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, pg_temp;

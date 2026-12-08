@@ -3861,6 +3861,75 @@ SELECT topology.AddFace(
 		  </refsection>
 	</refentry>
 
+	<refentry xml:id="TP_RecomputeEdgeLinking">
+	  <refnamediv>
+		<refname>RecomputeEdgeLinking</refname>
+		<refpurpose>Recomputes topology edge-linking fields.</refpurpose>
+	  </refnamediv>
+
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>bigint <function>RecomputeEdgeLinking</function></funcdef>
+			<paramdef><type>text</type> <parameter>atopology</parameter></paramdef>
+			<paramdef choice="opt"><type>geometry</type> <parameter>bbox</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+
+	  <refsection>
+		<title>Description</title>
+		<para>
+Recomputes the <varname>next_left_edge</varname>,
+<varname>abs_next_left_edge</varname>, <varname>next_right_edge</varname>,
+and <varname>abs_next_right_edge</varname> fields for edges incident to
+topology nodes selected by the optional <varname>bbox</varname> bounding box.
+When no bounding box is provided, links are recomputed for all non-isolated
+nodes in the topology.  When <varname>bbox</varname> is provided, its SRID
+must match the topology SRID; otherwise an error is raised.
+        </para>
+
+        <para>
+The function relies on correct edge endpoint metadata
+(<varname>start_node</varname> and <varname>end_node</varname>) and edge
+geometry direction.  It repairs edge-linking invalidities reported by
+<xref linkend="ValidateTopology"/>, but it does not repair broken node
+membership, edge geometry, or face labels.
+        </para>
+
+        <para>
+The function requires <literal>READ COMMITTED</literal> transaction isolation
+(an error is raised under stricter isolation levels such as
+<literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal>) and
+acquires a <literal>SHARE ROW EXCLUSIVE</literal> lock on
+<varname>&lt;topology&gt;.edge_data</varname> for the remainder of the
+transaction, blocking concurrent modifications to <varname>edge_data</varname>
+before reading incident edges.
+        </para>
+
+        <para>The return value is the number of edge rows updated.</para>
+
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">SELECT topology.RecomputeEdgeLinking('ma_topo');</programlisting>
+<screen> recomputeedgelinking
+----------------------
+                    2
+</screen>
+	  </refsection>
+
+		  <refsection>
+			<title>See Also</title>
+			<para>
+<xref linkend="ValidateTopology"/>,
+<xref linkend="GetNodeEdges"/>
+            </para>
+		  </refsection>
+	</refentry>
+
 	<refentry xml:id="TP_RemoveUnusedPrimitives">
 	  <refnamediv>
 		<refname>RemoveUnusedPrimitives</refname>

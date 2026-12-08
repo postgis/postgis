@@ -1,0 +1,50 @@
+ERROR:  Could not find topology "non-existent"
+ERROR:  Could not find topology "<NULL>"
+ERROR:  RecomputeEdgeLinking requires READ COMMITTED transaction isolation
+#4942.full.before|8
+#4942.full.updated|6
+#4942.full.idempotent|0
+#4942.full.after|---||
+#4942.trigger.exists|1
+#4942.abs.before|9|f|t
+#4942.abs.before|19|t|f
+#4942.abs.updated|2
+#4942.abs.after|9|t|t
+#4942.abs.after|19|t|t
+#4942.notrig.updated|1
+#4942.notrig.after|9|t|0
+#4942.bbox.empty|0
+#4942.bbox.disjoint|0
+#4942.bbox.updated|4
+#4942.bbox.remaining|---||
+#4942.bbox.remaining|invalid next_left_edge|3|-3
+#4942.bbox.remaining|invalid next_left_edge|25|-25
+#4942.bbox.remaining|invalid next_right_edge|3|2
+#4942.bbox.remaining|invalid next_right_edge|25|25
+#4942.bbox.srid_mismatch.before|1|-1|1
+ERROR:  Geometry SRID (4326) does not match topology SRID (3857)
+#4942.bbox.srid_mismatch.after_err|1|-1|1
+#4942.bbox.srid_match.updated|1
+#4942.bbox.srid_match.after|0
+#4942.single_end.before|-19|22
+#4942.single_end.updated|1
+#4942.single_end.after|-19|-22
+#4942.empty_sp.null_bbox|2
+#4942.empty_sp.untyped_null|0
+#4942.empty_sp.name_arg|0
+#4942.empty_sp.idempotent|0
+#4942.shadow_sp.prep|1
+#4942.shadow_sp.val|0
+#4942.iso_only|0
+#4942.loops.before|t
+#4942.loops.updated|5
+#4942.loops.after|0
+#4942.3d.before|t
+#4942.3d.updated|4
+#4942.3d.after|0
+#4942.par.before|t
+#4942.par.updated|4
+#4942.par.after|0
+#4942.1e308.before|t
+#4942.1e308.updated|3
+#4942.1e308.after|0
