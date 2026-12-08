@@ -111,6 +111,125 @@ SELECT check_changes('ex_hole_snap');
 DROP FUNCTION check_changes(text,boolean);
 SELECT DropTopology('city_data');
 
+-- Exercise both #3319 candidate paths: face 1 is covered despite its MBR
+-- crossing the polygon hole, while face 2 has its whole MBR covered, and
+-- exterior boundary-touching / hole faces are excluded.
+SELECT 'mbr_paths.start', topology.CreateTopology('mbr_paths', 0, 0) > 0;
+SELECT 'mbr_paths.inner', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_paths', 'POLYGON((0 0,0 10,10 10,10 0,0 0))'::geometry
+) AS id;
+SELECT 'mbr_paths.small', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_paths', 'POLYGON((-4 0,-4 2,-2 2,-2 0,-4 0))'::geometry
+) AS id;
+SELECT 'mbr_paths.outside', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_paths', 'POLYGON((15 0,15 10,20 10,20 0,15 0))'::geometry
+) AS id;
+SELECT 'mbr_paths.covered', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_paths',
+  'POLYGON((-5 -5,-5 15,15 15,15 -5,-5 -5),(2 2,8 2,8 8,2 8,2 2))'::geometry
+) AS id;
+WITH input(geom) AS (
+  VALUES (
+    'POLYGON((-5 -5,-5 15,15 15,15 -5,-5 -5),(2 2,8 2,8 8,2 8,2 2))'::geometry
+  )
+)
+SELECT 'mbr_paths.check', f.face_id,
+       ST_Covers(input.geom, f.mbr) AS mbr_covered,
+       ST_Covers(
+         input.geom,
+         topology.ST_GetFaceGeometry('mbr_paths', f.face_id)
+       ) AS face_covered
+FROM input, mbr_paths.face AS f
+WHERE f.face_id > 0
+ORDER BY f.face_id;
+SELECT 'mbr_paths.valid', count(*) FROM topology.ValidateTopology('mbr_paths');
+SELECT 'mbr_paths.end', topology.DropTopology('mbr_paths');
+
+-- #3319: Concave U-shaped polygon over interior, concavity, and boundary-touching faces
+SELECT 'mbr_concave.start', topology.CreateTopology('mbr_concave', 0, 0) > 0;
+SELECT 'mbr_concave.arm', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_concave', 'POLYGON((0.5 0.5,0.5 1.5,9.5 1.5,9.5 0.5,0.5 0.5))'::geometry
+) AS id;
+SELECT 'mbr_concave.cove', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_concave', 'POLYGON((2 2,2 8,8 8,8 2,2 2))'::geometry
+) AS id;
+SELECT 'mbr_concave.out', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_concave', 'POLYGON((10 0,10 10,14 10,14 0,10 0))'::geometry
+) AS id;
+SELECT 'mbr_concave.u', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_concave',
+  'POLYGON((0 0,10 0,10 10,8 10,8 2,2 2,2 10,0 10,0 0))'::geometry
+) AS id;
+SELECT 'mbr_concave.valid', count(*) FROM topology.ValidateTopology('mbr_concave');
+SELECT 'mbr_concave.end', topology.DropTopology('mbr_concave');
+
+-- #3319: Island face inside a holed ring face
+SELECT 'mbr_island.start', topology.CreateTopology('mbr_island', 0, 0) > 0;
+SELECT 'mbr_island.outer', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_island', 'POLYGON((0 0,0 10,10 10,10 0,0 0))'::geometry
+) AS id;
+SELECT 'mbr_island.hole', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_island', 'POLYGON((2 2,2 8,8 8,8 2,2 2))'::geometry
+) AS id;
+SELECT 'mbr_island.only_island', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_island', 'POLYGON((2 2,2 8,8 8,8 2,2 2))'::geometry
+) AS id;
+SELECT 'mbr_island.ring_collar', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_island',
+  'POLYGON((-2 -2,-2 12,12 12,12 -2,-2 -2),(2 2,8 2,8 8,2 8,2 2))'::geometry
+) AS id;
+SELECT 'mbr_island.cover_all', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_island', 'POLYGON((-3 -3,-3 13,13 13,13 -3,-3 -3))'::geometry
+) AS id;
+SELECT 'mbr_island.valid', count(*) FROM topology.ValidateTopology('mbr_island');
+SELECT 'mbr_island.end', topology.DropTopology('mbr_island');
+
+-- #3319: 3D Z, M coordinates, and snapping tolerance
+SELECT 'mbr_3d.start', topology.CreateTopology('mbr_3d', 0, 0.05, true) > 0;
+SELECT 'mbr_3d.base', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_3d', 'POLYGON Z ((0 0 10,0 10 10,10 10 10,10 0 10,0 0 10))'::geometry, 0.05
+) AS id;
+SELECT 'mbr_3d.snap_cover', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_3d',
+  'POLYGON Z ((-0.02 -0.02 20,-0.02 10.02 20,10.02 10.02 20,10.02 -0.02 20,-0.02 -0.02 20))'::geometry,
+  0.05
+) AS id;
+SELECT 'mbr_3d.snap_shrink', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_3d',
+  'POLYGON Z ((0.02 0.02 30,0.02 9.98 30,9.98 9.98 30,9.98 0.02 30,0.02 0.02 30))'::geometry,
+  0.05
+) AS id;
+SELECT 'mbr_3d.valid', count(*) FROM topology.ValidateTopology('mbr_3d');
+SELECT 'mbr_3d.end', topology.DropTopology('mbr_3d');
+
+SELECT 'mbr_m.start', topology.CreateTopology('mbr_m', 0, 0) > 0;
+SELECT 'mbr_m.base', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_m', 'POLYGON M ((0 0 1,0 10 2,10 10 3,10 0 4,0 0 1))'::geometry
+) AS id;
+SELECT 'mbr_m.adj', array_agg(id ORDER BY id)
+FROM topology.TopoGeo_AddPolygon(
+  'mbr_m', 'POLYGON M ((10 0 1,15 0 2,15 10 3,10 10 4,10 0 1))'::geometry
+) AS id;
+SELECT 'mbr_m.valid', count(*) FROM topology.ValidateTopology('mbr_m');
+SELECT 'mbr_m.end', topology.DropTopology('mbr_m');
+
 -- See https://trac.osgeo.org/postgis/ticket/1855
 -- Original submission (more simplifications are
 -- in topogeo_addlinestring.sql)

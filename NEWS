@@ -65,6 +65,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - #3319, GT-424, [topology] Avoid reconstructing face geometry in
+          TopoGeo_AddPolygon when the polygon covers the face MBR
+          (Darafei Praliaskouski)
  - GT-1108, [geometry] SP-GiST ND index scans prune branches by their XY
           bounds: a selective &&& query visited every node before
           (Darafei Praliaskouski)
