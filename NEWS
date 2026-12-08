@@ -129,6 +129,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-593, GH-913, #1689, Document ST_FindExtent (reported by Mike Taves;
           fixed by Darafei Praliaskouski)
+ - #6136, Manual explains why ST_MakeValid merges MultiPolygon members
+          and how to repair them separately
+          (reported by Lars Aksel Opsahl / Norwegian Institute of
+          Bioeconomy Research (NIBIO); fixed by Darafei Praliaskouski)
 
 * Bug Fixes *
 

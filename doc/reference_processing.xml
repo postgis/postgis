@@ -100,7 +100,12 @@ This is only applicable to LINESTRING geometry and does not affect POINT or POLY
 
             <note><para>Buffer can handle invalid inputs and the output is always a valid polygonal geometry.
             Buffering by distance 0 is sometimes used as a way of repairing invalid polygons.
-            <xref linkend="ST_MakeValid"/> is more suitable for this process as it can handle multi-polygons.
+            Buffering by distance 0 and <xref linkend="ST_MakeValid"/> use different algorithms and can
+            return different component types and counts for the same invalid input. Buffer(0) always
+            returns polygonal output; <xref linkend="ST_MakeValid"/> can also retain collapsed line
+            or point components. For a MultiPolygon, MakeValid repairs the complete input, so members
+            that overlap can merge rather than remain separate. See <xref linkend="ST_MakeValid"/>
+            for choosing a repair method and preserving members individually.
             </para></note>
 
             <note><para>Buffering is sometimes used to perform a within-distance search.
