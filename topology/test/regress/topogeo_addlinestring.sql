@@ -1228,3 +1228,283 @@ DEALLOCATE t2994_add_line;
 SELECT 't2994.details.srid0', topology.TopoGeo_AddLineStringDetails('t2994_line4326', 'LINESTRING(0 0, 1 1)'::geometry);
 SELECT 't2994.details.empty_srid0', topology.TopoGeo_AddLineStringDetails('t2994_line4326', 'LINESTRING EMPTY'::geometry);
 SELECT NULL FROM topology.DropTopology('t2994_line4326');
+
+-- See https://trac.osgeo.org/postgis/ticket/6034 and opt-in snap_edges
+SELECT NULL FROM topology.CreateTopology('t6034_default', 4258, 1e-6);
+WITH data AS (
+  SELECT
+    ST_GeomFromEWKB(decode('0102000020A21000001200000068327ABAA20F2E40065043A442D65040921E91F9370F2E40D919AF2C41D6504060224497020F2E4070FDC4B43FD65040D23D9393020F2E40CBFA843C3ED650402E8D07F1FA0E2E4062BC63223DD650407810A1AFEB0E2E40344261663CD650400A826F30CD0E2E4084E48E663CD65040D491F494880E2E40B8821B813DD65040149ACC0E6A0E2E40542DD1903AD650402F99B9F3C90D2E40B0A9B2913AD650400E6FB093940D2E400481E0D539D65040BC705590940D2E40C3DCA55D38D65040D87C88CCA30D2E40F4BE55E536D6504062934948C20D2E409527F06C35D65040EA83FD022D0E2E405BD339B034D65040B2B377793F0F2E40B939AFAE34D65040AE91F5FF5D0F2E4055D2EE9E37D650404C570E7933102E402FF6A19D37D65040', 'hex')) AS long_line
+)
+SELECT NULL FROM data, topology.TopoGeo_AddLinestring('t6034_default', long_line, 1e-6);
+WITH data AS (
+  SELECT ST_GeomFromEWKB(decode('0102000020A2100000030000004C570E7933102E402FF6A19D37D6504068327ABAA20F2E40E8A7839E37D6504068327ABAA20F2E40065043A442D65040', 'hex')) AS short_line
+)
+SELECT NULL FROM data, topology.TopoGeo_AddLinestring('t6034_default', short_line, 1e-6);
+SELECT 't6034.default.nearby', count(*) FROM topology.FindVertexSegmentPairsBelowDistance('t6034_default', 1e-6);
+SELECT 't6034.default.invalid', * FROM topology.ValidateTopology('t6034_default');
+SELECT NULL FROM topology.DropTopology('t6034_default');
+
+SELECT NULL FROM topology.CreateTopology('t6034_snap', 4258, 1e-6);
+WITH data AS (
+  SELECT
+    ST_GeomFromEWKB(decode('0102000020A21000001200000068327ABAA20F2E40065043A442D65040921E91F9370F2E40D919AF2C41D6504060224497020F2E4070FDC4B43FD65040D23D9393020F2E40CBFA843C3ED650402E8D07F1FA0E2E4062BC63223DD650407810A1AFEB0E2E40344261663CD650400A826F30CD0E2E4084E48E663CD65040D491F494880E2E40B8821B813DD65040149ACC0E6A0E2E40542DD1903AD650402F99B9F3C90D2E40B0A9B2913AD650400E6FB093940D2E400481E0D539D65040BC705590940D2E40C3DCA55D38D65040D87C88CCA30D2E40F4BE55E536D6504062934948C20D2E409527F06C35D65040EA83FD022D0E2E405BD339B034D65040B2B377793F0F2E40B939AFAE34D65040AE91F5FF5D0F2E4055D2EE9E37D650404C570E7933102E402FF6A19D37D65040', 'hex')) AS long_line
+)
+SELECT NULL FROM data, topology.TopoGeo_AddLinestring('t6034_snap', long_line, 1e-6);
+WITH data AS (
+  SELECT ST_GeomFromEWKB(decode('0102000020A2100000030000004C570E7933102E402FF6A19D37D6504068327ABAA20F2E40E8A7839E37D6504068327ABAA20F2E40065043A442D65040', 'hex')) AS short_line
+)
+SELECT 't6034.snap.edges', count(*) > 0
+FROM data, topology.TopoGeo_AddLinestring('t6034_snap', short_line, 1e-6, snap_edges => true);
+SELECT 't6034.snap.invalid', * FROM topology.ValidateTopology('t6034_snap');
+SELECT 't6034.snap.nearby', count(*) FROM topology.FindVertexSegmentPairsBelowDistance('t6034_snap', 1e-6);
+SELECT NULL FROM topology.DropTopology('t6034_snap');
+
+-- snap_edges => false keeps existing vertex; snap_edges => true moves it
+SELECT NULL FROM topology.CreateTopology('t6034_vertex_false', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_vertex_false', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_vertex_false', 'LINESTRING(5 1,5 2)'::geometry, 1, snap_edges => false);
+SELECT 't6034.vertex.false', string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM t6034_vertex_false.edge_data;
+SELECT NULL FROM topology.DropTopology('t6034_vertex_false');
+
+SELECT NULL FROM topology.CreateTopology('t6034_vertex_true', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_vertex_true', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_vertex_true', 'LINESTRING(5 1,5 2)'::geometry, 1, snap_edges => true);
+SELECT 't6034.vertex.true', string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM t6034_vertex_true.edge_data;
+SELECT 't6034.vertex.true.invalid', * FROM topology.ValidateTopology('t6034_vertex_true');
+SELECT NULL FROM topology.DropTopology('t6034_vertex_true');
+
+-- snap_edges => NULL, 3D line on 2D topology, restricted search_path, PREPARE, empty line
+SELECT NULL FROM topology.CreateTopology('t6034_hostile', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_hostile', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_hostile', 'LINESTRING EMPTY'::geometry, 1, snap_edges => true);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_hostile', 'LINESTRING(5 1,5 2)'::geometry, 1, snap_edges => NULL);
+SELECT 't6034.hostile.null', string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM t6034_hostile.edge_data;
+SELECT NULL FROM topology.DropTopology('t6034_hostile');
+
+SELECT NULL FROM topology.CreateTopology('t6034_3d_2d', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_3d_2d', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+BEGIN;
+SET LOCAL search_path TO pg_catalog, public;
+PREPARE t6034_prep(varchar, geometry, float8, int, boolean) AS
+  SELECT topology.TopoGeo_AddLinestring($1, $2, $3, $4, $5);
+CREATE TEMP TABLE t6034_prep_out AS
+  EXECUTE t6034_prep('t6034_3d_2d', 'LINESTRING Z (5 1 99,5 2 99)'::geometry, 1, -1, true);
+SELECT 't6034.hostile.prep', count(*) > 0 FROM t6034_prep_out;
+DROP TABLE t6034_prep_out;
+DEALLOCATE t6034_prep;
+COMMIT;
+SELECT 't6034.hostile.3d_2d', string_agg(ST_AsEWKT(geom), '|' ORDER BY edge_id) FROM t6034_3d_2d.edge_data;
+SELECT 't6034.hostile.3d_2d.invalid', * FROM topology.ValidateTopology('t6034_3d_2d');
+SELECT NULL FROM topology.DropTopology('t6034_3d_2d');
+
+SELECT NULL FROM topology.CreateTopology('t6034_node_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_node_collision', 'LINESTRING(0 0,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t6034_node_collision', 'POINT(5 0.5)'::geometry);
+SELECT 't6034.snap.node_collision', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_node_collision',
+  'LINESTRING(5 0.5,5 1)'::geometry,
+  1,
+  snap_edges => true
+);
+SELECT 't6034.snap.node_collision.invalid', * FROM topology.ValidateTopology('t6034_node_collision');
+SELECT NULL FROM topology.DropTopology('t6034_node_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_motion_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_motion_collision', 'LINESTRING(0 0,1 0,100 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t6034_motion_collision', 'POINT(50 0.505050505050505)'::geometry);
+SELECT 't6034.snap.motion_collision', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_motion_collision',
+  'LINESTRING(1 1,1 2)'::geometry,
+  2,
+  snap_edges => true
+);
+SELECT 't6034.snap.motion_collision.invalid', * FROM topology.ValidateTopology('t6034_motion_collision');
+SELECT NULL FROM topology.DropTopology('t6034_motion_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_edge_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_edge_collision', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_edge_collision', 'LINESTRING(5 0.6,5 2)'::geometry);
+SELECT 't6034.snap.edge_collision', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_edge_collision',
+  'LINESTRING(5 1,5 3)'::geometry,
+  1,
+  snap_edges => true
+);
+SELECT 't6034.snap.edge_collision.invalid', * FROM topology.ValidateTopology('t6034_edge_collision');
+SELECT NULL FROM topology.DropTopology('t6034_edge_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_swept_edge_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_swept_edge_collision', 'LINESTRING(0 0,10 0,10 10,0 10,0 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_swept_edge_collision', 'LINESTRING(4 0.4,6 0.4)'::geometry);
+SELECT 't6034.snap.swept_edge_collision', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_swept_edge_collision',
+  'LINESTRING(5 1,5 2)'::geometry,
+  2,
+  snap_edges => true
+);
+SELECT 't6034.snap.swept_edge_collision.invalid', * FROM topology.ValidateTopology('t6034_swept_edge_collision');
+SELECT NULL FROM topology.DropTopology('t6034_swept_edge_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_staged_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_collision', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_collision', 'LINESTRING(0 2,5 1.6,10 2)'::geometry);
+SELECT 't6034.snap.staged_collision', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_staged_collision',
+  'LINESTRING(5 1,6 3)'::geometry,
+  1,
+  snap_edges => true
+);
+SELECT 't6034.snap.staged_collision.invalid', * FROM topology.ValidateTopology('t6034_staged_collision');
+SELECT NULL FROM topology.DropTopology('t6034_staged_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_staged_swept_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_swept_collision', 'LINESTRING(0 0,5 2,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_swept_collision', 'LINESTRING(0 0,5 -1,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_staged_swept_collision',
+  'LINESTRING(5 3,5 8)'::geometry,
+  4.2,
+  snap_edges => true
+);
+SELECT 't6034.snap.staged_swept_collision.edges', edge_id, ST_AsText(geom)
+FROM t6034_staged_swept_collision.edge_data
+ORDER BY edge_id;
+SELECT 't6034.snap.staged_swept_collision.invalid', * FROM topology.ValidateTopology('t6034_staged_swept_collision');
+SELECT NULL FROM topology.DropTopology('t6034_staged_swept_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_staged_closed_swept_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_closed_swept_collision', 'LINESTRING(-2 0,-2 5,-2 10)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_staged_closed_swept_collision', 'LINESTRING(10 0,10 10,0 10,-1.6 5,0 0,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_staged_closed_swept_collision',
+  'LINESTRING(-4 5,-7 5)'::geometry,
+  2.5,
+  snap_edges => true
+);
+SELECT 't6034.snap.staged_closed_swept_collision.edges', edge_id, ST_AsText(geom)
+FROM t6034_staged_closed_swept_collision.edge_data
+ORDER BY edge_id;
+SELECT 't6034.snap.staged_closed_swept_collision.invalid', * FROM topology.ValidateTopology('t6034_staged_closed_swept_collision');
+SELECT NULL FROM topology.DropTopology('t6034_staged_closed_swept_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_max_edges_rollback', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_max_edges_rollback',
+  'LINESTRING(0 0,5 0.4,10 0)'::geometry
+);
+SELECT topology.TopoGeo_AddLinestring(
+  't6034_max_edges_rollback',
+  'LINESTRING(5 1,5 2)'::geometry,
+  1,
+  0,
+  true
+);
+SELECT 't6034.snap.max_edges.rollback', ST_AsText(geom) = 'LINESTRING(0 0,5 0.4,10 0)'
+FROM t6034_max_edges_rollback.edge_data;
+SELECT 't6034.snap.max_edges.invalid', * FROM topology.ValidateTopology('t6034_max_edges_rollback');
+SELECT NULL FROM topology.DropTopology('t6034_max_edges_rollback');
+
+SELECT NULL FROM topology.CreateTopology('t6034_adjacency_collision', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_adjacency_collision', 'LINESTRING(0 0,4 0.5,4 4,0 4,0 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_adjacency_collision', 'LINESTRING(0 0,1 0.05,2 0.05,2 0.2,0 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_adjacency_collision',
+  'LINESTRING(4 -0.5,4 -3)'::geometry,
+  1.2,
+  snap_edges => true
+);
+SELECT 't6034.snap.adjacency_collision.edges', edge_id, ST_AsText(geom)
+FROM t6034_adjacency_collision.edge_data
+ORDER BY edge_id;
+SELECT 't6034.snap.adjacency_collision.invalid', * FROM topology.ValidateTopology('t6034_adjacency_collision');
+SELECT NULL FROM topology.DropTopology('t6034_adjacency_collision');
+
+SELECT NULL FROM topology.CreateTopology('t6034_3d', 0, 0, true);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_3d', 'LINESTRING Z (0 0 10,10 0 20)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_3d',
+  'LINESTRING(5 0.4,5 2)'::geometry,
+  1.0,
+  snap_edges => true
+);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_3d', 'LINESTRING Z (20 0 10,25 0.5 15,25 4.5 19,20 5 25,20 0 10)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_3d',
+  'LINESTRING(25 1.25,25 2.5)'::geometry,
+  1.0,
+  snap_edges => true
+);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_3d', 'LINESTRING Z (40 0 10,45 0.3 15,50 0 20)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_3d',
+  'LINESTRING Z (45 1 99,45 2 99)'::geometry,
+  1.0,
+  snap_edges => true
+);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_3d', 'LINESTRING Z (60 0 10,65 0.3 15,70 0 20)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring(
+  't6034_3d',
+  'LINESTRING Z (60 0 99,65 1 50,65 2 50)'::geometry,
+  1.0,
+  snap_edges => true
+);
+SELECT 't6034.snap.3d.edges', edge_id, ST_AsText(geom)
+FROM t6034_3d.edge_data
+ORDER BY edge_id;
+SELECT 't6034.snap.3d.nodes', node_id, ST_AsText(geom)
+FROM t6034_3d.node
+ORDER BY node_id;
+SELECT 't6034.snap.3d.invalid', * FROM topology.ValidateTopology('t6034_3d');
+SELECT NULL FROM topology.DropTopology('t6034_3d');
+
+-- Verify deterministic snapping across physical heap scan orders
+SELECT NULL FROM topology.CreateTopology('t6034_order_asc', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_order_asc', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_order_asc', 'LINESTRING(0 2,5 1.6,10 2)'::geometry);
+CREATE INDEX t6034_order_asc_idx ON t6034_order_asc.edge_data (edge_id ASC);
+CLUSTER t6034_order_asc.edge_data USING t6034_order_asc_idx;
+BEGIN;
+SET LOCAL enable_indexscan = off;
+SET LOCAL enable_bitmapscan = off;
+SELECT 't6034.snap.order_asc', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_order_asc',
+  'LINESTRING(5 1,6 3)'::geometry,
+  1,
+  snap_edges => true
+);
+COMMIT;
+
+SELECT NULL FROM topology.CreateTopology('t6034_order_desc', 0, 0);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_order_desc', 'LINESTRING(0 0,5 0.4,10 0)'::geometry);
+SELECT NULL FROM topology.TopoGeo_AddLinestring('t6034_order_desc', 'LINESTRING(0 2,5 1.6,10 2)'::geometry);
+CREATE INDEX t6034_order_desc_idx ON t6034_order_desc.edge_data (edge_id DESC);
+CLUSTER t6034_order_desc.edge_data USING t6034_order_desc_idx;
+BEGIN;
+SET LOCAL enable_indexscan = off;
+SET LOCAL enable_bitmapscan = off;
+SELECT 't6034.snap.order_desc', count(*) > 0
+FROM topology.TopoGeo_AddLinestring(
+  't6034_order_desc',
+  'LINESTRING(5 1,6 3)'::geometry,
+  1,
+  snap_edges => true
+);
+COMMIT;
+
+SELECT 't6034.snap.order.edges', edge_id, ST_AsText(geom)
+FROM t6034_order_asc.edge_data
+ORDER BY edge_id;
+SELECT 't6034.snap.order.same',
+  count(*) > 0 AND bool_and(a.edge_id IS NOT NULL AND b.edge_id IS NOT NULL AND ST_OrderingEquals(a.geom, b.geom))
+FROM t6034_order_asc.edge_data a
+FULL OUTER JOIN t6034_order_desc.edge_data b USING (edge_id);
+SELECT 't6034.snap.order_asc.invalid', * FROM topology.ValidateTopology('t6034_order_asc');
+SELECT 't6034.snap.order_desc.invalid', * FROM topology.ValidateTopology('t6034_order_desc');
+SELECT NULL FROM topology.DropTopology('t6034_order_asc');
+SELECT NULL FROM topology.DropTopology('t6034_order_desc');

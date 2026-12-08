@@ -438,3 +438,68 @@ ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
 t2994.line.prep|1
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
+t6034.default.nearby|0
+t6034.snap.edges|t
+t6034.snap.nearby|0
+t6034.vertex.false|LINESTRING(0 0,5 0.4)|LINESTRING(5 0.4,10 0)|LINESTRING(5 0.4,5 2)
+t6034.vertex.true|LINESTRING(0 0,5 1)|LINESTRING(5 1,10 0)|LINESTRING(5 1,5 2)
+t6034.hostile.null|LINESTRING(0 0,5 0.4)|LINESTRING(5 0.4,10 0)|LINESTRING(5 0.4,5 2)
+t6034.hostile.prep|t
+t6034.hostile.3d_2d|LINESTRING(0 0,5 1)|LINESTRING(5 1,10 0)|LINESTRING(5 1,5 2)
+t6034.snap.node_collision|t
+t6034.snap.motion_collision|t
+t6034.snap.edge_collision|t
+t6034.snap.swept_edge_collision|t
+t6034.snap.staged_collision|t
+t6034.snap.staged_swept_collision.edges|1|LINESTRING(0 0,5 3)
+t6034.snap.staged_swept_collision.edges|2|LINESTRING(0 0,5 -1)
+t6034.snap.staged_swept_collision.edges|3|LINESTRING(5 -1,10 0)
+t6034.snap.staged_swept_collision.edges|4|LINESTRING(5 3,10 0)
+t6034.snap.staged_swept_collision.edges|5|LINESTRING(5 -1,5 3)
+t6034.snap.staged_swept_collision.edges|6|LINESTRING(5 3,5 8)
+t6034.snap.staged_closed_swept_collision.edges|1|LINESTRING(-2 0,-4 5)
+t6034.snap.staged_closed_swept_collision.edges|2|LINESTRING(10 0,10 10,0 10,-1.6 5)
+t6034.snap.staged_closed_swept_collision.edges|3|LINESTRING(-1.6 5,0 0,10 0)
+t6034.snap.staged_closed_swept_collision.edges|4|LINESTRING(-4 5,-2 10)
+t6034.snap.staged_closed_swept_collision.edges|5|LINESTRING(-1.6 5,-4 5)
+t6034.snap.staged_closed_swept_collision.edges|6|LINESTRING(-4 5,-7 5)
+ERROR:  Adding line to topology requires creating more edges than the requested limit of 0
+t6034.snap.max_edges.rollback|t
+t6034.snap.adjacency_collision.edges|1|LINESTRING(0 0,4 0.5)
+t6034.snap.adjacency_collision.edges|2|LINESTRING(0 0,1 0.05,2 0.05,2 0.2,0 0)
+t6034.snap.adjacency_collision.edges|3|LINESTRING(4 0.5,4 4,0 4,0 0)
+t6034.snap.adjacency_collision.edges|4|LINESTRING(4 0.5,4 -3)
+t6034.snap.3d.edges|1|LINESTRING Z (0 0 10,5 0.4 15)
+t6034.snap.3d.edges|2|LINESTRING Z (5 0.4 15,10 0 20)
+t6034.snap.3d.edges|3|LINESTRING Z (5 0.4 15,5 2 15)
+t6034.snap.3d.edges|4|LINESTRING Z (20 0 10,25 1.25 15.75)
+t6034.snap.3d.edges|5|LINESTRING Z (25 1.25 15.75,25 2.5 17)
+t6034.snap.3d.edges|6|LINESTRING Z (25 2.5 17,25 4.5 19,20 5 25,20 0 10)
+t6034.snap.3d.edges|7|LINESTRING Z (40 0 10,45 1 99)
+t6034.snap.3d.edges|8|LINESTRING Z (45 1 99,50 0 20)
+t6034.snap.3d.edges|9|LINESTRING Z (45 1 99,45 2 99)
+t6034.snap.3d.edges|10|LINESTRING Z (60 0 10,65 0.3 15,70 0 20)
+t6034.snap.3d.edges|11|LINESTRING Z (60 0 10,65 2 50)
+t6034.snap.3d.nodes|1|POINT Z (0 0 10)
+t6034.snap.3d.nodes|2|POINT Z (10 0 20)
+t6034.snap.3d.nodes|3|POINT Z (5 0.4 15)
+t6034.snap.3d.nodes|4|POINT Z (5 2 15)
+t6034.snap.3d.nodes|5|POINT Z (20 0 10)
+t6034.snap.3d.nodes|6|POINT Z (25 1.25 15.75)
+t6034.snap.3d.nodes|7|POINT Z (25 2.5 17)
+t6034.snap.3d.nodes|8|POINT Z (40 0 10)
+t6034.snap.3d.nodes|9|POINT Z (50 0 20)
+t6034.snap.3d.nodes|10|POINT Z (45 1 99)
+t6034.snap.3d.nodes|11|POINT Z (45 2 99)
+t6034.snap.3d.nodes|12|POINT Z (60 0 10)
+t6034.snap.3d.nodes|13|POINT Z (70 0 20)
+t6034.snap.3d.nodes|14|POINT Z (65 2 50)
+t6034.snap.order_asc|t
+t6034.snap.order_desc|t
+t6034.snap.order.edges|1|LINESTRING(0 0,5 1)
+t6034.snap.order.edges|2|LINESTRING(0 2,5 1.6)
+t6034.snap.order.edges|3|LINESTRING(5 1,10 0)
+t6034.snap.order.edges|4|LINESTRING(5 1.6,10 2)
+t6034.snap.order.edges|5|LINESTRING(5 1,5 1.6)
+t6034.snap.order.edges|6|LINESTRING(5 1.6,6 3)
+t6034.snap.order.same|t

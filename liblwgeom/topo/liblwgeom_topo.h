@@ -1069,6 +1069,30 @@ LWT_ELEMID *
 lwt_AddLineWithSnap(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int max_edges, bool automatic);
 
 /**
+ * Adds a linestring to the topology, optionally snapping existing edges to
+ * vertices of the incoming line.
+ *
+ * @param topo the topology to operate on
+ * @param line the line to add
+ * @param tol snap tolerance, the topology tolerance will be used if -1,
+ *            or 0 for no snapping
+ * @param nedges output parameter, will be set to number of edges the
+ *               line was split into, or -1 on error
+ * @param max_edges the maximum number of new edges to allow, -1 for no limits
+ * @param automatic whether automatic tolerance snapping rules apply
+ * @param snap_existing_edges allow snapping existing edges to incoming line vertices
+ *
+ * @return an array of <nedges> edge identifiers, caller must lwfree() if not null.
+ */
+LWT_ELEMID *lwt_AddLineSnapExisting(LWT_TOPOLOGY *topo,
+				    LWLINE *line,
+				    double tol,
+				    int *nedges,
+				    int max_edges,
+				    bool automatic,
+				    bool snap_existing_edges);
+
+/**
  * Adds a linestring to the topology without determining generated faces
  *
  * The given line will snap to existing nodes or edges within given
