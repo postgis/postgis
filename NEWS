@@ -96,6 +96,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #4882, GT-412, [topology] Allow GetTopoGeomElements and
+          GetTopoGeomElementArray to preserve signed element IDs
+          (Darafei Praliaskouski)
  - #3472, GT-706, ST_AsX3D can emit collection members without Shape wrappers
           (requested by Tom van Tilburg; implemented by Darafei Praliaskouski)
  - #2211, GH-1046, [raster] Add Map Algebra, Reclass, and PL/pgSQL raster
