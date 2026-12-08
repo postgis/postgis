@@ -117,6 +117,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #4065, GT-1435, Fit, compose and invert reusable transformations for
           ST_Affine (requested by Paul Ramsey; implemented by Darafei
           Praliaskouski)
+ - GT-592, #398, GH-1023, [loader] Prompt for pgsql2shp passwords
+          (reported by Mike Taves; fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
  - #5775, GT-1217, GH-972, ST_AsGeoJSONAgg builds GeoJSON FeatureCollections

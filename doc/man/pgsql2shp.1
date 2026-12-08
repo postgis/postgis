@@ -39,7 +39,16 @@ The database host to connect to.
 The port to connect to on the database host.
 .TP 
 \fB\-P\fR <\fIpassword\fR>
-The password to use when connecting to the database.
+The password to use when connecting to the database. If omitted, libpq
+checks its usual password sources, including the password file. If a password
+is still required, pgsql2shp prompts when it can read from a terminal
+with echo disabled.
+.TP
+\fB\-w\fR
+Never prompt for a password.
+.TP
+\fB\-W\fR
+Force a password prompt before connecting to the database.
 .TP 
 \fB\-u\fR <\fIuser\fR>
 The username to use when connecting to the database.

@@ -18,6 +18,7 @@
 #endif
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -149,8 +150,8 @@ escape_connection_string(char *str)
 
 	char *result;
 	char *ptr, *optr;
-	int toescape = 0;
-	size_t size;
+	size_t toescape = 0;
+	size_t len, size;
 
 	ptr = str;
 
@@ -167,11 +168,18 @@ escape_connection_string(char *str)
 	if (toescape == 0)
 		return str;
 
-	size = ptr - str + toescape + 1;
+	len = ptr - str;
+	if (len > SIZE_MAX - toescape - 1)
+	{
+		lwerror("Memory allocation failed!");
+		return NULL;
+	}
+	size = len + toescape + 1;
 	result = calloc(1, size);
 	if (!result)
 	{
 		lwerror("Memory allocation failed!");
+		return NULL;
 	}
 	optr = result;
 	ptr = str;

@@ -95,6 +95,14 @@ all: cu_tester
 # Build and run the unit tester
 check: cu_tester
 	@cd "$(srcdir)" && "$(abspath ./cu_tester)"
+ifeq ($(shell uname -s),Linux)
+ifneq (@PG_CONFIG@,no)
+ifneq (@PYTHON3@,)
+	$(MAKE) -C .. pgsql2shp@EXESUFFIX@
+	CC="$(CC)" @PYTHON3@ $(srcdir)/test_password_prompt.py ../pgsql2shp@EXESUFFIX@
+endif
+endif
+endif
 
 endif
 
