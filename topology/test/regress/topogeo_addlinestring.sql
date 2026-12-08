@@ -59,6 +59,8 @@ SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;MULTILINESTRING(
 SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;POINT(36 26)');
 SELECT 'invalid', TopoGeo_addLineString('invalid', 'SRID=4326;LINESTRING(36 26, 0 0)');
 SELECT 'empty', TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY');
+SELECT 'empty_srid_mismatch', TopoGeo_addLineString('city_data', 'LINESTRING EMPTY');
+SELECT 'srid_mismatch', TopoGeo_addLineString('city_data', 'LINESTRING(36 26, 38 30)');
 
 -- Isolated edge in universal face
 SELECT 'iso_uni', TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING(36 26, 38 30)');
@@ -760,3 +762,22 @@ SELECT 'r2.limit.insert', count(*) FROM TopoGeo_AddLineString('r2_limit',
   'LINESTRING(0 0,5 0.1,10 0)', tolerance => 0.2, max_edges => 0);
 SELECT 'r2.limit.edges', count(*), string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM r2_limit.edge;
 SELECT DropTopology('r2_limit');
+
+-- #2994: SRID checks on non-zero mismatch, internal overloads, restricted search_path, and prepared calls
+SELECT NULL FROM topology.CreateTopology('t2994_line4326', 4326);
+SELECT 't2994.line.srid3857', topology.TopoGeo_AddLineString('t2994_line4326', 'SRID=3857;LINESTRING(0 0, 1 1)'::geometry);
+SELECT 't2994.line.internal', topology._TopoGeo_AddLineString('t2994_line4326', 'LINESTRING(0 0, 1 1)'::geometry, -1, -1, true);
+SELECT 't2994.line.noface', topology._TopoGeo_AddLinestringNoFace('t2994_line4326', 'LINESTRING(0 0, 1 1)'::geometry);
+BEGIN;
+SELECT n.nspname AS postgis_schema
+FROM pg_catalog.pg_type t
+JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry') \gset
+SELECT pg_catalog.set_config('search_path', pg_catalog.format('%I, pg_catalog', :'postgis_schema'), true) AS _sp \gset
+SELECT 't2994.line.restricted_path', topology.TopoGeo_AddLineString('t2994_line4326', CAST('LINESTRING(0 0, 1 1)' AS :schema geometry));
+ROLLBACK;
+PREPARE t2994_add_line(varchar, geometry) AS SELECT 't2994.line.prep', topology.TopoGeo_AddLineString($1, $2);
+EXECUTE t2994_add_line('t2994_line4326', 'SRID=3857;LINESTRING(0 0, 1 1)'::geometry);
+EXECUTE t2994_add_line('t2994_line4326', 'SRID=4326;LINESTRING(0 0, 1 1)'::geometry);
+DEALLOCATE t2994_add_line;
+SELECT NULL FROM topology.DropTopology('t2994_line4326');

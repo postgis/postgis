@@ -1855,9 +1855,13 @@ Adds a point to an existing topology and returns its identifier.
 The given point will snap to existing nodes or edges within given tolerance.
 An existing edge may be split by the snapped point.
                 </para>
+                <para>
+The input point SRID must match the SRID of the topology.
+                </para>
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input point SRID to match the topology SRID.</para>
 			</refsection>
 
 			<refsection>
@@ -1940,6 +1944,9 @@ The returned edge identifiers may be either existing edges or newly
 created edges as needed to fully represent the input line as closely
 as possible.
                 </para>
+                <para>
+The input line SRID must match the SRID of the topology.
+                </para>
 
 <para>
 The number of newly created edges (either covering space previously
@@ -1965,6 +1972,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
                 <para role="enhanced" conformance="3.2.0">Enhanced: 3.2.0 added support for returning signed identifier.</para>
                 <para role="enhanced" conformance="3.7.0">Enhanced: 3.7.0 added support for limiting the number of new edges created in the topology.</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input line SRID to match the topology SRID.</para>
 			</refsection>
 
 
@@ -2007,6 +2015,9 @@ Adds a polygon to an existing topology and returns a set of face identifiers for
 The boundary of the given polygon will snap to existing nodes or edges within given tolerance.
 Existing edges and faces may be split by the boundary of the new polygon.
                 </para>
+                <para>
+The input polygon SRID must match the SRID of the topology.
+                </para>
 
                 <note><para>
 Updating statistics about topologies being loaded via this function is
@@ -2015,6 +2026,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input polygon SRID to match the topology SRID.</para>
 			</refsection>
 
 
@@ -2057,6 +2069,9 @@ Loads a geometry into an existing topology.
 The given geometry will snap to existing nodes or edges within given tolerance.
 Existing edges and faces may be split as a consequence of the load.
                 </para>
+                <para>
+The input geometry SRID must match the SRID of the topology.
+                </para>
 
                 <note><para>
 Updating statistics about topologies being loaded via this function is
@@ -2065,6 +2080,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="3.5.0">Availability: 3.5.0</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input geometry SRID to match the topology SRID.</para>
 			</refsection>
 
 
