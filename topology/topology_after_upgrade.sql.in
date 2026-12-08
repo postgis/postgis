@@ -41,11 +41,16 @@ DECLARE
 BEGIN
   FOR topology_name IN SELECT name FROM topology.topology
   LOOP
-    IF to_regclass(format('%I.edge_data', topology_name)) IS NULL THEN
-      RAISE WARNING 'Topology % has no edge_data table; skipping edge link trigger installation', topology_name;
+    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', topology_name)) IS NULL THEN
+      RAISE WARNING 'Topology % has no edge_data table; skipping edge trigger installation', topology_name;
       CONTINUE;
     END IF;
-    PERFORM topology._install_edge_link_update_trigger(topology_name);
+    PERFORM topology._install_edge_data_trigger(topology_name);
+    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge', topology_name)) IS NULL THEN
+      RAISE WARNING 'Topology % has no edge view; skipping edge insert rule and trigger installation', topology_name;
+      CONTINUE;
+    END IF;
+    PERFORM topology._install_edge_insert_trigger(topology_name);
   END LOOP;
 END;
 $$ LANGUAGE 'plpgsql';

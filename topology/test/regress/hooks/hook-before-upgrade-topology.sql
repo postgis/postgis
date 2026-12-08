@@ -6,9 +6,31 @@ SELECT topology.AddTopoGeometryColumn('upgrade_test', 'upgrade_test', 'feature',
 INSERT INTO upgrade_test.feature(tg) SELECT topology.toTopoGeom('LINESTRING(0 0, 10 0)', 'upgrade_test', 1);
 CREATE INDEX upgrade_test_feature_tg_id_idx ON upgrade_test.feature ( id(tg) );
 
+SELECT topology.AddEdge('upgrade_test', 'LINESTRING(0 1, 10 1)');
+
 -- Exercise installation on an existing topology on same-version upgrades too.
 DROP TRIGGER IF EXISTS edge_data_sync_links ON upgrade_test.edge_data;
-SELECT topology.AddEdge('upgrade_test', 'LINESTRING(0 1, 10 1)');
+
+-- Simulate a topology created before #5119 and #5334. The extension upgrade
+-- must replace the edge view rule with one supporting RETURNING and install
+-- both trigger layers.
+SELECT topology.createTopology('upgrade_edge_triggers');
+DROP TRIGGER IF EXISTS edge_insert ON upgrade_edge_triggers.edge;
+DROP FUNCTION IF EXISTS upgrade_edge_triggers._edge_insert();
+DROP TRIGGER IF EXISTS edge_data_sync_links ON upgrade_edge_triggers.edge_data;
+CREATE OR REPLACE RULE edge_insert_rule AS
+ON INSERT TO upgrade_edge_triggers.edge
+DO INSTEAD INSERT INTO upgrade_edge_triggers.edge_data
+VALUES (
+	NEW.edge_id, NEW.start_node, NEW.end_node,
+	NEW.next_left_edge, pg_catalog.abs(NEW.next_left_edge),
+	NEW.next_right_edge, pg_catalog.abs(NEW.next_right_edge),
+	NEW.left_face, NEW.right_face, NEW.geom
+);
+INSERT INTO upgrade_edge_triggers.node(node_id, containing_face, geom)
+VALUES
+	(100, NULL, 'POINT(0 0)'::geometry),
+	(101, NULL, 'POINT(1 0)'::geometry);
 
 -- Create some TopoGeometry data
 CREATE TABLE upgrade_test.domain_test(a topology.topoelement, b topology.topoelementarray);

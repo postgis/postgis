@@ -45,4 +45,5 @@ city_data.relation|layer_id|integer
 city_data.relation|element_id|bigint
 city_data.relation|element_type|integer
 upgraded-edge-links|2|2
+upgraded-edge-copy|1000|1000|1000
 Topology 'city_data' dropped

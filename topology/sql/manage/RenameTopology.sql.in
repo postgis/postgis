@@ -35,6 +35,11 @@ BEGIN
   );
   EXECUTE sql;
 
+  PERFORM topology._install_edge_data_trigger(new_name::name);
+  -- The generated COPY helper embeds the qualified edge_data name in its body.
+  -- Rebuild it after ALTER SCHEMA RENAME so it writes to the renamed topology.
+  PERFORM topology._install_edge_insert_trigger(new_name::name, old_name::name);
+
   RETURN new_name;
 END
 $BODY$

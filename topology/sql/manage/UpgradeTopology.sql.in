@@ -26,6 +26,8 @@ DECLARE
   face_currval INT;
   edge_currval INT;
   node_currval INT;
+  saved_edge_triggers jsonb;
+  trigger_rec RECORD;
 BEGIN
   topo := findTopology(toponame);
   IF topo.id IS NULL THEN
@@ -155,17 +157,6 @@ BEGIN
 		COMMENT ON COLUMN %1$I.edge.geom IS
 		'The geometry of the edge';
 
-		-- edge standard view (insert rule)
-		CREATE RULE edge_insert_rule AS
-		ON INSERT TO %1$I.edge
-		DO INSTEAD INSERT into %1$I.edge_data
-		VALUES (
-			NEW.edge_id, NEW.start_node, NEW.end_node,
-			NEW.next_left_edge, abs(NEW.next_left_edge),
-			NEW.next_right_edge, abs(NEW.next_right_edge),
-			NEW.left_face, NEW.right_face, NEW.geom
-		);
-
 		-- Upgrade the node table
 	  ALTER TABLE %1$I.node
 	    ALTER COLUMN node_id TYPE BIGINT;
@@ -204,9 +195,45 @@ BEGIN
     topo.id
   );
 
+  -- Preserve non-internal triggers and their comments on <topo>.edge across
+  -- the view rebuild so _install_edge_insert_trigger() sees and respects custom
+  -- INSTEAD OF triggers.
+  SELECT pg_catalog.jsonb_agg(
+    pg_catalog.jsonb_build_object(
+      'name', tg.tgname,
+      'ddl', pg_catalog.pg_get_triggerdef(tg.oid),
+      'comment', pg_catalog.obj_description(tg.oid, 'pg_trigger')
+    )
+    ORDER BY tg.tgname
+  )
+  FROM pg_catalog.pg_trigger tg
+  WHERE tg.tgrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge', toponame))
+    AND NOT tg.tgisinternal
+  INTO saved_edge_triggers;
+
   --RAISE INFO '%', sql;
   EXECUTE sql;
-  PERFORM topology._install_edge_link_update_trigger(toponame);
+
+  FOR trigger_rec IN
+    SELECT name, ddl, comment
+    FROM pg_catalog.jsonb_to_recordset(
+      COALESCE(saved_edge_triggers, '[]'::pg_catalog.jsonb)
+    ) AS t(name name, ddl text, comment text)
+  LOOP
+    EXECUTE trigger_rec.ddl;
+    IF trigger_rec.comment IS NOT NULL THEN
+      EXECUTE pg_catalog.format(
+        'COMMENT ON TRIGGER %I ON %I.edge IS %L',
+        trigger_rec.name,
+        toponame,
+        trigger_rec.comment
+      );
+    END IF;
+  END LOOP;
+
+  -- edge standard view (insert rule and trigger) and edge_data link trigger
+  PERFORM topology._install_edge_data_trigger(toponame);
+  PERFORM topology._install_edge_insert_trigger(toponame);
 END;
 $BODY$ LANGUAGE 'plpgsql' VOLATILE;
 

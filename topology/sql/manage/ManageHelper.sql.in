@@ -88,8 +88,8 @@ CREATE OR REPLACE FUNCTION topology._edge_data_sync_links()
 RETURNS trigger
 AS $BODY$
 BEGIN
-  NEW.abs_next_left_edge := abs(NEW.next_left_edge);
-  NEW.abs_next_right_edge := abs(NEW.next_right_edge);
+  NEW.abs_next_left_edge := pg_catalog.abs(NEW.next_left_edge);
+  NEW.abs_next_right_edge := pg_catalog.abs(NEW.next_right_edge);
   RETURN NEW;
 END;
 $BODY$
@@ -98,20 +98,381 @@ SET search_path = pg_catalog, pg_temp
 ;
 
 -- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION topology._install_edge_link_update_trigger(atopology name)
+CREATE OR REPLACE FUNCTION topology._install_edge_data_trigger(atopology name)
 RETURNS void
 AS $BODY$
+DECLARE
+  edge_table regclass;
 BEGIN
-  -- UPDATE on the automatically updatable edge view reaches edge_data.
-  -- Keep the keys used by its foreign keys in sync with the signed links.
-  EXECUTE format(
+  edge_table := pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', atopology));
+
+  IF edge_table IS NULL
+  THEN
+    RAISE EXCEPTION 'Topology edge table %.edge_data does not exist', atopology;
+  END IF;
+
+  -- Keep the keys used by deferred foreign keys in sync with the signed links
+  -- on both direct edge_data writes and updates through the edge view.
+  EXECUTE pg_catalog.format(
     'CREATE OR REPLACE TRIGGER edge_data_sync_links
-     BEFORE UPDATE OF next_left_edge, next_right_edge ON %I.edge_data
-     FOR EACH ROW EXECUTE FUNCTION topology._edge_data_sync_links()',
+     BEFORE INSERT OR UPDATE OF
+       next_left_edge, next_right_edge,
+       abs_next_left_edge, abs_next_right_edge
+     ON %I.edge_data
+     FOR EACH ROW
+     EXECUTE FUNCTION topology._edge_data_sync_links()',
     atopology
   );
 END;
 $BODY$
 LANGUAGE 'plpgsql' VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp
+;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._install_edge_insert_trigger(
+  atopology name,
+  previous_topology name DEFAULT NULL
+)
+RETURNS void
+AS $BODY$
+DECLARE
+  edge_view regclass;
+  edge_owner name;
+  existing_trigger_foid oid;
+  custom_insert_trigger_count bigint := 0;
+  incompatible_custom_trigger_name text;
+  existing_func_oid oid;
+  existing_func_rettype oid;
+  existing_func_lang oid;
+  existing_func_secdef boolean := false;
+  existing_func_config text[];
+  existing_func_src text;
+  existing_func_in_ext boolean := false;
+  expected_target text;
+  target_pos integer;
+  norm_prefix text;
+  norm_suffix text;
+  candidate_schema name;
+  canonical_8_suffix_no_semi text;
+  canonical_10_suffix_no_semi text;
+  plpgsql_lang_oid oid;
+  is_canonical_body boolean := false;
+  is_managed_helper boolean := false;
+BEGIN
+  IF atopology IS NULL THEN
+    RETURN;
+  END IF;
+
+  edge_view := pg_catalog.to_regclass(pg_catalog.format('%I.edge', atopology));
+
+  IF edge_view IS NULL
+  THEN
+    RAISE EXCEPTION 'Topology edge view %.edge does not exist', atopology;
+  END IF;
+
+  SELECT r.rolname
+  FROM pg_catalog.pg_class c
+  JOIN pg_catalog.pg_roles r
+    ON r.oid = c.relowner
+  WHERE c.oid = edge_view
+  INTO edge_owner;
+
+  SELECT tg.tgfoid
+  FROM pg_catalog.pg_trigger tg
+  WHERE tg.tgrelid = edge_view
+    AND tg.tgname = 'edge_insert'
+    AND NOT tg.tgisinternal
+  INTO existing_trigger_foid;
+
+  -- Check active row-level INSTEAD OF INSERT triggers (ROW=1, INSERT=4, INSTEAD=64 => 69).
+  SELECT
+    pg_catalog.count(*),
+    pg_catalog.min(tg.tgname::text) FILTER (WHERE tg.tgqual IS NOT NULL OR tg.tgenabled = 'R')
+  FROM pg_catalog.pg_trigger tg
+  WHERE tg.tgrelid = edge_view
+    AND NOT tg.tgisinternal
+    AND (tg.tgtype & 69) = 69
+    AND tg.tgenabled <> 'D'
+    AND tg.tgname <> 'edge_insert'
+  INTO
+    custom_insert_trigger_count,
+    incompatible_custom_trigger_name;
+
+  SELECT oid
+  FROM pg_catalog.pg_language
+  WHERE lanname = 'plpgsql'
+  INTO plpgsql_lang_oid;
+
+  SELECT
+    proc.oid,
+    proc.prorettype,
+    proc.prolang,
+    proc.prosecdef,
+    proc.proconfig,
+    proc.prosrc,
+    EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_depend dep
+      JOIN pg_catalog.pg_extension ext
+        ON ext.oid = dep.refobjid
+      WHERE dep.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+        AND dep.objid = proc.oid
+        AND dep.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+        AND dep.deptype = 'e'
+        AND ext.extname = 'postgis_topology'
+    )
+  FROM pg_catalog.pg_proc proc
+  JOIN pg_catalog.pg_namespace nsp
+    ON nsp.oid = proc.pronamespace
+  WHERE nsp.nspname = atopology
+    AND proc.proname = '_edge_insert'
+    AND proc.pronargs = 0
+  INTO
+    existing_func_oid,
+    existing_func_rettype,
+    existing_func_lang,
+    existing_func_secdef,
+    existing_func_config,
+    existing_func_src,
+    existing_func_in_ext;
+
+  IF custom_insert_trigger_count > 0 THEN
+    IF incompatible_custom_trigger_name IS NOT NULL
+       OR existing_trigger_foid IS NOT NULL
+       OR existing_func_oid IS NOT NULL
+    THEN
+      RAISE EXCEPTION
+        'Cannot install topology edge insert trigger on %.edge: existing INSTEAD OF INSERT trigger(s) or _edge_insert() helper conflict',
+        atopology;
+    END IF;
+  END IF;
+
+  IF existing_func_oid IS NOT NULL THEN
+    IF existing_func_secdef
+       AND 'search_path=pg_catalog, pg_temp' = ANY(existing_func_config)
+    THEN
+      canonical_8_suffix_no_semi :=
+        '( edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, geom ) VALUES ( NEW.edge_id, NEW.start_node, NEW.end_node, NEW.next_left_edge, NEW.next_right_edge, NEW.left_face, NEW.right_face, NEW.geom ) RETURNING edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, geom INTO NEW; IF NOT FOUND THEN RETURN NULL; END IF; RETURN NEW; END';
+      canonical_10_suffix_no_semi :=
+        '( edge_id, start_node, end_node, next_left_edge, abs_next_left_edge, next_right_edge, abs_next_right_edge, left_face, right_face, geom ) VALUES ( NEW.edge_id, NEW.start_node, NEW.end_node, NEW.next_left_edge, pg_catalog.abs(NEW.next_left_edge), NEW.next_right_edge, pg_catalog.abs(NEW.next_right_edge), NEW.left_face, NEW.right_face, NEW.geom ) RETURNING edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, geom INTO NEW; IF NOT FOUND THEN RETURN NULL; END IF; RETURN NEW; END';
+
+      FOR candidate_schema IN
+        SELECT s
+        FROM (
+          VALUES (atopology), (previous_topology)
+        ) AS candidates(s)
+        WHERE s IS NOT NULL
+      LOOP
+        expected_target := pg_catalog.format('INSERT INTO %I.edge_data', candidate_schema);
+        target_pos := pg_catalog.strpos(COALESCE(existing_func_src, ''), expected_target);
+        IF target_pos > 0 THEN
+          SELECT
+            pg_catalog.max(CASE WHEN part.idx = 1 THEN part.norm END),
+            pg_catalog.max(CASE WHEN part.idx = 2 THEN part.norm END)
+          FROM (
+            SELECT
+              raw.idx,
+              pg_catalog.btrim(
+                pg_catalog.regexp_replace(
+                  pg_catalog.regexp_replace(
+                    raw.txt,
+                    '(^|[\r\n])[[:blank:]]*--[^\r\n]*',
+                    E'\\1',
+                    'g'
+                  ),
+                  '[[:space:]]+',
+                  ' ',
+                  'g'
+                )
+              ) AS norm
+            FROM (
+              VALUES
+                (1, pg_catalog.left(existing_func_src, target_pos - 1)),
+                (2, pg_catalog.substr(
+                  existing_func_src,
+                  target_pos + pg_catalog.char_length(expected_target)
+                ))
+            ) AS raw(idx, txt)
+          ) AS part
+          INTO norm_prefix, norm_suffix;
+
+          IF norm_prefix = 'BEGIN' AND (
+            norm_suffix = canonical_8_suffix_no_semi
+            OR norm_suffix = canonical_8_suffix_no_semi || ';'
+            OR norm_suffix = canonical_10_suffix_no_semi
+            OR norm_suffix = canonical_10_suffix_no_semi || ';'
+          ) THEN
+            is_canonical_body := true;
+            EXIT;
+          END IF;
+        END IF;
+      END LOOP;
+    END IF;
+
+    is_managed_helper := COALESCE(
+      existing_func_rettype = 'pg_catalog.trigger'::pg_catalog.regtype
+      AND existing_func_lang = plpgsql_lang_oid
+      AND (existing_trigger_foid IS NULL OR existing_trigger_foid = existing_func_oid)
+      AND (existing_func_in_ext OR is_canonical_body),
+      false
+    );
+
+    IF NOT is_managed_helper THEN
+      RAISE EXCEPTION
+        'Cannot install topology edge insert helper in %: existing function %._edge_insert() is not managed by PostGIS',
+        atopology, atopology;
+    END IF;
+  END IF;
+
+  IF existing_trigger_foid IS NOT NULL AND (
+    existing_func_oid IS NULL
+    OR NOT is_managed_helper
+    OR existing_trigger_foid <> existing_func_oid
+  ) THEN
+    RAISE EXCEPTION
+      'Cannot install topology edge insert trigger on %.edge: existing trigger edge_insert is not managed by PostGIS',
+      atopology;
+  END IF;
+
+  EXECUTE pg_catalog.format(
+    '-- Rewrite INSERT on the view as one INSERT on edge_data. Statement triggers
+     -- on edge_data must see the whole batch in their transition table.
+     -- COPY FROM skips rewrite rules and uses the view''s row trigger below.
+     CREATE OR REPLACE RULE edge_insert_rule AS
+     ON INSERT TO %1$I.edge
+     DO INSTEAD INSERT INTO %1$I.edge_data (
+       edge_id, start_node, end_node,
+       next_left_edge, next_right_edge,
+       left_face, right_face, geom
+     ) VALUES (
+       NEW.edge_id, NEW.start_node, NEW.end_node,
+       NEW.next_left_edge, NEW.next_right_edge,
+       NEW.left_face, NEW.right_face, NEW.geom
+     )
+     RETURNING
+       edge_id, start_node, end_node,
+       next_left_edge, next_right_edge,
+       left_face, right_face, geom',
+    atopology
+  );
+
+  -- Preserve unconditional active custom INSTEAD OF INSERT triggers (e.g. a
+  -- pre-3.8 #5119 workaround) instead of installing a duplicate edge_insert trigger.
+  IF custom_insert_trigger_count > 0 THEN
+    RETURN;
+  END IF;
+
+  IF existing_trigger_foid IS NOT NULL THEN
+    EXECUTE pg_catalog.format('DROP TRIGGER edge_insert ON %I.edge', atopology);
+  END IF;
+
+  -- Old upgrade scripts could have attached the local helper to the extension.
+  IF existing_func_in_ext THEN
+    EXECUTE pg_catalog.format(
+      'ALTER EXTENSION postgis_topology DROP FUNCTION %I._edge_insert()',
+      atopology
+    );
+  END IF;
+
+  IF existing_func_oid IS NOT NULL THEN
+    EXECUTE pg_catalog.format('DROP FUNCTION %I._edge_insert()', atopology);
+  END IF;
+
+  EXECUTE pg_catalog.format(
+    $ddl$
+    CREATE OR REPLACE FUNCTION %1$I._edge_insert()
+    RETURNS trigger LANGUAGE plpgsql
+    VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, pg_temp
+    AS $edge_insert$
+    BEGIN
+      INSERT INTO %1$I.edge_data (
+        edge_id, start_node, end_node,
+        next_left_edge, next_right_edge,
+        left_face, right_face, geom
+      ) VALUES (
+        NEW.edge_id, NEW.start_node, NEW.end_node,
+        NEW.next_left_edge, NEW.next_right_edge,
+        NEW.left_face, NEW.right_face, NEW.geom
+      )
+      -- Return the eight view columns in view order, using the row actually stored
+      -- after edge_data's BEFORE INSERT triggers have run.
+      RETURNING
+        edge_id, start_node, end_node,
+        next_left_edge, next_right_edge,
+        left_face, right_face, geom
+      INTO NEW;
+
+      -- The base-table trigger suppressed this row. Propagate its NULL result.
+      IF NOT FOUND THEN
+        RETURN NULL;
+      END IF;
+
+      RETURN NEW;
+    END;
+    $edge_insert$
+    $ddl$,
+    atopology
+  );
+
+  -- CREATE FUNCTION inside ALTER EXTENSION UPDATE attaches the helper again.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_depend dep
+    JOIN pg_catalog.pg_extension ext
+      ON ext.oid = dep.refobjid
+    JOIN pg_catalog.pg_proc proc
+      ON proc.oid = dep.objid
+    JOIN pg_catalog.pg_namespace nsp
+      ON nsp.oid = proc.pronamespace
+    WHERE dep.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+      AND dep.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+      AND dep.deptype = 'e'
+      AND ext.extname = 'postgis_topology'
+      AND nsp.nspname = atopology
+      AND proc.proname = '_edge_insert'
+      AND proc.pronargs = 0
+  )
+  THEN
+    EXECUTE pg_catalog.format(
+      'ALTER EXTENSION postgis_topology DROP FUNCTION %I._edge_insert()',
+      atopology
+    );
+  END IF;
+
+  EXECUTE pg_catalog.format('ALTER FUNCTION %I._edge_insert() OWNER TO %I', atopology, edge_owner);
+  EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %I._edge_insert() FROM PUBLIC', atopology);
+  EXECUTE pg_catalog.format(
+    'COMMENT ON FUNCTION %I._edge_insert() IS %L',
+    atopology,
+    'PostGIS topology edge view COPY insert helper'
+  );
+
+  -- Record a non-member extension dependency (deptype = 'x') so dropping the
+  -- extension cleans up generated helpers without blocking DROP FUNCTION.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_extension
+    WHERE extname = 'postgis_topology'
+  )
+  THEN
+    EXECUTE pg_catalog.format(
+      'ALTER FUNCTION %I._edge_insert() DEPENDS ON EXTENSION postgis_topology',
+      atopology
+    );
+  END IF;
+
+  EXECUTE pg_catalog.format(
+    'CREATE TRIGGER edge_insert
+     INSTEAD OF INSERT ON %I.edge
+     FOR EACH ROW
+     EXECUTE FUNCTION %I._edge_insert()',
+    atopology,
+    atopology
+  );
+END;
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE
 SET search_path = pg_catalog, pg_temp
 ;

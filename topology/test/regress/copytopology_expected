@@ -18,6 +18,50 @@ layers|6
 "CITY_data_UP_down".topogeo_s_1|9|t
 "CITY_data_UP_down".topogeo_s_2|8|t
 "CITY_data_UP_down".topogeo_s_3|8|t
+#5119|1001|1001|1001|LINESTRING(1 1,2 2)
+#5119-returning|1002|LINESTRING(2 2,3 3)
+#5119-stmt-batch|{2}
+#5119-select-returning|1007|LINESTRING(7 7,8 8)
+#5119-select-returning|1008|LINESTRING(8 8,9 9)
+#5119-stmt-batch-returning|{2}
+#5119-copy-stmt-batch|{1,1}
+#5119-nextval-returning|1011|-1
+#5119-nextval-check|1011|-1|1|1|t
+#5119-bi-insert-returning|1012|-1012
+#5119-bi-stored|1012|-1012|1012
+#5119-bi-stored|1014|-1014|1014
+#5334-insert|1003|-1003|1003|1003|1003
+#5334-next-update|1003|1003|1003|-1003|1003
+#5334-abs-update|1003|1003|1003|-1003|1003
+#5334-copy|1004|-1004|1004|1004|1004
+#5119-security|ok
+#5119-guard|ok
+#5119-workaround-copy1|{10}|{10}
+#5119-workaround-preserved|t|t
+#5119-workaround-copy2|{10,11}|{10,11}
+#5119-nocomment|101|101|101|LINESTRING(0 0,1 1)
+#5119-nocomment-drop|Topology 't5119_nc_ren' dropped
+t
+t
+#406-forwarder-copy1|0|{10}
+#406-forwarder-copy2|0|{10,11}
+#406-forwarder-drop|Topology 'src406' dropped|Topology 'dst406' dropped
+t
+#406-dash-rename|rail--2027
+#406-dash-copy|20|20|20|LINESTRING(0 0,1 1)
+#406-dash-drop|Topology 'rail--2027' dropped
+t
+#406-custom-trig|{copy_edge_row}|1|t|custom copy_edge_row trigger comment
+#406-custom-trig-copy|{10,11}
+#406-custom-trig-returning|12
+#406-custom-trig-returning|13
+#406-custom-trig-stmt|{2}
+#406-custom-trig-reject|ok
+#406-custom-trig-drop|Topology 'edge5' dropped
+t
+#406-multispace-rename|City  Survey  2
+#406-multispace-copy|{30,31}|t
+#406-multispace-drop|Topology 'City  Survey  2' dropped
 #5298|t
 #2184.1|t
 #2184.2|1

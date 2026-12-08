@@ -96,6 +96,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #5119, #5334, GT-406, [topology] Allow COPY and INSERT RETURNING on edge
+          views and sync absolute edge links on insert and update
+          (Darafei Praliaskouski)
  - #4882, GT-412, [topology] Allow GetTopoGeomElements and
           GetTopoGeomElementArray to preserve signed element IDs
           (Darafei Praliaskouski)

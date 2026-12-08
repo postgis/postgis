@@ -62,4 +62,14 @@ WHERE edge_id = 1;
 SELECT 'upgraded-edge-links', abs_next_left_edge, abs_next_right_edge
 FROM city_data.edge_data WHERE edge_id = 1;
 
+COPY city_data.edge (
+	edge_id, start_node, end_node,
+	next_left_edge, next_right_edge,
+	left_face, right_face, geom
+) FROM stdin;
+1000	1	2	-1000	1000	0	0	LINESTRING(0 0, 1 0)
+\.
+SELECT 'upgraded-edge-copy', edge_id, abs_next_left_edge, abs_next_right_edge
+FROM city_data.edge_data WHERE edge_id = 1000;
+
 SELECT topology.droptopology ('city_data');
