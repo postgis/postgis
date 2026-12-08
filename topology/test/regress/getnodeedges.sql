@@ -13,6 +13,31 @@ SELECT 'search_path|N1', sequence, edge
 	FROM topology.GetNodeEdges('city_data', 1) ORDER BY sequence;
 COMMIT;
 
+SELECT 'AZ'||node_id, sequence, edge, round(azimuth::numeric, 6)
+	FROM city_data.node
+	CROSS JOIN LATERAL topology.GetNodeEdgesWithAzimuth('city_data', node_id)
+	WHERE node_id IN (1, 2, 20)
+	ORDER BY node_id, sequence;
+
+SELECT 'NULL node' AS case, count(*) AS edges
+FROM topology.GetNodeEdgesWithAzimuth('city_data', NULL);
+
+SELECT 'isolated node' AS case, count(*) AS edges
+FROM topology.GetNodeEdgesWithAzimuth('city_data', 999999);
+
+BEGIN;
+SET LOCAL search_path = '';
+SELECT 'empty_sp', sequence, edge, pg_catalog.round(azimuth::numeric, 6)
+FROM topology.GetNodeEdgesWithAzimuth('city_data', 1)
+ORDER BY sequence;
+COMMIT;
+
+PREPARE gne_az_prep(varchar, bigint) AS
+SELECT 'prep', sequence, edge, round(azimuth::numeric, 6)
+FROM topology.GetNodeEdgesWithAzimuth($1, $2)
+ORDER BY sequence;
+EXECUTE gne_az_prep('city_data', 20);
+DEALLOCATE gne_az_prep;
 SELECT topology.DropTopology('city_data');
 
 -- #5722 edge ends with equal rounded azimuths come in the order the
@@ -56,6 +81,8 @@ SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_empty', 1, 2, 'LINESTRING Z (0
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_empty', 1, 3, 'LINESTRING Z (0 0 0, 1 0 0)');
 UPDATE t_3d_empty.edge_data SET geom = 'LINESTRING Z EMPTY' WHERE edge_id = 2;
 SELECT '3d_empty|gne', (topology.GetNodeEdges('t_3d_empty', 1)).*;
+SELECT '3d_empty|az', sequence, edge, round(azimuth::numeric, 6)
+  FROM topology.GetNodeEdgesWithAzimuth('t_3d_empty', 1);
 SELECT '3d_empty|val', (topology.ValidateTopology('t_3d_empty')).*;
 SELECT topology.DropTopology('t_3d_empty');
 
@@ -117,6 +144,8 @@ SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 1, 2, 'LINESTRING Z (0 
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 1, 3, 'LINESTRING Z (0 0 0, 0 0 1, 1 0 0)');
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 1, 4, 'LINESTRING Z (0 0 0, 0 -1 0)');
 SELECT '3d_vert|out|gne', (topology.GetNodeEdges('t_3d_vert', 1)).*;
+SELECT '3d_vert|out|az', sequence, edge, round(azimuth::numeric, 6)
+  FROM topology.GetNodeEdgesWithAzimuth('t_3d_vert', 1);
 SELECT '3d_vert|out|val', (topology.ValidateTopology('t_3d_vert')).*;
 SELECT NULL FROM topology.ST_AddIsoNode('t_3d_vert', 0, 'POINT Z (10 0 0)');
 SELECT NULL FROM topology.ST_AddIsoNode('t_3d_vert', 0, 'POINT Z (10 1 0)');
@@ -126,6 +155,8 @@ SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 5, 6, 'LINESTRING Z (10
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 7, 5, 'LINESTRING Z (11 0 0, 10 0 1, 10 0 0)');
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_3d_vert', 5, 8, 'LINESTRING Z (10 0 0, 10 -1 0)');
 SELECT '3d_vert|in|gne', (topology.GetNodeEdges('t_3d_vert', 5)).*;
+SELECT '3d_vert|in|az', sequence, edge, round(azimuth::numeric, 6)
+  FROM topology.GetNodeEdgesWithAzimuth('t_3d_vert', 5);
 SELECT '3d_vert|in|val', (topology.ValidateTopology('t_3d_vert')).*;
 SELECT topology.DropTopology('t_3d_vert');
 
@@ -139,5 +170,14 @@ SELECT NULL FROM topology.ST_AddEdgeModFace('t_1e308', 1, 2, 'LINESTRING(-1e308 
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_1e308', 1, 3, 'LINESTRING(-1e308 0, 1e308 -1e307)');
 SELECT NULL FROM topology.ST_AddEdgeModFace('t_1e308', 1, 4, 'LINESTRING(-1e308 0, -1e308 -1e308)');
 SELECT '1e308|gne', (topology.GetNodeEdges('t_1e308', 1)).*;
+SELECT '1e308|az', sequence, edge, round(azimuth::numeric, 6)
+  FROM topology.GetNodeEdgesWithAzimuth('t_1e308', 1);
 SELECT '1e308|val', (topology._ValidateTopologyEdgeLinking('t_1e308')).*;
 SELECT topology.DropTopology('t_1e308');
+
+SELECT NULL FROM topology.CreateTopology('azimuth_z', -1, 0, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString(
+  'azimuth_z', 'SRID=-1;LINESTRING Z(0 0 1,10 0 2)', 0);
+SELECT 'AZ Z', sequence, edge, round(azimuth::numeric, 6)
+FROM topology.GetNodeEdgesWithAzimuth('azimuth_z', 1);
+SELECT topology.DropTopology('azimuth_z');

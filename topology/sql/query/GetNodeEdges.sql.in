@@ -64,3 +64,78 @@ END
 $BODY$
 LANGUAGE 'plpgsql' STABLE;
 --} GetNodeEdges
+
+--{
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._EdgeEndAzimuth(id bigint, geom geometry)
+RETURNS float8 AS
+	'MODULE_PATHNAME', '_EdgeEndAzimuth'
+LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+--} _EdgeEndAzimuth
+
+--{
+--
+-- Return a list of edges (sequence, id, azimuth) incident to the given node.
+--
+-- Edge ids are signed, they are negative if the node is their endpoint.
+-- Sequence numbers start with 1 ordering edges clockwise by the exact
+-- direction of their first segment, then by signed id.
+--
+-- GetNodeEdgesWithAzimuth(atopology, anode)
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.GetNodeEdgesWithAzimuth(
+  atopology varchar,
+  anode bigint,
+  OUT sequence integer,
+  OUT edge bigint,
+  OUT azimuth float8
+)
+	RETURNS SETOF record
+AS
+$BODY$
+DECLARE
+  sql text;
+BEGIN
+
+  -- Same order as liblwgeom links edges: exact direction, then signed id
+  sql := pg_catalog.format(
+    $$
+      WITH edge_star AS MATERIALIZED (
+        SELECT edge_id, geom
+        FROM %1$I.edge_data
+        WHERE start_node = $1
+          UNION ALL
+        SELECT -edge_id, geom
+        FROM %1$I.edge_data
+        WHERE end_node = $1
+      ),
+      ordered AS (
+        SELECT o.seq::int AS sequence, o.edge_id AS edge
+        FROM pg_catalog.unnest((
+          SELECT topology._SortEdgeEnds(
+            pg_catalog.array_agg(edge_id),
+            pg_catalog.array_agg(geom))
+          FROM edge_star
+        )) WITH ORDINALITY AS o(edge_id, seq)
+      )
+      SELECT
+        o.sequence,
+        o.edge,
+        topology._EdgeEndAzimuth(o.edge, e.geom) AS azimuth
+      FROM ordered o
+      JOIN edge_star e ON e.edge_id = o.edge
+      ORDER BY o.sequence
+    $$,
+    atopology
+  );
+#ifdef POSTGIS_TOPOLOGY_DEBUG
+  RAISE DEBUG 'sql: %', sql;
+#endif
+
+  RETURN QUERY EXECUTE sql USING anode;
+
+END
+$BODY$
+LANGUAGE 'plpgsql' STABLE;
+--} GetNodeEdgesWithAzimuth

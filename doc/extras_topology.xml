@@ -3872,8 +3872,76 @@ and is thus usable to build edge ring linking.
 			<refsection>
 				<title>See Also</title>
 				<para>
+					<xref linkend="GetNodeEdgesWithAzimuth"/>,
 					<xref linkend="GetRingEdges"/>,
 					<xref linkend="ST_Azimuth"/>
+				</para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="GetNodeEdgesWithAzimuth">
+			<refnamediv>
+				<refname>GetNodeEdgesWithAzimuth</refname>
+
+				<refpurpose>
+Returns an ordered set of edges incident to the given node, with edge-end azimuths.
+				</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>setof record <function>GetNodeEdgesWithAzimuth</function></funcdef>
+					<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>anode</parameter></paramdef>
+					<paramdef><type>integer </type> <parameter>OUT sequence</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>OUT edge</parameter></paramdef>
+					<paramdef><type>float8 </type> <parameter>OUT azimuth</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+                <title>Description</title>
+
+                <para>
+Returns an ordered set of edges incident to the given node. Each output consists
+of a sequence, a signed edge id, and the azimuth in radians from the node to the
+first distinct 2D edge vertex.
+Sequence numbers start with value 1.
+A positive edge starts at the given node.
+A negative edge ends into the given node.
+Closed edges will appear twice (with both signs).
+Azimuth is measured clockwise from north, as in <xref linkend="ST_Azimuth"/>, or
+NULL when the edge end has no finite 2D direction.
+Edges are ordered clockwise by exact first-segment direction, then by signed
+edge id (with directionless edges last), matching <xref linkend="GetNodeEdges"/>.
+		</para>
+
+                <!-- use this format if new function -->
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<programlisting language="sql">SELECT topology.CreateTopology('node_azimuth_example', 0);
+SELECT topology.TopoGeo_AddLineString('node_azimuth_example', 'LINESTRING(0 0,10 0)', 0);
+SELECT topology.TopoGeo_AddLineString('node_azimuth_example', 'LINESTRING(0 0,0 10)', 0);
+SELECT sequence, edge, round(azimuth::numeric, 6) AS azimuth
+FROM topology.GetNodeEdgesWithAzimuth(
+  'node_azimuth_example',
+  (SELECT node_id FROM node_azimuth_example.node WHERE geom = 'POINT(0 0)'::geometry)
+);
+SELECT topology.DropTopology('node_azimuth_example');</programlisting>
+			</refsection>
+
+			<!-- Optionally add a "See Also" section -->
+			<refsection>
+				<title>See Also</title>
+				<para>
+<xref linkend="GetNodeEdges"/>,
+<xref linkend="GetRingEdges"/>,
+<xref linkend="ST_Azimuth"/>
 				</para>
 			</refsection>
 		</refentry>
