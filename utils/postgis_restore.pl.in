@@ -719,6 +719,7 @@ FUNCTION st_sum4ma(double precision[], integer[], text[])
 FUNCTION st_sum4ma(double precision[], text, text[])
 FUNCTION _st_tpi4ma(double precision[], integer[], text[])
 FUNCTION _st_tri4ma(double precision[], integer[], text[])
+topology:INDEX layer_topology_child_idx
 OPERATOR &&
 OPERATOR &&&
 OPERATOR &/&

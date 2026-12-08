@@ -78,10 +78,10 @@ BEGIN
   -- See if child id exists and extract its level
   --
   IF child IS NOT NULL THEN
-    SELECT level + 1 FROM topology.layer
+    SELECT level + 1 INTO newlevel FROM topology.layer
       WHERE layer_id = child
         AND topology_id = topoid
-      INTO newlevel;
+      FOR KEY SHARE;
     IF newlevel IS NULL THEN
       RAISE EXCEPTION 'Child layer % does not exist in topology "%"', child, toponame;
     END IF;

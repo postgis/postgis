@@ -715,7 +715,73 @@ Rename a topology from <varname>topo_stage</varname> to <varname>topo_prod</varn
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="AddTopoGeometryColumn"/></para>
+				<para><xref linkend="AddTopoGeometryColumn"/>, <xref linkend="DropTopoGeometryTable"/></para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="DropTopoGeometryTable">
+			<refnamediv>
+				<refname>DropTopoGeometryTable</refname>
+
+				<refpurpose>Drops a table and unregisters all associated topogeometry columns from topology.layer.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>text <function>DropTopoGeometryTable</function></funcdef>
+					<paramdef><type>varchar </type> <parameter>schema_name</parameter></paramdef>
+					<paramdef><type>varchar </type> <parameter>table_name</parameter></paramdef>
+					</funcprototype>
+
+					<funcprototype>
+					<funcdef>text <function>DropTopoGeometryTable</function></funcdef>
+					<paramdef><type>varchar </type> <parameter>table_name</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+                <title>Description</title>
+
+                <para>Drops the table named <varname>table_name</varname> in schema <varname>schema_name</varname>, unregistering every associated topogeometry column from the <varname>topology.layer</varname> table and removing related records from the topology relation table.</para>
+
+                <para>If the schema is omitted, the current schema is used.</para>
+
+                <para>Partitioned tables are not supported, including partitioned roots without registered TopoGeometry columns. The function raises an error if another hierarchical layer refers to a layer registered on this table. To remove a registered TopoGeometry column while keeping its table, use <xref linkend="DropTopoGeometryColumn"/>.</para>
+
+                <!-- use this format if new function -->
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+
+			<refsection>
+				<title>Examples</title>
+				<programlisting language="sql" role="requires-external-state">SELECT topology.CreateTopology('city_data');
+CREATE TABLE public.parcel_topo (id integer);
+SELECT topology.AddTopoGeometryColumn('city_data', 'public', 'parcel_topo', 'topo', 'POLYGON');
+SELECT topology.DropTopoGeometryTable('public', 'parcel_topo');</programlisting>
+				<screen> createtopology
+----------------
+              1
+(1 row)
+
+CREATE TABLE
+ addtopogeometrycolumn
+-----------------------
+                     1
+(1 row)
+
+    droptopogeometrytable
+-----------------------------
+ public.parcel_topo dropped.
+(1 row)</screen>
+			</refsection>
+
+			<!-- Optionally add a "See Also" section -->
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="DropTopoGeometryColumn"/>, <xref linkend="AddTopoGeometryColumn"/></para>
 			</refsection>
 		</refentry>
 
