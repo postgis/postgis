@@ -244,6 +244,31 @@ ERROR:  Adding line to topology requires creating more edges than the requested 
 #5864.2|{2}
 #5864.3|t
 #5864.valid|0
+#5990.0|nodes|20
+#5990.1|line-pieces|21|{21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41}
+#5990.2|valid|0
+#5990.3|edges|41
+#5990.4|node|1
+#5990.5|node|2
+#5990.6|closed-line-pieces|3|{1,2,3}
+#5990.7|closed-line-geoms|{"LINESTRING(0 0,1 0)","LINESTRING(1 0,2 0,2 1,1 1)","LINESTRING(1 1,0 1,0 0)"}
+#5990.8|valid|0
+#5990.9|snapped-start|1
+#5990.10|split-node|2
+#5990.11|snap-closed-pieces|2|{1,2}
+#5990.12|snap-closed-geoms|{"LINESTRING(0.1 0,1 0)","LINESTRING(1 0,2 0,2 1,0 1,0.1 0)"}
+#5990.13|valid|0
+#5990.14|snapped-start|1
+#5990.15|split-node|2
+#5990.16|snap-split-closed-pieces|3|{1,2,3}
+#5990.17|snap-split-closed-geoms|{"LINESTRING(1 1,2 2,0 2,1 1)","LINESTRING(1 1,2 0,0.1 0)","LINESTRING(0.1 0,1 1)"}
+#5990.18|valid|0
+#5990.19|z-pieces|4|{1,2,3,4}
+#5990.20|z-geoms|{"LINESTRING Z (0 0 0,2 0 10)","LINESTRING Z (2 0 10,4 0 20)","LINESTRING Z (4 0 20,6 0 30)","LINESTRING Z (6 0 30,10 0 50)"}
+#5990.21|valid|0
+#5990.22|multi-pieces|10|{5,6,1,3,7,8,2,4,9,10}
+#5990.23|multi-geoms|{"LINESTRING(2 0,3 0)","LINESTRING(6 0,7 0)","LINESTRING(3 0,4 0)","LINESTRING(7 0,8 0)","LINESTRING(0 0,1 0)","LINESTRING(1 0,2 0)","LINESTRING(4 0,5 0)","LINESTRING(5 0,6 0)","LINESTRING(8 0,9 0)","LINESTRING(9 0,10 0)"}
+#5990.24|valid|0
 t6023.1|errors|
 t6023.2|errors|
 t6062.edges|t

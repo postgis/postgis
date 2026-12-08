@@ -8551,29 +8551,304 @@ _lwt_AddLineEdge(LWT_TOPOLOGY *topo,
 	return id;
 }
 
-/* Simulate split-loop as it was implemented in pl/pgsql version
- * of TopoGeo_addLinestring */
+typedef struct {
+	LWGEOM *geom;
+	double start_pos;
+	double end_pos;
+} lwt_split_part;
+
+typedef struct {
+	double x;
+	LWGEOM *geom;
+} lwt_node_x;
+
+static int
+_lwt_compare_double(double a, double b)
+{
+	if (a < b)
+		return -1;
+	if (a > b)
+		return 1;
+	return 0;
+}
+
+static int
+_lwt_compare_split_part(const void *a, const void *b)
+{
+	const lwt_split_part *pa = a;
+	const lwt_split_part *pb = b;
+	int cmp = _lwt_compare_double(pa->start_pos, pb->start_pos);
+
+	return cmp ? cmp : _lwt_compare_double(pa->end_pos, pb->end_pos);
+}
+
+static int
+_lwt_compare_node_x(const void *a, const void *b)
+{
+	const lwt_node_x *na = a;
+	const lwt_node_x *nb = b;
+
+	return _lwt_compare_double(na->x, nb->x);
+}
+
+static double
+_lwt_locate_part_endpoint(const LWLINE *line, const LWGEOM *part, bool at_end)
+{
+	const LWLINE *part_line = lwgeom_as_lwline(part);
+	POINT4D p;
+	uint32_t idx;
+
+	if (!part_line || !part_line->points->npoints)
+		return DBL_MAX;
+
+	idx = at_end ? part_line->points->npoints - 1 : 0;
+	getPoint4d_p(part_line->points, idx, &p);
+	return ptarray_locate_point(line->points, &p, NULL, NULL);
+}
+
+static uint32_t
+_lwt_collect_nodes_in_box(const lwt_node_x *sorted_nodes,
+			  uint32_t nvalid_nodes,
+			  const LWGEOM *sub,
+			  LWGEOM **local_geoms)
+{
+	GBOX box;
+	uint32_t lo = 0;
+	uint32_t hi = nvalid_nodes;
+	uint32_t count = 0;
+
+	if (!nvalid_nodes || lwgeom_calculate_gbox_cartesian(sub, &box) != LW_SUCCESS)
+		return 0;
+
+	while (lo < hi)
+	{
+		uint32_t mid = lo + (hi - lo) / 2;
+
+		if (sorted_nodes[mid].x < box.xmin)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+
+	while (lo < nvalid_nodes && sorted_nodes[lo].x <= box.xmax)
+	{
+		const POINT2D *p = getPoint2d_cp(lwgeom_as_lwpoint(sorted_nodes[lo].geom)->point, 0);
+
+		if (p->y >= box.ymin && p->y <= box.ymax)
+			local_geoms[count++] = sorted_nodes[lo].geom;
+		lo++;
+	}
+
+	return count;
+}
+
+static LWGEOM *
+_lwt_split_line_by_nodes(const LWLINE *line, const LWGEOM *nodes)
+{
+	LWGEOM *split;
+	LWCOLLECTION *parts;
+	lwt_split_part *items;
+	bool has_ties = false;
+
+	split = lwgeom_split(lwline_as_lwgeom(line), nodes);
+	parts = lwgeom_as_lwcollection(split);
+	if (!parts || parts->ngeoms < 2)
+		return split;
+
+	items = lwalloc(sizeof(lwt_split_part) * parts->ngeoms);
+	for (uint32_t i = 0; i < parts->ngeoms; i++)
+	{
+		items[i].geom = parts->geoms[i];
+		items[i].start_pos = _lwt_locate_part_endpoint(line, parts->geoms[i], false);
+		items[i].end_pos = 0.0;
+	}
+
+	qsort(items, parts->ngeoms, sizeof(lwt_split_part), _lwt_compare_split_part);
+
+	for (uint32_t i = 1; i < parts->ngeoms; i++)
+	{
+		if (items[i].start_pos == items[i - 1].start_pos)
+		{
+			has_ties = true;
+			break;
+		}
+	}
+
+	if (has_ties)
+	{
+		bool is_closed = lwline_is_closed(line);
+		uint32_t k = 0;
+
+		while (k < parts->ngeoms)
+		{
+			uint32_t end = k + 1;
+
+			while (end < parts->ngeoms && items[end].start_pos == items[k].start_pos)
+				end++;
+			if (end - k > 1)
+			{
+				for (uint32_t j = k; j < end; j++)
+				{
+					double end_pos = _lwt_locate_part_endpoint(line, items[j].geom, true);
+
+					if (is_closed && FP_IS_ZERO(end_pos) && !FP_IS_ZERO(items[j].start_pos))
+						end_pos = 1.0;
+					items[j].end_pos = end_pos;
+				}
+			}
+			k = end;
+		}
+		qsort(items, parts->ngeoms, sizeof(lwt_split_part), _lwt_compare_split_part);
+	}
+
+	for (uint32_t i = 0; i < parts->ngeoms; i++)
+		parts->geoms[i] = items[i].geom;
+
+	lwfree(items);
+	return split;
+}
+
+static void
+_lwt_append_split_parts(LWCOLLECTION *out, LWGEOM *split)
+{
+	LWCOLLECTION *sub_col = lwgeom_as_lwcollection(split);
+
+	if (sub_col)
+	{
+		for (uint32_t i = 0; i < sub_col->ngeoms; i++)
+		{
+			sub_col->geoms[i]->srid = SRID_UNKNOWN;
+			lwcollection_add_lwgeom(out, sub_col->geoms[i]);
+		}
+		lwfree(sub_col->geoms);
+		lwfree(sub_col);
+	}
+	else
+	{
+		split->srid = SRID_UNKNOWN;
+		lwcollection_add_lwgeom(out, split);
+	}
+}
+
+/* Split by all nodes in one call rather than repeatedly splitting the
+ * growing output collection, preserving per-component order along g. */
 static LWGEOM *
 _lwt_split_by_nodes(const LWGEOM *g, const LWGEOM *nodes)
 {
 	LWCOLLECTION *col = lwgeom_as_lwcollection(nodes);
-	uint32_t i;
-	LWGEOM *bg;
+	LWCOLLECTION *gcol;
+	LWCOLLECTION *out;
+	lwt_node_x *sorted_nodes = NULL;
+	LWGEOM **local_geoms = NULL;
+	uint32_t nvalid_nodes = 0;
+	bool failed = false;
 
-	bg = lwgeom_clone_deep(g);
-	if (!col->ngeoms)
-		return bg;
-
-	for (i = 0; i < col->ngeoms; ++i)
+	if (!col || !col->ngeoms || g->type == LINETYPE || !(gcol = lwgeom_as_lwcollection(g)))
 	{
-		LWGEOM *g2;
-		g2 = lwgeom_split(bg, col->geoms[i]);
-		lwgeom_free(bg);
-		bg = g2;
-	}
-	bg->srid = nodes->srid;
+		LWGEOM *bg;
 
-	return bg;
+		if (!col || !col->ngeoms)
+			bg = lwgeom_clone_deep(g);
+		else if (g->type == LINETYPE)
+			bg = _lwt_split_line_by_nodes(lwgeom_as_lwline(g), nodes);
+		else
+			bg = lwgeom_split(g, nodes);
+
+		if (bg && nodes)
+			bg->srid = nodes->srid;
+		return bg;
+	}
+
+	out = lwcollection_construct_empty(COLLECTIONTYPE, nodes->srid, FLAGS_GET_Z(g->flags), FLAGS_GET_M(g->flags));
+	if (!gcol->ngeoms)
+		return lwcollection_as_lwgeom(out);
+
+	if (gcol->ngeoms > 1 && col->ngeoms > 4)
+	{
+		sorted_nodes = lwalloc(sizeof(lwt_node_x) * col->ngeoms);
+		for (uint32_t i = 0; i < col->ngeoms; i++)
+		{
+			const LWPOINT *pt = lwgeom_as_lwpoint(col->geoms[i]);
+
+			if (pt && !lwpoint_is_empty(pt))
+			{
+				const POINT2D *p = getPoint2d_cp(pt->point, 0);
+
+				sorted_nodes[nvalid_nodes].x = p->x;
+				sorted_nodes[nvalid_nodes].geom = col->geoms[i];
+				nvalid_nodes++;
+			}
+		}
+		if (nvalid_nodes > 1)
+			qsort(sorted_nodes, nvalid_nodes, sizeof(lwt_node_x), _lwt_compare_node_x);
+		if (nvalid_nodes)
+			local_geoms = lwalloc(sizeof(LWGEOM *) * nvalid_nodes);
+	}
+
+	for (uint32_t i = 0; i < gcol->ngeoms; i++)
+	{
+		const LWGEOM *sub = gcol->geoms[i];
+		LWGEOM *split;
+
+		if (sub->type == LINETYPE)
+		{
+			const LWLINE *sub_line = lwgeom_as_lwline(sub);
+
+			if (sorted_nodes)
+			{
+				uint32_t local_count =
+				    _lwt_collect_nodes_in_box(sorted_nodes, nvalid_nodes, sub, local_geoms);
+
+				if (!local_count)
+				{
+					split = lwgeom_clone_deep(sub);
+					if (!split)
+					{
+						failed = true;
+						break;
+					}
+					split->srid = SRID_UNKNOWN;
+					lwcollection_add_lwgeom(out, split);
+					continue;
+				}
+				else
+				{
+					LWCOLLECTION *local_mp = lwcollection_construct(
+					    MULTIPOINTTYPE, nodes->srid, NULL, local_count, local_geoms);
+
+					split = _lwt_split_line_by_nodes(sub_line, lwcollection_as_lwgeom(local_mp));
+					lwcollection_release(local_mp);
+				}
+			}
+			else
+			{
+				split = _lwt_split_line_by_nodes(sub_line, nodes);
+			}
+		}
+		else
+		{
+			split = _lwt_split_by_nodes(sub, nodes);
+		}
+
+		if (!split)
+		{
+			failed = true;
+			break;
+		}
+		_lwt_append_split_parts(out, split);
+	}
+
+	if (local_geoms)
+		lwfree(local_geoms);
+	if (sorted_nodes)
+		lwfree(sorted_nodes);
+	if (failed)
+	{
+		lwcollection_free(out);
+		return NULL;
+	}
+
+	return lwcollection_as_lwgeom(out);
 }
 
 /*
