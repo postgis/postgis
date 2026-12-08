@@ -62,6 +62,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1285, GH-954, #534, ST_AddGeometry appends to an existing collection
+          (reported by James Chamberlain; fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and

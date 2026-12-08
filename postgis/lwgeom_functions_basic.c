@@ -81,6 +81,7 @@ Datum LWGEOM_dfullywithin3d(PG_FUNCTION_ARGS);
 Datum LWGEOM_inside_circle_point(PG_FUNCTION_ARGS);
 Datum LWGEOM_collect(PG_FUNCTION_ARGS);
 Datum LWGEOM_collect_garray(PG_FUNCTION_ARGS);
+Datum LWGEOM_addgeometry(PG_FUNCTION_ARGS);
 Datum LWGEOM_expand(PG_FUNCTION_ARGS);
 Datum LWGEOM_to_BOX(PG_FUNCTION_ARGS);
 Datum LWGEOM_envelope(PG_FUNCTION_ARGS);
@@ -136,13 +137,17 @@ lwgeom_is_makepoly_ring_type(uint8_t type)
 	return type == LINETYPE || type == CIRCSTRINGTYPE || type == COMPOUNDTYPE || type == NURBSCURVETYPE;
 }
 
+static uint32_t
+pgis_curve_ring_min_points(const LWGEOM *ring)
+{ return ring->type == LINETYPE ? 4 : 3; }
+
 static void
 lwgeom_makepoly_validate_curve_ring(const LWGEOM *ring, const char *label)
 {
-	uint32_t vertices_needed = ring->type == LINETYPE ? 4 : 3;
+	uint32_t vertices_needed = pgis_curve_ring_min_points(ring);
 
 	if (lwgeom_count_vertices(ring) < vertices_needed)
-		lwerror("%s must have at least %d points", label, vertices_needed);
+		lwerror("%s must have at least %u points", label, vertices_needed);
 	if (!lwgeom_is_closed(ring))
 		lwerror("%s must be closed", label);
 }
@@ -1435,6 +1440,74 @@ LWGEOM_collect_garray(PG_FUNCTION_ARGS)
 
 		PG_RETURN_POINTER(result);
 	}
+}
+
+/**
+ * Check member constraints that the generic collection append does not check.
+ * Compound-curve connectivity is checked on the assembled result.
+ */
+static bool
+pgis_collection_accepts_member(uint8_t type, const LWGEOM *geom)
+{
+	if (!lwcollection_allows_subtype(type, geom->type))
+		return false;
+
+	switch (type)
+	{
+	case TINTYPE:
+	case POLYHEDRALSURFACETYPE:
+	case COMPOUNDTYPE:
+		return !lwgeom_is_empty(geom);
+	case CURVEPOLYTYPE:
+		return lwgeom_count_vertices(geom) >= pgis_curve_ring_min_points(geom) && lwgeom_is_closed(geom);
+	default:
+		return true;
+	}
+}
+
+/** Append a geometry after the existing top-level members, preserving their order. */
+PG_FUNCTION_INFO_V1(LWGEOM_addgeometry);
+Datum
+LWGEOM_addgeometry(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *gser1 = PG_GETARG_GSERIALIZED_P(0);
+	GSERIALIZED *gser2 = PG_GETARG_GSERIALIZED_P(1);
+	GSERIALIZED *result;
+	LWCOLLECTION *collection;
+	LWGEOM *geom;
+
+	if (!lwtype_is_collection(gserialized_get_type(gser1)))
+		elog(ERROR, "First argument must be a collection");
+
+	gserialized_error_if_srid_mismatch(gser1, gser2, __func__);
+
+	if (gserialized_has_z(gser1) != gserialized_has_z(gser2) ||
+	    gserialized_has_m(gser1) != gserialized_has_m(gser2))
+		elog(ERROR, "Cannot ST_AddGeometry geometries with differing dimensionality.");
+
+	/* Deserialization owns the member array. The point data remains in the
+	 * input datums until serialization, so it need not be copied. */
+	collection = (LWCOLLECTION *)lwgeom_from_gserialized(gser1);
+	geom = lwgeom_from_gserialized(gser2);
+
+	if (!pgis_collection_accepts_member(collection->type, geom))
+		collection->type = COLLECTIONTYPE;
+
+	FLAGS_SET_SOLID(collection->flags, 0);
+	lwgeom_drop_bbox((LWGEOM *)collection);
+	lwgeom_drop_bbox(geom);
+	lwgeom_drop_srid(geom);
+	lwcollection_add_lwgeom(collection, geom);
+
+	if (collection->type == COMPOUNDTYPE && !lwcompound_is_valid((LWCOMPOUND *)collection))
+		collection->type = COLLECTIONTYPE;
+
+	result = geometry_serialize((LWGEOM *)collection);
+	lwcollection_free(collection);
+
+	PG_FREE_IF_COPY(gser1, 0);
+	PG_FREE_IF_COPY(gser2, 1);
+	PG_RETURN_POINTER(result);
 }
 
 /**
