@@ -1159,7 +1159,49 @@ face without edges |   1 |
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="validatetopology_returntype"/></para>
+				<para><xref linkend="ST_ValidateTopoGeo"/>, <xref linkend="validatetopology_returntype"/></para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="ST_ValidateTopoGeo">
+			<refnamediv>
+				<refname>ST_ValidateTopoGeo</refname>
+
+				<refpurpose>Returns a set of validatetopology_returntype objects detailing issues with topology.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>setof validatetopology_returntype <function>ST_ValidateTopoGeo</function></funcdef>
+					<paramdef><type>varchar </type> <parameter>toponame</parameter></paramdef>
+					<paramdef choice="opt"><type>geometry</type> <parameter>bbox</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+
+				<para>Provides the SQL/MM entrypoint name (ISO/IEC 13249-3 Clause 11.3.19) as a wrapper delegating to <xref linkend="ValidateTopology"/>, optionally limiting the check to the area specified by the <varname>bbox</varname> parameter.</para>
+
+				<para>It returns the same checks and results as <xref linkend="ValidateTopology"/> (for example, returning zero rows on an empty topology rather than raising an empty-topology exception).</para>
+
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<programlisting>SELECT * FROM topology.ST_ValidateTopoGeo('ma_topo');</programlisting>
+<screen>      error        | id1 | id2
+-------------------+-----+-----
+face without edges |   1 |
+</screen>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="ValidateTopology"/>, <xref linkend="validatetopology_returntype"/></para>
 			</refsection>
 		</refentry>
 
