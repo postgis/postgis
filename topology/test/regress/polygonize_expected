@@ -45,3 +45,134 @@ e11|11
 10|4|2
 11|2|4
 Topology 'tt' dropped
+t
+b1|1
+b2|2
+b3|3
+b4|4
+b5|5
+b6|6
+b7|7
+b8|8
+1 faces registered
+0|
+1|BOX(0 0,10 10)
+1|1|0
+2|1|0
+3|1|0
+4|1|0
+5|0|0
+6|0|0
+7|0|0
+8|0|0
+1 faces registered
+0|
+1|BOX(0 0,10 10)
+1|1|0
+2|1|0
+3|1|0
+4|1|0
+5|0|0
+6|0|0
+7|0|0
+8|0|0
+t
+l1|1
+l2|2
+l3|3
+l4|4
+l5|5
+0 faces registered
+0|
+1|0|0
+2|0|0
+3|0|0
+4|0|0
+5|0|0
+1 faces registered
+0|
+1|BOX(0 0,10 10)
+1|0|1
+2|0|1
+3|0|1
+4|0|1
+5|1|1
+Topology 'tt_bbox_leak' dropped
+NOTICE:  non-rectangle bbox: 22023 Polygonize extent must be a rectangular polygon
+Topology 'tt_bbox' dropped
+t
+h1|1
+h2|2
+h3|3
+h4|4
+h5|5
+h6|6
+h7|7
+h8|8
+h9|9
+h10|10
+h11|11
+h12|12
+inner_only|1 faces registered
+inner_faces|0|
+inner_faces|1|BOX(2 2,8 8)
+outer_touch|2 faces registered
+outer_faces|0|
+outer_faces|1|BOX(2 2,8 8)
+outer_faces|2|BOX(0 0,10 10)
+outer_edges|1|2|0
+outer_edges|2|2|0
+outer_edges|3|2|0
+outer_edges|4|2|0
+outer_edges|5|1|2
+outer_edges|6|1|2
+outer_edges|7|1|2
+outer_edges|8|1|2
+outer_edges|9|2|2
+outer_edges|10|0|0
+outer_edges|11|0|0
+outer_edges|12|0|0
+Topology 'tt_bbox_hole' dropped
+t
+s1|1
+s2|2
+s3|3
+s4|4
+null_topo_1arg|22004|Invalid null argument
+null_topo_2arg_null|22004|Invalid null argument
+null_topo_2arg_bbox|22004|Invalid null argument
+empty_poly|22023|Polygonize extent must be a rectangular polygon
+point|22023|Polygonize extent must be a rectangular polygon
+linestring|22023|Polygonize extent must be a rectangular polygon
+multipolygon|22023|Polygonize extent must be a rectangular polygon
+rotated|22023|Polygonize extent must be a rectangular polygon
+hole_bbox|22023|Polygonize extent must be a rectangular polygon
+bowtie|22023|Polygonize extent must be a rectangular polygon
+collapsed|22023|Polygonize extent must be a rectangular polygon
+srid0_mismatch|22023|Geometry SRID (0) does not match topology SRID (4326)
+srid3857_disjoint|22023|Geometry SRID (3857) does not match topology SRID (4326)
+untyped_null|1 faces registered
+1 faces registered
+1 faces registered
+empty_sp_1arg|1 faces registered
+empty_sp_2arg|1 faces registered
+sp_restored|t
+Topology 'tt_bbox_srid' dropped
+t
+qz1|1
+qz2|2
+qz3|3
+qz4|4
+quoted_z|1 faces registered
+0|
+1|BOX(0 0,10 10)
+Topology 'My "Topo" Z' dropped
+t
+sh1|1
+sh2|2
+sh3|3
+sh4|4
+shadow_ahead_2arg|1 faces registered
+shadow_ahead_1arg|1 faces registered
+shadow_sp_restored|t
+shadow_hits|0

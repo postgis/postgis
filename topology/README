@@ -219,6 +219,14 @@ collects the boundary edge set from the topological linkage
 metadata rather than polygonizing only the edges labelled with
 the Face.
 
+==Polygonize() implementation
+
+The Polygonize() function does not use *any* of the
+metadata information in the Edge table. The SQL wrapper can
+restrict polygonization to faces covered by a rectangular
+bounding box, but replacing it
+with a more topology-aware function could speed it up.
+
 ==ValidateTopology() performance
 
 The ValidateTopology() function, as for SQL/MM specification

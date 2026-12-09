@@ -16,12 +16,12 @@
 
 --{
 --
--- int Polygonize(toponame)
+-- text Polygonize(toponame, bbox)
 --
--- TODO: allow restricting polygonization to a bounding box
+-- Availability: 3.8.0
 --
 -- }{
-CREATE OR REPLACE FUNCTION topology.polygonize(toponame varchar)
+CREATE OR REPLACE FUNCTION topology.polygonize(toponame varchar, bbox geometry)
   RETURNS text
 AS
 $$
@@ -29,23 +29,117 @@ DECLARE
   sql text;
   rec RECORD;
   faces int;
+  topo_srid integer;
+  postgis_schema name;
+  caller_path text;
 BEGIN
+  IF toponame IS NULL
+  THEN
+    RAISE EXCEPTION 'Invalid null argument'
+      USING ERRCODE = '22004';
+  END IF;
 
-  sql := 'SELECT (st_dump(st_polygonize(geom))).geom from '
-         || quote_ident(toponame) || '.edge_data';
+  SELECT n.nspname
+  INTO postgis_schema
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_namespace pn ON pn.oid OPERATOR(pg_catalog.=) p.pronamespace
+  JOIN pg_catalog.pg_type t ON t.oid OPERATOR(pg_catalog.=) p.proargtypes[1]
+  JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) t.typnamespace
+  WHERE pn.nspname OPERATOR(pg_catalog.=) 'topology'
+    AND p.proname OPERATOR(pg_catalog.=) 'polygonize'
+    AND p.pronargs OPERATOR(pg_catalog.=) 2;
 
-  faces = 0;
-  FOR rec in EXECUTE sql LOOP
-    BEGIN
-      PERFORM topology.AddFace(toponame, rec.geom);
-      faces = faces + 1;
-    EXCEPTION
-      WHEN OTHERS THEN
-        RAISE WARNING 'Error registering face % (%)', rec.geom, SQLERRM;
-    END;
-  END LOOP;
-  RETURN faces || ' faces registered';
+  caller_path := pg_catalog.current_setting('search_path');
+  PERFORM pg_catalog.set_config(
+    'search_path',
+    pg_catalog.concat('pg_catalog, ', pg_catalog.quote_ident(postgis_schema), ', topology'),
+    true
+  );
+
+  BEGIN
+    IF bbox IS NOT NULL
+    THEN
+      IF ST_IsEmpty(bbox)
+        OR ST_GeometryType(bbox) != 'ST_Polygon'
+        OR NOT ST_IsValid(bbox)
+        OR NOT ST_Equals(bbox, ST_Envelope(bbox))
+      THEN
+        RAISE EXCEPTION 'Polygonize extent must be a rectangular polygon'
+          USING ERRCODE = '22023';
+      END IF;
+
+      SELECT srid
+      INTO topo_srid
+      FROM topology.topology
+      WHERE name = toponame;
+
+      IF FOUND AND ST_SRID(bbox) != topo_srid
+      THEN
+        RAISE EXCEPTION 'Geometry SRID (%) does not match topology SRID (%)',
+          ST_SRID(bbox), topo_srid
+          USING ERRCODE = '22023';
+      END IF;
+    END IF;
+
+    sql := pg_catalog.format(
+      'SELECT geom FROM (SELECT (%1$I.st_dump(%1$I.st_polygonize(geom))).geom FROM '
+      '(SELECT geom FROM %2$I.edge_data',
+      postgis_schema, toponame
+    );
+
+    IF bbox IS NOT NULL
+    THEN
+      sql := sql || pg_catalog.format(
+        ' WHERE geom OPERATOR(%1$I.&&) $1',
+        postgis_schema
+      );
+    END IF;
+
+    sql := sql || ') edges) faces';
+
+    IF bbox IS NOT NULL
+    THEN
+      sql := sql || pg_catalog.format(
+        ' WHERE %1$I.ST_CoveredBy(geom, $1)',
+        postgis_schema
+      );
+    END IF;
+
+    faces = 0;
+    FOR rec in EXECUTE sql USING bbox LOOP
+      BEGIN
+        PERFORM topology.AddFace(toponame, rec.geom);
+        faces = faces + 1;
+      EXCEPTION
+        WHEN OTHERS THEN
+          RAISE WARNING 'Error registering face % (%)', rec.geom, SQLERRM;
+      END;
+    END LOOP;
+  EXCEPTION
+    WHEN OTHERS THEN
+      PERFORM pg_catalog.set_config('search_path', caller_path, true);
+      RAISE;
+  END;
+
+  PERFORM pg_catalog.set_config('search_path', caller_path, true);
+  RETURN pg_catalog.format('%s faces registered', faces);
 END
 $$
-LANGUAGE 'plpgsql';
+LANGUAGE 'plpgsql' VOLATILE;
+--} Polygonize(toponame, bbox)
+
+--{
+--
+-- text Polygonize(toponame)
+--
+-- Availability: 2.0.0
+--
+-- }{
+CREATE OR REPLACE FUNCTION topology.polygonize(toponame varchar)
+  RETURNS text
+AS
+$$
+  SELECT topology.polygonize($1, NULL);
+$$
+LANGUAGE 'sql' VOLATILE;
 --} Polygonize(toponame)
