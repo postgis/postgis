@@ -21,9 +21,10 @@
 -- GetNodeEdges(atopology, anode)
 --
 -- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 returns TABLE(sequence integer, edge bigint)
 -- Replaces getnodeedges(varchar, integer) deprecated in 3.6.0
 CREATE OR REPLACE FUNCTION topology.GetNodeEdges(atopology varchar, anode bigint)
-	RETURNS SETOF topology.GetFaceEdges_ReturnType
+	RETURNS TABLE(sequence integer, edge bigint)
 AS
 $BODY$
 DECLARE

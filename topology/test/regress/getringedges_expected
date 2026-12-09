@@ -1,3 +1,4 @@
+TABLE(sequence integer, edge bigint)
 ERROR:  No topology with name "non-existent" in topology.topology
 ERROR:  No edge with id 10000000 in Topology "city_data"
 ERROR:  No edge with id 10000000 in Topology "city_data"
@@ -231,4 +232,7 @@ R-22|4|-9
 R-25|1|-25
 R-25|2|25
 R-26|1|-26
+col_access|R2|1|2
+col_access|R2|2|3
+col_access|R2|3|-3
 Topology 'city_data' dropped
