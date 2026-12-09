@@ -1201,6 +1201,12 @@ ST_IsValid('LINESTRING(10 10,150 150,180 50,20 130)') AS self_int;</programlisti
       (<code>ST_MakeValid</code> is a case of a spatial function that <emphasis>does</emphasis> allow invalid input!)
       </para>
 
+      <para>For a MultiPolygon, validity repair processes the complete input
+      and can merge overlapping members. GeometryCollection elements are
+      repaired independently. If polygon members must remain separate,
+      repair them individually and retain their identifiers. See
+      <xref linkend="ST_MakeValid"/> for the method choices and an example.</para>
+
       <para>By default, PostGIS does not check for validity when loading geometry,
 	  because validity testing can take a lot of CPU time for complex
 	  geometries. If you do not trust your data sources,

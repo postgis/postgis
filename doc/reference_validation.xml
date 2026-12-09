@@ -133,6 +133,7 @@ SELECT * FROM invalid_geometry_columns;
 <xref linkend="ST_IsSimple"/>,
 <xref linkend="ST_IsValidReason"/>,
 <xref linkend="ST_IsValidDetail"/>,
+<xref linkend="ST_MakeValid"/>
 </para>
 	  </refsection>
 	</refentry>
@@ -228,7 +229,8 @@ LIMIT 3;]]></programlisting>
 
 		<para>
 <xref linkend="ST_IsValid"/>,
-<xref linkend="ST_IsValidReason"/>
+<xref linkend="ST_IsValidReason"/>,
+<xref linkend="ST_MakeValid"/>
 </para>
 	  </refsection>
 	</refentry>
@@ -314,7 +316,7 @@ LIMIT 3;]]></programlisting>
 	  <refsection>
 		<title>See Also</title>
 
-		<para><xref linkend="ST_IsValid"/>, <xref linkend="ST_Summary"/></para>
+<para><xref linkend="ST_IsValid"/>, <xref linkend="ST_MakeValid"/>, <xref linkend="ST_Summary"/></para>
 	  </refsection>
 	</refentry>
 
@@ -375,13 +377,14 @@ LIMIT 3;]]></programlisting>
     <listitem>
         <para>"linework" is the default algorithm, and builds valid geometries
         by first extracting all lines, noding that linework together, then building
-        a value output from the linework. The requirement that no vertices are
+        a valid output from the linework. The requirement that no vertices are
         lost can generate complex collections as outputs.</para>
     </listitem>
     <listitem>
-        <para>"structure" is an algorithm that distinguishes between
-        interior and exterior rings, building new geometry by unioning
-        exterior rings, and then differencing all interior rings. The results
+        <para>"structure" distinguishes interior and exterior rings. For a
+        MultiPolygon, it repairs each polygon using that polygon's own shell
+        and holes, then unions the repaired polygons. Consequently, another
+        polygon can fill a hole. The results
         tend to be more intuitive, where collapsed lines are discarded in
         the output.</para>
     </listitem>
@@ -402,6 +405,165 @@ LIMIT 3;]]></programlisting>
         will be retained.</para>
     </listitem>
     </itemizedlist>
+
+    <para>
+    MultiPolygon members are repaired together, so overlapping members can
+    merge; GeometryCollection elements are repaired independently. Overlapping
+    lines do not make a MultiLineString invalid: <code>method=linework</code>
+    returns valid inputs unchanged (and repairs invalid components when an
+    input is invalid), while <code>method=structure</code> repairs members
+    independently and may simplify consecutive repeated vertices even on valid
+    line inputs. To preserve member identity,
+    repair dumped members separately and retain the source row identifier and
+    full dump path; <code>path[1]</code> suffices for one flat MultiPolygon.
+    </para>
+
+    <para>
+    Compare component counts at the same nesting level.
+    <function>ST_NumGeometries</function> counts immediate elements only: for
+    a MultiPolygon whose members share boundary segments, linework can return
+    a GeometryCollection of two elements, a MultiPolygon and a MultiLineString
+    of the leftover boundaries, where structure and
+    <code>ST_Buffer(geom, 0)</code> return a MultiPolygon of three polygons.
+    The MultiPolygon inside the collection has the same three polygons. Count
+    polygons with <code>ST_NumGeometries(ST_CollectionExtract(result, 3))</code>
+    or by filtering <code>ST_Dump</code> with
+    <code>ST_Dimension(geom) = 2</code> (or
+    <code>ST_Dump(ST_CollectionExtract(result, 3))</code>). To keep every input polygon, wrap the input in
+    <code>ST_ForceCollection</code> so that the members are repaired as
+    collection elements.
+    </para>
+
+    <para>
+    Choose a method based on which areas should be filled and what should happen
+    to member boundaries, not the desired component count. Linework is not a
+    general XOR of input polygons; shared or coincident boundary segments
+    affect its result:
+    </para>
+
+    <informaltable rowsep="1" frame="all" tabstyle="postgis-reference-table">
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry><para>Situation</para></entry>
+            <entry><para>Call</para></entry>
+            <entry><para>Result</para></entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><para>A self-intersecting polygon, such as a bow-tie</para></entry>
+            <entry><para><function>ST_MakeValid</function>(geom)</para></entry>
+            <entry><para>Linework nodes the rings and builds valid polygonal parts. A polygon may split into multiple components; collapsed line or point parts may also be returned.</para></entry>
+          </row>
+          <row>
+            <entry><para>A MultiPolygon whose members overlap or share boundary segments; linework method</para></entry>
+            <entry><para><function>ST_MakeValid</function>(geom)</para></entry>
+            <entry><para>Linework nodes all boundaries together. Polygon members can merge, and collapsed shared boundaries can remain as separate LineStrings in the result.</para></entry>
+          </row>
+          <row>
+            <entry><para>A MultiPolygon whose members overlap or share boundary segments; structure method</para></entry>
+            <entry><para><function>ST_MakeValid</function>(geom, 'method=structure')</para></entry>
+            <entry><para>Each polygon is repaired using its own shell and holes, then the repaired polygons are unioned. This may fill another polygon's hole and loses the original member identities.</para></entry>
+          </row>
+          <row>
+            <entry><para>Members that must remain separate rows or parts</para></entry>
+            <entry><para><code>ST_Dump</code>, then <function>ST_MakeValid</function> each dumped geometry, retaining its row key or dump path</para></entry>
+            <entry><para>Each member is repaired independently. <code>ST_Collect</code> keeps the members but can leave an invalid MultiPolygon if they overlap; <code>ST_Union</code> dissolves overlaps and loses member identity.</para></entry>
+          </row>
+          <row>
+            <entry><para>A GeometryCollection</para></entry>
+            <entry><para><function>ST_MakeValid</function>(geom)</para></entry>
+            <entry><para>Each GeometryCollection element is repaired independently. Overlap between two individually valid polygons does not make a GeometryCollection invalid.</para></entry>
+          </row>
+          <row>
+            <entry><para>Lines and polygons that collapse during repair</para></entry>
+            <entry><para><code>method=structure keepcollapsed=true</code> to retain collapsed parts; use <code>false</code> to drop them</para></entry>
+            <entry><para>Collapsed components can be returned at a lower dimension or omitted, according to the option.</para></entry>
+          </row>
+          <row>
+            <entry><para>Dissolve overlaps between individually valid polygons</para></entry>
+            <entry><para><xref linkend="ST_UnaryUnion"/></para></entry>
+            <entry><para>Overlaps are dissolved. Each input component must already be valid; for example, an invalid bow-tie member can raise an error. This does not preserve input members as separate objects.</para></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>
+    QGIS Fix Geometries defaults to structure, while
+    <function>ST_MakeValid</function>(geom) defaults to linework. GDAL's
+    <code>gdal vector make-valid</code> drops lower-dimensional components by
+    default; use <code>--keep-lower-dim</code> to retain them.
+    </para>
+
+
+    <para>
+    For example, this overlapping two-member MultiPolygon is invalid. The
+    default call repairs the complete input, while the second query repairs
+    each dumped polygon separately and retains its dump path as the member
+    identifier:
+    </para>
+    <programlisting role="visual-skip">WITH input AS (
+  SELECT 'MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),
+                       ((1 0,3 0,3 2,1 2,1 0)))'::geometry AS geom
+)
+SELECT 'whole input' AS repair, NULL::integer AS member_id,
+       ST_AsText(ST_MakeValid(geom)) AS result
+FROM input
+UNION ALL
+SELECT 'one member', path[1], ST_AsText(ST_MakeValid(dump.geom))
+FROM input CROSS JOIN LATERAL ST_Dump(input.geom) AS dump;</programlisting>
+    <screen role="visual-skip docbook-qa-ignore-wide-lines"><![CDATA[    repair    | member_id |                                                   result
+--------------+-----------+------------------------------------------------------------------------------------------------------------
+ whole input  |           | GEOMETRYCOLLECTION(POLYGON((1 0,0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0)),MULTILINESTRING((2 0,2 2),(1 2,1 0)))
+ one member   |         1 | POLYGON((0 0,2 0,2 2,0 2,0 0))
+ one member   |         2 | POLYGON((1 0,3 0,3 2,1 2,1 0))]]></screen>
+
+    <para>
+    The two independently repaired polygons remain individually valid, but
+    they still overlap. Keep them in separate rows when that identity matters.
+    <function>ST_Collect</function> can package them without dissolving their
+    boundaries, but the resulting MultiPolygon is still invalid; use
+    <xref linkend="ST_UnaryUnion"/> when the goal is to dissolve overlaps.
+    </para>
+
+    <para>The four columns compare: the input (<code>input_geom</code>); the
+    <code>linework</code> result (one polygon plus two leftover LineStrings);
+    the <code>structure</code> result (one merged polygon); and
+    <code>members_collected</code> (both independently repaired polygons
+    retained with their overlap, still an invalid MultiPolygon):</para>
+    <programlisting role="visual-skip">WITH input AS (
+  SELECT 'MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),
+                       ((1 0,3 0,3 2,1 2,1 0)))'::geometry AS geom
+)
+SELECT geom AS input_geom,
+       ST_MakeValid(geom) AS linework,
+       ST_MakeValid(geom, 'method=structure') AS structure,
+       ST_Collect(
+         ST_MakeValid(ST_GeometryN(geom, 1)),
+         ST_MakeValid(ST_GeometryN(geom, 2))) AS members_collected
+FROM input;</programlisting>
+    <screen role="visual-skip docbook-qa-ignore-wide-lines">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 0,3 0,3 2,1 2,1 0))) | GEOMETRYCOLLECTION(POLYGON((1 0,0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0)),MULTILINESTRING((2 0,2 2),(1 2,1 0))) | MULTIPOLYGON(((0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0,0 0))) | MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 0,3 0,3 2,1 2,1 0)))</screen>
+
+    <para>
+    When the filled area matters, compare methods with diagonally overlapping
+    polygons. Linework returns two polygons with area 6, leaving the overlap square empty;
+    structure returns one polygon with area 7. Repairing members separately
+    retains both polygons and their overlap, for an area sum of 8, but their
+    collected MultiPolygon is invalid. Choose the method by which area should
+    be filled, not by component count:
+    </para>
+    <programlisting>WITH input AS (
+  SELECT 'MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),
+                       ((1 1,3 1,3 3,1 3,1 1)))'::geometry AS geom
+)
+SELECT geom AS input_geom,
+       ST_MakeValid(geom) AS linework,
+       ST_MakeValid(geom, 'method=structure') AS structure,
+       (SELECT ST_Collect(ST_MakeValid(member.geom) ORDER BY member.path)
+        FROM ST_Dump(input.geom) AS member) AS members_collected
+FROM input;</programlisting>
+    <screen role="visual-separate-output docbook-qa-ignore-wide-lines">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1))) | MULTIPOLYGON(((2 1,2 0,0 0,0 2,1 2,1 1,2 1)),((1 2,1 3,3 3,3 1,2 1,2 2,1 2))) | MULTIPOLYGON(((0 0,0 2,1 2,1 3,3 3,3 1,2 1,2 0,0 0))) | MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))</screen>
 
     <para>Performed by the GEOS module.</para>
 
@@ -457,6 +619,9 @@ FROM (SELECT 'MULTIPOLYGON(((91 50,79 22,51 10,23 22,11 50,23 78,51 90,79 78,91 
             <title>See Also</title>
             <para>
                 <xref linkend="ST_IsValid"/>,
+                <xref linkend="ST_IsValidDetail"/>,
+                <xref linkend="ST_IsValidReason"/>,
+                <xref linkend="ST_UnaryUnion"/>,
                 <xref linkend="ST_Collect"/>,
                 <xref linkend="ST_CollectionExtract"/>
             </para>
