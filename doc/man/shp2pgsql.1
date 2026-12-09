@@ -88,7 +88,15 @@ Use the geography type instead of geometry.  Geography is used to store
 lat/lon data.  At the moment the only spatial reference supported is 4326.
 .TP 
 \fB\-g\fR, \fB\-\-geometry\-column\fR <\fIgeometry_column\fR>
-Specify the name of the geometry column (mostly useful in append mode).
+Specify the name of the geometry, geography, or TopoGeometry column (mostly
+useful in append mode, or with \fB\-\-topology\fR when choosing the
+TopoGeometry column name).
+.TP
+\fB\-\-topology\fR <\fItopology\fR>
+Load shapes as TopoGeometry values in the named topology. The topology must
+already exist in the target database and the postgis_topology extension must
+be installed. Use \fB\-g\fR to set the TopoGeometry column name. This mode is
+not compatible with \fB\-D\fR, \fB\-G\fR, \fB\-I\fR, or \fB\-n\fR.
 .TP 
 \fB\-f\fR, \fB\-\-feature\-id\-column\fR <\fIfid_column\fR>
 Specify the name of the feature id column. The default is gid.
