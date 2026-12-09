@@ -64,7 +64,60 @@ test_lwline_split_by_point_to(void)
 	CU_ASSERT_EQUAL(coll->ngeoms, 4);
 	lwpoint_free(point);
 
+	point = lwgeom_as_lwpoint(lwgeom_from_wkt("POINT(5 5)", LW_PARSER_CHECK_NONE));
+	ret = lwline_split_by_point_to_segment(line, point, coll, 0, NULL);
+	CU_ASSERT_EQUAL(ret, 2);
+	CU_ASSERT_EQUAL(coll->ngeoms, 6);
+	CU_ASSERT_EQUAL(coll->geoms[5]->points->npoints, 2);
+	ret = lwline_split_by_point_to_segment(line, point, coll, 2, NULL);
+	CU_ASSERT_EQUAL(ret, 0);
+	CU_ASSERT_EQUAL(coll->ngeoms, 6);
+	lwpoint_free(point);
+
+	point = lwgeom_as_lwpoint(lwgeom_from_wkt("POINT EMPTY", LW_PARSER_CHECK_NONE));
+	ret = lwline_split_by_point_to_segment(line, point, coll, 0, NULL);
+	CU_ASSERT_EQUAL(ret, 0);
+	lwpoint_free(point);
+
 	lwline_free(line);
+
+	/* Duplicate boundary vertices must not produce a 1-point split half. */
+	line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,0 0,10 0)", LW_PARSER_CHECK_NONE));
+	point = lwgeom_as_lwpoint(lwgeom_from_wkt("POINT(0 0)", LW_PARSER_CHECK_NONE));
+	ret = lwline_split_by_point_to_segment(line, point, coll, 1, NULL);
+	CU_ASSERT_EQUAL(ret, 1);
+	CU_ASSERT_EQUAL(coll->ngeoms, 6);
+	lwpoint_free(point);
+	lwline_free(line);
+
+	line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,10 0,10 0)", LW_PARSER_CHECK_NONE));
+	point = lwgeom_as_lwpoint(lwgeom_from_wkt("POINT(10 0)", LW_PARSER_CHECK_NONE));
+	ret = lwline_split_by_point_to_segment(line, point, coll, 0, NULL);
+	CU_ASSERT_EQUAL(ret, 1);
+	CU_ASSERT_EQUAL(coll->ngeoms, 6);
+	lwpoint_free(point);
+	lwline_free(line);
+
+	/* Single-pass projection with projected_out yields bit-identical split endpoints and Z. */
+	{
+		POINT4D projected = {0}, end1 = {0}, start2 = {0};
+		line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING Z(0 0 0,3 1 100)", LW_PARSER_CHECK_NONE));
+		point = lwgeom_as_lwpoint(lwgeom_from_wkt("POINT Z(1 0 100)", LW_PARSER_CHECK_NONE));
+		ret = lwline_split_by_point_to_segment(line, point, coll, 0, &projected);
+		CU_ASSERT_EQUAL(ret, 2);
+		CU_ASSERT_EQUAL(coll->ngeoms, 8);
+		getPoint4d_p(coll->geoms[6]->points, coll->geoms[6]->points->npoints - 1, &end1);
+		getPoint4d_p(coll->geoms[7]->points, 0, &start2);
+		CU_ASSERT_EQUAL(projected.x, end1.x);
+		CU_ASSERT_EQUAL(projected.y, end1.y);
+		CU_ASSERT_EQUAL(projected.z, end1.z);
+		CU_ASSERT_EQUAL(projected.x, start2.x);
+		CU_ASSERT_EQUAL(projected.y, start2.y);
+		CU_ASSERT_EQUAL(projected.z, start2.z);
+		CU_ASSERT_EQUAL(projected.z, 30.0);
+		lwpoint_free(point);
+		lwline_free(line);
+	}
 
 	line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING EMPTY", LW_PARSER_CHECK_NONE));
 	CU_ASSERT(line != NULL);

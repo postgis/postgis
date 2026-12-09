@@ -1913,11 +1913,51 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 }
 
 static LWCOLLECTION *
-_lwt_EdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOChecks, LWT_ISO_EDGE **oldedge)
+_lwt_SplitLineByPointAtSegment(const LWLINE *line, const LWPOINT *pt, uint32_t seg, LWPOINT **snapped_pt)
+{
+	POINT4D projected;
+	POINTARRAY *pa;
+	LWPOINT *snapped;
+	LWCOLLECTION *split_col;
+	LWMLINE *split_lines;
+	int result;
+
+	/* Reuse the shared splitter for single-pass projection, dimensional interpolation, and part creation. */
+	split_lines = lwmline_construct_empty(line->srid, FLAGS_GET_Z(line->flags), FLAGS_GET_M(line->flags));
+	result = lwline_split_by_point_to_segment(line, pt, split_lines, seg, &projected);
+	if (result < 2)
+	{
+		lwgeom_free((LWGEOM *)split_lines);
+		lwerror("SQL/MM Spatial exception - point not on edge");
+		return NULL;
+	}
+
+	pa = ptarray_construct(FLAGS_GET_Z(pt->flags), FLAGS_GET_M(pt->flags), 1);
+	ptarray_set_point4d(pa, 0, &projected);
+	snapped = lwpoint_construct(pt->srid, NULL, pa);
+
+	split_lines->type = COLLECTIONTYPE;
+	lwgeom_set_srid((LWGEOM *)split_lines, line->srid);
+	split_col = (LWCOLLECTION *)split_lines;
+	*snapped_pt = snapped;
+	return split_col;
+}
+
+static LWCOLLECTION *
+_lwt_EdgeSplit(LWT_TOPOLOGY *topo,
+	       LWT_ELEMID edge,
+	       const LWPOINT *pt,
+	       int skipISOChecks,
+	       int snapToPrecision,
+	       LWT_ISO_EDGE **oldedge,
+	       LWPOINT **snapped_pt)
 {
 	LWGEOM *split;
 	LWCOLLECTION *split_col;
 	uint64_t i;
+
+	if (snapped_pt)
+		*snapped_pt = NULL;
 
 	/* Get edge */
 	i = 1;
@@ -1964,7 +2004,53 @@ _lwt_EdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOChec
 		LWDEBUG(1, "lwt_be_ExistsCoincidentNode returned");
 	}
 
-	/* Split edge */
+	/*
+	 * When requested, topology precision allows a nearby split point to snap
+	 * to the closest segment. Other edge split operations retain exact
+	 * incidence semantics.
+	 */
+	if (snapToPrecision && topo->precision > 0)
+	{
+		POINT4D q;
+		POINT2D q2d;
+		double dist;
+		uint32_t seg;
+
+		if (lwpoint_getPoint4d_p(pt, &q) && (*oldedge)->geom && (*oldedge)->geom->points &&
+		    (*oldedge)->geom->points->npoints >= 2)
+		{
+			q2d.x = q.x;
+			q2d.y = q.y;
+			seg = ptarray_closest_segment_2d((*oldedge)->geom->points, &q2d, &dist);
+
+			if (dist > 0 && dist <= topo->precision)
+			{
+				LWPOINT *snapped = NULL;
+				split_col = _lwt_SplitLineByPointAtSegment((*oldedge)->geom, pt, seg, &snapped);
+				if (!split_col)
+				{
+					lwpoint_free(snapped);
+					_lwt_release_edges(*oldedge, 1);
+					return NULL;
+				}
+				if (!skipISOChecks && lwt_be_ExistsCoincidentNode(topo, snapped))
+				{
+					lwpoint_free(snapped);
+					_lwt_release_edges(*oldedge, 1);
+					lwcollection_free(split_col);
+					lwerror("SQL/MM Spatial exception - coincident node");
+					return NULL;
+				}
+				if (snapped_pt)
+					*snapped_pt = snapped;
+				else
+					lwpoint_free(snapped);
+				return split_col;
+			}
+		}
+	}
+
+	/* Split edge exactly when no precision snap was needed. */
 	split = lwgeom_split((LWGEOM *)(*oldedge)->geom, (LWGEOM *)pt);
 	if (!split)
 	{
@@ -2012,7 +2098,7 @@ lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOCh
 	LWT_ISO_EDGE seledge = {0}, updedge = {0}, excedge = {0};
 	int ret;
 
-	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, &oldedge);
+	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, 0, &oldedge, NULL);
 	if (!split_col)
 		return -1; /* should have raised an exception */
 	oldedge_geom = split_col->geoms[0];
@@ -2187,13 +2273,14 @@ lwt_NewEdgesSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOC
 	LWT_ISO_NODE node;
 	LWT_ISO_EDGE *oldedge = NULL;
 	LWCOLLECTION *split_col;
+	LWPOINT *snapped_pt = NULL;
 	const LWGEOM *oldedge_geom;
 	const LWGEOM *newedge_geom;
 	LWT_ISO_EDGE newedges[2] = {{0}};
 	LWT_ISO_EDGE seledge = {0}, updedge = {0};
 	int ret;
 
-	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, &oldedge);
+	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, 1, &oldedge, &snapped_pt);
 	if (!split_col)
 		return -1; /* should have raised an exception */
 	oldedge_geom = split_col->geoms[0];
@@ -2205,14 +2292,18 @@ lwt_NewEdgesSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOC
 	/* Add new node, getting new id back */
 	node.node_id = -1;
 	node.containing_face = -1; /* means not-isolated */
-	node.geom = pt;
+	node.geom = snapped_pt ? snapped_pt : pt;
 	if (!lwt_be_insertNodes(topo, &node, 1))
 	{
+		if (snapped_pt)
+			lwpoint_free(snapped_pt);
 		_lwt_release_edges(oldedge, 1);
 		lwcollection_free(split_col);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
+	if (snapped_pt)
+		lwpoint_free(snapped_pt);
 	if (node.node_id == -1)
 	{
 		_lwt_release_edges(oldedge, 1);

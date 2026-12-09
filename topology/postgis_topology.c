@@ -4460,6 +4460,13 @@ ST_NewEdgesSplit(PG_FUNCTION_ARGS)
 		lwpgerror("ST_NewEdgesSplit third argument must be a point geometry");
 		PG_RETURN_NULL();
 	}
+	if (lwpoint_is_empty(pt))
+	{
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 2);
+		lwpgerror("SQL/MM Spatial exception - empty point");
+		PG_RETURN_NULL();
+	}
 
 	if (SPI_OK_CONNECT != SPI_connect())
 	{

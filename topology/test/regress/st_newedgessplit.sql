@@ -141,6 +141,119 @@ WHERE n.node_id = t.node_id
 
 DROP TABLE t;
 
+-- ST_NewEdgesSplit honors non-zero topology precision (#785)
+SELECT '#785.start' FROM (SELECT topology.CreateTopology('t785', 26986, 0.5)) q;
+SELECT '#785.N' || topology.ST_AddIsoNode('t785', 0,
+  'SRID=26986;POINT(227575.8 893917.2)'::geometry);
+SELECT '#785.N' || topology.ST_AddIsoNode('t785', 0,
+  'SRID=26986;POINT(227591.9 893900.4)'::geometry);
+SELECT '#785.E' || topology.ST_AddIsoEdge('t785', 1, 2,
+  'SRID=26986;LINESTRING(227575.8 893917.2,227591.9 893900.4)'::geometry);
+SELECT '#785.N' || nid, ST_AsText(pt)
+FROM (
+  WITH inp AS MATERIALIZED (
+    SELECT 'SRID=26986;POINT(227578.909683258 893913.955113122)'::geometry AS pt
+  )
+  SELECT topology.ST_NewEdgesSplit('t785', 1, pt) AS nid, pt
+  FROM inp
+) q;
+SELECT '#785.node',
+       ST_AsText(ST_SnapToGrid(geom, 0.001))
+FROM t785.node
+WHERE node_id = 3;
+SELECT '#785.edge',
+       edge_id,
+       start_node,
+       end_node,
+       ST_AsText(ST_SnapToGrid(geom, 0.001))
+FROM t785.edge
+ORDER BY edge_id;
+-- A point within tolerance of an endpoint must not create a zero-length edge.
+SELECT '#785.endpoint', topology.ST_NewEdgesSplit('t785', 2,
+  'SRID=26986;POINT(227575.7 893917.3)'::geometry);
+SELECT '#785.endpoint.edges', count(*), bool_and(ST_Length(geom) > 0)
+FROM t785.edge;
+-- A point beyond tolerance and ST_ModEdgeSplit with a nearby point must fail.
+SELECT '#785.beyond', topology.ST_NewEdgesSplit('t785', 3,
+  'SRID=26986;POINT(227586.0 893908.0)'::geometry);
+SELECT '#785.modedgesplit', topology.ST_ModEdgeSplit('t785', 3,
+  ST_Translate(ST_LineInterpolatePoint(
+    (SELECT geom FROM t785.edge WHERE edge_id = 3), 0.5), 0.1, 0));
+-- Reject a point in a different SRID and a collection argument.
+SELECT '#785.collection', topology.ST_NewEdgesSplit('t785', 3,
+  'SRID=26986;GEOMETRYCOLLECTION(POINT(227578.9 893914))'::geometry);
+SELECT '#785.empty', topology.ST_NewEdgesSplit('t785', 3,
+  'SRID=26986;POINT EMPTY'::geometry);
+SELECT '#785.srid', topology.ST_NewEdgesSplit('t785', 3,
+  ST_SetSRID(ST_LineInterpolatePoint(
+    (SELECT geom FROM t785.edge WHERE edge_id = 3), 0.5), 4326));
+SELECT '#785.valid', count(*) FROM topology.ValidateTopology('t785');
+SELECT '#785.drop' FROM (SELECT topology.DropTopology('t785')) q;
+
+-- Multi-segment vertex snap and closed-loop edge snap.
+SELECT '#785.multi.start' FROM (SELECT topology.CreateTopology('t785m', 0, 0.5)) q;
+SELECT topology.ST_AddIsoNode('t785m', 0, 'POINT(0 0)'::geometry);
+SELECT topology.ST_AddIsoNode('t785m', 0, 'POINT(10 0)'::geometry);
+SELECT topology.ST_AddIsoEdge('t785m', 1, 2, 'LINESTRING(0 0,5 0,10 0)'::geometry);
+SELECT topology.ST_NewEdgesSplit('t785m', 1, 'POINT(5 0.2)'::geometry);
+SELECT '#785.multi.edge', edge_id, ST_AsText(geom) FROM t785m.edge ORDER BY edge_id;
+SELECT topology.ST_AddIsoNode('t785m', 0, 'POINT(20 0)'::geometry);
+SELECT topology.ST_AddEdgeNewFaces('t785m', 4, 4, 'LINESTRING(20 0,30 0,30 10,20 10,20 0)'::geometry);
+SELECT '#785.loop.endpoint', topology.ST_NewEdgesSplit('t785m', 4, 'POINT(19.9 -0.1)'::geometry);
+SELECT '#785.loop.split', topology.ST_NewEdgesSplit('t785m', 4, 'POINT(25 0.2)'::geometry);
+SELECT '#785.multi.valid', count(*) FROM topology.ValidateTopology('t785m');
+-- An interior snap onto an existing node must raise coincident node rather
+-- than inserting a duplicate node.
+INSERT INTO t785m.node(containing_face, geom) VALUES (0, 'POINT(1 0)'::geometry);
+SELECT '#785.coincident', topology.ST_NewEdgesSplit('t785m', 2, 'POINT(1 0.2)'::geometry);
+SELECT '#785.multi.drop' FROM (SELECT topology.DropTopology('t785m')) q;
+
+-- Interpolate Z while snapping a point to a 3D edge; topology tables do not
+-- support M, so an M point must be rejected rather than silently dropping M.
+SELECT '#785.z.start' FROM (SELECT topology.CreateTopology('t785z', 26986, 0.5, true)) q;
+SELECT topology.ST_AddIsoNode('t785z', 0, 'SRID=26986;POINT Z(0 0 10)'::geometry);
+SELECT topology.ST_AddIsoNode('t785z', 0, 'SRID=26986;POINT Z(10 0 20)'::geometry);
+SELECT topology.ST_AddIsoEdge('t785z', 1, 2,
+  'SRID=26986;LINESTRING Z(0 0 10,10 0 20)'::geometry);
+SELECT '#785.z.immutable', nid, ST_AsEWKT(pt)
+FROM (
+  WITH inp AS MATERIALIZED (
+    SELECT 'SRID=26986;POINT Z(5 0.2 999)'::geometry AS pt
+  )
+  SELECT topology.ST_NewEdgesSplit('t785z', 1, pt) AS nid, pt
+  FROM inp
+) q;
+SELECT '#785.z.node', node_id, ST_AsEWKT(geom)
+FROM t785z.node WHERE node_id = 3;
+SELECT '#785.z.edge', edge_id, ST_AsEWKT(geom)
+FROM t785z.edge ORDER BY edge_id;
+SELECT '#785.z.2d', topology.ST_NewEdgesSplit('t785z', 3,
+  'SRID=26986;POINT(7 0.2)'::geometry);
+SELECT '#785.m', topology.ST_NewEdgesSplit('t785z', 3,
+  'SRID=26986;POINT ZM(7 0.2 17 100)'::geometry);
+SELECT '#785.z.valid', count(*) FROM topology.ValidateTopology('t785z');
+SELECT '#785.z.drop' FROM (SELECT topology.DropTopology('t785z')) q;
+
+-- Exact Z/X/Y parity between split node and split edge endpoints (no double-projection drift).
+SELECT '#785.zd.start' FROM (SELECT topology.CreateTopology('t785zd', 0, 0.5, true)) q;
+SELECT topology.ST_AddIsoNode('t785zd', 0, 'POINT Z(0 0 0)'::geometry);
+SELECT topology.ST_AddIsoNode('t785zd', 0, 'POINT Z(3 1 100)'::geometry);
+SELECT topology.ST_AddIsoEdge('t785zd', 1, 2, 'LINESTRING Z(0 0 0,3 1 100)'::geometry);
+SELECT '#785.zd.split', topology.ST_NewEdgesSplit('t785zd', 1, 'POINT Z(1 0 100)'::geometry);
+SELECT '#785.zd.parity',
+       ST_Z(n.geom) = ST_Z(ST_EndPoint(e1.geom)) AS z_eq_e1,
+       ST_Z(n.geom) = ST_Z(ST_StartPoint(e2.geom)) AS z_eq_e2,
+       ST_Z(n.geom) = 30 AS z_eq_30,
+       ST_OrderingEquals(n.geom, ST_EndPoint(e1.geom)) AS eq3d_e1,
+       ST_OrderingEquals(n.geom, ST_StartPoint(e2.geom)) AS eq3d_e2,
+       ST_AsText(n.geom),
+       ST_AsText(e1.geom),
+       ST_AsText(e2.geom)
+FROM t785zd.node n, t785zd.edge e1, t785zd.edge e2
+WHERE n.node_id = 3 AND e1.edge_id = 2 AND e2.edge_id = 3;
+SELECT '#785.zd.valid', count(*) FROM topology.ValidateTopology('t785zd');
+SELECT '#785.zd.drop' FROM (SELECT topology.DropTopology('t785zd')) q;
+
 DROP FUNCTION check_changes();
 SELECT DropTopology('city_data');
 
