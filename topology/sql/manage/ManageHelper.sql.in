@@ -277,7 +277,7 @@ BEGIN
                 pg_catalog.regexp_replace(
                   pg_catalog.regexp_replace(
                     raw.txt,
-                    '(^|[\r\n])[[:blank:]]*--[^\r\n]*',
+                    E'(^|[\\r\\n])[[:blank:]]*--[^\\r\\n]*',
                     E'\\1',
                     'g'
                   ),

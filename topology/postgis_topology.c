@@ -5971,6 +5971,77 @@ topogeo_check_edges_exist(const char *topo_name,
 	SPI_freetuptable(SPI_tuptable);
 }
 
+typedef struct {
+	LWT_TOPOLOGY *topo;
+	LWLINE *ln;
+	double tol;
+	int *nelems_out;
+	int max_new_edges;
+	bool automatic;
+	bool snap_existing_edges;
+	MemoryContext result_ctx;
+	MemoryContext oldcontext;
+	TOPOGEO_SPLIT_TRACKER *tracker;
+	int pre_flavor;
+	TOPOGEO_SPLIT_TRACKER *prev_tracker;
+} TOPOGEO_ADDLINE_EXEC_CTX;
+
+static LWT_ELEMID *
+topogeo_addlinestring_exec(const TOPOGEO_ADDLINE_EXEC_CTX *ctx)
+{
+	const TOPOGEO_ADDLINE_EXEC_CTX *volatile vctx = ctx;
+	LWT_ELEMID *volatile elems = NULL;
+	char *volatile topo_name = NULL;
+
+	PG_TRY();
+	{
+		TOPOGEO_SPLIT_TRACKER *tracker = vctx->tracker;
+		MemoryContextSwitchTo(vctx->result_ctx);
+		if (tracker)
+		{
+			tracker->target_topo = be_data.last_loaded_topo;
+			tracker->target_topo_id =
+			    be_data.last_loaded_topo ? be_data.last_loaded_topo->id : 0;
+			if (tracker->target_topo && tracker->target_topo->name)
+				topo_name = MemoryContextStrdup(vctx->oldcontext, tracker->target_topo->name);
+			be_data.split_tracker = tracker;
+		}
+		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
+		elems = lwt_AddLineSnapExisting(vctx->topo,
+						vctx->ln,
+						vctx->tol,
+						vctx->nelems_out,
+						vctx->max_new_edges,
+						vctx->automatic,
+						vctx->snap_existing_edges);
+		POSTGIS_DEBUG(1, "lwt_AddLine returned");
+		if (tracker && *vctx->nelems_out >= 0)
+		{
+			MemoryContextSwitchTo(vctx->oldcontext);
+			topogeo_check_edges_exist(topo_name, elems, *vctx->nelems_out, tracker);
+		}
+		if (topo_name)
+			pfree(topo_name);
+	}
+	PG_CATCH();
+	{
+		TOPOGEO_SPLIT_TRACKER *tracker = vctx->tracker;
+		be_data.topoLoadFailMessageFlavor = vctx->pre_flavor;
+		be_data.split_tracker = tracker ? tracker->prev_tracker : vctx->prev_tracker;
+		if (tracker)
+			split_tracker_destroy(tracker);
+		MemoryContextSwitchTo(vctx->oldcontext);
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+
+	be_data.topoLoadFailMessageFlavor = vctx->pre_flavor;
+	be_data.split_tracker = vctx->tracker ? vctx->tracker->prev_tracker : vctx->prev_tracker;
+	MemoryContextSwitchTo(vctx->oldcontext);
+
+	return elems;
+}
+
 static bool
 topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 			  MemoryContext result_ctx,
@@ -5990,11 +6061,10 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	int pre_flavor;
 	TOPOGEO_SPLIT_TRACKER *prev_tracker;
 	MemoryContext oldcontext;
-	LWT_TOPOLOGY *volatile topo = NULL;
-	LWT_ELEMID *volatile elems = NULL;
+	LWT_TOPOLOGY *topo = NULL;
+	LWT_ELEMID *elems = NULL;
 	bool automatic;
 	bool snap_existing_edges;
-	bool volatile completed = false;
 	char errmsg_buf[128];
 	const char *err = NULL;
 
@@ -6082,40 +6152,23 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 		return false;
 	}
 
-	PG_TRY();
 	{
-		char *topo_name = NULL;
-		MemoryContextSwitchTo(result_ctx);
-		if (tracker)
-		{
-			tracker->target_topo = be_data.last_loaded_topo;
-			tracker->target_topo_id =
-			    be_data.last_loaded_topo ? be_data.last_loaded_topo->id : 0;
-			if (tracker->target_topo && tracker->target_topo->name)
-				topo_name = MemoryContextStrdup(oldcontext, tracker->target_topo->name);
-			be_data.split_tracker = tracker;
-		}
-		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
-		elems = lwt_AddLineSnapExisting(topo, ln, tol, nelems_out, max_new_edges, automatic, snap_existing_edges);
-		POSTGIS_DEBUG(1, "lwt_AddLine returned");
-		if (tracker && *nelems_out >= 0)
-		{
-			MemoryContextSwitchTo(oldcontext);
-			topogeo_check_edges_exist(topo_name, elems, *nelems_out, tracker);
-		}
-		if (topo_name)
-			pfree(topo_name);
-		completed = true;
+		const TOPOGEO_ADDLINE_EXEC_CTX exec_ctx = {
+			.topo = topo,
+			.ln = ln,
+			.tol = tol,
+			.nelems_out = nelems_out,
+			.max_new_edges = max_new_edges,
+			.automatic = automatic,
+			.snap_existing_edges = snap_existing_edges,
+			.result_ctx = result_ctx,
+			.oldcontext = oldcontext,
+			.tracker = tracker,
+			.pre_flavor = pre_flavor,
+			.prev_tracker = prev_tracker,
+		};
+		elems = topogeo_addlinestring_exec(&exec_ctx);
 	}
-	PG_FINALLY();
-	{
-		be_data.topoLoadFailMessageFlavor = pre_flavor;
-		be_data.split_tracker = tracker ? tracker->prev_tracker : prev_tracker;
-		if (!completed && tracker)
-			split_tracker_destroy(tracker);
-		MemoryContextSwitchTo(oldcontext);
-	}
-	PG_END_TRY();
 
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 1);
