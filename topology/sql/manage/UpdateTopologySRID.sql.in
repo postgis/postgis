@@ -1,0 +1,482 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+--{
+-- UpdateTopologySRID(toponame, srid)
+--
+-- Relabels topology primitive geometries and the topology metadata SRID.
+--
+-- Availability: 3.8.0
+--
+CREATE OR REPLACE FUNCTION topology.UpdateTopologySRID(toponame name, srid integer)
+RETURNS text
+AS
+$BODY$
+DECLARE
+  rec RECORD;
+  topo topology.topology;
+  new_srid integer := srid;
+  unknown_srid integer;
+  postgis_schema name;
+  zsuffix text := '';
+  sql text;
+  revoke_sql text;
+  face_oid oid;
+  node_oid oid;
+  edge_data_oid oid;
+  face_srid integer;
+  node_srid integer;
+  edge_srid integer;
+  edge_oid oid;
+  edge_owner name;
+  edge_reloptions text[];
+  edge_view_comment text;
+  edge_grants text[] := ARRAY[]::text[];
+  edge_column_grants text[] := ARRAY[]::text[];
+  saved_edge_col_comments jsonb;
+  saved_edge_defaults jsonb;
+  saved_edge_rules jsonb;
+  saved_edge_triggers jsonb;
+  col_comment_rec RECORD;
+  default_rec RECORD;
+  rule_rec RECORD;
+  trigger_rec RECORD;
+BEGIN
+  SELECT *
+  FROM topology.topology
+  WHERE name = toponame
+  FOR UPDATE
+  INTO topo;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Could not find topology "%"', toponame;
+  END IF;
+
+  IF topo.hasz THEN
+    zsuffix := 'z';
+  END IF;
+
+  -- Resolve the schema where PostGIS core types and spatial_ref_sys live.
+  SELECT n.nspname
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace
+  JOIN pg_catalog.pg_type t ON t.oid = p.proargtypes[2]
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE pn.nspname = 'topology'
+    AND p.proname = 'st_addisonode'
+    AND p.pronargs = 3
+  LIMIT 1
+  INTO postgis_schema;
+
+  IF postgis_schema IS NULL THEN
+    RAISE EXCEPTION 'Could not determine PostGIS schema';
+  END IF;
+
+  IF new_srid > 0 THEN
+    EXECUTE pg_catalog.format(
+      'SELECT srs.srid FROM %I.spatial_ref_sys srs WHERE srs.srid = $1',
+      postgis_schema
+    )
+    USING new_srid
+    INTO rec;
+
+    IF rec.srid IS NULL THEN
+      RAISE EXCEPTION 'invalid SRID: % not found in spatial_ref_sys', new_srid;
+    END IF;
+  ELSE
+    EXECUTE pg_catalog.format(
+      'SELECT %1$I.ST_SRID(''POINT EMPTY''::%1$I.geometry)',
+      postgis_schema
+    )
+    INTO unknown_srid;
+    IF new_srid != unknown_srid THEN
+      new_srid := unknown_srid;
+      RAISE NOTICE 'SRID value % converted to the officially unknown SRID value %', srid, new_srid;
+    END IF;
+  END IF;
+
+  face_oid := pg_catalog.to_regclass(pg_catalog.format('%I.face', topo.name));
+  IF face_oid IS NULL THEN
+    RAISE EXCEPTION 'Topology "%" is missing table "face"', topo.name;
+  END IF;
+
+  node_oid := pg_catalog.to_regclass(pg_catalog.format('%I.node', topo.name));
+  IF node_oid IS NULL THEN
+    RAISE EXCEPTION 'Topology "%" is missing table "node"', topo.name;
+  END IF;
+
+  edge_data_oid := pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', topo.name));
+  IF edge_data_oid IS NULL THEN
+    RAISE EXCEPTION 'Topology "%" is missing table "edge_data"', topo.name;
+  END IF;
+
+  -- Lock primitive tables before inspecting typmods or rewriting columns.
+  EXECUTE pg_catalog.format(
+    'LOCK TABLE %1$I.face, %1$I.node, %1$I.edge_data IN ACCESS EXCLUSIVE MODE',
+    topo.name
+  );
+
+  -- Skip rewriting primitive tables when metadata and typmods already match.
+  EXECUTE pg_catalog.format(
+    $$
+      SELECT
+        (SELECT %1$I.postgis_typmod_srid(a.atttypmod) FROM pg_catalog.pg_attribute a WHERE a.attrelid = $1 AND a.attname = 'mbr' AND NOT a.attisdropped),
+        (SELECT %1$I.postgis_typmod_srid(a.atttypmod) FROM pg_catalog.pg_attribute a WHERE a.attrelid = $2 AND a.attname = 'geom' AND NOT a.attisdropped),
+        (SELECT %1$I.postgis_typmod_srid(a.atttypmod) FROM pg_catalog.pg_attribute a WHERE a.attrelid = $3 AND a.attname = 'geom' AND NOT a.attisdropped)
+    $$,
+    postgis_schema
+  )
+  USING face_oid, node_oid, edge_data_oid
+  INTO face_srid, node_srid, edge_srid;
+
+  IF topo.srid = new_srid AND face_srid = new_srid AND node_srid = new_srid AND edge_srid = new_srid THEN
+    RETURN pg_catalog.format(
+      'Topology %L SRID changed to %s',
+      topo.name,
+      new_srid
+    );
+  END IF;
+
+  edge_oid := pg_catalog.to_regclass(pg_catalog.format('%I.edge', topo.name));
+  IF edge_oid IS NOT NULL THEN
+    -- Acquire AccessExclusiveLock on the edge view before inspecting its metadata
+    -- so concurrent GRANT/ALTER/TRIGGER/RULE changes cannot race.
+    EXECUTE pg_catalog.format(
+      'LOCK TABLE %1$I.edge IN ACCESS EXCLUSIVE MODE',
+      topo.name
+    );
+
+    SELECT
+      c.oid,
+      pg_catalog.pg_get_userbyid(c.relowner),
+      c.reloptions,
+      pg_catalog.obj_description(c.oid, 'pg_class')
+    FROM pg_catalog.pg_class c
+    WHERE c.oid = edge_oid
+    INTO edge_oid, edge_owner, edge_reloptions, edge_view_comment;
+
+    SELECT pg_catalog.jsonb_object_agg(
+      a.attname,
+      pg_catalog.col_description(edge_oid, a.attnum)
+    )
+    FROM pg_catalog.pg_attribute a
+    WHERE a.attrelid = edge_oid
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+      AND pg_catalog.col_description(edge_oid, a.attnum) IS NOT NULL
+    INTO saved_edge_col_comments;
+
+    SELECT pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object(
+        'attname', a.attname,
+        'expr', pg_catalog.pg_get_expr(d.adbin, d.adrelid)
+      )
+      ORDER BY a.attnum
+    )
+    FROM pg_catalog.pg_attrdef d
+    JOIN pg_catalog.pg_attribute a
+      ON a.attrelid = d.adrelid
+     AND a.attnum = d.adnum
+    WHERE d.adrelid = edge_oid
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+    INTO saved_edge_defaults;
+
+    -- Preserve custom rules on <topo>.edge (skipping internal _RETURN and
+    -- PostGIS-managed edge_insert_rule, which _install_edge_insert_trigger maintains).
+    SELECT pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object(
+        'name', rw.rulename,
+        'ddl', pg_catalog.pg_get_ruledef(rw.oid),
+        'comment', pg_catalog.obj_description(rw.oid, 'pg_rewrite')
+      )
+      ORDER BY rw.rulename
+    )
+    FROM pg_catalog.pg_rewrite rw
+    WHERE rw.ev_class = edge_oid
+      AND rw.rulename NOT IN ('_RETURN', 'edge_insert_rule')
+    INTO saved_edge_rules;
+
+    -- Preserve non-internal triggers, their enabled state, and their comments
+    -- across the view rebuild so _install_edge_insert_trigger() sees and
+    -- respects custom INSTEAD OF triggers.
+    SELECT pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object(
+        'name', tg.tgname,
+        'ddl', pg_catalog.pg_get_triggerdef(tg.oid),
+        'tgenabled', tg.tgenabled::text,
+        'comment', pg_catalog.obj_description(tg.oid, 'pg_trigger')
+      )
+      ORDER BY tg.tgname
+    )
+    FROM pg_catalog.pg_trigger tg
+    WHERE tg.tgrelid = edge_oid
+      AND NOT tg.tgisinternal
+    INTO saved_edge_triggers;
+
+    SELECT COALESCE(pg_catalog.array_agg(stmt ORDER BY stmt), ARRAY[]::text[])
+    FROM (
+      SELECT pg_catalog.format(
+        'GRANT %s ON %I.edge TO %s%s',
+        pg_catalog.string_agg(privilege_type, ', ' ORDER BY privilege_type),
+        topo.name,
+        CASE WHEN grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.format('%I', grantee_role.rolname) END,
+        CASE WHEN is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+      ) AS stmt
+      FROM pg_catalog.pg_class c
+      CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) acl
+      LEFT JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = acl.grantee
+      WHERE c.oid = edge_oid
+        AND acl.grantee <> c.relowner
+      GROUP BY grantee, grantee_role.rolname, is_grantable
+    ) grants
+    INTO edge_grants;
+
+    SELECT COALESCE(pg_catalog.array_agg(stmt ORDER BY stmt), ARRAY[]::text[])
+    FROM (
+      SELECT pg_catalog.format(
+        'GRANT %s (%I) ON %I.edge TO %s%s',
+        pg_catalog.string_agg(privilege_type, ', ' ORDER BY privilege_type),
+        a.attname,
+        topo.name,
+        CASE WHEN grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.format('%I', grantee_role.rolname) END,
+        CASE WHEN is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+      ) AS stmt
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+      CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) acl
+      LEFT JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = acl.grantee
+      WHERE c.oid = edge_oid
+        AND a.attnum > 0
+        AND NOT a.attisdropped
+        AND acl.grantee <> c.relowner
+      GROUP BY a.attnum, a.attname, grantee, grantee_role.rolname, is_grantable
+    ) grants
+    INTO edge_column_grants;
+  END IF;
+
+  sql := '';
+  IF edge_oid IS NOT NULL THEN
+    -- PostgreSQL blocks ALTER COLUMN TYPE while the edge view rule
+    -- depends on edge_data.geom. Drop without CASCADE so external
+    -- dependents stop the change, then recreate and restore metadata below.
+    sql := pg_catalog.format('DROP VIEW %1$I.edge;', topo.name);
+  END IF;
+
+  sql := sql || pg_catalog.format(
+    $$
+      ALTER TABLE %1$I.face
+        ALTER COLUMN mbr TYPE %2$I.geometry(polygon, %3$L)
+        USING %2$I.ST_SetSRID(mbr, %3$L);
+
+      ALTER TABLE %1$I.node
+        ALTER COLUMN geom TYPE %2$I.geometry(point%4$s, %3$L)
+        USING %2$I.ST_SetSRID(geom, %3$L);
+
+      ALTER TABLE %1$I.edge_data
+        ALTER COLUMN geom TYPE %2$I.geometry(linestring%4$s, %3$L)
+        USING %2$I.ST_SetSRID(geom, %3$L);
+    $$,
+    topo.name,
+    postgis_schema,
+    new_srid,
+    zsuffix
+  );
+
+  IF edge_oid IS NOT NULL THEN
+    sql := sql || pg_catalog.format(
+      $$
+        CREATE VIEW %1$I.edge AS
+        SELECT
+          edge_id, start_node, end_node, next_left_edge,
+          next_right_edge, left_face, right_face, geom
+        FROM %1$I.edge_data;
+      $$,
+      topo.name
+    );
+  END IF;
+
+  sql := sql || pg_catalog.format(
+    'UPDATE topology.topology SET srid = %1$L WHERE id = %2$L;',
+    new_srid,
+    topo.id
+  );
+
+  EXECUTE sql;
+
+  IF edge_oid IS NOT NULL THEN
+    IF edge_owner IS NOT NULL THEN
+      EXECUTE pg_catalog.format('ALTER VIEW %I.edge OWNER TO %I', topo.name, edge_owner);
+    END IF;
+
+    -- Clear any ACL entries injected by ALTER DEFAULT PRIVILEGES on the
+    -- recreated edge view before replaying the original view grants.
+    FOR revoke_sql IN
+      SELECT DISTINCT pg_catalog.format(
+        'REVOKE ALL ON %I.edge FROM %s',
+        topo.name,
+        CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.format('%I', grantee_role.rolname) END
+      )
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) acl
+      LEFT JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = acl.grantee
+      WHERE n.nspname = topo.name
+        AND c.relname = 'edge'
+        AND acl.grantee <> c.relowner
+    LOOP
+      EXECUTE revoke_sql;
+    END LOOP;
+
+    IF edge_reloptions IS NOT NULL THEN
+      EXECUTE pg_catalog.format(
+        'ALTER VIEW %I.edge SET (%s)',
+        topo.name,
+        pg_catalog.array_to_string(edge_reloptions, ', ')
+      );
+    END IF;
+
+    IF edge_view_comment IS NOT NULL THEN
+      EXECUTE pg_catalog.format(
+        'COMMENT ON VIEW %I.edge IS %L',
+        topo.name,
+        edge_view_comment
+      );
+    END IF;
+
+    FOR col_comment_rec IN
+      SELECT key AS attname, value AS comment
+      FROM pg_catalog.jsonb_each_text(COALESCE(saved_edge_col_comments, '{}'::pg_catalog.jsonb))
+    LOOP
+      EXECUTE pg_catalog.format(
+        'COMMENT ON COLUMN %I.edge.%I IS %L',
+        topo.name,
+        col_comment_rec.attname,
+        col_comment_rec.comment
+      );
+    END LOOP;
+
+    FOR default_rec IN
+      SELECT attname, expr
+      FROM pg_catalog.jsonb_to_recordset(
+        COALESCE(saved_edge_defaults, '[]'::pg_catalog.jsonb)
+      ) AS t(attname name, expr text)
+    LOOP
+      EXECUTE pg_catalog.format(
+        'ALTER VIEW %I.edge ALTER COLUMN %I SET DEFAULT %s',
+        topo.name,
+        default_rec.attname,
+        default_rec.expr
+      );
+    END LOOP;
+
+    FOR rule_rec IN
+      SELECT name, ddl, comment
+      FROM pg_catalog.jsonb_to_recordset(
+        COALESCE(saved_edge_rules, '[]'::pg_catalog.jsonb)
+      ) AS t(name name, ddl text, comment text)
+    LOOP
+      EXECUTE rule_rec.ddl;
+      IF rule_rec.comment IS NOT NULL THEN
+        EXECUTE pg_catalog.format(
+          'COMMENT ON RULE %I ON %I.edge IS %L',
+          rule_rec.name,
+          topo.name,
+          rule_rec.comment
+        );
+      END IF;
+    END LOOP;
+
+    FOR trigger_rec IN
+      SELECT name, ddl, tgenabled
+      FROM pg_catalog.jsonb_to_recordset(
+        COALESCE(saved_edge_triggers, '[]'::pg_catalog.jsonb)
+      ) AS t(name name, ddl text, tgenabled text, comment text)
+    LOOP
+      EXECUTE trigger_rec.ddl;
+      IF trigger_rec.tgenabled IN ('D', 'R', 'A') THEN
+        EXECUTE pg_catalog.format(
+          'ALTER TABLE %I.edge %s TRIGGER %I',
+          topo.name,
+          CASE trigger_rec.tgenabled
+            WHEN 'D' THEN 'DISABLE'
+            WHEN 'R' THEN 'ENABLE REPLICA'
+            WHEN 'A' THEN 'ENABLE ALWAYS'
+          END,
+          trigger_rec.name
+        );
+      END IF;
+    END LOOP;
+
+    -- Reinstall/maintain edge_data link trigger and edge_insert rule/trigger.
+    PERFORM topology._install_edge_data_trigger(topo.name);
+    PERFORM topology._install_edge_insert_trigger(topo.name);
+
+    -- Restore trigger comments and any non-default enabled state on edge_insert
+    -- (since _install_edge_insert_trigger recreates edge_insert).
+    FOR trigger_rec IN
+      SELECT name, tgenabled, comment
+      FROM pg_catalog.jsonb_to_recordset(
+        COALESCE(saved_edge_triggers, '[]'::pg_catalog.jsonb)
+      ) AS t(name name, ddl text, tgenabled text, comment text)
+    LOOP
+      IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_trigger tg
+        WHERE tg.tgrelid = pg_catalog.to_regclass(pg_catalog.format('%I.edge', topo.name))
+          AND tg.tgname = trigger_rec.name
+          AND NOT tg.tgisinternal
+      ) THEN
+        IF trigger_rec.name = 'edge_insert' AND trigger_rec.tgenabled IN ('D', 'R', 'A') THEN
+          EXECUTE pg_catalog.format(
+            'ALTER TABLE %I.edge %s TRIGGER %I',
+            topo.name,
+            CASE trigger_rec.tgenabled
+              WHEN 'D' THEN 'DISABLE'
+              WHEN 'R' THEN 'ENABLE REPLICA'
+              WHEN 'A' THEN 'ENABLE ALWAYS'
+            END,
+            trigger_rec.name
+          );
+        END IF;
+        IF trigger_rec.comment IS NOT NULL THEN
+          EXECUTE pg_catalog.format(
+            'COMMENT ON TRIGGER %I ON %I.edge IS %L',
+            trigger_rec.name,
+            topo.name,
+            trigger_rec.comment
+          );
+        END IF;
+      END IF;
+    END LOOP;
+
+    FOREACH sql IN ARRAY edge_grants
+    LOOP
+      EXECUTE sql;
+    END LOOP;
+
+    FOREACH sql IN ARRAY edge_column_grants
+    LOOP
+      EXECUTE sql;
+    END LOOP;
+  END IF;
+
+  RETURN pg_catalog.format(
+    'Topology %L SRID changed to %s',
+    topo.name,
+    new_srid
+  );
+END
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp;
+--} UpdateTopologySRID

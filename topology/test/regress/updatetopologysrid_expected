@@ -1,0 +1,97 @@
+create|t
+node1|1
+node2|2
+edge1|1
+edge2-face|2
+layer|1
+hier-layer|2
+before-topology|4326|4326|4326|4326|4326
+before-primitives|4326|4326|4326
+before-geom-cols|edge|geom|4326
+before-geom-cols|edge_data|geom|4326
+before-geom-cols|face|mbr|4326
+before-geom-cols|node|geom|4326
+before-typmods|geometry(Point,4326)|geometry(LineString,4326)|geometry(Polygon,4326)
+before-edge-triggers|edge_insert|O|t5863._edge_insert()|
+before-edge-triggers|z_custom_edge_audit|O|t5863_feat.edge_audit_fn()|Custom audit trigger comment
+before-edge-defaults|edge_id|nextval('t5863.edge_data_edge_id_seq'::regclass)
+before-edge-comment|Custom edge view comment
+null-topology|
+null-srid|
+after-null-srid|4326
+ERROR:  Could not find topology "t5863_missing"
+update|Topology 't5863' SRID changed to 3857
+after-topology|3857|3857|3857|3857|3857|3857
+after-primitives|3857|3857|3857
+after-geom-cols|edge|geom|3857
+after-geom-cols|edge_data|geom|3857
+after-geom-cols|face|mbr|3857
+after-geom-cols|node|geom|3857
+after-typmods|geometry(Point,3857)|geometry(LineString,3857)|geometry(Polygon,3857)
+after-edge-triggers|edge_insert|O|t5863._edge_insert()|
+after-edge-triggers|z_custom_edge_audit|O|t5863_feat.edge_audit_fn()|Custom audit trigger comment
+after-edge-trigger-count|2
+after-edge-defaults|edge_id|nextval('t5863.edge_data_edge_id_seq'::regclass)
+after-edge-comment|Custom edge view comment
+after-edge-rules|custom_delete_rule|Custom delete rule comment
+after-edge-rules|edge_insert_rule|
+validate-after-update|0
+edge-reloptions|{security_barrier=true}
+edge-grant|t|t|f
+edge-column-grant|f|t
+same-srid-noop|Topology 't5863' SRID changed to 3857
+ERROR:  cannot drop view t5863.edge because other objects depend on it
+after-blocked|3857
+ERROR:  ST_Distance: Operation on mixed SRID geometries (LineString, 3857) != (Point, 4326)
+add-node3|3
+add-node4|4
+add-node5|5
+add-node6|6
+ERROR:  Geometry SRID (4326) does not match column SRID (3857)
+3|3857
+view-insert|3|3857|3|3
+view-copy|4|3857|4|4
+audit-log-count|1
+validate-after-dml|0
+view-update-sync|4|-1|1
+create-custom-ins|t
+custom-ins-n1|1
+custom-ins-n2|2
+update-custom-ins|Topology 't5863_custom_ins' SRID changed to 3857
+custom-ins-triggers|custom_edge_ins|t5863_feat.custom_edge_ins_fn()|Workaround trigger
+custom-ins-copy|1|3857|1
+custom-ins-validate|0
+create-z|t
+update-z|Topology 't5863z' SRID changed to 3857
+z-typmods|geometry(PointZ,3857)|geometry(LineStringZ,3857)|geometry(Polygon,3857)
+create-empty|t
+update-empty|Topology 't5863_empty' SRID changed to 3857
+named-args|Topology 't5863_empty' SRID changed to 4326
+empty-srid|4326|t|Contains edge topology primitives
+create-null-comments|t
+update-null-comments|Topology 't5863_null_comments' SRID changed to 3857
+after-null-comments|t|t|Unique identifier of the edge
+create-unknown|t
+ERROR:  invalid SRID: 999000 not found in spatial_ref_sys
+unknown-srid|Topology 't5863_unknown' SRID changed to 0
+after-unknown-srid|0
+NOTICE:  SRID value -1 converted to the officially unknown SRID value 0
+negative-srid|Topology 't5863_unknown' SRID changed to 0
+after-negative-srid|0
+create-quoted|t
+quoted-node|1
+prepared-empty-sp|Topology 't5863 "Quoted".Topo' SRID changed to 3857
+Topology 't5863 "Quoted".Topo' SRID changed to 4326
+restored-sp|t
+after-quoted|4326|4326
+create-broken|t
+ERROR:  Topology "t5863_broken" is missing table "face"
+after-broken|4326
+Topology 't5863_broken' dropped
+Topology 't5863 "Quoted".Topo' dropped
+Topology 't5863_unknown' dropped
+Topology 't5863z' dropped
+Topology 't5863_empty' dropped
+Topology 't5863_null_comments' dropped
+Topology 't5863_custom_ins' dropped
+Topology 't5863' dropped
