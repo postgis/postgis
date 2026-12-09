@@ -363,6 +363,130 @@ SELECT '#4884.l2r', ST_AsText(toTopoGeom('LINESTRING (0 0,1 0)' ::geometry, 'tt'
 SELECT '#4884.r2l', ST_AsText(toTopoGeom('LINESTRING (1 0,0 0)' ::geometry, 'tt', 3));
 
 --------------------------------------------------------
+-- Immediate ON CONFLICT relation insertion:
+-- duplicates, signed edges, component splits, large IDs
+--------------------------------------------------------
+SELECT 'ins.create', createtopology('tt_ins') > 0;
+CREATE TABLE tt_ins.f_pts(id serial);
+SELECT 'ins.l_pts', AddTopoGeometryColumn('tt_ins', 'tt_ins', 'f_pts', 'g', 'POINT');
+CREATE TABLE tt_ins.f_lns(id serial);
+SELECT 'ins.l_lns', AddTopoGeometryColumn('tt_ins', 'tt_ins', 'f_lns', 'g', 'LINE');
+CREATE TABLE tt_ins.f_pls(id serial);
+SELECT 'ins.l_pls', AddTopoGeometryColumn('tt_ins', 'tt_ins', 'f_pls', 'g', 'POLYGON');
+CREATE TABLE tt_ins.f_col(id serial);
+SELECT 'ins.l_col', AddTopoGeometryColumn('tt_ins', 'tt_ins', 'f_col', 'g', 'COLLECTION');
+
+CREATE TEMP TABLE tg_check (tag text, tg TopoGeometry);
+
+-- Duplicate points in one call + adding overlapping points to existing TopoGeometry
+INSERT INTO tg_check VALUES (
+  'dup_pts',
+  toTopoGeom('MULTIPOINT((0 0),(1 0),(0 0),(1 0))'::geometry, 'tt_ins', 1)
+);
+UPDATE tg_check
+  SET tg = toTopoGeom('MULTIPOINT((0 0),(2 0))'::geometry, tg)
+  WHERE tag = 'dup_pts';
+SELECT 'ins.dup_pts.geom', ST_Equals(tg::geometry, 'MULTIPOINT((0 0),(1 0),(2 0))'::geometry)
+  FROM tg_check WHERE tag = 'dup_pts';
+SELECT 'ins.dup_pts.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id
+  FROM tg_check c
+  JOIN tt_ins.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  WHERE c.tag = 'dup_pts'
+  ORDER BY r.element_type, r.element_id;
+
+-- Duplicate lines and signed edges (same edge traversed in both directions)
+INSERT INTO tg_check VALUES (
+  'dup_signed_lns',
+  toTopoGeom('MULTILINESTRING((0 10,10 10),(0 10,10 10),(10 10,0 10))'::geometry, 'tt_ins', 2)
+);
+SELECT 'ins.dup_signed_lns.geom', ST_AsText(ST_Normalize(tg::geometry))
+  FROM tg_check WHERE tag = 'dup_signed_lns';
+SELECT 'ins.dup_signed_lns.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id
+  FROM tg_check c
+  JOIN tt_ins.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  WHERE c.tag = 'dup_signed_lns'
+  ORDER BY r.element_type, r.element_id;
+
+-- Duplicate polygons / faces
+INSERT INTO tg_check VALUES (
+  'dup_faces',
+  toTopoGeom('MULTIPOLYGON(((0 20,10 20,10 30,0 30,0 20)),((0 20,10 20,10 30,0 30,0 20)))'::geometry, 'tt_ins', 3)
+);
+SELECT 'ins.dup_faces.geom', ST_Equals(tg::geometry, 'POLYGON((0 20,10 20,10 30,0 30,0 20))'::geometry)
+  FROM tg_check WHERE tag = 'dup_faces';
+SELECT 'ins.dup_faces.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id
+  FROM tg_check c
+  JOIN tt_ins.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  WHERE c.tag = 'dup_faces'
+  ORDER BY r.element_type, r.element_id;
+
+-- Later component splitting an earlier inserted edge within one toTopoGeom call
+INSERT INTO tg_check VALUES (
+  'split_edge',
+  toTopoGeom('MULTILINESTRING((0 40,10 40),(5 35,5 45))'::geometry, 'tt_ins', 2)
+);
+SELECT 'ins.split_edge.geom',
+  ST_Equals(tg::geometry, 'MULTILINESTRING((0 40,5 40),(5 40,10 40),(5 35,5 40),(5 40,5 45))'::geometry)
+  FROM tg_check WHERE tag = 'split_edge';
+SELECT 'ins.split_edge.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id, ST_AsText(e.geom)
+  FROM tg_check c
+  JOIN tt_ins.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  JOIN tt_ins.edge_data e ON e.edge_id = abs(r.element_id)
+  WHERE c.tag = 'split_edge'
+  ORDER BY r.element_type, r.element_id;
+
+-- Later component splitting an earlier inserted face within one toTopoGeom call
+INSERT INTO tg_check VALUES (
+  'split_face',
+  toTopoGeom('GEOMETRYCOLLECTION(POLYGON((0 50,10 50,10 60,0 60,0 50)),LINESTRING(5 50,5 60))'::geometry, 'tt_ins', 4)
+);
+SELECT 'ins.split_face.geom', ST_AsText(ST_Normalize(tg::geometry))
+  FROM tg_check WHERE tag = 'split_face';
+SELECT 'ins.split_face.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id,
+  CASE WHEN r.element_type = 3 THEN ST_Area(ST_GetFaceGeometry('tt_ins', r.element_id)) ELSE NULL END
+  FROM tg_check c
+  JOIN tt_ins.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  WHERE c.tag = 'split_face'
+  ORDER BY r.element_type, r.element_id;
+
+-- Large-ID (useslargeids=true) check with >32-bit IDs, duplicates, and splits
+SELECT 'large.create', createtopology('tt_large', 0, 0, false, 0, true) > 0;
+CREATE TABLE tt_large.f_col(id serial);
+SELECT 'large.l_col', AddTopoGeometryColumn('tt_large', 'tt_large', 'f_col', 'g', 'COLLECTION');
+SELECT 'large.setval',
+  setval('tt_large.node_node_id_seq', 5000000000, false) > 0,
+  setval('tt_large.edge_data_edge_id_seq', 5000000000, false) > 0,
+  setval('tt_large.face_face_id_seq', 5000000000, false) > 0,
+  setval('tt_large.topogeo_s_1', 5000000000, false) > 0;
+INSERT INTO tg_check VALUES (
+  'large_ids',
+  toTopoGeom(
+    'GEOMETRYCOLLECTION(
+      POINT(0 0), POINT(0 0),
+      LINESTRING(10 0,20 0), LINESTRING(20 0,10 0), LINESTRING(15 -5,15 5),
+      POLYGON((30 0,40 0,40 10,30 10,30 0)), POLYGON((30 0,40 0,40 10,30 10,30 0))
+    )'::geometry,
+    'tt_large', 1
+  )
+);
+SELECT 'large.geom', ST_AsText(ST_Normalize(tg::geometry))
+  FROM tg_check WHERE tag = 'large_ids';
+SELECT 'large.rel', r.layer_id, r.topogeo_id, r.element_type, r.element_id
+  FROM tg_check c
+  JOIN tt_large.relation r ON r.layer_id = (c.tg).layer_id AND r.topogeo_id = id(c.tg)
+  WHERE c.tag = 'large_ids'
+  ORDER BY r.element_type, r.element_id;
+
+DROP TABLE tg_check;
+DROP TABLE tt_large.f_col;
+SELECT droptopology('tt_large');
+DROP TABLE tt_ins.f_col;
+DROP TABLE tt_ins.f_pls;
+DROP TABLE tt_ins.f_lns;
+DROP TABLE tt_ins.f_pts;
+SELECT droptopology('tt_ins');
+
+--------------------------------------------------------
 -- Cleanups
 --------------------------------------------------------
 

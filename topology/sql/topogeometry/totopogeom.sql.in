@@ -131,8 +131,6 @@ DECLARE
   topology_info RECORD;
   rec RECORD;
   rec2 RECORD;
-  elem TEXT;
-  elems TEXT[];
   sql TEXT;
   typ TEXT;
   tolerance FLOAT8;
@@ -235,12 +233,18 @@ BEGIN
         'Unexpected feature dimension %', ST_Dimension(ageom);
   END IF;
 
-  -- Now that we have an empty topogeometry, we loop over distinct components
-  -- and add them to the definition of it. We add them as soon
-  -- as possible so that each element can further edit the
-  -- definition by splitting
-  FOR rec IN SELECT (tg).id, alayer as lyr,
-    geom, ST_Dimension(gd.geom) as dims
+  -- Now that we have an empty topogeometry, we loop over components and add
+  -- their primitive elements to the definition immediately so that later
+  -- components in ageom can split earlier primitives and update their
+  -- existing relation rows.
+  sql := format(
+    'INSERT INTO %I.relation(topogeo_id, layer_id, element_type, element_id)'
+    ' VALUES ($1, $2, $3, $4)'
+    ' ON CONFLICT (layer_id, topogeo_id, element_id, element_type) DO NOTHING',
+    atopology
+  );
+
+  FOR rec IN SELECT geom, ST_Dimension(gd.geom) AS dims
     FROM ST_Dump(ageom) AS gd
     WHERE NOT ST_IsEmpty(gd.geom)
   LOOP
@@ -260,33 +264,10 @@ BEGIN
                 WHERE rec.dims = 2
             ) AS f(primitive)
     LOOP
-      elem := ARRAY[rec.dims+1, rec2.primitive]::text;
-      IF elems @> ARRAY[elem] THEN
 #ifdef POSTGIS_TOPOLOGY_DEBUG
-RAISE DEBUG 'Elem % already in %', elem, elems;
-RAISE DEBUG '% @> ARRAY[%] returned true', elems, elem;
+      RAISE DEBUG 'Adding element (%, %) to %', rec.dims + 1, rec2.primitive, sql;
 #endif
-      ELSE
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-RAISE DEBUG 'Elem % NOT in %', elem, elems;
-#endif
-        elems := elems || elem;
-        -- TODO: consider use a single INSERT statement for the whole thing
-        sql := 'INSERT INTO ' || quote_ident(atopology)
-            || '.relation(topogeo_id, layer_id, element_type, element_id) VALUES ('
-            || rec.id || ',' || rec.lyr || ',' || rec.dims+1
-            || ',' || rec2.primitive || ')'
-            -- NOTE: we're avoiding duplicated rows here
-            || ' EXCEPT SELECT ' || rec.id || ', ' || rec.lyr
-            || ', element_type, element_id FROM '
-            || quote_ident(topology_info.name)
-            || '.relation WHERE layer_id = ' || rec.lyr
-            || ' AND topogeo_id = ' || rec.id;
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-        RAISE DEBUG '%', sql;
-#endif
-        EXECUTE sql;
-      END IF;
+      EXECUTE sql USING (tg).id, alayer, rec.dims + 1, rec2.primitive;
     END LOOP;
   END LOOP;
 

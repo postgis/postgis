@@ -64,4 +64,41 @@ tgup1.3|5|200|4
 #4884.setval|1|2|1
 #4884.l2r|MULTILINESTRING((0 0,1 0))
 #4884.r2l|MULTILINESTRING((1 0,0 0))
+ins.create|t
+ins.l_pts|1
+ins.l_lns|2
+ins.l_pls|3
+ins.l_col|4
+ins.dup_pts.geom|t
+ins.dup_pts.rel|1|1|1|1
+ins.dup_pts.rel|1|1|1|2
+ins.dup_pts.rel|1|1|1|3
+ins.dup_signed_lns.geom|MULTILINESTRING((0 10,10 10,0 10))
+ins.dup_signed_lns.rel|2|1|2|-1
+ins.dup_signed_lns.rel|2|1|2|1
+ins.dup_faces.geom|t
+ins.dup_faces.rel|3|1|3|1
+ins.split_edge.geom|t
+ins.split_edge.rel|2|2|2|3|LINESTRING(0 40,5 40)
+ins.split_edge.rel|2|2|2|4|LINESTRING(5 40,10 40)
+ins.split_edge.rel|2|2|2|5|LINESTRING(5 35,5 40)
+ins.split_edge.rel|2|2|2|6|LINESTRING(5 40,5 45)
+ins.split_face.geom|GEOMETRYCOLLECTION(POLYGON((0 50,0 60,5 60,10 60,10 50,5 50,0 50)),LINESTRING(5 50,5 60))
+ins.split_face.rel|4|1|2|10|
+ins.split_face.rel|4|1|3|2|50
+ins.split_face.rel|4|1|3|3|50
+large.create|t
+large.l_col|1
+large.setval|t|t|t|t
+large.geom|GEOMETRYCOLLECTION(POLYGON((30 0,30 10,40 10,40 0,30 0)),MULTILINESTRING((15 0,20 0,15 0),(10 0,15 0,10 0),(15 0,15 5),(15 -5,15 0)),POINT(0 0))
+large.rel|1|5000000000|1|5000000000
+large.rel|1|5000000000|2|-5000000001
+large.rel|1|5000000000|2|-5000000000
+large.rel|1|5000000000|2|5000000000
+large.rel|1|5000000000|2|5000000001
+large.rel|1|5000000000|2|5000000002
+large.rel|1|5000000000|2|5000000003
+large.rel|1|5000000000|3|5000000000
+Topology 'tt_large' dropped
+Topology 'tt_ins' dropped
 Topology 'tt' dropped
