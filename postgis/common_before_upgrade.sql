@@ -180,6 +180,47 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Widen topology.topogeometry.id from integer to bigint (#3110, #5983, #6142)
+-- using pure PostgreSQL DDL without any direct pg_catalog DML.
+--
+-- Why every stored carrier column must be rewritten:
+--   Changing TopoGeometry.id from int4 (4 bytes) to int8 (8 bytes) changes the
+--   on-disk composite tuple layout of topology.topogeometry and every composite,
+--   domain, array, or range/multirange that embeds it.
+--
+-- Why rejected alternatives are not used:
+--   1. Direct UPDATE/DELETE on pg_catalog.pg_attribute / pg_class: fails for
+--      non-superuser managed roles (e.g. rds_admin: permission denied for table
+--      pg_attribute), leaves old int4 tuples silently misread as int8 (#5983)
+--      unless every carrier is rewritten anyway, and risks B-tree record_cmp
+--      corruption or multi-pass heap bloat.
+--   2. Bare ALTER TYPE topology.topogeometry ALTER ATTRIBUTE id TYPE bigint:
+--      rejected by PostgreSQL whenever any column, composite, domain, range,
+--      view, or materialized view depends on the type.
+--   3. Adding a second id4 attribute (#6142 Option 1: RENAME id -> id4, ADD id
+--      bigint, UPDATE, DROP id4): permanently reorders attributes from
+--      (topology_id, layer_id, id, type) to (topology_id, layer_id, type, id)
+--      with a dropped attnum=3 slot (silently swapping id and type across
+--      pg_dump/restore into fresh installs and positional casts such as
+--      FixCorruptTopoGeometryColumn); DROP ATTRIBUTE ... CASCADE drops user
+--      views; UPDATE t SET g.id = (g).id4 misses nested carriers, fires UPDATE
+--      triggers, and bloats the heap.
+--   4. Keeping both id4 and id (#6142 Option 2): breaks 4-field positional
+--      constructors/literals (ROW(1,2,3,4)::topology.topogeometry and
+--      '(1,2,3,4)'::topology.topogeometry), turns tg::text into 5 fields
+--      '(1,2,3,4,)' breaking dumps, and RENAME ATTRIBUTE rewrites existing
+--      views from (g).id to (g).id4.
+--
+-- Why pure-DDL text round-trip works:
+--   Under ACCESS EXCLUSIVE locks and strict preflight checks (SQLSTATE 55000 on
+--   unsupported dependencies, including any dependent populated materialized
+--   views), we capture/drop dependent views, unpopulated (WITH NO DATA)
+--   matviews, column-dependent triggers, constraints, standalone indexes, and
+--   defaults, convert affected carrier columns to text in one grouped ALTER
+--   TABLE per inheritance root, alter topology.topogeometry.id to bigint via
+--   ALTER TYPE, and convert carriers back using pinned lossless GUCs while
+--   keeping attnum order (1..4) identical to fresh installs. Works for
+--   non-superusers. See doc/development/internals/topology.md for full notes.
 CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_user_type_attribute(
   type_name text,
 	attr_name text,
@@ -189,107 +230,2150 @@ CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_user_type_attribute(
 ) RETURNS void AS $$
 DECLARE
 	sql text;
-	detail TEXT;
-	tmp text;
-	num_updated integer;
+	detail text;
+	populated_mv_detail text;
+	opts_sql text;
+	view_columns text;
+	owning_extension text;
+	recreated_con_name text;
+	recreated_index_name text;
+	relkind_word text;
+	server_ver integer := pg_catalog.current_setting('server_version_num')::integer;
+	multirange_branch text := '';
+	nv_multirange_branch text := '';
+	sql_body_clause text := '';
+	trigger_child_overrides_sql text := '''[]''::jsonb';
+	trigger_parent_filter_sql text := '';
 	proc RECORD;
-	temp_attr_name TEXT := attr_name || '_tmp';
-	colname text;
-	excluded_columns text[] := ARRAY['attnum', 'attname', 'attrelid'];
+	carrier RECORD;
+	domain_constraint_row RECORD;
+	domain_default_row RECORD;
+	default_row RECORD;
+	trigger_row RECORD;
+	trigger_child_row RECORD;
+	constraint_row RECORD;
+	index_row RECORD;
+	stat_row RECORD;
+	view_row RECORD;
+	view_acl_row RECORD;
+	view_acl_entry RECORD;
+	view_comment_row RECORD;
+	mv_index_row RECORD;
+	type_oids oid[];
+	composite_relids oid[];
+	carrier_relids oid[];
+	index_oids oid[];
+	domain_constraint_rows jsonb;
+	domain_default_rows jsonb;
+	default_rows jsonb;
+	trigger_rows jsonb;
+	constraint_rows jsonb;
+	index_rows jsonb;
+	view_rows jsonb;
+	carrier_root_rows jsonb;
+	analyze_rows jsonb;
+	lock_pass integer;
+	prior_current_user text := current_user;
+	prior_session_user text := session_user;
 BEGIN
+	IF pg_catalog.to_regnamespace('topology') IS NULL THEN
+		RETURN;
+	END IF;
+
 	BEGIN
-		-- Check if the attribute exists
-		-- Get the attribute id and number of attributes (so we can reset relnatts after adding/deleting temp attribute)
-		SELECT pg_type.typrelid attrelid, pg_class.relnatts
+		SELECT pg_type.oid AS type_oid, pg_type.typrelid AS attrelid,
+		       pg_class.relnatts, pg_attribute.attnum
 		FROM pg_catalog.pg_type
-			join pg_catalog.pg_class on pg_class.oid = pg_type.typrelid
-			join pg_catalog.pg_attribute on pg_attribute.attrelid = pg_class.oid
-			join pg_catalog.pg_type as pg_attr_type on pg_attr_type.oid = pg_attribute.atttypid
-		where pg_type.typname::regtype::text ILIKE type_name
-		and pg_type.typnamespace::regnamespace::text = 'topology'
-		and attname::text ILIKE attr_name
-		and pg_attr_type.typname::regtype::text ILIKE old_attr_type
+		JOIN pg_catalog.pg_class ON pg_class.oid = pg_type.typrelid
+		JOIN pg_catalog.pg_attribute ON pg_attribute.attrelid = pg_class.oid
+		JOIN pg_catalog.pg_type AS pg_attr_type ON pg_attr_type.oid = pg_attribute.atttypid
+		WHERE pg_type.typnamespace = 'topology'::regnamespace
+		  AND pg_type.typname::text ILIKE type_name
+		  AND pg_attribute.attname::text ILIKE attr_name
+		  AND pg_attribute.attnum > 0
+		  AND NOT pg_attribute.attisdropped
+		  AND (pg_catalog.format_type(pg_attr_type.oid, -1) ILIKE old_attr_type
+		       OR pg_attr_type.typname::text ILIKE old_attr_type)
 		INTO STRICT proc;
-
 	EXCEPTION
-	WHEN NO_DATA_FOUND THEN
-		RAISE DEBUG 'Deprecated type (topology.% with attribute %(%)) does not exist', type_name, attr_name, old_attr_type;
-		RETURN;
-	WHEN others THEN
-		GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-		RAISE WARNING 'Could not check deprecated type (topology.% with attribute %(%)) existence, got % (%), assuming it does not exist',
-			type_name, attr_name, old_attr_type, SQLERRM, SQLSTATE
-		USING DETAIL = detail;
-		RETURN;
+		WHEN NO_DATA_FOUND THEN
+			RAISE DEBUG 'Deprecated type (topology.% with attribute %(%)) does not exist',
+				type_name, attr_name, old_attr_type;
+			RETURN;
 	END;
 
-	BEGIN
-		-- Add a temporary attribute with the required type
-		-- This is the cleanest way to ensure the type is valid and all constraints are met
-		sql := pg_catalog.format(
-			'ALTER TYPE topology.%s ADD ATTRIBUTE %s %s',
-			type_name,
-			temp_attr_name,
-			new_attr_type
-		);
-		RAISE DEBUG 'SQL: %', sql;
-		EXECUTE sql;
-
-		-- Copy the attributes from the temp attribute to the existing attribute
-		sql := 'UPDATE pg_attribute AS tgt SET ';
-
-		BEGIN
-			-- add in tgt = src assignments for the update
-			SELECT pg_catalog.string_agg(pg_catalog.format('%I = src.%I', column_name, column_name), ', ')
-			FROM information_schema.columns
-			INTO tmp
-			WHERE table_name = 'pg_attribute'
-			AND column_name <> ALL (excluded_columns)
-			AND column_name NOT LIKE 'oid%';
-			sql := sql || tmp;
-
-			-- add FROM/WHERE clause
-			tmp := pg_catalog.format('tgt.attrelid = %s AND tgt.attname = %L AND src.attrelid = %s AND src.attname = %L',
-				proc.attrelid,
-				attr_name,
-				proc.attrelid,
-				temp_attr_name
-			);
-			sql := pg_catalog.concat(sql, ' FROM pg_attribute AS src WHERE ', tmp);
-
-			RAISE DEBUG 'SQL: %', sql;
-			EXECUTE sql;
-		END;
-
-		-- Delete temp attribute since we cannot alter the type
-		sql := pg_catalog.format(
-			'DELETE FROM pg_attribute WHERE attname = %L AND attrelid = %s',
-			temp_attr_name,
-			proc.attrelid
-		);
-		RAISE DEBUG 'SQL: %', sql;
-		EXECUTE sql;
-
-		-- Reset the number of attributes in pg_class else postgres will complain
-		sql := pg_catalog.format(
-				'UPDATE pg_class SET relnatts = %s WHERE oid = %s',
-				proc.relnatts,
-				proc.attrelid
-		);
-		RAISE DEBUG 'SQL: %', sql;
-		EXECUTE sql;
-
+	IF NOT (pg_catalog.lower(type_name) = 'topogeometry'
+	        AND pg_catalog.lower(attr_name) = 'id'
+	        AND pg_catalog.lower(old_attr_type) IN ('integer', 'int4')
+	        AND pg_catalog.lower(new_attr_type) IN ('bigint', 'int8')) THEN
+		EXECUTE pg_catalog.format(
+			'ALTER TYPE topology.%I ALTER ATTRIBUTE %I TYPE %s',
+			type_name, attr_name, new_attr_type);
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
-	EXCEPTION
-	WHEN others THEN
-		GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-		RAISE WARNING 'Could not modify %.% from % to %, got % (%)',
-			type_name, attr_name, old_attr_type, new_attr_type, SQLERRM, SQLSTATE
-		USING DETAIL = detail;
 		RETURN;
-	END;
+	END IF;
+
+	-- PostgreSQL 14 crashes while validating a domain constraint when a table
+	-- has a stored generated column of that domain.
+	IF server_ver BETWEEN 140000 AND 149999 THEN
+		SELECT pg_catalog.string_agg(
+			pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a.attname),
+			', ' ORDER BY n.nspname, c.relname, a.attnum)
+		INTO detail
+		FROM pg_catalog.pg_attribute AS a
+		JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		WHERE a.attgenerated = 's' AND a.attnum > 0 AND NOT a.attisdropped
+		  AND a.atttypid IN ('topology.topoelement'::regtype,
+			'topology.topoelementarray'::regtype);
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade topology domain types with stored generated columns on PostgreSQL 14: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+	END IF;
+
+	IF server_ver >= 140000 THEN
+		multirange_branch := $mr$
+			UNION ALL
+			SELECT r.rngmultitypid AS type_oid
+			FROM pg_catalog.pg_range AS r
+			WHERE r.rngsubtype = current_type.type_oid
+			  AND r.rngmultitypid <> 0
+		$mr$;
+		nv_multirange_branch := $nvmr$
+			UNION ALL
+			SELECT r.rngmultitypid, true
+			FROM pg_catalog.pg_range AS r
+			WHERE r.rngsubtype = dc.container_oid
+			  AND r.rngmultitypid <> 0
+		$nvmr$;
+		sql_body_clause := 'p.prosqlbody IS NOT NULL OR ';
+	END IF;
+
+	IF server_ver >= 130000 THEN
+		trigger_child_overrides_sql := $tco$
+			COALESCE((
+				SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+					'schema_name', cns.nspname,
+					'table_name', cc.relname,
+					'trigger_name', ctg.tgname,
+					'tgenabled', ctg.tgenabled,
+					'comment', pg_catalog.obj_description(ctg.oid, 'pg_trigger'))
+					ORDER BY cns.nspname, cc.relname, ctg.tgname)
+				FROM pg_catalog.pg_trigger AS ctg
+				JOIN pg_catalog.pg_class AS cc ON cc.oid = ctg.tgrelid
+				JOIN pg_catalog.pg_namespace AS cns ON cns.oid = cc.relnamespace
+				WHERE ctg.tgparentid = tg.oid
+				  AND (ctg.tgenabled IS DISTINCT FROM tg.tgenabled
+					OR pg_catalog.obj_description(ctg.oid, 'pg_trigger') IS NOT NULL)
+			), '[]'::jsonb)
+		$tco$;
+		trigger_parent_filter_sql := 'AND tg.tgparentid = 0';
+	END IF;
+
+	-- Lock-and-rescan loop: acquire ACCESS EXCLUSIVE on all carrier tables and
+	-- topology.topogeometry, then re-verify the complete type closure and
+	-- preflight checks under those locks.
+	FOR lock_pass IN 1..2 LOOP
+		EXECUTE pg_catalog.replace($ct$
+			WITH RECURSIVE contained_types(type_oid) AS (
+				SELECT $1::oid
+				UNION
+				SELECT next_type.type_oid
+				FROM contained_types AS current_type
+				CROSS JOIN LATERAL (
+					SELECT contained.oid AS type_oid
+					FROM pg_catalog.pg_type AS contained
+					WHERE contained.typbasetype = current_type.type_oid
+					   OR contained.typelem = current_type.type_oid
+					   OR (contained.typrelid <> 0 AND EXISTS (
+						SELECT 1
+						FROM pg_catalog.pg_attribute AS member
+						WHERE member.attrelid = contained.typrelid
+						  AND member.atttypid = current_type.type_oid
+						  AND member.attnum > 0 AND NOT member.attisdropped))
+					UNION ALL
+					SELECT r.rngtypid AS type_oid
+					FROM pg_catalog.pg_range AS r
+					WHERE r.rngsubtype = current_type.type_oid
+					/*MULTIRANGE_BRANCH*/
+				) AS next_type
+			)
+			SELECT COALESCE(pg_catalog.array_agg(type_oid), ARRAY[]::oid[])
+			FROM contained_types
+		$ct$, '/*MULTIRANGE_BRANCH*/', multirange_branch)
+		INTO type_oids
+		USING proc.type_oid;
+
+		SELECT COALESCE(pg_catalog.array_agg(c.oid), ARRAY[]::oid[])
+		INTO composite_relids
+		FROM pg_catalog.pg_type AS t
+		JOIN pg_catalog.pg_class AS c ON c.oid = t.typrelid
+		WHERE t.oid = ANY(type_oids) AND c.relkind = 'c';
+
+		SELECT COALESCE(pg_catalog.array_agg(DISTINCT c.oid), ARRAY[]::oid[])
+		INTO carrier_relids
+		FROM pg_catalog.pg_class AS c
+		JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
+		WHERE c.relkind IN ('r', 'p')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND a.atttypid = ANY(type_oids)
+		  AND a.attnum > 0 AND NOT a.attisdropped;
+
+		-- Preflight 1: other-session temporary tables holding contained_types.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I', n.nspname, c.relname),
+			', ' ORDER BY pg_catalog.format('%I.%I', n.nspname, c.relname))
+		INTO detail
+		FROM pg_catalog.pg_class AS c
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
+		WHERE c.relpersistence = 't'
+		  AND c.relnamespace <> pg_catalog.pg_my_temp_schema()
+		  AND a.atttypid = ANY(type_oids)
+		  AND a.attnum > 0 AND NOT a.attisdropped;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while other-session temporary tables store affected types: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 2: foreign tables holding contained_types or defaults referencing it.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I', n.nspname, c.relname),
+			', ' ORDER BY pg_catalog.format('%I.%I', n.nspname, c.relname))
+		INTO detail
+		FROM pg_catalog.pg_class AS c
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
+		WHERE c.relkind = 'f'
+		  AND a.attnum > 0 AND NOT a.attisdropped
+		  AND (a.atttypid = ANY(type_oids)
+		       OR EXISTS (
+			SELECT 1
+			FROM pg_catalog.pg_attrdef AS ad
+			JOIN pg_catalog.pg_depend AS d
+			  ON d.classid = 'pg_catalog.pg_attrdef'::regclass AND d.objid = ad.oid
+			WHERE ad.adrelid = c.oid AND ad.adnum = a.attnum
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum)))));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while foreign tables store affected types: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 3: stored or virtual generated columns whose type is in
+		-- contained_types or whose pg_attrdef depends on an affected carrier
+		-- column or topology.topogeometry.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a.attname),
+			', ' ORDER BY pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a.attname))
+		INTO detail
+		FROM pg_catalog.pg_attribute AS a
+		JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		LEFT JOIN pg_catalog.pg_attrdef AS ad
+		  ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+		WHERE a.attgenerated <> ''
+		  AND a.attnum > 0 AND NOT a.attisdropped
+		  AND c.relkind IN ('r', 'p', 'f')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND (a.atttypid = ANY(type_oids)
+		       OR EXISTS (
+			SELECT 1
+			FROM pg_catalog.pg_depend AS d
+			WHERE d.classid = 'pg_catalog.pg_attrdef'::regclass
+			  AND d.objid = ad.oid
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+					AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS ca
+						WHERE ca.attrelid = d.refobjid AND ca.attnum = d.refobjsubid
+						  AND ca.atttypid = ANY(type_oids)
+						  AND ca.attnum > 0 AND NOT ca.attisdropped)))));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while generated columns depend on it: %', detail
+				USING ERRCODE = '55000',
+					HINT = 'Drop the listed generated columns, run the upgrade, then add them again; their values will be recomputed.';
+		END IF;
+
+		-- Preflight 4: partition key columns/expressions and multiple inheritance.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I', n.nspname, c.relname),
+			', ' ORDER BY pg_catalog.format('%I.%I', n.nspname, c.relname))
+		INTO detail
+		FROM pg_catalog.pg_partitioned_table AS pt
+		JOIN pg_catalog.pg_class AS c ON c.oid = pt.partrelid
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		WHERE EXISTS (
+			SELECT 1 FROM pg_catalog.unnest(pt.partattrs) AS pk(attnum)
+			JOIN pg_catalog.pg_attribute AS a
+			  ON a.attrelid = c.oid AND a.attnum = pk.attnum
+			WHERE a.atttypid = ANY(type_oids) AND a.attnum > 0 AND NOT a.attisdropped)
+		   OR EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS d
+			WHERE d.classid = 'pg_catalog.pg_class'::regclass
+			  AND d.objid = c.oid AND d.objsubid = 0
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while partitioned tables use affected types in partition keys: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a.attname),
+			', ' ORDER BY pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a.attname))
+		INTO detail
+		FROM pg_catalog.pg_attribute AS a
+		JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		WHERE c.relkind IN ('r', 'p')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND a.atttypid = ANY(type_oids)
+		  AND a.attnum > 0 AND NOT a.attisdropped
+		  AND a.attinhcount > 1;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry on multiply-inherited columns: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 5: custom casts between contained_types and text/varchar/bpchar.
+		SELECT pg_catalog.string_agg(
+			pg_catalog.format('%s AS %s',
+				pg_catalog.format_type(c.castsource, -1),
+				pg_catalog.format_type(c.casttarget, -1)),
+			', ' ORDER BY pg_catalog.format_type(c.castsource, -1),
+				pg_catalog.format_type(c.casttarget, -1))
+		INTO detail
+		FROM pg_catalog.pg_cast AS c
+		WHERE (c.castsource = ANY(type_oids)
+				AND c.casttarget IN (
+					'pg_catalog.text'::regtype,
+					'pg_catalog.varchar'::regtype,
+					'pg_catalog.bpchar'::regtype))
+		   OR (c.casttarget = ANY(type_oids)
+				AND c.castsource IN (
+					'pg_catalog.text'::regtype,
+					'pg_catalog.varchar'::regtype,
+					'pg_catalog.bpchar'::regtype));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while custom casts between affected types and text types exist: %', detail
+				USING ERRCODE = '55000',
+					HINT = 'Drop the listed casts, run the upgrade, then recreate them afterward.';
+		END IF;
+
+		-- Preflight 6: BEGIN ATOMIC SQL functions and unsafe function arg defaults.
+		EXECUTE pg_catalog.replace($pf6$
+			SELECT pg_catalog.string_agg(DISTINCT
+				pg_catalog.pg_describe_object('pg_catalog.pg_proc'::regclass, p.oid, 0),
+				', ' ORDER BY pg_catalog.pg_describe_object('pg_catalog.pg_proc'::regclass, p.oid, 0))
+			FROM pg_catalog.pg_proc AS p
+			JOIN pg_catalog.pg_depend AS d
+			  ON d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid
+			WHERE ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY($1))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY($2))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = $3
+					AND (d.refobjsubid = 0 OR d.refobjsubid = $4)))
+			  AND (/*SQL_BODY_CLAUSE*/
+				(p.proargdefaults IS NOT NULL AND (
+					d.refclassid = 'pg_catalog.pg_class'::regclass
+					OR EXISTS (
+						SELECT 1 FROM pg_catalog.unnest($1) AS ct(type_oid)
+						WHERE pg_catalog.strpos(
+							pg_catalog.regexp_replace(
+								pg_catalog.pg_get_expr(p.proargdefaults, 0),
+								E'\\mNULL::[[:alnum:]_."$]+(\\.[[:alnum:]_."$]+)?', '', 'g'),
+							pg_catalog.format_type(ct.type_oid, -1)) > 0))))
+			  AND NOT EXISTS (
+				SELECT 1 FROM pg_catalog.pg_depend AS member
+				WHERE member.classid = 'pg_catalog.pg_proc'::regclass
+				  AND member.objid = p.oid
+				  AND member.refclassid = 'pg_catalog.pg_extension'::regclass
+				  AND member.deptype = 'e')
+		$pf6$, '/*SQL_BODY_CLAUSE*/', sql_body_clause)
+		INTO detail
+		USING type_oids, composite_relids, proc.attrelid, proc.attnum;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while SQL functions depend on its internal representation: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 7: extended statistics depending on an affected column or type.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I', ns.nspname, st.stxname),
+			', ' ORDER BY pg_catalog.format('%I.%I', ns.nspname, st.stxname))
+		INTO detail
+		FROM pg_catalog.pg_statistic_ext AS st
+		JOIN pg_catalog.pg_namespace AS ns ON ns.oid = st.stxnamespace
+		WHERE EXISTS (
+			SELECT 1 FROM pg_catalog.unnest(st.stxkeys) AS k(attnum)
+			JOIN pg_catalog.pg_attribute AS a
+			  ON a.attrelid = st.stxrelid AND a.attnum = k.attnum
+			WHERE a.atttypid = ANY(type_oids) AND a.attnum > 0 AND NOT a.attisdropped)
+		   OR EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS d
+			WHERE d.classid = 'pg_catalog.pg_statistic_ext'::regclass AND d.objid = st.oid
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+					AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS a
+						WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+						  AND a.atttypid = ANY(type_oids)
+						  AND a.attnum > 0 AND NOT a.attisdropped))));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while extended statistics depend on affected columns: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 8: RLS policies whose expression depends on an affected column or type.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I.%I', ns.nspname, c.relname, pol.polname),
+			', ' ORDER BY pg_catalog.format('%I.%I.%I', ns.nspname, c.relname, pol.polname))
+		INTO detail
+		FROM pg_catalog.pg_policy AS pol
+		JOIN pg_catalog.pg_class AS c ON c.oid = pol.polrelid
+		JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+		JOIN pg_catalog.pg_depend AS d
+		  ON d.classid = 'pg_catalog.pg_policy'::regclass AND d.objid = pol.oid
+		WHERE (d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+		   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+		   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+			AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+		   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+			AND EXISTS (
+				SELECT 1 FROM pg_catalog.pg_attribute AS a
+				WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+				  AND a.atttypid = ANY(type_oids)
+				  AND a.attnum > 0 AND NOT a.attisdropped));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while row-level security policies depend on affected columns: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 9: non-view rules depending on an affected column or topogeometry.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I.%I', ns.nspname, c.relname, rw.rulename),
+			', ' ORDER BY pg_catalog.format('%I.%I.%I', ns.nspname, c.relname, rw.rulename))
+		INTO detail
+		FROM pg_catalog.pg_rewrite AS rw
+		JOIN pg_catalog.pg_class AS c ON c.oid = rw.ev_class
+		JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+		JOIN pg_catalog.pg_depend AS d
+		  ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.objid = rw.oid
+		WHERE c.relkind NOT IN ('v', 'm')
+		  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+			OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+			OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+				AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+			OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+				AND EXISTS (
+					SELECT 1 FROM pg_catalog.pg_attribute AS a
+					WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+					  AND a.atttypid = ANY(type_oids)
+					  AND a.attnum > 0 AND NOT a.attisdropped)));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while table rules depend on affected columns: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 10: carrier tables in active logical publications.
+		SELECT pg_catalog.string_agg(DISTINCT pub_entry, ', ' ORDER BY pub_entry)
+		INTO detail
+		FROM (
+			SELECT pg_catalog.format('%I.%I (publication %I)', n.nspname, c.relname, p.pubname) AS pub_entry
+			FROM pg_catalog.pg_publication_tables AS p
+			JOIN pg_catalog.pg_namespace AS n ON n.nspname = p.schemaname
+			JOIN pg_catalog.pg_class AS c ON c.relnamespace = n.oid AND c.relname = p.tablename
+			WHERE c.oid = ANY(carrier_relids)
+			UNION ALL
+			SELECT pg_catalog.format('%I.%I (publication %I)', n.nspname, c.relname, p.pubname) AS pub_entry
+			FROM pg_catalog.pg_publication_rel AS pr
+			JOIN pg_catalog.pg_publication AS p ON p.oid = pr.prpubid
+			JOIN pg_catalog.pg_class AS c ON c.oid = pr.prrelid
+			JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+			WHERE c.oid = ANY(carrier_relids)
+		) AS pubs;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while carrier tables are in logical publications: %', detail
+				USING ERRCODE = '55000',
+					HINT = 'Remove the listed carrier tables from publications before upgrading and follow the replication maintenance plan.';
+		END IF;
+
+		-- Preflight 11: non-contained_types domain checks referencing topogeometry,
+		-- and NOT VALID domain checks used inside container columns.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I constraint %I', ns.nspname, typ.typname, con.conname),
+			', ' ORDER BY pg_catalog.format('%I.%I constraint %I', ns.nspname, typ.typname, con.conname))
+		INTO detail
+		FROM pg_catalog.pg_constraint AS con
+		JOIN pg_catalog.pg_type AS typ ON typ.oid = con.contypid
+		JOIN pg_catalog.pg_namespace AS ns ON ns.oid = typ.typnamespace
+		JOIN pg_catalog.pg_depend AS d
+		  ON d.classid = 'pg_catalog.pg_constraint'::regclass AND d.objid = con.oid
+		WHERE con.contypid <> 0
+		  AND NOT (con.contypid = ANY(type_oids))
+		  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+			OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+			OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+				AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum)));
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while external domain constraints depend on its types: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		EXECUTE pg_catalog.replace($pf11$
+			WITH RECURSIVE nv_domain_containers(domain_oid, container_oid, is_container) AS (
+				SELECT DISTINCT con.contypid, con.contypid, false
+				FROM pg_catalog.pg_constraint AS con
+				WHERE con.contype = 'c' AND NOT con.convalidated AND con.contypid = ANY($1)
+				UNION
+				SELECT dc.domain_oid, next_c.oid,
+					dc.is_container OR next_c.is_container
+				FROM nv_domain_containers AS dc
+				CROSS JOIN LATERAL (
+					SELECT container.oid,
+						(container.typelem = dc.container_oid OR container.typrelid <> 0) AS is_container
+					FROM pg_catalog.pg_type AS container
+					WHERE container.typbasetype = dc.container_oid
+					   OR container.typelem = dc.container_oid
+					   OR (container.typrelid <> 0 AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS member
+						WHERE member.attrelid = container.typrelid
+						  AND member.atttypid = dc.container_oid
+						  AND member.attnum > 0 AND NOT member.attisdropped))
+					UNION ALL
+					SELECT r.rngtypid, true FROM pg_catalog.pg_range AS r WHERE r.rngsubtype = dc.container_oid
+					/*NV_MULTIRANGE_BRANCH*/
+				) AS next_c
+			)
+			SELECT pg_catalog.string_agg(DISTINCT
+				pg_catalog.format('%I.%I constraint %I used by %I.%I.%I',
+					domain_ns.nspname, domain.typname, con.conname,
+					rel_ns.nspname, container_rel.relname, member.attname),
+				', ' ORDER BY pg_catalog.format('%I.%I constraint %I used by %I.%I.%I',
+					domain_ns.nspname, domain.typname, con.conname,
+					rel_ns.nspname, container_rel.relname, member.attname))
+			FROM nv_domain_containers AS dc
+			JOIN pg_catalog.pg_constraint AS con
+			  ON con.contype = 'c' AND NOT con.convalidated AND con.contypid = dc.domain_oid
+			JOIN pg_catalog.pg_type AS domain ON domain.oid = dc.domain_oid
+			JOIN pg_catalog.pg_namespace AS domain_ns ON domain_ns.oid = domain.typnamespace
+			JOIN pg_catalog.pg_attribute AS member ON member.atttypid = dc.container_oid
+			JOIN pg_catalog.pg_class AS container_rel ON container_rel.oid = member.attrelid
+			JOIN pg_catalog.pg_namespace AS rel_ns ON rel_ns.oid = container_rel.relnamespace
+			WHERE container_rel.relkind IN ('r', 'p', 'm', 'f', 'c')
+			  AND (dc.is_container OR container_rel.relkind = 'c')
+			  AND member.attnum > 0 AND NOT member.attisdropped
+		$pf11$, '/*NV_MULTIRANGE_BRANCH*/', nv_multirange_branch)
+		INTO detail
+		USING type_oids;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while unvalidated domain checks are used by container types: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Preflight 12: refuse any dependent populated materialized views (dropping
+		-- and recreating them would silently refresh stale snapshot data; unpopulated
+		-- WITH NO DATA materialized views remain supported) and refuse views/matviews
+		-- with triggers, non-_RETURN rules, security labels, extension membership, or
+		-- non-view/matview dependents.
+		WITH RECURSIVE dependent_views(view_oid, depth, path) AS (
+			SELECT DISTINCT view_class.oid, 0, ARRAY[view_class.oid]
+			FROM pg_catalog.pg_class AS view_class
+			WHERE view_class.relkind IN ('v', 'm')
+			  AND (view_class.relpersistence <> 't'
+			       OR view_class.relnamespace = pg_catalog.pg_my_temp_schema())
+			  AND (
+				EXISTS (
+					SELECT 1 FROM pg_catalog.pg_attribute AS a
+					WHERE a.attrelid = view_class.oid
+					  AND a.atttypid = ANY(type_oids)
+					  AND a.attnum > 0 AND NOT a.attisdropped)
+				OR EXISTS (
+					SELECT 1 FROM pg_catalog.pg_rewrite AS rw
+					JOIN pg_catalog.pg_depend AS d
+					  ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.objid = rw.oid
+					WHERE rw.ev_class = view_class.oid
+					  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+						OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+						OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+							AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+						OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND EXISTS (
+							SELECT 1 FROM pg_catalog.pg_attribute AS a
+							WHERE a.attrelid = d.refobjid
+							  AND a.atttypid = ANY(type_oids)
+							  AND a.attnum > 0 AND NOT a.attisdropped
+							  AND (d.refobjsubid = 0 OR d.refobjsubid = a.attnum)))
+						OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND EXISTS (
+							SELECT 1 FROM pg_catalog.pg_proc AS p
+							WHERE p.oid = d.refobjid AND (
+								p.prorettype = ANY(type_oids)
+								OR EXISTS (
+									SELECT 1 FROM pg_catalog.unnest(p.proargtypes) AS arg(type_oid)
+									WHERE arg.type_oid = ANY(type_oids))))))))
+			UNION ALL
+			SELECT dependent.oid, parent.depth + 1, parent.path || dependent.oid
+			FROM dependent_views AS parent
+			JOIN pg_catalog.pg_class AS parent_vc ON parent_vc.oid = parent.view_oid
+			JOIN pg_catalog.pg_depend AS d
+			  ON (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = parent.view_oid)
+			  OR (d.refclassid = 'pg_catalog.pg_type'::regclass
+			      AND d.refobjid IN (parent_vc.reltype, (SELECT t.typarray FROM pg_catalog.pg_type AS t WHERE t.oid = parent_vc.reltype)))
+			JOIN pg_catalog.pg_rewrite AS rw
+			  ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.objid = rw.oid
+			JOIN pg_catalog.pg_class AS dependent ON dependent.oid = rw.ev_class
+			WHERE dependent.relkind IN ('v', 'm') AND rw.ev_type = '1'
+			  AND (dependent.relpersistence <> 't'
+			       OR dependent.relnamespace = pg_catalog.pg_my_temp_schema())
+			  AND NOT dependent.oid = ANY(parent.path)
+		)
+		SELECT pop.detail_text, meta.detail_text
+		INTO populated_mv_detail, detail
+		FROM (
+			SELECT pg_catalog.string_agg(DISTINCT pg_catalog.format('%I.%I', ns.nspname, vc.relname),
+				', ' ORDER BY pg_catalog.format('%I.%I', ns.nspname, vc.relname)) AS detail_text
+			FROM dependent_views AS dv
+			JOIN pg_catalog.pg_class AS vc ON vc.oid = dv.view_oid
+			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = vc.relnamespace
+			WHERE vc.relkind = 'm' AND vc.relispopulated
+		) AS pop
+		CROSS JOIN (
+			SELECT pg_catalog.string_agg(DISTINCT unsafe.desc_text, ', ' ORDER BY unsafe.desc_text) AS detail_text
+			FROM (
+				SELECT pg_catalog.format('%I.%I', ns.nspname, vc.relname) AS desc_text
+				FROM dependent_views AS dv
+				JOIN pg_catalog.pg_class AS vc ON vc.oid = dv.view_oid
+				JOIN pg_catalog.pg_namespace AS ns ON ns.oid = vc.relnamespace
+				WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_trigger AS tr
+						WHERE tr.tgrelid = vc.oid AND NOT tr.tgisinternal)
+				   OR EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite AS rw
+						WHERE rw.ev_class = vc.oid AND (rw.ev_type <> '1' OR rw.rulename <> '_RETURN'))
+				   OR EXISTS (SELECT 1 FROM pg_catalog.pg_seclabel AS sl
+						WHERE sl.classoid = 'pg_catalog.pg_class'::regclass AND sl.objoid = vc.oid)
+				   OR EXISTS (SELECT 1 FROM pg_catalog.pg_depend AS ed
+						WHERE ed.classid = 'pg_catalog.pg_class'::regclass AND ed.objid = vc.oid
+						  AND ed.refclassid = 'pg_catalog.pg_extension'::regclass AND ed.deptype = 'e')
+				UNION ALL
+				SELECT pg_catalog.pg_describe_object(d.classid, d.objid, d.objsubid) AS desc_text
+				FROM dependent_views AS dv
+				JOIN pg_catalog.pg_class AS vc ON vc.oid = dv.view_oid
+				JOIN pg_catalog.pg_type AS vt ON vt.oid = vc.reltype
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.refclassid IN ('pg_catalog.pg_class'::regclass, 'pg_catalog.pg_type'::regclass)
+				 AND d.refobjid IN (vc.oid, vt.oid, vt.typarray)
+				WHERE NOT (d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = vc.oid)
+				  AND NOT (d.classid = 'pg_catalog.pg_type'::regclass AND d.objid IN (vt.oid, vt.typarray))
+				  AND NOT (d.classid = 'pg_catalog.pg_attrdef'::regclass AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attrdef AS ad
+						WHERE ad.oid = d.objid AND ad.adrelid = vc.oid))
+				  AND NOT (d.classid = 'pg_catalog.pg_rewrite'::regclass AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_rewrite AS rw
+						JOIN dependent_views AS dv2 ON dv2.view_oid = rw.ev_class
+						WHERE rw.oid = d.objid AND rw.ev_type = '1'))
+				  AND NOT (vc.relkind = 'm' AND d.classid = 'pg_catalog.pg_class'::regclass AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_index AS ix
+						WHERE ix.indexrelid = d.objid AND ix.indrelid = vc.oid))
+				  AND NOT (vc.relkind = 'm' AND d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = vc.reltoastrelid)
+			) AS unsafe
+		) AS meta;
+		IF populated_mv_detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while populated materialized views depend on it: %', populated_mv_detail
+				USING ERRCODE = '55000',
+					HINT = 'Drop the listed materialized views (or switch them to WITH NO DATA), run the upgrade, then recreate and refresh them afterward.';
+		END IF;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry while dependent views have unsupported metadata or dependents: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
+		-- Lock all affected carrier tables (and non-carrier tables holding
+		-- dependent constraints/indexes/triggers/defaults) in inheritance depth order.
+		FOR carrier IN
+			WITH RECURSIVE rel_depth(rel_oid, depth) AS (
+				SELECT c.oid, 0
+				FROM pg_catalog.pg_class AS c
+				WHERE c.relkind IN ('r', 'p')
+				  AND (c.relpersistence <> 't'
+				       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+				  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits AS i WHERE i.inhrelid = c.oid)
+				UNION ALL
+				SELECT i.inhrelid, rd.depth + 1
+				FROM rel_depth AS rd
+				JOIN pg_catalog.pg_inherits AS i ON i.inhparent = rd.rel_oid
+			), rel_depth_max AS (
+				SELECT rel_oid, pg_catalog.max(depth) AS depth
+				FROM rel_depth GROUP BY rel_oid
+			), target_rels(rel_oid) AS (
+				SELECT pg_catalog.unnest(carrier_relids)
+				UNION
+				SELECT con.conrelid
+				FROM pg_catalog.pg_constraint AS con
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.classid = 'pg_catalog.pg_constraint'::regclass AND d.objid = con.oid
+				WHERE con.conrelid <> 0
+				  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+						AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum)))
+				UNION
+				SELECT ix.indrelid
+				FROM pg_catalog.pg_index AS ix
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = ix.indexrelid AND d.objsubid = 0
+				WHERE (d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+				UNION
+				SELECT tg.tgrelid
+				FROM pg_catalog.pg_trigger AS tg
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.classid = 'pg_catalog.pg_trigger'::regclass AND d.objid = tg.oid
+				WHERE NOT tg.tgisinternal
+				  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+						AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum)))
+				UNION
+				SELECT ad.adrelid
+				FROM pg_catalog.pg_attrdef AS ad
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.classid = 'pg_catalog.pg_attrdef'::regclass AND d.objid = ad.oid
+				WHERE (d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				   OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+			)
+			SELECT c.oid, n.nspname, c.relname, COALESCE(rdm.depth, 0) AS depth
+			FROM target_rels AS tr
+			JOIN pg_catalog.pg_class AS c ON c.oid = tr.rel_oid
+			JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+			LEFT JOIN rel_depth_max AS rdm ON rdm.rel_oid = c.oid
+			WHERE c.relkind IN ('r', 'p')
+			  AND (c.relpersistence <> 't'
+			       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+			ORDER BY COALESCE(rdm.depth, 0), c.oid
+		LOOP
+			EXECUTE pg_catalog.format(
+				'LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE',
+				carrier.nspname, carrier.relname);
+		END LOOP;
+
+		IF lock_pass = 1 THEN
+			EXECUTE pg_catalog.format(
+				'ALTER TYPE topology.%I RENAME ATTRIBUTE %I TO pgis_upgrade_cache_flush',
+				type_name, attr_name);
+			EXECUTE pg_catalog.format(
+				'ALTER TYPE topology.%I RENAME ATTRIBUTE pgis_upgrade_cache_flush TO %I',
+				type_name, attr_name);
+		END IF;
+	END LOOP;
+
+	-- Capture and drop domain CHECK constraints on contained_types.
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', ns.nspname,
+		'domain_name', typ.typname,
+		'constraint_name', con.conname,
+		'constraint_definition', pg_catalog.pg_get_constraintdef(con.oid),
+		'convalidated', con.convalidated,
+		'comment', pg_catalog.obj_description(con.oid, 'pg_constraint'))
+		ORDER BY ns.nspname, typ.typname, con.conname)
+	INTO domain_constraint_rows
+	FROM pg_catalog.pg_constraint AS con
+	JOIN pg_catalog.pg_type AS typ ON typ.oid = con.contypid
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = typ.typnamespace
+	WHERE con.contype = 'c' AND con.contypid = ANY(type_oids);
+
+	FOR domain_constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(domain_constraint_rows, '[]'::jsonb))
+		AS d(schema_name text, domain_name text, constraint_name text)
+	LOOP
+		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I DROP CONSTRAINT %I',
+			domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+			domain_constraint_row.constraint_name);
+	END LOOP;
+
+	-- Capture and drop domain DEFAULTs on contained_types.
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', ns.nspname,
+		'domain_name', typ.typname,
+		'default_expression', pg_catalog.pg_get_expr(typ.typdefaultbin, 0))
+		ORDER BY ns.nspname, typ.typname)
+	INTO domain_default_rows
+	FROM pg_catalog.pg_type AS typ
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = typ.typnamespace
+	WHERE typ.oid = ANY(type_oids)
+	  AND typ.typtype = 'd'
+	  AND typ.typdefaultbin IS NOT NULL;
+
+	FOR domain_default_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(domain_default_rows, '[]'::jsonb))
+		AS d(schema_name text, domain_name text)
+	LOOP
+		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I DROP DEFAULT',
+			domain_default_row.schema_name, domain_default_row.domain_name);
+	END LOOP;
+
+	-- 5(a) Capture dependent views and materialized views in dependency closure.
+	WITH RECURSIVE dependent_views(view_oid, depth, path) AS (
+		SELECT DISTINCT view_class.oid, 0, ARRAY[view_class.oid]
+		FROM pg_catalog.pg_class AS view_class
+		WHERE view_class.relkind IN ('v', 'm')
+		  AND (view_class.relpersistence <> 't'
+		       OR view_class.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS ed
+			WHERE ed.classid = 'pg_catalog.pg_class'::regclass
+			  AND ed.objid = view_class.oid
+			  AND ed.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND ed.deptype = 'e')
+		  AND (
+			EXISTS (
+				SELECT 1 FROM pg_catalog.pg_attribute AS a
+				WHERE a.attrelid = view_class.oid
+				  AND a.atttypid = ANY(type_oids)
+				  AND a.attnum > 0 AND NOT a.attisdropped)
+			OR EXISTS (
+				SELECT 1 FROM pg_catalog.pg_rewrite AS rw
+				JOIN pg_catalog.pg_depend AS d
+				  ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.objid = rw.oid
+				WHERE rw.ev_class = view_class.oid
+				  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+						AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS a
+						WHERE a.attrelid = d.refobjid
+						  AND a.atttypid = ANY(type_oids)
+						  AND a.attnum > 0 AND NOT a.attisdropped
+						  AND (d.refobjsubid = 0 OR d.refobjsubid = a.attnum)))
+					OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_proc AS p
+						WHERE p.oid = d.refobjid AND (
+							p.prorettype = ANY(type_oids)
+							OR EXISTS (
+								SELECT 1 FROM pg_catalog.unnest(p.proargtypes) AS arg(type_oid)
+								WHERE arg.type_oid = ANY(type_oids))))))))
+		UNION ALL
+		SELECT dependent.oid, parent.depth + 1, parent.path || dependent.oid
+		FROM dependent_views AS parent
+		JOIN pg_catalog.pg_class AS parent_vc ON parent_vc.oid = parent.view_oid
+		JOIN pg_catalog.pg_depend AS d
+		  ON (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = parent.view_oid)
+		  OR (d.refclassid = 'pg_catalog.pg_type'::regclass
+		      AND d.refobjid IN (parent_vc.reltype, (SELECT t.typarray FROM pg_catalog.pg_type AS t WHERE t.oid = parent_vc.reltype)))
+		JOIN pg_catalog.pg_rewrite AS rw
+		  ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.objid = rw.oid
+		JOIN pg_catalog.pg_class AS dependent ON dependent.oid = rw.ev_class
+		WHERE dependent.relkind IN ('v', 'm') AND rw.ev_type = '1'
+		  AND (dependent.relpersistence <> 't'
+		       OR dependent.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS ed
+			WHERE ed.classid = 'pg_catalog.pg_class'::regclass
+			  AND ed.objid = dependent.oid
+			  AND ed.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND ed.deptype = 'e')
+		  AND NOT dependent.oid = ANY(parent.path)
+	), view_depth AS (
+		SELECT view_oid, pg_catalog.max(depth) AS depth
+		FROM dependent_views GROUP BY view_oid
+	)
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'oid', c.oid,
+		'relkind', c.relkind,
+		'schema_name', ns.nspname,
+		'view_name', c.relname,
+		'view_definition', pg_catalog.rtrim(pg_catalog.pg_get_viewdef(c.oid, true), E'; \t\r\n'),
+		'column_names', ARRAY(SELECT a.attname FROM pg_catalog.pg_attribute AS a
+			WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+			ORDER BY a.attnum),
+		'owner_name', pg_catalog.pg_get_userbyid(c.relowner),
+		'acl', c.relacl::text,
+		'comment', pg_catalog.obj_description(c.oid, 'pg_class'),
+		'column_acls', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+			'column_name', a.attname, 'acl', a.attacl::text) ORDER BY a.attnum)
+			FROM pg_catalog.pg_attribute AS a
+			WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+			  AND a.attacl IS NOT NULL),
+		'column_comments', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+			'column_name', a.attname, 'comment', pg_catalog.col_description(c.oid, a.attnum))
+			ORDER BY a.attnum)
+			FROM pg_catalog.pg_attribute AS a
+			WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+			  AND pg_catalog.col_description(c.oid, a.attnum) IS NOT NULL),
+		'options', c.reloptions,
+		'tablespace_name', ts.spcname,
+		'relispopulated', c.relispopulated,
+		'matview_indexes', CASE WHEN c.relkind = 'm' THEN COALESCE((
+			SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+				'index_definition', pg_catalog.pg_get_indexdef(idx.oid),
+				'index_schema', idx_ns.nspname,
+				'index_name', idx.relname,
+				'index_tablespace', idx_ts.spcname,
+				'index_options', idx.reloptions,
+				'is_clustered', ix.indisclustered,
+				'comment', pg_catalog.obj_description(idx.oid, 'pg_class'),
+				'column_stats', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+					'attnum', ia.attnum, 'stattarget', ia.attstattarget) ORDER BY ia.attnum)
+					FROM pg_catalog.pg_attribute AS ia
+					WHERE ia.attrelid = idx.oid AND ia.attnum > 0
+					  AND ia.attstattarget IS NOT NULL AND ia.attstattarget >= 0)
+			) ORDER BY idx.oid)
+			FROM pg_catalog.pg_index AS ix
+			JOIN pg_catalog.pg_class AS idx ON idx.oid = ix.indexrelid
+			JOIN pg_catalog.pg_namespace AS idx_ns ON idx_ns.oid = idx.relnamespace
+			LEFT JOIN pg_catalog.pg_tablespace AS idx_ts ON idx_ts.oid = idx.reltablespace
+			WHERE ix.indrelid = c.oid
+		), '[]'::jsonb) ELSE '[]'::jsonb END,
+		'depth', view_depth.depth)
+		ORDER BY view_depth.depth DESC, c.oid)
+	INTO view_rows
+	FROM view_depth
+	JOIN pg_catalog.pg_class AS c ON c.oid = view_depth.view_oid
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+	LEFT JOIN pg_catalog.pg_tablespace AS ts ON ts.oid = c.reltablespace;
+
+	-- 5(e) Capture column defaults (both carrier/dependent table columns and
+	-- dependent views before DROP VIEW removes them).
+	WITH RECURSIVE rel_depth(rel_oid, depth) AS (
+		SELECT c.oid, 0
+		FROM pg_catalog.pg_class AS c
+		WHERE c.relkind IN ('r', 'p')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits AS i WHERE i.inhrelid = c.oid)
+		UNION ALL
+		SELECT i.inhrelid, rd.depth + 1
+		FROM rel_depth AS rd
+		JOIN pg_catalog.pg_inherits AS i ON i.inhparent = rd.rel_oid
+	), rel_depth_max AS (
+		SELECT rel_oid, pg_catalog.max(depth) AS depth
+		FROM rel_depth GROUP BY rel_oid
+	), captured_views AS (
+		SELECT v.oid AS view_oid
+		FROM pg_catalog.jsonb_to_recordset(COALESCE(view_rows, '[]'::jsonb))
+		AS v(oid oid, relkind text)
+		WHERE v.relkind = 'v'
+	)
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', n.nspname,
+		'relation_name', c.relname,
+		'relation_kind', c.relkind,
+		'column_name', a.attname,
+		'default_expression', pg_catalog.pg_get_expr(ad.adbin, ad.adrelid),
+		'depth', COALESCE(rdm.depth, 0))
+		ORDER BY COALESCE(rdm.depth, 0), n.nspname, c.relname, a.attnum)
+	INTO default_rows
+	FROM pg_catalog.pg_attrdef AS ad
+	JOIN pg_catalog.pg_attribute AS a
+	  ON a.attrelid = ad.adrelid AND a.attnum = ad.adnum
+	JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+	JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+	LEFT JOIN rel_depth_max AS rdm ON rdm.rel_oid = c.oid
+	WHERE a.attgenerated = '' AND a.attnum > 0 AND NOT a.attisdropped
+	  AND (
+		(c.relkind = 'v' AND EXISTS (
+			SELECT 1 FROM captured_views AS cv WHERE cv.view_oid = c.oid))
+		OR (c.relkind IN ('r', 'p')
+			AND (c.relpersistence <> 't'
+			     OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+			AND (a.atttypid = ANY(type_oids)
+				OR EXISTS (
+					SELECT 1 FROM pg_catalog.pg_depend AS d
+					WHERE d.classid = 'pg_catalog.pg_attrdef'::regclass AND d.objid = ad.oid
+					  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+						OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+						OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+							AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum)))))));
+
+	-- Drop dependent views and materialized views in reverse dependency order.
+	FOR view_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(view_rows, '[]'::jsonb))
+		AS v(relkind text, schema_name text, view_name text, depth integer)
+	LOOP
+		EXECUTE pg_catalog.format('DROP %s %I.%I',
+			CASE WHEN view_row.relkind = 'm' THEN 'MATERIALIZED VIEW' ELSE 'VIEW' END,
+			view_row.schema_name, view_row.view_name);
+	END LOOP;
+
+	-- Drop table column defaults (ONLY on each relation so parent and local child
+	-- overrides are cleared cleanly).
+	FOR default_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(default_rows, '[]'::jsonb))
+		AS d(schema_name text, relation_name text, relation_kind text, column_name text, depth integer)
+		WHERE relation_kind IN ('r', 'p')
+		ORDER BY depth DESC, schema_name, relation_name, column_name
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE ONLY %I.%I ALTER COLUMN %I DROP DEFAULT',
+			default_row.schema_name, default_row.relation_name, default_row.column_name);
+	END LOOP;
+
+	-- 5(b) Capture and drop column-dependent root triggers on carrier/target tables.
+	EXECUTE pg_catalog.replace(
+		pg_catalog.replace($trig$
+			SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+				'schema_name', ns.nspname,
+				'table_name', c.relname,
+				'trigger_name', tg.tgname,
+				'trigger_def', pg_catalog.pg_get_triggerdef(tg.oid),
+				'tgenabled', tg.tgenabled,
+				'comment', pg_catalog.obj_description(tg.oid, 'pg_trigger'),
+				'child_overrides', /*CHILD_OVERRIDES*/)
+				ORDER BY ns.nspname, c.relname, tg.tgname)
+			FROM pg_catalog.pg_trigger AS tg
+			JOIN pg_catalog.pg_class AS c ON c.oid = tg.tgrelid
+			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+			WHERE c.relkind IN ('r', 'p')
+			  AND (c.relpersistence <> 't'
+			       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+			  AND NOT tg.tgisinternal
+			  /*PARENT_FILTER*/
+			  AND tg.tgconstraint = 0
+			  AND EXISTS (
+				SELECT 1 FROM pg_catalog.pg_depend AS d
+				WHERE d.classid = 'pg_catalog.pg_trigger'::regclass AND d.objid = tg.oid
+				  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY($1))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY($2))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = $3
+						AND (d.refobjsubid = 0 OR d.refobjsubid = $4))
+					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+						AND EXISTS (
+							SELECT 1 FROM pg_catalog.pg_attribute AS a
+							WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+							  AND a.atttypid = ANY($1)
+							  AND a.attnum > 0 AND NOT a.attisdropped))))
+		$trig$, '/*CHILD_OVERRIDES*/', trigger_child_overrides_sql),
+		'/*PARENT_FILTER*/', trigger_parent_filter_sql)
+	INTO trigger_rows
+	USING type_oids, composite_relids, proc.attrelid, proc.attnum;
+
+	FOR trigger_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(trigger_rows, '[]'::jsonb))
+		AS t(schema_name text, table_name text, trigger_name text)
+	LOOP
+		EXECUTE pg_catalog.format('DROP TRIGGER %I ON %I.%I',
+			trigger_row.trigger_name, trigger_row.schema_name, trigger_row.table_name);
+	END LOOP;
+
+	-- 5(c) Capture and drop dependent constraints (c, p, u, f, x).
+	WITH RECURSIVE relation_depth(rel_oid, depth) AS (
+		SELECT c.oid, 0
+		FROM pg_catalog.pg_class AS c
+		WHERE c.relkind IN ('r', 'p')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits AS i WHERE i.inhrelid = c.oid)
+		UNION ALL
+		SELECT i.inhrelid, rd.depth + 1
+		FROM relation_depth AS rd
+		JOIN pg_catalog.pg_inherits AS i ON i.inhparent = rd.rel_oid
+	), rel_depth_max AS (
+		SELECT rel_oid, pg_catalog.max(depth) AS depth
+		FROM relation_depth GROUP BY rel_oid
+	)
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', ns.nspname,
+		'relation_name', c.relname,
+		'table_oid', c.oid,
+		'table_schema', ns.nspname,
+		'table_name', c.relname,
+		'constraint_name', con.conname,
+		'constraint_definition', pg_catalog.pg_get_constraintdef(con.oid),
+		'index_name', idx.relname,
+		'index_kind', idx.relkind,
+		'is_clustered', COALESCE(idx_ix.indisclustered, false),
+		'is_replica_identity', COALESCE(idx_ix.indisreplident, false),
+		'index_tablespace', ts.spcname,
+		'index_comment', pg_catalog.obj_description(idx.oid, 'pg_class'),
+		'index_options', idx.reloptions,
+		'column_stats', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+				'attnum', ia.attnum, 'stattarget', ia.attstattarget)
+			ORDER BY ia.attnum)
+			FROM pg_catalog.pg_attribute AS ia
+			WHERE ia.attrelid = idx.oid
+			  AND ia.attnum > 0
+			  AND ia.attstattarget IS NOT NULL
+			  AND ia.attstattarget >= 0),
+		'comment', pg_catalog.obj_description(con.oid, 'pg_constraint'),
+		'constraint_type', con.contype,
+		'parent_id', con.conparentid,
+		'inherit_count', con.coninhcount,
+		'parent_schema_name', parent_ns.nspname,
+		'parent_relation_name', parent_rel.relname,
+		'parent_constraint_name', parent_con.conname,
+		'depth', COALESCE(rdm.depth, 0))
+		ORDER BY COALESCE(rdm.depth, 0), con.oid)
+	INTO constraint_rows
+	FROM pg_catalog.pg_constraint AS con
+	JOIN pg_catalog.pg_class AS c ON c.oid = con.conrelid
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+	LEFT JOIN rel_depth_max AS rdm ON rdm.rel_oid = c.oid
+	LEFT JOIN pg_catalog.pg_class AS idx ON idx.oid = con.conindid
+	LEFT JOIN pg_catalog.pg_index AS idx_ix ON idx_ix.indexrelid = con.conindid
+	LEFT JOIN pg_catalog.pg_tablespace AS ts ON ts.oid = idx.reltablespace
+	LEFT JOIN pg_catalog.pg_constraint AS parent_con ON parent_con.oid = con.conparentid
+	LEFT JOIN pg_catalog.pg_class AS parent_rel ON parent_rel.oid = parent_con.conrelid
+	LEFT JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent_rel.relnamespace
+	WHERE c.relkind IN ('r', 'p')
+	  AND (c.relpersistence <> 't'
+	       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+	  AND con.contype IN ('c', 'p', 'u', 'f', 'x')
+	  AND (
+		EXISTS (
+			SELECT 1 FROM pg_catalog.unnest(con.conkey) AS key(attnum)
+			JOIN pg_catalog.pg_attribute AS a
+			  ON a.attrelid = con.conrelid AND a.attnum = key.attnum
+			WHERE a.atttypid = ANY(type_oids) AND a.attnum > 0 AND NOT a.attisdropped)
+		OR (con.contype = 'f' AND EXISTS (
+			SELECT 1 FROM pg_catalog.unnest(con.confkey) AS key(attnum)
+			JOIN pg_catalog.pg_attribute AS a
+			  ON a.attrelid = con.confrelid AND a.attnum = key.attnum
+			WHERE a.atttypid = ANY(type_oids) AND a.attnum > 0 AND NOT a.attisdropped))
+		OR (con.conindid <> 0 AND EXISTS (
+			SELECT 1 FROM pg_catalog.pg_index AS ix
+			JOIN pg_catalog.unnest(ix.indkey) AS key(attnum) ON true
+			JOIN pg_catalog.pg_attribute AS a
+			  ON a.attrelid = ix.indrelid AND a.attnum = key.attnum
+			WHERE ix.indexrelid = con.conindid
+			  AND a.atttypid = ANY(type_oids) AND a.attnum > 0 AND NOT a.attisdropped))
+		OR EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS cd
+			WHERE ((cd.classid = 'pg_catalog.pg_constraint'::regclass AND cd.objid = con.oid)
+				OR (con.conindid <> 0 AND cd.classid = 'pg_catalog.pg_class'::regclass AND cd.objid = con.conindid))
+			  AND ((cd.refclassid = 'pg_catalog.pg_type'::regclass AND cd.refobjid = ANY(type_oids))
+				OR (cd.refclassid = 'pg_catalog.pg_class'::regclass AND cd.refobjid = ANY(composite_relids))
+				OR (cd.refclassid = 'pg_catalog.pg_class'::regclass AND cd.refobjid = proc.attrelid
+					AND (cd.refobjsubid = 0 OR cd.refobjsubid = proc.attnum)))));
+
+	-- Drop root FKs first, then root non-FK constraints.
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, constraint_name text,
+			constraint_type text, parent_id oid, inherit_count integer)
+		WHERE constraint_type = 'f' AND parent_id = 0 AND inherit_count = 0
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I DROP CONSTRAINT %I',
+			constraint_row.schema_name, constraint_row.relation_name,
+			constraint_row.constraint_name);
+	END LOOP;
+
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, constraint_name text,
+			constraint_type text, parent_id oid, inherit_count integer)
+		WHERE constraint_type <> 'f' AND parent_id = 0 AND inherit_count = 0
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I DROP CONSTRAINT %I',
+			constraint_row.schema_name, constraint_row.relation_name,
+			constraint_row.constraint_name);
+	END LOOP;
+
+	-- 5(d) Capture and drop standalone indexes (preserving verbatim pg_get_indexdef
+	-- including ON ONLY and partial predicates).
+	SELECT pg_catalog.array_agg(DISTINCT idx.oid ORDER BY idx.oid)
+	INTO index_oids
+	FROM pg_catalog.pg_class AS idx
+	JOIN pg_catalog.pg_index AS ix ON ix.indexrelid = idx.oid
+	JOIN pg_catalog.pg_class AS tbl ON tbl.oid = ix.indrelid
+	WHERE idx.relkind IN ('i', 'I')
+	  AND tbl.relkind IN ('r', 'p')
+	  AND (tbl.relpersistence <> 't'
+	       OR tbl.relnamespace = pg_catalog.pg_my_temp_schema())
+	  AND NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_constraint AS con WHERE con.conindid = idx.oid)
+	  AND (
+		EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS d
+			WHERE d.classid = 'pg_catalog.pg_class'::regclass
+			  AND d.objid = idx.oid AND d.objsubid = 0
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+					AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS ca
+						WHERE ca.attrelid = d.refobjid AND ca.attnum = d.refobjsubid
+						  AND ca.atttypid = ANY(type_oids)
+						  AND ca.attnum > 0 AND NOT ca.attisdropped))))
+		OR EXISTS (
+			SELECT 1 FROM pg_catalog.unnest(ix.indkey) AS key(attnum)
+			JOIN pg_catalog.pg_attribute AS ca
+			  ON ca.attrelid = ix.indrelid AND ca.attnum = key.attnum
+			WHERE ca.atttypid = ANY(type_oids)
+			  AND key.attnum > 0 AND NOT ca.attisdropped));
+
+	WITH RECURSIVE index_tree(index_oid, depth) AS (
+		SELECT selected.index_oid, 0
+		FROM pg_catalog.unnest(COALESCE(index_oids, ARRAY[]::oid[])) AS selected(index_oid)
+		WHERE NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_inherits AS ih WHERE ih.inhrelid = selected.index_oid)
+		UNION ALL
+		SELECT ih.inhrelid, it.depth + 1
+		FROM index_tree AS it
+		JOIN pg_catalog.pg_inherits AS ih ON ih.inhparent = it.index_oid
+	)
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'index_definition', pg_catalog.pg_get_indexdef(idx.oid),
+		'index_kind', idx.relkind,
+		'schema_name', ns.nspname,
+		'index_name', idx.relname,
+		'table_oid', ix.indrelid,
+		'table_schema', tbl_ns.nspname,
+		'table_name', tbl.relname,
+		'is_clustered', ix.indisclustered,
+		'is_replica_identity', ix.indisreplident,
+		'index_tablespace', ts.spcname,
+		'index_options', idx.reloptions,
+		'column_stats', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+				'attnum', ia.attnum, 'stattarget', ia.attstattarget)
+			ORDER BY ia.attnum)
+			FROM pg_catalog.pg_attribute AS ia
+			WHERE ia.attrelid = idx.oid
+			  AND ia.attnum > 0
+			  AND ia.attstattarget IS NOT NULL
+			  AND ia.attstattarget >= 0),
+		'parent_schema_name', parent_ns.nspname,
+		'parent_index_name', parent_idx.relname,
+		'depth', it.depth,
+		'comment', pg_catalog.obj_description(idx.oid, 'pg_class'))
+		ORDER BY it.depth, idx.oid)
+	INTO index_rows
+	FROM index_tree AS it
+	JOIN pg_catalog.pg_class AS idx ON idx.oid = it.index_oid
+	JOIN pg_catalog.pg_index AS ix ON ix.indexrelid = idx.oid
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = idx.relnamespace
+	JOIN pg_catalog.pg_class AS tbl ON tbl.oid = ix.indrelid
+	JOIN pg_catalog.pg_namespace AS tbl_ns ON tbl_ns.oid = tbl.relnamespace
+	LEFT JOIN pg_catalog.pg_tablespace AS ts ON ts.oid = idx.reltablespace
+	LEFT JOIN pg_catalog.pg_inherits AS inheritance ON inheritance.inhrelid = idx.oid
+	LEFT JOIN pg_catalog.pg_class AS parent_idx ON parent_idx.oid = inheritance.inhparent
+	LEFT JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent_idx.relnamespace
+	WHERE NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_constraint AS con WHERE con.conindid = idx.oid);
+
+	FOR index_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(index_rows, '[]'::jsonb))
+		AS i(schema_name text, index_name text, parent_index_name text)
+		WHERE parent_index_name IS NULL
+	LOOP
+		EXECUTE pg_catalog.format('DROP INDEX %I.%I',
+			index_row.schema_name, index_row.index_name);
+	END LOOP;
+
+	-- 6. Collect grouped root carrier column alterations (one ALTER TABLE per root
+	-- carrier table per phase). Order by transitive rowtype ancestor count so any
+	-- table storing another carrier table's rowtype (directly or via domain/array/
+	-- composite/range/multirange) converts to text first and back last.
+	EXECUTE pg_catalog.replace($rtd$
+		WITH RECURSIVE root_cols AS (
+			SELECT c.oid AS table_oid,
+			       n.nspname AS schema_name,
+			       c.relname AS table_name,
+			       a.attnum,
+			       a.attname,
+			       a.atttypid,
+			       pg_catalog.format_type(a.atttypid, a.atttypmod) AS orig_type
+			FROM pg_catalog.pg_class AS c
+			JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+			JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
+			WHERE c.relkind IN ('r', 'p')
+			  AND (c.relpersistence <> 't'
+			       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+			  AND a.attislocal
+			  AND a.attinhcount = 0
+			  AND a.attgenerated = ''
+			  AND a.attnum > 0
+			  AND NOT a.attisdropped
+			  AND a.atttypid = ANY($1)
+		), carrier_rel_root(rel_oid, root_oid) AS (
+			SELECT DISTINCT rc.table_oid, rc.table_oid
+			FROM root_cols AS rc
+			UNION
+			SELECT i.inhrelid, crr.root_oid
+			FROM carrier_rel_root AS crr
+			JOIN pg_catalog.pg_inherits AS i ON i.inhparent = crr.rel_oid
+		), type_depends_on_root(type_oid, root_oid) AS (
+			SELECT c.reltype, crr.root_oid
+			FROM carrier_rel_root AS crr
+			JOIN pg_catalog.pg_class AS c ON c.oid = crr.rel_oid
+			WHERE c.reltype <> 0
+			UNION
+			SELECT next_dep.type_oid, tdr.root_oid
+			FROM type_depends_on_root AS tdr
+			CROSS JOIN LATERAL (
+				SELECT t.oid AS type_oid
+				FROM pg_catalog.pg_type AS t
+				WHERE t.typbasetype = tdr.type_oid
+				   OR t.typelem = tdr.type_oid
+				   OR (t.typrelid <> 0 AND EXISTS (
+					SELECT 1
+					FROM pg_catalog.pg_attribute AS member
+					WHERE member.attrelid = t.typrelid
+					  AND member.atttypid = tdr.type_oid
+					  AND member.attnum > 0 AND NOT member.attisdropped))
+				UNION ALL
+				SELECT r.rngtypid AS type_oid
+				FROM pg_catalog.pg_range AS r
+				WHERE r.rngsubtype = tdr.type_oid
+				/*MULTIRANGE_BRANCH*/
+			) AS next_dep
+		), root_dep_edges(child_root, parent_root) AS (
+			SELECT DISTINCT rc.table_oid, tdr.root_oid
+			FROM root_cols AS rc
+			JOIN type_depends_on_root AS tdr ON tdr.type_oid = rc.atttypid
+			WHERE rc.table_oid <> tdr.root_oid
+		), trans_edges(child_root, parent_root) AS (
+			SELECT child_root, parent_root FROM root_dep_edges
+			UNION
+			SELECT te.child_root, e.parent_root
+			FROM trans_edges AS te
+			JOIN root_dep_edges AS e ON e.child_root = te.parent_root
+		), grouped_cols AS (
+			SELECT rc.table_oid,
+			       rc.schema_name,
+			       rc.table_name,
+			       pg_catalog.string_agg(
+				pg_catalog.format('ALTER COLUMN %I TYPE text USING (%I)::text', rc.attname, rc.attname),
+				', ' ORDER BY rc.attnum) AS to_text_clauses,
+			       pg_catalog.string_agg(
+				pg_catalog.format('ALTER COLUMN %I TYPE %s USING (%I)::%s',
+					rc.attname, rc.orig_type, rc.attname, rc.orig_type),
+				', ' ORDER BY rc.attnum) AS to_orig_clauses
+			FROM root_cols AS rc
+			GROUP BY rc.table_oid, rc.schema_name, rc.table_name
+		), grouped_roots AS (
+			SELECT gc.table_oid,
+			       gc.schema_name,
+			       gc.table_name,
+			       COALESCE(pg_catalog.count(DISTINCT te.parent_root), 0) AS rowtype_depth,
+			       gc.to_text_clauses,
+			       gc.to_orig_clauses
+			FROM grouped_cols AS gc
+			LEFT JOIN trans_edges AS te ON te.child_root = gc.table_oid
+			GROUP BY gc.table_oid, gc.schema_name, gc.table_name,
+				 gc.to_text_clauses, gc.to_orig_clauses
+		)
+		SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+			'table_oid', gr.table_oid,
+			'schema_name', gr.schema_name,
+			'table_name', gr.table_name,
+			'rowtype_depth', gr.rowtype_depth,
+			'to_text_clauses', gr.to_text_clauses,
+			'to_orig_clauses', gr.to_orig_clauses)
+			ORDER BY gr.rowtype_depth DESC, gr.table_oid)
+		FROM grouped_roots AS gr
+	$rtd$, '/*MULTIRANGE_BRANCH*/',
+		CASE WHEN server_ver >= 140000 THEN $rtd_mr$
+			UNION ALL
+			SELECT r.rngmultitypid AS type_oid
+			FROM pg_catalog.pg_range AS r
+			WHERE r.rngsubtype = tdr.type_oid
+			  AND r.rngmultitypid <> 0
+		$rtd_mr$ ELSE '' END)
+	INTO carrier_root_rows
+	USING type_oids;
+
+	-- Capture relations to ANALYZE after restore (root tables).
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', n.nspname,
+		'relation_name', c.relname)
+		ORDER BY c.oid)
+	INTO analyze_rows
+	FROM pg_catalog.pg_class AS c
+	JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+	WHERE c.oid = ANY(carrier_relids)
+	  AND c.relkind IN ('r', 'p')
+	  AND NOT c.relispartition;
+
+	-- Phase 1: convert all carrier columns to text.
+	FOR carrier IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(carrier_root_rows, '[]'::jsonb))
+		AS r(table_oid oid, schema_name text, table_name text, rowtype_depth integer, to_text_clauses text)
+		ORDER BY rowtype_depth DESC, table_oid
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s',
+			carrier.schema_name, carrier.table_name, carrier.to_text_clauses);
+	END LOOP;
+
+	-- Phase 2: alter topology.topogeometry.id to bigint natively.
+	EXECUTE pg_catalog.format(
+		'ALTER TYPE topology.%I ALTER ATTRIBUTE %I TYPE %s',
+		type_name, attr_name, new_attr_type);
+
+	-- Restore validated domain CHECK constraints before Phase 3 so domains used inside
+	-- array/composite/range columns are accepted by ALTER DOMAIN and checked during Phase 3.
+	FOR domain_constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(domain_constraint_rows, '[]'::jsonb))
+		AS d(schema_name text, domain_name text, constraint_name text,
+			constraint_definition text, convalidated boolean, comment text)
+		WHERE convalidated
+	LOOP
+		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
+			domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+			domain_constraint_row.constraint_name,
+			domain_constraint_row.constraint_definition);
+		IF domain_constraint_row.comment IS NOT NULL THEN
+			EXECUTE pg_catalog.format('COMMENT ON CONSTRAINT %I ON DOMAIN %I.%I IS %L',
+				domain_constraint_row.constraint_name,
+				domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+				domain_constraint_row.comment);
+		END IF;
+	END LOOP;
+
+	-- Phase 3: convert all carrier columns back to their exact original types.
+	FOR carrier IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(carrier_root_rows, '[]'::jsonb))
+		AS r(table_oid oid, schema_name text, table_name text, rowtype_depth integer, to_orig_clauses text)
+		ORDER BY rowtype_depth ASC, table_oid
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s',
+			carrier.schema_name, carrier.table_name, carrier.to_orig_clauses);
+	END LOOP;
+
+	-- Restore NOT VALID domain CHECK constraints after Phase 3 so unvalidated rows
+	-- are preserved without triggering validation errors during Phase 3 casts.
+	FOR domain_constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(domain_constraint_rows, '[]'::jsonb))
+		AS d(schema_name text, domain_name text, constraint_name text,
+			constraint_definition text, convalidated boolean, comment text)
+		WHERE NOT convalidated
+	LOOP
+		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
+			domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+			domain_constraint_row.constraint_name,
+			domain_constraint_row.constraint_definition);
+		IF domain_constraint_row.comment IS NOT NULL THEN
+			EXECUTE pg_catalog.format('COMMENT ON CONSTRAINT %I ON DOMAIN %I.%I IS %L',
+				domain_constraint_row.constraint_name,
+				domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+				domain_constraint_row.comment);
+		END IF;
+	END LOOP;
+
+	-- 7. Restore domain DEFAULTs and carrier column DEFAULTs.
+	FOR domain_default_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(domain_default_rows, '[]'::jsonb))
+		AS d(schema_name text, domain_name text, default_expression text)
+	LOOP
+		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I SET DEFAULT %s',
+			domain_default_row.schema_name, domain_default_row.domain_name,
+			domain_default_row.default_expression);
+	END LOOP;
+
+	FOR default_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(default_rows, '[]'::jsonb))
+		AS d(schema_name text, relation_name text, relation_kind text,
+			column_name text, default_expression text, depth integer)
+		WHERE relation_kind IN ('r', 'p')
+		ORDER BY depth, schema_name, relation_name, column_name
+	LOOP
+		EXECUTE pg_catalog.format(
+			'ALTER TABLE ONLY %I.%I ALTER COLUMN %I SET DEFAULT %s',
+			default_row.schema_name, default_row.relation_name,
+			default_row.column_name, default_row.default_expression);
+	END LOOP;
+
+	-- Restore standalone indexes in 3 passes: definitions/metadata, ATTACH PARTITION,
+	-- and REPLICA IDENTITY USING INDEX.
+	FOR index_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(index_rows, '[]'::jsonb))
+		AS i(index_definition text, index_kind text, schema_name text, index_name text,
+			table_oid oid, table_schema text, table_name text, is_clustered boolean,
+			is_replica_identity boolean, index_tablespace text, index_options text[],
+			column_stats jsonb, parent_schema_name text, parent_index_name text,
+			depth integer, comment text)
+		ORDER BY depth, schema_name, index_name
+	LOOP
+		EXECUTE index_row.index_definition;
+		IF index_row.index_tablespace IS NOT NULL THEN
+			EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET TABLESPACE %I',
+				index_row.schema_name, index_row.index_name, index_row.index_tablespace);
+		END IF;
+		IF index_row.index_options IS NOT NULL AND index_row.index_kind IS DISTINCT FROM 'I' THEN
+			EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET (%s)',
+				index_row.schema_name, index_row.index_name,
+				pg_catalog.array_to_string(index_row.index_options, ', '));
+		END IF;
+		IF index_row.comment IS NOT NULL THEN
+			EXECUTE pg_catalog.format('COMMENT ON INDEX %I.%I IS %L',
+				index_row.schema_name, index_row.index_name, index_row.comment);
+		END IF;
+		FOR stat_row IN
+			SELECT * FROM pg_catalog.jsonb_to_recordset(
+				COALESCE(index_row.column_stats, '[]'::jsonb))
+			AS s(attnum smallint, stattarget integer)
+		LOOP
+			EXECUTE pg_catalog.format(
+				'ALTER INDEX %I.%I ALTER COLUMN %s SET STATISTICS %s',
+				index_row.schema_name, index_row.index_name,
+				stat_row.attnum, stat_row.stattarget);
+		END LOOP;
+		IF COALESCE(index_row.is_clustered, false) AND index_row.index_kind = 'i' THEN
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I CLUSTER ON %I',
+				index_row.table_schema, index_row.table_name, index_row.index_name);
+		END IF;
+	END LOOP;
+
+	FOR index_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(index_rows, '[]'::jsonb))
+		AS i(schema_name text, index_name text,
+			parent_schema_name text, parent_index_name text, depth integer)
+		WHERE parent_index_name IS NOT NULL
+		ORDER BY depth DESC, schema_name, index_name
+	LOOP
+		EXECUTE pg_catalog.format('ALTER INDEX %I.%I ATTACH PARTITION %I.%I',
+			index_row.parent_schema_name, index_row.parent_index_name,
+			index_row.schema_name, index_row.index_name);
+	END LOOP;
+
+	FOR index_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(index_rows, '[]'::jsonb))
+		AS i(index_kind text, schema_name text, index_name text,
+			table_schema text, table_name text, is_replica_identity boolean, depth integer)
+		WHERE COALESCE(is_replica_identity, false) AND index_kind IN ('i', 'I')
+		ORDER BY depth, schema_name, index_name
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I REPLICA IDENTITY USING INDEX %I',
+			index_row.table_schema, index_row.table_name, index_row.index_name);
+	END LOOP;
+
+	-- Restore non-FK constraints (PRIMARY KEY, UNIQUE, EXCLUDE, CHECK).
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, constraint_name text,
+			constraint_definition text, constraint_type text, index_kind text,
+			index_options text[], parent_id oid, inherit_count integer, depth integer)
+		WHERE constraint_type <> 'f'
+		  AND parent_id = 0 AND inherit_count = 0
+		ORDER BY CASE constraint_type WHEN 'p' THEN 0 WHEN 'u' THEN 0 WHEN 'x' THEN 0 ELSE 1 END,
+			depth, schema_name, relation_name, constraint_name
+	LOOP
+		sql := constraint_row.constraint_definition;
+		IF constraint_row.constraint_type IN ('p', 'u')
+		   AND constraint_row.index_kind = 'I'
+		   AND constraint_row.index_options IS NOT NULL THEN
+			opts_sql := pg_catalog.array_to_string(constraint_row.index_options, ', ');
+			IF sql ~* E'\\s+(NOT\\s+)?DEFERRABLE\\b' THEN
+				sql := pg_catalog.regexp_replace(
+					sql, E'(\\s+(?:NOT\\s+)?DEFERRABLE\\b.*)$', ' WITH (' || opts_sql || E')\\1');
+			ELSE
+				sql := sql || ' WITH (' || opts_sql || ')';
+			END IF;
+		END IF;
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
+			constraint_row.schema_name, constraint_row.relation_name,
+			constraint_row.constraint_name, sql);
+	END LOOP;
+
+	-- Restore child partition constraint names and backing-index metadata.
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, table_oid oid,
+			table_schema text, table_name text, constraint_name text,
+			index_name text, index_kind text, is_clustered boolean,
+			is_replica_identity boolean, index_tablespace text, index_comment text,
+			index_options text[], column_stats jsonb, constraint_type text,
+			parent_schema_name text, parent_relation_name text,
+			parent_constraint_name text, depth integer)
+		WHERE constraint_type IN ('p', 'u', 'x', 'c')
+		ORDER BY depth, schema_name, relation_name, constraint_name
+	LOOP
+		IF constraint_row.parent_constraint_name IS NOT NULL THEN
+			SELECT child_con.conname, child_idx.relname
+			INTO recreated_con_name, recreated_index_name
+			FROM pg_catalog.pg_constraint AS parent_con
+			JOIN pg_catalog.pg_class AS parent_rel ON parent_rel.oid = parent_con.conrelid
+			JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent_rel.relnamespace
+			JOIN pg_catalog.pg_constraint AS child_con ON child_con.conparentid = parent_con.oid
+			LEFT JOIN pg_catalog.pg_class AS child_idx ON child_idx.oid = child_con.conindid
+			WHERE parent_ns.nspname = constraint_row.parent_schema_name
+			  AND parent_rel.relname = constraint_row.parent_relation_name
+			  AND parent_con.conname = constraint_row.parent_constraint_name
+			  AND child_con.conrelid = constraint_row.table_oid;
+			IF recreated_con_name IS NULL THEN
+				RAISE EXCEPTION 'Could not recreate partition constraint %.%.% on relation OID %',
+					constraint_row.schema_name, constraint_row.relation_name,
+					constraint_row.constraint_name, constraint_row.table_oid;
+			END IF;
+			IF recreated_con_name IS DISTINCT FROM constraint_row.constraint_name THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I RENAME CONSTRAINT %I TO %I',
+					constraint_row.schema_name, constraint_row.relation_name,
+					recreated_con_name, constraint_row.constraint_name);
+				IF recreated_index_name = recreated_con_name THEN
+					recreated_index_name := constraint_row.constraint_name;
+				END IF;
+			END IF;
+		ELSIF constraint_row.constraint_type IN ('p', 'u', 'x') THEN
+			SELECT idx.relname INTO recreated_index_name
+			FROM pg_catalog.pg_constraint AS con
+			LEFT JOIN pg_catalog.pg_class AS idx ON idx.oid = con.conindid
+			JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
+			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = rel.relnamespace
+			WHERE ns.nspname = constraint_row.schema_name
+			  AND rel.relname = constraint_row.relation_name
+			  AND con.conname = constraint_row.constraint_name;
+		ELSE
+			recreated_index_name := NULL;
+		END IF;
+
+		IF constraint_row.constraint_type IN ('p', 'u', 'x') AND recreated_index_name IS NOT NULL THEN
+			IF constraint_row.index_name IS NOT NULL
+			   AND recreated_index_name <> constraint_row.index_name THEN
+				EXECUTE pg_catalog.format('ALTER INDEX %I.%I RENAME TO %I',
+					constraint_row.schema_name, recreated_index_name, constraint_row.index_name);
+				recreated_index_name := constraint_row.index_name;
+			END IF;
+			IF constraint_row.index_tablespace IS NOT NULL THEN
+				EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET TABLESPACE %I',
+					constraint_row.schema_name, recreated_index_name,
+					constraint_row.index_tablespace);
+			END IF;
+			IF constraint_row.index_options IS NOT NULL
+			   AND constraint_row.index_kind IS DISTINCT FROM 'I' THEN
+				EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET (%s)',
+					constraint_row.schema_name, recreated_index_name,
+					pg_catalog.array_to_string(constraint_row.index_options, ', '));
+			END IF;
+			IF constraint_row.index_comment IS NOT NULL THEN
+				EXECUTE pg_catalog.format('COMMENT ON INDEX %I.%I IS %L',
+					constraint_row.schema_name, recreated_index_name,
+					constraint_row.index_comment);
+			END IF;
+			FOR stat_row IN
+				SELECT * FROM pg_catalog.jsonb_to_recordset(
+					COALESCE(constraint_row.column_stats, '[]'::jsonb))
+				AS s(attnum smallint, stattarget integer)
+			LOOP
+				EXECUTE pg_catalog.format(
+					'ALTER INDEX %I.%I ALTER COLUMN %s SET STATISTICS %s',
+					constraint_row.schema_name, recreated_index_name,
+					stat_row.attnum, stat_row.stattarget);
+			END LOOP;
+			IF COALESCE(constraint_row.is_clustered, false)
+			   AND constraint_row.index_kind = 'i' THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I CLUSTER ON %I',
+					COALESCE(constraint_row.table_schema, constraint_row.schema_name),
+					COALESCE(constraint_row.table_name, constraint_row.relation_name),
+					recreated_index_name);
+			END IF;
+			IF COALESCE(constraint_row.is_replica_identity, false)
+			   AND constraint_row.index_kind IN ('i', 'I') THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I REPLICA IDENTITY USING INDEX %I',
+					constraint_row.table_schema, constraint_row.table_name,
+					recreated_index_name);
+			END IF;
+		END IF;
+	END LOOP;
+
+	-- Restore FOREIGN KEY constraints and child FK names, then all constraint comments.
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, constraint_name text,
+			constraint_definition text, constraint_type text,
+			parent_id oid, inherit_count integer)
+		WHERE constraint_type = 'f' AND parent_id = 0 AND inherit_count = 0
+	LOOP
+		EXECUTE pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
+			constraint_row.schema_name, constraint_row.relation_name,
+			constraint_row.constraint_name, constraint_row.constraint_definition);
+	END LOOP;
+
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, table_oid oid, constraint_name text,
+			constraint_type text, parent_schema_name text, parent_relation_name text,
+			parent_constraint_name text, depth integer)
+		WHERE constraint_type = 'f' AND parent_constraint_name IS NOT NULL
+		ORDER BY depth, schema_name, relation_name, constraint_name
+	LOOP
+		SELECT child_con.conname INTO recreated_con_name
+		FROM pg_catalog.pg_constraint AS parent_con
+		JOIN pg_catalog.pg_class AS parent_rel ON parent_rel.oid = parent_con.conrelid
+		JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent_rel.relnamespace
+		JOIN pg_catalog.pg_constraint AS child_con ON child_con.conparentid = parent_con.oid
+		WHERE parent_ns.nspname = constraint_row.parent_schema_name
+		  AND parent_rel.relname = constraint_row.parent_relation_name
+		  AND parent_con.conname = constraint_row.parent_constraint_name
+		  AND child_con.conrelid = constraint_row.table_oid;
+		IF recreated_con_name IS NOT NULL
+		   AND recreated_con_name IS DISTINCT FROM constraint_row.constraint_name THEN
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I RENAME CONSTRAINT %I TO %I',
+				constraint_row.schema_name, constraint_row.relation_name,
+				recreated_con_name, constraint_row.constraint_name);
+		END IF;
+	END LOOP;
+
+	FOR constraint_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(constraint_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text, constraint_name text, comment text)
+		WHERE comment IS NOT NULL
+	LOOP
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_constraint AS con
+			JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
+			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = rel.relnamespace
+			WHERE ns.nspname = constraint_row.schema_name
+			  AND rel.relname = constraint_row.relation_name
+			  AND con.conname = constraint_row.constraint_name) THEN
+			RAISE EXCEPTION 'Could not restore constraint %.%.%',
+				constraint_row.schema_name, constraint_row.relation_name,
+				constraint_row.constraint_name;
+		END IF;
+		EXECUTE pg_catalog.format('COMMENT ON CONSTRAINT %I ON %I.%I IS %L',
+			constraint_row.constraint_name, constraint_row.schema_name,
+			constraint_row.relation_name, constraint_row.comment);
+	END LOOP;
+
+	-- Restore column-dependent triggers, enabled states, and comments.
+	FOR trigger_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(trigger_rows, '[]'::jsonb))
+		AS t(schema_name text, table_name text, trigger_name text, trigger_def text,
+			tgenabled text, comment text, child_overrides jsonb)
+	LOOP
+		EXECUTE trigger_row.trigger_def;
+		IF trigger_row.tgenabled = 'D' THEN
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I DISABLE TRIGGER %I',
+				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
+		ELSIF trigger_row.tgenabled = 'A' THEN
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE ALWAYS TRIGGER %I',
+				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
+		ELSIF trigger_row.tgenabled = 'R' THEN
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE REPLICA TRIGGER %I',
+				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
+		END IF;
+		IF trigger_row.comment IS NOT NULL THEN
+			EXECUTE pg_catalog.format('COMMENT ON TRIGGER %I ON %I.%I IS %L',
+				trigger_row.trigger_name, trigger_row.schema_name,
+				trigger_row.table_name, trigger_row.comment);
+		END IF;
+		FOR trigger_child_row IN
+			SELECT * FROM pg_catalog.jsonb_to_recordset(
+				COALESCE(trigger_row.child_overrides, '[]'::jsonb))
+			AS tc(schema_name text, table_name text, trigger_name text,
+				tgenabled text, comment text)
+		LOOP
+			IF trigger_child_row.tgenabled = 'D' THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I DISABLE TRIGGER %I',
+					trigger_child_row.schema_name, trigger_child_row.table_name,
+					trigger_child_row.trigger_name);
+			ELSIF trigger_child_row.tgenabled = 'A' THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE ALWAYS TRIGGER %I',
+					trigger_child_row.schema_name, trigger_child_row.table_name,
+					trigger_child_row.trigger_name);
+			ELSIF trigger_child_row.tgenabled = 'R' THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE REPLICA TRIGGER %I',
+					trigger_child_row.schema_name, trigger_child_row.table_name,
+					trigger_child_row.trigger_name);
+			ELSIF trigger_child_row.tgenabled = 'O' THEN
+				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE TRIGGER %I',
+					trigger_child_row.schema_name, trigger_child_row.table_name,
+					trigger_child_row.trigger_name);
+			END IF;
+			IF trigger_child_row.comment IS NOT NULL THEN
+				EXECUTE pg_catalog.format('COMMENT ON TRIGGER %I ON %I.%I IS %L',
+					trigger_child_row.trigger_name, trigger_child_row.schema_name,
+					trigger_child_row.table_name, trigger_child_row.comment);
+			END IF;
+		END LOOP;
+	END LOOP;
+
+	-- Restore dependent views and materialized views in dependency order.
+	FOR view_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(
+			COALESCE(view_rows, '[]'::jsonb))
+		AS v(relkind text, schema_name text, view_name text, view_definition text,
+			column_names text[], owner_name text, acl text, comment text,
+			column_acls jsonb, column_comments jsonb, options text[],
+			tablespace_name text, relispopulated boolean, matview_indexes jsonb,
+			depth integer)
+		ORDER BY depth, schema_name, view_name
+	LOOP
+		relkind_word := CASE WHEN view_row.relkind = 'm' THEN 'MATERIALIZED VIEW' ELSE 'VIEW' END;
+		SELECT pg_catalog.string_agg(
+			pg_catalog.quote_ident(column_name), ', ' ORDER BY ordinal)
+		INTO view_columns
+		FROM pg_catalog.unnest(view_row.column_names) WITH ORDINALITY AS selected(column_name, ordinal);
+		SELECT pg_catalog.string_agg(
+			CASE WHEN pg_catalog.strpos(option, '=') > 0 THEN
+				pg_catalog.quote_ident(pg_catalog.split_part(option, '=', 1)) || '=' ||
+				pg_catalog.quote_literal(pg_catalog.substr(option, pg_catalog.strpos(option, '=') + 1))
+			ELSE pg_catalog.quote_ident(option) END,
+			', ' ORDER BY option)
+		INTO opts_sql
+		FROM pg_catalog.unnest(view_row.options) AS selected(option);
+
+		IF view_row.relkind = 'm' THEN
+			EXECUTE pg_catalog.format('CREATE MATERIALIZED VIEW %I.%I%s%s%s AS %s%s',
+				view_row.schema_name, view_row.view_name,
+				CASE WHEN view_columns IS NULL THEN '' ELSE pg_catalog.format(' (%s)', view_columns) END,
+				CASE WHEN opts_sql IS NULL THEN '' ELSE pg_catalog.format(' WITH (%s)', opts_sql) END,
+				CASE WHEN view_row.tablespace_name IS NULL THEN '' ELSE pg_catalog.format(' TABLESPACE %I', view_row.tablespace_name) END,
+				view_row.view_definition,
+				CASE WHEN COALESCE(view_row.relispopulated, true) THEN '' ELSE ' WITH NO DATA' END);
+		ELSE
+			EXECUTE pg_catalog.format('CREATE VIEW %I.%I%s%s AS %s',
+				view_row.schema_name, view_row.view_name,
+				CASE WHEN view_columns IS NULL THEN '' ELSE pg_catalog.format(' (%s)', view_columns) END,
+				CASE WHEN opts_sql IS NULL THEN '' ELSE pg_catalog.format(' WITH (%s)', opts_sql) END,
+				view_row.view_definition);
+		END IF;
+
+		SELECT e.extname INTO owning_extension
+		FROM pg_catalog.pg_depend AS d
+		JOIN pg_catalog.pg_extension AS e ON e.oid = d.refobjid
+		WHERE d.classid = 'pg_catalog.pg_class'::regclass
+		  AND d.objid = pg_catalog.format('%I.%I', view_row.schema_name, view_row.view_name)::regclass
+		  AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+		  AND d.deptype = 'e';
+		IF owning_extension IS NOT NULL THEN
+			EXECUTE pg_catalog.format('ALTER EXTENSION %I DROP %s %I.%I',
+				owning_extension, relkind_word, view_row.schema_name, view_row.view_name);
+		END IF;
+
+		IF view_row.relkind = 'm' THEN
+			FOR mv_index_row IN
+				SELECT * FROM pg_catalog.jsonb_to_recordset(
+					COALESCE(view_row.matview_indexes, '[]'::jsonb))
+				AS mi(index_definition text, index_schema text, index_name text,
+					index_tablespace text, index_options text[], is_clustered boolean,
+					comment text, column_stats jsonb)
+			LOOP
+				EXECUTE mv_index_row.index_definition;
+				IF mv_index_row.index_tablespace IS NOT NULL THEN
+					EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET TABLESPACE %I',
+						mv_index_row.index_schema, mv_index_row.index_name,
+						mv_index_row.index_tablespace);
+				END IF;
+				IF mv_index_row.index_options IS NOT NULL THEN
+					EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET (%s)',
+						mv_index_row.index_schema, mv_index_row.index_name,
+						pg_catalog.array_to_string(mv_index_row.index_options, ', '));
+				END IF;
+				IF mv_index_row.comment IS NOT NULL THEN
+					EXECUTE pg_catalog.format('COMMENT ON INDEX %I.%I IS %L',
+						mv_index_row.index_schema, mv_index_row.index_name,
+						mv_index_row.comment);
+				END IF;
+				FOR stat_row IN
+					SELECT * FROM pg_catalog.jsonb_to_recordset(
+						COALESCE(mv_index_row.column_stats, '[]'::jsonb))
+					AS s(attnum smallint, stattarget integer)
+				LOOP
+					EXECUTE pg_catalog.format(
+						'ALTER INDEX %I.%I ALTER COLUMN %s SET STATISTICS %s',
+						mv_index_row.index_schema, mv_index_row.index_name,
+						stat_row.attnum, stat_row.stattarget);
+				END LOOP;
+				IF COALESCE(mv_index_row.is_clustered, false) THEN
+					EXECUTE pg_catalog.format('ALTER TABLE %I.%I CLUSTER ON %I',
+						view_row.schema_name, view_row.view_name, mv_index_row.index_name);
+				END IF;
+			END LOOP;
+		END IF;
+
+		IF view_row.owner_name IS DISTINCT FROM current_user THEN
+			EXECUTE pg_catalog.format('ALTER %s %I.%I OWNER TO %I',
+				relkind_word, view_row.schema_name, view_row.view_name, view_row.owner_name);
+		END IF;
+
+		IF view_row.relkind = 'v' THEN
+			FOR default_row IN
+				SELECT * FROM pg_catalog.jsonb_to_recordset(
+					COALESCE(default_rows, '[]'::jsonb))
+				AS d(schema_name text, relation_name text, relation_kind text,
+					column_name text, default_expression text)
+				WHERE relation_kind = 'v'
+				  AND schema_name = view_row.schema_name
+				  AND relation_name = view_row.view_name
+			LOOP
+				EXECUTE pg_catalog.format(
+					'ALTER VIEW %I.%I ALTER COLUMN %I SET DEFAULT %s',
+					default_row.schema_name, default_row.relation_name,
+					default_row.column_name, default_row.default_expression);
+			END LOOP;
+		END IF;
+
+		IF view_row.owner_name IS DISTINCT FROM current_user THEN
+			EXECUTE pg_catalog.format('SET ROLE %I', view_row.owner_name);
+		END IF;
+		IF view_row.acl IS NULL THEN
+			FOR view_acl_row IN
+				SELECT DISTINCT acl.grantee,
+					CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+						ELSE pg_catalog.quote_ident(role.rolname) END AS grantee_sql
+				FROM pg_catalog.pg_class AS created
+				JOIN pg_catalog.pg_namespace AS ns ON ns.oid = created.relnamespace
+				CROSS JOIN LATERAL pg_catalog.aclexplode(created.relacl) AS acl
+				LEFT JOIN pg_catalog.pg_roles AS role ON role.oid = acl.grantee
+				WHERE ns.nspname = view_row.schema_name
+				  AND created.relname = view_row.view_name
+				  AND created.relacl IS NOT NULL
+				  AND created.relacl::text <> '{}'
+				  AND acl.grantee <> created.relowner
+			LOOP
+				EXECUTE pg_catalog.format('REVOKE ALL ON %I.%I FROM %s',
+					view_row.schema_name, view_row.view_name, view_acl_row.grantee_sql);
+			END LOOP;
+		ELSE
+			IF EXISTS (
+				SELECT 1 FROM pg_catalog.pg_class AS created
+				JOIN pg_catalog.pg_namespace AS ns ON ns.oid = created.relnamespace
+				WHERE ns.nspname = view_row.schema_name
+				  AND created.relname = view_row.view_name
+				  AND created.relacl IS NULL) THEN
+				EXECUTE pg_catalog.format('REVOKE ALL ON %I.%I FROM %I, PUBLIC',
+					view_row.schema_name, view_row.view_name, view_row.owner_name);
+			ELSE
+				FOR view_acl_row IN
+					SELECT DISTINCT acl.grantee,
+						CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+							ELSE pg_catalog.quote_ident(role.rolname) END AS grantee_sql
+					FROM pg_catalog.pg_class AS created
+					JOIN pg_catalog.pg_namespace AS ns ON ns.oid = created.relnamespace
+					CROSS JOIN LATERAL pg_catalog.aclexplode(created.relacl) AS acl
+					LEFT JOIN pg_catalog.pg_roles AS role ON role.oid = acl.grantee
+					WHERE ns.nspname = view_row.schema_name
+					  AND created.relname = view_row.view_name
+					  AND created.relacl IS NOT NULL
+					  AND created.relacl::text <> '{}'
+				LOOP
+					EXECUTE pg_catalog.format('REVOKE ALL ON %I.%I FROM %s',
+						view_row.schema_name, view_row.view_name, view_acl_row.grantee_sql);
+				END LOOP;
+			END IF;
+		END IF;
+		FOR view_acl_row IN
+			SELECT DISTINCT a.attname AS column_name, acl.grantee,
+				CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+					ELSE pg_catalog.quote_ident(role.rolname) END AS grantee_sql
+			FROM pg_catalog.pg_class AS created
+			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = created.relnamespace
+			JOIN pg_catalog.pg_attribute AS a ON a.attrelid = created.oid
+			CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
+			LEFT JOIN pg_catalog.pg_roles AS role ON role.oid = acl.grantee
+			WHERE ns.nspname = view_row.schema_name AND created.relname = view_row.view_name
+			  AND a.attnum > 0 AND NOT a.attisdropped
+			  AND a.attacl IS NOT NULL AND a.attacl::text <> '{}'
+			  AND (view_row.column_acls IS NOT NULL OR acl.grantee <> created.relowner)
+		LOOP
+			EXECUTE pg_catalog.format('REVOKE ALL (%I) ON %I.%I FROM %s',
+				view_acl_row.column_name, view_row.schema_name, view_row.view_name,
+				view_acl_row.grantee_sql);
+		END LOOP;
+		IF current_user IS DISTINCT FROM prior_current_user THEN
+			IF prior_current_user = prior_session_user THEN
+				EXECUTE 'RESET ROLE';
+			ELSE
+				EXECUTE pg_catalog.format('SET ROLE %I', prior_current_user);
+			END IF;
+		END IF;
+
+		IF view_row.acl IS NOT NULL AND view_row.acl <> '{}' THEN
+			FOR view_acl_row IN
+				WITH RECURSIVE parsed_acl AS (
+					SELECT acl.grantor,
+						grantor.rolname AS grantor_name,
+						acl.grantee,
+						acl.privilege_type,
+						acl.is_grantable,
+						CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+							ELSE pg_catalog.quote_ident(role.rolname) END AS grantee_sql
+					FROM pg_catalog.aclexplode(view_row.acl::pg_catalog.aclitem[]) AS acl
+					JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
+					LEFT JOIN pg_catalog.pg_roles AS role ON role.oid = acl.grantee
+				),
+				grant_chain AS (
+					SELECT p.grantor, p.grantor_name, p.grantee, p.privilege_type,
+						p.is_grantable, p.grantee_sql, 0 AS depth,
+						ARRAY[p.grantor] AS path
+					FROM parsed_acl AS p
+					WHERE p.grantor_name = view_row.owner_name
+					   OR NOT EXISTS (
+						SELECT 1 FROM parsed_acl AS parent
+						WHERE parent.privilege_type = p.privilege_type
+						  AND parent.is_grantable
+						  AND parent.grantee <> 0
+						  AND (parent.grantee = p.grantor
+							OR pg_catalog.pg_has_role(p.grantor, parent.grantee, 'USAGE'))
+						  AND parent.grantor <> p.grantor)
+					UNION ALL
+					SELECT child.grantor, child.grantor_name, child.grantee, child.privilege_type,
+						child.is_grantable, child.grantee_sql, gc.depth + 1,
+						gc.path || child.grantor
+					FROM grant_chain AS gc
+					JOIN parsed_acl AS child
+					  ON child.privilege_type = gc.privilege_type
+					 AND gc.is_grantable
+					 AND gc.grantee <> 0
+					 AND (gc.grantee = child.grantor
+						OR pg_catalog.pg_has_role(child.grantor, gc.grantee, 'USAGE'))
+					 AND NOT child.grantor = ANY(gc.path)
+				),
+				ordered_acl AS (
+					SELECT grantor_name, privilege_type, is_grantable, grantee_sql,
+						pg_catalog.min(depth) AS depth
+					FROM grant_chain
+					GROUP BY grantor_name, privilege_type, is_grantable, grantee_sql
+				)
+				SELECT grantor_name, privilege_type, is_grantable, grantee_sql
+				FROM ordered_acl
+				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
+			LOOP
+				IF view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
+					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_row.grantor_name);
+				END IF;
+				EXECUTE pg_catalog.format('GRANT %s ON %I.%I TO %s%s',
+					view_acl_row.privilege_type, view_row.schema_name, view_row.view_name,
+					view_acl_row.grantee_sql,
+					CASE WHEN view_acl_row.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+				IF current_user IS DISTINCT FROM prior_current_user THEN
+					IF prior_current_user = prior_session_user THEN
+						EXECUTE 'RESET ROLE';
+					ELSE
+						EXECUTE pg_catalog.format('SET ROLE %I', prior_current_user);
+					END IF;
+				END IF;
+			END LOOP;
+		END IF;
+
+		FOR view_acl_row IN
+			SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(view_row.column_acls, '[]'::jsonb))
+			AS c(column_name text, acl text)
+			WHERE acl IS NOT NULL AND acl <> '{}'
+		LOOP
+			FOR view_acl_entry IN
+				WITH RECURSIVE parsed_acl AS (
+					SELECT acl.grantor,
+						grantor.rolname AS grantor_name,
+						acl.grantee,
+						acl.privilege_type,
+						acl.is_grantable,
+						CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+							ELSE pg_catalog.quote_ident(role.rolname) END AS grantee_sql
+					FROM pg_catalog.aclexplode(view_acl_row.acl::pg_catalog.aclitem[]) AS acl
+					JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
+					LEFT JOIN pg_catalog.pg_roles AS role ON role.oid = acl.grantee
+				),
+				grant_chain AS (
+					SELECT p.grantor, p.grantor_name, p.grantee, p.privilege_type,
+						p.is_grantable, p.grantee_sql, 0 AS depth,
+						ARRAY[p.grantor] AS path
+					FROM parsed_acl AS p
+					WHERE p.grantor_name = view_row.owner_name
+					   OR NOT EXISTS (
+						SELECT 1 FROM parsed_acl AS parent
+						WHERE parent.privilege_type = p.privilege_type
+						  AND parent.is_grantable
+						  AND parent.grantee <> 0
+						  AND (parent.grantee = p.grantor
+							OR pg_catalog.pg_has_role(p.grantor, parent.grantee, 'USAGE'))
+						  AND parent.grantor <> p.grantor)
+					UNION ALL
+					SELECT child.grantor, child.grantor_name, child.grantee, child.privilege_type,
+						child.is_grantable, child.grantee_sql, gc.depth + 1,
+						gc.path || child.grantor
+					FROM grant_chain AS gc
+					JOIN parsed_acl AS child
+					  ON child.privilege_type = gc.privilege_type
+					 AND gc.is_grantable
+					 AND gc.grantee <> 0
+					 AND (gc.grantee = child.grantor
+						OR pg_catalog.pg_has_role(child.grantor, gc.grantee, 'USAGE'))
+					 AND NOT child.grantor = ANY(gc.path)
+				),
+				ordered_acl AS (
+					SELECT grantor_name, privilege_type, is_grantable, grantee_sql,
+						pg_catalog.min(depth) AS depth
+					FROM grant_chain
+					GROUP BY grantor_name, privilege_type, is_grantable, grantee_sql
+				)
+				SELECT grantor_name, privilege_type, is_grantable, grantee_sql
+				FROM ordered_acl
+				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
+			LOOP
+				IF view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
+					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_entry.grantor_name);
+				END IF;
+				EXECUTE pg_catalog.format('GRANT %s (%I) ON %I.%I TO %s%s',
+					view_acl_entry.privilege_type, view_acl_row.column_name,
+					view_row.schema_name, view_row.view_name, view_acl_entry.grantee_sql,
+					CASE WHEN view_acl_entry.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+				IF current_user IS DISTINCT FROM prior_current_user THEN
+					IF prior_current_user = prior_session_user THEN
+						EXECUTE 'RESET ROLE';
+					ELSE
+						EXECUTE pg_catalog.format('SET ROLE %I', prior_current_user);
+					END IF;
+				END IF;
+			END LOOP;
+		END LOOP;
+
+		IF view_row.comment IS NOT NULL THEN
+			EXECUTE pg_catalog.format('COMMENT ON %s %I.%I IS %L',
+				relkind_word, view_row.schema_name, view_row.view_name, view_row.comment);
+		END IF;
+		FOR view_comment_row IN
+			SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(view_row.column_comments, '[]'::jsonb))
+			AS cc(column_name text, comment text)
+		LOOP
+			EXECUTE pg_catalog.format('COMMENT ON COLUMN %I.%I.%I IS %L',
+				view_row.schema_name, view_row.view_name,
+				view_comment_row.column_name, view_comment_row.comment);
+		END LOOP;
+	END LOOP;
+
+	-- Recompute planner statistics on affected root tables and populated matviews.
+	FOR carrier IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(analyze_rows, '[]'::jsonb))
+		AS c(schema_name text, relation_name text)
+	LOOP
+		EXECUTE pg_catalog.format('ANALYZE %I.%I', carrier.schema_name, carrier.relation_name);
+	END LOOP;
+	FOR view_row IN
+		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(view_rows, '[]'::jsonb))
+		AS v(relkind text, schema_name text, view_name text, relispopulated boolean)
+		WHERE relkind = 'm' AND COALESCE(relispopulated, false)
+	LOOP
+		EXECUTE pg_catalog.format('ANALYZE %I.%I', view_row.schema_name, view_row.view_name);
+	END LOOP;
+
+	RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 END;
-$$ LANGUAGE 'plpgsql';
+-- Pin lossless session formatting GUCs across the text round-trip so sibling
+-- float8, timestamptz, date, interval, and XML fragment fields inside user
+-- composite carriers survive bit-for-bit regardless of caller session settings.
+$$ LANGUAGE 'plpgsql' SET extra_float_digits = 3 SET DateStyle = 'ISO, YMD' SET TimeZone = 'UTC' SET IntervalStyle = 'iso_8601' SET xmloption = CONTENT;
 
 -- Add useslargeids to topology
 CREATE OR REPLACE FUNCTION _postgis_add_column_to_table(
