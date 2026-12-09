@@ -1,0 +1,26 @@
+t
+t
+#u1|1
+#u2|1
+#f_inside|1
+#f_inside_face1_largest|t
+#f_boundary|1
+#mbr_mismatch|0
+#topogeom_preserved|t
+#multi_edge_split|1
+#valid|0
+t
+#sqlmm_left_face|3|1
+#sqlmm_valid|0
+t
+#concave_strict_cut|1
+#concave_strict_bboxes|t|t
+#concave_edge|6|2|0|LINESTRING(12 12,8 16,4 12)
+#concave_edge|7|2|1|LINESTRING(4 12,8 10,12 12)
+#concave_faces|1|296|t
+#concave_faces|2|24|t
+#concave_newface_geom|t
+#concave_valid|0
+Topology 't5990_concave' dropped
+Topology 't5990_sqlmm' dropped
+Topology 't5990_5840' dropped

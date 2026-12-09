@@ -1835,6 +1835,305 @@ cb_getRingEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numelems
 	return edges;
 }
 
+static LWT_ELEMID *
+cb_getShorterRingEdges(const LWT_BE_TOPOLOGY *topo,
+		       LWT_ELEMID edge,
+		       uint64_t *numelems,
+		       LWT_ELEMID *out_sedge,
+		       LWT_ELEMID **out_other_edges)
+{
+	MemoryContext oldcontext = CurrentMemoryContext;
+	StringInfoData sqldata;
+	StringInfo sql = &sqldata;
+	Portal portal;
+	Oid argtypes[3];
+	Datum values[3];
+	Oid idtype;
+	LWT_ELEMID pos_seed = edge > 0 ? edge : -edge;
+	LWT_ELEMID neg_seed = -pos_seed;
+	LWT_ELEMID *pos_edges = NULL;
+	LWT_ELEMID *neg_edges = NULL;
+	uint64_t pos_count = 0, pos_cap = 0;
+	uint64_t neg_count = 0, neg_cap = 0;
+	bool pos_closed = false;
+	bool neg_closed = false;
+	bool no_split = false;
+	bool saw_any_row = false;
+	long batch_size = 2;
+
+	if (out_other_edges)
+		*out_other_edges = NULL;
+	if (out_sedge)
+		*out_sedge = pos_seed;
+
+	if (edge <= 0)
+	{
+		cberror(topo->be_data, "cb_getShorterRingEdges expects positive edge id");
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+
+	idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
+	argtypes[0] = idtype;
+	argtypes[1] = idtype;
+	argtypes[2] = idtype;
+	values[0] = topo->usesLargeIDs ? Int64GetDatum(pos_seed) : Int32GetDatum((int32)pos_seed);
+	values[1] = topo->usesLargeIDs ? Int64GetDatum(neg_seed) : Int32GetDatum((int32)neg_seed);
+	values[2] = topo->usesLargeIDs ? Int64GetDatum(pos_seed) : Int32GetDatum((int32)pos_seed);
+
+	initStringInfo(sql);
+	appendStringInfo(sql,
+			 "WITH RECURSIVE edgering AS ( "
+			 "SELECT s.side, s.sedge AS signed_edge_id, e.next_left_edge, e.next_right_edge "
+			 "FROM (VALUES (1, $1), (-1, $2)) AS s(side, sedge) "
+			 "JOIN %s.edge_data e ON e.edge_id = $3 "
+			 "UNION "
+			 "SELECT p.side, "
+			 "CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END, "
+			 "e.next_left_edge, e.next_right_edge "
+			 "FROM edgering p "
+			 "JOIN %s.edge_data e ON e.edge_id = abs("
+			 "CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END) "
+			 "WHERE CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END "
+			 "NOT IN ($1, $2) "
+			 ") "
+			 "SELECT side, signed_edge_id, "
+			 "CASE WHEN signed_edge_id < 0 THEN next_right_edge ELSE next_left_edge END AS next_edge "
+			 "FROM edgering",
+			 topo->quoted_name,
+			 topo->quoted_name);
+
+	POSTGIS_DEBUGF(1, "cb_getShorterRingEdges query: %s", sql->data);
+
+	portal = SPI_cursor_open_with_args(NULL,
+					   sql->data,
+					   3,
+					   argtypes,
+					   values,
+					   NULL,
+					   !topo->be_data->data_changed,
+					   0);
+	pfree(sqldata.data);
+	MemoryContextSwitchTo(oldcontext);
+	if (!portal)
+	{
+		cberror(topo->be_data, "SPI_cursor_open_with_args failed for getShorterRingEdges");
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+
+	while (!no_split)
+	{
+		uint64_t i;
+		long fetch_n = batch_size;
+		TupleDesc rowdesc;
+
+		if (pos_closed && !neg_closed)
+		{
+			if (neg_count >= pos_count)
+				break;
+			fetch_n = 1;
+		}
+		else if (neg_closed && !pos_closed)
+		{
+			if (pos_count >= neg_count)
+				break;
+			fetch_n = 1;
+		}
+
+		SPI_cursor_fetch(portal, true, fetch_n);
+		MemoryContextSwitchTo(oldcontext);
+
+		if (SPI_processed == 0)
+		{
+			if (SPI_tuptable)
+				SPI_freetuptable(SPI_tuptable);
+			break;
+		}
+
+		saw_any_row = true;
+		rowdesc = SPI_tuptable->tupdesc;
+
+		for (i = 0; i < SPI_processed; ++i)
+		{
+			HeapTuple row = SPI_tuptable->vals[i];
+			bool isnull;
+			Datum dat;
+			int32 side;
+			int64 seid;
+			int64 next_edge;
+
+			dat = SPI_getbinval(row, rowdesc, 1, &isnull);
+			if (isnull)
+			{
+				SPI_freetuptable(SPI_tuptable);
+				SPI_cursor_close(portal);
+				if (pos_edges)
+					pfree(pos_edges);
+				if (neg_edges)
+					pfree(neg_edges);
+				cberror(topo->be_data, "Found edge with NULL side");
+				*numelems = UINT64_MAX;
+				return NULL;
+			}
+			side = DatumGetInt32(dat);
+
+			dat = SPI_getbinval(row, rowdesc, 2, &isnull);
+			if (isnull)
+			{
+				SPI_freetuptable(SPI_tuptable);
+				SPI_cursor_close(portal);
+				if (pos_edges)
+					pfree(pos_edges);
+				if (neg_edges)
+					pfree(neg_edges);
+				cberror(topo->be_data, "Found edge with NULL edge_id");
+				*numelems = UINT64_MAX;
+				return NULL;
+			}
+			seid = tuple_get_int64(rowdesc, 2, dat);
+
+			dat = SPI_getbinval(row, rowdesc, 3, &isnull);
+			if (isnull)
+			{
+				char edge_id_buf[LWT_BE_INT64_BUFSIZE];
+				const char *sidetext = seid > 0 ? "left" : "right";
+				SPI_freetuptable(SPI_tuptable);
+				SPI_cursor_close(portal);
+				if (pos_edges)
+					pfree(pos_edges);
+				if (neg_edges)
+					pfree(neg_edges);
+				cberror(topo->be_data,
+					"Edge %s has NULL next_%s_edge",
+					lwt_be_int64_to_str(seid, edge_id_buf),
+					sidetext);
+				*numelems = UINT64_MAX;
+				return NULL;
+			}
+			next_edge = tuple_get_int64(rowdesc, 3, dat);
+
+			if (side > 0 && !pos_closed)
+			{
+				if (pos_count == pos_cap)
+				{
+					pos_cap = pos_cap ? pos_cap * 2 : 16;
+					pos_edges = pos_edges ? repalloc(pos_edges, sizeof(LWT_ELEMID) * pos_cap)
+							      : palloc(sizeof(LWT_ELEMID) * pos_cap);
+				}
+				pos_edges[pos_count++] = seid;
+				if (next_edge == neg_seed)
+				{
+					no_split = true;
+					break;
+				}
+				if (next_edge == pos_seed)
+					pos_closed = true;
+			}
+			else if (side < 0 && !neg_closed)
+			{
+				if (neg_count == neg_cap)
+				{
+					neg_cap = neg_cap ? neg_cap * 2 : 16;
+					neg_edges = neg_edges ? repalloc(neg_edges, sizeof(LWT_ELEMID) * neg_cap)
+							      : palloc(sizeof(LWT_ELEMID) * neg_cap);
+				}
+				neg_edges[neg_count++] = seid;
+				if (next_edge == pos_seed)
+				{
+					no_split = true;
+					break;
+				}
+				if (next_edge == neg_seed)
+					neg_closed = true;
+			}
+
+			if ((pos_closed && (neg_closed || neg_count >= pos_count)) ||
+			    (neg_closed && (pos_closed || pos_count >= neg_count)))
+			{
+				break;
+			}
+		}
+
+		SPI_freetuptable(SPI_tuptable);
+
+		if ((pos_closed && (neg_closed || neg_count >= pos_count)) ||
+		    (neg_closed && (pos_closed || pos_count >= neg_count)))
+		{
+			break;
+		}
+
+		if (batch_size < 64)
+			batch_size *= 2;
+	}
+
+	SPI_cursor_close(portal);
+
+	if (no_split)
+	{
+		if (pos_edges)
+			pfree(pos_edges);
+		if (neg_edges)
+			pfree(neg_edges);
+		*numelems = 0;
+		return NULL;
+	}
+
+	if (!saw_any_row)
+	{
+		char edge_id_buf[LWT_BE_INT64_BUFSIZE];
+		cberror(topo->be_data,
+			"No edge with id %s in Topology \"%s\"",
+			lwt_be_int64_to_str(pos_seed, edge_id_buf),
+			topo->name);
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+
+	if (!pos_closed && !neg_closed)
+	{
+		char edge_id_buf[LWT_BE_INT64_BUFSIZE];
+		if (pos_edges)
+			pfree(pos_edges);
+		if (neg_edges)
+			pfree(neg_edges);
+		cberror(topo->be_data,
+			"Corrupted topology: ring of edge %s is topologically non-closed",
+			lwt_be_int64_to_str(pos_seed, edge_id_buf));
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+
+	if (pos_closed && neg_closed && pos_count == neg_count)
+	{
+		*numelems = pos_count;
+		if (out_sedge)
+			*out_sedge = pos_seed;
+		if (out_other_edges)
+			*out_other_edges = neg_edges;
+		else if (neg_edges)
+			pfree(neg_edges);
+		return pos_edges;
+	}
+
+	if (pos_closed && (!neg_closed || pos_count < neg_count))
+	{
+		if (neg_edges)
+			pfree(neg_edges);
+		*numelems = pos_count;
+		if (out_sedge)
+			*out_sedge = pos_seed;
+		return pos_edges;
+	}
+
+	if (pos_edges)
+		pfree(pos_edges);
+	*numelems = neg_count;
+	if (out_sedge)
+		*out_sedge = neg_seed;
+	return neg_edges;
+}
+
 static LWT_ISO_NODE *
 cb_getNodeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
 {
@@ -2618,6 +2917,98 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 		return -1;
 	}
 
+	if (!numedges)
+		return 0;
+
+	if (fields == LWT_COL_EDGE_FACE_LEFT || fields == LWT_COL_EDGE_FACE_RIGHT)
+	{
+		LWT_ELEMID const_face = (fields == LWT_COL_EDGE_FACE_LEFT) ? edges[0].face_left : edges[0].face_right;
+		bool all_same = true;
+		for (i = 1; i < numedges; ++i)
+		{
+			LWT_ELEMID f = (fields == LWT_COL_EDGE_FACE_LEFT) ? edges[i].face_left : edges[i].face_right;
+			if (f != const_face)
+			{
+				all_same = false;
+				break;
+			}
+		}
+		if (all_same)
+		{
+			const char *col_name = (fields == LWT_COL_EDGE_FACE_LEFT) ? "left_face" : "right_face";
+			Oid idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
+			Datum values[2];
+			Oid argtypes[2];
+
+			initStringInfo(sql);
+			values[0] = topo->usesLargeIDs ? Int64GetDatum(const_face) : Int32GetDatum((int32)const_face);
+			argtypes[0] = idtype;
+
+			if (numedges == 1)
+			{
+				appendStringInfo(sql,
+						 "UPDATE %s.edge_data SET %s = $1 WHERE edge_id = $2",
+						 topo->quoted_name,
+						 col_name);
+				values[1] = topo->usesLargeIDs ? Int64GetDatum(edges[0].edge_id)
+							       : Int32GetDatum((int32)edges[0].edge_id);
+				argtypes[1] = idtype;
+			}
+			else
+			{
+				Oid idarraytype = topo->usesLargeIDs ? INT8ARRAYOID : INT4ARRAYOID;
+				int16 typlen;
+				bool typbyval;
+				char typalign;
+				Datum *datum_ids;
+				ArrayType *array_ids;
+
+				get_typlenbyvalalign(idtype, &typlen, &typbyval, &typalign);
+				datum_ids = palloc(sizeof(Datum) * numedges);
+				for (i = 0; i < numedges; ++i)
+				{
+					datum_ids[i] = topo->usesLargeIDs ? Int64GetDatum(edges[i].edge_id)
+									  : Int32GetDatum((int32)edges[i].edge_id);
+				}
+				array_ids =
+				    construct_array(datum_ids, (int)numedges, idtype, typlen, typbyval, typalign);
+				pfree(datum_ids);
+
+				appendStringInfo(sql,
+						 "UPDATE %s.edge_data SET %s = $1 WHERE edge_id = ANY($2)",
+						 topo->quoted_name,
+						 col_name);
+				values[1] = PointerGetDatum(array_ids);
+				argtypes[1] = idarraytype;
+			}
+
+			POSTGIS_DEBUGF(1, "cb_updateEdgesById query: %s", sql->data);
+			spi_result = SPI_execute_with_args(sql->data, 2, argtypes, values, NULL, false, 0);
+			if (numedges > 1)
+				pfree(DatumGetPointer(values[1]));
+			MemoryContextSwitchTo(oldcontext);
+			if (spi_result != SPI_OK_UPDATE)
+			{
+				cberror(topo->be_data,
+					"unexpected return (%d) from query execution: %s",
+					spi_result,
+					sql->data);
+				pfree(sqldata.data);
+				return -1;
+			}
+			pfree(sqldata.data);
+
+			if (SPI_processed)
+				topo->be_data->data_changed = true;
+
+			POSTGIS_DEBUGF(1,
+				       "cb_updateEdgesById: update query processed " UINT64_FORMAT " rows",
+				       SPI_processed);
+
+			return SPI_processed;
+		}
+	}
+
 	initStringInfo(sql);
 	appendStringInfoString(sql, "WITH newedges(edge_id,");
 	addEdgeFields(sql, fields, 0);
@@ -2749,12 +3140,19 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	quoted_schema = quote_literal_cstr(topo->name);
 	appendStringInfo(sql,
 			 "SELECT nextval("
-			 "SUBSTRING(column_default, "
-			 "POSITION('(' IN column_default)+2, "
-			 "(POSITION(':' IN column_default)-POSITION('(' IN column_default)-3))"
+			 "SUBSTRING(col_def, "
+			 "POSITION('(' IN col_def)+2, "
+			 "(POSITION(':' IN col_def)-POSITION('(' IN col_def)-3))"
 			 ") "
-			 "FROM information_schema.columns "
-			 "WHERE table_schema = %s AND table_name='edge_data' AND column_name = 'edge_id' \n",
+			 "FROM ("
+			 "SELECT pg_get_expr(ad.adbin, ad.adrelid) AS col_def "
+			 "FROM pg_catalog.pg_attrdef ad "
+			 "JOIN pg_catalog.pg_attribute a ON (a.attrelid = ad.adrelid AND a.attnum = ad.adnum) "
+			 "JOIN pg_catalog.pg_class c ON (c.oid = ad.adrelid) "
+			 "JOIN pg_catalog.pg_namespace n ON (n.oid = c.relnamespace) "
+			 "WHERE n.nspname = %s AND c.relname = 'edge_data' "
+			 "AND a.attname = 'edge_id' AND NOT a.attisdropped"
+			 ") s\n",
 			 quoted_schema);
 	/* appendStringInfo copied the value into sql, so release its temporary allocation. */
 	pfree(quoted_schema);
@@ -4283,7 +4681,8 @@ static LWT_BE_CALLBACKS be_callbacks = {cb_lastErrorMessage,
 					cb_checkTopoGeomRemIsoNode,
 					cb_checkTopoGeomRemIsoEdge,
 					cb_getClosestEdge,
-					cb_computeFaceMBR};
+					cb_computeFaceMBR,
+					cb_getShorterRingEdges};
 
 static void
 xact_callback(XactEvent event, void *arg)

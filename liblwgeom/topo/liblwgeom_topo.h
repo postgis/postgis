@@ -851,6 +851,31 @@ typedef struct LWT_BE_CALLBACKS_T {
 	 */
 	GBOX *(*computeFaceMBR)(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face);
 
+	/**
+	 * Walk rings on both sides (+edge and -edge) in lockstep until the shorter
+	 * ring closes or one side reaches the opposite seed (no split).
+	 *
+	 * @param topo the topology to operate on
+	 * @param edge positive edge identifier
+	 * @param numedges output parameter, gets the number of edges in the
+	 *                 shorter closed ring, 0 if both sides belong to the
+	 *                 same ring (no split), or UINT64_MAX on error.
+	 * @param out_sedge output parameter, receives the signed edge seed
+	 *                  (+edge or -edge) corresponding to the returned ring.
+	 * @param out_other_edges optional output parameter: if non-NULL and both
+	 *                        rings close with the exact same length, receives
+	 *                        the other ring's signed edge array (length *numedges);
+	 *                        otherwise set to NULL.
+	 *
+	 * @return an array of signed edge identifiers for *out_sedge, or NULL if
+	 *         *numedges == 0 (no split) or *numedges == UINT64_MAX (error).
+	 */
+	LWT_ELEMID *(*getShorterRingEdges)(const LWT_BE_TOPOLOGY *topo,
+					   LWT_ELEMID edge,
+					   uint64_t *numedges,
+					   LWT_ELEMID *out_sedge,
+					   LWT_ELEMID **out_other_edges);
+
 } LWT_BE_CALLBACKS;
 
 /**
