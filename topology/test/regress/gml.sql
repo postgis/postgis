@@ -3,6 +3,7 @@ set client_min_messages to WARNING;
 \i :top_builddir/topology/test/load_topology-4326.sql
 \i ../load_features.sql
 \i ../more_features.sql
+\i ../hierarchy.sql
 
 --- Puntual single element {
 
@@ -200,6 +201,262 @@ SELECT feature_name||'-visited-idprefix', topology.AsGML(feature,
 
 --- } Visited table bookkeeping
 
+--- { Collection TopoGeometry
+
+CREATE TABLE features.mixed_features (
+	feature_name varchar primary key
+);
+
+SELECT NULL FROM topology.AddTopoGeometryColumn(
+	'city_data',
+	'features',
+	'mixed_features',
+	'feature',
+	'COLLECTION'
+);
+
+INSERT INTO features.mixed_features(feature_name, feature)
+VALUES (
+	'N14E9',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'mixed_features'),
+		'{{14,1},{9,2}}'
+	)
+	), (
+	'N14E14',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'mixed_features'),
+		'{{14,1},{14,2}}'
+	)
+);
+
+CREATE TABLE features.big_mixed_features (
+	feature_name varchar primary key
+);
+
+SELECT NULL FROM topology.AddTopoGeometryColumn(
+	'city_data',
+	'features',
+	'big_mixed_features',
+	'feature',
+	'COLLECTION',
+	(SELECT layer_id FROM topology.layer WHERE table_name = 'mixed_features')
+);
+
+INSERT INTO features.big_mixed_features(feature_name, feature)
+VALUES (
+	'N14E9-big',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'big_mixed_features'),
+		(SELECT topoelementarray_agg(ARRAY[id(feature), layer_id(feature)])
+		 FROM features.mixed_features
+		 WHERE feature_name = 'N14E9')
+	)
+);
+
+SELECT feature_name||'-collection', topology.AsGML(feature, '', 15, 2, NULL, 'tc-')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-hier-collection', topology.AsGML(feature, '', 15, 2, NULL, 'tc-')
+ FROM features.big_mixed_features
+ WHERE feature_name = 'N14E9-big';
+
+CREATE TABLE visited_collection (element_type int, element_id int);
+
+SELECT feature_name||'-collection-visited', topology.AsGML(
+	feature, '', 15, 2, 'visited_collection'::regclass, 'tc-')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-collection-revisited', topology.AsGML(
+	feature, '', 15, 2, 'visited_collection'::regclass, 'tc-')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-same-id-rendered', topology.AsGML(
+	feature, '', 15, 2, 'visited_collection'::regclass, 'tc-') IS NOT NULL
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E14';
+
+SELECT 'N14E14-same-id-visited-count', count(*)
+ FROM visited_collection
+ WHERE element_id = 14;
+
+-- Default gml prefix, custom prefix, options=18 with NULL idprefix/gmlver, GML2
+SELECT feature_name||'-vanilla', topology.AsGML(feature)
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-customprefix', topology.AsGML(feature, 'cstm')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-latlon-nullopt', topology.AsGML(feature, '', 15, 18, NULL, NULL, NULL)
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+SELECT feature_name||'-gml2', topology.AsGML(feature, '', 0, 2, NULL, '', 2)
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9';
+
+-- Empty collection (normal, visited, and with empty search_path)
+INSERT INTO features.mixed_features(feature_name, feature)
+VALUES (
+	'empty',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'mixed_features')
+	)
+);
+
+SELECT feature_name||'-collection', topology.AsGML(feature)
+ FROM features.mixed_features
+ WHERE feature_name = 'empty';
+
+SELECT feature_name||'-collection-visited', topology.AsGML(feature, 'visited_collection'::regclass)
+ FROM features.mixed_features
+ WHERE feature_name = 'empty';
+
+BEGIN;
+SET LOCAL search_path = '';
+SELECT feature_name||'-empty-search-path', topology.AsGML(feature)
+ FROM features.mixed_features
+ WHERE feature_name = 'empty';
+COMMIT;
+
+-- Mixed puntal + reversed lineal + areal collection and deduplication across shared primitives
+INSERT INTO features.mixed_features(feature_name, feature)
+VALUES (
+	'N14E9F3',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'mixed_features'),
+		'{{14,1},{-9,2},{3,3}}'
+	)
+);
+
+SELECT feature_name||'-xml-valid',
+ xmlparse(document regexp_replace(
+   topology.AsGML(feature),
+   '^<gml:TopoComplex ',
+   '<gml:TopoComplex xmlns:gml="http://www.opengis.net/gml" xmlns:xlink="http://www.w3.org/1999/xlink" '
+ )) IS NOT NULL
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9F3';
+
+CREATE TABLE visited_mixed (element_type int, element_id int);
+
+SELECT feature_name||'-mixed-visited',
+ topology.AsGML(feature, '', 15, 2, 'visited_mixed'::regclass, 'mx-')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9F3';
+
+SELECT feature_name||'-mixed-revisited',
+ topology.AsGML(feature, '', 15, 2, 'visited_mixed'::regclass, 'mx-')
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9F3';
+
+-- Hierarchical collection combining overlapping child collections
+INSERT INTO features.big_mixed_features(feature_name, feature)
+VALUES (
+	'N14E9E14-big',
+	topology.CreateTopoGeom(
+		'city_data',
+		4,
+		(SELECT layer_id FROM topology.layer WHERE table_name = 'big_mixed_features'),
+		(SELECT topoelementarray_agg(ARRAY[id(feature), layer_id(feature)])
+		 FROM features.mixed_features
+		 WHERE feature_name IN ('N14E9', 'N14E14'))
+	)
+);
+
+SELECT feature_name||'-hier-shared',
+ topology.AsGML(feature, '', 15, 2, NULL, 'tc-')
+ FROM features.big_mixed_features
+ WHERE feature_name = 'N14E9E14-big';
+
+-- Same numeric ID across node and edge keeps node reference and full edge definition
+CREATE TABLE visited_same_id (element_type int, element_id int);
+INSERT INTO visited_same_id VALUES (1, 14);
+SELECT 'N14E14-node-ref-edge-def',
+ gml LIKE '%<topoPrimitiveMember xlink:href="#tc-N14" />%'
+   AND gml LIKE '%<topoPrimitiveMember><Edge id="tc-E14">%'
+ FROM (
+   SELECT topology.AsGML(feature, '', 15, 2, 'visited_same_id'::regclass, 'tc-') AS gml
+    FROM features.mixed_features
+    WHERE feature_name = 'N14E14'
+ ) q;
+
+-- Restricted search_path without topology schema + NULL/invalid TopoGeometry + prepared query
+BEGIN;
+SELECT NULL FROM (
+  SELECT pg_catalog.set_config('search_path', pg_catalog.quote_ident(n.nspname) || ', public', true)
+  FROM pg_catalog.pg_type t
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry')
+) s;
+SELECT feature_name||'-restricted-search-path',
+ xmlparse(document regexp_replace(
+   topology.AsGML(feature, '', 15, 2, NULL, 'sp-'),
+   '^<TopoComplex ',
+   '<TopoComplex xmlns:xlink="http://www.w3.org/1999/xlink" '
+ )) IS NOT NULL
+ FROM features.mixed_features
+ WHERE feature_name = 'N14E9F3';
+COMMIT;
+
+SELECT 'null-topogeom', topology.AsGML(NULL::topology.TopoGeometry) IS NULL;
+SELECT topology.AsGML((999999, 1, 1, 4)::topology.topogeometry);
+SELECT topology.AsGML((NULL, 1, 1, 4)::topology.topogeometry);
+
+PREPARE asgml_null (topology.TopoGeometry) AS
+ SELECT 'prepared-null', topology.AsGML($1, '', 15, 2, NULL, 'pr-') IS NULL;
+EXECUTE asgml_null(NULL);
+DEALLOCATE asgml_null;
+
+PREPARE asgml_collection (text) AS
+ SELECT feature_name||'-prepared', topology.AsGML(feature, '', 15, 2, NULL, 'pr-')
+  FROM features.mixed_features
+  WHERE feature_name = $1;
+EXECUTE asgml_collection('empty');
+DEALLOCATE asgml_collection;
+
+-- Quoted topology name
+SELECT NULL FROM topology.CreateTopology('Mixed "Topo" 1', 4326);
+CREATE TABLE features.quoted_mixed (feature_name text primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('Mixed "Topo" 1', 'features', 'quoted_mixed', 'feature', 'COLLECTION');
+SELECT NULL FROM topology.TopoGeo_AddPolygon('Mixed "Topo" 1', 'SRID=4326;POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))');
+SELECT NULL FROM topology.TopoGeo_AddLineString('Mixed "Topo" 1', 'SRID=4326;LINESTRING(0 0, 10 0)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('Mixed "Topo" 1', 'SRID=4326;POINT(0 0)');
+INSERT INTO features.quoted_mixed(feature_name, feature)
+VALUES (
+	'qt-mixed',
+	topology.CreateTopoGeom('Mixed "Topo" 1', 4, 1, '{{1,1},{-1,2},{1,3}}')
+);
+SELECT feature_name||'-quoted-topo',
+ xmlparse(document regexp_replace(
+   topology.AsGML(feature, '', 15, 2, NULL, 'qt-'),
+   '^<TopoComplex ',
+   '<TopoComplex xmlns:xlink="http://www.w3.org/1999/xlink" '
+ )) IS NOT NULL
+ FROM features.quoted_mixed
+ WHERE feature_name = 'qt-mixed';
+SELECT topology.DropTopology('Mixed "Topo" 1');
+
+DROP TABLE visited_mixed;
+DROP TABLE visited_same_id;
+
+--- } Collection TopoGeometry
+
 --- { GML2 output
 
 -- Output in GML2
@@ -217,3 +474,4 @@ ORDER BY name;
 SELECT topology.DropTopology('city_data');
 DROP SCHEMA features CASCADE;
 DROP TABLE visited;
+DROP TABLE visited_collection;
