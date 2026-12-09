@@ -406,6 +406,8 @@ pg_free(void *ptr)
 	pfree(ptr);
 }
 
+static void pg_format_message(char *errmsg, size_t errmsg_size, const char *fmt, va_list ap) __attribute__((format(printf, 3, 0)));
+
 static void
 pg_format_message(char *errmsg, size_t errmsg_size, const char *fmt, va_list ap)
 {
