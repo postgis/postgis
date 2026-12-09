@@ -65,13 +65,6 @@ endif
 
 all: postgis_revision.h
 
-ifeq (@SUPPORT_POSTGRESQL@,yes)
-ifeq ($(CAN_BUILD_COMMENTS),yes)
-install: comments-install
-uninstall: comments-uninstall
-endif
-endif
-
 clean: docs-clean clean-local
 
 clean-local:
