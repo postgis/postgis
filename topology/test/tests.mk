@@ -73,6 +73,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/legacy_validate.sql \
 	$(top_srcdir)/topology/test/regress/maketopologyprecise.sql \
 	$(top_srcdir)/topology/test/regress/nextedge_signs.sql \
+	$(top_srcdir)/topology/test/regress/pointonface.sql \
 	$(top_srcdir)/topology/test/regress/polygonize.sql \
 	$(top_srcdir)/topology/test/regress/populate_topology_layer.sql \
 	$(top_srcdir)/topology/test/regress/removeunusedprimitives.sql \
