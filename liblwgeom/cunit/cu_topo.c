@@ -589,6 +589,13 @@ typedef struct {
 	int last_edge_fields;
 	int64_t last_edge_limit;
 	uint64_t last_edge_returned;
+	int saw_insert_node_geom;
+	int saw_insert_edge_geom;
+	int saw_insert_face_mbr;
+	int saw_get_edge_by_face_box;
+	int saw_get_node_by_face_box;
+	uint64_t get_edge_by_face_candidates;
+	uint64_t get_node_by_face_candidates;
 } MockMaxEdgesCtx;
 
 typedef struct {
@@ -691,6 +698,8 @@ me_insertNodes(const LWT_BE_TOPOLOGY *t, LWT_ISO_NODE *nodes, uint64_t numelems)
 		}
 		if (nodes[i].node_id == -1)
 			nodes[i].node_id = m->next_node_id++;
+		if (nodes[i].geom)
+			m->saw_insert_node_geom = 1;
 		m->nodes[m->nnodes] = nodes[i];
 		m->nodes[m->nnodes].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(nodes[i].geom)));
 		m->nnodes++;
@@ -794,6 +803,8 @@ me_insertEdges(const LWT_BE_TOPOLOGY *t, LWT_ISO_EDGE *edges, uint64_t numelems)
 		}
 		if (edges[i].edge_id == -1)
 			edges[i].edge_id = m->next_edge_id++;
+		if (edges[i].geom)
+			m->saw_insert_edge_geom = 1;
 		m->edges[m->nedges] = edges[i];
 		m->edges[m->nedges].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(edges[i].geom)));
 		m->nedges++;
@@ -1119,6 +1130,8 @@ me_insertFaces(const LWT_BE_TOPOLOGY *t, LWT_ISO_FACE *faces, uint64_t numelems)
 		}
 		if (faces[i].face_id == -1)
 			faces[i].face_id = m->next_face_id++;
+		if (faces[i].mbr)
+			m->saw_insert_face_mbr = 1;
 		m->faces[m->nfaces].face_id = faces[i].face_id;
 		if (faces[i].mbr)
 		{
@@ -1157,22 +1170,33 @@ static LWT_ISO_EDGE *
 me_getEdgeByFace(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
 {
 	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
-	LWT_ELEMID fid = ids[0];
 	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
-	uint64_t outn = 0;
+	uint64_t req = *numelems, outn = 0;
 	(void)fields;
+	if (box)
+		m->saw_get_edge_by_face_box = 1;
 	for (uint64_t i = 0; i < m->nedges; i++)
 	{
-		if (m->edges[i].face_left == fid || m->edges[i].face_right == fid)
+		int face_match = 0;
+		const GBOX *eb;
+		for (uint64_t j = 0; j < req; j++)
 		{
-			const GBOX *eb = lwgeom_get_bbox(lwline_as_lwgeom(m->edges[i].geom));
-			if (box && eb && !gbox_overlaps_2d(box, eb))
-				continue;
-			res[outn] = m->edges[i];
-			res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[i].geom)));
-			outn++;
+			if (m->edges[i].face_left == ids[j] || m->edges[i].face_right == ids[j])
+			{
+				face_match = 1;
+				break;
+			}
 		}
+		if (!face_match)
+			continue;
+		eb = lwgeom_get_bbox(lwline_as_lwgeom(m->edges[i].geom));
+		if (box && eb && !gbox_overlaps_2d(box, eb))
+			continue;
+		res[outn] = m->edges[i];
+		res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[i].geom)));
+		outn++;
 	}
+	m->get_edge_by_face_candidates = outn;
 	*numelems = outn;
 	if (!outn)
 	{
@@ -1186,22 +1210,33 @@ static LWT_ISO_NODE *
 me_getNodeByFace(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
 {
 	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
-	LWT_ELEMID fid = ids[0];
 	LWT_ISO_NODE *res = lwalloc(sizeof(LWT_ISO_NODE) * (m->nnodes ? m->nnodes : 1));
-	uint64_t outn = 0;
+	uint64_t req = *numelems, outn = 0;
 	(void)fields;
+	if (box)
+		m->saw_get_node_by_face_box = 1;
 	for (uint64_t i = 0; i < m->nnodes; i++)
 	{
-		if (m->nodes[i].containing_face == fid)
+		int face_match = 0;
+		const GBOX *nb;
+		for (uint64_t j = 0; j < req; j++)
 		{
-			const GBOX *nb = lwgeom_get_bbox(lwpoint_as_lwgeom(m->nodes[i].geom));
-			if (box && nb && !gbox_overlaps_2d(box, nb))
-				continue;
-			res[outn] = m->nodes[i];
-			res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)));
-			outn++;
+			if (m->nodes[i].containing_face == ids[j])
+			{
+				face_match = 1;
+				break;
+			}
 		}
+		if (!face_match)
+			continue;
+		nb = lwgeom_get_bbox(lwpoint_as_lwgeom(m->nodes[i].geom));
+		if (box && nb && !gbox_overlaps_2d(box, nb))
+			continue;
+		res[outn] = m->nodes[i];
+		res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)));
+		outn++;
 	}
+	m->get_node_by_face_candidates = outn;
 	*numelems = outn;
 	if (!outn)
 	{
@@ -1756,6 +1791,52 @@ test_lwt_GetNodeAndEdgeByPoint_fields_and_limit(void)
 	me_ctx_free(&ctx);
 }
 
+static void
+test_lwt_AddFaceSplit_preserves_mbr_box_contract(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	MockMaxEdgesCtx ctx;
+	MockMaxEdgesTopo be_topo;
+	LWT_TOPOLOGY topo;
+	LWPOINT *origin_pt = (LWPOINT *)lwgeom_from_text("POINT(0 0)");
+	LWPOINT *far_pt = (LWPOINT *)lwgeom_from_text("POINT(2000 2000)");
+	LWPOINT *far_a_pt = (LWPOINT *)lwgeom_from_text("POINT(1000 1000)");
+	LWPOINT *far_b_pt = (LWPOINT *)lwgeom_from_text("POINT(1000 1001)");
+	LWLINE *far_edge = (LWLINE *)lwgeom_from_text("LINESTRING(1000 1000, 1000 1001)");
+	LWLINE *face_edge = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 1 0, 1 1, 0 1, 0 0)");
+	LWT_ELEMID origin_nid, n_far_a, n_far_b, added_eid;
+
+	me_setup_topo(&cb, &iface, &ctx, &be_topo, &topo, false);
+
+	/* Seed one distant isolated node and one distant dangling edge in universe face 0 */
+	CU_ASSERT_EQUAL(lwt_AddIsoNode(&topo, 0, far_pt, 1), 1);
+	CU_ASSERT_EQUAL(ctx.saw_insert_node_geom, 1);
+	n_far_a = lwt_AddIsoNode(&topo, 0, far_a_pt, 1);
+	n_far_b = lwt_AddIsoNode(&topo, 0, far_b_pt, 1);
+	CU_ASSERT_TRUE(n_far_a > 0 && n_far_b > 0);
+	CU_ASSERT_TRUE(lwt_AddEdgeNewFaces(&topo, n_far_a, n_far_b, far_edge, 0) > 0);
+
+	origin_nid = lwt_AddIsoNode(&topo, 0, origin_pt, 1);
+	CU_ASSERT_TRUE(origin_nid > 0);
+	added_eid = lwt_AddEdgeNewFaces(&topo, origin_nid, origin_nid, face_edge, 0);
+	CU_ASSERT_TRUE(added_eid > 0);
+	CU_ASSERT_EQUAL(ctx.saw_insert_edge_geom, 1);
+	CU_ASSERT_EQUAL(ctx.saw_insert_face_mbr, 1);
+	CU_ASSERT_EQUAL(ctx.saw_get_edge_by_face_box, 1);
+	CU_ASSERT_EQUAL(ctx.saw_get_node_by_face_box, 1);
+	CU_ASSERT_EQUAL(ctx.get_edge_by_face_candidates, 1);
+	CU_ASSERT_EQUAL(ctx.get_node_by_face_candidates, 0);
+
+	lwpoint_free(origin_pt);
+	lwpoint_free(far_pt);
+	lwpoint_free(far_a_pt);
+	lwpoint_free(far_b_pt);
+	lwline_free(far_edge);
+	lwline_free(face_edge);
+	me_ctx_free(&ctx);
+}
+
 static int
 topo_suite_init(void)
 {
@@ -1777,4 +1858,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_NodedEndpoints_hash_cache);
 	PG_ADD_TEST(suite, test_lwt_AddLine_many_parallel_edges);
 	PG_ADD_TEST(suite, test_lwt_GetNodeAndEdgeByPoint_fields_and_limit);
+	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_preserves_mbr_box_contract);
 }

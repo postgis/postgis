@@ -1618,10 +1618,6 @@ fillEdgeFields(LWT_ISO_EDGE *edge, HeapTuple row, TupleDesc rowdesc, int fields)
 			edge->geom = NULL;
 		}
 	}
-	else
-	{
-		edge->geom = NULL;
-	}
 }
 
 static void
@@ -1663,10 +1659,6 @@ fillNodeFields(LWT_ISO_NODE *node, HeapTuple row, TupleDesc rowdesc, int fields)
 			lwpgnotice("Found node with NULL geometry !");
 			node->geom = NULL;
 		}
-	}
-	else
-	{
-		node->geom = NULL;
 	}
 }
 
@@ -1716,10 +1708,6 @@ fillFaceFields(LWT_ISO_FACE *face, HeapTuple row, TupleDesc rowdesc, int fields)
 			POSTGIS_DEBUG(1, "Found face with NULL MBR");
 			face->mbr = NULL;
 		}
-	}
-	else
-	{
-		face->mbr = NULL;
 	}
 }
 
@@ -1790,7 +1778,7 @@ cb_getEdgeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -1852,7 +1840,7 @@ cb_getEdgeByNode(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -1945,7 +1933,7 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2000,7 +1988,7 @@ cb_getFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *nu
 		return NULL;
 	}
 
-	faces = palloc(sizeof(*faces) * *numelems);
+	faces = palloc0(sizeof(*faces) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2487,7 +2475,7 @@ cb_getNodeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(LWT_ISO_NODE) * *numelems);
+	nodes = palloc0(sizeof(LWT_ISO_NODE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2547,7 +2535,7 @@ cb_getNodeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(LWT_ISO_NODE) * *numelems);
+	nodes = palloc0(sizeof(LWT_ISO_NODE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2712,7 +2700,7 @@ cb_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 	    handled_exists || !*numelems)
 		return NULL;
 
-	edges = palloc(sizeof(*edges) * *numelems);
+	edges = palloc0(sizeof(*edges) * *numelems);
 	for (uint64_t i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2766,7 +2754,7 @@ cb_getNodeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 	    handled_exists || !*numelems)
 		return NULL;
 
-	nodes = palloc(sizeof(*nodes) * *numelems);
+	nodes = palloc0(sizeof(*nodes) * *numelems);
 	for (uint64_t i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -3505,19 +3493,24 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	static const char lookup_sql[] =
 	    "SELECT "
 	    "  a.attidentity <> '', "
-	    "  count(DISTINCT s.oid), "
-	    "  min(s.oid), "
-	    "  CASE WHEN a.attidentity <> '' THEN "
-	    "    pg_catalog.pg_get_serial_sequence("
-	    "      pg_catalog.quote_ident(n.nspname) || '.' || pg_catalog.quote_ident(c.relname), "
-	    "      'edge_id'"
-	    "    )::regclass::oid "
-	    "  ELSE NULL::oid END, "
+	    "  CASE WHEN a.attidentity <> '' THEN count(DISTINCT si.oid) ELSE count(DISTINCT s.oid) END, "
+	    "  CASE WHEN a.attidentity <> '' THEN min(si.oid) ELSE min(s.oid) END, "
 	    "  pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) "
 	    "FROM pg_catalog.pg_namespace n "
 	    "JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid "
 	    "JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid "
-	    "LEFT JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = c.oid AND ad.adnum = a.attnum "
+	    "LEFT JOIN pg_catalog.pg_depend di "
+	    "  ON a.attidentity <> '' "
+	    " AND di.classid = 'pg_catalog.pg_class'::regclass "
+	    " AND di.refclassid = 'pg_catalog.pg_class'::regclass "
+	    " AND di.refobjid = c.oid "
+	    " AND di.refobjsubid = a.attnum "
+	    " AND di.deptype = 'i' "
+	    "LEFT JOIN pg_catalog.pg_class si ON si.oid = di.objid AND si.relkind = 'S' "
+	    "LEFT JOIN pg_catalog.pg_attrdef ad "
+	    "  ON a.attidentity = '' "
+	    " AND ad.adrelid = c.oid "
+	    " AND ad.adnum = a.attnum "
 	    "LEFT JOIN pg_catalog.pg_depend d "
 	    "  ON d.classid = 'pg_catalog.pg_attrdef'::regclass "
 	    " AND d.objid = ad.oid "
@@ -3527,7 +3520,7 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	    "  AND c.relname = 'edge_data' "
 	    "  AND a.attname = 'edge_id' "
 	    "  AND NOT a.attisdropped "
-	    "GROUP BY a.attidentity, n.nspname, c.relname, ad.adbin, ad.adrelid";
+	    "GROUP BY a.attidentity, ad.adbin, ad.adrelid";
 	static const char nextval_oid_sql[] = "SELECT pg_catalog.nextval($1)";
 	static const char nextval_text_sql[] = "SELECT pg_catalog.nextval($1::regclass)";
 
@@ -3576,15 +3569,9 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 		if (!isnull)
 			seq_oid = DatumGetObjectId(dat);
 	}
-	else if (is_identity)
+	else if (!is_identity)
 	{
-		dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 4, &isnull);
-		if (!isnull)
-			seq_oid = DatumGetObjectId(dat);
-	}
-	else
-	{
-		char *default_expr = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 5);
+		char *default_expr = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 4);
 		if (default_expr)
 		{
 			seq_name = extract_late_bound_nextval_seq(default_expr);
@@ -4667,7 +4654,7 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	/* Got closest edge, return it */
 	*numedges = 1;
 
-	edges = palloc(sizeof(LWT_ISO_EDGE));
+	edges = palloc0(sizeof(LWT_ISO_EDGE));
 	row = SPI_tuptable->vals[0];
 	fillEdgeFields(edges, row, SPI_tuptable->tupdesc, fields);
 	SPI_freetuptable(SPI_tuptable);
@@ -4915,7 +4902,7 @@ cb_getNodeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(*nodes) * *numelems);
+	nodes = palloc0(sizeof(*nodes) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -5005,7 +4992,7 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -5091,7 +5078,7 @@ cb_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	faces = palloc(sizeof(*faces) * *numelems);
+	faces = palloc0(sizeof(*faces) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
