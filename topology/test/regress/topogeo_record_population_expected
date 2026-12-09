@@ -1,0 +1,58 @@
+null record|SQL/MM Spatial exception - null argument
+null name|Topology record has null name
+empty name|Topology record has empty name
+null id|Topology record "t5668_record" has null identifier
+null srid|Topology record "t5668_record" has null SRID
+untyped null|SQL/MM Spatial exception - null argument
+addpoint null tol|SQL/MM Spatial exception - null argument
+addline null record|SQL/MM Spatial exception - null argument
+addline untyped null|SQL/MM Spatial exception - null argument
+addline null tol|SQL/MM Spatial exception - null argument
+adddetails null record|SQL/MM Spatial exception - null argument
+adddetails untyped null|SQL/MM Spatial exception - null argument
+adddetails null tol|SQL/MM Spatial exception - null argument
+addpoly null record|SQL/MM Spatial exception - null argument
+addpoly untyped null|SQL/MM Spatial exception - null argument
+addpoly null tol|SQL/MM Spatial exception - null argument
+load null record|SQL/MM Spatial exception - null argument
+load untyped null|SQL/MM Spatial exception - null argument
+load null tol|SQL/MM Spatial exception - null argument
+point|1
+line|{1}
+polygon|{1}
+load|
+counts|6|3|1
+quoted|1|{1}|{1}
+quoted counts|5|2|1
+rich srid mismatch|Geometry SRID (3857) does not match topology SRID (4326)
+srid point empty|Geometry SRID (3857) does not match topology SRID (4326)
+srid line|Geometry SRID (3857) does not match topology SRID (4326)
+srid details|Geometry SRID (3857) does not match topology SRID (4326)
+srid poly|Geometry SRID (3857) does not match topology SRID (4326)
+srid load empty|Geometry SRID (3857) does not match topology SRID (4326)
+srid load|Geometry SRID (3857) does not match topology SRID (4326)
+rich split|2147483651
+rich relation|2|MULTILINESTRING Z ((0 0 1,2 0 1,4 0 1))
+rich line|{2147483651}
+rich poly1|{2147483649}
+rich poly2|{2147483650}
+rich load|
+rich z|POINT Z (30 30 4)
+rich valid|0
+NOTICE:  Topology SRID value -1 converted to the officially unknown SRID value 0
+NOTICE:  Topology record "t5668_notice" has null precision, taking as 0
+notice point|1
+details init|input||1|1
+details cross|input||3|3
+details cross|input||4|4
+details cross|split|1|1|
+details cross|split|1|2|
+details valid|0
+snap line|{3}
+snap line edges|LINESTRING(0 0,5 1)|LINESTRING(5 1,10 0)|LINESTRING(5 1,5 2)
+snap line valid|0
+snap details|input||3|3
+snap details|split|1|1|
+snap details|split|1|2|
+snap details edges|LINESTRING(0 0,5 1)|LINESTRING(5 1,10 0)|LINESTRING(5 1,5 2)
+snap details valid|0

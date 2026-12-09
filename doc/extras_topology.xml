@@ -2000,6 +2000,12 @@ Adds a point to an existing topology using a tolerance and possibly splitting an
 						<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>
 						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
 					</funcprototype>
+					<funcprototype>
+						<funcdef>bigint <function>TopoGeo_AddPoint</function></funcdef>
+						<paramdef><type>topology.topology </type> <parameter>atopology</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>apoint</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
 
@@ -2018,6 +2024,7 @@ The input point SRID must match the SRID of the topology.
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input point SRID to match the topology SRID.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
 			<refsection>
@@ -2080,6 +2087,14 @@ Adds a linestring to an existing topology using a tolerance and possibly splitti
 						<paramdef choice="opt"><type>int </type> <parameter>max_edges</parameter></paramdef>
 						<paramdef choice="opt"><type>boolean </type> <parameter>snap_edges</parameter></paramdef>
 					</funcprototype>
+					<funcprototype>
+						<funcdef>SETOF bigint <function>TopoGeo_AddLineString</function></funcdef>
+						<paramdef><type>topology.topology </type> <parameter>atopology</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>aline</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+						<paramdef choice="opt"><type>int </type> <parameter>max_edges</parameter></paramdef>
+						<paramdef choice="opt"><type>boolean </type> <parameter>snap_edges</parameter></paramdef>
+					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
 
@@ -2137,6 +2152,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <para role="enhanced" conformance="3.7.0">Enhanced: 3.7.0 added support for limiting the number of new edges created in the topology.</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input line SRID to match the topology SRID.</para>
                 <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for snapping existing edges to input line vertices via <varname>snap_edges</varname>.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
 
@@ -2174,6 +2190,15 @@ and side-effect splits of pre-existing edges.
 						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
 						<paramdef choice="opt"><type>int </type> <parameter>max_edges</parameter></paramdef>
 					</funcprototype>
+					<funcprototype>
+						<funcdef>TABLE(event text, old_edge bigint, edge bigint,
+							signed_edge bigint) <function>TopoGeo_AddLineStringDetails</function></funcdef>
+						<paramdef><type>topology.topology </type> <parameter>atopology</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>aline</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+						<paramdef choice="opt"><type>int </type> <parameter>max_edges</parameter></paramdef>
+						<paramdef choice="opt"><type>boolean </type> <parameter>snap_edges</parameter></paramdef>
+					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
 
@@ -2204,6 +2229,9 @@ former edge after the call, and <varname>signed_edge</varname> is
 				<para>
 The optional <varname>tolerance</varname> and <varname>max_edges</varname>
 parameters behave identically to <xref linkend="TopoGeo_AddLineString"/>.
+The <type>topology.topology</type> record overload also accepts the optional
+<varname>snap_edges</varname> parameter matching
+<xref linkend="TopoGeo_AddLineString"/>.
 This function is useful when loading multiple source datasets into one topology
 and keeping a source-to-edge mapping after later inserts split edges loaded
 from earlier sources.
@@ -2277,6 +2305,12 @@ ROLLBACK;</programlisting>
 						<paramdef><type>geometry </type> <parameter>apoly</parameter></paramdef>
 						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
 					</funcprototype>
+					<funcprototype>
+						<funcdef>SETOF bigint <function>TopoGeo_AddPolygon</function></funcdef>
+						<paramdef><type>topology.topology </type> <parameter>atopology</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>apoly</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
 
@@ -2300,6 +2334,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input polygon SRID to match the topology SRID.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
 
@@ -2331,6 +2366,12 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
 						<paramdef><type>geometry </type> <parameter>ageom</parameter></paramdef>
 						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
 					</funcprototype>
+					<funcprototype>
+						<funcdef>void <function>TopoGeo_LoadGeometry</function></funcdef>
+						<paramdef><type>topology.topology </type> <parameter>atopology</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>ageom</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
 
@@ -2354,6 +2395,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <!-- use this format if new function -->
                 <para role="availability" conformance="3.5.0">Availability: 3.5.0</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input geometry SRID to match the topology SRID.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
 
