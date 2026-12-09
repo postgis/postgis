@@ -6,6 +6,9 @@ L1-vanilla|R1|{ "type": "MultiLineString", "arcs": [[9,-11]]}
 L1-vanilla|R2|{ "type": "MultiLineString", "arcs": [[4,-6]]}
 L1-vanilla|R3|{ "type": "MultiLineString", "arcs": [[25]]}
 L1-vanilla|R4|{ "type": "MultiLineString", "arcs": [[3]]}
+L1-record-auto|R3|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-explicit|R3|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-subquery-auto|R3|{ "type": "MultiLineString", "arcs": [[25]]}
 L2-vanilla|R1R2|{ "type": "MultiLineString", "arcs": [[9,-11],[4,-6]]}
 L2-vanilla|R4|{ "type": "MultiLineString", "arcs": [[3]]}
 A1-vanilla|P1|{ "type": "MultiPolygon", "arcs": [[[21,20,5,-19,-20,-12]]]}
@@ -19,6 +22,7 @@ L1-edgemap|R1|{ "type": "MultiLineString", "arcs": [[0,-2]]}
 L1-edgemap|R2|{ "type": "MultiLineString", "arcs": [[2,-4]]}
 L1-edgemap|R3|{ "type": "MultiLineString", "arcs": [[4]]}
 L1-edgemap|R4|{ "type": "MultiLineString", "arcs": [[5]]}
+L1-record-edgemap|R3|{ "type": "MultiLineString", "arcs": [[0]]}
 L2-edgemap|R1R2|{ "type": "MultiLineString", "arcs": [[0,-2],[2,-4]]}
 L2-edgemap|R4|{ "type": "MultiLineString", "arcs": [[4]]}
 A1-edgemap|P1|{ "type": "MultiPolygon", "arcs": [[[5,4,3,-3,-2,-1]]]}
@@ -35,4 +39,30 @@ E35
 A3-vanilla|P6|{ "type": "MultiPolygon", "arcs": [[[-33],[30,25],[1]],[[-34],[34]]]}
 f
 P1-vanilla|S2|{"type":"MultiPoint","coordinates":[[35,14]]}
+P1-record-auto|S2|{"type":"MultiPoint","coordinates":[[35,14]]}
+L1-record-null-col|R3|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-empty-col|R3|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-row-expr|R3|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-multi-col-auto|{ "type": "MultiLineString", "arcs": [[25]]}
+L1-record-multi-col-explicit|{ "type": "MultiLineString", "arcs": [[3]]}
+A1-record-edgemap|P1|{ "type": "MultiPolygon", "arcs": [[[5,4,3,-3,-2,-1]]]}
+A1-record-edgemap|P2|{ "type": "MultiPolygon", "arcs": [[[1,2,9,-9,-8,-7]]]}
+A1-record-named-edgemap|P1|{ "type": "MultiPolygon", "arcs": [[[5,4,3,-3,-2,-1]]]}
+A1-record-named-edgemap|P2|{ "type": "MultiPolygon", "arcs": [[[1,2,9,-9,-8,-7]]]}
+record-dropped-col-auto|{ "type": "MultiLineString", "arcs": [[25]]}
+record-dropped-col-explicit|{ "type": "MultiLineString", "arcs": [[25]]}
+record-domain-auto|{ "type": "MultiLineString", "arcs": [[25]]}
+record-domain-explicit|{ "type": "MultiLineString", "arcs": [[25]]}
+record-null-untyped|t
+record-null-typed-row|t
+record-null-topogeom-overload|t
+record-null-field|t
+record-empty-tg|t
+record-edgemap-untouched|0
+record-prepare-rec|{ "type": "MultiLineString", "arcs": [[25]]}
+record-prepare-tg|{ "type": "MultiLineString", "arcs": [[25]]}
+WARNING:  record-err-no-tg-col: record contains no topology.TopoGeometry column
+WARNING:  record-err-missing-col: topology.TopoGeometry column "missing_col" does not exist
+WARNING:  record-err-wrong-type: column "feature_name" is not of type topology.TopoGeometry
+WARNING:  record-err-collection: Collection TopoGeometries are not supported by AsTopoJSON
 Topology 'city_data' dropped
