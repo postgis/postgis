@@ -214,3 +214,7 @@ EXCEPTION
 		NULL;
 END
 $postgis_upgrade$;
+
+-- 3.8.0
+SELECT _postgis_drop_function_by_signature('topology._install_edge_link_update_trigger(name)', '3.8.0');
+SELECT _postgis_drop_function_by_signature('topology._install_edge_insert_trigger(name)', '3.8.0');
