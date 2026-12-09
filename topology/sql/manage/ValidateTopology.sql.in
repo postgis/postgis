@@ -356,6 +356,10 @@ DECLARE
   found_shells INT := 0;
   found_holes INT := 0;
   sql text;
+  cand_cur refcursor;
+  e_id bigint;
+  dir_edge bigint;
+  edges bigint[];
 BEGIN
   CREATE TEMP TABLE shell_check (
     face_id bigint PRIMARY KEY,
@@ -369,69 +373,83 @@ BEGIN
     in_shell bigint
   );
 
+  CREATE TEMP TABLE ring_visited_edges (
+    edge_id bigint PRIMARY KEY
+  ) ON COMMIT DROP;
+
+  CREATE TEMP TABLE discovered_rings (
+    ring_id bigint PRIMARY KEY,
+    edges bigint[] NOT NULL
+  ) ON COMMIT DROP;
+
   RAISE NOTICE 'Building edge rings';
 
-  -- Find all rings that can be formed on both sides
-  -- of selected edges
+  -- Discover each directed ring once instead of walking the full ring from
+  -- every incident edge.
+  IF bbox IS NULL THEN
+    OPEN cand_cur FOR EXECUTE format($sql$
+      SELECT e.edge_id
+      FROM %1$I.edge_data e
+      WHERE EXISTS (
+        SELECT 1
+        FROM %1$I.node n
+        WHERE n.node_id = e.start_node OR n.node_id = e.end_node
+      )
+      ORDER BY e.edge_id
+    $sql$, atopology);
+  ELSE
+    OPEN cand_cur FOR EXECUTE format($sql$
+      SELECT e.edge_id
+      FROM %1$I.edge_data e
+      JOIN %1$I.node n ON e.start_node = n.node_id
+      WHERE n.geom && $1
+      UNION
+      SELECT e.edge_id
+      FROM %1$I.edge_data e
+      JOIN %1$I.node n ON e.end_node = n.node_id
+      WHERE n.geom && $1
+      ORDER BY edge_id
+    $sql$, atopology) USING bbox;
+  END IF;
+
+  LOOP
+    FETCH cand_cur INTO e_id;
+    EXIT WHEN NOT FOUND;
+
+    FOREACH dir_edge IN ARRAY ARRAY[e_id, -e_id] LOOP
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_temp.ring_visited_edges
+        WHERE edge_id = dir_edge
+      ) THEN
+        edges := topology._ValidateTopologyGetRingEdges(atopology, dir_edge);
+        IF edges IS NOT NULL AND pg_catalog.array_length(edges, 1) > 0 THEN
+          INSERT INTO pg_temp.ring_visited_edges (edge_id)
+          SELECT x
+          FROM pg_catalog.unnest(edges) AS x
+          ON CONFLICT (edge_id) DO NOTHING;
+
+          INSERT INTO pg_temp.discovered_rings (ring_id, edges)
+          SELECT pg_catalog.min(x), edges
+          FROM pg_catalog.unnest(edges) AS x
+          ON CONFLICT (ring_id) DO NOTHING;
+        END IF;
+      END IF;
+    END LOOP;
+  END LOOP;
+  CLOSE cand_cur;
+
+  DROP TABLE IF EXISTS pg_temp.ring_visited_edges;
+
   sql := format($sql$
     WITH --{
-    considered_edges AS (
-      SELECT e.* FROM %1$I.edge_data e, %1$I.node n
-      WHERE
-        ( e.start_node = n.node_id OR e.end_node = n.node_id )
-        AND
-        ( $1 IS NULL OR n.geom && $1 )
-    ),
-    forward_rings AS (
-      SELECT topology._ValidateTopologyGetRingEdges(%1$L, e.edge_id) edges
-      FROM considered_edges e
-    ),
-    forward_rings_with_id AS (
-      SELECT
-        (select min(e) FROM unnest(edges) e) ring_id,
-        *
-      FROM forward_rings
-    ),
-    distinct_forward_rings AS (
-      SELECT
-        DISTINCT ON (ring_id)
-        *
-      FROM forward_rings_with_id
-    ),
-    backward_rings AS (
-      SELECT topology._ValidateTopologyGetRingEdges(%1$L, -e.edge_id) edges
-      FROM considered_edges e
-      WHERE -edge_id NOT IN (
-        SELECT x FROM (
-          SELECT unnest(edges) x
-          FROM distinct_forward_rings
-        ) foo
-      )
-    ),
-    backward_rings_with_id AS (
-      SELECT
-        (select min(e) FROM unnest(edges) e) ring_id,
-        *
-      FROM backward_rings
-    ),
-    distinct_backward_rings AS (
-      SELECT
-        DISTINCT ON (ring_id)
-        *
-      FROM backward_rings_with_id
-    ),
-    all_rings AS (
-      SELECT * FROM distinct_forward_rings
-      UNION
-      SELECT * FROM distinct_backward_rings
-    ),
     all_rings_with_ring_ordinal_edge AS (
       SELECT
         r.ring_id,
         e.seq,
         e.edge signed_edge_id
-      FROM all_rings r
-      LEFT JOIN LATERAL unnest(r.edges) WITH ORDINALITY AS e(edge, seq)
+      FROM pg_temp.discovered_rings r
+      LEFT JOIN LATERAL pg_catalog.unnest(r.edges) WITH ORDINALITY AS e(edge, seq)
       ON TRUE
     ),
     all_rings_with_ring_geom AS (
@@ -443,7 +461,6 @@ BEGIN
           ELSE
             ST_Reverse(e.geom)
           END
-           -- TODO: how to make sure rows are ordered ?
           ORDER BY seq
         ) geom,
         array_agg(
@@ -463,8 +480,9 @@ BEGIN
       GROUP BY ring_id
     ) --}{
     SELECT ring_id, geom as ring_geom, side_faces, distinct_edges, num_edges
-    FROM all_rings_with_ring_geom$sql$, atopology);
-  FOR rec IN EXECUTE sql USING bbox LOOP --}{
+    FROM all_rings_with_ring_geom
+    ORDER BY ring_id$sql$, atopology);
+  FOR rec IN EXECUTE sql LOOP --}{
 
     found_rings := found_rings + 1;
 
@@ -524,7 +542,7 @@ BEGIN
       -- Check that a single face is ever used
       --       for each distinct CCW ring (shell)
       BEGIN
-        INSERT INTO shell_check VALUES (
+        INSERT INTO pg_temp.shell_check VALUES (
           rec.side_faces[1],
           ST_MakePolygon(rec.ring_geom)
         );
@@ -537,7 +555,7 @@ BEGIN
       END;
     ELSE -- }{ It's an hole (CW)
     -- NOTE: multiple CW rings (holes) can exist for a given face
-      INSERT INTO hole_check VALUES (
+      INSERT INTO pg_temp.hole_check VALUES (
         rec.ring_id,
         ST_Envelope(rec.ring_geom),
         ST_PointN(rec.ring_geom, 1),
@@ -554,13 +572,15 @@ BEGIN
 
   END LOOP; --}
 
+  DROP TABLE IF EXISTS pg_temp.discovered_rings;
+
   RAISE NOTICE 'Found % rings, % valid shells, % valid holes',
     found_rings, found_shells, found_holes
   ;
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   FOR rec IN
-    SELECT * FROM hole_check
+    SELECT * FROM pg_temp.hole_check
   LOOP
     RAISE DEBUG 'Hole % in_shell % point % mbr %',
       rec.ring_id, rec.in_shell, ST_AsText(rec.hole_point), ST_AsText(rec.hole_mbr);

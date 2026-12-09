@@ -108,6 +108,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - GT-1308, [topology] Speed up ValidateTopology ring validation by walking
+          each directed ring once to avoid repeated full-ring traversals
+          (Darafei Praliaskouski)
  - #5990, #5840, [topology] Speed up TopoGeo_AddLineString face splitting by
           walking both edge sides in lockstep, keeping the shorter ring as the
           new face, skipping unnecessary universe/MBR walks, and batching

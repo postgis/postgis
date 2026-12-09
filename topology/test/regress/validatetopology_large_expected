@@ -36,3 +36,27 @@
 #5766.2|no bbox|("face has wrong mbr",0,)
 #5766.2|overlapping bbox|("face has wrong mbr",0,)
 #5766.2|disjoint bbox|
+linear_subdiv_8_errors|0
+linear_subdiv_8_calls|2
+linear_subdiv_32_errors|0
+linear_subdiv_32_calls|2
+linear_subdiv_64_errors|0
+linear_subdiv_64_calls|2
+linear_bbox_disjoint_errors|0
+linear_bbox_disjoint_calls|0
+linear_bbox_touch_one_errors|0
+linear_bbox_touch_one_calls|2
+linear_bbox_full_errors|0
+linear_bbox_full_calls|4
+linear_complex_errors|0
+linear_complex_calls|4
+linear_empty_sp_repeated|ok
+linear_both_sides|mixed face labeling in ring|-2147483659|
+linear_both_sides|mixed face labeling in ring|-2147483655|
+linear_caller_visited_intact|caller_visited_1
+linear_caller_visited_intact|caller_visited_2
+linear_caller_discovered_intact|caller_discovered_1
+linear_caller_discovered_intact|caller_discovered_2
+linear_caller_discovered_still_intact|caller_discovered_1
+linear_caller_discovered_still_intact|caller_discovered_2
+linear_caller_temp_after_drop|0
