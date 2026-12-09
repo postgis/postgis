@@ -11,3 +11,26 @@ t
 ERROR:  Two or more edges found
 ERROR:  Two or more edges found
 Topology 'schema_topo' dropped
+t
+t
+t
+t
+t
+Topology 'tol_edge_topo' dropped
+t
+t
+t
+t
+t
+t
+ERROR:  Two or more edges found
+Topology 'many_edge_topo' dropped
+t
+3000000000
+t
+t
+t
+t
+t
+ERROR:  Two or more edges found
+Topology 'many_edge_large' dropped
