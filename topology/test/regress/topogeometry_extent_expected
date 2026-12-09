@@ -39,4 +39,7 @@ group_by|3|BOX(9 6,21 22)
 invalid_errors_ok
 single_stmt_totopogeom|BOX(1 2,1 2)
 single_stmt_multi_totopogeom|BOX(100 200,105 210)
+t
+dedup_4095_5000_repeats|BOX(1 2,10 20)|t
+Topology 'city_dedup' dropped
 Topology 'city_data' dropped

@@ -7304,6 +7304,9 @@ typedef struct
 	int64 *ids;
 	int64 nids;
 	int64 cap;
+	int64 *ht_keys;
+	uint8 *ht_used;
+	size_t ht_cap;
 } TopoExtentBucket;
 
 typedef struct
@@ -7318,29 +7321,44 @@ typedef struct
 	int last_bucket_idx;
 } TopoExtentState;
 
-static int
-topo_extent_int64_cmp(const void *a, const void *b)
+static inline uint64
+topo_extent_hash_id(int64 id)
 {
-	int64 va = *(const int64 *)a;
-	int64 vb = *(const int64 *)b;
-	return (va > vb) - (va < vb);
+	uint64 x = (uint64)id;
+	x = (x ^ (x >> 30)) * UINT64CONST(0xbf58476d1ce4e5b9);
+	x = (x ^ (x >> 27)) * UINT64CONST(0x94d049bb133111eb);
+	x = x ^ (x >> 31);
+	return x;
 }
 
-static int64
-topo_extent_dedup_ids(int64 *ids, int64 nids)
+static void
+topo_extent_ht_rehash(TopoExtentState *state, TopoExtentBucket *bucket, size_t new_cap)
 {
-	int64 out = 1;
+	int64 *new_keys = (int64 *)MemoryContextAlloc(state->aggcontext, sizeof(int64) * new_cap);
+	uint8 *new_used = (uint8 *)MemoryContextAllocZero(state->aggcontext, sizeof(uint8) * new_cap);
+	size_t mask = new_cap - 1;
 
-	if (nids <= 1)
-		return nids;
-
-	pg_qsort(ids, (size_t)nids, sizeof(int64), topo_extent_int64_cmp);
-	for (int64 i = 1; i < nids; ++i)
+	if (bucket->ht_keys)
 	{
-		if (ids[i] != ids[out - 1])
-			ids[out++] = ids[i];
+		for (size_t i = 0; i < bucket->ht_cap; ++i)
+		{
+			if (bucket->ht_used[i])
+			{
+				int64 key = bucket->ht_keys[i];
+				size_t idx = (size_t)topo_extent_hash_id(key) & mask;
+				while (new_used[idx])
+					idx = (idx + 1) & mask;
+				new_used[idx] = 1;
+				new_keys[idx] = key;
+			}
+		}
+		pfree(bucket->ht_keys);
+		pfree(bucket->ht_used);
 	}
-	return out;
+
+	bucket->ht_keys = new_keys;
+	bucket->ht_used = new_used;
+	bucket->ht_cap = new_cap;
 }
 
 static TopoExtentBucket *
@@ -7383,6 +7401,9 @@ topo_extent_get_bucket(TopoExtentState *state, int32 topology_id, int32 layer_id
 	b->ids = NULL;
 	b->nids = 0;
 	b->cap = 0;
+	b->ht_keys = NULL;
+	b->ht_used = NULL;
+	b->ht_cap = 0;
 	state->last_bucket_idx = state->nbuckets;
 	state->nbuckets++;
 	MemoryContextSwitchTo(oldcontext);
@@ -7393,27 +7414,46 @@ topo_extent_get_bucket(TopoExtentState *state, int32 topology_id, int32 layer_id
 static void
 topo_extent_append_id(TopoExtentState *state, TopoExtentBucket *bucket, int64 id)
 {
+	size_t mask;
+	size_t idx;
+
 	if (bucket->nids > 0 && bucket->ids[bucket->nids - 1] == id)
 		return;
 
+	if (bucket->ht_cap == 0)
+		topo_extent_ht_rehash(state, bucket, 32);
+
+	mask = bucket->ht_cap - 1;
+	idx = (size_t)topo_extent_hash_id(id) & mask;
+	while (bucket->ht_used[idx])
+	{
+		if (bucket->ht_keys[idx] == id)
+			return;
+		idx = (idx + 1) & mask;
+	}
+
+	if ((size_t)(bucket->nids + 1) * 2 > bucket->ht_cap)
+	{
+		topo_extent_ht_rehash(state, bucket, bucket->ht_cap * 2);
+		mask = bucket->ht_cap - 1;
+		idx = (size_t)topo_extent_hash_id(id) & mask;
+		while (bucket->ht_used[idx])
+			idx = (idx + 1) & mask;
+	}
+
+	bucket->ht_used[idx] = 1;
+	bucket->ht_keys[idx] = id;
+
 	if (bucket->nids == bucket->cap)
 	{
-		MemoryContext oldcontext;
-		if (bucket->cap >= 4096)
-		{
-			bucket->nids = topo_extent_dedup_ids(bucket->ids, bucket->nids);
-		}
-		if (bucket->nids == bucket->cap)
-		{
-			int64 new_cap = bucket->cap ? bucket->cap * 2 : 16;
-			oldcontext = MemoryContextSwitchTo(state->aggcontext);
-			if (bucket->ids)
-				bucket->ids = repalloc(bucket->ids, sizeof(int64) * new_cap);
-			else
-				bucket->ids = palloc(sizeof(int64) * new_cap);
-			MemoryContextSwitchTo(oldcontext);
-			bucket->cap = new_cap;
-		}
+		int64 new_cap = bucket->cap ? bucket->cap * 2 : 16;
+		MemoryContext oldcontext = MemoryContextSwitchTo(state->aggcontext);
+		if (bucket->ids)
+			bucket->ids = repalloc(bucket->ids, sizeof(int64) * new_cap);
+		else
+			bucket->ids = palloc(sizeof(int64) * new_cap);
+		MemoryContextSwitchTo(oldcontext);
+		bucket->cap = new_cap;
 	}
 
 	bucket->ids[bucket->nids++] = id;
@@ -7640,8 +7680,6 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		int32 feature_type;
 		bool child_ok;
 		Datum child_dat;
-		int64 nunique;
-		int64 *ids_copy;
 		Datum *id_datums;
 		ArrayType *id_array;
 		StringInfoData sql;
@@ -7723,27 +7761,22 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		}
 
 		/*
-		 * Copy and deduplicate ids in SPI context so we never mutate
-		 * transition state owned by aggcontext.
+		 * bucket->ids is already deduplicated in aggcontext; only read it
+		 * here so transition state stays intact for window / grouping queries.
 		 */
-		ids_copy = palloc(sizeof(int64) * bucket->nids);
-		memcpy(ids_copy, bucket->ids, sizeof(int64) * bucket->nids);
-		nunique = topo_extent_dedup_ids(ids_copy, bucket->nids);
-		if (nunique > INT_MAX)
+		if (bucket->nids > INT_MAX)
 		{
-			pfree(ids_copy);
 			pfree(quoted_topo);
 			SPI_finish();
 			lwpgerror("Too many distinct TopoGeometry IDs in ST_Extent");
 			PG_RETURN_NULL();
 		}
 
-		id_datums = palloc(sizeof(Datum) * nunique);
-		for (int64 j = 0; j < nunique; ++j)
-			id_datums[j] = Int64GetDatum(ids_copy[j]);
-		id_array = construct_array(id_datums, (int)nunique, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+		id_datums = palloc(sizeof(Datum) * bucket->nids);
+		for (int64 j = 0; j < bucket->nids; ++j)
+			id_datums[j] = Int64GetDatum(bucket->ids[j]);
+		id_array = construct_array(id_datums, (int)bucket->nids, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
 		pfree(id_datums);
-		pfree(ids_copy);
 
 		initStringInfo(&sql);
 		ext_values[0] = Int32GetDatum(bucket->layer_id);

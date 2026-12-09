@@ -258,7 +258,8 @@ EXECUTE extent_prep(NULL);
 DEALLOCATE extent_prep;
 DROP TABLE extent_prep_src;
 
--- Aggregation with parallel worker settings enabled vs disabled
+-- Serial aggregate correctness with parallel planner GUCs enabled vs disabled
+-- (_ST_Extent_finalfn is VOLATILE with no combine function, so execution stays serial)
 CREATE TABLE features.parallel_parcels (
 	id integer NOT NULL,
 	feature topology.TopoGeometry NOT NULL,
@@ -396,6 +397,36 @@ SELECT 'single_stmt_multi_totopogeom',
 FROM (
 	VALUES ('POINT(100 200)'::geometry), ('POINT(105 210)'::geometry)
 ) AS v(g);
+
+-- Duplicate-heavy input at the 4095-ID boundary plus 5000 alternating repeats
+SELECT topology.CreateTopology('city_dedup', 0) > 0 AS dedup_ok;
+CREATE TABLE features.dedup_pts (id serial primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('city_dedup', 'features', 'dedup_pts', 'tg', 'POINT');
+INSERT INTO features.dedup_pts (tg) VALUES
+	(topology.toTopoGeom('POINT(1 2)'::geometry, 'city_dedup', 1)),
+	(topology.toTopoGeom('POINT(10 20)'::geometry, 'city_dedup', 1));
+INSERT INTO features.dedup_pts (tg)
+SELECT topology.CreateTopoGeom(
+	'city_dedup',
+	1,
+	1,
+	CASE WHEN g = 4095 THEN '{{2,1}}'::topology.TopoElementArray
+	     ELSE '{{1,1}}'::topology.TopoElementArray END
+)
+FROM generate_series(3, 4095) AS g;
+
+SELECT 'dedup_4095_5000_repeats',
+	topology.ST_Extent(tg)::text,
+	topology.ST_Extent(tg) = ST_Extent(tg::geometry)
+FROM (
+	SELECT tg FROM features.dedup_pts
+	UNION ALL
+	SELECT d.tg
+	FROM generate_series(1, 5000) AS r
+	JOIN features.dedup_pts d ON d.id = 1 + (r % 2)
+) AS sub;
+
+SELECT topology.DropTopology('city_dedup');
 
 SELECT topology.DropTopology('city_data');
 DROP SCHEMA features CASCADE;
