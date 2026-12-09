@@ -604,6 +604,65 @@ UPDATE t_degen.edge_data SET geom = 'LINESTRING(0 0, 0 0)' WHERE edge_id = 1;
 SELECT 't_degen', 'unexpected success', ST_AddEdgeModFace('t_degen', 1, 3, 'LINESTRING(0 0, 0 1)');
 ROLLBACK;
 
+-----------------------------------------------------
+-- Subdivided face split with double-sided excursion edge
+-----------------------------------------------------
+BEGIN;
+SELECT 'ring_index', 'start';
+SELECT NULL FROM CreateTopology('t_ring_index');
+DO $$
+DECLARE
+  i int;
+  prev_node int;
+  first_node int;
+  cur_node int;
+  mid_top int;
+  mid_bot int;
+  tip_node int;
+  n_top int := 40;
+  n_bot int := 40;
+BEGIN
+  first_node := topology.ST_AddIsoNode('t_ring_index', 0, 'POINT(0 0)');
+  prev_node := first_node;
+  FOR i IN 1..n_top LOOP
+    cur_node := topology.ST_AddIsoNode('t_ring_index', 0, ST_MakePoint(i, 0));
+    PERFORM topology.ST_AddEdgeModFace('t_ring_index', prev_node, cur_node, ST_MakeLine(ST_MakePoint(i - 1, 0), ST_MakePoint(i, 0)));
+    IF i = n_top / 2 THEN
+      mid_top := cur_node;
+    END IF;
+    prev_node := cur_node;
+  END LOOP;
+  cur_node := topology.ST_AddIsoNode('t_ring_index', 0, ST_MakePoint(n_top, 10));
+  PERFORM topology.ST_AddEdgeModFace('t_ring_index', prev_node, cur_node, ST_MakeLine(ST_MakePoint(n_top, 0), ST_MakePoint(n_top, 10)));
+  prev_node := cur_node;
+  FOR i IN 1..n_bot LOOP
+    cur_node := topology.ST_AddIsoNode('t_ring_index', 0, ST_MakePoint(n_top * (1.0 - i::float8 / n_bot), 10));
+    PERFORM topology.ST_AddEdgeModFace('t_ring_index', prev_node, cur_node, ST_MakeLine(
+      ST_MakePoint(n_top * (1.0 - (i - 1)::float8 / n_bot), 10),
+      ST_MakePoint(n_top * (1.0 - i::float8 / n_bot), 10)
+    ));
+    IF i = n_bot / 2 THEN
+      mid_bot := cur_node;
+    END IF;
+    prev_node := cur_node;
+  END LOOP;
+  PERFORM topology.ST_AddEdgeModFace('t_ring_index', prev_node, first_node, 'LINESTRING(0 10, 0 0)');
+  tip_node := topology.ST_AddIsoNode('t_ring_index', 1, 'POINT(5 5)');
+  PERFORM topology.ST_AddEdgeModFace('t_ring_index', first_node, tip_node, 'LINESTRING(0 0, 5 5)');
+  PERFORM topology.ST_AddIsoNode('t_ring_index', 1, 'POINT(10 8)');
+  PERFORM topology.ST_AddIsoNode('t_ring_index', 1, 'POINT(30 8)');
+  PERFORM topology.ST_AddEdgeModFace('t_ring_index', mid_top, mid_bot, 'LINESTRING(20 0, 20 10)');
+END $$;
+SELECT 'ring_index', 'faces', count(*) FROM t_ring_index.face;
+SELECT 'ring_index', 'areas', face_id, round(ST_Area(ST_GetFaceGeometry('t_ring_index', face_id))::numeric, 6)
+FROM t_ring_index.face WHERE face_id > 0 ORDER BY face_id;
+SELECT 'ring_index', 'dangling', left_face, right_face
+FROM t_ring_index.edge_data WHERE ST_OrderingEquals(geom, 'LINESTRING(0 0, 5 5)'::geometry);
+SELECT 'ring_index', 'isonodes', ST_AsText(geom), containing_face
+FROM t_ring_index.node WHERE ST_Y(geom) = 8 ORDER BY ST_X(geom);
+SELECT 'ring_index', 'invalid', * FROM topology.ValidateTopology('t_ring_index');
+ROLLBACK;
+
 ---------------------------------------------------------------------
 -- Cleanups
 ---------------------------------------------------------------------

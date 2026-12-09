@@ -209,4 +209,11 @@ t6143|start
 t6143|edge accepted|2
 t_degen|start
 ERROR:  Edge 1 has no distinct vertices: [0 0,0 0]: 
+ring_index|start
+ring_index|faces|3
+ring_index|areas|1|200.000000
+ring_index|areas|2|200.000000
+ring_index|dangling|2|2
+ring_index|isonodes|POINT(10 8)|2
+ring_index|isonodes|POINT(30 8)|1
 Topology 'city_data' dropped

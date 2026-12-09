@@ -503,3 +503,6 @@ t6034.snap.order.edges|4|LINESTRING(5 1.6,10 2)
 t6034.snap.order.edges|5|LINESTRING(5 1,5 1.6)
 t6034.snap.order.edges|6|LINESTRING(5 1.6,6 3)
 t6034.snap.order.same|t
+noded_cache.fwd|41
+noded_cache.rev|41
+noded_cache.counts|t|t|t|t

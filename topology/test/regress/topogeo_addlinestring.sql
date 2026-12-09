@@ -1508,3 +1508,27 @@ SELECT 't6034.snap.order_asc.invalid', * FROM topology.ValidateTopology('t6034_o
 SELECT 't6034.snap.order_desc.invalid', * FROM topology.ValidateTopology('t6034_order_desc');
 SELECT NULL FROM topology.DropTopology('t6034_order_asc');
 SELECT NULL FROM topology.DropTopology('t6034_order_desc');
+
+-- Noded endpoints hash cache: many parallel crossings and -0.0 / +0.0 equivalence
+SELECT NULL FROM topology.CreateTopology('t_noded_cache_fwd', 0, 0);
+SELECT NULL FROM topology.CreateTopology('t_noded_cache_rev', 0, 0);
+DO $$
+DECLARE
+  i int;
+BEGIN
+  FOR i IN 0..39 LOOP
+    PERFORM topology.TopoGeo_AddLinestring('t_noded_cache_fwd', ST_MakeLine(ST_MakePoint(i, -5), ST_MakePoint(i, 5)));
+    PERFORM topology.TopoGeo_AddLinestring('t_noded_cache_rev', ST_MakeLine(ST_MakePoint(i, -5), ST_MakePoint(i, 5)));
+  END LOOP;
+END $$;
+SELECT 'noded_cache.fwd', count(*) FROM topology.TopoGeo_AddLinestring('t_noded_cache_fwd', 'LINESTRING(-1 0, 40 0)'::geometry);
+SELECT 'noded_cache.rev', count(*) FROM topology.TopoGeo_AddLinestring('t_noded_cache_rev', ST_MakeLine(ST_MakePoint(40, '-0.0'::float8), ST_MakePoint(-1, '-0.0'::float8)));
+SELECT 'noded_cache.counts',
+  (SELECT count(*) FROM t_noded_cache_fwd.node) = 122,
+  (SELECT count(*) FROM t_noded_cache_rev.node) = 122,
+  (SELECT count(*) FROM t_noded_cache_fwd.edge_data) = 121,
+  (SELECT count(*) FROM t_noded_cache_rev.edge_data) = 121;
+SELECT 'noded_cache.fwd.invalid', * FROM topology.ValidateTopology('t_noded_cache_fwd');
+SELECT 'noded_cache.rev.invalid', * FROM topology.ValidateTopology('t_noded_cache_rev');
+SELECT NULL FROM topology.DropTopology('t_noded_cache_fwd');
+SELECT NULL FROM topology.DropTopology('t_noded_cache_rev');

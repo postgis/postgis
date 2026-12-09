@@ -152,6 +152,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           per multipoint instead of looping per node; vertex prep and edge
           insertion remain under #5990 (reported by Lars Aksel Opsahl;
           fixed by Darafei Praliaskouski)
+ - GT-1311, [topology] Index ring edges and noded crossing endpoints with
+          open-addressed hash tables in face splitting and TopoGeo_AddLineString
+          (Darafei Praliaskouski)
 
 * Enhancements *
 
