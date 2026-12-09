@@ -36,6 +36,88 @@ RETURNS geometry
 LANGUAGE sql IMMUTABLE
 AS 'SELECT $1';
 
+-- Only test packaging an unpackaged install into the installed extension when
+-- --extension is active; staged `make check` runs must not execute system
+-- extension scripts.
+\if :{?opt_extensions}
+SELECT :'opt_extensions' = '1' AS test_extensions \gset
+\else
+\set test_extensions false
+\endif
+\if :test_extensions
+SELECT EXISTS (
+	SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'postgis'
+) AS postgis_extension_available \gset
+\if :postgis_extension_available
+SELECT NOT EXISTS (
+	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
+) AND EXISTS (
+	SELECT 1 FROM pg_catalog.pg_extension_update_paths('postgis')
+	WHERE source = 'unpackaged'
+	  AND target = pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1)
+	  AND target = (SELECT default_version FROM pg_catalog.pg_available_extensions WHERE name = 'postgis')
+	  AND path IS NOT NULL
+) AS test_unpacked_install \gset
+\if :test_unpacked_install
+BEGIN;
+SET LOCAL search_path = upgrade_test_unrelated, public;
+DROP VIEW IF EXISTS public.postgis_upgrade_test_srtext_view;
+-- Hide the real name while postgis_extensions_upgrade() chooses its schema.
+-- The old name-based lookup would then select the foreign decoy; restore the
+-- real function at CREATE EXTENSION start so scripts can attach public objects.
+ALTER FUNCTION public.postgis_full_version()
+RENAME TO postgis_full_version_test_backup;
+CREATE FUNCTION upgrade_test_unrelated.restore_postgis_full_version()
+RETURNS event_trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+	IF pg_catalog.to_regprocedure('public.postgis_full_version()') IS NULL THEN
+		ALTER FUNCTION public.postgis_full_version_test_backup()
+		RENAME TO postgis_full_version;
+	END IF;
+END;
+$$;
+CREATE EVENT TRIGGER restore_postgis_full_version
+ON ddl_command_start
+WHEN TAG IN ('CREATE EXTENSION')
+EXECUTE FUNCTION upgrade_test_unrelated.restore_postgis_full_version();
+-- Raster was loaded during the suite; avoid reloading its GUC in this backend.
+SELECT pg_catalog.to_regtype('public.raster') IS NOT NULL AS test_raster_present \gset
+\if :test_raster_present
+-- The raster objects are unpackaged here, so dropping the extension is too late.
+ALTER TYPE public.raster RENAME TO postgis_test_raster_disabled;
+\endif
+SELECT public.postgis_extensions_upgrade(pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1));
+DO $$
+BEGIN
+	IF to_regprocedure('public.postgis_full_version()') IS NULL THEN
+		RAISE EXCEPTION 'unpackaged upgrade did not restore the public version function';
+	END IF;
+	IF to_regprocedure('public.postgis_full_version_test_backup()') IS NOT NULL THEN
+		RAISE EXCEPTION 'unpackaged upgrade did not restore the renamed public function';
+	END IF;
+	IF NOT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_extension e
+		JOIN pg_catalog.pg_type t ON t.typnamespace = e.extnamespace
+		WHERE e.extname = 'postgis' AND t.typname = 'geometry'
+	) THEN
+		RAISE EXCEPTION 'foreign postgis_full_version redirected PostGIS packaging';
+	END IF;
+END;
+$$;
+ROLLBACK;
+\else
+\echo SKIP unpackaged packaging check: PostGIS is packaged or extension scripts are missing
+\endif
+\else
+\echo SKIP unpackaged packaging check: PostgreSQL cannot find the PostGIS extension control file
+\endif
+\else
+\echo SKIP unpackaged packaging check: --extension is not active
+\endif
+
 -- Every installed PostGIS extension schema is eligible for cleanup.
 DO $$
 DECLARE

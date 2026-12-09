@@ -14,107 +14,30 @@ BEGIN
 END;
 $$;
 
--- A server-version guard was tried first, but no PostgreSQL version supported
--- by master would satisfy it. Check for the actual unpackaged update path.
--- pg_extension_update_paths raises if PostgreSQL cannot see the extension
--- control file; probe availability first instead of treating that as a test error.
-SELECT EXISTS (
-	SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'postgis'
-) AS postgis_extension_available \gset
-\if :postgis_extension_available
-SELECT NOT EXISTS (
-	SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis'
-) AND EXISTS (
-	SELECT 1 FROM pg_catalog.pg_extension_update_paths('postgis')
-	WHERE source = 'unpackaged'
-	  AND target = pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1)
-	  AND path IS NOT NULL
-) AS test_unpacked_install \gset
-\else
-\set test_unpacked_install false
-\echo SKIP unpackaged packaging check: PostgreSQL cannot find the PostGIS extension control file
-\endif
-\if :test_unpacked_install
-BEGIN;
-SET LOCAL search_path = upgrade_test_unrelated, public;
-
 DO $$
 BEGIN
-  IF pg_catalog.to_regclass('public.postgis_upgrade_test_srtext_view') IS NOT NULL THEN
-    IF (SELECT atttypid FROM pg_catalog.pg_attribute
-        WHERE attrelid = 'public.spatial_ref_sys'::pg_catalog.regclass
-          AND attname = 'srtext' AND NOT attisdropped)
-       <> 'pg_catalog.text'::pg_catalog.regtype THEN
-      RAISE EXCEPTION 'spatial_ref_sys.srtext was not widened to text';
-    END IF;
-    IF pg_catalog.obj_description(
-         'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass,
-         'pg_class') <> 'srtext upgrade dependency test'
-       OR NOT EXISTS (
-         SELECT 1 FROM pg_catalog.pg_class relation,
-           LATERAL pg_catalog.aclexplode(relation.relacl) privilege
-         WHERE relation.oid = 'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass
-           AND privilege.grantee = 0 AND privilege.privilege_type = 'SELECT'
-       ) THEN
-      RAISE EXCEPTION 'srtext view comment or PUBLIC grant was not preserved';
-    END IF;
-    PERFORM srtext FROM public.postgis_upgrade_test_srtext_view LIMIT 1;
-    DROP VIEW public.postgis_upgrade_test_srtext_view;
-  END IF;
-END;
-$$;
--- Hide the real name while postgis_extensions_upgrade() chooses its schema.
--- The old name-based lookup would then select the foreign decoy; restore the
--- real function at CREATE EXTENSION start so scripts can attach public objects.
-ALTER FUNCTION public.postgis_full_version()
-RENAME TO postgis_full_version_test_backup;
-CREATE FUNCTION upgrade_test_unrelated.restore_postgis_full_version()
-RETURNS event_trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-	IF pg_catalog.to_regprocedure('public.postgis_full_version()') IS NULL THEN
-		ALTER FUNCTION public.postgis_full_version_test_backup()
-		RENAME TO postgis_full_version;
+	IF pg_catalog.to_regclass('public.postgis_upgrade_test_srtext_view') IS NOT NULL THEN
+		IF (SELECT atttypid FROM pg_catalog.pg_attribute
+			WHERE attrelid = 'public.spatial_ref_sys'::pg_catalog.regclass
+			  AND attname = 'srtext' AND NOT attisdropped)
+		   <> 'pg_catalog.text'::pg_catalog.regtype THEN
+			RAISE EXCEPTION 'spatial_ref_sys.srtext was not widened to text';
+		END IF;
+		IF pg_catalog.obj_description(
+			 'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass,
+			 'pg_class') <> 'srtext upgrade dependency test'
+		   OR NOT EXISTS (
+			 SELECT 1 FROM pg_catalog.pg_class relation,
+			   LATERAL pg_catalog.aclexplode(relation.relacl) privilege
+			 WHERE relation.oid = 'public.postgis_upgrade_test_srtext_view'::pg_catalog.regclass
+			   AND privilege.grantee = 0 AND privilege.privilege_type = 'SELECT'
+		   ) THEN
+			RAISE EXCEPTION 'srtext view comment or PUBLIC grant was not preserved';
+		END IF;
+		PERFORM srtext FROM public.postgis_upgrade_test_srtext_view LIMIT 1;
 	END IF;
 END;
 $$;
-CREATE EVENT TRIGGER restore_postgis_full_version
-ON ddl_command_start
-WHEN TAG IN ('CREATE EXTENSION')
-EXECUTE FUNCTION upgrade_test_unrelated.restore_postgis_full_version();
--- Raster was loaded during the suite; avoid reloading its GUC in this backend.
-SELECT pg_catalog.to_regtype('public.raster') IS NOT NULL AS test_raster_present \gset
-\if :test_raster_present
--- The raster objects are unpackaged here, so dropping the extension is too late.
-ALTER TYPE public.raster RENAME TO postgis_test_raster_disabled;
-\endif
-SELECT public.postgis_extensions_upgrade(pg_catalog.split_part(public.postgis_scripts_installed(), ' ', 1));
-DO $$
-BEGIN
-	IF to_regprocedure('public.postgis_full_version()') IS NULL THEN
-		RAISE EXCEPTION 'unpackaged upgrade did not restore the public version function';
-	END IF;
-	IF to_regprocedure('public.postgis_full_version_test_backup()') IS NOT NULL THEN
-		RAISE EXCEPTION 'unpackaged upgrade did not restore the renamed public function';
-	END IF;
-	IF NOT EXISTS (
-		SELECT 1
-		FROM pg_catalog.pg_extension e
-		JOIN pg_catalog.pg_type t ON t.typnamespace = e.extnamespace
-		WHERE e.extname = 'postgis' AND t.typname = 'geometry'
-	) THEN
-		RAISE EXCEPTION 'foreign postgis_full_version redirected PostGIS packaging';
-	END IF;
-END;
-$$;
-ROLLBACK;
-\else
-\echo SKIP unpackaged packaging check: PostGIS is packaged or extension scripts are missing
-\endif
-
--- The assertion block rolls back; remove its fixture outside that transaction.
-DROP VIEW IF EXISTS public.postgis_upgrade_test_srtext_view;
 
 DO $$
 BEGIN

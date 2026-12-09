@@ -1653,6 +1653,7 @@ sub load_sql_file
         my $cmd = "psql $psql_opts -c 'CREATE SCHEMA IF NOT EXISTS $OPT_SCHEMA' ";
         $cmd .= "-c 'SET search_path TO $OPT_SCHEMA,topology'";
         $cmd .= " -v \"opt_dumprestore=${OPT_DUMPRESTORE}\"";
+        $cmd .= " -v \"opt_extensions=${OPT_EXTENSIONS}\"";
         $cmd .= " -v \"regdir=$REGDIR\"";
         # regdir is the source tree; hook fixtures need the out-of-tree stage.
         $cmd .= " -v \"regressbuilddir=$TOP_BUILDDIR/regress\"";
