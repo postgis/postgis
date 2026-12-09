@@ -41,6 +41,27 @@ SELECT 'L2-vanilla', feature_name, topology.AsTopoJSON(feature, NULL)
  WHERE feature_name IN ('R4', 'R1R2' )
  ORDER BY feature_name;
 
+--- Lineal smallest type
+SELECT 'L-smallest', feature_name, topology.AsTopoJSON(feature, NULL, true)
+ FROM features.big_streets
+ WHERE feature_name IN ('R4', 'R1R2' )
+ ORDER BY feature_name;
+
+SELECT 'L-smallest-multi-edge', feature_name, topology.AsTopoJSON(feature, NULL, true)
+ FROM features.city_streets
+ WHERE feature_name IN ('R1')
+ ORDER BY feature_name;
+
+SELECT 'L-smallest-false', feature_name, topology.AsTopoJSON(feature, NULL, false)
+ FROM features.big_streets
+ WHERE feature_name IN ('R4')
+ ORDER BY feature_name;
+
+SELECT 'L-smallest-null', feature_name, topology.AsTopoJSON(feature, NULL, NULL)
+ FROM features.big_streets
+ WHERE feature_name IN ('R4')
+ ORDER BY feature_name;
+
 --- Areal non-hierarchical
 SELECT 'A1-vanilla', feature_name, topology.AsTopoJSON(feature, NULL)
  FROM features.land_parcels
@@ -51,6 +72,27 @@ SELECT 'A1-vanilla', feature_name, topology.AsTopoJSON(feature, NULL)
 SELECT 'A2-vanilla', feature_name, topology.AsTopoJSON(feature, NULL)
  FROM features.big_parcels
  WHERE feature_name IN ('P1P2', 'P3P4')
+ ORDER BY feature_name;
+
+--- Areal smallest type
+SELECT 'A-smallest', feature_name, topology.AsTopoJSON(feature, NULL, true)
+ FROM features.land_parcels
+ WHERE feature_name IN ('P4', 'P5')
+ ORDER BY feature_name;
+
+SELECT 'A-smallest', feature_name, topology.AsTopoJSON(feature, NULL, true)
+ FROM features.big_parcels
+ WHERE feature_name IN ('P1P2', 'P3P4')
+ ORDER BY feature_name;
+
+SELECT 'A-smallest-false', feature_name, topology.AsTopoJSON(feature, NULL, false)
+ FROM features.land_parcels
+ WHERE feature_name IN ('P4')
+ ORDER BY feature_name;
+
+SELECT 'A-smallest-null', feature_name, topology.AsTopoJSON(feature, NULL, NULL)
+ FROM features.land_parcels
+ WHERE feature_name IN ('P4')
  ORDER BY feature_name;
 
 -- Now again with edge mapping {
@@ -78,6 +120,13 @@ SELECT 'L2-edgemap', feature_name, topology.AsTopoJSON(feature, 'edgemap')
  WHERE feature_name IN ('R4', 'R1R2' )
  ORDER BY feature_name;
 
+--- Lineal smallest type
+TRUNCATE edgemap; SELECT NULLIF(setval('edgemap_arc_id_seq', 1, false), 1);
+SELECT 'L-edgemap-smallest', feature_name, topology.AsTopoJSON(feature, 'edgemap', true)
+ FROM features.big_streets
+ WHERE feature_name IN ('R4', 'R1R2' )
+ ORDER BY feature_name;
+
 --- Areal non-hierarchical
 TRUNCATE edgemap; SELECT NULLIF(setval('edgemap_arc_id_seq', 1, false), 1);
 SELECT 'A1-edgemap', feature_name, topology.AsTopoJSON(feature, 'edgemap')
@@ -90,6 +139,18 @@ TRUNCATE edgemap; SELECT NULLIF(setval('edgemap_arc_id_seq', 1, false), 1);
 SELECT 'A2-edgemap', feature_name, topology.AsTopoJSON(feature, 'edgemap')
  FROM features.big_parcels
  WHERE feature_name IN ('P1P2', 'P3P4')
+ ORDER BY feature_name;
+
+--- Areal smallest type
+TRUNCATE edgemap; SELECT NULLIF(setval('edgemap_arc_id_seq', 1, false), 1);
+SELECT 'A-edgemap-smallest', feature_name, topology.AsTopoJSON(feature, 'edgemap', true)
+ FROM features.land_parcels
+ WHERE feature_name IN ('P4', 'P5')
+ ORDER BY feature_name;
+
+SELECT 'A-edgemap-smallest', feature_name, topology.AsTopoJSON(feature, 'edgemap', true)
+ FROM features.big_parcels
+ WHERE feature_name IN ('P3P4')
  ORDER BY feature_name;
 
 DROP TABLE edgemap;
@@ -163,6 +224,26 @@ SELECT 'P1-vanilla', feature_name, topology.AsTopoJSON(feature, null)
 SELECT 'P1-record-auto', feature_name, topology.AsTopoJSON(features.traffic_signs.*)
  FROM features.traffic_signs
  WHERE feature_name IN ('S2')
+ ORDER BY feature_name;
+
+SELECT 'P-smallest', feature_name, topology.AsTopoJSON(feature, null, true)
+ FROM features.traffic_signs
+ WHERE feature_name IN ('S2')
+ ORDER BY feature_name;
+
+SELECT 'P-smallest-false', feature_name, topology.AsTopoJSON(feature, null, false)
+ FROM features.traffic_signs
+ WHERE feature_name IN ('S2')
+ ORDER BY feature_name;
+
+SELECT 'P-smallest-null', feature_name, topology.AsTopoJSON(feature, null, NULL)
+ FROM features.traffic_signs
+ WHERE feature_name IN ('S2')
+ ORDER BY feature_name;
+
+SELECT 'P-smallest-multi', feature_name, topology.AsTopoJSON(feature, null, true)
+ FROM features.big_signs
+ WHERE feature_name IN ('S1S2')
  ORDER BY feature_name;
 
 SELECT 'L1-record-null-col', feature_name, topology.AsTopoJSON(features.city_streets.*, NULL)
@@ -318,6 +399,5 @@ EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'record-err-collection: %', SQLERRM;
 END
 $$;
-
 SELECT topology.DropTopology('city_data');
 DROP SCHEMA features CASCADE;
