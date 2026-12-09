@@ -186,8 +186,8 @@ SELECT NULL FROM topology.CreateTopology('tt_z', 4326, 0, true);
 CREATE TABLE tt.f_z(id serial);
 SELECT NULL FROM topology.AddTopoGeometryColumn('tt_z', 'tt', 'f_z', 'g', 'POINT');
 INSERT INTO tt.f_z(g) VALUES
-  (toTopoGeom('POINT Z(1 1 4)'::geometry, 'tt_z', 1)),
-  (toTopoGeom('POINT Z(0 0 6)'::geometry, 'tt_z', 1));
+  (toTopoGeom('SRID=4326;POINT Z(1 1 4)'::geometry, 'tt_z', 1)),
+  (toTopoGeom('SRID=4326;POINT Z(0 0 6)'::geometry, 'tt_z', 1));
 SELECT 'st_union.zm', ST_AsText(topology.ST_Union(a.g, b.g)::geometry)
 FROM tt.f_z a, tt.f_z b WHERE a.id = 1 AND b.id = 2;
 

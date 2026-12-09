@@ -53,6 +53,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           needs superuser or pg_read_server_files; other roles read only the
           installed PROJ data directory (reported by Sven Klemm / Tiger Data;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #2994, GT-377, [topology] TopoGeo_AddPoint, TopoGeo_AddLineString,
+          TopoGeo_AddPolygon, and TopoGeo_LoadGeometry now reject geometries
+          whose SRID does not match the topology SRID (Darafei Praliaskouski)
 
 * New Features *
 

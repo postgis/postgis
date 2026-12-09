@@ -4,6 +4,7 @@ ERROR:  No topology with name "invalid" in topology.topology
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
+ERROR:  Geometry SRID (4326) does not match topology SRID (0)
 iso_uni|23
 iso_f3|24
 iso_ex|23
@@ -35,3 +36,11 @@ t5698|N|3
 t5794|N|3
 t5797|N|3
 ERROR:  Corrupted topology: geometry of edge 1 is EMPTY
+ERROR:  Geometry SRID (4326) does not match topology SRID (0)
+ERROR:  Geometry SRID (4326) does not match topology SRID (0)
+ERROR:  Geometry SRID (0) does not match topology SRID (4326)
+ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
+ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
+ERROR:  Geometry SRID (0) does not match topology SRID (4326)
+t2994.pt4326.prep|1
+ERROR:  Geometry SRID (0) does not match topology SRID (4326)

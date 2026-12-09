@@ -18,6 +18,10 @@ $$ LANGUAGE 'sql';
 -- Null call
 SELECT 'null', topology.TopoGeo_LoadGeometry('t', NULL::geometry);
 
+-- SRID compatibility, including empty inputs
+SELECT 'srid_mismatch', topology.TopoGeo_LoadGeometry('t', 'SRID=4326;POINT(0 0)'::geometry);
+SELECT 'srid_mismatch_empty', topology.TopoGeo_LoadGeometry('t', 'SRID=4326;POINT EMPTY'::geometry);
+
 -- Empty
 SELECT 'empty', topology.TopoGeo_LoadGeometry('t', 'POINT EMPTY'::geometry);
 
@@ -116,3 +120,23 @@ SELECT t.print_counts('coll1');
 SELECT 'unexpected invalidity', * FROM topology.ValidateTopology('t');
 
 SELECT NULL FROM topology.DropTopology('t');
+
+-- #2994: SRID checks on collections, non-zero mismatch, restricted search_path, and prepared calls
+SELECT NULL FROM topology.CreateTopology('t2994_load4326', 4326);
+SELECT 't2994.load.coll_mismatch', topology.TopoGeo_LoadGeometry('t2994_load4326', 'GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(0 0, 1 1))'::geometry);
+SELECT 't2994.load.coll_empty_mismatch', topology.TopoGeo_LoadGeometry('t2994_load4326', 'GEOMETRYCOLLECTION EMPTY'::geometry);
+SELECT 't2994.load.srid3857', topology.TopoGeo_LoadGeometry('t2994_load4326', 'SRID=3857;POINT(0 0)'::geometry);
+BEGIN;
+SELECT n.nspname AS postgis_schema
+FROM pg_catalog.pg_type t
+JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry') \gset
+SELECT pg_catalog.set_config('search_path', pg_catalog.format('%I, pg_catalog', :'postgis_schema'), true) AS _sp \gset
+SELECT 't2994.load.restricted_path', topology.TopoGeo_LoadGeometry('t2994_load4326', CAST('SRID=3857;POINT(0 0)' AS :schema geometry));
+ROLLBACK;
+PREPARE t2994_load_geom(varchar, geometry) AS SELECT topology.TopoGeo_LoadGeometry($1, $2);
+EXECUTE t2994_load_geom('t2994_load4326', 'POINT(0 0)'::geometry);
+EXECUTE t2994_load_geom('t2994_load4326', 'SRID=4326;POINT(0 0)'::geometry);
+DEALLOCATE t2994_load_geom;
+SELECT 't2994.load.nodes', count(*) FROM t2994_load4326.node;
+SELECT NULL FROM topology.DropTopology('t2994_load4326');

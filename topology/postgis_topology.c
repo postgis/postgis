@@ -317,6 +317,42 @@ cb_topoHasZ(const LWT_BE_TOPOLOGY *topo)
 	return topo->hasZ;
 }
 
+static LWT_TOPOLOGY *
+load_topology_for_geom(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, int fail_flavor)
+{
+	LWT_TOPOLOGY *topo;
+	int32_t geom_srid;
+	int32_t topo_srid;
+	int pre = be_data.topoLoadFailMessageFlavor;
+
+	be_data.topoLoadFailMessageFlavor = fail_flavor;
+	topo = lwt_LoadTopology(be_iface, toponame);
+	be_data.topoLoadFailMessageFlavor = pre;
+	pfree(toponame);
+
+	if (!topo)
+	{
+		/* should never reach this point, as lwerror would raise an exception */
+		if (lwgeom)
+			lwgeom_free(lwgeom);
+		SPI_finish();
+		return NULL;
+	}
+
+	geom_srid = gserialized_get_srid(geom);
+	topo_srid = lwt_GetTopologySRID(topo);
+	if (geom_srid != topo_srid)
+	{
+		if (lwgeom)
+			lwgeom_free(lwgeom);
+		lwt_FreeTopology(topo);
+		SPI_finish();
+		lwpgerror("Geometry SRID (%d) does not match topology SRID (%d)", geom_srid, topo_srid);
+	}
+
+	return topo;
+}
+
 static double
 cb_topoGetPrecision(const LWT_BE_TOPOLOGY *topo)
 {
@@ -5307,19 +5343,9 @@ TopoGeo_AddPoint(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	{
-		int pre = be_data.topoLoadFailMessageFlavor;
-		be_data.topoLoadFailMessageFlavor = 1;
-		topo = lwt_LoadTopology(be_iface, toponame);
-		be_data.topoLoadFailMessageFlavor = pre;
-	}
-	pfree(toponame);
+	topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
 	if (!topo)
-	{
-		/* should never reach this point, as lwerror would raise an exception */
-		SPI_finish();
 		PG_RETURN_NULL();
-	}
 
 	POSTGIS_DEBUG(1, "Calling lwt_AddPoint");
 	node_id = lwt_AddPoint(topo, pt, tol);
@@ -5401,13 +5427,6 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 				PG_RETURN_NULL();
 			}
 		}
-		/* Nothing to do if line is empty */
-		if (lwline_is_empty(ln))
-		{
-			lwgeom_free(lwgeom);
-			PG_FREE_IF_COPY(geom, 1);
-			PG_RETURN_NULL();
-		}
 
 		tol = PG_GETARG_FLOAT8(2);
 		if (tol < 0 && tol != -1)
@@ -5426,20 +5445,21 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		{
-			int pre = be_data.topoLoadFailMessageFlavor;
-			be_data.topoLoadFailMessageFlavor = 1;
-			topo = lwt_LoadTopology(be_iface, toponame);
-			be_data.topoLoadFailMessageFlavor = pre;
-		}
-		oldcontext = MemoryContextSwitchTo(newcontext);
-		pfree(toponame);
+		topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
 		if (!topo)
+			PG_RETURN_NULL();
+
+		/* Nothing to do if line is empty */
+		if (lwline_is_empty(ln))
 		{
-			/* should never reach this point, as lwerror would raise an exception */
+			lwgeom_free(lwgeom);
+			PG_FREE_IF_COPY(geom, 1);
+			lwt_FreeTopology(topo);
 			SPI_finish();
 			PG_RETURN_NULL();
 		}
+
+		oldcontext = MemoryContextSwitchTo(newcontext);
 
 		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
 		automatic = tol == -1 || (PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4));
@@ -5548,14 +5568,9 @@ TopoGeo_AddLinestringNoFace(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
-	pfree(toponame);
+	topo = load_topology_for_geom(toponame, geom, lwgeom, 0);
 	if (!topo)
-	{
-		/* should never reach this point, as lwerror would raise an exception */
-		SPI_finish();
 		PG_RETURN_NULL();
-	}
 
 	POSTGIS_DEBUG(1, "Calling lwt_AddLineNoFace");
 	/* return discarded as we assume lwerror would raise an exception earlier
@@ -5641,24 +5656,16 @@ TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
 
 		if (SPI_OK_CONNECT != SPI_connect())
 		{
+			lwgeom_free(lwgeom);
+			PG_FREE_IF_COPY(geom, 1);
 			lwpgerror("Could not connect to SPI");
 			PG_RETURN_NULL();
 		}
 
-		{
-			int pre = be_data.topoLoadFailMessageFlavor;
-			be_data.topoLoadFailMessageFlavor = 1;
-			topo = lwt_LoadTopology(be_iface, toponame);
-			be_data.topoLoadFailMessageFlavor = pre;
-		}
-		oldcontext = MemoryContextSwitchTo(newcontext);
-		pfree(toponame);
+		topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
 		if (!topo)
-		{
-			/* should never reach this point, as lwerror would raise an exception */
-			SPI_finish();
 			PG_RETURN_NULL();
-		}
+		oldcontext = MemoryContextSwitchTo(newcontext);
 
 		POSTGIS_DEBUG(1, "Calling lwt_AddPolygon");
 		automatic = tol == -1 || (PG_NARGS() > 3 && !PG_ARGISNULL(3) && PG_GETARG_BOOL(3));
@@ -6008,14 +6015,9 @@ TopoGeo_LoadGeometry(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
-	pfree(toponame);
+	topo = load_topology_for_geom(toponame, geom, NULL, 0);
 	if (!topo)
-	{
-		/* should never reach this point, as lwerror would raise an exception */
-		SPI_finish();
 		PG_RETURN_NULL();
-	}
 
 	/* Nothing to do if the input is empty */
 	if (gserialized_is_empty(geom) != LW_TRUE)

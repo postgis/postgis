@@ -11,6 +11,7 @@ SELECT 'invalid', TopoGeo_addPoint('invalid', 'POINT(36 26)');
 SELECT 'invalid', TopoGeo_addPoint(null::varchar, null::geometry, null::float8);
 SELECT 'invalid', TopoGeo_addPoint(null::varchar, 'POINT(36 36)'::geometry, null::float8);
 SELECT 'invalid', TopoGeo_addPoint('city_data', null::geometry, null::float8);
+SELECT 'srid_mismatch', TopoGeo_addPoint('city_data', 'SRID=4326;POINT(36 26)');
 
 -- Save max node id
 select 'node'::text as what, max(node_id) INTO city_data.limits FROM city_data.node;
@@ -102,3 +103,27 @@ SELECT NULL FROM topology.TopoGeo_addLinestring('t', 'LINESTRING(0 0, 10 0)');
 UPDATE t.edge_data SET geom = 'LINESTRING EMPTY';
 SELECT 't5925.1', topology.TopoGeo_addPoint('t', 'POINT(5 5)', 0);
 ROLLBACK;
+
+-- #2994: SRID checks on empty, 3D, non-zero, restricted search_path, and prepared calls
+SELECT NULL FROM topology.CreateTopology('t2994_pt0', 0);
+SELECT 't2994.pt0.empty_mismatch', topology.TopoGeo_AddPoint('t2994_pt0', 'SRID=4326;POINT EMPTY'::geometry);
+SELECT 't2994.pt0.z_mismatch', topology.TopoGeo_AddPoint('t2994_pt0', 'SRID=4326;POINT Z(0 0 1)'::geometry);
+SELECT NULL FROM topology.DropTopology('t2994_pt0');
+
+SELECT NULL FROM topology.CreateTopology('t2994_pt4326', 4326);
+SELECT 't2994.pt4326.srid0', topology.TopoGeo_AddPoint('t2994_pt4326', 'POINT(1 2)'::geometry);
+SELECT 't2994.pt4326.srid3857', topology.TopoGeo_AddPoint('t2994_pt4326', 'SRID=3857;POINT(1 2)'::geometry);
+BEGIN;
+SELECT n.nspname AS postgis_schema
+FROM pg_catalog.pg_type t
+JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+WHERE t.oid = pg_catalog.to_regtype(:'schema' || 'geometry') \gset
+SELECT pg_catalog.set_config('search_path', pg_catalog.format('%I, pg_catalog', :'postgis_schema'), true) AS _sp \gset
+SELECT 't2994.pt4326.restricted_path', topology.TopoGeo_AddPoint('t2994_pt4326', CAST('SRID=3857;POINT(1 2)' AS :schema geometry));
+ROLLBACK;
+PREPARE t2994_add_pt(varchar, geometry) AS SELECT 't2994.pt4326.prep', topology.TopoGeo_AddPoint($1, $2);
+EXECUTE t2994_add_pt('t2994_pt4326', 'POINT(1 2)'::geometry);
+EXECUTE t2994_add_pt('t2994_pt4326', 'SRID=4326;POINT(1 2)'::geometry);
+DEALLOCATE t2994_add_pt;
+SELECT 't2994.pt4326.existing_node_mismatch', topology.TopoGeo_AddPoint('t2994_pt4326', 'POINT(1 2)'::geometry);
+SELECT NULL FROM topology.DropTopology('t2994_pt4326');
