@@ -28,3 +28,7 @@ invalid-hierarchical|TopoGeometry references unexistent child|6|1|2
 Topology 'city_data' dropped
 f
 Topology 'sec035_search_path_test' dropped
+scoped-invalid-once|TopoGeometry references unexistent node|1|4|3
+WARNING:  Topology vtr_unregistered is not registered in topology.topology
+Topology 'vtr_topo_b' dropped
+Topology 'vtr_topo_a' dropped

@@ -66,3 +66,7 @@ t6139|invalidity|edge crosses edge|1|2
 t6138|end of validation
 f
 Topology 'sec035_search_path_test' dropped
+coincident_z.all|coincident nodes|1|2
+coincident_z.all|coincident nodes|5|6
+coincident_z.all|coincident nodes|7|8
+coincident_z.bbox_match|coincident nodes|1|2

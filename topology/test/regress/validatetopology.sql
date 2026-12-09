@@ -479,3 +479,26 @@ BEGIN
   DROP SCHEMA sec035_sequence_test CASCADE;
 END
 $$;
+
+-- Coincident nodes check compares 2D XY coordinates (ignoring Z) with GiST bbox filter.
+SELECT NULL FROM topology.CreateTopology('t_coincident_z', 0, 0, true);
+INSERT INTO t_coincident_z.node (node_id, containing_face, geom) VALUES
+  (1, 0, 'POINT Z (0 0 1)'),
+  (2, 0, 'POINT Z (0 0 2)'),
+  (3, 0, 'POINT Z (1 0 1)'),
+  (4, 0, 'POINT Z (2 0 1)'),
+  (5, 0, 'POINT Z (3 3 5)'),
+  (6, 0, 'POINT Z (3 3 5)'),
+  (7, 0, 'POINT Z (-0.0 5 1)'),
+  (8, 0, 'POINT Z (0.0 5 2)');
+SELECT 'coincident_z.all', * FROM topology.ValidateTopology('t_coincident_z')
+ORDER BY 2, 3, 4;
+SELECT 'coincident_z.bbox_match', * FROM topology.ValidateTopology(
+  't_coincident_z',
+  ST_MakeEnvelope(-1, -1, 1, 1)
+) ORDER BY 2, 3, 4;
+SELECT 'coincident_z.bbox_disjoint', * FROM topology.ValidateTopology(
+  't_coincident_z',
+  ST_MakeEnvelope(10, 10, 20, 20)
+) ORDER BY 2, 3, 4;
+SELECT NULL FROM topology.DropTopology('t_coincident_z');
