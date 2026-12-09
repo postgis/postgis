@@ -7869,6 +7869,16 @@ cleanup:
 	PG_RETURN_NULL();
 }
 
+/* ----------------- ST_Extent(TopoGeometry) start here ----------------- */
+
+/*
+ * Per-(topology_id, layer_id) bucket of distinct topogeo_id values collected
+ * during ST_Extent(TopoGeometry) aggregation.
+ *
+ * Ids are kept in insertion order alongside an open-addressing hash set in
+ * aggcontext so repeated TopoGeometry values (e.g. from joins) deduplicate in
+ * O(1) without quadratic growth or post-aggregation sorting/mutation.
+ */
 typedef struct
 {
 	int32 topology_id;
@@ -7881,6 +7891,12 @@ typedef struct
 	size_t ht_cap;
 } TopoExtentBucket;
 
+/*
+ * Aggregate transition state for ST_Extent(TopoGeometry).
+ *
+ * Lives in aggcontext and caches the input TopoGeometry TupleDesc across rows
+ * plus the last accessed bucket to speed up the common single-layer case.
+ */
 typedef struct
 {
 	MemoryContext aggcontext;
@@ -7892,6 +7908,25 @@ typedef struct
 	int cap_buckets;
 	int last_bucket_idx;
 } TopoExtentState;
+
+static void topo_extent_spi_error(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
+
+/*
+ * Finish SPI and raise a PostgreSQL ERROR with a formatted message.
+ */
+static void
+topo_extent_spi_error(const char *fmt, ...)
+{
+	char buf[512];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	SPI_finish();
+	ereport(ERROR, (errmsg("%s", buf)));
+}
 
 static inline uint64
 topo_extent_hash_id(int64 id)
@@ -7912,7 +7947,7 @@ topo_extent_ht_rehash(TopoExtentState *state, TopoExtentBucket *bucket, size_t n
 
 	if (bucket->ht_keys)
 	{
-		for (size_t i = 0; i < bucket->ht_cap; ++i)
+		for (size_t i = 0; i < bucket->ht_cap; i++)
 		{
 			if (bucket->ht_used[i])
 			{
@@ -7946,7 +7981,7 @@ topo_extent_get_bucket(TopoExtentState *state, int32 topology_id, int32 layer_id
 			return b;
 	}
 
-	for (int i = 0; i < state->nbuckets; ++i)
+	for (int i = 0; i < state->nbuckets; i++)
 	{
 		b = &state->buckets[i];
 		if (b->topology_id == topology_id && b->layer_id == layer_id)
@@ -8031,6 +8066,13 @@ topo_extent_append_id(TopoExtentState *state, TopoExtentBucket *bucket, int64 id
 	bucket->ids[bucket->nids++] = id;
 }
 
+/*
+ * _ST_Extent_transfn(state internal, tg topology.TopoGeometry)
+ *
+ * Accumulate deduplicated topogeo_id values per (topology_id, layer_id)
+ * bucket in aggcontext using an O(1) open-addressing hash set so repeated
+ * rows from joins do not cause quadratic work.
+ */
 Datum _ST_Extent_transfn(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(_ST_Extent_transfn);
 Datum
@@ -8114,32 +8156,28 @@ _ST_Extent_transfn(PG_FUNCTION_ARGS)
 	tuple.t_data = td;
 	heap_deform_tuple(&tuple, state->tupdesc, values, nulls);
 
-	if (nulls[0])
+	if (nulls[0] || nulls[1])
 	{
-		if (values != stack_values)
-		{
-			pfree(values);
-			pfree(nulls);
-		}
-		PG_FREE_IF_COPY(td, 1);
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Invalid TopoGeometry (unexistent topology id <NULL>)")));
-	}
-	topology_id = DatumGetInt32(values[0]);
+		bool missing_topo = nulls[0];
+		int32 bad_topo = missing_topo ? 0 : DatumGetInt32(values[0]);
 
-	if (nulls[1])
-	{
 		if (values != stack_values)
 		{
 			pfree(values);
 			pfree(nulls);
 		}
 		PG_FREE_IF_COPY(td, 1);
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Could not find TopoGeometry layer <NULL> in topology %d", topology_id)));
+		if (missing_topo)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Invalid TopoGeometry (unexistent topology id <NULL>)")));
+		else
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Could not find TopoGeometry layer <NULL> in topology %d", bad_topo)));
 	}
+
+	topology_id = DatumGetInt32(values[0]);
 	layer_id = DatumGetInt32(values[1]);
 
 	bucket = topo_extent_get_bucket(state, topology_id, layer_id);
@@ -8181,6 +8219,275 @@ topo_extent_get_postgis_schema(Oid func_oid)
 	return nsp_name;
 }
 
+/*
+ * Execute the cached topology/layer metadata lookup plan and validate that the
+ * topology, layer, and (for hierarchical layers) child layer exist.
+ */
+static void
+topo_extent_lookup_meta(SPIPlanPtr meta_plan,
+                        int32 topology_id,
+                        int32 layer_id,
+                        char **toponame_out,
+                        int32 *level_out,
+                        int32 *feature_type_out)
+{
+	Datum meta_values[2];
+	int spi_result;
+	HeapTuple row;
+	TupleDesc tupdesc;
+	bool isnull;
+	int32 level;
+	int32 child_id;
+	bool child_isnull;
+	int32 feature_type;
+	bool child_ok;
+	Datum child_dat;
+
+	meta_values[0] = Int32GetDatum(topology_id);
+	meta_values[1] = Int32GetDatum(layer_id);
+
+	spi_result = SPI_execute_plan(meta_plan, meta_values, NULL, false, 1);
+	if (spi_result != SPI_OK_SELECT)
+		topo_extent_spi_error("Unexpected return (%d) executing topology metadata query", spi_result);
+
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		SPI_finish();
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Invalid TopoGeometry (unexistent topology id %d)", topology_id)));
+	}
+
+	row = SPI_tuptable->vals[0];
+	tupdesc = SPI_tuptable->tupdesc;
+
+	(void)SPI_getbinval(row, tupdesc, 2, &isnull);
+	if (isnull)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		SPI_finish();
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Could not find TopoGeometry layer %d in topology %d", layer_id, topology_id)));
+	}
+
+	level = DatumGetInt32(SPI_getbinval(row, tupdesc, 3, &isnull));
+	child_dat = SPI_getbinval(row, tupdesc, 4, &child_isnull);
+	child_id = child_isnull ? 0 : DatumGetInt32(child_dat);
+	feature_type = DatumGetInt32(SPI_getbinval(row, tupdesc, 5, &isnull));
+	child_ok = DatumGetBool(SPI_getbinval(row, tupdesc, 6, &isnull));
+
+	if (level > 0 && (isnull || !child_ok))
+	{
+		SPI_freetuptable(SPI_tuptable);
+		SPI_finish();
+		if (child_isnull)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Invalid layer %d in topology %d (unexistent child layer <NULL>)",
+					layer_id,
+					topology_id)));
+		else
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Invalid layer %d in topology %d (unexistent child layer %d)",
+					layer_id,
+					topology_id,
+					child_id)));
+	}
+
+	*toponame_out = TextDatumGetCString(SPI_getbinval(row, tupdesc, 1, &isnull));
+	*level_out = level;
+	*feature_type_out = feature_type;
+
+	SPI_freetuptable(SPI_tuptable);
+}
+
+/*
+ * Append the shared UNION ALL primitive extent query over node, edge_data, and
+ * face.mbr (falling back to face boundary edges when face.mbr is NULL), reading
+ * (element_type, element_id) rows from the named CTE (leaf_rels or rels).
+ */
+static void
+topo_extent_append_primitive_union_sql(StringInfo sql,
+                                       const char *quoted_topo,
+                                       const char *quoted_postgis,
+                                       const char *rel_cte)
+{
+	appendStringInfo(
+	    sql,
+	    "SELECT %2$s.ST_Extent(geom) FROM ("
+	    "  SELECT n.geom "
+	    "  FROM %3$s rel "
+	    "  JOIN %1$s.node n ON n.node_id = rel.element_id "
+	    "  WHERE rel.element_type = 1 "
+	    "  UNION ALL "
+	    "  SELECT e.geom "
+	    "  FROM %3$s rel "
+	    "  JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(rel.element_id) "
+	    "  WHERE rel.element_type = 2 "
+	    "  UNION ALL "
+	    "  SELECT f.mbr AS geom "
+	    "  FROM %3$s rel "
+	    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
+	    "  WHERE rel.element_type = 3 AND f.mbr IS NOT NULL "
+	    "  UNION ALL "
+	    "  SELECT e.geom "
+	    "  FROM %3$s rel "
+	    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
+	    "  JOIN %1$s.edge_data e ON (e.left_face = f.face_id OR e.right_face = f.face_id) "
+	    "  WHERE rel.element_type = 3 AND f.mbr IS NULL"
+	    ") AS sub",
+	    quoted_topo,
+	    quoted_postgis,
+	    rel_cte);
+}
+
+/*
+ * Build the per-bucket ST_Extent SPI query across hierarchical (level > 0) and
+ * primitive (puntal, lineal, areal, collection) layers; returns the parameter
+ * count expected by the generated SQL (3 for level > 0, 2 otherwise).
+ */
+static int
+topo_extent_build_bucket_sql(StringInfo sql,
+                             const char *quoted_topo,
+                             const char *quoted_postgis,
+                             int32 level,
+                             int32 feature_type)
+{
+	if (level > 0)
+	{
+		appendStringInfo(
+		    sql,
+		    "WITH RECURSIVE members(layer_id, topogeo_id) AS ("
+		    "  SELECT $1::integer, id "
+		    "  FROM pg_catalog.unnest($2::bigint[]) AS id "
+		    "  UNION "
+		    "  SELECT r.element_type, r.element_id "
+		    "  FROM members m "
+		    "  JOIN topology.layer l "
+		    "    ON l.topology_id = $3::integer "
+		    "   AND l.layer_id = m.layer_id "
+		    "   AND l.level > 0 "
+		    "  JOIN %1$s.relation r "
+		    "    ON r.topogeo_id = m.topogeo_id "
+		    "   AND r.layer_id = m.layer_id"
+		    "), "
+		    "leaf_rels AS ("
+		    "  SELECT DISTINCT r.element_type, r.element_id "
+		    "  FROM members m "
+		    "  JOIN topology.layer l "
+		    "    ON l.topology_id = $3::integer "
+		    "   AND l.layer_id = m.layer_id "
+		    "   AND l.level = 0 "
+		    "  JOIN %1$s.relation r "
+		    "    ON r.topogeo_id = m.topogeo_id "
+		    "   AND r.layer_id = m.layer_id"
+		    ") ",
+		    quoted_topo);
+		topo_extent_append_primitive_union_sql(sql, quoted_topo, quoted_postgis, "leaf_rels");
+		return 3;
+	}
+
+	switch (feature_type)
+	{
+		case 1:
+			appendStringInfo(
+			    sql,
+			    "SELECT %2$s.ST_Extent(n.geom) "
+			    "FROM %1$s.relation r "
+			    "JOIN %1$s.node n ON n.node_id = r.element_id "
+			    "WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 1",
+			    quoted_topo,
+			    quoted_postgis);
+			break;
+		case 2:
+			appendStringInfo(
+			    sql,
+			    "SELECT %2$s.ST_Extent(e.geom) "
+			    "FROM %1$s.relation r "
+			    "JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(r.element_id) "
+			    "WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 2",
+			    quoted_topo,
+			    quoted_postgis);
+			break;
+		case 3:
+			appendStringInfo(
+			    sql,
+			    "WITH rel_faces AS ("
+			    "  SELECT DISTINCT r.element_id AS face_id "
+			    "  FROM %1$s.relation r "
+			    "  WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 3"
+			    ") "
+			    "SELECT %2$s.ST_Extent(geom) FROM ("
+			    "  SELECT f.mbr AS geom "
+			    "  FROM rel_faces rf "
+			    "  JOIN %1$s.face f ON f.face_id = rf.face_id "
+			    "  WHERE f.mbr IS NOT NULL "
+			    "  UNION ALL "
+			    "  SELECT e.geom "
+			    "  FROM rel_faces rf "
+			    "  JOIN %1$s.face f ON f.face_id = rf.face_id "
+			    "  JOIN %1$s.edge_data e ON (e.left_face = f.face_id OR e.right_face = f.face_id) "
+			    "  WHERE f.mbr IS NULL"
+			    ") AS sub",
+			    quoted_topo,
+			    quoted_postgis);
+			break;
+		default:
+			appendStringInfo(
+			    sql,
+			    "WITH rels AS ("
+			    "  SELECT DISTINCT r.element_type, r.element_id "
+			    "  FROM %1$s.relation r "
+			    "  WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2)"
+			    ") ",
+			    quoted_topo);
+			topo_extent_append_primitive_union_sql(sql, quoted_topo, quoted_postgis, "rels");
+			break;
+	}
+
+	return 2;
+}
+
+/*
+ * Copy an unaligned 65-byte on-disk box2d Datum (2D float bounds without z/m,
+ * matching postgis/lwgeom_box.c) into a full zero-padded GBOX and merge it
+ * into total_box.
+ */
+static void
+topo_extent_merge_box2d(Datum box_datum, GBOX *total_box, bool *has_box)
+{
+	GBOX box_aligned;
+
+	memset(&box_aligned, 0, sizeof(box_aligned));
+	memcpy(&box_aligned, DatumGetPointer(box_datum), offsetof(GBOX, zmin));
+
+	if (!*has_box)
+	{
+		*total_box = box_aligned;
+		*has_box = true;
+		return;
+	}
+
+	if (box_aligned.xmin < total_box->xmin)
+		total_box->xmin = box_aligned.xmin;
+	if (box_aligned.ymin < total_box->ymin)
+		total_box->ymin = box_aligned.ymin;
+	if (box_aligned.xmax > total_box->xmax)
+		total_box->xmax = box_aligned.xmax;
+	if (box_aligned.ymax > total_box->ymax)
+		total_box->ymax = box_aligned.ymax;
+}
+
+/*
+ * _ST_Extent_finalfn(state internal)
+ *
+ * Declared VOLATILE in SQL and executed with SPI read_only = false so it sees
+ * writes made earlier in the same statement (e.g. toTopoGeom). Never mutates
+ * bucket->ids so window aggregates and GROUPING SETS can re-read state safely.
+ */
 Datum _ST_Extent_finalfn(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(_ST_Extent_finalfn);
 Datum
@@ -8228,109 +8535,38 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		    "WHERE t.id = $1";
 		meta_plan = SPI_prepare(meta_sql, 2, meta_argtypes);
 		if (!meta_plan)
-		{
-			SPI_finish();
-			lwpgerror("Could not prepare topology metadata query (%d)", SPI_result);
-			PG_RETURN_NULL();
-		}
+			topo_extent_spi_error("Could not prepare topology metadata query (%d)", SPI_result);
 		SPI_keepplan(meta_plan);
 	}
 
-	for (int i = 0; i < state->nbuckets; ++i)
+	for (int i = 0; i < state->nbuckets; i++)
 	{
 		TopoExtentBucket *bucket = &state->buckets[i];
-		Datum meta_values[2];
-		int spi_result;
-		HeapTuple row;
-		TupleDesc tupdesc;
-		bool isnull;
 		char *toponame;
 		char *quoted_topo;
 		int32 level;
-		int32 child_id = 0;
-		bool child_isnull;
 		int32 feature_type;
-		bool child_ok;
-		Datum child_dat;
 		Datum *id_datums;
 		ArrayType *id_array;
 		StringInfoData sql;
 		Oid ext_argtypes[3] = {INT4OID, INT8ARRAYOID, INT4OID};
 		Datum ext_values[3];
 		int nargs;
+		int spi_result;
 
 		CHECK_FOR_INTERRUPTS();
 
-		meta_values[0] = Int32GetDatum(bucket->topology_id);
-		meta_values[1] = Int32GetDatum(bucket->layer_id);
-
-		spi_result = SPI_execute_plan(meta_plan, meta_values, NULL, false, 1);
-		if (spi_result != SPI_OK_SELECT)
-		{
-			SPI_finish();
-			lwpgerror("Unexpected return (%d) executing topology metadata query", spi_result);
-			PG_RETURN_NULL();
-		}
-
-		if (SPI_processed == 0)
-		{
-			SPI_freetuptable(SPI_tuptable);
-			SPI_finish();
-			ereport(ERROR,
-				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("Invalid TopoGeometry (unexistent topology id %d)", bucket->topology_id)));
-		}
-
-		row = SPI_tuptable->vals[0];
-		tupdesc = SPI_tuptable->tupdesc;
-
-		(void)SPI_getbinval(row, tupdesc, 2, &isnull);
-		if (isnull)
-		{
-			SPI_freetuptable(SPI_tuptable);
-			SPI_finish();
-			ereport(ERROR,
-				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("Could not find TopoGeometry layer %d in topology %d",
-					bucket->layer_id,
-					bucket->topology_id)));
-		}
-
-		level = DatumGetInt32(SPI_getbinval(row, tupdesc, 3, &isnull));
-		child_dat = SPI_getbinval(row, tupdesc, 4, &child_isnull);
-		child_id = child_isnull ? 0 : DatumGetInt32(child_dat);
-		feature_type = DatumGetInt32(SPI_getbinval(row, tupdesc, 5, &isnull));
-		child_ok = DatumGetBool(SPI_getbinval(row, tupdesc, 6, &isnull));
-
-		if (level > 0 && (isnull || !child_ok))
-		{
-			SPI_freetuptable(SPI_tuptable);
-			SPI_finish();
-			if (child_isnull)
-				ereport(ERROR,
-					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("Invalid layer %d in topology %d (unexistent child layer <NULL>)",
-						bucket->layer_id,
-						bucket->topology_id)));
-			else
-				ereport(ERROR,
-					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("Invalid layer %d in topology %d (unexistent child layer %d)",
-						bucket->layer_id,
-						bucket->topology_id,
-						child_id)));
-		}
-
-		toponame = TextDatumGetCString(SPI_getbinval(row, tupdesc, 1, &isnull));
-		quoted_topo = pstrdup(quote_identifier(toponame));
-		pfree(toponame);
-		SPI_freetuptable(SPI_tuptable);
+		topo_extent_lookup_meta(
+		    meta_plan, bucket->topology_id, bucket->layer_id, &toponame, &level, &feature_type);
 
 		if (bucket->nids == 0)
 		{
-			pfree(quoted_topo);
+			pfree(toponame);
 			continue;
 		}
+
+		quoted_topo = pstrdup(quote_identifier(toponame));
+		pfree(toponame);
 
 		/*
 		 * bucket->ids is already deduplicated in aggcontext; only read it
@@ -8339,13 +8575,11 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		if (bucket->nids > INT_MAX)
 		{
 			pfree(quoted_topo);
-			SPI_finish();
-			lwpgerror("Too many distinct TopoGeometry IDs in ST_Extent");
-			PG_RETURN_NULL();
+			topo_extent_spi_error("Too many distinct TopoGeometry IDs in ST_Extent");
 		}
 
 		id_datums = palloc(sizeof(Datum) * bucket->nids);
-		for (int64 j = 0; j < bucket->nids; ++j)
+		for (int64 j = 0; j < bucket->nids; j++)
 			id_datums[j] = Int64GetDatum(bucket->ids[j]);
 		id_array = construct_array(id_datums, (int)bucket->nids, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
 		pfree(id_datums);
@@ -8353,147 +8587,8 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		initStringInfo(&sql);
 		ext_values[0] = Int32GetDatum(bucket->layer_id);
 		ext_values[1] = PointerGetDatum(id_array);
-
-		if (level > 0)
-		{
-			nargs = 3;
-			ext_values[2] = Int32GetDatum(bucket->topology_id);
-			appendStringInfo(
-			    &sql,
-			    "WITH RECURSIVE members(layer_id, topogeo_id) AS ("
-			    "  SELECT $1::integer, id "
-			    "  FROM pg_catalog.unnest($2::bigint[]) AS id "
-			    "  UNION "
-			    "  SELECT r.element_type, r.element_id "
-			    "  FROM members m "
-			    "  JOIN topology.layer l "
-			    "    ON l.topology_id = $3::integer "
-			    "   AND l.layer_id = m.layer_id "
-			    "   AND l.level > 0 "
-			    "  JOIN %1$s.relation r "
-			    "    ON r.topogeo_id = m.topogeo_id "
-			    "   AND r.layer_id = m.layer_id"
-			    "), "
-			    "leaf_rels AS ("
-			    "  SELECT DISTINCT r.element_type, r.element_id "
-			    "  FROM members m "
-			    "  JOIN topology.layer l "
-			    "    ON l.topology_id = $3::integer "
-			    "   AND l.layer_id = m.layer_id "
-			    "   AND l.level = 0 "
-			    "  JOIN %1$s.relation r "
-			    "    ON r.topogeo_id = m.topogeo_id "
-			    "   AND r.layer_id = m.layer_id"
-			    ") "
-			    "SELECT %2$s.ST_Extent(geom) FROM ("
-			    "  SELECT n.geom "
-			    "  FROM leaf_rels rel "
-			    "  JOIN %1$s.node n ON n.node_id = rel.element_id "
-			    "  WHERE rel.element_type = 1 "
-			    "  UNION ALL "
-			    "  SELECT e.geom "
-			    "  FROM leaf_rels rel "
-			    "  JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(rel.element_id) "
-			    "  WHERE rel.element_type = 2 "
-			    "  UNION ALL "
-			    "  SELECT f.mbr AS geom "
-			    "  FROM leaf_rels rel "
-			    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
-			    "  WHERE rel.element_type = 3 AND f.mbr IS NOT NULL "
-			    "  UNION ALL "
-			    "  SELECT e.geom "
-			    "  FROM leaf_rels rel "
-			    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
-			    "  JOIN %1$s.edge_data e ON (e.left_face = f.face_id OR e.right_face = f.face_id) "
-			    "  WHERE rel.element_type = 3 AND f.mbr IS NULL"
-			    ") AS sub",
-			    quoted_topo,
-			    quoted_postgis);
-		}
-		else if (feature_type == 1)
-		{
-			nargs = 2;
-			appendStringInfo(
-			    &sql,
-			    "SELECT %2$s.ST_Extent(n.geom) "
-			    "FROM %1$s.relation r "
-			    "JOIN %1$s.node n ON n.node_id = r.element_id "
-			    "WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 1",
-			    quoted_topo,
-			    quoted_postgis);
-		}
-		else if (feature_type == 2)
-		{
-			nargs = 2;
-			appendStringInfo(
-			    &sql,
-			    "SELECT %2$s.ST_Extent(e.geom) "
-			    "FROM %1$s.relation r "
-			    "JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(r.element_id) "
-			    "WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 2",
-			    quoted_topo,
-			    quoted_postgis);
-		}
-		else if (feature_type == 3)
-		{
-			nargs = 2;
-			appendStringInfo(
-			    &sql,
-			    "WITH rel_faces AS ("
-			    "  SELECT DISTINCT r.element_id AS face_id "
-			    "  FROM %1$s.relation r "
-			    "  WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2) AND r.element_type = 3"
-			    ") "
-			    "SELECT %2$s.ST_Extent(geom) FROM ("
-			    "  SELECT f.mbr AS geom "
-			    "  FROM rel_faces rf "
-			    "  JOIN %1$s.face f ON f.face_id = rf.face_id "
-			    "  WHERE f.mbr IS NOT NULL "
-			    "  UNION ALL "
-			    "  SELECT e.geom "
-			    "  FROM rel_faces rf "
-			    "  JOIN %1$s.face f ON f.face_id = rf.face_id "
-			    "  JOIN %1$s.edge_data e ON (e.left_face = f.face_id OR e.right_face = f.face_id) "
-			    "  WHERE f.mbr IS NULL"
-			    ") AS sub",
-			    quoted_topo,
-			    quoted_postgis);
-		}
-		else
-		{
-			nargs = 2;
-			appendStringInfo(
-			    &sql,
-			    "WITH rels AS ("
-			    "  SELECT DISTINCT r.element_type, r.element_id "
-			    "  FROM %1$s.relation r "
-			    "  WHERE r.layer_id = $1 AND r.topogeo_id = ANY($2)"
-			    ") "
-			    "SELECT %2$s.ST_Extent(geom) FROM ("
-			    "  SELECT n.geom "
-			    "  FROM rels rel "
-			    "  JOIN %1$s.node n ON n.node_id = rel.element_id "
-			    "  WHERE rel.element_type = 1 "
-			    "  UNION ALL "
-			    "  SELECT e.geom "
-			    "  FROM rels rel "
-			    "  JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(rel.element_id) "
-			    "  WHERE rel.element_type = 2 "
-			    "  UNION ALL "
-			    "  SELECT f.mbr AS geom "
-			    "  FROM rels rel "
-			    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
-			    "  WHERE rel.element_type = 3 AND f.mbr IS NOT NULL "
-			    "  UNION ALL "
-			    "  SELECT e.geom "
-			    "  FROM rels rel "
-			    "  JOIN %1$s.face f ON f.face_id = rel.element_id "
-			    "  JOIN %1$s.edge_data e ON (e.left_face = f.face_id OR e.right_face = f.face_id) "
-			    "  WHERE rel.element_type = 3 AND f.mbr IS NULL"
-			    ") AS sub",
-			    quoted_topo,
-			    quoted_postgis);
-		}
+		ext_values[2] = Int32GetDatum(bucket->topology_id);
+		nargs = topo_extent_build_bucket_sql(&sql, quoted_topo, quoted_postgis, level, feature_type);
 
 		spi_result = SPI_execute_with_args(sql.data, nargs, ext_argtypes, ext_values, NULL, false, 1);
 		pfree(sql.data);
@@ -8501,37 +8596,14 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		pfree(quoted_topo);
 
 		if (spi_result != SPI_OK_SELECT)
-		{
-			SPI_finish();
-			lwpgerror("Unexpected return (%d) executing topology extent query", spi_result);
-			PG_RETURN_NULL();
-		}
+			topo_extent_spi_error("Unexpected return (%d) executing topology extent query", spi_result);
 
 		if (SPI_processed > 0)
 		{
+			bool isnull;
 			Datum box_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 			if (!isnull)
-			{
-				GBOX box_aligned;
-				memset(&box_aligned, 0, sizeof(box_aligned));
-				memcpy(&box_aligned, DatumGetPointer(box_datum), offsetof(GBOX, zmin));
-				if (!has_box)
-				{
-					total_box = box_aligned;
-					has_box = true;
-				}
-				else
-				{
-					if (box_aligned.xmin < total_box.xmin)
-						total_box.xmin = box_aligned.xmin;
-					if (box_aligned.ymin < total_box.ymin)
-						total_box.ymin = box_aligned.ymin;
-					if (box_aligned.xmax > total_box.xmax)
-						total_box.xmax = box_aligned.xmax;
-					if (box_aligned.ymax > total_box.ymax)
-						total_box.ymax = box_aligned.ymax;
-				}
-			}
+				topo_extent_merge_box2d(box_datum, &total_box, &has_box);
 		}
 		SPI_freetuptable(SPI_tuptable);
 	}
@@ -8542,9 +8614,6 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 	if (!has_box)
 		PG_RETURN_NULL();
 
-	{
-		GBOX *result = (GBOX *)palloc0(sizeof(GBOX));
-		memcpy(result, &total_box, offsetof(GBOX, zmin));
-		PG_RETURN_POINTER(result);
-	}
+	/* total_box has zeroed z/m bounds; gbox_copy allocates sizeof(GBOX) >= box2d. */
+	PG_RETURN_POINTER(gbox_copy(&total_box));
 }
