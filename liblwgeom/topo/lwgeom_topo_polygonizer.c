@@ -36,6 +36,10 @@
 
 #include "lwgeom_geos.h"
 
+#include <float.h>
+#include <gmp.h>
+#include <math.h>
+
 /* An array of pointers to EDGERING structures */
 typedef struct LWT_ISO_EDGE_TABLE_T {
   LWT_ISO_EDGE *edges;
@@ -397,50 +401,391 @@ _lwt_BuildEdgeRing(__attribute__((__unused__)) LWT_TOPOLOGY *topo, LWT_ISO_EDGE_
   return ring;
 }
 
-static double
-_lwt_EdgeRingSignedArea(LWT_EDGERING_POINT_ITERATOR *it)
+static inline void
+_lwt_two_sum(double a, double b, double *x, double *y)
 {
-	POINT2D P1;
-	POINT2D P2;
-	POINT2D P3;
-	double sum = 0.0;
-	double x0, x, y1, y2;
-
-  if ( ! _lwt_EdgeRingIterator_next(it, &P1) ) return 0.0;
-  if ( ! _lwt_EdgeRingIterator_next(it, &P2) ) return 0.0;
-
-  LWDEBUG(2, "_lwt_EdgeRingSignedArea");
-
-  x0 = P1.x;
-  while ( _lwt_EdgeRingIterator_next(it, &P3)  )
-  {
-    x = P2.x - x0;
-    y1 = P3.y;
-    y2 = P1.y;
-    sum += x * (y2-y1);
-
-    /* Move forwards! */
-    P1 = P2;
-    P2 = P3;
-  }
-
-	return sum / 2.0;
+	double bvirt, avirt, bround, around;
+	*x = a + b;
+	bvirt = *x - a;
+	avirt = *x - bvirt;
+	bround = b - bvirt;
+	around = a - avirt;
+	*y = around + bround;
 }
 
+#ifndef FP_FAST_FMA
+static inline void
+_lwt_split(double a, double *hi, double *lo)
+{
+	const double splitter = 134217729.0; /* 2^27 + 1 */
+	/* Prevent FMA contraction on targets where FP_CONTRACT defaults on */
+	volatile double c = splitter * a;
+	double abig = c - a;
+	*hi = c - abig;
+	*lo = a - *hi;
+}
+#endif
+
+static inline int
+_lwt_two_prod_safe(double a, double b, double *x, double *y)
+{
+	if (a == 0.0 || b == 0.0)
+	{
+		*x = 0.0;
+		*y = 0.0;
+		return 1;
+	}
+	if (!isfinite(a) || !isfinite(b) || fabs(a) > 1e299 || fabs(b) > 1e299)
+		return 0;
+	*x = a * b;
+	if (!isfinite(*x) || fabs(*x) < 0x1p-969)
+		return 0;
+#ifdef FP_FAST_FMA
+	*y = fma(a, b, -(*x));
+#else
+	{
+		double ahi, alo, bhi, blo, err1, err2, err3;
+		_lwt_split(a, &ahi, &alo);
+		_lwt_split(b, &bhi, &blo);
+		err1 = *x - (ahi * bhi);
+		err2 = err1 - (alo * bhi);
+		err3 = err2 - (ahi * blo);
+		*y = (alo * blo) - err3;
+	}
+#endif
+	return isfinite(*y);
+}
+
+static int
+_lwt_grow_expansion(const double *e, int elen, double b, double *h)
+{
+	double q = b;
+	double sum, hh;
+	int hidx = 0;
+	int i;
+
+	for (i = 0; i < elen; i++)
+	{
+		_lwt_two_sum(q, e[i], &sum, &hh);
+		q = sum;
+		if (hh != 0.0)
+			h[hidx++] = hh;
+	}
+	if (q != 0.0 || hidx == 0)
+		h[hidx++] = q;
+	return hidx;
+}
+
+static int
+_lwt_compress_expansion(int elen, const double *e, double *h)
+{
+	double Q, q, hh;
+	int bottom = elen - 1;
+	int top = 0;
+	int i;
+
+	Q = e[elen - 1];
+	for (i = elen - 2; i >= 0; i--)
+	{
+		_lwt_two_sum(Q, e[i], &q, &hh);
+		if (hh != 0.0)
+		{
+			h[bottom--] = q;
+			Q = hh;
+		}
+		else
+		{
+			Q = q;
+		}
+	}
+	h[bottom] = Q;
+
+	Q = h[bottom];
+	for (i = bottom + 1; i < elen; i++)
+	{
+		_lwt_two_sum(h[i], Q, &q, &hh);
+		if (hh != 0.0)
+			h[top++] = hh;
+		Q = q;
+	}
+	if (Q != 0.0 || top == 0)
+		h[top++] = Q;
+	return top;
+}
+
+static int
+_lwt_edge_ring_is_ccw_mpq(LWT_EDGERING *ring, double *sa_out)
+{
+	LWT_EDGERING_POINT_ITERATOR *it;
+	POINT2D P1, P2, P3;
+	mpq_t sum, x0, x, y1, y2, dy, term;
+	int sgn;
+
+	it = _lwt_EdgeRingIterator_begin(ring);
+	if (!_lwt_EdgeRingIterator_next(it, &P1) || !_lwt_EdgeRingIterator_next(it, &P2))
+	{
+		lwfree(it);
+		*sa_out = 0.0;
+		return 0;
+	}
+	if (!isfinite(P1.x) || !isfinite(P1.y) || !isfinite(P2.x) || !isfinite(P2.y))
+	{
+		lwfree(it);
+		*sa_out = 0.0;
+		return 0;
+	}
+
+	mpq_init(sum);
+	mpq_init(x0);
+	mpq_init(x);
+	mpq_init(y1);
+	mpq_init(y2);
+	mpq_init(dy);
+	mpq_init(term);
+
+	mpq_set_ui(sum, 0, 1);
+	mpq_set_d(x0, P1.x);
+
+	while (_lwt_EdgeRingIterator_next(it, &P3))
+	{
+		if (!isfinite(P3.x) || !isfinite(P3.y))
+		{
+			lwfree(it);
+			mpq_clear(term);
+			mpq_clear(dy);
+			mpq_clear(y2);
+			mpq_clear(y1);
+			mpq_clear(x);
+			mpq_clear(x0);
+			mpq_clear(sum);
+			*sa_out = 0.0;
+			return 0;
+		}
+		mpq_set_d(x, P2.x);
+		mpq_sub(x, x, x0);
+		mpq_set_d(y2, P1.y);
+		mpq_set_d(y1, P3.y);
+		mpq_sub(dy, y2, y1);
+		mpq_mul(term, x, dy);
+		mpq_add(sum, sum, term);
+		P1 = P2;
+		P2 = P3;
+	}
+	lwfree(it);
+
+	sgn = mpq_sgn(sum);
+	*sa_out = mpq_get_d(sum) / 2.0;
+	if (!isfinite(*sa_out))
+		*sa_out = sgn < 0 ? -1.0 : (sgn > 0 ? 1.0 : 0.0);
+
+	mpq_clear(term);
+	mpq_clear(dy);
+	mpq_clear(y2);
+	mpq_clear(y1);
+	mpq_clear(x);
+	mpq_clear(x0);
+	mpq_clear(sum);
+
+	return sgn < 0 ? 1 : 0;
+}
+
+static int
+_lwt_edge_ring_is_ccw_exact(LWT_EDGERING *ring, double *sa_out)
+{
+	double exp_a[256];
+	double exp_b[256];
+	double *cur = exp_a;
+	double *nxt = exp_b;
+	int len = 1;
+	LWT_EDGERING_POINT_ITERATOR *it;
+	POINT2D P1, P2, P3;
+	double x0;
+
+	cur[0] = 0.0;
+	it = _lwt_EdgeRingIterator_begin(ring);
+	if (!_lwt_EdgeRingIterator_next(it, &P1) || !_lwt_EdgeRingIterator_next(it, &P2))
+	{
+		lwfree(it);
+		*sa_out = 0.0;
+		return 0;
+	}
+
+	x0 = P1.x;
+	while (_lwt_EdgeRingIterator_next(it, &P3))
+	{
+		double dx_hi, dx_lo, dy_hi, dy_lo;
+		double factors_x[2], factors_y[2];
+		int ix, iy;
+
+		if (!isfinite(P3.x) || !isfinite(P3.y))
+		{
+			lwfree(it);
+			*sa_out = 0.0;
+			return 0;
+		}
+
+		_lwt_two_sum(P2.x, -x0, &dx_hi, &dx_lo);
+		_lwt_two_sum(P1.y, -P3.y, &dy_hi, &dy_lo);
+		if (!isfinite(dx_hi) || !isfinite(dx_lo) || !isfinite(dy_hi) || !isfinite(dy_lo))
+		{
+			lwfree(it);
+			return _lwt_edge_ring_is_ccw_mpq(ring, sa_out);
+		}
+
+		factors_x[0] = dx_hi;
+		factors_x[1] = dx_lo;
+		factors_y[0] = dy_hi;
+		factors_y[1] = dy_lo;
+
+		for (ix = 0; ix < 2; ix++)
+		{
+			if (factors_x[ix] == 0.0)
+				continue;
+			for (iy = 0; iy < 2; iy++)
+			{
+				double phi, plo;
+				double terms[2];
+				int iterm;
+
+				if (factors_y[iy] == 0.0)
+					continue;
+
+				if (!_lwt_two_prod_safe(factors_x[ix], factors_y[iy], &phi, &plo))
+				{
+					lwfree(it);
+					return _lwt_edge_ring_is_ccw_mpq(ring, sa_out);
+				}
+
+				terms[0] = plo;
+				terms[1] = phi;
+				for (iterm = 0; iterm < 2; iterm++)
+				{
+					double *tmp;
+					if (terms[iterm] == 0.0)
+						continue;
+					len = _lwt_grow_expansion(cur, len, terms[iterm], nxt);
+					tmp = cur;
+					cur = nxt;
+					nxt = tmp;
+					if (!isfinite(cur[len - 1]))
+					{
+						lwfree(it);
+						return _lwt_edge_ring_is_ccw_mpq(ring, sa_out);
+					}
+					if (len >= 240)
+					{
+						len = _lwt_compress_expansion(len, cur, nxt);
+						tmp = cur;
+						cur = nxt;
+						nxt = tmp;
+						if (len >= 240)
+						{
+							lwfree(it);
+							return _lwt_edge_ring_is_ccw_mpq(ring, sa_out);
+						}
+					}
+				}
+			}
+		}
+
+		P1 = P2;
+		P2 = P3;
+	}
+	lwfree(it);
+
+	len = _lwt_compress_expansion(len, cur, nxt);
+	if (!isfinite(nxt[len - 1]))
+		return _lwt_edge_ring_is_ccw_mpq(ring, sa_out);
+
+	*sa_out = nxt[len - 1] / 2.0;
+	return (nxt[len - 1] < 0.0) ? 1 : 0;
+}
 
 /* Return 1 for true, 0 for false */
 static int
 _lwt_EdgeRingIsCCW(LWT_EDGERING *ring)
 {
-  double sa;
+	LWT_EDGERING_POINT_ITERATOR *it;
+	POINT2D P1, P2, P3;
+	double x0, sum = 0.0, abs_sum = 0.0;
+	size_t count = 0;
+	int needs_exact = 0;
+	double sa = 0.0;
+	int isccw;
 
-  LWDEBUGF(2, "_lwt_EdgeRingIsCCW, ring has %d elems", ring->size);
-  LWT_EDGERING_POINT_ITERATOR *it = _lwt_EdgeRingIterator_begin(ring);
-  sa = _lwt_EdgeRingSignedArea(it);
-  LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", sa);
-  lwfree(it);
-  if ( sa >= 0 ) return 0;
-  else return 1;
+	LWDEBUGF(2, "_lwt_EdgeRingIsCCW, ring has %d elems", ring->size);
+	it = _lwt_EdgeRingIterator_begin(ring);
+	if (!_lwt_EdgeRingIterator_next(it, &P1) || !_lwt_EdgeRingIterator_next(it, &P2))
+	{
+		lwfree(it);
+		LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", 0.0);
+		return 0;
+	}
+	if (!isfinite(P1.x) || !isfinite(P1.y) || !isfinite(P2.x) || !isfinite(P2.y))
+	{
+		lwfree(it);
+		LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", 0.0);
+		return 0;
+	}
+
+	x0 = P1.x;
+	while (_lwt_EdgeRingIterator_next(it, &P3))
+	{
+		double dx, dy, term;
+
+		if (!isfinite(P3.x) || !isfinite(P3.y))
+		{
+			lwfree(it);
+			LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", 0.0);
+			return 0;
+		}
+
+		dx = P2.x - x0;
+		dy = P1.y - P3.y;
+		term = dx * dy;
+		if (!isfinite(dx) || !isfinite(dy) || !isfinite(term) ||
+		    (dx != 0.0 && dy != 0.0 && fabs(term) < DBL_MIN))
+		{
+			needs_exact = 1;
+			break;
+		}
+
+		sum += term;
+		abs_sum += fabs(term);
+		if (!isfinite(sum) || !isfinite(abs_sum))
+		{
+			needs_exact = 1;
+			break;
+		}
+
+		count++;
+		P1 = P2;
+		P2 = P3;
+	}
+	lwfree(it);
+
+	if (!needs_exact)
+	{
+		if (abs_sum == 0.0)
+		{
+			LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", 0.0);
+			return 0;
+		}
+		if (count < 10000000)
+		{
+			double errbound = ((double)count + 8.0) * DBL_EPSILON * abs_sum;
+			if (isfinite(errbound) && errbound >= DBL_MIN && fabs(sum) > errbound)
+			{
+				sa = sum / 2.0;
+				LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", sa);
+				return sa < 0.0 ? 1 : 0;
+			}
+		}
+	}
+
+	isccw = _lwt_edge_ring_is_ccw_exact(ring, &sa);
+	LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", sa);
+	return isccw;
 }
 
 static int
@@ -518,7 +863,15 @@ _lwt_EdgeRingGetBbox(LWT_EDGERING *ring)
     {
       LWT_EDGERING_ELEM *elem = ring->elems[i];
       LWLINE *g = elem->edge->geom;
-      const GBOX *newbox = lwgeom_get_bbox(lwline_as_lwgeom(g));
+      GBOX edgebox;
+      const GBOX *newbox;
+
+      /* Compute double-precision bbox from vertices; g->bbox from GSERIALIZED is float32-quantized */
+      if (ptarray_calculate_gbox_cartesian(g->points, &edgebox) == LW_SUCCESS)
+	      newbox = &edgebox;
+      else
+	      newbox = lwgeom_get_bbox(lwline_as_lwgeom(g));
+
       if ( ! i ) ring->env = gbox_clone( newbox );
       else gbox_merge( newbox, ring->env );
     }

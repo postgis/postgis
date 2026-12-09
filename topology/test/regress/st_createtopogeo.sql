@@ -286,6 +286,62 @@ $$;
 select * from print_primitive_stats('T_quoted', 'T "q"');
 select null from ( select topology.DropTopology('T "q"') ) as dt;
 
+-- Catastrophic cancellation in polygonizer signed-area winding (#8)
+-- Forward and reversed cancellation ring
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_fwd', topology.st_createtopogeo('t', 'LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0)');
+select * from print_elements_count('T_cancel_fwd');
+select 'T_cancel_fwd_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_rev', topology.st_createtopogeo('t', ST_Reverse('LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0)'));
+select * from print_elements_count('T_cancel_rev');
+select 'T_cancel_rev_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Translated cancellation ring
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_trans', topology.st_createtopogeo('t', ST_Translate('LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0)', 1048576, 2097152));
+select * from print_elements_count('T_cancel_trans');
+select 'T_cancel_trans_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Power-of-two scaled cancellation ring
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_scale', topology.st_createtopogeo('t', ST_Scale('LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0)', 1024, 1024));
+select * from print_elements_count('T_cancel_scale');
+select 'T_cancel_scale_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Thin hole inside shell
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_hole', topology.st_createtopogeo('t', 'GEOMETRYCOLLECTION(LINESTRING(-10 -10, 100000010 -10, 100000010 100000010, -10 100000010, -10 -10), LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0))');
+select * from print_elements_count('T_cancel_hole');
+select 'T_cancel_hole_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Dangling excursions must stay zero-area
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_dangle', topology.st_createtopogeo('t', 'LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 100000000 100000001)');
+select * from print_elements_count('T_cancel_dangle');
+select 'T_cancel_dangle_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Cancellation ring with attached dangling edge
+select null from ( select topology.CreateTopology('t') > 0 ) as ct;
+select 'T_cancel_ring_dangle', topology.st_createtopogeo('t', 'GEOMETRYCOLLECTION(LINESTRING(0 0, 100000000 100000001, 100000001 100000002, 0 0), LINESTRING(100000001 100000002, 100000002 100000003))');
+select * from print_elements_count('T_cancel_ring_dangle');
+select 'T_cancel_ring_dangle_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
+-- Equivalent subdivided edges (explicit fine precision prevents auto-snap collapse)
+select null from ( select topology.CreateTopology('t', 0, 1e-12) > 0 ) as ct;
+select 'T_cancel_subdiv', topology.st_createtopogeo('t', 'MULTILINESTRING((0 0, 100000000 100000001), (100000000 100000001, 100000001 100000002), (100000001 100000002, 0 0))');
+select * from print_elements_count('T_cancel_subdiv');
+select 'T_cancel_subdiv_val', count(*) from topology.ValidateTopology('t');
+select null from ( select topology.DropTopology('t') ) as dt;
+
 -- clean up
 DROP FUNCTION print_isolated_nodes(text);
 DROP FUNCTION print_elements_count(text);

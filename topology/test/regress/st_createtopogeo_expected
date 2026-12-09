@@ -51,3 +51,27 @@ T_empty|node|t|f
 T_quoted|edge_data|t|t
 T_quoted|face|t|t
 T_quoted|node|t|t
+T_cancel_fwd|Topology t populated
+T_cancel_fwd|1 nodes|1 edges|1 faces
+T_cancel_fwd_val|0
+T_cancel_rev|Topology t populated
+T_cancel_rev|1 nodes|1 edges|1 faces
+T_cancel_rev_val|0
+T_cancel_trans|Topology t populated
+T_cancel_trans|1 nodes|1 edges|1 faces
+T_cancel_trans_val|0
+T_cancel_scale|Topology t populated
+T_cancel_scale|1 nodes|1 edges|1 faces
+T_cancel_scale_val|0
+T_cancel_hole|Topology t populated
+T_cancel_hole|2 nodes|2 edges|2 faces
+T_cancel_hole_val|0
+T_cancel_dangle|Topology t populated
+T_cancel_dangle|3 nodes|2 edges|0 faces
+T_cancel_dangle_val|0
+T_cancel_ring_dangle|Topology t populated
+T_cancel_ring_dangle|2 nodes|2 edges|1 faces
+T_cancel_ring_dangle_val|0
+T_cancel_subdiv|Topology t populated
+T_cancel_subdiv|3 nodes|3 edges|1 faces
+T_cancel_subdiv_val|0

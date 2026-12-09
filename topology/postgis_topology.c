@@ -43,6 +43,7 @@
 #include "lwgeom_log.h"
 #include "lwgeom_pg.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdarg.h>
 
@@ -4587,22 +4588,27 @@ cb_updateTopoGeomEdgeHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELE
 	return 1;
 }
 
-/* Return pointer to closest edge.
- * NULL if no edges are in the topology (*numelems=0).
- * or there's an error (*numedges=UINT64_MAX)
+/* Return pointer to closest candidate edge(s) within float8 KNN tie tolerance.
+ * NULL if no edges are in the topology (*numedges=0),
+ * or there's an error (*numedges=UINT64_MAX).
  */
 static LWT_ISO_EDGE *
 cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *numedges, int fields)
 {
 	MemoryContext oldcontext = CurrentMemoryContext;
-	HeapTuple row;
-	int spi_result;
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 	GSERIALIZED *pts;
 	Datum values[1];
 	Oid argtypes[1];
-	LWT_ISO_EDGE *edges;
+	Portal portal;
+	int cursor_opts = 0;
+	LWT_ISO_EDGE *edges = NULL;
+	uint64_t count = 0;
+	uint64_t cap = 0;
+	double scale = 1.0;
+	double d0 = 0.0;
+	bool have_d0 = false;
 
 	pts = geometry_serialize(lwpoint_as_lwgeom(pt));
 	if (!pts)
@@ -4612,19 +4618,23 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 		return NULL;
 	}
 
-	initStringInfo(sql);
+	if (pt->point && pt->point->npoints > 0)
+	{
+		const POINT2D *qp = getPoint2d_cp(pt->point, 0);
+		scale = FP_MAX(scale, FP_MAX(fabs(qp->x), fabs(qp->y)));
+	}
 
-	/* we want ORDER BY geom <-> $1, edge_id LIMIT 1, but it confuses the query planner */
+	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
-	addEdgeFields(sql, fields, 0);
-	appendStringInfoString(sql, " FROM (SELECT ");
-	/* make sure to read edge_id in the subquery without changing the returned fields */
-	addEdgeFields(sql, fields | LWT_COL_EDGE_EDGE_ID, 0);
+	if (fields)
+	{
+		addEdgeFields(sql, fields, 0);
+		appendStringInfoString(sql, ", ");
+	}
 	appendStringInfo(sql,
+			 "geom <-> $1 AS _knn_dist"
 			 " FROM %s.edge_data"
-			 " ORDER BY geom <-> $1 ASC"
-			 " FETCH FIRST 1 ROW WITH TIES) AS closest_edges"
-			 " ORDER BY edge_id ASC LIMIT 1",
+			 " ORDER BY geom <-> $1 ASC",
 			 topo->quoted_name);
 
 	POSTGIS_DEBUGF(1, "cb_getClosestEdge query: %s", sql->data);
@@ -4632,33 +4642,120 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	values[0] = PointerGetDatum(pts);
 	argtypes[0] = topo->geometryOID;
 
-	spi_result = SPI_execute_with_args(sql->data, 1, argtypes, values, NULL, !topo->be_data->data_changed, 1);
+#ifdef CURSOR_OPT_NO_SCROLL
+	cursor_opts |= CURSOR_OPT_NO_SCROLL;
+#endif
+#ifdef CURSOR_OPT_FAST_PLAN
+	cursor_opts |= CURSOR_OPT_FAST_PLAN;
+#endif
+
+	portal = SPI_cursor_open_with_args(NULL,
+					   sql->data,
+					   1,
+					   argtypes,
+					   values,
+					   NULL,
+					   !topo->be_data->data_changed,
+					   cursor_opts);
 	MemoryContextSwitchTo(oldcontext); /* switch back */
 	pfree(pts);                        /* not needed anymore */
-	if (spi_result != SPI_OK_SELECT)
+	if (!portal)
 	{
-		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql->data);
+		cberror(topo->be_data, "SPI_cursor_open_with_args failed for getClosestEdge: %s", sql->data);
 		pfree(sqldata.data);
 		*numedges = UINT64_MAX;
 		return NULL;
 	}
+	pfree(sqldata.data);
 
-	if (SPI_processed == 0)
+	for (;;)
 	{
-		/* No edges in topology, point is in universal face */
-		pfree(sqldata.data);
-		*numedges = 0;
-		return NULL;
+		HeapTuple row;
+		TupleDesc rowdesc;
+		bool isnull;
+		Datum dat;
+		double row_dist;
+		LWT_ISO_EDGE edge;
+
+		CHECK_FOR_INTERRUPTS();
+		SPI_cursor_fetch(portal, true, 1);
+		MemoryContextSwitchTo(oldcontext);
+
+		if (SPI_processed == 0)
+		{
+			if (SPI_tuptable)
+				SPI_freetuptable(SPI_tuptable);
+			break;
+		}
+
+		rowdesc = SPI_tuptable->tupdesc;
+		row = SPI_tuptable->vals[0];
+		dat = SPI_getbinval(row, rowdesc, rowdesc->natts, &isnull);
+		if (isnull)
+		{
+			if (have_d0)
+			{
+				SPI_freetuptable(SPI_tuptable);
+				break;
+			}
+			row_dist = INFINITY;
+		}
+		else
+		{
+			row_dist = DatumGetFloat8(dat);
+		}
+
+		memset(&edge, 0, sizeof(edge));
+		fillEdgeFields(&edge, row, rowdesc, fields);
+		SPI_freetuptable(SPI_tuptable);
+
+		if (edge.geom)
+		{
+			const GBOX *eb = lwgeom_get_bbox(lwline_as_lwgeom(edge.geom));
+			if (eb)
+			{
+				scale = FP_MAX(scale, FP_MAX(fabs(eb->xmin), fabs(eb->xmax)));
+				scale = FP_MAX(scale, FP_MAX(fabs(eb->ymin), fabs(eb->ymax)));
+			}
+		}
+
+		if (!have_d0)
+		{
+			d0 = row_dist;
+			have_d0 = true;
+		}
+		else
+		{
+			double d_cutoff = d0 + fmax(d0 * 1e-11, 65536.0 * DBL_EPSILON * scale);
+			if (!(row_dist <= d_cutoff))
+			{
+				if (edge.geom)
+					lwline_free(edge.geom);
+				break;
+			}
+		}
+
+		if (count == cap)
+		{
+			uint64_t new_cap = cap ? cap * 2 : 4;
+			if (edges)
+			{
+				edges = repalloc(edges, sizeof(LWT_ISO_EDGE) * new_cap);
+				memset(edges + cap, 0, sizeof(LWT_ISO_EDGE) * (new_cap - cap));
+			}
+			else
+			{
+				edges = palloc0(sizeof(LWT_ISO_EDGE) * new_cap);
+			}
+			cap = new_cap;
+		}
+		edges[count++] = edge;
+		if (isnull)
+			break;
 	}
 
-	/* Got closest edge, return it */
-	*numedges = 1;
-
-	edges = palloc0(sizeof(LWT_ISO_EDGE));
-	row = SPI_tuptable->vals[0];
-	fillEdgeFields(edges, row, SPI_tuptable->tupdesc, fields);
-	SPI_freetuptable(SPI_tuptable);
-
+	SPI_cursor_close(portal);
+	*numedges = count;
 	return edges;
 }
 

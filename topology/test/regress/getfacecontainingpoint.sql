@@ -138,3 +138,132 @@ ORDER BY id;
 
 
 SELECT NULL FROM topology.DropTopology('city_data');
+
+-- Robust boundary incidence & side/angle checks under cancellation (#17)
+SELECT NULL FROM topology.CreateTopology('gfcp_cancel', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('gfcp_cancel',
+  'POLYGON((0 0, 200000002 200000004, 200000002 200000014, 0 10, 0 0))');
+SELECT 'c_in', topology.GetFaceContainingPoint('gfcp_cancel', 'POINT(100000000 100000001)');
+SELECT 'c_out', topology.GetFaceContainingPoint('gfcp_cancel', 'POINT(100000001 100000001)');
+SELECT 'c_bnd', topology.GetFaceContainingPoint('gfcp_cancel', 'POINT(100000001 100000002)');
+SELECT 'c_ulp_in', topology.GetFaceContainingPoint('gfcp_cancel',
+  ST_MakePoint(100000001, 100000002 + power(2.0, -26)));
+SELECT 'c_ulp_out', topology.GetFaceContainingPoint('gfcp_cancel',
+  ST_MakePoint(100000001, 100000002 - power(2.0, -26)));
+SELECT NULL FROM topology.DropTopology('gfcp_cancel');
+
+-- Nearest-vertex convex & concave turn cases under cancellation
+SELECT NULL FROM topology.CreateTopology('gfcp_vertex', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('gfcp_vertex',
+  'POLYGON((0 0, 100000000 100000001, 200000002 200000002, 200000002 200000012, 0 10, 0 0))');
+SELECT 'v_out', topology.GetFaceContainingPoint('gfcp_vertex', 'POINT(100000000 100000000)');
+SELECT 'v_ulp_in', topology.GetFaceContainingPoint('gfcp_vertex',
+  ST_MakePoint(100000000, 100000001 + power(2.0, -26)));
+SELECT 'v_ulp_out', topology.GetFaceContainingPoint('gfcp_vertex',
+  ST_MakePoint(100000000, 100000001 - power(2.0, -26)));
+SELECT 'v_bnd', topology.GetFaceContainingPoint('gfcp_vertex', 'POINT(100000000 100000001)');
+SELECT NULL FROM topology.DropTopology('gfcp_vertex');
+
+SELECT NULL FROM topology.CreateTopology('gfcp_concave', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('gfcp_concave',
+  'POLYGON((0 0, 100000000 100000000, 200000000 200000002, 200000000 200000012, 0 10, 0 0))');
+SELECT 'vc_in', topology.GetFaceContainingPoint('gfcp_concave', 'POINT(100000000 100000001)');
+SELECT 'vc_ulp_out', topology.GetFaceContainingPoint('gfcp_concave',
+  ST_MakePoint(100000000, 100000000 - power(2.0, -26)));
+SELECT NULL FROM topology.DropTopology('gfcp_concave');
+
+-- Edge reversal, translation, and scaling
+SELECT NULL FROM topology.CreateTopology('gfcp_rev', 0);
+SELECT NULL FROM topology.TopoGeo_addLineString('gfcp_rev',
+  ST_Reverse('LINESTRING(0 0, 200000002 200000004, 200000002 200000014, 0 10, 0 0)'));
+SELECT NULL FROM topology.Polygonize('gfcp_rev');
+SELECT 'rev_in', topology.GetFaceContainingPoint('gfcp_rev', 'POINT(100000000 100000001)');
+SELECT 'rev_out', topology.GetFaceContainingPoint('gfcp_rev', 'POINT(100000001 100000001)');
+SELECT 'rev_bnd', topology.GetFaceContainingPoint('gfcp_rev', 'POINT(100000001 100000002)');
+SELECT NULL FROM topology.DropTopology('gfcp_rev');
+
+SELECT NULL FROM topology.CreateTopology('gfcp_trans', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('gfcp_trans',
+  ST_Translate('POLYGON((0 0, 200000002 200000004, 200000002 200000014, 0 10, 0 0))', 1048576, 2097152));
+SELECT 'tr_in', topology.GetFaceContainingPoint('gfcp_trans',
+  ST_Translate('POINT(100000000 100000001)', 1048576, 2097152));
+SELECT 'tr_out', topology.GetFaceContainingPoint('gfcp_trans',
+  ST_Translate('POINT(100000001 100000001)', 1048576, 2097152));
+SELECT NULL FROM topology.DropTopology('gfcp_trans');
+
+SELECT NULL FROM topology.CreateTopology('gfcp_scale', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('gfcp_scale',
+  ST_Scale('POLYGON((0 0, 200000002 200000004, 200000002 200000014, 0 10, 0 0))', 1024, 1024));
+SELECT 'sc_in', topology.GetFaceContainingPoint('gfcp_scale',
+  ST_Scale('POINT(100000000 100000001)', 1024, 1024));
+SELECT 'sc_out', topology.GetFaceContainingPoint('gfcp_scale',
+  ST_Scale('POINT(100000001 100000001)', 1024, 1024));
+SELECT NULL FROM topology.DropTopology('gfcp_scale');
+
+-- Cross-edge candidate resolution when lower-ID non-incident edge cancels to ST_Distance = 0
+SELECT NULL FROM topology.CreateTopology('pr1313_boundary', 0);
+SELECT NULL FROM topology.TopoGeo_addPolygon('pr1313_boundary',
+  'POLYGON((0 0, 100000001 100000002, 100000000 100000001, 0 10, 0 0))');
+SELECT 'pre_node', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000000 100000001)');
+SELECT 'pre_seg', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000000.75 100000001.75)');
+SELECT 'pre_in', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000002.5 50000005.5)');
+SELECT 'pre_out', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000001 100000001)');
+SELECT NULL FROM topology.ST_ModEdgeSplit('pr1313_boundary', 1, 'POINT(100000001 100000002)');
+SELECT NULL FROM topology.ST_ModEdgeSplit('pr1313_boundary', 2, 'POINT(100000000 100000001)');
+SELECT 'post_node', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000000 100000001)');
+SELECT 'post_seg', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000000.75 100000001.75)');
+SELECT 'post_in', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000002.5 50000005.5)');
+SELECT 'post_out', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000001 100000001)');
+SELECT 'post_above', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(100000000 100000002)');
+SELECT 'post_mid_in', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000000 50000001)');
+SELECT 'post_mid_out', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000000 50000000)');
+-- Dangling edge inside face 1 tying at ST_Distance = 0 with lower-ID boundary edge 1
+SELECT NULL FROM topology.ST_AddIsoNode('pr1313_boundary', 1, 'POINT(50000000 50000000.5)');
+SELECT NULL FROM topology.ST_AddIsoNode('pr1313_boundary', 1, 'POINT(50000000 50000002)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('pr1313_boundary', 4, 5, 'LINESTRING(50000000 50000000.5, 50000000 50000002)');
+SELECT 'dng_tie_node', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000000 50000000.5)');
+SELECT 'dng_tie_mid', topology.GetFaceContainingPoint('pr1313_boundary', 'POINT(50000000 50000001.25)');
+SELECT NULL FROM topology.DropTopology('pr1313_boundary');
+
+-- Reversed edge directions + swapped edge-ID ordering (lower-ID non-incident edge tying at 0)
+SELECT NULL FROM topology.CreateTopology('pr1313_rev', 0);
+SELECT NULL FROM topology.ST_AddIsoNode('pr1313_rev', 0, 'POINT(0 0)');
+SELECT NULL FROM topology.ST_AddIsoNode('pr1313_rev', 0, 'POINT(100000001 100000002)');
+SELECT NULL FROM topology.ST_AddIsoNode('pr1313_rev', 0, 'POINT(100000000 100000001)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('pr1313_rev', 2, 1, 'LINESTRING(100000001 100000002, 0 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('pr1313_rev', 3, 2, 'LINESTRING(100000000 100000001, 100000001 100000002)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('pr1313_rev', 1, 3, 'LINESTRING(0 0, 0 10, 100000000 100000001)');
+SELECT 'rev2_node', topology.GetFaceContainingPoint('pr1313_rev', 'POINT(100000000 100000001)');
+SELECT 'rev2_seg', topology.GetFaceContainingPoint('pr1313_rev', 'POINT(100000000.75 100000001.75)');
+SELECT 'rev2_out', topology.GetFaceContainingPoint('pr1313_rev', 'POINT(100000001 100000001)');
+SELECT 'rev2_in', topology.GetFaceContainingPoint('pr1313_rev', 'POINT(50000002.5 50000005.5)');
+SELECT NULL FROM topology.DropTopology('pr1313_rev');
+
+-- Outside-extent query on 2,000+ disconnected edges must use bounded GiST KNN cursor
+SELECT NULL FROM topology.CreateTopology('gfcp_far_bounded', 0);
+SELECT 'far_bounded_edges', count(*) FROM (
+  SELECT topology.TopoGeo_addLineString(
+    'gfcp_far_bounded',
+    format('LINESTRING(%s %s, %s %s)',
+           (g % 50) * 1.0, (g / 50) * 1.0,
+           (g % 50) * 1.0 + 0.25, (g / 50) * 1.0)
+  )
+  FROM generate_series(0, 2099) g
+) s;
+ANALYZE gfcp_far_bounded.edge_data;
+
+BEGIN;
+CREATE TEMP TABLE _gfcp_far_before AS
+SELECT seq_tup_read, idx_tup_fetch
+FROM pg_stat_xact_user_tables
+WHERE schemaname = 'gfcp_far_bounded' AND relname = 'edge_data';
+SELECT 'far_bounded_face',
+       topology.GetFaceContainingPoint('gfcp_far_bounded', ST_Point(-1000000, -1000000));
+SELECT 'far_bounded_stats',
+       (a.seq_tup_read - b.seq_tup_read) = 0 AS no_seq_scan,
+       (a.idx_tup_fetch - b.idx_tup_fetch) < 20 AS bounded_idx_fetch
+FROM _gfcp_far_before b, pg_stat_xact_user_tables a
+WHERE a.schemaname = 'gfcp_far_bounded' AND a.relname = 'edge_data';
+DROP TABLE _gfcp_far_before;
+COMMIT;
+SELECT NULL FROM topology.DropTopology('gfcp_far_bounded');

@@ -43,3 +43,41 @@ t15|6
 t16|3
 t17|5
 t18|8
+c_in|1
+c_out|0
+ERROR:  Two or more faces found
+c_ulp_in|1
+c_ulp_out|0
+v_out|0
+v_ulp_in|1
+v_ulp_out|0
+ERROR:  Two or more faces found
+vc_in|1
+vc_ulp_out|0
+rev_in|1
+rev_out|0
+ERROR:  Two or more faces found
+tr_in|1
+tr_out|0
+sc_in|1
+sc_out|0
+ERROR:  Two or more faces found
+ERROR:  Two or more faces found
+pre_in|1
+pre_out|0
+ERROR:  Two or more faces found
+ERROR:  Two or more faces found
+post_in|1
+post_out|0
+post_above|0
+post_mid_in|1
+post_mid_out|0
+dng_tie_node|1
+dng_tie_mid|1
+ERROR:  Two or more faces found
+ERROR:  Two or more faces found
+rev2_out|0
+rev2_in|1
+far_bounded_edges|2100
+far_bounded_face|0
+far_bounded_stats|t|t
