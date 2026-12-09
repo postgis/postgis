@@ -1,0 +1,38 @@
+point_layer|1
+line_layer|2
+parent_layer|3
+parent-block|t
+parent-still-registered|t
+#1185.drop-parent-column|Layer 3 (public.t1185_parent.g_parent) dropped
+dependent-view-blocks-drop|t
+dependent-view-state-preserved|t
+#1185.empty|public.t1185_empty dropped.
+#1185.null|t
+temp-layer|4
+#1185.temp|t
+temp-name-resolved|t
+search-path-layer|6
+#1185.empty-search-path-qualified|public.t1185_search_path dropped.
+search-path-dropped|t
+before|t|t
+#1185.drop|public.t1185f dropped.
+after|t|t|t
+partition_layer|7
+ERROR:  Cannot drop partitioned table public.t1185_partitioned with TopoGeometry layers
+partition-and-layer-preserved|t
+#1185.drop-partition-child|public.t1185_partition dropped.
+partition-child-dropped|t
+self-child-layer|20
+self-parent-layer|10
+#1185.drop-self-hier|public.t1185_self dropped.
+self-hier-cleaned|t
+manual-layer|22
+#1185.drop-manual|public.t1185_manual dropped.
+manual-cleaned|t
+temp-manual-layer|23
+#1185.drop-temp-manual|t
+temp-manual-cleaned|t
+#1185.drop-nonexistent|public.t1185_missing dropped.
+special-layer|25
+#1185.drop-special|"s""1.a"."a.b""c" dropped.
+special-cleaned|t

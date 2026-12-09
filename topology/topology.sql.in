@@ -326,6 +326,9 @@ CREATE TABLE topology.layer (
   PRIMARY KEY(topology_id, layer_id)
 );
 
+CREATE INDEX layer_topology_child_idx ON topology.layer(topology_id, child_id)
+  WHERE child_id IS NOT NULL;
+
 CREATE TRIGGER layer_integrity_checks BEFORE UPDATE OR DELETE
 ON topology.layer FOR EACH ROW EXECUTE PROCEDURE topology.LayerTrigger();
 
@@ -649,6 +652,145 @@ $BODY$
 LANGUAGE 'plpgsql' VOLATILE;
 --
 --} DropTopoGeometryColumn
+
+--{
+--  DropTopoGeometryTable(schema, table)
+--
+--  Drop a table with TopoGeometry columns, unregistering its associated
+--  layers and cleaning topology relation records.
+--
+-- Availability: 3.8.0
+--
+CREATE OR REPLACE FUNCTION topology.DropTopoGeometryTable(schema varchar, tbl varchar)
+  RETURNS text
+AS
+$BODY$
+DECLARE
+  rec RECORD;
+  dependent_layer RECORD;
+  real_schema name;
+  real_table name;
+  cand_schema name;
+  cand_table name;
+  relkind char;
+  table_oid oid;
+  sql TEXT;
+BEGIN
+  IF schema = '' THEN
+    real_schema := current_schema();
+    IF real_schema IS NULL THEN
+      RAISE EXCEPTION 'No schema has been selected';
+    END IF;
+  ELSE
+    real_schema := schema;
+  END IF;
+
+  table_oid := to_regclass(format('%I.%I', real_schema, tbl));
+  IF table_oid IS NOT NULL THEN
+    SELECT n.nspname, c.relname, c.relkind
+      INTO cand_schema, cand_table, relkind
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.oid = table_oid;
+    IF FOUND THEN
+      real_schema := cand_schema;
+      tbl := cand_table;
+    ELSE
+      table_oid := NULL;
+      relkind := NULL;
+    END IF;
+  END IF;
+
+  IF table_oid IS NULL THEN
+    IF real_schema = 'pg_temp' AND pg_my_temp_schema() <> 0 THEN
+      SELECT nspname INTO real_schema
+        FROM pg_namespace
+        WHERE oid = pg_my_temp_schema();
+    END IF;
+    real_table := tbl;
+    tbl := real_table;
+  END IF;
+
+  IF relkind = 'p' THEN
+    RAISE EXCEPTION
+      'Cannot drop partitioned table %.% with TopoGeometry layers',
+      real_schema, tbl;
+  END IF;
+
+  -- Acquire table lock before topology.layer row locks to match
+  -- AddTopoGeometryColumn's lock order (ALTER TABLE then FOR KEY SHARE)
+  -- and prevent concurrent column registration before DROP TABLE.
+  IF relkind = 'r' THEN
+    BEGIN
+      EXECUTE format('LOCK TABLE %I.%I IN ACCESS EXCLUSIVE MODE', real_schema, tbl);
+    EXCEPTION
+      WHEN undefined_table THEN
+        relkind := NULL;
+    END;
+  END IF;
+
+  -- Serialize with hierarchical-layer registration. AddTopoGeometryColumn
+  -- takes KEY SHARE on the child row; UPDATE waits for it and vice versa.
+  PERFORM 1 FROM topology.layer
+    WHERE schema_name = real_schema AND table_name = tbl
+    ORDER BY topology_id, layer_id
+    FOR UPDATE;
+
+  SELECT parent_layer.topology_id, parent_layer.layer_id, parent_layer.schema_name,
+    parent_layer.table_name, parent_layer.feature_column, child_layer.layer_id AS child_layer_id
+  INTO dependent_layer
+  FROM topology.layer child_layer
+  JOIN topology.layer parent_layer
+    ON parent_layer.topology_id = child_layer.topology_id
+    AND parent_layer.child_id = child_layer.layer_id
+  WHERE child_layer.schema_name = real_schema
+    AND child_layer.table_name = tbl
+    AND NOT (
+      parent_layer.schema_name = real_schema
+      AND parent_layer.table_name = tbl
+    )
+  ORDER BY parent_layer.topology_id, parent_layer.layer_id
+  LIMIT 1;
+
+  IF FOUND THEN
+    RAISE EXCEPTION
+      'Cannot drop %.% because layer % is referenced by hierarchical layer % (%.%.%)',
+      real_schema, tbl, dependent_layer.child_layer_id, dependent_layer.layer_id,
+      dependent_layer.schema_name, dependent_layer.table_name,
+      dependent_layer.feature_column;
+  END IF;
+
+  -- Drop the table first with RESTRICT so dependent views are not removed
+  -- by DropTopoGeometryColumn's CASCADE behavior.
+  sql := format('DROP TABLE IF EXISTS %I.%I RESTRICT', real_schema, tbl);
+  EXECUTE sql;
+
+  FOR rec IN
+    SELECT feature_column
+    FROM topology.layer
+    WHERE schema_name = real_schema
+    AND table_name = tbl
+    ORDER BY level DESC, layer_id DESC
+  LOOP
+    PERFORM topology.DropTopoGeometryColumn(real_schema::varchar, tbl, rec.feature_column::varchar);
+  END LOOP;
+
+  RETURN format('%I.%I dropped.', real_schema, tbl);
+END;
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE STRICT;
+
+--
+-- DropTopoGeometryTable(table)
+--
+CREATE OR REPLACE FUNCTION topology.DropTopoGeometryTable(tbl varchar)
+  RETURNS text
+AS
+$$
+  SELECT topology.DropTopoGeometryTable('', $1);
+$$ LANGUAGE 'sql' VOLATILE STRICT;
+--
+--} DropTopoGeometryTable
 
 --
 -- CreateTopoGeom(topology_name, topogeom_type, layer_id, elements, tg_id)

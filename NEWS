@@ -68,6 +68,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           side-effect edge splits while loading lines (Darafei Praliaskouski)
  - #5715, GT-1205, Add configure --without-comments to skip generated SQL
           comments (Darafei Praliaskouski)
+ - #1185, GT-410, [topology] Simplify TopoGeometry table removal
+          (Darafei Praliaskouski)
  - #5314, GT-382, [topology] Add ST_Extent aggregate for TopoGeometry
           (Darafei Praliaskouski)
  - #5932, #5933, GT-430, [topology] Add a TopoElementArray constructor and
