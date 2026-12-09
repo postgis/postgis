@@ -209,6 +209,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1303, [topology] Filter RemoveUnusedPrimitives relation lookups by
+          element_type so mixed collections retain valid nodes and edges
+          (Darafei Praliaskouski)
  - #5930, #5931, [topology] Avoid spurious non-boundary intersections from
           imprecise noding, endpoint snap drift, and co-snapped parallel edges
           in TopoGeo_AddLineString (reported by Lars Aksel Opsahl; fixed by

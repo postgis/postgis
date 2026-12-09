@@ -70,6 +70,7 @@ BEGIN
         AND l.topology_id = $2
         AND l.child_id IS NULL
         AND l.feature_type IN (2, 4)
+        AND r.element_type = 2
         AND r.element_id in ( e.edge_id, -e.edge_id )
       )
     $$,
@@ -429,6 +430,7 @@ BEGIN
         AND l.feature_type IN (3, 4)
         AND l.child_id IS NULL
         AND r.layer_id = l.layer_id
+        AND r.element_type = 3
         AND r.element_id = ANY (mf.merge)
         RETURNING
           r.topogeo_id,
@@ -546,7 +548,8 @@ BEGIN
         WHERE r.layer_id = l.layer_id
         AND l.topology_id = $2
         AND l.child_id IS NULL
-        AND l.feature_type = 1
+        AND l.feature_type IN (1, 4)
+        AND r.element_type = 1
         AND r.element_id = n.node_id
       )
     $$,
