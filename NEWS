@@ -99,6 +99,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #4861, GT-415, [topology] Add PointOnFace helper for topology faces
           (Darafei Praliaskouski)
+ - #2023, GT-427, AddGeometryColumn and AddTopoGeometryColumn accept table
+          references as regclass values (Darafei Praliaskouski)
 
 * Performance *
 
