@@ -3770,6 +3770,7 @@ and is thus usable to build edge ring linking.
 					<funcdef>table(seg_edge bigint, segno int, vert_edge bigint, vertno int, vert_geom geometry) <function>FindVertexSegmentPairsBelowDistance</function></funcdef>
 					<paramdef><type>varchar </type> <parameter>atopology</parameter></paramdef>
 					<paramdef><type>float8 </type> <parameter>tolerance</parameter></paramdef>
+					<paramdef choice="opt"><type>boolean </type> <parameter>exclude_shared_node = false</parameter></paramdef>
 					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
@@ -3794,6 +3795,9 @@ The tolerance is independent of the one the topology was built with. With a
 larger tolerance the function also reports vertices that lie closer than
 that to a node where their edge meets another edge, since they are within the
 tolerance of a segment of that other edge incident to the node.
+Pass <varname>exclude_shared_node</varname> as <literal>true</literal> to
+exclude pairs where the two edges share a node and the vertex lies within
+<varname>tolerance</varname> of that shared node.
                 </para>
 
                 <para>
@@ -3804,6 +3808,7 @@ splitting an edge there can give more.
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="3.7">Availability: 3.7</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added the optional <varname>exclude_shared_node</varname> parameter.</para>
 			</refsection>
 
 			<refsection>

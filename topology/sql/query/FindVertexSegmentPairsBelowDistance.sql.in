@@ -8,13 +8,18 @@
 -- FROM topo.edge, LATERAL topology.findVertexSegmentPairsBelowDistance('topo', 1e-6) v
 -- WHERE edge_id = v.vert_edge;
 --
-CREATE OR REPLACE FUNCTION topology.findVertexSegmentPairsBelowDistance(toponame varchar, tolerance float8)
+-- Changed: 3.8.0 add exclude_shared_node parameter
+CREATE OR REPLACE FUNCTION topology.findVertexSegmentPairsBelowDistance(
+  toponame varchar,
+  tolerance float8,
+  exclude_shared_node boolean DEFAULT false
+)
 RETURNS TABLE (seg_edge bigint, segno int, vert_edge bigint, vertno int, vert_geom geometry)
 AS $BODY$
 DECLARE
   sql text;
 BEGIN
-  sql := format($$
+  sql := pg_catalog.format($$
     SELECT
       e1.edge_id::bigint seg_edge,
       s.path[1] segno,
@@ -39,6 +44,24 @@ BEGIN
     toponame,
     tolerance
   );
+
+  IF exclude_shared_node THEN
+    sql := sql || pg_catalog.format($$
+      AND NOT (
+        (
+          (e1.start_node = e2.start_node OR e1.start_node = e2.end_node)
+          AND ST_Distance(p.geom, ST_StartPoint(e1.geom)) < %1$L
+        )
+        OR
+        (
+          (e1.end_node = e2.start_node OR e1.end_node = e2.end_node)
+          AND ST_Distance(p.geom, ST_EndPoint(e1.geom)) < %1$L
+        )
+      )
+    $$,
+    tolerance
+    );
+  END IF;
 
   RETURN QUERY EXECUTE sql;
 END;
