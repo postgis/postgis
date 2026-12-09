@@ -26,6 +26,8 @@
 static jmp_buf empty_compound_error_jmp;
 static int expecting_empty_compound_error;
 
+static void empty_compound_errorreporter(const char *fmt, va_list ap) __attribute__ ((format (printf, 1, 0)));
+
 static void
 empty_compound_errorreporter(const char *fmt, va_list ap)
 {
