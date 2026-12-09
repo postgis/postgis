@@ -15,10 +15,53 @@
 --
 --  Overloaded spatial predicates for TopoGeometry inputs
 --
+--   OPERATOR &&(TopoGeometry, TopoGeometry)
+--   FUNCTION overlaps(TopoGeometry, TopoGeometry)
 --   FUNCTION intersects(TopoGeometry, TopoGeometry)
 --   FUNCTION equals(TopoGeometry, TopoGeometry)
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+--{
+-- _bbox(TopoGeometry)
+--
+-- Returns a conservative 2D bounding box geometry for a TopoGeometry.
+-- Applies gbox_float_round to use conservative float bounds, matching the
+-- geometry && bounding-box comparison, so the returned box can be
+-- slightly wider than exact ST_Envelope(tg::geometry); it is conservative
+-- for && overlap tests rather than an exact extent.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._bbox(tg topology.TopoGeometry)
+  RETURNS geometry
+  AS 'MODULE_PATHNAME', 'TopoGeometry_bbox'
+  LANGUAGE 'c' STABLE STRICT;
+--} _bbox(TopoGeometry)
+
+--{
+-- overlaps(TopoGeometry, TopoGeometry)
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.overlaps(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+  RETURNS bool
+  AS 'MODULE_PATHNAME', 'TopoGeometry_overlaps'
+  LANGUAGE 'c' STABLE STRICT;
+--} overlaps(TopoGeometry, TopoGeometry)
+
+--{
+-- &&(TopoGeometry, TopoGeometry)
+--
+-- Availability: 3.8.0
+--
+CREATE OPERATOR topology.&& (
+  LEFTARG = topology.TopoGeometry,
+  RIGHTARG = topology.TopoGeometry,
+  PROCEDURE = topology.overlaps,
+  COMMUTATOR = OPERATOR(topology.&&),
+  RESTRICT = pg_catalog.contsel,
+  JOIN = pg_catalog.contjoinsel
+);
+--} &&(TopoGeometry, TopoGeometry)
 
 --{
 -- intersects(TopoGeometry, TopoGeometry)
@@ -510,4 +553,3 @@ END
 $$
 LANGUAGE 'plpgsql' STABLE STRICT;
 --} equals(TopoGeometry, TopoGeometry)
-

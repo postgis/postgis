@@ -1,0 +1,57 @@
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+unqualified_op|t|f|t|f
+commutator|t|t
+null_semantics|t|t|t|t
+empty_semantics|f|f|f|f|f|f
+collection_and_hierarchy|t|f|t|f|t|f|t|f
+t
+copy_topology_hierarchy|t|f
+cross_topology_and_3d|t|f|t|f
+t
+empty_search_path|t|f|t
+t
+shadow_not_called|t
+prep_typed|t
+prep_typed|
+prep_untyped|t
+WARNING:  err1:t
+WARNING:  err2:t
+WARNING:  err3:t
+face_mbr_null_bbox|t|t|f|t|t|f
+face_mbr_null_no_edges|t|f
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+multi_topo_cache_repalloc|true,true,true,false,true,false,true
+t
+Topology 't_ovl_m6' dropped
+Topology 't_ovl_m5' dropped
+Topology 't_ovl_m4' dropped
+Topology 't_ovl_m3' dropped
+Topology 't_ovl_m2' dropped
+Topology 't_ovl_m1' dropped
+Topology 't_ovl_copy' dropped
+Topology 't_ovl_3d' dropped
+Topology 't_ovl_2' dropped
+Topology 't_ovl_1' dropped

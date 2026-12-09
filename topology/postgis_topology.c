@@ -27,7 +27,7 @@
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
 #include "access/xact.h"         /* for RegisterXactCallback */
-#include "executor/executor.h"   /* for GetAttributeByName() */
+#include "executor/executor.h"   /* for GetAttributeByName(), GetAttributeByNum */
 #include "funcapi.h"             /* for FuncCallContext */
 #include "executor/spi.h"        /* this is what you need to work with SPI */
 #include "utils/syscache.h"      /* for GetSysCacheOid2 */
@@ -8791,4 +8791,784 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 
 	/* total_box has zeroed z/m bounds; gbox_copy allocates sizeof(GBOX) >= box2d. */
 	PG_RETURN_POINTER(gbox_copy(&total_box));
+}
+
+typedef struct {
+	int32 topology_id;
+	int32 layer_id;
+	int64 id;
+	int32 type;
+} TopoGeomInfo;
+
+typedef struct {
+	int32 layer_id;
+	int32 level;
+	bool valid;
+} TopoBBoxLayerEntry;
+
+typedef struct {
+	int32 topology_id;
+	bool valid;
+	char *name;
+	char *quoted_name;
+	int32 srid;
+	SPIPlanPtr level0_plans[4]; /* indexed by tg_type - 1 (0..3) */
+	SPIPlanPtr face_edges_plan;
+	SPIPlanPtr hier_plan;
+	TopoBBoxLayerEntry *layers;
+	uint32_t nlayers;
+	uint32_t cap_layers;
+} TopoBBoxTopoEntry;
+
+typedef struct {
+	MemoryContextCallback reset_cb;
+	MemoryContext mcxt;
+	TimestampTz xact_start;
+	CommandId cid;
+	bool have_stamp;
+	SPIPlanPtr topo_plan;
+	SPIPlanPtr layer_plan;
+	TopoBBoxTopoEntry *topos;
+	uint32_t ntopos;
+	uint32_t cap_topos;
+} TopoBBoxCache;
+
+static void __attribute__((noreturn, format(printf, 1, 2)))
+topo_bbox_spi_error(const char *fmt, ...)
+{
+	char buf[512];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	SPI_finish();
+	ereport(ERROR, (errmsg("%s", buf)));
+}
+
+static void
+topo_bbox_free_plan(SPIPlanPtr *plan)
+{
+	if (*plan)
+	{
+		SPI_freeplan(*plan);
+		*plan = NULL;
+	}
+}
+
+static void
+topo_bbox_free_topo_plans(TopoBBoxTopoEntry *entry)
+{
+	for (uint32_t i = 0; i < 4; ++i)
+		topo_bbox_free_plan(&entry->level0_plans[i]);
+	topo_bbox_free_plan(&entry->face_edges_plan);
+	topo_bbox_free_plan(&entry->hier_plan);
+}
+
+static void
+topo_bbox_cache_cleanup(void *arg)
+{
+	TopoBBoxCache *cache = (TopoBBoxCache *)arg;
+
+	topo_bbox_free_plan(&cache->topo_plan);
+	topo_bbox_free_plan(&cache->layer_plan);
+	for (uint32_t i = 0; i < cache->ntopos; ++i)
+		topo_bbox_free_topo_plans(&cache->topos[i]);
+}
+
+static TopoBBoxCache *
+topo_bbox_get_cache(FunctionCallInfo fcinfo)
+{
+	TopoBBoxCache *cache = NULL;
+	TimestampTz xact_start = GetCurrentTransactionStartTimestamp();
+	CommandId cid = GetCurrentCommandId(false);
+
+	if (fcinfo->flinfo && fcinfo->flinfo->fn_extra)
+		cache = (TopoBBoxCache *)fcinfo->flinfo->fn_extra;
+
+	if (!cache)
+	{
+		MemoryContext mcxt = fcinfo->flinfo ? fcinfo->flinfo->fn_mcxt : CurrentMemoryContext;
+		cache = (TopoBBoxCache *)MemoryContextAllocZero(mcxt, sizeof(TopoBBoxCache));
+		cache->mcxt = mcxt;
+		cache->reset_cb.func = topo_bbox_cache_cleanup;
+		cache->reset_cb.arg = cache;
+		MemoryContextRegisterResetCallback(mcxt, &cache->reset_cb);
+		if (fcinfo->flinfo)
+			fcinfo->flinfo->fn_extra = cache;
+	}
+
+	if (!cache->have_stamp || cache->xact_start != xact_start || cache->cid != cid)
+	{
+		for (uint32_t i = 0; i < cache->ntopos; ++i)
+		{
+			cache->topos[i].valid = false;
+			for (uint32_t j = 0; j < cache->topos[i].nlayers; ++j)
+				cache->topos[i].layers[j].valid = false;
+		}
+		cache->xact_start = xact_start;
+		cache->cid = cid;
+		cache->have_stamp = true;
+	}
+
+	return cache;
+}
+
+static SPIPlanPtr
+topo_bbox_prepare_plan(const char *sql, int nargs, Oid *argtypes)
+{
+	SPIPlanPtr plan = SPI_prepare(sql, nargs, argtypes);
+	if (!plan)
+		topo_bbox_spi_error("Unexpected return (%d) preparing topology bbox query: %s", SPI_result, sql);
+	if (SPI_keepplan(plan) != 0)
+	{
+		SPI_freeplan(plan);
+		topo_bbox_spi_error("Failed to keep topology bbox query plan");
+	}
+	return plan;
+}
+
+static void
+topo_bbox_exec_select(SPIPlanPtr plan, Datum *values, int limit, const char *err_ctx)
+{
+	int rc = SPI_execute_plan(plan, values, NULL, false, limit);
+	if (rc != SPI_OK_SELECT)
+		topo_bbox_spi_error("Unexpected return (%d) %s", rc, err_ctx);
+}
+
+static Datum
+topo_geom_get_attr(HeapTupleHeader tg, AttrNumber attnum, const char *name)
+{
+	bool isnull;
+	Datum val = GetAttributeByNum(tg, attnum, &isnull);
+	if (isnull)
+		topo_bbox_spi_error("Invalid TopoGeometry: %s is NULL", name);
+	return val;
+}
+
+static void
+topo_geom_extract_info(HeapTupleHeader tg, TopoGeomInfo *out)
+{
+	out->topology_id = DatumGetInt32(topo_geom_get_attr(tg, 1, "topology_id"));
+	out->layer_id = DatumGetInt32(topo_geom_get_attr(tg, 2, "layer_id"));
+	out->id = DatumGetInt64(topo_geom_get_attr(tg, 3, "id"));
+	out->type = DatumGetInt32(topo_geom_get_attr(tg, 4, "type"));
+}
+
+/*
+ * Resolve topology metadata and return its index in cache->topos.
+ *
+ * Invariant: cache->topos is dynamically grown via repalloc() when new
+ * topologies are inserted, which can relocate the array and invalidate raw
+ * TopoBBoxTopoEntry * pointers. Callers must retain the returned uint32_t
+ * index across any further lookups and only resolve &cache->topos[idx] after
+ * all topo_bbox_validate_meta() / topo_bbox_get_topo_idx() calls complete.
+ */
+static uint32_t
+topo_bbox_get_topo_idx(TopoBBoxCache *cache, int32 topology_id)
+{
+	uint32_t idx = 0;
+	bool found = false;
+	TopoBBoxTopoEntry *entry = NULL;
+	Datum values[1];
+	Datum name_datum;
+	Datum srid_datum;
+	bool isnull;
+	char *name;
+
+	for (uint32_t i = 0; i < cache->ntopos; ++i)
+	{
+		if (cache->topos[i].topology_id == topology_id)
+		{
+			idx = i;
+			found = true;
+			break;
+		}
+	}
+
+	if (found && cache->topos[idx].valid)
+		return idx;
+
+	if (!cache->topo_plan)
+	{
+		Oid argtypes[1] = {INT4OID};
+		cache->topo_plan =
+		    topo_bbox_prepare_plan("SELECT name, srid FROM topology.topology WHERE id = $1", 1, argtypes);
+	}
+
+	values[0] = Int32GetDatum(topology_id);
+	topo_bbox_exec_select(cache->topo_plan, values, 1, "looking up topology");
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		topo_bbox_spi_error("No topology with id \"%d\" in topology.topology", topology_id);
+	}
+
+	name_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	name = isnull ? NULL : TextDatumGetCString(name_datum);
+	srid_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull);
+	if (!name || isnull)
+	{
+		if (name)
+			pfree(name);
+		SPI_freetuptable(SPI_tuptable);
+		topo_bbox_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
+	}
+
+	{
+		MemoryContext oldcontext = MemoryContextSwitchTo(cache->mcxt);
+		if (!found)
+		{
+			if (cache->ntopos == cache->cap_topos)
+			{
+				uint32_t new_cap = cache->cap_topos ? cache->cap_topos * 2 : 4;
+				cache->topos = cache->topos
+						   ? repalloc(cache->topos, sizeof(TopoBBoxTopoEntry) * new_cap)
+						   : palloc(sizeof(TopoBBoxTopoEntry) * new_cap);
+				cache->cap_topos = new_cap;
+			}
+			idx = cache->ntopos++;
+			entry = &cache->topos[idx];
+			memset(entry, 0, sizeof(TopoBBoxTopoEntry));
+			entry->topology_id = topology_id;
+		}
+		else
+		{
+			entry = &cache->topos[idx];
+			if (strcmp(entry->name, name) != 0)
+			{
+				topo_bbox_free_topo_plans(entry);
+				pfree(entry->name);
+				pfree(entry->quoted_name);
+				entry->name = NULL;
+				entry->quoted_name = NULL;
+			}
+		}
+		if (!entry->name)
+		{
+			entry->name = pstrdup(name);
+			entry->quoted_name = pstrdup(quote_identifier(name));
+		}
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	entry->srid = DatumGetInt32(srid_datum);
+	entry->valid = true;
+
+	pfree(name);
+	SPI_freetuptable(SPI_tuptable);
+	return idx;
+}
+
+static bool
+topo_bbox_fetch_layer_row(TopoBBoxCache *cache,
+			  int32 topology_id,
+			  int32 layer_id,
+			  int32 *level_out,
+			  int32 *child_id_out)
+{
+	Datum values[2];
+	Datum dat;
+	bool isnull;
+
+	if (!cache->layer_plan)
+	{
+		Oid argtypes[2] = {INT4OID, INT4OID};
+		cache->layer_plan = topo_bbox_prepare_plan(
+		    "SELECT level, child_id FROM topology.layer WHERE topology_id = $1 AND layer_id = $2", 2, argtypes);
+	}
+
+	values[0] = Int32GetDatum(topology_id);
+	values[1] = Int32GetDatum(layer_id);
+	topo_bbox_exec_select(cache->layer_plan, values, 1, "looking up topology layer");
+	if (SPI_processed == 0)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		return false;
+	}
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	*level_out = isnull ? 0 : DatumGetInt32(dat);
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull);
+	*child_id_out = isnull ? -1 : DatumGetInt32(dat);
+	SPI_freetuptable(SPI_tuptable);
+	return true;
+}
+
+static int32
+topo_bbox_validate_layer(TopoBBoxCache *cache, uint32_t topo_idx, int32 layer_id)
+{
+	TopoBBoxTopoEntry *topo = &cache->topos[topo_idx];
+	TopoBBoxLayerEntry *lentry = NULL;
+	int32 level = 0;
+	int32 child_id = -1;
+	int32 cur_layer;
+	int32 cur_level;
+	int32 cur_child;
+	int depth = 0;
+
+	for (uint32_t i = 0; i < topo->nlayers; ++i)
+	{
+		if (topo->layers[i].layer_id == layer_id)
+		{
+			lentry = &topo->layers[i];
+			break;
+		}
+	}
+
+	if (lentry && lentry->valid)
+		return lentry->level;
+
+	if (!topo_bbox_fetch_layer_row(cache, topo->topology_id, layer_id, &level, &child_id))
+		topo_bbox_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
+
+	cur_layer = layer_id;
+	cur_level = level;
+	cur_child = child_id;
+	while (cur_level > 0)
+	{
+		int32 next_level = 0;
+		int32 next_child = -1;
+
+		if (++depth > 1024)
+			topo_bbox_spi_error("Hierarchical layer cycle detected in topology %d at layer %d",
+					    topo->topology_id,
+					    cur_layer);
+		if (cur_child < 0 ||
+		    !topo_bbox_fetch_layer_row(cache, topo->topology_id, cur_child, &next_level, &next_child))
+			topo_bbox_spi_error("Invalid layer %d in topology %d (unexistent child layer %d)",
+					    cur_layer,
+					    topo->topology_id,
+					    cur_child);
+		cur_layer = cur_child;
+		cur_level = next_level;
+		cur_child = next_child;
+	}
+
+	if (!lentry)
+	{
+		MemoryContext oldcontext = MemoryContextSwitchTo(cache->mcxt);
+		if (topo->nlayers == topo->cap_layers)
+		{
+			uint32_t new_cap = topo->cap_layers ? topo->cap_layers * 2 : 4;
+			topo->layers = topo->layers ? repalloc(topo->layers, sizeof(TopoBBoxLayerEntry) * new_cap)
+						    : palloc(sizeof(TopoBBoxLayerEntry) * new_cap);
+			topo->cap_layers = new_cap;
+		}
+		lentry = &topo->layers[topo->nlayers++];
+		lentry->layer_id = layer_id;
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	lentry->level = level;
+	lentry->valid = true;
+	return level;
+}
+
+static bool
+topo_bbox_merge_geom_datum(Datum geom_datum, GBOX *acc, bool *has_box)
+{
+	GSERIALIZED *gpart;
+	GBOX elem_box;
+	int need_detoast = PG_GSERIALIZED_DATUM_NEEDS_DETOAST((struct varlena *)geom_datum);
+	int rc;
+
+	if (need_detoast)
+		gpart = (GSERIALIZED *)PG_DETOAST_DATUM_SLICE(geom_datum, 0, gserialized_max_header_size());
+	else
+		gpart = (GSERIALIZED *)DatumGetPointer(geom_datum);
+
+	if (!gserialized_has_bbox(gpart) && need_detoast && LWSIZE_GET(gpart->size) >= gserialized_max_header_size())
+	{
+		pfree(gpart);
+		gpart = (GSERIALIZED *)PG_DETOAST_DATUM(geom_datum);
+	}
+
+	rc = gserialized_get_gbox_p(gpart, &elem_box);
+	if ((Pointer)gpart != DatumGetPointer(geom_datum))
+		pfree(gpart);
+
+	if (rc != LW_SUCCESS)
+		return false;
+
+	if (!*has_box)
+	{
+		acc->xmin = elem_box.xmin;
+		acc->xmax = elem_box.xmax;
+		acc->ymin = elem_box.ymin;
+		acc->ymax = elem_box.ymax;
+		acc->flags = 0;
+		*has_box = true;
+	}
+	else
+	{
+		acc->xmin = FP_MIN(acc->xmin, elem_box.xmin);
+		acc->xmax = FP_MAX(acc->xmax, elem_box.xmax);
+		acc->ymin = FP_MIN(acc->ymin, elem_box.ymin);
+		acc->ymax = FP_MAX(acc->ymax, elem_box.ymax);
+	}
+	return true;
+}
+
+static void
+topo_bbox_accumulate_face_edges(TopoBBoxTopoEntry *topo, int64 face_id, GBOX *acc, bool *has_box)
+{
+	Datum values[1];
+	SPITupleTable *tuptable;
+	uint64 nrows;
+
+	if (!topo->face_edges_plan)
+	{
+		StringInfoData sql;
+		Oid argtypes[1] = {INT8OID};
+
+		initStringInfo(&sql);
+		appendStringInfo(&sql,
+				 "SELECT e.geom FROM %1$s.edge_data e WHERE e.left_face = $1 OR e.right_face = $1",
+				 topo->quoted_name);
+		topo->face_edges_plan = topo_bbox_prepare_plan(sql.data, 1, argtypes);
+		pfree(sql.data);
+	}
+
+	values[0] = Int64GetDatum(face_id);
+	topo_bbox_exec_select(topo->face_edges_plan, values, 0, "executing face edge fallback query");
+
+	tuptable = SPI_tuptable;
+	nrows = SPI_processed;
+	for (uint64 i = 0; i < nrows; ++i)
+	{
+		bool isnull;
+		Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &isnull);
+		if (!isnull)
+			topo_bbox_merge_geom_datum(geom_datum, acc, has_box);
+	}
+	SPI_freetuptable(tuptable);
+}
+
+static SPIPlanPtr
+topo_bbox_get_query_plan(TopoBBoxTopoEntry *topo, int32 level, int32 tg_type)
+{
+	static const char *const level0_sql_fmts[4] = {
+	    "SELECT n.geom "
+	    "FROM %1$s.relation r "
+	    "JOIN %1$s.node n ON n.node_id = r.element_id "
+	    "WHERE r.layer_id = $2 AND r.topogeo_id = $1 AND r.element_type = 1",
+
+	    "SELECT e.geom "
+	    "FROM %1$s.relation r "
+	    "JOIN %1$s.edge_data e ON e.edge_id = pg_catalog.abs(r.element_id) "
+	    "WHERE r.layer_id = $2 AND r.topogeo_id = $1 AND r.element_type = 2",
+
+	    "SELECT f.face_id, f.mbr "
+	    "FROM %1$s.relation r "
+	    "JOIN %1$s.face f ON f.face_id = r.element_id "
+	    "WHERE r.layer_id = $2 AND r.topogeo_id = $1 AND r.element_type = 3",
+
+	    "SELECT r.element_type, r.element_id,"
+	    "  CASE"
+	    "    WHEN r.element_type = 1 THEN n.geom"
+	    "    WHEN r.element_type = 2 THEN e.geom"
+	    "    WHEN r.element_type = 3 THEN f.mbr"
+	    "  END AS geom "
+	    "FROM %1$s.relation r "
+	    "LEFT JOIN %1$s.node n ON r.element_type = 1 AND n.node_id = r.element_id "
+	    "LEFT JOIN %1$s.edge_data e ON r.element_type = 2 AND e.edge_id = pg_catalog.abs(r.element_id) "
+	    "LEFT JOIN %1$s.face f ON r.element_type = 3 AND f.face_id = r.element_id "
+	    "WHERE r.layer_id = $2 AND r.topogeo_id = $1"};
+	StringInfoData sql;
+
+	if (level > 0)
+	{
+		if (!topo->hier_plan)
+		{
+			Oid argtypes3[3] = {INT8OID, INT4OID, INT4OID};
+			initStringInfo(&sql);
+			appendStringInfo(&sql,
+					 "WITH RECURSIVE members AS ("
+					 "  SELECT $1::bigint AS topogeo_id, $2::integer AS layer_id"
+					 "  UNION"
+					 "  SELECT r.element_id AS topogeo_id, r.element_type AS layer_id"
+					 "  FROM members m"
+					 "  JOIN topology.layer l"
+					 "    ON l.topology_id = $3 AND l.layer_id = m.layer_id AND l.level > 0"
+					 "  JOIN %1$s.relation r"
+					 "    ON r.layer_id = m.layer_id AND r.topogeo_id = m.topogeo_id"
+					 "), "
+					 "leaf_rels AS ("
+					 "  SELECT DISTINCT r.element_type, r.element_id"
+					 "  FROM members m"
+					 "  JOIN topology.layer l"
+					 "    ON l.topology_id = $3 AND l.layer_id = m.layer_id AND l.level = 0"
+					 "  JOIN %1$s.relation r"
+					 "    ON r.layer_id = m.layer_id AND r.topogeo_id = m.topogeo_id"
+					 ") "
+					 "SELECT rel.element_type, rel.element_id,"
+					 "  CASE"
+					 "    WHEN rel.element_type = 1 THEN n.geom"
+					 "    WHEN rel.element_type = 2 THEN e.geom"
+					 "    WHEN rel.element_type = 3 THEN f.mbr"
+					 "  END AS geom "
+					 "FROM leaf_rels rel "
+					 "LEFT JOIN %1$s.node n ON rel.element_type = 1 AND n.node_id = rel.element_id "
+					 "LEFT JOIN %1$s.edge_data e ON rel.element_type = 2 AND e.edge_id = "
+					 "pg_catalog.abs(rel.element_id) "
+					 "LEFT JOIN %1$s.face f ON rel.element_type = 3 AND f.face_id = rel.element_id",
+					 topo->quoted_name);
+			topo->hier_plan = topo_bbox_prepare_plan(sql.data, 3, argtypes3);
+			pfree(sql.data);
+		}
+		return topo->hier_plan;
+	}
+
+	if (!topo->level0_plans[tg_type - 1])
+	{
+		Oid argtypes2[2] = {INT8OID, INT4OID};
+		initStringInfo(&sql);
+		appendStringInfo(&sql, level0_sql_fmts[tg_type - 1], topo->quoted_name);
+		topo->level0_plans[tg_type - 1] = topo_bbox_prepare_plan(sql.data, 2, argtypes2);
+		pfree(sql.data);
+	}
+	return topo->level0_plans[tg_type - 1];
+}
+
+/*
+ * Validate topology/layer metadata and output the stable cache->topos index.
+ * Callers must only dereference &cache->topos[*topo_idx_out] after all
+ * topo_bbox_validate_meta() calls for the invocation have completed, since
+ * subsequent lookups may repalloc(cache->topos).
+ */
+static void
+topo_bbox_validate_meta(TopoBBoxCache *cache, const TopoGeomInfo *info, uint32_t *topo_idx_out, int32 *level_out)
+{
+	uint32_t topo_idx = topo_bbox_get_topo_idx(cache, info->topology_id);
+	int32 level = topo_bbox_validate_layer(cache, topo_idx, info->layer_id);
+
+	if (info->type < 1 || info->type > 4)
+		topo_bbox_spi_error("Invalid TopoGeometries (unknown type %d)", info->type);
+
+	*topo_idx_out = topo_idx;
+	*level_out = level;
+}
+
+static bool
+topo_bbox_compute_from_meta(TopoBBoxCache *cache,
+			    uint32_t topo_idx,
+			    int32 level,
+			    const TopoGeomInfo *info,
+			    GBOX *box_out)
+{
+	TopoBBoxTopoEntry *topo = &cache->topos[topo_idx];
+	Datum values[3] = {Int64GetDatum(info->id), Int32GetDatum(info->layer_id), Int32GetDatum(info->topology_id)};
+	SPIPlanPtr plan = topo_bbox_get_query_plan(topo, level, info->type);
+	SPITupleTable *tuptable;
+	uint64 nrows;
+	bool has_box = false;
+
+	topo_bbox_exec_select(plan, values, 0, "executing topology bbox query");
+
+	tuptable = SPI_tuptable;
+	nrows = SPI_processed;
+
+	if (level == 0 && (info->type == 1 || info->type == 2))
+	{
+		for (uint64 i = 0; i < nrows; ++i)
+		{
+			bool isnull;
+			Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &isnull);
+			if (!isnull)
+				topo_bbox_merge_geom_datum(geom_datum, box_out, &has_box);
+		}
+	}
+	else if (level == 0 && info->type == 3)
+	{
+		for (uint64 i = 0; i < nrows; ++i)
+		{
+			bool face_isnull;
+			bool mbr_isnull;
+			Datum face_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &face_isnull);
+			Datum mbr_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 2, &mbr_isnull);
+			if (!mbr_isnull)
+				topo_bbox_merge_geom_datum(mbr_datum, box_out, &has_box);
+			else if (!face_isnull)
+				topo_bbox_accumulate_face_edges(topo, DatumGetInt64(face_datum), box_out, &has_box);
+		}
+	}
+	else
+	{
+		for (uint64 i = 0; i < nrows; ++i)
+		{
+			bool type_isnull;
+			bool id_isnull;
+			bool geom_isnull;
+			Datum type_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &type_isnull);
+			Datum id_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 2, &id_isnull);
+			Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 3, &geom_isnull);
+
+			if (!geom_isnull)
+				topo_bbox_merge_geom_datum(geom_datum, box_out, &has_box);
+			else if (!type_isnull && !id_isnull && DatumGetInt32(type_datum) == 3)
+				topo_bbox_accumulate_face_edges(topo, DatumGetInt64(id_datum), box_out, &has_box);
+		}
+	}
+
+	SPI_freetuptable(tuptable);
+	return has_box;
+}
+
+static LWGEOM *
+topo_bbox_to_lwgeom(const GBOX *box, int32_t srid)
+{
+	if (box->xmin == box->xmax && box->ymin == box->ymax)
+		return lwpoint_as_lwgeom(lwpoint_make2d(srid, box->xmin, box->ymin));
+
+	if (box->xmin == box->xmax || box->ymin == box->ymax)
+	{
+		const double coords[2][2] = {{box->xmin, box->ymin}, {box->xmax, box->ymax}};
+		POINTARRAY *pa = ptarray_construct_empty(0, 0, 2);
+		for (uint32_t i = 0; i < 2; ++i)
+		{
+			POINT4D pt = {.x = coords[i][0], .y = coords[i][1]};
+			ptarray_append_point(pa, &pt, LW_TRUE);
+		}
+		return lwline_as_lwgeom(lwline_construct(srid, NULL, pa));
+	}
+
+	{
+		const double coords[5][2] = {{box->xmin, box->ymin},
+					     {box->xmin, box->ymax},
+					     {box->xmax, box->ymax},
+					     {box->xmax, box->ymin},
+					     {box->xmin, box->ymin}};
+		POINTARRAY *pa = ptarray_construct_empty(0, 0, 5);
+		POINTARRAY **rings;
+
+		for (uint32_t i = 0; i < 5; ++i)
+		{
+			POINT4D pt = {.x = coords[i][0], .y = coords[i][1]};
+			ptarray_append_point(pa, &pt, LW_TRUE);
+		}
+
+		rings = palloc(sizeof(POINTARRAY *));
+		rings[0] = pa;
+		return lwpoly_as_lwgeom(lwpoly_construct(srid, NULL, 1, rings));
+	}
+}
+
+/*
+ * Compute a conservative 2D bounding box geometry for a TopoGeometry.
+ * Applies gbox_float_round to use conservative float bounds, matching the
+ * geometry && bounding-box comparison, so the returned box can be
+ * slightly wider than exact ST_Envelope(tg::geometry); it is conservative
+ * for && overlap tests rather than an exact extent.
+ */
+Datum TopoGeometry_bbox(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeometry_bbox);
+Datum
+TopoGeometry_bbox(PG_FUNCTION_ARGS)
+{
+	HeapTupleHeader tg = PG_GETARG_HEAPTUPLEHEADER(0);
+	MemoryContext oldcontext = CurrentMemoryContext;
+	TopoBBoxCache *cache;
+	TopoGeomInfo info;
+	uint32_t topo_idx = 0;
+	int32 level = 0;
+	GBOX box;
+	bool has_box;
+	GSERIALIZED *result;
+	LWGEOM *lwgeom;
+	MemoryContext spicontext;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+	{
+		lwpgerror("Could not connect to SPI manager");
+		PG_RETURN_NULL();
+	}
+
+	topo_geom_extract_info(tg, &info);
+	cache = topo_bbox_get_cache(fcinfo);
+	topo_bbox_validate_meta(cache, &info, &topo_idx, &level);
+	has_box = topo_bbox_compute_from_meta(cache, topo_idx, level, &info, &box);
+
+	if (!has_box)
+	{
+		SPI_finish();
+		PG_RETURN_NULL();
+	}
+
+	gbox_float_round(&box);
+	lwgeom = topo_bbox_to_lwgeom(&box, cache->topos[topo_idx].srid);
+	spicontext = MemoryContextSwitchTo(oldcontext);
+	result = geometry_serialize(lwgeom);
+	MemoryContextSwitchTo(spicontext);
+
+	SPI_finish();
+	PG_RETURN_POINTER(result);
+}
+
+Datum TopoGeometry_overlaps(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeometry_overlaps);
+Datum
+TopoGeometry_overlaps(PG_FUNCTION_ARGS)
+{
+	HeapTupleHeader tg1 = PG_GETARG_HEAPTUPLEHEADER(0);
+	HeapTupleHeader tg2 = PG_GETARG_HEAPTUPLEHEADER(1);
+	TopoBBoxCache *cache;
+	TopoGeomInfo info1;
+	TopoGeomInfo info2;
+	uint32_t topo1_idx = 0;
+	uint32_t topo2_idx = 0;
+	int32 level1 = 0;
+	int32 level2 = 0;
+	GBOX box1;
+	GBOX box2;
+	bool has_box1;
+	bool has_box2;
+	bool same_tg;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+	{
+		lwpgerror("Could not connect to SPI manager");
+		PG_RETURN_NULL();
+	}
+
+	topo_geom_extract_info(tg1, &info1);
+	topo_geom_extract_info(tg2, &info2);
+	cache = topo_bbox_get_cache(fcinfo);
+
+	topo_bbox_validate_meta(cache, &info1, &topo1_idx, &level1);
+	same_tg = (info1.topology_id == info2.topology_id && info1.layer_id == info2.layer_id && info1.id == info2.id &&
+		   info1.type == info2.type);
+	if (same_tg)
+	{
+		topo2_idx = topo1_idx;
+		level2 = level1;
+	}
+	else
+	{
+		topo_bbox_validate_meta(cache, &info2, &topo2_idx, &level2);
+	}
+
+	has_box1 = topo_bbox_compute_from_meta(cache, topo1_idx, level1, &info1, &box1);
+	if (!has_box1)
+	{
+		SPI_finish();
+		PG_RETURN_BOOL(false);
+	}
+
+	if (same_tg)
+	{
+		SPI_finish();
+		PG_RETURN_BOOL(true);
+	}
+
+	has_box2 = topo_bbox_compute_from_meta(cache, topo2_idx, level2, &info2, &box2);
+	SPI_finish();
+
+	if (!has_box2)
+		PG_RETURN_BOOL(false);
+
+	gbox_float_round(&box1);
+	gbox_float_round(&box2);
+	PG_RETURN_BOOL(gbox_overlaps_2d(&box1, &box2) == LW_TRUE);
 }
