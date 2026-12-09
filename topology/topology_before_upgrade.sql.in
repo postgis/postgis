@@ -195,6 +195,10 @@ SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar, int
 SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar, integer, float8)', '3.6.0');
 SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar, integer)', '3.6.0');
 SELECT _postgis_drop_function_by_signature('topology.CreateTopology(varchar)', '3.6.0');
+
+-- Added optional copy_layers parameter in 3.8.0
+SELECT _postgis_drop_function_by_signature('topology.CopyTopology(varchar, varchar)', '3.8.0');
+
 -- Upgrade casts, domains, and types from integer to bigint
 SELECT _postgis_drop_cast_by_types('topogeometry', 'integer[]', '3.6.0');
 SELECT _postgis_add_column_to_table('topology.topology'::regclass, 'useslargeids'::name, 'BOOLEAN'::text, true, 'false'::text, '3.6.0'::text);
