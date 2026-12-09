@@ -110,6 +110,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           fixed by Darafei Praliaskouski)
  - #3836, GH-1033, [raster] Add parallel aggregation support to ST_CountAgg and
           ST_SummaryStatsAgg (Darafei Praliaskouski)
+ - #5990, GT-394, [topology] Speed up TopoGeo_AddLineString node/junction
+          splitting (~109x faster in the split step) by splitting lines once
+          per multipoint instead of looping per node; vertex prep and edge
+          insertion remain under #5990 (reported by Lars Aksel Opsahl;
+          implemented by Darafei Praliaskouski)
 
 * Enhancements *
 
