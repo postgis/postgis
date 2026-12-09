@@ -167,6 +167,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           extent (Darafei Praliaskouski)
  - #5204, GT-411, [topology] Allow AsTopoJSON to emit the smallest geometry
           type (Darafei Praliaskouski)
+ - #4934, GT-385, [topology] Document AddEdge deprecation in generated SQL
+          comments (Darafei Praliaskouski)
  - #3472, GT-706, ST_AsX3D can emit collection members without Shape wrappers
           (requested by Tom van Tilburg; implemented by Darafei Praliaskouski)
  - #1195, GT-435, [topology] Allow CopyTopology to skip layers
