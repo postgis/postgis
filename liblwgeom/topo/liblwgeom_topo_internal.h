@@ -120,6 +120,7 @@ lwt_be_updateTopoGeomEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID split_edge, LWT_EL
 
 LWT_ELEMID *_lwt_FindFacesCoveredByPolygon(LWT_TOPOLOGY *topo, const LWPOLY *poly, double tol, int *nfaces);
 int _lwt_EdgeMoveWillHitStagedEdges(LWLINE *oldedge, LWLINE *newedge, LWLINE **staged_edges, int staged_edge_count);
+LWGEOM *_lwt_node_line_with_edges(const LWGEOM *noded, LWGEOM **edges, int nedges);
 
 /************************************************************************
  *

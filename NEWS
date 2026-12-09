@@ -179,6 +179,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #5930, #5931, [topology] Avoid spurious non-boundary intersections from
+          imprecise noding, endpoint snap drift, and co-snapped parallel edges
+          in TopoGeo_AddLineString (reported by Lars Aksel Opsahl; fixed by
+          Darafei Praliaskouski)
  - #6142, GT-1109, GT-1034, [topology] Preserve TopoGeometry carrier values on
           upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei
           Praliaskouski)

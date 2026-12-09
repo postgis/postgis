@@ -60,3 +60,11 @@ review1176_foreign|nodes 6|edges 4|iso_face 0|invalid 0
 #5722|multi|edges 4|d 2.3e-16|scale 1|pf t|rv f|ir t|sign 1|tol 0|line invalid 0|nodes 13|edges 17|added 5|invalid 0
 ERROR:  Adding line to topology requires creating more edges than the requested limit of 4
 #5722|max_edges=5|line invalid 0|nodes 10|edges 12|added 5|invalid 0
+#5931|syn|nodes 6|edges 7|invalid 0
+#5931|real|edges 9|invalid 0
+#5930|exact|nodes 8|edges 7|invalid 0
+#5930|drift|nodes 6|edges 4|invalid 0
+ERROR:  Adding line to topology requires creating more edges than the requested limit of 2
+review1296|after_max2|edges 2
+review1296|max3|added 2
+review1296|after_max3|edges 5|invalid 0

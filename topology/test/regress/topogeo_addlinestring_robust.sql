@@ -707,3 +707,81 @@ SELECT format('#5722|multi|edges %s|d %s|scale %s|pf %s|rv %s|ir %s|sign %s|tol 
 SELECT '#5722|max_edges=4', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 4);
 SELECT '#5722|max_edges=5', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 5);
 DROP FUNCTION multi5722(int, float8, float8, bool, bool, bool, float8, float8, int);
+
+-- #5931: co-snapping multiple within-tolerance parallel edges during node/edge split
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('t5931_syn');
+  PERFORM topology.TopoGeo_AddLineString('t5931_syn',
+    'LINESTRING(10 60, 10.5 60, 11 60)', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5931_syn',
+    'LINESTRING(10 60, 10.5 60.0000000000004, 11 60)', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5931_syn',
+    'LINESTRING(10.5 59, 10.5 60.0000000000004, 10.5 61)', 0);
+END
+$$;
+SELECT '#5931|syn|nodes ' || (SELECT count(*) FROM t5931_syn.node)
+  || '|edges ' || (SELECT count(*) FROM t5931_syn.edge)
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('t5931_syn'));
+SELECT NULL FROM topology.DropTopology('t5931_syn');
+
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('t5931_real', 4258, 0);
+  PERFORM topology.TopoGeo_AddLineString('t5931_real',
+    '0102000020A2100000060000000F25641B13712540840548443FD54D40E14B233D18712540D010548E3FD54D401988DCE91A712540564E7AE33FD54D405C9431521C7125409C6CC44840D54D40A9C369F81C712540515060D740D54D403A81E4F01C712540C4A8E54341D54D40', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5931_real',
+    '0102000020A210000007000000333D0E581C7125403FE2457042D54D40DD85E3F01C7125400C95E74341D54D404BC868F81C7125409A3C62D740D54D40FE9830521C712540E658C64840D54D40BD8CDBE91A7125409C3A7CE33FD54D40D184313D18712540E51C568E3FD54D400F25641B13712540840548443FD54D40', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5931_real',
+    '0102000020A21000001C000000FA6732A80871254036FF1E253FD54D40703B276B067125400248771F3FD54D40F7E3819C04712540685F45293FD54D408826492203712540EEBF12383FD54D40CE135B5C027125403974924E3FD54D406F31BAA8017125408D3E49A13FD54D40C6C9752A047125401930FFF540D54D40562D08B9067125401B679D1A43D54D4044FE694D08712540C500DF7344D54D4068068E7408712540C77ABB1545D54D400F20CFB60A712540A46004A945D54D40DFA821010D7125401EAC6CEF45D54D4044C0730E107125407AFA061146D54D40F8C8DF1B1271254046A8D61646D54D40DD9710C01471254062DA900846D54D40CD14CAF5167125403BF372CD45D54D40AAE70DB118712540297C288245D54D4092F515B019712540FD1C63EB44D54D407F6C61441B7125407E18F9C443D54D409A5A0A581C7125407F7A447042D54D403F9CE9F01C712540C9A0E54341D54D4037C572F81C712540E37C60D740D54D4072F931521C712540DEC0C44840D54D40B83DDFE91A7125403A847BE33FD54D404DEC363D18712540B433548E3FD54D40E0E7601B137125404CB247443FD54D4096113AD30A71254053F3142A3FD54D40FA6732A80871254036FF1E253FD54D40', 0);
+END
+$$;
+SELECT '#5931|real|edges ' || (SELECT count(*) FROM t5931_real.edge)
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('t5931_real'));
+SELECT NULL FROM topology.DropTopology('t5931_real');
+
+-- #5930: exact noding near adjacent parallel edge without heuristic snapping
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('t5930_exact');
+  PERFORM topology.TopoGeo_AddLineString('t5930_exact',
+    'LINESTRING(10 60, 11 60)', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5930_exact',
+    'LINESTRING(10 60.00000000001, 11 60.00000000001)', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5930_exact',
+    'LINESTRING(10.5 59.9999999, 10.5 60.0000001)', 0);
+END
+$$;
+SELECT '#5930|exact|nodes ' || (SELECT count(*) FROM t5930_exact.node)
+  || '|edges ' || (SELECT count(*) FROM t5930_exact.edge)
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('t5930_exact'));
+SELECT NULL FROM topology.DropTopology('t5930_exact');
+
+-- #5930: re-split moved component when endpoint snapping induces an edge crossing
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('t5930_drift');
+  PERFORM topology.ST_AddIsoNode('t5930_drift', 0, 'POINT(10 60)');
+  PERFORM topology.TopoGeo_AddLineString('t5930_drift',
+    'LINESTRING(10.2 60, 10.8 60)', 0);
+  PERFORM topology.TopoGeo_AddLineString('t5930_drift',
+    'LINESTRING(10.00000000000001 60.00000000000002, 11 59.99999999999999)', 0);
+END
+$$;
+SELECT '#5930|drift|nodes ' || (SELECT count(*) FROM t5930_drift.node)
+  || '|edges ' || (SELECT count(*) FROM t5930_drift.edge)
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('t5930_drift'));
+SELECT NULL FROM topology.DropTopology('t5930_drift');
+
+-- PR 1296 review: max_edges must count edges already created before split_pieces
+SELECT NULL FROM topology.CreateTopology('review1296');
+SELECT NULL FROM topology.TopoGeo_AddLineString('review1296', 'LINESTRING(10.9 60,11.1 60)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('review1296', 'LINESTRING(9.9 60.5,10.000000000000002 60.5)', 0);
+SELECT topology.TopoGeo_AddLineString('review1296', 'LINESTRING(9 61,11 60.00000000000002)', 0, 2);
+SELECT 'review1296|after_max2|edges ' || count(*) FROM review1296.edge;
+SELECT 'review1296|max3|added ' || count(*)
+  FROM topology.TopoGeo_AddLineString('review1296', 'LINESTRING(9 61,11 60.00000000000002)', 0, 3);
+SELECT 'review1296|after_max3|edges ' || count(*)
+  || '|invalid ' || (SELECT count(*) FROM topology.ValidateTopology('review1296'))
+  FROM review1296.edge;
+SELECT NULL FROM topology.DropTopology('review1296');
