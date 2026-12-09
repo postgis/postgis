@@ -233,6 +233,27 @@ using the PostGIS package and update scripts for the new server. Recheck
     can therefore retain a different definition from a fresh installation
     of the same version.</para>
 
+	    <note>
+	    <para>When upgrading <varname>postgis_topology</varname> across the
+	    <type>topogeometry</type> <varname>id</varname> widening from
+	    <type>integer</type> to <type>bigint</type> (PostGIS 3.6.0+), databases
+	    with populated materialized views depending on <type>topogeometry</type>
+	    intentionally refuse automatic upgrade (<literal>SQLSTATE 55000</literal>)
+	    to avoid silently refreshing stale snapshots. Before running the upgrade,
+	    empty affected populated materialized views with
+	    <literal>REFRESH MATERIALIZED VIEW ... WITH NO DATA</literal>, or drop
+	    them (an ordinary <literal>REFRESH</literal> or recreating them populated
+	    leaves <literal>relispopulated = true</literal> and still triggers
+	    <literal>SQLSTATE 55000</literal>). After the upgrade completes,
+	    repopulate them with <literal>REFRESH MATERIALIZED VIEW ...</literal> or
+	    recreate them.</para>
+	    <para><emphasis role="bold">Warning:</emphasis> Repopulating after the
+	    upgrade computes a new snapshot from current base tables; if a
+	    materialized view holds an intentionally preserved historical snapshot,
+	    export or archive its contents before emptying or dropping it rather than
+	    treating the snapshot as silently replaceable.</para>
+	    </note>
+
 		</section>
 
      <section xml:id="soft_upgrade_sql_script">

@@ -158,6 +158,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #6142, GT-1109, GT-1034, [topology] Preserve TopoGeometry carrier values on
+          upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei
+          Praliaskouski)
  - #5093, GT-389, [topology] Preserve collapsed and empty TopoGeometry
           simplification results instead of returning NULL and fix mixed
           collection ST_Simplify (Darafei Praliaskouski)
