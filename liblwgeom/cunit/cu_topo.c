@@ -450,6 +450,10 @@ test_lwt_EdgeMoveWillHitStagedEdges(void)
 	LWLINE *z_open_hit = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 5 1 10, 10 0 10)");
 	LWLINE *z_closed_old = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 10 0 10, 10 10 10, 0 10 10, 0 0 10)");
 	LWLINE *z_closed_new = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 15 0 10, 15 10 10, 0 10 10, 0 0 10)");
+	LWLINE *tall_old = (LWLINE *)lwgeom_from_text("LINESTRING(-10 1, -10 1000, 10 1000, 10 1, -10 1)");
+	LWLINE *tall_new = (LWLINE *)lwgeom_from_text("LINESTRING(-10 1, -10 1000, 10 1000, 10 1, 0 0, -10 1)");
+	LWLINE *tall_hit = (LWLINE *)lwgeom_from_text("LINESTRING(-2 0.5, 2 0.5)");
+	LWLINE *tall_miss = (LWLINE *)lwgeom_from_text("LINESTRING(-2 500, 2 500)");
 	POINT4D pt;
 
 	getPoint4d_p(z_open_new->points, 1, &pt);
@@ -471,6 +475,8 @@ test_lwt_EdgeMoveWillHitStagedEdges(void)
 	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_open_old, z_open_new, &open_miss, 1), 0);
 	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_closed_old, z_closed_new, &closed_hit, 1), 1);
 	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_closed_old, z_closed_new, &closed_miss, 1), 0);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(tall_old, tall_new, &tall_hit, 1), 1);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(tall_old, tall_new, &tall_miss, 1), 0);
 
 	lwline_free(open_old);
 	lwline_free(open_new);
@@ -485,6 +491,10 @@ test_lwt_EdgeMoveWillHitStagedEdges(void)
 	lwline_free(z_open_hit);
 	lwline_free(z_closed_old);
 	lwline_free(z_closed_new);
+	lwline_free(tall_old);
+	lwline_free(tall_new);
+	lwline_free(tall_hit);
+	lwline_free(tall_miss);
 }
 
 static void
