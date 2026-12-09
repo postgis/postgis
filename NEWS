@@ -59,6 +59,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - #5848, GT-373, [topology] Add TopoGeo_AddLineStringDetails for reporting
+          side-effect edge splits while loading lines (Darafei Praliaskouski)
  - #5715, GT-1205, Add configure --without-comments to skip generated SQL
           comments (Darafei Praliaskouski)
  - #4848, GT-421, [topology] Add ST_Union aggregate for TopoGeometry
