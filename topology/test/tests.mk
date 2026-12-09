@@ -66,6 +66,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements.sql \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements_large.sql \
 	$(top_srcdir)/topology/test/regress/gml.sql \
+	$(top_srcdir)/topology/test/regress/interiorsintersect.sql \
 	$(top_srcdir)/topology/test/regress/layertrigger.sql \
 	$(top_srcdir)/topology/test/regress/legacy_invalid.sql \
 	$(top_srcdir)/topology/test/regress/legacy_predicate.sql \

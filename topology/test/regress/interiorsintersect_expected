@@ -1,0 +1,73 @@
+metadata|s|t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+t
+null_left|t
+null_right|t
+null_both|t
+ERROR:  Cannot compare TopoGeometries from different topologies
+ERROR:  Cannot compare TopoGeometries from different topologies
+empty_poly_poly|f
+empty_poly_empty|f
+empty_line|f
+empty_pt|f
+empty_coll|f
+pt_pt_same|t
+pt_pt_diff|f
+pt_line_endpoint|t|f
+pt_line_interior|t|t
+pt_line_deg2_node|t
+pt_poly_corner|t|f
+pt_poly_edge|f
+pt_poly_inside|t
+line_line_crossing_node|t
+line_line_t_junction|t|f
+line_line_same_edge|t
+line_poly_boundary|t|f
+line_poly_shared_edge_single|t|f
+line_poly_shared_edge_merged|t
+line_poly_interior|t
+poly_poly_edge_touch|t|f
+poly_poly_vertex_touch|t|f
+poly_poly_hole_touch|t|f
+poly_poly_overlap|t
+hier_same|t
+hier_touch|f
+coll_overlap|t
+coll_touch|f
+srid_4326_touch|f
+srid_4326_overlap|t
+z_touch|f
+z_overlap|t
+mpt_shared_vs_relate|t|t
+mpt_disjoint_vs_relate|t|f
+loop_loop_touch|t|t
+loop_stem_touch|t|f
+two_arc_shared_nodes|t|f
+endpoint_only_touch|t|f
+multi_edge_shared_vs_disjoint|t|t|t|f
+all_pairs_match_relate|1225|t
+t
+t
+large_ids|t|f
+empty_search_path|t|f|t|f|t
+t
+empty_string_search_path|t|t
+sp_after_error|t
+t
+f
+t
+Topology 'ii_large' dropped
+Topology 'ii_topo' dropped
+Topology 'ii_other' dropped
+Topology 'ii_4326' dropped
+Topology 'ii_z' dropped
