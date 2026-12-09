@@ -122,5 +122,95 @@ AND r.topogeo_id = id(l.g)
 GROUP BY 1,2,3
 ORDER BY lbl;
 
+-- #24: Mixed collection (type = 4) honors signed edge directions identically to type = 2
+SELECT
+  'signed_coll_single',
+  ST_AsText(CreateTopoGeom('tt', 2, 2, '{{-1,2}}')::geometry),
+  ST_AsText(CreateTopoGeom('tt', 4, 4, '{{-1,2}}')::geometry);
+
+SELECT
+  'signed_coll_disconn',
+  ST_AsText(CreateTopoGeom('tt', 2, 2, '{{-1,2},{-3,2}}')::geometry),
+  ST_AsText(CreateTopoGeom('tt', 4, 4, '{{-1,2},{-3,2}}')::geometry);
+
+SELECT
+  'signed_coll_mixed',
+  ST_AsText(CreateTopoGeom('tt', 4, 4, '{{1,1},{-1,2}}')::geometry);
+
+SELECT
+  'signed_coll_opposite',
+  ST_AsText(CreateTopoGeom('tt', 2, 2, '{{1,2},{-1,2}}')::geometry),
+  ST_AsText(CreateTopoGeom('tt', 4, 4, '{{1,2},{-1,2}}')::geometry);
+
+-- #5: Hierarchical Geometry(TopoGeometry) expands via relation + layer
+-- without requiring rows in child user feature tables
+CREATE TABLE tt.f_hier2_line(lbl text primary key);
+SELECT NULL FROM AddTopoGeometryColumn('tt', 'tt', 'f_hier2_line', 'g', 'LINE', 6);
+
+CREATE TABLE tt.f_hier2_coll(lbl text primary key);
+SELECT NULL FROM AddTopoGeometryColumn('tt', 'tt', 'f_hier2_coll', 'g', 'COLLECTION', 8);
+
+-- Children never inserted in user feature tables
+WITH
+  c_pt AS (SELECT CreateTopoGeom('tt', 1, 1, '{{1,1}}') AS tg)
+INSERT INTO tt.f_hier_point(lbl, g)
+SELECT 'uninserted_pt', CreateTopoGeom('tt', 1, 5, ARRAY[ARRAY[id(tg), layer_id(tg)]]) FROM c_pt;
+
+WITH c_ln AS (SELECT CreateTopoGeom('tt', 2, 2, '{{-1,2}}') AS tg)
+INSERT INTO tt.f_hier_line(lbl, g)
+SELECT 'uninserted_ln', CreateTopoGeom('tt', 2, 6, ARRAY[ARRAY[id(tg), layer_id(tg)]]) FROM c_ln;
+
+WITH c_mix AS (SELECT CreateTopoGeom('tt', 4, 4, '{{4,1},{-1,2}}') AS tg)
+INSERT INTO tt.f_hier_coll(lbl, g)
+SELECT 'uninserted_mix', CreateTopoGeom('tt', 4, 8, ARRAY[ARRAY[id(tg), layer_id(tg)]]) FROM c_mix;
+
+SELECT 'hier_uninserted_pt', ST_AsEWKT(g::geometry) FROM tt.f_hier_point WHERE lbl = 'uninserted_pt';
+SELECT 'hier_uninserted_ln', ST_AsEWKT(g::geometry) FROM tt.f_hier_line WHERE lbl = 'uninserted_ln';
+SELECT 'hier_uninserted_mix', ST_AsEWKT(ST_Normalize(g::geometry)) FROM tt.f_hier_coll WHERE lbl = 'uninserted_mix';
+
+-- Children deleted from user feature tables while relation remains intact
+INSERT INTO tt.f_point(lbl, g) VALUES ('del_pt', CreateTopoGeom('tt', 1, 1, '{{2,1}}'));
+INSERT INTO tt.f_line(lbl, g) VALUES ('del_ln', CreateTopoGeom('tt', 2, 2, '{{-3,2}}'));
+INSERT INTO tt.f_coll(lbl, g) VALUES ('del_mix', CreateTopoGeom('tt', 4, 4, '{{4,1},{-3,2}}'));
+
+INSERT INTO tt.f_hier_point(lbl, g)
+SELECT 'del_child_pt', CreateTopoGeom('tt', 1, 5, ARRAY[ARRAY[id(g), layer_id(g)]]) FROM tt.f_point WHERE lbl = 'del_pt';
+INSERT INTO tt.f_hier_line(lbl, g)
+SELECT 'del_child_ln', CreateTopoGeom('tt', 2, 6, ARRAY[ARRAY[id(g), layer_id(g)]]) FROM tt.f_line WHERE lbl = 'del_ln';
+INSERT INTO tt.f_hier_coll(lbl, g)
+SELECT 'del_child_mix', CreateTopoGeom('tt', 4, 8, ARRAY[ARRAY[id(g), layer_id(g)]]) FROM tt.f_coll WHERE lbl = 'del_mix';
+
+-- Shared children across two level-1 parents and 3-level hierarchy
+INSERT INTO tt.f_hier_line(lbl, g)
+SELECT 'shared_ln_a', CreateTopoGeom('tt', 2, 6, ARRAY[ARRAY[id(g), layer_id(g)]])
+FROM tt.f_line WHERE lbl = 'del_ln';
+
+INSERT INTO tt.f_hier_line(lbl, g)
+SELECT 'shared_ln_b', CreateTopoGeom('tt', 2, 6, ARRAY[ARRAY[id(g), layer_id(g)]])
+FROM tt.f_line WHERE lbl = 'del_ln';
+
+INSERT INTO tt.f_hier2_line(lbl, g)
+SELECT 'lvl3_shared_ln', CreateTopoGeom('tt', 2, 9, TopoElementArray_agg(ARRAY[id(g), layer_id(g)]))
+FROM tt.f_hier_line WHERE lbl IN ('shared_ln_a', 'shared_ln_b');
+
+INSERT INTO tt.f_hier2_line(lbl, g)
+SELECT 'lvl3_ln', CreateTopoGeom('tt', 2, 9, TopoElementArray_agg(ARRAY[id(g), layer_id(g)]))
+FROM tt.f_hier_line WHERE lbl IN ('uninserted_ln', 'del_child_ln');
+
+INSERT INTO tt.f_hier2_coll(lbl, g)
+SELECT 'lvl3_coll', CreateTopoGeom('tt', 4, 10, TopoElementArray_agg(ARRAY[id(g), layer_id(g)]))
+FROM tt.f_hier_coll WHERE lbl IN ('uninserted_mix', 'del_child_mix');
+
+DELETE FROM tt.f_point WHERE lbl = 'del_pt';
+DELETE FROM tt.f_line WHERE lbl = 'del_ln';
+DELETE FROM tt.f_coll WHERE lbl = 'del_mix';
+
+SELECT 'hier_deleted_pt', ST_AsEWKT(g::geometry) FROM tt.f_hier_point WHERE lbl = 'del_child_pt';
+SELECT 'hier_deleted_ln', ST_AsEWKT(g::geometry) FROM tt.f_hier_line WHERE lbl = 'del_child_ln';
+SELECT 'hier_deleted_mix', ST_AsEWKT(ST_Normalize(g::geometry)) FROM tt.f_hier_coll WHERE lbl = 'del_child_mix';
+SELECT 'hier_shared_ln', ST_AsEWKT(g::geometry) FROM tt.f_hier2_line WHERE lbl = 'lvl3_shared_ln';
+SELECT 'hier_lvl3_ln', ST_AsEWKT(ST_Normalize(g::geometry)) FROM tt.f_hier2_line WHERE lbl = 'lvl3_ln';
+SELECT 'hier_lvl3_coll', ST_AsEWKT(ST_Normalize(g::geometry)) FROM tt.f_hier2_coll WHERE lbl = 'lvl3_coll';
+
 -- Cleanup
 SELECT NULL FROM DropTopology('tt');

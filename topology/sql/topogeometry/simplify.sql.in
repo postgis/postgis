@@ -61,14 +61,17 @@ BEGIN
       RAISE EXCEPTION 'Invalid layer % in topology % (unexistent child layer %)', tg.layer_id, tg.topology_id, layer_info.child_id;
     END IF;
 
+    -- Expand hierarchical children via relation and topology.layer so
+    -- simplification does not depend on user feature table rows.
     sql := pg_catalog.format(
       'WITH parts AS ( '
-      'SELECT (ST_Dump(topology.ST_Simplify(%1$I, $1))).geom AS g '
-      'FROM %2$I.%3$I, %4$I.relation pr '
+      'SELECT (ST_Dump(topology.ST_Simplify( '
+        'ROW($4, pr.element_type, pr.element_id, %2$L)::topology.TopoGeometry, '
+        '$1))).geom AS g '
+      'FROM %1$I.relation pr '
       'WHERE pr.topogeo_id = $2 '
       'AND pr.layer_id = $3 '
-      'AND (%1$I).id = pr.element_id '
-      'AND (%1$I).layer_id = pr.element_type ), '
+      'AND pr.element_type = %3$L ), '
       'merged AS ( '
       'SELECT (ST_Dump(ST_Union(g))).geom AS g '
       'FROM parts '
@@ -79,13 +82,12 @@ BEGIN
       'WHERE ST_GeometryType(g) = ''ST_LineString'' AND ST_Length(g) = 0 ) '
       'SELECT ST_Multi(ST_Collect(g)) FROM merged '
       'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
-      child_layer_info.feature_column,
-      child_layer_info.schema_name,
-      child_layer_info.table_name,
-      topology_info.name
+      topology_info.name,
+      child_layer_info.feature_type,
+      child_layer_info.layer_id
     );
     RAISE DEBUG '%', sql;
-    EXECUTE sql USING tolerance, tg.id, tg.layer_id INTO geom;
+    EXECUTE sql USING tolerance, tg.id, tg.layer_id, tg.topology_id INTO geom;
 
   ELSIF tg.type = 3 THEN -- [multi]polygon -- }{
 
@@ -118,7 +120,10 @@ BEGIN
 
     sql := pg_catalog.format(
       'WITH edges AS ( '
-      'SELECT ST_Simplify(e.geom, $1, true) AS g '
+      'SELECT CASE '
+      'WHEN r.element_id > 0 THEN ST_Simplify(e.geom, $1, true) '
+      'ELSE ST_Reverse(ST_Simplify(e.geom, $1, true)) '
+      'END AS g '
       'FROM %1$I.edge e, %1$I.relation r '
       'WHERE r.topogeo_id = $2 '
       'AND r.layer_id = $3 '
@@ -165,7 +170,10 @@ BEGIN
       'SELECT (ST_Dump(ST_UnaryUnion(ST_BuildArea(ST_Node(ST_Collect(ST_Simplify(geom, $1))))))).geom as g '
       'FROM boundary_edges ), '
       'line_edges AS ( '
-      'SELECT ST_Simplify(e.geom, $1, true) AS g '
+      'SELECT CASE '
+      'WHEN r.element_id > 0 THEN ST_Simplify(e.geom, $1, true) '
+      'ELSE ST_Reverse(ST_Simplify(e.geom, $1, true)) '
+      'END AS g '
       'FROM %1$I.edge e, %1$I.relation r '
       'WHERE r.topogeo_id = $2 '
       'AND r.layer_id = $3 '

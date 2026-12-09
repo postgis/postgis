@@ -66,6 +66,8 @@ sp_after_error|t
 t
 f
 t
+hier_before_del|t|f|t
+hier_after_del|t|f|t|t|f
 Topology 'ii_large' dropped
 Topology 'ii_topo' dropped
 Topology 'ii_other' dropped

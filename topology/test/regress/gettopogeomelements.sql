@@ -140,6 +140,74 @@ FROM features.city_streets
 WHERE feature_name = 'R1';
 RESET search_path;
 
+-- #27: Direct typed aggregation checks: large element array (500 elements),
+-- signed references, shared hierarchical children, 3-level hierarchy, empty, useslargeids=true
+SELECT NULL FROM topology.CreateTopology('t_arr27', 0, 0, false, 0, true);
+INSERT INTO t_arr27.node(node_id, geom)
+SELECT g, ST_MakePoint(g, 0)
+FROM generate_series(5000000001, 5000000500) AS g;
+INSERT INTO t_arr27.edge(edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, geom)
+VALUES
+  (5000000001, 5000000001, 5000000002, -5000000001, 5000000001, 0, 0, 'LINESTRING(5000000001 0, 5000000002 0)'),
+  (5000000002, 5000000002, 5000000003, -5000000002, 5000000002, 0, 0, 'LINESTRING(5000000002 0, 5000000003 0)');
+
+CREATE TABLE t_arr27.pts(id serial PRIMARY KEY);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_arr27', 't_arr27', 'pts', 'tg', 'POINT');
+CREATE TABLE t_arr27.lines(id serial PRIMARY KEY);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_arr27', 't_arr27', 'lines', 'tg', 'LINE');
+CREATE TABLE t_arr27.hlines(id serial PRIMARY KEY);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_arr27', 't_arr27', 'hlines', 'tg', 'LINE', 2);
+CREATE TABLE t_arr27.h2lines(id serial PRIMARY KEY);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_arr27', 't_arr27', 'h2lines', 'tg', 'LINE', 3);
+
+-- 500-element object with 64-bit IDs
+INSERT INTO t_arr27.pts(tg)
+SELECT topology.CreateTopoGeom(
+  't_arr27', 1, 1,
+  topology.TopoElementArray_agg(ARRAY[g, 1]::topology.TopoElement ORDER BY g DESC)
+)
+FROM generate_series(5000000001, 5000000500) AS g;
+
+SELECT 't27-large-500',
+  pg_catalog.array_length(arr, 1),
+  arr[1:2],
+  arr[499:500],
+  arr = (SELECT topology.TopoElementArray_agg(ARRAY[g, 1]::topology.TopoElement ORDER BY g)
+         FROM generate_series(5000000001, 5000000500) AS g)
+FROM (
+  SELECT topology.GetTopoGeomElementArray(tg) AS arr FROM t_arr27.pts
+) s;
+
+-- Empty object with useslargeids=true
+SELECT 't27-large-empty',
+  topology.GetTopoGeomElementArray(topology.CreateTopoGeom('t_arr27', 1, 1), false),
+  topology.GetTopoGeomElementArray(topology.CreateTopoGeom('t_arr27', 1, 1), true);
+
+-- Signed references, shared hierarchical children, and 3-level hierarchy with 64-bit IDs
+INSERT INTO t_arr27.lines(tg) VALUES
+  (topology.CreateTopoGeom('t_arr27', 2, 2, '{{-5000000002,2},{5000000001,2}}')),
+  (topology.CreateTopoGeom('t_arr27', 2, 2, '{{-5000000001,2}}'));
+
+INSERT INTO t_arr27.hlines(tg)
+SELECT topology.CreateTopoGeom('t_arr27', 2, 3, ARRAY[ARRAY[id(tg), layer_id(tg)]]::topology.TopoElementArray)
+FROM t_arr27.lines WHERE id = 1
+UNION ALL
+SELECT topology.CreateTopoGeom('t_arr27', 2, 3,
+  topology.TopoElementArray_agg(ARRAY[id(tg), layer_id(tg)]::topology.TopoElement))
+FROM t_arr27.lines;
+
+INSERT INTO t_arr27.h2lines(tg)
+SELECT topology.CreateTopoGeom('t_arr27', 2, 4,
+  topology.TopoElementArray_agg(ARRAY[id(tg), layer_id(tg)]::topology.TopoElement))
+FROM t_arr27.hlines;
+
+SELECT 't27-large-signed-hier',
+  topology.GetTopoGeomElementArray(tg, true),
+  topology.GetTopoGeomElementArray(tg, false)
+FROM t_arr27.h2lines;
+
+SELECT topology.DropTopology('t_arr27');
+
 -- clean up
 SELECT topology.DropTopology('city_data');
 DROP SCHEMA features CASCADE;
