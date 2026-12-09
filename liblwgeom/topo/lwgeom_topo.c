@@ -545,7 +545,8 @@ _lwt_make_ring_pointarray(const LWT_RING_EDGE_IDS *ring, const LWT_ISO_EDGE *edg
 		return NULL;
 	}
 
-	*isccw = lwt_IsTopoRingCCW(ring_points);
+	if (isccw)
+		*isccw = lwt_IsTopoRingCCW(ring_points);
 	return ring_points;
 }
 
@@ -3791,72 +3792,133 @@ _lwt_GetInteriorEdgePoint(const LWLINE *edge, POINT2D *ip)
 	return 1;
 }
 
-int
-lwt_IsTopoRingCCW(const POINTARRAY *pa)
-{
-	const POINT2D *P1;
-	const POINT2D *P2;
-	const POINT2D *P3;
+typedef struct {
 	mpf_t sum;
 	mpf_t tmp;
 	mpf_t x0;
 	mpf_t x;
 	mpf_t dy;
-	uint32_t i;
-	int ret;
+	const POINT2D *p1;
+	const POINT2D *p2;
+	uint64_t count;
+	bool initialized;
+} LWT_ORIENT_ACC;
+
+static void
+_lwt_orient_acc_init(LWT_ORIENT_ACC *acc)
+{
+	acc->p1 = NULL;
+	acc->p2 = NULL;
+	acc->count = 0;
+	acc->initialized = false;
+}
+
+static void
+_lwt_orient_acc_clear(LWT_ORIENT_ACC *acc)
+{
+	if (!acc->initialized)
+		return;
+	mpf_clear(acc->dy);
+	mpf_clear(acc->x);
+	mpf_clear(acc->x0);
+	mpf_clear(acc->tmp);
+	mpf_clear(acc->sum);
+	acc->initialized = false;
+}
+
+static inline bool
+_lwt_orient_acc_push(LWT_ORIENT_ACC *acc, const POINT2D *pt)
+{
+	if (!isfinite(pt->x) || !isfinite(pt->y))
+		return false;
+
+	if (acc->count == 0)
+	{
+		acc->p1 = pt;
+		acc->count = 1;
+		return true;
+	}
+	if (acc->count == 1)
+	{
+		acc->p2 = pt;
+		acc->count = 2;
+		return true;
+	}
+
+	if (!acc->initialized)
+	{
+		mpf_init2(acc->sum, 64);
+		mpf_init2(acc->tmp, 64);
+		mpf_init2(acc->x0, 64);
+		mpf_init2(acc->x, 64);
+		mpf_init2(acc->dy, 64);
+		mpf_set_d(acc->sum, 0.0);
+		mpf_set_d(acc->x0, acc->p1->x);
+		acc->initialized = true;
+	}
+
+	mpf_set_d(acc->x, acc->p2->x);
+	mpf_sub(acc->x, acc->x, acc->x0);
+	mpf_set_d(acc->dy, acc->p1->y);
+	mpf_set_d(acc->tmp, pt->y);
+	mpf_sub(acc->dy, acc->dy, acc->tmp);
+	mpf_mul(acc->tmp, acc->x, acc->dy);
+	mpf_add(acc->sum, acc->sum, acc->tmp);
+	acc->p1 = acc->p2;
+	acc->p2 = pt;
+	acc->count++;
+	return true;
+}
+
+static int
+_lwt_orient_acc_finish(const LWT_ORIENT_ACC *acc)
+{
+	int cmp;
+
+	if (acc->count < 3)
+		return 0;
+
+	cmp = mpf_cmp_ui(acc->sum, 0);
+	if (cmp < 0)
+		return 1;
+	if (cmp > 0)
+		return -1;
+	return 0;
+}
+
+/*
+ * Return ring orientation:
+ *   1 if CCW (strictly positive signed area)
+ *  -1 if CW (strictly negative signed area)
+ *   0 if zero signed area (degenerate/collapsed ring)
+ */
+static int
+_lwt_TopoRingOrientation(const POINTARRAY *pa)
+{
+	LWT_ORIENT_ACC acc;
+	int orient;
 
 	if (!pa || pa->npoints < 3)
 		return 0;
 
-	P1 = getPoint2d_cp(pa, 0);
-	P2 = getPoint2d_cp(pa, 1);
-
-	if (!isfinite(P1->x) || !isfinite(P1->y) || !isfinite(P2->x) || !isfinite(P2->y))
-		return ptarray_isccw(pa);
-
-	mpf_init2(sum, 64);
-	mpf_init2(tmp, 64);
-	mpf_init2(x0, 64);
-	mpf_init2(x, 64);
-	mpf_init2(dy, 64);
-	mpf_set_d(sum, 0.0);
-	mpf_set_d(x0, P1->x);
-
-	for (i = 2; i < pa->npoints; i++)
+	_lwt_orient_acc_init(&acc);
+	for (uint32_t i = 0; i < pa->npoints; i++)
 	{
-		P3 = getPoint2d_cp(pa, i);
-
-		if (!isfinite(P3->x) || !isfinite(P3->y))
+		if (!_lwt_orient_acc_push(&acc, getPoint2d_cp(pa, i)))
 		{
-			mpf_clear(dy);
-			mpf_clear(x);
-			mpf_clear(x0);
-			mpf_clear(tmp);
-			mpf_clear(sum);
-			return ptarray_isccw(pa);
+			_lwt_orient_acc_clear(&acc);
+			return ptarray_isccw(pa) ? 1 : -1;
 		}
-
-		mpf_set_d(x, P2->x);
-		mpf_sub(x, x, x0);
-		mpf_set_d(dy, P1->y);
-		mpf_set_d(tmp, P3->y);
-		mpf_sub(dy, dy, tmp);
-		mpf_mul(tmp, x, dy);
-		mpf_add(sum, sum, tmp);
-		P1 = P2;
-		P2 = P3;
 	}
 
-	ret = mpf_cmp_ui(sum, 0) < 0;
-
-	mpf_clear(dy);
-	mpf_clear(x);
-	mpf_clear(x0);
-	mpf_clear(tmp);
-	mpf_clear(sum);
-
-	return ret;
+	orient = _lwt_orient_acc_finish(&acc);
+	_lwt_orient_acc_clear(&acc);
+	return orient;
 }
+
+int
+lwt_IsTopoRingCCW(const POINTARRAY *pa)
+{ return _lwt_TopoRingOrientation(pa) > 0; }
 
 /*
  * @param isccw will be set to 1 if the ring is CounterClockwise, 0 otherwise
@@ -6632,181 +6694,13 @@ lwt_GetFacePoint(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 	return point;
 }
 
-/* Find which edge from the "edges" set defines the next
- * portion of the given "ring".
- *
- * The edge might be either forward or backward.
- *
- * @param ring The ring to find definition of.
- *             It is assumed it does not contain duplicated vertices.
- * @param from offset of the ring point to start looking from
- * @param edges array of edges to search into
- * @param numedges number of edges in the edges array
- *
- * @return index of the edge defining the next ring portion or
- *               -1 if no edge was found to be part of the ring
- */
-static int
-_lwt_FindNextRingEdge(const POINTARRAY *ring, int from, const LWT_ISO_EDGE *edges, int numedges)
-{
-	int i;
-	POINT2D p1;
-
-	/* Get starting ring point */
-	getPoint2d_p(ring, from, &p1);
-
-	LWDEBUGF(1, "Ring's 'from' point (%d) is %g,%g", from, p1.x, p1.y);
-
-	/* find the edges defining the next portion of ring starting from
-	 * vertex "from" */
-	for (i = 0; i < numedges; ++i)
-	{
-		const LWT_ISO_EDGE *isoe = &(edges[i]);
-		LWLINE *edge = isoe->geom;
-		POINTARRAY *epa = edge->points;
-		POINT2D p2, pt;
-		int match = 0;
-		uint32_t j;
-
-		/* Skip if the edge is a dangling one */
-		if (isoe->face_left == isoe->face_right)
-		{
-			LWDEBUGF(3,
-				 "_lwt_FindNextRingEdge: edge %" LWTFMT_ELEMID " has same face (%" LWTFMT_ELEMID
-				 ") on both sides, skipping",
-				 isoe->edge_id,
-				 isoe->face_left);
-			continue;
-		}
-
-		if (epa->npoints < 2)
-		{
-			LWDEBUGF(3,
-				 "_lwt_FindNextRingEdge: edge %" LWTFMT_ELEMID " has only %" PRIu32 " points",
-				 isoe->edge_id,
-				 epa->npoints);
-			continue;
-		}
-
-#if 0
-    size_t sz;
-    LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " is %s",
-                isoe->edge_id,
-                lwgeom_to_wkt(lwline_as_lwgeom(edge), WKT_EXTENDED, 2, &sz));
-#endif
-
-		/* ptarray_remove_repeated_points ? */
-
-		getPoint2d_p(epa, 0, &p2);
-		LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " 'first' point is %g,%g", isoe->edge_id, p2.x, p2.y);
-		LWDEBUGF(1, "Rings's 'from' point is still %g,%g", p1.x, p1.y);
-		if (P2D_SAME_STRICT(&p1, &p2))
-		{
-			LWDEBUG(1, "P2D_SAME_STRICT(p1,p2) returned true");
-			LWDEBUGF(
-			    1, "First point of edge %" LWTFMT_ELEMID " matches ring vertex %d", isoe->edge_id, from);
-			/* first point matches, let's check next non-equal one */
-			for (j = 1; j < epa->npoints; ++j)
-			{
-				getPoint2d_p(epa, j, &p2);
-				LWDEBUGF(1,
-					 "Edge %" LWTFMT_ELEMID " 'next' point %d is %g,%g",
-					 isoe->edge_id,
-					 j,
-					 p2.x,
-					 p2.y);
-				/* we won't check duplicated edge points */
-				if (P2D_SAME_STRICT(&p1, &p2))
-					continue;
-				/* we assume there are no duplicated points in ring */
-				getPoint2d_p(ring, from + 1, &pt);
-				LWDEBUGF(1, "Ring's point %d is %g,%g", from + 1, pt.x, pt.y);
-				match = P2D_SAME_STRICT(&pt, &p2);
-				break; /* we want to check a single non-equal next vertex */
-			}
-#if POSTGIS_DEBUG_LEVEL > 0
-			if (match)
-			{
-				LWDEBUGF(1,
-					 "Prev point of edge %" LWTFMT_ELEMID " matches ring vertex %d",
-					 isoe->edge_id,
-					 from + 1);
-			}
-			else
-			{
-				LWDEBUGF(1,
-					 "Prev point of edge %" LWTFMT_ELEMID " does not match ring vertex %d",
-					 isoe->edge_id,
-					 from + 1);
-			}
-#endif
-		}
-
-		if (!match)
-		{
-			LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " did not match as forward", isoe->edge_id);
-			getPoint2d_p(epa, epa->npoints - 1, &p2);
-			LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " 'last' point is %g,%g", isoe->edge_id, p2.x, p2.y);
-			if (P2D_SAME_STRICT(&p1, &p2))
-			{
-				LWDEBUGF(1,
-					 "Last point of edge %" LWTFMT_ELEMID " matches ring vertex %d",
-					 isoe->edge_id,
-					 from);
-				/* last point matches, let's check next non-equal one */
-				for (j = 2; j <= epa->npoints; j++)
-				{
-					getPoint2d_p(epa, epa->npoints - j, &p2);
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " 'prev' point %d is %g,%g",
-						 isoe->edge_id,
-						 epa->npoints - j,
-						 p2.x,
-						 p2.y);
-					/* we won't check duplicated edge points */
-					if (P2D_SAME_STRICT(&p1, &p2))
-						continue;
-					/* we assume there are no duplicated points in ring */
-					getPoint2d_p(ring, from + 1, &pt);
-					LWDEBUGF(1, "Ring's point %d is %g,%g", from + 1, pt.x, pt.y);
-					match = P2D_SAME_STRICT(&pt, &p2);
-					break; /* we want to check a single non-equal next vertex */
-				}
-			}
-#if POSTGIS_DEBUG_LEVEL > 0
-			if (match)
-			{
-				LWDEBUGF(1,
-					 "Prev point of edge %" LWTFMT_ELEMID " matches ring vertex %d",
-					 isoe->edge_id,
-					 from + 1);
-			}
-			else
-			{
-				LWDEBUGF(1,
-					 "Prev point of edge %" LWTFMT_ELEMID " does not match ring vertex %d",
-					 isoe->edge_id,
-					 from + 1);
-			}
-#endif
-		}
-
-		if (match)
-			return i;
-	}
-
-	return -1;
-}
-
-/* Reverse values in array between "from" (inclusive)
- * and "to" (exclusive) indexes */
+/* Reverse values in array between "from" and "to" inclusive indexes */
 static void
-_lwt_ReverseElemidArray(LWT_ELEMID *ary, int from, int to)
+_lwt_ReverseElemidArray(LWT_ELEMID *ary, uint64_t from, uint64_t to)
 {
-	LWT_ELEMID t;
 	while (from < to)
 	{
-		t = ary[from];
+		LWT_ELEMID t = ary[from];
 		ary[from++] = ary[to];
 		ary[to--] = t;
 	}
@@ -6816,46 +6710,470 @@ _lwt_ReverseElemidArray(LWT_ELEMID *ary, int from, int to)
  * and "to" (exclusive) indexes, so that "rotidx" is
  * the new value at "from" */
 static void
-_lwt_RotateElemidArray(LWT_ELEMID *ary, int from, int to, int rotidx)
+_lwt_RotateElemidArray(LWT_ELEMID *ary, uint64_t from, uint64_t to, uint64_t rotidx)
 {
-	_lwt_ReverseElemidArray(ary, from, rotidx - 1);
-	_lwt_ReverseElemidArray(ary, rotidx, to - 1);
-	_lwt_ReverseElemidArray(ary, from, to - 1);
+	uint64_t bounds[3][2];
+
+	if (rotidx <= from || rotidx >= to)
+		return;
+
+	bounds[0][0] = from;
+	bounds[0][1] = rotidx - 1;
+	bounds[1][0] = rotidx;
+	bounds[1][1] = to - 1;
+	bounds[2][0] = from;
+	bounds[2][1] = to - 1;
+	for (uint8_t i = 0; i < 3; ++i)
+		_lwt_ReverseElemidArray(ary, bounds[i][0], bounds[i][1]);
 }
 
-int
-lwt_GetFaceEdges(LWT_TOPOLOGY *topo, LWT_ELEMID face_id, LWT_ELEMID **out)
+typedef struct {
+	LWT_ELEMID *ids;
+	uint64_t num_ids;
+	uint8_t rank;
+} LWT_FACE_EDGE_RING;
+
+static void
+_lwt_release_face_edge_rings(LWT_FACE_EDGE_RING *rings, uint64_t num_rings)
 {
-	LWGEOM *face;
-	LWPOLY *facepoly;
-	LWT_ISO_EDGE *edges;
-	uint64_t numfaceedges;
-	int fields;
-	uint32_t i;
-	int nseid = 0; /* number of signed edge ids */
-	int prevseid;
-	LWT_ELEMID *seid; /* signed edge ids */
-
-	/* Get list of face edges */
-	numfaceedges = 1;
-	fields = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
-	edges = lwt_be_getEdgeByFace(topo, &face_id, &numfaceedges, fields, NULL);
-	if (numfaceedges == UINT64_MAX)
+	if (rings)
 	{
-		PGTOPO_BE_ERROR();
-		return -1;
+		for (uint64_t i = 0; i < num_rings; ++i)
+			lwfree(rings[i].ids);
+		lwfree(rings);
 	}
-	if (!numfaceedges)
-		return 0; /* no edges in output */
-	LWDEBUGF(1, "lwt_GetFaceEdges: lwt_be_getEdgeByFace returned %" PRIu64 " edges", numfaceedges);
+}
 
-	/* order edges by occurrence in face */
+static int
+_lwt_compare_face_edge_ring(const void *a, const void *b)
+{
+	const LWT_FACE_EDGE_RING *ra = a;
+	const LWT_FACE_EDGE_RING *rb = b;
+	LWT_ELEMID ida;
+	LWT_ELEMID idb;
 
-	face = _lwt_FaceByEdges(topo, edges, numfaceedges);
+	if (ra->rank != rb->rank)
+		return ra->rank < rb->rank ? -1 : 1;
+
+	ida = llabs(ra->ids[0]);
+	idb = llabs(rb->ids[0]);
+	if (ida != idb)
+		return ida < idb ? -1 : 1;
+
+	if (ra->ids[0] != rb->ids[0])
+		return ra->ids[0] < rb->ids[0] ? -1 : 1;
+
+	return 0;
+}
+
+static void
+_lwt_scroll_ring_to_min_edge(LWT_ELEMID *ary, uint64_t from, uint64_t to)
+{
+	LWT_ELEMID minid = 0;
+	uint64_t minidx = from;
+
+	if (to - from <= 1)
+		return;
+
+	for (uint64_t k = from; k < to; ++k)
+	{
+		LWT_ELEMID id = llabs(ary[k]);
+		if (!minid || id < minid)
+		{
+			minid = id;
+			minidx = k;
+		}
+	}
+	if (minidx != from)
+		_lwt_RotateElemidArray(ary, from, to, minidx);
+}
+
+/*
+ * Walk a directed face ring: check that every half-edge lies on face_id and
+ * is walked once (marking visited[]), that nodes and endpoints chain into a
+ * closed ring, and stream the ring vertices into acc. Sets *nonfinite when a
+ * vertex cannot be streamed, leaving the orientation to the caller.
+ *
+ * Walking directed topology links directly avoids polygonize vertex
+ * deduplication, which previously caused vertex-count advances in
+ * lwt_GetFaceEdges to skip edges containing repeated consecutive vertices.
+ *
+ * The caller owns acc and clears it once, whatever this returns.
+ */
+static bool
+_lwt_walk_face_ring(const LWT_ELEMID *ring_ids,
+		    uint64_t num_ring_edges,
+		    const LWT_ISO_EDGE *edges,
+		    uint64_t numfaceedges,
+		    LWT_ELEMID face_id,
+		    uint8_t *visited,
+		    LWT_ORIENT_ACC *acc,
+		    bool *nonfinite)
+{
+	LWT_ELEMID first_snode = 0;
+	LWT_ELEMID prev_enode = 0;
+	uint8_t first_flags = 0;
+	const POINT2D *first_pt = NULL;
+	const POINT2D *prev_end = NULL;
+
+	for (uint64_t k = 0; k < num_ring_edges; ++k)
+	{
+		LWT_ELEMID se = ring_ids[k];
+		LWT_ELEMID absid = llabs(se);
+		const LWT_ISO_EDGE *edge = _lwt_find_edge_by_id(edges, numfaceedges, absid);
+		ptrdiff_t idx;
+		LWT_ELEMID side_face;
+		uint8_t side_bit;
+		LWT_ELEMID snode;
+		LWT_ELEMID enode;
+		const POINTARRAY *edge_points;
+		const POINT2D *edge_start;
+		const POINT2D *edge_end;
+
+		if (!edge || !edge->geom || !edge->geom->points || edge->geom->points->npoints < 2)
+		{
+			return false;
+		}
+
+		idx = edge - edges;
+		if (se > 0)
+		{
+			side_face = edge->face_left;
+			side_bit = 0x01;
+			snode = edge->start_node;
+			enode = edge->end_node;
+		}
+		else
+		{
+			side_face = edge->face_right;
+			side_bit = 0x02;
+			snode = edge->end_node;
+			enode = edge->start_node;
+		}
+		if (side_face != face_id || (visited[idx] & side_bit))
+		{
+			return false;
+		}
+		visited[idx] |= side_bit;
+
+		if (snode <= 0 || enode <= 0 || (k > 0 && snode != prev_enode))
+		{
+			return false;
+		}
+		if (k == 0)
+			first_snode = snode;
+		prev_enode = enode;
+
+		edge_points = edge->geom->points;
+		if (se > 0)
+		{
+			edge_start = getPoint2d_cp(edge_points, 0);
+			edge_end = getPoint2d_cp(edge_points, edge_points->npoints - 1);
+		}
+		else
+		{
+			edge_start = getPoint2d_cp(edge_points, edge_points->npoints - 1);
+			edge_end = getPoint2d_cp(edge_points, 0);
+		}
+
+		if (k == 0)
+		{
+			first_flags = edge_points->flags;
+			first_pt = edge_start;
+		}
+		else if (FLAGS_GET_ZM(first_flags) != FLAGS_GET_ZM(edge_points->flags) ||
+			 !P2D_SAME_STRICT(prev_end, edge_start))
+		{
+			return false;
+		}
+		prev_end = edge_end;
+
+		/* Stream orientation directly over edge vertices without allocating a merged POINTARRAY. */
+		if (!*nonfinite)
+		{
+			if (se > 0)
+			{
+				uint32_t j_start = (k == 0) ? 0 : 1;
+				for (uint32_t j = j_start; j < edge_points->npoints; ++j)
+				{
+					if (!_lwt_orient_acc_push(acc, getPoint2d_cp(edge_points, j)))
+					{
+						*nonfinite = true;
+						break;
+					}
+				}
+			}
+			else
+			{
+				uint32_t j_start = (k == 0) ? (edge_points->npoints - 1) : (edge_points->npoints - 2);
+				for (uint32_t j = j_start;; --j)
+				{
+					if (!_lwt_orient_acc_push(acc, getPoint2d_cp(edge_points, j)))
+					{
+						*nonfinite = true;
+						break;
+					}
+					if (j == 0)
+						break;
+				}
+			}
+		}
+	}
+
+	/* Same numeric comparison as the joins above, so -0 closes against 0. */
+	return prev_enode == first_snode && P2D_SAME_STRICT(first_pt, prev_end);
+}
+
+/*
+ * Validate a directed face ring (see _lwt_walk_face_ring), classify it as
+ * shell, hole or zero-area, and scroll ring_ids so its smallest absolute
+ * edge_id appears first.
+ */
+static bool
+_lwt_classify_and_scroll_face_ring(LWT_ELEMID *ring_ids,
+				   uint64_t num_ring_edges,
+				   const LWT_ISO_EDGE *edges,
+				   uint64_t numfaceedges,
+				   LWT_ELEMID face_id,
+				   uint8_t *visited,
+				   uint8_t *rank_out)
+{
+	LWT_ORIENT_ACC acc;
+	bool nonfinite = false;
+	bool ok;
+	int orient = 0;
+
+	if (!num_ring_edges)
+		return false;
+
+	_lwt_orient_acc_init(&acc);
+	ok = _lwt_walk_face_ring(ring_ids, num_ring_edges, edges, numfaceedges, face_id, visited, &acc, &nonfinite);
+	if (ok && !nonfinite)
+		orient = _lwt_orient_acc_finish(&acc);
+	_lwt_orient_acc_clear(&acc);
+	if (!ok)
+		return false;
+
+	if (nonfinite)
+	{
+		LWT_RING_EDGE_IDS ring_desc = {ring_ids, num_ring_edges};
+		POINTARRAY *pa = _lwt_make_ring_pointarray(&ring_desc, edges, numfaceedges, NULL);
+
+		if (!pa)
+			return false;
+		orient = _lwt_TopoRingOrientation(pa);
+		ptarray_free(pa);
+	}
+
+	/* Bounded faces list CCW shell first; universal face lists CW outer rings first. */
+	if (face_id != 0)
+		*rank_out = orient > 0 ? 0 : (orient < 0 ? 1 : 2);
+	else
+		*rank_out = orient < 0 ? 0 : (orient > 0 ? 1 : 2);
+
+	_lwt_scroll_ring_to_min_edge(ring_ids, 0, num_ring_edges);
+
+	return true;
+}
+
+/*
+ * Attempt to derive ordered signed face edges directly from directed topology
+ * links (next_left_edge / next_right_edge / face_left / face_right).
+ *
+ * Returns:
+ *   >= 0  number of signed edge IDs written to *out
+ *   -1    directed links cannot build the face (e.g. unlinked AddEdge+AddFace
+ *         topologies or broken links); caller may fall back to polygonization
+ *   -2    hard error (lwerror already raised)
+ */
+static int
+_lwt_GetFaceEdgesByLinks(const LWT_ISO_EDGE *edges, uint64_t numfaceedges, LWT_ELEMID face_id, LWT_ELEMID **out)
+{
+	uint8_t *visited = lwalloc(sizeof(uint8_t) * numfaceedges);
+	LWT_FACE_EDGE_RING *rings = NULL;
+	uint64_t num_rings = 0;
+	uint64_t rings_cap = 0;
+	uint64_t total_edges = 0;
+	uint64_t max_edges = INT_MAX;
+	int ret = 0;
+
+	memset(visited, 0, sizeof(uint8_t) * numfaceedges);
+
+	for (uint64_t i = 0; i < numfaceedges && ret == 0; ++i)
+	{
+		LWT_ELEMID seeds[2];
+		uint8_t nseeds = 0;
+
+		/* Dangling edges have face_id on both sides, so walk both directed sides. */
+		if (edges[i].face_left == face_id && !(visited[i] & 0x01))
+			seeds[nseeds++] = edges[i].edge_id;
+		if (edges[i].face_right == face_id && !(visited[i] & 0x02))
+			seeds[nseeds++] = -edges[i].edge_id;
+
+		for (uint8_t s = 0; s < nseeds; ++s)
+		{
+			LWT_ELEMID seed = seeds[s];
+			uint8_t seed_bit = seed > 0 ? 0x01 : 0x02;
+			uint64_t num_ring_edges = 0;
+			LWT_ELEMID *ring_ids;
+			uint8_t rank = 0;
+
+			/* A prior seed in this edge (e.g., an isolated excursion) may visit the opposite side. */
+			if (visited[i] & seed_bit)
+				continue;
+
+			ring_ids = _lwt_get_ring_edges_from_edges(edges, numfaceedges, seed, &num_ring_edges);
+			if (!ring_ids || !num_ring_edges ||
+			    !_lwt_classify_and_scroll_face_ring(
+				ring_ids, num_ring_edges, edges, numfaceedges, face_id, visited, &rank))
+			{
+				if (ring_ids)
+					lwfree(ring_ids);
+				ret = -1;
+				break;
+			}
+
+			if (num_rings == rings_cap)
+			{
+				rings_cap = rings_cap ? rings_cap * 2 : 4;
+				rings = rings ? lwrealloc(rings, sizeof(LWT_FACE_EDGE_RING) * rings_cap)
+					      : lwalloc(sizeof(LWT_FACE_EDGE_RING) * rings_cap);
+			}
+			rings[num_rings].ids = ring_ids;
+			rings[num_rings].num_ids = num_ring_edges;
+			rings[num_rings].rank = rank;
+			++num_rings;
+
+			if (total_edges > UINT64_MAX - num_ring_edges || total_edges + num_ring_edges > max_edges)
+			{
+				lwerror("Too many edges in face %" LWTFMT_ELEMID, face_id);
+				ret = -2;
+				break;
+			}
+			total_edges += num_ring_edges;
+		}
+	}
+
+	if (ret == 0 && total_edges > 0)
+	{
+		LWT_ELEMID *seid = lwalloc(sizeof(LWT_ELEMID) * total_edges);
+		uint64_t pos = 0;
+
+		if (num_rings > 1)
+			qsort(rings, num_rings, sizeof(LWT_FACE_EDGE_RING), _lwt_compare_face_edge_ring);
+
+		for (uint64_t r = 0; r < num_rings; ++r)
+		{
+			memcpy(seid + pos, rings[r].ids, sizeof(LWT_ELEMID) * rings[r].num_ids);
+			pos += rings[r].num_ids;
+		}
+		*out = seid;
+		ret = total_edges;
+	}
+
+	_lwt_release_face_edge_rings(rings, num_rings);
+	lwfree(visited);
+	return ret;
+}
+
+static bool
+_lwt_EdgeMatchesRing(const POINTARRAY *ring, uint32_t from, const POINTARRAY *epa, bool forward)
+{
+	POINT2D p1, pt, p2;
+	uint32_t n = epa->npoints;
+
+	getPoint2d_p(ring, from, &p1);
+	getPoint2d_p(epa, forward ? 0 : n - 1, &p2);
+	if (!P2D_SAME_STRICT(&p1, &p2))
+		return false;
+
+	getPoint2d_p(ring, from + 1, &pt);
+	for (uint32_t step = 1; step < n; ++step)
+	{
+		getPoint2d_p(epa, forward ? step : n - 1 - step, &p2);
+		if (P2D_SAME_STRICT(&p1, &p2))
+			continue;
+		return P2D_SAME_STRICT(&pt, &p2);
+	}
+	return false;
+}
+
+static bool
+_lwt_FindNextRingEdge(const POINTARRAY *ring,
+		      uint32_t from,
+		      const LWT_ISO_EDGE *edges,
+		      uint64_t numedges,
+		      uint64_t *edgeno_out,
+		      bool *forward)
+{
+	for (uint64_t i = 0; i < numedges; ++i)
+	{
+		const LWT_ISO_EDGE *isoe = &(edges[i]);
+		POINTARRAY *epa;
+
+		if (isoe->face_left == isoe->face_right || !isoe->geom || !isoe->geom->points)
+			continue;
+		epa = isoe->geom->points;
+		if (epa->npoints < 2)
+			continue;
+
+		if (_lwt_EdgeMatchesRing(ring, from, epa, true))
+		{
+			*edgeno_out = i;
+			*forward = true;
+			return true;
+		}
+		if (_lwt_EdgeMatchesRing(ring, from, epa, false))
+		{
+			*edgeno_out = i;
+			*forward = false;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static uint32_t
+_lwt_AdvanceRingVertex(const POINTARRAY *ring, uint32_t j, const POINTARRAY *epa, bool forward)
+{
+	uint32_t n = epa->npoints;
+
+	for (uint32_t step = 1; step < n && j + 1 < ring->npoints; ++step)
+	{
+		uint32_t eidx = forward ? step : (n - 1 - step);
+		POINT2D ep, cur, next;
+
+		getPoint2d_p(epa, eidx, &ep);
+		getPoint2d_p(ring, j + 1, &next);
+		if (P2D_SAME_STRICT(&ep, &next))
+		{
+			++j;
+			continue;
+		}
+		getPoint2d_p(ring, j, &cur);
+		if (P2D_SAME_STRICT(&ep, &cur))
+			continue;
+		break;
+	}
+	return j;
+}
+
+static int
+_lwt_GetFaceEdgesByPolygonize(LWT_TOPOLOGY *topo,
+			      LWT_ISO_EDGE *edges,
+			      uint64_t numfaceedges,
+			      LWT_ELEMID face_id,
+			      LWT_ELEMID **out)
+{
+	LWGEOM *face = _lwt_FaceByEdges(topo, edges, numfaceedges);
+	LWPOLY *facepoly;
+	LWT_ELEMID *seid;
+	uint64_t nseid = 0;
+	uint64_t prevseid = 0;
+
 	if (!face)
 	{
-		/* _lwt_FaceByEdges should have already invoked lwerror in this case */
-		_lwt_release_edges(edges, numfaceedges);
 		lwerror("Corrupted topology: unable to build geometry of face %" LWTFMT_ELEMID " from its %" PRIu64
 			" edges",
 			face_id,
@@ -6865,59 +7183,37 @@ lwt_GetFaceEdges(LWT_TOPOLOGY *topo, LWT_ELEMID face_id, LWT_ELEMID **out)
 
 	if (lwgeom_is_empty(face))
 	{
-		/* no edges in output */
-		_lwt_release_edges(edges, numfaceedges);
 		lwgeom_free(face);
 		return 0;
 	}
 
-	/* force_lhr, if the face is not the universe */
-	/* _lwt_FaceByEdges seems to guaranteed RHR */
-	/* lwgeom_force_clockwise(face); */
 	if (face_id)
 		lwgeom_reverse_in_place(face);
-
-#if 0
-  {
-  size_t sz;
-  char *wkt = lwgeom_to_wkt(face, WKT_EXTENDED, 6, &sz);
-  LWDEBUGF(1, "Geometry of face %" LWTFMT_ELEMID " is: %s",
-              face_id, wkt);
-  lwfree(wkt);
-  }
-#endif
 
 	facepoly = lwgeom_as_lwpoly(face);
 	if (!facepoly)
 	{
-		_lwt_release_edges(edges, numfaceedges);
 		lwgeom_free(face);
 		lwerror("Geometry of face %" LWTFMT_ELEMID " is not a polygon", face_id);
 		return -1;
 	}
 
-	nseid = prevseid = 0;
 	seid = lwalloc(sizeof(LWT_ELEMID) * numfaceedges);
 
-	/* for each ring of the face polygon... */
-	for (i = 0; i < facepoly->nrings; ++i)
+	for (uint32_t i = 0; i < facepoly->nrings; ++i)
 	{
 		const POINTARRAY *ring = facepoly->rings[i];
-		int32_t j = 0;
-		LWT_ISO_EDGE *nextedge;
-		LWLINE *nextline;
+		uint32_t j = 0;
 
-		LWDEBUGF(1, "Ring %d has %d points", i, ring->npoints);
-
-		while (j < (int32_t)ring->npoints - 1)
+		while (ring->npoints > 1 && j < ring->npoints - 1)
 		{
-			LWDEBUGF(1, "Looking for edge covering ring %d from vertex %d", i, j);
+			bool forward = true;
+			uint64_t edgeno = 0;
+			LWT_ISO_EDGE *nextedge;
+			uint32_t nextj = 0;
 
-			int edgeno = _lwt_FindNextRingEdge(ring, j, edges, numfaceedges);
-			if (edgeno == -1)
+			if (!_lwt_FindNextRingEdge(ring, j, edges, numfaceedges, &edgeno, &forward))
 			{
-				/* should never happen */
-				_lwt_release_edges(edges, numfaceedges);
 				lwgeom_free(face);
 				lwfree(seid);
 				lwerror("No edge (among %" PRIu64
@@ -6928,73 +7224,62 @@ lwt_GetFaceEdges(LWT_TOPOLOGY *topo, LWT_ELEMID face_id, LWT_ELEMID **out)
 			}
 
 			nextedge = &(edges[edgeno]);
-			nextline = nextedge->geom;
+			nextj = _lwt_AdvanceRingVertex(ring, j, nextedge->geom->points, forward);
+			if (nextj <= j)
+			{
+				lwgeom_free(face);
+				lwfree(seid);
+				lwerror("Corrupted topology: unable to advance along face %" LWTFMT_ELEMID " ring",
+					face_id);
+				return -1;
+			}
+			j = nextj;
 
-			LWDEBUGF(1,
-				 "Edge %" LWTFMT_ELEMID " covers ring %d from vertex %d to %d",
-				 nextedge->edge_id,
-				 i,
-				 j,
-				 j + nextline->points->npoints - 1);
-
-#if 0
-      {
-      size_t sz;
-      char *wkt = lwgeom_to_wkt(lwline_as_lwgeom(nextline), WKT_EXTENDED, 6, &sz);
-      LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " is %s",
-                  nextedge->edge_id, wkt);
-      lwfree(wkt);
-      }
-#endif
-
-			j += nextline->points->npoints - 1;
-
-			/* Add next edge to the output array */
 			seid[nseid++] = nextedge->face_left == face_id ? nextedge->edge_id : -nextedge->edge_id;
-
-			/* avoid checking again on next time turn */
 			nextedge->face_left = nextedge->face_right = -1;
 		}
 
-		/* now "scroll" the list of edges so that the one
-		 * with smaller absolute edge_id is first */
-		/* Range is: [prevseid, nseid) -- [inclusive, exclusive) */
-		if ((nseid - prevseid) > 1)
-		{
-			{
-				LWT_ELEMID minid = 0;
-				int minidx = 0;
-				LWDEBUGF(1,
-					 "Looking for smallest id among the %d edges "
-					 "composing ring %d",
-					 (nseid - prevseid),
-					 i);
-				for (j = prevseid; j < nseid; ++j)
-				{
-					LWT_ELEMID id = llabs(seid[j]);
-					LWDEBUGF(1, "Abs id of edge in pos %d is %" LWTFMT_ELEMID, j, id);
-					if (!minid || id < minid)
-					{
-						minid = id;
-						minidx = j;
-					}
-				}
-				LWDEBUGF(1, "Smallest id is %" LWTFMT_ELEMID " at position %d", minid, minidx);
-				if (minidx != prevseid)
-				{
-					_lwt_RotateElemidArray(seid, prevseid, nseid, minidx);
-				}
-			}
-		}
-
+		_lwt_scroll_ring_to_min_edge(seid, prevseid, nseid);
 		prevseid = nseid;
 	}
 
 	lwgeom_free(face);
-	_lwt_release_edges(edges, numfaceedges);
-
 	*out = seid;
 	return nseid;
+}
+
+int
+lwt_GetFaceEdges(LWT_TOPOLOGY *topo, LWT_ELEMID face_id, LWT_ELEMID **out)
+{
+	LWT_ISO_EDGE *edges;
+	uint64_t numfaceedges = 1;
+	int fields = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE | LWT_COL_EDGE_END_NODE | LWT_COL_EDGE_FACE_LEFT |
+		     LWT_COL_EDGE_FACE_RIGHT | LWT_COL_EDGE_NEXT_LEFT | LWT_COL_EDGE_NEXT_RIGHT | LWT_COL_EDGE_GEOM;
+	int rc;
+
+	*out = NULL;
+
+	/* Get list of face edges */
+	edges = lwt_be_getEdgeByFace(topo, &face_id, &numfaceedges, fields, NULL);
+	if (numfaceedges == UINT64_MAX)
+	{
+		PGTOPO_BE_ERROR();
+		return -1;
+	}
+	if (!numfaceedges)
+		return 0; /* no edges in output */
+	LWDEBUGF(1, "lwt_GetFaceEdges: lwt_be_getEdgeByFace returned %" PRIu64 " edges", numfaceedges);
+
+	qsort(edges, numfaceedges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
+
+	rc = _lwt_GetFaceEdgesByLinks(edges, numfaceedges, face_id, out);
+	if (rc == -1)
+		rc = _lwt_GetFaceEdgesByPolygonize(topo, edges, numfaceedges, face_id, out);
+	else if (rc == -2)
+		rc = -1;
+
+	_lwt_release_edges(edges, numfaceedges);
+	return rc;
 }
 
 /*

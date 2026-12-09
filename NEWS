@@ -298,6 +298,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
           versions whose option list omits it (Darafei Praliaskouski)
+ - GT-1312, [topology] Fix ST_GetFaceEdges omitting edges when edges contain
+          repeated consecutive vertices; it now also lists dangling edges in
+          both directions and accepts the universe face of a topology with
+          several connected components (Darafei Praliaskouski)
  - GT-1095, Keep GEOS simplicity errors distinct from false topology results
           (Darafei Praliaskouski)
  - GT-1095, Preserve point-in-curve errors instead of reporting boundary

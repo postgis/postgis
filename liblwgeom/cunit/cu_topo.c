@@ -2284,6 +2284,104 @@ topo_suite_init(void)
 	return 0;
 }
 
+static void
+me_set_edge(MockMaxEdgesCtx *m,
+	    LWT_ELEMID id,
+	    LWT_ELEMID sn,
+	    LWT_ELEMID en,
+	    LWT_ELEMID nl,
+	    LWT_ELEMID nr,
+	    LWT_ELEMID fl,
+	    LWT_ELEMID fr,
+	    const char *wkt)
+{
+	if (m->nedges == m->cap_edges)
+	{
+		m->cap_edges = m->cap_edges ? m->cap_edges * 2 : 64;
+		m->edges = m->edges ? lwrealloc(m->edges, sizeof(LWT_ISO_EDGE) * m->cap_edges)
+				    : lwalloc(sizeof(LWT_ISO_EDGE) * m->cap_edges);
+	}
+	LWT_ISO_EDGE *e = &m->edges[m->nedges++];
+	e->edge_id = id;
+	e->start_node = sn;
+	e->end_node = en;
+	e->next_left = nl;
+	e->next_right = nr;
+	e->face_left = fl;
+	e->face_right = fr;
+	e->geom = lwgeom_as_lwline(lwgeom_from_text(wkt));
+}
+
+static void
+test_lwt_GetFaceEdges(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	MockMaxEdgesCtx ctx;
+	MockMaxEdgesTopo be_topo;
+	LWT_TOPOLOGY topo;
+	LWT_ELEMID *seid = NULL;
+	int n = 0;
+
+	memset(&cb, 0, sizeof(cb));
+	cb.lastErrorMessage = me_lastErrorMessage;
+	cb.getEdgeByFace = me_getEdgeByFace;
+	iface.data = NULL;
+	iface.cb = &cb;
+	be_topo.m = &ctx;
+	topo.be_iface = &iface;
+	topo.be_topo = (LWT_BE_TOPOLOGY *)&be_topo;
+	topo.srid = SRID_UNKNOWN;
+	topo.precision = 0.0;
+	topo.hasZ = 0;
+
+	/* Square with start/interior/end duplicate vertices, reversed edge, and dangling excursion */
+	memset(&ctx, 0, sizeof(ctx));
+	/* Insert out of edge_id order to verify deterministic sorting & scrolling */
+	me_set_edge(
+	    &ctx, 5000000004LL, 1, 4, -5000000003LL, 5000000001LL, 0, 1, "LINESTRING(0 0,0 0,0 5,0 5,0 10,0 10)");
+	me_set_edge(&ctx, 5000000002LL, 2, 3, 5000000003LL, -5000000006LL, 1, 0, "LINESTRING(10 0,10 5,10 5,10 10)");
+	me_set_edge(&ctx, 5000000005LL, 5, 6, -5000000005LL, 5000000006LL, 1, 1, "LINESTRING(5 0,5 2,5 2,5 3)");
+	me_set_edge(&ctx, 5000000003LL, 3, 4, -5000000004LL, -5000000002LL, 1, 0, "LINESTRING(10 10,0 10,0 10)");
+	me_set_edge(&ctx, 5000000001LL, 1, 5, 5000000005LL, 5000000004LL, 1, 0, "LINESTRING(0 0,0 0,5 0)");
+	me_set_edge(&ctx, 5000000006LL, 5, 2, 5000000002LL, -5000000001LL, 1, 0, "LINESTRING(5 0,10 0)");
+	/* Isolated dangling edge inside face 1 */
+	me_set_edge(&ctx, 5000000007LL, 7, 8, -5000000007LL, 5000000007LL, 1, 1, "LINESTRING(2 5,3 5,3 5,4 5)");
+	/* Hole inside face 1 with smaller edge IDs than shell */
+	me_set_edge(&ctx, 10, 9, 10, 11, -11, 1, 2, "LINESTRING(6 6,6 8,8 8)");
+	me_set_edge(&ctx, 11, 10, 9, 10, -10, 1, 2, "LINESTRING(8 8,8 6,8 6,6 6)");
+
+	n = lwt_GetFaceEdges(&topo, 1, &seid);
+	CU_ASSERT_EQUAL_FATAL(n, 11);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(seid);
+	/* Shell (with attached dangling excursion +5000000005, -5000000005) first, then hole, then isolated excursion
+	 */
+	CU_ASSERT_EQUAL(seid[0], 5000000001LL);
+	CU_ASSERT_EQUAL(seid[1], 5000000005LL);
+	CU_ASSERT_EQUAL(seid[2], -5000000005LL);
+	CU_ASSERT_EQUAL(seid[3], 5000000006LL);
+	CU_ASSERT_EQUAL(seid[4], 5000000002LL);
+	CU_ASSERT_EQUAL(seid[5], 5000000003LL);
+	CU_ASSERT_EQUAL(seid[6], -5000000004LL);
+	CU_ASSERT_EQUAL(seid[7], 10);
+	CU_ASSERT_EQUAL(seid[8], 11);
+	CU_ASSERT_EQUAL(seid[9], 5000000007LL);
+	CU_ASSERT_EQUAL(seid[10], -5000000007LL);
+	lwfree(seid);
+
+	/* Universal face 0 */
+	n = lwt_GetFaceEdges(&topo, 0, &seid);
+	CU_ASSERT_EQUAL_FATAL(n, 5);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(seid);
+	CU_ASSERT_EQUAL(seid[0], -5000000001LL);
+	CU_ASSERT_EQUAL(seid[1], 5000000004LL);
+	CU_ASSERT_EQUAL(seid[2], -5000000003LL);
+	CU_ASSERT_EQUAL(seid[3], -5000000002LL);
+	CU_ASSERT_EQUAL(seid[4], -5000000006LL);
+	lwfree(seid);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -2301,4 +2399,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_preserves_mbr_box_contract);
 	PG_ADD_TEST(suite, test_lwt_Polygonize_robust_winding);
 	PG_ADD_TEST(suite, test_lwt_GetFaceContainingPoint_robust);
+	PG_ADD_TEST(suite, test_lwt_GetFaceEdges);
 }

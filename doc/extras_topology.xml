@@ -3891,11 +3891,14 @@ FROM ST_GeomFromEWKT('SRID=26986;POINT(227591.9 893900.4)') As geom;</programlis
 		<para>
 Enumeration of each ring edges start from the edge with smallest identifier.
 Order of edges follows a left-hand-rule (bound face is on the left of each directed edge).
+A dangling edge that has <varname>aface</varname> on both sides is listed twice, once in each direction, at the point where the ring walk passes it.
+The universe face (0) is accepted and returns the outer rings of every connected component.
 		</para>
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0">Availability: 2.0</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 returns TABLE(sequence integer, edge bigint) instead of getfaceedges_returntype.</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 lists dangling edges in both directions and accepts the universe face of a topology with several connected components; edges with repeated consecutive vertices are no longer omitted.</para>
 	<para>&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.5</para>
 			</refsection>
 
