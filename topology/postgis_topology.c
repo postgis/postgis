@@ -25,6 +25,7 @@
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
 #include "access/xact.h"         /* for RegisterXactCallback */
+#include "executor/executor.h"   /* for GetAttributeByName() */
 #include "funcapi.h"             /* for FuncCallContext */
 #include "executor/spi.h"        /* this is what you need to work with SPI */
 #include "inttypes.h"            /* for PRId64 */
@@ -32,6 +33,7 @@
 
 #include "liblwgeom_internal.h" /* for gbox_clone */
 #include "topo/liblwgeom_topo.h"
+#include "topo/liblwgeom_topo_internal.h"
 
 /*#define POSTGIS_DEBUG_LEVEL 1*/
 #include "lwgeom_log.h"
@@ -139,6 +141,8 @@ struct LWT_BE_TOPOLOGY_T {
 	bool usesLargeIDs;
 	Oid geometryOID;
 };
+
+static int cb_freeTopology(LWT_BE_TOPOLOGY *topo);
 
 /* utility funx */
 
@@ -694,6 +698,127 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 	return topo;
 }
 
+static int32_t
+lwt_RecordGetRequiredInt32(HeapTupleHeader rec, const char *col, LWT_BE_TOPOLOGY *be_topo, const char *label)
+{
+	bool isnull;
+	Datum dat = GetAttributeByName(rec, col, &isnull);
+	if (isnull)
+	{
+		char *toponame = pstrdup(be_topo->name);
+		cb_freeTopology(be_topo);
+		lwpgerror("Topology record \"%s\" has null %s", toponame, label);
+	}
+	return DatumGetInt32(dat);
+}
+
+static LWT_TOPOLOGY *
+lwt_LoadTopologyByRecord(HeapTupleHeader rec)
+{
+	Datum dat;
+	bool isnull;
+	LWT_BE_TOPOLOGY *be_topo;
+	LWT_TOPOLOGY *topo;
+
+	be_topo = palloc0(sizeof(LWT_BE_TOPOLOGY));
+	be_topo->be_data = &be_data;
+
+	dat = GetAttributeByName(rec, "name", &isnull);
+	if (isnull)
+	{
+		pfree(be_topo);
+		lwpgerror("Topology record has null name");
+		return NULL;
+	}
+	be_topo->name = TextDatumGetCString(dat);
+	be_topo->quoted_name = quote_identifier(be_topo->name);
+	if (be_topo->name[0] == '\0')
+	{
+		cb_freeTopology(be_topo);
+		lwpgerror("Topology record has empty name");
+		return NULL;
+	}
+
+	be_topo->id = lwt_RecordGetRequiredInt32(rec, "id", be_topo, "identifier");
+	be_topo->srid = lwt_RecordGetRequiredInt32(rec, "srid", be_topo, "SRID");
+	if (be_topo->srid < 0)
+	{
+		lwnotice(
+		    "Topology SRID value %d converted to "
+		    "the officially unknown SRID value %d",
+		    be_topo->srid,
+		    SRID_UNKNOWN);
+		be_topo->srid = SRID_UNKNOWN;
+	}
+
+	dat = GetAttributeByName(rec, "precision", &isnull);
+	if (isnull)
+	{
+		lwnotice("Topology record \"%s\" has null precision, taking as 0", be_topo->name);
+		be_topo->precision = 0;
+	}
+	else
+	{
+		be_topo->precision = DatumGetFloat8(dat);
+	}
+
+	dat = GetAttributeByName(rec, "hasz", &isnull);
+	if (!isnull)
+	{
+		be_topo->hasZ = DatumGetBool(dat);
+	}
+
+	dat = GetAttributeByName(rec, "useslargeids", &isnull);
+	if (!isnull)
+	{
+		be_topo->usesLargeIDs = DatumGetBool(dat);
+	}
+
+	postgis_initialize_cache();
+	be_topo->geometryOID = postgis_oid(GEOMETRYOID);
+
+	topo = lwalloc(sizeof(LWT_TOPOLOGY));
+	topo->be_iface = be_iface;
+	topo->be_topo = be_topo;
+	topo->srid = be_topo->srid;
+	topo->hasZ = be_topo->hasZ;
+	topo->precision = be_topo->precision;
+
+	POSTGIS_DEBUGF(1,
+		       "lwt_LoadTopologyByRecord: topo '%s' has "
+		       "id %d, srid %d, precision %g",
+		       be_topo->name,
+		       be_topo->id,
+		       be_topo->srid,
+		       be_topo->precision);
+
+	be_data.last_loaded_topo = be_topo;
+
+	return topo;
+}
+
+static LWT_TOPOLOGY *
+lwt_LoadTopologyArg(FunctionCallInfo fcinfo, bool topology_record)
+{
+	if (topology_record)
+	{
+		HeapTupleHeader rec = PG_GETARG_HEAPTUPLEHEADER(0);
+		LWT_TOPOLOGY *topo = lwt_LoadTopologyByRecord(rec);
+		PG_FREE_IF_COPY(rec, 0);
+		return topo;
+	}
+	else
+	{
+		text *toponame_text = PG_GETARG_TEXT_P(0);
+		char *toponame = text_to_cstring(toponame_text);
+		LWT_TOPOLOGY *topo;
+		PG_FREE_IF_COPY(toponame_text, 0);
+		topo = lwt_LoadTopology(be_iface, toponame);
+		pfree(toponame);
+		return topo;
+	}
+}
+
 static int
 cb_topoGetSRID(const LWT_BE_TOPOLOGY *topo)
 {
@@ -707,17 +832,10 @@ cb_topoHasZ(const LWT_BE_TOPOLOGY *topo)
 }
 
 static LWT_TOPOLOGY *
-load_topology_for_geom(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, int fail_flavor)
+load_topology_for_geom_check(LWT_TOPOLOGY *topo, const GSERIALIZED *geom, LWGEOM *lwgeom)
 {
-	LWT_TOPOLOGY *topo;
 	int32_t geom_srid;
 	int32_t topo_srid;
-	int pre = be_data.topoLoadFailMessageFlavor;
-
-	be_data.topoLoadFailMessageFlavor = fail_flavor;
-	topo = lwt_LoadTopology(be_iface, toponame);
-	be_data.topoLoadFailMessageFlavor = pre;
-	pfree(toponame);
 
 	if (!topo)
 	{
@@ -735,11 +853,43 @@ load_topology_for_geom(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, 
 		if (lwgeom)
 			lwgeom_free(lwgeom);
 		lwt_FreeTopology(topo);
+		be_data.last_loaded_topo = NULL;
 		SPI_finish();
 		lwpgerror("Geometry SRID (%d) does not match topology SRID (%d)", geom_srid, topo_srid);
 	}
 
 	return topo;
+}
+
+static LWT_TOPOLOGY *
+load_topology_for_geom(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, int fail_flavor)
+{
+	LWT_TOPOLOGY *topo;
+	int pre = be_data.topoLoadFailMessageFlavor;
+
+	be_data.topoLoadFailMessageFlavor = fail_flavor;
+	topo = lwt_LoadTopology(be_iface, toponame);
+	be_data.topoLoadFailMessageFlavor = pre;
+	pfree(toponame);
+
+	return load_topology_for_geom_check(topo, geom, lwgeom);
+}
+
+static LWT_TOPOLOGY *
+load_topology_arg_for_geom(FunctionCallInfo fcinfo,
+			   bool topology_record,
+			   const GSERIALIZED *geom,
+			   LWGEOM *lwgeom,
+			   int fail_flavor)
+{
+	LWT_TOPOLOGY *topo;
+	int pre = be_data.topoLoadFailMessageFlavor;
+
+	be_data.topoLoadFailMessageFlavor = fail_flavor;
+	topo = lwt_LoadTopologyArg(fcinfo, topology_record);
+	be_data.topoLoadFailMessageFlavor = pre;
+
+	return load_topology_for_geom_check(topo, geom, lwgeom);
 }
 
 static double
@@ -5744,14 +5894,9 @@ GetFaceByPoint(PG_FUNCTION_ARGS)
 	PG_RETURN_INT64(node_id);
 }
 
-/*  TopoGeo_AddPoint(atopology, point, tolerance) */
-Datum TopoGeo_AddPoint(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(TopoGeo_AddPoint);
-Datum
-TopoGeo_AddPoint(PG_FUNCTION_ARGS)
+static Datum
+TopoGeo_AddPoint_impl(FunctionCallInfo fcinfo, bool topology_record)
 {
-	text *toponame_text;
-	char *toponame;
 	double tol;
 	LWT_ELEMID node_id;
 	GSERIALIZED *geom;
@@ -5764,10 +5909,6 @@ TopoGeo_AddPoint(PG_FUNCTION_ARGS)
 		lwpgerror("SQL/MM Spatial exception - null argument");
 		PG_RETURN_NULL();
 	}
-
-	toponame_text = PG_GETARG_TEXT_P(0);
-	toponame = text_to_cstring(toponame_text);
-	PG_FREE_IF_COPY(toponame_text, 0);
 
 	geom = PG_GETARG_GSERIALIZED_P(1);
 	lwgeom = lwgeom_from_gserialized(geom);
@@ -5802,7 +5943,7 @@ TopoGeo_AddPoint(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
+	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
 	if (!topo)
 		PG_RETURN_NULL();
 
@@ -5823,6 +5964,19 @@ TopoGeo_AddPoint(PG_FUNCTION_ARGS)
 	SPI_finish();
 	PG_RETURN_INT64(node_id);
 }
+
+/*  TopoGeo_AddPoint(atopology, point, tolerance) */
+Datum TopoGeo_AddPoint(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddPoint);
+Datum
+TopoGeo_AddPoint(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddPoint_impl(fcinfo, false); }
+
+Datum TopoGeo_AddPointTopology(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddPointTopology);
+Datum
+TopoGeo_AddPointTopology(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddPoint_impl(fcinfo, true); }
 
 typedef struct {
 	LWT_ELEMID *elems;
@@ -6046,13 +6200,12 @@ static bool
 topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 			  MemoryContext result_ctx,
 			  TOPOGEO_SPLIT_TRACKER *tracker,
+			  bool topology_record,
 			  bool allow_snap_edges,
 			  bool allow_automatic,
 			  LWT_ELEMID **elems_out,
 			  int *nelems_out)
 {
-	text *toponame_text;
-	char *toponame;
 	double tol;
 	GSERIALIZED *geom;
 	LWGEOM *lwgeom;
@@ -6079,10 +6232,6 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 
 	if (PG_NARGS() > 3 && !PG_ARGISNULL(3))
 		max_new_edges = PG_GETARG_INT32(3);
-
-	toponame_text = PG_GETARG_TEXT_P(0);
-	toponame = text_to_cstring(toponame_text);
-	PG_FREE_IF_COPY(toponame_text, 0);
 
 	geom = PG_GETARG_GSERIALIZED_P(1);
 	lwgeom = lwgeom_from_gserialized(geom);
@@ -6112,7 +6261,6 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	{
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 1);
-		pfree(toponame);
 		if (err)
 			lwpgerror("%s", err);
 		return false;
@@ -6132,8 +6280,7 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	}
 
 	be_data.last_loaded_topo = NULL;
-	topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
-	toponame = NULL;
+	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
 	if (!topo)
 	{
 		PG_FREE_IF_COPY(geom, 1);
@@ -6188,7 +6335,7 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 
 /*  TopoGeo_AddLinestring(atopology, line, tolerance, max_edges, snap_edges) */
 static Datum
-TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool allow_snap_edges, bool allow_automatic)
+TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool topology_record, bool allow_snap_edges, bool allow_automatic)
 {
 	FuncCallContext *funcctx;
 	MemoryContext oldcontext, newcontext;
@@ -6205,7 +6352,8 @@ TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool allow_snap_edges, bool allow
 		funcctx = SRF_FIRSTCALL_INIT();
 		newcontext = funcctx->multi_call_memory_ctx;
 
-		if (!topogeo_addlinestring_run(fcinfo, newcontext, NULL, allow_snap_edges, allow_automatic, &elems, &nelems))
+		if (!topogeo_addlinestring_run(
+			fcinfo, newcontext, NULL, topology_record, allow_snap_edges, allow_automatic, &elems, &nelems))
 			PG_RETURN_NULL();
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
@@ -6248,19 +6396,23 @@ Datum TopoGeo_AddLinestring(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeo_AddLinestring);
 Datum
 TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
-{ return TopoGeo_AddLinestring_common(fcinfo, true, false); }
+{ return TopoGeo_AddLinestring_common(fcinfo, false, true, false); }
+
+Datum TopoGeo_AddLinestringTopology(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddLinestringTopology);
+Datum
+TopoGeo_AddLinestringTopology(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddLinestring_common(fcinfo, true, true, false); }
 
 Datum _TopoGeo_AddLineString(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(_TopoGeo_AddLineString);
 Datum
 _TopoGeo_AddLineString(PG_FUNCTION_ARGS)
-{ return TopoGeo_AddLinestring_common(fcinfo, false, true); }
+{ return TopoGeo_AddLinestring_common(fcinfo, false, false, true); }
 
-/*  TopoGeo_AddLineStringDetails(atopology, line, tolerance, max_edges) */
-Datum TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(TopoGeo_AddLineStringDetails);
-Datum
-TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
+/*  TopoGeo_AddLineStringDetails(atopology, line, tolerance, max_edges, snap_edges) */
+static Datum
+TopoGeo_AddLineStringDetails_common(PG_FUNCTION_ARGS, bool topology_record, bool allow_snap_edges)
 {
 	FuncCallContext *funcctx;
 	MemoryContext oldcontext, newcontext;
@@ -6290,7 +6442,8 @@ TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
 		funcctx->tuple_desc = BlessTupleDesc(funcctx->tuple_desc);
 		MemoryContextSwitchTo(oldcontext);
 
-		ok = topogeo_addlinestring_run(fcinfo, newcontext, &tracker, false, false, &elems, &nelems);
+		ok = topogeo_addlinestring_run(
+		    fcinfo, newcontext, &tracker, topology_record, allow_snap_edges, false, &elems, &nelems);
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
 		split_tracker_destroy_htabs(&tracker);
@@ -6370,6 +6523,18 @@ TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
 	SRF_RETURN_DONE(funcctx);
 }
 
+Datum TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddLineStringDetails);
+Datum
+TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddLineStringDetails_common(fcinfo, false, false); }
+
+Datum TopoGeo_AddLineStringDetailsTopology(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddLineStringDetailsTopology);
+Datum
+TopoGeo_AddLineStringDetailsTopology(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddLineStringDetails_common(fcinfo, true, true); }
+
 /*  _TopoGeo_AddLinestringNoFace(atopology, point, tolerance) */
 Datum TopoGeo_AddLinestringNoFace(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeo_AddLinestringNoFace);
@@ -6443,14 +6608,9 @@ TopoGeo_AddLinestringNoFace(PG_FUNCTION_ARGS)
 	PG_RETURN_VOID();
 }
 
-/*  TopoGeo_AddPolygon(atopology, poly, tolerance) */
-Datum TopoGeo_AddPolygon(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(TopoGeo_AddPolygon);
-Datum
-TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
+static Datum
+TopoGeo_AddPolygon_impl(FunctionCallInfo fcinfo, bool topology_record)
 {
-	text *toponame_text;
-	char *toponame;
 	double tol;
 	LWT_ELEMID *elems;
 	int nelems;
@@ -6477,10 +6637,6 @@ TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
 			lwpgerror("SQL/MM Spatial exception - null argument");
 			PG_RETURN_NULL();
 		}
-
-		toponame_text = PG_GETARG_TEXT_P(0);
-		toponame = text_to_cstring(toponame_text);
-		PG_FREE_IF_COPY(toponame_text, 0);
 
 		geom = PG_GETARG_GSERIALIZED_P(1);
 		lwgeom = lwgeom_from_gserialized(geom);
@@ -6517,7 +6673,7 @@ TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		topo = load_topology_for_geom(toponame, geom, lwgeom, 1);
+		topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
 		if (!topo)
 			PG_RETURN_NULL();
 		oldcontext = MemoryContextSwitchTo(newcontext);
@@ -6574,6 +6730,19 @@ TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
 
 	SRF_RETURN_NEXT(funcctx, result);
 }
+
+/*  TopoGeo_AddPolygon(atopology, poly, tolerance) */
+Datum TopoGeo_AddPolygon(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddPolygon);
+Datum
+TopoGeo_AddPolygon(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddPolygon_impl(fcinfo, false); }
+
+Datum TopoGeo_AddPolygonTopology(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddPolygonTopology);
+Datum
+TopoGeo_AddPolygonTopology(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddPolygon_impl(fcinfo, true); }
 
 /*  GetRingEdges(atopology, anedge, maxedges default null) */
 Datum GetRingEdges(PG_FUNCTION_ARGS);
@@ -6831,28 +7000,19 @@ RegisterMissingFaces(PG_FUNCTION_ARGS)
 	PG_RETURN_NULL();
 }
 
-/*  TopoGeo_LoadGeometry(atopology, geom, tolerance) */
-Datum TopoGeo_LoadGeometry(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(TopoGeo_LoadGeometry);
-Datum
-TopoGeo_LoadGeometry(PG_FUNCTION_ARGS)
+static Datum
+TopoGeo_LoadGeometry_impl(FunctionCallInfo fcinfo, bool topology_record)
 {
-	text *toponame_text;
-	char *toponame;
 	double tol;
 	GSERIALIZED *geom;
 	LWGEOM *lwgeom;
 	LWT_TOPOLOGY *topo;
 
-	if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2))
 	{
 		lwpgerror("SQL/MM Spatial exception - null argument");
 		PG_RETURN_NULL();
 	}
-
-	toponame_text = PG_GETARG_TEXT_P(0);
-	toponame = text_to_cstring(toponame_text);
-	PG_FREE_IF_COPY(toponame_text, 0);
 
 	geom = PG_GETARG_GSERIALIZED_P(1);
 
@@ -6870,7 +7030,7 @@ TopoGeo_LoadGeometry(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = load_topology_for_geom(toponame, geom, NULL, 0);
+	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, NULL, 0);
 	if (!topo)
 		PG_RETURN_NULL();
 
@@ -6893,6 +7053,19 @@ TopoGeo_LoadGeometry(PG_FUNCTION_ARGS)
 
 	PG_RETURN_VOID();
 }
+
+/*  TopoGeo_LoadGeometry(atopology, geom, tolerance) */
+Datum TopoGeo_LoadGeometry(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_LoadGeometry);
+Datum
+TopoGeo_LoadGeometry(PG_FUNCTION_ARGS)
+{ return TopoGeo_LoadGeometry_impl(fcinfo, false); }
+
+Datum TopoGeo_LoadGeometryTopology(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_LoadGeometryTopology);
+Datum
+TopoGeo_LoadGeometryTopology(PG_FUNCTION_ARGS)
+{ return TopoGeo_LoadGeometry_impl(fcinfo, true); }
 
 /*  TopoRingIsCCW(areal geometry) */
 Datum TopoRingIsCCW(PG_FUNCTION_ARGS);

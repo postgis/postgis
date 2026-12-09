@@ -149,6 +149,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           spatial_ref_sys (Darafei Praliaskouski)
  - #1558, GT-419, Document RETURNS TABLE signatures with returned columns
           (Darafei Praliaskouski)
+ - #5668, GT-376, [topology] TopoGeo_AddPoint, TopoGeo_AddLineString,
+          TopoGeo_AddLineStringDetails, TopoGeo_AddPolygon and
+          TopoGeo_LoadGeometry accept topology records (Darafei Praliaskouski)
  - GT-593, GH-913, #1689, Document ST_FindExtent (reported by Mike Taves;
           fixed by Darafei Praliaskouski)
  - #6136, Manual explains why ST_MakeValid merges MultiPolygon members
