@@ -1,0 +1,307 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+--{
+-- Drop TopoGeometry relation rows whose TopoGeometry object is no longer
+-- reachable from its registered layer table.
+--
+-- Availability: 3.8.0
+--
+CREATE OR REPLACE FUNCTION topology.DropOrphanedTopoGeometries(
+  topology_name text
+)
+RETURNS BIGINT AS
+$BODY$
+DECLARE
+  topo topology.topology;
+  layer_ids INT[];
+  relids OID[];
+  schema_names NAME[];
+  table_names NAME[];
+  attnums SMALLINT[];
+  feature_columns NAME[];
+  child_ids INT[];
+  reg_layer_ids INT[];
+  reg_schema_names VARCHAR[];
+  reg_table_names VARCHAR[];
+  reg_feature_columns VARCHAR[];
+  reg_child_ids INT[];
+  post_layer_ids INT[];
+  post_relids OID[];
+  post_schema_names NAME[];
+  post_table_names NAME[];
+  post_attnums SMALLINT[];
+  post_feature_columns NAME[];
+  post_child_ids INT[];
+  post_reg_layer_ids INT[];
+  post_reg_schema_names VARCHAR[];
+  post_reg_table_names VARCHAR[];
+  post_reg_feature_columns VARCHAR[];
+  post_reg_child_ids INT[];
+  lockrec RECORD;
+  sql TEXT;
+  dropped BIGINT;
+  total_deleted BIGINT := 0;
+  i INT;
+BEGIN
+  IF pg_catalog.current_setting('transaction_isolation')
+    NOT IN ('read committed', 'read uncommitted')
+  THEN
+    RAISE EXCEPTION
+      'DropOrphanedTopoGeometries requires READ COMMITTED transaction isolation';
+  END IF;
+
+  topo := topology.findTopology(topology_name);
+  IF topo.id IS NULL THEN
+    RAISE EXCEPTION 'Could not find topology "%"', topology_name;
+  END IF;
+
+  SELECT
+    pg_catalog.array_agg(l.layer_id ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(c.oid ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(n.nspname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(c.relname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(a.attnum ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(a.attname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(l.child_id ORDER BY l.level DESC, l.layer_id)
+  INTO
+    layer_ids,
+    relids,
+    schema_names,
+    table_names,
+    attnums,
+    feature_columns,
+    child_ids
+  FROM topology.layer l
+  JOIN pg_catalog.pg_namespace n
+    ON n.nspname = l.schema_name
+  JOIN pg_catalog.pg_class c
+    ON c.relnamespace = n.oid
+    AND c.relname = l.table_name
+  JOIN pg_catalog.pg_attribute a
+    ON a.attrelid = c.oid
+    AND a.attname = l.feature_column
+  WHERE l.topology_id = topo.id
+    AND l.feature_column <> ''
+    AND NOT pg_catalog.pg_is_other_temp_schema(n.oid)
+    AND c.relkind IN ('r', 'p')
+    AND a.atttypid = 'topology.topogeometry'::pg_catalog.regtype
+    AND NOT a.attisdropped;
+
+  SELECT
+    pg_catalog.array_agg(l.layer_id ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.schema_name ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.table_name ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.feature_column ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.child_id ORDER BY l.layer_id)
+  INTO
+    reg_layer_ids,
+    reg_schema_names,
+    reg_table_names,
+    reg_feature_columns,
+    reg_child_ids
+  FROM topology.layer l
+  WHERE l.topology_id = topo.id;
+
+  -- Lock deployed layer tables in deterministic OID order before locking
+  -- relation so we match the lock order of DML statements on layer tables.
+  IF layer_ids IS NOT NULL THEN
+    FOR lockrec IN
+      SELECT DISTINCT relid, schema_name, table_name
+      FROM ROWS FROM (
+        pg_catalog.unnest(relids),
+        pg_catalog.unnest(schema_names),
+        pg_catalog.unnest(table_names)
+      ) AS t(relid, schema_name, table_name)
+      ORDER BY relid
+    LOOP
+      BEGIN
+        EXECUTE pg_catalog.format(
+          'LOCK TABLE %I.%I IN SHARE MODE',
+          lockrec.schema_name,
+          lockrec.table_name
+        );
+      EXCEPTION
+        WHEN undefined_table THEN
+          RAISE EXCEPTION
+            'Topology "%" layer metadata changed concurrently during DropOrphanedTopoGeometries',
+            topo.name;
+      END;
+    END LOOP;
+  END IF;
+
+  EXECUTE pg_catalog.format(
+    'LOCK TABLE %I.relation IN SHARE ROW EXCLUSIVE MODE',
+    topo.name
+  );
+
+  -- Check row-level security, relation identity, and re-verify layer metadata
+  -- snapshots while table locks are held.
+  IF pg_catalog.row_security_active(
+    pg_catalog.format('%I.relation', topo.name)::pg_catalog.regclass
+  ) THEN
+    RAISE EXCEPTION
+      'Cannot drop orphaned TopoGeometries while row-level security is active on %.relation',
+      topo.name;
+  END IF;
+
+  IF layer_ids IS NOT NULL THEN
+    FOR lockrec IN
+      SELECT DISTINCT relid, schema_name, table_name
+      FROM ROWS FROM (
+        pg_catalog.unnest(relids),
+        pg_catalog.unnest(schema_names),
+        pg_catalog.unnest(table_names)
+      ) AS t(relid, schema_name, table_name)
+      ORDER BY relid
+    LOOP
+      BEGIN
+        IF pg_catalog.format(
+          '%I.%I', lockrec.schema_name, lockrec.table_name
+        )::pg_catalog.regclass <> lockrec.relid THEN
+          RAISE EXCEPTION
+            'Topology "%" layer metadata changed concurrently during DropOrphanedTopoGeometries',
+            topo.name;
+        END IF;
+      EXCEPTION
+        WHEN undefined_table THEN
+          RAISE EXCEPTION
+            'Topology "%" layer metadata changed concurrently during DropOrphanedTopoGeometries',
+            topo.name;
+      END;
+      IF pg_catalog.row_security_active(lockrec.relid) THEN
+        RAISE EXCEPTION
+          'Cannot drop orphaned TopoGeometries while row-level security is active on %.%',
+          lockrec.schema_name,
+          lockrec.table_name;
+      END IF;
+    END LOOP;
+  END IF;
+
+  SELECT
+    pg_catalog.array_agg(l.layer_id ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(c.oid ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(n.nspname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(c.relname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(a.attnum ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(a.attname ORDER BY l.level DESC, l.layer_id),
+    pg_catalog.array_agg(l.child_id ORDER BY l.level DESC, l.layer_id)
+  INTO
+    post_layer_ids,
+    post_relids,
+    post_schema_names,
+    post_table_names,
+    post_attnums,
+    post_feature_columns,
+    post_child_ids
+  FROM topology.layer l
+  JOIN pg_catalog.pg_namespace n
+    ON n.nspname = l.schema_name
+  JOIN pg_catalog.pg_class c
+    ON c.relnamespace = n.oid
+    AND c.relname = l.table_name
+  JOIN pg_catalog.pg_attribute a
+    ON a.attrelid = c.oid
+    AND a.attname = l.feature_column
+  WHERE l.topology_id = topo.id
+    AND l.feature_column <> ''
+    AND NOT pg_catalog.pg_is_other_temp_schema(n.oid)
+    AND c.relkind IN ('r', 'p')
+    AND a.atttypid = 'topology.topogeometry'::pg_catalog.regtype
+    AND NOT a.attisdropped;
+
+  SELECT
+    pg_catalog.array_agg(l.layer_id ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.schema_name ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.table_name ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.feature_column ORDER BY l.layer_id),
+    pg_catalog.array_agg(l.child_id ORDER BY l.layer_id)
+  INTO
+    post_reg_layer_ids,
+    post_reg_schema_names,
+    post_reg_table_names,
+    post_reg_feature_columns,
+    post_reg_child_ids
+  FROM topology.layer l
+  WHERE l.topology_id = topo.id;
+
+  IF post_layer_ids IS DISTINCT FROM layer_ids
+    OR post_relids IS DISTINCT FROM relids
+    OR post_schema_names IS DISTINCT FROM schema_names
+    OR post_table_names IS DISTINCT FROM table_names
+    OR post_attnums IS DISTINCT FROM attnums
+    OR post_feature_columns IS DISTINCT FROM feature_columns
+    OR post_child_ids IS DISTINCT FROM child_ids
+    OR post_reg_layer_ids IS DISTINCT FROM reg_layer_ids
+    OR post_reg_schema_names IS DISTINCT FROM reg_schema_names
+    OR post_reg_table_names IS DISTINCT FROM reg_table_names
+    OR post_reg_feature_columns IS DISTINCT FROM reg_feature_columns
+    OR post_reg_child_ids IS DISTINCT FROM reg_child_ids
+  THEN
+    RAISE EXCEPTION
+      'Topology "%" layer metadata changed concurrently during DropOrphanedTopoGeometries',
+      topo.name;
+  END IF;
+
+  IF layer_ids IS NULL THEN
+    RETURN 0;
+  END IF;
+
+  FOR i IN 1 .. pg_catalog.array_length(layer_ids, 1)
+  LOOP
+    sql := pg_catalog.format(
+      $$
+      WITH orphan_topogeoms AS (
+        SELECT DISTINCT r.layer_id, r.topogeo_id
+        FROM %1$I.relation r
+        WHERE r.layer_id = $1
+        AND NOT EXISTS (
+          SELECT 1
+          FROM %2$I.%3$I f
+          WHERE (f.%4$I).id = r.topogeo_id
+          AND (f.%4$I).layer_id = r.layer_id
+          AND (f.%4$I).topology_id = $2
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM %1$I.relation pr
+          JOIN topology.layer pl ON pl.topology_id = $2
+            AND pl.layer_id = pr.layer_id
+          WHERE pl.child_id = r.layer_id
+          AND pr.element_id = r.topogeo_id
+          AND pr.element_type = r.layer_id
+        )
+      ), deleted_rows AS (
+        DELETE FROM %1$I.relation r
+        USING orphan_topogeoms o
+        WHERE r.layer_id = o.layer_id
+        AND r.topogeo_id = o.topogeo_id
+        RETURNING r.layer_id, r.topogeo_id
+      )
+      SELECT pg_catalog.count(DISTINCT (layer_id, topogeo_id)) FROM deleted_rows
+      $$,
+      topo.name,
+      schema_names[i],
+      table_names[i],
+      feature_columns[i]
+    );
+
+    EXECUTE sql USING layer_ids[i], topo.id INTO dropped;
+    total_deleted := total_deleted + dropped;
+  END LOOP;
+
+  RETURN total_deleted;
+END
+$BODY$
+LANGUAGE 'plpgsql' VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp;
+--} DropOrphanedTopoGeometries

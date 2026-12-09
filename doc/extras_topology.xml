@@ -847,6 +847,45 @@ Layer 5, type Puntal (1), 1 topogeoms
 			<!-- Optionally add a "See Also" section -->
 		</refentry>
 
+		<refentry xml:id="DropOrphanedTopoGeometries">
+			<refnamediv>
+				<refname>DropOrphanedTopoGeometries</refname>
+
+				<refpurpose>Drops TopoGeometry relation rows no longer reachable from their layer tables.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+					<funcdef>bigint <function>DropOrphanedTopoGeometries</function></funcdef>
+					<paramdef><type>text</type> <parameter>topology_name</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+
+				<para>Deletes rows from the topology <varname>relation</varname> table when their <varname>topogeo_id</varname> is not found in the registered TopoGeometry column for the layer. Such orphaned rows can be left behind by direct <command>DELETE</command> or <command>UPDATE</command> operations on the layer table.</para>
+				<para>Hierarchical layers are processed from top to bottom so orphaned parent and child TopoGeometries are cleaned in a single call, while child TopoGeometries still referenced by an existing parent layer row in <varname>relation</varname> are preserved.</para>
+				<para>The return value is the number of distinct TopoGeometry objects dropped. Layers with missing, detached, or otherwise invalid layer tables are skipped.</para>
+				<note><para>This function requires <literal>READ COMMITTED</literal> transaction isolation and acquires <literal>SHARE</literal> locks on deployed layer tables and a <literal>SHARE ROW EXCLUSIVE</literal> lock on <varname>&lt;topology&gt;.relation</varname>, blocking concurrent writes to those layer tables and <varname>&lt;topology&gt;.relation</varname> until transaction end.</para></note>
+
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<programlisting>DELETE FROM features.traffic_signs WHERE feature_name = 'S1';
+SELECT topology.DropOrphanedTopoGeometries('city_data');</programlisting>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="TopologySummary"/>, <xref linkend="clearTopoGeom"/>, <xref linkend="TP_RemoveUnusedPrimitives"/></para>
+			</refsection>
+		</refentry>
+
 		<refentry xml:id="ValidateTopology">
 			<refnamediv>
 				<refname>ValidateTopology</refname>

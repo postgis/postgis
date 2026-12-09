@@ -71,6 +71,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
  - #4942, GT-387, [topology] Add RecomputeEdgeLinking repair function
           (Darafei Praliaskouski)
+ - #1844, GT-383, [topology] Add DropOrphanedTopoGeometries cleanup helper
+          (Darafei Praliaskouski)
 
 * Performance *
 
