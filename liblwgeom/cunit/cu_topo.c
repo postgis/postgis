@@ -487,12 +487,664 @@ test_lwt_EdgeMoveWillHitStagedEdges(void)
 	lwline_free(z_closed_new);
 }
 
+static void
+test_lwt_node_line_with_edges_cross_corner(void)
+{
+	double y_lo = 1.0 / 3.0;
+	double y_hi = nextafter(y_lo, INFINITY);
+	LWLINE *line = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 3 1)");
+	LWLINE *e0 = (LWLINE *)lwgeom_from_text("LINESTRING(1 0, 1 1)");
+	POINTARRAY *pa_near = ptarray_construct_empty(0, 0, 2);
+	POINT4D q0 = {1.0, y_lo, 0.0, 0.0};
+	POINT4D q1 = {2.0, 0.6, 0.0, 0.0};
+	LWLINE *e1;
+	LWGEOM *edges[72];
+	int nedges;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(e0);
+	ptarray_append_point(pa_near, &q0, LW_TRUE);
+	ptarray_append_point(pa_near, &q1, LW_TRUE);
+	e1 = lwline_construct(SRID_UNKNOWN, NULL, pa_near);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(e1);
+	CU_ASSERT_TRUE(y_hi > y_lo);
+	CU_ASSERT_EQUAL(lwt_LineHaveNonBoundary2DIntersection(line, e1), 0);
+
+	edges[0] = lwline_as_lwgeom(e0);
+	edges[1] = lwline_as_lwgeom(e1);
+
+	/* Test both small input (segment_tree == NULL) and large input (segment_tree != NULL) */
+	for (int mode = 0; mode < 2; mode++)
+	{
+		LWGEOM *res;
+		LWCOLLECTION *col;
+		LWLINE *p0_line, *p1_line;
+		POINT2D end0, start1;
+
+		nedges = 2;
+		if (mode == 1)
+		{
+			for (int k = 2; k < 72; k++)
+			{
+				POINTARRAY *pa = ptarray_construct_empty(0, 0, 2);
+				POINT4D a = {10.0 + k, 0.0, 0.0, 0.0};
+				POINT4D b = {10.0 + k, 1.0, 0.0, 0.0};
+				ptarray_append_point(pa, &a, LW_TRUE);
+				ptarray_append_point(pa, &b, LW_TRUE);
+				edges[k] = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, pa));
+			}
+			nedges = 72;
+		}
+
+		res = _lwt_node_line_with_edges(lwline_as_lwgeom(line), edges, nedges);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(res);
+		col = lwgeom_as_lwcollection(res);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(col);
+		CU_ASSERT_EQUAL(col->ngeoms, 2);
+
+		p0_line = lwgeom_as_lwline(col->geoms[0]);
+		p1_line = lwgeom_as_lwline(col->geoms[1]);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(p0_line);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(p1_line);
+
+		getPoint2d_p(p0_line->points, p0_line->points->npoints - 1, &end0);
+		getPoint2d_p(p1_line->points, 0, &start1);
+		CU_ASSERT_DOUBLE_EQUAL(end0.x, 1.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(start1.x, 1.0, 0.0);
+		/* Round-to-nearest y_lo hits e1 at (1.0, y_lo), so 1-ULP corner y_hi must be chosen */
+		CU_ASSERT_EQUAL(end0.y, y_hi);
+		CU_ASSERT_EQUAL(start1.y, y_hi);
+		CU_ASSERT_EQUAL(lwt_LineHaveNonBoundary2DIntersection(p0_line, e1), 0);
+		CU_ASSERT_EQUAL(lwt_LineHaveNonBoundary2DIntersection(p1_line, e1), 0);
+
+		lwgeom_free(res);
+		if (mode == 1)
+		{
+			for (int k = 2; k < 72; k++)
+				lwgeom_free(edges[k]);
+		}
+	}
+
+	lwline_free(line);
+	lwline_free(e0);
+	lwline_free(e1);
+}
+
+typedef struct {
+	LWT_ISO_NODE nodes[32];
+	uint64_t nnodes;
+	LWT_ISO_EDGE edges[32];
+	uint64_t nedges;
+	LWT_ELEMID next_node_id;
+	LWT_ELEMID next_edge_id;
+} MockMaxEdgesCtx;
+
+typedef struct {
+	MockMaxEdgesCtx *m;
+} MockMaxEdgesTopo;
+
+static const char *
+me_lastErrorMessage(const LWT_BE_DATA *be)
+{
+	(void)be;
+	return "mock max_edges error";
+}
+
+static LWT_ISO_NODE *
+me_getNodeById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	uint64_t req = *numelems, outn = 0;
+	LWT_ISO_NODE *res = lwalloc(sizeof(LWT_ISO_NODE) * (req ? req : 1));
+	(void)fields;
+	for (uint64_t i = 0; i < req; i++)
+	{
+		for (uint64_t j = 0; j < m->nnodes; j++)
+		{
+			if (m->nodes[j].node_id == ids[i])
+			{
+				res[outn] = m->nodes[j];
+				res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[j].geom)));
+				outn++;
+				break;
+			}
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ISO_NODE *
+me_getNodeWithinDistance2D(const LWT_BE_TOPOLOGY *t, const LWPOINT *pt, double dist, uint64_t *numelems, int fields, int64_t limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_NODE *res;
+	uint64_t outn = 0;
+	(void)fields;
+	if (limit < 0)
+	{
+		for (uint64_t i = 0; i < m->nnodes; i++)
+		{
+			if (lwgeom_mindistance2d(lwpoint_as_lwgeom(m->nodes[i].geom), lwpoint_as_lwgeom(pt)) <= dist)
+			{
+				*numelems = 1;
+				return NULL;
+			}
+		}
+		*numelems = 0;
+		return NULL;
+	}
+	res = lwalloc(sizeof(LWT_ISO_NODE) * (m->nnodes ? m->nnodes : 1));
+	for (uint64_t i = 0; i < m->nnodes; i++)
+	{
+		if (lwgeom_mindistance2d(lwpoint_as_lwgeom(m->nodes[i].geom), lwpoint_as_lwgeom(pt)) <= dist)
+		{
+			res[outn] = m->nodes[i];
+			res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)));
+			outn++;
+			if (limit > 0 && outn >= (uint64_t)limit)
+				break;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static int
+me_insertNodes(const LWT_BE_TOPOLOGY *t, LWT_ISO_NODE *nodes, uint64_t numelems)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	for (uint64_t i = 0; i < numelems; i++)
+	{
+		if (nodes[i].node_id == -1)
+			nodes[i].node_id = m->next_node_id++;
+		m->nodes[m->nnodes] = nodes[i];
+		m->nodes[m->nnodes].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(nodes[i].geom)));
+		m->nnodes++;
+	}
+	return 1;
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	uint64_t req = *numelems, outn = 0;
+	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (req ? req : 1));
+	(void)fields;
+	for (uint64_t i = 0; i < req; i++)
+	{
+		for (uint64_t j = 0; j < m->nedges; j++)
+		{
+			if (m->edges[j].edge_id == ids[i])
+			{
+				res[outn] = m->edges[j];
+				res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[j].geom)));
+				outn++;
+				break;
+			}
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *t, const LWPOINT *pt, double dist, uint64_t *numelems, int fields, int64_t limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_EDGE *res;
+	uint64_t outn = 0;
+	(void)fields;
+	if (limit < 0)
+	{
+		for (uint64_t i = 0; i < m->nedges; i++)
+		{
+			if (lwgeom_mindistance2d(lwline_as_lwgeom(m->edges[i].geom), lwpoint_as_lwgeom(pt)) <= dist)
+			{
+				*numelems = 1;
+				return NULL;
+			}
+		}
+		*numelems = 0;
+		return NULL;
+	}
+	res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
+	for (uint64_t i = 0; i < m->nedges; i++)
+	{
+		if (lwgeom_mindistance2d(lwline_as_lwgeom(m->edges[i].geom), lwpoint_as_lwgeom(pt)) <= dist)
+		{
+			res[outn] = m->edges[i];
+			res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[i].geom)));
+			outn++;
+			if (limit > 0 && outn >= (uint64_t)limit)
+				break;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ELEMID
+me_getNextEdgeId(const LWT_BE_TOPOLOGY *t)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	return m->next_edge_id++;
+}
+
+static int
+me_insertEdges(const LWT_BE_TOPOLOGY *t, LWT_ISO_EDGE *edges, uint64_t numelems)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	for (uint64_t i = 0; i < numelems; i++)
+	{
+		if (edges[i].edge_id == -1)
+			edges[i].edge_id = m->next_edge_id++;
+		m->edges[m->nedges] = edges[i];
+		m->edges[m->nedges].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(edges[i].geom)));
+		m->nedges++;
+	}
+	return (int)numelems;
+}
+
+static int
+me_updateEdges(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *sel, int sf, const LWT_ISO_EDGE *upd, int uf, const LWT_ISO_EDGE *exc, int ef)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	int cnt = 0;
+	for (uint64_t i = 0; i < m->nedges; i++)
+	{
+		LWT_ISO_EDGE *e = &m->edges[i];
+		if ((sf & (LWT_COL_EDGE_EDGE_ID)) && e->edge_id != sel->edge_id)
+			continue;
+		if ((sf & (LWT_COL_EDGE_START_NODE)) && e->start_node != sel->start_node)
+			continue;
+		if ((sf & (LWT_COL_EDGE_END_NODE)) && e->end_node != sel->end_node)
+			continue;
+		if (exc && (ef & (LWT_COL_EDGE_EDGE_ID)) && e->edge_id == exc->edge_id)
+			continue;
+		if (uf & (LWT_COL_EDGE_START_NODE))
+			e->start_node = upd->start_node;
+		if (uf & (LWT_COL_EDGE_END_NODE))
+			e->end_node = upd->end_node;
+		if (uf & (LWT_COL_EDGE_NEXT_LEFT))
+			e->next_left = upd->next_left;
+		if (uf & (LWT_COL_EDGE_NEXT_RIGHT))
+			e->next_right = upd->next_right;
+		if (uf & (LWT_COL_EDGE_FACE_LEFT))
+			e->face_left = upd->face_left;
+		if (uf & (LWT_COL_EDGE_FACE_RIGHT))
+			e->face_right = upd->face_right;
+		if (uf & (LWT_COL_EDGE_GEOM))
+		{
+			lwline_free(e->geom);
+			e->geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(upd->geom)));
+		}
+		cnt++;
+	}
+	return cnt;
+}
+
+static int
+me_updateEdgesById(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *edges, uint64_t numedges, int uf)
+{
+	int total = 0;
+	for (uint64_t i = 0; i < numedges; i++)
+		total += me_updateEdges(t, &edges[i], LWT_COL_EDGE_EDGE_ID, &edges[i], uf, NULL, 0);
+	return total;
+}
+
+static int
+me_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *t, LWT_ELEMID se, LWT_ELEMID e1, LWT_ELEMID e2)
+{
+	(void)t;
+	(void)se;
+	(void)e1;
+	(void)e2;
+	return 1;
+}
+
+static LWT_ISO_NODE *
+me_getNodeWithinBox2D(const LWT_BE_TOPOLOGY *t, const GBOX *box, uint64_t *numelems, int fields, int limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_NODE *res = lwalloc(sizeof(LWT_ISO_NODE) * (m->nnodes ? m->nnodes : 1));
+	uint64_t outn = 0;
+	(void)fields;
+	(void)limit;
+	for (uint64_t i = 0; i < m->nnodes; i++)
+	{
+		const GBOX *nb = lwgeom_get_bbox(lwpoint_as_lwgeom(m->nodes[i].geom));
+		if (!box || !nb || gbox_overlaps_2d(box, nb))
+		{
+			res[outn] = m->nodes[i];
+			res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)));
+			outn++;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *t, const GBOX *box, uint64_t *numelems, int fields, int limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
+	uint64_t outn = 0;
+	(void)fields;
+	(void)limit;
+	for (uint64_t i = 0; i < m->nedges; i++)
+	{
+		const GBOX *eb = lwgeom_get_bbox(lwline_as_lwgeom(m->edges[i].geom));
+		if (!box || !eb || gbox_overlaps_2d(box, eb))
+		{
+			res[outn] = m->edges[i];
+			res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[i].geom)));
+			outn++;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeByNode(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
+	uint64_t req = *numelems, outn = 0;
+	(void)fields;
+	for (uint64_t j = 0; j < m->nedges; j++)
+	{
+		for (uint64_t i = 0; i < req; i++)
+		{
+			if (m->edges[j].start_node == ids[i] || m->edges[j].end_node == ids[i])
+			{
+				res[outn] = m->edges[j];
+				res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[j].geom)));
+				outn++;
+				break;
+			}
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static int
+me_updateNodesById(const LWT_BE_TOPOLOGY *t, const LWT_ISO_NODE *nodes, uint64_t numnodes, int uf)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	for (uint64_t i = 0; i < numnodes; i++)
+	{
+		for (uint64_t j = 0; j < m->nnodes; j++)
+		{
+			if (m->nodes[j].node_id == nodes[i].node_id && (uf & (LWT_COL_NODE_CONTAINING_FACE)))
+				m->nodes[j].containing_face = nodes[i].containing_face;
+		}
+	}
+	return (int)numnodes;
+}
+
+static int
+me_updateNodes(const LWT_BE_TOPOLOGY *t,
+	       const LWT_ISO_NODE *sel_node,
+	       int sel_fields,
+	       const LWT_ISO_NODE *upd_node,
+	       int upd_fields,
+	       const LWT_ISO_NODE *exc_node,
+	       int exc_fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	int cnt = 0;
+	for (uint64_t j = 0; j < m->nnodes; j++)
+	{
+		LWT_ISO_NODE *n = &m->nodes[j];
+		if ((sel_fields & (LWT_COL_NODE_NODE_ID)) && n->node_id != sel_node->node_id)
+			continue;
+		if (exc_node && (exc_fields & (LWT_COL_NODE_NODE_ID)) && n->node_id == exc_node->node_id)
+			continue;
+		if (upd_fields & (LWT_COL_NODE_CONTAINING_FACE))
+			n->containing_face = upd_node->containing_face;
+		cnt++;
+	}
+	return cnt;
+}
+
+static LWT_ISO_EDGE *
+me_getClosestEdge(const LWT_BE_TOPOLOGY *t, const LWPOINT *pt, uint64_t *numelems, int fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	double best = INFINITY;
+	uint64_t best_i = 0;
+	LWT_ISO_EDGE *res;
+	(void)fields;
+	if (!m->nedges)
+	{
+		*numelems = 0;
+		return NULL;
+	}
+	for (uint64_t i = 0; i < m->nedges; i++)
+	{
+		double d = lwgeom_mindistance2d(lwline_as_lwgeom(m->edges[i].geom), lwpoint_as_lwgeom(pt));
+		if (d < best)
+		{
+			best = d;
+			best_i = i;
+		}
+	}
+	res = lwalloc(sizeof(LWT_ISO_EDGE));
+	res[0] = m->edges[best_i];
+	res[0].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[best_i].geom)));
+	*numelems = 1;
+	return res;
+}
+
+static LWT_ISO_FACE *
+me_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *t, const GBOX *box, uint64_t *numelems, int fields, int limit)
+{
+	(void)t;
+	(void)box;
+	(void)fields;
+	(void)limit;
+	*numelems = 0;
+	return NULL;
+}
+
+static LWT_ISO_FACE *
+me_getFaceById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	(void)t;
+	(void)ids;
+	(void)fields;
+	*numelems = 0;
+	return NULL;
+}
+
+static LWT_ELEMID *
+me_getRingEdges(const LWT_BE_TOPOLOGY *t, LWT_ELEMID edge, uint64_t *numedges, int limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	size_t cap = m->nedges * 2 + 2;
+	LWT_ELEMID *res = lwalloc(sizeof(LWT_ELEMID) * cap);
+	LWT_ELEMID cur = edge;
+	uint64_t count = 0;
+
+	while (count < cap)
+	{
+		LWT_ELEMID eid = cur > 0 ? cur : -cur;
+		const LWT_ISO_EDGE *e = NULL;
+		if (limit > 0 && count >= (uint64_t)limit)
+			break;
+		for (uint64_t i = 0; i < m->nedges; i++)
+		{
+			if (m->edges[i].edge_id == eid)
+			{
+				e = &m->edges[i];
+				break;
+			}
+		}
+		if (!e)
+		{
+			lwfree(res);
+			*numedges = UINT64_MAX;
+			return NULL;
+		}
+		res[count++] = cur;
+		cur = (cur > 0) ? e->next_left : e->next_right;
+		if (cur == edge)
+			break;
+	}
+	*numedges = count;
+	return res;
+}
+
+static void
+me_ctx_free(MockMaxEdgesCtx *m)
+{
+	for (uint64_t i = 0; i < m->nnodes; i++)
+		lwpoint_free(m->nodes[i].geom);
+	for (uint64_t i = 0; i < m->nedges; i++)
+		lwline_free(m->edges[i].geom);
+}
+
+static void
+test_lwt_AddLine_max_edges_resplit(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	LWLINE *l1 = (LWLINE *)lwgeom_from_text("LINESTRING(10.9 60,11.1 60)");
+	LWLINE *l2 = (LWLINE *)lwgeom_from_text("LINESTRING(9.9 60.5,10.000000000000002 60.5)");
+	LWLINE *l3 = (LWLINE *)lwgeom_from_text("LINESTRING(9 61,11 60.00000000000002)");
+
+	memset(&cb, 0, sizeof(cb));
+	cb.lastErrorMessage = me_lastErrorMessage;
+	cb.getNodeById = me_getNodeById;
+	cb.getNodeWithinDistance2D = me_getNodeWithinDistance2D;
+	cb.insertNodes = me_insertNodes;
+	cb.getEdgeById = me_getEdgeById;
+	cb.getEdgeWithinDistance2D = me_getEdgeWithinDistance2D;
+	cb.getNextEdgeId = me_getNextEdgeId;
+	cb.insertEdges = me_insertEdges;
+	cb.updateEdges = me_updateEdges;
+	cb.updateEdgesById = me_updateEdgesById;
+	cb.updateTopoGeomEdgeSplit = me_updateTopoGeomEdgeSplit;
+	cb.getNodeWithinBox2D = me_getNodeWithinBox2D;
+	cb.getEdgeWithinBox2D = me_getEdgeWithinBox2D;
+	cb.getEdgeByNode = me_getEdgeByNode;
+	cb.updateNodes = me_updateNodes;
+	cb.updateNodesById = me_updateNodesById;
+	cb.getClosestEdge = me_getClosestEdge;
+	cb.getFaceWithinBox2D = me_getFaceWithinBox2D;
+	cb.getFaceById = me_getFaceById;
+	cb.getRingEdges = me_getRingEdges;
+	iface.data = NULL;
+	iface.cb = &cb;
+
+	for (int max_edges = 2; max_edges <= 3; max_edges++)
+	{
+		MockMaxEdgesCtx ctx;
+		MockMaxEdgesTopo be_topo;
+		LWT_TOPOLOGY topo;
+		LWT_ELEMID *ids;
+		int nedges = 0;
+
+		memset(&ctx, 0, sizeof(ctx));
+		ctx.next_node_id = 1;
+		ctx.next_edge_id = 1;
+		be_topo.m = &ctx;
+
+		topo.be_iface = &iface;
+		topo.be_topo = (LWT_BE_TOPOLOGY *)&be_topo;
+		topo.srid = SRID_UNKNOWN;
+		topo.precision = 0.0;
+		topo.hasZ = 0;
+
+		ids = lwt_AddLine(&topo, l1, 0.0, &nedges, -1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+		CU_ASSERT_EQUAL(nedges, 1);
+		lwfree(ids);
+
+		ids = lwt_AddLine(&topo, l2, 0.0, &nedges, -1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+		CU_ASSERT_EQUAL(nedges, 1);
+		lwfree(ids);
+
+		cu_error_msg_reset();
+		ids = lwt_AddLine(&topo, l3, 0.0, &nedges, max_edges);
+		if (max_edges == 2)
+		{
+			CU_ASSERT_PTR_NULL(ids);
+			CU_ASSERT_STRING_EQUAL(
+			    cu_error_msg, "Adding line to topology requires creating more edges than the requested limit of 2");
+			cu_error_msg_reset();
+		}
+		else
+		{
+			CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+			CU_ASSERT_EQUAL(nedges, 2);
+			CU_ASSERT_EQUAL(ctx.nedges, 5);
+			lwfree(ids);
+		}
+		me_ctx_free(&ctx);
+	}
+
+	lwline_free(l1);
+	lwline_free(l2);
+	lwline_free(l3);
+}
+
+static int
+topo_suite_init(void)
+{
+	initGEOS(lwnotice, lwgeom_geos_error);
+	return 0;
+}
+
 void
 topo_suite_setup(void)
 {
-	CU_pSuite suite = CU_add_suite("topology", NULL, NULL);
+	CU_pSuite suite = CU_add_suite("topology", topo_suite_init, NULL);
 	PG_ADD_TEST(suite, test_lwt_IsTopoRingCCW_large_finite_coordinates);
 	PG_ADD_TEST(suite, test_lwt_LineHaveNonBoundary2DIntersection);
 	PG_ADD_TEST(suite, test_lwt_FindFacesCoveredByPolygon);
 	PG_ADD_TEST(suite, test_lwt_EdgeMoveWillHitStagedEdges);
+	PG_ADD_TEST(suite, test_lwt_node_line_with_edges_cross_corner);
+	PG_ADD_TEST(suite, test_lwt_AddLine_max_edges_resplit);
 }
