@@ -220,5 +220,26 @@ END
 $postgis_upgrade$;
 
 -- 3.8.0
+-- Drop superseded _ST_Extent(box3d, TopoGeometry) state function if present
+DO $postgis_upgrade$
+DECLARE
+	rec RECORD;
+BEGIN
+	FOR rec IN
+		SELECT p.oid::pg_catalog.regprocedure::text AS sig
+		FROM pg_catalog.pg_proc p
+		JOIN pg_catalog.pg_type t0 ON t0.oid = p.proargtypes[0]
+		WHERE p.pronamespace = 'topology'::pg_catalog.regnamespace
+		  AND p.proname = '_st_extent'
+		  AND p.pronargs = 2
+		  AND t0.typname = 'box3d'
+		  AND p.proargtypes[1] = 'topology.topogeometry'::pg_catalog.regtype
+	LOOP
+		PERFORM _postgis_drop_function_by_signature(rec.sig, '3.8.0');
+	END LOOP;
+END
+$postgis_upgrade$;
+
+-- 3.8.0
 SELECT _postgis_drop_function_by_signature('topology._install_edge_link_update_trigger(name)', '3.8.0');
 SELECT _postgis_drop_function_by_signature('topology._install_edge_insert_trigger(name)', '3.8.0');

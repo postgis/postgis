@@ -1,0 +1,45 @@
+traffic_signs|BOX(8 14,57 37)|t
+city_streets|BOX(9 6,62 42)|t
+land_parcels|BOX(3 6,47 40)|t
+big_signs|BOX(21 14,35 14)|t
+big_streets|BOX(9 14,62 42)|t
+big_parcels|BOX(9 6,47 40)|t
+empty_set|t
+empty_topogeom|t
+empty_hier_topogeom|t
+all_null|t
+mixed_null_empty|BOX(9 6,21 22)
+mixed_coll|BOX(3 22,57 38)|t
+huge_parcels|BOX(9 6,47 40)|t
+detached_hier|BOX(9 6,35 22)|t
+t
+copy_big_parcels|BOX(9 6,47 40)
+copy_huge_parcels|BOX(9 6,47 40)
+Topology 'city_copy' dropped
+null_mbr_p1|BOX(9 6,21 22)|t
+null_mbr_big_parcels|BOX(9 6,47 40)|t
+t
+hasz_3d|BOX(1 2,20 10)|t
+Topology 'city_3d' dropped
+empty_search_path|BOX(9 6,47 40)
+empty_search_path_coll|BOX(3 22,57 38)
+public_only_search_path|BOX(9 6,47 40)
+shadow_hits|0
+BOX(9 6,21 22)
+NULL
+parallel_parcels|BOX(3 6,47 40)
+serial_parcels|BOX(3 6,47 40)
+multi_layer|BOX(3 6,62 42)|t
+t
+multi_topology|BOX(3 6,100 200)|t
+Topology 'city_extra' dropped
+group_by|1|BOX(21 14,21 14)
+group_by|2|NULL
+group_by|3|BOX(9 6,21 22)
+invalid_errors_ok
+single_stmt_totopogeom|BOX(1 2,1 2)
+single_stmt_multi_totopogeom|BOX(100 200,105 210)
+t
+dedup_4095_5000_repeats|BOX(1 2,10 20)|t
+Topology 'city_dedup' dropped
+Topology 'city_data' dropped

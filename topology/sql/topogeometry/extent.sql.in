@@ -1,0 +1,45 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- {
+-- Aggregate transition function for ST_Extent() over topogeometry objects.
+--
+-- }{
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ST_Extent_transfn(state internal, tg topology.TopoGeometry)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', '_ST_Extent_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+-- }
+
+-- {
+-- Aggregate final function for ST_Extent() over topogeometry objects.
+--
+-- }{
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ST_Extent_finalfn(state internal)
+	RETURNS box2d
+	AS 'MODULE_PATHNAME', '_ST_Extent_finalfn'
+	LANGUAGE 'c' VOLATILE;
+-- }
+
+-- {
+-- ST_Extent(TopoGeometry)
+--
+-- }{
+-- Availability: 3.8.0
+CREATE AGGREGATE topology.ST_Extent(topology.TopoGeometry) (
+	sfunc = topology._ST_Extent_transfn,
+	stype = internal,
+	finalfunc = topology._ST_Extent_finalfn
+	);
+-- }
