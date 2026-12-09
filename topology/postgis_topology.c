@@ -7861,6 +7861,39 @@ _SortEdgeEnds(PG_FUNCTION_ARGS)
 }
 
 /*
+ * _EdgeEndAzimuth(id bigint, geom geometry)
+ *
+ * Return the clockwise-from-north azimuth (in radians) of the edge end's first
+ * distinct finite 2D segment, or NULL for empty/degenerate/non-finite cases.
+ */
+Datum _EdgeEndAzimuth(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_EdgeEndAzimuth);
+Datum
+_EdgeEndAzimuth(PG_FUNCTION_ARGS)
+{
+	int64 id = PG_GETARG_INT64(0);
+	POINT2D e, f;
+	double az;
+
+	if (!topo_edge_end_extract(PG_GETARG_DATUM(1), id, &e, &f, "_EdgeEndAzimuth"))
+		PG_RETURN_NULL();
+
+	if (!isfinite(f.x - e.x) || !isfinite(f.y - e.y))
+	{
+		POINT2D a = {0.0, 0.0};
+		POINT2D b = {0.5 * f.x - 0.5 * e.x, 0.5 * f.y - 0.5 * e.y};
+		if (!azimuth_pt_pt(&a, &b, &az))
+			PG_RETURN_NULL();
+	}
+	else if (!azimuth_pt_pt(&e, &f, &az))
+	{
+		PG_RETURN_NULL();
+	}
+
+	PG_RETURN_FLOAT8(az);
+}
+
+/*
  * _CheckNodeEdgeLinking(ids bigint[], nexts bigint[], geoms geometry[])
  *
  * Check edge-end linking around a single node in exact clockwise order from

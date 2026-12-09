@@ -75,6 +75,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5932, #5933, GT-430, [topology] Add a TopoElementArray constructor and
           accept single TopoElement inputs in CreateTopoGeom
           (Darafei Praliaskouski)
+ - #5274, GT-414, [topology] Add GetNodeEdgesWithAzimuth for edge azimuths
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4848, GT-421, [topology] Add ST_Union aggregate for TopoGeometry
           (Darafei Praliaskouski)
  - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
