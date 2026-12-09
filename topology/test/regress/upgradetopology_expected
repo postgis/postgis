@@ -44,6 +44,28 @@ city_data.relation|topogeo_id|bigint
 city_data.relation|layer_id|integer
 city_data.relation|element_id|bigint
 city_data.relation|element_type|integer
+seq-owned-by|edge_data_edge_id_seq|a|edge_id
+seq-owned-by|face_face_id_seq|a|face_id
+seq-owned-by|node_node_id_seq|a|node_id
+seq-nextval|10|27|23
+fk-constraints|edge_data|end_node_exists|t
+fk-constraints|edge_data|left_face_exists|t
+fk-constraints|edge_data|next_left_edge_exists|t
+fk-constraints|edge_data|next_right_edge_exists|t
+fk-constraints|edge_data|right_face_exists|t
+fk-constraints|edge_data|start_node_exists|t
+fk-constraints|node|face_exists|t
+edge-triggers-and-rule|t|t|t|PostGIS topology edge view COPY insert helper
+large-setval|2999999999|2999999999|2999999999
+large-addlinestring|t
+large-ids-created|1|1|1
+large-validate|0
+upgraded-edge-insert-seq|t
+upgraded-edge-insert-links|t|3000000000|3000000000
 upgraded-edge-links|2|2
 upgraded-edge-copy|1000|1000|1000
+upgraded-edge-copy|3000000020|3000000020|3000000020
+fresh-nextval|1|1|1
+fresh-custom-trigger|custom_edge_insert|custom edge insert trigger
+Topology 'fresh_upgrade' dropped
 Topology 'city_data' dropped

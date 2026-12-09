@@ -23,9 +23,6 @@ AS $BODY$
 DECLARE
   sql TEXT;
   topo topology.topology;
-  face_currval INT;
-  edge_currval INT;
-  node_currval INT;
   saved_edge_triggers jsonb;
   trigger_rec RECORD;
 BEGIN
@@ -39,96 +36,33 @@ BEGIN
     RAISE EXCEPTION 'Topology "%" is already upgraded to use large ids', toponame;
   END IF;
 
-  -- Get face sequence current value
-  EXECUTE format(
-    $$
-    SELECT last_value
-    FROM %1$I.face_face_id_seq
-    $$,
-    toponame
-  ) INTO face_currval;
-
-  -- Get edge sequence current value
-  EXECUTE format(
-    $$
-    SELECT last_value
-    FROM %1$I.edge_data_edge_id_seq
-    $$,
-    toponame
-  ) INTO edge_currval;
-
-  -- Get node sequence current value
-  EXECUTE format(
-    $$
-    SELECT last_value
-    FROM %1$I.node_node_id_seq
-    $$,
-    toponame
-  ) INTO node_currval;
-
   sql := format(
     $$
 		-- Upgrade the face table
 		ALTER TABLE %1$I.face
-    	ALTER COLUMN face_id TYPE BIGINT;
+			ALTER COLUMN face_id TYPE BIGINT;
 
-		ALTER TABLE %1$I.face
-    	ALTER COLUMN face_id DROP DEFAULT;
-
-		DROP SEQUENCE %1$I.face_face_id_seq;
-
-		CREATE SEQUENCE %1$I.face_face_id_seq AS BIGINT;
-
-		SELECT setval('%1$I.face_face_id_seq', %2$s);
-
-		ALTER TABLE %1$I.face
-      ALTER COLUMN face_id SET DEFAULT nextval('%1$I.face_face_id_seq');
+		ALTER SEQUENCE %1$I.face_face_id_seq AS BIGINT;
 
 		-- Upgrade the edge_data table
-  	-- Drop the edge view
-    DROP VIEW IF EXISTS %1$I.edge;
+		-- Drop the edge view
+		DROP VIEW IF EXISTS %1$I.edge;
 
 		-- Drop the trigger before altering the columns it references.
 		DROP TRIGGER IF EXISTS edge_data_sync_links ON %1$I.edge_data;
 
 		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN edge_id TYPE BIGINT;
+			ALTER COLUMN edge_id TYPE BIGINT,
+			ALTER COLUMN left_face TYPE BIGINT,
+			ALTER COLUMN right_face TYPE BIGINT,
+			ALTER COLUMN next_left_edge TYPE BIGINT,
+			ALTER COLUMN abs_next_left_edge TYPE BIGINT,
+			ALTER COLUMN next_right_edge TYPE BIGINT,
+			ALTER COLUMN abs_next_right_edge TYPE BIGINT,
+			ALTER COLUMN start_node TYPE BIGINT,
+			ALTER COLUMN end_node TYPE BIGINT;
 
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN edge_id DROP DEFAULT;
-
-		DROP SEQUENCE %1$I.edge_data_edge_id_seq;
-
-		CREATE SEQUENCE %1$I.edge_data_edge_id_seq AS BIGINT;
-
-		SELECT setval('%1$I.edge_data_edge_id_seq', %3$s);
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN edge_id SET DEFAULT nextval('%1$I.edge_data_edge_id_seq');
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN left_face TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN right_face TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN next_left_edge TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN abs_next_left_edge TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN next_right_edge TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN abs_next_right_edge TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN start_node TYPE BIGINT;
-
-		ALTER TABLE %1$I.edge_data
-    	ALTER COLUMN end_node TYPE BIGINT;
+		ALTER SEQUENCE %1$I.edge_data_edge_id_seq AS BIGINT;
 
 		-- edge standard view (select rule)
 		CREATE VIEW %1$I.edge AS
@@ -158,40 +92,23 @@ BEGIN
 		'The geometry of the edge';
 
 		-- Upgrade the node table
-	  ALTER TABLE %1$I.node
-	    ALTER COLUMN node_id TYPE BIGINT;
-
-	  ALTER TABLE %1$I.node
-	    ALTER COLUMN node_id DROP DEFAULT;
-
-    DROP SEQUENCE %1$I.node_node_id_seq;
-
-    CREATE SEQUENCE %1$I.node_node_id_seq AS BIGINT;
-
-		SELECT setval('%1$I.node_node_id_seq', %4$s);
-
 		ALTER TABLE %1$I.node
-    	ALTER COLUMN node_id SET DEFAULT nextval('%1$I.node_node_id_seq');
+			ALTER COLUMN node_id TYPE BIGINT,
+			ALTER COLUMN containing_face TYPE BIGINT;
 
-	  ALTER TABLE %1$I.node
-	    ALTER COLUMN containing_face TYPE BIGINT;
+		ALTER SEQUENCE %1$I.node_node_id_seq AS BIGINT;
 
 		-- Upgrade the relation table
-	  ALTER TABLE %1$I.relation
-	    ALTER COLUMN topogeo_id TYPE BIGINT;
+		ALTER TABLE %1$I.relation
+			ALTER COLUMN topogeo_id TYPE BIGINT,
+			ALTER COLUMN element_id TYPE BIGINT;
 
-	  ALTER TABLE %1$I.relation
-	    ALTER COLUMN element_id TYPE BIGINT;
-
-  		-- Update the topology table
-	  UPDATE topology.topology
-	  SET useslargeids = true
-	  WHERE id = %5$s;
+		-- Update the topology table
+		UPDATE topology.topology
+		SET useslargeids = true
+		WHERE id = %2$s;
     $$,
     toponame,
-    face_currval,
-    edge_currval,
-    node_currval,
     topo.id
   );
 
