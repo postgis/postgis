@@ -431,6 +431,62 @@ test_lwt_FindFacesCoveredByPolygon(void)
 	lwgeom_free(geom);
 }
 
+extern int
+_lwt_EdgeMoveWillHitStagedEdges(LWLINE *oldedge, LWLINE *newedge, LWLINE **staged_edges, int staged_edge_count);
+
+static void
+test_lwt_EdgeMoveWillHitStagedEdges(void)
+{
+	LWLINE *open_old = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 5 -1, 10 0)");
+	LWLINE *open_new = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 5 3, 10 0)");
+	LWLINE *open_hit = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 5 1, 10 0)");
+	LWLINE *open_miss = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 5 4, 10 0)");
+	LWLINE *closed_old = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 10 0, 10 10, 0 10, 0 0)");
+	LWLINE *closed_new = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 15 0, 15 10, 0 10, 0 0)");
+	LWLINE *closed_hit = (LWLINE *)lwgeom_from_text("LINESTRING(11 2, 14 8)");
+	LWLINE *closed_miss = (LWLINE *)lwgeom_from_text("LINESTRING(20 2, 22 8)");
+	LWLINE *z_open_old = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 5 0 10, 10 0 10)");
+	LWLINE *z_open_new = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 5 2 10, 10 0 10)");
+	LWLINE *z_open_hit = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 5 1 10, 10 0 10)");
+	LWLINE *z_closed_old = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 10 0 10, 10 10 10, 0 10 10, 0 0 10)");
+	LWLINE *z_closed_new = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 15 0 10, 15 10 10, 0 10 10, 0 0 10)");
+	POINT4D pt;
+
+	getPoint4d_p(z_open_new->points, 1, &pt);
+	pt.z = NAN;
+	ptarray_set_point4d(z_open_new->points, 1, &pt);
+
+	getPoint4d_p(z_closed_new->points, 1, &pt);
+	pt.z = NAN;
+	ptarray_set_point4d(z_closed_new->points, 1, &pt);
+	getPoint4d_p(z_closed_new->points, 2, &pt);
+	pt.z = NAN;
+	ptarray_set_point4d(z_closed_new->points, 2, &pt);
+
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(open_old, open_new, &open_hit, 1), 1);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(open_old, open_new, &open_miss, 1), 0);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(closed_old, closed_new, &closed_hit, 1), 1);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(closed_old, closed_new, &closed_miss, 1), 0);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_open_old, z_open_new, &z_open_hit, 1), 1);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_open_old, z_open_new, &open_miss, 1), 0);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_closed_old, z_closed_new, &closed_hit, 1), 1);
+	CU_ASSERT_EQUAL(_lwt_EdgeMoveWillHitStagedEdges(z_closed_old, z_closed_new, &closed_miss, 1), 0);
+
+	lwline_free(open_old);
+	lwline_free(open_new);
+	lwline_free(open_hit);
+	lwline_free(open_miss);
+	lwline_free(closed_old);
+	lwline_free(closed_new);
+	lwline_free(closed_hit);
+	lwline_free(closed_miss);
+	lwline_free(z_open_old);
+	lwline_free(z_open_new);
+	lwline_free(z_open_hit);
+	lwline_free(z_closed_old);
+	lwline_free(z_closed_new);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -438,4 +494,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_IsTopoRingCCW_large_finite_coordinates);
 	PG_ADD_TEST(suite, test_lwt_LineHaveNonBoundary2DIntersection);
 	PG_ADD_TEST(suite, test_lwt_FindFacesCoveredByPolygon);
+	PG_ADD_TEST(suite, test_lwt_EdgeMoveWillHitStagedEdges);
 }

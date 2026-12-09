@@ -77,6 +77,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #1844, GT-383, [topology] Add DropOrphanedTopoGeometries cleanup helper
           (Darafei Praliaskouski)
+ - #6034, GT-426, [topology] Add snap_edges parameter to TopoGeo_AddLinestring
+          (Darafei Praliaskouski)
 
 * Performance *
 

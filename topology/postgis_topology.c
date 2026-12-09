@@ -5975,6 +5975,8 @@ static bool
 topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 			  MemoryContext result_ctx,
 			  TOPOGEO_SPLIT_TRACKER *tracker,
+			  bool allow_snap_edges,
+			  bool allow_automatic,
 			  LWT_ELEMID **elems_out,
 			  int *nelems_out)
 {
@@ -5991,6 +5993,7 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	LWT_TOPOLOGY *volatile topo = NULL;
 	LWT_ELEMID *volatile elems = NULL;
 	bool automatic;
+	bool snap_existing_edges;
 	bool volatile completed = false;
 	char errmsg_buf[128];
 	const char *err = NULL;
@@ -6048,7 +6051,8 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	pre_flavor = be_data.topoLoadFailMessageFlavor;
 	prev_tracker = be_data.split_tracker;
 	oldcontext = CurrentMemoryContext;
-	automatic = tol == -1 || (PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4));
+	automatic = tol == -1 || (allow_automatic && PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4));
+	snap_existing_edges = allow_snap_edges && PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4);
 	if (tracker)
 	{
 		tracker->parent_ctx = result_ctx;
@@ -6092,7 +6096,7 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 			be_data.split_tracker = tracker;
 		}
 		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
-		elems = lwt_AddLineWithSnap(topo, ln, tol, nelems_out, max_new_edges, automatic);
+		elems = lwt_AddLineSnapExisting(topo, ln, tol, nelems_out, max_new_edges, automatic, snap_existing_edges);
 		POSTGIS_DEBUG(1, "lwt_AddLine returned");
 		if (tracker && *nelems_out >= 0)
 		{
@@ -6129,11 +6133,9 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	return true;
 }
 
-/*  TopoGeo_AddLinestring(atopology, line, tolerance, max_edges) */
-Datum TopoGeo_AddLinestring(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(TopoGeo_AddLinestring);
-Datum
-TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
+/*  TopoGeo_AddLinestring(atopology, line, tolerance, max_edges, snap_edges) */
+static Datum
+TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool allow_snap_edges, bool allow_automatic)
 {
 	FuncCallContext *funcctx;
 	MemoryContext oldcontext, newcontext;
@@ -6150,7 +6152,7 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 		funcctx = SRF_FIRSTCALL_INIT();
 		newcontext = funcctx->multi_call_memory_ctx;
 
-		if (!topogeo_addlinestring_run(fcinfo, newcontext, NULL, &elems, &nelems))
+		if (!topogeo_addlinestring_run(fcinfo, newcontext, NULL, allow_snap_edges, allow_automatic, &elems, &nelems))
 			PG_RETURN_NULL();
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
@@ -6188,6 +6190,19 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 	SRF_RETURN_NEXT(funcctx, result);
 }
 
+/*  TopoGeo_AddLinestring(atopology, line, tolerance, max_edges, snap_edges) */
+Datum TopoGeo_AddLinestring(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeo_AddLinestring);
+Datum
+TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddLinestring_common(fcinfo, true, false); }
+
+Datum _TopoGeo_AddLineString(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_TopoGeo_AddLineString);
+Datum
+_TopoGeo_AddLineString(PG_FUNCTION_ARGS)
+{ return TopoGeo_AddLinestring_common(fcinfo, false, true); }
+
 /*  TopoGeo_AddLineStringDetails(atopology, line, tolerance, max_edges) */
 Datum TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeo_AddLineStringDetails);
@@ -6222,7 +6237,7 @@ TopoGeo_AddLineStringDetails(PG_FUNCTION_ARGS)
 		funcctx->tuple_desc = BlessTupleDesc(funcctx->tuple_desc);
 		MemoryContextSwitchTo(oldcontext);
 
-		ok = topogeo_addlinestring_run(fcinfo, newcontext, &tracker, &elems, &nelems);
+		ok = topogeo_addlinestring_run(fcinfo, newcontext, &tracker, false, false, &elems, &nelems);
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
 		split_tracker_destroy_htabs(&tracker);
