@@ -31,15 +31,18 @@ DOCBOOK_OPEN = '<book xmlns="http://docbook.org/ns/docbook" xmlns:xml="http://ww
 DOCBOOK_CLOSE = '</book>'
 
 
-def write_tmp(suffix: str, text: str) -> Path:
-    path = Path(tempfile.mkdtemp()) / f"fixture{suffix}"
-    path.write_text(text, encoding="utf-8")
-    return path
+class _DocBookQATestCase(unittest.TestCase):
+    def write_tmp(self, suffix: str, text: str) -> Path:
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        path = Path(tmpdir.name) / f"fixture{suffix}"
+        path.write_text(text, encoding="utf-8")
+        return path
 
 
-class DocBookSourceLintTest(unittest.TestCase):
+class DocBookSourceLintTest(_DocBookQATestCase):
     def source_findings(self, body: str):
-        path = write_tmp(".xml", DOCBOOK_OPEN + body + DOCBOOK_CLOSE)
+        path = self.write_tmp(".xml", DOCBOOK_OPEN + body + DOCBOOK_CLOSE)
         return add_source_findings(load_xml(path).getroot(), path)
 
     def assertCategories(self, body: str, categories: set[str]):
@@ -57,7 +60,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         self.assertCategories('<refentry xml:id="f"><programlisting>SELECT 1;</programlisting></refentry>', set())
 
     def test_xml_tree_rejects_doctype(self):
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             '<!DOCTYPE book [<!ENTITY expand "expanded">]>'
             + DOCBOOK_OPEN
@@ -74,7 +77,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         # declarations left over from assembling doc/*.xml at build time. None of
         # that is an attack when nothing in the document body asks the parser to
         # expand any of it, so a harmless DOCTYPE like this one must still parse.
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             '<!DOCTYPE book PUBLIC "-//OASIS//DTD DocBook XML 5.0//EN" '
             '"http://docbook.org/xml/5.0/dtd/docbook.dtd" ['
@@ -93,7 +96,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         # A regex that only matches ASCII entity names, [A-Za-z_][\\w.-]*,
         # never sees "&é;": the guard must not depend on predicting
         # every spelling a reference can take, so this must still be rejected.
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             '<!DOCTYPE book [<!ENTITY é "expanded">]>'
             + DOCBOOK_OPEN
@@ -109,7 +112,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         # entity's replacement text declares it instead. A pre-pass that
         # collects only directly-declared general entity names never sees it,
         # so the guard must not rely on predicting every declaration path.
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             "<!DOCTYPE book [\n"
             "<!ENTITY % pe \"<!ENTITY expand 'expanded'>\">\n"
@@ -127,7 +130,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         # Attribute-value normalization substitutes entity references before
         # any element/attribute handler ever sees them, so a reference cannot
         # be caught by inspecting element content alone.
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             '<!DOCTYPE book [<!ENTITY expand "expanded">]>'
             + DOCBOOK_OPEN
@@ -537,7 +540,7 @@ class DocBookSourceLintTest(unittest.TestCase):
         )
 
     def test_info_findings_do_not_fail_warning_gate_or_count_as_warnings(self):
-        path = write_tmp(".xml", DOCBOOK_OPEN + '<refentry xml:id="f"><screen>1\t2</screen></refentry>' + DOCBOOK_CLOSE)
+        path = self.write_tmp(".xml", DOCBOOK_OPEN + '<refentry xml:id="f"><screen>1\t2</screen></refentry>' + DOCBOOK_CLOSE)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(0, main(["lint-source", "--fail-on", "warning", "--max-warnings", "0", str(path)]))
@@ -550,7 +553,7 @@ class DocBookSourceLintTest(unittest.TestCase):
             "-----+-------+--------------------------------------------------------------------------\n"
             "1 |      2 | " + "x" * 90
         )
-        path = write_tmp(".xml", DOCBOOK_OPEN + f'<refentry xml:id="f"><screen>{table}</screen></refentry>' + DOCBOOK_CLOSE)
+        path = self.write_tmp(".xml", DOCBOOK_OPEN + f'<refentry xml:id="f"><screen>{table}</screen></refentry>' + DOCBOOK_CLOSE)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(0, main(["lint-source", "--fail-on", "warning", "--max-warnings", "0", str(path)]))
@@ -590,7 +593,7 @@ class DocBookSourceLintTest(unittest.TestCase):
             )
 
     def html_findings_for_sql_probe(self, text: str):
-        path = write_tmp(
+        path = self.write_tmp(
             "-en.html",
             '<html><body>'
             '<div class="postgis-example-block postgis-example-code" role="group" data-postgis-block="code" aria-labelledby="l1">'
@@ -602,9 +605,9 @@ class DocBookSourceLintTest(unittest.TestCase):
         return check_html_file(path, set())
 
 
-class DocBookHtmlLintTest(unittest.TestCase):
+class DocBookHtmlLintTest(_DocBookQATestCase):
     def html_findings(self, body: str, required_kinds: set[str] | None = None):
-        path = write_tmp("-en.html", f"<html><body>{body}</body></html>")
+        path = self.write_tmp("-en.html", f"<html><body>{body}</body></html>")
         return check_html_file(path, required_kinds or set())
 
     def test_programlisting_wrapper_violation_and_clean_case(self):
@@ -661,7 +664,7 @@ class DocBookHtmlLintTest(unittest.TestCase):
         )
 
     def test_expect_from_requires_source_programlisting_on_refentry_page(self):
-        xml = write_tmp(
+        xml = self.write_tmp(
             ".xml",
             DOCBOOK_OPEN
             + '<refentry xml:id="ST_Foo"><refsection><title>Examples</title><programlisting>SELECT 1;</programlisting></refsection></refentry>'
@@ -673,7 +676,7 @@ class DocBookHtmlLintTest(unittest.TestCase):
             self.assertEqual(1, main(["lint-html", "--expect-from", str(xml), str(html)]))
 
     def test_expect_from_does_not_require_screen_when_source_has_no_screen(self):
-        xml = write_tmp(
+        xml = self.write_tmp(
             ".xml",
             DOCBOOK_OPEN
             + '<refentry xml:id="ST_Foo"><refsection><title>Examples</title><programlisting>SELECT 1;</programlisting></refsection></refentry>'
@@ -718,9 +721,9 @@ class DocBookHtmlLintTest(unittest.TestCase):
         ))
 
 
-class DocBookRefIndexTest(unittest.TestCase):
+class DocBookRefIndexTest(_DocBookQATestCase):
     def test_ref_index_command_function_operator_and_clean_empty_case(self):
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             DOCBOOK_OPEN
             + '<chapter xml:id="admin"><title>Administration</title><section xml:id="hard-upgrade">'
@@ -744,14 +747,14 @@ class DocBookRefIndexTest(unittest.TestCase):
         self.assertEqual("geometry_overlaps", index["operators"]["&&"][0]["id"])
         self.assertEqual(list(SQL_HIGHLIGHT_KEYWORDS), index["keywords"])
         self.assertIn("SELECT", index["keywords"])
-        empty_path = write_tmp(".xml", DOCBOOK_OPEN + DOCBOOK_CLOSE)
+        empty_path = self.write_tmp(".xml", DOCBOOK_OPEN + DOCBOOK_CLOSE)
         self.assertEqual(
             {"commands": {}, "functions": {}, "operators": {}, "keywords": list(SQL_HIGHLIGHT_KEYWORDS)},
             build_index(empty_path),
         )
 
     def test_ref_index_command_writes_json_and_script_with_same_data(self):
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             DOCBOOK_OPEN
             + '<refentry xml:id="ST_Point"><refnamediv><refname>ST_Point</refname><refpurpose>Makes a point</refpurpose></refnamediv></refentry>'
@@ -769,7 +772,7 @@ class DocBookRefIndexTest(unittest.TestCase):
         self.assertEqual(expected, json.loads(script.removeprefix("window.POSTGIS_REF_INDEX = ").removesuffix(";\n")))
 
     def test_deprecated_alias_search_opens_canonical_page(self):
-        path = write_tmp(
+        path = self.write_tmp(
             ".xml",
             DOCBOOK_OPEN
             + '<refentry xml:id="CG_Foo"><refnamediv><refname>CG_Foo</refname>'
