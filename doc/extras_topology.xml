@@ -3511,6 +3511,8 @@ FROM topology.ST_GetFaceEdges('tt', 1) As t(seq, edge)
 
                 <para>Returns the polygon in the given topology with the specified face id. Builds the polygon from the edges making up the face.</para>
 
+                <para>Face boundary rings are assembled by following the topology next-edge links. Face labels are used to find a seed edge for each ring, so stale face labels do not determine the returned boundary.</para>
+
                 <para>To associate existing faces with a row in a feature table,
                 register the feature column with <xref linkend="AddTopoGeometryColumn"/>
                 and use the face identifiers to build the feature with
@@ -3526,7 +3528,7 @@ FROM topology.ST_GetFaceEdges('tt', 1) As t(seq, edge)
 			<refsection>
 				<title>Examples</title>
 				<para>This query returns the WKT of the polygon added with <xref linkend="AddFace"/>.</para>
-				<programlisting>SELECT topology.ST_GetFaceGeometry('ma_topo', 1) AS facegeomwkt;</programlisting>
+				<programlisting>SELECT ST_AsText(topology.ST_GetFaceGeometry('ma_topo', 1)) AS facegeomwkt;</programlisting>
 <screen role="visual-primary text-primary">POLYGON((234776.9 899563.7,234896.5 899456.7,234914 899436.4,234946.6 899356.9,
 234872.5 899328.7,234891 899285.4,234992.5 899145,234890.6 899069,
 234755.2 899255.4,234612.7 899379.4,234776.9 899563.7))</screen>

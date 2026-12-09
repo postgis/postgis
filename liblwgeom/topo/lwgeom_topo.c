@@ -55,6 +55,489 @@ _lwt_describe_point(const LWPOINT *pt, char *buf, size_t bufsize)
 	return true;
 }
 
+static int
+_lwt_compare_elemid(const void *a, const void *b)
+{
+	const LWT_ELEMID *ea = a;
+	const LWT_ELEMID *eb = b;
+
+	if (*ea < *eb)
+		return -1;
+	if (*ea > *eb)
+		return 1;
+	return 0;
+}
+
+static void
+_lwt_sort_unique_elemids(LWT_ELEMID *ids, uint64_t *num_ids)
+{
+	uint64_t i;
+	uint64_t unique_count;
+
+	if (*num_ids < 2)
+		return;
+
+	qsort(ids, *num_ids, sizeof(LWT_ELEMID), _lwt_compare_elemid);
+
+	unique_count = 1;
+	for (i = 1; i < *num_ids; ++i)
+	{
+		if (ids[i] != ids[unique_count - 1])
+			ids[unique_count++] = ids[i];
+	}
+	*num_ids = unique_count;
+}
+
+typedef struct {
+	LWT_ELEMID *ids;
+	uint64_t num_ids;
+} LWT_RING_EDGE_IDS;
+
+typedef struct {
+	LWT_ISO_EDGE *edges;
+	uint64_t numfaceedges;
+	LWT_ISO_EDGE *sorted_edges;
+	uint8_t *visited;
+	LWT_ELEMID *boundary_edge_ids;
+	LWT_RING_EDGE_IDS *linked_rings;
+	uint64_t linked_ring_count;
+	LWT_RING_EDGE_IDS *minimal_rings;
+	uint64_t minimal_ring_count;
+	LWT_ISO_EDGE *boundary_edges;
+	LWT_ELEMID *missing_edge_ids;
+	LWT_ISO_EDGE *missing_edges;
+	uint64_t num_missing_edges;
+} LWT_FACE_GEOM_BUFFERS;
+
+static void
+_lwt_release_ring_list(LWT_RING_EDGE_IDS **rings, uint64_t *num_rings)
+{
+	if (rings && *rings)
+	{
+		for (uint64_t i = 0; i < *num_rings; ++i)
+			lwfree((*rings)[i].ids);
+		lwfree(*rings);
+		*rings = NULL;
+	}
+	if (num_rings)
+		*num_rings = 0;
+}
+
+static void
+_lwt_release_face_geometry_buffers(LWT_FACE_GEOM_BUFFERS *buf)
+{
+	_lwt_release_ring_list(&buf->linked_rings, &buf->linked_ring_count);
+	_lwt_release_ring_list(&buf->minimal_rings, &buf->minimal_ring_count);
+	if (buf->boundary_edge_ids)
+	{
+		lwfree(buf->boundary_edge_ids);
+		buf->boundary_edge_ids = NULL;
+	}
+	if (buf->visited)
+	{
+		lwfree(buf->visited);
+		buf->visited = NULL;
+	}
+	if (buf->sorted_edges)
+	{
+		lwfree(buf->sorted_edges);
+		buf->sorted_edges = NULL;
+	}
+	if (buf->missing_edge_ids)
+	{
+		lwfree(buf->missing_edge_ids);
+		buf->missing_edge_ids = NULL;
+	}
+	if (buf->boundary_edges)
+	{
+		lwfree(buf->boundary_edges);
+		buf->boundary_edges = NULL;
+	}
+	if (buf->missing_edges)
+	{
+		_lwt_release_edges(buf->missing_edges, buf->num_missing_edges);
+		buf->missing_edges = NULL;
+		buf->num_missing_edges = 0;
+	}
+	if (buf->edges)
+	{
+		_lwt_release_edges(buf->edges, buf->numfaceedges);
+		buf->edges = NULL;
+		buf->numfaceedges = 0;
+	}
+}
+
+static int
+_lwt_compare_edge_id(const void *a, const void *b)
+{
+	const LWT_ISO_EDGE *ea = a;
+	const LWT_ISO_EDGE *eb = b;
+
+	if (ea->edge_id < eb->edge_id)
+		return -1;
+	if (ea->edge_id > eb->edge_id)
+		return 1;
+	return 0;
+}
+
+static const LWT_ISO_EDGE *
+_lwt_find_edge_by_id(const LWT_ISO_EDGE *edges, uint64_t num_edges, LWT_ELEMID edge_id)
+{
+	uint64_t lower = 0;
+	uint64_t upper = num_edges;
+
+	while (lower < upper)
+	{
+		uint64_t middle = lower + (upper - lower) / 2;
+
+		if (edges[middle].edge_id < edge_id)
+			lower = middle + 1;
+		else
+			upper = middle;
+	}
+
+	if (lower < num_edges && edges[lower].edge_id == edge_id)
+		return &edges[lower];
+	return NULL;
+}
+
+/*
+ * Follow a ring using next-edge links already present in a sorted edge set.
+ * Return NULL when the ring leaves that set or contains invalid links, so the
+ * caller can ask the backend for the complete ring (needed for stale labels).
+ */
+static LWT_ELEMID *
+_lwt_get_ring_edges_from_edges(const LWT_ISO_EDGE *edges, uint64_t num_edges, LWT_ELEMID seed, uint64_t *num_ring_edges)
+{
+	LWT_ELEMID *ring_edges;
+	LWT_ELEMID current = seed;
+	uint64_t max_steps = num_edges > UINT64_MAX / 2 ? UINT64_MAX : num_edges * 2;
+	uint64_t capacity = max_steps < 8 ? max_steps : 8;
+	uint64_t i;
+
+	*num_ring_edges = 0;
+	if (!num_edges)
+		return NULL;
+
+	ring_edges = lwalloc(sizeof(LWT_ELEMID) * capacity);
+	for (i = 0; i < max_steps; ++i)
+	{
+		const LWT_ISO_EDGE *edge = _lwt_find_edge_by_id(edges, num_edges, llabs(current));
+		LWT_ELEMID next;
+
+		if (!edge)
+		{
+			lwfree(ring_edges);
+			return NULL;
+		}
+
+		if (i == capacity)
+		{
+			capacity = capacity > max_steps / 2 ? max_steps : capacity * 2;
+			ring_edges = lwrealloc(ring_edges, sizeof(LWT_ELEMID) * capacity);
+		}
+		ring_edges[i] = current;
+		next = current < 0 ? edge->next_right : edge->next_left;
+		if (!next)
+		{
+			lwfree(ring_edges);
+			return NULL;
+		}
+		if (next == seed)
+		{
+			*num_ring_edges = i + 1;
+			return ring_edges;
+		}
+		current = next;
+	}
+
+	lwfree(ring_edges);
+	return NULL;
+}
+
+static uint64_t
+_lwt_find_elemid_index(const LWT_ELEMID *ids, uint64_t num_ids, LWT_ELEMID id)
+{
+	uint64_t lower = 0;
+	uint64_t upper = num_ids;
+
+	while (lower < upper)
+	{
+		uint64_t middle = lower + (upper - lower) / 2;
+
+		if (ids[middle] < id)
+			lower = middle + 1;
+		else
+			upper = middle;
+	}
+
+	if (lower < num_ids && ids[lower] == id)
+		return lower;
+	return UINT64_MAX;
+}
+
+static int
+_lwt_append_ring_ids(LWT_RING_EDGE_IDS **rings,
+		     uint64_t *num_rings,
+		     uint64_t *capacity,
+		     const LWT_ELEMID *ids,
+		     uint64_t num_ids)
+{
+	LWT_ELEMID *copy;
+
+	if (!num_ids)
+		return LW_TRUE;
+
+	if (*num_rings == *capacity)
+	{
+		*capacity = *capacity ? *capacity * 2 : 8;
+		*rings = *rings ? lwrealloc(*rings, sizeof(LWT_RING_EDGE_IDS) * (*capacity))
+				: lwalloc(sizeof(LWT_RING_EDGE_IDS) * (*capacity));
+	}
+
+	copy = lwalloc(sizeof(LWT_ELEMID) * num_ids);
+	memcpy(copy, ids, sizeof(LWT_ELEMID) * num_ids);
+	(*rings)[*num_rings].ids = copy;
+	(*rings)[*num_rings].num_ids = num_ids;
+	++(*num_rings);
+	return LW_TRUE;
+}
+
+typedef struct {
+	LWT_ELEMID edge_id;
+	uint64_t node_idx;
+} LWT_RING_STACK_ITEM;
+
+/*
+ * Decompose a linked maximal ring into minimal simple rings while canceling
+ * adjacent opposite edge pairs (+e, -e) produced by attached dangling edges.
+ */
+static int
+_lwt_split_linked_ring(const LWT_RING_EDGE_IDS *ring,
+		       const LWT_ISO_EDGE *edges,
+		       uint64_t num_edges,
+		       LWT_RING_EDGE_IDS **out_rings,
+		       uint64_t *num_out_rings,
+		       uint64_t *out_capacity)
+{
+	LWT_ELEMID *start_nodes;
+	LWT_ELEMID *nodes_sorted;
+	LWT_ELEMID prev_end_node = 0;
+	int has_duplicate = LW_FALSE;
+	uint64_t num_unique;
+	uint64_t *stack_pos;
+	LWT_RING_STACK_ITEM *stack;
+	LWT_ELEMID *cycle_ids;
+	uint64_t stack_len = 0;
+	uint64_t start_off = 0;
+	uint64_t i;
+	int err = LW_FALSE;
+
+	if (!ring->num_ids)
+		return LW_FALSE;
+
+	start_nodes = lwalloc(sizeof(LWT_ELEMID) * ring->num_ids);
+	for (i = 0; i < ring->num_ids; ++i)
+	{
+		LWT_ELEMID signed_edge_id = ring->ids[i];
+		const LWT_ISO_EDGE *edge = _lwt_find_edge_by_id(edges, num_edges, llabs(signed_edge_id));
+		LWT_ELEMID start_node;
+		LWT_ELEMID end_node;
+
+		if (!edge)
+		{
+			lwfree(start_nodes);
+			return LW_FALSE;
+		}
+		start_node = signed_edge_id < 0 ? edge->end_node : edge->start_node;
+		end_node = signed_edge_id < 0 ? edge->start_node : edge->end_node;
+		if (start_node <= 0 || end_node <= 0 || (i > 0 && start_node != prev_end_node))
+		{
+			lwfree(start_nodes);
+			return LW_FALSE;
+		}
+		start_nodes[i] = start_node;
+		prev_end_node = end_node;
+	}
+	if (prev_end_node != start_nodes[0])
+	{
+		lwfree(start_nodes);
+		return LW_FALSE;
+	}
+
+	if (ring->num_ids == 1)
+	{
+		int ok = _lwt_append_ring_ids(out_rings, num_out_rings, out_capacity, ring->ids, ring->num_ids);
+		lwfree(start_nodes);
+		return ok;
+	}
+
+	nodes_sorted = lwalloc(sizeof(LWT_ELEMID) * ring->num_ids);
+	memcpy(nodes_sorted, start_nodes, sizeof(LWT_ELEMID) * ring->num_ids);
+	qsort(nodes_sorted, ring->num_ids, sizeof(LWT_ELEMID), _lwt_compare_elemid);
+	for (i = 1; i < ring->num_ids; ++i)
+	{
+		if (nodes_sorted[i] == nodes_sorted[i - 1])
+		{
+			has_duplicate = LW_TRUE;
+			break;
+		}
+	}
+
+	if (!has_duplicate)
+	{
+		int ok = _lwt_append_ring_ids(out_rings, num_out_rings, out_capacity, ring->ids, ring->num_ids);
+		lwfree(nodes_sorted);
+		lwfree(start_nodes);
+		return ok;
+	}
+
+	num_unique = ring->num_ids;
+	_lwt_sort_unique_elemids(nodes_sorted, &num_unique);
+	stack_pos = lwalloc(sizeof(uint64_t) * num_unique);
+	for (i = 0; i < num_unique; ++i)
+		stack_pos[i] = UINT64_MAX;
+	stack = lwalloc(sizeof(LWT_RING_STACK_ITEM) * ring->num_ids);
+	cycle_ids = lwalloc(sizeof(LWT_ELEMID) * ring->num_ids);
+
+	for (i = 0; i < ring->num_ids; ++i)
+	{
+		LWT_ELEMID signed_edge_id = ring->ids[i];
+		uint64_t node_idx = _lwt_find_elemid_index(nodes_sorted, num_unique, start_nodes[i]);
+
+		if (node_idx == UINT64_MAX)
+		{
+			err = LW_TRUE;
+			break;
+		}
+
+		if (stack_len > 0 && stack[stack_len - 1].edge_id == -signed_edge_id)
+		{
+			--stack_len;
+			stack_pos[stack[stack_len].node_idx] = UINT64_MAX;
+			continue;
+		}
+
+		if (stack_pos[node_idx] != UINT64_MAX)
+		{
+			uint64_t pop_start = stack_pos[node_idx];
+			uint64_t cycle_len = stack_len - pop_start;
+			uint64_t p;
+
+			for (p = 0; p < cycle_len; ++p)
+			{
+				cycle_ids[p] = stack[pop_start + p].edge_id;
+				stack_pos[stack[pop_start + p].node_idx] = UINT64_MAX;
+			}
+			stack_len = pop_start;
+			_lwt_append_ring_ids(out_rings, num_out_rings, out_capacity, cycle_ids, cycle_len);
+
+			if (stack_len > 0 && stack[stack_len - 1].edge_id == -signed_edge_id)
+			{
+				--stack_len;
+				stack_pos[stack[stack_len].node_idx] = UINT64_MAX;
+				continue;
+			}
+		}
+
+		stack_pos[node_idx] = stack_len;
+		stack[stack_len].edge_id = signed_edge_id;
+		stack[stack_len].node_idx = node_idx;
+		++stack_len;
+	}
+
+	if (!err)
+	{
+		while (stack_len - start_off >= 2 && stack[start_off].edge_id == -stack[stack_len - 1].edge_id)
+		{
+			++start_off;
+			--stack_len;
+		}
+
+		if (stack_len > start_off)
+		{
+			uint64_t rem_len = stack_len - start_off;
+			uint64_t p;
+
+			for (p = 0; p < rem_len; ++p)
+				cycle_ids[p] = stack[start_off + p].edge_id;
+			_lwt_append_ring_ids(out_rings, num_out_rings, out_capacity, cycle_ids, rem_len);
+		}
+	}
+
+	lwfree(cycle_ids);
+	lwfree(stack);
+	lwfree(stack_pos);
+	lwfree(nodes_sorted);
+	lwfree(start_nodes);
+	return !err;
+}
+
+static POINTARRAY *
+_lwt_make_ring_pointarray(const LWT_RING_EDGE_IDS *ring, const LWT_ISO_EDGE *edges, uint64_t num_edges, int *isccw)
+{
+	POINTARRAY *ring_points = NULL;
+	uint64_t i;
+
+	if (!ring->num_ids)
+		return NULL;
+
+	for (i = 0; i < ring->num_ids; ++i)
+	{
+		LWT_ELEMID signed_edge_id = ring->ids[i];
+		const LWT_ISO_EDGE *edge = _lwt_find_edge_by_id(edges, num_edges, llabs(signed_edge_id));
+		POINTARRAY *edge_points;
+		POINTARRAY *oriented_points = NULL;
+
+		if (!edge || !edge->geom || !edge->geom->points || !edge->geom->points->npoints)
+		{
+			if (ring_points)
+				ptarray_free(ring_points);
+			return NULL;
+		}
+		edge_points = edge->geom->points;
+
+		if (ring_points)
+		{
+			const POINT2D *ring_end = getPoint2d_cp(ring_points, ring_points->npoints - 1);
+			const POINT2D *edge_start = signed_edge_id < 0
+							? getPoint2d_cp(edge_points, edge_points->npoints - 1)
+							: getPoint2d_cp(edge_points, 0);
+
+			if (FLAGS_GET_ZM(ring_points->flags) != FLAGS_GET_ZM(edge_points->flags) ||
+			    !P2D_SAME_STRICT(ring_end, edge_start))
+			{
+				ptarray_free(ring_points);
+				return NULL;
+			}
+		}
+
+		if (signed_edge_id < 0)
+		{
+			oriented_points = ptarray_clone_deep(edge_points);
+			ptarray_reverse_in_place(oriented_points);
+			edge_points = oriented_points;
+		}
+
+		if (!ring_points)
+			ring_points = ptarray_clone_deep(edge_points);
+		else
+			ptarray_append_ptarray(ring_points, edge_points, 0);
+
+		if (oriented_points)
+			ptarray_free(oriented_points);
+	}
+
+	if (!ptarray_is_closed_2d(ring_points))
+	{
+		ptarray_free(ring_points);
+		return NULL;
+	}
+
+	*isccw = lwt_IsTopoRingCCW(ring_points);
+	return ring_points;
+}
+
 /*
  * Report a deterministic location for topology errors.
  * Normalize the intersection geometry so PointOnSurface is stable
@@ -2441,64 +2924,19 @@ _lwt_MakeRingShell(LWT_TOPOLOGY *topo,
 		}
 	}
 
-	/* Should now build a polygon with those edges, in the order
-	 * given by GetRingEdges.
+	/* Build the ring using the already fetched edges. Sorting lets the shared
+	 * point-array builder find each edge without another backend query.
 	 */
-	POINTARRAY *full_ring_pa = NULL;
-	for (i = 0; i < num_signed_edge_ids; ++i)
-	{
-		LWT_ELEMID eid = signed_edge_ids[i];
-		LWDEBUGF(2, "Edge %" PRIu64 " in ring is edge %" LWTFMT_ELEMID, i, eid);
-		LWT_ISO_EDGE *edge = NULL;
-		POINTARRAY *epa;
-		LWT_ELEMID abseid = llabs(eid);
-		for (j = 0; j < numedges; ++j)
-		{
-			if (ring_edges[j].edge_id == abseid)
-			{
-				edge = &(ring_edges[j]);
-				break;
-			}
-		}
-		if (edge == NULL)
-		{
-			_lwt_release_edges(ring_edges, numedges);
-			lwerror("missing edge that was found in ring edges loop");
-			return NULL;
-		}
-
-		if (full_ring_pa == NULL)
-		{
-			full_ring_pa = ptarray_clone_deep(edge->geom->points);
-			if (eid < 0)
-				ptarray_reverse_in_place(full_ring_pa);
-		}
-		else
-		{
-			if (eid < 0)
-			{
-				epa = ptarray_clone_deep(edge->geom->points);
-				ptarray_reverse_in_place(epa);
-				ptarray_append_ptarray(full_ring_pa, epa, 0);
-				ptarray_free(epa);
-			}
-			else
-			{
-				/* avoid a clone here */
-				ptarray_append_ptarray(full_ring_pa, edge->geom->points, 0);
-			}
-		}
-	}
+	qsort(ring_edges, numedges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
+	LWT_RING_EDGE_IDS ring = {signed_edge_ids, num_signed_edge_ids};
+	POINTARRAY *full_ring_pa = _lwt_make_ring_pointarray(&ring, ring_edges, numedges, isccw);
 	_lwt_release_edges(ring_edges, numedges);
-
-	if (!ptarray_is_closed_2d(full_ring_pa))
+	if (!full_ring_pa)
 	{
-		lwerror("Corrupted topology: ring of edge %" LWTFMT_ELEMID " is geometrically not-closed",
+		lwerror("Corrupted topology: ring of edge %" LWTFMT_ELEMID " could not be assembled",
 			signed_edge_ids[0]);
 		return NULL;
 	}
-
-	*isccw = lwt_IsTopoRingCCW(full_ring_pa);
 
 	POINTARRAY **points = lwalloc(sizeof(POINTARRAY *));
 	if (!points)
@@ -3509,22 +3947,527 @@ lwt_AddEdgeNewFaces(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_no
 	return _lwt_AddEdge(topo, start_node, end_node, geom, skipChecks, 0);
 }
 
+static int
+_lwt_shell_contains_point(const POINTARRAY *shell, const GEOSPreparedGeometry *prep_shell, const POINT2D *pt)
+{
+	if (!prep_shell)
+		return ptarray_contains_point(shell, pt);
+
+#if POSTGIS_GEOS_VERSION >= 31200
+	{
+		int res = GEOSPreparedContainsXY(prep_shell, pt->x, pt->y);
+		if (res == 1)
+			return LW_INSIDE;
+		if (res == 0)
+		{
+			res = GEOSPreparedIntersectsXY(prep_shell, pt->x, pt->y);
+			if (res == 1)
+				return LW_BOUNDARY;
+			if (res == 0)
+				return LW_OUTSIDE;
+		}
+		return LW_OUTSIDE;
+	}
+#else
+	{
+		GEOSCoordSequence *gseq = GEOSCoordSeq_create(1, 2);
+		GEOSGeometry *gpt;
+		int res;
+
+		if (!gseq)
+			return LW_OUTSIDE;
+		GEOSCoordSeq_setXY(gseq, 0, pt->x, pt->y);
+		gpt = GEOSGeom_createPoint(gseq);
+		if (!gpt)
+		{
+			GEOSCoordSeq_destroy(gseq);
+			return LW_OUTSIDE;
+		}
+		res = GEOSPreparedContains(prep_shell, gpt);
+		if (res == 1)
+		{
+			GEOSGeom_destroy(gpt);
+			return LW_INSIDE;
+		}
+		if (res == 0)
+		{
+			res = GEOSPreparedIntersects(prep_shell, gpt);
+			GEOSGeom_destroy(gpt);
+			if (res == 1)
+				return LW_BOUNDARY;
+			if (res == 0)
+				return LW_OUTSIDE;
+		}
+		else
+		{
+			GEOSGeom_destroy(gpt);
+		}
+		return LW_OUTSIDE;
+	}
+#endif
+}
+
+static int
+_lwt_hole_inside_shell(const POINTARRAY *shell,
+		       const GEOSPreparedGeometry *prep_shell,
+		       const POINTARRAY *hole,
+		       uint32_t *shell_touch_count)
+{
+	uint32_t k;
+	int has_inside = LW_FALSE;
+	POINT2D p0, prev;
+
+	*shell_touch_count = 0;
+	if (hole->npoints < 2)
+		return LW_FALSE;
+
+	getPoint2d_p(hole, 0, &p0);
+	prev = p0;
+
+	for (k = 0; k < hole->npoints - 1; ++k)
+	{
+		POINT2D pt;
+		int loc;
+
+		getPoint2d_p(hole, k, &pt);
+		if (k > 0)
+		{
+			if (pt.x == prev.x && pt.y == prev.y)
+				continue;
+			if (k == hole->npoints - 2 && pt.x == p0.x && pt.y == p0.y)
+				continue;
+		}
+		prev = pt;
+
+		loc = _lwt_shell_contains_point(shell, prep_shell, &pt);
+		if (loc == LW_OUTSIDE)
+			return LW_FALSE;
+		if (loc == LW_BOUNDARY)
+		{
+			++(*shell_touch_count);
+			if (*shell_touch_count >= 2)
+				return LW_FALSE;
+		}
+		else if (loc == LW_INSIDE)
+		{
+			has_inside = LW_TRUE;
+		}
+	}
+
+	if (!has_inside)
+	{
+		for (k = 0; k < hole->npoints - 1; ++k)
+		{
+			POINT2D p1, p2, mid;
+			int loc;
+
+			getPoint2d_p(hole, k, &p1);
+			getPoint2d_p(hole, k + 1, &p2);
+			mid.x = p1.x + 0.5 * (p2.x - p1.x);
+			mid.y = p1.y + 0.5 * (p2.y - p1.y);
+			loc = _lwt_shell_contains_point(shell, prep_shell, &mid);
+			if (loc == LW_OUTSIDE)
+				return LW_FALSE;
+			if (loc == LW_INSIDE)
+			{
+				has_inside = LW_TRUE;
+				break;
+			}
+		}
+	}
+
+	return has_inside;
+}
+
+static uint64_t
+_lwt_dsu_find(uint64_t *parent, uint64_t x)
+{
+	while (parent[x] != x)
+	{
+		parent[x] = parent[parent[x]];
+		x = parent[x];
+	}
+	return x;
+}
+
+#define LWT_HOLE_STR_LEAF_CAP 16
+
+typedef struct {
+	double cx2;
+	double cy2;
+	uint64_t idx;
+} LWT_HOLE_SORT_ITEM;
+
+typedef struct {
+	GBOX box;
+	uint64_t first;
+	uint32_t count;
+	uint8_t is_leaf;
+} LWT_HOLE_STR_NODE;
+
+static int
+_lwt_compare_hole_x(const void *a, const void *b)
+{
+	const LWT_HOLE_SORT_ITEM *ia = a;
+	const LWT_HOLE_SORT_ITEM *ib = b;
+
+	if (ia->cx2 < ib->cx2)
+		return -1;
+	if (ia->cx2 > ib->cx2)
+		return 1;
+	if (ia->idx < ib->idx)
+		return -1;
+	if (ia->idx > ib->idx)
+		return 1;
+	return 0;
+}
+
+static int
+_lwt_compare_hole_y(const void *a, const void *b)
+{
+	const LWT_HOLE_SORT_ITEM *ia = a;
+	const LWT_HOLE_SORT_ITEM *ib = b;
+
+	if (ia->cy2 < ib->cy2)
+		return -1;
+	if (ia->cy2 > ib->cy2)
+		return 1;
+	if (ia->idx < ib->idx)
+		return -1;
+	if (ia->idx > ib->idx)
+		return 1;
+	return 0;
+}
+
+static void
+_lwt_gbox_expand_2d(GBOX *dst, const GBOX *src)
+{
+	if (src->xmin < dst->xmin)
+		dst->xmin = src->xmin;
+	if (src->ymin < dst->ymin)
+		dst->ymin = src->ymin;
+	if (src->xmax > dst->xmax)
+		dst->xmax = src->xmax;
+	if (src->ymax > dst->ymax)
+		dst->ymax = src->ymax;
+}
+
+static void
+_lwt_str_sort_items(LWT_HOLE_SORT_ITEM *items, uint64_t n)
+{
+	uint64_t num_groups, slices, groups_per_slice, items_per_slice, pos;
+
+	if (n <= LWT_HOLE_STR_LEAF_CAP)
+		return;
+
+	qsort(items, n, sizeof(LWT_HOLE_SORT_ITEM), _lwt_compare_hole_x);
+
+	num_groups = (n + LWT_HOLE_STR_LEAF_CAP - 1) / LWT_HOLE_STR_LEAF_CAP;
+	slices = (uint64_t)ceil(sqrt((double)num_groups));
+	if (slices < 1)
+		slices = 1;
+	groups_per_slice = (num_groups + slices - 1) / slices;
+	items_per_slice = groups_per_slice * LWT_HOLE_STR_LEAF_CAP;
+
+	for (pos = 0; pos < n; pos += items_per_slice)
+	{
+		uint64_t len = (n - pos < items_per_slice) ? (n - pos) : items_per_slice;
+		if (len > 1)
+			qsort(items + pos, len, sizeof(LWT_HOLE_SORT_ITEM), _lwt_compare_hole_y);
+	}
+}
+
+static GEOSGeometry *
+_lwt_get_hole_geos(const LWT_TOPOLOGY *topo,
+		   POINTARRAY *const *holes,
+		   GEOSGeometry **hole_geos,
+		   uint64_t idx,
+		   int *geos_initialized)
+{
+	if (!*geos_initialized)
+	{
+		initGEOS(lwnotice, lwgeom_geos_error);
+		*geos_initialized = LW_TRUE;
+	}
+	if (!hole_geos[idx])
+	{
+		POINTARRAY *hole_rings[1] = {holes[idx]};
+		LWPOLY hole_poly = {
+		    .bbox = NULL,
+		    .rings = hole_rings,
+		    .srid = topo->srid,
+		    .flags = lwflags(FLAGS_GET_Z(holes[idx]->flags), FLAGS_GET_M(holes[idx]->flags), 0),
+		    .type = POLYGONTYPE,
+		    .pad = {0},
+		    .nrings = 1,
+		    .maxrings = 1};
+		hole_geos[idx] = LWGEOM2GEOS((const LWGEOM *)&hole_poly, 0);
+	}
+	return hole_geos[idx];
+}
+
+static int
+_lwt_check_hole_pairs(const LWT_TOPOLOGY *topo,
+		      POINTARRAY *const *holes,
+		      const GBOX *hole_boxes,
+		      uint64_t nholes,
+		      uint64_t *dsu_parent,
+		      int *geos_initialized)
+{
+	LWT_HOLE_SORT_ITEM *items;
+	uint64_t *leaf_hole_ids;
+	LWT_HOLE_STR_NODE *nodes;
+	uint64_t *child_node_ids;
+	GEOSGeometry **hole_geos = NULL;
+	uint64_t total_nodes = 0;
+	uint64_t child_pos = 0;
+	uint64_t cur_start = 0;
+	uint64_t cur_count = 0;
+	uint64_t root_idx;
+	uint64_t max_pair_checks;
+	uint64_t candidate_pairs = 0;
+	uint64_t pos, i;
+	int ok = LW_TRUE;
+
+	if (nholes < 2)
+		return LW_TRUE;
+
+	max_pair_checks = (nholes < 64) ? 256 : (nholes * 2);
+
+	items = lwalloc(sizeof(LWT_HOLE_SORT_ITEM) * nholes);
+	leaf_hole_ids = lwalloc(sizeof(uint64_t) * nholes);
+	nodes = lwalloc(sizeof(LWT_HOLE_STR_NODE) * nholes);
+	child_node_ids = lwalloc(sizeof(uint64_t) * nholes);
+
+	/* Level 0: STR-pack hole bounding boxes into leaf nodes without GEOS calls */
+	for (i = 0; i < nholes; ++i)
+	{
+		items[i].cx2 = 0.5 * hole_boxes[i].xmin + 0.5 * hole_boxes[i].xmax;
+		items[i].cy2 = 0.5 * hole_boxes[i].ymin + 0.5 * hole_boxes[i].ymax;
+		items[i].idx = i;
+	}
+	_lwt_str_sort_items(items, nholes);
+	for (i = 0; i < nholes; ++i)
+		leaf_hole_ids[i] = items[i].idx;
+
+	for (pos = 0; pos < nholes; pos += LWT_HOLE_STR_LEAF_CAP)
+	{
+		uint32_t count = (uint32_t)((nholes - pos < LWT_HOLE_STR_LEAF_CAP) ? (nholes - pos) : LWT_HOLE_STR_LEAF_CAP);
+		LWT_HOLE_STR_NODE *node = &nodes[total_nodes++];
+		uint32_t k;
+
+		node->first = pos;
+		node->count = count;
+		node->is_leaf = 1;
+		node->box = hole_boxes[leaf_hole_ids[pos]];
+		for (k = 1; k < count; ++k)
+			_lwt_gbox_expand_2d(&node->box, &hole_boxes[leaf_hole_ids[pos + k]]);
+	}
+
+	/* Build internal STR levels bottom-up until a single root remains */
+	cur_start = 0;
+	cur_count = total_nodes;
+	while (cur_count > 1)
+	{
+		uint64_t next_start = total_nodes;
+
+		for (i = 0; i < cur_count; ++i)
+		{
+			const LWT_HOLE_STR_NODE *child = &nodes[cur_start + i];
+			items[i].cx2 = 0.5 * child->box.xmin + 0.5 * child->box.xmax;
+			items[i].cy2 = 0.5 * child->box.ymin + 0.5 * child->box.ymax;
+			items[i].idx = cur_start + i;
+		}
+		_lwt_str_sort_items(items, cur_count);
+		for (i = 0; i < cur_count; ++i)
+			child_node_ids[child_pos + i] = items[i].idx;
+
+		for (pos = 0; pos < cur_count; pos += LWT_HOLE_STR_LEAF_CAP)
+		{
+			uint32_t count =
+			    (uint32_t)((cur_count - pos < LWT_HOLE_STR_LEAF_CAP) ? (cur_count - pos) : LWT_HOLE_STR_LEAF_CAP);
+			LWT_HOLE_STR_NODE *node = &nodes[total_nodes++];
+			uint32_t k;
+
+			node->first = child_pos + pos;
+			node->count = count;
+			node->is_leaf = 0;
+			node->box = nodes[child_node_ids[node->first]].box;
+			for (k = 1; k < count; ++k)
+				_lwt_gbox_expand_2d(&node->box, &nodes[child_node_ids[node->first + k]].box);
+		}
+
+		child_pos += cur_count;
+		cur_start = next_start;
+		cur_count = total_nodes - next_start;
+	}
+	root_idx = cur_start;
+
+	/* Pass 1 (pure C, zero GEOS calls): count overlapping bbox candidate pairs */
+	for (i = 0; i < nholes && ok; ++i)
+	{
+		uint64_t stack[512];
+		int sp = 0;
+
+		if (!gbox_overlaps_2d(&hole_boxes[i], &nodes[root_idx].box))
+			continue;
+		stack[sp++] = root_idx;
+
+		while (sp > 0 && ok)
+		{
+			uint64_t node_idx = stack[--sp];
+			const LWT_HOLE_STR_NODE *node = &nodes[node_idx];
+			uint32_t k;
+
+			if (node->is_leaf)
+			{
+				for (k = 0; k < node->count; ++k)
+				{
+					uint64_t j = leaf_hole_ids[node->first + k];
+
+					if (j <= i)
+						continue;
+					if (!gbox_overlaps_2d(&hole_boxes[i], &hole_boxes[j]))
+						continue;
+
+					++candidate_pairs;
+					if (candidate_pairs > max_pair_checks)
+					{
+						ok = LW_FALSE;
+						break;
+					}
+				}
+			}
+			else
+			{
+				for (k = 0; k < node->count; ++k)
+				{
+					uint64_t child_idx = child_node_ids[node->first + k];
+					if (gbox_overlaps_2d(&hole_boxes[i], &nodes[child_idx].box))
+						stack[sp++] = child_idx;
+				}
+			}
+		}
+	}
+
+	/* Pass 2: only when 0 < candidate_pairs <= max_pair_checks */
+	if (ok && candidate_pairs > 0)
+	{
+		hole_geos = lwalloc(sizeof(GEOSGeometry *) * nholes);
+		memset(hole_geos, 0, sizeof(GEOSGeometry *) * nholes);
+
+		for (i = 0; i < nholes && ok; ++i)
+		{
+			uint64_t stack[512];
+			int sp = 0;
+
+			if (!gbox_overlaps_2d(&hole_boxes[i], &nodes[root_idx].box))
+				continue;
+			stack[sp++] = root_idx;
+
+			while (sp > 0 && ok)
+			{
+				uint64_t node_idx = stack[--sp];
+				const LWT_HOLE_STR_NODE *node = &nodes[node_idx];
+				uint32_t k;
+
+				if (node->is_leaf)
+				{
+					for (k = 0; k < node->count; ++k)
+					{
+						uint64_t j = leaf_hole_ids[node->first + k];
+						GEOSGeometry *ga, *gb;
+						char *rel;
+
+						if (j <= i)
+							continue;
+						if (!gbox_overlaps_2d(&hole_boxes[i], &hole_boxes[j]))
+							continue;
+
+						ga = _lwt_get_hole_geos(topo, holes, hole_geos, i, geos_initialized);
+						gb = _lwt_get_hole_geos(topo, holes, hole_geos, j, geos_initialized);
+						if (!ga || !gb)
+						{
+							ok = LW_FALSE;
+							break;
+						}
+						rel = GEOSRelate(ga, gb);
+						if (!rel || rel[0] != 'F' || rel[1] != 'F' || rel[3] != 'F' ||
+						    (rel[4] != 'F' && rel[4] != '0'))
+						{
+							if (rel)
+								GEOSFree(rel);
+							ok = LW_FALSE;
+							break;
+						}
+						if (rel[4] == '0')
+						{
+							GEOSGeometry *inter = GEOSIntersection(ga, gb);
+							uint64_t r1, r2;
+
+							if (!inter || GEOSGeomTypeId(inter) != GEOS_POINT)
+							{
+								if (inter)
+									GEOSGeom_destroy(inter);
+								GEOSFree(rel);
+								ok = LW_FALSE;
+								break;
+							}
+							GEOSGeom_destroy(inter);
+
+							r1 = _lwt_dsu_find(dsu_parent, i + 1);
+							r2 = _lwt_dsu_find(dsu_parent, j + 1);
+							if (r1 == r2)
+							{
+								GEOSFree(rel);
+								ok = LW_FALSE;
+								break;
+							}
+							dsu_parent[r2] = r1;
+						}
+						GEOSFree(rel);
+					}
+				}
+				else
+				{
+					for (k = 0; k < node->count; ++k)
+					{
+						uint64_t child_idx = child_node_ids[node->first + k];
+						if (gbox_overlaps_2d(&hole_boxes[i], &nodes[child_idx].box))
+							stack[sp++] = child_idx;
+					}
+				}
+			}
+		}
+	}
+
+	if (hole_geos)
+	{
+		for (i = 0; i < nholes; ++i)
+		{
+			if (hole_geos[i])
+				GEOSGeom_destroy(hole_geos[i]);
+		}
+		lwfree(hole_geos);
+	}
+	lwfree(child_node_ids);
+	lwfree(nodes);
+	lwfree(leaf_hole_ids);
+	lwfree(items);
+
+	return ok;
+}
+
 static LWGEOM *
-_lwt_FaceByEdges(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edges, int numfaceedges)
+_lwt_FaceByEdges(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numfaceedges)
 {
 	LWGEOM *outg;
 	LWCOLLECTION *bounds;
 	LWGEOM **geoms = lwalloc(sizeof(LWGEOM *) * numfaceedges);
-	int i, validedges = 0;
+	uint64_t i, validedges = 0;
 
 	for (i = 0; i < numfaceedges; ++i)
 	{
-		/* NOTE: skipping edges with same face on both sides, although
-		 *       correct, results in a failure to build faces from
-		 *       invalid topologies as expected by legacy tests.
-		 * TODO: update legacy tests expectances/unleash this skipping ?
-		 */
-		/* if ( edges[i].face_left == edges[i].face_right ) continue; */
 		geoms[validedges++] = lwline_as_lwgeom(edges[i].geom);
 	}
 	if (!validedges)
@@ -3558,13 +4501,16 @@ _lwt_FaceByEdges(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edges, int numfaceedges)
 LWGEOM *
 lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 {
-	uint64_t numfaceedges;
-	LWT_ISO_EDGE *edges;
+	LWT_FACE_GEOM_BUFFERS buf = {0};
 	LWT_ISO_FACE *face;
 	LWPOLY *out;
 	LWGEOM *outg;
-	uint64_t i, edgeid;
+	uint64_t i, j, edgeid;
 	int fields;
+	uint64_t boundary_edge_count = 0;
+	uint64_t boundary_edge_capacity = 0;
+	uint64_t linked_ring_capacity = 0;
+	int construction_failed = LW_FALSE;
 
 	if (faceid == 0)
 	{
@@ -3573,17 +4519,18 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 	}
 
 	/* Construct the face geometry */
-	numfaceedges = 1;
-	fields = LWT_COL_EDGE_GEOM | LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
-	edges = lwt_be_getEdgeByFace(topo, &faceid, &numfaceedges, fields, NULL);
-	if (numfaceedges == UINT64_MAX)
+	buf.numfaceedges = 1;
+	fields = LWT_COL_EDGE_GEOM | LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE | LWT_COL_EDGE_END_NODE |
+		 LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT | LWT_COL_EDGE_NEXT_LEFT | LWT_COL_EDGE_NEXT_RIGHT;
+	buf.edges = lwt_be_getEdgeByFace(topo, &faceid, &buf.numfaceedges, fields, NULL);
+	if (buf.numfaceedges == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
 		return NULL;
 	}
-	LWDEBUGF(1, "lwt_GetFaceGeometry: lwt_be_getEdgeByFace returned %" PRIu64 " edges", numfaceedges);
+	LWDEBUGF(1, "lwt_GetFaceGeometry: lwt_be_getEdgeByFace returned %" PRIu64 " edges", buf.numfaceedges);
 
-	if (numfaceedges == 0)
+	if (buf.numfaceedges == 0)
 	{
 		i = 1;
 		face = lwt_be_getFaceById(topo, &faceid, &i, LWT_COL_FACE_FACE_ID);
@@ -3609,10 +4556,350 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 		out = lwpoly_construct_empty(topo->srid, topo->hasZ, 0);
 		return lwpoly_as_lwgeom(out);
 	}
-	edgeid = edges[0].edge_id;
+	edgeid = buf.edges[0].edge_id;
+	buf.sorted_edges = lwalloc(sizeof(LWT_ISO_EDGE) * buf.numfaceedges);
+	memcpy(buf.sorted_edges, buf.edges, sizeof(LWT_ISO_EDGE) * buf.numfaceedges);
+	qsort(buf.sorted_edges, buf.numfaceedges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
+	buf.visited = lwalloc(sizeof(uint8_t) * buf.numfaceedges);
+	memset(buf.visited, 0, sizeof(uint8_t) * buf.numfaceedges);
 
-	outg = _lwt_FaceByEdges(topo, edges, numfaceedges);
-	_lwt_release_edges(edges, numfaceedges);
+	for (i = 0; i < buf.numfaceedges; ++i)
+	{
+		LWT_ELEMID seed_edges[2];
+		uint64_t num_seed_edges = 0;
+
+		/* Same-face edges are interior linework, not boundary rings. */
+		if (buf.edges[i].face_left == faceid && buf.edges[i].face_right == faceid)
+			continue;
+		if (buf.edges[i].face_left == faceid)
+			seed_edges[num_seed_edges++] = buf.edges[i].edge_id;
+		if (buf.edges[i].face_right == faceid)
+			seed_edges[num_seed_edges++] = -buf.edges[i].edge_id;
+
+		for (j = 0; j < num_seed_edges; ++j)
+		{
+			LWT_ELEMID seed_edge = seed_edges[j];
+			LWT_ELEMID seed_edge_abs = llabs(seed_edge);
+			const LWT_ISO_EDGE *seed_edge_record =
+			    _lwt_find_edge_by_id(buf.sorted_edges, buf.numfaceedges, seed_edge_abs);
+			LWT_ELEMID *signed_edge_ids;
+			uint64_t num_signed_edge_ids;
+			uint64_t k;
+
+			if (seed_edge_record && buf.visited[seed_edge_record - buf.sorted_edges])
+				continue;
+
+			signed_edge_ids = _lwt_get_ring_edges_from_edges(
+			    buf.sorted_edges, buf.numfaceedges, seed_edge, &num_signed_edge_ids);
+			if (!signed_edge_ids)
+				signed_edge_ids = lwt_be_getRingEdges(topo, seed_edge, &num_signed_edge_ids, 0);
+			if (!signed_edge_ids || num_signed_edge_ids == UINT64_MAX)
+			{
+				const char *errmsg = lwt_be_lastErrorMessage(topo->be_iface);
+				if (errmsg &&
+				    (strncmp(errmsg, "Corrupted topology:", 19) == 0 || strstr(errmsg, "NULL next_")))
+					construction_failed = LW_TRUE;
+				else
+				{
+					_lwt_release_face_geometry_buffers(&buf);
+					PGTOPO_BE_ERROR();
+					return NULL;
+				}
+				break;
+			}
+			if (!num_signed_edge_ids)
+			{
+				lwfree(signed_edge_ids);
+				construction_failed = LW_TRUE;
+				break;
+			}
+
+			for (k = 0; k < num_signed_edge_ids; ++k)
+			{
+				const LWT_ISO_EDGE *ring_edge =
+				    _lwt_find_edge_by_id(buf.sorted_edges, buf.numfaceedges, llabs(signed_edge_ids[k]));
+				if (ring_edge)
+					buf.visited[ring_edge - buf.sorted_edges] = 1;
+			}
+
+			if (boundary_edge_capacity < boundary_edge_count + num_signed_edge_ids)
+			{
+				uint64_t needed = boundary_edge_count + num_signed_edge_ids;
+				uint64_t new_capacity = boundary_edge_capacity ? boundary_edge_capacity : 16;
+				while (new_capacity < needed)
+					new_capacity = new_capacity > UINT64_MAX / 2 ? needed : new_capacity * 2;
+				boundary_edge_capacity = new_capacity;
+				if (buf.boundary_edge_ids)
+					buf.boundary_edge_ids = lwrealloc(buf.boundary_edge_ids,
+									  sizeof(LWT_ELEMID) * boundary_edge_capacity);
+				else
+					buf.boundary_edge_ids = lwalloc(sizeof(LWT_ELEMID) * boundary_edge_capacity);
+			}
+
+			for (k = 0; k < num_signed_edge_ids; ++k)
+				buf.boundary_edge_ids[boundary_edge_count++] = llabs(signed_edge_ids[k]);
+
+			if (buf.linked_ring_count == linked_ring_capacity)
+			{
+				linked_ring_capacity = linked_ring_capacity ? linked_ring_capacity * 2 : 8;
+				buf.linked_rings =
+				    buf.linked_rings
+					? lwrealloc(buf.linked_rings, sizeof(LWT_RING_EDGE_IDS) * linked_ring_capacity)
+					: lwalloc(sizeof(LWT_RING_EDGE_IDS) * linked_ring_capacity);
+			}
+			buf.linked_rings[buf.linked_ring_count].ids = signed_edge_ids;
+			buf.linked_rings[buf.linked_ring_count].num_ids = num_signed_edge_ids;
+			++buf.linked_ring_count;
+		}
+		if (construction_failed)
+			break;
+	}
+
+	if (construction_failed || !boundary_edge_count)
+	{
+		outg = _lwt_FaceByEdges(topo, buf.edges, buf.numfaceedges);
+	}
+	else
+	{
+		uint64_t num_boundary_edges;
+		uint64_t minimal_ring_capacity = 0;
+		POINTARRAY **face_rings = NULL;
+		uint64_t face_ring_count = 1;
+		int direct_construction_failed = LW_FALSE;
+
+		if (boundary_edge_count > 1)
+			_lwt_sort_unique_elemids(buf.boundary_edge_ids, &boundary_edge_count);
+		num_boundary_edges = boundary_edge_count;
+		buf.boundary_edges = lwalloc(sizeof(LWT_ISO_EDGE) * num_boundary_edges);
+		buf.missing_edge_ids = lwalloc(sizeof(LWT_ELEMID) * num_boundary_edges);
+		for (i = 0; i < num_boundary_edges; ++i)
+		{
+			const LWT_ISO_EDGE *edge =
+			    _lwt_find_edge_by_id(buf.sorted_edges, buf.numfaceedges, buf.boundary_edge_ids[i]);
+			if (edge)
+				buf.boundary_edges[i] = *edge;
+			else
+				buf.missing_edge_ids[buf.num_missing_edges++] = buf.boundary_edge_ids[i];
+		}
+		if (buf.num_missing_edges)
+		{
+			uint64_t expected_missing_edges = buf.num_missing_edges;
+			buf.missing_edges = lwt_be_getEdgeById(topo,
+							       buf.missing_edge_ids,
+							       &buf.num_missing_edges,
+							       LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE |
+								   LWT_COL_EDGE_END_NODE | LWT_COL_EDGE_GEOM);
+			if (buf.num_missing_edges == UINT64_MAX)
+			{
+				_lwt_release_face_geometry_buffers(&buf);
+				PGTOPO_BE_ERROR();
+				return NULL;
+			}
+			if (buf.num_missing_edges != expected_missing_edges)
+			{
+				_lwt_release_face_geometry_buffers(&buf);
+				lwerror("Unexpected number of missing boundary edges returned");
+				return NULL;
+			}
+			qsort(buf.missing_edges, buf.num_missing_edges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
+			for (i = 0; i < num_boundary_edges; ++i)
+			{
+				if (!_lwt_find_edge_by_id(buf.sorted_edges, buf.numfaceedges, buf.boundary_edge_ids[i]))
+				{
+					const LWT_ISO_EDGE *edge = _lwt_find_edge_by_id(
+					    buf.missing_edges, buf.num_missing_edges, buf.boundary_edge_ids[i]);
+					if (!edge)
+					{
+						_lwt_release_face_geometry_buffers(&buf);
+						lwerror("Boundary edge missing after fetch");
+						return NULL;
+					}
+					buf.boundary_edges[i] = *edge;
+				}
+			}
+		}
+
+		for (i = 0; i < buf.linked_ring_count; ++i)
+		{
+			if (!_lwt_split_linked_ring(&buf.linked_rings[i],
+						    buf.boundary_edges,
+						    num_boundary_edges,
+						    &buf.minimal_rings,
+						    &buf.minimal_ring_count,
+						    &minimal_ring_capacity))
+			{
+				direct_construction_failed = LW_TRUE;
+				break;
+			}
+		}
+
+		if (!direct_construction_failed)
+		{
+			face_rings = lwalloc(sizeof(POINTARRAY *) * (buf.minimal_ring_count + 1));
+			memset(face_rings, 0, sizeof(POINTARRAY *) * (buf.minimal_ring_count + 1));
+			for (i = 0; i < buf.minimal_ring_count; ++i)
+			{
+				int isccw;
+				const LWT_ISO_EDGE *seed_edge;
+				LWT_ELEMID seed_signed_edge_id = buf.minimal_rings[i].ids[0];
+				POINT4D seed_start;
+				uint64_t k;
+				POINTARRAY *ring_points = _lwt_make_ring_pointarray(
+				    &buf.minimal_rings[i], buf.boundary_edges, num_boundary_edges, &isccw);
+
+				if (!ring_points || ring_points->npoints < 4)
+				{
+					if (ring_points)
+						ptarray_free(ring_points);
+					direct_construction_failed = LW_TRUE;
+					break;
+				}
+				for (k = 1; k < buf.minimal_rings[i].num_ids; ++k)
+					if (llabs(buf.minimal_rings[i].ids[k]) < llabs(seed_signed_edge_id))
+						seed_signed_edge_id = buf.minimal_rings[i].ids[k];
+				seed_edge = _lwt_find_edge_by_id(
+				    buf.boundary_edges, num_boundary_edges, llabs(seed_signed_edge_id));
+				getPoint4d_p(seed_edge->geom->points,
+					     seed_signed_edge_id > 0 ? seed_edge->geom->points->npoints - 1 : 0,
+					     &seed_start);
+				ptarray_scroll_in_place(ring_points, &seed_start);
+				ptarray_reverse_in_place(ring_points);
+				if (isccw)
+				{
+					if (face_rings[0])
+					{
+						ptarray_free(ring_points);
+						direct_construction_failed = LW_TRUE;
+						break;
+					}
+					face_rings[0] = ring_points;
+				}
+				else
+					face_rings[face_ring_count++] = ring_points;
+			}
+			if (!face_rings[0])
+				direct_construction_failed = LW_TRUE;
+		}
+
+		if (!direct_construction_failed && face_ring_count > 1)
+		{
+			GBOX shell_box;
+			uint64_t nholes = face_ring_count - 1;
+			GBOX *hole_boxes = NULL;
+
+			if (ptarray_calculate_gbox_cartesian(face_rings[0], &shell_box) != LW_SUCCESS)
+			{
+				direct_construction_failed = LW_TRUE;
+			}
+			else
+			{
+				hole_boxes = lwalloc(sizeof(GBOX) * nholes);
+				for (i = 1; i < face_ring_count; ++i)
+				{
+					if (ptarray_calculate_gbox_cartesian(face_rings[i], &hole_boxes[i - 1]) != LW_SUCCESS ||
+					    !gbox_contains_2d(&shell_box, &hole_boxes[i - 1]))
+					{
+						direct_construction_failed = LW_TRUE;
+						break;
+					}
+				}
+			}
+
+			if (!direct_construction_failed)
+			{
+				GEOSGeometry *geos_shell = NULL;
+				const GEOSPreparedGeometry *prep_shell = NULL;
+				uint64_t *dsu_parent = NULL;
+				int geos_initialized = LW_FALSE;
+
+				if (face_rings[0]->npoints > 64)
+				{
+					POINTARRAY *shell_rings[1] = {face_rings[0]};
+					LWPOLY shell_poly = {
+					    .bbox = NULL,
+					    .rings = shell_rings,
+					    .srid = topo->srid,
+					    .flags = lwflags(FLAGS_GET_Z(face_rings[0]->flags),
+							     FLAGS_GET_M(face_rings[0]->flags),
+							     0),
+					    .type = POLYGONTYPE,
+					    .pad = {0},
+					    .nrings = 1,
+					    .maxrings = 1};
+
+					initGEOS(lwnotice, lwgeom_geos_error);
+					geos_initialized = LW_TRUE;
+					geos_shell = LWGEOM2GEOS((const LWGEOM *)&shell_poly, 0);
+					if (geos_shell)
+						prep_shell = GEOSPrepare(geos_shell);
+					if (!prep_shell)
+						direct_construction_failed = LW_TRUE;
+				}
+
+				if (!direct_construction_failed)
+				{
+					dsu_parent = lwalloc(sizeof(uint64_t) * (nholes + 1));
+					for (i = 0; i <= nholes; ++i)
+						dsu_parent[i] = i;
+
+					for (i = 1; i < face_ring_count; ++i)
+					{
+						uint32_t shell_touch_count = 0;
+						if (!_lwt_hole_inside_shell(
+							face_rings[0], prep_shell, face_rings[i], &shell_touch_count))
+						{
+							direct_construction_failed = LW_TRUE;
+							break;
+						}
+						if (shell_touch_count == 1)
+						{
+							uint64_t r0 = _lwt_dsu_find(dsu_parent, 0);
+							uint64_t rh = _lwt_dsu_find(dsu_parent, i);
+							if (r0 != rh)
+								dsu_parent[rh] = r0;
+						}
+					}
+				}
+
+				if (prep_shell)
+					GEOSPreparedGeom_destroy(prep_shell);
+				if (geos_shell)
+					GEOSGeom_destroy(geos_shell);
+
+				if (!direct_construction_failed && nholes >= 2)
+				{
+					if (!_lwt_check_hole_pairs(
+						topo, &face_rings[1], hole_boxes, nholes, dsu_parent, &geos_initialized))
+						direct_construction_failed = LW_TRUE;
+				}
+
+				if (dsu_parent)
+					lwfree(dsu_parent);
+			}
+
+			if (hole_boxes)
+				lwfree(hole_boxes);
+		}
+
+		if (direct_construction_failed)
+		{
+			if (face_rings)
+			{
+				for (i = 0; i <= buf.minimal_ring_count; ++i)
+					if (face_rings[i])
+						ptarray_free(face_rings[i]);
+				lwfree(face_rings);
+			}
+			outg = _lwt_FaceByEdges(topo, buf.boundary_edges, num_boundary_edges);
+		}
+		else
+		{
+			out = lwpoly_construct(topo->srid, NULL, face_ring_count, face_rings);
+			outg = lwpoly_as_lwgeom(out);
+		}
+	}
+
+	_lwt_release_face_geometry_buffers(&buf);
 
 	if (!outg)
 	{
