@@ -225,7 +225,9 @@ NONVISUAL_SINGLE_INPUT_RE = re.compile(
 DECIMAL_RE = re.compile(r"(?<![A-Za-z_])-?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?")
 VERSION_FUNCTION_RE = re.compile(
     r"\b(?:"
-    r"PostGIS_Full_Version|postgis_full_version|PostGIS_GEOS_Version|"
+    r"PostGIS_Full_Version|postgis_full_version|"
+    r"PostGIS_Full_Version_JSON|postgis_full_version_json|"
+    r"PostGIS_GEOS_Version|"
     r"PostGIS_GEOS_Compiled_Version|PostGIS_LibXML_Version|"
     r"PostGIS_LibJSON_Version|PostGIS_PROJ_Version|"
     r"PostGIS_PROJ_Compiled_Version|PostGIS_Wagyu_Version|"
@@ -1138,7 +1140,29 @@ class ExampleTester:
                     return False
         return True
 
+    def version_json_object(self, rows):
+        if not rows or not all(len(row) == 1 for row in rows):
+            return None
+        text = "\n".join(re.sub(r"\s*\+$", "", row[0]) for row in rows).strip()
+        if not text.startswith("{"):
+            return None
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+
     def version_rows_equal(self, actual, expected):
+        actual_json = self.version_json_object(actual)
+        expected_json = self.version_json_object(expected)
+        if actual_json is not None or expected_json is not None:
+            if actual_json is None or expected_json is None:
+                return False
+            return (
+                isinstance(actual_json.get("postgis"), dict)
+                and isinstance(actual_json.get("postgresql"), dict)
+                and isinstance(actual_json.get("warnings"), list)
+            )
         if len(actual) != len(expected):
             return False
         for actual_row, expected_row in zip(actual, expected):

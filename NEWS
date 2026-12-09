@@ -67,6 +67,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
           inputs (Darafei Praliaskouski)
+ - #5624, GT-1278, Add postgis_full_version_json for structured version output
+          (Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
  - #1224, GT-408, [topology] Add SQL/MM ST_ValidateTopoGeo entrypoint

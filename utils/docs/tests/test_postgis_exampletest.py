@@ -845,6 +845,27 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertTrue(self.tester.version_rows_equal([["3.7.0dev", "GEOS 3.13"]], [["3.6.0", "GEOS 3.12"]]))
         self.assertFalse(self.tester.version_rows_equal([["3.7.0dev"]], [["3.6.0", "GEOS 3.12"]]))
 
+    def test_version_json_comparison_allows_optional_keys_and_psql_wrapping(self):
+        self.assertTrue(self.tester.query_is_version_example("SELECT jsonb_pretty(PostGIS_Full_Version_JSON())"))
+        actual = [
+            ["{ +"],
+            ['  "postgis": {"version": "3.8.0dev"}, +'],
+            ['  "topology": {"needs_upgrade": false}, +'],
+            ['  "warnings": [], +'],
+            ['  "postgresql": {"runtime": "190"}'],
+            ["}"],
+        ]
+        expected = [
+            ["{"],
+            ['  "postgis": {"version": "3.8.0dev"},'],
+            ['  "warnings": [],'],
+            ['  "postgresql": {"runtime": "190"}'],
+            ["}"],
+        ]
+        self.assertTrue(self.tester.version_rows_equal(actual, expected))
+        self.assertFalse(self.tester.version_rows_equal([["{invalid"]], expected))
+        self.assertFalse(self.tester.version_rows_equal([['{"postgis": {}}']], expected))
+
     def test_catalog_comparison_allows_empty_actual_catalog(self):
         expected = [["postgis", "3.7.0dev", "null"]]
         self.assertTrue(self.tester.catalog_rows_equal([], expected))

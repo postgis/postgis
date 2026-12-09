@@ -452,3 +452,97 @@ WHERE oid = 'geometry_overlaps(geometry,geometry)'::regprocedure;
 SELECT 'UNEXPECTED', postgis_full_version()
 	WHERE postgis_full_version() LIKE '%UNPACKAGED%'
 	   OR postgis_full_version() LIKE '%need upgrade%';
+
+WITH full_version AS (
+	SELECT :schema postgis_full_version_json() AS doc
+)
+SELECT 'postgis_full_version_json',
+	(doc ? 'postgis') AS has_postgis,
+	(doc ? 'geos') AS has_geos,
+	(doc #>> '{postgis,version}') = :schema postgis_lib_version() AS version_matches,
+	jsonb_typeof(doc #> '{postgis,extension}') AS extension_type,
+	jsonb_typeof(doc -> 'warnings') AS warnings_type,
+	CASE
+		WHEN pg_catalog.split_part(doc #>> '{proj,runtime}', ' ', 1) = (doc #>> '{proj,compiled}')
+		THEN NOT (doc -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb)
+		ELSE doc -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb
+	END AS proj_version_ok,
+	CASE WHEN strpos(doc #>> '{proj,runtime}', ' FILE_ACCESS=SRID_ONLY') > 0
+		THEN doc -> 'warnings' @> '[{"code": "proj_file_access_restricted"}]'::jsonb
+		ELSE NOT (doc -> 'warnings' @> '[{"code": "proj_file_access_restricted"}]'::jsonb)
+	END AS proj_file_access_warning_ok
+FROM full_version;
+
+BEGIN;
+CREATE OR REPLACE FUNCTION :schema postgis_proj_version() RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT '9.6.0 FILE_ACCESS=SRID_ONLY'::text $$;
+CREATE OR REPLACE FUNCTION :schema postgis_proj_compiled_version() RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT '9.6.0'::text $$;
+WITH full_version AS (SELECT :schema postgis_full_version_json() AS doc)
+SELECT 'postgis_full_version_json_proj_access',
+	doc -> 'warnings' @> '[{"code": "proj_file_access_restricted"}]'::jsonb,
+	NOT (doc -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb)
+FROM full_version;
+CREATE OR REPLACE FUNCTION :schema postgis_proj_version() RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT '9.7.0 NETWORK_ENABLED=OFF'::text $$;
+SELECT 'postgis_full_version_json_proj_mismatch',
+	:schema postgis_full_version_json() -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb;
+ROLLBACK;
+
+BEGIN;
+CREATE OR REPLACE FUNCTION :schema postgis_raster_scripts_installed() RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT '99.0.0'::text $$;
+WITH full_version AS (SELECT :schema postgis_full_version_json() AS doc)
+SELECT 'postgis_full_version_json_newer_raster_scripts',
+	doc #>> '{raster,needs_upgrade}' = 'false',
+	doc -> 'warnings' @> '[{"code": "raster_procs_newer_than_core"}]'::jsonb
+FROM full_version;
+ROLLBACK;
+
+CREATE SCHEMA demo_dep_test;
+CREATE FUNCTION demo_dep_test.report_deprecated_by_postgis_release() RETURNS int
+LANGUAGE sql IMMUTABLE AS $$ SELECT 1 $$;
+CREATE FUNCTION demo_dep_test.foo_deprecated_by_postgis_3_5_0() RETURNS int
+LANGUAGE sql IMMUTABLE AS $$ SELECT 1 $$;
+SELECT 'postgis_full_version_deprecated_false_positive',
+	NOT (:schema postgis_full_version_json() -> 'warnings' @> '[{"code": "deprecated_functions_exist"}]'::jsonb),
+	:schema postgis_full_version() NOT LIKE '%deprecated functions exist%';
+DROP FUNCTION demo_dep_test.report_deprecated_by_postgis_release();
+DROP FUNCTION demo_dep_test.foo_deprecated_by_postgis_3_5_0();
+DROP SCHEMA demo_dep_test;
+
+DO $$
+DECLARE
+	geom_schema text;
+BEGIN
+	SELECT n.nspname INTO geom_schema
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	WHERE t.oid = 'geometry'::pg_catalog.regtype;
+
+	EXECUTE pg_catalog.format(
+		'CREATE FUNCTION %I.%I() RETURNS int LANGUAGE sql IMMUTABLE AS $f$ SELECT 1 $f$',
+		geom_schema,
+		'st_test_deprecated_by_postgis_3.5.0'
+	);
+END
+$$;
+SELECT 'postgis_full_version_deprecated_positive',
+	:schema postgis_full_version_json() -> 'warnings' @> '[{"code": "deprecated_functions_exist"}]'::jsonb,
+	:schema postgis_full_version() LIKE '%deprecated functions exist%';
+DO $$
+DECLARE
+	geom_schema text;
+BEGIN
+	SELECT n.nspname INTO geom_schema
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+	WHERE t.oid = 'geometry'::pg_catalog.regtype;
+
+	EXECUTE pg_catalog.format(
+		'DROP FUNCTION %I.%I()',
+		geom_schema,
+		'st_test_deprecated_by_postgis_3.5.0'
+	);
+END
+$$;
