@@ -29,3 +29,15 @@ Topology 'nested' dropped
 t
 large_id|POINT(1.25 5)|t
 Topology 'tt_large' dropped
+t
+1
+review415|t|0|t
+Topology 'review415' dropped
+t
+1
+review415_mirror|t|0|t
+Topology 'review415_mirror' dropped
+t
+1
+review415_rev|t|0|t
+Topology 'review415_rev' dropped

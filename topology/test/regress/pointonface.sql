@@ -170,3 +170,34 @@ SELECT 'large_id',
 	ST_Contains(topology.ST_GetFaceGeometry('tt_large', 5000000001), p)
 FROM (SELECT topology.PointOnFace('tt_large', 5000000001) AS p) AS q;
 SELECT topology.DropTopology('tt_large');
+
+-- Long, thin diagonal strip at 1e6 scale where double-precision cross products cancel
+SELECT topology.CreateTopology('review415') > 0;
+SELECT topology.TopoGeo_AddPolygon('review415',
+	'POLYGON((1 1, 0 0, -1000000 -1000000, -1000000.0000000005 -999999.7500000003, 999999.9999999997 1000000.2499999995, 1000000 1000000, 1 1))'::geometry);
+SELECT 'review415',
+	ST_IsValid(g),
+	(SELECT count(*) FROM topology.ValidateTopology('review415')),
+	ST_ContainsProperly(g, topology.PointOnFace('review415', 1))
+FROM (SELECT topology.ST_GetFaceGeometry('review415', 1) AS g) AS q;
+SELECT topology.DropTopology('review415');
+
+SELECT topology.CreateTopology('review415_mirror') > 0;
+SELECT topology.TopoGeo_AddPolygon('review415_mirror',
+	'POLYGON((-1 1, 0 0, 1000000 -1000000, 1000000.0000000005 -999999.7500000003, -999999.9999999997 1000000.2499999995, -1000000 1000000, -1 1))'::geometry);
+SELECT 'review415_mirror',
+	ST_IsValid(g),
+	(SELECT count(*) FROM topology.ValidateTopology('review415_mirror')),
+	ST_ContainsProperly(g, topology.PointOnFace('review415_mirror', 1))
+FROM (SELECT topology.ST_GetFaceGeometry('review415_mirror', 1) AS g) AS q;
+SELECT topology.DropTopology('review415_mirror');
+
+SELECT topology.CreateTopology('review415_rev') > 0;
+SELECT topology.TopoGeo_AddPolygon('review415_rev',
+	ST_Reverse('POLYGON((1 1, 0 0, -1000000 -1000000, -1000000.0000000005 -999999.7500000003, 999999.9999999997 1000000.2499999995, 1000000 1000000, 1 1))'::geometry));
+SELECT 'review415_rev',
+	ST_IsValid(g),
+	(SELECT count(*) FROM topology.ValidateTopology('review415_rev')),
+	ST_ContainsProperly(g, topology.PointOnFace('review415_rev', 1))
+FROM (SELECT topology.ST_GetFaceGeometry('review415_rev', 1) AS g) AS q;
+SELECT topology.DropTopology('review415_rev');

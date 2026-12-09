@@ -6100,16 +6100,29 @@ _lwt_PointInFaceEdges(LWT_ELEMID faceid,
 		for (uint32_t s = 0; s < nseg; s++)
 		{
 			POINT2D p0, p1;
+			bool in_extent;
+			bool crosses_y;
+
 			getPoint2d_p(pa, s, &p0);
 			getPoint2d_p(pa, s + 1, &p1);
 
 			if (distance2d_sqr_pt_seg(&pt, &p0, &p1) <= tol_sq)
 				return 0;
 
-			if (is_boundary_edge && ((p0.y > y) != (p1.y > y)))
+			in_extent = lwt_pt_in_extent(&p0, &p1, &pt);
+			crosses_y = is_boundary_edge && ((p0.y > y) != (p1.y > y));
+			if (in_extent || crosses_y)
 			{
-				double cross = (p1.x - p0.x) * (y - p0.y) - (p1.y - p0.y) * (x - p0.x);
-				if ((p1.y > p0.y && cross > 0.0) || (p1.y < p0.y && cross < 0.0))
+				/*
+				 * lwt_segment_side_robust(p0, p1, pt) returns the sign of
+				 * (pt - p0) x (p1 - p0), which is opposite to (p1 - p0) x (pt - p0):
+				 * negative when pt is strictly left of an upward segment (p1.y > p0.y),
+				 * positive when pt is strictly left of a downward segment (p1.y < p0.y).
+				 */
+				int orient = lwt_segment_side_robust(&p0, &p1, &pt);
+				if (orient == 0)
+					return 0;
+				if (crosses_y && ((p1.y > p0.y && orient < 0) || (p1.y < p0.y && orient > 0)))
 					inside = !inside;
 			}
 		}
