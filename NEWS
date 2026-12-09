@@ -3,6 +3,9 @@ PostGIS 3.6.5dev
 
 * Fixes *
 
+- #6142, GT-1109, [topology] Preserve TopoGeometry carrier values on upgrade from
+  3.5 or older (reported by Regina Obe; fixed by Darafei Praliaskouski)
+
 - GT-1155, [raster] Build with -Werror no longer fails on PostgreSQL 19 against
   GDAL headers (Darafei Praliaskouski)
 
