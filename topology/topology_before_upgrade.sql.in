@@ -203,21 +203,9 @@ SELECT _postgis_drop_function_by_signature('topology.CopyTopology(varchar, varch
 SELECT _postgis_drop_cast_by_types('topogeometry', 'integer[]', '3.6.0');
 SELECT _postgis_add_column_to_table('topology.topology'::regclass, 'useslargeids'::name, 'BOOLEAN'::text, true, 'false'::text, '3.6.0'::text);
 
--- 3.7.0
--- Return edge identifiers as bigint instead of integer
-DO $postgis_upgrade$
-DECLARE
-	old_result text;
-BEGIN
-	old_result := pg_catalog.pg_get_function_result('topology.findVertexSegmentPairsBelowDistance(varchar, float8)'::regprocedure);
-	IF old_result LIKE '%seg_edge integer%' AND old_result LIKE '%vert_edge integer%' THEN
-		PERFORM _postgis_drop_function_by_signature('topology.findVertexSegmentPairsBelowDistance(varchar, float8)', '3.7.0');
-	END IF;
-EXCEPTION
-	WHEN undefined_function THEN
-		NULL;
-END
-$postgis_upgrade$;
+-- 3.8.0
+-- Added optional exclude_shared_node parameter (replaces 3.7.0/3.8.0dev 2-arg signatures)
+SELECT _postgis_drop_function_by_signature('topology.findVertexSegmentPairsBelowDistance(varchar, float8)', '3.8.0');
 
 -- 3.8.0
 -- Drop superseded _ST_Extent(box3d, TopoGeometry) state function if present
