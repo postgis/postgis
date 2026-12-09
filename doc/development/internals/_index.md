@@ -49,4 +49,5 @@ PostGIS rather than only using the SQL API.
 ## Topology Internals
 
 * [Topology internals](topology.md) covers internal topology
-  implementation helpers such as edge end stars.
+  implementation helpers such as edge end stars and the pure-DDL
+  `TopoGeometry` upgrade path.
