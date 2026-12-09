@@ -11,8 +11,12 @@
 #include "CUnit/Basic.h"
 #include "CUnit/CUnit.h"
 
+#include <math.h>
+#include <string.h>
+
 #include "liblwgeom_internal.h"
 #include "topo/liblwgeom_topo.h"
+#include "topo/liblwgeom_topo_internal.h"
 #include "lwgeom_geos.h"
 #include "cu_tester.h"
 
@@ -207,10 +211,231 @@ test_lwt_LineHaveNonBoundary2DIntersection(void)
 
 }
 
+typedef struct {
+	int include_universe;
+	int reconstructed[7];
+} MockCoveredFacesCtx;
+
+struct LWT_BE_TOPOLOGY_T {
+	MockCoveredFacesCtx *ctx;
+};
+
+static const char *
+mock_lastErrorMessage(const LWT_BE_DATA *be)
+{
+	(void)be;
+	return "mock topology backend error";
+}
+
+static LWT_ISO_FACE *
+mock_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *numelems, int fields, int limit)
+{
+	LWT_ISO_FACE *faces;
+	size_t n = 6;
+	(void)box;
+	(void)fields;
+	(void)limit;
+
+	if (topo->ctx->include_universe)
+	{
+		faces = lwalloc(sizeof(LWT_ISO_FACE));
+		faces[0].face_id = 0;
+		faces[0].mbr = lwalloc(sizeof(GBOX));
+		gbox_init(faces[0].mbr);
+		faces[0].mbr->xmin = 1.0;
+		faces[0].mbr->ymin = 1.0;
+		faces[0].mbr->xmax = 2.0;
+		faces[0].mbr->ymax = 2.0;
+		*numelems = 1;
+		return faces;
+	}
+
+	faces = lwalloc(sizeof(LWT_ISO_FACE) * n);
+	for (size_t i = 0; i < n; ++i)
+	{
+		faces[i].face_id = (LWT_ELEMID)(i + 1);
+		faces[i].mbr = lwalloc(sizeof(GBOX));
+		gbox_init(faces[i].mbr);
+	}
+
+	/* Face 1: strictly covered MBR [1,3]x[1,3] */
+	faces[0].mbr->xmin = 1.0;
+	faces[0].mbr->ymin = 1.0;
+	faces[0].mbr->xmax = 3.0;
+	faces[0].mbr->ymax = 3.0;
+
+	/* Face 2: MBR [5,9]x[5,9] overlaps polygon hole [6,8]x[6,8] */
+	faces[1].mbr->xmin = 5.0;
+	faces[1].mbr->ymin = 5.0;
+	faces[1].mbr->xmax = 9.0;
+	faces[1].mbr->ymax = 9.0;
+
+	/* Face 3: MBR [6,8]x[6,8] lies inside polygon hole */
+	faces[2].mbr->xmin = 6.0;
+	faces[2].mbr->ymin = 6.0;
+	faces[2].mbr->xmax = 8.0;
+	faces[2].mbr->ymax = 8.0;
+
+	/* Face 4: degenerate zero-width MBR */
+	faces[3].mbr->xmin = 2.0;
+	faces[3].mbr->ymin = 1.0;
+	faces[3].mbr->xmax = 2.0;
+	faces[3].mbr->ymax = 3.0;
+
+	/* Face 5: NULL MBR */
+	lwfree(faces[4].mbr);
+	faces[4].mbr = NULL;
+
+	/* Face 6: non-finite MBR */
+	faces[5].mbr->xmin = NAN;
+	faces[5].mbr->ymin = 1.0;
+	faces[5].mbr->xmax = INFINITY;
+	faces[5].mbr->ymax = 3.0;
+
+	*numelems = n;
+	return faces;
+}
+
+static LWT_ISO_EDGE *
+mock_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
+{
+	LWT_ELEMID fid = ids[0];
+	const char *wkt = NULL;
+	LWT_ISO_EDGE *edge;
+	(void)fields;
+	(void)box;
+
+	if (fid >= 0 && fid < 7)
+		topo->ctx->reconstructed[fid]++;
+
+	if (fid == 1)
+		wkt = "LINESTRING(1 1,3 1,3 3,1 3,1 1)";
+	else if (fid == 2)
+		wkt = "LINESTRING(5 5,9 5,9 6,6 6,6 9,5 9,5 5)";
+	else if (fid == 3)
+		wkt = "LINESTRING(6 6,8 6,8 8,6 8,6 6)";
+	else if (fid == 5)
+		wkt = "LINESTRING(2 2,4 2,4 4,2 4,2 2)";
+	else
+	{
+		*numelems = 0;
+		return NULL;
+	}
+
+	edge = lwalloc(sizeof(LWT_ISO_EDGE));
+	memset(edge, 0, sizeof(LWT_ISO_EDGE));
+	edge->edge_id = fid * 10;
+	edge->start_node = fid * 10;
+	edge->end_node = fid * 10;
+	edge->next_left = edge->edge_id;
+	edge->next_right = -edge->edge_id;
+	edge->face_left = fid;
+	edge->face_right = 0;
+	edge->geom = lwgeom_as_lwline(lwgeom_from_text(wkt));
+	*numelems = 1;
+	return edge;
+}
+
+static LWT_ELEMID *
+mock_getRingEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numedges, int limit)
+{
+	LWT_ELEMID *edges;
+	(void)limit;
+
+	if (!topo || !topo->ctx || topo->ctx->include_universe || edge == 0)
+	{
+		if (numedges)
+			*numedges = UINT64_MAX;
+		return NULL;
+	}
+
+	edges = lwalloc(sizeof(LWT_ELEMID));
+	edges[0] = edge;
+	*numedges = 1;
+	return edges;
+}
+
+static LWT_ISO_FACE *
+mock_getFaceById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	LWT_ISO_FACE *face = lwalloc(sizeof(LWT_ISO_FACE));
+	(void)topo;
+	(void)fields;
+	face->face_id = ids[0];
+	face->mbr = NULL;
+	*numelems = 1;
+	return face;
+}
+
+static void
+test_lwt_FindFacesCoveredByPolygon(void)
+{
+	MockCoveredFacesCtx ctx;
+	struct LWT_BE_TOPOLOGY_T be_topo;
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	LWT_TOPOLOGY topo;
+	LWGEOM *geom;
+	LWPOLY *poly;
+	LWT_ELEMID *ids;
+	int nfaces = -1;
+
+	memset(&ctx, 0, sizeof(ctx));
+	memset(&cb, 0, sizeof(cb));
+	be_topo.ctx = &ctx;
+	cb.lastErrorMessage = mock_lastErrorMessage;
+	cb.getFaceWithinBox2D = mock_getFaceWithinBox2D;
+	cb.getEdgeByFace = mock_getEdgeByFace;
+	cb.getRingEdges = mock_getRingEdges;
+	cb.getFaceById = mock_getFaceById;
+
+	iface.data = NULL;
+	iface.cb = &cb;
+	topo.be_iface = &iface;
+	topo.be_topo = &be_topo;
+	topo.srid = SRID_UNKNOWN;
+	topo.precision = 0.0;
+	topo.hasZ = 0;
+
+	geom = lwgeom_from_text("POLYGON((0 0,10 0,10 10,0 10,0 0),(6 6,8 6,8 8,6 8,6 6))");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	poly = lwgeom_as_lwpoly(geom);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
+
+	ids = _lwt_FindFacesCoveredByPolygon(&topo, poly, 0.0, &nfaces);
+	CU_ASSERT_EQUAL(nfaces, 3);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(ids[0], 1);
+	CU_ASSERT_EQUAL(ids[1], 2);
+	CU_ASSERT_EQUAL(ids[2], 5);
+	/* Covered MBR face 1 must skip full face reconstruction; others fall back */
+	CU_ASSERT_EQUAL(ctx.reconstructed[1], 0);
+	CU_ASSERT_EQUAL(ctx.reconstructed[2], 1);
+	CU_ASSERT_EQUAL(ctx.reconstructed[3], 1);
+	CU_ASSERT_EQUAL(ctx.reconstructed[4], 1);
+	CU_ASSERT_EQUAL(ctx.reconstructed[5], 1);
+	CU_ASSERT_EQUAL(ctx.reconstructed[6], 1);
+	lwfree(ids);
+
+	/* Universe face 0 with a bogus covered MBR must not take the shortcut */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.include_universe = 1;
+	cu_error_msg_reset();
+	nfaces = 0;
+	ids = _lwt_FindFacesCoveredByPolygon(&topo, poly, 0.0, &nfaces);
+	CU_ASSERT_PTR_NULL(ids);
+	CU_ASSERT_EQUAL(nfaces, -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Could not get geometry of face 0");
+	cu_error_msg_reset();
+
+	lwgeom_free(geom);
+}
+
 void
 topo_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("topology", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwt_IsTopoRingCCW_large_finite_coordinates);
 	PG_ADD_TEST(suite, test_lwt_LineHaveNonBoundary2DIntersection);
+	PG_ADD_TEST(suite, test_lwt_FindFacesCoveredByPolygon);
 }

@@ -48,6 +48,44 @@ ex_hole_snap|13
 ex_hole_snap|14
 ex_hole_snap|15
 Topology 'city_data' dropped
+mbr_paths.start|t
+mbr_paths.inner|{1}
+mbr_paths.small|{2}
+mbr_paths.outside|{3}
+mbr_paths.covered|{1,2,4}
+mbr_paths.check|1|f|t
+mbr_paths.check|2|t|t
+mbr_paths.check|3|f|f
+mbr_paths.check|4|f|t
+mbr_paths.check|5|f|f
+mbr_paths.valid|0
+mbr_paths.end|Topology 'mbr_paths' dropped
+mbr_concave.start|t
+mbr_concave.arm|{1}
+mbr_concave.cove|{2}
+mbr_concave.out|{3}
+mbr_concave.u|{1,4}
+mbr_concave.valid|0
+mbr_concave.end|Topology 'mbr_concave' dropped
+mbr_island.start|t
+mbr_island.outer|{1}
+mbr_island.hole|{1}
+mbr_island.only_island|{1}
+mbr_island.ring_collar|{2,3}
+mbr_island.cover_all|{1,2,3,4}
+mbr_island.valid|0
+mbr_island.end|Topology 'mbr_island' dropped
+mbr_3d.start|t
+mbr_3d.base|{1}
+mbr_3d.snap_cover|{1}
+mbr_3d.snap_shrink|{1}
+mbr_3d.valid|0
+mbr_3d.end|Topology 'mbr_3d' dropped
+mbr_m.start|t
+mbr_m.base|{1}
+mbr_m.adj|{2}
+mbr_m.valid|0
+mbr_m.end|Topology 'mbr_m' dropped
 t1855_0.start|t
 t1855_0.0|1
 t1855_0.1|2

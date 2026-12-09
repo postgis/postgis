@@ -9432,6 +9432,172 @@ lwt_LoadPolygon(LWT_TOPOLOGY *topo, const LWPOLY *poly, double tol, bool automat
 	}
 }
 
+static void
+_lwt_ReleaseAddPolygonState(const GEOSPreparedGeometry *ppoly,
+			    GEOSGeometry *polyg,
+			    LWT_ELEMID *ids,
+			    LWT_ISO_FACE *faces,
+			    uint64_t nfacesinbox)
+{
+	if (ppoly)
+		GEOSPreparedGeom_destroy(ppoly);
+	if (polyg)
+		GEOSGeom_destroy(polyg);
+	if (ids)
+		lwfree(ids);
+	if (faces)
+		_lwt_release_faces(faces, nfacesinbox);
+}
+
+static int
+_lwt_FaceIsCoveredByPreparedPoly(LWT_TOPOLOGY *topo,
+				 const GEOSPreparedGeometry *ppoly,
+				 const LWT_ISO_FACE *f,
+				 char *errbuf,
+				 size_t errsz)
+{
+	LWGEOM *fg;
+	GEOSGeometry *fgg, *sp;
+	int covers;
+
+	/*
+	 * If the input polygon covers the whole face MBR, it necessarily
+	 * covers the face itself. This avoids reconstructing full face
+	 * geometry for interior faces while preserving the exact fallback
+	 * path for boundary, degenerate, and universe faces.
+	 */
+	if (f->face_id != 0 && f->mbr && isfinite(f->mbr->xmin) && isfinite(f->mbr->xmax) && isfinite(f->mbr->ymin) &&
+	    isfinite(f->mbr->ymax) && f->mbr->xmin < f->mbr->xmax && f->mbr->ymin < f->mbr->ymax)
+	{
+		GEOSGeometry *fenv = GBOX2GEOS(f->mbr);
+		if (fenv)
+		{
+			covers = GEOSPreparedCovers(ppoly, fenv);
+			GEOSGeom_destroy(fenv);
+			if (covers == 2)
+			{
+				snprintf(errbuf, errsz, "PreparedCovers error: %s", lwgeom_geos_errmsg);
+				return -1;
+			}
+			if (covers)
+				return 1;
+		}
+	}
+
+	/* check if a point on this face surface is covered by our polygon */
+	fg = lwt_GetFaceGeometry(topo, f->face_id);
+	if (!fg)
+	{
+		snprintf(errbuf, errsz, "Could not get geometry of face %" LWTFMT_ELEMID, f->face_id);
+		return -1;
+	}
+	fgg = LWGEOM2GEOS(fg, 0);
+	lwgeom_free(fg);
+	if (!fgg)
+	{
+		snprintf(errbuf, errsz, "Could not convert edge geometry to GEOS: %s", lwgeom_geos_errmsg);
+		return -1;
+	}
+	sp = GEOSPointOnSurface(fgg);
+	GEOSGeom_destroy(fgg);
+	if (!sp)
+	{
+		snprintf(errbuf, errsz, "Could not find point on face surface: %s", lwgeom_geos_errmsg);
+		return -1;
+	}
+	covers = GEOSPreparedCovers(ppoly, sp);
+	GEOSGeom_destroy(sp);
+	if (covers == 2)
+	{
+		snprintf(errbuf, errsz, "PreparedCovers error: %s", lwgeom_geos_errmsg);
+		return -1;
+	}
+	return covers != 0;
+}
+
+LWT_ELEMID *
+_lwt_FindFacesCoveredByPolygon(LWT_TOPOLOGY *topo, const LWPOLY *poly, double tol, int *nfaces)
+{
+	int num;
+	LWT_ISO_FACE *faces;
+	uint64_t nfacesinbox;
+	uint64_t j;
+	LWT_ELEMID *ids = NULL;
+	const GBOX *polybox;
+	GBOX qbox;
+	const GEOSPreparedGeometry *ppoly;
+	GEOSGeometry *polyg;
+
+	*nfaces = -1;
+	polybox = lwgeom_get_bbox(lwpoly_as_lwgeom(poly));
+	if (!polybox)
+	{
+		*nfaces = 0;
+		return NULL;
+	}
+
+	qbox = *polybox;
+	gbox_expand(&qbox, tol);
+	faces = lwt_be_getFaceWithinBox2D(topo, &qbox, &nfacesinbox, LWT_COL_FACE_ALL, 0);
+	if (nfacesinbox == UINT64_MAX)
+	{
+		PGTOPO_BE_ERROR();
+		return NULL;
+	}
+
+	if (!nfacesinbox)
+	{
+		*nfaces = 0;
+		return NULL;
+	}
+
+	initGEOS(lwnotice, lwgeom_geos_error);
+	polyg = LWGEOM2GEOS(lwpoly_as_lwgeom(poly), 0);
+	if (!polyg)
+	{
+		_lwt_ReleaseAddPolygonState(NULL, NULL, NULL, faces, nfacesinbox);
+		lwerror("Could not convert poly geometry to GEOS: %s", lwgeom_geos_errmsg);
+		return NULL;
+	}
+	ppoly = GEOSPrepare(polyg);
+	if (!ppoly)
+	{
+		_lwt_ReleaseAddPolygonState(NULL, polyg, NULL, faces, nfacesinbox);
+		lwerror("Could not prepare poly geometry in GEOS: %s", lwgeom_geos_errmsg);
+		return NULL;
+	}
+	ids = lwalloc(sizeof(LWT_ELEMID) * nfacesinbox);
+	num = 0;
+	for (j = 0; j < nfacesinbox; ++j)
+	{
+		char errbuf[512];
+		int covered = _lwt_FaceIsCoveredByPreparedPoly(topo, ppoly, &(faces[j]), errbuf, sizeof(errbuf));
+		if (covered < 0)
+		{
+			_lwt_ReleaseAddPolygonState(ppoly, polyg, ids, faces, nfacesinbox);
+			lwerror("%s", errbuf);
+			return NULL;
+		}
+		if (covered)
+		{
+			/* TODO: avoid duplicates ? */
+			ids[num++] = faces[j].face_id;
+		}
+	}
+	if (!num)
+	{
+		lwfree(ids);
+		ids = NULL;
+	}
+	_lwt_ReleaseAddPolygonState(ppoly, polyg, NULL, faces, nfacesinbox);
+
+	/* possibly 0 if no face's surface point was found
+	 * to be covered by input polygon */
+	*nfaces = num;
+
+	return ids;
+}
+
 LWT_ELEMID *
 lwt_AddPolygon(LWT_TOPOLOGY *topo, LWPOLY *poly, double tol, int *nfaces)
 { return lwt_AddPolygonWithSnap(topo, poly, tol, nfaces, tol == -1); }
@@ -9440,14 +9606,6 @@ LWT_ELEMID *
 lwt_AddPolygonWithSnap(LWT_TOPOLOGY *topo, LWPOLY *poly, double tol, int *nfaces, bool automatic)
 {
 	*nfaces = -1; /* error condition, by default */
-	int num;
-	LWT_ISO_FACE *faces;
-	uint64_t nfacesinbox;
-	uint64_t j;
-	LWT_ELEMID *ids = NULL;
-	GBOX qbox;
-	const GEOSPreparedGeometry *ppoly;
-	GEOSGeometry *polyg;
 
 	/* Nothing to add, in an empty polygon */
 	if (lwpoly_is_empty(poly))
@@ -9467,96 +9625,7 @@ lwt_AddPolygonWithSnap(LWT_TOPOLOGY *topo, LWPOLY *poly, double tol, int *nfaces
 	-- Find faces covered by input polygon
 	-- NOTE: potential snapping changed polygon edges
 	*/
-	qbox = *lwgeom_get_bbox(lwpoly_as_lwgeom(poly));
-	gbox_expand(&qbox, tol);
-	faces = lwt_be_getFaceWithinBox2D(topo, &qbox, &nfacesinbox, LWT_COL_FACE_ALL, 0);
-	if (nfacesinbox == UINT64_MAX)
-	{
-		lwfree(ids);
-		PGTOPO_BE_ERROR();
-		return NULL;
-	}
-
-	num = 0;
-	if (nfacesinbox)
-	{
-		polyg = LWGEOM2GEOS(lwpoly_as_lwgeom(poly), 0);
-		if (!polyg)
-		{
-			_lwt_release_faces(faces, nfacesinbox);
-			lwerror("Could not convert poly geometry to GEOS: %s", lwgeom_geos_errmsg);
-			return NULL;
-		}
-		ppoly = GEOSPrepare(polyg);
-		ids = lwalloc(sizeof(LWT_ELEMID) * nfacesinbox);
-		for (j = 0; j < nfacesinbox; ++j)
-		{
-			LWT_ISO_FACE *f = &(faces[j]);
-			LWGEOM *fg;
-			GEOSGeometry *fgg, *sp;
-			int covers;
-
-			/* check if a point on this face surface is covered by our polygon */
-			fg = lwt_GetFaceGeometry(topo, f->face_id);
-			if (!fg)
-			{
-				j = f->face_id; /* so we can destroy faces */
-				GEOSPreparedGeom_destroy(ppoly);
-				GEOSGeom_destroy(polyg);
-				lwfree(ids);
-				_lwt_release_faces(faces, nfacesinbox);
-				lwerror("Could not get geometry of face %" LWTFMT_ELEMID, j);
-				return NULL;
-			}
-			/* check if a point on this face's surface is covered by our polygon */
-			fgg = LWGEOM2GEOS(fg, 0);
-			lwgeom_free(fg);
-			if (!fgg)
-			{
-				GEOSPreparedGeom_destroy(ppoly);
-				GEOSGeom_destroy(polyg);
-				_lwt_release_faces(faces, nfacesinbox);
-				lwerror("Could not convert edge geometry to GEOS: %s", lwgeom_geos_errmsg);
-				return NULL;
-			}
-			sp = GEOSPointOnSurface(fgg);
-			GEOSGeom_destroy(fgg);
-			if (!sp)
-			{
-				GEOSPreparedGeom_destroy(ppoly);
-				GEOSGeom_destroy(polyg);
-				_lwt_release_faces(faces, nfacesinbox);
-				lwerror("Could not find point on face surface: %s", lwgeom_geos_errmsg);
-				return NULL;
-			}
-			covers = GEOSPreparedCovers(ppoly, sp);
-			GEOSGeom_destroy(sp);
-			if (covers == 2)
-			{
-				GEOSPreparedGeom_destroy(ppoly);
-				GEOSGeom_destroy(polyg);
-				_lwt_release_faces(faces, nfacesinbox);
-				lwerror("PreparedCovers error: %s", lwgeom_geos_errmsg);
-				return NULL;
-			}
-			if (!covers)
-			{
-				continue; /* we're not composed by this face */
-			}
-
-			/* TODO: avoid duplicates ? */
-			ids[num++] = f->face_id;
-		}
-		GEOSPreparedGeom_destroy(ppoly);
-		GEOSGeom_destroy(polyg);
-		_lwt_release_faces(faces, nfacesinbox);
-	}
-
-	/* possibly 0 if non face's surface point was found
-	 * to be covered by input polygon */
-	*nfaces = num;
-
-	return ids;
+	return _lwt_FindFacesCoveredByPolygon(topo, poly, tol, nfaces);
 }
 
 LWT_ELEMID
