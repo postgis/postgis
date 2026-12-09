@@ -120,7 +120,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           splitting (~109x faster in the split step) by splitting lines once
           per multipoint instead of looping per node; vertex prep and edge
           insertion remain under #5990 (reported by Lars Aksel Opsahl;
-          implemented by Darafei Praliaskouski)
+          fixed by Darafei Praliaskouski)
 
 * Enhancements *
 
