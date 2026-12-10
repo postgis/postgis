@@ -1042,97 +1042,6 @@ $$ LANGUAGE 'sql' STABLE STRICT;
 --} GetTopologySRID(toponame)
 
 --{
--- GetTopoGeomElementArray(toponame, layer_id, topogeom_id, include_signed)
--- GetTopoGeomElementArray(TopoGeometry, include_signed)
---
--- Returns a set of element_id,element_type
---
--- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(
-    toponame varchar,
-    layer_id integer,
-    tgid bigint,
-    include_signed boolean)
-  RETURNS topology.TopoElementArray
-AS
-$$
-DECLARE
-  rec RECORD;
-  tg_objs varchar := '{';
-  i integer;
-  query text;
-BEGIN
-
-  query = 'SELECT * FROM topology.GetTopoGeomElements('
-    || quote_literal(toponame) || ','
-    || quote_literal(layer_id) || ','
-    || quote_literal(tgid) || ','
-    || quote_literal(include_signed)
-    || ') as obj ORDER BY obj';
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-  RAISE DEBUG 'Query: %', query;
-#endif
-
-  -- TODO: why not using array_agg here ?
-
-  i = 1;
-  FOR rec IN EXECUTE query
-  LOOP
-    IF i > 1 THEN
-      tg_objs = tg_objs || ',';
-    END IF;
-    tg_objs = tg_objs || '{'
-      || rec.obj[1] || ',' || rec.obj[2]
-      || '}';
-    i = i+1;
-  END LOOP;
-
-  tg_objs = tg_objs || '}';
-
-  RETURN tg_objs;
-END;
-$$
-LANGUAGE 'plpgsql' STABLE STRICT;
-
--- Availability: 1.1.0
--- Changed: 3.6.0 uses bigint for IDs
--- Replaces gettopogeomelementarray(varchar, integer, integer) deprecated in 3.6.0
--- Changed: 3.8.0 delegates to include_signed overload
-CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(toponame varchar, layer_id integer, tgid bigint)
-  RETURNS topology.TopoElementArray
-AS
-$$
-  SELECT topology.GetTopoGeomElementArray($1, $2, $3, false);
-$$
-LANGUAGE 'sql' STABLE STRICT;
-
-CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(
-    tg topology.TopoGeometry,
-    include_signed boolean)
-  RETURNS topology.TopoElementArray
-AS
-$$
-DECLARE
-  toponame varchar;
-BEGIN
-  toponame = topology.GetTopologyName(tg.topology_id);
-  RETURN topology.GetTopoGeomElementArray(toponame, tg.layer_id, tg.id, include_signed);
-END;
-$$
-LANGUAGE 'plpgsql' STABLE STRICT;
-
-CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(tg topology.TopoGeometry)
-  RETURNS topology.TopoElementArray
-AS
-$$
-  SELECT topology.GetTopoGeomElementArray($1, false);
-$$
-LANGUAGE 'sql' STABLE STRICT;
-
---} GetTopoGeomElementArray()
-
---{
 -- GetTopoGeomElements(toponame, layer_id, topogeom_id, include_signed)
 -- GetTopoGeomElements(TopoGeometry, include_signed)
 --
@@ -1262,6 +1171,66 @@ $$
 LANGUAGE 'sql' STABLE STRICT;
 
 --} GetTopoGeomElements()
+
+--{
+-- GetTopoGeomElementArray(toponame, layer_id, topogeom_id, include_signed)
+-- GetTopoGeomElementArray(TopoGeometry, include_signed)
+--
+-- Returns a set of element_id,element_type
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(
+    toponame varchar,
+    layer_id integer,
+    tgid bigint,
+    include_signed boolean)
+  RETURNS topology.TopoElementArray
+AS
+$$
+  SELECT COALESCE(
+    pg_catalog.array_agg(obj::bigint[] ORDER BY obj),
+    '{}'::bigint[][]
+  )::topology.TopoElementArray
+  FROM topology.GetTopoGeomElements($1, $2, $3, $4) AS obj;
+$$
+LANGUAGE 'sql' STABLE STRICT;
+
+-- Availability: 1.1.0
+-- Changed: 3.6.0 uses bigint for IDs
+-- Replaces gettopogeomelementarray(varchar, integer, integer) deprecated in 3.6.0
+-- Changed: 3.8.0 delegates to include_signed overload
+CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(toponame varchar, layer_id integer, tgid bigint)
+  RETURNS topology.TopoElementArray
+AS
+$$
+  SELECT topology.GetTopoGeomElementArray($1, $2, $3, false);
+$$
+LANGUAGE 'sql' STABLE STRICT;
+
+CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(
+    tg topology.TopoGeometry,
+    include_signed boolean)
+  RETURNS topology.TopoElementArray
+AS
+$$
+DECLARE
+  toponame varchar;
+BEGIN
+  toponame = topology.GetTopologyName(tg.topology_id);
+  RETURN topology.GetTopoGeomElementArray(toponame, tg.layer_id, tg.id, include_signed);
+END;
+$$
+LANGUAGE 'plpgsql' STABLE STRICT;
+
+CREATE OR REPLACE FUNCTION topology.GetTopoGeomElementArray(tg topology.TopoGeometry)
+  RETURNS topology.TopoElementArray
+AS
+$$
+  SELECT topology.GetTopoGeomElementArray($1, false);
+$$
+LANGUAGE 'sql' STABLE STRICT;
+
+--} GetTopoGeomElementArray()
 
 --{
 -- GetRelatedTopoGeom(toponame, layer_id, tg_id, target_layer_id)
@@ -1562,24 +1531,32 @@ BEGIN
       RAISE EXCEPTION 'Invalid layer % in topology % (unexistent child layer %)', topogeom.layer_id, topogeom.topology_id, plyr.child_id;
     END IF;
 
-    sql := 'SELECT st_multi(st_union(topology.Geometry('
-      || quote_ident(clyr.feature_column)
-      || '))) as geom FROM '
-      || quote_ident(clyr.schema_name) || '.'
-      || quote_ident(clyr.table_name)
-      || ', ' || quote_ident(toponame) || '.relation pr'
-         ' WHERE '
-         ' pr.topogeo_id = ' || topogeom.id
-      || ' AND '
-         ' pr.layer_id = ' || topogeom.layer_id
-      || ' AND '
-         ' ('||quote_ident(clyr.feature_column)
-      || ').id = pr.element_id '
-         ' AND '
-         '('||quote_ident(clyr.feature_column)
-      || ').layer_id = pr.element_type ';
-    --RAISE DEBUG '%', query;
-    EXECUTE sql INTO geom;
+    -- Expand hierarchical children via relation and topology.layer so
+    -- materialization does not depend on user feature table rows.
+    sql := pg_catalog.format(
+      $$
+SELECT ST_Multi(
+  ST_Union(
+    topology.Geometry(
+      ROW(
+        $1,
+        pr.element_type,
+        pr.element_id,
+        %2$L
+      )::topology.TopoGeometry
+    )
+  )
+) AS geom
+FROM %1$I.relation pr
+WHERE pr.topogeo_id = $2
+AND pr.layer_id = $3
+AND pr.element_type = %3$L
+      $$,
+      toponame,
+      clyr.feature_type,
+      clyr.layer_id
+    );
+    EXECUTE sql USING topogeom.topology_id, topogeom.id, topogeom.layer_id INTO geom;
 
   ELSIF topogeom.type = 3 THEN -- [multi]polygon -- }{
 
@@ -1648,44 +1625,72 @@ AND abs(r.element_id) = e.edge_id
 
   ELSIF topogeom.type = 1 THEN -- [multi]point -- }{
 
-    sql :=
-      'SELECT st_multi(st_union(n.geom)) as g FROM '
-      || quote_ident(toponame) || '.node n, '
-      || quote_ident(toponame) || '.relation r '
-         ' WHERE r.topogeo_id = ' || topogeom.id
-      || ' AND r.layer_id = ' || topogeom.layer_id
-      || ' AND r.element_type = 1 '
-         ' AND r.element_id = n.node_id';
-    EXECUTE sql INTO geom;
+    sql := pg_catalog.format(
+      $$
+SELECT st_multi(st_union(n.geom)) as g
+FROM %1$I.node n, %1$I.relation r
+WHERE r.topogeo_id = $1
+AND r.layer_id = $2
+AND r.element_type = 1
+AND r.element_id = n.node_id
+      $$,
+      toponame
+    );
+    EXECUTE sql USING topogeom.id, topogeom.layer_id INTO geom;
 
   ELSIF topogeom.type = 4 THEN -- mixed collection -- }{
 
-    sql := 'WITH areas AS ( SELECT ST_Union('
-         'topology.ST_GetFaceGeometry('
-      || quote_literal(toponame) || ','
-      || 'element_id)) as g FROM '
-      || quote_ident(toponame)
-      || '.relation WHERE topogeo_id = '
-      || topogeom.id || ' AND layer_id = '
-      || topogeom.layer_id || ' AND element_type = 3), '
-         'lines AS ( SELECT ST_LineMerge(ST_Collect(e.geom)) as g FROM '
-      || quote_ident(toponame) || '.edge e, '
-      || quote_ident(toponame) || '.relation r '
-         ' WHERE r.topogeo_id = ' || topogeom.id
-      || ' AND r.layer_id = ' || topogeom.layer_id
-      || ' AND r.element_type = 2 '
-         ' AND abs(r.element_id) = e.edge_id ), '
-         ' points as ( SELECT st_union(n.geom) as g FROM '
-      || quote_ident(toponame) || '.node n, '
-      || quote_ident(toponame) || '.relation r '
-         ' WHERE r.topogeo_id = ' || topogeom.id
-      || ' AND r.layer_id = ' || topogeom.layer_id
-      || ' AND r.element_type = 1 '
-         ' AND r.element_id = n.node_id ), '
-         ' un as ( SELECT g FROM areas UNION ALL SELECT g FROM lines '
-         '          UNION ALL SELECT g FROM points ) '
-         'SELECT ST_Multi(ST_Collect(g)) FROM un';
-    EXECUTE sql INTO geom;
+    sql := pg_catalog.format(
+      $$
+WITH areas AS (
+  SELECT ST_Union(
+    topology.ST_GetFaceGeometry(
+      %1$L,
+      element_id
+    )
+  ) AS g
+  FROM %1$I.relation
+  WHERE topogeo_id = $1
+  AND layer_id = $2
+  AND element_type = 3
+),
+lines AS (
+  SELECT ST_LineMerge(
+    ST_Collect(
+      CASE
+        WHEN r.element_id > 0 THEN
+          e.geom
+        ELSE
+          ST_Reverse(e.geom)
+      END
+    )
+  ) AS g
+  FROM %1$I.edge e, %1$I.relation r
+  WHERE r.topogeo_id = $1
+  AND r.layer_id = $2
+  AND r.element_type = 2
+  AND abs(r.element_id) = e.edge_id
+),
+points AS (
+  SELECT st_union(n.geom) AS g
+  FROM %1$I.node n, %1$I.relation r
+  WHERE r.topogeo_id = $1
+  AND r.layer_id = $2
+  AND r.element_type = 1
+  AND r.element_id = n.node_id
+),
+un AS (
+  SELECT g FROM areas
+  UNION ALL
+  SELECT g FROM lines
+  UNION ALL
+  SELECT g FROM points
+)
+SELECT ST_Multi(ST_Collect(g)) FROM un
+      $$,
+      toponame
+    );
+    EXECUTE sql USING topogeom.id, topogeom.layer_id INTO geom;
 
   ELSE -- }{
 
@@ -1693,7 +1698,7 @@ AND abs(r.element_id) = e.edge_id
 
   END IF; -- }
 
-  IF geom IS NULL THEN
+  IF geom IS NULL OR ST_IsEmpty(geom) THEN
     IF topogeom.type = 3 THEN -- [multi]polygon
       geom := 'MULTIPOLYGON EMPTY';
     ELSIF topogeom.type = 2 THEN -- [multi]line

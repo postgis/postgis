@@ -226,3 +226,103 @@ FROM (
 ) s;
 
 SELECT DropTopology('t3d') IS NULL;
+
+-- #5 & #24: Hierarchical ST_Simplify without child user-table rows, 3-level hierarchy,
+-- shared children, and signed edge direction in type=2 vs type=4
+SELECT CreateTopology('t_hier_s', 4326) > 0;
+INSERT INTO t_hier_s.node(node_id, geom) VALUES
+  (1, 'SRID=4326;POINT(0 0)'),
+  (2, 'SRID=4326;POINT(5 1)'),
+  (3, 'SRID=4326;POINT(10 0)'),
+  (4, 'SRID=4326;POINT(20 0)'),
+  (5, 'SRID=4326;POINT(30 0)'),
+  (6, 'SRID=4326;POINT(40 0)');
+INSERT INTO t_hier_s.edge(edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, geom) VALUES
+  (1, 1, 3, -2, 1, 0, 0, 'SRID=4326;LINESTRING(0 0, 5 1, 10 0)'),
+  (2, 3, 4, -2, 2, 0, 0, 'SRID=4326;LINESTRING(10 0, 15 1, 20 0)'),
+  (3, 5, 6, -3, 3, 0, 0, 'SRID=4326;LINESTRING(30 0, 35 1, 40 0)');
+
+CREATE TABLE t_hier_s.lines(id serial PRIMARY KEY);
+SELECT 'HS_L1_' || AddTopoGeometryColumn('t_hier_s', 't_hier_s', 'lines', 'tg', 'LINE');
+CREATE TABLE t_hier_s.colls(id serial PRIMARY KEY);
+SELECT 'HS_L2_' || AddTopoGeometryColumn('t_hier_s', 't_hier_s', 'colls', 'tg', 'COLLECTION');
+CREATE TABLE t_hier_s.h1_lines(id serial PRIMARY KEY);
+SELECT 'HS_L3_' || AddTopoGeometryColumn('t_hier_s', 't_hier_s', 'h1_lines', 'tg', 'LINE', 1);
+CREATE TABLE t_hier_s.h2_lines(id serial PRIMARY KEY);
+SELECT 'HS_L4_' || AddTopoGeometryColumn('t_hier_s', 't_hier_s', 'h2_lines', 'tg', 'LINE', 3);
+
+SELECT 'HS_SIGNED_TYPE2', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 2, 1, '{{-1,2}}'), 0));
+SELECT 'HS_SIGNED_TYPE4', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 4, 2, '{{-1,2}}'), 0));
+SELECT 'HS_SIGNED_DISCONN_2', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 2, 1, '{{-1,2},{-3,2}}'), 0));
+SELECT 'HS_SIGNED_DISCONN_4', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 4, 2, '{{-1,2},{-3,2}}'), 0));
+SELECT 'HS_SIGNED_OPP_2', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 2, 1, '{{1,2},{-1,2}}'), 0));
+SELECT 'HS_SIGNED_OPP_4', ST_AsText(topology.ST_Simplify(CreateTopoGeom('t_hier_s', 4, 2, '{{1,2},{-1,2}}'), 0));
+
+INSERT INTO t_hier_s.lines(tg) VALUES
+  (CreateTopoGeom('t_hier_s', 2, 1, '{{-1,2}}')),
+  (CreateTopoGeom('t_hier_s', 2, 1, '{{2,2}}'));
+
+-- Parent with one inserted child (to be deleted), one uninserted child, and shared child
+WITH unins AS (SELECT CreateTopoGeom('t_hier_s', 2, 1, '{{1,2}}') AS tg)
+INSERT INTO t_hier_s.h1_lines(tg)
+SELECT CreateTopoGeom('t_hier_s', 2, 3, ARRAY[ARRAY[id(l.tg), layer_id(l.tg)]])
+FROM t_hier_s.lines l WHERE l.id = 1
+UNION ALL
+SELECT CreateTopoGeom('t_hier_s', 2, 3, ARRAY[ARRAY[id(u.tg), layer_id(u.tg)], ARRAY[id(l.tg), layer_id(l.tg)]])
+FROM unins u, t_hier_s.lines l WHERE l.id = 2;
+
+INSERT INTO t_hier_s.h2_lines(tg)
+SELECT CreateTopoGeom('t_hier_s', 2, 4, TopoElementArray_agg(ARRAY[id(tg), layer_id(tg)]))
+FROM t_hier_s.h1_lines;
+
+CREATE TEMP TABLE _hs_h1_before AS
+SELECT id, topology.ST_Simplify(tg, 2) AS g
+FROM t_hier_s.h1_lines;
+
+CREATE TEMP TABLE _hs_h2_before AS
+SELECT id, topology.ST_Simplify(tg, 2) AS g
+FROM t_hier_s.h2_lines;
+
+SELECT 'HS_BEFORE_DEL_' || b.id,
+  ST_SRID(b.g) = 4326,
+  ST_GeometryType(b.g) = 'ST_MultiLineString',
+  ST_Equals(b.g, e.expected)
+FROM _hs_h1_before b
+JOIN (VALUES
+  (1, 'SRID=4326;MULTILINESTRING((0 0,10 0))'::geometry),
+  (2, 'SRID=4326;MULTILINESTRING((0 0,10 0,20 0))'::geometry)
+) AS e(id, expected) USING (id)
+ORDER BY b.id;
+
+SELECT 'HS_LVL3_BEFORE',
+  ST_SRID(g) = 4326,
+  ST_GeometryType(g) = 'ST_MultiLineString',
+  ST_Equals(g, 'SRID=4326;MULTILINESTRING((0 0,10 0,20 0))'::geometry)
+FROM _hs_h2_before;
+
+DELETE FROM t_hier_s.lines;
+
+SELECT 'HS_AFTER_DEL_' || a.id,
+  ST_SRID(a.g) = 4326,
+  ST_GeometryType(a.g) = 'ST_MultiLineString',
+  ST_Equals(a.g, e.expected),
+  ST_Equals(b.g, a.g)
+FROM (SELECT id, topology.ST_Simplify(tg, 2) AS g FROM t_hier_s.h1_lines) a
+JOIN _hs_h1_before b USING (id)
+JOIN (VALUES
+  (1, 'SRID=4326;MULTILINESTRING((0 0,10 0))'::geometry),
+  (2, 'SRID=4326;MULTILINESTRING((0 0,10 0,20 0))'::geometry)
+) AS e(id, expected) USING (id)
+ORDER BY a.id;
+
+SELECT 'HS_LVL3_AFTER',
+  ST_SRID(a.g) = 4326,
+  ST_GeometryType(a.g) = 'ST_MultiLineString',
+  ST_Equals(a.g, 'SRID=4326;MULTILINESTRING((0 0,10 0,20 0))'::geometry),
+  ST_Equals(b.g, a.g)
+FROM (SELECT id, topology.ST_Simplify(tg, 2) AS g FROM t_hier_s.h2_lines) a
+JOIN _hs_h2_before b USING (id);
+
+DROP TABLE _hs_h1_before, _hs_h2_before;
+
+SELECT DropTopology('t_hier_s') IS NULL;

@@ -1212,6 +1212,57 @@ select '#2184.2', st_addisonode('t3d', NULL, 'POINT(1 2 3)');
 select '#2184.3', topology.copyTopology('t3d', 't3d-bis') > 0;
 select '#2184.4', length(topology.dropTopology('t3d')) > 0, length(topology.dropTopology('t3d-bis')) > 0;
 
+-- Hierarchical materialization and simplification on copied topology without feature tables
+WITH
+  copy_topo AS (
+    SELECT id FROM topology.topology WHERE name = 'CITY_data_UP_down'
+  ),
+  copy_hier AS (
+    SELECT DISTINCT l.layer_id, l.feature_type, l.table_name, r.topogeo_id
+    FROM topology.layer l
+    JOIN "CITY_data_UP_down".relation r ON r.layer_id = l.layer_id
+    WHERE l.topology_id = (SELECT id FROM copy_topo)
+      AND l.level > 0
+  ),
+  orig_hier AS (
+    SELECT layer_id(feature) AS layer_id, id(feature) AS topogeo_id, feature AS orig_tg
+    FROM features.big_parcels
+    UNION ALL
+    SELECT layer_id(feature), id(feature), feature
+    FROM features.big_streets
+    UNION ALL
+    SELECT layer_id(feature), id(feature), feature
+    FROM features.big_signs
+  )
+SELECT
+  'copy_hier_match',
+  count(*),
+  bool_and(
+    ST_Equals(
+      ROW((SELECT id FROM copy_topo), ch.layer_id, ch.topogeo_id, ch.feature_type)::topology.TopoGeometry::geometry,
+      oh.orig_tg::geometry
+    )
+    AND ST_Equals(
+      topology.ST_Simplify(ROW((SELECT id FROM copy_topo), ch.layer_id, ch.topogeo_id, ch.feature_type)::topology.TopoGeometry, 0),
+      topology.ST_Simplify(oh.orig_tg, 0)
+    )
+  )
+FROM copy_hier ch
+JOIN orig_hier oh
+  ON oh.layer_id = ch.layer_id AND oh.topogeo_id = ch.topogeo_id;
+
+SELECT
+  'copy_hier_empty',
+  ST_AsEWKT(
+    ROW(
+      (SELECT id FROM topology.topology WHERE name = 'CITY_data_UP_down'),
+      (SELECT l.layer_id FROM topology.layer l JOIN topology.topology t ON t.id = l.topology_id
+       WHERE t.name = 'CITY_data_UP_down' AND l.level > 0 AND l.feature_type = 3 LIMIT 1),
+      99999,
+      3
+    )::topology.TopoGeometry::geometry
+  );
+
 -- Cleanup
 
 SELECT topology.DropTopology('city_data_primitives');

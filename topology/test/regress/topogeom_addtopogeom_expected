@@ -20,7 +20,7 @@ st_union.poi2poi|MULTIPOINT((0 0),(1 1))|t|{{1,1}}|{{2,1}}
 st_union.null|t
 st_union.zm|MULTIPOINT Z ((0 0 6),(1 1 4))
 st_union.same_input|MULTIPOINT((1 1))|t|{{1,1}}
-st_union.collection|GEOMETRYCOLLECTION(LINESTRING(3 0,2 0),POINT(2 2))
+st_union.collection|GEOMETRYCOLLECTION(LINESTRING(2 0,3 0),POINT(2 2))
 st_union.empty_poi|MULTIPOINT((1 1))|t|{}|{{1,1}}
 st_union.empty_second|MULTIPOINT((1 1))
 st_union.both_empty|MULTIPOINT EMPTY

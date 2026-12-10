@@ -276,6 +276,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           dependent user views (Darafei Praliaskouski)
  - GT-1137, OSSFuzz testcase 5971201128988672, Reject GSERIALIZED polygon
           rings without points (Darafei Praliaskouski)
+ - GT-1310, [topology] Materialize and simplify hierarchical TopoGeometry
+          objects from relation metadata without reading child feature tables,
+          preserve signed edge directions in collection casts and ST_Simplify,
+          and aggregate GetTopoGeomElementArray directly as typed arrays
+          (Darafei Praliaskouski)
  - GT-1108, ST_GeomFromMARC21 rejects coordinate literals with misplaced
           separators (Darafei Praliaskouski)
  - GT-1108, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date,

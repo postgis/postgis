@@ -431,6 +431,34 @@ PREPARE ii_untyped AS
 EXECUTE ii_untyped(:'tg_p1'::topology.TopoGeometry, :'tg_p12'::topology.TopoGeometry);
 DEALLOCATE ii_untyped;
 
+-- #5: Hierarchical InteriorsIntersect must stay consistent when child user-table rows are deleted or absent
+SELECT 'hier_before_del',
+  topology.InteriorsIntersect(h1.tg, p1.tg),
+  topology.InteriorsIntersect(h1.tg, p2.tg),
+  topology.InteriorsIntersect(h1.tg, p12.tg)
+FROM ii_test.hier_polys h1, ii_test.polys p1, ii_test.polys p2, ii_test.polys p12
+WHERE h1.name = 'h_p1' AND p1.name = 'p1' AND p2.name = 'p2' AND p12.name = 'p12';
+
+WITH uninserted_poly AS (
+  SELECT topology.CreateTopoGeom('ii_topo', 3, 3,
+    (SELECT topology.GetTopoGeomElementArray(tg) FROM ii_test.polys WHERE name = 'p1')) AS tg
+)
+INSERT INTO ii_test.hier_polys(name, tg)
+SELECT 'h_uninserted',
+  topology.CreateTopoGeom('ii_topo', 3, 5, ARRAY[ARRAY[id(tg), layer_id(tg)]])
+FROM uninserted_poly;
+
+DELETE FROM ii_test.polys WHERE name IN ('p1', 'p2');
+
+SELECT 'hier_after_del',
+  topology.InteriorsIntersect(h1.tg, h1.tg),
+  topology.InteriorsIntersect(h1.tg, h2.tg),
+  topology.InteriorsIntersect(h1.tg, p12.tg),
+  topology.InteriorsIntersect(hu.tg, p12.tg),
+  topology.InteriorsIntersect(hu.tg, h2.tg)
+FROM ii_test.hier_polys h1, ii_test.hier_polys h2, ii_test.hier_polys hu, ii_test.polys p12
+WHERE h1.name = 'h_p1' AND h2.name = 'h_p2' AND hu.name = 'h_uninserted' AND p12.name = 'p12';
+
 SELECT topology.DropTopology('ii_large');
 SELECT topology.DropTopology('ii_topo');
 SELECT topology.DropTopology('ii_other');

@@ -73,6 +73,8 @@ t
 #2184.2|1
 #2184.3|t
 #2184.4|t|t
+copy_hier_match|6|t
+copy_hier_empty|SRID=4326;MULTIPOLYGON EMPTY
 Topology 'city_data_primitives' dropped
 Topology 'CITY_data_UP_down' dropped
 Topology 'city_data' dropped
