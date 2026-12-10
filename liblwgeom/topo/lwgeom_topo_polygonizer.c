@@ -645,7 +645,6 @@ _lwt_edge_ring_is_ccw_exact(LWT_EDGERING *ring, double *sa_out)
 			{
 				double phi, plo;
 				double terms[2];
-				int iterm;
 
 				if (factors_y[iy] == 0.0)
 					continue;
@@ -658,12 +657,12 @@ _lwt_edge_ring_is_ccw_exact(LWT_EDGERING *ring, double *sa_out)
 
 				terms[0] = plo;
 				terms[1] = phi;
-				for (iterm = 0; iterm < 2; iterm++)
+				for (uint32_t t = 0; t < 2; t++)
 				{
 					double *tmp;
-					if (terms[iterm] == 0.0)
+					if (terms[t] == 0.0)
 						continue;
-					len = _lwt_grow_expansion(cur, len, terms[iterm], nxt);
+					len = _lwt_grow_expansion(cur, len, terms[t], nxt);
 					tmp = cur;
 					cur = nxt;
 					nxt = tmp;
