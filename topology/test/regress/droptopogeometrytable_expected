@@ -36,3 +36,9 @@ temp-manual-cleaned|t
 special-layer|25
 #1185.drop-special|"s""1.a"."a.b""c" dropped.
 special-cleaned|t
+rr-layer|26
+#1185.drop-rr|public.t1185_rr dropped.
+rr-cleaned|t
+ser-layer|27
+#1185.drop-ser|public.t1185_ser dropped.
+ser-cleaned|t

@@ -1634,3 +1634,18 @@ BEGIN
 END
 $test$;
 DELETE FROM topology.topology WHERE name = 'dropped_schema_test';
+
+DO $layer_child_fkey_check$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_constraint
+		WHERE conrelid = 'topology.layer'::regclass
+		  AND conname = 'layer_child_fkey'
+		  AND contype = 'f'
+		  AND confrelid = 'topology.layer'::regclass
+		  AND convalidated
+	) THEN
+		RAISE EXCEPTION 'topology.layer is missing validated layer_child_fkey after upgrade';
+	END IF;
+END
+$layer_child_fkey_check$;

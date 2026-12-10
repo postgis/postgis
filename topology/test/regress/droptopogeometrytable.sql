@@ -247,6 +247,25 @@ SELECT 'special-cleaned',
   AND NOT EXISTS (SELECT 1 FROM topology.layer WHERE schema_name = 's"1.a' AND table_name = 'a.b"c');
 DROP SCHEMA "s""1.a";
 
+-- Dropping unreferenced tables succeeds under REPEATABLE READ and SERIALIZABLE
+CREATE TABLE t1185_rr(id int);
+SELECT 'rr-layer', topology.AddTopoGeometryColumn('t1185', 'public', 't1185_rr', 'g', 'POINT');
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+SELECT '#1185.drop-rr', topology.DropTopoGeometryTable('public', 't1185_rr');
+COMMIT;
+SELECT 'rr-cleaned',
+  to_regclass('public.t1185_rr') IS NULL
+  AND NOT EXISTS (SELECT 1 FROM topology.layer WHERE table_name = 't1185_rr');
+
+CREATE TABLE t1185_ser(id int);
+SELECT 'ser-layer', topology.AddTopoGeometryColumn('t1185', 'public', 't1185_ser', 'g', 'POINT');
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+SELECT '#1185.drop-ser', topology.DropTopoGeometryTable('public', 't1185_ser');
+COMMIT;
+SELECT 'ser-cleaned',
+  to_regclass('public.t1185_ser') IS NULL
+  AND NOT EXISTS (SELECT 1 FROM topology.layer WHERE table_name = 't1185_ser');
+
 SELECT NULL FROM topology.DropTopology('t1185');
 DROP TABLE t1185_parent;
 DROP FUNCTION t1185_try_drop_topogeometry_table();

@@ -222,6 +222,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1306, [topology] Enforce hierarchical layer integrity with a
+          self-referencing layer_child_fkey foreign key on topology.layer,
+          reject dropping child layers referenced by parent layers in
+          DropTopoGeometryColumn and DropTopoGeometryTable across all
+          transaction isolation levels, and drop layers parent-first in
+          DropTopology (Darafei Praliaskouski)
  - GT-1307, [topology] Scope ValidateTopologyRelation to the target topology's
           layers and detect coincident 2D XY nodes with differing Z in
           ValidateTopology (Darafei Praliaskouski)

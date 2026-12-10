@@ -1,2 +1,23 @@
 t3016.drop|Layer 1 (public.t3016f.g) dropped
 t5118.drop|Layer 1 (public.t5118f.g) dropped
+t9.base|1
+t9.mid|2
+t9.top|3
+t9.sib|4
+t9.drop-base-empty-parent|P0001: Cannot drop public.t9_base.g (layer 1) because it is referenced by hierarchical layer 2 (public.t9_mid.g)
+t9.delete-child-layer-fk|23503: update or delete on table "layer" violates foreign key constraint "layer_child_fkey" on table "layer"
+t9.upgrade-clean|t
+t9.upgrade-clean-fk-enforced|t
+WARNING:  topology.layer has 1 hierarchical layer(s) referencing missing child layers; adding layer_child_fkey NOT VALID (clean up orphaned layers before dump/restore)
+t9.upgrade-orphan|f
+t9.upgrade-orphan-fk-enforced|t
+t9.upgrade-orphan-drop-col|t
+t9.drop-base-populated|P0001: Cannot drop public.t9_base.g (layer 1) because it is referenced by hierarchical layer 2 (public.t9_mid.g)
+t9.drop-mid-populated|P0001: Cannot drop public.t9_mid.g (layer 2) because it is referenced by hierarchical layer 3 (public.t9_top.g)
+t9.preserved|t|t|t|t
+t9.drop-top-repeatable-read|Layer 3 (public.t9_top.g) dropped
+t9.drop-mid-serializable|Layer 2 (public.t9_mid.g) dropped
+t9.drop-base-one-parent|P0001: Cannot drop public.t9_base.g (layer 1) because it is referenced by hierarchical layer 4 (public.t9_sib.g)
+t9.drop-sib|Layer 4 (public.t9_sib.g) dropped
+t9.drop-base-ok|Layer 1 (public.t9_base.g) dropped
+t9.drop-topo|Topology 't9' dropped

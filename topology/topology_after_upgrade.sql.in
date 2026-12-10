@@ -36,6 +36,46 @@ $BODY$ LANGUAGE 'plpgsql';
 CREATE INDEX IF NOT EXISTS layer_topology_child_idx ON topology.layer(topology_id, child_id)
   WHERE child_id IS NOT NULL;
 
+DO $BODY$
+DECLARE
+  orphan_count bigint;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'topology.layer'::regclass
+      AND (
+        conname = 'layer_child_fkey'
+        OR (contype = 'f' AND confrelid = 'topology.layer'::regclass)
+      )
+  ) THEN
+    SELECT pg_catalog.count(*)
+    INTO orphan_count
+    FROM topology.layer p
+    WHERE p.child_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM topology.layer c
+        WHERE c.topology_id = p.topology_id
+          AND c.layer_id = p.child_id
+      );
+
+    IF orphan_count = 0 THEN
+      ALTER TABLE topology.layer
+        ADD CONSTRAINT layer_child_fkey
+        FOREIGN KEY (topology_id, child_id)
+        REFERENCES topology.layer (topology_id, layer_id);
+    ELSE
+      RAISE WARNING 'topology.layer has % hierarchical layer(s) referencing missing child layers; adding layer_child_fkey NOT VALID (clean up orphaned layers before dump/restore)', orphan_count;
+      ALTER TABLE topology.layer
+        ADD CONSTRAINT layer_child_fkey
+        FOREIGN KEY (topology_id, child_id)
+        REFERENCES topology.layer (topology_id, layer_id) NOT VALID;
+    END IF;
+  END IF;
+END;
+$BODY$ LANGUAGE 'plpgsql';
+
 DROP FUNCTION _postgis_topology_upgrade_domain_type(text, text, text, text);
 
 DO $$
