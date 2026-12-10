@@ -646,7 +646,9 @@ BEGIN
     FROM %1$I.node a,
       %1$I.node b
     WHERE a.node_id < b.node_id
-    AND a.geom = b.geom
+    AND a.geom && b.geom
+    AND ST_X(a.geom) = ST_X(b.geom)
+    AND ST_Y(a.geom) = ST_Y(b.geom)
     AND (
       $1 IS NULL
       OR (

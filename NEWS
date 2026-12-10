@@ -222,6 +222,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1307, [topology] Scope ValidateTopologyRelation to the target topology's
+          layers and detect coincident 2D XY nodes with differing Z in
+          ValidateTopology (Darafei Praliaskouski)
  - GT-1303, [topology] Filter RemoveUnusedPrimitives relation lookups by
           element_type so mixed collections retain valid nodes and edges
           (Darafei Praliaskouski)

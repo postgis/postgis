@@ -28,6 +28,7 @@ $BODY$
 DECLARE
   layerrec RECORD;
   rel RECORD;
+  topo_id integer;
 BEGIN
   IF NOT EXISTS (
     SELECT oid
@@ -38,15 +39,20 @@ BEGIN
     RAISE EXCEPTION 'Topology schema % does not exist', toponame;
   END IF;
 
-  IF NOT EXISTS (
-    SELECT id
-    FROM topology.topology
-    WHERE name = toponame
-  )
+  SELECT id
+  INTO topo_id
+  FROM topology.topology
+  WHERE name = toponame;
+
+  IF topo_id IS NULL
   THEN
     RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
+    RETURN;
   END IF;
-  FOR layerrec IN SELECT * FROM topology.layer
+  FOR layerrec IN
+    SELECT *
+    FROM topology.layer
+    WHERE topology_id = topo_id
   LOOP --{
     IF layerrec.child_id IS NULL
     THEN --{ Layer is simple
