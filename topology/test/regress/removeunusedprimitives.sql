@@ -259,6 +259,129 @@ SELECT NULL FROM topology.DropTopology('t5937');
 DROP TABLE features.t5937_f;
 
 --
+-- Mixed collection with colliding node/edge/face IDs
+--
+
+SELECT NULL FROM topology.CreateTopology('t_mixed_coll');
+CREATE TABLE features.t_mixed_coll_f(id serial primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_mixed_coll', 'features', 't_mixed_coll_f', 'g', 'COLLECTION');
+SELECT NULL FROM setval('t_mixed_coll.face_face_id_seq', 1000, true);
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_mixed_coll', 'POLYGON((0 0, 5 0, 5 10, 0 10, 0 0))');
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_mixed_coll', 'POLYGON((5 0, 10 0, 10 10, 5 10, 5 0))');
+SELECT NULL FROM setval('t_mixed_coll.node_node_id_seq', 1001, true);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_mixed_coll', 'POINT(20 5)');
+SELECT NULL FROM setval('t_mixed_coll.edge_data_edge_id_seq', 1001, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_mixed_coll', 'LINESTRING(30 0, 30 10)');
+INSERT INTO features.t_mixed_coll_f(g)
+VALUES (
+  topology.CreateTopoGeom(
+    't_mixed_coll',
+    4,
+    layer_id(topology.findLayer('features', 't_mixed_coll_f', 'g')),
+    '{{1001,3},{1002,3},{1002,1},{1002,2}}'::topology.topoelementarray
+  )
+);
+SELECT 'mixed_collision', 'clean', topology.RemoveUnusedPrimitives('t_mixed_coll');
+SELECT 'mixed_collision', 'invalidity', * FROM topology.ValidateTopology('t_mixed_coll');
+SELECT 'mixed_collision', 'geom_eq',
+  ST_Equals(
+    g::geometry,
+    'GEOMETRYCOLLECTION(POLYGON((0 0,10 0,10 10,0 10,0 0)),POINT(20 5),LINESTRING(30 0,30 10))'::geometry
+  )
+FROM features.t_mixed_coll_f;
+SELECT 'mixed_collision', 'relations', element_type, element_id
+FROM t_mixed_coll.relation
+ORDER BY element_type, element_id;
+SELECT 'mixed_collision', 'node_1002', count(*) FROM t_mixed_coll.node WHERE node_id = 1002;
+SELECT 'mixed_collision', 'edge_1002', count(*) FROM t_mixed_coll.edge_data WHERE edge_id = 1002;
+SELECT NULL FROM topology.DropTopology('t_mixed_coll');
+DROP TABLE features.t_mixed_coll_f;
+
+--
+-- Unused edge and isolated node colliding with collection face/node IDs
+--
+
+SELECT NULL FROM topology.CreateTopology('t_edge_coll');
+CREATE TABLE features.t_edge_coll_f(id serial primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_edge_coll', 'features', 't_edge_coll_f', 'g', 'COLLECTION');
+SELECT NULL FROM setval('t_edge_coll.face_face_id_seq', 1000, true);
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_edge_coll', 'POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))');
+SELECT NULL FROM setval('t_edge_coll.node_node_id_seq', 1001, true);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_edge_coll', 'POINT(20 5)');
+INSERT INTO features.t_edge_coll_f(g)
+VALUES (
+  topology.CreateTopoGeom(
+    't_edge_coll',
+    4,
+    layer_id(topology.findLayer('features', 't_edge_coll_f', 'g')),
+    '{{1001,3},{1002,1}}'::topology.topoelementarray
+  )
+);
+SELECT NULL FROM setval('t_edge_coll.edge_data_edge_id_seq', 1000, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_edge_coll', 'LINESTRING(30 0, 30 10)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_edge_coll', 'LINESTRING(40 0, 40 10)');
+SELECT NULL FROM setval('t_edge_coll.node_node_id_seq', 1000, true);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_edge_coll', 'POINT(50 5)');
+SELECT 'unused_edge_coll', 'clean', topology.RemoveUnusedPrimitives('t_edge_coll');
+SELECT 'unused_edge_coll', 'invalidity', * FROM topology.ValidateTopology('t_edge_coll');
+SELECT 'unused_edge_coll', 'unused_edges_left', count(*)
+FROM t_edge_coll.edge_data WHERE edge_id IN (1001, 1002);
+SELECT 'unused_edge_coll', 'unused_node_1001_left', count(*)
+FROM t_edge_coll.node WHERE node_id = 1001;
+SELECT 'unused_edge_coll', 'kept_node_1002', count(*)
+FROM t_edge_coll.node WHERE node_id = 1002;
+SELECT 'unused_edge_coll', 'geom_eq',
+  ST_Equals(
+    g::geometry,
+    'GEOMETRYCOLLECTION(POLYGON((0 0,10 0,10 10,0 10,0 0)),POINT(20 5))'::geometry
+  )
+FROM features.t_edge_coll_f;
+SELECT NULL FROM topology.DropTopology('t_edge_coll');
+DROP TABLE features.t_edge_coll_f;
+
+--
+-- Mixed-ID collision on useslargeids=true (bigint) topology
+--
+
+SELECT NULL FROM topology.CreateTopology('t_mixed_big', useslargeids => true);
+CREATE TABLE features.t_mixed_big_f(id serial primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_mixed_big', 'features', 't_mixed_big_f', 'g', 'COLLECTION');
+SELECT NULL FROM setval('t_mixed_big.face_face_id_seq', 3000001000, true);
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_mixed_big', 'POLYGON((0 0, 5 0, 5 10, 0 10, 0 0))');
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_mixed_big', 'POLYGON((5 0, 10 0, 10 10, 5 10, 5 0))');
+SELECT NULL FROM setval('t_mixed_big.node_node_id_seq', 3000001001, true);
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_mixed_big', 'POINT(20 5)');
+SELECT NULL FROM setval('t_mixed_big.edge_data_edge_id_seq', 3000001001, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_mixed_big', 'LINESTRING(30 0, 30 10)');
+SELECT NULL FROM setval('t_mixed_big.edge_data_edge_id_seq', 3000001000, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_mixed_big', 'LINESTRING(40 0, 40 10)');
+INSERT INTO features.t_mixed_big_f(g)
+VALUES (
+  topology.CreateTopoGeom(
+    't_mixed_big',
+    4,
+    layer_id(topology.findLayer('features', 't_mixed_big_f', 'g')),
+    '{{3000001001,3},{3000001002,3},{3000001002,1},{3000001002,2}}'::topology.topoelementarray
+  )
+);
+SELECT 'mixed_big', 'clean', topology.RemoveUnusedPrimitives('t_mixed_big');
+SELECT 'mixed_big', 'invalidity', * FROM topology.ValidateTopology('t_mixed_big');
+SELECT 'mixed_big', 'geom_eq',
+  ST_Equals(
+    g::geometry,
+    'GEOMETRYCOLLECTION(POLYGON((0 0,10 0,10 10,0 10,0 0)),POINT(20 5),LINESTRING(30 0,30 10))'::geometry
+  )
+FROM features.t_mixed_big_f;
+SELECT 'mixed_big', 'relations', element_type, element_id
+FROM t_mixed_big.relation
+ORDER BY element_type, element_id;
+SELECT 'mixed_big', 'node_kept', count(*) FROM t_mixed_big.node WHERE node_id = 3000001002;
+SELECT 'mixed_big', 'edge_kept', count(*) FROM t_mixed_big.edge_data WHERE edge_id = 3000001002;
+SELECT 'mixed_big', 'unused_edge_removed', count(*) FROM t_mixed_big.edge_data WHERE edge_id = 3000001001;
+SELECT NULL FROM topology.DropTopology('t_mixed_big');
+DROP TABLE features.t_mixed_big_f;
+
+--
 -- Cleanup
 --
 
