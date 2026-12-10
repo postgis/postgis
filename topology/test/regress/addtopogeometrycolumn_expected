@@ -69,3 +69,12 @@ Layer 1015 (public.feature4.tg) dropped
 #2023-layer|2023|test2023_topo|FeatureCase|ticket2023_layer|2
 #2023-layer|2024|test2023_topo|FeatureAfterRename|ticket2023_oid|3
 Topology 'tt' dropped
+t
+t
+t_a-42|42
+t_b-42|42
+ERROR:  Layer ID 42 is already in use
+t_a|42|feature_ta|tg
+t_b|42|feature_tb|tg
+Topology 't_a' dropped
+Topology 't_b' dropped
