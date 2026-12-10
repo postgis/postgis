@@ -54,7 +54,7 @@ OBJS = postgis_topology.o
 # supplied with newer versions of PostGIS
 PG_CPPFLAGS += -I@top_builddir@/liblwgeom -I@top_srcdir@/liblwgeom -I@top_srcdir@/libpgcommon @CPPFLAGS@
 PG_CFLAGS += @CFLAGS@ @MODULE_CFLAGS@ @PICFLAGS@
-SHLIB_LINK_F = @top_builddir@/libpgcommon/libpgcommon.a @top_builddir@/liblwgeom/.libs/liblwgeom.a @SHLIB_LINK@
+SHLIB_LINK_F = @top_builddir@/libpgcommon/libpgcommon.a @top_builddir@/liblwgeom/.libs/liblwgeom-topo.a @top_builddir@/liblwgeom/.libs/liblwgeom.a @SHLIB_LINK@
 
 # Add SFCGAL Flags if defined
 ifeq (@SFCGAL@,sfcgal)
@@ -93,7 +93,13 @@ PERL=@PERL@
 # see http://trac.osgeo.org/postgis/ticket/1158#comment:57
 SHLIB_LINK := $(SHLIB_LINK_F) $(SHLIB_LINK)
 
-$(OBJS): ../liblwgeom/.libs/liblwgeom.a ../libpgcommon/libpgcommon.a ../postgis_config.h
+$(OBJS): ../liblwgeom/.libs/liblwgeom-topo.a ../liblwgeom/.libs/liblwgeom.a ../libpgcommon/libpgcommon.a ../postgis_config.h
+
+../liblwgeom/.libs/liblwgeom.a:
+	$(MAKE) -C ../liblwgeom liblwgeom.la
+
+../liblwgeom/.libs/liblwgeom-topo.a:
+	$(MAKE) -C ../liblwgeom liblwgeom-topo.la
 
 
 # If REGRESS=1 passed as a parameter, change the default install paths

@@ -108,8 +108,14 @@ check: cu_tester
 endif
 
 # Build the main unit test executable
-cu_tester: ../liblwgeom.la $(OBJS) cu_tester.h
-	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) -static ../liblwgeom.la $(LIBLWGEOM_LDFLAGS)
+cu_tester: ../liblwgeom-topo.la ../liblwgeom.la $(OBJS) cu_tester.h
+	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) -static ../liblwgeom-topo.la ../liblwgeom.la $(LIBLWGEOM_LDFLAGS)
+
+../liblwgeom.la:
+	$(MAKE) -C .. liblwgeom.la
+
+../liblwgeom-topo.la:
+	$(MAKE) -C .. liblwgeom-topo.la
 
 # Command to build each of the .o files
 $(OBJS): %.o: %.c
