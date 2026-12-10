@@ -70,3 +70,5 @@ coincident_z.all|coincident nodes|1|2
 coincident_z.all|coincident nodes|5|6
 coincident_z.all|coincident nodes|7|8
 coincident_z.bbox_match|coincident nodes|1|2
+negzero.sign|-0
+negzero.face|POLYGON((10 5,10 0,0 0,0 10,10 10,10 5))
