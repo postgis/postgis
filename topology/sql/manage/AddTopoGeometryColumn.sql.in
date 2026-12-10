@@ -99,7 +99,7 @@ BEGIN
     SELECT count(*)
     INTO cnt
     FROM topology.layer
-    WHERE layer_id = layerid;
+    WHERE topology_id = topoid AND layer_id = layerid;
 
     IF cnt > 0 THEN
       RAISE EXCEPTION 'Layer ID % is already in use', layerid;

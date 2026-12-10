@@ -155,3 +155,28 @@ drop table test2023_topo."FeatureCase";
 drop table test2023_topo."FeatureAfterRename";
 drop schema test2023_topo;
 select droptopology('tt');
+
+-- Explicit layer_id uniqueness is scoped per topology
+select createtopology('t_a') > 0;
+select createtopology('t_b') > 0;
+create table feature_ta(id integer);
+create table feature_tb(id integer);
+create table feature_ta_dup(id integer);
+
+select 't_a-42', addtopogeometrycolumn('t_a', 'public.feature_ta'::regclass, 'tg', 42, 'POINT', null);
+select 't_b-42', addtopogeometrycolumn('t_b', 'public.feature_tb'::regclass, 'tg', 42, 'POINT', null);
+select 't_a-dup-42', addtopogeometrycolumn('t_a', 'public.feature_ta_dup'::regclass, 'tg', 42, 'POINT', null); -- fail
+
+select attname from pg_attribute
+where attrelid = 'public.feature_ta_dup'::regclass and attname = 'tg';
+select t.name, l.layer_id, l.table_name, l.feature_column
+from topology.layer l
+join topology.topology t on t.id = l.topology_id
+where t.name in ('t_a', 't_b')
+order by t.name, l.layer_id;
+
+drop table feature_ta;
+drop table feature_tb;
+drop table feature_ta_dup;
+select droptopology('t_a');
+select droptopology('t_b');
