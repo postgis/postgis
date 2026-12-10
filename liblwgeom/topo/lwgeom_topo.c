@@ -14299,9 +14299,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			     ++pi)
 			{
 				LWGEOM *pg = scol->geoms[pi];
-				LWT_AddLineEdgeResult pres;
+				LWT_AddLineEdgeResult piece_res;
 				pg->srid = noded->srid;
-				pres = _lwt_AddLineEdge_split(topo,
+				piece_res = _lwt_AddLineEdge_split(topo,
 							      lwgeom_as_lwline(pg),
 							      tol,
 							      line->points,
@@ -14309,7 +14309,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 							      &seen,
 							      handleFaceSplit,
 							      false);
-				if (pres.edge_id < 0)
+				if (piece_res.edge_id < 0)
 				{
 					lwcollection_free(scol);
 					_lwt_NodedEndpointsFree(&seen);
@@ -14317,15 +14317,15 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 					lwfree(ids);
 					return NULL;
 				}
-				num_new_edges += pres.num_new_edges;
-				if (!pres.edge_id)
+				num_new_edges += piece_res.num_new_edges;
+				if (!piece_res.edge_id)
 					continue;
 				if (num == ids_cap)
 				{
 					ids_cap *= 2;
 					ids = lwrealloc(ids, sizeof(LWT_ELEMID) * ids_cap);
 				}
-				ids[num++] = pres.forward ? pres.edge_id : -pres.edge_id;
+				ids[num++] = piece_res.forward ? piece_res.edge_id : -piece_res.edge_id;
 			}
 			lwcollection_free(scol);
 			continue;
