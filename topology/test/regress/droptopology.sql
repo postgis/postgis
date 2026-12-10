@@ -39,6 +39,24 @@ SELECT 't5115.addline' FROM topology.TopoGeo_addLineString('t5115', 'LINESTRING(
 SELECT 't5115.drop' FROM topology.DropTopology('t5115');
 ROLLBACK;
 
+-- Test DropTopology with multi-level hierarchical layers and non-monotonic IDs
+SELECT NULL FROM topology.CreateTopology('t_hier');
+CREATE TABLE t_hier_base (id int);
+CREATE TABLE t_hier_mid (id int);
+CREATE TABLE t_hier_top (id int);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_hier', 'public.t_hier_base'::regclass, 'g', 100, 'POINT');
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_hier', 'public.t_hier_mid'::regclass, 'g', 10, 'POINT', 100);
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_hier', 'public.t_hier_top'::regclass, 'g', 20, 'POINT', 10);
+INSERT INTO t_hier_base (id, g) VALUES (1, topology.toTopoGeom('POINT(1 1)', 't_hier', 100));
+INSERT INTO t_hier_mid (id, g)
+  SELECT 1, topology.CreateTopoGeom('t_hier', 1, 10, ARRAY[ARRAY[(g).id, 100]]::topology.topoelementarray)
+  FROM t_hier_base;
+INSERT INTO t_hier_top (id, g)
+  SELECT 1, topology.CreateTopoGeom('t_hier', 1, 20, ARRAY[ARRAY[(g).id, 10]]::topology.topoelementarray)
+  FROM t_hier_mid;
+SELECT topology.DropTopology('t_hier');
+DROP TABLE t_hier_top, t_hier_mid, t_hier_base;
+
 -- Exceptions
 SELECT topology.DropTopology('topology');
 SELECT topology.DropTopology('doesnotexist');

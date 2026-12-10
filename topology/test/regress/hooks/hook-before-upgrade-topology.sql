@@ -1209,3 +1209,5 @@ BEGIN
 	END LOOP;
 END
 $chain_dag_setup$;
+
+ALTER TABLE topology.layer DROP CONSTRAINT IF EXISTS layer_child_fkey;

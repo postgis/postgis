@@ -683,6 +683,7 @@ topology:CONSTRAINT topology topology_pkey
 topology:DEFAULT topology id
 DOMAIN topoelement
 DOMAIN topoelementarray
+topology:FK CONSTRAINT layer layer_child_fkey
 topology:FK CONSTRAINT layer layer_topology_id_fkey
 FUNCTION jsonb(geometry)
 FUNCTION json(geometry)

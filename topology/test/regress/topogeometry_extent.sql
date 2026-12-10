@@ -359,6 +359,7 @@ BEGIN
 		END IF;
 	END;
 
+	ALTER TABLE topology.layer DROP CONSTRAINT layer_child_fkey;
 	INSERT INTO topology.layer(topology_id, layer_id, schema_name, table_name, feature_column, feature_type, level, child_id)
 	VALUES (cid, 999997, 'features', 'broken_child_layer', 'tg', 3, 1, 999998);
 	BEGIN
@@ -368,10 +369,18 @@ BEGIN
 		GET STACKED DIAGNOSTICS msg = MESSAGE_TEXT;
 		IF msg <> format('Invalid layer 999997 in topology %s (unexistent child layer 999998)', cid) THEN
 			DELETE FROM topology.layer WHERE topology_id = cid AND layer_id = 999997;
+			ALTER TABLE topology.layer
+				ADD CONSTRAINT layer_child_fkey
+				FOREIGN KEY (topology_id, child_id)
+				REFERENCES topology.layer (topology_id, layer_id);
 			RAISE EXCEPTION 'Unexpected child layer error: %', msg;
 		END IF;
 	END;
 	DELETE FROM topology.layer WHERE topology_id = cid AND layer_id = 999997;
+	ALTER TABLE topology.layer
+		ADD CONSTRAINT layer_child_fkey
+		FOREIGN KEY (topology_id, child_id)
+		REFERENCES topology.layer (topology_id, layer_id);
 END
 $$;
 SELECT 'invalid_errors_ok';

@@ -414,12 +414,12 @@ number and an edge number.
 							<row>
 								<entry><varname>child_id</varname></entry>
 								<entry><type>integer DEFAULT NULL</type></entry>
-								<entry>The <varname>layer_id</varname> of the child layer within the same topology for hierarchical layers, or <literal>NULL</literal> for simple layers.</entry>
+								<entry>The <varname>layer_id</varname> of the child layer within the same topology for hierarchical layers (<type>FOREIGN KEY (topology_id, child_id)</type> referencing <varname>topology.layer(topology_id, layer_id)</varname>), or <literal>NULL</literal> for simple layers.</entry>
 							</row>
 						</tbody>
 					</tgroup>
 				</informaltable>
-				<para>Constraints and triggers: <varname>layer_pkey</varname> (<type>PRIMARY KEY (topology_id, layer_id)</type>), <varname>layer_schema_name_table_name_feature_column_key</varname> (<type>UNIQUE (schema_name, table_name, feature_column)</type>), <varname>layer_topology_id_fkey</varname> (<type>FOREIGN KEY (topology_id) REFERENCES topology.topology(id)</type>), and the <type>BEFORE UPDATE OR DELETE</type> trigger <varname>layer_integrity_checks</varname> (<function>topology.LayerTrigger()</function>), which rejects direct updates and blocks deletion while any feature row or <varname>relation</varname> row still references the layer.</para>
+				<para>Constraints and triggers: <varname>layer_pkey</varname> (<type>PRIMARY KEY (topology_id, layer_id)</type>), <varname>layer_schema_name_table_name_feature_column_key</varname> (<type>UNIQUE (schema_name, table_name, feature_column)</type>), <varname>layer_topology_id_fkey</varname> (<type>FOREIGN KEY (topology_id) REFERENCES topology.topology(id)</type>), <varname>layer_child_fkey</varname> (<type>FOREIGN KEY (topology_id, child_id) REFERENCES topology.layer(topology_id, layer_id)</type>), and the <type>BEFORE UPDATE OR DELETE</type> trigger <varname>layer_integrity_checks</varname> (<function>topology.LayerTrigger()</function>), which rejects direct updates and blocks deletion while any feature row or <varname>relation</varname> row still references the layer. Upgrading an existing database that already contains orphaned hierarchical <varname>child_id</varname> rows adds <varname>layer_child_fkey</varname> as <literal>NOT VALID</literal> with a warning; clean up any orphaned layers before dump/restore.</para>
 			  </refsection>
 			  <refsection>
 				<title>See Also</title>
@@ -862,8 +862,11 @@ Rename a topology from <varname>topo_stage</varname> to <varname>topo_prod</varn
                 <para>Drops the topogeometry column from the table named <varname>table_name</varname> in schema <varname>schema_name</varname> and unregisters the columns from topology.layer table. Returns summary
                 of drop status.  NOTE: it first sets all values to NULL before dropping to bypass referential integrity checks.</para>
 
+                <para>The function raises an error if another hierarchical layer refers to the column's layer.</para>
+
                 <!-- use this format if new function -->
                 <para role="availability" conformance="1.1">Availability: 1.1</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 rejects dropping layers referenced by hierarchical parent layers.</para>
 			</refsection>
 
 

@@ -4,5 +4,6 @@ Topology 't3' dropped
 t5115.create
 t5115.addline
 t5115.drop
+Topology 't_hier' dropped
 ERROR:  Topology 'topology' does not exist
 ERROR:  Topology 'doesnotexist' does not exist
