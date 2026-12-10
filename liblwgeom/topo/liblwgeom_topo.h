@@ -824,7 +824,7 @@ typedef struct LWT_BE_CALLBACKS_T {
 	int (*checkTopoGeomRemIsoEdge)(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID rem_edge);
 
 	/**
-	 * Get closest edge to a given point
+	 * Get closest candidate edge(s) to a given point
 	 *
 	 * @param topo the topology to act upon
 	 * @param pt the query point
@@ -833,7 +833,7 @@ typedef struct LWT_BE_CALLBACKS_T {
 	 * @param fields fields to be filled in the returned structure, see
 	 *               LWT_COL_EDGE_* macros
 	 *
-	 * @return an array of 1 edges or null in the following cases:
+	 * @return an array of closest candidate edges or null in the following cases:
 	 *				 - no edges are in the topology ("numelems" is set to 0)
 	 *         - error ("numelems" is set to UINT64_MAX)
 	 *

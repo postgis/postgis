@@ -14628,77 +14628,867 @@ lwt_AddPolygonWithSnap(LWT_TOPOLOGY *topo, LWPOLY *poly, double tol, int *nfaces
 	return _lwt_FindFacesCoveredByPolygon(topo, poly, tol, nfaces);
 }
 
+static int
+_lwt_dot_sign_exact(const POINT2D *a, const POINT2D *b, const POINT2D *c)
+{
+	mpq_t ax, ay, bx, by, cx, cy, ux, uy, vx, vy, t1, t2;
+	int sgn;
+
+	if (!isfinite(a->x) || !isfinite(a->y) || !isfinite(b->x) || !isfinite(b->y) || !isfinite(c->x) ||
+	    !isfinite(c->y))
+	{
+		lwerror("Non-finite coordinate in _lwt_dot_sign_exact");
+		return 0;
+	}
+
+	mpq_init(ax);
+	mpq_init(ay);
+	mpq_init(bx);
+	mpq_init(by);
+	mpq_init(cx);
+	mpq_init(cy);
+	mpq_init(ux);
+	mpq_init(uy);
+	mpq_init(vx);
+	mpq_init(vy);
+	mpq_init(t1);
+	mpq_init(t2);
+
+	mpq_set_d(ax, a->x);
+	mpq_set_d(ay, a->y);
+	mpq_set_d(bx, b->x);
+	mpq_set_d(by, b->y);
+	mpq_set_d(cx, c->x);
+	mpq_set_d(cy, c->y);
+
+	mpq_sub(ux, ax, bx);
+	mpq_sub(uy, ay, by);
+	mpq_sub(vx, cx, bx);
+	mpq_sub(vy, cy, by);
+
+	mpq_mul(t1, ux, vx);
+	mpq_mul(t2, uy, vy);
+	mpq_add(t1, t1, t2);
+	sgn = mpq_sgn(t1);
+
+	mpq_clear(ax);
+	mpq_clear(ay);
+	mpq_clear(bx);
+	mpq_clear(by);
+	mpq_clear(cx);
+	mpq_clear(cy);
+	mpq_clear(ux);
+	mpq_clear(uy);
+	mpq_clear(vx);
+	mpq_clear(vy);
+	mpq_clear(t1);
+	mpq_clear(t2);
+
+	return sgn;
+}
+
+/**
+ * Exact sign (-1, 0, 1) of the 2D dot product (a - b) . (c - b).
+ */
+static int
+_lwt_dot_sign_robust(const POINT2D *a, const POINT2D *b, const POINT2D *c)
+{
+	double ux, uy, vx, vy, tx, ty, dot, errbound;
+
+	ux = a->x - b->x;
+	uy = a->y - b->y;
+	vx = c->x - b->x;
+	vy = c->y - b->y;
+
+	tx = ux * vx;
+	ty = uy * vy;
+	dot = tx + ty;
+
+	if (!isfinite(dot) || !isfinite(tx) || !isfinite(ty) || (ux != 0.0 && vx != 0.0 && fabs(tx) < DBL_MIN) ||
+	    (uy != 0.0 && vy != 0.0 && fabs(ty) < DBL_MIN))
+		return _lwt_dot_sign_exact(a, b, c);
+
+	if (tx >= 0.0 && ty >= 0.0)
+		return dot > 0.0 ? 1 : 0;
+	if (tx <= 0.0 && ty <= 0.0)
+		return dot < 0.0 ? -1 : 0;
+
+	errbound = 2.0 * LWT_ORIENT2D_ERRBOUND * (fabs(tx) + fabs(ty));
+	if (errbound >= DBL_MIN && (dot > errbound || -dot > errbound))
+		return SIGNUM(dot);
+
+	return _lwt_dot_sign_exact(a, b, c);
+}
+
+typedef struct
+{
+	int initialized;
+	mpq_t cx, cy, ax, ay, bx, by;
+	mpq_t ba_x, ba_y, ca_x, ca_y;
+	mpq_t ab_len_sqr, dot, cross, num;
+	mpq_t best_q, cand_q;
+} LWT_SEG_DIST_MPQ_WS;
+
+static uint64_t _lwt_segment_dist_mpq_calls = 0;
+
+uint64_t
+_lwt_get_segment_dist_mpq_calls(void)
+{
+	return _lwt_segment_dist_mpq_calls;
+}
+
+void
+_lwt_reset_segment_dist_mpq_calls(void)
+{
+	_lwt_segment_dist_mpq_calls = 0;
+}
+
+static void
+_lwt_seg_dist_mpq_ws_init(LWT_SEG_DIST_MPQ_WS *ws)
+{
+	if (ws->initialized)
+		return;
+	mpq_init(ws->cx);
+	mpq_init(ws->cy);
+	mpq_init(ws->ax);
+	mpq_init(ws->ay);
+	mpq_init(ws->bx);
+	mpq_init(ws->by);
+	mpq_init(ws->ba_x);
+	mpq_init(ws->ba_y);
+	mpq_init(ws->ca_x);
+	mpq_init(ws->ca_y);
+	mpq_init(ws->ab_len_sqr);
+	mpq_init(ws->dot);
+	mpq_init(ws->cross);
+	mpq_init(ws->num);
+	mpq_init(ws->best_q);
+	mpq_init(ws->cand_q);
+	ws->initialized = 1;
+}
+
+static void
+_lwt_seg_dist_mpq_ws_clear(LWT_SEG_DIST_MPQ_WS *ws)
+{
+	if (!ws->initialized)
+		return;
+	mpq_clear(ws->cx);
+	mpq_clear(ws->cy);
+	mpq_clear(ws->ax);
+	mpq_clear(ws->ay);
+	mpq_clear(ws->bx);
+	mpq_clear(ws->by);
+	mpq_clear(ws->ba_x);
+	mpq_clear(ws->ba_y);
+	mpq_clear(ws->ca_x);
+	mpq_clear(ws->ca_y);
+	mpq_clear(ws->ab_len_sqr);
+	mpq_clear(ws->dot);
+	mpq_clear(ws->cross);
+	mpq_clear(ws->num);
+	mpq_clear(ws->best_q);
+	mpq_clear(ws->cand_q);
+	ws->initialized = 0;
+}
+
+static void
+_lwt_segment_dist_sqr_mpq_ws(LWT_SEG_DIST_MPQ_WS *ws,
+			     const POINT2D *c,
+			     const POINT2D *a,
+			     const POINT2D *b,
+			     mpq_t out)
+{
+	if (!isfinite(c->x) || !isfinite(c->y) || !isfinite(a->x) || !isfinite(a->y) || !isfinite(b->x) ||
+	    !isfinite(b->y))
+	{
+		lwerror("Non-finite coordinate in _lwt_segment_dist_sqr_mpq");
+		return;
+	}
+
+	_lwt_seg_dist_mpq_ws_init(ws);
+	_lwt_segment_dist_mpq_calls++;
+
+	mpq_set_d(ws->cx, c->x);
+	mpq_set_d(ws->cy, c->y);
+	mpq_set_d(ws->ax, a->x);
+	mpq_set_d(ws->ay, a->y);
+	mpq_set_d(ws->bx, b->x);
+	mpq_set_d(ws->by, b->y);
+
+	mpq_sub(ws->ba_x, ws->bx, ws->ax);
+	mpq_sub(ws->ba_y, ws->by, ws->ay);
+	mpq_mul(ws->num, ws->ba_x, ws->ba_x);
+	mpq_mul(ws->ab_len_sqr, ws->ba_y, ws->ba_y);
+	mpq_add(ws->ab_len_sqr, ws->ab_len_sqr, ws->num);
+
+	mpq_sub(ws->ca_x, ws->cx, ws->ax);
+	mpq_sub(ws->ca_y, ws->cy, ws->ay);
+
+	mpq_mul(ws->dot, ws->ca_x, ws->ba_x);
+	mpq_mul(ws->num, ws->ca_y, ws->ba_y);
+	mpq_add(ws->dot, ws->dot, ws->num);
+
+	if (mpq_sgn(ws->ab_len_sqr) == 0 || mpq_sgn(ws->dot) <= 0)
+	{
+		mpq_mul(out, ws->ca_x, ws->ca_x);
+		mpq_mul(ws->num, ws->ca_y, ws->ca_y);
+		mpq_add(out, out, ws->num);
+	}
+	else if (mpq_cmp(ws->dot, ws->ab_len_sqr) >= 0)
+	{
+		mpq_sub(ws->ca_x, ws->cx, ws->bx);
+		mpq_sub(ws->ca_y, ws->cy, ws->by);
+		mpq_mul(out, ws->ca_x, ws->ca_x);
+		mpq_mul(ws->num, ws->ca_y, ws->ca_y);
+		mpq_add(out, out, ws->num);
+	}
+	else
+	{
+		mpq_mul(ws->cross, ws->ca_x, ws->ba_y);
+		mpq_mul(ws->num, ws->ca_y, ws->ba_x);
+		mpq_sub(ws->cross, ws->cross, ws->num);
+		mpq_mul(out, ws->cross, ws->cross);
+		mpq_div(out, out, ws->ab_len_sqr);
+	}
+}
+
+static void
+_lwt_pt_dist_sqr_bounds(const POINT2D *c, const POINT2D *a, double *lo_out, double *hi_out)
+{
+	double dx = c->x - a->x;
+	double dy = c->y - a->y;
+	double tx, ty, d2;
+
+	if (dx == 0.0 && dy == 0.0)
+	{
+		*lo_out = 0.0;
+		*hi_out = 0.0;
+		return;
+	}
+
+	tx = dx * dx;
+	ty = dy * dy;
+	d2 = tx + ty;
+	if (!isfinite(d2) || !isfinite(tx) || !isfinite(ty) || (dx != 0.0 && tx < DBL_MIN / DBL_EPSILON) ||
+	    (dy != 0.0 && ty < DBL_MIN / DBL_EPSILON))
+	{
+		*lo_out = 0.0;
+		*hi_out = INFINITY;
+		return;
+	}
+
+	*lo_out = d2 * (1.0 - 8.0 * DBL_EPSILON);
+	*hi_out = d2 * (1.0 + 8.0 * DBL_EPSILON);
+}
+
+static void
+_lwt_segment_dist_sqr_bounds(const POINT2D *c,
+			     const POINT2D *a,
+			     const POINT2D *b,
+			     double *dist_sqr_out,
+			     double *lo_out,
+			     double *hi_out)
+{
+	double dist_sqr;
+	double ba_x, ba_y, ba_x2, ba_y2, ab_len_sqr;
+	double ca_x, ca_y, p_dot1, p_dot2, dot_ac_ab, dot_sum;
+	double e_len, len_lo, len_hi, e_dot;
+	double lo, hi;
+	int may_be_a, may_be_b, may_be_interior;
+
+	if (!isfinite(c->x) || !isfinite(c->y) || !isfinite(a->x) || !isfinite(a->y) || !isfinite(b->x) ||
+	    !isfinite(b->y))
+	{
+		*dist_sqr_out = NAN;
+		*lo_out = 0.0;
+		*hi_out = INFINITY;
+		return;
+	}
+
+	dist_sqr = distance2d_sqr_pt_seg(c, a, b);
+	*dist_sqr_out = dist_sqr;
+
+	if (a->x == b->x && a->y == b->y)
+	{
+		_lwt_pt_dist_sqr_bounds(c, a, lo_out, hi_out);
+		if (isfinite(dist_sqr))
+		{
+			*lo_out = FP_MIN(*lo_out, dist_sqr);
+			*hi_out = FP_MAX(*hi_out, dist_sqr);
+		}
+		return;
+	}
+
+	ba_x = b->x - a->x;
+	ba_y = b->y - a->y;
+	ba_x2 = ba_x * ba_x;
+	ba_y2 = ba_y * ba_y;
+	ab_len_sqr = ba_x2 + ba_y2;
+
+	ca_x = c->x - a->x;
+	ca_y = c->y - a->y;
+	p_dot1 = ca_x * ba_x;
+	p_dot2 = ca_y * ba_y;
+	dot_ac_ab = p_dot1 + p_dot2;
+	dot_sum = fabs(p_dot1) + fabs(p_dot2);
+
+	if (!isfinite(ab_len_sqr) || !isfinite(dot_ac_ab) || !isfinite(dot_sum) ||
+	    (ba_x != 0.0 && ba_x2 < DBL_MIN / DBL_EPSILON) || (ba_y != 0.0 && ba_y2 < DBL_MIN / DBL_EPSILON) ||
+	    ab_len_sqr < DBL_MIN / DBL_EPSILON ||
+	    (ca_x != 0.0 && ba_x != 0.0 && fabs(p_dot1) < DBL_MIN / DBL_EPSILON) ||
+	    (ca_y != 0.0 && ba_y != 0.0 && fabs(p_dot2) < DBL_MIN / DBL_EPSILON))
+	{
+		*lo_out = 0.0;
+		*hi_out = INFINITY;
+		return;
+	}
+
+	e_len = 8.0 * DBL_EPSILON * ab_len_sqr;
+	len_lo = ab_len_sqr - e_len;
+	len_hi = ab_len_sqr + e_len;
+	if (!isfinite(len_hi) || len_lo <= 0.0)
+	{
+		*lo_out = 0.0;
+		*hi_out = INFINITY;
+		return;
+	}
+
+	e_dot = 8.0 * DBL_EPSILON * dot_sum;
+	if (!isfinite(e_dot))
+	{
+		*lo_out = 0.0;
+		*hi_out = INFINITY;
+		return;
+	}
+
+	may_be_a = (dot_ac_ab <= e_dot);
+	may_be_b = (dot_ac_ab >= ab_len_sqr - (e_dot + e_len));
+	may_be_interior = (dot_ac_ab > -e_dot && dot_ac_ab < ab_len_sqr + (e_dot + e_len));
+
+	lo = INFINITY;
+	hi = 0.0;
+
+	if (may_be_a)
+	{
+		double pa_lo, pa_hi;
+		_lwt_pt_dist_sqr_bounds(c, a, &pa_lo, &pa_hi);
+		lo = FP_MIN(lo, pa_lo);
+		hi = FP_MAX(hi, pa_hi);
+	}
+	if (may_be_b)
+	{
+		double pb_lo, pb_hi;
+		_lwt_pt_dist_sqr_bounds(c, b, &pb_lo, &pb_hi);
+		lo = FP_MIN(lo, pb_lo);
+		hi = FP_MAX(hi, pb_hi);
+	}
+	if (may_be_interior)
+	{
+		double cp1 = ca_x * ba_y;
+		double cp2 = ca_y * ba_x;
+		double s_num = cp1 - cp2;
+		double cp_sum = fabs(cp1) + fabs(cp2);
+
+		if (!isfinite(s_num) || !isfinite(cp_sum) ||
+		    (ca_x != 0.0 && ba_y != 0.0 && fabs(cp1) < DBL_MIN / DBL_EPSILON) ||
+		    (ca_y != 0.0 && ba_x != 0.0 && fabs(cp2) < DBL_MIN / DBL_EPSILON))
+		{
+			*lo_out = 0.0;
+			*hi_out = INFINITY;
+			return;
+		}
+		else
+		{
+			double e_s = 8.0 * DBL_EPSILON * cp_sum;
+			double s_abs = fabs(s_num);
+			double s_lo = (s_abs > e_s) ? (s_abs - e_s) : 0.0;
+			double s_hi = s_abs + e_s;
+			double s_hi_sq = s_hi * s_hi;
+			double line_lo, line_hi;
+
+			if (!isfinite(s_hi) || !isfinite(s_hi_sq) ||
+			    (s_hi > 0.0 &&
+			     (s_hi_sq < DBL_MIN / DBL_EPSILON || (s_hi_sq / len_lo) < DBL_MIN / DBL_EPSILON)))
+			{
+				*lo_out = 0.0;
+				*hi_out = INFINITY;
+				return;
+			}
+
+			if (s_lo == 0.0)
+			{
+				line_lo = 0.0;
+			}
+			else
+			{
+				double s_lo_sq = s_lo * s_lo;
+				double q_lo = s_lo_sq / len_hi;
+				if (s_lo_sq < DBL_MIN / DBL_EPSILON || q_lo < DBL_MIN / DBL_EPSILON)
+					line_lo = 0.0;
+				else
+					line_lo = q_lo * (1.0 - 8.0 * DBL_EPSILON);
+			}
+			line_hi = (s_hi_sq / len_lo) * (1.0 + 8.0 * DBL_EPSILON);
+			lo = FP_MIN(lo, line_lo);
+			hi = FP_MAX(hi, line_hi);
+		}
+	}
+
+	if (isfinite(dist_sqr))
+	{
+		lo = FP_MIN(lo, dist_sqr);
+		hi = FP_MAX(hi, dist_sqr);
+	}
+	else
+	{
+		lo = 0.0;
+		hi = INFINITY;
+	}
+
+	*lo_out = lo;
+	*hi_out = hi;
+}
+
+static uint32_t
+_lwt_closest_segment_2d_info(const POINTARRAY *pa,
+			     const POINT2D *qp,
+			     int *on_segment,
+			     double *dist,
+			     double *best_lo_out,
+			     double *best_hi_out,
+			     int *has_best_q_out,
+			     int *used_mpq_out,
+			     LWT_SEG_DIST_MPQ_WS *ws)
+{
+	const POINT2D *start = getPoint2d_cp(pa, 0);
+	const POINT2D *end = NULL;
+	uint32_t t, seg = 0;
+	double mindist = DBL_MAX;
+	double best_lo = DBL_MAX;
+	double best_hi = DBL_MAX;
+	int has_best_q = 0;
+	int used_mpq = 0;
+
+	*on_segment = 0;
+
+	for (t = 1; t < pa->npoints; t++)
+	{
+		double dist_sqr, cand_lo, cand_hi;
+
+		end = getPoint2d_cp(pa, t);
+		_lwt_segment_dist_sqr_bounds(qp, start, end, &dist_sqr, &cand_lo, &cand_hi);
+		if (cand_lo == 0.0 && lwt_pt_on_segment_exact(start, end, qp))
+		{
+			*on_segment = 1;
+			if (dist)
+				*dist = 0.0;
+			if (best_lo_out)
+				*best_lo_out = 0.0;
+			if (best_hi_out)
+				*best_hi_out = 0.0;
+			if (has_best_q_out)
+				*has_best_q_out = 0;
+			if (used_mpq_out)
+				*used_mpq_out = used_mpq;
+			return t - 1;
+		}
+
+		if (t == 1)
+		{
+			seg = 0;
+			mindist = dist_sqr;
+			best_lo = cand_lo;
+			best_hi = cand_hi;
+			has_best_q = 0;
+		}
+		else if (cand_lo > best_hi)
+		{
+			/* Strictly worse in exact arithmetic */
+		}
+		else if (cand_hi < best_lo && cand_lo > 0.0)
+		{
+			seg = t - 1;
+			mindist = dist_sqr;
+			best_lo = cand_lo;
+			best_hi = cand_hi;
+			has_best_q = 0;
+		}
+		else
+		{
+			used_mpq = 1;
+			if (!has_best_q)
+			{
+				const POINT2D *b0 = getPoint2d_cp(pa, seg);
+				const POINT2D *b1 = getPoint2d_cp(pa, seg + 1);
+				_lwt_segment_dist_sqr_mpq_ws(ws, qp, b0, b1, ws->best_q);
+				has_best_q = 1;
+			}
+			_lwt_segment_dist_sqr_mpq_ws(ws, qp, start, end, ws->cand_q);
+			if (mpq_cmp(ws->cand_q, ws->best_q) < 0)
+			{
+				seg = t - 1;
+				mindist = dist_sqr;
+				best_lo = cand_lo;
+				best_hi = cand_hi;
+				mpq_set(ws->best_q, ws->cand_q);
+			}
+		}
+
+		start = end;
+	}
+
+	if (dist)
+		*dist = has_best_q ? sqrt(mpq_get_d(ws->best_q)) : sqrt(mindist);
+	if (best_lo_out)
+		*best_lo_out = best_lo;
+	if (best_hi_out)
+		*best_hi_out = best_hi;
+	if (has_best_q_out)
+		*has_best_q_out = has_best_q;
+	if (used_mpq_out)
+		*used_mpq_out = used_mpq;
+
+	return seg;
+}
+
+static int
+_lwt_point_on_line_exact(const POINTARRAY *pa, const POINT2D *qp, uint32_t *seg_idx_out)
+{
+	uint32_t t;
+	const POINT2D *start = getPoint2d_cp(pa, 0);
+
+	for (t = 1; t < pa->npoints; t++)
+	{
+		const POINT2D *end = getPoint2d_cp(pa, t);
+		if (lwt_pt_in_extent(start, end, qp) && lwt_segment_side_robust(start, end, qp) == 0)
+		{
+			if (seg_idx_out)
+				*seg_idx_out = t - 1;
+			return 1;
+		}
+		start = end;
+	}
+	return 0;
+}
+
+static int
+_lwt_check_closest_edge(const LWT_ISO_EDGE *edge, LWT_ELEMID *bad_face)
+{
+	if (edge->face_left < 0)
+	{
+		*bad_face = edge->face_left;
+		return 1;
+	}
+	if (edge->face_right < 0)
+	{
+		*bad_face = edge->face_right;
+		return 2;
+	}
+	if (!edge->geom || !edge->geom->points || edge->geom->points->npoints < 2)
+	{
+		*bad_face = 0;
+		return 3;
+	}
+	return 0;
+}
+
+static void
+_lwt_report_invalid_closest_edge(int err_code, LWT_ELEMID eid, LWT_ELEMID face_id)
+{
+	if (err_code == 1)
+		lwerror("Closest edge %" LWTFMT_ELEMID " has invalid face %" LWTFMT_ELEMID " on its left side",
+			eid,
+			face_id);
+	else if (err_code == 2)
+		lwerror("Closest edge %" LWTFMT_ELEMID " has invalid face %" LWTFMT_ELEMID " on its right side",
+			eid,
+			face_id);
+	else
+		lwerror("Corrupted topology: geometry of edge %" LWTFMT_ELEMID " is EMPTY", eid);
+}
+
 LWT_ELEMID
 lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 {
+	LWT_ISO_EDGE *knn_edges;
 	LWT_ISO_EDGE *closestEdge;
 	LWT_ISO_EDGE *edges;
-	uint64_t numedges, i;
+	uint64_t num_knn, numedges, i;
+	uint64_t best_idx = 0;
 	const POINT2D *queryPoint;
 	const POINT2D *closestPointOnEdge = NULL;
-	uint32_t closestSegmentIndex;
+	uint32_t closestSegmentIndex = 0;
 	int closestSegmentSide;
 	uint32_t closestPointVertex;
 	const POINT2D *closestSegmentP0, *closestSegmentP1;
 	LWT_ELEMID closestNode = 0;
-	double dist;
+	double best_lo = 0.0, best_hi = 0.0;
+	int on_segment = 0;
+	int has_incident = 0;
+	LWT_ELEMID incident_face = -1;
+	int has_best_q = 0;
+	int dot_start;
 	LWT_ELEMID containingFace = -1;
+	LWT_SEG_DIST_MPQ_WS ws = {0};
+	LWT_SEG_DIST_MPQ_WS cand_ws = {0};
+	const int edge_fields = LWT_COL_EDGE_GEOM | LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE |
+				LWT_COL_EDGE_END_NODE | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
 
-	closestEdge =
-	    lwt_be_getClosestEdge(topo,
-				  pt,
-				  &numedges,
-				  LWT_COL_EDGE_GEOM | LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE |
-				      LWT_COL_EDGE_END_NODE | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT);
-	if (numedges == UINT64_MAX)
+	knn_edges = lwt_be_getClosestEdge(topo, pt, &num_knn, edge_fields);
+	if (num_knn == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
 		/* cberror(topo->be_data, "Error from cb_getClosestEdge"); */
 		return -1;
 	}
-	if (numedges == 0)
+	if (num_knn == 0)
 	{
 		/* If there are no edges the point is in the universal face */
 		return 0;
 	}
 
-	if (closestEdge->face_left < 0)
+	queryPoint = getPoint2d_cp(pt->point, 0);
+
+	/*
+	 * Evaluate all KNN-tied candidates returned by getClosestEdge using
+	 * exact interval + mpq distance bounds and exact segment incidence.
+	 */
+	for (i = 0; i < num_knn; ++i)
 	{
-		lwerror("Closest edge %" LWTFMT_ELEMID " has invalid face %" LWTFMT_ELEMID " on its left side",
-			closestEdge->edge_id,
-			closestEdge->face_left);
-		_lwt_release_edges(closestEdge, 1);
-		return -1;
+		int cand_on_seg = 0;
+		int cand_has_q = 0;
+		double cand_lo = 0.0, cand_hi = 0.0;
+		uint32_t cand_seg;
+		LWT_ELEMID bad_face = 0;
+		int err_code = _lwt_check_closest_edge(&knn_edges[i], &bad_face);
+
+		if (err_code)
+		{
+			LWT_ELEMID bad_eid = knn_edges[i].edge_id;
+			_lwt_seg_dist_mpq_ws_clear(&cand_ws);
+			_lwt_seg_dist_mpq_ws_clear(&ws);
+			_lwt_release_edges(knn_edges, (int)num_knn);
+			_lwt_report_invalid_closest_edge(err_code, bad_eid, bad_face);
+			return -1;
+		}
+
+		cand_seg = _lwt_closest_segment_2d_info(knn_edges[i].geom->points,
+							queryPoint,
+							&cand_on_seg,
+							NULL,
+							&cand_lo,
+							&cand_hi,
+							&cand_has_q,
+							NULL,
+							(i == 0) ? &ws : &cand_ws);
+		if (cand_on_seg)
+		{
+			if (knn_edges[i].face_left != knn_edges[i].face_right ||
+			    (has_incident && knn_edges[i].face_left != incident_face))
+			{
+				_lwt_seg_dist_mpq_ws_clear(&cand_ws);
+				_lwt_seg_dist_mpq_ws_clear(&ws);
+				_lwt_release_edges(knn_edges, (int)num_knn);
+				lwerror("Two or more faces found");
+				return -1;
+			}
+			if (!has_incident)
+			{
+				has_incident = 1;
+				incident_face = knn_edges[i].face_left;
+				best_idx = i;
+				closestSegmentIndex = cand_seg;
+				on_segment = 1;
+			}
+		}
+		else if (!has_incident)
+		{
+			if (i == 0)
+			{
+				best_idx = 0;
+				closestSegmentIndex = cand_seg;
+				best_lo = cand_lo;
+				best_hi = cand_hi;
+				has_best_q = cand_has_q;
+			}
+			else if (cand_lo > best_hi)
+			{
+				continue;
+			}
+			else if (cand_hi < best_lo && cand_lo > 0.0)
+			{
+				best_idx = i;
+				closestSegmentIndex = cand_seg;
+				best_lo = cand_lo;
+				best_hi = cand_hi;
+				if (cand_has_q)
+				{
+					_lwt_seg_dist_mpq_ws_init(&ws);
+					mpq_set(ws.best_q, cand_ws.best_q);
+					has_best_q = 1;
+				}
+				else
+				{
+					has_best_q = 0;
+				}
+			}
+			else
+			{
+				const LWT_ISO_EDGE *best_edge = &knn_edges[best_idx];
+				int cmp;
+
+				if (!has_best_q)
+				{
+					const POINT2D *b0 =
+					    getPoint2d_cp(best_edge->geom->points, closestSegmentIndex);
+					const POINT2D *b1 =
+					    getPoint2d_cp(best_edge->geom->points, closestSegmentIndex + 1);
+					_lwt_segment_dist_sqr_mpq_ws(&ws, queryPoint, b0, b1, ws.best_q);
+					has_best_q = 1;
+				}
+				if (!cand_has_q)
+				{
+					const POINT2D *c0 = getPoint2d_cp(knn_edges[i].geom->points, cand_seg);
+					const POINT2D *c1 = getPoint2d_cp(knn_edges[i].geom->points, cand_seg + 1);
+					_lwt_segment_dist_sqr_mpq_ws(&cand_ws, queryPoint, c0, c1, cand_ws.best_q);
+					cand_has_q = 1;
+				}
+
+				cmp = mpq_cmp(cand_ws.best_q, ws.best_q);
+				if (cmp < 0 || (cmp == 0 && knn_edges[i].edge_id < best_edge->edge_id))
+				{
+					best_idx = i;
+					closestSegmentIndex = cand_seg;
+					best_lo = cand_lo;
+					best_hi = cand_hi;
+					mpq_set(ws.best_q, cand_ws.best_q);
+				}
+			}
+		}
 	}
 
-	if (closestEdge->face_right < 0)
+	_lwt_seg_dist_mpq_ws_clear(&cand_ws);
+	_lwt_seg_dist_mpq_ws_clear(&ws);
+
+	/*
+	 * Zero-radius point-in-bbox exact-incidence fallback: if float8
+	 * ST_Distance ranked an exact-incident edge past the KNN tie cutoff
+	 * at extreme coordinate scale, it still overlaps queryPoint's point box.
+	 */
+	if (!has_incident)
 	{
-		lwerror("Closest edge %" LWTFMT_ELEMID " has invalid face %" LWTFMT_ELEMID " on its right side",
-			closestEdge->edge_id,
-			closestEdge->face_right);
-		_lwt_release_edges(closestEdge, 1);
-		return -1;
+		GBOX pointBox;
+		LWT_ISO_EDGE *pt_cands;
+		uint64_t n_pt_cands = 0;
+		int64_t pt_inc_idx = -1;
+		uint32_t pt_inc_seg = 0;
+
+		gbox_init(&pointBox);
+		pointBox.flags = lwflags(0, 0, 0);
+		pointBox.xmin = queryPoint->x;
+		pointBox.xmax = queryPoint->x;
+		pointBox.ymin = queryPoint->y;
+		pointBox.ymax = queryPoint->y;
+
+		pt_cands = lwt_be_getEdgeWithinBox2D(topo, &pointBox, &n_pt_cands, edge_fields, 0);
+		if (n_pt_cands == UINT64_MAX)
+		{
+			_lwt_release_edges(knn_edges, (int)num_knn);
+			PGTOPO_BE_ERROR();
+			return -1;
+		}
+
+		if (pt_cands && n_pt_cands > 0)
+		{
+			for (i = 0; i < n_pt_cands; ++i)
+			{
+				int seen = 0;
+				uint64_t k;
+				uint32_t cand_seg = 0;
+				LWT_ELEMID bad_face = 0;
+				int err_code = _lwt_check_closest_edge(&pt_cands[i], &bad_face);
+
+				if (err_code)
+				{
+					LWT_ELEMID bad_eid = pt_cands[i].edge_id;
+					_lwt_release_edges(pt_cands, (int)n_pt_cands);
+					_lwt_release_edges(knn_edges, (int)num_knn);
+					_lwt_report_invalid_closest_edge(err_code, bad_eid, bad_face);
+					return -1;
+				}
+
+				for (k = 0; k < num_knn; ++k)
+				{
+					if (knn_edges[k].edge_id == pt_cands[i].edge_id)
+					{
+						seen = 1;
+						break;
+					}
+				}
+				if (seen)
+					continue;
+
+				if (_lwt_point_on_line_exact(pt_cands[i].geom->points, queryPoint, &cand_seg))
+				{
+					if (pt_cands[i].face_left != pt_cands[i].face_right ||
+					    (has_incident && pt_cands[i].face_left != incident_face))
+					{
+						_lwt_release_edges(pt_cands, (int)n_pt_cands);
+						_lwt_release_edges(knn_edges, (int)num_knn);
+						lwerror("Two or more faces found");
+						return -1;
+					}
+					if (!has_incident)
+					{
+						has_incident = 1;
+						incident_face = pt_cands[i].face_left;
+						pt_inc_idx = (int64_t)i;
+						pt_inc_seg = cand_seg;
+					}
+				}
+			}
+
+			if (pt_inc_idx >= 0)
+			{
+				lwline_free(knn_edges[best_idx].geom);
+				knn_edges[best_idx] = pt_cands[pt_inc_idx];
+				pt_cands[pt_inc_idx].geom = NULL;
+				closestSegmentIndex = pt_inc_seg;
+				on_segment = 1;
+			}
+			_lwt_release_edges(pt_cands, (int)n_pt_cands);
+		}
+		else if (pt_cands)
+		{
+			_lwt_release_edges(pt_cands, 0);
+		}
 	}
 
-	if (closestEdge->geom->points->npoints < 2)
+	if (best_idx != 0)
 	{
-		lwerror("Corrupted topology: geometry of edge %" LWTFMT_ELEMID " is EMPTY", closestEdge->edge_id);
-		_lwt_release_edges(closestEdge, 1);
-		return -1;
+		lwline_free(knn_edges[0].geom);
+		knn_edges[0] = knn_edges[best_idx];
+		knn_edges[best_idx].geom = NULL;
 	}
+	for (i = 1; i < num_knn; ++i)
+	{
+		if (knn_edges[i].geom)
+		{
+			lwline_free(knn_edges[i].geom);
+			knn_edges[i].geom = NULL;
+		}
+	}
+	closestEdge = knn_edges;
 
 	LWDEBUGGF(2, lwline_as_lwgeom(closestEdge->geom), "Closest edge %" LWTFMT_ELEMID, closestEdge->edge_id);
-
-	/* Find closest segment of edge to the point */
-	queryPoint = getPoint2d_cp(pt->point, 0);
-	closestSegmentIndex = ptarray_closest_segment_2d(closestEdge->geom->points, queryPoint, &dist);
-	LWDEBUGF(1,
-		 "Closest segment on edge %" LWTFMT_ELEMID " is %d (dist %g)",
-		 closestEdge->edge_id,
-		 closestSegmentIndex,
-		 dist);
 	closestSegmentP0 = getPoint2d_cp(closestEdge->geom->points, closestSegmentIndex);
 	closestSegmentP1 = getPoint2d_cp(closestEdge->geom->points, closestSegmentIndex + 1);
+	LWDEBUGF(1,
+		 "Closest segment on edge %" LWTFMT_ELEMID " is %u (on_segment %d)",
+		 closestEdge->edge_id,
+		 closestSegmentIndex,
+		 on_segment);
+
 	LWDEBUGF(1,
 		 "Closest segment on edge %" LWTFMT_ELEMID " is LINESTRING(%g %g, %g %g)",
 		 closestEdge->edge_id,
@@ -14707,37 +15497,19 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 		 closestSegmentP1->x,
 		 closestSegmentP1->y);
 
-	/*
-	 * We use comp.graphics.algorithms Frequently Asked Questions method
-	 *
-	 * (1)           AC dot AB
-	 *           r = ----------
-	 *                ||AB||^2
-	 *  r has the following meaning:
-	 *  r=0 P = A
-	 *  r=1 P = B
-	 *  r<0 P is on the backward extension of AB
-	 *  r>1 P is on the forward extension of AB
-	 *  0<r<1 P is interior to AB
-	 *
-	 */
-	const POINT2D *p = queryPoint;
-	const POINT2D *A = closestSegmentP0;
-	const POINT2D *B = closestSegmentP1;
-	double r = ((p->x - A->x) * (B->x - A->x) + (p->y - A->y) * (B->y - A->y)) /
-		   ((B->x - A->x) * (B->x - A->x) + (B->y - A->y) * (B->y - A->y));
-	if (r <= 0)
+	dot_start = _lwt_dot_sign_robust(queryPoint, closestSegmentP0, closestSegmentP1);
+	if (dot_start <= 0)
 	{
-		closestPointOnEdge = A;
+		closestPointOnEdge = closestSegmentP0;
 		closestPointVertex = closestSegmentIndex;
 		if (closestSegmentIndex == 0)
 		{
 			closestNode = closestEdge->start_node;
 		}
 	}
-	else if (r >= 1)
+	else if (_lwt_dot_sign_robust(queryPoint, closestSegmentP1, closestSegmentP0) <= 0)
 	{
-		closestPointOnEdge = B;
+		closestPointOnEdge = closestSegmentP1;
 		closestPointVertex = closestSegmentIndex + 1;
 		if (closestSegmentIndex + 2 == closestEdge->geom->points->npoints)
 		{
@@ -14752,7 +15524,7 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 	if (closestNode != 0)
 	{
 		LWDEBUGF(1, "Closest point is node %" LWTFMT_ELEMID, closestNode);
-		if (dist == 0)
+		if (P2D_SAME_STRICT(queryPoint, closestPointOnEdge))
 		{
 			LWDEBUGF(1, "Query point is node %" LWTFMT_ELEMID, closestNode);
 			/* Query point is the node
@@ -14854,7 +15626,12 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 		return containingFace;
 	}
 
-	if (dist == 0)
+	/*
+	 * Verify exact incidence on the closest segment before rejecting the point as
+	 * lying on the boundary between two faces: ptarray_closest_segment_2d /
+	 * distance2d_sqr_pt_seg can underflow or cancel to 0 for near-boundary points.
+	 */
+	if (on_segment || lwt_pt_on_segment_exact(closestSegmentP0, closestSegmentP1, queryPoint))
 	{
 		/* We checked the dangling case above */
 		_lwt_release_edges(closestEdge, 1);
@@ -14869,84 +15646,92 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 		LWDEBUGF(1, "Closest point is vertex %d of closest segment", closestPointVertex);
 
 		/*
-		 * We need to check if rotating clockwise the line
-		 * from previous vertex to closest vertex clockwise
-		 * around the closest vertex encounters
-		 * the line to query point first (which means it's on the left
-		 * of the closest edge) or the line to next vertex first (which
-		 * means the query point is on the right)
+		 * Check if rotating clockwise around the closest vertex from the
+		 * incoming segment (closestPointOnEdge -> prevVertex) encounters the
+		 * ray to queryPoint before the outgoing segment (closestPointOnEdge ->
+		 * nextVertex), using exact direction comparison.
 		 */
+		uint32_t npts = closestEdge->geom->points->npoints;
+		uint32_t prevVertexIndex = closestPointVertex;
+		uint32_t nextVertexIndex = closestPointVertex;
+		const POINT2D *prevVertex = NULL;
+		const POINT2D *nextVertex = NULL;
+		int is_closed = P2D_SAME_STRICT(getPoint2d_cp(closestEdge->geom->points, 0),
+						getPoint2d_cp(closestEdge->geom->points, npts - 1u));
+		uint32_t steps;
 
-		uint32_t prevVertexIndex =
-		    closestPointVertex > 0
-			? closestPointVertex - 1u
-			: closestEdge->geom->points->npoints -
-			      2u; /* last vertex would be == first vertex, this being a closed edge */
+		for (steps = 1; steps < npts; steps++)
+		{
+			uint32_t idx;
+			if (prevVertexIndex > 0)
+				idx = prevVertexIndex - 1u;
+			else if (is_closed)
+				idx = npts - 2u;
+			else
+				break;
+			const POINT2D *cand = getPoint2d_cp(closestEdge->geom->points, idx);
+			prevVertexIndex = idx;
+			if (!P2D_SAME_STRICT(cand, closestPointOnEdge))
+			{
+				prevVertex = cand;
+				break;
+			}
+		}
 
-		const POINT2D *prevVertex = getPoint2d_cp(closestEdge->geom->points, prevVertexIndex);
+		for (steps = 1; steps < npts; steps++)
+		{
+			uint32_t idx;
+			if (nextVertexIndex + 1u < npts)
+				idx = nextVertexIndex + 1u;
+			else if (is_closed)
+				idx = 1u;
+			else
+				break;
+			const POINT2D *cand = getPoint2d_cp(closestEdge->geom->points, idx);
+			nextVertexIndex = idx;
+			if (!P2D_SAME_STRICT(cand, closestPointOnEdge))
+			{
+				nextVertex = cand;
+				break;
+			}
+		}
+
+		if (!prevVertex)
+		{
+			lwerror("error computing direction of segment to closest point [%.15g %.15g]",
+				closestPointOnEdge->x,
+				closestPointOnEdge->y);
+			_lwt_release_edges(closestEdge, 1);
+			return -1;
+		}
+		if (!nextVertex)
+		{
+			lwerror("error computing direction of segment from closest point [%.15g %.15g]",
+				closestPointOnEdge->x,
+				closestPointOnEdge->y);
+			_lwt_release_edges(closestEdge, 1);
+			return -1;
+		}
 
 		LWDEBUGF(1, "Previous vertex %u is POINT(%.15g %.15g)", prevVertexIndex, prevVertex->x, prevVertex->y);
-
-		uint32_t nextVertexIndex = closestPointVertex == closestEdge->geom->points->npoints - 1u
-					       ? 1u
-					       : /* first point would be == last point, this being a closed edge */
-					       closestPointVertex + 1u;
-
-		const POINT2D *nextVertex = getPoint2d_cp(closestEdge->geom->points, nextVertexIndex);
-
 		LWDEBUGF(1, "Next vertex %u is POINT(%.15g %.15g)", nextVertexIndex, nextVertex->x, nextVertex->y);
 
-		double azS0; /* azimuth from previous vertex to closestPointVertex */
-		double azS1; /* azimuth from closestPointVertex to next vertex */
-		double azSL; /* azimuth from closestPointVertex to query point */
+		int c_pn = lwt_edgeEnd_compareDirection(closestPointOnEdge, prevVertex, nextVertex);
+		int is_left = 0;
+		if (c_pn != 0)
+		{
+			int c_pq = lwt_edgeEnd_compareDirection(closestPointOnEdge, prevVertex, queryPoint);
+			int c_qn = lwt_edgeEnd_compareDirection(closestPointOnEdge, queryPoint, nextVertex);
+			int group_q = (c_pq > 0) ? 1 : 0;
+			int group_n = (c_pn > 0) ? 1 : 0;
 
-		if (!azimuth_pt_pt(closestPointOnEdge, prevVertex, &azS0))
-		{
-			lwerror("error computing azimuth of segment to closest point [%.15g %.15g,%.15g %.15g]",
-				closestPointOnEdge->x,
-				closestPointOnEdge->y,
-				prevVertex->x,
-				prevVertex->y);
-			_lwt_release_edges(closestEdge, 1);
-			return -1;
-		}
-		if (!azimuth_pt_pt(closestPointOnEdge, nextVertex, &azS1))
-		{
-			lwerror("error computing azimuth of segment from closest point [%.15g %.15g,%.15g %.15g]",
-				closestPointOnEdge->x,
-				closestPointOnEdge->y,
-				nextVertex->x,
-				nextVertex->y);
-			_lwt_release_edges(closestEdge, 1);
-			return -1;
-		}
-		if (!azimuth_pt_pt(closestPointOnEdge, queryPoint, &azSL))
-		{
-			lwerror("error computing azimuth of queryPoint [%.15g %.15g,%.15g %.15g]",
-				closestPointOnEdge->x,
-				closestPointOnEdge->y,
-				queryPoint->x,
-				queryPoint->y);
-			_lwt_release_edges(closestEdge, 1);
-			return -1;
+			if (group_q != group_n)
+				is_left = (group_q < group_n);
+			else
+				is_left = (c_qn < 0);
 		}
 
-		double angle_S0_S1 = azS1 - azS0;
-		if (angle_S0_S1 < 0)
-			angle_S0_S1 += 2 * M_PI;
-
-		double angle_S0_SL = azSL - azS0;
-		if (angle_S0_SL < 0)
-			angle_S0_SL += 2 * M_PI;
-
-		LWDEBUGF(1,
-			 "Azimuths from closest (vertex) point: P:%g, N:%g (+%g), Q:%g (+%g)",
-			 azS0,
-			 azS1,
-			 angle_S0_S1,
-			 azSL,
-			 angle_S0_SL);
-		if (angle_S0_SL < angle_S0_S1)
+		if (is_left)
 		{
 			/* line to query point was encountered first, is on the left */
 			containingFace = closestEdge->face_left;
@@ -14959,12 +15744,10 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 	}
 	else
 	{
-		/* Closest point is internal to closest segment, we can use
-		 * lw_segment_side */
-
+		/* Closest point is internal to closest segment, use exact orientation predicate */
 		LWDEBUGF(
 		    1,
-		    "Closest point is internal to closest segment, calling lw_segment_side((%g,%g),(%g,%g),(%g,%g)",
+		    "Closest point is internal to closest segment, calling lwt_segment_side_robust((%g,%g),(%g,%g),(%g,%g)",
 		    closestSegmentP0->x,
 		    closestSegmentP0->y,
 		    closestSegmentP1->x,
@@ -14972,7 +15755,7 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 		    queryPoint->x,
 		    queryPoint->y);
 
-		closestSegmentSide = lw_segment_side(closestSegmentP0, closestSegmentP1, queryPoint);
+		closestSegmentSide = lwt_segment_side_robust(closestSegmentP0, closestSegmentP1, queryPoint);
 		LWDEBUGF(1,
 			 "Side of closest segment query point falls on: %d (%s)",
 			 closestSegmentSide,
@@ -14990,7 +15773,7 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 		}
 		else
 		{
-			lwerror("Unexpected collinearity reported from lw_segment_side");
+			lwerror("Unexpected collinearity reported from lwt_segment_side_robust");
 			_lwt_release_edges(closestEdge, 1);
 			return -1;
 		}

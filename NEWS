@@ -302,6 +302,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
           Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
           Darafei Praliaskouski)
+ - GT-1313, [topology] Fix catastrophic double cancellation in
+          ST_CreateTopoGeo polygonizer ring winding, face MBRs, and
+          GetFaceContainingPoint boundary/side/angle checks (Darafei
+          Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)
