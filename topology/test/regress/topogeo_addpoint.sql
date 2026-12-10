@@ -127,3 +127,191 @@ EXECUTE t2994_add_pt('t2994_pt4326', 'SRID=4326;POINT(1 2)'::geometry);
 DEALLOCATE t2994_add_pt;
 SELECT 't2994.pt4326.existing_node_mismatch', topology.TopoGeo_AddPoint('t2994_pt4326', 'POINT(1 2)'::geometry);
 SELECT NULL FROM topology.DropTopology('t2994_pt4326');
+
+-- Audit2 #2a/#2b: Point snapping swept motion check & bounded-face MBR refresh
+-- 1. Rejected sweep over isolated node preserves all primitive and relation rows
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_reject_node', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_node', 'LINESTRING(-10 1, -10 10, 10 10, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_node', 'LINESTRING(-10 1, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_node', 'LINESTRING(-2 0, 2 0)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_snap_reject_node', 'POINT(5 0.75)');
+CREATE TEMP TABLE t_snap_features(id int) ON COMMIT DROP;
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_snap_reject_node', 'pg_temp', 't_snap_features', 'pt_tg', 'POINT');
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_snap_reject_node', 'pg_temp', 't_snap_features', 'line_tg', 'LINE');
+SELECT NULL FROM topology.AddTopoGeometryColumn('t_snap_reject_node', 'pg_temp', 't_snap_features', 'poly_tg', 'POLYGON');
+INSERT INTO t_snap_features(id, pt_tg, line_tg, poly_tg)
+VALUES (
+  1,
+  topology.CreateTopoGeom('t_snap_reject_node', 1, 1, '{{5,1}}'),
+  topology.CreateTopoGeom('t_snap_reject_node', 2, 2, '{{2,2},{3,2}}'),
+  topology.CreateTopoGeom('t_snap_reject_node', 3, 3, '{{1,3}}')
+);
+CREATE TEMP TABLE t_snap_pre_state ON COMMIT DROP AS
+SELECT
+  (SELECT string_agg(format('%s:%s:%s', node_id, containing_face, ST_AsText(geom)), ';' ORDER BY node_id) FROM t_snap_reject_node.node) AS nodes,
+  (SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s:%s', edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, ST_AsText(geom)), ';' ORDER BY edge_id) FROM t_snap_reject_node.edge_data) AS edges,
+  (SELECT string_agg(format('%s:%s', face_id, COALESCE(ST_AsText(mbr), '')), ';' ORDER BY face_id) FROM t_snap_reject_node.face) AS faces,
+  (SELECT count(*) FROM t_snap_reject_node.relation) AS rel_cnt,
+  (SELECT string_agg(format('%s:%s:%s:%s', topogeo_id, layer_id, element_id, element_type), ';' ORDER BY layer_id, topogeo_id, element_id, element_type) FROM t_snap_reject_node.relation) AS rels,
+  (SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s', id, (pt_tg)::text, ST_AsText(pt_tg::geometry), (line_tg)::text, ST_AsText(line_tg::geometry), (poly_tg)::text, ST_AsText(poly_tg::geometry)), ';' ORDER BY id) FROM t_snap_features) AS tg_vals;
+SAVEPOINT sp_reject_node;
+SELECT 'snap_reject_node', topology.TopoGeo_AddPoint('t_snap_reject_node', 'POINT(0 0)', 1.1);
+ROLLBACK TO SAVEPOINT sp_reject_node;
+SELECT 'snap_reject_node.preserved',
+  rel_cnt = 4
+  AND nodes = (SELECT string_agg(format('%s:%s:%s', node_id, containing_face, ST_AsText(geom)), ';' ORDER BY node_id) FROM t_snap_reject_node.node)
+  AND edges = (SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s:%s', edge_id, start_node, end_node, next_left_edge, next_right_edge, left_face, right_face, ST_AsText(geom)), ';' ORDER BY edge_id) FROM t_snap_reject_node.edge_data)
+  AND faces = (SELECT string_agg(format('%s:%s', face_id, COALESCE(ST_AsText(mbr), '')), ';' ORDER BY face_id) FROM t_snap_reject_node.face)
+  AND rels = (SELECT string_agg(format('%s:%s:%s:%s', topogeo_id, layer_id, element_id, element_type), ';' ORDER BY layer_id, topogeo_id, element_id, element_type) FROM t_snap_reject_node.relation)
+  AND tg_vals = (SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s', id, (pt_tg)::text, ST_AsText(pt_tg::geometry), (line_tg)::text, ST_AsText(line_tg::geometry), (poly_tg)::text, ST_AsText(poly_tg::geometry)), ';' ORDER BY id) FROM t_snap_features)
+FROM t_snap_pre_state;
+SELECT 'snap_reject_node.valid', count(*) FROM topology.ValidateTopology('t_snap_reject_node');
+ROLLBACK;
+
+-- 2. Rejected sweep over non-participant edge (endpoints outside/exempt) preserves all rows
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_reject_edge', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_edge', 'LINESTRING(-10 10, 10 10)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_edge', 'LINESTRING(-10 10, 0 1, 10 10)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_edge', 'LINESTRING(-2 0, 2 0)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_reject_edge', 'LINESTRING(-10 10, -2 2.4, -2 0)');
+CREATE TEMP TABLE t_snap_pre_edge ON COMMIT DROP AS
+SELECT
+  (SELECT count(*) FROM t_snap_reject_edge.node) AS n_cnt,
+  (SELECT count(*) FROM t_snap_reject_edge.edge_data) AS e_cnt,
+  (SELECT count(*) FROM t_snap_reject_edge.face) AS f_cnt,
+  (SELECT count(*) FROM t_snap_reject_edge.relation) AS r_cnt;
+SAVEPOINT sp_reject_edge;
+SELECT 'snap_reject_edge', topology.TopoGeo_AddPoint('t_snap_reject_edge', 'POINT(0 0)', 1.1);
+ROLLBACK TO SAVEPOINT sp_reject_edge;
+SELECT 'snap_reject_edge.preserved',
+  n_cnt = (SELECT count(*) FROM t_snap_reject_edge.node)
+  AND e_cnt = (SELECT count(*) FROM t_snap_reject_edge.edge_data)
+  AND f_cnt = (SELECT count(*) FROM t_snap_reject_edge.face)
+  AND r_cnt = (SELECT count(*) FROM t_snap_reject_edge.relation)
+FROM t_snap_pre_edge;
+SELECT 'snap_reject_edge.valid', count(*) FROM topology.ValidateTopology('t_snap_reject_edge');
+ROLLBACK;
+
+-- 3. Multi-edge rectangle without swept collision (nodes on either non-swept side) + MBR expansion
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_accept_multi', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_multi', 'LINESTRING(-10 1, -10 10, 10 10, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_multi', 'LINESTRING(-10 1, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_multi', 'LINESTRING(-2 0, 2 0)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_snap_accept_multi', 'POINT(5 5)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_snap_accept_multi', 'POINT(0 -5)');
+SELECT 'snap_accept_multi.pt', topology.TopoGeo_AddPoint('t_snap_accept_multi', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_accept_multi.valid', count(*) FROM topology.ValidateTopology('t_snap_accept_multi');
+SELECT 'snap_accept_multi.mbr', ST_AsText(mbr) FROM t_snap_accept_multi.face WHERE face_id = 1;
+SELECT 'snap_accept_multi.nodes', string_agg(format('%s:%s', ST_AsText(geom), containing_face), ',' ORDER BY node_id)
+FROM t_snap_accept_multi.node WHERE node_id IN (5, 6);
+ROLLBACK;
+
+-- 4. Reversed edge directions on multi-edge rectangle
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_accept_rev', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_rev', 'LINESTRING(10 1, 10 10, -10 10, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_rev', 'LINESTRING(10 1, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_accept_rev', 'LINESTRING(2 0, -2 0)');
+SELECT 'snap_accept_rev.pt', topology.TopoGeo_AddPoint('t_snap_accept_rev', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_accept_rev.valid', count(*) FROM topology.ValidateTopology('t_snap_accept_rev');
+SELECT 'snap_accept_rev.mbr', ST_AsText(mbr) FROM t_snap_accept_rev.face WHERE face_id = 1;
+ROLLBACK;
+
+-- 5. Bounded-face MBR shrinking when snapping pulls boundary inward
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_shrink_mbr', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_shrink_mbr', 'LINESTRING(-10 1, -10 10, 10 10, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_shrink_mbr', 'LINESTRING(-10 1, 0 0, 10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_shrink_mbr', 'LINESTRING(-2 1.05, 2 1.05)');
+SELECT 'snap_shrink_mbr.pre', ST_AsText(mbr) FROM t_snap_shrink_mbr.face WHERE face_id = 1;
+SELECT 'snap_shrink_mbr.pt', topology.TopoGeo_AddPoint('t_snap_shrink_mbr', 'POINT(0 1.05)', 1.1) > 0;
+SELECT 'snap_shrink_mbr.valid', count(*) FROM topology.ValidateTopology('t_snap_shrink_mbr');
+SELECT 'snap_shrink_mbr.post', ST_AsText(mbr) FROM t_snap_shrink_mbr.face WHERE face_id = 1;
+ROLLBACK;
+
+-- Audit2 #16: Closed-edge co-snapping self-link remapping (CW, CCW, reversed order, and collision rejection)
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_closed_cw', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_cw', 'LINESTRING(-10 1, -10 10, 10 10, 10 1, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_cw', 'LINESTRING(-2 0, 2 0)');
+SELECT 'snap_closed_cw.pt', topology.TopoGeo_AddPoint('t_snap_closed_cw', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_closed_cw.valid', count(*) FROM topology.ValidateTopology('t_snap_closed_cw');
+SELECT 'snap_closed_cw.mbr', ST_AsText(mbr) FROM t_snap_closed_cw.face WHERE face_id = 1;
+ROLLBACK;
+
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_closed_ccw', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_ccw', 'LINESTRING(-10 1, 10 1, 10 10, -10 10, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_ccw', 'LINESTRING(-2 0, 2 0)');
+SELECT 'snap_closed_ccw.pt', topology.TopoGeo_AddPoint('t_snap_closed_ccw', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_closed_ccw.valid', count(*) FROM topology.ValidateTopology('t_snap_closed_ccw');
+SELECT 'snap_closed_ccw.mbr', ST_AsText(mbr) FROM t_snap_closed_ccw.face WHERE face_id = 1;
+ROLLBACK;
+
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_closed_line_first', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_line_first', 'LINESTRING(2 0, -2 0)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_line_first', 'LINESTRING(-10 1, -10 10, 10 10, 10 1, -10 1)');
+SELECT 'snap_closed_line_first.pt', topology.TopoGeo_AddPoint('t_snap_closed_line_first', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_closed_line_first.valid', count(*) FROM topology.ValidateTopology('t_snap_closed_line_first');
+SELECT 'snap_closed_line_first.mbr', ST_AsText(mbr) FROM t_snap_closed_line_first.face WHERE face_id = 1;
+ROLLBACK;
+
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_closed_reject', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_reject', 'LINESTRING(-10 1, -10 10, 10 10, 10 1, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_closed_reject', 'LINESTRING(-2 0, 2 0)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('t_snap_closed_reject', 'POINT(5 0.75)');
+SAVEPOINT sp_closed_reject;
+SELECT 'snap_closed_reject', topology.TopoGeo_AddPoint('t_snap_closed_reject', 'POINT(0 0)', 1.1);
+ROLLBACK TO SAVEPOINT sp_closed_reject;
+SELECT 'snap_closed_reject.valid', count(*) FROM topology.ValidateTopology('t_snap_closed_reject');
+ROLLBACK;
+
+-- 6. Tightened motion-box node scan avoids fetching 20k distant isolated nodes
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_snap_20k_local', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_20k_local', 'LINESTRING(-10 1, -10 1000, 10 1000, 10 1, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_snap_20k_local', 'LINESTRING(-2 0, 2 0)');
+INSERT INTO t_snap_20k_local.node(containing_face, geom)
+SELECT 1, ST_Point(-5.0 + x * 0.0005, 500)
+FROM generate_series(1, 20000) AS x;
+ANALYZE t_snap_20k_local.node;
+SET LOCAL enable_seqscan = off;
+CREATE TEMP TABLE t_20k_stats ON COMMIT DROP AS
+SELECT seq_tup_read + idx_tup_fetch AS reads_before
+FROM pg_stat_xact_user_tables
+WHERE schemaname = 't_snap_20k_local' AND relname = 'node';
+SELECT 'snap_20k_local.pt', topology.TopoGeo_AddPoint('t_snap_20k_local', 'POINT(0 0)', 1.1) > 0;
+SELECT 'snap_20k_local.pt_bounded',
+  (s.seq_tup_read + s.idx_tup_fetch - b.reads_before) < 100,
+  s.seq_tup_read = 0
+FROM pg_stat_xact_user_tables s, t_20k_stats b
+WHERE s.schemaname = 't_snap_20k_local' AND s.relname = 'node';
+SELECT 'snap_20k_local.valid', count(*) FROM topology.ValidateTopology('t_snap_20k_local', ST_MakeEnvelope(-12, -2, 12, 2));
+ROLLBACK;
+
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_change_20k_local', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_change_20k_local', 'LINESTRING(-10 1, -10 1000, 10 1000, 10 1, -10 1)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_change_20k_local', 'LINESTRING(-2 0, 2 0)');
+INSERT INTO t_change_20k_local.node(containing_face, geom)
+SELECT 1, ST_Point(-5.0 + x * 0.0005, 500)
+FROM generate_series(1, 20000) AS x;
+ANALYZE t_change_20k_local.node;
+SET LOCAL enable_seqscan = off;
+CREATE TEMP TABLE t_change_20k_stats ON COMMIT DROP AS
+SELECT seq_tup_read + idx_tup_fetch AS reads_before
+FROM pg_stat_xact_user_tables
+WHERE schemaname = 't_change_20k_local' AND relname = 'node';
+SELECT 'change_20k_local.edge', topology.ST_ChangeEdgeGeom('t_change_20k_local', 1, 'LINESTRING(-10 1, -10 1000, 10 1000, 10 1, 0 0.5, -10 1)');
+SELECT 'change_20k_local.edge_bounded',
+  (s.seq_tup_read + s.idx_tup_fetch - b.reads_before) < 100,
+  s.seq_tup_read = 0
+FROM pg_stat_xact_user_tables s, t_change_20k_stats b
+WHERE s.schemaname = 't_change_20k_local' AND s.relname = 'node';
+SELECT 'change_20k_local.valid', count(*) FROM topology.ValidateTopology('t_change_20k_local', ST_MakeEnvelope(-12, -2, 12, 2));
+ROLLBACK;

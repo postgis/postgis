@@ -44,3 +44,37 @@ ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 t2994.pt4326.prep|1
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
+ERROR:  snapping edge 2 to new node moves it past node 5
+snap_reject_node.preserved|t
+snap_reject_node.valid|0
+ERROR:  snapping edge 2 to new node moves it past edge 4
+snap_reject_edge.preserved|t
+snap_reject_edge.valid|0
+snap_accept_multi.pt|t
+snap_accept_multi.valid|0
+snap_accept_multi.mbr|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+snap_accept_multi.nodes|POINT(5 5):1,POINT(0 -5):0
+snap_accept_rev.pt|t
+snap_accept_rev.valid|0
+snap_accept_rev.mbr|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+snap_shrink_mbr.pre|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+snap_shrink_mbr.pt|t
+snap_shrink_mbr.valid|0
+snap_shrink_mbr.post|POLYGON((-10 1,-10 10,10 10,10 1,-10 1))
+snap_closed_cw.pt|t
+snap_closed_cw.valid|0
+snap_closed_cw.mbr|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+snap_closed_ccw.pt|t
+snap_closed_ccw.valid|0
+snap_closed_ccw.mbr|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+snap_closed_line_first.pt|t
+snap_closed_line_first.valid|0
+snap_closed_line_first.mbr|POLYGON((-10 0,-10 10,10 10,10 0,-10 0))
+ERROR:  snapping edge 1 to new node moves it past node 4
+snap_closed_reject.valid|0
+snap_20k_local.pt|t
+snap_20k_local.pt_bounded|t|t
+snap_20k_local.valid|0
+change_20k_local.edge|Edge 1 changed
+change_20k_local.edge_bounded|t|t
+change_20k_local.valid|0

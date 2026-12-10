@@ -267,6 +267,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           raster data cannot be read (Darafei Praliaskouski)
  - GT-1133, Keep libxml2 parser state alive between GML, KML and MARC21 calls
           (Darafei Praliaskouski)
+ - GT-1314, [topology] Reject swept node and edge collisions, refresh
+          bounded-face MBRs, and remap closed-edge self-links when snapping
+          edges in TopoGeo_AddPoint (Darafei Praliaskouski)
  - #6105, Render manual figures from query examples and typeset formulae
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - GT-1136, [srs] Allow extension upgrades to widen spatial_ref_sys.srtext with
