@@ -108,6 +108,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - GT-1304, [topology] Combine ALTER TABLE column changes in UpgradeTopology
+          into one rewrite per table instead of 9 on edge_data, 2 on node,
+          and 2 on relation (Darafei Praliaskouski)
  - GT-1308, [topology] Speed up ValidateTopology ring validation by walking
           each directed ring once to avoid repeated full-ring traversals
           (Darafei Praliaskouski)
