@@ -123,11 +123,6 @@ SA_OBJS = \
 	lwgeom_geos_node.o \
 	lwgeom_geos_split.o \
 	lwnurbscurve.o \
-	topo/lwgeom_topo.o \
-	topo/lwgeom_topo_polygonizer.o \
-	topo/lwt_edgeend.o \
-	topo/lwt_edgeend_star.o \
-	topo/lwt_node_edges.o \
 	lwgeom_transform.o \
 	lwgeom_wrapx.o \
 	lwunionfind.o \
@@ -148,10 +143,19 @@ SA_OBJS += lwgeom_sfcgal.o
 endif
 
 LDFLAGS += -no-undefined
+TOPO_LDFLAGS = @LDFLAGS@ @GEOS_LDFLAGS@ @GMP_LIBS@ -no-undefined
+
+TOPO_OBJS = \
+	topo/lwgeom_topo.o \
+	topo/lwgeom_topo_polygonizer.o \
+	topo/lwt_edgeend.o \
+	topo/lwt_edgeend_star.o \
+	topo/lwt_node_edges.o
 
 LT_SA_OBJS = $(SA_OBJS:.o=.lo)
 LT_NM_OBJS = $(NM_OBJS:.o=.lo)
 LT_OBJS = $(LT_SA_OBJS) $(LT_NM_OBJS)
+LT_TOPO_OBJS = $(TOPO_OBJS:.o=.lo)
 
 SA_HEADERS = \
 	bytebuffer.h \
@@ -160,11 +164,6 @@ SA_HEADERS = \
 	liblwgeom_internal.h \
 	lwgeodetic.h \
 	lwgeodetic_tree.h \
-	topo/liblwgeom_topo.h \
-	topo/liblwgeom_topo_internal.h \
-	topo/lwt_edgeend.h \
-	topo/lwt_edgeend_star.h \
-	topo/lwt_node_edges.h \
 	lwgeom_log.h \
 	lwgeom_geos.h \
 	lwgeom_log.h \
@@ -182,7 +181,17 @@ SA_HEADERS = \
 	varint.h \
 	lwgeom_remove_irrelevant_points_for_view.h
 
+TOPO_HEADERS = \
+	topo/liblwgeom_topo.h \
+	topo/liblwgeom_topo_internal.h \
+	topo/lwt_edgeend.h \
+	topo/lwt_edgeend_star.h \
+	topo/lwt_node_edges.h
+
 all: liblwgeom.la
+ifeq (@TOPOLOGY@,topology)
+all: liblwgeom-topo.la
+endif
 
 install:
 
@@ -190,6 +199,7 @@ uninstall:
 
 # Make all objects depend upon postgis_config.h and postgis_revision.h
 $(LT_OBJS): ../postgis_config.h ../postgis_revision.h $(SA_HEADERS)
+$(LT_TOPO_OBJS): ../postgis_config.h ../postgis_revision.h $(SA_HEADERS) $(TOPO_HEADERS)
 
 ../postgis_revision.h:
 	$(MAKE) -C .. postgis_revision.h
@@ -203,6 +213,10 @@ liblwgeom.la: $(LT_OBJS) $(RYU_LIBPATH)
 	$(LIBTOOL) --tag=CC --mode=link $(CC) -rpath $(libdir) $(LT_OBJS) $(RYU_LIBPATH)\
              -release $(SOVER) -version-info $(VERSION_INFO) $(LDFLAGS) -static -o $@
 
+liblwgeom-topo.la: $(LT_TOPO_OBJS)
+	$(LIBTOOL) --tag=CC --mode=link $(CC) -rpath $(libdir) $(LT_TOPO_OBJS) \
+             -release $(SOVER) -version-info $(VERSION_INFO) $(TOPO_LDFLAGS) -static -o $@
+
 maintainer-clean: clean
 	rm -f lwin_wkt_lex.c
 	rm -f lwin_wkt_parse.h
@@ -211,8 +225,8 @@ maintainer-clean: clean
 clean:
 	$(MAKE) -C cunit clean
 	$(MAKE) -C ../deps/ryu clean
-	rm -f $(LT_OBJS) $(SA_OBJS) $(NM_OBJS)
-	rm -f liblwgeom.la
+	rm -f $(LT_OBJS) $(SA_OBJS) $(NM_OBJS) $(LT_TOPO_OBJS) $(TOPO_OBJS)
+	rm -f liblwgeom.la liblwgeom-topo.la
 	rm -rf .libs
 	rm -rf topo/.libs
 
@@ -225,7 +239,7 @@ check: check-unit
 check-regress:
 
 .PHONY: check-unit
-check-unit: liblwgeom.la
+check-unit: liblwgeom.la liblwgeom-topo.la
 	$(MAKE) -C cunit check
 
 # Command to build each of the .lo files
@@ -233,6 +247,10 @@ $(LT_SA_OBJS): %.lo: %.c
 	$(LIBTOOL) --mode=compile $(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(LT_NM_OBJS): %.lo: %.c
+	$(LIBTOOL) --mode=compile $(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
+
+$(LT_TOPO_OBJS): %.lo: %.c
+	@mkdir -p $(dir $@)
 	$(LIBTOOL) --mode=compile $(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 lwin_wkt_parse.c lwin_wkt_parse.h: lwin_wkt_parse.y
