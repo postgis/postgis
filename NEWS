@@ -247,6 +247,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           to a hierarchical TopoGeometry (Darafei Praliaskouski)
  - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
           files before opening them with GDAL (Darafei Praliaskouski)
+ - GT-1315, [topology] CopyTopology copies layers in hierarchy order and
+          preserves layer_id_seq (Darafei Praliaskouski)
  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
           (Darafei Praliaskouski)
  - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges

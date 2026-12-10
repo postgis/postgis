@@ -1263,6 +1263,74 @@ SELECT
     )::topology.TopoGeometry::geometry
   );
 
+-- Copy followed immediately by auto-numbered AddTopoGeometryColumn
+CREATE TABLE features.copied_extra (id serial);
+SELECT 'copy_add_layer',
+  topology.AddTopoGeometryColumn('CITY_data_UP_down', 'features', 'copied_extra', 'feature', 'POINT');
+
+-- Empty topology copy preserves layer_id_seq with is_called = false
+SELECT 'empty_create', topology.CreateTopology('empty_src', 4326) > 0;
+SELECT 'empty_copy', topology.CopyTopology('empty_src', 'empty_dst') > 0;
+SELECT 'empty_seq', last_value, is_called FROM empty_dst.layer_id_seq;
+CREATE TABLE features.empty_extra (id serial);
+SELECT 'empty_add_layer',
+  topology.AddTopoGeometryColumn('empty_dst', 'features', 'empty_extra', 'feature', 'POINT');
+SELECT topology.DropTopology('empty_dst');
+SELECT topology.DropTopology('empty_src');
+
+-- 3-level hierarchy with nonmonotonic IDs (base=100, mid=10, parent=20),
+-- sibling layers, and empty child layers
+SELECT 'hier_create', topology.CreateTopology('hier_src', 4326) > 0;
+SELECT 'hier_node', topology.ST_AddIsoNode('hier_src', NULL, 'SRID=4326;POINT(0 0)');
+
+CREATE TABLE features.hier_base (id serial);
+CREATE TABLE features.hier_mid (id serial);
+CREATE TABLE features.hier_parent (id serial);
+CREATE TABLE features.hier_mid_sib (id serial);
+CREATE TABLE features.hier_base_sib (id serial);
+CREATE TABLE features.hier_empty_child (id serial);
+CREATE TABLE features.hier_parent_empty (id serial);
+
+SELECT 'hier_l_base', topology.AddTopoGeometryColumn('hier_src', 'features.hier_base', 'feature', 100, 'POINT');
+SELECT 'hier_l_mid', topology.AddTopoGeometryColumn('hier_src', 'features.hier_mid', 'feature', 10, 'POINT', 100);
+SELECT 'hier_l_parent', topology.AddTopoGeometryColumn('hier_src', 'features.hier_parent', 'feature', 20, 'POINT', 10);
+SELECT 'hier_l_mid_sib', topology.AddTopoGeometryColumn('hier_src', 'features.hier_mid_sib', 'feature', 30, 'POINT', 100);
+SELECT 'hier_l_base_sib', topology.AddTopoGeometryColumn('hier_src', 'features.hier_base_sib', 'feature', 105, 'POINT');
+SELECT 'hier_l_empty_child', topology.AddTopoGeometryColumn('hier_src', 'features.hier_empty_child', 'feature', 40, 'POINT');
+SELECT 'hier_l_parent_empty', topology.AddTopoGeometryColumn('hier_src', 'features.hier_parent_empty', 'feature', 50, 'POINT', 40);
+
+INSERT INTO features.hier_base (feature)
+VALUES (topology.CreateTopoGeom('hier_src', 1, 100, '{{1,1}}'));
+INSERT INTO features.hier_mid (feature)
+VALUES (topology.CreateTopoGeom('hier_src', 1, 10, '{{1,100}}'));
+INSERT INTO features.hier_parent (feature)
+VALUES (topology.CreateTopoGeom('hier_src', 1, 20, '{{1,10}}'));
+INSERT INTO features.hier_mid_sib (feature)
+VALUES (topology.CreateTopoGeom('hier_src', 1, 30, '{{1,100}}'));
+INSERT INTO features.hier_base_sib (feature)
+VALUES (topology.CreateTopoGeom('hier_src', 1, 105, '{{1,1}}'));
+
+SELECT 'hier_copy', topology.CopyTopology('hier_src', 'hier_dst') > 0;
+SELECT 'hier_layers', l.layer_id, l.level, l.child_id
+FROM topology.layer l
+JOIN topology.topology t ON t.id = l.topology_id
+WHERE t.name = 'hier_dst'
+ORDER BY l.level, l.layer_id;
+SELECT 'hier_rel_diff', count(*) FROM (
+  (SELECT * FROM hier_dst.relation EXCEPT SELECT * FROM hier_src.relation)
+  UNION ALL
+  (SELECT * FROM hier_src.relation EXCEPT SELECT * FROM hier_dst.relation)
+) d;
+SELECT 'hier_parent_geom', ST_AsEWKT(
+  ROW((SELECT id FROM topology.topology WHERE name = 'hier_dst'), 20, 1, 1)::topology.TopoGeometry::geometry
+);
+SELECT 'hier_seq', last_value, is_called FROM hier_dst.layer_id_seq;
+CREATE TABLE features.hier_extra (id serial);
+SELECT 'hier_add_layer',
+  topology.AddTopoGeometryColumn('hier_dst', 'features', 'hier_extra', 'feature', 'POINT');
+SELECT topology.DropTopology('hier_dst');
+SELECT topology.DropTopology('hier_src');
+
 -- Cleanup
 
 SELECT topology.DropTopology('city_data_primitives');
