@@ -222,6 +222,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1319, Treat rings that close on -0 against 0 as closed, so
+          ValidateTopology no longer fails on such edge rings with "shell must
+          be closed" (Darafei Praliaskouski)
  - GT-1306, [topology] Enforce hierarchical layer integrity with a
           self-referencing layer_child_fkey foreign key on topology.layer,
           reject dropping child layers referenced by parent layers in

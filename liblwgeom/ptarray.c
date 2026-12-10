@@ -882,6 +882,26 @@ ptarray_clone(const POINTARRAY *in)
 	return out;
 }
 
+/*
+ * Whether the first and last points agree on their first ndims ordinates.
+ * Ordinates compare numerically, so a ring that returns to 0 as -0 is closed,
+ * as it is for GEOS and for topology node matching; a byte-identical repeat
+ * (including the same NaN) also counts, as it did with memcmp.
+ */
+static int
+ptarray_ends_coincide(const POINTARRAY *in, uint32_t ndims)
+{
+	const double *first = (const double *)getPoint_internal(in, 0);
+	const double *last = (const double *)getPoint_internal(in, in->npoints - 1);
+
+	for (uint32_t i = 0; i < ndims; i++)
+	{
+		if (first[i] != last[i] && memcmp(&first[i], &last[i], sizeof(double)))
+			return LW_FALSE;
+	}
+	return LW_TRUE;
+}
+
 /**
  * Check for ring closure using whatever dimensionality is declared on the
  * pointarray.
@@ -897,7 +917,7 @@ ptarray_is_closed(const POINTARRAY *in)
 	if (in->npoints <= 1)
 		return in->npoints; /* single-point are closed, empty not closed */
 
-	return 0 == memcmp(getPoint_internal(in, 0), getPoint_internal(in, in->npoints - 1), ptarray_point_size(in));
+	return ptarray_ends_coincide(in, FLAGS_NDIMS(in->flags));
 }
 
 int
@@ -911,7 +931,7 @@ ptarray_is_closed_2d(const POINTARRAY *in)
 	if (in->npoints <= 1)
 		return in->npoints; /* single-point are closed, empty not closed */
 
-	return 0 == memcmp(getPoint_internal(in, 0), getPoint_internal(in, in->npoints - 1), sizeof(POINT2D));
+	return ptarray_ends_coincide(in, 2);
 }
 
 int
@@ -925,7 +945,7 @@ ptarray_is_closed_3d(const POINTARRAY *in)
 	if (in->npoints <= 1)
 		return in->npoints; /* single-point are closed, empty not closed */
 
-	return 0 == memcmp(getPoint_internal(in, 0), getPoint_internal(in, in->npoints - 1), sizeof(POINT3D));
+	return ptarray_ends_coincide(in, 3);
 }
 
 int

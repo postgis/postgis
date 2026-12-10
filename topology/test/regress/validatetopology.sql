@@ -502,3 +502,15 @@ SELECT 'coincident_z.bbox_disjoint', * FROM topology.ValidateTopology(
   ST_MakeEnvelope(10, 10, 20, 20)
 ) ORDER BY 2, 3, 4;
 SELECT NULL FROM topology.DropTopology('t_coincident_z');
+
+-- Edge ring closing on -0 against its 0 start node validates
+SELECT NULL FROM topology.CreateTopology('t_negzero');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_negzero', 'LINESTRING(0 0, 10 0, 10 10, 0 10, 0 0)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_negzero', 'LINESTRING(10 5, 7 5)');
+SELECT NULL FROM t_negzero.edge e,
+  topology.ST_ChangeEdgeGeom('t_negzero', e.edge_id, ST_SetPoint(e.geom, ST_NPoints(e.geom) - 1, ST_MakePoint('-0'::float8, 0)))
+  WHERE ST_Equals(ST_EndPoint(e.geom), 'POINT(0 0)');
+SELECT 'negzero.sign', ST_X(ST_EndPoint(geom))::text FROM t_negzero.edge WHERE ST_Equals(ST_EndPoint(geom), 'POINT(0 0)');
+SELECT 'negzero', * FROM topology.ValidateTopology('t_negzero');
+SELECT 'negzero.face', ST_AsText(topology.ST_GetFaceGeometry('t_negzero', 1));
+SELECT NULL FROM topology.DropTopology('t_negzero');

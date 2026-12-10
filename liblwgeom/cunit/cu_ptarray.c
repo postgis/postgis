@@ -1052,6 +1052,36 @@ test_ptarray_closest_point_on_segment(void)
 	ASSERT_DOUBLE_EQUAL(cp.m, 12);
 }
 
+static void
+test_ptarray_is_closed_signed_zero(void)
+{
+	/* (ring WKT, closed in 2D, closed in 3D) */
+	static const struct {
+		const char *wkt;
+		int closed_2d;
+		int closed_3d;
+	} cases[] = {
+	    {"LINESTRING(0 0,1 0,1 1,-0 -0)", LW_TRUE, LW_TRUE},
+	    {"LINESTRING Z(0 0 0,1 0 0,1 1 0,0 -0 -0)", LW_TRUE, LW_TRUE},
+	    {"LINESTRING Z(0 0 0,1 0 0,1 1 0,0 0 1)", LW_TRUE, LW_FALSE},
+	    {"LINESTRING(0 0,1 0,1 1,0 1e-300)", LW_FALSE, LW_FALSE},
+	    {"LINESTRING(NaN 0,1 0,1 1,NaN 0)", LW_TRUE, LW_TRUE},
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWLINE *line = lwgeom_as_lwline(lwgeom_from_wkt(cases[i].wkt, LW_PARSER_CHECK_NONE));
+		POINTARRAY *pa = line->points;
+
+		CU_ASSERT_EQUAL(ptarray_is_closed_2d(pa), cases[i].closed_2d);
+		CU_ASSERT_EQUAL(ptarray_is_closed_z(pa),
+				FLAGS_GET_Z(pa->flags) ? cases[i].closed_3d : cases[i].closed_2d);
+		CU_ASSERT_EQUAL(ptarray_is_closed(pa),
+				FLAGS_GET_Z(pa->flags) ? cases[i].closed_3d : cases[i].closed_2d);
+		lwline_free(line);
+	}
+}
+
 /*
 ** Used by the test harness to register the tests in this file.
 */
@@ -1073,4 +1103,5 @@ ptarray_suite_setup(void)
 	PG_ADD_TEST(suite, test_ptarray_closest_vertex_2d);
 	PG_ADD_TEST(suite, test_ptarray_closest_segment_2d);
 	PG_ADD_TEST(suite, test_ptarray_closest_point_on_segment);
+	PG_ADD_TEST(suite, test_ptarray_is_closed_signed_zero);
 }
