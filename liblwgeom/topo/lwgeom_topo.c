@@ -42,6 +42,17 @@
 #include <math.h>
 #include <string.h>
 
+static inline uint64_t
+_lwt_hash_u64(uint64_t x)
+{
+	x ^= x >> 33;
+	x *= UINT64_C(0xff51afd7ed558ccd);
+	x ^= x >> 33;
+	x *= UINT64_C(0xc4ceb9fe1a85ec53);
+	x ^= x >> 33;
+	return x;
+}
+
 static bool
 _lwt_describe_point(const LWPOINT *pt, char *buf, size_t bufsize)
 {
@@ -3868,6 +3879,96 @@ _lwt_EdgeMoveWillChangeAdjacentEdges(LWT_TOPOLOGY *topo,
  *    -2: error
  *   >0 : id of newly added face
  */
+#define LWT_RING_EDGE_STACK_CAP 32
+#define LWT_RING_EDGE_FWD 0x1
+#define LWT_RING_EDGE_BWD 0x2
+
+typedef struct {
+	uint64_t edge_id;
+	uint8_t mask;
+} LWT_RING_EDGE_SLOT;
+
+typedef struct {
+	LWT_RING_EDGE_SLOT stack_slots[LWT_RING_EDGE_STACK_CAP];
+	LWT_RING_EDGE_SLOT *slots;
+	uint64_t capacity;
+} LWT_RING_EDGE_INDEX;
+
+/*
+ * Index signed ring edge IDs into an open-addressed hash table mapping
+ * |edge_id| -> orientation bitmask (bit 0 = forward, bit 1 = backward).
+ */
+static void
+_lwt_RingEdgeIndexInit(LWT_RING_EDGE_INDEX *idx, const LWT_ELEMID *signed_edges, uint64_t num_edges)
+{
+	uint64_t cap = LWT_RING_EDGE_STACK_CAP;
+
+	if (!num_edges)
+	{
+		idx->slots = NULL;
+		idx->capacity = 0;
+		return;
+	}
+
+	while (cap / 2 < num_edges && cap <= (UINT64_C(1) << 62))
+		cap <<= 1;
+
+	if (cap <= LWT_RING_EDGE_STACK_CAP)
+		idx->slots = idx->stack_slots;
+	else
+		idx->slots = lwalloc(sizeof(LWT_RING_EDGE_SLOT) * cap);
+
+	memset(idx->slots, 0, sizeof(LWT_RING_EDGE_SLOT) * cap);
+	idx->capacity = cap;
+
+	for (uint64_t k = 0; k < num_edges; ++k)
+	{
+		LWT_ELEMID seid = signed_edges[k];
+		uint64_t key;
+		uint8_t bit;
+		uint64_t pos;
+
+		if (!seid)
+			continue;
+		key = seid > 0 ? (uint64_t)seid : (uint64_t)0 - (uint64_t)seid;
+		bit = seid > 0 ? LWT_RING_EDGE_FWD : LWT_RING_EDGE_BWD;
+		pos = _lwt_hash_u64(key) & (cap - 1);
+		while (idx->slots[pos].edge_id && idx->slots[pos].edge_id != key)
+			pos = (pos + 1) & (cap - 1);
+		idx->slots[pos].edge_id = key;
+		idx->slots[pos].mask |= bit;
+	}
+}
+
+static inline uint8_t
+_lwt_RingEdgeIndexLookup(const LWT_RING_EDGE_INDEX *idx, LWT_ELEMID edge_id)
+{
+	uint64_t key;
+	uint64_t pos;
+
+	if (edge_id <= 0 || !idx->slots)
+		return 0;
+
+	key = (uint64_t)edge_id;
+	pos = _lwt_hash_u64(key) & (idx->capacity - 1);
+	while (idx->slots[pos].edge_id)
+	{
+		if (idx->slots[pos].edge_id == key)
+			return idx->slots[pos].mask;
+		pos = (pos + 1) & (idx->capacity - 1);
+	}
+	return 0;
+}
+
+static void
+_lwt_RingEdgeIndexFree(LWT_RING_EDGE_INDEX *idx)
+{
+	if (idx->slots && idx->slots != idx->stack_slots)
+		lwfree(idx->slots);
+	idx->slots = NULL;
+	idx->capacity = 0;
+}
+
 /*
  * Add a split face using a pre-walked ring (and optional equal-length
  * opposite ring for tie-breaking toward CCW).
@@ -3884,7 +3985,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 			  LWT_ELEMID *out_used_sedge,
 			  int *skip_other_mbr)
 {
-	uint64_t numfaceedges, i, j;
+	uint64_t numfaceedges, i;
 	int newface_outside;
 	LWT_ISO_EDGE *edges;
 	LWT_ISO_EDGE *forward_edges = NULL;
@@ -4112,6 +4213,9 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 
 	if (numfaceedges)
 	{
+		LWT_RING_EDGE_INDEX ring_index;
+
+		_lwt_RingEdgeIndexInit(&ring_index, active_edges, num_signed_edge_ids);
 		forward_edges = lwalloc(sizeof(LWT_ISO_EDGE) * numfaceedges);
 		forward_edges_count = 0;
 		backward_edges = lwalloc(sizeof(LWT_ISO_EDGE) * numfaceedges);
@@ -4121,47 +4225,39 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 		for (i = 0; i < numfaceedges; ++i)
 		{
 			LWT_ISO_EDGE *e = &(edges[i]);
-			int found = 0;
+			uint8_t ring_mask;
 			int contains;
 			POINT2D ep;
 
 			/* (2.1) skip edges whose ID is in the list of boundary edges */
-			for (j = 0; j < num_signed_edge_ids; ++j)
+			ring_mask = _lwt_RingEdgeIndexLookup(&ring_index, e->edge_id);
+			if (ring_mask)
 			{
-				LWT_ELEMID seid = active_edges[j]; /* signed ring edge id */
-				if (seid == e->edge_id)
+				if (ring_mask & LWT_RING_EDGE_FWD)
 				{
-					/* IDEA: remove entry from signed_edge_ids, to speed next loop ? */
 					LWDEBUGF(1,
 						 "Edge %" LWTFMT_ELEMID " is a known forward edge of the new ring",
 						 e->edge_id);
 					forward_edges[forward_edges_count].edge_id = e->edge_id;
 					forward_edges[forward_edges_count++].face_left = newface.face_id;
-					found++;
-					if (found == 2)
-						break; /* both edge sides are found on the ring */
 				}
-				else if (-seid == e->edge_id)
+				if (ring_mask & LWT_RING_EDGE_BWD)
 				{
-					/* IDEA: remove entry from signed_edge_ids, to speed next loop ? */
 					LWDEBUGF(1,
 						 "Edge %" LWTFMT_ELEMID " is a known backward edge of the new ring",
 						 e->edge_id);
 					backward_edges[backward_edges_count].edge_id = e->edge_id;
 					backward_edges[backward_edges_count++].face_right = newface.face_id;
-					found++;
-					if (found == 2)
-						break; /* both edge sides are found on the ring */
 				}
-			}
-			if (found)
 				continue;
+			}
 			LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " is not a known edge of the new ring", e->edge_id);
 
 			/* Check if the edge is inside the new face */
 
 			if (!getPoint2d_p(e->geom->points, 0, &ep))
 			{
+				_lwt_RingEdgeIndexFree(&ring_index);
 				lwpoly_free(shell);
 				lwfree(forward_edges);  /* contents owned by edges */
 				lwfree(backward_edges); /* contents owned by edges */
@@ -4218,6 +4314,8 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 				backward_edges[backward_edges_count++].face_right = newface.face_id;
 			}
 		}
+
+		_lwt_RingEdgeIndexFree(&ring_index);
 
 		/* Update forward edges */
 		if (forward_edges_count)
@@ -10740,40 +10838,193 @@ _lwt_InputSegmentScale(const POINTARRAY *pa, const POINT2D *p, uint32_t *segment
  * the first time, even when that node was projected onto an existing edge
  * and no longer lies exactly at the noded coordinates.
  */
-typedef struct {
-	POINT2D pt;
-	LWT_ELEMID node;
-} LWT_NODED_ENDPOINT;
+/*
+ * Canonicalize -0.0 to +0.0 at the bit level so IEEE equality (p2d_same)
+ * and the hash function agree even when compiled with -fno-signed-zeros.
+ */
+static inline uint64_t
+_lwt_canonical_double_bits(double v)
+{
+	uint64_t bits;
 
-typedef struct {
-	LWT_NODED_ENDPOINT *items;
-	uint32_t count;
-	uint32_t capacity;
-} _lwt_NodedEndpoints;
+	memcpy(&bits, &v, sizeof(bits));
+	if (bits == UINT64_C(0x8000000000000000))
+		bits = 0;
+	return bits;
+}
 
-static LWT_ELEMID
+static inline POINT2D
+_lwt_canonical_point2d(const POINT2D *pt)
+{
+	POINT2D out;
+	uint64_t bx = _lwt_canonical_double_bits(pt->x);
+	uint64_t by = _lwt_canonical_double_bits(pt->y);
+
+	memcpy(&out.x, &bx, sizeof(out.x));
+	memcpy(&out.y, &by, sizeof(out.y));
+	return out;
+}
+
+static inline uint64_t
+_lwt_hash_point2d(const POINT2D *pt)
+{
+	uint64_t bx = _lwt_canonical_double_bits(pt->x);
+	uint64_t by = _lwt_canonical_double_bits(pt->y);
+	return _lwt_hash_u64(bx) ^ (_lwt_hash_u64(by) * UINT64_C(0x9e3779b97f4a7c15));
+}
+
+static inline bool
+_lwt_point2d_is_nan(const POINT2D *pt)
+{ return isnan(pt->x) || isnan(pt->y); }
+
+LWT_ELEMID
 _lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
 {
-	for (uint32_t i = 0; seen && i < seen->count; ++i)
-		if (p2d_same(&seen->items[i].pt, pt))
-			return seen->items[i].node;
+	uint32_t mask;
+	uint32_t idx;
+
+	if (!seen || !seen->slots || !seen->count || !pt || _lwt_point2d_is_nan(pt))
+		return 0;
+
+	mask = seen->capacity - 1;
+	idx = (uint32_t)_lwt_hash_point2d(pt) & mask;
+	while (seen->slots[idx].node)
+	{
+		if (p2d_same(&seen->slots[idx].pt, pt))
+			return seen->slots[idx].node;
+		idx = (idx + 1) & mask;
+	}
 	return 0;
 }
 
+bool
+_lwt_NodedEndpointsHasNode(const _lwt_NodedEndpoints *seen, LWT_ELEMID node)
+{
+	uint32_t mask;
+	uint32_t idx;
+
+	if (!seen || !seen->node_slots || !seen->count || node <= 0)
+		return false;
+
+	mask = seen->capacity - 1;
+	idx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
+	while (seen->node_slots[idx])
+	{
+		if (seen->node_slots[idx] == node)
+			return true;
+		idx = (idx + 1) & mask;
+	}
+	return false;
+}
+
 static void
+_lwt_NodedEndpointsInsertRaw(LWT_NODED_ENDPOINT *slots,
+			     LWT_ELEMID *node_slots,
+			     uint32_t capacity,
+			     const POINT2D *pt,
+			     LWT_ELEMID node)
+{
+	uint32_t mask = capacity - 1;
+	uint32_t idx = (uint32_t)_lwt_hash_point2d(pt) & mask;
+	uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
+
+	while (slots[idx].node)
+		idx = (idx + 1) & mask;
+	slots[idx].pt = _lwt_canonical_point2d(pt);
+	slots[idx].node = node;
+
+	while (node_slots[nidx] && node_slots[nidx] != node)
+		nidx = (nidx + 1) & mask;
+	node_slots[nidx] = node;
+}
+
+static bool
+_lwt_NodedEndpointsResize(_lwt_NodedEndpoints *seen, uint32_t new_cap)
+{
+	LWT_NODED_ENDPOINT *new_slots = lwalloc(sizeof(LWT_NODED_ENDPOINT) * new_cap);
+	LWT_ELEMID *new_node_slots = lwalloc(sizeof(LWT_ELEMID) * new_cap);
+
+	memset(new_slots, 0, sizeof(LWT_NODED_ENDPOINT) * new_cap);
+	memset(new_node_slots, 0, sizeof(LWT_ELEMID) * new_cap);
+
+	for (uint32_t i = 0; i < seen->capacity; ++i)
+	{
+		if (seen->slots && seen->slots[i].node)
+			_lwt_NodedEndpointsInsertRaw(
+			    new_slots, new_node_slots, new_cap, &seen->slots[i].pt, seen->slots[i].node);
+	}
+
+	if (seen->slots)
+		lwfree(seen->slots);
+	if (seen->node_slots)
+		lwfree(seen->node_slots);
+	seen->slots = new_slots;
+	seen->node_slots = new_node_slots;
+	seen->capacity = new_cap;
+	return true;
+}
+
+void
 _lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID node)
 {
-	if (!seen || _lwt_NodedEndpointsFind(seen, pt))
+	uint64_t h;
+	uint32_t mask;
+	uint32_t idx;
+
+	if (!seen || !pt || node <= 0 || _lwt_point2d_is_nan(pt))
 		return;
-	if (seen->count == seen->capacity)
+
+	h = _lwt_hash_point2d(pt);
+	if (seen->slots)
 	{
-		seen->capacity = seen->capacity ? seen->capacity * 2 : 8;
-		seen->items = seen->items ? lwrealloc(seen->items, sizeof(LWT_NODED_ENDPOINT) * seen->capacity)
-					  : lwalloc(sizeof(LWT_NODED_ENDPOINT) * seen->capacity);
+		mask = seen->capacity - 1;
+		idx = (uint32_t)h & mask;
+		while (seen->slots[idx].node)
+		{
+			if (p2d_same(&seen->slots[idx].pt, pt))
+				return;
+			idx = (idx + 1) & mask;
+		}
+		if ((uint64_t)(seen->count + 1) * 10 <= (uint64_t)seen->capacity * 7)
+		{
+			uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
+			seen->slots[idx].pt = _lwt_canonical_point2d(pt);
+			seen->slots[idx].node = node;
+			seen->count++;
+			while (seen->node_slots[nidx] && seen->node_slots[nidx] != node)
+				nidx = (nidx + 1) & mask;
+			seen->node_slots[nidx] = node;
+			return;
+		}
 	}
-	seen->items[seen->count].pt = *pt;
-	seen->items[seen->count].node = node;
+
+	if (seen->capacity > (UINT32_C(1) << 30))
+	{
+		lwerror("Noded endpoints cache capacity overflow");
+		return;
+	}
+
+	uint32_t new_cap = seen->capacity ? seen->capacity * 2 : 16;
+	if (!_lwt_NodedEndpointsResize(seen, new_cap))
+		return;
+
+	_lwt_NodedEndpointsInsertRaw(seen->slots, seen->node_slots, seen->capacity, pt, node);
 	seen->count++;
+}
+
+void
+_lwt_NodedEndpointsFree(_lwt_NodedEndpoints *seen)
+{
+	if (!seen)
+		return;
+	if (seen->slots)
+		lwfree(seen->slots);
+	if (seen->node_slots)
+		lwfree(seen->node_slots);
+	seen->slots = NULL;
+	seen->node_slots = NULL;
+	seen->count = 0;
+	seen->capacity = 0;
 }
 
 /*
@@ -10893,19 +11144,18 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 	 * across each other.
 	 */
 	LWT_ELEMID shared = 0;
-	for (uint64_t i = 0; i < found && !shared; ++i)
+	for (uint64_t i = 0; seen && i < found && !shared; ++i)
 	{
 		const POINTARRAY *epa = edges[i].geom->points;
-		for (uint32_t k = 0; seen && k < seen->count && !shared; ++k)
+		if (edges[i].start_node > 0 && _lwt_NodedEndpointsHasNode(seen, edges[i].start_node) &&
+		    distance2d_sqr_pt_pt(getPoint2d_cp(epa, 0), pt) <= maxTol * maxTol)
 		{
-			LWT_ELEMID n = seen->items[k].node;
-			const POINT2D *np = NULL;
-			if (n == edges[i].start_node)
-				np = getPoint2d_cp(epa, 0);
-			else if (n == edges[i].end_node)
-				np = getPoint2d_cp(epa, epa->npoints - 1);
-			if (np && distance2d_sqr_pt_pt(np, pt) <= maxTol * maxTol)
-				shared = n;
+			shared = edges[i].start_node;
+		}
+		else if (edges[i].end_node > 0 && _lwt_NodedEndpointsHasNode(seen, edges[i].end_node) &&
+			 distance2d_sqr_pt_pt(getPoint2d_cp(epa, epa->npoints - 1), pt) <= maxTol * maxTol)
+		{
+			shared = edges[i].end_node;
 		}
 	}
 	if (shared)
@@ -13845,7 +14095,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	 * needed) and then check all edges for existing already
 	 * ( so to save a DB scan for each edge to be added )
 	 */
-	_lwt_NodedEndpoints seen = {NULL, 0, 0};
+	_lwt_NodedEndpoints seen = {0};
 	uint64_t ids_cap = ngeoms > 0 ? ngeoms : 1;
 	ids = lwalloc(sizeof(LWT_ELEMID) * ids_cap);
 	num = 0;
@@ -13876,8 +14126,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		{
 			if (res.split_pieces)
 				lwcollection_free(res.split_pieces);
-			if (seen.items)
-				lwfree(seen.items);
+			_lwt_NodedEndpointsFree(&seen);
 			lwgeom_free(noded);
 			lwfree(ids);
 			return NULL;
@@ -13906,8 +14155,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				if (pres.edge_id < 0)
 				{
 					lwcollection_free(scol);
-					if (seen.items)
-						lwfree(seen.items);
+					_lwt_NodedEndpointsFree(&seen);
 					lwgeom_free(noded);
 					lwfree(ids);
 					return NULL;
@@ -13954,8 +14202,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	}
 
 	LWDEBUGG(2, noded, "Noded before free");
-	if (seen.items)
-		lwfree(seen.items);
+	_lwt_NodedEndpointsFree(&seen);
 	lwgeom_free(noded);
 	if (maxNewEdges >= 0 && num_new_edges > maxNewEdges)
 	{

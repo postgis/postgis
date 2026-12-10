@@ -571,12 +571,18 @@ test_lwt_node_line_with_edges_cross_corner(void)
 }
 
 typedef struct {
-	LWT_ISO_NODE nodes[32];
+	LWT_ISO_NODE *nodes;
 	uint64_t nnodes;
-	LWT_ISO_EDGE edges[32];
+	uint64_t cap_nodes;
+	LWT_ISO_EDGE *edges;
 	uint64_t nedges;
+	uint64_t cap_edges;
+	LWT_ISO_FACE *faces;
+	uint64_t nfaces;
+	uint64_t cap_faces;
 	LWT_ELEMID next_node_id;
 	LWT_ELEMID next_edge_id;
+	LWT_ELEMID next_face_id;
 } MockMaxEdgesCtx;
 
 typedef struct {
@@ -666,6 +672,12 @@ me_insertNodes(const LWT_BE_TOPOLOGY *t, LWT_ISO_NODE *nodes, uint64_t numelems)
 	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
 	for (uint64_t i = 0; i < numelems; i++)
 	{
+		if (m->nnodes == m->cap_nodes)
+		{
+			m->cap_nodes = m->cap_nodes ? m->cap_nodes * 2 : 64;
+			m->nodes = m->nodes ? lwrealloc(m->nodes, sizeof(LWT_ISO_NODE) * m->cap_nodes)
+					    : lwalloc(sizeof(LWT_ISO_NODE) * m->cap_nodes);
+		}
 		if (nodes[i].node_id == -1)
 			nodes[i].node_id = m->next_node_id++;
 		m->nodes[m->nnodes] = nodes[i];
@@ -758,6 +770,12 @@ me_insertEdges(const LWT_BE_TOPOLOGY *t, LWT_ISO_EDGE *edges, uint64_t numelems)
 	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
 	for (uint64_t i = 0; i < numelems; i++)
 	{
+		if (m->nedges == m->cap_edges)
+		{
+			m->cap_edges = m->cap_edges ? m->cap_edges * 2 : 64;
+			m->edges = m->edges ? lwrealloc(m->edges, sizeof(LWT_ISO_EDGE) * m->cap_edges)
+					    : lwalloc(sizeof(LWT_ISO_EDGE) * m->cap_edges);
+		}
 		if (edges[i].edge_id == -1)
 			edges[i].edge_id = m->next_edge_id++;
 		m->edges[m->nedges] = edges[i];
@@ -821,6 +839,16 @@ me_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *t, LWT_ELEMID se, LWT_ELEMID e
 	(void)se;
 	(void)e1;
 	(void)e2;
+	return 1;
+}
+
+static int
+me_updateTopoGeomFaceSplit(const LWT_BE_TOPOLOGY *t, LWT_ELEMID sf, LWT_ELEMID f1, LWT_ELEMID f2)
+{
+	(void)t;
+	(void)sf;
+	(void)f1;
+	(void)f2;
 	return 1;
 }
 
@@ -979,22 +1007,192 @@ me_getClosestEdge(const LWT_BE_TOPOLOGY *t, const LWPOINT *pt, uint64_t *numelem
 static LWT_ISO_FACE *
 me_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *t, const GBOX *box, uint64_t *numelems, int fields, int limit)
 {
-	(void)t;
-	(void)box;
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_FACE *res;
+	uint64_t outn = 0;
 	(void)fields;
 	(void)limit;
-	*numelems = 0;
-	return NULL;
+	if (!m->nfaces)
+	{
+		*numelems = 0;
+		return NULL;
+	}
+	res = lwalloc(sizeof(LWT_ISO_FACE) * m->nfaces);
+	for (uint64_t i = 0; i < m->nfaces; i++)
+	{
+		if (m->faces[i].face_id == 0)
+			continue;
+		if (!box || !m->faces[i].mbr || gbox_overlaps_2d(box, m->faces[i].mbr))
+		{
+			res[outn].face_id = m->faces[i].face_id;
+			if (m->faces[i].mbr)
+			{
+				res[outn].mbr = lwalloc(sizeof(GBOX));
+				*res[outn].mbr = *m->faces[i].mbr;
+			}
+			else
+			{
+				res[outn].mbr = NULL;
+			}
+			outn++;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
 }
 
 static LWT_ISO_FACE *
 me_getFaceById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
 {
-	(void)t;
-	(void)ids;
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	uint64_t req = *numelems, outn = 0;
+	LWT_ISO_FACE *res;
 	(void)fields;
-	*numelems = 0;
-	return NULL;
+	if (!m->nfaces || !req)
+	{
+		*numelems = 0;
+		return NULL;
+	}
+	res = lwalloc(sizeof(LWT_ISO_FACE) * req);
+	for (uint64_t i = 0; i < req; i++)
+	{
+		for (uint64_t j = 0; j < m->nfaces; j++)
+		{
+			if (m->faces[j].face_id == ids[i])
+			{
+				res[outn].face_id = m->faces[j].face_id;
+				if (m->faces[j].mbr)
+				{
+					res[outn].mbr = lwalloc(sizeof(GBOX));
+					*res[outn].mbr = *m->faces[j].mbr;
+				}
+				else
+				{
+					res[outn].mbr = NULL;
+				}
+				outn++;
+				break;
+			}
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static int
+me_insertFaces(const LWT_BE_TOPOLOGY *t, LWT_ISO_FACE *faces, uint64_t numelems)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	for (uint64_t i = 0; i < numelems; i++)
+	{
+		if (m->nfaces == m->cap_faces)
+		{
+			m->cap_faces = m->cap_faces ? m->cap_faces * 2 : 16;
+			m->faces = m->faces ? lwrealloc(m->faces, sizeof(LWT_ISO_FACE) * m->cap_faces)
+					    : lwalloc(sizeof(LWT_ISO_FACE) * m->cap_faces);
+		}
+		if (faces[i].face_id == -1)
+			faces[i].face_id = m->next_face_id++;
+		m->faces[m->nfaces].face_id = faces[i].face_id;
+		if (faces[i].mbr)
+		{
+			m->faces[m->nfaces].mbr = lwalloc(sizeof(GBOX));
+			*m->faces[m->nfaces].mbr = *faces[i].mbr;
+		}
+		else
+		{
+			m->faces[m->nfaces].mbr = NULL;
+		}
+		m->nfaces++;
+	}
+	return (int)numelems;
+}
+
+static uint64_t
+me_updateFacesById(const LWT_BE_TOPOLOGY *t, const LWT_ISO_FACE *faces, uint64_t numfaces)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	for (uint64_t i = 0; i < numfaces; i++)
+	{
+		for (uint64_t j = 0; j < m->nfaces; j++)
+		{
+			if (m->faces[j].face_id == faces[i].face_id && faces[i].mbr)
+			{
+				if (!m->faces[j].mbr)
+					m->faces[j].mbr = lwalloc(sizeof(GBOX));
+				*m->faces[j].mbr = *faces[i].mbr;
+			}
+		}
+	}
+	return numfaces;
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeByFace(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ELEMID fid = ids[0];
+	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
+	uint64_t outn = 0;
+	(void)fields;
+	for (uint64_t i = 0; i < m->nedges; i++)
+	{
+		if (m->edges[i].face_left == fid || m->edges[i].face_right == fid)
+		{
+			const GBOX *eb = lwgeom_get_bbox(lwline_as_lwgeom(m->edges[i].geom));
+			if (box && eb && !gbox_overlaps_2d(box, eb))
+				continue;
+			res[outn] = m->edges[i];
+			res[outn].geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[i].geom)));
+			outn++;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static LWT_ISO_NODE *
+me_getNodeByFace(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ELEMID fid = ids[0];
+	LWT_ISO_NODE *res = lwalloc(sizeof(LWT_ISO_NODE) * (m->nnodes ? m->nnodes : 1));
+	uint64_t outn = 0;
+	(void)fields;
+	for (uint64_t i = 0; i < m->nnodes; i++)
+	{
+		if (m->nodes[i].containing_face == fid)
+		{
+			const GBOX *nb = lwgeom_get_bbox(lwpoint_as_lwgeom(m->nodes[i].geom));
+			if (box && nb && !gbox_overlaps_2d(box, nb))
+				continue;
+			res[outn] = m->nodes[i];
+			res[outn].geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)));
+			outn++;
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
 }
 
 static LWT_ELEMID *
@@ -1036,12 +1234,97 @@ me_getRingEdges(const LWT_BE_TOPOLOGY *t, LWT_ELEMID edge, uint64_t *numedges, i
 }
 
 static void
+me_ctx_init(MockMaxEdgesCtx *m, bool with_universe)
+{
+	memset(m, 0, sizeof(*m));
+	m->next_node_id = 1;
+	m->next_edge_id = 1;
+	m->next_face_id = 1;
+	if (with_universe)
+	{
+		m->cap_faces = 16;
+		m->faces = lwalloc(sizeof(LWT_ISO_FACE) * m->cap_faces);
+		m->faces[0].face_id = 0;
+		m->faces[0].mbr = NULL;
+		m->nfaces = 1;
+	}
+}
+
+static void
 me_ctx_free(MockMaxEdgesCtx *m)
 {
 	for (uint64_t i = 0; i < m->nnodes; i++)
 		lwpoint_free(m->nodes[i].geom);
 	for (uint64_t i = 0; i < m->nedges; i++)
 		lwline_free(m->edges[i].geom);
+	for (uint64_t i = 0; i < m->nfaces; i++)
+	{
+		if (m->faces[i].mbr)
+			lwfree(m->faces[i].mbr);
+	}
+	if (m->nodes)
+		lwfree(m->nodes);
+	if (m->edges)
+		lwfree(m->edges);
+	if (m->faces)
+		lwfree(m->faces);
+}
+
+static void
+me_setup_topo(LWT_BE_CALLBACKS *cb,
+	      LWT_BE_IFACE *iface,
+	      MockMaxEdgesCtx *ctx,
+	      MockMaxEdgesTopo *be_topo,
+	      LWT_TOPOLOGY *topo,
+	      bool with_universe)
+{
+	memset(cb, 0, sizeof(*cb));
+	cb->lastErrorMessage = me_lastErrorMessage;
+	cb->getNodeById = me_getNodeById;
+	cb->getNodeWithinDistance2D = me_getNodeWithinDistance2D;
+	cb->insertNodes = me_insertNodes;
+	cb->getEdgeById = me_getEdgeById;
+	cb->getEdgeWithinDistance2D = me_getEdgeWithinDistance2D;
+	cb->getNextEdgeId = me_getNextEdgeId;
+	cb->insertEdges = me_insertEdges;
+	cb->updateEdges = me_updateEdges;
+	cb->updateEdgesById = me_updateEdgesById;
+	cb->updateTopoGeomEdgeSplit = me_updateTopoGeomEdgeSplit;
+	cb->updateTopoGeomFaceSplit = me_updateTopoGeomFaceSplit;
+	cb->getNodeWithinBox2D = me_getNodeWithinBox2D;
+	cb->getEdgeWithinBox2D = me_getEdgeWithinBox2D;
+	cb->getEdgeByNode = me_getEdgeByNode;
+	cb->getEdgeByFace = me_getEdgeByFace;
+	cb->getNodeByFace = me_getNodeByFace;
+	cb->updateNodes = me_updateNodes;
+	cb->updateNodesById = me_updateNodesById;
+	cb->getClosestEdge = me_getClosestEdge;
+	cb->getFaceWithinBox2D = me_getFaceWithinBox2D;
+	cb->getFaceById = me_getFaceById;
+	cb->insertFaces = me_insertFaces;
+	cb->updateFacesById = me_updateFacesById;
+	cb->getRingEdges = me_getRingEdges;
+	iface->data = NULL;
+	iface->cb = cb;
+
+	me_ctx_init(ctx, with_universe);
+	be_topo->m = ctx;
+	topo->be_iface = iface;
+	topo->be_topo = (LWT_BE_TOPOLOGY *)be_topo;
+	topo->srid = SRID_UNKNOWN;
+	topo->precision = 0.0;
+	topo->hasZ = 0;
+}
+
+static LWLINE *
+me_make_seg(double x1, double y1, double x2, double y2)
+{
+	POINTARRAY *pa = ptarray_construct_empty(0, 0, 2);
+	POINT4D p1 = {x1, y1, 0.0, 0.0};
+	POINT4D p2 = {x2, y2, 0.0, 0.0};
+	ptarray_append_point(pa, &p1, LW_TRUE);
+	ptarray_append_point(pa, &p2, LW_TRUE);
+	return lwline_construct(SRID_UNKNOWN, NULL, pa);
 }
 
 static void
@@ -1053,30 +1336,6 @@ test_lwt_AddLine_max_edges_resplit(void)
 	LWLINE *l2 = (LWLINE *)lwgeom_from_text("LINESTRING(9.9 60.5,10.000000000000002 60.5)");
 	LWLINE *l3 = (LWLINE *)lwgeom_from_text("LINESTRING(9 61,11 60.00000000000002)");
 
-	memset(&cb, 0, sizeof(cb));
-	cb.lastErrorMessage = me_lastErrorMessage;
-	cb.getNodeById = me_getNodeById;
-	cb.getNodeWithinDistance2D = me_getNodeWithinDistance2D;
-	cb.insertNodes = me_insertNodes;
-	cb.getEdgeById = me_getEdgeById;
-	cb.getEdgeWithinDistance2D = me_getEdgeWithinDistance2D;
-	cb.getNextEdgeId = me_getNextEdgeId;
-	cb.insertEdges = me_insertEdges;
-	cb.updateEdges = me_updateEdges;
-	cb.updateEdgesById = me_updateEdgesById;
-	cb.updateTopoGeomEdgeSplit = me_updateTopoGeomEdgeSplit;
-	cb.getNodeWithinBox2D = me_getNodeWithinBox2D;
-	cb.getEdgeWithinBox2D = me_getEdgeWithinBox2D;
-	cb.getEdgeByNode = me_getEdgeByNode;
-	cb.updateNodes = me_updateNodes;
-	cb.updateNodesById = me_updateNodesById;
-	cb.getClosestEdge = me_getClosestEdge;
-	cb.getFaceWithinBox2D = me_getFaceWithinBox2D;
-	cb.getFaceById = me_getFaceById;
-	cb.getRingEdges = me_getRingEdges;
-	iface.data = NULL;
-	iface.cb = &cb;
-
 	for (int max_edges = 2; max_edges <= 3; max_edges++)
 	{
 		MockMaxEdgesCtx ctx;
@@ -1085,16 +1344,7 @@ test_lwt_AddLine_max_edges_resplit(void)
 		LWT_ELEMID *ids;
 		int nedges = 0;
 
-		memset(&ctx, 0, sizeof(ctx));
-		ctx.next_node_id = 1;
-		ctx.next_edge_id = 1;
-		be_topo.m = &ctx;
-
-		topo.be_iface = &iface;
-		topo.be_topo = (LWT_BE_TOPOLOGY *)&be_topo;
-		topo.srid = SRID_UNKNOWN;
-		topo.precision = 0.0;
-		topo.hasZ = 0;
+		me_setup_topo(&cb, &iface, &ctx, &be_topo, &topo, false);
 
 		ids = lwt_AddLine(&topo, l1, 0.0, &nedges, -1);
 		CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
@@ -1130,6 +1380,280 @@ test_lwt_AddLine_max_edges_resplit(void)
 	lwline_free(l3);
 }
 
+static void
+test_lwt_AddFaceSplit_ring_index(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	MockMaxEdgesCtx ctx;
+	MockMaxEdgesTopo be_topo;
+	LWT_TOPOLOGY topo;
+
+	/*
+	 * Case 1: Face split with single-sided boundary edges, a double-sided
+	 * dangling excursion edge (+eid and -eid in the same ring), and isolated
+	 * nodes inside vs outside the split ring.
+	 */
+	me_setup_topo(&cb, &iface, &ctx, &be_topo, &topo, true);
+	{
+		LWT_ELEMID n0 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 0.0, 0.0), 1);
+		LWT_ELEMID n1 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 5.0, 0.0), 1);
+		LWT_ELEMID n2 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 10.0, 0.0), 1);
+		LWT_ELEMID n3 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 10.0, 10.0), 1);
+		LWT_ELEMID n4 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 5.0, 10.0), 1);
+		LWT_ELEMID n5 = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 0.0, 10.0), 1);
+		LWLINE *segs[6];
+		LWT_ELEMID nids[6] = {n0, n1, n2, n3, n4, n5};
+		double xs[6] = {0.0, 5.0, 10.0, 10.0, 5.0, 0.0};
+		double ys[6] = {0.0, 0.0, 0.0, 10.0, 10.0, 10.0};
+
+		for (uint32_t i = 0; i < 6; ++i)
+		{
+			uint32_t j = (i + 1) % 6;
+			segs[i] = me_make_seg(xs[i], ys[i], xs[j], ys[j]);
+			CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo, nids[i], nids[j], segs[i], 1) > 0);
+			lwline_free(segs[i]);
+		}
+		CU_ASSERT_EQUAL(ctx.nfaces, 2); /* universe 0 + face 1 */
+
+		/* Dangling excursion edge inside face 1 */
+		LWT_ELEMID n_tip = lwt_AddIsoNode(&topo, 1, lwpoint_make2d(SRID_UNKNOWN, 2.0, 5.0), 1);
+		LWLINE *dang = me_make_seg(0.0, 0.0, 2.0, 5.0);
+		LWT_ELEMID dang_eid = lwt_AddEdgeModFace(&topo, n0, n_tip, dang, 1);
+		lwline_free(dang);
+		CU_ASSERT_TRUE_FATAL(dang_eid > 0);
+		CU_ASSERT_EQUAL(ctx.edges[dang_eid - 1].face_left, 1);
+		CU_ASSERT_EQUAL(ctx.edges[dang_eid - 1].face_right, 1);
+
+		/* Isolated nodes: one on left half (moves to face 2), one on right half (stays face 1) */
+		LWT_ELEMID iso_left = lwt_AddIsoNode(&topo, 1, lwpoint_make2d(SRID_UNKNOWN, 3.0, 8.0), 1);
+		LWT_ELEMID iso_right = lwt_AddIsoNode(&topo, 1, lwpoint_make2d(SRID_UNKNOWN, 8.0, 8.0), 1);
+
+		/* Split face 1 with chord (5, 0) -> (5, 10) */
+		LWLINE *chord = me_make_seg(5.0, 0.0, 5.0, 10.0);
+		LWT_ELEMID chord_eid = lwt_AddEdgeModFace(&topo, n1, n4, chord, 1);
+		lwline_free(chord);
+		CU_ASSERT_TRUE_FATAL(chord_eid > 0);
+		CU_ASSERT_EQUAL(ctx.nfaces, 3);
+
+		/* Both sides of the dangling excursion edge must now reference face 2 */
+		CU_ASSERT_EQUAL(ctx.edges[dang_eid - 1].face_left, 2);
+		CU_ASSERT_EQUAL(ctx.edges[dang_eid - 1].face_right, 2);
+
+		/* Left boundary edges moved to face 2 while keeping universe face 0 intact */
+		CU_ASSERT_EQUAL(ctx.edges[0].face_left, 2);
+		CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
+		CU_ASSERT_EQUAL(ctx.edges[4].face_left, 2);
+		CU_ASSERT_EQUAL(ctx.edges[4].face_right, 0);
+		CU_ASSERT_EQUAL(ctx.edges[5].face_left, 2);
+		CU_ASSERT_EQUAL(ctx.edges[5].face_right, 0);
+
+		/* Right boundary edges stay on face 1 and universe face 0 */
+		CU_ASSERT_EQUAL(ctx.edges[1].face_left, 1);
+		CU_ASSERT_EQUAL(ctx.edges[1].face_right, 0);
+		CU_ASSERT_EQUAL(ctx.edges[2].face_left, 1);
+		CU_ASSERT_EQUAL(ctx.edges[2].face_right, 0);
+		CU_ASSERT_EQUAL(ctx.edges[3].face_left, 1);
+		CU_ASSERT_EQUAL(ctx.edges[3].face_right, 0);
+
+		/* Isolated nodes updated accurately */
+		CU_ASSERT_EQUAL(ctx.nodes[iso_left - 1].containing_face, 2);
+		CU_ASSERT_EQUAL(ctx.nodes[iso_right - 1].containing_face, 1);
+
+		/* Verify geometry of both faces */
+		LWGEOM *f1 = lwt_GetFaceGeometry(&topo, 1);
+		LWGEOM *f2 = lwt_GetFaceGeometry(&topo, 2);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(f1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(f2);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(f1), 50.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(f2), 50.0, 1e-9);
+		lwgeom_free(f1);
+		lwgeom_free(f2);
+	}
+	me_ctx_free(&ctx);
+
+	/*
+	 * Case 2: Large subdivided ring (500 edges) split down the middle,
+	 * triggering heap-allocated ring edge index (> LWT_RING_EDGE_STACK_CAP).
+	 */
+	me_setup_topo(&cb, &iface, &ctx, &be_topo, &topo, true);
+	{
+		const uint32_t n_top = 250;
+		const uint32_t n_bot = 248;
+		LWT_ELEMID first = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, 0.0, 0.0), 1);
+		LWT_ELEMID prev = first;
+		LWT_ELEMID mid_top = -1;
+		LWT_ELEMID mid_bot = -1;
+		double xprev = 0.0;
+		double yprev = 0.0;
+
+		for (uint32_t i = 1; i <= n_top; ++i)
+		{
+			double x = (double)i;
+			LWT_ELEMID cur = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, x, 0.0), 1);
+			LWLINE *seg = me_make_seg(xprev, yprev, x, 0.0);
+			CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo, prev, cur, seg, 1) > 0);
+			lwline_free(seg);
+			if (i == n_top / 2)
+				mid_top = cur;
+			prev = cur;
+			xprev = x;
+		}
+		{
+			LWT_ELEMID cur = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, (double)n_top, 10.0), 1);
+			LWLINE *seg = me_make_seg(xprev, 0.0, (double)n_top, 10.0);
+			CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo, prev, cur, seg, 1) > 0);
+			lwline_free(seg);
+			prev = cur;
+			xprev = (double)n_top;
+			yprev = 10.0;
+		}
+		for (uint32_t i = 1; i <= n_bot; ++i)
+		{
+			double x = (double)n_top * (1.0 - (double)i / (double)n_bot);
+			LWT_ELEMID cur = lwt_AddIsoNode(&topo, 0, lwpoint_make2d(SRID_UNKNOWN, x, 10.0), 1);
+			LWLINE *seg = me_make_seg(xprev, yprev, x, 10.0);
+			CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo, prev, cur, seg, 1) > 0);
+			lwline_free(seg);
+			if (i == n_bot / 2)
+				mid_bot = cur;
+			prev = cur;
+			xprev = x;
+		}
+		{
+			LWLINE *seg = me_make_seg(xprev, yprev, 0.0, 0.0);
+			CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo, prev, first, seg, 1) > 0);
+			lwline_free(seg);
+		}
+		CU_ASSERT_EQUAL(ctx.nedges, 500);
+		CU_ASSERT_EQUAL(ctx.nfaces, 2);
+
+		const POINT2D *pt_top = getPoint2d_cp(ctx.nodes[mid_top - 1].geom->point, 0);
+		const POINT2D *pt_bot = getPoint2d_cp(ctx.nodes[mid_bot - 1].geom->point, 0);
+		LWLINE *chord = me_make_seg(pt_top->x, pt_top->y, pt_bot->x, pt_bot->y);
+		LWT_ELEMID chord_eid = lwt_AddEdgeModFace(&topo, mid_top, mid_bot, chord, 1);
+		lwline_free(chord);
+		CU_ASSERT_TRUE_FATAL(chord_eid > 0);
+		CU_ASSERT_EQUAL(ctx.nfaces, 3);
+
+		LWGEOM *f1 = lwt_GetFaceGeometry(&topo, 1);
+		LWGEOM *f2 = lwt_GetFaceGeometry(&topo, 2);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(f1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(f2);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(f1) + lwgeom_area(f2), 2500.0, 1e-6);
+		lwgeom_free(f1);
+		lwgeom_free(f2);
+	}
+	me_ctx_free(&ctx);
+}
+
+static void
+test_lwt_NodedEndpoints_hash_cache(void)
+{
+	_lwt_NodedEndpoints seen = {0};
+	POINT2D p_pos = {0.0, 0.0};
+	POINT2D p_negx = {copysign(0.0, -1.0), 0.0};
+	POINT2D p_negy = {0.0, copysign(0.0, -1.0)};
+	POINT2D p_negxy = {copysign(0.0, -1.0), copysign(0.0, -1.0)};
+	POINT2D p_nan = {NAN, 1.0};
+	POINT2D p_miss = {999.0, 999.0};
+
+	/* -0.0 and +0.0 equivalence and first-node preservation */
+	_lwt_NodedEndpointsAdd(&seen, &p_negxy, 42);
+	CU_ASSERT_EQUAL(seen.count, 1);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_pos), 42);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_negx), 42);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_negy), 42);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_negxy), 42);
+	CU_ASSERT_TRUE(_lwt_NodedEndpointsHasNode(&seen, 42));
+
+	_lwt_NodedEndpointsAdd(&seen, &p_pos, 99);
+	CU_ASSERT_EQUAL(seen.count, 1);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_pos), 42);
+	CU_ASSERT_FALSE(_lwt_NodedEndpointsHasNode(&seen, 99));
+
+	/* NaN coordinates follow p2d_same (never match) */
+	_lwt_NodedEndpointsAdd(&seen, &p_nan, 77);
+	CU_ASSERT_EQUAL(seen.count, 1);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_nan), 0);
+
+	/* Hash resize across 400 endpoints (capacity grows past 512 to maintain <= 0.7 load) */
+	for (uint32_t i = 0; i < 400; ++i)
+	{
+		POINT2D pt = {(double)(i + 1) * 1.25, (double)((i % 13) + 1) * 0.5};
+		_lwt_NodedEndpointsAdd(&seen, &pt, (LWT_ELEMID)(i + 100));
+	}
+	CU_ASSERT_EQUAL(seen.count, 401);
+	CU_ASSERT_TRUE(seen.capacity >= 1024);
+
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_negxy), 42);
+	CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &p_miss), 0);
+	for (uint32_t i = 0; i < 400; ++i)
+	{
+		POINT2D pt = {(double)(i + 1) * 1.25, (double)((i % 13) + 1) * 0.5};
+		CU_ASSERT_EQUAL(_lwt_NodedEndpointsFind(&seen, &pt), (LWT_ELEMID)(i + 100));
+		CU_ASSERT_TRUE(_lwt_NodedEndpointsHasNode(&seen, (LWT_ELEMID)(i + 100)));
+	}
+
+	_lwt_NodedEndpointsFree(&seen);
+	CU_ASSERT_PTR_NULL(seen.slots);
+	CU_ASSERT_PTR_NULL(seen.node_slots);
+	CU_ASSERT_EQUAL(seen.count, 0);
+	CU_ASSERT_EQUAL(seen.capacity, 0);
+}
+
+static void
+test_lwt_AddLine_many_parallel_edges(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	const uint32_t n_parallel = 80;
+	MockMaxEdgesCtx ctx_fwd, ctx_rev;
+	MockMaxEdgesTopo be_fwd, be_rev;
+	LWT_TOPOLOGY topo_fwd, topo_rev;
+
+	me_setup_topo(&cb, &iface, &ctx_fwd, &be_fwd, &topo_fwd, true);
+	me_setup_topo(&cb, &iface, &ctx_rev, &be_rev, &topo_rev, true);
+
+	/* Parallel vertical edges at x = 0..79, including x = 0 crossed at y = +/-0.0 */
+	for (uint32_t i = 0; i < n_parallel; ++i)
+	{
+		double x = (double)i;
+		LWLINE *seg = me_make_seg(x, -5.0, x, 5.0);
+		LWT_ELEMID n1 = lwt_AddIsoNode(&topo_fwd, 0, lwpoint_make2d(SRID_UNKNOWN, x, -5.0), 1);
+		LWT_ELEMID n2 = lwt_AddIsoNode(&topo_fwd, 0, lwpoint_make2d(SRID_UNKNOWN, x, 5.0), 1);
+		CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo_fwd, n1, n2, seg, 1) > 0);
+		n1 = lwt_AddIsoNode(&topo_rev, 0, lwpoint_make2d(SRID_UNKNOWN, x, -5.0), 1);
+		n2 = lwt_AddIsoNode(&topo_rev, 0, lwpoint_make2d(SRID_UNKNOWN, x, 5.0), 1);
+		CU_ASSERT_TRUE_FATAL(lwt_AddEdgeModFace(&topo_rev, n1, n2, seg, 1) > 0);
+		lwline_free(seg);
+	}
+
+	LWLINE *cross_fwd = me_make_seg(-1.0, 0.0, (double)n_parallel, 0.0);
+	LWLINE *cross_rev = me_make_seg((double)n_parallel, copysign(0.0, -1.0), -1.0, copysign(0.0, -1.0));
+	int nedges_fwd = 0;
+	int nedges_rev = 0;
+	LWT_ELEMID *ids_fwd = lwt_AddLine(&topo_fwd, cross_fwd, 0.0, &nedges_fwd, -1);
+	LWT_ELEMID *ids_rev = lwt_AddLine(&topo_rev, cross_rev, 0.0, &nedges_rev, -1);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids_fwd);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids_rev);
+	CU_ASSERT_EQUAL(nedges_fwd, (int)(n_parallel + 1));
+	CU_ASSERT_EQUAL(nedges_rev, (int)(n_parallel + 1));
+	/* Order-independent node reuse: 2*80 original + 80 crossing + 2 line endpoints = 242 */
+	CU_ASSERT_EQUAL(ctx_fwd.nnodes, 3 * n_parallel + 2);
+	CU_ASSERT_EQUAL(ctx_rev.nnodes, 3 * n_parallel + 2);
+	CU_ASSERT_EQUAL(ctx_fwd.nedges, 3 * n_parallel + 1);
+	CU_ASSERT_EQUAL(ctx_rev.nedges, 3 * n_parallel + 1);
+
+	lwfree(ids_fwd);
+	lwfree(ids_rev);
+	lwline_free(cross_fwd);
+	lwline_free(cross_rev);
+	me_ctx_free(&ctx_fwd);
+	me_ctx_free(&ctx_rev);
+}
+
 static int
 topo_suite_init(void)
 {
@@ -1147,4 +1671,7 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_EdgeMoveWillHitStagedEdges);
 	PG_ADD_TEST(suite, test_lwt_node_line_with_edges_cross_corner);
 	PG_ADD_TEST(suite, test_lwt_AddLine_max_edges_resplit);
+	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_ring_index);
+	PG_ADD_TEST(suite, test_lwt_NodedEndpoints_hash_cache);
+	PG_ADD_TEST(suite, test_lwt_AddLine_many_parallel_edges);
 }
