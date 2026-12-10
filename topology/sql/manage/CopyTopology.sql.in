@@ -90,7 +90,7 @@ BEGIN
     FOR rec IN
       SELECT * FROM topology.layer
       WHERE topology_id = oldtopo_id
-      ORDER BY COALESCE(child_id, 0), layer_id
+      ORDER BY level ASC, layer_id ASC
     LOOP
       INSERT INTO topology.layer (topology_id, layer_id, feature_type,
         level, child_id, schema_name, table_name, feature_column)
@@ -124,6 +124,13 @@ BEGIN
       ) USING rec.layer_id;
 
     END LOOP;
+
+    -- Mirror destination layer_id_seq from source
+    EXECUTE format(
+      'SELECT setval(%L::regclass, s.last_value, s.is_called) FROM %I.layer_id_seq AS s',
+      format('%I.layer_id_seq', newtopo),
+      atopology
+    );
   END IF;
 
   RETURN newtopo_id;

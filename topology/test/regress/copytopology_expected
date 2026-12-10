@@ -20,7 +20,7 @@ layers|6
 "CITY_data_UP_down".node_node_id_seq|22|t
 "CITY_data_UP_down".edge_data_edge_id_seq|26|t
 "CITY_data_UP_down".face_face_id_seq|9|t
-"CITY_data_UP_down".layer_id_seq|1|f
+"CITY_data_UP_down".layer_id_seq|6|t
 "CITY_data_UP_down".topogeo_s_1|9|t
 "CITY_data_UP_down".topogeo_s_2|8|t
 "CITY_data_UP_down".topogeo_s_3|8|t
@@ -75,6 +75,36 @@ t
 #2184.4|t|t
 copy_hier_match|6|t
 copy_hier_empty|SRID=4326;MULTIPOLYGON EMPTY
+copy_add_layer|7
+empty_create|t
+empty_copy|t
+empty_seq|1|f
+empty_add_layer|1
+Topology 'empty_dst' dropped
+Topology 'empty_src' dropped
+hier_create|t
+hier_node|1
+hier_l_base|100
+hier_l_mid|10
+hier_l_parent|20
+hier_l_mid_sib|30
+hier_l_base_sib|105
+hier_l_empty_child|40
+hier_l_parent_empty|50
+hier_copy|t
+hier_layers|40|0|
+hier_layers|100|0|
+hier_layers|105|0|
+hier_layers|10|1|100
+hier_layers|30|1|100
+hier_layers|50|1|40
+hier_layers|20|2|10
+hier_rel_diff|0
+hier_parent_geom|SRID=4326;MULTIPOINT(0 0)
+hier_seq|107|t
+hier_add_layer|108
+Topology 'hier_dst' dropped
+Topology 'hier_src' dropped
 Topology 'city_data_primitives' dropped
 Topology 'CITY_data_UP_down' dropped
 Topology 'city_data' dropped
