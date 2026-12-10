@@ -713,6 +713,22 @@ cb_lastErrorMessage(const LWT_BE_DATA *be)
 	return be->lastErrorMsg;
 }
 
+static bool
+prepare_kept_plan(SPIPlanPtr *plan, const char *sql, int nargs, Oid *argtypes, const LWT_BE_DATA *be)
+{
+	if (*plan)
+		return true;
+
+	*plan = SPI_prepare(sql, nargs, argtypes);
+	if (!*plan)
+	{
+		cberror(be, "unexpected return (%d) from query preparation: %s", SPI_result, sql);
+		return false;
+	}
+	SPI_keepplan(*plan);
+	return true;
+}
+
 static LWT_BE_TOPOLOGY *
 cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 {
@@ -728,19 +744,10 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 
 	argtypes[0] = CSTRINGOID;
 	sql =
-	    "SELECT id,srid,precision,null::geometry,useslargeids "
+	    "SELECT id,srid,precision,hasz,useslargeids "
 	    "FROM topology.topology WHERE name = $1::varchar";
-	if (!plan) /* prepare on first call */
-	{
-		plan = SPI_prepare(sql, 1, argtypes);
-		if (!plan)
-		{
-			cberror(be, "unexpected return (%d) from query preparation: %s", SPI_result, sql);
-			return NULL;
-		}
-		SPI_keepplan(plan);
-		/* SPI_freeplan to free, eventually */
-	}
+	if (!prepare_kept_plan(&plan, sql, 1, argtypes, be))
+		return NULL;
 
 	/* execute */
 	values[0] = CStringGetDatum(name);
@@ -814,14 +821,17 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 		topo->precision = DatumGetFloat8(dat);
 	}
 
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 4, &isnull);
+	if (!isnull)
+	{
+		topo->hasZ = DatumGetBool(dat);
+	}
+
 	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 5, &isnull);
 	if (!isnull)
 	{
 		topo->usesLargeIDs = DatumGetBool(dat);
 	}
-
-	/* we're dynamically querying geometry type here */
-	topo->geometryOID = TupleDescAttr(SPI_tuptable->tupdesc, 3)->atttypid;
 
 	POSTGIS_DEBUGF(1,
 		       "cb_loadTopologyByName: topo '%s' has "
@@ -832,6 +842,9 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 		       topo->precision);
 
 	SPI_freetuptable(SPI_tuptable);
+
+	postgis_initialize_cache();
+	topo->geometryOID = postgis_oid(GEOMETRYOID);
 
 	((LWT_BE_DATA *)be)->last_loaded_topo = topo;
 
@@ -1605,10 +1618,6 @@ fillEdgeFields(LWT_ISO_EDGE *edge, HeapTuple row, TupleDesc rowdesc, int fields)
 			edge->geom = NULL;
 		}
 	}
-	else
-	{
-		edge->geom = NULL;
-	}
 }
 
 static void
@@ -1769,7 +1778,7 @@ cb_getEdgeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -1831,7 +1840,7 @@ cb_getEdgeByNode(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -1874,6 +1883,7 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		datum_ids[i] = topo->usesLargeIDs ? Int64GetDatum(ids[i]) : Int32GetDatum(ids[i]);
 	}
 	array_ids = construct_array(datum_ids, *numelems, idtype, typlen, typbyval, typalign);
+	pfree(datum_ids);
 
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
@@ -1923,7 +1933,7 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -1978,7 +1988,7 @@ cb_getFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *nu
 		return NULL;
 	}
 
-	faces = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	faces = palloc0(sizeof(*faces) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2465,7 +2475,7 @@ cb_getNodeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(LWT_ISO_NODE) * *numelems);
+	nodes = palloc0(sizeof(LWT_ISO_NODE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2525,7 +2535,7 @@ cb_getNodeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(LWT_ISO_NODE) * *numelems);
+	nodes = palloc0(sizeof(LWT_ISO_NODE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -2537,6 +2547,129 @@ cb_getNodeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	return nodes;
 }
 
+/*
+ * Execute a 2D point-distance SPI query using binary geometry and float8
+ * parameters so tolerance values never round through %g text formatting.
+ */
+static bool
+cb_execPointWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
+			     const char *fn_name,
+			     StringInfo fldsdata,
+			     const char *table_name,
+			     bool point_first,
+			     const char *zero_dist_pred,
+			     const LWPOINT *pt,
+			     double dist,
+			     int64_t limit,
+			     uint64_t *numelems,
+			     bool *handled_exists)
+{
+	MemoryContext oldcontext = CurrentMemoryContext;
+	GSERIALIZED *pts;
+	StringInfoData sqldata;
+	StringInfo sql = &sqldata;
+	Datum values[2];
+	Oid argtypes[2];
+	int nargs = 1;
+	Oid nsp_oid;
+	char *nsp_name;
+	const char *nsp_ident = NULL;
+	int spi_result;
+
+	*handled_exists = false;
+
+	pts = geometry_serialize(lwpoint_as_lwgeom(pt));
+	if (!pts)
+	{
+		pfree(fldsdata->data);
+		cberror(topo->be_data, "%s: could not serialize query point", fn_name);
+		*numelems = UINT64_MAX;
+		return false;
+	}
+
+	postgis_initialize_cache();
+	nsp_oid = postgis_oid(POSTGISNSPOID);
+	nsp_name = OidIsValid(nsp_oid) ? get_namespace_name(nsp_oid) : NULL;
+	if (nsp_name)
+		nsp_ident = quote_identifier(nsp_name);
+
+	initStringInfo(sql);
+	if (limit == -1)
+		appendStringInfoString(sql, "SELECT EXISTS ( SELECT 1");
+	else
+		appendStringInfo(sql, "SELECT %s", fldsdata->data);
+	pfree(fldsdata->data);
+
+	appendStringInfo(sql, " FROM %s.%s WHERE ", topo->quoted_name, table_name);
+	if (nsp_ident)
+		appendStringInfo(sql, "%s.", nsp_ident);
+
+	if (dist)
+	{
+		appendStringInfoString(sql, point_first ? "ST_DWithin($1, geom, $2)" : "ST_DWithin(geom, $1, $2)");
+		values[1] = Float8GetDatum(dist);
+		argtypes[1] = FLOAT8OID;
+		nargs = 2;
+	}
+	else
+	{
+		appendStringInfoString(sql, zero_dist_pred);
+	}
+
+	if (nsp_ident && nsp_ident != nsp_name)
+		pfree(unconstify(char *, nsp_ident));
+	if (nsp_name)
+		pfree(nsp_name);
+
+	if (limit == -1)
+		appendStringInfoString(sql, ")");
+	else if (limit > 0)
+		appendStringInfo(sql, " LIMIT " INT64_FORMAT, limit);
+
+	POSTGIS_DEBUGF(1, "%s: query is: %s", fn_name, sql->data);
+
+	values[0] = PointerGetDatum(pts);
+	argtypes[0] = topo->geometryOID;
+
+	spi_result = SPI_execute_with_args(
+	    sql->data, nargs, argtypes, values, NULL, !topo->be_data->data_changed, limit >= 0 ? limit : 0);
+	MemoryContextSwitchTo(oldcontext);
+	pfree(pts);
+	if (spi_result != SPI_OK_SELECT)
+	{
+		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql->data);
+		pfree(sqldata.data);
+		*numelems = UINT64_MAX;
+		return false;
+	}
+	pfree(sqldata.data);
+
+	POSTGIS_DEBUGF(1,
+		       "%s: query (limited by " INT64_FORMAT ") returned " UINT64_FORMAT " rows",
+		       fn_name,
+		       limit,
+		       SPI_processed);
+	*numelems = SPI_processed;
+	if (!SPI_processed)
+		return true;
+
+	if (limit == -1)
+	{
+		Datum dat;
+		bool isnull = false;
+		bool exists;
+
+		dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+		exists = !isnull && DatumGetBool(dat);
+		*numelems = exists ? 1 : 0;
+		POSTGIS_DEBUGF(1, "%s: exists ? " UINT64_FORMAT, fn_name, *numelems);
+		SPI_freetuptable(SPI_tuptable);
+		*handled_exists = true;
+	}
+
+	return true;
+}
+
 static LWT_ISO_EDGE *
 cb_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 			   const LWPOINT *pt,
@@ -2546,86 +2679,29 @@ cb_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 			   int64_t limit)
 {
 	LWT_ISO_EDGE *edges;
-	int spi_result;
-	int64 elems_requested = limit;
-	char *hexewkb;
-	MemoryContext oldcontext = CurrentMemoryContext;
-	StringInfoData sqldata;
-	StringInfo sql = &sqldata;
-	uint64_t i;
+	StringInfoData fldsdata;
+	bool handled_exists = false;
 
-	initStringInfo(sql);
-	if (elems_requested == -1)
-	{
-		appendStringInfoString(sql, "SELECT EXISTS ( SELECT 1");
-	}
-	else
-	{
-		appendStringInfoString(sql, "SELECT ");
-		addEdgeFields(sql, fields, 0);
-	}
-	appendStringInfo(sql, " FROM %s.edge_data", topo->quoted_name);
-	// TODO: use binary cursor here ?
-	hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(pt), WKB_EXTENDED);
-	if (dist)
-	{
-		appendStringInfo(sql, " WHERE ST_DWithin('%s'::geometry, geom, %g)", hexewkb, dist);
-	}
-	else
-	{
-		appendStringInfo(sql, " WHERE ST_Within('%s'::geometry, geom)", hexewkb);
-	}
-	lwfree(hexewkb);
-	if (elems_requested == -1)
-	{
-		appendStringInfoString(sql, ")");
-	}
-	else if (elems_requested > 0)
-	{
-		appendStringInfo(sql, " LIMIT " INT64_FORMAT, elems_requested);
-	}
-	POSTGIS_DEBUGF(1, "cb_getEdgeWithinDistance2D: query is: %s", sql->data);
-	spi_result = SPI_execute(sql->data, !topo->be_data->data_changed, limit >= 0 ? limit : 0);
-	MemoryContextSwitchTo(oldcontext); /* switch back */
-	if (spi_result != SPI_OK_SELECT)
-	{
-		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql->data);
-		pfree(sqldata.data);
-		*numelems = UINT64_MAX;
+	initStringInfo(&fldsdata);
+	if (limit >= 0)
+		addEdgeFields(&fldsdata, fields, 0);
+
+	if (!cb_execPointWithinDistance2D(topo,
+					  "cb_getEdgeWithinDistance2D",
+					  &fldsdata,
+					  "edge_data",
+					  true,
+					  "ST_Within($1, geom)",
+					  pt,
+					  dist,
+					  limit,
+					  numelems,
+					  &handled_exists) ||
+	    handled_exists || !*numelems)
 		return NULL;
-	}
-	pfree(sqldata.data);
 
-	POSTGIS_DEBUGF(1,
-		       "cb_getEdgeWithinDistance2D: edge query "
-		       "(limited by " INT64_FORMAT ") returned " UINT64_FORMAT " rows",
-		       elems_requested,
-		       SPI_processed);
-	*numelems = SPI_processed;
-	if (!SPI_processed)
-	{
-		return NULL;
-	}
-
-	if (elems_requested == -1)
-	{
-		/* This was an EXISTS query */
-		{
-			Datum dat;
-			bool isnull, exists;
-			dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
-			exists = DatumGetBool(dat);
-			*numelems = exists ? 1 : 0;
-			POSTGIS_DEBUGF(1, "cb_getEdgeWithinDistance2D: exists ? " UINT64_FORMAT, *numelems);
-		}
-
-		SPI_freetuptable(SPI_tuptable);
-
-		return NULL;
-	}
-
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
-	for (i = 0; i < *numelems; ++i)
+	edges = palloc0(sizeof(*edges) * *numelems);
+	for (uint64_t i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
 		fillEdgeFields(&edges[i], row, SPI_tuptable->tupdesc, fields);
@@ -2644,106 +2720,50 @@ cb_getNodeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 			   int fields,
 			   int64_t limit)
 {
-	MemoryContext oldcontext = CurrentMemoryContext;
 	LWT_ISO_NODE *nodes;
-	int spi_result;
-	char *hexewkb;
-	StringInfoData sqldata;
-	StringInfo sql = &sqldata;
-	int64 elems_requested = limit;
-	uint64_t i;
+	StringInfoData fldsdata;
+	bool handled_exists = false;
 
-	initStringInfo(sql);
-	if (elems_requested == -1)
+	initStringInfo(&fldsdata);
+	if (limit >= 0)
 	{
-		appendStringInfoString(sql, "SELECT EXISTS ( SELECT 1");
-	}
-	else
-	{
-		appendStringInfoString(sql, "SELECT ");
 		if (fields)
-			addNodeFields(sql, fields);
+			addNodeFields(&fldsdata, fields);
 		else
 		{
 			char limit_str[LWT_BE_INT64_BUFSIZE];
 			lwpgwarning(
 			    "liblwgeom-topo invoked 'getNodeWithinDistance2D' "
 			    "backend callback with limit=%s and no fields",
-			    lwt_be_int64_to_str(elems_requested, limit_str));
-			appendStringInfo(sql, "*");
+			    lwt_be_int64_to_str(limit, limit_str));
+			appendStringInfoString(&fldsdata, "*");
 		}
 	}
-	appendStringInfo(sql, " FROM %s.node", topo->quoted_name);
-	// TODO: use binary cursor here ?
-	hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(pt), WKB_EXTENDED);
-	if (dist)
-	{
-		appendStringInfo(sql, " WHERE ST_DWithin(geom, '%s'::geometry, %g)", hexewkb, dist);
-	}
-	else
-	{
-		appendStringInfo(sql, " WHERE ST_Equals(geom, '%s'::geometry)", hexewkb);
-	}
-	lwfree(hexewkb);
-	if (elems_requested == -1)
-	{
-		appendStringInfoString(sql, ")");
-	}
-	else if (elems_requested > 0)
-	{
-		appendStringInfo(sql, " LIMIT " INT64_FORMAT, elems_requested);
-	}
-	spi_result = SPI_execute(sql->data, !topo->be_data->data_changed, limit >= 0 ? limit : 0);
-	MemoryContextSwitchTo(oldcontext); /* switch back */
-	if (spi_result != SPI_OK_SELECT)
-	{
-		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql->data);
-		pfree(sqldata.data);
-		*numelems = UINT64_MAX;
+
+	if (!cb_execPointWithinDistance2D(topo,
+					  "cb_getNodeWithinDistance2D",
+					  &fldsdata,
+					  "node",
+					  false,
+					  "ST_Equals(geom, $1)",
+					  pt,
+					  dist,
+					  limit,
+					  numelems,
+					  &handled_exists) ||
+	    handled_exists || !*numelems)
 		return NULL;
-	}
-	pfree(sqldata.data);
 
-	POSTGIS_DEBUGF(1,
-		       "cb_getNodeWithinDistance2D: node query "
-		       "(limited by " INT64_FORMAT ") returned " UINT64_FORMAT " rows",
-		       elems_requested,
-		       SPI_processed);
-	if (!SPI_processed)
+	nodes = palloc0(sizeof(*nodes) * *numelems);
+	for (uint64_t i = 0; i < *numelems; ++i)
 	{
-		*numelems = 0;
-		return NULL;
+		HeapTuple row = SPI_tuptable->vals[i];
+		fillNodeFields(&nodes[i], row, SPI_tuptable->tupdesc, fields);
 	}
 
-	if (elems_requested == -1)
-	{
-		/* This was an EXISTS query */
-		{
-			Datum dat;
-			bool isnull, exists;
-			dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
-			exists = DatumGetBool(dat);
-			*numelems = exists ? 1 : 0;
-		}
+	SPI_freetuptable(SPI_tuptable);
 
-		SPI_freetuptable(SPI_tuptable);
-
-		return NULL;
-	}
-	else
-	{
-		*numelems = SPI_processed;
-		nodes = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
-		for (i = 0; i < *numelems; ++i)
-		{
-			HeapTuple row = SPI_tuptable->vals[i];
-			fillNodeFields(&nodes[i], row, SPI_tuptable->tupdesc, fields);
-		}
-
-		SPI_freetuptable(SPI_tuptable);
-
-		return nodes;
-	}
+	return nodes;
 }
 
 static int
@@ -3411,50 +3431,188 @@ cb_deleteEdges(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *sel_edge, int se
 	return SPI_processed;
 }
 
+static char *
+extract_late_bound_nextval_seq(const char *default_expr)
+{
+	static const char prefix[] = "nextval(('";
+	static const char suffix[] = "'::text)::regclass)";
+	size_t prefix_len = sizeof(prefix) - 1;
+	size_t suffix_len = sizeof(suffix) - 1;
+	size_t expr_len = strlen(default_expr);
+	const char *inner_start;
+	const char *inner_end;
+	char *out;
+	size_t out_idx = 0;
+
+	if (expr_len < prefix_len + suffix_len)
+		return NULL;
+	if (strncmp(default_expr, prefix, prefix_len) != 0)
+		return NULL;
+	if (strcmp(default_expr + expr_len - suffix_len, suffix) != 0)
+		return NULL;
+
+	inner_start = default_expr + prefix_len;
+	inner_end = default_expr + expr_len - suffix_len;
+	out = palloc(inner_end - inner_start + 1);
+	for (const char *p = inner_start; p < inner_end; ++p)
+	{
+		if (*p == '\'')
+		{
+			/* Reject unescaped single quotes inside the literal argument. */
+			if (p + 1 >= inner_end || p[1] != '\'')
+			{
+				pfree(out);
+				return NULL;
+			}
+			++p;
+		}
+		out[out_idx++] = *p;
+	}
+	out[out_idx] = '\0';
+	return out;
+}
+
 static LWT_ELEMID
 cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 {
 	MemoryContext oldcontext = CurrentMemoryContext;
 	int spi_result;
-	StringInfoData sqldata;
-	StringInfo sql = &sqldata;
 	bool isnull;
 	Datum dat;
+	Datum values[1];
+	Oid lookup_argtypes[1] = {TEXTOID};
+	Oid oid_argtypes[1] = {REGCLASSOID};
+	Oid seq_oid = InvalidOid;
+	bool is_identity = false;
+	int64 seq_count = 0;
+	char *seq_name = NULL;
 	LWT_ELEMID edge_id;
-	char *quoted_schema;
+	static SPIPlanPtr lookup_plan = NULL;
+	static SPIPlanPtr nextval_oid_plan = NULL;
+	static SPIPlanPtr nextval_text_plan = NULL;
+	static const char lookup_sql[] =
+	    "SELECT "
+	    "  a.attidentity <> '', "
+	    "  CASE WHEN a.attidentity <> '' THEN count(DISTINCT si.oid) ELSE count(DISTINCT s.oid) END, "
+	    "  CASE WHEN a.attidentity <> '' THEN min(si.oid) ELSE min(s.oid) END, "
+	    "  pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) "
+	    "FROM pg_catalog.pg_namespace n "
+	    "JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid "
+	    "JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid "
+	    "LEFT JOIN pg_catalog.pg_depend di "
+	    "  ON a.attidentity <> '' "
+	    " AND di.classid = 'pg_catalog.pg_class'::regclass "
+	    " AND di.refclassid = 'pg_catalog.pg_class'::regclass "
+	    " AND di.refobjid = c.oid "
+	    " AND di.refobjsubid = a.attnum "
+	    " AND di.deptype = 'i' "
+	    "LEFT JOIN pg_catalog.pg_class si ON si.oid = di.objid AND si.relkind = 'S' "
+	    "LEFT JOIN pg_catalog.pg_attrdef ad "
+	    "  ON a.attidentity = '' "
+	    " AND ad.adrelid = c.oid "
+	    " AND ad.adnum = a.attnum "
+	    "LEFT JOIN pg_catalog.pg_depend d "
+	    "  ON d.classid = 'pg_catalog.pg_attrdef'::regclass "
+	    " AND d.objid = ad.oid "
+	    " AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+	    "LEFT JOIN pg_catalog.pg_class s ON s.oid = d.refobjid AND s.relkind = 'S' "
+	    "WHERE n.nspname::text = $1 "
+	    "  AND c.relname = 'edge_data' "
+	    "  AND a.attname = 'edge_id' "
+	    "  AND NOT a.attisdropped "
+	    "GROUP BY a.attidentity, ad.adbin, ad.adrelid";
+	static const char nextval_oid_sql[] = "SELECT pg_catalog.nextval($1)";
+	static const char nextval_text_sql[] = "SELECT pg_catalog.nextval($1::regclass)";
 
 	if (split_tracker_reject_reentrant(topo))
 		return -1;
 
-	initStringInfo(sql);
-	quoted_schema = quote_literal_cstr(topo->name);
-	appendStringInfo(sql,
-			 "SELECT nextval("
-			 "SUBSTRING(col_def, "
-			 "POSITION('(' IN col_def)+2, "
-			 "(POSITION(':' IN col_def)-POSITION('(' IN col_def)-3))"
-			 ") "
-			 "FROM ("
-			 "SELECT pg_get_expr(ad.adbin, ad.adrelid) AS col_def "
-			 "FROM pg_catalog.pg_attrdef ad "
-			 "JOIN pg_catalog.pg_attribute a ON (a.attrelid = ad.adrelid AND a.attnum = ad.adnum) "
-			 "JOIN pg_catalog.pg_class c ON (c.oid = ad.adrelid) "
-			 "JOIN pg_catalog.pg_namespace n ON (n.oid = c.relnamespace) "
-			 "WHERE n.nspname = %s AND c.relname = 'edge_data' "
-			 "AND a.attname = 'edge_id' AND NOT a.attisdropped"
-			 ") s\n",
-			 quoted_schema);
-	/* appendStringInfo copied the value into sql, so release its temporary allocation. */
-	pfree(quoted_schema);
-	spi_result = SPI_execute(sql->data, false, 0);
+	if (!prepare_kept_plan(&lookup_plan, lookup_sql, 1, lookup_argtypes, topo->be_data))
+		return -1;
+
+	values[0] = CStringGetTextDatum(topo->name);
+	spi_result = SPI_execute_plan(lookup_plan, values, NULL, !topo->be_data->data_changed, 1);
+	pfree(DatumGetPointer(values[0]));
 	MemoryContextSwitchTo(oldcontext); /* switch back */
 	if (spi_result != SPI_OK_SELECT)
 	{
-		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql->data);
-		pfree(sqldata.data);
+		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, lookup_sql);
 		return -1;
 	}
-	pfree(sqldata.data);
+
+	if (SPI_processed != 1)
+	{
+		char processed_str[LWT_BE_INT64_BUFSIZE];
+		cberror(
+		    topo->be_data, "processed %s rows, expected 1", lwt_be_uint64_to_str(SPI_processed, processed_str));
+		SPI_freetuptable(SPI_tuptable);
+		return -1;
+	}
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	is_identity = !isnull && DatumGetBool(dat);
+
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull);
+	seq_count = isnull ? 0 : DatumGetInt64(dat);
+	if (seq_count > 1)
+	{
+		SPI_freetuptable(SPI_tuptable);
+		cberror(topo->be_data,
+			"Column %s.edge_data.edge_id default depends on multiple sequences",
+			topo->quoted_name);
+		return -1;
+	}
+
+	if (seq_count == 1)
+	{
+		dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 3, &isnull);
+		if (!isnull)
+			seq_oid = DatumGetObjectId(dat);
+	}
+	else if (!is_identity)
+	{
+		char *default_expr = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 4);
+		if (default_expr)
+		{
+			seq_name = extract_late_bound_nextval_seq(default_expr);
+			pfree(default_expr);
+		}
+	}
+
+	SPI_freetuptable(SPI_tuptable);
+
+	if (OidIsValid(seq_oid))
+	{
+		if (!prepare_kept_plan(&nextval_oid_plan, nextval_oid_sql, 1, oid_argtypes, topo->be_data))
+			return -1;
+		values[0] = ObjectIdGetDatum(seq_oid);
+		spi_result = SPI_execute_plan(nextval_oid_plan, values, NULL, false, 1);
+	}
+	else if (seq_name)
+	{
+		if (!prepare_kept_plan(&nextval_text_plan, nextval_text_sql, 1, lookup_argtypes, topo->be_data))
+		{
+			pfree(seq_name);
+			return -1;
+		}
+		values[0] = CStringGetTextDatum(seq_name);
+		pfree(seq_name);
+		spi_result = SPI_execute_plan(nextval_text_plan, values, NULL, false, 1);
+		pfree(DatumGetPointer(values[0]));
+	}
+	else
+	{
+		cberror(
+		    topo->be_data, "Could not find a sequence dependency for %s.edge_data.edge_id", topo->quoted_name);
+		return -1;
+	}
+
+	MemoryContextSwitchTo(oldcontext); /* switch back */
+	if (spi_result != SPI_OK_SELECT)
+	{
+		cberror(topo->be_data, "unexpected return (%d) from nextval execution", spi_result);
+		return -1;
+	}
 
 	if (SPI_processed)
 		topo->be_data->data_changed = true;
@@ -3462,15 +3620,16 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	if (SPI_processed != 1)
 	{
 		char processed_str[LWT_BE_INT64_BUFSIZE];
-		cberror(topo->be_data,
-			"processed %s rows, expected 1",
-			lwt_be_uint64_to_str((uint64)SPI_processed, processed_str));
+		cberror(
+		    topo->be_data, "processed %s rows, expected 1", lwt_be_uint64_to_str(SPI_processed, processed_str));
+		SPI_freetuptable(SPI_tuptable);
 		return -1;
 	}
 
 	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 	if (isnull)
 	{
+		SPI_freetuptable(SPI_tuptable);
 		cberror(topo->be_data, "nextval for edge_id returned null");
 		return -1;
 	}
@@ -4495,7 +4654,7 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	/* Got closest edge, return it */
 	*numedges = 1;
 
-	edges = palloc(sizeof(LWT_ISO_EDGE));
+	edges = palloc0(sizeof(LWT_ISO_EDGE));
 	row = SPI_tuptable->vals[0];
 	fillEdgeFields(edges, row, SPI_tuptable->tupdesc, fields);
 	SPI_freetuptable(SPI_tuptable);
@@ -4743,7 +4902,7 @@ cb_getNodeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	nodes = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	nodes = palloc0(sizeof(*nodes) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -4833,7 +4992,7 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	edges = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	edges = palloc0(sizeof(LWT_ISO_EDGE) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];
@@ -4919,7 +5078,7 @@ cb_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		return NULL;
 	}
 
-	faces = palloc(sizeof(LWT_ISO_EDGE) * *numelems);
+	faces = palloc0(sizeof(*faces) * *numelems);
 	for (i = 0; i < *numelems; ++i)
 	{
 		HeapTuple row = SPI_tuptable->vals[i];

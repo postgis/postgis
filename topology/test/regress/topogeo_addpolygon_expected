@@ -111,3 +111,12 @@ ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 t2994.poly.match|1
+bounded_face_split.setup|t
+bounded_face_split.edges|200
+bounded_face_split.nodes|2000
+bounded_face_split.face1|1
+bounded_face_split.idx_bounded|edge_data|t|t
+bounded_face_split.idx_bounded|node|t|t
+bounded_face_split.face2|2
+bounded_face_split.default_node_bounded|t|t
+bounded_face_split.end|Topology 't_bounded_face_split' dropped

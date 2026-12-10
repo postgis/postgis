@@ -29,3 +29,31 @@ select topology.GetEdgeByPoint('schema_topo',ST_GeomFromText('POINT(4 7)'), 1::f
 select topology.GetEdgeByPoint('schema_topo',ST_GeomFromText('POINT(5 5)'), 2::float8);
 
 SELECT topology.DropTopology('schema_topo');
+
+-- #7: binary tolerance parameter avoids %g rounding errors
+SELECT topology.CreateTopology('tol_edge_topo') > 0;
+SELECT topology.AddEdge('tol_edge_topo', 'LINESTRING(1.0000003 -1, 1.0000003 1)') = 1;
+SELECT topology.GetEdgeByPoint('tol_edge_topo', 'POINT(0 0)', 1.00000049) = 1;
+SELECT topology.AddEdge('tol_edge_topo', 'LINESTRING(1.000009 -1, 1.000009 1)') = 2;
+SELECT topology.GetEdgeByPoint('tol_edge_topo', 'POINT(0 0)', 1.0000051) = 1;
+SELECT topology.DropTopology('tol_edge_topo');
+
+-- #26: 0, 1, and >2 matches on ordinary and large-ID topologies
+SELECT topology.CreateTopology('many_edge_topo') > 0;
+SELECT topology.AddEdge('many_edge_topo', 'LINESTRING(1 -1, 1 1)') = 1;
+SELECT topology.AddEdge('many_edge_topo', 'LINESTRING(2 -1, 2 1)') = 2;
+SELECT topology.AddEdge('many_edge_topo', 'LINESTRING(3 -1, 3 1)') = 3;
+SELECT topology.GetEdgeByPoint('many_edge_topo', 'POINT(0 0)', 0.5) = 0;
+SELECT topology.GetEdgeByPoint('many_edge_topo', 'POINT(0 0)', 1.5) = 1;
+SELECT topology.GetEdgeByPoint('many_edge_topo', 'POINT(0 0)', 3.5);
+SELECT topology.DropTopology('many_edge_topo');
+
+SELECT topology.CreateTopology('many_edge_large', 0, 0, false, 0, true) > 0;
+SELECT setval('many_edge_large.edge_data_edge_id_seq', 3000000000);
+SELECT topology.AddEdge('many_edge_large', 'LINESTRING(1 -1, 1 1)') = 3000000001;
+SELECT topology.AddEdge('many_edge_large', 'LINESTRING(2 -1, 2 1)') = 3000000002;
+SELECT topology.AddEdge('many_edge_large', 'LINESTRING(3 -1, 3 1)') = 3000000003;
+SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 0.5) = 0;
+SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 1.5) = 3000000001;
+SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 3.5);
+SELECT topology.DropTopology('many_edge_large');

@@ -251,6 +251,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
  - #6098, [mvt] Merge overlapping polygon parts in ST_AsMVTGeom; do not drop
           them (reported by Paul Norman; fixed by Darafei Praliaskouski)
+ - GT-1309, [topology] Pass binary tolerance parameters, resolve edge_id
+          sequences by catalog OID, limit GetNodeByPoint/GetEdgeByPoint
+          lookups without fetching geometry, initialize topology hasZ on name
+          loads, and fix callback allocation sizes and temporary array frees
+          (Darafei Praliaskouski)
  - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes

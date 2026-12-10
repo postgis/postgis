@@ -8411,7 +8411,7 @@ lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 {
 	LWT_ISO_NODE *elem;
 	uint64_t num;
-	int flds = LWT_COL_NODE_NODE_ID | LWT_COL_NODE_GEOM; /* geom not needed */
+	int flds = LWT_COL_NODE_NODE_ID;
 	LWT_ELEMID id = 0;
 	POINT2D qp; /* query point */
 
@@ -8420,7 +8420,7 @@ lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 		lwerror("Empty query point");
 		return -1;
 	}
-	elem = lwt_be_getNodeWithinDistance2D(topo, pt, tol, &num, flds, 0);
+	elem = lwt_be_getNodeWithinDistance2D(topo, pt, tol, &num, flds, 2);
 	if (num == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
@@ -8445,8 +8445,8 @@ LWT_ELEMID
 lwt_GetEdgeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 {
 	LWT_ISO_EDGE *elem;
-	uint64_t num, i;
-	int flds = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM; /* GEOM is not needed */
+	uint64_t num;
+	int flds = LWT_COL_EDGE_EDGE_ID;
 	LWT_ELEMID id = 0;
 	LWGEOM *qp = lwpoint_as_lwgeom(pt); /* query point */
 
@@ -8455,46 +8455,23 @@ lwt_GetEdgeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 		lwerror("Empty query point");
 		return -1;
 	}
-	elem = lwt_be_getEdgeWithinDistance2D(topo, pt, tol, &num, flds, 0);
+	elem = lwt_be_getEdgeWithinDistance2D(topo, pt, tol, &num, flds, 2);
 	if (num == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
-	for (i = 0; i < num; ++i)
+	else if (num)
 	{
-		LWT_ISO_EDGE *e = &(elem[i]);
-#if 0
-    LWGEOM* geom;
-    double dist;
-
-    if ( ! e->geom )
-    {
-      _lwt_release_edges(elem, num);
-      lwnotice("Corrupted topology: edge %" LWTFMT_ELEMID
-               " has null geometry", e->edge_id);
-      continue;
-    }
-
-    /* Should we check for intersection not being on an endpoint
-     * as documented ? */
-    geom = lwline_as_lwgeom(e->geom);
-    dist = lwgeom_mindistance2d_tolerance(geom, qp, tol);
-    if ( dist > tol ) continue;
-#endif
-
-		if (id)
+		if (num > 1)
 		{
 			_lwt_release_edges(elem, num);
 			lwerror("Two or more edges found");
 			return -1;
 		}
-		else
-			id = e->edge_id;
-	}
-
-	if (num)
+		id = elem[0].edge_id;
 		_lwt_release_edges(elem, num);
+	}
 
 	return id;
 }

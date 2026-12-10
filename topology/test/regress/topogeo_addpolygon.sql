@@ -318,3 +318,61 @@ SELECT 't2994.poly.srid3857', topology.TopoGeo_AddPolygon('t2994_poly4326', 'SRI
 SELECT 't2994.poly.internal', topology._TopoGeo_AddPolygon('t2994_poly4326', 'POLYGON((0 0, 1 0, 1 1, 0 0))'::geometry, -1, true);
 SELECT 't2994.poly.match', topology.TopoGeo_AddPolygon('t2994_poly4326', 'SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 0))'::geometry);
 SELECT NULL FROM topology.DropTopology('t2994_poly4326');
+
+-- Preserving caller face.mbr in cb_insertFaces keeps getEdgeByFace/getNodeByFace
+-- spatially bounded instead of scanning all distant universe-face objects.
+SELECT 'bounded_face_split.setup', topology.CreateTopology('t_bounded_face_split') > 0;
+SELECT 'bounded_face_split.edges', count(*) FROM (
+  SELECT topology.TopoGeo_AddLineString(
+    't_bounded_face_split',
+    format('LINESTRING(%s 1000, %s 1001)', 1000 + g * 10, 1000 + g * 10)
+  )
+  FROM generate_series(1, 200) g
+) s;
+SELECT 'bounded_face_split.nodes', count(*) FROM (
+  SELECT topology.AddNode(
+    't_bounded_face_split',
+    format('POINT(%s 2000)', 2000 + g),
+    false,
+    true
+  )
+  FROM generate_series(1, 2000) g
+) s;
+ANALYZE t_bounded_face_split.edge_data;
+ANALYZE t_bounded_face_split.node;
+ANALYZE t_bounded_face_split.face;
+
+BEGIN;
+SET LOCAL enable_seqscan = off;
+CREATE TEMP TABLE _bfs_before AS
+SELECT relname, seq_tup_read, idx_tup_fetch
+FROM pg_stat_xact_user_tables
+WHERE schemaname = 't_bounded_face_split' AND relname IN ('edge_data', 'node');
+SELECT 'bounded_face_split.face1', topology.TopoGeo_AddPolygon('t_bounded_face_split', 'POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))');
+SELECT 'bounded_face_split.idx_bounded',
+       a.relname,
+       (a.seq_tup_read - b.seq_tup_read) = 0 AS no_seq_scan,
+       (a.idx_tup_fetch - b.idx_tup_fetch) < 20 AS bounded_idx_fetch
+FROM _bfs_before b
+JOIN pg_stat_xact_user_tables a
+  ON a.schemaname = 't_bounded_face_split' AND a.relname = b.relname
+ORDER BY a.relname;
+DROP TABLE _bfs_before;
+COMMIT;
+
+BEGIN;
+CREATE TEMP TABLE _bfs_before_default AS
+SELECT relname, seq_tup_read, idx_tup_fetch
+FROM pg_stat_xact_user_tables
+WHERE schemaname = 't_bounded_face_split' AND relname = 'node';
+SELECT 'bounded_face_split.face2', topology.TopoGeo_AddPolygon('t_bounded_face_split', 'POLYGON((2 0, 3 0, 3 1, 2 1, 2 0))');
+SELECT 'bounded_face_split.default_node_bounded',
+       (a.seq_tup_read - b.seq_tup_read) = 0 AS no_seq_scan,
+       (a.idx_tup_fetch - b.idx_tup_fetch) < 20 AS bounded_idx_fetch
+FROM _bfs_before_default b
+JOIN pg_stat_xact_user_tables a
+  ON a.schemaname = 't_bounded_face_split' AND a.relname = b.relname;
+DROP TABLE _bfs_before_default;
+COMMIT;
+
+SELECT 'bounded_face_split.end', topology.DropTopology('t_bounded_face_split');

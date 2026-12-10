@@ -10,3 +10,33 @@ t
 t
 ERROR:  Two or more nodes found
 Topology 'schema_topo' dropped
+t
+t
+t
+t
+t
+Topology 'tol_node_topo' dropped
+t
+t
+t
+t
+t
+t
+Topology 'tol_addpt_topo' dropped
+t
+t
+t
+t
+t
+t
+ERROR:  Two or more nodes found
+Topology 'many_node_topo' dropped
+t
+3000000000
+t
+t
+t
+t
+t
+ERROR:  Two or more nodes found
+Topology 'many_node_large' dropped

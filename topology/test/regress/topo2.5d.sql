@@ -48,6 +48,17 @@ INSERT INTO public.lines (g) VALUES (
 SELECT 'f'||id, ST_AsEWKT(topology.geometry(g)) from faces;
 SELECT 'l'||id, ST_AsEWKT(topology.geometry(g)) from public.lines;
 
+-- #29: cb_loadTopologyByName initializes topo->hasZ from topology.topology.hasz
+INSERT INTO tt3d.face(face_id) VALUES (2);
+SELECT 'empty3d', ST_NDims(g), ST_HasZ(g), ST_AsText(g)
+FROM (SELECT topology.ST_GetFaceGeometry('tt3d', 2) AS g) s;
+
+SELECT topology.CreateTopology('tt2d', -1, 0, false) > 0;
+INSERT INTO tt2d.face(face_id) VALUES (1);
+SELECT 'empty2d', ST_NDims(g), ST_HasZ(g), ST_AsText(g)
+FROM (SELECT topology.ST_GetFaceGeometry('tt2d', 1) AS g) s;
+SELECT topology.DropTopology('tt2d');
+
 SELECT topology.DropTopology('tt3d');
 DROP TABLE lines;
 DROP TABLE faces;

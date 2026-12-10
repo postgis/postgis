@@ -3,4 +3,8 @@ t
 2
 f1|MULTIPOLYGON(((0 0 30,0 10 25,10 10 20,10 0 18,0 0 30)))
 l1|MULTILINESTRING((0 0 30,0 10 25,10 10 20,10 0 18,0 0 30))
+empty3d|3|t|POLYGON Z EMPTY
+t
+empty2d|2|f|POLYGON EMPTY
+Topology 'tt2d' dropped
 Topology 'tt3d' dropped
