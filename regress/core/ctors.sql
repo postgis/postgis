@@ -4,6 +4,32 @@ SELECT ST_SRID(ST_Collect('SRID=32749;POINT(0 0)', 'SRID=32749;POINT(1 1)'));
 
 SELECT ST_Collect('SRID=32749;POINT(0 0)', 'SRID=32740;POINT(1 1)');
 
+SELECT '#534-1', ST_AsText(ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'POINT(2 2)'));
+SELECT '#534-2', ST_AsText(ST_AddGeometry('MULTIPOLYGON(((0 0,0 1,1 1,0 0)))', 'POLYGON((2 2,2 3,3 3,2 2))'));
+SELECT '#534-3', ST_AsText(ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'LINESTRING(2 2,3 3)'));
+SELECT '#534-4', ST_AsEWKT(ST_AddGeometry('SRID=4326;MULTIPOINTZ((0 0 1),(1 1 2))', 'SRID=4326;POINTZ(2 2 3)'));
+SELECT '#534-5', ST_AsText(ST_AddGeometry('GEOMETRYCOLLECTION(MULTIPOINT((0 0),(1 1)))', 'POINT(2 2)'));
+SELECT '#534-6', ST_AddGeometry('POINT(0 0)', 'POINT(1 1)');
+SELECT '#534-7', ST_AddGeometry('SRID=32749;MULTIPOINT((0 0))', 'SRID=32740;POINT(1 1)');
+SELECT '#534-8', ST_AddGeometry('MULTIPOINTZ((0 0 1))', 'POINT(1 1)');
+SELECT '#534-9', ST_AsText(ST_AddGeometry('COMPOUNDCURVE((0 0,1 1))', 'LINESTRING(1 1,2 2)'));
+SELECT '#534-10', ST_AsText(ST_AddGeometry('COMPOUNDCURVE((0 0,1 1))', 'LINESTRING(5 5,6 6)'));
+SELECT '#534-11', ST_AsText(ST_AddGeometry('CURVEPOLYGON((0 0,1 0,1 1,0 0))', 'LINESTRING(0.2 0.2,0.3 0.2,0.2 0.3,0.2 0.2)'));
+SELECT '#534-12', ST_AsText(ST_AddGeometry('CURVEPOLYGON((0 0,1 0,1 1,0 0))', 'LINESTRING(2 2,3 3)'));
+SELECT '#534-13', ST_AsText(ST_AddGeometry('CURVEPOLYGON((0 0,1 0,1 1,0 0))', 'LINESTRING(2 2,3 3,2 2)'));
+SELECT '#534-14', ST_AsText(ST_AddGeometry('CURVEPOLYGON((0 0,1 0,1 1,0 0))', 'LINESTRING(2 2,2 2)'));
+SELECT '#534-15', ST_AsText(ST_AddGeometry('COMPOUNDCURVE EMPTY', 'LINESTRING EMPTY'));
+SELECT '#534-16', ST_AddGeometry(NULL, 'POINT(1 1)') IS NULL, ST_AddGeometry('MULTIPOINT((0 0))', NULL) IS NULL;
+SELECT '#534-17', ST_AsText(ST_AddGeometry('MULTILINESTRING((0 0,1 1))', 'LINESTRING(2 2,3 3)'));
+SELECT '#534-18', ST_AsEWKT(ST_AddGeometry('MULTIPOINTM((0 0 1))', 'POINTM(1 1 2)'));
+SELECT '#534-19', ST_AddGeometry('MULTIPOINTM((0 0 1))', 'POINT(1 1)');
+SELECT '#534-20', ST_AsText(ST_AddGeometry('MULTIPOINT EMPTY', 'POINT(1 1)'));
+SELECT '#534-21', ST_XMax(postgis_getbbox(ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'POINT(5 7)'))) >= 5, postgis_getbbox(ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'POINT(5 7)'));
+SELECT '#534-22', ST_AsEWKT(ST_AddGeometry('TIN Z (((0 0 0,0 1 0,1 0 0,0 0 0)))', 'TRIANGLE Z EMPTY'));
+SELECT '#534-23', ST_AsText(ST_AddGeometry('POLYHEDRALSURFACE(((0 0 0,0 1 0,1 0 0,0 0 0)))', 'POLYGON Z EMPTY'));
+SELECT '#534-24', ST_AsText(ST_AddGeometry('TIN(((0 0,0 1,1 0,0 0)))', 'TRIANGLE((1 0,1 1,0 1,1 0))'));
+SELECT '#534-25', ST_AsText(ST_AddGeometry('POLYHEDRALSURFACE(((0 0 0,0 1 0,1 0 0,0 0 0)))', 'POLYGONZ((0 0 1,0 1 1,1 0 1,0 0 1))'));
+
 select ST_asewkt(ST_makeline('SRID=3;POINT(0 0)', 'SRID=3;POINT(1 1)'));
 select ST_makeline('POINT(0 0)', 'SRID=3;POINT(1 1)');
 

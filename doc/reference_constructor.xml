@@ -129,7 +129,68 @@ FROM (VALUES
       </refsection>
       <refsection>
         <title>See Also</title>
-        <para><xref linkend="ST_Dump"/>, <xref linkend="ST_Union"/></para>
+        <para><xref linkend="ST_AddGeometry"/>, <xref linkend="ST_Dump"/>, <xref linkend="ST_Union"/></para>
+      </refsection>
+    </refentry>
+
+    <refentry xml:id="ST_AddGeometry">
+      <refnamediv>
+        <refname>ST_AddGeometry</refname>
+        <refpurpose>Appends a geometry to a collection.</refpurpose>
+      </refnamediv>
+
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_AddGeometry</function></funcdef>
+            <paramdef><type>geometry</type> <parameter>collection</parameter></paramdef>
+            <paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+
+      <refsection>
+        <title>Description</title>
+        <para>Appends <parameter>geom</parameter> after the existing top-level
+        members of <parameter>collection</parameter>, preserving their order.
+        Nested members remain nested.</para>
+
+        <para>The result keeps the input collection type if the new member meets
+        that type's structural requirements. Otherwise the result is a
+        GeometryCollection. For example, a disconnected compound-curve component,
+        an open curve-polygon ring, or an empty TIN patch produces a
+        GeometryCollection. The function does not check polygon topology.</para>
+
+        <para>The first argument must be a collection. Both inputs must have the
+        same SRID and the same Z and M dimensions.</para>
+
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para>&Z_support;</para>
+        <para>&M_support;</para>
+        <para>&curve_support;</para>
+      </refsection>
+
+      <refsection>
+        <title>Examples</title>
+<programlisting>SELECT ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'POINT(2 2)');</programlisting>
+<screen role="text-primary">MULTIPOINT((0 0),(1 1),(2 2))</screen>
+
+<programlisting>
+SELECT ST_AddGeometry(
+    'MULTIPOLYGON(((0 0,0 1,1 1,0 0)))',
+    'POLYGON((2 2,2 3,3 3,2 2))');
+</programlisting>
+<screen role="text-primary">MULTIPOLYGON(((0 0,0 1,1 1,0 0)),((2 2,2 3,3 3,2 2)))</screen>
+
+<programlisting>
+SELECT ST_AddGeometry('MULTIPOINT((0 0),(1 1))', 'LINESTRING(2 2,3 3)');
+</programlisting>
+<screen role="text-primary">GEOMETRYCOLLECTION(POINT(0 0),POINT(1 1),LINESTRING(2 2,3 3))</screen>
+      </refsection>
+
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_AddPoint"/>, <xref linkend="ST_Collect"/>, <xref linkend="ST_Dump"/></para>
       </refsection>
     </refentry>
 
