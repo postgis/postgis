@@ -2,7 +2,9 @@ set client_min_messages to WARNING;
 
 SELECT topology.CreateTopology('tt') > 0;
 
+SET client_min_messages TO NOTICE;
 SELECT 'e1',  topology.addEdge('tt', 'LINESTRING(0 0, 8 0)');
+SET client_min_messages TO WARNING;
 -- Equal edge
 SELECT 'e*1', topology.addEdge('tt', 'LINESTRING(0 0, 8 0)');
 

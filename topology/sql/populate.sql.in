@@ -298,6 +298,7 @@ LANGUAGE 'plpgsql' VOLATILE;
 -- geografici basati su QuantumGIS e Postgis (CIG 0494241492)"
 --
 -- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 notify callers of the existing deprecation
 -- Replaces addedge(varchar, geometry) deprecated in 3.6.0
 CREATE OR REPLACE FUNCTION topology.AddEdge(atopology varchar, aline geometry)
 	RETURNS bigint
@@ -308,6 +309,8 @@ DECLARE
 	rec RECORD;
   ix geometry;
 BEGIN
+	RAISE NOTICE 'AddEdge has been deprecated since PostGIS 3.5.0. Use TopoGeo_AddLineString instead.';
+
 	--
 	-- Atopology and apoint are required
 	--
