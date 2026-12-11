@@ -1852,6 +1852,14 @@ rt_raster rt_raster_gdal_warp(rt_raster raster,
 			      GDALResampleAlg resample_alg,
 			      double max_err);
 
+/* Warp to the reference raster's dimensions and affine transform. */
+rt_raster rt_raster_gdal_warp_to_grid(rt_raster raster,
+				      rt_raster grid,
+				      const char *src_srs,
+				      const char *dst_srs,
+				      GDALResampleAlg resample_alg,
+				      double max_err);
+
 /**
  * Return a raster of the provided geometry
  *

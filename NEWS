@@ -109,6 +109,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2023, GT-427, AddGeometryColumn and AddTopoGeometryColumn accept table
           references as regclass values (Darafei Praliaskouski)
+ - #1267, Add ST_ResampleToGrid to match an exact raster grid
+          (reported by serveralex / Bryce L. Nordgren; fixed by
+          Darafei Praliaskouski)
 
 * Performance *
 
