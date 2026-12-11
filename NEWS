@@ -223,6 +223,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #6168, GT-1328, Reject non-finite (NaN and Infinity) coordinates in
+          ST_AsGeoJSON and geometry JSON casts (reported by Colin McDonnell;
+          fixed by Darafei Praliaskouski)
  - GT-1319, Treat rings that close on -0 against 0 as closed, so
           ValidateTopology no longer fails on such edge rings with "shell must
           be closed" (Darafei Praliaskouski)

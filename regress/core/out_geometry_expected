@@ -85,6 +85,15 @@ geojson_options_13|{"type":"LineString","coordinates":[[1,1],[2,2],[3,3],[4,4]]}
 geojson_options_14|{"type":"LineString","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:EPSG::4326"}},"coordinates":[[1,1],[2,2],[3,3],[4,4]]}
 geojson_options_15|{"type":"LineString","bbox":[1,1,4,4],"coordinates":[[1,1],[2,2],[3,3],[4,4]]}
 geojson_options_16|{"type":"LineString","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:EPSG::4326"}},"bbox":[1,1,4,4],"coordinates":[[1,1],[2,2],[3,3],[4,4]]}
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+ERROR:  non-finite coordinate not supported
+#6168-geojson-m-nan|{"type":"Point","coordinates":[1,2]}
+#6168-geojson-point-empty|{"type":"Point","coordinates":[]}
 pgcast_01|t
 pgcast_02|t
 pgcast_03|t

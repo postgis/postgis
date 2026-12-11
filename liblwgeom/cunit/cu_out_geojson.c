@@ -9,6 +9,7 @@
  *
  **********************************************************************/
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -272,6 +273,42 @@ static void out_geojson_test_geoms(void)
 	    "lwgeom_to_geojson: 'MultiSurface' geometry type not supported");
 }
 
+static void
+do_geojson_nonfinite(LWGEOM *g, int has_bbox)
+{
+	lwvarlena_t *v = lwgeom_to_geojson(g, NULL, 15, has_bbox);
+
+	CU_ASSERT_PTR_NULL(v);
+	ASSERT_STRING_EQUAL("non-finite coordinate not supported", cu_error_msg);
+	cu_error_msg_reset();
+
+	if (v)
+		lwfree(v);
+	lwgeom_free(g);
+}
+
+static void
+out_geojson_test_nonfinite(void)
+{
+	LWGEOM *g;
+	lwvarlena_t *v;
+
+	do_geojson_nonfinite((LWGEOM *)lwpoint_make2d(SRID_UNKNOWN, NAN, 1.0), 0);
+	do_geojson_nonfinite((LWGEOM *)lwpoint_make2d(SRID_UNKNOWN, INFINITY, 1.0), 0);
+	do_geojson_nonfinite((LWGEOM *)lwpoint_make2d(SRID_UNKNOWN, -INFINITY, 1.0), 0);
+	do_geojson_nonfinite((LWGEOM *)lwpoint_make3dz(SRID_UNKNOWN, 1.0, 2.0, NAN), 0);
+	do_geojson_nonfinite((LWGEOM *)lwpoint_make2d(SRID_UNKNOWN, INFINITY, 1.0), 1);
+
+	/* M ordinates are omitted in GeoJSON so non-finite M stays valid */
+	g = (LWGEOM *)lwpoint_make3dm(SRID_UNKNOWN, 1.0, 2.0, NAN);
+	v = lwgeom_to_geojson(g, NULL, 15, 0);
+	ASSERT_VARLENA_EQUAL(v, "{\"type\":\"Point\",\"coordinates\":[1,2]}");
+	lwfree(v);
+	lwgeom_free(g);
+
+	do_geojson_test("POINT EMPTY", "{\"type\":\"Point\",\"coordinates\":[]}", NULL, 15, 0);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -284,4 +321,5 @@ void out_geojson_suite_setup(void)
 	PG_ADD_TEST(suite, out_geojson_test_srid);
 	PG_ADD_TEST(suite, out_geojson_test_bbox);
 	PG_ADD_TEST(suite, out_geojson_test_geoms);
+	PG_ADD_TEST(suite, out_geojson_test_nonfinite);
 }
