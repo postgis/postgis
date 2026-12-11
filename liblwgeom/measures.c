@@ -2471,6 +2471,130 @@ distance2d_sqr_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B)
 	return s_numerator * s_numerator / ab_length_sqr;
 }
 
+typedef struct {
+	double mantissa;
+	int exponent;
+} LWSPLIT_NUMBER;
+
+static LWSPLIT_NUMBER
+lw_split_delta(double a, double b)
+{
+	LWSPLIT_NUMBER delta;
+	double value = b - a;
+	const bool overflow = !isfinite(value);
+	if (overflow)
+		value = 0.5 * b - 0.5 * a;
+	delta.mantissa = frexp(value, &delta.exponent);
+	delta.exponent += overflow;
+	return delta;
+}
+
+static int
+lw_split_common_exponent(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
+{ return (b.mantissa == 0.0 || (a.mantissa != 0.0 && a.exponent >= b.exponent)) ? a.exponent : b.exponent; }
+
+static LWSPLIT_NUMBER
+lw_split_product(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
+{ return (LWSPLIT_NUMBER){a.mantissa * b.mantissa, a.exponent + b.exponent}; }
+
+static LWSPLIT_NUMBER
+lw_split_sum(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
+{
+	const int exponent = lw_split_common_exponent(a, b);
+	return (LWSPLIT_NUMBER){ldexp(a.mantissa, a.exponent - exponent) + ldexp(b.mantissa, b.exponent - exponent),
+				exponent};
+}
+
+typedef struct {
+	LWSPLIT_NUMBER x, y, length;
+} LWSPLIT_VECTOR;
+
+static LWSPLIT_VECTOR
+lw_split_vector(const POINT4D *a, const POINT4D *b)
+{
+	LWSPLIT_VECTOR v;
+	v.x = lw_split_delta(a->x, b->x);
+	v.y = lw_split_delta(a->y, b->y);
+	v.length.exponent = lw_split_common_exponent(v.x, v.y);
+	v.length.mantissa = hypot(ldexp(v.x.mantissa, v.x.exponent - v.length.exponent),
+				  ldexp(v.y.mantissa, v.y.exponent - v.length.exponent));
+	return v;
+}
+
+static LWSPLIT_NUMBER
+lw_split_dot(LWSPLIT_VECTOR a, LWSPLIT_VECTOR b)
+{ return lw_split_sum(lw_split_product(a.x, b.x), lw_split_product(a.y, b.y)); }
+
+static double
+lw_split_interpolate(double a, double b, LWSPLIT_NUMBER delta, LWSPLIT_NUMBER fraction)
+{
+	const LWSPLIT_NUMBER shift = lw_split_product(delta, fraction);
+	const double value = a + ldexp(shift.mantissa, shift.exponent);
+	if (isfinite(value))
+		return value;
+	const double r = ldexp(fraction.mantissa, fraction.exponent);
+	return (1.0 - r) * a + r * b;
+}
+
+/**
+ * Return the XY offset from the segment and optionally the projection and
+ * distance from A along the segment. Keep the exponent of
+ * each delta separately: scaling a whole vector can erase a small offset
+ * transverse to a very long segment before computing the distance.
+ */
+double
+lw_pt_seg_project_2d(const POINT4D *pt, const POINT4D *a, const POINT4D *b, POINT4D *projected, double *along)
+{
+	LWSPLIT_VECTOR ab = lw_split_vector(a, b);
+	LWSPLIT_VECTOR offset = lw_split_vector(a, pt);
+	LWSPLIT_NUMBER dot = lw_split_dot(offset, ab);
+	const double len_sqr = ab.length.mantissa * ab.length.mantissa;
+
+	/* Calculate from the nearer endpoint to keep the short distance accurate. */
+	const bool reverse = ldexp(dot.mantissa, dot.exponent - 2 * ab.length.exponent) > 0.5 * len_sqr;
+	if (reverse)
+	{
+		const POINT4D *tmp = a;
+		a = b;
+		b = tmp;
+		offset = lw_split_vector(a, pt);
+		ab.x.mantissa = -ab.x.mantissa;
+		ab.y.mantissa = -ab.y.mantissa;
+		dot = lw_split_dot(offset, ab);
+	}
+
+	if (dot.mantissa <= 0.0)
+	{
+		if (projected)
+			*projected = *a;
+		if (along)
+			*along = reverse ? ldexp(ab.length.mantissa, ab.length.exponent) : 0;
+		return ldexp(offset.length.mantissa, offset.length.exponent);
+	}
+
+	if (along)
+	{
+		const double length = ab.length.mantissa;
+		const double from_near_end = ldexp(dot.mantissa / length, dot.exponent - ab.length.exponent);
+		*along = reverse ? ldexp(length, ab.length.exponent) - from_near_end : from_near_end;
+	}
+
+	if (projected)
+	{
+		const double length = ab.length.mantissa;
+		const LWSPLIT_NUMBER fraction = {dot.mantissa / length / length, dot.exponent - 2 * ab.length.exponent};
+		projected->x = lw_split_interpolate(a->x, b->x, ab.x, fraction);
+		projected->y = lw_split_interpolate(a->y, b->y, ab.y, fraction);
+		projected->z = lw_split_interpolate(a->z, b->z, lw_split_delta(a->z, b->z), fraction);
+		projected->m = lw_split_interpolate(a->m, b->m, lw_split_delta(a->m, b->m), fraction);
+	}
+
+	LWSPLIT_NUMBER cross_y = lw_split_product(offset.y, ab.x);
+	cross_y.mantissa = -cross_y.mantissa;
+	const LWSPLIT_NUMBER cross = lw_split_sum(lw_split_product(offset.x, ab.y), cross_y);
+	return ldexp(fabs(cross.mantissa) / ab.length.mantissa, cross.exponent - ab.length.exponent);
+}
+
 /**
  * Compute the azimuth of segment AB in radians.
  * Return 0 on exception (same point), 1 otherwise.

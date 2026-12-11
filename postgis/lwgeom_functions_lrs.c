@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2001-2005 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -30,6 +31,45 @@
 #include "../postgis_config.h"
 #include "liblwgeom.h"
 #include "lwgeom_pg.h"
+
+/* Calibrate a linestring using measured control points. */
+PG_FUNCTION_INFO_V1(ST_CalibrateLine);
+Datum
+ST_CalibrateLine(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *gline, *gpoints, *result;
+	LWLINE *line, *calibrated;
+	LWGEOM *points;
+	double tolerance, start_measure, end_measure;
+	const bool has_start = !PG_ARGISNULL(3);
+	const bool has_end = !PG_ARGISNULL(4);
+
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2))
+		PG_RETURN_NULL();
+
+	gline = PG_GETARG_GSERIALIZED_P(0);
+	gpoints = PG_GETARG_GSERIALIZED_P(1);
+	tolerance = PG_GETARG_FLOAT8(2);
+	start_measure = has_start ? PG_GETARG_FLOAT8(3) : 0;
+	end_measure = has_end ? PG_GETARG_FLOAT8(4) : 0;
+	gserialized_error_if_srid_mismatch(gline, gpoints, __func__);
+
+	if (gserialized_get_type(gline) != LINETYPE)
+		lwpgerror("ST_CalibrateLine requires a LINESTRING");
+	line = (LWLINE *)lwgeom_from_gserialized(gline);
+	points = lwgeom_from_gserialized(gpoints);
+	calibrated =
+	    lwline_calibrate(line, points, tolerance, has_start ? &start_measure : NULL, has_end ? &end_measure : NULL);
+	lwline_free(line);
+	lwgeom_free(points);
+	PG_FREE_IF_COPY(gline, 0);
+	PG_FREE_IF_COPY(gpoints, 1);
+	if (!calibrated)
+		PG_RETURN_NULL();
+	result = geometry_serialize((LWGEOM *)calibrated);
+	lwline_free(calibrated);
+	PG_RETURN_POINTER(result);
+}
 
 /*
  * Add a measure dimension to a line, interpolating linearly from the

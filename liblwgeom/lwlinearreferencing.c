@@ -28,6 +28,233 @@
 #include "lwgeom_log.h"
 #include "measures3d.h"
 
+typedef struct {
+	double distance;
+	POINT4D point;
+} LWLINE_CALIBRATION_POINT;
+
+static int
+calibration_point_compare(const void *first, const void *second)
+{
+	double a = ((const LWLINE_CALIBRATION_POINT *)first)->distance;
+	double b = ((const LWLINE_CALIBRATION_POINT *)second)->distance;
+	return (a > b) - (a < b);
+}
+
+/* Adjacent segments can identify the same vertex. A tie elsewhere is ambiguous. */
+static bool
+calibration_locate(const POINTARRAY *line,
+		   const double *distances,
+		   const POINT4D *point,
+		   double tolerance,
+		   LWLINE_CALIBRATION_POINT *anchor)
+{
+	double best_offset = INFINITY;
+	bool ambiguous = false, lost_precision = false;
+	POINT4D a, b;
+	getPoint4d_p(line, 0, &a);
+	for (uint32_t i = 1; i < line->npoints; i++, a = b)
+	{
+		POINT4D projected;
+		double offset, along, distance;
+		if (i % 1024 == 0)
+			LW_ON_INTERRUPT(return false);
+		getPoint4d_p(line, i, &b);
+		if (distances[i] == distances[i - 1])
+			continue;
+
+		/* The calibration replaces M, so only interpolate the line's XYZ. */
+		a.m = b.m = 0;
+		offset = lw_pt_seg_project_2d(point, &a, &b, &projected, &along);
+		if (!isfinite(offset) || offset > tolerance || offset > best_offset)
+			continue;
+
+		if (projected.x == b.x && projected.y == b.y)
+			distance = distances[i];
+		else
+			distance = FP_MIN(distances[i], distances[i - 1] + along);
+
+		if (offset < best_offset)
+		{
+			best_offset = offset;
+			anchor->distance = distance;
+			anchor->point = projected;
+			anchor->point.m = point->m;
+			ambiguous = false;
+			lost_precision = (distance == distances[i] && (projected.x != b.x || projected.y != b.y)) ||
+					 (distance == distances[i - 1] && (projected.x != a.x || projected.y != a.y));
+		}
+		else if (offset == best_offset && distance != anchor->distance)
+			ambiguous = true;
+	}
+
+	if (ambiguous)
+		lwerror("Calibration point has more than one closest location on the line");
+	else if (lost_precision)
+		lwerror("Calibration line distances exceed floating-point range or precision");
+	else if (!isfinite(best_offset))
+		lwerror("Calibration point is outside the snapping tolerance");
+	return !ambiguous && !lost_precision && isfinite(best_offset);
+}
+
+/** Calibrate M by 2D distance, preserving the route and inserting interior anchors. */
+LWLINE *
+lwline_calibrate(const LWLINE *line,
+		 const LWGEOM *points,
+		 double tolerance,
+		 const double *start_measure,
+		 const double *end_measure)
+{
+	const POINTARRAY *input = line->points;
+	const uint32_t nvertices = input->npoints;
+	const LWCOLLECTION *collection = lwgeom_as_lwcollection(points);
+	const uint32_t npoints = collection ? collection->ngeoms : 1;
+	const size_t nanchors_max = (size_t)npoints + (start_measure ? 1 : 0) + (end_measure ? 1 : 0);
+	const bool has_z = FLAGS_GET_Z(input->flags);
+	LWLINE_CALIBRATION_POINT *anchors;
+	double *distances;
+	POINTARRAY *output = NULL;
+	POINT4D first, last;
+	uint32_t nanchors = 0, unique = 0, previous = 0;
+
+	if (!isfinite(tolerance) || tolerance < 0)
+	{
+		lwerror("Calibration tolerance must be finite and non-negative");
+		return NULL;
+	}
+	if ((start_measure && !isfinite(*start_measure)) || (end_measure && !isfinite(*end_measure)))
+	{
+		lwerror("Calibration endpoint measures must be finite");
+		return NULL;
+	}
+	if (nvertices < 2)
+	{
+		lwerror("Calibration requires a non-empty LINESTRING with positive 2D length");
+		return NULL;
+	}
+	if (points->type != POINTTYPE && points->type != MULTIPOINTTYPE && points->type != COLLECTIONTYPE)
+	{
+		lwerror("Calibration requires a point or a collection of points");
+		return NULL;
+	}
+	if (nanchors_max > UINT32_MAX - nvertices || nanchors_max > SIZE_MAX / sizeof(*anchors) ||
+	    nanchors_max + nvertices > SIZE_MAX / sizeof(POINT4D))
+	{
+		lwerror("Too many vertices or calibration points");
+		return NULL;
+	}
+
+	distances = lwalloc(nvertices * sizeof(*distances));
+	anchors = lwalloc(nanchors_max * sizeof(*anchors));
+	getPoint4d_p(input, 0, &first);
+	last = first;
+	distances[0] = 0;
+	for (uint32_t i = 0; i < nvertices; i++)
+	{
+		POINT4D vertex;
+		getPoint4d_p(input, i, &vertex);
+		if (!isfinite(vertex.x) || !isfinite(vertex.y) || (has_z && !isfinite(vertex.z)))
+		{
+			lwerror("Calibration line coordinates must be finite");
+			goto cleanup;
+		}
+		if (i > 0)
+		{
+			double length = hypot(vertex.x - last.x, vertex.y - last.y);
+			distances[i] = distances[i - 1] + length;
+			if (!isfinite(distances[i]) || (length > 0 && distances[i] == distances[i - 1]))
+			{
+				lwerror("Calibration line distances exceed floating-point range or precision");
+				goto cleanup;
+			}
+		}
+		last = vertex;
+	}
+	if (distances[nvertices - 1] == 0)
+	{
+		lwerror("Calibration requires a non-empty LINESTRING with positive 2D length");
+		goto cleanup;
+	}
+
+	for (uint32_t i = 0; i < npoints; i++)
+	{
+		const LWGEOM *geometry = collection ? collection->geoms[i] : points;
+		const LWPOINT *measured = lwgeom_as_lwpoint(geometry);
+		POINT4D point;
+		LW_ON_INTERRUPT(goto cleanup);
+		if (!measured || !lwgeom_has_m(geometry) || lwpoint_is_empty(measured))
+		{
+			lwerror("Calibration anchors must be non-empty points with an M ordinate");
+			goto cleanup;
+		}
+		getPoint4d_p(measured->point, 0, &point);
+		if (!isfinite(point.x) || !isfinite(point.y) || !isfinite(point.m))
+		{
+			lwerror("Calibration point XY coordinates and measures must be finite");
+			goto cleanup;
+		}
+		if (!calibration_locate(input, distances, &point, tolerance, &anchors[nanchors]))
+			goto cleanup;
+		nanchors++;
+	}
+	if (start_measure)
+	{
+		first.m = *start_measure;
+		anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){0, first};
+	}
+	if (end_measure)
+	{
+		last.m = *end_measure;
+		anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){distances[nvertices - 1], last};
+	}
+	qsort(anchors, nanchors, sizeof(*anchors), calibration_point_compare);
+	for (uint32_t i = 0; i < nanchors; i++)
+	{
+		if (unique == 0 || anchors[i].distance != anchors[unique - 1].distance)
+			anchors[unique++] = anchors[i];
+		else if (anchors[i].point.m != anchors[unique - 1].point.m)
+		{
+			lwerror("Calibration anchors at the same location have different measures");
+			goto cleanup;
+		}
+	}
+	if (unique < 2 || anchors[0].distance != 0 || anchors[unique - 1].distance != distances[nvertices - 1])
+	{
+		lwerror("Calibration requires measures at both line endpoints");
+		goto cleanup;
+	}
+
+	output = ptarray_construct_empty(has_z, true, nvertices);
+	for (uint32_t i = 0; i < nvertices; i++)
+	{
+		POINT4D vertex;
+		double distance = distances[i];
+		getPoint4d_p(input, i, &vertex);
+		while (previous + 1 < unique && anchors[previous + 1].distance <= distance)
+		{
+			previous++;
+			if (anchors[previous].distance < distance)
+				ptarray_append_point(output, &anchors[previous].point, LW_TRUE);
+		}
+		vertex.m = anchors[previous].point.m;
+		if (anchors[previous].distance < distance)
+		{
+			const LWLINE_CALIBRATION_POINT *a = &anchors[previous];
+			const LWLINE_CALIBRATION_POINT *b = &anchors[previous + 1];
+			double fraction = (distance - a->distance) / (b->distance - a->distance);
+			double delta = b->point.m - a->point.m;
+			vertex.m = isfinite(delta) ? a->point.m + fraction * delta
+						   : (1 - fraction) * a->point.m + fraction * b->point.m;
+		}
+		ptarray_append_point(output, &vertex, LW_TRUE);
+	}
+
+cleanup:
+	lwfree(anchors);
+	lwfree(distances);
+	return output ? lwline_construct(line->srid, NULL, output) : NULL;
+}
+
 static int
 segment_locate_along(const POINT4D *p1, const POINT4D *p2, double m, double offset, POINT4D *pn)
 {

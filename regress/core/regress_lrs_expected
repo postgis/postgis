@@ -45,6 +45,30 @@ line_interpolate_points|POINT(0.7 0.7)
 line_interpolate_points|MULTIPOINT((0.3 0.3),(0.6 0.6),(0.9 0.9))
 addMeasure1|LINESTRING M (0 0 10,2 0 15,4 0 20)
 addMeasure2|LINESTRING M (0 0 10,9 0 19,10 0 20)
+calibrate.ticket|LINESTRINGM(1 0 1,2 0 1.7,4 0 4)
+calibrate.inserted|LINESTRINGM(0 0 0,2 0 3,4 0 6,6 0 8,10 0 12)
+calibrate.corner|LINESTRINGM(0 0 4,4 0 8,4 1 6,4 4 0)
+calibrate.xyzm|SRID=3857;LINESTRING(0 0 1 0,0 0 2 0,2 0 6 6,4 0 10 2)
+calibrate.endpoints|LINESTRINGM(0 0 -1e+308,5 0 0,10 0 1e+308)
+calibrate.clamped|LINESTRINGM(0 0 7,4 0 7)
+calibrate.exact|LINESTRINGM(1 1 0,4 4.5 10,7 8 20)
+calibrate.null|t|t
+ERROR:  Calibration point is outside the snapping tolerance
+ERROR:  Calibration requires measures at both line endpoints
+ERROR:  Calibration anchors at the same location have different measures
+ERROR:  Calibration anchors at the same location have different measures
+ERROR:  Calibration point has more than one closest location on the line
+ERROR:  Calibration point has more than one closest location on the line
+ERROR:  Calibration anchors must be non-empty points with an M ordinate
+ERROR:  Calibration anchors must be non-empty points with an M ordinate
+ERROR:  Calibration anchors must be non-empty points with an M ordinate
+ERROR:  Calibration point XY coordinates and measures must be finite
+ERROR:  Calibration tolerance must be finite and non-negative
+ERROR:  Calibration endpoint measures must be finite
+ERROR:  Calibration requires a non-empty LINESTRING with positive 2D length
+ERROR:  Calibration requires a non-empty LINESTRING with positive 2D length
+ERROR:  ST_CalibrateLine requires a LINESTRING
+ERROR:  ST_CalibrateLine: Operation on mixed SRID geometries (LineString, 3857) != (Point, 4326)
 interpolatePoint1|2
 interpolatePoint2|3
 3DinterpolatePoint1|10

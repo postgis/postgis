@@ -93,6 +93,41 @@ select 'line_interpolate_points', ST_AsText(ST_LineInterpolatePoints('LINESTRING
 select 'addMeasure1', ST_AsText(ST_AddMeasure('LINESTRING(0 0, 2 0, 4 0)', 10, 20));
 select 'addMeasure2', ST_AsText(ST_AddMeasure('LINESTRING(0 0, 9 0, 10 0)', 10, 20));
 
+-- #1747: calibrate a route from measured points in any order.
+SELECT 'calibrate.ticket', ST_AsEWKT(ST_CalibrateLine('LINESTRING(1 0,2 0,4 0)',
+  'MULTIPOINT M((4 0 4),(1 0 1),(2 0 1.7),(2 0 1.7))'));
+SELECT 'calibrate.inserted', ST_AsEWKT(ST_CalibrateLine('LINESTRING(0 0,2 0,6 0,10 0)',
+  'POINT M(4 1 6)', tolerance => 1, measure_start => 0, measure_end => 12));
+SELECT 'calibrate.corner', ST_AsEWKT(ST_CalibrateLine('LINESTRING(0 0,4 0,4 1,4 4)',
+  'GEOMETRYCOLLECTION M(POINT M(4 4 0),POINT M(4 0 8))', measure_start => 4));
+SELECT 'calibrate.xyzm', ST_AsEWKT(ST_CalibrateLine('SRID=3857;LINESTRING ZM(0 0 1 100,0 0 2 150,4 0 10 200)',
+  'SRID=3857;POINT ZM(2 1 999 6)', 1, 0, 2));
+SELECT 'calibrate.endpoints', ST_AsEWKT(ST_CalibrateLine('LINESTRING(0 0,5 0,10 0)',
+  'MULTIPOINT M EMPTY', measure_start => -1e308, measure_end => 1e308));
+SELECT 'calibrate.clamped', ST_AsEWKT(ST_CalibrateLine('LINESTRING(0 0,4 0)',
+  'MULTIPOINT M((-1 0 7),(5 0 7))', 1, 7, 7));
+SELECT 'calibrate.exact', ST_AsEWKT(ST_CalibrateLine('LINESTRING(1 1,7 8)',
+  'POINT M(4 4.5 10)', measure_start => 0, measure_end => 20));
+SELECT 'calibrate.null', ST_CalibrateLine(NULL, 'POINT M(1 0 4)') IS NULL,
+  ST_CalibrateLine('LINESTRING(0 0,2 0)', 'POINT M(1 0 4)', NULL) IS NULL;
+
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M(4 1 6)', 0.99, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M(4 0 6)', measure_end => 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'MULTIPOINT M((2 0 6),(2 0 7))', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M(0 0 6)', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0,10 10,0 10)', 'POINT M(5 5 6)', 5, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,8 8,0 8,8 0)', 'POINT M(4 4 6)', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT(4 0)', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M EMPTY', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'GEOMETRYCOLLECTION M(LINESTRING M(1 0 1,2 0 2))', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', ST_MakePointM(4, 0, 'NaN'), 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M(4 0 6)', 'Infinity', 0, 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,10 0)', 'POINT M(4 0 6)', 0, 'NaN', 12);
+SELECT ST_CalibrateLine('LINESTRING(0 0,0 0)', 'POINT M(0 0 6)', 0, 0, 12);
+SELECT ST_CalibrateLine('LINESTRING EMPTY', 'POINT M(0 0 6)', 0, 0, 12);
+SELECT ST_CalibrateLine('MULTILINESTRING((0 0,10 0))', 'POINT M(4 0 6)', 0, 0, 12);
+SELECT ST_CalibrateLine('SRID=3857;LINESTRING(0 0,10 0)', 'SRID=4326;POINT M(4 0 6)', 0, 0, 12);
+
 --
 -- ST_InterpolatePoint
 --

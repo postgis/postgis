@@ -239,120 +239,6 @@ lwline_split_by_mpoint(const LWLINE *lwline_in, const LWMPOINT *mp, double toler
 	return (LWGEOM *)out;
 }
 
-typedef struct {
-	double mantissa;
-	int exponent;
-} LWSPLIT_NUMBER;
-
-static LWSPLIT_NUMBER
-lw_split_delta(double a, double b)
-{
-	LWSPLIT_NUMBER delta;
-	double value = b - a;
-	const bool overflow = !isfinite(value);
-	if (overflow)
-		value = 0.5 * b - 0.5 * a;
-	delta.mantissa = frexp(value, &delta.exponent);
-	delta.exponent += overflow;
-	return delta;
-}
-
-static int
-lw_split_common_exponent(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
-{ return (b.mantissa == 0.0 || (a.mantissa != 0.0 && a.exponent >= b.exponent)) ? a.exponent : b.exponent; }
-
-static LWSPLIT_NUMBER
-lw_split_product(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
-{ return (LWSPLIT_NUMBER){a.mantissa * b.mantissa, a.exponent + b.exponent}; }
-
-static LWSPLIT_NUMBER
-lw_split_sum(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
-{
-	const int exponent = lw_split_common_exponent(a, b);
-	return (LWSPLIT_NUMBER){ldexp(a.mantissa, a.exponent - exponent) + ldexp(b.mantissa, b.exponent - exponent),
-				exponent};
-}
-
-typedef struct {
-	LWSPLIT_NUMBER x, y, length;
-} LWSPLIT_VECTOR;
-
-static LWSPLIT_VECTOR
-lw_split_vector(const POINT4D *a, const POINT4D *b)
-{
-	LWSPLIT_VECTOR v;
-	v.x = lw_split_delta(a->x, b->x);
-	v.y = lw_split_delta(a->y, b->y);
-	v.length.exponent = lw_split_common_exponent(v.x, v.y);
-	v.length.mantissa = hypot(ldexp(v.x.mantissa, v.x.exponent - v.length.exponent),
-				  ldexp(v.y.mantissa, v.y.exponent - v.length.exponent));
-	return v;
-}
-
-static LWSPLIT_NUMBER
-lw_split_dot(LWSPLIT_VECTOR a, LWSPLIT_VECTOR b)
-{ return lw_split_sum(lw_split_product(a.x, b.x), lw_split_product(a.y, b.y)); }
-
-static double
-lw_split_interpolate(double a, double b, LWSPLIT_NUMBER delta, LWSPLIT_NUMBER fraction)
-{
-	const LWSPLIT_NUMBER shift = lw_split_product(delta, fraction);
-	const double value = a + ldexp(shift.mantissa, shift.exponent);
-	if (isfinite(value))
-		return value;
-	const double r = ldexp(fraction.mantissa, fraction.exponent);
-	return (1.0 - r) * a + r * b;
-}
-
-/**
- * Project in XY and interpolate Z and M on the input. Keep the exponent of
- * each delta separately: scaling a whole vector can erase a small offset
- * transverse to a very long segment before computing the distance.
- */
-static double
-lw_pt_seg_project_2d(const POINT4D *pt, const POINT4D *a, const POINT4D *b, POINT4D *projected)
-{
-	LWSPLIT_VECTOR ab = lw_split_vector(a, b);
-	LWSPLIT_VECTOR offset = lw_split_vector(a, pt);
-	LWSPLIT_NUMBER dot = lw_split_dot(offset, ab);
-	const double len_sqr = ab.length.mantissa * ab.length.mantissa;
-
-	/* Use the longitudinal position to choose an endpoint. Comparing
-	 * endpoint distances can lose their difference for a far-off blade. */
-	if (ldexp(dot.mantissa, dot.exponent - 2 * ab.length.exponent) > 0.5 * len_sqr)
-	{
-		const POINT4D *tmp = a;
-		a = b;
-		b = tmp;
-		offset = lw_split_vector(a, pt);
-		ab.x.mantissa = -ab.x.mantissa;
-		ab.y.mantissa = -ab.y.mantissa;
-		dot = lw_split_dot(offset, ab);
-	}
-
-	if (dot.mantissa <= 0.0)
-	{
-		if (projected)
-			*projected = *a;
-		return ldexp(offset.length.mantissa, offset.length.exponent);
-	}
-
-	if (projected)
-	{
-		const double length = ab.length.mantissa;
-		const LWSPLIT_NUMBER fraction = {dot.mantissa / length / length, dot.exponent - 2 * ab.length.exponent};
-		projected->x = lw_split_interpolate(a->x, b->x, ab.x, fraction);
-		projected->y = lw_split_interpolate(a->y, b->y, ab.y, fraction);
-		projected->z = lw_split_interpolate(a->z, b->z, lw_split_delta(a->z, b->z), fraction);
-		projected->m = lw_split_interpolate(a->m, b->m, lw_split_delta(a->m, b->m), fraction);
-	}
-
-	LWSPLIT_NUMBER cross_y = lw_split_product(offset.y, ab.x);
-	cross_y.mantissa = -cross_y.mantissa;
-	const LWSPLIT_NUMBER cross = lw_split_sum(lw_split_product(offset.x, ab.y), cross_y);
-	return ldexp(fabs(cross.mantissa) / ab.length.mantissa, cross.exponent - ab.length.exponent);
-}
-
 static bool
 lwline_find_cut(const LWLINE *line, const LWPOINT *blade, double tolerance, LWSPLIT_CUT *cut)
 {
@@ -368,7 +254,7 @@ lwline_find_cut(const LWLINE *line, const LWPOINT *blade, double tolerance, LWSP
 	for (uint32_t i = 1; i < points->npoints; ++i)
 	{
 		getPoint4d_p(points, i, &b);
-		const double candidate = lw_pt_seg_project_2d(&point, &a, &b, NULL);
+		const double candidate = lw_pt_seg_project_2d(&point, &a, &b, NULL, NULL);
 		if (candidate < distance || (candidate == distance && cut->segment == UINT32_MAX))
 		{
 			cut->segment = i - 1;
@@ -383,7 +269,7 @@ lwline_find_cut(const LWLINE *line, const LWPOINT *blade, double tolerance, LWSP
 	if (cut->segment == UINT32_MAX)
 		return false;
 
-	lw_pt_seg_project_2d(&point, &start, &end, &cut->point);
+	lw_pt_seg_project_2d(&point, &start, &end, &cut->point, NULL);
 	/* Use the dominant ordinate as the sort key within a segment. A
 	 * fractional location can round to 1 even for distinct cuts. */
 	const double x = end.x >= start.x ? cut->point.x : -cut->point.x;
@@ -509,7 +395,7 @@ lwline_split_by_point_to_segment(const LWLINE *lwline_in,
 			/* An overflowing squared distance can become NaN even
 			 * off the line. Recover the incidence test in that case. */
 			if (!isfinite(dist))
-				dist = lw_pt_seg_project_2d(&pt, &a, &b, NULL);
+				dist = lw_pt_seg_project_2d(&pt, &a, &b, NULL, NULL);
 			if (dist == 0.0)
 			{
 				seg = i;
