@@ -1811,7 +1811,7 @@ read_raster_tile(GDALDatasetH source,
 					      size[0]);
 		}
 
-		GDALRasterBandH gdal_band = GDALGetRasterBand(source, band_map ? band_map[i] : i + 1);
+		GDALRasterBandH gdal_band = GDALGetRasterBand(source, band_map ? band_map[i] : (int)i + 1);
 		if (GDALRasterIO(gdal_band,
 				 GF_Read,
 				 origin[0] + dst_offset[0],

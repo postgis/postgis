@@ -275,6 +275,8 @@ DECLARE
 	lock_pass integer;
 	prior_current_user text := current_user;
 	prior_session_user text := session_user;
+	can_switch_role boolean := true;
+	replaced_grantors text[];
 	prior_extra_float_digits text;
 	prior_datestyle text;
 	prior_timezone text;
@@ -317,6 +319,17 @@ BEGIN
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 		RETURN;
 	END IF;
+
+	-- pgextwlist switches to a superuser for the extension script, in a
+	-- context where PostgreSQL forbids changing role. Probe by reassigning
+	-- the existing role setting locally. If refused, replay grants as the
+	-- script role, which PostgreSQL records as grants by the view owner.
+	BEGIN
+		PERFORM pg_catalog.set_config('role', pg_catalog.current_setting('role'), true);
+	EXCEPTION
+		WHEN insufficient_privilege THEN
+			can_switch_role := false;
+	END;
 
 	-- Pin lossless session formatting GUCs across the text round-trip so sibling
 	-- float8, timestamptz, date, interval, and XML fragment fields inside user
@@ -2148,7 +2161,7 @@ BEGIN
 			END LOOP;
 		END IF;
 
-		IF view_row.owner_name IS DISTINCT FROM current_user THEN
+		IF can_switch_role AND view_row.owner_name IS DISTINCT FROM current_user THEN
 			EXECUTE pg_catalog.format('SET ROLE %I', view_row.owner_name);
 		END IF;
 		IF view_row.acl IS NULL THEN
@@ -2223,6 +2236,7 @@ BEGIN
 			END IF;
 		END IF;
 
+		replaced_grantors := ARRAY[]::text[];
 		IF view_row.acl IS NOT NULL AND view_row.acl <> '{}' THEN
 			FOR view_acl_row IN
 				WITH RECURSIVE parsed_acl AS (
@@ -2274,8 +2288,10 @@ BEGIN
 				FROM ordered_acl
 				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
 			LOOP
-				IF view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
+				IF can_switch_role AND view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_row.grantor_name);
+				ELSIF NOT can_switch_role AND view_acl_row.grantor_name <> view_row.owner_name THEN
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_row.grantor_name);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s ON %I.%I TO %s%s',
 					view_acl_row.privilege_type, view_row.schema_name, view_row.view_name,
@@ -2346,8 +2362,10 @@ BEGIN
 				FROM ordered_acl
 				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
 			LOOP
-				IF view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
+				IF can_switch_role AND view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_entry.grantor_name);
+				ELSIF NOT can_switch_role AND view_acl_entry.grantor_name <> view_row.owner_name THEN
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_entry.grantor_name);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s (%I) ON %I.%I TO %s%s',
 					view_acl_entry.privilege_type, view_acl_row.column_name,
@@ -2362,6 +2380,15 @@ BEGIN
 				END IF;
 			END LOOP;
 		END LOOP;
+
+		IF pg_catalog.cardinality(replaced_grantors) > 0 THEN
+			RAISE WARNING 'Privileges on % were re-granted by the owner because role switching is unavailable (for example, under pgextwlist). Original grantors: %.',
+				pg_catalog.format('%I.%I', view_row.schema_name, view_row.view_name),
+				(SELECT pg_catalog.string_agg(DISTINCT pg_catalog.quote_ident(grantor), ', '
+					ORDER BY pg_catalog.quote_ident(grantor))
+				FROM pg_catalog.unnest(replaced_grantors) AS g(grantor))
+				USING HINT = 'After the upgrade, replace the affected owner grants with grants made by their original grantors to restore delegation.';
+		END IF;
 
 		IF view_row.comment IS NOT NULL THEN
 			EXECUTE pg_catalog.format('COMMENT ON %s %I.%I IS %L',

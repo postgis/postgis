@@ -322,40 +322,23 @@ SELECT 'multi_edge_shared_vs_disjoint',
 FROM ii_test.lines a, ii_test.lines b, ii_test.lines c
 WHERE a.name = 'l_multi_shared' AND b.name = 'l_shared_edge' AND c.name = 'l_cross_h';
 
--- Exhaustive pairwise equivalence against ST_Relate(..., 'T********') within ii_topo
-CREATE FUNCTION ii_test.relate_interiors_intersect(g1 geometry, g2 geometry)
-RETURNS boolean AS $$
-BEGIN
-	RETURN ST_Relate(g1, g2, 'T********');
-EXCEPTION
-	WHEN OTHERS THEN
-		-- GEOS < 3.15 RelateOp does not support heterogeneous GeometryCollection inputs.
-		IF SQLERRM NOT LIKE '%Operation not supported by GeometryCollection%' THEN
-			RAISE;
-		END IF;
-		RETURN COALESCE((
-			SELECT bool_or(ST_Relate(d1.geom, d2.geom, 'T********'))
-			FROM ST_Dump(g1) AS d1, ST_Dump(g2) AS d2
-		), false);
-END;
-$$ LANGUAGE plpgsql;
-
+-- Exhaustive pairwise equivalence against ST_Relate within ii_topo.
 WITH all_tg AS (
-  SELECT 'pt:' || name AS label, tg FROM ii_test.pts
+  SELECT tg FROM ii_test.pts
   UNION ALL
-  SELECT 'line:' || name, tg FROM ii_test.lines
+  SELECT tg FROM ii_test.lines
   UNION ALL
-  SELECT 'poly:' || name, tg FROM ii_test.polys
+  SELECT tg FROM ii_test.polys
   UNION ALL
-  SELECT 'hier:' || name, tg FROM ii_test.hier_polys
+  SELECT tg FROM ii_test.hier_polys
   UNION ALL
-  SELECT 'coll:' || name, tg FROM ii_test.colls
+  SELECT tg FROM ii_test.colls
 )
 SELECT 'all_pairs_match_relate',
   count(*),
   bool_and(
     topology.InteriorsIntersect(a.tg, b.tg) =
-    ii_test.relate_interiors_intersect(a.tg::geometry, b.tg::geometry)
+    ST_Relate(a.tg::geometry, b.tg::geometry, 'T********')
   )
 FROM all_tg a
 CROSS JOIN all_tg b;

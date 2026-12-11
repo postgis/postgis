@@ -19,6 +19,7 @@ DATABASE=postgis_topo_regress
 
 PSQL=psql
 PERL=@PERL@
+POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
 
 VPATH = $(srcdir)
 
