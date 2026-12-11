@@ -441,6 +441,11 @@ VACUUM ANALYZE pgis_tgarden_<xsl:value-of select="@ID" />;
 <!-- Start regular function checks excluding operators -->
 		<xsl:for-each select="db:section[not(contains(@xml:id,'Operator'))]//db:refentry">
 		<xsl:sort select="@id"/>
+		<xsl:if test="@xml:id = 'TG_InteriorsIntersect'">
+SELECT string_to_array(substring(postgis_geos_compiled_version() FROM '^[0-9]+[.][0-9]+'), '.')::integer[]
+       &gt;= ARRAY[3, 15] AS test_interiors_intersect \gset
+\if :test_interiors_intersect
+		</xsl:if>
 
 			<xsl:for-each select="db:refsynopsisdiv/db:funcsynopsis/db:funcprototype">
 <!--Create dummy db:parameters to be used later -->
@@ -563,6 +568,9 @@ SELECT '<xsl:value-of select="$fnname" /><xsl:text> </xsl:text><xsl:value-of sel
 		</xsl:when>
 	</xsl:choose>
 			</xsl:for-each>
+		<xsl:if test="@xml:id = 'TG_InteriorsIntersect'">
+\endif
+		</xsl:if>
 		</xsl:for-each>
 		<!-- flag primary grouping the functions belong in -->
 		UPDATE <xsl:value-of select="$var_logtable" /> SET spatial_class = 'topogeometry' WHERE (log_label ILIKE '%topogeometry%' or log_sql ILIKE '%topogeometry%') AND spatial_class IS NULL;

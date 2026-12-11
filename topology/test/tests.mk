@@ -66,7 +66,6 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements.sql \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements_large.sql \
 	$(top_srcdir)/topology/test/regress/gml.sql \
-	$(top_srcdir)/topology/test/regress/interiorsintersect.sql \
 	$(top_srcdir)/topology/test/regress/layertrigger.sql \
 	$(top_srcdir)/topology/test/regress/legacy_invalid.sql \
 	$(top_srcdir)/topology/test/regress/legacy_predicate.sql \
@@ -145,3 +144,9 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_drop \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists_existing
+
+ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 31500),1)
+TESTS += \
+	$(top_srcdir)/topology/test/regress/interiorsintersect.sql \
+	$(top_srcdir)/topology/test/regress/legacy_predicate_interiors.sql
+endif

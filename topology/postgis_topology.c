@@ -9830,6 +9830,7 @@ TopoGeometry_overlaps(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(gbox_overlaps_2d(&box1, &box2) == LW_TRUE);
 }
 
+#if POSTGIS_GEOS_VERSION >= 31500
 typedef struct {
 	int32 topology_id;
 	bool topology_isnull;
@@ -10335,11 +10336,21 @@ topo_ii_relate_fallback(TopoIICache *cache, Datum tg1_datum, Datum tg2_datum, Oi
 	return ret;
 }
 
+#endif /* POSTGIS_GEOS_VERSION >= 31500 */
+
 Datum TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_interiors_intersect);
 Datum
 TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
 {
+#if POSTGIS_GEOS_VERSION < 31500
+	lwpgerror(
+	    "The GEOS version this PostGIS binary "
+	    "was compiled against (%d) doesn't support "
+	    "'topology.InteriorsIntersect' function (3.15.0+ required)",
+	    POSTGIS_GEOS_VERSION);
+	PG_RETURN_NULL();
+#else /* POSTGIS_GEOS_VERSION >= 31500 */
 	Datum tg1_datum = PG_GETARG_DATUM(0);
 	Datum tg2_datum = PG_GETARG_DATUM(1);
 	HeapTupleHeader tg1 = DatumGetHeapTupleHeader(tg1_datum);
@@ -10398,4 +10409,5 @@ TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
 
 	SPI_finish();
 	PG_RETURN_BOOL(result);
+#endif
 }

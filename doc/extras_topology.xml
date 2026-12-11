@@ -6181,6 +6181,7 @@ topology relations without constructing geometries.
           </note>
 
         <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para role="geos_requirement" conformance="3.15.0">Requires GEOS &gt;= 3.15.0.</para>
 
         <para>&Z_support;</para>
         </refsection>
@@ -6188,7 +6189,7 @@ topology relations without constructing geometries.
         <refsection>
           <title>Examples</title>
 
-          <programlisting language="sql">SELECT topology.CreateTopology('topo_ii') &gt; 0;
+          <programlisting language="sql" role="requires-geos-3.15">SELECT topology.CreateTopology('topo_ii') &gt; 0;
 CREATE TABLE parcels (id integer);
 SELECT topology.AddTopoGeometryColumn('topo_ii', 'public', 'parcels', 'tg', 'POLYGON');
 INSERT INTO parcels (id, tg) VALUES
