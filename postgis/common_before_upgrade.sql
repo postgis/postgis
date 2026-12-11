@@ -275,6 +275,11 @@ DECLARE
 	lock_pass integer;
 	prior_current_user text := current_user;
 	prior_session_user text := session_user;
+	prior_extra_float_digits text;
+	prior_datestyle text;
+	prior_timezone text;
+	prior_intervalstyle text;
+	prior_xmloption text;
 BEGIN
 	IF pg_catalog.to_regnamespace('topology') IS NULL THEN
 		RETURN;
@@ -312,6 +317,22 @@ BEGIN
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 		RETURN;
 	END IF;
+
+	-- Pin lossless session formatting GUCs across the text round-trip so sibling
+	-- float8, timestamptz, date, interval, and XML fragment fields inside user
+	-- composite carriers survive bit-for-bit regardless of caller session settings.
+	-- Apply dynamically instead of function-level SET clauses so PostgreSQL <= 16
+	-- does not enter a local security context that rejects SET ROLE / RESET ROLE.
+	prior_extra_float_digits := pg_catalog.current_setting('extra_float_digits');
+	prior_datestyle := pg_catalog.current_setting('DateStyle');
+	prior_timezone := pg_catalog.current_setting('TimeZone');
+	prior_intervalstyle := pg_catalog.current_setting('IntervalStyle');
+	prior_xmloption := pg_catalog.current_setting('xmloption');
+	PERFORM pg_catalog.set_config('extra_float_digits', '3', true);
+	PERFORM pg_catalog.set_config('DateStyle', 'ISO, YMD', true);
+	PERFORM pg_catalog.set_config('TimeZone', 'UTC', true);
+	PERFORM pg_catalog.set_config('IntervalStyle', 'iso_8601', true);
+	PERFORM pg_catalog.set_config('xmloption', 'content', true);
 
 	-- PostgreSQL 14 crashes while validating a domain constraint when a table
 	-- has a stored generated column of that domain.
@@ -485,8 +506,11 @@ BEGIN
 		       OR EXISTS (
 			SELECT 1
 			FROM pg_catalog.pg_depend AS d
-			WHERE d.classid = 'pg_catalog.pg_attrdef'::regclass
-			  AND d.objid = ad.oid
+			WHERE ((d.classid = 'pg_catalog.pg_attrdef'::regclass
+			        AND d.objid = ad.oid)
+			       OR (d.classid = 'pg_catalog.pg_class'::regclass
+			           AND d.objid = a.attrelid
+			           AND d.objsubid = a.attnum))
 			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
 				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
 				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
@@ -2368,12 +2392,15 @@ BEGIN
 		EXECUTE pg_catalog.format('ANALYZE %I.%I', view_row.schema_name, view_row.view_name);
 	END LOOP;
 
+	PERFORM pg_catalog.set_config('extra_float_digits', prior_extra_float_digits, true);
+	PERFORM pg_catalog.set_config('DateStyle', prior_datestyle, true);
+	PERFORM pg_catalog.set_config('TimeZone', prior_timezone, true);
+	PERFORM pg_catalog.set_config('IntervalStyle', prior_intervalstyle, true);
+	PERFORM pg_catalog.set_config('xmloption', prior_xmloption, true);
+
 	RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 END;
--- Pin lossless session formatting GUCs across the text round-trip so sibling
--- float8, timestamptz, date, interval, and XML fragment fields inside user
--- composite carriers survive bit-for-bit regardless of caller session settings.
-$$ LANGUAGE 'plpgsql' SET extra_float_digits = 3 SET DateStyle = 'ISO, YMD' SET TimeZone = 'UTC' SET IntervalStyle = 'iso_8601' SET xmloption = CONTENT;
+$$ LANGUAGE 'plpgsql';
 
 -- Add useslargeids to topology
 CREATE OR REPLACE FUNCTION _postgis_add_column_to_table(

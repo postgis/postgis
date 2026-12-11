@@ -3319,7 +3319,12 @@ BEGIN
 			'postgis_sfcgal',
 			'postgis_topology'
 		)
-		ORDER BY length(name) -- this is to make sure 'postgis' is first !
+		ORDER BY CASE name
+			WHEN 'postgis' THEN 1
+			WHEN 'postgis_raster' THEN 2
+			WHEN 'postgis_sfcgal' THEN 3
+			WHEN 'postgis_topology' THEN 4
+		END
 	LOOP --{
 
 		IF target_version IS NULL THEN
