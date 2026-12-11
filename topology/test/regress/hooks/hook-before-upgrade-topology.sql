@@ -325,15 +325,25 @@ SELECT id, ROW(tg, 'Street 1')::upgrade_test.labeled_topogeometry
 FROM upgrade_test.feature
 WHERE tg IS NOT NULL;
 
-CREATE TYPE upgrade_test.xml_topogeometry AS (g topology.topogeometry, description xml);
-CREATE TABLE upgrade_test.xml_composite_carrier(
-	k integer PRIMARY KEY,
-	payload upgrade_test.xml_topogeometry
-);
-INSERT INTO upgrade_test.xml_composite_carrier
-SELECT id, ROW(tg, '<a/><b/>'::xml)::upgrade_test.xml_topogeometry
-FROM upgrade_test.feature
-WHERE tg IS NOT NULL;
+DO $xml_carrier_setup$
+BEGIN
+	BEGIN
+		PERFORM '<a/>'::xml;
+	EXCEPTION
+		WHEN feature_not_supported THEN
+			RETURN;
+	END;
+	CREATE TYPE upgrade_test.xml_topogeometry AS (g topology.topogeometry, description xml);
+	CREATE TABLE upgrade_test.xml_composite_carrier(
+		k integer PRIMARY KEY,
+		payload upgrade_test.xml_topogeometry
+	);
+	INSERT INTO upgrade_test.xml_composite_carrier
+	SELECT id, ROW(tg, '<a/><b/>'::xml)::upgrade_test.xml_topogeometry
+	FROM upgrade_test.feature
+	WHERE tg IS NOT NULL;
+END
+$xml_carrier_setup$;
 
 -- Wide carrier (>50 columns) grouped into a single ALTER TABLE per phase.
 DO $wide_carrier_setup$
