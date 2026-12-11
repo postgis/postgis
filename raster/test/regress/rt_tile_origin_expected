@@ -1,0 +1,11 @@
+padding|-1|1|2|2|0|1
+padding|1|1|2|2|0|2
+padding|-1|-1|2|2|0|2
+padding|1|-1|2|2|7|4
+shared-grid|8|6|135|3857
+trim|3|-3|1|1
+large-origin|19999999.71
+ERROR:  Tile origin must align with the raster pixel grid
+ERROR:  Tile origin requires both gridx and gridy
+ERROR:  Tile origin alignment requires a NODATA value for padded band 1
+explicit-nodata|9|255

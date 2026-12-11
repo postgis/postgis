@@ -9,6 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -45,6 +46,7 @@ Datum RASTER_addBandRasterArray(PG_FUNCTION_ARGS);
 Datum RASTER_addBandOutDB(PG_FUNCTION_ARGS);
 Datum RASTER_copyBand(PG_FUNCTION_ARGS);
 Datum RASTER_tile(PG_FUNCTION_ARGS);
+Datum RASTER_tile_aligned(PG_FUNCTION_ARGS);
 
 /* create new raster from existing raster's bands */
 Datum RASTER_band(PG_FUNCTION_ARGS);
@@ -1072,13 +1074,11 @@ RASTER_copyBand(PG_FUNCTION_ARGS)
 /**
  * Break up a raster into smaller tiles. SRF function
  */
-PG_FUNCTION_INFO_V1(RASTER_tile);
-Datum
-RASTER_tile(PG_FUNCTION_ARGS)
+static Datum
+raster_tile(FunctionCallInfo fcinfo, bool aligned)
 {
 	FuncCallContext *funcctx;
-	int call_cntr;
-	int max_calls;
+	uint64_t call_cntr;
 	int i = 0;
 	int j = 0;
 
@@ -1088,17 +1088,10 @@ RASTER_tile(PG_FUNCTION_ARGS)
 			rt_raster raster;
 			double gt[6];
 			int32_t srid;
-			int width;
-			int height;
+			int dim[2];
 		} raster;
 
-		struct {
-			int width;
-			int height;
-
-			int nx;
-			int ny;
-		} tile;
+		rt_tile_grid grid;
 
 		int numbands;
 		int *nbands;
@@ -1111,12 +1104,16 @@ RASTER_tile(PG_FUNCTION_ARGS)
 	};
 	struct tile_arg_t *arg1 = NULL;
 	struct tile_arg_t *arg2 = NULL;
+	int padarg = aligned ? 3 : 4;
+	int nodataarg = padarg + 1;
 
 	if (SRF_IS_FIRSTCALL())
 	{
 		MemoryContext oldcontext;
 		rt_pgraster *pgraster = NULL;
 		int numbands;
+		int tile_size[2];
+		double cell[2] = {0};
 
 		ArrayType *array;
 		Oid etype;
@@ -1185,8 +1182,8 @@ RASTER_tile(PG_FUNCTION_ARGS)
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
-		arg1->tile.width = PG_GETARG_INT32(1);
-		if (arg1->tile.width < 1)
+		tile_size[0] = PG_GETARG_INT32(1);
+		if (tile_size[0] < 1)
 		{
 			elog(NOTICE, "Width must be greater than zero. Returning NULL");
 			rt_raster_destroy(arg1->raster.raster);
@@ -1206,8 +1203,8 @@ RASTER_tile(PG_FUNCTION_ARGS)
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
-		arg1->tile.height = PG_GETARG_INT32(2);
-		if (arg1->tile.height < 1)
+		tile_size[1] = PG_GETARG_INT32(2);
+		if (tile_size[1] < 1)
 		{
 			elog(NOTICE, "Height must be greater than zero. Returning NULL");
 			rt_raster_destroy(arg1->raster.raster);
@@ -1218,7 +1215,7 @@ RASTER_tile(PG_FUNCTION_ARGS)
 		}
 
 		/* nband, array (3) */
-		if (numbands && !PG_ARGISNULL(3))
+		if (numbands && !aligned && !PG_ARGISNULL(3))
 		{
 			array = PG_GETARG_ARRAYTYPE_P(3);
 			etype = ARR_ELEMTYPE(array);
@@ -1327,45 +1324,67 @@ RASTER_tile(PG_FUNCTION_ARGS)
 			}
 		}
 
-		/* pad (4) and padnodata (5) */
-		if (!PG_ARGISNULL(4))
-		{
-			arg1->pad.pad = PG_GETARG_BOOL(4) ? 1 : 0;
-
-			if (arg1->pad.pad && !PG_ARGISNULL(5))
-			{
-				arg1->pad.hasnodata = 1;
-				arg1->pad.nodataval = PG_GETARG_FLOAT8(5);
-			}
-			else
-			{
-				arg1->pad.hasnodata = 0;
-				arg1->pad.nodataval = 0;
-			}
-		}
-		else
-		{
-			arg1->pad.pad = 0;
-			arg1->pad.hasnodata = 0;
-			arg1->pad.nodataval = 0;
-		}
+		/* Padding and optional replacement nodata value. */
+		arg1->pad.pad = !PG_ARGISNULL(padarg) && PG_GETARG_BOOL(padarg);
+		arg1->pad.hasnodata = (arg1->pad.pad || aligned) && !PG_ARGISNULL(nodataarg);
+		arg1->pad.nodataval = arg1->pad.hasnodata ? PG_GETARG_FLOAT8(nodataarg) : 0;
 
 		/* store some additional metadata */
 		arg1->raster.srid = rt_raster_get_srid(arg1->raster.raster);
-		arg1->raster.width = rt_raster_get_width(arg1->raster.raster);
-		arg1->raster.height = rt_raster_get_height(arg1->raster.raster);
+		arg1->raster.dim[0] = rt_raster_get_width(arg1->raster.raster);
+		arg1->raster.dim[1] = rt_raster_get_height(arg1->raster.raster);
 		rt_raster_get_geotransform_matrix(arg1->raster.raster, arg1->raster.gt);
 
-		/* determine maximum number of tiles from raster */
-		arg1->tile.nx = ceil(arg1->raster.width / (double)arg1->tile.width);
-		arg1->tile.ny = ceil(arg1->raster.height / (double)arg1->tile.height);
-		POSTGIS_RT_DEBUGF(4, "# of tiles (x, y) = (%d, %d)", arg1->tile.nx, arg1->tile.ny);
+		if (aligned)
+		{
+			double origin[2];
 
-		/* Store needed information */
+			if (PG_ARGISNULL(5) || PG_ARGISNULL(6))
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Tile origin requires both gridx and gridy")));
+			if (tile_size[0] > UINT16_MAX || tile_size[1] > UINT16_MAX)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Tile dimensions must not exceed %u", (uint32_t)UINT16_MAX)));
+			origin[0] = PG_GETARG_FLOAT8(5);
+			origin[1] = PG_GETARG_FLOAT8(6);
+			if (!rt_tile_origin_cell(arg1->raster.gt, origin, cell))
+			{
+				MemoryContextSwitchTo(oldcontext);
+				SRF_RETURN_DONE(funcctx);
+			}
+		}
+
+		if (!rt_tile_grid_init(&arg1->grid, cell, arg1->raster.dim, tile_size))
+		{
+			MemoryContextSwitchTo(oldcontext);
+			SRF_RETURN_DONE(funcctx);
+		}
+
+		if (aligned)
+		{
+			bool needs_nodata = !arg1->pad.hasnodata &&
+					    rt_tile_grid_needs_padding(&arg1->grid, arg1->raster.dim, arg1->pad.pad);
+
+			for (uint32_t band_index = 0; band_index < (uint32_t)numbands; band_index++)
+			{
+				rt_band band = rt_raster_get_band(arg1->raster.raster, band_index);
+				if (rt_band_is_offline(band))
+					ereport(ERROR,
+						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						 errmsg("Tile origin alignment requires in-database raster bands")));
+				if (needs_nodata && !rt_band_get_hasnodata_flag(band))
+					ereport(
+					    ERROR,
+					    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					     errmsg("Tile origin alignment requires a NODATA value for padded band %u",
+						    band_index + 1)));
+			}
+		}
+
 		funcctx->user_fctx = arg1;
-
-		/* total number of tuples to be returned */
-		funcctx->max_calls = (arg1->tile.nx * arg1->tile.ny);
+		funcctx->max_calls = (uint64_t)arg1->grid.count[0] * arg1->grid.count[1];
 
 		MemoryContextSwitchTo(oldcontext);
 	}
@@ -1374,11 +1393,10 @@ RASTER_tile(PG_FUNCTION_ARGS)
 	funcctx = SRF_PERCALL_SETUP();
 
 	call_cntr = funcctx->call_cntr;
-	max_calls = funcctx->max_calls;
 	arg2 = funcctx->user_fctx;
 
 	/* do when there is more left to send */
-	if (call_cntr < max_calls)
+	if (call_cntr < funcctx->max_calls)
 	{
 		rt_pgraster *pgtile = NULL;
 		rt_raster tile = NULL;
@@ -1387,72 +1405,38 @@ RASTER_tile(PG_FUNCTION_ARGS)
 		rt_pixtype pixtype = PT_END;
 		int hasnodata = 0;
 		double nodataval = 0;
-		int width = 0;
-		int height = 0;
-
-		int k = 0;
-		int tx = 0;
-		int ty = 0;
-		int rx = 0;
-		int ry = 0;
-		int ex = 0; /* edge tile on right */
-		int ey = 0; /* edge tile on bottom */
+		int origin[2];
+		int dst_offset[2];
+		int src_size[2];
+		int dst_size[2];
 		double ulx = 0;
 		double uly = 0;
-		uint16_t len = 0;
 		void *vals = NULL;
 		uint16_t nvals;
+		int src_x, src_y;
 
-		POSTGIS_RT_DEBUGF(3, "call number %d", call_cntr);
+		/* Visit tiles left to right, then top to bottom. */
+		const int tile_index[2] = {call_cntr % arg2->grid.count[0], call_cntr / arg2->grid.count[0]};
+		rt_tile_grid_window(&arg2->grid,
+				    tile_index,
+				    arg2->raster.dim,
+				    arg2->pad.pad,
+				    false,
+				    origin,
+				    dst_offset,
+				    src_size,
+				    dst_size);
 
-		/*
-			find offset based upon tile #
+		src_x = origin[0] + dst_offset[0];
+		src_y = origin[1] + dst_offset[1];
 
-			0 1 2
-			3 4 5
-			6 7 8
-		*/
-		ty = call_cntr / arg2->tile.nx;
-		tx = call_cntr % arg2->tile.nx;
-		POSTGIS_RT_DEBUGF(4, "tile (x, y) = (%d, %d)", tx, ty);
-
-		/* edge tile? only important if padding is false */
-		if (!arg2->pad.pad)
-		{
-			if (ty + 1 == arg2->tile.ny)
-				ey = 1;
-			if (tx + 1 == arg2->tile.nx)
-				ex = 1;
-		}
-
-		/* upper-left of tile in raster coordinates */
-		rx = tx * arg2->tile.width;
-		ry = ty * arg2->tile.height;
-		POSTGIS_RT_DEBUGF(4, "raster coordinates = %d, %d", rx, ry);
-
-		/* determine tile width and height */
-		/* default to user-defined */
-		width = arg2->tile.width;
-		height = arg2->tile.height;
-
-		/* override user-defined if edge tile (only possible if padding is false */
-		if (ex || ey)
-		{
-			/* right edge */
-			if (ex)
-				width = arg2->raster.width - rx;
-			/* bottom edge */
-			if (ey)
-				height = arg2->raster.height - ry;
-		}
-
-		/* create empty raster */
-		tile = rt_raster_new(width, height);
+		tile = rt_raster_new(dst_size[0], dst_size[1]);
 		rt_raster_set_geotransform_matrix(tile, arg2->raster.gt);
 		rt_raster_set_srid(tile, arg2->raster.srid);
 
 		/* upper-left of tile in spatial coordinates */
-		if (rt_raster_cell_to_geopoint(arg2->raster.raster, rx, ry, &ulx, &uly, arg2->raster.gt) != ES_NONE)
+		if (rt_raster_cell_to_geopoint(
+			arg2->raster.raster, origin[0], origin[1], &ulx, &uly, arg2->raster.gt) != ES_NONE)
 		{
 			rt_raster_destroy(tile);
 			rt_raster_destroy(arg2->raster.raster);
@@ -1467,16 +1451,10 @@ RASTER_tile(PG_FUNCTION_ARGS)
 		rt_raster_set_offsets(tile, ulx, uly);
 		POSTGIS_RT_DEBUGF(4, "spatial coordinates = %f, %f", ulx, uly);
 
-		/* compute length of pixel line to read */
-		len = arg2->tile.width;
-		if (rx + arg2->tile.width >= arg2->raster.width)
-			len = arg2->raster.width - rx;
-		POSTGIS_RT_DEBUGF(3, "read line len = %d", len);
-
 		/* copy bands to tile */
 		for (i = 0; i < arg2->numbands; i++)
 		{
-			POSTGIS_RT_DEBUGF(4, "copying band %d to tile %d", arg2->nbands[i], call_cntr);
+			POSTGIS_RT_DEBUGF(4, "copying band %d", arg2->nbands[i]);
 
 			_band = rt_raster_get_band(arg2->raster.raster, arg2->nbands[i]);
 			if (_band == NULL)
@@ -1494,7 +1472,7 @@ RASTER_tile(PG_FUNCTION_ARGS)
 			hasnodata = rt_band_get_hasnodata_flag(_band);
 			if (hasnodata)
 				rt_band_get_nodata(_band, &nodataval);
-			else if (arg2->pad.pad && arg2->pad.hasnodata)
+			else if (arg2->pad.hasnodata)
 			{
 				hasnodata = 1;
 				nodataval = arg2->pad.nodataval;
@@ -1533,19 +1511,10 @@ RASTER_tile(PG_FUNCTION_ARGS)
 				}
 
 				/* copy data */
-				for (j = 0; j < arg2->tile.height; j++)
+				for (uint32_t row = 0; row < (uint32_t)src_size[1]; row++)
 				{
-					k = ry + j;
-
-					if (k >= arg2->raster.height)
-					{
-						POSTGIS_RT_DEBUGF(
-						    4, "row %d is beyond extent of source raster. skipping", k);
-						continue;
-					}
-
-					POSTGIS_RT_DEBUGF(4, "getting pixel line %d, %d for %d pixels", rx, k, len);
-					if (rt_band_get_pixel_line(_band, rx, k, len, &vals, &nvals) != ES_NONE)
+					if (rt_band_get_pixel_line(
+						_band, src_x, src_y + row, src_size[0], &vals, &nvals) != ES_NONE)
 					{
 						rt_raster_destroy(tile);
 						rt_raster_destroy(arg2->raster.raster);
@@ -1555,7 +1524,9 @@ RASTER_tile(PG_FUNCTION_ARGS)
 						SRF_RETURN_DONE(funcctx);
 					}
 
-					if (nvals && rt_band_set_pixel_line(band, 0, j, vals, nvals) != ES_NONE)
+					if (nvals &&
+					    rt_band_set_pixel_line(
+						band, dst_offset[0], dst_offset[1] + row, vals, nvals) != ES_NONE)
 					{
 						rt_raster_destroy(tile);
 						rt_raster_destroy(arg2->raster.raster);
@@ -1564,6 +1535,7 @@ RASTER_tile(PG_FUNCTION_ARGS)
 						elog(ERROR, "RASTER_tile: Could not set pixel line of output tile");
 						SRF_RETURN_DONE(funcctx);
 					}
+					pfree(vals);
 				}
 			}
 			/* offline */
@@ -1572,8 +1544,13 @@ RASTER_tile(PG_FUNCTION_ARGS)
 				uint8_t bandnum = 0;
 				rt_band_get_ext_band_num(_band, &bandnum);
 
-				band = rt_band_new_offline(
-				    width, height, pixtype, hasnodata, nodataval, bandnum, rt_band_get_ext_path(_band));
+				band = rt_band_new_offline(dst_size[0],
+							   dst_size[1],
+							   pixtype,
+							   hasnodata,
+							   nodataval,
+							   bandnum,
+							   rt_band_get_ext_path(_band));
 
 				if (band == NULL)
 				{
@@ -1622,6 +1599,16 @@ RASTER_tile(PG_FUNCTION_ARGS)
 		SRF_RETURN_DONE(funcctx);
 	}
 }
+
+PG_FUNCTION_INFO_V1(RASTER_tile);
+Datum
+RASTER_tile(PG_FUNCTION_ARGS)
+{ return raster_tile(fcinfo, false); }
+
+PG_FUNCTION_INFO_V1(RASTER_tile_aligned);
+Datum
+RASTER_tile_aligned(PG_FUNCTION_ARGS)
+{ return raster_tile(fcinfo, true); }
 
 /**
  * Return new raster from selected bands of existing raster through ST_Band.

@@ -29,6 +29,8 @@
  *
  */
 
+#include <limits.h>
+#include <float.h>
 #include "librtcore.h"
 #include "librtcore_internal.h"
 
@@ -778,6 +780,106 @@ rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double
 	RASTER_DEBUGF(4, "GDALApplyGeoTransform (g -> c) for (%f, %f) = (%f, %f)", xw, yw, *xr, *yr);
 
 	return ES_NONE;
+}
+
+bool
+rt_tile_origin_cell(const double gt[6], const double origin[2], double cell[2])
+{
+	/* Invert the linear part and subtract the translation first to avoid
+	 * cancellation between large terms in the inverse transform. */
+	double linear[6] = {0, gt[1], gt[2], 0, gt[4], gt[5]};
+	double inverse[6];
+	if (!GDALInvGeoTransform(linear, inverse))
+	{
+		rterror("Could not invert raster geotransform for tile origin");
+		return false;
+	}
+
+	GDALApplyGeoTransform(inverse, origin[0] - gt[0], origin[1] - gt[3], &cell[0], &cell[1]);
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		double nearest = round(cell[axis]);
+		if (!isfinite(nearest) || fabs(nearest) > 0x1p52)
+		{
+			rterror("Tile origin is outside the range representable on the raster pixel grid");
+			return false;
+		}
+
+		/* Allow rounding in the supplied map coordinates, measured in pixels. */
+		double x = fmax(fabs(origin[0]), fabs(gt[0]));
+		double y = fmax(fabs(origin[1]), fabs(gt[3]));
+		double bound = fabs(inverse[axis * 3 + 1]) * x + fabs(inverse[axis * 3 + 2]) * y;
+		double tolerance = fmin(0.25, 1e-8 + 2 * DBL_EPSILON * bound);
+		if (fabs(cell[axis] - nearest) > tolerance)
+		{
+			rterror("Tile origin must align with the raster pixel grid");
+			return false;
+		}
+		cell[axis] = nearest;
+	}
+	return true;
+}
+
+bool
+rt_tile_grid_init(rt_tile_grid *grid, const double cell[2], const int dim[2], const int size[2])
+{
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		if (dim[axis] < 0 || size[axis] < 1)
+		{
+			rterror("Invalid tile grid dimensions");
+			return false;
+		}
+
+		int start = (int)fmod(cell[axis], size[axis]);
+		if (start > 0)
+			start -= size[axis];
+
+		grid->start[axis] = start;
+		grid->size[axis] = size[axis];
+		/* With -size < start <= 0, the count is at most dim. */
+		grid->count[axis] = dim[axis] ? ((int64_t)dim[axis] - start + size[axis] - 1) / size[axis] : 0;
+	}
+	return true;
+}
+
+bool
+rt_tile_grid_needs_padding(const rt_tile_grid *grid, const int dim[2], bool pad)
+{
+	if (!dim[0] || !dim[1])
+		return false;
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		if (grid->start[axis] || (pad && dim[axis] % grid->size[axis]))
+			return true;
+	}
+	return false;
+}
+
+void
+rt_tile_grid_window(const rt_tile_grid *grid,
+		    const int tile[2],
+		    const int dim[2],
+		    bool pad,
+		    bool preserve_single_tile_size,
+		    int origin[2],
+		    int dst_offset[2],
+		    int src_size[2],
+		    int dst_size[2])
+{
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		int64_t start = grid->start[axis] + (int64_t)tile[axis] * grid->size[axis];
+		int64_t end = start + grid->size[axis];
+		if (end > dim[axis])
+			end = dim[axis];
+
+		origin[axis] = (int)start;
+		dst_offset[axis] = start < 0 ? (int)-start : 0;
+		src_size[axis] = (int)(end - start) - dst_offset[axis];
+		dst_size[axis] = (pad || (preserve_single_tile_size && grid->count[axis] == 1)) ? grid->size[axis]
+												: (int)(end - start);
+	}
 }
 
 /******************************************************************************

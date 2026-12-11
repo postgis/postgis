@@ -109,6 +109,10 @@ typedef struct raster_loader_config {
 	/* tile size */
 	int tile_size[2];
 
+	/* tile grid origin */
+	bool tile_origin_set;
+	double tile_origin[2];
+
 	/* pad tiles */
 	int pad_tile;
 
@@ -188,6 +192,7 @@ typedef struct rasterinfo_t {
 	/* tile size */
 	int tile_size[2];
 
+	double tile_origin_cell[2];
 } RASTERINFO;
 
 typedef struct stringbuffer_t {

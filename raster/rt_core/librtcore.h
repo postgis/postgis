@@ -1385,6 +1385,33 @@ rt_errorstate rt_raster_geopoint_to_cell(rt_raster raster, double xw, double yw,
 rt_errorstate
 rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double *xr, double *yr, double *igt);
 
+/** Tile grid in source pixel coordinates, with each start at or before zero. */
+typedef struct {
+	int start[2];
+	int count[2];
+	int size[2];
+} rt_tile_grid;
+
+/** Return the integral pixel coordinates of a world point, or false after an error. */
+bool rt_tile_origin_cell(const double gt[6], const double origin[2], double cell[2]);
+
+/** Partition dim into tiles at the requested cell phase, or false after an error. */
+bool rt_tile_grid_init(rt_tile_grid *grid, const double cell[2], const int dim[2], const int size[2]);
+
+/** Return whether a tile extends past any edge that is to be padded. */
+bool rt_tile_grid_needs_padding(const rt_tile_grid *grid, const int dim[2], bool pad);
+
+/** Compute the source intersection, its offset in the tile, and the tile dimensions. */
+void rt_tile_grid_window(const rt_tile_grid *grid,
+			 const int tile[2],
+			 const int dim[2],
+			 bool pad,
+			 bool preserve_single_tile_size,
+			 int origin[2],
+			 int dst_offset[2],
+			 int src_size[2],
+			 int dst_size[2]);
+
 /**
  * Get raster's convex hull.
  *
