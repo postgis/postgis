@@ -142,11 +142,7 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 	argnum++;
 
 	srid = gserialized_get_srid(geom);
-	if (srid == SRID_UNKNOWN)      srs = NULL;
-	else if (option & 1)
-		srs = GetSRSCacheBySRID(fcinfo, srid, false);
-	else
-		srs = GetSRSCacheBySRID(fcinfo, srid, true);
+	srs = srid == SRID_UNKNOWN ? NULL : GetGMLSRSCacheBySRID(fcinfo, srid, option, &lwopts);
 
 	if (option & 2) lwopts &= ~LW_GML_IS_DIMS;
 	if (option & 4) lwopts |= LW_GML_SHORTLINE;
@@ -158,7 +154,10 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 		     option);
 		PG_RETURN_NULL();
 	}
-	if (option & 16) lwopts |= LW_GML_IS_DEGREE;
+	/* Option 16 forces Y/X in GML 3, even for an east-first CRS.
+	 * Setting the same flag twice does not undo the URN axis order. */
+	if (version == 3 && (option & 16))
+		lwopts |= LW_GML_IS_DEGREE;
 	if (option & 32) lwopts |= LW_GML_EXTENT;
 
 	lwgeom = lwgeom_from_gserialized(geom);
@@ -166,9 +165,9 @@ Datum LWGEOM_asGML(PG_FUNCTION_ARGS)
 	if (version == 2)
 	{
 		if (lwopts & LW_GML_EXTENT)
-			v = lwgeom_extent_to_gml2(lwgeom, srs, precision, prefix);
+			v = lwgeom_extent_to_gml2_opts(lwgeom, srs, precision, lwopts, prefix);
 		else
-			v = lwgeom_to_gml2(lwgeom, srs, precision, prefix);
+			v = lwgeom_to_gml2_opts(lwgeom, srs, precision, lwopts, prefix);
 	}
 	if (version == 3)
 	{

@@ -9,3 +9,48 @@ ERROR:  Invalid XML name for KML prefix
 #xmlnames.geog.escaped-id|t
 ERROR:  Invalid XML name for KML prefix
 ERROR:  Invalid XML name for X3D defid
+#1990.geographic.gml2|t|t
+#1990.geographic.gml3|t|t
+#1990.geographic-z.gml2|t|t
+#1990.geographic-z.gml3|t|t
+#1990.projected-en.gml2|t|t
+#1990.projected-en.gml3|t|t
+#1990.projected-ne.gml2|t|t
+#1990.projected-ne.gml3|t|t
+#1990.geometry-overload|<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:coordinates>50,15</gml:coordinates></gml:Point>
+#1990.geography-overload|<gml:Point srsName="urn:ogc:def:crs:EPSG::4269"><gml:coordinates>50,15</gml:coordinates></gml:Point>
+#1990.geography-short|<gml:Point srsName="EPSG:4326"><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>
+#1990.manual-precedence|<gml:Point srsName="urn:ogc:def:crs:EPSG::3857"><gml:pos srsDimension="2">50 15</gml:pos></gml:Point>
+#1990.manual-gml2|<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:coordinates>50,15</gml:coordinates></gml:Point>
+#1990.manual-gml3|<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos srsDimension="2">50 15</gml:pos></gml:Point>
+#1990.short-unchanged|<gml:Point srsName="EPSG:4326"><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>
+#1990.no-srid|<gml:Point><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>
+#1990.cache.1|t|t
+#1990.cache.2|t|t
+#1990.cache.3|t|t
+#1990.cache.4|t|t
+#1990.cache.5|t|t
+#1990.cache.6|t|t
+#1990.cache.7|t|t
+#1990.cache.8|t|t
+#1990.cache.9|t|t
+#1990.no-entry|<gml:Point><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>
+#1990.null-authority|<gml:Point><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>
+#1990.geography.gml2|t
+#1990.geography.gml3|t
+#1990.extent.gml2|<gml:Box srsName="urn:ogc:def:crs:EPSG::4326"><gml:coordinates>45,15,3 50,20,7</gml:coordinates></gml:Box>
+#1990.extent.gml3|<gml:Envelope srsName="urn:ogc:def:crs:EPSG::4326" srsDimension="3"><gml:lowerCorner>45 15 3</gml:lowerCorner><gml:upperCorner>50 20 7</gml:upperCorner></gml:Envelope>
+#1990.wkt2-ne-gml3|<gml:Point srsName="urn:ogc:def:crs:EPSG::3035"><gml:pos srsDimension="2">20 10</gml:pos></gml:Point>
+#1990.wkt2-ne-gml2|<gml:Point srsName="urn:ogc:def:crs:EPSG::3035"><gml:coordinates>20,10</gml:coordinates></gml:Point>
+#1990.wkt2-ne-read|POINT(10 20)
+#1990.wkt2-en-control|<gml:Point srsName="urn:ogc:def:crs:EPSG::3857"><gml:pos srsDimension="2">10 20</gml:pos></gml:Point>
+#1990.wkt2-short|<gml:Point srsName="EPSG:3035"><gml:pos srsDimension="2">10 20</gml:pos></gml:Point>
+#1990.no-axis|<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos srsDimension="2">50 15</gml:pos></gml:Point>
+#1990.quoted-axis|<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos srsDimension="2">50 15</gml:pos></gml:Point>
+#1990.ups-northing-first|<gml:Point srsName="urn:ogc:def:crs:EPSG::32661"><gml:pos srsDimension="2">2100000 2050000</gml:pos></gml:Point>
+#1990.ups-easting-first|<gml:Point srsName="urn:ogc:def:crs:EPSG::5041"><gml:pos srsDimension="2">2050000 2100000</gml:pos></gml:Point>
+#1990.ups-read|SRID=32661;POINT(2050000 2100000)
+#1990.geocentric|<gml:Point srsName="urn:ogc:def:crs:EPSG::4978"><gml:pos srsDimension="3">10 20 30</gml:pos></gml:Point>
+#1990.geocentric-lower|<gml:Point srsName="urn:ogc:def:crs:EPSG::4978"><gml:pos srsDimension="3">10 20 30</gml:pos></gml:Point>
+#1990.geocentric-read|SRID=4978;POINT(10 20 30)
+#1990.compound|t|t

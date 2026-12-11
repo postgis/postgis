@@ -36,6 +36,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           requires both corners to have the same number of coordinates
           and rejects trailing non-whitespace characters.
           (Darafei Praliaskouski)
+ - #1990, GT-1353, ST_AsGML option 1 follows EPSG axis order in GML 2
+          and 3. For EPSG:4326 it writes latitude first. Remove any
+          ST_FlipCoordinates used to compensate for the old order.
+          Geography URNs now identify the input CRS.
+          This also changes the default output of topology.AsGML.
+          (reported by Petr Morávek; fixed by Darafei Praliaskouski)
  - #4848, GT-421, [topology] With topology in search_path, ST_Union(tg) over
           TopoGeometry values returns a new TopoGeometry and writes it to the
           topology; aggregate tg::geometry to keep the old result

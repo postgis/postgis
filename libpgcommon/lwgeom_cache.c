@@ -4,6 +4,7 @@
  * http://postgis.net
  *
  * Copyright (C) 2012 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -11,6 +12,7 @@
  **********************************************************************/
 
 #include "postgres.h"
+#include "pgis_proj.h"
 
 #include "catalog/pg_type.h" /* for CSTRINGOID */
 #include "executor/spi.h"
@@ -259,6 +261,141 @@ ToastCacheGetGeometry(FunctionCallInfo fcinfo, uint32_t argnum)
 	}
 }
 
+/* Explicit WKT axes belong to the outer coordinate system, not necessarily
+ * to the first AXIS text in a nested geographic CRS.  Ask PROJ for that
+ * coordinate system instead of relying on particular axis names or casing. */
+static bool
+postgis_srs_explicit_axis_order(const char *srtext, bool *friendly)
+{
+	PJ_CONTEXT *ctx = pgis_proj_context();
+	PJ *crs, *cs = NULL;
+	const char *first = NULL, *second = NULL;
+	const char *first_abbrev = NULL, *second_abbrev = NULL;
+	bool found = false;
+
+	crs = proj_create_from_wkt(ctx, srtext, NULL, NULL, NULL);
+	/* A bound CRS can have a compound source, and a compound CRS
+	 * can itself contain a bound horizontal component. */
+	while (crs)
+	{
+		PJ *child;
+		PJ_TYPE type = proj_get_type(crs);
+		if (type == PJ_TYPE_BOUND_CRS)
+			child = proj_get_source_crs(ctx, crs);
+		else if (type == PJ_TYPE_COMPOUND_CRS)
+			child = proj_crs_get_sub_crs(ctx, crs, 0);
+		else
+			break;
+		proj_destroy(crs);
+		crs = child;
+	}
+	if (!crs)
+		return false;
+
+	/* Geocentric axes are X, Y, Z, not compass directions. */
+	if (proj_get_type(crs) == PJ_TYPE_GEOCENTRIC_CRS)
+	{
+		proj_destroy(crs);
+		*friendly = true;
+		return true;
+	}
+	cs = proj_crs_get_coordinate_system(ctx, crs);
+	if (cs && proj_cs_get_axis_info(ctx, cs, 0, NULL, &first_abbrev, &first, NULL, NULL, NULL, NULL) &&
+	    proj_cs_get_axis_info(ctx, cs, 1, NULL, &second_abbrev, &second, NULL, NULL, NULL, NULL) && first && second)
+	{
+		if ((!strcmp(first, "north") || !strcmp(first, "south")) &&
+		    (!strcmp(second, "east") || !strcmp(second, "west")))
+		{
+			*friendly = false;
+			found = true;
+		}
+		else if ((!strcmp(first, "east") || !strcmp(first, "west")) &&
+			 (!strcmp(second, "north") || !strcmp(second, "south")))
+		{
+			*friendly = true;
+			found = true;
+		}
+		/* At a pole both axes can point along different meridians in
+		 * the same compass direction. Use the easting/northing labels. */
+		else if (first_abbrev && second_abbrev && !strcmp(first, second) &&
+			 (!strcmp(first, "north") || !strcmp(first, "south")) &&
+			 ((!strcmp(first_abbrev, "N") && !strcmp(second_abbrev, "E")) ||
+			  (!strcmp(first_abbrev, "E") && !strcmp(second_abbrev, "N"))))
+		{
+			*friendly = !strcmp(first_abbrev, "E");
+			found = true;
+		}
+	}
+	proj_destroy(cs);
+	proj_destroy(crs);
+	return found;
+}
+
+/*
+ * GML's authority axis order follows the same catalog definition for reading
+ * and writing. Older GDAL WKT omits the axes for non-GIS order.
+ */
+bool
+postgis_srs_axis_order_is_gis_friendly(const char *srtext)
+{
+	char *horizontal, *vertical;
+	bool friendly;
+	bool has_axis = false;
+
+	if (!srtext || !*srtext)
+		return true;
+
+	/*
+	 * WKT keywords are case insensitive and can be followed by whitespace.
+	 * With no explicit axes, PROJ may infer a default order that differs
+	 * from the historical GML convention for WKT1.
+	 */
+	srtext += strspn(srtext, " \t\r\n");
+	if (pg_strncasecmp(srtext, "GEOCCS", 6) == 0)
+		return true; /* WKT1 allows a geocentric CRS without AXIS clauses. */
+
+	for (const char *p = srtext; *p; p++)
+	{
+		/* An axis keyword inside a quoted name has no effect. */
+		if (*p == '"')
+		{
+			p = strchr(p + 1, '"');
+			if (!p)
+				break;
+			continue;
+		}
+		if ((*p == 'A' || *p == 'a') && pg_strncasecmp(p, "AXIS", 4) == 0)
+		{
+			const char *bracket = p + 4 + strspn(p + 4, " \t\r\n");
+			if (*bracket != '[' && *bracket != '(')
+				continue;
+			has_axis = true;
+			if (postgis_srs_explicit_axis_order(srtext, &friendly))
+				return friendly;
+			break;
+		}
+	}
+
+	/* WKT1 without axes uses the historical Y/X convention. Do not let
+	 * the fallback below mistake a quoted name for an AXIS clause. */
+	if (!has_axis)
+		return false;
+
+	/* For definitions PROJ did not resolve, retain the legacy WKT tests.
+	 * Ignore vertical axes in a compound CRS. */
+	horizontal = pstrdup(srtext);
+	vertical = strstr(horizontal, ",VERT_CS[");
+	if (vertical)
+		*vertical = '\0';
+
+	friendly = strstr(horizontal, "AXIS[") &&
+		   !strstr(horizontal, "AXIS[\"Latitude\",NORTH],AXIS[\"Longitude\",EAST]") &&
+		   !strstr(horizontal, "AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST]") &&
+		   !strstr(horizontal, "AXIS[\"geodetic latitude (Lat)\",north,ORDER[1]");
+	pfree(horizontal);
+	return friendly;
+}
+
 /*
  * Retrieve an SRS from a given SRID
  * Require valid spatial_ref_sys table entry
@@ -267,10 +404,9 @@ ToastCacheGetGeometry(FunctionCallInfo fcinfo, uint32_t argnum)
  * or as long one: (i.e urn:ogc:def:crs:EPSG::4326)
  */
 static char *
-getSRSbySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs)
+getSRSbySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs, bool *reverse_axis)
 {
-	static const uint16_t max_query_size = 512;
-	char query[512];
+	char query[1024];
 	char *srs, *srscopy;
 	int size, err;
 	postgis_initialize_cache();
@@ -282,16 +418,28 @@ getSRSbySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs)
 		return NULL;
 	}
 
-	if (short_crs)
+	/* The GML reader looks up the EPSG code in the URN, which may
+	 * differ from the local SRID. Other formats need only the label. */
+	if (reverse_axis)
 		snprintf(query,
-			 max_query_size,
+			 sizeof(query),
+			 "SELECT 'urn:ogc:def:crs:'||s.auth_name||'::'||s.auth_srid, a.srtext "
+			 "FROM %s s LEFT JOIN %s a ON s.auth_name = 'EPSG' AND a.srid = s.auth_srid "
+			 "AND a.auth_name = 'EPSG' AND a.auth_srid = s.auth_srid "
+			 "WHERE s.srid = %d",
+			 postgis_spatial_ref_sys(),
+			 postgis_spatial_ref_sys(),
+			 srid);
+	else if (short_crs)
+		snprintf(query,
+			 sizeof(query),
 			 "SELECT auth_name||':'||auth_srid \
 		        FROM %s WHERE srid='%d'",
 			 postgis_spatial_ref_sys(),
 			 srid);
 	else
 		snprintf(query,
-			 max_query_size,
+			 sizeof(query),
 			 "SELECT 'urn:ogc:def:crs:'||auth_name||'::'||auth_srid \
 		        FROM %s WHERE srid='%d'",
 			 postgis_spatial_ref_sys(),
@@ -322,6 +470,13 @@ getSRSbySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs)
 		return NULL;
 	}
 
+	if (reverse_axis)
+	{
+		char *srtext = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2);
+		/* Preserve X/Y for custom authorities and missing definitions. */
+		*reverse_axis = !postgis_srs_axis_order_is_gis_friendly(srtext);
+	}
+
 	size = strlen(srs) + 1;
 
 	srscopy = MemoryContextAllocZero(PostgisCacheContext(fcinfo), size);
@@ -348,20 +503,40 @@ SRSDescCacheGet(FunctionCallInfo fcinfo)
 	return cache;
 }
 
-const char *
-GetSRSCacheBySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs)
+static SRSDescCacheArgument *
+get_cached_srs(FunctionCallInfo fcinfo, int32_t srid, bool short_crs, bool authority_axes)
 {
 	SRSDescCache *cache = SRSDescCacheGet(fcinfo);
-	SRSDescCacheArgument *arg = &(cache->arg[0]);
+	SRSDescCacheArgument *arg = &cache->arg[0];
 
-	if (arg->srid != srid || arg->short_mode != short_crs || !arg->srs)
+	if (arg->srid != srid || arg->short_mode != short_crs || arg->authority_axes != authority_axes || !arg->srs)
 	{
 		arg->srid = srid;
 		arg->short_mode = short_crs;
+		arg->authority_axes = authority_axes;
+		arg->reverse_axis = false;
 		if (arg->srs)
 			pfree(arg->srs);
-		arg->srs = getSRSbySRID(fcinfo, srid, short_crs);
+		arg->srs = NULL;
+		arg->srs = getSRSbySRID(fcinfo, srid, short_crs, authority_axes ? &arg->reverse_axis : NULL);
 	}
+	return arg;
+}
+
+const char *
+GetSRSCacheBySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs)
+{ return get_cached_srs(fcinfo, srid, short_crs, false)->srs; }
+
+const char *
+GetGMLSRSCacheBySRID(FunctionCallInfo fcinfo, int32_t srid, int options, int *lwopts)
+{
+	SRSDescCacheArgument *arg;
+	if (!(options & POSTGIS_GML_LONG_CRS))
+		return GetSRSCacheBySRID(fcinfo, srid, true);
+
+	arg = get_cached_srs(fcinfo, srid, false, true);
+	if (arg->reverse_axis)
+		*lwopts |= LW_GML_IS_DEGREE;
 	return arg->srs;
 }
 

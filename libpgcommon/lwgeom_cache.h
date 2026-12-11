@@ -111,6 +111,8 @@ SHARED_GSERIALIZED *ToastCacheGetGeometry(FunctionCallInfo fcinfo, uint32_t argn
 typedef struct {
 	int32_t srid;
 	bool short_mode;
+	bool authority_axes;
+	bool reverse_axis;
 	char *srs;
 } SRSDescCacheArgument;
 
@@ -120,6 +122,10 @@ typedef struct {
 } SRSDescCache;
 
 const char *GetSRSCacheBySRID(FunctionCallInfo fcinfo, int32_t srid, bool short_crs);
+
+#define POSTGIS_GML_LONG_CRS 1
+const char *GetGMLSRSCacheBySRID(FunctionCallInfo fcinfo, int32_t srid, int options, int *lwopts);
+bool postgis_srs_axis_order_is_gis_friendly(const char *srtext);
 
 /******************************************************************************/
 

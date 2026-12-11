@@ -840,16 +840,22 @@ FROM features;</programlisting>
             </para>
       </warning>
 
-    <para>GML 2 refer to 2.1.2 version, GML 3 to 3.1.1 version</para>
-    <para>The 'options' argument is a bitfield. It could be used to define CRS output type
-          in GML output, and to declare data as lat/lon:
+    <para>Versions 2 and 3 produce GML 2.1.2 and 3.1.1 respectively.</para>
+    <para>Combine the following flags in <varname>options</varname>.
               <itemizedlist>
                 <listitem>
                   <para>0: GML Short CRS (e.g EPSG:4326), default value</para>
                 </listitem>
 
                 <listitem>
-                  <para>1: GML Long CRS (e.g urn:ogc:def:crs:EPSG::4326)</para>
+                  <para>1: Write a long CRS identifier such as
+                  <literal>urn:ogc:def:crs:EPSG::4326</literal>. In GML 2 and
+                  GML 3, order the coordinates according to the EPSG definition
+                  in <varname>spatial_ref_sys</varname>, as
+                  <xref linkend="ST_GeomFromGML"/> does on input.
+                  This applies to geometry and geography. Other authorities and
+                  missing definitions keep X/Y order. A geometry with SRID 0
+                  has no <varname>srsName</varname> and keeps X/Y order.</para>
                 </listitem>
 
                 <listitem>
@@ -861,9 +867,9 @@ FROM features;</programlisting>
                 </listitem>
 
                 <listitem>
-                  <para>16: Declare that data are lat/lon (e.g srid=4326). Default is to assume that data are planars.
-                  This option is useful for GML 3.1.1 output only, related to axis order. So if you set it, it will swap the coordinates
-                  so order is lat lon instead of database lon lat.</para>
+                  <para>16: For GML 3 geometry only, force Y/X order. Combined
+                  with option 1, this writes Y first even for an east-first CRS.
+                  It has no effect on GML 2.</para>
                 </listitem>
 
                 <listitem>
@@ -881,6 +887,11 @@ namespace prefix or no prefix (if empty). If null or omitted 'gml' prefix is use
       <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 prefix support was introduced. Option 4 for GML3 was introduced to allow using LineString instead of Curve tag for lines. GML3 Support for Polyhedral surfaces and TINS was introduced. Option 32 was introduced to output the box.</para>
       <para role="changed" conformance="2.0.0">Changed: 2.0.0 use default named args</para>
       <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 id support was introduced, for GML 3.</para>
+      <para role="changed" conformance="3.8.0">Changed: 3.8.0 option 1
+      follows EPSG axis order and uses the input SRID for geography.
+      If you used <xref linkend="ST_FlipCoordinates"/> to put latitude
+      first before calling <function>ST_AsGML</function> with option 1,
+      remove that call when upgrading.</para>
 
     <note><para>Only version 3+ of ST_AsGML supports Polyhedral Surfaces and TINS.</para></note>
         <para>&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2</para>
@@ -895,15 +906,22 @@ namespace prefix or no prefix (if empty). If null or omitted 'gml' prefix is use
     <programlisting language="sql">SELECT ST_AsGML(ST_GeomFromText('POLYGON((0 0,0 1,1 1,1 0,0 0))', 4326));</programlisting>
     <screen role="text-primary"><![CDATA[<gml:Polygon srsName="EPSG:4326"><gml:outerBoundaryIs><gml:LinearRing><gml:coordinates>0,0 0,1 1,1 1,0 0,0</gml:coordinates></gml:LinearRing></gml:outerBoundaryIs></gml:Polygon>]]></screen>
 
-    <para>Version 3.</para>
-    <para>Flip coordinates and output extended EPSG (16 | 1)</para>
+    <para>Option 1 writes coordinates in the CRS authority axis order. EPSG:4326
+    uses latitude before longitude, so the point's Y ordinate is written first.</para>
+    <programlisting language="sql">SELECT ST_AsGML(3, 'SRID=4326;POINT(15 50)'::geometry, 15, 1);</programlisting>
+    <screen role="text-primary"><![CDATA[<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos srsDimension="2">50 15</gml:pos></gml:Point>]]></screen>
+    <para>EPSG:3857 uses easting before northing, so option 1 keeps X/Y order.</para>
+    <programlisting language="sql">SELECT ST_AsGML(3, 'SRID=3857;POINT(15 50)'::geometry, 15, 1);</programlisting>
+    <screen role="text-primary"><![CDATA[<gml:Point srsName="urn:ogc:def:crs:EPSG::3857"><gml:pos srsDimension="2">15 50</gml:pos></gml:Point>]]></screen>
+
+    <para>Combining options 1 and 16 swaps the coordinates only once.</para>
     <programlisting language="sql">SELECT ST_AsGML(3, ST_GeomFromText('POINT(5.234234233242 6.34534534534)', 4326), 5, 17);</programlisting>
     <screen role="text-primary"><![CDATA[<gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos srsDimension="2">6.34535 5.23423</gml:pos></gml:Point>]]></screen>
     <para>Output the envelope (32).</para>
     <programlisting language="sql"><![CDATA[SELECT ST_AsGML(3, ST_GeomFromText('LINESTRING(1 2, 3 4, 10 20)',4326), 5, 32);]]></programlisting>
     <screen role="text-primary"><![CDATA[<gml:Envelope srsName="EPSG:4326" srsDimension="2"><gml:lowerCorner>1 2</gml:lowerCorner><gml:upperCorner>10 20</gml:upperCorner></gml:Envelope>]]></screen>
 
-    <para>Output the envelope (32), reverse (lat lon instead of lon lat) (16), long srs (1) = 32 | 16 | 1 = 49.</para>
+    <para>Use the same axis order for both corners of the envelope (32 + 16 + 1).</para>
     <programlisting language="sql"><![CDATA[SELECT ST_AsGML(3, ST_GeomFromText('LINESTRING(1 2, 3 4, 10 20)',4326), 5, 49);]]></programlisting>
     <screen role="text-primary"><![CDATA[<gml:Envelope srsName="urn:ogc:def:crs:EPSG::4326" srsDimension="2"><gml:lowerCorner>2 1</gml:lowerCorner><gml:upperCorner>20 10</gml:upperCorner></gml:Envelope>]]></screen>
 
