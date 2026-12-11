@@ -511,8 +511,9 @@ lwcollection_force_dims(const LWCOLLECTION *col, int hasz, int hasm, double zval
 {
 	LWCOLLECTION *colout;
 
-	/* Return 2D empty */
-	if( lwcollection_is_empty(col) )
+	/* Preserve empty members of GeometryCollection while still collapsing
+	 * all-empty typed multi-geometries (e.g. MultiPoint/MultiPolygon). */
+	if (!col->geoms || col->ngeoms == 0 || (col->type != COLLECTIONTYPE && lwcollection_is_empty(col)))
 	{
 		colout = lwcollection_construct_empty(col->type, col->srid, hasz, hasm);
 	}

@@ -45,6 +45,14 @@ test_force_2d(void)
 	lwgeom_free(geom);
 	lwgeom_free(geom2d);
 	lwfree(wkt_out);
+
+	geom = lwgeom_from_wkt("GEOMETRYCOLLECTION Z (POINT Z EMPTY)", LW_PARSER_CHECK_NONE);
+	geom2d = lwgeom_force_2d(geom);
+	wkt_out = lwgeom_to_ewkt(geom2d);
+	ASSERT_STRING_EQUAL("GEOMETRYCOLLECTION(POINT EMPTY)", wkt_out);
+	lwgeom_free(geom);
+	lwgeom_free(geom2d);
+	lwfree(wkt_out);
 }
 
 static void

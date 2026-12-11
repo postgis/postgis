@@ -223,6 +223,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #6169, GT-1329, Preserve empty members of GeometryCollection in
+          ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
+          ST_Force2D (reported by Colin McDonnell; fixed by Darafei
+          Praliaskouski)
  - #6168, GT-1328, Reject non-finite (NaN and Infinity) coordinates in
           ST_AsGeoJSON and geometry JSON casts (reported by Colin McDonnell;
           fixed by Darafei Praliaskouski)

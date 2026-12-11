@@ -161,6 +161,14 @@ SELECT '#6168-geojson-bbox-inf', ST_AsGeoJSON(ST_MakePoint('Infinity', 1), 15, 1
 SELECT '#6168-geojson-m-nan', ST_AsGeoJSON(ST_MakePointM(1, 2, 'NaN'));
 SELECT '#6168-geojson-point-empty', ST_AsGeoJSON('POINT EMPTY'::geometry);
 
+-- #6169 preserve empty members of GeometryCollection
+SELECT '#6169-gc-point-empty', to_json('GEOMETRYCOLLECTION(POINT EMPTY)'::geometry);
+SELECT '#6169-gc-roundtrip', ST_AsText(ST_GeomFromGeoJSON(to_json('GEOMETRYCOLLECTION(POINT EMPTY)'::geometry)));
+SELECT '#6169-gc-two-empty', to_json('GEOMETRYCOLLECTION(POINT EMPTY, LINESTRING EMPTY)'::geometry);
+SELECT '#6169-gc-bbox-empty', ST_AsGeoJSON('GEOMETRYCOLLECTION(POINT EMPTY)'::geometry, 15, 1);
+SELECT '#6169-gc-empty', to_json('GEOMETRYCOLLECTION EMPTY'::geometry);
+SELECT '#6169-gc-mixed', to_json('GEOMETRYCOLLECTION(POINT EMPTY, POINT(1 2))'::geometry);
+
 -- Out and in to PostgreSQL native geometric types
 WITH p AS ( SELECT '((0,0),(0,1),(1,1),(1,0),(0,0))'::text AS p )
   SELECT 'pgcast_01', p = p::polygon::geometry::polygon::text FROM p;
