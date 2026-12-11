@@ -590,6 +590,13 @@ test_edge_intersection(void)
 	point_rad2deg(&g);
 	CU_ASSERT_EQUAL(rv, 2); /* Hack, returning 2 as the 'co-linear' value */
 
+	/* A collinear overlap with a shared endpoint returns that endpoint. */
+	edge_set(40.0, 0.0, 70.0, 0.0, &e1);
+	edge_set(60.0, 0.0, 70.0, 0.0, &e2);
+	CU_ASSERT_EQUAL(edge_intersection(&e1, &e2, &g), LW_TRUE);
+	CU_ASSERT_EQUAL(g.lon, e1.end.lon);
+	CU_ASSERT_EQUAL(g.lat, e1.end.lat);
+
 	/* End touches arc at north pole */
 	edge_set(-180.0, 80.0, 0.0, 80.0, &e1);
 	edge_set(90.0, 80.0, -90.0, 90.0, &e2);
@@ -725,6 +732,21 @@ test_edge_intersects(void)
 	line2pts("LINESTRING(0.0 -1.0, 0.0 0.0)", &B1, &B2);
 	rv = edge_intersects(&A1, &A2, &B1, &B2);
 	CU_ASSERT(rv == (PIR_INTERSECTS | PIR_B_TOUCH_RIGHT | PIR_A_TOUCH_RIGHT));
+
+	/* #5095: a strict crossing near the endpoint of a 300 m arc. */
+	line2pts("LINESTRING(0 0, 0.003 0)", &A1, &A2);
+	line2pts("LINESTRING(0.0000000001 -0.01, 0.0000000001 0.01)", &B1, &B2);
+	CU_ASSERT_EQUAL(edge_intersects(&A1, &A2, &B1, &B2), PIR_INTERSECTS);
+	line2pts("LINESTRING(-0.0000000001 -0.01, -0.0000000001 0.01)", &B1, &B2);
+	CU_ASSERT_EQUAL(edge_intersects(&A1, &A2, &B1, &B2), PIR_NO_INTERACT);
+
+	/* The crossing remains inside a nearly semicircular arc. */
+	line2pts("LINESTRING(0 0, 179.99999999 0)", &A1, &A2);
+	line2pts("LINESTRING(0.0000001 -1, 0.0000001 1)", &B1, &B2);
+	CU_ASSERT_EQUAL(edge_intersects(&A1, &A2, &B1, &B2), PIR_INTERSECTS);
+	CU_ASSERT_EQUAL(edge_intersects(&B2, &B1, &A2, &A1), PIR_INTERSECTS);
+	line2pts("LINESTRING(-0.0000001 -1, -0.0000001 1)", &B1, &B2);
+	CU_ASSERT_EQUAL(edge_intersects(&A1, &A2, &B1, &B2), PIR_NO_INTERACT);
 
 	/* Intersection at (180 0) */
 	line2pts("LINESTRING(-179.0 -1.0, 179.0 1.0)", &A1, &A2);

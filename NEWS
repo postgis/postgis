@@ -417,6 +417,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #5095, GT-1051, Refine geography closest-point and shortest-line crossing
+          accuracy near endpoints and on nearly antipodal arcs (reported by
+          Dario; fixed by Darafei Praliaskouski)
  - #6172, Upgrades by non-superusers on managed PostgreSQL no longer fail
           on the BRIN or geometry operator catalog fixups; when superuser
           privileges are missing, a warning reports affected BRIN indexes

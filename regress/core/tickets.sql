@@ -2415,3 +2415,83 @@ WITH polygons(name, geog) AS (VALUES
   ('east', geography 'POLYGON((180 -15.1725999559,175 -10,170 -10,170 -40,175 -40,180 -35.4101725284,180 -15.1725999559))')
 )
 SELECT '#6128', name, ST_Intersects(geog, geography 'POINT(0 25)') FROM polygons;
+
+-- #5095: point-in-polygon lost a crossing near the end of a buffer edge.
+WITH inputs AS (
+  SELECT (
+    'SRID=4326;LINESTRING(7.1670005 45.9968257,7.1670216 45.9969537,7.1670216 45.9971326,' ||
+    '7.1670484 45.9972789,7.1671905 45.9974074,7.1672844 45.9974801,' ||
+    '7.1659165 46.0005209,7.1653103 46.0010221,7.1652359 46.0013015)'
+  )::geography AS line,
+         'SRID=4326;POINT(7.1672844 45.9974801)'::geography AS p
+), buffered AS (
+  SELECT line, ST_Buffer(line, 1.0) AS buffer, p FROM inputs
+)
+SELECT '#5095', ST_DWithin(buffer, p, 0.0), ST_Covers(buffer, p),
+       _ST_DistanceTree(buffer, p) = 0,
+       ST_DWithin(buffer, ST_Project(p, 2, pi()/2), 0.0),
+       ST_DWithin(line, p, 0.0)
+FROM buffered;
+
+WITH cases(label, a, b, p) AS (VALUES
+  ('crossing', 'LINESTRING(-121 0,-120.998 0)'::geography,
+    'LINESTRING(-120.99999999994 -1,-120.99999999994 1)'::geography,
+    'SRID=4326;POINT(-120.99999999994 0)'::geometry),
+  ('disjoint', 'LINESTRING(-121 0,-120.998 0)'::geography,
+    'LINESTRING(-121.00001 -1,-121.00001 1)'::geography,
+    'SRID=4326;POINT(-121 0)'::geometry)
+), measured AS (
+  SELECT label, ST_ClosestPoint(a, b)::geometry AS closest,
+         ST_ShortestLine(a, b)::geometry AS shortest, ST_Distance(a, b) AS distance, p
+  FROM cases
+)
+SELECT '#5095.' || label, ST_DWithin(closest, p, 1e-13),
+       ST_DWithin(ST_StartPoint(shortest), p, 1e-13),
+       ST_DWithin(ST_EndPoint(shortest), p, 1e-13), distance = 0
+FROM measured ORDER BY label;
+
+-- The nearly antipodal arc crosses 10 degrees east between 11 and 10 degrees south.
+-- Lowering the meridian endpoint to 11 degrees south includes that crossing.
+WITH cases(label, b, intersects) AS (VALUES
+  ('long_existing_hit', 'LINESTRING(10 -11,10 10)'::geography, true),
+  ('long_existing_miss', 'LINESTRING(10 -9,10 10)'::geography, false)
+), inputs AS (
+  SELECT label, 'LINESTRING(40 50,-139.99999999999 -50.00000000001)'::geography AS a,
+         b, intersects
+  FROM cases
+)
+SELECT '#5095.' || label,
+       ST_Intersects(a, b) = intersects AND ST_Intersects(b, a) = intersects,
+       (_ST_DistanceTree(a, b) = 0) = intersects AND
+       (_ST_DistanceTree(b, a) = 0) = intersects
+FROM inputs ORDER BY label;
+
+WITH cases(label, b) AS (VALUES
+  ('long_crossing', 'LINESTRING(0.0000001 -1,0.0000001 1)'::geography),
+  ('long_disjoint', 'LINESTRING(-0.0000001 -1,-0.0000001 1)'::geography)
+), inputs AS (
+  SELECT label, 'LINESTRING(0 0,179.99999999 0)'::geography AS a, b FROM cases
+)
+SELECT '#5095.' || label, ST_Intersects(a, b), ST_Distance(a, b) = 0
+FROM inputs ORDER BY label;
+
+-- Use the crossing coordinates for each representative case.
+WITH cases(label, a, b, p) AS (VALUES
+  ('near_touch', 'LINESTRING(0 0,40 0)'::geography,
+    'LINESTRING(-59.999994 -0.00002,60.000006 0.00002)'::geography,
+    'SRID=4326;POINT(0.000006 0)'::geometry),
+  ('nearly_antipodal', 'LINESTRING(40 45,-139.99999999 -45)'::geography,
+    'LINESTRING(-50 -10,-50 10)'::geography,
+    'SRID=4326;POINT(-50 -0.000000005)'::geometry),
+  ('nearly_parallel', 'LINESTRING(-65 0,65 0)'::geography,
+    'LINESTRING(-60 -0.000001,60 0.000001)'::geography,
+    'SRID=4326;POINT(0 0)'::geometry)
+), measured AS (
+  SELECT label, ST_ClosestPoint(a, b)::geometry AS closest,
+         ST_ShortestLine(a, b)::geometry AS shortest, p
+  FROM cases
+)
+SELECT '#5095.' || label, ST_DWithin(closest, p, 1e-10),
+       ST_DWithin(ST_StartPoint(shortest), p, 1e-10),
+       ST_DWithin(ST_EndPoint(shortest), p, 1e-10)
+FROM measured ORDER BY label;
