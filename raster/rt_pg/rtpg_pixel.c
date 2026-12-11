@@ -50,6 +50,7 @@
 /* Get pixel value */
 Datum RASTER_getPixelValue(PG_FUNCTION_ARGS);
 Datum RASTER_getPixelValueResample(PG_FUNCTION_ARGS);
+Datum RASTER_getPixelValues(PG_FUNCTION_ARGS);
 Datum RASTER_dumpValues(PG_FUNCTION_ARGS);
 
 /* Set pixel value(s) */
@@ -272,6 +273,132 @@ RASTER_getPixelValueResample(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 	PG_RETURN_FLOAT8(pixvalue);
+}
+
+/* ST_Values deserializes the raster once for the entire sample array. */
+PG_FUNCTION_INFO_V1(RASTER_getPixelValues);
+Datum
+RASTER_getPixelValues(PG_FUNCTION_ARGS)
+{
+	ArrayType *samples = PG_GETARG_ARRAYTYPE_P(1);
+	bool pixels = ARR_ELEMTYPE(samples) == INT4OID;
+	int ndim = ARR_NDIM(samples);
+	int32 band_index = PG_GETARG_INT32(2);
+	bool exclude_nodata = PG_GETARG_BOOL(3);
+	rt_pgraster *pgraster;
+	rt_raster raster;
+	rt_band band;
+	rt_resample_type resample = RT_NEAREST;
+	double igt[6];
+	bool has_igt = false;
+	int width, height;
+	ArrayIterator iter;
+	ArrayBuildState *result;
+	Datum sample;
+	bool isnull;
+
+	if (ndim && (pixels ? ndim != 2 || ARR_DIMS(samples)[1] != 2 : ndim != 1))
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s",
+				pixels ? "Pixel coordinates must be an array of column/row pairs"
+				       : "Sample points must be a one-dimensional array")));
+
+	if (band_index < 1)
+	{
+		elog(NOTICE, "Invalid band index (must use 1-based). Returning NULL");
+		PG_RETURN_NULL();
+	}
+
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	raster = rt_raster_deserialize(pgraster, FALSE);
+	if (!raster)
+		elog(ERROR, "Could not deserialize raster for ST_Values");
+
+	band = rt_raster_get_band(raster, band_index - 1);
+	if (!band)
+	{
+		elog(NOTICE, "Could not find raster band of index %d. Returning NULL", band_index);
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		PG_FREE_IF_COPY(samples, 1);
+		PG_RETURN_NULL();
+	}
+
+	if (!pixels)
+	{
+		text *method = PG_GETARG_TEXT_P(4);
+		resample = resample_text_to_type(method);
+		PG_FREE_IF_COPY(method, 4);
+	}
+	width = rt_band_get_width(band);
+	height = rt_band_get_height(band);
+
+	result = initArrayResult(FLOAT8OID, CurrentMemoryContext, true);
+	iter = array_create_iterator(samples, 0, NULL);
+	while (array_iterate(iter, &sample, &isnull))
+	{
+		rt_errorstate err = ES_ERROR;
+		double value = 0;
+		int nodata = 0;
+
+		CHECK_FOR_INTERRUPTS();
+		if (pixels)
+		{
+			Datum row;
+			bool row_isnull;
+			/* Consume the row even for a NULL column. Each pair contributes
+			 * one result, including missing and out-of-bounds samples. */
+			array_iterate(iter, &row, &row_isnull);
+			if (!isnull && !row_isnull)
+			{
+				int32 x = DatumGetInt32(sample);
+				int32 y = DatumGetInt32(row);
+
+				if (x >= 1 && x <= width && y >= 1 && y <= height)
+					err = rt_band_get_pixel(band, x - 1, y - 1, &value, &nodata);
+			}
+		}
+		else if (!isnull)
+		{
+			GSERIALIZED *point = (GSERIALIZED *)PG_DETOAST_DATUM(sample);
+			POINT4D p;
+			double x, y;
+
+			if (gserialized_get_type(point) != POINTTYPE ||
+			    gserialized_peek_first_point(point, &p) != LW_SUCCESS)
+				elog(ERROR, "Attempting to get the value of a pixel with a non-point geometry");
+			if (gserialized_get_srid(point) != rt_raster_get_srid(raster))
+				elog(ERROR, "Raster and geometry do not have the same SRID");
+
+			/* Defer inversion until the first actual point. An empty or
+			 * all-NULL array needs no usable geotransform. */
+			if (!has_igt)
+			{
+				if (rt_raster_get_inverse_geotransform_matrix(raster, NULL, igt) != ES_NONE)
+					elog(ERROR, "Could not convert world coordinate to raster coordinate");
+				has_igt = true;
+			}
+			if (rt_raster_geopoint_to_rasterpoint(raster, p.x, p.y, &x, &y, igt) != ES_NONE)
+				elog(ERROR, "Could not convert world coordinate to raster coordinate");
+			/* Allow edge snapping and keep resampling casts in range. */
+			if (x >= -1 && x <= width + 1 && y >= -1 && y <= height + 1)
+				err = rt_band_get_pixel_resample(band, x, y, resample, &value, &nodata);
+
+			if ((Pointer)point != DatumGetPointer(sample))
+				pfree(point);
+		}
+		isnull = err != ES_NONE || (exclude_nodata && nodata);
+		result = accumArrayResult(
+		    result, isnull ? (Datum)0 : Float8GetDatum(value), isnull, FLOAT8OID, CurrentMemoryContext);
+	}
+
+	array_free_iterator(iter);
+
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	PG_FREE_IF_COPY(samples, 1);
+	PG_RETURN_DATUM(makeArrayResult(result, CurrentMemoryContext));
 }
 
 /*

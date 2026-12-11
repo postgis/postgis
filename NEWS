@@ -206,6 +206,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2023, GT-427, AddGeometryColumn and AddTopoGeometryColumn accept table
           references as regclass values (Darafei Praliaskouski)
+ - #2728, GT-1346, [raster] Add ST_Values for ordered bulk raster sampling
+          (reported by Bborie Park; fixed by Darafei Praliaskouski)
  - #1193, GT-1357, Add ST_BlockReduce for raster block statistics
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1379, GT-1370, [raster] Add raster2pgsql --append-band for existing tiles
