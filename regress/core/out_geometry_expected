@@ -94,6 +94,12 @@ ERROR:  non-finite coordinate not supported
 ERROR:  non-finite coordinate not supported
 #6168-geojson-m-nan|{"type":"Point","coordinates":[1,2]}
 #6168-geojson-point-empty|{"type":"Point","coordinates":[]}
+#6169-gc-point-empty|{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[]}]}
+#6169-gc-roundtrip|GEOMETRYCOLLECTION(POINT EMPTY)
+#6169-gc-two-empty|{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[]},{"type":"LineString","coordinates":[]}]}
+#6169-gc-bbox-empty|{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[]}]}
+#6169-gc-empty|{"type":"GeometryCollection","geometries":[]}
+#6169-gc-mixed|{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[]},{"type":"Point","coordinates":[1,2]}]}
 pgcast_01|t
 pgcast_02|t
 pgcast_03|t

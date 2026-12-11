@@ -196,6 +196,13 @@ static void out_geojson_test_bbox(void)
 	    "GEOMETRYCOLLECTION EMPTY",
 	    "{\"type\":\"GeometryCollection\",\"geometries\":[]}",
 	    NULL, 0, 1);
+
+	/* All-empty member GeometryCollection omits empty bbox */
+	do_geojson_test("GEOMETRYCOLLECTION(POINT EMPTY)",
+			"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[]}]}",
+			NULL,
+			0,
+			1);
 }
 
 static void out_geojson_test_geoms(void)
@@ -241,6 +248,43 @@ static void out_geojson_test_geoms(void)
 	    "GEOMETRYCOLLECTION EMPTY",
 	    "{\"type\":\"GeometryCollection\",\"geometries\":[]}",
 	    NULL, 0, 0);
+
+	/* GeometryCollection preserving empty members */
+	do_geojson_test("GEOMETRYCOLLECTION(POINT EMPTY)",
+			"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[]}]}",
+			NULL,
+			0,
+			0);
+
+	do_geojson_test(
+	    "GEOMETRYCOLLECTION(POINT EMPTY, LINESTRING EMPTY)",
+	    "{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[]},{\"type\":\"LineString\",\"coordinates\":[]}]}",
+	    NULL,
+	    0,
+	    0);
+
+	do_geojson_test(
+	    "GEOMETRYCOLLECTION(POINT EMPTY, POINT(1 2))",
+	    "{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[]},{\"type\":\"Point\",\"coordinates\":[1,2]}]}",
+	    NULL,
+	    0,
+	    0);
+
+	/* All-empty nested GeometryCollection and TIN remain valid empty GeoJSON collections */
+	do_geojson_test("GEOMETRYCOLLECTION(GEOMETRYCOLLECTION EMPTY)",
+			"{\"type\":\"GeometryCollection\",\"geometries\":[]}",
+			NULL,
+			0,
+			0);
+
+	do_geojson_test(
+	    "GEOMETRYCOLLECTION(TIN EMPTY)", "{\"type\":\"GeometryCollection\",\"geometries\":[]}", NULL, 0, 0);
+
+	do_geojson_test("GEOMETRYCOLLECTION(CIRCULARSTRING EMPTY)",
+			"{\"type\":\"GeometryCollection\",\"geometries\":[]}",
+			NULL,
+			0,
+			0);
 
 	/* Nested GeometryCollection */
 	do_geojson_unsupported(

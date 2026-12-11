@@ -300,13 +300,44 @@ asgeojson_multipolygon(stringbuffer_t *sb, const LWMPOLY *mpoly, const geojson_o
 	stringbuffer_append_len(sb, "]}", 2);
 }
 
+static int
+collection_supports_member_type(uint8_t type)
+{
+	switch (type)
+	{
+	case POINTTYPE:
+	case LINETYPE:
+	case POLYGONTYPE:
+	case MULTIPOINTTYPE:
+	case MULTILINETYPE:
+	case MULTIPOLYGONTYPE:
+	case TRIANGLETYPE:
+		return LW_TRUE;
+	default:
+		return LW_FALSE;
+	}
+}
+
+static int
+collection_has_unsupported_member(const LWCOLLECTION *col)
+{
+	if (!col->geoms)
+		return LW_FALSE;
+	for (uint32_t i = 0; i < col->ngeoms; i++)
+	{
+		if (!collection_supports_member_type(col->geoms[i]->type))
+			return LW_TRUE;
+	}
+	return LW_FALSE;
+}
+
 /**
  * Collection Geometry
  */
 static void
 asgeojson_collection(stringbuffer_t *sb, const LWCOLLECTION *col, const geojson_opts *opts)
 {
-	uint32_t ngeoms = col->ngeoms;
+	uint32_t ngeoms = col->geoms ? col->ngeoms : 0;
 
 	/* subgeometries don't get boxes or srs */
 	geojson_opts subopts = *opts;
@@ -316,11 +347,12 @@ asgeojson_collection(stringbuffer_t *sb, const LWCOLLECTION *col, const geojson_
 
 	stringbuffer_append_len(sb, "{\"type\":\"GeometryCollection\",", 29);
 	asgeojson_srs(sb, opts);
-	if (col->ngeoms)
-		asgeojson_bbox(sb, opts);
+	asgeojson_bbox(sb, opts);
 	stringbuffer_append_len(sb, "\"geometries\":[", 14);
 
-	if (lwgeom_is_empty((LWGEOM*)col))
+	/* Unsupported collection members (nested collections, TIN, curved types)
+	 * cannot be serialized; preserve legacy geometries:[] output when empty. */
+	if (ngeoms > 0 && collection_has_unsupported_member(col) && lwgeom_is_empty((LWGEOM *)col))
 		ngeoms = 0;
 
 	for (uint32_t i = 0; i < ngeoms && sb->success; i++)
@@ -388,11 +420,10 @@ lwgeom_to_geojson(const LWGEOM *geom, const char *srs, int precision, int has_bb
 	opts.hasz = FLAGS_GET_Z(geom->flags);
 	opts.srs = srs;
 
-	if (has_bbox)
+	if (has_bbox && lwgeom_calculate_gbox_cartesian(geom, &static_bbox) == LW_SUCCESS)
 	{
 		/* Whether these are geography or geometry,
 		   the GeoJSON expects a cartesian bounding box */
-		lwgeom_calculate_gbox_cartesian(geom, &static_bbox);
 		opts.bbox = &static_bbox;
 	}
 

@@ -204,6 +204,11 @@ static void in_geojson_test_geoms(void)
 	    "{\"type\":\"GeometryCollection\",\"geometries\":[]}",
 	    NULL);
 
+	/* GeometryCollection preserving empty members */
+	do_geojson_test("GEOMETRYCOLLECTION(POINT EMPTY)",
+			"{\"type\":\"GeometryCollection\",\"geometries\":[{\"type\":\"Point\",\"coordinates\":[]}]}",
+			NULL);
+
 	/* Empty Point */
 	do_geojson_test(
 	    "POINT EMPTY",
