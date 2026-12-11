@@ -150,6 +150,17 @@ SELECT 'geojson_options_14', ST_AsGeoJSON(ST_GeomFromEWKT('SRID=4326;LINESTRING(
 SELECT 'geojson_options_15', ST_AsGeoJSON(ST_GeomFromEWKT('SRID=0;LINESTRING(1 1, 2 2, 3 3, 4 4)'), 0, 7);
 SELECT 'geojson_options_16', ST_AsGeoJSON(ST_GeomFromEWKT('SRID=4326;LINESTRING(1 1, 2 2, 3 3, 4 4)'), 0, 7);
 
+-- #6168 non-finite coordinates rejected as invalid JSON numbers
+SELECT '#6168-to-json-nan', to_json(ST_MakePoint('NaN', 1));
+SELECT '#6168-cast-json-nan', ST_MakePoint('NaN', 1)::json;
+SELECT '#6168-cast-jsonb-nan', ST_MakePoint('NaN', 1)::jsonb;
+SELECT '#6168-geojson-inf', ST_AsGeoJSON(ST_MakePoint('Infinity', 1));
+SELECT '#6168-geojson-neginf', ST_AsGeoJSON(ST_MakePoint('-Infinity', 1));
+SELECT '#6168-geojson-z-nan', ST_AsGeoJSON(ST_MakePoint(1, 2, 'NaN'));
+SELECT '#6168-geojson-bbox-inf', ST_AsGeoJSON(ST_MakePoint('Infinity', 1), 15, 1);
+SELECT '#6168-geojson-m-nan', ST_AsGeoJSON(ST_MakePointM(1, 2, 'NaN'));
+SELECT '#6168-geojson-point-empty', ST_AsGeoJSON('POINT EMPTY'::geometry);
+
 -- Out and in to PostgreSQL native geometric types
 WITH p AS ( SELECT '((0,0),(0,1),(1,1),(1,0),(0,0))'::text AS p )
   SELECT 'pgcast_01', p = p::polygon::geometry::polygon::text FROM p;
