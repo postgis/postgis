@@ -231,6 +231,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
           Praliaskouski)
+ - GT-1338, [topology] Report the non-boundary intersection that
+          rejected an edge (Darafei Praliaskouski)
  - #6168, GT-1328, Reject non-finite (NaN and Infinity) coordinates in
           ST_AsGeoJSON and geometry JSON casts (reported by Colin McDonnell;
           fixed by Darafei Praliaskouski)
