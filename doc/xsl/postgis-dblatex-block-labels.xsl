@@ -23,10 +23,25 @@
 
 <xsl:template name="postgis-dblatex-block-label">
   <xsl:param name="kind"/>
+  <xsl:param name="geometry.as.text" select="false()"/>
   <xsl:text>&#10;\postgisblocklabel{</xsl:text>
   <xsl:call-template name="postgis-localized-block-label">
     <xsl:with-param name="kind" select="$kind"/>
   </xsl:call-template>
+  <xsl:if test="$geometry.as.text">
+    <xsl:text> -- </xsl:text>
+    <xsl:call-template name="hyperlink.markup">
+      <xsl:with-param name="linkend" select="'example-geometry-output'"/>
+      <xsl:with-param name="text">
+        <xsl:call-template name="postgis-localized-block-label">
+          <xsl:with-param name="kind" select="'geometry-shown-as-text'"/>
+        </xsl:call-template>
+        <xsl:text> (</xsl:text>
+        <xsl:apply-templates select="key('id', 'Geometry_Outputs')/*[self::d:title or self::title]/node()"/>
+        <xsl:text>)</xsl:text>
+      </xsl:with-param>
+    </xsl:call-template>
+  </xsl:if>
   <xsl:text>}&#10;</xsl:text>
 </xsl:template>
 
@@ -143,6 +158,11 @@
   </xsl:variable>
   <xsl:variable name="manifest.visual"
                 select="document($postgis.visual.manifest)/visual-examples/visual[@refentry = $refentry.id and @screen = string($screen.ordinal)]"/>
+  <xsl:variable name="native.output"
+                select="document($postgis.visual.manifest)/visual-examples/native-output[
+                          @refentry = $refentry.id and
+                          @screen = string($screen.ordinal) and
+                          @format = 'hexewkb']"/>
 	<!-- A figure is only emitted when the manifest actually holds an entry for
 	     this block.  Examples skipped at build time (unavailable backend, or
 	     the visual-skip role) never reach the manifest, and referencing their
@@ -170,6 +190,7 @@
 	<xsl:if test="not($visual.preferred)">
 	  <xsl:call-template name="postgis-dblatex-block-label">
 	    <xsl:with-param name="kind" select="'output'"/>
+	    <xsl:with-param name="geometry.as.text" select="$native.output or contains($role.tokens, ' geometry-as-text ')"/>
 	  </xsl:call-template>
 		<xsl:choose>
 		  <xsl:when test="contains(., '┌') or contains(., '┐') or contains(., '└') or contains(., '┘') or contains(., '─') or contains(., '│')">

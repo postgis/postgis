@@ -1759,6 +1759,9 @@ else
 	RT_MAKEFILE_LIST="raster/Makefile raster/rt_pg/Makefile"
 fi
 
+dnl Only reuse rendered examples for the same configured database capabilities.
+VISUAL_EXAMPLES_CONFIG="$POSTGIS_PGSQL_VERSION:$POSTGIS_GEOS_VERSION:$POSTGIS_PROJ_VERSION:$RASTER:$POSTGIS_GDAL_VERSION:$TOPOLOGY:$SFCGAL:$POSTGIS_SFCGAL_VERSION:$POSTGIS_CGAL_VERSION:$PROTOC_VERSION"
+AC_SUBST([VISUAL_EXAMPLES_CONFIG])
 
 dnl ===========================================================================
 dnl ZIP input for shp2pgsql uses the raster build's GDAL dependency.

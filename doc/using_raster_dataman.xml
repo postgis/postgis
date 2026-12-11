@@ -126,7 +126,7 @@ SELECT ST_SameAlignment(west, east) AS aligned,
                   ST_Boundary(east::geometry)) AS input_edges,
        ST_Normalize(ST_Intersection(west::geometry, east::geometry)) AS overlap
 FROM files;</programlisting>
-      <screen xml:id="visual-warp-grid" role="visual-overlay visual-primary psql-expanded">-[ RECORD 1 ]---------------------------------------------------------------------
+      <screen xml:id="visual-warp-grid" role="visual-overlay visual-primary psql-expanded geometry-as-text">-[ RECORD 1 ]---------------------------------------------------------------------
 aligned     | t
 input_edges | MULTILINESTRING((0 12,6 12,6 0,0 0,0 12),(5 13,10 13,10 1,5 1,5 13))
 overlap     | POLYGON((5 1,5 12,6 12,6 1,5 1))</screen>

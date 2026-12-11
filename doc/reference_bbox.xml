@@ -407,7 +407,7 @@ BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)
 <screen role="text-primary">BOX3D(778773 2951731 -9,794885 2970052.61545891 20)</screen>
 <para>This example renders the text representation of a 10-meter expanded box around a point geometry.</para>
 <programlisting language="sql">SELECT ST_Expand('SRID=2163;POINT(2312980 110676)'::geometry, 10);</programlisting>
-<screen role="visual-primary text-primary">SRID=2163;POLYGON((2312970 110666,2312970 110686,2312990 110686,2312990 110666,2312970 110666))</screen>
+<screen role="visual-primary text-primary geometry-as-text">SRID=2163;POLYGON((2312970 110666,2312970 110686,2312990 110686,2312990 110666,2312970 110666))</screen>
       </refsection>
 
       <refsection>
@@ -475,7 +475,7 @@ GROUP BY category ORDER BY category;</programlisting>
  BOX(739651.875 2917394.75,756688.375 2935866)      | C</screen>
 <para>This example converts the extent back into a geometry and renders its extended text representation.</para>
 <programlisting language="sql">SELECT ST_SetSRID(ST_Extent(geom), 2249) AS bextent FROM sometable;</programlisting>
-<screen role="text-primary"> SRID=2249;POLYGON((739651.875 2908247.25,739651.875 2970042.75,794875.8125 2970042.75,
+<screen role="text-primary geometry-as-text"> SRID=2249;POLYGON((739651.875 2908247.25,739651.875 2970042.75,794875.8125 2970042.75,
 794875.8125 2908247.25,739651.875 2908247.25))
         </screen>
         <para>Cast the extent to geometry and restore the known input SRID.</para>

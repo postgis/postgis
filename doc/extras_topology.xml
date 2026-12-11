@@ -1649,7 +1649,7 @@ FROM topology.ValidateTopologyPrecision(
     gridSize => 2,
     bbox => ST_MakeEnvelope(0, 0, 20, 20)
 ) g;</programlisting>
-<screen role="visual-primary text-primary">MULTIPOINT(9 6,9 14)</screen>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT(9 6,9 14)</screen>
 			</refsection>
 
 			<refsection>
@@ -3471,7 +3471,7 @@ $$;
 SELECT signed_id, edges AS input_edges, nodes AS input_nodes,
        edge AS merged_edge, node AS remaining_node
 FROM pg_temp.merge_ring(-1);</programlisting>
-<screen xml:id="visual-edge-merge-ring" role="psql-expanded">-[ RECORD 1 ]--+----------------------------------------------
+<screen xml:id="visual-edge-merge-ring" role="psql-expanded geometry-as-text">-[ RECORD 1 ]--+----------------------------------------------
 signed_id      | -1
 input_edges    | MULTILINESTRING((0 0,6 0),(6 0,4 3),(4 3,0 0))
 input_nodes    | MULTIPOINT((0 0),(6 0),(4 3))
@@ -5069,7 +5069,7 @@ ROLLBACK;]]></programlisting>
 <programlisting language="sql"><![CDATA[SELECT
   'MULTIPOLYGON(((1 0,0 0,0 1,1 1,1 0)),((1 0,1 1,2 1,2 0,1 0)))'::geometry AS input_faces,
   'POLYGON((1 0,0 0,0 1,1 1,2 1,2 0,1 0))'::geometry AS merged_face;]]></programlisting>
-<screen xml:id="removeedges-example" role="visual-primary visual-separate-output text-primary">MULTIPOLYGON(((1 0,0 0,0 1,1 1,1 0)),((1 0,1 1,2 1,2 0,1 0))) | POLYGON((1 0,0 0,0 1,1 1,2 1,2 0,1 0))</screen>
+<screen xml:id="removeedges-example" role="visual-primary visual-separate-output text-primary geometry-as-text">MULTIPOLYGON(((1 0,0 0,0 1,1 1,1 0)),((1 0,1 1,2 1,2 0,1 0))) | POLYGON((1 0,0 0,0 1,1 1,2 1,2 0,1 0))</screen>
       </refsection>
 
       <refsection>
@@ -5387,7 +5387,7 @@ ERROR: Geometry cannot be represented using only existing topology primitives
   'LINESTRING(0 0,10 0)'::geometry AS street,
   'POINT(0 0)'::geometry AS endpoint,
   'POINT(5 0)'::geometry AS split_point;</programlisting>
-                <screen xml:id="totopogeom-existing-example" role="visual-primary visual-output-only text-primary">LINESTRING(0 0,10 0) | POINT(0 0) | POINT(5 0)</screen>
+                <screen xml:id="totopogeom-existing-example" role="visual-primary visual-output-only text-primary geometry-as-text">LINESTRING(0 0,10 0) | POINT(0 0) | POINT(5 0)</screen>
 
 				<para>This is a full self-contained workflow</para>
 				<para>Create the topology without allowing any tolerance.</para>
@@ -6019,7 +6019,7 @@ Refer to <xref linkend="toTopoGeom"/>.
        topology.PointOnSurface(feature) AS interior_point
 FROM features.land_parcels
 WHERE feature_name = 'P5';</programlisting>
-<screen xml:id="TP_PointOnSurface_parcel" role="visual-primary visual-overlay psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
+<screen xml:id="TP_PointOnSurface_parcel" role="visual-primary visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------
 input_parcel   | SRID=4326;POLYGON((8 30,3 30,3 38,16 38,16 30,8 30),(4 31,7 31,7 34,4 34,4 31))
 interior_point | SRID=4326;POINT(12 31)</screen>
 				<para>Find nodes within five coordinate units of each parcel's

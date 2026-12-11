@@ -328,7 +328,7 @@ SELECT
   ST_Crosses("road A", "road B") AS "ST_Crosses",
   ST_RelateMatch(matrix, '1*1***1**') AS "matches 1*1***1**"
 FROM relation;</programlisting>
-<screen xml:id="visual-relate-overlapping-roads" role="visual-primary visual-overlay text-primary">          overlap           |  matrix   | ST_Crosses | matches 1*1***1**
+<screen xml:id="visual-relate-overlapping-roads" role="visual-primary visual-overlay text-primary geometry-as-text">          overlap           |  matrix   | ST_Crosses | matches 1*1***1**
 ----------------------------+-----------+------------+-------------------
  LINESTRING(90 110,130 110) | 1F1FF0102 | f          | t
 (1 row)</screen>
@@ -357,7 +357,7 @@ SELECT
 FROM relation
 WHERE ST_RelateMatch(matrix, '102101FF2')
 ORDER BY id;</programlisting>
-<screen xml:id="visual-relate-lake-wharves" role="visual-primary visual-overlay text-primary"> wharf |           matching wharf           |  matrix
+<screen xml:id="visual-relate-lake-wharves" role="visual-primary visual-overlay text-primary geometry-as-text"> wharf |           matching wharf           |  matrix
 -------+-----------------------------------+-----------
      1 | LINESTRING(120 180,145 85,110 80) | 102101FF2
 (1 row)</screen>

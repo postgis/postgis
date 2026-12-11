@@ -2963,7 +2963,7 @@ SELECT
     ST_MakeLine(ST_Point(0, 0), ST_Point(ST_SkewX(rast), 0)) AS "X_SKEW projection",
     ST_MakeLine(ST_Point(ST_SkewX(rast), 0), ST_Point(ST_SkewX(rast), ST_ScaleY(rast))) AS "Y_SCALE projection"
 FROM raster;</programlisting>
-            <screen role="visual-primary visual-overlay visual-direction text-primary">LINESTRING(0 0,3.2 0) | LINESTRING(0 0,0 3.2) | LINESTRING(0 0,2 2) | LINESTRING(0 0,-1 1) | LINESTRING(0 0,2 0) | LINESTRING(2 0,2 2) | LINESTRING(0 0,-1 0) | LINESTRING(-1 0,-1 1)</screen>
+            <screen role="visual-primary visual-overlay visual-direction text-primary geometry-as-text">LINESTRING(0 0,3.2 0) | LINESTRING(0 0,0 3.2) | LINESTRING(0 0,2 2) | LINESTRING(0 0,-1 1) | LINESTRING(0 0,2 0) | LINESTRING(2 0,2 2) | LINESTRING(0 0,-1 0) | LINESTRING(-1 0,-1 1)</screen>
             <para>Rasters with no skew.</para>
 
             <programlisting language="sql">SELECT ST_Width(rast) As rastwidth, ST_PixelWidth(rast) As pixwidth,
@@ -4455,7 +4455,7 @@ FROM dummy_rast As foo
     CROSS JOIN generate_series(1, 2) As i
     CROSS JOIN generate_series(1, 1) As j
 WHERE rid=2;</programlisting>
-<screen role="text-primary"> i | j |                                                    b1pgeom
+<screen role="text-primary geometry-as-text"> i | j |                                                    b1pgeom
 ---+---+-----------------------------------------------------------------------------
  1 | 1 | POLYGON((3427927.75 5793244,3427927.8 5793244,3427927.8 5793243.95,...
  2 | 1 | POLYGON((3427927.8 5793244,3427927.85 5793244,3427927.85 5793243.95, ..</screen>
@@ -4538,7 +4538,7 @@ WHERE rid=2;</programlisting>
 SELECT x, y, val, geom AS geom
 FROM pixels
 ORDER BY x, y;</programlisting>
-<screen role="visual"> x | y | val |                geom
+<screen role="visual geometry-as-text"> x | y | val |                geom
 ---+---+-----------------------------------------------------------------------------
  1 | 2 |   1 | POLYGON((0.001 -0.001,0.002 0,0.003 -0.001,0.002 -0.002,0.001 -0.001))
  2 | 1 |   1 | POLYGON((0.001 0.001,0.002 0.002,0.003 0.001,0.002 0,0.001 0.001))
@@ -4586,7 +4586,7 @@ ORDER BY x, y;</programlisting>
             <refsection>
                 <title>Examples</title>
                 <programlisting language="sql">SELECT ST_PixelAsPoint(rast, 1, 1) FROM dummy_rast WHERE rid = 1;</programlisting>
-<screen role="visual-primary text-primary">POINT(0.5 0.5)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0.5 0.5)</screen>
             </refsection>
 
             <refsection>
@@ -4653,7 +4653,7 @@ FROM (
     WHERE rid = 2
 ) AS foo
 ORDER BY y, x;</programlisting>
-<screen role="visual-primary text-primary"> x | y | val | marker_scale |          geom
+<screen role="visual-primary text-primary geometry-as-text"> x | y | val | marker_scale |          geom
 ---+---+-----+--------------+------------------------------
  1 | 1 | 253 |         7.91 | POINT(3427927.75 5793244)
  2 | 1 | 254 |         7.94 | POINT(3427927.8 5793244)
@@ -4724,7 +4724,7 @@ ORDER BY y, x;</programlisting>
             <refsection>
                 <title>Examples</title>
                 <programlisting language="sql">SELECT ST_PixelAsCentroid(rast, 1, 1) FROM dummy_rast WHERE rid = 1;</programlisting>
-<screen role="text-primary visual-primary">POINT(1.5 2)</screen>
+<screen role="text-primary visual-primary geometry-as-text">POINT(1.5 2)</screen>
             </refsection>
 
             <refsection>
@@ -4784,7 +4784,7 @@ ORDER BY y, x;</programlisting>
                 <programlisting language="sql">
 SELECT x, y, val,geom
     FROM (SELECT dp.* FROM dummy_rast, LATERAL ST_PixelAsCentroids(rast, 1) AS dp WHERE rid = 2) foo;</programlisting>
-<screen role="visual-primary text-primary"> x | y | val |           st_astext
+<screen role="visual-primary text-primary geometry-as-text"> x | y | val |              geom
 ---+---+-----+--------------------------------
  1 | 1 | 253 | POINT(3427927.775 5793243.975)
  2 | 1 | 254 | POINT(3427927.825 5793243.975)
@@ -4937,7 +4937,7 @@ SELECT ST_SetSRID(ST_Point(ST_UpperLeftX(rast) + ST_ScaleX(rast)*x,
 FROM dummy_rast CROSS JOIN
 generate_series(1,1000) As x CROSS JOIN generate_series(1,1000) As y
 WHERE rid =  2 AND x <= ST_Width(rast) AND y <= ST_Height(rast);]]></programlisting>
-<screen role="text-primary"><![CDATA[            uplpt            | b1val | b2val | b3val
+<screen role="text-primary geometry-as-text"><![CDATA[            uplpt            | b1val | b2val | b3val
 -----------------------------+-------+-------+-------
  POINT(3427929.25 5793245.5) |   253 |    78 |    70
  POINT(3427929.25 5793247)   |   253 |    96 |    80
@@ -4961,7 +4961,7 @@ WHERE
         pixpolyg,
         ST_GeomFromText('POLYGON((3427928 5793244,3427927.75 5793243.75,3427928 5793243.75,3427928 5793244))',0)
         ) AND b2val != 254;]]></programlisting>
-<screen role="visual"><![CDATA[
+<screen role="visual geometry-as-text"><![CDATA[
         shadow
 ------------------------------------------------------------------------------------
  MULTIPOLYGON(((3427928 5793243.9,3427928 5793243.85,3427927.95 5793243.85,3427927.95 5793243.9,
@@ -4997,7 +4997,7 @@ WHERE
         pixpolyg,
         ST_GeomFromText('POLYGON((3427928 5793244,3427927.75 5793243.75,3427928 5793243.75,3427928 5793244))',0)
         ) AND b2val != 254;]]></programlisting>
-<screen role="visual"><![CDATA[
+<screen role="visual geometry-as-text"><![CDATA[
         shadow
 ------------------------------------------------------------------------------------
  MULTIPOLYGON(((3427927.9 5793243.85,3427927.8 5793243.85,3427927.8 5793243.95,
@@ -5368,7 +5368,7 @@ ST_SetZ(
     resample =&gt; 'bilinear'
 )
 FROM test_raster</programlisting>
-<screen role="visual-primary text-primary">LINESTRING Z (1 1.9 38,1 0.2 27)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING Z (1 1.9 38,1 0.2 27)</screen>
 
             </refsection>
 
@@ -5519,7 +5519,7 @@ ST_SetM(
     resample =&gt; 'bilinear'
 )
 FROM test_raster</programlisting>
-<screen role="visual-primary text-primary">LINESTRING M (1 1.9 38,1 0.2 27)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING M (1 1.9 38,1 0.2 27)</screen>
 
             </refsection>
 
@@ -5752,7 +5752,7 @@ FROM dummy_rast
 where rid = 2) As foo
 WHERE (foo.geomval).val < 250
 GROUP BY (foo.geomval).val;]]></programlisting>
-<screen role="text-primary"><![CDATA[ val |                                                     st_astext
+<screen role="text-primary geometry-as-text"><![CDATA[ val |                             st_union
 -----+-------------------------------------------------------------------
   50 | POLYGON((3427927.75 5793244,3427927.75 5793243.95,3427927.8 579324 ...
  249 | POLYGON((3427927.95 5793243.95,3427927.95 5793243.85,3427928 57932 ...]]></screen>
@@ -7668,7 +7668,7 @@ SELECT
     ST_Collect(ST_ConvexHull(not_aligned) ORDER BY rid) AS not_aligned,
     ST_Collect(ST_ConvexHull(aligned) ORDER BY rid) AS aligned
 FROM baz</programlisting>
-<screen role="visual-separate-output visual-primary text-primary">MULTIPOLYGON(((-107.007 50.2,-107.005 50.2,-107.005 50.198,-107.007 50.198,-107.007 50.2)),((-107.004 50.201,-107.002 50.201,-107.002 50.198,-107.004 50.198,-107.004 50.201)),((-107.001 50.201,-106.999 50.201,-106.999 50.198,-107.001 50.198,-107.001 50.201)),((-107.007 50.199,-107.004 50.199,-107.004 50.196,-107.007 50.196,-107.007 50.199)),((-107.004 50.199,-107.001 50.199,-107.001 50.196,-107.004 50.196,-107.004 50.199)),((-107.001 50.199,-106.999 50.199,-106.999 50.196,-107.001 50.196,-107.001 50.199)),((-107.006 50.197,-107.004 50.197,-107.004 50.194,-107.006 50.194,-107.006 50.197)),((-107.004 50.197,-107.001 50.197,-107.001 50.194,-107.004 50.194,-107.004 50.197)),((-107.001 50.197,-106.998 50.197,-106.998 50.195,-107.001 50.195,-107.001 50.197))) | MULTIPOLYGON(((-107.007 50.2,-107.005 50.2,-107.005 50.198,-107.007 50.198,-107.007 50.2)),((-107.005 50.202,-107.001 50.202,-107.001 50.198,-107.005 50.198,-107.005 50.202)),((-107.002 50.202,-106.998 50.202,-106.998 50.198,-107.002 50.198,-107.002 50.202)),((-107.007 50.199,-107.003 50.199,-107.003 50.195,-107.007 50.195,-107.007 50.199)),((-107.005 50.199,-107.001 50.199,-107.001 50.195,-107.005 50.195,-107.005 50.199)),((-107.002 50.199,-106.998 50.199,-106.998 50.195,-107.002 50.195,-107.002 50.199)),((-107.007 50.198,-107.003 50.198,-107.003 50.194,-107.007 50.194,-107.007 50.198)),((-107.005 50.198,-107.001 50.198,-107.001 50.194,-107.005 50.194,-107.005 50.198)),((-107.002 50.198,-106.998 50.198,-106.998 50.194,-107.002 50.194,-107.002 50.198)))</screen>
+<screen role="visual-separate-output visual-primary text-primary geometry-as-text">MULTIPOLYGON(((-107.007 50.2,-107.005 50.2,-107.005 50.198,-107.007 50.198,-107.007 50.2)),((-107.004 50.201,-107.002 50.201,-107.002 50.198,-107.004 50.198,-107.004 50.201)),((-107.001 50.201,-106.999 50.201,-106.999 50.198,-107.001 50.198,-107.001 50.201)),((-107.007 50.199,-107.004 50.199,-107.004 50.196,-107.007 50.196,-107.007 50.199)),((-107.004 50.199,-107.001 50.199,-107.001 50.196,-107.004 50.196,-107.004 50.199)),((-107.001 50.199,-106.999 50.199,-106.999 50.196,-107.001 50.196,-107.001 50.199)),((-107.006 50.197,-107.004 50.197,-107.004 50.194,-107.006 50.194,-107.006 50.197)),((-107.004 50.197,-107.001 50.197,-107.001 50.194,-107.004 50.194,-107.004 50.197)),((-107.001 50.197,-106.998 50.197,-106.998 50.195,-107.001 50.195,-107.001 50.197))) | MULTIPOLYGON(((-107.007 50.2,-107.005 50.2,-107.005 50.198,-107.007 50.198,-107.007 50.2)),((-107.005 50.202,-107.001 50.202,-107.001 50.198,-107.005 50.198,-107.005 50.202)),((-107.002 50.202,-106.998 50.202,-106.998 50.198,-107.002 50.198,-107.002 50.202)),((-107.007 50.199,-107.003 50.199,-107.003 50.195,-107.007 50.195,-107.007 50.199)),((-107.005 50.199,-107.001 50.199,-107.001 50.195,-107.005 50.195,-107.005 50.199)),((-107.002 50.199,-106.998 50.199,-106.998 50.195,-107.002 50.195,-107.002 50.199)),((-107.007 50.198,-107.003 50.198,-107.003 50.194,-107.007 50.194,-107.007 50.198)),((-107.005 50.198,-107.001 50.198,-107.001 50.194,-107.005 50.194,-107.005 50.198)),((-107.002 50.198,-106.998 50.198,-106.998 50.194,-107.002 50.194,-107.002 50.198)))</screen>
             </refsection>
 
             <refsection>
@@ -9132,7 +9132,7 @@ SELECT (ST_ValueCountAgg(rast, 1, ARRAY[2]::double precision[]))[1] AS class_2,
        ST_Collect(ST_Polygon(ST_Reclass(rast, 1, '2:1', '1BB', 0))
                   ORDER BY ST_UpperLeftX(rast)) AS matching_pixels
 FROM tiles;</programlisting>
-                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]---+----------------
+                <screen role="visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]---+----------------
 class_2         | (2,2,0.4)
 tiles           | MULTILINESTRING((0 1,3 1,3 0,0 0,0 1),(3 1,6 1,6 0,3 0,3 1))
 matching_pixels | GEOMETRYCOLLECTION(MULTIPOLYGON(((1 1,1 0,2 0,2 1,1 1))),MULTIPOLYGON(((3 1,3 0,4 0,4 1,3 1))))</screen>
@@ -10622,7 +10622,7 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
 SELECT 'Pixel ' || val AS label, ST_Normalize(geom) AS geom
 FROM r, ST_Intersection(rast, ST_MakeEnvelope(0, 1, 1, 2))
 ORDER BY val;</programlisting>
-                    <screen role="visual-primary visual-output-only visual-row-panels">  label  |              geom
+                    <screen role="visual-primary visual-output-only visual-row-panels geometry-as-text">  label  |              geom
 ---------+--------------------------------
  Pixel 1 | POLYGON((0 1,0 2,1 2,1 1,0 1))
  Pixel 2 | LINESTRING(1 1,1 2)
@@ -10735,7 +10735,7 @@ ORDER BY CASE title
     WHEN 'input' THEN 2
     ELSE 3
 END;</programlisting>
-                    <screen role="visual-primary visual-overlay"> title        | geom
+                    <screen role="visual-primary visual-overlay geometry-as-text"> title        | geom
 --------------+-------------------------------------------------------------
  raster       | POLYGON((0 0,0 0.25,0.25 0.25,0.25 0,0 0))
  input        | LINESTRING(0.1 0,0.05 0,0.05 0.05)
@@ -15303,7 +15303,7 @@ FROM dummy_rast;</programlisting>
 SELECT ST_Normalize(ST_Union(rast::geometry)) AS input_footprint,
        ST_RasterExtent(rast) AS extent
 FROM tiles;</programlisting>
-<screen xml:id="visual-raster-extent" role="psql-expanded">-[ RECORD 1 ]---+---------------------------------------------------------
+<screen xml:id="visual-raster-extent" role="psql-expanded geometry-as-text">-[ RECORD 1 ]---+---------------------------------------------------------
 input_footprint | POLYGON((0 0,8 4,16 8,20 0,12 -4,16 -12,8 -16,4 -8,0 0))
 extent          | POLYGON((0 0,16 8,24 -8,8 -16,0 0))</screen>
 
@@ -15317,7 +15317,7 @@ extent          | POLYGON((0 0,16 8,24 -8,8 -16,0 0))</screen>
 SELECT ST_Extent(rast::geometry)::geometry AS input_xy_bounds,
        ST_RasterExtent(rast) AS grid_bounds
 FROM tile;</programlisting>
-<screen xml:id="visual-raster-extent-axes" role="psql-expanded">-[ RECORD 1 ]---+------------------------------------
+<screen xml:id="visual-raster-extent-axes" role="psql-expanded geometry-as-text">-[ RECORD 1 ]---+------------------------------------
 input_xy_bounds | POLYGON((0 -8,0 8,20 8,20 -8,0 -8))
 grid_bounds     | POLYGON((0 0,16 8,20 0,4 -8,0 0))</screen>
                 </refsection>
@@ -15348,8 +15348,8 @@ grid_bounds     | POLYGON((0 0,16 8,20 0,4 -8,0 0))</screen>
                     rasters, this gives more or less the same result as ST_Envelope
                     so only useful for irregularly shaped or skewed rasters.</para>
 
-                    <note><para>ST_Envelope floors the coordinates and hence add a little buffer around the raster so the answer is subtly
-                        different from ST_ConvexHull which does not floor.</para>
+                    <note><para><xref linkend="RT_ST_Envelope"/> returns an axis-aligned bounding box.
+                        The convex hull follows the raster's edges.</para>
                     </note>
                 </refsection>
 
@@ -15360,17 +15360,17 @@ grid_bounds     | POLYGON((0 0,16 8,20 0,4 -8,0 0))</screen>
                     <programlisting language="sql">
 SELECT ST_ConvexHull(rast) As convhull, ST_Envelope(rast) As env
 FROM dummy_rast WHERE rid=1;</programlisting>
-<screen role="text-primary">                        convhull                        |                env
---------------------------------------------------------+------------------------------------
- POLYGON((0.5 0.5,20.5 0.5,20.5 60.5,0.5 60.5,0.5 0.5)) | POLYGON((0 0,20 0,20 60,0 60,0 0))</screen>
+<screen role="text-primary geometry-as-text">                        convhull                        |                           env
+--------------------------------------------------------+---------------------------------------------------------
+ POLYGON((0.5 0.5,20.5 0.5,20.5 60.5,0.5 60.5,0.5 0.5)) | POLYGON((0.5 60.5,20.5 60.5,20.5 0.5,0.5 0.5,0.5 60.5))</screen>
                 <para>Now we skew the raster. Note how the convex hull and envelope are now different.</para>
                 <programlisting language="sql">
 SELECT ST_ConvexHull(rast) As convhull, ST_Envelope(rast) As env
-FROM (SELECT ST_SetRotation(rast, 0.1, 0.1) As rast
+FROM (SELECT ST_SetSkew(rast, 0.1, 0.1) As rast
     FROM dummy_rast WHERE rid=1) As foo;</programlisting>
-<screen role="text-primary">                        convhull                        |                env
---------------------------------------------------------+------------------------------------
- POLYGON((0.5 0.5,20.5 1.5,22.5 61.5,2.5 60.5,0.5 0.5)) | POLYGON((0 0,22 0,22 61,0 61,0 0))</screen>
+<screen role="text-primary geometry-as-text">                        convhull                        |                           env
+--------------------------------------------------------+---------------------------------------------------------
+ POLYGON((0.5 0.5,20.5 1.5,22.5 61.5,2.5 60.5,0.5 0.5)) | POLYGON((0.5 61.5,22.5 61.5,22.5 0.5,0.5 0.5,0.5 61.5))</screen>
                 </refsection>
 
                 <!-- Optionally add a "See Also" section -->
@@ -15445,7 +15445,7 @@ WHERE rid = 2
 ) As foo
 WHERE val BETWEEN 249 and 251
 ORDER BY val;</programlisting>
-<screen role="text-primary"> val |                                                       geomwkt
+<screen role="text-primary geometry-as-text"> val |                                                       geomwkt
 -----+--------------------------------------------------------------------------
  249 | POLYGON((3427927.95 5793243.95,3427927.95 5793243.85,3427928 5793243.85,
         3427928 5793243.95,3427927.95 5793243.95))
@@ -15520,28 +15520,26 @@ ORDER BY class;</programlisting>
                 <refsection>
                     <title>Description</title>
 
-                    <para>Returns the polygon representation of the extent of the raster in spatial coordinate units defined by srid. It is a float8 minimum bounding box represented as a polygon. </para>
-
-                    <para>The polygon is defined by the corner points of the bounding box
-            ((<varname>MINX</varname>, <varname>MINY</varname>),
-            (<varname>MINX</varname>, <varname>MAXY</varname>),
-            (<varname>MAXX</varname>, <varname>MAXY</varname>),
-            (<varname>MAXX</varname>, <varname>MINY</varname>),
-            (<varname>MINX</varname>, <varname>MINY</varname>))
-                    </para>
+                    <para>Returns the raster's extent as an axis-aligned bounding polygon
+                    in the raster's spatial reference system.</para>
                 </refsection>
 
                 <refsection>
                     <title>Examples</title>
 
                     <programlisting language="sql">
-SELECT rid, ST_Envelope(rast) As envgeomwkt
-FROM dummy_rast;</programlisting>
-<screen role="text-primary"> rid |                                         envgeomwkt
------+--------------------------------------------------------------------
-   1 | POLYGON((0 0,20 0,20 60,0 60,0 0))
-   2 | POLYGON((3427927 5793243,3427928 5793243,
-        3427928 5793244,3427927 5793244, 3427927 5793243))</screen>
+WITH rasters(rid, rast) AS (
+    VALUES (1, ST_MakeEmptyRaster(10, 20, 0.5, 0.5, 2, 3, 0, 0)),
+           (2, ST_MakeEmptyRaster(5, 5, 3427927.75, 5793244, 0.05, -0.05, 0, 0))
+)
+SELECT rid, ST_Envelope(rast) AS env
+FROM rasters
+ORDER BY rid;</programlisting>
+<screen role="text-primary geometry-as-text visual-skip"> rid |                                                    env
+-----+-----------------------------------------------------------------------------------------------------------
+   1 | POLYGON((0.5 60.5,20.5 60.5,20.5 0.5,0.5 0.5,0.5 60.5))
+   2 | POLYGON((3427927.75 5793244,3427928 5793244,3427928 5793243.75,3427927.75 5793243.75,3427927.75 5793244))
+(2 rows)</screen>
                 </refsection>
 
                 <refsection>
@@ -15623,7 +15621,7 @@ CROSS JOIN LATERAL (VALUES
     ('band 1', ST_MinConvexHull(rast, 1)),
     ('band 2', ST_MinConvexHull(rast, 2))
 ) AS variants(title, geom);</programlisting>
-<screen role="text-primary">    title    |                 geom
+<screen role="text-primary geometry-as-text">    title    |                 geom
 -------------+---------------------------------------
  raster hull | POLYGON((0 0,9 0,9 -9,0 -9,0 0))
  all bands   | POLYGON((0 -3,9 -3,9 -9,0 -9,0 -3))
@@ -15700,7 +15698,7 @@ ORDER BY CASE title
     WHEN 'all pixels' THEN 1
     ELSE 2
 END;</programlisting>
-                    <screen role="visual-primary visual-separate-output"> title         | geom
+                    <screen role="visual-primary visual-separate-output geometry-as-text"> title         | geom
 ---------------+----------------------------------------------------------------------
  all pixels    | MULTIPOLYGON(((0 4,4 4,4 0,0 0,0 4)))
  zero excluded | MULTIPOLYGON(((0 4,0 0,4 0,4 4,0 4),(1 3,3 3,3 1,2 1,2 2,1 2,1 3)))

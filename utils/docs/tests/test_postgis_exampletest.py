@@ -14,12 +14,14 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import xml.etree.ElementTree as ET
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from postgis_exampletest import (
     ExampleTester, QueryRows, parse_source_example, visual_fixture_validation_sql,
+    visual_cache_matches, visual_inputs_digest,
 )
 
 
@@ -1158,6 +1160,7 @@ class ExampleTestComparisonTest(unittest.TestCase):
 class ExampleTestRunnerTest(unittest.TestCase):
     def make_runner(self, actual_rows):
         tester = ExampleTester.__new__(ExampleTester)
+        tester.xml_file = __file__
         examples = []
         for label, query, expected in (
             ("first:1", "SELECT 1", [["1"]]),
@@ -1225,7 +1228,7 @@ class ExampleTestRunnerTest(unittest.TestCase):
         tester.render_visual_example = lambda database, example, actual: {
             "id": example["visual_id"], "source": example["label"], "svg": "<svg/>\n"
         }
-        tester.publish_visual_examples = lambda render_dir, visuals: calls.append(
+        tester.publish_visual_examples = lambda render_dir, visuals, _digest: calls.append(
             (render_dir, [visual["id"] for visual in visuals])
         )
 
@@ -1258,7 +1261,7 @@ class ExampleTestRunnerTest(unittest.TestCase):
                     tester.render_visual_example = lambda database, selected, actual: calls.append(
                         (selected["visual_id"], actual)
                     ) or {"id": selected["visual_id"], "source": selected["label"], "svg": "<svg/>\n"}
-                    tester.publish_visual_examples = lambda render_dir, visuals: calls.append(
+                    tester.publish_visual_examples = lambda render_dir, visuals, _digest: calls.append(
                         (render_dir, [visual["id"] for visual in visuals])
                     )
 
@@ -1287,7 +1290,7 @@ class ExampleTestRunnerTest(unittest.TestCase):
             "documented output was executed"
         )
         tester.render_visual_example = lambda database, selected, actual: calls.append(actual)
-        tester.publish_visual_examples = lambda render_dir, visuals: None
+        tester.publish_visual_examples = lambda render_dir, visuals, _digest: None
 
         tester.run_examples("exampletest", render_dir="visuals", visual_only=True)
 
@@ -1344,8 +1347,202 @@ class ExampleTestRunnerTest(unittest.TestCase):
         self.assertEqual([example["query"]], described)
         self.assertEqual(["geometry"], actual.types)
 
+    def test_removed_text_conversion_leaves_a_stale_header(self):
+        tester = ExampleTester.__new__(ExampleTester)
+        hexwkb = "0101000000000000000000F03F0000000000000040"
+        example = {
+            "label": "ST_DumpPoints:1",
+            "query": "SELECT path, geom FROM ST_DumpPoints('POINT(1 2)')",
+            "expected": [["{1}", "POINT(1 2)"]],
+            "expected_headers": ["path", "st_astext"],
+            "valid": True,
+            "catalog": False,
+            "version": False,
+        }
+        tester.run_psql_query = lambda database, query: QueryRows(
+            [["{1}", hexwkb]], ["path", "geom"]
+        )
+        tester.query_output_types = lambda database, query: ["integer[]", "geometry"]
+        tester.run_psql_scalar = lambda database, query: "t"
+
+        with self.assertRaisesRegex(RuntimeError, "Stale output header 'st_astext'.*'geom'"):
+            tester.run_one_example("manual", example)
+
+        example["expected_headers"] = ["path", "geom"]
+        self.assertEqual([["{1}", hexwkb]], tester.run_one_example("manual", example))
+
+    def test_native_geography_display_requires_ewkt_role(self):
+        xml = """<book xmlns="http://docbook.org/ns/docbook">
+  <programlisting>SELECT 'POINT(1 2)'::geography;</programlisting>
+  <screen>SRID=4326;POINT(1 2)</screen>
+</book>"""
+        with open_tmp_xml() as source:
+            source.write(xml)
+            source.flush()
+            tester = ExampleTester(source.name)
+        example = tester.examples()[0]
+        tester.run_psql_query = lambda database, query: QueryRows(
+            [["0101000020E6100000000000000000F03F0000000000000040"]], ["geography"]
+        )
+        tester.query_output_types = lambda database, query: ["geography(Point,4326)"]
+        tester.run_psql_scalar = lambda database, query: "t"
+
+        with self.assertRaisesRegex(RuntimeError, "Add role 'geometry-as-text'"):
+            tester.run_one_example("manual", example)
+
+        screen = tester.doc.getroot().find("{http://docbook.org/ns/docbook}screen")
+        screen.set("role", "text-primary geometry-as-text")
+        tester.run_one_example("manual", tester.examples()[0])
+
+    def test_geometry_text_role_on_scalar_output_checks_the_query_type(self):
+        xml = """<book xmlns="http://docbook.org/ns/docbook">
+  <programlisting>SELECT 1;</programlisting>
+  <screen role="geometry-as-text">1</screen>
+</book>"""
+        with open_tmp_xml() as source:
+            source.write(xml)
+            source.flush()
+            tester = ExampleTester(source.name)
+        tester.run_psql_query = lambda database, query: QueryRows([["1"]], ["?column?"])
+        tester.query_output_types = lambda database, query: ["integer"]
+
+        with self.assertRaisesRegex(
+            RuntimeError, "role 'geometry-as-text'.*no geometry or geography column"
+        ):
+            tester.run_one_example("manual", tester.examples()[0])
+
 
 class VisualExampleTest(unittest.TestCase):
+    def test_visual_cache_matches_inputs_even_when_mtimes_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manual = root / "manual.xml"
+            fixtures = root / "fixtures"
+            fixtures.mkdir()
+            fixture = fixtures / "points.sql"
+            manifest = root / "manifest.xml"
+            manual.write_text("<book/>", encoding="utf-8")
+            fixture.write_text("SELECT 1", encoding="utf-8")
+            manifest.with_suffix(".json").write_text("[]", encoding="utf-8")
+            with mock.patch("postgis_exampletest.visual_fixture_paths", side_effect=lambda: sorted(fixtures.iterdir())):
+                digest = visual_inputs_digest(manual)
+                manifest.write_text('<visual-examples format-version="2"/>', encoding="utf-8")
+                self.assertFalse(visual_cache_matches(manifest, manual))
+                manifest.write_text(
+                    f'<visual-examples format-version="2" inputs-sha256="{digest}"/>',
+                    encoding="utf-8",
+                )
+                os.utime(manifest, (0, 0))
+                self.assertTrue(visual_cache_matches(manifest, manual))
+                self.assertFalse(visual_cache_matches(manifest, manual, "topology"))
+                old_fixture_time = fixture.stat().st_mtime_ns
+                fixture.write_text("SELECT 2", encoding="utf-8")
+                os.utime(fixture, ns=(old_fixture_time, old_fixture_time))
+                self.assertFalse(visual_cache_matches(manifest, manual))
+                fixture.write_text("SELECT 1", encoding="utf-8")
+                self.assertTrue(visual_cache_matches(manifest, manual))
+                manual.write_text("<book><para/></book>", encoding="utf-8")
+                self.assertFalse(visual_cache_matches(manifest, manual))
+                manual.write_text("<book/>", encoding="utf-8")
+                fixture.rename(fixtures / "renamed.sql")
+                os.utime(manifest, None)
+                self.assertFalse(visual_cache_matches(manifest, manual))
+                (fixtures / "renamed.sql").unlink()
+                self.assertFalse(visual_cache_matches(manifest, manual))
+
+    def test_visual_cache_rejects_missing_index_and_figure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manual = root / "manual.xml"
+            manual.write_text("<book/>", encoding="utf-8")
+            digest = visual_inputs_digest(manual)
+            manifest = root / "manifest.xml"
+            manifest.write_text(
+                f'<visual-examples format-version="2" inputs-sha256="{digest}">'
+                '<visual id="buffer" refentry="Envelope" screen="1"/></visual-examples>',
+                encoding="utf-8",
+            )
+            self.assertFalse(visual_cache_matches(manifest, manual))
+            index = manifest.with_suffix(".json")
+            record = {"id": "buffer", "refentry": "Envelope", "screen": 1}
+            index.write_text(json.dumps([record]), encoding="utf-8")
+            self.assertFalse(visual_cache_matches(manifest, manual))
+            svg = root / "buffer.svg"
+            svg.touch()
+            self.assertFalse(visual_cache_matches(manifest, manual))
+            for name, contents in (
+                ("truncated SVG", '<svg xmlns="http://www.w3.org/2000/svg"><style>'),
+                ("wrong SVG root", "<html/>"),
+            ):
+                with self.subTest(name=name):
+                    svg.write_text(contents, encoding="utf-8")
+                    self.assertFalse(visual_cache_matches(manifest, manual))
+            svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+            self.assertTrue(visual_cache_matches(manifest, manual))
+
+            catalog = ET.parse(manifest).getroot()
+            figure = catalog.find("visual")
+            other = ET.Element("visual", dict(figure.attrib, id="other"))
+            (root / "other.svg").write_bytes(svg.read_bytes())
+            for name, figures, records in (
+                ("wrong ID", [figure], [dict(record, id="wrong-figure")]),
+                ("wrong XML screen", [ET.Element("visual", dict(figure.attrib, screen="2"))], [record]),
+                ("wrong JSON refentry", [figure], [dict(record, refentry="Square")]),
+                ("duplicate XML ID", [figure, figure], [record]),
+                ("duplicate JSON ID", [figure], [record, record]),
+                ("duplicate figure location", [figure, other], [record, dict(record, id="other")]),
+            ):
+                with self.subTest(name=name):
+                    catalog[:] = figures
+                    ET.ElementTree(catalog).write(manifest, encoding="utf-8")
+                    index.write_text(json.dumps(records), encoding="utf-8")
+                    self.assertFalse(visual_cache_matches(manifest, manual))
+
+    def test_visual_cache_rejects_disagreeing_native_output_indexes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manual = root / "manual.xml"
+            manual.write_text("<book/>", encoding="utf-8")
+            digest = visual_inputs_digest(manual)
+            manifest = root / "manifest.xml"
+            index = manifest.with_suffix(".json")
+            (root / "area.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+
+            with_figure = {"id": "area", "refentry": "Envelope", "screen": 1,
+                           "native_output": "area\n----\n0103"}
+            standalone = {"refentry": "", "screen": 2, "native_output": "point\n-----\n0101"}
+            records = [with_figure, standalone]
+            native = [ET.Element("native-output", {
+                "format": "hexewkb", "refentry": record["refentry"],
+                "screen": str(record["screen"]),
+            }) for record in records]
+            for node, record in zip(native, records):
+                node.text = record["native_output"]
+            catalog = ET.Element("visual-examples", {
+                "format-version": "2", "inputs-sha256": digest,
+            })
+            ET.SubElement(catalog, "visual", {"id": "area", "refentry": "Envelope", "screen": "1"})
+
+            def matches(xml_native, json_records):
+                catalog[1:] = xml_native
+                ET.ElementTree(catalog).write(manifest, encoding="utf-8")
+                index.write_text(json.dumps(json_records), encoding="utf-8")
+                return visual_cache_matches(manifest, manual)
+
+            self.assertTrue(matches(native, records))
+            for name, xml_native, json_records in (
+                ("missing XML", native[:1], records),
+                ("extra XML", native, records[:1]),
+                ("duplicate XML", native + native[1:], records),
+                ("duplicate JSON", native, records + records[1:]),
+                ("wrong screen", native, [with_figure, dict(standalone, screen=3)]),
+                ("wrong output", native, [with_figure, dict(standalone, native_output="bad")]),
+            ):
+                with self.subTest(name=name):
+                    self.assertFalse(matches(xml_native, json_records))
+            native[1].text = "bad"
+            self.assertFalse(matches(native, records))
+
     def setUp(self):
         self.tester = ExampleTester.__new__(ExampleTester)
 
@@ -3758,15 +3955,31 @@ class VisualExampleTest(unittest.TestCase):
             } for layer in layers],
         }
         hexwkb = "0101000000000000000000F03F0000000000000040"
-        actual = QueryRows([[hexwkb]], ["point"], ["geometry"])
-        visual = self.tester.render_visual_example("manual", {
+        raw_output = f" point \n-------\n {hexwkb}\n(1 row)"
+        actual = QueryRows([[hexwkb]], ["point"], ["geometry"], psql_output=raw_output)
+        example = {
             "query": "SELECT 'POINT(1 2)'::geometry",
             "expected": [["POINT(1 2)"]],
             "visual_id": "native-output", "label": "native-output:1",
             "visual_refentry": "native-output", "visual_screen": 1,
             "visual_preferred": True, "visual_kind": "geometry-output",
-        }, actual)
-        self.assertEqual(hexwkb, visual["native_output"])
+        }
+        with_figure = self.tester.render_example_assets("manual", example, actual)
+        self.assertIn("svg", with_figure)
+        self.assertEqual(raw_output, with_figure["native_output"])
+
+        example["visual_id"] = None
+        output_only = self.tester.render_example_assets("manual", example, actual)
+        self.assertNotIn("svg", output_only)
+        self.assertEqual(raw_output, output_only["native_output"])
+        self.assertEqual(("native-output", 1), (output_only["refentry"], output_only["screen"]))
+
+        example["expected"] = [[hexwkb, "POINT(1 2)"]]
+        text_column = QueryRows(
+            [[hexwkb, "POINT(1 2)"]], ["point", "text"], ["geometry", "text"],
+            psql_output=raw_output,
+        )
+        self.assertIsNone(self.tester.render_example_assets("manual", example, text_column))
 
     def test_render_visual_example_skips_provisional_hex_text(self):
         hexwkb = "010300000000000000"
@@ -4049,6 +4262,7 @@ class VisualExampleTest(unittest.TestCase):
                         "closed": None, "srid": 0, "frame": "Overlay",
                     }],
                 }],
+                "1" * 64,
             )
             self.assertFalse((target / "stale.svg").exists())
             self.assertEqual("<svg/>\n", (target / "one.svg").read_text(encoding="utf-8"))
@@ -4068,11 +4282,27 @@ class VisualExampleTest(unittest.TestCase):
                 json.loads((target / "manifest.json").read_text(encoding="utf-8")),
             )
             manifest_xml = (target / "manifest.xml").read_text(encoding="utf-8")
+            self.assertEqual({"format-version": "2", "inputs-sha256": "1" * 64}, ET.fromstring(manifest_xml).attrib)
             self.assertIn('id="one"', manifest_xml)
             self.assertIn('preferred="true"', manifest_xml)
-            self.assertIn('<native-output format="hexewkb">01010000', manifest_xml)
+            self.assertIn('<native-output format="hexewkb" refentry="ST_Buffer" screen="1">01010000', manifest_xml)
             self.assertIn('<layer id="one-code-1" source="Code" label="center"', manifest_xml)
             self.assertIn('dimension="0" srid="0" frame="Overlay"', manifest_xml)
+
+    def test_publish_native_output_without_a_figure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "visual-examples"
+            self.tester.publish_visual_examples(target, [{
+                "refentry": "ST_DumpPoints", "screen": 2, "source": "ST_DumpPoints:2",
+                "native_output": "path | geom",
+            }], "1" * 64)
+            manifest_xml = (target / "manifest.xml").read_text(encoding="utf-8")
+            self.assertIn(
+                '<native-output format="hexewkb" refentry="ST_DumpPoints" screen="2">path | geom',
+                manifest_xml,
+            )
+            self.assertNotIn("<visual ", manifest_xml)
+            self.assertEqual([], list(target.glob("*.svg")))
 
     def test_publish_visual_examples_records_svg_dimensions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -4086,6 +4316,7 @@ class VisualExampleTest(unittest.TestCase):
                     "refentry": "ST_Buffer", "screen": 1, "output_omitted": False,
                     "layers": [],
                 }],
+                "1" * 64,
             )
             manifest_json = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual("600", manifest_json[0]["width"])

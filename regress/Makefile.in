@@ -29,6 +29,7 @@ POSTGIS_MICRO_VERSION=@POSTGIS_MICRO_VERSION@
 #
 GARDENDB=postgis_garden
 EXAMPLETESTDB=postgis_exampletest
+export EXAMPLETESTDB
 EXAMPLETEST_VISUAL_JOBS ?= 2
 
 # A build without the SFCGAL backend cannot run the SFCGAL chapter examples or
@@ -170,25 +171,35 @@ exampletest-unit:
 	python3 $(top_srcdir)/utils/docs/tests/test_postgis_exampletest.py
 
 exampletest-run: exampletest-unit
+	$(if $(findstring i,$(filter-out -%,$(firstword $(MAKEFLAGS)))),$(error Cannot run database examples with --ignore-errors))
 	$(MAKE) -C ../doc postgis-out.xml
-	dropdb --if-exists $(EXAMPLETESTDB)
-	createdb $(EXAMPLETESTDB)
-	psql -qX -v ON_ERROR_STOP=true -d $(EXAMPLETESTDB) < $(REGRESS_INSTALLDIR)/share/contrib/postgis/postgis.sql
-	psql -qX -v ON_ERROR_STOP=true -d $(EXAMPLETESTDB) < $(REGRESS_INSTALLDIR)/share/contrib/postgis/spatial_ref_sys.sql
-	@if test x"@RASTER@" != x; then \
-		psql -qX -v ON_ERROR_STOP=true -d $(EXAMPLETESTDB) < $(REGRESS_INSTALLDIR)/share/contrib/postgis/rtpostgis.sql; \
-	fi
-	@if test x"@TOPOLOGY@" != x; then \
-		psql -qX -v ON_ERROR_STOP=true -d $(EXAMPLETESTDB) < $(REGRESS_INSTALLDIR)/share/contrib/postgis/topology.sql; \
-	fi
-	@if test x"@SFCGAL@" != x; then \
-		psql -qX -v ON_ERROR_STOP=true -d $(EXAMPLETESTDB) < $(REGRESS_INSTALLDIR)/share/contrib/postgis/sfcgal.sql; \
-	fi
-	@if test x"$(EXAMPLETEST_CHECK_ENVIRONMENT)" != xno; then \
-		$(top_srcdir)/utils/docs/postgis_exampletest.py --check-environment --database $(EXAMPLETESTDB) ../doc/postgis-out.xml \
+	@set -e; \
+	case "$$EXAMPLETESTDB" in \
+		''|*=*|postgres://*|postgresql://*) \
+			echo 'EXAMPLETESTDB must be a database name. Connection strings are unsupported.' >&2; exit 1 ;; \
+	esac; \
+	if ! createdb -- "$$EXAMPLETESTDB"; then \
+		echo "Cannot create example database $$EXAMPLETESTDB. Set EXAMPLETESTDB to an unused name." >&2; exit 1; \
+	fi; \
+	trap 'status=$$?; dropdb -- "$$EXAMPLETESTDB" || exit 1; exit "$$status"' 0; \
+	trap 'exit 1' HUP INT TERM; \
+	psql -qX -v ON_ERROR_STOP=true -d "$$EXAMPLETESTDB" < $(REGRESS_INSTALLDIR)/share/contrib/postgis/postgis.sql; \
+	psql -qX -v ON_ERROR_STOP=true -d "$$EXAMPLETESTDB" < $(REGRESS_INSTALLDIR)/share/contrib/postgis/spatial_ref_sys.sql; \
+	if test x"@RASTER@" != x; then \
+		psql -qX -v ON_ERROR_STOP=true -d "$$EXAMPLETESTDB" < $(REGRESS_INSTALLDIR)/share/contrib/postgis/rtpostgis.sql; \
+	fi; \
+	if test x"@TOPOLOGY@" != x; then \
+		psql -qX -v ON_ERROR_STOP=true -d "$$EXAMPLETESTDB" < $(REGRESS_INSTALLDIR)/share/contrib/postgis/topology.sql; \
+	fi; \
+	if test x"@SFCGAL@" != x; then \
+		psql -qX -v ON_ERROR_STOP=true -d "$$EXAMPLETESTDB" < $(REGRESS_INSTALLDIR)/share/contrib/postgis/sfcgal.sql; \
+	fi; \
+	if test x"$(EXAMPLETEST_CHECK_ENVIRONMENT)" != xno; then \
+		$(top_srcdir)/utils/docs/postgis_exampletest.py --check-environment --database "$$EXAMPLETESTDB" ../doc/postgis-out.xml \
 			> postgis_exampletest_environment.txt 2>&1 || { \
 			cat postgis_exampletest_environment.txt; false; }; \
-	fi
-	$(top_srcdir)/utils/docs/postgis_exampletest.py --run --database $(EXAMPLETESTDB) ../doc/postgis-out.xml \
+	fi; \
+	$(top_srcdir)/utils/docs/postgis_exampletest.py --run --database "$$EXAMPLETESTDB" ../doc/postgis-out.xml \
 		$(EXAMPLETEST_RUN_FLAGS) \
+		--visual-config '@VISUAL_EXAMPLES_CONFIG@' \
 		--render-dir $(abs_top_builddir)/doc/html/images/visual-examples

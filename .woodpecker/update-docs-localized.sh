@@ -36,7 +36,7 @@ do
         if test -n "${previous_step}"; then
           depends_on="[ check-xml-${lang}, ${previous_step} ]"
         else
-          depends_on=check-xml-${lang}
+          depends_on="[ render-visual-examples, check-xml-${lang} ]"
         fi
         ;;
       cheatsheets)

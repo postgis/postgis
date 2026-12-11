@@ -129,7 +129,7 @@ SELECT to_timestamp(m) AT TIME ZONE 'UTC' t,
        ST_3DDistance(pa, pb) distance,
        pa AS pa, pb AS pb
 FROM points, cpa;</programlisting>
-<screen role="text-primary">-[ RECORD 1 ]-----------------------------
+<screen role="text-primary geometry-as-text">-[ RECORD 1 ]-----------------------------
 t        | 2015-05-26 10:45:31.034483
 distance | 1.9652147377620688
 pa       | POINT ZM (7.59 0 3.79 1432637131.03)

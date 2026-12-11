@@ -315,7 +315,7 @@ SELECT round(degrees(theta)::numeric, 6) AS degrees,
        ST_MakeLine(origin, target) AS direction,
        angle_arc AS "angle arc"
 FROM arc;</programlisting>
-<screen role="visual-primary visual-overlay visual-direction text-primary">42.273689 | LINESTRING(25 45,25 150) | LINESTRING(25 45,75 100) | LINESTRING(25 98.51784749034661,27.625996311360762 98.45338289923959,30.24566636759734 98.2601444267649,32.852699154088256 97.93859760132847,35.440814100501775 97.48951705739692,38.003776211239874 96.9139846693354,40.535411086088814 96.21338694507745,43.02961979489008 95.38941168590587,45.48039357039727 94.44404392039176,47.88182828392276 93.37956112228667,50.22813866890083 92.1985277238889,52.513672258101536 90.90378893810154,54.73292300091943 89.49846390406523,56.88054452793163 87.98593817287892,58.95136303077013 86.36985555151064,60.94038972627933 84.65410932454739,60.999999999999986 84.60000000000002)</screen>
+<screen role="visual-primary visual-overlay visual-direction text-primary geometry-as-text">42.273689 | LINESTRING(25 45,25 150) | LINESTRING(25 45,75 100) | LINESTRING(25 98.51784749034661,27.625996311360762 98.45338289923959,30.24566636759734 98.2601444267649,32.852699154088256 97.93859760132847,35.440814100501775 97.48951705739692,38.003776211239874 96.9139846693354,40.535411086088814 96.21338694507745,43.02961979489008 95.38941168590587,45.48039357039727 94.44404392039176,47.88182828392276 93.37956112228667,50.22813866890083 92.1985277238889,52.513672258101536 90.90378893810154,54.73292300091943 89.49846390406523,56.88054452793163 87.98593817287892,58.95136303077013 86.36985555151064,60.94038972627933 84.65410932454739,60.999999999999986 84.60000000000002)</screen>
 
 		<para>Reverse azimuth from Point(75, 100) to Point(25, 45).</para>
 <programlisting language="sql">WITH points AS (
@@ -342,7 +342,7 @@ SELECT round(degrees(theta)::numeric, 6) AS degrees,
        ST_MakeLine(origin, target) AS direction,
        angle_arc AS "angle arc"
 FROM arc;</programlisting>
-<screen role="visual-primary visual-overlay visual-direction text-primary">222.273689 | LINESTRING(75 100,75 190) | LINESTRING(75 100,25 45) | LINESTRING(75 153.5178474903466,77.62599631136077 153.45338289923959,80.24566636759734 153.2601444267649,82.85269915408824 152.93859760132847,85.44081410050177 152.48951705739694,88.00377621123987 151.9139846693354,90.5354110860888 151.21338694507745,93.02961979489007 150.38941168590588,95.48039357039725 149.44404392039178,97.88182828392274 148.37956112228667,100.22813866890081 147.1985277238889,102.51367225810151 145.90378893810154,104.7329230009194 144.49846390406523,106.8805445279316 142.98593817287892,108.9513630307701 141.36985555151065,110.94038972627929 139.6541093245474,112.84283287493155 137.84283287493153,114.65410932454739 135.9403897262793,116.36985555151065 133.9513630307701,117.98593817287893 131.8805445279316,119.49846390406523 129.7329230009194,120.90378893810154 127.51367225810151,122.19852772388892 125.22813866890081,123.37956112228667 122.88182828392274,124.44404392039178 120.48039357039724,125.38941168590588 118.02961979489007,126.21338694507745 115.5354110860888,126.9139846693354 113.00377621123987,127.48951705739692 110.44081410050177,127.93859760132847 107.85269915408824,128.2601444267649 105.24566636759734,128.45338289923959 102.62599631136075,128.5178474903466 100,128.45338289923959 97.37400368863925,128.2601444267649 94.75433363240266,127.93859760132847 92.14730084591176,127.48951705739692 89.55918589949823,126.9139846693354 86.99622378876013,126.21338694507745 84.4645889139112,125.38941168590588 81.97038020510993,124.44404392039178 79.51960642960276,123.37956112228669 77.11817171607728,122.19852772388892 74.77186133109919,120.90378893810154 72.48632774189849,119.49846390406525 70.26707699908061,117.98593817287893 68.11945547206841,116.36985555151065 66.0486369692299,114.65410932454739 64.0596102737207,112.84283287493155 62.15716712506846,110.9403897262793 60.34589067545261,108.9513630307701 58.63014444848935,106.8805445279316 57.014061827121076,104.73292300091939 55.50153609593475,102.51367225810151 54.09621106189845,100.22813866890081 52.801472276111085,97.88182828392273 51.62043887771332,95.48039357039725 50.55595607960823,93.02961979489007 49.61058831409413,90.5354110860888 48.78661305492256,88.00377621123987 48.086015330664594,85.44081410050177 47.510482942603076,82.85269915408824 47.061402398671525,80.24566636759734 46.73985557323509,77.62599631136075 46.546617100760415,75 46.48215250965339,72.37400368863926 46.546617100760415,69.75433363240268 46.73985557323509,67.14730084591176 47.061402398671525,64.55918589949823 47.510482942603076,61.99622378876014 48.086015330664594,59.46458891391121 48.78661305492256,56.97038020510993 49.61058831409413,54.51960642960276 50.55595607960823,52.11817171607728 51.62043887771331,49.771861331099196 52.80147227611108,47.486327741898485 54.09621106189845,45.267076999080615 55.501536095934746,43.1194554720684 57.01406182712107,41.048636969229904 58.63014444848935,39.0596102737207 60.34589067545261,39.00000000000002 60.399999999999984)</screen>
+<screen role="visual-primary visual-overlay visual-direction text-primary geometry-as-text">222.273689 | LINESTRING(75 100,75 190) | LINESTRING(75 100,25 45) | LINESTRING(75 153.5178474903466,77.62599631136077 153.45338289923959,80.24566636759734 153.2601444267649,82.85269915408824 152.93859760132847,85.44081410050177 152.48951705739694,88.00377621123987 151.9139846693354,90.5354110860888 151.21338694507745,93.02961979489007 150.38941168590588,95.48039357039725 149.44404392039178,97.88182828392274 148.37956112228667,100.22813866890081 147.1985277238889,102.51367225810151 145.90378893810154,104.7329230009194 144.49846390406523,106.8805445279316 142.98593817287892,108.9513630307701 141.36985555151065,110.94038972627929 139.6541093245474,112.84283287493155 137.84283287493153,114.65410932454739 135.9403897262793,116.36985555151065 133.9513630307701,117.98593817287893 131.8805445279316,119.49846390406523 129.7329230009194,120.90378893810154 127.51367225810151,122.19852772388892 125.22813866890081,123.37956112228667 122.88182828392274,124.44404392039178 120.48039357039724,125.38941168590588 118.02961979489007,126.21338694507745 115.5354110860888,126.9139846693354 113.00377621123987,127.48951705739692 110.44081410050177,127.93859760132847 107.85269915408824,128.2601444267649 105.24566636759734,128.45338289923959 102.62599631136075,128.5178474903466 100,128.45338289923959 97.37400368863925,128.2601444267649 94.75433363240266,127.93859760132847 92.14730084591176,127.48951705739692 89.55918589949823,126.9139846693354 86.99622378876013,126.21338694507745 84.4645889139112,125.38941168590588 81.97038020510993,124.44404392039178 79.51960642960276,123.37956112228669 77.11817171607728,122.19852772388892 74.77186133109919,120.90378893810154 72.48632774189849,119.49846390406525 70.26707699908061,117.98593817287893 68.11945547206841,116.36985555151065 66.0486369692299,114.65410932454739 64.0596102737207,112.84283287493155 62.15716712506846,110.9403897262793 60.34589067545261,108.9513630307701 58.63014444848935,106.8805445279316 57.014061827121076,104.73292300091939 55.50153609593475,102.51367225810151 54.09621106189845,100.22813866890081 52.801472276111085,97.88182828392273 51.62043887771332,95.48039357039725 50.55595607960823,93.02961979489007 49.61058831409413,90.5354110860888 48.78661305492256,88.00377621123987 48.086015330664594,85.44081410050177 47.510482942603076,82.85269915408824 47.061402398671525,80.24566636759734 46.73985557323509,77.62599631136075 46.546617100760415,75 46.48215250965339,72.37400368863926 46.546617100760415,69.75433363240268 46.73985557323509,67.14730084591176 47.061402398671525,64.55918589949823 47.510482942603076,61.99622378876014 48.086015330664594,59.46458891391121 48.78661305492256,56.97038020510993 49.61058831409413,54.51960642960276 50.55595607960823,52.11817171607728 51.62043887771331,49.771861331099196 52.80147227611108,47.486327741898485 54.09621106189845,45.267076999080615 55.501536095934746,43.1194554720684 57.01406182712107,41.048636969229904 58.63014444848935,39.0596102737207 60.34589067545261,39.00000000000002 60.399999999999984)</screen>
 		</refsection>
 		<refsection>
 			<title>See Also</title>
@@ -468,7 +468,7 @@ FROM arc;</programlisting>
 SELECT ST_ClosestPoint(pt, line) AS cp_pt_line, ST_ClosestPoint(line, pt) AS cp_line_pt
     FROM (SELECT 'POINT (160 40)'::geometry AS pt,
                  'LINESTRING (10 30,50 50,30 110,70 90,180 140,130 190)'::geometry AS line ) AS t;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">   cp_pt_line   |                cp_line_pt
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">   cp_pt_line   |                cp_line_pt
 ----------------+------------------------------------------
  POINT(160 40)  | POINT(125.75342465753425 115.34246575342466)</screen>
 
@@ -480,7 +480,7 @@ SELECT ST_ClosestPoint(pt, line) AS cp_pt_line, ST_ClosestPoint(line, pt) AS cp_
 SELECT b AS polygon_b,
        ST_ClosestPoint(a, b) AS closest_point
 FROM source;</programlisting>
-<screen role="visual-primary visual-overlay">POLYGON((110 160,109.424 154.147,107.716 148.519,104.944 143.333,101.213 138.787,96.667 135.056,91.481 132.284,85.853 130.576,80 130,74.147 130.576,68.519 132.284,63.333 135.056,58.787 138.787,55.056 143.333,52.284 148.519,50.576 154.147,50 160,50.576 165.853,52.284 171.481,55.056 176.667,58.787 181.213,63.333 184.944,68.519 187.716,74.147 189.424,80 190,85.853 189.424,91.481 187.716,96.667 184.944,101.213 181.213,104.944 176.667,107.716 171.481,109.424 165.853,110 160)) | POINT(131.59149149528952 101.89887534906195)</screen>
+<screen role="visual-primary visual-overlay geometry-as-text">POLYGON((110 160,109.424 154.147,107.716 148.519,104.944 143.333,101.213 138.787,96.667 135.056,91.481 132.284,85.853 130.576,80 130,74.147 130.576,68.519 132.284,63.333 135.056,58.787 138.787,55.056 143.333,52.284 148.519,50.576 154.147,50 160,50.576 165.853,52.284 171.481,55.056 176.667,58.787 181.213,63.333 184.944,68.519 187.716,74.147 189.424,80 190,85.853 189.424,91.481 187.716,96.667 184.944,101.213 181.213,104.944 176.667,107.716 171.481,109.424 165.853,110 160)) | POINT(131.59149149528952 101.89887534906195)</screen>
 
 	  </refsection>
 
@@ -536,7 +536,7 @@ FROM source;</programlisting>
 SELECT ST_3DClosestPoint(line, pt) AS cp3d_line_pt,
        ST_ClosestPoint(line, pt) AS cp2d_line_pt
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------
 cp3d_line_pt   | POINT(54.69937988676193 128.93502291722837 11.547586950660556)
 cp2d_line_pt   | POINT(73.07692307692307 115.38461538461539)</screen>
 				<para>Compare the 3D closest point to the 2D closest point for a LineString and a MultiPoint.</para>
@@ -547,7 +547,7 @@ cp2d_line_pt   | POINT(73.07692307692307 115.38461538461539)</screen>
 SELECT ST_3DClosestPoint(line, pt) AS cp3d_line_pt,
        ST_ClosestPoint(line, pt) AS cp2d_line_pt
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------
 cp3d_line_pt   | POINT(54.69937988676193 128.93502291722837 11.547586950660556)
 cp2d_line_pt   | POINT(50 75)</screen>
 				<para>Compare the 3D closest point to the 2D closest point for a Polygon and a MultiLineString.</para>
@@ -563,7 +563,7 @@ cp2d_line_pt   | POINT(50 75)</screen>
 SELECT ST_3DClosestPoint(poly, mline) AS cp3d,
        ST_ClosestPoint(poly, mline) AS cp2d
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+---------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+---------------------------------------
 cp3d           | POINT(40.45454545454545 53.63636363636364 5)
 cp2d           | POINT(20 40)</screen>
 
@@ -999,7 +999,7 @@ SELECT baseline AS baseline,
        ST_FrechetDistance(baseline, bowed) AS discrete_distance,
        ST_FrechetDistance(baseline, bowed, 0.5) AS densified_distance
 FROM lines;</programlisting>
-	<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]-----+----------------------------
+	<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]-----+----------------------------
 baseline           | LINESTRING(0 0,100 0)
 bowed              | LINESTRING(0 0,50 50,100 0)
 discrete_distance  | 70.7106781186548
@@ -1092,7 +1092,7 @@ SELECT round(ST_HausdorffDistance(geomA, geomB)::numeric, 6) AS hausdorff_distan
        round(ST_Length(hausdorff_segment)::numeric, 6) AS witness_length,
        ST_ShortestLine(geomA, geomB) AS distance_segment
 FROM lines;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">37.262066 | 20.000000 | 37.262066 | LINESTRING(20 70,20 90)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">37.262066 | 20.000000 | 37.262066 | LINESTRING(20 70,20 90)</screen>
 
 <para><emphasis role="bold">Example:</emphasis> Hausdorff distance with densification.</para>
 <programlisting language="sql">
@@ -1417,7 +1417,7 @@ FROM sample;</programlisting>
 SELECT ST_LongestLine(
         'POINT (160 40)',
         'LINESTRING (10 30,50 50,30 110,70 90,180 140,130 190)' ) AS lline;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">LINESTRING(160 40,130 190)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">LINESTRING(160 40,130 190)</screen>
 
 		<para>Longest line between two polygons.</para>
 <programlisting language="sql">
@@ -1425,7 +1425,7 @@ SELECT ST_LongestLine(
         'POLYGON ((190 150,20 10,160 70,190 150))',
         ST_Buffer('POINT(80 160)', 30)
             ) AS llinewkt;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">LINESTRING(20 10,91.4805029709527 187.7163859753386)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">LINESTRING(20 10,91.4805029709527 187.7163859753386)</screen>
 
 		<para>Longest line across a single geometry. The length of the line is equal to the
 		Maximum Distance. The endpoints of the line lie on the Minimum Bounding Circle.</para>
@@ -1435,7 +1435,7 @@ SELECT ST_LongestLine(geom) AS llinewkt,
                   ST_Length(ST_LongestLine(geom)) AS lenll
 FROM (SELECT 'POLYGON ((40 180,110 160,180 180,180 120,140 90,160 40,80 10,70 40,20 50,40 180),
               (60 140,99 77.5,90 140,60 140))'::geometry AS geom) AS t;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">         llinewkt          |      max_dist      |       lenll
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">         llinewkt          |      max_dist      |       lenll
 ---------------------------+--------------------+--------------------
  LINESTRING(20 50,180 180) | 206.15528128088303 | 206.15528128088303</screen>
 	  </refsection>
@@ -1495,7 +1495,7 @@ FROM (
     SELECT 'POINT(100 100 30)'::geometry AS pt,
            'LINESTRING (20 80 20,98 190 1,110 180 3,50 75 1000)'::geometry AS line
 ) AS foo;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">           lol3d_line_pt           |       lol2d_line_pt
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">           lol3d_line_pt           |       lol2d_line_pt
 -----------------------------------+----------------------------
  LINESTRING(50 75 1000,100 100 30) | LINESTRING(98 190,100 100)</screen>
 
@@ -1505,7 +1505,7 @@ FROM (
     SELECT 'MULTIPOINT(100 100 30,50 74 1000)'::geometry AS pt,
            'LINESTRING (20 80 20,98 190 1,110 180 3,50 75 900)'::geometry AS line
 ) AS foo;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">          lol3d_line_pt          |      lol2d_line_pt
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">          lol3d_line_pt          |      lol2d_line_pt
 ---------------------------------+--------------------------
  LINESTRING(98 190 1,50 74 1000) | LINESTRING(98 190,50 74)</screen>
 
@@ -1520,7 +1520,7 @@ FROM (
                (1 10 2,5 20 1))'
            ) AS mline
 ) AS foo;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">            lol3d             |          lol2d
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">            lol3d             |          lol2d
 ------------------------------+--------------------------
  LINESTRING(175 150 5,1 10 2) | LINESTRING(175 150,1 10)</screen>
 
@@ -1765,7 +1765,7 @@ SELECT ST_3DMaxDistance(
 	  <refsection>
 		  <title>Examples</title>
 		  <programlisting language="sql">SELECT ST_MinimumClearanceLine('POLYGON ((0 0,1 0,1 1,0.5 3.2e-4,0 0))');</programlisting>
-<screen role="visual-primary visual-overlay text-primary">LINESTRING(0.5 0.00032,0.5 0)
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">LINESTRING(0.5 0.00032,0.5 0)
                   </screen>
 	  </refsection>
 
@@ -2001,7 +2001,7 @@ FROM ST_GeogFromText('MULTIPOLYGON(((-71.1044543107478 42.340674480411,-71.10445
 SELECT ST_ShortestLine(
         'POINT (160 40)',
         'LINESTRING (10 30,50 50,30 110,70 90,180 140,130 190)') As sline;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">LINESTRING(160 40,125.75342465753425 115.34246575342466)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">LINESTRING(160 40,125.75342465753425 115.34246575342466)</screen>
 
 		<para>Shortest line between polygons.</para>
 <programlisting language="sql">
@@ -2009,7 +2009,7 @@ SELECT ST_ShortestLine(
          'POLYGON ((190 150,20 10,160 70,190 150))',
          ST_Buffer('POINT(80 160)', 30)
                   ) AS llinewkt;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">LINESTRING(131.59149149528952 101.89887534906195,101.21320343559643 138.78679656440357)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">LINESTRING(131.59149149528952 101.89887534906195,101.21320343559643 138.78679656440357)</screen>
 
 		<para>To connect each site to its nearest road, first select one road
 		per site, then construct the connection. For an indexed nearest-neighbor
@@ -2027,7 +2027,7 @@ CROSS JOIN LATERAL (
   ORDER BY geom <-> sites.geom, id
   LIMIT 1
 ) AS nearest;]]></programlisting>
-<screen role="text-primary"> site_id | road_id |     connection
+<screen role="text-primary geometry-as-text"> site_id | road_id |     connection
 ---------+---------+---------------------
        1 |       1 | LINESTRING(0 0,2 0)
 (1 row)</screen>
@@ -2090,7 +2090,7 @@ CROSS JOIN LATERAL (
 SELECT ST_3DShortestLine(line, pt) AS shl3d_line_pt,
        ST_ShortestLine(line, pt) AS shl2d_line_pt
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------------------------------
 shl3d_line_pt  | LINESTRING(54.69937988676193 128.93502291722837 11.547586950660556,100 100 30)
 shl2d_line_pt  | LINESTRING(73.07692307692307 115.38461538461539,100 100)</screen>
 				<para>Compare the 3D shortest line to the 2D shortest line for a LineString and a MultiPoint.</para>
@@ -2101,7 +2101,7 @@ shl2d_line_pt  | LINESTRING(73.07692307692307 115.38461538461539,100 100)</scree
 SELECT ST_3DShortestLine(line, pt) AS shl3d_line_pt,
        ST_ShortestLine(line, pt) AS shl2d_line_pt
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------------------------------
 shl3d_line_pt  | LINESTRING(54.69937988676193 128.93502291722837 11.547586950660556,100 100 30)
 shl2d_line_pt  | LINESTRING(50 75,50 74)</screen>
 				<para>Compare the 3D shortest line to the 2D shortest line for a Polygon and a MultiLineString.</para>
@@ -2117,7 +2117,7 @@ shl2d_line_pt  | LINESTRING(50 75,50 74)</screen>
 SELECT ST_3DShortestLine(poly, mline) AS shl3d,
        ST_ShortestLine(poly, mline) AS shl2d
 FROM input;</programlisting>
-<screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------------------------------------
+<screen role="visual-primary visual-overlay text-primary psql-expanded geometry-as-text">-[ RECORD 1 ]--+--------------------------------------------------------------------------------------
 shl3d          | LINESTRING(40.45454545454545 53.63636363636364 5,40.45454545454545 53.63636363636364 5)
 shl2d          | LINESTRING(20 40,20 40)</screen>
 

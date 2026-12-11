@@ -398,6 +398,8 @@ async function main() {
   const nativeOutput = makePre('0101000000000000000000F03F0000000000000040');
   readableOutput.hidden = false;
   nativeOutput.hidden = true;
+  const readableCaption = { hidden: false };
+  const hexewkbCaption = { hidden: true };
   const representationState = new Set(['postgis-output-text-collapsed']);
   const representationTextButton = {
     textContent: 'Show text',
@@ -413,10 +415,6 @@ async function main() {
     },
     getAttribute(name) {
       return {
-        'data-postgis-show-hexewkb-label': 'Показать HEXEWKB',
-        'data-postgis-show-native-hexewkb-label': 'Показать native HEXEWKB',
-        'data-postgis-show-ewkt-label': 'Показать EWKT',
-        'data-postgis-show-readable-ewkt-label': 'Показать readable EWKT',
         'data-postgis-show-text-label': 'Показать текст',
         'data-postgis-hide-text-label': 'Скрыть текст',
         'data-postgis-show-output-text-label': 'Показать текстовый вывод',
@@ -426,27 +424,25 @@ async function main() {
     querySelector(selector) {
       if (selector === 'pre.screen:not(.postgis-native-output)') return readableOutput;
       if (selector === 'pre.postgis-native-output') return nativeOutput;
+      if (selector === '.postgis-output-format-text') return readableCaption;
+      if (selector === '.postgis-output-format-hexewkb') return hexewkbCaption;
       if (selector === '.postgis-output-toggle') return representationTextButton;
       return null;
     }
   };
-  const representationButton = {
-    textContent: '',
-    attributes: {},
-    setAttribute(name, value) { this.attributes[name] = value; }
-  };
-  geometry.setOutputRepresentation(representationBlock, representationButton, true);
+  geometry.setOutputRepresentation(representationBlock, true);
   assert.strictEqual(readableOutput.hidden, true);
   assert.strictEqual(nativeOutput.hidden, false);
   assert(!representationState.has('postgis-output-text-collapsed'));
   assert.strictEqual(representationTextButton.textContent, 'Скрыть текст');
   assert.strictEqual(representationTextButton.attributes['aria-expanded'], 'true');
-  assert.strictEqual(representationButton.textContent, 'Показать EWKT');
-  assert.strictEqual(representationButton.attributes['aria-expanded'], 'true');
-  geometry.setOutputRepresentation(representationBlock, representationButton, false);
+  assert.strictEqual(readableCaption.hidden, true);
+  assert.strictEqual(hexewkbCaption.hidden, false);
+  geometry.setOutputRepresentation(representationBlock, false);
   assert.strictEqual(readableOutput.hidden, false);
   assert.strictEqual(nativeOutput.hidden, true);
-  assert.strictEqual(representationButton.textContent, 'Показать HEXEWKB');
+  assert.strictEqual(readableCaption.hidden, false);
+  assert.strictEqual(hexewkbCaption.hidden, true);
 
   const literalOriginal = "SELECT 'POINT(1 2)'";
   const literalPre = makeLiteralTree(literalOriginal, document);

@@ -140,7 +140,7 @@
 SET geog = ST_GeogFromText('SRID=4326;POINT(' || lon || ' ' || lat || ')');</programlisting>
 			<para>Specify a geography point using EPSG:4267, NAD27.</para>
 			<programlisting language="sql">SELECT ST_GeogFromText('SRID=4267;POINT(-77.0092 38.889588)');</programlisting>
-				<screen role="text-primary visual-primary">SRID=4267;POINT(-77.0092 38.889588)</screen>
+				<screen role="text-primary visual-primary geometry-as-text">SRID=4267;POINT(-77.0092 38.889588)</screen>
 		 </refsection>
 		  <refsection>
 			<title>See Also</title>
@@ -428,7 +428,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 </record>'
 );
 ]]></programlisting>
-<screen role="visual-primary text-primary">POINT(-4.5 54.25)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(-4.5 54.25)</screen>
 
             <para>Converting MARC21/XML geographic data containing a single <varname>POLYGON</varname> encoded as <varname>hdddmmss</varname></para>
 
@@ -447,7 +447,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 </record>'
 );
 ]]></programlisting>
-<screen role="visual-primary text-primary">POLYGON((13.1 52.65,13.516666666666667 52.65,13.516666666666667 52.38333333333333,13.1 52.38333333333333,13.1 52.65))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((13.1 52.65,13.516666666666667 52.65,13.516666666666667 52.38333333333333,13.1 52.38333333333333,13.1 52.65))</screen>
 
             <para>Converting MARC21/XML geographic data containing a <varname>POLYGON</varname> and a <varname>POINT</varname>:</para>
 
@@ -470,7 +470,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 </record>'
 );
 ]]></programlisting>
-<screen role="visual-primary text-primary">GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.516666666666667 52.65,13.516666666666667 52.38333333333333,13.1 52.38333333333333,13.1 52.65)), POINT(-4.5 54.25))</screen>
+<screen role="visual-primary text-primary geometry-as-text">GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.516666666666667 52.65,13.516666666666667 52.38333333333333,13.1 52.38333333333333,13.1 52.65)), POINT(-4.5 54.25))</screen>
 
         </refsection>
 
@@ -665,7 +665,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 
 		<programlisting language="sql">SELECT ST_LineFromText('LINESTRING(1 2,3 4)') AS aline,
 ST_LineFromText('POINT(1 2)') IS NULL AS null_return;</programlisting>
-		<screen role="text-primary">
+		<screen role="text-primary geometry-as-text">
 aline                 | null_return
 ------------------------------------
 LINESTRING(1 2,3 4)  | t
@@ -857,7 +857,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
     'MULTIPOLYGON(((0 0 1,20 0 1,20 20 1,0 20 1,0 0 1),
                    (5 5 3,5 7 3,7 7 3,7 5 3,5 5 3)))'
 );</programlisting>
-		<screen role="visual-primary text-primary">MULTIPOLYGON(((0 0 1,20 0 1,20 20 1,0 20 1,0 0 1),(5 5 3,5 7 3,7 7 3,7 5 3,5 5 3)))</screen>
+		<screen role="visual-primary text-primary geometry-as-text">MULTIPOLYGON(((0 0 1,20 0 1,20 20 1,0 20 1,0 0 1),(5 5 3,5 7 3,7 7 3,7 5 3,5 5 3)))</screen>
 
 		<para>Create a MultiPolygon with SRID 4326.</para>
 		<programlisting language="sql">SELECT ST_MPolyFromText(
@@ -878,7 +878,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
       -70.9315 42.1165,-70.916 42.1002)))',
     4326
 );</programlisting>
-			<screen role="visual-primary">SRID=4326;MULTIPOLYGON(((-70.916 42.1002,-70.9468 42.0946,-70.9765 42.0872,-70.9754 42.0875,-70.9749 42.0879,-70.9752 42.0881,-70.9754 42.0891,-70.9758 42.0894,-70.9759 42.0897,-70.9759 42.0899,-70.9754 42.0902,-70.9756 42.0906,-70.9753 42.0907,-70.9753 42.0917,-70.9757 42.0924,-70.9755 42.0928,-70.9755 42.0942,-70.9751 42.0948,-70.9755 42.0953,-70.9751 42.0958,-70.9751 42.0962,-70.9759 42.0983,-70.9767 42.0987,-70.9768 42.0991,-70.9771 42.0997,-70.9771 42.1003,-70.9768 42.1005,-70.977 42.1011,-70.9766 42.1019,-70.9768 42.1026,-70.9769 42.1033,-70.9775 42.1042,-70.9773 42.1043,-70.9776 42.1043,-70.9778 42.1048,-70.9773 42.1058,-70.9774 42.1061,-70.9779 42.1065,-70.9782 42.1078,-70.9788 42.1085,-70.9798 42.1087,-70.9806 42.109,-70.9807 42.1093,-70.9806 42.1099,-70.9809 42.1109,-70.9808 42.1112,-70.9798 42.1116,-70.9792 42.1127,-70.979 42.1129,-70.9787 42.1134,-70.979 42.1139,-70.9791 42.1141,-70.9987 42.1116,-71.0022 42.1273,-70.9408 42.1513,-70.9315 42.1165,-70.916 42.1002)))</screen>
+			<screen role="visual-primary geometry-as-text">SRID=4326;MULTIPOLYGON(((-70.916 42.1002,-70.9468 42.0946,-70.9765 42.0872,-70.9754 42.0875,-70.9749 42.0879,-70.9752 42.0881,-70.9754 42.0891,-70.9758 42.0894,-70.9759 42.0897,-70.9759 42.0899,-70.9754 42.0902,-70.9756 42.0906,-70.9753 42.0907,-70.9753 42.0917,-70.9757 42.0924,-70.9755 42.0928,-70.9755 42.0942,-70.9751 42.0948,-70.9755 42.0953,-70.9751 42.0958,-70.9751 42.0962,-70.9759 42.0983,-70.9767 42.0987,-70.9768 42.0991,-70.9771 42.0997,-70.9771 42.1003,-70.9768 42.1005,-70.977 42.1011,-70.9766 42.1019,-70.9768 42.1026,-70.9769 42.1033,-70.9775 42.1042,-70.9773 42.1043,-70.9776 42.1043,-70.9778 42.1048,-70.9773 42.1058,-70.9774 42.1061,-70.9779 42.1065,-70.9782 42.1078,-70.9788 42.1085,-70.9798 42.1087,-70.9806 42.109,-70.9807 42.1093,-70.9806 42.1099,-70.9809 42.1109,-70.9808 42.1112,-70.9798 42.1116,-70.9792 42.1127,-70.979 42.1129,-70.9787 42.1134,-70.979 42.1139,-70.9791 42.1141,-70.9987 42.1116,-71.0022 42.1273,-70.9408 42.1513,-70.9315 42.1165,-70.916 42.1002)))</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -937,11 +937,11 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 			<title>Examples</title>
 			<para>Create a point with the default SRID 0.</para>
 			<programlisting language="sql">SELECT ST_PointFromText('POINT(-71.064544 42.28787)');</programlisting>
-				<screen role="text-primary visual-primary">POINT(-71.064544 42.28787)</screen>
+				<screen role="text-primary visual-primary geometry-as-text">POINT(-71.064544 42.28787)</screen>
 
 			<para>Create a point with SRID 4326.</para>
 			<programlisting language="sql">SELECT ST_PointFromText('POINT(-71.064544 42.28787)', 4326);</programlisting>
-				<screen role="text-primary visual-primary">SRID=4326;POINT(-71.064544 42.28787)</screen>
+				<screen role="text-primary visual-primary geometry-as-text">SRID=4326;POINT(-71.064544 42.28787)</screen>
 		  </refsection>
 		  <refsection>
 			<title>See Also</title>
@@ -995,7 +995,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 		geometry for the generated figure.</para>
 		<programlisting language="sql">SELECT ST_PolygonFromText('POLYGON((-71.1776585052917 42.3902909739571,-71.1776820268866 42.3903701743239,
 -71.1776063012595 42.3903825660754,-71.1775826583081 42.3903033653531,-71.1776585052917 42.3902909739571))');</programlisting>
-<screen role="visual-primary text-primary">POLYGON((-71.1776585052917 42.3902909739571,-71.1776820268866 42.3903701743239,-71.1776063012595 42.3903825660754,-71.1775826583081 42.3903033653531,-71.1776585052917 42.3902909739571))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((-71.1776585052917 42.3902909739571,-71.1776820268866 42.3903701743239,-71.1776063012595 42.3903825660754,-71.1775826583081 42.3903033653531,-71.1776585052917 42.3902909739571))</screen>
 <programlisting language="sql">SELECT ST_PolygonFromText('POINT(1 2)') IS NULL AS point_is_notpoly;</programlisting>
 <screen role="text-primary">t</screen>
 	  </refsection>
@@ -1073,7 +1073,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 
 		<para>Although bytea rep contains single \, these need to be escaped when inserting into a table.</para>
 		<programlisting language="sql">SELECT ST_GeogFromWKB(E'\\001\\002\\000\\000\\000\\002\\000\\000\\000\\037\\205\\353Q\\270~\\\\\\300\\323Mb\\020X\\231C@\\020X9\\264\\310~\\\\\\300)\\\\\\217\\302\\365\\230C@');</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
 	  </refsection>
 	   <refsection>
 		<title>See Also</title>
@@ -1192,10 +1192,10 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 
 		<para>Although bytea rep contains single \, these need to be escaped when inserting into a table. Unless standard_conforming_strings is set to on.</para>
 		<programlisting language="sql">SELECT ST_GeomFromWKB(E'\\001\\002\\000\\000\\000\\002\\000\\000\\000\\037\\205\\353Q\\270~\\\\\\300\\323Mb\\020X\\231C@\\020X9\\264\\310~\\\\\\300)\\\\\\217\\302\\365\\230C@', 4326);</programlisting>
-<screen role="visual-primary text-primary">SRID=4326;LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
+<screen role="visual-primary text-primary geometry-as-text">SRID=4326;LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
 <programlisting language="sql">SELECT ST_GeomFromWKB(ST_AsEWKB('POINT(2 5)'::geometry)
   );</programlisting>
-<screen role="visual-primary text-primary">POINT(2 5)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(2 5)</screen>
 
 		<para>The PostgreSQL <link xlink:href="https://www.postgresql.org/docs/current/functions-binarystring.html"><function>decode</function></link>
 		function converts a hexadecimal WKB string to the <type>bytea</type> value
@@ -1277,7 +1277,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 ST_LineFromWKB(
     ST_AsBinary(ST_GeomFromText('POINT(1 2)'))
 ) IS NULL AS null_return;</programlisting>
-		<screen role="text-primary">
+		<screen role="text-primary geometry-as-text">
 aline                 | null_return
 ------------------------------------
 LINESTRING(1 2,3 4)  | t
@@ -1350,7 +1350,7 @@ LINESTRING(1 2,3 4)  | t
 ST_LinestringFromWKB(
     ST_AsBinary(ST_GeomFromText('POINT(1 2)'))
 ) IS NULL AS null_return;</programlisting>
-		<screen role="text-primary">
+		<screen role="text-primary geometry-as-text">
 aline                 | null_return
 ------------------------------------
 LINESTRING(1 2,3 4)  | t</screen>
@@ -1408,7 +1408,7 @@ LINESTRING(1 2,3 4)  | t</screen>
 		<title>Examples</title>
 
 		<programlisting language="sql">SELECT ST_PointFromWKB(ST_AsEWKB('POINT(2 5)'::geometry));</programlisting>
-<screen role="visual-primary text-primary">POINT(2 5)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(2 5)</screen>
 <programlisting language="sql">SELECT ST_PointFromWKB(ST_AsEWKB('LINESTRING(2 5,2 6)'::geometry));</programlisting>
 <screen role="text-primary">null</screen>
 	  </refsection>
@@ -1531,7 +1531,7 @@ LINESTRING(1 2,3 4)  | t</screen>
 		<title>Examples</title>
 		<para>The cells are returned together so their relative sizes remain visible in a shared coordinate frame.</para>
 		<programlisting language="sql">SELECT ST_GeomFromGeoHash('9qqj7nmxncgyy4d0dbxqz0', 4) AS "precision 4", ST_GeomFromGeoHash('9qqj7nmxncgyy4d0dbxqz0', 5) AS "precision 5", ST_GeomFromGeoHash('9qqj7nmxncgyy4d0dbxqz0', 6) AS "precision 6";</programlisting>
-<screen role="visual-primary text-primary visual-overlay psql-expanded">-[ RECORD 1 ]----------
+<screen role="visual-primary text-primary visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]----------
 precision 4 | POLYGON((-115.3125 36.03515625,-115.3125 36.2109375,-114.9609375 36.2109375,-114.9609375 36.03515625,-115.3125 36.03515625))
 precision 5 | POLYGON((-115.1806640625 36.0791015625,-115.1806640625 36.123046875,-115.13671875 36.123046875,-115.13671875 36.0791015625,-115.1806640625 36.0791015625))
 precision 6 | POLYGON((-115.1806640625 36.112060546875,-115.1806640625 36.1175537109375,-115.169677734375 36.1175537109375,-115.169677734375 36.112060546875,-115.1806640625 36.112060546875))</screen>
@@ -1728,10 +1728,10 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 	 <refsection>
 		<title>Examples</title>
 		<programlisting language="sql">SELECT ST_GeomFromGeoJSON('{"type":"Point","coordinates":[-48.23456,20.12345]}') AS wkt;</programlisting>
-<screen role="text-primary visual-primary">POINT(-48.23456 20.12345)</screen>
+<screen role="text-primary visual-primary geometry-as-text">POINT(-48.23456 20.12345)</screen>
 <para>This example creates a 3D LineString.</para>
 <programlisting language="sql">SELECT ST_GeomFromGeoJSON('{"type":"LineString","coordinates":[[1,2,3],[4,5,6],[7,8,9]]}') AS wkt;</programlisting>
-<screen role="visual-primary text-primary">LINESTRING Z (1 2 3,4 5 6,7 8 9)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING Z (1 2 3,4 5 6,7 8 9)</screen>
 	  </refsection>
 
 
@@ -1943,9 +1943,9 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 		<title>Examples</title>
 
 		<programlisting language="sql">SELECT ST_GeomFromTWKB(ST_AsTWKB('LINESTRING(126 34,127 35)'::geometry));</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(126 34, 127 35)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(126 34, 127 35)</screen>
 <programlisting language="sql">SELECT ST_GeomFromTWKB(E'\\x620002f7f40dbce4040105');</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(-113.98 39.198,-113.981 39.195)</screen>
 	  </refsection>
 	   <refsection>
 		<title>See Also</title>
@@ -2020,10 +2020,10 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 
     <para>This example creates a LineString from a polyline.</para>
     <programlisting language="sql">SELECT ST_LineFromEncodedPolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');</programlisting>
-<screen role="visual-primary text-primary">SRID=4326;LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)</screen>
+<screen role="visual-primary text-primary geometry-as-text">SRID=4326;LINESTRING(-120.2 38.5,-120.95 40.7,-126.453 43.252)</screen>
 <para>This example selects a different precision than the one used for polyline encoding.</para>
 <programlisting language="sql">SELECT ST_LineFromEncodedPolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 6);</programlisting>
-<screen role="visual-primary text-primary">SRID=4326;LINESTRING(-12.02 3.85,-12.095 4.07,-12.6453 4.3252)
+<screen role="visual-primary text-primary geometry-as-text">SRID=4326;LINESTRING(-12.02 3.85,-12.095 4.07,-12.6453 4.3252)
 
     </screen>
     </refsection>
@@ -2068,11 +2068,11 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 	  <refsection>
 		<title>Examples</title>
 		<programlisting language="sql">SELECT ST_PointFromGeoHash('9qqj7nmxncgyy4d0dbxqz0');</programlisting>
-<screen role="text-primary visual-primary">POINT(-115.172816 36.114646)</screen>
+<screen role="text-primary visual-primary geometry-as-text">POINT(-115.172816 36.114646)</screen>
 <programlisting language="sql">SELECT ST_PointFromGeoHash('9qqj7nmxncgyy4d0dbxqz0', 4);</programlisting>
-<screen role="text-primary visual-primary">POINT(-115.13671875 36.123046875)</screen>
+<screen role="text-primary visual-primary geometry-as-text">POINT(-115.13671875 36.123046875)</screen>
 <programlisting language="sql">SELECT ST_PointFromGeoHash('9qqj7nmxncgyy4d0dbxqz0', 10);</programlisting>
-<screen role="text-primary visual-primary">POINT(-115.172815918922 36.1146435141563)</screen>
+<screen role="text-primary visual-primary geometry-as-text">POINT(-115.172815918922 36.1146435141563)</screen>
 	  </refsection>
 	 <refsection>
 		<title>See Also</title>

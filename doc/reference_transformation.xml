@@ -103,7 +103,7 @@ z' = z </programlisting> This method is a subcase of the 3D method
 SELECT ST_Affine(geom, cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), 0, 0, 0, 1, 0, 0, 0) As using_affine,
     ST_Rotate(geom, pi()) As using_rotate
    FROM (SELECT 'LINESTRING(1 2 3,1 4 3)'::geometry As geom) As foo;</programlisting>
-<screen>        using_affine         |        using_rotate
+<screen role="geometry-as-text">        using_affine         |        using_rotate
 -----------------------------+-----------------------------
  LINESTRING(-1 -2 3,-1 -4 3) | LINESTRING(-1 -2 3,-1 -4 3)
 (1 row)</screen>
@@ -111,7 +111,7 @@ SELECT ST_Affine(geom, cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), 0, 0, 0, 
 <programlisting>
 SELECT ST_Affine(geom, cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), 0, 0, 0)
     FROM (SELECT 'LINESTRING(1 2 3,1 4 3)'::geometry As geom) As foo;</programlisting>
-<screen>LINESTRING(-1 -2 -3,-1 -4 -3)</screen>
+<screen role="geometry-as-text">LINESTRING(-1 -2 -3,-1 -4 -3)</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -170,7 +170,7 @@ SELECT ST_Affine(geom, cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), -sin(pi()
 		<title>Examples</title>
 		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(1, 0.5, 0, 1, 0, 0) AS m)
 SELECT ST_Affine('LINESTRING(0 0,0 4,4 4)'::geometry, m) FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">LINESTRING(0 0,2 4,6 4)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">LINESTRING(0 0,2 4,6 4)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -216,7 +216,7 @@ SELECT ST_Affine('LINESTRING(0 0,0 4,4 4)'::geometry, m) FROM t;</programlisting
 )
 SELECT g AS input_square, ST_Affine(g, m) AS fitted
 FROM controls, shape;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POLYGON((0 0,1 0,1 1,0 1,0 0)) | POLYGON((2 3,4 3,5 5,3 5,2 3))</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POLYGON((0 0,1 0,1 1,0 1,0 0)) | POLYGON((2 3,4 3,5 5,3 5,2 3))</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -255,7 +255,7 @@ FROM controls, shape;</programlisting>
 SELECT ST_Affine(g, ST_AffineCompose(shift, stretch)),
        ST_Affine(g, ST_AffineCompose(stretch, shift))
 FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(12 2) | POINT(22 2)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POINT(12 2) | POINT(22 2)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -287,7 +287,7 @@ FROM t;</programlisting>
 		<title>Examples</title>
 		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(2, 0, 0, 3, 5, 7) AS m)
 SELECT ST_Affine('POINT(7 13)', ST_AffineInvert(m)) FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(1 2)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POINT(1 2)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -320,7 +320,7 @@ SELECT ST_Affine('POINT(7 13)', ST_AffineInvert(m)) FROM t;</programlisting>
 		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(2, 0, 0, 3, 5, 7) AS m)
 SELECT ST_Affine('POINT(1 2)', ST_AffineTranslate(m, 'POINT(11 13)'))
 FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(18 26)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POINT(18 26)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -355,7 +355,7 @@ FROM t;</programlisting>
 SELECT ST_SnapToGrid(ST_Affine('POINT(1 0)', ST_AffineRotate(m, pi()/2)),
                      0.001)
 FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(0 2)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POINT(0 2)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -388,7 +388,7 @@ FROM t;</programlisting>
 		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(1, 0, 0, 1, 10, 20) AS m)
 SELECT ST_Affine('POINT(1 2)', ST_AffineScale(m, 'POINT(2 3)'))
 FROM t;</programlisting>
-		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(22 66)</screen>
+		<screen role="visual-primary text-primary geometry-as-text">POINT(22 66)</screen>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
@@ -451,17 +451,17 @@ FROM t;</programlisting>
 
 		<para>This example rotates a geometry by 180 degrees.</para>
 		<programlisting>SELECT ST_Rotate('LINESTRING (50 160,50 50,100 50)'::geometry, pi());</programlisting>
-<screen>LINESTRING(-50 -160,-50 -50,-100 -50)</screen>
+<screen role="geometry-as-text">LINESTRING(-50 -160,-50 -50,-100 -50)</screen>
 
 		<para>This example rotates a geometry 30 degrees counter-clockwise around x=50, y=160.</para>
 		<programlisting>SELECT ST_Rotate('LINESTRING (50 160,50 50,100 50)'::geometry, pi()/6, 50, 160);</programlisting>
-<screen>LINESTRING(50 160,105 64.737206,148.30127 89.737206)</screen>
+<screen role="geometry-as-text">LINESTRING(50 160,105 64.737206,148.30127 89.737206)</screen>
 
 		<para>This example rotates a geometry 60 degrees clockwise around its centroid.</para>
 		<programlisting>
 SELECT ST_Rotate(geom, -pi()/3, ST_Centroid(geom))
 FROM (SELECT 'LINESTRING (50 160,50 50,100 50)'::geometry AS geom) AS foo;</programlisting>
-<screen>LINESTRING(116.4225 130.6721,21.1597 75.6721,46.1597 32.3708)</screen>
+<screen role="geometry-as-text">LINESTRING(116.4225 130.6721,21.1597 75.6721,46.1597 32.3708)</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -524,7 +524,7 @@ FROM (SELECT 'LINESTRING (50 160,50 50,100 50)'::geometry AS geom) AS foo;</prog
 
 		<para>This example rotates a line 90 degrees around the X axis.</para>
 		<programlisting>SELECT ST_RotateX('LINESTRING(1 2 3,1 1 1)', pi()/2);</programlisting>
-<screen>LINESTRING(1 -3 2,1 -1 1)</screen>
+<screen role="geometry-as-text">LINESTRING(1 -3 2,1 -1 1)</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -589,7 +589,7 @@ FROM (SELECT 'LINESTRING (50 160,50 50,100 50)'::geometry AS geom) AS foo;</prog
 
 		<para>This example rotates a line 90 degrees around the Y axis.</para>
 		<programlisting>SELECT ST_RotateY('LINESTRING(1 2 3,1 1 1)', pi()/2);</programlisting>
-<screen>LINESTRING(3 2 -1,1 1 -1)</screen>
+<screen role="geometry-as-text">LINESTRING(3 2 -1,1 1 -1)</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -643,12 +643,12 @@ FROM (SELECT 'LINESTRING (50 160,50 50,100 50)'::geometry AS geom) AS foo;</prog
 
 		<para>This example rotates a line 90 degrees around the Z axis.</para>
 		<programlisting>SELECT ST_RotateZ('LINESTRING(1 2 3,1 1 1)', pi()/2);</programlisting>
-<screen>LINESTRING(-2 1 3,-1 1 1)</screen>
+<screen role="geometry-as-text">LINESTRING(-2 1 3,-1 1 1)</screen>
 <para>This example rotates a curved circle around the Z axis.</para>
 <programlisting>
 SELECT ST_RotateZ(geom, pi()/2)
 FROM (SELECT ST_LineToCurve(ST_Buffer('POINT(234 567)'::geometry, 3)) As geom) As foo;</programlisting>
-<screen>CURVEPOLYGON(CIRCULARSTRING(-567 237.00000000000003,-567 231.00000000000003,-567 237.00000000000003))</screen>
+<screen role="geometry-as-text">CURVEPOLYGON(CIRCULARSTRING(-567 237.00000000000003,-567 231.00000000000003,-567 237.00000000000003))</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -709,7 +709,7 @@ FROM (SELECT ST_LineToCurve(ST_Buffer('POINT(234 567)'::geometry, 3)) As geom) A
 		<title>Examples</title>
 
 		<programlisting>SELECT ST_SnapToGrid(ST_RotateXYZ('POINT Z(1 0 0)', 0, pi()/2, pi()/2), 0.1);</programlisting>
-<screen>POINT(0 0 -1)</screen>
+<screen role="geometry-as-text">POINT(0 0 -1)</screen>
 	  </refsection>
 
 	  <refsection>
@@ -801,18 +801,18 @@ point are equivalent to no scaling the corresponding dimension.
 
 		<para>This example scales X, Y, and Z values.</para>
 		<programlisting>SELECT ST_Scale('LINESTRING(1 2 3,1 1 1)', 0.5, 0.75, 0.8);</programlisting>
-<screen>LINESTRING(0.5 1.5 2.4,0.5 0.75 0.8)</screen>
+<screen role="geometry-as-text">LINESTRING(0.5 1.5 2.4,0.5 0.75 0.8)</screen>
 <para>This example scales X and Y values.</para>
 <programlisting>SELECT ST_Scale('LINESTRING(1 2 3,1 1 1)', 0.5, 0.75);</programlisting>
-<screen>LINESTRING(0.5 1.5 3,0.5 0.75 1)</screen>
+<screen role="geometry-as-text">LINESTRING(0.5 1.5 3,0.5 0.75 1)</screen>
 <para>This example scales X, Y, Z, and M values.</para>
 <programlisting>
 SELECT ST_Scale('LINESTRING(1 2 3 4,1 1 1 1)',
     ST_MakePoint(0.5, 0.75, 2, -1));</programlisting>
-<screen>LINESTRING(0.5 1.5 6 -4,0.5 0.75 2 -1)</screen>
+<screen role="geometry-as-text">LINESTRING(0.5 1.5 6 -4,0.5 0.75 2 -1)</screen>
 <para>This example scales X and Y values using a false origin.</para>
 		<programlisting>SELECT ST_Scale('LINESTRING(1 1,2 2)', 'POINT(2 2)', 'POINT(1 1)'::geometry);</programlisting>
-<screen>LINESTRING(1 1,3 3)</screen>
+<screen role="geometry-as-text">LINESTRING(1 1,3 3)</screen>
 
 		<para>This example constructs an ellipse centered at (10, 20), with X radius 8,
 		Y radius 4, and rotated 30 degrees counter-clockwise. Scaling and rotation use
@@ -896,21 +896,21 @@ FROM params;</programlisting>
 		<title>Examples</title>
 		<para>Move a point 1 degree longitude</para>
 		<programlisting>SELECT ST_Translate(ST_GeomFromText('POINT(-71.01 42.37)', 4326), 1, 0) AS wgs_transgeomtxt;</programlisting>
-<screen>POINT(-70.01 42.37)</screen>
+<screen role="geometry-as-text">POINT(-70.01 42.37)</screen>
 		<para>Move a linestring 1 degree longitude and 1/2 degree latitude</para>
 		<programlisting>SELECT ST_Translate(ST_GeomFromText('LINESTRING(-71.01 42.37,-71.11 42.38)', 4326), 1, 0.5) AS wgs_transgeomtxt;</programlisting>
-<screen>LINESTRING(-70.01 42.87,-70.11 42.88)</screen>
+<screen role="geometry-as-text">LINESTRING(-70.01 42.87,-70.11 42.88)</screen>
 		<para>Move a 3d point</para>
 		<programlisting>SELECT ST_Translate(CAST('POINT(0 0 0)' AS geometry), 5, 12, 3);</programlisting>
-<screen>POINT(5 12 3)</screen>
+<screen role="geometry-as-text">POINT(5 12 3)</screen>
 		<para>Move points with a measure coordinate</para>
 		<programlisting>SELECT ST_Translate('POINTM(0 0 11)', 5, 12);</programlisting>
-<screen>POINTM(5 12 11)</screen>
+<screen role="geometry-as-text">POINTM(5 12 11)</screen>
 <programlisting>SELECT ST_Translate('POINT(0 0 7 11)', 5, 12, 3);</programlisting>
-<screen>POINT(5 12 10 11)</screen>
+<screen role="geometry-as-text">POINT(5 12 10 11)</screen>
 		<para>Move a curve and a point</para>
 <programlisting>SELECT ST_Translate(ST_Collect('CURVEPOLYGON(CIRCULARSTRING(4 3,3.12 0.878,1 0,-1.121 5.1213,6 7,8 9,4 3))', 'POINT(1 3)'), 1, 2);</programlisting>
-<screen>GEOMETRYCOLLECTION(CURVEPOLYGON(CIRCULARSTRING(5 5,4.12 2.878,2 2,-0.121 7.1213,7 9,9 11,5 5)), POINT(2 5))</screen>
+<screen role="geometry-as-text">GEOMETRYCOLLECTION(CURVEPOLYGON(CIRCULARSTRING(5 5,4.12 2.878,2 2,-0.121 7.1213,7 9,9 11,5 5)), POINT(2 5))</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -963,10 +963,10 @@ FROM params;</programlisting>
 		<title>Examples</title>
 
 		<programlisting>SELECT ST_TransScale('LINESTRING(1 2 3,1 1 1)', 0.5, 1, 1, 2);</programlisting>
-<screen>LINESTRING(1.5 6 3,1.5 4 1)</screen>
+<screen role="geometry-as-text">LINESTRING(1.5 6 3,1.5 4 1)</screen>
 <para>This example buffers a point to approximate a circle, converts it to a curve, translates it by 1,2, and scales it by 3,4.</para>
 <programlisting>SELECT ST_TransScale(ST_LineToCurve(ST_Buffer('POINT(234 567)', 3)), 1, 2, 3, 4);</programlisting>
-<screen>CURVEPOLYGON(CIRCULARSTRING(714 2276,696 2276,714 2276))</screen>
+<screen role="geometry-as-text">CURVEPOLYGON(CIRCULARSTRING(714 2276,696 2276,714 2276))</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
