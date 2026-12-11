@@ -1849,13 +1849,6 @@ sub upgrade_spatial
     print "Upgrading core\n";
     return 0 unless load_sql_file($script, 1);
 
-    if ( $OPT_WITH_TOPO )
-    {
-        $script = test_scripts_dir() . "/topology_upgrade.sql";
-        print "Upgrading topology\n";
-        return 0 unless load_sql_file($script, 1);
-    }
-
     if ( $OPT_WITH_RASTER )
     {
         $script = test_scripts_dir() . "/rtpostgis_upgrade.sql";
@@ -1867,6 +1860,13 @@ sub upgrade_spatial
     {
         $script = test_scripts_dir() . "/sfcgal_upgrade.sql";
         print "Upgrading sfcgal\n";
+        return 0 unless load_sql_file($script, 1);
+    }
+
+    if ( $OPT_WITH_TOPO )
+    {
+        $script = test_scripts_dir() . "/topology_upgrade.sql";
+        print "Upgrading topology\n";
         return 0 unless load_sql_file($script, 1);
     }
 

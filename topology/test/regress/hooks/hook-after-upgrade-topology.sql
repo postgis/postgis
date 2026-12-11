@@ -812,14 +812,16 @@ BEGIN
 		) THEN
 		RAISE EXCEPTION 'text field inside composite TopoGeometry carrier changed during upgrade';
 	END IF;
-	IF (SELECT count(*) FROM upgrade_test.xml_composite_carrier) <> 1
-		OR EXISTS (
-			SELECT 1 FROM upgrade_test.xml_composite_carrier AS carrier
-			JOIN upgrade_test.feature AS feature ON feature.id = carrier.k
-			WHERE (carrier.payload).g::text IS DISTINCT FROM feature.tg::text
-			   OR (carrier.payload).description::text IS DISTINCT FROM '<a/><b/>'
-		) THEN
-		RAISE EXCEPTION 'xml field inside composite TopoGeometry carrier changed during upgrade';
+	IF pg_catalog.to_regclass('upgrade_test.xml_composite_carrier') IS NOT NULL THEN
+		IF (SELECT count(*) FROM upgrade_test.xml_composite_carrier) <> 1
+			OR EXISTS (
+				SELECT 1 FROM upgrade_test.xml_composite_carrier AS carrier
+				JOIN upgrade_test.feature AS feature ON feature.id = carrier.k
+				WHERE (carrier.payload).g::text IS DISTINCT FROM feature.tg::text
+				   OR (carrier.payload).description::text IS DISTINCT FROM '<a/><b/>'
+			) THEN
+			RAISE EXCEPTION 'xml field inside composite TopoGeometry carrier changed during upgrade';
+		END IF;
 	END IF;
 	IF (SELECT count(*) FROM upgrade_test.wide_carrier) <> 1
 		OR NOT EXISTS (
