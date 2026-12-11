@@ -227,6 +227,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1371, Fix stale boxes on linear geometries in ST_QuantizeCoordinates,
+          ST_AsMVTGeom, ST_WrapX, ST_SetStartM, ST_SetEndM and ST_SwapOrdinates.
+          REINDEX expression indexes. Rewrite stored results to clear stale
+          boxes, then REINDEX column indexes (Darafei Praliaskouski)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei

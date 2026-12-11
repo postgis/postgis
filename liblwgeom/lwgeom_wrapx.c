@@ -203,6 +203,7 @@ lwgeom_wrapx(const LWGEOM* lwgeom_in, double cutx, double amount)
 		{
 			pt4d.x += amount;
 			ptarray_set_point4d(pt->point, 0, &pt4d);
+			lwgeom_drop_bbox(lwpoint_as_lwgeom(pt));
 		}
 		return lwpoint_as_lwgeom(pt);
 	}
