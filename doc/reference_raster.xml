@@ -6717,7 +6717,7 @@ FROM (
 
             <refsection>
                 <title>See Also</title>
-                <para>
+                <para><xref linkend="RT_ST_Aggregate"/>,
                     <xref linkend="RT_ST_Resize"/>,
                     <xref linkend="RT_ST_Resample"/>,
                     <xref linkend="RT_ST_SetScale"/>,
@@ -6725,6 +6725,60 @@ FROM (
                     <xref linkend="RT_ST_ScaleY"/>,
                     <xref linkend="RT_ST_Transform"/>
                 </para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_Aggregate">
+            <refnamediv>
+                <refname>ST_Aggregate</refname>
+                <refpurpose>Compute a statistic for each block of pixels in a raster band.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Aggregate</function></funcdef>
+                        <paramdef><type>raster </type><parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type><parameter>width</parameter></paramdef>
+                        <paramdef><type>integer </type><parameter>height</parameter></paramdef>
+                        <paramdef><type>text </type><parameter>operation</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Each output pixel summarizes a block of input pixels. The positive
+                <varname>width</varname> and <varname>height</varname> give the size of a block
+                in input columns and rows. Blocks start at the raster origin. Partial blocks
+                on the last row or column use the available pixels, so the output extent
+                can extend beyond the source. The origin and SRID stay the same, and both
+                affine step vectors are scaled by the corresponding block dimension.</para>
+                <para>Every source band is aggregated separately. The available operations are
+                <literal>sum</literal>, <literal>count</literal>, <literal>mean</literal>,
+                <literal>max</literal>, <literal>min</literal>, and <literal>median</literal>.
+                Operation names are case-insensitive. Median averages the two middle values
+                for an even number of samples.</para>
+                <para>All operations ignore source NoData. Count returns a <literal>32BUI</literal>
+                band with zero for a block with no valid pixels. Other operations return
+                <literal>64BF</literal> bands and use NaN as NoData, including for empty
+                blocks and statistics whose result is NaN.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 2, 1, -1, 0, 0, 0),
+                      '8BUI'::text, 5, 0) AS rast
+)
+SELECT ST_DumpValues(ST_Aggregate(rast, 2, 2, 'sum'), 1) FROM src;</programlisting>
+                <screen role="text-primary">{{20,10}}</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Rescale"/>, <xref linkend="RT_ST_SummaryStats"/></para>
             </refsection>
         </refentry>
 

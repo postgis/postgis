@@ -2212,6 +2212,12 @@ CREATE OR REPLACE FUNCTION st_rescale(rast raster, scalexy double precision, alg
 	AS $$ SELECT  @extschema@._ST_GdalWarp($1, $3, $4, NULL, $2, $2) $$
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_aggregate(rast raster, width integer, height integer, operation text)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_aggregateBlocks'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
+
 -----------------------------------------------------------------------
 -- ST_Reskew
 -----------------------------------------------------------------------
