@@ -838,23 +838,8 @@ AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';</programlisting
 			<itemizedlist>
 				<listitem><para><xref linkend="RT_ST_MapAlgebraExpr2"/> compares two-raster intersection and union results.</para></listitem>
 				<listitem><para><xref linkend="RT_ST_MapAlgebra"/> demonstrates neighborhood processing and renders the source and result rasters.</para></listitem>
+				<listitem><para><xref linkend="RT_ST_Reclass"/> shows how to group distances from the center of a grid into four zones.</para></listitem>
 			</itemizedlist>
-			<para>For a classification-style output, reclassify a continuous band into a small display palette and render it directly.</para>
-			<programlisting><![CDATA[
-WITH classified AS (
-    SELECT ST_Reclass(
-        rast,
-        1,
-        '[0-50]:1, (50-100]:80, (100-150]:160, (150-255]:255',
-        '8BUI',
-        0
-    ) AS rast
-    FROM my_analysis_rasters
-    WHERE rid = 1
-)
-SELECT ST_AsPNG(rast) AS png
-FROM classified;
-]]></programlisting>
 		</section>
 		<section xml:id="RT_PLPGSQL_MapAlgebra">
 			<title>PL/pgSQL Map Algebra Callback Example</title>
