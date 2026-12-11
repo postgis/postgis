@@ -529,11 +529,11 @@ WITH data AS (SELECT
   'LINESTRING(0 0,100 0)'::geometry AS line,
   'POINT(50 0.5)'::geometry AS point
 )
-SELECT ST_Split(line, point, 1) AS tolerance_split,
-       ST_Split(ST_Snap(line, point, 1), point) AS snapped_split,
-       ST_Split(line, point) AS exact_split
+SELECT ST_AsText(ST_Split(line, point, 1)) AS tolerance_split,
+       ST_AsText(ST_Split(ST_Snap(line, point, 1), point)) AS snapped_split,
+       ST_AsText(ST_Split(line, point)) AS exact_split
 FROM data;</programlisting>
-<screen role="psql-expanded">-[ RECORD 1 ]---+ -------------------------------------------------------------------
+<screen role="psql-expanded">-[ RECORD 1 ]---+-------------------------------------------------------------------
 tolerance_split | GEOMETRYCOLLECTION(LINESTRING(0 0,50 0),LINESTRING(50 0,100 0))
 snapped_split   | GEOMETRYCOLLECTION(LINESTRING(0 0,50 0.5),LINESTRING(50 0.5,100 0))
 exact_split     | GEOMETRYCOLLECTION(LINESTRING(0 0,100 0))</screen>

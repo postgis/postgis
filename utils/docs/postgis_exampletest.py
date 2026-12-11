@@ -381,7 +381,7 @@ class ExampleTester:
             r"mytable|myrasters|mytestraster|dummy_rast|Projected\.tif|/home/raster|"
             r"towns|va2005|bc_roads|o_4_boston|"
             r"bc_municipality|nyc_|ma\.|features\.|aerials\.|"
-            r"ma_topo|topo_boston_test|city_data|tt|"
+            r"ma_topo|snap_topo|topo_boston_test|city_data|tt|"
             r"tiger\.|loader_|raster2pgsql|shp2pgsql|psql\b|wget\b|curl\b|"
             r"write_file|topology\.topologysummary|topology\.createtopology|"
             r"topology\.st_inittopogeo)\b",
