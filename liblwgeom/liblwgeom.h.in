@@ -1406,6 +1406,33 @@ extern int lwgeom_startpoint(const LWGEOM* lwgeom, POINT4D* pt);
 
 extern void interpolate_point4d(const POINT4D *A, const POINT4D *B, POINT4D *I, double F);
 
+/*
+ * Per-vertex drape callback: update pt->z and/or pt->m in place if covered by
+ * the target surface, leaving uncovered coordinates untouched.
+ */
+typedef void (*lw_drape_point_cb)(POINT4D *pt, void *ctx);
+
+/*
+ * Per-segment drape callback: append strictly interior draped vertices along
+ * segment a -> b in input order onto out (endpoints a and b are added by
+ * lwgeom_drape()).
+ */
+typedef void (*lw_drape_segment_cb)(const POINT4D *a, const POINT4D *b, POINTARRAY *out, void *ctx);
+
+/*
+ * Drape Point/LineString/Polygon/Multi/Collection geometries onto a surface via
+ * point and segment callbacks. Output adds Z when drape_z is true and M when
+ * drape_m is true (preserving existing input Z/M; missing dimensions default to
+ * 0.0 at uncovered vertices), rejects non-finite XY values, and returns NULL on
+ * interrupt.
+ */
+extern LWGEOM *lwgeom_drape(const LWGEOM *geom,
+			    bool drape_z,
+			    bool drape_m,
+			    lw_drape_point_cb point_cb,
+			    lw_drape_segment_cb segment_cb,
+			    void *ctx);
+
 /**
 * Tests that geometry is oriented LW_CLOCKWISE or LW_COUNTERCLOCKWISE.
 * Ensure the outer ring is oriented and all inner rings

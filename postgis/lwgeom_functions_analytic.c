@@ -32,6 +32,7 @@
 #include "lwgeom_pg.h"
 #include "math.h"
 #include "lwgeom_itree.h"
+#include "lwtree.h"
 
 #include "access/htup_details.h"
 #include "storage/shmem.h" /* mul_size on PostgreSQL 14 */
@@ -41,6 +42,7 @@ Datum LWGEOM_simplify2d(PG_FUNCTION_ARGS);
 Datum LWGEOM_SetEffectiveArea(PG_FUNCTION_ARGS);
 Datum LWGEOM_line_interpolate_point(PG_FUNCTION_ARGS);
 Datum ST_LineCrossingDirection(PG_FUNCTION_ARGS);
+Datum ST_Drape(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingRadius(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingCircle(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedian(PG_FUNCTION_ARGS);
@@ -1065,4 +1067,317 @@ ST_IsPolygonCCW(PG_FUNCTION_ARGS)
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 0);
 	PG_RETURN_BOOL(is_ccw);
+}
+
+/**********************************************************************
+ *
+ * ST_Drape(geom, tin)
+ *
+ * Drape each input vertex and segment onto a TIN indexed in an R-tree. Segment
+ * and triangle edges are oriented canonically so shared edges and reversed
+ * lines yield identical cut points without duplicate XY vertices.
+ *
+ **********************************************************************/
+
+typedef struct {
+	double frac;
+	POINT4D pt;
+} DrapeHit;
+
+typedef struct {
+	const RECT_NODE *tree;
+	DrapeHit *hits;
+	size_t count, capacity;
+	bool has_z, has_m;
+} DrapeTinCtx;
+
+/* 2D cross product (p - a) x (b - a); < 0 left of a -> b, 0 on line, > 0 right. */
+static double
+drape_cross(const POINT4D *a, const POINT4D *b, const POINT4D *p)
+{ return (p->x - a->x) * (b->y - a->y) - (b->x - a->x) * (p->y - a->y); }
+
+static bool
+drape_canonical_order(const POINT4D *p, const POINT4D *q)
+{ return p->x > q->x || (p->x == q->x && p->y > q->y); }
+
+static void
+drape_push_hit(DrapeTinCtx *ctx, double frac, const POINT4D *pt)
+{
+	if (ctx->count == ctx->capacity)
+	{
+		ctx->capacity *= 2;
+		ctx->hits = repalloc(ctx->hits, mul_size(sizeof(*ctx->hits), ctx->capacity));
+	}
+	ctx->hits[ctx->count++] = (DrapeHit){.frac = frac, .pt = *pt};
+}
+
+static int
+drape_hit_cmp(const void *left, const void *right)
+{
+	const DrapeHit *a = left;
+	const DrapeHit *b = right;
+	return (a->frac > b->frac) - (a->frac < b->frac);
+}
+
+/* Compute barycentric terrain Z and/or M if pt lies inside or on triangle pa. */
+static bool
+drape_triangle_zm(const POINTARRAY *pa, POINT4D *pt, bool has_z, bool has_m)
+{
+	POINT4D v[3];
+	double side[3], area, wsum, denom;
+	int area_sign;
+
+	for (int i = 0; i < 3; i++)
+		getPoint4d_p(pa, i, &v[i]);
+	area = drape_cross(&v[0], &v[1], &v[2]);
+	area_sign = area > 0 ? 1 : -1;
+
+	for (int i = 0; i < 3; i++)
+	{
+		int j = (i + 1) % 3;
+		bool rev = drape_canonical_order(&v[i], &v[j]);
+		double s = drape_cross(&v[rev ? j : i], &v[rev ? i : j], pt);
+		if (rev)
+			s = -s;
+		if (s != 0 && (s > 0 ? 1 : -1) != area_sign)
+			return false;
+		/* side[i] relative to edge (v[i], v[j]) weights opposite vertex v[(i+2)%3]. */
+		side[i] = s;
+	}
+
+	wsum = side[0] + side[1] + side[2];
+	denom = wsum != 0 ? wsum : area;
+	if (has_z)
+		pt->z = (v[0].z == v[1].z && v[1].z == v[2].z)
+			    ? v[0].z
+			    : (side[0] * v[2].z + side[1] * v[0].z + side[2] * v[1].z) / denom;
+	if (has_m)
+		pt->m = (v[0].m == v[1].m && v[1].m == v[2].m)
+			    ? v[0].m
+			    : (side[0] * v[2].m + side[1] * v[0].m + side[2] * v[1].m) / denom;
+	return true;
+}
+
+/* Collect strictly interior triangle-edge crossings along canonical s0 -> s1. */
+static void
+drape_segment_triangle(DrapeTinCtx *ctx, const POINT4D *a, const POINT4D *b, bool rev_seg, const POINTARRAY *pa)
+{
+	const POINT4D *s0 = rev_seg ? b : a;
+	const POINT4D *s1 = rev_seg ? a : b;
+	const bool use_x = fabs(s1->x - s0->x) >= fabs(s1->y - s0->y);
+	const double denom = use_x ? (s1->x - s0->x) : (s1->y - s0->y);
+	POINT4D v[3];
+	double line_side[3];
+
+	for (int i = 0; i < 3; i++)
+	{
+		getPoint4d_p(pa, i, &v[i]);
+		line_side[i] = drape_cross(s0, s1, &v[i]);
+	}
+
+	for (int i = 0; i < 3; i++)
+	{
+		int j = (i + 1) % 3;
+		bool rev = drape_canonical_order(&v[i], &v[j]);
+		int first = rev ? j : i;
+		int last = rev ? i : j;
+		double u = line_side[first];
+		double w = line_side[last];
+		double sa, sb, frac;
+
+		if (u == 0 || w == 0)
+		{
+			/* Vertex of triangle lies collinearly on line s0 -> s1. */
+			for (int k = 0; k < 2; k++)
+			{
+				const POINT4D *vp = k ? &v[last] : &v[first];
+				if ((k ? w : u) != 0 || denom == 0)
+					continue;
+				frac = (use_x ? (vp->x - s0->x) : (vp->y - s0->y)) / denom;
+				if (frac > 0.0 && frac < 1.0)
+				{
+					POINT4D pt;
+					interpolate_point4d(s0, s1, &pt, frac);
+					pt.x = vp->x;
+					pt.y = vp->y;
+					if (ctx->has_z)
+						pt.z = vp->z;
+					if (ctx->has_m)
+						pt.m = vp->m;
+					drape_push_hit(ctx, rev_seg ? 1.0 - frac : frac, &pt);
+				}
+			}
+			continue;
+		}
+		if ((u > 0) == (w > 0))
+			continue;
+
+		sa = drape_cross(&v[first], &v[last], s0);
+		sb = drape_cross(&v[first], &v[last], s1);
+		if (sa == 0 || sb == 0 || (sa > 0) == (sb > 0))
+			continue;
+
+		frac = fabs(sa) / (fabs(sa) + fabs(sb));
+		if (frac > 0.0 && frac < 1.0)
+		{
+			POINT4D pt;
+			double fe = fabs(u) / (fabs(u) + fabs(w));
+			interpolate_point4d(s0, s1, &pt, frac);
+			if (v[first].x == v[last].x)
+				pt.x = v[first].x;
+			if (v[first].y == v[last].y)
+				pt.y = v[first].y;
+			if (ctx->has_z)
+				pt.z = (v[first].z == v[last].z) ? v[first].z
+								 : v[first].z + (v[last].z - v[first].z) * fe;
+			if (ctx->has_m)
+				pt.m = (v[first].m == v[last].m) ? v[first].m
+								 : v[first].m + (v[last].m - v[first].m) * fe;
+			drape_push_hit(ctx, rev_seg ? 1.0 - frac : frac, &pt);
+		}
+	}
+}
+
+/* Prune TIN R-tree against segment bbox; leaf nodes hold triangle edges referencing the parent ring. */
+static void
+drape_visit(DrapeTinCtx *ctx, const POINT4D *a, const POINT4D *b, bool rev_seg, const RECT_NODE *node)
+{
+	CHECK_FOR_INTERRUPTS();
+	if (node->xmin > FP_MAX(a->x, b->x) || node->xmax < FP_MIN(a->x, b->x) ||
+	    node->ymin > FP_MAX(a->y, b->y) || node->ymax < FP_MIN(a->y, b->y))
+		return;
+
+	if (node->type == RECT_NODE_LEAF_TYPE)
+		lwpgerror("Expected a triangle in the TIN index");
+	if (node->i.nodes[0]->type == RECT_NODE_LEAF_TYPE)
+	{
+		drape_segment_triangle(ctx, a, b, rev_seg, node->i.nodes[0]->l.pa);
+		return;
+	}
+	for (uint32_t i = 0; i < node->i.num_nodes; i++)
+		drape_visit(ctx, a, b, rev_seg, node->i.nodes[i]);
+}
+
+static bool
+drape_point_visit(POINT4D *pt, const RECT_NODE *node, bool has_z, bool has_m)
+{
+	CHECK_FOR_INTERRUPTS();
+	if (!node || node->xmin > pt->x || node->xmax < pt->x || node->ymin > pt->y || node->ymax < pt->y)
+		return false;
+
+	if (node->type == RECT_NODE_LEAF_TYPE)
+		lwpgerror("Expected a triangle in the TIN index");
+	if (node->i.nodes[0]->type == RECT_NODE_LEAF_TYPE)
+		return drape_triangle_zm(node->i.nodes[0]->l.pa, pt, has_z, has_m);
+
+	for (uint32_t i = 0; i < node->i.num_nodes; i++)
+	{
+		if (drape_point_visit(pt, node->i.nodes[i], has_z, has_m))
+			return true;
+	}
+	return false;
+}
+
+/* Validate 4-vertex TIN triangle ring length, finite coordinates, and nonzero XY area. */
+static void
+drape_check_triangle(const LWTRIANGLE *triangle, bool has_z, bool has_m)
+{
+	POINT4D p[3];
+
+	CHECK_FOR_INTERRUPTS();
+	if (lwtriangle_is_empty(triangle))
+		return;
+	if (triangle->points->npoints != 4)
+		lwpgerror("Expected three vertices and a closing point per triangle");
+	for (int i = 0; i < 3; i++)
+	{
+		getPoint4d_p(triangle->points, i, &p[i]);
+		if (!isfinite(p[i].x) || !isfinite(p[i].y) || (has_z && !isfinite(p[i].z)) ||
+		    (has_m && !isfinite(p[i].m)))
+			lwpgerror("TIN coordinates must be finite");
+	}
+	if (drape_cross(&p[0], &p[1], &p[2]) == 0)
+		lwpgerror("TIN triangles must have nonzero area in XY");
+}
+
+static void
+drape_tin_point_cb(POINT4D *pt, void *arg)
+{
+	DrapeTinCtx *ctx = arg;
+	if (ctx->tree)
+		drape_point_visit(pt, ctx->tree, ctx->has_z, ctx->has_m);
+}
+
+static void
+drape_tin_segment_cb(const POINT4D *a, const POINT4D *b, POINTARRAY *out, void *arg)
+{
+	DrapeTinCtx *ctx = arg;
+	bool rev_seg;
+	POINT4D prev = *a;
+
+	if (!ctx->tree || (a->x == b->x && a->y == b->y))
+		return;
+
+	ctx->count = 0;
+	rev_seg = drape_canonical_order(a, b);
+	drape_visit(ctx, a, b, rev_seg, ctx->tree);
+	if (ctx->count == 0)
+		return;
+
+	qsort(ctx->hits, ctx->count, sizeof(DrapeHit), drape_hit_cmp);
+	for (size_t i = 0; i < ctx->count; i++)
+	{
+		const POINT4D *pt = &ctx->hits[i].pt;
+		if ((pt->x == prev.x && pt->y == prev.y) || (pt->x == b->x && pt->y == b->y))
+			continue;
+		ptarray_append_point(out, pt, LW_TRUE);
+		prev = *pt;
+	}
+}
+
+/* ST_Drape(geom geometry, tin geometry) RETURNS geometry */
+PG_FUNCTION_INFO_V1(ST_Drape);
+Datum
+ST_Drape(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *ggeom = PG_GETARG_GSERIALIZED_P(0);
+	GSERIALIZED *gtin = PG_GETARG_GSERIALIZED_P(1);
+	LWGEOM *geom = lwgeom_from_gserialized(ggeom);
+	LWTIN *tin = lwgeom_as_lwtin(lwgeom_from_gserialized(gtin));
+	DrapeTinCtx ctx = {0};
+	LWGEOM *draped;
+	GSERIALIZED *result;
+	bool tin_has_z, tin_has_m;
+
+	if (!tin)
+		lwpgerror("Expected a TIN as second argument");
+	gserialized_error_if_srid_mismatch(ggeom, gtin, __func__);
+	tin_has_z = FLAGS_GET_Z(tin->flags);
+	tin_has_m = FLAGS_GET_M(tin->flags);
+	if (!tin_has_z && !tin_has_m && !lwgeom_is_empty((LWGEOM *)tin))
+		lwpgerror("Expected a TIN with Z or M coordinates");
+	for (uint32_t i = 0; i < tin->ngeoms; i++)
+		drape_check_triangle(tin->geoms[i], tin_has_z, tin_has_m);
+
+	ctx.has_z = tin_has_z;
+	ctx.has_m = tin_has_m;
+	ctx.tree = lwgeom_is_empty((LWGEOM *)tin) ? NULL : rect_tree_from_lwgeom((LWGEOM *)tin);
+	ctx.capacity = 8;
+	ctx.hits = palloc(mul_size(sizeof(*ctx.hits), ctx.capacity));
+	draped = lwgeom_drape(geom, tin_has_z || !tin_has_m, tin_has_m, drape_tin_point_cb, drape_tin_segment_cb, &ctx);
+	pfree(ctx.hits);
+	if (ctx.tree)
+		rect_tree_free((RECT_NODE *)ctx.tree);
+	lwgeom_free(geom);
+	lwtin_free(tin);
+	PG_FREE_IF_COPY(ggeom, 0);
+	PG_FREE_IF_COPY(gtin, 1);
+	if (!draped)
+	{
+		CHECK_FOR_INTERRUPTS();
+		lwpgerror("ST_Drape: Failed to drape geometry");
+	}
+	result = geometry_serialize(draped);
+	lwgeom_free(draped);
+	PG_RETURN_POINTER(result);
 }

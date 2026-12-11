@@ -5019,6 +5019,13 @@ CREATE OR REPLACE FUNCTION ST_Node(g geometry)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Drape(geom geometry, tin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_Drape'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 --------------------------------------------------------------------------------
 -- ST_DelaunayTriangles
 --------------------------------------------------------------------------------

@@ -69,6 +69,9 @@ Datum RASTER_nearestValue(PG_FUNCTION_ARGS);
 /* Get the neighborhood around a pixel */
 Datum RASTER_neighborhood(PG_FUNCTION_ARGS);
 
+/* Drape geometry Z or M values from a raster band */
+Datum RASTER_drape(PG_FUNCTION_ARGS);
+
 /**
  * Return value of a single pixel.
  * Pixel location is specified by 1-based index of Nth band of raster and
@@ -490,6 +493,281 @@ RASTER_getGeometryValues(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 	PG_RETURN_POINTER(gserialized_from_lwgeom(lwgeom_out, NULL));
+}
+
+/*
+ * Raster draping transforms endpoints via inverse geotransform igt, inserts
+ * vertices where the segment crosses resampling breakpoints (pixel centers for
+ * bilinear, cell edges for nearest variants) or raster borders, and samples Z
+ * or M with rt_band_get_pixel_resample().
+ */
+typedef struct {
+	rt_raster raster;
+	rt_band band;
+	rt_resample_type resample;
+	bool drape_m;
+	uint16_t width;
+	uint16_t height;
+	double igt[6];
+} DrapeRasterCtx;
+
+/* Mirrors private rt_band_snap_pixel_coordinate() in rt_core so bounds checks stay in sync. */
+static double
+drape_snap_pixel_coord(double coord)
+{
+	double nearest = round(coord);
+	double tol = DBL_EPSILON * fmax(fabs(coord), 1.0) * 16.0;
+	return fabs(coord - nearest) <= tol ? nearest : coord;
+}
+
+static bool
+drape_raster_point(const DrapeRasterCtx *ctx, double xw, double yw, double *z)
+{
+	double xr, yr, val;
+	bool nodata = false;
+
+	if (!rt_raster_geopoint_to_rasterpoint(ctx->raster, xw, yw, &xr, &yr, (double *)ctx->igt))
+		return false;
+
+	if (ctx->resample == RT_BILINEAR)
+	{
+		if (xr < 0.0 || xr >= ctx->width || yr < 0.0 || yr >= ctx->height ||
+		    (int)floor(xr) < 0 || (int)floor(xr) >= ctx->width ||
+		    (int)floor(yr) < 0 || (int)floor(yr) >= ctx->height)
+			return false;
+	}
+	else
+	{
+		double sx = drape_snap_pixel_coord(xr);
+		double sy = drape_snap_pixel_coord(yr);
+		int px, py;
+
+		if (sx < 0.0 || sx > ctx->width || sy < 0.0 || sy > ctx->height)
+			return false;
+		px = (ctx->resample == RT_NEAREST_UL || ctx->resample == RT_NEAREST_LL)
+			 ? (int)ceil(sx) - 1
+			 : (int)floor(sx);
+		py = (ctx->resample == RT_NEAREST_UL || ctx->resample == RT_NEAREST_UR)
+			 ? (int)ceil(sy) - 1
+			 : (int)floor(sy);
+		if (px < 0 || px >= ctx->width || py < 0 || py >= ctx->height)
+			return false;
+	}
+
+	if (!rt_band_get_pixel_resample(ctx->band, xr, yr, ctx->resample, &val, &nodata) || nodata)
+		return false;
+
+	*z = val;
+	return true;
+}
+
+static void
+drape_push_grid_splits(double c0,
+		       double c1,
+		       int max_cells,
+		       bool half_centers,
+		       bool rev,
+		       double **ts,
+		       size_t *n,
+		       size_t *cap)
+{
+	double dc = c1 - c0;
+	double lo = fmin(c0, c1), hi = fmax(c0, c1);
+	double off = half_centers ? 0.5 : 0.0;
+	int i_start, i_end;
+
+	if (dc == 0.0 || hi <= 0.0 || lo >= max_cells)
+		return;
+
+	i_start = (int)ceil(fmax(0.0, lo) - off);
+	i_end = (int)floor(fmin((double)max_cells, hi) - off);
+	if (i_start < 0)
+		i_start = 0;
+	if (i_end > max_cells)
+		i_end = max_cells;
+
+	for (int i = i_start; i <= i_end; i++)
+	{
+		double c, t;
+		CHECK_FOR_INTERRUPTS();
+		c = i + off;
+		t = (c - c0) / dc;
+		if (t <= 1e-12 || t >= 1.0 - 1e-12)
+			continue;
+		if (*n == *cap)
+		{
+			*cap *= 2;
+			*ts = repalloc(*ts, mul_size(sizeof(**ts), *cap));
+		}
+		(*ts)[(*n)++] = rev ? 1.0 - t : t;
+	}
+
+	/* Raster borders 0 and max_cells bound bilinear shifts to pixel centers. */
+	if (half_centers && max_cells > 0)
+	{
+		int borders[2] = {0, max_cells};
+		for (int k = 0; k < 2; k++)
+		{
+			double t = ((double)borders[k] - c0) / dc;
+			if (t <= 1e-12 || t >= 1.0 - 1e-12)
+				continue;
+			if (*n == *cap)
+			{
+				*cap *= 2;
+				*ts = repalloc(*ts, mul_size(sizeof(**ts), *cap));
+			}
+			(*ts)[(*n)++] = rev ? 1.0 - t : t;
+		}
+	}
+}
+
+static int
+drape_cmp_double(const void *a, const void *b)
+{
+	double da = *(const double *)a, db = *(const double *)b;
+	return (da > db) - (da < db);
+}
+
+static void
+drape_raster_point_cb(POINT4D *pt, void *arg)
+{
+	const DrapeRasterCtx *ctx = arg;
+	drape_raster_point(ctx, pt->x, pt->y, ctx->drape_m ? &pt->m : &pt->z);
+}
+
+static void
+drape_raster_segment_cb(const POINT4D *a, const POINT4D *b, POINTARRAY *out, void *arg)
+{
+	const DrapeRasterCtx *ctx = arg;
+	bool rev = a->x > b->x || (a->x == b->x && a->y > b->y);
+	const POINT4D *s0 = rev ? b : a;
+	const POINT4D *s1 = rev ? a : b;
+	double x0, y0, x1, y1;
+	size_t n = 0, cap = 16, m = 0;
+	double *ts;
+
+	if ((a->x == b->x && a->y == b->y) || ctx->width == 0 || ctx->height == 0)
+		return;
+
+	if (!rt_raster_geopoint_to_rasterpoint(ctx->raster, s0->x, s0->y, &x0, &y0, (double *)ctx->igt) ||
+	    !rt_raster_geopoint_to_rasterpoint(ctx->raster, s1->x, s1->y, &x1, &y1, (double *)ctx->igt))
+		elog(ERROR, "RASTER_drape: Could not convert world coordinate to raster coordinate");
+
+	ts = palloc(sizeof(*ts) * cap);
+	/* Collect canonical fractions t in (0, 1) along s0 -> s1 (pass rev=false). */
+	drape_push_grid_splits(x0, x1, ctx->width, ctx->resample == RT_BILINEAR, false, &ts, &n, &cap);
+	drape_push_grid_splits(y0, y1, ctx->height, ctx->resample == RT_BILINEAR, false, &ts, &n, &cap);
+
+	if (n > 0)
+	{
+		POINT4D *pts = palloc(sizeof(*pts) * n);
+		bool *cov = palloc(sizeof(*cov) * n);
+		double tmp_z;
+		bool cov_s0 = drape_raster_point(ctx, s0->x, s0->y, &tmp_z);
+		bool cov_s1 = drape_raster_point(ctx, s1->x, s1->y, &tmp_z);
+		double prev_t = -1.0;
+		POINT4D prev;
+
+		qsort(ts, n, sizeof(*ts), drape_cmp_double);
+		for (size_t i = 0; i < n; i++)
+		{
+			if (prev_t >= 0.0 && ts[i] - prev_t <= 1e-12)
+				continue;
+			prev_t = ts[i];
+			interpolate_point4d(s0, s1, &pts[m], ts[i]);
+			cov[m] = drape_raster_point(ctx, pts[m].x, pts[m].y, ctx->drape_m ? &pts[m].m : &pts[m].z);
+			m++;
+		}
+
+		prev = *a;
+		for (size_t k = 0; k < m; k++)
+		{
+			size_t i = rev ? (m - 1 - k) : k;
+			bool prev_c = (i > 0) ? cov[i - 1] : cov_s0;
+			bool next_c = (i + 1 < m) ? cov[i + 1] : cov_s1;
+			if (!cov[i] && !prev_c && !next_c)
+				continue;
+			if ((pts[i].x == prev.x && pts[i].y == prev.y) || (pts[i].x == b->x && pts[i].y == b->y))
+				continue;
+			ptarray_append_point(out, &pts[i], LW_TRUE);
+			prev = pts[i];
+		}
+		pfree(cov);
+		pfree(pts);
+	}
+	pfree(ts);
+}
+
+/*
+ * ST_Drape(
+ *   geom geometry,
+ *   rast raster,
+ *   bandnumber integer DEFAULT 1,
+ *   resample text DEFAULT 'bilinear',
+ *   dimension text DEFAULT 'z'
+ * ) RETURNS geometry
+ */
+PG_FUNCTION_INFO_V1(RASTER_drape);
+Datum
+RASTER_drape(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *gser = (GSERIALIZED *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	rt_pgraster *pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(1));
+	int32_t bandnum = PG_GETARG_INT32(2);
+	text *resample_text = PG_GETARG_TEXT_P(3);
+	text *dim_text = PG_GETARG_TEXT_P(4);
+	char *dim_str;
+	DrapeRasterCtx ctx = {0};
+	uint16_t num_bands;
+	LWGEOM *lwgeom_in, *lwgeom_out;
+	GSERIALIZED *result;
+
+	dim_str = text_to_cstring(dim_text);
+	if (pg_strcasecmp(dim_str, "z") == 0)
+		ctx.drape_m = false;
+	else if (pg_strcasecmp(dim_str, "m") == 0)
+		ctx.drape_m = true;
+	else
+		elog(ERROR, "RASTER_drape: Invalid dimension '%s' (must be 'z' or 'm')", dim_str);
+	pfree(dim_str);
+
+	ctx.raster = rt_raster_deserialize(pgraster, FALSE);
+	if (!ctx.raster)
+		elog(ERROR, "RASTER_drape: Could not deserialize raster");
+
+	if (gserialized_get_srid(gser) != clamp_srid(rt_raster_get_srid(ctx.raster)))
+		elog(ERROR, "Raster and geometry do not have the same SRID");
+
+	ctx.resample = resample_text_to_type(resample_text);
+	num_bands = rt_raster_get_num_bands(ctx.raster);
+	if (bandnum < 1 || bandnum > num_bands)
+		elog(ERROR, "RASTER_drape: Invalid band index %d (must be between 1 and %u)", bandnum, num_bands);
+
+	ctx.band = rt_raster_get_band(ctx.raster, bandnum - 1);
+	if (!ctx.band)
+		elog(ERROR, "RASTER_drape: Could not find raster band of index %d", bandnum);
+
+	ctx.width = rt_raster_get_width(ctx.raster);
+	ctx.height = rt_raster_get_height(ctx.raster);
+	if (ctx.width > 0 && ctx.height > 0 && !rt_raster_get_inverse_geotransform_matrix(ctx.raster, NULL, ctx.igt))
+		elog(ERROR, "RASTER_drape: Could not compute inverse geotransform matrix");
+
+	lwgeom_in = lwgeom_from_gserialized(gser);
+	lwgeom_out = lwgeom_drape(lwgeom_in, !ctx.drape_m, ctx.drape_m, drape_raster_point_cb, drape_raster_segment_cb, &ctx);
+	lwgeom_free(lwgeom_in);
+	rt_raster_destroy_with_bands(ctx.raster);
+	PG_FREE_IF_COPY(gser, 0);
+	PG_FREE_IF_COPY(pgraster, 1);
+	PG_FREE_IF_COPY(resample_text, 3);
+	PG_FREE_IF_COPY(dim_text, 4);
+	if (!lwgeom_out)
+	{
+		CHECK_FOR_INTERRUPTS();
+		elog(ERROR, "RASTER_drape: Failed to drape geometry");
+	}
+	result = geometry_serialize(lwgeom_out);
+	lwgeom_free(lwgeom_out);
+	PG_RETURN_POINTER(result);
 }
 
 /* The buffers and the raster belong to PostgreSQL memory contexts. */

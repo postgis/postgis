@@ -5412,6 +5412,12 @@ CREATE OR REPLACE FUNCTION st_setm(rast raster, geom geometry, resample text DEF
 	AS 'MODULE_PATHNAME', 'RASTER_getGeometryValues'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Drape(geom geometry, rast raster, bandnumber integer DEFAULT 1, resample text DEFAULT 'bilinear', dimension text DEFAULT 'z')
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_drape'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
+
 -----------------------------------------------------------------------
 -- ST_PixelOfValue()
 -----------------------------------------------------------------------
