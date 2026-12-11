@@ -67,6 +67,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geography_centroid \
 	$(top_srcdir)/regress/core/geography_covers \
 	$(top_srcdir)/regress/core/geometric_median \
+	$(top_srcdir)/regress/core/geometric_medoid \
 	$(top_srcdir)/regress/core/geos310 \
 	$(top_srcdir)/regress/core/geos38 \
 	$(top_srcdir)/regress/core/geos39 \
