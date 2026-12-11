@@ -1,0 +1,23 @@
+oracle-mismatches|0
+both-faces|t|t
+boundary-edge|t|t
+boundary-node|t|t
+empty-source|f|f
+empty-target|f|f
+extends-past-boundary|f|f
+hole-boundary|t|t
+hole-face|f|f
+hole-point|f|f
+inside-edge|t|t
+inside-edge-node|t|t
+isolated-point|t|t
+node-on-line|t|t
+opposite-direction|t|t
+outside-point|f|f
+touching-face|f|f
+whole-face|t|t
+mixed-target|t
+mixed-covers-face|t|t
+quoted-schema|t
+null|t
+ERROR:  Cannot compare TopoGeometries from different topologies
