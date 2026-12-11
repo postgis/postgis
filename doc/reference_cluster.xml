@@ -179,6 +179,18 @@ ORDER BY id;</programlisting>
             <funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef>
             <paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geometry[]</type> <parameter>geoms</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geography set</type> <parameter>g</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geography[]</type> <parameter>geogs</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -194,6 +206,14 @@ ORDER BY id;</programlisting>
         <para>Use <xref linkend="ST_ClusterIntersectingWin"/> to assign
         a cluster ID to each row and aggregate other columns by that ID.</para>
 
+        <para>The geography overloads use the spheroidal distance and tolerance
+        of <xref linkend="ST_Intersects"/> for geography.</para>
+        <para>The geography overloads accept a set of geography values or a
+        geography array. Inputs must have the same SRID and coordinate
+        dimensionality. Clustering uses longitude and latitude and preserves
+        Z and M values in the returned geography collections. Null inputs are
+        ignored and empty values each form a singleton cluster.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography overloads.</para>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
       </refsection>
 
@@ -643,6 +663,21 @@ ORDER BY cid;</programlisting>
             <paramdef><type>geometry set </type> <parameter>g</parameter></paramdef>
             <paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geometry[]</type> <parameter>geoms</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geography set</type> <parameter>g</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geography[]</type> <parameter>geogs</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -658,6 +693,16 @@ ORDER BY cid;</programlisting>
         </para>
         <para>ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
 
+        <para>The geography overloads use spheroidal distances in meters.
+        Supply a finite, non-negative distance that is constant within each
+        group. Points on the same geographic coordinates have zero distance,
+        even if their Z or M values differ.</para>
+        <para>The geography overloads accept a set of geography values or a
+        geography array. Inputs must have the same SRID and coordinate
+        dimensionality. Clustering uses longitude and latitude and preserves
+        Z and M values in the returned geography collections. Null inputs are
+        ignored and empty values each form a singleton cluster.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography overloads.</para>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
         <para>&curve_support;</para>
       </refsection>

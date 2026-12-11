@@ -790,6 +790,61 @@ CREATE OR REPLACE FUNCTION ST_Intersects(geog1 geography, geog2 geography)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterWithin(geography[], float8)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME', 'cluster_geography_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterIntersecting(geography[])
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME', 'cluster_geography_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geometry_accum_transfn(internal, geography)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_clusterwithin_transfn(internal, geography, float8)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_cluster_finalfn(internal)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_cluster_finalfn(internal, geography, float8)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_ClusterWithin(geography, float8) (
+	SFUNC = pgis_geography_clusterwithin_transfn,
+	STYPE = internal,
+	FINALFUNC = pgis_geography_cluster_finalfn,
+	FINALFUNC_EXTRA,
+	PARALLEL = SAFE
+	);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_ClusterIntersecting(geography) (
+	SFUNC = pgis_geometry_accum_transfn,
+	STYPE = internal,
+	FINALFUNC = pgis_geography_cluster_finalfn,
+	PARALLEL = SAFE
+	);
+
 -- Availability: 1.5.0
 CREATE OR REPLACE FUNCTION ST_Buffer(geography, float8)
 	RETURNS geography

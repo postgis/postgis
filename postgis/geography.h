@@ -27,6 +27,9 @@
 **  TODO: Move to common.h in pgcommon
 */
 
+/* Default distance in meters for geography_intersects. */
+#define GEOGRAPHY_INTERSECTS_TOLERANCE 5e-14
+
 /* Check that the typmod matches the flags on the lwgeom */
 GSERIALIZED *postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod);
 /* Check that the type is legal in geography (no curves please!) */

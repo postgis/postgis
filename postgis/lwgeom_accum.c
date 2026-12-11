@@ -55,6 +55,7 @@ Datum LWGEOM_collect_garray(PG_FUNCTION_ARGS);
 Datum polygonize_garray(PG_FUNCTION_ARGS);
 Datum clusterintersecting_garray(PG_FUNCTION_ARGS);
 Datum cluster_within_distance_garray(PG_FUNCTION_ARGS);
+Datum cluster_geography_garray(PG_FUNCTION_ARGS);
 Datum LWGEOM_makeline_garray(PG_FUNCTION_ARGS);
 Datum ST_CoverageUnion(PG_FUNCTION_ARGS);
 
@@ -273,6 +274,46 @@ pgis_geometry_makeline_finalfn(PG_FUNCTION_ARGS)
 	if (!result)
 		PG_RETURN_NULL();
 
+	PG_RETURN_DATUM(result);
+}
+
+/* Unlike grid size, the geography cluster tolerance describes the whole group. */
+PG_FUNCTION_INFO_V1(pgis_geography_clusterwithin_transfn);
+Datum
+pgis_geography_clusterwithin_transfn(PG_FUNCTION_ARGS)
+{
+	CollectionBuildState *state = PG_ARGISNULL(0) ? NULL : (CollectionBuildState *)PG_GETARG_POINTER(0);
+	double tolerance = PG_ARGISNULL(2) ? NAN : PG_GETARG_FLOAT8(2);
+
+	if (!isfinite(tolerance) || tolerance < 0)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be finite and non-negative")));
+	if (state && DatumGetFloat8(state->data[0]) != tolerance)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be constant within each group")));
+
+	return pgis_geometry_accum_transfn(fcinfo);
+}
+
+PG_FUNCTION_INFO_V1(pgis_geography_cluster_finalfn);
+Datum
+pgis_geography_cluster_finalfn(PG_FUNCTION_ARGS)
+{
+	CollectionBuildState *state;
+	Datum array, result;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+	state = (CollectionBuildState *)PG_GETARG_POINTER(0);
+	array = pgis_accum_finalfn(state, CurrentMemoryContext, fcinfo);
+	if (PG_NARGS() > 1)
+		result = PGISDirectFunctionCall2(cluster_geography_garray, array, state->data[0]);
+	else
+		result = PGISDirectFunctionCall1(cluster_geography_garray, array);
+	if (!result)
+		PG_RETURN_NULL();
 	PG_RETURN_DATUM(result);
 }
 
