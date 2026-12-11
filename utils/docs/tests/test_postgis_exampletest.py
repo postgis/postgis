@@ -422,6 +422,17 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
             with self.subTest(function=function):
                 self.assertEqual("", tester.obvious_skip_reason(f"SELECT {function}(geom)"))
 
+    def test_topology_scratch_context_examples_are_skipped_consistently(self):
+        tester = ExampleTester.__new__(ExampleTester)
+        for query in (
+            "SELECT 'created' FROM (SELECT topology.CreateTopology('snap_topo', 26986, 0.5)) AS t;",
+            "SELECT topology.ST_AddIsoEdge('snap_topo', 1, 2, 'LINESTRING(0 0,1 1)'::geometry);",
+            "SELECT ST_AsText(ST_SnapToGrid(geom, 0.001)) FROM snap_topo.edge ORDER BY edge_id;",
+            "SELECT topology.DropTopology('snap_topo');",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual("external-context", tester.obvious_skip_reason(query))
+
     def test_capability_roles_are_parsed_and_compared_generically(self):
         xml = """<book xmlns="http://docbook.org/ns/docbook">
   <refentry xml:id="capability"><refsection>
