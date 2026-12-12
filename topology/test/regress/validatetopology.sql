@@ -54,6 +54,185 @@ SELECT null from ( select topology.DropTopology('t') ) as dt;
 
 SELECT 'unexpected_city_data_invalidities', * FROM ValidateTopology('city_data');
 
+-- The shell of a face is found from its edge nearest to a point outside.
+-- An edge that is not on the shell can be at the same computed distance:
+-- a hole starting one double above the shell corner on each axis, with
+-- the smaller or the larger edge id.
+BEGIN;
+DO $$
+DECLARE
+  shell geometry := 'LINESTRING(-0.5 -0.5,10 -0.5,10 10,-0.5 10,-0.5 -0.5)';
+  corner geometry := ST_Point(-0.49999999999999994, -0.49999999999999994);
+  hole geometry := ST_MakeLine(ARRAY[corner, ST_Point(1, 2), ST_Point(2, 1), corner]);
+  t text;
+  ring geometry;
+  n bigint;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['hole_first', 'shell_first'] LOOP
+    PERFORM topology.CreateTopology(t);
+    FOREACH ring IN ARRAY
+      CASE WHEN t = 'hole_first' THEN ARRAY[hole, shell] ELSE ARRAY[shell, hole] END
+    LOOP
+      n := topology.ST_AddIsoNode(t, NULL, ST_StartPoint(ring));
+      PERFORM topology.ST_AddEdgeModFace(t, n, n, ring);
+    END LOOP;
+  END LOOP;
+END;
+$$;
+SELECT t, ST_Equals(topology._ValidateTopologyGetFaceShellMaximalEdgeRing(t, 2),
+                    ST_MakeEnvelope(-0.5, -0.5, 10, 10)),
+       (SELECT count(*) FROM topology.ValidateTopology(t, ST_MakeEnvelope(4, 4, 6, 6)))
+FROM (VALUES ('hole_first'), ('shell_first')) AS cases(t)
+ORDER BY t;
+ROLLBACK;
+
+-- Or it can come out nearer: the distance to a diagonal shell segment
+-- can round one unit above the distance to a vertex strictly inside the
+-- face. Edge 1 is the shell; edges 2 and 3 form a hole at that vertex, or
+-- edge 2 is an isolated edge there, in the last case one whose ring gets
+-- a counterclockwise orientation from rounding. Then the hole is broken
+-- in ways that must not make it pass for the shell or stop the validation;
+-- in the last two only edge 2 passes through that vertex, so that its ring
+-- is the one walked: it has a gap in the middle, or it does not close.
+BEGIN;
+CREATE TEMP TABLE nearer(t text, inside_not_farther boolean, shell_found boolean, errors bigint) ON COMMIT DROP;
+DO $$
+DECLARE
+  shell geometry := 'LINESTRING(0 1.00518,1.00406 0,10 0,10 10,0 10,0 1.00518)';
+  inside geometry := 'POINT(0.5031468014707563 0.5014719527693816)';
+  far geometry := 'POINT(2 3)';
+  corner geometry;
+  t text;
+  n bigint;
+  face bigint;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['isolated', 'hole', 'unwalkable', 'mislabeled', 'gap', 'open', 'hole_z', 'retraced'] LOOP
+    PERFORM topology.CreateTopology(t, 0, 0, t = 'hole_z');
+    IF t = 'hole_z' THEN
+      -- The ends of the shell differ in Z: rings close in XY.
+      shell := ST_SetPoint(ST_Force3D(shell), 0, ST_Translate(ST_Force3D(ST_StartPoint(shell)), 0, 0, 1));
+      inside := ST_Force3D(inside);
+      far := ST_Force3D(far);
+    END IF;
+    IF t = 'retraced' THEN
+      shell := 'LINESTRING(0 1.00518,1.00406 0,5e10 0,5e10 5e10,0 5e10,0 1.00518)';
+      inside := ST_Force2D(inside);
+      far := 'POINT(1e10 2e10)';
+    END IF;
+    n := topology.ST_AddIsoNode(t, NULL, ST_StartPoint(shell));
+    PERFORM topology.ST_AddEdgeModFace(t, n, n, shell);
+    corner := CASE WHEN t IN ('gap', 'open') THEN ST_Point(1.5, 2.5) ELSE inside END;
+    n := topology.ST_AddIsoNode(t, NULL, corner);
+    PERFORM topology.ST_AddEdgeModFace(t, n, topology.ST_AddIsoNode(t, NULL, far),
+      CASE WHEN t = 'retraced'
+      THEN ST_MakeLine(ARRAY[inside, ST_Point(2.55, 1.77), ST_Point(0.1, 3), ST_Point(0.01, 4.35), ST_Point(4e10, 1e10), far])
+      ELSE ST_MakeLine(ARRAY[corner, inside, far]) END);
+    IF t NOT IN ('isolated', 'retraced') THEN
+      PERFORM topology.ST_AddEdgeModFace(t, n + 1, n, ST_MakeLine(ARRAY[far,
+        CASE WHEN t IN ('gap', 'open') THEN ST_Point(1, 3.5) ELSE ST_Translate(far, 1, -1) END, corner]));
+    END IF;
+    IF t = 'unwalkable' THEN
+      -- From edge 2 the walk enters the shell and never comes back.
+      EXECUTE format('UPDATE %I.edge_data SET next_left_edge = 1, abs_next_left_edge = 1,
+                        next_right_edge = 1, abs_next_right_edge = 1 WHERE edge_id = 2', t);
+    ELSIF t IN ('mislabeled', 'gap', 'open') THEN
+      -- The counterclockwise side of the hole claims the outer face:
+      -- along edge 2 only, or all the way but with edge 3 detached from
+      -- the end of edge 2 or from its start.
+      EXECUTE format('UPDATE %I.edge_data SET left_face = right_face, right_face = left_face
+                      WHERE edge_id = 2 OR (edge_id = 3 AND %L)', t, t <> 'mislabeled');
+      IF t <> 'mislabeled' THEN
+        EXECUTE format('UPDATE %I.edge_data SET geom = ST_SetPoint(geom, %s, ST_Translate(ST_PointN(geom, %s), 0.3, 0.3))
+                        WHERE edge_id = 3', t, CASE t WHEN 'gap' THEN 0 ELSE 2 END, CASE t WHEN 'gap' THEN 1 ELSE 3 END);
+      END IF;
+    END IF;
+    EXECUTE format('SELECT face_id FROM %I.face ORDER BY ST_Area(mbr) DESC NULLS LAST LIMIT 1', t) INTO face;
+    EXECUTE format(
+      'INSERT INTO nearer
+       SELECT %1$L,
+              (SELECT min(geom <-> ST_Point(-1, -1)) FILTER (WHERE edge_id > 1)
+                      <= min(geom <-> ST_Point(-1, -1)) FILTER (WHERE edge_id = 1) FROM %1$I.edge),
+              ST_Equals(topology._ValidateTopologyGetFaceShellMaximalEdgeRing(%1$L, %2$L),
+                        ST_MakePolygon(ST_Force2D(%3$L::geometry))),
+              (SELECT count(*) FROM topology.ValidateTopology(%1$L, ST_MakeEnvelope(5, 5, 7, 7))
+               WHERE error = ''face has wrong mbr'')',
+      t, face, shell);
+  END LOOP;
+END;
+$$;
+SELECT * FROM nearer ORDER BY t;
+ROLLBACK;
+
+-- An edge out of the shell that names the face on its side makes the
+-- mbr of the face wrong; this is still reported when that edge, or
+-- another one its ring leads to, computes nearer than the shell.
+-- One exactly as near as the shell is passed over.
+BEGIN;
+CREATE TEMP TABLE outside(t text, error text, id1 bigint) ON COMMIT DROP;
+DO $$
+DECLARE
+  t text;
+  topo text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['hole', 'edge', 'tied', 'chain'] LOOP
+    topo := 'outside_' || t;
+    PERFORM topology.CreateTopology(topo);
+    PERFORM topology.TopoGeo_AddLineString(topo,
+      CASE t WHEN 'chain' THEN 'LINESTRING(0 1,1 0,10 0,10 10,0 10,0 1)'
+             WHEN 'tied' THEN 'LINESTRING(0 0,10 1,10 10,0 10,0 0)'
+             ELSE 'LINESTRING(0 0,10 0,10 10,0 10,0 0)' END::geometry);
+    PERFORM topology.TopoGeo_AddLineString(topo,
+      CASE t WHEN 'hole' THEN 'LINESTRING(-1e-13 0,-1e-13 8,-4 8,-1e-13 0)'
+             WHEN 'edge' THEN 'LINESTRING(-1e-13 0,-1e-13 8,-4 8)'
+             WHEN 'tied' THEN 'LINESTRING(0 0,12 0)'
+             ELSE 'LINESTRING(0.4999999999999 0.5,0.1 0.8999999999999)' END::geometry);
+    IF t = 'chain' THEN
+      PERFORM topology.TopoGeo_AddLineString(topo, 'LINESTRING(0.1 0.8999999999999,-4 4.9999999999999)');
+    END IF;
+    EXECUTE format('UPDATE %I.edge_data SET right_face = 1, left_face = CASE WHEN %L = ''hole'' THEN left_face ELSE 1 END WHERE edge_id > 1',
+      topo, t);
+    EXECUTE format('INSERT INTO outside SELECT %L, error, id1 FROM topology.ValidateTopology(%L, ST_MakeEnvelope(4, 4, 6, 6))',
+      t, topo);
+  END LOOP;
+END;
+$$;
+SELECT 'outside', * FROM outside ORDER BY t, error;
+ROLLBACK;
+
+-- The distance to an isolated edge inside the face rounds below both
+-- the distance to the shell and the distance to its own bounding box.
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('below');
+SELECT NULL FROM topology.ST_AddIsoNode('below', NULL, 'POINT(0 0)') AS n,
+  LATERAL topology.ST_AddEdgeModFace('below', n, n, 'LINESTRING(0 0,10 0,10 10,0 10,0 0)');
+SELECT NULL FROM topology.ST_AddIsoNode('below', NULL, 'POINT(1e-18 6e-18)') AS a,
+  topology.ST_AddIsoNode('below', NULL, 'POINT(1 1)') AS b,
+  LATERAL topology.ST_AddEdgeModFace('below', a, b, 'LINESTRING(1e-18 6e-18,6e-18 1e-18,1 1)');
+ANALYZE below.edge_data;
+-- Exercise the plan that used to fail on the very first KNN lookup.
+SET LOCAL enable_seqscan = off;
+SELECT 'below', count(*) FROM topology.ValidateTopology('below', ST_MakeEnvelope(4, 4, 6, 6));
+ROLLBACK;
+
+-- Topologies with integer and bigint ids are validated one after another,
+-- and edges beyond the float range have no distance to order by.
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('large_ids', 0, 0, false, 0, true);
+SELECT NULL FROM topology.TopoGeo_AddLineString('large_ids', 'LINESTRING(0 0,10 0,10 10,0 10,0 0)');
+SELECT NULL FROM topology.CreateTopology('huge');
+SELECT NULL FROM topology.TopoGeo_AddLineString('huge', 'LINESTRING(2e38 2.5e38,2.5e38 2.5e38)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('huge', 'LINESTRING(2e38 2.8e38,2.5e38 2.8e38)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('huge', 'LINESTRING(-3e38 3e38,3e38 -3e38,3e38 3e38)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('huge', 'LINESTRING(3e38 3e38,-3e38 3e38)');
+SELECT 'mixed-ids', t, count(e)
+FROM (VALUES (1, 'city_data', ST_MakeEnvelope(14, 17, 16, 19)),
+             (2, 'large_ids', ST_MakeEnvelope(4, 4, 6, 6)),
+             (3, 'huge', ST_MakeEnvelope(1, 1, 2, 2))) AS v(i, t, box)
+     LEFT JOIN LATERAL topology.ValidateTopology(v.t, v.box) AS e ON true
+GROUP BY i, t
+ORDER BY i;
+ROLLBACK;
+
 -- Validators must restore a caller search_path with quoted schema names.
 CREATE SCHEMA "quoted schema";
 DO $$
