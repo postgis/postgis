@@ -53,6 +53,13 @@ This version does not print a NOTICE explaining invalidity.
 		<para>For more information on the definition of geometry validity, refer
 			to <xref linkend="OGC_Validity"/>
 		</para>
+		<para>
+        To validate a 3D PolyhedralSurface shell (closure, planar faces,
+        consistent orientation, and 3D self-intersections) without GEOS, use
+        <xref linkend="CG_IsValid"/> together with <xref linkend="CG_MakeSolid"/>
+        and require <code>ST_NumPatches(g) &gt;= 4</code> (see the
+        <xref linkend="CG_IsValid"/> example).
+                </para>
 		<note>
 			<para>SQL-MM defines the result of ST_IsValid(NULL) to be 0, while
 			PostGIS returns NULL.</para>
@@ -133,7 +140,9 @@ SELECT * FROM invalid_geometry_columns;
 <xref linkend="ST_IsSimple"/>,
 <xref linkend="ST_IsValidReason"/>,
 <xref linkend="ST_IsValidDetail"/>,
-<xref linkend="ST_MakeValid"/>
+<xref linkend="ST_MakeValid"/>,
+<xref linkend="CG_IsValid"/>,
+<xref linkend="CG_MakeSolid"/>
 </para>
 	  </refsection>
 	</refentry>
