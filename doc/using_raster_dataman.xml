@@ -29,6 +29,14 @@ raster2pgsql -s 4326 -I -C -M -F -t 100x100 *.tif public.demelevation > elev.sql
 psql -d gisdb -f elev.sql
 ]]></programlisting>
 
+    <para>With <option>-F</option>, every tile from the same file has the
+    same <varname>filename</varname>. To display just the tiles from
+    <filename>dem20_12.tif</filename> in a MapServer raster layer, use
+    the GDAL PostGISRaster driver's <literal>where</literal> option.
+    PostgreSQL dollar quoting keeps the filename inside the single-quoted
+    filter without nesting single quotes:</para>
+    <programlisting>DATA "PG:dbname='gisdb' schema='public' table='demelevation' column='rast' mode='2' where='filename=$$dem20_12.tif$$'"</programlisting>
+
     <note>
       <para>If you do not specify the schema as part of the target table name, the table will be created in the default schema of the database or user you are connecting with.</para>
     </note>
