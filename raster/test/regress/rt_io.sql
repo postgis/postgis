@@ -925,3 +925,13 @@ SELECT (
 )::raster;
 
 DROP TABLE rt_io_test;
+
+-- ANALYZE can compare raster values with only pg_catalog on the search path.
+BEGIN;
+CREATE TEMP TABLE raster_groups AS
+SELECT ST_MakeEmptyRaster(width, 1, 0, 0, 1) AS rast
+FROM (VALUES (1), (1), (2)) AS sizes(width);
+SET LOCAL search_path = pg_catalog;
+SELECT 'raster groups', count(*), sum(n)
+FROM (SELECT count(*) AS n FROM raster_groups GROUP BY rast) AS raster_counts;
+ROLLBACK;

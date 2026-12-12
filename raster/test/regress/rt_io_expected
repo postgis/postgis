@@ -14,3 +14,4 @@
 ERROR:  rt_band_from_wkb: Invalid value 2 for pixel of type 1BB
 ERROR:  rt_band_from_wkb: Invalid value 4 for pixel of type 2BUI
 ERROR:  rt_band_from_wkb: Invalid value 16 for pixel of type 4BUI
+raster groups|2|3

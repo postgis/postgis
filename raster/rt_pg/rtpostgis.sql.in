@@ -5638,8 +5638,8 @@ CREATE OR REPLACE FUNCTION raster_hash(raster)
 -- Availability: 2.1.0
 CREATE OR REPLACE FUNCTION raster_eq(raster, raster)
 	RETURNS bool
-	AS $$ SELECT @extschema@.raster_hash($1) = @extschema@.raster_hash($2) $$
-	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+	LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+	RETURN @extschema@.raster_hash($1) = @extschema@.raster_hash($2);
 
 -- Availability: 2.1.0
 CREATE OPERATOR = (
