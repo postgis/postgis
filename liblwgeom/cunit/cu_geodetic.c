@@ -23,6 +23,7 @@
 
 #include "liblwgeom_internal.h"
 #include "lwgeodetic.h"
+#include "lwgeodetic_tree.h"
 #include "cu_tester.h"
 
 #define RANDOM_TEST 0
@@ -2079,6 +2080,74 @@ test_polar_meridian_edge_distance(void)
 }
 
 static void
+test_antipodal_edge_errors(void)
+{
+	const char *expected = "Antipodal (180 degrees long) edge detected!";
+	GEOGRAPHIC_EDGE e;
+	GEOGRAPHIC_POINT g, closest;
+	POINT3D a1, a2, b1, b2;
+	LWLINE *line;
+	SPHEROID s, sphere;
+	CIRC_NODE *tree;
+	double d;
+
+	spheroid_init(&s, WGS84_MAJOR_AXIS, WGS84_MINOR_AXIS);
+	spheroid_init(&sphere, WGS84_RADIUS, WGS84_RADIUS);
+
+	/* edge_distance_to_point rejects antipodal edge */
+	cu_error_msg_reset();
+	edge_set(0.0, 0.0, 180.0, 0.0, &e);
+	point_set(90.0, 45.0, &g);
+	edge_distance_to_point(&e, &g, &closest);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected);
+
+	/* edge_intersects rejects antipodal edge */
+	cu_error_msg_reset();
+	line2pts("LINESTRING(0 0, 180 0)", &a1, &a2);
+	line2pts("LINESTRING(90 -10, 90 10)", &b1, &b2);
+	edge_intersects(&a1, &a2, &b1, &b2);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected);
+
+	/* ptarray_length_spheroid & circ_tree_new reject antipodal edge */
+	line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0, 180 0)", LW_PARSER_CHECK_NONE));
+	cu_error_msg_reset();
+	ptarray_length_spheroid(line->points, &s);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected);
+
+	cu_error_msg_reset();
+	ptarray_length_spheroid(line->points, &sphere);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected);
+
+	cu_error_msg_reset();
+	tree = circ_tree_new(line->points);
+	ASSERT_STRING_EQUAL(cu_error_msg, expected);
+	if (tree)
+		circ_tree_free(tree);
+	lwline_free(line);
+
+	/* Splitting with an intermediate vertex succeeds */
+	line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0, 90 0, 180 0)", LW_PARSER_CHECK_NONE));
+	cu_error_msg_reset();
+	d = ptarray_length_spheroid(line->points, &sphere);
+	ASSERT_STRING_EQUAL(cu_error_msg, "");
+	CU_ASSERT_DOUBLE_EQUAL(d, M_PI * WGS84_RADIUS, 1.0);
+	tree = circ_tree_new(line->points);
+	CU_ASSERT_PTR_NOT_NULL(tree);
+	ASSERT_STRING_EQUAL(cu_error_msg, "");
+	circ_tree_free(tree);
+	lwline_free(line);
+
+	/* Antipodal point-to-point distance keeps working */
+	cu_error_msg_reset();
+	point_set(0.0, 0.0, &g);
+	point_set(180.0, 0.0, &closest);
+	d = spheroid_distance(&g, &closest, &s);
+	ASSERT_STRING_EQUAL(cu_error_msg, "");
+	CU_ASSERT_DOUBLE_EQUAL(d, 20003931.46, 0.1);
+	cu_error_msg_reset();
+}
+
+static void
 test_interpolate_ordinate_spheroid(void)
 {
 	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(0.1, 0.3, 0.0), 0.1);
@@ -2266,6 +2335,7 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
 	PG_ADD_TEST(suite, test_simplify_geodetic_basic);
 	PG_ADD_TEST(suite, test_simplify_geodetic_interrupt);
+	PG_ADD_TEST(suite, test_antipodal_edge_errors);
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 	PG_ADD_TEST(suite, test_gbox_geodetic_antimeridian_pole);
 	PG_ADD_TEST(suite, test_polar_meridian_edge_distance);

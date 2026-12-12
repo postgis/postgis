@@ -186,3 +186,14 @@ lrs_sl_1|LINESTRING(25 42.79,25 40)
 #6174.hole_boundary|1|t|0
 #6174.hole_boundary|2|t|0
 #6174.hole_boundary|3|t|0
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+ERROR:  Antipodal (180 degrees long) edge detected!
+#3915.split_dist|4984944.38
+#3915.split_length|20037508.34
+#3915.pt_pt_antipodal|20003931.46

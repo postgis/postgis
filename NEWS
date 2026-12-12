@@ -692,6 +692,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1059, [geography] Initialize the spheroid for ST_Distance when an SRID
           lookup fails (reported by Sven Klemm / Tiger Data;
           fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #3915, GT-1394, [geography] Raise "Antipodal (180 degrees long) edge
+          detected!" from geography distance, length, perimeter, and
+          intersection functions instead of silently returning wrong values
+          (Darafei Praliaskouski)
  - #2800, GT-595, GH-1021, [raster] Preserve ST_Rescale extent
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2924, GT-919, GH-957, [raster] Raster warps preserve skew and alignment with

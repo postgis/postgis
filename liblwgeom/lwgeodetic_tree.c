@@ -95,6 +95,8 @@ circ_node_leaf_new(const POINTARRAY *pa, int i)
 	/* Convert ends to X/Y/Z, sum, and normalize to get mid-point */
 	geog2cart(&g1, &q1);
 	geog2cart(&g2, &q2);
+	if (edge_error_if_antipodal(&q1, &q2))
+		return NULL;
 	vector_sum(&q1, &q2, &c);
 	normalize(&c);
 	cart2geog(&c, &gc);

@@ -805,3 +805,17 @@ SELECT '#6174.hole_boundary', n,
        ST_Intersects(g, p),
        _ST_DistanceTree(g, p)
 FROM pts, spoly ORDER BY n;
+
+-- #3915: reject exact antipodal (180 degree) edges in distance/length/perimeter/closestpoint
+SELECT '#3915.dist_spheroid', ST_Distance('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography);
+SELECT '#3915.dist_sphere', ST_Distance('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography, false);
+SELECT '#3915.dist_line_line', ST_Distance('LINESTRING(0 0, 180 0)'::geography, 'LINESTRING(90 -10, 90 10)'::geography);
+SELECT '#3915.closestpoint', ST_AsText(ST_ClosestPoint('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography));
+SELECT '#3915.shortestline', ST_AsText(ST_ShortestLine('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography));
+SELECT '#3915.dwithin', ST_DWithin('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography, 1.0);
+SELECT '#3915.length_spheroid', ST_Length('LINESTRING(0 0, 180 0)'::geography);
+SELECT '#3915.length_sphere', ST_Length('LINESTRING(0 0, 180 0)'::geography, false);
+SELECT '#3915.split_dist',
+       round(ST_Distance('LINESTRING(0 0, 90 0, 180 0)'::geography, 'POINT(90 45)'::geography)::numeric, 2);
+SELECT '#3915.split_length', round(ST_Length('LINESTRING(0 0, 90 0, 180 0)'::geography)::numeric, 2);
+SELECT '#3915.pt_pt_antipodal', round(ST_Distance('POINT(0 0)'::geography, 'POINT(180 0)'::geography)::numeric, 2);
