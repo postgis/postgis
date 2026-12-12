@@ -209,6 +209,8 @@ SELECT NULL FROM topology.ST_AddIsoNode('below', NULL, 'POINT(1e-18 6e-18)') AS 
   topology.ST_AddIsoNode('below', NULL, 'POINT(1 1)') AS b,
   LATERAL topology.ST_AddEdgeModFace('below', a, b, 'LINESTRING(1e-18 6e-18,6e-18 1e-18,1 1)');
 ANALYZE below.edge_data;
+-- Exercise the plan that used to fail on the very first KNN lookup.
+SET LOCAL enable_seqscan = off;
 SELECT 'below', count(*) FROM topology.ValidateTopology('below', ST_MakeEnvelope(4, 4, 6, 6));
 ROLLBACK;
 
