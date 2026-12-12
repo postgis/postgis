@@ -138,7 +138,9 @@ check-no-trailing-blanks:
 		grep -v deps/ | \
 		xargs grep -n '[[:space:]]$$'
 
-installcheck: installcheck-base installcheck-upgrade
+# These suites share the staged installation and regression database.
+installcheck: installcheck-base
+	$(MAKE) installcheck-upgrade
 
 installcheck-base:
 	# this includes packaged-extension self upgrade
