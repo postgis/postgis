@@ -77,7 +77,7 @@ BEGIN
         EXCEPTION
         WHEN OTHERS THEN -- }{
             GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-            IF SQLSTATE = '2BP01' THEN
+            IF SQLSTATE = '2BP01' AND detail <> '' THEN
                 -- The old name and argument types cannot identify a compatible replacement.
                 hint = 'Update or drop the dependent objects listed in DETAIL, then upgrade again.';
             ELSE
