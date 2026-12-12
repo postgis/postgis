@@ -227,6 +227,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #2111, [raster] Reject out-db source band indexes above 256 instead of
+          wrapping to and reading a different band (reported by Bborie Park;
+          fixed by Darafei Praliaskouski)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
