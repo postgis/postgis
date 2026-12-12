@@ -1964,6 +1964,14 @@ data changes committed by other sessions (or updates queried from
 
                 <para><varname>useslargeids</varname> optional, defaults to false. If true, the topology will be created to support large ids (int8) for topology and primitive ids.</para>
 
+                <para>Face references in <varname>node</varname> and <varname>edge_data</varname>
+                are checked at the end of each statement by default. Within a transaction,
+                use <code>SET CONSTRAINTS</code> with the schema-qualified constraint names
+                <varname>face_exists</varname>, <varname>left_face_exists</varname>, and
+                <varname>right_face_exists</varname> to defer these checks until commit.
+                The PostGIS Topology extension upgrade also makes these standard constraints
+                deferrable on existing topologies.</para>
+
                 <para>This is similar to the SQL/MM <xref linkend="ST_InitTopoGeo"/> but has more functionality.</para>
 
                 <!-- use this format if new function -->

@@ -1623,6 +1623,26 @@ BEGIN
 END
 $edge_trigger_guard_check$ LANGUAGE plpgsql;
 
+
+DO $face_constraint_checks$
+BEGIN
+  IF (SELECT count(*)
+      FROM pg_catalog.pg_constraint
+      WHERE conrelid IN ('upgrade_edge_triggers.node'::regclass,
+                        'upgrade_edge_triggers.edge_data'::regclass)
+        AND conname IN ('face_exists', 'left_face_exists', 'right_face_exists')
+        AND contype = 'f' AND condeferrable AND NOT condeferred AND convalidated) <> 3 THEN
+    RAISE EXCEPTION 'standard face foreign keys did not become initially immediate and deferrable';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+                 WHERE conrelid = 'upgrade_test.node'::regclass
+                   AND conname = 'face_exists' AND contype = 'c') THEN
+    RAISE EXCEPTION 'custom face_exists constraint changed during topology upgrade';
+  END IF;
+END
+$face_constraint_checks$;
+
 SELECT topology.DropTopology('upgrade_edge_triggers');
 SELECT topology.DropTopology('upgrade_test');
 SELECT topology.DropTopology('upgrade_test_copy');
