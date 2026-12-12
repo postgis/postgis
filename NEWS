@@ -227,6 +227,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
+          in wrong order" when the distance rounds below the GiST bound
+          (Darafei Praliaskouski)
  - GT-1396, [topology] ValidateTopology with a bounding box no longer fails
           or reports a false "face has wrong mbr" when a hole or an isolated
           edge of a face computes as near to the corner of its bounding box

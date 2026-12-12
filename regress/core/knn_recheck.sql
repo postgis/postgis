@@ -65,6 +65,55 @@ ORDER BY a.gid, true_rn, b.gid;
 
 DROP TABLE knn_recheck_geom;
 
+-- A recheck can round below the distance between the float boxes.
+-- Compare distances so that tied rows may arrive in either order.
+CREATE TEMP TABLE knn_rounding(g geometry);
+CREATE INDEX ON knn_rounding USING gist(g);
+PREPARE knn_order(text, geometry, integer) AS
+	SELECT $1, ARRAY(SELECT g <-> $2 FROM knn_rounding ORDER BY g <-> $2 LIMIT $3)
+	         = ARRAY(SELECT ST_Distance(g, $2) FROM knn_rounding ORDER BY ST_Distance(g, $2) LIMIT $3);
+
+-- All coordinates are exactly representable as floats. The X gap is 1.
+INSERT INTO knn_rounding VALUES
+	(ST_MakeLine(ST_Point(0, 0), ST_Point(-power(2.0::float8, -30), 49))),
+	('POINT(3 0)');
+EXECUTE knn_order('axis', ST_Point(1, power(2.0::float8, -30)), 1);
+
+TRUNCATE knn_rounding;
+INSERT INTO knn_rounding VALUES ('LINESTRING(-1e-16 0,0 -1e-16)'), ('POINT(3 3)');
+EXECUTE knn_order('oblique', 'POINT(1 1)', 1);
+
+-- The error scales with the coordinates even for a tiny gap.
+INSERT INTO knn_rounding VALUES ('LINESTRING(2e-8 1e7,1 141000001454080)');
+EXECUTE knn_order('large', 'POINT(1.0000004768371582 141000001454079.97)', 1);
+
+TRUNCATE knn_rounding;
+INSERT INTO knn_rounding VALUES
+	('POLYGON((2.49999999999999 -2,2.5 -3.50000000000001,0.5 -2,2.49999999999999 -2))'),
+	('LINESTRING(2.6 -2,4 -3.4)');
+EXECUTE knn_order('polygon', 'POINT(3 -3.5)', 1);
+
+INSERT INTO knn_rounding VALUES ('POINT(3 -3.5)'), ('POINT(3 -3)'), ('POINT(3 -4)'), ('POINT(5 5)');
+EXECUTE knn_order('ties', 'POINT(3 -3.5)', 5);
+
+-- The polygon page and the nearest point both have a bound of 0.5.
+-- Lowering only leaf bounds can return a point before visiting the polygon.
+TRUNCATE knn_rounding;
+INSERT INTO knn_rounding SELECT ST_Point(3, -2) FROM generate_series(1, 350);
+INSERT INTO knn_rounding VALUES (ST_Point(3, -3));
+INSERT INTO knn_rounding SELECT 'POLYGON((2.49999999999999 -2,2.5 -3.50000000000001,0.5 -2,2.49999999999999 -2))'
+FROM generate_series(1, 350);
+ANALYZE knn_rounding;
+EXECUTE knn_order('internal', 'POINT(3 -3.5)', 5);
+
+-- Both boxes collapse to points at the limit of float coordinates.
+TRUNCATE knn_rounding;
+INSERT INTO knn_rounding VALUES
+	('LINESTRING(3.4028234663852886e38 9.9999999999999994e38,3.4028234663853237e38 5.9000000000000347e39)');
+EXECUTE knn_order('clamped', 'POINT(0 1.000000000000001e39)', 1);
+DEALLOCATE knn_order;
+DROP TABLE knn_rounding;
+
 -- create table
 CREATE TABLE knn_recheck_geog(gid serial primary key, geog geography);
 INSERT INTO knn_recheck_geog(gid,geog)
