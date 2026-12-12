@@ -506,6 +506,20 @@ FROM (
 ) foo
 ORDER BY uniontype, y, x;
 
+-- Each result must leave the accumulated bands available for the next row.
+WITH samples AS (
+	SELECT n, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1.0),
+		'64BF'::text, n, -9999) AS rast
+	FROM generate_series(1, 4) n
+)
+SELECT 'running', n, ST_Value(ST_Union(rast, 'SUM') OVER w, 1, 1),
+	ST_Value(ST_Union(rast, 'COUNT') OVER w, 1, 1),
+	ST_Value(ST_Union(rast, 'MEAN') OVER w, 1, 1),
+	ST_Value(ST_Union(rast, 'RANGE') OVER w, 1, 1)
+FROM samples
+WINDOW w AS (ORDER BY n ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+ORDER BY n;
+
 -- Some toxic input
 SELECT 'none', ST_Union(r) from ( select null::raster r where false ) f;
 SELECT 'null', ST_Union(null::raster);

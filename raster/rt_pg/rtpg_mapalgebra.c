@@ -2748,7 +2748,9 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				POSTGIS_RT_DEBUG(4, "Processing arg 3 as UNION type");
 				nbnodata = 1;
 
+				MemoryContextSwitchTo(oldcontext);
 				utypename = text_to_cstring(PG_GETARG_TEXT_P(2));
+				MemoryContextSwitchTo(aggcontext);
 				utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
 				POSTGIS_RT_DEBUGF(4, "Union type: %s", utypename);
 
@@ -2900,7 +2902,9 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 		/* bandarg is only set when the band argument is not NULL */
 		if (nargs > 3 && !PG_ARGISNULL(3) && iwr->numband > 0)
 		{
+			MemoryContextSwitchTo(oldcontext);
 			utypename = text_to_cstring(PG_GETARG_TEXT_P(3));
+			MemoryContextSwitchTo(aggcontext);
 			utype = rtpg_uniontype_index_from_name(rtpg_strtoupper(utypename));
 			iwr->bandarg[0].uniontype = utype;
 			POSTGIS_RT_DEBUGF(4, "Union type: %s", utypename);
@@ -3361,9 +3365,10 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	}
 
 	pfree(itrset);
-	if (raster != NULL)
+	if (raster)
 	{
-		rt_raster_destroy(raster);
+		/* Deserialized bands belong to this input, including any loaded data. */
+		rt_raster_destroy_with_bands(raster);
 		PG_FREE_IF_COPY(pgraster, 1);
 	}
 
