@@ -240,6 +240,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           as its shell, or nearer (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
+ - GT-1384, [raster] Fix incorrect ST_Quantile results when a pixel value
+          is -1 (Darafei Praliaskouski)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
