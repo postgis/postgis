@@ -863,7 +863,7 @@ DROP TABLE upgrade_test.populated_mv_base;
 -- Unsafe function arg default & BEGIN ATOMIC SQL function (PG 14+).
 CREATE FUNCTION upgrade_test.fn_unsafe_tg_default(
 	tg topology.topogeometry DEFAULT '(1,1,7,1)'::topology.topogeometry)
-RETURNS bigint LANGUAGE sql AS $$ SELECT (tg).id; $$;
+RETURNS bigint LANGUAGE sql AS $$ SELECT (tg).id::bigint; $$;
 SELECT upgrade_test.assert_upgrade_refusal('upgrade_test.fn_unsafe_tg_default');
 DROP FUNCTION upgrade_test.fn_unsafe_tg_default(topology.topogeometry);
 
