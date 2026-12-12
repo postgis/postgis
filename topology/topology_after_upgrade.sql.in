@@ -97,3 +97,5 @@ BEGIN
   END LOOP;
 END;
 $$ LANGUAGE 'plpgsql';
+
+#include "sql/topogeometry/geometry_search_path.sql.in"
