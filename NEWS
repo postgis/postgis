@@ -109,6 +109,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
  - #1224, GT-408, [topology] Add SQL/MM ST_ValidateTopoGeo entrypoint
           (Darafei Praliaskouski)
+ - #2086, GT-1372, [topology] EdgeMerge joins signed walks through degree-two
+          nodes while retaining the starting node and signed edge ID
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4942, GT-387, [topology] Add RecomputeEdgeLinking repair function
           (Darafei Praliaskouski)
  - #1844, GT-383, [topology] Add DropOrphanedTopoGeometries cleanup helper
