@@ -77,7 +77,8 @@ BEGIN
         EXCEPTION
         WHEN OTHERS THEN -- }{
             GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-            IF SQLSTATE = '2BP01' THEN
+            -- Extension ownership can raise 2BP01 without a dependency DETAIL.
+            IF SQLSTATE = '2BP01' AND detail IS NOT NULL AND detail <> '' THEN
                 -- The old name and argument types cannot identify a compatible replacement.
                 hint = 'Update or drop the dependent objects listed in DETAIL, then upgrade again.';
             ELSE
