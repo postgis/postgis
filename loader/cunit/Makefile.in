@@ -101,13 +101,13 @@ endif
 # Build the main unit test executable
 cu_tester: $(LOADER_OBJS) $(OBJS)
 	$(LIBTOOL) --mode=link \
-	$(CC) $(CFLAGS) $^ -o $@ $(LIBLWGEOM) $(LDFLAGS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LIBLWGEOM) $(LDFLAGS) @SHP2PGSQL_ZIP_LIBS@
 
 # Command to build each of the .o files
 $(OBJS): %.o: %.c
 	$(CC) $(CFLAGS) $(CUNIT_CPPFLAGS) $(PGSQL_FE_CPPFLAGS) -c -o $@ $<
 
-cu_shp2pgsql.o: ../shp2pgsql-core.h ../loader_actions.h
+cu_shp2pgsql.o: ../shp2pgsql-core.h ../loader_actions.h $(top_builddir)/postgis_config.h
 
 # Clean target
 clean:

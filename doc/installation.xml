@@ -525,6 +525,14 @@ sh autogen.sh
     </varlistentry>
 
     <varlistentry>
+      <term><option>--without-shp2pgsql-zip</option></term>
+      <listitem>
+      <para>Build <command>shp2pgsql</command> without its GDAL dependency.
+        By default, builds with raster support use GDAL to read local ZIP
+        archives. <option>--without-raster</option> also disables ZIP input.</para>
+      </listitem>
+    </varlistentry>
+    <varlistentry>
       <term><option>--without-raster</option></term>
       <listitem>
       <para>

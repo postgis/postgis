@@ -1761,6 +1761,23 @@ fi
 
 
 dnl ===========================================================================
+dnl ZIP input for shp2pgsql uses the raster build's GDAL dependency.
+dnl ===========================================================================
+AC_ARG_WITH([shp2pgsql-zip],
+	AS_HELP_STRING([--without-shp2pgsql-zip], [Disable ZIP input in shp2pgsql (enabled by default with raster support)]),
+	[], [AS_IF([test "x$RASTER" = "xraster"], [with_shp2pgsql_zip=yes], [with_shp2pgsql_zip=no])])
+if test "x$with_shp2pgsql_zip" = "xyes"; then
+	if test "x$RASTER" != "xraster"; then
+		AC_MSG_ERROR([--with-shp2pgsql-zip requires raster support])
+	fi
+	AC_DEFINE([HAVE_SHP2PGSQL_ZIP], [1], [Define to enable ZIP input in shp2pgsql])
+	SHP2PGSQL_ZIP_CFLAGS="$LIBGDAL_CFLAGS"
+	SHP2PGSQL_ZIP_LIBS="$LIBGDAL_LDFLAGS $LIBGDAL_DEPLIBS_LDFLAGS"
+fi
+AC_SUBST([SHP2PGSQL_ZIP_CFLAGS])
+AC_SUBST([SHP2PGSQL_ZIP_LIBS])
+
+dnl ===========================================================================
 dnl Deps folder
 dnl ===========================================================================
 
@@ -2074,6 +2091,7 @@ if test "x$TOPOLOGY" = "xtopology"; then
 else
     AC_MSG_RESULT([  PostGIS Topology:                   disabled])
 fi
+AC_MSG_RESULT([  shp2pgsql ZIP input:                ${with_shp2pgsql_zip}])
 AC_MSG_RESULT([  Doc visual examples:                ${VISUAL_EXAMPLES}])
 if test "x$SFCGAL" = "xsfcgal"; then
     AC_MSG_RESULT([  SFCGAL support:                     enabled])

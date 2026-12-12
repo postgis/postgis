@@ -14,6 +14,10 @@
  *
  **********************************************************************/
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "../postgis_config.h"
 
 #include <errno.h>
@@ -22,6 +26,11 @@
 #include <stdlib.h>
 #include <strings.h>
 #include <ctype.h>
+
+#ifdef HAVE_SHP2PGSQL_ZIP
+#include <cpl_string.h>
+#include <cpl_vsi.h>
+#endif
 
 #include "shp2pgsql-core.h"
 #include "../liblwgeom/liblwgeom.h"
@@ -76,6 +85,106 @@ shp_loader_is_zip_archive(const char *filename)
 	ext = strrchr(basename, '.');
 	return ext && strcasecmp(ext, ".zip") == 0;
 }
+
+#ifdef HAVE_SHP2PGSQL_ZIP
+/* Shapelib keeps a copy of the hooks with each open handle. */
+static SAFile
+zip_open(const char *name, const char *access)
+{ return (SAFile)VSIFOpenL(name, access); }
+
+static SAOffset
+zip_read(void *buf, SAOffset size, SAOffset count, SAFile file)
+{ return VSIFReadL(buf, size, count, (VSILFILE *)file); }
+
+static SAOffset
+zip_seek(SAFile file, SAOffset offset, int whence)
+{ return VSIFSeekL((VSILFILE *)file, offset, whence); }
+
+static SAOffset
+zip_tell(SAFile file)
+{ return (SAOffset)VSIFTellL((VSILFILE *)file); }
+
+static int
+zip_close(SAFile file)
+{ return VSIFCloseL((VSILFILE *)file); }
+
+/* Select a single layer without unpacking any archive member to disk.
+ * Let Shapelib resolve the sidecars relative to that layer as usual. */
+static int
+open_zip_layer(SHPLOADERSTATE *state)
+{
+	const char *filename = state->config->shp_file;
+	const char *suffix = state->config->readshape ? ".shp" : ".dbf";
+	const char *member = NULL;
+	char **entries;
+	char *root, *path;
+	int matches = 0;
+	SAHooks hooks;
+	struct stat st;
+
+	if (stat(filename, &st) != 0 || !S_ISREG(st.st_mode))
+	{
+		snprintf(state->message, SHPLOADERMSGLEN, _("%s: expected a local .zip archive."), filename);
+		return SHPLOADERERR;
+	}
+	if (asprintf(&root, "/vsizip/{%s}", filename) < 0)
+	{
+		snprintf(state->message, SHPLOADERMSGLEN, _("Unable to allocate memory for archive path."));
+		return SHPLOADERERR;
+	}
+	entries = VSIReadDirRecursive(root);
+	for (int i = 0; entries && entries[i]; i++)
+	{
+		const char *ext = strrchr(entries[i], '.');
+		if (!ext || strcasecmp(ext, suffix) != 0)
+			continue;
+		member = entries[i];
+		matches++;
+	}
+	if (matches != 1)
+	{
+		snprintf(state->message,
+			 SHPLOADERMSGLEN,
+			 matches ? _("%s: multiple %s files in .zip archive. Unpack the desired layer first.")
+				 : _("%s: no readable %s file in .zip archive."),
+			 filename,
+			 suffix);
+		CSLDestroy(entries);
+		free(root);
+		return SHPLOADERERR;
+	}
+	if (asprintf(&path, "%s/%s", root, member) < 0)
+		path = NULL;
+	CSLDestroy(entries);
+	free(root);
+	if (!path)
+	{
+		snprintf(state->message, SHPLOADERMSGLEN, _("Unable to allocate memory for archive path."));
+		return SHPLOADERERR;
+	}
+
+	SASetupDefaultHooks(&hooks);
+	hooks.FOpen = zip_open;
+	hooks.FRead = zip_read;
+	hooks.FSeek = zip_seek;
+	hooks.FTell = zip_tell;
+	hooks.FClose = zip_close;
+	if (state->config->readshape)
+		state->hSHPHandle = SHPOpenLL(path, "rb", &hooks);
+	state->hDBFHandle = DBFOpenLL(path, "rb", &hooks);
+	free(path);
+
+	if (state->config->readshape && !state->hSHPHandle)
+	{
+		snprintf(state->message,
+			 SHPLOADERMSGLEN,
+			 _("%s: could not open .shp and .shx files in .zip archive."),
+			 filename);
+		return SHPLOADERERR;
+	}
+	return SHPLOADEROK;
+}
+#endif
 
 /* Return allocated string containing UTF8 string converted from encoding fromcode */
 static int
@@ -1334,43 +1443,49 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 
 	if (shp_loader_is_zip_archive(state->config->shp_file))
 	{
+#ifdef HAVE_SHP2PGSQL_ZIP
+		if (open_zip_layer(state) != SHPLOADEROK)
+			return SHPLOADERERR;
+#else
 		snprintf(state->message,
 			 SHPLOADERMSGLEN,
 			 _("%s: shp2pgsql does not read .zip archives; unpack the .shp, .shx, and .dbf files first."),
 			 state->config->shp_file);
 		return SHPLOADERERR;
+#endif
 	}
-
-	/* If we are reading the entire shapefile, open it */
-	if (state->config->readshape == 1)
+	else
 	{
-		state->hSHPHandle = SHPOpen(state->config->shp_file, "rb");
-
-		if (state->hSHPHandle == NULL)
+		if (state->config->readshape == 1)
 		{
-			if (state->config->topology)
+			state->hSHPHandle = SHPOpen(state->config->shp_file, "rb");
+
+			if (!state->hSHPHandle)
 			{
+				if (state->config->topology)
+				{
+					snprintf(
+					    state->message,
+					    SHPLOADERMSGLEN,
+					    _("%s: topology loading requires readable shape (.shp) and index files (.shx)."),
+					    state->config->shp_file);
+					return SHPLOADERERR;
+				}
+
 				snprintf(
 				    state->message,
 				    SHPLOADERMSGLEN,
-				    _("%s: topology loading requires readable shape (.shp) and index files (.shx)."),
+				    _("%s: shape (.shp) or index files (.shx) can not be opened, will just import attribute data."),
 				    state->config->shp_file);
-				return SHPLOADERERR;
+				state->config->readshape = 0;
+
+				ret = SHPLOADERWARN;
 			}
-
-			snprintf(
-			    state->message,
-			    SHPLOADERMSGLEN,
-			    _("%s: shape (.shp) or index files (.shx) can not be opened, will just import attribute data."),
-			    state->config->shp_file);
-			state->config->readshape = 0;
-
-			ret = SHPLOADERWARN;
 		}
-	}
 
-	/* Open the DBF (attributes) file */
-	state->hDBFHandle = DBFOpen(state->config->shp_file, "rb");
+		/* Open the DBF (attributes) file */
+		state->hDBFHandle = DBFOpen(state->config->shp_file, "rb");
+	}
 	if ((state->hSHPHandle == NULL && state->config->readshape == 1) || state->hDBFHandle == NULL)
 	{
 		snprintf(state->message,

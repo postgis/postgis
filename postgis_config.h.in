@@ -83,6 +83,9 @@
 /* SFCGAL library version at build time */
 #undef POSTGIS_SFCGAL_VERSION
 
+/* Define to enable ZIP input in shp2pgsql */
+#undef HAVE_SHP2PGSQL_ZIP
+
 /* GDAL library version */
 #undef POSTGIS_GDAL_VERSION
 
