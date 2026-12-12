@@ -191,3 +191,4 @@ R2.d|396
 tile-box|t
 tile-unclipped|t
 tile-multipoint|t
+tile-clipped-line|LINESTRING(0 9,5 8,10 4)|t|t

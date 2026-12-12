@@ -945,3 +945,5 @@ SELECT 'tile-unclipped', g && ST_StartPoint(g)
 FROM (SELECT ST_AsMVTGeom('LINESTRING(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10, 0, false) AS g) AS t;
 SELECT 'tile-multipoint', g && ST_GeometryN(g, 1)
 FROM (SELECT ST_AsMVTGeom('MULTIPOINT(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10, 0, false) AS g) AS t;
+SELECT 'tile-clipped-line', ST_AsText(g), g && ST_StartPoint(g), g && ST_EndPoint(g)
+FROM (SELECT ST_AsMVTGeom('LINESTRING(-4 1.25,5.25 2.35,12 7.6)', 'BOX(0 0,10 10)', 10, 0, true) AS g) AS t;

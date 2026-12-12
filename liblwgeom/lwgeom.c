@@ -2044,7 +2044,7 @@ gbox_swap_zm(GBOX *box)
 }
 
 static void
-lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool linear)
+lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool swap_cached_zm)
 {
 	LWCOLLECTION *col;
 	LWPOLY *poly;
@@ -2104,7 +2104,7 @@ lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool linear)
 		col = (LWCOLLECTION *) in;
 		for (i=0; i<col->ngeoms; i++)
 		{
-			lwgeom_swap_ordinates_internal(col->geoms[i], o1, o2, linear);
+			lwgeom_swap_ordinates_internal(col->geoms[i], o1, o2, swap_cached_zm);
 		}
 		break;
 
@@ -2122,7 +2122,7 @@ lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool linear)
 	 * rather than moving it onto an axis that spatial indexes use. */
 	if (o1 < LWORD_Z || o2 < LWORD_Z)
 		lwgeom_refresh_bbox(in);
-	else if (linear && o1 != o2 && !gbox_swap_zm(in->bbox))
+	else if (swap_cached_zm && !gbox_swap_zm(in->bbox))
 		lwgeom_drop_bbox(in);
 }
 
@@ -2131,7 +2131,9 @@ lwgeom_swap_ordinates(LWGEOM *in, LWORD o1, LWORD o2)
 {
 	if (!in)
 		return;
-	lwgeom_swap_ordinates_internal(in, o1, o2, !lwgeom_has_arc(in));
+	/* Only Z/M swaps need to classify the geometry tree. */
+	const bool swap_cached_zm = o1 >= LWORD_Z && o2 >= LWORD_Z && o1 != o2 && !lwgeom_has_arc(in);
+	lwgeom_swap_ordinates_internal(in, o1, o2, swap_cached_zm);
 }
 
 void lwgeom_set_srid(LWGEOM *geom, int32_t srid)
@@ -3404,8 +3406,10 @@ lwgeom_trim_bits_linear(LWGEOM *geom, int32_t prec_x, int32_t prec_y, int32_t pr
 		ptarray_trim_bits(lwgeom_as_lwpoint(geom)->point, prec_x, prec_y, prec_z, prec_m);
 		break;
 	case LINETYPE:
+		ptarray_trim_bits(lwgeom_as_lwline(geom)->points, prec_x, prec_y, prec_z, prec_m);
+		break;
 	case TRIANGLETYPE:
-		ptarray_trim_bits(((LWLINE *)geom)->points, prec_x, prec_y, prec_z, prec_m);
+		ptarray_trim_bits(lwgeom_as_lwtriangle(geom)->points, prec_x, prec_y, prec_z, prec_m);
 		break;
 	default: {
 		LWCOLLECTION *col = lwgeom_as_lwcollection(geom);
