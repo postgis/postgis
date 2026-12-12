@@ -119,14 +119,15 @@ else
 	export MINGHOST=i686-w64-mingw32
 fi;
 
-#needed for proj.db to be found during cunit - for some reason on winnie it doesn't set
+# Use the data from the selected PROJ build for tests and packaging.
 if [ -d "${PROJECTS}/proj/rel-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}/share/proj" ]; then
-export PROJ_LIB=${PROJECTS}/proj/rel-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}/share/proj
-export PROJ_PATH=${PROJECTS}/proj/rel-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}
+	export PROJ_PATH=${PROJECTS}/proj/rel-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}
 else
-export PROJ_LIB=${PROJECTS}/proj/rel-proj-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}/share/proj
-export PROJ_PATH=${PROJECTS}/proj/rel-proj-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}
+	export PROJ_PATH=${PROJECTS}/proj/rel-proj-${PROJ_VER}w${OS_BUILD}${GCC_TYPE}
 fi
+export PROJ_DATA="${PROJ_PATH}/share/proj"
+# Older PROJ releases still use the previous name.
+export PROJ_LIB="$PROJ_DATA"
 
 #export PG_VER=9.2beta2
 export PGWINVER=${PG_VER}edb
