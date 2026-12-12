@@ -62,8 +62,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
- - GT-177, #2862, [topology] Allow deferring primitive face foreign keys
-          (Sandro Santilli)
+ - #2862, GT-1414, GT-177, [topology] Allow deferring face foreign keys
+          (Sandro Santilli, Darafei Praliaskouski)
  - GT-1285, GH-954, #534, ST_AddGeometry appends to an existing collection
           (reported by James Chamberlain; fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
