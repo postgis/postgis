@@ -93,6 +93,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
           inputs (Darafei Praliaskouski)
+ - #6123, GT-1367, ST_MakeSimple nodes linework and splits loops at junctions
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #5624, GT-1278, Add postgis_full_version_json for structured version output
           (Darafei Praliaskouski)
  - #3044, GT-1222, GH-1075, [raster] Align raster tiles to a map coordinate

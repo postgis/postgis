@@ -284,3 +284,78 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	return (LWGEOM*)lines;
 }
 
+/*
+ * Noding alone does not ensure simplicity. A closed component has no
+ * boundary, so even a second line ending at its start makes the collection
+ * non-simple. Open the loop at an existing vertex to make both ends boundary
+ * points, without adding another coordinate or moving the junction.
+ */
+LWGEOM *
+lwgeom_make_simple(const LWGEOM *geom)
+{
+	LWGEOM *noded;
+	LWMLINE *lines;
+	uint32_t count;
+
+	if (geom->type != LINETYPE && geom->type != MULTILINETYPE)
+	{
+		lwerror("Expected a LineString or MultiLineString");
+		return NULL;
+	}
+	if (lwgeom_has_m(geom))
+	{
+		lwerror("Measured lines are not supported by ST_MakeSimple");
+		return NULL;
+	}
+	if (lwgeom_is_empty(geom))
+		return lwgeom_clone_deep(geom);
+	if (!lwgeom_isfinite(geom))
+	{
+		lwerror("ST_MakeSimple requires finite coordinates");
+		return NULL;
+	}
+
+	noded = lwgeom_unaryunion(geom);
+	if (!noded)
+		return NULL;
+
+	/* A collapse can yield points or an empty line without the input Z flag. */
+	if (noded->type == POINTTYPE || noded->type == MULTIPOINTTYPE || lwgeom_is_empty(noded))
+	{
+		lwgeom_free(noded);
+		return lwgeom_construct_empty(LINETYPE, geom->srid, lwgeom_has_z(geom), 0);
+	}
+	/* Test simplicity on the linework alone. In a mixed collection GEOS
+	 * tests each line separately and can miss a loop at a junction. */
+	if (noded->type == COLLECTIONTYPE)
+	{
+		LWCOLLECTION *linear = lwcollection_extract(lwgeom_as_lwcollection(noded), LINETYPE);
+		/* The extracted lines share coordinates. Opening loops needs a writable copy. */
+		LWGEOM *result = lwgeom_homogenize(lwcollection_as_lwgeom(linear));
+		lwcollection_free(linear);
+		lwgeom_free(noded);
+		noded = result;
+	}
+
+	lines = lwgeom_as_lwmline(noded);
+	if (!lines || lwgeom_is_simple(noded))
+		return noded;
+
+	count = lines->ngeoms;
+	for (uint32_t i = 0; i < count; i++)
+	{
+		LWLINE *line = lines->geoms[i];
+		POINTARRAY *pa = line->points;
+		POINTARRAY *first;
+
+		LW_ON_INTERRUPT(lwgeom_free(noded); return NULL);
+		if (pa->npoints < 4 || !ptarray_is_closed_2d(pa))
+			continue;
+
+		first = ptarray_construct_copy_data(FLAGS_GET_Z(pa->flags), 0, 2, getPoint_internal(pa, 0));
+		ptarray_remove_point(pa, 0);
+		lwgeom_drop_bbox(lwline_as_lwgeom(line));
+		lwmline_add_lwline(lines, lwline_construct(geom->srid, NULL, first));
+	}
+	return noded;
+}

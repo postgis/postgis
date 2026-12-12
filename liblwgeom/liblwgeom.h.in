@@ -2615,6 +2615,9 @@ LWGEOM* lwgeom_make_valid_params(LWGEOM* geom, char *make_valid_params);
  */
 LWGEOM* lwgeom_split(const LWGEOM* lwgeom_in, const LWGEOM* blade_in);
 
+/** Return simple linework by noding, dissolving and opening incident loops. */
+LWGEOM *lwgeom_make_simple(const LWGEOM *geom);
+
 /*
  * Fully node a set of linestrings, using the least nodes preserving
  * all the input ones.

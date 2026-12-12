@@ -4666,6 +4666,13 @@ CREATE OR REPLACE FUNCTION ST_RelateMatch(text, text)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeSimple(geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_MakeSimple'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 --------------------------------------------------------------------------------
 -- ST_Node
 --------------------------------------------------------------------------------
