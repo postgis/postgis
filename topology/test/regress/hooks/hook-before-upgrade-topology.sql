@@ -1221,3 +1221,7 @@ END
 $chain_dag_setup$;
 
 ALTER TABLE topology.layer DROP CONSTRAINT IF EXISTS layer_child_fkey;
+
+-- #4862: the view keeps the pre-upgrade function OID.
+CREATE VIEW upgrade_test.validation_issues AS
+SELECT error FROM topology.ValidateTopology('upgrade_test');

@@ -1,6 +1,11 @@
 \set VERBOSITY terse
 set client_min_messages to ERROR;
 
+-- #4862: validation returns the same columns without a named composite.
+SELECT pg_get_function_result('topology.ValidateTopology(varchar, geometry)'::regprocedure);
+SELECT pg_get_function_result('topology.ST_ValidateTopoGeo(varchar, geometry)'::regprocedure);
+SELECT * FROM topology._CheckEdgeLinking(4294967298, -4294967297, 0, 0);
+
 -- TODO: merge legacy_validate.sql here
 
 -- See ticket #1789
