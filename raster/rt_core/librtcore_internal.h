@@ -51,4 +51,6 @@ bool rt_band_write_masked(rt_band dst,
 			  bool all_nodata,
 			  bool *nodata_exhausted);
 
+void *rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *));
+
 #endif /* LIBRTCORE_INTERNAL_H_INCLUDED */

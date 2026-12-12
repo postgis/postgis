@@ -103,6 +103,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_fromgdalraster \
 	$(top_srcdir)/raster/test/regress/rt_asgdalraster \
 	$(top_srcdir)/raster/test/regress/rt_astiff \
+	$(top_srcdir)/raster/test/regress/rt_astiffpages \
 	$(top_srcdir)/raster/test/regress/rt_asjpeg \
 	$(top_srcdir)/raster/test/regress/rt_aspng \
 	$(top_srcdir)/raster/test/regress/rt_asapng \

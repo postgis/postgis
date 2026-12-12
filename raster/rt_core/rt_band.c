@@ -604,6 +604,60 @@ rt_band_get_data(rt_band band)
 		return band->data.mem;
 }
 
+typedef struct rt_offline_datasets {
+	GDALDatasetH source;
+	VRTDatasetH view;
+} rt_offline_datasets;
+
+static void
+rt_close_offline_datasets(void *arg)
+{
+	rt_offline_datasets *datasets = arg;
+
+	if (!datasets->view && !datasets->source)
+		return;
+
+	/* Release the VRT's reference before closing its source. */
+	CPLPushErrorHandler(CPLQuietErrorHandler);
+	if (datasets->view)
+		GDALClose(datasets->view);
+	if (datasets->source)
+		GDALClose(datasets->source);
+	CPLPopErrorHandler();
+	datasets->view = NULL;
+	datasets->source = NULL;
+}
+
+static bool
+rt_build_offline_view(rt_band band, rt_offline_datasets *datasets, double ogt[6], const double offset[2])
+{
+	VRTSourcedRasterBandH hbandDst;
+
+	datasets->view = VRTCreate(band->width, band->height);
+	if (!datasets->view || GDALSetGeoTransform(datasets->view, ogt) != CE_None ||
+	    GDALAddBand(datasets->view, rt_util_pixtype_to_gdal_datatype(band->pixtype), NULL) != CE_None)
+		return false;
+
+	hbandDst = (VRTSourcedRasterBandH)GDALGetRasterBand(datasets->view, 1);
+	if (!hbandDst || (band->hasnodata && GDALSetRasterNoDataValue(hbandDst, band->nodataval) != CE_None) ||
+	    VRTAddSimpleSource(hbandDst,
+			       GDALGetRasterBand(datasets->source, band->data.offline.bandNum + 1),
+			       fabs(offset[0]),
+			       fabs(offset[1]),
+			       band->width,
+			       band->height,
+			       0,
+			       0,
+			       band->width,
+			       band->height,
+			       "near",
+			       VRT_NODATA_UNSET) != CE_None)
+		return false;
+
+	VRTFlushCache(datasets->view);
+	return true;
+}
+
 /**
  * Load offline band's data.  Loaded data is internally owned
  * and should not be released by the caller.  Data will be
@@ -616,10 +670,9 @@ rt_band_get_data(rt_band band)
 bool
 rt_band_load_offline_data(rt_band band)
 {
-	GDALDatasetH hdsSrc = NULL;
+	rt_offline_datasets local = {0};
+	rt_offline_datasets *datasets;
 	int nband = 0;
-	VRTDatasetH hdsDst = NULL;
-	VRTSourcedRasterBandH hbandDst = NULL;
 	double ogt[6] = {0};
 	double offset[2] = {0};
 
@@ -649,26 +702,28 @@ rt_band_load_offline_data(rt_band band)
 		return false;
 	}
 
+	/* Register before opening either dataset so PostgreSQL ERROR can release both. */
+	datasets = rt_register_cleanup(&local, sizeof(local), rt_close_offline_datasets);
 	rt_util_gdal_register_all(0);
-	hdsSrc = rt_util_gdal_open_outdb(band->data.offline.path, GA_ReadOnly, 1);
-	if (hdsSrc == NULL)
+	datasets->source = rt_util_gdal_open_outdb(band->data.offline.path, GA_ReadOnly, 1);
+	if (datasets->source == NULL)
 	{
 		rterror("Cannot open offline raster: %s", band->data.offline.path);
 		return false;
 	}
 
 	/* # of bands */
-	nband = GDALGetRasterCount(hdsSrc);
+	nband = GDALGetRasterCount(datasets->source);
 	if (!nband)
 	{
-		GDALClose(hdsSrc);
+		rt_close_offline_datasets(datasets);
 		rterror("No bands found in offline raster: %s", band->data.offline.path);
 		return false;
 	}
 	/* bandNum is 0-based */
 	else if (band->data.offline.bandNum + 1 > nband)
 	{
-		GDALClose(hdsSrc);
+		rt_close_offline_datasets(datasets);
 		rterror("Specified band %d not found in offline raster: %s",
 			band->data.offline.bandNum,
 			band->data.offline.path);
@@ -676,7 +731,7 @@ rt_band_load_offline_data(rt_band band)
 	}
 
 	/* get offline raster's geotransform */
-	if (GDALGetGeoTransform(hdsSrc, ogt) != CE_None)
+	if (GDALGetGeoTransform(datasets->source, ogt) != CE_None)
 	{
 		RASTER_DEBUG(4, "Using default geotransform matrix (0, 1, 0, 0, 0, -1)");
 		ogt[0] = 0;
@@ -693,7 +748,7 @@ rt_band_load_offline_data(rt_band band)
 	_rast = rt_raster_new(1, 1);
 	if (!_rast)
 	{
-		GDALClose(hdsSrc);
+		rt_close_offline_datasets(datasets);
 		rterror("Could not allocate raster for alignment check");
 		return false;
 	}
@@ -713,7 +768,7 @@ rt_band_load_offline_data(rt_band band)
 		if (same_lin && (!GDALInvGeoTransform(gt, igt) || !GDALInvGeoTransform(ogt, oigt)))
 		{
 			rt_raster_destroy(_rast);
-			GDALClose(hdsSrc);
+			rt_close_offline_datasets(datasets);
 			rterror("Could not test alignment of in-db representation of out-db raster");
 			return false;
 		}
@@ -726,7 +781,7 @@ rt_band_load_offline_data(rt_band band)
 	{
 		if (!reason)
 		{
-			GDALClose(hdsSrc);
+			rt_close_offline_datasets(datasets);
 			rterror("Could not test alignment of in-db representation of out-db raster");
 			return false;
 		}
@@ -741,7 +796,7 @@ rt_band_load_offline_data(rt_band band)
 		if (!GDALInvGeoTransform(gt, igt) ||
 		    !rt_raster_geopoint_to_cell(band->raster, ogt[0], ogt[3], &(offset[0]), &(offset[1]), igt))
 		{
-			GDALClose(hdsSrc);
+			rt_close_offline_datasets(datasets);
 			rterror("Could not get offsets of out-db raster");
 			return false;
 		}
@@ -749,49 +804,16 @@ rt_band_load_offline_data(rt_band band)
 
 	RASTER_DEBUGF(4, "offsets: (%f, %f)", offset[0], offset[1]);
 
-	/* create VRT dataset */
-	hdsDst = VRTCreate(band->width, band->height);
-	GDALSetGeoTransform(hdsDst, ogt);
-	/*
-	GDALSetDescription(hdsDst, "/tmp/offline.vrt");
-	*/
-
-	/* add band as simple sources */
-	GDALAddBand(hdsDst, rt_util_pixtype_to_gdal_datatype(band->pixtype), NULL);
-	hbandDst = (VRTSourcedRasterBandH)GDALGetRasterBand(hdsDst, 1);
-
-	if (band->hasnodata)
-		GDALSetRasterNoDataValue(hbandDst, band->nodataval);
-
-	VRTAddSimpleSource(hbandDst,
-			   GDALGetRasterBand(hdsSrc, band->data.offline.bandNum + 1),
-			   fabs(offset[0]),
-			   fabs(offset[1]),
-			   band->width,
-			   band->height,
-			   0,
-			   0,
-			   band->width,
-			   band->height,
-			   "near",
-			   VRT_NODATA_UNSET);
-
-	/* make sure VRT reflects all changes */
-	VRTFlushCache(hdsDst);
-
-	/* convert VRT dataset to rt_raster */
-	_rast = rt_raster_from_gdal_dataset(hdsDst);
-
-	GDALClose(hdsDst);
-	GDALClose(hdsSrc);
-	/*
+	/* Build the view and read it while both handles are registered. */
+	if (!rt_build_offline_view(band, datasets, ogt, offset))
 	{
-		FILE *fp;
-		fp = fopen("/tmp/gdal_open_files.log", "w");
-		GDALDumpOpenDatasets(fp);
-		fclose(fp);
+		rt_close_offline_datasets(datasets);
+		rterror("Cannot create a GDAL view for offline raster: %s", band->data.offline.path);
+		return false;
 	}
-	*/
+
+	_rast = rt_raster_from_gdal_dataset(datasets->view);
+	rt_close_offline_datasets(datasets);
 
 	if (_rast == NULL)
 	{

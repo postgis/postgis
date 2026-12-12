@@ -111,6 +111,7 @@ struct rt_context_t {
     rt_message_handler warn;
     rt_message_handler info;
     rt_options options;
+    rt_cleanup_registrar register_cleanup;
 };
 
 /* Static variable, to be used for all rt_core functions */
@@ -141,6 +142,7 @@ rt_install_default_allocators(void)
     ctx_t.info = default_rt_info_handler;
     ctx_t.warn = default_rt_warning_handler;
     ctx_t.options = default_rt_options;
+    ctx_t.register_cleanup = NULL;
 }
 
 
@@ -173,6 +175,20 @@ rt_set_handlers_options(rt_allocator allocator, rt_reallocator reallocator,
     ctx_t.warn = warning_handler;
 
     ctx_t.options = options_handler;
+}
+
+void
+rt_set_cleanup_registrar(rt_cleanup_registrar registrar)
+{
+    ctx_t.register_cleanup = registrar;
+}
+
+void *
+rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *))
+{
+    if (ctx_t.register_cleanup)
+        return ctx_t.register_cleanup(state, size, cleanup);
+    return state;
 }
 
 /**

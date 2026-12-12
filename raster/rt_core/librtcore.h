@@ -330,6 +330,10 @@ void rt_set_handlers_options(rt_allocator allocator,
 			     rt_message_handler warning_handler,
 			     rt_options options_handler);
 
+/* Give hosts with nonlocal errors a way to own cleanup state. */
+typedef void *(*rt_cleanup_registrar)(const void *state, size_t size, void (*cleanup)(void *));
+void rt_set_cleanup_registrar(rt_cleanup_registrar registrar);
+
 /*- rt_pixtype --------------------------------------------------------*/
 
 /**

@@ -2047,6 +2047,11 @@ CREATE AGGREGATE ST_AsWebP(rast raster, delay_ms integer, options text[]) (
 	PARALLEL = safe
 );
 
+CREATE OR REPLACE FUNCTION ST_AsTIFFPages(rasters raster[])
+	RETURNS bytea
+	AS 'MODULE_PATHNAME', 'RASTER_asTIFFPages'
+	LANGUAGE 'c' STABLE STRICT PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION ST_Contour(
 		rast raster,
 		bandnumber integer DEFAULT 1,
