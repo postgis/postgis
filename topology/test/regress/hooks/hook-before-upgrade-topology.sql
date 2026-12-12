@@ -33,6 +33,17 @@ VALUES
 	(100, NULL, 'POINT(0 0)'::geometry),
 	(101, NULL, 'POINT(1 0)'::geometry);
 
+-- Recreate a standard face FK from before it could be deferred.
+ALTER TABLE upgrade_edge_triggers.node
+  ALTER CONSTRAINT face_exists NOT DEFERRABLE;
+ALTER TABLE upgrade_edge_triggers.edge_data
+  ALTER CONSTRAINT left_face_exists NOT DEFERRABLE,
+  ALTER CONSTRAINT right_face_exists NOT DEFERRABLE;
+
+-- A customized constraint with the standard name must stay untouched.
+ALTER TABLE upgrade_test.node DROP CONSTRAINT face_exists;
+ALTER TABLE upgrade_test.node ADD CONSTRAINT face_exists CHECK (containing_face >= 0);
+
 -- Preserve the current values, then recreate the pre-3.6 integer composite
 -- layout and a row written with that layout for the upgrade test.
 ALTER TABLE upgrade_test.feature
@@ -1221,14 +1232,3 @@ END
 $chain_dag_setup$;
 
 ALTER TABLE topology.layer DROP CONSTRAINT IF EXISTS layer_child_fkey;
-
--- Recreate a standard face FK from before it could be deferred.
-ALTER TABLE upgrade_edge_triggers.node
-  ALTER CONSTRAINT face_exists NOT DEFERRABLE;
-ALTER TABLE upgrade_edge_triggers.edge_data
-  ALTER CONSTRAINT left_face_exists NOT DEFERRABLE,
-  ALTER CONSTRAINT right_face_exists NOT DEFERRABLE;
-
--- A customized constraint with the standard name must stay untouched.
-ALTER TABLE upgrade_test.node DROP CONSTRAINT face_exists;
-ALTER TABLE upgrade_test.node ADD CONSTRAINT face_exists CHECK (containing_face >= 0);

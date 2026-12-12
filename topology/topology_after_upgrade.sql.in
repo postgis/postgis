@@ -78,26 +78,6 @@ $BODY$ LANGUAGE 'plpgsql';
 
 DROP FUNCTION _postgis_topology_upgrade_domain_type(text, text, text, text);
 
-DO $$
-DECLARE
-  topology_name name;
-BEGIN
-  FOR topology_name IN SELECT name FROM topology.topology
-  LOOP
-    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', topology_name)) IS NULL THEN
-      RAISE WARNING 'Topology % has no edge_data table; skipping edge trigger installation', topology_name;
-      CONTINUE;
-    END IF;
-    PERFORM topology._install_edge_data_trigger(topology_name);
-    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge', topology_name)) IS NULL THEN
-      RAISE WARNING 'Topology % has no edge view; skipping edge insert rule and trigger installation', topology_name;
-      CONTINUE;
-    END IF;
-    PERFORM topology._install_edge_insert_trigger(topology_name);
-  END LOOP;
-END;
-$$ LANGUAGE 'plpgsql';
-
 -- Match the standard face foreign keys by both name and referenced columns.
 -- Some topologies have missing or customized constraints.
 DO $$
@@ -133,6 +113,26 @@ BEGIN
       'ALTER TABLE %I.%I ALTER CONSTRAINT %I DEFERRABLE INITIALLY IMMEDIATE',
       fk.topology_name, fk.table_name, fk.conname
     );
+  END LOOP;
+END;
+$$ LANGUAGE 'plpgsql';
+
+DO $$
+DECLARE
+  topology_name name;
+BEGIN
+  FOR topology_name IN SELECT name FROM topology.topology
+  LOOP
+    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge_data', topology_name)) IS NULL THEN
+      RAISE WARNING 'Topology % has no edge_data table; skipping edge trigger installation', topology_name;
+      CONTINUE;
+    END IF;
+    PERFORM topology._install_edge_data_trigger(topology_name);
+    IF pg_catalog.to_regclass(pg_catalog.format('%I.edge', topology_name)) IS NULL THEN
+      RAISE WARNING 'Topology % has no edge view; skipping edge insert rule and trigger installation', topology_name;
+      CONTINUE;
+    END IF;
+    PERFORM topology._install_edge_insert_trigger(topology_name);
   END LOOP;
 END;
 $$ LANGUAGE 'plpgsql';
