@@ -63,6 +63,7 @@ SELECT 'tt2033.start', CreateTopology('t',0,0,true) > 0;
 SELECT 'tt2033', 'E' || topogeo_addlinestring('t', 'LINESTRING(0 0 0,0 1 0,0 2 1)');
 SELECT 'tt2033', 'N' || topogeo_addpoint('t', 'POINT(0.2 1 1)', 0.5);
 SELECT 'tt2033', 'NC', node_id, ST_AsText(geom) FROM t.node ORDER BY node_id;
+SELECT 'tt2033', 'edge Z', edge_id, ST_AsText(geom) FROM t.edge_data ORDER BY edge_id;
 SELECT 'tt2033.end' || DropTopology('t');
 
 -- See https://trac.osgeo.org/postgis/ticket/5394

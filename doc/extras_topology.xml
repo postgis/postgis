@@ -1958,7 +1958,10 @@ data changes committed by other sessions (or updates queried from
 				<para>Set <varname>hasz</varname> to true to store Z coordinates.
 				It defaults to false. Connectivity is determined in XY.
 				Edges that cross in XY share a node at the crossing even when
-				their Z coordinates differ.</para>
+				their Z coordinates differ. When <xref linkend="TopoGeo_AddLineString"/>
+				splits an existing edge at a crossing, the node takes the Z
+				interpolated along that edge. Newly inserted edge endpoints
+				at the node use its Z.</para>
 
                 <para><varname>topoid</varname> optional explicit identifier (allows deterministic topology id assignment, needs to be unique)</para>
 
@@ -3154,7 +3157,8 @@ modifying the original edge and adding a new edge.
 Updates all existing joined edges and relationships accordingly.
 Returns the identifier of the newly added node.
 				</para>
-				<para>The point must be in the interior of the specified edge.
+				<para>The point must be in the interior of the specified edge in XY.
+				In a topology with Z, the split node takes the Z interpolated along the edge.
 				A nearby point can raise <literal>SQL/MM Spatial exception - point not on edge</literal>,
 				even when it was computed with <xref linkend="ST_ClosestPoint"/>.
 				To load a nearby point feature into a registered layer, use
@@ -3372,6 +3376,7 @@ Split an edge with edge id <varname>anedge</varname> by creating a
 new node with point location <varname>apoint</varname> along current
 edge, deleting the original edge and replacing it with two new edges.
 Returns the id of the new node created that joins the new edges.
+In a topology with Z, the split node takes the Z interpolated along the edge.
 Updates all existing joined edges and relationships accordingly.
 		</para>
 
