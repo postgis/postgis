@@ -1126,6 +1126,8 @@ LWGEOM_setstartm_curve(PG_FUNCTION_ARGS)
 		getPoint4d_p(pa, 0, &pt);
 		pt.m = mval;
 		ptarray_set_point4d(pa, 0, &pt);
+		if (!lwgeom_has_arc(lwgeom))
+			lwgeom_drop_bbox(lwgeom);
 	}
 
 	result = geometry_serialize(lwgeom);
@@ -1222,6 +1224,8 @@ LWGEOM_setendm_curve(PG_FUNCTION_ARGS)
 		getPoint4d_p(pa, pa->npoints - 1, &pt);
 		pt.m = mval;
 		ptarray_set_point4d(pa, pa->npoints - 1, &pt);
+		if (!lwgeom_has_arc(lwgeom))
+			lwgeom_drop_bbox(lwgeom);
 	}
 
 	result = geometry_serialize(lwgeom);
