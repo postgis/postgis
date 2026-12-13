@@ -82,7 +82,7 @@ lwgeom_has_arc(const LWGEOM *geom)
 	/* It's a collection that MAY contain an arc */
 	default:
 		col = (LWCOLLECTION *)geom;
-		for (i = 0; i < col->ngeoms; i++)
+		for (i = 0; col->geoms && i < col->ngeoms; i++)
 		{
 			if (lwgeom_has_arc(col->geoms[i]) == LW_TRUE)
 				return LW_TRUE;

@@ -259,22 +259,23 @@ _rti_warp_arg_destroy(_rti_warp_arg arg)
  * When non-zero skew values are requested, the output extent is computed
  * via rt_raster_compute_skewed_raster().
  */
-rt_raster
-rt_raster_gdal_warp(rt_raster raster,
-		    const char *src_srs,
-		    const char *dst_srs,
-		    double *scale_x,
-		    double *scale_y,
-		    int *width,
-		    int *height,
-		    double *ul_xw,
-		    double *ul_yw,
-		    double *grid_xw,
-		    double *grid_yw,
-		    double *skew_x,
-		    double *skew_y,
-		    GDALResampleAlg resample_alg,
-		    double max_err)
+static rt_raster
+_rti_raster_gdal_warp(rt_raster raster,
+		      const char *src_srs,
+		      const char *dst_srs,
+		      double *scale_x,
+		      double *scale_y,
+		      int *width,
+		      int *height,
+		      double *ul_xw,
+		      double *ul_yw,
+		      double *grid_xw,
+		      double *grid_yw,
+		      double *skew_x,
+		      double *skew_y,
+		      GDALResampleAlg resample_alg,
+		      double max_err,
+		      rt_raster exact_grid)
 {
 	CPLErr cplerr;
 	char *dst_options[] = {"SUBCLASS=VRTWarpedDataset", NULL};
@@ -391,7 +392,23 @@ rt_raster_gdal_warp(rt_raster raster,
 			return NULL;
 		}
 
-		nodata_warp = rt_raster_gdal_warp(nodata_src,
+		nodata_warp = _rti_raster_gdal_warp(nodata_src,
+						    src_srs,
+						    dst_srs,
+						    scale_x,
+						    scale_y,
+						    width,
+						    height,
+						    ul_xw,
+						    ul_yw,
+						    grid_xw,
+						    grid_yw,
+						    skew_x,
+						    skew_y,
+						    resample_alg,
+						    max_err,
+						    exact_grid);
+		data_warp = _rti_raster_gdal_warp(data_src,
 						  src_srs,
 						  dst_srs,
 						  scale_x,
@@ -405,22 +422,8 @@ rt_raster_gdal_warp(rt_raster raster,
 						  skew_x,
 						  skew_y,
 						  resample_alg,
-						  max_err);
-		data_warp = rt_raster_gdal_warp(data_src,
-						src_srs,
-						dst_srs,
-						scale_x,
-						scale_y,
-						width,
-						height,
-						ul_xw,
-						ul_yw,
-						grid_xw,
-						grid_yw,
-						skew_x,
-						skew_y,
-						resample_alg,
-						max_err);
+						  max_err,
+						  exact_grid);
 		rt_raster_destroy(nodata_src);
 		rt_raster_destroy(data_src);
 		if (!nodata_warp || !data_warp)
@@ -525,7 +528,7 @@ rt_raster_gdal_warp(rt_raster raster,
 	 * Give GDAL the affine transform explicitly for default rasters, which
 	 * dataset-based discovery may treat as ungeoreferenced.
 	 */
-	if (!src_srs && !dst_srs && rt_raster_get_srid(raster) == SRID_UNKNOWN)
+	if (!exact_grid && !src_srs && !dst_srs && rt_raster_get_srid(raster) == SRID_UNKNOWN)
 	{
 		rt_raster_get_geotransform_matrix(raster, src_gt);
 		default_geotransform = FLT_EQ(src_gt[0], 0.0) && FLT_EQ(src_gt[3], 0.0) && FLT_EQ(src_gt[1], 1.0) &&
@@ -533,6 +536,9 @@ rt_raster_gdal_warp(rt_raster raster,
 		if (default_geotransform)
 			rtwarn("Raster has default geotransform. Adjusting metadata for use of GDAL Warp API");
 	}
+
+	if (exact_grid)
+		rt_raster_get_geotransform_matrix(raster, src_gt);
 
 	/* set transform options */
 	if (arg->src.srs || arg->dst.srs)
@@ -566,6 +572,15 @@ rt_raster_gdal_warp(rt_raster raster,
 	}
 	else
 		arg->transform.option.len = 0;
+
+	/* An exact target supplies both dimensions and the full affine transform. */
+	if (exact_grid)
+	{
+		_dim[0] = rt_raster_get_width(exact_grid);
+		_dim[1] = rt_raster_get_height(exact_grid);
+		rt_raster_get_geotransform_matrix(exact_grid, _gt);
+		goto create_destination;
+	}
 
 	/* transformation object for building dst dataset */
 	arg->transform.arg.transform =
@@ -886,6 +901,7 @@ rt_raster_gdal_warp(rt_raster raster,
 	rt_raster_destroy(rast);
 	rast = NULL;
 
+create_destination:
 	RASTER_DEBUGF(3,
 		      "rt_raster_gdal_warp: Final geotransform: %f,%f,%f,%f,%f,%f",
 		      _gt[0],
@@ -992,7 +1008,7 @@ rt_raster_gdal_warp(rt_raster raster,
 
 	/* create transformation object */
 	arg->transform.arg.transform = arg->transform.arg.imgproj =
-	    default_geotransform
+	    default_geotransform || (exact_grid && !arg->src.srs && !arg->dst.srs)
 		? GDALCreateGenImgProjTransformer3(NULL, src_gt, NULL, _gt)
 		: GDALCreateGenImgProjTransformer2(arg->src.ds, arg->dst.ds, arg->transform.option.item);
 	if (!arg->transform.arg.transform)
@@ -1112,4 +1128,82 @@ rt_raster_gdal_warp(rt_raster raster,
 
 	RASTER_DEBUG(3, "rt_raster_gdal_warp: done");
 	return rast;
+}
+
+rt_raster
+rt_raster_gdal_warp(rt_raster raster,
+		    const char *src_srs,
+		    const char *dst_srs,
+		    double *scale_x,
+		    double *scale_y,
+		    int *width,
+		    int *height,
+		    double *ul_xw,
+		    double *ul_yw,
+		    double *grid_xw,
+		    double *grid_yw,
+		    double *skew_x,
+		    double *skew_y,
+		    GDALResampleAlg resample_alg,
+		    double max_err)
+{
+	return _rti_raster_gdal_warp(raster,
+				     src_srs,
+				     dst_srs,
+				     scale_x,
+				     scale_y,
+				     width,
+				     height,
+				     ul_xw,
+				     ul_yw,
+				     grid_xw,
+				     grid_yw,
+				     skew_x,
+				     skew_y,
+				     resample_alg,
+				     max_err,
+				     NULL);
+}
+
+rt_raster
+rt_raster_gdal_warp_to_grid(rt_raster raster,
+			    rt_raster grid,
+			    const char *src_srs,
+			    const char *dst_srs,
+			    GDALResampleAlg resample_alg,
+			    double max_err)
+{
+	double gt[6], inverse[6];
+
+	rt_raster_get_geotransform_matrix(grid, gt);
+	for (int i = 0; i < 6; i++)
+	{
+		if (!isfinite(gt[i]))
+		{
+			rterror("Reference raster geotransform must be finite");
+			return NULL;
+		}
+	}
+	if (!GDALInvGeoTransform(gt, inverse))
+	{
+		rterror("Reference raster geotransform is singular");
+		return NULL;
+	}
+
+	return _rti_raster_gdal_warp(raster,
+				     src_srs,
+				     dst_srs,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     NULL,
+				     resample_alg,
+				     max_err,
+				     grid);
 }
