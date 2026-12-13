@@ -2402,12 +2402,19 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 			switch (operation)
 			{
 			case RT_BLOCK_SUM:
-				/* long double may be double, so scale and compensate finite sums. */
+			case RT_BLOCK_MEAN:
+				/*
+				 * Some platforms use double for long double. Sum in units of
+				 * the largest magnitude so partial sums cannot overflow.
+				 * Keep Neumaier's correction in the same units across rescaling.
+				 */
 				if (!isfinite(value) || !isfinite(sum))
 					sum += value;
 				else if (value != 0)
 				{
 					double magnitude = fabs(value);
+					long double scaled, next;
+
 					if (magnitude > scale)
 					{
 						long double ratio = (long double)scale / magnitude;
@@ -2415,28 +2422,13 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 						correction *= ratio;
 						scale = magnitude;
 					}
-					long double scaled = (long double)value / scale;
-					long double next = sum + scaled;
+					scaled = (long double)value / scale;
+					next = sum + scaled;
 					if (fabsl(sum) >= fabsl(scaled))
 						correction += (sum - next) + scaled;
 					else
 						correction += (scaled - next) + sum;
 					sum = next;
-				}
-				break;
-			case RT_BLOCK_MEAN:
-				/* Accumulate in scaled units so a finite mean cannot overflow the sum. */
-				if (!isfinite(value) || !isfinite(sum))
-					sum += value;
-				else if (value != 0)
-				{
-					double magnitude = fabs(value);
-					if (magnitude > scale)
-					{
-						sum *= (long double)scale / magnitude;
-						scale = magnitude;
-					}
-					sum += (long double)value / scale;
 				}
 				break;
 			case RT_BLOCK_MAX:
@@ -2465,7 +2457,7 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 	case RT_BLOCK_SUM:
 		return isfinite(sum) ? (double)((sum + correction) * scale) : (double)sum;
 	case RT_BLOCK_MEAN:
-		return isfinite(sum) ? (double)((sum / count) * scale) : (double)sum;
+		return isfinite(sum) ? (double)(((sum + correction) / count) * scale) : (double)sum;
 	case RT_BLOCK_MIN:
 	case RT_BLOCK_MAX:
 		return extreme;
