@@ -157,6 +157,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2133, GT-1056, [raster] Avoid iterator overhead in single-raster
           ST_MapAlgebra expressions (reported by Regina Obe;
           fixed by Darafei Praliaskouski)
+ - #2133, [raster] Reuse pixel windows in two-raster ST_MapAlgebra
+          expressions (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #3836, GH-1033, [raster] Add parallel aggregation support to ST_CountAgg and
           ST_SummaryStatsAgg (Darafei Praliaskouski)
  - #5990, GT-394, [topology] Speed up TopoGeo_AddLineString node/junction
