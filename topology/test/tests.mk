@@ -120,6 +120,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeom_addtopogeom.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_edit.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_union.sql \
+	$(top_srcdir)/topology/test/regress/topogeometry_covers.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_extent.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_overlap.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \

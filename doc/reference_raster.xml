@@ -1448,6 +1448,8 @@ constraints enforced.
 
                 <para>
                     For the variants that take <varname>outdbfile</varname> (Variants 6 and 7), the value must include the full path to the raster file. The file must also be accessible to the postgres server process.
+                    Each entry in <varname>outdbindex</varname> selects a band in the external file by number, from 1 through 256.
+                    This limit applies to source band numbers, not to the number of bands in the PostGIS raster.
                 </para>
 
                 <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 support for addbandarg added.</para>
@@ -7402,6 +7404,8 @@ select ST_BandIsNoData(rast, 1) from dummy_rast where rid = 1; -- Expected true
 
                 <para>Updates an out-db band's external raster file path and external band number.</para>
 
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
+
                 <note>
                     <para>
                         If <varname>force</varname> is set to true, no tests are done to ensure compatibility (e.g. alignment, pixel support) between the external raster file and the PostGIS raster. This mode is intended for file system changes where the external raster resides.
@@ -7490,6 +7494,8 @@ ORDER BY 1, 2;</programlisting>
                 <title>Description</title>
 
                 <para>Updates an out-db band's external band number. This does not touch the external raster file associated with the out-db band</para>
+
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
 
                 <note>
                     <para>
@@ -13889,6 +13895,72 @@ FROM dummy_rast;</programlisting>
                         <xref linkend="RT_ST_Envelope"/>
                     </para>
                 </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_RasterExtent">
+                <refnamediv>
+                    <refname>ST_RasterExtent</refname>
+                    <refpurpose>Return the bounds of a set of raster tiles in their common pixel grid.</refpurpose>
+                </refnamediv>
+                <refsynopsisdiv>
+                    <funcsynopsis><funcprototype>
+                        <funcdef>geometry <function>ST_RasterExtent</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rastfield</parameter></paramdef>
+                    </funcprototype></funcsynopsis>
+                </refsynopsisdiv>
+                <refsection>
+                    <title>Description</title>
+                    <para>Returns the smallest rectangle in pixel coordinates
+                    that contains all the tiles, including gaps between them.
+                    Its sides follow the rows and columns of the grid.
+                    A skewed grid gives a parallelogram in world coordinates.
+                    <xref linkend="ST_Extent"/> on the tile footprints gives bounds
+                    along the coordinate system's X and Y axes.</para>
+                    <para>Tiles must have the same SRID, pixel size, rotation and skew.
+                    Their origins must fall on the same pixel grid. The comparison allows
+                    for floating-point roundoff. On an unskewed grid, the signs of the
+                    pixel scales may differ. The aggregate raises an error if the grids
+                    do not match, the transform is singular, or the corner coordinates
+                    overflow or lose a dimension when converted to world coordinates.</para>
+                    <para>The result has the tiles' SRID. It is a line if one dimension
+                    is zero and a point if both are zero. The aggregate ignores NULL
+                    rasters and returns NULL if there are no non-NULL inputs.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+                <refsection>
+                    <title>Examples</title>
+                    <para>Three tiles occupy a two-by-two grid with the lower right
+                    tile missing. Each tile is two pixels wide and two pixels high.
+                    The column step is (4, 2) and the row step is (2, -4).
+                    The union of the tiles (blue) has an area of 240 square units.
+                    Its convex hull would cut across the missing corner, giving 280.
+                    The extent (red) reaches (24, -8) and covers all 320 square units.</para>
+<programlisting language="sql" role="example-test">WITH tiles AS (
+  SELECT ST_MakeEmptyRaster(2, 2, x, y, 4, -4, 2, 2, 0) AS rast
+  FROM (VALUES (0, 0), (8, 4), (4, -8)) AS origins(x, y)
+)
+SELECT ST_Normalize(ST_Union(rast::geometry)) AS input_footprint,
+       ST_RasterExtent(rast) AS extent
+FROM tiles;</programlisting>
+<screen xml:id="visual-raster-extent" role="psql-expanded">-[ RECORD 1 ]---+---------------------------------------------------------
+input_footprint | POLYGON((0 0,8 4,16 8,20 0,12 -4,16 -12,8 -16,4 -8,0 0))
+extent          | POLYGON((0 0,16 8,24 -8,8 -16,0 0))</screen>
+
+                    <para>Compare the two extents for a single rotated tile.
+                    The blue box from <function>ST_Extent</function> follows the
+                    coordinate axes. The red polygon from <function>ST_RasterExtent</function>
+                    follows the tile edges.</para>
+<programlisting language="sql" role="example-test">WITH tile AS (
+  SELECT ST_MakeEmptyRaster(4, 2, 0, 0, 4, -4, 2, 2, 0) AS rast
+)
+SELECT ST_Extent(rast::geometry)::geometry AS input_xy_bounds,
+       ST_RasterExtent(rast) AS grid_bounds
+FROM tile;</programlisting>
+<screen xml:id="visual-raster-extent-axes" role="psql-expanded">-[ RECORD 1 ]---+------------------------------------
+input_xy_bounds | POLYGON((0 -8,0 8,20 8,20 -8,0 -8))
+grid_bounds     | POLYGON((0 0,16 8,20 0,4 -8,0 0))</screen>
+                </refsection>
+                <refsection><title>See Also</title><para><xref linkend="RT_ST_Envelope"/>, <xref linkend="RT_ST_ConvexHull"/>, <xref linkend="RT_ST_SameAlignment"/></para></refsection>
             </refentry>
 
             <refentry xml:id="RT_ST_ConvexHull">

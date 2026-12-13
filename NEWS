@@ -69,10 +69,14 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  * New Features *
 
  - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID
+ - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with
           ST_Circle, ST_Annulus and ST_Wedge
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
+ - #3363, GT-1364, Add ST_GeometricMedoid to find the collection member
+          with the least total distance to the others in 2D or 3D
+          (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1285, GH-954, #534, ST_AddGeometry appends to an existing collection
           (reported by James Chamberlain; fixed by Darafei Praliaskouski)
  - GT-1226, GH-1066, #926, Select geometry members, holes, or points by
@@ -106,12 +110,17 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           inputs (Darafei Praliaskouski)
  - #6123, GT-1367, ST_MakeSimple nodes linework and splits loops at junctions
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #5327, #5328, GT-1349, Support geography in ST_ClusterWithin,
+          ST_ClusterIntersecting and their window functions
+          (requested by Felipe Matas; implemented by Darafei Praliaskouski)
  - #5624, GT-1278, Add postgis_full_version_json for structured version output
           (Darafei Praliaskouski)
  - #3044, GT-1222, GH-1075, [raster] Align raster tiles to a map coordinate
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
+ - #1662, GT-1236, GH-1078, [raster] ST_RasterExtent bounds aligned tiles
+          (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1224, GT-408, [topology] Add SQL/MM ST_ValidateTopoGeo entrypoint
           (Darafei Praliaskouski)
  - #2086, GT-1372, [topology] EdgeMerge joins signed walks through degree-two
@@ -127,6 +136,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2519, GT-390, [topology] Add GetRelatedTopoGeom function
           (Darafei Praliaskouski)
+ - #2843, #5295, GT-1347, [raster] Reproject files before tiling with
+          raster2pgsql --warp and optionally align their pixel grids
+          (reported by Sandro Santilli, Regina Obe; fixed by
+          Darafei Praliaskouski)
  - GT-384, #813, [topology] Support collection TopoGeometry output in AsGML
           (Darafei Praliaskouski)
  - #4861, GT-415, [topology] Add PointOnFace helper for topology faces
@@ -205,6 +218,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
+          (reported by davidsmith9; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
  - #2998, GT-381, [topology] Refresh primitive-table statistics after
           ST_CreateTopoGeo bulk population (Darafei Praliaskouski)
@@ -269,6 +284,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           as its shell, or nearer (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
+ - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
+          to a different band and report band 256 correctly in ST_BandMetaData
+          (reported by Bborie Park; fixed by Darafei Praliaskouski)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei

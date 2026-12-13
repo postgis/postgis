@@ -99,6 +99,7 @@
 --
 -- FUNCTION intersects(TopoGeometry, TopoGeometry)
 -- FUNCTION InteriorsIntersect(TopoGeometry, TopoGeometry)
+-- FUNCTION ST_Covers(TopoGeometry, TopoGeometry)
 -- FUNCTION equals(TopoGeometry, TopoGeometry)
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

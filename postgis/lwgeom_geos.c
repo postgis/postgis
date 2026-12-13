@@ -47,6 +47,8 @@
 #include "lwgeom_itree.h"
 #include "lwgeom_geos_prepared.h"
 #include "lwgeom_accum.h"
+#include "lwgeom_transform.h"
+#include "geography.h"
 
 /*
 ** Prototypes for SQL-bound functions
@@ -2364,6 +2366,77 @@ cluster_within_distance_garray(PG_FUNCTION_ARGS)
 	}
 
 	PG_RETURN_POINTER(result);
+}
+
+void
+geography_cluster_check_tolerance(double tolerance, const double *previous)
+{
+	if (!isfinite(tolerance) || tolerance < 0)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be finite and non-negative")));
+	if (previous && *previous != tolerance)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be constant within each group")));
+}
+
+/* The same native distance test as the uncached geography predicate.
+ * Intersecting uses the default distance tolerance of geography_intersects. */
+PG_FUNCTION_INFO_V1(cluster_geography_garray);
+Datum
+cluster_geography_garray(PG_FUNCTION_ARGS)
+{
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	double tolerance = PG_NARGS() > 1 ? PG_GETARG_FLOAT8(1) : GEOGRAPHY_INTERSECTS_TOLERANCE;
+	uint32_t count = array_nelems_not_null(array);
+	LWGEOM **inputs, **clusters;
+	int has_z = 0;
+	int srid = SRID_UNKNOWN;
+	SPHEROID spheroid;
+	uint32_t nclusters;
+	Datum *values;
+	ArrayType *result;
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	Oid elemtype = ARR_ELEMTYPE(array);
+
+	geography_cluster_check_tolerance(tolerance, NULL);
+	if (count == 0)
+		PG_RETURN_NULL();
+
+	inputs = ARRAY2LWGEOM(array, count, &has_z, &srid);
+	for (uint32_t i = 1; i < count; i++)
+	{
+		if (FLAGS_GET_ZM(inputs[i]->flags) != FLAGS_GET_ZM(inputs[0]->flags))
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Geography clustering requires matching Z and M dimensions")));
+	}
+
+	spheroid_init_from_srid(srid, &spheroid);
+	if (spheroid.a == spheroid.b)
+		spheroid.f = spheroid.e_sq = 0;
+	initGEOS(lwpgnotice, lwgeom_geos_error);
+	if (cluster_geography(inputs, count, &spheroid, tolerance, &clusters, &nclusters) != LW_SUCCESS)
+		elog(ERROR, "Error performing geography clustering");
+
+	values = palloc(nclusters * sizeof(*values));
+	for (uint32_t i = 0; i < nclusters; i++)
+	{
+		values[i] = PointerGetDatum(geography_serialize(clusters[i]));
+		lwgeom_free(clusters[i]);
+	}
+	get_typlenbyvalalign(elemtype, &typlen, &typbyval, &typalign);
+	result = construct_array(values, nclusters, elemtype, typlen, typbyval, typalign);
+	for (uint32_t i = 0; i < nclusters; i++)
+		pfree(DatumGetPointer(values[i]));
+	pfree(values);
+	lwfree(clusters);
+	pfree(inputs);
+	PG_FREE_IF_COPY(array, 0);
+	PG_RETURN_ARRAYTYPE_P(result);
 }
 
 PG_FUNCTION_INFO_V1(linemerge);
