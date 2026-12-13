@@ -7,6 +7,23 @@
 #3233.2|isolated node has null containing_face|2|
 #3233.3|---||
 #3233.3|not-isolated node has not-null containing_face|1|
+hole_first|t|0
+shell_first|t|0
+gap|t|t|0
+hole|t|t|0
+hole_z|t|t|0
+isolated|t|t|0
+mislabeled|t|t|0
+open|t|t|0
+retraced|t|t|0
+unwalkable|t|t|0
+outside|chain|face has wrong mbr|1
+outside|edge|face has wrong mbr|1
+outside|hole|face has wrong mbr|1
+below|0
+mixed-ids|city_data|0
+mixed-ids|large_ids|0
+mixed-ids|huge|0
 #3042|---||
 #3042|invalid next_left_edge|3|-3
 #3042|invalid next_left_edge|9|19

@@ -45,6 +45,7 @@ extern void unionfind_suite_setup(void);
 extern void homogenize_suite_setup(void);
 extern void in_encoded_polyline_suite_setup(void);
 extern void in_geojson_suite_setup(void);
+extern void in_kml_suite_setup(void);
 extern void iterator_suite_setup(void);
 extern void twkb_in_suite_setup(void);
 extern void gserialized1_suite_setup(void);
@@ -101,6 +102,7 @@ PG_SuiteSetup setupfuncs[] = {algorithms_suite_setup,
 #if HAVE_LIBJSON
 			      in_geojson_suite_setup,
 #endif
+			      in_kml_suite_setup,
 			      iterator_suite_setup,
 			      twkb_in_suite_setup,
 			      gserialized1_suite_setup,

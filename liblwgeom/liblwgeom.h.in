@@ -1784,6 +1784,14 @@ extern lwvarlena_t* lwgeom_to_encoded_polyline(const LWGEOM *geom, int precision
 extern LWGEOM* lwgeom_from_geojson(const char *geojson, char **srs);
 
 /**
+ * Parse a KML 2.2 geometry fragment from a buffer of exactly size bytes.
+ * The caller owns the returned geometry (SRID 4326) and frees it with
+ * lwgeom_free. On error, report through lwerror and return NULL if the
+ * error handler returns.
+ */
+extern LWGEOM *lwgeom_from_kml(const char *kml, size_t size);
+
+/**
  * Create an LWGEOM object from an Encoded Polyline representation
  *
  * @param encodedpolyline the Encoded Polyline input
@@ -2614,6 +2622,9 @@ LWGEOM* lwgeom_make_valid_params(LWGEOM* geom, char *make_valid_params);
  * Returns all obtained pieces as a collection.
  */
 LWGEOM* lwgeom_split(const LWGEOM* lwgeom_in, const LWGEOM* blade_in);
+
+/** Return simple linework by noding, dissolving and opening incident loops. */
+LWGEOM *lwgeom_make_simple(const LWGEOM *geom);
 
 /*
  * Fully node a set of linestrings, using the least nodes preserving

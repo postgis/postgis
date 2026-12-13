@@ -1,0 +1,1 @@
+--append-band --warp -s 0:3857 --resolution 117000,117000 --target-aligned-pixels -b 2
