@@ -503,6 +503,7 @@ usage()
 	      "      runs, create the index on the final run or after loading; add\n"
 	      "      --if-not-exists to make reruns tolerate an existing index.\n"));
 	printf(_("  -f, --raster-column <column> Specify the name of the raster column\n"));
+	printf(_("  --file-id <integer> Add file_id, starting at this value for the first input.\n"));
 	printf(_("  -F, --filename Add a column with the filename of the raster.\n"));
 	printf(_("  -n, --filename-column <column> Specify the name of the filename column. Implies -F.\n"));
 	printf(
@@ -1027,6 +1028,8 @@ init_config(RTLOADERCFG *config)
 	config->table = NULL;
 	config->raster_column = NULL;
 	config->file_column = 0;
+	config->file_id_enabled = false;
+	config->file_id_start = 0;
 	config->file_column_name = NULL;
 	config->overview_count = 0;
 	config->overview = NULL;
@@ -1261,6 +1264,7 @@ copy_from(const char *schema,
 	  const char *column,
 	  const char *filename,
 	  const char *file_column_name,
+	  bool file_id_enabled,
 	  STRINGBUFFER *buffer)
 {
 	char *sql = NULL;
@@ -1268,12 +1272,13 @@ copy_from(const char *schema,
 	assert(table != NULL);
 	assert(column != NULL);
 
-	sql = rtloader_alloc_sprintf("COPY %s%s (%s%s%s) FROM stdin;",
+	sql = rtloader_alloc_sprintf("COPY %s%s (%s%s%s%s) FROM stdin;",
 				     (schema != NULL ? schema : ""),
 				     table,
 				     column,
 				     (filename != NULL ? "," : ""),
-				     (filename != NULL ? file_column_name : ""));
+				     (filename != NULL ? file_column_name : ""),
+				     file_id_enabled ? ",\"file_id\"" : "");
 	if (sql == NULL)
 	{
 		rterror(_("copy_from: Could not allocate memory for COPY statement"));
@@ -1380,6 +1385,10 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 	const char *filename = config->file_column ? config->rt_filename[idx] : NULL;
 	const char *file_column_name = config->file_column_name;
 	const int out_srid = sql_transform_srid(config);
+	char id_value[32] = "";
+	const char *id_column = config->file_id_enabled ? ",\"file_id\"" : "";
+	if (config->file_id_enabled)
+		snprintf(id_value, sizeof(id_value), ",%d", config->file_id_start + idx);
 	char *fn = NULL;
 	char *sql = NULL;
 	uint32_t x = 0;
@@ -1391,7 +1400,13 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 	if (config->copy_statements)
 	{
 
-		if (!copy_from(schema, table, column, (file_column_name ? filename : NULL), file_column_name, buffer))
+		if (!copy_from(schema,
+			       table,
+			       column,
+			       (file_column_name ? filename : NULL),
+			       file_column_name,
+			       config->file_id_enabled,
+			       buffer))
 		{
 			rterror(_("insert_records: Could not add COPY statement to string buffer"));
 			return 0;
@@ -1406,6 +1421,12 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 		{
 			sql = rtloader_alloc_sprintf(
 			    "%s%s%s", tileset->line[x], (filename != NULL ? "\t" : ""), (filename != NULL ? fn : ""));
+			if (sql && config->file_id_enabled)
+			{
+				char *with_id = rtloader_alloc_sprintf("%s\t%d", sql, config->file_id_start + idx);
+				rtdealloc(sql);
+				sql = with_id;
+			}
 			if (sql == NULL)
 			{
 				rterror(_("insert_records: Could not allocate memory for COPY statement"));
@@ -1434,42 +1455,50 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 			if (out_srid != SRID_UNKNOWN && filename != NULL)
 			{
 				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s,%s) VALUES (ST_Transform('%s'::raster, %d),'%s');",
+				    "INSERT INTO %s%s (%s,%s%s) VALUES (ST_Transform('%s'::raster, %d),'%s'%s);",
 				    (schema != NULL ? schema : ""),
 				    table,
 				    column,
 				    file_column_name,
+				    id_column,
 				    tileset->line[x],
 				    out_srid,
-				    fn);
+				    fn,
+				    id_value);
 			}
 			else if (out_srid != SRID_UNKNOWN)
 			{
 				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d));",
+				    "INSERT INTO %s%s (%s%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
 				    (schema != NULL ? schema : ""),
 				    table,
 				    column,
+				    id_column,
 				    tileset->line[x],
-				    out_srid);
+				    out_srid,
+				    id_value);
 			}
 			else if (filename != NULL)
 			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s,%s) VALUES ('%s'::raster,'%s');",
+				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s,%s%s) VALUES ('%s'::raster,'%s'%s);",
 							     (schema != NULL ? schema : ""),
 							     table,
 							     column,
 							     file_column_name,
+							     id_column,
 							     tileset->line[x],
-							     fn);
+							     fn,
+							     id_value);
 			}
 			else
 			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES ('%s'::raster);",
+				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s%s) VALUES ('%s'::raster%s);",
 							     (schema != NULL ? schema : ""),
 							     table,
 							     column,
-							     tileset->line[x]);
+							     id_column,
+							     tileset->line[x],
+							     id_value);
 			}
 			if (sql == NULL)
 			{
@@ -1519,6 +1548,7 @@ create_table(const char *schema,
 	     const char *column,
 	     const int file_column,
 	     const char *file_column_name,
+	     bool file_id_enabled,
 	     const char *tablespace,
 	     const char *idx_tablespace,
 	     int if_not_exists,
@@ -1529,7 +1559,7 @@ create_table(const char *schema,
 	assert(table != NULL);
 	assert(column != NULL);
 
-	sql = rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s)%s%s;",
+	sql = rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s%s)%s%s;",
 				     (if_not_exists ? "IF NOT EXISTS " : ""),
 				     (schema != NULL ? schema : ""),
 				     table,
@@ -1539,6 +1569,7 @@ create_table(const char *schema,
 				     (file_column ? "," : ""),
 				     (file_column ? file_column_name : ""),
 				     (file_column ? " text" : ""),
+				     file_id_enabled ? ",\"file_id\" integer NOT NULL" : "",
 				     (tablespace != NULL ? " TABLESPACE " : ""),
 				     (tablespace != NULL ? tablespace : ""));
 	if (sql == NULL)
@@ -2765,6 +2796,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				  config->raster_column,
 				  config->file_column,
 				  config->file_column_name,
+				  config->file_id_enabled,
 				  config->tablespace,
 				  config->idx_tablespace,
 				  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
@@ -2783,6 +2815,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						  config->raster_column,
 						  config->file_column,
 						  config->file_column_name,
+						  config->file_id_enabled,
 						  config->tablespace,
 						  config->idx_tablespace,
 						  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
@@ -3393,6 +3426,21 @@ main(int argc, char **argv)
 			}
 			strncpy(config->raster_column, optarg, len);
 		}
+		else if (option_matches(argv[argit], NULL, "--file-id"))
+		{
+			optarg = option_value(argc, argv, &argit, "--file-id");
+			char *end;
+			errno = 0;
+			long id = optarg ? strtol(optarg, &end, 10) : 0;
+			if (!optarg || end == optarg || *end || errno == ERANGE || id < INT32_MIN || id > INT32_MAX ||
+			    config->file_id_enabled)
+			{
+				rterror(_("--file-id requires one 32-bit integer"));
+				exit_config_error(config);
+			}
+			config->file_id_enabled = true;
+			config->file_id_start = (int32_t)id;
+		}
 		/* filename column */
 		else if (CSEQUAL(argv[argit], "-F") || CSEQUAL(argv[argit], "--filename"))
 		{
@@ -3745,13 +3793,13 @@ main(int argc, char **argv)
 	{
 		/* Match incoming tiles on their final grid. Only --warp reprojects before the lookup. */
 		if (!config->transaction || config->outdb || sql_transform_srid(config) != SRID_UNKNOWN ||
-		    config->file_column || config->overview_count || config->copy_statements ||
-		    config->plan.drop_table || config->plan.create_table || !config->plan.load_data ||
-		    config->plan.create_index || config->plan.add_constraints || config->plan.vacuum ||
-		    config->plan.analyze)
+		    config->file_column || config->file_id_enabled || config->overview_count ||
+		    config->copy_statements || config->plan.drop_table || config->plan.create_table ||
+		    !config->plan.load_data || config->plan.create_index || config->plan.add_constraints ||
+		    config->plan.vacuum || config->plan.analyze)
 		{
 			rterror(_(
-			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename columns, overviews, COPY, or table maintenance"));
+			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename or file ID columns, overviews, COPY, or table maintenance"));
 			exit_config_error(config);
 		}
 		/* A NODATA-only tile still needs its band appended. */
@@ -3843,6 +3891,12 @@ main(int argc, char **argv)
 	/****************************************************************************
 	 * validate raster files
 	 ****************************************************************************/
+
+	if (config->file_id_enabled && (int64_t)config->file_id_start + config->rt_file_count - 1 > INT32_MAX)
+	{
+		rterror(_("--file-id range exceeds integer capacity"));
+		exit_config_error(config);
+	}
 
 	/* check that GDAL recognizes all files */
 	for (i = 0; i < config->rt_file_count; i++)
@@ -3988,6 +4042,13 @@ main(int argc, char **argv)
 			rtloader_ascii_strtolower(config->tablespace);
 		if (config->idx_tablespace != NULL)
 			rtloader_ascii_strtolower(config->idx_tablespace);
+	}
+
+	if (config->file_id_enabled && (!strcmp(config->raster_column, "file_id") ||
+					(config->file_column && !strcmp(config->file_column_name, "file_id"))))
+	{
+		rterror(_("--file-id conflicts with another column named file_id"));
+		exit_config_error(config);
 	}
 
 	/****************************************************************************

@@ -145,6 +145,8 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Projected \
 	$(top_srcdir)/raster/test/regress/loader/AppendWarpedBand \
 	$(top_srcdir)/raster/test/regress/loader/ProjectedWarp \
+	$(top_srcdir)/raster/test/regress/loader/FileId \
+	$(top_srcdir)/raster/test/regress/loader/FileIdInsert \
 	$(top_srcdir)/raster/test/regress/loader/WarpGrid \
 	$(top_srcdir)/raster/test/regress/loader/WarpResolution \
 	$(top_srcdir)/raster/test/regress/loader/OverviewNoPadding \

@@ -381,6 +381,19 @@ SQL
                 </varlistentry>
 
                 <varlistentry>
+                    <term><option>--file-id <replaceable>integer</replaceable></option></term>
+                    <listitem><para>Add a <varname>file_id</varname> integer column. Input
+                    occurrences receive consecutive IDs starting with the supplied value; all
+                    tiles and overview tiles of an occurrence receive its ID. Repeating the
+                    same filename counts as another occurrence. With <option>-a</option>, the
+                    target and overview tables must already have this column. Choose a range
+                    that does not overlap IDs already loaded: the loader does not query the
+                    database or detect collisions across invocations. The range must fit in a
+                    32-bit integer. This option cannot be combined with <option>--append-band</option>.
+                    </para></listitem>
+                </varlistentry>
+
+                <varlistentry>
                     <term><option>-b, --band BAND</option></term>
                     <listitem>
                         <para>

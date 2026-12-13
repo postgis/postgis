@@ -86,6 +86,8 @@ typedef struct raster_loader_config {
 
 	/* add column with raster filename, 1 = yes, 0 = no (default) */
 	int file_column;
+	bool file_id_enabled;
+	int32_t file_id_start;
 	char *file_column_name;
 
 	/* overview factor */
