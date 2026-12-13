@@ -2324,7 +2324,7 @@ BEGIN
 				IF can_switch_role AND view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_row.grantor_name);
 				ELSIF NOT can_switch_role AND view_acl_row.grantor_name <> view_row.owner_name THEN
-					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_row.grantor_name);
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_row.grantor_name::text);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s ON %I.%I TO %s%s',
 					view_acl_row.privilege_type, view_row.schema_name, view_row.view_name,
@@ -2398,7 +2398,7 @@ BEGIN
 				IF can_switch_role AND view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_entry.grantor_name);
 				ELSIF NOT can_switch_role AND view_acl_entry.grantor_name <> view_row.owner_name THEN
-					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_entry.grantor_name);
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_entry.grantor_name::text);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s (%I) ON %I.%I TO %s%s',
 					view_acl_entry.privilege_type, view_acl_row.column_name,
