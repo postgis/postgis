@@ -112,6 +112,9 @@ Datum geometry_project_geometry(PG_FUNCTION_ARGS);
 Datum geometry_line_extend(PG_FUNCTION_ARGS);
 Datum LWGEOM_angle(PG_FUNCTION_ARGS);
 Datum LWGEOM_affine(PG_FUNCTION_ARGS);
+Datum ST_RotateX(PG_FUNCTION_ARGS);
+Datum ST_RotateY(PG_FUNCTION_ARGS);
+Datum ST_RotateXYZ(PG_FUNCTION_ARGS);
 Datum LWGEOM_longitude_shift(PG_FUNCTION_ARGS);
 Datum optimistic_overlap(PG_FUNCTION_ARGS);
 Datum ST_GeoHash(PG_FUNCTION_ARGS);
@@ -3212,45 +3215,124 @@ optimistic_overlap(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(calc_dist < dist);
 }
 
-/*affine transform geometry */
-PG_FUNCTION_INFO_V1(LWGEOM_affine);
-Datum
-LWGEOM_affine(PG_FUNCTION_ARGS)
+/* Transform a writable copy of the input and refresh its cached bounds. */
+static Datum
+affine_geometry(FunctionCallInfo fcinfo, const AFFINE *affine)
 {
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P_COPY(0);
 	LWGEOM *lwgeom = lwgeom_from_gserialized(geom);
 	GSERIALIZED *ret;
-	AFFINE affine;
 
-	affine.afac = PG_GETARG_FLOAT8(1);
-	affine.bfac = PG_GETARG_FLOAT8(2);
-	affine.cfac = PG_GETARG_FLOAT8(3);
-	affine.dfac = PG_GETARG_FLOAT8(4);
-	affine.efac = PG_GETARG_FLOAT8(5);
-	affine.ffac = PG_GETARG_FLOAT8(6);
-	affine.gfac = PG_GETARG_FLOAT8(7);
-	affine.hfac = PG_GETARG_FLOAT8(8);
-	affine.ifac = PG_GETARG_FLOAT8(9);
-	affine.xoff = PG_GETARG_FLOAT8(10);
-	affine.yoff = PG_GETARG_FLOAT8(11);
-	affine.zoff = PG_GETARG_FLOAT8(12);
-
-	POSTGIS_DEBUG(2, "LWGEOM_affine called.");
-
-	lwgeom_affine(lwgeom, &affine);
-
-	/* COMPUTE_BBOX TAINTING */
+	lwgeom_affine(lwgeom, affine);
 	if (lwgeom->bbox)
-	{
 		lwgeom_refresh_bbox(lwgeom);
-	}
+
 	ret = geometry_serialize(lwgeom);
-
-	/* Release memory */
 	lwgeom_free(lwgeom);
-	PG_FREE_IF_COPY(geom, 0);
-
+	pfree(geom);
 	PG_RETURN_POINTER(ret);
+}
+
+/* Affine transform geometry. */
+PG_FUNCTION_INFO_V1(LWGEOM_affine);
+Datum
+LWGEOM_affine(PG_FUNCTION_ARGS)
+{
+	AFFINE affine = {.afac = PG_GETARG_FLOAT8(1),
+			 .bfac = PG_GETARG_FLOAT8(2),
+			 .cfac = PG_GETARG_FLOAT8(3),
+			 .dfac = PG_GETARG_FLOAT8(4),
+			 .efac = PG_GETARG_FLOAT8(5),
+			 .ffac = PG_GETARG_FLOAT8(6),
+			 .gfac = PG_GETARG_FLOAT8(7),
+			 .hfac = PG_GETARG_FLOAT8(8),
+			 .ifac = PG_GETARG_FLOAT8(9),
+			 .xoff = PG_GETARG_FLOAT8(10),
+			 .yoff = PG_GETARG_FLOAT8(11),
+			 .zoff = PG_GETARG_FLOAT8(12)};
+	POSTGIS_DEBUG(2, "LWGEOM_affine called.");
+	return affine_geometry(fcinfo, &affine);
+}
+
+static Datum
+rotate_geometry(FunctionCallInfo fcinfo, AFFINE *rotation, int origin_arg)
+{
+	if (origin_arg < PG_NARGS())
+	{
+		GSERIALIZED *origin = PG_GETARG_GSERIALIZED_P(origin_arg);
+		POINT4D point;
+		bool has_point;
+		double z;
+
+		if (gserialized_get_type(origin) != POINTTYPE)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Rotation origin must be a point")));
+
+		has_point = gserialized_peek_first_point(origin, &point) == LW_SUCCESS;
+		z = has_point && gserialized_has_z(origin) ? point.z : 0;
+		PG_FREE_IF_COPY(origin, origin_arg);
+		if (!has_point)
+			PG_RETURN_NULL();
+
+		/* Fold both translations into R so a 2D input needs no intermediate Z. */
+		rotation->xoff = point.x - (rotation->afac * point.x + rotation->bfac * point.y + rotation->cfac * z);
+		rotation->yoff = point.y - (rotation->dfac * point.x + rotation->efac * point.y + rotation->ffac * z);
+		rotation->zoff = z - (rotation->gfac * point.x + rotation->hfac * point.y + rotation->ifac * z);
+	}
+
+	return affine_geometry(fcinfo, rotation);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateX);
+Datum
+ST_RotateX(PG_FUNCTION_ARGS)
+{
+	Datum angle = PG_GETARG_DATUM(1);
+	double c = DatumGetFloat8(DirectFunctionCall1(dcos, angle));
+	double s = DatumGetFloat8(DirectFunctionCall1(dsin, angle));
+	AFFINE rotation = {.afac = 1, .efac = c, .ffac = -s, .hfac = s, .ifac = c};
+
+	return rotate_geometry(fcinfo, &rotation, 2);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateY);
+Datum
+ST_RotateY(PG_FUNCTION_ARGS)
+{
+	Datum angle = PG_GETARG_DATUM(1);
+	double c = DatumGetFloat8(DirectFunctionCall1(dcos, angle));
+	double s = DatumGetFloat8(DirectFunctionCall1(dsin, angle));
+	AFFINE rotation = {.afac = c, .cfac = s, .efac = 1, .gfac = -s, .ifac = c};
+
+	return rotate_geometry(fcinfo, &rotation, 2);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateXYZ);
+Datum
+ST_RotateXYZ(PG_FUNCTION_ARGS)
+{
+	Datum x = PG_GETARG_DATUM(1);
+	Datum y = PG_GETARG_DATUM(2);
+	Datum z = PG_GETARG_DATUM(3);
+	double cx = DatumGetFloat8(DirectFunctionCall1(dcos, x));
+	double sx = DatumGetFloat8(DirectFunctionCall1(dsin, x));
+	double cy = DatumGetFloat8(DirectFunctionCall1(dcos, y));
+	double sy = DatumGetFloat8(DirectFunctionCall1(dsin, y));
+	double cz = DatumGetFloat8(DirectFunctionCall1(dcos, z));
+	double sz = DatumGetFloat8(DirectFunctionCall1(dsin, z));
+
+	/* Apply X first, then Y, then Z: R = Rz * Ry * Rx. */
+	AFFINE rotation = {.afac = cz * cy,
+			   .bfac = cz * sy * sx - sz * cx,
+			   .cfac = cz * sy * cx + sz * sx,
+			   .dfac = sz * cy,
+			   .efac = sz * sy * sx + cz * cx,
+			   .ffac = sz * sy * cx - cz * sx,
+			   .gfac = -sy,
+			   .hfac = cy * sx,
+			   .ifac = cy * cx};
+
+	return rotate_geometry(fcinfo, &rotation, 4);
 }
 
 PG_FUNCTION_INFO_V1(ST_GeoHash);
