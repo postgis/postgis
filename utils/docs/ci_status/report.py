@@ -1296,6 +1296,11 @@ def jenkins_check(check, branch, timeout):
         if queued_result:
             return queued_result
         badge_result = jenkins_badge_check(check, branch, job_url, timeout)
+        if check.get("branch_parameter") and badge_result.get("status_label") == "Not run":
+            # A parameterized job shares its retained history across branches.
+            badge_result["status_label"] = "No matching build"
+            badge_result["message"] = "No matching branch build in the Jenkins history scanned"
+            return badge_result
         if badge_result["status"] != UNKNOWN or badge_result.get("status_label") == "Not run":
             return badge_result
         return make_result(check, branch, UNKNOWN, url=job_url, debug_url=job_url + "api/json", message="no matching Jenkins builds found")
@@ -1311,6 +1316,7 @@ def jenkins_check(check, branch, timeout):
         normalize_jenkins_status(current),
         url=current.get("url") or job_url,
         debug_url=job_url + "api/json",
+        build_number=current.get("number"),
         revision=jenkins_revision(current),
         completed_at=current.get("timestamp"),
         message=f"build {current.get('number')}",
@@ -1443,22 +1449,31 @@ def resolve_cache_heads(config, work, cache, timeout):
     return heads
 
 
+def matching_cached_success(branch, check, cached):
+    if not isinstance(cached, dict) or cached.get("status") != SUCCESS:
+        return False
+    return (
+        cached.get("branch") == branch["name"]
+        and cached.get("check") == check["name"]
+        and cached.get("provider") == check.get("provider")
+        and cached.get("required") == bool(check.get("required", True))
+        and bool(cached.get("revision"))
+    )
+
+
 def cached_success_result(branch, check, cache, cache_heads):
     if not cache:
         return None
     cached = cache["checks"].get((branch["name"], check["name"]))
-    if not cached or cached.get("status") != SUCCESS:
+    if not matching_cached_success(branch, check, cached):
         return None
-    if cached.get("branch") != branch["name"] or cached.get("check") != check["name"]:
-        return None
-    if cached.get("provider") != check.get("provider"):
-        return None
-    if cached.get("required") != bool(check.get("required", True)):
-        return None
-    revision = cached.get("revision")
-    if not revision or revision != cache_heads.get(branch["name"]):
+    if cached["revision"] != cache_heads.get(branch["name"]):
         return None
 
+    return mark_cached_success(branch, check, cached, cache.get("generated_at"))
+
+
+def mark_cached_success(branch, check, cached, generated_at):
     result = dict(cached)
     result.update({
         "branch": branch["name"],
@@ -1467,11 +1482,32 @@ def cached_success_result(branch, check, cache, cache_heads):
         "provider": check.get("provider"),
         "required": bool(check.get("required", True)),
         "cached": True,
-        "cached_at": cache.get("generated_at"),
+        "cached_at": cached.get("cached_at") or generated_at,
     })
     message = result.get("message") or "successful run"
     suffix = " (cached; unchanged revision)"
     result["message"] = message if message.endswith(suffix) else f"{message}{suffix}"
+    return result
+
+
+def jenkins_history_fallback(branch, check, result, cache, heads):
+    """Keep one result across a failed head lookup without reporting it as current."""
+    if not cache or result["status"] != UNKNOWN or "build_number" in result or result.get("revision"):
+        return result
+    prior = cache["checks"].get((branch["name"], check["name"]))
+    if prior and prior.get("status") == UNKNOWN:
+        prior = prior.get("last_success")
+    if not matching_cached_success(branch, check, prior):
+        return result
+    job_url = render_template(check["job_url"], branch).rstrip("/") + "/"
+    if not isinstance(prior.get("url"), str) or not prior["url"].startswith(job_url):
+        return result
+    head = heads.get(branch["name"])
+    if not head:
+        saved = dict(prior, cached_at=prior.get("cached_at") or cache.get("generated_at"))
+        return dict(result, last_success=saved)
+    if head == prior["revision"]:
+        return mark_cached_success(branch, check, prior, cache.get("generated_at"))
     return result
 
 
@@ -1557,6 +1593,10 @@ def apply_staleness(result, config, check, branch_heads=None):
             )
         return result
 
+    # A remote head match is conclusive even in a shallow checkout without
+    # the corresponding local tracking ref.
+    if result["status"] == SUCCESS and exact_head and result.get("revision") == exact_head:
+        return result
     distance_count, distance_ref = result_revision_distance(config, result)
     if result["status"] == IN_PROGRESS and distance_count and distance_count > 0:
         return stale_running_result(result, distance_count=distance_count, distance_ref=distance_ref)
@@ -1624,9 +1664,13 @@ async def collect_status_async(config, selected_branch=None, include_eol=False, 
 
     def collect_one(item):
         branch, check = item
-        cached = cached_success_result(branch, check, cache, cache_heads)
-        if cached:
-            return apply_staleness(cached, config, check, cache_heads)
+        # Shared jobs can rerun a commit after it passed. Consult the queue
+        # and retained builds before using a previous result for these jobs.
+        shared_job = check.get("provider") == "jenkins" and check.get("branch_parameter")
+        if not shared_job:
+            cached = cached_success_result(branch, check, cache, cache_heads)
+            if cached:
+                return apply_staleness(cached, config, check, cache_heads)
         provider = PROVIDERS.get(check.get("provider"))
         if provider is None:
             raise ConfigError(f"unsupported provider for {check['name']}: {check.get('provider')}")
@@ -1638,9 +1682,11 @@ async def collect_status_async(config, selected_branch=None, include_eol=False, 
                 result = provider(check, branch, timeout, cached_fallback)
             else:
                 result = provider(check, branch, timeout)
-            return apply_staleness(result, config, check, cache_heads)
         except RECOVERABLE_PROVIDER_ERRORS as exc:
-            return result_from_exception(check, branch, exc)
+            result = result_from_exception(check, branch, exc)
+        if shared_job:
+            result = jenkins_history_fallback(branch, check, result, cache, cache_heads)
+        return apply_staleness(result, config, check, cache_heads)
 
     async def collect_one_async(item):
         async with semaphore:

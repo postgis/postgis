@@ -937,3 +937,13 @@ WITH input(label, geom, box, extent, clip) AS (
         ('R2.d', 'MULTIPOLYGON(((0 0,20 0,20 20,0 20,0 0),(2 2,4 2,4 4,2 4,2 2),(8 8,11 8,11 11,8 11,8 8)),((22 0,25 0,25 3,22 3,22 0)))'::geometry, ST_MakeEnvelope(0, 0, 30, 30), 30, false)
 )
 SELECT label, ST_Area(ST_AsMVTGeom(geom, box, extent, 0, clip)) FROM input;
+
+-- Tile coordinates are rounded after the affine transformation.
+SELECT 'tile-box', g && ST_StartPoint(g)
+FROM (SELECT ST_AsMVTGeom('LINESTRING(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10) AS g) AS t;
+SELECT 'tile-unclipped', g && ST_StartPoint(g)
+FROM (SELECT ST_AsMVTGeom('LINESTRING(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10, 0, false) AS g) AS t;
+SELECT 'tile-multipoint', g && ST_GeometryN(g, 1)
+FROM (SELECT ST_AsMVTGeom('MULTIPOINT(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10, 0, false) AS g) AS t;
+SELECT 'tile-clipped-line', ST_AsText(g), g && ST_StartPoint(g), g && ST_EndPoint(g)
+FROM (SELECT ST_AsMVTGeom('LINESTRING(-4 1.25,5.25 2.35,12 7.6)', 'BOX(0 0,10 10)', 10, 0, true) AS g) AS t;

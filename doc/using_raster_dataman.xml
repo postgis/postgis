@@ -140,8 +140,36 @@ SQL
                   <term><option>-a</option></term>
                   <listitem>
                     <para>
-                      Append raster(s) to an existing table.
+                      Append raster(s) as new rows in an existing table.
                     </para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--append-band</option></term>
+                  <listitem>
+                    <para>
+                      Append the input bands to existing raster rows in an explicitly
+                      named target table. Use the same SRID, tile size, origin, and
+                      padding as the target. Each input tile must match exactly one
+                      target tile by SRID, upper-left coordinates, dimensions,
+                      scale, and skew. This includes tiles containing only NODATA.
+                      Target tiles outside the input keep their existing bands.
+                    </para>
+                    <para>
+                      The generated SQL locks the target against concurrent writes
+                      and rolls back the append if any match is missing, ambiguous,
+                      or rejected by a table constraint. Band count, pixel type,
+                      and NODATA constraints created by <option>-C</option> can
+                      prevent the append. Existing overview tables are outside
+                      the update. The GiST index created by
+                      <option>-I</option> when loading the target can speed up the
+                      tile lookup. This mode requires in-db loading and a transaction.
+                      It is incompatible with reprojection, COPY, overviews,
+                      filename columns, and table creation or maintenance options.
+                    </para>
+                    <programlisting language="bash">raster2pgsql --append-band -s 32619 -t 256x256 band2.tif public.landsat \
+  | psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
                   </listitem>
                 </varlistentry>
 
@@ -838,23 +866,8 @@ AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';</programlisting
 			<itemizedlist>
 				<listitem><para><xref linkend="RT_ST_MapAlgebraExpr2"/> compares two-raster intersection and union results.</para></listitem>
 				<listitem><para><xref linkend="RT_ST_MapAlgebra"/> demonstrates neighborhood processing and renders the source and result rasters.</para></listitem>
+				<listitem><para><xref linkend="RT_ST_Reclass"/> shows how to group distances from the center of a grid into four zones.</para></listitem>
 			</itemizedlist>
-			<para>For a classification-style output, reclassify a continuous band into a small display palette and render it directly.</para>
-			<programlisting><![CDATA[
-WITH classified AS (
-    SELECT ST_Reclass(
-        rast,
-        1,
-        '[0-50]:1, (50-100]:80, (100-150]:160, (150-255]:255',
-        '8BUI',
-        0
-    ) AS rast
-    FROM my_analysis_rasters
-    WHERE rid = 1
-)
-SELECT ST_AsPNG(rast) AS png
-FROM classified;
-]]></programlisting>
 		</section>
 		<section xml:id="RT_PLPGSQL_MapAlgebra">
 			<title>PL/pgSQL Map Algebra Callback Example</title>

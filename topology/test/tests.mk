@@ -89,6 +89,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/st_addisoedge.sql \
 	$(top_srcdir)/topology/test/regress/st_addisonode.sql \
 	$(top_srcdir)/topology/test/regress/st_changeedgegeom.sql \
+	$(top_srcdir)/topology/test/regress/edge_merge.sql \
 	$(top_srcdir)/topology/test/regress/st_createtopogeo.sql \
 	$(top_srcdir)/topology/test/regress/st_getfaceedges.sql \
 	$(top_srcdir)/topology/test/regress/st_getfacegeometry.sql \
