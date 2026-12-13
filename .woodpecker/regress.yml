@@ -102,7 +102,14 @@ steps:
       - <<: *steps-start-postgresql
       - make -C "$${BUILDDIR}" install
       # This installed-mode test must not recreate the staged scripts it is meant to exclude.
-      - if test "$${REGRESS_TARGET}" = installcheck-base; then rm -rf "$${BUILDDIR}/regress/00-regress-install" && make -o staged-install -C "$${BUILDDIR}" $${REGRESS_TARGET}; else make -C "$${BUILDDIR}" $${REGRESS_TARGET}; fi
+      - |
+        if test "$${REGRESS_TARGET}" = installcheck-base; then
+          rm -rf "$${BUILDDIR}/regress/00-regress-install" &&
+            make -C "$${BUILDDIR}" "$${REGRESS_TARGET}" POSTGIS_REGRESS_SKIP_STAGED_INSTALL=1 &&
+            test ! -e "$${BUILDDIR}/regress/00-regress-install"
+        else
+          make -C "$${BUILDDIR}" "$${REGRESS_TARGET}"
+        fi
 
   test-upgrades:
     image: *test-image
