@@ -38,6 +38,13 @@ SELECT 'large_values', ST_DumpValues(ST_Aggregate(rast, 2, 1, 'mean'), 1),
 	ST_DumpValues(ST_Aggregate(rast, 2, 1, 'median'), 1)
 FROM values;
 
+WITH large_cancellation AS (
+	SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 1, 0, 0, 1), 1, '64BF', 0, NULL),
+		1, 1, 1, ARRAY[[1.7e308,1.7e308,-1.7e308]]::float8[]) AS rast
+)
+SELECT 'large_cancellation', ST_DumpValues(ST_Aggregate(rast, 3, 1, 'sum'), 1)
+FROM large_cancellation;
+
 SELECT 'bandless', ST_Width(rast), ST_Height(rast), ST_NumBands(rast)
 FROM (SELECT ST_Aggregate(ST_MakeEmptyRaster(3, 2, 0, 0, 1), 2, 1, 'sum') AS rast) AS bandless;
 SELECT 'null', ST_Aggregate(NULL::raster, 2, 2, 'sum') IS NULL;
