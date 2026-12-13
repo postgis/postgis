@@ -2002,6 +2002,36 @@ test_kmeans_overflowed_radius(void)
 }
 
 static void
+test_trim_bits_empty(void)
+{
+	LWPOINT point = {.type = POINTTYPE};
+	LWLINE line = {.type = LINETYPE};
+	LWPOLY poly = {.type = POLYGONTYPE, .nrings = 1};
+	LWCOLLECTION col = {.type = COLLECTIONTYPE, .ngeoms = 1};
+
+	lwgeom_trim_bits_in_place(NULL, 0, 0, 0, 0);
+	lwgeom_trim_bits_in_place(lwpoly_as_lwgeom(&poly), 0, 0, 0, 0);
+	lwgeom_trim_bits_in_place(lwcollection_as_lwgeom(&col), 0, 0, 0, 0);
+
+	/* The same holds next to a member with coordinates and for other edits. */
+	LWGEOM *members[] = {lwgeom_from_wkt("POINT(3 7)", LW_PARSER_CHECK_NONE), lwcollection_as_lwgeom(&col)};
+	LWCOLLECTION outer = {.type = COLLECTIONTYPE, .ngeoms = 2, .geoms = members};
+	gridspec grid = {.xsize = 1, .ysize = 1};
+	lwgeom_trim_bits_in_place(lwcollection_as_lwgeom(&outer), 0, 0, 0, 0);
+	lwgeom_swap_ordinates(lwcollection_as_lwgeom(&outer), LWORD_X, LWORD_Y);
+	lwgeom_grid_in_place(lwcollection_as_lwgeom(&col), &grid);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_x(lwgeom_as_lwpoint(members[0])), 7, 0);
+	lwgeom_free(members[0]);
+
+	CU_ASSERT_TRUE(lwpoly_is_empty(&poly));
+	CU_ASSERT_TRUE(lwcollection_is_empty(&col));
+	lwgeom_trim_bits_in_place(lwpoint_as_lwgeom(&point), 0, 0, 0, 0);
+	lwgeom_trim_bits_in_place(lwline_as_lwgeom(&line), 0, 0, 0, 0);
+	CU_ASSERT_TRUE(lwpoint_is_empty(&point));
+	CU_ASSERT_TRUE(lwline_is_empty(&line));
+}
+
+static void
 test_trim_bits(void)
 {
 	POINTARRAY *pta = ptarray_construct_empty(LW_TRUE, LW_TRUE, 2);
@@ -2104,5 +2134,6 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
 	PG_ADD_TEST(suite, test_lwcurvepoly_force_clockwise_full_circle);
 	PG_ADD_TEST(suite, test_trim_bits);
+	PG_ADD_TEST(suite, test_trim_bits_empty);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);
 }

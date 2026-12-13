@@ -42,6 +42,7 @@ Datum ST_LineCrossingDirection(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingRadius(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingCircle(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedian(PG_FUNCTION_ARGS);
+Datum ST_GeometricMedoid(PG_FUNCTION_ARGS);
 Datum ST_IsPolygonCCW(PG_FUNCTION_ARGS);
 Datum ST_IsPolygonCW(PG_FUNCTION_ARGS);
 
@@ -814,6 +815,75 @@ ST_MinimumBoundingCircle(PG_FUNCTION_ARGS)
 	lwgeom_free(lwcircle);
 
 	PG_RETURN_POINTER(center);
+}
+
+PG_FUNCTION_INFO_V1(ST_GeometricMedoid);
+Datum
+ST_GeometricMedoid(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
+	LWGEOM *input = lwgeom_from_gserialized(geom);
+	LWCOLLECTION *collection;
+	GSERIALIZED *result;
+	const bool has_z = lwgeom_has_z(input);
+	/* The 2D and 3D distance routines use different initial bounds. */
+	const double no_distance = has_z ? DBL_MAX : FLT_MAX;
+	double *totals;
+	LWGEOM **members;
+	uint32_t n = 0;
+	uint32_t best = 0;
+
+	if (lwgeom_is_empty(input))
+	{
+		lwgeom_free(input);
+		PG_FREE_IF_COPY(geom, 0);
+		PG_RETURN_NULL();
+	}
+
+	/* Treat unitary inputs, including surfaces with patches, as ST_GeometryN does. */
+	if (lwgeom_is_unitary(input))
+	{
+		lwgeom_free(input);
+		PG_RETURN_POINTER(geom);
+	}
+
+	collection = lwgeom_as_lwcollection(input);
+	members = palloc_array(LWGEOM *, collection->ngeoms);
+	for (uint32_t i = 0; i < collection->ngeoms; i++)
+	{
+		if (!lwgeom_is_empty(collection->geoms[i]))
+			members[n++] = collection->geoms[i];
+	}
+
+	/* Add each distance to both totals instead of storing a distance matrix. */
+	totals = palloc0_array(double, n);
+	for (uint32_t i = 0; i < n; i++)
+	{
+		for (uint32_t j = i + 1; j < n; j++)
+		{
+			double distance;
+
+			CHECK_FOR_INTERRUPTS();
+			distance = has_z ? lwgeom_mindistance3d(members[i], members[j])
+					 : lwgeom_mindistance2d(members[i], members[j]);
+			if (!(distance < no_distance))
+				lwpgerror("Could not compute distance between collection members");
+			totals[i] += distance;
+			totals[j] += distance;
+		}
+		/* Earlier rows already added the distances to members before i.
+		 * The total for i is now complete. A tie keeps the first member. */
+		if (totals[i] < totals[best])
+			best = i;
+	}
+
+	members[best]->srid = input->srid;
+	result = geometry_serialize(members[best]);
+	pfree(totals);
+	pfree(members);
+	lwgeom_free(input);
+	PG_FREE_IF_COPY(geom, 0);
+	PG_RETURN_POINTER(result);
 }
 
 /**********************************************************************

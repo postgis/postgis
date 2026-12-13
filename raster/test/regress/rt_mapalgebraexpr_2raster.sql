@@ -271,3 +271,24 @@ FROM (
 
 DROP TABLE IF EXISTS raster_mapalgebra;
 DROP TABLE IF EXISTS raster_mapalgebra_out;
+
+-- A small raster can be too far away for the union to fit in a single raster.
+CREATE TEMP TABLE union_extent_grids AS
+SELECT ST_AddBand(ST_MakeEmptyRaster(3,1,0,1,1,-1,0,0,4326), '8BUI'::text, 4, 0) AS a,
+	ST_AddBand(ST_MakeEmptyRaster(3,1,3000000000,1,1,-1,0,0,4326), '8BUI'::text, 16, 0) AS b;
+
+SELECT ST_MapAlgebra(a,b,'[rast1.val]+[rast2.val]','8BUI','UNION') FROM union_extent_grids;
+SELECT ST_MapAlgebra(b,a,'[rast1.val]+[rast2.val]','8BUI','UNION') FROM union_extent_grids;
+SELECT ST_MapAlgebra(a,ST_SetUpperLeft(b,0,-3000000000),'[rast1.val]+[rast2.val]','8BUI','UNION')
+FROM union_extent_grids;
+
+SELECT 'distant-intersection', ST_Width(ST_MapAlgebra(a,b,'[rast1.val]+[rast2.val]','8BUI','INTERSECTION'))
+FROM union_extent_grids;
+SELECT 'largest-union', ST_Width(rast), ST_Value(rast,1,1), ST_Value(rast,65535,1)
+FROM (
+	SELECT ST_MapAlgebra(a,ST_SetUpperLeft(b,65532,1),'[rast1.val]+[rast2.val]','8BUI','UNION',
+		'[rast2.val]','[rast1.val]',0) AS rast
+	FROM union_extent_grids
+) AS extent;
+SELECT ST_MapAlgebra(a,ST_SetUpperLeft(b,65533,1),'[rast1.val]+[rast2.val]','8BUI','UNION')
+FROM union_extent_grids;

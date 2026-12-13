@@ -3453,6 +3453,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		break;
 	case ET_UNION: {
 		double off[4] = {0};
+		double width, height;
 
 		rt_raster_get_geotransform_matrix(_rast[0], gt);
 		RASTER_DEBUGF(4, "gt = (%f, %f, %f, %f, %f, %f)", gt[0], gt[1], gt[2], gt[3], gt[4], gt[5]);
@@ -3467,11 +3468,21 @@ rt_raster_from_two_rasters(rt_raster rast1,
 
 		/* new raster lower right offset */
 		off[2] = _dim[0][0] - 1;
-		if ((int)_offset[1][2] >= _dim[0][0])
+		if (_offset[1][2] >= _dim[0][0])
 			off[2] = _offset[1][2];
 		off[3] = _dim[0][1] - 1;
-		if ((int)_offset[1][3] >= _dim[0][1])
+		if (_offset[1][3] >= _dim[0][1])
 			off[3] = _offset[1][3];
+
+		/* Raster offsets can exceed integer range even if each input is small. */
+		width = off[2] - off[0] + 1;
+		height = off[3] - off[1] + 1;
+		if (!(width >= 0 && width <= UINT16_MAX && height >= 0 && height <= UINT16_MAX))
+		{
+			rterror(
+			    "rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)");
+			return ES_ERROR;
+		}
 
 		/* upper left corner */
 		if (rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), NULL) != ES_NONE)
@@ -3481,12 +3492,9 @@ rt_raster_from_two_rasters(rt_raster rast1,
 			return ES_ERROR;
 		}
 
-		dim[0] = off[2] - off[0] + 1;
-		dim[1] = off[3] - off[1] + 1;
 		RASTER_DEBUGF(4, "off = (%f, %f, %f, %f)", off[0], off[1], off[2], off[3]);
-		RASTER_DEBUGF(4, "dim = (%d, %d)", dim[0], dim[1]);
 
-		raster = rt_raster_new(dim[0], dim[1]);
+		raster = rt_raster_new((uint32_t)width, (uint32_t)height);
 		if (raster == NULL)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
