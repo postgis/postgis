@@ -4789,6 +4789,39 @@ before reading incident edges.
       </refsection>
 
       <refsection>
+        <title>Example</title>
+        <para>Remove the common edge of two adjacent faces. The remaining
+        face has the smaller ID; the returned row identifies the retired face.
+        The transaction rolls back the example topology afterwards.</para>
+<programlisting language="sql"><![CDATA[BEGIN;
+SELECT topology.CreateTopology('remove_edges_example');
+SELECT topology.TopoGeo_AddPolygon('remove_edges_example',
+  'POLYGON((0 0,1 0,1 1,0 1,0 0))', 0);
+SELECT topology.TopoGeo_AddPolygon('remove_edges_example',
+  'POLYGON((1 0,2 0,2 1,1 1,1 0))', 0);
+CREATE TEMP TABLE before_faces AS
+  SELECT face_id, topology.ST_GetFaceGeometry('remove_edges_example', face_id) AS geom
+  FROM remove_edges_example.face WHERE face_id > 0;
+SELECT * FROM topology.RemoveEdges('remove_edges_example',
+  ARRAY(SELECT edge_id FROM remove_edges_example.edge_data
+        WHERE left_face > 0 AND right_face > 0 AND left_face <> right_face));
+-- kept_face | retired_face
+--         1 |            2
+SELECT ST_AsText(ST_Collect(geom ORDER BY face_id)) AS input_faces,
+  ST_AsText(topology.ST_GetFaceGeometry('remove_edges_example',
+    (SELECT min(face_id) FROM remove_edges_example.face WHERE face_id > 0))) AS merged_face
+FROM before_faces;
+SELECT count(*) AS errors FROM topology.ValidateTopology('remove_edges_example');
+ROLLBACK;]]></programlisting>
+        <para>Before removal the two faces share an edge. Afterwards a single
+        face covers both; validation reports zero errors.</para>
+<programlisting language="sql"><![CDATA[SELECT
+  'MULTIPOLYGON(((1 0,0 0,0 1,1 1,1 0)),((1 0,1 1,2 1,2 0,1 0)))'::geometry AS input_faces,
+  'POLYGON((1 0,0 0,0 1,1 1,2 1,2 0,1 0))'::geometry AS merged_face;]]></programlisting>
+<screen xml:id="removeedges-example" role="visual-primary visual-separate-output text-primary">MULTIPOLYGON(((1 0,0 0,0 1,1 1,1 0)),((1 0,1 1,2 1,2 0,1 0))) | POLYGON((1 0,0 0,0 1,1 1,2 1,2 0,1 0))</screen>
+      </refsection>
+
+      <refsection>
         <title>See Also</title>
         <para><xref linkend="ST_RemEdgeModFace"/>,
         <xref linkend="ST_RemEdgeNewFace"/>, <xref linkend="TP_RemoveUnusedPrimitives"/></para>
