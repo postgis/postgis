@@ -70,6 +70,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - GT-1285, GH-954, #534, ST_AddGeometry appends to an existing collection
           (reported by James Chamberlain; fixed by Darafei Praliaskouski)
+ - GT-1226, GH-1066, #926, Select geometry members, holes, or points by
+          index array, or points by range. Cast untyped indexes to integer
+          or integer[] (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and
