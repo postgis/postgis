@@ -6,11 +6,14 @@ PostGIS 3.6.5dev
 - GT-1400, [topology] Preserve user domain defaults when upgrading
   TopoGeometry on PostgreSQL 12 (Darafei Praliaskouski)
 
-- GT-1332, [topology] Allow extension upgrades through pgextwlist
-  (Darafei Praliaskouski)
+- GT-1332, GT-1421, [topology] Restore view and column grants when
+  upgrading through pgextwlist (Darafei Praliaskouski)
 
 - #6142, GT-1109, [topology] Preserve TopoGeometry carrier values on upgrade from
   3.5 or older (reported by Regina Obe; fixed by Darafei Praliaskouski)
+
+- GT-1421, GT-716, Point deprecated-function cleanup warnings to dependent
+  objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)
 
 - GT-1155, [raster] Build with -Werror no longer fails on PostgreSQL 19 against
   GDAL headers (Darafei Praliaskouski)
