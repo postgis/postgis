@@ -4763,15 +4763,27 @@ before reading incident edges.
             <paramdef><type>text</type> <parameter>atopology</parameter></paramdef>
             <paramdef><type>bigint[]</type> <parameter>edge_ids</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>table(kept_face bigint, retired_face bigint) <function>RemoveEdges</function></funcdef>
+            <paramdef><type>text</type> <parameter>atopology</parameter></paramdef>
+            <paramdef><type>bigint[]</type> <parameter>edge_ids</parameter></paramdef>
+            <paramdef><type>boolean</type> <parameter>skip_protected</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
       <refsection>
         <title>Description</title>
         <para>Removes the specified edges from a valid topology in one batch.
-        If any ID is nonpositive, null, missing, or needed to represent an
-        existing TopoGeometry, the whole batch fails. Duplicate IDs are
-        accepted. A null or empty array removes nothing.</para>
+        If any ID is nonpositive, null, or missing, the whole batch fails.
+        Duplicate IDs are accepted. A null or empty array removes nothing.</para>
+
+        <para>The two-argument form is atomic: it fails if any requested edge
+        is protected by a TopoGeometry. The three-argument form can set
+        <parameter>skip_protected</parameter> to true to leave protected edges
+        in place and remove the remaining eligible edges as one batch. Missing
+        or invalid IDs still fail the whole call before any edges are removed.
+        Face mappings are returned only for faces retired by removed edges.</para>
 
         <para>For each retired face, returns its ID and the ID of the face
         that replaces it. Each connected group of merged faces keeps its

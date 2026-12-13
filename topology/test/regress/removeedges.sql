@@ -57,6 +57,20 @@ SELECT 'unchanged area', ST_Equals(topology.Geometry(tg), wanted) FROM batch_gua
 SELECT 'unchanged line', ST_Equals(topology.Geometry(tg), wanted) FROM batch_guard_line
   JOIN removeedges_cases ON t = 'batch_guard_line';
 
+-- Skip only edges protected by TopoGeometries; a missing ID still rejects
+-- the request before any edge is removed.
+SELECT 'skip missing', * FROM topology.RemoveEdges('batch_guard_area',
+  ARRAY[(pg_temp.separators('batch_guard_area'))[1], 42], true);
+SELECT 'skip missing unchanged', cardinality(pg_temp.separators('batch_guard_area'));
+SELECT 'skip area faces', count(*), bool_and(kept_face < retired_face)
+FROM topology.RemoveEdges('batch_guard_area', pg_temp.separators('batch_guard_area'), true);
+SELECT 'skip area protected remains', cardinality(pg_temp.separators('batch_guard_area'));
+SELECT 'skip area valid', count(*) FROM topology.ValidateTopology('batch_guard_area');
+SELECT 'skip line faces', count(*), bool_and(kept_face < retired_face)
+FROM topology.RemoveEdges('batch_guard_line', pg_temp.separators('batch_guard_line'), true);
+SELECT 'skip line protected remains', cardinality(pg_temp.separators('batch_guard_line'));
+SELECT 'skip line valid', count(*) FROM topology.ValidateTopology('batch_guard_line');
+
 SELECT 'line reference kept', element_id < 0 FROM batch_guard_line.relation WHERE element_type = 2;
 -- A mixed relation can refer to a point with the same ID as a retired face.
 CREATE TABLE batch_mixed(id integer);

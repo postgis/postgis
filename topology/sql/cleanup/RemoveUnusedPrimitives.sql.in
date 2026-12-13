@@ -15,7 +15,8 @@
 CREATE OR REPLACE FUNCTION topology._RemoveEdges(
   atopology text,
   bbox geometry,
-  edge_ids bigint[]
+  edge_ids bigint[],
+  skip_protected boolean
 )
 RETURNS TABLE(primitives_removed bigint, kept_face_ids bigint[], retired_face_ids bigint[])
 AS
@@ -66,6 +67,24 @@ BEGIN
       'LOCK TABLE %1$I.edge_data, %1$I.node, %1$I.face, %1$I.relation IN SHARE ROW EXCLUSIVE MODE',
       topo.name
     );
+
+    -- In skip mode, distinguish absent IDs from edges protected by a
+    -- TopoGeometry before the protection predicates filter the candidate set.
+    IF skip_protected THEN
+      EXECUTE format(
+        'SELECT requested.id
+         FROM unnest($1) AS requested(id)
+         WHERE NOT EXISTS (
+           SELECT FROM %1$I.edge_data e WHERE e.edge_id = requested.id
+         )
+         ORDER BY requested.id
+         LIMIT 1',
+        topo.name
+      ) INTO rejected_edge USING edge_ids;
+      IF rejected_edge IS NOT NULL THEN
+        RAISE EXCEPTION 'Edge % does not exist', rejected_edge;
+      END IF;
+    END IF;
   END IF;
 
   SELECT n.nspname INTO postgis_schema
@@ -156,15 +175,17 @@ BEGIN
     -- Adjacent faces must have identical areal membership for every removed
     -- edge. This also covers transitive merges and the unbounded face.
     ALTER TABLE pg_temp._postgis_deleted_edges ADD PRIMARY KEY (edge_id);
-    SELECT requested.id INTO rejected_edge
-    FROM unnest(edge_ids) AS requested(id)
-    WHERE NOT EXISTS (
-      SELECT FROM pg_temp._postgis_deleted_edges de WHERE de.edge_id = requested.id
-    )
-    ORDER BY requested.id
-    LIMIT 1;
-    IF FOUND THEN
-      RAISE EXCEPTION 'Edge % is missing or needed by a TopoGeometry', rejected_edge;
+    IF NOT skip_protected THEN
+      SELECT requested.id INTO rejected_edge
+      FROM unnest(edge_ids) AS requested(id)
+      WHERE NOT EXISTS (
+        SELECT FROM pg_temp._postgis_deleted_edges de WHERE de.edge_id = requested.id
+      )
+      ORDER BY requested.id
+      LIMIT 1;
+      IF FOUND THEN
+        RAISE EXCEPTION 'Edge % is missing or needed by a TopoGeometry', rejected_edge;
+      END IF;
     END IF;
   END IF;
 
@@ -807,7 +828,7 @@ CREATE OR REPLACE FUNCTION topology.RemoveUnusedPrimitives(
 )
 RETURNS bigint AS
 $BODY$
-  SELECT primitives_removed FROM topology._RemoveEdges(atopology, bbox, NULL)
+  SELECT primitives_removed FROM topology._RemoveEdges(atopology, bbox, NULL, false)
 $BODY$ LANGUAGE sql VOLATILE;
 
 -- Availability: 3.8.0
@@ -819,7 +840,22 @@ RETURNS TABLE(kept_face bigint, retired_face bigint)
 AS
 $BODY$
   SELECT result.kept_face_ids[i], result.retired_face_ids[i]
-  FROM topology._RemoveEdges(atopology, NULL, edge_ids) AS result
+  FROM topology._RemoveEdges(atopology, NULL, edge_ids, false) AS result
+  CROSS JOIN LATERAL pg_catalog.generate_subscripts(result.retired_face_ids, 1) AS index(i)
+$BODY$ LANGUAGE sql VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp;
+
+-- Explicit opt-in variant. The two-argument function remains atomic.
+CREATE OR REPLACE FUNCTION topology.RemoveEdges(
+  atopology text,
+  edge_ids bigint[],
+  skip_protected boolean
+)
+RETURNS TABLE(kept_face bigint, retired_face bigint)
+AS
+$BODY$
+  SELECT result.kept_face_ids[i], result.retired_face_ids[i]
+  FROM topology._RemoveEdges(atopology, NULL, edge_ids, skip_protected) AS result
   CROSS JOIN LATERAL pg_catalog.generate_subscripts(result.retired_face_ids, 1) AS index(i)
 $BODY$ LANGUAGE sql VOLATILE STRICT
 SET search_path = pg_catalog, pg_temp;

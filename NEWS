@@ -68,7 +68,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
- - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID
+ - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID with
+          optional skipping of edges protected by TopoGeometries
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)

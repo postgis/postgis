@@ -7,6 +7,14 @@ ERROR:  RemoveEdges requires READ COMMITTED transaction isolation
 unchanged separators|2|2
 unchanged area|t
 unchanged line|t
+ERROR:  Edge 42 does not exist
+skip missing unchanged|2
+skip area faces|1|t
+skip area protected remains|1
+skip area valid|0
+skip line faces|1|t
+skip line protected remains|1
+skip line valid|0
 line reference kept|t
 ERROR:  Edge 3000000004 is missing or needed by a TopoGeometry
 mixed batch atomic|t
