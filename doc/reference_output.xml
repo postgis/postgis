@@ -723,7 +723,7 @@ Conversely, passing the parameter will save column type lookups.
     <refsection>
     <title>Examples</title>
 
-<para>Generate a FeatureCollection:</para>
+<para>Generate a FeatureCollection (see also <xref linkend="ST_AsGeoJSONAgg"/>):</para>
 <programlisting language="sql">SELECT json_build_object(
     'type', 'FeatureCollection',
     'features', json_agg(ST_AsGeoJSON(t.*, id_column => 'id')::json)
@@ -769,11 +769,13 @@ FROM features;</programlisting>
   <refsection>
     <title>See Also</title>
 
-    <para><xref linkend="ST_GeomFromGeoJSON"/>, <xref linkend="ST_ForcePolygonCCW"/>, <xref linkend="ST_Transform"/> </para>
+    <para><xref linkend="ST_AsGeoJSONAgg"/>, <xref linkend="ST_GeomFromGeoJSON"/>, <xref linkend="ST_ForcePolygonCCW"/>, <xref linkend="ST_Transform"/> </para>
   </refsection>
 
   </refentry>
 
+
+  &ST_AsGeoJSONAgg;
 
   <refentry xml:id="ST_AsGML">
     <refnamediv>

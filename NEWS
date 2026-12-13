@@ -81,6 +81,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
+ - #5775, GT-1217, GH-972, ST_AsGeoJSONAgg builds GeoJSON FeatureCollections
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and
           Overlaps for TopoGeometry (Darafei Praliaskouski)
  - #5863, GT-413, [topology] Add UpdateTopologySRID to relabel topology
