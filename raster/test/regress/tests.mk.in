@@ -99,6 +99,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_reclass \
 	$(top_srcdir)/raster/test/regress/rt_reclassexact \
 	$(top_srcdir)/raster/test/regress/rt_gdalwarp \
+	$(top_srcdir)/raster/test/regress/rt_resampletogrid \
 	$(top_srcdir)/raster/test/regress/rt_gdalcontour \
 	$(top_srcdir)/raster/test/regress/rt_asraster \
 	$(top_srcdir)/raster/test/regress/rt_asrasteragg \

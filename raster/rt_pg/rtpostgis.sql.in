@@ -2159,6 +2159,17 @@ CREATE OR REPLACE FUNCTION st_resample(
 	AS $$ SELECT @extschema@.st_resample($1, $2, $4, $5, $3) $$
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_resampletogrid(
+	rast raster,
+	ref raster,
+	algorithm text DEFAULT 'NearestNeighbour',
+	maxerr double precision DEFAULT 0.125
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_ResampleToGrid'
+	LANGUAGE 'c' STABLE STRICT PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_Transform
 -----------------------------------------------------------------------
