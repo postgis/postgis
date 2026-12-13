@@ -38,6 +38,7 @@
 #include "lwgeom_pg.h"
 #include "lwgeom_transform.h"
 #include "lwgeom_accum.h"
+#include "geography.h"
 
 /* Local prototypes */
 Datum PGISDirectFunctionCall1(PGFunction func, Datum arg1);
@@ -284,15 +285,9 @@ pgis_geography_clusterwithin_transfn(PG_FUNCTION_ARGS)
 {
 	CollectionBuildState *state = PG_ARGISNULL(0) ? NULL : (CollectionBuildState *)PG_GETARG_POINTER(0);
 	double tolerance = PG_ARGISNULL(2) ? NAN : PG_GETARG_FLOAT8(2);
+	double previous = state ? DatumGetFloat8(state->data[0]) : 0;
 
-	if (!isfinite(tolerance) || tolerance < 0)
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Geography clustering tolerance must be finite and non-negative")));
-	if (state && DatumGetFloat8(state->data[0]) != tolerance)
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Geography clustering tolerance must be constant within each group")));
+	geography_cluster_check_tolerance(tolerance, state ? &previous : NULL);
 
 	return pgis_geometry_accum_transfn(fcinfo);
 }

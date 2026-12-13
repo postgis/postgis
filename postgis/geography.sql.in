@@ -791,6 +791,20 @@ CREATE OR REPLACE FUNCTION ST_Intersects(geog1 geography, geog2 geography)
 	_COST_HIGH;
 
 -- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterWithinWin(geography, distance float8)
+	RETURNS integer
+	AS 'MODULE_PATHNAME', 'cluster_geography_win'
+	LANGUAGE 'c' IMMUTABLE STRICT WINDOW PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterIntersectingWin(geography)
+	RETURNS integer
+	AS 'MODULE_PATHNAME', 'cluster_geography_win'
+	LANGUAGE 'c' IMMUTABLE STRICT WINDOW PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION ST_ClusterWithin(geography[], float8)
 	RETURNS geography[]
 	AS 'MODULE_PATHNAME', 'cluster_geography_garray'

@@ -2368,6 +2368,19 @@ cluster_within_distance_garray(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+void
+geography_cluster_check_tolerance(double tolerance, const double *previous)
+{
+	if (!isfinite(tolerance) || tolerance < 0)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be finite and non-negative")));
+	if (previous && *previous != tolerance)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography clustering tolerance must be constant within each group")));
+}
+
 /* The same native distance test as the uncached geography predicate.
  * Intersecting uses the default distance tolerance of geography_intersects. */
 PG_FUNCTION_INFO_V1(cluster_geography_garray);
@@ -2389,10 +2402,7 @@ cluster_geography_garray(PG_FUNCTION_ARGS)
 	char typalign;
 	Oid elemtype = ARR_ELEMTYPE(array);
 
-	if (!isfinite(tolerance) || tolerance < 0)
-		ereport(ERROR,
-			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("Geography clustering tolerance must be finite and non-negative")));
+	geography_cluster_check_tolerance(tolerance, NULL);
 	if (count == 0)
 		PG_RETURN_NULL();
 

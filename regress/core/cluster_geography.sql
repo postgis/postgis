@@ -84,3 +84,42 @@ WITH p(i, g) AS (VALUES
   FROM members GROUP BY ordering
 )
 SELECT 'member-order', count(DISTINCT component_list) = 1 FROM normalized;
+
+-- Only partition 1 contains a path between the two ends of the chain.
+-- Group by cluster ID but compare member lists, not arbitrary numbers.
+WITH input(part, id, g) AS (VALUES
+  (1, 1, NULL::geography), (1, 2, 'POINT(179.99 0)'),
+  (1, 3, 'POINT(180 0)'), (1, 4, 'POINT(-179.99 0)'),
+  (1, 5, 'POINT EMPTY'), (1, 6, 'POINT EMPTY'),
+  (2, 2, 'POINT(179.99 0)'), (2, 4, 'POINT(-179.99 0)'),
+  (3, 1, NULL), (3, 2, NULL)
+), clustered AS (
+  SELECT part, id, ST_ClusterWithinWin(g, 1200) OVER (PARTITION BY part ORDER BY id) AS cid
+  FROM input
+)
+SELECT 'within-win', part, cid IS NULL, array_agg(id ORDER BY id)
+FROM clustered GROUP BY part, cid ORDER BY part, min(id);
+
+-- Arc 2 crosses arc 1 at the antimeridian and meets arc 3 at its endpoint.
+-- Without the bridge the other two arcs do not meet.
+WITH input(part, id, g) AS (VALUES
+  (1, 1, 'LINESTRING(179 0,-179 0)'::geography),
+  (1, 2, 'LINESTRING(180 -1,180 1)'),
+  (1, 3, 'LINESTRING(180 0.5,179.5 0.5)'),
+  (1, 4, 'LINESTRING EMPTY'), (1, 5, NULL),
+  (2, 1, 'LINESTRING(179 0,-179 0)'),
+  (2, 3, 'LINESTRING(180 0.5,179.5 0.5)')
+), clustered AS (
+  SELECT part, id, ST_ClusterIntersectingWin(g) OVER w AS cid,
+         ST_ClusterIntersectingWin(g::geometry) OVER w AS planar
+  FROM input WINDOW w AS (PARTITION BY part ORDER BY id)
+)
+SELECT 'intersecting-win', part, cid IS NULL, array_agg(id ORDER BY id), count(DISTINCT planar)
+FROM clustered GROUP BY part, cid ORDER BY part, min(id);
+
+SELECT ST_ClusterWithinWin('POINT(0 0)'::geography, NULL) OVER ();
+SELECT ST_ClusterWithinWin('POINT(0 0)'::geography, 'NaN') OVER ();
+SELECT ST_ClusterWithinWin('POINT(0 0)'::geography, d) OVER ()
+FROM (VALUES (1), (2)) AS input(d);
+SELECT ST_ClusterIntersectingWin(g) OVER (ORDER BY id)
+FROM (VALUES (1, NULL::geography), (2, 'SRID=4269;POINT(0 0)'), (3, 'POINT(0 0)')) AS input(id,g);

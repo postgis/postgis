@@ -667,7 +667,7 @@ cluster_within_distance(LWGEOM** geoms, uint32_t num_geoms, double tolerance, LW
  * distances. An ellipsoid's smallest metric factor is b²/a for an oblate
  * spheroid (a²/b for a prolate one), and a unit chord is no longer than its
  * central angle. This gives a conservative expansion for meter distances. */
-static int
+int
 union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHEROID *s, double tolerance)
 {
 	struct STRTree tree = {0};

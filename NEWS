@@ -68,9 +68,6 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
- - #5327, #5328, GT-1349, Support geography in ST_ClusterWithin and
-          ST_ClusterIntersecting (requested by Felipe Matas; implemented by
-          Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with
           ST_Circle, ST_Annulus and ST_Wedge
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
@@ -107,6 +104,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           inputs (Darafei Praliaskouski)
  - #6123, GT-1367, ST_MakeSimple nodes linework and splits loops at junctions
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #5327, #5328, GT-1349, Support geography in ST_ClusterWithin,
+          ST_ClusterIntersecting and their window functions
+          (requested by Felipe Matas; implemented by Darafei Praliaskouski)
  - #5624, GT-1278, Add postgis_full_version_json for structured version output
           (Darafei Praliaskouski)
  - #3044, GT-1222, GH-1075, [raster] Align raster tiles to a map coordinate
