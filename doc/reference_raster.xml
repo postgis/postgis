@@ -11757,6 +11757,29 @@ ORDER BY title;</programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Group distances into four zones. <xref linkend="RT_ST_MapAlgebra_expr"/>
+                    computes the distance in pixels from the center of the grid, rounded to the
+                    nearest integer. Each zone includes its upper limit, so a distance of 30
+                    belongs to the darkest zone and 31 to the next one.</para>
+                    <programlisting language="sql">WITH grid AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(241, 161, 0, 161, 1),
+                      '8BUI'::text, 0, 255) AS rast
+), distances AS (
+    SELECT ST_MapAlgebra(rast, 1, '8BUI',
+        'round(sqrt(([rast.x] - 121)^2 + ([rast.y] - 81)^2))'
+    ) AS rast
+    FROM grid
+)
+SELECT ST_AsPNG(rast) AS distance,
+       ST_AsPNG(ST_Reclass(rast, 1,
+           '[0-30]:20, (30-60]:90, (60-90]:165, (90-255]:240',
+           '8BUI', 0)) AS zones
+FROM distances;</programlisting>
+<screen role="visual-primary"> distance                    | zones
+-----------------------------+-----------------------------
+ PNG image, 241 x 161 pixels | PNG image, 241 x 161 pixels
+(1 row)</screen>
+
                     <para>Basic.</para>
                     <para>Create a new raster from the original where band 2 is converted from 8BUI to 4BUI and all values from 101-254 are set to nodata value.</para>
                     <programlisting language="sql">
