@@ -45,6 +45,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/chaikin \
 	$(top_srcdir)/regress/core/clean \
 	$(top_srcdir)/regress/core/clipbybox2d \
+	$(top_srcdir)/regress/core/cluster_geography \
 	$(top_srcdir)/regress/core/cluster \
 	$(top_srcdir)/regress/core/computed_columns \
 	$(top_srcdir)/regress/core/ctors \
@@ -67,6 +68,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geography_centroid \
 	$(top_srcdir)/regress/core/geography_covers \
 	$(top_srcdir)/regress/core/geometric_median \
+	$(top_srcdir)/regress/core/geometric_medoid \
 	$(top_srcdir)/regress/core/geos310 \
 	$(top_srcdir)/regress/core/geos38 \
 	$(top_srcdir)/regress/core/geos39 \

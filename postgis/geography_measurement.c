@@ -35,6 +35,7 @@
 
 #include "liblwgeom.h"                   /* For standard geometry types. */
 #include "liblwgeom_internal.h"          /* For FP comparators. */
+#include "lwgeodetic.h"                  /* For geodetic length helpers. */
 #include "lwgeom_pg.h"                   /* For debugging macros. */
 #include "geography.h"                   /* For utility functions. */
 #include "geography_measurement_trees.h" /* For circ_tree caching */
@@ -69,6 +70,7 @@ Datum geography_segmentize(PG_FUNCTION_ARGS);
 Datum geography_line_locate_point(PG_FUNCTION_ARGS);
 Datum geography_line_interpolate_point(PG_FUNCTION_ARGS);
 Datum geography_line_substring(PG_FUNCTION_ARGS);
+Datum geography_add_measure(PG_FUNCTION_ARGS);
 Datum geography_closestpoint(PG_FUNCTION_ARGS);
 Datum geography_shortestline(PG_FUNCTION_ARGS);
 
@@ -279,7 +281,7 @@ geography_dwithin(PG_FUNCTION_ARGS)
 	const GSERIALIZED *g1 = shared_gserialized_get(shared_geom1);
 	const GSERIALIZED *g2 = shared_gserialized_get(shared_geom2);
 	SPHEROID s;
-	double tolerance = FP_TOLERANCE;
+	double tolerance = GEOGRAPHY_INTERSECTS_TOLERANCE;
 	bool use_spheroid = true;
 	double distance;
 	int dwithin = LW_FALSE;
@@ -1438,6 +1440,171 @@ geography_line_interpolate_point(PG_FUNCTION_ARGS)
 	lwresult = geography_interpolate_points(lwline, distance_fraction, &s, repeat);
 
 	lwgeom_free(lwline_as_lwgeom(lwline));
+	PG_FREE_IF_COPY(gs, 0);
+
+	lwgeom_set_geodetic(lwresult, true);
+	result = geography_serialize(lwresult);
+	lwgeom_free(lwresult);
+
+	PG_RETURN_POINTER(result);
+}
+
+static double
+geography_segment_length_spheroid(const POINT4D *p1, const POINT4D *p2, const SPHEROID *s, int hasz)
+{
+	GEOGRAPHIC_POINT g1, g2;
+	double length;
+
+	geographic_point_init(p1->x, p1->y, &g1);
+	geographic_point_init(p2->x, p2->y, &g2);
+
+	if (s->a == s->b)
+		length = s->radius * sphere_distance(&g1, &g2);
+	else
+		length = spheroid_distance(&g1, &g2, s);
+
+	if (hasz)
+		length = hypot(p2->z - p1->z, length);
+
+	return length;
+}
+
+static LWLINE *
+geography_line_fill_cum_length(const LWLINE *lwline,
+			       const SPHEROID *s,
+			       int hasz,
+			       double *cum_length,
+			       uint32_t *total_steps)
+{
+	POINTARRAY *pa;
+	POINT4D p1, p2;
+	uint32_t npoints = lwline->points ? lwline->points->npoints : 0;
+
+	pa = ptarray_construct(hasz, LW_TRUE, npoints);
+	if (npoints == 0)
+		return lwline_construct(lwline->srid, NULL, pa);
+
+	getPoint4d_p(lwline->points, 0, &p1);
+	p1.m = *cum_length;
+	ptarray_set_point4d(pa, 0, &p1);
+	for (uint32_t i = 1; i < npoints; i++)
+	{
+		getPoint4d_p(lwline->points, i, &p2);
+		*cum_length += geography_segment_length_spheroid(&p1, &p2, s, hasz);
+		p2.m = *cum_length;
+		ptarray_set_point4d(pa, i, &p2);
+		p1 = p2;
+	}
+
+	*total_steps += npoints - 1;
+	return lwline_construct(lwline->srid, NULL, pa);
+}
+
+static void
+geography_ptarray_apply_measure(POINTARRAY *pa,
+				double m_start,
+				double m_end,
+				double total_length,
+				uint32_t total_steps,
+				uint32_t *step)
+{
+	if (!pa)
+		return;
+
+	for (uint32_t i = 0; i < pa->npoints; i++)
+	{
+		POINT4D q;
+		double m;
+
+		getPoint4d_p(pa, i, &q);
+		if (i > 0)
+			(*step)++;
+
+		if (total_length > 0.0)
+			m = interpolate_ordinate_spheroid(m_start, m_end, q.m / total_length);
+		else if (total_steps > 0)
+			m = interpolate_ordinate_spheroid(m_start, m_end, (double)(*step) / total_steps);
+		else
+			m = 0.0;
+
+		q.m = m;
+		ptarray_set_point4d(pa, i, &q);
+	}
+}
+
+static LWGEOM *
+geography_geom_add_measure(const LWGEOM *lwgeom, double m_start, double m_end, const SPHEROID *s)
+{
+	int hasz = FLAGS_GET_Z(lwgeom->flags);
+	double total_length = 0.0;
+	uint32_t total_steps = 0;
+	uint32_t step = 0;
+	uint32_t nlines;
+	LWLINE *single_in;
+	LWLINE *const *in_lines;
+	LWGEOM *single_out;
+	LWGEOM **out_geoms;
+
+	if (lwgeom->type == MULTILINETYPE && lwgeom_is_empty(lwgeom))
+		return lwcollection_as_lwgeom(lwcollection_construct_empty(MULTILINETYPE, lwgeom->srid, hasz, LW_TRUE));
+
+	if (lwgeom->type == LINETYPE)
+	{
+		single_in = lwgeom_as_lwline(lwgeom);
+		in_lines = &single_in;
+		nlines = 1;
+		out_geoms = &single_out;
+	}
+	else
+	{
+		const LWMLINE *lwmline = lwgeom_as_lwmline(lwgeom);
+		in_lines = lwmline->geoms;
+		nlines = lwmline->ngeoms;
+		out_geoms = lwalloc(sizeof(LWGEOM *) * nlines);
+	}
+
+	/* Store global running lengths in M to measure each edge only once. */
+	for (uint32_t i = 0; i < nlines; i++)
+		out_geoms[i] =
+		    lwline_as_lwgeom(geography_line_fill_cum_length(in_lines[i], s, hasz, &total_length, &total_steps));
+
+	for (uint32_t i = 0; i < nlines; i++)
+		geography_ptarray_apply_measure(
+		    ((LWLINE *)out_geoms[i])->points, m_start, m_end, total_length, total_steps, &step);
+
+	if (lwgeom->type == LINETYPE)
+		return single_out;
+
+	return lwcollection_as_lwgeom(lwcollection_construct(MULTILINETYPE, lwgeom->srid, NULL, nlines, out_geoms));
+}
+
+/**
+ * ST_AddMeasure(geography line, float start_measure, float end_measure)
+ * Add a measure coordinate using spheroidal segment lengths.
+ */
+PG_FUNCTION_INFO_V1(geography_add_measure);
+Datum
+geography_add_measure(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(0);
+	double start_measure = PG_GETARG_FLOAT8(1);
+	double end_measure = PG_GETARG_FLOAT8(2);
+	LWGEOM *lwgeom, *lwresult;
+	GSERIALIZED *result;
+	SPHEROID s;
+	int type = gserialized_get_type(gs);
+
+	if (type != LINETYPE && type != MULTILINETYPE)
+	{
+		elog(ERROR, "%s: only LINESTRING and MULTILINESTRING are supported", __func__);
+	}
+
+	spheroid_init_from_srid(gserialized_get_srid(gs), &s);
+
+	lwgeom = lwgeom_from_gserialized(gs);
+	lwresult = geography_geom_add_measure(lwgeom, start_measure, end_measure, &s);
+
+	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(gs, 0);
 
 	lwgeom_set_geodetic(lwresult, true);

@@ -25,6 +25,7 @@
  **********************************************************************/
 
 #include "../postgis_config.h"
+#include <limits.h>
 
 /* PostgreSQL */
 #include "postgres.h"
@@ -38,7 +39,8 @@
 #include "lwgeom_geos.h"
 #include "lwgeom_log.h"
 #include "lwgeom_pg.h"
-
+#include "lwgeom_transform.h"
+#include "geography.h"
 
 typedef struct {
 	bool	isdone;
@@ -209,6 +211,16 @@ Datum ST_ClusterDBSCAN(PG_FUNCTION_ARGS)
 	PG_RETURN_INT32(context->clusters[row].cluster_id);
 }
 
+/* Keep one result per input row, even when a NULL has no cluster number. */
+static void
+store_cluster_ids(cluster_context *context, UNIONFIND *uf)
+{
+	uint32_t *ids = UF_get_collapsed_cluster_ids(uf, NULL);
+	for (uint32_t i = 0; i < uf->N; i++)
+		context->clusters[i].cluster_id = ids[i];
+	lwfree(ids);
+}
+
 extern Datum ST_ClusterWithinWin(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_ClusterWithinWin);
 Datum ST_ClusterWithinWin(PG_FUNCTION_ARGS)
@@ -221,7 +233,6 @@ Datum ST_ClusterWithinWin(PG_FUNCTION_ARGS)
 	if (row == 0) /* beginning of the partition; do all of the work now */
 	{
 		uint32_t i;
-		uint32_t* result_ids;
 		LWGEOM** geoms;
 		UNIONFIND* uf;
 		bool tolerance_is_null;
@@ -269,13 +280,7 @@ Datum ST_ClusterWithinWin(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		result_ids = UF_get_collapsed_cluster_ids(uf, NULL);
-		for (i = 0; i < ngeoms; i++)
-		{
-			context->clusters[i].cluster_id = result_ids[i];
-		}
-
-		lwfree(result_ids);
+		store_cluster_ids(context, uf);
 		UF_destroy(uf);
 	}
 
@@ -297,7 +302,6 @@ Datum ST_ClusterIntersectingWin(PG_FUNCTION_ARGS)
 	if (row == 0) /* beginning of the partition; do all of the work now */
 	{
 		uint32_t i;
-		uint32_t* result_ids;
 		GEOSGeometry** geoms = lwalloc(ngeoms * sizeof(GEOSGeometry*));
 		UNIONFIND* uf = UF_create(ngeoms);
 
@@ -334,13 +338,7 @@ Datum ST_ClusterIntersectingWin(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		result_ids = UF_get_collapsed_cluster_ids(uf, NULL);
-		for (i = 0; i < ngeoms; i++)
-		{
-			context->clusters[i].cluster_id = result_ids[i];
-		}
-
-		lwfree(result_ids);
+		store_cluster_ids(context, uf);
 		UF_destroy(uf);
 	}
 
@@ -350,6 +348,82 @@ Datum ST_ClusterIntersectingWin(PG_FUNCTION_ARGS)
 	PG_RETURN_INT32(context->clusters[row].cluster_id);
 }
 
+/* Both geography windows use the same pairs as the array and aggregate
+ * functions.  Keep their component IDs instead of building collections. */
+PG_FUNCTION_INFO_V1(cluster_geography_win);
+Datum
+cluster_geography_win(PG_FUNCTION_ARGS)
+{
+	WindowObject win = PG_WINDOW_OBJECT();
+	int64 row = WinGetCurrentPosition(win);
+	int64 count = WinGetPartitionRowCount(win);
+	cluster_context *context;
+
+	/* Partition offsets in WinGetFuncArgInPartition are signed ints. */
+	if (count > INT_MAX)
+		ereport(ERROR, (errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED), errmsg("Too many rows to cluster")));
+	context = fetch_cluster_context(win, count);
+
+	if (row == 0)
+	{
+		LWGEOM **geoms = lwalloc(count * sizeof(*geoms));
+		int32_t srid = SRID_UNKNOWN;
+		bool have_srid = false;
+		double tolerance = GEOGRAPHY_INTERSECTS_TOLERANCE;
+
+		for (int i = 0; i < count; i++)
+		{
+			bool is_null;
+
+			/* A varying distance would make the result depend on row order. */
+			if (PG_NARGS() == 2)
+			{
+				Datum arg =
+				    WinGetFuncArgInPartition(win, 1, i, WINDOW_SEEK_HEAD, false, &is_null, NULL);
+				double distance = is_null ? NAN : DatumGetFloat8(arg);
+				geography_cluster_check_tolerance(distance, i ? &tolerance : NULL);
+				tolerance = distance;
+			}
+
+			geoms[i] = read_lwgeom_from_partition(win, i, &is_null);
+			context->clusters[i].is_null = is_null;
+			if (is_null)
+				continue;
+			if (!have_srid)
+			{
+				srid = geoms[i]->srid;
+				have_srid = true;
+			}
+			else if (geoms[i]->srid != srid)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Geography clustering requires matching SRIDs (%d and %d)",
+						srid,
+						geoms[i]->srid)));
+		}
+
+		/* NULL rows use empty placeholders with no SRID.  A partition
+		 * containing only NULLs needs neither a spheroid nor an index. */
+		if (have_srid)
+		{
+			SPHEROID spheroid;
+			UNIONFIND *uf = UF_create(count);
+			spheroid_init_from_srid(srid, &spheroid);
+			initGEOS(lwpgnotice, lwgeom_geos_error);
+			if (union_geography_pairs(geoms, count, uf, &spheroid, tolerance) != LW_SUCCESS)
+				elog(ERROR, "Error performing geography clustering");
+			store_cluster_ids(context, uf);
+			UF_destroy(uf);
+		}
+		for (int i = 0; i < count; i++)
+			lwgeom_free(geoms[i]);
+		lwfree(geoms);
+	}
+
+	if (context->clusters[row].is_null)
+		PG_RETURN_NULL();
+	PG_RETURN_INT32(context->clusters[row].cluster_id);
+}
 
 extern Datum ST_ClusterRelateWin(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_ClusterRelateWin);

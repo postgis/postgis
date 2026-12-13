@@ -82,6 +82,7 @@ SET max_parallel_workers_per_gather = 0;
 
 CREATE TEMP TABLE raster_parallel_agg_serial AS
 SELECT
+	ST_RasterExtent(ST_SetUpperLeft(rast, (id - 1) * 2, (id - 1) * 4)) AS grid_extent,
 	ST_CountAgg(rast, 1, TRUE, 1) AS count_full,
 	ST_CountAgg(rast, 1, TRUE) AS count_default_sample,
 	ST_CountAgg(rast, TRUE) AS count_default_band,
@@ -103,8 +104,14 @@ SELECT 'countagg_plan',
 SELECT 'summarystatsagg_plan',
 	qnodes('SELECT ST_SummaryStatsAgg(rast, 1, TRUE, 1) FROM raster_parallel_agg_test');
 
+-- Different origins force each worker to track its own grid offsets.
+SELECT 'rasterextent_plan',
+	qnodes('SELECT ST_RasterExtent(ST_SetUpperLeft(rast, (id - 1) * 2, (id - 1) * 4))
+		FROM raster_parallel_agg_test');
+
 WITH parallel_result AS (
 	SELECT
+		ST_RasterExtent(ST_SetUpperLeft(rast, (id - 1) * 2, (id - 1) * 4)) AS grid_extent,
 		ST_CountAgg(rast, 1, TRUE, 1) AS count_full,
 		ST_CountAgg(rast, 1, TRUE) AS count_default_sample,
 		ST_CountAgg(rast, TRUE) AS count_default_band,
@@ -114,6 +121,7 @@ WITH parallel_result AS (
 	FROM raster_parallel_agg_test
 )
 SELECT 'parallel_results',
+	ST_AsText(p.grid_extent), p.grid_extent = s.grid_extent,
 	p.count_full = s.count_full,
 	p.count_default_sample = s.count_default_sample,
 	p.count_default_band = s.count_default_band,
