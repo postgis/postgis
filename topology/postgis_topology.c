@@ -513,13 +513,6 @@ static void
 topology_primitives_required(void)
 { lwpgerror("Geometry cannot be represented using only existing topology primitives"); }
 
-static void
-require_writable_primitives(const LWT_BE_TOPOLOGY *topo)
-{
-	if (topo->primitives_read_only)
-		topology_primitives_required();
-}
-
 static bool
 split_tracker_reject_reentrant(const LWT_BE_TOPOLOGY *topo)
 {
@@ -537,6 +530,20 @@ split_tracker_reject_reentrant(const LWT_BE_TOPOLOGY *topo)
 		}
 	}
 	return false;
+}
+
+/*
+ * Resolve a component with the usual snapping code, but stop at the first
+ * write when toTopoGeom may only reuse primitives. Reject the request for
+ * a new edge ID here as well, since rolling back a write cannot undo nextval.
+ * The split tracker reports a backend error to its caller as before.
+ */
+static bool
+topology_write_rejected(const LWT_BE_TOPOLOGY *topo)
+{
+	if (topo->primitives_read_only)
+		topology_primitives_required();
+	return split_tracker_reject_reentrant(topo);
 }
 
 static void
@@ -2789,8 +2796,7 @@ cb_insertNodes(const LWT_BE_TOPOLOGY *topo, LWT_ISO_NODE *nodes, uint64_t numele
 	StringInfo sql = &sqldata;
 	uint64_t i;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	initStringInfo(sql);
@@ -2856,8 +2862,7 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 	uint64_t i;
 	int needsEdgeIdReturn = 0;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -2930,8 +2935,7 @@ cb_insertFaces(const LWT_BE_TOPOLOGY *topo, LWT_ISO_FACE *faces, uint64_t numele
 	uint64_t i;
 	int needsFaceIdReturn = 0;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3004,8 +3008,7 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3058,8 +3061,7 @@ cb_updateNodes(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3109,8 +3111,7 @@ cb_updateNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_NODE *nodes, uint6
 	const char *sep = "";
 	const char *sep1 = ",";
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!fields)
@@ -3186,8 +3187,7 @@ cb_updateFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_FACE *faces, uint6
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return UINT64_MAX;
 
 	initStringInfo(sql);
@@ -3239,8 +3239,7 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 	const char *sep = "";
 	const char *sep1 = ",";
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!fields)
@@ -3426,8 +3425,7 @@ cb_deleteEdges(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *sel_edge, int se
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3547,8 +3545,7 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	static const char nextval_oid_sql[] = "SELECT pg_catalog.nextval($1)";
 	static const char nextval_text_sql[] = "SELECT pg_catalog.nextval($1::regclass)";
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!prepare_kept_plan(&lookup_plan, lookup_sql, 1, lookup_argtypes, topo->be_data))
@@ -3677,8 +3674,7 @@ cb_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *topo,
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	initStringInfo(sql);
@@ -3819,8 +3815,7 @@ cb_updateTopoGeomFaceSplit(const LWT_BE_TOPOLOGY *topo,
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	POSTGIS_DEBUGF(1,
@@ -4399,8 +4394,7 @@ cb_updateTopoGeomFaceHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face1, LWT_ELE
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	POSTGIS_DEBUG(1, "cb_updateTopoGeomFaceHeal enter ");
@@ -4509,8 +4503,7 @@ cb_updateTopoGeomEdgeHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELE
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	/* delete old edges (not equal to new edge) from the
@@ -4884,8 +4877,7 @@ cb_deleteFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -4924,8 +4916,7 @@ cb_deleteNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	require_writable_primitives(topo);
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
