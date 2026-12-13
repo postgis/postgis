@@ -217,7 +217,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
- - #4934, [topology] Emit a deprecation notice when calling AddEdge
+ - #4934, GT-1355, [topology] Emit a deprecation notice when calling AddEdge
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
           (reported by davidsmith9; fixed by Darafei Praliaskouski)
