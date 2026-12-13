@@ -34,12 +34,45 @@ select 'ST_RotateY', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 1 1)'::geometry
 select 'ST_RotateY', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 1 1)'::geometry, pi()/2), 0.1));
 select 'ST_RotateY', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 1 1)'::geometry, pi()+pi()/2), 0.1));
 select 'ST_RotateY', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 1 1)'::geometry, 2*pi()), 0.1));
+select 'ST_RotateYOrigin', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 2 3)'::geometry, pi()/2, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateYOrigin2D', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(1 1)'::geometry, pi()/2, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateYOrigin2DPoint', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(2 1 2)'::geometry, pi()/2, 'POINT(1 1)'::geometry), 0.1));
+select 'ST_RotateYOriginCos', ST_asewkt(ST_SnapToGrid(ST_RotateY('POINT(3 2 1)'::geometry, pi()/3, 'POINT(1 1 1)'::geometry), 'POINT(0 0 0)'::geometry, 0.01, 0.01, 0.01, 0.01));
 
 -- ST_RotateX
 select 'ST_RotateX', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 1 1)'::geometry, pi()), 0.1));
 select 'ST_RotateX', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 1 1)'::geometry, pi()/2), 0.1));
 select 'ST_RotateX', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 1 1)'::geometry, pi()+pi()/2), 0.1));
 select 'ST_RotateX', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 1 1)'::geometry, 2*pi()), 0.1));
+select 'ST_RotateXOrigin', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 2 3)'::geometry, pi()/2, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateXOrigin2D', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 1)'::geometry, pi()/2, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateXOrigin2DPoint', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 2 2)'::geometry, pi()/2, 'POINT(1 1)'::geometry), 0.1));
+select 'ST_RotateXOriginCos', ST_asewkt(ST_SnapToGrid(ST_RotateX('POINT(1 3 1)'::geometry, pi()/3, 'POINT(1 1 1)'::geometry), 'POINT(0 0 0)'::geometry, 0.01, 0.01, 0.01, 0.01));
+
+-- ST_RotateXYZ
+select 'ST_RotateXYZ', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(1 0 0)'::geometry, 0, pi()/2, pi()/2), 0.1));
+select 'ST_RotateXYZ2D', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(0 1)'::geometry, pi()/2, pi()/2, 0), 0.1));
+select 'ST_RotateXYZOrigin', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(1 2 3)'::geometry, pi()/2, 0, 0, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateXYZOrigin2D', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(1 1)'::geometry, pi()/2, 0, 0, 'POINT(1 1 1)'::geometry), 0.1));
+select 'ST_RotateXYZOrigin2DPoint', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(2 2 2)'::geometry, pi()/2, 0, 0, 'POINT(1 1)'::geometry), 0.1));
+select 'ST_RotateXYZOriginAllAxes', ST_asewkt(ST_SnapToGrid(ST_RotateXYZ('POINT(2 4 5)'::geometry, pi()/2, pi()/3, pi()/4, 'POINT(1 2 3)'::geometry), 'POINT(0 0 0)'::geometry, 0.01, 0.01, 0.01, 0.01));
+select 'ST_RotateXYZZeroOrigin', ST_RotateXYZ('POINT(0 1)', pi()/2, pi()/2, 0) =
+	ST_RotateXYZ('POINT(0 1)', pi()/2, pi()/2, 0, 'POINT(0 0 0)');
+select 'ST_RotateXYZM', ST_AsEWKT(ST_SnapToGrid(
+	ST_RotateXYZ('SRID=4326;POINT M(0 1 7)', pi()/2, pi()/2, 0, 'SRID=3857;POINT(0 0)'), 0.1));
+select 'ST_RotateEmptyOrigin',
+	ST_RotateX('POINT(0 0)', 0, 'POINT EMPTY') IS NULL,
+	ST_RotateY('POINT(0 0)', 0, 'POINT EMPTY') IS NULL,
+	ST_RotateXYZ('POINT(0 0)', 0, 0, 0, 'POINT EMPTY') IS NULL;
+BEGIN;
+SET search_path TO pg_catalog;
+select 'ST_RotateXYZSchemaOrigin', :schema ST_asewkt(:schema ST_RotateXYZ('POINT(1 0)':: :schema geometry, 0, 0, 0));
+select 'ST_RotateSchemaPivot',
+	:schema ST_AsEWKT(:schema ST_RotateX(geomA => 'POINT(0 0)', rotRadians => 0, pointOrigin => 'POINT(1 1)')),
+	:schema ST_AsEWKT(:schema ST_RotateY(geomA => 'POINT(0 0)', rotRadians => 0, pointOrigin => 'POINT(1 1)')),
+	:schema ST_AsEWKT(:schema ST_RotateXYZ(geomA => 'POINT(0 0)', rotRadiansX => 0, rotRadiansY => 0,
+		rotRadiansZ => 0, pointOrigin => 'POINT(1 1)'));
+ROLLBACK;
 
 -- ST_TransScale
 select 'ST_TransScale', ST_asewkt(ST_snapToGrid(ST_TransScale('POINT(1 1)'::geometry,1, 1, 1, 1), 0.1));

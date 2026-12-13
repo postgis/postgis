@@ -39,6 +39,25 @@
 #include <string.h>
 #include <assert.h>
 
+Datum ST_MakeSimple(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_MakeSimple);
+Datum
+ST_MakeSimple(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *input = PG_GETARG_GSERIALIZED_P(0);
+	LWGEOM *geom = lwgeom_from_gserialized(input);
+	LWGEOM *simple = lwgeom_make_simple(geom);
+	GSERIALIZED *result;
+
+	lwgeom_free(geom);
+	PG_FREE_IF_COPY(input, 0);
+	if (!simple)
+		PG_RETURN_NULL();
+	result = geometry_serialize(simple);
+	lwgeom_free(simple);
+	PG_RETURN_POINTER(result);
+}
+
 Datum ST_MakeValid(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_MakeValid);
 Datum ST_MakeValid(PG_FUNCTION_ARGS)

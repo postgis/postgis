@@ -1283,6 +1283,8 @@ mvt_geom(LWGEOM *lwgeom, const GBOX *gbox, uint32_t extent, uint32_t buffer, boo
 	affine.ifac = 1;
 	affine.xoff = -gbox->xmin * fx;
 	affine.yoff = -gbox->ymax * fy;
+	/* Snapping invalidates the box, so skip the intermediate affine refresh. */
+	lwgeom_drop_bbox(lwgeom);
 	lwgeom_affine(lwgeom, &affine);
 
 	/* Snap to integer precision, removing duplicate points */

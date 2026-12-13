@@ -61,8 +61,20 @@ be absolute.
 Drop the table, recreate it, and populate it with the raster data.
 .TP
 \fB\-a\fR
-Append raster data into the existing table. The target table must have the same
-schema.
+Append raster data as new rows in the existing table. The target table must
+have the same schema.
+.TP
+\fB\-\-append\-band\fR
+Append input bands to the raster rows of an explicitly named existing table.
+Use the target's SRID, tile size, origin, and padding. Each input tile,
+including NODATA-only tiles, must match exactly one target tile by SRID,
+upper-left coordinates, dimensions, scale, and skew. The generated transaction
+locks the target against concurrent writes and rolls back on missing or
+ambiguous matches or constraint violations. Band constraints created by
+\fB\-C\fR can prevent the append. Existing overview tables are outside the
+update. This mode requires in-db loading and a transaction. It is incompatible
+with reprojection, COPY, overviews,
+filename columns, and table creation or maintenance options.
 .TP
 \fB\-c\fR
 Create a new table and populate it. This is the default mode.

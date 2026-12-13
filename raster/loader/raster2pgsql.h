@@ -121,6 +121,7 @@ typedef struct raster_loader_config {
 
 	/* type of operation, (d|a|c|p) */
 	char opt;
+	bool append_band;
 
 	/* raw action options and normalized execution plan */
 	LoaderActionOptions actions;
