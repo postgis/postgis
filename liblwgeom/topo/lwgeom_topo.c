@@ -8595,8 +8595,12 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 		return -1;
 	}
 
-	/* SQL/MM heals may use either endpoint. A signed walk must remove
-	 * only the endpoint it reached, even when both endpoints are shared. */
+	/*
+	 * The last two edges of a ring share both nodes. EdgeMerge must
+	 * remove the node it just reached: e1's end for a forward walk,
+	 * its start for a backward walk. SQL/MM heals (direction == 0)
+	 * can try the other node if the first is a junction.
+	 */
 	if (direction >= 0 && e1->end_node == e2->start_node)
 	{
 		commonnode = e1->end_node;
@@ -8988,6 +8992,10 @@ lwt_EdgeMerge(LWT_TOPOLOGY *topo, LWT_ELEMID signed_edge)
 		lwerror("Expected one edge with id %" LWTFMT_ELEMID ", found %" PRIu64, id, count);
 		return 0;
 	}
+	/*
+	 * Keep the original edge and grow it at one end. The other end
+	 * is fixed, even when the walk comes back to it on a ring.
+	 */
 	origin = direction > 0 ? edges->start_node : edges->end_node;
 	node = direction > 0 ? edges->end_node : edges->start_node;
 	lwfree(edges);
@@ -9008,6 +9016,11 @@ lwt_EdgeMerge(LWT_TOPOLOGY *topo, LWT_ELEMID signed_edge)
 			lwerror("No incident edge at node %" LWTFMT_ELEMID, node);
 			return 0;
 		}
+		/*
+		 * The backend counts edge records, not ends. We need the
+		 * retained edge and exactly one way out. A loop at this node
+		 * adds two ends, making it a junction even with two records.
+		 */
 		if (count != 2)
 		{
 			lwfree(edges);
@@ -9015,10 +9028,14 @@ lwt_EdgeMerge(LWT_TOPOLOGY *topo, LWT_ELEMID signed_edge)
 		}
 		next = edges[edges[0].edge_id == id ? 1 : 0];
 		lwfree(edges);
-		/* A loop contributes two ends, so the node is a junction. */
 		if (next.start_node == next.end_node)
 			break;
 
+		/*
+		 * Modifying the first edge also updates the TopoGeometry
+		 * relations. The second edge disappears, so use the saved
+		 * endpoints to advance, regardless of its stored direction.
+		 */
 		if (_lwt_HealEdges(topo, id, next.edge_id, 1, direction) < 0)
 			return 0;
 		node = next.start_node == node ? next.end_node : next.start_node;

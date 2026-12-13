@@ -3242,7 +3242,7 @@ Updates all existing joined edges and relationships accordingly.
 		<refentry xml:id="EdgeMerge">
 			<refnamediv>
 				<refname>EdgeMerge</refname>
-				<refpurpose>Merge a signed edge walk through degree-two nodes.</refpurpose>
+				<refpurpose>Extend an edge through nodes where exactly two edges meet.</refpurpose>
 			</refnamediv>
 			<refsynopsisdiv>
 				<funcsynopsis>
@@ -3255,14 +3255,55 @@ Updates all existing joined edges and relationships accordingly.
 			</refsynopsisdiv>
 			<refsection>
 				<title>Description</title>
-				<para>Starting in the direction indicated by the signed edge identifier,
-				merges consecutive edges while their shared node has degree two. The walk
-				stops at the first endpoint or junction. A closed walk preserves its
-				starting node. Positive identifiers follow the stored direction and
-				negative identifiers follow the reverse direction. The function returns
-				the original signed identifier. If a TopoGeometry prevents a merge,
-				the entire walk is rolled back.</para>
+				<para>Extends the given edge until it reaches an endpoint, a junction
+				or the starting node of a ring. Each merge removes the shared node and
+				the next edge. The coordinates of the removed node remain in the line.</para>
+				<para>A positive <varname>signed_edge_id</varname> extends the edge at its
+				end node. A negative value extends it at its start node. The edge keeps
+				its identifier and stored direction. The function returns the signed
+				identifier supplied by the caller.</para>
+				<para>If a TopoGeometry prevents any merge, the entire operation
+				is rolled back.</para>
 				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+			<refsection>
+				<title>Examples</title>
+				<para>Edge 1 runs from (0, 0) to (6, 0). Passing <literal>-1</literal>
+				starts the walk at (6, 0) and follows the ring backwards. Only the
+				starting node survives. The small dots on the merged edge mark the
+				vertices where nodes were removed. To keep the node at (0, 0), run
+				the last query with <literal>pg_temp.merge_ring(1)</literal>.</para>
+<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.merge_ring(signed_edge_id bigint)
+RETURNS TABLE (signed_id bigint, edges geometry, nodes geometry,
+               edge geometry, node geometry)
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM topology.CreateTopology('ring_demo');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(0 0,6 0)');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(6 0,4 3)');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(4 3,0 0)');
+
+  SELECT ST_Collect(geom ORDER BY edge_id) INTO edges FROM ring_demo.edge_data;
+  SELECT ST_Collect(geom ORDER BY node_id) INTO nodes FROM ring_demo.node;
+
+  signed_id := topology.EdgeMerge('ring_demo', signed_edge_id);
+
+  SELECT geom INTO STRICT edge FROM ring_demo.edge_data;
+  SELECT geom INTO STRICT node FROM ring_demo.node;
+  PERFORM topology.DropTopology('ring_demo');
+  RETURN NEXT;
+END;
+$$;
+
+SELECT signed_id, edges AS input_edges, nodes AS input_nodes,
+       edge AS merged_edge, node AS remaining_node
+FROM pg_temp.merge_ring(-1);</programlisting>
+<screen xml:id="visual-edge-merge-ring" role="psql-expanded">-[ RECORD 1 ]--+----------------------------------------------
+signed_id      | -1
+input_edges    | MULTILINESTRING((0 0,6 0),(6 0,4 3),(4 3,0 0))
+input_nodes    | MULTIPOINT((0 0),(6 0),(4 3))
+merged_edge    | LINESTRING(6 0,4 3,0 0,6 0)
+remaining_node | POINT(6 0)</screen>
 			</refsection>
 			<refsection>
 				<title>See Also</title>
