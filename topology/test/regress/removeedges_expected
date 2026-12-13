@@ -8,6 +8,9 @@ unchanged separators|2|2
 unchanged area|t
 unchanged line|t
 line reference kept|t
+ERROR:  Edge 3000000004 is missing or needed by a TopoGeometry
+mixed batch atomic|t
+mixed references kept|t
 empty|0
 null|0
 merge|4000000000|4000000001

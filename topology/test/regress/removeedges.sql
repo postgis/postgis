@@ -65,6 +65,22 @@ ALTER SEQUENCE batch_three.node_node_id_seq RESTART WITH 4000000001;
 SELECT topology.TopoGeo_AddPoint('batch_three', 'POINT(2 2)', 0) AS mixed_point \gset
 INSERT INTO batch_mixed VALUES (1, topology.CreateTopoGeom('batch_three', 4, :mixed_layer,
   ARRAY[ARRAY[:mixed_point, 1]]::topology.topoelementarray));
+-- The second edge belongs to a collection. Refusing the batch must
+-- leave the first edge and both members of the collection in place.
+BEGIN;
+SELECT (pg_temp.separators('batch_three'))[2] AS mixed_edge \gset
+INSERT INTO batch_mixed VALUES (2, topology.CreateTopoGeom('batch_three', 4, :mixed_layer,
+  ARRAY[ARRAY[:mixed_point, 1], ARRAY[:mixed_edge, 2]]::topology.topoelementarray));
+SAVEPOINT before_removal;
+SELECT 'mixed guard', * FROM topology.RemoveEdges('batch_three', pg_temp.separators('batch_three'));
+ROLLBACK TO before_removal;
+SELECT 'mixed batch atomic', cardinality(pg_temp.separators('batch_three')) = 2;
+SELECT 'mixed references kept', count(*) = 2
+FROM batch_three.relation r
+WHERE r.layer_id = :mixed_layer
+  AND r.topogeo_id = (SELECT (tg).id FROM batch_mixed WHERE id = 2);
+ROLLBACK;
+
 SELECT 'empty', count(*) FROM topology.RemoveEdges('batch_three', ARRAY[]::bigint[]);
 SELECT 'null', count(*) FROM topology.RemoveEdges('batch_three', NULL);
 SELECT 'merge', * FROM topology.RemoveEdges('batch_three', pg_temp.separators('batch_three') || pg_temp.separators('batch_three'))
