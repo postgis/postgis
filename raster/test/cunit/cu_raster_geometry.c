@@ -643,6 +643,195 @@ static void test_raster_get_pixel_bilinear(void) {
 	cu_free_raster(rast);
 }
 
+static void
+test_raster_extent(void)
+{
+	rt_raster rast1 = NULL;
+	rt_raster rast2 = NULL;
+	rt_raster_extent_state state1;
+	rt_raster_extent_state state2;
+	LWGEOM *geom = NULL;
+	char *wkt = NULL;
+	char reason[128];
+
+	/* singular geotransform rejected on first raster */
+	memset(&state1, 0, sizeof(state1));
+	rast1 = rt_raster_new(1, 1);
+	rt_raster_set_scale(rast1, 0, -1);
+	rt_raster_set_skews(rast1, 1, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_ERROR);
+	cu_free_raster(rast1);
+
+	/* rotated common-grid extent with gap */
+	memset(&state1, 0, sizeof(state1));
+	rast1 = rt_raster_new(2, 2);
+	rt_raster_set_offsets(rast1, 0, 0);
+	rt_raster_set_scale(rast1, 10, -10);
+	rt_raster_set_skews(rast1, 1, 2);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+
+	rast2 = rt_raster_new(1, 2);
+	rt_raster_set_offsets(rast2, 40, 8);
+	rt_raster_set_scale(rast2, 10, -10);
+	rt_raster_set_skews(rast2, 1, 2);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state1, &geom), ES_NONE);
+	CU_ASSERT_PTR_NOT_NULL(geom);
+	wkt = lwgeom_to_wkt(geom, WKT_ISO, DBL_DIG, NULL);
+	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 0,50 10,52 -10,2 -20,0 0))");
+	rtdealloc(wkt);
+	lwgeom_free(geom);
+
+	/* merge matches direct add */
+	memset(&state1, 0, sizeof(state1));
+	memset(&state2, 0, sizeof(state2));
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state2, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_merge(&state1, &state2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(state1.min_col, 0);
+	CU_ASSERT_EQUAL(state1.max_col, 5);
+	CU_ASSERT_EQUAL(state1.min_row, 0);
+	CU_ASSERT_EQUAL(state1.max_row, 2);
+	cu_free_raster(rast2);
+	cu_free_raster(rast1);
+
+	/* mismatch checks: SRID, skew, skewed-flip, pixel size, unaligned origin */
+	memset(&state1, 0, sizeof(state1));
+	rast1 = rt_raster_new(2, 2);
+	rt_raster_set_srid(rast1, 4326);
+	rt_raster_set_scale(rast1, 1, -1);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+
+	rast2 = rt_raster_new(1, 1);
+	rt_raster_set_srid(rast2, 3857);
+	rt_raster_set_scale(rast2, 1, -1);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	rt_raster_set_srid(rast2, 4326);
+	rt_raster_set_skews(rast2, 0.5, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	rt_raster_set_skews(rast2, 0, 0);
+	rt_raster_set_scale(rast2, 10, -10);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	rt_raster_set_scale(rast2, 1, -1);
+	rt_raster_set_offsets(rast2, 2.3, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	/* 1 + 5e-8 scale drift at col=100 is rejected symmetrically */
+	rt_raster_set_scale(rast2, 1 + 5e-8, -1);
+	rt_raster_set_offsets(rast2, 100, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	/* north-up + south-up unskewed aligned mix succeeds */
+	rt_raster_set_scale(rast2, 1, 1);
+	rt_raster_set_offsets(rast2, 0, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(state1.min_row, -1);
+	CU_ASSERT_EQUAL(state1.max_row, 2);
+
+	cu_free_raster(rast2);
+	cu_free_raster(rast1);
+
+	/* skewed + flipped scaleY is rejected */
+	memset(&state1, 0, sizeof(state1));
+	rast1 = rt_raster_new(1, 1);
+	rt_raster_set_scale(rast1, 1, -1);
+	rt_raster_set_skews(rast1, 0.5, 0.5);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+
+	rast2 = rt_raster_new(1, 1);
+	rt_raster_set_scale(rast2, 1, 1);
+	rt_raster_set_skews(rast2, 0.5, 0.5);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+
+	cu_free_raster(rast2);
+	cu_free_raster(rast1);
+
+	/* 90-degree rotated grids with trig cos(pi/2) vs cos(-3*pi/2) noise stay transitive */
+	memset(&state1, 0, sizeof(state1));
+	rast1 = rt_raster_new(1, 1);
+	rt_raster_set_scale(rast1, 10.0 * cos(M_PI_2), -10.0 * cos(M_PI_2));
+	rt_raster_set_skews(rast1, 10.0 * sin(M_PI_2), 10.0 * sin(M_PI_2));
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+
+	rast2 = rt_raster_new(1, 1);
+	rt_raster_set_offsets(rast2, 10, 10);
+	rt_raster_set_scale(rast2, 10.0 * cos(-3.0 * M_PI_2), -10.0 * cos(-3.0 * M_PI_2));
+	rt_raster_set_skews(rast2, 10.0 * sin(M_PI_2), 10.0 * sin(M_PI_2));
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(state1.max_col, 2);
+	CU_ASSERT_EQUAL(state1.max_row, 2);
+
+	cu_free_raster(rast2);
+	cu_free_raster(rast1);
+}
+
+/* #1662: a nonzero span must survive conversion back to world coordinates. */
+static void
+test_raster_extent_precision(void)
+{
+	rt_raster_extent_state state = {0};
+	rt_raster rast = rt_raster_new(1, 1);
+	LWGEOM *geom = NULL;
+
+	/* Four distinct vertices, but all X coordinates round to the same value. */
+	rt_raster_set_offsets(rast, 1e20, 0);
+	rt_raster_set_scale(rast, 1, 1);
+	rt_raster_set_skews(rast, 1, 2);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state, rast, NULL, 0), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state, &geom), ES_ERROR);
+	CU_ASSERT_PTR_NULL(geom);
+	cu_free_raster(rast);
+
+	state = (rt_raster_extent_state){0};
+	rast = rt_raster_new(2, 0);
+	rt_raster_set_offsets(rast, 1e20, 0);
+	rt_raster_set_scale(rast, 1, -1);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&state, rast, NULL, 0), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state, &geom), ES_ERROR);
+	CU_ASSERT_PTR_NULL(geom);
+	cu_free_raster(rast);
+}
+
+/* Direct and partial aggregation must accept the same coordinate limits. */
+static void
+test_raster_extent_bounds_limit(void)
+{
+	rt_raster rast = rt_raster_new(1, 1);
+	rt_raster_extent_state direct = {0};
+	rt_raster_extent_state partial = {0};
+	rt_raster_extent_state tile = {0};
+	rt_raster_extent_state reverse;
+	char reason[128];
+
+	rt_raster_set_scale(rast, 1, -1);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_NONE);
+	partial = direct;
+
+	rt_raster_set_offsets(rast, 999999999999999.0, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(direct.max_col, partial.max_col);
+
+	rt_raster_set_offsets(rast, 1000000000000000.0, 0);
+	tile = (rt_raster_extent_state){0};
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_EQUAL(direct.max_col, partial.max_col);
+
+	/* The outer edges span more than the limit whichever tile anchors the grid. */
+	reverse = tile;
+	rt_raster_set_offsets(rast, 0, 0);
+	CU_ASSERT_EQUAL(rt_raster_extent_add(&reverse, rast, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_EQUAL(reverse.min_col, 0);
+
+	cu_free_raster(rast);
+}
+
 /* register tests */
 void raster_geometry_suite_setup(void);
 void raster_geometry_suite_setup(void)
@@ -651,6 +840,9 @@ void raster_geometry_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_envelope);
 	PG_ADD_TEST(suite, test_raster_envelope_geom);
 	PG_ADD_TEST(suite, test_raster_convex_hull);
+	PG_ADD_TEST(suite, test_raster_extent);
+	PG_ADD_TEST(suite, test_raster_extent_precision);
+	PG_ADD_TEST(suite, test_raster_extent_bounds_limit);
 	PG_ADD_TEST(suite, test_raster_surface);
 	PG_ADD_TEST(suite, test_raster_perimeter);
 	PG_ADD_TEST(suite, test_raster_pixel_as_polygon);

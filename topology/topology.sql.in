@@ -1898,6 +1898,11 @@ LANGUAGE 'plpgsql' VOLATILE STRICT;
 #include "sql/query/GetRingEdges.sql.in"
 #include "sql/query/GetNodeEdges.sql.in"
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.EdgeMerge(atopology varchar, signed_edge_id bigint)
+  RETURNS bigint AS 'MODULE_PATHNAME', 'EdgeMerge'
+  LANGUAGE 'c' VOLATILE STRICT;
+
 --general management --
 #include "sql/manage/ManageHelper.sql.in"
 #include "sql/manage/AddTopoGeometryColumn.sql.in"

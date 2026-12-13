@@ -245,6 +245,36 @@ static void test_clone(void)
 	lwgeom_free(geom1);
 }
 
+static void
+check_clone_append(const LWCOLLECTION *source)
+{
+	LWCOLLECTION *copies[] = {lwcollection_clone(source), lwcollection_clone_deep(source)};
+
+	for (uint32_t i = 0; i < 2; i++)
+	{
+		LWCOLLECTION *copy = copies[i];
+		LWGEOM *point = lwpoint_as_lwgeom(lwpoint_make2d(0, 3, 3));
+
+		CU_ASSERT_EQUAL(copy->maxgeoms, source->ngeoms);
+		CU_ASSERT_PTR_NOT_NULL(lwcollection_add_lwgeom(copy, point));
+		CU_ASSERT_EQUAL(copy->ngeoms, source->ngeoms + 1);
+		lwcollection_free(copy);
+	}
+}
+
+static void
+test_collection_clone_append(void)
+{
+	LWCOLLECTION *source = lwcollection_construct_empty(MULTIPOINTTYPE, 0, 0, 0);
+
+	check_clone_append(source);
+	for (uint32_t i = 0; i < 3; i++)
+		lwcollection_add_lwgeom(source, lwpoint_as_lwgeom(lwpoint_make2d(0, i, i)));
+	CU_ASSERT(source->maxgeoms > source->ngeoms);
+	check_clone_append(source);
+	lwcollection_free(source);
+}
+
 static LWGEOM *
 lwmpoint_from_lwgeom_as_lwgeom(LWGEOM *geom)
 {
@@ -389,6 +419,7 @@ void misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_grid);
 	PG_ADD_TEST(suite, test_grid_in_place);
 	PG_ADD_TEST(suite, test_clone);
+	PG_ADD_TEST(suite, test_collection_clone_append);
 	PG_ADD_TEST(suite, test_lwmpoint_from_lwgeom);
 	PG_ADD_TEST(suite, test_gbox_serialized_size);
 	PG_ADD_TEST(suite, test_ascii_bytes);

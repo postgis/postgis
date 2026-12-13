@@ -320,6 +320,51 @@ LIMIT 3;]]></programlisting>
 	  </refsection>
 	</refentry>
 
+    <refentry xml:id="ST_MakeSimple">
+      <refnamediv>
+        <refname>ST_MakeSimple</refname>
+        <refpurpose>Turns a LineString or MultiLineString into simple linework.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_MakeSimple</function></funcdef>
+            <paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Returns a LineString or MultiLineString with intersections
+        at component endpoints. Repeated segments appear once. A line
+        whose vertices all have the same XY coordinates is discarded,
+        even if their Z values differ. If all lines collapse, the result
+        is an empty LineString. Component order, direction and the number
+        of components can change.</para>
+        <para>A self-crossing LineString can be valid but not simple.
+        <xref linkend="ST_Node"/> places vertices at crossings, but a closed
+        component meeting another line at its start may still make the
+        result non-simple. ST_MakeSimple splits such loops at existing
+        vertices so that lines meet only at their boundaries.</para>
+        <para>Intersections are computed in XY. Z values may be interpolated
+        or averaged at crossings. Input coordinates must be finite.
+        Measured lines are not supported.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>A line crosses itself at (1, 1), forming a loop.</para>
+        <programlisting language="sql">SELECT ST_IsValid(g), ST_IsSimple(g), ST_IsSimple(ST_MakeSimple(g))
+FROM (VALUES ('LINESTRING(0 0,2 2,0 2,2 0)'::geometry)) AS t(g);</programlisting>
+        <screen> t | f | t</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_IsSimple"/>, <xref linkend="ST_MakeValid"/>,
+        <xref linkend="ST_Node"/>, <xref linkend="ST_UnaryUnion"/></para>
+      </refsection>
+    </refentry>
+
     <refentry xml:id="ST_MakeValid">
       <refnamediv>
         <refname>ST_MakeValid</refname>

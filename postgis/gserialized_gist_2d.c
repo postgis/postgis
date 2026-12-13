@@ -1128,6 +1128,29 @@ Datum gserialized_gist_consistent_2d(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(result);
 }
 
+#define KNN_BOUND_SLACK 4
+
+static inline bool
+box2df_is_point(const BOX2DF *box)
+{
+	/* Clamping at FLT_MAX can collapse a whole segment to a point. */
+	return box->xmin == box->xmax && box->ymin == box->ymax && !box2df_may_have_empty(box);
+}
+
+static inline bool
+box2df_is_finite(const BOX2DF *box)
+{
+	/* Max can hide a NaN. The sum of four finite floats fits in a double. */
+	return isfinite((double)box->xmin + box->xmax + box->ymin + box->ymax);
+}
+
+static inline float
+box2df_magnitude(const BOX2DF *box)
+{
+	const float x = Max(-box->xmin, box->xmax);
+	const float y = Max(-box->ymin, box->ymax);
+	return Max(x, y);
+}
 
 /*
 ** GiST support function. Take in a query and an entry and return the "distance"
@@ -1182,13 +1205,26 @@ Datum gserialized_gist_distance_2d(PG_FUNCTION_ARGS)
 	/* True distance test (formerly centroid distance) */
 	else if ( strategy == 13 ) /* operator <-> */
 	{
-		/* In all cases, since we only have keys (boxes) we'll return */
-		/* the minimum possible distance, which is the box2df_distance */
-		/* and let the recheck sort things out in the case of leaves */
 		distance = box2df_distance(entry_box, &query_box);
-
 		if (GIST_LEAF(entry))
 			*recheck = true;
+
+		/* For two unclamped point boxes the bound equals the recheck
+		 * in double precision, so LIMIT can stop at the first tie.
+		 * On x87 this preserves the previous rounding behavior. */
+		if (box2df_is_point(&query_box) && box2df_is_point(entry_box))
+			PG_RETURN_FLOAT8(distance);
+
+		/* PostgreSQL needs a lower bound even when the recheck rounds down.
+		 * A parent has no greater distance and no smaller magnitude, so
+		 * lowering the bound preserves tree order. The recheck sorts
+		 * nearby entries that the index may fetch out of order. */
+		if (isfinite(distance) && box2df_is_finite(entry_box) && box2df_is_finite(&query_box))
+		{
+			const double magnitude = Max(box2df_magnitude(entry_box), box2df_magnitude(&query_box));
+			distance -= KNN_BOUND_SLACK * DBL_EPSILON * (distance + magnitude);
+			distance = Max(distance, 0.0);
+		}
 	}
 	else
 	{
