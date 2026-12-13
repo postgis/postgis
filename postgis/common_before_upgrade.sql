@@ -248,6 +248,7 @@ DECLARE
 	carrier RECORD;
 	domain_constraint_row RECORD;
 	domain_default_row RECORD;
+	needs_domain_membership boolean := false;
 	default_row RECORD;
 	trigger_row RECORD;
 	trigger_child_row RECORD;
@@ -1044,10 +1045,34 @@ BEGIN
 			domain_constraint_row.constraint_name);
 	END LOOP;
 
+	-- PostgreSQL 12 requires a domain to belong to the updating extension
+	-- for ALTER DOMAIN ... DEFAULT (PostgreSQL commit 6b71c925cb).
+	-- Add standalone domains only until their defaults have been restored.
+	-- The upgrade helper itself is an extension member only in an extension
+	-- update. Plain SQL upgrades need no membership changes.
+	IF server_ver < 130000 THEN
+		SELECT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+			WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+			  AND d.objid = pg_catalog.to_regprocedure(
+				  '_postgis_topology_upgrade_user_type_attribute(text,text,text,text,text)')
+			  AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND d.deptype = 'e' AND e.extname = 'postgis_topology'
+		) INTO needs_domain_membership;
+	END IF;
+
 	-- Capture and drop domain DEFAULTs on contained_types.
 	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
 		'schema_name', ns.nspname,
 		'domain_name', typ.typname,
+		'attach', needs_domain_membership AND NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			WHERE d.classid = 'pg_catalog.pg_type'::regclass
+			  AND d.objid = typ.oid
+			  AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND d.deptype = 'e'
+		),
 		'default_expression', pg_catalog.pg_get_expr(typ.typdefaultbin, 0))
 		ORDER BY ns.nspname, typ.typname)
 	INTO domain_default_rows
@@ -1060,8 +1085,12 @@ BEGIN
 	FOR domain_default_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_default_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text)
+		AS d(schema_name text, domain_name text, attach boolean)
 	LOOP
+		IF domain_default_row.attach THEN
+			EXECUTE pg_catalog.format('ALTER EXTENSION postgis_topology ADD DOMAIN %I.%I',
+				domain_default_row.schema_name, domain_default_row.domain_name);
+		END IF;
 		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I DROP DEFAULT',
 			domain_default_row.schema_name, domain_default_row.domain_name);
 	END LOOP;
@@ -1711,11 +1740,15 @@ BEGIN
 	FOR domain_default_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_default_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text, default_expression text)
+		AS d(schema_name text, domain_name text, default_expression text, attach boolean)
 	LOOP
 		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I SET DEFAULT %s',
 			domain_default_row.schema_name, domain_default_row.domain_name,
 			domain_default_row.default_expression);
+		IF domain_default_row.attach THEN
+			EXECUTE pg_catalog.format('ALTER EXTENSION postgis_topology DROP DOMAIN %I.%I',
+				domain_default_row.schema_name, domain_default_row.domain_name);
+		END IF;
 	END LOOP;
 
 	FOR default_row IN

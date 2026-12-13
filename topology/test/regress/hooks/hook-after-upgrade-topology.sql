@@ -48,6 +48,14 @@ BEGIN
 			WHERE (arr[1]).id > 0) <> 1 THEN
 		RAISE EXCEPTION 'TopoGeometry domain CHECK, DEFAULT, or array values were not restored';
 	END IF;
+	IF EXISTS (
+		SELECT 1 FROM pg_catalog.pg_depend
+		WHERE classid = 'pg_catalog.pg_type'::regclass
+		  AND objid = 'upgrade_test.tg_checked'::regtype
+		  AND deptype = 'e'
+	) THEN
+		RAISE EXCEPTION 'Upgrade added a user domain to an extension';
+	END IF;
 	INSERT INTO upgrade_test.checked_domain_carrier(k) VALUES (999);
 	IF (SELECT (tg).id FROM upgrade_test.checked_domain_carrier WHERE k = 999) <> 8 THEN
 		RAISE EXCEPTION 'TopoGeometry domain DEFAULT did not evaluate after upgrade';
