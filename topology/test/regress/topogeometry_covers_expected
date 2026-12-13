@@ -18,6 +18,14 @@ touching-face|f|f
 whole-face|t|t
 mixed-target|t
 mixed-covers-face|t|t
+adjacent-does-not-cover-hole-point|f|f
+edge-does-not-cover-face|f|f
+face-covers-shared-edge|t|t
+face-does-not-cover-extension|f|f
+hole-face-covers-hole-point|t|t
+line-does-not-cover-outside|f|f
+neighbor-covers-shared-edge|t|t
+point-does-not-cover-line|f|f
 quoted-schema|t
 null|t
 ERROR:  Cannot compare TopoGeometries from different topologies

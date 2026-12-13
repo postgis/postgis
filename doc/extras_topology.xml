@@ -6324,6 +6324,40 @@ ORDER BY a.id, b.id;</programlisting>
         </refsection>
 
         <refsection>
+          <title>Examples</title>
+          <programlisting>BEGIN;
+SELECT topology.CreateTopology('covers_example');
+CREATE TABLE covers_area (name text);
+CREATE TABLE covers_points (name text);
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_area', 'tg', 'POLYGON');
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_points', 'tg', 'POINT');
+INSERT INTO covers_area VALUES ('area', topology.toTopoGeom(
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry, 'covers_example', 1));
+INSERT INTO covers_points VALUES
+  ('boundary', topology.toTopoGeom('POINT(0 0)'::geometry, 'covers_example', 2)),
+  ('outside', topology.toTopoGeom('POINT(11 0)'::geometry, 'covers_example', 2));
+SELECT b.name, topology.ST_Covers(a.tg, b.tg) AS covered
+FROM covers_area a, covers_points b ORDER BY b.name;
+ROLLBACK;</programlisting>
+          <screen>boundary | t
+outside  | f</screen>
+          <para>The same area and points are shown here as geometry. The point
+          on the boundary is covered; the point outside is not.</para>
+          <programlisting language="sql">SELECT ST_Covers(area, boundary) AS boundary,
+       ST_Covers(area, outside) AS outside
+FROM (SELECT
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry AS area,
+  'POINT(0 0)'::geometry AS boundary,
+  'POINT(11 0)'::geometry AS outside
+) AS example;</programlisting>
+          <screen xml:id="TG_ST_Covers_example" role="visual-primary visual-overlay text-primary">boundary | outside
+---------+--------
+t        | f</screen>
+        </refsection>
+
+        <refsection>
           <title>See Also</title>
           <para>Geometry <xref linkend="ST_Covers"/>, <xref linkend="TG_Intersects"/></para>
         </refsection>

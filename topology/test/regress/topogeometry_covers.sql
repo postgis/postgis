@@ -110,6 +110,23 @@ SELECT 'mixed-covers-face', topology.ST_Covers(a.tg, b.tg),
   ST_Covers(ST_CollectionExtract(a.g, 3), b.g)
 FROM cover_oracle a, cover_oracle b WHERE a.name = 'nested' AND b.name = 'donut';
 
+-- Neighboring cases exercise coverage across dimensions, and the direction
+-- of the predicate. Homogeneous geometry pairs provide an independent oracle.
+SELECT v.name, topology.ST_Covers(a.tg, b.tg), ST_Covers(a.g, b.g)
+FROM (VALUES
+  ('face-covers-shared-edge', 'donut', 'shared-edge'),
+  ('neighbor-covers-shared-edge', 'adjacent', 'shared-edge'),
+  ('edge-does-not-cover-face', 'shared-edge', 'donut'),
+  ('point-does-not-cover-line', 'boundary-node', 'boundary-edge'),
+  ('line-does-not-cover-outside', 'boundary-edge', 'outside-point'),
+  ('hole-face-covers-hole-point', 'hole', 'hole-point'),
+  ('adjacent-does-not-cover-hole-point', 'adjacent', 'hole-point'),
+  ('face-does-not-cover-extension', 'donut', 'exterior-extension')
+) v(name, a_name, b_name)
+JOIN cover_oracle a ON a.name = v.a_name
+JOIN cover_oracle b ON b.name = v.b_name
+ORDER BY v.name;
+
 SET LOCAL search_path TO '';
 SELECT 'quoted-schema', topology.ST_Covers(a.tg, b.tg)
 FROM cover_features a, cover_features b WHERE a.name = 'nested' AND b.name = 'mixed-target';
