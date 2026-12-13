@@ -99,6 +99,8 @@ Datum LWGEOM_makepoint(PG_FUNCTION_ARGS);
 Datum LWGEOM_makepoint3dm(PG_FUNCTION_ARGS);
 Datum LWGEOM_makeline_garray(PG_FUNCTION_ARGS);
 Datum LWGEOM_makeline(PG_FUNCTION_ARGS);
+Datum LWGEOM_makecurveline_garray(PG_FUNCTION_ARGS);
+Datum LWGEOM_makecompoundcurve_garray(PG_FUNCTION_ARGS);
 Datum LWGEOM_makepoly(PG_FUNCTION_ARGS);
 Datum LWGEOM_line_from_mpoint(PG_FUNCTION_ARGS);
 Datum LWGEOM_addpoint(PG_FUNCTION_ARGS);
@@ -1692,6 +1694,147 @@ LWGEOM_makeline(PG_FUNCTION_ARGS)
 	lwgeom_free(lwgeoms[0]);
 	lwgeom_free(lwgeoms[1]);
 
+	PG_RETURN_POINTER(result);
+}
+
+/**
+ * makecurveline ( GEOMETRY[] ) returns a CIRCULARSTRING formed by
+ * the given point geometries.
+ */
+PG_FUNCTION_INFO_V1(LWGEOM_makecurveline_garray);
+Datum
+LWGEOM_makecurveline_garray(PG_FUNCTION_ARGS)
+{
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	int nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
+	uint32_t npoints = 0;
+	int32_t srid = SRID_UNKNOWN;
+	Datum value;
+	bool isnull;
+	ArrayIterator iterator;
+	GSERIALIZED *result;
+	LWPOINT **points;
+	LWCIRCSTRING *curve;
+
+	if (nelems == 0)
+		PG_RETURN_NULL();
+
+	points = palloc(sizeof(LWPOINT *) * nelems);
+	iterator = array_create_iterator(array, 0, NULL);
+	while (array_iterate(iterator, &value, &isnull))
+	{
+		GSERIALIZED *geom;
+		LWPOINT *point;
+
+		if (isnull)
+			continue;
+
+		geom = (GSERIALIZED *)DatumGetPointer(value);
+		if (gserialized_get_type(geom) != POINTTYPE)
+			elog(ERROR, "ST_MakeCurveLine: input geometries must be points");
+
+		if (npoints == 0)
+			srid = gserialized_get_srid(geom);
+		else
+			gserialized_error_if_srid_mismatch_reference(geom, srid, __func__);
+
+		point = lwgeom_as_lwpoint(lwgeom_from_gserialized(geom));
+		if (lwpoint_is_empty(point))
+			elog(ERROR, "ST_MakeCurveLine: empty points are not allowed");
+
+		points[npoints++] = point;
+	}
+	array_free_iterator(iterator);
+
+	if (npoints == 0)
+	{
+		pfree(points);
+		PG_FREE_IF_COPY(array, 0);
+		PG_RETURN_NULL();
+	}
+	if (npoints < 3)
+		elog(ERROR, "ST_MakeCurveLine: circular strings require at least 3 points");
+	if ((npoints % 2) == 0)
+		elog(ERROR, "ST_MakeCurveLine: circular strings require an odd number of points");
+
+	curve = lwcircstring_from_lwpointarray(srid, npoints, points);
+	result = geometry_serialize(lwcircstring_as_lwgeom(curve));
+
+	for (uint32_t i = 0; i < npoints; i++)
+		lwpoint_free(points[i]);
+	pfree(points);
+	lwcircstring_free(curve);
+	PG_FREE_IF_COPY(array, 0);
+	PG_RETURN_POINTER(result);
+}
+
+/**
+ * makecompoundcurve ( GEOMETRY[] ) returns a COMPOUNDCURVE formed by
+ * continuous line, circular string, or NURBS curve components.
+ */
+PG_FUNCTION_INFO_V1(LWGEOM_makecompoundcurve_garray);
+Datum
+LWGEOM_makecompoundcurve_garray(PG_FUNCTION_ARGS)
+{
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	int nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
+	uint32_t ngeoms = 0;
+	int32_t srid = SRID_UNKNOWN;
+	Datum value;
+	bool isnull;
+	ArrayIterator iterator;
+	GSERIALIZED *result;
+	LWGEOM **components;
+	LWGEOM *curve;
+
+	if (nelems == 0)
+		PG_RETURN_NULL();
+
+	components = palloc(sizeof(LWGEOM *) * nelems);
+	iterator = array_create_iterator(array, 0, NULL);
+	while (array_iterate(iterator, &value, &isnull))
+	{
+		GSERIALIZED *geom;
+		LWGEOM *component;
+
+		if (isnull)
+			continue;
+
+		geom = (GSERIALIZED *)DatumGetPointer(value);
+		if (!lwcollection_allows_subtype(COMPOUNDTYPE, gserialized_get_type(geom)))
+			elog(ERROR, "ST_MakeCompoundCurve: input geometries must be curve components");
+
+		component = lwgeom_from_gserialized(geom);
+		if (lwgeom_is_empty(component))
+			elog(ERROR, "ST_MakeCompoundCurve: empty components are not allowed");
+
+		if (ngeoms == 0)
+			srid = component->srid;
+		else
+		{
+			gserialized_error_if_srid_mismatch_reference(geom, srid, __func__);
+			if (FLAGS_GET_ZM(component->flags) != FLAGS_GET_ZM(components[0]->flags))
+				elog(ERROR, "ST_MakeCompoundCurve: mixed dimensioned components");
+		}
+
+		components[ngeoms++] = component;
+	}
+	array_free_iterator(iterator);
+
+	if (ngeoms == 0)
+	{
+		pfree(components);
+		PG_FREE_IF_COPY(array, 0);
+		PG_RETURN_NULL();
+	}
+
+	curve = lwcollection_as_lwgeom(lwcollection_construct(COMPOUNDTYPE, srid, NULL, ngeoms, components));
+	if (!lwcompound_is_valid(lwgeom_as_lwcompound(curve)))
+		elog(ERROR, "ST_MakeCompoundCurve: components must join end-to-end");
+
+	result = geometry_serialize(curve);
+	lwgeom_free(curve);
+	PG_FREE_IF_COPY(array, 0);
 	PG_RETURN_POINTER(result);
 }
 
