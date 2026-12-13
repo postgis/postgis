@@ -689,7 +689,7 @@ ORDER BY cid;</programlisting>
         Clustering partitions the input geometries into sets
         in which each geometry is within the specified <parameter>distance</parameter>
         of at least one other geometry in the same cluster.
-        Distances are Cartesian distances in the units of the SRID.
+        For geometry, distances are Cartesian distances in the units of the SRID.
         </para>
         <para>For geometry, ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
 
@@ -721,20 +721,31 @@ SELECT unnest(ST_ClusterWithin(geom, 1.4)) FROM testdata;
 </programlisting>
 <screen role="visual-primary text-primary">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
 GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
-        <para>For display, shift longitudes across the antimeridian and scale this equatorial interval to approximate meters from 180°. The actual clustering below uses geography and the original longitudes.</para>
-        <programlisting language="sql" role="example-test">SELECT ST_SnapToGrid(ST_TransScale(ST_MakeLine(
-  ST_ShiftLongitude('POINT(179.999 0)'::geometry),
-  ST_ShiftLongitude('POINT(-179.999 0)'::geometry)),
-  -180, 0, 111319.49, 111319.49), 0.01) AS interval_meters;</programlisting>
-        <screen role="visual-primary text-primary visual-output-only" xml:id="clusterwithin-geography-antimeridian">LINESTRING(-111.32 0,111.32 0)</screen>
-        <para>Geography distances are measured in meters, including across the antimeridian:</para>
-        <programlisting language="sql" role="example-test">SELECT cardinality(ST_ClusterWithin(ARRAY[
-  'POINT(179.999 0)'::geography, 'POINT(-179.999 0)'::geography], 300)) AS clusters_300m,
-       cardinality(ST_ClusterWithin(ARRAY[
-  'POINT(179.999 0)'::geography, 'POINT(-179.999 0)'::geography], 100)) AS clusters_100m;</programlisting>
-        <screen> clusters_300m | clusters_100m
----------------+---------------
-             1 |             2</screen>
+        <para>Two points across the antimeridian form one geography cluster at
+        25 km; a third point farther north forms another. Longitudes are shifted
+        only in the output to show the clusters together on the map.</para>
+        <programlisting language="sql" role="example-test">WITH points AS (
+  SELECT ARRAY['POINT(179.95 0)'::geography,
+               'POINT(-179.95 0.03)'::geography,
+               'POINT(-179.9 1)'::geography] AS g
+)
+SELECT ST_ShiftLongitude(c::geometry) AS cluster
+FROM points CROSS JOIN LATERAL unnest(ST_ClusterWithin(g, 25000)) AS c
+ORDER BY ST_NumGeometries(c::geometry) DESC;</programlisting>
+        <screen role="visual-primary text-primary visual-output-only" xml:id="clusterwithin-geography-antimeridian">GEOMETRYCOLLECTION(POINT(179.95 0),POINT(180.05 0.03))
+GEOMETRYCOLLECTION(POINT(180.1 1))</screen>
+        <para>Reducing the distance to 5 km separates all three points.</para>
+        <programlisting language="sql" role="example-test">WITH points AS (
+  SELECT ARRAY['POINT(179.95 0)'::geography,
+               'POINT(-179.95 0.03)'::geography,
+               'POINT(-179.9 1)'::geography] AS g
+)
+SELECT cardinality(ST_ClusterWithin(g, 25000)) AS clusters_25km,
+       cardinality(ST_ClusterWithin(g, 5000)) AS clusters_5km
+FROM points;</programlisting>
+        <screen> clusters_25km | clusters_5km
+---------------+--------------
+             2 |            3</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
@@ -772,7 +783,7 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
         Clustering partitions the geometries into sets
         in which each geometry is within the specified <varname>distance</varname>
         of at least one other geometry in the same cluster.
-        Distances are Cartesian distances in the units of the SRID.
+        For geometry, distances are Cartesian distances in the units of the SRID.
         </para>
         <para>ST_ClusterWithinWin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
         <para role="availability" conformance="3.4.0">Availability: 3.4.0</para>
