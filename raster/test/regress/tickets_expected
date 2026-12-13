@@ -80,3 +80,32 @@ NOTICE:  Adding maximum extent constraint
 #4724.b|(0,,,,,)
 #5854|-0.983
 #5914|3427927.5|5793243|1|1|0.441176|-0.514706|1|1|0|3
+#2312|5
+#2311|12
+#2310|4
+#2310.zero-radius-rotated|1
+#2312.NULL-radius|t
+#2311.NULL-radius|t
+#2310.NULL-angle|t
+#2312.NULL-operation|t
+#2312.ops-nodata-boundary|18|8|13|10|52|4|4.163332|9
+#2310.wedge-wrapped|58|162|18
+#2310.wedge-rotated-and-full|184|186
+#2310.wedge-periodic-boundary|1|1
+#2310.wedge-radian-boundaries|2|2|0|1
+#2310.empty-window|0|0|t
+#2312.defaults-custom|10|2|2|10
+NOTICE:  All input rasters are empty. Returning empty raster
+#2312.empty|t
+NOTICE:  First argument (nband) of rastbandarg at index 0 is NULL. Assuming NULL raster
+NOTICE:  All input rasters are NULL. Returning NULL
+#2312.null-rast|t
+ERROR:  Outer radius must be greater than or equal to zero
+ERROR:  Inner radius must be greater than or equal to zero
+ERROR:  Inner radius cannot be greater than outer radius
+ERROR:  Outer radius 5793 is too large to materialize
+ERROR:  Outer radius 2147483647 is too large to materialize
+ERROR:  End angle must be greater than start angle
+ERROR:  Start and end angles must be finite
+ERROR:  Start and end angles must be finite
+ERROR:  Operation "MEDIAN" is not supported

@@ -8509,7 +8509,7 @@ lwt_RemEdgeNewFace(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id)
 }
 
 static LWT_ELEMID
-_lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge)
+_lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge, int direction)
 {
 	LWT_ELEMID ids[2];
 	LWT_ELEMID commonnode = -1;
@@ -8595,14 +8595,18 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 		return -1;
 	}
 
-	/* Find common node */
-
-	if (e1->end_node == e2->start_node)
+	/*
+	 * The last two edges of a ring share both nodes. EdgeMerge must
+	 * remove the node it just reached: e1's end for a forward walk,
+	 * its start for a backward walk. SQL/MM heals (direction == 0)
+	 * can try the other node if the first is a junction.
+	 */
+	if (direction >= 0 && e1->end_node == e2->start_node)
 	{
 		commonnode = e1->end_node;
 		caseno = 1;
 	}
-	else if (e1->end_node == e2->end_node)
+	else if (direction >= 0 && e1->end_node == e2->end_node)
 	{
 		commonnode = e1->end_node;
 		caseno = 2;
@@ -8649,7 +8653,7 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 		lwfree(node_edges);
 	}
 
-	if (commonnode == -1)
+	if (commonnode == -1 && direction <= 0)
 	{
 		if (e1->start_node == e2->start_node)
 		{
@@ -8960,17 +8964,92 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 	return modEdge ? commonnode : newedge.edge_id;
 }
 
-LWT_ELEMID
-lwt_ModEdgeHeal(LWT_TOPOLOGY *topo, LWT_ELEMID e1, LWT_ELEMID e2)
+int
+lwt_EdgeMerge(LWT_TOPOLOGY *topo, LWT_ELEMID signed_edge)
 {
-	return _lwt_HealEdges(topo, e1, e2, 1);
+	const int fields = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE | LWT_COL_EDGE_END_NODE;
+	const int direction = signed_edge > 0 ? 1 : -1;
+	LWT_ELEMID id, origin, node;
+	LWT_ISO_EDGE *edges;
+	uint64_t count = 1;
+
+	if (!signed_edge || signed_edge == INT64_MIN)
+	{
+		lwerror("Invalid signed edge identifier %" LWTFMT_ELEMID, signed_edge);
+		return 0;
+	}
+	id = llabs(signed_edge);
+	edges = lwt_be_getEdgeById(topo, &id, &count, fields);
+	if (count == UINT64_MAX)
+	{
+		PGTOPO_BE_ERROR();
+		return 0;
+	}
+	if (!edges || count != 1)
+	{
+		if (edges)
+			lwfree(edges);
+		lwerror("Expected one edge with id %" LWTFMT_ELEMID ", found %" PRIu64, id, count);
+		return 0;
+	}
+	/*
+	 * Keep the original edge and grow it at one end. The other end
+	 * is fixed, even when the walk comes back to it on a ring.
+	 */
+	origin = direction > 0 ? edges->start_node : edges->end_node;
+	node = direction > 0 ? edges->end_node : edges->start_node;
+	lwfree(edges);
+
+	while (node != origin)
+	{
+		LWT_ISO_EDGE next;
+		LW_ON_INTERRUPT(return 0);
+		count = 1;
+		edges = lwt_be_getEdgeByNode(topo, &node, &count, fields);
+		if (count == UINT64_MAX)
+		{
+			PGTOPO_BE_ERROR();
+			return 0;
+		}
+		if (!edges || !count)
+		{
+			lwerror("No incident edge at node %" LWTFMT_ELEMID, node);
+			return 0;
+		}
+		/*
+		 * The backend counts edge records, not ends. We need the
+		 * retained edge and exactly one way out. A loop at this node
+		 * adds two ends, making it a junction even with two records.
+		 */
+		if (count != 2)
+		{
+			lwfree(edges);
+			break;
+		}
+		next = edges[edges[0].edge_id == id ? 1 : 0];
+		lwfree(edges);
+		if (next.start_node == next.end_node)
+			break;
+
+		/*
+		 * Modifying the first edge also updates the TopoGeometry
+		 * relations. The second edge disappears, so use the saved
+		 * endpoints to advance, regardless of its stored direction.
+		 */
+		if (_lwt_HealEdges(topo, id, next.edge_id, 1, direction) < 0)
+			return 0;
+		node = next.start_node == node ? next.end_node : next.start_node;
+	}
+	return 1;
 }
 
 LWT_ELEMID
+lwt_ModEdgeHeal(LWT_TOPOLOGY *topo, LWT_ELEMID e1, LWT_ELEMID e2)
+{ return _lwt_HealEdges(topo, e1, e2, 1, 0); }
+
+LWT_ELEMID
 lwt_NewEdgeHeal(LWT_TOPOLOGY *topo, LWT_ELEMID e1, LWT_ELEMID e2)
-{
-	return _lwt_HealEdges(topo, e1, e2, 0);
-}
+{ return _lwt_HealEdges(topo, e1, e2, 0, 0); }
 
 LWT_ELEMID
 lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
