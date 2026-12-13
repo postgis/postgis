@@ -68,6 +68,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with
           ST_Circle, ST_Annulus and ST_Wedge
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
