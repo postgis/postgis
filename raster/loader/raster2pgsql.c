@@ -1259,48 +1259,6 @@ append_sql_to_buffer(STRINGBUFFER *buffer, const char *str)
 }
 
 static int
-copy_from(const char *schema,
-	  const char *table,
-	  const char *column,
-	  const char *filename,
-	  const char *file_column_name,
-	  bool file_id_enabled,
-	  STRINGBUFFER *buffer)
-{
-	char *sql = NULL;
-
-	assert(table != NULL);
-	assert(column != NULL);
-
-	sql = rtloader_alloc_sprintf("COPY %s%s (%s%s%s%s) FROM stdin;",
-				     (schema != NULL ? schema : ""),
-				     table,
-				     column,
-				     (filename != NULL ? "," : ""),
-				     (filename != NULL ? file_column_name : ""),
-				     file_id_enabled ? ",\"file_id\"" : "");
-	if (sql == NULL)
-	{
-		rterror(_("copy_from: Could not allocate memory for COPY statement"));
-		return 0;
-	}
-
-	append_sql_to_buffer(buffer, sql);
-	sql = NULL;
-
-	return 1;
-}
-
-static int
-copy_from_end(STRINGBUFFER *buffer)
-{
-	/* end of data */
-	append_sql_to_buffer(buffer, strdup("\\."));
-
-	return 1;
-}
-
-static int
 append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
 	const char *schema = config->schema ? config->schema : "";
@@ -1380,140 +1338,92 @@ sql_transform_srid(const RTLOADERCFG *config)
 static int
 insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
-	const char *schema = config->schema;
-	const char *column = config->raster_column;
+	const char *schema = config->schema ? config->schema : "";
 	const char *filename = config->file_column ? config->rt_filename[idx] : NULL;
-	const char *file_column_name = config->file_column_name;
+	const int copy = config->copy_statements;
 	const int out_srid = sql_transform_srid(config);
-	char id_value[32] = "";
-	const char *id_column = config->file_id_enabled ? ",\"file_id\"" : "";
+	char id[16] = "";
+	char *escaped = NULL;
+	char *columns = NULL;
+	char *fields = NULL;
+	const char *values;
+	int ok = 0;
+
+	/* Use the input position, not a tile counter. All COPY batches, base
+	 * tiles and overviews share the same ID for a given input. */
 	if (config->file_id_enabled)
-		snprintf(id_value, sizeof(id_value), ",%d", config->file_id_start + idx);
-	char *fn = NULL;
-	char *sql = NULL;
-	uint32_t x = 0;
+		snprintf(id, sizeof(id), "%c%d", copy ? '\t' : ',', config->file_id_start + idx);
 
-	assert(table != NULL);
-	assert(column != NULL);
+	/* Build the column list and corresponding values together, once per
+	 * batch. Neither depends on the individual tile or its reprojection. */
+	columns = rtloader_alloc_sprintf("%s%s%s%s",
+					 config->raster_column,
+					 filename ? "," : "",
+					 filename ? config->file_column_name : "",
+					 config->file_id_enabled ? ",\"file_id\"" : "");
+	if (!columns)
+		goto cleanup;
 
-	/* COPY statements */
-	if (config->copy_statements)
+	if (filename)
 	{
+		escaped = copy ? strreplace(filename, "\t", "\\t", NULL) : strreplace(filename, "'", "''", NULL);
+		if (!escaped)
+			goto cleanup;
+		fields = copy ? rtloader_alloc_sprintf("\t%s%s", escaped, id)
+			      : rtloader_alloc_sprintf(",'%s'%s", escaped, id);
+		if (!fields)
+			goto cleanup;
+	}
+	values = fields ? fields : id;
 
-		if (!copy_from(schema,
-			       table,
-			       column,
-			       (file_column_name ? filename : NULL),
-			       file_column_name,
-			       config->file_id_enabled,
-			       buffer))
-		{
-			rterror(_("insert_records: Could not add COPY statement to string buffer"));
-			return 0;
-		}
+	if (copy)
+	{
+		char *sql = rtloader_alloc_sprintf("COPY %s%s (%s) FROM stdin;", schema, table, columns);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			goto cleanup;
+	}
 
-		/* escape tabs in filename */
-		if (filename != NULL)
-			fn = strreplace(filename, "\t", "\\t", NULL);
+	for (uint32_t x = 0; x < tileset->length; x++)
+	{
+		const char *tile = tileset->line[x];
+		char *sql;
 
-		/* rows */
-		for (x = 0; x < tileset->length; x++)
-		{
+		if (copy)
+			sql = rtloader_alloc_sprintf("%s%s", tile, values);
+		else if (out_srid != SRID_UNKNOWN)
+			sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
+						     schema,
+						     table,
+						     columns,
+						     tile,
+						     out_srid,
+						     values);
+		else
 			sql = rtloader_alloc_sprintf(
-			    "%s%s%s", tileset->line[x], (filename != NULL ? "\t" : ""), (filename != NULL ? fn : ""));
-			if (sql && config->file_id_enabled)
-			{
-				char *with_id = rtloader_alloc_sprintf("%s\t%d", sql, config->file_id_start + idx);
-				rtdealloc(sql);
-				sql = with_id;
-			}
-			if (sql == NULL)
-			{
-				rterror(_("insert_records: Could not allocate memory for COPY statement"));
-				return 0;
-			}
+			    "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
 
-			append_sql_to_buffer(buffer, sql);
-			sql = NULL;
-		}
-
-		if (!copy_from_end(buffer))
-		{
-			rterror(_("process_rasters: Could not add COPY end statement to string buffer"));
-			return 0;
-		}
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			goto cleanup;
 	}
-	/* INSERT statements */
-	else
+
+	if (copy)
 	{
-		/* escape single-quotes in filename */
-		if (filename != NULL)
-			fn = strreplace(filename, "'", "''", NULL);
-
-		for (x = 0; x < tileset->length; x++)
-		{
-			if (out_srid != SRID_UNKNOWN && filename != NULL)
-			{
-				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s,%s%s) VALUES (ST_Transform('%s'::raster, %d),'%s'%s);",
-				    (schema != NULL ? schema : ""),
-				    table,
-				    column,
-				    file_column_name,
-				    id_column,
-				    tileset->line[x],
-				    out_srid,
-				    fn,
-				    id_value);
-			}
-			else if (out_srid != SRID_UNKNOWN)
-			{
-				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
-				    (schema != NULL ? schema : ""),
-				    table,
-				    column,
-				    id_column,
-				    tileset->line[x],
-				    out_srid,
-				    id_value);
-			}
-			else if (filename != NULL)
-			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s,%s%s) VALUES ('%s'::raster,'%s'%s);",
-							     (schema != NULL ? schema : ""),
-							     table,
-							     column,
-							     file_column_name,
-							     id_column,
-							     tileset->line[x],
-							     fn,
-							     id_value);
-			}
-			else
-			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s%s) VALUES ('%s'::raster%s);",
-							     (schema != NULL ? schema : ""),
-							     table,
-							     column,
-							     id_column,
-							     tileset->line[x],
-							     id_value);
-			}
-			if (sql == NULL)
-			{
-				rterror(_("insert_records: Could not allocate memory for INSERT statement"));
-				return 0;
-			}
-
-			append_sql_to_buffer(buffer, sql);
-			sql = NULL;
-		}
+		char *end = rtloader_alloc_sprintf("\\.");
+		if (!end || !append_sql_to_buffer(buffer, end))
+			goto cleanup;
 	}
+	ok = 1;
 
-	if (fn != NULL)
-		rtdealloc(fn);
-	return 1;
+cleanup:
+	if (fields)
+		rtdealloc(fields);
+	if (escaped)
+		rtdealloc(escaped);
+	if (columns)
+		rtdealloc(columns);
+	if (!ok)
+		rterror(_("Could not allocate memory for raster rows"));
+	return ok;
 }
 
 static int

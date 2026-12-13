@@ -37,10 +37,9 @@ psql -d gisdb -f elev.sql
     filter without nesting single quotes:</para>
     <programlisting>DATA "PG:dbname='gisdb' schema='public' table='demelevation' column='rast' mode='2' where='filename=$$dem20_12.tif$$'"</programlisting>
 
-    <para>Alternatively, assign consecutive integer IDs to the files in
-    the order given. If the two inputs are 8 by 4 pixels, each is split into
-    two tiles, all with the
-    same <varname>file_id</varname>:</para>
+    <para>To select tiles by number, use <option>--file-id</option>.
+    Here each input is 8 by 4 pixels. Both tiles from the first file get
+    <varname>file_id</varname> 12 and both from the second file get 13:</para>
     <programlisting language="bash">raster2pgsql --file-id 12 -s 4326 -t 4x4 \
   dem20_12.tif dem20_13.tif public.dem | psql -d gisdb -v ON_ERROR_STOP=1</programlisting>
     <para>A MapServer raster layer can select the first file by its ID:</para>
@@ -391,10 +390,10 @@ SQL
 
                 <varlistentry>
                     <term><option>--file-id <replaceable>integer</replaceable></option></term>
-                    <listitem><para>Add a <varname>file_id</varname> integer column. Input
-                    occurrences receive consecutive IDs starting with the supplied value; all
-                    tiles and overview tiles of an occurrence receive its ID. Repeating the
-                    same filename counts as another occurrence. With <option>-a</option>, the
+                    <listitem><para>Add a <varname>file_id</varname> integer column. The loader
+                    assigns IDs in command-line order, starting at the supplied value.
+                    All tiles and overviews of an input file share its ID. Listing the same
+                    file twice assigns it two IDs. With <option>-a</option>, the
                     target and overview tables must already have this column. Choose a range
                     that does not overlap IDs already loaded: the loader does not query the
                     database or detect collisions across invocations. The range must fit in a
