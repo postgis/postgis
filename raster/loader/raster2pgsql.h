@@ -101,6 +101,9 @@ typedef struct raster_loader_config {
 
 	/* SRID of output raster (reprojection) */
 	int out_srid;
+	bool warp;
+	bool target_aligned_pixels;
+	double warp_resolution[2];
 
 	/* bands to extract */
 	int *nband; /* 1-based */
@@ -121,6 +124,7 @@ typedef struct raster_loader_config {
 
 	/* type of operation, (d|a|c|p) */
 	char opt;
+	bool append_band;
 
 	/* raw action options and normalized execution plan */
 	LoaderActionOptions actions;

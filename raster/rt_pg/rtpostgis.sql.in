@@ -2159,6 +2159,17 @@ CREATE OR REPLACE FUNCTION st_resample(
 	AS $$ SELECT @extschema@.st_resample($1, $2, $4, $5, $3) $$
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_resampletogrid(
+	rast raster,
+	ref raster,
+	algorithm text DEFAULT 'NearestNeighbour',
+	maxerr double precision DEFAULT 0.125
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_ResampleToGrid'
+	LANGUAGE 'c' STABLE STRICT PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_Transform
 -----------------------------------------------------------------------
@@ -3143,6 +3154,191 @@ CREATE OR REPLACE FUNCTION st_stddev4ma(value double precision[][][], pos intege
 	RETURNS double precision
 	AS $$ SELECT stddev(unnest) FROM unnest($1) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-----------------------------------------------------------------------
+-- Focal-statistics mask helpers
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_focal_mask(
+	fillvalue double precision,
+	innerradius integer,
+	outerradius integer,
+	thetastart double precision DEFAULT 0,
+	thetaend double precision DEFAULT 2 * pi()
+)
+	RETURNS double precision[][]
+	AS $$
+	DECLARE
+		twopi double precision := 2 * pi();
+		width integer;
+		center integer;
+		x integer;
+		y integer;
+		dx integer;
+		dy integer;
+		dist double precision;
+		theta double precision;
+		k double precision;
+		theta_adj double precision;
+		angle_slop double precision;
+		float8_epsilon constant double precision := 2.220446049250313e-16;
+		full_circle boolean;
+		mask double precision[][];
+	BEGIN
+		IF innerradius < 0 THEN
+			RAISE EXCEPTION 'Inner radius must be greater than or equal to zero';
+		END IF;
+
+		IF outerradius < 0 THEN
+			RAISE EXCEPTION 'Outer radius must be greater than or equal to zero';
+		END IF;
+
+		IF innerradius > outerradius THEN
+			RAISE EXCEPTION 'Inner radius cannot be greater than outer radius';
+		END IF;
+
+		IF outerradius > 5792 THEN
+			RAISE EXCEPTION 'Outer radius % is too large to materialize', outerradius;
+		END IF;
+
+		IF thetastart = 'NaN'::double precision OR thetaend = 'NaN'::double precision
+		   OR abs(thetastart) = 'Infinity'::double precision OR abs(thetaend) = 'Infinity'::double precision THEN
+			RAISE EXCEPTION 'Start and end angles must be finite';
+		END IF;
+
+		IF thetaend <= thetastart THEN
+			RAISE EXCEPTION 'End angle must be greater than start angle';
+		END IF;
+
+		width := 2 * outerradius + 1;
+		center := outerradius + 1;
+		-- Opposite-sign finite limits can span more than float8 can hold.
+		IF (thetastart <= -twopi AND thetaend >= 0) OR
+		   (thetastart <= 0 AND thetaend >= twopi) THEN
+			full_circle := true;
+		ELSE
+			full_circle := thetaend - thetastart >= twopi;
+		END IF;
+		-- PL/pgSQL keeps this local array expanded for in-place subscripting.
+		mask := array_fill(0.0::double precision, ARRAY[width, width]);
+
+		FOR y IN 1..width LOOP
+			FOR x IN 1..width LOOP
+				dx := x - center;
+				dy := center - y;
+				dist := sqrt(dx::double precision * dx + dy::double precision * dy);
+
+				IF dist < innerradius OR dist > outerradius THEN
+					CONTINUE;
+				END IF;
+
+				IF dx = 0 AND dy = 0 THEN
+					mask[y][x] := fillvalue;
+					CONTINUE;
+				END IF;
+
+				IF NOT full_circle THEN
+					theta := atan2(dx::double precision, dy::double precision);
+					-- Choose the turn nearest the end. Allow for rounding when
+					-- translating a direction by whole turns: for example, the
+					-- rounded radians(495) need not equal atan2(1,-1) + 2*pi().
+					k := round((thetaend - theta) / twopi);
+					theta_adj := theta + k * twopi;
+					angle_slop := CASE WHEN k = 0 THEN 0
+						ELSE abs(theta_adj) * float8_epsilon END;
+					IF theta_adj - thetaend > angle_slop THEN
+						k := k - 1;
+						theta_adj := theta + k * twopi;
+						angle_slop := CASE WHEN k = 0 THEN 0
+							ELSE abs(theta_adj) * float8_epsilon END;
+					END IF;
+					IF thetastart - theta_adj > angle_slop OR theta_adj - thetaend > angle_slop THEN
+						CONTINUE;
+					END IF;
+				END IF;
+
+				mask[y][x] := fillvalue;
+			END LOOP;
+		END LOOP;
+
+		RETURN mask;
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_focal_callback(operation text)
+	RETURNS regprocedure
+	AS $$
+	BEGIN
+		CASE upper(operation COLLATE pg_catalog."C")
+		WHEN 'MAX' THEN
+			RETURN '@extschema@.st_max4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'MEAN' THEN
+			RETURN '@extschema@.st_mean4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'MIN' THEN
+			RETURN '@extschema@.st_min4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'RANGE' THEN
+			RETURN '@extschema@.st_range4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'STDDEV' THEN
+			RETURN '@extschema@.st_stddev4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'SUM' THEN
+			RETURN '@extschema@.st_sum4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		WHEN 'DISTINCT' THEN
+			RETURN '@extschema@.st_distinct4ma(double precision[][][],integer[][],text[])'::regprocedure;
+		ELSE
+			RAISE EXCEPTION 'Operation "%" is not supported', operation;
+		END CASE;
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_wedge(
+	rast raster, nband integer,
+	innerradius integer, outerradius integer,
+	thetastart double precision, thetaend double precision,
+	operation text,
+	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
+	customextent raster DEFAULT NULL
+)
+	RETURNS raster
+	AS $$
+		SELECT CASE
+			WHEN $3 IS NULL OR $4 IS NULL OR $5 IS NULL OR $6 IS NULL OR $7 IS NULL THEN NULL
+			ELSE @extschema@.ST_MapAlgebra(
+				$1, $2,
+				@extschema@._st_focal_callback($7),
+				@extschema@._st_focal_mask(1.0, $3, $4, $5, $6),
+				false, $8, $9, $10, VARIADIC NULL::text[]
+			)
+		END
+	$$ LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_annulus(
+	rast raster, nband integer,
+	innerradius integer, outerradius integer,
+	operation text,
+	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
+	customextent raster DEFAULT NULL
+)
+	RETURNS raster
+	AS $$
+		SELECT @extschema@.ST_Wedge($1, $2, $3, $4, 0, 2 * pi(), $5, $6, $7, $8)
+	$$ LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_circle(
+	rast raster, nband integer,
+	radius integer,
+	operation text,
+	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
+	customextent raster DEFAULT NULL
+)
+	RETURNS raster
+	AS $$
+		SELECT @extschema@.ST_Wedge($1, $2, 0, $3, 0, 2 * pi(), $4, $5, $6, $7)
+	$$ LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -- Inverse distance weight equation is based upon Equation 3.51 from the book
 -- Spatial Analysis A Guide for Ecologists
@@ -5622,6 +5818,51 @@ CREATE CAST (raster AS geometry)
 
 CREATE CAST (raster AS bytea)
     WITH FUNCTION bytea(raster) AS ASSIGNMENT;
+
+------------------------------------------------------------------------------
+-- Aggregates and their supporting functions
+------------------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_transfn(internal, raster)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_combinefn(internal, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_combinefn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_serialfn(internal)
+	RETURNS bytea
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_serialfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_deserialfn(bytea, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_deserialfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_finalfn(internal)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_finalfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_RasterExtent(raster) (
+	SFUNC = _st_rasterextent_transfn,
+	STYPE = internal,
+	PARALLEL = safe,
+	COMBINEFUNC = _st_rasterextent_combinefn,
+	SERIALFUNC = _st_rasterextent_serialfn,
+	DESERIALFUNC = _st_rasterextent_deserialfn,
+	FINALFUNC = _st_rasterextent_finalfn
+	);
 
 -------------------------------------------------------------------
 -- HASH operators

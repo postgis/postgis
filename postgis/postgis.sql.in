@@ -1968,6 +1968,27 @@ CREATE OR REPLACE FUNCTION ST_MakeLine(geom1 geometry, geom2 geometry)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeCurveLine (geometry[])
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'LWGEOM_makecurveline_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeCurveLine(geom1 geometry, geom2 geometry, geom3 geometry)
+	RETURNS geometry
+	AS 'SELECT @extschema@.ST_MakeCurveLine(ARRAY[$1, $2, $3])'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeCompoundCurve (geometry[])
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'LWGEOM_makecompoundcurve_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_AddPoint(geom1 geometry, geom2 geometry)
 	RETURNS geometry
@@ -2158,11 +2179,25 @@ CREATE OR REPLACE FUNCTION ST_RotateX(geometry,float8)
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateX(geomA geometry, rotRadians float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateX'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_RotateY(geometry,float8)
 	RETURNS geometry
 	AS 'SELECT @extschema@.ST_Affine($1,  cos($2), 0, sin($2),  0, 1, 0,  -sin($2), 0, cos($2), 0,  0, 0)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateY(geomA geometry, rotRadians float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateY'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
@@ -2177,6 +2212,20 @@ CREATE OR REPLACE FUNCTION ST_Translate(geometry,float8,float8)
 	RETURNS geometry
 	AS 'SELECT @extschema@.ST_Translate($1, $2, $3, 0)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateXYZ(geomA geometry, rotRadiansX float8, rotRadiansY float8, rotRadiansZ float8, pointOrigin geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateXYZ'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RotateXYZ(geomA geometry, rotRadiansX float8, rotRadiansY float8, rotRadiansZ float8)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_RotateXYZ'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 2.2.0
@@ -4666,6 +4715,13 @@ CREATE OR REPLACE FUNCTION ST_RelateMatch(text, text)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeSimple(geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_MakeSimple'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 --------------------------------------------------------------------------------
 -- ST_Node
 --------------------------------------------------------------------------------
@@ -5443,6 +5499,13 @@ CREATE OR REPLACE FUNCTION ST_GeometricMedian(g geometry, tolerance float8 DEFAU
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeometricMedoid(geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_GeometricMedoid'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 -- PostGIS equivalent function: IsRing(geometry)
 CREATE OR REPLACE FUNCTION ST_IsRing(geometry)
 	RETURNS boolean
@@ -6072,6 +6135,13 @@ CREATE OR REPLACE FUNCTION ST_GeometryN(geometry,integer)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeometryN(geometry,integer[])
+	RETURNS SETOF geometry
+	AS 'MODULE_PATHNAME', 'ST_GeometryN_array'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 -- PostGIS equivalent function: Dimension(geometry)
 CREATE OR REPLACE FUNCTION ST_Dimension(geometry)
 	RETURNS integer
@@ -6107,6 +6177,13 @@ CREATE OR REPLACE FUNCTION ST_InteriorRingN(geometry,integer)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_InteriorRingN(geometry,integer[])
+	RETURNS SETOF geometry
+	AS 'MODULE_PATHNAME', 'ST_InteriorRingN_array'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 -- Deprecation in 1.2.3 -- this should not be deprecated (2011-01-04 robe)
 CREATE OR REPLACE FUNCTION GeometryType(geometry)
 	RETURNS text
@@ -6125,6 +6202,20 @@ CREATE OR REPLACE FUNCTION ST_GeometryType(geometry)
 CREATE OR REPLACE FUNCTION ST_PointN(geometry,integer)
 	RETURNS geometry
 	AS 'MODULE_PATHNAME','LWGEOM_pointn_linestring'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_PointN(geometry,integer[])
+	RETURNS SETOF geometry
+	AS 'MODULE_PATHNAME', 'ST_PointN_set'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_PointN(geometry,integer,integer)
+	RETURNS SETOF geometry
+	AS 'MODULE_PATHNAME', 'ST_PointN_set'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 

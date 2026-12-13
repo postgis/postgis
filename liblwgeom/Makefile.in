@@ -34,7 +34,7 @@ exec_prefix = @exec_prefix@
 CC = @CC@
 CPPFLAGS =  $(RYU_INCLUDE) @CPPFLAGS@ -I$(builddir) -I$(srcdir)
 CFLAGS = @CFLAGS@ @PICFLAGS@
-LDFLAGS = @LDFLAGS@ @GEOS_LDFLAGS@ @PROJ_LDFLAGS@ @JSON_LDFLAGS@
+LDFLAGS = @LDFLAGS@ @GEOS_LDFLAGS@ @PROJ_LDFLAGS@ @JSON_LDFLAGS@ @XML2_LDFLAGS@
 SHELL = @SHELL@
 INSTALL = @INSTALL@
 LIBTOOL = @LIBTOOL@
@@ -84,6 +84,7 @@ SA_OBJS = \
 	lwtin.o \
 	lwout_wkb.o \
 	lwin_geojson.o \
+	lwin_kml.o \
 	lwin_wkb.o \
 	lwin_twkb.o \
 	lwiterator.o \

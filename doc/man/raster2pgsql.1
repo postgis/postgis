@@ -31,6 +31,25 @@ Set the SRID field. If FROM_SRID is given, the input raster is treated as that
 source SRID before being transformed to SRID. If no SRID is provided, or if SRID
 is 0, raster metadata is used when possible.
 .TP
+\fB\-\-warp\fR
+Reproject each input to its own GDAL destination grid before tiling and creating
+overviews. Requires \fB\-s\fR with source and target EPSG codes. Use 0 as
+the source code to read the embedded CRS. Supports COPY. Requires in-db
+storage and a single pixel type across all bands of each input.
+With \fB\-A\fR, give coordinates in the destination CRS. Uncovered
+areas use band NODATA, \fB\-N\fR when the band lacks NODATA, or zero.
+.TP
+\fB\-\-resolution\fR <\fIxres\fR>,<\fIyres\fR>
+Set the pixel width and height in target CRS units. Both values must be
+positive. Requires \fB\-\-warp\fR. Like \fBgdalwarp \-tr\fR, this sets
+the pixel size without aligning the origins of different inputs.
+.TP
+\fB\-\-target\-aligned\-pixels\fR
+Align pixel edges to multiples of the values given with
+\fB\-\-resolution\fR, as in \fBgdalwarp \-tap\fR. Each file keeps
+its own extent. Extents can overlap. Use \fB\-A\fR separately to set a
+common tile origin.
+.TP
 \fB\-b\fR, \fB\-\-band\fR <\fIband\fR>
 Index, starting from 1, of the band to extract from the raster. Separate
 multiple band indexes with commas. Ranges can be written with a dash. If this
@@ -61,8 +80,22 @@ be absolute.
 Drop the table, recreate it, and populate it with the raster data.
 .TP
 \fB\-a\fR
-Append raster data into the existing table. The target table must have the same
-schema.
+Append raster data as new rows in the existing table. The target table must
+have the same schema.
+.TP
+\fB\-\-append\-band\fR
+Append input bands to the raster rows of an explicitly named existing table.
+Use the target's SRID, tile size, origin, and padding. Each input tile,
+including NODATA-only tiles, must match exactly one target tile by SRID,
+upper-left coordinates, dimensions, scale, and skew. The generated transaction
+locks the target against concurrent writes and rolls back on missing or
+ambiguous matches or constraint violations. Band constraints created by
+\fB\-C\fR can prevent the append. Existing overview tables are outside the
+update. This mode requires in-db loading and a transaction.
+Use \fB\-\-warp\fR to reproject the input before matching tiles.
+The resulting grid must match the target exactly.
+This mode is incompatible with SQL reprojection, COPY, overviews,
+filename columns, and table creation or maintenance options.
 .TP
 \fB\-c\fR
 Create a new table and populate it. This is the default mode.

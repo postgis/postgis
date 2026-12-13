@@ -66,6 +66,57 @@ Available GDAL raster formats:
 
     </section>
 
+    <section xml:id="RT_Warp_Grid">
+      <title>Reprojecting adjacent rasters onto a common grid</title>
+      <para>By default, <option>--warp</option> lets GDAL choose a pixel size
+      for each input. With <option>--resolution 15000,12000</option>, all files
+      have the same pixel size, but their pixel edges can still be offset.
+      Add <option>--target-aligned-pixels</option> to put them on the same grid.
+      These options work like <command>gdalwarp -tr 15000 12000 -tap</command>.</para>
+      <para>Run this command from <filename>raster/test/regress/loader</filename>
+      in the PostGIS source tree. The source CRS comes from each file.</para>
+      <programlisting language="bash">raster2pgsql --warp -s 0:3857 --resolution 15000,12000 --target-aligned-pixels \
+  -F -Y -t 3x4 WarpGridWest.tif WarpGridEast.tif public.warp_grid \
+  | psql -d gisdb -v ON_ERROR_STOP=1</programlisting>
+      <para>Check the pixel size, orientation and alignment of all the tiles
+      together with <xref linkend="RT_ST_SameAlignment"/>.</para>
+      <programlisting language="sql">SELECT ST_SameAlignment(rast) AS aligned, count(*) AS tiles
+FROM public.warp_grid;</programlisting>
+      <screen> aligned | tiles
+---------+-------
+ t       |    12</screen>
+      <para>Each file keeps its own extent. Here the two extents share one
+      column of eleven cells. The example below shows their outlines in pixel
+      coordinates, with the overlap in red.</para>
+      <programlisting language="sql" role="example-test">WITH files AS (
+  SELECT ST_MakeEmptyRaster(6, 12, 0, 12, 1.0) AS west,
+         ST_MakeEmptyRaster(5, 12, 5, 13, 1.0) AS east
+)
+SELECT ST_SameAlignment(west, east) AS aligned,
+       ST_Collect(ST_Boundary(west::geometry),
+                  ST_Boundary(east::geometry)) AS input_edges,
+       ST_Normalize(ST_Intersection(west::geometry, east::geometry)) AS overlap
+FROM files;</programlisting>
+      <screen xml:id="visual-warp-grid" role="visual-overlay visual-primary psql-expanded">-[ RECORD 1 ]---------------------------------------------------------------------
+aligned     | t
+input_edges | MULTILINESTRING((0 12,6 12,6 0,0 0,0 12),(5 13,10 13,10 1,5 1,5 13))
+overlap     | POLYGON((5 1,5 12,6 12,6 1,5 1))</screen>
+      <para>To combine these tiles into one raster, use <xref linkend="RT_ST_Union"/>.
+      Where two tiles provide a value for the same cell, the following query
+      keeps the value from the tile with the higher <varname>rid</varname>.
+      The mosaic contains 97 cells with data.</para>
+      <programlisting language="sql">WITH mosaic AS (
+  SELECT ST_Union(rast, 'LAST' ORDER BY rid) AS rast
+  FROM public.warp_grid
+)
+SELECT ST_Width(rast) AS width, ST_Height(rast) AS height,
+       ST_Count(rast) AS data_cells
+FROM mosaic;</programlisting>
+      <screen> width | height | data_cells
+-------+--------+------------
+    10 |     13 |         97</screen>
+    </section>
+
     <section>
       <title>Loading large or many rasters efficiently</title>
       <para>For many compatible rasters, create the table once with
@@ -140,8 +191,38 @@ SQL
                   <term><option>-a</option></term>
                   <listitem>
                     <para>
-                      Append raster(s) to an existing table.
+                      Append raster(s) as new rows in an existing table.
                     </para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--append-band</option></term>
+                  <listitem>
+                    <para>
+                      Append the input bands to existing raster rows in an explicitly
+                      named target table. Use the same SRID, tile size, origin, and
+                      padding as the target. Each input tile must match exactly one
+                      target tile by SRID, upper-left coordinates, dimensions,
+                      scale, and skew. This includes tiles containing only NODATA.
+                      Target tiles outside the input keep their existing bands.
+                    </para>
+                    <para>
+                      The generated SQL locks the target against concurrent writes
+                      and rolls back the append if any match is missing, ambiguous,
+                      or rejected by a table constraint. Band count, pixel type,
+                      and NODATA constraints created by <option>-C</option> can
+                      prevent the append. Existing overview tables are outside
+                      the update. The GiST index created by
+                      <option>-I</option> when loading the target can speed up the
+                      tile lookup. This mode requires in-db loading and a transaction.
+                      Use <option>--warp</option> to reproject the input before matching
+                      tiles. The resulting grid must match the target exactly.
+                      This mode is incompatible with SQL reprojection, COPY, overviews,
+                      filename columns, and table creation or maintenance options.
+                    </para>
+                    <programlisting language="bash">raster2pgsql --append-band -s 32619 -t 256x256 band2.tif public.landsat \
+  | psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
                   </listitem>
                 </varlistentry>
 
@@ -244,8 +325,50 @@ SQL
                     <term><option>-s, --srid [&lt;FROM_SRID&gt;:]&lt;SRID&gt;</option></term>
                     <listitem>
                         <para>
-                            Assign the output raster to the specified SRID.  When FROM_SRID is also provided, raster2pgsql marks the input raster with FROM_SRID and emits SQL that reprojects the raster to the target SRID.  If the source SRID is omitted or is zero, the raster metadata will be checked to determine an appropriate source SRID.  Reprojection cannot be used with copy mode.
+                            Assign an SRID without changing pixel coordinates. With <literal>FROM_SRID:SRID</literal>,
+                            raster2pgsql emits SQL that reprojects each raster row using the database's
+                            <varname>spatial_ref_sys</varname> definitions. Use <option>--warp</option> to
+                            reproject before tiling and to use reprojection with COPY. A zero source SRID
+                            uses raster metadata.
                         </para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--warp</option></term>
+                    <listitem>
+                        <para>Reproject each whole input raster with GDAL and nearest-neighbor resampling
+                            before producing tiles and overviews. Requires
+                            <option>-s <replaceable>FROM_SRID</replaceable>:<replaceable>SRID</replaceable></option>.
+                            The codes are EPSG codes. Use zero as the source code to read the embedded CRS.
+                            By default each input file gets its own destination pixel grid. If using <option>-A</option>,
+                            give its coordinates in the destination CRS. COPY mode works with this option.
+                            The warp requires in-db storage and a single pixel type across all bands of
+                            each input.</para>
+                        <para>Areas outside the warped source use the band's NoData value, or the value
+                            supplied by <option>-N</option> for bands without one. Without either, those
+                            areas contain zero.</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--resolution <replaceable>xres</replaceable>,<replaceable>yres</replaceable></option></term>
+                    <listitem>
+                        <para>Set the width and height of a pixel in the target CRS units.
+                            Both values must be positive. Requires <option>--warp</option>.
+                            Like <command>gdalwarp -tr</command>, this sets the pixel size
+                            without aligning the origins of different inputs.</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--target-aligned-pixels</option></term>
+                    <listitem>
+                        <para>Align pixel edges to multiples of the values given with
+                            <option>--resolution</option>, as in <command>gdalwarp -tap</command>.
+                            Each input keeps its own extent, so the outputs can overlap.
+                            See <xref linkend="RT_Warp_Grid"/> for an example.
+                            Use <option>-A</option> separately to set a common tile origin.</para>
                     </listitem>
                 </varlistentry>
 
