@@ -5499,6 +5499,13 @@ CREATE OR REPLACE FUNCTION ST_GeometricMedian(g geometry, tolerance float8 DEFAU
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeometricMedoid(geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_GeometricMedoid'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 -- PostGIS equivalent function: IsRing(geometry)
 CREATE OR REPLACE FUNCTION ST_IsRing(geometry)
 	RETURNS boolean
