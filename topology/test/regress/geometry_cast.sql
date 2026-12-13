@@ -220,7 +220,15 @@ SELECT 'mv_cast', lbl, ST_AsEWKT(geom) FROM tt.mv_cast;
 
 UPDATE tt.edge SET geom = 'SRID=4326;LINESTRING(0 0,0.5 1,1 0)'
 WHERE edge_id = 1;
+-- The source line now passes through the new vertex. The indexed copy
+-- should still miss it until REFRESH updates the geometry and its box.
+SELECT 'mv_before_refresh',
+       ST_Intersects(f.g::geometry, 'SRID=4326;POINT(0.5 1)'::geometry),
+       ST_Intersects(m.geom, 'SRID=4326;POINT(0.5 1)'::geometry)
+FROM tt.f_hier_line f JOIN tt.mv_cast m USING (lbl);
 REFRESH MATERIALIZED VIEW tt.mv_cast;
+SELECT 'mv_after_refresh', count(*) FROM tt.mv_cast
+WHERE ST_Intersects(geom, 'SRID=4326;POINT(0.5 1)'::geometry);
 SELECT 'mv_refresh', lbl, ST_AsEWKT(geom) FROM tt.mv_cast;
 DROP MATERIALIZED VIEW tt.mv_cast;
 
