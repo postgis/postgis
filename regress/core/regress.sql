@@ -140,6 +140,7 @@ SELECT 'SRID=;BOX3D(1 2 3,4 5 6)'::box3d;
 SELECT 'SRID=4326BOX3D(1 2 3,4 5 6)'::box3d;
 SELECT 'SRID=2147483648;BOX3D(1 2 3,4 5 6)'::box3d;
 SELECT 'SRID=4326;BOX3D(1 2,4 5 6)'::box3d;
+SELECT 'BOX3D(1 2 3,4 5 6)extra'::box3d;
 
 --- debug function testing
 

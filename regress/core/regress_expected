@@ -102,6 +102,7 @@ ERROR:  BOX3D parser - invalid SRID at character 8
 ERROR:  BOX3D parser - invalid SRID at character 8
 ERROR:  BOX3D parser - invalid SRID at character 8
 ERROR:  BOX3D parser - couldn't parse.  It should look like: BOX3D(xmin ymin zmin,xmax ymax zmax) or BOX3D(xmin ymin,xmax ymax) at character 8
+ERROR:  BOX3D parser - couldn't parse.  It should look like: BOX3D(xmin ymin zmin,xmax ymax zmax) or BOX3D(xmin ymin,xmax ymax) at character 8
 108|2
 109|4
 110|6

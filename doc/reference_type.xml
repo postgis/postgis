@@ -93,7 +93,8 @@
 
             <para>The text format accepts an optional SRID prefix, as in
             <code>SRID=4326;BOX3D(1 2 3,5 6 5)</code>. If both corners omit Z,
-            their Z coordinates default to zero.</para>
+            their Z coordinates default to zero. Both corners must have the
+            same number of coordinates.</para>
             <para role="changed" conformance="3.8.0">Changed: 3.8.0
             Text input and output preserve the SRID. A box with an unknown SRID
             still prints as <code>BOX3D(1 2 3,5 6 5)</code>.</para>
