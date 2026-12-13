@@ -1887,6 +1887,144 @@ SELECT '#5987', ST_AsText(geom), ST_AsText(ST_GeometryN(geom, 1)) FROM test5987;
 DROP TABLE IF EXISTS test5987;
 
 -- -------------------------------------------------------------------------------------
+-- #926, ST_GeometryN/ST_PointN array forms
+SELECT '#926.geom', ord, ST_AsText(g)
+FROM ST_GeometryN(
+  'GEOMETRYCOLLECTION(POINT(0 0),LINESTRING(0 0,1 1),POINT(2 2))'::geometry,
+  ARRAY[2,1,2,4,NULL]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.geom.min', g IS NULL
+FROM ST_GeometryN('MULTIPOINT((0 0),(1 1))'::geometry, ARRAY[-2147483648]::integer[]) AS t(g);
+SELECT '#926.geom.repeat', ord, ST_AsText(g)
+FROM ST_GeometryN(
+  'GEOMETRYCOLLECTION(POLYGON((0 0,1 0,1 1,0 0)),POLYGON((2 2,3 2,3 3,2 2)))'::geometry,
+  ARRAY[2,2]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.geom.unitary.repeat', ord, ST_AsText(g)
+FROM ST_GeometryN(PostGIS_DropBBOX('POLYGON((0 0,1 0,1 1,0 0))'::geometry),
+  ARRAY[1,1]::integer[]) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.point', ord, ST_AsText(g)
+FROM ST_PointN(
+  'LINESTRING(0 0,1 1,2 2)'::geometry,
+  ARRAY[1,3,-1,4,NULL,-4]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.point.range', ord, ST_AsText(g)
+FROM ST_PointN('LINESTRING(0 0,1 1,2 2)'::geometry, -2, 2) WITH ORDINALITY AS t(g, ord)
+ORDER BY ord;
+SELECT '#926.range.empty',
+  (SELECT count(*) FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, 2, 1)),
+  (SELECT count(*) FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, NULL, 1));
+SELECT '#926.range.max', count(*), count(g)
+FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, 2147483647, 2147483647) AS t(g);
+SELECT '#926.array.lower', ord, ST_AsText(g)
+FROM ST_PointN('LINESTRING(0 0,1 1,2 2)'::geometry, '[-1:0]={3,1}'::integer[])
+  WITH ORDINALITY AS t(g, ord)
+ORDER BY ord;
+SELECT '#926.point.compound', ord, ST_AsText(g)
+FROM ST_PointN(
+  'COMPOUNDCURVE((0 0,1 1),CIRCULARSTRING(1 1,2 2,3 1))'::geometry,
+  ARRAY[1,99,NULL,0]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.ring', ord, ST_AsText(g)
+FROM ST_InteriorRingN(
+  'POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,1 2,2 2,1 1),(3 3,3 4,4 4,3 3))'::geometry,
+  ARRAY[2,1,3,NULL,0]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.ring.curve.repeat', ord, ST_AsText(g)
+FROM ST_InteriorRingN(
+  'CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0),(1 1,1 2,2 1,1 1))'::geometry,
+  ARRAY[1,1]::integer[]
+) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.geom.srid', ST_SRID(g), ST_AsEWKT(g)
+FROM ST_GeometryN(
+  'SRID=3857;GEOMETRYCOLLECTION Z(POINT Z(0 0 1),LINESTRING Z(0 0 1,1 1 2))'::geometry,
+  ARRAY[2]::integer[]
+) AS t(g);
+SELECT '#926.point.srid', ST_SRID(g), ST_AsEWKT(g)
+FROM ST_PointN(
+  'SRID=3857;LINESTRING Z(0 0 1,1 1 2)'::geometry,
+  ARRAY[2]::integer[]
+) AS t(g);
+SELECT '#926.ring.srid', ST_SRID(g), ST_AsEWKT(g)
+FROM ST_InteriorRingN(
+  'SRID=3857;POLYGON Z((0 0 0,10 0 0,10 10 0,0 10 0,0 0 0),(1 1 3,1 2 4,2 2 5,1 1 3))'::geometry,
+  ARRAY[1]::integer[]
+) AS t(g);
+SELECT '#926.empty', count(*)
+FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, ARRAY[]::integer[]);
+SELECT '#926.ring.m.bbox', PostGIS_HasBBox(g), ST_AsEWKT(g), ST_MMin(g), ST_MMax(g), ST_ZMin(g::box3d), ST_ZMax(g::box3d)
+FROM ST_InteriorRingN(
+  PostGIS_AddBBox('POLYGON M((0 0 1,10 0 2,10 10 3,0 10 4,0 0 1),(1 1 5,1 2 6,2 2 7,1 1 5))'::geometry),
+  ARRAY[1]::integer[]
+) AS t(g);
+SELECT '#926.ring.m.single', PostGIS_HasBBox(g), ST_AsEWKT(g), ST_MMin(g), ST_MMax(g), ST_ZMin(g::box3d), ST_ZMax(g::box3d)
+FROM ST_InteriorRingN(
+  PostGIS_AddBBox('POLYGON M((0 0 1,10 0 2,10 10 3,0 10 4,0 0 1),(1 1 5,1 2 6,2 2 7,1 1 5))'::geometry),
+  1
+) AS t(g);
+SELECT '#926.geom.empty', ord, g IS NULL
+FROM ST_GeometryN('GEOMETRYCOLLECTION EMPTY'::geometry, ARRAY[1,2]::integer[]) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.point.empty', ord, g IS NULL
+FROM ST_PointN('LINESTRING EMPTY'::geometry, ARRAY[1,-1]::integer[]) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.ring.empty', ord, g IS NULL
+FROM ST_InteriorRingN('POLYGON EMPTY'::geometry, ARRAY[1,2]::integer[]) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.compound.empty', ord, g IS NULL
+FROM ST_PointN('COMPOUNDCURVE EMPTY'::geometry, ARRAY[1,-1]::integer[]) WITH ORDINALITY AS t(g, ord);
+SELECT '#926.null.arr', count(*)
+FROM ST_GeometryN('MULTIPOINT((0 0))'::geometry, NULL::integer[]);
+SELECT '#926.null.geom', count(*)
+FROM ST_PointN(NULL::geometry, ARRAY[1]::integer[]);
+SELECT '#926.null.int',
+  ST_GeometryN('MULTIPOINT((0 0))'::geometry, NULL::integer) IS NULL,
+  ST_InteriorRingN('POLYGON((0 0,1 0,1 1,0 0))'::geometry, NULL::integer) IS NULL,
+  ST_PointN('LINESTRING(0 0,1 1)'::geometry, NULL::integer) IS NULL;
+SELECT '#926.point.min',
+  ST_PointN('LINESTRING(0 0,1 1)'::geometry, -2147483648) IS NULL,
+  (SELECT g IS NULL FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, ARRAY[-2147483648]::integer[]) AS t(g));
+SELECT '#926.ring.min',
+  ST_InteriorRingN('POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,1 2,2 2,1 1))'::geometry, -2147483648) IS NULL,
+  (SELECT g IS NULL FROM ST_InteriorRingN('POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,1 2,2 2,1 1))'::geometry, ARRAY[-2147483648]::integer[]) AS t(g));
+SELECT '#926.casts',
+  ST_AsText(ST_PointN('LINESTRING(0 0,1 1)'::geometry, '1'::integer)),
+  (SELECT string_agg(ST_AsText(g), ',' ORDER BY ord)
+   FROM ST_PointN('LINESTRING(0 0,1 1)'::geometry, '{2,1}'::integer[]) WITH ORDINALITY AS t(g, ord));
+PREPARE p926_geom_int (geometry, integer) AS SELECT '#926.prep.geom.int', ST_AsText(ST_GeometryN($1, $2));
+PREPARE p926_geom_arr (geometry, integer[]) AS SELECT '#926.prep.geom.arr', ord, ST_AsText(g) FROM ST_GeometryN($1, $2) WITH ORDINALITY AS t(g, ord);
+PREPARE p926_ring_arr (geometry, integer[]) AS SELECT '#926.prep.ring.arr', ord, ST_AsText(g) FROM ST_InteriorRingN($1, $2) WITH ORDINALITY AS t(g, ord);
+PREPARE p926_point_arr AS SELECT '#926.prep.point.arr', ord, ST_AsText(g) FROM ST_PointN($1::geometry, $2::integer[]) WITH ORDINALITY AS t(g, ord);
+EXECUTE p926_geom_int('MULTIPOINT((0 0),(1 1))'::geometry, 2);
+EXECUTE p926_geom_arr('MULTIPOINT((0 0),(1 1))'::geometry, ARRAY[2,1]::integer[]);
+EXECUTE p926_ring_arr('POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,1 2,2 2,1 1))'::geometry, ARRAY[1,2]::integer[]);
+EXECUTE p926_point_arr('LINESTRING(0 0,1 1,2 2)'::geometry, ARRAY[3,1]::integer[]);
+DEALLOCATE p926_geom_int;
+DEALLOCATE p926_geom_arr;
+DEALLOCATE p926_ring_arr;
+DEALLOCATE p926_point_arr;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM ST_GeometryN('MULTIPOINT((0 0))'::geometry, NULL);
+  EXCEPTION WHEN ambiguous_function THEN
+    RAISE NOTICE '#926.ambig.null: ambiguous';
+  END;
+  BEGIN
+    PERFORM ST_PointN('LINESTRING(0 0,1 1)'::geometry, '1');
+  EXCEPTION WHEN ambiguous_function THEN
+    RAISE NOTICE '#926.ambig.str: ambiguous';
+  END;
+  BEGIN
+    PERFORM ST_PointN('LINESTRING(0 0,1 1)'::geometry, ARRAY[[1],[2]]);
+  EXCEPTION WHEN invalid_parameter_value THEN
+    RAISE NOTICE '#926.multidim: rejected';
+  END;
+  BEGIN
+    PREPARE p926_ambig AS SELECT ST_InteriorRingN($1::geometry, $2);
+  EXCEPTION WHEN ambiguous_function THEN
+    RAISE NOTICE '#926.ambig.prep: ambiguous';
+  END;
+END $$;
+
+-- -------------------------------------------------------------------------------------
 -- #5962
 SELECT '#5962',
     ST_AsText(ST_ClipByBox2D(

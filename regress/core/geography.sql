@@ -252,6 +252,52 @@ SELECT 'lrs_llp_6164_2d', round(ST_LineLocatePoint(geography 'LINESTRING(152.274
 SELECT 'lrs_llp_6164_3d', round(ST_LineLocatePoint(geography 'LINESTRING Z(0 0 0,0 10 100000)', geography 'POINT Z(0 5 50000)', false)::numeric, 6);
 
 SELECT 'lrs_substr_1', ST_AsText(ST_LineSubstring(geography 'linestring(0 20, 100 20)', 0.1, 0.2),2);
+SELECT 'lrs_addmeasure_empty', ST_AsEWKT(ST_AddMeasure(geography 'Linestring empty', 1, 2)::geometry);
+SELECT 'lrs_addmeasure_multiline_empty', ST_AsEWKT(ST_AddMeasure(geography 'MultiLineString empty', 1, 2)::geometry);
+SELECT 'lrs_addmeasure_null', ST_AddMeasure(NULL::geography, 1, 2) IS NULL;
+SELECT 'lrs_addmeasure_geog_1', round(ST_M(ST_PointN(ST_AddMeasure(geography 'LINESTRING(0 0,0 60,60 60)', 0, 100)::geometry, 2))::numeric, 2);
+SELECT 'lrs_addmeasure_geog_2', ST_AsEWKT(ST_AddMeasure(geography 'MULTILINESTRING((0 0,0 10),(0 10,10 10))', 10, 30)::geometry, 2);
+SELECT 'lrs_addmeasure_geog_3', ST_AsEWKT(ST_AddMeasure(geography 'LINESTRING ZM(0 0 1 99,0 0 3 99)', 5, 9)::geometry, 2);
+SELECT 'lrs_addmeasure_geog_4', ST_AsEWKT(ST_AddMeasure(geography 'MULTILINESTRING((0 0,0 0),(0 0,0 0))', 10, 30)::geometry, 2);
+SELECT 'lrs_addmeasure_geog_mixed_xyz', ST_AsEWKT(ST_AddMeasure(geography 'LINESTRING Z(0 0 0,0 0 100,0.001 0 100)', 0, 100)::geometry, 3);
+-- Both horizontal and vertical displacement contribute to the same edge.
+WITH input AS (
+  SELECT 'LINESTRING Z(0 0 0,0.001 0.001 200,0.002 0.002 200)'::geography AS g,
+         'LINESTRING Z(0 0 0,0.001 0.001 200)'::geography AS first_edge
+)
+SELECT 'lrs_addmeasure_geog_xyz_edge',
+       abs(ST_M(ST_PointN(ST_AddMeasure(g, 0, 100)::geometry, 2))
+           - 100 * ST_Length(first_edge) / ST_Length(g)) < 1e-10
+FROM input;
+SELECT 'lrs_addmeasure_geog_no_z', round(ST_M(ST_PointN(ST_AddMeasure(geography 'LINESTRING(0 0,0 0,0.001 0)', 0, 100)::geometry, 2))::numeric, 2);
+SELECT 'lrs_addmeasure_exact_end', ST_M(ST_EndPoint(g)) = 100, NOT ST_IsEmpty(ST_LocateAlong(g, 100)) FROM (SELECT ST_AddMeasure(geography 'LINESTRING(0 0,0.049 0)', 0, 100)::geometry AS g) s;
+SELECT 'lrs_addmeasure_join_equal', ST_M(ST_EndPoint(ST_GeometryN(g, 1))) = ST_M(ST_StartPoint(ST_GeometryN(g, 2))) FROM (SELECT ST_AddMeasure(geography 'MULTILINESTRING((0 0,1 0),(1 0,3 0))', 0, 19)::geometry AS g) s;
+SELECT 'lrs_addmeasure_large_range', ST_M(ST_StartPoint(g1)) = 0, ST_M(ST_EndPoint(g1)) = 1e305, ST_M(ST_PointN(g1, 2)) > 0 AND ST_M(ST_PointN(g1, 2)) < 1e305, ST_M(ST_StartPoint(g2)) = -1e308, ST_M(ST_EndPoint(g2)) = 1e308, ST_M(ST_PointN(g2, 2)) BETWEEN -1e308 AND 1e308 FROM (SELECT ST_AddMeasure(geography 'LINESTRING(0 0,1 0,3 0)', 0, 1e305)::geometry AS g1, ST_AddMeasure(geography 'LINESTRING(0 0,1 0,3 0)', -1e308, 1e308)::geometry AS g2) s;
+SELECT ST_AddMeasure(geography 'MULTIPOINT((0 0),(1 1))', 0, 1);
+SELECT 'lrs_addmeasure_text_literal', ST_AsEWKT(ST_AddMeasure('LINESTRING(0 0,1 0)', 7, 9));
+SELECT 'lrs_addmeasure_bytea', ST_AsEWKT(ST_AddMeasure(ST_AsEWKB('SRID=4326;LINESTRING(0 0,1 0)'::geometry), 0, 100));
+
+SELECT current_schema() AS addmeasure_schema \gset
+BEGIN;
+SET LOCAL search_path = pg_temp, pg_catalog;
+SELECT 'lrs_addmeasure_qualified',
+       :"addmeasure_schema".ST_AsEWKT(:"addmeasure_schema".ST_AddMeasure('LINESTRING(0 0,1 0)', 7, 9)),
+       :"addmeasure_schema".ST_AsEWKT(:"addmeasure_schema".ST_AddMeasure(
+           :"addmeasure_schema".ST_AsEWKB(CAST('LINESTRING(0 0,1 0)' AS :"addmeasure_schema".geometry)), 7, 9));
+ROLLBACK;
+
+-- Geodesic lengths remain correct across the dateline, near a pole, and at a repeated vertex.
+WITH cases(name, g) AS (VALUES
+  ('dateline', 'LINESTRING(179 10,-179 10,-175 10)'::geography),
+  ('pole', 'LINESTRING(0 89,180 89,90 88)'::geography),
+  ('repeated', 'LINESTRING(0 0,0 0,1 0)'::geography)),
+measured AS (SELECT name, g, ST_AddMeasure(g, 0, 100)::geometry AS m FROM cases)
+SELECT 'lrs_addmeasure_' || name,
+       abs(ST_M(ST_PointN(m, 2)) - 100 * ST_Length(
+         ST_MakeLine(ST_PointN(g::geometry, 1), ST_PointN(g::geometry, 2))::geography
+       ) / ST_Length(g)) < 1e-8,
+       ST_M(ST_EndPoint(m)) = 100
+FROM measured ORDER BY name;
 
 -- Ticket #6076
 SELECT 'ticket_6076_length', round(ST_Length(ST_GeogFromText('GEOMETRYCOLLECTION (POINT (5 5), LINESTRING (0 0, 0 1), POLYGON ((0 0, 0 1, 1 0, 0 0)))'))::numeric, 3);

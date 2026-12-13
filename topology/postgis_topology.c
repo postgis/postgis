@@ -6359,6 +6359,28 @@ ST_RemEdgeNewFace(PG_FUNCTION_ARGS)
 	PG_RETURN_INT64(ret);
 }
 
+PG_FUNCTION_INFO_V1(EdgeMerge);
+Datum
+EdgeMerge(PG_FUNCTION_ARGS)
+{
+	LWT_ELEMID edge = PG_GETARG_INT64(1);
+	LWT_TOPOLOGY *topo;
+	int ok;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "Could not connect to SPI");
+	topo = lwt_LoadTopologyArg(fcinfo, false);
+	if (!topo)
+		elog(ERROR, "Could not load topology");
+
+	ok = lwt_EdgeMerge(topo, edge);
+	lwt_FreeTopology(topo);
+	SPI_finish();
+	if (!ok)
+		elog(ERROR, "Could not merge edge " INT64_FORMAT, edge);
+	PG_RETURN_INT64(edge);
+}
+
 /*  ST_ModEdgeHeal(atopology, anedge, anotheredge) */
 Datum ST_ModEdgeHeal(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_ModEdgeHeal);

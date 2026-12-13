@@ -663,6 +663,105 @@ cluster_within_distance(LWGEOM** geoms, uint32_t num_geoms, double tolerance, LW
 	return cluster_success;
 }
 
+/* The tree indexes geocentric X/Y envelopes. Check Z before calculating
+ * distances. An ellipsoid's smallest metric factor is b²/a for an oblate
+ * spheroid (a²/b for a prolate one), and a unit chord is no longer than its
+ * central angle. This gives a conservative expansion for meter distances. */
+int
+union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHEROID *s, double tolerance)
+{
+	struct STRTree tree = {0};
+	struct QueryContext query = {0};
+	GBOX *boxes = lwalloc(count * sizeof(*boxes));
+	double min_axis = fmin(s->a, s->b);
+	double max_axis = fmax(s->a, s->b);
+	double expansion = tolerance / (min_axis * (min_axis / max_axis)) + FP_TOLERANCE;
+	int result = LW_FAILURE;
+
+	tree.tree = GEOSSTRtree_create(STRTREE_NODE_CAPACITY);
+	if (!tree.tree)
+		goto cleanup;
+
+	tree.envelopes = lwalloc0(count * sizeof(*tree.envelopes));
+	tree.geom_ids = lwalloc(count * sizeof(*tree.geom_ids));
+	tree.num_geoms = count;
+	for (uint32_t i = 0; i < count; i++)
+	{
+		const GBOX *box;
+		LW_ON_INTERRUPT(goto cleanup);
+		if (lwgeom_is_empty(geoms[i]))
+			continue;
+		box = lwgeom_get_bbox(geoms[i]);
+		if (!box)
+			goto cleanup;
+		boxes[i] = *box;
+		tree.geom_ids[i] = i;
+		tree.envelopes[i] = make_geos_segment(box->xmin, box->ymin, box->xmax, box->ymax);
+		if (!tree.envelopes[i])
+			goto cleanup;
+		GEOSSTRtree_insert(tree.tree, tree.envelopes[i], &tree.geom_ids[i]);
+	}
+
+	for (uint32_t i = 0; i < count && uf->num_clusters > 1; i++)
+	{
+		GEOSGeometry *envelope;
+		GBOX box;
+		LW_ON_INTERRUPT(goto cleanup);
+		if (!tree.envelopes[i])
+			continue;
+
+		box = boxes[i];
+		gbox_expand(&box, fmin(2.0, expansion));
+		envelope = make_geos_segment(box.xmin, box.ymin, box.xmax, box.ymax);
+		if (!envelope)
+			goto cleanup;
+		query.num_items_found = 0;
+		GEOSSTRtree_query(tree.tree, envelope, query_accumulate, &query);
+		GEOSGeom_destroy(envelope);
+		for (uint32_t j = 0; j < query.num_items_found; j++)
+		{
+			uint32_t other = *(uint32_t *)query.items_found[j];
+			double distance;
+			LW_ON_INTERRUPT(goto cleanup);
+			if (other <= i || UF_find(uf, i) == UF_find(uf, other) || boxes[other].zmin > box.zmax ||
+			    boxes[other].zmax < box.zmin)
+				continue;
+
+			distance = lwgeom_distance_spheroid(geoms[i], geoms[other], s, tolerance);
+			if (distance < 0.0)
+				goto cleanup;
+			if (distance <= tolerance)
+				UF_union(uf, i, other);
+		}
+	}
+	result = LW_SUCCESS;
+
+cleanup:
+	if (tree.tree)
+		destroy_strtree(&tree);
+	if (query.items_found)
+		lwfree(query.items_found);
+	lwfree(boxes);
+	return result;
+}
+
+int
+cluster_geography(LWGEOM **geoms,
+		  uint32_t count,
+		  const SPHEROID *spheroid,
+		  double tolerance,
+		  LWGEOM ***clusters,
+		  uint32_t *nclusters)
+{
+	UNIONFIND *uf = UF_create(count);
+	int result = union_geography_pairs(geoms, count, uf, spheroid, tolerance);
+
+	if (result == LW_SUCCESS)
+		result = combine_geometries(uf, (void **)geoms, count, (void ***)clusters, nclusters, LW_TRUE);
+	UF_destroy(uf);
+	return result;
+}
+
 /** Uses a UNIONFIND to identify the set with which each input geometry is associated, and groups the geometries into
  *  GeometryCollections.  Supplied geometry array may be of either LWGEOM* or GEOSGeometry*; is_lwgeom is used to
  *  identify which. Caller is responsible for freeing input geometry array but not the items contained within it. */

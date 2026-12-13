@@ -93,6 +93,16 @@ ERROR:  parse error - invalid geometry at character 23
 107d|POLYGON((1 -1 4,2 -1 4,2 -1 9,1 -1 9,1 -1 4))
 107e|POLYGON((-1 3 5,-1 6 5,-1 6 8,-1 3 8,-1 3 5))
 107f|POLYHEDRALSURFACE(((1 2 3,1 5 3,4 5 3,4 2 3,1 2 3)),((1 2 6,4 2 6,4 5 6,1 5 6,1 2 6)),((1 2 3,1 2 6,1 5 6,1 5 3,1 2 3)),((4 2 3,4 5 3,4 5 6,4 2 6,4 2 3)),((1 2 3,4 2 3,4 2 6,1 2 6,1 2 3)),((1 5 3,1 5 6,4 5 6,4 5 3,1 5 3)))
+box3d-srid|SRID=4326;BOX3D(1 2 3,4 5 6)
+box3d-xy|SRID=3857;BOX3D(1 2 0,4 5 0)
+box3d-unknown|BOX3D(1 2 3,4 5 6)
+box3d-reversed|SRID=999999;BOX3D(1 2 3,4.0000000001 5 6)
+box3d-roundtrip|SRID=4326;BOX3D(1 2 3,4 5 6)|4326
+ERROR:  BOX3D parser - invalid SRID at character 8
+ERROR:  BOX3D parser - invalid SRID at character 8
+ERROR:  BOX3D parser - invalid SRID at character 8
+ERROR:  BOX3D parser - couldn't parse.  It should look like: BOX3D(xmin ymin zmin,xmax ymax zmax) or BOX3D(xmin ymin,xmax ymax) at character 8
+ERROR:  BOX3D parser - couldn't parse.  It should look like: BOX3D(xmin ymin zmin,xmax ymax zmax) or BOX3D(xmin ymin,xmax ymax) at character 8
 108|2
 109|4
 110|6

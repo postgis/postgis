@@ -99,6 +99,7 @@
 --
 -- FUNCTION intersects(TopoGeometry, TopoGeometry)
 -- FUNCTION InteriorsIntersect(TopoGeometry, TopoGeometry)
+-- FUNCTION ST_Covers(TopoGeometry, TopoGeometry)
 -- FUNCTION equals(TopoGeometry, TopoGeometry)
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1897,6 +1898,11 @@ LANGUAGE 'plpgsql' VOLATILE STRICT;
 
 #include "sql/query/GetRingEdges.sql.in"
 #include "sql/query/GetNodeEdges.sql.in"
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.EdgeMerge(atopology varchar, signed_edge_id bigint)
+  RETURNS bigint AS 'MODULE_PATHNAME', 'EdgeMerge'
+  LANGUAGE 'c' VOLATILE STRICT;
 
 --general management --
 #include "sql/manage/ManageHelper.sql.in"

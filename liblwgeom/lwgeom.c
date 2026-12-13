@@ -2027,7 +2027,24 @@ extern LWGEOM* lwgeom_remove_repeated_points(const LWGEOM *in, double tolerance)
 	return out;
 }
 
-void lwgeom_swap_ordinates(LWGEOM *in, LWORD o1, LWORD o2)
+/* The Z and M ranges of a Cartesian box are independent of each other
+ * and of X and Y, so exchanging them needs no vertex scan. */
+static bool
+gbox_swap_zm(GBOX *box)
+{
+	if (FLAGS_GET_GEODETIC(box->flags) || !FLAGS_GET_Z(box->flags) || !FLAGS_GET_M(box->flags))
+		return false;
+
+	const double zmin = box->zmin, zmax = box->zmax;
+	box->zmin = box->mmin;
+	box->zmax = box->mmax;
+	box->mmin = zmin;
+	box->mmax = zmax;
+	return true;
+}
+
+static void
+lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool swap_cached_zm)
 {
 	LWCOLLECTION *col;
 	LWPOLY *poly;
@@ -2087,7 +2104,7 @@ void lwgeom_swap_ordinates(LWGEOM *in, LWORD o1, LWORD o2)
 		col = (LWCOLLECTION *) in;
 		for (i=0; i<col->ngeoms; i++)
 		{
-			lwgeom_swap_ordinates(col->geoms[i], o1, o2);
+			lwgeom_swap_ordinates_internal(col->geoms[i], o1, o2, swap_cached_zm);
 		}
 		break;
 
@@ -2097,11 +2114,26 @@ void lwgeom_swap_ordinates(LWGEOM *in, LWORD o1, LWORD o2)
 		return;
 	}
 
-	/* only refresh bbox if X or Y changed */
-	if ( in->bbox && (o1 < 2 || o2 < 2) )
-	{
+	if (!in->bbox)
+		return;
+
+	/* XY callers expect an existing box to be available immediately. A
+	 * cached range can be wider than the coordinates, so compute it anew
+	 * rather than moving it onto an axis that spatial indexes use. */
+	if (o1 < LWORD_Z || o2 < LWORD_Z)
 		lwgeom_refresh_bbox(in);
-	}
+	else if (swap_cached_zm && !gbox_swap_zm(in->bbox))
+		lwgeom_drop_bbox(in);
+}
+
+void
+lwgeom_swap_ordinates(LWGEOM *in, LWORD o1, LWORD o2)
+{
+	if (!in)
+		return;
+	/* Only Z/M swaps need to classify the geometry tree. */
+	const bool swap_cached_zm = o1 >= LWORD_Z && o2 >= LWORD_Z && o1 != o2 && !lwgeom_has_arc(in);
+	lwgeom_swap_ordinates_internal(in, o1, o2, swap_cached_zm);
 }
 
 void lwgeom_set_srid(LWGEOM *geom, int32_t srid)
@@ -2924,11 +2956,13 @@ condition_gridspec_scale(gridspec *grid)
 	}
 }
 
-
-void
-lwgeom_grid_in_place(LWGEOM *geom, gridspec *grid)
+static void
+lwgeom_grid_in_place_internal(LWGEOM *geom, gridspec *grid, bool drop_box)
 {
-	if (!geom) return;
+	if (!geom)
+		return;
+	if (drop_box)
+		lwgeom_drop_bbox(geom);
 	if (lwgeom_is_empty(geom)) return;
 
 	condition_gridspec_scale(grid);
@@ -3031,7 +3065,7 @@ lwgeom_grid_in_place(LWGEOM *geom, gridspec *grid)
 			for (i = 0; i < col->ngeoms; i++)
 			{
 				LWGEOM *g = col->geoms[i];
-				lwgeom_grid_in_place(g, grid);
+				lwgeom_grid_in_place_internal(g, grid, drop_box);
 				/* Empty geoms need to be freed */
 				/* before we move on */
 				if (lwgeom_is_empty(g))
@@ -3046,13 +3080,18 @@ lwgeom_grid_in_place(LWGEOM *geom, gridspec *grid)
 		}
 		default:
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__,
-			        lwtype_name(geom->type));
+			lwerror("lwgeom_grid_in_place: Unsupported geometry type: %s", lwtype_name(geom->type));
 			return;
 		}
 	}
 }
 
+void
+lwgeom_grid_in_place(LWGEOM *geom, gridspec *grid)
+{
+	if (geom)
+		lwgeom_grid_in_place_internal(geom, grid, !lwgeom_has_arc(geom));
+}
 
 LWGEOM *
 lwgeom_grid(const LWGEOM *lwgeom, gridspec *grid)
@@ -3327,8 +3366,81 @@ static double trim_preserve_decimal_digits(double d, int32_t decimal_digits)
 	return d;
 }
 
-void lwgeom_trim_bits_in_place(LWGEOM* geom, int32_t prec_x, int32_t prec_y, int32_t prec_z, int32_t prec_m)
+/* Trim the packed ordinates directly to offset the extra pass for the box.
+ * XYM stores M in the third slot, where XYZ stores Z. */
+static void
+ptarray_trim_bits(POINTARRAY *pa, int32_t prec_x, int32_t prec_y, int32_t prec_z, int32_t prec_m)
 {
+	if (!pa)
+		return;
+
+	const int32_t prec[] = {prec_x, prec_y, FLAGS_GET_Z(pa->flags) ? prec_z : prec_m, prec_m};
+	const uint32_t ndims = FLAGS_NDIMS(pa->flags);
+	for (uint32_t d = 0; d < ndims; d++)
+	{
+		for (uint32_t i = 0; i < pa->npoints; i++)
+		{
+			uint8_t *data = getPoint_internal(pa, i) + d * sizeof(double);
+			double value;
+			memcpy(&value, data, sizeof(value));
+			value = trim_preserve_decimal_digits(value, prec[d]);
+			memcpy(data, &value, sizeof(value));
+		}
+	}
+}
+
+static void
+lwgeom_trim_bits_linear(LWGEOM *geom, int32_t prec_x, int32_t prec_y, int32_t prec_z, int32_t prec_m)
+{
+	switch (geom->type)
+	{
+	case POLYGONTYPE: {
+		LWPOLY *poly = lwgeom_as_lwpoly(geom);
+		if (!poly->rings)
+			return;
+		for (uint32_t i = 0; i < poly->nrings; i++)
+			ptarray_trim_bits(poly->rings[i], prec_x, prec_y, prec_z, prec_m);
+		break;
+	}
+	case POINTTYPE:
+		ptarray_trim_bits(lwgeom_as_lwpoint(geom)->point, prec_x, prec_y, prec_z, prec_m);
+		break;
+	case LINETYPE:
+		ptarray_trim_bits(lwgeom_as_lwline(geom)->points, prec_x, prec_y, prec_z, prec_m);
+		break;
+	case TRIANGLETYPE:
+		ptarray_trim_bits(lwgeom_as_lwtriangle(geom)->points, prec_x, prec_y, prec_z, prec_m);
+		break;
+	default: {
+		LWCOLLECTION *col = lwgeom_as_lwcollection(geom);
+		if (!col)
+		{
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
+			return;
+		}
+		if (!col->geoms)
+			return;
+		for (uint32_t i = 0; i < col->ngeoms; i++)
+			lwgeom_trim_bits_linear(col->geoms[i], prec_x, prec_y, prec_z, prec_m);
+	}
+	}
+	lwgeom_drop_bbox(geom);
+}
+
+void
+lwgeom_trim_bits_in_place(LWGEOM *geom, int32_t prec_x, int32_t prec_y, int32_t prec_z, int32_t prec_m)
+{
+	if (!geom || lwgeom_is_empty(geom))
+		return;
+
+	/* Decide once for the whole tree. Rebuilding a curve box after an edit
+	 * can exclude vertices or change the ordering of otherwise equal keys. */
+	if (!lwgeom_has_arc(geom))
+	{
+		lwgeom_trim_bits_linear(geom, prec_x, prec_y, prec_z, prec_m);
+		return;
+	}
+
 	LWPOINTITERATOR* it = lwpointiterator_create_rw(geom);
 	POINT4D p;
 

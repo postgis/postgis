@@ -236,3 +236,9 @@ NOTICE:  Could not find raster band of index 1 when getting pixel value. Returni
 13||SECOND||||||||||||||
 14||SECOND||||||||||||||
 ||SECOND||||||||||||||
+ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)
+ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)
+ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)
+distant-intersection|0
+largest-union|65535|4|16
+ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)
