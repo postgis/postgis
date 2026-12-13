@@ -5819,6 +5819,51 @@ CREATE CAST (raster AS geometry)
 CREATE CAST (raster AS bytea)
     WITH FUNCTION bytea(raster) AS ASSIGNMENT;
 
+------------------------------------------------------------------------------
+-- Aggregates and their supporting functions
+------------------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_transfn(internal, raster)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_combinefn(internal, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_combinefn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_serialfn(internal)
+	RETURNS bytea
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_serialfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_deserialfn(bytea, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_deserialfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_rasterextent_finalfn(internal)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_rasterExtent_finalfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_RasterExtent(raster) (
+	SFUNC = _st_rasterextent_transfn,
+	STYPE = internal,
+	PARALLEL = safe,
+	COMBINEFUNC = _st_rasterextent_combinefn,
+	SERIALFUNC = _st_rasterextent_serialfn,
+	DESERIALFUNC = _st_rasterextent_deserialfn,
+	FINALFUNC = _st_rasterextent_finalfn
+	);
+
 -------------------------------------------------------------------
 -- HASH operators
 -------------------------------------------------------------------

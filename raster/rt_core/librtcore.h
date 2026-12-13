@@ -1449,6 +1449,30 @@ rt_errorstate rt_raster_get_envelope(rt_raster raster, rt_envelope *env);
 rt_errorstate rt_raster_get_envelope_geom(rt_raster raster, LWGEOM **env);
 
 /**
+ * Bounds in the pixel grid of the first tile. The limits are pixel edges,
+ * so a tile at the origin spans (0, 0) to (width, height). Taking minima
+ * and maxima here preserves the grid orientation and includes missing tiles.
+ * Only the final corners need transforming back to world coordinates.
+ */
+typedef struct rt_raster_extent_state_t {
+	int32_t srid;
+	int32_t initialized;
+	double gt[6];
+	double igt[6];
+	int64_t min_col;
+	int64_t max_col;
+	int64_t min_row;
+	int64_t max_row;
+} rt_raster_extent_state;
+
+rt_errorstate rt_raster_extent_add(rt_raster_extent_state *state, rt_raster rast, char *reason, size_t reason_len);
+
+rt_errorstate
+rt_raster_extent_merge(rt_raster_extent_state *dst, const rt_raster_extent_state *src, char *reason, size_t reason_len);
+
+rt_errorstate rt_raster_extent_to_geom(const rt_raster_extent_state *state, LWGEOM **geom);
+
+/**
  * Retrieve a point value from the raster using a world coordinate
  * and bilinear interpolation.
  *
