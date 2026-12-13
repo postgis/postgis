@@ -910,6 +910,22 @@ ST_AddMeasure(
 10,
 70) As ewelev;</programlisting>
 <screen role="visual-primary text-primary">MULTILINESTRING M ((1 0 10,2 0 20,4 0 40),(1 0 40,2 0 50,4 0 70))</screen>
+<para>The same longitude-latitude coordinates give different measures with geometry
+and geography. The geometry midpoint is the middle vertex, while the geography
+measure 50 lies on the first segment. The figure shows the coordinates in a
+longitude-latitude plane; the geography length is measured on the spheroid.</para>
+<programlisting language="sql">WITH route AS (
+  SELECT 'SRID=4326;LINESTRING(0 0,0 60,60 60)'::geometry AS line
+)
+SELECT line AS input_route,
+       ST_LocateAlong(ST_AddMeasure(line, 0, 100), 50) AS geometry_measure_50,
+       ST_LocateAlong(ST_AddMeasure(line::geography, 0, 100)::geometry, 50)
+         AS geography_measure_50
+FROM route;</programlisting>
+<screen xml:id="visual-addmeasure-geography" role="visual-primary visual-overlay text-primary psql-expanded geometry-output-precision-6">-[ RECORD 1 ]--------+-------------------------------------------
+input_route          | SRID=4326;LINESTRING(0 0,0 60,60 60)
+geometry_measure_50  | SRID=4326;MULTIPOINTM(0 60 50)
+geography_measure_50 | SRID=4326;MULTIPOINTM(0 44.568714 50)</screen>
 <programlisting>SELECT ST_AsEWKT(ST_AddMeasure(
   'LINESTRING Z(0 0 0,0 0 100,0.001 0 100)'::geography,
   0,
