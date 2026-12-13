@@ -37,6 +37,15 @@ psql -d gisdb -f elev.sql
     filter without nesting single quotes:</para>
     <programlisting>DATA "PG:dbname='gisdb' schema='public' table='demelevation' column='rast' mode='2' where='filename=$$dem20_12.tif$$'"</programlisting>
 
+    <para>Alternatively, assign consecutive integer IDs to the files in
+    the order given. If the two inputs are 8 by 4 pixels, each is split into
+    two tiles, all with the
+    same <varname>file_id</varname>:</para>
+    <programlisting language="bash">raster2pgsql --file-id 12 -s 4326 -t 4x4 \
+  dem20_12.tif dem20_13.tif public.dem | psql -d gisdb -v ON_ERROR_STOP=1</programlisting>
+    <para>A MapServer raster layer can select the first file by its ID:</para>
+    <programlisting>DATA "PG:dbname='gisdb' schema='public' table='dem' column='rast' mode='2' where='file_id=12'"</programlisting>
+
     <note>
       <para>If you do not specify the schema as part of the target table name, the table will be created in the default schema of the database or user you are connecting with.</para>
     </note>
