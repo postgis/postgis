@@ -6817,29 +6817,53 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
                 for an even number of samples.</para>
                 <para>All operations ignore source NoData. Count returns a <literal>32BUI</literal>
                 band with zero for a block with no valid pixels. Other operations return
-                <literal>64BF</literal> bands with NaN as NoData; a block with no valid pixels
+                <literal>64BF</literal> bands with NaN as NoData. A block with no valid pixels
                 produces NoData.</para>
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
             </refsection>
 
             <refsection>
                 <title>Examples</title>
+                <para>The first block contains 1, 3, 8 and a NoData pixel (99).
+                Its mean is 4 and its median is 3. The last column forms a
+                partial block containing just 10 and 20.</para>
                 <programlisting language="sql">WITH src AS (
     SELECT ST_SetValues(
-        ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 2, 1, -1), 1, '8BUI', 0, 99),
+        ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 2, 1), 1, '8BUI', 0, 99),
         1, 1, 1, ARRAY[[1,3,10],[8,99,20]]::float8[]) AS rast
 )
-SELECT operation, ST_DumpValues(ST_Aggregate(rast, 2, 2, operation), 1)
+SELECT operation, ST_DumpValues(ST_Aggregate(rast, 2, 2, operation), 1) AS pixels
 FROM src CROSS JOIN (VALUES
     ('sum'), ('count'), ('mean'), ('max'), ('min'), ('median')
 ) AS ops(operation)
 ORDER BY operation;</programlisting>
-                <screen role="text-primary">count|{{3,2}}
-max|{{8,20}}
-mean|{{4,15}}
-median|{{3,15}}
-min|{{1,10}}
-sum|{{12,30}}</screen>
+                <screen role="text-primary"> operation |  pixels
+-----------+-----------
+ count     | {{3,2}}
+ max       | {{8,20}}
+ mean      | {{4,15}}
+ median    | {{3,15}}
+ min       | {{1,10}}
+ sum       | {{12,30}}
+(6 rows)</screen>
+
+                <para>The image from <xref linkend="RT_ST_Grayscale"/> is 199 pixels wide.
+                Taking the mean of each 10 by 10 block gives a 20 by 14 raster.
+                The last block in each row uses nine columns. For display,
+                convert the means to bytes and enlarge each pixel with nearest-neighbor
+                resampling.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_Grayscale(:visual_fixture_apple) AS rast
+)
+SELECT ST_AsPNG(rast) AS original,
+       ST_AsPNG(ST_Resize(ST_Reclass(
+           ST_Aggregate(rast, 10, 10, 'mean'),
+           '[0-255]:[0-255]', '8BUI'), 200, 140)) AS block_means
+FROM src;</programlisting>
+                <screen role="visual-primary"> original                    | block_means
+-----------------------------+-----------------------------
+ PNG image, 199 x 140 pixels | PNG image, 200 x 140 pixels
+(1 row)</screen>
             </refsection>
 
             <refsection>
