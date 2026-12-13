@@ -30,6 +30,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Breaking Changes *
 
+ - #1329, GT-1430, Preserve the SRID in box3d text input and output.
+          A box with SRID 4326 now prints as SRID=4326;BOX3D(...).
+          Boxes without an SRID keep the old format.
+          (Darafei Praliaskouski)
  - #4848, GT-421, [topology] With topology in search_path, ST_Union(tg) over
           TopoGeometry values returns a new TopoGeometry and writes it to the
           topology; aggregate tg::geometry to keep the old result
