@@ -68,7 +68,8 @@ rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
 		GDALClose(dataset);
 	if (vsi_file)
 		VSIFCloseL(vsi_file);
-	VSIUnlink("/vsimem/in.dat");
+	if (VSIUnlink("/vsimem/in.dat") != 0)
+		elog(DEBUG1, "could not remove GDAL input memory file: %m");
 }
 
 /* ----------------------------------------------------------------
