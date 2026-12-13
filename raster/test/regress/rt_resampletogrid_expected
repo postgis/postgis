@@ -1,0 +1,14 @@
+crop|(1,2,2,1,1,-1,0,0,4326,2)|{{12,13}}|{{77,77}}
+pad|(-1,2,5,2,1,-1,0,0,4326,2)|{{NULL,11,12,13,NULL},{NULL,21,22,23,NULL}}|{{0,77,77,77,0},{0,77,77,77,0}}|t
+skew|(0,2,2,2,1,-1,0.25,-0.25,4326,2)|{{11,12},{21,22}}
+rotate|(0,2,2,3,0,0,1,-1,4326,2)|{{11,21},{12,22},{13,23}}
+bilinear|17
+unknown_same|{{12,13}}
+disjoint|{{0}}
+template_bands_ignored|{{11}}
+utm|t|{{13,14},{23,24}}|{13,14,23,24}
+legacy|(-1,2,3,1,2,-2,0,0,4326,2)|(-2,2,1,1,5,-2,0,0,4326,2)|(0,2,2,2,1.5,-1,0,0,4326,2)
+ERROR:  ST_ResampleToGrid: Reference raster dimensions must be positive
+ERROR:  Reference raster geotransform is singular
+ERROR:  ST_ResampleToGrid: Both SRIDs must be known to reproject
+ERROR:  ST_ResampleToGrid: Maximum error must be finite and nonnegative

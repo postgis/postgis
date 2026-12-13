@@ -279,13 +279,22 @@ rt_band_new_offline(uint16_t width,
 		    rt_pixtype pixtype,
 		    uint32_t hasnodata,
 		    double nodataval,
-		    uint8_t bandNum,
+		    int32_t bandNum,
 		    const char *path)
 {
 	rt_band band = NULL;
 	int pathlen = 0;
 
 	assert(NULL != path);
+
+	/* The serialized out-db band number is a zero-based byte. */
+	if (bandNum < 0 || bandNum > UINT8_MAX)
+	{
+		rterror("rt_band_new_offline: Out-db band index %d is outside the supported range 0..%d",
+			bandNum,
+			UINT8_MAX);
+		return NULL;
+	}
 
 	band = rtalloc(sizeof(struct rt_band_t));
 	if (band == NULL)
@@ -356,7 +365,7 @@ rt_band_new_offline_from_path(uint16_t width,
 			      uint16_t height,
 			      int hasnodata,
 			      double nodataval,
-			      uint8_t bandNum,
+			      int32_t bandNum,
 			      const char *path,
 			      int force)
 {
@@ -366,6 +375,15 @@ rt_band_new_offline_from_path(uint16_t width,
 
 	GDALDataType gdpixtype;
 	rt_pixtype pt = PT_END;
+
+	/* Validate before GDAL calls or narrowing to the serialized byte. */
+	if (bandNum < 1 || bandNum > (int32_t)UINT8_MAX + 1)
+	{
+		rterror("rt_band_new_offline_from_path: Out-db band number %d is outside the supported range 1..%d",
+			bandNum,
+			UINT8_MAX + 1);
+		return NULL;
+	}
 
 	if (!enable_outdb_rasters)
 	{

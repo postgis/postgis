@@ -850,7 +850,7 @@ ST_AddMeasure(
 	  <refnamediv>
 		<refname>ST_AddMeasure</refname>
 
-		<refpurpose>Interpolates measures along a linear geometry.</refpurpose>
+		<refpurpose>Interpolates measures along a linear geometry or geography.</refpurpose>
 	  </refnamediv>
 
 	  <refsynopsisdiv>
@@ -861,6 +861,12 @@ ST_AddMeasure(
 			<paramdef><type>float8 </type> <parameter>measure_start</parameter></paramdef>
 			<paramdef><type>float8 </type> <parameter>measure_end</parameter></paramdef>
 		  </funcprototype>
+		  <funcprototype>
+			<funcdef>geography <function>ST_AddMeasure</function></funcdef>
+			<paramdef><type>geography </type> <parameter>geog_mline</parameter></paramdef>
+			<paramdef><type>float8 </type> <parameter>measure_start</parameter></paramdef>
+			<paramdef><type>float8 </type> <parameter>measure_end</parameter></paramdef>
+		  </funcprototype>
 
 		</funcsynopsis>
 	  </refsynopsisdiv>
@@ -868,9 +874,15 @@ ST_AddMeasure(
 	  <refsection>
 		<title>Description</title>
 
-		   <para>Return a derived geometry with measure values linearly interpolated between the start and end points. If the geometry has no measure dimension, one is added. If the geometry has a measure dimension, it is over-written with new values. Only LINESTRINGS and MULTILINESTRINGS are supported.</para>
+		   <para>Return a derived geometry or geography with measure values linearly interpolated between the start and end points. If the input has no measure dimension, one is added. If the input has a measure dimension, it is over-written with new values. Only LINESTRINGS and MULTILINESTRINGS are supported.</para>
 
-			<para role="availability" conformance="1.5.0">Availability: 1.5.0</para>
+		   <para>Geometry uses planar 2D segment lengths. Geography uses spheroidal
+		   segment lengths, including vertical displacement in meters when Z is
+		   present. Measures continue across the parts of a MULTILINESTRING
+		   without counting the distance between parts.</para>
+
+			<para role="availability" conformance="1.5.0">Availability: 1.5.0 for geometry.</para>
+			<para role="availability" conformance="3.8.0">Availability: 3.8.0 for geography.</para>
 
 		<para>&Z_support;</para>
 	  </refsection>
@@ -898,6 +910,28 @@ ST_AddMeasure(
 10,
 70) As ewelev;</programlisting>
 <screen role="visual-primary text-primary">MULTILINESTRING M ((1 0 10,2 0 20,4 0 40),(1 0 40,2 0 50,4 0 70))</screen>
+<para>The same longitude-latitude coordinates give different measures with geometry
+and geography. The geometry midpoint is the middle vertex, while the geography
+measure 50 lies on the first segment. The figure shows the coordinates in a
+longitude-latitude plane; the geography length is measured on the spheroid.</para>
+<programlisting language="sql">WITH route AS (
+  SELECT 'SRID=4326;LINESTRING(0 0,0 60,60 60)'::geometry AS line
+)
+SELECT line AS input_route,
+       ST_LocateAlong(ST_AddMeasure(line, 0, 100), 50) AS geometry_measure_50,
+       ST_LocateAlong(ST_AddMeasure(line::geography, 0, 100)::geometry, 50)
+         AS geography_measure_50
+FROM route;</programlisting>
+<screen xml:id="visual-addmeasure-geography" role="visual-primary visual-overlay text-primary psql-expanded geometry-output-precision-6">-[ RECORD 1 ]--------+-------------------------------------------
+input_route          | SRID=4326;LINESTRING(0 0,0 60,60 60)
+geometry_measure_50  | SRID=4326;MULTIPOINTM(0 60 50)
+geography_measure_50 | SRID=4326;MULTIPOINTM(0 44.568714 50)</screen>
+<programlisting>SELECT ST_AsEWKT(ST_AddMeasure(
+  'LINESTRING Z(0 0 0,0 0 100,0.001 0 100)'::geography,
+  0,
+  100
+), 3);</programlisting>
+<screen role="text-primary">SRID=4326;LINESTRING(0 0 0 0,0 0 100 47.322,0.001 0 100 100)</screen>
 	  </refsection>
 
 	</refentry>

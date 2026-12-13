@@ -88,6 +88,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/st_addisoedge.sql \
 	$(top_srcdir)/topology/test/regress/st_addisonode.sql \
 	$(top_srcdir)/topology/test/regress/st_changeedgegeom.sql \
+	$(top_srcdir)/topology/test/regress/edge_merge.sql \
 	$(top_srcdir)/topology/test/regress/st_createtopogeo.sql \
 	$(top_srcdir)/topology/test/regress/st_getfaceedges.sql \
 	$(top_srcdir)/topology/test/regress/st_getfacegeometry.sql \
@@ -118,6 +119,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeom_addtopogeom.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_edit.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_union.sql \
+	$(top_srcdir)/topology/test/regress/topogeometry_covers.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_extent.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_overlap.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \

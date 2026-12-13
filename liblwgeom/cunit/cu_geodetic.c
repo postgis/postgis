@@ -1810,6 +1810,18 @@ test_lwgeom_covers_sphere_empty_collection(void)
 	lwgeom_free(covered);
 }
 
+static void
+test_interpolate_ordinate_spheroid(void)
+{
+	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(0.1, 0.3, 0.0), 0.1);
+	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(1000.0, 0.1, 1.0), 0.1);
+	CU_ASSERT_DOUBLE_EQUAL(interpolate_ordinate_spheroid(0.0, 1e305, 0.5), 5e304, 1e290);
+	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(-1e308, 1e308, 0.0), -1e308);
+	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(-1e308, 1e308, 1.0), 1e308);
+	CU_ASSERT_DOUBLE_EQUAL(interpolate_ordinate_spheroid(-1e308, 1e308, 0.5), 0.0, 1e292);
+	CU_ASSERT_DOUBLE_EQUAL(interpolate_ordinate_spheroid(-1e308, 1e308, 0.25), -0.5e308, 1e292);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1846,4 +1858,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
 	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
+	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 }
