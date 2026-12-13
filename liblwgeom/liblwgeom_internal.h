@@ -311,6 +311,7 @@ int point_interpolate(const POINT4D *p1,
 		      int hasm,
 		      char ordinate,
 		      double interpolation_value);
+double interpolate_ordinate_spheroid(double a, double b, double fraction);
 
 /*
  * Geohash

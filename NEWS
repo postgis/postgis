@@ -68,6 +68,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with
           ST_Circle, ST_Annulus and ST_Wedge
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
@@ -127,6 +129,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2519, GT-390, [topology] Add GetRelatedTopoGeom function
           (Darafei Praliaskouski)
+ - #2843, #5295, GT-1347, [raster] Reproject files before tiling with
+          raster2pgsql --warp and optionally align their pixel grids
+          (reported by Sandro Santilli, Regina Obe; fixed by
+          Darafei Praliaskouski)
  - GT-384, #813, [topology] Support collection TopoGeometry output in AsGML
           (Darafei Praliaskouski)
  - #4861, GT-415, [topology] Add PointOnFace helper for topology faces
@@ -205,6 +211,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
+          (reported by davidsmith9; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
  - #2998, GT-381, [topology] Refresh primitive-table statistics after
           ST_CreateTopoGeo bulk population (Darafei Praliaskouski)

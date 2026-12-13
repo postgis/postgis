@@ -6293,6 +6293,76 @@ ORDER BY a.id, b.id;</programlisting>
         </refsection>
       </refentry>
 
+      <refentry xml:id="TG_ST_Covers">
+        <refnamediv>
+          <refname>ST_Covers</refname>
+          <refpurpose>Tests whether every point of one TopoGeometry lies in another.</refpurpose>
+        </refnamediv>
+
+        <refsynopsisdiv>
+          <funcsynopsis>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Covers</function></funcdef>
+              <paramdef><type>topogeometry</type> <parameter>tg1</parameter></paramdef>
+              <paramdef><type>topogeometry</type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+          </funcsynopsis>
+        </refsynopsisdiv>
+
+        <refsection>
+          <title>Description</title>
+          <para><code>topology.ST_Covers(tg1, tg2)</code> returns true if every
+          point of <varname>tg2</varname> lies in the interior or on the
+          boundary of <varname>tg1</varname>. Both operands must belong to the
+          same valid topology. Operands from different topologies raise an
+          error. If either operand is empty, the result is false.</para>
+          <para>The predicate uses primitive memberships and topology
+          adjacency, including for hierarchical TopoGeometries and collections.
+          Coverage is evaluated in two dimensions. Edge direction and Z
+          values do not affect this relationship.</para>
+          <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        </refsection>
+
+        <refsection>
+          <title>Examples</title>
+          <programlisting>BEGIN;
+SELECT topology.CreateTopology('covers_example');
+CREATE TABLE covers_area (name text);
+CREATE TABLE covers_points (name text);
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_area', 'tg', 'POLYGON');
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_points', 'tg', 'POINT');
+INSERT INTO covers_area VALUES ('area', topology.toTopoGeom(
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry, 'covers_example', 1));
+INSERT INTO covers_points VALUES
+  ('boundary', topology.toTopoGeom('POINT(0 0)'::geometry, 'covers_example', 2)),
+  ('outside', topology.toTopoGeom('POINT(11 0)'::geometry, 'covers_example', 2));
+SELECT b.name, topology.ST_Covers(a.tg, b.tg) AS covered
+FROM covers_area a, covers_points b ORDER BY b.name;
+ROLLBACK;</programlisting>
+          <screen>boundary | t
+outside  | f</screen>
+          <para>The same area and points are shown here as geometry. The point
+          on the boundary is covered; the point outside is not.</para>
+          <programlisting language="sql">SELECT ST_Covers(area, boundary) AS boundary,
+       ST_Covers(area, outside) AS outside
+FROM (SELECT
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry AS area,
+  'POINT(0 0)'::geometry AS boundary,
+  'POINT(11 0)'::geometry AS outside
+) AS example;</programlisting>
+          <screen xml:id="TG_ST_Covers_example" role="visual-primary visual-overlay text-primary">boundary | outside
+---------+--------
+t        | f</screen>
+        </refsection>
+
+        <refsection>
+          <title>See Also</title>
+          <para>Geometry <xref linkend="ST_Covers"/>, <xref linkend="TG_Intersects"/></para>
+        </refsection>
+      </refentry>
+
       <refentry xml:id="TG_Intersects">
         <refnamediv>
           <refname>Intersects</refname>

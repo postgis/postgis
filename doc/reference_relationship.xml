@@ -511,6 +511,8 @@ FROM circles;</programlisting>
     <para>ST_Covers is the converse of <xref linkend="ST_CoveredBy"/>.
     So, <code>ST_Covers(A,B) = ST_CoveredBy(B,A)</code>.</para>
 
+    <para>For TopoGeometry inputs, see <xref linkend="TG_ST_Covers"/>.</para>
+
     <para>Generally this function should be used instead of <xref linkend="ST_Contains"/>,
     since it has a simpler definition
     which does not have the quirk that "geometries do not contain their boundary".</para>
