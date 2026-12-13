@@ -476,6 +476,9 @@ usage()
 	      "         default if you do not specify any options.\n"
 	      "     -p  Prepare mode, only creates the table.\n"));
 	printf(
+	    _("  --append-band Append input bands to exactly matching tiles in an existing table.\n"
+	      "      Requires an explicit table name, matching tiling, and a transaction.\n"));
+	printf(
 	    _("  --if-not-exists  Use IF NOT EXISTS for table creation in -c and -p\n"
 	      "     modes. With -I/--create-index, also use IF NOT EXISTS for index\n"
 	      "     creation.\n"
@@ -948,6 +951,7 @@ init_config(RTLOADERCFG *config)
 	config->pad_tile = 0;
 	config->outdb = 0;
 	config->opt = 'c';
+	config->append_band = false;
 	memset(&config->actions, 0, sizeof(config->actions));
 	config->actions.mode = 'c';
 	config->actions.create_table = LOADER_CREATE_ALWAYS;
@@ -1199,6 +1203,78 @@ copy_from_end(STRINGBUFFER *buffer)
 }
 
 static int
+append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+{
+	const char *schema = config->schema ? config->schema : "";
+	for (uint32_t tile = 0; tile < tileset->length; tile++)
+	{
+		char *body = rtloader_alloc_sprintf(
+		    "<<band_append>>\n"
+		    "DECLARE\n"
+		    "  incoming raster := '%s';\n"
+		    "  target_table oid;\n"
+		    "  target_row tid;\n"
+		    "  combined raster;\n"
+		    "  expected_bands integer;\n"
+		    "  actual_bands integer;\n"
+		    "BEGIN\n"
+		    "  BEGIN\n"
+		    "    SELECT t.tableoid, t.ctid, t.%s INTO STRICT target_table, target_row, combined\n"
+		    "    FROM %s%s AS t, ST_MetaData(t.%s) AS dst, ST_MetaData(band_append.incoming) AS src\n"
+		    "    WHERE ST_ConvexHull(t.%s) && ST_ConvexHull(band_append.incoming)\n"
+		    "      AND (dst.upperleftx, dst.upperlefty, dst.width, dst.height,\n"
+		    "           dst.scalex, dst.scaley, dst.skewx, dst.skewy, dst.srid)\n"
+		    "        = (src.upperleftx, src.upperlefty, src.width, src.height,\n"
+		    "           src.scalex, src.scaley, src.skewx, src.skewy, src.srid);\n"
+		    "  EXCEPTION\n"
+		    "    WHEN no_data_found THEN\n"
+		    "      RAISE EXCEPTION 'No matching target tile at (%%, %%)', ST_UpperLeftX(incoming), ST_UpperLeftY(incoming);\n"
+		    "    WHEN too_many_rows THEN\n"
+		    "      RAISE EXCEPTION 'Multiple matching target tiles at (%%, %%)', ST_UpperLeftX(incoming), ST_UpperLeftY(incoming);\n"
+		    "  END;\n"
+		    "  expected_bands := ST_NumBands(combined) + ST_NumBands(incoming);\n"
+		    "  IF expected_bands > 65535 THEN\n"
+		    "    RAISE EXCEPTION 'Band append would exceed 65535 bands';\n"
+		    "  END IF;\n"
+		    "  FOR band IN 1..ST_NumBands(incoming) LOOP\n"
+		    "    combined := ST_AddBand(combined, incoming, band);\n"
+		    "  END LOOP;\n"
+		    "  UPDATE %s%s AS t SET %s = band_append.combined\n"
+		    "  WHERE t.tableoid = band_append.target_table AND t.ctid = band_append.target_row\n"
+		    "  RETURNING ST_NumBands(t.%s) INTO STRICT actual_bands;\n"
+		    "  IF actual_bands IS DISTINCT FROM expected_bands THEN\n"
+		    "    RAISE EXCEPTION 'Band append did not preserve the resulting band count';\n"
+		    "  END IF;\n"
+		    "END;",
+		    tileset->line[tile],
+		    config->raster_column,
+		    schema,
+		    config->table,
+		    config->raster_column,
+		    config->raster_column,
+		    schema,
+		    config->table,
+		    config->raster_column,
+		    config->raster_column);
+		if (!body)
+			return 0;
+
+		/* Pick a dollar-quote delimiter that cannot appear in the body. */
+		char tag[32];
+		uint32_t suffix = 0;
+		do
+		{
+			snprintf(tag, sizeof(tag), "$raster2pgsql%u$", suffix++);
+		} while (strstr(body, tag));
+		char *sql = rtloader_alloc_sprintf("DO %s\n%s\n%s;", tag, body, tag);
+		rtdealloc(body);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			return 0;
+	}
+	return 1;
+}
+
+static int
 insert_records(const char *schema,
 	       const char *table,
 	       const char *column,
@@ -1314,6 +1390,23 @@ insert_records(const char *schema,
 	if (fn != NULL)
 		rtdealloc(fn);
 	return 1;
+}
+
+static int
+write_base_tiles(int idx, const RTLOADERCFG *config, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+{
+	if (config->append_band)
+		return append_band_records(config, tileset, buffer);
+
+	return insert_records(config->schema,
+			      config->table,
+			      config->raster_column,
+			      config->file_column ? config->rt_filename[idx] : NULL,
+			      config->file_column_name,
+			      config->copy_statements,
+			      config->out_srid,
+			      tileset,
+			      buffer);
 }
 
 static int
@@ -2439,18 +2532,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!insert_records(config->schema,
-							    config->table,
-							    config->raster_column,
-							    (config->file_column ? config->rt_filename[idx] : NULL),
-							    config->file_column_name,
-							    config->copy_statements,
-							    config->out_srid,
-							    tileset,
-							    buffer))
+					if (!write_base_tiles(idx, config, tileset, buffer))
 					{
-						rterror(_(
-						    "convert_raster: Could not convert raster tiles into INSERT or COPY statements"));
+						rterror(_("Could not write raster tile statements"));
 						return 0;
 					}
 
@@ -2522,18 +2606,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!insert_records(config->schema,
-							    config->table,
-							    config->raster_column,
-							    (config->file_column ? config->rt_filename[idx] : NULL),
-							    config->file_column_name,
-							    config->copy_statements,
-							    config->out_srid,
-							    tileset,
-							    buffer))
+					if (!write_base_tiles(idx, config, tileset, buffer))
 					{
-						rterror(_(
-						    "convert_raster: Could not convert raster tiles into INSERT or COPY statements"));
+						rterror(_("Could not write raster tile statements"));
 						GDALClose(hdsSrc);
 						return 0;
 					}
@@ -2565,6 +2640,19 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			rterror(_("process_rasters: Could not add BEGIN statement to string buffer"));
 			return 0;
 		}
+	}
+
+	if (config->append_band)
+	{
+		/* Keep matches unique through the transaction, including concurrent inserts. */
+		char *sql = rtloader_alloc_sprintf("LOCK TABLE %s%s IN SHARE ROW EXCLUSIVE MODE;",
+						   config->schema ? config->schema : "",
+						   config->table);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			return 0;
+		/* Row security must not silently hide a potential match. */
+		if (!append_sql_to_buffer(buffer, strdup("SET LOCAL row_security = off;")))
+			return 0;
 	}
 
 	/* drop table */
@@ -2655,19 +2743,10 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				return 0;
 			}
 
-			/* process raster tiles into COPY or INSERT statements */
-			if (tileset.length && !insert_records(config->schema,
-							      config->table,
-							      config->raster_column,
-							      (config->file_column ? config->rt_filename[i] : NULL),
-							      config->file_column_name,
-							      config->copy_statements,
-							      config->out_srid,
-							      &tileset,
-							      buffer))
+			/* Write any remaining base tiles. */
+			if (tileset.length && !write_base_tiles(i, config, &tileset, buffer))
 			{
-				rterror(_(
-				    "process_rasters: Could not convert raster tiles into INSERT or COPY statements"));
+				rterror(_("Could not write raster tile statements"));
 				rtdealloc_rastinfo(&rastinfo);
 				rtdealloc_stringbuffer(&tileset, 0);
 				return 0;
@@ -3157,6 +3236,10 @@ main(int argc, char **argv)
 			config->actions.mode = 'a';
 			config->actions.mode_set = 1;
 		}
+		else if (CSEQUAL(argv[argit], "--append-band"))
+		{
+			config->append_band = true;
+		}
 		/* create new table */
 		else if (CSEQUAL(argv[argit], "-c"))
 		{
@@ -3522,10 +3605,28 @@ main(int argc, char **argv)
 		}
 	}
 
+	if (config->append_band && !config->actions.mode_set)
+		config->actions.mode = 'a';
+
 	if (!apply_action_presets(config))
 	{
 		rtdealloc_config(config);
 		exit(1);
+	}
+
+	if (config->append_band)
+	{
+		if (!config->transaction || config->outdb || config->out_srid != SRID_UNKNOWN || config->file_column ||
+		    config->overview_count || config->copy_statements || config->plan.drop_table ||
+		    config->plan.create_table || !config->plan.load_data || config->plan.create_index ||
+		    config->plan.add_constraints || config->plan.vacuum || config->plan.analyze)
+		{
+			rterror(_(
+			    "--append-band requires transactional in-db loading into an existing table, without reprojection, filename columns, overviews, COPY, or table maintenance"));
+			exit_config_error(config);
+		}
+		/* A NODATA-only tile still needs its band appended. */
+		config->skip_nodataval_check = 1;
 	}
 
 	/* register GDAL drivers */
@@ -3676,6 +3777,11 @@ main(int argc, char **argv)
 	/* first file as proxy table name */
 	if (config->table == NULL)
 	{
+		if (config->append_band)
+		{
+			rterror(_("--append-band requires an explicit target table"));
+			exit_config_error(config);
+		}
 		char *file;
 		char *ptr;
 
