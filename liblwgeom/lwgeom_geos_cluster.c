@@ -723,8 +723,8 @@ union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHER
 			uint32_t other = *(uint32_t *)query.items_found[j];
 			double distance;
 			LW_ON_INTERRUPT(goto cleanup);
-			if (other <= i || UF_find(uf, i) == UF_find(uf, other) ||
-			    boxes[other].zmin > box.zmax || boxes[other].zmax < box.zmin)
+			if (other <= i || UF_find(uf, i) == UF_find(uf, other) || boxes[other].zmin > box.zmax ||
+			    boxes[other].zmax < box.zmin)
 				continue;
 
 			distance = lwgeom_distance_spheroid(geoms[i], geoms[other], s, tolerance);
@@ -746,8 +746,12 @@ cleanup:
 }
 
 int
-cluster_geography(LWGEOM **geoms, uint32_t count, const SPHEROID *spheroid, double tolerance,
-                  LWGEOM ***clusters, uint32_t *nclusters)
+cluster_geography(LWGEOM **geoms,
+		  uint32_t count,
+		  const SPHEROID *spheroid,
+		  double tolerance,
+		  LWGEOM ***clusters,
+		  uint32_t *nclusters)
 {
 	UNIONFIND *uf = UF_create(count);
 	int result = union_geography_pairs(geoms, count, uf, spheroid, tolerance);

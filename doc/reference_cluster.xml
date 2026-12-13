@@ -691,7 +691,7 @@ ORDER BY cid;</programlisting>
         of at least one other geometry in the same cluster.
         Distances are Cartesian distances in the units of the SRID.
         </para>
-        <para>ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
+        <para>For geometry, ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
 
         <para>The geography overloads use spheroidal distances in meters.
         Supply a finite, non-negative distance that is constant within each
@@ -721,6 +721,20 @@ SELECT unnest(ST_ClusterWithin(geom, 1.4)) FROM testdata;
 </programlisting>
 <screen role="visual-primary text-primary">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
 GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
+        <para>For display, shift longitudes across the antimeridian and scale this equatorial interval to approximate meters from 180°. The actual clustering below uses geography and the original longitudes.</para>
+        <programlisting language="sql" role="example-test">SELECT ST_SnapToGrid(ST_TransScale(ST_MakeLine(
+  ST_ShiftLongitude('POINT(179.999 0)'::geometry),
+  ST_ShiftLongitude('POINT(-179.999 0)'::geometry)),
+  -180, 0, 111319.49, 111319.49), 0.01) AS interval_meters;</programlisting>
+        <screen role="visual-primary text-primary visual-output-only" xml:id="clusterwithin-geography-antimeridian">LINESTRING(-111.32 0,111.32 0)</screen>
+        <para>Geography distances are measured in meters, including across the antimeridian:</para>
+        <programlisting language="sql" role="example-test">SELECT cardinality(ST_ClusterWithin(ARRAY[
+  'POINT(179.999 0)'::geography, 'POINT(-179.999 0)'::geography], 300)) AS clusters_300m,
+       cardinality(ST_ClusterWithin(ARRAY[
+  'POINT(179.999 0)'::geography, 'POINT(-179.999 0)'::geography], 100)) AS clusters_100m;</programlisting>
+        <screen> clusters_300m | clusters_100m
+---------------+---------------
+             1 |             2</screen>
       </refsection>
       <refsection>
         <title>See Also</title>

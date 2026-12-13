@@ -51,3 +51,36 @@ SELECT ST_ClusterWithin(ARRAY['POINT(0 0)'::geography], -1);
 SELECT ST_ClusterWithin(ARRAY['POINT(0 0)'::geography], 'Infinity');
 SELECT ST_ClusterWithin(g, d)
 FROM (VALUES ('POINT(0 0)'::geography, 1), ('POINT(0 0)', 2)) AS input(g,d);
+
+-- Compare both member orders to the native spheroidal predicate around its
+-- measured threshold, including a dateline pair and near-antipodal points.
+WITH pairs(label, a, b) AS (VALUES
+ ('dateline', 'POINT(179.999 1)'::geography, 'POINT(-179.999 1)'::geography),
+ ('antipodal', 'POINT(0 0)'::geography, 'POINT(179.999 0)'::geography),
+ ('neighbor', 'POINT(10 20)'::geography, 'POINT(10.01 20)'::geography)
+), cases AS (
+ SELECT label, a, b, ST_Distance(a,b) + delta AS tolerance
+ FROM pairs CROSS JOIN (VALUES (-0.01), (0.01)) AS offsets(delta)
+)
+SELECT 'threshold-order', bool_and(
+ (cardinality(ST_ClusterWithin(ARRAY[a,b], tolerance)) = 1) = ST_DWithin(a,b,tolerance)
+ AND (cardinality(ST_ClusterWithin(ARRAY[b,a], tolerance)) = 1) = ST_DWithin(a,b,tolerance))
+FROM cases;
+
+-- Compare actual component membership, not just component counts, in reverse order.
+WITH p(i, g) AS (VALUES
+  (1, 'POINT(179.99 0)'::geography), (2, 'POINT(180 0)'::geography),
+  (3, 'POINT(-179.99 0)'::geography), (4, 'POINT(0 0)'::geography)
+), clusters AS (
+  SELECT unnest(ST_ClusterWithin(array_agg(g ORDER BY i), 1200)) AS g, 1 AS ordering FROM p
+  UNION ALL
+  SELECT unnest(ST_ClusterWithin(array_agg(g ORDER BY i DESC), 1200)), 2 FROM p
+), members AS (
+  SELECT ordering, string_agg(ST_AsText((d).geom), ',' ORDER BY ST_AsText((d).geom)) AS member_list
+  FROM clusters CROSS JOIN LATERAL ST_Dump(g::geometry) AS d
+  GROUP BY ordering, g
+), normalized AS (
+  SELECT ordering, string_agg(member_list, ';' ORDER BY member_list) AS component_list
+  FROM members GROUP BY ordering
+)
+SELECT 'member-order', count(DISTINCT component_list) = 1 FROM normalized;

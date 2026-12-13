@@ -10,3 +10,5 @@ ERROR:  Geography clustering requires matching Z and M dimensions
 ERROR:  Geography clustering tolerance must be finite and non-negative
 ERROR:  Geography clustering tolerance must be finite and non-negative
 ERROR:  Geography clustering tolerance must be constant within each group
+threshold-order|t
+member-order|t
