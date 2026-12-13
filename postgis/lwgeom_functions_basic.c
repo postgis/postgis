@@ -99,6 +99,8 @@ Datum LWGEOM_makepoint(PG_FUNCTION_ARGS);
 Datum LWGEOM_makepoint3dm(PG_FUNCTION_ARGS);
 Datum LWGEOM_makeline_garray(PG_FUNCTION_ARGS);
 Datum LWGEOM_makeline(PG_FUNCTION_ARGS);
+Datum LWGEOM_makecurveline_garray(PG_FUNCTION_ARGS);
+Datum LWGEOM_makecompoundcurve_garray(PG_FUNCTION_ARGS);
 Datum LWGEOM_makepoly(PG_FUNCTION_ARGS);
 Datum LWGEOM_line_from_mpoint(PG_FUNCTION_ARGS);
 Datum LWGEOM_addpoint(PG_FUNCTION_ARGS);
@@ -112,6 +114,9 @@ Datum geometry_project_geometry(PG_FUNCTION_ARGS);
 Datum geometry_line_extend(PG_FUNCTION_ARGS);
 Datum LWGEOM_angle(PG_FUNCTION_ARGS);
 Datum LWGEOM_affine(PG_FUNCTION_ARGS);
+Datum ST_RotateX(PG_FUNCTION_ARGS);
+Datum ST_RotateY(PG_FUNCTION_ARGS);
+Datum ST_RotateXYZ(PG_FUNCTION_ARGS);
 Datum LWGEOM_longitude_shift(PG_FUNCTION_ARGS);
 Datum optimistic_overlap(PG_FUNCTION_ARGS);
 Datum ST_GeoHash(PG_FUNCTION_ARGS);
@@ -1693,6 +1698,147 @@ LWGEOM_makeline(PG_FUNCTION_ARGS)
 }
 
 /**
+ * makecurveline ( GEOMETRY[] ) returns a CIRCULARSTRING formed by
+ * the given point geometries.
+ */
+PG_FUNCTION_INFO_V1(LWGEOM_makecurveline_garray);
+Datum
+LWGEOM_makecurveline_garray(PG_FUNCTION_ARGS)
+{
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	int nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
+	uint32_t npoints = 0;
+	int32_t srid = SRID_UNKNOWN;
+	Datum value;
+	bool isnull;
+	ArrayIterator iterator;
+	GSERIALIZED *result;
+	LWPOINT **points;
+	LWCIRCSTRING *curve;
+
+	if (nelems == 0)
+		PG_RETURN_NULL();
+
+	points = palloc(sizeof(LWPOINT *) * nelems);
+	iterator = array_create_iterator(array, 0, NULL);
+	while (array_iterate(iterator, &value, &isnull))
+	{
+		GSERIALIZED *geom;
+		LWPOINT *point;
+
+		if (isnull)
+			continue;
+
+		geom = (GSERIALIZED *)DatumGetPointer(value);
+		if (gserialized_get_type(geom) != POINTTYPE)
+			elog(ERROR, "ST_MakeCurveLine: input geometries must be points");
+
+		if (npoints == 0)
+			srid = gserialized_get_srid(geom);
+		else
+			gserialized_error_if_srid_mismatch_reference(geom, srid, __func__);
+
+		point = lwgeom_as_lwpoint(lwgeom_from_gserialized(geom));
+		if (lwpoint_is_empty(point))
+			elog(ERROR, "ST_MakeCurveLine: empty points are not allowed");
+
+		points[npoints++] = point;
+	}
+	array_free_iterator(iterator);
+
+	if (npoints == 0)
+	{
+		pfree(points);
+		PG_FREE_IF_COPY(array, 0);
+		PG_RETURN_NULL();
+	}
+	if (npoints < 3)
+		elog(ERROR, "ST_MakeCurveLine: circular strings require at least 3 points");
+	if ((npoints % 2) == 0)
+		elog(ERROR, "ST_MakeCurveLine: circular strings require an odd number of points");
+
+	curve = lwcircstring_from_lwpointarray(srid, npoints, points);
+	result = geometry_serialize(lwcircstring_as_lwgeom(curve));
+
+	for (uint32_t i = 0; i < npoints; i++)
+		lwpoint_free(points[i]);
+	pfree(points);
+	lwcircstring_free(curve);
+	PG_FREE_IF_COPY(array, 0);
+	PG_RETURN_POINTER(result);
+}
+
+/**
+ * makecompoundcurve ( GEOMETRY[] ) returns a COMPOUNDCURVE formed by
+ * continuous line, circular string, or NURBS curve components.
+ */
+PG_FUNCTION_INFO_V1(LWGEOM_makecompoundcurve_garray);
+Datum
+LWGEOM_makecompoundcurve_garray(PG_FUNCTION_ARGS)
+{
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	int nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
+	uint32_t ngeoms = 0;
+	int32_t srid = SRID_UNKNOWN;
+	Datum value;
+	bool isnull;
+	ArrayIterator iterator;
+	GSERIALIZED *result;
+	LWGEOM **components;
+	LWGEOM *curve;
+
+	if (nelems == 0)
+		PG_RETURN_NULL();
+
+	components = palloc(sizeof(LWGEOM *) * nelems);
+	iterator = array_create_iterator(array, 0, NULL);
+	while (array_iterate(iterator, &value, &isnull))
+	{
+		GSERIALIZED *geom;
+		LWGEOM *component;
+
+		if (isnull)
+			continue;
+
+		geom = (GSERIALIZED *)DatumGetPointer(value);
+		if (!lwcollection_allows_subtype(COMPOUNDTYPE, gserialized_get_type(geom)))
+			elog(ERROR, "ST_MakeCompoundCurve: input geometries must be curve components");
+
+		component = lwgeom_from_gserialized(geom);
+		if (lwgeom_is_empty(component))
+			elog(ERROR, "ST_MakeCompoundCurve: empty components are not allowed");
+
+		if (ngeoms == 0)
+			srid = component->srid;
+		else
+		{
+			gserialized_error_if_srid_mismatch_reference(geom, srid, __func__);
+			if (FLAGS_GET_ZM(component->flags) != FLAGS_GET_ZM(components[0]->flags))
+				elog(ERROR, "ST_MakeCompoundCurve: mixed dimensioned components");
+		}
+
+		components[ngeoms++] = component;
+	}
+	array_free_iterator(iterator);
+
+	if (ngeoms == 0)
+	{
+		pfree(components);
+		PG_FREE_IF_COPY(array, 0);
+		PG_RETURN_NULL();
+	}
+
+	curve = lwcollection_as_lwgeom(lwcollection_construct(COMPOUNDTYPE, srid, NULL, ngeoms, components));
+	if (!lwcompound_is_valid(lwgeom_as_lwcompound(curve)))
+		elog(ERROR, "ST_MakeCompoundCurve: components must join end-to-end");
+
+	result = geometry_serialize(curve);
+	lwgeom_free(curve);
+	PG_FREE_IF_COPY(array, 0);
+	PG_RETURN_POINTER(result);
+}
+
+/**
  * makepoly( GEOMETRY, GEOMETRY[] ) returns a POLYGON
  * 		formed by the given shell and holes geometries.
  */
@@ -3212,45 +3358,124 @@ optimistic_overlap(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(calc_dist < dist);
 }
 
-/*affine transform geometry */
-PG_FUNCTION_INFO_V1(LWGEOM_affine);
-Datum
-LWGEOM_affine(PG_FUNCTION_ARGS)
+/* Transform a writable copy of the input and refresh its cached bounds. */
+static Datum
+affine_geometry(FunctionCallInfo fcinfo, const AFFINE *affine)
 {
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P_COPY(0);
 	LWGEOM *lwgeom = lwgeom_from_gserialized(geom);
 	GSERIALIZED *ret;
-	AFFINE affine;
 
-	affine.afac = PG_GETARG_FLOAT8(1);
-	affine.bfac = PG_GETARG_FLOAT8(2);
-	affine.cfac = PG_GETARG_FLOAT8(3);
-	affine.dfac = PG_GETARG_FLOAT8(4);
-	affine.efac = PG_GETARG_FLOAT8(5);
-	affine.ffac = PG_GETARG_FLOAT8(6);
-	affine.gfac = PG_GETARG_FLOAT8(7);
-	affine.hfac = PG_GETARG_FLOAT8(8);
-	affine.ifac = PG_GETARG_FLOAT8(9);
-	affine.xoff = PG_GETARG_FLOAT8(10);
-	affine.yoff = PG_GETARG_FLOAT8(11);
-	affine.zoff = PG_GETARG_FLOAT8(12);
-
-	POSTGIS_DEBUG(2, "LWGEOM_affine called.");
-
-	lwgeom_affine(lwgeom, &affine);
-
-	/* COMPUTE_BBOX TAINTING */
+	lwgeom_affine(lwgeom, affine);
 	if (lwgeom->bbox)
-	{
 		lwgeom_refresh_bbox(lwgeom);
-	}
+
 	ret = geometry_serialize(lwgeom);
-
-	/* Release memory */
 	lwgeom_free(lwgeom);
-	PG_FREE_IF_COPY(geom, 0);
-
+	pfree(geom);
 	PG_RETURN_POINTER(ret);
+}
+
+/* Affine transform geometry. */
+PG_FUNCTION_INFO_V1(LWGEOM_affine);
+Datum
+LWGEOM_affine(PG_FUNCTION_ARGS)
+{
+	AFFINE affine = {.afac = PG_GETARG_FLOAT8(1),
+			 .bfac = PG_GETARG_FLOAT8(2),
+			 .cfac = PG_GETARG_FLOAT8(3),
+			 .dfac = PG_GETARG_FLOAT8(4),
+			 .efac = PG_GETARG_FLOAT8(5),
+			 .ffac = PG_GETARG_FLOAT8(6),
+			 .gfac = PG_GETARG_FLOAT8(7),
+			 .hfac = PG_GETARG_FLOAT8(8),
+			 .ifac = PG_GETARG_FLOAT8(9),
+			 .xoff = PG_GETARG_FLOAT8(10),
+			 .yoff = PG_GETARG_FLOAT8(11),
+			 .zoff = PG_GETARG_FLOAT8(12)};
+	POSTGIS_DEBUG(2, "LWGEOM_affine called.");
+	return affine_geometry(fcinfo, &affine);
+}
+
+static Datum
+rotate_geometry(FunctionCallInfo fcinfo, AFFINE *rotation, int origin_arg)
+{
+	if (origin_arg < PG_NARGS())
+	{
+		GSERIALIZED *origin = PG_GETARG_GSERIALIZED_P(origin_arg);
+		POINT4D point;
+		bool has_point;
+		double z;
+
+		if (gserialized_get_type(origin) != POINTTYPE)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Rotation origin must be a point")));
+
+		has_point = gserialized_peek_first_point(origin, &point) == LW_SUCCESS;
+		z = has_point && gserialized_has_z(origin) ? point.z : 0;
+		PG_FREE_IF_COPY(origin, origin_arg);
+		if (!has_point)
+			PG_RETURN_NULL();
+
+		/* Fold both translations into R so a 2D input needs no intermediate Z. */
+		rotation->xoff = point.x - (rotation->afac * point.x + rotation->bfac * point.y + rotation->cfac * z);
+		rotation->yoff = point.y - (rotation->dfac * point.x + rotation->efac * point.y + rotation->ffac * z);
+		rotation->zoff = z - (rotation->gfac * point.x + rotation->hfac * point.y + rotation->ifac * z);
+	}
+
+	return affine_geometry(fcinfo, rotation);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateX);
+Datum
+ST_RotateX(PG_FUNCTION_ARGS)
+{
+	Datum angle = PG_GETARG_DATUM(1);
+	double c = DatumGetFloat8(DirectFunctionCall1(dcos, angle));
+	double s = DatumGetFloat8(DirectFunctionCall1(dsin, angle));
+	AFFINE rotation = {.afac = 1, .efac = c, .ffac = -s, .hfac = s, .ifac = c};
+
+	return rotate_geometry(fcinfo, &rotation, 2);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateY);
+Datum
+ST_RotateY(PG_FUNCTION_ARGS)
+{
+	Datum angle = PG_GETARG_DATUM(1);
+	double c = DatumGetFloat8(DirectFunctionCall1(dcos, angle));
+	double s = DatumGetFloat8(DirectFunctionCall1(dsin, angle));
+	AFFINE rotation = {.afac = c, .cfac = s, .efac = 1, .gfac = -s, .ifac = c};
+
+	return rotate_geometry(fcinfo, &rotation, 2);
+}
+
+PG_FUNCTION_INFO_V1(ST_RotateXYZ);
+Datum
+ST_RotateXYZ(PG_FUNCTION_ARGS)
+{
+	Datum x = PG_GETARG_DATUM(1);
+	Datum y = PG_GETARG_DATUM(2);
+	Datum z = PG_GETARG_DATUM(3);
+	double cx = DatumGetFloat8(DirectFunctionCall1(dcos, x));
+	double sx = DatumGetFloat8(DirectFunctionCall1(dsin, x));
+	double cy = DatumGetFloat8(DirectFunctionCall1(dcos, y));
+	double sy = DatumGetFloat8(DirectFunctionCall1(dsin, y));
+	double cz = DatumGetFloat8(DirectFunctionCall1(dcos, z));
+	double sz = DatumGetFloat8(DirectFunctionCall1(dsin, z));
+
+	/* Apply X first, then Y, then Z: R = Rz * Ry * Rx. */
+	AFFINE rotation = {.afac = cz * cy,
+			   .bfac = cz * sy * sx - sz * cx,
+			   .cfac = cz * sy * cx + sz * sx,
+			   .dfac = sz * cy,
+			   .efac = sz * sy * sx + cz * cx,
+			   .ffac = sz * sy * cx - cz * sx,
+			   .gfac = -sy,
+			   .hfac = cy * sx,
+			   .ifac = cy * cx};
+
+	return rotate_geometry(fcinfo, &rotation, 4);
 }
 
 PG_FUNCTION_INFO_V1(ST_GeoHash);

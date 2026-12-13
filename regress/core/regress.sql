@@ -121,13 +121,26 @@ select '76a',ST_OrderingEquals('LINESTRING(1 1, 2 2)'::GEOMETRY,'LINESTRING(1 1,
 
 select '106',box3d('MULTIPOINT(0 0, 7 7)'::GEOMETRY) as bvol;
 
--- box3d only type is only used for indexing -- NEVER use one yourself
+-- BOX3D casts and text input/output
 select '107a',ST_AsEWKT(geometry('BOX3D(1 2 3, 1 2 3 )'::BOX3D));
 select '107b',ST_AsEWKT(geometry('BOX3D(2 3 3, 7 3 3 )'::BOX3D));
 select '107c',ST_AsEWKT(geometry('BOX3D(2 3 5, 6 8 5 )'::BOX3D));
 select '107d',ST_AsEWKT(geometry('BOX3D(1 -1 4, 2 -1 9 )'::BOX3D));
 select '107e',ST_AsEWKT(geometry('BOX3D(-1 3 5, -1 6 8 )'::BOX3D));
 select '107f',ST_AsEWKT(geometry('BOX3D(1 2 3, 4 5 6 )'::BOX3D));
+SELECT 'box3d-srid', 'SRID=4326;BOX3D(1 2 3,4 5 6)'::box3d;
+SELECT 'box3d-xy', 'SRID=3857;BOX3D(4 5,1 2)'::box3d;
+SELECT 'box3d-unknown', 'SRID=0;BOX3D(1 2 3,4 5 6)'::box3d;
+SELECT 'box3d-reversed', 'SRID=999999;BOX3D(4.0000000001 5 6,1 2 3)'::box3d;
+SELECT 'box3d-roundtrip', b::text, ST_SRID(b::text::box3d::geometry)
+FROM (SELECT ST_3DExtent(g) AS b
+      FROM (VALUES ('SRID=4326;POINT Z(1 2 3)'::geometry),
+                   ('SRID=4326;POINT Z(4 5 6)'::geometry)) AS points(g)) AS extent;
+SELECT 'SRID=;BOX3D(1 2 3,4 5 6)'::box3d;
+SELECT 'SRID=4326BOX3D(1 2 3,4 5 6)'::box3d;
+SELECT 'SRID=2147483648;BOX3D(1 2 3,4 5 6)'::box3d;
+SELECT 'SRID=4326;BOX3D(1 2,4 5 6)'::box3d;
+SELECT 'BOX3D(1 2 3,4 5 6)extra'::box3d;
 
 --- debug function testing
 

@@ -909,17 +909,17 @@ rt_raster_iterator(rt_iterator itrset,
 	int isnodata;
 	int nodata;
 	int pixel_nodata;
-	int single_pixel_path;
-	double single_value[1];
-	int single_nodata[1];
-	double *single_values[1] = {single_value};
-	int *single_nodatas[1] = {single_nodata};
+	/* The expression overloads accept at most two input rasters. */
+	double single_values[2];
+	int single_nodatas[2];
+	double *single_value_rows[2] = {&single_values[0], &single_values[1]};
+	int *single_nodata_rows[2] = {&single_nodatas[0], &single_nodatas[1]};
+	bool single_pixel_path = itrcount <= 2 && distancex == 0 && distancey == 0 && !mask;
 
 	RASTER_DEBUG(3, "Starting...");
 
 	assert(itrset != NULL && itrcount > 0);
 	assert(rtnraster != NULL);
-	single_pixel_path = itrcount == 1 && distancex == 0 && distancey == 0 && !mask;
 
 	/* init rtnraster to NULL */
 	*rtnraster = NULL;
@@ -1410,10 +1410,10 @@ rt_raster_iterator(rt_iterator itrset,
 				/* A 1x1 callback window needs no pixel record or conversion. */
 				if (single_pixel_path)
 				{
-					single_value[0] = pixel_nodata ? 0 : value;
-					single_nodata[0] = pixel_nodata;
-					_param->arg->values[i] = single_values;
-					_param->arg->nodata[i] = single_nodatas;
+					single_values[i] = pixel_nodata ? 0 : value;
+					single_nodatas[i] = pixel_nodata;
+					_param->arg->values[i] = &single_value_rows[i];
+					_param->arg->nodata[i] = &single_nodata_rows[i];
 					continue;
 				}
 

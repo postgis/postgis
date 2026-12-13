@@ -34,6 +34,8 @@
 #include "access/itup.h"
 
 #include "fmgr.h"
+#include "funcapi.h"
+#include "utils/array.h"
 #include "utils/builtins.h"
 #include "utils/elog.h"
 
@@ -58,6 +60,7 @@ Datum LWGEOM_numgeometries_collection(PG_FUNCTION_ARGS);
 Datum LWGEOM_numpatches(PG_FUNCTION_ARGS);
 /* ---- GeometryN(geometry, integer) */
 Datum LWGEOM_geometryn_collection(PG_FUNCTION_ARGS);
+Datum ST_GeometryN_array(PG_FUNCTION_ARGS);
 /* ---- PatchN(geometry, integer) */
 Datum LWGEOM_patchn(PG_FUNCTION_ARGS);
 /* ---- Dimension(geometry) */
@@ -66,10 +69,12 @@ Datum LWGEOM_dimension(PG_FUNCTION_ARGS);
 Datum LWGEOM_exteriorring_polygon(PG_FUNCTION_ARGS);
 /* ---- InteriorRingN(geometry, integer) */
 Datum LWGEOM_interiorringn_polygon(PG_FUNCTION_ARGS);
+Datum ST_InteriorRingN_array(PG_FUNCTION_ARGS);
 /* ---- NumInteriorRings(geometry) */
 Datum LWGEOM_numinteriorrings_polygon(PG_FUNCTION_ARGS);
 /* ---- PointN(geometry, integer) */
 Datum LWGEOM_pointn_linestring(PG_FUNCTION_ARGS);
+Datum ST_PointN_set(PG_FUNCTION_ARGS);
 /* ---- X(geometry) */
 Datum LWGEOM_x_point(PG_FUNCTION_ARGS);
 /* ---- Y(geometry) */
@@ -419,13 +424,42 @@ lwgeom_extract_geometry_n(LWGEOM *lwgeom, int32 idx, bool patches_as_geometries)
 	if (!coll)
 		return NULL;
 
-	/* Handle out-of-range index value */
-	idx -= 1;
-	if (idx < 0 || idx >= (int32)coll->ngeoms)
+	/* Handle out-of-range index value before converting to zero-based. */
+	if (idx < 1 || (uint32_t)idx > coll->ngeoms)
 		return NULL;
+	idx -= 1;
 
 	subgeom = coll->geoms[idx];
 	return subgeom;
+}
+
+static GSERIALIZED *
+pgis_serialize_accessor_part(LWGEOM *part, int32_t srid, bool add_bbox, bool multiple)
+{
+	/* Serialization may attach a bbox. Keep it out of the cached geometry
+	 * because each returned row has a shorter memory lifetime. */
+	LWGEOM *target = multiple ? lwgeom_clone(part) : part;
+	GSERIALIZED *result;
+
+	target->srid = srid;
+	if (add_bbox)
+		lwgeom_add_bbox(target);
+
+	result = geometry_serialize(target);
+	if (multiple)
+		lwgeom_free(target);
+	return result;
+}
+
+static GSERIALIZED *
+lwgeom_geometryn_result(LWGEOM *lwgeom, int32_t idx, bool multiple)
+{
+	LWGEOM *subgeom = lwgeom_extract_geometry_n(lwgeom, idx, false);
+
+	if (!subgeom)
+		return NULL;
+
+	return pgis_serialize_accessor_part(subgeom, lwgeom->srid, subgeom != lwgeom && lwgeom->bbox, multiple);
 }
 
 /** 1-based offset */
@@ -435,33 +469,102 @@ LWGEOM_geometryn_collection(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
 	LWGEOM *lwgeom = lwgeom_from_gserialized(geom);
-	GSERIALIZED *result = NULL;
+	GSERIALIZED *result;
 	int32 idx = PG_GETARG_INT32(1);
-	LWGEOM *subgeom = NULL;
 
-	/* TIN and PolyhedralSurface are treated as unitary geometries */
-	subgeom = lwgeom_extract_geometry_n(lwgeom, idx, false);
-
-	if (!subgeom)
-	{
-		lwgeom_free(lwgeom);
-		PG_FREE_IF_COPY(geom, 0);
-		PG_RETURN_NULL();
-	}
-
-	/* If not returning the original geometry */
-	if (subgeom != lwgeom)
-	{
-		subgeom->srid = lwgeom->srid;
-		/* COMPUTE_BBOX==TAINTING */
-		if (lwgeom->bbox)
-			lwgeom_add_bbox(subgeom);
-	}
-	result = geometry_serialize(subgeom);
+	result = lwgeom_geometryn_result(lwgeom, idx, false);
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 0);
+	if (!result)
+		PG_RETURN_NULL();
 	PG_RETURN_POINTER(result);
 }
+
+typedef struct {
+	LWGEOM *geom;
+	ArrayIterator indices;
+	int64_t next_index;
+	int32_t last_index;
+} AccessorSetState;
+
+typedef GSERIALIZED *(*AccessorFunction)(LWGEOM *, int32_t, bool);
+
+static Datum
+pgis_accessor_set(FunctionCallInfo fcinfo, AccessorFunction accessor)
+{
+	FuncCallContext *funcctx;
+	AccessorSetState *state;
+	GSERIALIZED *result;
+	int32_t index;
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		MemoryContext oldcontext;
+		bool has_rows;
+
+		funcctx = SRF_FIRSTCALL_INIT();
+		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+		state = palloc0(sizeof(*state));
+
+		if (PG_NARGS() == 2)
+		{
+			ArrayType *array = PG_GETARG_ARRAYTYPE_P_COPY(1);
+
+			if (ARR_NDIM(array) > 1)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("geometry accessor indexes must be a one-dimensional array")));
+
+			has_rows = ARR_NDIM(array) > 0;
+			state->indices = array_create_iterator(array, 0, NULL);
+		}
+		else
+		{
+			state->next_index = PG_GETARG_INT32(1);
+			state->last_index = PG_GETARG_INT32(2);
+			has_rows = state->next_index <= state->last_index;
+		}
+		if (has_rows)
+			state->geom = lwgeom_from_gserialized(PG_GETARG_GSERIALIZED_P_COPY(0));
+
+		funcctx->user_fctx = state;
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	funcctx = SRF_PERCALL_SETUP();
+	state = funcctx->user_fctx;
+	if (!state->geom)
+		SRF_RETURN_DONE(funcctx);
+
+	if (state->indices)
+	{
+		Datum value;
+		bool isnull;
+
+		if (!array_iterate(state->indices, &value, &isnull))
+			SRF_RETURN_DONE(funcctx);
+		if (isnull)
+			SRF_RETURN_NEXT_NULL(funcctx);
+		index = DatumGetInt32(value);
+	}
+	else
+	{
+		if (state->next_index > state->last_index)
+			SRF_RETURN_DONE(funcctx);
+		index = (int32_t)state->next_index++;
+	}
+
+	result = accessor(state->geom, index, true);
+	if (!result)
+		SRF_RETURN_NEXT_NULL(funcctx);
+	fcinfo->isnull = false;
+	SRF_RETURN_NEXT(funcctx, PointerGetDatum(result));
+}
+
+PG_FUNCTION_INFO_V1(ST_GeometryN_array);
+Datum
+ST_GeometryN_array(PG_FUNCTION_ARGS)
+{ return pgis_accessor_set(fcinfo, lwgeom_geometryn_result); }
 
 /** 1-based offset */
 PG_FUNCTION_INFO_V1(LWGEOM_patchn);
@@ -495,12 +598,7 @@ LWGEOM_patchn(PG_FUNCTION_ARGS)
 	if (subgeom == lwgeom)
 		PG_RETURN_POINTER(geom);
 
-	subgeom->srid = lwgeom->srid;
-	/* COMPUTE_BBOX==TAINTING */
-	if (lwgeom->bbox)
-		lwgeom_add_bbox(subgeom);
-
-	result = geometry_serialize(subgeom);
+	result = pgis_serialize_accessor_part(subgeom, lwgeom->srid, lwgeom->bbox, false);
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 0);
 	PG_RETURN_POINTER(result);
@@ -661,6 +759,60 @@ LWGEOM_numinteriorrings_polygon(PG_FUNCTION_ARGS)
 		PG_RETURN_INT32(result);
 }
 
+static GSERIALIZED *
+lwgeom_interiorringn_result(LWGEOM *lwgeom, int32_t wanted_index, bool multiple)
+{
+	int type = lwgeom->type;
+
+	if (wanted_index < 1)
+		return NULL;
+
+	if ((type != POLYGONTYPE) && (type != CURVEPOLYTYPE))
+		return NULL;
+
+	if (lwgeom_is_empty(lwgeom))
+		return NULL;
+
+	if (type == POLYGONTYPE)
+	{
+		LWPOLY *poly = lwgeom_as_lwpoly(lwgeom);
+		POINTARRAY *ring;
+		LWLINE *line;
+		GBOX *bbox = NULL;
+		GSERIALIZED *result;
+
+		if ((uint32_t)wanted_index >= poly->nrings)
+			return NULL;
+
+		ring = poly->rings[wanted_index];
+		if (poly->bbox)
+		{
+			bbox = gbox_new(ring->flags);
+			if (ptarray_calculate_gbox_cartesian(ring, bbox) != LW_SUCCESS)
+			{
+				lwfree(bbox);
+				bbox = NULL;
+			}
+		}
+
+		line = lwline_construct(poly->srid, bbox, ring);
+		result = geometry_serialize((LWGEOM *)line);
+		lwline_release(line);
+		return result;
+	}
+	else
+	{
+		LWCURVEPOLY *curvepoly = lwgeom_as_lwcurvepoly(lwgeom);
+		LWGEOM *ring;
+
+		if ((uint32_t)wanted_index >= curvepoly->nrings)
+			return NULL;
+
+		ring = curvepoly->rings[wanted_index];
+		return pgis_serialize_accessor_part(ring, ring->srid, false, multiple);
+	}
+}
+
 /**
  * InteriorRingN(GEOMETRY) -- find the first polygon in GEOMETRY, Index is 1-based.
  * @return its Nth interior ring (as a linestring).
@@ -673,9 +825,6 @@ LWGEOM_interiorringn_polygon(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom;
 	int32 wanted_index;
-	LWCURVEPOLY *curvepoly = NULL;
-	LWPOLY *poly = NULL;
-	LWLINE *line;
 	LWGEOM *lwgeom;
 	GSERIALIZED *result;
 	int type;
@@ -684,13 +833,10 @@ LWGEOM_interiorringn_polygon(PG_FUNCTION_ARGS)
 
 	wanted_index = PG_GETARG_INT32(1);
 	if (wanted_index < 1)
-	{
 		PG_RETURN_NULL(); /* index out of range */
-	}
 
 	geom = PG_GETARG_GSERIALIZED_P(0);
 	type = gserialized_get_type(geom);
-
 	if ((type != POLYGONTYPE) && (type != CURVEPOLYTYPE))
 	{
 		PG_FREE_IF_COPY(geom, 0);
@@ -698,50 +844,58 @@ LWGEOM_interiorringn_polygon(PG_FUNCTION_ARGS)
 	}
 
 	lwgeom = lwgeom_from_gserialized(geom);
-	if (lwgeom_is_empty(lwgeom))
-	{
-		lwpoly_free(poly);
-		PG_FREE_IF_COPY(geom, 0);
-		PG_RETURN_NULL();
-	}
-
-	if (type == POLYGONTYPE)
-	{
-		poly = lwgeom_as_lwpoly(lwgeom_from_gserialized(geom));
-
-		/* Ok, now we have a polygon. Let's see if it has enough holes */
-		if (wanted_index >= (int32)poly->nrings)
-		{
-			lwpoly_free(poly);
-			PG_FREE_IF_COPY(geom, 0);
-			PG_RETURN_NULL();
-		}
-
-		line = lwline_construct(poly->srid, NULL, poly->rings[wanted_index]);
-		if (poly->bbox)
-			lwgeom_add_bbox(lwline_as_lwgeom(line));
-
-		result = geometry_serialize((LWGEOM *)line);
-		lwline_release(line);
-		lwpoly_free(poly);
-	}
-	else
-	{
-		curvepoly = lwgeom_as_lwcurvepoly(lwgeom_from_gserialized(geom));
-
-		if (wanted_index >= (int32)curvepoly->nrings)
-		{
-			PG_FREE_IF_COPY(geom, 0);
-			lwgeom_release((LWGEOM *)curvepoly);
-			PG_RETURN_NULL();
-		}
-
-		result = geometry_serialize(curvepoly->rings[wanted_index]);
-		lwgeom_free((LWGEOM *)curvepoly);
-	}
-
+	result = lwgeom_interiorringn_result(lwgeom, wanted_index, false);
+	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 0);
+
+	if (!result)
+		PG_RETURN_NULL();
+
 	PG_RETURN_POINTER(result);
+}
+
+PG_FUNCTION_INFO_V1(ST_InteriorRingN_array);
+Datum
+ST_InteriorRingN_array(PG_FUNCTION_ARGS)
+{ return pgis_accessor_set(fcinfo, lwgeom_interiorringn_result); }
+
+static GSERIALIZED *
+lwgeom_pointn_result(LWGEOM *lwgeom, int32_t where, bool multiple)
+{
+	int type = lwgeom->type;
+	int64_t pos = where;
+	uint32_t index;
+	LWPOINT *lwpoint;
+	GSERIALIZED *result;
+
+	if (type != LINETYPE && type != CIRCSTRINGTYPE && type != COMPOUNDTYPE)
+		return NULL;
+
+	if (pos < 1 || (multiple && type == COMPOUNDTYPE))
+	{
+		uint32_t count = lwgeom_count_vertices(lwgeom);
+
+		if (pos < 1)
+			pos += (int64_t)count + 1;
+
+		/* The scalar compound accessor reports an error past the end.
+		 * Set-returning calls emit a NULL row for that index. */
+		if (pos < 1 || (multiple && pos > count))
+			return NULL;
+	}
+
+	index = (uint32_t)(pos - 1);
+	if (type == COMPOUNDTYPE)
+		lwpoint = lwcompound_get_lwpoint(lwgeom_as_lwcompound(lwgeom), index);
+	else
+		lwpoint = lwline_get_lwpoint((LWLINE *)lwgeom, index);
+
+	if (!lwpoint)
+		return NULL;
+
+	result = geometry_serialize(lwpoint_as_lwgeom(lwpoint));
+	lwpoint_free(lwpoint);
+	return result;
 }
 
 /**
@@ -754,45 +908,23 @@ Datum
 LWGEOM_pointn_linestring(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
-	int where = PG_GETARG_INT32(1);
+	int32 where = PG_GETARG_INT32(1);
 	LWGEOM *lwgeom = lwgeom_from_gserialized(geom);
-	LWPOINT *lwpoint = NULL;
-	int type = lwgeom->type;
-
-	/* If index is negative, count backward */
-	if (where < 1)
-	{
-		int count = -1;
-		if (type == LINETYPE || type == CIRCSTRINGTYPE || type == COMPOUNDTYPE)
-			count = lwgeom_count_vertices(lwgeom);
-		if (count > 0)
-		{
-			/* only work if we found the total point number */
-			/* converting where to positive backward indexing, +1 because 1 indexing */
-			where = where + count + 1;
-		}
-		if (where < 1)
-			PG_RETURN_NULL();
-	}
-
-	if (type == LINETYPE || type == CIRCSTRINGTYPE)
-	{
-		/* OGC index starts at one, so we subtract first. */
-		lwpoint = lwline_get_lwpoint((LWLINE *)lwgeom, where - 1);
-	}
-	else if (type == COMPOUNDTYPE)
-	{
-		lwpoint = lwcompound_get_lwpoint((LWCOMPOUND *)lwgeom, where - 1);
-	}
+	GSERIALIZED *result = lwgeom_pointn_result(lwgeom, where, false);
 
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 0);
 
-	if (!lwpoint)
+	if (!result)
 		PG_RETURN_NULL();
 
-	PG_RETURN_POINTER(geometry_serialize(lwpoint_as_lwgeom(lwpoint)));
+	PG_RETURN_POINTER(result);
 }
+
+PG_FUNCTION_INFO_V1(ST_PointN_set);
+Datum
+ST_PointN_set(PG_FUNCTION_ARGS)
+{ return pgis_accessor_set(fcinfo, lwgeom_pointn_result); }
 
 /**
  * X(GEOMETRY) -- return X value of the point.
@@ -1126,6 +1258,8 @@ LWGEOM_setstartm_curve(PG_FUNCTION_ARGS)
 		getPoint4d_p(pa, 0, &pt);
 		pt.m = mval;
 		ptarray_set_point4d(pa, 0, &pt);
+		if (!lwgeom_has_arc(lwgeom))
+			lwgeom_drop_bbox(lwgeom);
 	}
 
 	result = geometry_serialize(lwgeom);
@@ -1222,6 +1356,8 @@ LWGEOM_setendm_curve(PG_FUNCTION_ARGS)
 		getPoint4d_p(pa, pa->npoints - 1, &pt);
 		pt.m = mval;
 		ptarray_set_point4d(pa, pa->npoints - 1, &pt);
+		if (!lwgeom_has_arc(lwgeom))
+			lwgeom_drop_bbox(lwgeom);
 	}
 
 	result = geometry_serialize(lwgeom);

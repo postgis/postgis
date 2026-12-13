@@ -9,7 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
- * Copyright (C) 2025 Darafei Praliaskouski <me@komzpa.net>
+ * Copyright (C) 2025-2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -964,6 +964,338 @@ rt_raster_get_convex_hull(rt_raster raster, LWGEOM **hull) {
 		*hull = lwpoly_as_lwgeom(poly);
 	}
 
+	return ES_NONE;
+}
+
+/******************************************************************************
+ * rt_raster_extent_*()
+ ******************************************************************************/
+
+static void
+_rti_extent_set_reason(char *reason, size_t reason_len, const char *fmt, ...)
+{
+	va_list ap;
+
+	if (!reason || !reason_len)
+		return;
+
+	va_start(ap, fmt);
+	vsnprintf(reason, reason_len, fmt, ap);
+	va_end(ap);
+}
+
+static rt_errorstate
+_rti_extent_check_gt(const double *gt, double *igt, char *reason, size_t reason_len)
+{
+	double det;
+	double gt_copy[6];
+
+	for (uint32_t i = 0; i < 6; i++)
+	{
+		if (!isfinite(gt[i]))
+		{
+			_rti_extent_set_reason(reason, reason_len, "raster has a singular geotransform");
+			return ES_ERROR;
+		}
+		gt_copy[i] = gt[i];
+	}
+
+	det = gt[1] * gt[5] - gt[2] * gt[4];
+	if (det == 0.0 || !GDALInvGeoTransform(gt_copy, igt))
+	{
+		_rti_extent_set_reason(reason, reason_len, "raster has a singular geotransform");
+		return ES_ERROR;
+	}
+
+	return ES_NONE;
+}
+
+/*
+ * Allow floating-point noise, such as cos(pi/2), relative to the length
+ * of the pixel axis. A wider tolerance can accept a different pixel size
+ * and clip the far edge of a tile when we accumulate integer bounds.
+ */
+static double
+_rti_extent_roundoff(double a, double b, double c, double d)
+{ return 8 * DBL_EPSILON * fmax(fmax(fabs(a), fabs(b)), fmax(fabs(c), fabs(d))); }
+
+static void
+_rti_extent_apply_gt(const double *gt, double col, double row, double *x, double *y)
+{
+	*x = gt[0] + gt[1] * col + gt[2] * row;
+	*y = gt[3] + gt[4] * col + gt[5] * row;
+}
+
+/* Keep pixel coordinates and sums of partial bounds exactly representable as doubles. */
+static const int64_t extent_grid_limit = INT64_C(1000000000000000);
+
+static bool
+_rti_extent_origin_on_grid(const double *gt,
+			   const double *igt,
+			   double ox,
+			   double oy,
+			   int64_t *col_out,
+			   int64_t *row_out)
+{
+	double xr;
+	double yr;
+	double xw;
+	double yw;
+	int64_t col;
+	int64_t row;
+
+	/* Subtract the grid origin before applying the inverse basis. Using
+	 * the inverse translation would cancel large world coordinates. */
+	double dx = ox - gt[0];
+	double dy = oy - gt[3];
+	xr = igt[1] * dx + igt[2] * dy;
+	yr = igt[4] * dx + igt[5] * dy;
+	if (!isfinite(xr) || !isfinite(yr) || fabs(xr) > extent_grid_limit || fabs(yr) > extent_grid_limit)
+		return false;
+
+	col = llround(xr);
+	row = llround(yr);
+	if (fabs(xr - col) > 1e-3 || fabs(yr - row) > 1e-3)
+		return false;
+
+	_rti_extent_apply_gt(gt, col, row, &xw, &yw);
+	/* Only roundoff in the affine transform is allowed in world units.
+	 * A fixed absolute tolerance can hide a fractional pixel on fine grids. */
+	if (fabs(xw - ox) > _rti_extent_roundoff(ox, gt[0], gt[1] * col, gt[2] * row) ||
+	    fabs(yw - oy) > _rti_extent_roundoff(oy, gt[3], gt[4] * col, gt[5] * row))
+		return false;
+
+	if (col_out)
+		*col_out = col;
+	if (row_out)
+		*row_out = row;
+	return true;
+}
+
+static rt_errorstate
+_rti_extent_grid_offset(const rt_raster_extent_state *ref,
+			int32_t srid,
+			const double *gt,
+			const double *igt,
+			int64_t *col0,
+			int64_t *row0,
+			int *sx,
+			int *sy,
+			char *reason,
+			size_t reason_len)
+{
+	double x_tol = _rti_extent_roundoff(ref->gt[1], ref->gt[4], gt[1], gt[4]);
+	double y_tol = _rti_extent_roundoff(ref->gt[5], ref->gt[2], gt[5], gt[2]);
+	bool x_flip = signbit(ref->gt[1]) != signbit(gt[1]) && fmax(fabs(ref->gt[1]), fabs(gt[1])) > x_tol;
+	bool y_flip = signbit(ref->gt[5]) != signbit(gt[5]) && fmax(fabs(ref->gt[5]), fabs(gt[5])) > y_tol;
+	bool skewed = ref->gt[2] != 0.0 || ref->gt[4] != 0.0 || gt[2] != 0.0 || gt[4] != 0.0;
+	bool different_basis = ref->gt[1] != gt[1] || ref->gt[2] != gt[2] || ref->gt[4] != gt[4] || ref->gt[5] != gt[5];
+
+	if (ref->srid != srid)
+	{
+		_rti_extent_set_reason(reason, reason_len, "rasters have different SRIDs (%d and %d)", ref->srid, srid);
+		return ES_ERROR;
+	}
+
+	if (fabs(ref->gt[2] - gt[2]) > y_tol || fabs(ref->gt[4] - gt[4]) > x_tol || (skewed && (x_flip || y_flip)))
+	{
+		_rti_extent_set_reason(reason, reason_len, "rasters have different rotation or skew");
+		return ES_ERROR;
+	}
+
+	if (fabs(fabs(ref->gt[1]) - fabs(gt[1])) > x_tol || fabs(fabs(ref->gt[5]) - fabs(gt[5])) > y_tol)
+	{
+		_rti_extent_set_reason(reason, reason_len, "rasters have different pixel sizes");
+		return ES_ERROR;
+	}
+
+	/*
+	 * A small difference in pixel size can accumulate over a long offset.
+	 * Check both origins so exchanging the reference tile cannot turn a
+	 * misaligned pair into an aligned one.
+	 */
+	if (!_rti_extent_origin_on_grid(ref->gt, ref->igt, gt[0], gt[3], col0, row0) ||
+	    (different_basis && !_rti_extent_origin_on_grid(gt, igt, ref->gt[0], ref->gt[3], NULL, NULL)))
+	{
+		_rti_extent_set_reason(reason, reason_len, "rasters are not aligned to the reference pixel grid");
+		return ES_ERROR;
+	}
+
+	*sx = x_flip ? -1 : 1;
+	*sy = y_flip ? -1 : 1;
+	return ES_NONE;
+}
+
+static rt_errorstate
+_rti_extent_expand(rt_raster_extent_state *state,
+		   int64_t c1,
+		   int64_t c2,
+		   int64_t r1,
+		   int64_t r2,
+		   char *reason,
+		   size_t reason_len)
+{
+	if (c1 > c2)
+	{
+		int64_t tmp = c1;
+		c1 = c2;
+		c2 = tmp;
+	}
+	if (r1 > r2)
+	{
+		int64_t tmp = r1;
+		r1 = r2;
+		r2 = tmp;
+	}
+
+	if (c1 > state->min_col)
+		c1 = state->min_col;
+	if (c2 < state->max_col)
+		c2 = state->max_col;
+	if (r1 > state->min_row)
+		r1 = state->min_row;
+	if (r2 < state->max_row)
+		r2 = state->max_row;
+
+	/* Bound the span so the same limit applies whichever raster sets the origin. */
+	if (c2 - c1 > extent_grid_limit || r2 - r1 > extent_grid_limit)
+	{
+		_rti_extent_set_reason(reason, reason_len, "raster extent overflows grid coordinates");
+		return ES_ERROR;
+	}
+
+	state->min_col = c1;
+	state->max_col = c2;
+	state->min_row = r1;
+	state->max_row = r2;
+	return ES_NONE;
+}
+
+rt_errorstate
+rt_raster_extent_add(rt_raster_extent_state *state, rt_raster rast, char *reason, size_t reason_len)
+{
+	double gt[6];
+	double igt[6];
+	int32_t srid;
+	int64_t w;
+	int64_t h;
+	int64_t col0;
+	int64_t row0;
+	int sx;
+	int sy;
+
+	assert(state);
+	assert(rast);
+
+	rt_raster_get_geotransform_matrix(rast, gt);
+	if (_rti_extent_check_gt(gt, igt, reason, reason_len) != ES_NONE)
+		return ES_ERROR;
+
+	srid = rt_raster_get_srid(rast);
+	w = rt_raster_get_width(rast);
+	h = rt_raster_get_height(rast);
+
+	if (!state->initialized)
+	{
+		state->initialized = 1;
+		state->srid = srid;
+		memcpy(state->gt, gt, sizeof(state->gt));
+		memcpy(state->igt, igt, sizeof(state->igt));
+		state->min_col = 0;
+		state->max_col = w;
+		state->min_row = 0;
+		state->max_row = h;
+		return ES_NONE;
+	}
+
+	if (_rti_extent_grid_offset(state, srid, gt, igt, &col0, &row0, &sx, &sy, reason, reason_len) != ES_NONE)
+		return ES_ERROR;
+
+	return _rti_extent_expand(state, col0, col0 + sx * w, row0, row0 + sy * h, reason, reason_len);
+}
+
+rt_errorstate
+rt_raster_extent_merge(rt_raster_extent_state *dst, const rt_raster_extent_state *src, char *reason, size_t reason_len)
+{
+	int64_t col0;
+	int64_t row0;
+	int sx;
+	int sy;
+
+	assert(dst);
+	assert(src);
+
+	if (_rti_extent_grid_offset(dst, src->srid, src->gt, src->igt, &col0, &row0, &sx, &sy, reason, reason_len) !=
+	    ES_NONE)
+		return ES_ERROR;
+
+	/*
+	 * Workers can start with different tiles. Express both corners in
+	 * dst's grid, reversing an axis if the pixel scales have opposite
+	 * signs. Each partial extent contains its origin, so its bounds and
+	 * the origin offsets are each within extent_grid_limit before addition.
+	 */
+	return _rti_extent_expand(dst,
+				  col0 + sx * src->min_col,
+				  col0 + sx * src->max_col,
+				  row0 + sy * src->min_row,
+				  row0 + sy * src->max_row,
+				  reason,
+				  reason_len);
+}
+
+rt_errorstate
+rt_raster_extent_to_geom(const rt_raster_extent_state *state, LWGEOM **geom)
+{
+	POINT4D p[4] = {0};
+
+	assert(state);
+	assert(geom);
+
+	*geom = NULL;
+	const int64_t cols[] = {state->min_col, state->max_col, state->max_col, state->min_col};
+	const int64_t rows[] = {state->min_row, state->min_row, state->max_row, state->max_row};
+	for (uint32_t i = 0; i < 4; i++)
+	{
+		_rti_extent_apply_gt(state->gt, cols[i], rows[i], &p[i].x, &p[i].y);
+		if (!isfinite(p[i].x) || !isfinite(p[i].y))
+			return ES_ERROR;
+	}
+
+	/* Only a zero span in the grid can legitimately reduce the dimension.
+	 * At a large world origin rounding can also collapse distinct corners. */
+	if (state->min_col == state->max_col && state->min_row == state->max_row)
+	{
+		*geom = lwpoint_as_lwgeom(lwpoint_make2d(state->srid, p[0].x, p[0].y));
+		return ES_NONE;
+	}
+
+	if (state->min_col == state->max_col || state->min_row == state->max_row)
+	{
+		POINTARRAY *pts;
+		if (p4d_same(&p[0], &p[2]))
+			return ES_ERROR;
+		pts = ptarray_construct(0, 0, 2);
+		ptarray_set_point4d(pts, 0, &p[0]);
+		ptarray_set_point4d(pts, 1, &p[2]);
+		*geom = lwline_as_lwgeom(lwline_construct(state->srid, NULL, pts));
+		return ES_NONE;
+	}
+
+	/* An invertible affine transform makes all four turns nonzero and
+	 * keeps them in the same direction, even on a skewed grid. */
+	int turn = 0;
+	for (uint32_t i = 0; i < 4; i++)
+	{
+		int side = lw_segment_side(
+		    (const POINT2D *)&p[i], (const POINT2D *)&p[(i + 1) % 4], (const POINT2D *)&p[(i + 2) % 4]);
+		if (!side || (turn && turn != side))
+			return ES_ERROR;
+		turn = side;
+	}
+
+	*geom = lwpoly_as_lwgeom(lwpoly_construct_rectangle(0, 0, &p[0], &p[1], &p[2], &p[3]));
+	lwgeom_set_srid(*geom, state->srid);
 	return ES_NONE;
 }
 

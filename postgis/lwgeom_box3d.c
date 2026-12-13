@@ -36,6 +36,7 @@
 #include "liblwgeom_internal.h"
 #include "lwgeom_box3d.h"
 
+#include <errno.h>
 #include <math.h>
 #include <float.h>
 #include <string.h>
@@ -45,7 +46,8 @@
  *  BOX3D_in - takes a string rep of BOX3D and returns internal rep
  *
  *  example:
- *     "BOX3D(x1 y1 z1,x2 y2 z2)"
+ *     "SRID=4326;BOX3D(x1 y1 z1,x2 y2 z2)"
+ * or  "BOX3D(x1 y1 z1,x2 y2 z2)"
  * or  "BOX3D(x1 y1,x2 y2)"   z1 and z2 = 0.0
  *
  */
@@ -56,57 +58,69 @@ BOX3D_in(PG_FUNCTION_ARGS)
 {
 	char *str = PG_GETARG_CSTRING(0);
 	int nitems;
-	BOX3D *box = (BOX3D *)palloc(sizeof(BOX3D));
-	box->zmin = 0;
-	box->zmax = 0;
+	char close, extra;
+	BOX3D *box = palloc(sizeof(BOX3D));
 
-	if (strstr(str, "BOX3D(") != str)
+	box->srid = SRID_UNKNOWN;
+	if (pg_strncasecmp(str, "SRID=", 5) == 0)
 	{
-		pfree(box);
-		elog(ERROR, "BOX3D parser - doesn't start with BOX3D(");
-		PG_RETURN_NULL();
+		const char *start = str + 5;
+		char *end;
+		long srid;
+
+		errno = 0;
+		srid = strtol(start, &end, 10);
+		if (end == start || *end != ';' || errno == ERANGE || srid < INT32_MIN || srid > INT32_MAX)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION), errmsg("BOX3D parser - invalid SRID")));
+
+		box->srid = clamp_srid((int32_t)srid);
+		str = end + 1;
 	}
 
-	nitems = sscanf(str,
-			"BOX3D(%le %le %le ,%le %le %le)",
+	if (strncmp(str, "BOX3D(", 6) != 0)
+		elog(ERROR, "BOX3D parser - doesn't start with BOX3D(");
+
+	/* Require the closing parenthesis and allow only whitespace after it. */
+	nitems = sscanf(str + 6,
+			"%le %le %le ,%le %le %le %c %c",
 			&box->xmin,
 			&box->ymin,
 			&box->zmin,
 			&box->xmax,
 			&box->ymax,
-			&box->zmax);
-	if (nitems != 6)
+			&box->zmax,
+			&close,
+			&extra);
+	if (nitems != 7 || close != ')')
 	{
-		nitems = sscanf(str, "BOX3D(%le %le ,%le %le)", &box->xmin, &box->ymin, &box->xmax, &box->ymax);
-		if (nitems != 4)
-		{
-			pfree(box);
+		box->zmin = box->zmax = 0;
+		nitems = sscanf(
+		    str + 6, "%le %le ,%le %le %c %c", &box->xmin, &box->ymin, &box->xmax, &box->ymax, &close, &extra);
+		if (nitems != 5 || close != ')')
 			elog(
 			    ERROR,
 			    "BOX3D parser - couldn't parse.  It should look like: BOX3D(xmin ymin zmin,xmax ymax zmax) or BOX3D(xmin ymin,xmax ymax)");
-			PG_RETURN_NULL();
-		}
 	}
 
 	if (box->xmin > box->xmax)
 	{
-		float tmp = box->xmin;
+		double tmp = box->xmin;
 		box->xmin = box->xmax;
 		box->xmax = tmp;
 	}
 	if (box->ymin > box->ymax)
 	{
-		float tmp = box->ymin;
+		double tmp = box->ymin;
 		box->ymin = box->ymax;
 		box->ymax = tmp;
 	}
 	if (box->zmin > box->zmax)
 	{
-		float tmp = box->zmin;
+		double tmp = box->zmin;
 		box->zmin = box->zmax;
 		box->zmax = tmp;
 	}
-	box->srid = SRID_UNKNOWN;
 	PG_RETURN_POINTER(box);
 }
 
@@ -114,7 +128,7 @@ BOX3D_in(PG_FUNCTION_ARGS)
  *  Takes an internal rep of a BOX3D and returns a string rep.
  *
  *  example:
- *     "BOX3D(xmin ymin zmin, xmin ymin zmin)"
+ *     "SRID=4326;BOX3D(xmin ymin zmin,xmax ymax zmax)"
  */
 PG_FUNCTION_INFO_V1(BOX3D_out);
 Datum
@@ -122,24 +136,15 @@ BOX3D_out(PG_FUNCTION_ARGS)
 {
 	BOX3D *bbox = (BOX3D *)PG_GETARG_POINTER(0);
 	static const int precision = 15;
-	static int size = OUT_MAX_BYTES_DOUBLE * 6 + 5 + 2 + 4 + 5 + 1; /* double * 6 + "BOX3D"+ "()" + commas + null */
+	/* Six ordinates, the separators, and room for a signed 32-bit SRID. */
+	const size_t size = OUT_MAX_BYTES_DOUBLE * 6 + sizeof("SRID=-2147483648;BOX3D(  ,  )");
+	char *result = palloc(size);
 	int i = 0;
-	char *result;
 
-	if (bbox == NULL)
-	{
-		result = palloc(5);
-		strcat(result, "NULL");
-		PG_RETURN_CSTRING(result);
-	}
-
-	result = (char *)palloc(size);
-	result[i++] = 'B';
-	result[i++] = 'O';
-	result[i++] = 'X';
-	result[i++] = '3';
-	result[i++] = 'D';
-	result[i++] = '(';
+	if (bbox->srid != SRID_UNKNOWN)
+		i = snprintf(result, size, "SRID=%d;", bbox->srid);
+	memcpy(result + i, "BOX3D(", 6);
+	i += 6;
 	i += lwprint_double(bbox->xmin, precision, &result[i]);
 	result[i++] = ' ';
 	i += lwprint_double(bbox->ymin, precision, &result[i]);

@@ -626,25 +626,6 @@ circ_tree_contains_point(const CIRC_NODE *node,
 	return 0;
 }
 
-static double
-circ_node_min_distance(const CIRC_NODE *n1, const CIRC_NODE *n2)
-{
-	double d = sphere_distance(&(n1->center), &(n2->center));
-	double r1 = n1->radius;
-	double r2 = n2->radius;
-
-	if (d < r1 + r2)
-		return 0.0;
-
-	return d - r1 - r2;
-}
-
-static double
-circ_node_max_distance(const CIRC_NODE *n1, const CIRC_NODE *n2)
-{
-	return sphere_distance(&(n1->center), &(n2->center)) + n1->radius + n2->radius;
-}
-
 double
 circ_tree_distance_tree(const CIRC_NODE *n1, const CIRC_NODE *n2, const SPHEROID *spheroid, double threshold)
 {
@@ -742,7 +723,7 @@ circ_tree_distance_tree_internal(const CIRC_NODE *n1,
 				 GEOGRAPHIC_POINT *closest1,
 				 GEOGRAPHIC_POINT *closest2)
 {
-	double max;
+	double center_distance, lower, upper;
 	double d, d_min;
 	uint32_t i;
 
@@ -762,18 +743,20 @@ circ_tree_distance_tree_internal(const CIRC_NODE *n1,
 	if (*min_dist < threshold || *min_dist == 0.0)
 		return *min_dist;
 
-	/* If your minimum is greater than anyone's maximum, you can't hold the winner */
-	if (circ_node_min_distance(n1, n2) > *max_dist)
+	/* Both bounds use the same great-circle distance. Keep the order of the
+	 * radius operations so rounding at the pruning threshold stays unchanged. */
+	center_distance = sphere_distance(&n1->center, &n2->center);
+	lower = center_distance < n1->radius + n2->radius ? 0.0 : center_distance - n1->radius - n2->radius;
+	if (lower > *max_dist)
 	{
 		LWDEBUGF(4, "pruning pair %p, %p", n1, n2);
 		return FLT_MAX;
 	}
 
-	/* If your maximum is a new low, we'll use that as our new global tolerance */
-	max = circ_node_max_distance(n1, n2);
-	LWDEBUGF(5, "max %.8g", max);
-	if (max < *max_dist)
-		*max_dist = max;
+	upper = center_distance + n1->radius + n2->radius;
+	LWDEBUGF(5, "max %.8g", upper);
+	if (upper < *max_dist)
+		*max_dist = upper;
 
 	/* Polygon on one side, primitive type on the other. Check for point-in-polygon */
 	/* short circuit. */
