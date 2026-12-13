@@ -106,6 +106,9 @@ ERROR:  geography_add_measure: only LINESTRING and MULTILINESTRING are supported
 lrs_addmeasure_text_literal|LINESTRINGM(0 0 7,1 0 9)
 lrs_addmeasure_bytea|SRID=4326;LINESTRINGM(0 0 0,1 0 100)
 lrs_addmeasure_qualified|LINESTRINGM(0 0 7,1 0 9)|LINESTRINGM(0 0 7,1 0 9)
+lrs_addmeasure_dateline|t|t
+lrs_addmeasure_pole|t|t
+lrs_addmeasure_repeated|t|t
 ticket_6076_length|110574.389
 ticket_6076_perimeter|378793.448
 sphere_area_equator|12364031799

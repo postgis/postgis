@@ -286,6 +286,19 @@ SELECT 'lrs_addmeasure_qualified',
            :"addmeasure_schema".ST_AsEWKB(CAST('LINESTRING(0 0,1 0)' AS :"addmeasure_schema".geometry)), 7, 9));
 ROLLBACK;
 
+-- Geodesic lengths remain correct across the dateline, near a pole, and at a repeated vertex.
+WITH cases(name, g) AS (VALUES
+  ('dateline', 'LINESTRING(179 10,-179 10,-175 10)'::geography),
+  ('pole', 'LINESTRING(0 89,180 89,90 88)'::geography),
+  ('repeated', 'LINESTRING(0 0,0 0,1 0)'::geography)),
+measured AS (SELECT name, g, ST_AddMeasure(g, 0, 100)::geometry AS m FROM cases)
+SELECT 'lrs_addmeasure_' || name,
+       abs(ST_M(ST_PointN(m, 2)) - 100 * ST_Length(
+         ST_MakeLine(ST_PointN(g::geometry, 1), ST_PointN(g::geometry, 2))::geography
+       ) / ST_Length(g)) < 1e-8,
+       ST_M(ST_EndPoint(m)) = 100
+FROM measured ORDER BY name;
+
 -- Ticket #6076
 SELECT 'ticket_6076_length', round(ST_Length(ST_GeogFromText('GEOMETRYCOLLECTION (POINT (5 5), LINESTRING (0 0, 0 1), POLYGON ((0 0, 0 1, 1 0, 0 0)))'))::numeric, 3);
 SELECT 'ticket_6076_perimeter', round(ST_Perimeter(ST_GeogFromText('GEOMETRYCOLLECTION (POINT (5 5), LINESTRING (0 0, 0 1), POLYGON ((0 0, 0 1, 1 0, 0 0)))'))::numeric, 3);
