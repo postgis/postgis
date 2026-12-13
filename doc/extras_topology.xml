@@ -5631,14 +5631,16 @@ Refer to <xref linkend="toTopoGeom"/>.
 			</refsection>
 			<refsection>
 				<title>Examples</title>
-				<para>Find an interior point of parcel P5 in the city_data sample topology.</para>
-<programlisting language="sql">SELECT ST_AsEWKT(topology.PointOnSurface(feature)) AS point
+				<para>Parcel P5 in the city_data topology consists of face 1.
+					The point lies inside the parcel and outside its hole.
+					The query returns the face alongside the point for display.</para>
+<programlisting language="sql" role="documented-output">SELECT topology.ST_GetFaceGeometry('city_data', 1) AS input_parcel,
+       topology.PointOnSurface(feature) AS interior_point
 FROM features.land_parcels
 WHERE feature_name = 'P5';</programlisting>
-<screen>         point
-------------------------
- SRID=4326;POINT(12 31)
-</screen>
+<screen xml:id="TP_PointOnSurface_parcel" role="visual-primary visual-overlay psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
+input_parcel   | SRID=4326;POLYGON((8 30,3 30,3 38,16 38,16 30,8 30),(4 31,7 31,7 34,4 34,4 31))
+interior_point | SRID=4326;POINT(12 31)</screen>
 			</refsection>
 			<refsection>
 				<title>See Also</title>
