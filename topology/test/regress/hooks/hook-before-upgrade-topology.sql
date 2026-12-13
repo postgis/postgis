@@ -746,7 +746,7 @@ CREATE UNIQUE INDEX partial_on_only_carrier_idx
 
 CREATE FUNCTION upgrade_test.safe_fn_with_non_tg_default(
 	tg topology.topogeometry, offset_val integer DEFAULT 1)
-RETURNS bigint LANGUAGE sql AS $$ SELECT (tg).id + offset_val; $$;
+RETURNS bigint LANGUAGE sql AS $$ SELECT ((tg).id + offset_val)::bigint; $$;
 
 -- Preflight refusal checks before changing any schema state.
 CREATE TABLE upgrade_test.upgrade_refusal_runs(case_name text PRIMARY KEY);
