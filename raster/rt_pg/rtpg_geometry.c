@@ -9,6 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -58,6 +59,13 @@ Datum RASTER_getPolygon(PG_FUNCTION_ARGS);
 
 /* rasterize a geometry */
 Datum RASTER_asRaster(PG_FUNCTION_ARGS);
+
+/* raster extent aggregate */
+Datum RASTER_rasterExtent_transfn(PG_FUNCTION_ARGS);
+Datum RASTER_rasterExtent_combinefn(PG_FUNCTION_ARGS);
+Datum RASTER_rasterExtent_serialfn(PG_FUNCTION_ARGS);
+Datum RASTER_rasterExtent_deserialfn(PG_FUNCTION_ARGS);
+Datum RASTER_rasterExtent_finalfn(PG_FUNCTION_ARGS);
 
 static int
 rtpg_lwgeom_needs_curve_linearize(const LWGEOM *geom)
@@ -1704,4 +1712,179 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgrast, pgrast->size);
 	PG_RETURN_POINTER(pgrast);
+}
+
+/* ---------------------------------------------------------------- */
+/*  Raster extent aggregate                                         */
+/* ---------------------------------------------------------------- */
+
+static void
+rtpg_require_agg_context(FunctionCallInfo fcinfo, MemoryContext *aggcontext, const char *fn)
+{
+	if (!AggCheckCallContext(fcinfo, aggcontext))
+		elog(ERROR, "%s: Cannot be called in a non-aggregate context", fn);
+}
+
+static rt_raster_extent_state *
+rtpg_extent_alloc_state(MemoryContext aggcontext, const void *src)
+{
+	rt_raster_extent_state *state = MemoryContextAllocZero(aggcontext, sizeof(rt_raster_extent_state));
+
+	if (src)
+		memcpy(state, src, sizeof(rt_raster_extent_state));
+	return state;
+}
+
+static rt_raster_extent_state *
+rtpg_extent_get_state(FunctionCallInfo fcinfo, int arg)
+{ return PG_ARGISNULL(arg) ? NULL : (rt_raster_extent_state *)PG_GETARG_POINTER(arg); }
+
+PG_FUNCTION_INFO_V1(RASTER_rasterExtent_transfn);
+Datum
+RASTER_rasterExtent_transfn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	rt_raster_extent_state *state;
+	rt_pgraster *pgraster;
+	rt_raster raster;
+	char reason[128];
+	rt_errorstate err;
+
+	rtpg_require_agg_context(fcinfo, &aggcontext, __func__);
+
+	state = rtpg_extent_get_state(fcinfo, 0);
+
+	if (PG_ARGISNULL(1))
+	{
+		if (!state)
+			PG_RETURN_NULL();
+		PG_RETURN_POINTER(state);
+	}
+
+	/* The grid, SRID and dimensions all fit in the header. Skip the band data. */
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(1), 0, sizeof(struct rt_raster_serialized_t));
+	raster = rt_raster_deserialize(pgraster, TRUE);
+	if (!raster)
+	{
+		PG_FREE_IF_COPY(pgraster, 1);
+		elog(ERROR, "ST_RasterExtent: Could not deserialize raster");
+	}
+
+	if (!state)
+		state = rtpg_extent_alloc_state(aggcontext, NULL);
+
+	reason[0] = '\0';
+	err = rt_raster_extent_add(state, raster, reason, sizeof(reason));
+
+	rt_raster_destroy(raster);
+	PG_FREE_IF_COPY(pgraster, 1);
+
+	if (err != ES_NONE)
+		elog(ERROR, "ST_RasterExtent: %s", reason);
+
+	PG_RETURN_POINTER(state);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_rasterExtent_combinefn);
+Datum
+RASTER_rasterExtent_combinefn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	rt_raster_extent_state *state1;
+	rt_raster_extent_state *state2;
+	char reason[128];
+
+	rtpg_require_agg_context(fcinfo, &aggcontext, __func__);
+
+	state1 = rtpg_extent_get_state(fcinfo, 0);
+	state2 = rtpg_extent_get_state(fcinfo, 1);
+
+	if (!state1 && !state2)
+		PG_RETURN_NULL();
+
+	/* The second argument can live in a shorter-lived memory context. */
+	if (!state1)
+		PG_RETURN_POINTER(rtpg_extent_alloc_state(aggcontext, state2));
+
+	if (!state2)
+		PG_RETURN_POINTER(state1);
+
+	reason[0] = '\0';
+	if (rt_raster_extent_merge(state1, state2, reason, sizeof(reason)) != ES_NONE)
+		elog(ERROR, "ST_RasterExtent: %s", reason);
+
+	PG_RETURN_POINTER(state1);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_rasterExtent_serialfn);
+Datum
+RASTER_rasterExtent_serialfn(PG_FUNCTION_ARGS)
+{
+	rt_raster_extent_state *state;
+	bytea *result;
+
+	rtpg_require_agg_context(fcinfo, NULL, __func__);
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	/*
+	 * Workers send this structure to the leader byte for byte.
+	 * Keep it fixed-size and free of pointers.
+	 */
+	state = (rt_raster_extent_state *)PG_GETARG_POINTER(0);
+	result = palloc(VARHDRSZ + sizeof(rt_raster_extent_state));
+	SET_VARSIZE(result, VARHDRSZ + sizeof(rt_raster_extent_state));
+	memcpy(VARDATA(result), state, sizeof(rt_raster_extent_state));
+	PG_RETURN_BYTEA_P(result);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_rasterExtent_deserialfn);
+Datum
+RASTER_rasterExtent_deserialfn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	bytea *serialized;
+	rt_raster_extent_state *state;
+
+	rtpg_require_agg_context(fcinfo, &aggcontext, __func__);
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	serialized = PG_GETARG_BYTEA_P(0);
+	if (VARSIZE_ANY_EXHDR(serialized) != sizeof(rt_raster_extent_state))
+	{
+		PG_FREE_IF_COPY(serialized, 0);
+		elog(ERROR, "RASTER_rasterExtent_deserialfn: Invalid serialized state size");
+	}
+
+	state = rtpg_extent_alloc_state(aggcontext, VARDATA_ANY(serialized));
+	PG_FREE_IF_COPY(serialized, 0);
+
+	PG_RETURN_POINTER(state);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_rasterExtent_finalfn);
+Datum
+RASTER_rasterExtent_finalfn(PG_FUNCTION_ARGS)
+{
+	rt_raster_extent_state *state;
+	LWGEOM *geom = NULL;
+	GSERIALIZED *gser;
+	size_t gser_size = 0;
+
+	rtpg_require_agg_context(fcinfo, NULL, __func__);
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	state = (rt_raster_extent_state *)PG_GETARG_POINTER(0);
+	if (rt_raster_extent_to_geom(state, &geom) != ES_NONE || !geom)
+		elog(ERROR, "ST_RasterExtent: cannot represent the grid extent in world coordinates");
+
+	gser = gserialized_from_lwgeom(geom, &gser_size);
+	lwgeom_free(geom);
+	SET_VARSIZE(gser, gser_size);
+	PG_RETURN_POINTER(gser);
 }

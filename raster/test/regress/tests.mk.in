@@ -99,6 +99,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_reclass \
 	$(top_srcdir)/raster/test/regress/rt_reclassexact \
 	$(top_srcdir)/raster/test/regress/rt_gdalwarp \
+	$(top_srcdir)/raster/test/regress/rt_resampletogrid \
 	$(top_srcdir)/raster/test/regress/rt_gdalcontour \
 	$(top_srcdir)/raster/test/regress/rt_asraster \
 	$(top_srcdir)/raster/test/regress/rt_asrasteragg \
@@ -140,7 +141,12 @@ RASTER_TEST_BUGS = \
 
 RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Basic \
+	$(top_srcdir)/raster/test/regress/loader/AppendBand \
 	$(top_srcdir)/raster/test/regress/loader/Projected \
+	$(top_srcdir)/raster/test/regress/loader/AppendWarpedBand \
+	$(top_srcdir)/raster/test/regress/loader/ProjectedWarp \
+	$(top_srcdir)/raster/test/regress/loader/WarpGrid \
+	$(top_srcdir)/raster/test/regress/loader/WarpResolution \
 	$(top_srcdir)/raster/test/regress/loader/OverviewNoPadding \
 	$(top_srcdir)/raster/test/regress/loader/SourceOverview \
 	$(top_srcdir)/raster/test/regress/loader/IfNotExists \
