@@ -1,0 +1,30 @@
+antimeridian|2|3
+pole|2|3
+arcs|2|2|2|3
+dimensions|GEOMETRYCOLLECTION ZM (POINT ZM (9 9 12 20),POINT ZM (9 9 13 30))
+dimensions|GEOMETRYCOLLECTION ZM (POINT ZM EMPTY)
+nulls|t|t|t|t
+srid|4269
+ERROR:  ARRAY2LWGEOM: Operation on mixed SRID geometries Point 4269 != 4326
+ERROR:  Geography clustering requires matching Z and M dimensions
+ERROR:  Geography clustering tolerance must be finite and non-negative
+ERROR:  Geography clustering tolerance must be finite and non-negative
+ERROR:  Geography clustering tolerance must be constant within each group
+threshold-order|t
+member-order|t
+within-win|1|t|{1}
+within-win|1|f|{2,3,4}
+within-win|1|f|{5}
+within-win|1|f|{6}
+within-win|2|f|{2}
+within-win|2|f|{4}
+within-win|3|t|{1,2}
+intersecting-win|1|f|{1,2,3}|2
+intersecting-win|1|f|{4}|1
+intersecting-win|1|t|{5}|0
+intersecting-win|2|f|{1}|1
+intersecting-win|2|f|{3}|1
+ERROR:  Geography clustering tolerance must be finite and non-negative
+ERROR:  Geography clustering tolerance must be finite and non-negative
+ERROR:  Geography clustering tolerance must be constant within each group
+ERROR:  Geography clustering requires matching SRIDs (4269 and 4326)

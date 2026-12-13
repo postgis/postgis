@@ -179,6 +179,18 @@ ORDER BY id;</programlisting>
             <funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef>
             <paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geometry[]</type> <parameter>geoms</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geography set</type> <parameter>g</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterIntersecting</function></funcdef>
+            <paramdef><type>geography[]</type> <parameter>geogs</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -194,6 +206,14 @@ ORDER BY id;</programlisting>
         <para>Use <xref linkend="ST_ClusterIntersectingWin"/> to assign
         a cluster ID to each row and aggregate other columns by that ID.</para>
 
+        <para>The geography overloads use the spheroidal distance and tolerance
+        of <xref linkend="ST_Intersects"/> for geography.</para>
+        <para>The geography overloads accept a set of geography values or a
+        geography array. Inputs must have the same SRID and coordinate
+        dimensionality. Clustering uses longitude and latitude and preserves
+        Z and M values in the returned geography collections. Null inputs are
+        ignored and empty values each form a singleton cluster.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography overloads.</para>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
       </refsection>
 
@@ -238,6 +258,10 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
             <funcdef>integer <function>ST_ClusterIntersectingWin</function></funcdef>
             <paramdef><type>geometry winset </type> <parameter>geom</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>integer <function>ST_ClusterIntersectingWin</function></funcdef>
+            <paramdef><type>geography winset</type> <parameter>geog</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -246,6 +270,10 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
 
         <para>A window function that builds connected clusters of geometries that intersect. It is possible to traverse all geometries in a cluster without leaving the cluster. The return value is the cluster number that the geometry argument participates in, or null for null inputs.</para>
 
+        <para>Geographies in each partition must have the same SRID.
+        Two geographies are connected if <xref linkend="ST_Intersects"/> returns true.
+        Each empty geography forms its own cluster. Cluster numbers are local to the partition.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography support.</para>
         <para role="availability" conformance="3.4.0">Availability: 3.4.0</para>
       </refsection>
 
@@ -296,6 +324,24 @@ ORDER BY min(id);</programlisting>
  {30}
 (2 rows)
 </screen>
+        <para>The first two arcs intersect at the antimeridian. The third is separate.
+        Group the rows by cluster number and shift the longitudes for display.</para>
+        <programlisting language="sql" role="example-test">WITH input(id, geog) AS (
+  VALUES (1, 'LINESTRING(179 0,-179 0)'::geography),
+         (2, 'LINESTRING(180 -1,180 1)'::geography),
+         (3, 'LINESTRING(-178 0,-177 1)'::geography)
+), clustered AS (
+  SELECT id, geog, ST_ClusterIntersectingWin(geog) OVER () AS cid FROM input
+)
+SELECT array_agg(id ORDER BY id) AS members,
+       ST_Collect(ST_ShiftLongitude(geog::geometry) ORDER BY id) AS cluster
+FROM clustered GROUP BY cid ORDER BY min(id);</programlisting>
+        <screen role="visual-primary text-primary visual-output-only psql-expanded" xml:id="clusterintersectingwin-geography">-[ RECORD 1 ]-------------------------------------------
+members | {1,2}
+cluster | MULTILINESTRING((179 0,181 0),(180 -1,180 1))
+-[ RECORD 2 ]-------------------------------------------
+members | {3}
+cluster | MULTILINESTRING((182 0,183 1))</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
@@ -643,6 +689,21 @@ ORDER BY cid;</programlisting>
             <paramdef><type>geometry set </type> <parameter>g</parameter></paramdef>
             <paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geometry[]</type> <parameter>geoms</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geography set</type> <parameter>g</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
+          <funcprototype>
+            <funcdef>geography[] <function>ST_ClusterWithin</function></funcdef>
+            <paramdef><type>geography[]</type> <parameter>geogs</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -654,10 +715,20 @@ ORDER BY cid;</programlisting>
         Clustering partitions the input geometries into sets
         in which each geometry is within the specified <parameter>distance</parameter>
         of at least one other geometry in the same cluster.
-        Distances are Cartesian distances in the units of the SRID.
+        For geometry, distances are Cartesian distances in the units of the SRID.
         </para>
-        <para>ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
+        <para>For geometry, ST_ClusterWithin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
 
+        <para>The geography overloads use spheroidal distances in meters.
+        Supply a finite, non-negative distance that is constant within each
+        group. Points on the same geographic coordinates have zero distance,
+        even if their Z or M values differ.</para>
+        <para>The geography overloads accept a set of geography values or a
+        geography array. Inputs must have the same SRID and coordinate
+        dimensionality. Clustering uses longitude and latitude and preserves
+        Z and M values in the returned geography collections. Null inputs are
+        ignored and empty values each form a singleton cluster.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography overloads.</para>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
         <para>&curve_support;</para>
       </refsection>
@@ -676,6 +747,31 @@ SELECT unnest(ST_ClusterWithin(geom, 1.4)) FROM testdata;
 </programlisting>
 <screen role="visual-primary text-primary">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
 GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
+        <para>Two points across the antimeridian form one geography cluster at
+        25 km; a third point farther north forms another. Longitudes are shifted
+        only in the output to show the clusters together on the map.</para>
+        <programlisting language="sql" role="example-test">WITH points AS (
+  SELECT ARRAY['POINT(179.95 0)'::geography,
+               'POINT(-179.95 0.03)'::geography,
+               'POINT(-179.9 1)'::geography] AS g
+)
+SELECT ST_ShiftLongitude(c::geometry) AS cluster
+FROM points CROSS JOIN LATERAL unnest(ST_ClusterWithin(g, 25000)) AS c
+ORDER BY ST_NumGeometries(c::geometry) DESC;</programlisting>
+        <screen role="visual-primary text-primary visual-output-only" xml:id="clusterwithin-geography-antimeridian">GEOMETRYCOLLECTION(POINT(179.95 0),POINT(180.05 0.03))
+GEOMETRYCOLLECTION(POINT(180.1 1))</screen>
+        <para>Reducing the distance to 5 km separates all three points.</para>
+        <programlisting language="sql" role="example-test">WITH points AS (
+  SELECT ARRAY['POINT(179.95 0)'::geography,
+               'POINT(-179.95 0.03)'::geography,
+               'POINT(-179.9 1)'::geography] AS g
+)
+SELECT cardinality(ST_ClusterWithin(g, 25000)) AS clusters_25km,
+       cardinality(ST_ClusterWithin(g, 5000)) AS clusters_5km
+FROM points;</programlisting>
+        <screen> clusters_25km | clusters_5km
+---------------+--------------
+             2 |            3</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
@@ -703,6 +799,11 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
             <paramdef><type>geometry winset </type> <parameter>geom</parameter></paramdef>
             <paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>integer <function>ST_ClusterWithinWin</function></funcdef>
+            <paramdef><type>geography winset</type> <parameter>geog</parameter></paramdef>
+            <paramdef><type>float8</type> <parameter>distance</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -713,9 +814,15 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
         Clustering partitions the geometries into sets
         in which each geometry is within the specified <varname>distance</varname>
         of at least one other geometry in the same cluster.
-        Distances are Cartesian distances in the units of the SRID.
+        For geometry, distances are Cartesian distances in the units of the SRID.
         </para>
-        <para>ST_ClusterWithinWin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
+        <para>For geometry, ST_ClusterWithinWin is equivalent to running <xref linkend="ST_ClusterDBSCAN"/> with <code>minpoints =&gt; 0</code>.</para>
+        <para>For geography, distances are measured in meters on the spheroid.
+        Within a partition, use one SRID and a single finite, non-negative distance.
+        A chain of neighboring pairs forms one cluster even when its endpoints
+        are farther apart than the distance. A null input returns null.
+        Each empty geography forms its own cluster.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0 geography support.</para>
         <para role="availability" conformance="3.4.0">Availability: 3.4.0</para>
         <para>&curve_support;</para>
 
@@ -743,6 +850,24 @@ FROM testdata;</programlisting>
   3 | LINESTRING(6 6,7 7)            |       1
   4 | LINESTRING(0 0,-1 -1)          |       0
   5 | POLYGON((0 0,4 0,4 4,0 4,0 0)) |       0</screen>
+        <para>Each neighboring pair in this chain is within 1,200 meters, including across the antimeridian. The endpoints are farther apart but share a cluster.</para>
+        <programlisting language="sql" role="example-test">WITH input(id, geog) AS (
+  VALUES (1, 'POINT(179.99 0)'::geography),
+         (2, 'POINT(180 0)'::geography),
+         (3, 'POINT(-179.99 0)'::geography),
+         (4, 'POINT(-179.97 0.02)'::geography)
+), clustered AS (
+  SELECT id, geog, ST_ClusterWithinWin(geog, 1200) OVER () AS cid FROM input
+)
+SELECT array_agg(id ORDER BY id) AS members,
+       ST_Collect(ST_ShiftLongitude(geog::geometry) ORDER BY id) AS cluster
+FROM clustered GROUP BY cid ORDER BY min(id);</programlisting>
+        <screen role="visual-primary text-primary visual-output-only psql-expanded" xml:id="clusterwithinwin-geography">-[ RECORD 1 ]-------------------------------------------
+members | {1,2,3}
+cluster | MULTIPOINT((179.99 0),(180 0),(180.01 0))
+-[ RECORD 2 ]-------------------------------------------
+members | {4}
+cluster | MULTIPOINT((180.03 0.02))</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
