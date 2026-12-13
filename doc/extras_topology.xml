@@ -5031,6 +5031,35 @@ replace the old one see <xref linkend="clearTopoGeom"/>.
 			</refsection>
 			<refsection>
 				<title>Examples</title>
+                <para>Reuse a street endpoint while refusing to split the
+                street at an interior point. The protected call raises an error,
+                leaving the single edge unchanged.</para>
+                <programlisting>BEGIN;
+SELECT topology.CreateTopology('protected_streets');
+CREATE TABLE protected_features (name text);
+SELECT topology.AddTopoGeometryColumn('protected_streets', 'public',
+  'protected_features', 'tg', 'POINT');
+SELECT topology.TopoGeo_AddLineString('protected_streets',
+  'LINESTRING(0 0,10 0)'::geometry, 0);
+SELECT ST_AsText(topology.toTopoGeom('POINT(0 0)'::geometry,
+  'protected_streets', 1, 0, false)::geometry);
+SAVEPOINT before_refusal;
+SELECT topology.toTopoGeom('POINT(5 0)'::geometry,
+  'protected_streets', 1, 0, false);
+ROLLBACK TO before_refusal;
+SELECT count(*) FROM protected_streets.edge_data;
+ROLLBACK;</programlisting>
+                <screen>MULTIPOINT((0 0))
+ERROR: Geometry cannot be represented using only existing topology primitives
+1</screen>
+                <para>The point in the middle of the street would require a
+                split; a point at an existing endpoint can reuse its node.</para>
+                <programlisting language="sql">SELECT
+  'LINESTRING(0 0,10 0)'::geometry AS street,
+  'POINT(0 0)'::geometry AS endpoint,
+  'POINT(5 0)'::geometry AS split_point;</programlisting>
+                <screen xml:id="totopogeom-existing-example" role="visual-primary visual-output-only text-primary">LINESTRING(0 0,10 0) | POINT(0 0) | POINT(5 0)</screen>
+
 				<para>This is a full self-contained workflow</para>
 				<para>Create the topology without allowing any tolerance.</para>
 				<programlisting>SELECT topology.CreateTopology('topo_boston_test', 2249);</programlisting>

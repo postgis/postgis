@@ -36,6 +36,10 @@ SELECT label, GetTopoGeomElementArray(tg, true)
 FROM reused WHERE label = 'collection with duplicate point';
 SELECT 'empty', ST_IsEmpty(toTopoGeom('LINESTRING EMPTY'::geometry,
   'tt_existing', 1, 0, false)::geometry);
+-- Reuse follows the ordinary snap rule and returns the same represented line.
+SELECT 'snap matches ordinary conversion', ST_Equals(
+  toTopoGeom('LINESTRING(0.05 0,19.95 0)'::geometry, 'tt_existing', 1, 0.1, false)::geometry,
+  toTopoGeom('LINESTRING(0.05 0,19.95 0)'::geometry, 'tt_existing', 1, 0.1, true)::geometry);
 SELECT 'primitives unchanged on success', p.contents = o.contents
 FROM primitive_state p CROSS JOIN original_primitives o;
 
@@ -48,6 +52,7 @@ CREATE TEMP TABLE original_membership AS SELECT contents FROM membership_state;
 
 -- Reject an edge split, a new edge between existing nodes, an off-edge
 -- repair, a collapsed line, a missing face and a late mismatch in a collection.
+SELECT toTopoGeom('POINT(0.05 0)'::geometry, 'tt_existing', 1, 0, false);
 SELECT toTopoGeom('POINT(5 0)'::geometry, 'tt_existing', 1, 0, false);
 SELECT toTopoGeom('LINESTRING(2 0,8 0)'::geometry, 'tt_existing', 1, 0, false);
 SELECT toTopoGeom('LINESTRING(0 0,0 10)'::geometry, 'tt_existing', 1, 0, false);
