@@ -248,6 +248,7 @@ DECLARE
 	carrier RECORD;
 	domain_constraint_row RECORD;
 	domain_default_row RECORD;
+	needs_domain_membership boolean := false;
 	default_row RECORD;
 	trigger_row RECORD;
 	trigger_child_row RECORD;
@@ -275,6 +276,8 @@ DECLARE
 	lock_pass integer;
 	prior_current_user text := current_user;
 	prior_session_user text := session_user;
+	can_switch_role boolean := true;
+	replaced_grantors text[];
 	prior_extra_float_digits text;
 	prior_datestyle text;
 	prior_timezone text;
@@ -317,6 +320,17 @@ BEGIN
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 		RETURN;
 	END IF;
+
+	-- pgextwlist switches to a superuser for the extension script, in a
+	-- context where PostgreSQL forbids changing role. Probe by reassigning
+	-- the existing role setting locally. If refused, replay grants as the
+	-- script role, which PostgreSQL records as grants by the view owner.
+	BEGIN
+		PERFORM pg_catalog.set_config('role', pg_catalog.current_setting('role'), true);
+	EXCEPTION
+		WHEN insufficient_privilege THEN
+			can_switch_role := false;
+	END;
 
 	-- Pin lossless session formatting GUCs across the text round-trip so sibling
 	-- float8, timestamptz, date, interval, and XML fragment fields inside user
@@ -1031,10 +1045,34 @@ BEGIN
 			domain_constraint_row.constraint_name);
 	END LOOP;
 
+	-- PostgreSQL 12 requires a domain to belong to the updating extension
+	-- for ALTER DOMAIN ... DEFAULT (PostgreSQL commit 6b71c925cb).
+	-- Add standalone domains only until their defaults have been restored.
+	-- The upgrade helper itself is an extension member only in an extension
+	-- update. Plain SQL upgrades need no membership changes.
+	IF server_ver < 130000 THEN
+		SELECT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+			WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+			  AND d.objid = pg_catalog.to_regprocedure(
+				  '_postgis_topology_upgrade_user_type_attribute(text,text,text,text,text)')
+			  AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND d.deptype = 'e' AND e.extname = 'postgis_topology'
+		) INTO needs_domain_membership;
+	END IF;
+
 	-- Capture and drop domain DEFAULTs on contained_types.
 	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
 		'schema_name', ns.nspname,
 		'domain_name', typ.typname,
+		'attach', needs_domain_membership AND NOT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend d
+			WHERE d.classid = 'pg_catalog.pg_type'::regclass
+			  AND d.objid = typ.oid
+			  AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+			  AND d.deptype = 'e'
+		),
 		'default_expression', pg_catalog.pg_get_expr(typ.typdefaultbin, 0))
 		ORDER BY ns.nspname, typ.typname)
 	INTO domain_default_rows
@@ -1047,8 +1085,12 @@ BEGIN
 	FOR domain_default_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_default_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text)
+		AS d(schema_name text, domain_name text, attach boolean)
 	LOOP
+		IF domain_default_row.attach THEN
+			EXECUTE pg_catalog.format('ALTER EXTENSION postgis_topology ADD DOMAIN %I.%I',
+				domain_default_row.schema_name, domain_default_row.domain_name);
+		END IF;
 		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I DROP DEFAULT',
 			domain_default_row.schema_name, domain_default_row.domain_name);
 	END LOOP;
@@ -1698,11 +1740,15 @@ BEGIN
 	FOR domain_default_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_default_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text, default_expression text)
+		AS d(schema_name text, domain_name text, default_expression text, attach boolean)
 	LOOP
 		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I SET DEFAULT %s',
 			domain_default_row.schema_name, domain_default_row.domain_name,
 			domain_default_row.default_expression);
+		IF domain_default_row.attach THEN
+			EXECUTE pg_catalog.format('ALTER EXTENSION postgis_topology DROP DOMAIN %I.%I',
+				domain_default_row.schema_name, domain_default_row.domain_name);
+		END IF;
 	END LOOP;
 
 	FOR default_row IN
@@ -2148,7 +2194,7 @@ BEGIN
 			END LOOP;
 		END IF;
 
-		IF view_row.owner_name IS DISTINCT FROM current_user THEN
+		IF can_switch_role AND view_row.owner_name IS DISTINCT FROM current_user THEN
 			EXECUTE pg_catalog.format('SET ROLE %I', view_row.owner_name);
 		END IF;
 		IF view_row.acl IS NULL THEN
@@ -2223,6 +2269,7 @@ BEGIN
 			END IF;
 		END IF;
 
+		replaced_grantors := ARRAY[]::text[];
 		IF view_row.acl IS NOT NULL AND view_row.acl <> '{}' THEN
 			FOR view_acl_row IN
 				WITH RECURSIVE parsed_acl AS (
@@ -2274,8 +2321,10 @@ BEGIN
 				FROM ordered_acl
 				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
 			LOOP
-				IF view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
+				IF can_switch_role AND view_acl_row.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_row.grantor_name);
+				ELSIF NOT can_switch_role AND view_acl_row.grantor_name <> view_row.owner_name THEN
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_row.grantor_name);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s ON %I.%I TO %s%s',
 					view_acl_row.privilege_type, view_row.schema_name, view_row.view_name,
@@ -2346,8 +2395,10 @@ BEGIN
 				FROM ordered_acl
 				ORDER BY depth, is_grantable DESC, grantor_name, grantee_sql, privilege_type
 			LOOP
-				IF view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
+				IF can_switch_role AND view_acl_entry.grantor_name IS DISTINCT FROM current_user THEN
 					EXECUTE pg_catalog.format('SET ROLE %I', view_acl_entry.grantor_name);
+				ELSIF NOT can_switch_role AND view_acl_entry.grantor_name <> view_row.owner_name THEN
+					replaced_grantors := pg_catalog.array_append(replaced_grantors, view_acl_entry.grantor_name);
 				END IF;
 				EXECUTE pg_catalog.format('GRANT %s (%I) ON %I.%I TO %s%s',
 					view_acl_entry.privilege_type, view_acl_row.column_name,
@@ -2362,6 +2413,15 @@ BEGIN
 				END IF;
 			END LOOP;
 		END LOOP;
+
+		IF pg_catalog.cardinality(replaced_grantors) > 0 THEN
+			RAISE WARNING 'Privileges on % were re-granted by the owner because role switching is unavailable (for example, under pgextwlist). Original grantors: %.',
+				pg_catalog.format('%I.%I', view_row.schema_name, view_row.view_name),
+				(SELECT pg_catalog.string_agg(DISTINCT pg_catalog.quote_ident(grantor), ', '
+					ORDER BY pg_catalog.quote_ident(grantor))
+				FROM pg_catalog.unnest(replaced_grantors) AS g(grantor))
+				USING HINT = 'After the upgrade, replace the affected owner grants with grants made by their original grantors to restore delegation.';
+		END IF;
 
 		IF view_row.comment IS NOT NULL THEN
 			EXECUTE pg_catalog.format('COMMENT ON %s %I.%I IS %L',
