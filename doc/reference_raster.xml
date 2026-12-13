@@ -9785,6 +9785,7 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                             <listitem>
                                 <para>
                                     Possible values are INTERSECTION (default), UNION, FIRST (default for one raster variants), SECOND, LAST, CUSTOM.
+                                    UNION returns an error if the resulting extent exceeds 65535 pixels on either axis.
                                 </para>
                             </listitem>
                         </varlistentry>
@@ -10233,6 +10234,7 @@ WHERE t1.rid = 1
                                     <listitem>
                                         <para>
                                             <varname>UNION</varname> - The extent of the new raster is the union of the two rasters.
+                                            An extent exceeding 65535 pixels on either axis raises an error.
                                         </para>
                                     </listitem>
                                     <listitem>
