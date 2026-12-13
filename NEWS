@@ -280,6 +280,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           as its shell, or nearer (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
+ - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
+          to a different band and report band 256 correctly in ST_BandMetaData
+          (reported by Bborie Park; fixed by Darafei Praliaskouski)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei

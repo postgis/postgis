@@ -468,7 +468,7 @@ void rt_band_init_value(rt_band band, double initval);
  * @param hasnodata : indicates if the band has nodata value
  * @param nodataval : the nodata value, will be appropriately
  *                    truncated to fit the pixtype size.
- * @param bandNum   : 0-based band number in the external file
+ * @param bandNum   : 0-based band number in the external file (0..255)
  *                    to associate this band with.
  * @param path      : NULL-terminated path string pointing to the file
  *                    containing band data. The string will NOT be
@@ -483,7 +483,7 @@ rt_band rt_band_new_offline(uint16_t width,
 			    rt_pixtype pixtype,
 			    uint32_t hasnodata,
 			    double nodataval,
-			    uint8_t bandNum,
+			    int32_t bandNum,
 			    const char *path);
 
 /**
@@ -493,7 +493,7 @@ rt_band rt_band_new_offline(uint16_t width,
  * @param height    : number of pixel rows
  * @param hasnodata : indicates if the band has nodata value
  * @param nodataval : the nodata value, will be appropriately
- * @param bandNum   : 1-based band number in the external file
+ * @param bandNum   : 1-based band number in the external file (1..256)
  *                    to associate this band with.
  * @param path      : NULL-terminated path string pointing to the file
  *                    containing band data. The string will NOT be
@@ -508,7 +508,7 @@ rt_band rt_band_new_offline_from_path(uint16_t width,
 				      uint16_t height,
 				      int hasnodata,
 				      double nodataval,
-				      uint8_t bandNum,
+				      int32_t bandNum,
 				      const char *path,
 				      int force);
 
