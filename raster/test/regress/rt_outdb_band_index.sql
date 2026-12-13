@@ -22,12 +22,16 @@ BEGIN
 		);
 		IF method = 'path' THEN
 			rast := ST_SetBandPath(rast, 1, path, band_index);
+		ELSIF method = 'pathforce' THEN
+			rast := ST_SetBandPath(rast, 1, path, band_index, true);
 		ELSE
 			rast := ST_SetBandIndex(rast, 1, band_index);
 		END IF;
 	END IF;
 
-	RETURN ST_Value(rast, 1, 1, 1)::text;
+	RETURN ST_Value(rast, 1, 1, 1)::text || ':' || (
+		SELECT outdbbandnum::text FROM ST_BandMetaData(rast, 1)
+	);
 EXCEPTION WHEN OTHERS THEN
 	IF SQLERRM LIKE '%outside the supported range%' THEN
 		RETURN 'rejected';
@@ -41,6 +45,6 @@ SELECT method, band_index, pg_temp.outdb_band_index_test(
 	band_index,
 	(:'regdir' || '/../raster/test/regress/loader/OutDBBandIndex257.tif')::text
 )
-FROM (VALUES ('add'), ('path'), ('setindex')) AS methods(method)
+FROM (VALUES ('add'), ('path'), ('pathforce'), ('setindex')) AS methods(method)
 CROSS JOIN (VALUES (1), (256), (257)) AS indexes(band_index)
 ORDER BY method, band_index;
