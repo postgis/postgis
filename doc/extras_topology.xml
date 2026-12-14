@@ -2048,6 +2048,14 @@ data changes committed by other sessions (or updates queried from
 
                 <para><varname>useslargeids</varname> optional, defaults to false. If true, the topology will be created to support large ids (int8) for topology and primitive ids.</para>
 
+                <para>Face references in <varname>node</varname> and <varname>edge_data</varname>
+                are checked at the end of each statement by default. Within a transaction,
+                use <code>SET CONSTRAINTS</code> with the schema-qualified constraint names
+                <varname>face_exists</varname>, <varname>left_face_exists</varname>, and
+                <varname>right_face_exists</varname> to defer these checks until commit.
+                The PostGIS Topology extension upgrade also makes these standard constraints
+                deferrable on existing topologies.</para>
+
                 <para>This is similar to the SQL/MM <xref linkend="ST_InitTopoGeo"/> but has more functionality.</para>
 
                 <!-- use this format if new function -->
@@ -2727,6 +2735,16 @@ Existing edges and faces may be split as a consequence of the load.
 The input geometry SRID must match the SRID of the topology.
                 </para>
 
+                <para>
+To load several geometries into a populated topology as one batch, call this
+function within a transaction. When the standard face foreign keys are
+deferrable, use <command>SET CONSTRAINTS</command> to check them at commit.
+A foreign-key violation at commit rolls back the batch.
+The loader still updates edges and faces incrementally as it processes the
+input. For bulk construction of an empty topology, see
+<xref linkend="ST_CreateTopoGeo"/>.
+                </para>
+
                 <note><para>
 Updating statistics about topologies being loaded via this function is
 up to caller, see <xref linkend="Topology_StatsManagement"/>.
@@ -2738,6 +2756,21 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
+
+            <refsection>
+                <title>Examples</title>
+                <para>
+Load geometries from a staging table into the existing
+<varname>city_topo</varname> topology in a single transaction.
+                </para>
+                <programlisting>BEGIN;
+SET CONSTRAINTS city_topo.face_exists,
+                city_topo.left_face_exists,
+                city_topo.right_face_exists DEFERRED;
+SELECT topology.TopoGeo_LoadGeometry('city_topo', geom)
+FROM staging_geometries;
+COMMIT;</programlisting>
+            </refsection>
 
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
