@@ -106,7 +106,7 @@ test_lwgeom_voronoi_diagram_expected_empty(void)
 static int
 clean_geos_triangulate_suite(void)
 {
-	finishGEOS();
+	lwgeom_geos_finish();
 	return 0;
 }
 

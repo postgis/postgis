@@ -1753,19 +1753,19 @@ _lwt_lines_geos_equal(const LWLINE *a, const LWLINE *b)
 	GEOSGeometry *ga, *gb;
 	int eq;
 
-	initGEOS(lwnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwnotice);
 	ga = LWGEOM2GEOS(lwline_as_lwgeom(a), 0);
 	if (!ga)
 		return false;
 	gb = LWGEOM2GEOS(lwline_as_lwgeom(b), 0);
 	if (!gb)
 	{
-		GEOSGeom_destroy(ga);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), ga);
 		return false;
 	}
-	eq = GEOSEquals(ga, gb);
-	GEOSGeom_destroy(ga);
-	GEOSGeom_destroy(gb);
+	eq = GEOSEquals_r(lwgeom_geos_context(), ga, gb);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), ga);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), gb);
 	return eq == 1;
 }
 
@@ -2134,16 +2134,16 @@ _lwt_MotionPolyRelatesDisjoint(const GEOSGeometry *motion_poly_g, const LWGEOM *
 		return -1;
 	}
 
-	relate = GEOSRelate(motion_poly_g, geom_g);
-	GEOSGeom_destroy(geom_g);
+	relate = GEOSRelate_r(lwgeom_geos_context(), motion_poly_g, geom_g);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geom_g);
 	if (!relate)
 	{
 		lwerror("GEOSRelate error: %s", lwgeom_geos_errmsg);
 		return -1;
 	}
 
-	match = GEOSRelatePatternMatch(relate, pattern);
-	GEOSFree(relate);
+	match = GEOSRelatePatternMatch_r(lwgeom_geos_context(), relate, pattern);
+	GEOSFree_r(lwgeom_geos_context(), relate);
 	if (match == 2)
 	{
 		lwerror("GEOSRelatePatternMatch error: %s", lwgeom_geos_errmsg);
@@ -2287,7 +2287,7 @@ _lwt_MotionPolyToGEOS(LWGEOM *motion_poly, GEOSGeometry **out_g, GBOX *out_box, 
 			if (lwgeom_calculate_gbox_cartesian(target, out_box) == LW_SUCCESS && out_has_box)
 				*out_has_box = true;
 		}
-		initGEOS(lwnotice, lwgeom_geos_error);
+		lwgeom_geos_init(lwnotice);
 		*out_g = LWGEOM2GEOS(target, 0);
 		if (!*out_g)
 		{
@@ -2482,7 +2482,7 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 		if (!_lwt_ComputeChangedEdgeBoxes(oldedge->points, newedge->points, NULL, NULL, &mbox))
 		{
 			if (motion_poly_g)
-				GEOSGeom_destroy(motion_poly_g);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 			return 0;
 		}
 	}
@@ -2497,7 +2497,7 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 		if (motion_range)
 			ptarray_free(motion_range);
 		if (motion_poly_g)
-			GEOSGeom_destroy(motion_poly_g);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
@@ -2572,7 +2572,7 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 		LWDEBUGF(1, "lwt_be_getEdgeWithinBox2D returned %" PRIu64 " edges", numedges);
 		if (numedges == UINT64_MAX)
 		{
-			GEOSGeom_destroy(motion_poly_g);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 			PGTOPO_BE_ERROR();
 			return -1;
 		}
@@ -2624,7 +2624,7 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 	}
 
 	if (motion_poly_g)
-		GEOSGeom_destroy(motion_poly_g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 	return status;
 }
 
@@ -2711,12 +2711,12 @@ _lwt_EdgeMoveWillHitStagedEdges(LWLINE *oldedge, LWLINE *newedge, LWLINE **stage
 		    _lwt_MotionPolyRelatesDisjoint(motion_poly_g, lwline_as_lwgeom(staged_edges[i]), "FF*F*****");
 		if (collision != 0)
 		{
-			GEOSGeom_destroy(motion_poly_g);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 			return collision;
 		}
 	}
 
-	GEOSGeom_destroy(motion_poly_g);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
 	return 0;
 }
 
@@ -5592,12 +5592,12 @@ _lwt_shell_contains_point(const POINTARRAY *shell, const GEOSPreparedGeometry *p
 
 #if POSTGIS_GEOS_VERSION >= 31200
 	{
-		int res = GEOSPreparedContainsXY(prep_shell, pt->x, pt->y);
+		int res = GEOSPreparedContainsXY_r(lwgeom_geos_context(), prep_shell, pt->x, pt->y);
 		if (res == 1)
 			return LW_INSIDE;
 		if (res == 0)
 		{
-			res = GEOSPreparedIntersectsXY(prep_shell, pt->x, pt->y);
+			res = GEOSPreparedIntersectsXY_r(lwgeom_geos_context(), prep_shell, pt->x, pt->y);
 			if (res == 1)
 				return LW_BOUNDARY;
 			if (res == 0)
@@ -5607,29 +5607,29 @@ _lwt_shell_contains_point(const POINTARRAY *shell, const GEOSPreparedGeometry *p
 	}
 #else
 	{
-		GEOSCoordSequence *gseq = GEOSCoordSeq_create(1, 2);
+		GEOSCoordSequence *gseq = GEOSCoordSeq_create_r(lwgeom_geos_context(), 1, 2);
 		GEOSGeometry *gpt;
 		int res;
 
 		if (!gseq)
 			return LW_OUTSIDE;
-		GEOSCoordSeq_setXY(gseq, 0, pt->x, pt->y);
-		gpt = GEOSGeom_createPoint(gseq);
+		GEOSCoordSeq_setXY_r(lwgeom_geos_context(), gseq, 0, pt->x, pt->y);
+		gpt = GEOSGeom_createPoint_r(lwgeom_geos_context(), gseq);
 		if (!gpt)
 		{
-			GEOSCoordSeq_destroy(gseq);
+			GEOSCoordSeq_destroy_r(lwgeom_geos_context(), gseq);
 			return LW_OUTSIDE;
 		}
-		res = GEOSPreparedContains(prep_shell, gpt);
+		res = GEOSPreparedContains_r(lwgeom_geos_context(), prep_shell, gpt);
 		if (res == 1)
 		{
-			GEOSGeom_destroy(gpt);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gpt);
 			return LW_INSIDE;
 		}
 		if (res == 0)
 		{
-			res = GEOSPreparedIntersects(prep_shell, gpt);
-			GEOSGeom_destroy(gpt);
+			res = GEOSPreparedIntersects_r(lwgeom_geos_context(), prep_shell, gpt);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gpt);
 			if (res == 1)
 				return LW_BOUNDARY;
 			if (res == 0)
@@ -5637,7 +5637,7 @@ _lwt_shell_contains_point(const POINTARRAY *shell, const GEOSPreparedGeometry *p
 		}
 		else
 		{
-			GEOSGeom_destroy(gpt);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gpt);
 		}
 		return LW_OUTSIDE;
 	}
@@ -5823,7 +5823,7 @@ _lwt_get_hole_geos(const LWT_TOPOLOGY *topo,
 {
 	if (!*geos_initialized)
 	{
-		initGEOS(lwnotice, lwgeom_geos_error);
+		lwgeom_geos_init(lwnotice);
 		*geos_initialized = LW_TRUE;
 	}
 	if (!hole_geos[idx])
@@ -6028,41 +6028,44 @@ _lwt_check_hole_pairs(const LWT_TOPOLOGY *topo,
 							ok = LW_FALSE;
 							break;
 						}
-						rel = GEOSRelate(ga, gb);
+						rel = GEOSRelate_r(lwgeom_geos_context(), ga, gb);
 						if (!rel || rel[0] != 'F' || rel[1] != 'F' || rel[3] != 'F' ||
 						    (rel[4] != 'F' && rel[4] != '0'))
 						{
 							if (rel)
-								GEOSFree(rel);
+								GEOSFree_r(lwgeom_geos_context(), rel);
 							ok = LW_FALSE;
 							break;
 						}
 						if (rel[4] == '0')
 						{
-							GEOSGeometry *inter = GEOSIntersection(ga, gb);
+							GEOSGeometry *inter =
+							    GEOSIntersection_r(lwgeom_geos_context(), ga, gb);
 							uint64_t r1, r2;
 
-							if (!inter || GEOSGeomTypeId(inter) != GEOS_POINT)
+							if (!inter || GEOSGeomTypeId_r(lwgeom_geos_context(), inter) !=
+									  GEOS_POINT)
 							{
 								if (inter)
-									GEOSGeom_destroy(inter);
-								GEOSFree(rel);
+									GEOSGeom_destroy_r(lwgeom_geos_context(),
+											   inter);
+								GEOSFree_r(lwgeom_geos_context(), rel);
 								ok = LW_FALSE;
 								break;
 							}
-							GEOSGeom_destroy(inter);
+							GEOSGeom_destroy_r(lwgeom_geos_context(), inter);
 
 							r1 = _lwt_dsu_find(dsu_parent, i + 1);
 							r2 = _lwt_dsu_find(dsu_parent, j + 1);
 							if (r1 == r2)
 							{
-								GEOSFree(rel);
+								GEOSFree_r(lwgeom_geos_context(), rel);
 								ok = LW_FALSE;
 								break;
 							}
 							dsu_parent[r2] = r1;
 						}
-						GEOSFree(rel);
+						GEOSFree_r(lwgeom_geos_context(), rel);
 					}
 				}
 				else
@@ -6083,7 +6086,7 @@ _lwt_check_hole_pairs(const LWT_TOPOLOGY *topo,
 		for (i = 0; i < nholes; ++i)
 		{
 			if (hole_geos[i])
-				GEOSGeom_destroy(hole_geos[i]);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), hole_geos[i]);
 		}
 		lwfree(hole_geos);
 	}
@@ -6476,11 +6479,11 @@ _lwt_get_face_geometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid, bool shell_only)
 					    .nrings = 1,
 					    .maxrings = 1};
 
-					initGEOS(lwnotice, lwgeom_geos_error);
+					lwgeom_geos_init(lwnotice);
 					geos_initialized = LW_TRUE;
 					geos_shell = LWGEOM2GEOS((const LWGEOM *)&shell_poly, 0);
 					if (geos_shell)
-						prep_shell = GEOSPrepare(geos_shell);
+						prep_shell = GEOSPrepare_r(lwgeom_geos_context(), geos_shell);
 					if (!prep_shell)
 						direct_construction_failed = LW_TRUE;
 				}
@@ -6511,9 +6514,9 @@ _lwt_get_face_geometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid, bool shell_only)
 				}
 
 				if (prep_shell)
-					GEOSPreparedGeom_destroy(prep_shell);
+					GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), prep_shell);
 				if (geos_shell)
-					GEOSGeom_destroy(geos_shell);
+					GEOSGeom_destroy_r(lwgeom_geos_context(), geos_shell);
 
 				if (!direct_construction_failed && nholes >= 2)
 				{
@@ -9467,7 +9470,7 @@ _lwt_GetEqualEdge(LWT_TOPOLOGY *topo, LWLINE *edge, int *forward)
 	}
 	if (num)
 	{
-		initGEOS(lwnotice, lwgeom_geos_error);
+		lwgeom_geos_init(lwnotice);
 
 		edgeg = LWGEOM2GEOS(lwline_as_lwgeom(edge), 0);
 		if (!edgeg)
@@ -9485,16 +9488,16 @@ _lwt_GetEqualEdge(LWT_TOPOLOGY *topo, LWLINE *edge, int *forward)
 			gg = LWGEOM2GEOS(g, 0);
 			if (!gg)
 			{
-				GEOSGeom_destroy(edgeg);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), edgeg);
 				_lwt_release_edges(edges, num);
 				lwerror("Could not convert edge geometry to GEOS: %s", lwgeom_geos_errmsg);
 				return -1;
 			}
-			equals = GEOSEquals(gg, edgeg);
-			GEOSGeom_destroy(gg);
+			equals = GEOSEquals_r(lwgeom_geos_context(), gg, edgeg);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gg);
 			if (equals == 2)
 			{
-				GEOSGeom_destroy(edgeg);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), edgeg);
 				_lwt_release_edges(edges, num);
 				lwerror("GEOSEquals exception: %s", lwgeom_geos_errmsg);
 				return -1;
@@ -9532,12 +9535,12 @@ _lwt_GetEqualEdge(LWT_TOPOLOGY *topo, LWLINE *edge, int *forward)
 						}
 					}
 				}
-				GEOSGeom_destroy(edgeg);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), edgeg);
 				_lwt_release_edges(edges, num);
 				return id;
 			}
 		}
-		GEOSGeom_destroy(edgeg);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), edgeg);
 		_lwt_release_edges(edges, num);
 	}
 
@@ -11416,7 +11419,7 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 		}
 	}
 
-	initGEOS(lwnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwnotice);
 
 	/*
 	-- 2. Check if any existing edge falls within tolerance
@@ -13460,8 +13463,9 @@ _lwt_node_comp_with_edges(const LWLINE *comp,
 
 			query->count = 0;
 			qenv = make_geos_segment(pad_minx, pad_miny, pad_maxx, pad_maxy);
-			GEOSSTRtree_query(segment_tree, qenv, _lwt_edge_seg_query_callback, query);
-			GEOSGeom_destroy(qenv);
+			GEOSSTRtree_query_r(
+			    lwgeom_geos_context(), segment_tree, qenv, _lwt_edge_seg_query_callback, query);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), qenv);
 
 			for (size_t qi = 0; qi < query->count; qi++)
 			{
@@ -13861,8 +13865,8 @@ _lwt_node_line_with_edges(const LWGEOM *noded, LWGEOM **edges, int nedges)
 	if (comp_segs > 0 && edge_segs > 0 && (edge_segs >= 64 || comp_segs * edge_segs >= 256))
 	{
 		size_t off = 0;
-		initGEOS(lwnotice, lwgeom_geos_error);
-		segment_tree = GEOSSTRtree_create(10);
+		lwgeom_geos_init(lwnotice);
+		segment_tree = GEOSSTRtree_create_r(lwgeom_geos_context(), 10);
 		index_size = (size_t)edge_segs;
 		index_items = lwalloc(sizeof(lwt_edge_seg_item) * index_size);
 		index_envelopes = lwalloc(sizeof(GEOSGeometry *) * index_size);
@@ -13890,7 +13894,7 @@ _lwt_node_line_with_edges(const LWGEOM *noded, LWGEOM **edges, int nedges)
 				it->miny = FP_MIN(q0->y, q1->y);
 				it->maxy = FP_MAX(q0->y, q1->y);
 				index_envelopes[off] = make_geos_segment(q0->x, q0->y, q1->x, q1->y);
-				GEOSSTRtree_insert(segment_tree, index_envelopes[off], it);
+				GEOSSTRtree_insert_r(lwgeom_geos_context(), segment_tree, index_envelopes[off], it);
 				off++;
 			}
 		}
@@ -13922,9 +13926,9 @@ _lwt_node_line_with_edges(const LWGEOM *noded, LWGEOM **edges, int nedges)
 
 	if (segment_tree)
 	{
-		GEOSSTRtree_destroy(segment_tree);
+		GEOSSTRtree_destroy_r(lwgeom_geos_context(), segment_tree);
 		for (size_t i = 0; i < index_size; i++)
-			GEOSGeom_destroy(index_envelopes[i]);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), index_envelopes[i]);
 		lwfree(index_envelopes);
 		lwfree(index_items);
 	}
@@ -14019,17 +14023,17 @@ static int
 _lwt_indexed_distance_to_line(const LWGEOM *edge_geom, const GEOSGeometry *noded_g, double *distance, int *equal)
 {
 	GEOSGeometry *edge_g = LWGEOM2GEOS(edge_geom, 0);
-	int result = GEOSDistanceIndexed(edge_g, noded_g, distance);
+	int result = GEOSDistanceIndexed_r(lwgeom_geos_context(), edge_g, noded_g, distance);
 	if (result && equal && *distance == 0.0)
-		*equal = GEOSEquals(edge_g, noded_g);
-	GEOSGeom_destroy(edge_g);
+		*equal = GEOSEquals_r(lwgeom_geos_context(), edge_g, noded_g);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), edge_g);
 	return result;
 }
 
 static void
 _lwt_release_indexed_distance_inputs(GEOSGeometry *noded_g, LWGEOM *noded)
 {
-	GEOSGeom_destroy(noded_g);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), noded_g);
 	if (noded)
 		lwgeom_free(noded);
 }
@@ -14441,7 +14445,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	{
 		uint64_t index_size = 0;
 		uint64_t index_offset = 0;
-		GEOSSTRtree *segment_tree = GEOSSTRtree_create(10);
+		GEOSSTRtree *segment_tree = GEOSSTRtree_create_r(lwgeom_geos_context(), 10);
 		LWT_SNAP_INDEX_ITEM *index_items;
 		GEOSGeometry **index_envelopes;
 		for (int edge_index = 0; edge_index < prepass_count; edge_index++)
@@ -14462,7 +14466,8 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				item->is_vertex = true;
 				item->edge_index = edge_index;
 				index_envelopes[index_offset] = make_geos_point(item->a.x, item->a.y);
-				GEOSSTRtree_insert(segment_tree, index_envelopes[index_offset], item);
+				GEOSSTRtree_insert_r(
+				    lwgeom_geos_context(), segment_tree, index_envelopes[index_offset], item);
 				index_offset++;
 				if (point_index + 1 < points->npoints)
 				{
@@ -14473,7 +14478,8 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 					item->edge_index = edge_index;
 					index_envelopes[index_offset] =
 					    make_geos_segment(item->a.x, item->a.y, item->b.x, item->b.y);
-					GEOSSTRtree_insert(segment_tree, index_envelopes[index_offset], item);
+					GEOSSTRtree_insert_r(
+					    lwgeom_geos_context(), segment_tree, index_envelopes[index_offset], item);
 					index_offset++;
 				}
 			}
@@ -14502,8 +14508,12 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				    {point->x, point->y}, tol * tol, false, near_segments, exact_hits};
 				GEOSGeometry *query_envelope =
 				    make_geos_segment(point->x - tol, point->y - tol, point->x + tol, point->y + tol);
-				GEOSSTRtree_query(segment_tree, query_envelope, _lwt_snap_index_query_callback, &query);
-				GEOSGeom_destroy(query_envelope);
+				GEOSSTRtree_query_r(lwgeom_geos_context(),
+						    segment_tree,
+						    query_envelope,
+						    _lwt_snap_index_query_callback,
+						    &query);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), query_envelope);
 				/* Existing vertices have priority over edge interiors in the
 				 * normal snap; exact hits are left to overlay. */
 				int near_edge = 0;
@@ -14529,9 +14539,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		}
 		lwfree(near_segments);
 		lwfree(exact_hits);
-		GEOSSTRtree_destroy(segment_tree);
+		GEOSSTRtree_destroy_r(lwgeom_geos_context(), segment_tree);
 		for (uint64_t index = 0; index < index_size; index++)
-			GEOSGeom_destroy(index_envelopes[index]);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), index_envelopes[index]);
 		lwfree(index_envelopes);
 		lwfree(index_items);
 		/* Repair can fail (for example when primitive writes are refused).
@@ -15130,9 +15140,9 @@ _lwt_ReleaseAddPolygonState(const GEOSPreparedGeometry *ppoly,
 			    uint64_t nfacesinbox)
 {
 	if (ppoly)
-		GEOSPreparedGeom_destroy(ppoly);
+		GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), ppoly);
 	if (polyg)
-		GEOSGeom_destroy(polyg);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), polyg);
 	if (ids)
 		lwfree(ids);
 	if (faces)
@@ -15162,8 +15172,8 @@ _lwt_FaceIsCoveredByPreparedPoly(LWT_TOPOLOGY *topo,
 		GEOSGeometry *fenv = GBOX2GEOS(f->mbr);
 		if (fenv)
 		{
-			covers = GEOSPreparedCovers(ppoly, fenv);
-			GEOSGeom_destroy(fenv);
+			covers = GEOSPreparedCovers_r(lwgeom_geos_context(), ppoly, fenv);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), fenv);
 			if (covers == 2)
 			{
 				snprintf(errbuf, errsz, "PreparedCovers error: %s", lwgeom_geos_errmsg);
@@ -15188,15 +15198,15 @@ _lwt_FaceIsCoveredByPreparedPoly(LWT_TOPOLOGY *topo,
 		snprintf(errbuf, errsz, "Could not convert edge geometry to GEOS: %s", lwgeom_geos_errmsg);
 		return -1;
 	}
-	sp = GEOSPointOnSurface(fgg);
-	GEOSGeom_destroy(fgg);
+	sp = GEOSPointOnSurface_r(lwgeom_geos_context(), fgg);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), fgg);
 	if (!sp)
 	{
 		snprintf(errbuf, errsz, "Could not find point on face surface: %s", lwgeom_geos_errmsg);
 		return -1;
 	}
-	covers = GEOSPreparedCovers(ppoly, sp);
-	GEOSGeom_destroy(sp);
+	covers = GEOSPreparedCovers_r(lwgeom_geos_context(), ppoly, sp);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), sp);
 	if (covers == 2)
 	{
 		snprintf(errbuf, errsz, "PreparedCovers error: %s", lwgeom_geos_errmsg);
@@ -15241,7 +15251,7 @@ _lwt_FindFacesCoveredByPolygon(LWT_TOPOLOGY *topo, const LWPOLY *poly, double to
 		return NULL;
 	}
 
-	initGEOS(lwnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwnotice);
 	polyg = LWGEOM2GEOS(lwpoly_as_lwgeom(poly), 0);
 	if (!polyg)
 	{
@@ -15249,7 +15259,7 @@ _lwt_FindFacesCoveredByPolygon(LWT_TOPOLOGY *topo, const LWPOLY *poly, double to
 		lwerror("Could not convert poly geometry to GEOS: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
-	ppoly = GEOSPrepare(polyg);
+	ppoly = GEOSPrepare_r(lwgeom_geos_context(), polyg);
 	if (!ppoly)
 	{
 		_lwt_ReleaseAddPolygonState(NULL, polyg, NULL, faces, nfacesinbox);

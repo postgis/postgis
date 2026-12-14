@@ -332,7 +332,7 @@ test_lwgeom_split(void)
 static int
 clean_geos_split_suite(void)
 {
-	finishGEOS();
+	lwgeom_geos_finish();
 	return 0;
 }
 

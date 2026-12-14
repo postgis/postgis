@@ -110,19 +110,35 @@ typedef struct LWT_EDGERING_T {
   (a)->elems[(a)->size++] = (r); \
 }
 
-#define LWT_EDGERING_CLEAN(a) { \
-  int i; for (i=0; i<(a)->size; ++i) { \
-    if ( (a)->elems[i] ) { \
-      /* lwdebug(1, "freeing elem %d (%p) of edgering %p", i, (a)->elems[i], (a)); */ \
-      lwfree((a)->elems[i]); \
-    } \
-  } \
-  if ( (a)->elems ) { lwfree((a)->elems); (a)->elems = NULL; } \
-  (a)->size = 0; \
-  (a)->capacity = 0; \
-  if ( (a)->env ) { lwfree((a)->env); (a)->env = NULL; } \
-  if ( (a)->genv ) { GEOSGeom_destroy((a)->genv); (a)->genv = NULL; } \
-}
+#define LWT_EDGERING_CLEAN(a) \
+	{ \
+		int i; \
+		for (i = 0; i < (a)->size; ++i) \
+		{ \
+			if ((a)->elems[i]) \
+			{ \
+				/* lwdebug(1, "freeing elem %d (%p) of edgering %p", i, (a)->elems[i], (a)); */ \
+				lwfree((a)->elems[i]); \
+			} \
+		} \
+		if ((a)->elems) \
+		{ \
+			lwfree((a)->elems); \
+			(a)->elems = NULL; \
+		} \
+		(a)->size = 0; \
+		(a)->capacity = 0; \
+		if ((a)->env) \
+		{ \
+			lwfree((a)->env); \
+			(a)->env = NULL; \
+		} \
+		if ((a)->genv) \
+		{ \
+			GEOSGeom_destroy_r(lwgeom_geos_context(), (a)->genv); \
+			(a)->genv = NULL; \
+		} \
+	}
 
 /* An array of pointers to EDGERING structures */
 typedef struct LWT_EDGERING_ARRAY_T {
@@ -146,7 +162,7 @@ typedef struct LWT_EDGERING_ARRAY_T {
 		int j; \
 		if ((a)->tree) \
 		{ \
-			GEOSSTRtree_destroy((a)->tree); \
+			GEOSSTRtree_destroy_r(lwgeom_geos_context(), (a)->tree); \
 			(a)->tree = NULL; \
 		} \
 		for (j = 0; j < (a)->size; ++j) \
@@ -1020,7 +1036,7 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
   {
     static const int STRTREE_NODE_CAPACITY = 10;
     LWDEBUG(1, "Building STRtree");
-	  shells->tree = GEOSSTRtree_create(STRTREE_NODE_CAPACITY);
+    shells->tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
     if (shells->tree == NULL)
     {
       lwerror("Could not create GEOS STRTree: %s", lwgeom_geos_errmsg);
@@ -1047,14 +1063,14 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
       /* making valid, probably not needed */
       sring->genv = LWGEOM2GEOS( lwline_as_lwgeom(diag), 1 );
       lwline_free(diag);
-      GEOSSTRtree_insert(shells->tree, sring->genv, sring);
+      GEOSSTRtree_insert_r(lwgeom_geos_context(), shells->tree, sring->genv, sring);
     }
     LWDEBUG(1, "STRtree build completed");
   }
 
   LWT_EDGERING_ARRAY candidates;
   LWT_EDGERING_ARRAY_INIT(&candidates);
-	GEOSSTRtree_query(shells->tree, ghole, &_lwt_AccumulateCanditates, &candidates);
+  GEOSSTRtree_query_r(lwgeom_geos_context(), shells->tree, ghole, &_lwt_AccumulateCanditates, &candidates);
   LWDEBUGF(1, "Found %d candidate shells containing first point of ring's originating edge %lld",
           candidates.size, ring->elems[0]->edge->edge_id * ( ring->elems[0]->left ? 1 : -1 ) );
 
@@ -1117,7 +1133,7 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
   /* Candidates borrow rings from shells. */
   lwfree(candidates.rings);
 
-  GEOSGeom_destroy(ghole);
+  GEOSGeom_destroy_r(lwgeom_geos_context(), ghole);
 
   return foundInFace;
 }
@@ -1180,7 +1196,7 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
   int i;
   int err = 0;
 
-  initGEOS(lwnotice, lwgeom_geos_error);
+  lwgeom_geos_init(lwnotice);
 
   /*
    Check if Topology already contains some Face

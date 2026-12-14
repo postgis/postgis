@@ -455,7 +455,8 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 		}
 		for (i = 0; i < gvcount; i++) {
 			if (gv[i].geom == NULL) {
-				for (k = 0; k < i; k++) GEOSGeom_destroy(geoms[k]);
+				for (k = 0; k < i; k++)
+					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[k]);
 				for (k = i; k < gvcount; k++) lwpoly_free(gv[k].geom);
 				rtdealloc(gv);
 				rtdealloc(geoms);
@@ -476,21 +477,21 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 		rtdealloc(gv);
 
 		/* create geometry collection */
-		gc = GEOSGeom_createCollection(GEOS_GEOMETRYCOLLECTION, geoms, geomscount);
+		gc = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, geomscount);
 
 		if (gc == NULL) {
 			rterror("rt_raster_surface: Could not create GEOS GEOMETRYCOLLECTION from set of pixel polygons");
 
 			for (i = 0; i < geomscount; i++)
-				GEOSGeom_destroy(geoms[i]);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
 			rtdealloc(geoms);
 			return ES_ERROR;
 		}
 
 		/* run the union */
-		gunion = GEOSUnaryUnion(gc);
+		gunion = GEOSUnaryUnion_r(lwgeom_geos_context(), gc);
 
-		GEOSGeom_destroy(gc);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gc);
 		rtdealloc(geoms);
 
 		if (gunion == NULL) {
@@ -502,7 +503,7 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 		mpoly = GEOS2LWGEOM(gunion, 0);
 		if (mpoly == NULL) {
 			rterror("rt_raster_surface: Could not convert union result from GEOS");
-			GEOSGeom_destroy(gunion);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gunion);
 			return ES_ERROR;
 		}
 		/*
@@ -512,7 +513,7 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 		do {
 			LWGEOM *mpolyValid = NULL;
 
-			if (GEOSisValid(gunion))
+			if (GEOSisValid_r(lwgeom_geos_context(), gunion))
 				break;
 
 			/* make geometry valid */
@@ -527,7 +528,7 @@ rt_errorstate rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface) 
 		}
 		while (0);
 
-		GEOSGeom_destroy(gunion);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gunion);
 	}
 	else {
 		mpoly = lwpoly_as_lwgeom(gv[0].geom);
@@ -1544,7 +1545,7 @@ rt_raster_gdal_polygonize(
 	}
 
 	/* initialize GEOS */
-	initGEOS(rtinfo, lwgeom_geos_error);
+	lwgeom_geos_init(rtinfo);
 
 	RASTER_DEBUGF(3, "storing polygons (%d)", nFeatureCount);
 

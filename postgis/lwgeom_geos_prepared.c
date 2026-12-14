@@ -113,9 +113,9 @@ PreparedCacheDelete(void *ptr)
 
 	/* Free them */
 	if ( pghe->prepared_geom )
-		GEOSPreparedGeom_destroy( pghe->prepared_geom );
+		GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), pghe->prepared_geom);
 	if ( pghe->geom )
-		GEOSGeom_destroy( (GEOSGeometry *)pghe->geom );
+		GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)pghe->geom);
 
 	/* Remove the hash entry as it is no longer needed */
 	DeletePrepGeomHashEntry(context);
@@ -272,7 +272,7 @@ PrepGeomCacheBuilder(const LWGEOM *lwgeom, GeomCache *cache)
 
 	prepcache->geom = LWGEOM2GEOS( lwgeom , 0);
 	if ( ! prepcache->geom ) return LW_FAILURE;
-	prepcache->prepared_geom = GEOSPrepare( prepcache->geom );
+	prepcache->prepared_geom = GEOSPrepare_r(lwgeom_geos_context(), prepcache->geom);
 	if ( ! prepcache->prepared_geom ) return LW_FAILURE;
 	prepcache->gcache.argnum = cache->argnum;
 
@@ -329,8 +329,8 @@ PrepGeomCacheCleaner(GeomCache *cache)
 	* Free the GEOS objects and free the index tree
 	*/
 	POSTGIS_DEBUGF(3, "PrepGeomCacheFreeer: freeing %p argnum %d", prepcache, prepcache->gcache.argnum);
-	GEOSPreparedGeom_destroy( prepcache->prepared_geom );
-	GEOSGeom_destroy( (GEOSGeometry *)prepcache->geom );
+	GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), prepcache->prepared_geom);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)prepcache->geom);
 	prepcache->gcache.argnum = 0;
 	prepcache->prepared_geom = 0;
 	prepcache->geom	= 0;

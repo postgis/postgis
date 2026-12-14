@@ -28,6 +28,7 @@
 typedef void (*GEOSMessageHandler)(const char *fmt, ...) __attribute__ (( format(printf, 1, 2) ));
 #endif
 
+#define GEOS_USE_ONLY_R_API
 #include "geos_c.h"
 
 #include "liblwgeom.h"
@@ -60,9 +61,30 @@ int union_dbscan(LWGEOM **geoms,
 		 uint32_t min_points,
 		 uint8_t **is_in_cluster_ret);
 
+/* The PostgreSQL callers own the index so they can also free it on ERROR. */
+struct DBSCANIndex;
+struct DBSCANIndex *dbscan_index_create(void);
+void dbscan_index_destroy(struct DBSCANIndex *index);
+int union_dbscan_with_index(struct DBSCANIndex *index,
+			    LWGEOM **geoms,
+			    uint32_t num_geoms,
+			    UNIONFIND *uf,
+			    double eps,
+			    uint32_t min_points,
+			    uint8_t **in_a_cluster_ret);
+int cluster_within_distance_with_index(struct DBSCANIndex *index,
+				       LWGEOM **geoms,
+				       uint32_t num_geoms,
+				       double tolerance,
+				       LWGEOM ***clusterGeoms,
+				       uint32_t *num_clusters);
+
 POINTARRAY* ptarray_from_GEOSCoordSeq(const GEOSCoordSequence* cs, uint8_t want3d);
 
-extern char lwgeom_geos_errmsg[];
+GEOSContextHandle_t lwgeom_geos_context(void);
+void lwgeom_geos_init(GEOSMessageHandler notice);
+void lwgeom_geos_finish(void);
+extern _Thread_local char lwgeom_geos_errmsg[];
 extern void lwgeom_geos_error(const char* fmt, ...) __attribute__ ((format (printf, 1, 2)));
 
 
@@ -74,14 +96,15 @@ extern void lwgeom_geos_error(const char* fmt, ...) __attribute__ ((format (prin
 /* Display a notice and a WKT representation of a geometry
  * at the given debug level */
 #define LWDEBUGGEOS(level, geom, msg) \
-  if (POSTGIS_DEBUG_LEVEL >= level) \
-  do { \
-		GEOSWKTWriter *wktwriter = GEOSWKTWriter_create(); \
-		char *wkt = GEOSWKTWriter_write(wktwriter, (geom)); \
-		LWDEBUGF(1, msg " (GEOS): %s", wkt); \
-		GEOSFree(wkt); \
-		GEOSWKTWriter_destroy(wktwriter); \
-  } while (0);
+	if (POSTGIS_DEBUG_LEVEL >= level) \
+		do \
+		{ \
+			GEOSWKTWriter *wktwriter = GEOSWKTWriter_create_r(lwgeom_geos_context()); \
+			char *wkt = GEOSWKTWriter_write_r(lwgeom_geos_context(), wktwriter, (geom)); \
+			LWDEBUGF(1, msg " (GEOS): %s", wkt); \
+			GEOSFree_r(lwgeom_geos_context(), wkt); \
+			GEOSWKTWriter_destroy_r(lwgeom_geos_context(), wktwriter); \
+		} while (0);
 
 #else /* POSTGIS_DEBUG_LEVEL <= 0 */
 
