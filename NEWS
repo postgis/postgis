@@ -220,6 +220,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
           (reported by davidsmith9; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
+ - #3787, GT-1405, [topology] Match edge endpoint Z values to the split node
+          (reported by Andrea Peri; fixed by Darafei Praliaskouski)
  - #2998, GT-381, [topology] Refresh primitive-table statistics after
           ST_CreateTopoGeo bulk population (Darafei Praliaskouski)
  - #5119, #5334, GT-406, [topology] Allow COPY and INSERT RETURNING on edge
@@ -274,9 +276,6 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
- - #3787, [topology] Keep edge endpoint Z values consistent with the node
-          when splitting edges (reported by Andrea Peri; fixed by Darafei
-          Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)
