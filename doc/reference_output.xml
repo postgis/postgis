@@ -1831,6 +1831,10 @@ FROM ST_Subdivide(ST_Letters('PostGIS'),20) WITH ORDINALITY AS f(geom,i);
  </IndexedLineSet>
 ]]></screen>
     </refsection>
+    <refsection>
+      <title>See Also</title>
+      <para><xref linkend="ST_GeomFromX3D"/></para>
+    </refsection>
   </refentry>
 
   <refentry xml:id="ST_GeoHash">

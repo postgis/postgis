@@ -91,6 +91,7 @@ PG_OBJS= \
 	lwgeom_export.o \
 	lwgeom_in_gml.o \
 	lwgeom_in_kml.o \
+	lwgeom_in_x3d.o \
 	lwgeom_in_marc21.o \
 	lwgeom_out_marc21.o \
 	lwgeom_in_geohash.o \

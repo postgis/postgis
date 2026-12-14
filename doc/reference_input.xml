@@ -1804,6 +1804,116 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 	  </refsection>
 	</refentry>
 
+	<refentry xml:id="ST_GeomFromX3D">
+	  <refnamediv>
+		<refname>ST_GeomFromX3D</refname>
+		<refpurpose>Reads a geometry from a Cartesian X3D element.</refpurpose>
+	  </refnamediv>
+
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>geometry <function>ST_GeomFromX3D</function></funcdef>
+			<paramdef><type>text </type><parameter>x3d</parameter></paramdef>
+			<paramdef choice="opt"><type>integer </type><parameter>srid=0</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+
+	  <refsection>
+		<title>Description</title>
+
+		<para>Reads one geometry element from the
+		  <link xlink:href="https://www.web3d.org/documents/specifications/19776-1/V3.3/Part01/EncodingOfFields.html">X3D XML encoding</link>.
+		  The optional <parameter>srid</parameter> labels the result and defaults to unknown (0).
+		  The function keeps the coordinate order and does not transform the coordinates.</para>
+
+		<informaltable>
+		  <tgroup cols="2">
+			<thead><row><entry>X3D element</entry><entry>PostGIS result</entry></row></thead>
+			<tbody>
+			  <row><entry><literal>Polypoint2D</literal></entry><entry>2D MultiPoint</entry></row>
+			  <row><entry><literal>Polyline2D</literal></entry><entry>2D LineString</entry></row>
+			  <row><entry><literal>TriangleSet2D</literal></entry><entry>2D TIN</entry></row>
+			  <row><entry><literal>PointSet</literal></entry><entry>3D MultiPoint</entry></row>
+			  <row><entry><literal>LineSet</literal></entry><entry>3D LineString for one line, otherwise 3D MultiLineString</entry></row>
+			  <row><entry><literal>IndexedLineSet</literal></entry><entry>3D MultiLineString</entry></row>
+			  <row><entry><literal>IndexedFaceSet</literal></entry><entry>3D Polygon for one face, otherwise 3D PolyhedralSurface</entry></row>
+			  <row><entry><literal>TriangleSet</literal>, <literal>TriangleFanSet</literal>,
+				<literal>TriangleStripSet</literal> and their <literal>Indexed</literal> variants</entry>
+				<entry>3D TIN</entry></row>
+			</tbody>
+		  </tgroup>
+		</informaltable>
+
+		<para>The <link xlink:href="https://www.web3d.org/documents/specifications/19775-1/V3.3/Part01/components/geometry2D.html">2D elements</link>
+		  contain XY pairs in <literal>point</literal>, <literal>lineSegments</literal>
+		  or <literal>vertices</literal>, respectively. The 3D elements require one
+		  Cartesian <literal>Coordinate</literal> or
+		  <link xlink:href="https://www.web3d.org/documents/specifications/19775-1/V3.3/Part01/components/nurbs.html#CoordinateDouble"><literal>CoordinateDouble</literal></link>
+		  child with XYZ triples. PostGIS reads both as double precision values.
+		  An omitted coordinate, index or count list defaults to the empty list.</para>
+
+		<para>Separate ordinates with spaces. A comma may separate complete coordinate tuples.
+		  Indices start at zero. Counts and indices accept decimal and
+		  0x-prefixed hexadecimal integers. The indexed line, face, fan and strip
+		  elements separate parts with <literal>-1</literal>. The final separator
+		  is optional. Each face becomes one exterior ring. For non-indexed lines,
+		  fans and strips, only vertices selected by <literal>vertexCount</literal>,
+		  <literal>fanCount</literal> or <literal>stripCount</literal> are used.</para>
+
+		<para>Following the <link xlink:href="https://www.web3d.org/documents/specifications/19775-1/V3.3/Part01/components/rendering.html#TriangleSet">X3D rendering specification</link>,
+		  independent triangles use consecutive groups of three vertices and
+		  ignore an incomplete final group. A fan shares its first vertex across
+		  all triangles. A strip uses each successive group of three vertices,
+		  reversing the shared edge on alternate triangles to preserve the
+		  winding. Rendering options such as <literal>ccw</literal> and
+		  <literal>creaseAngle</literal> affect shading in X3D and leave the imported vertices unchanged.</para>
+
+		<para><xref linkend="ST_AsX3D"/> writes Z=0 for XY inputs in a
+		  <literal>Coordinate</literal> node. The importer preserves this XYZ representation.
+		  When a polygon has holes, <xref linkend="ST_AsX3D"/> writes each ring as a separate
+		  face. Reading those faces back produces a polyhedral surface.</para>
+
+		<para>Unsupported input raises an error. This includes scene and shape wrappers,
+		  transformations, geographic coordinates, reference nodes, document type declarations,
+		  and the untagged coordinate lists emitted for single points and triangles.
+		  Import does not resolve external resources or check geometric validity.</para>
+
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+		<para>&Z_support;</para>
+		<para>&P_support;</para>
+		<para>&T_support;</para>
+	  </refsection>
+
+	  <refsection>
+		<title>Examples</title>
+		<para>Two triangles share the edge between vertices 0 and 2.
+		  The input lists each of the four vertices once.</para>
+		<programlisting language="sql"><![CDATA[SELECT ST_AsEWKT(ST_GeomFromX3D(
+  '<IndexedTriangleSet index="0 1 2 0 2 3">
+     <Coordinate point="0 0 0, 4 0 0, 4 3 2, 0 3 0"/>
+   </IndexedTriangleSet>'));]]></programlisting>
+		<screen role="visual-primary text-primary">TIN Z (((0 0 0,4 0 0,4 3 2,0 0 0)),((0 0 0,4 3 2,0 3 0,0 0 0)))</screen>
+		<para>These four vertices form a strip of two triangles. The two triangles traverse
+		  the diagonal between (4,0) and (0,3) in opposite directions.</para>
+		<programlisting language="sql"><![CDATA[SELECT ST_AsEWKT(ST_GeomFromX3D(
+  '<TriangleStripSet stripCount="4">
+     <Coordinate point="0 0 0, 4 0 0, 0 3 0, 4 3 2"/>
+   </TriangleStripSet>'));]]></programlisting>
+		<screen role="visual-primary text-primary">TIN Z (((0 0 0,4 0 0,0 3 0,0 0 0)),((0 3 0,4 0 0,4 3 2,0 3 0)))</screen>
+		<para>Read a line exported by <xref linkend="ST_AsX3D"/> and restore its SRID.</para>
+		<programlisting language="sql">SELECT ST_AsEWKT(ST_GeomFromX3D(
+  ST_AsX3D('LINESTRING Z (1 2 3,4 5 6)'::geometry), 3857));</programlisting>
+		<screen role="visual-primary text-primary">SRID=3857;LINESTRING(1 2 3,4 5 6)</screen>
+	  </refsection>
+
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_AsX3D"/>, <xref linkend="ST_SetSRID"/></para>
+	  </refsection>
+	</refentry>
+
 	<refentry xml:id="ST_GeomFromTWKB">
 	  <refnamediv>
 		<refname>ST_GeomFromTWKB</refname>

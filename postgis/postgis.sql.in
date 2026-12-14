@@ -5842,6 +5842,13 @@ CREATE OR REPLACE FUNCTION ST_GeomFromKML(text)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeomFromX3D(x3d text, srid integer DEFAULT 0)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME','ST_GeomFromX3D'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 
 
 -----------------------------------------------------------------------
