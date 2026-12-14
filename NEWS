@@ -387,6 +387,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           width or height, including binary COPY (Darafei Praliaskouski)
  - GT-1450, Report query cancellation instead of an internal error when
           a timeout interrupts polygon clipping (Darafei Praliaskouski)
+ - GT-1446, [topology] Keep AddFace working on boundaries with hundreds of
+          edges under the GT-873 collection nesting limit
+          (Darafei Praliaskouski)
  - #4283, GT-1433, Preserve the last segment when ST_CurveToLine closes a circle
           (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is

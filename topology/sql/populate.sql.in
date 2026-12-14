@@ -537,6 +537,7 @@ DECLARE
   relate text;
   right_edges int8[];
   left_edges int8[];
+  edge_geoms geometry[];
   all_edges geometry;
   old_faceid int8;
   old_edgeid int8;
@@ -658,12 +659,14 @@ BEGIN
         RAISE EXCEPTION 'Edge % has face % registered on the side of this face, while edge % has face % on the same side', rec.edge_id, old_faceid, old_edgeid, faceid;
       END IF;
 
-      -- Collect all edges for final full coverage check
-      all_edges = ST_Collect(all_edges, rec.geom);
+      -- A pairwise ST_Collect would nest the previous result once per
+      -- edge, eventually reaching the collection depth limit.
+      edge_geoms := array_append(edge_geoms, rec.geom);
 
     END LOOP; -- }
   END LOOP; -- }
 
+  all_edges := ST_Collect(edge_geoms);
   IF all_edges IS NULL THEN
     RAISE EXCEPTION 'Found no edges on the polygon boundary';
   END IF;

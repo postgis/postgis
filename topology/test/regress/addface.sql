@@ -211,3 +211,40 @@ SELECT '#1383', 'E' || edge_id, 'L' || left_face, 'R' || right_face FROM tt.edge
 
 SELECT '#1383', DropTopology('tt');
 -- }
+
+-- More boundary edges than the maximum geometry collection depth.
+-- Reverse alternate edges to exercise both sides of the new face.
+SELECT 'many edges', topology.CreateTopology('many_edges') > 0;
+WITH segments AS (
+  SELECT (d).path[1] AS i, (d).geom AS geom
+  FROM ST_DumpSegments(ST_Segmentize(
+    ST_ExteriorRing(ST_MakeEnvelope(0, 0, 51, 51)), 1)) AS d
+)
+SELECT 'edges', count(topology.AddEdge('many_edges',
+  CASE WHEN i % 2 = 0 THEN ST_Reverse(geom) ELSE geom END))
+FROM segments;
+SELECT 'face', topology.AddFace('many_edges', ST_MakeEnvelope(0, 0, 51, 51));
+SELECT 'sides', count(*) FILTER (WHERE left_face = 1 AND right_face = 0),
+                count(*) FILTER (WHERE right_face = 1 AND left_face = 0)
+FROM many_edges.edge_data;
+SELECT topology.DropTopology('many_edges');
+
+-- Multi-ring face whose outer and hole boundaries together exceed the
+-- maximum geometry collection depth (108 + 100 = 208 edges).
+SELECT 'many hole edges', topology.CreateTopology('many_hole_edges') > 0;
+WITH segments AS (
+  SELECT (d).geom AS geom
+  FROM (VALUES
+    (ST_Segmentize(ST_ExteriorRing(ST_MakeEnvelope(0, 0, 27, 27)), 1)),
+    (ST_Segmentize(ST_ExteriorRing(ST_MakeEnvelope(1, 1, 26, 26)), 1))
+  ) AS rings(ring),
+  LATERAL ST_DumpSegments(ring) AS d
+)
+SELECT 'hole edges', count(topology.AddEdge('many_hole_edges', geom))
+FROM segments;
+SELECT 'hole face', topology.AddFace('many_hole_edges',
+  ST_MakePolygon(
+    ST_ExteriorRing(ST_MakeEnvelope(0, 0, 27, 27)),
+    ARRAY[ST_ExteriorRing(ST_MakeEnvelope(1, 1, 26, 26))]
+  ));
+SELECT topology.DropTopology('many_hole_edges');
