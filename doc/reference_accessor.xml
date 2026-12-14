@@ -3082,30 +3082,26 @@ endpoints AS (
 ),
 nodes AS (
   SELECT dense_rank() OVER (ORDER BY ST_X(geom), ST_Y(geom), endpoint_key) AS node_id,
-         endpoint_key, geom
+         endpoint_key
   FROM (
     SELECT DISTINCT ON (endpoint_key) endpoint_key, geom
     FROM endpoints
     ORDER BY endpoint_key
   ) AS distinct_endpoints
-), mapping AS (
-  SELECT e.road_id,
-         max(n.node_id) FILTER (WHERE e.end_name = 'from') AS from_node,
-         max(n.node_id) FILTER (WHERE e.end_name = 'to') AS to_node
-  FROM endpoints AS e
-  JOIN nodes AS n USING (endpoint_key)
-  GROUP BY e.road_id
 )
-SELECT (SELECT ST_Collect(geom) FROM roads) AS input_roads,
-       (SELECT ST_Collect(geom) FROM nodes) AS result_nodes,
-       (SELECT string_agg(
-                 road_id || ': ' || from_node || '→' || to_node,
-                 '; ' ORDER BY road_id
-               )
-        FROM mapping) AS road_nodes;</programlisting>
-<screen role="visual-geometry-columns">road_nodes
-----------
-1: 1→2; 2: 2→3; 3: 2→4</screen>
+SELECT e.road_id,
+       max(n.node_id) FILTER (WHERE e.end_name = 'from') AS from_node,
+       max(n.node_id) FILTER (WHERE e.end_name = 'to') AS to_node,
+       ST_Collect(e.geom) AS result_endpoints
+FROM endpoints AS e
+JOIN nodes AS n USING (endpoint_key)
+GROUP BY e.road_id
+ORDER BY e.road_id;</programlisting>
+<screen role="visual-geometry-columns"> road_id | from_node | to_node
+---------+-----------+---------
+     1 |         1 |       2
+     2 |         2 |       3
+     3 |         2 |       4</screen>
 <para>Start point of the first component of a MultiLineString.</para>
 <programlisting language="sql">SELECT ST_AsText(ST_StartPoint(geom)) AS first_point
 FROM (VALUES ('MULTILINESTRING((1 2,3 4),(5 6,7 8))'::geometry)) AS input(geom);</programlisting>

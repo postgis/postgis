@@ -129,21 +129,18 @@
     FROM cutters
     GROUP BY parcel_id
 ), remaining AS (
-    SELECT p.id, p.geom AS parcel_geom, m.geom AS cutter_geom,
-           COALESCE(ST_Difference(p.geom, m.geom), p.geom) AS geom
+    SELECT p.id, COALESCE(ST_Difference(p.geom, m.geom), p.geom) AS geom
     FROM parcels AS p
     LEFT JOIN merged AS m ON m.parcel_id = p.id
 )
-SELECT
-    (SELECT ST_Collect(geom) FROM parcels) AS input_parcels,
-    (SELECT ST_Collect(geom) FROM cutters) AS input_cutters,
-    ST_Collect(geom) AS result_remaining,
-    array_agg(ST_Area(geom) ORDER BY id) AS remaining_areas
-FROM remaining;</programlisting>
-<screen role="visual-primary text-primary visual-geometry-columns"> remaining_areas
------------------
- {9,4}
-(1 row)</screen>
+SELECT id, ST_Area(geom) AS remaining, geom AS result_parcel
+FROM remaining
+ORDER BY id;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns"> id | remaining
+----+-----------
+  1 |         9
+  2 |         4
+(2 rows)</screen>
       </refsection>
 
       <refsection>
@@ -565,10 +562,8 @@ exact_split     | GEOMETRYCOLLECTION(LINESTRING(0 0,100 0))</screen>
   SELECT ST_MakeEnvelope(0, 0, 6, 2) AS area,
          'MULTILINESTRING((2 -1,2 3),(4 -1,4 3))'::geometry AS blade
 )
-SELECT ST_Collect(DISTINCT area) AS input_area,
-       ST_Collect(DISTINCT blade) AS input_blade,
-       ST_Collect(piece.geom) AS result_split,
-       array_agg(ST_Area(piece.geom) ORDER BY piece.path) AS areas
+SELECT array_agg(ST_Area(piece.geom) ORDER BY piece.path) AS areas,
+       ST_Collect(piece.geom) AS result_split
 FROM input CROSS JOIN LATERAL ST_Dump(ST_Split(area, blade)) AS piece;</programlisting>
 <screen role="visual-primary text-primary visual-geometry-columns">{4,4,4}</screen>
         </refsection>
@@ -1053,8 +1048,8 @@ FROM (
 ]) As wktunion;</programlisting>
 <screen role="visual-primary text-primary geometry-as-text">MULTILINESTRING((1 2,3 4),(4 5,5 6))</screen>
 
-        <para>Dissolve polygons by zone and collect the areas of the resulting
-        polygons. Use <xref linkend="ST_Dump"/> on the grouped union.</para>
+        <para>Dissolve polygons by zone and return each remaining polygon as a
+        separate row. Use <xref linkend="ST_Dump"/> on the grouped union.</para>
 <programlisting language="sql">WITH parcels(zone, geom) AS (VALUES
   ('A', ST_MakeEnvelope(0, 0, 2, 2)),
   ('A', ST_MakeEnvelope(1, 0, 3, 2)),
@@ -1064,15 +1059,14 @@ FROM (
   FROM parcels
   GROUP BY zone
 )
-SELECT
-  (SELECT ST_Collect(geom) FROM parcels) AS input_parcels,
-  ST_Collect(part.geom) AS result_dissolved,
-  array_agg(ST_Area(part.geom) ORDER BY ST_Area(part.geom)) AS areas
-FROM dissolved CROSS JOIN LATERAL ST_Dump(dissolved.geom) AS part;</programlisting>
-<screen role="visual-primary text-primary visual-geometry-columns"> areas
--------
- {2,6}
-(1 row)</screen>
+SELECT zone, ST_Area(part.geom) AS area, part.geom AS result_parcel
+FROM dissolved CROSS JOIN LATERAL ST_Dump(dissolved.geom) AS part
+ORDER BY zone, area;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns"> zone | area
+------+------
+ A    |    2
+ A    |    6
+(2 rows)</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
