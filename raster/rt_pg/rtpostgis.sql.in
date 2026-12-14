@@ -7270,6 +7270,20 @@ CREATE OR REPLACE FUNCTION st_clip(
 	$$ SELECT @extschema@.ST_Clip(rast, NULL, geom, ARRAY[nodataval]::float8[], crop, touched) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- A bare WKT literal or NULL used to resolve to geometry. With geometry[]
+-- also available, PostgreSQL needs a string candidate for the unknown
+-- argument. Keep the original single-geometry defaults, including crop=true.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_clip(rast raster, geom text, nodataval double precision)
+	RETURNS raster AS
+	$$ SELECT @extschema@.ST_Clip(rast, geom::@extschema@.geometry, nodataval) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_clip(rast raster, geom geometry[], nodataval double precision)
+	RETURNS raster AS 'MODULE_PATHNAME', 'RASTER_clip_geom_array'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE COST 100;
+
 -- Availability: 2.0.0
 -- Availability: 3.5.0 - added touched parameter
 -- Replaces st_clip(raster, geometry, boolean) deprecated in 3.5.0

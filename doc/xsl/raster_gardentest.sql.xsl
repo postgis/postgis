@@ -687,10 +687,10 @@ SELECT '<xsl:value-of select="$fnname" /><xsl:text> </xsl:text><xsl:value-of sel
 						<xsl:text>rast2.rast</xsl:text>
 					</xsl:when>
 					<xsl:when test="contains(db:type, 'geometry[]') and count($func/db:paramdef/db:type[contains(text(),'geometry') or contains(text(),'box') or contains(text(), 'WKT') or contains(text(), 'bytea')]) = '1'">
-						ARRAY[foo1.the_geom]
+						<xsl:text>ARRAY[rast1.rast::geometry]</xsl:text>
 					</xsl:when>
 					<xsl:when test="contains(db:type, 'geometry[]')">
-						ARRAY[foo2.the_geom]
+						<xsl:text>ARRAY[rast2.rast::geometry]</xsl:text>
 					</xsl:when>
 					<xsl:when test="contains(db:parameter, 'EWKT')">
 						<xsl:text>ST_AsEWKT(foo1.the_geom)</xsl:text>
