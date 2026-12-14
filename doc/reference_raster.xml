@@ -8282,11 +8282,32 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
             <refsection>
                 <title>Description</title>
 
-                <para>Returns <xref linkend="summarystats"/> consisting of count, sum, mean, stddev, min, max for a given raster band of a raster or raster coverage.  If no band is specified <varname>nband</varname> defaults to 1.</para>
+                <para>Returns <xref linkend="summarystats"/> consisting of count, sum, mean, stddev, min, max for a given band of a raster coverage.</para>
 
-                <note><para>By default only considers pixel values not equal to the <varname>NODATA</varname> value. Set <varname>exclude_nodata_value</varname> to False to get count of all pixels.</para></note>
+                <para>The band, NODATA exclusion and sampling arguments apply separately
+                    to each input raster. An omitted or <varname>NULL</varname> argument
+                    uses its default for that row.
+                    The default band is 1. By default, pixels with the <varname>NODATA</varname>
+                    value are excluded. Set <varname>exclude_nodata_value</varname> to
+                    false to include them.</para>
 
-                <note><para>By default will sample all pixels. To get faster response, set <varname>sample_percent</varname> to value between 0 and 1</para></note>
+                <para>By default all pixels are scanned. Set <varname>sample_percent</varname>
+                    to a fraction between 0 and 1 for faster sampling. Both 0 and 1 select
+                    a full scan. Each pixel included in the result has equal weight.
+                    If any sampled raster contributes pixels, <varname>stddev</varname>
+                    uses the sample divisor (count minus one). Otherwise it uses the
+                    population divisor (count).</para>
+
+                <para>If more than one pixel contributes and any included value is
+                    <literal>NaN</literal> or infinite, <varname>stddev</varname> is
+                    <literal>NaN</literal>. For a single pixel, it is 0 in a full
+                    scan and -1 in a sample.</para>
+
+                <para>Included <literal>NaN</literal> pixels count toward the total.
+                    The minimum and maximum ignore them unless all included pixels
+                    are <literal>NaN</literal>, in which case both are <literal>NaN</literal>.
+                    If positive and negative zero tie for an extremum, the first
+                    zero encountered determines its sign.</para>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0 </para>
             </refsection>

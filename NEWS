@@ -251,7 +251,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2133, [raster] Reuse pixel windows in two-raster ST_MapAlgebra
           expressions (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #3836, GH-1033, [raster] Add parallel aggregation support to ST_CountAgg and
-          ST_SummaryStatsAgg (Darafei Praliaskouski)
+          ST_SummaryStatsAgg. Apply band and sampling defaults per raster
+          and preserve the variance of large pixel values when combining
+          partial results (Darafei Praliaskouski)
  - #5990, GT-394, [topology] Speed up TopoGeo_AddLineString node/junction
           splitting (~109x faster in the split step) by splitting lines once
           per multipoint instead of looping per node; vertex prep and edge

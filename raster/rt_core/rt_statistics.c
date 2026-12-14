@@ -337,6 +337,508 @@ rt_band_get_summary_stats(
 	return stats;
 }
 
+/* Coverage moments for ST_SummaryStatsAgg. */
+
+/* Neumaier summation retains small contributions after cancellation. */
+static inline void
+rt_coverage_add(rt_compensated_sum *s, double value)
+{
+	double sum = s->value + value;
+
+	if (!isfinite(sum))
+		s->correction = 0;
+	else if (fabs(s->value) >= fabs(value))
+		s->correction += (s->value - sum) + value;
+	else
+		s->correction += (value - sum) + s->value;
+	s->value = sum;
+}
+
+static inline void
+rt_coverage_merge_sum(rt_compensated_sum *dst, const rt_compensated_sum *src)
+{
+	rt_coverage_add(dst, src->value);
+	rt_coverage_add(dst, src->correction);
+}
+
+/* Accumulate the significand exactly, including across worker merges.
+ * One band has fewer than 2^32 pixels, so its signed 30-bit pieces
+ * fit in int64_t without propagating carries in the pixel loop. */
+#define RT_SUM_BITS 30
+#define RT_SUM_BASE (INT64_C(1) << RT_SUM_BITS)
+#define RT_SUM_ONES 36
+
+/* Digit 67 starts at 2^930. All the bits of a binary64 value of
+ * magnitude at least 2^982 fit in this digit and the next three. */
+#define RT_SQUARE_FIRST 67
+
+/* Add a multiple of normalized signed digits, propagating the carry.
+ * A product of two 30-bit digits and both additions fit in int64_t. */
+static void
+rt_add_product(int64_t *dst, const int64_t *src, int n, int64_t factor)
+{
+	int64_t carry = 0;
+
+	for (int i = 0; i < n || carry; i++)
+	{
+		int64_t value = dst[i] + carry;
+		if (i < n)
+			value += src[i] * factor;
+		dst[i] = value % RT_SUM_BASE;
+		carry = value / RT_SUM_BASE;
+	}
+}
+
+/* Split a finite double into signed accumulator digits. For the midpoint
+ * to the next larger magnitude, append a one below its last bit. */
+static inline int
+rt_pixel_digits(uint64_t bits, bool midpoint, int64_t pieces[3])
+{
+	uint64_t significand = bits & ((UINT64_C(1) << 52) - 1);
+	int exponent = (bits >> 52) & 0x7ff;
+	uint64_t shifted;
+	int shift;
+
+	if (exponent)
+	{
+		significand |= UINT64_C(1) << 52;
+		exponent--;
+	}
+	if (midpoint)
+	{
+		significand = (significand << 1) + 1;
+		exponent--;
+	}
+
+	/* The least subnormal is 2^-1074, six bits into digit zero. */
+	shift = (exponent + 6) % RT_SUM_BITS;
+	shifted = significand << shift;
+	pieces[0] = shifted & (RT_SUM_BASE - 1);
+	pieces[1] = (shifted >> RT_SUM_BITS) & (RT_SUM_BASE - 1);
+	pieces[2] = significand >> (2 * RT_SUM_BITS - shift);
+	return (exponent + 6) / RT_SUM_BITS;
+}
+
+static inline void
+rt_pixel_sum_add(rt_coverage_moments *m, double value)
+{
+	rt_pixel_sum *s = &m->sum;
+	int64_t pieces[3];
+	uint64_t bits;
+	int sign, index;
+
+	if (!value)
+		return;
+	if (!isfinite(value))
+	{
+		s->nonfinite += value;
+		return;
+	}
+	memcpy(&bits, &value, sizeof(bits));
+	sign = bits >> 63 ? -1 : 1;
+	index = rt_pixel_digits(bits, false, pieces);
+	s->digits[index] += sign * pieces[0];
+	s->digits[index + 1] += sign * pieces[1];
+	s->digits[index + 2] += sign * pieces[2];
+
+	/* If even one pixel is smaller, the sample variance cannot reach
+	 * the overflow midpoint (see rt_coverage_large_stddev). */
+	if (index >= RT_SQUARE_FIRST)
+	{
+		int start = 2 * (index - RT_SQUARE_FIRST);
+		for (int i = 0; i < 3; i++)
+			rt_add_product(m->squares + start + i, pieces, 3, pieces[i]);
+	}
+	if (index < s->low)
+		s->low = index;
+	if (index + 2 > s->high)
+		s->high = index + 2;
+}
+
+/* Carry after each band or merge, before reading any leading digits. */
+static void
+rt_pixel_sum_carry(rt_pixel_sum *s)
+{
+	int64_t carry = 0;
+	int i;
+
+	for (i = s->low; i <= s->high || carry; i++)
+	{
+		int64_t v = s->digits[i] + carry;
+		s->digits[i] = v % RT_SUM_BASE;
+		carry = v / RT_SUM_BASE;
+	}
+	s->high = i - 1;
+	while (s->low < s->high && !s->digits[s->high])
+		s->high--;
+	while (s->low < s->high && !s->digits[s->low])
+		s->low++;
+}
+
+/* Read the leading digits after cancellation. Keep guard digits for
+ * dividing by the count before restoring the original exponent. */
+static rt_compensated_sum
+rt_pixel_sum_leading(const rt_pixel_sum *s, int *exponent)
+{
+	rt_compensated_sum result = {s->nonfinite, 0};
+	int i;
+
+	/* The last 30-bit digit brings the total to at most 104 bits.
+	 * Leave room in the two doubles for the sign of the discarded tail. */
+	for (i = s->high; i >= s->low && fabs(result.value) < 0x1p74; i--)
+	{
+		result.value *= RT_SUM_BASE;
+		result.correction *= RT_SUM_BASE;
+		rt_coverage_add(&result, s->digits[i]);
+	}
+	*exponent = (i + 1 - RT_SUM_ONES) * RT_SUM_BITS;
+	while (i >= s->low && !s->digits[i])
+		i--;
+	if (i >= s->low)
+		result.correction += s->digits[i] > 0 ? 0.5 : -0.5;
+	return result;
+}
+
+/* A 64-bit count times a squared difference must fit, even when rounding
+ * pushes the unscaled moment beyond DBL_MAX. Keep ordinary values unchanged.
+ * A power-of-two shift of 640 maps both binary64 tails into [-448,448]
+ * in exponent. All-zero inputs can take any unit when a nonzero value arrives. */
+static inline double
+rt_coverage_unit(double value)
+{
+	double magnitude = fabs(value);
+
+	if (!magnitude)
+		return 0;
+	if (magnitude > 0x1p448)
+		return 0x1p640;
+	if (magnitude < 0x1p-448)
+		return 0x1p-640;
+	return 1;
+}
+
+static void
+rt_coverage_rescale(rt_coverage_moments *m, double unit)
+{
+	if (m->unit)
+	{
+		int shift = ilogb(m->unit) - ilogb(unit);
+		m->mean.value = ldexp(m->mean.value, shift);
+		m->mean.correction = ldexp(m->mean.correction, shift);
+		m->m2.value = ldexp(m->m2.value, 2 * shift);
+		m->m2.correction = ldexp(m->m2.correction, 2 * shift);
+	}
+	m->unit = unit;
+}
+
+/* Kahan summation keeps small positive increments to the moment and
+ * prevents the mean from stalling on long runs of similar pixels. */
+static inline void
+rt_coverage_increment(rt_compensated_sum *s, double value)
+{
+	double increment = value + s->correction;
+	double next = s->value + increment;
+
+	s->correction = increment - (next - s->value);
+	s->value = next;
+}
+
+static inline void
+rt_coverage_add_pixel(rt_coverage_moments *m, double value)
+{
+	double x = value;
+
+	if (m->unit != 1 || fabs(value) > 0x1p448)
+	{
+		double unit = rt_coverage_unit(value);
+		if (unit > m->unit)
+			rt_coverage_rescale(m, unit);
+		if (m->unit)
+			x /= m->unit;
+	}
+
+	if (++m->count == 1)
+		m->mean.value = x;
+	else
+	{
+		double delta = (x - m->mean.value) - m->mean.correction;
+		double step;
+
+		if (!delta)
+			return;
+		step = delta / m->count;
+		rt_coverage_increment(&m->m2, delta * (delta - step));
+		rt_coverage_increment(&m->mean, step);
+	}
+}
+
+/* A NaN contributes to the count and moments, but cannot hide an
+ * ordered extremum. Keep the first value on ties, including signed zero. */
+static inline void
+rt_coverage_extrema(rt_coverage_moments *m, double min, double max)
+{
+	if (!m->count || isnan(m->min))
+	{
+		m->min = min;
+		m->max = max;
+		return;
+	}
+	if (min < m->min)
+		m->min = min;
+	if (max > m->max)
+		m->max = max;
+}
+
+void
+rt_coverage_moments_merge(rt_coverage_moments *dst, const rt_coverage_moments *src)
+{
+	rt_coverage_moments scaled;
+	uint64_t count;
+	double delta, weight;
+
+	if (!src->count)
+		return;
+	if (!dst->count)
+	{
+		*dst = *src;
+		return;
+	}
+
+	if (src->unit > dst->unit)
+		rt_coverage_rescale(dst, src->unit);
+	else if (src->unit < dst->unit)
+	{
+		scaled = *src;
+		rt_coverage_rescale(&scaled, dst->unit);
+		src = &scaled;
+	}
+
+	count = dst->count + src->count;
+	weight = (double)dst->count * src->count / count;
+	delta = (src->mean.value - dst->mean.value) + (src->mean.correction - dst->mean.correction);
+	rt_coverage_merge_sum(&dst->m2, &src->m2);
+	rt_coverage_add(&dst->m2, delta * (delta * weight));
+	/* Shift from the larger group so a disproportionate merge cannot
+	 * erase the smaller group's contribution by rounding its weight. */
+	if (src->count > dst->count)
+	{
+		dst->mean = src->mean;
+		rt_coverage_increment(&dst->mean, -delta * ((double)dst->count / count));
+	}
+	else
+		rt_coverage_increment(&dst->mean, delta * ((double)src->count / count));
+	rt_coverage_extrema(dst, src->min, src->max);
+	dst->count = count;
+	dst->sampled |= src->sampled;
+	if (src->unit > 1)
+		rt_add_product(dst->squares, src->squares, 9, 1);
+
+	dst->sum.nonfinite += src->sum.nonfinite;
+	for (int i = src->sum.low; i <= src->sum.high; i++)
+		dst->sum.digits[i] += src->sum.digits[i];
+	if (src->sum.low < dst->sum.low)
+		dst->sum.low = src->sum.low;
+	if (src->sum.high > dst->sum.high)
+		dst->sum.high = src->sum.high;
+	rt_pixel_sum_carry(&dst->sum);
+}
+
+double
+rt_coverage_sum(const rt_coverage_moments *m)
+{
+	int exponent;
+	rt_compensated_sum sum = rt_pixel_sum_leading(&m->sum, &exponent);
+
+	return ldexp(sum.value + sum.correction, exponent);
+}
+
+/* Compare the exact magnitude of the sum to count times the midpoint
+ * between two adjacent doubles. At equality, prefer the even significand. */
+static bool
+rt_mean_rounds_up(const rt_coverage_moments *m, uint64_t bits, int sign)
+{
+	rt_pixel_sum diff = m->sum;
+	int64_t pieces[3];
+	uint64_t n = m->count;
+	int index = rt_pixel_digits(bits, true, pieces);
+
+	for (int i = 0; n; i++, n >>= RT_SUM_BITS)
+		rt_add_product(diff.digits + index + i, pieces, 3, -sign * (int64_t)(n % RT_SUM_BASE));
+	if (diff.low > index)
+		diff.low = index;
+	/* The 54-bit midpoint times count takes at most five digits
+	 * including the shift within the first digit. */
+	if (diff.high < index + 4)
+		diff.high = index + 4;
+	rt_pixel_sum_carry(&diff);
+	return diff.digits[diff.high] ? sign * diff.digits[diff.high] > 0 : (bits & 1);
+}
+
+double
+rt_coverage_mean(const rt_coverage_moments *m)
+{
+	int exponent;
+	rt_compensated_sum sum = rt_pixel_sum_leading(&m->sum, &exponent);
+	double mean = ldexp(sum.value / m->count, exponent);
+	int sign = sum.value < 0 ? -1 : 1;
+	uint64_t bits;
+
+	/* A single division suffices if both operands are exact and
+	 * restoring the exponent does not round a subnormal again. */
+	if (!isfinite(sum.value) || !sum.value || !m->count ||
+	    (!sum.correction && m->count <= (UINT64_C(1) << 53) && fabs(mean) >= DBL_MIN))
+		return mean;
+
+	/* The estimate can miss by a few spacings if both the sum and
+	 * count rounded. Check adjacent midpoints using the integer count. */
+	mean = fmin(fabs(mean), DBL_MAX);
+	memcpy(&bits, &mean, sizeof(bits));
+	while (rt_mean_rounds_up(m, bits, sign))
+		bits++;
+	while (bits && !rt_mean_rounds_up(m, bits - 1, sign))
+		bits--;
+	memcpy(&mean, &bits, sizeof(mean));
+	return sign * mean;
+}
+
+/* Let T = 2^1024 - 2^970 be the round-to-nearest overflow midpoint.
+ * Compare n * (sum(x^2) - divisor * T^2) - sum(x)^2 with zero before
+ * rounding. T^2 - DBL_MAX^2 exceeds 2^1994. If any |x| < 2^982, even
+ * the uncentered sum of squares is below (n - 1) * T^2. Omitting those
+ * squares cannot change this decision and costs less than 2^-80 in
+ * relative precision here. All larger pixels are retained exactly.
+ *
+ * In units of 2^1860, T^2 = 2^188 - 2^135 + 2^80. Nine base-2^30
+ * digits hold a sum of squares and twelve hold its product with n. */
+static double
+rt_coverage_large_stddev(const rt_coverage_moments *m, uint64_t divisor)
+{
+	const int64_t midpoint[7] = {[2] = 1 << 20, [4] = -(1 << 15), [6] = 1 << 8};
+	const int64_t *sum = m->sum.digits + RT_SQUARE_FIRST;
+	int64_t diff[9], numerator[12] = {0};
+	uint64_t d = divisor, n = m->count;
+	double excess = 0;
+	double deviation;
+
+	memcpy(diff, m->squares, sizeof(diff));
+	for (int i = 0; d; i++, d >>= RT_SUM_BITS)
+		rt_add_product(diff + i, midpoint, 7, -(int64_t)(d % RT_SUM_BASE));
+	for (int i = 0; n; i++, n >>= RT_SUM_BITS)
+		rt_add_product(numerator + i, diff, 9, n % RT_SUM_BASE);
+	for (int i = 0; i < 6; i++)
+		rt_add_product(numerator + i, sum, 6, -sum[i]);
+
+	for (int i = 11; i >= 0; i--)
+		excess = excess * RT_SUM_BASE + numerator[i];
+	if (excess >= 0)
+		return INFINITY;
+
+	/* Express the finite variance relative to 2^2048. */
+	excess = ldexp(excess, -188) / m->count / divisor - 0x1p-53;
+	deviation = sqrt(1 + excess);
+	deviation += (fma(-deviation, deviation, 1) + excess) / (2 * deviation);
+	return deviation >= 1 ? DBL_MAX : ldexp(deviation, 1024);
+}
+
+double
+rt_coverage_stddev(const rt_coverage_moments *m, bool sampled)
+{
+	uint64_t divisor;
+	double m2, deviation;
+
+	if (!m->count || (sampled && m->count == 1))
+		return -1;
+	/* A nonfinite pixel makes the variance undefined for multiple
+	 * observations. A finite sum overflowing double is a different case. */
+	if (m->count > 1 && !isfinite(m->sum.nonfinite))
+		return NAN;
+	divisor = sampled ? m->count - 1 : m->count;
+	m2 = m->m2.value + m->m2.correction;
+	/* A subnormal variance can lose precision even when its root is normal. */
+	if (m2 > 0 && m2 < DBL_MIN * divisor)
+		return (sqrt(m2) / sqrt(divisor)) * m->unit;
+	deviation = sqrt(m2 / divisor);
+	if (m->unit > 1 && deviation >= 0x1p383 && isfinite(deviation))
+		return rt_coverage_large_stddev(m, divisor);
+	return deviation * m->unit;
+}
+
+/* Scan a single band for ST_SummaryStatsAgg. The immutable scalar functions
+ * above must retain their arithmetic for indexes and generated columns. */
+void
+rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sample, rt_coverage_moments *m)
+{
+	const uint8_t *pixels = NULL;
+	uint32_t per_column = band->height;
+	uint32_t interval = 0;
+
+	memset(m, 0, sizeof(*m));
+	if (!band->width || !band->height)
+	{
+		rtwarn("Band is empty as width and/or height is 0");
+		return;
+	}
+	exclude_nodata_value = exclude_nodata_value && rt_band_get_hasnodata_flag(band);
+	if (exclude_nodata_value && rt_band_get_isnodata_flag(band))
+	{
+		rtwarn("All pixels of band have the NODATA value");
+		return;
+	}
+
+	/* Match rt_band_get_summary_stats: one random row per interval in
+	 * each column. Rounding can move the last interval past the band. */
+	m->sampled = !FLT_EQ(sample, 0.0) && !FLT_EQ(sample, 1.0);
+	if (m->sampled)
+	{
+		uint32_t size = round((double)band->width * band->height * sample);
+		per_column = size / band->width;
+		if (!per_column)
+			per_column = 1;
+		interval = band->height / per_column;
+		srand(time(NULL));
+	}
+
+	if (!band->offline && !band->isnodata && (band->pixtype == PT_8BUI || band->pixtype == PT_64BF))
+		pixels = rt_band_get_data(band);
+
+	m->sum.low = m->sum.high = RT_SUM_ONES;
+	for (uint32_t x = 0; x < band->width; x++)
+	{
+		for (uint32_t i = 0; i < per_column; i++)
+		{
+			uint32_t y = interval ? i * interval + rand() % interval : i;
+			double value;
+			int isnodata;
+
+			if (y >= band->height)
+				break;
+			if (pixels)
+			{
+				size_t index = (size_t)y * band->width + x;
+				if (band->pixtype == PT_8BUI)
+					value = pixels[index];
+				else
+					memcpy(&value, pixels + index * sizeof(value), sizeof(value));
+				if (exclude_nodata_value && rt_band_clamped_value_is_nodata(band, value))
+					continue;
+			}
+			else if (rt_band_get_pixel(band, x, y, &value, &isnodata) != ES_NONE ||
+				 (exclude_nodata_value && isnodata))
+				continue;
+
+			rt_coverage_extrema(m, value, value);
+			if (band->pixtype <= PT_16BUI)
+				m->sum.digits[RT_SUM_ONES] += (int64_t)value;
+			else
+				rt_pixel_sum_add(m, value);
+			rt_coverage_add_pixel(m, value);
+		}
+	}
+	rt_pixel_sum_carry(&m->sum);
+	if (m->sampled && !m->count)
+		rtwarn("All sampled pixels of band have the NODATA value");
+}
+
 /******************************************************************************
 * rt_band_get_histogram()
 ******************************************************************************/
