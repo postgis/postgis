@@ -194,9 +194,10 @@ SELECT ST_Affine('LINESTRING(0 0,0 4,4 4)'::geometry, m) FROM t;</programlisting
 	  </refsynopsisdiv>
 	  <refsection>
 		<title>Description</title>
-		<para>The controls must be nonempty 2D geometries with finite coordinates and the same SRID. Two points
-		specify a translation from source to target. For two lines, vertices correspond by
-		position and both lines must have the same number of vertices.</para>
+		<para>The controls must be nonempty 2D geometries with finite coordinates
+		and the same SRID. Two points specify a translation from source to target.
+		For two lines, vertices correspond by position and both lines must have the
+		same number of vertices.</para>
 		<para>Two distinct source vertices determine a rotation, a uniform scale and a
 		translation. Three non-collinear source vertices also allow shear, unequal scaling
 		and reflection. The transform applies exactly to the supplied pairs. It leaves Z
