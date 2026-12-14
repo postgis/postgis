@@ -449,6 +449,39 @@ SELECT 'ins.split_face.rel', r.layer_id, r.topogeo_id, r.element_type, r.element
   WHERE c.tag = 'split_face'
   ORDER BY r.element_type, r.element_id;
 
+-- The readers must see membership changes made in the same statement.
+SELECT 'inline', topology.ST_Covers(
+    toTopoGeom('LINESTRING(0 -1, 2 -1)'::geometry, 'tt_ins', 2),
+    toTopoGeom('POINT(0 -1)'::geometry, 'tt_ins', 1)),
+  ST_AsText(topology.PointOnSurface(toTopoGeom('POINT(1 1)'::geometry, 'tt_ins', 1)));
+
+INSERT INTO tg_check VALUES ('new_point', toTopoGeom('POINT(3 3)'::geometry, 'tt_ins', 1))
+RETURNING 'created', topology.ST_Covers(tg, tg), ST_AsText(topology.PointOnSurface(tg));
+SELECT 'stored', topology.ST_Covers(tg, tg), ST_AsText(topology.PointOnSurface(tg))
+  FROM tg_check WHERE tag = 'new_point';
+UPDATE tg_check SET tg = clearTopoGeom(tg) WHERE tag = 'new_point'
+RETURNING 'cleared', topology.ST_Covers(tg, tg), ST_AsText(topology.PointOnSurface(tg));
+
+INSERT INTO tg_check VALUES ('new_edge',
+  toTopoGeom('LINESTRING(20 80,30 80)'::geometry, 'tt_ins', 2))
+RETURNING 'edge created', topology.ST_Covers(tg, tg),
+  ST_Covers('LINESTRING(20 80,30 80)'::geometry, topology.PointOnSurface(tg));
+INSERT INTO tg_check VALUES ('new_face',
+  toTopoGeom('POLYGON((0 80,10 80,10 90,0 90,0 80))'::geometry, 'tt_ins', 3))
+RETURNING 'face created', topology.ST_Covers(tg, tg),
+  ST_ContainsProperly('POLYGON((0 80,10 80,10 90,0 90,0 80))'::geometry, topology.PointOnSurface(tg));
+
+-- Clearing changes the membership, but the TopoGeometry id stays the same.
+-- A one-time filter evaluated before the CTE would still see the old feature.
+SELECT tg::text AS saved FROM tg_check WHERE tag = 'new_edge' \gset
+WITH cleared AS MATERIALIZED (SELECT clearTopoGeom(:'saved'::TopoGeometry))
+SELECT 'covers after clear', count(*) FROM cleared
+WHERE topology.ST_Covers(:'saved'::TopoGeometry, :'saved'::TopoGeometry);
+SELECT tg::text AS saved FROM tg_check WHERE tag = 'new_face' \gset
+WITH cleared AS MATERIALIZED (SELECT clearTopoGeom(:'saved'::TopoGeometry))
+SELECT 'point after clear', count(*) FROM cleared
+WHERE NOT ST_IsEmpty(topology.PointOnSurface(:'saved'::TopoGeometry));
+
 -- Large-ID (useslargeids=true) check with >32-bit IDs, duplicates, and splits
 SELECT 'large.create', createtopology('tt_large', 0, 0, false, 0, true) > 0;
 CREATE TABLE tt_large.f_col(id serial);

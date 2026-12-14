@@ -10,12 +10,16 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
--- {
---  Return a point guaranteed to lie on a TopoGeometry surface.
---
+-- Read the selected face with the same snapshot as its membership lookup.
 -- Availability: 3.8.0
--- }{
-CREATE OR REPLACE FUNCTION topology.PointOnSurface(tg topology.TopoGeometry)
+CREATE OR REPLACE FUNCTION topology._PointOnFace(toponame varchar, face_id bigint)
+  RETURNS geometry
+AS 'MODULE_PATHNAME', 'PointOnFaceReadOnly'
+LANGUAGE c STABLE STRICT;
+
+-- Read metadata, memberships and primitives using the caller's snapshot.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._PointOnSurface(tg topology.TopoGeometry)
   RETURNS geometry
 AS
 $$
@@ -52,7 +56,7 @@ BEGIN
   IF NOT FOUND THEN
     RETURN ST_SetSRID('POINT EMPTY'::geometry, topo_srid);
   ELSIF element[2] = 3 THEN
-    RETURN topology.PointOnFace(toponame, element[1]);
+    RETURN topology._PointOnFace(toponame, element[1]);
   ELSIF element[2] = 2 THEN
     EXECUTE pg_catalog.format(
       'SELECT ST_PointOnSurface(geom) AS geom FROM %I.edge_data WHERE edge_id = $1',
@@ -67,4 +71,11 @@ BEGIN
 END;
 $$
 LANGUAGE 'plpgsql' STABLE STRICT SET search_path = pg_catalog, pg_temp;
--- }
+
+-- Take a fresh snapshot after evaluating the argument. The STABLE helper
+-- keeps that snapshot across all reads, even if a concurrent writer commits.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.PointOnSurface(tg topology.TopoGeometry)
+  RETURNS geometry
+AS $$ SELECT topology._PointOnSurface($1) $$
+LANGUAGE sql VOLATILE STRICT SET search_path = pg_catalog, pg_temp;
