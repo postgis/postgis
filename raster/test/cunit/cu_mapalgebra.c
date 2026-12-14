@@ -45,18 +45,17 @@ iterator_count_callback(rt_iterator_arg arg, void *userarg, double *value, int *
 { return 1; }
 
 static uint32_t
-iterator_allocations_for_size(uint16_t size)
+iterator_allocations_for_size(uint16_t size, uint16_t raster_count)
 {
 	rt_raster raster = rt_raster_new(size, size);
 	rt_band band;
-	struct rt_iterator_t iterator;
+	struct rt_iterator_t iterators[2];
 	rt_raster result = NULL;
 	uint32_t allocations;
 	band = cu_add_band(raster, PT_32BF, 0, 0);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
-	iterator.raster = raster;
-	iterator.nband = 0;
-	iterator.nbnodata = 1;
+	for (uint16_t i = 0; i < raster_count; i++)
+		iterators[i] = (struct rt_iterator_t){.raster = raster, .nband = 0, .nbnodata = 1};
 	iterator_allocations = 0;
 	rt_set_handlers(iterator_count_allocator,
 			iterator_count_reallocator,
@@ -64,10 +63,20 @@ iterator_allocations_for_size(uint16_t size)
 			default_rt_error_handler,
 			default_rt_info_handler,
 			default_rt_warning_handler);
-	CU_ASSERT_EQUAL(
-	    rt_raster_iterator(
-		&iterator, 1, ET_FIRST, NULL, PT_32BF, 1, 0, 0, 0, NULL, NULL, iterator_count_callback, &result),
-	    ES_NONE);
+	CU_ASSERT_EQUAL(rt_raster_iterator(iterators,
+					   raster_count,
+					   ET_FIRST,
+					   NULL,
+					   PT_32BF,
+					   1,
+					   0,
+					   0,
+					   0,
+					   NULL,
+					   NULL,
+					   iterator_count_callback,
+					   &result),
+			ES_NONE);
 	allocations = iterator_allocations;
 	cu_install_raster_handlers();
 	cu_free_raster(result);
@@ -149,9 +158,12 @@ test_single_pixel_iterator_nodata_value(void)
 static void
 test_single_pixel_iterator_allocation_count(void)
 {
-	uint32_t small = iterator_allocations_for_size(8);
-	uint32_t large = iterator_allocations_for_size(64);
-	CU_ASSERT_EQUAL(small, large);
+	for (uint16_t raster_count = 1; raster_count <= 2; raster_count++)
+	{
+		uint32_t small = iterator_allocations_for_size(8, raster_count);
+		uint32_t large = iterator_allocations_for_size(64, raster_count);
+		CU_ASSERT_EQUAL(small, large);
+	}
 }
 
 typedef struct _callback_userargs_t* _callback_userargs;

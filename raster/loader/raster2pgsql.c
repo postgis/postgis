@@ -28,11 +28,16 @@
 #include "raster2pgsql.h"
 #include "lwascii.h"
 #include "rtloader_encoding.h"
+#include "stringbuffer.h"
 #include "raster2pgsql_cache.h"
+#include "cpl_string.h"
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
+#include "gdal_utils.h"
 #include "ogr_srs_api.h"
 #include <assert.h>
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdarg.h>
@@ -405,7 +410,7 @@ option_matches(const char *arg, const char *shortopt, const char *longopt)
 {
 	size_t longopt_len;
 
-	if (CSEQUAL(arg, shortopt) || CSEQUAL(arg, longopt))
+	if ((shortopt && CSEQUAL(arg, shortopt)) || CSEQUAL(arg, longopt))
 		return 1;
 
 	longopt_len = strlen(longopt);
@@ -438,12 +443,17 @@ usage()
 	      "\n"
 	      "OPTIONS:\n"
 	      "  Long options with values also accept --option=value.\n"));
-	printf(_("  -s, --srid [<from>:]<srid> Set the SRID field. Defaults to %d.\n"
-		 "     Optionally reprojects from given SRID (cannot be used with -Y).\n"
-		 "     Raster's metadata will be checked to determine an appropriate SRID.\n"
-		 "     Metadata lookup is also used when %d is provided as from or target.\n"),
-	       SRID_UNKNOWN,
-	       SRID_UNKNOWN);
+	printf(
+	    _("  -s, --srid [<from>:]<srid> Assign an SRID. Omit it or use 0 to read metadata.\n"
+	      "     FROM:TO reprojects each tile in PostGIS. Use --warp for GDAL instead.\n"));
+	printf(
+	    _("  --warp Reproject with GDAL before tiling. Requires -s FROM:TO (EPSG).\n"
+	      "     FROM=0 reads the embedded CRS. Supports COPY and --append-band.\n"
+	      "     Requires in-db storage and one pixel type per input.\n"));
+	printf(
+	    _("  --resolution <xres>,<yres> Set pixel size in target CRS units.\n"
+	      "     Requires --warp and two positive values.\n"
+	      "  --target-aligned-pixels Align pixel edges to multiples of --resolution.\n"));
 	printf(
 	    _("  -b, --band <band> Index (1-based) of band to extract from raster. For more\n"
 	      "      than one band index, separate with comma (,). Ranges can be\n"
@@ -475,6 +485,9 @@ usage()
 	      "     -c  Creates a new table and populates it, this is the\n"
 	      "         default if you do not specify any options.\n"
 	      "     -p  Prepare mode, only creates the table.\n"));
+	printf(
+	    _("  --append-band Append input bands to exactly matching tiles in an existing table.\n"
+	      "      Requires an explicit table name, matching tiling, and a transaction.\n"));
 	printf(
 	    _("  --if-not-exists  Use IF NOT EXISTS for table creation in -c and -p\n"
 	      "     modes. With -I/--create-index, also use IF NOT EXISTS for index\n"
@@ -613,18 +626,12 @@ rtloader_parse_coord(const char *s, double *out)
 }
 
 static bool
-rtloader_parse_xy(const char *arg, double xy[2], const char *optname)
+rtloader_parse_xy(const char *arg, const char *separators, double xy[2], const char *optname)
 {
-	/* Use the last separator so a hexadecimal prefix cannot hide an extra separator. */
-	const char *sep = strrchr(arg, 'x');
-	const char *sep_upper = strrchr(arg, 'X');
+	const char *sep = strpbrk(arg, separators);
 	char xbuf[128];
-	size_t xlen;
+	size_t xlen = sep ? (size_t)(sep - arg) : 0;
 
-	if (!sep || (sep_upper && sep_upper > sep))
-		sep = sep_upper;
-
-	xlen = sep ? (size_t)(sep - arg) : 0;
 	if (!sep || sep == arg || *(sep + 1) == '\0' || xlen >= sizeof(xbuf))
 	{
 		rterror(_("Could not process %s"), optname);
@@ -856,6 +863,92 @@ rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, int *aligned)
 	return 1;
 }
 
+/* Open a lazily evaluated warp of the whole dataset so every tile and
+ * overview of this input is read from the same destination grid. */
+static GDALDatasetH
+open_input_raster(const RTLOADERCFG *config, int idx)
+{
+	GDALDatasetH source = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
+	if (!source || !config->warp)
+		return source;
+
+	/* GDALWarp creates all destination bands with the first band's type. */
+	const int bands = GDALGetRasterCount(source);
+	if (bands == 0)
+	{
+		rterror(_("No bands found in raster: %s"), config->rt_file[idx]);
+		GDALClose(source);
+		return NULL;
+	}
+	const GDALDataType type = GDALGetRasterDataType(GDALGetRasterBand(source, 1));
+	for (int band = 2; band <= bands; band++)
+	{
+		if (GDALGetRasterDataType(GDALGetRasterBand(source, band)) != type)
+		{
+			rterror(_("--warp requires all bands to have the same pixel type: %s"), config->rt_file[idx]);
+			GDALClose(source);
+			return NULL;
+		}
+	}
+
+	char source_srs[32];
+	char target_srs[32];
+	const char *embedded_srs = GDALGetProjectionRef(source);
+	if (config->srid == SRID_UNKNOWN && (!embedded_srs || !*embedded_srs))
+	{
+		rterror(_("No embedded source CRS in raster: %s"), config->rt_file[idx]);
+		GDALClose(source);
+		return NULL;
+	}
+
+	snprintf(target_srs, sizeof(target_srs), "EPSG:%d", config->out_srid);
+	snprintf(source_srs, sizeof(source_srs), "EPSG:%d", config->srid);
+	char *common[] = {"-of", "VRT", "-r", "near", "-et", "0", "-nosrcalpha", "-t_srs", target_srs, NULL};
+	char **args = CSLDuplicate(common);
+	if (config->srid != SRID_UNKNOWN)
+	{
+		args = CSLAddString(args, "-s_srs");
+		args = CSLAddString(args, source_srs);
+	}
+	if (config->warp_resolution[0] > 0)
+	{
+		char xres[32], yres[32];
+		CPLsnprintf(xres, sizeof(xres), "%.17g", config->warp_resolution[0]);
+		CPLsnprintf(yres, sizeof(yres), "%.17g", config->warp_resolution[1]);
+		args = CSLAddString(args, "-tr");
+		args = CSLAddString(args, xres);
+		args = CSLAddString(args, yres);
+	}
+	if (config->target_aligned_pixels)
+		args = CSLAddString(args, "-tap");
+	if (config->hasnodata)
+	{
+		stringbuffer_t values;
+		stringbuffer_init(&values);
+		for (int band = 1; band <= bands; band++)
+		{
+			int has_nodata;
+			double nodata = GDALGetRasterNoDataValue(GDALGetRasterBand(source, band), &has_nodata);
+			char number[32];
+			CPLsnprintf(number, sizeof(number), "%.17g", has_nodata ? nodata : config->nodataval);
+			stringbuffer_aprintf(&values, "%s%s", band == 1 ? "" : " ", number);
+		}
+		args = CSLAddString(args, "-dstnodata");
+		args = CSLAddString(args, stringbuffer_getstring(&values));
+		stringbuffer_release(&values);
+	}
+
+	GDALWarpAppOptions *options = GDALWarpAppOptionsNew(args, NULL);
+	CSLDestroy(args);
+	GDALDatasetH warped = options ? GDALWarp("", NULL, 1, &source, options, NULL) : NULL;
+	if (options)
+		GDALWarpAppOptionsFree(options);
+
+	/* The warped VRT retains its own reference to the source. */
+	GDALReleaseDataset(source);
+	return warped;
+}
+
 static GDALDatasetH
 open_overview_vrt(GDALDatasetH hdsSrc,
 		  RASTERINFO *info,
@@ -940,6 +1033,9 @@ init_config(RTLOADERCFG *config)
 	config->overview_table = NULL;
 	config->quoteident = 0;
 	config->srid = config->out_srid = SRID_UNKNOWN;
+	config->warp = false;
+	config->target_aligned_pixels = false;
+	memset(config->warp_resolution, 0, sizeof(config->warp_resolution));
 	config->nband = NULL;
 	config->nband_count = 0;
 	memset(config->tile_size, 0, sizeof(int) * 2);
@@ -948,6 +1044,7 @@ init_config(RTLOADERCFG *config)
 	config->pad_tile = 0;
 	config->outdb = 0;
 	config->opt = 'c';
+	config->append_band = false;
 	memset(&config->actions, 0, sizeof(config->actions));
 	config->actions.mode = 'c';
 	config->actions.create_table = LOADER_CREATE_ALWAYS;
@@ -1199,16 +1296,90 @@ copy_from_end(STRINGBUFFER *buffer)
 }
 
 static int
-insert_records(const char *schema,
-	       const char *table,
-	       const char *column,
-	       const char *filename,
-	       const char *file_column_name,
-	       int copy_statements,
-	       int out_srid,
-	       STRINGBUFFER *tileset,
-	       STRINGBUFFER *buffer)
+append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
+	const char *schema = config->schema ? config->schema : "";
+	for (uint32_t tile = 0; tile < tileset->length; tile++)
+	{
+		char *body = rtloader_alloc_sprintf(
+		    "<<band_append>>\n"
+		    "DECLARE\n"
+		    "  incoming raster := '%s';\n"
+		    "  target_table oid;\n"
+		    "  target_row tid;\n"
+		    "  combined raster;\n"
+		    "  expected_bands integer;\n"
+		    "  actual_bands integer;\n"
+		    "BEGIN\n"
+		    "  BEGIN\n"
+		    "    SELECT t.tableoid, t.ctid, t.%s INTO STRICT target_table, target_row, combined\n"
+		    "    FROM %s%s AS t, ST_MetaData(t.%s) AS dst, ST_MetaData(band_append.incoming) AS src\n"
+		    "    WHERE ST_ConvexHull(t.%s) && ST_ConvexHull(band_append.incoming)\n"
+		    "      AND (dst.upperleftx, dst.upperlefty, dst.width, dst.height,\n"
+		    "           dst.scalex, dst.scaley, dst.skewx, dst.skewy, dst.srid)\n"
+		    "        = (src.upperleftx, src.upperlefty, src.width, src.height,\n"
+		    "           src.scalex, src.scaley, src.skewx, src.skewy, src.srid);\n"
+		    "  EXCEPTION\n"
+		    "    WHEN no_data_found THEN\n"
+		    "      RAISE EXCEPTION 'No matching target tile at (%%, %%)', ST_UpperLeftX(incoming), ST_UpperLeftY(incoming);\n"
+		    "    WHEN too_many_rows THEN\n"
+		    "      RAISE EXCEPTION 'Multiple matching target tiles at (%%, %%)', ST_UpperLeftX(incoming), ST_UpperLeftY(incoming);\n"
+		    "  END;\n"
+		    "  expected_bands := ST_NumBands(combined) + ST_NumBands(incoming);\n"
+		    "  IF expected_bands > 65535 THEN\n"
+		    "    RAISE EXCEPTION 'Band append would exceed 65535 bands';\n"
+		    "  END IF;\n"
+		    "  FOR band IN 1..ST_NumBands(incoming) LOOP\n"
+		    "    combined := ST_AddBand(combined, incoming, band);\n"
+		    "  END LOOP;\n"
+		    "  UPDATE %s%s AS t SET %s = band_append.combined\n"
+		    "  WHERE t.tableoid = band_append.target_table AND t.ctid = band_append.target_row\n"
+		    "  RETURNING ST_NumBands(t.%s) INTO STRICT actual_bands;\n"
+		    "  IF actual_bands IS DISTINCT FROM expected_bands THEN\n"
+		    "    RAISE EXCEPTION 'Band append did not preserve the resulting band count';\n"
+		    "  END IF;\n"
+		    "END;",
+		    tileset->line[tile],
+		    config->raster_column,
+		    schema,
+		    config->table,
+		    config->raster_column,
+		    config->raster_column,
+		    schema,
+		    config->table,
+		    config->raster_column,
+		    config->raster_column);
+		if (!body)
+			return 0;
+
+		/* Pick a dollar-quote delimiter that cannot appear in the body. */
+		char tag[32];
+		uint32_t suffix = 0;
+		do
+		{
+			snprintf(tag, sizeof(tag), "$raster2pgsql%u$", suffix++);
+		} while (strstr(body, tag));
+		char *sql = rtloader_alloc_sprintf("DO %s\n%s\n%s;", tag, body, tag);
+		rtdealloc(body);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			return 0;
+	}
+	return 1;
+}
+
+/* Warped tiles already carry the target SRID, including overview tiles. */
+static int
+sql_transform_srid(const RTLOADERCFG *config)
+{ return config->warp ? SRID_UNKNOWN : config->out_srid; }
+
+static int
+insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+{
+	const char *schema = config->schema;
+	const char *column = config->raster_column;
+	const char *filename = config->file_column ? config->rt_filename[idx] : NULL;
+	const char *file_column_name = config->file_column_name;
+	const int out_srid = sql_transform_srid(config);
 	char *fn = NULL;
 	char *sql = NULL;
 	uint32_t x = 0;
@@ -1217,7 +1388,7 @@ insert_records(const char *schema,
 	assert(column != NULL);
 
 	/* COPY statements */
-	if (copy_statements)
+	if (config->copy_statements)
 	{
 
 		if (!copy_from(schema, table, column, (file_column_name ? filename : NULL), file_column_name, buffer))
@@ -1314,6 +1485,15 @@ insert_records(const char *schema,
 	if (fn != NULL)
 		rtdealloc(fn);
 	return 1;
+}
+
+static int
+write_base_tiles(int idx, const RTLOADERCFG *config, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+{
+	if (config->append_band)
+		return append_band_records(config, tileset, buffer);
+
+	return insert_records(idx, config, config->table, tileset, buffer);
 }
 
 static int
@@ -1874,7 +2054,7 @@ build_overview(int idx,
 	char *hex;
 	uint32_t hexlen = 0;
 
-	hdsSrc = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
+	hdsSrc = open_input_raster(config, idx);
 	if (hdsSrc == NULL)
 	{
 		rterror(_("build_overview: Could not open raster: %s"), config->rt_file[idx]);
@@ -2050,15 +2230,7 @@ build_overview(int idx,
 			/* flush if tileset gets too big */
 			if (tileset->length >= config->max_tiles_per_copy)
 			{
-				if (!insert_records(config->schema,
-						    ovtable,
-						    config->raster_column,
-						    (config->file_column ? config->rt_filename[idx] : NULL),
-						    config->file_column_name,
-						    config->copy_statements,
-						    config->out_srid,
-						    tileset,
-						    buffer))
+				if (!insert_records(idx, config, ovtable, tileset, buffer))
 				{
 					rterror(_(
 					    "build_overview: Could not convert raster tiles into INSERT or COPY statements"));
@@ -2105,9 +2277,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 	char *hex;
 	uint32_t hexlen = 0;
 
-	info->srid = config->srid;
+	info->srid = config->warp ? config->out_srid : config->srid;
 
-	hdsSrc = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
+	hdsSrc = open_input_raster(config, idx);
 	if (hdsSrc == NULL)
 	{
 		rterror(_("convert_raster: Could not open raster: %s"), config->rt_file[idx]);
@@ -2439,18 +2611,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!insert_records(config->schema,
-							    config->table,
-							    config->raster_column,
-							    (config->file_column ? config->rt_filename[idx] : NULL),
-							    config->file_column_name,
-							    config->copy_statements,
-							    config->out_srid,
-							    tileset,
-							    buffer))
+					if (!write_base_tiles(idx, config, tileset, buffer))
 					{
-						rterror(_(
-						    "convert_raster: Could not convert raster tiles into INSERT or COPY statements"));
+						rterror(_("Could not write raster tile statements"));
 						return 0;
 					}
 
@@ -2522,18 +2685,9 @@ convert_raster(int idx, RTLOADERCFG *config, RASTERINFO *info, STRINGBUFFER *til
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!insert_records(config->schema,
-							    config->table,
-							    config->raster_column,
-							    (config->file_column ? config->rt_filename[idx] : NULL),
-							    config->file_column_name,
-							    config->copy_statements,
-							    config->out_srid,
-							    tileset,
-							    buffer))
+					if (!write_base_tiles(idx, config, tileset, buffer))
 					{
-						rterror(_(
-						    "convert_raster: Could not convert raster tiles into INSERT or COPY statements"));
+						rterror(_("Could not write raster tile statements"));
 						GDALClose(hdsSrc);
 						return 0;
 					}
@@ -2565,6 +2719,19 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			rterror(_("process_rasters: Could not add BEGIN statement to string buffer"));
 			return 0;
 		}
+	}
+
+	if (config->append_band)
+	{
+		/* Keep matches unique through the transaction, including concurrent inserts. */
+		char *sql = rtloader_alloc_sprintf("LOCK TABLE %s%s IN SHARE ROW EXCLUSIVE MODE;",
+						   config->schema ? config->schema : "",
+						   config->table);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			return 0;
+		/* Row security must not silently hide a potential match. */
+		if (!append_sql_to_buffer(buffer, strdup("SET LOCAL row_security = off;")))
+			return 0;
 	}
 
 	/* drop table */
@@ -2655,19 +2822,10 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				return 0;
 			}
 
-			/* process raster tiles into COPY or INSERT statements */
-			if (tileset.length && !insert_records(config->schema,
-							      config->table,
-							      config->raster_column,
-							      (config->file_column ? config->rt_filename[i] : NULL),
-							      config->file_column_name,
-							      config->copy_statements,
-							      config->out_srid,
-							      &tileset,
-							      buffer))
+			/* Write any remaining base tiles. */
+			if (tileset.length && !write_base_tiles(i, config, &tileset, buffer))
 			{
-				rterror(_(
-				    "process_rasters: Could not convert raster tiles into INSERT or COPY statements"));
+				rterror(_("Could not write raster tile statements"));
 				rtdealloc_rastinfo(&rastinfo);
 				rtdealloc_stringbuffer(&tileset, 0);
 				return 0;
@@ -2704,15 +2862,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					}
 
 					if (tileset.length &&
-					    !insert_records(config->schema,
-							    config->overview_table[j],
-							    config->raster_column,
-							    (config->file_column ? config->rt_filename[i] : NULL),
-							    config->file_column_name,
-							    config->copy_statements,
-							    config->out_srid,
-							    &tileset,
-							    buffer))
+					    !insert_records(i, config, config->overview_table[j], &tileset, buffer))
 					{
 						rterror(_(
 						    "process_rasters: Could not convert overview tiles into INSERT or COPY statements"));
@@ -2954,22 +3104,55 @@ main(int argc, char **argv)
 
 	for (argit = 1; argit < argc; argit++)
 	{
-		char *optarg, *ptr;
+		char *optarg;
 		/* srid */
 
 		if (option_matches(argv[argit], "-s", "--srid") &&
 		    (optarg = option_value(argc, argv, &argit, "--srid")) != NULL)
 		{
-			ptr = strchr(optarg, ':');
-			if (ptr)
+			char *end;
+			errno = 0;
+			long source = strtol(optarg, &end, 10);
+			long target = SRID_UNKNOWN;
+			bool valid = errno != ERANGE && end != optarg && (*end == '\0' || *end == ':') &&
+				     source >= INT32_MIN && source <= INT32_MAX;
+			if (valid && *end == ':')
 			{
-				*ptr++ = '\0';
-				sscanf(optarg, "%d", &config->srid);
-				sscanf(ptr, "%d", &config->out_srid);
+				const char *target_arg = end + 1;
+				target = strtol(target_arg, &end, 10);
+				valid = errno != ERANGE && end != target_arg && *end == '\0' && target >= INT_MIN &&
+					target <= INT_MAX;
 			}
-			else
+			if (!valid)
 			{
-				config->srid = atoi(optarg);
+				rterror(_("Invalid SRID: %s"), optarg);
+				exit_config_error(config);
+			}
+			config->srid = (int32_t)source;
+			config->out_srid = (int)target;
+		}
+		else if (CSEQUAL(argv[argit], "--warp"))
+		{
+			config->warp = true;
+		}
+		else if (CSEQUAL(argv[argit], "--target-aligned-pixels"))
+		{
+			config->target_aligned_pixels = true;
+		}
+		else if (option_matches(argv[argit], NULL, "--resolution"))
+		{
+			optarg = option_value(argc, argv, &argit, "--resolution");
+			if (!optarg)
+			{
+				rterror(_("--resolution requires xres,yres"));
+				exit_config_error(config);
+			}
+			if (!rtloader_parse_xy(optarg, ",", config->warp_resolution, "--resolution"))
+				exit_config_error(config);
+			if (config->warp_resolution[0] <= 0 || config->warp_resolution[1] <= 0)
+			{
+				rterror(_("--resolution requires two positive resolutions"));
+				exit_config_error(config);
 			}
 		}
 		/* band index */
@@ -3133,7 +3316,7 @@ main(int argc, char **argv)
 				rtdealloc_config(config);
 				exit(1);
 			}
-			if (!rtloader_parse_xy(optarg, config->tile_origin, "-A/--tile-origin"))
+			if (!rtloader_parse_xy(optarg, "xX", config->tile_origin, "-A/--tile-origin"))
 			{
 				rtdealloc_config(config);
 				exit(1);
@@ -3156,6 +3339,10 @@ main(int argc, char **argv)
 		{
 			config->actions.mode = 'a';
 			config->actions.mode_set = 1;
+		}
+		else if (CSEQUAL(argv[argit], "--append-band"))
+		{
+			config->append_band = true;
 		}
 		/* create new table */
 		else if (CSEQUAL(argv[argit], "-c"))
@@ -3498,7 +3685,30 @@ main(int argc, char **argv)
 		}
 	}
 
-	if (config->srid != config->out_srid && config->out_srid != SRID_UNKNOWN)
+	if (config->target_aligned_pixels && config->warp_resolution[0] == 0)
+	{
+		rterror(_("--target-aligned-pixels requires --resolution"));
+		exit_config_error(config);
+	}
+	if (config->warp_resolution[0] > 0 && !config->warp)
+	{
+		rterror(_("--resolution requires --warp"));
+		exit_config_error(config);
+	}
+	if (config->warp)
+	{
+		if (config->srid < 0 || config->out_srid <= 0)
+		{
+			rterror(_("--warp requires -s FROM:TO with a positive target EPSG code"));
+			exit_config_error(config);
+		}
+		if (config->outdb)
+		{
+			rterror(_("--warp cannot be used with -R"));
+			exit_config_error(config);
+		}
+	}
+	else if (config->srid != config->out_srid && config->out_srid != SRID_UNKNOWN)
 	{
 		if (config->copy_statements)
 		{
@@ -3522,10 +3732,30 @@ main(int argc, char **argv)
 		}
 	}
 
+	if (config->append_band && !config->actions.mode_set)
+		config->actions.mode = 'a';
+
 	if (!apply_action_presets(config))
 	{
 		rtdealloc_config(config);
 		exit(1);
+	}
+
+	if (config->append_band)
+	{
+		/* Match incoming tiles on their final grid. Only --warp reprojects before the lookup. */
+		if (!config->transaction || config->outdb || sql_transform_srid(config) != SRID_UNKNOWN ||
+		    config->file_column || config->overview_count || config->copy_statements ||
+		    config->plan.drop_table || config->plan.create_table || !config->plan.load_data ||
+		    config->plan.create_index || config->plan.add_constraints || config->plan.vacuum ||
+		    config->plan.analyze)
+		{
+			rterror(_(
+			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename columns, overviews, COPY, or table maintenance"));
+			exit_config_error(config);
+		}
+		/* A NODATA-only tile still needs its band appended. */
+		config->skip_nodataval_check = 1;
 	}
 
 	/* register GDAL drivers */
@@ -3676,6 +3906,11 @@ main(int argc, char **argv)
 	/* first file as proxy table name */
 	if (config->table == NULL)
 	{
+		if (config->append_band)
+		{
+			rterror(_("--append-band requires an explicit target table"));
+			exit_config_error(config);
+		}
 		char *file;
 		char *ptr;
 

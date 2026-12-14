@@ -486,9 +486,9 @@ FROM points;]]></programlisting>
         <para>The bounding box coordinates are in the spatial reference system of the input geometries.</para>
 
         <note>
-          <para>The returned <code>box3d</code> value does not include a SRID.
-            Use <xref linkend="ST_SetSRID"/> to convert it into a geometry with SRID metadata.
-            The SRID is the same as the input geometries.</para>
+          <para>Use input geometries with the same SRID. The resulting
+            <xref linkend="box3d_type"/> retains that SRID when cast to
+            <type>geometry</type> or converted to text.</para>
         </note>
 
         <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
@@ -507,6 +507,12 @@ FROM (SELECT ST_MakePoint(x, y, z) As geom
         CROSS JOIN generate_series(1, 2) As y
         CROSS JOIN generate_series(0, 2) As Z) As foo;</programlisting>
 <screen role="text-primary">BOX3D(1 1 0,3 2 2)</screen>
+<para>Read the SRID after converting the extent to text and back.</para>
+<programlisting language="sql">SELECT b::text, ST_SRID(b::text::box3d::geometry) AS srid
+FROM (SELECT ST_3DExtent(geom) AS b
+      FROM (VALUES ('SRID=4326;POINT Z(1 2 3)'::geometry),
+                   ('SRID=4326;POINT Z(4 5 6)'::geometry)) AS points(geom)) AS extent;</programlisting>
+<screen role="text-primary">SRID=4326;BOX3D(1 2 3,4 5 6) | 4326</screen>
 <para>This example returns the extent of several elevated CircularStrings.</para>
 <programlisting language="sql">
 SELECT ST_3DExtent(foo.geom) As b3extent

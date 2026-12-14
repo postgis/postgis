@@ -1,0 +1,13 @@
+null input|t
+empty collection|t
+empty members ignored|POINT(4 5)
+minimum sum|POINT(2 0)
+all empty|t
+atomic|SRID=4326;POINTM(1 2 3)
+nested|MULTIPOINT((2 0),(8 0))
+tie order|POINT(2 0)
+mixed geometries|LINESTRING(4 0,6 0)
+chord distance|SRID=4978;POINT(1 0 0 7)|POINT(0 0)
+measure ignored|POINTM(2 0 0)
+3d line|LINESTRING Z (0 0 0,1 0 0)
+geometric median control|POINT(2 3)|t

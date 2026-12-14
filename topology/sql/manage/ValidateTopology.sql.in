@@ -41,8 +41,19 @@ $BODY$
 DECLARE
   sql TEXT;
   outsidePoint GEOMETRY;
-  leftmostEdge BIGINT;
+  nearest TEXT;
+  candidate BIGINT;
+  edgeDistance FLOAT8;
+  edgeGeom GEOMETRY;
+  edgeBox GEOMETRY;
+  minDistance FLOAT8;
+  firstEdge BIGINT;
+  ringEdges BIGINT[];
+  walked BIGINT[] := '{}';
+  isProper BOOLEAN;
   shell GEOMETRY;
+  passedOver GEOMETRY[] := '{}';
+  passedDistance FLOAT8[] := '{}';
 BEGIN
   sql := format(
     $$
@@ -65,67 +76,108 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  sql := format(
-    $$
-      SELECT
-        CASE WHEN left_face = $1
-        THEN
-          edge_id
-        ELSE
-          -edge_id
-        END ring_id
-      FROM %1$I.edge
-      WHERE left_face = $1 or right_face = $1
-      ORDER BY
-        geom <-> $2
-      LIMIT 1
-    $$,
-    atopology
-  );
-  EXECUTE sql USING aface, outsidePoint INTO leftmostEdge;
-
-  RAISE NOTICE 'Leftmost edge of face %: %', aface, leftmostEdge;
-
-  IF leftmostEdge IS NULL THEN
-    RETURN NULL;
-  END IF;
-
+  -- Walk the ring of a signed edge, keeping the face on the left.
+  -- A proper ring of the face has it there all the way and has no gaps:
+  -- ST_MakeLine drops the shared vertex only where edges do join. A ring
+  -- that runs every edge both ways encloses nothing, whatever orientation
+  -- rounding gives it; _ValidateTopologyRings excludes it the same way.
   sql := format(
     $$
       WITH
       edgering AS (
-        SELECT *
+        SELECT
+          r.sequence,
+          r.edge,
+          CASE WHEN r.edge > 0 THEN e.geom ELSE ST_Reverse(e.geom) END AS geom,
+          CASE WHEN r.edge > 0 THEN e.left_face ELSE e.right_face END AS face
         FROM
           topology.GetRingEdges(
             %1$L,
             $1
-          )
+          ) r, %1$I.edge e
+        WHERE e.edge_id = abs(r.edge)
       )
       SELECT
-        ST_MakeLine(
-          CASE WHEN r.edge > 0 THEN
-            e.geom
-          ELSE
-            ST_Reverse(e.geom)
-          END
-          ORDER BY r.sequence
-        )
-      FROM edgering r, %1$I.edge e
-      WHERE e.edge_id = abs(r.edge)
+        ST_MakeLine(geom ORDER BY sequence),
+        array_agg(edge::bigint),
+        bool_and(face = $2)
+          AND ST_NPoints(ST_MakeLine(geom ORDER BY sequence)) = sum(ST_NPoints(geom)) - count(*) + 1
+          AND count(*) <> 2 * count(DISTINCT abs(edge))
+      FROM edgering
     $$,
     atopology
   );
 
   RAISE DEBUG 'SQL: %', sql;
 
-  EXECUTE sql USING leftmostEdge
-  INTO shell;
+  -- A hole or an isolated edge can tie with the shell, or appear closer
+  -- because of rounding. Sort just this face's edges by their computed
+  -- distances. A GiST nearest-neighbour scan can fail even on its first
+  -- row when the distance rounds below the index's bounding-box distance.
+  nearest := format(
+    $$
+      SELECT (CASE WHEN left_face = $1 THEN edge_id ELSE -edge_id END)::bigint,
+             ST_Distance(geom, $2) AS distance, geom
+      FROM %1$I.edge
+      WHERE left_face = $1 OR right_face = $1
+      ORDER BY distance
+    $$,
+    atopology
+  );
 
-  -- TODO: check if the ring is not closed
+  FOR candidate, edgeDistance, edgeGeom IN EXECUTE nearest USING aface, outsidePoint
+  LOOP
+    IF firstEdge IS NULL THEN
+      firstEdge := candidate;
+      minDistance := edgeDistance;
+      RAISE NOTICE 'Leftmost edge of face %: %', aface, firstEdge;
+    END IF;
+    -- Allow for rounding near the minimum. If no distance is defined
+    -- (coordinates beyond float range), consider all edges.
+    EXIT WHEN minDistance IS NOT NULL
+      AND (edgeDistance IS NULL OR edgeDistance > minDistance * (1 + 1e-12));
 
-  shell := ST_MakePolygon(shell);
+    edgeBox := ST_Envelope(edgeGeom);
+    -- Many edges of one hole can be candidates: walk each ring once.
+    IF NOT candidate = ANY (walked) THEN
+      -- A broken candidate may fail to walk at all: go on to the next
+      -- one instead of aborting the validation.
+      BEGIN
+        EXECUTE sql USING candidate, aface INTO shell, ringEdges, isProper;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE DEBUG 'Ring of edge % cannot be walked: %', candidate, SQLERRM;
+        ringEdges := ARRAY[candidate];
+        shell := NULL;
+        isProper := false;
+      END;
+      IF isProper AND ST_NPoints(shell) > 3 AND ST_IsClosed(ST_Force2D(shell)) AND topology.TopoRingIsCCW(shell) THEN
+        -- An edge of the face out of the box of its shell means that
+        -- the stored mbr is wrong, and the nearest edge decides what the
+        -- caller reports. When a candidate computed nearer than the
+        -- shell, or its ring, reaches out of that box, answer for the
+        -- first candidate so that the caller reports "face has wrong
+        -- mbr". Among equal distances the shell is taken.
+        EXIT WHEN EXISTS (
+          SELECT 1 FROM unnest(passedOver, passedDistance) AS p(b, d)
+          WHERE p.d < edgeDistance AND NOT ST_Covers(ST_Envelope(shell), p.b)
+        );
+        RETURN ST_MakePolygon(shell);
+      END IF;
+      walked := walked || ringEdges;
+      edgeBox := ST_Envelope(ST_Collect(edgeBox, ST_Envelope(shell)));
+    END IF;
+    passedOver := passedOver || edgeBox;
+    passedDistance := passedDistance || edgeDistance;
+  END LOOP;
 
-  RETURN shell;
+  IF firstEdge IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- No candidate can be returned as the shell: build the polygon of the
+  -- first one, so that the caller reports the face or the error is raised.
+  EXECUTE sql USING firstEdge, aface INTO shell, ringEdges, isProper;
+  RETURN ST_MakePolygon(shell);
 END;
 $BODY$ LANGUAGE 'plpgsql' STABLE; --}
 
