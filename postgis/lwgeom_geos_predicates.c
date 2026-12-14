@@ -52,6 +52,7 @@ Datum relate_pattern(PG_FUNCTION_ARGS);
 Datum disjoint(PG_FUNCTION_ARGS);
 Datum touches(PG_FUNCTION_ARGS);
 Datum ST_Intersects(PG_FUNCTION_ARGS);
+Datum ST_InteriorsIntersect(PG_FUNCTION_ARGS);
 Datum crosses(PG_FUNCTION_ARGS);
 Datum contains(PG_FUNCTION_ARGS);
 Datum within(PG_FUNCTION_ARGS);
@@ -1005,32 +1006,30 @@ imInvert(char *im, size_t len)
 }
 #endif
 
-PG_FUNCTION_INFO_V1(relate_pattern);
-Datum
-relate_pattern(PG_FUNCTION_ARGS)
+static Datum
+pgis_relate_pattern(FunctionCallInfo fcinfo, char *im, const char *funcname, bool interiors_only)
 {
 	SHARED_GSERIALIZED *shared_geom1 = ToastCacheGetGeometry(fcinfo, 0);
 	SHARED_GSERIALIZED *shared_geom2 = ToastCacheGetGeometry(fcinfo, 1);
 	const GSERIALIZED *geom1 = shared_gserialized_get(shared_geom1);
 	const GSERIALIZED *geom2 = shared_gserialized_get(shared_geom2);
-
-	/* Ensure DE9IM pattern is no more than 9 chars */
-	text *imPtr = DatumGetTextP(DirectFunctionCall2(text_left, PG_GETARG_DATUM(2), Int32GetDatum(9)));
-	char *im = text_to_cstring(imPtr);
 	int8_t result;
-	size_t im_len = strlen(im);
-	size_t i;
 #if POSTGIS_GEOS_VERSION >= 31300
 	PrepGeomCache *prep_cache;
 #endif
 
-	gserialized_error_if_srid_mismatch(geom1, geom2, __func__);
+	gserialized_error_if_srid_mismatch(geom1, geom2, funcname);
 
-	/*
-	** Need to make sure 't' and 'f' are upper-case before handing to GEOS
-	*/
-	for (i = 0; i < im_len; i++)
-		im[i] = toupper((unsigned char)im[i]);
+	if (interiors_only)
+	{
+		GBOX box1, box2;
+
+		if (gserialized_is_empty(geom1) || gserialized_is_empty(geom2))
+			PG_RETURN_BOOL(false);
+		if (gserialized_get_gbox_p(geom1, &box1) && gserialized_get_gbox_p(geom2, &box2) &&
+		    !gbox_overlaps_2d(&box1, &box2))
+			PG_RETURN_BOOL(false);
+	}
 
 	initGEOS(lwpgnotice, lwgeom_geos_error);
 
@@ -1046,7 +1045,7 @@ relate_pattern(PG_FUNCTION_ARGS)
 		else
 		{
 			g = POSTGIS2GEOS(geom1);
-			imInvert(im, im_len);
+			imInvert(im, strlen(im));
 		}
 
 		if (!g)
@@ -1072,11 +1071,49 @@ relate_pattern(PG_FUNCTION_ARGS)
 		GEOSGeom_destroy(g2);
 	}
 
-	pfree(im);
 	if (result == 2)
 		HANDLE_GEOS_ERROR("GEOSRelatePattern");
 
 	PG_RETURN_BOOL(result);
+}
+
+PG_FUNCTION_INFO_V1(relate_pattern);
+Datum
+relate_pattern(PG_FUNCTION_ARGS)
+{
+	/* Ensure DE-9IM pattern is no more than 9 chars and uses uppercase T/F. */
+	text *imPtr = DatumGetTextP(DirectFunctionCall2(text_left, PG_GETARG_DATUM(2), Int32GetDatum(9)));
+	char *im = text_to_cstring(imPtr);
+	Datum result;
+
+	for (char *c = im; *c; c++)
+		*c = toupper((unsigned char)*c);
+
+	result = pgis_relate_pattern(fcinfo, im, __func__, false);
+	pfree(im);
+	return result;
+}
+
+/**
+ * ST_InteriorsIntersect(geometry, geometry)
+ */
+PG_FUNCTION_INFO_V1(ST_InteriorsIntersect);
+Datum
+ST_InteriorsIntersect(PG_FUNCTION_ARGS)
+{
+#if POSTGIS_GEOS_VERSION < 31500
+	/* Keep the symbol for catalogs carried over from a GEOS 3.15+ build. */
+	lwpgerror(
+	    "The GEOS version this PostGIS binary "
+	    "was compiled against (%d) doesn't support "
+	    "'ST_InteriorsIntersect' function (3.15.0+ required)",
+	    POSTGIS_GEOS_VERSION);
+	PG_RETURN_NULL();
+#else
+	char im[] = "T********";
+
+	return pgis_relate_pattern(fcinfo, im, __func__, true);
+#endif
 }
 
 PG_FUNCTION_INFO_V1(relate_full);

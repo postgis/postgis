@@ -559,3 +559,8 @@ FROM (VALUES
 	(1, 'POINT(0 0)'::geometry),
 	(2, 'POINT(1 1)'::geometry)
 ) AS v(id, g);
+
+-- #4868: SQL installation follows the build, even if the runtime GEOS differs.
+SELECT 'interiors signature',
+       (to_regprocedure('st_interiorsintersect(geometry,geometry)') IS NOT NULL) =
+       (string_to_array(postgis_geos_compiled_version(), '.')::int[] >= ARRAY[3,15,0]);
