@@ -132,13 +132,32 @@ test_lwcurve_linearize(void)
 
 	lwgeom_free(in);
 
-	/* 10 segments per quadrant (circular) */
+	/* A circle needs the closing point as well as all four quadrants.
+	 * Check the closing chord too: #4283 used to make it twice as long. */
 	in = lwgeom_from_text("CIRCULARSTRING(0 0,1 0,0 0)");
-	// out = lwcurve_linearize(in, 10, toltype, 0);
-	out = lwcurve_linearize(in, 10, toltype, 0);
-	// printf("OUT: %s\n", lwgeom_to_wkt(out, WKT_EXTENDED, 5, NULL));
-	ASSERT_INT_EQUAL(10 * 4, lwgeom_count_vertices(out));
-	lwgeom_free(out);
+	const struct {
+		int per_quad;
+		int flags;
+	} circles[] = {{1, 0},
+		       {10, LW_LINEARIZE_FLAG_SYMMETRIC},
+		       {14, 0},
+		       {61, LW_LINEARIZE_FLAG_SYMMETRIC | LW_LINEARIZE_FLAG_RETAIN_ANGLE}};
+	for (size_t i = 0; i < sizeof(circles) / sizeof(circles[0]); i++)
+	{
+		const int segments = 4 * circles[i].per_quad;
+		const double chord = sin(M_PI / segments); /* Diameter is one. */
+		out = lwcurve_linearize(in, circles[i].per_quad, toltype, circles[i].flags);
+		const POINTARRAY *points = lwgeom_as_lwline(out)->points;
+		ASSERT_INT_EQUAL(segments + 1, points->npoints);
+		CU_ASSERT(ptarray_is_closed_2d(points));
+		for (uint32_t j = 1; j < points->npoints; j++)
+		{
+			const POINT2D *a = getPoint2d_cp(points, j - 1);
+			const POINT2D *b = getPoint2d_cp(points, j);
+			CU_ASSERT_DOUBLE_EQUAL(distance2d_pt_pt(a, b), chord, 1e-12);
+		}
+		lwgeom_free(out);
+	}
 	lwgeom_free(in);
 
 	/***********************************************************

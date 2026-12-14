@@ -301,6 +301,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #4283, GT-1433, Preserve the last segment when ST_CurveToLine closes a circle
+          (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is
           outside the caller's search_path (Darafei Praliaskouski)
  - #6095, GT-1432, [topology] Snap lines to isolated nodes with an unknown
