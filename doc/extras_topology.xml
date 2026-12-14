@@ -3239,6 +3239,81 @@ Updates all existing joined edges and relationships accordingly.
 			</refsection>
 		</refentry>
 
+		<refentry xml:id="EdgeMerge">
+			<refnamediv>
+				<refname>EdgeMerge</refname>
+				<refpurpose>Extend an edge through nodes where exactly two edges meet.</refpurpose>
+			</refnamediv>
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+						<funcdef>bigint <function>EdgeMerge</function></funcdef>
+						<paramdef><type>varchar </type><parameter>atopology</parameter></paramdef>
+						<paramdef><type>bigint </type><parameter>signed_edge_id</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+			<refsection>
+				<title>Description</title>
+				<para>Extends the given edge until it reaches an endpoint, a junction
+				or the starting node of a ring. Each merge removes the shared node and
+				the next edge. The coordinates of the removed node remain in the line.</para>
+				<para>A positive <varname>signed_edge_id</varname> extends the edge at its
+				end node. A negative value extends it at its start node. The edge keeps
+				its identifier and stored direction. The function returns the signed
+				identifier supplied by the caller.</para>
+				<para>If a TopoGeometry prevents any merge, the entire operation
+				is rolled back.</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+			<refsection>
+				<title>Examples</title>
+				<para>Edge 1 runs from (0, 0) to (6, 0). Passing <literal>-1</literal>
+				starts the walk at (6, 0) and follows the ring backwards. Only the
+				starting node survives. The small dots on the merged edge mark the
+				vertices where nodes were removed. To keep the node at (0, 0), run
+				the last query with <literal>pg_temp.merge_ring(1)</literal>.</para>
+<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.merge_ring(signed_edge_id bigint)
+RETURNS TABLE (signed_id bigint, edges geometry, nodes geometry,
+               edge geometry, node geometry)
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM topology.CreateTopology('ring_demo');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(0 0,6 0)');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(6 0,4 3)');
+  PERFORM topology.TopoGeo_AddLineString('ring_demo', 'LINESTRING(4 3,0 0)');
+
+  SELECT ST_Collect(geom ORDER BY edge_id) INTO edges FROM ring_demo.edge_data;
+  SELECT ST_Collect(geom ORDER BY node_id) INTO nodes FROM ring_demo.node;
+
+  signed_id := topology.EdgeMerge('ring_demo', signed_edge_id);
+
+  SELECT geom INTO STRICT edge FROM ring_demo.edge_data;
+  SELECT geom INTO STRICT node FROM ring_demo.node;
+  PERFORM topology.DropTopology('ring_demo');
+  RETURN NEXT;
+END;
+$$;
+
+SELECT signed_id, edges AS input_edges, nodes AS input_nodes,
+       edge AS merged_edge, node AS remaining_node
+FROM pg_temp.merge_ring(-1);</programlisting>
+<screen xml:id="visual-edge-merge-ring" role="psql-expanded">-[ RECORD 1 ]--+----------------------------------------------
+signed_id      | -1
+input_edges    | MULTILINESTRING((0 0,6 0),(6 0,4 3),(4 3,0 0))
+input_nodes    | MULTIPOINT((0 0),(6 0),(4 3))
+merged_edge    | LINESTRING(6 0,4 3,0 0,6 0)
+remaining_node | POINT(6 0)</screen>
+			</refsection>
+			<refsection>
+				<title>See Also</title>
+				<para>
+				<xref linkend="ST_ModEdgeHeal"/>,
+				<xref linkend="GetNodeEdges"/>
+				</para>
+			</refsection>
+		</refentry>
+
 		<refentry xml:id="ST_NewEdgeHeal">
 			<refnamediv>
 				<refname>ST_NewEdgeHeal</refname>
@@ -6215,6 +6290,76 @@ ORDER BY a.id, b.id;</programlisting>
           <title>See Also</title>
 
           <para><xref linkend="ST_Relate"/>, <xref linkend="TG_Intersects"/></para>
+        </refsection>
+      </refentry>
+
+      <refentry xml:id="TG_ST_Covers">
+        <refnamediv>
+          <refname>ST_Covers</refname>
+          <refpurpose>Tests whether every point of one TopoGeometry lies in another.</refpurpose>
+        </refnamediv>
+
+        <refsynopsisdiv>
+          <funcsynopsis>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Covers</function></funcdef>
+              <paramdef><type>topogeometry</type> <parameter>tg1</parameter></paramdef>
+              <paramdef><type>topogeometry</type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+          </funcsynopsis>
+        </refsynopsisdiv>
+
+        <refsection>
+          <title>Description</title>
+          <para><code>topology.ST_Covers(tg1, tg2)</code> returns true if every
+          point of <varname>tg2</varname> lies in the interior or on the
+          boundary of <varname>tg1</varname>. Both operands must belong to the
+          same valid topology. Operands from different topologies raise an
+          error. If either operand is empty, the result is false.</para>
+          <para>The predicate uses primitive memberships and topology
+          adjacency, including for hierarchical TopoGeometries and collections.
+          Coverage is evaluated in two dimensions. Edge direction and Z
+          values do not affect this relationship.</para>
+          <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        </refsection>
+
+        <refsection>
+          <title>Examples</title>
+          <programlisting>BEGIN;
+SELECT topology.CreateTopology('covers_example');
+CREATE TABLE covers_area (name text);
+CREATE TABLE covers_points (name text);
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_area', 'tg', 'POLYGON');
+SELECT topology.AddTopoGeometryColumn('covers_example', 'public',
+  'covers_points', 'tg', 'POINT');
+INSERT INTO covers_area VALUES ('area', topology.toTopoGeom(
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry, 'covers_example', 1));
+INSERT INTO covers_points VALUES
+  ('boundary', topology.toTopoGeom('POINT(0 0)'::geometry, 'covers_example', 2)),
+  ('outside', topology.toTopoGeom('POINT(11 0)'::geometry, 'covers_example', 2));
+SELECT b.name, topology.ST_Covers(a.tg, b.tg) AS covered
+FROM covers_area a, covers_points b ORDER BY b.name;
+ROLLBACK;</programlisting>
+          <screen>boundary | t
+outside  | f</screen>
+          <para>The same area and points are shown here as geometry. The point
+          on the boundary is covered; the point outside is not.</para>
+          <programlisting language="sql">SELECT ST_Covers(area, boundary) AS boundary,
+       ST_Covers(area, outside) AS outside
+FROM (SELECT
+  'POLYGON((0 0,10 0,10 10,0 10,0 0))'::geometry AS area,
+  'POINT(0 0)'::geometry AS boundary,
+  'POINT(11 0)'::geometry AS outside
+) AS example;</programlisting>
+          <screen xml:id="TG_ST_Covers_example" role="visual-primary visual-overlay text-primary">boundary | outside
+---------+--------
+t        | f</screen>
+        </refsection>
+
+        <refsection>
+          <title>See Also</title>
+          <para>Geometry <xref linkend="ST_Covers"/>, <xref linkend="TG_Intersects"/></para>
         </refsection>
       </refentry>
 

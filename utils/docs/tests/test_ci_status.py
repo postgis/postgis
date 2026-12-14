@@ -77,6 +77,114 @@ class CIStatusTest(unittest.TestCase):
         self.assertEqual("2026-07-25T12:00:00+00:00", result["cached_at"])
         self.assertEqual("build 7 (cached; unchanged revision)", result["message"])
 
+    def test_jenkins_history_gap_survives_a_missing_remote_head(self):
+        branch = {"name": "stable-3.4", "label": "3.4"}
+        worker = {
+            "name": "Jenkins / Bessie",
+            "provider": "jenkins",
+            "branch_parameter": "reference",
+            "job_url": "https://example.test/job/worker/label=bessie/",
+        }
+        config = {
+            "branches": [branch],
+            "checks": [worker],
+            "cache_head_remote": "https://example.test/repo.git",
+            "stale_after_hours": 168,
+        }
+        revision = "a" * 40
+        green = CI_STATUS.make_result(
+            worker, branch, CI_STATUS.SUCCESS, revision=revision,
+            url=worker["job_url"] + "7/", message="build 7",
+            completed_at="2020-01-01T00:00:00Z",
+        )
+        badge = '<svg xmlns="http://www.w3.org/2000/svg"><text>not run</text></svg>'
+
+        def refresh(prior, head, builds=None, queued=None):
+            heads = {branch["name"]: head} if head else {}
+            cache = CI_STATUS.index_status_cache({
+                "generated_at": "2026-07-25T12:00:00+00:00" if prior is green else "2026-07-26T12:00:00+00:00",
+                "branches": [{"name": branch["name"], "checks": [prior]}],
+            })
+            with (
+                mock.patch.object(CI_STATUS, "resolve_cache_heads", return_value=heads),
+                mock.patch.object(CI_STATUS, "git_commit_distance", return_value=None),
+                mock.patch.object(CI_STATUS, "jenkins_queued_check", return_value=queued),
+                mock.patch.object(CI_STATUS, "jenkins_builds", return_value=builds or []),
+                mock.patch.object(CI_STATUS, "http_text", return_value=badge),
+            ):
+                data = CI_STATUS.collect_status(config, cache=cache)
+            return json.loads(json.dumps(data))["branches"][0]["checks"][0]
+
+        # Jenkins has discarded the run. An unavailable remote cannot prove
+        # that the old revision is still current, even for repeated refreshes.
+        gap = refresh(green, None)
+        self.assertEqual(CI_STATUS.UNKNOWN, gap["status"])
+        self.assertNotIn("revision", gap)
+        again = refresh(gap, None)
+        self.assertEqual(gap, again)
+
+        recovered = refresh(again, revision)
+        self.assertEqual(CI_STATUS.SUCCESS, recovered["status"])
+        self.assertEqual(green["url"], recovered["url"])
+        self.assertEqual(revision, recovered["revision"])
+        self.assertTrue(recovered["cached"])
+        self.assertEqual("2026-07-25T12:00:00+00:00", recovered["cached_at"])
+
+        changed = refresh(gap, "b" * 40)
+        self.assertEqual(CI_STATUS.UNKNOWN, changed["status"])
+        self.assertNotIn("last_success", changed)
+        self.assertEqual("No matching build", changed["status_label"])
+
+        failed = {
+            "number": 8, "result": "FAILURE", "url": worker["job_url"] + "8/",
+            "actions": [{"parameters": [
+                {"name": "reference", "value": "refs/heads/stable-3.4"},
+                {"name": "after", "value": revision},
+            ]}],
+        }
+        with mock.patch.object(CI_STATUS, "jenkins_matrix_details", return_value=None):
+            result = refresh(gap, None, [failed])
+        self.assertEqual(CI_STATUS.FAILURE, result["status"])
+        self.assertNotIn("last_success", result)
+
+        # A rerun of the same commit takes precedence over a cached pass.
+        with mock.patch.object(CI_STATUS, "jenkins_matrix_details", return_value=None):
+            for status, expected in [
+                ("FAILURE", CI_STATUS.FAILURE),
+                ("ABORTED", CI_STATUS.UNKNOWN),
+                ("NOT_BUILT", CI_STATUS.UNKNOWN),
+                (None, CI_STATUS.IN_PROGRESS),
+            ]:
+                build = dict(failed, result=status, building=status is None)
+                with self.subTest(status=status):
+                    result = refresh(green, revision, [build])
+                    self.assertEqual(expected, result["status"])
+                    self.assertNotIn("last_success", result)
+            # A cancelled run can have no revision at all.
+            failed["actions"][0]["parameters"].pop()
+            aborted = refresh(gap, revision, [dict(failed, result="ABORTED")])
+            self.assertEqual(CI_STATUS.UNKNOWN, aborted["status"])
+            self.assertNotIn("last_success", aborted)
+
+        queued = CI_STATUS.make_result(worker, branch, CI_STATUS.IN_PROGRESS, revision=revision)
+        self.assertEqual(CI_STATUS.IN_PROGRESS, refresh(green, revision, queued=queued)["status"])
+        other_job = dict(green, url="https://example.test/job/other/7/")
+        self.assertEqual(CI_STATUS.UNKNOWN, refresh(other_job, revision)["status"])
+
+    def test_exact_remote_success_does_not_need_local_history(self):
+        branch = {"name": "stable-3.4", "label": "3.4"}
+        config = {"branches": [branch], "stale_after_hours": 168}
+        worker = {"name": "Jenkins / Bessie", "provider": "jenkins"}
+        old = CI_STATUS.make_result(
+            worker, branch, CI_STATUS.SUCCESS, revision="a" * 40,
+            completed_at="2020-01-01T00:00:00Z",
+        )
+        with mock.patch.object(CI_STATUS, "git_commit_distance", return_value=None):
+            for head, expected in [("a" * 40, CI_STATUS.SUCCESS), ("b" * 40, CI_STATUS.STALE_PASSED)]:
+                with self.subTest(head=head):
+                    result = CI_STATUS.apply_staleness(old, config, worker, {branch["name"]: head})
+                    self.assertEqual(expected, result["status"])
+
     def test_cache_does_not_hide_new_revision_result(self):
         config = {
             "branches": [{"name": "master", "label": "master"}],

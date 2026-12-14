@@ -468,7 +468,7 @@ void rt_band_init_value(rt_band band, double initval);
  * @param hasnodata : indicates if the band has nodata value
  * @param nodataval : the nodata value, will be appropriately
  *                    truncated to fit the pixtype size.
- * @param bandNum   : 0-based band number in the external file
+ * @param bandNum   : 0-based band number in the external file (0..255)
  *                    to associate this band with.
  * @param path      : NULL-terminated path string pointing to the file
  *                    containing band data. The string will NOT be
@@ -483,7 +483,7 @@ rt_band rt_band_new_offline(uint16_t width,
 			    rt_pixtype pixtype,
 			    uint32_t hasnodata,
 			    double nodataval,
-			    uint8_t bandNum,
+			    int32_t bandNum,
 			    const char *path);
 
 /**
@@ -493,7 +493,7 @@ rt_band rt_band_new_offline(uint16_t width,
  * @param height    : number of pixel rows
  * @param hasnodata : indicates if the band has nodata value
  * @param nodataval : the nodata value, will be appropriately
- * @param bandNum   : 1-based band number in the external file
+ * @param bandNum   : 1-based band number in the external file (1..256)
  *                    to associate this band with.
  * @param path      : NULL-terminated path string pointing to the file
  *                    containing band data. The string will NOT be
@@ -508,7 +508,7 @@ rt_band rt_band_new_offline_from_path(uint16_t width,
 				      uint16_t height,
 				      int hasnodata,
 				      double nodataval,
-				      uint8_t bandNum,
+				      int32_t bandNum,
 				      const char *path,
 				      int force);
 
@@ -1449,6 +1449,30 @@ rt_errorstate rt_raster_get_envelope(rt_raster raster, rt_envelope *env);
 rt_errorstate rt_raster_get_envelope_geom(rt_raster raster, LWGEOM **env);
 
 /**
+ * Bounds in the pixel grid of the first tile. The limits are pixel edges,
+ * so a tile at the origin spans (0, 0) to (width, height). Taking minima
+ * and maxima here preserves the grid orientation and includes missing tiles.
+ * Only the final corners need transforming back to world coordinates.
+ */
+typedef struct rt_raster_extent_state_t {
+	int32_t srid;
+	int32_t initialized;
+	double gt[6];
+	double igt[6];
+	int64_t min_col;
+	int64_t max_col;
+	int64_t min_row;
+	int64_t max_row;
+} rt_raster_extent_state;
+
+rt_errorstate rt_raster_extent_add(rt_raster_extent_state *state, rt_raster rast, char *reason, size_t reason_len);
+
+rt_errorstate
+rt_raster_extent_merge(rt_raster_extent_state *dst, const rt_raster_extent_state *src, char *reason, size_t reason_len);
+
+rt_errorstate rt_raster_extent_to_geom(const rt_raster_extent_state *state, LWGEOM **geom);
+
+/**
  * Retrieve a point value from the raster using a world coordinate
  * and bilinear interpolation.
  *
@@ -1851,6 +1875,14 @@ rt_raster rt_raster_gdal_warp(rt_raster raster,
 			      double *skew_y,
 			      GDALResampleAlg resample_alg,
 			      double max_err);
+
+/* Warp to the reference raster's dimensions and affine transform. */
+rt_raster rt_raster_gdal_warp_to_grid(rt_raster raster,
+				      rt_raster grid,
+				      const char *src_srs,
+				      const char *dst_srs,
+				      GDALResampleAlg resample_alg,
+				      double max_err);
 
 /**
  * Return a raster of the provided geometry
