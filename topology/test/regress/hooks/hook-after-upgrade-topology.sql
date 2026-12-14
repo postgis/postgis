@@ -1662,6 +1662,10 @@ BEGIN
 END
 $edge_trigger_guard_check$ LANGUAGE plpgsql;
 
+-- #4862: the old body would call helpers removed in 3.8.
+SELECT count(*) FROM upgrade_test.validation_issues;
+DROP VIEW upgrade_test.validation_issues;
+
 SELECT topology.DropTopology('upgrade_edge_triggers');
 SELECT topology.DropTopology('upgrade_test');
 SELECT topology.DropTopology('upgrade_test_copy');

@@ -243,11 +243,11 @@ number and an edge number.
 		<refentry xml:id="validatetopology_returntype">
             <refnamediv>
                 <refname>validatetopology_returntype</refname>
-                    <refpurpose>A composite type that consists of an error message and id1 and id2 to denote location of error.  This is the return type for <varname>ValidateTopology</varname>.</refpurpose>
+                    <refpurpose>Legacy composite type for topology validation results.</refpurpose>
                 </refnamediv>
             <refsection>
             <title>Description</title>
-            <para>A composite type that consists of an error message and two integers.  The <xref linkend="ValidateTopology"/> function returns a set of these to denote validation errors and the id1 and id2 to denote the ids of the topology objects involved in the error.</para>
+            <para>Before PostGIS 3.8, <xref linkend="ValidateTopology"/> returned this composite type. It remains available for stored values and dependent objects.</para>
                 <informaltable tabstyle="styledtable">
                     <tgroup cols="3">
                         <thead>
@@ -263,17 +263,17 @@ number and an edge number.
                                 <entry><type>varchar</type></entry>
                                 <entry>
                                     <para>Denotes the type of error.</para>
-                                    <para>Current error descriptors are: coincident nodes, edge crosses node, edge not simple, edge end node geometry mismatch, edge start node geometry mismatch, face overlaps face, face within face.</para>
+                                    <para>See <xref linkend="ValidateTopology"/> for the list of validation errors.</para>
                                 </entry>
                             </row>
                             <row>
                                 <entry><varname>id1</varname></entry>
-                                <entry><type>integer</type></entry>
+                                <entry><type>bigint</type></entry>
                                 <entry>Denotes the identifier of the edge, face, or node in error.</entry>
                             </row>
                             <row>
                                 <entry><varname>id2</varname></entry>
-                                <entry><type>integer</type></entry>
+                                <entry><type>bigint</type></entry>
                                 <entry>For errors that involve two objects, denotes the secondary edge or node.</entry>
                             </row>
                         </tbody>
@@ -1165,15 +1165,18 @@ SELECT topology.DropOrphanedTopoGeometries('city_data');</programlisting>
 			<refnamediv>
 				<refname>ValidateTopology</refname>
 
-				<refpurpose>Returns a set of validatetopology_returntype objects detailing issues with topology.</refpurpose>
+				<refpurpose>Returns one row for each topology validation error.</refpurpose>
 			</refnamediv>
 
 			<refsynopsisdiv>
 				<funcsynopsis>
 					<funcprototype>
-					<funcdef>setof validatetopology_returntype <function>ValidateTopology</function></funcdef>
+					<funcdef>setof record <function>ValidateTopology</function></funcdef>
 					<paramdef><type>varchar </type> <parameter>toponame</parameter></paramdef>
 					<paramdef choice="opt"><type>geometry</type> <parameter>bbox</parameter></paramdef>
+					<paramdef><type>varchar </type> <parameter>OUT error</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>OUT id1</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>OUT id2</parameter></paramdef>
 					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>
@@ -1182,9 +1185,8 @@ SELECT topology.DropOrphanedTopoGeometries('city_data');</programlisting>
                 <title>Description</title>
 
                 <para>
-Returns a set of <xref linkend="validatetopology_returntype"/> objects
-detailing issues with topology, optionally limiting the check to the
-area specified by the <varname>bbox</varname> parameter.
+Returns the error description and identifiers of the affected topology
+objects. The optional <varname>bbox</varname> limits the area checked.
                 </para>
 
                 <para>List of possible errors, what they mean and what the returned ids represent are displayed below:</para>
@@ -1419,6 +1421,7 @@ More than a one ring of edges indicate the same face on its interior.
                 <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 more efficient edge crossing detection and fixes for false positives that were existent in prior versions.</para>
                 <para role="changed" conformance="2.2.0">Changed: 2.2.0 values for id1 and id2 were swapped for 'edge crosses node' to be consistent with error description.</para>
                 <para role="changed" conformance="3.2.0">Changed: 3.2.0 added optional bbox parameter, perform face labeling and edge linking checks.</para>
+                <para role="changed" conformance="3.8.0">Changed: 3.8.0 returns a table with the same three columns as the previous composite type. Recreate dependent views to use the new signature.</para>
 			</refsection>
 
 
@@ -1442,15 +1445,18 @@ face without edges |   1 |
 			<refnamediv>
 				<refname>ST_ValidateTopoGeo</refname>
 
-				<refpurpose>Returns a set of validatetopology_returntype objects detailing issues with topology.</refpurpose>
+				<refpurpose>Returns one row for each topology validation error.</refpurpose>
 			</refnamediv>
 
 			<refsynopsisdiv>
 				<funcsynopsis>
 					<funcprototype>
-					<funcdef>setof validatetopology_returntype <function>ST_ValidateTopoGeo</function></funcdef>
+					<funcdef>setof record <function>ST_ValidateTopoGeo</function></funcdef>
 					<paramdef><type>varchar </type> <parameter>toponame</parameter></paramdef>
 					<paramdef choice="opt"><type>geometry</type> <parameter>bbox</parameter></paramdef>
+					<paramdef><type>varchar </type> <parameter>OUT error</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>OUT id1</parameter></paramdef>
+					<paramdef><type>bigint </type> <parameter>OUT id2</parameter></paramdef>
 					</funcprototype>
 				</funcsynopsis>
 			</refsynopsisdiv>

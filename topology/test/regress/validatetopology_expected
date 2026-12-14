@@ -1,3 +1,6 @@
+TABLE(error character varying, id1 bigint, id2 bigint)
+TABLE(error character varying, id1 bigint, id2 bigint)
+invalid next_left_edge|4294967297|4294967298
 #1789|---||
 #1797|---||
 #3233.0|---||

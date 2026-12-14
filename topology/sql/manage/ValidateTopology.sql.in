@@ -17,7 +17,7 @@
 -- #define POSTGIS_TOPOLOGY_DEBUG 1
 
 --
--- Type returned by ValidateTopology
+-- Legacy result type retained for dependent objects
 --
 -- Availability: 1.1.0
 --
@@ -231,12 +231,11 @@ $BODY$ LANGUAGE 'plpgsql';
 
 -- Changed: 3.6.0 uses bigint for IDs
 -- Replaces _checkedgelinking(integer, integer, integer, integer) deprecated in 3.6.0
-CREATE OR REPLACE FUNCTION topology._CheckEdgeLinking(curedge_edge_id BIGINT, prevedge_edge_id BIGINT, prevedge_next_left_edge BIGINT, prevedge_next_right_edge BIGINT)
-RETURNS topology.ValidateTopology_ReturnType
+CREATE OR REPLACE FUNCTION topology._CheckEdgeLinking(curedge_edge_id BIGINT, prevedge_edge_id BIGINT, prevedge_next_left_edge BIGINT, prevedge_next_right_edge BIGINT,
+  OUT error varchar, OUT id1 bigint, OUT id2 bigint)
+RETURNS record
 AS
 $BODY$
-DECLARE
-  retrec topology.ValidateTopology_ReturnType;
 BEGIN
   IF prevedge_edge_id > 0
   THEN -- previous was outgoing, this one should be next-right
@@ -248,10 +247,10 @@ BEGIN
         prevedge_next_right_edge
       ;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
-      retrec.error = 'invalid next_right_edge';
-      retrec.id1 = abs(prevedge_edge_id);
-      retrec.id2 = curedge_edge_id; -- we put the expected one here, for convenience
-      RETURN retrec;
+      error = 'invalid next_right_edge';
+      id1 = abs(prevedge_edge_id);
+      id2 = curedge_edge_id; -- we put the expected one here, for convenience
+      RETURN;
     END IF;
   ELSE -- previous was incoming, this one should be next-left
     IF prevedge_next_left_edge != curedge_edge_id THEN
@@ -262,14 +261,14 @@ BEGIN
         prevedge_next_left_edge
       ;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
-      retrec.error = 'invalid next_left_edge';
-      retrec.id1 = abs(prevedge_edge_id);
-      retrec.id2 = curedge_edge_id; -- we put the expected one here, for convenience
-      RETURN retrec;
+      error = 'invalid next_left_edge';
+      id1 = abs(prevedge_edge_id);
+      id2 = curedge_edge_id; -- we put the expected one here, for convenience
+      RETURN;
     END IF;
   END IF;
 
-  RETURN retrec;
+  RETURN;
 END;
 $BODY$
 LANGUAGE 'plpgsql' IMMUTABLE STRICT;
@@ -290,7 +289,7 @@ LANGUAGE 'plpgsql' IMMUTABLE STRICT;
 -- Changed: 3.8.0 takes the topology name
 -- Replaces _validatetopologyedgelinking(geometry) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyEdgeLinking(atopology varchar, bbox geometry DEFAULT NULL)
-RETURNS SETOF topology.ValidateTopology_ReturnType
+RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $BODY$
 DECLARE
@@ -397,11 +396,10 @@ LANGUAGE 'c' IMMUTABLE STRICT;
 -- Changed: 3.8.0 takes the topology name
 -- Replaces _validatetopologyrings(geometry) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyRings(atopology varchar, bbox geometry DEFAULT NULL)
-RETURNS SETOF topology.ValidateTopology_ReturnType
+RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS --{
 $BODY$
 DECLARE
-  retrec topology.ValidateTopology_ReturnType;
   rec RECORD;
   is_shell BOOLEAN;
   found_rings INT := 0;
@@ -548,10 +546,10 @@ BEGIN
       array_to_string(rec.side_faces, ',')
     ;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
-      retrec.error = 'mixed face labeling in ring';
-      retrec.id1 = rec.ring_id;
-      retrec.id2 = NULL;
-      RETURN NEXT retrec;
+      error = 'mixed face labeling in ring';
+      id1 = rec.ring_id;
+      id2 = NULL;
+      RETURN NEXT;
       CONTINUE;
 
     END IF; --}
@@ -567,10 +565,10 @@ BEGIN
     THEN --{
       -- This should have been reported before,
       -- on the edge linking check
-      retrec.error = 'non-closed ring';
-      retrec.id1 = rec.ring_id;
-      retrec.id2 = NULL;
-      RETURN NEXT retrec;
+      error = 'non-closed ring';
+      id1 = rec.ring_id;
+      id2 = NULL;
+      RETURN NEXT;
       CONTINUE;
     END IF; --}
 
@@ -600,10 +598,10 @@ BEGIN
         );
         found_shells := found_shells + 1;
       EXCEPTION WHEN unique_violation THEN
-        retrec.error = 'face has multiple shells';
-        retrec.id1 = rec.side_faces[1];
-        retrec.id2 = rec.ring_id;
-        RETURN NEXT retrec;
+        error = 'face has multiple shells';
+        id1 = rec.side_faces[1];
+        id2 = rec.ring_id;
+        RETURN NEXT;
       END;
     ELSE -- }{ It's an hole (CW)
     -- NOTE: multiple CW rings (holes) can exist for a given face
@@ -646,24 +644,21 @@ LANGUAGE 'plpgsql' VOLATILE;
 --{
 --  ValidateTopology(toponame, [bbox])
 --
---  Return a Set of ValidateTopology_ReturnType containing
---  information on all topology inconsistencies
+--  Return one row for each topology inconsistency
 --
 -- Availability: 1.0.0
 -- Changed: 3.2.0 - add bbox optional parameter
+-- Changed: 3.8.0 - return a table instead of a named composite
 CREATE OR REPLACE FUNCTION topology.ValidateTopology(toponame varchar, bbox geometry DEFAULT NULL)
-  RETURNS setof topology.ValidateTopology_ReturnType
+  RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $$
 DECLARE
-  retrec topology.ValidateTopology_ReturnType;
   rec RECORD;
   rec2 RECORD;
   affected_rows integer;
   invalid_edges bigint[];
   invalid_faces bigint[];
-  has_invalid_edge_linking BOOLEAN := false;
-  has_invalid_rings BOOLEAN := false;
   sql text;
   containing_face bigint;
 BEGIN
@@ -711,10 +706,10 @@ BEGIN
     )
   $sql$, toponame) USING bbox
   LOOP
-    retrec.error = 'coincident nodes';
-    retrec.id1 = rec.id1;
-    retrec.id2 = rec.id2;
-    RETURN NEXT retrec;
+    error = 'coincident nodes';
+    id1 = rec.id1;
+    id2 = rec.id2;
+    RETURN NEXT;
   END LOOP;
 
   -- Check for edge crossed nodes
@@ -737,10 +732,10 @@ BEGIN
     )
   $sql$, toponame) USING bbox
   LOOP
-    retrec.error = 'edge crosses node';
-    retrec.id1 = rec.eid; -- edge_id
-    retrec.id2 = rec.nid; -- node_id
-    RETURN NEXT retrec;
+    error = 'edge crosses node';
+    id1 = rec.eid; -- edge_id
+    id2 = rec.nid; -- node_id
+    RETURN NEXT;
   END LOOP;
 
   -- Scan all edges
@@ -759,10 +754,10 @@ BEGIN
     -- Any invalid edge becomes a cancer for higher level complexes
     IF NOT ST_IsValid(rec.geom) THEN
 
-      retrec.error = 'invalid edge';
-      retrec.id1 = rec.id1;
-      retrec.id2 = NULL;
-      RETURN NEXT retrec;
+      error = 'invalid edge';
+      id1 = rec.id1;
+      id2 = NULL;
+      RETURN NEXT;
       invalid_edges := array_append(invalid_edges, rec.id1);
 
       IF invalid_faces IS NULL OR NOT rec.left_face = ANY ( invalid_faces )
@@ -782,10 +777,10 @@ BEGIN
 
     -- Check edge being simple (ie: not self-intersecting)
     IF NOT ST_IsSimple(rec.geom) THEN
-      retrec.error = 'edge not simple';
-      retrec.id1 = rec.id1;
-      retrec.id2 = NULL;
-      RETURN NEXT retrec;
+      error = 'edge not simple';
+      id1 = rec.id1;
+      id2 = NULL;
+      RETURN NEXT;
     END IF;
 
   END LOOP; --}
@@ -824,10 +819,10 @@ BEGIN
 
     IF rec.cross THEN
       -- interior-interior or interior-boundary intersections found
-      retrec.error = 'edge crosses edge';
-      retrec.id1 = rec.id1;
-      retrec.id2 = rec.id2;
-      RETURN NEXT retrec;
+      error = 'edge crosses edge';
+      id1 = rec.id1;
+      id2 = rec.id2;
+      RETURN NEXT;
     END IF;
 
   END LOOP; --}
@@ -847,10 +842,10 @@ BEGIN
     )
   $sql$, toponame) USING bbox
   LOOP --{
-    retrec.error = 'edge start node geometry mismatch';
-    retrec.id1 = rec.id1;
-    retrec.id2 = rec.id2;
-    RETURN NEXT retrec;
+    error = 'edge start node geometry mismatch';
+    id1 = rec.id1;
+    id2 = rec.id2;
+    RETURN NEXT;
   END LOOP; --}
 
   -- Check for edge end_node geometry mismatch
@@ -868,10 +863,10 @@ BEGIN
     )
   $sql$, toponame) USING bbox
   LOOP --{
-    retrec.error = 'edge end node geometry mismatch';
-    retrec.id1 = rec.id1;
-    retrec.id2 = rec.id2;
-    RETURN NEXT retrec;
+    error = 'edge end node geometry mismatch';
+    id1 = rec.id1;
+    id2 = rec.id2;
+    RETURN NEXT;
   END LOOP; --}
 
   -- Check for faces w/out edges
@@ -892,34 +887,24 @@ BEGIN
   $sql$, toponame) USING bbox
   LOOP --{
     invalid_faces := array_append(invalid_faces, rec.id1);
-    retrec.error = 'face without edges';
-    retrec.id1 = rec.id1;
-    retrec.id2 = NULL;
-    RETURN NEXT retrec;
+    error = 'face without edges';
+    id1 = rec.id1;
+    id2 = NULL;
+    RETURN NEXT;
   END LOOP; --}
 
   -- Validate edge linking
   -- NOTE: relies on correct start_node/end_node on edges
-  FOR rec IN SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox)
-  LOOP
-    RETURN next rec;
-    has_invalid_edge_linking := true;
-  END LOOP;
-
-  IF has_invalid_edge_linking THEN
+  RETURN QUERY SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox);
+  IF FOUND THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
     RETURN; -- does not make sense to continue
   END IF;
 
   --- Validate edge rings
-  FOR rec IN SELECT * FROM topology._ValidateTopologyRings(toponame, bbox)
-  LOOP
-    RETURN next rec;
-    has_invalid_rings := true;
-  END LOOP;
-
-  IF has_invalid_rings THEN
+  RETURN QUERY SELECT * FROM topology._ValidateTopologyRings(toponame, bbox);
+  IF FOUND THEN
     DROP TABLE IF EXISTS pg_temp.hole_check;
     DROP TABLE IF EXISTS pg_temp.shell_check;
     RETURN; -- does not make sense to continue
@@ -1004,10 +989,10 @@ BEGIN
       IF rec.shell IS NULL OR ST_IsEmpty(rec.shell)
       THEN
         -- Face missing !
-        retrec.error := 'face has no rings';
-        retrec.id1 := rec.face_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'face has no rings';
+        id1 := rec.face_id;
+        id2 := NULL;
+        RETURN NEXT;
       END IF;
 
       IF NOT ST_Equals(rec.mbr, ST_Envelope(rec.shell))
@@ -1016,10 +1001,10 @@ BEGIN
         RAISE DEBUG 'MBR expected:% obtained:%', ST_AsEWKT(ST_Envelope(rec.shell)), ST_AsEWKT(ST_Envelope(rec.mbr));
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
         -- Inconsistent MBR!
-        retrec.error := 'face has wrong mbr';
-        retrec.id1 := rec.face_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'face has wrong mbr';
+        id1 := rec.face_id;
+        id2 := NULL;
+        RETURN NEXT;
       END IF;
 
     ELSE --}{
@@ -1028,19 +1013,19 @@ BEGIN
 
       IF rec.shell IS NOT NULL OR NOT ST_IsEmpty(rec.shell)
       THEN
-        retrec.error := 'universal face has shell rings';
-        retrec.id1 := rec.face_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'universal face has shell rings';
+        id1 := rec.face_id;
+        id2 := NULL;
+        RETURN NEXT;
       END IF;
 
       IF rec.mbr IS NOT NULL
       THEN
         -- TODO: make the message more specific about universal face ?
-        retrec.error := 'face has wrong mbr';
-        retrec.id1 := rec.face_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'face has wrong mbr';
+        id1 := rec.face_id;
+        id2 := NULL;
+        RETURN NEXT;
       END IF;
 
     END IF; --}
@@ -1066,10 +1051,10 @@ BEGIN
     IF ( NOT FOUND AND rec.in_shell != 0 )
        OR ( rec2.face_id != rec.in_shell )
     THEN
-        retrec.error := 'hole not in advertised face';
-        retrec.id1 := rec.ring_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'hole not in advertised face';
+        id1 := rec.ring_id;
+        id2 := NULL;
+        RETURN NEXT;
     END IF;
     affected_rows := affected_rows + 1;
 
@@ -1098,10 +1083,10 @@ BEGIN
       IF rec.containing_face IS NOT NULL
       THEN --{
         -- node is not really isolated
-        retrec.error := 'not-isolated node has not-null containing_face';
-        retrec.id1 := rec.node_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'not-isolated node has not-null containing_face';
+        id1 := rec.node_id;
+        id2 := NULL;
+        RETURN NEXT;
       END IF; --}
     ELSE -- }{
       -- Node is isolated, make sure it
@@ -1109,10 +1094,10 @@ BEGIN
       IF rec.containing_face IS NULL
       THEN --{
         -- isolated node advertises itself as non-isolated
-        retrec.error := 'isolated node has null containing_face';
-        retrec.id1 := rec.node_id;
-        retrec.id2 := NULL;
-        RETURN NEXT retrec;
+        error := 'isolated node has null containing_face';
+        id1 := rec.node_id;
+        id2 := NULL;
+        RETURN NEXT;
       ELSE -- }{
         -- node is isolated and advertising a containing_face
         -- now let's check it's really in contained by it
@@ -1120,16 +1105,16 @@ BEGIN
           containing_face := topology.GetFaceContainingPoint(toponame, rec.geom);
         EXCEPTION WHEN OTHERS THEN
           RAISE NOTICE 'Got % (%)', SQLSTATE, SQLERRM;
-          retrec.error := format('got exception trying to find face containing node: %s', SQLERRM);
-          retrec.id1 := rec.node_id;
-          retrec.id2 := NULL;
-          RETURN NEXT retrec;
+          error := format('got exception trying to find face containing node: %s', SQLERRM);
+          id1 := rec.node_id;
+          id2 := NULL;
+          RETURN NEXT;
         END;
         IF containing_face != rec.containing_face THEN
-          retrec.error := 'isolated node has wrong containing_face';
-          retrec.id1 := rec.node_id;
-          retrec.id2 := NULL; -- TODO: write expected containing_face here ?
-          RETURN NEXT retrec;
+          error := 'isolated node has wrong containing_face';
+          id1 := rec.node_id;
+          id2 := NULL; -- TODO: write expected containing_face here ?
+          RETURN NEXT;
         END IF;
       END IF; --}
     END IF; --}
@@ -1154,7 +1139,7 @@ LANGUAGE 'plpgsql' VOLATILE;
 --
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology.ST_ValidateTopoGeo(toponame varchar, bbox geometry DEFAULT NULL)
-  RETURNS setof topology.ValidateTopology_ReturnType
+  RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $$
 DECLARE

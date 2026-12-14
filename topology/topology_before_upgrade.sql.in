@@ -241,3 +241,41 @@ BEGIN
 	END LOOP;
 END
 $postgis_upgrade$;
+
+-- Replace validation signatures that still return the named composite.
+-- Leave the compatibility type and the new record signatures alone.
+DO $postgis_upgrade$
+DECLARE
+	sig text;
+BEGIN
+	FOREACH sig IN ARRAY ARRAY[
+		'topology.ST_ValidateTopoGeo(varchar, geometry)',
+		'topology.ValidateTopology(varchar, geometry)',
+		'topology._ValidateTopologyRings(varchar, geometry)',
+		'topology._ValidateTopologyEdgeLinking(varchar, geometry)',
+		'topology._CheckEdgeLinking(bigint, bigint, bigint, bigint)'
+	]
+	LOOP
+		IF EXISTS (
+			SELECT FROM pg_catalog.pg_proc
+			WHERE oid = pg_catalog.to_regprocedure(sig)
+			  AND prorettype = pg_catalog.to_regtype('topology.validatetopology_returntype')
+		) THEN
+			PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
+			-- A view can keep the old function alive after the rename.
+			-- The 3.7 body calls one-argument helpers removed in 3.8.
+			IF sig = 'topology.ValidateTopology(varchar, geometry)' THEN
+				CREATE OR REPLACE FUNCTION topology."validatetopology_deprecated_by_postgis_3.8.0"(
+					toponame varchar, bbox geometry DEFAULT NULL
+				)
+				RETURNS SETOF topology.ValidateTopology_ReturnType
+				AS $compat$
+				BEGIN
+					RETURN QUERY SELECT * FROM topology.ValidateTopology(toponame, bbox);
+				END
+				$compat$ LANGUAGE plpgsql VOLATILE;
+			END IF;
+		END IF;
+	END LOOP;
+END
+$postgis_upgrade$;
