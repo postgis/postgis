@@ -1666,6 +1666,10 @@ $edge_trigger_guard_check$ LANGUAGE plpgsql;
 SELECT count(*) FROM upgrade_test.validation_issues;
 DROP VIEW upgrade_test.validation_issues;
 
+-- The core cleanup ran while the view still needed the old ValidateTopology.
+-- Retry now so its return type can be dropped with postgis_topology.
+\i :regdir/hooks/drop-deprecated-functions.sql
+
 SELECT topology.DropTopology('upgrade_edge_triggers');
 SELECT topology.DropTopology('upgrade_test');
 SELECT topology.DropTopology('upgrade_test_copy');
