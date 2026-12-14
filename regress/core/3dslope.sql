@@ -14,6 +14,14 @@ SELECT 'ST_3DSlope_polygon_45deg', round(ST_3DSlope('POLYGON Z((0 0 0,1 0 1,1 1 
 SELECT 'ST_3DSlope_polygon_hole', round(ST_3DSlope('POLYGON Z((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0),(0.25 0.25 0.25,0.75 0.25 0.75,0.75 0.75 0.75,0.25 0.75 0.25,0.25 0.25 0.25))'::geometry)::numeric, 6);
 SELECT 'ST_3DSlope_multipolygon', round(ST_3DSlope('MULTIPOLYGON Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))'::geometry)::numeric, 6);
 SELECT 'ST_3DSlope_tin', round(ST_3DSlope('TIN Z(((0 0 0,1 0 1,0 1 0,0 0 0)),((1 0 1,1 1 1,0 1 0,1 0 1)))'::geometry)::numeric, 6);
+-- Adjacent facets can each have a slope even when the entire TIN has none.
+WITH terrain(g) AS (VALUES ('TIN Z (
+    ((0 0 0,4 0 0,0 4 0,0 0 0)),
+    ((0 0 0,0 4 0,-4 0 4,0 0 0)),
+    ((4 0 0,0 0 0,4 0 4,4 0 0)))'::geometry))
+SELECT 'ST_3DSlope_facets', ST_3DSlope(g) IS NULL,
+       ARRAY(SELECT round(degrees(ST_3DSlope(geom))) FROM ST_Dump(g) ORDER BY path)
+FROM terrain;
 SELECT 'ST_3DSlope_polyhedralsurface', round(ST_3DSlope('POLYHEDRALSURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))'::geometry)::numeric, 6);
 SELECT 'ST_3DSlope_multisurface', round(ST_3DSlope('MULTISURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))'::geometry)::numeric, 6);
 SELECT 'ST_3DSlope_collection_surface', round(ST_3DSlope('GEOMETRYCOLLECTION Z(LINESTRING(0 0 0,1 0 1),POLYGON((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))'::geometry)::numeric, 6);

@@ -13,6 +13,7 @@ ST_3DSlope_polygon_45deg|0.785398
 ST_3DSlope_polygon_hole|0.785398
 ST_3DSlope_multipolygon|0.785398
 ST_3DSlope_tin|0.785398
+ST_3DSlope_facets|t|{0,45,90}
 ST_3DSlope_polyhedralsurface|0.785398
 ST_3DSlope_multisurface|0.785398
 ST_3DSlope_collection_surface|0.785398
