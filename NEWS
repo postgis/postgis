@@ -86,8 +86,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           fixed by Darafei Praliaskouski)
  - #4396, GT-1282, GH-948, ST_3DSlope for lines and planar surfaces
           (Darafei Praliaskouski)
+ - #4065, GT-1435, Fit, compose and invert reusable transformations for
+          ST_Affine (requested by Paul Ramsey; implemented by Darafei
+          Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
+ - #5775, GT-1217, GH-972, ST_AsGeoJSONAgg builds GeoJSON FeatureCollections
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and
           Overlaps for TopoGeometry (Darafei Praliaskouski)
  - #5863, GT-413, [topology] Add UpdateTopologySRID to relabel topology
@@ -288,6 +293,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
           to a different band and report band 256 correctly in ST_BandMetaData
           (reported by Bborie Park; fixed by Darafei Praliaskouski)
+ - #6170, GT-1434, GH-1201, Preserve X and Y when an affine transformation
+          does not use the missing Z value (NaN) (Johnny Kao)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
@@ -324,6 +331,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5093, GT-389, [topology] Preserve collapsed and empty TopoGeometry
           simplification results instead of returning NULL and fix mixed
           collection ST_Simplify (Darafei Praliaskouski)
+ - GT-1429, [topology] Release temporary nodes, endpoints and rings
+          during edge insertion and polygonization (Darafei Praliaskouski)
  - GT-1316, [topology] Scope AddTopoGeometryColumn explicit layer_id
           uniqueness precheck to the target topology (Darafei Praliaskouski)
  - #5722, GT-1267, [topology] TopoGeo_AddLineString no longer corrupts edge

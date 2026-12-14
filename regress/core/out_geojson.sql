@@ -55,6 +55,10 @@ CROSS JOIN (VALUES ('gj_id_empty', ''), ('gj_id_named', 'id'), ('gj_id_null', NU
     AS cases(case_name, id_column)
 ORDER BY case_name;
 
+-- A join can have two id columns even if each table has only one.
+SELECT ST_AsGeoJSON(t.*, id_column => 'id')
+FROM (SELECT 1 AS id, 2 AS id, ST_Point(1, 2) AS geom) AS t;
+
 -- Installing the legacy C binding requires a superuser.
 DO $$
 BEGIN
