@@ -376,3 +376,45 @@ DROP TABLE _bfs_before_default;
 COMMIT;
 
 SELECT 'bounded_face_split.end', topology.DropTopology('t_bounded_face_split');
+
+-- Two dangling edges move into a new face, then back out on merge.
+-- Count row updates: changing the two sides separately writes each row twice.
+SELECT 't2993.setup', topology.CreateTopology('t2993', 4326, 0) IS NOT NULL;
+SELECT topology.TopoGeo_AddPolygon('t2993', ST_MakeEnvelope(0,0,10,10,4326)) AS outer_face \gset
+SELECT topology.TopoGeo_AddLineString('t2993', 'SRID=4326;LINESTRING(3 3,4 3)') AS edge_a \gset
+SELECT topology.TopoGeo_AddLineString('t2993', 'SRID=4326;LINESTRING(3 4,4 4)') AS edge_b \gset
+SELECT topology.TopoGeo_AddLineString('t2993', 'SRID=4326;LINESTRING(8 3,9 3)') AS neighbor \gset
+
+CREATE TEMP TABLE t2993_updates (
+    edge_id bigint, old_face bigint, new_face bigint, both_sides boolean, same_geom boolean);
+CREATE FUNCTION pg_temp.capture_t2993_update() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO t2993_updates VALUES
+    (NEW.edge_id, OLD.left_face, NEW.left_face,
+     OLD.left_face = OLD.right_face AND NEW.left_face = NEW.right_face,
+     ST_OrderingEquals(OLD.geom, NEW.geom));
+  RETURN NULL;
+END $$;
+CREATE TRIGGER capture_t2993_update AFTER UPDATE ON t2993.edge_data
+FOR EACH ROW EXECUTE FUNCTION pg_temp.capture_t2993_update();
+
+-- The new face is to the left of the ring. Go counterclockwise so the
+-- two interior edges change face and the outer neighbor keeps its face.
+SELECT topology.TopoGeo_AddPolygon('t2993', 'SRID=4326;POLYGON((2 2,6 2,6 6,2 6,2 2))') AS inner_face \gset
+SELECT 't2993.split', count(*) = 2 AND count(DISTINCT edge_id) = 2
+       AND bool_and(old_face = :outer_face AND new_face = :inner_face AND both_sides AND same_geom)
+FROM t2993_updates WHERE edge_id IN (:edge_a, :edge_b);
+SELECT 't2993.neighbor_untouched', count(*) = 0
+FROM t2993_updates WHERE edge_id = :neighbor;
+
+-- The neighbor stays outside the ring until its own face is retired.
+TRUNCATE t2993_updates;
+SELECT edge_id AS boundary FROM t2993.edge_data WHERE left_face <> right_face
+  AND :inner_face IN (left_face, right_face) \gset
+SELECT topology.ST_RemEdgeNewFace('t2993', :boundary) AS merged_face \gset
+SELECT 't2993.merge', count(*) = 3 AND count(DISTINCT edge_id) = 3
+       AND bool_and(old_face = CASE WHEN edge_id = :neighbor THEN :outer_face ELSE :inner_face END
+                    AND new_face = :merged_face AND both_sides AND same_geom)
+FROM t2993_updates WHERE edge_id IN (:edge_a, :edge_b, :neighbor);
+SELECT 't2993.valid_after_merge', NOT EXISTS (SELECT FROM topology.ValidateTopology('t2993'));
+SELECT 't2993.end', topology.DropTopology('t2993');

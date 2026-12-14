@@ -225,3 +225,9 @@ RN(11)|P4|t
 RN(11)|P5|t
 Topology 'city_data' dropped
 ERROR:  #5106 threw: corrupted topology: no face have face_id=1 (left face for edge 1)
+failed merge rolled back|t
+merged face edge writes|1
+merged face edge sides|t
+merged isolated node face|t
+merged face valid|t
+merged feature preserved|t

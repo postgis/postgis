@@ -4340,10 +4340,6 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	uint64_t numfaceedges, i;
 	int newface_outside;
 	LWT_ISO_EDGE *edges;
-	LWT_ISO_EDGE *forward_edges = NULL;
-	int forward_edges_count = 0;
-	LWT_ISO_EDGE *backward_edges = NULL;
-	int backward_edges_count = 0;
 	LWT_ELEMID *active_edges = signed_edge_ids;
 	LWT_ELEMID active_sedge = sedge;
 
@@ -4568,10 +4564,9 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 		LWT_RING_EDGE_INDEX ring_index;
 
 		_lwt_RingEdgeIndexInit(&ring_index, active_edges, num_signed_edge_ids);
-		forward_edges = lwalloc(sizeof(LWT_ISO_EDGE) * numfaceedges);
-		forward_edges_count = 0;
-		backward_edges = lwalloc(sizeof(LWT_ISO_EDGE) * numfaceedges);
-		backward_edges_count = 0;
+		/* A dangling edge can be traversed in both directions by the ring.
+		 * Record which sides move, then write each edge only once. */
+		uint8_t *sides = lwalloc0(numfaceedges * sizeof(*sides));
 
 		/* (2) loop over the results and: */
 		for (i = 0; i < numfaceedges; ++i)
@@ -4581,40 +4576,24 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 			int contains;
 			POINT2D ep;
 
-			/* (2.1) skip edges whose ID is in the list of boundary edges */
+			/* On the boundary, the direction of traversal determines the side. */
 			ring_mask = _lwt_RingEdgeIndexLookup(&ring_index, e->edge_id);
 			if (ring_mask)
 			{
-				if (ring_mask & LWT_RING_EDGE_FWD)
-				{
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " is a known forward edge of the new ring",
-						 e->edge_id);
-					forward_edges[forward_edges_count].edge_id = e->edge_id;
-					forward_edges[forward_edges_count++].face_left = newface.face_id;
-				}
-				if (ring_mask & LWT_RING_EDGE_BWD)
-				{
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " is a known backward edge of the new ring",
-						 e->edge_id);
-					backward_edges[backward_edges_count].edge_id = e->edge_id;
-					backward_edges[backward_edges_count++].face_right = newface.face_id;
-				}
+				sides[i] = ring_mask;
 				continue;
 			}
-			LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " is not a known edge of the new ring", e->edge_id);
 
 			/* Check if the edge is inside the new face */
 
 			if (!getPoint2d_p(e->geom->points, 0, &ep))
 			{
+				LWT_ELEMID edge_id = e->edge_id;
 				_lwt_RingEdgeIndexFree(&ring_index);
 				lwpoly_free(shell);
-				lwfree(forward_edges);  /* contents owned by edges */
-				lwfree(backward_edges); /* contents owned by edges */
+				lwfree(sides);
 				_lwt_release_edges(edges, numfaceedges);
-				lwerror("Edge %" LWTFMT_ELEMID " is empty", e->edge_id);
+				lwerror("Edge %" LWTFMT_ELEMID " is empty", edge_id);
 				return -2;
 			}
 
@@ -4650,79 +4629,53 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 				}
 			}
 
-			/* (2.3) push to forward_edges if left_face = oface */
+			/* Off the ring, replace only references to the face being split. */
 			if (e->face_left == face)
-			{
-				LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " has new face on the left side", e->edge_id);
-				forward_edges[forward_edges_count].edge_id = e->edge_id;
-				forward_edges[forward_edges_count++].face_left = newface.face_id;
-			}
-
-			/* (2.4) push to backward_edges if right_face = oface */
+				sides[i] |= LWT_RING_EDGE_FWD;
 			if (e->face_right == face)
-			{
-				LWDEBUGF(1, "Edge %" LWTFMT_ELEMID " has new face on the right side", e->edge_id);
-				backward_edges[backward_edges_count].edge_id = e->edge_id;
-				backward_edges[backward_edges_count++].face_right = newface.face_id;
-			}
+				sides[i] |= LWT_RING_EDGE_BWD;
 		}
 
 		_lwt_RingEdgeIndexFree(&ring_index);
 
-		/* Update forward edges */
-		if (forward_edges_count)
+		/* The backend accepts one field mask per batch. Reuse one array
+		 * for left-only, right-only and double-sided updates. */
+		LWT_ISO_EDGE *updates = lwalloc(sizeof(*updates) * numfaceedges);
+		for (int mask = 1; mask <= (LWT_RING_EDGE_FWD | LWT_RING_EDGE_BWD); ++mask)
 		{
-			ret = lwt_be_updateEdgesById(topo, forward_edges, forward_edges_count, LWT_COL_EDGE_FACE_LEFT);
-			if (ret == -1)
+			int count = 0;
+			int update_fields = 0;
+			if (mask & LWT_RING_EDGE_FWD)
+				update_fields |= LWT_COL_EDGE_FACE_LEFT;
+			if (mask & LWT_RING_EDGE_BWD)
+				update_fields |= LWT_COL_EDGE_FACE_RIGHT;
+
+			for (i = 0; i < numfaceedges; ++i)
 			{
-				lwpoly_free(shell);
-				lwfree(forward_edges);
-				lwfree(backward_edges);
-				_lwt_release_edges(edges, numfaceedges);
-				PGTOPO_BE_ERROR();
-				return -2;
+				if (sides[i] != mask)
+					continue;
+				updates[count].edge_id = edges[i].edge_id;
+				updates[count].face_left = updates[count].face_right = newface.face_id;
+				++count;
 			}
-			if (ret != forward_edges_count)
+			if (!count)
+				continue;
+			ret = lwt_be_updateEdgesById(topo, updates, count, update_fields);
+			if (ret != count)
 			{
 				lwpoly_free(shell);
-				lwfree(forward_edges);
-				lwfree(backward_edges);
+				lwfree(sides);
+				lwfree(updates);
 				_lwt_release_edges(edges, numfaceedges);
-				lwerror(
-				    "Unexpected error: %d edges updated when expecting %d", ret, forward_edges_count);
+				if (ret < 0)
+					PGTOPO_BE_ERROR();
+				else
+					lwerror("Unexpected error: %d edges updated when expecting %d", ret, count);
 				return -2;
 			}
 		}
-
-		/* Update backward edges */
-		if (backward_edges_count)
-		{
-			ret =
-			    lwt_be_updateEdgesById(topo, backward_edges, backward_edges_count, LWT_COL_EDGE_FACE_RIGHT);
-			if (ret == -1)
-			{
-				lwpoly_free(shell);
-				lwfree(forward_edges);
-				lwfree(backward_edges);
-				_lwt_release_edges(edges, numfaceedges);
-				PGTOPO_BE_ERROR();
-				return -2;
-			}
-			if (ret != backward_edges_count)
-			{
-				lwpoly_free(shell);
-				lwfree(forward_edges);
-				lwfree(backward_edges);
-				_lwt_release_edges(edges, numfaceedges);
-				lwerror(
-				    "Unexpected error: %d edges updated when expecting %d", ret, backward_edges_count);
-				return -2;
-			}
-		}
-
-		lwfree(forward_edges);
-		lwfree(backward_edges);
-
+		lwfree(updates);
+		lwfree(sides);
 		_lwt_release_edges(edges, numfaceedges);
 	}
 
@@ -8081,35 +8034,33 @@ lwt_RemIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID id)
 	return 0; /* success */
 }
 
-/* Used by _lwt_RemEdge to update edge face ref on healing
+/* Used by _lwt_RemEdge to update edge face ref on face merge
  *
  * @param of old face id (never 0 as you cannot remove face 0)
  * @param nf new face id
- * @return 0 on success, -1 on backend error
+ * @return true on success, false on backend error
  */
-static int
+static bool
 _lwt_UpdateEdgeFaceRef(LWT_TOPOLOGY *topo, LWT_ELEMID of, LWT_ELEMID nf)
 {
+	const LWT_BE_CALLBACKS *callbacks = topo->be_iface->cb;
 	LWT_ISO_EDGE sel_edge, upd_edge;
-	int ret;
 
 	assert(of != 0);
+	if (callbacks && callbacks->updateMergedFaceEdges)
+		return callbacks->updateMergedFaceEdges(topo->be_topo, of, nf);
 
-	/* Update face_left for all edges still referencing old face */
+	/* Backends without a combined update return a row count for each side.
+	 * Zero is valid when no edges reference the retired face on that side. */
 	sel_edge.face_left = of;
 	upd_edge.face_left = nf;
-	ret = lwt_be_updateEdges(topo, &sel_edge, LWT_COL_EDGE_FACE_LEFT, &upd_edge, LWT_COL_EDGE_FACE_LEFT, NULL, 0);
-	if (ret == -1)
-		return -1;
+	if (lwt_be_updateEdges(topo, &sel_edge, LWT_COL_EDGE_FACE_LEFT, &upd_edge, LWT_COL_EDGE_FACE_LEFT, NULL, 0) < 0)
+		return false;
 
-	/* Update face_right for all edges still referencing old face */
 	sel_edge.face_right = of;
 	upd_edge.face_right = nf;
-	ret = lwt_be_updateEdges(topo, &sel_edge, LWT_COL_EDGE_FACE_RIGHT, &upd_edge, LWT_COL_EDGE_FACE_RIGHT, NULL, 0);
-	if (ret == -1)
-		return -1;
-
-	return 0;
+	return lwt_be_updateEdges(
+		   topo, &sel_edge, LWT_COL_EDGE_FACE_RIGHT, &upd_edge, LWT_COL_EDGE_FACE_RIGHT, NULL, 0) >= 0;
 }
 
 /* Used by _lwt_RemEdge to update node face ref on healing
@@ -8440,7 +8391,7 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 
 		if (edge->face_left != floodface)
 		{
-			if (-1 == _lwt_UpdateEdgeFaceRef(topo, edge->face_left, floodface))
+			if (!_lwt_UpdateEdgeFaceRef(topo, edge->face_left, floodface))
 			{
 				_lwt_release_edges(edge, 1);
 				PGTOPO_BE_ERROR();
@@ -8456,7 +8407,7 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 
 		if (edge->face_right != floodface)
 		{
-			if (-1 == _lwt_UpdateEdgeFaceRef(topo, edge->face_right, floodface))
+			if (!_lwt_UpdateEdgeFaceRef(topo, edge->face_right, floodface))
 			{
 				_lwt_release_edges(edge, 1);
 				PGTOPO_BE_ERROR();
