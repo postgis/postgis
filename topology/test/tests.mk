@@ -77,6 +77,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/pointonface.sql \
 	$(top_srcdir)/topology/test/regress/polygonize.sql \
 	$(top_srcdir)/topology/test/regress/populate_topology_layer.sql \
+	$(top_srcdir)/topology/test/regress/removeedges.sql \
 	$(top_srcdir)/topology/test/regress/removeunusedprimitives.sql \
 	$(top_srcdir)/topology/test/regress/recomputeedgelinking.sql \
 	$(top_srcdir)/topology/test/regress/renametopogeometrycolumn.sql \

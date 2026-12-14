@@ -101,6 +101,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           side-effect edge splits while loading lines (Darafei Praliaskouski)
  - #5715, GT-1205, Add configure --without-comments to skip generated SQL
           comments (Darafei Praliaskouski)
+ - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID with
+          optional skipping of edges protected by TopoGeometries
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #1185, GT-410, [topology] Simplify TopoGeometry table removal
           (Darafei Praliaskouski)
  - #5314, GT-382, [topology] Add ST_Extent aggregate for TopoGeometry
