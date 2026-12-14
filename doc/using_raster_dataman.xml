@@ -80,7 +80,7 @@ Available GDAL raster formats:
   | psql -d gisdb -v ON_ERROR_STOP=1</programlisting>
       <para>Check the pixel size, orientation and alignment of all the tiles
       together with <xref linkend="RT_ST_SameAlignment"/>.</para>
-      <programlisting language="sql">SELECT ST_SameAlignment(rast) AS aligned, count(*) AS tiles
+      <programlisting language="sql" role="requires-external-state">SELECT ST_SameAlignment(rast) AS aligned, count(*) AS tiles
 FROM public.warp_grid;</programlisting>
       <screen> aligned | tiles
 ---------+-------
@@ -105,7 +105,7 @@ overlap     | POLYGON((5 1,5 12,6 12,6 1,5 1))</screen>
       Where two tiles provide a value for the same cell, the following query
       keeps the value from the tile with the higher <varname>rid</varname>.
       The mosaic contains 97 cells with data.</para>
-      <programlisting language="sql">WITH mosaic AS (
+      <programlisting language="sql" role="requires-external-state">WITH mosaic AS (
   SELECT ST_Union(rast, 'LAST' ORDER BY rid) AS rast
   FROM public.warp_grid
 )
