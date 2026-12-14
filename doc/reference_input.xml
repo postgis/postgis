@@ -1368,18 +1368,18 @@ LINESTRING(1 2,3 4)  | t</screen>
 	  <refnamediv>
 		<refname>ST_PointFromWKB</refname>
 
-		<refpurpose>Makes a geometry from WKB with the given SRID</refpurpose>
+		<refpurpose>Creates a Point from Well-Known Binary (WKB), optionally setting its SRID.</refpurpose>
 	  </refnamediv>
 
 	  <refsynopsisdiv>
 		<funcsynopsis>
 		  <funcprototype>
-			<funcdef>geometry <function>ST_GeomFromWKB</function></funcdef>
+			<funcdef>geometry <function>ST_PointFromWKB</function></funcdef>
 			<paramdef><type>bytea </type> <parameter>geom</parameter></paramdef>
 		  </funcprototype>
 
 		  <funcprototype>
-			<funcdef>geometry <function>ST_GeomFromWKB</function></funcdef>
+			<funcdef>geometry <function>ST_PointFromWKB</function></funcdef>
 			<paramdef><type>bytea </type> <parameter>geom</parameter></paramdef>
 			<paramdef><type>integer </type> <parameter>srid</parameter></paramdef>
 		  </funcprototype>
