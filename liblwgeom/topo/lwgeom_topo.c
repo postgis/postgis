@@ -11420,24 +11420,24 @@ _lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
 	return 0;
 }
 
+/* Node ID sets use open addressing. Zero marks an empty slot, and
+ * capacity is a power of two with at least one free slot. */
+static inline uint32_t
+_lwt_NodeIdSlot(const LWT_ELEMID *slots, uint32_t capacity, LWT_ELEMID node)
+{
+	uint32_t mask = capacity - 1;
+	uint32_t pos = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
+	while (slots[pos] && slots[pos] != node)
+		pos = (pos + 1) & mask;
+	return pos;
+}
+
 bool
 _lwt_NodedEndpointsHasNode(const _lwt_NodedEndpoints *seen, LWT_ELEMID node)
 {
-	uint32_t mask;
-	uint32_t idx;
-
 	if (!seen || !seen->node_slots || !seen->count || node <= 0)
 		return false;
-
-	mask = seen->capacity - 1;
-	idx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
-	while (seen->node_slots[idx])
-	{
-		if (seen->node_slots[idx] == node)
-			return true;
-		idx = (idx + 1) & mask;
-	}
-	return false;
+	return seen->node_slots[_lwt_NodeIdSlot(seen->node_slots, seen->capacity, node)] == node;
 }
 
 static void
@@ -11449,16 +11449,13 @@ _lwt_NodedEndpointsInsertRaw(LWT_NODED_ENDPOINT *slots,
 {
 	uint32_t mask = capacity - 1;
 	uint32_t idx = (uint32_t)_lwt_hash_point2d(pt) & mask;
-	uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
 
 	while (slots[idx].node)
 		idx = (idx + 1) & mask;
 	slots[idx].pt = _lwt_canonical_point2d(pt);
 	slots[idx].node = node;
 
-	while (node_slots[nidx] && node_slots[nidx] != node)
-		nidx = (nidx + 1) & mask;
-	node_slots[nidx] = node;
+	node_slots[_lwt_NodeIdSlot(node_slots, capacity, node)] = node;
 }
 
 static bool
@@ -11510,13 +11507,10 @@ _lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID 
 		}
 		if ((uint64_t)(seen->count + 1) * 10 <= (uint64_t)seen->capacity * 7)
 		{
-			uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
 			seen->slots[idx].pt = _lwt_canonical_point2d(pt);
 			seen->slots[idx].node = node;
 			seen->count++;
-			while (seen->node_slots[nidx] && seen->node_slots[nidx] != node)
-				nidx = (nidx + 1) & mask;
-			seen->node_slots[nidx] = node;
+			seen->node_slots[_lwt_NodeIdSlot(seen->node_slots, seen->capacity, node)] = node;
 			return;
 		}
 	}
@@ -14009,6 +14003,39 @@ _lwt_CanStageSnappedEdge(LWT_TOPOLOGY *topo,
 	return 1;
 }
 
+/*
+ * Both endpoints of every fetched edge are connected. Index them once
+ * so we do not ask the backend about each node in the input envelope.
+ * A miss is inconclusive: an edge in an invalid topology may reference
+ * a node outside the edge's own bounding box.
+ */
+static LWT_ELEMID *
+_lwt_IndexEdgeEndpoints(const LWT_ISO_EDGE *edges, uint64_t count, uint32_t *capacity)
+{
+	uint32_t cap = 1;
+	LWT_ELEMID *slots;
+
+	if (!count)
+		return NULL;
+	/* Two IDs per edge, at most half full. If the cache would exceed
+	 * the allocation limit, use the backend for all candidate nodes. */
+	while (cap / 4 < count)
+	{
+		if (cap > LW_MAX_ALLOC_SIZE / (2 * sizeof(LWT_ELEMID)))
+			return NULL;
+		cap *= 2;
+	}
+	slots = lwalloc0(cap * sizeof(LWT_ELEMID));
+	for (uint64_t i = 0; i < count; ++i)
+	{
+		LWT_ELEMID start = edges[i].start_node, end = edges[i].end_node;
+		slots[_lwt_NodeIdSlot(slots, cap, start)] = start;
+		slots[_lwt_NodeIdSlot(slots, cap, end)] = end;
+	}
+	*capacity = cap;
+	return slots;
+}
+
 static LWT_ELEMID *
 _lwt_AddLine(LWT_TOPOLOGY *topo,
 	     LWLINE *line,
@@ -14336,11 +14363,14 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			state.nearby = state.nearby ? lwrealloc(state.nearby, nearbycount * sizeof(LWGEOM *))
 						    : lwalloc(nearbycount * sizeof(LWGEOM *));
 			int nn = 0;
+			uint32_t capacity = 0;
+			LWT_ELEMID *connected = _lwt_IndexEdgeEndpoints(state.edges, state.numedges, &capacity);
 			for (i = 0; i < state.numnodes; ++i)
 			{
 				LWT_ISO_NODE *n = &(state.nodes[i]);
-				if (n->containing_face == -1)
-					continue; /* skip not-isolated nodes */
+				if (n->containing_face == -1 && connected &&
+				    connected[_lwt_NodeIdSlot(connected, capacity, n->node_id)])
+					continue;
 				LWGEOM *g = lwpoint_as_lwgeom(n->geom);
 				double dist = lwgeom_mindistance2d(g, noded);
 				/* must be closer than tolerated, unless distance is zero */
@@ -14353,9 +14383,31 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 						 tol);
 					continue;
 				}
+				if (n->containing_face == -1)
+				{
+					/* AddNode can leave containing_face NULL even for an
+					 * isolated node. Check incidence before skipping it. */
+					uint64_t nedges = 1;
+					LWT_ISO_EDGE *incident =
+					    lwt_be_getEdgeByNode(topo, &n->node_id, &nedges, LWT_COL_EDGE_EDGE_ID);
+					if (nedges == UINT64_MAX)
+					{
+						if (connected)
+							lwfree(connected);
+						_lwt_CleanupAddLineState(&state, noded);
+						PGTOPO_BE_ERROR();
+						return NULL;
+					}
+					if (incident)
+						lwfree(incident);
+					if (nedges)
+						continue;
+				}
 				state.nearby[nearbyindex++] = g;
 				nn = nn + 1;
 			}
+			if (connected)
+				lwfree(connected);
 			LWDEBUGF(1, "Found %d isolated nodes closer than tolerance (%g)", nn, tol);
 		}
 	}

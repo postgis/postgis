@@ -506,3 +506,14 @@ t6034.snap.order.same|t
 noded_cache.fwd|41
 noded_cache.rev|41
 noded_cache.counts|t|t|t|t
+t6095.snap|2
+t6095.incident|2
+t6095.connected|2
+t6095.connected.edges|3
+t6095.far.before|isolated node has null containing_face|1|
+t6095.far|1
+t6095.far.incident|0
+t6095.far.after|isolated node has null containing_face|1|
+t6095.bad|1
+t6095.bad.incident|0
+t6095.bad.invalid|2

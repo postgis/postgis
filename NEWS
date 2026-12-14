@@ -288,6 +288,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is
           outside the caller's search_path (Darafei Praliaskouski)
+ - #6095, GT-1432, [topology] Snap lines to isolated nodes with an unknown
+          containing face (reported by Lars Aksel Opsahl; fixed by Darafei
+          Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)
