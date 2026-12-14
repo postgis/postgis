@@ -1853,7 +1853,7 @@ class VisualExampleTest(unittest.TestCase):
                     {"ord": 1, "source": "Code", "label": "sample", "frame": "Code",
                      "type": "POLYGON", "dimension": "2", "svg": "M 0 0 L 1 0 1 1 0 1 Z"},
                     {"ord": 1, "source": "Code", "label": "sample", "frame": "Code",
-                     "type": "POLYGON", "dimension": "2", "svg": "M 2 2 L 3 2 3 3 2 3 Z"},
+                     "type": "POLYGON", "dimension": "2", "svg": "M 0.5 0 L 2 0 2 1 0.5 1 Z"},
                     {"ord": 2, "source": "Output", "label": "Output", "frame": "Output",
                      "type": "POLYGON", "svg": "M 0 0 L 1 0 1 1 0 1 Z"},
                 ],
@@ -1862,8 +1862,8 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn('>sample</text>', svg)
         self.assertNotIn('>Input</text>', svg)
         self.assertNotIn('<g class="legend-row"', svg)
-        self.assertIn('fill="#2878b8" fill-opacity="1"', svg)
-        self.assertNotIn('fill-opacity="0.6"', svg)
+        self.assertEqual(2, svg.count('fill-opacity="0.6"'))
+        self.assertEqual(1, svg.count('fill-opacity="1"'))
 
     def test_non_whitelisted_multipart_inputs_keep_input_panel_palette(self):
         svg = self.tester.visual_svg(
@@ -3872,7 +3872,7 @@ class VisualExampleTest(unittest.TestCase):
             },
         )
         self.assertIn('class="frame-label"', svg)
-        self.assertIn('>Code (SRID 2249)</text>', svg)
+        self.assertIn('>Input (SRID 2249)</text>', svg)
         self.assertIn('>Output (SRID 4326)</text>', svg)
         self.assertIn('data-postgis-frame="Code"', svg)
         self.assertIn('data-postgis-frame="Output"', svg)
@@ -3924,7 +3924,7 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn('viewBox="0 0 900 380"', svg)
         self.assertEqual(3, svg.count('class="plot-background"'))
         self.assertEqual(3, svg.count('y="30" width="273.333333333" height="292"'))
-        self.assertIn('>Code</text>', svg)
+        self.assertIn('>Input</text>', svg)
         self.assertIn('>linework</text>', svg)
         self.assertIn('>structure</text>', svg)
 

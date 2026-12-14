@@ -4458,7 +4458,10 @@ FROM rendered_and_edge_patches
                 )
             if show_frame_labels:
                 frame_label = str(frame.get("label", frame_id))
-                if frame_id in input_only_frames:
+                if frame_id in input_only_frames or (
+                    generic_2d and frame_id in input_geometries_by_frame
+                    and re.fullmatch(r"Code(?: \(SRID \d+\))?", frame_label)
+                ):
                     srid_match = re.search(r"(\s+\(SRID \d+\))$", frame_label)
                     frame_label = "Input" + (srid_match.group(1) if srid_match else "")
                 if frame.get("three_dimensional"):
@@ -4757,7 +4760,11 @@ FROM rendered_and_edge_patches
                         visual_id == "visual-cg-3dintersection-02"
                         and source == "Output"
                     )
-                    translucent_overlay_input = source == "Code" and multi_input_frame
+                    # ST_Collect can put overlapping input polygons in one
+                    # geometry. Keep their overlap visible before a dissolve.
+                    translucent_overlay_input = source == "Code" and (
+                        multi_input_frame or (generic_2d and multipart_areas)
+                    )
                     fill_opacity = (
                         0.18 if visual_id.startswith("visual-cg-3dalphawrapping-") and source == "Output"
                         else 0.38 if is_3d_boolean_input
