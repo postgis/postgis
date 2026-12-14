@@ -19,7 +19,7 @@ SELECT NULL FROM topology.TopoGeo_addLineString('city_data',
 
 SELECT 'city', face_id,
        ST_Equals(
-         topology.GetFaceMaximalOuterRing('city_data', face_id),
+         topology.GetFaceExteriorRing('city_data', face_id),
          ST_ExteriorRing(topology.ST_GetFaceGeometry('city_data', face_id))
        )
 FROM city_data.face
@@ -41,12 +41,12 @@ CROSS JOIN LATERAL (
   WHERE f.face_id > 0 OFFSET 0
 ) p(geom)
 CROSS JOIN LATERAL (
-  SELECT topology.GetFaceMaximalOuterRing('touching', f.face_id) OFFSET 0
+  SELECT topology.GetFaceExteriorRing('touching', f.face_id) OFFSET 0
 ) r(shell)
 ORDER BY f.face_id;
 
-SELECT topology.GetFaceMaximalOuterRing('touching', 0);
-SELECT topology.GetFaceMaximalOuterRing('touching', 100);
+SELECT topology.GetFaceExteriorRing('touching', 0);
+SELECT topology.GetFaceExteriorRing('touching', 100);
 SELECT NULL FROM topology.DropTopology('touching');
 
 -- Check the SRID, Z and 64-bit face ID.
@@ -58,8 +58,20 @@ SELECT 'largez', f.face_id, ST_NDims(r.shell), ST_SRID(r.shell),
        r.shell = ST_ExteriorRing(topology.ST_GetFaceGeometry('largez', f.face_id))
 FROM largez.face f
 CROSS JOIN LATERAL (
-  SELECT topology.GetFaceMaximalOuterRing('largez', f.face_id)
+  SELECT topology.GetFaceExteriorRing('largez', f.face_id)
   WHERE f.face_id > 0 OFFSET 0
 ) r(shell)
 ORDER BY f.face_id;
 SELECT NULL FROM topology.DropTopology('largez');
+
+-- With two disjoint shells assigned to the same face, the polygonizer
+-- returns a MultiPolygon. Keep both rings on this fallback path.
+SELECT NULL FROM topology.CreateTopology('fallback', 4326);
+SELECT NULL FROM topology.TopoGeo_AddPolygon('fallback', ST_MakeEnvelope(0, 0, 1, 1, 4326));
+SELECT NULL FROM topology.TopoGeo_AddPolygon('fallback', ST_MakeEnvelope(3, 0, 4, 1, 4326));
+UPDATE fallback.edge_data SET left_face = 1 WHERE left_face = 2;
+UPDATE fallback.edge_data SET right_face = 1 WHERE right_face = 2;
+SELECT 'fallback', GeometryType(rings), ST_NumGeometries(rings), ST_SRID(rings),
+       ST_Equals(rings, ST_ExteriorRing(topology.ST_GetFaceGeometry('fallback', 1)))
+FROM (SELECT topology.GetFaceExteriorRing('fallback', 1) AS rings) AS r;
+SELECT NULL FROM topology.DropTopology('fallback');

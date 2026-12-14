@@ -4239,15 +4239,15 @@ FROM topology.ST_GetFaceEdges('tt', 1) As t(seq, edge)
 			</refsection>
 		</refentry>
 
-        <refentry xml:id="GetFaceMaximalOuterRing">
+        <refentry xml:id="GetFaceExteriorRing">
           <refnamediv>
-            <refname>GetFaceMaximalOuterRing</refname>
+            <refname>GetFaceExteriorRing</refname>
             <refpurpose>Returns the exterior ring of a bounded topology face.</refpurpose>
           </refnamediv>
           <refsynopsisdiv>
             <funcsynopsis>
               <funcprototype>
-                <funcdef>geometry <function>GetFaceMaximalOuterRing</function></funcdef>
+                <funcdef>geometry <function>GetFaceExteriorRing</function></funcdef>
                 <paramdef><type>varchar</type> <parameter>atopology</parameter></paramdef>
                 <paramdef><type>bigint</type> <parameter>aface</parameter></paramdef>
               </funcprototype>
@@ -4262,6 +4262,10 @@ FROM topology.ST_GetFaceEdges('tt', 1) As t(seq, edge)
             <xref linkend="ST_GetFaceGeometry"/> for a valid face. Constructing
             only the exterior ring avoids the hole checks needed to return a
             polygon. Face 0 is unbounded and raises an error.</para>
+            <para>For a polygonal TopoGeometry, use
+            <code>ST_ExteriorRing(tg)</code>. The implicit cast to geometry
+            joins adjacent faces before extracting the rings. The result is
+            a MultiLineString without the edges between those faces.</para>
             <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
           </refsection>
           <refsection>
@@ -4280,7 +4284,7 @@ BEGIN
     'LINESTRING(0 0,5 0,4 1,6 1,5 0,10 0,5 5,0 0)');
   id := topology.GetFaceByPoint('ring_example', 'POINT(5 3)', 0);
   face := topology.ST_GetFaceGeometry('ring_example', id);
-  shell := topology.GetFaceMaximalOuterRing('ring_example', id);
+  shell := topology.GetFaceExteriorRing('ring_example', id);
   PERFORM topology.DropTopology('ring_example');
   RETURN NEXT;
 END;

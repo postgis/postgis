@@ -145,7 +145,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5932, #5933, GT-430, [topology] Add a TopoElementArray constructor and
           accept single TopoElement inputs in CreateTopoGeom
           (Darafei Praliaskouski)
- - GT-1420, GT-121, [topology] Add GetFaceMaximalOuterRing
+ - GT-1420, GT-121, [topology] Add GetFaceExteriorRing
           (Sandro Santilli, Darafei Praliaskouski)
  - #5274, GT-414, [topology] Add GetNodeEdgesWithAzimuth for edge azimuths
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
@@ -290,6 +290,14 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1449, ST_ExteriorRing returns MultiPolygon shells as a MultiLineString;
+          topology.GetFaceExteriorRing returns all outer rings for a corrupt
+          multi-polygon face. After upgrading, reconnect and REINDEX affected
+          expression and partial indexes. Recompute affected stored results,
+          reconcile and revalidate affected constraints, and reroute affected
+          rows through the parent with partition pruning disabled if partition
+          keys use ST_ExteriorRing. Refresh affected materialized views last,
+          in dependency order. (Darafei Praliaskouski)
  - #4934, GT-1355, [topology] Emit a deprecation notice when calling AddEdge
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2144, GT-1350, [topology] Allow toTopoGeom to reuse existing primitives

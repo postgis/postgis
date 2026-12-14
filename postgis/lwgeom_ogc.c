@@ -630,13 +630,11 @@ LWGEOM_dimension(PG_FUNCTION_ARGS)
 }
 
 /**
- * exteriorRing(GEOMETRY) -- find the first polygon in GEOMETRY
- *	@return its exterior ring (as a linestring).
- * 		Return NULL if there is no POLYGON(..) in (first level of) GEOMETRY.
+ * Return the outer ring of a Polygon, Triangle or CurvePolygon.
+ * The current SQL binding also returns the shells of a MultiPolygon.
  */
-PG_FUNCTION_INFO_V1(LWGEOM_exteriorring_polygon);
-Datum
-LWGEOM_exteriorring_polygon(PG_FUNCTION_ARGS)
+static Datum
+exteriorring_polygon(FunctionCallInfo fcinfo, bool allow_multi)
 {
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *result;
@@ -645,10 +643,19 @@ LWGEOM_exteriorring_polygon(PG_FUNCTION_ARGS)
 	LWLINE *line;
 	GBOX *bbox = NULL;
 
-	if (!lwgeom_has_rings(lwgeom))
+	if (allow_multi && lwgeom->type == MULTIPOLYGONTYPE)
+	{
+		LWGEOM *shells = lwmline_as_lwgeom(lwmpoly_exterior_rings(lwgeom_as_lwmpoly(lwgeom)));
+		result = geometry_serialize(shells);
+		lwgeom_free(shells);
+	}
+	else if (!lwgeom_has_rings(lwgeom))
+	{
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 0);
 		PG_RETURN_NULL();
-
-	if (lwgeom_is_empty(lwgeom))
+	}
+	else if (lwgeom_is_empty(lwgeom))
 	{
 		line = lwline_construct_empty(lwgeom->srid, lwgeom_has_z(lwgeom), lwgeom_has_m(lwgeom));
 		result = geometry_serialize(lwline_as_lwgeom(line));
@@ -700,6 +707,17 @@ LWGEOM_exteriorring_polygon(PG_FUNCTION_ARGS)
 	PG_FREE_IF_COPY(geom, 0);
 	PG_RETURN_POINTER(result);
 }
+
+/* Keep the old binding available until the SQL extension is upgraded. */
+PG_FUNCTION_INFO_V1(LWGEOM_exteriorring_polygon);
+Datum
+LWGEOM_exteriorring_polygon(PG_FUNCTION_ARGS)
+{ return exteriorring_polygon(fcinfo, false); }
+
+PG_FUNCTION_INFO_V1(LWGEOM_exteriorring_multi);
+Datum
+LWGEOM_exteriorring_multi(PG_FUNCTION_ARGS)
+{ return exteriorring_polygon(fcinfo, true); }
 
 /**
  * NumInteriorRings(GEOMETRY) defined for Polygon and

@@ -723,6 +723,8 @@ extern LWCOLLECTION* lwcollection_add_lwgeom(LWCOLLECTION *col, const LWGEOM *ge
 extern LWMPOINT* lwmpoint_add_lwpoint(LWMPOINT *mobj, const LWPOINT *obj);
 extern LWMLINE* lwmline_add_lwline(LWMLINE *mobj, const LWLINE *obj);
 extern LWMPOLY* lwmpoly_add_lwpoly(LWMPOLY *mobj, const LWPOLY *obj);
+/** Collect the non-empty shells in order. Points are shared with the input. */
+extern LWMLINE *lwmpoly_exterior_rings(const LWMPOLY *polys);
 extern LWPSURFACE* lwpsurface_add_lwpoly(LWPSURFACE *mobj, const LWPOLY *obj);
 extern LWTIN* lwtin_add_lwtriangle(LWTIN *mobj, const LWTRIANGLE *obj);
 

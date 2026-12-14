@@ -6530,9 +6530,12 @@ CREATE OR REPLACE FUNCTION ST_Dimension(geometry)
 	_COST_LOW;
 
 -- PostGIS equivalent function: ExteriorRing(geometry)
+-- Changed: 3.8.0 Accepts MultiPolygon inputs.
+-- Bind a distinct C symbol so a pre-upgrade backend cannot silently
+-- use the old behavior for the upgraded SQL definition.
 CREATE OR REPLACE FUNCTION ST_ExteriorRing(geometry)
 	RETURNS geometry
-	AS 'MODULE_PATHNAME','LWGEOM_exteriorring_polygon'
+	AS 'MODULE_PATHNAME','LWGEOM_exteriorring_multi'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 

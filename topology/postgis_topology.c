@@ -5897,12 +5897,12 @@ Datum
 ST_GetFaceGeometry(PG_FUNCTION_ARGS)
 { return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFaceGeometry, "lwt_GetFaceGeometry"); }
 
-/* GetFaceMaximalOuterRing(atopology, aface) */
-Datum GetFaceMaximalOuterRing(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(GetFaceMaximalOuterRing);
+/* GetFaceExteriorRing(atopology, aface) */
+Datum GetFaceExteriorRing(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(GetFaceExteriorRing);
 Datum
-GetFaceMaximalOuterRing(PG_FUNCTION_ARGS)
-{ return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFaceMaximalOuterRing, "lwt_GetFaceMaximalOuterRing"); }
+GetFaceExteriorRing(PG_FUNCTION_ARGS)
+{ return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFaceExteriorRing, "lwt_GetFaceExteriorRing"); }
 
 /* PointOnFace(atopology, aface) */
 Datum PointOnFace(PG_FUNCTION_ARGS);

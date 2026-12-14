@@ -49,6 +49,19 @@ LWMPOLY* lwmpoly_add_lwpoly(LWMPOLY *mobj, const LWPOLY *obj)
 	return (LWMPOLY*)lwcollection_add_lwgeom((LWCOLLECTION*)mobj, (LWGEOM*)obj);
 }
 
+LWMLINE *
+lwmpoly_exterior_rings(const LWMPOLY *polys)
+{
+	LWMLINE *shells = lwmline_construct_empty(polys->srid, FLAGS_GET_Z(polys->flags), FLAGS_GET_M(polys->flags));
+
+	for (uint32_t i = 0; i < polys->ngeoms; i++)
+	{
+		const LWPOLY *poly = polys->geoms[i];
+		if (!lwpoly_is_empty(poly))
+			lwmline_add_lwline(shells, lwline_construct(poly->srid, NULL, ptarray_clone(poly->rings[0])));
+	}
+	return shells;
+}
 
 void lwmpoly_free(LWMPOLY *mpoly)
 {

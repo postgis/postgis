@@ -232,5 +232,22 @@ WHERE ST_Intersects(geom, 'SRID=4326;POINT(0.5 1)'::geometry);
 SELECT 'mv_refresh', lbl, ST_AsEWKT(geom) FROM tt.mv_cast;
 DROP MATERIALIZED VIEW tt.mv_cast;
 
+-- Two adjacent faces and one island form two shells. An edge common to
+-- the first two faces must disappear before extracting the exterior rings.
+SELECT NULL FROM CreateTopology('shells', 4326);
+CREATE TABLE shells.areas (id integer);
+SELECT NULL FROM AddTopoGeometryColumn('shells', 'shells', 'areas', 'tg', 'POLYGON');
+SELECT NULL FROM TopoGeo_AddPolygon('shells', ST_MakeEnvelope(0, 0, 1, 1, 4326));
+SELECT NULL FROM TopoGeo_AddPolygon('shells', ST_MakeEnvelope(1, 0, 2, 1, 4326));
+SELECT NULL FROM TopoGeo_AddPolygon('shells', ST_MakeEnvelope(3, 0, 4, 1, 4326));
+INSERT INTO shells.areas
+SELECT 1, CreateTopoGeom('shells', 3, 1, array_agg(ARRAY[face_id,3])::TopoElementArray)
+FROM shells.face WHERE face_id > 0;
+SELECT 'shells', GeometryType(rings), ST_NumGeometries(rings), ST_SRID(rings),
+       ST_Equals(rings, ST_GeomFromText(
+         'MULTILINESTRING((0 0,2 0,2 1,0 1,0 0),(3 0,4 0,4 1,3 1,3 0))', 4326))
+FROM shells.areas CROSS JOIN LATERAL (SELECT ST_ExteriorRing(tg) AS rings) AS a;
+SELECT NULL FROM DropTopology('shells');
+
 -- Cleanup
 SELECT NULL FROM DropTopology('tt');

@@ -13,3 +13,4 @@ touching|2|0|t|t
 ERROR:  SQL/MM Spatial exception - universal face has no geometry
 ERROR:  SQL/MM Spatial exception - non-existent face.
 largez|2147483649|3|4326|t
+fallback|MULTILINESTRING|2|4326|t
