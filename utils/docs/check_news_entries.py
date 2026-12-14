@@ -9,8 +9,11 @@ from pathlib import Path
 from check_contributor_credits import (
     BULLET_RE,
     CreditValidationError,
-    split_news_people,
+    contributor_credit_names,
+    news_credit_start,
     news_entry_texts,
+    news_non_person_attribution_names,
+    split_news_people,
     unreleased_news_lines,
     unreleased_news_lines_from_text,
 )
@@ -40,32 +43,24 @@ def check_ticket(entry):
     return [] if TICKET.match(entry[0]) else ["entry must start with #NNNN, GT-NNN, or GH-NNN"]
 
 
-def check_credit(entry):
+def check_credit(entry, sponsors=None, contributors=None):
     """The entry ends with one credit group; the title may hold parentheses of its own."""
     flat = " ".join(line.strip() for line in entry).rstrip()
-    depth, start = 0, None
-    if flat.endswith(")"):
-        for index in range(len(flat) - 1, -1, -1):
-            depth += (flat[index] == ")") - (flat[index] == "(")
-            if depth == 0:
-                start = index
-                break
+    start = news_credit_start(flat)
     if start is None or not flat[start - 1].isspace():
         return ["entry must end with exactly one credit group"]
     if re.search(r"\((?:reported|requested|fixed|implemented) by [^()]*\)\s*$", flat[:start]):
         return ["entry must end with exactly one credit group"]
-    groups = [flat[start + 1:-1]]
-    credit = groups[0]
+    credit = flat[start + 1:-1]
     # A fix is "reported by A; fixed by B", a feature "requested by A; implemented by B".
     combined = ((credit.startswith("reported by ") and "; fixed by " in credit) or
                 (credit.startswith("requested by ") and "; implemented by " in credit))
     if not combined and re.match(r"^(?:reported|requested|fixed|implemented) by ", credit):
         return ["credit group must use the combined reported by / fixed by form"]
     try:
-        people = split_news_people(credit)
-    except CreditValidationError:
-        # Who may be credited is check_contributor_credits.py's rule; only duplicates matter here.
-        return []
+        people = split_news_people(credit, sponsors, contributors)
+    except CreditValidationError as exc:
+        return [str(exc)]
     keys = [re.sub(r"\W+", " ", person).strip().casefold() for person in people]
     if len(keys) != len(set(keys)):
         return ["credit group names a person more than once"]
@@ -104,6 +99,9 @@ def main():
     repo = path.parent
     try:
         current_lines = unreleased_news_lines(path)
+        credits = repo / "doc" / "credits.xml"
+        sponsors = news_non_person_attribution_names(credits)
+        contributors = contributor_credit_names(credits) if credits.exists() else {}
         if args.base_ref:
             base_text = subprocess.run(["git", "show", f"{args.base_ref}:NEWS"], cwd=repo,
                                        check=True, text=True, capture_output=True).stdout
@@ -122,8 +120,8 @@ def main():
     errors = []
     for entry in changed:
         head = entry[0]
-        for rule in (check_ticket, check_credit):
-            errors.extend((head, message) for message in rule(entry))
+        errors.extend((head, message) for message in check_ticket(entry))
+        errors.extend((head, message) for message in check_credit(entry, sponsors, contributors))
     for entry in current_entries:
         errors.extend((entry[0], message) for message in check_layout(entry))
     errors.extend(("NEWS", message) for message in check_blank_list(current_lines))

@@ -45,6 +45,12 @@
 			<paramdef><type>float </type> <parameter>xoff</parameter></paramdef>
 			<paramdef><type>float </type> <parameter>yoff</parameter></paramdef>
 		  </funcprototype>
+
+		  <funcprototype>
+			<funcdef>geometry <function>ST_Affine</function></funcdef>
+			<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef>
+			<paramdef><type>affine</type> <parameter>transform</parameter></paramdef>
+		  </funcprototype>
 		</funcsynopsis>
 	  </refsynopsisdiv>
 
@@ -75,6 +81,9 @@ y' = d*x + e*y + yoff
 z' = z </programlisting> This method is a subcase of the 3D method
 			above.</para>
 
+		<para>The two-argument form applies a reusable <xref linkend="affine_type"/>
+		value. It preserves the SRID and any M values.</para>
+		<para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 accepts an affine value.</para>
 		<para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
 		<para role="availability" conformance="1.1.2.">Availability: 1.1.2. Name changed from Affine to ST_Affine in 1.2.2</para>
 		<note><para>Prior to 1.3.4, this function crashes if used with geometries that contain CURVES.  This is fixed in 1.3.4+</para></note>
@@ -109,10 +118,283 @@ SELECT ST_Affine(geom, cos(pi()), -sin(pi()), 0, sin(pi()), cos(pi()), -sin(pi()
 	  <refsection>
 		<title>See Also</title>
 
-		<para><xref linkend="ST_Rotate"/>, <xref linkend="ST_Scale"/>, <xref linkend="ST_Translate"/>, <xref linkend="ST_TransScale"/></para>
+		<para><xref linkend="ST_MakeAffine"/>, <xref linkend="ST_AffineCalculate"/>,
+		<xref linkend="ST_Rotate"/>, <xref linkend="ST_Scale"/>, <xref linkend="ST_Translate"/>, <xref linkend="ST_TransScale"/></para>
 	  </refsection>
 	</refentry>
 
+
+	<refentry xml:id="ST_MakeAffine">
+	  <refnamediv>
+		<refname>ST_MakeAffine</refname>
+		<refpurpose>Create a reusable affine transformation.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_MakeAffine</function></funcdef>
+			<paramdef><type>float8</type> <parameter>a</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>b</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>c</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>d</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>e</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>f</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>g</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>h</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>i</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>xoff</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>yoff</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>zoff</parameter></paramdef>
+		  </funcprototype>
+		  <funcprototype>
+			<funcdef>affine <function>ST_MakeAffine</function></funcdef>
+			<paramdef><type>float8</type> <parameter>a</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>b</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>d</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>e</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>xoff</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>yoff</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>Returns an <xref linkend="affine_type"/> value. Use the same coefficient
+		order as <xref linkend="ST_Affine"/>. The twelve-argument form supplies the three
+		rows of the linear part followed by the X, Y and Z offsets.</para>
+		<para>The six-argument form transforms X and Y and leaves Z unchanged. In this
+		example X increases by half the Y coordinate.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(1, 0.5, 0, 1, 0, 0) AS m)
+SELECT ST_Affine('LINESTRING(0 0,0 4,4 4)'::geometry, m) FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">LINESTRING(0 0,2 4,6 4)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_AffineCalculate"/>, <xref linkend="ST_AffineCompose"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineCalculate">
+	  <refnamediv>
+		<refname>ST_AffineCalculate</refname>
+		<refpurpose>Fit a 2D affine transformation to matching control points.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineCalculate</function></funcdef>
+			<paramdef><type>geometry</type> <parameter>source</parameter></paramdef>
+			<paramdef><type>geometry</type> <parameter>target</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>The controls must be nonempty 2D geometries with finite coordinates
+		and the same SRID. Two points specify a translation from source to target.
+		For two lines, vertices correspond by position and both lines must have the
+		same number of vertices.</para>
+		<para>Two distinct source vertices determine a rotation, a uniform scale and a
+		translation. Three non-collinear source vertices also allow shear, unequal scaling
+		and reflection. The transform applies exactly to the supplied pairs. It leaves Z
+		and M unchanged when applied to a geometry.</para>
+		<para>The three controls below locate three corners of a square. Apply the fitted
+		transformation to find the fourth corner at (5, 5).</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH controls AS (
+  SELECT ST_AffineCalculate('LINESTRING(0 0,1 0,0 1)',
+                            'LINESTRING(2 3,4 3,3 5)') AS m
+), shape AS (
+  SELECT 'POLYGON((0 0,1 0,1 1,0 1,0 0))'::geometry AS g
+)
+SELECT g AS input_square, ST_Affine(g, m) AS fitted
+FROM controls, shape;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POLYGON((0 0,1 0,1 1,0 1,0 0)) | POLYGON((2 3,4 3,5 5,3 5,2 3))</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_MakeAffine"/>, <xref linkend="ST_AffineInvert"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineCompose">
+	  <refnamediv>
+		<refname>ST_AffineCompose</refname>
+		<refpurpose>Combine two affine transformations in application order.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineCompose</function></funcdef>
+			<paramdef><type>affine</type> <parameter>outer_transform</parameter></paramdef>
+			<paramdef><type>affine</type> <parameter>inner_transform</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>Applies the inner transformation first and the outer one second. The result
+		can be reused on many geometries. In this example doubling X before adding 10
+		gives 12. Reversing the order gives 22.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (
+  SELECT ST_MakeAffine(1, 0, 0, 1, 10, 0) AS shift,
+         ST_MakeAffine(2, 0, 0, 1, 0, 0) AS stretch,
+         'POINT(1 2)'::geometry AS g
+)
+SELECT ST_Affine(g, ST_AffineCompose(shift, stretch)),
+       ST_Affine(g, ST_AffineCompose(stretch, shift))
+FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(12 2) | POINT(22 2)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_MakeAffine"/>, <xref linkend="ST_AffineInvert"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineInvert">
+	  <refnamediv>
+		<refname>ST_AffineInvert</refname>
+		<refpurpose>Compute the inverse of an affine transformation.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineInvert</function></funcdef>
+			<paramdef><type>affine</type> <parameter>transform</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>Apply the inverse to undo a transformation. A singular matrix, for example a
+		scale of zero along one axis, raises an error. Nearly singular matrices can
+		amplify rounding errors.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(2, 0, 0, 3, 5, 7) AS m)
+SELECT ST_Affine('POINT(7 13)', ST_AffineInvert(m)) FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(1 2)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_MakeAffine"/>, <xref linkend="ST_AffineCompose"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineTranslate">
+	  <refnamediv>
+		<refname>ST_AffineTranslate</refname>
+		<refpurpose>Translate coordinates after an affine transformation.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineTranslate</function></funcdef>
+			<paramdef><type>affine</type> <parameter>transform</parameter></paramdef>
+			<paramdef><type>geometry</type> <parameter>offsets</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>The X, Y and optional Z of the point are offsets in the output coordinate
+		system. A 2D point leaves Z unchanged.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(2, 0, 0, 3, 5, 7) AS m)
+SELECT ST_Affine('POINT(1 2)', ST_AffineTranslate(m, 'POINT(11 13)'))
+FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(18 26)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_AffineCompose"/>, <xref linkend="ST_Translate"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineRotate">
+	  <refnamediv>
+		<refname>ST_AffineRotate</refname>
+		<refpurpose>Rotate about the Z axis after an affine transformation.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineRotate</function></funcdef>
+			<paramdef><type>affine</type> <parameter>transform</parameter></paramdef>
+			<paramdef><type>float8</type> <parameter>radians</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>The angle is in radians. Positive angles rotate counterclockwise about the
+		origin of the output XY plane. The example translates the point by one unit along
+		X before the quarter turn.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(1, 0, 0, 1, 1, 0) AS m)
+SELECT ST_SnapToGrid(ST_Affine('POINT(1 0)', ST_AffineRotate(m, pi()/2)),
+                     0.001)
+FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(0 2)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_AffineCompose"/>, <xref linkend="ST_Rotate"/></para>
+	  </refsection>
+	</refentry>
+
+	<refentry xml:id="ST_AffineScale">
+	  <refnamediv>
+		<refname>ST_AffineScale</refname>
+		<refpurpose>Scale coordinates after an affine transformation.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>affine <function>ST_AffineScale</function></funcdef>
+			<paramdef><type>affine</type> <parameter>transform</parameter></paramdef>
+			<paramdef><type>geometry</type> <parameter>factors</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>The X, Y and optional Z of the point specify scale factors about the origin
+		in output coordinates. A missing Z factor defaults to 1. M is unchanged.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<programlisting language="sql">WITH t AS (SELECT ST_MakeAffine(1, 0, 0, 1, 10, 20) AS m)
+SELECT ST_Affine('POINT(1 2)', ST_AffineScale(m, 'POINT(2 3)'))
+FROM t;</programlisting>
+		<screen role="visual-primary text-primary geometry-as-ewkt">POINT(22 66)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_Affine"/>, <xref linkend="ST_AffineCompose"/>, <xref linkend="ST_Scale"/></para>
+	  </refsection>
+	</refentry>
 
 	<refentry xml:id="ST_Rotate">
 	  <refnamediv>

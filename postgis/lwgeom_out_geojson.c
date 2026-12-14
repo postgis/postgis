@@ -1,6 +1,10 @@
 
 #include "../postgis_config.h"
 
+/*
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
+ */
+
 /* PostgreSQL headers */
 #include "postgres.h"
 #include "funcapi.h"
@@ -48,6 +52,20 @@ typedef struct GeoJsonPropKey {
 	char key[NAMEDATALEN];
 } GeoJsonPropKey;
 
+#define GEOJSON_RECORD_DEFAULT_DECIMAL_DIGITS 9
+
+static void
+pgis_asgeojsonagg_check_input_type(FunctionCallInfo fcinfo, int argno)
+{
+	/*
+	 * The transition and final functions both need this guard.  FILTER
+	 * clauses and empty result sets can bypass the transition function
+	 * entirely, so the final function must reject scalar aggregate inputs too.
+	 */
+	if (!type_is_rowtype(get_fn_expr_argtype(fcinfo->flinfo, argno)))
+		elog(ERROR, "ST_AsGeoJSONAgg: input must be a record or composite row");
+}
+
 static void array_dim_to_json(StringInfo result,
 			      int dim,
 			      int ndims,
@@ -82,6 +100,112 @@ static int postgis_timetz2tm(TimeTzADT *time, struct pg_tm *tm, fsec_t *fsec, in
 
 Datum row_to_geojson(PG_FUNCTION_ARGS);
 extern Datum LWGEOM_asGeoJson(PG_FUNCTION_ARGS);
+
+PG_FUNCTION_INFO_V1(pgis_asgeojsonagg_transfn);
+Datum
+pgis_asgeojsonagg_transfn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	StringInfo state;
+	char *geom_column = NULL;
+	char *id_column = NULL;
+	int32 maxdecimaldigits = GEOJSON_RECORD_DEFAULT_DECIMAL_DIGITS;
+	bool do_pretty = false;
+
+	if (!AggCheckCallContext(fcinfo, &aggcontext))
+		elog(ERROR, "%s called in non-aggregate context", __func__);
+
+	/* Validate the declared type even when the input value is NULL. */
+	pgis_asgeojsonagg_check_input_type(fcinfo, 1);
+	if (PG_ARGISNULL(1))
+	{
+		if (PG_ARGISNULL(0))
+			PG_RETURN_NULL();
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
+	}
+
+	if (PG_ARGISNULL(0))
+	{
+		MemoryContext oldcontext = MemoryContextSwitchTo(aggcontext);
+
+		state = makeStringInfo();
+		MemoryContextSwitchTo(oldcontext);
+	}
+	else
+		state = (StringInfo)PG_GETARG_POINTER(0);
+
+	if (PG_NARGS() == 3 && !PG_ARGISNULL(2))
+		id_column = text_to_cstring(PG_GETARG_TEXT_P(2));
+	else if (PG_NARGS() == 4)
+	{
+		if (!PG_ARGISNULL(2))
+			geom_column = text_to_cstring(PG_GETARG_TEXT_P(2));
+		if (!PG_ARGISNULL(3))
+			id_column = text_to_cstring(PG_GETARG_TEXT_P(3));
+	}
+	else if (PG_NARGS() == 6)
+	{
+		if (!PG_ARGISNULL(2))
+			geom_column = text_to_cstring(PG_GETARG_TEXT_P(2));
+		if (!PG_ARGISNULL(3))
+			maxdecimaldigits = PG_GETARG_INT32(3);
+		if (!PG_ARGISNULL(4))
+			do_pretty = PG_GETARG_BOOL(4);
+		if (!PG_ARGISNULL(5))
+			id_column = text_to_cstring(PG_GETARG_TEXT_P(5));
+	}
+
+	if (geom_column && !*geom_column)
+		geom_column = NULL;
+	if (id_column && !*id_column)
+		id_column = NULL;
+
+	/* Only the buffer lives in the aggregate context; row temporaries do not. */
+	if (state->len)
+		appendStringInfoString(state, ", ");
+	postgis_initialize_cache();
+	composite_to_geojson(fcinfo,
+			     PG_GETARG_DATUM(1),
+			     geom_column,
+			     id_column,
+			     maxdecimaldigits,
+			     state,
+			     do_pretty,
+			     postgis_oid(GEOMETRYOID),
+			     postgis_oid(GEOGRAPHYOID));
+
+	PG_RETURN_POINTER(state);
+}
+
+PG_FUNCTION_INFO_V1(pgis_asgeojsonagg_finalfn);
+Datum
+pgis_asgeojsonagg_finalfn(PG_FUNCTION_ARGS)
+{
+	static const char prefix[] = "{\"type\": \"FeatureCollection\", \"features\": [";
+	static const char suffix[] = "]}";
+	StringInfo state = PG_ARGISNULL(0) ? NULL : (StringInfo)PG_GETARG_POINTER(0);
+	Size state_len = state ? state->len : 0;
+	Size prefix_len = sizeof(prefix) - 1;
+	Size suffix_len = sizeof(suffix) - 1;
+	Size len = prefix_len + state_len + suffix_len;
+	text *result;
+	char *out;
+
+	if (!AggCheckCallContext(fcinfo, NULL))
+		elog(ERROR, "%s called in non-aggregate context", __func__);
+
+	pgis_asgeojsonagg_check_input_type(fcinfo, 1);
+
+	/* Do not mutate state: window aggregates can finalize it repeatedly. */
+	result = (text *)palloc(VARHDRSZ + len);
+	SET_VARSIZE(result, VARHDRSZ + len);
+	out = VARDATA(result);
+	memcpy(out, prefix, prefix_len);
+	if (state_len)
+		memcpy(out + prefix_len, state->data, state_len);
+	memcpy(out + prefix_len + state_len, suffix, suffix_len);
+	PG_RETURN_TEXT_P(result);
+}
 
 /*
  * SQL function row_to_geojson(row)
@@ -237,6 +361,13 @@ composite_to_geojson(FunctionCallInfo fcinfo,
 		}
 		else if (is_id_column)
 		{
+			/* A join can expose two columns with the same name. Appending
+			 * both to the ID buffer would turn 1 and 2 into 12, or produce
+			 * invalid JSON for a pair of strings. */
+			if (id_column_found)
+				ereport(ERROR,
+					(errcode(ERRCODE_AMBIGUOUS_COLUMN),
+					 errmsg("Specified id column \"%s\" is ambiguous", id_column_name)));
 			id_column_found = true;
 
 			val = heap_getattr(tuple, i + 1, tupdesc, &isnull);

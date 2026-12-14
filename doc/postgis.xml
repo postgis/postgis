@@ -40,6 +40,7 @@
 <!ENTITY reference_editor SYSTEM "reference_editor.xml">
 <!ENTITY reference_input SYSTEM "reference_input.xml">
 <!ENTITY reference_output SYSTEM "reference_output.xml">
+<!ENTITY ST_AsGeoJSONAgg SYSTEM "ST_AsGeoJSONAgg.xml">
 <!ENTITY reference_operator SYSTEM "reference_operator.xml">
 <!ENTITY reference_measure SYSTEM "reference_measure.xml">
 <!ENTITY reference_relationship SYSTEM "reference_relationship.xml">
