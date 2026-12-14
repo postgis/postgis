@@ -791,6 +791,55 @@ CREATE OR REPLACE FUNCTION ST_Intersects(geog1 geography, geog2 geography)
 	_COST_HIGH;
 
 -- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(geog geography, tolerance float8, preserveCollapsed boolean)
+	RETURNS geography
+	AS 'MODULE_PATHNAME', 'geography_simplify'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(geog geography, tolerance float8)
+	RETURNS geography
+	LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_Simplify($1, $2, false);
+	END;
+
+-- Keep geometry resolution for untyped literals and binary inputs. Bind
+-- types and calls at installation even when loading the plain SQL scripts.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(text, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_Simplify($1::@extschema@.geometry, $2);
+	END;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(text, float8, boolean)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_Simplify($1::@extschema@.geometry, $2, $3);
+	END;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(bytea, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_Simplify($1::@extschema@.geometry, $2);
+	END;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Simplify(bytea, float8, boolean)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_Simplify($1::@extschema@.geometry, $2, $3);
+	END;
+
+-- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION ST_ClusterWithinWin(geography, distance float8)
 	RETURNS integer
 	AS 'MODULE_PATHNAME', 'cluster_geography_win'

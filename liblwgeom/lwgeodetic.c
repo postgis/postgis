@@ -1222,7 +1222,19 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 	vector_difference(&p, &n, &k);
 	normalize(&k);
 	cart2geog(&k, &gk);
-	if (edge_point_in_cone(e, &gk))
+	/* Check whether projected point k lies between start and end using chord
+	 * distance squared rather than edge_point_in_cone's 2e-16 dot-product
+	 * fuzz, which masks short edges; d2 and d3 already cover the endpoints. */
+	POINT3D vs, ve, vcp, dk, ds;
+	geog2cart(&(e->start), &vs);
+	geog2cart(&(e->end), &ve);
+	vector_sum(&vs, &ve, &vcp);
+	normalize(&vcp);
+	vector_difference(&k, &vcp, &dk);
+	vector_difference(&vs, &vcp, &ds);
+	/* gp at a pole of the edge's great circle: k is undefined, every arc point is equidistant */
+	if ((k.x != 0.0 || k.y != 0.0 || k.z != 0.0) &&
+	    ((vs.x == -ve.x && vs.y == -ve.y && vs.z == -ve.z) || dot_product(&dk, &dk) <= dot_product(&ds, &ds)))
 	{
 		d1 = sphere_distance(gp, &gk);
 	}
@@ -1246,6 +1258,56 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 		*closest = g_nearest;
 
 	return d_nearest;
+}
+
+bool
+ptarray_geodetic_endpoints_equal(const POINTARRAY *pa)
+{
+	GEOGRAPHIC_POINT a, b;
+	const POINT2D *pa0 = getPoint2d_cp(pa, 0);
+	const POINT2D *pa1 = getPoint2d_cp(pa, pa->npoints - 1);
+	geographic_point_init(pa0->x, pa0->y, &a);
+	geographic_point_init(pa1->x, pa1->y, &b);
+	return geographic_point_equals(&a, &b) || (FP_EQUALS(fabs(a.lat), M_PI_2) && FP_EQUALS(a.lat, b.lat));
+}
+
+uint32_t
+ptarray_geodetic_findsplit(const POINTARRAY *pa, uint32_t first, uint32_t last, double tolerance)
+{
+	GEOGRAPHIC_EDGE e;
+	uint32_t split = first;
+	double max_dist = tolerance;
+
+	if (last - first < 2)
+		return first;
+
+	const POINT2D *a = getPoint2d_cp(pa, first);
+	const POINT2D *b = getPoint2d_cp(pa, last);
+	geographic_point_init(a->x, a->y, &e.start);
+	geographic_point_init(b->x, b->y, &e.end);
+
+	/* Antipodal endpoints do not define a unique shorter arc. */
+	if (sphere_distance(&e.start, &e.end) >= M_PI - 1e-12)
+		return first + (last - first) / 2;
+
+	for (uint32_t i = first + 1; i < last; i++)
+	{
+		GEOGRAPHIC_POINT gp;
+		double d;
+
+		if ((i - first) % 256 == 1)
+			LW_ON_INTERRUPT(return last);
+
+		const POINT2D *pt = getPoint2d_cp(pa, i);
+		geographic_point_init(pt->x, pt->y, &gp);
+		d = edge_distance_to_point(&e, &gp, NULL);
+		if (d > max_dist)
+		{
+			split = i;
+			max_dist = d;
+		}
+	}
+	return split;
 }
 
 /**

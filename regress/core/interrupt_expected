@@ -4,3 +4,6 @@ segmentize interrupted on time
 ERROR:  canceling statement due to statement timeout
 polygon clipping interrupted on time
 t
+ERROR:  canceling statement due to statement timeout
+geography simplification interrupted on time
+2

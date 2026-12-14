@@ -275,6 +275,10 @@ uint32_t lwcollection_count_vertices(const LWCOLLECTION *col);
  * @param minpts minimum number of points to retain, if possible.
  */
 void ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts);
+bool ptarray_geodetic_endpoints_equal(const POINTARRAY *pa);
+uint32_t ptarray_geodetic_findsplit(const POINTARRAY *pa, uint32_t first, uint32_t last, double tolerance);
+void ptarray_simplify_geodetic_in_place(POINTARRAY *pa, double angular_tolerance, uint32_t minpts);
+int lwgeom_simplify_geodetic_in_place(LWGEOM *geom, double angular_tolerance, int preserve_collapsed);
 
 /*
  * The possible ways a pair of segments can interact. Returned by lw_segment_intersects

@@ -44,6 +44,23 @@ SELECT ST_NPoints(ST_LocateBetweenElevations(geom, 0, 2)) = ST_NPoints(geom)
 FROM _clip_input;
 DROP TABLE _clip_input;
 
+-- #3377. Decreasing zigzag heights force repeated scans of the remaining arc.
+CREATE TEMP TABLE _simplify_route AS
+SELECT ST_MakeLine(ST_Point(i * 0.00002,
+    (26000 - i) * CASE WHEN i % 2 = 0 THEN 1e-9 ELSE -1e-9 END)
+    ORDER BY i)::geography AS geog
+FROM generate_series(1, 24000) AS i;
+
+SELECT _timecheck_start();
+BEGIN;
+SET LOCAL statement_timeout TO 100;
+SELECT ST_NPoints(ST_Simplify(geog, 0.01)::geometry) FROM _simplify_route;
+ROLLBACK;
+
+SELECT _timecheck('geography simplification');
+SELECT ST_NPoints(ST_Simplify(geog, 10, true)::geometry) FROM _simplify_route;
+DROP TABLE _simplify_route;
+
 DROP FUNCTION _timecheck(text);
 DROP FUNCTION _timecheck_start();
 DROP TABLE _segmentize_input;

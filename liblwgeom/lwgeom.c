@@ -2445,10 +2445,12 @@ lwgeom_remove_repeated_points_in_place(LWGEOM *geom, double tolerance)
 
 /**************************************************************/
 
-int
-lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
+static int
+lwgeom_simplify_with_metric(LWGEOM *geom, double epsilon, int preserve_collapsed, bool geodetic)
 {
 	int modified = LW_FALSE;
+	void (*simplify)(POINTARRAY *, double, uint32_t) =
+	    geodetic ? ptarray_simplify_geodetic_in_place : ptarray_simplify_in_place;
 
 	if (!geom)
 	{
@@ -2467,7 +2469,7 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 				return modified;
 			LWTRIANGLE *t = lwgeom_as_lwtriangle(geom);
 			POINTARRAY *pa = t->points;
-			ptarray_simplify_in_place(pa, epsilon, 0);
+			simplify(pa, epsilon, 0);
 			if (pa->npoints < 3)
 			{
 				pa->npoints = 0;
@@ -2480,7 +2482,7 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 			LWLINE *g = (LWLINE*)(geom);
 			POINTARRAY *pa = g->points;
 			uint32_t in_npoints = pa->npoints;
-			ptarray_simplify_in_place(pa, epsilon, 2);
+			simplify(pa, epsilon, 2);
 			modified = in_npoints != pa->npoints;
 			/* Invalid output */
 			if (pa->npoints == 1 && pa->maxpoints > 1)
@@ -2500,8 +2502,13 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 			/* Duped output, force collapse */
 			if (pa->npoints == 2 && !preserve_collapsed)
 			{
-				if (p2d_same(getPoint2d_cp(pa, 0), getPoint2d_cp(pa, 1)))
+				if (geodetic ? ptarray_geodetic_endpoints_equal(pa)
+					     : p2d_same(getPoint2d_cp(pa, 0), getPoint2d_cp(pa, 1)))
+				{
 					pa->npoints = 0;
+					if (geodetic)
+						modified = LW_TRUE;
+				}
 			}
 			break;
 		}
@@ -2518,7 +2525,7 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 				if(!pa)
 					continue;
 				uint32_t in_npoints = pa->npoints;
-				ptarray_simplify_in_place(pa, epsilon, minpoints);
+				simplify(pa, epsilon, minpoints);
 				modified |= in_npoints != pa->npoints;
 				/* Drop collapsed rings */
 				if(pa->npoints < 4)
@@ -2559,7 +2566,7 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 			{
 				LWGEOM *g = col->geoms[i];
 				if (!g) continue;
-				modified |= lwgeom_simplify_in_place(g, epsilon, preserve_collapsed);
+				modified |= lwgeom_simplify_with_metric(g, epsilon, preserve_collapsed, geodetic);
 				/* Drop zero'ed out geometries */
 				if(lwgeom_is_empty(g))
 				{
@@ -2585,6 +2592,14 @@ lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
 	}
 	return modified;
 }
+
+int
+lwgeom_simplify_in_place(LWGEOM *geom, double epsilon, int preserve_collapsed)
+{ return lwgeom_simplify_with_metric(geom, epsilon, preserve_collapsed, false); }
+
+int
+lwgeom_simplify_geodetic_in_place(LWGEOM *geom, double angular_tolerance, int preserve_collapsed)
+{ return lwgeom_simplify_with_metric(geom, angular_tolerance, preserve_collapsed, true); }
 
 LWGEOM* lwgeom_simplify(const LWGEOM *igeom, double dist, int preserve_collapsed)
 {
