@@ -2409,6 +2409,11 @@ LWGEOM *lwgeom_stroke(const LWGEOM *geom, uint32_t perQuad);
 * strokes where possible.
 */
 LWGEOM *lwgeom_unstroke(const LWGEOM *geom);
+/**
+ * Reconstruct arcs with at least quad_segs linear edges per quadrant.
+ * Raises an error and returns NULL if quad_segs is less than 2.
+ */
+LWGEOM *lwgeom_unstroke_with_quad_segs(const LWGEOM *geom, uint32_t quad_segs);
 
 /**
  * Semantic of the `tolerance` argument passed to

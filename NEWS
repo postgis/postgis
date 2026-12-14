@@ -259,6 +259,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           only (requested by Regina Obe; implemented by Darafei Praliaskouski)
  - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
           (reported by davidsmith9; fixed by Darafei Praliaskouski)
+ - #2428, GT-1284, GH-952, Set the minimum number of segments per
+          quadrant in ST_LineToCurve
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)
  - #2691, GT-1343, Compute ST_Area directly on circular arcs in curved polygons
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)

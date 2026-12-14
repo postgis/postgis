@@ -819,6 +819,36 @@ SELECT '#2412', ST_AsText(ST_LineToCurve('LINESTRING(0 0,10 0,20 0)'));
 SELECT '#2420.1', ST_AsText(ST_LineToCurve('LINESTRING(0 0,10 0,10 10,0 10,0 0)'));
 SELECT '#2420.2', ST_AsText(ST_LineToCurve('LINESTRING(0 0,10 0,10 10,0 10)'));
 
+SELECT '#2428.1', ST_AsText(ST_LineToCurve(
+    ST_CurveToLine('CIRCULARSTRING(0 0,1 1,2 0)', 4), quad_segs => 4));
+SELECT '#2428.2', ST_AsText(ST_SnapToGrid(ST_LineToCurve(ST_CurveToLine('CIRCULARSTRING(0 0,1 1,2 0)', 4), 5), 1e-10));
+SELECT '#2428.3', ST_AsText(ST_LineToCurve(ST_CurveToLine('COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,2 0),(2 0,2 -1))', 4), 4));
+SELECT '#2428.4', ST_AsText(ST_LineToCurve(ST_CurveToLine('CIRCULARSTRING(0 0,1 1,2 0)', 1), 1));
+SELECT '#2428.5', ST_GeometryType(ST_LineToCurve(ST_CurveToLine('CIRCULARSTRING(10 0,-10 0,10 -1e-9)', 4), 4));
+SELECT '#2428.6', ST_GeometryType(ST_LineToCurve(ST_CurveToLine('CIRCULARSTRING(10 0,-10 0,10 -1e-9)', 4), 5));
+SELECT '#2428.7', ST_GeometryType(ST_LineToCurve(g)), ST_GeometryType(ST_LineToCurve(g, 2))
+FROM ST_CurveToLine('COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,2 0),(2 0,2 -1))', 2) AS g;
+
+-- A long straight prefix used to wrap the next arc label back to zero.
+WITH paths AS (
+  SELECT n, ST_MakeLine(ST_MakeLine(ST_Point(x, -1) ORDER BY x),
+                        ST_CurveToLine('CIRCULARSTRING(1 0,0 1,-1 0)', 8)) AS g
+  FROM (VALUES (254), (255), (256)) AS t(n), LATERAL generate_series(-n, -1) x
+  GROUP BY n
+)
+SELECT '#2428.prefix', n, ST_HasArc(ST_LineToCurve(g)),
+       ST_HasArc(ST_LineToCurve(g, 8)), ST_HasArc(ST_LineToCurve(g, 9))
+FROM paths ORDER BY n;
+
+-- The samples straddle the top of the arc. Only the curve reaches y = 1.
+WITH samples AS (
+  SELECT ST_Collect(ST_Point(0, 0), ST_MakeLine(ST_Point(cos(a), sin(a)) ORDER BY i)) AS g
+  FROM generate_series(0, 7) i, LATERAL (SELECT (i + 0.5) * pi() / 8 AS a) angles
+)
+SELECT '#2428.box', ST_LineToCurve(g) && ST_Point(0, 1),
+       ST_LineToCurve(g, 4) && ST_Point(0, 1), ST_LineToCurve(g, 5) && ST_Point(0, 1)
+FROM samples;
+
 SELECT '#2423', ST_AsText(ST_SnapToGrid(ST_CurveToLine(ST_LineToCurve(
     ST_Normalize(ST_Intersection(ST_Buffer(ST_Point(0,0),10),ST_MakeEnvelope(-10,0,10,10)))
 ), 4), 0.0001), 3);

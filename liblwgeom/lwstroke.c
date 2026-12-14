@@ -39,18 +39,13 @@
 
 #include "liblwgeom_internal.h"
 
-LWGEOM *pta_unstroke(const POINTARRAY *points, int32_t srid);
-LWGEOM *lwline_unstroke(const LWLINE *line);
-LWGEOM *lwpolygon_unstroke(const LWPOLY *poly);
-LWGEOM *lwmline_unstroke(const LWMLINE *mline);
-LWGEOM *lwmpolygon_unstroke(const LWMPOLY *mpoly);
-LWGEOM *lwcollection_unstroke(const LWCOLLECTION *c);
-LWGEOM *lwgeom_unstroke(const LWGEOM *geom);
 static LWLINE *
 lwnurbscurve_linearize(const LWNURBSCURVE *curve, double tol, LW_LINEARIZE_TOLERANCE_TYPE tolerance_type, int flags);
+static LWGEOM *lwgeom_unstroke_internal(const LWGEOM *geom, uint32_t quad_segs);
 
 #define NURBS_MIN_LINEARIZE_SEGMENTS 8
 #define NURBS_MAX_LINEARIZE_SEGMENTS 10000
+#define UNSTROKE_LEGACY 0
 
 /*
  * Determines (recursively in the case of collections) whether the geometry
@@ -1216,12 +1211,13 @@ geom_from_pa(const POINTARRAY *pa, int32_t srid, int is_arc, int start, int end)
 		return linestring_from_pa(pa, srid, start, end);
 }
 
-LWGEOM *
-pta_unstroke(const POINTARRAY *points, int32_t srid)
+static LWGEOM *
+pta_unstroke(const POINTARRAY *points, int32_t srid, uint32_t quad_segs)
 {
 	int i = 0, j, k;
 	POINT4D a1, a2, a3, b;
-	POINT4D first, center;
+	POINT2D first, center = {0};
+	const bool legacy = quad_segs == UNSTROKE_LEGACY;
 	char *edges_in_arcs;
 	int found_arc = LW_FALSE;
 	int current_arc = 1;
@@ -1229,8 +1225,6 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 	int edge_type; /* non-zero if edge is part of an arc */
 	int start, end;
 	LWCOLLECTION *outcol;
-	/* Minimum number of edges, per quadrant, required to define an arc */
-	const unsigned int min_quad_edges = 2;
 
 	/* Die on null input */
 	if (!points)
@@ -1256,7 +1250,7 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 	/* And then see if the next edge follows it */
 	while (i < num_edges - 2)
 	{
-		unsigned int arc_edges;
+		uint32_t arc_edges;
 		double num_quadrants;
 		double angle;
 
@@ -1265,7 +1259,7 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 		getPoint4d_p(points, i, &a1);
 		getPoint4d_p(points, i + 1, &a2);
 		getPoint4d_p(points, i + 2, &a3);
-		memcpy(&first, &a1, sizeof(POINT4D));
+		first = (POINT2D){a1.x, a1.y};
 
 		for (j = i + 3; j < num_edges + 1; j++)
 		{
@@ -1284,7 +1278,10 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 			{
 				/* No. So we're done with this candidate arc */
 				LWDEBUG(4, "pt_continues_arc = false");
-				current_arc++;
+				/* Only adjacent arcs need distinct labels. Alternating
+				 * keeps zero reserved for straight edges even after
+				 * 255 unsuccessful candidates. */
+				current_arc = current_arc == 1 ? 2 : 1;
 				break;
 			}
 
@@ -1300,17 +1297,43 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 			 * See http://trac.osgeo.org/postgis/ticket/2420
 			 */
 			arc_edges = j - 1 - i;
-			LWDEBUGF(4, "arc defined by %d edges found", arc_edges);
-			if (first.x == b.x && first.y == b.y)
+			LWDEBUGF(4, "arc defined by %u edges found", arc_edges);
+			/* The original entry points used the lookahead to estimate the span. */
+			const POINT2D last = legacy ? (POINT2D){b.x, b.y} : (POINT2D){a3.x, a3.y};
+			const bool closed =
+			    legacy ? first.x == last.x && first.y == last.y
+				   : fabs(first.x - last.x) < EPSILON_SQLMM && fabs(first.y - last.y) < EPSILON_SQLMM;
+			if (closed)
 			{
 				LWDEBUG(4, "arc is a circle");
 				num_quadrants = 4;
 			}
 			else
 			{
-				lw_arc_center((POINT2D *)&first, (POINT2D *)&b, (POINT2D *)&a1, (POINT2D *)&center);
-				angle = lw_arc_angle((POINT2D *)&first, (POINT2D *)&center, (POINT2D *)&b);
-				int p2_side = lw_segment_side((POINT2D *)&first, (POINT2D *)&a1, (POINT2D *)&b);
+				POINT2D mid = {a1.x, a1.y};
+
+				if (legacy)
+					lw_arc_center(&first, &last, &mid, &center);
+				else
+				{
+					/* A wide span gives a more stable center than three adjacent points. */
+					getPoint2d_p(points, i + arc_edges / 2, &mid);
+					if (lw_arc_center(&first, &mid, &last, &center) < 0.0)
+					{
+						const POINT2D prev = {a2.x, a2.y};
+						mid = (POINT2D){a1.x, a1.y};
+						if (lw_arc_center(&mid, &prev, &last, &center) < 0.0)
+						{
+							LWDEBUG(4, "arc center is degenerate, rejecting arc");
+							memset(edges_in_arcs + i, 0, arc_edges);
+							i = j - 1;
+							continue;
+						}
+					}
+				}
+
+				const int p2_side = lw_segment_side(&first, &mid, &last);
+				angle = lw_arc_angle(&first, &center, &last);
 				if (p2_side >= 0)
 					angle = -angle;
 
@@ -1323,21 +1346,21 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 					 first.y,
 					 center.x,
 					 center.y,
-					 b.x,
-					 b.y,
+					 last.x,
+					 last.y,
 					 angle,
 					 p2_side,
 					 num_quadrants);
 			}
-			/* a1 is first point, b is last point */
-			if (arc_edges < min_quad_edges * num_quadrants)
+			/* Rounding the angle up slightly can make an arc at the
+			 * threshold appear to need one more segment. */
+			const double min_edges =
+			    legacy ? 2 * num_quadrants : quad_segs * (num_quadrants - FP_TOLERANCE);
+			if (arc_edges < min_edges)
 			{
-				LWDEBUGF(4,
-					 "Not enough edges for a %g quadrants arc, %g needed",
-					 num_quadrants,
-					 min_quad_edges * num_quadrants);
-				for (k = j - 1; k >= i; k--)
-					edges_in_arcs[k] = 0;
+				LWDEBUGF(
+				    4, "Not enough edges for a %g quadrants arc, %g needed", num_quadrants, min_edges);
+				memset(edges_in_arcs + i, 0, arc_edges);
 			}
 
 			i = j - 1;
@@ -1396,19 +1419,19 @@ pta_unstroke(const POINTARRAY *points, int32_t srid)
 	return lwcollection_as_lwgeom(outcol);
 }
 
-LWGEOM *
-lwline_unstroke(const LWLINE *line)
+static LWGEOM *
+lwline_unstroke(const LWLINE *line, uint32_t quad_segs)
 {
 	LWDEBUG(2, "lwline_unstroke called.");
 
 	if (line->points->npoints < 4)
 		return lwline_as_lwgeom(lwline_clone_deep(line));
 	else
-		return pta_unstroke(line->points, line->srid);
+		return pta_unstroke(line->points, line->srid, quad_segs);
 }
 
-LWGEOM *
-lwpolygon_unstroke(const LWPOLY *poly)
+static LWGEOM *
+lwpolygon_unstroke(const LWPOLY *poly, uint32_t quad_segs)
 {
 	LWGEOM **geoms;
 	uint32_t i, hascurve = 0;
@@ -1418,7 +1441,7 @@ lwpolygon_unstroke(const LWPOLY *poly)
 	geoms = lwalloc(sizeof(LWGEOM *) * poly->nrings);
 	for (i = 0; i < poly->nrings; i++)
 	{
-		geoms[i] = pta_unstroke(poly->rings[i], poly->srid);
+		geoms[i] = pta_unstroke(poly->rings[i], poly->srid, quad_segs);
 		/* pta_unstroke returns NULL for an empty (0-point) ring; keep it as an
 		 * empty linestring so the reconstructed geometry stays well-formed. */
 		if (!geoms[i])
@@ -1442,107 +1465,61 @@ lwpolygon_unstroke(const LWPOLY *poly)
 	return (LWGEOM *)lwcollection_construct(CURVEPOLYTYPE, poly->srid, NULL, poly->nrings, geoms);
 }
 
-LWGEOM *
-lwmline_unstroke(const LWMLINE *mline)
+static LWGEOM *
+lwcollection_unstroke(const LWCOLLECTION *c, uint32_t quad_segs)
 {
+	uint8_t type = c->type;
 	LWGEOM **geoms;
-	uint32_t i, hascurve = 0;
 
-	LWDEBUG(2, "lwmline_unstroke called.");
+	if (!c->ngeoms)
+		return lwgeom_clone_deep((const LWGEOM *)c);
 
-	geoms = lwalloc(sizeof(LWGEOM *) * mline->ngeoms);
-	for (i = 0; i < mline->ngeoms; i++)
+	/* Promote a homogeneous collection only if a member changed type.
+	 * Straight siblings are valid in a MultiCurve or MultiSurface. */
+	geoms = lwalloc(sizeof(LWGEOM *) * c->ngeoms);
+	for (uint32_t i = 0; i < c->ngeoms; i++)
 	{
-		geoms[i] = lwline_unstroke((LWLINE *)mline->geoms[i]);
-		if (geoms[i]->type == CIRCSTRINGTYPE || geoms[i]->type == COMPOUNDTYPE)
-		{
-			hascurve = 1;
-		}
+		geoms[i] = lwgeom_unstroke_internal(c->geoms[i], quad_segs);
+		if (type == MULTILINETYPE && geoms[i]->type != LINETYPE)
+			type = MULTICURVETYPE;
+		else if (type == MULTIPOLYGONTYPE && geoms[i]->type != POLYGONTYPE)
+			type = MULTISURFACETYPE;
 	}
-	if (hascurve == 0)
-	{
-		for (i = 0; i < mline->ngeoms; i++)
-		{
-			lwfree(geoms[i]); /* TODO: should this be lwgeom_free instead ? */
-		}
-		return lwgeom_clone_deep((LWGEOM *)mline);
-	}
-	return (LWGEOM *)lwcollection_construct(MULTICURVETYPE, mline->srid, NULL, mline->ngeoms, geoms);
+
+	/* An arc can extend beyond all the vertices of its approximation.
+	 * Reusing the linear collection's box would hide it from index scans. */
+	return lwcollection_as_lwgeom(lwcollection_construct(type, c->srid, NULL, c->ngeoms, geoms));
 }
 
-LWGEOM *
-lwmpolygon_unstroke(const LWMPOLY *mpoly)
+static LWGEOM *
+lwgeom_unstroke_internal(const LWGEOM *geom, uint32_t quad_segs)
 {
-	LWGEOM **geoms;
-	uint32_t i, hascurve = 0;
-
-	LWDEBUG(2, "lwmpoly_unstroke called.");
-
-	geoms = lwalloc(sizeof(LWGEOM *) * mpoly->ngeoms);
-	for (i = 0; i < mpoly->ngeoms; i++)
-	{
-		geoms[i] = lwpolygon_unstroke((LWPOLY *)mpoly->geoms[i]);
-		if (geoms[i]->type == CURVEPOLYTYPE)
-		{
-			hascurve = 1;
-		}
-	}
-	if (hascurve == 0)
-	{
-		for (i = 0; i < mpoly->ngeoms; i++)
-		{
-			lwfree(geoms[i]); /* TODO: should this be lwgeom_free instead ? */
-		}
-		return lwgeom_clone_deep((LWGEOM *)mpoly);
-	}
-	return (LWGEOM *)lwcollection_construct(MULTISURFACETYPE, mpoly->srid, NULL, mpoly->ngeoms, geoms);
-}
-
-LWGEOM *
-lwcollection_unstroke(const LWCOLLECTION *c)
-{
-	LWCOLLECTION *ret = lwalloc(sizeof(LWCOLLECTION));
-	memcpy(ret, c, sizeof(LWCOLLECTION));
-
-	if (c->ngeoms > 0)
-	{
-		uint32_t i;
-		ret->geoms = lwalloc(sizeof(LWGEOM *) * c->ngeoms);
-		for (i = 0; i < c->ngeoms; i++)
-		{
-			ret->geoms[i] = lwgeom_unstroke(c->geoms[i]);
-		}
-		if (c->bbox)
-		{
-			ret->bbox = gbox_copy(c->bbox);
-		}
-	}
-	else
-	{
-		ret->bbox = NULL;
-		ret->geoms = NULL;
-	}
-	return (LWGEOM *)ret;
-}
-
-LWGEOM *
-lwgeom_unstroke(const LWGEOM *geom)
-{
-	LWDEBUG(2, "lwgeom_unstroke called.");
-
 	switch (geom->type)
 	{
 	case LINETYPE:
-		return lwline_unstroke((LWLINE *)geom);
+		return lwline_unstroke((LWLINE *)geom, quad_segs);
 	case POLYGONTYPE:
-		return lwpolygon_unstroke((LWPOLY *)geom);
+		return lwpolygon_unstroke((LWPOLY *)geom, quad_segs);
 	case MULTILINETYPE:
-		return lwmline_unstroke((LWMLINE *)geom);
 	case MULTIPOLYGONTYPE:
-		return lwmpolygon_unstroke((LWMPOLY *)geom);
 	case COLLECTIONTYPE:
-		return lwcollection_unstroke((LWCOLLECTION *)geom);
+		return lwcollection_unstroke((LWCOLLECTION *)geom, quad_segs);
 	default:
 		return lwgeom_clone_deep(geom);
 	}
 }
+
+LWGEOM *
+lwgeom_unstroke_with_quad_segs(const LWGEOM *geom, uint32_t quad_segs)
+{
+	if (quad_segs < 2)
+	{
+		lwerror("quad_segs must be at least 2");
+		return NULL;
+	}
+	return lwgeom_unstroke_internal(geom, quad_segs);
+}
+
+LWGEOM *
+lwgeom_unstroke(const LWGEOM *geom)
+{ return lwgeom_unstroke_internal(geom, UNSTROKE_LEGACY); }

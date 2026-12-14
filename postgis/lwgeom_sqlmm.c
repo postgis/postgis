@@ -129,11 +129,16 @@ LWGEOM_line_desegmentize(PG_FUNCTION_ARGS)
 	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *ret;
 	LWGEOM *igeom = NULL, *ogeom = NULL;
+	const bool has_quad_segs = PG_NARGS() > 1;
+	const int32_t quad_segs = has_quad_segs ? PG_GETARG_INT32(1) : 0;
 
 	POSTGIS_DEBUG(2, "LWGEOM_line_desegmentize.");
 
+	if (has_quad_segs && quad_segs < 2)
+		lwpgerror("quad_segs must be at least 2");
+
 	igeom = lwgeom_from_gserialized(geom);
-	ogeom = lwgeom_unstroke(igeom);
+	ogeom = has_quad_segs ? lwgeom_unstroke_with_quad_segs(igeom, quad_segs) : lwgeom_unstroke(igeom);
 	lwgeom_free(igeom);
 
 	if (ogeom == NULL)
