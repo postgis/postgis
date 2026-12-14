@@ -4553,6 +4553,13 @@ CREATE OR REPLACE FUNCTION ST_AddMeasure(geometry, float8, float8)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_CalibrateLine(line geometry, points geometry, tolerance float8 DEFAULT 0, measure_start float8 DEFAULT NULL, measure_end float8 DEFAULT NULL)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_CalibrateLine'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_HIGH;
+
 ---------------------------------------------------------------
 -- TEMPORAL
 ---------------------------------------------------------------

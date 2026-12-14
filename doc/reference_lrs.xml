@@ -934,6 +934,67 @@ geography_measure_50 | SRID=4326;MULTIPOINTM(0 44.568714 50)</screen>
 <screen role="text-primary">SRID=4326;LINESTRING(0 0 0 0,0 0 100 47.322,0.001 0 100 100)</screen>
 	  </refsection>
 
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_CalibrateLine"/></para>
+      </refsection>
 	</refentry>
+
+  <refentry xml:id="ST_CalibrateLine">
+    <refnamediv>
+      <refname>ST_CalibrateLine</refname>
+      <refpurpose>Assigns measures to a LineString using measured control points.</refpurpose>
+    </refnamediv>
+    <refsynopsisdiv>
+      <funcsynopsis>
+        <funcprototype>
+          <funcdef>geometry <function>ST_CalibrateLine</function></funcdef>
+          <paramdef><type>geometry</type> <parameter>line</parameter></paramdef>
+          <paramdef><type>geometry</type> <parameter>points</parameter></paramdef>
+          <paramdef choice="opt"><type>float8</type> <parameter>tolerance = 0</parameter></paramdef>
+          <paramdef choice="opt"><type>float8</type> <parameter>measure_start = NULL</parameter></paramdef>
+          <paramdef choice="opt"><type>float8</type> <parameter>measure_end = NULL</parameter></paramdef>
+        </funcprototype>
+      </funcsynopsis>
+    </refsynopsisdiv>
+    <refsection>
+      <title>Description</title>
+      <para>Snaps each measured point to its closest position along a non-empty LineString with positive 2D
+        length. The inputs must have the same SRID. The <parameter>points</parameter> input accepts a Point,
+        a MultiPoint or a GeometryCollection of points. Each point must be non-empty and have a finite M
+        ordinate. Line XY and Z coordinates and control point XY coordinates must be finite. Point order
+        and point Z ordinates are ignored. The finite, non-negative <parameter>tolerance</parameter>
+        is the maximum snapping distance in the units of the input CRS.</para>
+      <para>Both line endpoints must receive a measure from a snapped point or from the optional
+        <parameter>measure_start</parameter> and <parameter>measure_end</parameter> arguments. When both
+        sources provide a measure for an endpoint, those values must agree. An empty MultiPoint
+        or GeometryCollection can be used when both endpoint measures are given explicitly.
+        The function raises an error if a point is outside the tolerance, if it has equally close projections
+        at different distances along the route, or if points snapped to the same position have different
+        measures. The line distances must fit in double precision.</para>
+      <para>The returned line has the input SRID and all of its vertices. It adds vertices at interior
+        calibration points and uses piecewise linear interpolation by 2D length between consecutive
+        control points. This replaces existing measures. Measures may increase, decrease or repeat along
+        the line. The original Z ordinates are preserved and interpolated at the inserted vertices.</para>
+      <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      <para>&Z_support;</para>
+    </refsection>
+    <refsection>
+      <title>Examples</title>
+      <programlisting>SELECT ST_AsText(ST_CalibrateLine(
+  'LINESTRING(1 0,2 0,4 0)',
+  'MULTIPOINT M((1 0 1),(2 0 1.7),(4 0 4))'));</programlisting>
+      <screen role="visual-primary text-primary">LINESTRING M (1 0 1,2 0 1.7,4 0 4)</screen>
+      <programlisting>SELECT ST_AsText(ST_CalibrateLine(
+  'LINESTRING(0 0,10 0)', 'POINT M(4 1 25)',
+  tolerance =&gt; 1, measure_start =&gt; 0, measure_end =&gt; 40));</programlisting>
+      <screen role="visual-primary text-primary">LINESTRING M (0 0 0,4 0 25,10 0 40)</screen>
+    </refsection>
+    <refsection>
+      <title>See Also</title>
+      <para><xref linkend="ST_AddMeasure"/>, <xref linkend="ST_LocateAlong"/>,
+        <xref linkend="ST_LineLocatePoint"/></para>
+    </refsection>
+  </refentry>
 
   </section>

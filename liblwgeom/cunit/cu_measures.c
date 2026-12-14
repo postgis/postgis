@@ -46,6 +46,25 @@ static LWGEOM* lwgeom_from_text(const char *str)
 }
 
 static void
+test_calibration_segment_projection(void)
+{
+	const POINT4D a = {0, 0, 1, 0};
+	const POINT4D b = {8, 0, 9, 16};
+	const POINT4D anchor = {6, 2, 100, 30};
+	POINT4D projected;
+	double along;
+
+	CU_ASSERT_EQUAL(lw_pt_seg_project_2d(&anchor, &a, &b, &projected, &along), 2);
+	CU_ASSERT_EQUAL(along, 6);
+	CU_ASSERT_EQUAL(projected.x, 6);
+	CU_ASSERT_EQUAL(projected.y, 0);
+	CU_ASSERT_EQUAL(projected.z, 7);
+	CU_ASSERT_EQUAL(projected.m, 12);
+	CU_ASSERT_EQUAL(lw_pt_seg_project_2d(&anchor, &b, &a, NULL, &along), 2);
+	CU_ASSERT_EQUAL(along, 2);
+}
+
+static void
 test_lwgeom_contains_point_error_is_not_boundary(void)
 {
 	POINT2D point = {1, 0};
@@ -1702,6 +1721,7 @@ void measures_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("measures", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwgeom_contains_point_error_is_not_boundary);
+	PG_ADD_TEST(suite, test_calibration_segment_projection);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);

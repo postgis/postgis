@@ -489,6 +489,8 @@ int lwcollection_startpoint(const LWCOLLECTION *col, POINT4D *pt);
  * segment A-B to the reference input point R
  */
 void closest_point_on_segment(const POINT4D *R, const POINT4D *A, const POINT4D *B, POINT4D *ret);
+double
+lw_pt_seg_project_2d(const POINT4D *point, const POINT4D *a, const POINT4D *b, POINT4D *projected, double *along);
 
 /*
  * Repeated points
