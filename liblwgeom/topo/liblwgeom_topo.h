@@ -876,6 +876,19 @@ typedef struct LWT_BE_CALLBACKS_T {
 					   LWT_ELEMID *out_sedge,
 					   LWT_ELEMID **out_other_edges);
 
+	/**
+	 * Replace both edge references to one retired face in a single update.
+	 * Optional. Without this callback the backend receives separate
+	 * updateEdges calls for the left and right references.
+	 *
+	 * @param topo the topology to act upon
+	 * @param old_face the face identifier to be replaced
+	 * @param new_face the new face identifier to use
+	 *
+	 * @return true on success, false on error (@see lastErrorMessage).
+	 */
+	bool (*updateMergedFaceEdges)(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID old_face, LWT_ELEMID new_face);
+
 } LWT_BE_CALLBACKS;
 
 /**

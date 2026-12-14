@@ -120,3 +120,9 @@ bounded_face_split.idx_bounded|node|t|t
 bounded_face_split.face2|2
 bounded_face_split.default_node_bounded|t|t
 bounded_face_split.end|Topology 't_bounded_face_split' dropped
+t2993.setup|t
+t2993.split|t
+t2993.neighbor_untouched|t
+t2993.merge|t
+t2993.valid_after_merge|t
+t2993.end|Topology 't2993' dropped

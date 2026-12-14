@@ -468,6 +468,66 @@ END;
 $BODY$ LANGUAGE 'plpgsql';
 ROLLBACK;
 
+-- A dangling edge binds the same face on both sides. Healing should rewrite it once.
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('merged "face', usesLargeIDs => true);
+SELECT setval('"merged ""face".face_face_id_seq', 3000000000) AS seed \gset
+CREATE TEMP TABLE merge_feature ();
+SELECT topology.AddTopoGeometryColumn('merged "face', 'merge_feature'::regclass, 'tg', 'POLYGON') AS layer \gset
+INSERT INTO merge_feature VALUES (topology.toTopoGeom(ST_MakeEnvelope(0,0,10,10,0), 'merged "face', :layer));
+SELECT edge_id AS separator FROM topology.TopoGeo_AddLineString('merged "face', 'LINESTRING(5 0,5 10)') AS edge_id \gset
+SELECT edge_id AS dangling FROM topology.TopoGeo_AddLineString('merged "face', 'LINESTRING(6 6,7 6)') AS edge_id \gset
+SELECT topology.ST_AddIsoNode('merged "face', NULL, 'POINT(2 2)') AS isolated \gset
+CREATE TEMP TABLE merge_edge_updates (edge_id bigint);
+CREATE FUNCTION pg_temp.record_merged_edge() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO merge_edge_updates VALUES (NEW.edge_id);
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER record_merged_edge AFTER UPDATE ON "merged ""face".edge_data
+FOR EACH ROW EXECUTE FUNCTION pg_temp.record_merged_edge();
+-- Reject the merge after the separator has been removed and its feature
+-- references have been consolidated. The whole edit must roll back.
+CREATE FUNCTION pg_temp.reject_face_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION SQLSTATE 'P1930' USING MESSAGE = 'reject face merge';
+END
+$$;
+CREATE TRIGGER reject_face_delete AFTER DELETE ON "merged ""face".face
+FOR EACH STATEMENT EXECUTE FUNCTION pg_temp.reject_face_delete();
+CREATE FUNCTION pg_temp.merge_state() RETURNS jsonb LANGUAGE sql AS $$
+  SELECT jsonb_build_array(
+    (SELECT jsonb_agg(to_jsonb(e) ORDER BY edge_id) FROM "merged ""face".edge_data e),
+    (SELECT jsonb_agg(to_jsonb(n) ORDER BY node_id) FROM "merged ""face".node n),
+    (SELECT jsonb_agg(to_jsonb(f) ORDER BY face_id) FROM "merged ""face".face f),
+    (SELECT jsonb_agg(to_jsonb(r) ORDER BY element_id) FROM "merged ""face".relation r)
+  );
+$$;
+SELECT pg_temp.merge_state() AS before_merge \gset
+DO $$
+BEGIN
+  PERFORM topology.ST_RemEdgeNewFace('merged "face', edge_id)
+  FROM "merged ""face".edge_data WHERE left_face > 0 AND right_face > 0 AND left_face <> right_face;
+  RAISE EXCEPTION 'merge did not reach the face delete trigger';
+EXCEPTION WHEN SQLSTATE 'P1930' THEN
+  NULL;
+END
+$$;
+SELECT 'failed merge rolled back', pg_temp.merge_state() = :'before_merge'::jsonb
+       AND NOT EXISTS (SELECT FROM merge_edge_updates);
+DROP TRIGGER reject_face_delete ON "merged ""face".face;
+SELECT topology.ST_RemEdgeNewFace('merged "face', :separator) AS merged_face \gset
+SELECT 'merged face edge writes', count(*) FROM merge_edge_updates WHERE edge_id = :dangling;
+SELECT 'merged face edge sides', left_face = :merged_face AND right_face = :merged_face
+FROM "merged ""face".edge_data WHERE edge_id = :dangling;
+SELECT 'merged isolated node face', containing_face = :merged_face
+FROM "merged ""face".node WHERE node_id = :isolated;
+SELECT 'merged face valid', NOT EXISTS (SELECT FROM topology.ValidateTopology('merged "face'));
+SELECT 'merged feature preserved', ST_Equals(tg::geometry, ST_MakeEnvelope(0,0,10,10,0))
+FROM merge_feature;
+ROLLBACK;
+
 ----------------------------
 -- Clean up
 ----------------------------

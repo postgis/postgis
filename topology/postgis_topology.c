@@ -3047,6 +3047,46 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	return SPI_processed;
 }
 
+/*
+ * A dangling edge matches both predicates. Two separate UPDATEs would
+ * rewrite its geometry index entry twice and briefly put different faces
+ * on its two sides. Only change the sides that refer to the retired face.
+ */
+static bool
+cb_updateMergedFaceEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID old_face, LWT_ELEMID new_face)
+{
+	MemoryContext oldcontext = CurrentMemoryContext;
+	Oid types[2] = {INT8OID, INT8OID};
+	Datum values[2] = {Int64GetDatum(old_face), Int64GetDatum(new_face)};
+	char *sql;
+	int spi_result;
+
+	if (split_tracker_reject_reentrant(topo))
+		return false;
+
+	sql = psprintf(
+	    "UPDATE %s.edge_data SET "
+	    "left_face = CASE WHEN left_face = $1 THEN $2 ELSE left_face END, "
+	    "right_face = CASE WHEN right_face = $1 THEN $2 ELSE right_face END "
+	    "WHERE left_face = $1 OR right_face = $1",
+	    topo->quoted_name);
+	POSTGIS_DEBUGF(1, "cb_updateMergedFaceEdges query: %s", sql);
+
+	spi_result = SPI_execute_with_args(sql, lengthof(types), types, values, NULL, false, 0);
+	MemoryContextSwitchTo(oldcontext);
+	if (spi_result != SPI_OK_UPDATE)
+	{
+		cberror(topo->be_data, "unexpected return (%d) from query execution: %s", spi_result, sql);
+		pfree(sql);
+		return false;
+	}
+	pfree(sql);
+
+	if (SPI_processed)
+		topo->be_data->data_changed = true;
+	return true;
+}
+
 static int
 cb_updateNodes(const LWT_BE_TOPOLOGY *topo,
 	       const LWT_ISO_NODE *sel_node,
@@ -3231,6 +3271,7 @@ cb_updateFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_FACE *faces, uint6
 static int
 cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint64_t numedges, int fields)
 {
+	const int both_faces = LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
 	MemoryContext oldcontext = CurrentMemoryContext;
 	uint64_t i;
 	int spi_result;
@@ -3251,14 +3292,16 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 	if (!numedges)
 		return 0;
 
-	if (fields == LWT_COL_EDGE_FACE_LEFT || fields == LWT_COL_EDGE_FACE_RIGHT)
+	/* A split can give both sides of a dangling edge the same new face.
+	 * Keep that batch on the array path as well as the one-sided ones. */
+	if (fields == LWT_COL_EDGE_FACE_LEFT || fields == LWT_COL_EDGE_FACE_RIGHT || fields == both_faces)
 	{
-		LWT_ELEMID const_face = (fields == LWT_COL_EDGE_FACE_LEFT) ? edges[0].face_left : edges[0].face_right;
+		LWT_ELEMID const_face = (fields & LWT_COL_EDGE_FACE_LEFT) ? edges[0].face_left : edges[0].face_right;
 		bool all_same = true;
-		for (i = 1; i < numedges; ++i)
+		for (i = 0; i < numedges; ++i)
 		{
-			LWT_ELEMID f = (fields == LWT_COL_EDGE_FACE_LEFT) ? edges[i].face_left : edges[i].face_right;
-			if (f != const_face)
+			if (((fields & LWT_COL_EDGE_FACE_LEFT) && edges[i].face_left != const_face) ||
+			    ((fields & LWT_COL_EDGE_FACE_RIGHT) && edges[i].face_right != const_face))
 			{
 				all_same = false;
 				break;
@@ -3266,10 +3309,15 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 		}
 		if (all_same)
 		{
-			const char *col_name = (fields == LWT_COL_EDGE_FACE_LEFT) ? "left_face" : "right_face";
+			const char *assignment;
 			Oid idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
 			Datum values[2];
 			Oid argtypes[2];
+
+			if (fields == both_faces)
+				assignment = "left_face = $1, right_face = $1";
+			else
+				assignment = fields == LWT_COL_EDGE_FACE_LEFT ? "left_face = $1" : "right_face = $1";
 
 			initStringInfo(sql);
 			values[0] = topo->usesLargeIDs ? Int64GetDatum(const_face) : Int32GetDatum((int32)const_face);
@@ -3278,9 +3326,9 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 			if (numedges == 1)
 			{
 				appendStringInfo(sql,
-						 "UPDATE %s.edge_data SET %s = $1 WHERE edge_id = $2",
+						 "UPDATE %s.edge_data SET %s WHERE edge_id = $2",
 						 topo->quoted_name,
-						 col_name);
+						 assignment);
 				values[1] = topo->usesLargeIDs ? Int64GetDatum(edges[0].edge_id)
 							       : Int32GetDatum((int32)edges[0].edge_id);
 				argtypes[1] = idtype;
@@ -3306,9 +3354,9 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 				pfree(datum_ids);
 
 				appendStringInfo(sql,
-						 "UPDATE %s.edge_data SET %s = $1 WHERE edge_id = ANY($2)",
+						 "UPDATE %s.edge_data SET %s WHERE edge_id = ANY($2)",
 						 topo->quoted_name,
-						 col_name);
+						 assignment);
 				values[1] = PointerGetDatum(array_ids);
 				argtypes[1] = idarraytype;
 			}
@@ -5248,7 +5296,8 @@ static LWT_BE_CALLBACKS be_callbacks = {cb_lastErrorMessage,
 					cb_checkTopoGeomRemIsoEdge,
 					cb_getClosestEdge,
 					cb_computeFaceMBR,
-					cb_getShorterRingEdges};
+					cb_getShorterRingEdges,
+					cb_updateMergedFaceEdges};
 
 static void
 xact_callback(XactEvent event, void *arg)

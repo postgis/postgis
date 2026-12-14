@@ -247,6 +247,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           ST_CreateTopoGeo bulk population (Darafei Praliaskouski)
  - #3787, GT-1405, [topology] Match edge endpoint Z values to the split node
           (reported by Andrea Peri; fixed by Darafei Praliaskouski)
+ - #5083, GT-1415, GT-193, [topology] Update both sides of an edge
+          together on face merge (Sandro Santilli, Darafei Praliaskouski)
+ - #2993, GT-1415, [topology] Update both face references at once when
+          a face split moves a dangling edge
+          (Darafei Praliaskouski)
  - #5119, #5334, GT-406, [topology] Allow COPY and INSERT RETURNING on edge
           views and sync absolute edge links on insert and update
           (Darafei Praliaskouski)
