@@ -9,6 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -28,11 +29,14 @@
 
 #include <postgres.h>
 #include <fmgr.h>
+#include "libpq/pqformat.h"
+#include "utils/memutils.h"
 
 #include "rtpostgis.h"
 
 Datum RASTER_in(PG_FUNCTION_ARGS);
 Datum RASTER_out(PG_FUNCTION_ARGS);
+Datum RASTER_recv(PG_FUNCTION_ARGS);
 
 Datum RASTER_to_bytea(PG_FUNCTION_ARGS);
 
@@ -108,6 +112,53 @@ RASTER_out(PG_FUNCTION_ARGS)
 	PG_RETURN_CSTRING(hexwkb);
 }
 
+PG_FUNCTION_INFO_V1(RASTER_recv);
+/** Read raster WKB from a PostgreSQL binary message. */
+Datum
+RASTER_recv(PG_FUNCTION_ARGS)
+{
+	StringInfo buf;
+	int nbytes;
+	const uint8_t *wkb = NULL;
+	rt_raster raster = NULL;
+	void *result = NULL;
+
+	POSTGIS_RT_DEBUG(3, "Starting");
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	buf = (StringInfo)PG_GETARG_POINTER(0);
+	if (!buf || buf->cursor < 0 || buf->len < buf->cursor)
+		ereport(ERROR, (errcode(ERRCODE_PROTOCOL_VIOLATION), errmsg("recv error - invalid buffer")));
+
+	nbytes = buf->len - buf->cursor;
+	if (nbytes > 0)
+	{
+		wkb = (const uint8_t *)pq_getmsgbytes(buf, nbytes);
+		pq_getmsgend(buf);
+		if (wkb)
+			raster = rt_raster_from_wkb_strict(wkb, (uint32_t)nbytes);
+	}
+
+	if (!raster)
+	{
+		ereport(ERROR, (errcode(ERRCODE_INVALID_BINARY_REPRESENTATION), errmsg("recv error - invalid raster")));
+		PG_RETURN_NULL();
+	}
+
+	result = rt_raster_serialize(raster);
+	rt_raster_destroy_with_bands(raster);
+	if (!result)
+	{
+		ereport(ERROR, (errmsg("RASTER_recv: Cannot serialize raster")));
+		PG_RETURN_NULL();
+	}
+
+	SET_VARSIZE(result, ((rt_pgraster *)result)->size);
+	PG_RETURN_POINTER(result);
+}
+
 /**
  * Output is WKB
  * Used to cast a raster to a bytea
@@ -121,7 +172,7 @@ RASTER_to_bytea(PG_FUNCTION_ARGS)
 	uint8_t *wkb = NULL;
 	uint32_t wkb_size = 0;
 	bytea *result = NULL;
-	int result_size = 0;
+	Size result_size = 0;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
@@ -147,7 +198,15 @@ RASTER_to_bytea(PG_FUNCTION_ARGS)
 	}
 
 	/* Create varlena object */
-	result_size = wkb_size + VARHDRSZ;
+	if (wkb_size > MaxAllocSize - VARHDRSZ)
+	{
+		rt_raster_destroy(raster);
+		pfree(wkb);
+		PG_FREE_IF_COPY(pgraster, 0);
+		elog(ERROR, "RASTER_to_bytea: Raster WKB size exceeds maximum allocation size");
+		PG_RETURN_NULL();
+	}
+	result_size = (Size)wkb_size + VARHDRSZ;
 	result = (bytea *)palloc(result_size);
 	SET_VARSIZE(result, result_size);
 	memcpy(VARDATA(result), wkb, VARSIZE_ANY_EXHDR(result));

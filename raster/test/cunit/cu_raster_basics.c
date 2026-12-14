@@ -481,6 +481,113 @@ test_raster_size_aware_roundtrips(void)
 	}
 }
 
+static void
+test_raster_from_wkb_strict(void)
+{
+	rt_raster empty = rt_raster_new(0, 0);
+	rt_raster oneband = rt_raster_new(2, 2);
+	rt_raster twoband = rt_raster_new(2, 2);
+	uint32_t empty_size = 0;
+	uint32_t oneband_size = 0;
+	uint32_t twoband_size = 0;
+	uint8_t *empty_wkb = NULL;
+	uint8_t *oneband_wkb = NULL;
+	uint8_t *twoband_wkb = NULL;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(empty);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(oneband);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(twoband);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(cu_add_band(oneband, PT_8BUI, 1, 0));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(cu_add_band(twoband, PT_8BUI, 1, 0));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(cu_add_band(twoband, PT_8BUI, 2, 0));
+
+	empty_wkb = rt_raster_to_wkb(empty, FALSE, &empty_size);
+	oneband_wkb = rt_raster_to_wkb(oneband, FALSE, &oneband_size);
+	twoband_wkb = rt_raster_to_wkb(twoband, FALSE, &twoband_size);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(empty_wkb);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(oneband_wkb);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(twoband_wkb);
+	twoband_wkb[oneband_size] = 0x0c; /* unassigned pixtype 12 gap before PT_END */
+
+	uint8_t *empty_extra = malloc(empty_size + 4);
+	uint8_t *oneband_extra = malloc(oneband_size + 4);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(empty_extra);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(oneband_extra);
+	memcpy(empty_extra, empty_wkb, empty_size);
+	memset(empty_extra + empty_size, 0xaa, 4);
+	memcpy(oneband_extra, oneband_wkb, oneband_size);
+	memset(oneband_extra + oneband_size, 0xaa, 4);
+
+	poisoned_allocator_reset();
+	rt_set_handlers(poisoned_allocator,
+			default_rt_reallocator,
+			poisoned_deallocator,
+			default_rt_error_handler,
+			default_rt_info_handler,
+			default_rt_warning_handler);
+
+	rt_raster parsed = rt_raster_from_wkb_strict(empty_wkb, empty_size);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(parsed);
+	rt_raster_destroy(parsed);
+
+	parsed = rt_raster_from_wkb_strict(oneband_wkb, oneband_size);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(parsed);
+	rt_raster_destroy_with_bands(parsed);
+
+	/* Trailing bytes must be rejected without leaking parsed raster/bands. */
+	CU_ASSERT_PTR_NULL(rt_raster_from_wkb_strict(empty_extra, empty_size + 4));
+	CU_ASSERT_PTR_NULL(rt_raster_from_wkb_strict(oneband_extra, oneband_size + 4));
+
+	/* Truncated buffer and invalid endianness must be rejected. */
+	CU_ASSERT_PTR_NULL(rt_raster_from_wkb_strict(empty_wkb, empty_size - 1));
+	empty_extra[0] = 2;
+	CU_ASSERT_PTR_NULL(rt_raster_from_wkb_strict(empty_extra, empty_size));
+
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
+		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
+
+	/* Verify zero leaks when rterror() longjmps (matching PostgreSQL ereport). */
+	poisoned_allocator_reset();
+	rt_set_handlers(poisoned_allocator,
+			default_rt_reallocator,
+			poisoned_deallocator,
+			raster_deserialize_longjmp_error_handler,
+			default_rt_info_handler,
+			default_rt_warning_handler);
+
+	const struct {
+		const uint8_t *buf;
+		uint32_t len;
+	} longjmp_cases[] = {
+	    {empty_extra + 0, empty_size + 4}, /* invalid endianness */
+	    {oneband_extra, oneband_size + 4}, /* trailing bytes after band */
+	    {oneband_wkb, oneband_size - 1},   /* truncated band payload */
+	    {twoband_wkb, twoband_size},       /* valid band 0 + pixtype 12 band 1 */
+	};
+	for (uint32_t i = 0; i < sizeof(longjmp_cases) / sizeof(longjmp_cases[0]); i++)
+	{
+		int jumped = 0;
+		if (setjmp(raster_deserialize_error_jmp) == 0)
+			(void)rt_raster_from_wkb_strict(longjmp_cases[i].buf, longjmp_cases[i].len);
+		else
+			jumped = 1;
+		CU_ASSERT_EQUAL(jumped, 1);
+	}
+
+	for (uint32_t i = 0; i < poisoned_allocation_count; i++)
+		CU_ASSERT_PTR_NULL(poisoned_allocations[i]);
+
+	cu_install_raster_handlers();
+	free(empty_extra);
+	free(oneband_extra);
+	free(empty_wkb);
+	free(oneband_wkb);
+	free(twoband_wkb);
+	cu_free_raster(empty);
+	cu_free_raster(oneband);
+	cu_free_raster(twoband);
+}
+
 /* register tests */
 void raster_basics_suite_setup(void);
 void
@@ -500,4 +607,5 @@ raster_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_readers_destroy_only_initialized_bands);
 	PG_ADD_TEST(suite, test_raster_deserialize_frees_before_raising_truncation_error);
 	PG_ADD_TEST(suite, test_raster_size_aware_roundtrips);
+	PG_ADD_TEST(suite, test_raster_from_wkb_strict);
 }

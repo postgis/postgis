@@ -32,10 +32,35 @@
 #include "rt_serialize.h"
 
 #include <inttypes.h>
+#include <stdarg.h>
+
+static rt_band rt_band_from_wkb_fail(rt_band band, char *errbuf, size_t errbuf_sz, const char *fmt, ...)
+    __attribute__((format(printf, 4, 5)));
+
+static rt_band
+rt_band_from_wkb_fail(rt_band band, char *errbuf, size_t errbuf_sz, const char *fmt, ...)
+{
+	va_list ap;
+
+	if (errbuf && errbuf_sz > 0)
+	{
+		va_start(ap, fmt);
+		vsnprintf(errbuf, errbuf_sz, fmt, ap);
+		va_end(ap);
+	}
+	rt_band_destroy(band);
+	return NULL;
+}
 
 /* Read band from WKB as at start of band */
 static rt_band
-rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uint8_t *end, uint8_t littleEndian)
+rt_band_from_wkb(uint16_t width,
+		 uint16_t height,
+		 const uint8_t **ptr,
+		 const uint8_t *end,
+		 uint8_t littleEndian,
+		 char *errbuf,
+		 size_t errbuf_sz)
 {
 	rt_band band = NULL;
 	int pixbytes = 0;
@@ -48,28 +73,29 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 
 	band = rtalloc(sizeof(struct rt_band_t));
 	if (!band)
-	{
-		rterror("rt_band_from_wkb: Out of memory allocating rt_band during WKB parsing");
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(
+		    NULL, errbuf, errbuf_sz, "rt_band_from_wkb: Out of memory allocating rt_band during WKB parsing");
 	memset(band, 0, sizeof(struct rt_band_t));
 	band->ownsdata = 0; /* assume we don't own data */
 
 	if (end - *ptr < 1)
-	{
-		rterror("%s: Premature end of WKB on band reading (%s:%d)", __func__, __FILE__, __LINE__);
-		rt_band_destroy(band);
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(band,
+					     errbuf,
+					     errbuf_sz,
+					     "%s: Premature end of WKB on band reading (%s:%d)",
+					     __func__,
+					     __FILE__,
+					     __LINE__);
 	type = read_uint8(ptr);
 
 	band->pixtype = type & BANDTYPE_PIXTYPE_MASK;
-	pixbytes = rt_pixtype_size_for(__func__, band->pixtype);
+	if (band->pixtype > PT_64BF)
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "%s: Invalid pixtype %d", __func__, band->pixtype);
+	pixbytes = rt_pixtype_size(band->pixtype);
 	if (pixbytes < 1)
-	{
-		rt_band_destroy(band);
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "%s: Invalid pixtype %d", __func__, band->pixtype);
 	band->offline = BANDTYPE_IS_OFFDB(type) ? 1 : 0;
 	band->hasnodata = BANDTYPE_HAS_NODATA(type) ? 1 : 0;
 	band->isnodata = band->hasnodata ? (BANDTYPE_IS_NODATA(type) ? 1 : 0) : 0;
@@ -84,11 +110,8 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 
 	/* Check there's enough bytes to read nodata value */
 	if (pixbytes >= end - *ptr)
-	{
-		rterror("%s: Premature end of WKB on band novalue reading", __func__);
-		rt_band_destroy(band);
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "%s: Premature end of WKB on band novalue reading", __func__);
 
 	/* Read nodata value */
 	switch (band->pixtype)
@@ -142,9 +165,8 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 		break;
 	}
 	default: {
-		rterror("rt_band_from_wkb: Unknown pixeltype %d", band->pixtype);
-		rt_band_destroy(band);
-		return NULL;
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "rt_band_from_wkb: Unknown pixeltype %d", band->pixtype);
 	}
 	}
 
@@ -153,14 +175,13 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 	if (band->offline)
 	{
 		if (end - *ptr <= 1)
-		{
-			rterror("%s: Premature end of WKB on offline band number reading (%s:%d)",
-				__func__,
-				__FILE__,
-				__LINE__);
-			rt_band_destroy(band);
-			return NULL;
-		}
+			return rt_band_from_wkb_fail(band,
+						     errbuf,
+						     errbuf_sz,
+						     "%s: Premature end of WKB on offline band number reading (%s:%d)",
+						     __func__,
+						     __FILE__,
+						     __LINE__);
 
 		band->data.offline.bandNum = read_int8(ptr);
 		band->data.offline.mem = NULL;
@@ -171,11 +192,11 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 			/* Check for a NULL terminator without reading past end. */
 			pathend = memchr(*ptr, '\0', rt_util_size_from_signed(end - *ptr));
 			if (!pathend)
-			{
-				rterror("%s: Premature end of WKB on band offline path reading", __func__);
-				rt_band_destroy(band);
-				return NULL;
-			}
+				return rt_band_from_wkb_fail(band,
+							     errbuf,
+							     errbuf_sz,
+							     "%s: Premature end of WKB on band offline path reading",
+							     __func__);
 			sz = rt_util_size_from_signed(pathend - *ptr);
 
 			/* we never own offline band data */
@@ -183,11 +204,11 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 
 			band->data.offline.path = rtalloc(sz + 1);
 			if (!band->data.offline.path)
-			{
-				rterror("%s: Out of memory allocating for offline path of band", __func__);
-				rt_band_destroy(band);
-				return NULL;
-			}
+				return rt_band_from_wkb_fail(band,
+							     errbuf,
+							     errbuf_sz,
+							     "%s: Out of memory allocating for offline path of band",
+							     __func__);
 
 			memcpy(band->data.offline.path, *ptr, sz);
 			band->data.offline.path[sz] = '\0';
@@ -205,25 +226,23 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 	}
 
 	/* This is an on-disk band */
-	if (!rt_band_data_size(__func__, width, height, pixbytes, SIZE_MAX, &sz))
-	{
-		rt_band_destroy(band);
-		return NULL;
-	}
+	if (width > 0 && height > 0 && (size_t)width * height > SIZE_MAX / (size_t)pixbytes)
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "%s: Band dimensions overflow buffer size", __func__);
+	sz = (size_t)width * height * (size_t)pixbytes;
 	if (sz > rt_util_size_from_signed(end - *ptr))
-	{
-		rterror("%s: Premature end of WKB on band data reading (%s:%d)", __func__, __FILE__, __LINE__);
-		rt_band_destroy(band);
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(band,
+					     errbuf,
+					     errbuf_sz,
+					     "%s: Premature end of WKB on band data reading (%s:%d)",
+					     __func__,
+					     __FILE__,
+					     __LINE__);
 
 	band->data.mem = rtalloc(sz);
 	if (!band->data.mem)
-	{
-		rterror("rt_band_from_wkb: Out of memory during band creation in WKB parser");
-		rt_band_destroy(band);
-		return NULL;
-	}
+		return rt_band_from_wkb_fail(
+		    band, errbuf, errbuf_sz, "rt_band_from_wkb: Out of memory during band creation in WKB parser");
 
 	band->ownsdata = 1; /* we DO own this data!!! */
 	memcpy(band->data.mem, *ptr, sz);
@@ -245,11 +264,8 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 			else if (pixbytes == 8)
 				flipper = flip_endian_64;
 			else
-			{
-				rterror("rt_band_from_wkb: Unexpected pix bytes %d", pixbytes);
-				rt_band_destroy(band);
-				return NULL;
-			}
+				return rt_band_from_wkb_fail(
+				    band, errbuf, errbuf_sz, "rt_band_from_wkb: Unexpected pix bytes %d", pixbytes);
 
 			flipme = band->data.mem;
 			sz = (size_t)width * height;
@@ -271,13 +287,12 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 		{
 			val = ((uint8_t *)band->data.mem)[v];
 			if (val > maxVal)
-			{
-				rterror("rt_band_from_wkb: Invalid value %d for pixel of type %s",
-					val,
-					rt_pixtype_name(band->pixtype));
-				rt_band_destroy(band);
-				return NULL;
-			}
+				return rt_band_from_wkb_fail(band,
+							     errbuf,
+							     errbuf_sz,
+							     "rt_band_from_wkb: Invalid value %d for pixel of type %s",
+							     val,
+							     rt_pixtype_name(band->pixtype));
 		}
 	}
 
@@ -291,8 +306,8 @@ rt_band_from_wkb(uint16_t width, uint16_t height, const uint8_t **ptr, const uin
 /* -4 for size, +1 for endian */
 #define RT_WKB_HDR_SZ (sizeof(struct rt_raster_serialized_t) - 4 + 1)
 
-rt_raster
-rt_raster_from_wkb(const uint8_t *wkb, uint32_t wkbsize)
+static rt_raster
+rt_raster_from_wkb_internal(const uint8_t *wkb, uint32_t wkbsize, int strict)
 {
 	const uint8_t *ptr = wkb;
 	const uint8_t *wkbend = NULL;
@@ -317,6 +332,11 @@ rt_raster_from_wkb(const uint8_t *wkb, uint32_t wkbsize)
 	/* Read endianness */
 	endian = *ptr;
 	ptr += 1;
+	if (strict && endian > 1)
+	{
+		rterror("rt_raster_from_wkb: Invalid endianness %d", endian);
+		return NULL;
+	}
 
 	/* Read version of protocol */
 	version = read_uint16(&ptr, endian);
@@ -361,67 +381,81 @@ rt_raster_from_wkb(const uint8_t *wkb, uint32_t wkbsize)
 	CHECK_BINPTR_POSITION(ptr, wkbend, wkbsize, 61);
 
 	/* Read all bands of raster */
-	if (!rast->numBands)
+	if (rast->numBands)
 	{
-		/* Here ptr should have been left to right after last used byte */
-		if (ptr < wkbend)
+		rast->bands = (rt_band *)rtalloc(sizeof(rt_band) * rast->numBands);
+		if (!rast->bands)
 		{
-			rtwarn("%zu bytes of WKB remained unparsed", wkbend - ptr);
-		}
-		else if (ptr > wkbend)
-		{
-			/* Easier to get a segfault before I guess */
-			rtwarn("We parsed %zu bytes more then available!", ptr - wkbend);
-		}
-
-		rast->bands = NULL;
-		return rast;
-	}
-
-	/* Now read the bands */
-	rast->bands = (rt_band *)rtalloc(sizeof(rt_band) * rast->numBands);
-	if (!rast->bands)
-	{
-		rterror("rt_raster_from_wkb: Out of memory allocating bands for WKB raster decoding");
-		rt_raster_destroy(rast);
-		return NULL;
-	}
-
-	/* ptr should now point to start of first band */
-	/* we should have checked this before */
-	assert(ptr <= wkbend);
-
-	for (uint32_t i = 0; i < rast->numBands; ++i)
-	{
-		RASTER_DEBUGF(3, "Parsing band %u from wkb position %zu", i, d_binptr_to_pos(ptr, wkbend, wkbsize));
-
-		rt_band band = rt_band_from_wkb(rast->width, rast->height, &ptr, wkbend, endian);
-		if (!band)
-		{
-			rterror("%s: Error reading WKB form of band %u", __func__, i);
-			for (uint32_t j = 0; j < i; ++j)
-				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("rt_raster_from_wkb: Out of memory allocating bands for WKB raster decoding");
 			return NULL;
 		}
 
-		band->raster = rast;
-		rast->bands[i] = band;
+		/* ptr should now point to start of first band */
+		/* we should have checked this before */
+		assert(ptr <= wkbend);
+
+		for (uint32_t i = 0; i < rast->numBands; ++i)
+		{
+			char band_err[256] = "";
+			rt_band band;
+
+			RASTER_DEBUGF(
+			    3, "Parsing band %u from wkb position %zu", i, d_binptr_to_pos(ptr, wkbend, wkbsize));
+
+			band = rt_band_from_wkb(
+			    rast->width, rast->height, &ptr, wkbend, endian, band_err, sizeof(band_err));
+			if (!band)
+			{
+				/* Only the first i slots hold bands. Release them before rterror can longjmp. */
+				rast->numBands = i;
+				rt_raster_destroy_with_bands(rast);
+				rterror("%s",
+					band_err[0] ? band_err : "rt_raster_from_wkb: Error reading WKB form of band");
+				return NULL;
+			}
+
+			band->raster = rast;
+			rast->bands[i] = band;
+		}
+	}
+	else
+	{
+		rast->bands = NULL;
 	}
 
 	/* Here ptr should have been left to right after last used byte */
-	if (ptr < wkbend)
+	if (ptr != wkbend)
 	{
-		rtwarn("%zu bytes of WKB remained unparsed", wkbend - ptr);
-	}
-	else if (ptr > wkbend)
-	{
-		/* Easier to get a segfault before I guess */
-		rtwarn("We parsed %zu bytes more then available!", ptr - wkbend);
+		if (strict)
+		{
+			size_t delta = (size_t)(ptr < wkbend ? wkbend - ptr : ptr - wkbend);
+			int unparsed = (ptr < wkbend);
+
+			rt_raster_destroy_with_bands(rast);
+			if (unparsed)
+				rterror("rt_raster_from_wkb: %zu bytes of WKB remained unparsed", delta);
+			else
+				rterror("rt_raster_from_wkb: We parsed %zu bytes more than available", delta);
+			return NULL;
+		}
+
+		if (ptr < wkbend)
+			rtwarn("%zu bytes of WKB remained unparsed", (size_t)(wkbend - ptr));
+		else
+			rtwarn("We parsed %zu bytes more then available!", (size_t)(ptr - wkbend));
 	}
 
 	return rast;
 }
+
+rt_raster
+rt_raster_from_wkb(const uint8_t *wkb, uint32_t wkbsize)
+{ return rt_raster_from_wkb_internal(wkb, wkbsize, FALSE); }
+
+rt_raster
+rt_raster_from_wkb_strict(const uint8_t *wkb, uint32_t wkbsize)
+{ return rt_raster_from_wkb_internal(wkb, wkbsize, TRUE); }
 
 rt_raster
 rt_raster_from_hexwkb(const char *hexwkb, uint32_t hexwkbsize)

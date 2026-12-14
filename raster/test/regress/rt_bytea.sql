@@ -139,6 +139,42 @@ VALUES ( 3, '1x1, ip:7.5,2.5 scale:5,5 skew:0,0, srid:-1, width:1, height:1',
 )::raster
 );
 
+INSERT INTO rt_bytea_test
+VALUES ( 4, 'NULL raster', NULL );
+
+INSERT INTO rt_bytea_test
+VALUES ( 5, '0x0 empty raster, srid:4326',
+	ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326)
+);
+
+INSERT INTO rt_bytea_test
+VALUES ( 6, '2x2 multi-band raster with nodata, srid:4326',
+	ST_SetValue(
+		ST_AddBand(
+			ST_AddBand(
+				ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0, 0, 4326),
+				'8BUI'::text, 7, 0
+			),
+			'16BSI'::text, -3, -999
+		),
+		1, 1, 2, 42
+	)
+);
+
+INSERT INTO rt_bytea_test
+VALUES ( 7, '2x2 out-db raster, band 256, srid:4326',
+	ST_RastFromWKB(decode(
+		'01' || '0000' || '0100' ||
+		'000000000000F03F' || '000000000000F0BF' ||
+		'0000000000000000' || '0000000000000000' ||
+		'0000000000000000' || '0000000000000000' ||
+		'E6100000' || '0200' || '0200' ||
+		-- Out-db band numbers are zero-based in WKB; 255 represents GDAL band 256.
+		'C4' || '00' || 'FF' || encode('/tmp/rt_bytea_outdb.tif'::bytea, 'hex') || '00',
+		'hex'
+	))
+);
+
 -----------------------------------------------------------------------
 --- Test HEX
 -----------------------------------------------------------------------
@@ -175,5 +211,69 @@ WHERE
     encode(st_asbinary(rast), 'base64') != encode(rast::bytea, 'base64')
     ;
 
--- Cleanup
-DROP TABLE rt_bytea_test;
+-----------------------------------------------------------------------
+--- Test PostgreSQL binary send/receive hooks
+-----------------------------------------------------------------------
+
+SELECT
+	typreceive::regproc,
+	typsend::regproc
+FROM pg_type
+WHERE oid = 'raster'::regtype;
+
+SELECT raster_send(NULL::raster) IS NULL;
+
+SELECT
+	id,
+    name
+FROM rt_bytea_test
+WHERE
+    encode(raster_send(rast), 'base64') != encode(rast::bytea, 'base64')
+    ;
+
+COPY (SELECT id, rast FROM rt_bytea_test ORDER BY id) TO :tmpfile WITH (FORMAT binary);
+
+CREATE TEMP TABLE rt_bytea_binary_copy (
+        id numeric,
+        rast raster
+    );
+
+COPY rt_bytea_binary_copy FROM :tmpfile WITH (FORMAT binary);
+
+SELECT
+	count(*) AS total_rasters,
+	count(*) FILTER (WHERE copy_rasters.rast::bytea IS DISTINCT FROM source_rasters.rast::bytea) AS mismatched_rasters
+FROM rt_bytea_binary_copy copy_rasters
+JOIN rt_bytea_test source_rasters USING (id);
+
+SELECT
+	metadata.path, metadata.isoutdb, metadata.outdbbandnum, metadata.nodatavalue
+FROM rt_bytea_binary_copy
+CROSS JOIN LATERAL ST_BandMetaData(rast, 1) AS metadata
+WHERE id = 7;
+
+-- Test big-endian WKB binary receive
+COPY (SELECT decode('00' || '0000' || '0000' || '4000000000000000' || '4008000000000000' || '3FE0000000000000' || '3FE0000000000000' || '0000000000000000' || '0000000000000000' || '000010E6' || '000A' || '0014', 'hex')) TO :tmpfile WITH (FORMAT binary);
+CREATE TEMP TABLE rt_bytea_be_copy (rast raster);
+COPY rt_bytea_be_copy FROM :tmpfile WITH (FORMAT binary);
+SELECT ST_Width(rast), ST_Height(rast), ST_SRID(rast) FROM rt_bytea_be_copy;
+
+-- Test corrupt/invalid WKB rejection via binary receive
+CREATE TEMP TABLE rt_bytea_bad_copy (rast raster);
+
+COPY (SELECT decode('010000', 'hex')) TO :tmpfile WITH (FORMAT binary);
+COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
+
+COPY (SELECT decode('02', 'hex') || substr(ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326)::bytea, 2)) TO :tmpfile WITH (FORMAT binary);
+COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
+
+COPY (SELECT decode('010100', 'hex') || substr(ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326)::bytea, 4)) TO :tmpfile WITH (FORMAT binary);
+COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
+
+COPY (SELECT ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326)::bytea || decode('deadbeef', 'hex')) TO :tmpfile WITH (FORMAT binary);
+COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
+
+SELECT count(*) FROM rt_bytea_bad_copy;
+
+-- The uninstall check in the next session needs all raster columns gone.
+DROP TABLE rt_bytea_bad_copy, rt_bytea_be_copy, rt_bytea_binary_copy, rt_bytea_test;
