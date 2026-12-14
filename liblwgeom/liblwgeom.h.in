@@ -1729,6 +1729,9 @@ extern LWMPOINT *lwpoly_to_points(const LWPOLY *poly, uint32_t npoints, int32_t 
 extern LWMPOINT *lwmpoly_to_points(const LWMPOLY *mpoly, uint32_t npoints, int32_t seed);
 extern LWMPOINT *lwgeom_to_points(const LWGEOM *lwgeom, uint32_t npoints, int32_t seed);
 
+/** Centroid weighted by Cartesian 3D length or surface area. */
+extern LWPOINT *lwgeom_centroid_3d(const LWGEOM *g);
+
 /*
  * Geometric median
  */

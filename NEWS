@@ -170,6 +170,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #4847, GT-409, [topology] Union two TopoGeometry objects without changing
           inputs (Darafei Praliaskouski)
+ - #1783, GT-1376, Add ST_3DCentroid for points, lines and planar faces
+          (reported by Mike Taves; fixed by Darafei Praliaskouski)
  - #6123, GT-1367, ST_MakeSimple nodes linework and splits loops at junctions
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #5327, #5328, GT-1349, Support geography in ST_ClusterWithin,

@@ -45,6 +45,7 @@ Datum ST_LineCrossingDirection(PG_FUNCTION_ARGS);
 Datum ST_Drape(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingRadius(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingCircle(PG_FUNCTION_ARGS);
+Datum ST_3DCentroid(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedian(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedoid(PG_FUNCTION_ARGS);
 Datum ST_IsPolygonCCW(PG_FUNCTION_ARGS);
@@ -861,6 +862,28 @@ ST_MinimumBoundingCircle(PG_FUNCTION_ARGS)
 	lwgeom_free(lwcircle);
 
 	PG_RETURN_POINTER(center);
+}
+
+PG_FUNCTION_INFO_V1(ST_3DCentroid);
+Datum
+ST_3DCentroid(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(0);
+	LWGEOM *input = lwgeom_from_gserialized(geom);
+	LWPOINT *point = lwgeom_centroid_3d(input);
+	GSERIALIZED *result;
+
+	lwgeom_free(input);
+	PG_FREE_IF_COPY(geom, 0);
+	if (!point)
+	{
+		CHECK_FOR_INTERRUPTS();
+		lwpgerror("Error computing 3D centroid");
+		PG_RETURN_NULL();
+	}
+	result = geometry_serialize(lwpoint_as_lwgeom(point));
+	lwpoint_free(point);
+	PG_RETURN_POINTER(result);
 }
 
 PG_FUNCTION_INFO_V1(ST_GeometricMedoid);
