@@ -175,6 +175,16 @@ VALUES ( 7, '2x2 out-db raster, band 256, srid:4326',
 	))
 );
 
+-- A zero-width or zero-height in-db band ends after its NoData value.
+INSERT INTO rt_bytea_test VALUES
+	(8, '0x0 with one band',
+	 ST_AddBand(ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326), '8BUI'::text, 1, 0)),
+	(9, '0x5 without NoData',
+	 ST_AddBand(ST_MakeEmptyRaster(0, 5, 0, 0, 1), '1BB'::text, 1, NULL)),
+	(10, '9x0 with two bands',
+	 ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(9, 0, 0, 0, 1), '16BSI'::text, 1, -999),
+	            '64BF'::text, 2, -3.5));
+
 -----------------------------------------------------------------------
 --- Test HEX
 -----------------------------------------------------------------------
@@ -252,6 +262,14 @@ FROM rt_bytea_binary_copy
 CROSS JOIN LATERAL ST_BandMetaData(rast, 1) AS metadata
 WHERE id = 7;
 
+SELECT id, ST_Width(rast), ST_Height(rast), ST_NumBands(rast),
+       ST_BandPixelType(rast, ST_NumBands(rast)), ST_BandNoDataValue(rast, ST_NumBands(rast)),
+       ST_RastFromWKB(ST_AsWKB(rast))::bytea = rast::bytea,
+       rast::text::raster::bytea = rast::bytea
+FROM rt_bytea_binary_copy
+WHERE id IN (8, 9, 10)
+ORDER BY id;
+
 -- Test big-endian WKB binary receive
 COPY (SELECT decode('00' || '0000' || '0000' || '4000000000000000' || '4008000000000000' || '3FE0000000000000' || '3FE0000000000000' || '0000000000000000' || '0000000000000000' || '000010E6' || '000A' || '0014', 'hex')) TO :tmpfile WITH (FORMAT binary);
 CREATE TEMP TABLE rt_bytea_be_copy (rast raster);
@@ -271,6 +289,11 @@ COPY (SELECT decode('010100', 'hex') || substr(ST_MakeEmptyRaster(0, 0, 0, 0, 1,
 COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
 
 COPY (SELECT ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 4326)::bytea || decode('deadbeef', 'hex')) TO :tmpfile WITH (FORMAT binary);
+COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
+
+-- Even a zero-height band requires the entire NoData value.
+COPY (SELECT substr(rast::bytea, 1, length(rast::bytea) - 1)
+      FROM rt_bytea_test WHERE id = 10) TO :tmpfile WITH (FORMAT binary);
 COPY rt_bytea_bad_copy FROM :tmpfile WITH (FORMAT binary);
 
 SELECT count(*) FROM rt_bytea_bad_copy;
