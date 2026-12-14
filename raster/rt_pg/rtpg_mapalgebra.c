@@ -61,6 +61,7 @@ Datum RASTER_clip(PG_FUNCTION_ARGS);
 /* reclassify specified bands of a raster */
 Datum RASTER_reclass(PG_FUNCTION_ARGS);
 Datum RASTER_reclass_exact(PG_FUNCTION_ARGS);
+Datum RASTER_reclass_grayscale(PG_FUNCTION_ARGS);
 
 /* apply colormap to specified band of a raster */
 Datum RASTER_colorMap(PG_FUNCTION_ARGS);
@@ -659,6 +660,8 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 	}
 	else if (callback->hasnodata)
 		*nodata = 1;
+	else if (arg->missing_source_pixel)
+		*nodata = RT_ITERATOR_ENABLE_NODATA;
 	else
 	{
 		elog(ERROR, "RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value");
@@ -1600,8 +1603,14 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 
 	if (*nodata && !callback->hasnodata)
 	{
-		elog(ERROR, "RASTER_nMapAlgebraExpr: Expression returned NULL but output raster has no NODATA value");
-		return 0;
+		if (arg->missing_source_pixel)
+			*nodata = RT_ITERATOR_ENABLE_NODATA;
+		else
+		{
+			elog(ERROR,
+			     "RASTER_nMapAlgebraExpr: Expression returned NULL but output raster has no NODATA value");
+			return 0;
+		}
 	}
 
 	POSTGIS_RT_DEBUGF(4, "(value, nodata) = (%f, %d)", *value, *nodata);
@@ -4743,6 +4752,43 @@ RASTER_reclass_exact(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgrtn, pgrtn->size);
 	PG_RETURN_POINTER(pgrtn);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_reclass_grayscale);
+Datum
+RASTER_reclass_grayscale(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *input = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	int nband = PG_GETARG_INT32(1);
+	rt_raster raster = rt_raster_deserialize(input, FALSE);
+	rt_band band;
+	rt_band converted;
+	rt_pgraster *result;
+
+	if (!raster)
+		elog(ERROR, "%s: Could not deserialize raster", __func__);
+
+	if (nband < 1 || nband > rt_raster_get_num_bands(raster))
+		elog(ERROR, "%s: Invalid band index %d", __func__, nband);
+
+	band = rt_raster_get_band(raster, nband - 1);
+	converted = rt_band_reclass_grayscale(band);
+	if (!converted)
+		elog(ERROR, "%s: Could not reclassify band %d", __func__, nband);
+
+	band = rt_raster_replace_band(raster, converted, nband - 1);
+	if (!band)
+		elog(ERROR, "%s: Could not replace band %d", __func__, nband);
+	rt_band_destroy(band);
+
+	result = rt_raster_serialize(raster);
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(input, 0);
+	if (!result)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(result, result->size);
+	PG_RETURN_POINTER(result);
 }
 
 /* ---------------------------------------------------------------- */

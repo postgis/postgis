@@ -9728,7 +9728,49 @@ CROSS JOIN LATERAL (VALUES
                     <title>Description</title>
 
                     <para>
-                        Create a raster with one 8BUI band given three input bands (from one or more rasters). Any input band whose pixel type is not 8BUI will be reclassified using <xref linkend="RT_ST_Reclass"/>.
+                        Create a raster with one 8BUI band given three input bands
+                        from one or more rasters. Each non-8BUI input band is
+                        scaled from its observed finite range to 0–255. Constant bands
+                        map to zero. Missing and non-finite samples are excluded from the
+                        range. A non-finite channel produces NODATA only at its pixels
+                        inside the selected output extent.
+                    </para>
+
+                    <para>
+                        When a source band declares NODATA or the output extent includes missing
+                        channels, the output uses 255 for NODATA. Valid 8BUI channel values are
+                        used unchanged in the luminance calculation. A luminance that rounds to
+                        255 is stored as 254 when 255 is reserved.
+                    </para>
+
+                    <para>
+                        Changed in 3.8.0. Before upgrading, identify stored results,
+                        indexes, CHECK constraints and partition keys that depend on
+                        either <function>ST_Grayscale</function> signature, including
+                        calls through user-defined wrappers. Keep the affected objects
+                        out of use until the upgrade and maintenance are complete.
+                    </para>
+
+                    <para>
+                        After upgrading <varname>postgis_raster</varname>, use
+                        <command>REINDEX</command> on affected expression and partial
+                        indexes. Recompute stored generated values by updating an
+                        input column even if its value stays the same, and recompute
+                        any other persisted results from their source data. Use
+                        <command>REFRESH MATERIALIZED VIEW</command> for affected
+                        materialized views. Recreate affected CHECK constraints and
+                        verify that existing rows satisfy them.
+                    </para>
+
+                    <para>
+                        If a partition key uses <function>ST_Grayscale</function>, save the table,
+                        partition and dependent object definitions. Within the upgrade transaction,
+                        lock the partitioned table and move its rows to a staging table without
+                        that partition key. Verify the staged rows before removing the empty
+                        partition hierarchy. After the upgrade, recreate the hierarchy and insert
+                        the staged rows through the partitioned parent so PostgreSQL routes them
+                        using the new values. Verify the restored rows and dependencies before
+                        committing.
                     </para>
 
                     <note>
@@ -10130,7 +10172,16 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                                 </para>
 
                                 <para>
-                                    The callback return value is used as the value of the output pixel. If the callback returns <varname>NULL</varname>, the output pixel is set to NODATA when the output band has a NODATA value. If the output band has no NODATA value, a <varname>NULL</varname> callback result raises an error.
+                                    The callback return value is used as the output pixel value.
+                                    A <varname>NULL</varname> return writes NODATA if the output
+                                    band inherits a NODATA value. If the output band has no such
+                                    value and a source pixel at the output location is missing,
+                                    PostGIS chooses an unused value in the output pixel type.
+                                    PostGIS checks only the centre of each neighbourhood for
+                                    missing source data, before applying the mask.
+                                    The call raises an error if no unused value exists, or if the
+                                    callback returns <varname>NULL</varname> with all centre pixels
+                                    present and no inherited NODATA value.
                                 </para>
 
                                 <para>
@@ -10989,6 +11040,15 @@ FROM test;</programlisting>
                             </listitem>
                         </varlistentry>
                     </variablelist>
+
+                    <para>
+                        If the output band has no NODATA value and the pixel result
+                        remains <varname>NULL</varname> after applying any
+                        <varname>nodatanodataval</varname> fallback, PostGIS chooses
+                        an unused value in the output pixel type for a gap between
+                        the inputs, preserving valid zeros. An error is raised if
+                        every value is in use or if both input pixels are present.
+                    </para>
 
                     <itemizedlist>
                         <listitem><para>Keywords permitted in <varname>expression</varname>, <varname>nodata1expr</varname> and <varname>nodata2expr</varname></para>

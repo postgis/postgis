@@ -30,6 +30,55 @@ WARNING:  Only the first three elements of 'rastbandargset' will be used
 #2807.grayscale|3|3|255
 #2807.grayscale|3|5|
 #2807.grayscale.mixed|255|{{NULL,38},{254,254}}
+#2807.grayscale.8bui-nodata|255|{{NULL,254}}
+#2807.grayscale.union-gap|255|{{NULL,NULL}}
+#2807.grayscale.union-coextensive-white||{{255}}
+#2807.grayscale.first-covered-white||{{255}}
+#2807.grayscale.first-gap-white|255|{{254,NULL}}
+#2807.grayscale.8bui-subrange-nodata|255|{{NULL,100,200}}
+#2807.grayscale.8bui-nodata-255|255|{{10,NULL}}
+#2807.grayscale.null-extenttype||{{255}}
+#2807.grayscale.null-nband|255|{{NULL,254}}
+#2807.grayscale.null-rast-intersection|255|{{NULL}}
+#2807.grayscale.preserve-luminance|255|{{226}}
+#2807.grayscale.preserve-reclassified-luminance|255|{{NULL,0,226}}
+grid|1||{{255,255,255,255,255,255}}
+grid|2||{{255,255,255,255,255,255}}
+grid|3||{{255,255,255,255,255,255}}
+grid|4|255|{{NULL,NULL,NULL,254,254,254,254,254,254}}
+grid|5|255|{{NULL,NULL,NULL,254,254,254,254,254,254}}
+array bound|-1||{{255}}
+array bound|0||{{255}}
+array bound|1||{{255}}
+array bound|2||{{255}}
+float range|1|255|{{NULL,0,85,254}}
+float range|2||{{0,85,255}}
+float range|3||{{0,85,255}}
+float range|4|255|{{NULL,0,85,254}}
+float range|5||{{0,85,255}}
+float range|6||{{0,85,255}}
+float range|7||{{0,128,255}}
+float range|8||{{0,0,0}}
+float range|9||{{0,142,255}}
+float range|10||{{0,142,255}}
+float range|11||{{0,142,255}}
+float range|12|255|{{NULL,0,142,254}}
+non-finite channel|1|255|{{NULL,0,85,254,NULL}}|t
+non-finite channel|2|255|{{NULL,0,85,254,NULL}}|t
+non-finite channel|3|255|{{NULL,0,85,254,NULL}}|t
+non-finite channel|4|255|{{NULL,0,85,254,NULL}}|t
+non-finite channel|5|255|{{0,85,254,NULL}}|t
+non-finite channel|6|255|{{NULL,NULL,NULL}}|t
+non-finite extent|32BF|INTERSECTION||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|32BF|FIRST||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|32BF|SECOND||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|32BF|LAST||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|32BF|UNION|255|{{0,85,254,NULL}}|255|{{0,85,254,NULL}}|t
+non-finite extent|64BF|INTERSECTION||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|64BF|FIRST||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|64BF|SECOND||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|64BF|LAST||{{0,85,255}}|255|{{0,85,254,NULL}}|t
+non-finite extent|64BF|UNION|255|{{0,85,254,NULL}}|255|{{0,85,254,NULL}}|t
 ERROR:  'rastbandargset' must have three bands for red, green and blue
 ERROR:  Band at index '2' not found for raster '2'
 ERROR:  Band at index '2' not found for raster '2'

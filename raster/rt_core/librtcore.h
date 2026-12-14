@@ -1032,6 +1032,9 @@ rt_band rt_band_reclass(rt_band srcband,
 			rt_reclassexpr *exprset,
 			int exprcount);
 
+/* Scale a source band's valid range to 0-255 for grayscale conversion. */
+rt_band rt_band_reclass_grayscale(rt_band srcband);
+
 /**
  * Returns new band with values reclassified
  * @param srcband : the band who's values will be reclassified
@@ -2218,7 +2221,11 @@ rt_errorstate rt_raster_from_two_rasters(rt_raster rast1,
  * - rt_iterator_arg arg : struct containing pixel values, NODATA flags and metadata
  * - void *userarg : NULL or calling function provides to rt_raster_iterator() for use by callback function
  * - double *value : value of pixel to be burned by rt_raster_iterator()
- * - int *nodata : flag (0 or 1) indicating that pixel to be burned is NODATA
+ * - int *nodata : 0 for a value, 1 for NODATA (falling back to minval when
+ *   hasnodata is 0), or RT_ITERATOR_ENABLE_NODATA to request dynamic output
+ *   NODATA with a collision-free representable sentinel selected after
+ *   iteration. Mixing 1 and RT_ITERATOR_ENABLE_NODATA when hasnodata is 0
+ *   is rejected.
  *
  * @return ES_NONE on success, ES_ERROR on error
  */
@@ -2667,6 +2674,9 @@ struct rt_reclassmap_t {
 	struct rt_classpair_t *pairs;
 };
 
+/* Request the iterator to select a collision-free output NODATA value. */
+#define RT_ITERATOR_ENABLE_NODATA 2
+
 /* raster iterator */
 struct rt_iterator_t {
 	rt_raster raster;
@@ -2678,6 +2688,8 @@ struct rt_iterator_t {
 struct rt_iterator_arg_t {
 	/* # of rasters, Z-axis */
 	uint16_t rasters;
+	/* Some source lacks a pixel at the output location, before masking. */
+	bool missing_source_pixel;
 	/* # of rows, Y-axis */
 	uint32_t rows;
 	/* # of columns, X-axis */

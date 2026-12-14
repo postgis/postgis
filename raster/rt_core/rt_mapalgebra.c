@@ -54,25 +54,40 @@ rt_band_reclass_round_integer(rt_pixtype pixtype, double nv)
 	}
 }
 
-/**
- * Returns new band with values reclassified
- *
- * @param srcband : the band who's values will be reclassified
- * @param pixtype : pixel type of the new band
- * @param hasnodata : indicates if the band has a nodata value
- * @param nodataval : nodata value for the new band
- * @param exprset : array of rt_reclassexpr structs
- * @param exprcount : number of elements in expr
- *
- * @return a new rt_band or NULL on error
- */
-rt_band
-rt_band_reclass(rt_band srcband,
-		rt_pixtype pixtype,
-		uint32_t hasnodata,
-		double nodataval,
-		rt_reclassexpr *exprset,
-		int exprcount)
+/* Keep the ordinary reclassification operation order for the same rounding.
+ * Halve the endpoints before subtracting when the full span would overflow. */
+static double
+rt_grayscale_scale(double value, double minimum, double maximum)
+{
+	if (value <= minimum)
+		return 0;
+	if (value >= maximum)
+		return 255;
+
+	/* The rounded limit can equal maximum even if the span overflows. */
+	if (minimum < 0 && maximum >= DBL_MAX + minimum)
+	{
+		double offset = value * 0.5 - minimum * 0.5;
+		double span = maximum * 0.5 - minimum * 0.5;
+		return (offset / span) * 255;
+	}
+
+	double offset = value - minimum;
+	double span = maximum - minimum;
+	if (offset >= DBL_MAX / 255)
+		return (offset / span) * 255;
+
+	return (offset * 255) / span;
+}
+
+static rt_band
+rt_band_reclass_impl(rt_band srcband,
+		     rt_pixtype pixtype,
+		     uint32_t hasnodata,
+		     double nodataval,
+		     rt_reclassexpr *exprset,
+		     int exprcount,
+		     bool grayscale_range)
 {
 	rt_band band = NULL;
 	uint16_t width = 0;
@@ -140,6 +155,9 @@ rt_band_reclass(rt_band srcband,
 				RASTER_DEBUGF(3, "Cannot get value at %d, %d", x, y);
 				continue;
 			}
+			/* Grayscale initializes non-finite channel pixels to NODATA. */
+			if (grayscale_range && !isfinite(ov))
+				continue;
 			RASTER_DEBUGF(4, "(x, y, ov, isnodata) = (%d, %d, %f, %d)", x, y, ov, isnodata);
 
 			do
@@ -199,6 +217,10 @@ rt_band_reclass(rt_band srcband,
 			{
 				nv = nodataval;
 			}
+			else if (grayscale_range)
+			{
+				nv = rt_grayscale_scale(ov, expr->src.min, expr->src.max);
+			}
 			/*
 				"src" min and max is the same, prevent division by zero
 				set nv to "dst" min, which should be the same as "dst" max
@@ -257,6 +279,72 @@ rt_band_reclass(rt_band srcband,
 	}
 
 	return band;
+}
+
+/**
+ * Returns new band with values reclassified
+ *
+ * @param srcband : the band who's values will be reclassified
+ * @param pixtype : pixel type of the new band
+ * @param hasnodata : indicates if the band has a nodata value
+ * @param nodataval : nodata value for the new band
+ * @param exprset : array of rt_reclassexpr structs
+ * @param exprcount : number of elements in expr
+ *
+ * @return a new rt_band or NULL on error
+ */
+rt_band
+rt_band_reclass(rt_band srcband,
+		rt_pixtype pixtype,
+		uint32_t hasnodata,
+		double nodataval,
+		rt_reclassexpr *exprset,
+		int exprcount)
+{ return rt_band_reclass_impl(srcband, pixtype, hasnodata, nodataval, exprset, exprcount, false); }
+
+rt_band
+rt_band_reclass_grayscale(rt_band srcband)
+{
+	double minimum = INFINITY;
+	double maximum = -INFINITY;
+	bool hasnodata = rt_band_get_hasnodata_flag(srcband);
+	int width = rt_band_get_width(srcband);
+	int height = rt_band_get_height(srcband);
+
+	/* Non-finite values cannot participate in an 8-bit luminance. Treat
+	 * them as missing regardless of the source band's NODATA metadata. */
+	if (!rt_band_get_isnodata_flag(srcband))
+	{
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				double value;
+				int isnodata;
+				if (rt_band_get_pixel(srcband, x, y, &value, &isnodata) != ES_NONE)
+					return NULL;
+				if (isnodata || !isfinite(value))
+				{
+					hasnodata = true;
+					continue;
+				}
+				if (value < minimum)
+					minimum = value;
+				if (value > maximum)
+					maximum = value;
+			}
+		}
+	}
+	if (minimum > maximum)
+		minimum = maximum = 0;
+
+	struct rt_reclassexpr_t range = {
+	    .src = {.min = minimum, .max = maximum, .inc_min = 1, .inc_max = 1},
+	    .dst = {.min = 0, .max = 255},
+	};
+	rt_reclassexpr expr = &range;
+	/* The intermediate band keeps white (255) distinct from NODATA (256). */
+	return rt_band_reclass_impl(srcband, hasnodata ? PT_16BUI : PT_8BUI, hasnodata, 256, &expr, 1, true);
 }
 
 /*
@@ -439,6 +527,7 @@ struct _rti_iterator_arg_t {
 	bool optimize_weighted_zeros;
 	bool previous_window_interior;
 
+	uint8_t *dynamic_nodata_pixels;
 	rt_iterator_arg arg;
 };
 
@@ -473,6 +562,7 @@ _rti_iterator_arg_init()
 
 	_param->empty.values = NULL;
 	_param->empty.nodata = NULL;
+	_param->dynamic_nodata_pixels = NULL;
 
 	_param->cells = NULL;
 	_param->ncell = 0;
@@ -543,6 +633,9 @@ _rti_iterator_arg_destroy(_rti_iterator_arg _param)
 		rtdealloc(_param->empty.nodata);
 	}
 
+	if (_param->dynamic_nodata_pixels)
+		rtdealloc(_param->dynamic_nodata_pixels);
+
 	if (_param->arg != NULL)
 	{
 		if (_param->arg->values != NULL)
@@ -565,6 +658,250 @@ _rti_iterator_arg_destroy(_rti_iterator_arg _param)
 	}
 
 	rtdealloc(_param);
+}
+
+static rt_errorstate
+_rti_iterator_fail(_rti_iterator_arg _param, rt_band rtnband, rt_raster rtnrast, const char *message)
+{
+	_rti_iterator_arg_destroy(_param);
+	if (rtnband)
+		rt_band_destroy(rtnband);
+	rt_raster_destroy(rtnrast);
+	if (message)
+		rterror("rt_raster_iterator: %s", message);
+	return ES_ERROR;
+}
+
+static bool
+_rti_pixel_is_marked(const uint8_t *mask, size_t pixel)
+{ return (mask[pixel >> 3] & (1u << (pixel & 7))) != 0; }
+
+static void
+_rti_mark_pixel(uint8_t *mask, size_t pixel)
+{ mask[pixel >> 3] |= 1u << (pixel & 7); }
+
+/* Use magnitude bits as consecutive keys for finite floats of magnitude >= 2. */
+#define RT_NODATA_FLOAT32_FIRST 0x40000000u
+#define RT_NODATA_FLOAT32_COUNT (0x7f800000u - RT_NODATA_FLOAT32_FIRST)
+#define RT_NODATA_FLOAT16_MAX 0x7bff
+#define RT_NODATA_FLOAT16_NAN (2 * RT_NODATA_FLOAT16_MAX + 1)
+
+static double
+_rti_nodata_candidate(rt_pixtype pixtype, double minimum, size_t index)
+{
+	switch (pixtype)
+	{
+	case PT_16BF: {
+		if (index == RT_NODATA_FLOAT16_NAN)
+			return NAN;
+		int32_t key = (int32_t)index - RT_NODATA_FLOAT16_MAX;
+		uint16_t bits = key < 0 ? 0x8000 | -key : key;
+		return rt_util_float16_to_float(bits);
+	}
+	case PT_32BF: {
+		uint32_t bits = RT_NODATA_FLOAT32_FIRST + (index % RT_NODATA_FLOAT32_COUNT);
+		if (index >= RT_NODATA_FLOAT32_COUNT)
+			bits |= 0x80000000u;
+		float value;
+		memcpy(&value, &bits, sizeof(value));
+		return value;
+	}
+	case PT_64BF:
+		return index + 1;
+	default:
+		return minimum + index;
+	}
+}
+
+static void
+_rti_mark_nodata_candidates(uint8_t *used, size_t count, rt_pixtype pixtype, double minimum, double value)
+{
+	if (pixtype == PT_16BF)
+	{
+		if (isnan(value))
+		{
+			_rti_mark_pixel(used, RT_NODATA_FLOAT16_NAN);
+			return;
+		}
+		/* Half-float subnormals are 2^-24 apart. With the band comparison
+		 * tolerance of 2^-23, at most two neighbours on each side collide. */
+		uint16_t bits = rt_util_float_to_float16(value);
+		int32_t magnitude = bits & 0x7fffu;
+		int32_t key = RT_NODATA_FLOAT16_MAX + (bits & 0x8000u ? -magnitude : magnitude);
+		for (int32_t i = key - 2; i <= key + 2; i++)
+		{
+			if (i >= 0 && i < RT_NODATA_FLOAT16_NAN &&
+			    FLT_EQ(value, _rti_nodata_candidate(pixtype, minimum, i)))
+				_rti_mark_pixel(used, i);
+		}
+		return;
+	}
+
+	double key;
+	if (pixtype == PT_32BF)
+	{
+		/* From 2 onwards, adjacent IEEE float32 values differ by more
+		 * than FLT_EPSILON. The predecessor of 2 can still collide. */
+		float abs_value = fabs(value);
+		if (!isfinite(abs_value) || abs_value < 2.0 - FLT_EPSILON)
+			return;
+		abs_value = fmaxf(abs_value, 2.0f);
+		uint32_t bits;
+		memcpy(&bits, &abs_value, sizeof(bits));
+		key = bits - RT_NODATA_FLOAT32_FIRST;
+		if (signbit(value))
+			key += RT_NODATA_FLOAT32_COUNT;
+	}
+	else if (pixtype == PT_64BF)
+	{
+		double nearest_integer = round(value);
+		if (!FLT_EQ(nearest_integer, value))
+			return;
+		key = nearest_integer - 1;
+	}
+	else
+		key = value - minimum;
+
+	if (key >= 0 && key < count)
+		_rti_mark_pixel(used, (size_t)key);
+}
+
+/* Each valid stored pixel blocks at most one candidate except for half-float,
+ * whose entire domain fits in a small bitmap. Even the largest candidate
+ * bitmap uses at most one bit per output pixel for the other types. */
+static bool
+_rti_find_unused_nodata(rt_band band,
+			const uint8_t *missing,
+			size_t width,
+			size_t output_count,
+			size_t missing_count,
+			double *sentinel)
+{
+	rt_pixtype pixtype = rt_band_get_pixtype(band);
+	double minimum = rt_pixtype_get_min_value(pixtype);
+	*sentinel = minimum;
+	if (missing_count == output_count)
+		return true;
+
+	size_t candidate_count = output_count - missing_count + 1;
+	size_t limit = SIZE_MAX;
+	switch (pixtype)
+	{
+	case PT_1BB:
+		limit = 2;
+		break;
+	case PT_2BUI:
+		limit = 4;
+		break;
+	case PT_4BUI:
+		limit = 16;
+		break;
+	case PT_8BSI:
+	case PT_8BUI:
+		limit = 256;
+		break;
+	case PT_16BSI:
+	case PT_16BUI:
+		limit = 65536;
+		break;
+	case PT_16BF:
+		candidate_count = RT_NODATA_FLOAT16_NAN + 1;
+		break;
+	case PT_32BF:
+		/* A band has at most UINT32_MAX bytes. Both signs together
+		 * give more candidates than a four-byte band can have pixels. */
+		limit = 2 * (size_t)RT_NODATA_FLOAT32_COUNT;
+		break;
+	default:
+		break;
+	}
+
+	if (candidate_count > limit)
+		candidate_count = limit;
+
+	size_t bytes = (candidate_count - 1) / 8 + 1;
+	uint8_t *used = rtalloc(bytes);
+	if (!used)
+	{
+		rterror("Could not allocate NODATA candidate mask");
+		return false;
+	}
+	memset(used, 0, bytes);
+
+	bool minimum_used = false;
+	for (size_t pixel = 0; pixel < output_count; pixel++)
+	{
+		if (_rti_pixel_is_marked(missing, pixel))
+			continue;
+		double value;
+		if (rt_band_get_pixel(band, pixel % width, pixel / width, &value, NULL) != ES_NONE)
+		{
+			rtdealloc(used);
+			rterror("Could not read output pixel for NODATA selection");
+			return false;
+		}
+		minimum_used |= FLT_EQ(value, minimum);
+		_rti_mark_nodata_candidates(used, candidate_count, pixtype, minimum, value);
+	}
+
+	size_t index = 0;
+	if (minimum_used)
+	{
+		while (index < candidate_count && _rti_pixel_is_marked(used, index))
+			index++;
+		if (index < candidate_count)
+			*sentinel = _rti_nodata_candidate(pixtype, minimum, index);
+	}
+	rtdealloc(used);
+	if (index == candidate_count)
+	{
+		rterror("rt_raster_iterator: No unused pixel value is available for output NODATA");
+		return false;
+	}
+
+	return true;
+}
+
+static rt_errorstate
+_rti_materialize_dynamic_nodata(_rti_iterator_arg _param,
+				rt_band rtnband,
+				size_t width,
+				size_t output_pixel_count,
+				size_t dynamic_nodata_count)
+{
+	double output_nodata;
+	if (!_rti_find_unused_nodata(rtnband,
+				     _param->dynamic_nodata_pixels,
+				     width,
+				     output_pixel_count,
+				     dynamic_nodata_count,
+				     &output_nodata))
+		return ES_ERROR;
+
+	for (size_t pixel = 0; pixel < output_pixel_count; pixel++)
+	{
+		if (!_rti_pixel_is_marked(_param->dynamic_nodata_pixels, pixel))
+			continue;
+		if (rt_band_set_pixel(rtnband, pixel % width, pixel / width, output_nodata, NULL) != ES_NONE)
+		{
+			rterror("Could not materialize output NODATA pixel");
+			return ES_ERROR;
+		}
+	}
+
+	if (rt_band_set_nodata(rtnband, output_nodata, NULL) != ES_NONE)
+	{
+		rterror("Could not set output NODATA value");
+		return ES_ERROR;
+	}
+
+	if (dynamic_nodata_count == output_pixel_count && rt_band_set_isnodata_flag(rtnband, 1) != ES_NONE)
+	{
+		rterror("Could not mark all-NODATA output band");
+		return ES_ERROR;
+	}
+
+	return ES_NONE;
 }
 
 static int
@@ -1014,7 +1351,10 @@ _rti_read_mask_window(_rti_iterator_arg param, rt_mask mask, int x, int y)
  * - rt_iterator_arg arg: struct containing pixel values, NODATA flags and metadata
  * - void *userarg: NULL or calling function provides to rt_raster_iterator() for use by callback function
  * - double *value: value of pixel to be burned by rt_raster_iterator()
- * - int *nodata: flag (0 or 1) indicating that pixel to be burned is NODATA
+ * - int *nodata: 0 for a value, 1 for NODATA (or minval when hasnodata is 0),
+ *   or RT_ITERATOR_ENABLE_NODATA to request dynamic collision-free output
+ *   NODATA. Mixing 1 and RT_ITERATOR_ENABLE_NODATA when hasnodata is 0 is
+ *   rejected.
  *
  * @return ES_NONE on success, ES_ERROR on error
  */
@@ -1064,6 +1404,9 @@ rt_raster_iterator(rt_iterator itrset,
 	int isnodata;
 	int nodata;
 	int pixel_nodata;
+	bool burned_minval_for_nodata = false;
+	size_t output_pixel_count;
+	size_t dynamic_nodata_count = 0;
 	/* The expression overloads accept at most two input rasters. */
 	double single_values[2];
 	int single_nodatas[2];
@@ -1390,6 +1733,8 @@ rt_raster_iterator(rt_iterator itrset,
 
 	_width = rt_raster_get_width(rtnrast);
 	_height = rt_raster_get_height(rtnrast);
+	if (!rt_util_size_mul(_width, _height, &output_pixel_count))
+		return _rti_iterator_fail(_param, NULL, rtnrast, "Invalid output raster dimensions");
 
 	RASTER_DEBUGF(
 	    4,
@@ -1505,6 +1850,7 @@ rt_raster_iterator(rt_iterator itrset,
 			RASTER_DEBUGF(4, "iterating output pixel (x, y) = (%d, %d)", _x, _y);
 			_param->arg->dst_pixel[0] = _x;
 			_param->arg->dst_pixel[1] = _y;
+			bool missing_source_pixel = false;
 
 			/* loop through each input raster */
 			for (i = 0; i < itrcount; i++)
@@ -1532,6 +1878,7 @@ rt_raster_iterator(rt_iterator itrset,
 
 					_param->arg->values[i] = _param->empty.values;
 					_param->arg->nodata[i] = _param->empty.nodata;
+					missing_source_pixel = true;
 
 					continue;
 				}
@@ -1546,6 +1893,20 @@ rt_raster_iterator(rt_iterator itrset,
 
 				if (mask_window)
 				{
+					/* A mask can hide the source pixel without making it missing. */
+					missing_source_pixel =
+					    x < 0 || x >= _param->width[i] || y < 0 || y >= _param->height[i];
+					if (!missing_source_pixel && _param->band.hasnodata[i])
+					{
+						if (rt_band_get_pixel(
+							_param->band.rtband[i], x, y, &value, &isnodata) != ES_NONE)
+							return _rti_iterator_fail(
+							    _param,
+							    rtnband,
+							    rtnrast,
+							    "Could not get the pixel value of band");
+						missing_source_pixel = isnodata != 0;
+					}
 					if (_rti_read_mask_window(_param, mask, x, y) != ES_NONE)
 					{
 						rterror("rt_raster_iterator: Could not read masked neighborhood");
@@ -1605,6 +1966,7 @@ rt_raster_iterator(rt_iterator itrset,
 				}
 
 				pixel_nodata = ((!_param->band.hasnodata[i] && inextent) || !isnodata) ? 0 : 1;
+				missing_source_pixel |= pixel_nodata != 0;
 
 				/* A 1x1 callback window needs no pixel record or conversion. */
 				if (single_pixel_path)
@@ -1666,6 +2028,7 @@ rt_raster_iterator(rt_iterator itrset,
 			}
 
 			/* callback */
+			_param->arg->missing_source_pixel = missing_source_pixel;
 			RASTER_DEBUG(4, "calling callback function");
 			value = 0;
 			nodata = 0;
@@ -1688,14 +2051,42 @@ rt_raster_iterator(rt_iterator itrset,
 			}
 
 			/* burn value to pixel */
-			status = 0;
-			if (!nodata)
+			status = ES_NONE;
+			bool deferred = nodata == RT_ITERATOR_ENABLE_NODATA;
+			if (!hasnodata && nodata &&
+			    (deferred ? burned_minval_for_nodata : !!_param->dynamic_nodata_pixels))
+				return _rti_iterator_fail(
+				    _param,
+				    rtnband,
+				    rtnrast,
+				    "Cannot mix static minval fallback and dynamic NODATA selection");
+
+			if (!hasnodata && deferred)
+			{
+				size_t pixel = (size_t)_y * _width + _x;
+
+				if (!_param->dynamic_nodata_pixels)
+				{
+					size_t mask_bytes = (output_pixel_count - 1) / 8 + 1;
+
+					_param->dynamic_nodata_pixels = rtalloc(mask_bytes);
+					if (!_param->dynamic_nodata_pixels)
+						return _rti_iterator_fail(
+						    _param, rtnband, rtnrast, "Could not allocate dynamic NODATA mask");
+					memset(_param->dynamic_nodata_pixels, 0, mask_bytes);
+				}
+				_rti_mark_pixel(_param->dynamic_nodata_pixels, pixel);
+				dynamic_nodata_count++;
+				RASTER_DEBUGF(4, "deferring NODATA pixel (%d, %d)", _x, _y);
+			}
+			else if (!nodata)
 			{
 				status = rt_band_set_pixel(rtnband, _x, _y, value, NULL);
 				RASTER_DEBUGF(4, "burning pixel (%d, %d) with value: %f", _x, _y, value);
 			}
 			else if (!hasnodata)
 			{
+				burned_minval_for_nodata = true;
 				status = rt_band_set_pixel(rtnband, _x, _y, minval, NULL);
 				RASTER_DEBUGF(4, "burning pixel (%d, %d) with minval: %f", _x, _y, minval);
 			}
@@ -1715,6 +2106,11 @@ rt_raster_iterator(rt_iterator itrset,
 			}
 		}
 	}
+
+	if (_param->dynamic_nodata_pixels &&
+	    _rti_materialize_dynamic_nodata(_param, rtnband, _width, output_pixel_count, dynamic_nodata_count) !=
+		ES_NONE)
+		return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 
 	/* lots of cleanup */
 	_rti_iterator_arg_destroy(_param);

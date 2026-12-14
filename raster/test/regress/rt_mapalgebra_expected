@@ -355,6 +355,25 @@ NOTICE:  userargs = {}
 2|
 #2807.expr|(8BUI,,f,,,,)|0
 #2807.callback|(8BUI,,f,,,,)|1
+#2807.nmap.union-coextensive||f|{{3}}
+#2807.nmap.union-gap|0|t|{{NULL,NULL}}
+#2807.nmap.first-covered||f|{{3}}
+#2807.nmap.expr-handled-extent-gap||f|{{1,0}}
+#2807.nmap.expr-handled-source-nodata||f|{{0}}
+#2807.nmap.callback-handled-source-nodata||f|{{0}}
+#2807.nmap.callback-later-band-nodata|1|f|{{0,NULL}}
+#2807.nmap.expr-missing-band-nodata|0|t|{{NULL}}
+#2807.nmap.callback-missing-band-nodata|0|t|{{NULL}}
+#2807.nmap.expr-gap-preserves-minval|1|f|{{0,NULL}}
+#2807.nmap.callback-gap-preserves-minval|1|f|{{0,NULL}}
+#2807.nmap.multibyte-mask-gap|2|{{0,1,NULL,NULL,NULL},{5,6,NULL,NULL,NULL},{NULL,NULL,NULL,NULL,NULL}}
+ERROR:  rt_raster_iterator: No unused pixel value is available for output NODATA
+ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
+ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
+#2807.nmap.masked-extent-gap.centered|2|{{0,1,NULL}}
+#2807.nmap.masked-extent-gap.anchored|2|{{0,1,NULL}}
+ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
+#2807.nmap.missing-center|0|{{NULL}}
 ERROR:  RASTER_nMapAlgebraExpr: Expression returned NULL but output raster has no NODATA value
 ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
 ERROR:  RASTER_nMapAlgebra: Function provided must return a double precision, float, int or smallint

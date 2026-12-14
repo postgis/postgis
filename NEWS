@@ -412,6 +412,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #6168, GT-1328, Reject non-finite (NaN and Infinity) coordinates in
           ST_AsGeoJSON and geometry JSON casts (reported by Colin McDonnell;
           fixed by Darafei Praliaskouski)
+ - #2807, GT-1209, GH-1100, [raster] Preserve ST_MapAlgebra and ST_Grayscale
+          values beside NODATA gaps. After upgrading, REINDEX affected
+          ST_Grayscale expression and partial indexes, recompute stored
+          results, and refresh materialized views. See ST_Grayscale for
+          rebuilding CHECK constraints and rerouting partitioned rows
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - GT-1371, Fix stale boxes on linear geometries in ST_QuantizeCoordinates,
           ST_AsMVTGeom, ST_WrapX, ST_SetStartM, ST_SetEndM and ST_SwapOrdinates.
           REINDEX expression indexes. Rewrite stored results to clear stale
