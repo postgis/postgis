@@ -35,6 +35,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geography_spheroid_init \
 	$(top_srcdir)/regress/core/x3d_empty_polyhedral_patch \
 	$(top_srcdir)/regress/core/affine \
+	$(top_srcdir)/regress/core/affine_util \
 	$(top_srcdir)/regress/core/azimuth \
 	$(top_srcdir)/regress/core/bestsrid \
 	$(top_srcdir)/regress/core/binary \
