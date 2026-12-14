@@ -60,6 +60,7 @@ Datum RASTER_setGDALOpenOptions(PG_FUNCTION_ARGS);
 
 /* warp a raster using GDAL Warp API */
 Datum RASTER_GDALWarp(PG_FUNCTION_ARGS);
+Datum RASTER_ResampleToGrid(PG_FUNCTION_ARGS);
 
 static void
 rtpg_gdal_close_input(GDALDatasetH dataset, VSILFILE *vsi_file)
@@ -1350,4 +1351,64 @@ rtpg_gdal_set_cpl_debug(bool value, void *extra)
 	/* Hook up the GDAL error handlers to PgSQL elog() */
 	CPLSetErrorHandler(value ? ogrErrorHandler : NULL);
 	CPLSetCurrentErrorHandlerCatchDebug(value);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_ResampleToGrid);
+Datum
+RASTER_ResampleToGrid(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *input = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	rt_pgraster *ref =
+	    (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(1), 0, sizeof(struct rt_raster_serialized_t));
+	rt_raster raster = rt_raster_deserialize(input, FALSE);
+	rt_raster grid = rt_raster_deserialize(ref, TRUE);
+	rt_raster result;
+	rt_pgraster *output;
+	int src_srid, dst_srid;
+	char *src_srs = NULL, *dst_srs = NULL;
+	char *algorithm;
+	double max_err = PG_GETARG_FLOAT8(3);
+
+	if (!raster || !grid)
+		elog(ERROR, "ST_ResampleToGrid: Could not deserialize raster");
+	if (rt_raster_is_empty(grid))
+		elog(ERROR, "ST_ResampleToGrid: Reference raster dimensions must be positive");
+	if (rt_raster_is_empty(raster) || !rt_raster_get_num_bands(raster))
+		elog(ERROR, "ST_ResampleToGrid: Source raster must have pixels and at least one band");
+	if (!isfinite(max_err) || max_err < 0)
+		elog(ERROR, "ST_ResampleToGrid: Maximum error must be finite and nonnegative");
+
+	src_srid = rt_raster_get_srid(raster);
+	dst_srid = rt_raster_get_srid(grid);
+	if (src_srid != dst_srid)
+	{
+		if (src_srid == SRID_UNKNOWN || dst_srid == SRID_UNKNOWN)
+			elog(ERROR, "ST_ResampleToGrid: Both SRIDs must be known to reproject");
+		src_srs = rtpg_getSR(src_srid);
+		dst_srs = rtpg_getSR(dst_srid);
+		if (!src_srs || !dst_srs)
+			elog(ERROR, "ST_ResampleToGrid: Could not resolve source or reference SRID");
+	}
+
+	algorithm = rtpg_trim(rtpg_strtoupper(text_to_cstring(PG_GETARG_TEXT_PP(2))));
+	result =
+	    rt_raster_gdal_warp_to_grid(raster, grid, src_srs, dst_srs, rt_util_gdal_resample_alg(algorithm), max_err);
+	for (uint16_t i = 0; i < rt_raster_get_num_bands(raster); i++)
+		rt_band_destroy(rt_raster_get_band(raster, i));
+	rt_raster_destroy(raster);
+	rt_raster_destroy(grid);
+	PG_FREE_IF_COPY(input, 0);
+	PG_FREE_IF_COPY(ref, 1);
+	if (!result)
+		elog(ERROR, "ST_ResampleToGrid: Could not warp raster to reference grid");
+
+	rt_raster_set_srid(result, dst_srid);
+	output = rt_raster_serialize(result);
+	for (uint16_t i = 0; i < rt_raster_get_num_bands(result); i++)
+		rt_band_destroy(rt_raster_get_band(result, i));
+	rt_raster_destroy(result);
+	if (!output)
+		PG_RETURN_NULL();
+	SET_VARSIZE(output, output->size);
+	PG_RETURN_POINTER(output);
 }

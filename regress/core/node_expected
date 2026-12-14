@@ -2,3 +2,18 @@ t1|SRID=10;MULTILINESTRING((0 0,5 0),(5 -5,5 0),(5 0,10 0),(5 0,5 5))
 t2|SRID=10;MULTILINESTRING((0 0,8 0),(8 0,10 0,15 0,20 0),(20 0,25 0))
 t3|SRID=10;MULTILINESTRING((0 0,5 5),(5 5,10 10,0 10,5 5),(5 5,10 0))
 t4|SRID=10;MULTILINESTRING((0 0 0,5 5 4.5),(5 5 4.5,10 10 10,0 10 5,5 5 4.5),(5 5 4.5,10 0 3))
+bow|t|t|t
+duplicate|t|t|t
+junction|t|t|t
+loop|t|t|t
+overlap|t|t|t
+ring|t|t|t
+spike|t|t|t
+crossing|t|t|3|3857
+collapse|LINESTRING EMPTY
+collapsed-z|LINESTRING Z EMPTY|3|3857
+mixed|MULTILINESTRING|t|t
+empty|MULTILINESTRING EMPTY
+ERROR:  Expected a LineString or MultiLineString
+ERROR:  Measured lines are not supported by ST_MakeSimple
+ERROR:  ST_MakeSimple requires finite coordinates
