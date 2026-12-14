@@ -130,6 +130,8 @@ topology_upgrade.sql: ../postgis/common_before_upgrade.sql topology_before_upgra
 	cat $^ | $(PERL) -pe "s/\@POSTGIS_UPGRADE_EXTENSION\@/postgis_topology/g" >> $@
 	echo "COMMIT;" >> $@
 
+topology_after_upgrade.sql: sql/topogeometry/geometry_search_path.sql.in
+
 topology.sql: \
 	sql/cleanup/DropOrphanedTopoGeometries.sql.in \
 	sql/cleanup/RemoveUnusedPrimitives.sql.in \
@@ -164,9 +166,11 @@ topology.sql: \
 	sql/manage/ValidateTopologyRelation.sql.in \
 	sql/manage/ValidateTopologyPrecision.sql.in \
 	sql/manage/ValidateTopology.sql.in \
+	sql/topogeometry/IsValid.sql.in \
 	sql/topoelement/topoelement_agg.sql.in \
 	sql/topogeometry/type.sql.in \
 	sql/topogeometry/extent.sql.in \
+	sql/topogeometry/geometry_search_path.sql.in \
 	sql/topogeometry/totopogeom.sql.in \
 	sql/topogeometry/cleartopogeom.sql.in \
 	sql/topogeometry/topogeom_edit.sql.in \

@@ -140,3 +140,28 @@ EXECUTE t2994_load_geom('t2994_load4326', 'SRID=4326;POINT(0 0)'::geometry);
 DEALLOCATE t2994_load_geom;
 SELECT 't2994.load.nodes', count(*) FROM t2994_load4326.node;
 SELECT NULL FROM topology.DropTopology('t2994_load4326');
+
+-- #2862: A deferred foreign-key failure rolls back a batch on a populated topology.
+SELECT NULL FROM topology.CreateTopology('t2862_batch');
+SELECT topology.TopoGeo_LoadGeometry('t2862_batch', 'POLYGON((0 0,10 0,10 10,0 10,0 0))');
+CREATE TEMP TABLE t2862_input (geom geometry);
+INSERT INTO t2862_input VALUES
+  ('LINESTRING(0 5,10 5)'),
+  ('POLYGON((20 0,23 0,23 3,20 3,20 0))');
+BEGIN;
+SET CONSTRAINTS t2862_batch.face_exists, t2862_batch.left_face_exists, t2862_batch.right_face_exists DEFERRED;
+SELECT topology.TopoGeo_LoadGeometry('t2862_batch', geom) FROM t2862_input;
+SELECT 'batch-before-commit', count(*) FROM t2862_batch.face WHERE face_id > 0;
+UPDATE t2862_batch.edge_data SET left_face = 99999
+WHERE edge_id = (SELECT max(edge_id) FROM t2862_batch.edge_data);
+COMMIT;
+SELECT 'batch-rolled-back', count(*) FROM t2862_batch.face WHERE face_id > 0;
+SELECT 'unexpected invalidity', * FROM topology.ValidateTopology('t2862_batch');
+BEGIN;
+SET CONSTRAINTS t2862_batch.face_exists, t2862_batch.left_face_exists, t2862_batch.right_face_exists DEFERRED;
+SELECT topology.TopoGeo_LoadGeometry('t2862_batch', geom) FROM t2862_input;
+COMMIT;
+SELECT 'batch-committed', count(*) FROM t2862_batch.face WHERE face_id > 0;
+SELECT 'unexpected invalidity', * FROM topology.ValidateTopology('t2862_batch');
+DROP TABLE t2862_input;
+SELECT NULL FROM topology.DropTopology('t2862_batch');

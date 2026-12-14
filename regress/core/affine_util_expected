@@ -1,0 +1,25 @@
+six coefficient constructor|POINT(7 13)
+twelve coefficient constructor|POINT Z (12 19 29)
+compose outer after inner|POINT(12 4)
+noncommuting round trip|POINT(2 3)
+translate appends|POINT(18 26)
+scale appends|POINT(22 66)
+shear|POINT(13 22)
+rotation|POINT(0 1)
+fit point pair translation|POINT(12 22)
+fit two line controls|POINT(2 26)
+fit three line controls|POINT(9 16)
+3D affine inverse preserves M and SRID|SRID=4326;POINT(1 2 3 99)
+ERROR:  Cannot invert a singular affine transform
+ERROR:  Source controls must be non-collinear
+ERROR:  Source controls must be distinct
+ERROR:  Control geometries must have the same SRID
+ERROR:  Control geometries must not be empty
+ERROR:  ST_AffineCalculate requires 2D controls
+ERROR:  Paired lines must have two or three corresponding control points
+fitted shear|POINT(5 5)
+extreme scales|2|t
+ERROR:  Control coordinates must be finite
+ERROR:  Control coordinates must be finite
+ERROR:  Affine coefficients must be finite
+ERROR:  Cannot invert a singular affine transform

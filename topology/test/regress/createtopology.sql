@@ -34,6 +34,31 @@ SELECT topology.AddNode('2d', 'POINTM(0 0 0)');
 SELECT topology.AddNode('2d', 'POINT(1 1 1)');
 SELECT topology.AddNode('2d', 'POINT(2 2)');
 
+-- Face references are immediate by default.
+INSERT INTO "2d".node(node_id, containing_face, geom)
+VALUES (100, 100, 'POINT(3 3)');
+
+-- Opt into deferral within a transaction. Insert the referenced face last.
+BEGIN;
+SET CONSTRAINTS "2d".face_exists, "2d".left_face_exists, "2d".right_face_exists DEFERRED;
+INSERT INTO "2d".node(node_id, containing_face, geom)
+VALUES (100, 100, 'POINT(3 3)');
+INSERT INTO "2d".edge(edge_id, start_node, end_node, next_left_edge, next_right_edge,
+                      left_face, right_face, geom)
+VALUES (100, 100, 100, 100, -100, 100, 101, 'LINESTRING(3 3,4 3,3 3)');
+INSERT INTO "2d".face(face_id) VALUES (100), (101);
+COMMIT;
+SELECT 'deferred-faces', n.containing_face, e.left_face, e.right_face
+FROM "2d".edge AS e JOIN "2d".node AS n ON n.node_id = e.start_node;
+
+-- A missing face still fails at commit.
+BEGIN;
+SET CONSTRAINTS "2d".face_exists DEFERRED;
+INSERT INTO "2d".node(node_id, containing_face, geom)
+VALUES (101, 102, 'POINT(5 5)');
+COMMIT;
+SELECT 'missing-face-rolled-back', count(*) FROM "2d".node WHERE node_id = 101;
+
 SELECT topology.DropTopology('2d');
 SELECT topology.DropTopology('2d.2');
 SELECT topology.DropTopology('2dLarge');

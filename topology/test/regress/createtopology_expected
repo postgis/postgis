@@ -22,6 +22,10 @@ ERROR:  Column has Z dimension but geometry does not
 ERROR:  Geometry has M dimension but column does not
 ERROR:  Geometry has Z dimension but column does not
 3
+ERROR:  insert or update on table "node" violates foreign key constraint "face_exists"
+deferred-faces|100|100|101
+ERROR:  insert or update on table "node" violates foreign key constraint "face_exists"
+missing-face-rolled-back|0
 Topology '2d' dropped
 Topology '2d.2' dropped
 Topology '2dLarge' dropped

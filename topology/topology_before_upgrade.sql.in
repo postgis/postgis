@@ -166,12 +166,19 @@ END;
 $$ LANGUAGE plpgsql;
 
 
--- These are functions where the argument names may have changed  --
--- so have to be dropped before upgrade can happen for 9.0+ --
--- argument names changed --
--- we might want to take toTopoGeom one out before release since
--- I don't think too many people installed the bad name
-SELECT _postgis_drop_function_by_signature('topology.toTopoGeom(Geometry, varchar, int, float8)', 'xxx');
+-- Keep the current signature and its dependents. Only rename old versions
+-- with incompatible parameter names before replacing their definition.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc
+    WHERE oid = pg_catalog.to_regprocedure('topology.toTopoGeom(geometry, varchar, integer, float8)')
+      AND proargnames IS DISTINCT FROM ARRAY['ageom', 'atopology', 'alayer', 'atolerance']::text[]
+  ) THEN
+    PERFORM _postgis_drop_function_by_signature('topology.toTopoGeom(geometry, varchar, integer, float8)', 'xxx');
+  END IF;
+END;
+$$;
 
 -- Removed in 2.2.0 when topology API moved to liblwgeom
 SELECT _postgis_drop_function_by_signature('topology._ST_RemEdgeCheck(varchar, integer, integer, integer, integer)', '2.2.0');

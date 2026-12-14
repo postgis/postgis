@@ -1,4 +1,5 @@
 t
+NOTICE:  AddEdge has been deprecated since PostGIS 3.5.0. Use TopoGeo_AddLineString instead.
 e1|1
 e*1|1
 ERROR:  Edge intersects (not on endpoints) with existing edge 1 at or near point POINT(1 0)

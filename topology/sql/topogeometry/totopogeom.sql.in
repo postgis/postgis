@@ -18,15 +18,18 @@
 --  See http://trac.osgeo.org/postgis/ticket/1017
 --
 -- }{
-CREATE OR REPLACE FUNCTION topology.toTopoGeom(ageom Geometry, atopology varchar, alayer int, atolerance float8 DEFAULT -1)
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.toTopoGeom(ageom Geometry, atopology varchar, alayer int, atolerance float8, allow_primitive_creation boolean)
   RETURNS topology.TopoGeometry
 AS
 $$
 DECLARE
   layer_info RECORD;
   topology_info RECORD;
-  tg topology.TopoGeometry;
+  tg_type integer;
   typ TEXT;
+  tolerance float8;
+  elements topology.TopoElementArray;
 BEGIN
 
   -- Get topology information
@@ -77,7 +80,7 @@ BEGIN
         'Layer "%" of topology "%" is %, cannot hold a collection feature.',
         layer_info.layer_id, topology_info.name, layer_info.typename;
     END IF;
-    tg := topology.CreateTopoGeom(atopology, 4, alayer);
+    tg_type := 4;
   ELSIF typ = 'POINT' OR typ = 'MULTIPOINT' THEN -- puntal
     --  A point can go in puntal or collection layer
     IF layer_info.feature_type != 4 and layer_info.feature_type != 1 THEN
@@ -85,7 +88,7 @@ BEGIN
         'Layer "%" of topology "%" is %, cannot hold a puntal feature.',
         layer_info.layer_id, topology_info.name, layer_info.typename;
     END IF;
-    tg := topology.CreateTopoGeom(atopology, 1, alayer);
+    tg_type := 1;
   ELSIF typ = 'LINESTRING' or typ = 'MULTILINESTRING' THEN -- lineal
     --  A line can go in lineal or collection layer
     IF layer_info.feature_type != 4 and layer_info.feature_type != 2 THEN
@@ -93,7 +96,7 @@ BEGIN
         'Layer "%" of topology "%" is %, cannot hold a lineal feature.',
         layer_info.layer_id, topology_info.name, layer_info.typename;
     END IF;
-    tg := topology.CreateTopoGeom(atopology, 2, alayer);
+    tg_type := 2;
   ELSIF typ = 'POLYGON' OR typ = 'MULTIPOLYGON' THEN -- areal
     --  An area can go in areal or collection layer
     IF layer_info.feature_type != 4 and layer_info.feature_type != 3 THEN
@@ -101,21 +104,62 @@ BEGIN
         'Layer "%" of topology "%" is %, cannot hold an areal feature.',
         layer_info.layer_id, topology_info.name, layer_info.typename;
     END IF;
-    tg := topology.CreateTopoGeom(atopology, 3, alayer);
+    tg_type := 3;
   ELSE
       -- Should never happen
       RAISE EXCEPTION
         'Unsupported feature type %', typ;
   END IF;
 
-  tg := topology.toTopoGeom(ageom, tg, atolerance);
+  IF allow_primitive_creation THEN
+    RETURN topology.toTopoGeom(ageom, topology.CreateTopoGeom(atopology, tg_type, alayer), atolerance);
+  END IF;
 
-  RETURN tg;
+  IF atolerance < 0 AND atolerance != -1 THEN
+    RAISE EXCEPTION 'Tolerance must be -1 or >=0';
+  END IF;
+
+  -- Use the same whole-input tolerance and component snapping as the
+  -- regular conversion. Resolve every component before allocating an ID.
+  IF atolerance = -1 THEN
+    tolerance := topology._st_mintolerance(topology_info.name, ageom);
+  ELSE
+    tolerance := atolerance;
+  END IF;
+
+  SELECT array_agg(DISTINCT ARRAY[f.primitive, d.dims + 1])
+    INTO elements
+    FROM (
+      SELECT gd.geom, ST_Dimension(gd.geom) AS dims
+      FROM ST_Dump(ageom) AS gd
+      WHERE NOT ST_IsEmpty(gd.geom)
+    ) AS d
+    CROSS JOIN LATERAL (
+      SELECT topology._TopoGeo_AddPoint(atopology, d.geom, tolerance, false)
+        WHERE d.dims = 0
+      UNION ALL
+      SELECT topology._TopoGeo_AddLineString(atopology, d.geom, tolerance, -1, atolerance = -1, false)
+        WHERE d.dims = 1
+      UNION ALL
+      SELECT topology._TopoGeo_AddPolygon(atopology, d.geom, tolerance, atolerance = -1, false)
+        WHERE d.dims = 2
+    ) AS f(primitive);
+
+  RETURN topology.CreateTopoGeom(atopology, tg_type, alayer, COALESCE(elements, '{{0,0}}'));
 
 END
 $$
 LANGUAGE 'plpgsql' VOLATILE STRICT;
 -- }
+
+-- Availability: 2.0.0
+CREATE OR REPLACE FUNCTION topology.toTopoGeom(ageom Geometry, atopology varchar, alayer int, atolerance float8 DEFAULT -1)
+  RETURNS topology.TopoGeometry
+AS
+$$
+  SELECT topology.toTopoGeom($1, $2, $3, $4, true);
+$$
+LANGUAGE 'sql' VOLATILE STRICT;
 
 -- {
 --  Convert a simple geometry to a topologically-defined one

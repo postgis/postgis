@@ -1222,6 +1222,45 @@ BEGIN
 END;
 $$;
 
+DO $face_constraint_checks$
+BEGIN
+  IF (SELECT count(*)
+      FROM pg_catalog.pg_constraint
+      WHERE conrelid IN ('upgrade_edge_triggers.node'::regclass,
+                        'upgrade_edge_triggers.edge_data'::regclass)
+        AND conname IN ('face_exists', 'left_face_exists', 'right_face_exists')
+        AND contype = 'f' AND condeferrable AND NOT condeferred AND convalidated) <> 3 THEN
+    RAISE EXCEPTION 'standard face foreign keys did not become initially immediate and deferrable';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+                 WHERE conrelid = 'upgrade_test.node'::regclass
+                   AND conname = 'face_exists' AND contype = 'c') THEN
+    RAISE EXCEPTION 'custom face_exists constraint changed during topology upgrade';
+  END IF;
+END
+$face_constraint_checks$;
+
+-- Load the referencing rows first, just as on a newly created topology.
+-- COMMIT checks all three references against the faces inserted last.
+BEGIN;
+SET CONSTRAINTS upgrade_edge_triggers.face_exists,
+                upgrade_edge_triggers.left_face_exists,
+                upgrade_edge_triggers.right_face_exists DEFERRED;
+INSERT INTO upgrade_edge_triggers.node(node_id, containing_face, geom)
+VALUES (200, 200, 'POINT(2 2)');
+INSERT INTO upgrade_edge_triggers.edge(edge_id, start_node, end_node,
+                                       next_left_edge, next_right_edge,
+                                       left_face, right_face, geom)
+VALUES (200, 100, 101, -200, 200, 200, 201, 'LINESTRING(0 0,1 0)');
+INSERT INTO upgrade_edge_triggers.face(face_id) VALUES (200), (201);
+COMMIT;
+
+-- Leave the existing nodes for the edge trigger tests.
+DELETE FROM upgrade_edge_triggers.edge_data WHERE edge_id = 200;
+DELETE FROM upgrade_edge_triggers.node WHERE node_id = 200;
+DELETE FROM upgrade_edge_triggers.face WHERE face_id IN (200, 201);
+
 DO $edge_trigger_upgrade$
 DECLARE
 	inserted_edge_id bigint;

@@ -10,24 +10,24 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
--- This function finds primitives intersecting a bounding box
--- that are not used in the definition of TopoGeometry objects
--- and remove them all.
---
--- Returns number of deleted primitives
---
--- Changed: 3.6.0 uses bigint for IDs
--- Replaces removeunusedprimitives(text, geometry) deprecated in 3.6.0
-CREATE OR REPLACE FUNCTION topology.RemoveUnusedPrimitives(
+-- Shared edge deletion and optional cleanup of unused nodes.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._RemoveEdges(
   atopology text,
-  bbox GEOMETRY DEFAULT NULL
+  bbox geometry,
+  edge_ids bigint[],
+  skip_protected boolean
 )
-RETURNS BIGINT AS
+RETURNS TABLE(primitives_removed bigint, kept_face_ids bigint[], retired_face_ids bigint[])
+AS
 $BODY$
 DECLARE
   topo topology.topology;
+  postgis_schema name;
+  rejected_edge bigint;
+  passes bigint;
   deletedNodes INT := 0;
-  deletedEdges INT := 0;
+  deletedEdges BIGINT := 0;
   deletedNodesDeg2 INT := 0;
   sql TEXT;
   rec RECORD;
@@ -35,7 +35,7 @@ DECLARE
   edge2 BIGINT;
   removedNode BIGINT;
   ok BOOLEAN;
-  fixedLinks INT := 0;
+  fixedLinks BIGINT := 0;
   mergedFaces BIGINT[];
   moreMergedFaces BIGINT[];
 BEGIN
@@ -45,14 +45,58 @@ BEGIN
     RAISE EXCEPTION 'Could not find topology "%"', atopology;
   END IF;
 
-  RAISE NOTICE 'Removing unused edges';
+  IF edge_ids IS NULL THEN
+    RAISE NOTICE 'Removing unused edges';
+  ELSE
+    IF cardinality(edge_ids) = 0 THEN
+      primitives_removed := 0;
+      RETURN NEXT;
+      RETURN;
+    END IF;
+
+    IF EXISTS (SELECT FROM unnest(edge_ids) AS requested(id) WHERE id IS NULL OR id <= 0) THEN
+      RAISE EXCEPTION 'Edge IDs must be positive and non-null';
+    END IF;
+
+    IF current_setting('transaction_isolation') NOT IN ('read committed', 'read uncommitted') THEN
+      RAISE EXCEPTION 'RemoveEdges requires READ COMMITTED transaction isolation';
+    END IF;
+
+    -- Keep primitive and relation writes out between checks and mutation.
+    EXECUTE format(
+      'LOCK TABLE %1$I.edge_data, %1$I.node, %1$I.face, %1$I.relation IN SHARE ROW EXCLUSIVE MODE',
+      topo.name
+    );
+
+    -- In skip mode, distinguish absent IDs from edges protected by a
+    -- TopoGeometry before the protection predicates filter the candidate set.
+    IF skip_protected THEN
+      EXECUTE format(
+        'SELECT requested.id
+         FROM unnest($1) AS requested(id)
+         WHERE NOT EXISTS (
+           SELECT FROM %1$I.edge_data e WHERE e.edge_id = requested.id
+         )
+         ORDER BY requested.id
+         LIMIT 1',
+        topo.name
+      ) INTO rejected_edge USING edge_ids;
+      IF rejected_edge IS NOT NULL THEN
+        RAISE EXCEPTION 'Edge % does not exist', rejected_edge;
+      END IF;
+    END IF;
+  END IF;
+
+  SELECT n.nspname INTO postgis_schema
+  FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+  WHERE t.oid = pg_typeof(bbox);
 
   RAISE DEBUG 'Determining edges not referenced by linear TopoGeoms';
   -- Delete edges not used in non-hierarchical TopoGeometry
   -- from linear typed layers
   sql := format(
     $$
-      CREATE TEMPORARY TABLE deleted_edges AS
+      CREATE TEMPORARY TABLE _postgis_deleted_edges AS
       SELECT
         edge_id::int8,
         next_right_edge::int8,
@@ -62,7 +106,8 @@ BEGIN
         start_node::int8,
         end_node::int8
       FROM %1$I.edge_data e
-      WHERE ( $1 IS NULL OR ST_Intersects(geom, $1) )
+      WHERE ( $1 IS NULL OR %2$I.ST_Intersects(geom, $1) )
+      AND ( $3 IS NULL OR e.edge_id = ANY($3) )
       AND NOT EXISTS (
         SELECT 1
         FROM %1$I.relation r, topology.layer l
@@ -74,14 +119,15 @@ BEGIN
         AND r.element_id in ( e.edge_id, -e.edge_id )
       )
     $$,
-    topo.name
+    topo.name,
+    postgis_schema
   );
   --RAISE DEBUG 'SQL: %', sql;
-  EXECUTE sql USING bbox, topo.id;
+  EXECUTE sql USING bbox, topo.id, edge_ids;
   GET DIAGNOSTICS fixedLinks = ROW_COUNT;
   RAISE DEBUG 'Found % edges not referenced by linear TopoGeoms', fixedLinks;
 
-  -- remove from deleted_edges the edges binding
+  -- remove from _postgis_deleted_edges the edges binding
   -- faces that individually (not both) take part
   -- of the definition of an areal TopoGeometry
   RAISE DEBUG 'Determining edges not binding areal TopoGeoms';
@@ -96,7 +142,7 @@ BEGIN
         FROM
           topology.layer l,
           %1$I.relation r,
-          pg_temp.deleted_edges de
+          pg_temp._postgis_deleted_edges de
         WHERE l.topology_id = %2$L
         AND l.child_id IS NULL -- non-hierarchical layer
         AND l.feature_type IN (3, 4) -- areal or mixed layer
@@ -108,7 +154,7 @@ BEGIN
         HAVING count(DISTINCT r.element_id) != 2
       )
       --SELECT * FROM breaking_merges
-      DELETE FROM pg_temp.deleted_edges de
+      DELETE FROM pg_temp._postgis_deleted_edges de
       WHERE edge_id IN (
         SELECT edge_id FROM breaking_merges
       )
@@ -125,12 +171,30 @@ BEGIN
   --END LOOP;
 
 
+  IF edge_ids IS NOT NULL THEN
+    -- Adjacent faces must have identical areal membership for every removed
+    -- edge. This also covers transitive merges and the unbounded face.
+    ALTER TABLE pg_temp._postgis_deleted_edges ADD PRIMARY KEY (edge_id);
+    IF NOT skip_protected THEN
+      SELECT requested.id INTO rejected_edge
+      FROM unnest(edge_ids) AS requested(id)
+      WHERE NOT EXISTS (
+        SELECT FROM pg_temp._postgis_deleted_edges de WHERE de.edge_id = requested.id
+      )
+      ORDER BY requested.id
+      LIMIT 1;
+      IF FOUND THEN
+        RAISE EXCEPTION 'Edge % is missing or needed by a TopoGeometry', rejected_edge;
+      END IF;
+    END IF;
+  END IF;
+
   RAISE DEBUG 'Deleting unused edges';
   sql := format(
     $$
       DELETE FROM %1$I.edge_data e
       WHERE e.edge_id IN (
-        SELECT edge_id FROM pg_temp.deleted_edges
+        SELECT edge_id FROM pg_temp._postgis_deleted_edges
       )
     $$,
     topo.name
@@ -140,6 +204,7 @@ BEGIN
   RAISE DEBUG 'Deleted % unused edges', deletedEdges;
 
 
+  -- A boundary walk can use each deleted edge in both directions.
   RAISE DEBUG 'Fixing broken next_right_edge links';
   sql := format(
     $$
@@ -159,7 +224,7 @@ BEGIN
           ELSE
             abs(ne.next_left_edge)
           END
-      FROM pg_temp.deleted_edges ne
+      FROM pg_temp._postgis_deleted_edges ne
       WHERE e.abs_next_right_edge = ne.edge_id
         AND e.next_right_edge !=
         CASE
@@ -173,6 +238,7 @@ BEGIN
     topo.name
   );
   --RAISE DEBUG 'SQL: %', sql;
+  passes := 0;
   LOOP
     EXECUTE sql;
     GET DIAGNOSTICS fixedLinks = ROW_COUNT;
@@ -184,6 +250,10 @@ BEGIN
     IF fixedLinks = 0 THEN
       RAISE DEBUG 'No (more) broken next_right_edge links';
       EXIT;
+    END IF;
+    passes := passes + 1;
+    IF edge_ids IS NOT NULL AND passes > 2 * deletedEdges THEN
+      RAISE EXCEPTION 'Invalid edge linking in topology "%"', topo.name;
     END IF;
     RAISE DEBUG 'Updated % broken next_right_edge links', fixedLinks;
   END LOOP;
@@ -207,11 +277,11 @@ BEGIN
           ELSE
             abs(ne.next_left_edge)
           END
-      FROM pg_temp.deleted_edges ne
+      FROM pg_temp._postgis_deleted_edges ne
       WHERE e.abs_next_left_edge = ne.edge_id
         -- Avoid updating records which do not need
         -- to be updated (alternatively we could DELETE
-        -- those records from deleted_edges before next iteration)
+        -- those records from _postgis_deleted_edges before next iteration)
         AND e.next_left_edge !=
         CASE
         WHEN e.next_left_edge = ne.edge_id THEN
@@ -224,6 +294,7 @@ BEGIN
     topo.name
   );
   --RAISE DEBUG 'SQL: %', sql;
+  passes := 0;
   LOOP
     EXECUTE sql;
     GET DIAGNOSTICS fixedLinks = ROW_COUNT;
@@ -236,8 +307,24 @@ BEGIN
       RAISE DEBUG 'No (more) broken next_left_edge links found';
       EXIT;
     END IF;
+    passes := passes + 1;
+    IF edge_ids IS NOT NULL AND passes > 2 * deletedEdges THEN
+      RAISE EXCEPTION 'Invalid edge linking in topology "%"', topo.name;
+    END IF;
     RAISE DEBUG 'Updated % broken next_left_edge links', fixedLinks;
   END LOOP;
+
+  IF edge_ids IS NOT NULL THEN
+    EXECUTE format(
+      'SELECT EXISTS (SELECT FROM %1$I.edge_data e
+        JOIN pg_temp._postgis_deleted_edges d
+          ON d.edge_id IN (e.abs_next_left_edge, e.abs_next_right_edge))',
+      topo.name
+    ) INTO ok;
+    IF ok THEN
+      RAISE EXCEPTION 'Invalid edge linking in topology "%"', topo.name;
+    END IF;
+  END IF;
 
   --
   -- Build arrays of faces to be merged
@@ -245,7 +332,7 @@ BEGIN
 
   RAISE DEBUG 'Building face merge sets';
 
-  CREATE TEMPORARY TABLE mergeable_faces AS
+  CREATE TEMPORARY TABLE _postgis_mergeable_faces AS
   WITH merges AS (
     SELECT
       DISTINCT
@@ -253,19 +340,19 @@ BEGIN
         LEAST(left_face, right_face),
         GREATEST(left_face, right_face)
       ]::int8[] faceset
-    FROM deleted_edges
+    FROM pg_temp._postgis_deleted_edges
     WHERE left_face != right_face
   )
   SELECT faceset
   FROM merges;
 
-  CREATE TEMPORARY TABLE merged_faces (keep BIGINT, merge BIGINT[]);
+  CREATE TEMPORARY TABLE _postgis_merged_faces (keep BIGINT, merge BIGINT[]);
 
   LOOP -- {
 
     -- Fetch next merge
-    DELETE FROM mergeable_faces
-    WHERE ctid = (SELECT ctid FROM mergeable_faces LIMIT 1)
+    DELETE FROM pg_temp._postgis_mergeable_faces
+    WHERE ctid = (SELECT ctid FROM pg_temp._postgis_mergeable_faces LIMIT 1)
     RETURNING faceset
     INTO mergedFaces;
     IF mergedFaces IS NULL THEN
@@ -276,7 +363,7 @@ BEGIN
 
     LOOP --{
       WITH deleted AS (
-        DELETE FROM mergeable_faces
+        DELETE FROM pg_temp._postgis_mergeable_faces
         WHERE faceset && mergedFaces
         RETURNING faceset
       ), flood_faces AS (
@@ -305,14 +392,14 @@ BEGIN
     mergedFaces := array_agg(distinct x ORDER BY x) FROM unnest(mergedFaces) x;
     RAISE DEBUG 'Storing merged faceset: %', mergedFaces;
 
-    INSERT INTO pg_temp.merged_faces VALUES (
+    INSERT INTO pg_temp._postgis_merged_faces VALUES (
       mergedFaces[1],
       array_remove(mergedFaces, mergedFaces[1])
     );
 
   END LOOP; --}
 
-  DROP TABLE pg_temp.mergeable_faces;
+  DROP TABLE pg_temp._postgis_mergeable_faces;
 
   --
   -- Fix face labels
@@ -323,7 +410,7 @@ BEGIN
     $$
       UPDATE %1$I.edge_data e
       SET left_face = mf.keep
-      FROM pg_temp.merged_faces mf
+      FROM pg_temp._postgis_merged_faces mf
       WHERE e.left_face != mf.keep
         AND e.left_face = ANY(mf.merge)
     $$,
@@ -339,7 +426,7 @@ BEGIN
     $$
       UPDATE %1$I.edge_data e
       SET right_face = mf.keep
-      FROM pg_temp.merged_faces mf
+      FROM pg_temp._postgis_merged_faces mf
       WHERE e.right_face != mf.keep
         AND e.right_face = ANY(mf.merge)
     $$,
@@ -356,7 +443,7 @@ BEGIN
     $$
       UPDATE %1$I.node n
       SET containing_face = mf.keep
-      FROM pg_temp.merged_faces mf
+      FROM pg_temp._postgis_merged_faces mf
       WHERE n.containing_face != mf.keep
       AND n.containing_face = ANY(mf.merge)
     $$,
@@ -377,12 +464,12 @@ BEGIN
       WITH merged_mbr AS (
         SELECT
           mf.keep,
-          ST_Envelope(
-            ST_Collect(
+          %2$I.ST_Envelope(
+            %2$I.ST_Collect(
               f.mbr
             )
           ) mbr
-        FROM pg_temp.merged_faces mf
+        FROM pg_temp._postgis_merged_faces mf
         JOIN %1$I.face f ON (
           f.face_id = mf.keep OR
           f.face_id = ANY( mf.merge )
@@ -395,7 +482,8 @@ BEGIN
       FROM merged_mbr m
       WHERE f.face_id = m.keep
     $$,
-    topo.name
+    topo.name,
+    postgis_schema
   );
   EXECUTE sql;
   GET DIAGNOSTICS fixedLinks = ROW_COUNT;
@@ -405,7 +493,7 @@ BEGIN
   sql := format(
     $$
       DELETE FROM %1$I.face
-      USING pg_temp.merged_faces mf
+      USING pg_temp._postgis_merged_faces mf
       WHERE face_id = ANY (mf.merge)
     $$,
     topo.name
@@ -425,7 +513,7 @@ BEGIN
     $$
       WITH deleted AS (
         DELETE FROM %1$I.relation r
-        USING topology.layer l, pg_temp.merged_faces mf
+        USING topology.layer l, pg_temp._postgis_merged_faces mf
         WHERE l.topology_id = %2$L
         AND l.feature_type IN (3, 4)
         AND l.child_id IS NULL
@@ -476,9 +564,9 @@ BEGIN
   sql := format(
     $$
       WITH unlinked_nodes AS (
-        SELECT start_node node_id FROM pg_temp.deleted_edges
+        SELECT start_node node_id FROM pg_temp._postgis_deleted_edges
           UNION
-        SELECT end_node FROM pg_temp.deleted_edges
+        SELECT end_node FROM pg_temp._postgis_deleted_edges
       ), isolated AS (
         SELECT node_id FROM unlinked_nodes
         EXCEPT SELECT start_node FROM %1$I.edge_data
@@ -493,13 +581,13 @@ BEGIN
             SELECT
               i.node_id,
               ARRAY[e.left_face, e.right_face] face_id
-            FROM isolated i, deleted_edges e
+            FROM isolated i, pg_temp._postgis_deleted_edges e
             WHERE e.start_node = i.node_id
               UNION
             SELECT
               i.node_id,
               ARRAY[e.left_face, e.right_face] face_id
-            FROM isolated i, deleted_edges e
+            FROM isolated i, pg_temp._postgis_deleted_edges e
             WHERE e.end_node = i.node_id
           ) foo
         ) bar
@@ -509,7 +597,7 @@ BEGIN
           inc.node_id,
           COALESCE(mf.keep, incident_faces[1]) face_id
         FROM incident_faces inc
-        LEFT JOIN pg_temp.merged_faces mf
+        LEFT JOIN pg_temp._postgis_merged_faces mf
           ON ( inc.incident_faces && mf.merge )
       )
       UPDATE %1$I.node n
@@ -524,6 +612,19 @@ BEGIN
   EXECUTE sql;
   GET DIAGNOSTICS fixedLinks = ROW_COUNT;
   RAISE DEBUG 'Isolated % nodes', fixedLinks;
+
+  IF edge_ids IS NOT NULL THEN
+    SELECT array_agg(m.keep ORDER BY retired.id), array_agg(retired.id ORDER BY retired.id)
+    INTO kept_face_ids, retired_face_ids
+    FROM pg_temp._postgis_merged_faces m
+    CROSS JOIN LATERAL unnest(m.merge) AS retired(id);
+
+    DROP TABLE pg_temp._postgis_deleted_edges;
+    DROP TABLE pg_temp._postgis_merged_faces;
+    primitives_removed := deletedEdges;
+    RETURN NEXT;
+    RETURN;
+  END IF;
 
   RAISE NOTICE 'Removed % unused edges', deletedEdges;
 
@@ -540,7 +641,7 @@ BEGIN
         n.node_id
       FROM
         %1$I.node n
-      WHERE ( $1 IS NULL OR ST_Intersects(n.geom, $1) )
+      WHERE ( $1 IS NULL OR %2$I.ST_Intersects(n.geom, $1) )
       AND n.containing_face IS NOT NULL
       AND NOT EXISTS (
         SELECT 1
@@ -553,7 +654,8 @@ BEGIN
         AND r.element_id = n.node_id
       )
     $$,
-    topo.name
+    topo.name,
+    postgis_schema
   );
   RAISE NOTICE 'Removing isolated nodes';
   FOR rec in EXECUTE sql USING bbox, topo.id
@@ -574,14 +676,14 @@ BEGIN
   -- by only one of them
   sql := format(
     $$
-      CREATE TEMPORARY TABLE heal_candidates AS
+      CREATE TEMPORARY TABLE _postgis_heal_candidates AS
       WITH
       unused_connected_nodes_in_bbox AS (
         SELECT
           n.node_id
         FROM %1$I.node n
         WHERE
-          ( $1 IS NULL OR ST_Intersects(n.geom, $1) )
+          ( $1 IS NULL OR %2$I.ST_Intersects(n.geom, $1) )
           AND n.containing_face IS NULL
 
           EXCEPT
@@ -640,25 +742,26 @@ BEGIN
       FROM removable_nodes_of_degree_2_in_bbox
       WHERE node_id NOT IN (SELECT node_id FROM breaking_heals)
     $$,
-    topo.name
+    topo.name,
+    postgis_schema
   );
   RAISE NOTICE 'Removing unneeded nodes of degree 2';
   EXECUTE sql USING bbox, topo.id;
-  ALTER TABLE pg_temp.heal_candidates ADD PRIMARY KEY (node_id);
+  ALTER TABLE pg_temp._postgis_heal_candidates ADD PRIMARY KEY (node_id);
 
   -- Bind the topology schema once so the indexed lookups below can reuse
   -- a plan while seeing the effects of earlier heals.
   EXECUTE format(
-    'CREATE TEMPORARY VIEW heal_edges AS
+    'CREATE TEMPORARY VIEW _postgis_heal_edges AS
      SELECT edge_id, start_node, end_node FROM %I.edge_data',
     topo.name
   );
 
-  FOR rec IN SELECT node_id FROM pg_temp.heal_candidates ORDER BY edges, node_id
+  FOR rec IN SELECT node_id FROM pg_temp._postgis_heal_candidates ORDER BY edges, node_id
   LOOP --{
     WITH incident_edges AS (
       SELECT edge_id, start_node, end_node
-      FROM pg_temp.heal_edges
+      FROM pg_temp._postgis_heal_edges
       WHERE start_node = rec.node_id OR end_node = rec.node_id
     )
     SELECT
@@ -673,7 +776,7 @@ BEGIN
       SELECT CASE WHEN e1.start_node = e2.end_node AND e1.end_node = e2.start_node
                        AND e2.end_node = rec.node_id
                   THEN NOT EXISTS (
-                    SELECT FROM pg_temp.heal_candidates WHERE node_id = e1.end_node
+                    SELECT FROM pg_temp._postgis_heal_candidates WHERE node_id = e1.end_node
                   )
                   ELSE false
              END AS swap
@@ -689,7 +792,7 @@ BEGIN
       -- TODO: replace ST_ModEdgeHeal loop with a faster direct deletion and healing
       removedNode := topology.ST_ModEdgeHeal(topo.name, edge1, edge2);
       IF removedNode <> rec.node_id AND NOT EXISTS (
-        SELECT FROM pg_temp.heal_candidates WHERE node_id = removedNode
+        SELECT FROM pg_temp._postgis_heal_candidates WHERE node_id = removedNode
       ) THEN
         RAISE EXCEPTION 'Healing of edges % and % was reported '
                         'to remove node % while we expected any of % instead',
@@ -707,12 +810,53 @@ BEGIN
   END LOOP; --}
   RAISE NOTICE 'Removed % unneeded nodes of degree 2', deletedNodesDeg2;
 
-  DROP VIEW pg_temp.heal_edges;
-  DROP TABLE pg_temp.heal_candidates;
-  DROP TABLE pg_temp.deleted_edges;
-  DROP TABLE pg_temp.merged_faces;
+  DROP VIEW pg_temp._postgis_heal_edges;
+  DROP TABLE pg_temp._postgis_heal_candidates;
+  DROP TABLE pg_temp._postgis_deleted_edges;
+  DROP TABLE pg_temp._postgis_merged_faces;
 
-  RETURN deletedEdges + deletedNodes + deletedNodesDeg2;
+  primitives_removed := deletedEdges + deletedNodes + deletedNodesDeg2;
+  RETURN NEXT;
 END;
 $BODY$ LANGUAGE 'plpgsql' VOLATILE;
+
+-- Changed: 3.6.0 uses bigint for IDs
+-- Replaces removeunusedprimitives(text, geometry) deprecated in 3.6.0
+CREATE OR REPLACE FUNCTION topology.RemoveUnusedPrimitives(
+  atopology text,
+  bbox geometry DEFAULT NULL
+)
+RETURNS bigint AS
+$BODY$
+  SELECT primitives_removed FROM topology._RemoveEdges(atopology, bbox, NULL, false)
+$BODY$ LANGUAGE sql VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.RemoveEdges(
+  atopology text,
+  edge_ids bigint[]
+)
+RETURNS TABLE(kept_face bigint, retired_face bigint)
+AS
+$BODY$
+  SELECT result.kept_face_ids[i], result.retired_face_ids[i]
+  FROM topology._RemoveEdges(atopology, NULL, edge_ids, false) AS result
+  CROSS JOIN LATERAL pg_catalog.generate_subscripts(result.retired_face_ids, 1) AS index(i)
+$BODY$ LANGUAGE sql VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp;
+
+-- Explicit opt-in variant. The two-argument function remains atomic.
+CREATE OR REPLACE FUNCTION topology.RemoveEdges(
+  atopology text,
+  edge_ids bigint[],
+  skip_protected boolean
+)
+RETURNS TABLE(kept_face bigint, retired_face bigint)
+AS
+$BODY$
+  SELECT result.kept_face_ids[i], result.retired_face_ids[i]
+  FROM topology._RemoveEdges(atopology, NULL, edge_ids, skip_protected) AS result
+  CROSS JOIN LATERAL pg_catalog.generate_subscripts(result.retired_face_ids, 1) AS index(i)
+$BODY$ LANGUAGE sql VOLATILE STRICT
+SET search_path = pg_catalog, pg_temp;
 

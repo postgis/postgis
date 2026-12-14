@@ -144,6 +144,7 @@ struct LWT_BE_TOPOLOGY_T {
 	double precision;
 	int hasZ;
 	bool usesLargeIDs;
+	bool primitives_read_only;
 	Oid geometryOID;
 };
 
@@ -508,6 +509,10 @@ cberror(const LWT_BE_DATA *be_in, const char *fmt, ...)
 	va_end(ap);
 }
 
+static void
+topology_primitives_required(void)
+{ lwpgerror("Geometry cannot be represented using only existing topology primitives"); }
+
 static bool
 split_tracker_reject_reentrant(const LWT_BE_TOPOLOGY *topo)
 {
@@ -525,6 +530,20 @@ split_tracker_reject_reentrant(const LWT_BE_TOPOLOGY *topo)
 		}
 	}
 	return false;
+}
+
+/*
+ * Resolve a component with the usual snapping code, but stop at the first
+ * write when toTopoGeom may only reuse primitives. Reject the request for
+ * a new edge ID here as well, since rolling back a write cannot undo nextval.
+ * The split tracker reports a backend error to its caller as before.
+ */
+static bool
+topology_write_rejected(const LWT_BE_TOPOLOGY *topo)
+{
+	if (topo->primitives_read_only)
+		topology_primitives_required();
+	return split_tracker_reject_reentrant(topo);
 }
 
 static void
@@ -783,6 +802,7 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 	topo->quoted_name = quote_identifier(topo->name);
 	topo->hasZ = 0;
 	topo->usesLargeIDs = false;
+	topo->primitives_read_only = false;
 
 	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 	if (isnull)
@@ -2776,7 +2796,7 @@ cb_insertNodes(const LWT_BE_TOPOLOGY *topo, LWT_ISO_NODE *nodes, uint64_t numele
 	StringInfo sql = &sqldata;
 	uint64_t i;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	initStringInfo(sql);
@@ -2842,7 +2862,7 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 	uint64_t i;
 	int needsEdgeIdReturn = 0;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -2915,7 +2935,7 @@ cb_insertFaces(const LWT_BE_TOPOLOGY *topo, LWT_ISO_FACE *faces, uint64_t numele
 	uint64_t i;
 	int needsFaceIdReturn = 0;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -2988,7 +3008,7 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3041,7 +3061,7 @@ cb_updateNodes(const LWT_BE_TOPOLOGY *topo,
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3091,7 +3111,7 @@ cb_updateNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_NODE *nodes, uint6
 	const char *sep = "";
 	const char *sep1 = ",";
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!fields)
@@ -3167,7 +3187,7 @@ cb_updateFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_FACE *faces, uint6
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return UINT64_MAX;
 
 	initStringInfo(sql);
@@ -3219,7 +3239,7 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 	const char *sep = "";
 	const char *sep1 = ",";
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!fields)
@@ -3405,7 +3425,7 @@ cb_deleteEdges(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *sel_edge, int se
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -3525,7 +3545,7 @@ cb_getNextEdgeId(const LWT_BE_TOPOLOGY *topo)
 	static const char nextval_oid_sql[] = "SELECT pg_catalog.nextval($1)";
 	static const char nextval_text_sql[] = "SELECT pg_catalog.nextval($1::regclass)";
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	if (!prepare_kept_plan(&lookup_plan, lookup_sql, 1, lookup_argtypes, topo->be_data))
@@ -3654,7 +3674,7 @@ cb_updateTopoGeomEdgeSplit(const LWT_BE_TOPOLOGY *topo,
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	initStringInfo(sql);
@@ -3795,7 +3815,7 @@ cb_updateTopoGeomFaceSplit(const LWT_BE_TOPOLOGY *topo,
 	int i, ntopogeoms;
 	const char *proj = "r.element_id, r.topogeo_id, r.layer_id, r.element_type";
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	POSTGIS_DEBUGF(1,
@@ -4374,7 +4394,7 @@ cb_updateTopoGeomFaceHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face1, LWT_ELE
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	POSTGIS_DEBUG(1, "cb_updateTopoGeomFaceHeal enter ");
@@ -4483,7 +4503,7 @@ cb_updateTopoGeomEdgeHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELE
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return 0;
 
 	/* delete old edges (not equal to new edge) from the
@@ -4857,7 +4877,7 @@ cb_deleteFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -4896,7 +4916,7 @@ cb_deleteNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t 
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 
-	if (split_tracker_reject_reentrant(topo))
+	if (topology_write_rejected(topo))
 		return -1;
 
 	initStringInfo(sql);
@@ -6762,6 +6782,9 @@ TopoGeo_AddPoint_impl(FunctionCallInfo fcinfo, bool topology_record)
 	if (!topo)
 		PG_RETURN_NULL();
 
+	if (PG_NARGS() > 3)
+		topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(3);
+
 	POSTGIS_DEBUG(1, "Calling lwt_AddPoint");
 	node_id = lwt_AddPoint(topo, pt, tol);
 	POSTGIS_DEBUG(1, "lwt_AddPoint returned");
@@ -7102,6 +7125,9 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 		return false;
 	}
 
+	if (allow_automatic && PG_NARGS() > 5)
+		topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(5);
+
 	/* Nothing to do if line is empty */
 	if (lwline_is_empty(ln))
 	{
@@ -7131,6 +7157,9 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 		};
 		elems = topogeo_addlinestring_exec(&exec_ctx);
 	}
+
+	if (topo->be_topo->primitives_read_only && *nelems_out == 0)
+		topology_primitives_required();
 
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 1);
@@ -7493,10 +7522,15 @@ TopoGeo_AddPolygon_impl(FunctionCallInfo fcinfo, bool topology_record)
 			PG_RETURN_NULL();
 		oldcontext = MemoryContextSwitchTo(newcontext);
 
+		if (PG_NARGS() > 4)
+			topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(4);
+
 		POSTGIS_DEBUG(1, "Calling lwt_AddPolygon");
 		automatic = tol == -1 || (PG_NARGS() > 3 && !PG_ARGISNULL(3) && PG_GETARG_BOOL(3));
 		elems = lwt_AddPolygonWithSnap(topo, pol, tol, &nelems, automatic);
 		POSTGIS_DEBUG(1, "lwt_AddPolygon returned");
+		if (topo->be_topo->primitives_read_only && nelems == 0 && !lwpoly_is_empty(pol))
+			topology_primitives_required();
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 1);
 		lwt_FreeTopology(topo);
