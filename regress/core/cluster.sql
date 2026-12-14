@@ -43,6 +43,17 @@ SELECT 't102', id, ST_ClusterDBSCAN(geom, eps := 0.8, minpoints := 4) OVER () fr
 /* minpoints = 3, but eps too small to form cluster on left */
 SELECT 't103', id, ST_ClusterDBSCAN(geom, eps := 0.6, minpoints := 3) OVER () from dbscan_inputs;
 
+-- Long lines with overlapping boxes. The second line starts 20 segments
+-- along the first. Their minimum distance is exactly three units.
+WITH lines AS (
+  SELECT id, ST_MakeLine(ST_Point(3 * (j + 20 * id), 4 * (j + 20 * id) + 5 * id) ORDER BY j) AS geom
+  FROM generate_series(0,2) id, generate_series(0,64) j GROUP BY id
+  UNION ALL
+  SELECT 3, ST_MakeLine(ST_Point(120,160)) FROM generate_series(0,64)
+)
+SELECT '#4057', id, ST_ClusterDBSCAN(geom, 3, 3) OVER w, ST_ClusterWithinWin(geom, 2.99) OVER w
+FROM lines WINDOW w AS (ORDER BY id) ORDER BY id;
+
 -- #3612
 SELECT '#3612a', ST_ClusterDBSCAN(foo1.the_geom, 20.1, 5)OVER()  As result
 							FROM ((SELECT geom  As the_geom

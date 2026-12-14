@@ -28,6 +28,8 @@
 #include "lwgeom_log.h"
 #include "lwgeom_geos.h"
 #include "lwunionfind.h"
+#include "lwtree.h"
+#include "measures.h"
 
 static const int STRTREE_NODE_CAPACITY = 10;
 
@@ -358,6 +360,53 @@ cluster_intersecting(GEOSGeometry** geoms, uint32_t num_geoms, GEOSGeometry*** c
 	return cluster_success;
 }
 
+/*
+ * The STRtree filters whole geometries. For overlapping line boxes the
+ * ordinary distance path can still compare every pair of segments. Index
+ * the query line lazily and keep only one candidate tree at a time.
+ */
+static double
+dbscan_distance(const LWGEOM *a, const LWGEOM *b, double eps, RECT_NODE **query)
+{
+	RECT_NODE *candidate;
+	POINTARRAY first_a, first_b;
+	DISTPTS dl;
+	double distance;
+
+	/* On short lines building the trees can cost more than the scan.
+	 * Disjoint boxes already use the fast path in lw_dist2d_recursive. */
+	if (a == b || a->type != LINETYPE || b->type != LINETYPE || ((const LWLINE *)a)->points->npoints < 64 ||
+	    ((const LWLINE *)b)->points->npoints < 64 || !gbox_overlaps_2d(lwgeom_get_bbox(a), lwgeom_get_bbox(b)))
+		return lwgeom_mindistance2d_tolerance(a, b, eps);
+
+	/* Lines often meet near the start. Check one node's worth of
+	 * segments before allocating either tree. The views borrow storage. */
+	first_a = *((const LWLINE *)a)->points;
+	first_b = *((const LWLINE *)b)->points;
+	first_a.npoints = FP_MIN(first_a.npoints, RECT_NODE_SIZE + 1);
+	first_b.npoints = FP_MIN(first_b.npoints, RECT_NODE_SIZE + 1);
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	dl.tolerance = eps;
+	lw_dist2d_ptarray_ptarray(&first_a, &first_b, &dl);
+	if (dl.distance <= eps)
+		return dl.distance;
+
+	if (!*query)
+		*query = rect_tree_from_lwgeom(a);
+	if (!*query)
+		return lwgeom_mindistance2d_tolerance(a, b, eps);
+
+	/* A line consisting only of zero-length segments has no tree. */
+	candidate = rect_tree_from_lwgeom(b);
+	if (!candidate)
+		return lwgeom_mindistance2d_tolerance(a, b, eps);
+
+	/* The tree calls lw_dist2d_seg_seg with the second leaf first. */
+	distance = rect_tree_distance_tree(candidate, *query, eps);
+	rect_tree_free(candidate);
+	return distance;
+}
+
 static int
 dbscan_update_context(GEOSSTRtree* tree, struct QueryContext* cxt, LWGEOM** geoms, uint32_t p, double eps)
 {
@@ -448,6 +497,7 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 
 	for (p = 0; p < num_geoms; p++)
 	{
+		RECT_NODE *query = NULL;
 		int rv = LW_SUCCESS;
 		if (lwgeom_is_empty(geoms[p]))
 			continue;
@@ -464,7 +514,7 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 
 			if (UF_find(uf, p) != UF_find(uf, q))
 			{
-				double mindist = lwgeom_mindistance2d_tolerance(geoms[p], geoms[q], eps);
+				double mindist = dbscan_distance(geoms[p], geoms[q], eps, &query);
 				if (mindist == FLT_MAX)
 				{
 					success = LW_FAILURE;
@@ -475,6 +525,7 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 					UF_union(uf, p, q);
 			}
 		}
+		rect_tree_free(query);
 	}
 
 	if (cxt.items_found)
@@ -533,6 +584,7 @@ union_dbscan_general(LWGEOM **geoms,
 
 	for (p = 0; p < num_geoms; p++)
 	{
+		RECT_NODE *query = NULL;
 		uint32_t num_neighbors = 0;
 		int rv;
 
@@ -570,7 +622,7 @@ union_dbscan_general(LWGEOM **geoms,
 					continue;
 			}
 
-			double mindist = lwgeom_mindistance2d_tolerance(geoms[p], geoms[q], eps);
+			double mindist = dbscan_distance(geoms[p], geoms[q], eps, &query);
 			if (mindist == FLT_MAX)
 			{
 				success = LW_FAILURE;
@@ -611,6 +663,7 @@ union_dbscan_general(LWGEOM **geoms,
 			}
 		}
 
+		rect_tree_free(query);
 		if (!success)
 			break;
 	}
