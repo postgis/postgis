@@ -6078,8 +6078,8 @@ _lwt_FaceByEdges(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numfaceedges)
 	return outg;
 }
 
-LWGEOM *
-lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
+static LWGEOM *
+_lwt_get_face_geometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid, bool shell_only)
 {
 	LWT_FACE_GEOM_BUFFERS buf = {0};
 	LWT_ISO_FACE *face;
@@ -6361,6 +6361,18 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 				direct_construction_failed = LW_TRUE;
 		}
 
+		/* For a valid face the unique counterclockwise minimal ring is
+		 * the shell. The complete polygon additionally needs hole checks. */
+		if (shell_only && !direct_construction_failed)
+		{
+			LWGEOM *shell = lwline_as_lwgeom(lwline_construct(topo->srid, NULL, face_rings[0]));
+			for (i = 1; i < face_ring_count; ++i)
+				ptarray_free(face_rings[i]);
+			lwfree(face_rings);
+			_lwt_release_face_geometry_buffers(&buf);
+			return shell;
+		}
+
 		if (!direct_construction_failed && face_ring_count > 1)
 		{
 			GBOX shell_box;
@@ -6498,6 +6510,35 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 	}
 
 	return outg;
+}
+
+LWGEOM *
+lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
+{ return _lwt_get_face_geometry(topo, faceid, false); }
+
+LWGEOM *
+lwt_GetFaceMaximalOuterRing(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
+{
+	LWGEOM *geom = _lwt_get_face_geometry(topo, faceid, true);
+	LWGEOM *shell = NULL;
+
+	if (!geom || geom->type == LINETYPE)
+		return geom;
+
+	/* The general polygonizer can return an empty geometry or multiple
+	 * polygons for a corrupt face. Match ST_ExteriorRing in this case. */
+	if (geom->type == POLYGONTYPE)
+	{
+		LWPOLY *poly = lwgeom_as_lwpoly(geom);
+		if (lwpoly_is_empty(poly))
+			shell = lwline_as_lwgeom(
+			    lwline_construct_empty(poly->srid, lwgeom_has_z(geom), lwgeom_has_m(geom)));
+		else
+			shell =
+			    lwline_as_lwgeom(lwline_construct(poly->srid, NULL, ptarray_clone_deep(poly->rings[0])));
+	}
+	lwgeom_free(geom);
+	return shell;
 }
 
 /*

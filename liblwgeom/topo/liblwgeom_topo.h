@@ -1476,6 +1476,9 @@ int lwt_GetFaceEdges(LWT_TOPOLOGY *topo, LWT_ELEMID face, LWT_ELEMID **edges);
  */
 LWGEOM *lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID face);
 
+/** Return the exterior ring of a bounded face, owned by the caller. */
+LWGEOM *lwt_GetFaceMaximalOuterRing(LWT_TOPOLOGY *topo, LWT_ELEMID face);
+
 /**
  * Return an interior point of a face without constructing its polygon.
  * The returned geometry is owned by the caller, or NULL on error.

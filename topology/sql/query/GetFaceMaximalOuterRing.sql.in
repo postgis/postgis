@@ -1,0 +1,17 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2021 Sandro Santilli <strk@kbt.io>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.GetFaceMaximalOuterRing(atopology varchar, aface bigint)
+RETURNS geometry
+AS 'MODULE_PATHNAME', 'GetFaceMaximalOuterRing'
+LANGUAGE 'c' STABLE;
