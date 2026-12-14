@@ -59,7 +59,7 @@
       <para><varname>geom_column</varname> is the name of the geometry or geography column to serialize. Passing <code>NULL</code> or <code>''</code> selects the first geometry or geography column in the row.</para>
       <para><varname>maxdecimaldigits</varname> reduces the maximum number of decimal places used in output (defaults to 9 when <code>NULL</code>).</para>
       <para><varname>pretty_bool</varname> adds line feeds between feature properties when <code>true</code> (defaults to <code>false</code> when <code>NULL</code>).</para>
-      <para><varname>id_column</varname> is the name of the column used for the feature <code>"id"</code> member. Passing <code>NULL</code> or <code>''</code> omits <code>"id"</code> and leaves all non-geometry columns in <code>"properties"</code>.</para>
+      <para><varname>id_column</varname> must identify a single column in the input row. Its value supplies the feature <code>"id"</code> member. Passing <code>NULL</code> or <code>''</code> omits <code>"id"</code> and leaves all non-geometry columns in <code>"properties"</code>.</para>
 
       <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
       <para>&Z_support;</para>

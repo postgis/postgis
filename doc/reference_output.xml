@@ -687,7 +687,7 @@ Conversely, passing the parameter will save column type lookups.
         </itemizedlist>
       </para>
 
-            <para>The <varname>id_column</varname> parameter is used to set the "id" member of the returned GeoJSON features. As per GeoJSON RFC, this SHOULD be used whenever a feature has a commonly used identifier, such as a primary key. When not specified, the produced features will not get an "id" member and any columns other than the geometry, including any potential keys, will just end up inside the feature’s "properties" member.</para>
+            <para>The <varname>id_column</varname> parameter is used to set the "id" member of the returned GeoJSON features. If a join returns multiple columns with that name, give them distinct aliases before selecting the identifier. As per GeoJSON RFC, this SHOULD be used whenever a feature has a commonly used identifier, such as a primary key. When not specified, the produced features will not get an "id" member and any columns other than the geometry, including any potential keys, will just end up inside the feature’s "properties" member.</para>
 
             <para>When the input record includes duplicate column names, the resulting "properties" object will contain repeated keys. <function>ST_AsGeoJSON</function> raises a warning in that case because PostgreSQL <type>jsonb</type> keeps only the last value for duplicate keys.</para>
 

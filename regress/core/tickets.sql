@@ -1740,6 +1740,16 @@ FROM (
                  (3, 'POINT(2 2)'::geometry)) AS t(id, geom)
 ) AS results ORDER BY id;
 
+-- The same identifier rules apply when assembling a collection.
+SELECT ST_AsGeoJSONAgg(t.*, 'id')
+FROM (SELECT 'a' AS id, 'b' AS id, ST_Point(1, 2) AS geom) AS t;
+
+SELECT '#5775.17', doc #>> '{features,0,id}', doc #>> '{features,0,properties,street_id}'
+FROM (
+    SELECT ST_AsGeoJSONAgg(t.*, 'id')::jsonb AS doc
+    FROM (SELECT 'a' AS id, 'b' AS street_id, ST_Point(1, 2) AS geom) AS t
+) AS result;
+
 SELECT '#5677',
  st_asewkt(st_normalize(
    st_union(

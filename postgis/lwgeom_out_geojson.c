@@ -361,6 +361,13 @@ composite_to_geojson(FunctionCallInfo fcinfo,
 		}
 		else if (is_id_column)
 		{
+			/* A join can expose two columns with the same name. Appending
+			 * both to the ID buffer would turn 1 and 2 into 12, or produce
+			 * invalid JSON for a pair of strings. */
+			if (id_column_found)
+				ereport(ERROR,
+					(errcode(ERRCODE_AMBIGUOUS_COLUMN),
+					 errmsg("Specified id column \"%s\" is ambiguous", id_column_name)));
 			id_column_found = true;
 
 			val = heap_getattr(tuple, i + 1, tupdesc, &isnull);
