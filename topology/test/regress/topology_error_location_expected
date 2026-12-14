@@ -6,4 +6,36 @@ n4|4
 NOTICE:  duplicate node: SQL/MM Spatial exception - coincident node at POINT(0 0)
 base_edge|1
 NOTICE:  crossing edge: SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(5 0)
+t
+1
+2
+t
+t
+closed|ok
+eastbound guard|ok
+identical|ok
+leading duplicates|ok
+one ULP|ok
+overlap after edge duplicate|ok
+overlap after input duplicate|ok
+overlap at input vertex|ok
+repeated vertex equal x|ok
+repeated vertex unequal x|ok
+reversed|ok
+ring|ok
+ring Z|ok
+rounded crossing|ok
+rounded crossing single shared node|ok
+rounded crossing two ULPs|ok
+rounded touch|ok
+rounded touch at stored vertex|ok
+rounded touch from above|ok
+shared overlap|ok
+signed zero|ok
+signed zero midpoint|ok
+touch|ok
+touch and overlap|ok
+two crossings guard|ok
+westbound guard|ok
+reported edge guard|ok
 dropped|t

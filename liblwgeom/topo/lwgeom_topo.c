@@ -550,55 +550,6 @@ _lwt_make_ring_pointarray(const LWT_RING_EDGE_IDS *ring, const LWT_ISO_EDGE *edg
 	return ring_points;
 }
 
-/*
- * Report a deterministic location for topology errors.
- * Normalize the intersection geometry so PointOnSurface is stable
- * across operand-order and platform differences.
- */
-static int
-_lwt_describe_intersection_point(const LWGEOM *g1, const LWGEOM *g2, char *buf, size_t bufsize)
-{
-	const POINT2D *p;
-	LWGEOM *isect;
-	LWGEOM *normalized;
-	LWGEOM *surface_pt;
-
-	isect = lwgeom_intersection(g1, g2);
-	if (!isect)
-		return 0;
-
-	normalized = lwgeom_clone_deep(isect);
-	lwgeom_free(isect);
-	if (!normalized)
-	{
-		return 0;
-	}
-	lwgeom_normalize(normalized);
-
-	surface_pt = lwgeom_pointonsurface(normalized);
-	lwgeom_free(normalized);
-	if (!surface_pt)
-	{
-		return 0;
-	}
-
-	if (!lwgeom_as_lwpoint(surface_pt))
-	{
-		return 0;
-	}
-	p = getPoint2d_cp(lwgeom_as_lwpoint(surface_pt)->point, 0);
-	if (!p)
-	{
-		lwgeom_free(surface_pt);
-		return 0;
-	}
-
-	snprintf(buf, bufsize, "POINT(%.15g %.15g)", p->x, p->y);
-	lwgeom_free(surface_pt);
-
-	return 1;
-}
-
 /*********************************************************************
  *
  * Backend iface
@@ -1386,8 +1337,24 @@ lwt_pt_on_segment_exact(const POINT2D *A1, const POINT2D *A2, const POINT2D *P)
 	return lwt_pt_in_extent(A1, A2, P);
 }
 
+static inline GBOX
+_lwt_segment_box(const POINT2D *a, const POINT2D *b)
+{
+	return (GBOX){.xmin = FP_MIN(a->x, b->x),
+		      .xmax = FP_MAX(a->x, b->x),
+		      .ymin = FP_MIN(a->y, b->y),
+		      .ymax = FP_MAX(a->y, b->y)};
+}
+
+static bool
+_lwt_box_meets_segment(const GBOX *box, const POINT2D *a, const POINT2D *b)
+{
+	return FP_MAX(a->x, b->x) >= box->xmin && FP_MIN(a->x, b->x) <= box->xmax && FP_MAX(a->y, b->y) >= box->ymin &&
+	       FP_MIN(a->y, b->y) <= box->ymax;
+}
+
 /**
- * How do the segment (P1,P2) and the segment (Q1,Q2) intersect?
+ * How do segments (P1,P2) and (Q1,Q2) with overlapping boxes intersect?
  *
  * The orientation tests are exact (see lwt_segment_side_robust), so the
  * result is not affected by floating point cancellation. The extent and
@@ -1408,15 +1375,17 @@ lwt_pt_on_segment_exact(const POINT2D *A1, const POINT2D *A2, const POINT2D *P)
  * @param Q2 second point of the second segment
  * @param ipoint storage for the intersection point, set when the returned
  *               value is #LWSEG_INTERSECT_POINT
+ * @param overlap optional storage for the two endpoints of a positive overlap
  *
  * @return one of the #LWSEGMENT_INTERSECTION values
  */
 static int
-lwt_segment_intersection_exact(const POINT2D *P1,
-			       const POINT2D *P2,
-			       const POINT2D *Q1,
-			       const POINT2D *Q2,
-			       POINT2D *ipoint)
+lwt_segment_intersection_in_box(const POINT2D *P1,
+				const POINT2D *P2,
+				const POINT2D *Q1,
+				const POINT2D *Q2,
+				POINT2D *ipoint,
+				POINT2D overlap[2])
 {
 	int s11, s12, s21, s22;
 	int zeroP, zeroQ;
@@ -1449,17 +1418,6 @@ lwt_segment_intersection_exact(const POINT2D *P1,
 		*ipoint = zeroP ? *P1 : *Q1;
 		return LWSEG_INTERSECT_POINT;
 	}
-
-	/*
-	 * Cheap and exact rejection: the bounding boxes of the two segments
-	 * are compared with plain double comparisons, which are exact, so a
-	 * non-overlapping pair cannot intersect. Most pairs of segments from
-	 * unrelated parts of the lines are discarded here, before any
-	 * orientation test.
-	 */
-	if (FP_MAX(P1->x, P2->x) < FP_MIN(Q1->x, Q2->x) || FP_MAX(Q1->x, Q2->x) < FP_MIN(P1->x, P2->x) ||
-	    FP_MAX(P1->y, P2->y) < FP_MIN(Q1->y, Q2->y) || FP_MAX(Q1->y, Q2->y) < FP_MIN(P1->y, P2->y))
-		return LWSEG_INTERSECT_NONE;
 
 	/* Are both endpoints of the second segment on the same side of the first? */
 	s11 = lwt_segment_side_robust(P1, P2, Q1);
@@ -1506,7 +1464,15 @@ lwt_segment_intersection_exact(const POINT2D *P1,
 
 		/* The segments are collinear and share a positive length */
 		if (lo < hi)
+		{
+			/* Copy the endpoints. Even the midpoint can round onto a shared node. */
+			if (overlap)
+			{
+				overlap[0] = alo >= blo ? (a1 == alo ? *P1 : *P2) : (b1 == blo ? *Q1 : *Q2);
+				overlap[1] = ahi <= bhi ? (a1 == ahi ? *P1 : *P2) : (b1 == bhi ? *Q1 : *Q2);
+			}
 			return LWSEG_INTERSECT_OVERLAP;
+		}
 
 		/*
 		** The segments touch on a single point. With non-zero-length
@@ -1558,7 +1524,127 @@ lwt_segment_intersection_exact(const POINT2D *P1,
 	return LWSEG_INTERSECT_CROSS;
 }
 
-/*
+static int
+lwt_segment_intersection_exact(const POINT2D *p0,
+			       const POINT2D *p1,
+			       const POINT2D *q0,
+			       const POINT2D *q1,
+			       POINT2D *ipoint)
+{
+	GBOX box = _lwt_segment_box(p0, p1);
+	if (!_lwt_box_meets_segment(&box, q0, q1))
+		return LWSEG_INTERSECT_NONE;
+	return lwt_segment_intersection_in_box(p0, p1, q0, q1, ipoint, NULL);
+}
+
+typedef struct {
+	enum LWSEGMENT_INTERSECTION kind;
+	uint32_t edge_segment;
+	uint32_t input_segment;
+	POINT2D overlap[2];
+	POINT2D point;
+} lwt_intersection_witness;
+
+static bool
+_lwt_IsLineEndpoint(const POINT2D *point, const POINTARRAY *pa)
+{
+	const POINT2D *start = getPoint2d_cp(pa, 0);
+	const POINT2D *end = getPoint2d_cp(pa, pa->npoints - 1);
+	return P2D_SAME_STRICT(point, start) || P2D_SAME_STRICT(point, end);
+}
+
+static inline bool
+_lwt_finite_xy(const POINTARRAY *pa, GBOX *box)
+{
+	const POINT2D *start = getPoint2d_cp(pa, 0);
+	double xmin = start->x, xmax = start->x, ymin = start->y, ymax = start->y;
+	for (uint32_t i = 0; i < pa->npoints; ++i)
+	{
+		const POINT2D *p = getPoint2d_cp(pa, i);
+		if (!isfinite(p->x) || !isfinite(p->y))
+			return false;
+		if (box)
+		{
+			xmin = FP_MIN(xmin, p->x);
+			xmax = FP_MAX(xmax, p->x);
+			ymin = FP_MIN(ymin, p->y);
+			ymax = FP_MAX(ymax, p->y);
+		}
+	}
+	if (box)
+		*box = (GBOX){.xmin = xmin, .xmax = xmax, .ymin = ymin, .ymax = ymax};
+	return true;
+}
+
+static void _lwt_describe_intersection(const lwt_intersection_witness *witness,
+				       const POINTARRAY *edge,
+				       const POINTARRAY *input,
+				       char *buf,
+				       size_t bufsize);
+
+/* A run of identical vertices is one junction. Keep the physical
+ * index of the outgoing segment so it can be found in the geometry. */
+static uint32_t
+_lwt_incident_segments(const POINTARRAY *pa, uint32_t segment, const POINT2D *point, uint32_t indices[2])
+{
+	indices[0] = segment;
+	if (!P2D_SAME_STRICT(point, getPoint2d_cp(pa, segment + 1)))
+		return 1;
+
+	for (uint32_t i = segment + 2; i < pa->npoints; ++i)
+	{
+		if (P2D_SAME_STRICT(point, getPoint2d_cp(pa, i)))
+			continue;
+		indices[1] = i - 1;
+		return 2;
+	}
+	return 1;
+}
+
+/* A touch at a vertex may start an overlap on the outgoing segment
+ * of either line. Only those incident pairs can extend this contact. */
+static void
+_lwt_check_adjacent_overlap(lwt_intersection_witness *w, const POINTARRAY *edge, const POINTARRAY *input)
+{
+	uint32_t edges[2], inputs[2];
+	uint32_t ne = _lwt_incident_segments(edge, w->edge_segment, &w->point, edges);
+	uint32_t ni = _lwt_incident_segments(input, w->input_segment, &w->point, inputs);
+	for (uint32_t i = 0; i < ne; ++i)
+	{
+		for (uint32_t j = 0; j < ni; ++j)
+		{
+			if (i == 0 && j == 0)
+				continue;
+			uint32_t a = edges[i], b = inputs[j];
+			POINT2D pt;
+			if (lwt_segment_intersection_in_box(getPoint2d_cp(edge, a),
+							    getPoint2d_cp(edge, a + 1),
+							    getPoint2d_cp(input, b),
+							    getPoint2d_cp(input, b + 1),
+							    &pt,
+							    w->overlap) == LWSEG_INTERSECT_OVERLAP)
+			{
+				w->kind = LWSEG_INTERSECT_OVERLAP;
+				w->edge_segment = a;
+				w->input_segment = b;
+				return;
+			}
+		}
+	}
+}
+
+/* Skip leading duplicates but keep a point for a wholly collapsed line. */
+static uint32_t
+_lwt_first_segment(const POINTARRAY *pa)
+{
+	const POINT2D *start = getPoint2d_cp(pa, 0);
+	for (uint32_t i = 1; i < pa->npoints - 1; ++i)
+		if (!P2D_SAME_STRICT(start, getPoint2d_cp(pa, i)))
+			return i - 1;
+	return pa->npoints - 2;
+}
+
+/**
  * Do two lines intersect anywhere but on a point shared by both of their
  * boundaries, evaluated with exact arithmetic?
  *
@@ -1576,81 +1662,90 @@ lwt_segment_intersection_exact(const POINT2D *P1,
  * as having a non-boundary intersection, which makes the caller reject
  * them as crossing.
  *
- * @param line1 first line
- * @param line2 second line
+ * @param line1 stored edge
+ * @param line2 input line
+ * @param witness optional output for finite lines, recording the kind and
+ *        segment indices of the rejecting contact, including an overlap
+ *        incident to a touching vertex
  *
- * @return 1 if there's a non-boundary 2d intersection, 0 if there's NO
- *         non-boundary 2d intersection
+ * @return true for a non-boundary intersection or non-finite coordinates,
+ *         false otherwise
  */
-int
-lwt_LineHaveNonBoundary2DIntersection(const LWLINE *line1, const LWLINE *line2)
+static bool
+_lwt_non_boundary_intersection(const LWLINE *line1, const LWLINE *line2, lwt_intersection_witness *witness)
 {
 	const POINTARRAY *pa1, *pa2;
-	uint32_t i1, i2;
 	POINT2D ipoint;
-	const POINT2D *s1, *e1, *s2, *e2;
 
 	if (!line1 || !line2)
-		return LW_FALSE;
+		return false;
 
 	pa1 = line1->points;
 	pa2 = line2->points;
 
 	/* Lines without segments can't intersect anything */
 	if (!pa1 || !pa2 || pa1->npoints < 2 || pa2->npoints < 2)
-		return LW_FALSE;
+		return false;
 
-	/* Non-finite coordinates cannot be converted to rationals: report
-	 * them as intersecting, so the caller rejects the line as crossing */
-	for (i1 = 0; i1 < pa1->npoints; ++i1)
-	{
-		const POINT2D *p = getPoint2d_cp(pa1, i1);
-		if (!isfinite(p->x) || !isfinite(p->y))
-			return LW_TRUE;
-	}
-	for (i2 = 0; i2 < pa2->npoints; ++i2)
-	{
-		const POINT2D *p = getPoint2d_cp(pa2, i2);
-		if (!isfinite(p->x) || !isfinite(p->y))
-			return LW_TRUE;
-	}
+	GBOX extent;
+	/* Keep the stored segment outermost for early exit. For many
+	 * disjoint pairs the second line's extent saves a whole inner loop. */
+	bool use_extent = pa1->npoints > 2;
+	GBOX *input_extent = use_extent ? &extent : NULL;
+	/* Nonfinite coordinates reject the edit without a printable point. */
+	if (!_lwt_finite_xy(pa1, NULL) || !_lwt_finite_xy(pa2, input_extent))
+		return true;
 
-	/* Boundary points of the two lines */
-	s1 = getPoint2d_cp(pa1, 0);
-	e1 = getPoint2d_cp(pa1, pa1->npoints - 1);
-	s2 = getPoint2d_cp(pa2, 0);
-	e2 = getPoint2d_cp(pa2, pa2->npoints - 1);
-
-	for (i1 = 0; i1 < pa1->npoints - 1; ++i1)
+	uint32_t first1 = _lwt_first_segment(pa1), first2 = _lwt_first_segment(pa2);
+	for (uint32_t i1 = first1; i1 < pa1->npoints - 1; ++i1)
 	{
 		const POINT2D *p1 = getPoint2d_cp(pa1, i1);
 		const POINT2D *p2 = getPoint2d_cp(pa1, i1 + 1);
+		if ((i1 != first1 && P2D_SAME_STRICT(p1, p2)) ||
+		    (use_extent && !_lwt_box_meets_segment(&extent, p1, p2)))
+			continue;
+		GBOX box = _lwt_segment_box(p1, p2);
 
-		for (i2 = 0; i2 < pa2->npoints - 1; ++i2)
+		for (uint32_t i2 = first2; i2 < pa2->npoints - 1; ++i2)
 		{
 			const POINT2D *q1 = getPoint2d_cp(pa2, i2);
 			const POINT2D *q2 = getPoint2d_cp(pa2, i2 + 1);
 			int inter;
 
-			inter = lwt_segment_intersection_exact(p1, p2, q1, q2, &ipoint);
+			if (!_lwt_box_meets_segment(&box, q1, q2) || (i2 != first2 && P2D_SAME_STRICT(q1, q2)))
+				continue;
+			inter =
+			    lwt_segment_intersection_in_box(p1, p2, q1, q2, &ipoint, witness ? witness->overlap : NULL);
 
-			/* Crossings and overlaps are never boundary only */
-			if (inter == LWSEG_INTERSECT_CROSS || inter == LWSEG_INTERSECT_OVERLAP)
-				return LW_TRUE;
-
-			/*
-			** A touch on a point which is a boundary point of both lines
-			** is not a non-boundary intersection
-			*/
-			if (inter == LWSEG_INTERSECT_POINT &&
-			    (!(P2D_SAME_STRICT(&ipoint, s1) || P2D_SAME_STRICT(&ipoint, e1)) ||
-			     !(P2D_SAME_STRICT(&ipoint, s2) || P2D_SAME_STRICT(&ipoint, e2))))
-				return LW_TRUE;
+			if (inter == LWSEG_INTERSECT_NONE ||
+			    (inter == LWSEG_INTERSECT_POINT && _lwt_IsLineEndpoint(&ipoint, pa1) &&
+			     _lwt_IsLineEndpoint(&ipoint, pa2)))
+				continue;
+			if (witness)
+			{
+				witness->kind = inter;
+				witness->edge_segment = i1;
+				witness->input_segment = i2;
+				if (inter == LWSEG_INTERSECT_POINT)
+				{
+					witness->point = ipoint;
+					_lwt_check_adjacent_overlap(witness, pa1, pa2);
+				}
+			}
+			return true;
 		}
 	}
 
-	return LW_FALSE;
+	return false;
 }
+
+/**
+ * Return 1 if the lines intersect in 2D outside their shared endpoints
+ * or contain non-finite coordinates, and 0 otherwise.
+ */
+int
+lwt_LineHaveNonBoundary2DIntersection(const LWLINE *line1, const LWLINE *line2)
+{ return _lwt_non_boundary_intersection(line1, line2, NULL); }
 
 static bool
 _lwt_lines_geos_equal(const LWLINE *a, const LWLINE *b)
@@ -1829,7 +1924,7 @@ _lwt_FindCrossingEdge_cosnapped(LWT_TOPOLOGY *topo,
 				double snap_tol,
 				const GBOX *search_box)
 {
-	uint64_t i, num_edges;
+	uint64_t num_edges;
 	LWT_ISO_EDGE *edges;
 	const GBOX *edgebox;
 
@@ -1848,7 +1943,7 @@ _lwt_FindCrossingEdge_cosnapped(LWT_TOPOLOGY *topo,
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
-	for (i = 0; i < num_edges; ++i)
+	for (uint64_t i = 0; i < num_edges; ++i)
 	{
 		LWT_ISO_EDGE *edge = &(edges[i]);
 		LWT_ELEMID edge_id = edge->edge_id;
@@ -1864,7 +1959,9 @@ _lwt_FindCrossingEdge_cosnapped(LWT_TOPOLOGY *topo,
 		}
 
 		/* check if the edge has a non-boundary-boundary intersection with our edge */
-		if (lwt_LineHaveNonBoundary2DIntersection(edge->geom, geom))
+		lwt_intersection_witness witness = {0};
+		lwt_intersection_witness *wanted = locinfo && locinfo_size ? &witness : NULL;
+		if (_lwt_non_boundary_intersection(edge->geom, geom, wanted))
 		{
 			const LWT_ISO_EDGE *co =
 			    num_cosnapped ? _lwt_FindCosnappedEdgeById(cosnapped, num_cosnapped, edge_id) : NULL;
@@ -1879,8 +1976,9 @@ _lwt_FindCrossingEdge_cosnapped(LWT_TOPOLOGY *topo,
 				*crossing_id = edge_id;
 			if (locinfo && locinfo_size > 0)
 			{
-				_lwt_describe_intersection_point(
-				    lwline_as_lwgeom(edge->geom), lwline_as_lwgeom(geom), locinfo, locinfo_size);
+				locinfo[0] = '\0';
+				_lwt_describe_intersection(
+				    &witness, edge->geom->points, geom->points, locinfo, locinfo_size);
 			}
 			_lwt_release_edges(edges, num_edges);
 			return 1;
@@ -1905,6 +2003,15 @@ _lwt_FindCrossingEdge(LWT_TOPOLOGY *topo,
 {
 	return _lwt_FindCrossingEdge_cosnapped(
 	    topo, geom, myself, crossing_id, locinfo, locinfo_size, NULL, 0, NULL, 0.0, NULL);
+}
+
+static void
+_lwt_ReportEdgeCrossing(LWT_ELEMID edge_id, const char *location)
+{
+	lwerror("SQL/MM Spatial exception - non-boundary intersection with edge %" LWTFMT_ELEMID "%s%s",
+		edge_id,
+		*location ? " at or near " : "",
+		location);
 }
 
 /*
@@ -1933,7 +2040,7 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 	LWT_ISO_NODE *nodes;
 	const GBOX *edgebox;
 	LWT_ELEMID crossing_id = 0;
-	char locinfo[128] = "";
+	char locinfo[2 * (OUT_DOUBLE_BUFFER_SIZE) + 128] = "";
 	int cross;
 
 	edgebox = search_box ? search_box : lwgeom_get_bbox(lwline_as_lwgeom(geom));
@@ -1996,10 +2103,7 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 		return -1;
 	if (cross > 0)
 	{
-		lwerror("SQL/MM Spatial exception - non-boundary intersection with edge %" LWTFMT_ELEMID
-			" at or near %s",
-			crossing_id,
-			locinfo);
+		_lwt_ReportEdgeCrossing(crossing_id, locinfo);
 		return -1;
 	}
 
@@ -12793,6 +12897,103 @@ _lwt_segment_cross_point_exact_cached(lwt_seg_mpq_cache *cache,
 	mpq_mul(cache->coord, t_out, cache->dpy);
 	mpq_add(cache->coord, cache->py0, cache->coord);
 	ipoint->y = _lwt_mpq_round_nearest(cache->coord, y_lo, y_hi);
+}
+
+static int
+_lwt_format_intersection_point(const POINT2D *point, char *buf, size_t bufsize)
+{
+	const POINT2D p = _lwt_canonical_point2d(point);
+	return snprintf(buf, bufsize, "POINT(%.15g %.15g)", p.x, p.y);
+}
+
+/* Halve before adding when endpoints are large enough to overflow their sum. */
+static double
+_lwt_intersection_midpoint(double a, double b)
+{
+	if (fabs(a) > DBL_MAX / 2 || fabs(b) > DBL_MAX / 2)
+		return a / 2 + b / 2;
+	return (a + b) / 2;
+}
+
+/* Distinct doubles can print alike. Only the endpoint shared by the
+ * two lines must match exactly. */
+static bool
+_lwt_prints_as_shared_endpoint(const char *point, const POINTARRAY *edge, const POINTARRAY *input)
+{
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		const POINT2D *endpoint = getPoint2d_cp(edge, i ? edge->npoints - 1 : 0);
+		if (!_lwt_IsLineEndpoint(endpoint, input))
+			continue;
+
+		char text[2 * (OUT_DOUBLE_BUFFER_SIZE) + sizeof("POINT( )")];
+		_lwt_format_intersection_point(endpoint, text, sizeof(text));
+		if (strcmp(point, text) == 0)
+			return true;
+	}
+	return false;
+}
+
+static void
+_lwt_describe_intersection(const lwt_intersection_witness *witness,
+			   const POINTARRAY *edge,
+			   const POINTARRAY *input,
+			   char *buf,
+			   size_t bufsize)
+{
+	if (witness->kind == LWSEG_INTERSECT_NONE)
+		return;
+
+	POINT2D point = witness->point;
+	const char *kind = NULL;
+	const char *suffix = "";
+	if (witness->kind == LWSEG_INTERSECT_CROSS)
+	{
+		/* Round the exact crossing once, only after co-snapped edges have been deferred. */
+		lwt_seg_mpq_cache cache = {0};
+		mpq_t t;
+		uint32_t i = witness->edge_segment, j = witness->input_segment;
+		mpq_init(t);
+		_lwt_segment_cross_point_exact_cached(&cache,
+						      i,
+						      getPoint2d_cp(edge, i),
+						      getPoint2d_cp(edge, i + 1),
+						      getPoint2d_cp(input, j),
+						      getPoint2d_cp(input, j + 1),
+						      t,
+						      &point,
+						      NULL,
+						      NULL,
+						      NULL,
+						      NULL);
+		_lwt_seg_mpq_cache_clear(&cache);
+		mpq_clear(t);
+	}
+	else if (witness->kind == LWSEG_INTERSECT_OVERLAP)
+	{
+		point.x = _lwt_intersection_midpoint(witness->overlap[0].x, witness->overlap[1].x);
+		point.y = _lwt_intersection_midpoint(witness->overlap[0].y, witness->overlap[1].y);
+		kind = "overlap";
+	}
+
+	int length = _lwt_format_intersection_point(&point, buf, bufsize);
+	if (length < 0 || (size_t)length >= bufsize)
+		return;
+
+	if (!kind && _lwt_prints_as_shared_endpoint(buf, edge, input))
+	{
+		kind = witness->kind == LWSEG_INTERSECT_CROSS ? "crossing" : "touch";
+		suffix = ", rounded to shared endpoint";
+	}
+
+	if (kind)
+		snprintf(buf + length,
+			 bufsize - length,
+			 " (%s of edge segment %u and input segment %u%s)",
+			 kind,
+			 witness->edge_segment + 1,
+			 witness->input_segment + 1,
+			 suffix);
 }
 
 /*

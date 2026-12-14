@@ -7,10 +7,10 @@ ERROR:  SQL/MM Spatial exception - non-existent node
 ERROR:  SQL/MM Spatial exception - curve not simple
 ERROR:  Invalid edge (no two distinct vertices exist)
 ERROR:  Invalid edge (no two distinct vertices exist)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 8 at or near POINT(35 22)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 5 at or near POINT(57 33)
+ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 8 at or near POINT(41 22) (overlap of edge segment 1 and input segment 1)
+ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 5 at or near POINT(48.0714285714286 41.9285714285714)
 ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(45 32)
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(36 38)
+ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(37 36.5) (overlap of edge segment 1 and input segment 1)
 L1
 L2
 T1|E7|8|-19|0|10
@@ -204,7 +204,7 @@ F34|POLYGON((35 25,35 45,63 45,63 25,35 25))
 F35|POLYGON((9 14,9 22,21 22,21 14,9 14))
 ERROR:  Backend error: Corrupted topology: ring of edge 58 is topologically non-closed
 t6140|start
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(21.2012993770454 69.6703463210545)
+ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(21.2012993770454 69.6703463210545) (crossing of edge segment 1 and input segment 1, rounded to shared endpoint)
 t6143|start
 t6143|edge accepted|2
 t_degen|start
