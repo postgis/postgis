@@ -242,15 +242,12 @@ DECLARE
 	multirange_branch text := '';
 	nv_multirange_branch text := '';
 	sql_body_clause text := '';
-	trigger_child_overrides_sql text := '''[]''::jsonb';
-	trigger_parent_filter_sql text := '';
 	proc RECORD;
 	carrier RECORD;
 	domain_constraint_row RECORD;
 	domain_default_row RECORD;
 	default_row RECORD;
 	trigger_row RECORD;
-	trigger_child_row RECORD;
 	constraint_row RECORD;
 	index_row RECORD;
 	stat_row RECORD;
@@ -267,6 +264,7 @@ DECLARE
 	domain_default_rows jsonb;
 	default_rows jsonb;
 	trigger_rows jsonb;
+	trigger_defs text[] := '{}';
 	constraint_rows jsonb;
 	index_rows jsonb;
 	view_rows jsonb;
@@ -382,27 +380,6 @@ BEGIN
 			  AND r.rngmultitypid <> 0
 		$nvmr$;
 		sql_body_clause := 'p.prosqlbody IS NOT NULL OR ';
-	END IF;
-
-	IF server_ver >= 130000 THEN
-		trigger_child_overrides_sql := $tco$
-			COALESCE((
-				SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-					'schema_name', cns.nspname,
-					'table_name', cc.relname,
-					'trigger_name', ctg.tgname,
-					'tgenabled', ctg.tgenabled,
-					'comment', pg_catalog.obj_description(ctg.oid, 'pg_trigger'))
-					ORDER BY cns.nspname, cc.relname, ctg.tgname)
-				FROM pg_catalog.pg_trigger AS ctg
-				JOIN pg_catalog.pg_class AS cc ON cc.oid = ctg.tgrelid
-				JOIN pg_catalog.pg_namespace AS cns ON cns.oid = cc.relnamespace
-				WHERE ctg.tgparentid = tg.oid
-				  AND (ctg.tgenabled IS DISTINCT FROM tg.tgenabled
-					OR pg_catalog.obj_description(ctg.oid, 'pg_trigger') IS NOT NULL)
-			), '[]'::jsonb)
-		$tco$;
-		trigger_parent_filter_sql := 'AND tg.tgparentid = 0';
 	END IF;
 
 	-- Lock-and-rescan loop: acquire ACCESS EXCLUSIVE on all carrier tables and
@@ -1019,6 +996,80 @@ BEGIN
 		END IF;
 	END LOOP;
 
+	-- Dropping a root trigger also drops every partition clone.
+	-- CREATE TRIGGER recreates all of them enabled, without comments.
+	WITH RECURSIVE dependent_triggers(trigger_oid, root_oid) AS (
+		SELECT tg.oid, tg.oid
+		FROM pg_catalog.pg_trigger AS tg
+		JOIN pg_catalog.pg_class AS c ON c.oid = tg.tgrelid
+		WHERE c.relkind IN ('r', 'p')
+		  AND (c.relpersistence <> 't'
+		       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+		  AND NOT tg.tgisinternal
+		  AND tg.tgparentid = 0
+		  AND tg.tgconstraint = 0
+		  AND EXISTS (
+			SELECT 1 FROM pg_catalog.pg_depend AS d
+			WHERE d.classid = 'pg_catalog.pg_trigger'::regclass AND d.objid = tg.oid
+			  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY(type_oids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(composite_relids))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = proc.attrelid
+					AND (d.refobjsubid = 0 OR d.refobjsubid = proc.attnum))
+				OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
+					AND EXISTS (
+						SELECT 1 FROM pg_catalog.pg_attribute AS a
+						WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+						  AND a.atttypid = ANY(type_oids)
+						  AND a.attnum > 0 AND NOT a.attisdropped))))
+		UNION ALL
+		SELECT tg.oid, parent.root_oid
+		FROM dependent_triggers AS parent
+		JOIN pg_catalog.pg_trigger AS tg ON tg.tgparentid = parent.trigger_oid
+	), renamed AS (
+		-- PostgreSQL 14 allows each clone to have its own name. Recreate
+		-- the whole family under a temporary name to allow name swaps
+		-- and unrelated triggers using the root name on a partition.
+		SELECT DISTINCT dt.root_oid
+		FROM dependent_triggers AS dt
+		JOIN pg_catalog.pg_trigger AS tg ON tg.oid = dt.trigger_oid
+		JOIN pg_catalog.pg_trigger AS root ON root.oid = dt.root_oid
+		WHERE tg.tgname <> root.tgname
+	)
+	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+		'schema_name', ns.nspname,
+		'table_name', c.relname,
+		'trigger_name', tg.tgname,
+		'trigger_oid', tg.oid,
+		'is_root', dt.trigger_oid = dt.root_oid,
+		'temp_name', CASE WHEN renamed.root_oid IS NOT NULL THEN
+			pg_catalog.format('pgis_upgrade_%s', dt.root_oid) END,
+		'tgenabled', tg.tgenabled,
+		'comment', pg_catalog.obj_description(tg.oid, 'pg_trigger'))
+		ORDER BY ns.nspname, c.relname, tg.tgname)
+	INTO trigger_rows
+	FROM dependent_triggers AS dt
+	JOIN pg_catalog.pg_trigger AS tg ON tg.oid = dt.trigger_oid
+	JOIN pg_catalog.pg_class AS c ON c.oid = tg.tgrelid
+	JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+	LEFT JOIN renamed ON renamed.root_oid = dt.root_oid
+	WHERE dt.trigger_oid = dt.root_oid OR renamed.root_oid IS NOT NULL OR tg.tgenabled <> 'O'
+	   OR pg_catalog.obj_description(tg.oid, 'pg_trigger') IS NOT NULL;
+
+	-- An older cluster may have been upgraded with divergent clone
+	-- names. Since PostgreSQL 15 they cannot be renamed independently.
+	IF server_ver >= 150000 THEN
+		SELECT pg_catalog.string_agg(pg_catalog.format('%I on %I.%I',
+			trigger_name, schema_name, table_name), ', ')
+		INTO detail
+		FROM pg_catalog.jsonb_to_recordset(trigger_rows)
+		AS t(schema_name text, table_name text, trigger_name text, is_root boolean, temp_name text)
+		WHERE is_root AND temp_name IS NOT NULL;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry with independently renamed partition triggers: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+	END IF;
+
 	-- Capture and drop domain CHECK constraints on contained_types.
 	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
 		'schema_name', ns.nspname,
@@ -1262,51 +1313,24 @@ BEGIN
 			default_row.schema_name, default_row.relation_name, default_row.column_name);
 	END LOOP;
 
-	-- 5(b) Capture and drop column-dependent root triggers on carrier/target tables.
-	EXECUTE pg_catalog.replace(
-		pg_catalog.replace($trig$
-			SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-				'schema_name', ns.nspname,
-				'table_name', c.relname,
-				'trigger_name', tg.tgname,
-				'trigger_def', pg_catalog.pg_get_triggerdef(tg.oid),
-				'tgenabled', tg.tgenabled,
-				'comment', pg_catalog.obj_description(tg.oid, 'pg_trigger'),
-				'child_overrides', /*CHILD_OVERRIDES*/)
-				ORDER BY ns.nspname, c.relname, tg.tgname)
-			FROM pg_catalog.pg_trigger AS tg
-			JOIN pg_catalog.pg_class AS c ON c.oid = tg.tgrelid
-			JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
-			WHERE c.relkind IN ('r', 'p')
-			  AND (c.relpersistence <> 't'
-			       OR c.relnamespace = pg_catalog.pg_my_temp_schema())
-			  AND NOT tg.tgisinternal
-			  /*PARENT_FILTER*/
-			  AND tg.tgconstraint = 0
-			  AND EXISTS (
-				SELECT 1 FROM pg_catalog.pg_depend AS d
-				WHERE d.classid = 'pg_catalog.pg_trigger'::regclass AND d.objid = tg.oid
-				  AND ((d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid = ANY($1))
-					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY($2))
-					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = $3
-						AND (d.refobjsubid = 0 OR d.refobjsubid = $4))
-					OR (d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjsubid > 0
-						AND EXISTS (
-							SELECT 1 FROM pg_catalog.pg_attribute AS a
-							WHERE a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
-							  AND a.atttypid = ANY($1)
-							  AND a.attnum > 0 AND NOT a.attisdropped))))
-		$trig$, '/*CHILD_OVERRIDES*/', trigger_child_overrides_sql),
-		'/*PARENT_FILTER*/', trigger_parent_filter_sql)
-	INTO trigger_rows
-	USING type_oids, composite_relids, proc.attrelid, proc.attnum;
-
+	-- 5(b) Deparse after renaming so PostgreSQL quotes the temporary
+	-- trigger name and the rest of the definition remains unchanged.
 	FOR trigger_row IN
-		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(trigger_rows, '[]'::jsonb))
-		AS t(schema_name text, table_name text, trigger_name text)
+		SELECT * FROM pg_catalog.jsonb_to_recordset(trigger_rows)
+		AS t(schema_name text, table_name text, trigger_name text,
+			trigger_oid oid, is_root boolean, temp_name text)
+		WHERE is_root
 	LOOP
+		IF trigger_row.temp_name IS NOT NULL THEN
+			EXECUTE pg_catalog.format('ALTER TRIGGER %I ON %I.%I RENAME TO %I',
+				trigger_row.trigger_name, trigger_row.schema_name,
+				trigger_row.table_name, trigger_row.temp_name);
+		END IF;
+		trigger_defs := pg_catalog.array_append(trigger_defs,
+			pg_catalog.pg_get_triggerdef(trigger_row.trigger_oid));
 		EXECUTE pg_catalog.format('DROP TRIGGER %I ON %I.%I',
-			trigger_row.trigger_name, trigger_row.schema_name, trigger_row.table_name);
+			COALESCE(trigger_row.temp_name, trigger_row.trigger_name),
+			trigger_row.schema_name, trigger_row.table_name);
 	END LOOP;
 
 	-- 5(c) Capture and drop dependent constraints (c, p, u, f, x).
@@ -1352,6 +1376,10 @@ BEGIN
 		'constraint_type', con.contype,
 		'parent_id', con.conparentid,
 		'inherit_count', con.coninhcount,
+		'is_local', con.conislocal,
+		'validated', con.convalidated,
+		-- conenforced was added in PostgreSQL 18.
+		'enforced', pg_catalog.to_jsonb(con) -> 'conenforced',
 		'parent_schema_name', parent_ns.nspname,
 		'parent_relation_name', parent_rel.relname,
 		'parent_constraint_name', parent_con.conname,
@@ -1399,7 +1427,7 @@ BEGIN
 				OR (cd.refclassid = 'pg_catalog.pg_class'::regclass AND cd.refobjid = proc.attrelid
 					AND (cd.refobjsubid = 0 OR cd.refobjsubid = proc.attnum)))));
 
-	-- Drop root FKs first, then root non-FK constraints.
+	-- Drop root FKs before the constraints they reference.
 	FOR constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(constraint_rows, '[]'::jsonb))
 		AS c(schema_name text, relation_name text, constraint_name text,
@@ -1411,11 +1439,14 @@ BEGIN
 			constraint_row.constraint_name);
 	END LOOP;
 
+	-- Dropping a parent CHECK leaves local declarations on its children.
+	-- Drop those in turn once they no longer inherit the constraint.
 	FOR constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(constraint_rows, '[]'::jsonb))
 		AS c(schema_name text, relation_name text, constraint_name text,
-			constraint_type text, parent_id oid, inherit_count integer)
-		WHERE constraint_type <> 'f' AND parent_id = 0 AND inherit_count = 0
+			constraint_type text, parent_id oid, is_local boolean, depth integer)
+		WHERE constraint_type <> 'f' AND parent_id = 0 AND is_local
+		ORDER BY depth
 	LOOP
 		EXECUTE pg_catalog.format('ALTER TABLE %I.%I DROP CONSTRAINT %I',
 			constraint_row.schema_name, constraint_row.relation_name,
@@ -1799,17 +1830,18 @@ BEGIN
 			index_row.table_schema, index_row.table_name, index_row.index_name);
 	END LOOP;
 
-	-- Restore non-FK constraints (PRIMARY KEY, UNIQUE, EXCLUDE, CHECK).
+	-- Create local CHECKs from the leaves up. PostgreSQL merges the
+	-- inherited definition into an existing local CHECK when adding its parent.
 	FOR constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(constraint_rows, '[]'::jsonb))
 		AS c(schema_name text, relation_name text, constraint_name text,
 			constraint_definition text, constraint_type text, index_kind text,
-			index_options text[], parent_id oid, inherit_count integer, depth integer)
-		WHERE constraint_type <> 'f'
-		  AND parent_id = 0 AND inherit_count = 0
-		ORDER BY CASE constraint_type WHEN 'p' THEN 0 WHEN 'u' THEN 0 WHEN 'x' THEN 0 ELSE 1 END,
-			depth, schema_name, relation_name, constraint_name
+			index_options text[], parent_id oid, is_local boolean, depth integer)
+		WHERE constraint_type <> 'f' AND parent_id = 0 AND is_local
+		ORDER BY constraint_type = 'c',
+			CASE WHEN constraint_type = 'c' THEN -depth ELSE depth END,
+			schema_name, relation_name, constraint_name
 	LOOP
 		sql := constraint_row.constraint_definition;
 		IF constraint_row.constraint_type IN ('p', 'u')
@@ -1827,6 +1859,48 @@ BEGIN
 			constraint_row.schema_name, constraint_row.relation_name,
 			constraint_row.constraint_name, sql);
 	END LOOP;
+
+	-- An inherited CHECK can be validated (or enforced) in just
+	-- one subtree. Never validate the parent or its other children.
+	FOR constraint_row IN
+		SELECT c.schema_name, c.relation_name, c.constraint_name,
+			pg_catalog.to_jsonb(con) ->> 'conenforced' = 'false' AS needs_enforcement
+		FROM pg_catalog.jsonb_to_recordset(constraint_rows) AS c(
+			schema_name text, relation_name text, table_oid oid, constraint_name text,
+			constraint_type text, validated boolean, depth integer)
+		JOIN pg_catalog.pg_constraint AS con
+		  ON con.conrelid = c.table_oid AND con.conname = c.constraint_name
+		WHERE c.constraint_type = 'c' AND c.validated AND NOT con.convalidated
+		ORDER BY c.depth
+	LOOP
+		IF constraint_row.needs_enforcement THEN
+			-- Switching to ENFORCED also validates the constraint.
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ALTER CONSTRAINT %I ENFORCED',
+				constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name);
+		ELSE
+			EXECUTE pg_catalog.format('ALTER TABLE %I.%I VALIDATE CONSTRAINT %I',
+				constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name);
+		END IF;
+	END LOOP;
+
+	-- Fail transactionally if the server could not reproduce a CHECK's state.
+	SELECT pg_catalog.string_agg(pg_catalog.format('%I on %I.%I',
+		c.constraint_name, c.schema_name, c.relation_name), ', ')
+	INTO detail
+	FROM pg_catalog.jsonb_to_recordset(constraint_rows) AS c(
+		schema_name text, relation_name text, table_oid oid, constraint_name text,
+		constraint_type text, validated boolean, enforced boolean, is_local boolean, inherit_count integer)
+	LEFT JOIN pg_catalog.pg_constraint AS con
+	  ON con.conrelid = c.table_oid AND con.conname = c.constraint_name
+	WHERE c.constraint_type = 'c'
+	  AND (con.convalidated IS DISTINCT FROM c.validated
+		OR (pg_catalog.to_jsonb(con) ->> 'conenforced')::boolean IS DISTINCT FROM c.enforced
+		OR con.conislocal IS DISTINCT FROM c.is_local
+		OR con.coninhcount IS DISTINCT FROM c.inherit_count);
+	IF detail IS NOT NULL THEN
+		RAISE EXCEPTION 'Cannot restore TopoGeometry CHECK constraint state: %', detail
+			USING ERRCODE = '55000';
+	END IF;
 
 	-- Restore child partition constraint names and backing-index metadata.
 	FOR constraint_row IN
@@ -1991,58 +2065,35 @@ BEGIN
 			constraint_row.relation_name, constraint_row.comment);
 	END LOOP;
 
-	-- Restore column-dependent triggers, enabled states, and comments.
+	-- CREATE TRIGGER also creates its partition clones. Restore their
+	-- original names (which determine firing order) and states independently.
+	FOREACH sql IN ARRAY trigger_defs LOOP
+		EXECUTE sql;
+	END LOOP;
 	FOR trigger_row IN
-		SELECT * FROM pg_catalog.jsonb_to_recordset(
-			COALESCE(trigger_rows, '[]'::jsonb))
-		AS t(schema_name text, table_name text, trigger_name text, trigger_def text,
-			tgenabled text, comment text, child_overrides jsonb)
+		SELECT * FROM pg_catalog.jsonb_to_recordset(trigger_rows)
+		AS t(schema_name text, table_name text, trigger_name text, temp_name text,
+			tgenabled text, comment text)
 	LOOP
-		EXECUTE trigger_row.trigger_def;
-		IF trigger_row.tgenabled = 'D' THEN
-			EXECUTE pg_catalog.format('ALTER TABLE %I.%I DISABLE TRIGGER %I',
-				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
-		ELSIF trigger_row.tgenabled = 'A' THEN
-			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE ALWAYS TRIGGER %I',
-				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
-		ELSIF trigger_row.tgenabled = 'R' THEN
-			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE REPLICA TRIGGER %I',
-				trigger_row.schema_name, trigger_row.table_name, trigger_row.trigger_name);
+		IF trigger_row.temp_name IS NOT NULL THEN
+			EXECUTE pg_catalog.format('ALTER TRIGGER %I ON %I.%I RENAME TO %I',
+				trigger_row.temp_name, trigger_row.schema_name,
+				trigger_row.table_name, trigger_row.trigger_name);
+		END IF;
+		IF trigger_row.tgenabled <> 'O' THEN
+			EXECUTE pg_catalog.format('ALTER TABLE ONLY %I.%I %s TRIGGER %I',
+				trigger_row.schema_name, trigger_row.table_name,
+				CASE trigger_row.tgenabled
+					WHEN 'D' THEN 'DISABLE'
+					WHEN 'A' THEN 'ENABLE ALWAYS'
+					WHEN 'R' THEN 'ENABLE REPLICA'
+				END, trigger_row.trigger_name);
 		END IF;
 		IF trigger_row.comment IS NOT NULL THEN
 			EXECUTE pg_catalog.format('COMMENT ON TRIGGER %I ON %I.%I IS %L',
 				trigger_row.trigger_name, trigger_row.schema_name,
 				trigger_row.table_name, trigger_row.comment);
 		END IF;
-		FOR trigger_child_row IN
-			SELECT * FROM pg_catalog.jsonb_to_recordset(
-				COALESCE(trigger_row.child_overrides, '[]'::jsonb))
-			AS tc(schema_name text, table_name text, trigger_name text,
-				tgenabled text, comment text)
-		LOOP
-			IF trigger_child_row.tgenabled = 'D' THEN
-				EXECUTE pg_catalog.format('ALTER TABLE %I.%I DISABLE TRIGGER %I',
-					trigger_child_row.schema_name, trigger_child_row.table_name,
-					trigger_child_row.trigger_name);
-			ELSIF trigger_child_row.tgenabled = 'A' THEN
-				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE ALWAYS TRIGGER %I',
-					trigger_child_row.schema_name, trigger_child_row.table_name,
-					trigger_child_row.trigger_name);
-			ELSIF trigger_child_row.tgenabled = 'R' THEN
-				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE REPLICA TRIGGER %I',
-					trigger_child_row.schema_name, trigger_child_row.table_name,
-					trigger_child_row.trigger_name);
-			ELSIF trigger_child_row.tgenabled = 'O' THEN
-				EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE TRIGGER %I',
-					trigger_child_row.schema_name, trigger_child_row.table_name,
-					trigger_child_row.trigger_name);
-			END IF;
-			IF trigger_child_row.comment IS NOT NULL THEN
-				EXECUTE pg_catalog.format('COMMENT ON TRIGGER %I ON %I.%I IS %L',
-					trigger_child_row.trigger_name, trigger_child_row.schema_name,
-					trigger_child_row.table_name, trigger_child_row.comment);
-			END IF;
-		END LOOP;
 	END LOOP;
 
 	-- Restore dependent views and materialized views in dependency order.

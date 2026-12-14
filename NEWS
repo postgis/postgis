@@ -5,7 +5,8 @@ PostGIS 3.7.1dev
 
  - GT-1332, [topology] Allow extension upgrades through pgextwlist
           (Darafei Praliaskouski)
- - #6142, GT-1109, [topology] Preserve TopoGeometry carrier values on
+ - #6142, GT-1109, GT-1453, [topology] Preserve TopoGeometry carrier values,
+          partition trigger names and settings, and inherited CHECKs on
           upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei
           Praliaskouski)
  - GT-1422, GT-716, Point deprecated-function cleanup warnings to dependent
