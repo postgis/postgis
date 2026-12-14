@@ -20,7 +20,27 @@ class EntryRules(unittest.TestCase):
     def test_parentheses_outside_the_credit_group(self):
         self.assertFalse(check_credit([" - #1234, Faster (87 s to 0.1 s) on wide strips (Name)"]))
         self.assertFalse(check_credit([" - #1234, Fix ST_Foo(record) (Name)"]))
-        self.assertFalse(check_credit([" - #1234, Fix (reported by A / Org (Long Name); fixed by B)"]))
+        self.assertFalse(check_credit([
+            " - #1234, Fix (reported by A / AUEB (Athens University of Economics",
+            "          and Business); fixed by B)",
+        ]))
+
+    def test_slash_marks_affiliation(self):
+        entry = [
+            " - #1048, Add raster aggregates",
+            "          (reported by Bborie Park / Pierre Racine; fixed by",
+            "          Darafei Praliaskouski)",
+        ]
+        self.assertIn("comma", check_credit(entry)[0])
+        entry[1] = entry[1].replace(" / ", ", ")
+        self.assertFalse(check_credit(entry))
+
+    def test_unlisted_affiliation_keeps_duplicate_check(self):
+        self.assertFalse(check_credit([" - #1048, Fix (Alice / Example Institute, Bob)"]))
+        self.assertIn("more than once", check_credit([
+            " - #1048, Fix (Alice / Example Institute, Alice)",
+        ])[0])
+        self.assertTrue(check_credit([" - #1048, Fix (Alice / )"]))
 
     def test_reporter_and_fixer_credit(self):
         self.assertFalse(check_credit([" - #1234, Fix (reported by Reporter; fixed by Author)"]))

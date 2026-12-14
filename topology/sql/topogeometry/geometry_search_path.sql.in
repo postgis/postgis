@@ -1,0 +1,20 @@
+-- CREATE and REFRESH MATERIALIZED VIEW run with a restricted search path.
+-- Resolve the PostGIS schema from the cast function's bound return type,
+-- which works for extension installs, upgrades, and SQL script installs.
+DO $BODY$
+DECLARE
+  postgis_schema name;
+BEGIN
+  SELECT n.nspname
+    INTO STRICT postgis_schema
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_type t ON t.oid = p.prorettype
+    JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+    WHERE p.oid = 'topology.Geometry(topology.TopoGeometry)'::pg_catalog.regprocedure;
+
+  EXECUTE pg_catalog.format(
+    'ALTER FUNCTION topology.Geometry(topology.TopoGeometry) SET search_path = pg_catalog, %I, pg_temp',
+    postgis_schema
+  );
+END;
+$BODY$ LANGUAGE 'plpgsql';

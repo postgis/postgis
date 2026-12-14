@@ -1532,3 +1532,41 @@ SELECT 'noded_cache.fwd.invalid', * FROM topology.ValidateTopology('t_noded_cach
 SELECT 'noded_cache.rev.invalid', * FROM topology.ValidateTopology('t_noded_cache_rev');
 SELECT NULL FROM topology.DropTopology('t_noded_cache_fwd');
 SELECT NULL FROM topology.DropTopology('t_noded_cache_rev');
+
+-- AddNode's default leaves an isolated node with unknown containing face.
+-- It must still be considered for snapping, unlike an incident node.
+SELECT NULL FROM topology.CreateTopology('t6095', 0, 0.1);
+SELECT NULL FROM topology.AddNode('t6095', 'POINT(1 0.01)');
+SELECT 't6095.snap', count(*) FROM topology.TopoGeo_AddLineString('t6095', 'LINESTRING(0 0,2 0)', -1);
+SELECT 't6095.incident', count(*) FROM t6095.edge_data WHERE start_node = 1 OR end_node = 1;
+SELECT 't6095.invalid', * FROM topology.ValidateTopology('t6095');
+SELECT NULL FROM topology.DropTopology('t6095');
+
+-- A connected node also has a NULL containing face and is handled through its edge.
+SELECT NULL FROM topology.CreateTopology('t6095_connected', 0, 0.1);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t6095_connected', 'LINESTRING(1 0.01,1 1)', 0.1);
+SELECT 't6095.connected', count(*) FROM topology.TopoGeo_AddLineString('t6095_connected', 'LINESTRING(0 0,2 0)', 0.1);
+SELECT 't6095.connected.edges', count(*) FROM t6095_connected.edge_data;
+SELECT 't6095.connected.invalid', * FROM topology.ValidateTopology('t6095_connected');
+SELECT NULL FROM topology.DropTopology('t6095_connected');
+
+-- Inside the envelope but beyond the tolerance, the isolated node stays put.
+SELECT NULL FROM topology.CreateTopology('t6095_far', 0, 0.1);
+SELECT NULL FROM topology.AddNode('t6095_far', 'POINT(0.9 1.1)');
+-- AddNode has not assigned a face. The distant line must neither
+-- attach the node nor change that pre-existing validation result.
+SELECT 't6095.far.before', * FROM topology.ValidateTopology('t6095_far');
+SELECT 't6095.far', count(*) FROM topology.TopoGeo_AddLineString('t6095_far', 'LINESTRING(0 0,2 2)', 0.1);
+SELECT 't6095.far.incident', count(*) FROM t6095_far.edge_data WHERE start_node = 1 OR end_node = 1;
+SELECT 't6095.far.after', * FROM topology.ValidateTopology('t6095_far');
+SELECT NULL FROM topology.DropTopology('t6095_far');
+
+-- An invalid edge may reference a node outside the edge geometry's bbox.
+-- Do not treat that connected node as isolated just because the edge was not fetched.
+SELECT NULL FROM topology.CreateTopology('t6095_bad', 0, 0.1);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t6095_bad', 'LINESTRING(1 0.01,1 1)', 0.1);
+UPDATE t6095_bad.edge_data SET geom = 'LINESTRING(100 100,100 101)' WHERE edge_id = 1;
+SELECT 't6095.bad', count(*) FROM topology.TopoGeo_AddLineString('t6095_bad', 'LINESTRING(0 0,2 0)', 0.1);
+SELECT 't6095.bad.incident', count(*) FROM t6095_bad.edge_data WHERE edge_id <> 1 AND (start_node = 1 OR end_node = 1);
+SELECT 't6095.bad.invalid', count(*) FROM topology.ValidateTopology('t6095_bad');
+SELECT NULL FROM topology.DropTopology('t6095_bad');

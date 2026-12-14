@@ -298,6 +298,7 @@ LANGUAGE 'plpgsql' VOLATILE;
 -- geografici basati su QuantumGIS e Postgis (CIG 0494241492)"
 --
 -- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 notify callers of the existing deprecation
 -- Replaces addedge(varchar, geometry) deprecated in 3.6.0
 CREATE OR REPLACE FUNCTION topology.AddEdge(atopology varchar, aline geometry)
 	RETURNS bigint
@@ -308,6 +309,10 @@ DECLARE
 	rec RECORD;
   ix geometry;
 BEGIN
+	-- AddEdge leaves faces and edge links for the caller to fill in.
+	-- Keep this at NOTICE so bulk loaders can suppress it without hiding warnings.
+	RAISE NOTICE 'AddEdge has been deprecated since PostGIS 3.5.0. Use TopoGeo_AddLineString instead.';
+
 	--
 	-- Atopology and apoint are required
 	--
@@ -796,6 +801,11 @@ CREATE OR REPLACE FUNCTION topology.TopoGeo_AddPoint(atopology topology.topology
 	RETURNS bigint AS
 	'MODULE_PATHNAME', 'TopoGeo_AddPointTopology'
   LANGUAGE 'c' VOLATILE;
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._TopoGeo_AddPoint(atopology varchar, apoint geometry, tolerance float8, allow_primitive_creation boolean)
+	RETURNS bigint AS
+	'MODULE_PATHNAME', 'TopoGeo_AddPoint'
+  LANGUAGE 'c' VOLATILE STRICT;
 --} TopoGeo_AddPoint
 
 --{
@@ -825,6 +835,12 @@ CREATE OR REPLACE FUNCTION topology._TopoGeo_AddLineString(atopology varchar, al
 	RETURNS SETOF bigint AS
 	'MODULE_PATHNAME', '_TopoGeo_AddLineString'
   LANGUAGE 'c' VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._TopoGeo_AddLineString(atopology varchar, aline geometry, tolerance float8, max_edges int, automatic boolean, allow_primitive_creation boolean)
+	RETURNS SETOF bigint AS
+	'MODULE_PATHNAME', '_TopoGeo_AddLineString'
+  LANGUAGE 'c' VOLATILE STRICT;
 
 --{
 --  TopoGeo_AddLineStringDetails(toponame, linegeom, tolerance, max_edges)
@@ -871,6 +887,12 @@ CREATE OR REPLACE FUNCTION topology._TopoGeo_AddPolygon(atopology varchar, apoly
 	RETURNS SETOF bigint AS
 	'MODULE_PATHNAME', 'TopoGeo_AddPolygon'
   LANGUAGE 'c' VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._TopoGeo_AddPolygon(atopology varchar, apoly geometry, tolerance float8, automatic boolean, allow_primitive_creation boolean)
+	RETURNS SETOF bigint AS
+	'MODULE_PATHNAME', 'TopoGeo_AddPolygon'
+  LANGUAGE 'c' VOLATILE STRICT;
 
 --{
 --  TopoGeo_LoadGeometry(toponame, geom, tolerance)

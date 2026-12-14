@@ -1,0 +1,26 @@
+topology|t
+layer|1
+edge|1
+edge|2
+face|1
+snapped point|t
+reversed edges|{{-2,2},{-1,2}}
+face reused|t
+collection with duplicate point|{{1,1},{1,2},{2,2}}
+empty|t
+snap matches ordinary conversion|t
+primitives unchanged on success|t
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+ERROR:  Geometry cannot be represented using only existing topology primitives
+primitives unchanged on error|t
+memberships and IDs unchanged on error|t
+explicit true adds a node|t
+default splits the edge|t
+edges meeting at new node|2
+Topology 'tt_existing' dropped

@@ -30,63 +30,18 @@
 #include "librtcore.h"
 #include "librtcore_internal.h"
 
-/******************************************************************************
-* quicksort
-******************************************************************************/
+/* Match PostgreSQL float ordering, including NaN pixels. */
+static int
+compare_quantile_values(const void *a, const void *b)
+{
+	const double x = *(const double *)a;
+	const double y = *(const double *)b;
 
-#define SWAP(x, y) { double t; t = x; x = y; y = t; }
-#define ORDER(x, y) if (x > y) SWAP(x, y)
-
-static double pivot(double *left, double *right) {
-	double l, m, r, *p;
-
-	l = *left;
-	m = *(left + (right - left) / 2);
-	r = *right;
-
-	/* order */
-	ORDER(l, m);
-	ORDER(l, r);
-	ORDER(m, r);
-
-	/* pivot is higher of two values */
-	if (l < m) return m;
-	if (m < r) return r;
-
-	/* find pivot that isn't left */
-	for (p = left + 1; p <= right; ++p) {
-		if (*p != *left)
-			return (*p < *left) ? *left : *p;
-	}
-
-	/* all values are same */
-	return -1;
-}
-
-static double *partition(double *left, double *right, double pivot) {
-	while (left <= right) {
-		while (*left < pivot) ++left;
-		while (*right >= pivot) --right;
-
-		if (left < right) {
-			SWAP(*left, *right);
-			++left;
-			--right;
-		}
-	}
-
-	return left;
-}
-
-static void quicksort(double *left, double *right) {
-	double p = pivot(left, right);
-	double *pos;
-
-	if (p != -1) {
-		pos = partition(left, right, p);
-		quicksort(left, pos - 1);
-		quicksort(pos, right);
-	}
+	if (isnan(x))
+		return isnan(y) ? 0 : 1;
+	if (isnan(y))
+		return -1;
+	return (x > y) - (x < y);
 }
 
 /******************************************************************************
@@ -731,7 +686,7 @@ rt_band_get_quantiles(
 	else if (quantiles_count > 0 && !quantiles_are_valid(quantiles, quantiles_count))
 		return NULL;
 
-	quicksort(quantiles, quantiles + quantiles_count - 1);
+	qsort(quantiles, quantiles_count, sizeof(*quantiles), compare_quantile_values);
 
 	/* initialize rt_quantile */
 	rtn = rtalloc(sizeof(struct rt_quantile_t) * quantiles_count);
@@ -743,7 +698,7 @@ rt_band_get_quantiles(
 
 	/* sort values */
 	if (!stats->sorted) {
-		quicksort(stats->values, stats->values + stats->count - 1);
+		qsort(stats->values, stats->count, sizeof(*stats->values), compare_quantile_values);
 		stats->sorted = 1;
 	}
 
@@ -1091,7 +1046,7 @@ rt_band_get_quantiles_stream(
 		else if (!quantiles_are_valid(quantiles, quantiles_count))
 			return NULL;
 
-		quicksort(quantiles, quantiles + quantiles_count - 1);
+		qsort(quantiles, quantiles_count, sizeof(*quantiles), compare_quantile_values);
 
 		/* initialize linked-list set */
 		*qlls_count = quantiles_count * 2;

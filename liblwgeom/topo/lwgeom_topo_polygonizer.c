@@ -141,16 +141,22 @@ typedef struct LWT_EDGERING_ARRAY_T {
 
 /* WARNING: use of 'j' is intentional, not to clash with
  * 'i' used in LWT_EDGERING_CLEAN */
-#define LWT_EDGERING_ARRAY_CLEAN(a) { \
-  int j; for (j=0; j<(a)->size; ++j) { \
-    LWT_EDGERING_CLEAN((a)->rings[j]); \
-  } \
-  if ( (a)->capacity ) lwfree((a)->rings); \
-  if ( (a)->tree ) { \
-    GEOSSTRtree_destroy( (a)->tree ); \
-    (a)->tree = NULL; \
-  } \
-}
+#define LWT_EDGERING_ARRAY_CLEAN(a) \
+	{ \
+		int j; \
+		if ((a)->tree) \
+		{ \
+			GEOSSTRtree_destroy((a)->tree); \
+			(a)->tree = NULL; \
+		} \
+		for (j = 0; j < (a)->size; ++j) \
+		{ \
+			LWT_EDGERING_CLEAN((a)->rings[j]); \
+			lwfree((a)->rings[j]); \
+		} \
+		if ((a)->capacity) \
+			lwfree((a)->rings); \
+	}
 
 #define LWT_EDGERING_ARRAY_PUSH(a, r) { \
   if ( (a)->size + 1 > (a)->capacity ) { \
@@ -886,7 +892,6 @@ _lwt_EdgeRingGetFace(LWT_EDGERING *ring)
   return el->left ? el->edge->face_left : el->edge->face_right;
 }
 
-
 /*
  * Register a face on an edge side
  *
@@ -895,9 +900,7 @@ _lwt_EdgeRingGetFace(LWT_EDGERING *ring)
  *
  * Push CCW rings to shells, CW rings to holes.
  *
- * The ownership of the "geom" and "ids" members of the
- * LWT_EDGERING pushed to the given LWT_EDGERING_ARRAYS
- * are transferred to caller.
+ * Transfer ownership of each ring to its destination array.
  *
  * @param side 1 for left side, -1 for right side
  *
@@ -939,6 +942,7 @@ _lwt_RegisterFaceOnEdgeSide(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edge,
 
     LWDEBUGF(1, "Ring of edge %lld is a shell (shell %d)", edge->edge_id * side, shells->size);
 
+    LWT_EDGERING_ARRAY_PUSH(shells, ring);
     newface.mbr = _lwt_EdgeRingGetBbox(ring);
 
     newface.face_id = -1;
@@ -957,8 +961,6 @@ _lwt_RegisterFaceOnEdgeSide(LWT_TOPOLOGY *topo, LWT_ISO_EDGE *edge,
     }
     /* return new face_id */
     *registered = newface.face_id;
-    LWT_EDGERING_ARRAY_PUSH(shells, ring);
-
     /* update ring edges set new face_id on resp. side to *registered */
     ret = _lwt_UpdateEdgeRingSideFace(topo, ring, *registered);
     if ( ret )
@@ -1112,8 +1114,8 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
   }
   if ( foundInFace == -1 ) foundInFace = 0;
 
-  candidates.size = 0; /* Avoid destroying the actual shell rings */
-  LWT_EDGERING_ARRAY_CLEAN(&candidates);
+  /* Candidates borrow rings from shells. */
+  lwfree(candidates.rings);
 
   GEOSGeom_destroy(ghole);
 
@@ -1131,7 +1133,7 @@ _lwt_CheckFacesExist(LWT_TOPOLOGY *topo)
   LWT_ISO_FACE *faces;
   int fields = LWT_COL_FACE_FACE_ID;
   uint64_t nelems = 1;
-  GBOX qbox;
+  GBOX qbox = {0};
 
   qbox.xmin = qbox.ymin = -DBL_MAX;
   qbox.xmax = qbox.ymax = DBL_MAX;
@@ -1178,9 +1180,6 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
   int i;
   int err = 0;
 
-  LWT_EDGERING_ARRAY_INIT(&holes);
-  LWT_EDGERING_ARRAY_INIT(&shells);
-
   initGEOS(lwnotice, lwgeom_geos_error);
 
   /*
@@ -1207,6 +1206,9 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
     /* error should have been printed already */
     return -1;
   }
+
+  LWT_EDGERING_ARRAY_INIT(&holes);
+  LWT_EDGERING_ARRAY_INIT(&shells);
 
   /* Sort edges by ID (to allow btree searches) */
   qsort(edgetable.edges, edgetable.size, sizeof(LWT_ISO_EDGE), compare_iso_edges_by_id);

@@ -4959,12 +4959,14 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			else if (isoFace != node->containing_face)
 			{
+				LWT_ELEMID containing_face = node->containing_face;
 				_lwt_release_nodes(endpoints, num_nodes);
 				lwerror(
 				    "SQL/MM Spatial exception - geometry crosses an edge"
 				    " (endnodes in faces %" LWTFMT_ELEMID " and %" LWTFMT_ELEMID ")",
 				    isoFace,
-				    node->containing_face);
+				    containing_face);
+				return -1;
 			}
 		}
 
@@ -5035,13 +5037,13 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 		}
 
-		if (num_nodes)
-			_lwt_release_nodes(endpoints, num_nodes);
-
-		if (_lwt_CheckEdgeCrossing(topo, start_node, end_node, geom, 0))
-			return -1;
-
 	} /* ! skipChecks */
+
+	if (endpoints)
+		_lwt_release_nodes(endpoints, num_nodes);
+
+	if (!skipChecks && _lwt_CheckEdgeCrossing(topo, start_node, end_node, geom, 0))
+		return -1;
 
 	/*
 	 * All checks passed, time to prepare the new edge
@@ -11474,24 +11476,24 @@ _lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt)
 	return 0;
 }
 
+/* Node ID sets use open addressing. Zero marks an empty slot, and
+ * capacity is a power of two with at least one free slot. */
+static inline uint32_t
+_lwt_NodeIdSlot(const LWT_ELEMID *slots, uint32_t capacity, LWT_ELEMID node)
+{
+	uint32_t mask = capacity - 1;
+	uint32_t pos = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
+	while (slots[pos] && slots[pos] != node)
+		pos = (pos + 1) & mask;
+	return pos;
+}
+
 bool
 _lwt_NodedEndpointsHasNode(const _lwt_NodedEndpoints *seen, LWT_ELEMID node)
 {
-	uint32_t mask;
-	uint32_t idx;
-
 	if (!seen || !seen->node_slots || !seen->count || node <= 0)
 		return false;
-
-	mask = seen->capacity - 1;
-	idx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
-	while (seen->node_slots[idx])
-	{
-		if (seen->node_slots[idx] == node)
-			return true;
-		idx = (idx + 1) & mask;
-	}
-	return false;
+	return seen->node_slots[_lwt_NodeIdSlot(seen->node_slots, seen->capacity, node)] == node;
 }
 
 static void
@@ -11503,16 +11505,13 @@ _lwt_NodedEndpointsInsertRaw(LWT_NODED_ENDPOINT *slots,
 {
 	uint32_t mask = capacity - 1;
 	uint32_t idx = (uint32_t)_lwt_hash_point2d(pt) & mask;
-	uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
 
 	while (slots[idx].node)
 		idx = (idx + 1) & mask;
 	slots[idx].pt = _lwt_canonical_point2d(pt);
 	slots[idx].node = node;
 
-	while (node_slots[nidx] && node_slots[nidx] != node)
-		nidx = (nidx + 1) & mask;
-	node_slots[nidx] = node;
+	node_slots[_lwt_NodeIdSlot(node_slots, capacity, node)] = node;
 }
 
 static bool
@@ -11564,13 +11563,10 @@ _lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID 
 		}
 		if ((uint64_t)(seen->count + 1) * 10 <= (uint64_t)seen->capacity * 7)
 		{
-			uint32_t nidx = (uint32_t)_lwt_hash_u64((uint64_t)node) & mask;
 			seen->slots[idx].pt = _lwt_canonical_point2d(pt);
 			seen->slots[idx].node = node;
 			seen->count++;
-			while (seen->node_slots[nidx] && seen->node_slots[nidx] != node)
-				nidx = (nidx + 1) & mask;
-			seen->node_slots[nidx] = node;
+			seen->node_slots[_lwt_NodeIdSlot(seen->node_slots, seen->capacity, node)] = node;
 			return;
 		}
 	}
@@ -14062,6 +14058,39 @@ _lwt_CanStageSnappedEdge(LWT_TOPOLOGY *topo,
 	return 1;
 }
 
+/*
+ * Both endpoints of every fetched edge are connected. Index them once
+ * so we do not ask the backend about each node in the input envelope.
+ * A miss is inconclusive: an edge in an invalid topology may reference
+ * a node outside the edge's own bounding box.
+ */
+static LWT_ELEMID *
+_lwt_IndexEdgeEndpoints(const LWT_ISO_EDGE *edges, uint64_t count, uint32_t *capacity)
+{
+	uint32_t cap = 1;
+	LWT_ELEMID *slots;
+
+	if (!count)
+		return NULL;
+	/* Two IDs per edge, at most half full. If the cache would exceed
+	 * the allocation limit, use the backend for all candidate nodes. */
+	while (cap / 4 < count)
+	{
+		if (cap > LW_MAX_ALLOC_SIZE / (2 * sizeof(LWT_ELEMID)))
+			return NULL;
+		cap *= 2;
+	}
+	slots = lwalloc0(cap * sizeof(LWT_ELEMID));
+	for (uint64_t i = 0; i < count; ++i)
+	{
+		LWT_ELEMID start = edges[i].start_node, end = edges[i].end_node;
+		slots[_lwt_NodeIdSlot(slots, cap, start)] = start;
+		slots[_lwt_NodeIdSlot(slots, cap, end)] = end;
+	}
+	*capacity = cap;
+	return slots;
+}
+
 static LWT_ELEMID *
 _lwt_AddLine(LWT_TOPOLOGY *topo,
 	     LWLINE *line,
@@ -14260,7 +14289,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		bool *exact_hits = lwalloc0(prepass_count * sizeof(bool));
 		LWCOLLECTION *parts = lwgeom_as_lwcollection(noded);
 		uint32_t nparts = parts ? parts->ngeoms : 1;
-		int changed = 0;
+		LWPOINT **repair_vertices = NULL;
+		size_t repair_count = 0;
+		size_t repair_capacity = 0;
 		for (uint32_t part = 0; part < nparts; part++)
 		{
 			LWGEOM *part_geom = parts ? parts->geoms[part] : noded;
@@ -14286,24 +14317,21 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				for (int edge_index = 0; edge_index < prepass_count && !near_edge; edge_index++)
 					near_edge = near_segments[edge_index] && !exact_hits[edge_index];
 				near_edge &= !query.near_vertex;
-				if (near_edge)
+				if (!near_edge)
 				{
-					int split_edges = 0;
-					/* Exact hits and vertices already within tolerance of a node
-					 * are handled by the normal snap; only project near-edge
-					 * vertices that would otherwise miss the edge. */
-					LWT_ELEMID id = _lwt_AddPoint(
-					    topo, vertex, tol, tol, handleFaceSplit, true, false, NULL, &split_edges);
-					if (id < 0)
-					{
-						lwpoint_free(vertex);
-						_lwt_CleanupAddLineState(&state, noded);
-						return NULL;
-					}
-					num_new_edges += split_edges;
-					changed |= split_edges > 0;
+					lwpoint_free(vertex);
+					continue;
 				}
-				lwpoint_free(vertex);
+				if (repair_count == repair_capacity)
+				{
+					repair_capacity = repair_capacity ? repair_capacity * 2 : 8;
+					if (repair_vertices)
+						repair_vertices = lwrealloc(repair_vertices,
+									    repair_capacity * sizeof(*repair_vertices));
+					else
+						repair_vertices = lwalloc(repair_capacity * sizeof(*repair_vertices));
+				}
+				repair_vertices[repair_count++] = vertex;
 			}
 		}
 		lwfree(near_segments);
@@ -14313,6 +14341,28 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			GEOSGeom_destroy(index_envelopes[index]);
 		lwfree(index_envelopes);
 		lwfree(index_items);
+		/* Repair can fail (for example when primitive writes are refused).
+		 * Release the GEOS index before any repair invokes the backend. */
+		int changed = 0;
+		for (size_t i = 0; i < repair_count; i++)
+		{
+			int split_edges = 0;
+			LWT_ELEMID id = _lwt_AddPoint(
+			    topo, repair_vertices[i], tol, tol, handleFaceSplit, true, false, NULL, &split_edges);
+			if (id < 0)
+			{
+				for (; i < repair_count; i++)
+					lwpoint_free(repair_vertices[i]);
+				lwfree(repair_vertices);
+				_lwt_CleanupAddLineState(&state, noded);
+				return NULL;
+			}
+			num_new_edges += split_edges;
+			changed |= split_edges > 0;
+			lwpoint_free(repair_vertices[i]);
+		}
+		if (repair_vertices)
+			lwfree(repair_vertices);
 		if (changed)
 		{
 			if (state.nearby)
@@ -14389,11 +14439,14 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			state.nearby = state.nearby ? lwrealloc(state.nearby, nearbycount * sizeof(LWGEOM *))
 						    : lwalloc(nearbycount * sizeof(LWGEOM *));
 			int nn = 0;
+			uint32_t capacity = 0;
+			LWT_ELEMID *connected = _lwt_IndexEdgeEndpoints(state.edges, state.numedges, &capacity);
 			for (i = 0; i < state.numnodes; ++i)
 			{
 				LWT_ISO_NODE *n = &(state.nodes[i]);
-				if (n->containing_face == -1)
-					continue; /* skip not-isolated nodes */
+				if (n->containing_face == -1 && connected &&
+				    connected[_lwt_NodeIdSlot(connected, capacity, n->node_id)])
+					continue;
 				LWGEOM *g = lwpoint_as_lwgeom(n->geom);
 				double dist = lwgeom_mindistance2d(g, noded);
 				/* must be closer than tolerated, unless distance is zero */
@@ -14406,9 +14459,31 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 						 tol);
 					continue;
 				}
+				if (n->containing_face == -1)
+				{
+					/* AddNode can leave containing_face NULL even for an
+					 * isolated node. Check incidence before skipping it. */
+					uint64_t nedges = 1;
+					LWT_ISO_EDGE *incident =
+					    lwt_be_getEdgeByNode(topo, &n->node_id, &nedges, LWT_COL_EDGE_EDGE_ID);
+					if (nedges == UINT64_MAX)
+					{
+						if (connected)
+							lwfree(connected);
+						_lwt_CleanupAddLineState(&state, noded);
+						PGTOPO_BE_ERROR();
+						return NULL;
+					}
+					if (incident)
+						lwfree(incident);
+					if (nedges)
+						continue;
+				}
 				state.nearby[nearbyindex++] = g;
 				nn = nn + 1;
 			}
+			if (connected)
+				lwfree(connected);
 			LWDEBUGF(1, "Found %d isolated nodes closer than tolerance (%g)", nn, tol);
 		}
 	}
@@ -14593,6 +14668,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	 * Pre-existing nodes are isolated nodes AND endpoints
 	 * of intersecting edges
 	 */
+	int first_endpoint = nearbyindex;
 	if (state.nearbyedgecount)
 	{
 		nearbycount += state.nearbyedgecount * 2; /* make space for endpoints */
@@ -14621,6 +14697,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		LWDEBUGG(1, noded, "Node-split");
 		/* will not release the geoms array */
 		lwcollection_release(col);
+		/* These points were allocated above. The earlier entries borrow backend geometries. */
+		for (int i = first_endpoint; i < nearbyindex; i++)
+			lwgeom_free(state.nearby[i]);
 	}
 
 	if (state.snapped_edges)
@@ -14644,7 +14723,6 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 
 	LWDEBUG(1, "Freeing up nearby elements");
 
-	/* TODO: free up endpoints of nearbyedges */
 	_lwt_CleanupAddLineState(&state, NULL);
 
 	LWDEBUGG(2, noded, "Finally-noded");

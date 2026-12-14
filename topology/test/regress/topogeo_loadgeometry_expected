@@ -14,3 +14,7 @@ ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
 ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 t2994.load.nodes|1
+batch-before-commit|3
+ERROR:  insert or update on table "edge_data" violates foreign key constraint "left_face_exists"
+batch-rolled-back|1
+batch-committed|3

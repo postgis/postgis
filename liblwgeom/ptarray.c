@@ -2363,8 +2363,9 @@ ptarray_affine(POINTARRAY *pa, const AFFINE *a)
 			double x = p4d->x;
 			double y = p4d->y;
 			double z = p4d->z;
-			p4d->x = a->afac * x + a->bfac * y + a->cfac * z + a->xoff;
-			p4d->y = a->dfac * x + a->efac * y + a->ffac * z + a->yoff;
+			/* A NaN Z must not contaminate XY when the Z coefficient is zero. */
+			p4d->x = a->afac * x + a->bfac * y + (a->cfac == 0.0 && isnan(z) ? 0.0 : a->cfac * z) + a->xoff;
+			p4d->y = a->dfac * x + a->efac * y + (a->ffac == 0.0 && isnan(z) ? 0.0 : a->ffac * z) + a->yoff;
 			p4d->z = a->gfac * x + a->hfac * y + a->ifac * z + a->zoff;
 		}
 	}

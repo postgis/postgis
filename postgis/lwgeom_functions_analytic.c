@@ -33,6 +33,7 @@
 #include "lwgeom_itree.h"
 
 #include "access/htup_details.h"
+#include "storage/shmem.h" /* mul_size on PostgreSQL 14 */
 
 /* Prototypes */
 Datum LWGEOM_simplify2d(PG_FUNCTION_ARGS);
@@ -848,7 +849,7 @@ ST_GeometricMedoid(PG_FUNCTION_ARGS)
 	}
 
 	collection = lwgeom_as_lwcollection(input);
-	members = palloc_array(LWGEOM *, collection->ngeoms);
+	members = palloc(mul_size(sizeof(*members), collection->ngeoms));
 	for (uint32_t i = 0; i < collection->ngeoms; i++)
 	{
 		if (!lwgeom_is_empty(collection->geoms[i]))
@@ -856,7 +857,7 @@ ST_GeometricMedoid(PG_FUNCTION_ARGS)
 	}
 
 	/* Add each distance to both totals instead of storing a distance matrix. */
-	totals = palloc0_array(double, n);
+	totals = palloc0(mul_size(sizeof(*totals), n));
 	for (uint32_t i = 0; i < n; i++)
 	{
 		for (uint32_t j = i + 1; j < n; j++)

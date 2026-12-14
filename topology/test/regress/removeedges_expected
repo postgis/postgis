@@ -1,0 +1,42 @@
+ERROR:  Edge 3000000004 is missing or needed by a TopoGeometry
+ERROR:  Edge 3000000004 is missing or needed by a TopoGeometry
+ERROR:  Edge 42 is missing or needed by a TopoGeometry
+ERROR:  Edge IDs must be positive and non-null
+ERROR:  Edge 3000000000 is missing or needed by a TopoGeometry
+ERROR:  RemoveEdges requires READ COMMITTED transaction isolation
+unchanged separators|2|2
+unchanged area|t
+unchanged line|t
+ERROR:  Edge 42 does not exist
+skip missing unchanged|2
+skip area faces|1|t
+skip area protected remains|1
+skip area valid|0
+skip line faces|1|t
+skip line protected remains|1
+skip line valid|0
+line reference kept|t
+ERROR:  Edge 3000000004 is missing or needed by a TopoGeometry
+mixed batch atomic|t
+mixed references kept|t
+empty|0
+null|0
+merge|4000000000|4000000001
+merge|4000000000|4000000002
+whole area unchanged|t
+whole area validation|0
+whole area relations|{4000000000}
+mixed point kept|4000000001|MULTIPOINT((2 2))
+exterior merge|0|4000000000
+exterior merge|0|4000000001
+exterior merge|0|4000000002
+exterior mbr null|t
+exterior validation|0
+same face|0
+dangling nodes retained|2
+dangling validation|0
+Topology 'batch_dangling' dropped
+Topology 'batch_exterior' dropped
+Topology 'batch_guard_area' dropped
+Topology 'batch_guard_line' dropped
+Topology 'batch_three' dropped
