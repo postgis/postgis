@@ -1490,6 +1490,13 @@ extern int lwgeom_simplify_in_place(LWGEOM *igeom, double dist, int preserve_col
 extern void lwgeom_affine(LWGEOM *geom, const AFFINE *affine);
 extern void lwgeom_scale(LWGEOM *geom, const POINT4D *factors);
 extern int lwgeom_remove_repeated_points_in_place(LWGEOM *in, double tolerance);
+extern LWGEOM *lwgeom_filter_holes_by_area(const LWGEOM *lwgeom, double min_area);
+extern LWGEOM *lwgeom_filter_holes_by_area_spheroid(const LWGEOM *lwgeom,
+						    double min_area,
+						    const SPHEROID *spheroid);
+extern int lwgeom_filter_holes_by_area_in_place(LWGEOM *lwgeom,
+						double min_area,
+						const SPHEROID *spheroid);
 
 
 /**

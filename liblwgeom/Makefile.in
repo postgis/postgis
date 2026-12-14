@@ -138,7 +138,8 @@ SA_OBJS = \
 	lwmval.o \
 	lwkmeans.o \
 	varint.o \
-	lwgeom_remove_irrelevant_points_for_view.o
+	lwgeom_remove_irrelevant_points_for_view.o \
+	lwgeom_filter_holes.o
 
 NM_OBJS = \
 	lwspheroid.o

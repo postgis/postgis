@@ -376,6 +376,7 @@ int project_pt_pt(const POINT4D *A, const POINT4D *B, double distance, POINT4D *
  */
 double lwpoly_area(const LWPOLY *poly);
 double lwcurvepoly_area(const LWCURVEPOLY *curvepoly);
+long double lwcurve_ring_area_abs(const LWGEOM *ring);
 double lwcurve_ring_area_scaled(const LWGEOM *ring, double *scale);
 double lwcurve_ring_area_linear(const LWGEOM *ring);
 double lwtriangle_area(const LWTRIANGLE *triangle);

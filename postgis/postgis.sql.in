@@ -7355,6 +7355,16 @@ END;
 $$
 LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-----------------------------------------------------------------------
+-- ST_FilterHolesByArea
+-----------------------------------------------------------------------
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_FilterHolesByArea(geom geometry, minArea double precision DEFAULT 'Infinity')
+RETURNS geometry
+AS 'MODULE_PATHNAME','ST_FilterHolesByArea'
+LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 /* Should we include the .sql directly here ? */
 #include "geography.sql.in"
 
@@ -8156,7 +8166,6 @@ RETURNS geometry
 AS 'MODULE_PATHNAME','ST_RemoveSmallParts'
 LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
-
 
 #include "postgis_nurbs.sql.in"
 

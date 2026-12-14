@@ -127,24 +127,27 @@ int lwcurvepoly_add_ring(LWCURVEPOLY *poly, LWGEOM *ring)
 	return LW_SUCCESS;
 }
 
-/* Take the absolute area of each ring before subtracting the holes. */
+/* Keep the full precision until the holes have been subtracted. */
+long double
+lwcurve_ring_area_abs(const LWGEOM *ring)
+{
+	double scale;
+	long double area;
+
+	if (!lwgeom_has_arc(ring))
+		return fabs(lwcurve_ring_area_linear(ring));
+
+	area = fabs(lwcurve_ring_area_scaled(ring, &scale));
+	return area * scale * scale;
+}
+
 double
 lwcurvepoly_area(const LWCURVEPOLY *curvepoly)
 {
 	long double area = 0.0;
 	for (uint32_t i = 0; i < curvepoly->nrings; i++)
 	{
-		const LWGEOM *ring = curvepoly->rings[i];
-		long double ringarea;
-		if (!lwgeom_has_arc(ring))
-			ringarea = fabs(lwcurve_ring_area_linear(ring));
-		else
-		{
-			double scale;
-			ringarea = fabs(lwcurve_ring_area_scaled(ring, &scale));
-			ringarea *= scale;
-			ringarea *= scale;
-		}
+		long double ringarea = lwcurve_ring_area_abs(curvepoly->rings[i]);
 		area += i == 0 ? ringarea : -ringarea;
 	}
 	return area;
