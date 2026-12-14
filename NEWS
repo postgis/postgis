@@ -291,6 +291,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
           to a different band and report band 256 correctly in ST_BandMetaData
           (reported by Bborie Park; fixed by Darafei Praliaskouski)
+ - GT-1384, [raster] Fix incorrect ST_Quantile results when a pixel value
+          is -1 (Darafei Praliaskouski)
  - #6170, GT-1434, GH-1201, Preserve X and Y when an affine transformation
           does not use the missing Z value (NaN) (Johnny Kao)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
