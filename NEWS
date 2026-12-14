@@ -233,6 +233,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #4934, GT-1355, [topology] Emit a deprecation notice when calling AddEdge
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #2144, GT-1350, [topology] Allow toTopoGeom to reuse existing primitives
+          only (requested by Regina Obe; implemented by Darafei Praliaskouski)
  - #4565, GT-1237, GH-1072, ST_AddMeasure supports geography lines
           (reported by davidsmith9; fixed by Darafei Praliaskouski)
  - #2192, GT-1288, GH-992, ST_Split point tolerance (Darafei Praliaskouski)

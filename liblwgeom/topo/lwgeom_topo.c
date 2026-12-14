@@ -14234,7 +14234,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		bool *exact_hits = lwalloc0(prepass_count * sizeof(bool));
 		LWCOLLECTION *parts = lwgeom_as_lwcollection(noded);
 		uint32_t nparts = parts ? parts->ngeoms : 1;
-		int changed = 0;
+		LWPOINT **repair_vertices = NULL;
+		size_t repair_count = 0;
+		size_t repair_capacity = 0;
 		for (uint32_t part = 0; part < nparts; part++)
 		{
 			LWGEOM *part_geom = parts ? parts->geoms[part] : noded;
@@ -14260,24 +14262,21 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				for (int edge_index = 0; edge_index < prepass_count && !near_edge; edge_index++)
 					near_edge = near_segments[edge_index] && !exact_hits[edge_index];
 				near_edge &= !query.near_vertex;
-				if (near_edge)
+				if (!near_edge)
 				{
-					int split_edges = 0;
-					/* Exact hits and vertices already within tolerance of a node
-					 * are handled by the normal snap; only project near-edge
-					 * vertices that would otherwise miss the edge. */
-					LWT_ELEMID id = _lwt_AddPoint(
-					    topo, vertex, tol, tol, handleFaceSplit, true, NULL, &split_edges);
-					if (id < 0)
-					{
-						lwpoint_free(vertex);
-						_lwt_CleanupAddLineState(&state, noded);
-						return NULL;
-					}
-					num_new_edges += split_edges;
-					changed |= split_edges > 0;
+					lwpoint_free(vertex);
+					continue;
 				}
-				lwpoint_free(vertex);
+				if (repair_count == repair_capacity)
+				{
+					repair_capacity = repair_capacity ? repair_capacity * 2 : 8;
+					if (repair_vertices)
+						repair_vertices = lwrealloc(repair_vertices,
+									    repair_capacity * sizeof(*repair_vertices));
+					else
+						repair_vertices = lwalloc(repair_capacity * sizeof(*repair_vertices));
+				}
+				repair_vertices[repair_count++] = vertex;
 			}
 		}
 		lwfree(near_segments);
@@ -14287,6 +14286,28 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			GEOSGeom_destroy(index_envelopes[index]);
 		lwfree(index_envelopes);
 		lwfree(index_items);
+		/* Repair can fail (for example when primitive writes are refused).
+		 * Release the GEOS index before any repair invokes the backend. */
+		int changed = 0;
+		for (size_t i = 0; i < repair_count; i++)
+		{
+			int split_edges = 0;
+			LWT_ELEMID id = _lwt_AddPoint(
+			    topo, repair_vertices[i], tol, tol, handleFaceSplit, true, NULL, &split_edges);
+			if (id < 0)
+			{
+				for (; i < repair_count; i++)
+					lwpoint_free(repair_vertices[i]);
+				lwfree(repair_vertices);
+				_lwt_CleanupAddLineState(&state, noded);
+				return NULL;
+			}
+			num_new_edges += split_edges;
+			changed |= split_edges > 0;
+			lwpoint_free(repair_vertices[i]);
+		}
+		if (repair_vertices)
+			lwfree(repair_vertices);
 		if (changed)
 		{
 			if (state.nearby)
