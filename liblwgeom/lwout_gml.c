@@ -19,11 +19,11 @@
  **********************************************************************
  *
  * Copyright 2011 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright 2010-2012 Oslandia
  * Copyright 2001-2003 Refractions Research Inc.
  *
  **********************************************************************/
-
 
 /**
 * @file GML output routines.
@@ -46,37 +46,26 @@ typedef struct
 	const char *id;
 } GML_Options;
 
-
 static void
-asgml2_ptarray(stringbuffer_t* sb, const POINTARRAY *pa, const GML_Options* opts)
+asgml_ptarray(stringbuffer_t *sb, const POINTARRAY *pa, const GML_Options *opts, char separator)
 {
-	uint32_t i;
-	if ( ! FLAGS_GET_Z(pa->flags) )
+	const bool has_z = FLAGS_GET_Z(pa->flags);
+	const bool reverse = IS_DEGREE(opts->opts);
+	for (uint32_t i = 0; i < pa->npoints; i++)
 	{
-		for (i=0; i<pa->npoints; i++)
+		const POINT2D *pt = getPoint2d_cp(pa, i);
+		if (i)
+			stringbuffer_append_char(sb, ' ');
+		stringbuffer_append_double(sb, reverse ? pt->y : pt->x, opts->precision);
+		stringbuffer_append_char(sb, separator);
+		stringbuffer_append_double(sb, reverse ? pt->x : pt->y, opts->precision);
+		if (has_z)
 		{
-			const POINT2D *pt = getPoint2d_cp(pa, i);
-			if (i) stringbuffer_append_char(sb, ' ');
-			stringbuffer_append_double(sb, pt->x, opts->precision);
-			stringbuffer_append_char(sb, ',');
-			stringbuffer_append_double(sb, pt->y, opts->precision);
-		}
-	}
-	else
-	{
-		for (i=0; i<pa->npoints; i++)
-		{
-			const POINT3D *pt = getPoint3d_cp(pa, i);
-			if (i) stringbuffer_append_char(sb, ' ');
-			stringbuffer_append_double(sb, pt->x, opts->precision);
-			stringbuffer_append_char(sb, ',');
-			stringbuffer_append_double(sb, pt->y, opts->precision);
-			stringbuffer_append_char(sb, ',');
-			stringbuffer_append_double(sb, pt->z, opts->precision);
+			stringbuffer_append_char(sb, separator);
+			stringbuffer_append_double(sb, getPoint3d_cp(pa, i)->z, opts->precision);
 		}
 	}
 }
-
 
 static void
 asgml2_gbox(stringbuffer_t* sb, const GBOX *bbox, const GML_Options* opts)
@@ -100,64 +89,13 @@ asgml2_gbox(stringbuffer_t* sb, const GBOX *bbox, const GML_Options* opts)
 		else     stringbuffer_aprintf(sb, "<%sBox>", opts->prefix);
 
 		stringbuffer_aprintf(sb, "<%scoordinates>", opts->prefix);
-		asgml2_ptarray(sb, pa, opts);
+		asgml_ptarray(sb, pa, opts, ',');
 		stringbuffer_aprintf(sb, "</%scoordinates>", opts->prefix);
 		stringbuffer_aprintf(sb, "</%sBox>", opts->prefix);
 
 		ptarray_free(pa);
 	}
 }
-
-static void
-asgml3_ptarray(stringbuffer_t* sb, const POINTARRAY *pa, const GML_Options* opts)
-{
-	uint32_t i;
-	if ( ! FLAGS_GET_Z(pa->flags) )
-	{
-		for (i=0; i<pa->npoints; i++)
-		{
-			const POINT2D *pt = getPoint2d_cp(pa, i);
-			if (i) stringbuffer_append_char(sb, ' ');
-			if (IS_DEGREE(opts->opts))
-			{
-				stringbuffer_append_double(sb, pt->y, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->x, opts->precision);
-			}
-			else
-			{
-				stringbuffer_append_double(sb, pt->x, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->y, opts->precision);
-			}
-		}
-	}
-	else
-	{
-		for (i=0; i<pa->npoints; i++)
-		{
-			const POINT3D *pt = getPoint3d_cp(pa, i);
-			if (i) stringbuffer_append_char(sb, ' ');
-			if (IS_DEGREE(opts->opts))
-			{
-				stringbuffer_append_double(sb, pt->y, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->x, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->z, opts->precision);
-			}
-			else
-			{
-				stringbuffer_append_double(sb, pt->x, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->y, opts->precision);
-				stringbuffer_append_char(sb, ' ');
-				stringbuffer_append_double(sb, pt->z, opts->precision);
-			}
-		}
-	}
-}
-
 
 static void
 asgml3_gbox(stringbuffer_t* sb, const GBOX *bbox, const GML_Options* opts)
@@ -183,7 +121,7 @@ asgml3_gbox(stringbuffer_t* sb, const GBOX *bbox, const GML_Options* opts)
 		stringbuffer_append(sb, ">");
 
 		stringbuffer_aprintf(sb, "<%slowerCorner>", opts->prefix);
-		asgml3_ptarray(sb, pa, opts);
+		asgml_ptarray(sb, pa, opts, ' ');
 		stringbuffer_aprintf(sb, "</%slowerCorner>", opts->prefix);
 
 		pt.x = bbox->xmax; pt.y = bbox->ymax; pt.z =bbox->zmax;
@@ -191,7 +129,7 @@ asgml3_gbox(stringbuffer_t* sb, const GBOX *bbox, const GML_Options* opts)
 		ptarray_append_point(pa, &pt, LW_TRUE);
 
 		stringbuffer_aprintf(sb, "<%supperCorner>", opts->prefix);
-		asgml3_ptarray(sb, pa, opts);
+		asgml_ptarray(sb, pa, opts, ' ');
 		stringbuffer_aprintf(sb, "</%supperCorner>", opts->prefix);
 
 		stringbuffer_aprintf(sb, "</%sEnvelope>", opts->prefix);
@@ -212,7 +150,7 @@ asgml2_point(stringbuffer_t* sb, const LWPOINT *point, const GML_Options* opts)
 	}
 	stringbuffer_append(sb, ">");
 	stringbuffer_aprintf(sb, "<%scoordinates>", opts->prefix);
-	asgml2_ptarray(sb, point->point, opts);
+	asgml_ptarray(sb, point->point, opts, ',');
 	stringbuffer_aprintf(sb, "</%scoordinates>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sPoint>", opts->prefix);
 }
@@ -231,7 +169,7 @@ asgml2_line(stringbuffer_t* sb, const LWLINE *line, const GML_Options* opts)
 	stringbuffer_append(sb, ">");
 
 	stringbuffer_aprintf(sb, "<%scoordinates>", opts->prefix);
-	asgml2_ptarray(sb, line->points, opts);
+	asgml_ptarray(sb, line->points, opts, ',');
 	stringbuffer_aprintf(sb, "</%scoordinates>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sLineString>", opts->prefix);
 }
@@ -252,7 +190,7 @@ asgml2_poly(stringbuffer_t* sb, const LWPOLY *poly, const GML_Options* opts)
 	stringbuffer_aprintf(sb, "<%souterBoundaryIs>", opts->prefix);
 	stringbuffer_aprintf(sb, "<%sLinearRing>", opts->prefix);
 	stringbuffer_aprintf(sb, "<%scoordinates>", opts->prefix);
-	asgml2_ptarray(sb, poly->rings[0], opts);
+	asgml_ptarray(sb, poly->rings[0], opts, ',');
 	stringbuffer_aprintf(sb, "</%scoordinates>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%souterBoundaryIs>", opts->prefix);
@@ -261,7 +199,7 @@ asgml2_poly(stringbuffer_t* sb, const LWPOLY *poly, const GML_Options* opts)
 		stringbuffer_aprintf(sb, "<%sinnerBoundaryIs>", opts->prefix);
 		stringbuffer_aprintf(sb, "<%sLinearRing>", opts->prefix);
 		stringbuffer_aprintf(sb, "<%scoordinates>", opts->prefix);
-		asgml2_ptarray(sb, poly->rings[i], opts);
+		asgml_ptarray(sb, poly->rings[i], opts, ',');
 		stringbuffer_aprintf(sb, "</%scoordinates>", opts->prefix);
 		stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 		stringbuffer_aprintf(sb, "</%sinnerBoundaryIs>", opts->prefix);
@@ -393,7 +331,7 @@ asgml3_point(stringbuffer_t* sb, const LWPOINT *point, const GML_Options* opts)
 		stringbuffer_aprintf(sb, "<%spos srsDimension=\"%d\">", opts->prefix, dimension);
 	else
 		stringbuffer_aprintf(sb, "<%spos>", opts->prefix);
-	asgml3_ptarray(sb, point->point, opts);
+	asgml_ptarray(sb, point->point, opts, ' ');
 	stringbuffer_aprintf(sb, "</%spos></%sPoint>", opts->prefix, opts->prefix);
 }
 
@@ -437,7 +375,7 @@ asgml3_line(stringbuffer_t* sb, const LWLINE *line, const GML_Options* opts)
 		stringbuffer_aprintf(sb, "<%sposList>", opts->prefix);
 	}
 
-	asgml3_ptarray(sb, line->points, opts);
+	asgml_ptarray(sb, line->points, opts, ' ');
 	stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 
 	if (shortline)
@@ -479,7 +417,7 @@ asgml3_poly(stringbuffer_t* sb, const LWPOLY *poly, const GML_Options* opts)
 	else
 		stringbuffer_aprintf(sb, "<%sposList>", opts->prefix);
 
-	asgml3_ptarray(sb, poly->rings[0], opts);
+	asgml_ptarray(sb, poly->rings[0], opts, ' ');
 	stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sexterior>", opts->prefix);
@@ -491,7 +429,7 @@ asgml3_poly(stringbuffer_t* sb, const LWPOLY *poly, const GML_Options* opts)
 			stringbuffer_aprintf(sb, "<%sposList srsDimension=\"%d\">", opts->prefix, dimension);
 		else
 			stringbuffer_aprintf(sb, "<%sposList>", opts->prefix);
-		asgml3_ptarray(sb, poly->rings[i], opts);
+		asgml_ptarray(sb, poly->rings[i], opts, ' ');
 		stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 		stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 		stringbuffer_aprintf(sb, "</%sinterior>", opts->prefix);
@@ -528,7 +466,7 @@ asgml3_circstring(stringbuffer_t* sb, const LWCIRCSTRING *circ, const GML_Option
 	}
 	stringbuffer_append(sb, ">");
 
-	asgml3_ptarray(sb, circ->points, opts);
+	asgml_ptarray(sb, circ->points, opts, ' ');
 
 	stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sArcString>", opts->prefix);
@@ -551,36 +489,29 @@ asgml3_compound(stringbuffer_t* sb, const LWCOMPOUND *col, const GML_Options* op
 
 	for (i = 0; i < col->ngeoms; ++i)
 	{
+		const char *tag;
+		const POINTARRAY *points;
 		subgeom = col->geoms[i];
-
-		if (subgeom->type != LINETYPE && subgeom->type != CIRCSTRINGTYPE)
-			continue;
 
 		if (subgeom->type == LINETYPE)
 		{
-			stringbuffer_aprintf(sb, "<%sLineStringSegment>", opts->prefix);
-			stringbuffer_aprintf(sb, "<%sposList", opts->prefix);
-			if (IS_DIMS(opts->opts))
-				stringbuffer_aprintf(sb, " srsDimension=\"%d\"", dimension);
-
-			stringbuffer_append(sb, ">");
-			asgml3_ptarray(sb, ((LWCIRCSTRING*)subgeom)->points, opts);
-			stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
-			stringbuffer_aprintf(sb, "</%sLineStringSegment>", opts->prefix);
+			tag = "LineStringSegment";
+			points = lwgeom_as_lwline(subgeom)->points;
 		}
-		else if( subgeom->type == CIRCSTRINGTYPE )
+		else if (subgeom->type == CIRCSTRINGTYPE)
 		{
-			stringbuffer_aprintf(sb, "<%sArcString>", opts->prefix);
-			stringbuffer_aprintf(sb, "<%sposList", opts->prefix);
-			if (IS_DIMS(opts->opts))
-			{
-				stringbuffer_aprintf(sb, " srsDimension=\"%d\"", dimension);
-			}
-			stringbuffer_append(sb, ">");
-			asgml3_ptarray(sb, ((LWLINE*)subgeom)->points, opts);
-			stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
-			stringbuffer_aprintf(sb, "</%sArcString>", opts->prefix);
+			tag = "ArcString";
+			points = lwgeom_as_lwcircstring(subgeom)->points;
 		}
+		else
+			continue;
+
+		stringbuffer_aprintf(sb, "<%s%s><%sposList", opts->prefix, tag, opts->prefix);
+		if (IS_DIMS(opts->opts))
+			stringbuffer_aprintf(sb, " srsDimension=\"%d\"", dimension);
+		stringbuffer_append_char(sb, '>');
+		asgml_ptarray(sb, points, opts, ' ');
+		stringbuffer_aprintf(sb, "</%sposList></%s%s>", opts->prefix, opts->prefix, tag);
 	}
 	stringbuffer_aprintf(sb, "</%ssegments>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sCurve>", opts->prefix);
@@ -624,7 +555,7 @@ asgml3_curvepoly(stringbuffer_t* sb, const LWCURVEPOLY* poly, const GML_Options*
 				stringbuffer_aprintf(sb, " srsDimension=\"%d\"", dimension);
 			}
 			stringbuffer_append(sb, ">");
-			asgml3_ptarray(sb, ((LWLINE*)subgeom)->points, opts);
+			asgml_ptarray(sb, ((LWLINE *)subgeom)->points, opts, ' ');
 			stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 			stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 		}
@@ -669,7 +600,7 @@ asgml3_triangle(stringbuffer_t* sb, const LWTRIANGLE *triangle, const GML_Option
 	else
 		stringbuffer_aprintf(sb, "<%sposList>", opts->prefix);
 
-	asgml3_ptarray(sb, triangle->points, opts);
+	asgml_ptarray(sb, triangle->points, opts, ' ');
 	stringbuffer_aprintf(sb, "</%sposList>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sLinearRing>", opts->prefix);
 	stringbuffer_aprintf(sb, "</%sexterior>", opts->prefix);
@@ -917,7 +848,7 @@ asgml3_multisurface(stringbuffer_t* sb, const LWMSURFACE *sur, const GML_Options
 }
 
 extern lwvarlena_t *
-lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *prefix)
+lwgeom_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix)
 {
 	stringbuffer_t sb;
 
@@ -926,6 +857,7 @@ lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *p
 	memset(&gmlopts, 0, sizeof(gmlopts));
 	gmlopts.srs = srs;
 	gmlopts.precision = precision;
+	gmlopts.opts = opts;
 	gmlopts.prefix = prefix;
 
 	/* Return null for empty (#1377) */
@@ -973,6 +905,10 @@ lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *p
 
 	return stringbuffer_getvarlena(&sb);
 }
+
+lwvarlena_t *
+lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *prefix)
+{ return lwgeom_to_gml2_opts(geom, srs, precision, 0, prefix); }
 
 extern lwvarlena_t *
 lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix, const char *id)
@@ -1060,7 +996,7 @@ lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, con
 }
 
 extern lwvarlena_t *
-lwgeom_extent_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *prefix)
+lwgeom_extent_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix)
 {
 	const GBOX* bbox = lwgeom_get_bbox(geom);
 	stringbuffer_t sb;
@@ -1070,12 +1006,17 @@ lwgeom_extent_to_gml2(const LWGEOM *geom, const char *srs, int precision, const 
 	memset(&gmlopts, 0, sizeof(gmlopts));
 	gmlopts.srs = srs;
 	gmlopts.precision = precision;
+	gmlopts.opts = opts;
 	gmlopts.prefix = prefix;
 
 	stringbuffer_init_varlena(&sb);
 	asgml2_gbox(&sb, bbox, &gmlopts);
 	return stringbuffer_getvarlena(&sb);
 }
+
+lwvarlena_t *
+lwgeom_extent_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *prefix)
+{ return lwgeom_extent_to_gml2_opts(geom, srs, precision, 0, prefix); }
 
 extern lwvarlena_t *
 lwgeom_extent_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix)

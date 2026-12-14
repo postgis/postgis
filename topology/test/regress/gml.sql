@@ -13,6 +13,12 @@ SELECT feature_name||'-vanilla', topology.AsGML(feature)
  WHERE feature_name IN ('S1', 'S2', 'S3', 'S4' )
  ORDER BY feature_name;
 
+-- The default EPSG URN puts latitude first. The short identifier
+-- preserves the node's X/Y coordinates.
+SELECT feature_name||'-short', topology.AsGML(feature, '', 15, 0)
+ FROM features.traffic_signs
+ WHERE feature_name = 'S1';
+
 -- Output again but with no prefix
 SELECT feature_name||'-noprefix', topology.AsGML(feature, '')
  FROM features.traffic_signs

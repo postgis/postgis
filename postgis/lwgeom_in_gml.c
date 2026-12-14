@@ -58,6 +58,7 @@
 
 #include "../postgis_config.h"
 #include "lwgeom_pg.h"
+#include "lwgeom_cache.h"
 #include "pgis_proj.h"
 #include "liblwgeom.h"
 #include "lwgeom_transform.h"
@@ -415,84 +416,31 @@ gml_reproject_lwgeom(LWGEOM *geom, int32_t epsg_in, int32_t epsg_out)
 }
 
 /**
- * Return 1 if the SRS definition from the authority has a GIS friendly order,
- * that is easting,northing. This is typically true for most projected CRS
- * (but not all!), and this is false for EPSG geographic CRS.
+ * Look up the SRID and resolve axis order for authority URNs.
+ * Short EPSG identifiers always use XY, so they only need the existence check.
  */
-static int
-gml_is_srs_axis_order_gis_friendly(int32_t srid)
+static bool
+gml_lookup_srs(gmlSrs *srs, bool authority_order)
 {
-	char *srtext;
 	char query[256];
-	int is_axis_order_gis_friendly, err;
-
-	/* Resolve spatial_ref_sys in the PostGIS install schema, not search_path. */
+	int err;
+	bool found;
 	postgis_initialize_cache();
 
-	if (SPI_OK_CONNECT != SPI_connect ())
-		lwpgerror("gml_is_srs_axis_order_gis_friendly: could not connect to SPI manager");
+	if (SPI_connect() != SPI_OK_CONNECT)
+		lwpgerror("Could not connect to SPI manager");
 
-	snprintf(query, sizeof(query), "SELECT srtext FROM %s WHERE srid=%d", postgis_spatial_ref_sys(), srid);
+	snprintf(query, sizeof(query), "SELECT srtext FROM %s WHERE srid=%d", postgis_spatial_ref_sys(), srs->srid);
+	err = SPI_execute(query, true, 1);
+	if (err < 0)
+		lwpgerror("Error looking up GML coordinate system (%d)", err);
 
-	err = SPI_exec(query, 1);
-	if (err < 0) lwpgerror("gml_is_srs_axis_order_gis_friendly: error executing query %d", err);
-
-	/* No entry in spatial_ref_sys */
-	if (SPI_processed <= 0)
-	{
-		SPI_finish();
-		return -1;
-	}
-
-	srtext = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
-
-	is_axis_order_gis_friendly = 1;
-	if (srtext && srtext[0] != '\0')
-	{
-		char* ptr;
-		char* srtext_horizontal = (char*) malloc(strlen(srtext) + 1);
-
-		if (!srtext_horizontal)
-		{
-			SPI_finish();
-			lwpgerror("gml_is_srs_axis_order_gis_friendly: could not allocate memory");
-		}
-		strcpy(srtext_horizontal, srtext);
-
-		/* Remove the VERT_CS part if we are in a COMPD_CS */
-		ptr = strstr(srtext_horizontal, ",VERT_CS[");
-		if (ptr)
-			*ptr = '\0';
-
-		if( strstr(srtext_horizontal, "AXIS[") == NULL &&
-		    strstr(srtext_horizontal, "GEOCCS[") == NULL )
-		{
-			/* If there is no axis definition, then due to how GDAL < 3
-			* generated the WKT, this means that the axis order is not
-			* GIS friendly */
-			is_axis_order_gis_friendly = 0;
-		}
-		else if( strstr(srtext_horizontal,
-		           "AXIS[\"Latitude\",NORTH],AXIS[\"Longitude\",EAST]") != NULL )
-		{
-			is_axis_order_gis_friendly = 0;
-		}
-		else if( strstr(srtext_horizontal,
-		           "AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST]") != NULL )
-		{
-			is_axis_order_gis_friendly = 0;
-		}
-		else if( strstr(srtext_horizontal,
-		           "AXIS[\"geodetic latitude (Lat)\",north,ORDER[1]") != NULL )
-		{
-			is_axis_order_gis_friendly = 0;
-		}
-
-		free(srtext_horizontal);
-	}
+	found = SPI_processed > 0;
+	srs->reverse_axis =
+	    found && authority_order &&
+	    !postgis_srs_axis_order_is_gis_friendly(SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1));
 	SPI_finish();
-
-	return is_axis_order_gis_friendly;
+	return found;
 }
 
 
@@ -502,7 +450,6 @@ gml_is_srs_axis_order_gis_friendly(int32_t srid)
 static void parse_gml_srs(xmlNodePtr xnode, gmlSrs *srs)
 {
 	char *p;
-	int is_axis_order_gis_friendly;
 	xmlNodePtr node;
 	xmlChar *srsname;
 	bool honours_authority_axis_order = false;
@@ -567,15 +514,8 @@ static void parse_gml_srs(xmlNodePtr xnode, gmlSrs *srs)
 
 		srs->srid = atoi(++p);
 
-		/* Check into spatial_ref_sys that this SRID really exist */
-		is_axis_order_gis_friendly = gml_is_srs_axis_order_gis_friendly(srs->srid);
-		if (srs->srid == SRID_UNKNOWN || is_axis_order_gis_friendly == -1)
+		if (srs->srid == SRID_UNKNOWN || !gml_lookup_srs(srs, honours_authority_axis_order))
 			gml_lwpgerror("unknown spatial reference system", 6);
-
-		/* Reverse axis order if the srsName is meant to honour the axis
-		   order defined by the authority and if that axis order is not
-		   the GIS friendly one. */
-		srs->reverse_axis = !is_axis_order_gis_friendly && honours_authority_axis_order;
 
 		xmlFree(srsname);
 		return;

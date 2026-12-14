@@ -625,4 +625,8 @@ POINT4D *lwmpoint_extract_points_4d(const LWMPOINT *g, uint32_t *npoints, int *i
 char *lwstrdup(const char *a);
 void *lwalloc0(size_t sz);
 
+lwvarlena_t *lwgeom_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix);
+lwvarlena_t *
+lwgeom_extent_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix);
+
 #endif /* _LIBLWGEOM_INTERNAL_H */

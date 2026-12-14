@@ -1362,3 +1362,15 @@ DO $$ BEGIN
   END LOOP;
   PERFORM ST_GeomFromGML('<gml:Point><gml:coordinates>1,2</gml:coordinates></gml:Point>');
 END $$;
+
+-- #1990: the import and export coordinate orders round-trip underneath collections.
+WITH cases(label, g) AS (VALUES
+  ('geographic', 'SRID=4326;GEOMETRYCOLLECTION(POINT(15 50),LINESTRING(15 50,20 45))'::geometry),
+  ('projected-en', 'SRID=3857;POINT(150000 500000)'::geometry),
+  ('projected-ne', 'SRID=2393;POINT(3500000 6600000)'::geometry),
+  ('geographic-z', 'SRID=4979;POINT Z(15 50 100)'::geometry)
+)
+SELECT '#1990.roundtrip.' || label || '.gml' || version,
+       ST_AsEWKT(ST_GeomFromGML(ST_AsGML(version, g, 15, 5))) = ST_AsEWKT(g)
+FROM cases CROSS JOIN generate_series(2, 3) AS version
+ORDER BY label, version;

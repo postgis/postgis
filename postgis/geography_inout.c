@@ -203,7 +203,7 @@ geography_as_gml(PG_FUNCTION_ARGS)
 	lwvarlena_t *v;
 	int version;
 	const char *srs;
-	int32_t srid = SRID_DEFAULT;
+	int32_t srid;
 	int precision = -1;
 	int option = 0;
 	int lwopts = LW_GML_IS_DIMS;
@@ -262,19 +262,13 @@ geography_as_gml(PG_FUNCTION_ARGS)
 		id = postgis_xml_escape_attr_value(text_to_cstring(id_text));
 	}
 
-	if (option & 1)
-		srs = GetSRSCacheBySRID(fcinfo, srid, false);
-	else
-		srs = GetSRSCacheBySRID(fcinfo, srid, true);
+	/* An EPSG URN identifies the axes as well as the CRS. Do not label
+	 * NAD83 data as WGS 84. Keep the historical short label unchanged. */
+	srid = (option & POSTGIS_GML_LONG_CRS) ? lwgeom->srid : SRID_DEFAULT;
+	srs = GetGMLSRSCacheBySRID(fcinfo, srid, option, &lwopts);
 	if (!srs)
-	{
-		elog(ERROR, "SRID %d unknown in spatial_ref_sys table", SRID_DEFAULT);
-		PG_RETURN_NULL();
-	}
+		elog(ERROR, "SRID %d unknown in spatial_ref_sys table", srid);
 
-	/* Revert lat/lon only with long SRS */
-	if (option & 1)
-		lwopts |= LW_GML_IS_DEGREE;
 	if (option & 2)
 		lwopts &= ~LW_GML_IS_DIMS;
 	if (option & 8)
@@ -295,7 +289,7 @@ geography_as_gml(PG_FUNCTION_ARGS)
 	}
 
 	if (version == 2)
-		v = lwgeom_to_gml2(lwgeom, srs, precision, prefix);
+		v = lwgeom_to_gml2_opts(lwgeom, srs, precision, lwopts, prefix);
 	else
 		v = lwgeom_to_gml3(lwgeom, srs, precision, lwopts, prefix, id);
 
