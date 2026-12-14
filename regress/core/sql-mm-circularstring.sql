@@ -233,3 +233,13 @@ SELECT 'npoints_is_five', ST_NumPoints(ST_GeomFromEWKT('CIRCULARSTRING(0 0,2 0, 
 
 -- See http://trac.osgeo.org/postgis/ticket/2410
 SELECT 'straight_curve', ST_AsText(ST_CurveToLine(ST_GeomFromEWKT('CIRCULARSTRING(0 0,1 0,2 0,3 0,4 0)')));
+
+-- #4283: the final chord is a full step. Preserve the exact input endpoint,
+-- including Z and M when only the XY coordinates close the circle.
+WITH lines AS (
+  SELECT ST_CurveToLine('CIRCULARSTRING(0 0,1 0,0 0)', 14) AS line,
+         ST_CurveToLine('CIRCULARSTRING ZM(0 0 1 0,1 0 2 4,0 0 3 8)', 1) AS zm
+)
+SELECT '#4283', ST_NPoints(line), ST_IsClosed(line),
+       ST_GeometryType(ST_LineToCurve(line)), ST_AsText(ST_SnapToGrid(zm, 0.5))
+FROM lines;

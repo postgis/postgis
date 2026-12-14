@@ -418,7 +418,11 @@ lwarc_linearize(POINTARRAY *to,
 	 * we want shrink the increment enough so that we get two segments
 	 * for a standard arc, or three segments for a complete circle. */
 	int min_segs = is_circle ? 3 : 2;
-	double segments_needed = ceil(total_angle / increment);
+	/* A full circle spans exactly four quadrants. Dividing the angles
+	 * and rounding up can add a spurious step, e.g. for 61 per quadrant. */
+	double segments_needed = is_circle && tolerance_type == LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD
+				     ? 4.0 * tol
+				     : ceil(total_angle / increment);
 
 	/* Reserve room for endpoint arithmetic and validate each recomputed count. */
 	segments = lwstroke_checked_segment_count(segments_needed);
@@ -430,7 +434,16 @@ lwarc_linearize(POINTARRAY *to,
 		increment = total_angle / min_segs;
 	}
 
-	if (flags & LW_LINEARIZE_FLAG_SYMMETRIC)
+	if (is_circle)
+	{
+		/* Equal XY endpoints define a counterclockwise circle. There is
+		 * no preferred direction and no end gap to distribute. */
+		a2 = a1 + M_PI;
+		a3 = a1 + 2.0 * M_PI;
+		if ((flags & LW_LINEARIZE_FLAG_SYMMETRIC) && !(flags & LW_LINEARIZE_FLAG_RETAIN_ANGLE))
+			increment = total_angle / segments;
+	}
+	else if (flags & LW_LINEARIZE_FLAG_SYMMETRIC)
 	{
 		LWDEBUGF(2, "lwarc_linearize SYMMETRIC requested - total angle %g deg", total_angle * 180 / M_PI);
 
@@ -506,22 +519,6 @@ lwarc_linearize(POINTARRAY *to,
 			a2 += 2.0 * M_PI;
 	}
 
-	/* Override angles for circle case */
-	if (is_circle)
-	{
-		increment = fabs(increment);
-		segments = ceil(total_angle / increment);
-		if (segments < 3)
-		{
-			segments = 3;
-			increment = total_angle / 3;
-		}
-		a3 = a1 + 2.0 * M_PI;
-		a2 = a1 + M_PI;
-		clockwise = LW_FALSE;
-		angle_shift = 0.0;
-	}
-
 	LWDEBUGF(2, "lwarc_linearize angle_shift:%g, increment:%g", angle_shift * 180 / M_PI, increment * 180 / M_PI);
 
 	if (reverse)
@@ -541,7 +538,8 @@ lwarc_linearize(POINTARRAY *to,
 		++points_added;
 	}
 
-	/* Sweep from a1 to a3 */
+	/* Emit only intermediate vertices. The next arc or the caller
+	 * supplies p3 exactly, including when it closes a full circle. */
 	int seg_start = 1; /* First point is added manually */
 	int seg_end = segments;
 	if (angle_shift != 0.0)
@@ -570,13 +568,6 @@ lwarc_linearize(POINTARRAY *to,
 		pt.m = interpolate_arc(angle, a1, a2, a3, p1->m, p2->m, p3->m);
 		ptarray_append_point(pa, &pt, LW_FALSE);
 		++points_added;
-	}
-
-	/* Ensure the final point is EXACTLY the same as the first for the circular case */
-	if (is_circle)
-	{
-		ptarray_remove_point(pa, pa->npoints - 1);
-		ptarray_append_point(pa, p1, LW_FALSE);
 	}
 
 	if (reverse)

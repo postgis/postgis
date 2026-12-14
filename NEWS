@@ -274,6 +274,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #4283, Preserve the last segment when ST_CurveToLine closes a circle
+          (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)
