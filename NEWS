@@ -140,6 +140,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (requested by Felipe Matas; implemented by Darafei Praliaskouski)
  - #5624, GT-1278, Add postgis_full_version_json for structured version output
           (Darafei Praliaskouski)
+ - #4896, GT-1339, ST_Boundary can return all line endpoints, including
+          the start point of a closed line
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #3044, GT-1222, GH-1075, [raster] Align raster tiles to a map coordinate
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+

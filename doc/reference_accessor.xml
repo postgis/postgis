@@ -101,6 +101,11 @@ FROM
 
 			<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>
 		  </funcprototype>
+		  <funcprototype>
+			<funcdef>geometry <function>ST_Boundary</function></funcdef>
+			<paramdef><type>geometry</type> <parameter>geomA</parameter></paramdef>
+			<paramdef><type>text</type> <parameter>endpoints</parameter></paramdef>
+		  </funcprototype>
 		</funcsynopsis>
 	  </refsynopsisdiv>
 
@@ -117,15 +122,35 @@ FROM
 		<para>The boundary of a polygon includes its exterior and interior rings.
 		Use <xref linkend="ST_ExteriorRing"/> for the exterior ring alone,
 		or <xref linkend="ST_Envelope"/> for a bounding rectangle.</para>
-		<para>Performed by the GEOS module</para>
+		<para>To include the start point of a closed line, use
+		<code>ST_Boundary(geom, 'all')</code>. By default the two ends
+		of a closed line cancel each other out.</para>
 
-		<note> <para>Prior to 2.0.0, this function throws an exception if used with <varname>GEOMETRYCOLLECTION</varname>. From 2.0.0 up it will return NULL instead (unsupported input).</para></note>
+		<para>For a LineString or MultiLineString, <parameter>endpoints</parameter>
+		selects points by the number of line ends at each XY location.
+		A closed line contributes two ends at its start point.</para>
+		<itemizedlist>
+		  <listitem><para><code>all</code> returns every endpoint once.</para></listitem>
+		  <listitem><para><code>single</code> returns points with just one line end.</para></listitem>
+		  <listitem><para><code>shared</code> returns points with two or more line ends.</para></listitem>
+		  <listitem><para><code>odd</code> returns points with an odd number of line ends.</para></listitem>
+		</itemizedlist>
+		<para>These names are case-insensitive. The four rules match those of
+		<xref linkend="ST_Relate"/>. Each point keeps the Z and M of the first
+		endpoint at that XY location. Without a second argument, the function
+		also compares Z and M when cancelling pairs of MultiLineString endpoints.
+		The argument has no effect on other geometry types.</para>
+
+		<para>For a <varname>GEOMETRYCOLLECTION</varname>, the function computes
+		the boundary of each member separately. To count endpoints across
+		several lines, supply them as one <varname>MULTILINESTRING</varname>.</para>
 
 		<para>&sfs_compliant; OGC SPEC s2.1.1.1</para>
         <para>&sqlmm_compliant; SQL-MM IEC 13249-3: 5.1.17</para>
 		<para>&Z_support;</para>
 		<para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 support for Triangle was introduced</para>
 		<para role="changed" conformance="3.2.0">Changed: 3.2.0 support for TIN, does not use geos, does not linearize curves</para>
+		<para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added the optional <parameter>endpoints</parameter> argument.</para>
 	  </refsection>
 
 	  <refsection>
@@ -163,6 +188,33 @@ MULTILINESTRING((10 130,50 190,110 190,140 150,150 80,100 10,20 40,10 130),
 		<para>An empty polygon has an empty MultiLineString boundary.</para>
 		<programlisting language="sql">SELECT ST_AsText(ST_Boundary('POLYGON EMPTY'::geometry)) AS boundary;</programlisting>
 		<screen>MULTILINESTRING EMPTY</screen>
+		<para>The loop starts and ends at <code>(0 0)</code>. The default
+		boundary contains only the two ends of the open line.
+		Use <code>all</code> to include the start of the loop as well.</para>
+		<programlisting language="sql" role="example-test">SELECT ST_Boundary(g) AS boundary,
+  ST_Boundary(g, 'all') AS all_ends
+FROM (VALUES (
+  'MULTILINESTRING((0 0,20 0,10 18,0 0),(25 0,35 15))'::geometry
+)) AS t(g);</programlisting>
+		<screen role="psql-expanded visual-separate-output text-primary">
+-[ RECORD 1 ]-
+boundary       | MULTIPOINT((25 0),(35 15))
+all_ends       | MULTIPOINT((0 0),(25 0),(35 15))
+</screen>
+		<para>Here three line ends meet at <code>(0 0)</code>, two at
+		<code>(20 0)</code> and one at <code>(40 15)</code>.</para>
+		<programlisting language="sql" role="example-test">SELECT ST_Boundary(g, 'single') AS single,
+  ST_Boundary(g, 'shared') AS shared,
+  ST_Boundary(g, 'odd') AS odd
+FROM (VALUES (
+  'MULTILINESTRING((0 0,-10 15,-20 0,0 0),(0 0,20 0),(20 0,40 15))'::geometry
+)) AS t(g);</programlisting>
+		<screen role="psql-expanded visual-separate-output text-primary">
+-[ RECORD 1 ]-
+single         | MULTIPOINT((40 15))
+shared         | MULTIPOINT((0 0),(20 0))
+odd            | MULTIPOINT((0 0),(40 15))
+</screen>
 		</refsection>
 		<refsection>
 			<title>See Also</title>

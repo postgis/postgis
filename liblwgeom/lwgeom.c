@@ -2203,6 +2203,13 @@ cmp_coord(const double a, const double b)
 }
 
 static int
+cmp_xy(double ax, double ay, double bx, double by)
+{
+	int cmp = cmp_coord(ax, bx);
+	return cmp ? cmp : cmp_coord(ay, by);
+}
+
+static int
 cmp_point_x_y(const void *pa, const void *pb)
 {
 	LWPOINT *const *p1 = pa;
@@ -2210,10 +2217,7 @@ cmp_point_x_y(const void *pa, const void *pb)
 	const POINT2D *pt1 = lwpoint_is_empty(*p1) ? NULL : getPoint2d_cp((*p1)->point, 0);
 	const POINT2D *pt2 = lwpoint_is_empty(*p2) ? NULL : getPoint2d_cp((*p2)->point, 0);
 	if (pt1 && pt2)
-	{
-		int cmp_x = cmp_coord(pt1->x, pt2->x);
-		return cmp_x ? cmp_x : cmp_coord(pt1->y, pt2->y);
-	}
+		return cmp_xy(pt1->x, pt1->y, pt2->x, pt2->y);
 	if (pt1)
 		return -1;
 	if (pt2)
@@ -3459,6 +3463,116 @@ lwgeom_trim_bits_in_place(LWGEOM *geom, int32_t prec_x, int32_t prec_y, int32_t 
 	lwpointiterator_destroy(it);
 }
 
+typedef struct {
+	POINT4D point;
+	size_t order;
+} LWBOUNDARYNODE;
+
+/* Both boundary variants read the same two ends of a nonempty line. */
+static void
+boundary_endpoints(const POINTARRAY *pa, POINT4D *start, POINT4D *end)
+{
+	getPoint4d_p(pa, 0, start);
+	getPoint4d_p(pa, pa->npoints - 1, end);
+}
+
+static int
+cmp_boundary_xy(const LWBOUNDARYNODE *a, const LWBOUNDARYNODE *b)
+{ return cmp_xy(a->point.x, a->point.y, b->point.x, b->point.y); }
+
+static int
+cmp_boundary_node(const void *a, const void *b)
+{
+	const LWBOUNDARYNODE *left = a;
+	const LWBOUNDARYNODE *right = b;
+	int cmp = cmp_boundary_xy(left, right);
+	if (cmp)
+		return cmp;
+	return (left->order > right->order) - (left->order < right->order);
+}
+
+/**
+ * Apply the same boundary node rules as ST_Relate. Calling lwgeom_boundary()
+ * on each component would discard both ends of a closed line. Calling it
+ * on the whole MultiLineString would cancel identical XYZM points in pairs.
+ * Here we need the full count at each XY, including both ends of a ring.
+ */
+LWGEOM *
+lwgeom_boundary_with_rule(LWGEOM *geom, LWBOUNDARYRULE rule)
+{
+	const LWMLINE *multi;
+	uint32_t nlines;
+	uint32_t nonempty_lines = 0;
+	uint32_t npoints = 0;
+	LWBOUNDARYNODE *nodes;
+	LWGEOM **points;
+	size_t node_size, n = 0;
+	uint8_t hasz = lwgeom_has_z(geom);
+	uint8_t hasm = lwgeom_has_m(geom);
+
+	if (geom->type != LINETYPE && geom->type != MULTILINETYPE)
+		return lwgeom_boundary(geom);
+
+	multi = lwgeom_as_lwmline(geom);
+	nlines = multi ? multi->ngeoms : 1;
+	for (uint32_t i = 0; i < nlines; i++)
+	{
+		const LWLINE *line = multi ? multi->geoms[i] : lwgeom_as_lwline(geom);
+		if (line->points->npoints)
+			nonempty_lines++;
+	}
+	if (!nonempty_lines)
+		return lwmpoint_as_lwgeom(lwmpoint_construct_empty(geom->srid, hasz, hasm));
+	if (!lw_size_mul(nonempty_lines, 2 * sizeof(*nodes), &node_size) || node_size > LW_MAX_ALLOC_SIZE)
+	{
+		lwerror("Too many endpoints to compute the boundary");
+		return NULL;
+	}
+	nodes = lwalloc(node_size);
+
+	for (uint32_t i = 0; i < nlines; i++)
+	{
+		const LWLINE *line = multi ? multi->geoms[i] : lwgeom_as_lwline(geom);
+		if (!line->points->npoints)
+			continue;
+		boundary_endpoints(line->points, &nodes[n].point, &nodes[n + 1].point);
+		nodes[n].order = n;
+		nodes[n + 1].order = n + 1;
+		n += 2;
+	}
+
+	/*
+	 * Sorting brings all incidences together without the pairwise search
+	 * in lwgeom_boundary(). Use input order to break ties so the first
+	 * endpoint supplies Z and M even when qsort is unstable.
+	 */
+	qsort(nodes, n, sizeof(*nodes), cmp_boundary_node);
+	for (size_t begin = 0, end; begin < n; begin = end)
+	{
+		size_t degree;
+		for (end = begin + 1; end < n && cmp_boundary_xy(&nodes[begin], &nodes[end]) == 0; end++)
+			;
+		degree = end - begin;
+		if ((rule == LW_BOUNDARY_ODD && degree % 2) || rule == LW_BOUNDARY_ALL ||
+		    (rule == LW_BOUNDARY_SHARED && degree > 1) || (rule == LW_BOUNDARY_SINGLE && degree == 1))
+			nodes[npoints++].point = nodes[begin].point;
+	}
+
+	if (!npoints)
+	{
+		lwfree(nodes);
+		return lwmpoint_as_lwgeom(lwmpoint_construct_empty(geom->srid, hasz, hasm));
+	}
+
+	/* The pointer array is bounded by the larger endpoint buffer above. */
+	points = lwalloc(npoints * sizeof(*points));
+	for (uint32_t i = 0; i < npoints; i++)
+		points[i] = lwpoint_as_lwgeom(lwpoint_make(geom->srid, hasz, hasm, &nodes[i].point));
+
+	lwfree(nodes);
+	return lwcollection_as_lwgeom(lwcollection_construct(MULTIPOINTTYPE, geom->srid, NULL, npoints, points));
+}
+
 LWGEOM *
 lwgeom_boundary(LWGEOM *lwgeom)
 {
@@ -3480,11 +3594,10 @@ lwgeom_boundary(LWGEOM *lwgeom)
 		{
 			LWLINE *lwline = (LWLINE *)lwgeom;
 			LWMPOINT *lwmpoint = lwmpoint_construct_empty(srid, hasz, hasm);
-			POINT4D pt;
-			getPoint4d_p(lwline->points, 0, &pt);
-			lwmpoint_add_lwpoint(lwmpoint, lwpoint_make(srid, hasz, hasm, &pt));
-			getPoint4d_p(lwline->points, lwline->points->npoints - 1, &pt);
-			lwmpoint_add_lwpoint(lwmpoint, lwpoint_make(srid, hasz, hasm, &pt));
+			POINT4D start, end;
+			boundary_endpoints(lwline->points, &start, &end);
+			lwmpoint_add_lwpoint(lwmpoint, lwpoint_make(srid, hasz, hasm, &start));
+			lwmpoint_add_lwpoint(lwmpoint, lwpoint_make(srid, hasz, hasm, &end));
 
 			return (LWGEOM *)lwmpoint;
 		}

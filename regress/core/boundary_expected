@@ -18,3 +18,17 @@ boundary17|MULTILINESTRING((0 0,0 10,10 10,10 0,0 0),(2 2,4 2,4 4,2 4,2 2),(2 2,
 boundary18|MULTILINESTRING((0 0,0 -1,-1 1,0 0),(0 0,1 0,0 -1,0 0),(10 10,10 20,20 20,10 10))
 boundary19|MULTILINESTRING((0 0,5 5,10 0,0 0),(3 1,7 1,5 2,3 1),(20 0,20 5,25 5,20 0))
 boundary20|MULTIPOINT EMPTY
+#4896.ticket|MULTIPOINT((100 0),(120 0))|MULTIPOINT((0 0),(100 0),(120 0))
+#4896.rules|all|MULTIPOINT((0 0),(2 0),(3 0))
+#4896.rules|odd|MULTIPOINT((0 0),(3 0))
+#4896.rules|shared|MULTIPOINT((0 0),(2 0))
+#4896.rules|single|MULTIPOINT((3 0))
+#4896.closed-zm|SRID=4326;MULTIPOINT(0 0 1 2)
+#4896.empty|MULTIPOINT EMPTY
+#4896.empty-members|SRID=4326;MULTIPOINT EMPTY|3
+#4896.mixed-empty-members|SRID=4326;MULTIPOINT(0 0 1 2,1 1 3 4)
+#4896.no-selected-nodes|SRID=4326;MULTIPOINT EMPTY|3
+#4896.polygon|t
+#4896.shared-zm|4|MULTIPOINT(1 0 7 8)|MULTIPOINT(0 0 1 1,2 0 3 4)
+#4896.collection|MULTIPOINT((2 0),(3 0))
+ERROR:  Unknown endpoint rule "unrecognized"
