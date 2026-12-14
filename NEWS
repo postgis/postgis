@@ -292,6 +292,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           or reports a false "face has wrong mbr" when a hole or an isolated
           edge of a face computes as near to the corner of its bounding box
           as its shell, or nearer (Darafei Praliaskouski)
+ - GT-1413, [topology] Allow TopoGeometry casts when creating and refreshing
+          materialized views on PostgreSQL 17 and later (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping

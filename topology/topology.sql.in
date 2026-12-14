@@ -1935,6 +1935,8 @@ CREATE OR REPLACE FUNCTION topology.postgis_topology_scripts_installed() RETURNS
 	AS _POSTGIS_SQL_SELECT_POSTGIS_SCRIPTS_VERSION
 	LANGUAGE 'sql' IMMUTABLE;
 
+#include "sql/topogeometry/geometry_search_path.sql.in"
+
 -- Make sure topology is in database search path --
 SELECT topology.AddToSearchPath('topology'::varchar);
 
