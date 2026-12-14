@@ -218,6 +218,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #2629, GT-1289, [raster] Read only active cells of sparse ST_MapAlgebra masks
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
+ - #1583, GT-1208, GH-1105, [raster] Speed up windowed ST_Intersection
+          (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - GT-1385, Reuse the spherical distance between geography tree nodes
           when computing distance bounds (Darafei Praliaskouski)
  - GT-1304, [topology] Combine ALTER TABLE column changes in UpgradeTopology

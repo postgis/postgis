@@ -9844,15 +9844,29 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                     </para>
 
                     <para>
-                        The first three variants, returning a setof geomval, works in vector space. The raster is first vectorized (using <xref linkend="RT_ST_DumpAsPolygons"/>) into a set of geomval rows and those rows are then intersected with the geometry using the <xref linkend="ST_Intersection"/> (geometry, geometry) PostGIS function. Geometries intersecting only with a nodata value area of a raster returns an empty geometry. They are normally excluded from the results by the proper usage of <xref linkend="RT_ST_Intersects"/> in the WHERE clause.
+                        The first three variants return a set of <varname>geomval</varname> rows.
+                        They intersect the geometry with regions of equal pixel value
+                        produced by <xref linkend="RT_ST_DumpAsPolygons"/>.
+                        If the geometry intersects only NoData pixels, the result is an
+                        empty geometry. Use <xref linkend="RT_ST_Intersects"/> with a
+                        band number to exclude these rows.
                     </para>
 
                     <para>
-                        You can access the geometry and the value parts of the resulting set of geomval by surrounding them with parenthesis and adding '.geom' or '.val' at the end of the expression. e.g. (ST_Intersection(rast, geom)).geom
+                        The vector-space variants include line and point intersections with pixel boundaries.
+                        When a smaller raster window safely retains complete equal-valued pixel regions, the
+                        function can vectorize that window. It uses the full raster when cropping could split
+                        a region or change its coordinates.
                     </para>
 
                     <para>
-                        The other variants, returning a raster, works in raster space. They are using the two rasters version of ST_MapAlgebraExpr to perform the intersection.
+                        Use the <varname>geom</varname> and <varname>val</varname> fields to
+                        read the intersection geometry and the pixel value. For example,
+                        <code>(ST_Intersection(rast, geom)).val</code> returns the value.
+                    </para>
+
+                    <para>
+                        The variants that return a raster use map algebra to intersect two rasters.
                     </para>
 
                     <para>
@@ -9884,7 +9898,56 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                 </refsection>
 
                 <refsection>
-                    <title>Examples: Geometry, Raster -- resulting in geometry vals</title>
+                    <title>Examples with a geometry and a raster</title>
+                    <para>This two-by-two raster has four different pixel values.
+                    The query covers the upper left pixel (1). It also shares
+                    an edge with pixels 2 and 3 and a corner with pixel 4.</para>
+                    <programlisting language="sql">WITH r AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1), 1, '8BUI', 0, 0),
+        1, 1, 1, ARRAY[[1,2],[3,4]]::float8[]) AS rast
+)
+SELECT 'Pixel ' || val AS label, ST_Normalize(geom) AS geom
+FROM r, ST_Intersection(rast, ST_MakeEnvelope(0, 1, 1, 2))
+ORDER BY val;</programlisting>
+                    <screen role="visual-primary visual-output-only visual-row-panels">  label  |              geom
+---------+--------------------------------
+ Pixel 1 | POLYGON((0 1,0 2,1 2,1 1,0 1))
+ Pixel 2 | LINESTRING(1 1,1 2)
+ Pixel 3 | LINESTRING(0 1,1 1)
+ Pixel 4 | POINT(1 1)
+(4 rows)</screen>
+
+                    <para>
+                        Clipping to the exact query geometry before intersecting can omit boundary-only results.
+                        Expanding the clip envelope by half a pixel on a north-up raster retains the boundary
+                        contacts in the example below. It can still split a region that connects outside the
+                        window, changing the number and grouping of results.
+                    </para>
+                    <programlisting language="sql">WITH r AS (
+    SELECT ST_MapAlgebra(
+        ST_AddBand(ST_MakeEmptyRaster(16, 16, 0, 16, 1, -1, 0, 0, 4326),
+                   1, '8BUI', 1, 0),
+        1, '8BUI', '(([rast.x] + [rast.y]) % 8) + 1'
+    ) AS rast
+), g AS (
+    SELECT ST_MakeEnvelope(4, 4, 12, 12, 4326) AS geom
+)
+SELECT method, count(gv.geom) AS geomval_rows
+FROM r, g
+CROSS JOIN LATERAL (VALUES
+    (1, 'ST_Intersection', r.rast),
+    (2, 'Exact clip', ST_Clip(r.rast, 1, g.geom)),
+    (3, 'Expanded clip', ST_Clip(r.rast, 1, ST_Expand(g.geom, 0.5, 0.5), touched => true))
+) AS v(sort, method, rast)
+LEFT JOIN LATERAL ST_Intersection(v.rast, g.geom) AS gv ON true
+GROUP BY sort, method
+ORDER BY sort;</programlisting>
+                    <screen role="text-primary visual-skip">     method      | geomval_rows
+-----------------+--------------
+ ST_Intersection |          100
+ Exact clip      |           64
+ Expanded clip   |          100</screen>
 
                     <programlisting language="sql">
 SELECT
