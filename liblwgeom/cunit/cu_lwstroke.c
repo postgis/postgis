@@ -136,7 +136,7 @@ test_lwcurve_linearize(void)
 	 * Check the closing chord too: #4283 used to make it twice as long. */
 	in = lwgeom_from_text("CIRCULARSTRING(0 0,1 0,0 0)");
 	const struct {
-		int per_quad;
+		uint32_t per_quad;
 		int flags;
 	} circles[] = {{1, 0},
 		       {10, LW_LINEARIZE_FLAG_SYMMETRIC},
@@ -144,11 +144,11 @@ test_lwcurve_linearize(void)
 		       {61, LW_LINEARIZE_FLAG_SYMMETRIC | LW_LINEARIZE_FLAG_RETAIN_ANGLE}};
 	for (size_t i = 0; i < sizeof(circles) / sizeof(circles[0]); i++)
 	{
-		const int segments = 4 * circles[i].per_quad;
+		const uint32_t segments = 4 * circles[i].per_quad;
 		const double chord = sin(M_PI / segments); /* Diameter is one. */
 		out = lwcurve_linearize(in, circles[i].per_quad, toltype, circles[i].flags);
 		const POINTARRAY *points = lwgeom_as_lwline(out)->points;
-		ASSERT_INT_EQUAL(segments + 1, points->npoints);
+		CU_ASSERT_EQUAL(points->npoints, segments + 1);
 		CU_ASSERT(ptarray_is_closed_2d(points));
 		for (uint32_t j = 1; j < points->npoints; j++)
 		{
