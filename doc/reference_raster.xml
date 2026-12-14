@@ -7307,7 +7307,7 @@ FROM baz</programlisting>
         <refentry xml:id="RT_ST_SetBandNoDataValue">
             <refnamediv>
                 <refname>ST_SetBandNoDataValue</refname>
-                <refpurpose>Sets the value for the given band that represents no data. Band 1 is assumed if no band is specified.  To mark a band as having no nodata value, set the nodata value = NULL.</refpurpose>
+                <refpurpose>Sets the value for the given band or bands that represents no data. Band 1 is assumed if no band is specified.  To mark a band as having no nodata value, set the nodata value = NULL.</refpurpose>
             </refnamediv>
 
             <refsynopsisdiv>
@@ -7326,13 +7326,41 @@ FROM baz</programlisting>
                     <paramdef choice="opt"><type>boolean </type> <parameter>forcechecking=false</parameter></paramdef>
                   </funcprototype>
 
+                  <funcprototype>
+                    <funcdef>raster <function>ST_SetBandNoDataValue</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>integer[] </type> <parameter>bands</parameter></paramdef>
+                    <paramdef><type>double precision[] </type> <parameter>nodatavalues</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>forcechecking=false</parameter></paramdef>
+                  </funcprototype>
+
                 </funcsynopsis>
             </refsynopsisdiv>
 
             <refsection>
                 <title>Description</title>
 
-                <para>Sets the value that represents no data for the band.  Band 1 is assumed if not specified. This will affect results from <xref linkend="RT_ST_Polygon"/>, <xref linkend="RT_ST_DumpAsPolygons"/>, and the ST_PixelAs...() functions.</para>
+                <para>Sets the value that represents no data for the band or bands.
+                Band 1 is assumed if not specified. This affects
+                <xref linkend="RT_ST_Polygon"/>, <xref linkend="RT_ST_DumpAsPolygons"/>,
+                and the ST_PixelAs...() functions.</para>
+                <para>The array overload applies each NODATA value to the band at the
+                corresponding position. A NULL element in <varname>nodatavalues</varname>
+                clears that band's NODATA value. The arrays must be non-NULL,
+                one-dimensional and of equal length. Two empty arrays return the
+                original raster. A NULL or invalid band index raises a notice
+                and returns the original raster without applying any updates.
+                If a band index appears more than once, entries are applied in
+                order and the last value takes effect.
+                Set <varname>forcechecking</varname> to true to check whether all
+                pixels in each updated band equal its new NODATA value.</para>
+                <para>Prepared statements that relied on PostgreSQL inferring both
+                the band and NODATA argument types can become ambiguous after upgrading.
+                Cast either argument to select the overload. For example, use
+                <code>ST_SetBandNoDataValue($1, $2::integer, $3)</code> for a single
+                band, or <code>ST_SetBandNoDataValue($1, $2::integer[], $3)</code>
+                for the array overload.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the array overload.</para>
                 </refsection>
 
                 <refsection>
@@ -7357,8 +7385,19 @@ UPDATE dummy_rast
                     <programlisting language="sql">
 UPDATE dummy_rast
     SET rast = ST_SetBandNoDataValue(rast, 1, NULL)
-WHERE rid = 2;
-                    </programlisting>
+WHERE rid = 2;</programlisting>
+
+                    <para>This example changes the NODATA value for bands 1, 2, and 3 in one call.</para>
+                    <programlisting language="sql">
+UPDATE dummy_rast
+    SET rast = ST_SetBandNoDataValue(rast, ARRAY[1,2,3], ARRAY[254,99,108]::double precision[])
+WHERE rid = 2;</programlisting>
+
+                    <para>This example removes the NODATA value on bands 1, 2, and 3 in one call.</para>
+                    <programlisting language="sql">
+UPDATE dummy_rast
+    SET rast = ST_SetBandNoDataValue(rast, ARRAY[1,2,3], ARRAY[NULL,NULL,NULL]::double precision[])
+WHERE rid = 2;</programlisting>
 
             </refsection>
 

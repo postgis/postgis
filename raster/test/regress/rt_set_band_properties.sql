@@ -243,4 +243,143 @@ SELECT
  FROM rt_band_properties_test
 WHERE (b1nodatavalue+1) != st_bandnodatavalue(st_setbandnodatavalue(rast, 1, b1nodatavalue+1),1);
 
+SELECT
+    id,
+    st_bandnodatavalue(rast, 1) AS band1,
+    st_bandnodatavalue(rast, 2) AS band2
+FROM (
+    SELECT
+        id,
+        st_setbandnodatavalue(rast, ARRAY[1, 2], ARRAY[11, 12]::double precision[]) AS rast
+    FROM rt_band_properties_test
+    WHERE id = 1
+) AS foo;
+
+SELECT
+    id,
+    st_bandnodatavalue(rast, 1) IS NULL AS band1_is_null,
+    st_bandnodatavalue(rast, 2) AS band2
+FROM (
+    SELECT
+        id,
+        st_setbandnodatavalue(rast, ARRAY[1, 2], ARRAY[NULL, 14]::double precision[]) AS rast
+    FROM rt_band_properties_test
+    WHERE id = 1
+) AS foo;
+
+SELECT
+    id,
+    st_bandnodatavalue(st_setbandnodatavalue(rast, 14), 1) AS band1,
+    st_bandnodatavalue(st_setbandnodatavalue(rast, 14), 2) AS band2
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT
+    id,
+    st_bandnodatavalue(rast, 1) AS band1_before,
+    st_bandnodatavalue(
+        st_setbandnodatavalue(rast, ARRAY[1, 999], ARRAY[15, 16]::double precision[]),
+        1
+    ) AS band1_after_invalid
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT st_setbandnodatavalue(rast, ARRAY[1, 2], ARRAY[10]::double precision[]) IS NULL
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT
+    id,
+    st_bandnodatavalue(rast, 1) AS band1,
+    st_bandnodatavalue(rast, 2) IS NULL AS band2_is_null
+FROM (
+    SELECT
+        id,
+        st_setbandnodatavalue(rast, ARRAY[]::integer[], ARRAY[]::double precision[]) AS rast
+    FROM rt_band_properties_test
+    WHERE id = 1
+) AS foo;
+
+SELECT
+    id,
+    st_bandnodatavalue(
+        st_setbandnodatavalue(rast, ARRAY[1, NULL::integer], ARRAY[15, 16]::double precision[]),
+        1
+    ) AS band1_after_null_band
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT
+    id,
+    st_bandnodatavalue(
+        st_setbandnodatavalue(rast, ARRAY[1, 0], ARRAY[15, 16]::double precision[]),
+        1
+    ) AS band1_after_zero_band
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT st_setbandnodatavalue(NULL::raster, ARRAY[1], ARRAY[10]::double precision[]) IS NULL;
+
+SELECT st_setbandnodatavalue(rast, NULL::integer[], ARRAY[10]::double precision[]) IS NULL
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT st_setbandnodatavalue(rast, ARRAY[1], NULL::double precision[]) IS NULL
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT st_setbandnodatavalue(rast, ARRAY[[1, 2]], ARRAY[10, 20]::double precision[]) IS NULL
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT st_setbandnodatavalue(rast, ARRAY[1, 2], ARRAY[[10, 20]]::double precision[]) IS NULL
+FROM rt_band_properties_test
+WHERE id = 1;
+
+SELECT
+    id,
+    st_bandisnodata(rast, 1) AS band1_isnodata,
+    st_bandisnodata(rast, 2) AS band2_isnodata
+FROM (
+    SELECT
+        id,
+        st_setbandnodatavalue(rast, ARRAY[1, 2], ARRAY[2, 4]::double precision[], true) AS rast
+    FROM rt_band_properties_test
+    WHERE id = 1
+) AS foo;
+
+SELECT
+    id,
+    st_bandnodatavalue(rast, 1) IS NULL AS band1_nodata_cleared,
+    st_bandnodatavalue(rast, 2) AS band2_nodata
+FROM (
+    SELECT
+        id,
+        st_setbandnodatavalue(
+            rast,
+            ARRAY[1, 2, 1],
+            ARRAY[15, 16, NULL]::double precision[]
+        ) AS rast
+    FROM rt_band_properties_test
+    WHERE id = 1
+) AS foo;
+
+PREPARE set_nd_ambiguous AS
+    SELECT ST_SetBandNoDataValue($1, $2, $3);
+
+PREPARE set_nd AS
+    SELECT ST_BandNoDataValue(ST_SetBandNoDataValue(rast, $1::integer, $2), 1)
+    FROM rt_band_properties_test WHERE id = 1;
+EXECUTE set_nd(1, 5);
+DEALLOCATE set_nd;
+
+PREPARE set_nd_arr AS
+    SELECT ST_BandNoDataValue(rast, 1), ST_BandNoDataValue(rast, 2)
+    FROM (
+        SELECT ST_SetBandNoDataValue(rast, $1::integer[], $2) AS rast
+        FROM rt_band_properties_test WHERE id = 1
+    ) AS updated;
+EXECUTE set_nd_arr(ARRAY[1, 2], ARRAY[5, 6]);
+DEALLOCATE set_nd_arr;
+
 DROP TABLE rt_band_properties_test;

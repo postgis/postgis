@@ -2,6 +2,7 @@
  *
  * WKTRaster - Raster Types for PostGIS
  *
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright (C) 2011-2013 Regents of the University of California
  *   <bkpark@ucdavis.edu>
  * Copyright (C) 2010-2011 Jorge Arevalo <jorge.arevalo@deimos-space.com>
@@ -58,6 +59,7 @@ Datum RASTER_bandmetadata(PG_FUNCTION_ARGS);
 /* Set all the properties of a raster band */
 Datum RASTER_setBandIsNoData(PG_FUNCTION_ARGS);
 Datum RASTER_setBandNoDataValue(PG_FUNCTION_ARGS);
+Datum RASTER_setBandNoDataValues(PG_FUNCTION_ARGS);
 Datum RASTER_setBandPath(PG_FUNCTION_ARGS);
 Datum RASTER_setBandIndex(PG_FUNCTION_ARGS);
 
@@ -844,6 +846,50 @@ PER_CALL:
 	}
 }
 
+static rt_band
+rtpg_get_band_or_notice(rt_raster raster, int32_t bandindex)
+{
+	rt_band band;
+
+	if (bandindex < 1)
+	{
+		elog(NOTICE, "Invalid band index (must use 1-based). Nodata value not set. Returning original raster");
+		return NULL;
+	}
+
+	/* Fetch requested band */
+	band = rt_raster_get_band(raster, bandindex - 1);
+	if (!band)
+	{
+		elog(NOTICE,
+		     "Could not find raster band of index %d when setting NODATA. Returning original raster",
+		     bandindex);
+		return NULL;
+	}
+
+	return band;
+}
+
+static void
+rtpg_set_band_nodata_value(rt_band band, int32_t bandindex, bool nodata_is_null, double nodata, bool forcechecking)
+{
+	if (nodata_is_null)
+	{
+		/* Set the hasnodata flag to FALSE */
+		rt_band_set_hasnodata_flag(band, FALSE);
+		POSTGIS_RT_DEBUGF(3, "Raster band %d does not have a nodata value", bandindex);
+	}
+	else
+	{
+		/* Set the band's nodata value */
+		rt_band_set_nodata(band, nodata, NULL);
+
+		/* Recheck all pixels if requested */
+		if (forcechecking)
+			rt_band_check_is_nodata(band);
+	}
+}
+
 /**
  * Set the nodata value of the specified band of raster.
  */
@@ -854,11 +900,10 @@ RASTER_setBandNoDataValue(PG_FUNCTION_ARGS)
 	rt_pgraster *pgraster = NULL;
 	rt_pgraster *pgrtn = NULL;
 	rt_raster raster = NULL;
-	rt_band band = NULL;
-	double nodata;
+	rt_band band;
+	double nodata = 0;
 	int32_t bandindex;
 	bool forcechecking = FALSE;
-	bool skipset = FALSE;
 
 	/* Deserialize raster */
 	if (PG_ARGISNULL(0))
@@ -870,11 +915,6 @@ RASTER_setBandNoDataValue(PG_FUNCTION_ARGS)
 		bandindex = -1;
 	else
 		bandindex = PG_GETARG_INT32(1);
-	if (bandindex < 1)
-	{
-		elog(NOTICE, "Invalid band index (must use 1-based). Nodata value not set. Returning original raster");
-		skipset = TRUE;
-	}
 
 	raster = rt_raster_deserialize(pgraster, FALSE);
 	if (!raster)
@@ -884,46 +924,113 @@ RASTER_setBandNoDataValue(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	if (!skipset)
-	{
-		/* Fetch requested band */
-		band = rt_raster_get_band(raster, bandindex - 1);
-		if (!band)
-		{
-			elog(
-			    NOTICE,
-			    "Could not find raster band of index %d when setting pixel value. Nodata value not set. Returning original raster",
-			    bandindex);
-		}
-		else
-		{
-			if (!PG_ARGISNULL(3))
-				forcechecking = PG_GETARG_BOOL(3);
+	if (!PG_ARGISNULL(3))
+		forcechecking = PG_GETARG_BOOL(3);
 
-			if (PG_ARGISNULL(2))
-			{
-				/* Set the hasnodata flag to FALSE */
-				rt_band_set_hasnodata_flag(band, FALSE);
-				POSTGIS_RT_DEBUGF(3, "Raster band %d does not have a nodata value", bandindex);
-			}
-			else
-			{
-				/* Get the nodata value */
-				nodata = PG_GETARG_FLOAT8(2);
+	if (!PG_ARGISNULL(2))
+		nodata = PG_GETARG_FLOAT8(2);
 
-				/* Set the band's nodata value */
-				rt_band_set_nodata(band, nodata, NULL);
-
-				/* Recheck all pixels if requested */
-				if (forcechecking)
-					rt_band_check_is_nodata(band);
-			}
-		}
-	}
+	band = rtpg_get_band_or_notice(raster, bandindex);
+	if (band)
+		rtpg_set_band_nodata_value(band, bandindex, PG_ARGISNULL(2), nodata, forcechecking);
 
 	pgrtn = rt_raster_serialize(raster);
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
+	if (!pgrtn)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(pgrtn, pgrtn->size);
+	PG_RETURN_POINTER(pgrtn);
+}
+
+/**
+ * Set nodata values for the specified bands of raster.
+ */
+PG_FUNCTION_INFO_V1(RASTER_setBandNoDataValues);
+Datum
+RASTER_setBandNoDataValues(PG_FUNCTION_ARGS)
+{
+	ArrayType *band_array;
+	ArrayType *nodata_array;
+	int band_count;
+	int nodata_count;
+	rt_pgraster *pgraster;
+	rt_pgraster *pgrtn = NULL;
+	rt_raster raster;
+	Datum band_value;
+	bool band_is_null;
+	bool valid_bands = true;
+	ArrayIterator bands;
+
+	/* Check array arguments before detoasting the raster. */
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	if (PG_ARGISNULL(1) || PG_ARGISNULL(2))
+		elog(ERROR, "RASTER_setBandNoDataValues: band and nodatavalue arrays cannot be NULL");
+
+	band_array = PG_GETARG_ARRAYTYPE_P(1);
+	nodata_array = PG_GETARG_ARRAYTYPE_P(2);
+	if (ARR_NDIM(band_array) > 1 || ARR_NDIM(nodata_array) > 1)
+		elog(ERROR, "RASTER_setBandNoDataValues: band and nodatavalue arrays must be 1-dimensional");
+
+	band_count = ArrayGetNItems(ARR_NDIM(band_array), ARR_DIMS(band_array));
+	nodata_count = ArrayGetNItems(ARR_NDIM(nodata_array), ARR_DIMS(nodata_array));
+	if (band_count != nodata_count)
+		elog(ERROR, "RASTER_setBandNoDataValues: band and nodatavalue arrays must have the same length");
+	if (band_count == 0)
+	{
+		PG_FREE_IF_COPY(nodata_array, 2);
+		PG_FREE_IF_COPY(band_array, 1);
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
+	}
+
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	raster = rt_raster_deserialize(pgraster, FALSE);
+	if (!raster)
+		elog(ERROR, "RASTER_setBandNoDataValues: Could not deserialize raster");
+
+	/* Validate all bands before any update can perform a pixel check. */
+	bands = array_create_iterator(band_array, 0, NULL);
+	while (array_iterate(bands, &band_value, &band_is_null))
+	{
+		int32_t bandindex = band_is_null ? -1 : DatumGetInt32(band_value);
+		if (!rtpg_get_band_or_notice(raster, bandindex))
+		{
+			valid_bands = false;
+			break;
+		}
+	}
+	array_free_iterator(bands);
+
+	if (valid_bands)
+	{
+		bool forcechecking = !PG_ARGISNULL(3) && PG_GETARG_BOOL(3);
+		Datum nodata_value;
+		bool nodata_is_null;
+		ArrayIterator nodata = array_create_iterator(nodata_array, 0, NULL);
+		bands = array_create_iterator(band_array, 0, NULL);
+		/* Process pairs in order, so the last value for a repeated band wins. */
+		while (array_iterate(bands, &band_value, &band_is_null) &&
+		       array_iterate(nodata, &nodata_value, &nodata_is_null))
+		{
+			int32_t bandindex = DatumGetInt32(band_value);
+			rt_band band = rt_raster_get_band(raster, bandindex - 1);
+			double value = nodata_is_null ? 0 : DatumGetFloat8(nodata_value);
+			rtpg_set_band_nodata_value(band, bandindex, nodata_is_null, value, forcechecking);
+		}
+		array_free_iterator(nodata);
+		array_free_iterator(bands);
+		pgrtn = rt_raster_serialize(raster);
+	}
+
+	rt_raster_destroy(raster);
+	PG_FREE_IF_COPY(nodata_array, 2);
+	PG_FREE_IF_COPY(band_array, 1);
+	PG_FREE_IF_COPY(pgraster, 0);
+	if (!valid_bands)
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
 	if (!pgrtn)
 		PG_RETURN_NULL();
 
