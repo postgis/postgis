@@ -43,6 +43,62 @@ line_interpolate_point_3d|POINT Z (0 0 0)
 line_interpolate_point_3d|POINT Z (0 0 0.5)
 line_interpolate_points|POINT(0.7 0.7)
 line_interpolate_points|MULTIPOINT((0.3 0.3),(0.6 0.6),(0.9 0.9))
+addMeasure3d1|LINESTRING ZM (0 0 0 10,0 0 1 12.5,0 0 4 20)
+addMeasure3d2|MULTILINESTRING ZM ((0 0 0 10,0 0 1 12.5),(5 0 1 12.5,8 0 1 20))
+addMeasure3d2d|LINESTRING M (0 0 10,9 0 19,10 0 20)
+addMeasure3d_diagonal|LINESTRING ZM (0 0 0 10,0 3 4 16.25,0 6 4 20)
+addMeasure3d_overwrite_m|LINESTRING ZM (0 0 0 10,0 3 4 16.25,0 6 4 20)
+addMeasure3d_gap|MULTIPOINT(0 0 1 1,10 0 1 1)|MULTIPOINTM(1 0 1,10 0 1)
+addMeasure3d_dynamic_range|t
+addMeasure3d_overflow_total_tiny_prefix|t
+addMeasure3d_symmetric_gap|0|14|MULTIPOINT(1 0 1 7,10 0 0 7)
+addMeasure3d_symmetric_gap|14|0|MULTIPOINT(1 0 1 7,10 0 0 7)
+addMeasure3d_symmetric_gap|-7|7|MULTIPOINT(1 0 1 0,10 0 0 0)
+addMeasure3d_unequal_gap|MULTIPOINT(1 0 4 7,10 0 0 7)
+addMeasure3d_unequal_signed_gap|MULTIPOINT(3 0 3 0,10 0 0 0)
+addMeasure3d_xy_gap|MULTIPOINTM(1 1 7,10 0 7)
+addMeasure3d_permuted_gap|MULTIPOINT(1 1 3 0,10 0 0 0)
+addMeasure3d_integer_norm_gap|MULTIPOINT(61 62 2 7,100 0 0 7)
+addMeasure3d_triple_gap|MULTIPOINT(1 0 1 0,10 0 0 0)
+addMeasure3d_balanced_gap|MULTIPOINT(8 0 0 0,0 0 0 0)
+addMeasure3d_xy_endpoint|MULTIPOINTM(1 1 7)
+addMeasure3d_xy_descending|1
+addMeasure3d_rounding|t|t|MULTIPOINT Z ((205 0 0),(205 0 0.00005),(205 0 0.0001))
+addMeasure3d_ties|t
+addMeasure3d_ties|t
+addMeasure3d_near_tie|850|t|t|t|t
+addMeasure3d_near_tie|1074|t|t|t|t
+addMeasure3d_short_suffix|t|t
+addMeasure3d_short_suffix|t|t
+addMeasure3d_short_signed_suffix|t|t
+addMeasure3d_bend|0|3
+addMeasure3dempty|LINESTRING M EMPTY
+addMeasure3d_empty_mline|MULTILINESTRING ZM EMPTY
+addMeasure3dzeromline|MULTILINESTRING ZM ((0 0 0 10,0 0 0 15),(1 1 1 15,1 1 1 20))
+addMeasure3dzeromlineempty1|MULTILINESTRING ZM (EMPTY,(0 0 0 10,0 0 0 20))
+addMeasure3dzeromlineempty2|MULTILINESTRING ZM ((0 0 0 10,0 0 0 20),EMPTY)
+addMeasure3dzeromlineemptyxy|MULTILINESTRING M (EMPTY,(0 0 10,0 0 20))
+addMeasure3d_1pt|LINESTRING ZM (1 2 3 10)
+addMeasure3d_1pt_mline|MULTILINESTRING ZM ((0 0 0 10),(1 1 1 15))
+addMeasure3d_1pt_line_mline|MULTILINESTRING ZM ((0 0 0 10,0 0 4 20),(1 1 1 20))
+addMeasure3d_nan_line|t
+addMeasure3d_nan_mline|t
+addMeasure3d_inf_1pt|10
+addMeasure3d_scale|4
+addMeasure3d_scale|4
+addMeasure3d_span|{0,8,12}
+addMeasure3d_long|{0,6,6,12}
+addMeasure3d_compensated_overflow|t
+addMeasure3d_inf_bound|10|t
+addMeasure3d_inf_bound_mline|10|t
+addMeasure3d_wide_bounds|{1e+308,0,-1e+308}
+addMeasure3d_wide_bounds_mline|{1e+308,0,0,-1e+308}
+addMeasure3d_inf_bounds_mline|t
+addMeasure3d_signed_gap|MULTIPOINT(1 1 0 0,10 0 0 0)|MULTIPOINT(10 0 0 0,1 1 0 0)|t|t
+addMeasure3d_offset_gap|2
+addMeasure3d_reordered_gap|2|2
+addMeasure3d_nonzero_gap|t|t|1
+addMeasure3d_subnormal_gap|2
 addMeasure1|LINESTRING M (0 0 10,2 0 15,4 0 20)
 addMeasure2|LINESTRING M (0 0 10,9 0 19,10 0 20)
 calibrate.ticket|LINESTRINGM(1 0 1,2 0 1.7,4 0 4)

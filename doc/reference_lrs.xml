@@ -846,6 +846,83 @@ ST_AddMeasure(
     </refentry>
 
 
+	<refentry xml:id="ST_3DAddMeasure">
+	  <refnamediv>
+		<refname>ST_3DAddMeasure</refname>
+
+		<refpurpose>Interpolates measures along a linear geometry using 3D length.</refpurpose>
+	  </refnamediv>
+
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>geometry <function>ST_3DAddMeasure</function></funcdef>
+			<paramdef><type>geometry </type> <parameter>geom_mline</parameter></paramdef>
+			<paramdef><type>float8 </type> <parameter>measure_start</parameter></paramdef>
+			<paramdef><type>float8 </type> <parameter>measure_end</parameter></paramdef>
+		  </funcprototype>
+
+		</funcsynopsis>
+	  </refsynopsisdiv>
+
+	  <refsection>
+		<title>Description</title>
+
+		<para>Interpolates M values from the start measure to the end measure along
+		  a LineString or MultiLineString using 3D length. Adds M to the input or
+		  replaces existing M values. For input without Z, it measures segment
+		  lengths in XY.</para>
+
+		<para>A zero-length line spreads measures evenly by vertex order. A
+		  one-vertex line receives the start measure. A zero-length MultiLineString
+		  divides the measure range evenly among its non-empty components.</para>
+
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+
+		<para>&Z_support;</para>
+	  </refsection>
+
+	  <refsection>
+		<title>Examples</title>
+
+		<para>The line rises 3 units and then travels 4 units horizontally.
+		  <xref linkend="ST_LocateAlong"/> finds measure 3 at the bend.
+		  With <xref linkend="ST_AddMeasure"/>, the vertical segment has
+		  zero length, so measure 3 falls farther along the line.</para>
+<programlisting language="sql">WITH route AS (
+  SELECT ST_3DAddMeasure('LINESTRING Z (0 0 0,0 0 3,4 0 3)', 0, 7) AS line
+)
+SELECT line AS input_measured,
+       ST_LocateAlong(line, 3) AS at_3_in_3d,
+       ST_LocateAlong(ST_AddMeasure(line, 0, 7), 3) AS at_3_in_2d
+FROM route;</programlisting>
+<screen xml:id="ST_3DAddMeasure_bend" role="visual-primary visual-overlay text-primary psql-expanded geometry-output-precision-3">-[ RECORD 1 ]-------------------------------------
+input_measured | LINESTRING ZM (0 0 0 0,0 0 3 3,4 0 3 7)
+at_3_in_3d     | MULTIPOINT ZM ((0 0 3 3))
+at_3_in_2d     | MULTIPOINT ZM ((1.714 0 3 3))</screen>
+
+		<para>The gap between parts adds no length. Measure 12.5 marks both
+		  the end of the first part and the start of the next.</para>
+<programlisting language="sql">WITH route AS (
+  SELECT ST_3DAddMeasure(
+    'MULTILINESTRING Z ((0 0 0,0 0 1),(5 0 1,8 0 1))', 10, 20) AS line
+)
+SELECT line AS input_measured, ST_LocateAlong(line, 12.5) AS at_gap
+FROM route;</programlisting>
+<screen xml:id="ST_3DAddMeasure_gap" role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]----------------------------------------------------
+input_measured | MULTILINESTRING ZM ((0 0 0 10,0 0 1 12.5),(5 0 1 12.5,8 0 1 20))
+at_gap         | MULTIPOINT ZM ((0 0 1 12.5),(5 0 1 12.5))</screen>
+	  </refsection>
+
+	  <refsection>
+		<title>See Also</title>
+
+		<para><xref linkend="ST_AddMeasure"/>, <xref linkend="ST_LocateAlong"/>,
+		<xref linkend="ST_3DLineInterpolatePoint"/></para>
+	  </refsection>
+
+	</refentry>
+
 	<refentry xml:id="ST_AddMeasure">
 	  <refnamediv>
 		<refname>ST_AddMeasure</refname>
@@ -874,7 +951,10 @@ ST_AddMeasure(
 	  <refsection>
 		<title>Description</title>
 
-		   <para>Return a derived geometry or geography with measure values linearly interpolated between the start and end points. If the input has no measure dimension, one is added. If the input has a measure dimension, it is over-written with new values. Only LINESTRINGS and MULTILINESTRINGS are supported.</para>
+		   <para>Interpolates measures between the start and end of a LineString
+		   or MultiLineString, replacing any existing measures. Use
+		   <xref linkend="ST_3DAddMeasure"/> to include Z in the length
+		   of a geometry.</para>
 
 		   <para>Geometry uses planar 2D segment lengths. Geography uses spheroidal
 		   segment lengths, including vertical displacement in meters when Z is

@@ -1633,6 +1633,8 @@ extern LWLINE *lwline_measured_from_lwline(const LWLINE *lwline, double m_start,
 extern LWLINE *lwline_calibrate(const LWLINE *line, const LWGEOM *points, double tolerance,
 			      const double *start_measure, const double *end_measure);
 extern LWMLINE* lwmline_measured_from_lwmline(const LWMLINE *lwmline, double m_start, double m_end);
+/** Interpolate M along a LineString or MultiLineString by 3D distance. */
+extern LWGEOM *lwgeom_add_measure_3d(const LWGEOM *geom, double start, double end);
 
 /**
 * Determine the location(s) along a measured line where m occurs and

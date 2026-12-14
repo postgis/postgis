@@ -419,7 +419,8 @@ lwline_measured_from_lwline(const LWLINE *lwline, double m_start, double m_end)
 	{
 		npoints = lwline->points->npoints;
 		length = ptarray_length_2d(lwline->points);
-		getPoint3dz_p(lwline->points, 0, &p1);
+		if (npoints)
+			getPoint3dz_p(lwline->points, 0, &p1);
 	}
 
 	pa = ptarray_construct(hasz, hasm, npoints);
