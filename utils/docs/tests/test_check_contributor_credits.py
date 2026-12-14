@@ -234,6 +234,31 @@ class ContributorCreditValidationTest(unittest.TestCase):
         result = validate(self.fixture.repo)
         self.assertEqual([], result.missing)
 
+    def test_ticket_is_not_a_contributor_profile(self):
+        self.fixture.initial_commit("Alice Example", "osgeoap", news_credit="osgeoap")
+        self.assertEqual([], validate(self.fixture.repo).missing)
+        for url in (
+            "https://trac.osgeo.org/postgis/ticket/4402",
+            "https://trac.osgeo.org/postgis/ticket/osgeoap",
+            "https://gitlab.com/project/repo/-/merge_requests/42?view=inline",
+            "https://gitea.osgeo.org/postgis/postgis/pulls/1207#issuecomment-1",
+            "https://github.com/postgis/postgis/issues/1106",
+        ):
+            with self.subTest(url=url):
+                self.fixture.write_credits(
+                    "Alice Example", f'<link xlink:href="{url}">osgeoap</link>'
+                )
+                with self.assertRaisesRegex(CreditValidationError, "osgeoap.*profile"):
+                    validate(self.fixture.repo)
+
+    def test_osgeo_profile_link(self):
+        self.fixture.initial_commit(
+            "Alice Example",
+            '<link xlink:href="https://gitea.osgeo.org/cymed">cymed</link>',
+            news_credit="cymed",
+        )
+        self.assertEqual([], validate(self.fixture.repo).missing)
+
     def test_github_mention_must_link_to_its_profile(self):
         self.fixture.initial_commit(
             "Alice Example",
@@ -335,7 +360,41 @@ class ContributorCreditValidationTest(unittest.TestCase):
         self.assertEqual([], result.missing)
         self.assertEqual(0, result.git_coauthors)
 
-    def test_news_slashes_separate_people_from_people_and_affiliations(self):
+    def test_news_slash_requires_an_affiliation(self):
+        self.fixture.initial_commit(
+            "Alice Example", "Bborie Park", "Pierre Racine",
+            news_credit="reported by Bborie Park / Pierre Racine; fixed by Alice Example",
+        )
+        with self.assertRaisesRegex(CreditValidationError, "Pierre Racine.*comma"):
+            validate(self.fixture.repo)
+        self.fixture.write_news(
+            "reported by Bborie Park, Pierre Racine; fixed by Alice Example"
+        )
+        self.assertEqual([], validate(self.fixture.repo).missing)
+
+    def test_non_sponsor_affiliation_preserves_other_contributors(self):
+        self.fixture.initial_commit("Alice Example", "Bob News")
+        for affiliation in ("Example Institute", "Unlisted (LLC)", "Maps & Data",
+                            "Land and Water Lab", "Example, LLC"):
+            with self.subTest(affiliation=affiliation):
+                self.fixture.write_news(
+                    f"reported by Alice Example / {affiliation}, Missing Name; fixed by Bob News"
+                )
+                result = validate(self.fixture.repo)
+                self.assertEqual(["Missing Name"], [p.name for p in result.missing])
+
+        self.assertEqual(
+            ["Alice", "Pierre Racine"],
+            split_news_people("Alice / Unlisted Lab and Pierre Racine"),
+        )
+
+    def test_slash_before_a_known_handle(self):
+        self.fixture.initial_commit("Alice Example", "osgeoap",
+                                    news_credit="Alice Example / osgeoap")
+        with self.assertRaisesRegex(CreditValidationError, "osgeoap.*comma"):
+            validate(self.fixture.repo)
+
+    def test_news_affiliations(self):
         corporate_sponsors = news_non_person_attribution_names(
             Path(__file__).resolve().parents[3] / "doc" / "credits.xml"
         )
@@ -346,8 +405,11 @@ class ContributorCreditValidationTest(unittest.TestCase):
         self.assertIn(normalized_name("Jirotech"), corporate_sponsors)
         self.assertIn(normalized_name("LISAsoft"), corporate_sponsors)
         self.assertEqual(
-            ["Regina Obe", "Sandro Santilli"],
-            split_news_people("Regina Obe / Sandro Santilli"),
+            ["Sven Klemm", "Aleksander Alekseev", "Darafei Praliaskouski"],
+            split_news_people(
+                "reported by Sven Klemm / Tiger Data; "
+                "fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski"
+            ),
         )
         self.assertEqual(
             ["Dan Baston"],
@@ -373,13 +435,26 @@ class ContributorCreditValidationTest(unittest.TestCase):
             ),
         )
 
+    def test_separators_inside_affiliations(self):
+        for sponsor in (
+            "ISciences, LLC",
+            "Norwegian Forest and Landscape Institute",
+            "Logical Tracking & Tracing International AG",
+            "AUEB (Athens University of Economics and Business)",
+        ):
+            with self.subTest(sponsor=sponsor):
+                self.assertEqual(
+                    ["Alice", "Bob"],
+                    split_news_people(f"Alice / {sponsor}, Bob / Tiger Data"),
+                )
+
     def test_oxford_comma_preserves_fixer_names(self):
         self.assertEqual(
             ["Sven Klemm", "Aleksander Alekseev", "Darafei Praliaskouski"],
             split_news_people("reported by Sven Klemm, Tiger Data; fixed by Aleksander Alekseev, Tiger Data, and Darafei Praliaskouski"),
         )
 
-    def test_news_organization_attribution_must_be_registered(self):
+    def test_bare_organization_needs_an_affiliation_separator(self):
         self.fixture.initial_commit(
             "Alice Example",
             "Bob News",
@@ -388,7 +463,7 @@ class ContributorCreditValidationTest(unittest.TestCase):
 
         with self.assertRaisesRegex(
             CreditValidationError,
-            "Example Company.*Corporate Sponsors",
+            "Example Company.*Name / Organization",
         ):
             validate(self.fixture.repo)
 

@@ -43,11 +43,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-if [ -z "${RD}" ]; then
-  RD=`dirname $0`/../..
-fi
-
-cd ${RD}
+# In an out-of-tree build, $0 can be relative to the build directory.
+NEWS_CHECK_SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd) || exit 1
+cd "${RD:-$NEWS_CHECK_SCRIPT_DIR/../..}" || exit 1
 
 # Check that release headings are unique. Rebase mistakes can otherwise
 # turn the previous release section into a second copy of the current one.
@@ -227,7 +225,6 @@ if test "${TICKET_REFS}" = "yes"; then
   fi
 fi
 
-NEWS_CHECK_SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 # Use the interpreter the caller found; Python 3 may be installed only as
 # "python" (Debian's python-is-python3), and a "python" that is Python 2 does not count.
 if test -z "${PYTHON3:-}"; then

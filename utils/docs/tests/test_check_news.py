@@ -358,6 +358,38 @@ class NewsValidationTest(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
+    def test_relative_script_path_checks_people_in_source_tree(self):
+        credits = self.fixture.repo / "doc" / "credits.xml"
+        credits.parent.mkdir()
+        credits.write_text(
+            '<chapter xmlns="http://docbook.org/ns/docbook">'
+            '<section xml:id="credits_other_contributors">'
+            '<simplelist><member>Fixture Reporter</member></simplelist>'
+            '</section></chapter>', encoding="utf-8",
+        )
+        self.fixture.write_news(BASE_NEWS.replace(
+            " - Existing unreleased fix",
+            " - #1048, Add aggregates (Author / Fixture Reporter)",
+        ))
+        result = subprocess.run(
+            check_news_command(Path("utils/docs/check_news.sh"), self.fixture.repo,
+                               self.fixture.base_commit),
+            cwd=CHECK_NEWS.parents[2],
+            text=True,
+            capture_output=True,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("Fixture Reporter", result.stdout, result.stdout + result.stderr)
+        self.assertIn("comma", result.stdout)
+
+    def test_affiliation_does_not_require_sponsorship(self):
+        self.fixture.write_news(BASE_NEWS.replace(
+            " - Existing unreleased fix",
+            " - #1048, Add aggregates (Author / Example Institute)",
+        ))
+        result = self.fixture.check_news(self.fixture.base_commit)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_missing_explicit_base_ref_fails(self):
         result = self.fixture.check_news("refs/heads/missing")
         self.assertNotEqual(0, result.returncode)
