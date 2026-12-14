@@ -4921,12 +4921,14 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			else if (isoFace != node->containing_face)
 			{
+				LWT_ELEMID containing_face = node->containing_face;
 				_lwt_release_nodes(endpoints, num_nodes);
 				lwerror(
 				    "SQL/MM Spatial exception - geometry crosses an edge"
 				    " (endnodes in faces %" LWTFMT_ELEMID " and %" LWTFMT_ELEMID ")",
 				    isoFace,
-				    node->containing_face);
+				    containing_face);
+				return -1;
 			}
 		}
 
@@ -4997,13 +4999,13 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 		}
 
-		if (num_nodes)
-			_lwt_release_nodes(endpoints, num_nodes);
-
-		if (_lwt_CheckEdgeCrossing(topo, start_node, end_node, geom, 0))
-			return -1;
-
 	} /* ! skipChecks */
+
+	if (endpoints)
+		_lwt_release_nodes(endpoints, num_nodes);
+
+	if (!skipChecks && _lwt_CheckEdgeCrossing(topo, start_node, end_node, geom, 0))
+		return -1;
 
 	/*
 	 * All checks passed, time to prepare the new edge
@@ -14538,6 +14540,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	 * Pre-existing nodes are isolated nodes AND endpoints
 	 * of intersecting edges
 	 */
+	int first_endpoint = nearbyindex;
 	if (state.nearbyedgecount)
 	{
 		nearbycount += state.nearbyedgecount * 2; /* make space for endpoints */
@@ -14566,6 +14569,9 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		LWDEBUGG(1, noded, "Node-split");
 		/* will not release the geoms array */
 		lwcollection_release(col);
+		/* These points were allocated above. The earlier entries borrow backend geometries. */
+		for (int i = first_endpoint; i < nearbyindex; i++)
+			lwgeom_free(state.nearby[i]);
 	}
 
 	if (state.snapped_edges)
@@ -14589,7 +14595,6 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 
 	LWDEBUG(1, "Freeing up nearby elements");
 
-	/* TODO: free up endpoints of nearbyedges */
 	_lwt_CleanupAddLineState(&state, NULL);
 
 	LWDEBUGG(2, noded, "Finally-noded");
