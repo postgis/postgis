@@ -546,10 +546,11 @@ static int lw_arc_calculate_gbox_cartesian(const POINT4D *p1, const POINT4D *p2,
 	LWDEBUG(2, "lw_arc_calculate_gbox_cartesian called.");
 
 	rv = lw_arc_calculate_gbox_cartesian_2d((POINT2D*)p1, (POINT2D*)p2, (POINT2D*)p3, gbox);
-    gbox->zmin = FP_MIN(p1->z, p3->z);
-    gbox->mmin = FP_MIN(p1->m, p3->m);
-    gbox->zmax = FP_MAX(p1->z, p3->z);
-    gbox->mmax = FP_MAX(p1->m, p3->m);
+	/* The middle control point can be the only Z or M extremum. */
+	gbox->zmin = FP_MIN(p2->z, FP_MIN(p1->z, p3->z));
+	gbox->mmin = FP_MIN(p2->m, FP_MIN(p1->m, p3->m));
+	gbox->zmax = FP_MAX(p2->z, FP_MAX(p1->z, p3->z));
+	gbox->mmax = FP_MAX(p2->m, FP_MAX(p1->m, p3->m));
 	return rv;
 }
 

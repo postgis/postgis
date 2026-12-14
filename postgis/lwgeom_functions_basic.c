@@ -2923,73 +2923,145 @@ LWGEOM_removepoint(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+static void
+pgis_set_curve_point(LWGEOM *curve, uint32_t index, const POINT4D *point)
+{
+	POINTARRAY *points;
+	if (curve->type == LINETYPE)
+		points = ((LWLINE *)curve)->points;
+	else if (curve->type == CIRCSTRINGTYPE)
+		points = ((LWCIRCSTRING *)curve)->points;
+	else if (curve->type == NURBSCURVETYPE)
+		points = ((LWNURBSCURVE *)curve)->points;
+	else
+	{
+		elog(ERROR, "ST_SetPoint cannot edit a %s component", lwtype_name(curve->type));
+		return;
+	}
+	ptarray_set_point4d(points, index, point);
+	if (curve->bbox)
+		lwgeom_refresh_bbox(curve);
+}
+
+static bool
+pgis_endpoint_is_control_point(const LWGEOM *curve, bool at_end)
+{
+	const LWNURBSCURVE *nurbs = lwgeom_as_lwnurbscurve(curve);
+	return !nurbs || lwnurbscurve_endpoint_is_control_point(nurbs, at_end);
+}
+
+/* Move an adjacent control point only if it represents the adjacent endpoint.
+ * Always check affected NURBS joins, including edits to non-end control points. */
+static void
+pgis_set_compound_join(LWGEOM *part, LWGEOM *neighbor, bool previous, bool move, const POINT4D *point)
+{
+	if (!neighbor)
+		return;
+	if (move && pgis_endpoint_is_control_point(neighbor, previous))
+	{
+		uint32_t npoints = lwgeom_count_vertices(neighbor);
+		if (npoints)
+			pgis_set_curve_point(neighbor, previous ? npoints - 1 : 0, point);
+	}
+	if ((part->type == NURBSCURVETYPE || (move && neighbor->type == NURBSCURVETYPE)) &&
+	    !lwcompound_curves_are_connected(
+		previous ? neighbor : part, previous ? part : neighbor, lwgeom_has_z(part)))
+		elog(ERROR, "ST_SetPoint would disconnect a NURBS compound curve join");
+}
+
+static void
+pgis_set_compound_point(LWCOMPOUND *curve, uint32_t index, const POINT4D *point)
+{
+	for (uint32_t i = 0; i < curve->ngeoms; i++)
+	{
+		LWGEOM *part = curve->geoms[i];
+		uint32_t npoints = lwgeom_count_vertices(part);
+		bool joins_previous, joins_next;
+		LWGEOM *previous, *next;
+
+		if (index >= npoints)
+		{
+			index -= npoints;
+			continue;
+		}
+
+		previous = i > 0 ? curve->geoms[i - 1] : NULL;
+		next = i + 1 < curve->ngeoms ? curve->geoms[i + 1] : NULL;
+		joins_previous = previous && index == 0 && pgis_endpoint_is_control_point(part, false);
+		joins_next = next && index == npoints - 1 && pgis_endpoint_is_control_point(part, true);
+		if (!isfinite(point->x) || !isfinite(point->y) || (lwgeom_has_z(part) && !isfinite(point->z)))
+		{
+			if (joins_previous || joins_next)
+				elog(ERROR, "ST_SetPoint requires finite coordinates at a compound curve join");
+			if (part->type == NURBSCURVETYPE)
+				elog(ERROR, "ST_SetPoint requires finite NURBS control point coordinates");
+		}
+
+		pgis_set_curve_point(part, index, point);
+		pgis_set_compound_join(part, previous, true, joins_previous, point);
+		pgis_set_compound_join(part, next, false, joins_next, point);
+		if (curve->bbox)
+			lwgeom_refresh_bbox(lwcompound_as_lwgeom(curve));
+		return;
+	}
+}
+
 PG_FUNCTION_INFO_V1(LWGEOM_setpoint_linestring);
 Datum
 LWGEOM_setpoint_linestring(PG_FUNCTION_ARGS)
 {
-	GSERIALIZED *pglwg1, *pglwg2, *result;
-	LWGEOM *lwg;
-	LWLINE *line;
-	LWPOINT *lwpoint;
+	GSERIALIZED *pglwg1, *result;
+	LWGEOM *curve;
+	uint32_t npoints, index;
+	int64_t which = PG_GETARG_INT32(1);
+	GSERIALIZED *pglwg2 = PG_GETARG_GSERIALIZED_P(2);
 	POINT4D newpoint;
-	int64_t which;
-
-	POSTGIS_DEBUG(2, "LWGEOM_setpoint_linestring called.");
-
-	/* we copy input as we're going to modify it */
-	pglwg1 = PG_GETARG_GSERIALIZED_P_COPY(0);
-
-	which = PG_GETARG_INT32(1);
-	pglwg2 = PG_GETARG_GSERIALIZED_P(2);
-
 	/* Extract a POINT4D from the point */
-	lwg = lwgeom_from_gserialized(pglwg2);
-	lwpoint = lwgeom_as_lwpoint(lwg);
+	LWPOINT *lwpoint = lwgeom_as_lwpoint(lwgeom_from_gserialized(pglwg2));
 	if (!lwpoint)
 	{
 		elog(ERROR, "Third argument must be a POINT");
 		PG_RETURN_NULL();
 	}
+	if (lwpoint_is_empty(lwpoint))
+		elog(ERROR, "ST_SetPoint requires a non-empty replacement point");
 	getPoint4d_p(lwpoint->point, 0, &newpoint);
 	lwpoint_free(lwpoint);
 	PG_FREE_IF_COPY(pglwg2, 2);
 
-	lwg = lwgeom_from_gserialized(pglwg1);
-	line = lwgeom_as_lwline(lwg);
-
-	if (!line)
+	/* The point arrays refer to the serialized input, so take a writable copy. */
+	pglwg1 = PG_GETARG_GSERIALIZED_P_COPY(0);
+	curve = lwgeom_from_gserialized(pglwg1);
+	if (curve->type != LINETYPE && curve->type != CIRCSTRINGTYPE && curve->type != COMPOUNDTYPE)
 	{
-		elog(ERROR, "First argument must be a LINESTRING");
+		elog(ERROR, "First argument must be a LINESTRING, CIRCULARSTRING or COMPOUNDCURVE");
 		PG_RETURN_NULL();
 	}
 
-	if (line->points->npoints < 1)
+	npoints = lwgeom_count_vertices(curve);
+	if (!npoints)
 	{
 		elog(ERROR, "Line has no points");
 		PG_RETURN_NULL();
 	}
 
 	if (which < 0)
+		which += npoints;
+	if (which < 0 || which >= npoints)
 	{
-		/* Use backward indexing for negative values */
-		which += (int64_t)line->points->npoints;
-	}
-	if ((uint32_t)which > line->points->npoints - 1)
-	{
-		elog(ERROR, "abs(Point index) out of range (-)(%u..%u)", 0, line->points->npoints - 1);
+		elog(ERROR, "abs(Point index) out of range (-)(%u..%u)", 0u, npoints - 1);
 		PG_RETURN_NULL();
 	}
 
-	/*
-	 * This will change pointarray of the serialized pglwg1,
-	 */
-	lwline_setPoint4d(line, (uint32_t)which, &newpoint);
-	result = geometry_serialize((LWGEOM *)line);
+	index = (uint32_t)which;
+	if (curve->type == COMPOUNDTYPE)
+		pgis_set_compound_point(lwgeom_as_lwcompound(curve), index, &newpoint);
+	else
+		pgis_set_curve_point(curve, index, &newpoint);
 
-	/* Release memory */
-	lwline_free(line);
-	pfree(pglwg1); /* we forced copy, POINARRAY is released now */
-
+	result = geometry_serialize(curve);
+	lwgeom_free(curve);
+	pfree(pglwg1);
 	PG_RETURN_POINTER(result);
 }
 
