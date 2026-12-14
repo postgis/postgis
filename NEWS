@@ -84,6 +84,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2570, GT-1281, #2571, #2575, GH-938, Rotate geometries about X, Y,
           or all three axes around a point (reported by Stephen Mather;
           fixed by Darafei Praliaskouski)
+ - #4065, Fit, compose and invert reusable affine transformations
+          for ST_Affine (requested by Paul Ramsey; implemented by
+          Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and
