@@ -1,0 +1,70 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- {
+--  Return a point guaranteed to lie on a TopoGeometry surface.
+--
+-- Availability: 3.8.0
+-- }{
+CREATE OR REPLACE FUNCTION topology.PointOnSurface(tg topology.TopoGeometry)
+  RETURNS geometry
+AS
+$$
+DECLARE
+  toponame varchar;
+  topo_srid integer;
+  element topology.TopoElement;
+  postgis_schema name;
+  sample record;
+BEGIN
+  SELECT name, srid INTO toponame, topo_srid
+  FROM topology.topology
+  WHERE id = tg.topology_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invalid TopoGeometry (unexistent topology id %)', tg.topology_id;
+  END IF;
+
+  -- Resolve PostGIS functions in the schema of the declared return type.
+  SELECT n.nspname INTO postgis_schema
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_type t ON t.oid = p.prorettype
+  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+  WHERE p.oid = 'topology.pointonsurface(topology.topogeometry)'::regprocedure;
+  PERFORM pg_catalog.set_config(
+    'search_path', pg_catalog.format('pg_catalog, %I, pg_temp', postgis_schema), true
+  );
+
+  -- Expand hierarchical layers and prefer faces, then edges, then nodes.
+  SELECT e.element INTO element
+  FROM topology.GetTopoGeomElements(toponame, tg.layer_id, tg.id, false) AS e(element)
+  ORDER BY e.element[2] DESC, e.element[1]
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN ST_SetSRID('POINT EMPTY'::geometry, topo_srid);
+  ELSIF element[2] = 3 THEN
+    RETURN topology.PointOnFace(toponame, element[1]);
+  ELSIF element[2] = 2 THEN
+    EXECUTE pg_catalog.format(
+      'SELECT ST_PointOnSurface(geom) AS geom FROM %I.edge_data WHERE edge_id = $1',
+      toponame
+    ) INTO sample USING element[1];
+  ELSE
+    EXECUTE pg_catalog.format(
+      'SELECT geom FROM %I.node WHERE node_id = $1', toponame
+    ) INTO sample USING element[1];
+  END IF;
+  RETURN sample.geom;
+END;
+$$
+LANGUAGE 'plpgsql' STABLE STRICT SET search_path = pg_catalog, pg_temp;
+-- }

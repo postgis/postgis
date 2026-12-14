@@ -5855,6 +5855,49 @@ Refer to <xref linkend="toTopoGeom"/>.
 				<para><xref linkend="GetTopoGeomElements"/>, <xref linkend="topoelementarray"/></para>
 			</refsection>
 		</refentry>
+		<refentry xml:id="TP_PointOnSurface">
+			<refnamediv>
+				<refname>PointOnSurface</refname>
+				<refpurpose>Returns a point on a TopoGeometry.</refpurpose>
+			</refnamediv>
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+						<funcdef>geometry <function>PointOnSurface</function></funcdef>
+						<paramdef><type>topogeometry</type> <parameter>tg</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+			<refsection>
+				<title>Description</title>
+				<para>
+					Returns a point from the primitives of the input TopoGeometry.
+					For areal inputs the point lies in the interior of a face.
+					For mixed inputs the function uses a primitive of the highest
+					dimension present. The point may differ from the result of
+					<xref linkend="ST_PointOnSurface"/> on the corresponding geometry.
+					An empty TopoGeometry returns an empty point with the topology's SRID.
+				</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+			<refsection>
+				<title>Examples</title>
+				<para>Parcel P5 in the city_data topology consists of face 1.
+					The point lies inside the parcel and outside its hole.
+					The query returns the face alongside the point for display.</para>
+<programlisting language="sql" role="documented-output">SELECT topology.ST_GetFaceGeometry('city_data', 1) AS input_parcel,
+       topology.PointOnSurface(feature) AS interior_point
+FROM features.land_parcels
+WHERE feature_name = 'P5';</programlisting>
+<screen xml:id="TP_PointOnSurface_parcel" role="visual-primary visual-overlay psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
+input_parcel   | SRID=4326;POLYGON((8 30,3 30,3 38,16 38,16 30,8 30),(4 31,7 31,7 34,4 34,4 31))
+interior_point | SRID=4326;POINT(12 31)</screen>
+			</refsection>
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="PointOnFace"/>, <xref linkend="ST_PointOnSurface"/></para>
+			</refsection>
+		</refentry>
 		<refentry xml:id="GetTopoGeomElements">
 			<refnamediv>
 				<refname>GetTopoGeomElements</refname>

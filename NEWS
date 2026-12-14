@@ -70,6 +70,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #1236, GT-1354, [topology] Validate TopoGeometry references with IsValid
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #4865, GT-407, GH-1003, [topology] Add PointOnSurface for TopoGeometry
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with

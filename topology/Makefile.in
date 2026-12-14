@@ -169,6 +169,7 @@ topology.sql: \
 	sql/topogeometry/IsValid.sql.in \
 	sql/topoelement/topoelement_agg.sql.in \
 	sql/topogeometry/type.sql.in \
+	sql/topogeometry/pointonsurface.sql.in \
 	sql/topogeometry/extent.sql.in \
 	sql/topogeometry/geometry_search_path.sql.in \
 	sql/topogeometry/totopogeom.sql.in \
