@@ -19,8 +19,15 @@ Version: 1.1.5 (2006/10/06)
 The <shapefile> is the name of the shape file, without any extension
 information. For example, 'roads' would be the name of the shapefile 
 comprising the 'roads.shp', 'roads.shx', and 'roads.dbf' files.
-Compressed archives are not read directly; unpack .zip packages before
-loading the shapefile components.
+By default, builds with raster support can also read a local ZIP archive
+containing one shapefile. Keep the .shp, .shx, .dbf and optional .cpg
+files together under the same base name. With \-n, the archive must
+contain one .dbf file. The archive name supplies the default table name.
+Unpack the files first if the archive contains multiple layers or if
+shp2pgsql was built with
+.B \%\-\-without\-shp2pgsql\-zip
+or
+.BR \%\-\-without\-raster .
 
 The <tablename> is the (optionally schema-qualified) name of the database 
 table you want the data stored in in the database. Within that table, 

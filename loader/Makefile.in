@@ -82,8 +82,8 @@ all: $(SHP2PGSQL-CLI) $(PGSQL2SHP-CLI) $(POSTGIS-CLI)
 $(LIBLWGEOM):
 	$(MAKE) -C ../liblwgeom
 
-shp2pgsql-core.o: shp2pgsql-core.c shp2pgsql-core.h shpcommon.h loader_actions.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
+shp2pgsql-core.o: shp2pgsql-core.c shp2pgsql-core.h shpcommon.h loader_actions.h $(top_builddir)/postgis_config.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) @SHP2PGSQL_ZIP_CFLAGS@ -c $<
 
 pgsql2shp-core.o: pgsql2shp-core.c pgsql2shp-core.h shpcommon.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(PGSQL_FE_CPPFLAGS) -c $<
@@ -100,7 +100,7 @@ $(POSTGIS-CLI): postgis.pl
 
 $(SHP2PGSQL-CLI): $(SHPLIB_OBJS) shp2pgsql-core.o shp2pgsql-cli.o $(LIBLWGEOM)
 	$(LIBTOOL) --mode=link \
-	  $(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(GETTEXT_LDFLAGS) $(ICONV_LDFLAGS)
+	  $(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(GETTEXT_LDFLAGS) $(ICONV_LDFLAGS) @SHP2PGSQL_ZIP_LIBS@
 
 installdir:
 	@mkdir -p $(DESTDIR)$(bindir)

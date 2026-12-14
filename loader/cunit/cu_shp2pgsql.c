@@ -10,6 +10,7 @@
  *
  **********************************************************************/
 
+#include "../postgis_config.h"
 #include "cu_shp2pgsql.h"
 #include "cu_tester.h"
 #include "../shp2pgsql-core.h"
@@ -28,7 +29,7 @@ void test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier(void);
 void test_ShpLoaderFIDColumnSQL(void);
 void test_ShpLoaderAcceptsSingleByteFIDColumn(void);
 void test_ShpLoaderRejectsInvalidFIDColumn(void);
-void test_ShpLoaderOpenShapeRejectsZip(void);
+void test_ShpLoaderZipInput(void);
 void test_FindPolygonsOnePointInnerRing(void);
 static void test_ShpLoaderDuplicateMappedFieldName(void);
 void test_ShpLoaderTopoGeometryDefaults(void);
@@ -87,7 +88,7 @@ register_shp2pgsql_suite(void)
 	    (NULL ==
 	     CU_add_test(pSuite, "test_ShpLoaderRejectsInvalidFIDColumn()", test_ShpLoaderRejectsInvalidFIDColumn)) ||
 	    (!CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing)) ||
-	    !CU_add_test(pSuite, "test_ShpLoaderOpenShapeRejectsZip()", test_ShpLoaderOpenShapeRejectsZip) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderZipInput()", test_ShpLoaderZipInput) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometryDefaults()", test_ShpLoaderTopoGeometryDefaults) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometrySQLHeader()", test_ShpLoaderTopoGeometrySQLHeader) ||
@@ -480,17 +481,36 @@ test_ShpLoaderRejectsInvalidFIDColumn(void)
 }
 
 void
-test_ShpLoaderOpenShapeRejectsZip(void)
+test_ShpLoaderZipInput(void)
 {
 	int ret;
 
 	loader_config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
 	set_loader_config_defaults(loader_config);
+#ifdef HAVE_SHP2PGSQL_ZIP
+	/* Point.shp, .shx and .dbf in a subdirectory, with uppercase extensions. */
+	loader_config->shp_file = "point.ZIP";
+	loader_state = ShpLoaderCreate(loader_config);
+	ret = ShpLoaderOpenShape(loader_state);
+	CU_ASSERT_EQUAL_FATAL(ret, SHPLOADEROK);
+	CU_ASSERT_EQUAL(ShpLoaderGetRecordCount(loader_state), 3);
+	CU_ASSERT_EQUAL(DBFGetRecordCount(loader_state->hDBFHandle), 3);
+	CU_ASSERT_STRING_EQUAL(DBFReadStringAttribute(loader_state->hDBFHandle, 1, 0), "second");
+	CU_ASSERT_EQUAL(loader_state->shpfiletype, SHPT_POINT);
+	{
+		SHPObject *point = SHPReadObject(loader_state->hSHPHandle, 1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+		CU_ASSERT_EQUAL(point->padfX[0], 9);
+		CU_ASSERT_EQUAL(point->padfY[0], -1);
+		SHPDestroyObject(point);
+	}
+#else
 	loader_config->shp_file = "fixtures/parcel.ZIP";
 	loader_state = ShpLoaderCreate(loader_config);
 	ret = ShpLoaderOpenShape(loader_state);
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
 	CU_ASSERT_PTR_NOT_NULL(strstr(loader_state->message, "does not read .zip archives"));
+#endif
 	ShpLoaderDestroy(loader_state);
 	free(loader_config->encoding);
 	free(loader_config);
@@ -502,7 +522,7 @@ test_ShpLoaderOpenShapeRejectsZip(void)
 	loader_state = ShpLoaderCreate(loader_config);
 	ret = ShpLoaderOpenShape(loader_state);
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
-	CU_ASSERT_PTR_NULL(strstr(loader_state->message, "does not read .zip archives"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(loader_state->message, "dbf file (.dbf)"));
 	ShpLoaderDestroy(loader_state);
 	free(loader_config->encoding);
 	free(loader_config);

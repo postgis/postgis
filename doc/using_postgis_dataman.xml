@@ -1793,9 +1793,14 @@ FROM parsed;]]></programlisting>
     The loader has several operating modes selected by command line flags.
   </para>
   <para>
-    The input must be an unpacked shapefile path. The loader does not read
-    <filename>.zip</filename> archives directly; unpack the <filename>.shp</filename>,
-    <filename>.shx</filename>, and <filename>.dbf</filename> files before loading.
+    Builds with raster support enable ZIP input by default.
+    <command>shp2pgsql roads.zip streets</command> reads a local ZIP archive
+    containing a single shapefile. Keep the <filename>.shp</filename>,
+    <filename>.shx</filename>, <filename>.dbf</filename> and optional
+    <filename>.cpg</filename> together under the same base name, even in
+    a subdirectory. Use <option>-n</option> to read attributes from an archive
+    with a single DBF file. The default table name comes from the archive name.
+    For multiple layers or a build without ZIP support, unpack the files first.
   </para>
   <para><command>shp2pgsql</command> and <command>pgsql2shp</command> are
     command-line programs. Enabling the PostGIS extension in a database
