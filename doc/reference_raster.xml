@@ -1448,6 +1448,8 @@ constraints enforced.
 
                 <para>
                     For the variants that take <varname>outdbfile</varname> (Variants 6 and 7), the value must include the full path to the raster file. The file must also be accessible to the postgres server process.
+                    Each entry in <varname>outdbindex</varname> selects a band in the external file by number, from 1 through 256.
+                    This limit applies to source band numbers, not to the number of bands in the PostGIS raster.
                 </para>
 
                 <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 support for addbandarg added.</para>
@@ -7402,6 +7404,8 @@ select ST_BandIsNoData(rast, 1) from dummy_rast where rid = 1; -- Expected true
 
                 <para>Updates an out-db band's external raster file path and external band number.</para>
 
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
+
                 <note>
                     <para>
                         If <varname>force</varname> is set to true, no tests are done to ensure compatibility (e.g. alignment, pixel support) between the external raster file and the PostGIS raster. This mode is intended for file system changes where the external raster resides.
@@ -7490,6 +7494,8 @@ ORDER BY 1, 2;</programlisting>
                 <title>Description</title>
 
                 <para>Updates an out-db band's external band number. This does not touch the external raster file associated with the out-db band</para>
+
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
 
                 <note>
                     <para>

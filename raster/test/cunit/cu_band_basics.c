@@ -1401,6 +1401,45 @@ test_band_new_offline_from_path(void)
 	}
 }
 
+static void
+test_offline_band_index_limits(void)
+{
+	rt_band band = NULL;
+	uint8_t extband = 0;
+	int width = 1;
+	int height = 1;
+	char *small_path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
+	char *path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/OutDBBandIndex257.tif";
+
+	/* Zero-based 255 is the last source band representable in storage. */
+	band = rt_band_new_offline(width, height, PT_8BUI, 0, 0, 255, small_path);
+	CU_ASSERT(band != NULL);
+	if (band)
+	{
+		CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+		CU_ASSERT_EQUAL(extband, 255);
+		rt_band_destroy(band);
+	}
+
+	/* Zero-based 256 must not wrap around to band zero. */
+	band = rt_band_new_offline(width, height, PT_8BUI, 0, 0, 256, small_path);
+	CU_ASSERT(band == NULL);
+
+	/* One-based 256 remains valid as the last representable external band. */
+	band = rt_band_new_offline_from_path(width, height, 0, 0, 256, path, FALSE);
+	CU_ASSERT(band != NULL);
+	if (band)
+	{
+		CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+		CU_ASSERT_EQUAL(extband, 255);
+		rt_band_destroy(band);
+	}
+
+	/* One-based 257 previously wrapped to one and silently selected that band. */
+	band = rt_band_new_offline_from_path(width, height, 0, 0, 257, path, FALSE);
+	CU_ASSERT(band == NULL);
+}
+
 /* register tests */
 void band_basics_suite_setup(void);
 void
@@ -1425,4 +1464,5 @@ band_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_pixtype_64BF);
 	PG_ADD_TEST(suite, test_band_get_pixel_line);
 	PG_ADD_TEST(suite, test_band_new_offline_from_path);
+	PG_ADD_TEST(suite, test_offline_band_index_limits);
 }

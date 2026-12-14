@@ -19,6 +19,7 @@
 --   FUNCTION overlaps(TopoGeometry, TopoGeometry)
 --   FUNCTION intersects(TopoGeometry, TopoGeometry)
 --   FUNCTION InteriorsIntersect(TopoGeometry, TopoGeometry)
+--   FUNCTION ST_Covers(TopoGeometry, TopoGeometry)
 --   FUNCTION equals(TopoGeometry, TopoGeometry)
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -501,6 +502,82 @@ CREATE OR REPLACE FUNCTION topology.InteriorsIntersect(tg1 topology.TopoGeometry
   AS 'MODULE_PATHNAME', 'TopoGeometry_interiors_intersect'
   LANGUAGE 'c' STABLE STRICT;
 --} InteriorsIntersect(TopoGeometry, TopoGeometry)
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Covers(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+RETURNS boolean
+AS $$
+DECLARE
+  toponame varchar;
+  covered boolean;
+BEGIN
+  IF tg1.topology_id IS DISTINCT FROM tg2.topology_id THEN
+    RAISE EXCEPTION 'Cannot compare TopoGeometries from different topologies';
+  END IF;
+
+  toponame := topology.GetTopologyName(tg1.topology_id);
+  IF toponame IS NULL THEN
+    RAISE EXCEPTION 'Topology with id % does not exist', tg1.topology_id;
+  END IF;
+
+  EXECUTE format($sql$
+    WITH
+      source AS MATERIALIZED (
+        SELECT e[1] AS id, e[2] AS kind FROM topology.GetTopoGeomElements($1) AS e
+      ),
+      target AS MATERIALIZED (
+        SELECT e[1] AS id, e[2] AS kind FROM topology.GetTopoGeomElements($2) AS e
+      ),
+      source_faces AS (
+        SELECT id FROM source WHERE kind = 3
+      ),
+      -- Direct memberships cover their own primitive. Only edges and
+      -- nodes can also be covered by a primitive of higher dimension.
+      missing AS (
+        SELECT id, kind FROM target
+        EXCEPT
+        SELECT id, kind FROM source
+      )
+    SELECT EXISTS (SELECT FROM target) AND NOT EXISTS (
+      SELECT FROM missing m
+      WHERE NOT CASE m.kind
+        -- An isolated node belongs to its containing face. A non-isolated
+        -- node belongs to the closure of each of its incident edges.
+        WHEN 1 THEN EXISTS (
+          SELECT FROM %1$I.node n
+          WHERE n.node_id = m.id AND n.containing_face IN (SELECT id FROM source_faces)
+        ) OR EXISTS (
+          -- Probe both endpoint indexes before testing source memberships.
+          SELECT FROM (
+            SELECT edge_id, left_face, right_face
+            FROM %1$I.edge_data
+            WHERE start_node = m.id
+            UNION ALL
+            SELECT edge_id, left_face, right_face
+            FROM %1$I.edge_data
+            WHERE end_node = m.id
+          ) e
+          WHERE (e.left_face IN (SELECT id FROM source_faces) OR
+                 e.right_face IN (SELECT id FROM source_faces) OR
+                 e.edge_id IN (SELECT id FROM source WHERE kind = 2))
+        )
+        -- With no direct edge membership, only a face can cover an edge.
+        WHEN 2 THEN EXISTS (
+          SELECT FROM %1$I.edge_data e
+          WHERE e.edge_id = m.id
+            AND (e.left_face IN (SELECT id FROM source_faces) OR
+                 e.right_face IN (SELECT id FROM source_faces))
+        )
+        ELSE false
+      END
+    )
+  $sql$, toponame)
+  INTO covered USING tg1, tg2;
+
+  RETURN covered;
+END;
+$$ LANGUAGE plpgsql STABLE STRICT
+SET search_path = pg_catalog, pg_temp;
 
 --{
 --  equals(TopoGeometry, TopoGeometry)
