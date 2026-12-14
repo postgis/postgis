@@ -257,9 +257,14 @@ lwcurve_ring_area(const LWGEOM *ring, const POINT2D *origin, double scale)
 			double chord3 = hypot(lwcurve_scaled_difference(arc[2].x, arc[0].x, scale),
 					      lwcurve_scaled_difference(arc[2].y, arc[0].y, scale));
 			double radius = (chord1 / 2.0) * (chord2 / (fabs(cross) / chord3));
+			/* Twice the turn between the two chords is the signed
+			 * central angle. atan2 preserves sweeps greater than pi,
+			 * including arcs whose endpoints almost coincide. */
 			double sweep = 2.0 * atan2(cross, dot);
 			if (fabs(sweep) < 1e-3)
 			{
+				/* For shallow arcs, sweep - sin(sweep) loses significant
+				 * digits. Expand the segment area in the chord length. */
 				area -= chord3 * chord3 * sweep *
 					(1.0 / 12.0 + sweep * sweep / 360.0 + sweep * sweep * sweep * sweep / 10080.0);
 			}
@@ -276,11 +281,56 @@ lwcurve_ring_area(const LWGEOM *ring, const POINT2D *origin, double scale)
 			area += lwcurve_ring_area(compound->geoms[i], origin, scale);
 		break;
 	}
-	case NURBSCURVETYPE:
-		return NAN;
+	case NURBSCURVETYPE: {
+		LWGEOM *line = lwcurve_linearize(ring, 32, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+		if (!line)
+			return NAN;
+		area = lwcurve_ring_area(line, origin, scale);
+		lwgeom_free(line);
+		break;
+	}
 	default:
 		break;
 	}
+	return area;
+}
+
+/*
+ * Signed ring area in units of scale squared, positive for clockwise rings.
+ * Use the same origin and scale for every component of a compound ring.
+ */
+double
+lwcurve_ring_area_scaled(const LWGEOM *ring, double *scale)
+{
+	POINT4D start;
+	POINT2D origin = {0.0, 0.0};
+	if (lwgeom_startpoint(ring, &start))
+		origin = (POINT2D){start.x, start.y};
+
+	GBOX bbox;
+	*scale = 1.0;
+	if (lwgeom_calculate_gbox(ring, &bbox) == LW_SUCCESS)
+	{
+		*scale = fmax(bbox.xmax - bbox.xmin, bbox.ymax - bbox.ymin);
+		if (!isfinite(*scale))
+			*scale = fmax(fmax(fabs(bbox.xmax), fabs(bbox.xmin)), fmax(fabs(bbox.ymax), fabs(bbox.ymin)));
+		if (!(*scale > 0.0))
+			*scale = 1.0;
+	}
+	return lwcurve_ring_area(ring, &origin, *scale);
+}
+
+double
+lwcurve_ring_area_linear(const LWGEOM *ring)
+{
+	if (ring->type == LINETYPE)
+		return ptarray_signed_area(lwgeom_as_lwline(ring)->points);
+
+	LWGEOM *line = lwcurve_linearize(ring, 0, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+	if (!line)
+		return NAN;
+	double area = ptarray_signed_area(lwgeom_as_lwline(line)->points);
+	lwgeom_free(line);
 	return area;
 }
 
@@ -315,31 +365,12 @@ lwcurvepoly_ring_has_orientation(const LWGEOM *ring, int orientation, int *is_fu
 		*is_full_circle = LW_FALSE;
 	if (ring->type == LINETYPE || (ring->type == COMPOUNDTYPE && !lwgeom_has_arc(ring)))
 	{
-		LWGEOM *linear = ring->type == LINETYPE
-				     ? NULL
-				     : lwcurve_linearize(ring, 0.0, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
-		const POINTARRAY *points = lwgeom_as_lwline(linear ? linear : (LWGEOM *)ring)->points;
-		double area = ptarray_signed_area(points);
-		if (linear)
-			lwgeom_free(linear);
+		double area = lwcurve_ring_area_linear(ring);
 		*is_determinate = area != 0.0;
 		return orientation == (area > 0.0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
 	}
-	POINT4D start;
-	POINT2D origin = {0.0, 0.0};
-	if (lwgeom_startpoint(ring, &start))
-		origin = (POINT2D){start.x, start.y};
-	GBOX bbox;
-	double scale = 1.0;
-	if (lwgeom_calculate_gbox(ring, &bbox) == LW_SUCCESS)
-	{
-		scale = fmax(bbox.xmax - bbox.xmin, bbox.ymax - bbox.ymin);
-		if (!isfinite(scale))
-			scale = fmax(fmax(fabs(bbox.xmax), fabs(bbox.xmin)), fmax(fabs(bbox.ymax), fabs(bbox.ymin)));
-		if (!(scale > 0.0))
-			scale = 1.0;
-	}
-	double area = lwcurve_ring_area(ring, &origin, scale);
+	double scale;
+	double area = lwcurve_ring_area_scaled(ring, &scale);
 	*is_determinate = isfinite(area) && area != 0.0;
 	if (!*is_determinate)
 		return LW_FALSE; /* Cancellation to zero leaves the ring without a winding. */

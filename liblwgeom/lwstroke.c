@@ -795,13 +795,6 @@ lwcurvepoly_linearize(const LWCURVEPOLY *curvepoly, double tol, LW_LINEARIZE_TOL
 	return ogeom;
 }
 
-/* Kept for backward compatibility - TODO: drop */
-LWPOLY *
-lwcurvepoly_stroke(const LWCURVEPOLY *curvepoly, uint32_t perQuad)
-{
-	return lwcurvepoly_linearize(curvepoly, perQuad, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
-}
-
 /**
  * @param mcurve input compound curve
  * @param tol tolerance, semantic driven by tolerance_type

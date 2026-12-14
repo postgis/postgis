@@ -319,3 +319,34 @@ SELECT 'curvepolygon accessors 01',
   ST_GeometryType(ST_InteriorRingN(geom, 1)) AS iringn_1,
   ST_GeometryType(ST_ExteriorRing(geom)) AS exringn
 FROM f;
+
+-- #2691: compare circular segments and holes against analytic areas.
+WITH cases(label, wkt, expected) AS (VALUES
+  ('circle', 'CURVEPOLYGON(CIRCULARSTRING(-1 0,0 1,1 0,0 -1,-1 0))', pi()),
+  ('hole', 'CURVEPOLYGON(CIRCULARSTRING(-5 0,0 5,5 0,0 -5,-5 0),CIRCULARSTRING(-3 0,3 0,-3 0))', 16*pi()),
+  ('major', 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(5 0,-5 0,0 5),(0 5,5 0)))', 25*(3*pi()/2+1)/2),
+  ('minor', 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(5 0,3 4,0 5),(0 5,5 0)))', 25*(pi()/2-1)/2),
+  ('near-full', 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(21026 0,-21026 0,21024 290),(21024 290,21026 0)))',
+   21026.0^2 * (pi() - (atan2(290.0,21024.0) - 290.0/21026.0)/2)),
+  ('small', 'CURVEPOLYGON(CIRCULARSTRING(-0.00001 0,0 0.00001,0.00001 0,0 -0.00001,-0.00001 0))', 1e-10*pi()),
+  ('translated-zm', 'CURVEPOLYGON ZM(CIRCULARSTRING(1000000000001 1000000000000 1 2,
+   1000000000000 1000000000001 3 4,999999999999 1000000000000 5 6,
+   1000000000000 999999999999 7 8,1000000000001 1000000000000 1 2))', pi()),
+  ('multisurface', 'MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(-1 0,1 0,-1 0)),((5 0,7 0,7 2,5 2,5 0)))', pi()+4),
+  ('collinear', 'CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,1 0,2 0),(2 0,2 1,0 1,0 0)))', 2.0),
+  ('linear-compound', 'CURVEPOLYGON(COMPOUNDCURVE((0 0,5 0,5 3),(5 3,0 3,0 0)),(1 1,3 1,3 2,1 2,1 1))', 13.0),
+  ('empty', 'CURVEPOLYGON EMPTY', 0.0)
+)
+SELECT '#2691.' || label,
+       abs(ST_Area(wkt::geometry)-expected) <= abs(expected)*1e-13,
+       abs(ST_Area(ST_Reverse(wkt::geometry))-expected) <= abs(expected)*1e-13
+FROM cases ORDER BY label;
+
+WITH curves(g) AS (VALUES
+  ('CURVEPOLYGON(COMPOUNDCURVE(NURBSCURVE(2,(0 0,5 10,10 0)),(10 0,0 0)))'::geometry),
+  ('CURVEPOLYGON(COMPOUNDCURVE(NURBSCURVE(2,(0 0,5 10,10 0)),CIRCULARSTRING(10 0,5 -5,0 0)))'::geometry)
+), areas AS (
+  SELECT ST_Area(g) AS area FROM curves
+)
+SELECT '#2691.nurbs', abs(min(area)-33.331298828125) < 1e-12,
+       abs(max(area)-min(area)-25*pi()/2) < 1e-12 FROM areas;

@@ -358,6 +358,8 @@ int project_pt_pt(const POINT4D *A, const POINT4D *B, double distance, POINT4D *
  */
 double lwpoly_area(const LWPOLY *poly);
 double lwcurvepoly_area(const LWCURVEPOLY *curvepoly);
+double lwcurve_ring_area_scaled(const LWGEOM *ring, double *scale);
+double lwcurve_ring_area_linear(const LWGEOM *ring);
 double lwtriangle_area(const LWTRIANGLE *triangle);
 bool lwgeom_slope(const LWGEOM *geom, double *slope);
 
@@ -395,11 +397,6 @@ double lwcurvepoly_perimeter(const LWCURVEPOLY *poly);
 double lwcurvepoly_perimeter_2d(const LWCURVEPOLY *poly);
 double lwtriangle_perimeter(const LWTRIANGLE *triangle);
 double lwtriangle_perimeter_2d(const LWTRIANGLE *triangle);
-
-/*
- * Segmentization
- */
-LWPOLY *lwcurvepoly_stroke(const LWCURVEPOLY *curvepoly, uint32_t perQuad);
 
 /*
  * Affine
