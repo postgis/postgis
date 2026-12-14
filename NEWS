@@ -172,8 +172,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #3319, GT-424, [topology] Avoid reconstructing face geometry in
           TopoGeo_AddPolygon when the polygon covers the face MBR
           (Darafei Praliaskouski)
- - #4057, Use distance trees for long lines in ST_ClusterDBSCAN
-          and ST_ClusterWithin (Darafei Praliaskouski)
+ - #4057, GT-1387, Use distance trees for long lines in ST_ClusterDBSCAN,
+          ST_ClusterWithin and ST_ClusterWithinWin (Darafei Praliaskouski)
  - GT-1108, [geometry] SP-GiST ND index scans prune branches by their XY
           bounds: a selective &&& query visited every node before
           (Darafei Praliaskouski)
