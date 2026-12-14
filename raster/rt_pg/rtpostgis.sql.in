@@ -2224,9 +2224,9 @@ CREATE OR REPLACE FUNCTION st_rescale(rast raster, scalexy double precision, alg
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION st_aggregate(rast raster, width integer, height integer, operation text)
+CREATE OR REPLACE FUNCTION st_blockreduce(rast raster, width integer, height integer, operation text)
 	RETURNS raster
-	AS 'MODULE_PATHNAME', 'RASTER_aggregateBlocks'
+	AS 'MODULE_PATHNAME', 'RASTER_blockReduce'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
 
 -----------------------------------------------------------------------

@@ -50,7 +50,7 @@
 
 /* Get summary stats */
 Datum RASTER_summaryStats(PG_FUNCTION_ARGS);
-Datum RASTER_aggregateBlocks(PG_FUNCTION_ARGS);
+Datum RASTER_blockReduce(PG_FUNCTION_ARGS);
 Datum RASTER_summaryStatsCoverage(PG_FUNCTION_ARGS);
 
 Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS);
@@ -2395,7 +2395,7 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 			int isnodata;
 
 			if (rt_band_get_pixel(band, x, y, &value, &isnodata) != ES_NONE)
-				elog(ERROR, "Could not read source pixel for ST_Aggregate");
+				elog(ERROR, "Could not read source pixel for ST_BlockReduce");
 			if (isnodata)
 				continue;
 
@@ -2472,9 +2472,9 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 	pg_unreachable();
 }
 
-PG_FUNCTION_INFO_V1(RASTER_aggregateBlocks);
+PG_FUNCTION_INFO_V1(RASTER_blockReduce);
 Datum
-RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
+RASTER_blockReduce(PG_FUNCTION_ARGS)
 {
 	int block_width = PG_GETARG_INT32(1);
 	int block_height = PG_GETARG_INT32(2);
@@ -2495,7 +2495,7 @@ RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
 	input = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
 	source = rt_raster_deserialize(input, FALSE);
 	if (!source)
-		elog(ERROR, "Could not deserialize raster for ST_Aggregate");
+		elog(ERROR, "Could not deserialize raster for ST_BlockReduce");
 	width = rt_raster_get_width(source);
 	height = rt_raster_get_height(source);
 	bands = rt_raster_get_num_bands(source);
@@ -2504,7 +2504,7 @@ RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
 	output_height = height ? 1 + (height - 1) / block_height : 0;
 	result = rt_raster_new(output_width, output_height);
 	if (!result)
-		elog(ERROR, "Could not create output raster for ST_Aggregate");
+		elog(ERROR, "Could not create output raster for ST_BlockReduce");
 
 	rt_raster_set_srid(result, rt_raster_get_srid(source));
 	rt_raster_get_geotransform_matrix(source, gt);
@@ -2540,7 +2540,7 @@ RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
 						!count_only,
 						count_only ? 0 : nodata,
 						i) < 0)
-			elog(ERROR, "Could not create output band for ST_Aggregate");
+			elog(ERROR, "Could not create output band for ST_BlockReduce");
 		out_band = rt_raster_get_band(result, i);
 		if (!rt_band_get_isnodata_flag(in_band))
 		{
@@ -2555,7 +2555,7 @@ RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
 					double value = rtpg_block_value(in_band, x0, y0, x1, y1, operation, median);
 
 					if (rt_band_set_pixel(out_band, x, y, value, NULL) != ES_NONE)
-						elog(ERROR, "Could not write output pixel for ST_Aggregate");
+						elog(ERROR, "Could not write output pixel for ST_BlockReduce");
 				}
 			}
 		}
@@ -2571,7 +2571,7 @@ RASTER_aggregateBlocks(PG_FUNCTION_ARGS)
 	rt_raster_destroy(source);
 	PG_FREE_IF_COPY(input, 0);
 	if (!output)
-		elog(ERROR, "Could not serialize raster for ST_Aggregate");
+		elog(ERROR, "Could not serialize raster for ST_BlockReduce");
 
 	SET_VARSIZE(output, output->size);
 	PG_RETURN_POINTER(output);
