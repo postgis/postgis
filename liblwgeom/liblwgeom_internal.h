@@ -337,6 +337,16 @@ int p2d_same(const POINT2D *p1, const POINT2D *p2);
 #define P3DM_SAME_STRICT(a, b) ((a)->x == (b)->x && (a)->y == (b)->y && (a)->m == (b)->m)
 #define P4D_SAME_STRICT(a, b) ((a)->x == (b)->x && (a)->y == (b)->y && (a)->z == (b)->z && (a)->m == (b)->m)
 
+typedef enum
+{
+	LW_BOUNDARY_ODD,
+	LW_BOUNDARY_ALL,
+	LW_BOUNDARY_SHARED,
+	LW_BOUNDARY_SINGLE
+} LWBOUNDARYRULE;
+
+LWGEOM *lwgeom_boundary_with_rule(LWGEOM *geom, LWBOUNDARYRULE rule);
+
 /*
  * Projections
  */

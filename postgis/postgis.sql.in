@@ -4762,6 +4762,13 @@ CREATE OR REPLACE FUNCTION ST_Boundary(geometry)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Boundary(geomA geometry, endpoints text)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME','boundary'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 -- Availability: 2.3.0
 CREATE OR REPLACE FUNCTION ST_Points(geometry)
 	RETURNS geometry

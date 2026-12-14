@@ -4017,6 +4017,30 @@ LWGEOM_FilterByM(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(geom_out);
 }
 
+static LWBOUNDARYRULE
+boundary_node_rule(const char *name)
+{
+	static const struct {
+		const char *name;
+		LWBOUNDARYRULE rule;
+	} rules[] = {
+	    {"all", LW_BOUNDARY_ALL},
+	    {"single", LW_BOUNDARY_SINGLE},
+	    {"shared", LW_BOUNDARY_SHARED},
+	    {"odd", LW_BOUNDARY_ODD},
+	};
+
+	for (size_t i = 0; i < lengthof(rules); i++)
+		if (pg_strcasecmp(name, rules[i].name) == 0)
+			return rules[i].rule;
+
+	ereport(ERROR,
+		(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+		 errmsg("Unknown endpoint rule \"%s\"", name),
+		 errhint("Use all, single, shared or odd.")));
+	pg_unreachable();
+}
+
 PG_FUNCTION_INFO_V1(boundary);
 Datum
 boundary(PG_FUNCTION_ARGS)
@@ -4030,7 +4054,14 @@ boundary(PG_FUNCTION_ARGS)
 	/* Empty.Boundary() == Empty, but of other dimension, so can't shortcut */
 
 	lwgeom = lwgeom_from_gserialized(geom1);
-	lwresult = lwgeom_boundary(lwgeom);
+	if (PG_NARGS() == 1)
+		lwresult = lwgeom_boundary(lwgeom);
+	else
+	{
+		char *name = text_to_cstring(PG_GETARG_TEXT_PP(1));
+		lwresult = lwgeom_boundary_with_rule(lwgeom, boundary_node_rule(name));
+		pfree(name);
+	}
 	if (!lwresult)
 	{
 		lwgeom_free(lwgeom);
