@@ -4,3 +4,16 @@ roundtrip|BOX(1.5 2.5,3.5 4.5)
 extent|BOX(0 0,5 7)
 expand_d|BOX(-1 -1,11 11)
 expand_dxdy|BOX(-2 -3,12 13)
+quantized|0|0
+quantized-knn|1
+quantized-knn|2
+wrap-point|0
+swap-zm|t
+endpoint-m|t|t
+quantized-poly|t
+quantized-multi|t
+quantized-zm|t
+quantized-m|t
+quantized-triangle|t
+quantized-tin|t
+swap-multi-zm|t

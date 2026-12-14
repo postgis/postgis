@@ -790,6 +790,75 @@ CREATE OR REPLACE FUNCTION ST_Intersects(geog1 geography, geog2 geography)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterWithinWin(geography, distance float8)
+	RETURNS integer
+	AS 'MODULE_PATHNAME', 'cluster_geography_win'
+	LANGUAGE 'c' IMMUTABLE STRICT WINDOW PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterIntersectingWin(geography)
+	RETURNS integer
+	AS 'MODULE_PATHNAME', 'cluster_geography_win'
+	LANGUAGE 'c' IMMUTABLE STRICT WINDOW PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterWithin(geography[], float8)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME', 'cluster_geography_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterIntersecting(geography[])
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME', 'cluster_geography_garray'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geometry_accum_transfn(internal, geography)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_clusterwithin_transfn(internal, geography, float8)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_cluster_finalfn(internal)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geography_cluster_finalfn(internal, geography, float8)
+	RETURNS geography[]
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_ClusterWithin(geography, float8) (
+	SFUNC = pgis_geography_clusterwithin_transfn,
+	STYPE = internal,
+	FINALFUNC = pgis_geography_cluster_finalfn,
+	FINALFUNC_EXTRA,
+	PARALLEL = SAFE
+	);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_ClusterIntersecting(geography) (
+	SFUNC = pgis_geometry_accum_transfn,
+	STYPE = internal,
+	FINALFUNC = pgis_geography_cluster_finalfn,
+	PARALLEL = SAFE
+	);
+
 -- Availability: 1.5.0
 CREATE OR REPLACE FUNCTION ST_Buffer(geography, float8)
 	RETURNS geography
@@ -937,5 +1006,28 @@ CREATE OR REPLACE FUNCTION ST_LineInterpolatePoint(text, float8)
 	RETURNS geometry AS
 	$$ SELECT @extschema@.ST_LineInterpolatePoint($1::@extschema@.geometry, $2);  $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AddMeasure(geography, float8, float8)
+	RETURNS geography
+	AS 'MODULE_PATHNAME', 'geography_add_measure'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0 - this prevents unknown from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION ST_AddMeasure(text, float8, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_AddMeasure($1::@extschema@.geometry, $2, $3);
+	END;
+
+-- Availability: 3.8.0 - this prevents bytea from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION ST_AddMeasure(bytea, float8, float8)
+	RETURNS geometry
+	LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+	BEGIN ATOMIC
+		SELECT @extschema@.ST_AddMeasure($1::@extschema@.geometry, $2, $3);
+	END;
 
 ----------------------------------------------------------------

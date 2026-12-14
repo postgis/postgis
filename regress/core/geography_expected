@@ -89,6 +89,26 @@ ERROR:  geography_line_locate_point: 2nd arg is not a point
 lrs_llp_6164_2d|0.255396
 lrs_llp_6164_3d|0.499984
 lrs_substr_1|LINESTRING(9.28 23.25,18.97 25.93)
+lrs_addmeasure_empty|SRID=4326;LINESTRINGM EMPTY
+lrs_addmeasure_multiline_empty|SRID=4326;MULTILINESTRINGM EMPTY
+lrs_addmeasure_null|t
+lrs_addmeasure_geog_1|67.31
+lrs_addmeasure_geog_2|SRID=4326;MULTILINESTRINGM((0 0 10,0 10 20.04),(0 10 20.04,10 10 30))
+lrs_addmeasure_geog_3|SRID=4326;LINESTRING(0 0 1 5,0 0 3 9)
+lrs_addmeasure_geog_4|SRID=4326;MULTILINESTRINGM((0 0 10,0 0 20),(0 0 20,0 0 30))
+lrs_addmeasure_geog_mixed_xyz|SRID=4326;LINESTRING(0 0 0 0,0 0 100 47.322,0.001 0 100 100)
+lrs_addmeasure_geog_xyz_edge|t
+lrs_addmeasure_geog_no_z|0.00
+lrs_addmeasure_exact_end|t|t
+lrs_addmeasure_join_equal|t
+lrs_addmeasure_large_range|t|t|t|t|t|t
+ERROR:  geography_add_measure: only LINESTRING and MULTILINESTRING are supported
+lrs_addmeasure_text_literal|LINESTRINGM(0 0 7,1 0 9)
+lrs_addmeasure_bytea|SRID=4326;LINESTRINGM(0 0 0,1 0 100)
+lrs_addmeasure_qualified|LINESTRINGM(0 0 7,1 0 9)|LINESTRINGM(0 0 7,1 0 9)
+lrs_addmeasure_dateline|t|t
+lrs_addmeasure_pole|t|t
+lrs_addmeasure_repeated|t|t
 ticket_6076_length|110574.389
 ticket_6076_perimeter|378793.448
 sphere_area_equator|12364031799
