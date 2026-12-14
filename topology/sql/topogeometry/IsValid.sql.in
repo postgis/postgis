@@ -1,0 +1,115 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.IsValid(tg topology.TopoGeometry)
+RETURNS boolean
+AS $$
+DECLARE
+  toponame varchar;
+  valid boolean;
+BEGIN
+  SELECT t.name INTO toponame
+  FROM topology.topology t
+  JOIN topology.layer l ON l.topology_id = t.id
+  WHERE t.id = tg.topology_id AND l.layer_id = tg.layer_id
+    AND (l.feature_type = 4 OR l.feature_type = tg.type)
+    AND tg.type BETWEEN 1 AND 4 AND tg.id > 0;
+
+  IF NOT FOUND OR EXISTS (
+    SELECT FROM (VALUES ('relation'), ('node'), ('edge_data'), ('face')) AS storage(name)
+    WHERE to_regclass(format('%I.%I', toponame, storage.name)) IS NULL
+  ) THEN
+    RETURN false;
+  END IF;
+
+  EXECUTE format($sql$
+    WITH RECURSIVE reachable(layer_id, topogeo_id, level, child_id, allowed_type) AS (
+      SELECT l.layer_id, $3::bigint, l.level, l.child_id, $4::integer
+      FROM topology.layer l
+      WHERE l.topology_id = $1 AND l.layer_id = $2
+      -- Visit shared descendants once. The membership checks below detect
+      -- duplicate paths without enumerating them.
+      UNION
+      SELECT child.layer_id, r.element_id::bigint, child.level, child.child_id,
+        CASE
+          WHEN p.allowed_type = 4 THEN child.feature_type
+          WHEN child.feature_type IN (4, p.allowed_type) THEN p.allowed_type
+          ELSE 0
+        END
+      FROM reachable p
+      JOIN %1$I.relation r USING (layer_id, topogeo_id)
+      JOIN topology.layer child ON child.topology_id = $1 AND child.layer_id = p.child_id
+      WHERE p.level > 0 AND child.level + 1::bigint = p.level
+        AND r.element_type = p.child_id AND r.element_id > 0
+    ),
+    members AS MATERIALIZED (
+      SELECT p.*, r.element_type, r.element_id,
+        CASE
+          -- The minimum bigint cannot be a signed reference to a positive edge ID.
+          WHEN p.level = 0 AND r.element_type = 2 AND r.element_id > '-9223372036854775808'::bigint
+          THEN abs(r.element_id::bigint)
+          ELSE r.element_id::bigint
+        END AS primitive_id
+      FROM reachable p
+      JOIN %1$I.relation r USING (layer_id, topogeo_id)
+    )
+    SELECT NOT EXISTS (
+      SELECT 1 FROM reachable p
+      LEFT JOIN topology.layer child ON child.topology_id = $1 AND child.layer_id = p.child_id
+      WHERE p.level < 0
+        OR (p.level = 0 AND p.child_id IS NOT NULL)
+        OR (p.level > 0 AND (child.level + 1::bigint = p.level) IS NOT TRUE)
+        OR p.allowed_type NOT BETWEEN 1 AND 4
+
+      UNION ALL
+      SELECT 1 FROM members m
+      WHERE CASE
+        WHEN m.level > 0 THEN m.element_type IS DISTINCT FROM m.child_id
+          OR m.element_id <= 0 OR NOT EXISTS (
+            SELECT FROM %1$I.relation r WHERE r.layer_id = m.child_id AND r.topogeo_id = m.element_id
+          )
+        WHEN m.primitive_id <= 0
+          OR m.allowed_type NOT IN (4, m.element_type)
+          THEN true
+        WHEN m.element_type = 1 THEN NOT EXISTS (
+          SELECT FROM %1$I.node n WHERE n.node_id = m.primitive_id
+        )
+        WHEN m.element_type = 2 THEN NOT EXISTS (
+          SELECT FROM %1$I.edge_data e WHERE e.edge_id = m.primitive_id
+        )
+        WHEN m.element_type = 3 THEN NOT EXISTS (
+          SELECT FROM %1$I.face f WHERE f.face_id = m.primitive_id
+        )
+        ELSE true
+      END
+
+      UNION ALL
+      SELECT 1 FROM members m WHERE m.level > 0
+      GROUP BY m.element_type, m.element_id
+      HAVING count(*) > 1
+
+      UNION ALL
+      SELECT 1 FROM members m WHERE m.level = 0
+      GROUP BY m.element_type, m.primitive_id
+      -- A single leaf can reference both orientations of an edge. Distinct
+      -- leaves sharing that edge overlap regardless of its sign.
+      HAVING min(m.topogeo_id) <> max(m.topogeo_id)
+        OR count(*) > count(DISTINCT m.element_id)
+    )
+  $sql$, toponame)
+  INTO valid USING tg.topology_id, tg.layer_id, tg.id, tg.type;
+
+  RETURN valid;
+END;
+$$ LANGUAGE plpgsql STABLE STRICT
+SET search_path = pg_catalog, pg_temp;

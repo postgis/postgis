@@ -43,3 +43,4 @@ gj_named_null_text|{"type": "Feature", "geometry": null, "properties": {}}
 gj_id_empty|{"type": "Feature", "geometry": {"type":"Point","coordinates":[1,2]}, "properties": {"id": 1}}
 gj_id_named|{"type": "Feature", "geometry": {"type":"Point","coordinates":[1,2]}, "id": 1, "properties": {}}
 gj_id_null|
+ERROR:  Specified id column "id" is ambiguous

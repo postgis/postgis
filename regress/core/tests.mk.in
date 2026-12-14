@@ -35,6 +35,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geography_spheroid_init \
 	$(top_srcdir)/regress/core/x3d_empty_polyhedral_patch \
 	$(top_srcdir)/regress/core/affine \
+	$(top_srcdir)/regress/core/affine_util \
 	$(top_srcdir)/regress/core/azimuth \
 	$(top_srcdir)/regress/core/bestsrid \
 	$(top_srcdir)/regress/core/binary \
@@ -45,6 +46,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/chaikin \
 	$(top_srcdir)/regress/core/clean \
 	$(top_srcdir)/regress/core/clipbybox2d \
+	$(top_srcdir)/regress/core/cluster_geography \
 	$(top_srcdir)/regress/core/cluster \
 	$(top_srcdir)/regress/core/computed_columns \
 	$(top_srcdir)/regress/core/ctors \
@@ -67,6 +69,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geography_centroid \
 	$(top_srcdir)/regress/core/geography_covers \
 	$(top_srcdir)/regress/core/geometric_median \
+	$(top_srcdir)/regress/core/geometric_medoid \
 	$(top_srcdir)/regress/core/geos310 \
 	$(top_srcdir)/regress/core/geos38 \
 	$(top_srcdir)/regress/core/geos39 \

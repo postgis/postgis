@@ -1448,6 +1448,8 @@ constraints enforced.
 
                 <para>
                     For the variants that take <varname>outdbfile</varname> (Variants 6 and 7), the value must include the full path to the raster file. The file must also be accessible to the postgres server process.
+                    Each entry in <varname>outdbindex</varname> selects a band in the external file by number, from 1 through 256.
+                    This limit applies to source band numbers, not to the number of bands in the PostGIS raster.
                 </para>
 
                 <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 support for addbandarg added.</para>
@@ -6771,7 +6773,7 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
 
             <refsection>
                 <title>See Also</title>
-                <para>
+                <para><xref linkend="RT_ST_BlockReduce"/>,
                     <xref linkend="RT_ST_Resize"/>,
                     <xref linkend="RT_ST_Resample"/>,
                     <xref linkend="RT_ST_SetScale"/>,
@@ -6779,6 +6781,100 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
                     <xref linkend="RT_ST_ScaleY"/>,
                     <xref linkend="RT_ST_Transform"/>
                 </para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_BlockReduce">
+            <refnamediv>
+                <refname>ST_BlockReduce</refname>
+                <refpurpose>Compute a statistic for each block of pixels in a raster band.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_BlockReduce</function></funcdef>
+                        <paramdef><type>raster </type><parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type><parameter>width</parameter></paramdef>
+                        <paramdef><type>integer </type><parameter>height</parameter></paramdef>
+                        <paramdef><type>text </type><parameter>operation</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Each output pixel summarizes a block of input pixels. The positive
+                <varname>width</varname> and <varname>height</varname> give the size of a block
+                in input columns and rows. Blocks start at the raster origin. Partial blocks
+                on the last row or column use the available pixels, so the output extent
+                can extend beyond the source. The origin and SRID stay the same, and both
+                affine step vectors are scaled by the corresponding block dimension.</para>
+                <para>The name comes from scikit-image's
+                <link xlink:href="https://scikit-image.org/docs/stable/api/skimage.measure.html#skimage.measure.block_reduce"><function>skimage.measure.block_reduce</function></link>.
+                For example, <code>ST_BlockReduce(rast, 3, 2, 'mean')</code> uses
+                the same block shape as <code>block_size=(2, 3)</code> in a two-dimensional
+                array. PostGIS averages only the available pixels at the edges, without
+                padding the block with zeros.</para>
+                <para>Every source band is aggregated separately. The available operations are
+                <literal>sum</literal>, <literal>count</literal>, <literal>mean</literal>,
+                <literal>max</literal>, <literal>min</literal>, and <literal>median</literal>.
+                Operation names are case-insensitive. Median averages the two middle values
+                for an even number of samples.</para>
+                <para>All operations ignore source NoData. Count returns a <literal>32BUI</literal>
+                band with zero for a block with no valid pixels. Other operations return
+                <literal>64BF</literal> bands with NaN as NoData. A block with no valid pixels
+                produces NoData.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>The first block contains 1, 3, 8 and a NoData pixel (99).
+                Its mean is 4 and its median is 3. The last column forms a
+                partial block containing just 10 and 20.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 2, 1), 1, '8BUI', 0, 99),
+        1, 1, 1, ARRAY[[1,3,10],[8,99,20]]::float8[]) AS rast
+)
+SELECT operation, ST_DumpValues(ST_BlockReduce(rast, 2, 2, operation), 1) AS pixels
+FROM src CROSS JOIN (VALUES
+    ('sum'), ('count'), ('mean'), ('max'), ('min'), ('median')
+) AS ops(operation)
+ORDER BY operation;</programlisting>
+                <screen role="text-primary"> operation |  pixels
+-----------+-----------
+ count     | {{3,2}}
+ max       | {{8,20}}
+ mean      | {{4,15}}
+ median    | {{3,15}}
+ min       | {{1,10}}
+ sum       | {{12,30}}
+(6 rows)</screen>
+
+                <para>The image from <xref linkend="RT_ST_Grayscale"/> is 199 pixels wide.
+                Taking the mean of each 10 by 10 block gives a 20 by 14 raster.
+                The last block in each row uses nine columns. For display,
+                convert the means to bytes and enlarge each pixel with nearest-neighbor
+                resampling.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_Grayscale(:visual_fixture_apple) AS rast
+)
+SELECT ST_AsPNG(rast) AS original,
+       ST_AsPNG(ST_Resize(ST_Reclass(
+           ST_BlockReduce(rast, 10, 10, 'mean'),
+           '[0-255]:[0-255]', '8BUI'), 200, 140)) AS block_means
+FROM src;</programlisting>
+                <screen role="visual-primary"> original                    | block_means
+-----------------------------+-----------------------------
+ PNG image, 199 x 140 pixels | PNG image, 200 x 140 pixels
+(1 row)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Rescale"/>, <xref linkend="RT_ST_SummaryStats"/></para>
             </refsection>
         </refentry>
 
@@ -7402,6 +7498,8 @@ select ST_BandIsNoData(rast, 1) from dummy_rast where rid = 1; -- Expected true
 
                 <para>Updates an out-db band's external raster file path and external band number.</para>
 
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
+
                 <note>
                     <para>
                         If <varname>force</varname> is set to true, no tests are done to ensure compatibility (e.g. alignment, pixel support) between the external raster file and the PostGIS raster. This mode is intended for file system changes where the external raster resides.
@@ -7490,6 +7588,8 @@ ORDER BY 1, 2;</programlisting>
                 <title>Description</title>
 
                 <para>Updates an out-db band's external band number. This does not touch the external raster file associated with the out-db band</para>
+
+                <para>The external band number <varname>outdbindex</varname> must be between 1 and 256, even when <varname>force</varname> is true.</para>
 
                 <note>
                     <para>

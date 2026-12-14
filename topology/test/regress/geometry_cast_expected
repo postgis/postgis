@@ -28,3 +28,7 @@ hier_deleted_mix|SRID=4326;GEOMETRYCOLLECTION(LINESTRING(2 0,3 0),POINT(4 0))
 hier_shared_ln|SRID=4326;MULTILINESTRING((3 0,2 0))
 hier_lvl3_ln|SRID=4326;MULTILINESTRING((2 0,3 0),(0 0,1 0))
 hier_lvl3_coll|SRID=4326;GEOMETRYCOLLECTION(LINESTRING(2 0,3 0),LINESTRING(0 0,1 0),POINT(4 0))
+mv_cast|uninserted_ln|SRID=4326;MULTILINESTRING((1 0,0 0))
+mv_before_refresh|t|f
+mv_after_refresh|1
+mv_refresh|uninserted_ln|SRID=4326;MULTILINESTRING((1 0,0.5 1,0 0))

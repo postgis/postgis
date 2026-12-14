@@ -66,6 +66,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements.sql \
 	$(top_srcdir)/topology/test/regress/gettopogeomelements_large.sql \
 	$(top_srcdir)/topology/test/regress/gml.sql \
+	$(top_srcdir)/topology/test/regress/isvalid.sql \
 	$(top_srcdir)/topology/test/regress/layertrigger.sql \
 	$(top_srcdir)/topology/test/regress/legacy_invalid.sql \
 	$(top_srcdir)/topology/test/regress/legacy_predicate.sql \
@@ -76,6 +77,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/pointonface.sql \
 	$(top_srcdir)/topology/test/regress/polygonize.sql \
 	$(top_srcdir)/topology/test/regress/populate_topology_layer.sql \
+	$(top_srcdir)/topology/test/regress/removeedges.sql \
 	$(top_srcdir)/topology/test/regress/removeunusedprimitives.sql \
 	$(top_srcdir)/topology/test/regress/recomputeedgelinking.sql \
 	$(top_srcdir)/topology/test/regress/renametopogeometrycolumn.sql \

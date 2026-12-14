@@ -141,13 +141,13 @@ checker’s supported ordering and duplicate fixes, run
 If it reports a missing person, either add that person's canonical display
 name to `doc/credits.xml` or normalize an alias in `.mailmap`.
 
-Keep `.mailmap` canonical names to person names only. In `NEWS` attribution
-parentheses, comma-separated affiliations such as `Name, Organization` are
-allowed when the organization is listed under the `Corporate Sponsors` section
-of `doc/credits.xml`. If the checker reports the organization as a missing
-contributor, add the organization to that corporate list rather than adding it
-to the individual contributor list. Human reporters and patch authors still
-belong in the individual contributor credits.
+Keep canonical names in `.mailmap` free of affiliations. In
+[`NEWS`](news.md), separate people with commas and write an affiliation as
+`Name / Organization`, for example `Sven Klemm / Tiger Data`.
+
+In `doc/credits.xml`, link a person's name or handle to their profile when
+available. Otherwise use plain text. Keep ticket and pull request references
+in `NEWS`.
 
 ## Commit Messages
 

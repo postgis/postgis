@@ -78,6 +78,45 @@ $BODY$ LANGUAGE 'plpgsql';
 
 DROP FUNCTION _postgis_topology_upgrade_domain_type(text, text, text, text);
 
+-- Match the standard face foreign keys by both name and referenced columns.
+-- Some topologies have missing or customized constraints.
+DO $$
+DECLARE
+  fk record;
+BEGIN
+  FOR fk IN
+    SELECT t.name AS topology_name, expected.table_name, c.conname
+    FROM topology.topology AS t
+    JOIN pg_catalog.pg_namespace AS n ON n.nspname = t.name
+    CROSS JOIN (VALUES
+      ('node', 'face_exists', 'containing_face'),
+      ('edge_data', 'left_face_exists', 'left_face'),
+      ('edge_data', 'right_face_exists', 'right_face')
+    ) AS expected(table_name, constraint_name, column_name)
+    JOIN pg_catalog.pg_class AS src
+      ON src.relnamespace = n.oid AND src.relname = expected.table_name
+    JOIN pg_catalog.pg_class AS dst
+      ON dst.relnamespace = n.oid AND dst.relname = 'face'
+    JOIN pg_catalog.pg_attribute AS src_col
+      ON src_col.attrelid = src.oid AND src_col.attname = expected.column_name
+    JOIN pg_catalog.pg_attribute AS dst_col
+      ON dst_col.attrelid = dst.oid AND dst_col.attname = 'face_id'
+    JOIN pg_catalog.pg_constraint AS c
+      ON c.conrelid = src.oid AND c.conname = expected.constraint_name
+      AND c.contype = 'f' AND c.confrelid = dst.oid
+      AND c.conkey = ARRAY[src_col.attnum] AND c.confkey = ARRAY[dst_col.attnum]
+    WHERE NOT c.condeferrable
+      AND c.confupdtype = 'a' AND c.confdeltype = 'a'
+    ORDER BY t.id, expected.table_name, c.conname
+  LOOP
+    EXECUTE pg_catalog.format(
+      'ALTER TABLE %I.%I ALTER CONSTRAINT %I DEFERRABLE INITIALLY IMMEDIATE',
+      fk.topology_name, fk.table_name, fk.conname
+    );
+  END LOOP;
+END;
+$$ LANGUAGE 'plpgsql';
+
 DO $$
 DECLARE
   topology_name name;
@@ -97,3 +136,5 @@ BEGIN
   END LOOP;
 END;
 $$ LANGUAGE 'plpgsql';
+
+#include "sql/topogeometry/geometry_search_path.sql.in"

@@ -642,7 +642,17 @@ DO LANGUAGE 'plpgsql'
 BEGIN
   IF $last_updated > version_from_num
 EOF
-        print "OR version_from_num IN ( ${missing} )" if ($missing);
+        # A base type input function can already have created a shell.
+        # A same-version development upgrade needs only complete missing types.
+        if ($missing)
+        {
+            print <<"EOF";
+     OR (version_from_num IN (${missing}) AND NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_type
+         WHERE oid = pg_catalog.to_regtype('${newtype}') AND typisdefined
+     ))
+EOF
+        }
         print <<"EOF";
      FROM _postgis_upgrade_info()
   THEN

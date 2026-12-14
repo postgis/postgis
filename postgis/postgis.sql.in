@@ -2130,6 +2130,232 @@ CREATE OR REPLACE FUNCTION ST_LineMerge(geometry, boolean)
 -- Affine transforms
 -----------------------------------------------------------------------------
 
+-- A reusable 3D affine transform, in the same order as ST_Affine's
+-- twelve coefficients: three matrix rows followed by the translation.
+-- Availability: 3.8.0
+-- Missing in: 3.8.0
+CREATE TYPE affine AS (
+	afac float8,
+	bfac float8,
+	cfac float8,
+	dfac float8,
+	efac float8,
+	ffac float8,
+	gfac float8,
+	hfac float8,
+	ifac float8,
+	xoff float8,
+	yoff float8,
+	zoff float8
+);
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeAffine(float8,float8,float8,float8,float8,float8,float8,float8,float8,float8,float8,float8)
+	RETURNS affine
+	AS 'SELECT ROW($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)::@extschema@.affine'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MakeAffine(float8,float8,float8,float8,float8,float8)
+	RETURNS affine
+	AS 'SELECT @extschema@.ST_MakeAffine($1,$2,0,$3,$4,0,0,0,1,$5,$6,0)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Compose(outer, inner) applies inner first, then outer.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineCompose(affine,affine)
+	RETURNS affine
+	AS 'SELECT @extschema@.ST_MakeAffine(
+	 ($1).afac*($2).afac+($1).bfac*($2).dfac+($1).cfac*($2).gfac,
+	 ($1).afac*($2).bfac+($1).bfac*($2).efac+($1).cfac*($2).hfac,
+	 ($1).afac*($2).cfac+($1).bfac*($2).ffac+($1).cfac*($2).ifac,
+	 ($1).dfac*($2).afac+($1).efac*($2).dfac+($1).ffac*($2).gfac,
+	 ($1).dfac*($2).bfac+($1).efac*($2).efac+($1).ffac*($2).hfac,
+	 ($1).dfac*($2).cfac+($1).efac*($2).ffac+($1).ffac*($2).ifac,
+	 ($1).gfac*($2).afac+($1).hfac*($2).dfac+($1).ifac*($2).gfac,
+	 ($1).gfac*($2).bfac+($1).hfac*($2).efac+($1).ifac*($2).hfac,
+	 ($1).gfac*($2).cfac+($1).hfac*($2).ffac+($1).ifac*($2).ifac,
+	 ($1).afac*($2).xoff+($1).bfac*($2).yoff+($1).cfac*($2).zoff+($1).xoff,
+	 ($1).dfac*($2).xoff+($1).efac*($2).yoff+($1).ffac*($2).zoff+($1).yoff,
+	 ($1).gfac*($2).xoff+($1).hfac*($2).yoff+($1).ifac*($2).zoff+($1).zoff)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- The linear part of the inverse is the adjugate divided by the
+-- determinant. The translation must then be undone in the inverse basis.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineInvert(affine)
+	RETURNS affine
+	AS $$
+DECLARE
+	t @extschema@.affine := $1;
+	sx float8 := greatest(abs(t.afac), abs(t.bfac), abs(t.cfac));
+	sy float8 := greatest(abs(t.dfac), abs(t.efac), abs(t.ffac));
+	sz float8 := greatest(abs(t.gfac), abs(t.hfac), abs(t.ifac));
+	det float8;
+	a float8; b float8; c float8;
+	d float8; e float8; f float8;
+	g float8; h float8; i float8;
+BEGIN
+	-- Normalize rows before multiplying. Even a uniform change of units
+	-- can otherwise overflow or underflow the determinant. If A = D B,
+	-- the inverse of A is the inverse of B with its columns divided by D.
+	IF greatest(sx, sy, sz, abs(t.xoff), abs(t.yoff), abs(t.zoff)) >= 'Infinity'::float8 THEN
+		RAISE EXCEPTION 'Affine coefficients must be finite';
+	END IF;
+	IF least(sx, sy, sz) = 0 THEN
+		RAISE EXCEPTION 'Cannot invert a singular affine transform';
+	END IF;
+	t.afac := t.afac/sx; t.bfac := t.bfac/sx; t.cfac := t.cfac/sx;
+	t.dfac := t.dfac/sy; t.efac := t.efac/sy; t.ffac := t.ffac/sy;
+	t.gfac := t.gfac/sz; t.hfac := t.hfac/sz; t.ifac := t.ifac/sz;
+
+	a := t.efac*t.ifac - t.ffac*t.hfac;
+	b := t.cfac*t.hfac - t.bfac*t.ifac;
+	c := t.bfac*t.ffac - t.cfac*t.efac;
+	d := t.ffac*t.gfac - t.dfac*t.ifac;
+	e := t.afac*t.ifac - t.cfac*t.gfac;
+	f := t.cfac*t.dfac - t.afac*t.ffac;
+	g := t.dfac*t.hfac - t.efac*t.gfac;
+	h := t.bfac*t.gfac - t.afac*t.hfac;
+	i := t.afac*t.efac - t.bfac*t.dfac;
+	det := t.afac*a + t.bfac*d + t.cfac*g;
+	IF det = 0 OR det IS NULL THEN
+		RAISE EXCEPTION 'Cannot invert a singular affine transform';
+	END IF;
+
+	a := a/det/sx; b := b/det/sy; c := c/det/sz;
+	d := d/det/sx; e := e/det/sy; f := f/det/sz;
+	g := g/det/sx; h := h/det/sy; i := i/det/sz;
+	RETURN @extschema@.ST_MakeAffine(
+		a, b, c, d, e, f, g, h, i,
+		-(a*t.xoff + b*t.yoff + c*t.zoff),
+		-(d*t.xoff + e*t.yoff + f*t.zoff),
+		-(g*t.xoff + h*t.yoff + i*t.zoff));
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Apply these operations in output coordinates, after the supplied transform.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineTranslate(affine, geometry)
+	RETURNS affine
+	AS 'SELECT @extschema@.ST_AffineCompose(
+		@extschema@.ST_MakeAffine(1,0,0, 0,1,0, 0,0,1,
+			@extschema@.ST_X($2), @extschema@.ST_Y($2), COALESCE(@extschema@.ST_Z($2), 0)), $1)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineRotate(affine, float8)
+	RETURNS affine
+	AS 'SELECT @extschema@.ST_AffineCompose(
+		@extschema@.ST_MakeAffine(cos($2), -sin($2), sin($2), cos($2), 0, 0), $1)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineScale(affine, geometry)
+	RETURNS affine
+	AS 'SELECT @extschema@.ST_AffineCompose(
+		@extschema@.ST_MakeAffine(@extschema@.ST_X($2), 0, 0,
+			0, @extschema@.ST_Y($2), 0,
+			0, 0, COALESCE(@extschema@.ST_Z($2), 1), 0, 0, 0), $1)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AffineCalculate(geometry, geometry)
+	RETURNS affine
+	AS $$
+DECLARE
+	src ALIAS FOR $1;
+	dst ALIAS FOR $2;
+	n integer;
+	p @extschema@.geometry;
+	sx float8; sy float8; tx float8; ty float8;
+	ux float8; uy float8; vx float8; vy float8;
+	rx float8; ry float8; wx float8; wy float8;
+	su float8; sv float8;
+	a float8; b float8; d float8; e float8;
+	det float8;
+BEGIN
+	IF @extschema@.ST_SRID(src) <> @extschema@.ST_SRID(dst) THEN
+		RAISE EXCEPTION 'Control geometries must have the same SRID';
+	END IF;
+	IF @extschema@.ST_NDims(src) <> 2 OR @extschema@.ST_NDims(dst) <> 2 THEN
+		RAISE EXCEPTION 'ST_AffineCalculate requires 2D controls';
+	END IF;
+	IF @extschema@.ST_IsEmpty(src) OR @extschema@.ST_IsEmpty(dst) THEN
+		RAISE EXCEPTION 'Control geometries must not be empty';
+	END IF;
+	IF @extschema@.GeometryType(src) = 'POINT' AND @extschema@.GeometryType(dst) = 'POINT' THEN
+		tx := @extschema@.ST_X(dst) - @extschema@.ST_X(src);
+		ty := @extschema@.ST_Y(dst) - @extschema@.ST_Y(src);
+		IF greatest(abs(tx), abs(ty)) >= 'Infinity'::float8 THEN
+			RAISE EXCEPTION 'Control coordinates must be finite';
+		END IF;
+		RETURN @extschema@.ST_MakeAffine(1, 0, 0, 1, tx, ty);
+	END IF;
+	IF @extschema@.GeometryType(src) <> 'LINESTRING' OR @extschema@.GeometryType(dst) <> 'LINESTRING' THEN
+		RAISE EXCEPTION 'ST_AffineCalculate requires two points or paired lines';
+	END IF;
+	n := @extschema@.ST_NPoints(src);
+	IF n NOT IN (2, 3) OR n <> @extschema@.ST_NPoints(dst) THEN
+		RAISE EXCEPTION 'Paired lines must have two or three corresponding control points';
+	END IF;
+
+	-- Use the first pair as origins. Subtracting them before solving for
+	-- the linear part keeps the determinant independent of a large offset.
+	p := @extschema@.ST_PointN(src, 1);
+	sx := @extschema@.ST_X(p);
+	sy := @extschema@.ST_Y(p);
+	p := @extschema@.ST_PointN(dst, 1);
+	tx := @extschema@.ST_X(p);
+	ty := @extschema@.ST_Y(p);
+	p := @extschema@.ST_PointN(src, 2);
+	ux := @extschema@.ST_X(p) - sx;
+	uy := @extschema@.ST_Y(p) - sy;
+	p := @extschema@.ST_PointN(dst, 2);
+	rx := @extschema@.ST_X(p) - tx;
+	ry := @extschema@.ST_Y(p) - ty;
+
+	IF n = 2 THEN
+		-- Two pairs leave shear undetermined. Complete both bases with
+		-- a quarter turn to obtain a rotation and a uniform scale.
+		vx := -uy; vy := ux;
+		wx := -ry; wy := rx;
+	ELSE
+		p := @extschema@.ST_PointN(src, 3);
+		vx := @extschema@.ST_X(p) - sx;
+		vy := @extschema@.ST_Y(p) - sy;
+		p := @extschema@.ST_PointN(dst, 3);
+		wx := @extschema@.ST_X(p) - tx;
+		wy := @extschema@.ST_Y(p) - ty;
+	END IF;
+
+	-- Rescaling each pair of corresponding vectors by the same amount
+	-- leaves the solution of A [u v] = [r w] unchanged. This keeps products
+	-- of very small or very large control distances in range.
+	su := greatest(abs(ux), abs(uy));
+	sv := greatest(abs(vx), abs(vy));
+	IF greatest(su, sv, abs(rx), abs(ry), abs(wx), abs(wy)) >= 'Infinity'::float8 THEN
+		RAISE EXCEPTION 'Control coordinates must be finite';
+	END IF;
+	IF su <> 0 AND sv <> 0 THEN
+		ux := ux/su; uy := uy/su; rx := rx/su; ry := ry/su;
+		vx := vx/sv; vy := vy/sv; wx := wx/sv; wy := wy/sv;
+		det := ux*vy - vx*uy;
+	END IF;
+	IF det IS NULL OR det = 0 THEN
+		IF n = 2 THEN
+			RAISE EXCEPTION 'Source controls must be distinct';
+		END IF;
+		RAISE EXCEPTION 'Source controls must be non-collinear';
+	END IF;
+	a := (rx*vy - wx*uy)/det;
+	b := (wx*ux - rx*vx)/det;
+	d := (ry*vy - wy*uy)/det;
+	e := (wy*ux - ry*vx)/det;
+	RETURN @extschema@.ST_MakeAffine(a, b, d, e, tx - a*sx - b*sy, ty - d*sx - e*sy);
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_Affine(geometry,float8,float8,float8,float8,float8,float8,float8,float8,float8,float8,float8,float8)
 	RETURNS geometry
@@ -2141,6 +2367,17 @@ CREATE OR REPLACE FUNCTION ST_Affine(geometry,float8,float8,float8,float8,float8
 CREATE OR REPLACE FUNCTION ST_Affine(geometry,float8,float8,float8,float8,float8,float8)
 	RETURNS geometry
 	AS 'SELECT @extschema@.ST_Affine($1,  $2, $3, 0,  $4, $5, 0,  0, 0, 1,  $6, $7, 0)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Affine(geometry, affine)
+	RETURNS geometry
+	AS 'SELECT @extschema@.ST_Affine($1,
+		($2).afac, ($2).bfac, ($2).cfac,
+		($2).dfac, ($2).efac, ($2).ffac,
+		($2).gfac, ($2).hfac, ($2).ifac,
+		($2).xoff, ($2).yoff, ($2).zoff)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -5499,6 +5736,13 @@ CREATE OR REPLACE FUNCTION ST_GeometricMedian(g geometry, tolerance float8 DEFAU
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeometricMedoid(geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'ST_GeometricMedoid'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 -- PostGIS equivalent function: IsRing(geometry)
 CREATE OR REPLACE FUNCTION ST_IsRing(geometry)
 	RETURNS boolean
@@ -5758,6 +6002,104 @@ CREATE OR REPLACE FUNCTION ST_AsGeoJson(r record, geom_column text DEFAULT '', m
 	AS 'MODULE_PATHNAME','ST_AsGeoJsonRow'
 	LANGUAGE 'c' STABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_transfn(internal, anyelement)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' STABLE PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_transfn(internal, anyelement, text)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' STABLE PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_transfn(internal, anyelement, text, text)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' STABLE PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_transfn(internal, anyelement, text, integer, boolean, text)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' STABLE PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_finalfn(internal, anyelement)
+	RETURNS text
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_finalfn(internal, anyelement, text)
+	RETURNS text
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_finalfn(internal, anyelement, text, text)
+	RETURNS text
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_asgeojsonagg_finalfn(internal, anyelement, text, integer, boolean, text)
+	RETURNS text
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_LOW;
+
+-- PostgreSQL aggregates cannot use default or named arguments, so provide
+-- focused positional overloads for common row-to-feature options.
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsGeoJSONAgg(anyelement)
+(
+	sfunc = pgis_asgeojsonagg_transfn,
+	stype = internal,
+	parallel = safe,
+	finalfunc = pgis_asgeojsonagg_finalfn,
+	finalfunc_extra
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsGeoJSONAgg(anyelement, text)
+(
+	sfunc = pgis_asgeojsonagg_transfn,
+	stype = internal,
+	parallel = safe,
+	finalfunc = pgis_asgeojsonagg_finalfn,
+	finalfunc_extra
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsGeoJSONAgg(anyelement, text, text)
+(
+	sfunc = pgis_asgeojsonagg_transfn,
+	stype = internal,
+	parallel = safe,
+	finalfunc = pgis_asgeojsonagg_finalfn,
+	finalfunc_extra
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsGeoJSONAgg(anyelement, text, integer, boolean, text)
+(
+	sfunc = pgis_asgeojsonagg_transfn,
+	stype = internal,
+	parallel = safe,
+	finalfunc = pgis_asgeojsonagg_finalfn,
+	finalfunc_extra
+);
 
 -- Availability: 3.0.0
 CREATE OR REPLACE FUNCTION "json"(geometry)
