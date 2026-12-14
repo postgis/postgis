@@ -30,6 +30,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Breaking Changes *
 
+ - #6098, GT-1377, ST_Collect returns a GeometryCollection for Polygon inputs
+          and supports flat parallel aggregation; ST_CollectionHomogenize keeps
+          polygons in a GeometryCollection when they cannot form a valid
+          MultiPolygon (use ST_Multi(ST_CollectionHomogenize(ST_Collect(...)))
+          for valid MultiPolygon). REINDEX affected indexes and refresh
+          dependent materialized views. (Paul Norman, Darafei Praliaskouski)
  - #1329, GT-1430, Preserve the SRID in box3d text input and output.
           A box with SRID 4326 now prints as SRID=4326;BOX3D(...).
           Boxes without an SRID keep the old output format. Input now

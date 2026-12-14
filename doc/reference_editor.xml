@@ -182,19 +182,31 @@ Returns the simplest representation of a geometry collection.
             Given a geometry collection, returns the "simplest" representation of the contents.
             </para>
             <itemizedlist>
-            <listitem><para>Homogeneous (uniform) collections are returned as the appropriate multi-geometry.</para></listitem>
+            <listitem><para>Members of the same type are grouped into a multi-geometry when possible.</para></listitem>
             <listitem><para>Heterogeneous (mixed) collections are flattened into a single GeometryCollection.</para></listitem>
             <listitem><para>Collections containing a single atomic element are returned as that element.</para></listitem>
             <listitem><para>Atomic geometries are returned unchanged.
                 If required, these can be converted to a multi-geometry using <xref linkend="ST_Multi"/>.</para></listitem>
             </itemizedlist>
 
-            <warning><para>This function does not ensure that the result is valid.
-            In particular, a collection containing adjacent or overlapping Polygons
-            will create an invalid MultiPolygon.
-            This situation can be checked with <xref linkend="ST_IsValid"/> and repaired with <xref linkend="ST_MakeValid"/>.
-            </para></warning>
+            <para>Polygons that share an edge or overlap cannot form a valid
+            MultiPolygon. In that case the polygons remain separate members
+            of the GeometryCollection. The same check applies to an input
+            MultiPolygon. Polygons that meet at a single point can form a
+            MultiPolygon. For callers migrating from
+            <code>ST_Multi(ST_Collect(poly))</code>, use
+            <code>ST_Multi(ST_CollectionHomogenize(ST_Collect(poly)))</code>
+            (which returns a MultiPolygon when valid and a GeometryCollection
+            otherwise).</para>
 
+            <para>The check uses XY coordinates. The function keeps the original
+            polygon coordinates, including Z and M, and preserves duplicate
+            non-empty polygons. It does not repair invalid polygons. To merge
+            overlapping areas use <xref linkend="ST_Union"/>.</para>
+
+            <para role="changed" conformance="3.8.0">Changed: 3.8.0 checks
+            polygon groups before returning a MultiPolygon. Earlier versions
+            could return an invalid MultiPolygon.</para>
             <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
 
         </refsection>
@@ -217,9 +229,15 @@ Returns the simplest representation of a geometry collection.
 <programlisting language="sql">SELECT ST_CollectionHomogenize('GEOMETRYCOLLECTION(POINT(0 0), GEOMETRYCOLLECTION( LINESTRING(1 1,2 2)))');</programlisting>
 <screen role="visual-primary text-primary geometry-as-text">GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(1 1,2 2))</screen>
 
-<para>Collection of Polygons converted to an (invalid) MultiPolygon:</para>
+<para>The two squares share an edge. Both polygons are kept, including the shared edge.</para>
 <programlisting language="sql">SELECT ST_CollectionHomogenize('GEOMETRYCOLLECTION (POLYGON ((10 50,50 50,50 10,10 10,10 50)),POLYGON ((90 50,90 10,50 10,50 50,90 50)))');</programlisting>
-<screen role="visual-primary text-primary geometry-as-text">MULTIPOLYGON(((10 50,50 50,50 10,10 10,10 50)),((90 50,90 10,50 10,50 50,90 50)))</screen>
+<screen role="visual-primary text-primary geometry-as-text">GEOMETRYCOLLECTION(POLYGON((10 50,50 50,50 10,10 10,10 50)),POLYGON((90 50,90 10,50 10,50 50,90 50)))</screen>
+
+<para>Move the second square so the two squares touch only at a corner.</para>
+<programlisting language="sql">SELECT ST_CollectionHomogenize(ST_Collect(
+  ST_MakeEnvelope(10,10,50,50), ST_MakeEnvelope(50,50,90,90)
+));</programlisting>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOLYGON(((10 10,10 50,50 50,50 10,10 10)),((50 50,50 90,90 90,90 50,50 50)))</screen>
         </refsection>
         <refsection>
             <title>See Also</title>

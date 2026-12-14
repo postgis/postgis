@@ -5299,6 +5299,27 @@ CREATE OR REPLACE FUNCTION pgis_geometry_collect_finalfn(internal)
 	LANGUAGE 'c' PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geometry_accum_combinefn(internal, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geometry_accum_serialfn(internal)
+	RETURNS bytea
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE STRICT
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION pgis_geometry_accum_deserialfn(bytea, internal)
+	RETURNS internal
+	AS 'MODULE_PATHNAME'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE STRICT
+	_COST_LOW;
+
 -- Availability: 1.4.0
 -- Changed: 2.5.0 use 'internal' transfer type
 CREATE OR REPLACE FUNCTION pgis_geometry_polygonize_finalfn(internal)
@@ -5418,10 +5439,14 @@ CREATE AGGREGATE ST_Union (geometry, gridSize float8) (
 -- Availability: 1.2.2
 -- Changed: 2.4.0: marked parallel safe
 -- Changed: 2.5.0 use 'internal' stype
+-- Changed: 3.8.0 parallel scan support; returns GeometryCollection for Polygon inputs
 CREATE AGGREGATE ST_Collect (geometry) (
 	SFUNC = pgis_geometry_accum_transfn,
 	STYPE = internal,
 	parallel = safe,
+	SERIALFUNC = pgis_geometry_accum_serialfn,
+	DESERIALFUNC = pgis_geometry_accum_deserialfn,
+	COMBINEFUNC = pgis_geometry_accum_combinefn,
 	FINALFUNC = pgis_geometry_collect_finalfn
 	);
 

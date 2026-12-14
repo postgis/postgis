@@ -27,6 +27,7 @@
 #include "fmgr.h"
 #include "funcapi.h"
 #include "access/tupmacs.h"
+#include "lib/stringinfo.h"
 #include "utils/datum.h"
 #include "utils/array.h"
 #include "utils/lsyscache.h"
@@ -44,6 +45,9 @@
 Datum PGISDirectFunctionCall1(PGFunction func, Datum arg1);
 Datum PGISDirectFunctionCall2(PGFunction func, Datum arg1, Datum arg2);
 Datum pgis_geometry_accum_transfn(PG_FUNCTION_ARGS);
+Datum pgis_geometry_accum_combinefn(PG_FUNCTION_ARGS);
+Datum pgis_geometry_accum_serialfn(PG_FUNCTION_ARGS);
+Datum pgis_geometry_accum_deserialfn(PG_FUNCTION_ARGS);
 Datum pgis_geometry_collect_finalfn(PG_FUNCTION_ARGS);
 Datum pgis_geometry_polygonize_finalfn(PG_FUNCTION_ARGS);
 Datum pgis_geometry_makeline_finalfn(PG_FUNCTION_ARGS);
@@ -92,12 +96,16 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 	if ( PG_ARGISNULL(0) )
 	{
 		int n = ((PG_NARGS()-2) <= CollectionBuildStateDataSize) ? (PG_NARGS()-2) : CollectionBuildStateDataSize;
+		int i;
 
-		state = MemoryContextAlloc(aggcontext, sizeof(CollectionBuildState));
+		state = MemoryContextAllocZero(aggcontext, sizeof(CollectionBuildState));
 		state->geoms = NULL;
 		state->geomOid = argType;
 
-		for (int i = 0; i < n; i++)
+		for (i = 0; i < CollectionBuildStateDataSize; i++)
+			state->dataIsNull[i] = true;
+
+		for (i = 0; i < n; i++)
 		{
 			Datum argument;
 			Oid dataOid;
@@ -140,6 +148,287 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 	if (tmp)
 		lwgeom_free(tmp);
 
+	PG_RETURN_POINTER(state);
+}
+
+static void
+accum_serial_check_size(size_t current, size_t add, const char *func)
+{
+	/* Leave room for StringInfo's trailing NUL byte (needed < MaxAllocSize). */
+	if (add >= (size_t)MaxAllocSize || current >= (size_t)MaxAllocSize - add)
+		ereport(ERROR,
+			(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+			 errmsg("%s: serialized state exceeds maximum allocation size", func)));
+}
+
+static void
+accum_append_cloned_geoms(CollectionBuildState *dst, const CollectionBuildState *src, MemoryContext aggcontext)
+{
+	ListCell *lc;
+	MemoryContext old;
+
+	old = MemoryContextSwitchTo(aggcontext);
+	foreach (lc, src->geoms)
+	{
+		const LWGEOM *src_geom = (const LWGEOM *)lfirst(lc);
+		LWGEOM *dst_geom = src_geom ? lwgeom_clone_deep(src_geom) : NULL;
+
+		dst->geoms = lappend(dst->geoms, dst_geom);
+	}
+	MemoryContextSwitchTo(old);
+}
+
+/**
+ * Combine two CollectionBuildState partial states flatly into aggcontext.
+ * Deep-clones state2's elements so the returned state is fully owned by
+ * aggcontext and never mutates or aliases state2.
+ */
+PG_FUNCTION_INFO_V1(pgis_geometry_accum_combinefn);
+Datum
+pgis_geometry_accum_combinefn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	CollectionBuildState *state1 = NULL;
+	CollectionBuildState *state2 = NULL;
+
+	if (!AggCheckCallContext(fcinfo, &aggcontext))
+		elog(ERROR, "%s called in non-aggregate context", __func__);
+
+	if (!PG_ARGISNULL(0))
+		state1 = (CollectionBuildState *)PG_GETARG_POINTER(0);
+	if (!PG_ARGISNULL(1))
+		state2 = (CollectionBuildState *)PG_GETARG_POINTER(1);
+
+	if (!state1 && !state2)
+		PG_RETURN_NULL();
+
+	if (state1 && state1->geomOid == InvalidOid)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: could not determine input data type", __func__)));
+	if (state2 && state2->geomOid == InvalidOid)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: could not determine input data type", __func__)));
+
+	if (state1 && state2 && state1->geomOid != state2->geomOid)
+		ereport(ERROR,
+			(errcode(ERRCODE_DATA_EXCEPTION),
+			 errmsg("%s: cannot combine states with different geometry types", __func__)));
+
+	if (!state1)
+	{
+		MemoryContext old = MemoryContextSwitchTo(aggcontext);
+		int i;
+
+		state1 = MemoryContextAllocZero(aggcontext, sizeof(CollectionBuildState));
+		state1->geomOid = state2->geomOid;
+		state1->geoms = NIL;
+		for (i = 0; i < CollectionBuildStateDataSize; i++)
+			state1->dataIsNull[i] = true;
+		MemoryContextSwitchTo(old);
+	}
+
+	if (state2)
+		accum_append_cloned_geoms(state1, state2, aggcontext);
+
+	PG_RETURN_POINTER(state1);
+}
+
+/**
+ * Serialize a CollectionBuildState for parallel aggregation.
+ * Wire format: geomOid (Oid), nelems (uint32_t), then for each element
+ * is_null (uint8_t) and, when non-null, gser_len (uint32_t) + GSERIALIZED bytes.
+ */
+PG_FUNCTION_INFO_V1(pgis_geometry_accum_serialfn);
+Datum
+pgis_geometry_accum_serialfn(PG_FUNCTION_ARGS)
+{
+	CollectionBuildState *state;
+	StringInfoData buf;
+	ListCell *lc;
+	uint32_t nelems;
+	size_t total;
+	bytea *result;
+
+	if (!AggCheckCallContext(fcinfo, NULL))
+		elog(ERROR, "%s called in non-aggregate context", __func__);
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	state = (CollectionBuildState *)PG_GETARG_POINTER(0);
+	if (state->geomOid == InvalidOid)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: could not determine input data type", __func__)));
+
+	nelems = (uint32_t)list_length(state->geoms);
+	total = (size_t)VARHDRSZ;
+	accum_serial_check_size(total, sizeof(state->geomOid), __func__);
+	total += sizeof(state->geomOid);
+	accum_serial_check_size(total, sizeof(nelems), __func__);
+	total += sizeof(nelems);
+
+	initStringInfo(&buf);
+	/* Reserve space for the bytea varlena header. */
+	appendStringInfoSpaces(&buf, VARHDRSZ);
+	appendBinaryStringInfo(&buf, (const char *)&state->geomOid, sizeof(state->geomOid));
+	appendBinaryStringInfo(&buf, (const char *)&nelems, sizeof(nelems));
+
+	foreach (lc, state->geoms)
+	{
+		const LWGEOM *geom = (const LWGEOM *)lfirst(lc);
+		uint8_t is_null = (geom == NULL) ? 1 : 0;
+
+		accum_serial_check_size(total, sizeof(is_null), __func__);
+		total += sizeof(is_null);
+		appendBinaryStringInfo(&buf, (const char *)&is_null, sizeof(is_null));
+
+		if (!is_null)
+		{
+			GSERIALIZED *gser = geometry_serialize((LWGEOM *)geom);
+			uint32_t gser_len = VARSIZE(gser);
+
+			accum_serial_check_size(total, sizeof(gser_len), __func__);
+			total += sizeof(gser_len);
+			accum_serial_check_size(total, (size_t)gser_len, __func__);
+			total += (size_t)gser_len;
+
+			appendBinaryStringInfo(&buf, (const char *)&gser_len, sizeof(gser_len));
+			appendBinaryStringInfo(&buf, (const char *)gser, (int)gser_len);
+			pfree(gser);
+		}
+	}
+
+	result = (bytea *)buf.data;
+	SET_VARSIZE(result, total);
+	PG_RETURN_BYTEA_P(result);
+}
+
+/**
+ * Deserialize a bytea produced by pgis_geometry_accum_serialfn into a
+ * CollectionBuildState allocated in the caller's current memory context.
+ * pgis_geometry_accum_combinefn owns copying the elements into aggcontext,
+ * avoiding duplicate long-lived retention in aggcontext.
+ */
+PG_FUNCTION_INFO_V1(pgis_geometry_accum_deserialfn);
+Datum
+pgis_geometry_accum_deserialfn(PG_FUNCTION_ARGS)
+{
+	bytea *serialized;
+	const uint8_t *data;
+	size_t remaining;
+	Oid geomOid;
+	uint32_t nelems;
+	uint32_t i;
+	CollectionBuildState *state;
+
+	if (!AggCheckCallContext(fcinfo, NULL))
+		elog(ERROR, "%s called in non-aggregate context", __func__);
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	serialized = PG_GETARG_BYTEA_PP(0);
+	data = (const uint8_t *)VARDATA_ANY(serialized);
+	remaining = (size_t)VARSIZE_ANY_EXHDR(serialized);
+
+	if (remaining < sizeof(geomOid) + sizeof(nelems))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATA_CORRUPTED), errmsg("%s: truncated serialized state header", __func__)));
+
+	memcpy(&geomOid, data, sizeof(geomOid));
+	data += sizeof(geomOid);
+	remaining -= sizeof(geomOid);
+
+	memcpy(&nelems, data, sizeof(nelems));
+	data += sizeof(nelems);
+	remaining -= sizeof(nelems);
+
+	if (geomOid == InvalidOid)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: invalid geometry type OID in serialized state", __func__)));
+
+	/* Each element occupies at least 1 byte (its null flag). */
+	if ((size_t)nelems > remaining)
+		ereport(ERROR,
+			(errcode(ERRCODE_DATA_CORRUPTED),
+			 errmsg("%s: truncated serialized state element count", __func__)));
+
+	state = palloc0(sizeof(CollectionBuildState));
+	state->geomOid = geomOid;
+	state->geoms = NIL;
+	for (i = 0; i < CollectionBuildStateDataSize; i++)
+		state->dataIsNull[i] = true;
+
+	for (i = 0; i < nelems; i++)
+	{
+		uint8_t is_null;
+		LWGEOM *geom = NULL;
+
+		if (remaining < sizeof(is_null))
+			ereport(ERROR,
+				(errcode(ERRCODE_DATA_CORRUPTED),
+				 errmsg("%s: truncated serialized state null flag", __func__)));
+
+		is_null = *data++;
+		remaining -= sizeof(is_null);
+
+		if (is_null == 0)
+		{
+			uint32_t gser_len;
+			GSERIALIZED *gser;
+			LWGEOM *tmp;
+
+			if (remaining < sizeof(gser_len))
+				ereport(ERROR,
+					(errcode(ERRCODE_DATA_CORRUPTED),
+					 errmsg("%s: truncated serialized geometry length", __func__)));
+
+			memcpy(&gser_len, data, sizeof(gser_len));
+			data += sizeof(gser_len);
+			remaining -= sizeof(gser_len);
+
+			if (gser_len < VARHDRSZ || (size_t)gser_len > remaining ||
+			    (size_t)gser_len >= (size_t)MaxAllocSize)
+				ereport(ERROR,
+					(errcode(ERRCODE_DATA_CORRUPTED),
+					 errmsg("%s: invalid serialized geometry length", __func__)));
+
+			/* Copy into an aligned temporary buffer in the caller context. */
+			gser = palloc(gser_len);
+			memcpy(gser, data, gser_len);
+			data += gser_len;
+			remaining -= gser_len;
+
+			if (VARSIZE(gser) != gser_len)
+				ereport(ERROR,
+					(errcode(ERRCODE_DATA_CORRUPTED),
+					 errmsg("%s: serialized geometry size mismatch", __func__)));
+
+			tmp = lwgeom_from_gserialized(gser);
+			geom = lwgeom_clone_deep(tmp);
+			lwgeom_free(tmp);
+			pfree(gser);
+		}
+		else if (is_null != 1)
+		{
+			ereport(ERROR,
+				(errcode(ERRCODE_DATA_CORRUPTED),
+				 errmsg("%s: invalid serialized state null flag", __func__)));
+		}
+
+		state->geoms = lappend(state->geoms, geom);
+	}
+
+	if (remaining != 0)
+		ereport(ERROR,
+			(errcode(ERRCODE_DATA_CORRUPTED),
+			 errmsg("%s: unexpected trailing bytes in serialized state", __func__)));
+
+	PG_FREE_IF_COPY(serialized, 0);
 	PG_RETURN_POINTER(state);
 }
 

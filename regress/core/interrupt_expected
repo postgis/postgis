@@ -10,3 +10,6 @@ geography simplification interrupted on time
 ERROR:  canceling statement due to statement timeout
 3D substring interrupted on time
 LINESTRING Z (0 0 1,0 0 3)
+ERROR:  canceling statement due to statement timeout
+collection homogenize interrupted on time
+MULTIPOLYGON

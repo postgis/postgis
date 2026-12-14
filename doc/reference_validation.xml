@@ -523,7 +523,7 @@ FROM (VALUES ('LINESTRING(0 0,2 2,0 2,2 0)'::geometry)) AS t(g);</programlisting
           <row>
             <entry><para>Members that must remain separate rows or parts</para></entry>
             <entry><para><code>ST_Dump</code>, then <function>ST_MakeValid</function> each dumped geometry, retaining its row key or dump path</para></entry>
-            <entry><para>Each member is repaired independently. <code>ST_Collect</code> keeps the members but can leave an invalid MultiPolygon if they overlap; <code>ST_Union</code> dissolves overlaps and loses member identity.</para></entry>
+            <entry><para>Each member is repaired independently. <code>ST_Collect</code> keeps the members in a GeometryCollection without dissolving their overlap; <code>ST_Union</code> dissolves overlaps and loses member identity.</para></entry>
           </row>
           <row>
             <entry><para>A GeometryCollection</para></entry>
@@ -576,16 +576,17 @@ FROM input CROSS JOIN LATERAL ST_Dump(input.geom) AS dump;</programlisting>
     <para>
     The two independently repaired polygons remain individually valid, but
     they still overlap. Keep them in separate rows when that identity matters.
-    <function>ST_Collect</function> can package them without dissolving their
-    boundaries, but the resulting MultiPolygon is still invalid; use
-    <xref linkend="ST_UnaryUnion"/> when the goal is to dissolve overlaps.
+    <function>ST_Collect</function> packages them in a GeometryCollection
+    without dissolving their boundaries, keeping the result valid while
+    preserving member overlaps; use <xref linkend="ST_UnaryUnion"/> when the
+    goal is to dissolve overlaps.
     </para>
 
     <para>The four columns compare: the input (<code>input_geom</code>); the
     <code>linework</code> result (one polygon plus two leftover LineStrings);
     the <code>structure</code> result (one merged polygon); and
     <code>members_collected</code> (both independently repaired polygons
-    retained with their overlap, still an invalid MultiPolygon):</para>
+    retained with their overlap in a valid GeometryCollection):</para>
     <programlisting role="visual-skip">WITH input AS (
   SELECT 'MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),
                        ((1 0,3 0,3 2,1 2,1 0)))'::geometry AS geom
@@ -597,14 +598,14 @@ SELECT geom AS input_geom,
          ST_MakeValid(ST_GeometryN(geom, 1)),
          ST_MakeValid(ST_GeometryN(geom, 2))) AS members_collected
 FROM input;</programlisting>
-    <screen role="visual-skip docbook-qa-ignore-wide-lines geometry-as-text">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 0,3 0,3 2,1 2,1 0))) | GEOMETRYCOLLECTION(POLYGON((1 0,0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0)),MULTILINESTRING((2 0,2 2),(1 2,1 0))) | MULTIPOLYGON(((0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0,0 0))) | MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 0,3 0,3 2,1 2,1 0)))</screen>
+    <screen role="visual-skip docbook-qa-ignore-wide-lines geometry-as-text">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 0,3 0,3 2,1 2,1 0))) | GEOMETRYCOLLECTION(POLYGON((1 0,0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0)),MULTILINESTRING((2 0,2 2),(1 2,1 0))) | MULTIPOLYGON(((0 0,0 2,1 2,2 2,3 2,3 0,2 0,1 0,0 0))) | GEOMETRYCOLLECTION(POLYGON((0 0,2 0,2 2,0 2,0 0)),POLYGON((1 0,3 0,3 2,1 2,1 0)))</screen>
 
     <para>
     When the filled area matters, compare methods with diagonally overlapping
     polygons. Linework returns two polygons with area 6, leaving the overlap square empty;
     structure returns one polygon with area 7. Repairing members separately
-    retains both polygons and their overlap, for an area sum of 8, but their
-    collected MultiPolygon is invalid. Choose the method by which area should
+    retains both polygons and their overlap in a valid GeometryCollection, for
+    an area sum of 8. Choose the method by which area should
     be filled, not by component count:
     </para>
     <programlisting>WITH input AS (
@@ -617,7 +618,7 @@ SELECT geom AS input_geom,
        (SELECT ST_Collect(ST_MakeValid(member.geom) ORDER BY member.path)
         FROM ST_Dump(input.geom) AS member) AS members_collected
 FROM input;</programlisting>
-    <screen role="visual-separate-output docbook-qa-ignore-wide-lines geometry-as-text">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1))) | MULTIPOLYGON(((2 1,2 0,0 0,0 2,1 2,1 1,2 1)),((1 2,1 3,3 3,3 1,2 1,2 2,1 2))) | MULTIPOLYGON(((0 0,0 2,1 2,1 3,3 3,3 1,2 1,2 0,0 0))) | MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))</screen>
+    <screen role="visual-separate-output docbook-qa-ignore-wide-lines geometry-as-text">MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1))) | MULTIPOLYGON(((2 1,2 0,0 0,0 2,1 2,1 1,2 1)),((1 2,1 3,3 3,3 1,2 1,2 2,1 2))) | MULTIPOLYGON(((0 0,0 2,1 2,1 3,3 3,3 1,2 1,2 0,0 0))) | GEOMETRYCOLLECTION(POLYGON((0 0,2 0,2 2,0 2,0 0)),POLYGON((1 1,3 1,3 3,1 3,1 1)))</screen>
 
     <para>Performed by the GEOS module.</para>
 

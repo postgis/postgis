@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 #include "CUnit/Basic.h"
 
 #include "lwgeom_geos.h"
@@ -752,6 +753,217 @@ test_geos_nested_interrupt(void)
 }
 #endif
 
+static int mp_cancel_countdown = 0;
+static int mp_cancel_alloc_calls = 0;
+static int mp_cancel_fail_at_alloc = 0;
+static int mp_cancel_fail_with_null = 0;
+static void *mp_cancel_allocs[4];
+static int mp_cancel_nallocs = 0;
+static int mp_cancel_unexpected_frees = 0;
+static jmp_buf mp_cancel_jmp;
+
+static void
+mp_cancel_interrupt_cb(void)
+{
+	if (mp_cancel_countdown-- <= 0)
+		lwgeom_request_interrupt();
+}
+
+static void *
+mp_cancel_track_alloc(size_t size)
+{
+	void *ptr;
+	mp_cancel_alloc_calls++;
+	if (mp_cancel_fail_at_alloc > 0 && mp_cancel_alloc_calls >= mp_cancel_fail_at_alloc)
+	{
+		if (mp_cancel_fail_with_null)
+			return NULL;
+		longjmp(mp_cancel_jmp, 1);
+	}
+	ptr = malloc(size);
+	if (mp_cancel_nallocs < 4)
+		mp_cancel_allocs[mp_cancel_nallocs++] = ptr;
+	return ptr;
+}
+
+static void
+mp_cancel_track_free(void *ptr)
+{
+	int k;
+	if (!ptr)
+		return;
+	for (k = 0; k < mp_cancel_nallocs; k++)
+	{
+		if (mp_cancel_allocs[k] == ptr)
+		{
+			mp_cancel_allocs[k] = mp_cancel_allocs[--mp_cancel_nallocs];
+			free(ptr);
+			return;
+		}
+	}
+	mp_cancel_unexpected_frees++;
+	free(ptr);
+}
+
+static void
+mp_cancel_free_tracked(void)
+{
+	int k;
+	for (k = 0; k < mp_cancel_nallocs; k++)
+		free(mp_cancel_allocs[k]);
+	mp_cancel_nallocs = 0;
+}
+
+static void
+test_lwmpoly_to_geos_checked_cancel(void)
+{
+	LWGEOM *g;
+	LWGEOM *g_empty;
+	LWGEOM *g_mixed_empty;
+	GEOSGeometry *volatile geos_g;
+	lwallocator saved_alloc = lwalloc_var;
+	lwreallocator saved_realloc = lwrealloc_var;
+	lwfreeor saved_free = lwfree_var;
+	lwinterrupt_callback *saved_cb;
+	int delay;
+	volatile int aborted;
+
+	g = lwgeom_from_wkt(
+	    "MULTIPOLYGON("
+	    "((0 0,10 0,10 10,0 10,0 0),(1 1,3 1,3 3,1 3,1 1),(5 5,7 5,7 7,5 7,5 5)),"
+	    "((20 0,30 0,30 10,20 10,20 0),(21 1,23 1,23 3,21 3,21 1),(25 5,27 5,27 7,25 7,25 5)))",
+	    LW_PARSER_CHECK_ALL);
+	g_empty = lwgeom_from_wkt("SRID=3857;MULTIPOLYGON EMPTY", LW_PARSER_CHECK_NONE);
+	g_mixed_empty = lwgeom_from_wkt("MULTIPOLYGON(EMPTY,((0 0,10 0,10 10,0 10,0 0),(1 1,3 1,3 3,1 3,1 1)))",
+					LW_PARSER_CHECK_ALL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g_empty);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g_mixed_empty);
+
+	/* Ensure GEOS context is initialized before tracking lwalloc(). */
+	(void)lwgeom_geos_context();
+
+	/* Empty and mixed-empty inputs convert cleanly and preserve SRID. */
+	geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g_empty));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geos_g);
+	CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(lwgeom_geos_context(), geos_g), 0);
+	CU_ASSERT_EQUAL(GEOSGetSRID_r(lwgeom_geos_context(), geos_g), 3857);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+
+	geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g_mixed_empty));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geos_g);
+	CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(lwgeom_geos_context(), geos_g), 2);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+
+	/* Exactly two up-front lwalloc() calls happen before GEOS creation.
+	 * Establish setjmp before arming longjmp so an unexpected third alloc
+	 * fails cleanly instead of jumping into an uninitialized jmp_buf. */
+	mp_cancel_alloc_calls = 0;
+	mp_cancel_nallocs = 0;
+	mp_cancel_unexpected_frees = 0;
+	mp_cancel_fail_at_alloc = 3;
+	mp_cancel_fail_with_null = 0;
+	aborted = 0;
+	geos_g = NULL;
+	lwgeom_set_handlers(mp_cancel_track_alloc, saved_realloc, mp_cancel_track_free, NULL, NULL);
+	if (setjmp(mp_cancel_jmp) == 0)
+		geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g));
+	else
+		aborted = 1;
+	lwgeom_set_handlers(saved_alloc, saved_realloc, saved_free, NULL, NULL);
+	CU_ASSERT_EQUAL(aborted, 0);
+	CU_ASSERT_EQUAL(mp_cancel_alloc_calls, 2);
+	CU_ASSERT_EQUAL(mp_cancel_nallocs, 0);
+	CU_ASSERT_EQUAL(mp_cancel_unexpected_frees, 0);
+	if (mp_cancel_nallocs > 0)
+		mp_cancel_free_tracked();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geos_g);
+	CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(lwgeom_geos_context(), geos_g), 2);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+
+	/* Longjmp on either up-front lwalloc() leaves zero native GEOS objects. */
+	for (delay = 1; delay <= 2; delay++)
+	{
+		mp_cancel_alloc_calls = 0;
+		mp_cancel_nallocs = 0;
+		mp_cancel_unexpected_frees = 0;
+		mp_cancel_fail_at_alloc = delay;
+		mp_cancel_fail_with_null = 0;
+		aborted = 0;
+		geos_g = NULL;
+		lwgeom_set_handlers(mp_cancel_track_alloc, saved_realloc, mp_cancel_track_free, NULL, NULL);
+		if (setjmp(mp_cancel_jmp) == 0)
+			geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g));
+		else
+			aborted = 1;
+		lwgeom_set_handlers(saved_alloc, saved_realloc, saved_free, NULL, NULL);
+		/* Simulate PostgreSQL memory-context cleanup only when longjmp bypassed lwfree(). */
+		if (aborted)
+			mp_cancel_free_tracked();
+		else
+		{
+			CU_ASSERT_EQUAL(mp_cancel_nallocs, 0);
+			if (mp_cancel_nallocs > 0)
+				mp_cancel_free_tracked();
+			if (geos_g)
+				GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+		}
+		CU_ASSERT_EQUAL(mp_cancel_unexpected_frees, 0);
+		CU_ASSERT_EQUAL(aborted, 1);
+	}
+
+	/* Standalone NULL-returning allocator failure on either scratch array
+	 * returns NULL cleanly and frees the first array if the second fails. */
+	for (delay = 1; delay <= 2; delay++)
+	{
+		mp_cancel_alloc_calls = 0;
+		mp_cancel_nallocs = 0;
+		mp_cancel_unexpected_frees = 0;
+		mp_cancel_fail_at_alloc = delay;
+		mp_cancel_fail_with_null = 1;
+		lwgeom_set_handlers(mp_cancel_track_alloc, saved_realloc, mp_cancel_track_free, NULL, NULL);
+		geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g));
+		lwgeom_set_handlers(saved_alloc, saved_realloc, saved_free, NULL, NULL);
+		CU_ASSERT_PTR_NULL(geos_g);
+		if (geos_g)
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+		CU_ASSERT_EQUAL(mp_cancel_alloc_calls, delay);
+		CU_ASSERT_EQUAL(mp_cancel_nallocs, 0);
+		CU_ASSERT_EQUAL(mp_cancel_unexpected_frees, 0);
+		if (mp_cancel_nallocs > 0)
+			mp_cancel_free_tracked();
+	}
+	mp_cancel_fail_at_alloc = 0;
+	mp_cancel_fail_with_null = 0;
+
+	/* Interrupt at each Pass 1 (0..1), Pass 2 polygon (2,5), and hole (3,4,6,7) checkpoint. */
+	saved_cb = lwgeom_register_interrupt_callback(mp_cancel_interrupt_cb);
+	for (delay = 0; delay <= 7; delay++)
+	{
+		mp_cancel_alloc_calls = 0;
+		mp_cancel_nallocs = 0;
+		mp_cancel_unexpected_frees = 0;
+		lwgeom_cancel_interrupt();
+		mp_cancel_countdown = delay;
+		lwgeom_set_handlers(mp_cancel_track_alloc, saved_realloc, mp_cancel_track_free, NULL, NULL);
+		geos_g = lwmpoly_to_geos_checked(lwgeom_as_lwcollection(g));
+		lwgeom_set_handlers(saved_alloc, saved_realloc, saved_free, NULL, NULL);
+		CU_ASSERT_PTR_NULL(geos_g);
+		if (geos_g)
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos_g);
+		CU_ASSERT_EQUAL(mp_cancel_nallocs, 0);
+		CU_ASSERT_EQUAL(mp_cancel_unexpected_frees, 0);
+		if (mp_cancel_nallocs > 0)
+			mp_cancel_free_tracked();
+		CU_ASSERT_TRUE(_lwgeom_interrupt_requested);
+		lwgeom_cancel_interrupt();
+	}
+	lwgeom_register_interrupt_callback(saved_cb);
+	lwgeom_free(g_mixed_empty);
+	lwgeom_free(g_empty);
+	lwgeom_free(g);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -766,6 +978,7 @@ geos_suite_setup(void)
 #endif
 	PG_ADD_TEST(suite, test_geos_subdivide);
 	PG_ADD_TEST(suite, test_lwgeom2geos_nested_empty_collections);
+	PG_ADD_TEST(suite, test_lwmpoly_to_geos_checked_cancel);
 	PG_ADD_TEST(suite, test_geos_subdivide_snapped_empty_no_leak);
 	PG_ADD_TEST(suite, test_geos_linemerge);
 	PG_ADD_TEST(suite, test_geos_offsetcurve);

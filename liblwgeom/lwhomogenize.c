@@ -18,10 +18,10 @@
  *
  **********************************************************************
  *
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  * Copyright 2010 Olivier Courtin <olivier.courtin@oslandia.com>
  *
  **********************************************************************/
-
 
 #include <stdlib.h>
 #include "liblwgeom_internal.h"
@@ -113,8 +113,8 @@ lwcollection_build_buffer(const LWCOLLECTION *col, HomogenizeBuffer *buffer)
 	}
 }
 
-static LWGEOM*
-lwcollection_homogenize(const LWCOLLECTION *col)
+static LWGEOM *
+lwcollection_homogenize(const LWCOLLECTION *col, lwmpoly_check can_group)
 {
 	int i;
 	int ntypes = 0;
@@ -126,6 +126,11 @@ lwcollection_homogenize(const LWCOLLECTION *col)
 	/* Sort all the parts into a buffer */
 	init_homogenizebuffer(&buffer);
 	lwcollection_build_buffer(col, &buffer);
+
+	/* Check the entire polygon group once, regardless of how its members
+	 * were nested. Keep every member, even when two polygons coincide. */
+	if (can_group && buffer.cnt[POLYGONTYPE] > 1 && !can_group(buffer.buf[POLYGONTYPE]))
+		buffer.buf[POLYGONTYPE]->type = COLLECTIONTYPE;
 
 	/* Check for homogeneity */
 	for ( i = 0; i < NUMTYPES; i++ )
@@ -160,7 +165,7 @@ lwcollection_homogenize(const LWCOLLECTION *col)
 		}
 		outgeom->srid = col->srid;
 	}
-	/* Bah, more than out type, return anonymous collection */
+	/* A mixed result needs one outer collection. */
 	else if ( ntypes > 1 )
 	{
 		int j;
@@ -171,10 +176,13 @@ lwcollection_homogenize(const LWCOLLECTION *col)
 			if ( buffer.buf[j] )
 			{
 				LWCOLLECTION *bcol = buffer.buf[j];
-				if ( bcol->ngeoms == 1 )
+				if (bcol->ngeoms == 1 || bcol->type == COLLECTIONTYPE)
 				{
-					lwcollection_add_lwgeom(outcol, bcol->geoms[0]);
-					bcol->ngeoms=0; lwcollection_free(bcol);
+					/* Transfer these members directly. Wrapping the polygons
+					 * again would reintroduce a nested collection. */
+					lwcollection_concat_in_place(outcol, bcol);
+					bcol->ngeoms = 0;
+					lwcollection_free(bcol);
 				}
 				else
 				{
@@ -207,6 +215,10 @@ lwcollection_homogenize(const LWCOLLECTION *col)
 */
 LWGEOM *
 lwgeom_homogenize(const LWGEOM *geom)
+{ return lwgeom_homogenize_checked(geom, NULL); }
+
+LWGEOM *
+lwgeom_homogenize_checked(const LWGEOM *geom, lwmpoly_check can_group)
 {
 	LWGEOM *hgeom;
 
@@ -256,13 +268,16 @@ lwgeom_homogenize(const LWGEOM *geom)
 				return hgeom;
 			}
 
-			/* Return proper multigeometry untouched */
-			return lwgeom_clone_deep(geom);
+			/* Apply the same polygon validity rule to an input MultiPolygon. */
+			hgeom = lwgeom_clone_deep(geom);
+			if (geom->type == MULTIPOLYGONTYPE && can_group && !can_group(col))
+				hgeom->type = COLLECTIONTYPE;
+			return hgeom;
 		}
 
 		/* Work on anonymous collections separately */
 		case COLLECTIONTYPE:
-			return lwcollection_homogenize((LWCOLLECTION *) geom);
+			return lwcollection_homogenize(lwgeom_as_lwcollection(geom), can_group);
 	}
 
 	/* Unknown type */
