@@ -713,8 +713,6 @@ CREATE OR REPLACE FUNCTION _st_countagg_combinefn(
 )
 	RETURNS agg_count
 	AS $$
-	DECLARE
-		rtn_agg agg_count;
 	BEGIN
 		-- The transition applies each row's arguments, so partial counts can differ in parameters.
 		IF agg1 IS NULL THEN
@@ -724,9 +722,8 @@ CREATE OR REPLACE FUNCTION _st_countagg_combinefn(
 			RETURN agg1;
 		END IF;
 
-		rtn_agg := agg1;
-		rtn_agg.count := agg1.count + agg2.count;
-		RETURN rtn_agg;
+		agg1.count := agg1.count + agg2.count;
+		RETURN agg1;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
@@ -740,48 +737,47 @@ CREATE OR REPLACE FUNCTION __st_countagg_transfn(
 	AS $$
 	DECLARE
 		_count bigint := 0;
-		rtn_agg agg_count;
 	BEGIN
 
-		-- Refresh parameters on every row; SQL aggregate arguments need not be constants.
+		-- The argument already has the right composite type, even when
+		-- the raster schema is absent from the caller's search_path.
 		IF agg IS NULL THEN
-			rtn_agg.count := 0;
-		ELSE
-			rtn_agg := agg;
+			agg.count := 0;
 		END IF;
 
+		-- Aggregate arguments can vary from one row to the next.
 		IF nband < 1 THEN
 			RAISE EXCEPTION 'Band index must be greater than zero (1-based)';
 		ELSE
-			rtn_agg.nband := nband;
+			agg.nband := nband;
 		END IF;
 
 		IF exclude_nodata_value IS FALSE THEN
-			rtn_agg.exclude_nodata_value := FALSE;
+			agg.exclude_nodata_value := FALSE;
 		ELSE
-			rtn_agg.exclude_nodata_value := TRUE;
+			agg.exclude_nodata_value := TRUE;
 		END IF;
 
 		IF sample_percent < 0. OR sample_percent > 1. THEN
 			RAISE EXCEPTION 'Sample percent must be between zero and one';
 		ELSE
-			rtn_agg.sample_percent := sample_percent;
+			agg.sample_percent := sample_percent;
 		END IF;
 
 		IF rast IS NOT NULL THEN
-			IF rtn_agg.exclude_nodata_value IS FALSE THEN
+			IF agg.exclude_nodata_value IS FALSE THEN
 				SELECT width * height INTO _count FROM @extschema@.ST_Metadata(rast);
 			ELSE
 				SELECT count INTO _count FROM @extschema@._ST_summarystats(
 					rast,
-				 	rtn_agg.nband, rtn_agg.exclude_nodata_value,
-					rtn_agg.sample_percent
+					agg.nband, agg.exclude_nodata_value,
+					agg.sample_percent
 				);
 			END IF;
 		END IF;
 
-		rtn_agg.count := rtn_agg.count + _count;
-		RETURN rtn_agg;
+		agg.count := agg.count + _count;
+		RETURN agg;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
@@ -793,16 +789,13 @@ CREATE OR REPLACE FUNCTION _st_countagg_transfn(
 )
 	RETURNS agg_count
 	AS $$
-	DECLARE
-		rtn_agg agg_count;
 	BEGIN
-		rtn_agg :=  @extschema@.__st_countagg_transfn(
+		RETURN @extschema@.__st_countagg_transfn(
 			agg,
 			rast,
 			nband, exclude_nodata_value,
 			sample_percent
 		);
-		RETURN rtn_agg;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
@@ -823,16 +816,13 @@ CREATE OR REPLACE FUNCTION _st_countagg_transfn(
 )
 	RETURNS agg_count
 	AS $$
-	DECLARE
-		rtn_agg agg_count;
 	BEGIN
-		rtn_agg :=  @extschema@.__ST_countagg_transfn(
+		RETURN @extschema@.__st_countagg_transfn(
 			agg,
 			rast,
 			nband, exclude_nodata_value,
 			1
 		);
-		RETURN rtn_agg;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
@@ -853,16 +843,13 @@ CREATE OR REPLACE FUNCTION _st_countagg_transfn(
 )
 	RETURNS agg_count
 	AS $$
-	DECLARE
-		rtn_agg agg_count;
 	BEGIN
-		rtn_agg :=  @extschema@.__ST_countagg_transfn(
+		RETURN @extschema@.__st_countagg_transfn(
 			agg,
 			rast,
 			1, exclude_nodata_value,
 			1
 		);
-		RETURN rtn_agg;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
