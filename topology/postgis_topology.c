@@ -9848,6 +9848,19 @@ TopoGeometry_bbox(PG_FUNCTION_ARGS)
 	LWGEOM *lwgeom;
 	MemoryContext spicontext;
 
+	/*
+	 * Older pgtopo_import versions assigned topology_id even to SQL NULL,
+	 * leaving the other three fields null. Ignore this legacy placeholder
+	 * when ANALYZE evaluates the bounding box on an upgraded layer.
+	 */
+	if ((tg->t_infomask & HEAP_HASNULL) && !att_isnull(0, tg->t_bits) && att_isnull(1, tg->t_bits) &&
+	    att_isnull(2, tg->t_bits) && att_isnull(3, tg->t_bits))
+	{
+		bool isnull;
+		if (DatumGetInt32(GetAttributeByNum(tg, 1, &isnull)) > 0)
+			PG_RETURN_NULL();
+	}
+
 	if (SPI_connect() != SPI_OK_CONNECT)
 	{
 		lwpgerror("Could not connect to SPI manager");

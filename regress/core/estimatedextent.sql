@@ -19,6 +19,27 @@ RESET search_path;
 DROP TABLE "s""q"."t""q";
 DROP SCHEMA "s""q";
 
+-- Preserve escaped identifier spelling when both relations exist.
+BEGIN;
+CREATE SCHEMA "s""q";
+CREATE SCHEMA "s""""q";
+CREATE TABLE "s""q"."t""q" (g geometry);
+CREATE TABLE "s""q"."t""""q" (g geometry);
+CREATE TABLE "s""""q"."t""""q" (g geometry);
+INSERT INTO "s""q"."t""q" VALUES ('POINT(1 2)');
+INSERT INTO "s""q"."t""""q" VALUES ('POINT(80 90)');
+INSERT INTO "s""""q"."t""""q" VALUES ('POINT(50 60)');
+ANALYZE "s""q"."t""q";
+ANALYZE "s""q"."t""""q";
+ANALYZE "s""""q"."t""""q";
+SELECT 'GT-386.escaped', ST_EstimatedExtent('s""q', 't""q', 'g');
+SELECT 'GT-386.literal', ST_EstimatedExtent('s"q', 't"q', 'g');
+SELECT 'GT-386.four_args', ST_EstimatedExtent('s""""q', 't""""q', 'g', true);
+SET LOCAL search_path TO "s""q", public;
+SELECT 'GT-386.search_path', ST_EstimatedExtent('t""q', 'g');
+SELECT 'GT-386.double_quote', ST_EstimatedExtent('t""""q', 'g');
+ROLLBACK;
+
 -- #877.3
 select '#877.3', round(st_xmin(e.e)::numeric, 5), round(st_xmax(e.e)::numeric, 5),
 round(st_ymin(e.e)::numeric, 5), round(st_ymax(e.e)::numeric, 5)

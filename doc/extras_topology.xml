@@ -615,6 +615,9 @@ FROM generate_series(1, 4) As e CROSS JOIN generate_series(1, 3) As t;
                 <para>Each TopoGeometry object belongs to a specific Layer of a specific Topology. Before creating a TopoGeometry object you need to create its TopologyLayer.
                     A Topology Layer is an association of a feature-table with the topology. It also contain type and hierarchy information. We create a layer using the AddTopoGeometryColumn() function: </para>
                 <para>This function will both add the requested column to the table and add a record to the topology.layer table with all the given info.</para>
+                <para>As of 3.8.0, this function also creates statistics on the bounding boxes of
+                    the new column for <xref linkend="ST_EstimatedExtent"/>. Run <command>ANALYZE</command>
+                    on the feature table after loading the data.</para>
                 <para>If you don't specify [child_layer] (or set it to NULL) this layer would contain Basic TopoGeometries (composed by primitive topology elements).
                     Otherwise this layer will contain hierarchical TopoGeometries (composed by TopoGeometries from the child_layer).</para>
 

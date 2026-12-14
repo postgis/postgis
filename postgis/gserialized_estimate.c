@@ -84,13 +84,17 @@ dimensionality cases. (2D geometry) &&& (3D column), etc.
 #include "funcapi.h"
 #include "access/heapam.h"
 #include "catalog/pg_type.h"
+#include "catalog/pg_statistic_ext.h"
+#include "catalog/pg_statistic_ext_data.h"
 #include "access/relscan.h"
 
 #include "executor/spi.h"
 #include "fmgr.h"
 #include "commands/vacuum.h"
+#include "nodes/makefuncs.h"
 #include "nodes/pathnodes.h"
 
+#include "parser/parse_func.h"
 #include "parser/parsetree.h"
 #include "utils/array.h"
 #include "utils/lsyscache.h"
@@ -2569,6 +2573,302 @@ get_attnum_attypid(Oid table_oid, const char *col, int16 *attnum, Oid *atttypid)
 	return true;
 }
 
+static bool
+is_topogeometry_type(Oid typid)
+{
+	Oid topo_nsp = get_namespace_oid("topology", true);
+	Oid topogeom_oid;
+
+	if (!OidIsValid(topo_nsp))
+		return false;
+
+	topogeom_oid =
+	    GetSysCacheOid2(TYPENAMENSP, Anum_pg_type_oid, PointerGetDatum("topogeometry"), ObjectIdGetDatum(topo_nsp));
+	return OidIsValid(topogeom_oid) && typid == topogeom_oid;
+}
+
+/* Apply the normal statistics access rules to the underlying source columns. */
+static bool
+topogeometry_check_sources(Oid topo_nsp, int feature_type, Oid owner)
+{
+	enum
+	{
+		POINT_LAYER = 1 << 0,
+		LINE_LAYER = 1 << 1,
+		FACE_LAYER = 1 << 2,
+		MIXED_LAYER = 1 << 3,
+		ALL_LAYERS = POINT_LAYER | LINE_LAYER | FACE_LAYER | MIXED_LAYER
+	};
+	static const struct {
+		const char *table;
+		uint32_t type_mask;
+		const char *columns[5];
+	} sources[] = {
+	    {"relation", ALL_LAYERS, {"layer_id", "topogeo_id", "element_id", "element_type"}},
+	    {"node", POINT_LAYER | MIXED_LAYER, {"node_id", "geom"}},
+	    {"edge_data", LINE_LAYER | MIXED_LAYER, {"edge_id", "geom"}},
+	    /* A face without an MBR uses its boundary edges. */
+	    {"edge_data", FACE_LAYER | MIXED_LAYER, {"geom", "left_face", "right_face"}},
+	    {"face", FACE_LAYER | MIXED_LAYER, {"face_id", "mbr"}},
+	};
+	uint32_t type_bit;
+	bool owner_access = true;
+
+	if (feature_type < 1 || feature_type > 4)
+		return false;
+	type_bit = 1U << (feature_type - 1);
+
+	for (size_t i = 0; i < lengthof(sources); i++)
+	{
+		Oid relid;
+		if (!(sources[i].type_mask & type_bit))
+			continue;
+		relid = get_relname_relid(sources[i].table, topo_nsp);
+		if (!OidIsValid(relid))
+			return false;
+
+		for (size_t j = 0; j < lengthof(sources[i].columns) && sources[i].columns[j]; j++)
+		{
+			AttrNumber attnum = get_attnum(relid, sources[i].columns[j]);
+			if (attnum == InvalidAttrNumber)
+				return false;
+			pg_check_stats_access(relid, attnum);
+			/* Do not use a partial sample or one left over from a previous owner. */
+			if (pg_class_aclcheck(relid, owner, ACL_SELECT) != ACLCHECK_OK &&
+			    pg_attribute_aclcheck(relid, attnum, owner, ACL_SELECT) != ACLCHECK_OK)
+				owner_access = false;
+		}
+		if (check_enable_rls(relid, owner, true) == RLS_ENABLED)
+			owner_access = false;
+	}
+	return owner_access;
+}
+
+/* Find the topology registered for this column without reading its primitives. */
+static bool
+topogeometry_layer_access(Oid table_oid, const char *col, Oid owner, Oid *layer_stats)
+{
+	static const char *query =
+	    "SELECT t.name, CASE WHEN l.level > 0 THEN 4 ELSE l.feature_type END, l.layer_id"
+	    " FROM topology.layer l"
+	    " JOIN topology.topology t ON t.id = l.topology_id"
+	    " WHERE l.schema_name = $1 AND l.table_name = $2 AND l.feature_column = $3";
+	Oid types[] = {TEXTOID, TEXTOID, TEXTOID};
+	Datum values[] = {CStringGetTextDatum(get_namespace_name(get_rel_namespace(table_oid))),
+			  CStringGetTextDatum(get_rel_name(table_oid)),
+			  CStringGetTextDatum(col)};
+	bool found = false;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "%s: could not connect to SPI manager", __func__);
+	if (SPI_execute_with_args(query, lengthof(types), types, values, NULL, true, 1) != SPI_OK_SELECT)
+		elog(ERROR, "%s: could not look up registered topology layer", __func__);
+	if (SPI_processed)
+	{
+		char *toponame = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
+		Oid topo_nsp = LookupExplicitNamespace(toponame, true);
+		bool isnull;
+		int feature_type =
+		    DatumGetInt32(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull));
+		int layer_id = DatumGetInt32(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 3, &isnull));
+
+		found = OidIsValid(topo_nsp) && topogeometry_check_sources(topo_nsp, feature_type, owner) &&
+			DatumGetBool(DirectFunctionCall3(has_schema_privilege_id_id,
+							 ObjectIdGetDatum(owner),
+							 ObjectIdGetDatum(topo_nsp),
+							 CStringGetTextDatum("USAGE")));
+		if (found)
+		{
+			/* AddTopoGeometryColumn names its statistics after the layer, like its sequence. */
+			char *name = psprintf("topogeo_bbox_%d", layer_id);
+			*layer_stats = GetSysCacheOid2(STATEXTNAMENSP,
+						       Anum_pg_statistic_ext_oid,
+						       CStringGetDatum(name),
+						       ObjectIdGetDatum(topo_nsp));
+		}
+	}
+	SPI_finish();
+	return found;
+}
+
+/* Locate the expression's position in the statistics object, or return -1. */
+static int
+topogeometry_stats_expr_index(Oid statoid, Oid table_oid, Oid bbox_func, AttrNumber attnum)
+{
+	HeapTuple tuple = SearchSysCache1(STATEXTOID, ObjectIdGetDatum(statoid));
+	bool isnull;
+	Datum exprs;
+	int result = -1;
+#if POSTGIS_PGSQL_VERSION >= 170
+	Datum target;
+#endif
+
+	if (!HeapTupleIsValid(tuple))
+		return -1;
+
+	/*
+	 * Use expression-only statistics. ANALYZE can skip a mixed object
+	 * when an unrelated column has statistics disabled, leaving its old
+	 * histogram in place just as it does for a disabled object.
+	 */
+	if (((Form_pg_statistic_ext)GETSTRUCT(tuple))->stxkeys.dim1 != 0)
+	{
+		ReleaseSysCache(tuple);
+		return -1;
+	}
+
+#if POSTGIS_PGSQL_VERSION >= 170
+	target = SysCacheGetAttr(STATEXTOID, tuple, Anum_pg_statistic_ext_stxstattarget, &isnull);
+	if (!isnull && DatumGetInt16(target) == 0)
+#else
+	if (((Form_pg_statistic_ext)GETSTRUCT(tuple))->stxstattarget == 0)
+#endif
+	{
+		ReleaseSysCache(tuple);
+		return -1;
+	}
+
+	exprs = SysCacheGetAttr(STATEXTOID, tuple, Anum_pg_statistic_ext_stxexprs, &isnull);
+	/* A renamed or replaced statistics object can belong to a different table. */
+	if (!isnull && ((Form_pg_statistic_ext)GETSTRUCT(tuple))->stxrelid == table_oid)
+	{
+		List *expressions = stringToNode(TextDatumGetCString(exprs));
+		ListCell *cell;
+
+		foreach (cell, expressions)
+		{
+			Node *expr = lfirst(cell);
+			FuncExpr *func;
+			Node *arg;
+
+			if (!IsA(expr, FuncExpr))
+				continue;
+
+			func = (FuncExpr *)expr;
+			if (func->funcid != bbox_func || list_length(func->args) != 1)
+				continue;
+
+			arg = linitial(func->args);
+			if (IsA(arg, Var) && ((Var *)arg)->varattno == attnum)
+			{
+				result = foreach_current_index(cell);
+				break;
+			}
+		}
+	}
+	ReleaseSysCache(tuple);
+	return result;
+}
+
+static ND_STATS *
+topogeometry_stats_read(Oid statoid, Oid table_oid, Oid bbox_func, AttrNumber attnum, bool inherited)
+{
+	HeapTuple data;
+	Datum expressions;
+	bool isnull;
+	ND_STATS *stats = NULL;
+	int index = topogeometry_stats_expr_index(statoid, table_oid, bbox_func, attnum);
+
+	if (index < 0)
+		return NULL;
+#if POSTGIS_PGSQL_VERSION >= 150
+	data = SearchSysCache2(STATEXTDATASTXOID, ObjectIdGetDatum(statoid), BoolGetDatum(inherited));
+#else
+	data = SearchSysCache1(STATEXTDATASTXOID, ObjectIdGetDatum(statoid));
+#endif
+
+	if (!HeapTupleIsValid(data))
+		return NULL;
+	/*
+	 * ANALYZE can leave a NULL pg_statistic array element for an expression
+	 * with no boxes. Older statext_expressions_load() dereferences it, so
+	 * read just the requested element from the pinned catalog tuple.
+	 */
+	expressions = SysCacheGetAttr(STATEXTDATASTXOID, data, Anum_pg_statistic_ext_data_stxdexpr, &isnull);
+	if (!isnull)
+	{
+		int subscript = index + 1;
+		Datum value = array_get_element(expressions, 1, &subscript, -1, -1, false, TYPALIGN_DOUBLE, &isnull);
+
+		if (!isnull)
+		{
+			HeapTupleData tuple = {0};
+
+			tuple.t_data = DatumGetHeapTupleHeader(value);
+			tuple.t_len = HeapTupleHeaderGetDatumLength(tuple.t_data);
+			stats = pg_nd_stats_from_tuple(&tuple, 2);
+		}
+	}
+	ReleaseSysCache(data);
+	return stats;
+}
+
+/*
+ * Look up the layer's own statistics first. Older layers may have a manually
+ * created object, and another object may have inherited statistics even if
+ * the original has only parent statistics. Never scan features or primitives.
+ */
+static ND_STATS *
+topogeometry_stats_find(Relation rel, Oid layer_stats, Oid bbox_func, AttrNumber attnum, bool inherited)
+{
+	Oid table_oid = RelationGetRelid(rel);
+	ND_STATS *stats = NULL;
+	List *objects;
+	ListCell *cell;
+
+	if (OidIsValid(layer_stats))
+		stats = topogeometry_stats_read(layer_stats, table_oid, bbox_func, attnum, inherited);
+	if (stats)
+		return stats;
+
+	objects = RelationGetStatExtList(rel);
+	foreach (cell, objects)
+	{
+		Oid statoid = lfirst_oid(cell);
+		if (statoid == layer_stats)
+			continue;
+		stats = topogeometry_stats_read(statoid, table_oid, bbox_func, attnum, inherited);
+		if (stats)
+			break;
+	}
+	list_free(objects);
+	return stats;
+}
+
+static ND_STATS *
+topogeometry_get_nd_stats(Oid table_oid, AttrNumber attnum, Oid typid, const char *col, bool only_parent)
+{
+	Oid bbox_func = LookupFuncName(list_make2(makeString("topology"), makeString("_stats_bbox")), 1, &typid, true);
+	Oid layer_stats = InvalidOid;
+	Relation rel;
+	bool partitioned;
+	bool inherited;
+	ND_STATS *stats = NULL;
+
+	if (!OidIsValid(bbox_func))
+		return NULL;
+
+	rel = table_open(table_oid, AccessShareLock);
+	if (!topogeometry_layer_access(table_oid, col, rel->rd_rel->relowner, &layer_stats))
+	{
+		table_close(rel, AccessShareLock);
+		return NULL;
+	}
+	partitioned = rel->rd_rel->relkind == RELKIND_PARTITIONED_TABLE;
+#if POSTGIS_PGSQL_VERSION >= 150
+	inherited = rel->rd_rel->relhassubclass;
+#else
+	/* PG14 only collects inherited expression statistics for partitioned tables. */
+	inherited = partitioned;
+#endif
+	if (!only_parent && inherited)
+		stats = topogeometry_stats_find(rel, layer_stats, bbox_func, attnum, true);
+	if (!stats && !partitioned)
+		stats = topogeometry_stats_find(rel, layer_stats, bbox_func, attnum, false);
+	table_close(rel, AccessShareLock);
+	return stats;
+}
+
 /**
  * Return the estimated extent of the table
  * looking at gathered statistics (or NULL if
@@ -2582,12 +2882,14 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 	char *col = NULL;
 	int16 attnum, idx_attnum;
 	Oid atttypid = InvalidOid;
-	char nsp_tbl[2 * NAMEDATALEN + 6];
-	char *tbl = NULL;
-	Oid tbl_oid, idx_oid = 0;
+	char *nsp = NULL;
+	char *tbl;
+	char *nsp_tbl;
+	Oid tbl_oid = InvalidOid, idx_oid = 0;
 	ND_STATS *nd_stats;
 	GBOX *gbox = NULL;
 	bool only_parent = false;
+	bool is_topogeom = false;
 	int key_type;
 	Oid geographyOid = postgis_oid(GEOGRAPHYOID);
 	Oid geometryOid = postgis_oid(GEOMETRYOID);
@@ -2602,42 +2904,52 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 	{
 		only_parent = PG_GETARG_BOOL(3);
 	}
-	if (PG_NARGS() >= 3)
-	{
-		char *nsp = text_to_cstring(PG_GETARG_TEXT_P(0));
-		tbl = text_to_cstring(PG_GETARG_TEXT_P(1));
-		coltxt = PG_GETARG_TEXT_P(2);
-		snprintf(nsp_tbl, sizeof(nsp_tbl), "\"%s\".\"%s\"", nsp, tbl);
-	}
 	if (PG_NARGS() == 2)
 	{
 		tbl = text_to_cstring(PG_GETARG_TEXT_P(0));
 		coltxt = PG_GETARG_TEXT_P(1);
-		snprintf(nsp_tbl, sizeof(nsp_tbl), "\"%s\"", tbl);
+	}
+	else
+	{
+		nsp = text_to_cstring(PG_GETARG_TEXT_P(0));
+		tbl = text_to_cstring(PG_GETARG_TEXT_P(1));
+		coltxt = PG_GETARG_TEXT_P(2);
 	}
 
-	/* Parse the namespace/table strings and lookup in system catalogs */
-	tbl_oid = DatumGetObjectId(DirectFunctionCall1(regclassin, CStringGetDatum(nsp_tbl)));
-	if (!tbl_oid)
-		elog(ERROR, "cannot lookup table %s", nsp_tbl);
+	/* Existing callers may pass embedded double quotes doubled. */
+	if (strstr(tbl, "\"\"") || (nsp && strstr(nsp, "\"\"")))
+	{
+		char *escaped_name = nsp ? psprintf("\"%s\".\"%s\"", nsp, tbl) : psprintf("\"%s\"", tbl);
+		int name_count = nsp ? 2 : 1;
+		List *names;
+
+		/* Keep the documented spelling unambiguous when both relations exist. */
+		if (SplitIdentifierString(escaped_name, '.', &names) && list_length(names) == name_count)
+			tbl_oid = RangeVarGetRelid(
+			    makeRangeVar(nsp ? linitial(names) : NULL, llast(names), -1), NoLock, true);
+	}
+	if (!OidIsValid(tbl_oid))
+		tbl_oid = RangeVarGetRelid(makeRangeVar(nsp, tbl, -1), NoLock, false);
+	nsp_tbl = quote_qualified_identifier(nsp, tbl);
 
 	/* Get the attribute number and type from the column name */
 	col = text_to_cstring(coltxt);
 	if (!get_attnum_attypid(tbl_oid, col, &attnum, &atttypid))
 		elog(ERROR, "column %s.\"%s\" does not exist", nsp_tbl, col);
 
-	/* We can only do estimates on geograpy and geometry */
-	if ((atttypid != geographyOid) && (atttypid != geometryOid))
+	if (atttypid != geographyOid && atttypid != geometryOid)
 	{
-		elog(ERROR, "column %s.\"%s\" must be a geometry or geography", nsp_tbl, col);
+		is_topogeom = is_topogeometry_type(atttypid);
+		if (!is_topogeom)
+			elog(ERROR, "column %s.\"%s\" must be a geometry, geography, or topogeometry", nsp_tbl, col);
 	}
 
 	/* Both the index root and the statistics bound every row, readable or not */
 	pg_check_stats_access(tbl_oid, attnum);
 
-	/* Read the extent from the head of the spatial index */
-	/* works if there is a spatial index */
-	idx_oid = table_get_spatial_index(tbl_oid, attnum, &key_type, &idx_attnum);
+	/* TopoGeometry uses expression statistics, not an index root. */
+	if (!is_topogeom)
+		idx_oid = table_get_spatial_index(tbl_oid, attnum, &key_type, &idx_attnum);
 	if (idx_oid != InvalidOid)
 	{
 		/* TODO: how about only_parent ? */
@@ -2658,7 +2970,8 @@ gserialized_estimated_extent(PG_FUNCTION_ARGS)
 			stats_mode = 3;
 
 		/* ND stats include an extent for the histogram */
-		nd_stats = pg_get_nd_stats(tbl_oid, attnum, stats_mode, only_parent);
+		nd_stats = is_topogeom ? topogeometry_get_nd_stats(tbl_oid, attnum, atttypid, col, only_parent)
+				       : pg_get_nd_stats(tbl_oid, attnum, stats_mode, only_parent);
 
 		/* Error out on no stats */
 		if (!nd_stats)

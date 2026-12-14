@@ -6,6 +6,11 @@ WARNING:  stats for "t.g" do not exist
 #1689.2|BOX(-10 -50,20 30)
 #1689.3|BOX(1 2,1 2)
 #1689.4|BOX(1 2,1 2)
+GT-386.escaped|BOX(1 2,1 2)
+GT-386.literal|BOX(1 2,1 2)
+GT-386.four_args|BOX(50 60,50 60)
+GT-386.search_path|BOX(1 2,1 2)
+GT-386.double_quote|BOX(80 90,80 90)
 WARNING:  stats for "t.g" do not exist
 #877.3||||
 #877.4|-10.15000|20.15000|-50.40000|30.40000

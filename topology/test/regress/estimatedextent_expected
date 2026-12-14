@@ -1,0 +1,44 @@
+#2074.line_layer|1
+#2074.line_extent|LINESTRING(0 0,10 10)
+#2074.line_extent_2arg|LINESTRING(0 0,10 10)
+#2074.line_extent_4arg_typed|LINESTRING(0 0,10 10)
+#2074.prepared|LINESTRING(0 0,10 10)
+#2074.point_layer|2
+#2074.point_extent|LINESTRING(20 30,20 30)
+#2074.mixed_layer|3
+#2074.mixed_extent|LINESTRING(5 5,30 40)
+#2074.area_layer|4
+#2074.area_extent|LINESTRING(40 40,50 50)
+#2074.parent_layer|5
+#2074.parent_extent|LINESTRING(0 0,10 10)
+#2074.grandparent_layer|6
+#2074.grandparent_extent|LINESTRING(0 0,10 10)
+#2074.empty_layer|7
+WARNING:  stats for "ee_empty_features.tg" do not exist
+#2074.empty_extent|t
+#2074.null_layer|8
+WARNING:  stats for "ee_null_features.tg" do not exist
+#2074.null_extent|t
+WARNING:  stats for "ee_unregistered_features.tg" do not exist
+#2074.unregistered_extent|t
+#2074.part_layer|9
+#2074.part_extent|LINESTRING(1 2,5 6)
+#2074.quoted_layer|1
+#2074.quoted_extent|LINESTRING(-3 -4,-3 -4)
+#2074.escaped_extent|BOX(-3 -4,-3 -4)
+#2074.3d_layer|1
+#2074.3d_extent|LINESTRING(1 2,3 4)
+#2074.empty_search_path|LINESTRING(20 30,20 30)
+ERROR:  permission denied for table ee_point_features
+#2074.rls_layer|10
+ERROR:  permission denied for table ee_rls_features
+#2074.colpriv_layer|11
+NOTICE:  #2074.topo_priv_denied
+#2074.colpriv_ok|LINESTRING(11 12,11 12)
+#2074.owner|BOX(11 12,11 12)
+WARNING:  stats for "ee_colpriv_features.tg" do not exist
+#2074.revoked|t
+WARNING:  stats for "ee_colpriv_features.tg" do not exist
+#2074.no_stale|t
+#2074.restored|BOX(11 12,11 12)
+ERROR:  permission denied for table node

@@ -297,6 +297,12 @@ BEGIN
     ${child}
   );
 
+  -- The table-only archive omits the layer's extent statistics.
+  EXECUTE format(
+    'CREATE STATISTICS %I.topogeo_bbox_${id} ON (topology._stats_bbox(%I)) FROM %s',
+    t.name, feature_column, layer_table
+  );
+
   -- Create and initialize layer's topogeometry sequence
   CREATE SEQUENCE "${TOPONAME}".topogeo_s_${id};
   EXECUTE format(
@@ -306,9 +312,18 @@ BEGIN
 
   EXECUTE format('ALTER TABLE %s DROP CONSTRAINT IF EXISTS %I', layer_table, old_constraint);
 
-  -- update topology_id
-  EXECUTE format('UPDATE %s SET %I.topology_id = \$1', layer_table, feature_column)
-  USING t.id;
+  -- Older imports turned SQL NULL into a row containing only topology_id.
+  -- Restore those NULLs while remapping the other TopoGeometries.
+  EXECUTE format(
+    \$STATEMENT\$
+      UPDATE %1\$s SET %2\$I = CASE
+        WHEN ROW((%2\$I).layer_id, (%2\$I).id, (%2\$I).type) IS NULL THEN NULL
+        ELSE ROW(\$1, (%2\$I).layer_id, (%2\$I).id, (%2\$I).type)::topology.TopoGeometry
+      END
+      WHERE (%2\$I).topology_id > 0
+    \$STATEMENT\$,
+    layer_table, feature_column
+  ) USING t.id;
 
   -- Recreate the constraint with the new topology ID and column name.
   -- Read the fields directly; helper names here could bind to search_path overloads.
