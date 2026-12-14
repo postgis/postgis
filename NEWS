@@ -91,6 +91,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2570, GT-1281, #2571, #2575, GH-938, Rotate geometries about X, Y,
           or all three axes around a point (reported by Stephen Mather;
           fixed by Darafei Praliaskouski)
+ - #4396, GT-1282, GH-948, ST_3DSlope for lines and planar surfaces
+          (Darafei Praliaskouski)
  - #4065, GT-1435, Fit, compose and invert reusable transformations for
           ST_Affine (requested by Paul Ramsey; implemented by Darafei
           Praliaskouski)

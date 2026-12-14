@@ -10,6 +10,7 @@
  **********************************************************************/
 
 #include "cu_surface.h"
+#include <math.h>
 
 void
 triangle_parse(void)
@@ -105,6 +106,192 @@ triangle_parse(void)
 	CU_ASSERT_EQUAL(gserialized_get_type(g), TRIANGLETYPE);
 	lwgeom_free(geom);
 	lwfree(g);
+}
+
+static void
+check_geom_slope(const char *wkt, double expected)
+{
+	LWGEOM *geom;
+	double slope = -1.0;
+
+	geom = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	CU_ASSERT_EQUAL(lwgeom_slope(geom, &slope), LW_SUCCESS);
+	CU_ASSERT_DOUBLE_EQUAL(slope, expected, 0.0000001);
+	lwgeom_free(geom);
+}
+
+static void
+check_geom_slope_fail(const char *wkt)
+{
+	LWGEOM *geom;
+	double slope = -1.0;
+
+	geom = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	CU_ASSERT_EQUAL(lwgeom_slope(geom, &slope), LW_FAILURE);
+	CU_ASSERT_DOUBLE_EQUAL(slope, -1.0, 0.0);
+	lwgeom_free(geom);
+}
+
+static void
+check_geom_slope_reversal(const char *wkt, const char *reversed_wkt)
+{
+	LWGEOM *geom;
+	double slope = -1.0;
+	double reversed_slope = -1.0;
+	int status, reversed_status;
+
+	geom = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	status = lwgeom_slope(geom, &slope);
+	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt(reversed_wkt, LW_PARSER_CHECK_NONE);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	reversed_status = lwgeom_slope(geom, &reversed_slope);
+	lwgeom_free(geom);
+
+	CU_ASSERT_EQUAL(status, reversed_status);
+	if (status == LW_SUCCESS)
+	{
+		CU_ASSERT_DOUBLE_EQUAL(slope, reversed_slope, 0.0000001);
+	}
+	else
+	{
+		CU_ASSERT_DOUBLE_EQUAL(slope, -1.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(reversed_slope, -1.0, 0.0);
+	}
+}
+
+void
+triangle_slope(void)
+{
+	LWGEOM *geom;
+	double slope = -1.0;
+	POINTARRAY *pa;
+	POINT3D pts[2];
+
+	geom = lwgeom_from_wkt("TRIANGLE Z((0 0 0,1 0 1,0 1 0,0 0 0))", LW_PARSER_CHECK_NONE);
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_DOUBLE_EQUAL(slope, -1.0, 0.0);
+	lwgeom_free(geom);
+
+	check_geom_slope("TRIANGLE Z((0 0 0,1 0 0,0 1 0,0 0 0))", 0.0);
+	check_geom_slope("TRIANGLE Z((0 0 0,0 0 1,0 1 0,0 0 0))", M_PI_2);
+	check_geom_slope("TRIANGLE Z((0 0 0,1 0 1,0 1 0,0 0 0))", M_PI_4);
+	check_geom_slope("TRIANGLE Z((0 0 0,0 1 0,1 0 1,0 0 0))", M_PI_4);
+	check_geom_slope("TRIANGLE((0 0,1 0,0 1,0 0))", 0.0);
+	check_geom_slope("TRIANGLE Z((1e16 1e16 0,10000000000000002 1e16 2,1e16 10000000000000002 0,1e16 1e16 0))",
+			 M_PI_4);
+	check_geom_slope("TRIANGLE((1e16 1e16,10000000000000002 1e16,1e16 10000000000000002,1e16 1e16))", 0.0);
+	check_geom_slope("LINESTRING Z(0 0 0,1 0 1)", M_PI_4);
+	check_geom_slope("LINESTRING Z(-1e308 0 -1e308,1e308 0 1e308)", M_PI_4);
+	check_geom_slope("TRIANGLE Z((-1e308 0 -1e308,1e308 0 1e308,-1e308 1 -1e308,-1e308 0 -1e308))", M_PI_4);
+	check_geom_slope("GEOMETRYCOLLECTION Z(POLYGON EMPTY,LINESTRING(0 0 0,1 0 1))", M_PI_4);
+	check_geom_slope("LINESTRING Z(0 0 0,1e-13 0 1e-13)", M_PI_4);
+	check_geom_slope("LINESTRING Z(0 0 0,0.1 0.2 0.3,0.3 0.6 0.9)", atan2(0.3, hypot(0.1, 0.2)));
+	check_geom_slope("LINESTRING Z(500000 4000000 100,500000.3 4000000.3 100.3,500001 4000001 101)",
+			 atan2(1.0, sqrt(2.0)));
+	check_geom_slope("LINESTRING Z(0 0 0,0 0 1)", M_PI_2);
+	check_geom_slope("LINESTRING(0 0,1 0)", 0.0);
+	check_geom_slope("LINESTRING Z(0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)", M_PI_4);
+	check_geom_slope("MULTILINESTRING Z((0 0 0,1 0 1),(2 0 2,3 0 3))", M_PI_4);
+	check_geom_slope("MULTILINESTRING Z((0 0 0,0 1 0),(0 0 0,1 0 1))", M_PI_4);
+	check_geom_slope("POLYGON Z((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0))", M_PI_4);
+	check_geom_slope(
+	    "POLYGON Z((500000 4000000 100,500000.3 4000000 100.3,"
+	    "500001.1 4000001 101.1,500000 4000001 100,500000 4000000 100))",
+	    M_PI_4);
+	check_geom_slope("POLYGON Z((0 0 0,1 1 3,2 2.000001 6.000002,0 1 2,0 0 0))", atan2(sqrt(5.0), 1.0));
+	check_geom_slope("POLYGON Z((0 0 0,0 1 2,2 2.000001 6.000002,1 1 3,0 0 0))", atan2(sqrt(5.0), 1.0));
+	check_geom_slope("TRIANGLE Z((0 0 0,1 1 3,2 2.000001 6.000002,0 0 0))", atan2(sqrt(5.0), 1.0));
+	check_geom_slope("TRIANGLE((0 0,1000000 0,1000000 1e-13,0 0))", 0.0);
+	check_geom_slope("TRIANGLE((1000000 0,1000000 1e-13,0 0,1000000 0))", 0.0);
+	check_geom_slope("TRIANGLE((0 0,1000000 1000000,1000000 1000000.000000001,0 0))", 0.0);
+	check_geom_slope("TRIANGLE((1000000 1000000,1000000 1000000.000000001,0 0,1000000 1000000))", 0.0);
+	check_geom_slope(
+	    "POLYGON Z((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0),"
+	    "(0.25 0.25 0.25,0.75 0.25 0.75,0.75 0.75 0.75,0.25 0.75 0.25,0.25 0.25 0.25))",
+	    M_PI_4);
+	check_geom_slope(
+	    "MULTIPOLYGON Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))",
+	    M_PI_4);
+	check_geom_slope(
+	    "TIN Z(((0 0 0,1 0 1,0 1 0,0 0 0)),"
+	    "((1 0 1,1 1 1,0 1 0,1 0 1)))",
+	    M_PI_4);
+	check_geom_slope(
+	    "POLYHEDRALSURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))",
+	    M_PI_4);
+	check_geom_slope(
+	    "MULTISURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))",
+	    M_PI_4);
+	check_geom_slope(
+	    "GEOMETRYCOLLECTION Z(LINESTRING(0 0 0,1 0 1),"
+	    "POLYGON((2 0 2,3 0 3,3 1 3,2 1 2,2 0 2)))",
+	    M_PI_4);
+	check_geom_slope_reversal("LINESTRING Z(0 0 0,1 1 1,10000 10000.0001 10000,10000 10000 10000.0001)",
+				  "LINESTRING Z(10000 10000 10000.0001,10000 10000.0001 10000,1 1 1,0 0 0)");
+
+	check_geom_slope_fail("TRIANGLE Z((0 0 0,1 1 1,2 2 2,0 0 0))");
+	check_geom_slope_fail("TRIANGLE Z((0 0 0,0.1 0.2 0.3,0.3 0.6 0.9,0 0 0))");
+	check_geom_slope_fail("TRIANGLE EMPTY");
+	check_geom_slope_fail("POLYGON Z((0 0 0,1 0 0,1 1 1,0 1 0,0 0 0))");
+	check_geom_slope_fail("LINESTRING Z(0 0 0,0 0 0)");
+	check_geom_slope_fail("MULTILINESTRING Z((0 0 0,1 0 1,0 1 0),(2 0 0,3 0 0))");
+	check_geom_slope_fail(
+	    "POLYHEDRALSURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "((2 0 0,3 0 0,3 1 1,2 1 1,2 0 0)))");
+	check_geom_slope_fail(
+	    "MULTISURFACE Z(((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "((2 0 0,3 0 0,3 1 1,2 1 1,2 0 0)))");
+	check_geom_slope_fail(
+	    "GEOMETRYCOLLECTION Z(LINESTRING(0 0 0,1 0 1),"
+	    "TRIANGLE((0 0 0,1 0 1,2 0 2,0 0 0)))");
+	check_geom_slope_fail(
+	    "GEOMETRYCOLLECTION Z("
+	    "POLYGON((0 0 0,1 0 1,1 1 1,0 1 0,0 0 0)),"
+	    "POLYGON((2 0 0,3 0 0,3 1 1,2 1 1,2 0 0)))");
+	check_geom_slope_fail("GEOMETRYCOLLECTION EMPTY");
+
+	/* Extreme coordinate ratio must not produce 0 * Inf = NaN */
+	check_geom_slope(
+	    "POLYGON((0 1e200,1e-200 1e200,1e190 1.0000000000999999e200,0 1.0000000000999999e200,0 1e200))", 0.0);
+	/* Large XY shift must not mask out-of-plane Z deviation via scalar dnlen * vlen */
+	check_geom_slope_fail("POLYGON Z((0 1e14 0,100 1e14 0,100 100000000000100 0,0 100000000000100 0.03,0 1e14 0))");
+
+	/* NaN and Infinity coordinates must fail safely */
+	pts[0] = (POINT3D){0.0, 0.0, 0.0};
+	pts[1] = (POINT3D){1.0, 0.0, NAN};
+	pa = ptarray_construct_copy_data(1, 0, 2, (uint8_t *)pts);
+	geom = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, pa));
+	CU_ASSERT_EQUAL(lwgeom_slope(geom, &slope), LW_FAILURE);
+	lwgeom_free(geom);
+
+	pts[1] = (POINT3D){1.0, 0.0, INFINITY};
+	pa = ptarray_construct_copy_data(1, 0, 2, (uint8_t *)pts);
+	geom = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, pa));
+	CU_ASSERT_EQUAL(lwgeom_slope(geom, &slope), LW_FAILURE);
+	lwgeom_free(geom);
+
+	/* Unsupported compound/curved types */
+	geom = lwgeom_from_wkt("MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(0 0,1 0,1 1,0 1,0 0)))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Argument must be a linear or polygonal surface geometry");
+	cu_error_msg_reset();
+	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt("GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),POINT(0 0))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Argument must be a linear or polygonal surface geometry");
+	cu_error_msg_reset();
+	lwgeom_free(geom);
 }
 
 void
@@ -520,6 +707,7 @@ surface_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("surface", NULL, NULL);
 	PG_ADD_TEST(suite, triangle_parse);
+	PG_ADD_TEST(suite, triangle_slope);
 	PG_ADD_TEST(suite, tin_parse);
 	PG_ADD_TEST(suite, polyhedralsurface_parse);
 	PG_ADD_TEST(suite, surface_dimension);
