@@ -7985,6 +7985,92 @@ FROM (SELECT rid, ST_Histogram(rast, 2, 6, ARRAY[0.5, 1, 4, 100, 5]) As stats
             </refsection>
         </refentry>
 
+        <refentry xml:id="RT_ST_KernelDensity">
+            <refnamediv>
+                <refname>ST_KernelDensity</refname>
+                <refpurpose>Estimate the density of weighted points at raster cell centers.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_KernelDensity</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>ref</parameter></paramdef>
+                        <paramdef><type>geomval[] </type> <parameter>points</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>bandwidth</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Returns one 64BF band on the grid of <varname>ref</varname>.
+                    The input bands are ignored. Each <xref linkend="geomval"/>
+                    supplies a point in the grid's SRID and a finite, nonnegative
+                    weight. Use 1 to count each observation equally. Empty points,
+                    NULL entries and entries with either field NULL are skipped.</para>
+                <para>For a positive, finite bandwidth <varname>h</varname>, a
+                    point of weight <varname>w</varname> at planar distance
+                    <varname>d</varname> from the cell center contributes
+                    <literal>3w / (π h²) × (1 − (d/h)²)²</literal> if
+                    <varname>d</varname> is less than <varname>h</varname>.
+                    Contributions are summed. Cells with no contributions have
+                    value zero. The kernel extends across the grid boundary
+                    without rescaling. When processing tiles, include points
+                    within one bandwidth of each tile.</para>
+                <para>Use a projected coordinate system suitable for the area.
+                    Bandwidth is in map units and density is weight per square
+                    map unit. Multiply by one million to convert from weight
+                    per square metre to weight per square kilometre.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+            <refsection>
+                <title>Example</title>
+                <para>The three cell centers lie 0, 1000 and 2000 metres from
+                    the point. The last falls on the edge of the kernel.</para>
+                <programlisting language="sql"><![CDATA[
+WITH observations AS (
+    SELECT ARRAY[ROW(ST_Point(500500, 500, 32631), 2)]::geomval[] AS points
+), density AS (
+    SELECT ST_KernelDensity(
+        ST_MakeEmptyRaster(3, 1, 500000, 1000, 1000, -1000, 0, 0, 32631),
+        points, 2000) AS rast
+    FROM observations
+)
+SELECT x, round((ST_Value(rast, x, 1) * 1000000)::numeric, 6) AS per_km2
+FROM density, generate_series(1, 3) AS x
+ORDER BY x;
+]]></programlisting>
+                <screen role="text-primary"> x | per_km2
+---+----------
+ 1 | 0.477465
+ 2 | 0.268574
+ 3 | 0.000000
+(3 rows)</screen>
+                <para>A wider bandwidth spreads the same weight over more cells.
+                    The two nearby peaks on the left merge at 500 metres.
+                    <xref linkend="RT_ST_ColorMap"/> scales each image to its
+                    own maximum. Equal colors can represent different densities in
+                    the two images.</para>
+                <para>The image query requires the PNG GDAL driver. If it is
+                    disabled, a role with permission to change
+                    <xref linkend="postgis_gdal_enabled_drivers"/> can run
+                    <code>SET postgis.gdal_enabled_drivers = 'PNG';</code> first.</para>
+                <programlisting language="sql">WITH sample AS (
+    SELECT ST_MakeEmptyRaster(240, 150, 500000, 1500, 10, -10, 0, 0, 32631) AS grid,
+           ARRAY[ROW(ST_Point(500600, 700, 32631), 2),
+                 ROW(ST_Point(500950, 850, 32631), 2),
+                 ROW(ST_Point(501800, 650, 32631), 3)]::geomval[] AS pts
+)
+SELECT ST_AsPNG(ST_ColorMap(ST_KernelDensity(grid, pts, 200), 1, 'fire')) AS "200 m",
+       ST_AsPNG(ST_ColorMap(ST_KernelDensity(grid, pts, 500), 1, 'fire')) AS "500 m"
+FROM sample;</programlisting>
+                <screen xml:id="RT_ST_KernelDensity_bandwidth" role="visual-primary">PNG image, 240 x 150 pixels | PNG image, 240 x 150 pixels</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_PixelAsCentroids"/></para>
+            </refsection>
+        </refentry>
+
         <refentry xml:id="RT_ST_Quantile">
             <refnamediv>
                 <refname>ST_Quantile</refname>

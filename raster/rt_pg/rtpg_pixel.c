@@ -27,12 +27,16 @@
  */
 
 #include <postgres.h>
+#include <float.h>
 #include <fmgr.h>
+#include <miscadmin.h>
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include <funcapi.h>
 #include "utils/array.h"      /* for ArrayType */
 #include "utils/builtins.h"   /* for text_to_cstring */
 #include "utils/formatting.h" /* for asc_tolower */
+#include "utils/memutils.h"
+#include "utils/numeric.h"
 #include "catalog/pg_type.h"  /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
 
 #include "../../postgis_config.h"
@@ -52,6 +56,7 @@ Datum RASTER_dumpValues(PG_FUNCTION_ARGS);
 Datum RASTER_setPixelValue(PG_FUNCTION_ARGS);
 Datum RASTER_setPixelValuesArray(PG_FUNCTION_ARGS);
 Datum RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS);
+Datum RASTER_kernelDensity(PG_FUNCTION_ARGS);
 Datum RASTER_getGeometryValues(PG_FUNCTION_ARGS);
 
 /* Get pixels of value */
@@ -2659,4 +2664,874 @@ RASTER_neighborhood(PG_FUNCTION_ARGS)
 	pfree(nodata1D);
 
 	PG_RETURN_ARRAYTYPE_P(mdArray);
+}
+
+/* Add one term to a nonoverlapping expansion using an error-free sum. */
+static int
+kde_add_term(long double *terms, int count, long double value)
+{
+	int length = 0;
+	for (int i = 0; i < count; i++)
+	{
+		long double sum = value + terms[i];
+		long double part = sum - value;
+		long double error = (value - (sum - part)) + (terms[i] - part);
+		if (error != 0)
+			terms[length++] = error;
+		value = sum;
+	}
+	if (value != 0 || length == 0)
+		terms[length++] = value;
+	return length;
+}
+
+static int
+kde_add_product(long double *terms, int count, long double a, long double b)
+{
+	long double product = a * b;
+	count = kde_add_term(terms, count, fmal(a, b, -product));
+	return kde_add_term(terms, count, product);
+}
+
+static inline int
+kde_add_grid_product(long double *terms, int count, int index, long double coefficient)
+{
+#if FLT_RADIX == 2 && LDBL_MANT_DIG >= DBL_MANT_DIG + 11 && LDBL_MAX_EXP >= DBL_MAX_EXP + 19 && \
+    LDBL_MIN_EXP <= DBL_MIN_EXP
+	/* A 16-bit index plus half a pixel needs at most 17 significant bits.
+	 * With 11 extra bits, split it into an 11-bit low part and a 6-bit
+	 * high part. Each product with a binary64 coefficient is exact.
+	 * Both parts fit in the same expansion as a product and its residual. */
+	const int low_mask = (1 << 10) - 1;
+	if (LDBL_MANT_DIG < DBL_MANT_DIG + 17 && index > low_mask)
+	{
+		count = kde_add_term(terms, count, ((index & low_mask) + 0.5L) * coefficient);
+		return kde_add_term(terms, count, (index & ~low_mask) * coefficient);
+	}
+	return kde_add_term(terms, count, (index + 0.5L) * coefficient);
+#else
+	return kde_add_product(terms, count, index + 0.5L, coefficient);
+#endif
+}
+
+static int
+kde_axis_difference(long double *terms,
+		    int x,
+		    int y,
+		    double u,
+		    double v,
+		    double origin,
+		    double point,
+		    int exponent,
+		    bool *need_numeric)
+{
+	int shift = 0;
+	int length;
+
+	/* Leave room for products and sums on platforms where long double
+	 * has the same exponent range as double. Pixel indices are 16 bit. */
+	if (LDBL_MAX_EXP == DBL_MAX_EXP)
+	{
+		int largest_exponent;
+		frexp(Max(Max(fabs(u), fabs(v)), Max(fabs(origin), fabs(point))), &largest_exponent);
+		shift = Min(-exponent, DBL_MAX_EXP - 19 - largest_exponent);
+	}
+	if (LDBL_MAX_EXP == DBL_MAX_EXP && need_numeric)
+	{
+		double components[4] = {origin, point, u, v};
+		for (int i = 0; i < 4; i++)
+			if (components[i] != 0 &&
+			    fabsl(scalbnl(components[i], shift)) < scalbnl(1, DBL_MIN_EXP + DBL_MANT_DIG))
+				*need_numeric = true;
+	}
+	terms[0] = scalbnl(origin, shift);
+	length = kde_add_term(terms, 1, -scalbnl(point, shift));
+	length = kde_add_grid_product(terms, length, x, scalbnl(u, shift));
+	length = kde_add_grid_product(terms, length, y, scalbnl(v, shift));
+	for (int i = 0; i < length; i++)
+	{
+		long double term = scalbnl(terms[i], -exponent - shift);
+		/* Leave room for the low part of a squared term as well. */
+		if (LDBL_MAX_EXP == DBL_MAX_EXP && need_numeric && terms[i] != 0 &&
+		    fabsl(term) < scalbnl(1, DBL_MIN_EXP / 2 + DBL_MANT_DIG))
+			*need_numeric = true;
+		terms[i] = term;
+	}
+	return length;
+}
+
+static long double
+kde_axis_value(int x, int y, double u, double v, double origin, double point, int exponent)
+{
+	long double terms[6], value = 0;
+	int count = kde_axis_difference(terms, x, y, u, v, origin, point, exponent, NULL);
+	for (int i = 0; i < count; i++)
+		value += terms[i];
+	return value;
+}
+
+/* PostgreSQL Numeric is the exact fallback when a target's long double
+ * has no extra exponent range and a double expansion can lose terms. */
+static Datum
+kde_numeric_scale(Datum value, int exponent)
+{
+	Datum power = DirectFunctionCall3(
+	    numeric_in, CStringGetDatum(exponent < 0 ? "0.5" : "2"), ObjectIdGetDatum(InvalidOid), Int32GetDatum(-1));
+	for (int n = abs(exponent); n; n >>= 1)
+	{
+		if (n & 1)
+			value = DirectFunctionCall2(numeric_mul, value, power);
+		if (n > 1)
+			power = DirectFunctionCall2(numeric_mul, power, power);
+	}
+	return value;
+}
+
+static Datum
+kde_numeric_double(double value)
+{
+	int exponent;
+	double fraction = frexp(value, &exponent);
+	int64 significand = (int64)scalbn(fraction, DBL_MANT_DIG);
+	Datum exact = DirectFunctionCall1(int8_numeric, Int64GetDatum(significand));
+	return significand ? kde_numeric_scale(exact, exponent - DBL_MANT_DIG) : exact;
+}
+
+static Datum
+kde_numeric_axis(int x, int y, double u, double v, double origin, double point)
+{
+	Datum a = DirectFunctionCall2(numeric_mul, kde_numeric_double(x + 0.5), kde_numeric_double(u));
+	Datum b = DirectFunctionCall2(numeric_mul, kde_numeric_double(y + 0.5), kde_numeric_double(v));
+	Datum delta = DirectFunctionCall2(numeric_sub, kde_numeric_double(origin), kde_numeric_double(point));
+	return DirectFunctionCall2(numeric_add, delta, DirectFunctionCall2(numeric_add, a, b));
+}
+
+static Datum
+kde_numeric_remainder(const double *gt, const POINT4D *point, int x, int y, Datum h2)
+{
+	Datum dx = kde_numeric_axis(x, y, gt[1], gt[2], gt[0], point->x);
+	Datum dy = kde_numeric_axis(x, y, gt[4], gt[5], gt[3], point->y);
+	Datum dx2 = DirectFunctionCall2(numeric_mul, dx, dx);
+	Datum dy2 = DirectFunctionCall2(numeric_mul, dy, dy);
+	return DirectFunctionCall2(numeric_sub, h2, DirectFunctionCall2(numeric_add, dx2, dy2));
+}
+
+static pg_noinline double
+kde_numeric_taper(const double *gt, const POINT4D *point, int x, int y, double h, int *taper_exponent)
+{
+	MemoryContext work =
+	    AllocSetContextCreate(CurrentMemoryContext, "Kernel density exact taper", ALLOCSET_SMALL_SIZES);
+	MemoryContext previous = MemoryContextSwitchTo(work);
+	Datum radius = kde_numeric_double(h);
+	Datum h2 = DirectFunctionCall2(numeric_mul, radius, radius);
+	Datum remainder = kde_numeric_remainder(gt, point, x, y, h2);
+	Datum zero = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
+	double taper = 0;
+	if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, remainder, zero)) > 0)
+	{
+		/* Choose a binary shift before division so the quotient stays
+		 * representable. The scientific exponents only set the shift. */
+		const char *num = numeric_out_sci(DatumGetNumeric(remainder), 0);
+		const char *den = numeric_out_sci(DatumGetNumeric(h2), 0);
+		int decimal_exponent = atoi(strchr(num, 'e') + 1) - atoi(strchr(den, 'e') + 1);
+		if (decimal_exponent < -150)
+			*taper_exponent = (int)(decimal_exponent * 3.321928094887362) + 8;
+		if (*taper_exponent)
+			h2 = kde_numeric_scale(h2, *taper_exponent);
+		taper = DatumGetFloat8(
+		    DirectFunctionCall1(numeric_float8, DirectFunctionCall2(numeric_div, remainder, h2)));
+	}
+	MemoryContextSwitchTo(previous);
+	MemoryContextDelete(work);
+	return taper;
+}
+
+/* Recompute a poorly resolved taper without rounding the two coordinate
+ * quotients separately. All products are in units of a power of two near
+ * the bandwidth. Keep their roundoff terms through the final subtraction. */
+static pg_noinline double
+kde_precise_taper(const double *gt,
+		  const POINT4D *point,
+		  int x,
+		  int y,
+		  double fraction,
+		  int exponent,
+		  int *taper_exponent)
+{
+	long double dx[6], dy[6];
+	/* Two terms for radius squared and two per pair of terms on either axis. */
+	long double residual[2 + 2 * 6 * 7];
+	bool need_numeric = false;
+	int nx = kde_axis_difference(dx, x, y, gt[1], gt[2], gt[0], point->x, exponent, &need_numeric);
+	int ny = kde_axis_difference(dy, x, y, gt[4], gt[5], gt[3], point->y, exponent, &need_numeric);
+	int length;
+	long double numerator = 0;
+
+	if (need_numeric)
+		return kde_numeric_taper(gt, point, x, y, scalbn(fraction, exponent), taper_exponent);
+
+	/* The largest term dominates each nonoverlapping expansion. */
+	if (fabsl(dx[nx - 1]) > 1 || fabsl(dy[ny - 1]) > 1)
+		return 0;
+	if (FLT_RADIX == 2 && LDBL_MANT_DIG >= 53 && nx == 1 && ny == 1 &&
+	    dx[0] * dx[0] + dy[0] * dy[0] == (long double)fraction * fraction)
+	{
+		/* If these values lie on the 2^-26 lattice, their scaled
+		 * magnitudes are at most 2^26. The sum of their squares needs
+		 * at most 53 significant bits, so the equality above is exact. */
+		long double x_units = dx[0] * 0x1p26L;
+		long double y_units = dy[0] * 0x1p26L;
+		double radius_units = fraction * 0x1p26;
+		/* Convert through double to get candidate integers. Compare
+		 * against the full-width values to detect any rounding. */
+		if (x_units == (int32_t)(double)x_units && y_units == (int32_t)(double)y_units &&
+		    radius_units == (int32_t)radius_units)
+			return 0;
+	}
+	length = kde_add_product(residual, 0, fraction, fraction);
+	for (int i = 0; i < nx; i++)
+		for (int j = 0; j <= i; j++)
+			length = kde_add_product(residual, length, i == j ? -dx[i] : -2 * dx[i], dx[j]);
+	for (int i = 0; i < ny; i++)
+		for (int j = 0; j <= i; j++)
+			length = kde_add_product(residual, length, i == j ? -dy[i] : -2 * dy[i], dy[j]);
+	for (int i = 0; i < length; i++)
+		numerator += residual[i];
+	numerator /= (long double)fraction * fraction;
+	/* Squaring a tiny taper can underflow before applying the weight. */
+	if (numerator > 0 && numerator < 0x1p-511L)
+		return frexpl(numerator, taper_exponent);
+	return numerator;
+}
+
+/* Split an extended-precision term for the axis-aligned kernel. Retaining
+ * the low part prevents cancellation when the row and column terms match. */
+typedef struct {
+	double high;
+	double low;
+} kde_squared_term;
+
+typedef union {
+	kde_squared_term aligned;
+	struct {
+		kde_squared_term constant;
+		kde_squared_term linear;
+	} skewed;
+} kde_column;
+
+static kde_squared_term
+kde_split_squared_term(long double value)
+{
+	double high = value;
+	return (kde_squared_term){high, value - (long double)high};
+}
+
+/* Round the high part to a common binary lattice. Its terms (including
+ * the product with the 16-bit row offset) can then cancel exactly in
+ * doubles. Keep the smaller parts through the final subtraction. */
+static kde_squared_term
+kde_split_lattice_term(long double value, double quantum, double inverse_quantum)
+{
+	double high = (int64)(value * inverse_quantum) * quantum;
+	return (kde_squared_term){high, value - high};
+}
+
+/* The approximate inverse need not map the grid axes back to exactly
+ * (1,0) and (0,1). Allow the resulting error across the full grid. */
+static double
+kde_grid_error(double a, double b, const double *gt, int width, int height, int axis)
+{
+	double ax = a * gt[1], bx = b * gt[4];
+	double ay = a * gt[2], by = b * gt[5];
+	double error_x = fabs(ax + bx - (axis == 0)) + 8 * DBL_EPSILON * (fabs(ax) + fabs(bx));
+	double error_y = fabs(ay + by - (axis == 1)) + 8 * DBL_EPSILON * (fabs(ay) + fabs(by));
+	return error_x * width + error_y * height;
+}
+
+static void
+kde_bounds(double a, double b, double extent, double grid_error, int size, int *lower, int *upper)
+{
+	double center = a + b;
+	double margin = extent + grid_error + 8 * DBL_EPSILON * (fabs(a) + fabs(b) + extent);
+
+	/* An overflowing transform cannot clip the disk reliably. Test the
+	 * cells along this axis directly, without converting infinities. */
+	*lower = 0;
+	*upper = size;
+	if (isfinite(center) && isfinite(margin))
+	{
+		*lower = Max(0, Min(size, floor(center - margin)));
+		*upper = Max(0, Min(size, ceil(center + margin)));
+	}
+}
+
+static bool
+kde_next_observation(ArrayIterator iterator, int srid, POINT4D *point, double *weight)
+{
+	Datum item;
+	bool isnull;
+	while (array_iterate(iterator, &item, &isnull))
+	{
+		HeapTupleHeader pair;
+		Datum geom, val;
+		GSERIALIZED *g;
+
+		CHECK_FOR_INTERRUPTS();
+		if (isnull)
+			continue;
+		pair = DatumGetHeapTupleHeader(item);
+		geom = GetAttributeByNum(pair, 1, &isnull);
+		if (isnull)
+			continue;
+		val = GetAttributeByNum(pair, 2, &isnull);
+		if (isnull)
+			continue;
+		g = (GSERIALIZED *)PG_DETOAST_DATUM(geom);
+		if (gserialized_get_type(g) != POINTTYPE)
+			elog(ERROR, "ST_KernelDensity: expected point geometries");
+		if (gserialized_peek_first_point(g, point) == LW_FAILURE)
+			continue;
+		if (gserialized_get_srid(g) != srid)
+			elog(ERROR, "ST_KernelDensity: point and raster have different SRIDs");
+		*weight = DatumGetFloat8(val);
+		if (!isfinite(*weight) || *weight < 0)
+			elog(ERROR, "ST_KernelDensity: weights must be finite and nonnegative");
+		if (!isfinite(point->x) || !isfinite(point->y))
+			elog(ERROR, "ST_KernelDensity: invalid point coordinates");
+		if (*weight > 0)
+			return true;
+	}
+	return false;
+}
+
+/* Below this density, keep the working sum scaled by 2^64 in the same
+ * cell, using its negative sign to distinguish it from an ordinary sum.
+ * This leaves room for the smallest contribution that can affect a
+ * subnormal result even if repeated INT_MAX times. */
+#define KDE_SMALL_DENSITY 0x1p-970
+#define KDE_SMALL_SHIFT 64
+
+/* The array length is bounded by INT_MAX. Leave room for accumulated
+ * binary64 rounding error before deciding whether the final value fits. */
+#define KDE_PEAK_DENSITY (DBL_MAX * (1.0 - 0x1p-20))
+
+static pg_noinline void
+kde_add_small_density(double *pixel, double scale, double taper, int exponent)
+{
+	int scale_exponent, taper_exponent;
+	double weight_fraction = frexp(scale, &scale_exponent);
+	double taper_fraction = frexp(taper, &taper_exponent);
+	*pixel -= scalbn(weight_fraction * taper_fraction * taper_fraction,
+			 exponent + scale_exponent + 2 * taper_exponent + KDE_SMALL_SHIFT);
+}
+
+/* A fixed-point alternating series for atan(1/base). Integer division
+ * truncates each term by less than one unit. The omitted tail is smaller
+ * than the first truncated zero term. */
+static Datum
+kde_fixed_atan(Datum unit, int base, int *error)
+{
+	Datum zero = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
+	Datum base_squared = DirectFunctionCall1(int8_numeric, Int64GetDatum(base * base));
+	Datum power =
+	    DirectFunctionCall2(numeric_div_trunc, unit, DirectFunctionCall1(int8_numeric, Int64GetDatum(base)));
+	Datum sum = zero;
+	for (int i = 1;; i += 2)
+	{
+		Datum term =
+		    DirectFunctionCall2(numeric_div_trunc, power, DirectFunctionCall1(int8_numeric, Int64GetDatum(i)));
+		(*error)++;
+		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, term, zero)) == 0)
+			return sum;
+		sum = DirectFunctionCall2((i & 2) ? numeric_sub : numeric_add, sum, term);
+		power = DirectFunctionCall2(numeric_div_trunc, power, base_squared);
+		CHECK_FOR_INTERRUPTS();
+	}
+}
+
+/* Resolve the exceptional case where the known digits of pi cannot decide
+ * the comparison. Machin's identity gives integer bounds. The two sides
+ * cannot be equal because the numerator and factor are rational. */
+static bool
+kde_refine_pi_comparison(Datum numerator, Datum factor)
+{
+	MemoryContext work =
+	    AllocSetContextCreate(CurrentMemoryContext, "Kernel density comparison", ALLOCSET_SMALL_SIZES);
+	MemoryContext previous = MemoryContextSwitchTo(work);
+	bool above;
+	for (int bits = 384;; bits *= 2)
+	{
+		Datum unit = kde_numeric_scale(DirectFunctionCall1(int8_numeric, Int64GetDatum(1)), bits);
+		int error_5 = 0, error_239 = 0;
+		Datum a = kde_fixed_atan(unit, 5, &error_5);
+		Datum b = kde_fixed_atan(unit, 239, &error_239);
+		Datum pi = DirectFunctionCall2(
+		    numeric_sub,
+		    DirectFunctionCall2(numeric_mul, a, DirectFunctionCall1(int8_numeric, Int64GetDatum(16))),
+		    DirectFunctionCall2(numeric_mul, b, DirectFunctionCall1(int8_numeric, Int64GetDatum(4))));
+		Datum error = DirectFunctionCall1(int8_numeric, Int64GetDatum(16 * error_5 + 4 * error_239));
+		Datum lhs = DirectFunctionCall2(numeric_mul, numerator, unit);
+		Datum upper = DirectFunctionCall2(numeric_mul, factor, DirectFunctionCall2(numeric_add, pi, error));
+		Datum lower = DirectFunctionCall2(numeric_mul, factor, DirectFunctionCall2(numeric_sub, pi, error));
+		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, lhs, upper)) >= 0)
+		{
+			above = true;
+			break;
+		}
+		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, lhs, lower)) <= 0)
+		{
+			above = false;
+			break;
+		}
+		CHECK_FOR_INTERRUPTS();
+		MemoryContextReset(work);
+	}
+	MemoryContextSwitchTo(previous);
+	MemoryContextDelete(work);
+	return above;
+}
+
+static bool
+kde_above_pi_multiple(Datum numerator, Datum factor, Datum pi_low, Datum pi_high)
+{
+	Datum upper = DirectFunctionCall2(numeric_mul, factor, pi_high);
+	Datum lower = DirectFunctionCall2(numeric_mul, factor, pi_low);
+	return DatumGetInt32(DirectFunctionCall2(numeric_cmp, numerator, upper)) >= 0 ||
+	       (DatumGetInt32(DirectFunctionCall2(numeric_cmp, numerator, lower)) > 0 &&
+		kde_refine_pi_comparison(numerator, factor));
+}
+
+/* At either end of float8, sum the exact dyadic numerators before
+ * applying the common bandwidth and pi. */
+static double
+kde_recheck_density(ArrayType *points, int srid, const double *gt, int x, int y, double radius, bool underflow)
+{
+	MemoryContext work =
+	    AllocSetContextCreate(CurrentMemoryContext, "Kernel density exact sum", ALLOCSET_SMALL_SIZES);
+	MemoryContext previous = MemoryContextSwitchTo(work);
+	MemoryContext scratch = AllocSetContextCreate(work, "Kernel density observation", ALLOCSET_SMALL_SIZES);
+	ArrayIterator iterator = array_create_iterator(points, 0, NULL);
+	POINT4D point;
+	double weight, result;
+	Datum h = kde_numeric_double(radius);
+	Datum h2 = DirectFunctionCall2(numeric_mul, h, h);
+	Datum h4 = DirectFunctionCall2(numeric_mul, h2, h2);
+	Datum pi_low = DirectFunctionCall3(
+	    numeric_in,
+	    CStringGetDatum(
+		"3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067"),
+	    ObjectIdGetDatum(InvalidOid),
+	    Int32GetDatum(-1));
+	Datum pi_high = DirectFunctionCall3(
+	    numeric_in,
+	    CStringGetDatum(
+		"3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117068"),
+	    ObjectIdGetDatum(InvalidOid),
+	    Int32GetDatum(-1));
+	Datum h6 = DirectFunctionCall2(numeric_mul, h4, h2);
+	Datum zero = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
+	Datum sum = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
+
+	while (true)
+	{
+		Datum remainder;
+		MemoryContextSwitchTo(scratch);
+		if (!kde_next_observation(iterator, srid, &point, &weight))
+			break;
+		remainder = kde_numeric_remainder(gt, &point, x, y, h2);
+		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, remainder, zero)) > 0)
+		{
+			Datum squared = DirectFunctionCall2(numeric_mul, remainder, remainder);
+			Datum contribution = DirectFunctionCall2(numeric_mul, squared, kde_numeric_double(weight));
+			Datum previous_sum = sum;
+			MemoryContextSwitchTo(work);
+			sum = DirectFunctionCall2(numeric_add, sum, contribution);
+			pfree(DatumGetPointer(previous_sum));
+		}
+		MemoryContextReset(scratch);
+	}
+	MemoryContextSwitchTo(work);
+	array_free_iterator(iterator);
+	sum = DirectFunctionCall2(numeric_mul, sum, DirectFunctionCall1(int8_numeric, Int64GetDatum(3)));
+	if (underflow)
+	{
+		/* Half the least subnormal is below the range of float8. */
+		Datum midpoint = kde_numeric_scale(h6, DBL_MIN_EXP - DBL_MANT_DIG - 1);
+		result =
+		    kde_above_pi_multiple(sum, midpoint, pi_low, pi_high) ? scalbn(1.0, DBL_MIN_EXP - DBL_MANT_DIG) : 0;
+	}
+	else
+	{
+		Datum denominator = DirectFunctionCall2(numeric_mul, h6, pi_low);
+		Datum max_density = kde_numeric_double(DBL_MAX);
+		Datum max_numerator = DirectFunctionCall2(numeric_mul, max_density, denominator);
+		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, sum, max_numerator)) >= 0)
+		{
+			/* The midpoint above DBL_MAX rounds to infinity. */
+			Datum half_step = kde_numeric_double(scalbn(1.0, DBL_MAX_EXP - DBL_MANT_DIG - 1));
+			Datum limit = DirectFunctionCall2(numeric_add, max_density, half_step);
+			Datum factor = DirectFunctionCall2(numeric_mul, limit, h6);
+			if (kde_above_pi_multiple(sum, factor, pi_low, pi_high))
+				elog(ERROR, "ST_KernelDensity: density is out of range");
+			result = DBL_MAX;
+		}
+		else
+			result = DatumGetFloat8(
+			    DirectFunctionCall1(numeric_float8, DirectFunctionCall2(numeric_div, sum, denominator)));
+	}
+	MemoryContextSwitchTo(previous);
+	MemoryContextDelete(work);
+	return result;
+}
+
+static inline void
+kde_add_density(double *pixel,
+		bool *finalize,
+		double remainder,
+		double precision_limit,
+		double inverse_h2,
+		double scale,
+		int scale_exponent,
+		const double *gt,
+		const POINT4D *point,
+		int x,
+		int y,
+		double radius_fraction,
+		int radius_exponent)
+{
+	double t;
+	int taper_exponent = 0;
+	if (remainder < -precision_limit)
+		return;
+	t = remainder > precision_limit
+		? remainder * inverse_h2
+		: kde_precise_taper(gt, point, x, y, radius_fraction, radius_exponent, &taper_exponent);
+	if (t > 0)
+	{
+		int exponent = scale_exponent + 2 * taper_exponent;
+		double contribution = scale * t * t;
+		if (exponent != 0)
+			contribution = scalbn(contribution, exponent);
+		if (contribution < KDE_SMALL_DENSITY && *pixel <= 0)
+		{
+			kde_add_small_density(pixel, scale, t, exponent);
+			*finalize = true;
+			return;
+		}
+		if (*pixel < 0)
+			*pixel = scalbn(-*pixel, -KDE_SMALL_SHIFT);
+		*pixel += contribution;
+		if (*pixel > KDE_PEAK_DENSITY)
+			*finalize = true;
+	}
+}
+
+/* Quartic point kernel proposed by jpk in Trac #2894. */
+PG_FUNCTION_INFO_V1(RASTER_kernelDensity);
+Datum
+RASTER_kernelDensity(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *header, *result;
+	rt_raster ref, output;
+	rt_band band;
+	double *pixels;
+	double gt[6], inverse[6];
+	double radius = PG_GETARG_FLOAT8(2);
+	double factor, radius_fraction, normalization;
+	double rx = 0, ry = 0, grid_error_x = 0, grid_error_y = 0;
+	long double h2, kernel_x[2], kernel_y[2];
+	kde_column *columns = NULL;
+	double inverse_h2;
+	int radius_exponent, grid_exponent, width, height, srid;
+	bool have_inverse, finalize = false;
+	ArrayType *points = PG_GETARG_ARRAYTYPE_P(1);
+	ArrayIterator iterator;
+	POINT4D point;
+	double weight;
+
+	if (!(radius > 0) || !isfinite(radius))
+		elog(ERROR, "ST_KernelDensity: bandwidth must be finite and positive");
+	radius_fraction = frexp(radius, &radius_exponent);
+	normalization = (3.0 / M_PI) / radius_fraction / radius_fraction;
+	factor = scalbn(normalization, -2 * radius_exponent);
+	h2 = (long double)radius_fraction * radius_fraction;
+	inverse_h2 = 1.0L / h2;
+
+	header = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	ref = rt_raster_deserialize(header, TRUE);
+	if (!ref)
+		elog(ERROR, "ST_KernelDensity: could not read reference grid");
+	output = rt_raster_clone(ref, FALSE);
+	rt_raster_destroy(ref);
+	PG_FREE_IF_COPY(header, 0);
+	if (!output)
+		elog(ERROR, "ST_KernelDensity: could not copy reference grid");
+	width = rt_raster_get_width(output);
+	height = rt_raster_get_height(output);
+	srid = rt_raster_get_srid(output);
+	rt_raster_get_geotransform_matrix(output, gt);
+	for (int i = 0; i < 6; i++)
+		if (!isfinite(gt[i]))
+			elog(ERROR, "ST_KernelDensity: reference grid coefficients must be finite");
+
+	/* Use power-of-two units near the bandwidth to square safely, without
+	 * rounding each component divided by the bandwidth. */
+	kernel_x[0] = scalbnl(gt[1], -radius_exponent);
+	kernel_x[1] = scalbnl(gt[2], -radius_exponent);
+	kernel_y[0] = scalbnl(gt[4], -radius_exponent);
+	kernel_y[1] = scalbnl(gt[5], -radius_exponent);
+
+	/* Invert the linear part in power-of-two units before forming a
+	 * determinant. The inverse only clips the search, so scan the full
+	 * grid if it cannot be computed accurately enough. */
+	{
+		double linear[6] = {0};
+		frexp(Max(Max(fabs(gt[1]), fabs(gt[2])), Max(fabs(gt[4]), fabs(gt[5]))), &grid_exponent);
+		linear[1] = scalbn(gt[1], -grid_exponent);
+		linear[2] = scalbn(gt[2], -grid_exponent);
+		linear[4] = scalbn(gt[4], -grid_exponent);
+		linear[5] = scalbn(gt[5], -grid_exponent);
+		have_inverse = GDALInvGeoTransform(linear, inverse);
+		if (have_inverse)
+		{
+			rx = scalbn(radius_fraction * hypot(inverse[1], inverse[2]), radius_exponent - grid_exponent);
+			ry = scalbn(radius_fraction * hypot(inverse[4], inverse[5]), radius_exponent - grid_exponent);
+			grid_error_x = kde_grid_error(inverse[1], inverse[2], linear, width, height, 0);
+			grid_error_y = kde_grid_error(inverse[4], inverse[5], linear, width, height, 1);
+		}
+	}
+
+	if (rt_raster_generate_new_band(output, PT_64BF, 0, FALSE, 0, 0) < 0)
+		elog(ERROR, "ST_KernelDensity: could not create density band");
+	band = rt_raster_get_band(output, 0);
+	pixels = rt_band_get_data(band);
+
+	iterator = array_create_iterator(points, 0, NULL);
+	while (kde_next_observation(iterator, srid, &point, &weight))
+	{
+		double scale, precision_limit, polynomial_error = 0;
+		long double magnitude, kernel_px, kernel_py, row_norm = 0;
+		double quantum = 0, inverse_quantum = 0;
+		bool axis_aligned, precompute;
+		int xmin = 0, xmax = width, ymin = 0, ymax = height, pivot;
+		int scale_exponent = 0;
+
+		if (have_inverse)
+		{
+			double px = scalbn(point.x - gt[0], -grid_exponent);
+			double py = scalbn(point.y - gt[3], -grid_exponent);
+			kde_bounds(inverse[1] * px, inverse[2] * py, rx, grid_error_x, width, &xmin, &xmax);
+			kde_bounds(inverse[4] * px, inverse[5] * py, ry, grid_error_y, height, &ymin, &ymax);
+		}
+		if (xmin >= xmax || ymin >= ymax)
+			continue;
+
+		kernel_px = scalbnl((long double)point.x - gt[0], -radius_exponent);
+		kernel_py = scalbnl((long double)point.y - gt[3], -radius_exponent);
+		magnitude = 1 + fabsl(kernel_px) + fabsl(kernel_py) + xmax * (fabsl(kernel_x[0]) + fabsl(kernel_y[0])) +
+			    ymax * (fabsl(kernel_x[1]) + fabsl(kernel_y[1]));
+		axis_aligned = gt[2] == 0 && gt[4] == 0;
+		precompute = magnitude < 0x1p25;
+		pivot = (ymin + ymax) / 2;
+		if (precompute)
+		{
+			long double pivot_x = -kernel_px;
+			long double pivot_y = -kernel_py;
+			long double distance, pivot_distance = 0;
+			int polynomial_exponent;
+			if (!axis_aligned)
+			{
+				/* Start from a stable displacement at the middle row. */
+				pivot_x = kde_axis_value(xmin, pivot, gt[1], gt[2], gt[0], point.x, radius_exponent);
+				pivot_y = kde_axis_value(xmin, pivot, gt[4], gt[5], gt[3], point.y, radius_exponent);
+				/* At most 50 bits for an evaluated term, leaving room
+				 * to add all three without rounding. */
+				frexpl(magnitude * magnitude, &polynomial_exponent);
+				quantum = scalbn(1.0, polynomial_exponent - 48);
+				inverse_quantum = scalbn(1.0, 48 - polynomial_exponent);
+				row_norm = kernel_x[1] * kernel_x[1] + kernel_y[1] * kernel_y[1];
+			}
+
+			if (!columns)
+				columns = palloc(width * sizeof(*columns));
+			for (int x = xmin; x < xmax; x++)
+			{
+				if (axis_aligned)
+				{
+					long double dx = (x + 0.5L) * kernel_x[0] + pivot_x;
+					columns[x].aligned = kde_split_squared_term(h2 - dx * dx);
+				}
+				else
+				{
+					/* With j measured from the pivot row, expand the squared
+					 * distance of D + jV. D is the displacement at the pivot
+					 * and V is the raster row vector. */
+					long double dx = (x - xmin) * kernel_x[0] + pivot_x;
+					long double dy = (x - xmin) * kernel_y[0] + pivot_y;
+					columns[x].skewed.constant =
+					    kde_split_lattice_term(h2 - dx * dx - dy * dy, quantum, inverse_quantum);
+					columns[x].skewed.linear = kde_split_lattice_term(
+					    -2 * (dx * kernel_x[1] + dy * kernel_y[1]), quantum, inverse_quantum);
+					pivot_distance = Max(pivot_distance, fabsl(dx) + fabsl(dy));
+				}
+			}
+			/* Coefficient error grows with the distance from the point
+			 * and with cancellation in the affine displacement. */
+			distance = 1 + pivot_distance +
+				   Max(pivot - ymin, ymax - pivot) * (fabsl(kernel_x[1]) + fabsl(kernel_y[1]));
+			polynomial_error = 16 * LDBL_EPSILON * distance * distance;
+		}
+		/* Recompute when the roundoff in the squared-distance comparison
+		 * can cost a significant part of the taper's double precision. */
+		precision_limit =
+		    scalbnl(LDBL_EPSILON, axis_aligned && LDBL_MANT_DIG > DBL_MANT_DIG ? 45 : 47) * magnitude;
+		scale = weight * factor;
+		/* The normalization or peak can be out of range while the
+		 * weighted contribution is representable. Scale after tapering. */
+		if (!isnormal(factor) || !isnormal(scale))
+		{
+			scale = frexp(weight, &scale_exponent) * normalization;
+			scale_exponent -= 2 * radius_exponent;
+		}
+		if (!precompute)
+		{
+			/* Before squaring, bound roundoff in the origin difference,
+			 * the two products and the two sums. The unit term encloses
+			 * the radius fraction and any subnormal scaling error. */
+			long double limit = 1 + 8 * LDBL_EPSILON * magnitude;
+			for (int y = ymin; y < ymax; y++)
+			{
+				double *row_pixels = pixels + (size_t)y * width;
+				long double row_x = (y + 0.5L) * kernel_x[1] - kernel_px;
+				long double row_y = (y + 0.5L) * kernel_y[1] - kernel_py;
+				CHECK_FOR_INTERRUPTS();
+				for (int x = xmin; x < xmax; x++)
+				{
+					long double dx = (x + 0.5L) * kernel_x[0] + row_x;
+					long double dy = (x + 0.5L) * kernel_y[0] + row_y;
+					if ((isfinite(dx) && fabsl(dx) > limit) || (isfinite(dy) && fabsl(dy) > limit))
+						continue;
+					/* Use the precise taper for cells inside the bound. */
+					kde_add_density(&row_pixels[x],
+							&finalize,
+							0,
+							0,
+							inverse_h2,
+							scale,
+							scale_exponent,
+							gt,
+							&point,
+							x,
+							y,
+							radius_fraction,
+							radius_exponent);
+				}
+			}
+			continue;
+		}
+		for (int y = ymin; y < ymax; y++)
+		{
+			double *row_pixels = pixels + (size_t)y * width;
+			long double row_y = (y + 0.5L) * kernel_y[1] - kernel_py;
+			CHECK_FOR_INTERRUPTS();
+			if (axis_aligned)
+			{
+				kde_squared_term row = kde_split_squared_term(row_y * row_y);
+				for (int x = xmin; x < xmax; x++)
+				{
+					double remainder =
+					    (columns[x].aligned.high - row.high) + (columns[x].aligned.low - row.low);
+					kde_add_density(&row_pixels[x],
+							&finalize,
+							remainder,
+							precision_limit,
+							inverse_h2,
+							scale,
+							scale_exponent,
+							gt,
+							&point,
+							x,
+							y,
+							radius_fraction,
+							radius_exponent);
+				}
+			}
+			else
+			{
+				long double row_x = (y + 0.5L) * kernel_x[1] - kernel_px;
+				double j = y - pivot;
+				double polynomial_limit = polynomial_error / (16 * DBL_EPSILON);
+				/* Each low term has magnitude at most one lattice unit. */
+				double outside_limit = polynomial_error + (2 + fabs(j)) * quantum;
+				kde_squared_term row =
+				    kde_split_lattice_term(j * j * row_norm, quantum, inverse_quantum);
+				for (int x = xmin; x < xmax; x++)
+				{
+					kde_squared_term c = columns[x].skewed.constant;
+					kde_squared_term l = columns[x].skewed.linear;
+					double remainder = (c.high - row.high) + j * l.high;
+					if (remainder < -outside_limit)
+						continue;
+					remainder += (c.low - row.low) + j * l.low;
+					if (remainder <= polynomial_limit)
+					{
+						long double dx = (x + 0.5L) * kernel_x[0] + row_x;
+						long double dy = (x + 0.5L) * kernel_y[0] + row_y;
+						remainder = h2 - dx * dx - dy * dy;
+					}
+					kde_add_density(&row_pixels[x],
+							&finalize,
+							remainder,
+							precision_limit,
+							inverse_h2,
+							scale,
+							scale_exponent,
+							gt,
+							&point,
+							x,
+							y,
+							radius_fraction,
+							radius_exponent);
+				}
+			}
+		}
+	}
+	if (finalize)
+	{
+		double midpoint = scalbn(1.0, DBL_MIN_EXP - DBL_MANT_DIG - 1 + KDE_SMALL_SHIFT);
+		int observations = ArrayGetNItems(ARR_NDIM(points), ARR_DIMS(points));
+		/* The closest fast taper uses a remainder larger than
+		 * 2^45 times its affine rounding scale. Allow 128 such
+		 * roundoff units for the taper and its square. Add one
+		 * binary64 epsilon per observation for the scaled sum. */
+		double tolerance = midpoint * (0x1p-38 + observations * DBL_EPSILON);
+		for (int y = 0; y < height; y++)
+		{
+			double *row = pixels + (size_t)y * width;
+			CHECK_FOR_INTERRUPTS();
+			for (int x = 0; x < width; x++)
+			{
+				if (row[x] < 0)
+				{
+					double scaled = -row[x];
+					row[x] = fabs(scaled - midpoint) <= tolerance
+						     ? kde_recheck_density(points, srid, gt, x, y, radius, true)
+						     : scalbn(scaled, -KDE_SMALL_SHIFT);
+				}
+				else if (row[x] > KDE_PEAK_DENSITY)
+					row[x] = kde_recheck_density(points, srid, gt, x, y, radius, false);
+			}
+		}
+	}
+	if (columns)
+		pfree(columns);
+	array_free_iterator(iterator);
+	PG_FREE_IF_COPY(points, 1);
+	result = rt_raster_serialize(output);
+	rt_band_destroy(band);
+	rt_raster_destroy(output);
+	if (!result)
+		elog(ERROR, "ST_KernelDensity: could not serialize result");
+	SET_VARSIZE(result, result->size);
+	PG_RETURN_POINTER(result);
 }
