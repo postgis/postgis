@@ -8,6 +8,7 @@ import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 DOCBOOK = {"db": "http://docbook.org/ns/docbook"}
@@ -18,7 +19,7 @@ AUTHOR_FIELD_SEPARATOR = "\x1f"
 TRAILER_SEPARATOR = "\x1d"
 RELEASE_DATE_RE = re.compile(r"^\d{4}/(?:\d{2}|xx)/(?:\d{2}|xx)$", re.I)
 BULLET_RE = re.compile(r"^\s*-\s+")
-NEWS_ATTRIBUTION_RE = re.compile(r"\(([^()]+)\)\s*$")
+TRACKER_PATH_RE = re.compile(r"/(?:ticket|issues|pulls?|merge_requests)/[^/]+", re.I)
 NEWS_TEAM_RE = re.compile(r"^\s*([^()]+?)\s+\([^()]*\bTeam\)\s*$", re.I)
 IDENTITY_RE = re.compile(r"^(.*?)\s*<([^<>]+)>$")
 CREDIT_SUFFIX_RE = re.compile(r"^(.*?)\s*\(([^()]*)\)\s*$")
@@ -51,7 +52,7 @@ TECHNICAL_NEWS_RE = re.compile(
     r"^[A-Z][A-Z0-9.+-]*\s+\d[\w.+-]*$",
     re.I,
 )
-NEWS_PERSON_SEPARATOR_RE = re.compile(r"\s*(?:,\s*(?:and\s+)?|/|;|&)\s*|\s+and\s+", re.I)
+NEWS_PERSON_SEPARATOR_RE = re.compile(r"\s*(?:,\s*(?:and\s+)?|;|&)\s*|\s+and\s+", re.I)
 
 
 class CreditValidationError(RuntimeError):
@@ -168,6 +169,12 @@ def person_is_credited(name, credits):
 def credit_member_text(node):
     name = "".join(node.itertext()).strip()
     links = node.findall(".//db:link", DOCBOOK)
+    for link in links:
+        href = link.get(XLINK_HREF, "")
+        if TRACKER_PATH_RE.search(urlsplit(href).path):
+            raise CreditValidationError(
+                f"Contributor {name!r} links to {href}. Link to a profile or use plain text."
+            )
     handles = GITHUB_MENTION_RE.findall(name)
     if handles and not (
         GITHUB_USER_CREDIT_RE.fullmatch(name)
@@ -471,10 +478,57 @@ def news_entry_texts(lines):
     return entries
 
 
-def split_news_people(value, non_person_names=None):
+def news_credit_start(flat):
+    """Find the opening parenthesis of the final credit, including nested names."""
+    if flat.endswith(")"):
+        depth = 0
+        for index in range(len(flat) - 1, -1, -1):
+            depth += (flat[index] == ")") - (flat[index] == "(")
+            if depth == 0:
+                return index
+    return None
+
+
+def strip_news_affiliations(value, organizations, contributors):
+    # Match the longest known organization name first. The comma in
+    # "ISciences, LLC" is part of the name, unlike the one before a reporter.
+    people, *parts = value.split("/")
+    for part in parts:
+        separators = list(NEWS_PERSON_SEPARATOR_RE.finditer(part))
+        ends = [m.start() for m in separators] + [len(part)]
+        for end in reversed(ends):
+            if normalized_name(part[:end]) in organizations:
+                break
+        else:
+            # Commas separate people. Keep conjunctions and legal suffixes
+            # inside unfamiliar organization names, e.g. "Maps & Data, LLC".
+            end = len(part)
+            for separator, stop in zip(separators, ends[1:]):
+                following = part[separator.end():stop].strip()
+                if (separator.group().strip() == ";" or
+                        person_is_credited(following, contributors) or
+                        ("," in separator.group() and
+                         not re.fullmatch(r"(?:Inc|LLC|Ltd|Corp)\.?", following, re.I))):
+                    end = separator.start()
+                    break
+            name = part[:ends[0]].strip()
+            if not name:
+                raise CreditValidationError("Expected an organization after '/' in NEWS")
+            if person_is_credited(name, contributors):
+                raise CreditValidationError(
+                    f"{name!r} is a contributor. Use a comma between people in NEWS."
+                )
+        people += part[end:]
+    return people
+
+
+def split_news_people(value, non_person_names=None, contributors=None):
+    default_credits = Path(__file__).resolve().parents[2] / "doc" / "credits.xml"
     if non_person_names is None:
-        default_credits = Path(__file__).resolve().parents[2] / "doc" / "credits.xml"
         non_person_names = news_non_person_attribution_names(default_credits)
+    if contributors is None:
+        contributors = contributor_credit_names(default_credits)
+    value = strip_news_affiliations(value, non_person_names, contributors)
     people = []
     for candidate in NEWS_PERSON_SEPARATOR_RE.split(value):
         candidate = re.sub(r"^\s*and\s+", "", candidate, flags=re.I)
@@ -490,19 +544,12 @@ def split_news_people(value, non_person_names=None):
             continue
         if NON_PERSON_NEWS_RE.search(candidate):
             raise CreditValidationError(
-                f"NEWS attribution {candidate!r} looks like an organization; "
-                "add it to the Corporate Sponsors section in doc/credits.xml"
+                f"NEWS attribution {candidate!r} looks like an organization. "
+                "Write affiliations as Name / Organization."
             )
         candidate = re.sub(r"\s+(?:from|of)\s+.*$", "", candidate, flags=re.I).strip()
-        if not candidate or normalized_name(candidate) in non_person_names:
+        if normalized_name(candidate) in non_person_names or TECHNICAL_NEWS_RE.search(candidate):
             continue
-        if TECHNICAL_NEWS_RE.search(candidate):
-            continue
-        if NON_PERSON_NEWS_RE.search(candidate):
-            raise CreditValidationError(
-                f"NEWS attribution {candidate!r} looks like an organization; "
-                "add it to the Corporate Sponsors section in doc/credits.xml"
-            )
         if normalized_name(candidate) and re.search(
             r"[^\W\d_]", candidate, re.UNICODE
         ):
@@ -510,7 +557,7 @@ def split_news_people(value, non_person_names=None):
     return people
 
 
-def news_contributors(news_path):
+def news_contributors(news_path, credits):
     news_path = Path(news_path)
     non_person_names = news_non_person_attribution_names(
         news_path.parent / "doc" / "credits.xml"
@@ -524,11 +571,11 @@ def news_contributors(news_path):
         nonlocal current, current_line
         if current:
             text = " ".join(line.strip() for line in current)
-            match = NEWS_ATTRIBUTION_RE.search(text)
-            if match:
+            start = news_credit_start(text)
+            if start and text[start - 1].isspace():
                 contributors.extend(
                     (name, current_line)
-                    for name in split_news_people(match.group(1), non_person_names)
+                    for name in split_news_people(text[start + 1:-1], non_person_names, credits)
                 )
         current = []
         current_line = None
@@ -548,7 +595,7 @@ def news_contributors(news_path):
             if match:
                 contributors.extend(
                     (name, line_number)
-                    for name in split_news_people(match.group(1), non_person_names)
+                    for name in split_news_people(match.group(1), non_person_names, credits)
                 )
     finish_entry()
     return contributors
@@ -580,7 +627,7 @@ def validate(repo, revision="HEAD", require_full_history=True):
     for name, _email, commit in coauthors:
         add_contributor(contributors, name, "Git co-author", commit[:12])
 
-    news_people = news_contributors(news_path)
+    news_people = news_contributors(news_path, credits)
     for name, line_number in news_people:
         add_contributor(contributors, name, "unreleased NEWS", f"line {line_number}")
 

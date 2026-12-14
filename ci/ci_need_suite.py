@@ -83,7 +83,11 @@ UPGRADE_GLOBS = (
 
 NEWS_GLOBS = (
     "NEWS",
+    "doc/credits.xml",
+    "utils/docs/check_contributor_credits.py",
     "utils/docs/check_news.sh",
+    "utils/docs/check_news_entries.py",
+    "utils/docs/tests/test_check_news_entries.py",
     "utils/docs/tests/test_check_news.py",
 )
 
