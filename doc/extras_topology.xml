@@ -2048,7 +2048,10 @@ data changes committed by other sessions (or updates queried from
 				<para>Set <varname>hasz</varname> to true to store Z coordinates.
 				It defaults to false. Connectivity is determined in XY.
 				Edges that cross in XY share a node at the crossing even when
-				their Z coordinates differ.</para>
+				their Z coordinates differ. When <xref linkend="TopoGeo_AddLineString"/>
+				splits an existing edge at a crossing, the node takes the Z
+				interpolated along that edge. Newly inserted edge endpoints
+				at the node use its Z.</para>
 
                 <para><varname>topoid</varname> optional explicit identifier (allows deterministic topology id assignment, needs to be unique)</para>
 
@@ -2370,6 +2373,9 @@ Adds a point to an existing topology using a tolerance and possibly splitting an
 Adds a point to an existing topology and returns its identifier.
 The given point will snap to existing nodes or edges within given tolerance.
 An existing edge may be split by the snapped point.
+When a point splits an edge in a topology with Z, the new node and both
+edge ends take the Z of the supplied point. Snapping to an existing node
+leaves its Z unchanged.
                 </para>
                 <para>
 The input point SRID must match the SRID of the topology.
@@ -2466,6 +2472,14 @@ Existing edges and faces may be split by the line.  New nodes and faces may be a
                 </para>
 
                 <para>
+In a topology with Z, crossings are determined in XY. A new node on an
+existing edge takes its Z from that edge, interpolated at the crossing.
+The incoming line uses that Z at the node. This preserves the shape of
+the stored edge, so loading the lines in reverse order can give a different
+elevation at the crossing.
+                </para>
+
+                <para>
 The returned edge identifiers may be either existing edges or newly
 created edges as needed to fully represent the input line as closely
 as possible.
@@ -2509,6 +2523,38 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
 			</refsection>
 
+
+			<refsection>
+				<title>Examples</title>
+				<para>A horizontal line at elevation 0 crosses a vertical line at
+				elevation 10. The horizontal line is loaded first, so the four
+				edges meet at <literal>POINT Z (5 0 0)</literal>.</para>
+<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.crossing_edges()
+RETURNS SETOF geometry
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM topology.CreateTopology('crossing_z', 0, 0, true);
+  PERFORM topology.TopoGeo_AddLineString(
+    'crossing_z', 'LINESTRING Z (0 0 0,10 0 0)'::geometry);
+  PERFORM topology.TopoGeo_AddLineString(
+    'crossing_z', 'LINESTRING Z (5 -5 10,5 5 10)'::geometry);
+  RETURN QUERY SELECT geom FROM crossing_z.edge_data;
+  PERFORM topology.DropTopology('crossing_z');
+END;
+$$;
+
+SELECT ST_AsText(geom) AS edge
+FROM pg_temp.crossing_edges() AS e(geom)
+ORDER BY ST_X(ST_StartPoint(geom)), ST_Y(ST_StartPoint(geom)),
+         ST_X(ST_EndPoint(geom));</programlisting>
+<screen xml:id="TopoGeo_AddLineString_crossing_z" role="text-primary">             edge
+------------------------------
+ LINESTRING Z (0 0 0,5 0 0)
+ LINESTRING Z (5 -5 10,5 0 0)
+ LINESTRING Z (5 0 0,5 5 10)
+ LINESTRING Z (5 0 0,10 0 0)
+(4 rows)</screen>
+			</refsection>
 
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
@@ -3277,7 +3323,8 @@ modifying the original edge and adding a new edge.
 Updates all existing joined edges and relationships accordingly.
 Returns the identifier of the newly added node.
 				</para>
-				<para>The point must be in the interior of the specified edge.
+				<para>The point must be in the interior of the specified edge in XY.
+				In a topology with Z, the split node takes the Z interpolated along the edge.
 				A nearby point can raise <literal>SQL/MM Spatial exception - point not on edge</literal>,
 				even when it was computed with <xref linkend="ST_ClosestPoint"/>.
 				To load a nearby point feature into a registered layer, use
@@ -3570,6 +3617,7 @@ Split an edge with edge id <varname>anedge</varname> by creating a
 new node with point location <varname>apoint</varname> along current
 edge, deleting the original edge and replacing it with two new edges.
 Returns the id of the new node created that joins the new edges.
+In a topology with Z, the split node takes the Z interpolated along the edge.
 Updates all existing joined edges and relationships accordingly.
 		</para>
 

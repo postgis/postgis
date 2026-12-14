@@ -27,6 +27,8 @@ tt2033|N3
 tt2033|NC|1|POINT Z (0 0 0)
 tt2033|NC|2|POINT Z (0 2 1)
 tt2033|NC|3|POINT Z (0 1 1)
+tt2033|edge Z|1|LINESTRING Z (0 0 0,0 1 1)
+tt2033|edge Z|2|LINESTRING Z (0 1 1,0 2 1)
 tt2033.endTopology 't' dropped
 tt5394|E1|1
 tt5394|E2|2

@@ -2952,6 +2952,16 @@ _lwt_EdgeSplit(LWT_TOPOLOGY *topo,
 		return NULL;
 	}
 
+	/* The edge splitter interpolates Z along the edge. Use the same
+	 * coordinate for the node, including when the supplied point has a
+	 * different Z at the same XY. */
+	if (snapped_pt && FLAGS_GET_Z(pt->flags) && FLAGS_GET_Z(split_col->flags))
+	{
+		const LWLINE *first = lwgeom_as_lwline(split_col->geoms[0]);
+		*snapped_pt = lwline_get_lwpoint(first, first->points->npoints - 1);
+		(*snapped_pt)->srid = pt->srid;
+	}
+
 #if POSTGIS_DEBUG_LEVEL > 1
 	{
 		size_t sz;
@@ -3008,19 +3018,37 @@ _lwt_RemapSplitEdgeEndLinks(LWT_TOPOLOGY *topo, LWT_ELEMID old_edge_id, LWT_ELEM
 	return 0;
 }
 
-LWT_ELEMID
-lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOChecks)
+/* Assign the node coordinate to the connecting endpoints of the two parts. */
+static void
+_lwt_SetSplitNode(const LWCOLLECTION *split, const LWPOINT *node)
+{
+	POINT4D pt;
+	LWLINE *first = lwgeom_as_lwline(split->geoms[0]);
+	LWLINE *second = lwgeom_as_lwline(split->geoms[1]);
+	getPoint4d_p(node->point, 0, &pt);
+	lwline_setPoint4d(first, first->points->npoints - 1, &pt);
+	lwline_setPoint4d(second, 0, &pt);
+}
+
+static LWT_ELEMID
+_lwt_ModEdgeSplit(LWT_TOPOLOGY *topo,
+		  LWT_ELEMID edge,
+		  LWPOINT *pt,
+		  int skipISOChecks,
+		  bool use_point_z,
+		  double *split_z)
 {
 	LWT_ISO_NODE node;
 	LWT_ISO_EDGE *oldedge = NULL;
 	LWCOLLECTION *split_col;
+	LWPOINT *snapped_pt = NULL;
 	const LWGEOM *oldedge_geom;
 	const LWGEOM *newedge_geom;
 	LWT_ISO_EDGE newedge1 = {0};
 	LWT_ISO_EDGE updedge = {0};
 	int ret;
 
-	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, 0, &oldedge, NULL);
+	split_col = _lwt_EdgeSplit(topo, edge, pt, skipISOChecks, 0, &oldedge, &snapped_pt);
 	if (!split_col)
 		return -1; /* should have raised an exception */
 	oldedge_geom = split_col->geoms[0];
@@ -3032,8 +3060,14 @@ lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOCh
 	/* Add new node, getting new id back */
 	node.node_id = -1;
 	node.containing_face = -1; /* means not-isolated */
-	node.geom = pt;
-	if (!lwt_be_insertNodes(topo, &node, 1))
+	node.geom = use_point_z || !snapped_pt ? pt : snapped_pt;
+	if (use_point_z && snapped_pt)
+		_lwt_SetSplitNode(split_col, node.geom);
+	if (split_z)
+		*split_z = lwpoint_get_z(node.geom);
+	ret = lwt_be_insertNodes(topo, &node, 1);
+	lwpoint_free(snapped_pt);
+	if (!ret)
 	{
 		_lwt_release_edges(oldedge, 1);
 		lwcollection_free(split_col);
@@ -3156,6 +3190,10 @@ lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOCh
 	/* return new node id */
 	return node.node_id;
 }
+
+LWT_ELEMID
+lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOChecks)
+{ return _lwt_ModEdgeSplit(topo, edge, pt, skipISOChecks, false, NULL); }
 
 LWT_ELEMID
 lwt_NewEdgesSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipISOChecks)
@@ -9512,6 +9550,10 @@ _lwt_SnapEdgeToExistingNode_cosnapped(LWT_TOPOLOGY *topo,
 
 	LWCOLLECTION *splitC = lwgeom_as_lwcollection(splitE);
 
+	/* An existing node supplies the Z of the cut in both halves. */
+	if (FLAGS_GET_Z(prj->flags) && FLAGS_GET_Z(splitC->flags))
+		_lwt_SetSplitNode(splitC, node->geom);
+
 	LWT_NODE_EDGES *firstNodeEdges = lwt_nodeEdges_loadFromDB(topo, edge->start_node, LWT_COL_EDGE_ALL);
 	if (!firstNodeEdges)
 	{
@@ -10778,6 +10820,7 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
  * @param edges array of ISO edges with all attributes
  * @param num number of items in edges
  * @param point the point of the new node
+ * @param use_point_z preserve explicit TopoGeo_AddPoint elevations on split edges
  * @param preOverlay restrict splitting to the interior of one off-point edge
  * @param moved if not-null will be set to 0 if the point was added
  *              w/out any snapping or 1 otherwise.
@@ -10794,6 +10837,7 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 			    LWPOINT *point,
 			    double tol,
 			    bool preOverlay,
+			    bool use_point_z,
 			    int *moved,
 			    int *numSplitEdges)
 {
@@ -11105,7 +11149,9 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 #endif
 
 		/* TODO: pass 1 as last argument (skipChecks) ? */
-		node.node_id = lwt_ModEdgeSplit(topo, edge_id, node.geom, 0);
+		double split_z;
+		bool has_z = FLAGS_GET_Z(node.geom->flags);
+		node.node_id = _lwt_ModEdgeSplit(topo, edge_id, node.geom, 0, use_point_z, has_z ? &split_z : NULL);
 		if (-1 == node.node_id)
 		{
 			/* TODO: should have invoked lwerror already, leaking memory */
@@ -11114,6 +11160,13 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 				lwfree(cosnap_ids);
 			lwerror("lwt_ModEdgeSplit failed");
 			return -1;
+		}
+		if (has_z)
+		{
+			POINT4D splitpt;
+			getPoint4d_p(node.geom->point, 0, &splitpt);
+			splitpt.z = split_z;
+			ptarray_set_point4d(node.geom->point, 0, &splitpt);
 		}
 		created++;
 		if (num > 1)
@@ -11162,6 +11215,7 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
  * @param findFace if non-zero the code will determine which face
  *        contains the given point (unless it is known to be NOT
  *        isolated)
+ * @param use_point_z preserve explicit TopoGeo_AddPoint elevations on split edges
  * @param preOverlay only repair an off-edge point before the line overlay
  * @param moved if not-null will be set to 0 if the point was added
  *              w/out any snapping or 1 otherwise.
@@ -11175,6 +11229,7 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	      double edgeTol,
 	      int findFace,
 	      bool preOverlay,
+	      bool use_point_z,
 	      int *moved,
 	      int *numSplitEdges)
 {
@@ -11282,7 +11337,8 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " edges", edgeTol, num);
 	if (num)
 	{
-		id = _lwt_SplitAllEdgesToNewNode(topo, edges, num, point, edgeTol, preOverlay, moved, numSplitEdges);
+		id = _lwt_SplitAllEdgesToNewNode(
+		    topo, edges, num, point, edgeTol, preOverlay, use_point_z, moved, numSplitEdges);
 		_lwt_release_edges(edges, num);
 	}
 
@@ -11307,7 +11363,7 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 
 LWT_ELEMID
 lwt_AddPoint(LWT_TOPOLOGY *topo, LWPOINT *point, double tol)
-{ return _lwt_AddPoint(topo, point, tol, tol, 1, false, NULL, NULL); }
+{ return _lwt_AddPoint(topo, point, tol, tol, 1, false, true, NULL, NULL); }
 
 /*
  * Return the coordinate magnitude of the input segment that a noded
@@ -11726,7 +11782,7 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 	if (found)
 	{
 		id = _lwt_SplitAllEdgesToNewNode(
-		    topo, edges, found, point, best + localTol, false, moved, numSplitEdges);
+		    topo, edges, found, point, best + localTol, false, false, moved, numSplitEdges);
 	}
 	_lwt_release_edges(edges, num);
 	return id;
@@ -11924,7 +11980,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 		{
 			nodeTol = exactNodeSnap[end] ? 0.0 : localTol[end];
 			nid[end] = _lwt_AddPoint(
-			    topo, point, nodeTol, localTol[end], handleFaceSplit, false, &mm, &pointSplitEdges);
+			    topo, point, nodeTol, localTol[end], handleFaceSplit, false, false, &mm, &pointSplitEdges);
 		}
 		lwpoint_free(point);
 		if (nid[end] == -1)
@@ -11943,14 +11999,10 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 			 pointSplitEdges);
 	}
 
-	/*
-	  -- Added endpoints may have drifted due to tolerance, so
-	  -- we need to re-snap the edge to the new nodes before adding it
-	*/
-	if (moved)
+	/* A shared XY node supplies the edge endpoint Z even without XY drift. */
+	if (moved || FLAGS_GET_Z(edge->flags))
 	{
-
-		LWDEBUG(1, "One or both line endpoints moved by snap, updating line");
+		LWDEBUG(1, "Matching line endpoints to their nodes");
 
 		nn = nid[0] == nid[1] ? 1 : 2;
 		node = lwt_be_getNodeById(topo, nid, &nn, LWT_COL_NODE_NODE_ID | LWT_COL_NODE_GEOM);
@@ -11989,7 +12041,10 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 
 		if (nn)
 			_lwt_release_nodes(node, nn);
+	}
 
+	if (moved)
+	{
 		LWDEBUGG(1, lwline_as_lwgeom(edge), "Snapped after drifted endpoints snap");
 
 		/* node after snap (to handle collapses) */
@@ -14118,7 +14173,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		/* _lwt_AddPoint initializes its output counter; preserve earlier splits. */
 		int startSplitEdges = 0;
 		LWT_ELEMID id =
-		    _lwt_AddPoint(topo, start, nodeTol, edgeTol, handleFaceSplit, true, NULL, &startSplitEdges);
+		    _lwt_AddPoint(topo, start, nodeTol, edgeTol, handleFaceSplit, true, false, NULL, &startSplitEdges);
 		lwpoint_free(start);
 		if (id < 0)
 		{
@@ -14293,7 +14348,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		{
 			int split_edges = 0;
 			LWT_ELEMID id = _lwt_AddPoint(
-			    topo, repair_vertices[i], tol, tol, handleFaceSplit, true, NULL, &split_edges);
+			    topo, repair_vertices[i], tol, tol, handleFaceSplit, true, false, NULL, &split_edges);
 			if (id < 0)
 			{
 				for (; i < repair_count; i++)

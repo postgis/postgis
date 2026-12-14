@@ -112,6 +112,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_robust.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_6122.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_5990_5840.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_3787.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_5786.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint_merge_edges.sql \
