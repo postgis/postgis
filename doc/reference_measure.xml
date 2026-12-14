@@ -163,7 +163,7 @@ FROM (
 FROM ST_Dump('TIN Z (
     ((0 0 0,4 0 0,0 4 0,0 0 0)),
     ((0 0 0,0 4 0,-4 0 4,0 0 0)),
-    ((4 0 0,0 0 0,4 0 4,4 0 0)))'::geometry)
+    ((4 0 0,0 0 0,4 0 -3,4 0 0)))'::geometry)
 ORDER BY path;</programlisting>
 <screen xml:id="ST_3DSlope_tin" role="visual-primary text-primary"> face | slope
 ------+-------
@@ -171,15 +171,23 @@ ORDER BY path;</programlisting>
     2 |    45
     3 |    90</screen>
 
-			<para>A line that climbs 3 units over a horizontal distance of 4 units
-			has the same slope in either direction.</para>
-<programlisting language="sql">SELECT round(degrees(ST_3DSlope('LINESTRING Z(0 0 0,4 0 3)'))::numeric, 2);</programlisting>
-<screen xml:id="ST_3DSlope_line" role="visual-primary text-primary">36.87</screen>
+			<para>A vertical triangle has a slope of 90 degrees. Its three edges
+			have different grades. The last edge descends 3 units over a horizontal
+			distance of 4 units.</para>
+<programlisting language="sql">SELECT path[2] AS edge,
+       round(degrees(ST_3DSlope(geom))::numeric, 2) AS slope
+FROM ST_DumpSegments('TRIANGLE Z ((0 0 0,4 0 0,4 0 3,0 0 0))'::geometry)
+ORDER BY path;</programlisting>
+<screen xml:id="ST_3DSlope_edges" role="visual-primary text-primary"> edge | slope
+------+-------
+    1 |  0.00
+    2 | 90.00
+    3 | 36.87</screen>
 		</refsection>
 
 		<refsection>
 			<title>See Also</title>
-			<para><xref linkend="ST_Dump"/>, <xref linkend="ST_Azimuth"/>, <xref linkend="CG_3DArea"/></para>
+			<para><xref linkend="ST_Dump"/>, <xref linkend="ST_DumpSegments"/>, <xref linkend="ST_Azimuth"/>, <xref linkend="CG_3DArea"/></para>
 		</refsection>
 	</refentry>
 

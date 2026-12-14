@@ -18,7 +18,7 @@ SELECT 'ST_3DSlope_tin', round(ST_3DSlope('TIN Z(((0 0 0,1 0 1,0 1 0,0 0 0)),((1
 WITH terrain(g) AS (VALUES ('TIN Z (
     ((0 0 0,4 0 0,0 4 0,0 0 0)),
     ((0 0 0,0 4 0,-4 0 4,0 0 0)),
-    ((4 0 0,0 0 0,4 0 4,4 0 0)))'::geometry))
+    ((4 0 0,0 0 0,4 0 -3,4 0 0)))'::geometry))
 SELECT 'ST_3DSlope_facets', ST_3DSlope(g) IS NULL,
        ARRAY(SELECT round(degrees(ST_3DSlope(geom))) FROM ST_Dump(g) ORDER BY path)
 FROM terrain;
