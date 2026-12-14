@@ -82,6 +82,7 @@ RASTER_TEST_BANDPROPS = \
 	$(top_srcdir)/raster/test/regress/rt_histogram \
 	$(top_srcdir)/raster/test/regress/rt_quantile \
 	$(top_srcdir)/raster/test/regress/rt_valuecount \
+	$(top_srcdir)/raster/test/regress/rt_valuecountagg \
 	$(top_srcdir)/raster/test/regress/rt_valuepercent \
 	$(top_srcdir)/raster/test/regress/rt_bandmetadata \
 	$(top_srcdir)/raster/test/regress/rt_pixelvalue \

@@ -911,6 +911,17 @@ double rt_coverage_sum(const rt_coverage_moments *coverage);
 double rt_coverage_mean(const rt_coverage_moments *coverage);
 double rt_coverage_stddev(const rt_coverage_moments *coverage, bool sampled);
 
+/* Fractional rank digits are exact binary weights for interpolation. */
+typedef struct {
+	uint64_t index;
+	uint32_t nparts;
+	double parts[5];
+} rt_quantile_rank;
+
+rt_quantile_rank rt_coverage_quantile_rank(uint64_t last, double probability);
+double rt_coverage_fraction(uint64_t count, uint64_t total);
+uint32_t rt_histogram_bin_count(uint64_t count);
+
 /**
  * Count the distribution of data
  *

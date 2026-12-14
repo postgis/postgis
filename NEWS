@@ -220,6 +220,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #1267, Add ST_ResampleToGrid to match an exact raster grid
           (reported by serveralex, Bryce L. Nordgren; fixed by
           Darafei Praliaskouski)
+ - #1048, #2566, GT-1344, Add ST_ValueCountAgg, ST_HistogramAgg and
+          ST_QuantileAgg for selected tiles, with optional histogram bin edges
+          and quantile probabilities
+          (reported by Pierre Racine, Bborie Park; fixed by
+          Darafei Praliaskouski)
 
 * Performance *
 

@@ -603,12 +603,44 @@ test_quantile_input_bounds(void)
 	cu_free_raster(raster);
 }
 
+/* #1048, #2566: exercise bigint populations without allocating the tiles. */
+static void
+test_distribution_counts(void)
+{
+	const uint64_t quarter = UINT64_C(12384898975268867);
+	const uint64_t boundary = 3 * quarter - 1;
+	const uint64_t last = 4 * quarter - 1;
+	rt_quantile_rank rank = rt_coverage_quantile_rank(last, 0.75);
+
+	CU_ASSERT_EQUAL(rank.index, boundary);
+	CU_ASSERT_EQUAL_FATAL(rank.nparts, 1);
+	CU_ASSERT_EQUAL(rank.parts[0], 0.25);
+	CU_ASSERT_EQUAL(rt_coverage_quantile_rank(last, nextafter(0.75, 0)).index, boundary - 6);
+	CU_ASSERT_EQUAL(rt_coverage_quantile_rank(last, nextafter(0.75, 1)).index, boundary + 5);
+	CU_ASSERT_EQUAL(rt_coverage_quantile_rank(INT64_MAX - 1, 1).index, INT64_MAX - 1);
+	CU_ASSERT_EQUAL(rt_coverage_fraction(3 * quarter, 4 * quarter), 0.75);
+	CU_ASSERT_EQUAL(rt_coverage_fraction(quarter, 4 * quarter), 0.25);
+	CU_ASSERT_EQUAL(rt_coverage_fraction(0, 0), 0);
+	CU_ASSERT_EQUAL(rt_coverage_fraction(262142, 262143), 0x1.ffff7fffdffffp-1);
+
+	CU_ASSERT_EQUAL(rt_histogram_bin_count(25), 5);
+	CU_ASSERT_EQUAL(rt_histogram_bin_count(30), 6);
+	for (uint32_t i = 5; i <= 62; i++)
+	{
+		uint64_t n = UINT64_C(1) << i;
+		CU_ASSERT_EQUAL(rt_histogram_bin_count(n - 1), i + 1);
+		CU_ASSERT_EQUAL(rt_histogram_bin_count(n), i + 1);
+		CU_ASSERT_EQUAL(rt_histogram_bin_count(n + 1), i + 2);
+	}
+}
+
 /* register tests */
 void band_stats_suite_setup(void);
 void band_stats_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("band_stats", NULL, NULL);
 	PG_ADD_TEST(suite, test_band_stats);
+	PG_ADD_TEST(suite, test_distribution_counts);
 	PG_ADD_TEST(suite, test_quantile_input_bounds);
 	PG_ADD_TEST(suite, test_histogram_bin_initialization_bounds);
 	PG_ADD_TEST(suite, test_band_stats_small_sample_wide_raster);

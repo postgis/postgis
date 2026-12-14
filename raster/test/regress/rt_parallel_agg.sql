@@ -177,6 +177,31 @@ SELECT 'full_nodata_parallel', (s).count = 80000, (s).sum = 80000,
 	(s).min = 0, (s).max = 3
 FROM (SELECT ST_SummaryStatsAgg(rast, 1, FALSE, 1) s
 	FROM raster_parallel_sample_test) r;
+
+-- Half the tiles are entirely NoData. Compare an explicit search list,
+-- nonuniform bin edges and out-of-order quantiles after partial aggregation.
+CREATE TEMP VIEW raster_distributions AS
+SELECT ST_ValueCountAgg(rast, 1, false, ARRAY[0, 3, 4]::float8[]) AS freq,
+	ST_HistogramAgg(rast, 1, false, ARRAY[0, 1, 3]::float8[]) AS bins,
+	ST_QuantileAgg(rast, 1, false, ARRAY[1, 0.5, 0]::float8[]) AS ranks,
+	ST_ValueCountAgg(rast, 1, false,
+		CASE WHEN id % 2 = 1 THEN ARRAY[0, 1, 4]::float8[] END) AS mixed
+FROM raster_parallel_sample_test;
+
+SELECT 'distribution_plan', qnodes('SELECT * FROM raster_distributions');
+CREATE TEMP TABLE distribution_parallel AS SELECT * FROM raster_distributions;
+SET max_parallel_workers_per_gather = 0;
+SELECT 'distribution_results', p.freq = s.freq, p.bins = s.bins, p.ranks = s.ranks,
+	(p.freq[1]).count, (p.freq[2]).percent, (p.freq[3]).count,
+	(p.bins[1]).count, (p.bins[2]).count,
+	(p.ranks[1]).value, (p.ranks[2]).value, (p.ranks[3]).value
+FROM distribution_parallel p, raster_distributions s;
+SELECT 'distribution_mixed', p.mixed = s.mixed,
+	ARRAY(SELECT value FROM unnest(p.mixed)), ARRAY(SELECT count FROM unnest(p.mixed))
+FROM distribution_parallel p, raster_distributions s;
+DROP TABLE distribution_parallel;
+DROP VIEW raster_distributions;
+
 DROP TABLE raster_parallel_sample_test;
 
 RESET client_min_messages;
