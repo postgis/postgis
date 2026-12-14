@@ -1,7 +1,7 @@
 ERROR:  abs(Point index) out of range (-)(0..2)
 LINESTRING(0 0,1 1,9 9)
 ERROR:  abs(Point index) out of range (-)(0..2)
-ERROR:  First argument must be a LINESTRING
+ERROR:  First argument must be a LINESTRING, CIRCULARSTRING or COMPOUNDCURVE
 ERROR:  Third argument must be a POINT
 LINESTRING(90 91 92,1 1 1,2 2 2)
 LINESTRINGM(0 0 0,90 91 92,2 2 2)
@@ -13,3 +13,28 @@ LINESTRING(0 0 0 0,90 91 0 92,2 2 2 2,4 4 4 4)
 LINESTRING(90 91 92 93,1 1 1 1,2 2 2 2,4 4 4 4)
 #5319|0102000020E610000005000000000000000000F07F000000000000F07F00000000000000000000000000000000000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F
 #5610|linestring z (1 2 nan,3 4 10,5 6 nan)
+#6154.arc|SRID=4326;CIRCULARSTRING(0 0,2 4,4 0)|4
+#6154.arc-zm|CIRCULARSTRING ZM (0 0 1 2,2 2 3 4,5 0 7 8)
+#6154.join|COMPOUNDCURVE M ((0 0 1,1 -1 9),CIRCULARSTRING M (1 -1 9,2 1 3,3 0 4),(3 0 4,4 0 5))|t|COMPOUNDCURVE M ((0 0 1,1 0 2),CIRCULARSTRING M (1 0 2,2 1 3,3 -1 10),(3 -1 10,4 0 5))|COMPOUNDCURVE M ((0 0 1,1 0 2),CIRCULARSTRING M (1 0 2,2 1 3,3 0 4),(3 0 4,5 0 11))
+#6154.line|LINESTRING(0 0,4 5,2 2)
+ERROR:  Line has no points
+ERROR:  Line has no points
+ERROR:  abs(Point index) out of range (-)(0..2)
+ERROR:  abs(Point index) out of range (-)(0..4)
+#6154.nurbs-neighbor|t
+#6154.arc-box-collinear|4|-100|0|t
+#6154.arc-box-zm|4|0|100|t
+#6154.compound-box-zm|5|0|100|t
+#6154.keys|t|t|t
+#6154.nurbs-next|t
+#6154.nurbs-prev|t
+ERROR:  ST_SetPoint requires finite coordinates at a compound curve join
+ERROR:  ST_SetPoint requires finite coordinates at a compound curve join
+#6154.nurbs-clamped|t|t|t|t
+#6154.nurbs-weighted-join|t|t|t|t
+#6154.nurbs-control|POINT(2 9)|t
+#6154.nurbs-zero-span|POINT(0 9)|t
+ERROR:  ST_SetPoint would disconnect a NURBS compound curve join
+ERROR:  ST_SetPoint would disconnect a NURBS compound curve join
+ERROR:  ST_SetPoint requires a non-empty replacement point
+ERROR:  ST_SetPoint requires finite NURBS control point coordinates

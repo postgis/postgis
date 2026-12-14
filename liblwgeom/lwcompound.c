@@ -86,8 +86,6 @@ lwcompound_points_equal(const POINT4D *a, const POINT4D *b, int hasz)
 int
 lwcompound_is_closed(const LWCOMPOUND *compound)
 {
-	POINT4D pt_start, pt_end;
-
 	int hasz = lwgeom_has_z(lwcompound_as_lwgeom(compound));
 	if (lwgeom_is_empty(lwcompound_as_lwgeom(compound)))
 		return LW_FALSE;
@@ -100,11 +98,17 @@ lwcompound_is_closed(const LWCOMPOUND *compound)
 	if (!lwcompound_is_valid(compound))
 		return LW_FALSE;
 
-	if (lwgeom_startpoint(compound->geoms[0], &pt_start) == LW_FAILURE ||
-	    lwcompound_curve_endpoint(compound->geoms[compound->ngeoms-1], &pt_end) == LW_FAILURE)
-		return LW_FALSE;
+	return lwcompound_curves_are_connected(compound->geoms[compound->ngeoms - 1], compound->geoms[0], hasz);
+}
 
-	return lwcompound_points_equal(&pt_start, &pt_end, hasz);
+bool
+lwcompound_curves_are_connected(const LWGEOM *left, const LWGEOM *right, int hasz)
+{
+	POINT4D start, end;
+
+	/* Empty components cannot join another curve. */
+	return lwcompound_curve_endpoint(left, &end) == LW_SUCCESS && lwgeom_startpoint(right, &start) == LW_SUCCESS &&
+	       lwcompound_points_equal(&start, &end, hasz);
 }
 
 int
@@ -121,19 +125,7 @@ lwcompound_is_valid(const LWCOMPOUND *compound)
 	/* Check internal connectivity between components */
 	for (uint32_t i = 1; i < compound->ngeoms; i++)
 	{
-		POINT4D pt_start, pt_end;
-		const LWGEOM *geom_start = compound->geoms[i];
-		const LWGEOM *geom_end = compound->geoms[i-1];
-
-		/* Empty cannot be a compound component, because it joins nothing */
-		if (lwgeom_is_empty(geom_start) || lwgeom_is_empty(geom_end))
-			return LW_FALSE;
-
-		if (lwgeom_startpoint(geom_start, &pt_start) == LW_FAILURE ||
-		    lwcompound_curve_endpoint(geom_end, &pt_end) == LW_FAILURE)
-			return LW_FALSE;
-
-		if (!lwcompound_points_equal(&pt_start, &pt_end, hasz))
+		if (!lwcompound_curves_are_connected(compound->geoms[i - 1], compound->geoms[i], hasz))
 			return LW_FALSE;
 	}
 

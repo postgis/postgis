@@ -467,6 +467,21 @@ lwnurbscurve_find_span(uint32_t degree, double u, const double *knots, uint32_t 
 	return mid;
 }
 
+/* Clamped NURBS interpolate their end control points over nonzero end spans. */
+bool
+lwnurbscurve_endpoint_is_control_point(const LWNURBSCURVE *curve, bool at_end)
+{
+	const double *knots = curve->knots;
+	if (!knots)
+		return true; /* Implicit knots are uniformly clamped. */
+
+	uint32_t npoints = curve->points->npoints;
+	if (at_end)
+		return knots[npoints] == knots[curve->nknots - 1] && knots[npoints - 1] < knots[npoints];
+	uint32_t degree = curve->degree;
+	return knots[0] == knots[degree] && knots[degree] < knots[degree + 1];
+}
+
 /**
  * Evaluates a NURBS curve at parameter t using De Boor's algorithm.
  *
@@ -507,13 +522,22 @@ lwnurbscurve_evaluate(const LWNURBSCURVE *curve, double t)
 	hasm = FLAGS_GET_M(curve->flags);
 	degree = curve->degree;
 
-	/* Clamp normalized parameter t to [0,1]. Endpoints are still evaluated
-	 * against the knot vector, since unclamped NURBS do not generally pass
-	 * through their first or last control point. */
+	/* Clamp normalized parameter t to [0,1]. */
 	if (t < 0.0)
 		t = 0.0;
 	else if (t > 1.0)
 		t = 1.0;
+
+	/* At a clamped endpoint, return the stored coordinate exactly. A round
+	 * trip through homogeneous coordinates can move it by an ulp and make
+	 * a compound curve appear disconnected. */
+	bool at_end = t == 1.0;
+	if ((t == 0.0 || at_end) && lwnurbscurve_endpoint_is_control_point(curve, at_end))
+	{
+		uint32_t index = at_end ? curve->points->npoints - 1 : 0;
+		getPoint4d_p(curve->points, index, &result);
+		return lwpoint_make(curve->srid, hasz, hasm, &result);
+	}
 
 	/* Get knot vector for evaluation */
 	knots = lwnurbscurve_get_or_generate_knots(curve, &nknots);

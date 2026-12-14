@@ -84,6 +84,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4865, GT-407, GH-1003, [topology] Add PointOnSurface for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #6154, GT-1336, ST_SetPoint supports CIRCULARSTRING and COMPOUNDCURVE
+          including NURBS components
+          (reported by cymed; fixed by Darafei Praliaskouski)
  - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2310, GT-1211, #2311, #2312, GH-1091, [raster] Focal statistics with
@@ -345,6 +348,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #6095, GT-1432, [topology] Snap lines to isolated nodes with an unknown
           containing face (reported by Lars Aksel Opsahl; fixed by Darafei
           Praliaskouski)
+ - GT-1336, Include the middle control point in circular arc Z and M bounds.
+          Refresh cached boxes on affected rows with
+          postgis_addbbox(postgis_dropbbox(geom))
+          (Darafei Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)

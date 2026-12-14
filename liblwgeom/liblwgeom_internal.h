@@ -442,6 +442,7 @@ LWLINE *lwline_clone_deep(const LWLINE *lwgeom);
 LWPOLY *lwpoly_clone_deep(const LWPOLY *lwgeom);
 LWCOLLECTION *lwcollection_clone_deep(const LWCOLLECTION *lwgeom);
 LWNURBSCURVE *lwnurbscurve_clone_deep(const LWNURBSCURVE *curve);
+bool lwnurbscurve_endpoint_is_control_point(const LWNURBSCURVE *curve, bool at_end);
 double *lwnurbscurve_get_or_generate_knots(const LWNURBSCURVE *curve, uint32_t *nknots_out);
 GBOX *gbox_clone(const GBOX *gbox);
 
@@ -514,6 +515,7 @@ int lwpoly_is_closed(const LWPOLY *poly);
 int lwcircstring_is_closed(const LWCIRCSTRING *curve);
 int lwcompound_is_closed(const LWCOMPOUND *curve);
 int lwcompound_is_valid(const LWCOMPOUND *curve);
+bool lwcompound_curves_are_connected(const LWGEOM *left, const LWGEOM *right, int hasz);
 int lwpsurface_is_closed(const LWPSURFACE *psurface);
 int lwtin_is_closed(const LWTIN *tin);
 
