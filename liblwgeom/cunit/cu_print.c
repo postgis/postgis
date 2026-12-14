@@ -9,6 +9,7 @@
  *
  **********************************************************************/
 
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +59,509 @@ test_lwpoint_to_latlon_assert_error(char *point_wkt, const char *format)
 		cu_error_msg_reset();
 	}
 	lwpoint_free(test_point);
+}
+
+static void
+test_lwpoint_from_latlon_assert(const char *input, double expected_x, double expected_y)
+{
+	LWPOINT *actual;
+	POINT2D pt;
+
+	cu_error_msg_reset();
+	actual = lwpoint_from_latlon(input);
+	if (0 != strlen(cu_error_msg))
+	{
+		printf("\nAssert failed:\n\tInput [%s] generated an error: %s\n", input, cu_error_msg);
+		CU_FAIL();
+		return;
+	}
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(actual);
+	CU_ASSERT_EQUAL(actual->srid, 4326);
+	lwpoint_getPoint2d_p(actual, &pt);
+	CU_ASSERT_DOUBLE_EQUAL(pt.x, expected_x, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(pt.y, expected_y, 1e-9);
+	lwpoint_free(actual);
+}
+
+static void
+test_lwpoint_from_latlon_parts_assert(const char *lat, const char *lon, double expected_x, double expected_y)
+{
+	LWPOINT *actual;
+	POINT2D pt;
+
+	cu_error_msg_reset();
+	actual = lwpoint_from_latlon_parts(lat, lon);
+	if (0 != strlen(cu_error_msg))
+	{
+		printf("\nAssert failed:\n\tInput [%s] [%s] generated an error: %s\n", lat, lon, cu_error_msg);
+		CU_FAIL();
+		return;
+	}
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(actual);
+	CU_ASSERT_EQUAL(actual->srid, 4326);
+	lwpoint_getPoint2d_p(actual, &pt);
+	CU_ASSERT_DOUBLE_EQUAL(pt.x, expected_x, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(pt.y, expected_y, 1e-9);
+	lwpoint_free(actual);
+}
+
+static void
+test_lwpoint_from_latlon_assert_error(const char *input)
+{
+	LWPOINT *actual;
+
+	cu_error_msg_reset();
+	actual = lwpoint_from_latlon(input);
+	CU_ASSERT_PTR_NULL(actual);
+	lwpoint_free(actual);
+	if (0 == strlen(cu_error_msg))
+	{
+		printf("\nAssert failed:\n\tInput [%s] did not generate an error.\n", input);
+		CU_FAIL();
+	}
+	else
+		cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_from_latlon_parts_assert_error(const char *lat, const char *lon)
+{
+	LWPOINT *actual;
+
+	cu_error_msg_reset();
+	actual = lwpoint_from_latlon_parts(lat, lon);
+	CU_ASSERT_PTR_NULL(actual);
+	lwpoint_free(actual);
+	if (0 == strlen(cu_error_msg))
+	{
+		printf("\nAssert failed:\n\tInput [%s] [%s] did not generate an error.\n", lat, lon);
+		CU_FAIL();
+	}
+	else
+		cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_from_latlon_template(void)
+{
+	POINT2D pt;
+	LWPOINT *point;
+	cu_error_msg_reset();
+	point = lwpoint_from_latlon_template("4812.2321 12043.1234", NULL, "DDMM.MMMM");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_DOUBLE_EQUAL(pt.x, 120 + 43.1234 / 60, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(pt.y, 48 + 12.2321 / 60, 1e-9);
+	lwpoint_free(point);
+	point = lwpoint_from_latlon_template("481232.132", "1202314.123", "DDMMSS.SSS");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_DOUBLE_EQUAL(pt.x, 120 + 23.0 / 60 + 14.123 / 3600, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(pt.y, 48 + 12.0 / 60 + 32.132 / 3600, 1e-9);
+	lwpoint_free(point);
+	point = lwpoint_make2d(4326, -171.42857142857142, -85.71428571428571);
+	char *formatted = lwpoint_to_latlon(point, "D.DDDDDDDDDDDDDDDC");
+	lwpoint_free(point);
+	point = lwpoint_from_latlon_template(formatted, NULL, "D.DDDDDDDDDDDDDDDC");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_EQUAL(pt.x, -171.42857142857142);
+	CU_ASSERT_EQUAL(pt.y, -85.71428571428571);
+	lwpoint_free(point);
+	lwfree(formatted);
+	point = lwpoint_make2d(4326, 40.125, 0.0632);
+	formatted = lwpoint_to_latlon(point, "D°M.MMMMMMMMMMMMMMM'C");
+	lwpoint_free(point);
+	point = lwpoint_from_latlon_template(formatted, NULL, "D°M.MMMMMMMMMMMMMMM'C");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_EQUAL(pt.y, 0.0632);
+	lwpoint_free(point);
+	lwfree(formatted);
+	point = lwpoint_from_latlon_template(
+	    "0°31'0.000000000000000\"N 40°7'30.000000000000000\"E", NULL, "D°M'S.SSSSSSSSSSSSSSS\"C");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_EQUAL(pt.y, 31.0 / 60);
+	CU_ASSERT_EQUAL(pt.x, 40.125);
+	lwpoint_free(point);
+	/* At whole minutes, binary rounding can leave 60 printed seconds.
+	 * Both axes must reproduce the exact output, including the sign. */
+	const char *boundary_format = "D°M'S.SSSSSSSSSS\"C";
+	point = lwpoint_make2d(4326, -61.0 / 60, 61.0 / 60);
+	formatted = lwpoint_to_latlon(point, boundary_format);
+	lwpoint_free(point);
+	point = lwpoint_from_latlon_template(formatted, NULL, boundary_format);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_EQUAL(pt.x, -61.0 / 60);
+	CU_ASSERT_EQUAL(pt.y, 61.0 / 60);
+	char *again = lwpoint_to_latlon(point, boundary_format);
+	CU_ASSERT_STRING_EQUAL(again, formatted);
+	lwfree(again);
+	lwfree(formatted);
+	lwpoint_free(point);
+	point = lwpoint_from_latlon_template("10123.456 000.000", NULL, "DMSS.SSS");
+	CU_ASSERT_PTR_NULL(point);
+	CU_ASSERT(strlen(cu_error_msg) > 0);
+	cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_from_latlon_precise_seconds(void)
+{
+	/* Adding minutes and seconds separately can round the longitude down.
+	 * The latitude needs the adjacent double even with nested division. */
+	const char *format = "D°M'S.SSSSSSSSSSSS\"C";
+	LWPOINT *input = lwpoint_make2d(4326, -5.649548890570687, 1.784207366782544);
+	char *text = lwpoint_to_latlon(input, format);
+	LWPOINT *parsed = lwpoint_from_latlon_template(text, NULL, format);
+	CU_ASSERT_PTR_NOT_NULL(parsed);
+	if (parsed)
+	{
+		char *roundtrip = lwpoint_to_latlon(parsed, format);
+		CU_ASSERT_STRING_EQUAL(roundtrip, text);
+		lwfree(roundtrip);
+		lwpoint_free(parsed);
+	}
+	lwfree(text);
+	lwpoint_free(input);
+	cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_from_latlon_locale(void)
+{
+	char *saved = strdup(setlocale(LC_NUMERIC, NULL));
+	if (setlocale(LC_NUMERIC, "be_BY.utf8"))
+	{
+		LWPOINT *original = lwpoint_make2d(4326, 45.123456789, -12.345678901);
+		char *text = lwpoint_to_latlon(original, "D.DDDDDDDDDC");
+		LWPOINT *parsed = lwpoint_from_latlon_template(text, NULL, "D.DDDDDDDDDC");
+		POINT2D pt;
+		CU_ASSERT_PTR_NOT_NULL(parsed);
+		if (parsed)
+		{
+			lwpoint_getPoint2d_p(parsed, &pt);
+			CU_ASSERT_DOUBLE_EQUAL(pt.x, 45.123456789, 1e-9);
+			CU_ASSERT_DOUBLE_EQUAL(pt.y, -12.345678901, 1e-9);
+			lwpoint_free(parsed);
+		}
+		lwfree(text);
+		lwpoint_free(original);
+	}
+	setlocale(LC_NUMERIC, saved);
+	free(saved);
+}
+
+static void
+test_lwpoint_from_latlon(void)
+{
+	test_lwpoint_from_latlon_assert(
+	    "31\xC2\xB0"
+	    "55'12.000\"N 98\xC2\xB0"
+	    "58'48.000\"W",
+	    -98.98,
+	    31.92);
+	test_lwpoint_from_latlon_parts_assert(
+	    "31\xC2\xB0"
+	    "55'12.000\"N",
+	    "98\xC2\xB0"
+	    "58'48.000\"W",
+	    -98.98,
+	    31.92);
+	test_lwpoint_from_latlon_assert(
+	    "the coordinates were 122\xC2\xB0"
+	    "36'52.5\" W and 32\xC2\xB0"
+	    "18'23.1\" N",
+	    -122.614583333333,
+	    32.306416666667);
+	test_lwpoint_from_latlon_assert("+32.30642, -122.61458", -122.61458, 32.30642);
+	test_lwpoint_from_latlon_assert("N40:26:46.302 W079:58:55.903", -79.982195277778, 40.446195);
+	test_lwpoint_from_latlon_assert("-0°-0'-0.000\"N 30°0'0.000\"E", 30, 0);
+	test_lwpoint_from_latlon_assert_error("-0°-0'-1.000\"N 30°0'0.000\"E");
+	test_lwpoint_from_latlon_assert_error("-1°-0'-0.000\"N 30°0'0.000\"E");
+	test_lwpoint_from_latlon_assert_error("N32°23′45 and 12W");
+	test_lwpoint_from_latlon_assert_error("N32 degrees 23 minutes 45 and 12W");
+	test_lwpoint_from_latlon_assert_error("N32 23 45 | 12W");
+	test_lwpoint_from_latlon_assert("N32°23′45 and 12°30′00W", -12.5, 32.395833333333);
+	test_lwpoint_from_latlon_assert("0 0 -0 30", -0.5, 0.0);
+	test_lwpoint_from_latlon_parts_assert(
+	    "-0\xC2\xB0"
+	    "30'",
+	    "-0\xC2\xB0"
+	    "30'",
+	    -0.5,
+	    -0.5);
+	test_lwpoint_from_latlon_assert("N40 79W", -79.0, 40.0);
+	test_lwpoint_from_latlon_assert("N40 26 46.302 079 58 55.903W", -79.982195277778, 40.446195);
+	test_lwpoint_from_latlon_assert("122:36:52.5W N32:18:23.1", -122.614583333333, 32.306416666667);
+	test_lwpoint_from_latlon_assert("44 8.156, -72 16.194", -72.2699, 44.135933333333);
+	test_lwpoint_from_latlon_assert("32 18.385N 122 36.875W", -122.614583333333, 32.306416666667);
+	test_lwpoint_from_latlon_assert("+32N -12W", -12.0, 32.0);
+	test_lwpoint_from_latlon_assert_error("+32S 12E");
+	test_lwpoint_from_latlon_parts_assert_error("32N", "W+12");
+	test_lwpoint_from_latlon_assert_error("-32N 12E");
+	test_lwpoint_from_latlon_assert("32,12", 12.0, 32.0);
+	test_lwpoint_from_latlon_assert_error("32,5 12,5");
+	test_lwpoint_from_latlon_parts_assert_error("32,5", "12,5");
+	test_lwpoint_from_latlon_assert_error("southern latitude 40° and western longitude 79°");
+	test_lwpoint_from_latlon_parts_assert_error("southern latitude 40°", "western longitude 79°");
+	test_lwpoint_from_latlon_parts_assert_error("40°N", "occidental 79°");
+	test_lwpoint_from_latlon_assert_error("40 cities 79 towns");
+	test_lwpoint_from_latlon_assert_error("longitude 40 and latitude 79");
+	test_lwpoint_from_latlon_assert("latitude 40 and longitude 79", 79, 40);
+	test_lwpoint_from_latlon_assert("S latitude 40° and W longitude 79°", -79, -40);
+	test_lwpoint_from_latlon_assert("LATITUDE 40S LONGITUDE 79W", -79, -40);
+	/* Seconds cannot take the place of minutes or degrees. */
+	test_lwpoint_from_latlon_assert_error("40 degrees 30 arcseconds S, 79 degrees 15 arcseconds W");
+	test_lwpoint_from_latlon_parts_assert_error("40°30 秒 S", "79°15 秒 W");
+	test_lwpoint_from_latlon_assert_error("79°15 arcsec W, 40°30 arcsec S");
+	test_lwpoint_from_latlon_assert_error("30 arcseconds S, 15 arcseconds W");
+	test_lwpoint_from_latlon_assert_error("40°30′15 分 S, 79°15′30 分 W");
+	test_lwpoint_from_latlon_assert_error("40°30 segundos S, 79°15 segundos W");
+	test_lwpoint_from_latlon_parts_assert_error("S40°30 unknown", "W79°15 unknown");
+	test_lwpoint_from_latlon_assert_error("40°30′15″S 经, 79°15′30″W 纬");
+	test_lwpoint_from_latlon_assert("40°30 arcminutes S, 79°15 arcminutes W", -79.25, -40.5);
+	test_lwpoint_from_latlon_assert(
+	    "40°0′30 arcseconds S, 79°0′15 arcseconds W", -79 - 15.0 / 3600, -40 - 30.0 / 3600);
+	test_lwpoint_from_latlon_parts_assert(
+	    "40°0 分 30 秒 S", "79°0 分 15 秒 W", -79 - 15.0 / 3600, -40 - 30.0 / 3600);
+	test_lwpoint_from_latlon_assert("79°0′15 秒 W, 40°0′30 秒 S", -79 - 15.0 / 3600, -40 - 30.0 / 3600);
+	test_lwpoint_from_latlon_assert_error("32 South, 12 WEST");
+	test_lwpoint_from_latlon_parts_assert_error("North 32", "12 east");
+	test_lwpoint_from_latlon_assert_error("12.3.4");
+	test_lwpoint_from_latlon_assert_error("40-79");
+	test_lwpoint_from_latlon_assert_error("0030.0N 0045.0W");
+	test_lwpoint_from_latlon_assert_error("90.000000000000001N 0E");
+	test_lwpoint_from_latlon_assert_error("0N 180.000000000000001E");
+	test_lwpoint_from_latlon_assert_error("0030N 0045W");
+	test_lwpoint_from_latlon_assert_error("030:0S 045:0W");
+	test_lwpoint_from_latlon_parts_assert_error("30:0S", "0045:0W");
+	test_lwpoint_from_latlon_assert_error("40°030.000S 79°015.000W");
+	test_lwpoint_from_latlon_parts_assert_error("40°030.000S", "79°015.000W");
+	test_lwpoint_from_latlon_assert_error("79°015.000W, 40°030.000S");
+	test_lwpoint_from_latlon_assert_error("40°0′030S 79°0′015W");
+	test_lwpoint_from_latlon_assert("040°030′S 0079°015′W", -79.25, -40.5);
+	test_lwpoint_from_latlon_assert("040°00′030″S 0079°00′015″W", -79 - 15.0 / 3600, -40 - 30.0 / 3600);
+	test_lwpoint_from_latlon_assert("04:03S 005:06W", -5.1, -4.05);
+	test_lwpoint_from_latlon_assert_error(
+	    "32.5\xC2\xB0"
+	    "30' N 122.5\xC2\xB0"
+	    "30' W");
+	test_lwpoint_from_latlon_assert_error("1e2 2e2");
+	test_lwpoint_from_latlon_assert_error("1.2 3.4 5.6 7.8");
+	test_lwpoint_from_latlon_assert_error(
+	    "32\xC2\xB0"
+	    "23.45' N 122.61458\xC2\xB0"
+	    " W");
+	test_lwpoint_from_latlon_assert_error(
+	    "32.30642\xC2\xB0"
+	    " NE 122.61458\xC2\xB0"
+	    " W");
+	test_lwpoint_from_latlon_assert_error("1e2n");
+	test_lwpoint_from_latlon_assert_error("1.5e+2n");
+	test_lwpoint_from_latlon_assert_error("1e-2s");
+	test_lwpoint_from_latlon_assert_error("1e.5n");
+	test_lwpoint_from_latlon_parts_assert_error("30 15", "1e2");
+	test_lwpoint_from_latlon_parts_assert_error("40 N 30", "79 W");
+	test_lwpoint_from_latlon_parts_assert_error("40 N 30", "79 15 W");
+	test_lwpoint_from_latlon_assert_error("40 N 30");
+	/* #2564: a DMS and a degrees axis must not be read as two DM axes. */
+	test_lwpoint_from_latlon_assert("40 dS 79 dW", -79, -40);
+	test_lwpoint_from_latlon_parts_assert("40 degS", "79 degW", -79, -40);
+	test_lwpoint_from_latlon_assert("40 度S 79 度W", -79, -40);
+	test_lwpoint_from_latlon_assert("40 degreeS 79 degreeW", -79, -40);
+	test_lwpoint_from_latlon_assert("40 DEGREES 79 DEGREES", 79, 40);
+	test_lwpoint_from_latlon_assert_error("˗40.5 ˗79.25");
+	test_lwpoint_from_latlon_parts_assert_error("˗40°30′", "˗79°15′");
+	test_lwpoint_from_latlon_assert_error("˗40.5N, ˗79.25E");
+	test_lwpoint_from_latlon_parts_assert_error("˖40.5S", "˖79.25W");
+	test_lwpoint_from_latlon_assert_error("-40½° -79¼°");
+	test_lwpoint_from_latlon_assert_error("４０.5S, ７９.25W");
+	test_lwpoint_from_latlon_parts_assert_error("４０.5S", "７９.25W");
+	test_lwpoint_from_latlon_parts_assert_error("๔๐ .5S", "๗๙ .25W");
+	test_lwpoint_from_latlon_assert_error("40.5S ٤ 79.25W");
+	test_lwpoint_from_latlon_assert("-40.5 -79.25", -79.25, -40.5);
+	test_lwpoint_from_latlon_parts_assert("40˚30′S", "79度15′W", -79.25, -40.5);
+	test_lwpoint_from_latlon_assert_error("﹣40.5 ﹣79.5");
+	test_lwpoint_from_latlon_parts_assert_error("﹣40.5", "﹣79.5");
+	test_lwpoint_from_latlon_assert_error("﹣40.5N ﹣79.5E");
+	test_lwpoint_from_latlon_assert_error("40.5°Ｓ 79.5°Ｗ");
+	test_lwpoint_from_latlon_parts_assert_error("40.5°ｓ", "79.5°ｗ");
+	test_lwpoint_from_latlon_assert_error("40 oS 79 oW");
+	test_lwpoint_from_latlon_assert_error("40 OS 79 OW");
+	test_lwpoint_from_latlon_assert_error("40 os 79 ow");
+	test_lwpoint_from_latlon_assert_error("40 fooS 79 fooW");
+	test_lwpoint_from_latlon_assert_error("S40°W, 79°");
+	test_lwpoint_from_latlon_assert_error("S40°W & 79°");
+	test_lwpoint_from_latlon_assert_error("40° & W79°S");
+	test_lwpoint_from_latlon_assert_error("S40°W，79°");
+	test_lwpoint_from_latlon_assert_error("40°，W79°S");
+	test_lwpoint_from_latlon_assert_error("S40°30′W • 79°15′");
+	test_lwpoint_from_latlon_assert_error("40:30、W79:15S");
+	test_lwpoint_from_latlon_assert("S40° & W79°", -79, -40);
+	test_lwpoint_from_latlon_assert("40°W，79°S", -40, -79);
+	test_lwpoint_from_latlon_assert_error("N32 23 45:, 12W");
+	test_lwpoint_from_latlon_assert_error("N32 23 45: , 12W");
+	test_lwpoint_from_latlon_assert_error("32 23 45:, 12");
+	test_lwpoint_from_latlon_parts_assert_error("32 23", "45: , 12");
+	test_lwpoint_from_latlon_assert_error("N32 23 45: & 12W");
+	test_lwpoint_from_latlon_assert_error("40deg.30minS 79deg.15minW");
+	test_lwpoint_from_latlon_assert("40deg. 30minS 79deg. 15minW", -79.25, -40.5);
+	test_lwpoint_from_latlon_assert("S. 40°, W. 79°", -79, -40);
+	test_lwpoint_from_latlon_assert_error("40°, W79°S");
+	test_lwpoint_from_latlon_assert_error("40°, S W 79°");
+	test_lwpoint_from_latlon_assert_error("S40°30′W, 79°10′");
+	test_lwpoint_from_latlon_assert_error("40:30, S79:10W");
+	test_lwpoint_from_latlon_assert_error("S40°W and 79°");
+	test_lwpoint_from_latlon_assert_error("40° / W79°S");
+	test_lwpoint_from_latlon_assert_error("S40°W; 79°");
+	test_lwpoint_from_latlon_assert("S40°, W79°", -79, -40);
+	test_lwpoint_from_latlon_assert("40°W, 79°S", -40, -79);
+	test_lwpoint_from_latlon_assert("40 degrees, 30 minutes S, 79 degrees, 15 minutes W", -79.25, -40.5);
+	test_lwpoint_from_latlon_parts_assert_error("Sdeg. 40", "Wdeg. 79");
+	test_lwpoint_from_latlon_parts_assert_error("Sdeg: +40", "Wdeg: +79");
+	test_lwpoint_from_latlon_assert_error("SLat: 40° and WLon: 79°");
+	test_lwpoint_from_latlon_parts_assert_error("slat: 40°", "wlon: 79°");
+	test_lwpoint_from_latlon_assert_error("40° in SLat and 79° in WLon");
+	test_lwpoint_from_latlon_assert("S Lat: 40° and W Lon: 79°", -79, -40);
+	test_lwpoint_from_latlon_assert_error("40Sdeg 79Wdeg");
+	test_lwpoint_from_latlon_parts_assert_error("40Sdeg", "79Wdeg");
+	test_lwpoint_from_latlon_parts_assert_error("40sdeg", "79wdeg");
+	test_lwpoint_from_latlon_assert_error("40 Sdeg 79 Wdeg");
+	test_lwpoint_from_latlon_assert_error("40 sdeg 79 wdeg");
+	test_lwpoint_from_latlon_assert_error("40Wdeg 79Sdeg");
+	test_lwpoint_from_latlon_assert_error("+40Sdeg +79Wdeg");
+	test_lwpoint_from_latlon_assert_error("40°SLat 79°WLon");
+	test_lwpoint_from_latlon_assert_error("40°S纬 79°W经");
+	test_lwpoint_from_latlon_assert("40°S 纬 79°W 经", -79, -40);
+	test_lwpoint_from_latlon_parts_assert("40°S 緯", "79°W 經", -79, -40);
+	test_lwpoint_from_latlon_assert_error("Sdeg40 Wdeg79");
+	test_lwpoint_from_latlon_parts_assert_error("Sdeg+40", "Wdeg+79");
+	test_lwpoint_from_latlon_parts_assert_error("Sdeg .40", "Wdeg .79");
+	test_lwpoint_from_latlon_parts_assert_error("SLat 40", "WLon 79");
+	test_lwpoint_from_latlon_parts_assert_error("S纬 40", "W经 79");
+	test_lwpoint_from_latlon_parts_assert_error("LatS40", "LonW79");
+	test_lwpoint_from_latlon_assert("40degS 79degW", -79, -40);
+	test_lwpoint_from_latlon_assert("S40deg W79deg", -79, -40);
+	test_lwpoint_from_latlon_assert("40S° 79W°", -79, -40);
+	test_lwpoint_from_latlon_assert("40°S Lat 79°W Lon", -79, -40);
+	test_lwpoint_from_latlon_assert_error("40 ᵒS 79 ᵒW");
+	test_lwpoint_from_latlon_assert_error("40 ᵒW 79 ᵒS");
+	test_lwpoint_from_latlon_assert_error("40 (ᵒS) 79 (ᵒW)");
+	test_lwpoint_from_latlon_assert_error("40 (oS) 79 (oW)");
+	test_lwpoint_from_latlon_assert_error("+40 ᵒS +79 ᵒW");
+	test_lwpoint_from_latlon_parts_assert_error("40 ᵒS", "79 ᵒW");
+	test_lwpoint_from_latlon_parts_assert_error("40 degréS", "79 degréW");
+	test_lwpoint_from_latlon_parts_assert_error("40度30 分S", "79度10 分W");
+	test_lwpoint_from_latlon_assert_error("40°30′0 秒s 79°10′0 秒w");
+	test_lwpoint_from_latlon_assert("40 ᵒ S 79 ᵒ W", -79, -40);
+	test_lwpoint_from_latlon_assert("shown on the map at 40°S and 79°W", -79, -40);
+	test_lwpoint_from_latlon_assert("40°S and 79°W on the map", -79, -40);
+	test_lwpoint_from_latlon_parts_assert_error("40 oS", "79 oW");
+	test_lwpoint_from_latlon_parts_assert("40 degs", "79 deg", 79, 40);
+	test_lwpoint_from_latlon_parts_assert("40° 30 mins", "79° 10 minutes", 79 + 10.0 / 60, 40.5);
+	test_lwpoint_from_latlon_parts_assert("40° 30 minS", "79° 10 minutes", 79 + 10.0 / 60, -40.5);
+	test_lwpoint_from_latlon_assert_error("N32°23′45 ... 12W");
+	test_lwpoint_from_latlon_assert_error("N32°23′45 . and 12W");
+	test_lwpoint_from_latlon_assert_error("N32°23′45 12W");
+	test_lwpoint_from_latlon_assert("N32°23′.45 12°30′.25W", -12.500069444444444, 32.38345833333333);
+	test_lwpoint_from_latlon_assert_error("40oS 79oW");
+	test_lwpoint_from_latlon_assert_error("N32 23 45 , 12W");
+	test_lwpoint_from_latlon_assert_error("32° , 12 23 45");
+	test_lwpoint_from_latlon_assert_error("N32 23 :45 12W");
+	test_lwpoint_from_latlon_assert_error("N32 ° 23 ′ 45 ″ 12W");
+	test_lwpoint_from_latlon_assert_error("N32 23 45ʺ, 12W");
+	test_lwpoint_from_latlon_assert_error("N32 23 45 / 12W");
+	test_lwpoint_from_latlon_assert("40dS 79dW", -79, -40);
+	test_lwpoint_from_latlon_parts_assert("40dS", "79dW", -79, -40);
+	test_lwpoint_from_latlon_assert("40dW 79dS", -40, -79);
+	test_lwpoint_from_latlon_assert("40.5degS 79.5degW", -79.5, -40.5);
+	test_lwpoint_from_latlon_assert("40° 30minS, 79° 30minW", -79.5, -40.5);
+	test_lwpoint_from_latlon_assert("40° 30′ 10secS, 79° 30′ 10secW", -79.502777777778, -40.502777777778);
+	test_lwpoint_from_latlon_assert("40 degrees 79 degrees", 79, 40);
+	test_lwpoint_from_latlon_assert_error("+40dS 79dW");
+	test_lwpoint_from_latlon_assert_error("40degNE 79degSW");
+	test_lwpoint_from_latlon_assert_error("N32°23’45”, 12W");
+	test_lwpoint_from_latlon_assert_error("N32 23 45” 12W");
+	test_lwpoint_from_latlon_assert_error("32°, 12 23 45");
+	test_lwpoint_from_latlon_assert_error("32 degrees, 12 23 45");
+	test_lwpoint_from_latlon_assert_error("32 deg., 12 23 45");
+	test_lwpoint_from_latlon_assert("N32°23’45”, 12°30’0”W", -12.5, 32.395833333333);
+	test_lwpoint_from_latlon_assert_error("N32°23′45″ 12°W");
+	test_lwpoint_from_latlon_assert_error("N32:23:45 12W");
+	test_lwpoint_from_latlon_assert_error("32:23:45, 12");
+	test_lwpoint_from_latlon_assert_error("32, 12:23:45");
+	test_lwpoint_from_latlon_assert_error("N32 23 45, 12W");
+	test_lwpoint_from_latlon_assert_error("N32 degrees 23 minutes 45 seconds 12 degrees W");
+	test_lwpoint_from_latlon_assert_error("32.30642° NE 122.61458° SW");
+	test_lwpoint_from_latlon_assert_error("−32.5 −12.5");
+	test_lwpoint_from_latlon_assert("N32:23:45 12:30:00W", -12.5, 32.395833333333);
+	test_lwpoint_from_latlon_assert("N32:23 12:30W", -12.5, 32.383333333333);
+	test_lwpoint_from_latlon_assert(
+	    "2 degrees, 19 minutes, 30 seconds to the S 3 degrees, 14 minutes, 3 seconds to the W",
+	    -3.234166666667,
+	    -2.325);
+	test_lwpoint_from_latlon_assert_error("32° 12°23'45\"");
+	test_lwpoint_from_latlon_assert_error("32 23 45″ 12");
+	test_lwpoint_from_latlon_assert("N32°23′45″ 12°30′0″W", -12.5, 32.395833333333);
+	test_lwpoint_from_latlon_assert("N32°23′ 12°30′W", -12.5, 32.383333333333);
+	test_lwpoint_from_latlon_assert_error("30 -0 12 0");
+	test_lwpoint_from_latlon_assert_error(
+	    "30\xC2\xB0"
+	    "0'-0\"N 12\xC2\xB0"
+	    "0'0\"E");
+	test_lwpoint_from_latlon_assert(
+	    "90\xC2\xB0"
+	    "0'0\"N 180\xC2\xB0"
+	    "0'0\"E",
+	    180.0,
+	    90.0);
+	test_lwpoint_from_latlon_assert_error("91 0");
+	test_lwpoint_from_latlon_assert_error("0 181");
+	test_lwpoint_from_latlon_assert_error(
+	    "90\xC2\xB0"
+	    "0'0.000000003\"N 0\xC2\xB0"
+	    "0'0\"E");
+	test_lwpoint_from_latlon_assert_error(
+	    "90\xC2\xB0"
+	    "0'0.000000000000001\"N 0\xC2\xB0"
+	    "0'0\"E");
+	test_lwpoint_from_latlon_assert_error(
+	    "30\xC2\xB0"
+	    "60' 0\xC2\xB0"
+	    "0'");
+	test_lwpoint_from_latlon_assert_error(
+	    "Hauptstra\xC3\x9F"
+	    "e 12, 32 N");
+	test_lwpoint_from_latlon_assert_error(
+	    "S\xC3\xBC"
+	    "d 32, 12 W");
+	test_lwpoint_from_latlon_assert(
+	    "32\xC2\xB0 N, 12\xC2\xB0 E (Stra\xC3\x9F"
+	    "e)",
+	    12.0,
+	    32.0);
+	test_lwpoint_from_latlon_assert(
+	    "S\xC3\xBC"
+	    "d 32\xC2\xB0 N, 12\xC2\xB0 W",
+	    -12.0,
+	    32.0);
+	test_lwpoint_from_latlon_assert(
+	    "32\xC2\xB0"
+	    "15\xE2\x80\xB2"
+	    "10\xE2\x80\xB3N 12\xC2\xB0"
+	    "30\xE2\x80\xB2"
+	    "0\xE2\x80\xB3"
+	    "E",
+	    12.5,
+	    32.252777777778);
+	test_lwpoint_from_latlon_assert("Cafe\xCC\x81 32\xC2\xB0 N, 12\xC2\xB0 E", 12.0, 32.0);
+	test_lwpoint_from_latlon_assert("N\xCC\x83 32\xC2\xB0 N, 12\xC2\xB0 E", 12.0, 32.0);
+	test_lwpoint_from_latlon_assert_error("N\xCC\x83 32, 12 E");
 }
 
 /*
@@ -605,6 +1109,10 @@ print_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_oddball_formats);
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_bad_formats);
 	PG_ADD_TEST(suite, test_lwgeom_summary_nested_polygon);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon_template);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon_precise_seconds);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon_locale);
 	PG_ADD_TEST(suite, test_lwprint);
 	PG_ADD_TEST(suite, test_lwprint_roundtrip);
 	PG_ADD_TEST(suite, test_ryu_pow5factor);

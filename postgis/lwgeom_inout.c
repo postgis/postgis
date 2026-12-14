@@ -64,6 +64,7 @@ Datum parse_WKT_lwgeom(PG_FUNCTION_ARGS);
 Datum LWGEOM_recv(PG_FUNCTION_ARGS);
 Datum LWGEOM_send(PG_FUNCTION_ARGS);
 Datum LWGEOM_to_latlon(PG_FUNCTION_ARGS);
+Datum LWGEOM_from_latlon(PG_FUNCTION_ARGS);
 Datum WKBFromLWGEOM(PG_FUNCTION_ARGS);
 Datum TWKBFromLWGEOM(PG_FUNCTION_ARGS);
 Datum TWKBFromLWGEOMArray(PG_FUNCTION_ARGS);
@@ -193,6 +194,17 @@ LWGEOM_in(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(ret);
 }
 
+/* PostgreSQL may return the original buffer when no conversion is needed. */
+static char *
+pgis_convert_cstring(char *str, int source_encoding, int dest_encoding)
+{
+	char *converted =
+	    (char *)pg_do_encoding_conversion((unsigned char *)str, strlen(str), source_encoding, dest_encoding);
+	if (converted != str)
+		pfree(str);
+	return converted;
+}
+
 /*
  * LWGEOM_to_latlon(GEOMETRY, text)
  *  NOTE: Geometry must be a point.  It is assumed that the coordinates
@@ -228,7 +240,6 @@ LWGEOM_to_latlon(PG_FUNCTION_ARGS)
 
 	char *formatted_str;
 	text *formatted_text;
-	char *tmp;
 
 	/* Only supports points. */
 	uint8_t geom_type = gserialized_get_type(pg_lwgeom);
@@ -251,40 +262,62 @@ LWGEOM_to_latlon(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	format_str = text_to_cstring(format_text);
-	assert(format_str != NULL);
-
-	/* The input string supposedly will be in the database encoding,
-	   so convert to UTF-8. */
-	tmp = (char *)pg_do_encoding_conversion(
-	    (uint8_t *)format_str, strlen(format_str), GetDatabaseEncoding(), PG_UTF8);
-	assert(tmp != NULL);
-	if (tmp != format_str)
-	{
-		pfree(format_str);
-		format_str = tmp;
-	}
+	format_str = pgis_convert_cstring(text_to_cstring(format_text), GetDatabaseEncoding(), PG_UTF8);
 
 	/* Produce the formatted string. */
 	formatted_str = lwpoint_to_latlon((LWPOINT *)lwgeom, format_str);
 	assert(formatted_str != NULL);
 	pfree(format_str);
 
-	/* Convert the formatted string from UTF-8 back to database encoding. */
-	tmp = (char *)pg_do_encoding_conversion(
-	    (uint8_t *)formatted_str, strlen(formatted_str), PG_UTF8, GetDatabaseEncoding());
-	assert(tmp != NULL);
-	if (tmp != formatted_str)
-	{
-		pfree(formatted_str);
-		formatted_str = tmp;
-	}
+	formatted_str = pgis_convert_cstring(formatted_str, PG_UTF8, GetDatabaseEncoding());
 
 	/* Convert to the postgres output string type. */
 	formatted_text = cstring_to_text(formatted_str);
 	pfree(formatted_str);
 
 	PG_RETURN_POINTER(formatted_text);
+}
+
+PG_FUNCTION_INFO_V1(LWGEOM_from_latlon);
+Datum
+LWGEOM_from_latlon(PG_FUNCTION_ARGS)
+{
+	text *first_arg;
+	char *first;
+	LWPOINT *point;
+	GSERIALIZED *geom;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+	first_arg = PG_GETARG_TEXT_PP(0);
+	first = pgis_convert_cstring(text_to_cstring(first_arg), GetDatabaseEncoding(), PG_UTF8);
+
+	{
+		text *second_arg = PG_ARGISNULL(1) ? NULL : PG_GETARG_TEXT_PP(1);
+		text *format_arg = PG_ARGISNULL(2) ? NULL : PG_GETARG_TEXT_PP(2);
+		char *second = second_arg
+				   ? pgis_convert_cstring(text_to_cstring(second_arg), GetDatabaseEncoding(), PG_UTF8)
+				   : NULL;
+		char *format = format_arg
+				   ? pgis_convert_cstring(text_to_cstring(format_arg), GetDatabaseEncoding(), PG_UTF8)
+				   : NULL;
+		point = lwpoint_from_latlon_template(first, second, format);
+		if (second_arg)
+			PG_FREE_IF_COPY(second_arg, 1);
+		if (format_arg)
+			PG_FREE_IF_COPY(format_arg, 2);
+		if (second)
+			pfree(second);
+		if (format)
+			pfree(format);
+	}
+
+	geom = geometry_serialize(lwpoint_as_lwgeom(point));
+	lwpoint_free(point);
+	PG_FREE_IF_COPY(first_arg, 0);
+	pfree(first);
+
+	PG_RETURN_POINTER(geom);
 }
 
 /*

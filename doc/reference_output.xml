@@ -1147,7 +1147,10 @@ FROM dms;]]></programlisting>
 <screen role="text-primary">72°19'29.928"S 57°45'56.757"E</screen>
       </refsection>
 
-      <!-- Optionally add a "See Also" section -->
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_FromLatLonText"/></para>
+      </refsection>
   </refentry>
 
     <refentry xml:id="ST_AsMARC21">
