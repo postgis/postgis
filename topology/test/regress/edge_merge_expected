@@ -1,0 +1,84 @@
+t
+1
+2
+3
+1
+2
+3
+ERROR:  Invalid signed edge identifier 0
+ERROR:  Invalid signed edge identifier -9223372036854775808
+ERROR:  Expected one edge with id 999, found 0
+1
+1|1|1|LINESTRING(0 0,1 0,1 1,0 0)
+Topology 'edge_merge_forward' dropped
+t
+1
+2
+3
+1
+2
+3
+-1|LINESTRING(1 0,0 0,1 1,1 0)
+1|2|2|LINESTRING(1 0,1 1,0 0,1 0)
+Topology 'edge_merge_reverse' dropped
+t
+1
+2
+3
+1
+2
+3
+-1|LINESTRING(1 0,0 0,1 1,1 0)
+1|2|2|LINESTRING(1 0,1 1,0 0,1 0)
+-1|LINESTRING(1 0,0 0,1 1,1 0)
+Topology 'edge_merge_reverse_alt' dropped
+t
+1
+2
+3
+4
+1
+2
+3
+4
+5
+1
+1|1|3|LINESTRING(0 0,2 0,2 2)
+3|3|4|LINESTRING(2 2,0 2)
+4|4|1|LINESTRING(0 2,0 0)
+5|1|3|LINESTRING(0 0,2 2)
+Topology 'edge_merge_junction' dropped
+t
+1
+2
+3
+1
+2
+3
+1
+ERROR:  TopoGeom 1 in layer 1 (edge_merge_relation.f_poi.g) cannot be represented removing node 3 connecting edges 1 and 3
+1|1|2|LINESTRING(0 0,1 0)
+2|3|2|LINESTRING(1 1,1 0)
+3|3|1|LINESTRING(1 1,0 0)
+Topology 'edge_merge_relation' dropped
+t
+1
+2
+1
+2
+2
+1|1|1|LINESTRING(0 0,1 0,1 1,0 0)
+2|2|1|LINESTRING(-2 0,0 0)
+Topology 'edge_merge_loop' dropped
+t
+1
+2
+3
+1
+2
+1
+-1
+1|3|1|LINESTRING(0 0,1 1,2 0)
+1|2
+t
+Topology 'edge_merge_chain' dropped

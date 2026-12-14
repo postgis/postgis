@@ -45,6 +45,13 @@ GEOSGeometry* make_geos_segment(double x1, double y1, double x2, double y2);
 int cluster_intersecting(GEOSGeometry **geoms, uint32_t num_geoms, GEOSGeometry ***clusterGeoms, uint32_t *num_clusters);
 int union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf);
 int union_related_pairs(GEOSGeometry** geoms, uint32_t num_geoms, const char* im, UNIONFIND* uf);
+int union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHEROID *spheroid, double tolerance);
+int cluster_geography(LWGEOM **geoms,
+		      uint32_t count,
+		      const SPHEROID *spheroid,
+		      double tolerance,
+		      LWGEOM ***clusters,
+		      uint32_t *nclusters);
 int cluster_within_distance(LWGEOM **geoms, uint32_t num_geoms, double tolerance, LWGEOM ***clusterGeoms, uint32_t *num_clusters);
 int union_dbscan(LWGEOM **geoms,
 		 uint32_t num_geoms,

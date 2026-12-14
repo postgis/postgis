@@ -138,7 +138,9 @@ check-no-trailing-blanks:
 		grep -v deps/ | \
 		xargs grep -n '[[:space:]]$$'
 
-installcheck: installcheck-base installcheck-upgrade
+# These suites share the staged installation and regression database.
+installcheck: installcheck-base
+	$(MAKE) installcheck-upgrade
 
 installcheck-base:
 	# this includes packaged-extension self upgrade
@@ -319,7 +321,11 @@ endif
 
 include $(top_srcdir)/regress/runtest.mk
 
-check-regress: staged-install check-regress-deps
+# Allow CI to verify an installed extension without the staged scripts.
+ifneq ($(POSTGIS_REGRESS_SKIP_STAGED_INSTALL),1)
+check-regress: staged-install
+endif
+check-regress: check-regress-deps
 
 check-tests-enabled:
 	$(top_srcdir)/utils/check_tests_enabled.sh $(top_srcdir)

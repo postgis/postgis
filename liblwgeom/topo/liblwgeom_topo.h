@@ -1415,6 +1415,12 @@ LWT_ELEMID lwt_ModEdgeSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, in
 LWT_ELEMID lwt_NewEdgesSplit(LWT_TOPOLOGY *topo, LWT_ELEMID edge, LWPOINT *pt, int skipChecks);
 
 /**
+ * Extend a signed edge through degree-two nodes, retaining its id and
+ * direction. Stop at the starting node on a ring. Return 1 on success.
+ */
+int lwt_EdgeMerge(LWT_TOPOLOGY *topo, LWT_ELEMID signed_edge);
+
+/**
  * Merge two edges, modifying the first and deleting the second
  *
  * For ST_ModEdgeHeal

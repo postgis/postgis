@@ -517,7 +517,7 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 		double nodataval;
 		bool isoutdb;
 		char *bandpath;
-		uint8_t extbandnum;
+		uint32_t extbandnum;
 		uint64_t filesize;
 		uint64_t timestamp;
 		bool isnullband;
