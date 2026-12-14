@@ -1246,9 +1246,97 @@ FROM test;</programlisting>
     <refsection>
       <title>See Also</title>
 
-      <para><xref linkend="ST_Centroid"/></para>
+      <para><xref linkend="ST_Centroid"/>, <xref linkend="ST_GeometricMedoid"/></para>
     </refsection>
 
+    </refentry>
+
+    <refentry xml:id="ST_GeometricMedoid">
+      <refnamediv>
+        <refname>ST_GeometricMedoid</refname>
+        <refpurpose>Returns the collection member with the least total distance to the others.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_GeometricMedoid</function></funcdef>
+            <paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Returns the member of <parameter>geom</parameter> with the smallest
+        sum of distances to the other members. A nested collection counts as
+        one member.</para>
+        <para>For inputs with Z, the function measures the shortest distance
+        in XYZ, as in <xref linkend="ST_3DDistance"/>. Otherwise it measures
+        distance in XY, as in <xref linkend="ST_Distance"/>. M values do not
+        affect the choice of medoid.</para>
+        <para>The medoid is always one of the input geometries, with its original
+        dimensions and SRID. If several members tie, the first in collection
+        order wins. A single non-empty geometry is returned unchanged.</para>
+        <para>Empty members are ignored. If no non-empty geometry remains,
+        the result is <literal>NULL</literal>.</para>
+        <para>The function measures each pair once. The number of distances
+        grows quadratically with the number of members, but only one running
+        total per member is stored.</para>
+        <para>&Z_support;</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>Which of three friends should host a party to minimize the total
+        distance travelled? The medoid is the home at (2, 3). If the friends
+        can meet anywhere, <xref linkend="ST_GeometricMedian"/> finds a meeting
+        point inside the triangle. The two lines show the trips to the
+        host's home.</para>
+        <programlisting language="sql">WITH friends AS (
+  SELECT 'MULTIPOINT(0 0,4 0,2 3)'::geometry AS homes
+), meeting AS (
+  SELECT homes, ST_GeometricMedoid(homes) AS medoid,
+         ST_GeometricMedian(homes) AS median
+  FROM friends
+)
+SELECT medoid AS host, median AS meeting_point,
+       ST_Collect(ST_MakeLine(home.geom, medoid) ORDER BY home.path) AS trips
+FROM meeting CROSS JOIN LATERAL ST_DumpPoints(homes) AS home
+WHERE NOT ST_Equals(home.geom, medoid)
+GROUP BY medoid, median;</programlisting>
+        <screen xml:id="st-geometricmedoid-homes" role="visual-primary visual-overlay psql-expanded">-[ RECORD 1 ]----------------------------------
+host          | POINT(2 3)
+meeting_point | POINT(2 1.151310159524238)
+trips         | MULTILINESTRING((0 0,2 3),(4 0,2 3))</screen>
+
+        <para>Choose a site on the globe by minimizing the sum of chord
+        lengths through the Earth. Transform longitude, latitude and height
+        (EPSG:4979) to geocentric XYZ coordinates (EPSG:4978), then transform
+        the medoid back. The equatorial site is the medoid. Ignoring Z would
+        project both poles onto the same point.</para>
+        <programlisting language="sql">WITH locations AS (
+  SELECT 'SRID=4979;MULTIPOINT Z((0 90 0),(0 -90 0),(90 0 0))'::geometry AS sites
+)
+SELECT ST_Transform(
+         ST_GeometricMedoid(ST_Transform(sites, 4978)), 4979
+       ) AS medoid
+FROM locations;</programlisting>
+        <screen xml:id="st-geometricmedoid-globe" role="visual-primary visual-overlay text-primary">SRID=4979;POINT(90 0 0)</screen>
+
+        <para>Each point is closer to the line than to the other point.
+        The medoid is the entire line.</para>
+        <programlisting language="sql">WITH sample AS (
+  SELECT 'GEOMETRYCOLLECTION(POINT(0 4), POINT(8 1),
+            LINESTRING(2 1,3 3,5 2,6 4))'::geometry AS features
+)
+SELECT ST_GeometricMedoid(features) AS medoid
+FROM sample;</programlisting>
+        <screen xml:id="st-geometricmedoid-line" role="visual-primary visual-overlay">LINESTRING(2 1,3 3,5 2,6 4)</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_GeometricMedian"/>, <xref linkend="ST_Distance"/>,
+        <xref linkend="ST_3DDistance"/>, <xref linkend="ST_GeometryN"/></para>
+      </refsection>
     </refentry>
 
 	<refentry xml:id="ST_LineMerge">

@@ -91,8 +91,13 @@
             These are the minimum and maximum values of the X, Y and Z extents.
             </para>
 
-            <para><varname>box3d</varname> objects have a text representation which looks like <code>BOX3D(1 2 3,5 6 5)</code>.
-            </para>
+            <para>The text format accepts an optional SRID prefix, as in
+            <code>SRID=4326;BOX3D(1 2 3,5 6 5)</code>. If both corners omit Z,
+            their Z coordinates default to zero. Both corners must have the
+            same number of coordinates.</para>
+            <para role="changed" conformance="3.8.0">Changed: 3.8.0
+            Text input and output preserve the SRID. A box with an unknown SRID
+            still prints as <code>BOX3D(1 2 3,5 6 5)</code>.</para>
         </refsection>
 
       <refsection>

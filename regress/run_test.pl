@@ -1496,7 +1496,8 @@ sub run_dumper_test
 ##################################################################
 sub run_raster_loader_test
 {
-	my $raster_file = shift;
+	# The server reads out-db files from its own working directory.
+	my $raster_file = abs_path(shift);
 	# See if there is a custom command-line options file
 	my $opts_file = "${TEST}.opts";
 	my $custom_opts="";

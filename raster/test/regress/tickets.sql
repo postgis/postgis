@@ -202,3 +202,161 @@ FROM (
 	))).*
 ) AS md;
 COMMIT;
+-- #2310, #2311, #2312 focal statistics over wedge/annulus/circle masks
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2312', ST_Value(ST_Circle(rast, 1, 1, 'SUM', '32BF'), 3, 3)
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2311', ST_Value(ST_Annulus(rast, 1, 1, 2, 'SUM', '32BF'), 3, 3)
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2310', ST_Value(ST_Wedge(rast, 1, 0, 1, 0, pi(), 'SUM', '32BF'), 3, 3)
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2310.zero-radius-rotated', ST_Value(ST_Wedge(rast, 1, 0, 0, pi() / 2, 3 * pi() / 2, 'SUM', '32BF'), 3, 3)
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2312.NULL-radius', ST_Circle(rast, 1, NULL, 'SUM', '32BF') IS NULL
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2311.NULL-radius', ST_Annulus(rast, 1, NULL, 2, 'SUM', '32BF') IS NULL
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2310.NULL-angle', ST_Wedge(rast, 1, 0, 1, NULL, pi(), 'SUM', '32BF') IS NULL
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0) AS rast
+)
+SELECT '#2312.NULL-operation', ST_Circle(rast, 1, 1, NULL, '32BF') IS NULL
+FROM test;
+
+WITH test AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 1, 1,
+		ARRAY[
+			[1, 2, 3, 4, 5],
+			[6, 7, 8, 9, 10],
+			[11, 12, -9999, 14, 15],
+			[16, 17, 18, 19, 20],
+			[21, 22, 23, 24, 25]
+		]::double precision[][]
+	) AS rast
+)
+SELECT '#2312.ops-nodata-boundary',
+	ST_Value(ST_Circle(rast, 1, 1, 'max', '32BF'), 3, 3),
+	ST_Value(ST_Circle(rast, 1, 1, 'min', '32BF'), 3, 3),
+	ST_Value(ST_Circle(rast, 1, 1, 'mean', '32BF'), 3, 3),
+	ST_Value(ST_Circle(rast, 1, 1, 'range', '32BF'), 3, 3),
+	ST_Value(ST_Circle(rast, 1, 1, 'sum', '32BF'), 3, 3),
+	ST_Value(ST_Circle(rast, 1, 1, 'distinct', '32BF'), 3, 3),
+	round(ST_Value(ST_Circle(rast, 1, 1, 'stddev', '32BF'), 3, 3)::numeric, 6),
+	ST_Value(ST_Circle(rast, 1, 1, 'SUM', '32BF'), 1, 1)
+FROM test;
+
+WITH test AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 1, 1,
+		ARRAY[
+			[1, 2, 4],
+			[8, 16, 32],
+			[64, 128, 256]
+		]::double precision[][]
+	) AS rast
+)
+SELECT '#2310.wedge-wrapped',
+	ST_Value(ST_Wedge(rast, 1, 0, 1, -pi() / 2, pi() / 2, 'SUM', '32BF'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 1, 2 * pi(), 3 * pi(), 'SUM', '32BF'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 0, 1, -0.7, 0.0, 'SUM', '32BF'), 2, 2)
+FROM test;
+
+WITH test AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 1, 1, ARRAY[[1, 2, 4], [8, 16, 32], [64, 128, 256]]::double precision[][]
+	) AS rast
+)
+SELECT '#2310.wedge-rotated-and-full',
+	ST_Value(ST_Wedge(rast, 1, 0, 1, pi() / 2, 3 * pi() / 2, 'SUM'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 0, 1, '-1e308', '1e308', 'SUM'), 2, 2)
+FROM test;
+
+WITH test AS (
+	SELECT ST_SetValue(
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 4, 2, 1
+	) AS rast
+)
+SELECT '#2310.wedge-periodic-boundary',
+	ST_Value(ST_Wedge(rast, 1, 0, 2, pi() / 2, 9 * pi() / 4, 'SUM'), 3, 3),
+	ST_Value(ST_Wedge(rast, 1, 0, 2, pi() / 2 + 8 * pi(), 9 * pi() / 4 + 8 * pi(), 'SUM'), 3, 3)
+FROM test;
+
+WITH test AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 1, 1, ARRAY[[0, 0, 1], [0, 0, 0], [0, 0, 2]]::double precision[][]
+	) AS rast
+)
+SELECT '#2310.wedge-radian-boundaries',
+	ST_Value(ST_Wedge(rast, 1, 1, 2, radians(135), radians(145), 'SUM'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 2, radians(495), radians(505), 'SUM'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 2, radians(495.000001), radians(505), 'SUM'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 2, radians(-685), radians(-675), 'SUM'), 2, 2)
+FROM test;
+
+WITH test AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 1, -9999) AS rast
+)
+SELECT '#2310.empty-window',
+	ST_Value(ST_Wedge(rast, 1, 1, 1, 0.1, 0.2, 'SUM'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 1, 0.1, 0.2, 'DISTINCT'), 2, 2),
+	ST_Value(ST_Wedge(rast, 1, 1, 1, 0.1, 0.2, 'MIN'), 2, 2) IS NULL
+FROM test;
+
+WITH test AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 2, 0) AS rast,
+		ST_MakeEmptyRaster(2, 2, 1, -1, 1, -1, 0, 0, 0) AS custom
+)
+SELECT '#2312.defaults-custom',
+	ST_Value(ST_Circle(rast, 1, 1, 'SUM'), 3, 3),
+	ST_Width(ST_Circle(rast, 1, 1, 'SUM', '32BF', 'CUSTOM', custom)),
+	ST_Height(ST_Circle(rast, 1, 1, 'SUM', '32BF', 'CUSTOM', custom)),
+	ST_Value(ST_Circle(rast, 1, 1, 'SUM', '32BF', 'CUSTOM', custom), 1, 1)
+FROM test;
+
+SELECT '#2312.empty', ST_IsEmpty(ST_Circle(ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 0), 1, 1, 'SUM'));
+SELECT '#2312.null-rast', ST_Circle(NULL::raster, 1, 1, 'SUM') IS NULL;
+
+SELECT '#2312.neg-radius', ST_Circle(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, -1, 'SUM');
+SELECT '#2311.neg-inner-radius', ST_Annulus(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, -1, 1, 'SUM');
+SELECT '#2311.inv-radius', ST_Annulus(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 2, 1, 'SUM');
+SELECT '#2312.huge-radius', ST_Circle(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 5793, 'SUM');
+SELECT '#2312.intmax-radius', ST_Circle(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 2147483647, 'SUM');
+SELECT '#2310.eq-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 0, 1, 1.0, 1.0, 'SUM');
+SELECT '#2310.nan-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 0, 1, 0, 'NaN'::double precision, 'SUM');
+SELECT '#2310.inf-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 0, 1, '-Infinity'::double precision, 0, 'SUM');
+SELECT '#2312.bad-op', ST_Circle(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 1, 'MEDIAN');

@@ -127,6 +127,7 @@ lwcollection_clone(const LWCOLLECTION *g)
 	uint32_t i;
 	LWCOLLECTION *ret = lwalloc(sizeof(LWCOLLECTION));
 	memcpy(ret, g, sizeof(LWCOLLECTION));
+	ret->maxgeoms = g->ngeoms;
 	if ( g->ngeoms > 0 )
 	{
 		ret->geoms = lwalloc(sizeof(LWGEOM *)*g->ngeoms);
@@ -153,6 +154,7 @@ lwcollection_clone_deep(const LWCOLLECTION *g)
 	uint32_t i;
 	LWCOLLECTION *ret = lwalloc(sizeof(LWCOLLECTION));
 	memcpy(ret, g, sizeof(LWCOLLECTION));
+	ret->maxgeoms = g->ngeoms;
 	if ( g->ngeoms > 0 )
 	{
 		ret->geoms = lwalloc(sizeof(LWGEOM *)*g->ngeoms);

@@ -684,6 +684,36 @@ test_lwgeom_swap_ordinates(void)
 	do_lwgeom_swap_ordinates("SRID=0;POINT(1 2)", "POINT(2 1)");
 }
 
+/* Exchanging Z and M keeps a Cartesian ZM box and drops any other. */
+static void
+test_lwgeom_swap_zm_box(void)
+{
+	const char *wkt[] = {"LINESTRING ZM(0 0 10 100,1 1 20 200)",
+			     "LINESTRING Z(0 0 10,1 1 20)",
+			     "LINESTRING M(0 0 10,1 1 20)",
+			     "LINESTRING ZM(0 45 10 100,1 45 20 200)"};
+
+	for (uint32_t i = 0; i < 4; i++)
+	{
+		LWGEOM *g = lwgeom_from_wkt(wkt[i], LW_PARSER_CHECK_NONE);
+		if (i == 3)
+			lwgeom_set_geodetic(g, LW_TRUE);
+		lwgeom_add_bbox(g);
+		lwgeom_swap_ordinates(g, LWORD_Z, LWORD_M);
+		if (i == 0)
+		{
+			CU_ASSERT_PTR_NOT_NULL_FATAL(g->bbox);
+			CU_ASSERT_DOUBLE_EQUAL(g->bbox->zmin, 100, 0);
+			CU_ASSERT_DOUBLE_EQUAL(g->bbox->zmax, 200, 0);
+			CU_ASSERT_DOUBLE_EQUAL(g->bbox->mmin, 10, 0);
+			CU_ASSERT_DOUBLE_EQUAL(g->bbox->mmax, 20, 0);
+		}
+		else
+			CU_ASSERT_PTR_NULL(g->bbox);
+		lwgeom_free(g);
+	}
+}
+
 static void
 test_f2d(void)
 {
@@ -1505,6 +1535,7 @@ gserialized1_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwcollection_extract);
 	PG_ADD_TEST(suite, test_lwgeom_free);
 	PG_ADD_TEST(suite, test_lwgeom_swap_ordinates);
+	PG_ADD_TEST(suite, test_lwgeom_swap_zm_box);
 	PG_ADD_TEST(suite, test_f2d);
 	PG_ADD_TEST(suite, test_lwgeom_clone);
 	PG_ADD_TEST(suite, test_lwgeom_force_clockwise);
