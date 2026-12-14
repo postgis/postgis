@@ -435,6 +435,9 @@ pg_error(const char *fmt, va_list ap)
 {
 	char errmsg[PGC_ERRMSG_MAXLEN + 1];
 
+	/* liblwgeom can return NULL on cancellation. Let PostgreSQL report
+	 * the interrupt before the caller reports the NULL as an error. */
+	CHECK_FOR_INTERRUPTS();
 	pg_format_message(errmsg, sizeof(errmsg), fmt, ap);
 	ereport(ERROR, (errmsg_internal("%s", errmsg)));
 }

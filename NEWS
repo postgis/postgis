@@ -347,6 +347,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - GT-1451, GT-1290, [raster] Read WKB for rasters with bands and zero
           width or height, including binary COPY (Darafei Praliaskouski)
+ - GT-1450, Report query cancellation instead of an internal error when
+          a timeout interrupts polygon clipping (Darafei Praliaskouski)
  - #4283, GT-1433, Preserve the last segment when ST_CurveToLine closes a circle
           (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is

@@ -1,3 +1,6 @@
 ERROR:  canceling statement due to statement timeout
 segmentize interrupted on time
 1|LINESTRING(0 0,2 0,4 0)
+ERROR:  canceling statement due to statement timeout
+polygon clipping interrupted on time
+t
