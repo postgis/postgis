@@ -4236,6 +4236,67 @@ FROM topology.ST_GetFaceEdges('tt', 1) As t(seq, edge)
 			</refsection>
 		</refentry>
 
+        <refentry xml:id="GetFaceMaximalOuterRing">
+          <refnamediv>
+            <refname>GetFaceMaximalOuterRing</refname>
+            <refpurpose>Returns the exterior ring of a bounded topology face.</refpurpose>
+          </refnamediv>
+          <refsynopsisdiv>
+            <funcsynopsis>
+              <funcprototype>
+                <funcdef>geometry <function>GetFaceMaximalOuterRing</function></funcdef>
+                <paramdef><type>varchar</type> <parameter>atopology</parameter></paramdef>
+                <paramdef><type>bigint</type> <parameter>aface</parameter></paramdef>
+              </funcprototype>
+            </funcsynopsis>
+          </refsynopsisdiv>
+          <refsection>
+            <title>Description</title>
+            <para>Returns the exterior ring as a LineString for a valid face.
+            Edges dangling inside the face and holes, including holes that touch
+            the exterior ring at a node, are excluded.</para>
+            <para>The result matches the exterior ring of
+            <xref linkend="ST_GetFaceGeometry"/> for a valid face. Constructing
+            only the exterior ring avoids the hole checks needed to return a
+            polygon. Face 0 is unbounded and raises an error.</para>
+            <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+          </refsection>
+          <refsection>
+            <title>Examples</title>
+            <para>The small triangle touches the exterior ring at (5, 0).
+            Following the edges through this node can take a detour around
+            the hole. The exterior ring stays on the outer triangle.</para>
+<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.face_example()
+RETURNS TABLE (face geometry, shell geometry)
+LANGUAGE plpgsql AS $$
+DECLARE
+  id bigint;
+BEGIN
+  PERFORM topology.CreateTopology('ring_example');
+  PERFORM topology.TopoGeo_AddLineString('ring_example',
+    'LINESTRING(0 0,5 0,4 1,6 1,5 0,10 0,5 5,0 0)');
+  id := topology.GetFaceByPoint('ring_example', 'POINT(5 3)', 0);
+  face := topology.ST_GetFaceGeometry('ring_example', id);
+  shell := topology.GetFaceMaximalOuterRing('ring_example', id);
+  PERFORM topology.DropTopology('ring_example');
+  RETURN NEXT;
+END;
+$$;
+
+SELECT ST_AsText(face) AS face, ST_AsText(shell) AS shell
+FROM pg_temp.face_example();</programlisting>
+<screen xml:id="visual-topology-face-shell" role="psql-expanded visual-output-only visual-separate-output text-primary">-[ RECORD 1 ]--------------------------------------------
+face  | POLYGON((0 0,5 5,10 0,5 0,0 0),(5 0,6 1,4 1,5 0))
+shell | LINESTRING(0 0,5 5,10 0,5 0,0 0)</screen>
+          </refsection>
+          <refsection>
+            <title>See Also</title>
+            <para><xref linkend="ST_GetFaceGeometry"/>,
+            <xref linkend="ST_ExteriorRing"/>,
+            <xref linkend="GetFaceByPoint"/></para>
+          </refsection>
+        </refentry>
+
 		<refentry xml:id="PointOnFace">
 			<refnamediv>
 				<refname>PointOnFace</refname>
