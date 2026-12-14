@@ -62,8 +62,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2994, GT-377, [topology] TopoGeo_AddPoint, TopoGeo_AddLineString,
           TopoGeo_AddPolygon, and TopoGeo_LoadGeometry now reject geometries
           whose SRID does not match the topology SRID (Darafei Praliaskouski)
- - #4862, [topology] ValidateTopology and ST_ValidateTopoGeo return a
-          table with columns error, id1 and id2. Recreate dependent views
+ - #4862, GT-1388, [topology] ValidateTopology and ST_ValidateTopoGeo
+          now return TABLE(error, id1, id2). Recreate dependent views
           to use the new signatures (Darafei Praliaskouski)
  - GT-432, #4862, [topology] ST_GetFaceEdges, GetRingEdges and GetNodeEdges
           return TABLE(sequence, edge); upgrade drops the old signatures, so
