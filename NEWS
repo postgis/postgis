@@ -257,6 +257,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1379, GT-1370, [raster] Add raster2pgsql --append-band for existing tiles
           (reported by Christopher DeMars; fixed by Darafei Praliaskouski)
+ - #2058, GT-1287, GH-998, [raster] ST_SetValues copies pixels between bands
+          (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1267, Add ST_ResampleToGrid to match an exact raster grid
           (reported by serveralex, Bryce L. Nordgren; fixed by
           Darafei Praliaskouski)

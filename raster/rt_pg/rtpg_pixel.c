@@ -56,6 +56,7 @@ Datum RASTER_dumpValues(PG_FUNCTION_ARGS);
 /* Set pixel value(s) */
 Datum RASTER_setPixelValue(PG_FUNCTION_ARGS);
 Datum RASTER_setPixelValuesArray(PG_FUNCTION_ARGS);
+Datum RASTER_setPixelValuesRaster(PG_FUNCTION_ARGS);
 Datum RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS);
 Datum RASTER_kernelDensity(PG_FUNCTION_ARGS);
 Datum RASTER_getGeometryValues(PG_FUNCTION_ARGS);
@@ -1804,6 +1805,199 @@ RASTER_setPixelValuesArray(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgrtn, pgrtn->size);
 	PG_RETURN_POINTER(pgrtn);
+}
+
+/* All coordinates in this window are zero-based. */
+typedef struct {
+	uint32_t dest;
+	uint32_t source;
+	uint32_t count;
+} rtpg_copy_axis;
+
+static bool
+rtpg_clip_copy_axis(int32_t start_one_based,
+		    int32_t length,
+		    uint16_t dest_size,
+		    uint16_t source_size,
+		    int32_t origin,
+		    rtpg_copy_axis *axis)
+{
+	int64_t start = (int64_t)start_one_based - 1;
+	int64_t first, end;
+
+	if (origin <= -(int32_t)source_size || origin >= dest_size)
+		return false;
+
+	first = Max(Max(start, 0), origin);
+	end = Min(Min(start + length, dest_size), origin + source_size);
+	if (first >= end)
+		return false;
+
+	/* Both offsets and the length are bounded by the raster dimensions. */
+	axis->dest = first;
+	axis->source = first - origin;
+	axis->count = end - first;
+	return true;
+}
+
+static bool
+rtpg_copy_pixel_values(rt_band dest,
+		       rt_band source,
+		       rtpg_copy_axis col,
+		       rtpg_copy_axis row,
+		       bool keepdestnodata,
+		       bool keepsourcenodata)
+{
+	bool changed = false;
+
+	/* The cached all-NODATA flag can mask stored floating-point samples
+	 * that compare equal to NODATA. Only this local band is changed. */
+	if (!keepsourcenodata)
+		rt_band_set_isnodata_flag(source, 0);
+
+	for (uint32_t y = 0; y < row.count; y++)
+	{
+		CHECK_FOR_INTERRUPTS();
+		for (uint32_t x = 0; x < col.count; x++)
+		{
+			double value;
+			bool isnodata;
+			if (!rt_band_get_pixel(
+				source, col.source + x, row.source + y, &value, keepsourcenodata ? &isnodata : NULL))
+				elog(ERROR, "ST_SetValues: Could not read source pixel");
+			/* Copy the raw source value unless the caller asked to skip it.
+			 * The two bands can use different NODATA values. */
+			if (keepsourcenodata && isnodata)
+				continue;
+
+			if (keepdestnodata)
+			{
+				double oldvalue;
+				if (!rt_band_get_pixel(dest, col.dest + x, row.dest + y, &oldvalue, &isnodata))
+					elog(ERROR, "ST_SetValues: Could not read destination pixel");
+				if (isnodata)
+					continue;
+			}
+
+			if (!rt_band_set_pixel(dest, col.dest + x, row.dest + y, value, NULL))
+				elog(ERROR, "ST_SetValues: Could not set destination pixel");
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+/** Copy the intersection of the requested window and both rasters. */
+PG_FUNCTION_INFO_V1(RASTER_setPixelValuesRaster);
+Datum
+RASTER_setPixelValuesRaster(PG_FUNCTION_ARGS)
+{
+	Datum original;
+	rt_pgraster *pgdest, *pgsource, *result;
+	rt_raster dest, source;
+	rt_band destband, sourceband;
+	int32_t dest_band = PG_ARGISNULL(1) ? 0 : PG_GETARG_INT32(1);
+	int32_t source_band = PG_ARGISNULL(7) ? 0 : PG_GETARG_INT32(7);
+	bool empty_dest, empty_source;
+	bool changed = false;
+
+	if (PG_ARGISNULL(0))
+	{
+		elog(NOTICE, "ST_SetValues: No destination raster provided. Returning NULL");
+		PG_RETURN_NULL();
+	}
+	original = PG_GETARG_DATUM(0);
+
+	if (PG_ARGISNULL(6) || dest_band < 1 || source_band < 1)
+	{
+		if (PG_ARGISNULL(6))
+			elog(NOTICE, "ST_SetValues: No source raster provided. Returning destination raster");
+		else
+			elog(NOTICE,
+			     "ST_SetValues: %s band out of range. Returning destination raster",
+			     dest_band < 1 ? "destination" : "source");
+		PG_RETURN_DATUM(original);
+	}
+
+	pgdest = (rt_pgraster *)PG_DETOAST_DATUM_COPY(original);
+	pgsource = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(6));
+	dest = rt_raster_deserialize(pgdest, FALSE);
+	source = rt_raster_deserialize(pgsource, FALSE);
+	if (!dest || !source)
+		elog(ERROR, "ST_SetValues: Could not deserialize raster");
+
+	destband = rt_raster_get_band(dest, dest_band - 1);
+	sourceband = rt_raster_get_band(source, source_band - 1);
+	empty_dest = !destband || rt_raster_is_empty(dest);
+	empty_source = !sourceband || rt_raster_is_empty(source);
+
+	if (empty_dest || empty_source)
+	{
+		elog(NOTICE,
+		     "ST_SetValues: Empty or no band %s raster provided. Returning destination raster",
+		     empty_dest ? "destination" : "source");
+	}
+	else
+	{
+		int32_t source_origin[2];
+		rtpg_copy_axis col, row;
+
+		if (PG_ARGISNULL(2) || PG_ARGISNULL(3) || PG_ARGISNULL(4) || PG_ARGISNULL(5) ||
+		    PG_GETARG_INT32(4) <= 0 || PG_GETARG_INT32(5) <= 0)
+			elog(
+			    ERROR,
+			    "Values for x, y, width, and height must be non-NULL, and width and height must be greater than zero");
+
+		if (rt_raster_get_srid(dest) != rt_raster_get_srid(source))
+			elog(ERROR, "The two rasters do not have the same SRID");
+
+		if (!rt_raster_copy_grid_offset(dest, source, source_origin))
+			elog(ERROR, "The two rasters do not have the same alignment");
+
+		if (rtpg_clip_copy_axis(PG_GETARG_INT32(2),
+					PG_GETARG_INT32(4),
+					rt_raster_get_width(dest),
+					rt_raster_get_width(source),
+					source_origin[0],
+					&col) &&
+		    rtpg_clip_copy_axis(PG_GETARG_INT32(3),
+					PG_GETARG_INT32(5),
+					rt_raster_get_height(dest),
+					rt_raster_get_height(source),
+					source_origin[1],
+					&row))
+		{
+			bool keepdestnodata =
+			    !PG_ARGISNULL(8) && PG_GETARG_BOOL(8) && rt_band_get_hasnodata_flag(destband);
+			bool keepsourcenodata = !PG_ARGISNULL(9) && PG_GETARG_BOOL(9);
+			if (keepsourcenodata && !rt_band_get_hasnodata_flag(sourceband))
+			{
+				elog(
+				    NOTICE,
+				    "ST_SetValues: keepsourcenodata was set to TRUE but source raster band does not have a nodata value. keepsourcenodata reset to FALSE");
+				keepsourcenodata = false;
+			}
+
+			if (!(keepsourcenodata && rt_band_get_isnodata_flag(sourceband)) &&
+			    !(keepdestnodata && rt_band_get_isnodata_flag(destband)))
+				changed = rtpg_copy_pixel_values(
+				    destband, sourceband, col, row, keepdestnodata, keepsourcenodata);
+		}
+	}
+
+	result = changed ? rt_raster_serialize(dest) : NULL;
+	rt_raster_destroy_with_bands(source);
+	rt_raster_destroy_with_bands(dest);
+	PG_FREE_IF_COPY(pgsource, 6);
+	pfree(pgdest);
+
+	if (!changed)
+		PG_RETURN_DATUM(original);
+	if (!result)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(result, result->size);
+	PG_RETURN_POINTER(result);
 }
 
 /* ---------------------------------------------------------------- */
