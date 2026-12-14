@@ -30,7 +30,6 @@ DROP FUNCTION _postgis_add_column_to_table(regclass, name, text, boolean, text, 
 DO LANGUAGE 'plpgsql'
 $POSTGIS_PROC_UPGRADE$
 DECLARE
-    new_name TEXT;
     rec RECORD;
     extrec RECORD;
     sql TEXT;
@@ -74,28 +73,19 @@ BEGIN
 
         RAISE DEBUG 'Handling deprecated function %', rec.proc;
 
-        new_name := pg_catalog.regexp_replace(
-            rec.proc::text,
-            E'_deprecated_by_postgis[^(]*\\(.*',
-            ''
-        );
-
         sql := pg_catalog.format('DROP FUNCTION %s', rec.proc);
         --RAISE DEBUG 'SQL: %', sql;
         BEGIN --{
             EXECUTE sql;
         EXCEPTION
         WHEN OTHERS THEN -- }{
-            hint = 'Resolve the issue';
             GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-            IF detail LIKE '%view % depends%' THEN
-                hint = pg_catalog.format(
-                    'Replace the view changing all occurrences of %s in its definition with %s',
-                    rec.proc,
-                    new_name
-                );
+            IF SQLSTATE = '2BP01' AND detail <> '' THEN
+                -- The old name and argument types cannot identify a compatible replacement.
+                hint = 'Update or drop the dependent objects listed in DETAIL, then upgrade again.';
+            ELSE
+                hint = 'Resolve the issue and upgrade again';
             END IF;
-            hint = hint || ' and upgrade again';
 
             RAISE WARNING 'Deprecated function % left behind: %',
                 rec.proc, SQLERRM
