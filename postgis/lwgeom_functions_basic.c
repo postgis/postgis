@@ -26,6 +26,7 @@
 
 #include "postgres.h"
 #include "fmgr.h"
+#include "miscadmin.h"
 #include "optimizer/optimizer.h"
 #include "utils/array.h"
 #include "utils/builtins.h"
@@ -382,7 +383,10 @@ ST_3DSlope(PG_FUNCTION_ARGS)
 	PG_FREE_IF_COPY(geom, 0);
 
 	if (!defined)
+	{
+		CHECK_FOR_INTERRUPTS();
 		PG_RETURN_NULL();
+	}
 
 	PG_RETURN_FLOAT8(slope);
 }

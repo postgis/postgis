@@ -172,6 +172,13 @@ triangle_slope(void)
 	POINTARRAY *pa;
 	POINT3D pts[2];
 
+	geom = lwgeom_from_wkt("TRIANGLE Z((0 0 0,1 0 1,0 1 0,0 0 0))", LW_PARSER_CHECK_NONE);
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(lwgeom_slope(geom, &slope));
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_DOUBLE_EQUAL(slope, -1.0, 0.0);
+	lwgeom_free(geom);
+
 	check_geom_slope("TRIANGLE Z((0 0 0,1 0 0,0 1 0,0 0 0))", 0.0);
 	check_geom_slope("TRIANGLE Z((0 0 0,0 0 1,0 1 0,0 0 0))", M_PI_2);
 	check_geom_slope("TRIANGLE Z((0 0 0,1 0 1,0 1 0,0 0 0))", M_PI_4);

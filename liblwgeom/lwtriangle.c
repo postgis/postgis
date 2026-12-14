@@ -451,6 +451,8 @@ lwgeom_surface_slope_add_ptarray(LWPLANESLOPESTATE *state, const POINTARRAY *pa)
 	for (uint32_t i = 0; i < pa->npoints; i++)
 	{
 		POINT4D p;
+		if ((i & 1023) == 0)
+			LW_ON_INTERRUPT(return false);
 		getPoint4d_p(pa, i, &p);
 		if (!lwgeom_surface_slope_add_point(state, &p))
 			return false;
@@ -540,7 +542,10 @@ lwgeom_slope(const LWGEOM *geom, double *slope)
 		return false;
 	}
 
-	/* Choose canonical vertices so input order cannot choose the plane. */
+	/* Use a fixed origin and its farthest vertex as the baseline. The
+	 * third pass picks the direction least parallel to that baseline.
+	 * Validate all parts against this one plane, including interior rings.
+	 * This keeps the result independent of the order of the faces. */
 	for (LWPLANESLOPEPHASE phase = LWPLANE_FIND_ORIGIN; phase <= LWPLANE_VALIDATE; phase++)
 	{
 		state.phase = phase;
