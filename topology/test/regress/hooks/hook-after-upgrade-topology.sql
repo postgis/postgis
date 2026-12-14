@@ -136,6 +136,19 @@ DECLARE
 	partition_child_index regclass;
 	partition_plan json;
 	prior_enable_seqscan text;
+	-- The pgextwlist CI recipe upgrades extensions as the database owner.
+	expected_acl_grantor oid := CASE WHEN EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_database AS db
+		JOIN pg_catalog.pg_roles AS owner ON owner.oid = db.datdba
+		WHERE db.datname = current_database() AND NOT owner.rolsuper
+		  AND EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'postgis_topology')
+		  AND 'postgis_topology' = ANY (pg_catalog.string_to_array(
+			pg_catalog.current_setting('extwlist.extensions', true), ','))
+	) THEN (
+		SELECT relowner FROM pg_catalog.pg_class
+		WHERE oid = 'upgrade_test.delegated_acl_view'::regclass
+	) ELSE 'upgrade_test_acl_delegate'::regrole::oid END;
 	has_amcheck boolean := EXISTS (
 		SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'amcheck');
 BEGIN
@@ -504,33 +517,29 @@ BEGIN
 		OR NOT EXISTS (
 		SELECT 1 FROM pg_catalog.pg_class AS c
 		CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) AS acl
-		JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
 		WHERE c.oid = 'upgrade_test.delegated_acl_view'::regclass
-		  AND grantor.rolname = 'upgrade_test_acl_delegate'
+		  AND acl.grantor = expected_acl_grantor
 		  AND acl.grantee = 0 AND acl.privilege_type = 'SELECT')
 		OR NOT EXISTS (
 		SELECT 1 FROM pg_catalog.pg_attribute AS a
 		CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
-		JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
 		WHERE a.attrelid = 'upgrade_test.delegated_acl_view'::regclass
 		  AND a.attname = 'renamed_id'
-		  AND grantor.rolname = 'upgrade_test_acl_delegate'
+		  AND acl.grantor = expected_acl_grantor
 		  AND acl.grantee = 0 AND acl.privilege_type = 'SELECT')
 		OR NOT EXISTS (
 		SELECT 1 FROM pg_catalog.pg_class AS c
 		CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) AS acl
-		JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
 		WHERE c.oid = 'upgrade_test.delegated_acl_view'::regclass
-		  AND grantor.rolname = 'upgrade_test_acl_delegate'
+		  AND acl.grantor = expected_acl_grantor
 		  AND acl.grantee = c.relowner AND NOT acl.is_grantable AND acl.privilege_type = 'SELECT')
 		OR NOT EXISTS (
 		SELECT 1 FROM pg_catalog.pg_class AS c
 		JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
 		CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
-		JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
 		WHERE c.oid = 'upgrade_test.delegated_acl_view'::regclass
 		  AND a.attname = 'renamed_id'
-		  AND grantor.rolname = 'upgrade_test_acl_delegate'
+		  AND acl.grantor = expected_acl_grantor
 		  AND acl.grantee = c.relowner AND NOT acl.is_grantable AND acl.privilege_type = 'SELECT')
 		OR EXISTS (
 		SELECT 1 FROM pg_catalog.pg_depend AS d
