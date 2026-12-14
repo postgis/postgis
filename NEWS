@@ -68,8 +68,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
- - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID with
-          optional skipping of edges protected by TopoGeometries
+ - #1236, GT-1354, [topology] Validate TopoGeometry references with IsValid
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4879, GT-1359, [topology] Add ST_Covers for TopoGeometry
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
@@ -87,8 +86,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2570, GT-1281, #2571, #2575, GH-938, Rotate geometries about X, Y,
           or all three axes around a point (reported by Stephen Mather;
           fixed by Darafei Praliaskouski)
+ - #4065, GT-1435, Fit, compose and invert reusable transformations for
+          ST_Affine (requested by Paul Ramsey; implemented by Darafei
+          Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry
           (Darafei Praliaskouski)
+ - #5775, GT-1217, GH-972, ST_AsGeoJSONAgg builds GeoJSON FeatureCollections
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #1290, GT-375, [topology] Add bounding box overlap operator (&&) and
           Overlaps for TopoGeometry (Darafei Praliaskouski)
  - #5863, GT-413, [topology] Add UpdateTopologySRID to relabel topology
@@ -97,6 +101,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           side-effect edge splits while loading lines (Darafei Praliaskouski)
  - #5715, GT-1205, Add configure --without-comments to skip generated SQL
           comments (Darafei Praliaskouski)
+ - #5180, GT-1401, [topology] Add RemoveEdges for batch removal by ID with
+          optional skipping of edges protected by TopoGeometries
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #1185, GT-410, [topology] Simplify TopoGeometry table removal
           (Darafei Praliaskouski)
  - #5314, GT-382, [topology] Add ST_Extent aggregate for TopoGeometry
@@ -148,10 +155,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2023, GT-427, AddGeometryColumn and AddTopoGeometryColumn accept table
           references as regclass values (Darafei Praliaskouski)
+ - #1193, GT-1357, Add ST_BlockReduce for raster block statistics
+          (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1379, GT-1370, [raster] Add raster2pgsql --append-band for existing tiles
           (reported by Christopher DeMars; fixed by Darafei Praliaskouski)
  - #1267, Add ST_ResampleToGrid to match an exact raster grid
-          (reported by serveralex / Bryce L. Nordgren; fixed by
+          (reported by serveralex, Bryce L. Nordgren; fixed by
           Darafei Praliaskouski)
 
 * Performance *
@@ -277,6 +286,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is
+          outside the caller's search_path (Darafei Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)
@@ -289,6 +300,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
           to a different band and report band 256 correctly in ST_BandMetaData
           (reported by Bborie Park; fixed by Darafei Praliaskouski)
+ - GT-1384, [raster] Fix incorrect ST_Quantile results when a pixel value
+          is -1 (Darafei Praliaskouski)
+ - #6170, GT-1434, GH-1201, Preserve X and Y when an affine transformation
+          does not use the missing Z value (NaN) (Johnny Kao)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
@@ -325,6 +340,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5093, GT-389, [topology] Preserve collapsed and empty TopoGeometry
           simplification results instead of returning NULL and fix mixed
           collection ST_Simplify (Darafei Praliaskouski)
+ - GT-1429, [topology] Release temporary nodes, endpoints and rings
+          during edge insertion and polygonization (Darafei Praliaskouski)
  - GT-1316, [topology] Scope AddTopoGeometryColumn explicit layer_id
           uniqueness precheck to the target topology (Darafei Praliaskouski)
  - #5722, GT-1267, [topology] TopoGeo_AddLineString no longer corrupts edge

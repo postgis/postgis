@@ -53,3 +53,7 @@
 0.000
 -4.086
 NOTICE:  Invalid band index (must use 1-based). Returning NULL
+6|t
+0|-3
+0.25|-1
+1|3

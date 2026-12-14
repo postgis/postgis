@@ -225,6 +225,7 @@ XML_SOURCES = \
 	reference_measure.xml \
 	reference_operator.xml \
 	reference_output.xml \
+	ST_AsGeoJSONAgg.xml \
 	reference_overlay.xml \
 	reference_processing.xml \
 	reference_raster.xml \

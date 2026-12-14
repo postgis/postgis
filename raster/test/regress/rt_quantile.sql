@@ -220,3 +220,18 @@ SELECT round(
 		2, 0.45
 	)::numeric, 3
 );
+
+-- A pixel value of -1 must not stop the sort, even in a subrange.
+WITH tiles AS (
+	SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 1, 0, 0, 1),
+		1, '64BF', 0, NULL), 1, 1, 1, ARRAY[[a, b, c]]::float8[]) AS rast
+	FROM unnest(ARRAY[-3,-1,0]) a, unnest(ARRAY[-3,-1,0]) b, unnest(ARRAY[-3,-1,0]) c
+	WHERE a <> b AND b <> c AND a <> c
+)
+SELECT count(*), bool_and(ARRAY(SELECT value FROM ST_Quantile(rast)) =
+	ARRAY[-3,-2,-1,-0.5,0]::float8[]) FROM tiles;
+
+SELECT quantile, value FROM ST_Quantile(
+	ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(5, 1, 0, 0, 1), 1, '64BF', 0, NULL),
+		1, 1, 1, ARRAY[[2,-1,3,-3,-1]]::float8[]),
+	ARRAY[1,0.25,0]::float8[]);

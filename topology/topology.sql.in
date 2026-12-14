@@ -1918,6 +1918,7 @@ CREATE OR REPLACE FUNCTION topology.EdgeMerge(atopology varchar, signed_edge_id 
 #include "sql/manage/RenameTopology.sql.in"
 #include "sql/manage/ValidateTopology.sql.in"
 #include "sql/manage/ValidateTopologyRelation.sql.in"
+#include "sql/topogeometry/IsValid.sql.in"
 #include "sql/manage/ValidateTopologyPrecision.sql.in"
 #include "sql/manage/MakeTopologyPrecise.sql.in"
 #include "sql/manage/TotalTopologySize.sql.in"

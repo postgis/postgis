@@ -1,0 +1,18 @@
+count|{{4,3,0},{1,0,1}}|{{4,4,2},{2,2,1}}|32BUI
+max|{{11,30,NULL},{9,NULL,2}}|{{8,8,8},{8,8,8}}|64BF
+mean|{{5,20,NULL},{9,NULL,2}}|{{8,8,8},{8,8,8}}|64BF
+median|{{4,20,NULL},{9,NULL,2}}|{{8,8,8},{8,8,8}}|64BF
+min|{{1,10,NULL},{9,NULL,2}}|{{8,8,8},{8,8,8}}|64BF
+sum|{{20,60,NULL},{9,NULL,2}}|{{32,32,16},{16,16,8}}|64BF
+affine|(100,200,3,1,4,-9,1.5,-0.5,4326,2)
+large_block|{{9}}
+all_nodata|{{0}}|{{NULL}}
+valid_zeros|{{4}}|{{0}}
+large_values|{{1.7e+308}}|{{1.7e+308}}
+large_cancellation|{{1.7e+308}}
+small_remainder|{{3}}|{{1}}
+bandless|2|2|0
+null|t
+ERROR:  Raster block dimensions must be positive
+ERROR:  Raster block dimensions must be positive
+ERROR:  Unknown raster block statistic: mode

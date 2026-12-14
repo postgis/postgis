@@ -30,7 +30,9 @@ bare `#NNNN` for GitHub or Gitea. Keep subsystem tags consistent with nearby
 entries.
 
 Credit authors in the final parentheses, using `Name / Organization` for each
-person with an affiliation. For a reported security fix, use
+person with an affiliation. Separate people with commas, for example
+`(Bborie Park, Pierre Racine)` or `(Sven Klemm / Tiger Data, Darafei Praliaskouski)`.
+For a reported security fix, use
 `reported by ...; fixed by ...` when the roles differ. If the reporter supplied
 the patch, credit the reporter only. Add missing people to Individual
 Contributors and organizations to Corporate Sponsors.
@@ -70,6 +72,7 @@ Unconfigured tree:
 
 ```sh
 python3 -B utils/docs/tests/test_check_news.py
+python3 -B utils/docs/tests/test_check_news_entries.py
 sh utils/docs/check_news.sh .
 python3 -B utils/docs/tests/test_check_contributor_credits.py
 python3 -B utils/docs/check_contributor_credits.py --repo .
