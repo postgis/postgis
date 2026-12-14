@@ -430,6 +430,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #1582, GT-1210, GH-1093, [raster] Fix pixel numbering in the optional
+          ST_CreateIndexRaster script (reported by Pierre Racine; fixed by
+          Darafei Praliaskouski)
  - #5865, [topology] ValidateTopology and RecomputeEdgeLinking now check
           incident edges even when a node has an incorrect containing_face
           (Darafei Praliaskouski)
