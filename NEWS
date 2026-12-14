@@ -274,8 +274,6 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
- - #6170, [liblwgeom] Preserve independent XY coordinates in affine
-          transformations with NaN Z (Johnny Kao)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)
@@ -288,6 +286,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
           to a different band and report band 256 correctly in ST_BandMetaData
           (reported by Bborie Park; fixed by Darafei Praliaskouski)
+ - #6170, GT-1434, GH-1201, Preserve X and Y when an affine transformation
+          does not use the missing Z value (NaN) (Johnny Kao)
  - #6169, GT-1329, Preserve empty members of GeometryCollection in
           ST_AsGeoJSON, geometry JSON casts, ST_GeomFromGeoJSON and
           ST_Force2D (reported by Colin McDonnell; fixed by Darafei
