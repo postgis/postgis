@@ -1,0 +1,98 @@
+<refentry xmlns="http://docbook.org/ns/docbook" xml:id="ST_AsGeoJSONAgg">
+    <refnamediv>
+    <refname>ST_AsGeoJSONAgg</refname>
+
+    <refpurpose>Aggregate function returning a GeoJSON FeatureCollection of a set of rows.</refpurpose>
+    </refnamediv>
+
+    <refsynopsisdiv>
+    <funcsynopsis>
+      <funcprototype>
+        <funcdef>text <function>ST_AsGeoJSONAgg</function></funcdef>
+        <paramdef><type>anyelement set </type> <parameter>row</parameter></paramdef>
+      </funcprototype>
+      <funcprototype>
+        <funcdef>text <function>ST_AsGeoJSONAgg</function></funcdef>
+        <paramdef><type>anyelement set </type> <parameter>row</parameter></paramdef>
+        <paramdef><type>text </type> <parameter>id_column</parameter></paramdef>
+      </funcprototype>
+      <funcprototype>
+        <funcdef>text <function>ST_AsGeoJSONAgg</function></funcdef>
+        <paramdef><type>anyelement set </type> <parameter>row</parameter></paramdef>
+        <paramdef><type>text </type> <parameter>geom_column</parameter></paramdef>
+        <paramdef><type>text </type> <parameter>id_column</parameter></paramdef>
+      </funcprototype>
+      <funcprototype>
+        <funcdef>text <function>ST_AsGeoJSONAgg</function></funcdef>
+        <paramdef><type>anyelement set </type> <parameter>row</parameter></paramdef>
+        <paramdef><type>text </type> <parameter>geom_column</parameter></paramdef>
+        <paramdef><type>integer </type> <parameter>maxdecimaldigits</parameter></paramdef>
+        <paramdef><type>boolean </type> <parameter>pretty_bool</parameter></paramdef>
+        <paramdef><type>text </type> <parameter>id_column</parameter></paramdef>
+      </funcprototype>
+    </funcsynopsis>
+    </refsynopsisdiv>
+
+    <refsection>
+    <title>Description</title>
+
+      <para>
+        An aggregate function returning a GeoJSON <code>FeatureCollection</code> object
+        for a set of composite rows. Each non-null input row is formatted as a GeoJSON
+        <code>Feature</code> using the same row encoding rules as <xref linkend="ST_AsGeoJSON"/>.
+      </para>
+
+      <para>
+        When the input set is empty or contains only <code>NULL</code> rows,
+        <code>ST_AsGeoJSONAgg</code> returns <code>{"type": "FeatureCollection", "features": []}</code>.
+        <code>NULL</code> rows within a non-empty set are skipped.
+      </para>
+
+      <para>
+        Because PostgreSQL aggregates do not support default or named arguments,
+        <code>ST_AsGeoJSONAgg</code> provides positional overloads. Note the parameter order:
+        in the 2-argument form, the second parameter is <varname>id_column</varname>, whereas
+        in the 3-argument and 5-argument forms, <varname>geom_column</varname> precedes <varname>id_column</varname>.
+      </para>
+
+      <para><varname>row</varname> is a composite row containing at least one geometry or geography column.</para>
+      <para><varname>geom_column</varname> is the name of the geometry or geography column to serialize. Passing <code>NULL</code> or <code>''</code> selects the first geometry or geography column in the row.</para>
+      <para><varname>maxdecimaldigits</varname> reduces the maximum number of decimal places used in output (defaults to 9 when <code>NULL</code>).</para>
+      <para><varname>pretty_bool</varname> adds line feeds between feature properties when <code>true</code> (defaults to <code>false</code> when <code>NULL</code>).</para>
+      <para><varname>id_column</varname> must identify a single column in the input row. Its value supplies the feature <code>"id"</code> member. Passing <code>NULL</code> or <code>''</code> omits <code>"id"</code> and leaves all non-geometry columns in <code>"properties"</code>.</para>
+
+      <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      <para>&Z_support;</para>
+    </refsection>
+
+    <refsection>
+    <title>Examples</title>
+
+<para>Generate a FeatureCollection with feature IDs:</para>
+<programlisting language="sql">SELECT ST_AsGeoJSONAgg(t.*, 'id' ORDER BY t.id)
+FROM ( VALUES (1, 'one', 'POINT(1 1)'::geometry),
+              (2, 'two', 'POINT(2 2)'),
+              (3, 'three', 'POINT(3 3)')
+     ) AS t(id, name, geom);</programlisting>
+<screen role="text-primary">{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type":"Point","coordinates":[1,1]}, "id": 1, "properties": {"name": "one"}}, {"type": "Feature", "geometry": {"type":"Point","coordinates":[2,2]}, "id": 2, "properties": {"name": "two"}}, {"type": "Feature", "geometry": {"type":"Point","coordinates":[3,3]}, "id": 3, "properties": {"name": "three"}}]}</screen>
+
+<para>Select an explicit geometry column and feature ID column:</para>
+<programlisting language="sql">SELECT ST_AsGeoJSONAgg(t.*, 'geom2', 'id')
+FROM ( VALUES (1, 'one', 'POINT(0 0)'::geometry, 'POINT(1 1)'::geometry)
+     ) AS t(id, name, geom1, geom2);</programlisting>
+<screen role="text-primary">{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type":"Point","coordinates":[1,1]}, "id": 1, "properties": {"name": "one", "geom1": {"type":"Point","coordinates":[0,0]}}}]}</screen>
+
+<para>An empty input set returns an empty FeatureCollection:</para>
+<programlisting language="sql">SELECT ST_AsGeoJSONAgg(t.*)
+FROM (SELECT 1 AS id, 'POINT(1 1)'::geometry AS geom) AS t
+WHERE false;</programlisting>
+<screen role="text-primary">{"type": "FeatureCollection", "features": []}</screen>
+    </refsection>
+
+    <refsection>
+    <title>See Also</title>
+
+    <para><xref linkend="ST_AsGeoJSON"/>, <xref linkend="ST_GeomFromGeoJSON"/>, <xref linkend="ST_AsMVT"/>, <xref linkend="ST_AsFlatGeobuf"/></para>
+    </refsection>
+
+  </refentry>

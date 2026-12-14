@@ -1512,7 +1512,91 @@ relation table of the topology.
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="ValidateTopology"/></para>
+				<para><xref linkend="ValidateTopology"/>, <xref linkend="Topology_IsValid"/></para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="Topology_IsValid">
+			<refnamediv>
+				<refname>IsValid</refname>
+				<refpurpose>Tests whether a TopoGeometry is structurally valid.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+						<funcdef>boolean <function>IsValid</function></funcdef>
+						<paramdef><type>TopoGeometry</type> <parameter>tg</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+				<para>Checks that the TopoGeometry belongs to a registered topology and layer
+				and that its memberships have the expected types and refer to existing
+				nodes, edges, faces, or child TopoGeometries.</para>
+				<para>Hierarchical components must have distinct child memberships, and
+				each primitive must belong to a single leaf component. Opposite edge
+				directions identify the same edge. Both orientations of an edge may
+				occur in one leaf component.</para>
+				<para>A TopoGeometry with no membership rows is empty. A relationship to
+				a child with no membership rows is invalid. The check uses topology
+				membership rows and does not require rows in the feature tables.</para>
+				<para>Use <xref linkend="ValidateTopology"/> to check the consistency of
+				the topology primitives themselves.</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<para>Build two routes from the same first leg. Leg 2 meets leg 1
+				at a node. Leg 3 follows the same edge as leg 1 in reverse.
+				Both legs are valid on their own, but only the first route
+				uses each edge once.</para>
+				<para>Create the routes in a separate statement so that
+				<function>IsValid</function> can see their membership rows.</para>
+<programlisting language="sql">BEGIN;
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('route_check', 0);
+  CREATE TABLE route_check.routes (id integer);
+  PERFORM topology.AddTopoGeometryColumn(
+    'route_check', 'route_check.routes'::regclass, 'leg', 1, 'LINE');
+  PERFORM topology.AddTopoGeometryColumn(
+    'route_check', 'route_check.routes'::regclass, 'route', 2, 'LINE', 1);
+END;
+$$;
+
+INSERT INTO route_check.routes (id, leg)
+SELECT id, topology.toTopoGeom(geom, 'route_check', 1)
+FROM (VALUES
+  (1, 'LINESTRING(0 0,1 0)'::geometry),
+  (2, 'LINESTRING(1 0,2 0)'::geometry),
+  (3, 'LINESTRING(1 0,0 0)'::geometry)
+) AS legs(id, geom);
+
+UPDATE route_check.routes AS other
+SET route = topology.CreateTopoGeom('route_check', 2, 2,
+  ARRAY[ARRAY[(first.leg).id, 1], ARRAY[(other.leg).id, 1]]
+    ::topology.TopoElementArray)
+FROM route_check.routes AS first
+WHERE first.id = 1 AND other.id IN (2, 3);
+
+SELECT id, topology.IsValid(leg) AS leg_valid,
+       topology.IsValid(route) AS route_valid
+FROM route_check.routes WHERE route IS NOT NULL ORDER BY id;
+ROLLBACK;</programlisting>
+<screen> id | leg_valid | route_valid
+----+-----------+-------------
+  2 | t         | t
+  3 | t         | f
+(2 rows)</screen>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para><xref linkend="ValidateTopology"/>, <xref linkend="ValidateTopologyRelation"/></para>
 			</refsection>
 		</refentry>
 

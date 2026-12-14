@@ -86,6 +86,21 @@ CREATE TEMP TABLE test
 	) AS id
 		ON 1 = 1;
 
+-- Bind all three calls before hiding the state type. A later PL/pgSQL
+-- compilation must still use the aggregate's own composite type.
+SAVEPOINT count_path;
+CREATE TEMP VIEW countagg_path AS
+SELECT ST_CountAgg(rast, TRUE) AS nonempty,
+       ST_CountAgg(rast, 1, FALSE) AS total,
+       ST_CountAgg(rast, 1, TRUE, 1) AS sampled,
+       (_st_countagg_combinefn(ROW(2, 1, true, 1)::agg_count,
+                               ROW(3, 1, true, 1)::agg_count)).count AS combined
+FROM (SELECT rast FROM test UNION ALL SELECT NULL::raster) AS inputs;
+CREATE TEMP TABLE agg_count (unrelated integer);
+SELECT * FROM countagg_path;
+ROLLBACK TO count_path;
+RELEASE count_path;
+
 SELECT ST_CountAgg(rast, 1, TRUE, 1) FROM test;
 SELECT ST_CountAgg(rast, 1, TRUE, 0) FROM test;
 SELECT ST_CountAgg(rast, 1, FALSE, 1) FROM test;

@@ -99,3 +99,18 @@ select 'ST_Scale_bbox', box2d(ST_TransScale('LINESTRING(1 0, 2 1)'::geometry, 2,
 
 select 'ST_RotZ_bbox', box2d(ST_SnapToGrid(ST_RotateZ('LINESTRING(0 0, 1 0)'::geometry, pi()), 0.1));
 select 'ST_RotY_bbox', box2d(ST_SnapToGrid(ST_RotateY('LINESTRING(0 0, 1 0)'::geometry, pi()), 0.1));
+
+-- NaN Z must not affect XY coordinates that do not depend on Z.
+select 'ST_Translate_nan_z', lower(ST_AsEWKT(ST_Translate(ST_MakePoint(100, 200, 'NaN'), 10, -20)));
+select 'ST_Affine_nan_z', lower(ST_AsEWKT(ST_Affine(ST_MakePoint(100, 200, 'NaN'), 1, 0, 0, 1, 10, -20)));
+select 'ST_Rotate_nan_z', abs(ST_X(g) + 200) < 1e-9 AND abs(ST_Y(g) - 100) < 1e-9 AND ST_Z(g) = 'NaN'::float8
+  FROM (SELECT ST_Rotate(ST_MakePoint(100, 200, 'NaN'), pi()/2) AS g) s;
+select 'ST_Translate_nan_zm', lower(ST_AsEWKT(ST_Translate(
+  ST_SetSRID(ST_MakeLine(ST_MakePoint(100, 200, 'NaN', 7), ST_MakePoint(120, 240, 450, 8)), 2056),
+  10, -20)));
+
+-- A nonzero Z coefficient must still propagate NaN to the dependent coordinate.
+select 'ST_Affine_nan_z_x', lower(ST_AsEWKT(ST_Affine(ST_MakePoint(100, 200, 'NaN'),
+  1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0)));
+select 'ST_Affine_nan_z_y', lower(ST_AsEWKT(ST_Affine(ST_MakePoint(100, 200, 'NaN'),
+  1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0)));
