@@ -2224,7 +2224,7 @@ lwgeom_get_geos_coordseq_2d(const LWGEOM *g, uint32_t num_points)
 }
 
 LWGEOM *
-lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int output_edges)
+lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int flags)
 {
 	uint32_t num_points = lwgeom_count_vertices(g);
 	LWGEOM *lwgeom_result;
@@ -2259,12 +2259,20 @@ lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int o
 	}
 
 	if (env)
+	{
 		geos_env = GBOX2GEOS(env);
+		if (!geos_env)
+		{
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos_geom);
+			lwerror("Could not convert extent to GEOS: %s", lwgeom_geos_errmsg);
+			return NULL;
+		}
+	}
 
-	geos_result = GEOSVoronoiDiagram_r(lwgeom_geos_context(), geos_geom, geos_env, tolerance, output_edges);
+	geos_result = GEOSVoronoiDiagram_r(lwgeom_geos_context(), geos_geom, geos_env, tolerance, flags);
 
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_geom);
-	if (env)
+	if (geos_env)
 		GEOSGeom_destroy_r(lwgeom_geos_context(), geos_env);
 
 	if (!geos_result)
@@ -2275,6 +2283,9 @@ lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int o
 
 	lwgeom_result = GEOS2LWGEOM(geos_result, is_3d);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_result);
+
+	if (!lwgeom_result)
+		return NULL;
 
 	lwgeom_set_srid(lwgeom_result, srid);
 

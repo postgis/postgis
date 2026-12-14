@@ -79,6 +79,42 @@ test_lwgeom_voronoi_diagram_custom_envelope(void)
 	lwgeom_free(out);
 }
 
+#if POSTGIS_GEOS_VERSION >= 31200
+static void
+test_lwgeom_voronoi_ordered(void)
+{
+	const double coords[3][2] = {{10.0, 0.0}, {0.0, 0.0}, {5.0, 5.0}};
+	LWGEOM *in = lwgeom_from_wkt("MULTIPOINT(10 0, 0 0, 5 5)", LW_PARSER_CHECK_NONE);
+	LWGEOM *out = lwgeom_voronoi_diagram(in, NULL, 0, GEOS_VORONOI_PRESERVE_ORDER);
+	LWCOLLECTION *col;
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+	GEOSGeometry *sites[3];
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+	CU_ASSERT_EQUAL_FATAL(COLLECTIONTYPE, lwgeom_get_type(out));
+	col = (LWCOLLECTION *)out;
+	CU_ASSERT_EQUAL_FATAL(3, col->ngeoms);
+
+	for (uint32_t i = 0; i < 3; i++)
+		sites[i] = GEOSGeom_createPointFromXY_r(ctx, coords[i][0], coords[i][1]);
+
+	for (uint32_t i = 0; i < 3; i++)
+	{
+		GEOSGeometry *cell = LWGEOM2GEOS(col->geoms[i], LW_FALSE);
+		CU_ASSERT_EQUAL(POLYGONTYPE, lwgeom_get_type(col->geoms[i]));
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cell);
+		for (uint32_t j = 0; j < 3; j++)
+			CU_ASSERT_EQUAL(GEOSCovers_r(ctx, cell, sites[j]), i == j ? 1 : 0);
+		GEOSGeom_destroy_r(ctx, cell);
+	}
+
+	for (uint32_t i = 0; i < 3; i++)
+		GEOSGeom_destroy_r(ctx, sites[i]);
+	lwgeom_free(out);
+	lwgeom_free(in);
+}
+#endif
+
 static void
 assert_empty_diagram(char *wkt, double tolerance)
 {
@@ -120,6 +156,9 @@ triangulate_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("triangulate", NULL, clean_geos_triangulate_suite);
 	PG_ADD_TEST(suite, test_lwgeom_delaunay_triangulation);
 	PG_ADD_TEST(suite, test_lwgeom_voronoi_diagram);
+#if POSTGIS_GEOS_VERSION >= 31200
+	PG_ADD_TEST(suite, test_lwgeom_voronoi_ordered);
+#endif
 	PG_ADD_TEST(suite, test_lwgeom_voronoi_diagram_expected_empty);
 	PG_ADD_TEST(suite, test_lwgeom_voronoi_diagram_custom_envelope);
 }

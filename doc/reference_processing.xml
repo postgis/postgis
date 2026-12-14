@@ -3024,8 +3024,69 @@ ORDER BY source;</programlisting>
 
         <para>
             <xref linkend="ST_DelaunayTriangles"/>,
+            <xref linkend="ST_VoronoiCell"/>,
             <xref linkend="ST_VoronoiLines"/>
         </para>
+      </refsection>
+    </refentry>
+    <refentry xml:id="ST_VoronoiCell">
+      <refnamediv>
+        <refname>ST_VoronoiCell</refname>
+        <refpurpose>Window function that returns the Voronoi cell for each point in a partition.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_VoronoiCell</function></funcdef>
+            <paramdef><type>geometry winset</type> <parameter>geom</parameter></paramdef>
+            <paramdef choice="opt"><type>geometry</type> <parameter>extend_to = NULL</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Computes a Voronoi diagram for the Point geometries in a window partition
+          and returns the polygon covering the point in the current row. Use it with
+          an <literal>OVER</literal> clause. The diagram uses the whole partition
+          regardless of the window frame. All non-empty points in a partition must
+          have the same SRID and finite XY coordinates. The cells use that SRID.
+          Z and M ordinates are ignored.</para>
+        <para>The extent works as in <xref linkend="ST_VoronoiPolygons"/>.
+          Every row in a partition must supply the same XY extent, or NULL for the
+          default extent. Duplicate XY sites share one cell. Sites are sorted by XY,
+          so the resulting cells do not depend on window row order.</para>
+        <para>NULL and empty points return NULL. When a partition contains fewer than
+          two non-empty points or its diagram has no polygonal cells, all rows return NULL.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para role="geos_requirement" conformance="3.12.0">Requires GEOS &gt;= 3.12.0.</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>The cell for the first point covers the area closer to it than to the second point.</para>
+        <programlisting language="sql" role="visual-overlay">WITH sites(id, geom) AS (
+  VALUES (1, 'POINT(0 0)'::geometry), (2, 'POINT(2 0)'::geometry)
+), cells AS (
+  SELECT id, geom, ST_VoronoiCell(geom) OVER () AS cell FROM sites
+)
+SELECT (SELECT ST_Collect(geom) FROM sites) AS input_sites, cell
+FROM cells WHERE id = 1;</programlisting>
+        <screen role="visual-primary text-primary"> input_sites | cell
+-------------+----------------------------------------
+ MULTIPOINT((0 0),(2 0)) | POLYGON((1 -2,-2 -2,-2 2,1 2,1 -2))</screen>
+        <programlisting language="sql" role="visual-skip">WITH sites(id, geom) AS (
+  VALUES (1, 'POINT(0 0)'::geometry), (2, 'POINT(2 0)'::geometry)
+)
+SELECT id, ST_Area(ST_VoronoiCell(geom) OVER ()) AS area
+FROM sites
+ORDER BY id;</programlisting>
+        <screen role="visual-primary text-primary"> id | area
+----+------
+  1 |   12
+  2 |   12</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_VoronoiPolygons"/>, <xref linkend="ST_VoronoiLines"/></para>
       </refsection>
     </refentry>
 </section>
