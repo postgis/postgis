@@ -1549,6 +1549,52 @@ relation table of the topology.
 			</refsection>
 
 			<refsection>
+				<title>Examples</title>
+				<para>Build two routes from the same first leg. Leg 2 meets leg 1
+				at a node. Leg 3 follows the same edge as leg 1 in reverse.
+				Both legs are valid on their own, but only the first route
+				uses each edge once.</para>
+				<para>Create the routes in a separate statement so that
+				<function>IsValid</function> can see their membership rows.</para>
+<programlisting language="sql">BEGIN;
+DO $$
+BEGIN
+  PERFORM topology.CreateTopology('route_check', 0);
+  CREATE TABLE route_check.routes (id integer);
+  PERFORM topology.AddTopoGeometryColumn(
+    'route_check', 'route_check.routes'::regclass, 'leg', 1, 'LINE');
+  PERFORM topology.AddTopoGeometryColumn(
+    'route_check', 'route_check.routes'::regclass, 'route', 2, 'LINE', 1);
+END;
+$$;
+
+INSERT INTO route_check.routes (id, leg)
+SELECT id, topology.toTopoGeom(geom, 'route_check', 1)
+FROM (VALUES
+  (1, 'LINESTRING(0 0,1 0)'::geometry),
+  (2, 'LINESTRING(1 0,2 0)'::geometry),
+  (3, 'LINESTRING(1 0,0 0)'::geometry)
+) AS legs(id, geom);
+
+UPDATE route_check.routes AS other
+SET route = topology.CreateTopoGeom('route_check', 2, 2,
+  ARRAY[ARRAY[(first.leg).id, 1], ARRAY[(other.leg).id, 1]]
+    ::topology.TopoElementArray)
+FROM route_check.routes AS first
+WHERE first.id = 1 AND other.id IN (2, 3);
+
+SELECT id, topology.IsValid(leg) AS leg_valid,
+       topology.IsValid(route) AS route_valid
+FROM route_check.routes WHERE route IS NOT NULL ORDER BY id;
+ROLLBACK;</programlisting>
+<screen> id | leg_valid | route_valid
+----+-----------+-------------
+  2 | t         | t
+  3 | t         | f
+(2 rows)</screen>
+			</refsection>
+
+			<refsection>
 				<title>See Also</title>
 				<para><xref linkend="ValidateTopology"/>, <xref linkend="ValidateTopologyRelation"/></para>
 			</refsection>
