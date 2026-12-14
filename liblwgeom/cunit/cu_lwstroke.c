@@ -435,6 +435,8 @@ static void
 test_unstroke()
 {
 	LWGEOM *in, *out;
+	LWGEOM *threshold_in, *threshold_stroke, *threshold_out;
+	POINT2D pt;
 	char *str;
 
 	/* It would be nice if this example returned two arcs (it's the intersection of two circles)
@@ -460,9 +462,59 @@ test_unstroke()
 	str = lwgeom_to_wkt(out, WKT_ISO, 8, NULL);
 	// printf("%s\n", str);
 	ASSERT_STRING_EQUAL(str, "CIRCULARSTRING(-1 0,0.70710678 0.70710678,0 -1)");
-	lwgeom_free(in);
 	lwgeom_free(out);
 	lwfree(str);
+
+	static const struct {
+		const char *wkt;
+		uint32_t quad_segs;
+	} threshold_cases[] = {
+	    {"CIRCULARSTRING(1 0,0 1,-1 0)", 16},
+	    {"CIRCULARSTRING(1000000 0,0 1000000,-1000000 0)", 1000},
+	    {"CIRCULARSTRING(1 0,0.7071067811865475 0.7071067811865475,0 1)", 500},
+	    {"CIRCULARSTRING(501000 5000000,500707.10678118655 5000707.10678118655,500000 5001000)", 32},
+	    {"CIRCULARSTRING(10 0,-10 0,10 -1e-9)", 4},
+	};
+	for (uint32_t i = 0; i < sizeof(threshold_cases) / sizeof(threshold_cases[0]); i++)
+	{
+		threshold_in = lwgeom_from_text(threshold_cases[i].wkt);
+		threshold_stroke = lwgeom_stroke(threshold_in, threshold_cases[i].quad_segs);
+		lwgeom_free(threshold_in);
+
+		threshold_out = lwgeom_unstroke_with_quad_segs(threshold_stroke, threshold_cases[i].quad_segs);
+		CU_ASSERT_EQUAL(threshold_out->type, CIRCSTRINGTYPE);
+		lwgeom_free(threshold_out);
+
+		threshold_out = lwgeom_unstroke_with_quad_segs(threshold_stroke, threshold_cases[i].quad_segs + 1);
+		CU_ASSERT_EQUAL(threshold_out->type, LINETYPE);
+		lwgeom_free(threshold_stroke);
+		lwgeom_free(threshold_out);
+	}
+	out = lwgeom_unstroke_with_quad_segs(in, 9);
+	CU_ASSERT_EQUAL(out->type, LINETYPE);
+	CU_ASSERT_EQUAL(((LWLINE *)out)->points->npoints, 25);
+	static const struct {
+		uint32_t idx;
+		double x;
+		double y;
+	} expected_pts[] = {{0, -1.0, 0.0}, {8, 0.0, 1.0}, {16, 1.0, 0.0}, {24, 0.0, -1.0}};
+	for (uint32_t i = 0; i < sizeof(expected_pts) / sizeof(expected_pts[0]); i++)
+	{
+		getPoint2d_p(((LWLINE *)out)->points, expected_pts[i].idx, &pt);
+		CU_ASSERT_DOUBLE_EQUAL(pt.x, expected_pts[i].x, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(pt.y, expected_pts[i].y, 1e-12);
+	}
+	lwgeom_free(out);
+
+	for (uint32_t bad = 0; bad <= 1; bad++)
+	{
+		cu_error_msg_reset();
+		out = lwgeom_unstroke_with_quad_segs(in, bad);
+		CU_ASSERT(!out);
+		ASSERT_STRING_EQUAL(cu_error_msg, "quad_segs must be at least 2");
+		cu_error_msg_reset();
+	}
+	lwgeom_free(in);
 
 	in = lwgeom_from_text("COMPOUNDCURVE(CIRCULARSTRING(-1 0,0 1,0 -1),(0 -1,-1 -1))");
 	out = lwgeom_stroke(in, 8);
