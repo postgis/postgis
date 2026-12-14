@@ -430,7 +430,8 @@ static void test_pixel_set_to_array(void){
 	/* set up mask */
 
 	mask = (rt_mask) rtalloc(sizeof(struct rt_mask_t) );
-	CU_ASSERT(mask != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(mask);
+	mask->has_origin = false;
 	mask->values = rtalloc(sizeof(double*)*maskY);
 	mask->nodata = rtalloc(sizeof(int*)*maskY);
 

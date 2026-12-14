@@ -401,6 +401,10 @@ rt_band_reclass_exact(rt_band srcband, rt_reclassmap map, uint32_t hasnodata, do
  * rt_raster_iterator()
  ******************************************************************************/
 
+struct _rti_mask_cell {
+	uint16_t row, col;
+};
+
 typedef struct _rti_iterator_arg_t *_rti_iterator_arg;
 struct _rti_iterator_arg_t {
 	uint32_t count;
@@ -420,11 +424,6 @@ struct _rti_iterator_arg_t {
 	} band;
 
 	struct {
-		uint16_t x;
-		uint16_t y;
-	} distance;
-
-	struct {
 		uint32_t rows;
 		uint32_t columns;
 	} dimension;
@@ -433,6 +432,12 @@ struct _rti_iterator_arg_t {
 		double **values;
 		int **nodata;
 	} empty;
+
+	struct _rti_mask_cell *cells;
+	uint32_t ncell;
+	bool sparse;
+	bool optimize_weighted_zeros;
+	bool previous_window_interior;
 
 	rt_iterator_arg arg;
 };
@@ -463,15 +468,17 @@ _rti_iterator_arg_init()
 	_param->band.nodataval = NULL;
 	_param->band.minval = NULL;
 
-	_param->distance.x = 0;
-	_param->distance.y = 0;
-
 	_param->dimension.rows = 0;
 	_param->dimension.columns = 0;
 
 	_param->empty.values = NULL;
 	_param->empty.nodata = NULL;
 
+	_param->cells = NULL;
+	_param->ncell = 0;
+	_param->sparse = false;
+	_param->optimize_weighted_zeros = false;
+	_param->previous_window_interior = false;
 	_param->arg = NULL;
 
 	return _param;
@@ -482,6 +489,8 @@ _rti_iterator_arg_destroy(_rti_iterator_arg _param)
 {
 	uint32_t i = 0;
 
+	if (_param->cells)
+		rtdealloc(_param->cells);
 	if (_param->raster != NULL)
 		rtdealloc(_param->raster);
 	if (_param->isempty != NULL)
@@ -564,6 +573,7 @@ _rti_iterator_arg_populate(_rti_iterator_arg _param,
 			   uint16_t itrcount,
 			   uint16_t distancex,
 			   uint16_t distancey,
+			   rt_mask mask,
 			   int *allnull,
 			   int *allempty)
 {
@@ -571,10 +581,8 @@ _rti_iterator_arg_populate(_rti_iterator_arg _param,
 	int hasband = 0;
 
 	_param->count = itrcount;
-	_param->distance.x = distancex;
-	_param->distance.y = distancey;
-	_param->dimension.columns = distancex * 2 + 1;
-	_param->dimension.rows = distancey * 2 + 1;
+	_param->dimension.columns = mask && mask->has_origin ? mask->dimx : distancex * 2 + 1;
+	_param->dimension.rows = mask && mask->has_origin ? mask->dimy : distancey * 2 + 1;
 
 	/* allocate memory for children */
 	_param->raster = rtalloc(sizeof(rt_raster) * itrcount);
@@ -826,6 +834,153 @@ _rti_iterator_arg_callback_clean(_rti_iterator_arg _param)
 	}
 }
 
+static inline bool
+_rti_prefill_weight(const double *weight)
+{
+	static const double zero = 0.0;
+
+	/* Only positive zero can be prefilled without changing the callback value. */
+	return memcmp(weight, &zero, sizeof(zero)) == 0;
+}
+
+static inline bool
+_rti_mask_needs_pixel(_rti_iterator_arg param, rt_mask mask, uint16_t row, uint16_t col)
+{
+	if (mask->nodata[row][col])
+		return false;
+
+	/* Keep the legacy tolerance for an unweighted (binary) mask.
+	 * A weight is a multiplier: even a tiny nonzero value contributes. */
+	if (!mask->weighted)
+		return !FLT_EQ(mask->values[row][col], 0.0);
+	return !param->optimize_weighted_zeros || !_rti_prefill_weight(&mask->values[row][col]);
+}
+
+/* Index only masks where we can skip at least as many cells as we visit.
+ * The callback still receives a full rectangle, initialized to NoData once. */
+static rt_errorstate
+_rti_index_mask(_rti_iterator_arg param, rt_mask mask)
+{
+	const uint32_t limit = (uint32_t)mask->dimx * mask->dimy / 2;
+	uint32_t count = 0;
+	size_t bytes;
+
+	for (uint16_t row = 0; row < mask->dimy; row++)
+	{
+		LW_ON_INTERRUPT(return ES_ERROR);
+		for (uint16_t col = 0; col < mask->dimx; col++)
+			if (_rti_mask_needs_pixel(param, mask, row, col) && ++count > limit)
+			{
+				param->optimize_weighted_zeros = false;
+				return ES_NONE;
+			}
+	}
+
+	param->sparse = true;
+	if (!count)
+		return ES_NONE;
+	if (!rt_util_size_mul(count, sizeof(*param->cells), &bytes))
+		return ES_ERROR;
+
+	param->cells = rtalloc(bytes);
+	if (!param->cells)
+		return ES_ERROR;
+
+	for (uint16_t row = 0; row < mask->dimy; row++)
+	{
+		LW_ON_INTERRUPT(return ES_ERROR);
+		for (uint16_t col = 0; col < mask->dimx; col++)
+		{
+			if (!_rti_mask_needs_pixel(param, mask, row, col))
+				continue;
+			param->cells[param->ncell].row = row;
+			param->cells[param->ncell++].col = col;
+		}
+	}
+	return ES_NONE;
+}
+
+static inline rt_errorstate
+_rti_read_mask_cell(_rti_iterator_arg param, rt_mask mask, int64_t left, int64_t top, uint16_t row, uint16_t col)
+{
+	const int64_t sx = left + col;
+	const int64_t sy = top + row;
+	double *value = &param->empty.values[row][col];
+	int *nodata = &param->empty.nodata[row][col];
+
+	*nodata = 1;
+	if (sx < 0 || sx >= param->width[0] || sy < 0 || sy >= param->height[0])
+		return ES_NONE;
+	if (rt_band_get_pixel(param->band.rtband[0], (int)sx, (int)sy, value, nodata) != ES_NONE)
+		return ES_ERROR;
+	if (!*nodata && mask->weighted)
+		*value *= mask->values[row][col];
+	return ES_NONE;
+}
+
+/* Reuse the same callback window for centered and explicitly anchored masks. */
+static rt_errorstate
+_rti_read_mask_window(_rti_iterator_arg param, rt_mask mask, int x, int y)
+{
+	const int64_t left = (int64_t)x - (mask->has_origin ? mask->origin_x : mask->dimx / 2);
+	const int64_t top = (int64_t)y - (mask->has_origin ? mask->origin_y : mask->dimy / 2);
+	const bool interior =
+	    left >= 0 && top >= 0 && left + mask->dimx <= param->width[0] && top + mask->dimy <= param->height[0];
+
+	/* On unsigned bands without NoData, a positive zero is known without a
+	 * pixel read. Seed these positions as zero for interior windows. At edges,
+	 * restore NoData only where the source window falls outside the raster. */
+	if (param->optimize_weighted_zeros)
+	{
+		if (!interior || !param->previous_window_interior)
+		{
+			for (uint16_t row = 0; row < mask->dimy; row++)
+			{
+				LW_ON_INTERRUPT(return ES_ERROR);
+				for (uint16_t col = 0; col < mask->dimx; col++)
+				{
+					if (mask->nodata[row][col] || !_rti_prefill_weight(&mask->values[row][col]))
+						continue;
+					const int64_t sx = left + col;
+					const int64_t sy = top + row;
+					param->empty.values[row][col] = 0;
+					param->empty.nodata[row][col] = !interior && (sx < 0 || sx >= param->width[0] ||
+										      sy < 0 || sy >= param->height[0]);
+				}
+			}
+		}
+		param->previous_window_interior = interior;
+	}
+
+	if (param->sparse)
+	{
+		for (uint32_t i = 0; i < param->ncell; i++)
+		{
+			const struct _rti_mask_cell *cell = &param->cells[i];
+			LW_ON_INTERRUPT(return ES_ERROR);
+			if (_rti_read_mask_cell(param, mask, left, top, cell->row, cell->col) != ES_NONE)
+				return ES_ERROR;
+		}
+	}
+	else
+	{
+		for (uint16_t row = 0; row < mask->dimy; row++)
+		{
+			LW_ON_INTERRUPT(return ES_ERROR);
+			for (uint16_t col = 0; col < mask->dimx; col++)
+			{
+				if (_rti_mask_needs_pixel(param, mask, row, col) &&
+				    _rti_read_mask_cell(param, mask, left, top, row, col) != ES_NONE)
+					return ES_ERROR;
+			}
+		}
+	}
+
+	param->arg->values[0] = param->empty.values;
+	param->arg->nodata[0] = param->empty.nodata;
+	return ES_NONE;
+}
+
 /**
  * n-raster iterator.
  * The raster returned should be freed by the caller
@@ -915,6 +1070,7 @@ rt_raster_iterator(rt_iterator itrset,
 	double *single_value_rows[2] = {&single_values[0], &single_values[1]};
 	int *single_nodata_rows[2] = {&single_nodatas[0], &single_nodatas[1]};
 	bool single_pixel_path = itrcount <= 2 && distancex == 0 && distancey == 0 && !mask;
+	bool mask_window;
 
 	RASTER_DEBUG(3, "Starting...");
 
@@ -923,6 +1079,14 @@ rt_raster_iterator(rt_iterator itrset,
 
 	/* init rtnraster to NULL */
 	*rtnraster = NULL;
+
+	if (mask && mask->has_origin &&
+	    (itrcount != 1 || mask->origin_x >= mask->dimx || mask->origin_y >= mask->dimy || !mask->values ||
+	     !mask->nodata))
+	{
+		rterror("rt_raster_iterator: Invalid single-raster mask origin");
+		return ES_ERROR;
+	}
 
 	/* check that callback function is not NULL */
 	if (callback == NULL)
@@ -953,7 +1117,7 @@ rt_raster_iterator(rt_iterator itrset,
 	}
 
 	/* fill _param */
-	if (!_rti_iterator_arg_populate(_param, itrset, itrcount, distancex, distancey, &allnull, &allempty))
+	if (!_rti_iterator_arg_populate(_param, itrset, itrcount, distancex, distancey, mask, &allnull, &allempty))
 	{
 		rterror("rt_raster_iterator: Could not populate for internal variables");
 		_rti_iterator_arg_destroy(_param);
@@ -1251,6 +1415,24 @@ rt_raster_iterator(rt_iterator itrset,
 		return ES_ERROR;
 	}
 
+	mask_window = mask && itrcount == 1 && mask->values && mask->nodata &&
+		      mask->dimx == _param->dimension.columns && mask->dimy == _param->dimension.rows;
+	if (mask_window && _param->band.rtband[0] && !_param->band.isnodata[0])
+	{
+		rt_pixtype pixtype = rt_band_get_pixtype(_param->band.rtband[0]);
+		bool unsigned_integer = pixtype == PT_1BB || pixtype == PT_2BUI || pixtype == PT_4BUI ||
+					pixtype == PT_8BUI || pixtype == PT_16BUI || pixtype == PT_32BUI;
+
+		_param->optimize_weighted_zeros = mask->weighted && !_param->band.hasnodata[0] && unsigned_integer;
+		if (_rti_index_mask(_param, mask) != ES_NONE)
+		{
+			rterror("rt_raster_iterator: Could not index mask");
+			_rti_iterator_arg_destroy(_param);
+			rt_raster_destroy(rtnrast);
+			return ES_ERROR;
+		}
+	}
+
 	/* create output band */
 	if (rt_raster_generate_new_band(rtnrast, pixtype, nodataval, hasnodata, nodataval, 0) < 0)
 	{
@@ -1341,8 +1523,12 @@ rt_raster_iterator(rt_iterator itrset,
 					    4,
 					    "empty raster, band does not exist or band is NODATA. using empty values and NODATA");
 
-					x = _x;
-					y = _y;
+					/* Explicit origins include source coordinates even for empty windows. */
+					if (mask_window && mask->has_origin && _param->offset[i])
+					{
+						_param->arg->src_pixel[i][0] = _x - (int)_param->offset[i][0];
+						_param->arg->src_pixel[i][1] = _y - (int)_param->offset[i][1];
+					}
 
 					_param->arg->values[i] = _param->empty.values;
 					_param->arg->nodata[i] = _param->empty.nodata;
@@ -1357,6 +1543,19 @@ rt_raster_iterator(rt_iterator itrset,
 
 				_param->arg->src_pixel[i][0] = x;
 				_param->arg->src_pixel[i][1] = y;
+
+				if (mask_window)
+				{
+					if (_rti_read_mask_window(_param, mask, x, y) != ES_NONE)
+					{
+						rterror("rt_raster_iterator: Could not read masked neighborhood");
+						_rti_iterator_arg_destroy(_param);
+						rt_band_destroy(rtnband);
+						rt_raster_destroy(rtnrast);
+						return ES_ERROR;
+					}
+					continue;
+				}
 
 				/* neighborhood */
 				npixels = NULL;

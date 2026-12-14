@@ -2559,6 +2559,8 @@ struct rt_mask_t {
 	double **values;
 	int **nodata;
 	int weighted; /* 0 if not weighted values 1 if weighted values */
+	bool has_origin;
+	uint16_t origin_x, origin_y; /* zero-based mask column and row */
 };
 
 /* polygon as LWPOLY with associated value */

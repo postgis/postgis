@@ -180,6 +180,7 @@ typedef struct {
 	} ufc_info_data;
 	FunctionCallInfo ufc_info;
 	ArrayType *empty_userargs;
+	rt_mask origin_mask;
 } rtpg_nmapalgebra_callback_arg;
 
 #if defined(__clang__)
@@ -247,6 +248,7 @@ rtpg_nmapalgebra_arg_init(void)
 	arg->callback.ufc_noid = InvalidOid;
 	arg->callback.ufc_rettype = InvalidOid;
 	arg->callback.empty_userargs = NULL;
+	arg->callback.origin_mask = NULL;
 	arg->callback.hasnodata = 1;
 
 	return arg;
@@ -275,7 +277,19 @@ rtpg_nmapalgebra_arg_destroy(rtpg_nmapalgebra_arg arg)
 	if (arg->cextent != NULL)
 		rt_raster_destroy(arg->cextent);
 	if (arg->mask != NULL)
+	{
+		if (arg->mask->values)
+		{
+			for (uint16_t row = 0; row < arg->mask->dimy; row++)
+			{
+				pfree(arg->mask->values[row]);
+				pfree(arg->mask->nodata[row]);
+			}
+			pfree(arg->mask->values);
+			pfree(arg->mask->nodata);
+		}
 		pfree(arg->mask);
+	}
 	if (arg->callback.empty_userargs != NULL)
 		pfree(arg->callback.empty_userargs);
 
@@ -330,7 +344,7 @@ rtpg_nmapalgebra_rastbandarg_process(rtpg_nmapalgebra_arg arg,
 	arg->ownsdata = palloc(sizeof(uint8_t) * arg->numraster);
 	arg->nband = palloc(sizeof(int) * arg->numraster);
 	arg->hasband = palloc(sizeof(uint8_t) * arg->numraster);
-	arg->mask = palloc(sizeof(struct rt_mask_t));
+	arg->mask = palloc0(sizeof(struct rt_mask_t));
 	if (arg->pgraster == NULL || arg->raster == NULL || arg->isempty == NULL || arg->ownsdata == NULL ||
 	    arg->nband == NULL || arg->hasband == NULL || arg->mask == NULL)
 	{
@@ -513,6 +527,7 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 	uint32_t x = 0;
 	uint32_t y = 0;
 	int z = 0;
+	int pos_rows;
 	int dim[3] = {0};
 	int lbound[3] = {1, 1, 1};
 	Datum datum = (Datum)NULL;
@@ -569,15 +584,16 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 	pfree(_nodata);
 	pfree(_values);
 
-	_pos = palloc(sizeof(Datum) * (arg->rasters + 1) * 2);
-	_null = palloc(sizeof(bool) * (arg->rasters + 1) * 2);
+	pos_rows = arg->rasters + 1 + (callback->origin_mask ? 1 : 0);
+	_pos = palloc(sizeof(Datum) * pos_rows * 2);
+	_null = palloc(sizeof(bool) * pos_rows * 2);
 	if (_pos == NULL || _null == NULL)
 	{
 		pfree(mdValues);
 		elog(ERROR, "rtpg_nmapalgebra_callback: Could not allocate memory for position array");
 		return 0;
 	}
-	memset(_null, 0, sizeof(bool) * (arg->rasters + 1) * 2);
+	memset(_null, 0, sizeof(bool) * pos_rows * 2);
 
 	/* build mdPos */
 	i = 0;
@@ -595,11 +611,17 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 		i++;
 	}
 
+	if (callback->origin_mask)
+	{
+		_pos[i++] = Int32GetDatum(callback->origin_mask->origin_x + 1);
+		_pos[i] = Int32GetDatum(callback->origin_mask->origin_y + 1);
+	}
+
 	/* info about the type of item in the multi-dimensional array (int4). */
 	get_typlenbyvalalign(INT4OID, &typlen, &typbyval, &typalign);
 
 	/* reuse dim and lbound, just tweak to what we need */
-	dim[0] = arg->rasters + 1;
+	dim[0] = pos_rows;
 	dim[1] = 2;
 	lbound[0] = 0;
 
@@ -646,6 +668,33 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 	return 1;
 }
 
+/* Parse a one-based (column, row) pair independently of its array lower bound. */
+static void
+rtpg_mask_origin(ArrayType *origin, rt_mask mask)
+{
+	Datum *coordinates;
+	int count;
+	int x, y;
+
+	if (ARR_NDIM(origin) != 1 || ARR_DIMS(origin)[0] != 2 || array_contains_nulls(origin))
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Mask origin must contain exactly two non-NULL coordinates")));
+
+	deconstruct_array(origin, INT4OID, sizeof(int32), true, TYPALIGN_INT, &coordinates, NULL, &count);
+	x = DatumGetInt32(coordinates[0]);
+	y = DatumGetInt32(coordinates[1]);
+	pfree(coordinates);
+
+	if (x < 1 || x > mask->dimx || y < 1 || y > mask->dimy)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Mask origin must be within the mask")));
+
+	mask->has_origin = true;
+	mask->origin_x = x - 1;
+	mask->origin_y = y - 1;
+}
+
 /*
  ST_MapAlgebra for n rasters
 */
@@ -665,6 +714,7 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 	int ndims = 0;
 	int num;
 	int *maskDims;
+	bool anchored_mask = PG_NARGS() == 11;
 	int x, y;
 
 	uint32_t i = 0;
@@ -800,7 +850,11 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		}
 	}
 
-	/* mask (7) */
+	/* mask (7) and optional explicit origin (10) */
+	if (anchored_mask && (PG_ARGISNULL(7) || PG_ARGISNULL(10)))
+		ereport(ERROR,
+			(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+			 errmsg("An explicit mask origin requires a non-NULL mask and origin")));
 
 	if (PG_ARGISNULL(7))
 	{
@@ -835,11 +889,37 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 
 		maskDims = ARR_DIMS(maskArray);
 
-		if (maskDims[0] % 2 == 0 || maskDims[1] % 2 == 0)
+		if (!anchored_mask && (maskDims[0] % 2 == 0 || maskDims[1] % 2 == 0))
 		{
 			elog(ERROR, "RASTER_nMapAlgebra: Mask dimensions must be odd");
 			rtpg_nmapalgebra_arg_destroy(arg);
 			PG_RETURN_NULL();
+		}
+
+		if (maskDims[0] > UINT16_MAX || maskDims[1] > UINT16_MAX)
+			ereport(ERROR,
+				(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+				 errmsg("RASTER_nMapAlgebra: Mask dimensions must be at most %d", UINT16_MAX)));
+		if ((uint64_t)maskDims[0] * maskDims[1] > MaxAllocSize / sizeof(double))
+			ereport(ERROR,
+				(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+				 errmsg("RASTER_nMapAlgebra: Neighborhood is too large to materialize")));
+
+		/* PostgreSQL array dimensions are rows, columns. */
+		arg->mask->dimx = maskDims[1];
+		arg->mask->dimy = maskDims[0];
+		if (anchored_mask)
+		{
+			ArrayType *origin = PG_GETARG_ARRAYTYPE_P(10);
+
+			rtpg_mask_origin(origin, arg->mask);
+			PG_FREE_IF_COPY(origin, 10);
+			arg->callback.origin_mask = arg->mask;
+		}
+		else
+		{
+			arg->distance[0] = (maskDims[1] - 1) / 2;
+			arg->distance[1] = (maskDims[0] - 1) / 2;
 		}
 
 		deconstruct_array(maskArray, etype, typlen, typbyval, typalign, &maskElements, &maskNulls, &num);
@@ -892,23 +972,10 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 				i++;
 			}
 		}
-
-		/* PostgreSQL reports array dimensions as rows, columns; raster
-		 * neighborhoods use x, y distances.  Keep both orders explicit so
-		 * non-square masks address the intended axis. */
-		arg->mask->dimx = maskDims[1];
-		arg->mask->dimy = maskDims[0];
-		if (maskDims[0] == 1 && maskDims[1] == 1)
-		{
-			arg->distance[0] = 0;
-			arg->distance[1] = 0;
-		}
-		else
-		{
-			arg->distance[0] = (maskDims[1] - 1) / 2;
-			arg->distance[1] = (maskDims[0] - 1) / 2;
-		}
-	} /*end if else argisnull*/
+		pfree(maskElements);
+		pfree(maskNulls);
+		PG_FREE_IF_COPY(maskArray, 7);
+	}
 
 	/* (8) weighted boolean */
 	if (PG_ARGISNULL(8) || !PG_GETARG_BOOL(8))

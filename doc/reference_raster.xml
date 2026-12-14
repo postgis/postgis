@@ -9890,6 +9890,20 @@ END;</programlisting>
                             <paramdef choice="opt"><type>text[] </type> <parameter>VARIADIC userargs=NULL</parameter></paramdef>
                         </funcprototype>
 
+                        <funcprototype>
+                            <funcdef>raster <function>ST_MapAlgebra</function></funcdef>
+                            <paramdef><type>raster</type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer</type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>regprocedure </type> <parameter>callbackfunc</parameter></paramdef>
+                            <paramdef><type>float8[] </type> <parameter>mask</parameter></paramdef>
+                            <paramdef><type>boolean </type> <parameter>weighted</parameter></paramdef>
+                            <paramdef><type>integer[] </type> <parameter>maskorigin</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>customextent=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text[] </type> <parameter>VARIADIC userargs=NULL</parameter></paramdef>
+                        </funcprototype>
+
                     </funcsynopsis>
                 </refsynopsisdiv>
 
@@ -9943,7 +9957,10 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                                     the output raster and input rasters. Its outer dimension (where indexes are
                                     0-based) is the raster #; index 0 is the output raster's pixel position. Each
                                     inner dimension contains two elements for X and Y, which can be accessed by
-                                    positional indexing. The optional third argument <varname>userargs</varname>
+                                    positional indexing. The overload with <varname>maskorigin</varname>
+                                    appends a row to <varname>pos</varname> at index 2. Its two elements are
+                                    the mask column and row aligned to the output pixel. The optional third
+                                    argument <varname>userargs</varname>
                                     passes through any user-specified arguments.
                                 </para>
 
@@ -9968,7 +9985,30 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                             <term><varname>mask</varname></term>
                             <listitem>
                                 <para>
-                                    An n-dimensional array (matrix) of numbers used to filter what cells get passed to map algebra call-back function. 0 means a neighbor cell value should be treated as no-data and 1 means value should be treated as data.  If weight is set to true, then the values, are used as multipliers to multiple the pixel value of that value in the neighborhood position.
+                                    A two-dimensional array of mask weights in row, column order.
+                                    Without <varname>maskorigin</varname>, both dimensions must be odd and
+                                    the middle cell is aligned to the output pixel. The callback receives a
+                                    value array with the same row and column counts as the mask.
+                                    Mask NULLs, source NoData and cells outside the source appear as
+                                    NULL in the callback's value array.
+                                </para>
+                            </listitem>
+                        </varlistentry>
+
+                        <varlistentry>
+                            <term><varname>maskorigin</varname></term>
+                            <listitem>
+                                <para>
+                                    Two one-based coordinates <literal>ARRAY[x, y]</literal> within the mask.
+                                    Use an integer array here. A bare string or <literal>NULL</literal>
+                                    in this position specifies the pixel type of a centered mask.
+                                    The column <literal>x</literal> and row <literal>y</literal> are counted
+                                    from the first column and row, regardless of the input array's lower bounds.
+                                    With an explicit origin, each mask dimension can be even or odd.
+                                    For example, the mask <literal>ARRAY[[1,1]]</literal> with origin
+                                    <literal>ARRAY[1,1]</literal> supplies the current pixel and its neighbor
+                                    to the right. An origin of <literal>ARRAY[2,1]</literal> supplies the
+                                    neighbor to the left and the current pixel.
                                 </para>
                             </listitem>
                         </varlistentry>
@@ -9977,7 +10017,12 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                             <term><varname>weighted</varname></term>
                             <listitem>
                                 <para>
-                                    boolean (true/false) to denote if a mask value should be weighted (multiplied by original value) or not (only applies to proto that takes a mask).
+                                    With a weighted mask, multiply each valid source value by its mask
+                                    weight. Zero gives zero, and even a small weight such as
+                                    <literal>1e-8</literal> contributes to the result.
+                                    An unweighted mask keeps the source value unchanged or excludes it.
+                                    It treats weights within <literal>FLT_EPSILON</literal> of zero
+                                    (about 1.19 × 10<superscript>−7</superscript>) as zero and excludes them.
                                 </para>
                             </listitem>
                         </varlistentry>
@@ -10059,6 +10104,7 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                         Variant 4 operate upon two rasters with one band per raster. See example Variant 4.
                     </para>
 
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the mask origin overload.</para>
                     <para role="availability" conformance="2.2.0">Availability: 2.2.0: Ability to add a mask</para>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
 
@@ -10066,6 +10112,36 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Moving the origin shifts the two-cell window while the output pixel stays fixed. At column 2 of the raster <literal>[10, 20, 30]</literal>, origin <literal>ARRAY[1,1]</literal> sums columns 2 and 3 (20 + 30 = 50); origin <literal>ARRAY[2,1]</literal> sums columns 1 and 2 (10 + 20 = 30).</para>
+                    <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(
+            ST_MakeEmptyRaster(3, 1, 0, 1, 1, -1, 0, 0, 0),
+            1, '32BF', 0, -999
+        ),
+        1, 1, 1, ARRAY[[10, 20, 30]]::double precision[]
+    ) AS rast
+)
+SELECT
+    ST_Value(
+        ST_MapAlgebra(
+            rast, 1,
+            'ST_Sum4MA(double precision[], integer[], text[])'::regprocedure,
+            ARRAY[[1, 1]]::double precision[], false, ARRAY[1, 1]
+        ), 1, 2, 1
+    ) AS "origin [1,1]",
+    ST_Value(
+        ST_MapAlgebra(
+            rast, 1,
+            'ST_Sum4MA(double precision[], integer[], text[])'::regprocedure,
+            ARRAY[[1, 1]]::double precision[], false, ARRAY[2, 1]
+        ), 1, 2, 1
+    ) AS "origin [2,1]"
+FROM src;</programlisting>
+                    <screen role="text-primary"> origin [1,1] | origin [2,1]
+--------------+--------------
+           50 |           30</screen>
+
                     <para>Compare an unmasked mean with neighbor-only and weighted-neighbor masks. The weighted mask multiplies neighboring values by 2 before computing the result.</para>
                     <programlisting language="sql">WITH foo AS (
     SELECT ST_SetBandNoDataValue(
@@ -10310,6 +10386,112 @@ WHERE t1.rid = 1
                     </para>
                 </refsection>
 
+            </refentry>
+
+            <refentry xml:id="RT_ST_Convolution">
+                <refnamediv>
+                    <refname>ST_Convolution</refname>
+                    <refpurpose>Return a raster computed by applying a weighted convolution matrix to a raster band.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Convolution</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>double precision[][] </type> <parameter>matrix</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=32BF</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Convolution</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>double precision[][] </type> <parameter>matrix</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>
+                        Applies <varname>matrix</varname> as a weighted mask over the selected
+                        band of <varname>rast</varname> and returns the summed result as a
+                        single-band raster. The band-1 form defaults to <literal>32BF</literal>
+                        so fractional weights can produce fractional values from integer inputs.
+                        The form with <varname>nband</varname> requires a pixel type.
+                        Pass <literal>NULL</literal> for <varname>pixeltype</varname> in either
+                        form to preserve the selected input band's pixel type.
+                    </para>
+                    <para>
+                        The matrix must be a nonempty two-dimensional array with an odd number
+                        of rows and columns, up to 65535 on either axis and subject to
+                        the map algebra neighborhood size limit. Weights must be finite.
+                        Null weights omit the corresponding cells from the sum. A null raster
+                        or matrix returns null.
+                    </para>
+                    <para>
+                        This function applies weights in mask order through
+                        <xref linkend="RT_ST_MapAlgebra"/> with <varname>weighted</varname> set
+                        to true and <xref linkend="RT_ST_Sum4ma"/> as the callback.
+                        An asymmetric mask therefore computes cross-correlation.
+                        To compute mathematical convolution with an asymmetric kernel,
+                        reverse its rows and columns before passing it as the mask.
+                    </para>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(
+            ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0),
+            1, '32BF', 0, NULL
+        ),
+        1, 1, 1, ARRAY[
+            [1, 2, 3],
+            [4, 5, 6],
+            [7, 8, 9]
+        ]::double precision[][]
+    ) AS rast
+)
+SELECT ST_Value(
+    ST_Convolution(
+        rast,
+        ARRAY[
+            [0, 1, 0],
+            [1, 1, 1],
+            [0, 1, 0]
+        ]::double precision[][]
+    ),
+    2, 2
+)
+FROM src;</programlisting>
+                    <screen>25</screen>
+
+                    <para>Highlight edges in the green band of the CC0
+                    <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
+                    The kernel subtracts the eight surrounding values from eight times
+                    the center value. Uniform areas turn black. The unsigned output clips
+                    negative values to zero.</para>
+                    <programlisting language="sql">SELECT ST_AsPNG(ST_Band(rast, 2)) AS "green band",
+       ST_AsPNG(ST_Convolution(rast, 2,
+           ARRAY[[-1,-1,-1],[-1,8,-1],[-1,-1,-1]]::double precision[],
+           '8BUI')) AS edges
+FROM (SELECT :visual_fixture_apple AS rast) AS src;</programlisting>
+                    <screen xml:id="RT_ST_Convolution_edges" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_MapAlgebra"/>,
+                        <xref linkend="RT_ST_Sum4ma"/>
+                    </para>
+                </refsection>
             </refentry>
 
             <refentry xml:id="RT_ST_Circle">
