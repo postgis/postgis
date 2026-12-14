@@ -29,6 +29,22 @@ raster2pgsql -s 4326 -I -C -M -F -t 100x100 *.tif public.demelevation > elev.sql
 psql -d gisdb -f elev.sql
 ]]></programlisting>
 
+    <para>With <option>-F</option>, every tile from the same file has the
+    same <varname>filename</varname>. To display just the tiles from
+    <filename>dem20_12.tif</filename> in a MapServer raster layer, use
+    the GDAL PostGISRaster driver's <literal>where</literal> option.
+    PostgreSQL dollar quoting keeps the filename inside the single-quoted
+    filter without nesting single quotes:</para>
+    <programlisting>DATA "PG:dbname='gisdb' schema='public' table='demelevation' column='rast' mode='2' where='filename=$$dem20_12.tif$$'"</programlisting>
+
+    <para>To select tiles by number, use <option>--file-id</option>.
+    Here each input is 8 by 4 pixels. Both tiles from the first file get
+    <varname>file_id</varname> 12 and both from the second file get 13:</para>
+    <programlisting language="bash">raster2pgsql --file-id 12 -s 4326 -t 4x4 \
+  dem20_12.tif dem20_13.tif public.dem | psql -d gisdb -v ON_ERROR_STOP=1</programlisting>
+    <para>A MapServer raster layer can select the first file by its ID:</para>
+    <programlisting>DATA "PG:dbname='gisdb' schema='public' table='dem' column='rast' mode='2' where='file_id=12'"</programlisting>
+
     <note>
       <para>If you do not specify the schema as part of the target table name, the table will be created in the default schema of the database or user you are connecting with.</para>
     </note>
@@ -370,6 +386,19 @@ SQL
                             See <xref linkend="RT_Warp_Grid"/> for an example.
                             Use <option>-A</option> separately to set a common tile origin.</para>
                     </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--file-id <replaceable>integer</replaceable></option></term>
+                    <listitem><para>Add a <varname>file_id</varname> integer column. The loader
+                    assigns IDs in command-line order, starting at the supplied value.
+                    All tiles and overviews of an input file share its ID. Listing the same
+                    file twice assigns it two IDs. With <option>-a</option>, the
+                    target and overview tables must already have this column. Choose a range
+                    that does not overlap IDs already loaded: the loader does not query the
+                    database or detect collisions across invocations. The range must fit in a
+                    32-bit integer. This option cannot be combined with <option>--append-band</option>.
+                    </para></listitem>
                 </varlistentry>
 
                 <varlistentry>

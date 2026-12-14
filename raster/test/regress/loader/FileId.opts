@@ -1,0 +1,1 @@
+--file-id 41 --copy=1 -F -t 3x4 -l 2 "{regdir}/WarpGridWest.tif"

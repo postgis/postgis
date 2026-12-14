@@ -50,6 +50,14 @@ Align pixel edges to multiples of the values given with
 its own extent. Extents can overlap. Use \fB\-A\fR separately to set a
 common tile origin.
 .TP
+\fB\-\-file\-id\fR <\fIinteger\fR>
+Add a file_id integer column. Assign consecutive IDs starting with the given
+value in command-line order, including repeated filenames. Every tile and overview
+of an input file has its ID. For append, the target and overview tables
+must already have this column. Choose a non-overlapping range for each load;
+the loader does not detect collisions across invocations. The range must fit
+in a 32-bit integer. Incompatible with \fB\-\-append\-band\fR.
+.TP
 \fB\-b\fR, \fB\-\-band\fR <\fIband\fR>
 Index, starting from 1, of the band to extract from the raster. Separate
 multiple band indexes with commas. Ranges can be written with a dash. If this

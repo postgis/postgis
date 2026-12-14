@@ -503,6 +503,7 @@ usage()
 	      "      runs, create the index on the final run or after loading; add\n"
 	      "      --if-not-exists to make reruns tolerate an existing index.\n"));
 	printf(_("  -f, --raster-column <column> Specify the name of the raster column\n"));
+	printf(_("  --file-id <integer> Add file_id, starting at this value for the first input.\n"));
 	printf(_("  -F, --filename Add a column with the filename of the raster.\n"));
 	printf(_("  -n, --filename-column <column> Specify the name of the filename column. Implies -F.\n"));
 	printf(
@@ -1027,6 +1028,8 @@ init_config(RTLOADERCFG *config)
 	config->table = NULL;
 	config->raster_column = NULL;
 	config->file_column = 0;
+	config->file_id_enabled = false;
+	config->file_id_start = 0;
 	config->file_column_name = NULL;
 	config->overview_count = 0;
 	config->overview = NULL;
@@ -1256,46 +1259,6 @@ append_sql_to_buffer(STRINGBUFFER *buffer, const char *str)
 }
 
 static int
-copy_from(const char *schema,
-	  const char *table,
-	  const char *column,
-	  const char *filename,
-	  const char *file_column_name,
-	  STRINGBUFFER *buffer)
-{
-	char *sql = NULL;
-
-	assert(table != NULL);
-	assert(column != NULL);
-
-	sql = rtloader_alloc_sprintf("COPY %s%s (%s%s%s) FROM stdin;",
-				     (schema != NULL ? schema : ""),
-				     table,
-				     column,
-				     (filename != NULL ? "," : ""),
-				     (filename != NULL ? file_column_name : ""));
-	if (sql == NULL)
-	{
-		rterror(_("copy_from: Could not allocate memory for COPY statement"));
-		return 0;
-	}
-
-	append_sql_to_buffer(buffer, sql);
-	sql = NULL;
-
-	return 1;
-}
-
-static int
-copy_from_end(STRINGBUFFER *buffer)
-{
-	/* end of data */
-	append_sql_to_buffer(buffer, strdup("\\."));
-
-	return 1;
-}
-
-static int
 append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
 	const char *schema = config->schema ? config->schema : "";
@@ -1375,116 +1338,92 @@ sql_transform_srid(const RTLOADERCFG *config)
 static int
 insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
-	const char *schema = config->schema;
-	const char *column = config->raster_column;
+	const char *schema = config->schema ? config->schema : "";
 	const char *filename = config->file_column ? config->rt_filename[idx] : NULL;
-	const char *file_column_name = config->file_column_name;
+	const int copy = config->copy_statements;
 	const int out_srid = sql_transform_srid(config);
-	char *fn = NULL;
-	char *sql = NULL;
-	uint32_t x = 0;
+	char id[16] = "";
+	char *escaped = NULL;
+	char *columns = NULL;
+	char *fields = NULL;
+	const char *values;
+	int ok = 0;
 
-	assert(table != NULL);
-	assert(column != NULL);
+	/* Use the input position, not a tile counter. All COPY batches, base
+	 * tiles and overviews share the same ID for a given input. */
+	if (config->file_id_enabled)
+		snprintf(id, sizeof(id), "%c%d", copy ? '\t' : ',', config->file_id_start + idx);
 
-	/* COPY statements */
-	if (config->copy_statements)
+	/* Build the column list and corresponding values together, once per
+	 * batch. Neither depends on the individual tile or its reprojection. */
+	columns = rtloader_alloc_sprintf("%s%s%s%s",
+					 config->raster_column,
+					 filename ? "," : "",
+					 filename ? config->file_column_name : "",
+					 config->file_id_enabled ? ",\"file_id\"" : "");
+	if (!columns)
+		goto cleanup;
+
+	if (filename)
 	{
+		escaped = copy ? strreplace(filename, "\t", "\\t", NULL) : strreplace(filename, "'", "''", NULL);
+		if (!escaped)
+			goto cleanup;
+		fields = copy ? rtloader_alloc_sprintf("\t%s%s", escaped, id)
+			      : rtloader_alloc_sprintf(",'%s'%s", escaped, id);
+		if (!fields)
+			goto cleanup;
+	}
+	values = fields ? fields : id;
 
-		if (!copy_from(schema, table, column, (file_column_name ? filename : NULL), file_column_name, buffer))
-		{
-			rterror(_("insert_records: Could not add COPY statement to string buffer"));
-			return 0;
-		}
+	if (copy)
+	{
+		char *sql = rtloader_alloc_sprintf("COPY %s%s (%s) FROM stdin;", schema, table, columns);
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			goto cleanup;
+	}
 
-		/* escape tabs in filename */
-		if (filename != NULL)
-			fn = strreplace(filename, "\t", "\\t", NULL);
+	for (uint32_t x = 0; x < tileset->length; x++)
+	{
+		const char *tile = tileset->line[x];
+		char *sql;
 
-		/* rows */
-		for (x = 0; x < tileset->length; x++)
-		{
+		if (copy)
+			sql = rtloader_alloc_sprintf("%s%s", tile, values);
+		else if (out_srid != SRID_UNKNOWN)
+			sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
+						     schema,
+						     table,
+						     columns,
+						     tile,
+						     out_srid,
+						     values);
+		else
 			sql = rtloader_alloc_sprintf(
-			    "%s%s%s", tileset->line[x], (filename != NULL ? "\t" : ""), (filename != NULL ? fn : ""));
-			if (sql == NULL)
-			{
-				rterror(_("insert_records: Could not allocate memory for COPY statement"));
-				return 0;
-			}
+			    "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
 
-			append_sql_to_buffer(buffer, sql);
-			sql = NULL;
-		}
-
-		if (!copy_from_end(buffer))
-		{
-			rterror(_("process_rasters: Could not add COPY end statement to string buffer"));
-			return 0;
-		}
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+			goto cleanup;
 	}
-	/* INSERT statements */
-	else
+
+	if (copy)
 	{
-		/* escape single-quotes in filename */
-		if (filename != NULL)
-			fn = strreplace(filename, "'", "''", NULL);
-
-		for (x = 0; x < tileset->length; x++)
-		{
-			if (out_srid != SRID_UNKNOWN && filename != NULL)
-			{
-				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s,%s) VALUES (ST_Transform('%s'::raster, %d),'%s');",
-				    (schema != NULL ? schema : ""),
-				    table,
-				    column,
-				    file_column_name,
-				    tileset->line[x],
-				    out_srid,
-				    fn);
-			}
-			else if (out_srid != SRID_UNKNOWN)
-			{
-				sql = rtloader_alloc_sprintf(
-				    "INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d));",
-				    (schema != NULL ? schema : ""),
-				    table,
-				    column,
-				    tileset->line[x],
-				    out_srid);
-			}
-			else if (filename != NULL)
-			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s,%s) VALUES ('%s'::raster,'%s');",
-							     (schema != NULL ? schema : ""),
-							     table,
-							     column,
-							     file_column_name,
-							     tileset->line[x],
-							     fn);
-			}
-			else
-			{
-				sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES ('%s'::raster);",
-							     (schema != NULL ? schema : ""),
-							     table,
-							     column,
-							     tileset->line[x]);
-			}
-			if (sql == NULL)
-			{
-				rterror(_("insert_records: Could not allocate memory for INSERT statement"));
-				return 0;
-			}
-
-			append_sql_to_buffer(buffer, sql);
-			sql = NULL;
-		}
+		char *end = rtloader_alloc_sprintf("\\.");
+		if (!end || !append_sql_to_buffer(buffer, end))
+			goto cleanup;
 	}
+	ok = 1;
 
-	if (fn != NULL)
-		rtdealloc(fn);
-	return 1;
+cleanup:
+	if (fields)
+		rtdealloc(fields);
+	if (escaped)
+		rtdealloc(escaped);
+	if (columns)
+		rtdealloc(columns);
+	if (!ok)
+		rterror(_("Could not allocate memory for raster rows"));
+	return ok;
 }
 
 static int
@@ -1519,6 +1458,7 @@ create_table(const char *schema,
 	     const char *column,
 	     const int file_column,
 	     const char *file_column_name,
+	     bool file_id_enabled,
 	     const char *tablespace,
 	     const char *idx_tablespace,
 	     int if_not_exists,
@@ -1529,7 +1469,7 @@ create_table(const char *schema,
 	assert(table != NULL);
 	assert(column != NULL);
 
-	sql = rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s)%s%s;",
+	sql = rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s%s)%s%s;",
 				     (if_not_exists ? "IF NOT EXISTS " : ""),
 				     (schema != NULL ? schema : ""),
 				     table,
@@ -1539,6 +1479,7 @@ create_table(const char *schema,
 				     (file_column ? "," : ""),
 				     (file_column ? file_column_name : ""),
 				     (file_column ? " text" : ""),
+				     file_id_enabled ? ",\"file_id\" integer NOT NULL" : "",
 				     (tablespace != NULL ? " TABLESPACE " : ""),
 				     (tablespace != NULL ? tablespace : ""));
 	if (sql == NULL)
@@ -2765,6 +2706,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				  config->raster_column,
 				  config->file_column,
 				  config->file_column_name,
+				  config->file_id_enabled,
 				  config->tablespace,
 				  config->idx_tablespace,
 				  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
@@ -2783,6 +2725,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						  config->raster_column,
 						  config->file_column,
 						  config->file_column_name,
+						  config->file_id_enabled,
 						  config->tablespace,
 						  config->idx_tablespace,
 						  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
@@ -3393,6 +3336,21 @@ main(int argc, char **argv)
 			}
 			strncpy(config->raster_column, optarg, len);
 		}
+		else if (option_matches(argv[argit], NULL, "--file-id"))
+		{
+			optarg = option_value(argc, argv, &argit, "--file-id");
+			char *end;
+			errno = 0;
+			long id = optarg ? strtol(optarg, &end, 10) : 0;
+			if (!optarg || end == optarg || *end || errno == ERANGE || id < INT32_MIN || id > INT32_MAX ||
+			    config->file_id_enabled)
+			{
+				rterror(_("--file-id requires one 32-bit integer"));
+				exit_config_error(config);
+			}
+			config->file_id_enabled = true;
+			config->file_id_start = (int32_t)id;
+		}
 		/* filename column */
 		else if (CSEQUAL(argv[argit], "-F") || CSEQUAL(argv[argit], "--filename"))
 		{
@@ -3745,13 +3703,13 @@ main(int argc, char **argv)
 	{
 		/* Match incoming tiles on their final grid. Only --warp reprojects before the lookup. */
 		if (!config->transaction || config->outdb || sql_transform_srid(config) != SRID_UNKNOWN ||
-		    config->file_column || config->overview_count || config->copy_statements ||
-		    config->plan.drop_table || config->plan.create_table || !config->plan.load_data ||
-		    config->plan.create_index || config->plan.add_constraints || config->plan.vacuum ||
-		    config->plan.analyze)
+		    config->file_column || config->file_id_enabled || config->overview_count ||
+		    config->copy_statements || config->plan.drop_table || config->plan.create_table ||
+		    !config->plan.load_data || config->plan.create_index || config->plan.add_constraints ||
+		    config->plan.vacuum || config->plan.analyze)
 		{
 			rterror(_(
-			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename columns, overviews, COPY, or table maintenance"));
+			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename or file ID columns, overviews, COPY, or table maintenance"));
 			exit_config_error(config);
 		}
 		/* A NODATA-only tile still needs its band appended. */
@@ -3843,6 +3801,12 @@ main(int argc, char **argv)
 	/****************************************************************************
 	 * validate raster files
 	 ****************************************************************************/
+
+	if (config->file_id_enabled && (int64_t)config->file_id_start + config->rt_file_count - 1 > INT32_MAX)
+	{
+		rterror(_("--file-id range exceeds integer capacity"));
+		exit_config_error(config);
+	}
 
 	/* check that GDAL recognizes all files */
 	for (i = 0; i < config->rt_file_count; i++)
@@ -3988,6 +3952,13 @@ main(int argc, char **argv)
 			rtloader_ascii_strtolower(config->tablespace);
 		if (config->idx_tablespace != NULL)
 			rtloader_ascii_strtolower(config->idx_tablespace);
+	}
+
+	if (config->file_id_enabled && (!strcmp(config->raster_column, "file_id") ||
+					(config->file_column && !strcmp(config->file_column_name, "file_id"))))
+	{
+		rterror(_("--file-id conflicts with another column named file_id"));
+		exit_config_error(config);
 	}
 
 	/****************************************************************************
