@@ -46,11 +46,12 @@
 
 #include "access/htup_details.h" /* for heap_form_tuple() */
 
-
-#include "rtpostgis.h"
+#include "lwgeom_pg.h"
+#include "rtpg_internal.h"
 
 /* Get summary stats */
 Datum RASTER_summaryStats(PG_FUNCTION_ARGS);
+Datum RASTER_summaryStatsGeom(PG_FUNCTION_ARGS);
 Datum RASTER_blockReduce(PG_FUNCTION_ARGS);
 Datum RASTER_summaryStatsCoverage(PG_FUNCTION_ARGS);
 
@@ -62,6 +63,7 @@ Datum RASTER_summaryStats_deserialfn(PG_FUNCTION_ARGS);
 
 /* get histogram */
 Datum RASTER_histogram(PG_FUNCTION_ARGS);
+Datum RASTER_histogramGeom(PG_FUNCTION_ARGS);
 
 /* get quantiles */
 Datum RASTER_quantile(PG_FUNCTION_ARGS);
@@ -91,12 +93,129 @@ rtpg_validate_summarystats_tupdesc(TupleDesc tupdesc)
 	}
 }
 
-/**
- * Get summary stats of a band
- */
-PG_FUNCTION_INFO_V1(RASTER_summaryStats);
-Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
+/* All single-raster statistics use (rast, geom, band, exclude, touched).
+ * Optional distribution parameters follow these five arguments. */
+static GSERIALIZED *
+rtpg_stats_geometry(FunctionCallInfo fcinfo, rt_raster raster)
 {
+	GSERIALIZED *gser;
+
+	if (PG_ARGISNULL(1))
+		return NULL;
+	gser = PG_GETARG_GSERIALIZED_P(1);
+	if (clamp_srid(rt_raster_get_srid(raster)) == clamp_srid(gserialized_get_srid(gser)))
+		return gser;
+	elog(NOTICE, "Geometry provided does not have the same SRID as the raster. Returning NULL");
+	PG_FREE_IF_COPY(gser, 1);
+	return NULL;
+}
+
+/* Rasterize the intersection only. Keeping the mask separate preserves all
+ * source values, even on a binary band where both 0 and 1 are data. */
+static rt_raster
+rtpg_stats_mask(rt_raster raster, const GSERIALIZED *gser, bool touched, rt_band_selection *selection)
+{
+	rt_raster mask = NULL;
+	LWGEOM *intersection = rtpg_clip_intersection(raster, gser);
+	LWGEOM *geom = intersection;
+	const uint32_t type = gserialized_get_type(gser);
+	const bool centers = !touched && (type == POLYGONTYPE || type == MULTIPOLYGONTYPE);
+
+	/* A polygon tangent to the tile can clip down to a point or line.
+	 * Rasterizing that as a new primitive would select unrelated centers. */
+	if (centers && geom->type == COLLECTIONTYPE)
+		geom = lwcollection_as_lwgeom(lwcollection_extract(lwgeom_as_lwcollection(intersection), POLYGONTYPE));
+	if (!lwgeom_is_empty(geom) && (!centers || lwgeom_dimension(geom) == 2))
+	{
+		rt_raster extent;
+		double offset[4];
+		mask = rtpg_clip_mask(raster, geom, touched);
+		if (rt_raster_is_empty(mask))
+		{
+			rt_raster_destroy(mask);
+			mask = NULL;
+		}
+		else
+		{
+			selection->band = rt_raster_get_band(mask, 0);
+			if (!selection->band || !rt_raster_from_two_rasters(raster, mask, ET_FIRST, &extent, offset))
+				elog(ERROR, "Could not align statistics mask");
+			rt_raster_destroy(extent);
+			selection->x = (int)offset[2];
+			selection->y = (int)offset[3];
+		}
+	}
+	/* Extracted rings borrow the coordinates of the original intersection. */
+	if (geom != intersection)
+		lwgeom_free(geom);
+	lwgeom_free(intersection);
+	return mask;
+}
+
+static rt_bandstats
+rtpg_masked_stats(rt_raster raster,
+		  rt_band band,
+		  const GSERIALIZED *gser,
+		  bool exclude,
+		  bool touched,
+		  bool collect_values)
+{
+	rt_band_selection selection;
+	rt_raster mask = rtpg_stats_mask(raster, gser, touched, &selection);
+	rt_bandstats stats;
+
+	if (!mask)
+		return palloc0(sizeof(*stats));
+	stats = rt_band_get_masked_summary_stats(band, exclude, collect_values, &selection, NULL, NULL, NULL);
+	rt_band_destroy(selection.band);
+	rt_raster_destroy(mask);
+	return stats;
+}
+
+static void
+rtpg_masked_moments(rt_raster raster,
+		    rt_band band,
+		    const GSERIALIZED *gser,
+		    bool exclude,
+		    bool touched,
+		    rt_coverage_moments *moments)
+{
+	rt_band_selection selection;
+	rt_raster mask = rtpg_stats_mask(raster, gser, touched, &selection);
+
+	if (!mask)
+	{
+		memset(moments, 0, sizeof(*moments));
+		return;
+	}
+	rt_band_get_masked_coverage_moments(band, exclude, &selection, moments);
+	rt_band_destroy(selection.band);
+	rt_raster_destroy(mask);
+}
+
+/* Histograms and quantiles both need the selected values in addition to
+ * the moments. Keep the value array out of the aggregate transition state. */
+static rt_bandstats
+rtpg_stats_values(FunctionCallInfo fcinfo, rt_raster raster, rt_band band, bool exclude, bool masked, double sample)
+{
+	GSERIALIZED *gser;
+	rt_bandstats stats;
+
+	if (!masked)
+		return rt_band_get_summary_stats(band, exclude, sample, 1, NULL, NULL, NULL);
+	gser = rtpg_stats_geometry(fcinfo, raster);
+	if (!gser)
+		return NULL;
+	stats = rtpg_masked_stats(raster, band, gser, exclude, !PG_ARGISNULL(4) && PG_GETARG_BOOL(4), true);
+	PG_FREE_IF_COPY(gser, 1);
+	return stats;
+}
+
+static Datum
+rtpg_summary_stats(FunctionCallInfo fcinfo, bool masked)
+{
+	const int band_arg = masked ? 2 : 1;
+	const int exclude_arg = masked ? 3 : 2;
 	rt_pgraster *pgraster = NULL;
 	rt_raster raster = NULL;
 	rt_band band = NULL;
@@ -125,8 +244,8 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 	}
 
 	/* band index is 1-based */
-	if (!PG_ARGISNULL(1))
-		bandindex = PG_GETARG_INT32(1);
+	if (!PG_ARGISNULL(band_arg))
+		bandindex = PG_GETARG_INT32(band_arg);
 	num_bands = rt_raster_get_num_bands(raster);
 	if (bandindex < 1 || bandindex > num_bands) {
 		elog(NOTICE, "Invalid band index (must use 1-based). Returning NULL");
@@ -136,11 +255,12 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 	}
 
 	/* exclude_nodata_value flag */
-	if (!PG_ARGISNULL(2))
-		exclude_nodata_value = PG_GETARG_BOOL(2);
+	if (!PG_ARGISNULL(exclude_arg))
+		exclude_nodata_value = PG_GETARG_BOOL(exclude_arg);
 
 	/* sample % */
-	if (!PG_ARGISNULL(3)) {
+	if (!masked && !PG_ARGISNULL(3))
+	{
 		sample = PG_GETARG_FLOAT8(3);
 		if (sample < 0 || sample > 1) {
 			elog(NOTICE, "Invalid sample percentage (must be between 0 and 1). Returning NULL");
@@ -163,8 +283,22 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	/* we don't need the raw values, hence the zero parameter */
-	stats = rt_band_get_summary_stats(band, (int) exclude_nodata_value, sample, 0, NULL, NULL, NULL);
+	if (masked)
+	{
+		GSERIALIZED *gser = rtpg_stats_geometry(fcinfo, raster);
+		if (!gser)
+		{
+			rt_band_destroy(band);
+			rt_raster_destroy(raster);
+			PG_FREE_IF_COPY(pgraster, 0);
+			PG_RETURN_NULL();
+		}
+		stats = rtpg_masked_stats(
+		    raster, band, gser, exclude_nodata_value, !PG_ARGISNULL(4) && PG_GETARG_BOOL(4), false);
+		PG_FREE_IF_COPY(gser, 1);
+	}
+	else
+		stats = rt_band_get_summary_stats(band, exclude_nodata_value, sample, 0, NULL, NULL, NULL);
 	rt_band_destroy(band);
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
@@ -175,6 +309,7 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 
 	/* Build a tuple descriptor for our result type */
 	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE) {
+		pfree(stats);
 		ereport(ERROR, (
 			errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 			errmsg(
@@ -216,6 +351,16 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 
 	PG_RETURN_DATUM(result);
 }
+
+PG_FUNCTION_INFO_V1(RASTER_summaryStats);
+Datum
+RASTER_summaryStats(PG_FUNCTION_ARGS)
+{ return rtpg_summary_stats(fcinfo, false); }
+
+PG_FUNCTION_INFO_V1(RASTER_summaryStatsGeom);
+Datum
+RASTER_summaryStatsGeom(PG_FUNCTION_ARGS)
+{ return rtpg_summary_stats(fcinfo, true); }
 
 /**
  * Get summary stats of a coverage for a specific band
@@ -620,10 +765,13 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 	int32_t band_index = 1;
 	bool exclude_nodata_value = true;
 	double sample = 1;
+	const bool masked = PG_NARGS() == 6;
+	bool touched = false;
 
 	rt_pgraster *pgraster = NULL;
 	rt_raster raster = NULL;
 	rt_band band = NULL;
+	GSERIALIZED *mask = NULL;
 	int num_bands = 0;
 
 	POSTGIS_RT_DEBUG(3, "Starting...");
@@ -650,6 +798,9 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 		state = (rtpg_summarystats_arg) PG_GETARG_POINTER(0);
 	}
 
+	/* Keep detoasted inputs, intersection and mask in the per-row context. */
+	MemoryContextSwitchTo(oldcontext);
+
 	/* raster arg is NOT NULL */
 	if (!PG_ARGISNULL(1)) {
 		/* deserialize raster */
@@ -662,7 +813,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 			pfree(state);
 			PG_FREE_IF_COPY(pgraster, 1);
 
-			MemoryContextSwitchTo(oldcontext);
 			elog(ERROR, "RASTER_summaryStats_transfn: Cannot deserialize raster");
 			PG_RETURN_NULL();
 		}
@@ -672,11 +822,11 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 		Oid calltype;
 		int nargs = 0;
 
-		/* 4 or 5 total possible args */
+		/* Existing overloads use four or five args; the masked overload uses six. */
 		nargs = PG_NARGS();
 		POSTGIS_RT_DEBUGF(4, "nargs = %d", nargs);
 
-		for (int i = 2; i < nargs; i++)
+		for (int i = masked ? 3 : 2; i < nargs; i++)
 		{
 			if (PG_ARGISNULL(i))
 				continue;
@@ -684,10 +834,8 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 			calltype = get_fn_expr_argtype(fcinfo->flinfo, i);
 
 			/* band index */
-			if (
-				(calltype == INT2OID || calltype == INT4OID) &&
-				i == 2
-			) {
+			if ((calltype == INT2OID || calltype == INT4OID) && i == (masked ? 3 : 2))
+			{
 				if (calltype == INT2OID)
 					band_index = PG_GETARG_INT16(i);
 				else
@@ -702,7 +850,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 						PG_FREE_IF_COPY(pgraster, 1);
 					}
 
-					MemoryContextSwitchTo(oldcontext);
 					elog(
 						ERROR,
 						"RASTER_summaryStats_transfn: Invalid band index (must use 1-based). Returning NULL"
@@ -711,18 +858,17 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 				}
 			}
 			/* exclude_nodata_value */
-			else if (
-				calltype == BOOLOID && (
-					i == 2 || i == 3
-				)
-			) {
+			else if (calltype == BOOLOID && ((masked && i == 4) || (!masked && (i == 2 || i == 3))))
+			{
 				exclude_nodata_value = PG_GETARG_BOOL(i);
 			}
+			else if (masked && calltype == BOOLOID && i == 5)
+			{
+				touched = PG_GETARG_BOOL(i);
+			}
 			/* sample rate */
-			else if (
-				(calltype == FLOAT4OID || calltype == FLOAT8OID) &&
-				(i == 3 || i == 4)
-			) {
+			else if (!masked && (calltype == FLOAT4OID || calltype == FLOAT8OID) && (i == 3 || i == 4))
+			{
 				if (calltype == FLOAT4OID)
 					sample = PG_GETARG_FLOAT4(i);
 				else
@@ -737,7 +883,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 						PG_FREE_IF_COPY(pgraster, 1);
 					}
 
-					MemoryContextSwitchTo(oldcontext);
 					elog(
 						ERROR,
 						"Invalid sample percentage (must be between 0 and 1). Returning NULL"
@@ -756,7 +901,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 					PG_FREE_IF_COPY(pgraster, 1);
 				}
 
-				MemoryContextSwitchTo(oldcontext);
 				elog(
 					ERROR,
 					"RASTER_summaryStats_transfn: Unknown function parameter at index %d",
@@ -771,7 +915,12 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 	/* null raster, return */
 	if (PG_ARGISNULL(1)) {
 		POSTGIS_RT_DEBUG(4, "NULL raster so processing required");
-		MemoryContextSwitchTo(oldcontext);
+		PG_RETURN_POINTER(state);
+	}
+	if (masked && PG_ARGISNULL(2))
+	{
+		rt_raster_destroy(raster);
+		PG_FREE_IF_COPY(pgraster, 1);
 		PG_RETURN_POINTER(state);
 	}
 
@@ -784,7 +933,6 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 1);
 
-		MemoryContextSwitchTo(oldcontext);
 		PG_RETURN_POINTER(state);
 	}
 
@@ -796,19 +944,31 @@ Datum RASTER_summaryStats_transfn(PG_FUNCTION_ARGS)
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 1);
 
-		MemoryContextSwitchTo(oldcontext);
 		PG_RETURN_POINTER(state);
 	}
 
-	rt_band_get_coverage_moments(band, exclude_nodata_value, sample, &moments);
+	if (masked)
+	{
+		mask = PG_GETARG_GSERIALIZED_P(2);
+		if (clamp_srid(rt_raster_get_srid(raster)) != clamp_srid(gserialized_get_srid(mask)))
+		{
+			elog(NOTICE, "Geometry provided does not have the same SRID as the raster. Skipping raster");
+			PG_FREE_IF_COPY(mask, 2);
+			rt_band_destroy(band);
+			rt_raster_destroy(raster);
+			PG_FREE_IF_COPY(pgraster, 1);
+			PG_RETURN_POINTER(state);
+		}
+		rtpg_masked_moments(raster, band, mask, exclude_nodata_value, touched, &moments);
+		PG_FREE_IF_COPY(mask, 2);
+	}
+	else
+		rt_band_get_coverage_moments(band, exclude_nodata_value, sample, &moments);
 	state = rtpg_summarystats_accumulate(state, &moments);
 
 	rt_band_destroy(band);
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 1);
-
-	/* switch back to local context */
-	MemoryContextSwitchTo(oldcontext);
 
 	POSTGIS_RT_DEBUG(3, "Finished");
 
@@ -1009,9 +1169,12 @@ Datum RASTER_summaryStats_finalfn(PG_FUNCTION_ARGS)
 /**
  * Returns histogram for a band
  */
-PG_FUNCTION_INFO_V1(RASTER_histogram);
-Datum RASTER_histogram(PG_FUNCTION_ARGS)
+static Datum
+rtpg_histogram(FunctionCallInfo fcinfo, bool masked)
 {
+	const int band_arg = masked ? 2 : 1;
+	const int exclude_arg = masked ? 3 : 2;
+	const int bins_arg = masked ? 5 : 4;
 	FuncCallContext *funcctx;
 	TupleDesc tupdesc;
 
@@ -1062,7 +1225,8 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		/* pgraster is null, return nothing */
-		if (PG_ARGISNULL(0)) {
+		if (PG_ARGISNULL(0) || (masked && PG_ARGISNULL(1)))
+		{
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
@@ -1077,8 +1241,8 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 		}
 
 		/* band index is 1-based */
-		if (!PG_ARGISNULL(1))
-			bandindex = PG_GETARG_INT32(1);
+		if (!PG_ARGISNULL(band_arg))
+			bandindex = PG_GETARG_INT32(band_arg);
 		num_bands = rt_raster_get_num_bands(raster);
 		if (bandindex < 1 || bandindex > num_bands) {
 			elog(NOTICE, "Invalid band index (must use 1-based). Returning NULL");
@@ -1089,11 +1253,12 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 		}
 
 		/* exclude_nodata_value flag */
-		if (!PG_ARGISNULL(2))
-			exclude_nodata_value = PG_GETARG_BOOL(2);
+		if (!PG_ARGISNULL(exclude_arg))
+			exclude_nodata_value = PG_GETARG_BOOL(exclude_arg);
 
 		/* sample % */
-		if (!PG_ARGISNULL(3)) {
+		if (!masked && !PG_ARGISNULL(3))
+		{
 			sample = PG_GETARG_FLOAT8(3);
 			if (sample < 0 || sample > 1) {
 				elog(NOTICE, "Invalid sample percentage (must be between 0 and 1). Returning NULL");
@@ -1109,13 +1274,15 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 			sample = 1;
 
 		/* bin_count */
-		if (!PG_ARGISNULL(4)) {
-			bin_count = PG_GETARG_INT32(4);
-			if (bin_count < 1) bin_count = 0;
+		if (!PG_ARGISNULL(bins_arg))
+		{
+			int32 requested = PG_GETARG_INT32(bins_arg);
+			bin_count = requested < 1 ? 0 : requested;
 		}
 
 		/* bin_width */
-		if (!PG_ARGISNULL(5)) {
+		if (!masked && !PG_ARGISNULL(5))
+		{
 			array = PG_GETARG_ARRAYTYPE_P(5);
 			etype = ARR_ELEMTYPE(array);
 			get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
@@ -1171,14 +1338,16 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 		}
 
 		/* right */
-		if (!PG_ARGISNULL(6))
+		if (!masked && !PG_ARGISNULL(6))
 			right = PG_GETARG_BOOL(6);
 
 		/* min */
-		if (!PG_ARGISNULL(7)) min = PG_GETARG_FLOAT8(7);
+		if (!masked && !PG_ARGISNULL(7))
+			min = PG_GETARG_FLOAT8(7);
 
 		/* max */
-		if (!PG_ARGISNULL(8)) max = PG_GETARG_FLOAT8(8);
+		if (!masked && !PG_ARGISNULL(8))
+			max = PG_GETARG_FLOAT8(8);
 
 		/* get band */
 		band = rt_raster_get_band(raster, bandindex - 1);
@@ -1190,18 +1359,38 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 			SRF_RETURN_DONE(funcctx);
 		}
 
-		/* get stats */
-		stats = rt_band_get_summary_stats(band, (int) exclude_nodata_value, sample, 1, NULL, NULL, NULL);
+		stats = rtpg_stats_values(fcinfo, raster, band, exclude_nodata_value, masked, sample);
 		rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
+		if (masked && (!stats || !stats->count))
+		{
+			if (stats)
+			{
+				if (stats->values)
+					pfree(stats->values);
+				pfree(stats);
+			}
+			if (bin_width_count)
+				pfree(bin_width);
+			MemoryContextSwitchTo(oldcontext);
+			SRF_RETURN_DONE(funcctx);
+		}
 		if (NULL == stats || NULL == stats->values) {
 			elog(NOTICE, "Cannot compute summary statistics for band at index %d", bandindex);
+			if (stats)
+				pfree(stats);
+			if (bin_width_count)
+				pfree(bin_width);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
 		else if (stats->count < 1) {
 			elog(NOTICE, "Cannot compute histogram for band at index %d as the band has no values", bandindex);
+			pfree(stats->values);
+			pfree(stats);
+			if (bin_width_count)
+				pfree(bin_width);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
@@ -1209,6 +1398,7 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 		/* get histogram */
 		hist = rt_band_get_histogram(stats, (uint32_t)bin_count, bin_width, bin_width_count, right, min, max, &count);
 		if (bin_width_count) pfree(bin_width);
+		pfree(stats->values);
 		pfree(stats);
 		if (NULL == hist || !count) {
 			elog(NOTICE, "Cannot compute histogram for band at index %d", bandindex);
@@ -1280,6 +1470,16 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 	}
 }
 
+PG_FUNCTION_INFO_V1(RASTER_histogram);
+Datum
+RASTER_histogram(PG_FUNCTION_ARGS)
+{ return rtpg_histogram(fcinfo, false); }
+
+PG_FUNCTION_INFO_V1(RASTER_histogramGeom);
+Datum
+RASTER_histogramGeom(PG_FUNCTION_ARGS)
+{ return rtpg_histogram(fcinfo, true); }
+
 #undef VALUES_LENGTH
 #define VALUES_LENGTH 2
 
@@ -1289,6 +1489,10 @@ Datum RASTER_histogram(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_quantile);
 Datum RASTER_quantile(PG_FUNCTION_ARGS)
 {
+	const bool masked = PG_NARGS() == 6;
+	const int band_arg = masked ? 2 : 1;
+	const int exclude_arg = masked ? 3 : 2;
+	const int quantiles_arg = masked ? 5 : 4;
 	FuncCallContext *funcctx;
 	TupleDesc tupdesc;
 
@@ -1333,7 +1537,8 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		/* pgraster is null, return nothing */
-		if (PG_ARGISNULL(0)) {
+		if (PG_ARGISNULL(0) || (masked && PG_ARGISNULL(1)))
+		{
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
@@ -1348,7 +1553,7 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 		}
 
 		/* band index is 1-based */
-		bandindex = PG_GETARG_INT32(1);
+		bandindex = PG_ARGISNULL(band_arg) ? 1 : PG_GETARG_INT32(band_arg);
 		num_bands = rt_raster_get_num_bands(raster);
 		if (bandindex < 1 || bandindex > num_bands) {
 			elog(NOTICE, "Invalid band index (must use 1-based). Returning NULL");
@@ -1359,11 +1564,12 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 		}
 
 		/* exclude_nodata_value flag */
-		if (!PG_ARGISNULL(2))
-			exclude_nodata_value = PG_GETARG_BOOL(2);
+		if (!PG_ARGISNULL(exclude_arg))
+			exclude_nodata_value = PG_GETARG_BOOL(exclude_arg);
 
 		/* sample % */
-		if (!PG_ARGISNULL(3)) {
+		if (!masked && !PG_ARGISNULL(3))
+		{
 			sample = PG_GETARG_FLOAT8(3);
 			if (sample < 0 || sample > 1) {
 				elog(NOTICE, "Invalid sample percentage (must be between 0 and 1). Returning NULL");
@@ -1379,8 +1585,9 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 			sample = 1;
 
 		/* quantiles */
-		if (!PG_ARGISNULL(4)) {
-			array = PG_GETARG_ARRAYTYPE_P(4);
+		if (!PG_ARGISNULL(quantiles_arg))
+		{
+			array = PG_GETARG_ARRAYTYPE_P(quantiles_arg);
 			etype = ARR_ELEMTYPE(array);
 			get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
 
@@ -1444,18 +1651,38 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 			SRF_RETURN_DONE(funcctx);
 		}
 
-		/* get stats */
-		stats = rt_band_get_summary_stats(band, (int) exclude_nodata_value, sample, 1, NULL, NULL, NULL);
+		stats = rtpg_stats_values(fcinfo, raster, band, exclude_nodata_value, masked, sample);
 		rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
+		if (masked && (!stats || !stats->count))
+		{
+			if (stats)
+			{
+				if (stats->values)
+					pfree(stats->values);
+				pfree(stats);
+			}
+			if (quantiles_count)
+				pfree(quantiles);
+			MemoryContextSwitchTo(oldcontext);
+			SRF_RETURN_DONE(funcctx);
+		}
 		if (NULL == stats || NULL == stats->values) {
 			elog(NOTICE, "Cannot retrieve summary statistics for band at index %d", bandindex);
+			if (stats)
+				pfree(stats);
+			if (quantiles_count)
+				pfree(quantiles);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
 		else if (stats->count < 1) {
 			elog(NOTICE, "Cannot compute quantiles for band at index %d as the band has no values", bandindex);
+			pfree(stats->values);
+			pfree(stats);
+			if (quantiles_count)
+				pfree(quantiles);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
@@ -1463,6 +1690,7 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 		/* get quantiles */
 		quant = rt_band_get_quantiles(stats, quantiles, quantiles_count, &count);
 		if (quantiles_count) pfree(quantiles);
+		pfree(stats->values);
 		pfree(stats);
 		if (NULL == quant || !count) {
 			elog(NOTICE, "Cannot compute quantiles for band at index %d", bandindex);
@@ -1538,6 +1766,11 @@ Datum RASTER_quantile(PG_FUNCTION_ARGS)
 /* get counts of values */
 PG_FUNCTION_INFO_V1(RASTER_valueCount);
 Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
+	const bool masked = PG_NARGS() == 7;
+	const int band_arg = masked ? 2 : 1;
+	const int exclude_arg = masked ? 3 : 2;
+	const int values_arg = masked ? 5 : 3;
+	const int round_arg = masked ? 6 : 4;
 	FuncCallContext *funcctx;
 	TupleDesc tupdesc;
 
@@ -1560,7 +1793,7 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		double *search_values = NULL;
 		uint32_t search_values_count = 0;
 		double roundto = 0;
-		uint32_t count;
+		uint32_t count = 0;
 
 		int j;
 		int n;
@@ -1580,7 +1813,8 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		/* pgraster is null, return nothing */
-		if (PG_ARGISNULL(0)) {
+		if (PG_ARGISNULL(0) || (masked && PG_ARGISNULL(1)))
+		{
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
@@ -1595,7 +1829,7 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		}
 
 		/* band index is 1-based */
-		bandindex = PG_GETARG_INT32(1);
+		bandindex = PG_ARGISNULL(band_arg) ? 1 : PG_GETARG_INT32(band_arg);
 		num_bands = rt_raster_get_num_bands(raster);
 		if (bandindex < 1 || bandindex > num_bands) {
 			elog(NOTICE, "Invalid band index (must use 1-based). Returning NULL");
@@ -1606,12 +1840,13 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		}
 
 		/* exclude_nodata_value flag */
-		if (!PG_ARGISNULL(2))
-			exclude_nodata_value = PG_GETARG_BOOL(2);
+		if (!PG_ARGISNULL(exclude_arg))
+			exclude_nodata_value = PG_GETARG_BOOL(exclude_arg);
 
 		/* search values */
-		if (!PG_ARGISNULL(3)) {
-			array = PG_GETARG_ARRAYTYPE_P(3);
+		if (!PG_ARGISNULL(values_arg))
+		{
+			array = PG_GETARG_ARRAYTYPE_P(values_arg);
 			etype = ARR_ELEMTYPE(array);
 			get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
 
@@ -1656,8 +1891,9 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		}
 
 		/* roundto */
-		if (!PG_ARGISNULL(4)) {
-			roundto = PG_GETARG_FLOAT8(4);
+		if (!PG_ARGISNULL(round_arg))
+		{
+			roundto = PG_GETARG_FLOAT8(round_arg);
 			if (roundto < 0.) roundto = 0;
 		}
 
@@ -1665,19 +1901,53 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS) {
 		band = rt_raster_get_band(raster, bandindex - 1);
 		if (!band) {
 			elog(NOTICE, "Cannot find band at index %d. Returning NULL", bandindex);
+			if (search_values_count)
+				pfree(search_values);
 			rt_raster_destroy(raster);
 			PG_FREE_IF_COPY(pgraster, 0);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
 
-		/* get counts of values */
-		vcnts = rt_band_get_value_count(band, (int) exclude_nodata_value, search_values, search_values_count, roundto, NULL, &count);
+		if (masked)
+		{
+			GSERIALIZED *gser = rtpg_stats_geometry(fcinfo, raster);
+			rt_band_selection selection;
+			rt_raster mask = NULL;
+
+			vcnts = NULL;
+			if (gser)
+			{
+				mask = rtpg_stats_mask(raster, gser, !PG_ARGISNULL(4) && PG_GETARG_BOOL(4), &selection);
+				PG_FREE_IF_COPY(gser, 1);
+			}
+			if (mask)
+			{
+				vcnts = rt_band_get_masked_value_count(band,
+								       exclude_nodata_value,
+								       search_values,
+								       search_values_count,
+								       roundto,
+								       NULL,
+								       &count,
+								       &selection);
+				rt_band_destroy(selection.band);
+				rt_raster_destroy(mask);
+			}
+		}
+		else
+			vcnts = rt_band_get_value_count(
+			    band, exclude_nodata_value, search_values, search_values_count, roundto, NULL, &count);
+		if (search_values_count)
+			pfree(search_values);
 		rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
 		if (NULL == vcnts || !count) {
-			elog(NOTICE, "Cannot count the values for band at index %d", bandindex);
+			if (!masked)
+				elog(NOTICE, "Cannot count the values for band at index %d", bandindex);
+			if (vcnts)
+				pfree(vcnts);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}

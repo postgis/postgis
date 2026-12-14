@@ -581,3 +581,167 @@ FROM stats ORDER BY n;
 SELECT 'summary_singleton', ST_SummaryStatsAgg(
 	ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '8BUI', 7, NULL), TRUE, 0.5);
 SELECT ST_SummaryStatsAgg(NULL::raster, TRUE, 'NaN'::float8);
+
+-- #1002: all possible 1BB values are data, so there is no spare NoData value.
+WITH src AS (
+  SELECT ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2,2,0,2,1,-1,0,0,4326),
+                      '1BB'::text, 0, NULL), 1, 2, 1, 1) AS rast,
+         ST_GeomFromText('POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))',4326) AS geom
+)
+SELECT 'mask-binary', ST_Count(rast,geom), s.count, s.sum, round(s.mean::numeric,4),
+       round(s.stddev::numeric,4), s.min, s.max, ST_Count(rast,false)
+FROM src CROSS JOIN LATERAL ST_SummaryStats(rast,geom) AS s;
+
+-- A shifted mask only includes source NoData on request.
+WITH src AS (
+  SELECT ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(4,3,0,3,1,-1,0,0,0),
+                 '8BUI'::text,8,NULL), '8BUI'::text,5,0) AS rast,
+         ST_MakeEnvelope(2,0,4,1) AS geom
+), vals AS (SELECT ST_SetValue(rast,2,3,3,0) AS rast,geom FROM src)
+SELECT 'mask-offset', ST_Count(rast,geom,2), ST_Count(rast,geom,2,false),
+       (ST_SummaryStats(rast,geom,2)).sum, (ST_SummaryStats(rast,geom,2,false)).mean,
+       (ST_SummaryStats(rast,geom)).sum FROM vals;
+
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(3,2,0,2,1,-1,0,0,0),
+                    '8BUI'::text, 8, 0) AS rast, ST_MakeEnvelope(0.1,0.1,0.2,0.2) AS geom
+)
+SELECT 'mask-touch', ST_Count(rast,geom), ST_Count(rast,geom,touched => true),
+       ST_Count(rast,ST_Force3D(geom),touched => true),
+       ST_SummaryStats(rast,ST_MakeEnvelope(5,5,6,6)),
+       ST_Count(rast,'POLYGON EMPTY'::geometry),
+       ST_Count(rast,NULL::geometry) IS NULL FROM src;
+
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(5,4,0,4,2,-3,0.5,-0.25,4326),
+                    '16BSI'::text, -3, 0) AS rast
+)
+SELECT 'mask-skew', ST_Count(rast,ST_PixelAsPolygon(rast,3,2)),
+       ST_SummaryStats(rast,ST_ConvexHull(rast)) = ST_SummaryStats(rast)
+FROM src;
+
+-- A polygon touching the tile from outside must not turn into a point mask.
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(3,3,0,3,1,-1,0,0,0),
+                    '8BUI'::text, 7, 0) AS rast
+)
+SELECT 'mask-tangent', ST_Count(rast,ST_GeomFromText('POLYGON((-1 0,0 1,-1 2,-1 0))')),
+       ST_Count(rast,ST_Point(0.1,1.1)),
+       ST_Count(rast,ST_GeomFromText('MULTIPOLYGON(((-1 0,0 1,-1 2,-1 0)),((2 2,3 2,3 3,2 3,2 2)))'))
+FROM src;
+
+-- #1002: Both possible 1BB values are data; there is no spare NoData value.
+WITH src AS (
+  SELECT ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2,2,0,2,1,-1,0,0,0),
+                      '1BB'::text,0,NULL),1,2,1,1) AS rast,
+         ST_GeomFromText('POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))') AS geom
+)
+SELECT 'hist-mask-binary', h.min, h.max, h.count, round(h.percent::numeric,6)
+FROM src CROSS JOIN LATERAL ST_Histogram(rast,geom,1,true,false,2) AS h
+ORDER BY h.min;
+
+-- Compare exact bin boundaries and counts with a clip using a spare NoData value.
+WITH src AS (
+  SELECT ST_SetValues(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(4,3,0,3,1,-1,0,0,0),
+           '8BUI'::text,50,NULL), '8BUI'::text,200,255),2,2,2,
+           ARRAY[[10,20,30],[40,255,60]]::double precision[][]) AS rast,
+         ST_MakeEnvelope(1,0,4,2) AS geom
+), hist AS (
+  SELECT h.* FROM src, LATERAL ST_Histogram(rast,geom,2,true,false,3) h
+), clipped AS (
+  SELECT h.* FROM src, LATERAL ST_Histogram(ST_Clip(rast,2,geom,255),1,true,3) h
+)
+SELECT 'hist-mask-offset',
+       (SELECT array_agg(hist ORDER BY min) FROM hist) =
+       (SELECT array_agg(hist ORDER BY min) FROM clipped hist),
+       (SELECT sum(count) FROM hist),
+       (SELECT sum(count) FROM src, LATERAL ST_Histogram(rast,geom,2,false,false) h),
+       (SELECT sum(count) FROM src, LATERAL ST_Histogram(rast,geom) h);
+
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(3,2,0,2,1,-1,0,0,0),
+                    '8BUI'::text,8,0) AS rast, ST_MakeEnvelope(0.1,0.1,0.2,0.2) AS geom
+)
+SELECT 'hist-mask-touch',
+       (SELECT count(*) FROM ST_Histogram(rast,geom,1,true,false)),
+       (SELECT h.count FROM ST_Histogram(rast,geom,1,true,true) h),
+       (SELECT count(*) FROM ST_Histogram(rast,'POLYGON EMPTY'::geometry,1,true,true)),
+       (SELECT count(*) FROM ST_Histogram(rast,NULL::geometry,1,true,true))
+FROM src;
+
+-- A single bin contains the whole sample, even for one selected pixel.
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(3,2,0,2,1,-1,0,0,0),
+                    '8BUI'::text,9,NULL) AS rast
+)
+SELECT 'hist-mask-constant', w, h.min, h.max, h.count, h.percent
+FROM src CROSS JOIN (VALUES (1), (3)) AS widths(w)
+CROSS JOIN LATERAL ST_Histogram(rast,ST_MakeEnvelope(0,0,w,1),1,true,false,5) h
+ORDER BY w;
+
+-- Aggregate the same geometry mask across uneven tiles; zero is a valid value.
+WITH tiles AS (
+  SELECT ST_SetValue(
+      ST_AddBand(ST_MakeEmptyRaster(2,1,0,1,1),'8BUI'::text,0,NULL),
+      1,2,1,2
+  ) AS rast
+  UNION ALL
+  SELECT ST_AddBand(ST_MakeEmptyRaster(1,1,2,1,1),'8BUI'::text,4,NULL)
+)
+SELECT 'aggregate-mask', (stats).count, (stats).sum,
+       round((stats).mean::numeric,3), round((stats).stddev::numeric,3),
+       (stats).min, (stats).max, cnt
+FROM (SELECT ST_SummaryStatsAgg(rast,ST_MakeEnvelope(0,0,3,1),1,true,false) AS stats,
+             ST_CountAgg(rast,ST_MakeEnvelope(0,0,3,1),NULL,NULL,NULL) AS cnt
+      FROM tiles) AS selected;
+
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(2,1,0,1,1),'8BUI'::text,4,NULL) AS rast
+)
+SELECT 'aggregate-empty', (outside).count, (outside).sum IS NULL, (outside).mean IS NULL,
+       (no_mask).count, (wrong_srid).count
+FROM (
+  SELECT ST_SummaryStatsAgg(rast,ST_MakeEnvelope(10,10,11,11),1,true,false) AS outside,
+         ST_SummaryStatsAgg(rast,NULL::geometry,1,true,false) AS no_mask,
+         ST_SummaryStatsAgg(rast,ST_MakeEnvelope(0,0,2,1,4326),1,true,false) AS wrong_srid
+  FROM src
+) AS selected;
+
+-- On a binary raster both values are data. The top row selects one of each.
+WITH src AS (
+  SELECT ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2,2,0,2,1),
+                     '1BB'::text,0,NULL),1,2,1,1) AS rast,
+         ST_MakeEnvelope(0,1,2,2) AS geom
+)
+SELECT 'mask-frequencies',
+       (SELECT array_agg(count ORDER BY value) FROM ST_ValueCount(rast,geom)),
+       (SELECT percent FROM ST_ValuePercent(rast,geom,searchvalues => ARRAY[0.]::float8[])),
+       (SELECT array_agg(value ORDER BY quantile) FROM ST_Quantile(rast,geom)),
+       (SELECT count(*) FROM ST_ValueCount(rast,'POLYGON EMPTY'::geometry)),
+       (SELECT count(*) FROM ST_Quantile(rast,NULL::geometry))
+FROM src;
+
+-- A band filled with NoData must still honor the mask when NoData is included.
+WITH src AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(2,2,0,2,1),'8BUI'::text,0,0) AS rast,
+         ST_MakeEnvelope(0,1,2,2) AS geom
+)
+SELECT 'mask-all-nodata',
+       (SELECT count FROM ST_ValueCount(rast,geom,1,false)),
+       (SELECT percent FROM ST_ValuePercent(rast,geom,1,false)),
+       (SELECT count(*) FROM ST_ValuePercent(rast,geom,searchvalues => ARRAY[0.]::float8[])),
+       (SELECT value FROM ST_Quantile(rast,geom,1,false,false,ARRAY[0.5]::float8[]))
+FROM src;
+
+-- The thin rectangle touches two cells on band two but contains neither center.
+WITH src AS (
+  SELECT ST_SetValues(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(3,2,0,2,1),
+           '8BUI'::text,50,NULL),'64BF'::text,0,NULL),2,2,2,
+           ARRAY[[1.24,1.22]]::float8[][]) AS rast, ST_MakeEnvelope(1.1,0.1,2.9,0.2) AS geom
+)
+SELECT 'mask-fractional',
+       (SELECT count(*) FROM ST_Quantile(rast,geom,2)),
+       (SELECT round(value::numeric,2) FROM ST_Quantile(rast,geom,2,true,true,ARRAY[0.5]::float8[])),
+       (SELECT count FROM ST_ValueCount(rast,geom,2,true,true,ARRAY[1.2]::float8[],0.1)),
+       (SELECT percent FROM ST_ValuePercent(rast,geom,2,true,true,ARRAY[1.2]::float8[],0.1))
+FROM src;

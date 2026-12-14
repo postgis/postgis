@@ -882,6 +882,22 @@ rt_bandstats rt_band_get_summary_stats(rt_band band,
 				       double *cM,
 				       double *cQ);
 
+/* The mask's data cells select pixels of the source band. Its origin
+ * (x,y) is in zero-based source pixels and may lie outside the source. */
+typedef struct {
+	rt_band band;
+	int x, y;
+} rt_band_selection;
+
+/* Optional cK, cM, and cQ accumulate moments over a coverage. */
+rt_bandstats rt_band_get_masked_summary_stats(rt_band band,
+					      int exclude_nodata_value,
+					      int inc_vals,
+					      const rt_band_selection *mask,
+					      uint64_t *cK,
+					      double *cM,
+					      double *cQ);
+
 typedef struct {
 	double value;
 	double correction;
@@ -911,6 +927,10 @@ typedef struct {
 } rt_coverage_moments;
 
 void rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sample, rt_coverage_moments *moments);
+void rt_band_get_masked_coverage_moments(rt_band band,
+					 bool exclude_nodata_value,
+					 const rt_band_selection *mask,
+					 rt_coverage_moments *moments);
 void rt_coverage_moments_merge(rt_coverage_moments *dst, const rt_coverage_moments *src);
 double rt_coverage_sum(const rt_coverage_moments *coverage);
 double rt_coverage_mean(const rt_coverage_moments *coverage);
@@ -1028,6 +1048,15 @@ rt_valuecount rt_band_get_value_count(rt_band band,
 				      double roundto,
 				      uint32_t *rtn_total,
 				      uint32_t *rtn_count);
+
+rt_valuecount rt_band_get_masked_value_count(rt_band band,
+					     int exclude_nodata_value,
+					     double *search_values,
+					     uint32_t search_values_count,
+					     double roundto,
+					     uint32_t *rtn_total,
+					     uint32_t *rtn_count,
+					     const rt_band_selection *mask);
 
 /**
  * Returns new band with values reclassified

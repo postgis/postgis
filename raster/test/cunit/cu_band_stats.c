@@ -560,6 +560,65 @@ test_band_stats_finite_limits(void)
 }
 
 static void
+test_band_selection(void)
+{
+	rt_raster raster = rt_raster_new(3, 2);
+	rt_raster mask = rt_raster_new(4, 1);
+	rt_band band = cu_add_band(raster, PT_8BUI, 1, 0);
+	rt_band_selection selection = {cu_add_band(mask, PT_1BB, 1, 0), -1, 1};
+	double search[] = {42, 0};
+	uint32_t total, n;
+	rt_valuecount counts;
+	rt_bandstats stats;
+	rt_coverage_moments moments;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(selection.band);
+	/* The first mask cell is left of the source. Within the bottom row,
+	 * select the two ends and skip the middle cell. */
+	rt_band_set_pixel(selection.band, 0, 0, 1, NULL);
+	rt_band_set_pixel(selection.band, 1, 0, 1, NULL);
+	rt_band_set_pixel(selection.band, 3, 0, 1, NULL);
+	rt_band_set_isnodata_flag(band, 1);
+	counts = rt_band_get_masked_value_count(band, 0, search, 2, 0, &total, &n, &selection);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(counts);
+	CU_ASSERT_EQUAL(n, 2);
+	CU_ASSERT_EQUAL(total, 2);
+	CU_ASSERT_EQUAL(counts[0].count, 0);
+	CU_ASSERT_EQUAL(counts[1].count, 2);
+	CU_ASSERT_DOUBLE_EQUAL(counts[1].percent, 1, DBL_EPSILON);
+	rtdealloc(counts);
+
+	counts = rt_band_get_masked_value_count(band, 1, search, 2, 0, &total, &n, &selection);
+	CU_ASSERT_PTR_NULL(counts);
+	CU_ASSERT_EQUAL(n, 0);
+	CU_ASSERT_EQUAL(total, 0);
+
+	rt_band_set_pixel(band, 0, 1, 42, NULL);
+	rt_band_set_pixel(band, 1, 1, 100, NULL);
+	stats = rt_band_get_masked_summary_stats(band, 0, 0, &selection, NULL, NULL, NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
+	CU_ASSERT_EQUAL(stats->count, 2);
+	CU_ASSERT_EQUAL(stats->sum, 42);
+	rtdealloc(stats);
+
+	rt_band_get_masked_coverage_moments(band, false, &selection, &moments);
+	CU_ASSERT_EQUAL(moments.count, 2);
+	CU_ASSERT_EQUAL(rt_coverage_sum(&moments), 42);
+	CU_ASSERT_EQUAL(rt_coverage_mean(&moments), 21);
+
+	/* A requested subset changes the output rows, never the denominator. */
+	counts = rt_band_get_masked_value_count(band, 0, search, 1, 0, &total, &n, &selection);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(counts);
+	CU_ASSERT_EQUAL(n, 1);
+	CU_ASSERT_EQUAL(counts[0].count, 1);
+	CU_ASSERT_DOUBLE_EQUAL(counts[0].percent, 0.5, DBL_EPSILON);
+	rtdealloc(counts);
+	cu_free_raster(mask);
+	cu_free_raster(raster);
+}
+
+static void
 test_quantile_input_bounds(void)
 {
 	const struct {
@@ -651,5 +710,6 @@ void band_stats_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_stats_subnormal_variance);
 	PG_ADD_TEST(suite, test_band_stats_finite_limits);
 	PG_ADD_TEST(suite, test_band_value_count);
+	PG_ADD_TEST(suite, test_band_selection);
 }
 
