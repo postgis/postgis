@@ -2351,7 +2351,7 @@ rtpg_block_parse_operation(text *argument)
 	static const char *const names[] = {"sum", "count", "mean", "max", "min", "median"};
 	char *name = text_to_cstring(argument);
 
-	for (int i = 0; i < lengthof(names); i++)
+	for (size_t i = 0; i < lengthof(names); i++)
 	{
 		if (pg_strcasecmp(name, names[i]) == 0)
 		{
