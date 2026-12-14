@@ -35,6 +35,13 @@ else
 fi
 GDAL_CFLAGS=$(gdal-config --cflags)
 GDAL_LIBS=$(gdal-config --libs)
+if pkg-config --exists libprotobuf-c 2>/dev/null; then
+    PROTOBUF_C_CFLAGS=$(pkg-config --cflags libprotobuf-c)
+    PROTOBUF_C_LIBS=$(pkg-config --libs libprotobuf-c)
+else
+    PROTOBUF_C_CFLAGS=""
+    PROTOBUF_C_LIBS=""
+fi
 POSTGIS_FUZZER_LIBS="$JSON_C_LIBS $GEOS_LIBS $PROJ_LIBS $XML2_LIBS"
 POSTGIS_PACKAGE_RUNTIME_LIBS="${POSTGIS_PACKAGE_RUNTIME_LIBS:-1}"
 
@@ -63,6 +70,50 @@ target_libs()
             echo "$POSTGIS_BUILD_DIR/raster/rt_core/librtcore.a $GDAL_LIBS"
             ;;
     esac
+}
+
+build_mvt_fuzzer()
+{
+    fuzzerName=$1
+    sourceFilename=$2
+    mvt_pb_dir=""
+    mvt_tmp_dir=$(mktemp -d)
+
+    if [ "$PROTOBUF_C_LIBS" != "" ]; then
+        if [ -f "$POSTGIS_BUILD_DIR/postgis/vector_tile.pb-c.c" ] && \
+           [ -f "$POSTGIS_BUILD_DIR/postgis/vector_tile.pb-c.h" ]; then
+            mvt_pb_dir="$POSTGIS_BUILD_DIR/postgis"
+        elif command -v protoc-c >/dev/null 2>&1; then
+            mkdir -p "$mvt_tmp_dir/pb"
+            protoc-c -I"$POSTGIS_SOURCE_DIR/postgis" --c_out="$mvt_tmp_dir/pb" \
+                "$POSTGIS_SOURCE_DIR/postgis/vector_tile.proto"
+            mvt_pb_dir="$mvt_tmp_dir/pb"
+        fi
+    fi
+
+    if [ "$mvt_pb_dir" = "" ]; then
+        rm -rf "$mvt_tmp_dir"
+        build_fuzzer "$fuzzerName" "$sourceFilename"
+        return
+    fi
+
+    echo "Building fuzzer $fuzzerName"
+    fuzzerObj="$mvt_tmp_dir/fuzzer.o"
+    decodeObj="$mvt_tmp_dir/mvt_decode.o"
+    pbObj="$mvt_tmp_dir/vector_tile.pb-c.o"
+    mvt_cflags="-DHAVE_LIBPROTOBUF $PROTOBUF_C_CFLAGS -I$POSTGIS_SOURCE_DIR/postgis -I$mvt_pb_dir -I$POSTGIS_SOURCE_DIR/liblwgeom -I$POSTGIS_BUILD_DIR/liblwgeom -I$POSTGIS_SOURCE_DIR -I$POSTGIS_BUILD_DIR"
+
+    "$CC" $CFLAGS $mvt_cflags $CPPFLAGS -c "$sourceFilename" -o "$fuzzerObj"
+    "$CC" $CFLAGS $mvt_cflags $CPPFLAGS -c "$POSTGIS_SOURCE_DIR/postgis/mvt_decode.c" -o "$decodeObj"
+    "$CC" $CFLAGS $mvt_cflags $CPPFLAGS -c "$mvt_pb_dir/vector_tile.pb-c.c" -o "$pbObj"
+
+    "$CXX" $CXXFLAGS -std=c++11 -I"$POSTGIS_SOURCE_DIR/liblwgeom" -I"$POSTGIS_BUILD_DIR/liblwgeom" $CPPFLAGS \
+        "$fuzzerObj" "$decodeObj" "$pbObj" -o "$OUT/$fuzzerName" \
+        $LDFLAGS \
+        -lFuzzingEngine -lstdc++ \
+        "$POSTGIS_BUILD_DIR/liblwgeom/.libs/liblwgeom.a" $POSTGIS_FUZZER_LIBS $PROTOBUF_C_LIBS
+
+    rm -rf "$mvt_tmp_dir"
 }
 
 build_fuzzer()
@@ -131,7 +182,11 @@ done
 for F in "$FUZZERS_DIR"/*_fuzzer.c; do
     [ -e "$F" ] || continue
     fuzzerName=$(basename "$F" .c)
-    build_fuzzer "$fuzzerName" "$F"
+    if [ "$fuzzerName" = "mvt_import_fuzzer" ]; then
+        build_mvt_fuzzer "$fuzzerName" "$F"
+    else
+        build_fuzzer "$fuzzerName" "$F"
+    fi
 done
 
 for artifact in "$FUZZERS_DIR"/*.dict "$FUZZERS_DIR"/*.options "$FUZZERS_DIR"/*.zip; do

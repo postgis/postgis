@@ -6357,6 +6357,25 @@ CREATE OR REPLACE FUNCTION ST_AsMVTGeom(geom geometry, bounds box2d, extent inte
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_FromMVT(tile bytea, bounds geometry DEFAULT NULL)
+	RETURNS TABLE(layer text, extent bigint, feature_id numeric, geom geometry, properties jsonb)
+	AS 'MODULE_PATHNAME', 'ST_FromMVT'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_FromMVT(
+	tile bytea,
+	zoom integer,
+	x integer,
+	y integer,
+	bounds geometry DEFAULT 'SRID=3857;LINESTRING(-20037508.342789244 -20037508.342789244, 20037508.342789244 20037508.342789244)'::geometry)
+	RETURNS TABLE(layer text, extent bigint, feature_id numeric, geom geometry, properties jsonb)
+	AS 'SELECT * FROM @extschema@.ST_FromMVT($1, @extschema@.ST_TileEnvelope($2, $3, $4, $5))'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 -- Availability: 2.4.0
 CREATE OR REPLACE FUNCTION postgis_libprotobuf_version()
 	RETURNS text

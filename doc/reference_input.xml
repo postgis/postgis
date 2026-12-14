@@ -2081,6 +2081,113 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 	  </refsection>
 	</refentry>
 
+	<refentry xml:id="ST_FromMVT">
+	  <refnamediv>
+		<refname>ST_FromMVT</refname>
+		<refpurpose>Returns one row per feature in a Mapbox Vector Tile.</refpurpose>
+	  </refnamediv>
+	  <refsynopsisdiv>
+		<funcsynopsis>
+		  <funcprototype>
+			<funcdef>setof record <function>ST_FromMVT</function></funcdef>
+			<paramdef><type>bytea </type> <parameter>tile</parameter></paramdef>
+			<paramdef choice="opt"><type>geometry </type> <parameter>bounds=NULL</parameter></paramdef>
+		  </funcprototype>
+		  <funcprototype>
+			<funcdef>setof record <function>ST_FromMVT</function></funcdef>
+			<paramdef><type>bytea </type> <parameter>tile</parameter></paramdef>
+			<paramdef><type>integer </type> <parameter>zoom</parameter></paramdef>
+			<paramdef><type>integer </type> <parameter>x</parameter></paramdef>
+			<paramdef><type>integer </type> <parameter>y</parameter></paramdef>
+			<paramdef choice="opt"><type>geometry </type> <parameter>bounds=SRID=3857;LINESTRING(-20037508.342789244 -20037508.342789244,20037508.342789244 20037508.342789244)</parameter></paramdef>
+		  </funcprototype>
+		</funcsynopsis>
+	  </refsynopsisdiv>
+	  <refsection>
+		<title>Description</title>
+		<para>Reads an uncompressed <link xlink:href="https://github.com/mapbox/vector-tile-spec/blob/master/2.1/README.md">Mapbox Vector Tile</link>
+		with version 2 layers. Requires protobuf-c. An empty tile or NULL tile returns no rows.</para>
+		<para>Each row contains the layer name (<varname>layer</varname>, text),
+		layer extent (<varname>extent</varname>, bigint), optional feature ID
+		(<varname>feature_id</varname>, numeric), geometry (<varname>geom</varname>, geometry)
+		and attributes (<varname>properties</varname>, jsonb). A missing ID is NULL.
+		The numeric type preserves unsigned 64-bit IDs. A feature without attributes
+		has an empty JSON object. Non-finite property values raise an error.</para>
+		<para>Layer names, attribute keys and string values must be representable in
+		the database encoding. A string containing U+0000 raises an error.</para>
+		<para>When <varname>bounds</varname> is omitted or NULL, geometries remain in
+		integer tile coordinates with SRID 0, origin at the top left and Y increasing
+		downwards. Buffered features may extend outside the tile.</para>
+		<para>When <varname>bounds</varname> is provided, tile coordinates are
+		unprojected using the layer extent into the bounding box and SRID of
+		<varname>bounds</varname> with the Y axis flipped back to standard map
+		orientation. The <varname>bounds</varname> geometry must be non-empty with
+		positive width and height. The five-argument form derives tile bounds from
+		<xref linkend="ST_TileEnvelope"/> using <varname>zoom</varname>,
+		<varname>x</varname>, <varname>y</varname>, and optional root
+		<varname>bounds</varname> (Web Mercator SRID 3857 by default).
+		The tile does not store original coordinates lost during clipping,
+		simplification, and integer grid quantization.</para>
+		<para>To edit a tile without re-projecting, omit <varname>bounds</varname>,
+		group features by layer and pass tile geometries directly to
+		<xref linkend="ST_AsMVT"/>. Its feature ID argument
+		accepts signed integer columns, so IDs above 9223372036854775807 cannot be
+		passed through as feature IDs. The extent argument accepts values up to
+		2147483647. Re-encoding may change feature order.
+		When passing attributes back as JSONB, <xref linkend="ST_AsMVT"/> can round
+		numbers, including small nonzero values that become zero. Use typed
+		attribute columns for values that need to survive the edit unchanged.</para>
+		<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+	  </refsection>
+	  <refsection>
+		<title>Examples</title>
+		<para>Update one feature in a cached tile. Encode the two trees,
+		change the name of the second tree and read the rebuilt tile.
+		The coordinates are already in tile space, so the update can pass
+		them straight back to <xref linkend="ST_AsMVT"/>.</para>
+		<programlisting language="sql" role="requires-protobuf-1.1.0">WITH places(id, geom, name) AS (
+  VALUES (1, ST_Point(16, 20), 'Oak'), (2, ST_Point(32, 40), 'Elm')
+), tile AS (
+  SELECT ST_AsMVT(places, 'trees', 4096, 'geom', 'id') AS data FROM places
+), edited AS (
+  SELECT feature_id::bigint AS id, geom,
+         CASE WHEN feature_id = 2 THEN properties || '{"name":"Ash"}'::jsonb
+              ELSE properties END AS properties
+  FROM tile, ST_FromMVT(data)
+), rebuilt AS (
+  SELECT ST_AsMVT(edited, 'trees', 4096, 'geom', 'id') AS data FROM edited
+)
+SELECT feature_id, properties -&gt;&gt; 'name' AS name, geom
+FROM rebuilt, ST_FromMVT(data)
+ORDER BY feature_id;</programlisting>
+		<screen role="visual-primary text-primary"> feature_id | name |     geom
+------------+------+--------------
+          1 | Oak  | POINT(16 20)
+          2 | Ash  | POINT(32 40)
+(2 rows)</screen>
+		<para>Decode a Web Mercator XYZ tile back into SRID 3857 map coordinates.</para>
+		<programlisting language="sql" role="requires-protobuf-1.1.0">WITH tile AS (
+  SELECT ST_AsMVT(q, 'places', 4096, 'geom', 'id') AS data
+  FROM (
+    SELECT 1 AS id, 'Paris'::text AS name,
+           ST_AsMVTGeom(ST_Transform(ST_SetSRID(ST_Point(2.3522, 48.8566), 4326), 3857),
+                        ST_TileEnvelope(10, 518, 352)) AS geom
+  ) AS q
+)
+SELECT layer, feature_id, properties -&gt;&gt; 'name' AS name,
+       ST_SRID(geom) AS srid, round(ST_X(geom)::numeric, 1) AS x, round(ST_Y(geom)::numeric, 1) AS y
+FROM tile, ST_FromMVT(data, 10, 518, 352);</programlisting>
+		<screen role="visual-primary text-primary"> layer  | feature_id | name  | srid |    x     |     y
+--------+------------+-------+------+----------+-----------
+ places |          1 | Paris | 3857 | 261844.6 | 6250561.6
+(1 row)</screen>
+	  </refsection>
+	  <refsection>
+		<title>See Also</title>
+		<para><xref linkend="ST_AsMVT"/>, <xref linkend="ST_AsMVTGeom"/>, <xref linkend="ST_TileEnvelope"/></para>
+	  </refsection>
+	</refentry>
+
 	<refentry xml:id="ST_FromFlatGeobufToTable">
 	  <refnamediv>
 		<refname>ST_FromFlatGeobufToTable</refname>

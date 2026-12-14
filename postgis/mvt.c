@@ -34,6 +34,7 @@
 #include "lwgeom_geos.h"
 
 #ifdef HAVE_LIBPROTOBUF
+#include "mb/pg_wchar.h"
 #include "utils/jsonb.h"
 
 #include "lwgeom_wagyu.h"
@@ -163,11 +164,11 @@ p_int(int32_t value)
  * number of integers written.
  */
 static uint32_t
-encode_ptarray(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer, int32_t *px, int32_t *py)
+encode_ptarray(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer, int64_t *px, int64_t *py)
 {
 	uint32_t offset = 0;
 	uint32_t i, c = 0;
-	int32_t dx, dy, x, y;
+	int64_t dx, dy, x, y;
 	const POINT2D *p;
 
 	/* loop points and add to buffer */
@@ -180,12 +181,17 @@ encode_ptarray(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer, int32_t *px
 		if (type == MVT_RING && i == pa->npoints - 1)
 			break;
 		p = getPoint2d_cp(pa, i);
-		x = p->x;
-		y = p->y;
+		if (!(fabs(p->x) < 0x1p53 && fabs(p->y) < 0x1p53))
+			elog(ERROR, "ST_AsMVT: coordinate exceeds exact integer range");
+		/* Keep the truncation to integer tile coordinates. Only deltas are limited to 32 bits. */
+		x = (int64_t)p->x;
+		y = (int64_t)p->y;
 		dx = x - *px;
 		dy = y - *py;
-		buffer[offset++] = p_int(dx);
-		buffer[offset++] = p_int(dy);
+		if (dx < -INT32_MAX || dx > INT32_MAX || dy < -INT32_MAX || dy > INT32_MAX)
+			elog(ERROR, "ST_AsMVT: coordinate delta out of range");
+		buffer[offset++] = p_int((int32_t)dx);
+		buffer[offset++] = p_int((int32_t)dy);
 		*px = x;
 		*py = y;
 		c++;
@@ -222,7 +228,7 @@ encode_ptarray(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer, int32_t *px
 static uint32_t
 encode_ptarray_initial(enum mvt_type type, POINTARRAY *pa, uint32_t *buffer)
 {
-	int32_t px = 0, py = 0;
+	int64_t px = 0, py = 0;
 	return encode_ptarray(type, pa, buffer, &px, &py);
 }
 
@@ -260,7 +266,7 @@ static void
 encode_mline(struct feature_builder *feature, LWMLINE *lwmline)
 {
 	uint32_t i;
-	int32_t px = 0, py = 0;
+	int64_t px = 0, py = 0;
 	size_t c = 0, offset = 0;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__LINESTRING;
 	for (i = 0; i < lwmline->ngeoms; i++)
@@ -275,7 +281,7 @@ static void
 encode_poly(struct feature_builder *feature, LWPOLY *lwpoly)
 {
 	uint32_t i;
-	int32_t px = 0, py = 0;
+	int64_t px = 0, py = 0;
 	size_t c = 0, offset = 0;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
 	for (i = 0; i < lwpoly->nrings; i++)
@@ -290,7 +296,7 @@ static void
 encode_mpoly(struct feature_builder *feature, LWMPOLY *lwmpoly)
 {
 	uint32_t i, j;
-	int32_t px = 0, py = 0;
+	int64_t px = 0, py = 0;
 	size_t c = 0, offset = 0;
 	LWPOLY *poly;
 	feature->type = VECTOR_TILE__TILE__GEOM_TYPE__POLYGON;
@@ -453,9 +459,9 @@ encode_keys(mvt_agg_context *ctx)
 {
 	struct mvt_kv_key *kv;
 	size_t n_keys = ctx->keys_hash_i;
-	char **keys = palloc(n_keys * sizeof(*keys));
+	ProtobufCBinaryData *keys = palloc(n_keys * sizeof(*keys));
 	for (kv = ctx->keys_hash; kv != NULL; kv = kv->hh.next)
-		keys[kv->id] = kv->name;
+		keys[kv->id] = (ProtobufCBinaryData){kv->hh.keylen, (uint8_t *)kv->name};
 	ctx->layer->n_keys = n_keys;
 	ctx->layer->keys = keys;
 
@@ -572,9 +578,9 @@ add_value_as_string_with_size(mvt_agg_context *ctx,
 		POSTGIS_DEBUGF(4, "add_value_as_string new hash key: %d", ctx->values_hash_i);
 		kv->id = ctx->values_hash_i++;
 		vector_tile__tile__value__init(kv->value);
-		kv->value->string_value = value;
+		kv->value->string_value = (ProtobufCBinaryData){size, (uint8_t *)value};
 		kv->value->test_oneof_case = VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE;
-		HASH_ADD_KEYPTR_BYHASHVALUE(hh, ctx->string_values_hash, kv->value->string_value, size, hashv, kv);
+		HASH_ADD_KEYPTR_BYHASHVALUE(hh, ctx->string_values_hash, value, size, hashv, kv);
 		kept = true;
 	}
 
@@ -1339,7 +1345,7 @@ mvt_agg_init_context(mvt_agg_context *ctx)
 	layer = palloc(sizeof(*layer));
 	vector_tile__tile__layer__init(layer);
 	layer->version = 2;
-	layer->name = ctx->name;
+	layer->name = (ProtobufCBinaryData){strlen(ctx->name), (uint8_t *)ctx->name};
 	layer->extent = ctx->extent;
 	layer->features = palloc(ctx->features_capacity * sizeof(*layer->features));
 
@@ -1410,6 +1416,52 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 	layer->features[layer->n_features++] = feature_build(&feature_builder);
 }
 
+static void
+mvt_string_to_utf8(ProtobufCBinaryData *field, int encoding)
+{
+	uint8_t *converted;
+
+	if (!field->len)
+		return;
+	if (encoding == PG_SQL_ASCII)
+	{
+		/* SQL_ASCII gives no source encoding. Only accept valid UTF-8. */
+		pg_verify_mbstr(PG_UTF8, (const char *)field->data, field->len, false);
+		return;
+	}
+	converted = pg_do_encoding_conversion(field->data, field->len, encoding, PG_UTF8);
+	if (converted != field->data)
+	{
+		field->data = converted;
+		field->len = strlen((const char *)converted);
+	}
+}
+
+/* Convert each string once, before packing a final or partial tile. */
+static void
+mvt_layer_to_utf8(VectorTile__Tile__Layer *layer)
+{
+	int encoding = GetDatabaseEncoding();
+
+	if (encoding == PG_UTF8)
+		return;
+	mvt_string_to_utf8(&layer->name, encoding);
+	for (size_t i = 0; i < layer->n_keys; i++)
+	{
+		if ((i & 4095) == 0)
+			CHECK_FOR_INTERRUPTS();
+		mvt_string_to_utf8(&layer->keys[i], encoding);
+	}
+	for (size_t i = 0; i < layer->n_values; i++)
+	{
+		VectorTile__Tile__Value *value = layer->values[i];
+		if ((i & 4095) == 0)
+			CHECK_FOR_INTERRUPTS();
+		if (value->test_oneof_case == VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE)
+			mvt_string_to_utf8(&value->string_value, encoding);
+	}
+}
+
 static VectorTile__Tile *
 mvt_ctx_to_tile(mvt_agg_context *ctx)
 {
@@ -1417,6 +1469,7 @@ mvt_ctx_to_tile(mvt_agg_context *ctx)
 	VectorTile__Tile *tile;
 	encode_keys(ctx);
 	encode_values(ctx);
+	mvt_layer_to_utf8(ctx->layer);
 
 	tile = palloc(sizeof(VectorTile__Tile));
 	vector_tile__tile__init(tile);
@@ -1497,12 +1550,13 @@ mvt_packed_size(const uint32_t *v, size_t n)
 }
 
 static inline uint8_t *
-mvt_put_bytes(uint8_t *p, uint8_t tag, const char *s, size_t len)
+mvt_put_bytes(uint8_t *p, uint8_t tag, ProtobufCBinaryData value)
 {
 	*p++ = tag;
-	p = mvt_put_varint(p, len);
-	memcpy(p, s, len);
-	return p + len;
+	p = mvt_put_varint(p, value.len);
+	if (value.len)
+		memcpy(p, value.data, value.len);
+	return p + value.len;
 }
 
 static size_t
@@ -1511,7 +1565,7 @@ mvt_value_size(const VectorTile__Tile__Value *v)
 	switch (v->test_oneof_case)
 	{
 	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE:
-		return mvt_field_size(strlen(v->string_value));
+		return mvt_field_size(v->string_value.len);
 	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE:
 		return 1 + 4;
 	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE:
@@ -1544,7 +1598,7 @@ mvt_put_value(uint8_t *p, const VectorTile__Tile__Value *v)
 	switch (v->test_oneof_case)
 	{
 	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_STRING_VALUE:
-		return mvt_put_bytes(p, (1 << 3) | 2, v->string_value, strlen(v->string_value));
+		return mvt_put_bytes(p, (1 << 3) | 2, v->string_value);
 	case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE:
 		*p++ = (2 << 3) | 5;
 		f32.f = v->float_value;
@@ -1620,7 +1674,7 @@ mvt_put_feature(uint8_t *p, const VectorTile__Tile__Feature *f, const mvt_featur
 static bool
 mvt_layer_size_of(const VectorTile__Tile__Layer *l, mvt_layer_size *ls)
 {
-	size_t s = mvt_field_size(strlen(l->name)), i;
+	size_t s = mvt_field_size(l->name.len), i;
 
 	if (l->base.n_unknown_fields)
 		return false;
@@ -1633,7 +1687,7 @@ mvt_layer_size_of(const VectorTile__Tile__Layer *l, mvt_layer_size *ls)
 		s += mvt_field_size(mvt_feature_size_of(l->features[i], &ls->features[i]));
 	}
 	for (i = 0; i < l->n_keys; i++)
-		s += mvt_field_size(strlen(l->keys[i]));
+		s += mvt_field_size(l->keys[i].len);
 	for (i = 0; i < l->n_values; i++)
 	{
 		if (l->values[i]->base.n_unknown_fields)
@@ -1651,7 +1705,7 @@ static uint8_t *
 mvt_put_layer(uint8_t *p, const VectorTile__Tile__Layer *l, const mvt_layer_size *ls)
 {
 	size_t i;
-	p = mvt_put_bytes(p, (1 << 3) | 2, l->name, strlen(l->name));
+	p = mvt_put_bytes(p, (1 << 3) | 2, l->name);
 	for (i = 0; i < l->n_features; i++)
 	{
 		*p++ = (2 << 3) | 2;
@@ -1659,7 +1713,7 @@ mvt_put_layer(uint8_t *p, const VectorTile__Tile__Layer *l, const mvt_layer_size
 		p = mvt_put_feature(p, l->features[i], &ls->features[i]);
 	}
 	for (i = 0; i < l->n_keys; i++)
-		p = mvt_put_bytes(p, (3 << 3) | 2, l->keys[i], strlen(l->keys[i]));
+		p = mvt_put_bytes(p, (3 << 3) | 2, l->keys[i]);
 	for (i = 0; i < l->n_values; i++)
 	{
 		*p++ = (4 << 3) | 2;
@@ -1758,13 +1812,17 @@ mvt_deallocator(__attribute__((__unused__)) void *data, void *ptr)
 	return pfree(ptr);
 }
 
+VectorTile__Tile *
+mvt_unpack(const bytea *ba)
+{
+	ProtobufCAllocator allocator = {mvt_allocator, mvt_deallocator, NULL};
+	return vector_tile__tile__unpack(&allocator, VARSIZE_ANY_EXHDR(ba), (const uint8_t *)VARDATA_ANY(ba));
+}
+
 mvt_agg_context *
 mvt_ctx_deserialize(const bytea *ba)
 {
-	ProtobufCAllocator allocator = {mvt_allocator, mvt_deallocator, NULL};
-
-	size_t len = VARSIZE_ANY_EXHDR(ba);
-	VectorTile__Tile *tile = vector_tile__tile__unpack(&allocator, len, (uint8_t *)VARDATA(ba));
+	VectorTile__Tile *tile = mvt_unpack(ba);
 	mvt_agg_context *ctx = palloc(sizeof(mvt_agg_context));
 	memset(ctx, 0, sizeof(mvt_agg_context));
 	ctx->tile = tile;
@@ -1792,8 +1850,8 @@ vectortile_layer_combine(VectorTile__Tile__Layer *layer, VectorTile__Tile__Layer
 	}
 	else if (layer2->n_keys)
 	{
-		layer->keys = repalloc(layer->keys, sizeof(char *) * (layer->n_keys + layer2->n_keys));
-		memcpy(&layer->keys[key_offset], layer2->keys, sizeof(char *) * layer2->n_keys);
+		layer->keys = repalloc(layer->keys, sizeof(*layer->keys) * (layer->n_keys + layer2->n_keys));
+		memcpy(&layer->keys[key_offset], layer2->keys, sizeof(*layer->keys) * layer2->n_keys);
 		layer->n_keys += layer2->n_keys;
 	}
 
@@ -1862,7 +1920,8 @@ vectortile_tile_combine(VectorTile__Tile *tile1, VectorTile__Tile *tile2)
 		{
 			VectorTile__Tile__Layer *l1 = tile1->layers[i];
 			VectorTile__Tile__Layer *l2 = tile2->layers[j];
-			if (strcmp(l1->name, l2->name) == 0)
+			if (l1->name.len == l2->name.len &&
+			    (!l1->name.len || memcmp(l1->name.data, l2->name.data, l1->name.len) == 0))
 			{
 				VectorTile__Tile__Layer *layer = vectortile_layer_combine(l1, l2);
 				if (!layer)
