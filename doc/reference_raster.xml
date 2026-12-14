@@ -15124,6 +15124,7 @@ FROM c;</programlisting>
     <refsection>
         <title>See Also</title>
         <para>
+        <xref linkend="ST_Contour"/>,
         <xref linkend="RT_ST_InterpolateRaster"/>
         </para>
     </refsection>

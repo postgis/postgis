@@ -1059,6 +1059,130 @@ FROM data;</programlisting>
       </refsection>
     </refentry>
 
+    <refentry xml:id="ST_Contour">
+      <refnamediv>
+        <refname>ST_Contour</refname>
+        <refpurpose>Generates elevation contour lines or polygons from a triangulated irregular network.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>table(geom geometry, id integer, value float8) <function>ST_Contour</function></funcdef>
+            <paramdef><type>geometry </type><parameter>geom</parameter></paramdef>
+            <paramdef choice="opt"><type>float8 </type><parameter>level_interval=100.0</parameter></paramdef>
+            <paramdef choice="opt"><type>float8 </type><parameter>level_base=0.0</parameter></paramdef>
+            <paramdef choice="opt"><type>float8[] </type><parameter>fixed_levels=ARRAY[]::float8[]</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type><parameter>polygonize=false</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Generates contour lines or filled elevation band polygons from a
+          <type>TIN</type> geometry with Z ordinates, matching the signature and
+          conventions of the raster <xref linkend="RT_ST_Contour"/> overload.</para>
+        <para>When <parameter>fixed_levels</parameter> contains at least one
+          non-null finite elevation, <parameter>level_interval</parameter> and
+          <parameter>level_base</parameter> are ignored and the sorted unique
+          fixed levels are used. Otherwise contour levels are generated at
+          <literal>level_base + k * level_interval</literal>, where
+          <parameter>level_interval</parameter> must be finite and positive and
+          <parameter>level_base</parameter> must be finite.</para>
+        <para>Input parameters are:</para>
+        <variablelist>
+          <varlistentry><term><varname>geom</varname></term>
+            <listitem><para>The input <type>TIN</type> geometry with Z coordinates.</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>level_interval</varname></term>
+            <listitem><para>The elevation interval between contours generated when <parameter>fixed_levels</parameter> is empty.</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>level_base</varname></term>
+            <listitem><para>The base elevation relative to which interval multiples are computed.</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>fixed_levels</varname></term>
+            <listitem><para>Explicit list of finite contour elevations (null array elements are ignored).</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>polygonize</varname></term>
+            <listitem><para>If <literal>true</literal>, emit 2D <type>Polygon</type> or <type>MultiPolygon</type> elevation bands between consecutive contour levels instead of contour lines.</para></listitem>
+          </varlistentry>
+        </variablelist>
+        <para>Return values are a set of records with columns:</para>
+        <variablelist>
+          <varlistentry><term><varname>geom</varname></term>
+            <listitem><para>A <type>MultiLineString Z</type> (with Z equal to <varname>value</varname>) when <parameter>polygonize</parameter> is <literal>false</literal>, or a 2D <type>Polygon</type>/<type>MultiPolygon</type> band when <parameter>polygonize</parameter> is <literal>true</literal>, in the input SRID.</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>id</varname></term>
+            <listitem><para>Zero-based sequential contour identifier.</para></listitem>
+          </varlistentry>
+          <varlistentry><term><varname>value</varname></term>
+            <listitem><para>The contour elevation when <parameter>polygonize</parameter> is <literal>false</literal>, or the lower elevation bound of the band when <parameter>polygonize</parameter> is <literal>true</literal>.</para></listitem>
+          </varlistentry>
+        </variablelist>
+        <para>XY and Z coordinates must be finite. Input M ordinates are ignored.
+          An empty TIN produces no rows. In line mode, horizontal triangles produce
+          no linework, coincident linework is dissolved, and adjacent segments are
+          merged in XY. In polygon mode, interval mode creates bands spanning from
+          the minimum input elevation through each interior level up to the maximum
+          input elevation, while <parameter>fixed_levels</parameter> forms bands
+          between consecutive sorted fixed levels. The function raises an error if
+          the interval exceeds double-precision resolution or if triangle-level
+          intersections exceed 10 million.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para>&Z_support;</para>
+        <para>&T_support;</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>Contour lines on a single triangle at interval 1:</para>
+        <programlisting language="sql">SELECT id, value, ST_AsText(geom) AS contour
+FROM ST_Contour('TIN Z (((0 0 0,2 0 2,0 2 2,0 0 0)))'::geometry, 1)
+ORDER BY id;</programlisting>
+        <screen xml:id="ST_Contour_edge" role="visual-primary text-primary"> id | value |              contour
+----+-------+-----------------------------------
+  0 |     1 | MULTILINESTRING Z ((1 0 1,0 1 1))
+  1 |     2 | MULTILINESTRING Z ((2 0 2,0 2 2))</screen>
+
+        <para>Offset contour lines using <parameter>level_base</parameter>, and
+          a polygonized elevation band using <parameter>fixed_levels</parameter>
+          and <parameter>polygonize</parameter>:</para>
+        <programlisting language="sql">WITH hill AS (
+  SELECT 'TIN Z (
+    ((0 0 0,12 0 0,6 6 3,0 0 0)),
+    ((12 0 0,12 12 0,6 6 3,12 0 0)),
+    ((12 12 0,0 12 0,6 6 3,12 12 0)),
+    ((0 12 0,0 0 0,6 6 3,0 12 0)))'::geometry AS terrain
+)
+SELECT id, value, ST_AsText(ST_Normalize(geom)) AS contour
+FROM hill CROSS JOIN LATERAL ST_Contour(
+  terrain, level_interval =&gt; 1, level_base =&gt; 0.5)
+ORDER BY id;</programlisting>
+        <screen xml:id="ST_Contour_hill" role="visual-primary"> id | value |                         contour
+----+-------+---------------------------------------------------------
+  0 |   0.5 | MULTILINESTRING Z ((1 1 0.5,1 11 0.5,11 11 0.5,11 1 0.5,1 1 0.5))
+  1 |   1.5 | MULTILINESTRING Z ((3 3 1.5,3 9 1.5,9 9 1.5,9 3 1.5,3 3 1.5))
+  2 |   2.5 | MULTILINESTRING Z ((5 5 2.5,5 7 2.5,7 7 2.5,7 5 2.5,5 5 2.5))</screen>
+        <programlisting language="sql">WITH hill AS (
+  SELECT 'TIN Z (
+    ((0 0 0,12 0 0,6 6 3,0 0 0)),
+    ((12 0 0,12 12 0,6 6 3,12 0 0)),
+    ((12 12 0,0 12 0,6 6 3,12 12 0)),
+    ((0 12 0,0 0 0,6 6 3,0 12 0)))'::geometry AS terrain
+)
+SELECT id, value, ST_AsText(ST_Normalize(geom)) AS band
+FROM hill CROSS JOIN LATERAL ST_Contour(
+  terrain, fixed_levels =&gt; ARRAY[1.0, 2.0], polygonize =&gt; true)
+ORDER BY id;</programlisting>
+        <screen> id | value |                          band
+----+-------+--------------------------------------------------------
+  0 |     1 | POLYGON((2 2,2 10,10 10,10 2,2 2),(4 4,8 4,8 8,4 8,4 4))</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_DelaunayTriangles"/>, <xref linkend="ST_LineMerge"/>,
+          <xref linkend="RT_ST_Contour"/></para>
+      </refsection>
+    </refentry>
+
     <refentry xml:id="ST_FilterByM">
       <refnamediv>
         <refname>ST_FilterByM</refname>

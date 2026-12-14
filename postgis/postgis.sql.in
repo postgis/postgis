@@ -5036,6 +5036,19 @@ CREATE OR REPLACE FUNCTION ST_DelaunayTriangles(g1 geometry, tolerance float8 DE
 	_COST_HIGH;
 
 --------------------------------------------------------------------------------
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Contour(
+	geom geometry,
+	level_interval float8 DEFAULT 100.0,
+	level_base float8 DEFAULT 0.0,
+	fixed_levels float8[] DEFAULT ARRAY[]::float8[],
+	polygonize boolean DEFAULT false)
+	RETURNS TABLE(geom geometry, id integer, value float8)
+	AS 'MODULE_PATHNAME', 'ST_Contour'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+--------------------------------------------------------------------------------
 -- ST_TriangulatePolygon
 --------------------------------------------------------------------------------
 
