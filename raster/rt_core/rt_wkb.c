@@ -108,8 +108,8 @@ rt_band_from_wkb(uint16_t width,
 		      band->offline,
 		      band->hasnodata);
 
-	/* Check there's enough bytes to read nodata value */
-	if (pixbytes >= end - *ptr)
+	/* A zero-width or zero-height inline band ends after its NoData value. */
+	if (pixbytes > end - *ptr)
 		return rt_band_from_wkb_fail(
 		    band, errbuf, errbuf_sz, "%s: Premature end of WKB on band novalue reading", __func__);
 
@@ -239,12 +239,16 @@ rt_band_from_wkb(uint16_t width,
 					     __FILE__,
 					     __LINE__);
 
-	band->data.mem = rtalloc(sz);
+	/* Inline bands need a non-NULL data pointer even if malloc(0) returns NULL. */
+	band->data.mem = rtalloc(sz ? sz : 1);
 	if (!band->data.mem)
 		return rt_band_from_wkb_fail(
 		    band, errbuf, errbuf_sz, "rt_band_from_wkb: Out of memory during band creation in WKB parser");
 
-	band->ownsdata = 1; /* we DO own this data!!! */
+	band->ownsdata = 1;
+	if (!sz)
+		return band;
+
 	memcpy(band->data.mem, *ptr, sz);
 	*ptr += sz;
 
