@@ -377,6 +377,188 @@ test_band_stats_included_nodata(void)
 	cu_free_raster(raster);
 }
 
+/* An intermediate square overflows but the variance is representable. */
+static void
+test_band_stats_coverage_moment(void)
+{
+	rt_raster raster = rt_raster_new(2, 1);
+	rt_band band = cu_add_band(raster, PT_64BF, 0, 0);
+	rt_coverage_moments m;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	rt_band_set_pixel(band, 1, 0, 1.5e154, NULL);
+	rt_band_get_coverage_moments(band, false, 1, &m);
+	CU_ASSERT_EQUAL(m.count, 2);
+	CU_ASSERT_DOUBLE_EQUAL(rt_coverage_mean(&m) / 1e154, 0.75, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&m, false) / 1e154, 0.75, 1e-12);
+	cu_free_raster(raster);
+}
+
+static void
+test_band_stats_shifted_moments(void)
+{
+	const double x = ldexp(1, 564);
+	const double d = ldexp(1, 512);
+	rt_raster raster = rt_raster_new(3, 1);
+	rt_band band = cu_add_band(raster, PT_64BF, 0, 0);
+	rt_coverage_moments coverage = {0};
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	rt_band_set_pixel(band, 0, 0, x, NULL);
+	rt_band_set_pixel(band, 1, 0, x + d, NULL);
+	rt_band_set_pixel(band, 2, 0, x + d, NULL);
+	rt_band_get_coverage_moments(band, false, 1, &coverage);
+	CU_ASSERT_EQUAL(coverage.count, 3);
+	CU_ASSERT_EQUAL(rt_coverage_mean(&coverage), x + d);
+	CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&coverage, false) / d, sqrt(2.0) / 3, 1e-12);
+	cu_free_raster(raster);
+}
+
+/* Merging one outlier with 2^59 ones rounds the weight of the larger
+ * group to 1. Its small mean shift still matters in the next merge. */
+static void
+test_band_stats_unequal_means(void)
+{
+	const double values[] = {-0x1p30, 1, 3};
+	rt_raster raster = rt_raster_new(1, 1);
+	rt_band band = cu_add_band(raster, PT_64BF, 0, 0);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	for (int reverse = 0; reverse < 2; reverse++)
+	{
+		rt_coverage_moments m = {0};
+
+		for (int i = 0; i < 3; i++)
+		{
+			int j = reverse ? 2 - i : i;
+			rt_coverage_moments block = {0};
+
+			rt_band_set_pixel(band, 0, 0, values[j], NULL);
+			rt_band_get_coverage_moments(band, false, 1, &block);
+			for (int k = 0; j && k < 59; k++)
+			{
+				rt_coverage_moments copy = block;
+				rt_coverage_moments_merge(&block, &copy);
+			}
+			rt_coverage_moments_merge(&m, &block);
+		}
+		/* The mean square rounds to 6 and the mean to 2 - 2^-30. */
+		CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&m, false), sqrt(2 + 0x1p-28), 1e-14);
+	}
+	cu_free_raster(raster);
+}
+
+/* One pixel differs from the other n - 1 by 2^-501. Translating the
+ * pixels by -2^-448 changes the internal scale but not the deviation. */
+static void
+test_band_stats_subnormal_variance(void)
+{
+	const uint64_t n = UINT64_C(3) << 61;
+	const double d = 0x1p-501;
+	rt_raster raster = rt_raster_new(1, 1);
+	rt_band band = cu_add_band(raster, PT_64BF, 0, 0);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	for (int i = 0; i < 2; i++)
+	{
+		double x = i ? 0 : 0x1p-448;
+		rt_coverage_moments m = {0}, block = {0};
+
+		rt_band_set_pixel(band, 0, 0, x, NULL);
+		rt_band_get_coverage_moments(band, false, 1, &m);
+		rt_band_set_pixel(band, 0, 0, x - d, NULL);
+		rt_band_get_coverage_moments(band, false, 1, &block);
+		for (uint64_t k = n - 1; k; k >>= 1)
+		{
+			rt_coverage_moments copy = block;
+			if (k & 1)
+				rt_coverage_moments_merge(&m, &block);
+			rt_coverage_moments_merge(&block, &copy);
+		}
+		CU_ASSERT_EQUAL(m.count, n);
+		/* At this count sqrt((n - 1) / n) rounds to one. */
+		CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&m, false) / (d / sqrt(n)), 1, 1e-14);
+		CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&m, true) / (d / sqrt(n)), 1, 1e-14);
+	}
+	cu_free_raster(raster);
+}
+
+/* A population of equal numbers of -DBL_MAX and DBL_MAX has the
+ * largest representable deviation, even when each group sum overflows. */
+static void
+test_band_stats_finite_limits(void)
+{
+	rt_raster raster = rt_raster_new(1, 1);
+	rt_band band = cu_add_band(raster, PT_64BF, 0, 0);
+	rt_coverage_moments minus = {0};
+	rt_coverage_moments plus = {0};
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	rt_band_set_pixel(band, 0, 0, DBL_MAX, NULL);
+	rt_band_get_coverage_moments(band, false, 1, &plus);
+	rt_band_set_pixel(band, 0, 0, -DBL_MAX, NULL);
+	rt_band_get_coverage_moments(band, false, 1, &minus);
+
+	for (int n = 1; n <= 100; n++)
+	{
+		rt_coverage_moments m = {0};
+
+		for (int i = 0; i < n; i++)
+			rt_coverage_moments_merge(&m, &minus);
+		CU_ASSERT_EQUAL(rt_coverage_mean(&m), -DBL_MAX);
+		for (int i = 0; i < n; i++)
+			rt_coverage_moments_merge(&m, &plus);
+		CU_ASSERT_EQUAL(rt_coverage_sum(&m), 0);
+		CU_ASSERT_DOUBLE_EQUAL(rt_coverage_stddev(&m, false) / DBL_MAX, 1, 1e-14);
+	}
+
+	/* The rounded double count drops the last pixel in 2^53 + 1.
+	 * The population deviation of a balanced pair of such groups
+	 * is exactly DBL_MAX, even with a count that is not a power of two. */
+	{
+		rt_coverage_moments pos = plus, neg = minus, lower = {0}, adjacent;
+		double prev = nextafter(DBL_MAX, 0);
+
+		rt_band_set_pixel(band, 0, 0, prev, NULL);
+		rt_band_get_coverage_moments(band, false, 1, &lower);
+		adjacent = lower;
+		for (int i = 0; i < 53; i++)
+		{
+			rt_coverage_moments copy = pos;
+			rt_coverage_moments_merge(&pos, &copy);
+			copy = neg;
+			rt_coverage_moments_merge(&neg, &copy);
+			copy = adjacent;
+			rt_coverage_moments_merge(&adjacent, &copy);
+		}
+		rt_coverage_moments_merge(&pos, &plus);
+		rt_coverage_moments_merge(&neg, &minus);
+		CU_ASSERT_EQUAL(rt_coverage_mean(&pos), DBL_MAX);
+		CU_ASSERT_EQUAL(rt_coverage_mean(&neg), -DBL_MAX);
+		rt_coverage_moments_merge(&adjacent, &lower);
+		rt_coverage_moments_merge(&adjacent, &pos);
+		CU_ASSERT_EQUAL(rt_coverage_mean(&adjacent), prev); /* midpoint ties to even */
+		rt_coverage_moments_merge(&pos, &neg);
+		CU_ASSERT_EQUAL(rt_coverage_stddev(&pos, false), DBL_MAX);
+	}
+
+	/* Exercise carries up to the highest digit without allocating a
+	 * large raster. The two opposite totals cancel before rounding. */
+	for (int n = 0; n < 61; n++)
+	{
+		rt_coverage_moments copy = plus;
+		rt_coverage_moments_merge(&plus, &copy);
+		copy = minus;
+		rt_coverage_moments_merge(&minus, &copy);
+	}
+	CU_ASSERT_EQUAL(rt_coverage_mean(&plus), DBL_MAX);
+	CU_ASSERT_EQUAL(rt_coverage_mean(&minus), -DBL_MAX);
+	rt_coverage_moments_merge(&plus, &minus);
+	CU_ASSERT_EQUAL(rt_coverage_sum(&plus), 0);
+	CU_ASSERT_EQUAL(rt_coverage_stddev(&plus, false), DBL_MAX);
+	cu_free_raster(raster);
+}
+
 static void
 test_quantile_input_bounds(void)
 {
@@ -431,6 +613,11 @@ void band_stats_suite_setup(void)
 	PG_ADD_TEST(suite, test_histogram_bin_initialization_bounds);
 	PG_ADD_TEST(suite, test_band_stats_small_sample_wide_raster);
 	PG_ADD_TEST(suite, test_band_stats_included_nodata);
+	PG_ADD_TEST(suite, test_band_stats_coverage_moment);
+	PG_ADD_TEST(suite, test_band_stats_shifted_moments);
+	PG_ADD_TEST(suite, test_band_stats_unequal_means);
+	PG_ADD_TEST(suite, test_band_stats_subnormal_variance);
+	PG_ADD_TEST(suite, test_band_stats_finite_limits);
 	PG_ADD_TEST(suite, test_band_value_count);
 }
 

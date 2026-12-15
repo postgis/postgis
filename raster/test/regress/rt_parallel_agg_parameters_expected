@@ -4,3 +4,5 @@ summary_parallel|799600|79960000
 countagg_varying_parameter_parallel_plan|t
 countagg_serial|799600
 countagg_parallel|799600
+partial_moments_plan|t
+partial_moments|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t

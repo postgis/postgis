@@ -28,3 +28,29 @@ NOTICE:  Raster does not have band at index 2. Skipping raster
 NOTICE:  Raster does not have band at index 2. Skipping raster
 NOTICE:  Raster does not have band at index 2. Skipping raster
 0|||||
+summary_defaults|404|404|6|6
+NOTICE:  All pixels of band have the NODATA value
+summary_samples|6|12|2|t|6|t|6|t|8|1|4|1|4|1
+summary_large|t|t
+summary_shifted|52|t|t|t|t
+summary_shifted|564|t|t|t|t
+summary_scalar_compat|0|1
+summary_extrema|t
+summary_nan|(4,NaN,NaN,NaN,-50,100)|(4,NaN,NaN,NaN,-50,100)|(5,NaN,NaN,NaN,-50,100)|(5,NaN,NaN,NaN,-50,100)|(2,NaN,NaN,NaN,NaN,NaN)|3
+summary_infinite|(2,inf,inf,NaN,1,inf)|(2,inf,inf,NaN,1,inf)|(2,inf,inf,NaN,1,inf)|0|-1
+summary_zeros|t|t|t
+summary_skew|t|t|t
+summary_boundary|t|t|t
+summary_scale|t
+summary_scale|t
+summary_sample_limit|24|t|t
+summary_sample_limit|25|t|t
+summary_remainder|t|t
+summary_cancel|1|1|1|t|t
+summary_guard|t
+summary_rounding|2|t|t
+summary_rounding|3|t|t
+summary_midpoint|5|t|t
+summary_midpoint|13|t|t
+summary_singleton|(1,7,7,-1,7,7)
+ERROR:  Invalid sample percentage (must be between 0 and 1). Returning NULL
