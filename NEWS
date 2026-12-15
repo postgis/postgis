@@ -406,7 +406,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           imprecise noding, endpoint snap drift, and co-snapped parallel edges
           in TopoGeo_AddLineString (reported by Lars Aksel Opsahl; fixed by
           Darafei Praliaskouski)
- - #6142, GT-1109, GT-1034, [topology] Preserve TopoGeometry carrier values on
+ - #6142, GT-1109, GT-1034, [topology] Preserve TopoGeometry carrier values,
+          partition trigger names and settings, and inherited CHECKs on
           upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei
           Praliaskouski)
  - #5093, GT-389, [topology] Preserve collapsed and empty TopoGeometry
