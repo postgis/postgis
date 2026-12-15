@@ -174,7 +174,6 @@ static void test_raster_wkb(void) {
 	CU_ASSERT_EQUAL(rt_raster_get_height(raster), 1);
 	{
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_1BB);
@@ -182,8 +181,7 @@ static void test_raster_wkb(void) {
 		CU_ASSERT(rt_band_get_hasnodata_flag(band));
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 	}
 
@@ -241,7 +239,6 @@ static void test_raster_wkb(void) {
 	CU_ASSERT_EQUAL(rt_raster_get_height(raster), 2);
 	{
 		double val;
-		int failure;
 
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
@@ -251,28 +248,22 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, -1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, -1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 127, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 10, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 	}
 
@@ -343,35 +334,28 @@ static void test_raster_wkb(void) {
 	CU_ASSERT_EQUAL(rt_raster_get_height(raster), 2);
 	{
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_16BSI);
 		CU_ASSERT(!rt_band_is_offline(band));
 		CU_ASSERT(!rt_band_get_hasnodata_flag(band));
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, -1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, -16, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 127, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 10, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 	}
 
@@ -429,35 +413,28 @@ static void test_raster_wkb(void) {
 	CU_ASSERT_EQUAL(rt_raster_get_height(raster), 2);
 	{
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_16BSI);
 		CU_ASSERT(!rt_band_is_offline(band));
 		CU_ASSERT(!rt_band_get_hasnodata_flag(band));
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, -1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, -16, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 127, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 10, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 1, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 1, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 	}
 
@@ -521,7 +498,7 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, -1, DBL_EPSILON);
 		CU_ASSERT_STRING_EQUAL(rt_band_get_ext_path(band), "/tmp/t.tif");
-		CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &bandnum), ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &bandnum));
 		CU_ASSERT_EQUAL(bandnum, 3);
 	}
 
@@ -576,7 +553,6 @@ static void test_raster_wkb(void) {
 	CU_ASSERT_EQUAL(rt_raster_get_height(raster), 1);
 	{
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_16BSI);
@@ -585,16 +561,13 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 436, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 431, DBL_EPSILON);
 	}
 
@@ -672,7 +645,6 @@ static void test_raster_wkb(void) {
 	{
 		/* Test 1st band */
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 0);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_8BUI);
@@ -681,31 +653,25 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 253, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 254, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 253, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 3, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 3, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 254, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 4, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 4, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 254, DBL_EPSILON);
 	}
 
 	{
 		/* Test 2nd band */
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 1);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_8BUI);
@@ -714,31 +680,25 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 78, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 98, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 122, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 3, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 3, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 173, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 4, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 4, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 209, DBL_EPSILON);
 	}
 
 	{
 		/* Test 3rd band */
 		double val;
-		int failure;
 		rt_band band = rt_raster_get_band(raster, 2);
 		CU_ASSERT(band != NULL);
 		CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_8BUI);
@@ -747,24 +707,19 @@ static void test_raster_wkb(void) {
 		rt_band_get_nodata(band, &val);
 		CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 0, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 70, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 1, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 86, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 2, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 2, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 100, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 3, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 3, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 135, DBL_EPSILON);
 
-		failure = rt_band_get_pixel(band, 4, 0, &val, NULL);
-		CU_ASSERT_EQUAL(failure, ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 4, 0, &val, NULL));
 		CU_ASSERT_DOUBLE_EQUAL(val, 161, DBL_EPSILON);
 	}
 

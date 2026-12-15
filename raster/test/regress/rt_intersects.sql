@@ -175,6 +175,126 @@ JOIN raster_intersects_rast r2
 	ON r1.rid != r2.rid
 WHERE r1.rid = 0;
 
+-- The small raster fits entirely inside one pixel of the large raster.
+WITH src AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 9, 1), 1, '8BUI', 8, NULL) AS small,
+		ST_SetValue(
+			ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 10, 10), 1, '8BUI', 8, 0),
+			1, 1, 1, 0
+		) AS large
+)
+SELECT
+	label,
+	ST_Intersects(a, 1, b, 1),
+	ST_Intersects(b, 1, a, 1),
+	ST_Intersects(a, NULL, b, NULL)
+FROM src
+CROSS JOIN LATERAL (VALUES
+	('1.3.hole', small, large),
+	('1.3.unused-nodata', ST_SetBandNoDataValue(small, 1, 0), large),
+	('1.3.valid-pixel', ST_SetUpperLeft(small, 11, 9), large),
+	('1.3.filled-hole', small, ST_SetValue(large, 1, 1, 1, 8)),
+	('1.3.outside', ST_SetUpperLeft(small, 26, 9), large)
+) AS cases(label, a, b)
+ORDER BY label;
+
+-- North-up small raster touching a valid cell along y=10, y=9.5 gap, y=10.5 overlap, and corner contact.
+WITH src AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 10, 1), 1, '8BUI', 8, NULL) AS small,
+		ST_SetValue(
+			ST_AddBand(ST_MakeEmptyRaster(1, 2, 0, 20, 10), 1, '8BUI', 8, 0),
+			1, 1, 2, 0
+		) AS large
+)
+SELECT
+	label,
+	ST_Intersects(a, 1, b, 1),
+	ST_Intersects(b, 1, a, 1),
+	ST_Intersects(ST_Polygon(a), ST_Polygon(b))
+FROM src
+CROSS JOIN LATERAL (VALUES
+	('1.4.gap-y9.5', ST_SetUpperLeft(small, 1, 9.5), large),
+	('1.4.touch-y10', small, large),
+	('1.4.touch-y10-unused-nodata', ST_SetBandNoDataValue(small, 1, 0), large),
+	('1.4.overlap-y10.5', ST_SetUpperLeft(small, 1, 10.5), large),
+	('1.4.corner-touch', ST_SetUpperLeft(small, -1, 0), ST_SetValue(large, 1, 1, 2, 8))
+) AS cases(label, a, b)
+ORDER BY label;
+
+-- Sub-pixel gap and rotated/skewed sliver, edge, corner, and sparse live-cell intersections.
+WITH cases(label, a, b) AS (
+	VALUES
+	(
+		'1.5.gap-1/16',
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 9.9375, 1), 1, '8BUI', 8, 0),
+		ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(1, 2, 0, 20, 10), 1, '8BUI', 8, 0), 1, 1, 2, 0)
+	),
+	(
+		'1.5.rotated-area',
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, -0.25, 1.0625, 1, -1, 0, 0, 3857), 1, '8BUI', 7, NULL),
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 0.75, -0.75, 1, 1, 3857), 1, '8BUI', 8, NULL)
+	),
+	(
+		'1.5.skew-edge',
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, -1, 1, 1, -1, 2, -1, 3857), 1, '8BUI', 7, NULL),
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 2, -1, 3857), 1, '8BUI', 8, NULL)
+	),
+	(
+		'1.5.rotated-point',
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 0, 0, 1, 1, 3857), 1, '8BUI', 7, NULL),
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 2, -1, 3857), 1, '8BUI', 8, NULL)
+	),
+	(
+		'1.5.sparse-inside',
+		ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(12, 12, -1, 11, 1), 1, '8BUI', 0, 0), 1, 6, 6, 1),
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 10, 10), 1, '8BUI', 8, 0)
+	)
+)
+SELECT
+	label,
+	ST_Intersects(a, 1, b, 1),
+	ST_Intersects(b, 1, a, 1),
+	ST_Intersects(ST_Polygon(a), ST_Polygon(b))
+FROM cases
+ORDER BY label;
+
+-- Large-origin SAT cancellation and skewed-sliver scanline clipping cases.
+WITH cancel_cases AS (
+	SELECT
+		format('1.6.cancel-%s-dy%s', tag, dy) AS label,
+		ST_SetValue(
+			ST_AddBand(ST_MakeEmptyRaster(1, 2, n, -n - 1, n + 1, n + 1, -n, n, 0), 1, '8BUI', 0, 0),
+			1, 1, 2, 1
+		) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, n, n + dy, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0) AS b
+	FROM (VALUES ('1e8', 1e8::float8), ('1e12', 1e12::float8)) AS scales(tag, n)
+	CROSS JOIN generate_series(-2, 0) AS dy
+),
+sliver_cases AS (
+	SELECT
+		label,
+		ST_AddBand(ST_MakeEmptyRaster(32, 1, 0, 32, 1, -32, 32, 0, 0), 1, '8BUI', 1, 0) AS a,
+		ST_SetValue(
+			ST_AddBand(ST_MakeEmptyRaster(32, 32, 0, 32, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0),
+			1, px, py, 1
+		) AS b
+	FROM (VALUES ('1.6.sliver-miss', 1, 32), ('1.6.sliver-hit', 32, 1)) AS pts(label, px, py)
+),
+all_cases AS (
+	SELECT label, a, b FROM cancel_cases
+	UNION ALL
+	SELECT label, a, b FROM sliver_cases
+)
+SELECT
+	label,
+	ST_Intersects(a, 1, b, 1),
+	ST_Intersects(b, 1, a, 1),
+	ST_Intersects(ST_Polygon(a), ST_Polygon(b))
+FROM all_cases
+ORDER BY label;
+
 -- point
 INSERT INTO raster_intersects_geom VALUES (
 	1, (

@@ -2228,9 +2228,9 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 		for (int x = x0; x < x1; x++)
 		{
 			double value;
-			int isnodata;
+			bool isnodata;
 
-			if (rt_band_get_pixel(band, x, y, &value, &isnodata) != ES_NONE)
+			if (!rt_band_get_pixel(band, x, y, &value, &isnodata))
 				elog(ERROR, "Could not read source pixel for ST_BlockReduce");
 			if (isnodata)
 				continue;
@@ -2390,7 +2390,7 @@ RASTER_blockReduce(PG_FUNCTION_ARGS)
 					int y1 = y0 + Min(block_height, height - y0);
 					double value = rtpg_block_value(in_band, x0, y0, x1, y1, operation, median);
 
-					if (rt_band_set_pixel(out_band, x, y, value, NULL) != ES_NONE)
+					if (!rt_band_set_pixel(out_band, x, y, value, NULL))
 						elog(ERROR, "Could not write output pixel for ST_BlockReduce");
 				}
 			}

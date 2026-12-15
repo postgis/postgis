@@ -101,10 +101,8 @@ Types and return values in new and changed code:
   ordinary outcome the caller acts on, such as parsing input or opening a
   file: then return `bool`, or a pointer that is `NULL`.
 - `true` means it worked. A variable that holds such a result is named for
-  success (`success`, `found`, `valid`): never `bool err`, `bool failed` or
-  a status where zero is the good value.
-- Raster functions that return `rt_errorstate` are compared by name
-  (`!= ES_NONE`) and never tested as a truth value: there zero means success.
+  success (`success`, `found`, `valid`): do not name it for an error or a
+  status where zero is the good value.
 - A size in bytes is `size_t`. PostgreSQL stores and allocates at most
   1 GB - 1 byte: compute sizes with overflow-checked arithmetic and check that
   limit before allocating or setting a varlena size. Do not narrow a `size_t`

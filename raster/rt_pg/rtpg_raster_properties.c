@@ -720,8 +720,8 @@ Datum RASTER_rasterToWorldCoord(PG_FUNCTION_ARGS)
 	}
 
 	/* raster skewed? */
-	skewed[0] = FLT_NEQ(rt_raster_get_x_skew(raster), 0.0) ? true : false;
-	skewed[1] = FLT_NEQ(rt_raster_get_y_skew(raster), 0.0) ? true : false;
+	skewed[0] = FLT_NEQ(rt_raster_get_x_skew(raster), 0.0);
+	skewed[1] = FLT_NEQ(rt_raster_get_y_skew(raster), 0.0);
 
 	/* column and row */
 	for (i = 1; i <= 2; i++) {
@@ -741,12 +741,8 @@ Datum RASTER_rasterToWorldCoord(PG_FUNCTION_ARGS)
 	}
 
 	/* user-provided value is 1-based but needs to be 0-based */
-	if (rt_raster_cell_to_geopoint(
-		raster,
-		(double) cr[0] - 1, (double) cr[1] - 1,
-		&(cw[0]), &(cw[1]),
-		NULL
-	) != ES_NONE) {
+	if (!rt_raster_cell_to_geopoint(raster, (double)cr[0] - 1, (double)cr[1] - 1, &(cw[0]), &(cw[1]), NULL))
+	{
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
 		elog(ERROR, "RASTER_rasterToWorldCoord: Could not compute longitude and latitude from pixel row and column");
@@ -815,9 +811,9 @@ Datum RASTER_worldToRasterCoord(PG_FUNCTION_ARGS)
 	}
 
 	/* raster skewed? */
-	skewed = FLT_NEQ(rt_raster_get_x_skew(raster), 0.0) ? true : false;
+	skewed = FLT_NEQ(rt_raster_get_x_skew(raster), 0.0);
 	if (!skewed)
-		skewed = FLT_NEQ(rt_raster_get_y_skew(raster), 0.0) ? true : false;
+		skewed = FLT_NEQ(rt_raster_get_y_skew(raster), 0.0);
 
 	/* longitude and latitude */
 	for (i = 1; i <= 2; i++) {
@@ -837,12 +833,8 @@ Datum RASTER_worldToRasterCoord(PG_FUNCTION_ARGS)
 	}
 
 	/* return pixel row and column values are 0-based */
-	if (rt_raster_geopoint_to_cell(
-		raster,
-		cw[0], cw[1],
-		&(_cr[0]), &(_cr[1]),
-		NULL
-	) != ES_NONE) {
+	if (!rt_raster_geopoint_to_cell(raster, cw[0], cw[1], &(_cr[0]), &(_cr[1]), NULL))
+	{
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
 		elog(ERROR, "RASTER_worldToRasterCoord: Could not compute pixel row and column from longitude and latitude");

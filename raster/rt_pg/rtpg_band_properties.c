@@ -734,7 +734,7 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 			bmd[i].isoutdb = bmd[i].bandpath ? TRUE : FALSE;
 
 			/* out-db bandnum */
-			if (rt_band_get_ext_band_num(band, &extbandnum) == ES_NONE)
+			if (rt_band_get_ext_band_num(band, &extbandnum))
 				bmd[i].extbandnum = extbandnum + 1;
 			else
 				bmd[i].extbandnum = 0;

@@ -97,7 +97,7 @@ rt_band_new_inline(uint16_t width,
 	RASTER_DEBUGF(3, "Created rt_band with dimensions %d x %d", band->width, band->height);
 
 	/* properly set nodataval as it may need to be constrained to the data type */
-	if (hasnodata && rt_band_set_nodata(band, nodataval, NULL) != ES_NONE)
+	if (hasnodata && !rt_band_set_nodata(band, nodataval, NULL))
 	{
 		rterror("rt_band_new_inline: Could not set NODATA value");
 		rt_band_destroy(band);
@@ -316,7 +316,7 @@ rt_band_new_offline(uint16_t width,
 	band->raster = NULL;
 
 	/* properly set nodataval as it may need to be constrained to the data type */
-	if (hasnodata && rt_band_set_nodata(band, nodataval, NULL) != ES_NONE)
+	if (hasnodata && !rt_band_set_nodata(band, nodataval, NULL))
 	{
 		rterror("rt_band_new_offline: Could not set NODATA value");
 		rt_band_destroy(band);
@@ -561,7 +561,7 @@ rt_band_get_ext_path(rt_band band)
 	return band->data.offline.path;
 }
 
-rt_errorstate
+bool
 rt_band_get_ext_band_num(rt_band band, uint8_t *bandnum)
 {
 	assert(NULL != band);
@@ -572,12 +572,12 @@ rt_band_get_ext_band_num(rt_band band, uint8_t *bandnum)
 	if (!band->offline)
 	{
 		RASTER_DEBUG(3, "rt_band_get_ext_band_num: Band is not offline");
-		return ES_ERROR;
+		return false;
 	}
 
 	*bandnum = band->data.offline.bandNum;
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -597,7 +597,7 @@ rt_band_get_data(rt_band band)
 		if (band->data.offline.mem != NULL)
 			return band->data.offline.mem;
 
-		if (rt_band_load_offline_data(band) != ES_NONE)
+		if (!rt_band_load_offline_data(band))
 			return NULL;
 		else
 			return band->data.offline.mem;
@@ -613,9 +613,9 @@ rt_band_get_data(rt_band band)
  *
  * @param band : the band who's data to get
  *
- * @return ES_NONE if success, ES_ERROR if failure
+ * @return true if success, false if failure
  */
-rt_errorstate
+bool
 rt_band_load_offline_data(rt_band band)
 {
 	GDALDatasetH hdsSrc = NULL;
@@ -627,8 +627,8 @@ rt_band_load_offline_data(rt_band band)
 
 	rt_raster _rast = NULL;
 	rt_band _band = NULL;
-	int aligned = 0;
-	int err = ES_NONE;
+	bool aligned = false;
+	char *reason = NULL;
 
 	assert(band != NULL);
 	assert(band->raster != NULL);
@@ -636,19 +636,19 @@ rt_band_load_offline_data(rt_band band)
 	if (!band->offline)
 	{
 		rterror("rt_band_load_offline_data: Band is not offline");
-		return ES_ERROR;
+		return false;
 	}
 	else if (!strlen(band->data.offline.path))
 	{
 		rterror("rt_band_load_offline_data: Offline band does not a have a specified file");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* offline_data is disabled */
 	if (!enable_outdb_rasters)
 	{
 		rterror("rt_band_load_offline_data: Access to offline bands disabled");
-		return ES_ERROR;
+		return false;
 	}
 
 	rt_util_gdal_register_all(0);
@@ -656,25 +656,25 @@ rt_band_load_offline_data(rt_band band)
 	if (hdsSrc == NULL)
 	{
 		rterror("rt_band_load_offline_data: Cannot open offline raster: %s", band->data.offline.path);
-		return ES_ERROR;
+		return false;
 	}
 
 	/* # of bands */
 	nband = GDALGetRasterCount(hdsSrc);
 	if (!nband)
 	{
-		rterror("rt_band_load_offline_data: No bands found in offline raster: %s", band->data.offline.path);
 		GDALClose(hdsSrc);
-		return ES_ERROR;
+		rterror("rt_band_load_offline_data: No bands found in offline raster: %s", band->data.offline.path);
+		return false;
 	}
 	/* bandNum is 0-based */
 	else if (band->data.offline.bandNum + 1 > nband)
 	{
+		GDALClose(hdsSrc);
 		rterror("rt_band_load_offline_data: Specified band %d not found in offline raster: %s",
 			band->data.offline.bandNum,
 			band->data.offline.path);
-		GDALClose(hdsSrc);
-		return ES_ERROR;
+		return false;
 	}
 
 	/* get offline raster's geotransform */
@@ -693,24 +693,63 @@ rt_band_load_offline_data(rt_band band)
 
 	/* are rasters aligned? */
 	_rast = rt_raster_new(1, 1);
+	if (!_rast)
+	{
+		GDALClose(hdsSrc);
+		rterror("rt_band_load_offline_data: Could not allocate raster for alignment check");
+		return false;
+	}
 	rt_raster_set_geotransform_matrix(_rast, ogt);
 	rt_raster_set_srid(_rast, band->raster->srid);
-	err = rt_raster_same_alignment(band->raster, _rast, &aligned, NULL);
+
+	{
+		double gt[6] = {0};
+		double igt[6] = {0};
+		double oigt[6] = {0};
+		bool same_lin = (band->raster->srid == _rast->srid) &&
+				FLT_EQ(fabs(band->raster->scaleX), fabs(_rast->scaleX)) &&
+				FLT_EQ(fabs(band->raster->scaleY), fabs(_rast->scaleY)) &&
+				FLT_EQ(band->raster->skewX, _rast->skewX) && FLT_EQ(band->raster->skewY, _rast->skewY);
+
+		rt_raster_get_geotransform_matrix(band->raster, gt);
+		if (same_lin && (!GDALInvGeoTransform(gt, igt) || !GDALInvGeoTransform(ogt, oigt)))
+		{
+			rt_raster_destroy(_rast);
+			GDALClose(hdsSrc);
+			rterror(
+			    "rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
+			return false;
+		}
+	}
+
+	aligned = rt_raster_same_alignment(band->raster, _rast, &reason);
 	rt_raster_destroy(_rast);
 
-	if (err != ES_NONE)
+	if (!aligned)
 	{
-		rterror("rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
-		GDALClose(hdsSrc);
-		return ES_ERROR;
-	}
-	else if (!aligned)
-	{
+		if (!reason)
+		{
+			GDALClose(hdsSrc);
+			rterror(
+			    "rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
+			return false;
+		}
 		rtwarn("The in-db representation of the out-db raster is not aligned. Band data may be incorrect");
 	}
 
 	/* get offsets */
-	rt_raster_geopoint_to_cell(band->raster, ogt[0], ogt[3], &(offset[0]), &(offset[1]), NULL);
+	{
+		double gt[6] = {0};
+		double igt[6] = {0};
+		rt_raster_get_geotransform_matrix(band->raster, gt);
+		if (!GDALInvGeoTransform(gt, igt) ||
+		    !rt_raster_geopoint_to_cell(band->raster, ogt[0], ogt[3], &(offset[0]), &(offset[1]), igt))
+		{
+			GDALClose(hdsSrc);
+			rterror("rt_band_load_offline_data: Could not get offsets of out-db raster");
+			return false;
+		}
+	}
 
 	RASTER_DEBUGF(4, "offsets: (%f, %f)", offset[0], offset[1]);
 
@@ -761,15 +800,15 @@ rt_band_load_offline_data(rt_band band)
 	if (_rast == NULL)
 	{
 		rterror("rt_band_load_offline_data: Cannot load data from offline raster: %s", band->data.offline.path);
-		return ES_ERROR;
+		return false;
 	}
 
 	_band = rt_raster_get_band(_rast, 0);
 	if (_band == NULL)
 	{
-		rterror("rt_band_load_offline_data: Cannot load data from offline raster: %s", band->data.offline.path);
 		rt_raster_destroy(_rast);
-		return ES_ERROR;
+		rterror("rt_band_load_offline_data: Cannot load data from offline raster: %s", band->data.offline.path);
+		return false;
 	}
 
 	/* band->data.offline.mem not NULL, free first */
@@ -784,7 +823,7 @@ rt_band_load_offline_data(rt_band band)
 	rtdealloc(_band); /* cannot use rt_band_destroy */
 	rt_raster_destroy(_rast);
 
-	return ES_NONE;
+	return true;
 }
 
 uint64_t
@@ -900,12 +939,12 @@ rt_band_set_ownsdata_flag(rt_band band, int flag)
 	band->ownsdata = flag ? 1 : 0;
 }
 
-int
+bool
 rt_band_get_hasnodata_flag(rt_band band)
 {
 	assert(NULL != band);
 
-	return band->hasnodata ? 1 : 0;
+	return band->hasnodata != 0;
 }
 
 void
@@ -920,11 +959,11 @@ rt_band_set_hasnodata_flag(rt_band band, int flag)
 	if (!band->hasnodata && band->isnodata)
 	{
 		RASTER_DEBUG(3, "Setting isnodata to FALSE as band no longer has NODATA");
-		band->isnodata = 0;
+		band->isnodata = false;
 	}
 }
 
-rt_errorstate
+bool
 rt_band_set_isnodata_flag(rt_band band, int flag)
 {
 	assert(NULL != band);
@@ -933,20 +972,20 @@ rt_band_set_isnodata_flag(rt_band band, int flag)
 	{
 		/* silently permit setting isnodata flag to FALSE */
 		if (!flag)
-			band->isnodata = 0;
+			band->isnodata = false;
 		else
 		{
 			rterror("rt_band_set_isnodata_flag: Cannot set isnodata flag as band has no NODATA");
-			return ES_ERROR;
+			return false;
 		}
 	}
 	else
 		band->isnodata = (flag) ? 1 : 0;
 
-	return ES_NONE;
+	return true;
 }
 
-int
+bool
 rt_band_get_isnodata_flag(rt_band band)
 {
 	assert(NULL != band);
@@ -962,12 +1001,12 @@ rt_band_get_isnodata_flag(rt_band band)
  *
  * @param band : the band to set nodata value to
  * @param val : the nodata value
- * @param converted : if non-zero, value was truncated/clamped/converted
+ * @param converted : (optional) true if value was truncated/clamped/converted
  *
- * @return ES_NONE or ES_ERROR
+ * @return true on success, false after a reported error
  */
-rt_errorstate
-rt_band_set_nodata(rt_band band, double val, int *converted)
+bool
+rt_band_set_nodata(rt_band band, double val, bool *converted)
 {
 	rt_pixtype pixtype = PT_END;
 	int32_t checkvalint = 0;
@@ -978,18 +1017,17 @@ rt_band_set_nodata(rt_band band, double val, int *converted)
 	assert(NULL != band);
 
 	if (converted != NULL)
-		*converted = 0;
+		*converted = false;
 
 	pixtype = band->pixtype;
 
 	RASTER_DEBUGF(
 	    3, "rt_band_set_nodata: setting nodata value %g with band type %s", val, rt_pixtype_name(pixtype));
 
-	/* return -1 on out of range */
-	if (rt_util_clamp_nodata(pixtype, val, &band->nodataval) != ES_NONE)
+	if (!rt_util_clamp_nodata(pixtype, val, &band->nodataval))
 	{
-		band->hasnodata = 0;
-		return ES_ERROR;
+		band->hasnodata = false;
+		return false;
 	}
 	if (pixtype == PT_32BUI)
 		checkvaluint = (uint32_t)band->nodataval;
@@ -1003,18 +1041,18 @@ rt_band_set_nodata(rt_band band, double val, int *converted)
 	RASTER_DEBUGF(3, "rt_band_set_nodata: band->hasnodata = %d", band->hasnodata);
 	RASTER_DEBUGF(3, "rt_band_set_nodata: band->nodataval = %f", band->nodataval);
 	/* the nodata value was just set, so this band has NODATA */
-	band->hasnodata = 1;
+	band->hasnodata = true;
 
 	/* also set isnodata flag to false */
-	band->isnodata = 0;
+	band->isnodata = false;
 
 	if (rt_util_dbl_trunc_warning(val, checkvalint, checkvaluint, checkvalfloat, checkvaldouble, pixtype) &&
 	    converted != NULL)
 	{
-		*converted = 1;
+		*converted = true;
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 /* Callers check the coordinates against the uint16_t band dimensions. */
@@ -1039,9 +1077,9 @@ rt_band_pixel_offset(rt_band band, int x, int y)
  * @param vals : the pixel values to apply
  * @param len : # of elements in vals
  *
- * @return ES_NONE on success, ES_ERROR on error
+ * @return true on success, false on error
  */
-rt_errorstate
+bool
 rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 {
 	int pixsize;
@@ -1058,12 +1096,12 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 	if (band->offline)
 	{
 		rterror("rt_band_set_pixel_line not implemented yet for OFFDB bands");
-		return ES_ERROR;
+		return false;
 	}
 
 	pixsize = rt_pixtype_size_for(__func__, band->pixtype);
 	if (pixsize < 1)
-		return ES_ERROR;
+		return false;
 
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
@@ -1072,7 +1110,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 			y,
 			band->width,
 			band->height);
-		return ES_ERROR;
+		return false;
 	}
 
 	data = rt_band_get_data(band);
@@ -1080,14 +1118,14 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 	RASTER_DEBUGF(4, "offset = %u", offset);
 
 	if (!rt_band_data_size(__func__, band->width, band->height, pixsize, SIZE_MAX, &band_size))
-		return ES_ERROR;
+		return false;
 	pixel_size = rt_util_size_from_signed(pixsize);
 
 	/* make sure len of values to copy don't exceed end of data */
 	if (len > band_size / pixel_size - offset)
 	{
 		rterror("rt_band_set_pixel_line: Could not apply pixels as values length exceeds end of data");
-		return ES_ERROR;
+		return false;
 	}
 
 	memcpy(data + offset * pixel_size, vals, len * pixel_size);
@@ -1104,7 +1142,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 	if (rt_band_get_hasnodata_flag(band))
 		rt_band_set_isnodata_flag(band, 0);
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -1114,12 +1152,12 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
  * @param x : x ordinate (0-based)
  * @param y : y ordinate (0-based)
  * @param val : the pixel value
- * @param converted : (optional) non-zero if value truncated/clamped/converted
+ * @param converted : (optional) true if value truncated/clamped/converted
  *
- * @return ES_NONE on success, ES_ERROR on error
+ * @return true on success, false after a reported error
  */
-rt_errorstate
-rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
+bool
+rt_band_set_pixel(rt_band band, int x, int y, double val, bool *converted)
 {
 	rt_pixtype pixtype = PT_END;
 	uint8_t *data = NULL;
@@ -1133,12 +1171,12 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
 	assert(NULL != band);
 
 	if (converted != NULL)
-		*converted = 0;
+		*converted = false;
 
 	if (band->offline)
 	{
 		rterror("rt_band_set_pixel not implemented yet for OFFDB bands");
-		return ES_ERROR;
+		return false;
 	}
 
 	pixtype = band->pixtype;
@@ -1146,14 +1184,14 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
 		rterror("rt_band_set_pixel: Coordinates out of range");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* check that clamped value isn't clamped NODATA */
 	if (band->hasnodata && pixtype != PT_64BF)
 	{
 		double newval;
-		int corrected;
+		bool corrected;
 
 		rt_band_corrected_clamped_value(band, val, &newval, &corrected);
 
@@ -1165,7 +1203,7 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
 			val = newval;
 
 			if (converted != NULL)
-				*converted = 1;
+				*converted = true;
 		}
 	}
 
@@ -1245,7 +1283,7 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
 	}
 	default: {
 		rterror("rt_band_set_pixel: Unknown pixeltype %d", pixtype);
-		return ES_ERROR;
+		return false;
 	}
 	}
 
@@ -1260,10 +1298,10 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
 	if (rt_util_dbl_trunc_warning(val, checkvalint, checkvaluint, checkvalfloat, checkvaldouble, pixtype) &&
 	    converted != NULL)
 	{
-		*converted = 1;
+		*converted = true;
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -1284,9 +1322,9 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, int *converted)
  * @param **vals : the pixel values
  * @param *nvals : the number of pixel values being returned
  *
- * @return ES_NONE on success, ES_ERROR on error
+ * @return true on success, false on error
  */
-rt_errorstate
+bool
 rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, uint16_t *nvals)
 {
 	uint8_t *_vals = NULL;
@@ -1308,17 +1346,17 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
 		rtwarn("Attempting to get pixel values with out of range raster coordinates: (%d, %d)", x, y);
-		return ES_ERROR;
+		return false;
 	}
 
 	if (len < 1)
-		return ES_NONE;
+		return true;
 
 	data = rt_band_get_data(band);
 	if (!data)
 	{
 		rterror("rt_band_get_pixel_line: Cannot get band data");
-		return ES_ERROR;
+		return false;
 	}
 
 	offset = rt_band_pixel_offset(band, x, y);
@@ -1326,7 +1364,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 
 	pixsize = rt_pixtype_size_for(__func__, band->pixtype);
 	if (!rt_band_data_size(__func__, band->width, band->height, pixsize, SIZE_MAX, &band_size))
-		return ES_ERROR;
+		return false;
 	pixel_size = rt_util_size_from_signed(pixsize);
 	RASTER_DEBUGF(4, "pixsize = %d", pixsize);
 
@@ -1344,7 +1382,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	if (!_vals)
 	{
 		rterror("rt_band_get_pixel_line: Could not allocate memory for pixel values");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* copy pixels */
@@ -1353,7 +1391,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	*vals = _vals;
 	*nvals = _nvals;
 
-	return ES_NONE;
+	return true;
 }
 
 static double
@@ -1378,15 +1416,15 @@ rt_band_snap_pixel_coordinate(double coordinate)
  * @param r_value : return pointer for point value
  * @param r_nodata : return pointer for if this is a nodata
  *
- * @return ES_ERROR on error, otherwise ES_NONE
+ * @return false on error, otherwise true
  */
-rt_errorstate
+bool
 rt_band_get_pixel_resample(rt_band band,
 			   double xr,
 			   double yr,
 			   rt_resample_type resample,
 			   double *r_value,
-			   int *r_nodata)
+			   bool *r_nodata)
 {
 	if (resample == RT_BILINEAR)
 	{
@@ -1415,7 +1453,7 @@ rt_band_get_pixel_resample(rt_band band,
 	else
 	{
 		rtwarn("Invalid resample type requested %d", resample);
-		return ES_ERROR;
+		return false;
 	}
 }
 
@@ -1430,10 +1468,10 @@ rt_band_get_pixel_resample(rt_band band,
  * @param r_value : return pointer for point value
  * @param r_nodata : return pointer for if this is a nodata
  *
- * @return ES_ERROR on error, otherwise ES_NONE
+ * @return false on error, otherwise true
  */
-rt_errorstate
-rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, int *r_nodata)
+bool
+rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, bool *r_nodata)
 {
 	double xcenter, ycenter;
 	double values[2][2];
@@ -1460,7 +1498,7 @@ rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, 
 	if (xcell < 0 || ycell < 0 || xcell >= width || ycell >= height)
 	{
 		rtwarn("Attempting to get pixel value with out of range raster coordinates: (%d, %d)", xcell, ycell);
-		return ES_ERROR;
+		return false;
 	}
 
 	/* Quadrant of 2x2 grid the raster coordinate falls in */
@@ -1482,19 +1520,18 @@ rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, 
 		for (j = 0; j < 2; j++)
 		{
 			double value = nodatavalue;
-			int nodata = 0;
+			bool nodata = false;
 			int xij = xcell + (i - xdir);
 			int yij = ycell + (j - ydir);
 
 			if (xij < 0 || yij < 0 || xij >= width || yij >= height)
 			{
-				nodata = 1;
+				nodata = true;
 			}
 			else
 			{
-				rt_errorstate err = rt_band_get_pixel(band, xij, yij, &value, &nodata);
-				if (err != ES_NONE)
-					nodata = 1;
+				if (!rt_band_get_pixel(band, xij, yij, &value, &nodata))
+					nodata = true;
 			}
 			x[i][j] = xij;
 			y[i][j] = yij;
@@ -1507,8 +1544,8 @@ rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, 
 	if (nodatas[xdir][ydir])
 	{
 		*r_value = nodatavalue;
-		*r_nodata = 1;
-		return ES_NONE;
+		*r_nodata = true;
+		return true;
 	}
 
 	/* Normalize raster coordinate to the bottom left */
@@ -1530,11 +1567,11 @@ rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, 
 
 	/* Calculate bilinear value */
 	/* https://en.wikipedia.org/wiki/Bilinear_interpolation#Unit_square */
-	*r_nodata = 0;
+	*r_nodata = false;
 	*r_value = values[0][0] * (1 - xr) * (1 - yr) + values[1][0] * (1 - yr) * xr + values[0][1] * (1 - xr) * yr +
 		   values[1][1] * xr * yr;
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -1545,12 +1582,12 @@ rt_band_get_pixel_bilinear(rt_band band, double xr, double yr, double *r_value, 
  * @param x : x ordinate (0-based)
  * @param y : x ordinate (0-based)
  * @param *value : pixel value
- * @param *nodata : 0 if pixel is not NODATA
+ * @param *nodata : false if pixel is not NODATA
  *
- * @return 0 on success, -1 on error (value out of valid range).
+ * @return true on success, false after a reported error
  */
-rt_errorstate
-rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
+bool
+rt_band_get_pixel(rt_band band, int x, int y, double *value, bool *nodata)
 {
 	rt_pixtype pixtype = PT_END;
 	uint8_t *data = NULL;
@@ -1561,12 +1598,12 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
 
 	/* set nodata to 0 */
 	if (nodata != NULL)
-		*nodata = 0;
+		*nodata = false;
 
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
 		rtwarn("Attempting to get pixel value with out of range raster coordinates: (%d, %d)", x, y);
-		return ES_ERROR;
+		return false;
 	}
 
 	/* band is NODATA */
@@ -1575,15 +1612,15 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
 		RASTER_DEBUG(3, "Band's isnodata flag is TRUE. Returning NODATA value");
 		*value = band->nodataval;
 		if (nodata != NULL)
-			*nodata = 1;
-		return ES_NONE;
+			*nodata = true;
+		return true;
 	}
 
 	data = rt_band_get_data(band);
 	if (data == NULL)
 	{
 		rterror("rt_band_get_pixel: Cannot get band data");
-		return ES_ERROR;
+		return false;
 	}
 
 	offset = rt_band_pixel_offset(band, x, y);
@@ -1675,7 +1712,7 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
 	}
 	default: {
 		rterror("rt_band_get_pixel: Unknown pixeltype %d", pixtype);
-		return ES_ERROR;
+		return false;
 	}
 	}
 
@@ -1683,10 +1720,10 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, int *nodata)
 	if (band->hasnodata && nodata != NULL)
 	{
 		if (rt_band_clamped_value_is_nodata(band, *value))
-			*nodata = 1;
+			*nodata = true;
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -1731,7 +1768,7 @@ rt_band_get_nearest_pixel(rt_band band,
 	double pixval = 0;
 	double minval = 0;
 	uint32_t count = 0;
-	int isnodata = 0;
+	bool isnodata = false;
 
 	int inextent = 0;
 
@@ -1925,11 +1962,11 @@ rt_band_get_nearest_pixel(rt_band band,
 						    _y,
 						    pixval);
 						inextent = 0;
-						isnodata = 1;
+						isnodata = true;
 					}
 					else
 					{
-						if (rt_band_get_pixel(band, _x, _y, &pixval, &isnodata) != ES_NONE)
+						if (!rt_band_get_pixel(band, _x, _y, &pixval, &isnodata))
 						{
 							rterror("rt_band_get_nearest_pixel: Could not get pixel value");
 							if (count)
@@ -1960,7 +1997,7 @@ rt_band_get_nearest_pixel(rt_band band,
 						else
 							new_pixels = (rt_pixel)rtrealloc(
 							    *npixels, sizeof(struct rt_pixel_t) * count);
-						if (new_pixels == NULL)
+						if (!new_pixels)
 						{
 							rterror(
 							    "rt_band_get_nearest_pixel: Could not allocate memory for nearest pixel(s)");
@@ -1979,9 +2016,9 @@ rt_band_get_nearest_pixel(rt_band band,
 
 						/* special case for when outside band extent */
 						if (!inextent && !band->hasnodata)
-							npixel->nodata = 1;
+							npixel->nodata = true;
 						else
-							npixel->nodata = 0;
+							npixel->nodata = false;
 					}
 
 					(*_min)++;
@@ -2019,10 +2056,8 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 	int y;
 	int i;
 	double pixval;
-	int err;
 	uint32_t count = 0;
-	int isnodata = 0;
-	int isequal = 0;
+	bool isnodata = false;
 
 	rt_pixel pixel = NULL;
 
@@ -2044,8 +2079,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 	{
 		for (y = 0; y < band->height; y++)
 		{
-			err = rt_band_get_pixel(band, x, y, &pixval, &isnodata);
-			if (err != ES_NONE)
+			if (!rt_band_get_pixel(band, x, y, &pixval, &isnodata))
 			{
 				rterror("rt_band_get_pixel_of_value: Cannot get band pixel");
 				rtdealloc(*pixels);
@@ -2058,13 +2092,12 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 
 			for (i = 0; i < searchcount; i++)
 			{
-				if (rt_pixtype_compare_clamped_values(band->pixtype, searchset[i], pixval, &isequal) !=
-				    ES_NONE)
+				if (!rt_pixtype_compare_clamped_values(band->pixtype, searchset[i], pixval))
 				{
 					continue;
 				}
 
-				if (FLT_NEQ(pixval, searchset[i]) || !isequal)
+				if (FLT_NEQ(pixval, searchset[i]))
 					continue;
 
 				/* match found */
@@ -2086,7 +2119,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 				pixel = &((*pixels)[count - 1]);
 				pixel->x = x;
 				pixel->y = y;
-				pixel->nodata = 0;
+				pixel->nodata = false;
 				pixel->value = pixval;
 			}
 		}
@@ -2101,9 +2134,9 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
  * @param band : the band whose NODATA value will be returned
  * @param nodata : the band's NODATA value
  *
- * @return ES_NONE or ES_ERROR
+ * @return true or false
  */
-rt_errorstate
+bool
 rt_band_get_nodata(rt_band band, double *nodata)
 {
 	assert(NULL != band);
@@ -2114,10 +2147,10 @@ rt_band_get_nodata(rt_band band, double *nodata)
 	if (!band->hasnodata)
 	{
 		rterror("rt_band_get_nodata: Band has no NODATA value");
-		return ES_ERROR;
+		return false;
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 double
@@ -2132,8 +2165,7 @@ bool
 rt_band_check_is_nodata(rt_band band)
 {
 	int i, j;
-	rt_errorstate err;
-	int pixel_isnodata = FALSE;
+	bool pixel_isnodata = false;
 	double pxValue;
 
 	assert(NULL != band);
@@ -2153,8 +2185,7 @@ rt_band_check_is_nodata(rt_band band)
 	{
 		for (j = 0; j < band->height; j++)
 		{
-			err = rt_band_get_pixel(band, i, j, &pxValue, &pixel_isnodata);
-			if (err != ES_NONE)
+			if (!rt_band_get_pixel(band, i, j, &pxValue, &pixel_isnodata))
 			{
 				rterror("rt_band_check_is_nodata: Cannot get band pixel");
 				return false;
@@ -2184,7 +2215,6 @@ rt_band_check_is_nodata(rt_band band)
 int
 rt_band_clamped_value_is_nodata(rt_band band, double val)
 {
-	int isequal = 0;
 
 	assert(NULL != band);
 
@@ -2196,10 +2226,7 @@ rt_band_clamped_value_is_nodata(rt_band band, double val)
 	if (FLT_EQ(val, band->nodataval))
 		return 2;
 
-	/* ignore error from rt_pixtype_compare_clamped_values */
-	rt_pixtype_compare_clamped_values(band->pixtype, val, band->nodataval, &isequal);
-
-	return isequal ? 1 : 0;
+	return rt_pixtype_compare_clamped_values(band->pixtype, val, band->nodataval) ? 1 : 0;
 }
 
 /**
@@ -2210,12 +2237,12 @@ rt_band_clamped_value_is_nodata(rt_band band, double val)
  * @param band : the band whose NODATA value will be used for comparison
  * @param val : the value to compare to the NODATA value and correct
  * @param *newval : pointer to corrected value
- * @param *corrected : (optional) non-zero if val was corrected
+ * @param *corrected : (optional) true if val was corrected
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true on success, false after a reported error
  */
-rt_errorstate
-rt_band_corrected_clamped_value(rt_band band, double val, double *newval, int *corrected)
+bool
+rt_band_corrected_clamped_value(rt_band band, double val, double *newval, bool *corrected)
 {
 	double minval = 0.;
 
@@ -2223,13 +2250,13 @@ rt_band_corrected_clamped_value(rt_band band, double val, double *newval, int *c
 	assert(NULL != newval);
 
 	if (corrected != NULL)
-		*corrected = 0;
+		*corrected = false;
 
 	/* no need to correct if clamped values IS NOT clamped NODATA */
 	if (rt_band_clamped_value_is_nodata(band, val) != 1)
 	{
 		*newval = val;
-		return ES_NONE;
+		return true;
 	}
 
 	minval = rt_pixtype_get_min_value(band->pixtype);
@@ -2304,11 +2331,11 @@ rt_band_corrected_clamped_value(rt_band band, double val, double *newval, int *c
 		break;
 	default:
 		rterror("rt_band_corrected_clamped_value: Unknown pixeltype %d", band->pixtype);
-		return ES_ERROR;
+		return false;
 	}
 
 	if (corrected != NULL)
-		*corrected = 1;
+		*corrected = true;
 
-	return ES_NONE;
+	return true;
 }

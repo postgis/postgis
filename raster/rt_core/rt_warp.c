@@ -287,8 +287,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 #endif
 	_rti_warp_arg arg = NULL;
 
-	int nodata_count = 0;
-	int has_nodata_count = 0;
+	uint16_t nodata_count = 0;
+	uint16_t has_nodata_count = 0;
 
 	GDALRasterBandH band;
 	rt_band rtband = NULL;
@@ -317,9 +317,9 @@ _rti_raster_gdal_warp(rt_raster raster,
 	uint32_t *nodata_bands = NULL;
 	uint32_t *data_bands = NULL;
 	int *group_index = NULL;
-	int *group_has_nodata = NULL;
+	bool *group_has_nodata = NULL;
 	int i = 0;
-	int numBands = 0;
+	uint16_t numBands = 0;
 	int nodata_pos = 0;
 	int data_pos = 0;
 	int use_init_dest_nodata = 0;
@@ -348,7 +348,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 		nodata_bands = rtalloc(sizeof(uint32_t) * has_nodata_count);
 		data_bands = rtalloc(sizeof(uint32_t) * (numBands - has_nodata_count));
 		group_index = rtalloc(sizeof(int) * numBands);
-		group_has_nodata = rtalloc(sizeof(int) * numBands);
+		group_has_nodata = rtalloc(sizeof(*group_has_nodata) * numBands);
 		if (!nodata_bands || !data_bands || !group_index || !group_has_nodata)
 		{
 			rterror("rt_raster_gdal_warp: Could not allocate mixed nodata band mapping");
@@ -366,13 +366,13 @@ _rti_raster_gdal_warp(rt_raster raster,
 			{
 				nodata_bands[nodata_pos] = i;
 				group_index[i] = nodata_pos++;
-				group_has_nodata[i] = 1;
+				group_has_nodata[i] = true;
 			}
 			else
 			{
 				data_bands[data_pos] = i;
 				group_index[i] = data_pos++;
-				group_has_nodata[i] = 0;
+				group_has_nodata[i] = false;
 			}
 		}
 
@@ -647,7 +647,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 		_scale[1] = fabs(*scale_y);
 		if (!src_srs || !dst_srs || strcmp(src_srs, dst_srs) == 0)
 		{
-			if (rt_raster_get_envelope(raster, &extent) != ES_NONE)
+			if (!rt_raster_get_envelope(raster, &extent))
 			{
 				rterror("rt_raster_gdal_warp: Could not get source raster envelope");
 				_rti_warp_arg_destroy(arg);
@@ -698,7 +698,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 				     aligned_extent ? *grid_yw : 0,
 				     _skew[1],
 				     -_scale[1]};
-		if (rt_raster_get_envelope(raster, &extent) != ES_NONE)
+		if (!rt_raster_get_envelope(raster, &extent))
 		{
 			_rti_warp_arg_destroy(arg);
 			return NULL;
@@ -807,8 +807,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 			rt_raster_set_offsets(rast, *grid_xw, *grid_yw);
 
 			/* process upper-left corner */
-			if (rt_raster_geopoint_to_cell(
-				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL) != ES_NONE)
+			if (!rt_raster_geopoint_to_cell(
+				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL))
 			{
 				rterror("rt_raster_gdal_warp: Could not compute raster pixel for spatial coordinates");
 				rt_raster_destroy(rast);
@@ -816,7 +816,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 				return NULL;
 			}
 
-			if (rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL) != ES_NONE)
+			if (!rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL))
 			{
 				rterror("rt_raster_gdal_warp: Could not compute spatial coordinates for raster pixel");
 				rt_raster_destroy(rast);

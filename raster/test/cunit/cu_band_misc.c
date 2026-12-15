@@ -28,13 +28,13 @@ static void test_band_get_nearest_pixel(void) {
 	rt_raster rast;
 	rt_band band;
 	int x, y;
-	int64_t rtn;
+	uint32_t count;
 	const int maxX = 10;
 	const int maxY = 10;
 	rt_pixel npixels = NULL;
 
 	double **value;
-	int **nodata;
+	bool **nodata;
 	int dimx;
 	int dimy;
 
@@ -46,7 +46,7 @@ static void test_band_get_nearest_pixel(void) {
 
 	for (x = 0; x < maxX; x++) {
 		for (y = 0; y < maxY; y++) {
-			rtn = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(rt_band_set_pixel(band, x, y, 1, NULL));
 		}
 	}
 
@@ -69,121 +69,59 @@ static void test_band_get_nearest_pixel(void) {
 	rt_band_set_pixel(band, 7, 8, 0, NULL);
 
 	/* 0,0 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		0, 0,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 3);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 0, 0, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 3);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 1,1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		1, 1,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 6);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 1, 1, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 6);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 4,4 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		4, 4,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 7);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 4, 4, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 7);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 4,4 distance 2 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		4, 4,
-		2, 2,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 19);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 4, 4, 2, 2, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 19);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 10,10 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		10, 10,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 1);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 10, 10, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 1);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 11,11 distance 1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		11, 11,
-		1, 1,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 0);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 11, 11, 1, 1, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 0);
+	if (count)
 		rtdealloc(npixels);
 
 	/* -1,-1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-1, -1,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 3);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, -1, -1, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 3);
+	if (count)
 		rtdealloc(npixels);
 
 	/* -1,-1 distance 1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-1, -1,
-		1, 1,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 0);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, -1, -1, 1, 1, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 0);
+	if (count)
 		rtdealloc(npixels);
 
 	/* -1,1 distance 1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-1, 1,
-		1, 1,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 2);
+	count = rt_band_get_nearest_pixel(band, -1, 1, 1, 1, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 2);
 
-	rtn = rt_pixel_set_to_array(
-		npixels, rtn, NULL,
-		-1, 1,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	CU_ASSERT_TRUE(rt_pixel_set_to_array(npixels, count, NULL, -1, 1, 1, 1, &value, &nodata, &dimx, &dimy));
 	rtdealloc(npixels);
-	CU_ASSERT_EQUAL(rtn, ES_NONE);
 	CU_ASSERT_EQUAL(dimx, 3);
 	CU_ASSERT_EQUAL(dimy, 3);
 
@@ -196,75 +134,39 @@ static void test_band_get_nearest_pixel(void) {
 	rtdealloc(value);
 
 	/* -2,2 distance 1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-2, 2,
-		1, 1,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 0);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, -2, 2, 1, 1, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 0);
+	if (count)
 		rtdealloc(npixels);
 
 	/* -10,2 distance 3 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-10, 2,
-		3, 3,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 0);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, -10, 2, 3, 3, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 0);
+	if (count)
 		rtdealloc(npixels);
 
 	/* -10,2 distance 3 include NODATA */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		-10, 2,
-		3, 3,
-		0,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 48);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, -10, 2, 3, 3, 0, &npixels);
+	CU_ASSERT_EQUAL(count, 48);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 4,4 distance 3,2 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		4, 4,
-		3, 2,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 27);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 4, 4, 3, 2, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 27);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 2,7 distance 3,1 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		2, 7,
-		3, 1,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 13);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 2, 7, 3, 1, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 13);
+	if (count)
 		rtdealloc(npixels);
 
 	/* 10,10 distance 1,3 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		10,10,
-		1, 3,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 3);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 10, 10, 1, 3, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 3);
+	if (count)
 		rtdealloc(npixels);
 
 	/* band with no NODATA */
@@ -272,15 +174,9 @@ static void test_band_get_nearest_pixel(void) {
 	CU_ASSERT(band != NULL);
 
 	/* 0,0 */
-	rtn = rt_band_get_nearest_pixel(
-		band,
-		0, 0,
-		0, 0,
-		1,
-		&npixels
-	);
-	CU_ASSERT_EQUAL(rtn, 8);
-	if (rtn)
+	count = rt_band_get_nearest_pixel(band, 0, 0, 0, 0, 1, &npixels);
+	CU_ASSERT_EQUAL(count, 8);
+	if (count)
 		rtdealloc(npixels);
 
 	cu_free_raster(rast);
@@ -314,7 +210,7 @@ static void test_band_get_pixel_of_value(void) {
 	rt_raster rast;
 	rt_band band;
 	uint32_t x, y;
-	int rtn;
+	uint32_t count;
 	uint32_t maxX = 10;
 	uint32_t maxY = 10;
 	rt_pixel pixels = NULL;
@@ -331,7 +227,7 @@ static void test_band_get_pixel_of_value(void) {
 
 	for (x = 0; x < maxX; x++) {
 		for (y = 0; y < maxY; y++) {
-			rtn = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(rt_band_set_pixel(band, x, y, 1, NULL));
 		}
 	}
 
@@ -354,23 +250,15 @@ static void test_band_get_pixel_of_value(void) {
 	rt_band_set_pixel(band, 7, 8, 0, NULL);
 
 	pixels = NULL;
-	rtn = rt_band_get_pixel_of_value(
-		band, TRUE,
-		search1, 1,
-		&pixels
-	);
-	CU_ASSERT_EQUAL(rtn, 83);
-	if (rtn)
+	count = rt_band_get_pixel_of_value(band, TRUE, search1, 1, &pixels);
+	CU_ASSERT_EQUAL(count, 83);
+	if (count)
 		rtdealloc(pixels);
 
 	pixels = NULL;
-	rtn = rt_band_get_pixel_of_value(
-		band, FALSE,
-		search0, 1,
-		&pixels
-	);
-	CU_ASSERT_EQUAL(rtn, 17);
-	if (rtn)
+	count = rt_band_get_pixel_of_value(band, FALSE, search0, 1, &pixels);
+	CU_ASSERT_EQUAL(count, 17);
+	if (count)
 		rtdealloc(pixels);
 
 	rt_band_set_pixel(band, 4, 2, 3, NULL);
@@ -378,13 +266,9 @@ static void test_band_get_pixel_of_value(void) {
 	rt_band_set_pixel(band, 1, 8, 3, NULL);
 
 	pixels = NULL;
-	rtn = rt_band_get_pixel_of_value(
-		band, TRUE,
-		search2, 2,
-		&pixels
-	);
-	CU_ASSERT_EQUAL(rtn, 3);
-	if (rtn)
+	count = rt_band_get_pixel_of_value(band, TRUE, search2, 2, &pixels);
+	CU_ASSERT_EQUAL(count, 3);
+	if (count)
 		rtdealloc(pixels);
 
 	cu_free_raster(rast);
@@ -395,7 +279,7 @@ static void test_pixel_set_to_array(void){
 	rt_band band;
 	rt_mask mask = NULL;
 	int x, y;
-	int rtn;
+	bool success;
 	uint32_t count;
 	const int maxX = 10;
 	const int maxY = 10;
@@ -405,8 +289,8 @@ static void test_pixel_set_to_array(void){
 	int i;
 	double **value;
 	double val;
-	int nod;
-	int **nodata;
+	bool nod;
+	bool **nodata;
 	int dimx;
 	int dimy;
 
@@ -418,13 +302,12 @@ static void test_pixel_set_to_array(void){
 
 	for (x = 0; x < maxX; x++) {
 		for (y = 0; y < maxY; y++) {
-			rtn = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(rt_band_set_pixel(band, x, y, 1, NULL));
 		}
 	}
 
-
-	rtn = rt_band_get_pixel(band,4,4,&val,&nod);
-	CU_ASSERT_EQUAL(nod,0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(band, 4, 4, &val, &nod));
+	CU_ASSERT_FALSE(nod);
 	CU_ASSERT_DOUBLE_EQUAL(val,1,.01);
 
 	/* set up mask */
@@ -433,11 +316,11 @@ static void test_pixel_set_to_array(void){
 	CU_ASSERT_PTR_NOT_NULL_FATAL(mask);
 	mask->has_origin = false;
 	mask->values = rtalloc(sizeof(double*)*maskY);
-	mask->nodata = rtalloc(sizeof(int*)*maskY);
+	mask->nodata = rtalloc(sizeof(*mask->nodata) * maskY);
 
 	for( i = 0; i < maskY;  i++) {
 	  mask->values[i] = rtalloc(sizeof(double) *maskX);
-	  mask->nodata[i] = rtalloc(sizeof(int) *maskX);
+	  mask->nodata[i] = rtalloc(sizeof(*mask->nodata[i]) * maskX);
 	}
 
 	CU_ASSERT(mask->values != NULL);
@@ -456,31 +339,18 @@ static void test_pixel_set_to_array(void){
 	mask->dimy = maskY;
 	mask->weighted = 0;
 
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 
-	   CU_ASSERT_EQUAL(count, 8);
+	CU_ASSERT_EQUAL(count, 8);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	success = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_EQUAL(nodata[1][1],1);
+	rtdealloc(npixels);
+	npixels = NULL;
+	CU_ASSERT_TRUE(success);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_TRUE(nodata[1][1]);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);
@@ -503,33 +373,19 @@ static void test_pixel_set_to_array(void){
 	mask->dimy = maskY;
 	mask->weighted = 0;
 
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	CU_ASSERT_EQUAL(count, 8);
 
-       CU_ASSERT_EQUAL(count, 8);
+	success = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
-
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_NOT_EQUAL(nodata[0][0],1);
-       CU_ASSERT_DOUBLE_EQUAL(value[0][0],1,.01);
+	rtdealloc(npixels);
+	npixels = NULL;
+	CU_ASSERT_TRUE(success);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_FALSE(nodata[0][0]);
+	CU_ASSERT_DOUBLE_EQUAL(value[0][0], 1, .01);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);
@@ -552,32 +408,19 @@ static void test_pixel_set_to_array(void){
 	mask->dimy = maskY;
 	mask->weighted = 1;
 
-	count = rt_band_get_nearest_pixel(
-		band,
-		4,4,
-		1, 1,
-		1,
-		&npixels
-	);
+	count = rt_band_get_nearest_pixel(band, 4, 4, 1, 1, 1, &npixels);
 
-       CU_ASSERT_EQUAL(count, 8);
+	CU_ASSERT_EQUAL(count, 8);
 
-       	rtn = rt_pixel_set_to_array(
-		npixels, count, mask,
-		4,4,
-		1, 1,
-		&value,
-		&nodata,
-		&dimx, &dimy
-	);
+	success = rt_pixel_set_to_array(npixels, count, mask, 4, 4, 1, 1, &value, &nodata, &dimx, &dimy);
 
-
-       rtdealloc(npixels);
-       CU_ASSERT_EQUAL(rtn, ES_NONE);
-       CU_ASSERT_EQUAL(dimx, 3);
-       CU_ASSERT_EQUAL(dimy, 3);
-       CU_ASSERT_NOT_EQUAL(nodata[0][0],1);
-       CU_ASSERT_DOUBLE_EQUAL(value[0][0],0.5,0.1);
+	rtdealloc(npixels);
+	npixels = NULL;
+	CU_ASSERT_TRUE(success);
+	CU_ASSERT_EQUAL(dimx, 3);
+	CU_ASSERT_EQUAL(dimy, 3);
+	CU_ASSERT_FALSE(nodata[0][0]);
+	CU_ASSERT_DOUBLE_EQUAL(value[0][0], 0.5, 0.1);
 
 	for (x = 0; x < dimx; x++) {
 		rtdealloc(nodata[x]);
@@ -596,11 +439,10 @@ static void test_pixel_set_to_array(void){
 	rtdealloc(mask->nodata);
 	rtdealloc(mask);
 
-	if (rtn)
-	  rtdealloc(npixels);
+	if (npixels)
+		rtdealloc(npixels);
 
-       cu_free_raster(rast);
-
+	cu_free_raster(rast);
 }
 
 /* register tests */

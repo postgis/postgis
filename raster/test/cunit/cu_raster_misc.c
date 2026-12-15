@@ -28,7 +28,6 @@ static void
 test_raster_cell_to_geopoint(void)
 {
 	rt_raster raster;
-	int rtn;
 	double xw, yw;
 	double gt[6] = {-128.604911499087763, 0.002424431085498, 0, 53.626968388905752, 0, -0.002424431085498};
 
@@ -37,8 +36,7 @@ test_raster_cell_to_geopoint(void)
 	rt_raster_set_srid(raster, 4326);
 	rt_raster_set_geotransform_matrix(raster, gt);
 
-	rtn = rt_raster_cell_to_geopoint(raster, 0, 0, &xw, &yw, NULL);
-	CU_ASSERT_EQUAL(rtn, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_cell_to_geopoint(raster, 0, 0, &xw, &yw, NULL));
 	CU_ASSERT_DOUBLE_EQUAL(xw, gt[0], DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(yw, gt[3], DBL_EPSILON);
 
@@ -49,7 +47,6 @@ static void
 test_raster_geopoint_to_cell(void)
 {
 	rt_raster raster;
-	int rtn;
 	double xr, yr;
 	double gt[6] = {-128.604911499087763, 0.002424431085498, 0, 53.626968388905752, 0, -0.002424431085498};
 
@@ -58,8 +55,7 @@ test_raster_geopoint_to_cell(void)
 	rt_raster_set_srid(raster, 4326);
 	rt_raster_set_geotransform_matrix(raster, gt);
 
-	rtn = rt_raster_geopoint_to_cell(raster, gt[0], gt[3], &xr, &yr, NULL);
-	CU_ASSERT_EQUAL(rtn, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_geopoint_to_cell(raster, gt[0], gt[3], &xr, &yr, NULL));
 	CU_ASSERT_DOUBLE_EQUAL(xr, 0, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(yr, 0, DBL_EPSILON);
 
@@ -72,7 +68,6 @@ test_raster_from_two_rasters(void)
 	rt_raster rast1;
 	rt_raster rast2;
 	rt_raster rast = NULL;
-	int err;
 	double offset[4] = {0.};
 
 	rast1 = rt_raster_new(4, 4);
@@ -84,8 +79,7 @@ test_raster_from_two_rasters(void)
 	CU_ASSERT(rast2 != NULL);
 	rt_raster_set_scale(rast2, 1, 1);
 
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_FIRST, &rast, offset);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_from_two_rasters(rast1, rast2, ET_FIRST, &rast, offset));
 	CU_ASSERT(rast != NULL);
 	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 4);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 4);
@@ -95,8 +89,7 @@ test_raster_from_two_rasters(void)
 	CU_ASSERT_DOUBLE_EQUAL(offset[3], 2, DBL_EPSILON);
 	cu_free_raster(rast);
 
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_SECOND, &rast, offset);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_from_two_rasters(rast1, rast2, ET_SECOND, &rast, offset));
 	CU_ASSERT(rast != NULL);
 	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
@@ -106,8 +99,7 @@ test_raster_from_two_rasters(void)
 	CU_ASSERT_DOUBLE_EQUAL(offset[3], 0, DBL_EPSILON);
 	cu_free_raster(rast);
 
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_INTERSECTION, &rast, offset);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_from_two_rasters(rast1, rast2, ET_INTERSECTION, &rast, offset));
 	CU_ASSERT(rast != NULL);
 	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 2);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 2);
@@ -117,8 +109,7 @@ test_raster_from_two_rasters(void)
 	CU_ASSERT_DOUBLE_EQUAL(offset[3], 0, DBL_EPSILON);
 	cu_free_raster(rast);
 
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset));
 	CU_ASSERT(rast != NULL);
 	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 4);
 	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 4);
@@ -129,18 +120,15 @@ test_raster_from_two_rasters(void)
 	cu_free_raster(rast);
 
 	rt_raster_set_scale(rast2, 1, 0.1);
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset);
-	CU_ASSERT_NOT_EQUAL(err, ES_NONE);
+	CU_ASSERT_FALSE(rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset));
 	rt_raster_set_scale(rast2, 1, 1);
 
 	rt_raster_set_srid(rast2, 9999);
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset);
-	CU_ASSERT_NOT_EQUAL(err, ES_NONE);
+	CU_ASSERT_FALSE(rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset));
 	rt_raster_set_srid(rast2, 0);
 
 	rt_raster_set_skews(rast2, -1, 1);
-	err = rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset);
-	CU_ASSERT_NOT_EQUAL(err, ES_NONE);
+	CU_ASSERT_FALSE(rt_raster_from_two_rasters(rast1, rast2, ET_UNION, &rast, offset));
 
 	cu_free_raster(rast2);
 	cu_free_raster(rast1);

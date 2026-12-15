@@ -2402,18 +2402,17 @@ _lwt_ReportEdgeCrossing(LWT_ELEMID edge_id, const char *location)
  * @param myself the id of an edge to skip, if any
  *               (for ChangeEdgeGeom). Can use 0 for none.
  *
- * Return -1 on cross or error, 0 if everything is fine.
- * Note that before returning -1, lwerror is invoked...
+ * Return true on crossing or error, false if everything is fine.
  */
-static int
-_lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
-				 LWT_ELEMID start_node,
-				 LWT_ELEMID end_node,
-				 const LWLINE *geom,
-				 LWT_ELEMID myself,
-				 const LWT_ELEMID *cosnapped,
-				 uint64_t num_cosnapped,
-				 const GBOX *search_box)
+static bool
+_lwt_EdgeCrosses_cosnapped(LWT_TOPOLOGY *topo,
+			   LWT_ELEMID start_node,
+			   LWT_ELEMID end_node,
+			   const LWLINE *geom,
+			   LWT_ELEMID myself,
+			   const LWT_ELEMID *cosnapped,
+			   uint64_t num_cosnapped,
+			   const GBOX *search_box)
 {
 	uint64_t i, num_nodes;
 	LWT_ISO_NODE *nodes;
@@ -2430,7 +2429,7 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 	if (num_nodes == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
-		return -1;
+		return true;
 	}
 	for (i = 0; i < num_nodes; ++i)
 	{
@@ -2450,7 +2449,7 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 			lwerror("Internal error: lwt_be_getNodeWithinBox2D returned node %" LWTFMT_ELEMID
 				" with no vertices",
 				node_id);
-			return -1;
+			return true;
 		}
 
 		getPoint2d_p(node->geom->point, 0, &p);
@@ -2462,7 +2461,7 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 			snprintf(locinfo, sizeof(locinfo), " at POINT(%s %s)", x, y);
 			_lwt_release_nodes(nodes, num_nodes);
 			lwerror("SQL/MM Spatial exception - geometry crosses a node%s", locinfo);
-			return -1;
+			return true;
 		}
 	}
 	if (nodes)
@@ -2479,23 +2478,19 @@ _lwt_CheckEdgeCrossing_cosnapped(LWT_TOPOLOGY *topo,
 						num_cosnapped,
 						search_box);
 	if (cross < 0)
-		return -1;
+		return true;
 	if (cross > 0)
 	{
 		_lwt_ReportEdgeCrossing(crossing_id, locinfo);
-		return -1;
+		return true;
 	}
 
-	return 0;
+	return false;
 }
 
-static int
-_lwt_CheckEdgeCrossing(LWT_TOPOLOGY *topo,
-		       LWT_ELEMID start_node,
-		       LWT_ELEMID end_node,
-		       const LWLINE *geom,
-		       LWT_ELEMID myself)
-{ return _lwt_CheckEdgeCrossing_cosnapped(topo, start_node, end_node, geom, myself, NULL, 0, NULL); }
+static bool
+_lwt_EdgeCrosses(LWT_TOPOLOGY *topo, LWT_ELEMID start_node, LWT_ELEMID end_node, const LWLINE *geom, LWT_ELEMID myself)
+{ return _lwt_EdgeCrosses_cosnapped(topo, start_node, end_node, geom, myself, NULL, 0, NULL); }
 
 static int
 _lwt_MotionPolyRelatesDisjoint(const GEOSGeometry *motion_poly_g, const LWGEOM *geom, const char *pattern)
@@ -3184,7 +3179,7 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 
 	if (!skipISOChecks)
 	{
-		if (_lwt_CheckEdgeCrossing(topo, startNode, endNode, geom, 0))
+		if (_lwt_EdgeCrosses(topo, startNode, endNode, geom, 0))
 		{
 			/* would have called lwerror already, leaking :( */
 			return -1;
@@ -5568,7 +5563,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	if (endpoints)
 		_lwt_release_nodes(endpoints, num_nodes);
 
-	if (!skipChecks && _lwt_CheckEdgeCrossing(topo, start_node, end_node, geom, 0))
+	if (!skipChecks && _lwt_EdgeCrosses(topo, start_node, end_node, geom, 0))
 		return -1;
 
 	/*
@@ -8089,15 +8084,14 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	bool has_2d_change =
 	    _lwt_ComputeChangedEdgeBoxes(oldedge->geom->points, geom->points, NULL, &changed_new_box, &mbox);
 
-	if (has_2d_change &&
-	    _lwt_CheckEdgeCrossing_cosnapped(topo,
-					     oldedge->start_node,
-					     oldedge->end_node,
-					     geom,
-					     edge_id,
-					     cosnapped,
-					     num_cosnapped,
-					     &changed_new_box))
+	if (has_2d_change && _lwt_EdgeCrosses_cosnapped(topo,
+							oldedge->start_node,
+							oldedge->end_node,
+							geom,
+							edge_id,
+							cosnapped,
+							num_cosnapped,
+							&changed_new_box))
 	{
 		/* would have called lwerror already, leaking :( */
 		_lwt_release_edges(oldedge, 1);
@@ -9966,16 +9960,16 @@ _lwt_JoinSplitEdge(const LWLINE *first, const LWLINE *second, int32_t srid)
 }
 
 /* Planned moving edges have already been checked against one another. */
-static int
-_lwt_SnapEdge_checkMotion(LWT_TOPOLOGY *topo,
-			  LWLINE *new_line,
-			  const LWT_ISO_EDGE *edge,
-			  const LWT_ISO_EDGE *const *existingEdges,
-			  size_t n_existing,
-			  LWT_ELEMID snap_node_id,
-			  const POINT2D *snap_pt,
-			  const LWT_ELEMID *cosnap_ids,
-			  size_t n_cosnap)
+static bool
+_lwt_SnapEdgeMotionIsInvalid(LWT_TOPOLOGY *topo,
+			     LWLINE *new_line,
+			     const LWT_ISO_EDGE *edge,
+			     const LWT_ISO_EDGE *const *existingEdges,
+			     size_t n_existing,
+			     LWT_ELEMID snap_node_id,
+			     const POINT2D *snap_pt,
+			     const LWT_ELEMID *cosnap_ids,
+			     size_t n_cosnap)
 {
 	LWT_ELEMID bad_id = 0;
 	bool bad_is_node = false;
@@ -10000,9 +9994,9 @@ _lwt_SnapEdge_checkMotion(LWT_TOPOLOGY *topo,
 			edge->edge_id,
 			bad_is_node ? "node" : "edge",
 			bad_id);
-		return -1;
+		return true;
 	}
-	return status;
+	return status < 0;
 }
 
 static bool
@@ -10239,8 +10233,8 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 	}
 
 	if (!reuse &&
-	    _lwt_SnapEdge_checkMotion(
-		topo, new_line, edge, (const LWT_ISO_EDGE *const *)existingEdges, 2, node->node_id, NULL, NULL, 0) < 0)
+	    _lwt_SnapEdgeMotionIsInvalid(
+		topo, new_line, edge, (const LWT_ISO_EDGE *const *)existingEdges, 2, node->node_id, NULL, NULL, 0))
 		return -1;
 
 	/* The co-snap plan has already checked reuse before its first write. */
@@ -11256,7 +11250,7 @@ _lwt_CheckCosnapNeighbours(LWT_TOPOLOGY *topo,
 		if (!plan[i].split)
 			continue;
 		const LWT_ISO_EDGE *edge = &edges[i];
-		if (_lwt_SnapEdge_checkMotion(topo, plan[i].line, edge, NULL, 0, 0, target, ids, n_ids) < 0)
+		if (_lwt_SnapEdgeMotionIsInvalid(topo, plan[i].line, edge, NULL, 0, 0, target, ids, n_ids))
 			return false;
 		/* The joined line bounds both halves. Test them independently
 		 * so the new node is a boundary point of each half. */

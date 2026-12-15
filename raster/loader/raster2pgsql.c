@@ -60,7 +60,7 @@ loader_rt_error_handler(const char *fmt, va_list ap)
 
 static void loader_rt_warning_handler(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
 
-static int rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, int *aligned);
+static bool rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, bool *aligned);
 static GDALRasterBandH get_matching_overview_band(GDALRasterBandH hbandSrc, const int dimOv[2]);
 
 static void
@@ -720,13 +720,13 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 	}
 	if (src->hasnodata != NULL)
 	{
-		dst->hasnodata = rtalloc(sizeof(int) * src->nband_count);
+		dst->hasnodata = rtalloc(sizeof(*dst->hasnodata) * src->nband_count);
 		if (dst->hasnodata == NULL)
 		{
 			rterror(_("copy_rastinfo: Not enough memory"));
 			return 0;
 		}
-		memcpy(dst->hasnodata, src->hasnodata, sizeof(int) * src->nband_count);
+		memcpy(dst->hasnodata, src->hasnodata, sizeof(*dst->hasnodata) * src->nband_count);
 	}
 	if (src->nodataval != NULL)
 	{
@@ -746,7 +746,7 @@ copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
 }
 
 static void
-diff_rastinfo(RASTERINFO *x, RASTERINFO *ref)
+diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 {
 	static uint8_t msg[6] = {0};
 	uint32_t i = 0;
@@ -806,19 +806,11 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref)
 	}
 
 	/* alignment */
-	if (!msg[4])
+	if (!msg[4] && !aligned)
 	{
-		int aligned;
-
-		if (!rastinfo_same_alignment(x, ref, &aligned))
-			return;
-
-		if (!aligned)
-		{
-			rtwarn(_(
-			    "Raster with different alignment found in the set of rasters being converted to PostGIS raster"));
-			msg[4]++;
-		}
+		rtwarn(
+		    _("Raster with different alignment found in the set of rasters being converted to PostGIS raster"));
+		msg[4]++;
 	}
 
 	/* tile size */
@@ -837,19 +829,19 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref)
 	}
 }
 
-static int
-rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, int *aligned)
+static bool
+rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, bool *aligned)
 {
+	char *reason = NULL;
 	rt_raster rx = rt_raster_new(1, 1);
 	rt_raster rref = rx ? rt_raster_new(1, 1) : NULL;
-	int err;
 
 	if (!rref)
 	{
 		rterror(_("rastinfo_same_alignment: Could not allocate memory for raster alignment test"));
 		if (rx)
 			rt_raster_destroy(rx);
-		return 0;
+		return false;
 	}
 
 	rt_raster_set_geotransform_matrix(rx, x->gt);
@@ -857,16 +849,12 @@ rastinfo_same_alignment(RASTERINFO *x, RASTERINFO *ref, int *aligned)
 	rt_raster_set_srid(rx, x->srid);
 	rt_raster_set_srid(rref, ref->srid);
 
-	err = rt_raster_same_alignment(rx, rref, aligned, NULL);
+	*aligned = rt_raster_same_alignment(rx, rref, &reason);
 	rt_raster_destroy(rx);
 	rt_raster_destroy(rref);
-	if (err != ES_NONE)
-	{
-		rterror(_("rastinfo_same_alignment: Could not run raster alignment test"));
-		return 0;
-	}
 
-	return 1;
+	/* A valid comparison supplies a reason even when the grids differ. */
+	return *aligned || reason;
 }
 
 static bool
@@ -1003,7 +991,7 @@ init_warped_overview_bands(GDALDatasetH hdsOv,
 		if (has_nodata)
 		{
 			double nodata = info->nodataval[i];
-			if (rt_util_clamp_nodata(info->bandtype[i], nodata, &nodata) != ES_NONE)
+			if (!rt_util_clamp_nodata(info->bandtype[i], nodata, &nodata))
 				return false;
 			GDALSetRasterNoDataValue(hbandOv, nodata);
 			warp_options->padfSrcNoDataReal[dst_idx] = nodata;
@@ -2363,7 +2351,7 @@ build_overview(int idx,
 	       RTLOADERCFG *config,
 	       RASTERINFO *info,
 	       RASTERINFO *refinfo,
-	       int align_to_ref,
+	       bool align_to_ref,
 	       uint32_t ovx,
 	       bool *has_tiles,
 	       STRINGBUFFER *tileset,
@@ -2707,6 +2695,8 @@ static int
 convert_raster(int idx,
 	       RTLOADERCFG *config,
 	       RASTERINFO *info,
+	       RASTERINFO *refinfo,
+	       bool *align_to_ref,
 	       bool *has_tiles,
 	       STRINGBUFFER *tileset,
 	       STRINGBUFFER *buffer)
@@ -2815,6 +2805,12 @@ convert_raster(int idx,
 		info->gt[4] = 0;
 		info->gt[5] = -1;
 	}
+	/* Check alignment before tiles can be streamed to stdout. */
+	if (refinfo && !rastinfo_same_alignment(info, refinfo, align_to_ref))
+	{
+		GDALClose(hdsSrc);
+		return 0;
+	}
 	memcpy(gt, info->gt, sizeof(double) * 6);
 
 	/* record # of bands */
@@ -2861,7 +2857,7 @@ convert_raster(int idx,
 		GDALClose(hdsSrc);
 		return 0;
 	}
-	info->hasnodata = rtalloc(sizeof(int) * info->nband_count);
+	info->hasnodata = rtalloc(sizeof(*info->hasnodata) * info->nband_count);
 	if (info->hasnodata == NULL)
 	{
 		rterror(_("convert_raster: Could not allocate memory for storing hasnodata flag"));
@@ -2877,7 +2873,7 @@ convert_raster(int idx,
 	}
 	memset(info->gdalbandtype, GDT_Unknown, sizeof(GDALDataType) * info->nband_count);
 	memset(info->bandtype, PT_END, sizeof(rt_pixtype) * info->nband_count);
-	memset(info->hasnodata, 0, sizeof(int) * info->nband_count);
+	memset(info->hasnodata, 0, sizeof(*info->hasnodata) * info->nband_count);
 	memset(info->nodataval, 0, sizeof(double) * info->nband_count);
 
 	/* dimensions of raster */
@@ -2909,13 +2905,15 @@ convert_raster(int idx,
 		info->bandtype[i] = rt_util_gdal_datatype_to_pixtype(info->gdalbandtype[i]);
 
 		/* hasnodata and nodataval */
-		info->nodataval[i] = GDALGetRasterNoDataValue(hbandSrc, &(info->hasnodata[i]));
+		int hasnodata;
+		info->nodataval[i] = GDALGetRasterNoDataValue(hbandSrc, &hasnodata);
+		info->hasnodata[i] = hasnodata != 0;
 		if (!info->hasnodata[i])
 		{
 			/* does NOT have nodata value, but user-specified */
 			if (config->hasnodata)
 			{
-				info->hasnodata[i] = 1;
+				info->hasnodata[i] = true;
 				info->nodataval[i] = config->nodataval;
 			}
 			else
@@ -3278,6 +3276,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 		{
 			RASTERINFO rastinfo;
 			STRINGBUFFER tileset;
+			bool align_to_ref = false;
 
 			fprintf(stderr, _("Processing %d/%d: %s\n"), i + 1, config->rt_file_count, config->rt_file[i]);
 
@@ -3285,9 +3284,17 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			init_stringbuffer(&tileset);
 
 			/* convert raster */
-			if (!convert_raster(i, config, &rastinfo, &base_has_tiles, &tileset, buffer))
+			if (!convert_raster(i,
+					    config,
+					    &rastinfo,
+					    i > 0 ? &refinfo : NULL,
+					    &align_to_ref,
+					    &base_has_tiles,
+					    &tileset,
+					    buffer))
 			{
 				rterror(_("process_rasters: Could not process raster: %s"), config->rt_file[i]);
+				rtdealloc_rastinfo(&refinfo);
 				rtdealloc_rastinfo(&rastinfo);
 				rtdealloc_stringbuffer(&tileset, 0);
 				return 0;
@@ -3310,14 +3317,6 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			/* overviews */
 			if (config->overview_count)
 			{
-				int align_to_ref = 0;
-				if (i > 0 && !rastinfo_same_alignment(&rastinfo, &refinfo, &align_to_ref))
-				{
-					rtdealloc_rastinfo(&rastinfo);
-					rtdealloc_stringbuffer(&tileset, 0);
-					return 0;
-				}
-
 				for (uint32_t j = 0; j < config->overview_count; j++)
 				{
 					if (!build_overview(i,
@@ -3362,7 +3361,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					copy_rastinfo(&refinfo, &rastinfo);
 				else
 				{
-					diff_rastinfo(&rastinfo, &refinfo);
+					diff_rastinfo(&rastinfo, &refinfo, align_to_ref);
 				}
 			}
 

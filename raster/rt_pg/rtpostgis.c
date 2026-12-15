@@ -595,8 +595,8 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 	rt_util_gdal_register_all(1);
 
 	enabled_drivers_array = rtpg_strsplit(enabled_drivers, " ", &enabled_drivers_count);
-	enabled_drivers_found = palloc(sizeof(bool) * enabled_drivers_count);
-	memset(enabled_drivers_found, FALSE, sizeof(bool) * enabled_drivers_count);
+	enabled_drivers_found = palloc(sizeof(*enabled_drivers_found) * enabled_drivers_count);
+	memset(enabled_drivers_found, false, sizeof(*enabled_drivers_found) * enabled_drivers_count);
 
 	/* scan for keywords DISABLE_ALL and ENABLE_ALL */
 	disable_all = 0;

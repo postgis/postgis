@@ -1139,11 +1139,10 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
 }
 
 /*
- * @return -1 on error (and report error),
- *          1 if faces beside the universal one exist
- *          0 otherwise
+ * @return true if faces beside the universal one exist or an error occurred;
+ *         false if no faces exist
  */
-static int
+static bool
 _lwt_CheckFacesExist(LWT_TOPOLOGY *topo)
 {
   LWT_ISO_FACE *faces;
@@ -1157,7 +1156,7 @@ _lwt_CheckFacesExist(LWT_TOPOLOGY *topo)
   if (nelems == UINT64_MAX)
   {
 	  PGTOPO_BE_ERROR();
-	  return -1;
+	  return true;
   }
   if ( faces )
   {
@@ -1165,7 +1164,12 @@ _lwt_CheckFacesExist(LWT_TOPOLOGY *topo)
      * for the MBR so there are no nested objects to release */
     lwfree(faces);
   }
-  return nelems;
+  if (nelems != 0)
+  {
+	  lwerror("Polygonize: face table is not empty.");
+	  return true;
+  }
+  return false;
 }
 
 int
@@ -1190,11 +1194,10 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
 
   const LWT_BE_IFACE *iface = topo->be_iface;
   LWT_ISO_EDGE *edge;
-  int numfaces = -1;
   LWT_ISO_EDGE_TABLE edgetable;
   LWT_EDGERING_ARRAY holes, shells;
   int i;
-  int err = 0;
+  int error_code = 0;
 
   lwgeom_geos_init(lwnotice);
 
@@ -1202,16 +1205,10 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
    Check if Topology already contains some Face
    (ignoring the Universal Face)
   */
-  numfaces = _lwt_CheckFacesExist(topo);
-  if ( numfaces != 0 ) {
-    if ( numfaces > 0 ) {
-      /* Faces exist */
-      lwerror("Polygonize: face table is not empty.");
-    }
-    /* Backend error, message should have been printed already */
-    return -1;
+  if (_lwt_CheckFacesExist(topo))
+  {
+	  return -1;
   }
-
 
   edgetable.edges = _lwt_FetchAllEdges(topo, &(edgetable.size));
   if ( ! edgetable.edges ) {
@@ -1246,25 +1243,23 @@ lwt_Polygonize(LWT_TOPOLOGY* topo)
                edge->edge_id, edge->face_left, edge->face_right);
     if ( edge->face_left == -1 )
     {
-      err = _lwt_RegisterFaceOnEdgeSide(topo, edge, 1, &edgetable,
-                                        &holes, &shells, &newface);
-      if ( err ) break;
-      LWDEBUGF(1, "New face on the left of edge %lld is %lld",
-                 edge->edge_id, newface);
-      edge->face_left = newface;
+	    error_code = _lwt_RegisterFaceOnEdgeSide(topo, edge, 1, &edgetable, &holes, &shells, &newface);
+	    if (error_code)
+		    break;
+	    LWDEBUGF(1, "New face on the left of edge %lld is %lld", edge->edge_id, newface);
+	    edge->face_left = newface;
     }
     if ( edge->face_right == -1 )
     {
-      err = _lwt_RegisterFaceOnEdgeSide(topo, edge, -1, &edgetable,
-                                        &holes, &shells, &newface);
-      if ( err ) break;
-      LWDEBUGF(1, "New face on the right of edge %lld is %lld",
-                 edge->edge_id, newface);
-      edge->face_right = newface;
+	    error_code = _lwt_RegisterFaceOnEdgeSide(topo, edge, -1, &edgetable, &holes, &shells, &newface);
+	    if (error_code)
+		    break;
+	    LWDEBUGF(1, "New face on the right of edge %lld is %lld", edge->edge_id, newface);
+	    edge->face_right = newface;
     }
   }
 
-  if ( err )
+  if (error_code)
   {
       _lwt_release_edges(edgetable.edges, edgetable.size);
       LWT_EDGERING_ARRAY_CLEAN( &holes );

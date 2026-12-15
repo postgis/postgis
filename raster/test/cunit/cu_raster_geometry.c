@@ -34,7 +34,7 @@ static void test_raster_envelope(void) {
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope(raster, &rtenv), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope(raster, &rtenv));
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MaxX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinY, 0.5, DBL_EPSILON);
@@ -48,7 +48,7 @@ static void test_raster_envelope(void) {
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope(raster, &rtenv), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope(raster, &rtenv));
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MaxX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinY, -4.5, DBL_EPSILON);
@@ -62,7 +62,7 @@ static void test_raster_envelope(void) {
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope(raster, &rtenv), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope(raster, &rtenv));
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MaxX, 5.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinY, 0.5, DBL_EPSILON);
@@ -76,7 +76,7 @@ static void test_raster_envelope(void) {
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope(raster, &rtenv), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope(raster, &rtenv));
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinX, 0.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MaxX, 5.5, DBL_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(rtenv.MinY, -4.5, DBL_EPSILON);
@@ -92,14 +92,14 @@ static void test_raster_envelope_geom(void) {
 	POINT4D pt;
 
 	/* NULL raster */
-	CU_ASSERT_EQUAL(rt_raster_get_envelope_geom(NULL, &env), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(NULL, &env));
 	CU_ASSERT(env == NULL);
 
 	/* width = 0, height = 0 */
 	raster = rt_raster_new(0, 0);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope_geom(raster, &env), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(raster, &env));
 	CU_ASSERT_EQUAL(env->type, POINTTYPE);
 	lwgeom_free(env);
 	cu_free_raster(raster);
@@ -108,7 +108,7 @@ static void test_raster_envelope_geom(void) {
 	raster = rt_raster_new(0, 256);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope_geom(raster, &env), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(raster, &env));
 	CU_ASSERT_EQUAL(env->type, LINETYPE);
 	lwgeom_free(env);
 	cu_free_raster(raster);
@@ -117,7 +117,7 @@ static void test_raster_envelope_geom(void) {
 	raster = rt_raster_new(256, 0);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope_geom(raster, &env), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(raster, &env));
 	CU_ASSERT_EQUAL(env->type, LINETYPE);
 	lwgeom_free(env);
 	cu_free_raster(raster);
@@ -129,7 +129,7 @@ static void test_raster_envelope_geom(void) {
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
-	CU_ASSERT_EQUAL(rt_raster_get_envelope_geom(raster, &env), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(raster, &env));
 	poly = lwgeom_as_lwpoly(env);
 	CU_ASSERT_EQUAL(poly->srid, rt_raster_get_srid(raster));
 	CU_ASSERT_EQUAL(poly->nrings, 1);
@@ -170,14 +170,14 @@ static void test_raster_convex_hull(void) {
 	POINT4D pt;
 
 	/* NULL raster */
-	CU_ASSERT_EQUAL(rt_raster_get_convex_hull(NULL, &hull), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_convex_hull(NULL, &hull));
 	CU_ASSERT(hull == NULL);
 
 	/* width = 0, height = 0 */
 	raster = rt_raster_new(0, 0);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_convex_hull(raster, &hull), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_convex_hull(raster, &hull));
 	CU_ASSERT_EQUAL(hull->type, POINTTYPE);
 	lwgeom_free(hull);
 	cu_free_raster(raster);
@@ -186,7 +186,7 @@ static void test_raster_convex_hull(void) {
 	raster = rt_raster_new(0, 256);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_convex_hull(raster, &hull), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_convex_hull(raster, &hull));
 	CU_ASSERT_EQUAL(hull->type, LINETYPE);
 	lwgeom_free(hull);
 	cu_free_raster(raster);
@@ -195,7 +195,7 @@ static void test_raster_convex_hull(void) {
 	raster = rt_raster_new(256, 0);
 	CU_ASSERT(raster != NULL);
 
-	CU_ASSERT_EQUAL(rt_raster_get_convex_hull(raster, &hull), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_convex_hull(raster, &hull));
 	CU_ASSERT_EQUAL(hull->type, LINETYPE);
 	lwgeom_free(hull);
 	cu_free_raster(raster);
@@ -208,7 +208,7 @@ static void test_raster_convex_hull(void) {
 	rt_raster_set_scale(raster, 1, 1);
 	rt_raster_set_skews(raster, 4, 5);
 
-	CU_ASSERT_EQUAL(rt_raster_get_convex_hull(raster, &hull), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_convex_hull(raster, &hull));
 	poly = lwgeom_as_lwpoly(hull);
 	CU_ASSERT_EQUAL(poly->srid, rt_raster_get_srid(raster));
 	CU_ASSERT_EQUAL(poly->nrings, 1);
@@ -258,7 +258,6 @@ static void test_raster_surface(void) {
 	const int maxY = 5;
 	int x, y;
 	LWMPOLY *mpoly = NULL;
-	int err;
 	LWGEOM *gexpected, *gobserved;
 
 	rast = rt_raster_new(maxX, maxY);
@@ -276,8 +275,7 @@ static void test_raster_surface(void) {
 		}
 	}
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	//wkt = lwgeom_to_text(lwmpoly_as_lwgeom(mpoly));
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
@@ -290,8 +288,7 @@ static void test_raster_surface(void) {
 	/* 0,0 NODATA */
 	rt_band_set_pixel(band, 0, 0, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt("MULTIPOLYGON(((1 0,1 -1,0 -1,0 -5,4 -5,5 -5,5 0,1 0)))", LW_PARSER_CHECK_NONE);
@@ -303,8 +300,7 @@ static void test_raster_surface(void) {
 	/* plus 1,1 NODATA */
 	rt_band_set_pixel(band, 1, 1, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt("MULTIPOLYGON(((1 0,1 -1,0 -1,0 -5,4 -5,5 -5,5 0,1 0),(1 -1,1 -2,2 -2,2 -1,1 -1)))",
@@ -317,8 +313,7 @@ static void test_raster_surface(void) {
 	/* plus 2,2 NODATA */
 	rt_band_set_pixel(band, 2, 2, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt(
@@ -332,8 +327,7 @@ static void test_raster_surface(void) {
 	/* plus 3,3 NODATA */
 	rt_band_set_pixel(band, 3, 3, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt(
@@ -347,8 +341,7 @@ static void test_raster_surface(void) {
 	/* plus 4,4 NODATA */
 	rt_band_set_pixel(band, 4, 4, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt(
@@ -365,8 +358,7 @@ static void test_raster_surface(void) {
 	rt_band_set_pixel(band, 1, 3, 0, NULL);
 	rt_band_set_pixel(band, 0, 4, 0, NULL);
 
-	err = rt_raster_surface(rast, 0, &mpoly);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_surface(rast, 0, &mpoly));
 	CU_ASSERT(mpoly != NULL);
 	gobserved = (LWGEOM *)lwmpoly_as_lwgeom(mpoly);
 	gexpected = lwgeom_from_wkt(
@@ -388,7 +380,6 @@ static void test_raster_perimeter(void) {
 	int x, y;
 	char *wkt = NULL;
 	LWGEOM *geom = NULL;
-	int err;
 
 	rast = rt_raster_new(maxX, maxY);
 	CU_ASSERT(rast != NULL);
@@ -405,8 +396,7 @@ static void test_raster_perimeter(void) {
 		}
 	}
 
-	err = rt_raster_get_perimeter(rast, -1, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, -1, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 0,5 0,5 -5,0 -5,0 0))");
@@ -421,8 +411,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 3, 0, 0, NULL);
 	rt_band_set_pixel(band, 4, 0, 0, NULL);
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 -1,5 -1,5 -5,0 -5,0 -1))");
@@ -437,8 +426,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 4, 3, 0, NULL);
 	rt_band_set_pixel(band, 4, 4, 0, NULL);
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 -1,4 -1,4 -5,0 -5,0 -1))");
@@ -453,8 +441,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 3, 4, 0, NULL);
 	/* pixel 4, 4 already set to NODATA */
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 -1,4 -1,4 -4,0 -4,0 -1))");
@@ -469,8 +456,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 0, 3, 0, NULL);
 	/* pixel 0, 4 already set to NODATA*/
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((1 -1,4 -1,4 -4,1 -4,1 -1))");
@@ -490,8 +476,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 3, 3, 0, NULL);
 	/* pixel 3, 4 already set to NODATA */
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((2 -1,3 -1,3 -4,2 -4,2 -1))");
@@ -503,8 +488,7 @@ static void test_raster_perimeter(void) {
 	rt_band_set_pixel(band, 2, 1, 0, NULL);
 	rt_band_set_pixel(band, 2, 3, 0, NULL);
 
-	err = rt_raster_get_perimeter(rast, 0, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, 0, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((2 -2,3 -2,3 -3,2 -3,2 -2))");
@@ -522,8 +506,7 @@ static void test_raster_perimeter(void) {
 		}
 	}
 
-	err = rt_raster_get_perimeter(rast, -1, &geom);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_get_perimeter(rast, -1, &geom));
 	CU_ASSERT(geom != NULL);
 	wkt = lwgeom_to_text(geom);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 0,5 0,5 -5,0 -5,0 0))");
@@ -589,7 +572,6 @@ static void test_raster_get_pixel_bilinear(void) {
 	double ul_y = 0.0;
 	double scale_x = 1;
 	double scale_y = 1;
-	int err;
 
 	double xr, yr;
 	double igt[6];
@@ -616,7 +598,7 @@ static void test_raster_get_pixel_bilinear(void) {
 
 	printf("xw = %g, yw = %g, xr = %g, yr = %g\n", xw, yw, xr, yr);
 
-	// err = rt_raster_cell_to_geopoint(
+	// success = rt_raster_cell_to_geopoint(
 	// 	rast,
 	// 	xr, yr,
 	// 	&xw, &yw, igt);
@@ -631,14 +613,13 @@ static void test_raster_get_pixel_bilinear(void) {
 
 
 	double value = 0.0;
-	int nodata = 0;
-	err = rt_band_get_pixel_bilinear(
-		band,
-		xw, yw, // double xw, double yw,
-		&value, &nodata // double *r_value, int *r_nodata)
-		);
-
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	bool nodata = false;
+	CU_ASSERT_TRUE(rt_band_get_pixel_bilinear(band,
+						  xw,
+						  yw, // double xw, double yw,
+						  &value,
+						  &nodata // double *r_value, bool *r_nodata)
+						  ));
 	// printf("xw = %g, yw = %g, value = %g, nodata = %d\n", xr, yr, value, nodata);
 	cu_free_raster(rast);
 }
@@ -659,7 +640,7 @@ test_raster_extent(void)
 	rast1 = rt_raster_new(1, 1);
 	rt_raster_set_scale(rast1, 0, -1);
 	rt_raster_set_skews(rast1, 1, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
 	cu_free_raster(rast1);
 
 	/* rotated common-grid extent with gap */
@@ -668,14 +649,14 @@ test_raster_extent(void)
 	rt_raster_set_offsets(rast1, 0, 0);
 	rt_raster_set_scale(rast1, 10, -10);
 	rt_raster_set_skews(rast1, 1, 2);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
 
 	rast2 = rt_raster_new(1, 2);
 	rt_raster_set_offsets(rast2, 40, 8);
 	rt_raster_set_scale(rast2, 10, -10);
 	rt_raster_set_skews(rast2, 1, 2);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state1, &geom), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_extent_to_geom(&state1, &geom));
 	CU_ASSERT_PTR_NOT_NULL(geom);
 	wkt = lwgeom_to_wkt(geom, WKT_ISO, DBL_DIG, NULL);
 	CU_ASSERT_STRING_EQUAL(wkt, "POLYGON((0 0,50 10,52 -10,2 -20,0 0))");
@@ -685,9 +666,9 @@ test_raster_extent(void)
 	/* merge matches direct add */
 	memset(&state1, 0, sizeof(state1));
 	memset(&state2, 0, sizeof(state2));
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state2, rast2, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_merge(&state1, &state2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state2, rast2, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_extent_merge(&state1, &state2, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(state1.min_col, 0);
 	CU_ASSERT_EQUAL(state1.max_col, 5);
 	CU_ASSERT_EQUAL(state1.min_row, 0);
@@ -700,34 +681,34 @@ test_raster_extent(void)
 	rast1 = rt_raster_new(2, 2);
 	rt_raster_set_srid(rast1, 4326);
 	rt_raster_set_scale(rast1, 1, -1);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
 
 	rast2 = rt_raster_new(1, 1);
 	rt_raster_set_srid(rast2, 3857);
 	rt_raster_set_scale(rast2, 1, -1);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	rt_raster_set_srid(rast2, 4326);
 	rt_raster_set_skews(rast2, 0.5, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	rt_raster_set_skews(rast2, 0, 0);
 	rt_raster_set_scale(rast2, 10, -10);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	rt_raster_set_scale(rast2, 1, -1);
 	rt_raster_set_offsets(rast2, 2.3, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	/* 1 + 5e-8 scale drift at col=100 is rejected symmetrically */
 	rt_raster_set_scale(rast2, 1 + 5e-8, -1);
 	rt_raster_set_offsets(rast2, 100, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	/* north-up + south-up unskewed aligned mix succeeds */
 	rt_raster_set_scale(rast2, 1, 1);
 	rt_raster_set_offsets(rast2, 0, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(state1.min_row, -1);
 	CU_ASSERT_EQUAL(state1.max_row, 2);
 
@@ -739,12 +720,12 @@ test_raster_extent(void)
 	rast1 = rt_raster_new(1, 1);
 	rt_raster_set_scale(rast1, 1, -1);
 	rt_raster_set_skews(rast1, 0.5, 0.5);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
 
 	rast2 = rt_raster_new(1, 1);
 	rt_raster_set_scale(rast2, 1, 1);
 	rt_raster_set_skews(rast2, 0.5, 0.5);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 
 	cu_free_raster(rast2);
 	cu_free_raster(rast1);
@@ -754,13 +735,13 @@ test_raster_extent(void)
 	rast1 = rt_raster_new(1, 1);
 	rt_raster_set_scale(rast1, 10.0 * cos(M_PI_2), -10.0 * cos(M_PI_2));
 	rt_raster_set_skews(rast1, 10.0 * sin(M_PI_2), 10.0 * sin(M_PI_2));
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast1, reason, sizeof(reason)));
 
 	rast2 = rt_raster_new(1, 1);
 	rt_raster_set_offsets(rast2, 10, 10);
 	rt_raster_set_scale(rast2, 10.0 * cos(-3.0 * M_PI_2), -10.0 * cos(-3.0 * M_PI_2));
 	rt_raster_set_skews(rast2, 10.0 * sin(M_PI_2), 10.0 * sin(M_PI_2));
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state1, rast2, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(state1.max_col, 2);
 	CU_ASSERT_EQUAL(state1.max_row, 2);
 
@@ -780,8 +761,8 @@ test_raster_extent_precision(void)
 	rt_raster_set_offsets(rast, 1e20, 0);
 	rt_raster_set_scale(rast, 1, 1);
 	rt_raster_set_skews(rast, 1, 2);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state, rast, NULL, 0), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state, &geom), ES_ERROR);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state, rast, NULL, 0));
+	CU_ASSERT_FALSE(rt_raster_extent_to_geom(&state, &geom));
 	CU_ASSERT_PTR_NULL(geom);
 	cu_free_raster(rast);
 
@@ -789,8 +770,8 @@ test_raster_extent_precision(void)
 	rast = rt_raster_new(2, 0);
 	rt_raster_set_offsets(rast, 1e20, 0);
 	rt_raster_set_scale(rast, 1, -1);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&state, rast, NULL, 0), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_to_geom(&state, &geom), ES_ERROR);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&state, rast, NULL, 0));
+	CU_ASSERT_FALSE(rt_raster_extent_to_geom(&state, &geom));
 	CU_ASSERT_PTR_NULL(geom);
 	cu_free_raster(rast);
 }
@@ -807,26 +788,26 @@ test_raster_extent_bounds_limit(void)
 	char reason[128];
 
 	rt_raster_set_scale(rast, 1, -1);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)));
 	partial = direct;
 
 	rt_raster_set_offsets(rast, 999999999999999.0, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)), ES_NONE);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(direct.max_col, partial.max_col);
 
 	rt_raster_set_offsets(rast, 1000000000000000.0, 0);
 	tile = (rt_raster_extent_state){0};
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)), ES_NONE);
-	CU_ASSERT_EQUAL(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)), ES_ERROR);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_TRUE(rt_raster_extent_add(&tile, rast, reason, sizeof(reason)));
+	CU_ASSERT_FALSE(rt_raster_extent_merge(&partial, &tile, reason, sizeof(reason)));
+	CU_ASSERT_FALSE(rt_raster_extent_add(&direct, rast, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(direct.max_col, partial.max_col);
 
 	/* The outer edges span more than the limit whichever tile anchors the grid. */
 	reverse = tile;
 	rt_raster_set_offsets(rast, 0, 0);
-	CU_ASSERT_EQUAL(rt_raster_extent_add(&reverse, rast, reason, sizeof(reason)), ES_ERROR);
+	CU_ASSERT_FALSE(rt_raster_extent_add(&reverse, rast, reason, sizeof(reason)));
 	CU_ASSERT_EQUAL(reverse.min_col, 0);
 
 	cu_free_raster(rast);
