@@ -10,9 +10,25 @@
 
 #include "raster2pgsql.h"
 #include "lwascii.h"
+#include <string.h>
 #ifdef POSTGIS_PGSQL_VERSION
 #include <libpq-fe.h>
 #endif
+
+/* On Unix a backslash is part of the filename. Windows accepts either
+ * separator, including paths with a mixture of both. */
+const char *
+rtloader_basename(const char *path)
+{
+	const char *slash = strrchr(path, '/');
+	const char *name = slash ? slash + 1 : path;
+#ifdef _WIN32
+	slash = strrchr(name, '\\');
+	if (slash)
+		name = slash + 1;
+#endif
+	return name;
+}
 
 #ifdef POSTGIS_PGSQL_VERSION
 void

@@ -220,7 +220,11 @@ transaction.
 .TP
 \fB\-Y\fR, \fB\-\-copy\fR [<\fImax_rows_per_copy\fR>]
 Use COPY statements instead of INSERT statements. If no row limit is provided,
-50 rows are written per COPY.
+50 rows are written per COPY. Use psql \-v ON_ERROR_STOP=1 to stop
+loading after a statement error. After a timeout, psql can still read the
+rest of the current COPY batch before stopping. A smaller limit reduces
+this work.
+For example, \fB\-Y 1\fR sends one tile per COPY.
 .TP
 \fB\-G\fR, \fB\-\-gdal\-formats\fR
 Print the supported GDAL raster formats.
@@ -230,36 +234,50 @@ Display version and usage information.
 
 .SH "EXAMPLES"
 .LP
-Load one projected population raster using COPY statements, automatic tiling,
-and post-load VACUUM ANALYZE:
+Run these examples in Bash.
+.PP
+Load a population raster with automatic tiling and run VACUUM ANALYZE.
+.PP
+.nf
+set \-o pipefail
+raster2pgsql \-M \-Y \-s 54009 \-t auto data/mid/ghs/GHS_POP.tif \e
+  ghs_globe_population_raster | psql \-q \-v ON_ERROR_STOP=1
+.fi
+.PP
+Load a directory of tiles with GNU Parallel. Use the first tile to create
+the table, then load all tiles. If a job fails, the script stops starting
+jobs and skips indexing and VACUUM. Running jobs can finish, and their
+committed rows stay loaded.
+.PP
+.nf
+set \-e \-o pipefail
+tiles=(data/mid/night_lights/*.tif)
+raster2pgsql \-p \-s 4326 \-t auto "${tiles[0]}" night_lights_raster |
+  psql \-q \-v ON_ERROR_STOP=1
 
-# \fBpsql \-c "drop table if exists ghs_globe_population_raster;"\fR
-.br
-# \fBraster2pgsql \-M \-Y \-s 54009 data/mid/ghs/GHS_POP.tif \-t auto ghs_globe_population_raster | psql \-q\fR
+load_tile() {
+  set \-o pipefail
+  raster2pgsql \-a \-Y \-s 4326 \-t auto "$1" night_lights_raster |
+    psql \-q \-v ON_ERROR_STOP=1
+}
+export \-f load_tile
+printf '%s\e0' "${tiles[@]}" |
+  PARALLEL_SHELL=bash parallel \-0 \-\-halt soon,fail=1 \-\-jobs 4 load_tile
 
-.LP
-Create an empty raster table first, then append many rasters in parallel. This
-pattern is useful when loading large raster collections:
-
-# \fBpsql \-c "drop table if exists hrsl_population_raster;"\fR
-.br
-# \fBraster2pgsql \-p \-Y \-s 4326 data/in/hrsl/*.tif \-t auto hrsl_population_raster | psql \-q\fR
-.br
-# \fBfind data/in/hrsl \-name "*.tif" \-type f | parallel --eta 'GDAL_CACHEMAX=10000 GDAL_NUM_THREADS=4 raster2pgsql \-a \-Y \-s 4326 {} \-t auto hrsl_population_raster | psql \-q'\fR
-.br
-# \fBpsql \-c "create index hrsl_population_raster_rast_idx on hrsl_population_raster using gist (ST_ConvexHull(rast));"\fR
-.br
-# \fBpsql \-c "vacuum analyze hrsl_population_raster;"\fR
-
-.LP
-Create and append a tiled raster set from pre-cut tiles. The first tile creates
-the table definition; the remaining tiles append into it:
-
-# \fBls data/mid/night_lights/*.tif | head \-1 | parallel 'raster2pgsql \-p \-Y \-s 4326 {} \-t auto night_lights_raster | psql \-q'\fR
-.br
-# \fBls data/mid/night_lights/*.tif | parallel --eta 'GDAL_CACHEMAX=10000 GDAL_NUM_THREADS=4 raster2pgsql \-a \-Y \-s 4326 {} \-t auto night_lights_raster | psql \-q'\fR
-
-.LP
+psql \-v ON_ERROR_STOP=1 <<'SQL'
+CREATE INDEX ON night_lights_raster USING gist (ST_ConvexHull(rast));
+VACUUM ANALYZE night_lights_raster;
+SQL
+.fi
+.PP
+For tiles in nested directories, set the preparation input to one known
+tile, then replace the printf pipeline above with:
+.PP
+.nf
+find data/mid/night_lights \-type f \-name '*.tif' \-print0 |
+  PARALLEL_SHELL=bash parallel \-0 \-\-halt soon,fail=1 \-\-jobs 4 load_tile
+.fi
+.PP
 List the raster formats supported by the GDAL library used by raster2pgsql:
 
 # \fBraster2pgsql \-G\fR

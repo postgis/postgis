@@ -25,8 +25,8 @@
     constraints, analyzes the loaded table, records source filenames, and
     stores the input rasters in 100 by 100 pixel tiles.</para>
     <programlisting language="bash"><![CDATA[
-raster2pgsql -s 4326 -I -C -M -F -t 100x100 *.tif public.demelevation > elev.sql
-psql -d gisdb -f elev.sql
+raster2pgsql -s 4326 -I -C -M -F -t 100x100 *.tif public.demelevation > elev.sql &&
+  psql -v ON_ERROR_STOP=1 -d gisdb -f elev.sql
 ]]></programlisting>
 
     <para>With <option>-F</option>, every tile from the same file has the
@@ -49,17 +49,25 @@ psql -d gisdb -f elev.sql
       <para>If you do not specify the schema as part of the target table name, the table will be created in the default schema of the database or user you are connecting with.</para>
     </note>
 
-    <para>A conversion and upload can be done all in one step using UNIX pipes:</para>
+    <para>To load without an intermediate file, pipe the SQL to <command>psql</command>.
+      In Bash, <command>set -o pipefail</command> makes the pipeline fail if
+      <command>raster2pgsql</command> fails, even if <command>psql</command> succeeds.</para>
 
-    <programlisting language="bash">raster2pgsql -s 4326 -I -C -M -F -t 100x100 \
-  *.tif public.demelevation |
-  psql -d gisdb</programlisting>
+    <programlisting language="bash">set -o pipefail
+raster2pgsql -s 4326 -I -C -M -F -t 100x100 *.tif public.demelevation |
+  psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
 
-    <para>Load rasters Massachusetts state plane meters aerial tiles
-  into a schema called <varname>aerial</varname> and create a full view, 2 and 4 level overview tables, use copy mode for inserting (no intermediary file just straight to db), and -e don't force everything in a transaction (good if you want to see data in tables right away without waiting).  Break up the rasters into 128x128 pixel tiles and apply raster constraints. Use copy mode instead of table insert. (-F) Include a field called filename to hold the name of the file the tiles were cut from.</para>
-    <programlisting language="bash">raster2pgsql -I -C -e -Y -F -s 26986 -t 128x128 -l 2,4 \
-  bostonaerials2008/*.jpg aerials.boston |
-  psql -U postgres -d gisdb -h localhost -p 5432</programlisting>
+    <para>Create the <varname>aerial</varname> schema in <varname>gisdb</varname>
+      before loading the Massachusetts State Plane aerial imagery (SRID 26986).
+      This command loads 128 by 128 pixel tiles into <varname>aerial.boston</varname>
+      and creates <varname>aerial.o_2_boston</varname> and
+      <varname>aerial.o_4_boston</varname> for the two overview levels.
+      It adds spatial indexes and raster constraints and records source filenames.
+      With <option>-e</option>, each <command>COPY</command> batch commits separately.</para>
+    <programlisting language="bash">set -o pipefail
+raster2pgsql -I -C -e -Y -F -s 26986 -t 128x128 -l 2,4 \
+  bostonaerials2008/*.jpg aerial.boston |
+  psql -v ON_ERROR_STOP=1 -U postgres -d gisdb -h localhost -p 5432</programlisting>
     <para>For aerial imagery used as a map background, create a factor-2 overview with cubic resampling. From the PostGIS source directory, this example loads a test raster that has a precomputed nearest-neighbor overview. The generated overview uses the source pixels and returns <literal>23</literal> at column 2, row 2.</para>
     <programlisting language="bash">raster2pgsql -s 3765 -l 2 --overview-resampling cubic \
   raster/test/regress/loader/SourceOverviewNearAverage.tif public.aerial_example |
@@ -150,13 +158,22 @@ FROM mosaic;</programlisting>
       <varname>GDAL_CACHEMAX</varname> to choose the cache size explicitly,
       budgeting for each parallel loader process (plain values below 100000
       are in MB).</para>
+      <para>If a parallel load fails, new jobs stop and the index is skipped.
+      Running jobs can finish, and their committed rows stay loaded.</para>
       <programlisting language="bash"><![CDATA[
 set -e -o pipefail
 raster2pgsql -p -s 4326 -t auto data/first.tif public.rasters |
   psql -v ON_ERROR_STOP=1 -d gisdb
+
+load_tile() {
+  set -o pipefail
+  GDAL_CACHEMAX=512 raster2pgsql -a -Y -s 4326 -t auto "$1" public.rasters |
+    psql -q -v ON_ERROR_STOP=1 -d gisdb
+}
+export -f load_tile
 find data -name '*.tif' -type f -print0 |
-  parallel -0 --eta --halt soon,fail=1 --jobs 4 \
-    'GDAL_CACHEMAX=512 raster2pgsql -a -Y -s 4326 -t auto {} public.rasters | psql -q -v ON_ERROR_STOP=1 -d gisdb'
+  PARALLEL_SHELL=bash parallel -0 --halt soon,fail=1 --jobs 4 load_tile
+
 psql -v ON_ERROR_STOP=1 -d gisdb <<'SQL'
 CREATE INDEX rasters_rast_idx ON public.rasters USING gist(ST_ConvexHull(rast));
 ANALYZE public.rasters;
@@ -616,8 +633,14 @@ SQL
                   <term><option>-Y, --copy [MAX_ROWS_PER_COPY]</option></term>
                   <listitem>
                     <para>
-                      Use copy statements instead of insert statements.  Optionally specify <varname>max_rows_per_copy</varname>;
-                      default 50 when not specified.</para>
+                      Use <command>COPY</command> instead of <command>INSERT</command>.
+                      The default is 50 tiles per statement. Use
+                      <command>psql</command> with <option>-v ON_ERROR_STOP=1</option>
+                      to stop loading after a statement error. After a timeout,
+                      <command>psql</command> can still read the rest of the current
+                      batch before stopping. A smaller batch limits this work
+                      at the cost of more statements. For example, <option>-Y 1</option>
+                      sends one tile per statement.</para>
                   </listitem>
                 </varlistentry>
 

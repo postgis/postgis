@@ -51,6 +51,20 @@ test_ascii_casefold_preserves_multibyte_trail(void)
 }
 
 static void
+test_raster_basename(void)
+{
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("tile.tif"), "tile.tif");
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("/tile.tif"), "tile.tif");
+#ifdef _WIN32
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("C:\\tiles/more\\a.tif"), "a.tif");
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("C:\\tiles/a.tif"), "a.tif");
+#else
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("/tiles/a\\b.tif"), "a\\b.tif");
+	CU_ASSERT_STRING_EQUAL(rtloader_basename("bostonaerials2008\\tile.jpg"), "bostonaerials2008\\tile.jpg");
+#endif
+}
+
+static void
 test_rgb_to_hsv(void)
 {
 	double rgb[3] = {0, 0, 0};
@@ -225,6 +239,7 @@ misc_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("misc", NULL, NULL);
 	PG_ADD_TEST(suite, test_rgb_to_hsv);
 	PG_ADD_TEST(suite, test_ascii_casefold_preserves_multibyte_trail);
+	PG_ADD_TEST(suite, test_raster_basename);
 	PG_ADD_TEST(suite, test_hsv_to_rgb);
 	PG_ADD_TEST(suite, test_util_gdal_open);
 	PG_ADD_TEST(suite, test_util_gdal_path_policy);

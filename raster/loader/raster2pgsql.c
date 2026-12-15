@@ -41,6 +41,9 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdarg.h>
+#ifdef POSTGIS_PGSQL_VERSION
+#include <libpq-fe.h>
+#endif
 
 #define xstr(s) str(s)
 #define str(s) #s
@@ -259,6 +262,93 @@ strreplace(const char *str, const char *oldstr, const char *newstr, int *count)
 		*count = found;
 	return result;
 }
+
+/* SQL uses the client's encoding for filenames and identifiers. A trail
+ * byte can look like a backslash without being a separate character. */
+static size_t
+loader_client_char_width(const char *str, int encoding)
+{
+#ifdef POSTGIS_PGSQL_VERSION
+	if ((unsigned char)*str >= 0x80)
+	{
+		int width = PQmblenBounded(str, encoding);
+		return width > 1 ? (size_t)width : 1;
+	}
+#else
+	(void)str;
+	(void)encoding;
+#endif
+	return 1;
+}
+
+static size_t
+escape_char_len(unsigned char ch, size_t width, bool copy)
+{
+	if (copy)
+		return (ch == '\\' || ch == '\t' || ch == '\n' || ch == '\r') ? 2 : width;
+	return (ch == '\\' || ch == '\'') ? 2 : width;
+}
+
+/* Escape a value for COPY text format (copy=true) or E'...' SQL literals
+ * (copy=false), preserving multibyte characters in the client encoding. */
+static char *
+escape_loader_text(const char *str, bool copy)
+{
+	if (!str)
+		return NULL;
+
+#ifdef POSTGIS_PGSQL_VERSION
+	int encoding = PQenv2encoding();
+#else
+	int encoding = 0;
+#endif
+	size_t len = 1;
+	for (const char *src = str; *src;)
+	{
+		size_t width = loader_client_char_width(src, encoding);
+		size_t add = escape_char_len((unsigned char)*src, width, copy);
+		src += width;
+		if (!rt_util_size_add(&len, add, SIZE_MAX))
+		{
+			rterror(_("Escaped field exceeds maximum size"));
+			return NULL;
+		}
+	}
+
+	char *result = rtalloc(len);
+	if (!result)
+	{
+		rterror(_("Could not allocate escaped field"));
+		return NULL;
+	}
+
+	char *ptr = result;
+	for (const char *src = str; *src;)
+	{
+		size_t width = loader_client_char_width(src, encoding);
+		unsigned char ch = (unsigned char)*src;
+		if (copy && (ch == '\\' || ch == '\t' || ch == '\n' || ch == '\r'))
+		{
+			*ptr++ = '\\';
+			*ptr++ = (ch == '\t') ? 't' : (ch == '\n') ? 'n' : (ch == '\r') ? 'r' : '\\';
+		}
+		else
+		{
+			if (!copy && (ch == '\\' || ch == '\''))
+				*ptr++ = (char)ch;
+			memcpy(ptr, src, width);
+			ptr += width;
+		}
+		src += width;
+	}
+	*ptr = '\0';
+
+	return result;
+}
+
+static char *
+escape_sql_literal(const char *str)
+{ return escape_loader_text(str, false); }
 
 /* split a string based on a delimiter */
 static char **
@@ -1494,7 +1584,11 @@ dump_stringbuffer(STRINGBUFFER *buffer)
 
 	for (i = 0; i < buffer->length; i++)
 	{
-		printf("%s\n", buffer->line[i]);
+		if (printf("%s\n", buffer->line[i]) < 0)
+		{
+			rterror(_("Could not write SQL output"));
+			exit(1);
+		}
 	}
 }
 
@@ -1609,6 +1703,73 @@ static int
 sql_transform_srid(const RTLOADERCFG *config)
 { return config->warp ? SRID_UNKNOWN : config->out_srid; }
 
+static bool
+write_copy_rows(const char *schema,
+		const char *table,
+		const char *columns,
+		const char *values,
+		STRINGBUFFER *tileset,
+		STRINGBUFFER *buffer,
+		const char **error)
+{
+	char *sql = rtloader_alloc_sprintf("COPY %s%s (%s) FROM stdin;", schema, table, columns);
+	if (!sql || !append_sql_to_buffer(buffer, sql))
+	{
+		if (sql)
+			rtdealloc(sql);
+		return false;
+	}
+
+	/* Write the COPY header first, then stream each tile and its metadata
+	 * without allocating a second copy of the encoded tile. */
+	flush_stringbuffer(buffer);
+	bool success = true;
+	for (uint32_t x = 0; x < tileset->length && success; x++)
+	{
+		const char *tile = tileset->line[x];
+		int written = values[0] ? printf("%s%s\n", tile, values) : puts(tile);
+		success = written >= 0;
+	}
+	success = success && puts("\\.") != EOF;
+	if (!success)
+		*error = _("Could not write COPY data");
+	return success;
+}
+
+static bool
+write_insert_rows(const char *schema,
+		  const char *table,
+		  const char *columns,
+		  const char *values,
+		  int out_srid,
+		  STRINGBUFFER *tileset,
+		  STRINGBUFFER *buffer)
+{
+	for (uint32_t x = 0; x < tileset->length; x++)
+	{
+		const char *tile = tileset->line[x];
+		char *sql =
+		    out_srid != SRID_UNKNOWN
+			? rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
+						 schema,
+						 table,
+						 columns,
+						 tile,
+						 out_srid,
+						 values)
+			: rtloader_alloc_sprintf(
+			      "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
+
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+		{
+			if (sql)
+				rtdealloc(sql);
+			return false;
+		}
+	}
+	return true;
+}
+
 static int
 insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
 {
@@ -1620,8 +1781,8 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 	char *escaped = NULL;
 	char *columns = NULL;
 	char *fields = NULL;
-	const char *values;
-	int ok = 0;
+	const char *error = NULL;
+	bool success = false;
 
 	/* Use the input position, not a tile counter. All COPY batches, base
 	 * tiles and overviews share the same ID for a given input. */
@@ -1635,69 +1796,34 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 					 filename ? "," : "",
 					 filename ? config->file_column_name : "",
 					 config->file_id_enabled ? ",\"file_id\"" : "");
-	if (!columns)
-		goto cleanup;
 
-	if (filename)
+	if (columns && filename)
 	{
-		escaped = copy ? strreplace(filename, "\t", "\\t", NULL) : strreplace(filename, "'", "''", NULL);
-		if (!escaped)
-			goto cleanup;
-		fields = copy ? rtloader_alloc_sprintf("\t%s%s", escaped, id)
-			      : rtloader_alloc_sprintf(",'%s'%s", escaped, id);
-		if (!fields)
-			goto cleanup;
-	}
-	values = fields ? fields : id;
-
-	if (copy)
-	{
-		char *sql = rtloader_alloc_sprintf("COPY %s%s (%s) FROM stdin;", schema, table, columns);
-		if (!sql || !append_sql_to_buffer(buffer, sql))
-			goto cleanup;
-	}
-
-	for (uint32_t x = 0; x < tileset->length; x++)
-	{
-		const char *tile = tileset->line[x];
-		char *sql;
-
-		if (copy)
-			sql = rtloader_alloc_sprintf("%s%s", tile, values);
-		else if (out_srid != SRID_UNKNOWN)
-			sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
-						     schema,
-						     table,
-						     columns,
-						     tile,
-						     out_srid,
-						     values);
+		escaped = escape_loader_text(filename, copy);
+		if (escaped)
+			fields = copy ? rtloader_alloc_sprintf("\t%s%s", escaped, id)
+				      : rtloader_alloc_sprintf(",E'%s'%s", escaped, id);
 		else
-			sql = rtloader_alloc_sprintf(
-			    "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
-
-		if (!sql || !append_sql_to_buffer(buffer, sql))
-			goto cleanup;
+			error = "";
 	}
 
-	if (copy)
+	if (columns && (!filename || fields))
 	{
-		char *end = rtloader_alloc_sprintf("\\.");
-		if (!end || !append_sql_to_buffer(buffer, end))
-			goto cleanup;
+		const char *values = fields ? fields : id;
+		success = copy ? write_copy_rows(schema, table, columns, values, tileset, buffer, &error)
+			       : write_insert_rows(schema, table, columns, values, out_srid, tileset, buffer);
 	}
-	ok = 1;
 
-cleanup:
+	if (!success && (!error || error[0]))
+		rterror("%s", error ? error : _("Could not allocate memory for raster rows"));
+
 	if (fields)
 		rtdealloc(fields);
 	if (escaped)
 		rtdealloc(escaped);
 	if (columns)
 		rtdealloc(columns);
-	if (!ok)
-		rterror(_("Could not allocate memory for raster rows"));
-	return ok;
+	return success;
 }
 
 static int
@@ -1876,20 +2002,6 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 	return 1;
 }
 
-/* Escape the contents of an E'...' literal independently of server settings. */
-static char *
-escape_sql_literal(const char *str)
-{
-	char *escaped = strreplace(str, "\\", "\\\\", NULL);
-	char *quoted;
-	if (!escaped)
-		return NULL;
-
-	quoted = strreplace(escaped, "'", "''", NULL);
-	rtdealloc(escaped);
-	return quoted;
-}
-
 /* An append or CREATE IF NOT EXISTS can leave an existing table populated
  * even when this run emitted no tiles. Test it in a separate statement:
  * a WHERE EXISTS on the constraint call itself keeps the table open and
@@ -1920,7 +2032,6 @@ constraint_block(char *command, const char *schema, const char *check_table)
 	rtdealloc(quoted);
 	return sql;
 }
-
 static int
 add_raster_constraints(const char *schema,
 		       const char *table,
@@ -4397,45 +4508,27 @@ main(int argc, char **argv)
 	}
 
 	/* process each file for just the filename */
-	config->rt_filename = (char **)rtalloc(sizeof(char *) * config->rt_file_count);
-	if (config->rt_filename == NULL)
+	config->rt_filename = rtalloc(sizeof(*config->rt_filename) * config->rt_file_count);
+	if (!config->rt_filename)
 	{
 		rterror(_("Could not allocate memory for cleaned raster filenames"));
 		rtdealloc_config(config);
 		exit(1);
 	}
-	for (i = 0; i < config->rt_file_count; i++)
+	memset(config->rt_filename, 0, sizeof(*config->rt_filename) * config->rt_file_count);
+	for (uint32_t j = 0; j < config->rt_file_count; j++)
 	{
-		char *file;
-		char *ptr;
+		const char *base = rtloader_basename(config->rt_file[j]);
+		size_t len = strlen(base) + 1;
 
-		file = rtalloc(sizeof(char) * (strlen(config->rt_file[i]) + 1));
-		if (file == NULL)
+		config->rt_filename[j] = rtalloc(len);
+		if (!config->rt_filename[j])
 		{
 			rterror(_("Could not allocate memory for cleaned raster filename"));
 			rtdealloc_config(config);
 			exit(1);
 		}
-		strcpy(file, config->rt_file[i]);
-
-		for (ptr = file + strlen(file); ptr > file; ptr--)
-		{
-			if (*ptr == '/' || *ptr == '\\')
-			{
-				ptr++;
-				break;
-			}
-		}
-
-		config->rt_filename[i] = rtalloc(sizeof(char) * (strlen(ptr) + 1));
-		if (config->rt_filename[i] == NULL)
-		{
-			rterror(_("Could not allocate memory for cleaned raster filename"));
-			rtdealloc_config(config);
-			exit(1);
-		}
-		strcpy(config->rt_filename[i], ptr);
-		rtdealloc(file);
+		memcpy(config->rt_filename[j], base, len);
 	}
 
 	/****************************************************************************
@@ -4746,6 +4839,14 @@ main(int argc, char **argv)
 	}
 
 	flush_stringbuffer(buffer);
+
+	if (fflush(stdout) == EOF || ferror(stdout))
+	{
+		rterror(_("Could not flush SQL output"));
+		rtdealloc_stringbuffer(buffer, 1);
+		rtdealloc_config(config);
+		return 1;
+	}
 
 	rtdealloc_stringbuffer(buffer, 1);
 	rtdealloc_config(config);
