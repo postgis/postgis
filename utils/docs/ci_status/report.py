@@ -314,6 +314,35 @@ def github_rate_limit_error(exc):
     return isinstance(message, str) and message.startswith("API rate limit exceeded")
 
 
+def github_run_identity(run):
+    return (
+        run.get("created_at"),
+        run.get("workflow_id"),
+        run.get("path"),
+        run.get("event"),
+        (run.get("head_repository") or {}).get("full_name"),
+        run.get("head_branch"),
+        run.get("head_sha"),
+    )
+
+
+def latest_github_run(runs):
+    if not runs:
+        return None
+    first = runs[0]
+    identity = github_run_identity(first)
+    if not all(identity) or not isinstance(first.get("run_number"), int):
+        return first
+
+    # GitHub can return same-second runs of one workflow out of run-number
+    # order. Break that tie independently of status and keep the same revision.
+    return max(
+        (run for run in runs if isinstance(run.get("run_number"), int)
+         and github_run_identity(run) == identity),
+        key=lambda run: run["run_number"],
+    )
+
+
 def github_actions_check(check, branch, timeout, cached_result=None):
     workflow = check["workflow"]
     repo = check.get("repo", "postgis/postgis")
@@ -343,8 +372,13 @@ def github_actions_check(check, branch, timeout, cached_result=None):
                 url=github_workflow_url(repo, workflow, branch),
             )
 
-    current = runs[0]
-    previous = next((run for run in runs[1:] if run.get("status") == "completed"), None)
+    current = latest_github_run(runs)
+    current_id = current.get("id")
+    previous = latest_github_run([
+        run for run in runs
+        if run.get("status") == "completed" and run is not current
+        and (current_id is None or run.get("id") != current_id)
+    ])
     current_status = normalize_github_status(current)
     result = make_result(
         check,

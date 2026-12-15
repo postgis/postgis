@@ -1,5 +1,6 @@
 import json
 import io
+from itertools import permutations
 import pathlib
 import subprocess
 import sys
@@ -770,6 +771,105 @@ class CIStatusTest(unittest.TestCase):
             "https://api.github.com/repos/postgis/postgis/actions/workflows/ci.yml/runs?branch=master&event=push&per_page=100",
             http_json.call_args.args[0],
         )
+
+    def test_github_actions_orders_same_second_runs_by_run_number(self):
+        check = {"name": "GitHub Actions / FreeBSD", "provider": "github_actions", "workflow": "ci-freebsd.yml"}
+        branch = {"name": "stable-3.7", "label": "3.7"}
+        first = {
+            "created_at": "2026-12-14T12:20:54Z",
+            "workflow_id": 291379921,
+            "path": ".github/workflows/ci-freebsd.yml",
+            "event": "push",
+            "head_repository": {"full_name": "postgis/postgis"},
+            "head_branch": branch["name"],
+            "head_sha": "a" * 40,
+            "run_number": 4104,
+            "status": "completed",
+            "conclusion": "cancelled",
+            "html_url": "https://github.example.test/actions/runs/49284916848",
+        }
+        newest = dict(first, run_number=4105, html_url="https://github.example.test/actions/runs/49284916918")
+        for status, conclusion, expected in (
+            ("completed", "success", CI_STATUS.SUCCESS),
+            ("queued", None, CI_STATUS.IN_PROGRESS),
+            ("completed", "failure", CI_STATUS.FAILURE),
+            ("completed", "cancelled", CI_STATUS.UNKNOWN),
+        ):
+            run = dict(newest, status=status, conclusion=conclusion)
+            older_success = dict(first, run_number=4103, conclusion="success")
+            for runs in ([first, older_success, run], [run, first, older_success], [older_success, run, first]):
+                with self.subTest(status=status, conclusion=conclusion, leading_run=runs[0]["run_number"]):
+                    with mock.patch.object(CI_STATUS, "http_json", return_value={"workflow_runs": runs}):
+                        result = CI_STATUS.github_actions_check(check, branch, timeout=5)
+                    self.assertEqual(expected, result["status"])
+                    self.assertEqual(newest["html_url"], result["url"])
+                    self.assertEqual(first["head_sha"], result["revision"])
+
+        for key, other_value in (
+            ("created_at", "2026-12-14T12:20:53Z"),
+            ("workflow_id", 291379922),
+            ("path", ".github/workflows/other-jobs.yml"),
+            ("event", "pull_request"),
+            ("head_repository", {"full_name": "fork/postgis"}),
+            ("head_branch", "master"),
+            ("head_sha", "b" * 40),
+        ):
+            unrelated = dict(newest, conclusion="success", **{key: other_value})
+            with self.subTest(different_field=key):
+                with mock.patch.object(CI_STATUS, "http_json", return_value={"workflow_runs": [first, unrelated]}):
+                    result = CI_STATUS.github_actions_check(check, branch, timeout=5)
+                self.assertEqual(CI_STATUS.UNKNOWN, result["status"])
+                self.assertEqual(first["html_url"], result["url"])
+
+    def test_github_actions_orders_previous_completed_runs(self):
+        check = {"name": "GitHub Actions / Linux", "provider": "github_actions", "workflow": "ci.yml"}
+        branch = {"name": "master", "label": "master"}
+        success = {
+            "id": 41,
+            "created_at": "2026-12-14T12:20:54Z",
+            "workflow_id": 42,
+            "path": ".github/workflows/ci.yml",
+            "event": "push",
+            "head_repository": {"full_name": "postgis/postgis"},
+            "head_branch": branch["name"],
+            "head_sha": "a" * 40,
+            "run_number": 4104,
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.example.test/actions/runs/41",
+        }
+        failure = dict(success, id=43, run_number=4105, conclusion="failure",
+                       html_url="https://github.example.test/actions/runs/43")
+        pending = dict(failure, id=44, run_number=4106, run_attempt=2, status="queued", conclusion=None,
+                       html_url="https://github.example.test/actions/runs/44")
+        next_push = dict(pending, id=45, run_number=4107, head_sha="b" * 40,
+                         created_at="2026-12-14T12:21:01Z",
+                         html_url="https://github.example.test/actions/runs/45")
+        unrelated = dict(success, id=46, run_number=4106, head_sha="c" * 40,
+                         html_url="https://github.example.test/actions/runs/46")
+        completed_attempt = dict(pending, run_attempt=1, status="completed", conclusion="success")
+        histories = [
+            *permutations((success, failure, pending)),
+            (next_push, success, failure),
+            (next_push, failure, success),
+            (next_push, success, unrelated, failure),
+            (pending, completed_attempt, success, failure),
+        ]
+        for runs in histories:
+            with self.subTest(runs=[(run["id"], run["status"], run["head_sha"][0]) for run in runs]):
+                current = next(run for run in runs if run["status"] == "queued")
+                with mock.patch.object(CI_STATUS, "http_json", return_value={"workflow_runs": runs}):
+                    result = CI_STATUS.github_actions_check(check, branch, timeout=5)
+                self.assertEqual(CI_STATUS.IN_PROGRESS, result["status"])
+                self.assertEqual(current["html_url"], result["url"])
+                self.assertEqual(current["head_sha"], result["revision"])
+                self.assertEqual(CI_STATUS.FAILURE, result["previous_completed_status"])
+                self.assertEqual(failure["html_url"], result["previous_completed_url"])
+                self.assertEqual(failure["head_sha"], result["previous_completed_revision"])
+
+        with mock.patch.object(CI_STATUS, "http_json", return_value={"workflow_runs": [pending, completed_attempt]}):
+            result = CI_STATUS.github_actions_check(check, branch, timeout=5)
+        self.assertNotIn("previous_completed_status", result)
 
     def test_github_actions_rate_limit_uses_exact_head_cached_result(self):
         check_config = {
