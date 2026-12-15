@@ -1085,8 +1085,8 @@ FROM data;</programlisting>
             will not be in the resulting geometry. If resulting geometry have too few vertex points left for its geometry type an empty
             geometry will be returned. In a geometry collection
             geometries without enough points will just be left out silently.</para>
-        <para>This function is mainly intended to be used in conjunction with ST_SetEffectiveArea. ST_EffectiveArea sets the effective area
-            of a vertex in its m-value. With ST_FilterByM it then is possible to get a simplified version of the geometry without any calculations, just by filtering</para>
+        <para>Use this function with <xref linkend="ST_SetEffectiveArea"/> to simplify
+            a geometry by filtering its previously calculated effective areas.</para>
 
         <note><para>There is a difference in what ST_SimplifyVW returns when not enough points meet the criteria compared to ST_FilterByM.
                 ST_SimplifyVW returns the geometry with enough points while ST_FilterByM returns an empty geometry</para></note>
@@ -2667,7 +2667,8 @@ FROM letters;</programlisting>
           <para>
             The function can be called with any kind of geometry (including GeometryCollections),
             but only line and polygon elements are simplified.
-            Endpoints of linear geometry are preserved.
+            Endpoints of linear geometry are preserved. Polygon rings are closed at
+            the first surviving vertex, which may differ from the input start point.
             </para>
 
         <note><para>The returned geometry may lose its simplicity (see <xref linkend="ST_IsSimple"/>),
@@ -2744,6 +2745,11 @@ SELECT ST_SimplifyVW(geom, 30) simplified
             </para><para>
             This function can be used for server-side simplification when a threshold is specified.  Another option is to use a threshold value of zero.
             In this case, the full geometry will be returned with effective areas as M-values, which can be used by the client to simplify very quickly.
+            </para><para>
+            Effective areas on polygon rings are computed cyclically, including the
+            input start point. A measured ring starts and ends at a vertex with the
+            greatest stored measure so it stays closed when filtered by a minimum
+            measure.
             </para><para>
             Will actually do something only with
             (multi)lines and (multi)polygons but you can safely call it with
