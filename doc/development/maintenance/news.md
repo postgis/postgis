@@ -37,6 +37,27 @@ For a reported security fix, use
 the patch, credit the reporter only. Add missing people to Individual
 Contributors and organizations to Corporate Sponsors.
 
+If a change makes an `IMMUTABLE` function return different results for the same
+inputs, or changes how an operator class computes index keys such as bounding
+boxes, tell users in `NEWS` to run `REINDEX` on the affected indexes after
+upgrading. Name the affected functions or operator classes and say which indexes
+to rebuild, including expression indexes and partial indexes whose predicates
+use a changed function.
+
+Describe the order of any additional repairs. Recompute stale values in base
+tables before the final rebuild of indexes on those values. Use current access
+paths for repairs that read the table, rebuilding affected indexes first where
+needed. Finish all table and index repairs, including any constraint validation
+and partition row movement, before refreshing dependent materialized views.
+Refresh each materialized view after the views it depends on.
+
+For example, `NEWS` tells users which indexes to rebuild for the GiST `@` fix.
+
+```text
+ - GT-922, GH-1196, GiST @ scans keep EMPTY rows; REINDEX geometry GiST indexes
+          to apply (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)
+```
+
 ## Place
 
 During development, use the top unreleased section and its existing category.
