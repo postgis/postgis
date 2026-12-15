@@ -252,6 +252,34 @@ SELECT 'kml_11', ST_AsEWKT(ST_GeomFromKML(ST_AsKML(ST_AsEWKT('SRID=4326;MULTIPOL
 -- Multipolygon - 3D
 SELECT 'kml_12', ST_AsEWKT(ST_GeomFromKML(ST_AsKML(ST_AsEWKT('SRID=4326;MULTIPOLYGON(((1 2 3,4 5 6,7 8 9,1 2 3)),((10 11 12,13 14 15,16 17 18,10 11 12)))'))));
 
+-- KML round-trips the faces as a MultiPolygon while preserving Z and holes.
+WITH surface(g) AS (
+    VALUES ('SRID=4326;POLYHEDRALSURFACE Z (((0 0 5,2 0 5,2 2 5,0 2 5,0 0 5),(0.5 0.5 5,1 0.5 5,1 1 5,0.5 0.5 5)),((2 0 5,4 0 5,4 0 10,2 0 10,2 0 5)))'::geometry)
+), roundtrip(g) AS (
+    SELECT ST_GeomFromKML(ST_AsKML(g)) FROM surface
+)
+SELECT 'kml_polyhedral_roundtrip', ST_GeometryType(g), ST_NumGeometries(g), ST_NDims(g),
+       ST_NumInteriorRings(ST_GeometryN(g, 1)), ST_AsEWKT(g)
+FROM roundtrip;
+
+-- ISO WKB can carry empty patches before, between and after real faces.
+-- WKT cannot express these mixed surfaces.
+WITH patches(dim, header, empty_patch, a, b) AS (
+    VALUES ('xy', '010f00000005000000', 'POLYGON EMPTY'::geometry,
+            'POLYGON((0 0,1 0,0 1,0 0))'::geometry, 'POLYGON((1 0,1 1,0 1,1 0))'::geometry),
+           ('xyz', '01f703000005000000', 'POLYGON Z EMPTY'::geometry,
+            'POLYGON Z ((0 0 2,1 0 2,0 1 3,0 0 2))'::geometry, 'POLYGON Z ((1 0 2,1 1 3,0 1 3,1 0 2))'::geometry)
+), surfaces AS (
+    SELECT dim, ST_GeomFromWKB(decode(header, 'hex') ||
+        ST_AsBinary(empty_patch) || ST_AsBinary(a) || ST_AsBinary(empty_patch) ||
+        ST_AsBinary(b) || ST_AsBinary(empty_patch), 4326) AS g
+    FROM patches
+)
+SELECT 'kml_empty_patches', dim, ST_NumPatches(g),
+       cardinality(string_to_array(ST_AsKML(g), '<Polygon>')) - 1,
+       ST_AsEWKT(ST_GeomFromKML(ST_AsKML(g)))
+FROM surfaces ORDER BY dim;
+
 --
 -- Double
 --
