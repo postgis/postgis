@@ -71,6 +71,9 @@ ERROR:  Invalid latitude/longitude text
 matched_prose|t
 precise_seconds|2
 minute_boundary|t|t|t
+whole_minute_roundtrip|t|t
+seconds_carry_once|t
+seconds_carry_once|t
 ERROR:  Invalid or ambiguous latitude/longitude text for format
 ERROR:  Invalid or ambiguous latitude/longitude text for format
 ERROR:  Invalid latitude/longitude text
@@ -152,3 +155,4 @@ ERROR:  Invalid latitude/longitude text
 partial_compact|030:0S 045:0W|t|t
 partial_compact|40°030.000S 79°015.000W|t|t
 labelled_padding|POINT(-79.25 -40.5)|POINT(-5.1 -4.05)
+seconds_precision|31-7-30.00000000-N 40-7-30.00000000-E|31-7-30.000000000000-N 40-7-30.000000000000-E|t|t

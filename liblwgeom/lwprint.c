@@ -28,6 +28,7 @@
 #include "lwascii.h"
 
 #include <assert.h>
+#include <float.h>
 #include <locale.h>
 #include <math.h>
 #include <stdio.h>
@@ -746,6 +747,91 @@ lwprint_normalize_latlon(double *lat, double *lon)
 		*lon += 360;
 }
 
+#define WORK_SIZE 1024
+
+/*
+ * Write high-precision seconds by rounding the original coordinate once.
+ * A binary64 fraction times 3600 is still dyadic: multiplying the 53-bit
+ * significand by 225 fits in 64 bits, and the remaining factor is 2^4.
+ */
+static void
+lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int width, int precision, char *output)
+{
+	int exponent;
+	uint64_t numerator = (uint64_t)ldexp(frexp(fraction, &exponent), DBL_MANT_DIG) * 225;
+	unsigned shift = DBL_MANT_DIG - exponent - 4;
+	unsigned whole = shift < 64 ? numerator >> shift : 0;
+	unsigned seconds = whole % 60;
+	char digits[WORK_SIZE];
+	const char *point = localeconv()->decimal_point;
+	size_t point_length = strlen(point);
+	int length;
+
+	/* Store the remainder aligned to the high end of the last limb.
+	 * Each multiplication by 10 shifts out exactly one decimal digit. */
+	uint32_t rem[(2 * DBL_MANT_DIG - DBL_MIN_EXP + 31) / 32] = {0};
+	unsigned limbs = (shift + 31) / 32;
+	unsigned pad = limbs * 32 - shift;
+	if (shift < 64)
+		numerator -= (uint64_t)whole << shift;
+	rem[0] = (uint32_t)(numerator << pad);
+	rem[1] = (uint32_t)(numerator >> (32 - pad));
+	if (pad)
+		rem[2] = (uint32_t)(numerator >> (64 - pad));
+	for (int i = 0; i < precision; i++)
+	{
+		uint64_t digit = 0;
+		for (unsigned j = 0; j < limbs; j++)
+		{
+			digit += (uint64_t)rem[j] * 10;
+			rem[j] = (uint32_t)digit;
+			digit >>= 32;
+		}
+		digits[i] = '0' + digit;
+	}
+
+	/* A half rounds to even, as in the usual nearest printf rounding. */
+	if (rem[limbs - 1] >= UINT32_C(0x80000000))
+	{
+		uint32_t tail = rem[limbs - 1] & UINT32_C(0x7fffffff);
+		int i = precision - 1;
+
+		for (unsigned j = 0; j + 1 < limbs && !tail; j++)
+			tail = rem[j];
+		if (tail || ((digits[i] - '0') & 1))
+		{
+			for (; i >= 0 && digits[i] == '9'; i--)
+				digits[i] = '0';
+			if (i >= 0)
+				digits[i]++;
+			else
+				seconds++;
+		}
+	}
+
+	*minutes = whole / 60;
+	if (seconds == 60)
+	{
+		seconds = 0;
+		if (++*minutes == 60)
+		{
+			*degrees += 1;
+			*minutes = 0;
+		}
+	}
+
+	/* printf's field width covers the decimal point and fractional digits. */
+	width -= precision + (int)point_length;
+	length = snprintf(output, WORK_SIZE, "%*u%s", width > 0 ? width : 0, seconds, point);
+	if (length < 0 || length + precision >= WORK_SIZE)
+	{
+		lwerror("Bad format, seconds (SS.SSS) number of digits was greater than our working limit.");
+		return;
+	}
+	memcpy(output + length, digits, precision);
+	output[length + precision] = '\0';
+}
+
 /* Converts a single double to DMS given the specified DMS format string.
  * Symbols are specified since N/S or E/W are the only differences when printing
  * lat vs. lon.  They are only used if the "C" (compass dir) token appears in the
@@ -761,7 +847,6 @@ lwdouble_to_dms(double val,
 	/* 3 numbers, 1 sign or compass dir, and 5 possible strings (degree signs, spaces, misc text, etc) between or
 	 * around them.*/
 #define NUM_PIECES 9
-#define WORK_SIZE 1024
 	char pieces[NUM_PIECES][WORK_SIZE];
 	int current_piece = 0;
 	int is_negative = 0;
@@ -769,6 +854,7 @@ lwdouble_to_dms(double val,
 	double degrees = 0.0;
 	double minutes = 0.0;
 	double seconds = 0.0;
+	bool precise_seconds = false;
 
 	int compass_dir_piece = -1;
 
@@ -789,8 +875,6 @@ lwdouble_to_dms(double val,
 	int sec_has_decpoint = 0;
 	int sec_dec_digits = 0;
 	int sec_piece = -1;
-
-	int round_pow = 0;
 
 	int format_length = ((NULL == format) ? 0 : strlen(format));
 
@@ -1006,11 +1090,13 @@ lwdouble_to_dms(double val,
 		val *= -1;
 		is_negative = 1;
 	}
+	double fraction = 0;
 	degrees = val;
 	if (min_digits > 0)
 	{
 		/* Break degrees to integer and use fraction for minutes */
-		minutes = modf(val, &degrees) * 60;
+		fraction = modf(val, &degrees);
+		minutes = fraction * 60;
 	}
 	if (sec_digits > 0)
 	{
@@ -1018,35 +1104,33 @@ lwdouble_to_dms(double val,
 		{
 			lwerror("Bad format, cannot include seconds (SS.SSS) without including minutes (MM.MMM).");
 		}
+		if (sec_digits + sec_dec_digits + 2 > WORK_SIZE)
+			lwerror("Bad format, seconds (SS.SSS) number of digits was greater than our working limit.");
 		seconds = modf(minutes, &minutes) * 60;
-		/* Keep ST_AsLatLonText stable for expression indexes. During
-		 * input validation the fields already include any carry. In
-		 * particular, whole minutes may not survive a conversion to
-		 * decimal degrees and back at high seconds precision. */
-		/* A printed 60 is valid only if the original formatter leaves
-		 * it uncarried at this precision. Use its actual carry rule. */
-		if (template_parts && template_parts[2] != 60)
+		/* At high precision a whole minute may not survive conversion
+		 * to decimal degrees and back. Preserve explicit zero seconds
+		 * when validating the supplied template fields. */
+		if (template_parts && val != 0 && template_parts[2] == 0 && template_parts[1] < 60 &&
+		    template_parts[1] == floor(template_parts[1]) && template_parts[0] == floor(template_parts[0]))
 		{
-			if (val != 0 && template_parts[2] == 0 && template_parts[1] < 60 &&
-			    template_parts[1] == floor(template_parts[1]) &&
-			    template_parts[0] == floor(template_parts[0]))
-			{
-				degrees = template_parts[0];
-				minutes = template_parts[1];
-				seconds = 0;
-			}
+			degrees = template_parts[0];
+			minutes = template_parts[1];
+			seconds = 0;
 		}
-		else if (sec_piece >= 0)
+		else if (sec_dec_digits >= 8 && val > 0 && isfinite(val))
 		{
-			/* See if the formatted seconds round up to 60. If so, increment minutes and reset seconds. */
-			round_pow = pow(10, sec_dec_digits);
-			if (lround(seconds * round_pow) >= 60 * round_pow)
+			lwlatlon_precise_seconds(
+			    fraction, &degrees, &minutes, sec_digits, sec_dec_digits, pieces[sec_piece]);
+			precise_seconds = true;
+		}
+		else if (sec_dec_digits < 8 && (!template_parts || template_parts[2] == 60))
+		{
+			/* Preserve legacy rounding at the lower precisions. */
+			double scale = pow(10.0, sec_dec_digits);
+			if (round(seconds * scale) >= 60 * scale)
 			{
-				minutes += 1;
 				seconds = 0;
-				/* See if the formatted minutes round up to 60. If so, increment degrees and reset
-				 * seconds. */
-				if (lround(minutes * round_pow) >= 60 * round_pow)
+				if (++minutes >= 60)
 				{
 					degrees += 1;
 					minutes = 0;
@@ -1084,15 +1168,8 @@ lwdouble_to_dms(double val,
 		}
 		snprintf(pieces[min_piece], WORK_SIZE, "%*.*f", min_digits, min_dec_digits, minutes);
 	}
-	if (sec_piece >= 0)
-	{
-		/* Format the seconds into their string piece. */
-		if (sec_digits + sec_dec_digits + 2 > WORK_SIZE)
-		{
-			lwerror("Bad format, seconds (SS.SSS) number of digits was greater than our working limit.");
-		}
+	if (sec_piece >= 0 && !precise_seconds)
 		snprintf(pieces[sec_piece], WORK_SIZE, "%*.*f", sec_digits, sec_dec_digits, seconds);
-	}
 
 	/* Allocate space for the result.  Leave plenty of room for excess digits, negative sign, etc.*/
 	result = (char *)lwalloc(format_length + WORK_SIZE);
@@ -1116,6 +1193,7 @@ typedef struct {
 	size_t input_len;
 	LATLON_AXIS axis;
 	double parts[3];
+	size_t seconds_decimals;
 	bool negative;
 	char dir;
 	bool found;
@@ -1148,6 +1226,11 @@ lwlatlon_template_match(LATLON_TEMPLATE *state, const char *format, const char *
 		double d = state->parts[0], m = state->parts[1], s = state->parts[2];
 		double limit = state->axis == LATLON_AXIS_LAT ? 90 : 180;
 		double value = lwlatlon_degrees(d, m, s);
+		/* For a high-precision whole minute, round the complete
+		 * coordinate once, as the intermediate division can move the
+		 * result past the formatter's zero-seconds interval. */
+		if (state->seconds_decimals >= 8 && s == 0 && m < 60 && m == floor(m) && d == floor(d))
+			value = (60 * d + m) / 60;
 		if (m > 60 || (m == 60 && s != 0) || s > 60 || value > limit)
 			return;
 		if (value > 0 && (state->negative || state->dir == 'S' || state->dir == 'W'))
@@ -1224,6 +1307,8 @@ lwlatlon_template_match(LATLON_TEMPLATE *state, const char *format, const char *
 				decimals++;
 			format++;
 		}
+		if (part == 2)
+			state->seconds_decimals = decimals;
 		while (*input == ' ')
 			input++;
 		bool negative = false;
