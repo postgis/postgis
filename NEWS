@@ -3,6 +3,8 @@ PostGIS 3.7.1dev
 
 * Bug Fixes *
 
+ - GT-1386, [geometry] Accept a zero distance in the ST_ClusterWithin
+          aggregate (Darafei Praliaskouski)
  - GT-1332, [topology] Allow extension upgrades through pgextwlist
           (Darafei Praliaskouski)
  - #6142, GT-1109, GT-1453, [topology] Preserve TopoGeometry carrier values,

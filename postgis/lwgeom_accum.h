@@ -37,6 +37,7 @@ typedef struct CollectionBuildState
 {
 	List *geoms;  /* collected geometries */
 	Datum data[CollectionBuildStateDataSize];
+	bool dataIsNull[CollectionBuildStateDataSize];
 	Oid geomOid;
 	float8 gridSize;
 } CollectionBuildState;
