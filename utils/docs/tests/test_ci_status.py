@@ -1215,6 +1215,108 @@ class CIStatusTest(unittest.TestCase):
         self.assertEqual(current_revision, result["revision"])
         self.assertEqual("queued item 108746: Build #8,030 is already in progress", result["message"])
 
+    def test_jenkins_reports_exact_head_queue_ahead_of_stale_running_build(self):
+        branch = {"name": "master", "label": "master"}
+        check_config = {
+            "name": "Jenkins / Make Dist",
+            "provider": "jenkins",
+            "job_url": "https://ci.example.test/view/PostGIS/job/PostGIS_Make_Dist/label=debbie/",
+            "branch_parameter": "reference",
+        }
+        config = {
+            "branches": [branch],
+            "checks": [check_config],
+            "cache_head_remote": "https://example.test/postgis.git",
+        }
+        head, older, stale = "a" * 40, "b" * 40, "c" * 40
+
+        def parameters(revision, ref="master"):
+            return [{"parameters": [
+                {"name": "reference", "value": f"refs/heads/{ref}"},
+                {"name": "after", "value": revision},
+            ]}]
+
+        queued = {
+            "id": 142545,
+            "task": {"url": "https://ci.example.test/job/PostGIS_Make_Dist/"},
+            "inQueueSince": 1797319501381,
+            "actions": parameters(head),
+            "why": "Build #8,701 is already in progress",
+        }
+        other_branch = dict(queued, id=142546, actions=parameters(head, "stable-3.7"))
+        off_head_queue = dict(queued, id=142547, actions=parameters(older), inQueueSince=1797319501382)
+        running = {
+            "number": 8701, "url": check_config["job_url"] + "8701/", "building": True,
+            "actions": parameters(stale),
+        }
+        completed = {
+            "number": 8700, "url": check_config["job_url"] + "8700/", "result": "SUCCESS",
+            "actions": parameters(older),
+        }
+        cutoff = CI_STATUS.dt.datetime.fromtimestamp(1797319800, CI_STATUS.dt.timezone.utc)
+
+        def collect(items, build, heads=None, cache=None):
+            with (
+                mock.patch.object(CI_STATUS, "resolve_cache_heads", return_value=heads or {}),
+                mock.patch.object(CI_STATUS, "utc_now", return_value=cutoff),
+                mock.patch.object(CI_STATUS, "jenkins_queue_items", return_value=items),
+                mock.patch.object(CI_STATUS, "jenkins_builds", return_value=[build, completed]),
+                mock.patch.object(CI_STATUS, "jenkins_matrix_details", return_value=None),
+                mock.patch.object(CI_STATUS, "git_commit_distance", side_effect=lambda rev, ref: 0 if rev == older else 110),
+            ):
+                return CI_STATUS.collect_status(config, cache=cache)["branches"][0]["checks"][0]
+
+        heads = {"master": head}
+        result = collect([queued, off_head_queue, other_branch], running, heads)
+        self.assertEqual(CI_STATUS.IN_PROGRESS, result["status"])
+        self.assertEqual("Queued", result["status_label"])
+        self.assertEqual(head, result["revision"])
+        self.assertIn("queued item 142545", result["message"])
+        self.assertEqual(completed["url"], result["previous_completed_url"])
+
+        for items, exact in (([off_head_queue, other_branch], heads), ([queued], {})):
+            with self.subTest(exact=exact):
+                result = collect(items, running, exact)
+                self.assertEqual(CI_STATUS.UNKNOWN, result["status"])
+                self.assertEqual("Stale running", result["status_label"])
+                self.assertEqual(running["url"], result["url"])
+
+        result = collect([queued], dict(running, actions=parameters(head)), heads)
+        self.assertEqual(CI_STATUS.IN_PROGRESS, result["status"])
+        self.assertEqual(running["url"], result["url"])
+        self.assertNotIn("status_label", result)
+
+        missing_sha = dict(queued, actions=parameters(""))
+        self.assertEqual(running["url"], collect([missing_sha], running, heads)["url"])
+
+        head_build = dict(completed, number=8702, url=check_config["job_url"] + "8702/", actions=parameters(head))
+        cached_pass = CI_STATUS.make_result(
+            check_config, branch, CI_STATUS.SUCCESS, url=head_build["url"] + "old/", revision=head,
+        )
+        cache = CI_STATUS.index_status_cache({"branches": [{"name": "master", "checks": [cached_pass]}]})
+        for conclusion, status in (("SUCCESS", CI_STATUS.SUCCESS), ("FAILURE", CI_STATUS.FAILURE)):
+            build = dict(head_build, result=conclusion)
+            for items in ([], [off_head_queue, other_branch], [missing_sha]):
+                with self.subTest(conclusion=conclusion, queued=items):
+                    result = collect(items, build, heads, cache)
+                    self.assertEqual(status, result["status"])
+                    self.assertEqual(head_build["url"], result["url"])
+                    self.assertNotIn("cached", result)
+
+            rerun = collect([off_head_queue, queued], build, heads, cache)
+            self.assertEqual(CI_STATUS.IN_PROGRESS, rerun["status"])
+            self.assertEqual(head, rerun["revision"])
+            self.assertEqual(status, rerun["previous_completed_status"])
+            self.assertEqual(head_build["url"], rerun["previous_completed_url"])
+
+        for items, build, known in (
+            ([off_head_queue], head_build, {}),
+            ([off_head_queue], completed, heads),
+        ):
+            result = collect(items, build, known)
+            self.assertIn("queued item 142547", result["message"])
+            self.assertEqual(build["url"], result["previous_completed_url"])
+
     def test_jenkins_old_queue_item_is_labeled_stale(self):
         queued = {
             "id": 108746,

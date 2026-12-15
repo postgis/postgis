@@ -985,15 +985,14 @@ def jenkins_queued_status_label(item):
     return "Queued"
 
 
-def jenkins_queue_item_rank(item, branch):
+def jenkins_queue_item_rank(item, branch, exact_head=None):
     revision = queued_jenkins_revision(item)
-    is_current = False
-    if revision:
-        for ref in branch_compare_refs(branch):
-            distance = git_commit_distance(revision, ref)
-            if distance == 0:
-                is_current = True
-                break
+    if exact_head:
+        is_current = bool(revision and revision.lower() == exact_head.lower())
+    else:
+        is_current = bool(revision and any(
+            git_commit_distance(revision, ref) == 0 for ref in branch_compare_refs(branch)
+        ))
     return (
         0 if is_current else 1,
         -(item.get("inQueueSince") or 0),
@@ -1001,7 +1000,7 @@ def jenkins_queue_item_rank(item, branch):
     )
 
 
-def jenkins_queued_check(check, branch, job_url, timeout):
+def jenkins_queued_check(check, branch, job_url, timeout, exact_head=None):
     if not check.get("branch_parameter"):
         return None
     try:
@@ -1013,8 +1012,7 @@ def jenkins_queued_check(check, branch, job_url, timeout):
         return None
     if not queued:
         return None
-    item = sorted(queued, key=lambda value: jenkins_queue_item_rank(value, branch))[0]
-    params = jenkins_parameters(item)
+    item = min(queued, key=lambda value: jenkins_queue_item_rank(value, branch, exact_head))
     message = f"queued item {item.get('id')}"
     if item.get("why"):
         message = f"{message}: {item['why']}"
@@ -1024,7 +1022,7 @@ def jenkins_queued_check(check, branch, job_url, timeout):
         IN_PROGRESS,
         url=job_url,
         debug_url=jenkins_queue_url(job_url),
-        revision=params.get("after") or params.get("BRANCH"),
+        revision=queued_jenkins_revision(item),
         completed_at=item.get("inQueueSince"),
         message=message,
         status_label=jenkins_queued_status_label(item),
@@ -1316,9 +1314,9 @@ def jenkins_badge_check(check, branch, job_url, timeout, api_error=None):
     )
 
 
-def jenkins_check(check, branch, timeout):
+def jenkins_check(check, branch, timeout, exact_head=None):
     job_url = render_template(check["job_url"], branch).rstrip("/") + "/"
-    queued_result = jenkins_queued_check(check, branch, job_url, timeout)
+    queued_result = jenkins_queued_check(check, branch, job_url, timeout, exact_head)
     try:
         builds = [
             build for build in jenkins_builds(job_url, check, timeout)
@@ -1341,9 +1339,22 @@ def jenkins_check(check, branch, timeout):
 
     current = builds[0]
     previous = next((build for build in builds[1:] if not build.get("building")), None)
-    if queued_result and not current.get("building"):
-        queued_result.update(previous_fields(normalize_jenkins_status(current), current))
-        return queued_result
+    running = current.get("building")
+    current_revision = jenkins_revision(current)
+    if queued_result:
+        head = (exact_head or "").lower()
+        queue_at_head = head and (queued_result.get("revision") or "").lower() == head
+        build_at_head = head and (current_revision or "").lower() == head
+        if running:
+            show_queue = queue_at_head and current_revision and not build_at_head
+        else:
+            # An exact-head result can only be superseded by an exact-head rerun.
+            show_queue = queue_at_head or not build_at_head
+        if show_queue:
+            latest_completed = previous if running else current
+            if latest_completed:
+                queued_result.update(previous_fields(normalize_jenkins_status(latest_completed), latest_completed))
+            return queued_result
     result = make_result(
         check,
         branch,
@@ -1351,7 +1362,7 @@ def jenkins_check(check, branch, timeout):
         url=current.get("url") or job_url,
         debug_url=job_url + "api/json",
         build_number=current.get("number"),
-        revision=jenkins_revision(current),
+        revision=current_revision,
         completed_at=current.get("timestamp"),
         message=f"build {current.get('number')}",
     )
@@ -1627,9 +1638,11 @@ def apply_staleness(result, config, check, branch_heads=None):
             )
         return result
 
-    # A remote head match is conclusive even in a shallow checkout without
-    # the corresponding local tracking ref.
-    if result["status"] == SUCCESS and exact_head and result.get("revision") == exact_head:
+    # A verified head match takes precedence over the local tracking refs.
+    if (
+        result["status"] in (SUCCESS, FAILURE)
+        and exact_head and (result.get("revision") or "").lower() == exact_head.lower()
+    ):
         return result
     distance_count, distance_ref = result_revision_distance(config, result)
     if result["status"] == IN_PROGRESS and distance_count and distance_count > 0:
@@ -1714,6 +1727,8 @@ async def collect_status_async(config, selected_branch=None, include_eol=False, 
                 result = provider(check, branch, timeout, cached_fallback)
             elif check.get("provider") == "gitlab":
                 result = provider(check, branch, timeout, cached_fallback)
+            elif shared_job:
+                result = provider(check, branch, timeout, exact_head=cache_heads.get(branch["name"]))
             else:
                 result = provider(check, branch, timeout)
         except RECOVERABLE_PROVIDER_ERRORS as exc:
