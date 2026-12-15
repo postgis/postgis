@@ -49,7 +49,7 @@ BEGIN {
 # Global configuration items
 ##################################################################
 
-our $DB = $ENV{"POSTGIS_REGRESS_DB"} || "postgis_reg";
+our $DB = $ENV{"POSTGIS_REGRESS_DB"} // "postgis_reg";
 our $REGDIR = $ENV{"POSTGIS_REGRESS_DIR"} || abs_path(dirname($0));
 our $DB_OWNER = $ENV{"POSTGIS_REGRESS_DB_OWNER"};
 our $DB_ROLE_EXT_MKR = $ENV{"POSTGIS_REGRESS_ROLE_EXT_CREATOR"} || $DB_OWNER;
@@ -136,11 +136,18 @@ if ( $ASKED_FOR_HELP > 0 )
     exit 0;
 }
 
+die "--nocreate cannot be combined with --dumprestore, which replaces the database.\n"
+    if $OPT_NOCREATE && $OPT_DUMPRESTORE;
+
 if ( @ARGV < 1 )
 {
     usage(*STDERR{IO});
     exit 1;
 }
+
+# The name is used in shell arguments, SQL and dump filenames.
+die "POSTGIS_REGRESS_DB must be a database name using letters, digits, underscores, dots or hyphens, and must not start with a hyphen.\n"
+    unless $DB =~ /\A[A-Za-z0-9_.][A-Za-z0-9_.-]*\z/;
 
 sub findOrDie
 {
@@ -290,9 +297,23 @@ foreach $TEST (@ARGV)
 my $TMPDIR;
 my $auto_tmpdir;
 my $completed = 0;
+my $created_db = 0;
 
 # Keep diagnostics even if database setup or a test hook exits early.
 END {
+	# Only remove a database after this run successfully created it.
+	if ( $created_db && !$OPT_NODROP )
+	{
+		my $status = $?;
+		if ( system("dropdb", "--", $DB) )
+		{
+			warn "Could not drop database $DB.\n";
+			$completed = 0;
+			$status ||= 1;
+		}
+		$? = $status;
+	}
+
 	if ( defined $auto_tmpdir )
 	{
 		if ( $completed && !$FAIL && !$OPT_NODROP )
@@ -329,15 +350,27 @@ print "TMPDIR is $TMPDIR\n" if $VERBOSE gt 1;
 # Prepare the database
 ##################################################################
 
-my @dblist = grep(/1/, split(/\n/, `
-psql -tAc "
-    SELECT 1 FROM pg_catalog.pg_database
-    WHERE datname = '${DB}'
+# A cast to PostgreSQL's name type would silently truncate the supplied name.
+my $db_state = `
+psql -XtAc "
+    SELECT CASE
+        WHEN octet_length('${DB}') > current_setting('max_identifier_length')::integer
+            THEN 'too-long'
+        WHEN EXISTS (
+            SELECT 1 FROM pg_catalog.pg_database WHERE datname::text = '${DB}'
+        ) THEN 'existing'
+        ELSE 'unused'
+    END
 " template1
-`));
+`;
+die "Could not check whether database $DB exists.\n" if $?;
+chomp $db_state;
+die "POSTGIS_REGRESS_DB exceeds the server's database name length limit.\n"
+    if $db_state eq 'too-long';
+my $db_exists = $db_state eq 'existing';
 
 my $pgvernum = `
-psql -tAc "SELECT current_setting('server_version_num')" template1
+psql -XtAc "SELECT current_setting('server_version_num')" template1
 `;
 
 my $defextver = `
@@ -349,33 +382,25 @@ psql -XtAc "
 `;
 chop $defextver;
 
-my $dbcount = @dblist;
-
-if ( $dbcount == 0 )
+if ( $OPT_NOCREATE )
 {
-	if ( $OPT_NOCREATE )
+	unless ( $db_exists )
 	{
 		print "Database $DB does not exist.\n";
 		print "Run without the --nocreate flag to create it.\n";
 		exit(1);
 	}
-	else
-	{
-		create_spatial();
-	}
+
+	print "Using existing database $DB\n";
 }
 else
 {
-	if ( $OPT_NOCREATE )
+	if ( $db_exists )
 	{
-		print "Using existing database $DB\n";
+		die "Database $DB already exists. Set POSTGIS_REGRESS_DB to an unused name, or use --nocreate to test an existing PostGIS database.\n";
 	}
-	else
-	{
-		print STDERR "Database $DB already exists, dropping.\n";
-		`dropdb $DB`;
-		create_spatial();
-	}
+
+	create_spatial();
 }
 
 unless ( $OPT_NOCREATE )
@@ -391,7 +416,6 @@ unless ( $OPT_NOCREATE )
 my $libver = sql("select postgis_lib_version()");
 if ( ! $libver )
 {
-	`dropdb $DB`;
 	print "\nSomething went wrong (no PostGIS installed in $DB).\n";
 	print "For details, check $REGRESS_LOG\n\n";
 	exit(1);
@@ -482,6 +506,7 @@ if ( $OPT_DUMPRESTORE )
         fail("Could not drop ${DB}", $REGRESS_LOG);
         die;
     }
+    $created_db = 0;
 
     print "Creating db '${DB}'\n";
     $rv = create_db();
@@ -725,11 +750,7 @@ if ( $OPT_CLEAN && !defined $auto_tmpdir )
 	rmtree($TMPDIR);
 }
 
-if ( ! ($OPT_NODROP || $OPT_NOCREATE) )
-{
-	system("dropdb $DB");
-}
-else
+if ( $OPT_NODROP && $created_db )
 {
 	print "Drop database ${DB} manually\n";
 }
@@ -753,7 +774,7 @@ sub usage
 Options:
   --help          print these instructionss
   -v, --verbose   be verbose about failures
-  --nocreate      do not create the regression database on start
+  --nocreate      use an existing database with PostGIS already installed
   --upgrade       upgrade db before running tests, can be passed
                   multiple times to perform multiple upgrades.
   --upgrade-path  upgrade path, format <from>--<to>.
@@ -765,7 +786,8 @@ Options:
                        request upgrade via postgis_extensions_upgrade()
                        if available.
   --dumprestore   dump and (after upgrade, if --upgrade is given)
-                  restore spatially-enabled db before running tests
+                  restore spatially-enabled db before running tests.
+                  Requires a database created by this run.
   --nodrop        keep the regression database and temporary test logs
   --schema        where to install/find PostGIS (relocatable) PostGIS
                   (defaults to "public")
@@ -812,7 +834,9 @@ Options:
 Environment Variables:
   POSTGIS_REGRESS_DB
                   Name of database to create and use for regression tests.
-                  Defaults to "postgis_reg"
+                  Defaults to "postgis_reg" when unset. The name must be unused
+                  unless --nocreate is given. Use letters, digits,
+                  underscores, dots or hyphens. Do not start with a hyphen.
   POSTGIS_REGRESS_DB_OWNER
                   PostgreSQL role to become owner of the regress db.
                   Defaults to connecting user (determined by libpq env
@@ -1599,15 +1623,19 @@ sub create_db
 
 	return 0 if system($createcmd);
 
+	$created_db = 1;
 	return 1;
 }
 
 sub create_spatial
 {
-    my ($cmd, $rv);
     print "Creating database '$DB'.\n";
 
-    $rv = create_db();
+    unless ( create_db() )
+    {
+        fail("Could not create db $DB", $REGRESS_LOG);
+        exit($FAIL);
+    }
 
     foreach my $hook (@OPT_HOOK_AFTER_CREATE_DB)
     {
