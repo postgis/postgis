@@ -320,13 +320,12 @@ sh autogen.sh
 
     <listitem>
     <para>
-      Python 3 is required, when configured with
-      <command>--with-visual-examples</command> (off by default), to run the manual example tester that generates
-      the visual examples which the HTML and PDF documentation embed.
-      The examples are executed against a live PostgreSQL server running the
-      staged PostGIS build via <command>make -C regress visual-examples</command>;
-      no Python database driver is required, the tooling talks to the server
-      through the <command>psql</command> client. Python 3 is available from
+      Configure with <command>--with-visual-examples</command> to execute
+      examples for the HTML and PDF documentation. This requires Python 3 and
+      the configured PostgreSQL server binaries. It starts a temporary
+      PostgreSQL cluster and loads the staged PostGIS build. The example
+      tester connects through the <command>psql</command>
+      client. Python 3 is available from
       <link xlink:href="https://www.python.org/">
       https://www.python.org/
       </link>

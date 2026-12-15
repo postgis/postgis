@@ -2149,7 +2149,7 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                   <refsection>
                     <title>Examples Basic</title>
                     <para>Create 16 tiles in a 4x4 grid to cover the WGS84 area from upper left corner (22, 77) to lower right corner (55, 33).</para>
-                    <programlisting language="sql">SELECT (ST_MetaData(tile)).* FROM ST_MakeEmptyCoverage(1, 1, 4, 4, 22, 33, (55 - 22)/(4)::float, (33 - 77)/(4)::float, 0., 0., 4326) tile;</programlisting>
+                    <programlisting language="sql" role="requires-raster-1.0">SELECT (ST_MetaData(tile)).* FROM ST_MakeEmptyCoverage(1, 1, 4, 4, 22, 33, (55 - 22)/(4)::float, (33 - 77)/(4)::float, 0., 0., 4326) tile;</programlisting>
 <screen role="text-primary"> upperleftx | upperlefty | width | height | scalex | scaley | skewx | skewy | srid | numbands
 -------------------------------------------------------------------------------------
          22 |         33 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
@@ -4380,9 +4380,9 @@ WHERE rid = 2;</programlisting>
             <refsection>
                 <title>Examples</title>
 
-                    <programlisting language="sql">SELECT ST_MinPossibleValue('16BSI');</programlisting>
+                    <programlisting language="sql" role="requires-raster-1.0">SELECT ST_MinPossibleValue('16BSI');</programlisting>
 <screen role="text-primary">-32768</screen>
-<programlisting language="sql">SELECT ST_MinPossibleValue('8BUI');</programlisting>
+<programlisting language="sql" role="requires-raster-1.0">SELECT ST_MinPossibleValue('8BUI');</programlisting>
 <screen role="text-primary">0</screen>
 
             </refsection>
@@ -9842,7 +9842,7 @@ FROM src, ST_ValuePercent(rast, geom, searchvalues => ARRAY[1]::double precision
             <refsection>
                 <title>Examples</title>
 
-                <programlisting language="sql">
+                <programlisting language="sql" role="requires-raster-1.0">
 SELECT (ST_MetaData(ST_RastFromWKB('\001\000\000\000\000\000\000\000\000\000\000\000@\000\000\000\000\000\000\010@\000\000\000\000\000\000\340?\000\000\000\000\000\000\340?\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\012\000\000\000\012\000\024\000'::bytea
     )
 )).* AS metadata;</programlisting>
@@ -9891,7 +9891,7 @@ SELECT (ST_MetaData(ST_RastFromWKB('\001\000\000\000\000\000\000\000\000\000\000
             <refsection>
                 <title>Examples</title>
 
-                <programlisting language="sql">
+                <programlisting language="sql" role="requires-raster-1.0">
 SELECT (ST_MetaData(ST_RastFromHexWKB('010000000000000000000000400000000000000840000000000000E03F000000000000E03F000000000000000000000000000000000A0000000A001400'
     )
 )).* AS metadata;</programlisting>

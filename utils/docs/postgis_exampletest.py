@@ -26,7 +26,7 @@ EXTERNAL_STATE_ROLE = "requires-external-state"
 DOCUMENTED_OUTPUT_ROLE = "documented-output"
 GEOMETRY_AS_TEXT_ROLE = "geometry-as-text"
 CAPABILITY_ROLE_RE = re.compile(
-    r"^requires-(geos|proj|sfcgal|cgal|protobuf|raster)-(\d+(?:\.\d+)*)$", re.I
+    r"^requires-(geos|proj|sfcgal|cgal|protobuf|raster|topology)-(\d+(?:\.\d+)*)$", re.I
 )
 GEOMETRY_OUTPUT_PRECISION_ROLE_RE = re.compile(r"^geometry-output-precision-(\d+)$")
 CAPABILITY_VERSION_QUERIES = {
@@ -35,6 +35,7 @@ CAPABILITY_VERSION_QUERIES = {
     "sfcgal": "SELECT postgis_sfcgal_version()",
     "cgal": "SELECT postgis_sfcgal_full_version()",
     "protobuf": "SELECT postgis_libprotobuf_version()",
+    "topology": "SELECT topology.postgis_topology_scripts_installed()",
     "raster": (
         "SELECT CASE WHEN EXISTS ("
         "SELECT 1 FROM pg_proc WHERE proname = 'st_makeemptyraster'"

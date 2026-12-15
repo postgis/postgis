@@ -204,7 +204,7 @@ fi
 VREV=$(awk '{print $3}' postgis_revision.h)
 export VREV
 echo "VREV is ${VREV}"
-make -C regress visual-examples
+make -C regress visual-examples EXAMPLETEST_USE_EXISTING=yes
 cd doc
 
 

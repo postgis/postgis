@@ -198,5 +198,5 @@ fi
 
 if [ "${MAKE_GARDEN:-0}" == "1" ]; then
  export PGUSER=postgres
- make garden
+ PGHOST="${PGHOST:-localhost}" make garden EXAMPLETEST_USE_EXISTING=yes
 fi

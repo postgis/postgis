@@ -390,6 +390,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1333, Opt-in manual builds run examples on a temporary PostgreSQL
+          cluster (Darafei Praliaskouski)
  - #4934, [topology] Deprecate AddNode and AddFace with runtime notices and
           documentation warnings
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)

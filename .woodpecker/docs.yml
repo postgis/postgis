@@ -7,9 +7,11 @@ variables:
   - common_doc_paths: &common_doc_paths
       # related config files
       - ".woodpecker/docs.yml"
+      - "configure.ac"
       # Makefiles
       - "doc/Makefile.in"
       - "doc/html/images/Makefile.in"
+      - "doc/html/images/uninstall-visual-examples.pl"
       - "regress/Makefile.in"
       # XML sources
       - "doc/*.xml"
@@ -20,6 +22,7 @@ variables:
       - "utils/docs/check_po_xml.py"
       - "utils/docs/tests/test_check_po_xml.py"
       - "utils/docs/postgis_exampletest.py"
+      - "utils/docs/run_visual_examples.py"
       - "utils/docs/tests/test_postgis_exampletest.py"
       - "liblwgeom/lwout_svg.c"
       - "liblwgeom/cunit/cu_out_svg.c"
@@ -92,7 +95,7 @@ steps:
       - export PATH=/usr/lib/postgresql/18/bin:$${PATH}
       - export PGROOT=$$(mktemp -d)
       - chown postgres:postgres "$${PGROOT}"
-      - export PGDATA="$${PGROOT}/data" PGHOST="$${PGROOT}/socket" PGUSER=postgres
+      - export PGDATA="$${PGROOT}/data" PGHOST="$${PGROOT}/socket" PGUSER=postgres PGPORT=5432
       - runuser -u postgres -- mkdir "$${PGDATA}" "$${PGHOST}"
       - runuser -u postgres -- initdb -D "$${PGDATA}" -A trust --no-sync --no-data-checksums
       - >-
@@ -101,7 +104,7 @@ steps:
         -o "-F -h '' -k $${PGHOST} -c synchronous_commit=off -c full_page_writes=off"
         -w start
       - trap 'runuser -u postgres -- pg_ctl -D "$${PGDATA}" -m fast -w stop || true' EXIT
-      - make -C build-docs/regress visual-examples
+      - make -C build-docs/regress visual-examples EXAMPLETEST_USE_EXISTING=yes
 
   check-xml:
     image: *test_image

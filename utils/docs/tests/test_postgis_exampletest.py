@@ -10,6 +10,8 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +44,51 @@ def xyz_vertices(points, ring=False):
         {"path": [1, index] if ring else [index], "point": point}
         for index, point in enumerate(points, 1)
     ]
+
+
+@unittest.skipUnless(shutil.which("perl"), "Perl is required")
+class VisualUninstallTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name) / "visual-examples"
+        self.directory.mkdir()
+        self.manifest = self.directory / "manifest.json"
+        self.xml = self.directory / "manifest.xml"
+        self.xml.touch()
+        self.figure = self.directory / "visual-st-envelope-01.svg"
+        self.figure.touch()
+        self.local = self.directory / "local.svg"
+        self.local.write_text("local asset", encoding="utf-8")
+        self.uninstaller = (
+            Path(__file__).resolve().parents[3]
+            / "doc" / "html" / "images" / "uninstall-visual-examples.pl"
+        )
+
+    def uninstall(self, entries):
+        self.manifest.write_text(json.dumps(entries), encoding="utf-8")
+        return subprocess.run(
+            ["perl", str(self.uninstaller), str(self.directory)],
+            capture_output=True, text=True,
+        )
+
+    def test_remove_only_installed_visual_assets(self):
+        named = self.directory / "RT_ST_Convolution_edges.svg"
+        named.touch()
+        result = self.uninstall([
+            {"id": self.figure.stem}, {"id": named.stem}, {"native_output": "0101"},
+        ])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.directory.iterdir()), [self.local])
+        self.assertEqual(self.local.read_text(encoding="utf-8"), "local asset")
+
+    def test_invalid_id_is_rejected_before_removal(self):
+        result = self.uninstall([{"id": self.figure.stem}, {"id": "../local"}])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid figure ID", result.stderr)
+        self.assertEqual(set(self.directory.iterdir()), {
+            self.figure, self.local, self.manifest, self.xml,
+        })
 
 
 class ExampleTestParserTest(unittest.TestCase):
@@ -438,7 +485,7 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
     def test_capability_roles_are_parsed_and_compared_generically(self):
         xml = """<book xmlns="http://docbook.org/ns/docbook">
   <refentry xml:id="capability"><refsection>
-    <programlisting role="requires-geos-3.15 requires-proj-9.2 requires-cgal-6.1 requires-protobuf-1.1.0 requires-raster-1.0.0">SELECT 1;</programlisting>
+    <programlisting role="requires-geos-3.15 requires-proj-9.2 requires-cgal-6.1 requires-protobuf-1.1.0 requires-raster-1.0.0 requires-topology-1.0">SELECT 1;</programlisting>
     <screen>1</screen>
   </refsection></refentry>
 </book>"""
@@ -448,7 +495,7 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
             tester = ExampleTester(source.name)
             example = tester.examples()[0]
         self.assertEqual(
-            ["geos", "proj", "cgal", "protobuf", "raster"],
+            ["geos", "proj", "cgal", "protobuf", "raster", "topology"],
             [item["name"] for item in example["requirements"]],
         )
         self.assertTrue(tester.requirements_satisfied(
@@ -458,6 +505,7 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
                 "cgal": (6, 1),
                 "protobuf": (1, 5, 2),
                 "raster": (1, 0, 0),
+                "topology": (3, 8, 0),
             }
         ))
         self.assertFalse(tester.requirements_satisfied(
@@ -467,8 +515,11 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
                 "cgal": (6, 2),
                 "protobuf": (1, 5, 2),
                 "raster": (1, 0, 0),
+                "topology": (3, 8, 0),
             }
         ))
+        topology = [req for req in example["requirements"] if req["name"] == "topology"]
+        self.assertFalse(tester.requirements_satisfied(topology, {}))
         self.assertEqual(
             (6, 1, 0),
             tester.capability_version(

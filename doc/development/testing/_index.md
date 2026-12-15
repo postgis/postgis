@@ -179,11 +179,23 @@ Other useful targets:
 
 ## Garden Checks
 
-Run garden checks with:
+Run `make garden` from the build directory. Garden and manual examples
+run on a temporary PostgreSQL server. The server stops when the checks
+finish, and the SQL logs remain in `regress/`.
+
+To inspect the garden database after a run, start a disposable server and pass
+its host and port explicitly. For example, with a private Unix socket:
 
 ```sh
-make garden
+PGHOST=/path/to/socket PGPORT=55432 make garden EXAMPLETEST_USE_EXISTING=yes
 ```
+
+Unset `PGHOSTADDR` and `PGSERVICE` first. The tests create `postgis_garden`
+and `postgis_exampletest` and refuse to replace existing databases.
+Set `GARDENDB` and `EXAMPLETESTDB` to choose other names. The example
+database is removed on exit. Remove the garden database when
+you finish inspecting it and stop the server. Choose a garden database name with
+letters, digits, underscores, dots or hyphens, and avoid a leading hyphen.
 
 Garden tests are generated from the DocBook reference through the XSL files in
 `doc/xsl/`. They exercise documented geometry, geography, raster, SFCGAL, and

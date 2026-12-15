@@ -85,7 +85,7 @@ steps:
         legacy_minimal.sql
         legacy_gist.sql
       - make -j1
-      - timeout 270m make garden
+      - timeout 270m make garden EXAMPLETEST_USE_EXISTING=yes
 
   # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
   extended-diagnostics:

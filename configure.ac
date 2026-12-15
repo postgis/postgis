@@ -266,20 +266,20 @@ if test "x$PYTHON3" = "x"; then
 	AC_MSG_WARN([python3 is not installed so documentation visual examples cannot be generated])
 fi
 
-dnl Visual examples are rendered from the manual by running the example
-dnl queries against a staged PostGIS build, so they are opt-in.
-VISUAL_EXAMPLES="no"
+dnl Executing manual examples is opt-in.
 AC_ARG_WITH([visual-examples],
 	[AS_HELP_STRING([--with-visual-examples],
-		[Generate visual example images when building the documentation (default is no)])],
+		[Run manual examples on a temporary PostgreSQL server (default: no)])],
 	[], [with_visual_examples="no"])
 
-if test "x$with_visual_examples" != "xno"; then
-	if test "x$PYTHON3" = "x"; then
-		AC_MSG_ERROR([--with-visual-examples requires python3])
-	fi
-	VISUAL_EXAMPLES="yes"
+AS_CASE(["$with_visual_examples"],
+	[yes|no], [],
+	[AC_MSG_ERROR([--with-visual-examples accepts only yes or no])])
+
+if test "x$with_visual_examples" = "xyes" && test "x$PYTHON3" = "x"; then
+	AC_MSG_ERROR([--with-visual-examples requires python3])
 fi
+VISUAL_EXAMPLES="$with_visual_examples"
 AC_SUBST([VISUAL_EXAMPLES])
 
 AC_PATH_PROG([XML2POT], [xml2pot], [])
