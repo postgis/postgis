@@ -187,11 +187,11 @@ test_lwpoint_from_latlon_template(void)
 	CU_ASSERT_EQUAL(pt.y, 31.0 / 60);
 	CU_ASSERT_EQUAL(pt.x, 40.125);
 	lwpoint_free(point);
-	/* At whole minutes, binary rounding can leave 60 printed seconds.
-	 * Both axes must reproduce the exact output, including the sign. */
+	/* Both axes must carry into the next minute and preserve their signs. */
 	const char *boundary_format = "D°M'S.SSSSSSSSSS\"C";
 	point = lwpoint_make2d(4326, -61.0 / 60, 61.0 / 60);
 	formatted = lwpoint_to_latlon(point, boundary_format);
+	CU_ASSERT_STRING_EQUAL(formatted, "1°1'0.0000000000\"N 1°1'0.0000000000\"W");
 	lwpoint_free(point);
 	point = lwpoint_from_latlon_template(formatted, NULL, boundary_format);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
@@ -207,6 +207,32 @@ test_lwpoint_from_latlon_template(void)
 	CU_ASSERT_PTR_NULL(point);
 	CU_ASSERT(strlen(cu_error_msg) > 0);
 	cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_to_latlon_precise_seconds(void)
+{
+	/* These expected values are independent of the template parser. */
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(-40.125 31.125)", "D:M:S.SSSSSSSSC", "31:7:30.00000000N 40:7:30.00000000W");
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(0 -0.9999999999999999)", "D:M:S.SSSSSSSSSSC", "1:0:0.0000000000S 0:0:0.0000000000E");
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(-40.125 31.125)", "D:M:S.SSSSSSSSSSSSC", "31:7:30.000000000000N 40:7:30.000000000000W");
+	/* Rounding the scaled product would carry the latitude too early. */
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(0 0.016666666665277777)", "D:M:S.SSSSSSSSC", "0:0:59.99999999N 0:0:0.00000000E");
+	/* Round once from the coordinate, including both sides of a minute carry. */
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(-0.049999999998611114 0.049999999998611114)", "D:M:S.SSSSSSSSC", "0:3:0.00000000N 0:3:0.00000000W");
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(-0.1499999999998611 0.1499999999998611)", "D:M:S.SSSSSSSSSC", "0:8:59.999999999N 0:8:59.999999999W");
+	test_lwpoint_to_latlon_assert_format(
+	    "POINT(-0.0003662109375 0.0001220703125)", "D:M:S.SSSSSSSSC", "0:0:0.43945312N 0:0:1.31835938W");
+	/* A geometry can contain signed zero even with a compass token. */
+	test_lwpoint_to_latlon_assert_format("POINT(0 -0)", "D:M:S.SSSSSSSSC", "-0:-0:-0.00000000N 0:0:0.00000000E");
+	/* Retain historical rounding at the lower precisions. */
+	test_lwpoint_to_latlon_assert_format("POINT(0 0.016652777777777777)", "D:M:S.SC", "0:1:0.0N 0:0:0.0E");
 }
 
 static void
@@ -229,6 +255,31 @@ test_lwpoint_from_latlon_precise_seconds(void)
 	lwfree(text);
 	lwpoint_free(input);
 	cu_error_msg_reset();
+}
+
+static void
+test_lwpoint_from_latlon_whole_minutes(void)
+{
+	const char *format = "D:M:S.SSSSSSSSSSSSC";
+	const int minutes[] = {95, 96, 100, 110, 115};
+
+	for (size_t i = 0; i < sizeof(minutes) / sizeof(minutes[0]); i++)
+	{
+		double coordinate = minutes[i] / 60.0;
+		LWPOINT *point = lwpoint_make2d(4326, -coordinate, coordinate);
+		char *text = lwpoint_to_latlon(point, format);
+		LWPOINT *parsed = lwpoint_from_latlon_template(text, NULL, format);
+		CU_ASSERT_PTR_NOT_NULL(parsed);
+		if (parsed)
+		{
+			char *roundtrip = lwpoint_to_latlon(parsed, format);
+			CU_ASSERT_STRING_EQUAL(roundtrip, text);
+			lwfree(roundtrip);
+			lwpoint_free(parsed);
+		}
+		lwfree(text);
+		lwpoint_free(point);
+	}
 }
 
 static void
@@ -1104,6 +1155,7 @@ print_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("printing", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_default_format);
+	PG_ADD_TEST(suite, test_lwpoint_to_latlon_precise_seconds);
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_format_orders);
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_optional_format);
 	PG_ADD_TEST(suite, test_lwpoint_to_latlon_oddball_formats);
@@ -1112,6 +1164,7 @@ print_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_template);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_precise_seconds);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon_whole_minutes);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_locale);
 	PG_ADD_TEST(suite, test_lwprint);
 	PG_ADD_TEST(suite, test_lwprint_roundtrip);

@@ -106,6 +106,25 @@ a AS (SELECT *, ST_AsLatLonText(pt,fmt) AS str FROM t)
 SELECT 'minute_boundary', ST_FromLatLonText(str,format=>fmt) = pt,
 	ST_FromLatLonText(split_part(str,' ',1),split_part(str,' ',2),fmt) = pt,
 	ST_AsLatLonText(ST_FromLatLonText(str,format=>fmt),fmt) = str FROM a;
+-- A whole minute can round differently when the degree field is added last.
+WITH inputs AS (
+	SELECT ST_Point(-n::float8/60, n::float8/60, 4326) AS pt, 'D:M:S.SSSSSSSSSSSSC' AS fmt
+	FROM (VALUES (95), (96), (100), (110), (115)) AS cases(n)
+), rendered AS (
+	SELECT *, ST_AsLatLonText(pt,fmt) AS s FROM inputs
+)
+SELECT 'whole_minute_roundtrip',
+	bool_and(ST_AsLatLonText(ST_FromLatLonText(s,format=>fmt),fmt) = s),
+	bool_and(ST_FromLatLonText(split_part(s,' ',1),split_part(s,' ',2),fmt) = pt)
+FROM rendered;
+-- Each boundary case is on the opposite side from its intermediate binary64 seconds.
+SELECT 'seconds_carry_once',
+	ST_AsLatLonText(ST_Point(-lat,lat,4326),fmt) = expected
+FROM (VALUES
+	(1, 0.049999999998611114::float8, 'D:M:S.SSSSSSSSC', '0:3:0.00000000N 0:3:0.00000000W'),
+	(2, 0.1499999999998611::float8, 'D:M:S.SSSSSSSSSC', '0:8:59.999999999N 0:8:59.999999999W')
+) AS samples(id,lat,fmt,expected)
+ORDER BY id;
 SELECT 'seconds_above_60', ST_FromLatLonText($$1°0'60.0000000001"N 30°7'30.0000000000"E$$,format=>$$D°M'S.SSSSSSSSSS"C$$);
 SELECT 'seconds_carried', ST_FromLatLonText($$1°0'60.000"N 30°7'30.000"E$$,format=>$$D°M'S.SSS"C$$);
 SELECT 'loose_60', ST_FromLatLonText('1°0′60″N 30°7′30″E');
@@ -227,3 +246,12 @@ SELECT 'partial_compact',s,ST_FromLatLonText(s,format=>fmt) = pt,
 FROM rendered ORDER BY fmt COLLATE "C";
 SELECT 'labelled_padding', ST_AsText(ST_FromLatLonText('040°030′S 0079°015′W')),
 	ST_AsText(ST_FromLatLonText('04:03S 005:06W'));
+
+-- Check the actual seconds fields, independently of a parser round trip.
+WITH t AS (SELECT ST_Point(40.125,31.125,4326) AS pt)
+SELECT 'seconds_precision',
+	ST_AsLatLonText(pt,'D-M-S.SSSSSSSS-C'),
+	ST_AsLatLonText(pt,'D-M-S.SSSSSSSSSSSS-C'),
+	ST_AsLatLonText(pt,NULL) IS NULL,
+	ST_FromLatLonText(NULL,format=>'D-M-S.SSSSSSSSSS-C') IS NULL
+FROM t;

@@ -347,6 +347,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1218, Fix ST_AsLatLonText rounding at eight or more fractional digits
+          of seconds. After upgrading, check for new duplicate keys before
+          rebuilding unique indexes. REINDEX affected expression and partial
+          indexes, recompute stored results and refresh materialized views.
+          For partition keys, check that partitions accept the corrected
+          values and reroute affected rows (Darafei Praliaskouski)
  - GT-1451, GT-1290, [raster] Read WKB for rasters with bands and zero
           width or height, including binary COPY (Darafei Praliaskouski)
  - GT-1450, Report query cancellation instead of an internal error when
