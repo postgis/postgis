@@ -16,6 +16,6 @@ ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays must be 1-dimens
 ERROR:  RASTER_setBandNoDataValues: band and nodatavalue arrays must be 1-dimensional
 1|t|t
 1|t|16
-ERROR:  function st_setbandnodatavalue(unknown, unknown, unknown) is not unique at character 40
+ERROR:  function st_setbandnodatavalue(unknown, unknown, unknown) is not unique at character 36
 5
 5|6

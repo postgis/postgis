@@ -364,8 +364,7 @@ FROM (
     WHERE id = 1
 ) AS foo;
 
-PREPARE set_nd_ambiguous AS
-    SELECT ST_SetBandNoDataValue($1, $2, $3);
+PREPARE set_nd_ambiguous AS SELECT ST_SetBandNoDataValue($1, $2, $3);
 
 PREPARE set_nd AS
     SELECT ST_BandNoDataValue(ST_SetBandNoDataValue(rast, $1::integer, $2), 1)
