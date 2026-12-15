@@ -394,6 +394,89 @@ GROUP BY gps.track_id;</programlisting>
     </refentry>
 
 
+    <refentry xml:id="ST_FromLatLonText">
+      <refnamediv>
+        <refname>ST_FromLatLonText</refname>
+        <refpurpose>Return a point from latitude and longitude text.</refpurpose>
+      </refnamediv>
+
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_FromLatLonText</function></funcdef>
+            <paramdef><type>text </type> <parameter>latlon</parameter></paramdef>
+            <paramdef choice="opt"><type>text </type> <parameter>lon=NULL</parameter></paramdef>
+            <paramdef choice="opt"><type>text </type> <parameter>format=NULL</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+
+      <refsection>
+        <title>Description</title>
+
+        <para>Returns a 2D point with SRID 4326 from latitude and longitude text.  The single-argument form accepts both coordinates in one string.  The two-argument form accepts latitude and longitude separately.</para>
+
+        <para>Input coordinates can contain decimal degrees, degrees and decimal minutes, or degrees, minutes, and seconds.  Components must be separated by non-numeric characters.  Cardinal directions (<varname>N</varname>, <varname>S</varname>, <varname>E</varname>, and <varname>W</varname>) can appear before or after the numeric components.  In the single-argument form, give a direction for both coordinates to supply them in either order. Without directions, use latitude followed by longitude.</para>
+
+        <para>The latitude and longitude must use the same number of numeric components.  Without a format, ambiguous inputs, mixed decimal-degree and DMS inputs, and out-of-range values raise an error.
+        Use a matching format whenever fields run together, as in <code>DDMMSS</code> or partially delimited forms such as
+        <code>D°MSS.SSSC</code> and <code>DMM:SC</code>. Without a format, each number is one field.
+        Unless followed by its unit, the integer part may have at most two digits, or three for
+        longitude degrees. For example, <code>40°030.000S</code> requires a format, while
+        <code>40°030.000′S</code> specifies 30 minutes. Use ASCII digits, a period as the decimal point, and ASCII <code>+</code> or <code>-</code>
+        for signs. Other numeral systems, fraction symbols and alternative sign characters raise an error.
+        Degree symbols such as <code>°</code>, <code>º</code>, <code>˚</code> and <code>度</code> are accepted.
+        Separate degrees, minutes and seconds with whitespace, colons or unit symbols.
+        Written units must follow the corresponding field. For example, <code>40°30 arcminutes S</code>
+        is 40.5 degrees south. To specify 30 arcseconds instead, include zero minutes, as in
+        <code>40°0′30 arcseconds S</code> or <code>40°0 分 30 秒 S</code>. Separate
+        <code>分</code> and <code>秒</code> from a following direction with whitespace.
+        Use a matching format for other unit labels. A colon joins
+        components of one coordinate. A comma separates coordinates unless it joins explicitly labelled components, as in <code>2 degrees, 19 minutes</code>. Keep each hemisphere with its coordinate, as in <code>S40°, W79°</code>. A hemisphere cannot cross punctuation separating two coordinates. After an abbreviated unit, separate the period from the next number with whitespace, as in <code>40deg. 30minS</code>, or supply a matching format.
+        A hemisphere can directly follow a recognized unit, as in <code>40dS 79dW</code>. Separate a hemisphere from any following word, as in <code>40°S Lat 79°W Lon</code>. For other units or word orders, supply a matching format to avoid ambiguity.
+        Write cardinal directions as single ASCII letters. Without a direction, use only numbers,
+        units and optional axis labels such as <code>latitude 40 and longitude 79</code>.
+        Additional prose is allowed only when a compass letter specifies the direction of each
+        coordinate in that string. Words such as <code>southern</code> do not specify a direction.
+        Use a matching format for custom punctuation or other literal text.
+        In abbreviated units, <code>mins</code> means minutes and <code>minS</code> means minutes south. An explicit sign must agree with the cardinal direction. The two-argument form also accepts a direction on just one coordinate.</para>
+
+        <para>The optional <parameter>format</parameter> uses the same tokens as <xref linkend="ST_AsLatLonText"/>. Input must match the formatter output, including padding and literals. Supply a combined string with the named argument <code>format =&gt; 'DDMM.MMMM'</code>, or pass latitude, longitude, and format separately. A NULL longitude selects a combined string. A NULL or empty format selects the loose parser. A NULL first argument returns NULL.</para>
+        <para>Formatting rounds coordinates and can omit information. Some compact formats produce identical text for different coordinates; such ambiguous input raises an error. The returned point has the precision of the input text. For example, rounding two nearby points to whole seconds can give the same result. At eight or more fractional digits of seconds, ST_AsLatLonText can carry seconds into the next minute incorrectly. ST_FromLatLonText reads the fields as written and cannot recover information lost during formatting.</para>
+
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      </refsection>
+
+      <refsection>
+        <title>Examples</title>
+
+<programlisting language="sql">SELECT ST_AsEWKT(ST_FromLatLonText('31°55''12.000"N', '98°58''48.000"W'));</programlisting>
+<screen role="visual-primary text-primary">              st_asewkt
+-------------------------------------
+ SRID=4326;POINT(-98.98 31.92)</screen>
+
+<programlisting language="sql">SELECT ST_AsEWKT(ST_FromLatLonText('31°55''12.000"N 98°58''48.000"W'));</programlisting>
+<screen role="visual-primary text-primary">              st_asewkt
+-------------------------------------
+ SRID=4326;POINT(-98.98 31.92)</screen>
+
+<programlisting language="sql">SELECT ST_AsText(ST_FromLatLonText('4812.2321 12043.1234', format =&gt; 'DDMM.MMMM'));</programlisting>
+<screen role="visual-primary text-primary">                  st_astext
+---------------------------------------------
+ POINT(120.71872333333333 48.20386833333333)</screen>
+
+<programlisting language="sql">SELECT ST_AsEWKT(ST_FromLatLonText('the coordinates were 122°36''52.5" W and 32°18''23.1" N'));</programlisting>
+<screen role="visual-primary text-primary">                        st_asewkt
+---------------------------------------------------------
+ SRID=4326;POINT(-122.61458333333333 32.306416666666664)</screen>
+      </refsection>
+
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_AsLatLonText"/>, <xref linkend="ST_MakePoint"/>, <xref linkend="ST_SetSRID"/></para>
+      </refsection>
+    </refentry>
+
     <refentry xml:id="ST_MakePoint">
         <refnamediv>
         <refname>ST_MakePoint</refname>
