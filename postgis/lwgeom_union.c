@@ -270,9 +270,7 @@ LWGEOM* gserialized_list_union(List* list, float8 gridSize)
 	int ngeoms = 0;
 	LWGEOM **geoms;
 	int32_t srid = SRID_UNKNOWN;
-	bool first = true;
 	int empty_type = 0;
-	int has_z = LW_FALSE;
 	ListCell *cell;
 
 	if (list_length(list) == 0)
@@ -286,25 +284,17 @@ LWGEOM* gserialized_list_union(List* list, float8 gridSize)
 
 		gser = (GSERIALIZED*)lfirst(cell);
 		assert(gser);
-		geom = lwgeom_from_gserialized(gser);
+		/* Resolve the SRID of the combined inputs, including empties. */
+		srid = pgis_union_add_srid(srid, gser, __func__);
 
+		geom = lwgeom_from_gserialized(gser);
 		if (!lwgeom_is_empty(geom))
-		{
 			geoms[ngeoms++] = geom; /* no cloning */
-			if (first)
-			{
-				srid = lwgeom_get_srid(geom);
-				has_z = lwgeom_has_z(geom);
-				first = false;
-			}
-		}
 		else
 		{
 			int type = lwgeom_get_type(geom);
 			if (type > empty_type)
 				empty_type = type;
-			if (srid == SRID_UNKNOWN)
-				srid = lwgeom_get_srid(geom);
 		}
 	}
 
@@ -324,7 +314,5 @@ LWGEOM* gserialized_list_union(List* list, float8 gridSize)
 	 * Only empty geometries in the list,
 	 * create geometry with largest type number or return NULL
 	 */
-	return (empty_type > 0)
-		? lwgeom_construct_empty(empty_type, srid, has_z, 0)
-		: NULL;
+	return (empty_type > 0) ? lwgeom_construct_empty(empty_type, srid, LW_FALSE, LW_FALSE) : NULL;
 }

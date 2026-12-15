@@ -608,6 +608,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-416, #785, [topology] ST_NewEdgesSplit honors non-zero topology precision
           when splitting near an edge (Darafei Praliaskouski)
+ - GT-1460, All geometry ST_Union forms use the sole nonzero SRID and reject
+          conflicting known SRIDs. After upgrading, REINDEX affected indexes
+          whose expressions or predicates depend on scalar ST_Union or on
+          an aggregate through an IMMUTABLE wrapper. Reroute affected rows
+          through the partitioned table if their keys change. Recompute
+          stored results and refresh materialized views as needed.
+          (Darafei Praliaskouski)
 
 * Security *
 
