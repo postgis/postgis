@@ -939,13 +939,13 @@ coverage_destroy_geoms(GEOSGeometry **geoms, uint32 ngeoms)
 #if POSTGIS_GEOS_VERSION >= 31200
 
 /*
- * For CoverageIsValid and CoverageSimplify, maintain context
- * of unioned output and the position of the resultant in that
- * output relative to the index of the input geometries.
+ * Map input rows to members of the result collection. GEOS coverage
+ * operations do not always retain the SRID of the input polygons.
  */
 typedef struct {
 	bool	isdone;
 	bool	isnull;
+	int32_t srid;
 	LWCOLLECTION *geom;
 	int64   idx[0];
 	/* variable length */
@@ -986,6 +986,7 @@ coverage_read_partition_into_collection(
 		GSERIALIZED* gser;
 		bool isnull, isout;
 		bool isempty, ispolygonal;
+		int32_t srid;
 		Datum d;
 
 		/* Read geometry in first argument */
@@ -1029,9 +1030,20 @@ coverage_read_partition_into_collection(
 			continue;
 		}
 
-		context->idx[i] = ngeoms;
 		geoms[ngeoms] = geos;
-		ngeoms = ngeoms + 1;
+		srid = gserialized_get_srid(gser);
+		if (ngeoms == 0)
+			context->srid = srid;
+		else if (srid != context->srid)
+		{
+			coverage_destroy_geoms(geoms, ngeoms + 1);
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("Coverage requires matching SRIDs (%d and %d)", context->srid, srid)));
+		}
+
+		context->idx[i] = ngeoms;
+		ngeoms++;
 	}
 
 	/*
@@ -1259,6 +1271,7 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 	else
 	{
 		result = geometry_serialize((LWGEOM*)subgeom);
+		gserialized_set_srid(result, context->srid);
 	}
 	MemoryContextSwitchTo(oldcontext);
 

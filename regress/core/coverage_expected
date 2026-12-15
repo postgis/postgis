@@ -5,6 +5,12 @@ two partition a|1|2|POLYGON((10 0,20 0,20 10,10 10,10.1 5,10 0))||POLYGON((10 0,
 two partition a|2|1|MULTIPOLYGON(((0 0,10 0,10.1 5,10 10,0 10,0 0)))||MULTIPOLYGON(((10 0,10 10,0 10,0 0,10 0)))
 two partition a|2|2|POLYGON((10 0,20 0,20 10,10 10,10.1 5,10 0))||POLYGON((10 0,20 0,20 10,10 10,10 0))
 two partition a|2|3|||
+srid|1|1|0|0
+srid|1|2|0|0
+srid|2|1|3857|3857
+srid|2|2|3857|3857
+srid|2|3||
+ERROR:  Coverage requires matching SRIDs (0 and 3857)
 three partition a|1|1|MULTIPOLYGON(((0 0,10 0,10.1 5,10 10,0 10,0 0)))||MULTIPOLYGON(((10 0,10 10,0 10,0 0,10 0)))
 three partition a|1|2|POLYGON((10 0,20 0,20 10,10 10,10.1 5,10 0))||POLYGON((10 0,20 0,20 10,10 10,10 0))
 three partition a|2|1|MULTIPOLYGON(((0 0,10 0,10.1 5,10 10,0 10,0 0)))||MULTIPOLYGON(((10 0,10 10,0 10,0 0,10 0)))

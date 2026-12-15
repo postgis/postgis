@@ -5,6 +5,8 @@
       <para>These functions operate on sets of polygonal geometry that form "implicit coverages".
       To form a valid coverage polygons must not overlap, and the vertices of adjacent edges must match exactly.
       Coverages are fast to process, and can be operated on with window functions, which retain the coverage topology inside the window partition while altering the edges.</para>
+      <para>Coverage window functions require all non-empty polygons and multipolygons in a partition to have the same SRID.
+      The result geometries retain that SRID.</para>
     </abstract>
   </info>
 
