@@ -634,7 +634,7 @@ foreach $TEST (@ARGV)
 		open(REF, "${TEST}.tif.ref");
 		my $raster_ref = <REF>;
 		close(REF);
-		chop $raster_ref;
+		$raster_ref =~ s/\r?\n$//;
 		#print "Raster ref: [$raster_ref]\n";
 		# Resolve raster_ref relative to ${TEST} dirname
 		my $raster_path = dirname(${TEST}) . '/' . $raster_ref;
@@ -1497,7 +1497,14 @@ sub run_dumper_test
 sub run_raster_loader_test
 {
 	# The server reads out-db files from its own working directory.
-	my $raster_file = abs_path(shift);
+	my $raster_file = abs_path($_[0]);
+	if ( !defined $raster_file || !-r $raster_file )
+	{
+		# A missing last input can otherwise turn a multi-file test into a single-file load.
+		fail("Cannot read raster fixture $_[0]: $!");
+		return 0;
+	}
+
 	# See if there is a custom command-line options file
 	my $opts_file = "${TEST}.opts";
 	my $custom_opts="";
@@ -1509,7 +1516,7 @@ sub run_raster_loader_test
 		my @opts;
 		while (<FILE>) {
 			next if /^\s*#/;
-			chop;
+			s/\r?\n$//;
 			s/{regdir}/$regdir/;
 			push @opts, $_;
 		}
