@@ -133,13 +133,34 @@ SELECT '#1990.quoted-axis', ST_AsGML(3, 'SRID=4326;POINT(15 50)'::geometry, 15, 
 ROLLBACK;
 
 -- UPS North has both axes pointing south along different meridians.
+-- WKT2 explicitly supplies the N/E abbreviations. PROJ versions infer
+-- different abbreviations from the WKT1 Northing and Easting axis names.
+-- Keep the easting-first axis keywords lowercase to catch the legacy fallback.
 BEGIN;
-UPDATE spatial_ref_sys SET srtext = replace(srtext, ',AUTHORITY["EPSG","32661"]]',
-  ',AXIS["Northing",SOUTH],AXIS["Easting",SOUTH],AUTHORITY["EPSG","32661"]]')
-WHERE srid = 32661;
-UPDATE spatial_ref_sys SET srtext = replace(srtext, 'AXIS["Easting",EAST],AXIS["Northing",NORTH]',
-  'axis["Easting",SOUTH],axis["Northing",SOUTH]')
-WHERE srid = 5041;
+UPDATE spatial_ref_sys AS s
+SET srtext = format($wkt$PROJCRS["WGS 84 / UPS North",
+    BASEGEODCRS["WGS 84",
+        DATUM["World Geodetic System 1984",
+            ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]],
+        PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433]]],
+    CONVERSION["Universal Polar Stereographic North",
+        METHOD["Polar Stereographic (variant A)"],
+        PARAMETER["Latitude of natural origin",90,ANGLEUNIT["degree",0.0174532925199433]],
+        PARAMETER["Longitude of natural origin",0,ANGLEUNIT["degree",0.0174532925199433]],
+        PARAMETER["Scale factor at natural origin",0.994,SCALEUNIT["unity",1]],
+        PARAMETER["False easting",2000000,LENGTHUNIT["metre",1]],
+        PARAMETER["False northing",2000000,LENGTHUNIT["metre",1]]],
+    CS[Cartesian,2],
+        %1$s["%2$s",south,MERIDIAN[%3$s,ANGLEUNIT["degree",0.0174532925199433]],
+            ORDER[1],LENGTHUNIT["metre",1]],
+        %1$s["%4$s",south,MERIDIAN[%5$s,ANGLEUNIT["degree",0.0174532925199433]],
+            ORDER[2],LENGTHUNIT["metre",1]],
+    ID["EPSG",%6$s]]$wkt$, axis_keyword, first_axis, first_meridian, second_axis, second_meridian, s.srid)
+FROM (VALUES
+    (32661, 'AXIS', 'northing (N)', 180, 'easting (E)', 90),
+    ( 5041, 'axis', 'easting (E)', 90, 'northing (N)', 180)
+) AS ups(srid, axis_keyword, first_axis, first_meridian, second_axis, second_meridian)
+WHERE s.srid = ups.srid;
 SELECT '#1990.ups-northing-first', ST_AsGML(3, 'SRID=32661;POINT(2050000 2100000)'::geometry, 15, 1);
 SELECT '#1990.ups-easting-first', ST_AsGML(3, 'SRID=5041;POINT(2050000 2100000)'::geometry, 15, 1);
 SELECT '#1990.ups-read', ST_AsEWKT(ST_GeomFromGML('<gml:Point xmlns:gml="http://www.opengis.net/gml" srsName="urn:ogc:def:crs:EPSG::32661"><gml:pos>2100000 2050000</gml:pos></gml:Point>'));
