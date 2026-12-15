@@ -7135,6 +7135,26 @@ CREATE OR REPLACE FUNCTION ST_KernelDensity(ref raster, points geomval[], bandwi
 	AS 'MODULE_PATHNAME', 'RASTER_kernelDensity'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_union(rasters raster[], uniontype text DEFAULT 'LAST')
+	RETURNS raster
+	AS $$
+		SELECT @extschema@.ST_Union(rast, uniontype ORDER BY ord)
+		FROM unnest($1) WITH ORDINALITY AS inputs(rast, ord)
+	$$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- A third argument would make ST_Union(rast, '1', 'SUM') ambiguous
+-- with the band aggregate. Use ST_Union(raster[], text) for other union types.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_union(rast1 raster, rast2 raster)
+	RETURNS raster
+	AS $$
+		SELECT @extschema@.ST_Union(rast, 'LAST'::text ORDER BY ord)
+		FROM (VALUES (1, $1), (2, $2)) AS inputs(ord, rast)
+	$$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_AsRasterAgg aggregate
 ----------------------------------------------------------------------{

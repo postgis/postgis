@@ -521,3 +521,369 @@ FROM raster_union_in WHERE rid = 1;
 
 DROP TABLE IF EXISTS raster_union_in;
 DROP TABLE IF EXISTS raster_union_out;
+
+WITH r AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 2, 0) AS rast1,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 1, -1, 1, -1, 0, 0, 0), 1, '8BUI', 6, 0) AS rast2
+),
+u AS (
+	SELECT 'two-raster-last' AS label, ST_Union(rast1, rast2) AS rast FROM r UNION ALL
+	SELECT 'two-raster-first', ST_Union(ARRAY[rast1, rast2], 'FIRST') FROM r UNION ALL
+	SELECT 'two-raster-sum', ST_Union(ARRAY[rast1, rast2], 'SUM') FROM r UNION ALL
+	SELECT 'two-raster-mean', ST_Union(ARRAY[rast1, rast2], 'MEAN') FROM r
+)
+SELECT label, (ST_Metadata(rast)).width, (ST_Metadata(rast)).height, (ST_DumpValues(rast)).valarray
+FROM u
+ORDER BY label;
+
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 7, 0) AS rast
+)
+SELECT 'two-raster-null-left', (ST_Metadata(ST_Union(NULL::raster, rast))).width, (ST_DumpValues(ST_Union(NULL::raster, rast))).valarray FROM r
+UNION ALL
+SELECT 'two-raster-null-right', (ST_Metadata(ST_Union(rast, NULL::raster))).width, (ST_DumpValues(ST_Union(rast, NULL::raster))).valarray FROM r
+UNION ALL
+SELECT 'two-raster-null-both', NULL::integer, NULL::double precision[][] WHERE ST_Union(NULL::raster, NULL::raster) IS NULL
+ORDER BY 1;
+
+WITH r AS (
+	SELECT
+		ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0), 2, '8BUI', 10, 0) AS rast2b,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 1, -1, 1, -1, 0, 0, 0), 1, '8BUI', 2, 0) AS rast1b,
+		ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 0) AS rempty
+)
+SELECT 'two-raster-multiband-b1', 1, ST_DumpValues(ST_Union(ARRAY[rast2b, rast1b], 'SUM'), 1) FROM r
+UNION ALL
+SELECT 'two-raster-multiband-b2', 2, ST_DumpValues(ST_Union(ARRAY[rast2b, rast1b], 'SUM'), 2) FROM r
+UNION ALL
+SELECT 'two-raster-multiband-last', 2, ST_DumpValues(ST_Union(rast1b, rast2b), 2) FROM r
+UNION ALL
+SELECT 'two-raster-empty-left', 1, ST_DumpValues(ST_Union(rempty, rast1b), 1) FROM r
+UNION ALL
+SELECT 'two-raster-empty-right', 1, ST_DumpValues(ST_Union(rast1b, rempty), 1) FROM r
+ORDER BY 1, 2;
+
+WITH tiles AS (
+	SELECT n, ST_AddBand(
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', n, 0),
+		2, '8BUI', n * 10, 0) AS rast
+	FROM unnest(ARRAY[2, 6, 8]) AS n
+), arrays AS (
+	SELECT array_agg(rast ORDER BY n DESC) AS reversed,
+		array_agg(rast ORDER BY n) || NULL::raster AS padded
+	FROM tiles
+), unions AS (
+	SELECT ST_Union(reversed) AS last,
+		ST_Union(reversed, 'FIRST') AS first,
+		ST_Union(padded, 'SUM') AS sum
+	FROM arrays
+)
+SELECT 'union-array-order', ST_Value(last, 1, 1, 1), ST_Value(first, 1, 1, 1),
+	ST_Value(sum, 1, 1, 1), ST_Value(sum, 2, 1, 1)
+FROM unions;
+
+WITH observations(region, tiles) AS (
+	SELECT 1, ARRAY[
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 2, 0),
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', n, 0)
+	]
+	FROM unnest(ARRAY[6, 12]) AS n
+)
+SELECT 'union-array-then-aggregate', ST_Value(ST_Union(ST_Union(tiles, 'SUM'), 'MEAN'), 1, 1, 1)
+FROM observations
+GROUP BY region;
+
+SELECT 'union-array-empty',
+	ST_Union(ARRAY[]::raster[]) IS NULL,
+	ST_Union(NULL::raster[]) IS NULL,
+	ST_Union(ARRAY[NULL::raster]) IS NULL;
+
+-- Zero-sized rasters contribute no pixels, even when all inputs are empty.
+WITH empty_tiles AS (
+	SELECT ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 0) AS e,
+		ST_MakeEmptyRaster(0, 2, 0, 0, 1, -1, 0, 0, 0) AS ew,
+		ST_MakeEmptyRaster(2, 0, 0, 0, 1, -1, 0, 0, 0) AS eh
+)
+SELECT 'union-empty-tiles', ST_Union(e, e) IS NULL, ST_Union(ew, eh) IS NULL,
+	ST_Union(NULL::raster, e) IS NULL, ST_Union(ARRAY[e]) IS NULL,
+	ST_Union(ARRAY[ew, NULL, eh], 'FIRST') IS NULL
+FROM empty_tiles;
+
+-- Even a zero-sized raster can have bands. Only nonempty tiles define
+-- the output bands. In particular, COUNT must not create a band of zeros.
+WITH tiles AS (
+	SELECT ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(w, h, 0, 0, 1, -1, 0, 0, 0),
+			'8BUI'::text, 2, 0), '8BUI'::text, 3, 0) AS e,
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0),
+			'8BUI'::text, 0, NULL) AS r
+	FROM (VALUES (0, 2), (2, 0)) AS dims(w, h)
+)
+SELECT 'union-empty-bands', ST_Width(e),
+	ST_NumBands(ST_Union(e, r)), ST_NumBands(ST_Union(r, e)),
+	ST_NumBands(ST_Union(ARRAY[e, r, e], 'SUM')),
+	ST_NumBands(ST_Union(ARRAY[e, r], 'COUNT')),
+	ST_NumBands(ST_Union(ARRAY[r, e], 'COUNT')),
+	ST_Value(ST_Union(ARRAY[e, r], 'COUNT'), 1, 1),
+	ST_Value(ST_Union(ARRAY[r, e, r], 'MEAN'), 1, 1),
+	ST_Union(e, e) IS NULL,
+	ST_Union(ARRAY[e, e], 'COUNT') IS NULL
+FROM tiles ORDER BY ST_Width(e);
+
+WITH tiles AS (
+	SELECT w, ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(w, h, 0, 0, 1, -1, 0, 0, 0),
+			'8BUI'::text, 2, 0), '8BUI'::text, 3, 0) AS e,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0),
+			'8BUI'::text, 42, 0) AS r
+	FROM (VALUES (0, 2), (2, 0)) AS dims(w, h)
+)
+SELECT 'union-empty-bands-modes', w, mode,
+	ST_NumBands(ST_Union(ARRAY[e, r], mode)),
+	ST_NumBands(ST_Union(ARRAY[r, e], mode))
+FROM tiles
+CROSS JOIN unnest(ARRAY['LAST', 'FIRST', 'SUM', 'MEAN', 'COUNT', 'RANGE', 'MIN', 'MAX']) AS mode
+ORDER BY w, mode;
+
+-- Nonzero-extent bandless tiles still contribute their extent and produce a band.
+WITH tiles AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g,
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), '8BUI'::text, 4, 0) AS r1,
+		ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0),
+			'8BUI'::text, 4, 0), '8BUI'::text, 8, 0) AS r2
+)
+SELECT 'union-bandless-control',
+	ST_NumBands(ST_Union(g, g)), ST_NumBands(ST_Union(ARRAY[g, g], 'COUNT')),
+	ST_NumBands(ST_Union(g, r1)), ST_NumBands(ST_Union(r1, g)),
+	ST_NumBands(ST_Union(ARRAY[g, r2], 'COUNT')),
+	ST_NumBands(ST_Union(ARRAY[r2, g], 'MEAN')),
+	ST_Width(ST_Union(g, r1)),
+	ST_DumpValues(ST_Union(ARRAY[g, r2], 'COUNT'), 2)
+FROM tiles;
+
+-- Typed NULLs and typed calls resolve cleanly across raster, raster[], and band overloads.
+SELECT 'union-overload-null',
+	ST_Union(NULL::raster, 'LAST') IS NULL,
+	ST_Union(NULL::raster, 'SUM') IS NULL,
+	ST_Union(NULL::raster[], 'LAST') IS NULL,
+	ST_Union(NULL::raster[], 'SUM') IS NULL;
+
+WITH tiles AS (
+	SELECT n, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', n, 0) AS rast
+	FROM (VALUES (2), (6)) AS v(n)
+), pair AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 2, 0) AS r1,
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 6, 0) AS r2
+)
+SELECT 'union-overload-calls',
+	ST_Value(ST_Union(rast, '1', 'SUM'), 1, 1),
+	ST_Value(ST_Union(rast, 1, 'SUM'), 1, 1),
+	ST_Value(ST_Union(rast, 'SUM'), 1, 1),
+	ST_Union(rast, NULL::int, 'LAST') IS NULL,
+	ST_Union(rast, NULL, 'LAST') IS NULL,
+	ST_Value(ST_Union(rast), 1, 1),
+	(SELECT ST_Value(ST_Union(r1, r2), 1, 1) FROM pair),
+	(SELECT ST_Value(ST_Union(ARRAY[r1, r2]), 1, 1) FROM pair),
+	(SELECT ST_Value(ST_Union(ARRAY[r1, r2], 'SUM'), 1, 1) FROM pair)
+FROM tiles;
+
+-- The band argument remains inferable for existing aggregate calls.
+PREPARE union_band AS
+SELECT 'union-band', ST_Value(ST_Union(rast, $1, 'SUM'), 1, 1),
+	ST_Value(ST_Union(rast, '1', 'SUM'), 1, 1), ST_Union(rast, NULL, 'SUM') IS NULL
+FROM (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', n, 0) AS rast
+	FROM (VALUES (2), (6)) AS v(n)
+) AS tiles;
+EXECUTE union_band(1);
+DEALLOCATE union_band;
+
+-- A valid zero and an uncovered pixel must remain distinguishable.
+WITH tiles AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 0, NULL) AS z
+)
+SELECT 'union-zero', ST_Value(ST_Union(z, z), 1, 1),
+	ST_Value(ST_Union(z, NULL::raster), 1, 1), ST_Value(ST_Union(ARRAY[z]), 1, 1),
+	ST_BandPixelType(ST_Union(z, ST_SetUpperLeft(z, 1, 0))),
+	ST_DumpValues(ST_Union(z, ST_SetUpperLeft(z, 2, 0)), 1),
+	ST_DumpValues(ST_Union(ST_SetBandNoDataValue(z, 0), z), 1)
+FROM tiles;
+
+-- The intermediate sum exceeds 8BUI, but the mean fits.
+WITH tiles AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', n, 0) AS rast
+	FROM (VALUES (200), (100)) AS v(n)
+)
+SELECT 'union-mean', ST_BandPixelType(ST_Union(rast, 'MEAN')),
+	ST_Value(ST_Union(rast, 'MEAN'), 1, 1),
+	ST_Value(ST_Union(array_agg(rast), 'MEAN'), 1, 1)
+FROM tiles;
+
+-- Valid pixels can equal the other band's NoData value. Keep actual gaps distinct.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT ST_AddBand(g, 1, '8BUI', 9, 0) AS a, ST_AddBand(g, 1, '8BUI', 0, 255) AS b FROM grid
+)
+SELECT 'union-markers', ST_Value(ST_Union(a, b), 1, 1), ST_BandPixelType(ST_Union(a, b)),
+	ST_Value(ST_Union(ARRAY[a, b], 'MIN'), 1, 1),
+	ST_DumpValues(ST_Union(a, ST_SetUpperLeft(b, 2, 0)), 1),
+	ST_DumpValues(ST_Union(ARRAY[a, ST_SetUpperLeft(b, 2, 0), b]), 1),
+	ST_DumpValues(ST_Union(ARRAY[a, ST_SetUpperLeft(a, 2, 0)], 'RANGE'), 1)
+FROM tiles;
+
+-- Both inputs have the same marker, but it can also be a valid result.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+)
+SELECT 'union-computed', mode, ST_Value(ST_Union(ARRAY[
+	ST_AddBand(g, 1, '8BUI', a, marker), ST_AddBand(g, 1, '8BUI', b, marker)
+], mode), 1, 1)
+FROM grid CROSS JOIN (VALUES ('MEAN', 100, 200, 150), ('RANGE', 9, 9, 0), ('SUM', 1, 2, 3))
+	AS v(mode, a, b, marker)
+ORDER BY mode;
+
+-- #2474: a zero sum must still contribute to the mean across rows.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), totals AS (
+	SELECT marker, ST_Union(ARRAY[ST_AddBand(g, 1, '32BF', a, marker),
+		ST_AddBand(g, 1, '32BF', b, marker), ST_AddBand(g, 1, '32BF', c, marker)], 'SUM') AS total
+	FROM grid CROSS JOIN (VALUES (-3, 2, 1), (1, 3, 4)) AS v(a, b, c)
+		CROSS JOIN (VALUES (0), (-9999)) AS m(marker)
+)
+SELECT 'union-mean-of-sums', marker, array_agg(ST_Value(total, 1, 1) ORDER BY ST_Value(total, 1, 1)),
+	ST_Value(ST_Union(total, 'MEAN'), 1, 1)
+FROM totals GROUP BY marker ORDER BY marker;
+
+-- Reserving a marker across a gap must not change the sum of 8BUI values.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT ST_AddBand(g, 1, '8BUI', 200, 255) AS a, ST_AddBand(g, 1, '8BUI', 100, 255) AS b FROM grid
+)
+SELECT 'union-sum-gap', ST_DumpValues(ST_Union(ARRAY[a, b, ST_SetUpperLeft(a, 2, 0)], 'SUM'), 1),
+	ST_DumpValues(ST_Union(ARRAY[a, ST_SetUpperLeft(a, 2, 0), b], 'SUM'), 1)
+FROM tiles;
+
+-- Mixed types must not narrow a value from the other raster.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT g, ST_AddBand(g, 1, '8BUI', 9, 0) AS a, ST_AddBand(g, 1, '16BUI', 300, 0) AS b,
+		ST_AddBand(g, 1, '32BF', 2.25, 0) AS c, ST_AddBand(g, 1, '8BSI', -8, 0) AS d FROM grid
+)
+SELECT 'union-mixed', ST_Value(ST_Union(a, b), 1, 1), ST_Value(ST_Union(a, c), 1, 1),
+	ST_Value(ST_Union(ARRAY[a, ST_AddBand(g, 1, '64BF', 300, 0)], 'RANGE'), 1, 1),
+	ST_Value(ST_Union(a, d), 1, 1), ST_Value(ST_Union(ARRAY[a, b, c, d], 'RANGE'), 1, 1),
+	ST_DumpValues(ST_Union(g, ST_SetUpperLeft(b, 1, 0)), 1)
+FROM tiles;
+
+-- Intermediate sums may exceed even double precision before cancellation.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT ST_AddBand(g, 1, '8BSI', 100, -128) AS a, ST_AddBand(g, 1, '8BSI', -100, -128) AS b,
+		ST_AddBand(g, 1, '64BF', 1e308, 0) AS c, ST_AddBand(g, 1, '64BF', -1e308, 0) AS d FROM grid
+)
+SELECT 'union-wide', ST_Value(ST_Union(ARRAY[a, a, b], 'SUM'), 1, 1),
+	ST_Value(ST_Union(ARRAY[a, b], 'RANGE'), 1, 1),
+	ST_Value(ST_Union(ARRAY[c, c, d], 'SUM'), 1, 1) = 1e308,
+	ST_Value(ST_Union(ARRAY[c, c], 'MEAN'), 1, 1) = 1e308
+FROM tiles;
+
+-- An overflowing sum cannot change a single sample in a neighboring cell.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT ST_SetValue(ST_AddBand(g, 1, '64BF', 1, -99), 1, 1, 1, '5e-324'::float8) AS tiny,
+		ST_SetValue(ST_AddBand(g, 1, '64BF', 1, -99), 1, 1, 1, '-0'::float8) AS z,
+		ST_AddBand(ST_SetUpperLeft(g, 1, 0), 1, '64BF', 1e308, -99) AS pos,
+		ST_AddBand(ST_SetUpperLeft(g, 1, 0), 1, '64BF', -1e308, -99) AS neg
+	FROM grid
+)
+SELECT 'union-independent', mode, ST_Value(tiny, 1, 1) > 0,
+	ST_Value(ST_Union(ARRAY[tiny, pos, pos, neg], mode), 1, 1) = ST_Value(tiny, 1, 1),
+	ST_Value(ST_Union(ARRAY[pos, pos, neg, tiny], mode), 1, 1) = ST_Value(tiny, 1, 1),
+	ST_Value(ST_Union(ARRAY[tiny, pos, neg, pos], mode), 1, 1) = ST_Value(tiny, 1, 1),
+	float8send(ST_Value(ST_Union(ARRAY[z, pos, pos], mode), 1, 1)) = float8send(ST_Value(z, 1, 1))
+FROM tiles CROSS JOIN (VALUES ('MEAN'), ('SUM')) AS modes(mode)
+ORDER BY mode;
+
+-- A bandless extent is not an input type, even if it arrives first.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT g, ST_AddBand(g, 1, '8BUI', 2, 0) AS a, ST_AddBand(g, 1, '8BUI', 3, 0) AS b FROM grid
+)
+SELECT 'union-bandless', ST_BandPixelType(ST_Union(g, a)),
+	ST_Value(ST_Union(ARRAY[g, a, b], 'MEAN'), 1, 1),
+	ST_Value(ST_Union(ARRAY[a, b, g], 'MEAN'), 1, 1),
+	ST_Value(ST_Union(ARRAY[ST_Union(ARRAY[g, a, a], 'SUM'),
+		ST_Union(ARRAY[a, b], 'SUM')], 'MEAN'), 1, 1)
+FROM tiles;
+
+-- Use the same ordering of valid NaNs as PostgreSQL's float aggregates.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), tiles AS (
+	SELECT ST_AddBand(g, 1, '64BF', 'NaN'::float8, -1) AS a, ST_AddBand(g, 1, '64BF', 3, -1) AS b FROM grid
+)
+SELECT 'union-nan', mode, ST_Value(ST_Union(ARRAY[a, b], mode), 1, 1),
+	ST_Value(ST_Union(ARRAY[b, a], mode), 1, 1)
+FROM tiles CROSS JOIN (VALUES ('MIN'), ('MAX'), ('RANGE')) AS v(mode) ORDER BY mode;
+
+-- Finalizing a running union must preserve accumulated pixels for the next row.
+WITH tiles AS (
+	SELECT v, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', v, 255) AS r
+	FROM (VALUES (10), (30), (50)) AS vals(v)
+)
+SELECT 'union-window', v, ST_Value(ST_Union(r, 'SUM') OVER w, 1, 1),
+	ST_Value(ST_Union(r, 'MEAN') OVER w, 1, 1), ST_Value(ST_Union(r, 'FIRST') OVER w, 1, 1),
+	ST_Value(ST_Union(r, 'RANGE') OVER w, 1, 1)
+FROM tiles WINDOW w AS (ORDER BY v) ORDER BY v;
+
+-- Imported 16BF and 32BF samples can be infinite despite the narrow band writers' clamping.
+WITH header AS (
+	SELECT '0100000100000000000000f03f000000000000f0bf000000000000000000'
+		|| '0000000000f03f000000000000000000000000000000000000000001000100' AS h
+), samples AS (
+	SELECT pt, sample_kind, expected, ST_RastFromWKB(decode(h || sample, 'hex')) AS a
+	FROM header CROSS JOIN (VALUES
+		('16BF', 'negative infinity', '-Infinity'::float8, '49000000fc'),
+		('16BF', 'positive infinity', 'Infinity'::float8, '490000007c'),
+		('16BF', 'finite maximum', 65504::float8, '490000ff7b'),
+		('32BF', 'negative infinity', '-Infinity'::float8, '4a00000000000080ff'),
+		('32BF', 'positive infinity', 'Infinity'::float8, '4a000000000000807f'),
+		('32BF', 'finite maximum', 3.4028234663852886e38::float8, '4a00000000ffff7f7f')
+	) AS bits(pt, sample_kind, expected, sample)
+), tiles AS (
+	SELECT *, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 1, 1, -1, 0, 0, 0), 1, '64BF', 5, -99) AS b
+	FROM samples
+)
+SELECT 'union-infinity', pt, sample_kind, ST_Value(a, 1, 1) = expected,
+	ST_DumpValues(ST_Union(a, b), 1) = ARRAY[[expected, 5]],
+	ST_DumpValues(ST_Union(b, a), 1) = ARRAY[[expected, 5]],
+	ST_DumpValues(ST_Union(ARRAY[a, b]), 1) = ARRAY[[expected, 5]],
+	ST_DumpValues(ST_Union(ARRAY[b, a]), 1) = ARRAY[[expected, 5]],
+	ST_Value(ST_Union(a, NULL::raster), 1, 1) = expected,
+	ST_Value(ST_Union(ARRAY[a], 'MEAN'), 1, 1) = expected
+FROM tiles ORDER BY pt, expected;
+
+-- An infinite NoData marker must not mask another tile's finite maximum.
+WITH header AS (
+	SELECT '0100000100000000000000f03f000000000000f0bf000000000000000000'
+		|| '0000000000f03f000000000000000000000000000000000000000001000100' AS h
+), tiles AS (
+	SELECT pt, expected, ST_RastFromWKB(decode(h || missing, 'hex')) AS a,
+		ST_SetUpperLeft(ST_RastFromWKB(decode(h || maximum, 'hex')), 2, 1) AS b
+	FROM header CROSS JOIN (VALUES
+		('16BF', 65504::float8, '49007c007c', '490000ff7b'),
+		('32BF', 3.4028234663852886e38::float8, '4a0000807f0000807f', '4a00000000ffff7f7f')
+	) AS bits(pt, expected, missing, maximum)
+)
+SELECT 'union-infinite-marker', pt,
+	ST_DumpValues(ST_Union(ARRAY[a, b], 'SUM'), 1)
+		IS NOT DISTINCT FROM ARRAY[[NULL::float8, NULL, expected]],
+	ST_DumpValues(ST_Union(ARRAY[a, b], 'MEAN'), 1)
+		IS NOT DISTINCT FROM ARRAY[[NULL::float8, NULL, expected]]
+FROM tiles ORDER BY pt;

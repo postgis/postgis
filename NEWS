@@ -193,6 +193,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Darafei Praliaskouski)
  - #2519, GT-390, [topology] Add GetRelatedTopoGeom function
           (Darafei Praliaskouski)
+ - #2474, GT-1213, GH-1083, [raster] Union pairs or arrays of rasters,
+          preserve valid pixels and avoid clipping sums, means and ranges
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #2843, #5295, GT-1347, [raster] Reproject files before tiling with
           raster2pgsql --warp and optionally align their pixel grids
           (reported by Sandro Santilli, Regina Obe; fixed by

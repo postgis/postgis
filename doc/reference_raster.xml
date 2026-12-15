@@ -13031,7 +13031,7 @@ FROM rc;
             <refentry xml:id="RT_ST_Union">
                 <refnamediv>
                     <refname>ST_Union</refname>
-                    <refpurpose>Returns the union of a set of raster tiles into a single raster composed of 1 or more bands.</refpurpose>
+                    <refpurpose>Returns the union of a set of raster tiles, two raster values, or an array of raster tiles into a single raster composed of 1 or more bands.</refpurpose>
                 </refnamediv>
 
                 <refsynopsisdiv>
@@ -13065,13 +13065,47 @@ FROM rc;
                             <paramdef><type>integer</type> <parameter>nband</parameter></paramdef>
                             <paramdef><type>text</type> <parameter>uniontype</parameter></paramdef>
                         </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Union</function></funcdef>
+                            <paramdef><type>raster</type> <parameter>rast1</parameter></paramdef>
+                            <paramdef><type>raster</type> <parameter>rast2</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Union</function></funcdef>
+                            <paramdef><type>raster[]</type> <parameter>rasters</parameter></paramdef>
+                            <paramdef choice="opt"><type>text</type> <parameter>uniontype=LAST</parameter></paramdef>
+                        </funcprototype>
                     </funcsynopsis>
                 </refsynopsisdiv>
 
                 <refsection>
                     <title>Description</title>
 
-                    <para>Returns the union of a set of raster tiles into a single raster composed of at least one band.  The resulting raster's extent is the extent of the whole set.  In the case of intersection, the resulting value is defined by <varname>uniontype</varname> which is one of the following: LAST (default), FIRST, MIN, MAX, COUNT, SUM, MEAN, RANGE.</para>
+                    <para>Returns the union of a set of raster tiles, two raster values, or an array of raster tiles into a single raster composed of at least one band.  The resulting raster's extent is the extent of all input rasters.  In the case of intersection, the resulting value is defined by <varname>uniontype</varname> which is one of the following: LAST (default), FIRST, MIN, MAX, COUNT, SUM, MEAN, RANGE.</para>
+                    <para>The two-raster variant uses <literal>LAST</literal> for all bands.
+                    Where both rasters have a value, the value in <varname>rast2</varname> wins.
+                    For other union types, pass an array to the <type>raster[]</type> variant,
+                    for example <code>ST_Union(ARRAY[rast1, rast2], 'SUM')</code>.</para>
+                    <para>The array variant processes elements in storage order, which determines
+                    precedence for <literal>FIRST</literal> and <literal>LAST</literal>.
+                    An empty array, a NULL array, or an array containing only NULL or zero-sized rasters returns NULL.</para>
+                    <para>A NULL raster or a raster with zero width or height contributes no pixels.
+                    If all input rasters are NULL or zero-sized, the result is NULL.
+                    Use <code>NULL::raster</code> for a literal NULL in the first or second position.</para>
+                    <para>When corresponding bands have different pixel types, the union
+                    uses double precision to preserve the input values. Double precision also
+                    preserves valid infinities from narrower floating-point bands and
+                    is used for intermediate sums. A <literal>SUM</literal> or
+                    <literal>RANGE</literal> that cannot be stored exactly in the input type
+                    is returned in a double-precision band. For integer bands,
+                    <literal>MEAN</literal> truncates the result toward zero.</para>
+                    <para>Each input band uses its own NoData value. For example, a valid zero
+                    in one band can replace a pixel in a band that uses zero for NoData.
+                    If a valid result equals the output band's NoData value, the union
+                    removes the marker when every pixel has a value. If gaps remain,
+                    it may use a wider pixel type to keep the gaps distinct from valid pixels.</para>
 
                     <note>
                       <para>In order for rasters to be unioned, they must all have the same alignment.  Use <xref linkend="RT_ST_SameAlignment"/> and <xref linkend="RT_ST_NotSameAlignmentReason"/> for more details and help. One way to fix alignment issues is to use <xref linkend="RT_ST_Resample"/> and use the same reference raster for alignment.</para>
@@ -13082,6 +13116,7 @@ FROM rc;
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0 ST_Union(rast, unionarg) variant was introduced.</para>
                     <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 ST_Union(rast) (variant 1) unions all bands of all input rasters.  Prior versions of PostGIS assumed the first band.</para>
                     <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 ST_Union(rast, uniontype) (variant 4) unions all bands of all input rasters.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 ST_Union(rast1, rast2) and ST_Union(rasters, uniontype) variants were introduced.</para>
                 </refsection>
                 <refsection>
                     <title>Examples</title>
@@ -13108,6 +13143,37 @@ SELECT ST_Union(rast, ARRAY[ROW(2, 'LAST'), ROW(1, 'LAST'), ROW(3, 'LAST')]::uni
 FROM aerials.boston
 WHERE ST_Intersects(rast, ST_GeomFromText('LINESTRING(230486 887771,230500 88772)', 26986) );
                     </programlisting>
+                    <para>Two tiles overlap by ten columns. The second tile
+                    wins in the overlap by default. With <literal>FIRST</literal>
+                    the first tile wins instead.</para>
+<programlisting language="sql" role="example-test">WITH tiles AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(60, 40, 0, 40, 1, -1, 0, 0, 0),
+                    '8BUI'::text, 80, 0) AS a,
+         ST_AddBand(ST_MakeEmptyRaster(60, 40, 50, 40, 1, -1, 0, 0, 0),
+                    '8BUI'::text, 220, 0) AS b
+)
+SELECT ST_AsPNG(ST_Union(a, b)) AS "LAST",
+       ST_AsPNG(ST_Union(ARRAY[a, b], 'FIRST')) AS "FIRST"
+FROM tiles;</programlisting>
+<screen xml:id="visual-raster-union-order" role="visual-primary">           LAST           |          FIRST
+--------------------------+---------------------------
+ PNG image, 110 x 40 pixels | PNG image, 110 x 40 pixels</screen>
+                    <para>Sum two readings at each station, then average the
+                    station totals. Each raster has one pixel. The two sums
+                    are 8 and 14, so the mean is 11.</para>
+<programlisting language="sql" role="example-test">WITH grid AS (
+  SELECT ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0) AS rast
+), stations AS (
+  SELECT ARRAY[ST_AddBand(rast, '8BUI'::text, 2, 0),
+               ST_AddBand(rast, '8BUI'::text, reading, 0)] AS tiles
+  FROM grid CROSS JOIN (VALUES (6), (12)) AS v(reading)
+)
+SELECT ST_Value(ST_Union(ST_Union(tiles, 'SUM'), 'MEAN'), 1, 1) AS mean
+FROM stations;</programlisting>
+<screen> mean
+------
+   11
+(1 row)</screen>
                 </refsection>
 
                 <!-- Optionally add a "See Also" section -->
