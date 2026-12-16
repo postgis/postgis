@@ -79,6 +79,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #4868, GT-1337, Add ST_InteriorsIntersect for geometry (GEOS 3.15+)
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #2894, GT-1383, [raster] Add ST_KernelDensity for weighted points
+          (reported by jpk; fixed by Darafei Praliaskouski)
  - #1577, GT-1379, [loader] Read single-layer ZIP archives with shp2pgsql
           by default in raster builds (reported by Sandro Santilli;
           fixed by Darafei Praliaskouski)

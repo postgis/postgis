@@ -6928,6 +6928,12 @@ CREATE AGGREGATE st_union(raster, text) (
 	FINALFUNC = _st_union_finalfn
 );
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_KernelDensity(ref raster, points geomval[], bandwidth double precision)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_kernelDensity'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_AsRasterAgg aggregate
 ----------------------------------------------------------------------{

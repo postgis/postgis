@@ -1,0 +1,40 @@
+kernel|1|64BF|t|1.500000|0.843750|0|0
+skew|t|3857|12|t|t|t
+empty|{{0,0}}|{{0,0}}
+finite-tail|t
+large-bandwidth|t
+small-bandwidth|t
+disc|889|t
+huge-finite|t
+inside-axis|t
+inside-corner|t
+outside-axis|t
+rounded-boundary-inside|t
+rounded-boundary-outside|t
+tiny-inside|t
+tiny-outside|t
+weighted-tiny-tail|t
+large-rotation|t|t
+small-rotation|t|t
+summed-small-weights|t
+mixed-exponent-tail|t
+rotation|16|t
+transpose|16|t
+small-center|t|t|t
+small-edge|t|t|t
+midpoint-center-above|t|t
+midpoint-center-below|t|t
+midpoint-split-above|t|t
+midpoint-split-below|t|t
+midpoint-taper-above|t|t
+midpoint-taper-below|t|t
+maximum-center|t|t
+maximum-tail|t|t
+ERROR:  ST_KernelDensity: density is out of range
+finite-midpoint|t
+ERROR:  ST_KernelDensity: density is out of range
+ERROR:  ST_KernelDensity: bandwidth must be finite and positive
+ERROR:  ST_KernelDensity: weights must be finite and nonnegative
+ERROR:  ST_KernelDensity: expected point geometries
+ERROR:  ST_KernelDensity: point and raster have different SRIDs
+ERROR:  ST_KernelDensity: density is out of range
