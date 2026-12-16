@@ -4,6 +4,8 @@ DROP FUNCTION IF EXISTS public.acldefault(pg_catalog.text, pg_catalog.oid) CASCA
 
 -- #6063: Application tables can share the names of topology catalogs.
 CREATE SCHEMA restore_app;
+CREATE TABLE restore_app.timing_calibration AS
+SELECT NULLIF(current_setting('test.executor_slow_factor', true), '') IS NOT NULL AS configured;
 CREATE TABLE restore_app.layer (id integer PRIMARY KEY);
 INSERT INTO restore_app.layer VALUES (1), (2);
 CREATE TABLE public.layer (id integer PRIMARY KEY);
