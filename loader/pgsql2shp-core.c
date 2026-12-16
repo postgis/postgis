@@ -45,9 +45,20 @@
 #include "lwascii.h"
 #include "../liblwgeom/lwgeom_log.h" /* for LWDEBUG macros */
 
+#if defined(_WIN32) && !defined(__CYGWIN__)
+#include <windows.h>
+#include <io.h>
+#elif HAVE_TERMIOS_H
+#include <errno.h>
+#include <signal.h>
+#include <sys/select.h>
+#include <termios.h>
+#endif
+
 /* Maximum DBF field width (according to ARCGIS) */
 #define MAX_DBF_FIELD_SIZE 254
 #define USERQUERY_SOURCE_ALIAS "__pgsql2shp_query"
+#define SHPDUMPER_MAX_PASSWORD_LEN 65536
 
 /* Prototypes */
 static int reverse_points(int num_points, double *x, double *y, double *z, double *m);
@@ -1362,12 +1373,16 @@ void
 set_dumper_config_defaults(SHPDUMPERCONFIG *config)
 {
 	config->conn = malloc(sizeof(SHPCONNECTIONCONFIG));
-	config->conn->host = NULL;
-	config->conn->port = NULL;
-	config->conn->database = NULL;
-	config->conn->username = NULL;
-	config->conn->password = NULL;
+	if (config->conn)
+	{
+		config->conn->host = NULL;
+		config->conn->port = NULL;
+		config->conn->database = NULL;
+		config->conn->username = NULL;
+		config->conn->password = NULL;
+	}
 
+	config->password_prompt = SHPDUMPER_PROMPT_AUTO;
 	config->table = NULL;
 	config->schema = NULL;
 	config->usrquery = NULL;
@@ -1422,6 +1437,29 @@ ShpDumperCreate(SHPDUMPERCONFIG *config)
 	return state;
 }
 
+static void
+ShpDumperSecureZero(void *ptr, size_t len)
+{
+	if (!ptr || len == 0)
+		return;
+#if defined(_WIN32) && !defined(__CYGWIN__)
+	SecureZeroMemory(ptr, len);
+#else
+	volatile unsigned char *p = (volatile unsigned char *)ptr;
+	while (len--)
+		*p++ = 0;
+#endif
+}
+
+static void
+ShpDumperFreeSecret(char *secret)
+{
+	if (!secret)
+		return;
+	ShpDumperSecureZero(secret, strlen(secret));
+	free(secret);
+}
+
 /* Generate the database connection string used by a state */
 char *
 ShpDumperGetConnectionStringFromConn(SHPCONNECTIONCONFIG *conn)
@@ -1438,16 +1476,338 @@ ShpDumperGetConnectionStringFromConn(SHPCONNECTIONCONFIG *conn)
 	if (conn->username)
 		stringbuffer_aprintf(&cs, " user=%s", conn->username);
 
-	if (conn->password)
-		stringbuffer_aprintf(&cs, " password='%s'", conn->password);
-
 	if (conn->database)
 		stringbuffer_aprintf(&cs, " dbname=%s", conn->database);
 
 	if (!getenv("PGCLIENTENCODING"))
 		stringbuffer_append(&cs, " client_encoding=UTF8");
 
+	/* Append password last and pre-size stringbuffer so stringbuffer_aprintf
+	 * cannot reallocate and leave unwiped password bytes in an old chunk. */
+	if (cs.success && conn->password)
+	{
+		char *password = escape_connection_string(conn->password);
+
+		if (!password)
+			cs.success = false;
+		else
+		{
+			size_t pw_len = strlen(password);
+			size_t required;
+			cs.success = lw_size_add(sizeof(" password=''"), pw_len, &required) &&
+				     stringbuffer_makeroom(&cs, required) &&
+				     stringbuffer_aprintf(&cs, " password='%s'", password) >= 0;
+			if (password != conn->password)
+				ShpDumperFreeSecret(password);
+		}
+	}
+
+	if (!cs.success)
+	{
+		ShpDumperSecureZero(cs.str_start, cs.capacity);
+		stringbuffer_release(&cs);
+		return NULL;
+	}
+
 	return cs.str_start;
+}
+
+static PGconn *
+ShpDumperConnectWithConn(SHPCONNECTIONCONFIG *conn)
+{
+	PGconn *pgconn;
+	char *connstring = ShpDumperGetConnectionStringFromConn(conn);
+	if (!connstring)
+		return NULL;
+	pgconn = PQconnectdb(connstring);
+	ShpDumperFreeSecret(connstring);
+	return pgconn;
+}
+
+static PGconn *
+ShpDumperConnectWithPassword(SHPCONNECTIONCONFIG *base, char *password)
+{
+	SHPCONNECTIONCONFIG conn_copy = *base;
+	PGconn *pgconn;
+
+	conn_copy.password = password;
+	pgconn = ShpDumperConnectWithConn(&conn_copy);
+	ShpDumperFreeSecret(password);
+	return pgconn;
+}
+
+#if HAVE_TERMIOS_H || (defined(_WIN32) && !defined(__CYGWIN__))
+static int
+ShpDumperAppendPasswordChar(char **buf, size_t *cap, size_t *len, int ch)
+{
+	if (ch == '\0' || *len + 1 >= SHPDUMPER_MAX_PASSWORD_LEN)
+		return 0;
+	if (*len + 1 >= *cap)
+	{
+		size_t new_cap = *cap * 2;
+		char *new_buf;
+		if (new_cap > SHPDUMPER_MAX_PASSWORD_LEN)
+			new_cap = SHPDUMPER_MAX_PASSWORD_LEN;
+		new_buf = malloc(new_cap);
+		if (!new_buf)
+			return 0;
+		memcpy(new_buf, *buf, *len);
+		ShpDumperSecureZero(*buf, *cap);
+		free(*buf);
+		*buf = new_buf;
+		*cap = new_cap;
+	}
+	(*buf)[(*len)++] = ch;
+	return 1;
+}
+
+static char *
+ShpDumperFinishPasswordBuf(char *buf, size_t cap, size_t len, int ok)
+{
+	if (!buf)
+		return NULL;
+	if (ok)
+	{
+		while (len > 0 && buf[len - 1] == '\r')
+			len--;
+		buf[len] = '\0';
+		return buf;
+	}
+	ShpDumperSecureZero(buf, cap);
+	free(buf);
+	return NULL;
+}
+#endif
+
+#if defined(_WIN32) && !defined(__CYGWIN__)
+static HANDLE prompt_console;
+static DWORD prompt_console_mode;
+
+/* Console control callbacks run on another thread.  Restore echo before the
+ * standard Ctrl-C termination so no reader can continue with echo enabled. */
+static BOOL WINAPI
+ShpDumperPromptConsoleControl(DWORD type)
+{
+	if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT)
+	{
+		(void)SetConsoleMode(prompt_console, prompt_console_mode);
+		ExitProcess(0xC000013A); /* STATUS_CONTROL_C_EXIT */
+	}
+	return FALSE;
+}
+
+static char *
+ShpDumperReadConsolePassword(FILE *input)
+{
+	size_t cap = 128;
+	size_t len = 0;
+	char *buf = malloc(cap);
+	int ok = !!buf;
+	int ch;
+
+	while (ok && (ch = fgetc(input)) != EOF)
+	{
+		if (ch == '\n')
+			break;
+		ok = ShpDumperAppendPasswordChar(&buf, &cap, &len, ch);
+	}
+	if (ok && ((len == 0 && feof(input)) || ferror(input)))
+		ok = 0;
+	return ShpDumperFinishPasswordBuf(buf, cap, len, ok);
+}
+
+static char *
+ShpDumperPromptConsole(FILE *stream, FILE *output)
+{
+	HANDLE input = (HANDLE)_get_osfhandle(_fileno(stream));
+	DWORD old_mode;
+	char *result = NULL;
+
+	if (!GetConsoleMode(input, &old_mode))
+		return NULL;
+	prompt_console = input;
+	prompt_console_mode = old_mode;
+	if (!SetConsoleCtrlHandler(ShpDumperPromptConsoleControl, TRUE))
+		return NULL;
+	if (SetConsoleMode(input, old_mode & ~ENABLE_ECHO_INPUT))
+	{
+		if (fputs(_("Password: "), output) != EOF && fflush(output) == 0)
+			result = ShpDumperReadConsolePassword(stream);
+		(void)SetConsoleMode(input, old_mode);
+		fputc('\n', output);
+		fflush(output);
+	}
+	(void)SetConsoleCtrlHandler(ShpDumperPromptConsoleControl, FALSE);
+	return result;
+}
+#endif
+
+#if HAVE_TERMIOS_H && !(defined(_WIN32) && !defined(__CYGWIN__))
+static volatile sig_atomic_t prompt_signal;
+
+static void
+ShpDumperPromptSignal(int signo)
+{ prompt_signal = signo; }
+
+/* Restore the terminal before delivering an interruption to the original
+ * signal handler. A suspended prompt starts over when resumed. */
+static char *
+ShpDumperReadPasswordOnce(int fd, FILE *output, bool *suspended)
+{
+	const int signals[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGTSTP};
+	const size_t nsignals = sizeof(signals) / sizeof(signals[0]);
+	struct sigaction action = {0};
+	struct sigaction previous[sizeof(signals) / sizeof(signals[0])];
+	int hook_installed[sizeof(signals) / sizeof(signals[0])] = {0};
+	sigset_t blocked, oldmask;
+	struct termios original, hidden;
+	char *result = NULL;
+	int hooks_ok = 1;
+	int echo_disabled = 0;
+
+	*suspended = false;
+	if (fd < 0 || fd >= FD_SETSIZE)
+		return NULL;
+	sigemptyset(&blocked);
+	for (size_t i = 0; i < nsignals; i++)
+		sigaddset(&blocked, signals[i]);
+	if (sigprocmask(SIG_BLOCK, &blocked, &oldmask) != 0)
+		return NULL;
+	prompt_signal = 0;
+	action.sa_handler = ShpDumperPromptSignal;
+	sigemptyset(&action.sa_mask);
+	for (size_t i = 0; i < nsignals; i++)
+	{
+		if (sigaction(signals[i], NULL, &previous[i]) != 0)
+		{
+			hooks_ok = 0;
+			break;
+		}
+		if (previous[i].sa_handler != SIG_IGN)
+		{
+			if (sigaction(signals[i], &action, NULL) != 0)
+			{
+				hooks_ok = 0;
+				break;
+			}
+			hook_installed[i] = 1;
+		}
+	}
+	if (hooks_ok && tcgetattr(fd, &original) == 0)
+	{
+		hidden = original;
+		hidden.c_lflag &= ~ECHO;
+		echo_disabled = (tcsetattr(fd, TCSAFLUSH, &hidden) == 0);
+	}
+	if (echo_disabled)
+	{
+		size_t cap = 128;
+		size_t len = 0;
+		char *buf = malloc(cap);
+		bool ok = buf && fputs(_("Password: "), output) != EOF && fflush(output) == 0;
+
+		while (ok && !prompt_signal)
+		{
+			fd_set readable;
+			int ready;
+			char ch;
+			ssize_t nread;
+
+			do
+			{
+				FD_ZERO(&readable);
+				FD_SET(fd, &readable);
+				ready = pselect(fd + 1, &readable, NULL, NULL, NULL, &oldmask);
+			} while (ready < 0 && errno == EINTR && !prompt_signal);
+			if (ready <= 0 || prompt_signal)
+			{
+				ok = 0;
+				break;
+			}
+			nread = read(fd, &ch, 1);
+			if (nread < 0)
+			{
+				if (errno == EINTR && !prompt_signal)
+					continue;
+				ok = 0;
+				break;
+			}
+			if (nread == 0)
+			{
+				if (len == 0)
+					ok = 0;
+				break;
+			}
+			if (ch == '\n')
+				break;
+			ok = ShpDumperAppendPasswordChar(&buf, &cap, &len, ch);
+		}
+		(void)tcsetattr(fd, TCSAFLUSH, &original);
+		fputc('\n', output);
+		fflush(output);
+		result = ShpDumperFinishPasswordBuf(buf, cap, len, ok && !prompt_signal);
+	}
+	for (size_t i = 0; i < nsignals; i++)
+	{
+		if (hook_installed[i])
+			(void)sigaction(signals[i], &previous[i], NULL);
+	}
+	(void)sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	if (prompt_signal)
+	{
+		*suspended = prompt_signal == SIGTSTP;
+		(void)raise(prompt_signal);
+	}
+	return result;
+}
+
+static char *
+ShpDumperReadPassword(int fd, FILE *output)
+{
+	char *result;
+	bool suspended;
+
+	do
+	{
+		result = ShpDumperReadPasswordOnce(fd, output, &suspended);
+	} while (suspended);
+	return result;
+}
+#endif
+
+static char *
+ShpDumperPromptPassword(void)
+{
+#if HAVE_TERMIOS_H || (defined(_WIN32) && !defined(__CYGWIN__))
+	FILE *input;
+	FILE *output;
+	char *result = NULL;
+
+	/* Keep the prompt visible when standard streams are redirected. */
+#if defined(_WIN32) && !defined(__CYGWIN__)
+	input = fopen("CONIN$", "r");
+	output = fopen("CONOUT$", "w");
+	if (input && output)
+		result = ShpDumperPromptConsole(input, output);
+	else if (_isatty(_fileno(stderr)))
+		result = ShpDumperPromptConsole(stdin, stderr);
+#else
+	if (isatty(fileno(stdin)) && isatty(fileno(stderr)))
+		return ShpDumperReadPassword(fileno(stdin), stderr);
+
+	input = fopen("/dev/tty", "r");
+	output = fopen("/dev/tty", "w");
+	if (input && output)
+		result = ShpDumperReadPassword(fileno(input), output);
+#endif
+	if (input)
+		fclose(input);
+	if (output)
+		fclose(output);
+	return result;
+#else
+	return NULL;
+#endif
 }
 
 /* Connect to the database and identify the version of PostGIS (and any other
@@ -1458,15 +1818,44 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	PGresult *res;
 	char *tmpvalue;
 
-	/* Generate the PostgreSQL connection string */
-	char *connstring = ShpDumperGetConnectionStringFromConn(state->config->conn);
+	if (state->config->password_prompt == SHPDUMPER_PROMPT_FORCE && !state->config->conn->password)
+	{
+		char *password = ShpDumperPromptPassword();
+		if (!password)
+		{
+			snprintf(state->message, SHPDUMPERMSGLEN, "%s", _("Unable to prompt for password"));
+			return SHPDUMPERERR;
+		}
+		state->conn = ShpDumperConnectWithPassword(state->config->conn, password);
+	}
+	else
+	{
+		/* Connect to the database */
+		state->conn = ShpDumperConnectWithConn(state->config->conn);
+		if (state->conn && PQstatus(state->conn) == CONNECTION_BAD)
+		{
+			if (state->config->password_prompt != SHPDUMPER_PROMPT_NEVER &&
+			    !state->config->conn->password && PQconnectionNeedsPassword(state->conn))
+			{
+				char *password = ShpDumperPromptPassword();
+				if (password)
+				{
+					PQfinish(state->conn);
+					state->conn = ShpDumperConnectWithPassword(state->config->conn, password);
+				}
+			}
+		}
+	}
 
-	/* Connect to the database */
-	state->conn = PQconnectdb(connstring);
+	if (!state->conn)
+	{
+		snprintf(state->message, SHPDUMPERMSGLEN, "%s", _("Out of memory building connection string"));
+		return SHPDUMPERERR;
+	}
+
 	if (PQstatus(state->conn) == CONNECTION_BAD)
 	{
 		snprintf(state->message, SHPDUMPERMSGLEN, "%s", PQerrorMessage(state->conn));
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1476,7 +1865,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	{
 		snprintf(state->message, SHPDUMPERMSGLEN, "%s", PQresultErrorMessage(res));
 		PQclear(res);
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1488,7 +1876,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	{
 		snprintf(state->message, SHPDUMPERMSGLEN, "%s", PQresultErrorMessage(res));
 		PQclear(res);
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1504,7 +1891,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 		snprintf(
 		    state->message, SHPDUMPERMSGLEN, _("Error looking up geometry oid: %s"), PQresultErrorMessage(res));
 		PQclear(res);
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1517,7 +1903,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	{
 		snprintf(state->message, SHPDUMPERMSGLEN, _("Geometry type unknown (have you enabled postgis?)"));
 		PQclear(res);
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1532,7 +1917,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 			 _("Error looking up geography oid: %s"),
 			 PQresultErrorMessage(res));
 		PQclear(res);
-		free(connstring);
 		return SHPDUMPERERR;
 	}
 
@@ -1544,8 +1928,6 @@ ShpDumperConnectDatabase(SHPDUMPERSTATE *state)
 	}
 
 	PQclear(res);
-
-	free(connstring);
 
 	return SHPDUMPEROK;
 }

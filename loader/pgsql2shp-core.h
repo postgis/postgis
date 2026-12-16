@@ -41,6 +41,9 @@
 #define SHPDUMPERERR		0
 #define SHPDUMPERWARN		1
 
+#define SHPDUMPER_PROMPT_AUTO 0
+#define SHPDUMPER_PROMPT_NEVER -1
+#define SHPDUMPER_PROMPT_FORCE 1
 
 /*
  * Structure to hold the dumper configuration options
@@ -50,6 +53,9 @@ typedef struct shp_dumper_config
 {
 	/* Parameters used to connect to the database */
 	SHPCONNECTIONCONFIG *conn;
+
+	/* Password prompt policy: auto (0), never (-1), or force (1) */
+	int password_prompt;
 
 	/* table to load into */
 	char *table;

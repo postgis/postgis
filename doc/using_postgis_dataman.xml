@@ -2285,7 +2285,28 @@ pgsql2shp [<options>] <database> <query>
 		  <term><option>-P &lt;password&gt;</option></term>
 
 		  <listitem>
-			<para>The password to use when connecting to the database.</para>
+			<para>The password to use when connecting to the database. If
+			omitted, libpq checks its usual password sources, including the
+			password file. If a password is still required, pgsql2shp prompts
+			when it can read from a terminal with echo disabled.</para>
+		  </listitem>
+		</varlistentry>
+
+		<varlistentry>
+		  <term><option>-w</option></term>
+
+		  <listitem>
+			<para>Never prompt for a password. Useful in scripts when a
+			password is supplied through <varname>PGPASSWORD</varname> or a
+			password file, or to fail immediately without waiting for input.</para>
+		  </listitem>
+		</varlistentry>
+
+		<varlistentry>
+		  <term><option>-W</option></term>
+
+		  <listitem>
+			<para>Force a password prompt before connecting to the database.</para>
 		  </listitem>
 		</varlistentry>
 
@@ -2340,6 +2361,20 @@ pgsql2shp [<options>] <database> <query>
 		  </listitem>
 		</varlistentry>
 	  </variablelist>
+
+	  <para>Availability: 3.8.0 for password prompting and the <option>-w</option>
+	  and <option>-W</option> options.</para>
+
+	  <para>When no password is supplied and the server requires one,
+	  <command>pgsql2shp</command> prompts on an interactive terminal unless
+	  <option>-w</option> is given. The password is not echoed:</para>
+
+<screen><userinput>$ pgsql2shp -u docs_prompt docs_prompt roads</userinput>
+<computeroutput>Password:
+Initializing...
+Done (postgis major version: 3).
+Output shape: PolyLine
+Dumping: X [1 rows].</computeroutput></screen>
 	</section>
 
 	<section xml:id="ogr2ogr-usage">

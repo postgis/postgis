@@ -41,7 +41,11 @@ usage(int status)
 	    _("  -h <host>  Allows you to specify connection to a database on a\n"
 	      "     machine other than the default.\n"));
 	printf(_("  -p <port>  Allows you to specify a database port other than the default.\n"));
-	printf(_("  -P <password>  Connect to the database with the specified password.\n"));
+	printf(
+	    _("  -P <password>  Connect to the database with the specified password.\n"
+	      "     If omitted, prompt on a terminal when libpq needs a password.\n"));
+	printf(_("  -w Never prompt for a password.\n"));
+	printf(_("  -W Force a password prompt before connecting to the database.\n"));
 	printf(_("  -u <user>  Connect to the database as the specified user.\n"));
 	printf(_("  -g <geometry_column> Specify the geometry column to be exported.\n"));
 	printf(_("  -b Use a binary cursor.\n"));
@@ -87,9 +91,22 @@ main(int argc, char **argv)
 
 	/* Parse command line options and set configuration */
 	config = malloc(sizeof(SHPDUMPERCONFIG));
+	if (!config)
+	{
+		fprintf(stderr, "%s\n", _("Out of memory allocating dumper configuration"));
+		fflush(stderr);
+		exit(1);
+	}
 	set_dumper_config_defaults(config);
+	if (!config->conn)
+	{
+		fprintf(stderr, "%s\n", _("Out of memory allocating connection configuration"));
+		fflush(stderr);
+		free(config);
+		exit(1);
+	}
 
-	while ((c = pgis_getopt(argc, argv, "bf:h:du:p:P:g:rkm:q")) != EOF)
+	while ((c = pgis_getopt(argc, argv, "bf:h:du:p:P:wWg:rkm:q")) != EOF)
 	{
 		switch (c)
 		{
@@ -117,6 +134,14 @@ main(int argc, char **argv)
 			break;
 		case 'P':
 			config->conn->password = pgis_optarg;
+			config->password_prompt = SHPDUMPER_PROMPT_AUTO;
+			break;
+		case 'w':
+			config->password_prompt = SHPDUMPER_PROMPT_NEVER;
+			break;
+		case 'W':
+			config->conn->password = NULL;
+			config->password_prompt = SHPDUMPER_PROMPT_FORCE;
 			break;
 		case 'g':
 			config->geo_col_name = pgis_optarg;

@@ -40,7 +40,14 @@ OPTIONS
               The port to connect to on the database host.
 
        -P <password>
-              The password to use when connecting to the database.
+              The password to use when connecting to the database. If omitted,
+              libpq checks its usual password sources, including the password
+              file. If a password is still required, pgsql2shp prompts when it
+              can read from a terminal with echo disabled.
+
+       -w     Never prompt for a password.
+
+       -W     Force a password prompt before connecting to the database.
 
        -u <user>
               The username to use when connecting to the database.
