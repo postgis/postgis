@@ -2975,6 +2975,8 @@ kde_next_observation(ArrayIterator iterator, int srid, POINT4D *point, double *w
 		HeapTupleHeader pair;
 		Datum geom, val;
 		GSERIALIZED *g;
+		int point_srid;
+		bool has_point;
 
 		CHECK_FOR_INTERRUPTS();
 		if (isnull)
@@ -2989,9 +2991,12 @@ kde_next_observation(ArrayIterator iterator, int srid, POINT4D *point, double *w
 		g = (GSERIALIZED *)PG_DETOAST_DATUM(geom);
 		if (gserialized_get_type(g) != POINTTYPE)
 			elog(ERROR, "ST_KernelDensity: expected point geometries");
-		if (gserialized_peek_first_point(g, point) == LW_FAILURE)
+		has_point = gserialized_peek_first_point(g, point) == LW_SUCCESS;
+		point_srid = gserialized_get_srid(g);
+		POSTGIS_FREE_IF_COPY_P(g, geom);
+		if (!has_point)
 			continue;
-		if (gserialized_get_srid(g) != srid)
+		if (point_srid != srid)
 			elog(ERROR, "ST_KernelDensity: point and raster have different SRIDs");
 		*weight = DatumGetFloat8(val);
 		if (!isfinite(*weight) || *weight < 0)
