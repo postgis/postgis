@@ -871,7 +871,8 @@ lwpoly_get_rectangle_box(const LWPOLY *poly, GBOX *box)
 
 	if (first->x == opposite->x || first->y == opposite->y || corners[horizontal]->x != opposite->x ||
 	    corners[horizontal]->y != first->y || corners[vertical]->x != first->x ||
-	    corners[vertical]->y != opposite->y || !lwgeom_isfinite((const LWGEOM *)poly))
+	    corners[vertical]->y != opposite->y || !isfinite(first->x) || !isfinite(first->y) ||
+	    !isfinite(opposite->x) || !isfinite(opposite->y))
 		return false;
 
 	box->xmin = FP_MIN(first->x, opposite->x);
@@ -879,6 +880,24 @@ lwpoly_get_rectangle_box(const LWPOLY *poly, GBOX *box)
 	box->ymin = FP_MIN(first->y, opposite->y);
 	box->ymax = FP_MAX(first->y, opposite->y);
 	return true;
+}
+
+/** Overlay removes repeats and can snap edges when a ring's turn is unresolved. */
+static bool
+ptarray_has_unstable_edges(const POINTARRAY *points, double tolerance)
+{
+	for (uint32_t i = 1; i < points->npoints; i++)
+	{
+		const POINT2D *a = getPoint2d_cp(points, i - 1);
+		const POINT2D *b = getPoint2d_cp(points, i);
+		if (P2D_SAME_STRICT(a, b))
+			return true;
+		/* A turn can underflow even if only one ordinate changes by a tiny amount. */
+		if (tolerance > 0 && ((a->x != b->x && fabs(a->x - b->x) <= tolerance) ||
+				      (a->y != b->y && fabs(a->y - b->y) <= tolerance)))
+			return true;
+	}
+	return false;
 }
 
 /**
@@ -897,13 +916,7 @@ lwline_keeps_vertices_in_rectangle(const LWLINE *line, const GBOX *line_box, con
 	if (points->npoints == 2)
 		return true;
 
-	for (uint32_t i = 1; i < points->npoints; i++)
-	{
-		if (P2D_SAME_STRICT(getPoint2d_cp(points, i - 1), getPoint2d_cp(points, i)))
-			return false;
-	}
-
-	return lwgeom_is_simple((const LWGEOM *)line);
+	return !ptarray_has_unstable_edges(points, 0) && lwgeom_is_simple((const LWGEOM *)line);
 }
 
 /**
@@ -935,6 +948,52 @@ lwgeom_intersection_rectangle_shortcut(const LWGEOM *geom, const LWGEOM *rect)
 	/* GEOS2LWGEOM drops M from overlay results. */
 	return lwgeom_force_dims(geom, FLAGS_GET_Z(geom->flags), 0, 0, 0);
 }
+
+#if POSTGIS_GEOS_VERSION >= 31500
+/** Can overlay leave a single-ring polygon intact apart from its orientation? */
+static bool
+lwpoly_inside_rectangle(const LWGEOM *geom, const LWGEOM *rect, const GEOSGeometry *geos)
+{
+	GBOX rect_box, box;
+	if (rect->type != POLYGONTYPE || geom->type != POLYGONTYPE)
+		return false;
+
+	const LWPOLY *poly = lwgeom_as_lwpoly(geom);
+	/* Multi-ring inputs can have touching rings that overlay nodes; validating
+	 * and checking boundary simplicity can cost more than overlay itself. */
+	if (poly->nrings != 1)
+		return false;
+
+	/* GEOS computed the envelope while building the input; reading it is O(1). */
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+	if (!ctx || !lwpoly_get_rectangle_box(lwgeom_as_lwpoly(rect), &rect_box) ||
+	    !GEOSGeom_getExtent_r(ctx, geos, &box.xmin, &box.ymin, &box.xmax, &box.ymax) ||
+	    !(rect_box.xmin < box.xmin && rect_box.xmax > box.xmax && rect_box.ymin < box.ymin &&
+	      rect_box.ymax > box.ymax))
+		return false;
+
+	const POINTARRAY *ring = poly->rings[0];
+	/* Keep coordinate differences away from rounding and underflow in turn
+	 * and orientation predicates, and require exact closing coordinate match. */
+	double scale = FP_MAX(FP_MAX(fabs(box.xmin), fabs(box.xmax)), FP_MAX(fabs(box.ymin), fabs(box.ymax)));
+	double tolerance = FP_MAX(scale * FP_TOLERANCE, sqrt(DBL_MIN));
+	if (ring->npoints < 4 ||
+	    memcmp(getPoint2d_cp(ring, 0), getPoint2d_cp(ring, ring->npoints - 1), sizeof(POINT2D)) ||
+	    ptarray_has_unstable_edges(ring, tolerance))
+		return false;
+
+	/* Overlay can rotate the start vertex when a ring's width is near
+	 * coordinate resolution. Compare area/span to the coordinate scale. */
+	double span = FP_MAX(box.xmax - box.xmin, box.ymax - box.ymin);
+	double area;
+	if (!isnormal((rect_box.xmax - rect_box.xmin) * (rect_box.ymax - rect_box.ymin)) ||
+	    !GEOSArea_r(ctx, geos, &area) || !isnormal(area) || area <= span * scale * FP_TOLERANCE ||
+	    GEOSisValidDetail_r(ctx, geos, 0, NULL, NULL) != 1)
+		return false;
+
+	return true;
+}
+#endif
 
 LWGEOM *
 lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
@@ -970,6 +1029,28 @@ lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 		GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
 		GEOS_FREE_AND_FAIL(g1);
+
+#if POSTGIS_GEOS_VERSION >= 31500
+	/* Reuse the converted inputs for validity checking and fallback. */
+	if (prec < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
+	{
+		GEOSGeometry *covered = NULL;
+		if (lwpoly_inside_rectangle(geom1, geom2, g1))
+			covered = g1;
+		else if (lwpoly_inside_rectangle(geom2, geom1, g2))
+			covered = g2;
+
+		if (covered)
+		{
+			GEOSContextHandle_t ctx = lwgeom_geos_context();
+			/* Match overlay's clockwise winding without moving the start vertex. */
+			if (!ctx || GEOSOrientPolygons_r(ctx, covered, 1) || !(result = GEOS2LWGEOM(covered, 0)))
+				GEOS_FREE_AND_FAIL(g1, g2);
+			GEOS_FREE(g1, g2);
+			return result;
+		}
+	}
+#endif
 
 	if (prec >= 0)
 	{
