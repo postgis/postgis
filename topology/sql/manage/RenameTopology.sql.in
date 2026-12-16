@@ -22,6 +22,15 @@ $BODY$
 DECLARE
   sql text;
 BEGIN
+  PERFORM 1 FROM topology.topology WHERE name = old_name;
+  IF FOUND
+     AND pg_catalog.current_setting('transaction_read_only') = 'off'
+     AND pg_catalog.to_regclass(pg_catalog.format('%I.face', old_name)) IS NOT NULL THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      old_name
+    );
+  END IF;
 
   sql := format(
     'ALTER SCHEMA %I RENAME TO %I',

@@ -1929,6 +1929,45 @@ The function upgrades the following:
         </refentry>
 	</section>
 
+	<section xml:id="Topology_ConcurrentEditing" xreflabel="concurrent topology editing">
+		<title>Concurrent Topology Editing</title>
+		<para>
+Topology-mutating operations (such as <xref linkend="TopoGeo_AddPoint"/>,
+<xref linkend="TopoGeo_AddLineString"/>, <xref linkend="TopoGeo_AddPolygon"/>,
+<xref linkend="toTopoGeom"/>, primitive editing, and cleanup functions)
+automatically acquire a transaction-scoped row lock on the target topology's
+universal face row (<literal>SELECT 1 FROM &lt;topology&gt;.face WHERE face_id = 0 FOR NO KEY UPDATE</literal>)
+and refresh their internal query snapshot once the lock is held.
+Under PostgreSQL's default <literal>READ COMMITTED</literal> isolation level,
+concurrent writers to the same topology serialize cleanly until transaction
+end, while concurrent edits to other topologies, read-only queries (such as
+<xref linkend="ValidateTopology"/> or <xref linkend="ST_GetFaceGeometry"/>),
+<command>ANALYZE</command>/<literal>autovacuum</literal>, and foreign-key
+<literal>FOR KEY SHARE</literal> checks proceed without blocking.
+		</para>
+		<para>
+Because the lock is taken on the topology schema's own universal face row rather
+than on the shared <varname>topology.topology</varname> catalog or an advisory
+lock, standard PostgreSQL lock inspection views (<varname>pg_locks</varname>)
+report lock waits directly and primitive-mutating editors only need
+<literal>UPDATE</literal> privilege on their target
+<varname>&lt;topology&gt;.face</varname> table. Read-only-primitive operations
+(such as <xref linkend="toTopoGeom"/> with
+<parameter>allow_primitive_creation</parameter> set to <literal>false</literal>
+and <xref linkend="CreateTopoGeom"/>) and <literal>READ ONLY</literal>
+transactions do not acquire this write lock. Custom SQL workflows that modify
+topology tables directly can coordinate with PostGIS mutators by running
+<literal>SELECT 1 FROM &lt;topology&gt;.face WHERE face_id = 0 FOR NO KEY UPDATE</literal>.
+		</para>
+		<para>
+Under <literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal>
+isolation, a transaction retains its initial snapshot across lock waits; be
+prepared to catch serialization failures (SQLSTATE <literal>40001</literal>) and
+retry the transaction from the start, or run concurrent topology edits in
+<literal>READ COMMITTED</literal>.
+		</para>
+	</section>
+
 	<section xml:id="Topology_StatsManagement" xreflabel="maintaining statistics during topology editing and population">
 	     <title>Topology Statistics Management</title><info>
             <abstract>
@@ -2420,6 +2459,7 @@ COMMIT;</programlisting>
 			<refsection>
 				<title>See Also</title>
 				<para>
+<xref linkend="Topology_ConcurrentEditing"/>,
 <xref linkend="TopoGeo_AddLineString"/>,
 <xref linkend="TopoGeo_AddPolygon"/>,
 <xref linkend="TopoGeo_LoadGeometry"/>,
@@ -2567,6 +2607,7 @@ ORDER BY ST_X(ST_StartPoint(geom)), ST_Y(ST_StartPoint(geom)),
 <xref linkend="TopoGeo_AddPoint"/>,
 <xref linkend="TopoGeo_AddPolygon"/>,
 <xref linkend="TopoGeo_LoadGeometry"/>,
+<xref linkend="Topology_ConcurrentEditing"/>,
 <xref linkend="AddEdge"/>,
 <xref linkend="CreateTopology"/>
 				</para>
@@ -2745,6 +2786,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
 			<refsection>
 				<title>See Also</title>
 				<para>
+<xref linkend="Topology_ConcurrentEditing"/>,
 <xref linkend="TopoGeo_AddPoint"/>,
 <xref linkend="TopoGeo_AddLineString"/>,
 <xref linkend="TopoGeo_LoadGeometry"/>,
@@ -2831,6 +2873,7 @@ COMMIT;</programlisting>
 			<refsection>
 				<title>See Also</title>
 				<para>
+<xref linkend="Topology_ConcurrentEditing"/>,
 <xref linkend="TopoGeo_AddPoint"/>,
 <xref linkend="TopoGeo_AddLineString"/>,
 <xref linkend="TopoGeo_AddPolygon"/>,
@@ -5434,6 +5477,7 @@ SELECT ST_GetFaceGeometry('topo_boston_test', f.face_id)
 			<refsection>
 				<title>See Also</title>
         <para>
+<xref linkend="Topology_ConcurrentEditing"/>,
 <xref linkend="CreateTopology"/>,
 <xref linkend="AddTopoGeometryColumn"/>,
 <xref linkend="CreateTopoGeom"/>,

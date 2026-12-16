@@ -37,6 +37,13 @@ BEGIN
   END;
 
   -- Insert new element
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      toponame
+    );
+  END IF;
+
   sql := format('INSERT INTO %s.relation'
          '(topogeo_id,layer_id,element_id,element_type)'
          ' VALUES($1,$2,$3,$4)', quote_ident(toponame));
@@ -81,6 +88,13 @@ BEGIN
   END;
 
   -- Delete the element
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      toponame
+    );
+  END IF;
+
   sql := format('DELETE FROM %s.relation WHERE '
          'topogeo_id = $1 AND layer_id = $2 AND '
          'element_id = $3 AND element_type = $4',
@@ -129,6 +143,13 @@ BEGIN
 
   IF (src).topology_id != (tgt).topology_id THEN
     RAISE EXCEPTION 'Source and target TopoGeometry objects need be defined on the same topology';
+  END IF;
+
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topo.name
+    );
   END IF;
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG

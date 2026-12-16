@@ -215,6 +215,14 @@ BEGIN
 		RAISE EXCEPTION 'Node geometry must be a point';
 	END IF;
 
+	PERFORM 1 FROM topology.topology WHERE name = atopology;
+	IF FOUND AND pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+		EXECUTE pg_catalog.format(
+			'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+			atopology
+		);
+	END IF;
+
 	--
 	-- Check if a coincident node already exists
 	--
@@ -326,6 +334,14 @@ BEGIN
 	IF substring(geometrytype(aline), 1, 4) != 'LINE'
 	THEN
 		RAISE EXCEPTION 'Edge geometry must be a linestring';
+	END IF;
+
+	PERFORM 1 FROM topology.topology WHERE name = atopology;
+	IF FOUND AND pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+		EXECUTE pg_catalog.format(
+			'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+			atopology
+		);
 	END IF;
 
 	--
@@ -564,6 +580,14 @@ BEGIN
   IF substring(geometrytype(apoly), 1, 4) != 'POLY'
   THEN
     RAISE EXCEPTION 'Face geometry must be a polygon';
+  END IF;
+
+  PERFORM 1 FROM topology.topology WHERE name = atopology;
+  IF FOUND AND pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      atopology
+    );
   END IF;
 
   for rrec IN SELECT (d).* FROM (

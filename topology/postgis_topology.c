@@ -627,6 +627,68 @@ lwt_LoadTopologyByRecord(HeapTupleHeader rec)
 	return topo;
 }
 
+static void
+acquire_topology_write_lock(const LWT_BE_TOPOLOGY *be_topo)
+{
+	StringInfoData sql;
+	int spi_result;
+
+	if (XactReadOnly)
+		return;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+	{
+		lwpgerror("acquire_topology_write_lock: Could not connect to SPI");
+		return;
+	}
+
+	initStringInfo(&sql);
+	appendStringInfo(&sql, "SELECT 1 FROM %s.face WHERE face_id = 0 FOR NO KEY UPDATE", be_topo->quoted_name);
+
+	/* read_only = false so FOR NO KEY UPDATE takes a fresh post-lock snapshot. */
+	spi_result = SPI_execute(sql.data, false, 1);
+	pfree(sql.data);
+	if (spi_result != SPI_OK_SELECT)
+	{
+		SPI_finish();
+		lwpgerror(
+		    "acquire_topology_write_lock: unexpected return (%d) locking %s.face", spi_result, be_topo->name);
+		return;
+	}
+	if (SPI_processed != 1)
+	{
+		SPI_finish();
+		lwpgerror("Topology \"%s\" is missing universal face 0", be_topo->name);
+		return;
+	}
+
+	SPI_finish();
+	be_topo->be_data->data_changed = true;
+}
+
+static LWT_TOPOLOGY *
+lwt_LoadTopologyForWrite(LWT_BE_IFACE *iface, const char *toponame)
+{
+	LWT_TOPOLOGY *topo = lwt_LoadTopology(iface, toponame);
+
+	if (!topo)
+		return NULL;
+
+	if (XactReadOnly)
+		return topo;
+
+	acquire_topology_write_lock(topo->be_topo);
+
+	/*
+	 * Reload metadata after acquiring the lock so READ COMMITTED callers
+	 * observe concurrent DDL/SRID updates and subsequent SPI reads take
+	 * a fresh post-lock snapshot.
+	 */
+	lwt_FreeTopology(topo);
+	be_data.last_loaded_topo = NULL;
+	return lwt_LoadTopology(iface, toponame);
+}
+
 static LWT_TOPOLOGY *
 lwt_LoadTopologyArg(FunctionCallInfo fcinfo, bool topology_record)
 {
@@ -644,6 +706,30 @@ lwt_LoadTopologyArg(FunctionCallInfo fcinfo, bool topology_record)
 		LWT_TOPOLOGY *topo;
 		PG_FREE_IF_COPY(toponame_text, 0);
 		topo = lwt_LoadTopology(be_iface, toponame);
+		pfree(toponame);
+		return topo;
+	}
+}
+
+static LWT_TOPOLOGY *
+lwt_LoadTopologyArgForWrite(FunctionCallInfo fcinfo, bool topology_record)
+{
+	if (topology_record)
+	{
+		HeapTupleHeader rec = PG_GETARG_HEAPTUPLEHEADER(0);
+		LWT_TOPOLOGY *topo = lwt_LoadTopologyByRecord(rec);
+		PG_FREE_IF_COPY(rec, 0);
+		if (topo)
+			acquire_topology_write_lock(topo->be_topo);
+		return topo;
+	}
+	else
+	{
+		text *toponame_text = PG_GETARG_TEXT_P(0);
+		char *toponame = text_to_cstring(toponame_text);
+		LWT_TOPOLOGY *topo;
+		PG_FREE_IF_COPY(toponame_text, 0);
+		topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 		pfree(toponame);
 		return topo;
 	}
@@ -692,13 +778,13 @@ load_topology_for_geom_check(LWT_TOPOLOGY *topo, const GSERIALIZED *geom, LWGEOM
 }
 
 static LWT_TOPOLOGY *
-load_topology_for_geom(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, int fail_flavor)
+load_topology_for_geom_write(char *toponame, const GSERIALIZED *geom, LWGEOM *lwgeom, int fail_flavor)
 {
 	LWT_TOPOLOGY *topo;
 	int pre = be_data.topoLoadFailMessageFlavor;
 
 	be_data.topoLoadFailMessageFlavor = fail_flavor;
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	be_data.topoLoadFailMessageFlavor = pre;
 	pfree(toponame);
 
@@ -717,6 +803,23 @@ load_topology_arg_for_geom(FunctionCallInfo fcinfo,
 
 	be_data.topoLoadFailMessageFlavor = fail_flavor;
 	topo = lwt_LoadTopologyArg(fcinfo, topology_record);
+	be_data.topoLoadFailMessageFlavor = pre;
+
+	return load_topology_for_geom_check(topo, geom, lwgeom);
+}
+
+static LWT_TOPOLOGY *
+load_topology_arg_for_geom_write(FunctionCallInfo fcinfo,
+				 bool topology_record,
+				 const GSERIALIZED *geom,
+				 LWGEOM *lwgeom,
+				 int fail_flavor)
+{
+	LWT_TOPOLOGY *topo;
+	int pre = be_data.topoLoadFailMessageFlavor;
+
+	be_data.topoLoadFailMessageFlavor = fail_flavor;
+	topo = lwt_LoadTopologyArgForWrite(fcinfo, topology_record);
 	be_data.topoLoadFailMessageFlavor = pre;
 
 	return load_topology_for_geom_check(topo, geom, lwgeom);
@@ -4970,6 +5073,7 @@ xact_callback(XactEvent event, void *arg)
 	LWT_BE_DATA *data = (LWT_BE_DATA *)arg;
 	POSTGIS_DEBUGF(1, "xact_callback called with event %d", event);
 	data->data_changed = false;
+	data->topoLoadFailMessageFlavor = 0;
 	while (data->split_tracker)
 	{
 		TOPOGEO_SPLIT_TRACKER *prev = data->split_tracker->prev_tracker;
@@ -5076,7 +5180,7 @@ ST_ModEdgeSplit(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5154,7 +5258,7 @@ ST_NewEdgesSplit(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5242,7 +5346,7 @@ ST_AddIsoNode(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5320,7 +5424,7 @@ ST_AddIsoEdge(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5392,7 +5496,7 @@ ST_AddEdgeModFace(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5464,7 +5568,7 @@ ST_AddEdgeNewFaces(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5763,7 +5867,7 @@ ST_ChangeEdgeGeom(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5826,7 +5930,7 @@ ST_RemoveIsoNode(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5887,7 +5991,7 @@ ST_RemIsoEdge(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5974,7 +6078,7 @@ ST_MoveIsoNode(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -6036,7 +6140,7 @@ ST_RemEdgeModFace(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -6092,7 +6196,7 @@ ST_RemEdgeNewFace(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -6126,7 +6230,7 @@ EdgeMerge(PG_FUNCTION_ARGS)
 
 	if (SPI_connect() != SPI_OK_CONNECT)
 		elog(ERROR, "Could not connect to SPI");
-	topo = lwt_LoadTopologyArg(fcinfo, false);
+	topo = lwt_LoadTopologyArgForWrite(fcinfo, false);
 	if (!topo)
 		elog(ERROR, "Could not load topology");
 
@@ -6169,7 +6273,7 @@ ST_ModEdgeHeal(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -6224,7 +6328,7 @@ ST_NewEdgeHeal(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -6475,6 +6579,7 @@ TopoGeo_AddPoint_impl(FunctionCallInfo fcinfo, bool topology_record)
 	LWGEOM *lwgeom;
 	LWPOINT *pt;
 	LWT_TOPOLOGY *topo;
+	bool primitives_read_only;
 
 	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2))
 	{
@@ -6515,12 +6620,13 @@ TopoGeo_AddPoint_impl(FunctionCallInfo fcinfo, bool topology_record)
 		PG_RETURN_NULL();
 	}
 
-	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
+	primitives_read_only = (PG_NARGS() > 3 && !PG_GETARG_BOOL(3));
+	topo = primitives_read_only ? load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1)
+				    : load_topology_arg_for_geom_write(fcinfo, topology_record, geom, lwgeom, 1);
 	if (!topo)
 		PG_RETURN_NULL();
 
-	if (PG_NARGS() > 3)
-		topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(3);
+	topo->be_topo->primitives_read_only = primitives_read_only;
 
 	POSTGIS_DEBUG(1, "Calling lwt_AddPoint");
 	node_id = lwt_AddPoint(topo, pt, tol);
@@ -6784,6 +6890,7 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 	LWT_ELEMID *elems = NULL;
 	bool automatic;
 	bool snap_existing_edges;
+	bool primitives_read_only;
 	char errmsg_buf[128];
 	const char *err = NULL;
 
@@ -6846,16 +6953,17 @@ topogeo_addlinestring_run(FunctionCallInfo fcinfo,
 		tracker->nsplits = 0;
 	}
 
+	primitives_read_only = (allow_automatic && PG_NARGS() > 5 && !PG_GETARG_BOOL(5));
 	be_data.last_loaded_topo = NULL;
-	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
+	topo = primitives_read_only ? load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1)
+				    : load_topology_arg_for_geom_write(fcinfo, topology_record, geom, lwgeom, 1);
 	if (!topo)
 	{
 		PG_FREE_IF_COPY(geom, 1);
 		return false;
 	}
 
-	if (allow_automatic && PG_NARGS() > 5)
-		topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(5);
+	topo->be_topo->primitives_read_only = primitives_read_only;
 
 	/* Nothing to do if line is empty */
 	if (lwline_is_empty(ln))
@@ -7148,7 +7256,7 @@ TopoGeo_AddLinestringNoFace(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = load_topology_for_geom(toponame, geom, lwgeom, 0);
+	topo = load_topology_for_geom_write(toponame, geom, lwgeom, 0);
 	if (!topo)
 		PG_RETURN_NULL();
 
@@ -7187,6 +7295,7 @@ TopoGeo_AddPolygon_impl(FunctionCallInfo fcinfo, bool topology_record)
 	if (SRF_IS_FIRSTCALL())
 	{
 		bool automatic;
+		bool primitives_read_only;
 
 		POSTGIS_DEBUG(1, "TopoGeo_AddPolygon first call");
 		funcctx = SRF_FIRSTCALL_INIT();
@@ -7233,13 +7342,15 @@ TopoGeo_AddPolygon_impl(FunctionCallInfo fcinfo, bool topology_record)
 			PG_RETURN_NULL();
 		}
 
-		topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1);
+		primitives_read_only = (PG_NARGS() > 4 && !PG_GETARG_BOOL(4));
+		topo = primitives_read_only
+			   ? load_topology_arg_for_geom(fcinfo, topology_record, geom, lwgeom, 1)
+			   : load_topology_arg_for_geom_write(fcinfo, topology_record, geom, lwgeom, 1);
 		if (!topo)
 			PG_RETURN_NULL();
 		oldcontext = MemoryContextSwitchTo(newcontext);
 
-		if (PG_NARGS() > 4)
-			topo->be_topo->primitives_read_only = !PG_GETARG_BOOL(4);
+		topo->be_topo->primitives_read_only = primitives_read_only;
 
 		POSTGIS_DEBUG(1, "Calling lwt_AddPolygon");
 		automatic = tol == -1 || (PG_NARGS() > 3 && !PG_ARGISNULL(3) && PG_GETARG_BOOL(3));
@@ -7550,7 +7661,7 @@ RegisterMissingFaces(PG_FUNCTION_ARGS)
 	{
 		int pre = be_data.topoLoadFailMessageFlavor;
 		be_data.topoLoadFailMessageFlavor = 1;
-		topo = lwt_LoadTopology(be_iface, toponame);
+		topo = lwt_LoadTopologyForWrite(be_iface, toponame);
 		be_data.topoLoadFailMessageFlavor = pre;
 	}
 	pfree(toponame);
@@ -7601,7 +7712,7 @@ TopoGeo_LoadGeometry_impl(FunctionCallInfo fcinfo, bool topology_record)
 		PG_RETURN_NULL();
 	}
 
-	topo = load_topology_arg_for_geom(fcinfo, topology_record, geom, NULL, 0);
+	topo = load_topology_arg_for_geom_write(fcinfo, topology_record, geom, NULL, 0);
 	if (!topo)
 		PG_RETURN_NULL();
 

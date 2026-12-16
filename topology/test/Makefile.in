@@ -61,9 +61,19 @@ clean distclean:
 	rm -f topo_predicates.sql load_topology.sql load_topology-4326.sql load_large_topology.sql load_large_topology-4326.sql
 
 check: check-regress
-check-regress: check-regress-deps
+check-regress: check-regress-deps check-concurrent
 
 check-regress-deps: topo_predicates.sql load_topology.sql load_topology-4326.sql load_large_topology.sql load_large_topology-4326.sql
+
+.PHONY: check-concurrent
+check-concurrent:
+	@if echo "$(RUNTESTFLAGS)" | grep -q -- '--upgrade-path'; then \
+		echo "Skipping concurrent topology test during --upgrade-path run"; \
+	elif echo "$(RUNTESTFLAGS)" | grep -q -- '--extension'; then \
+		$(PERL) $(srcdir)/test_concurrent_editing.pl --extension; \
+	else \
+		$(PERL) $(srcdir)/test_concurrent_editing.pl --staged "$(abs_top_builddir)/regress/00-regress-install/share/contrib/postgis"; \
+	fi
 
 include $(srcdir)/tests.mk
 include $(top_srcdir)/regress/runtest.mk

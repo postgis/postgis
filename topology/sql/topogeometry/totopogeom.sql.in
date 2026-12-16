@@ -43,6 +43,13 @@ BEGIN
         atopology;
   END;
 
+  IF allow_primitive_creation AND pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topology_info.name
+    );
+  END IF;
+
   -- Get layer information
   BEGIN
     SELECT *, CASE
@@ -193,6 +200,13 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No topology with id "%" in topology.topology',
                     (tg).topology_id;
+  END IF;
+
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topology_info.name
+    );
   END IF;
 
   alayer := (tg).layer_id;
