@@ -47,6 +47,7 @@
 #include "lwgeom_itree.h"
 #include "lwgeom_geos_prepared.h"
 #include "lwgeom_accum.h"
+#include "lwgeom_union.h"
 #include "lwgeom_transform.h"
 #include "geography.h"
 
@@ -563,7 +564,7 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	Datum value;
 	bool isnull;
 
-	int is3d = LW_FALSE, gotsrid = LW_FALSE;
+	int is3d = LW_FALSE;
 	int nelems = 0, geoms_size = 0, curgeom = 0, count = 0;
 
 	GSERIALIZED *gser_out = NULL;
@@ -587,13 +588,18 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	if (nelems == 0)
 		PG_RETURN_NULL();
 
-	/* Quick scan for nulls */
+	/* Resolve the SRID before allocating GEOS geometries. */
 	iterator = array_create_iterator(array, 0, NULL);
 	while (array_iterate(iterator, &value, &isnull))
 	{
-		/* Skip null array items */
+		GSERIALIZED *gser_in;
+
 		if (isnull)
 			continue;
+		gser_in = (GSERIALIZED *)DatumGetPointer(value);
+		srid = pgis_union_add_srid(srid, gser_in, __func__);
+		if (count == 0)
+			is3d = gserialized_has_z(gser_in);
 		count++;
 	}
 	array_free_iterator(iterator);
@@ -605,7 +611,7 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	/* Ok, we really need GEOS now ;) */
 	initGEOS(lwpgnotice, lwgeom_geos_error);
 
-	/* One geom, good geom? Return it */
+	/* Preserve the single-element array's existing GEOS output layout. */
 	if (count == 1 && nelems == 1)
 	{
 #if __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6)
@@ -622,7 +628,7 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 		if (!g_union)
 			HANDLE_GEOS_ERROR("GEOSUnaryUnion");
 		GEOSSetSRID(g_union, srid);
-		gser_out = GEOS2POSTGIS(g_union, is3d);
+		gser_out = GEOS2POSTGIS(g_union, LW_FALSE);
 		GEOSGeom_destroy(g_union);
 		PG_RETURN_POINTER(gser_out);
 	}
@@ -646,17 +652,6 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 		if (isnull)
 			continue;
 		gser_in = (GSERIALIZED *)DatumGetPointer(value);
-
-		/* Check for SRID mismatch in array elements */
-		if (gotsrid)
-			gserialized_error_if_srid_mismatch_reference(gser_in, srid, __func__);
-		else
-		{
-			/* Initialize SRID/dimensions info */
-			srid = gserialized_get_srid(gser_in);
-			is3d = gserialized_has_z(gser_in);
-			gotsrid = 1;
-		}
 
 		/* Don't include empties in the union */
 		if (gserialized_is_empty(gser_in))
@@ -777,6 +772,7 @@ ST_Union(PG_FUNCTION_ARGS)
 	GSERIALIZED *result;
 	LWGEOM *lwgeom1, *lwgeom2, *lwresult;
 	double gridSize = -1;
+	int32_t srid;
 
 	geom1 = PG_GETARG_GSERIALIZED_P(0);
 	geom2 = PG_GETARG_GSERIALIZED_P(1);
@@ -785,6 +781,16 @@ ST_Union(PG_FUNCTION_ARGS)
 
 	lwgeom1 = lwgeom_from_gserialized(geom1);
 	lwgeom2 = lwgeom_from_gserialized(geom2);
+
+	/* The shared binary union reports a conflict between two known SRIDs. */
+	srid = pgis_union_srid(lwgeom1->srid, lwgeom2->srid);
+	if (srid != SRID_INVALID)
+	{
+		if (lwgeom1->srid != srid)
+			lwgeom_set_srid(lwgeom1, srid);
+		if (lwgeom2->srid != srid)
+			lwgeom_set_srid(lwgeom2, srid);
+	}
 
 	lwresult = lwgeom_union_prec(lwgeom1, lwgeom2, gridSize);
 	result = geometry_serialize(lwresult);

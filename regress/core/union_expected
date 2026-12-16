@@ -4,9 +4,25 @@ t
 t
 POINT EMPTY
 POLYGON EMPTY
+ERROR:  gserialized_list_union: Operation on mixed SRID geometries Point 4326 != 3857
+ERROR:  gserialized_list_union: Operation on mixed SRID geometries Point 3857 != 4326
+SRID=4326;MULTIPOINT(1.25 1.25,2.25 2.25)|t|SRID=4326;MULTIPOINT(1 1,2 2)|t|t
+SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)
+SRID=4326;POLYGON EMPTY|SRID=4326;POLYGON EMPTY
+SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)
+t|t|t|t|t|t
+SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)|4326|4326|4326|4326|0|0
+ERROR:  lwgeom_union_prec: Operation on mixed SRID geometries (3857 != 4326)
+ERROR:  lwgeom_union_prec: Operation on mixed SRID geometries (4326 != 3857)
+ERROR:  pgis_union_geometry_array: Operation on mixed SRID geometries Point 4326 != 3857
+SRID=4326;POINT(1 2)
+ERROR:  gserialized_list_union: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326
+ERROR:  gserialized_list_union: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326
+ERROR:  pgis_union_geometry_array: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326
 400|0|0|20|20
 400|0|0|20|20
 t
 t
 POINT EMPTY
 POLYGON EMPTY
+SRID=4326;POINT(1 1)|SRID=4326;POINT(1 1)

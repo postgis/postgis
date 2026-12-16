@@ -935,6 +935,11 @@ CROSS JOIN (SELECT ST_Union(geom) AS geom FROM new_areas) AS new_cover;</program
         operates on rows of data, in the same way the SUM() and AVG()
         functions do and like most aggregates, it also ignores NULL geometries.</para>
 
+    <para>All variants use the sole known SRID among their inputs, including
+        empty geometries. Inputs with SRID 0 (unknown) are accepted as given,
+        without transforming their coordinates. If all input SRIDs are 0,
+        the result has SRID 0. Two different known SRIDs raise an error.</para>
+
     <para>See <xref linkend="ST_UnaryUnion"/> for a non-aggregate, single-input variant.</para>
 
     <para>The ST_Union array and set variants use the fast Cascaded Union algorithm described in <link xlink:href="http://blog.cleverelephant.ca/2009/01/must-faster-unions-in-postgis-14.html">http://blog.cleverelephant.ca/2009/01/must-faster-unions-in-postgis-14.html</link>
