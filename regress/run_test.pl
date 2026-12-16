@@ -1038,7 +1038,7 @@ sub run_simple_test
 		$lines[$i] =~ s/Self-intersection .*/Self-intersection/;
 		$lines[$i] =~ s/^ROLLBACK/COMMIT/;
 		$lines[$i] =~ s/^psql.*(DEBUG|NOTICE|WARNING|ERROR):/\1:/g;
-		$lines[$i] =~ s/^(DEBUG:\s+AddRasterConstraints .*: finished .* in )-?\d+:\d\d:\d\d(?:\.\d+)?$/$1<elapsed>/;
+		$lines[$i] =~ s/^(DEBUG:\s+AddRasterConstraints .*: finished .* in )-?\d+:\d\d:\d\d(?:\.\d+)?(?=\r?$)/$1<elapsed>/;
 	}
 
 	# Write out output file
