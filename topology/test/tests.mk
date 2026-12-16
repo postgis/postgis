@@ -53,6 +53,8 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/droporphanedtopogeometries.sql \
 	$(top_srcdir)/topology/test/regress/droptopogeometrytable.sql \
 	$(top_srcdir)/topology/test/regress/droptopology.sql \
+	$(top_srcdir)/topology/test/regress/estimatedextent.sql \
+	$(top_srcdir)/topology/test/regress/estimatedextent_stats.sql \
 	$(top_srcdir)/topology/test/regress/findlayer.sql \
 	$(top_srcdir)/topology/test/regress/findtopology.sql \
 	$(top_srcdir)/topology/test/regress/geometry_cast.sql \

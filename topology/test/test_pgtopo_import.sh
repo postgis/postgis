@@ -40,7 +40,12 @@ CREATE SCHEMA "a'b";
 CREATE TABLE "a'b".features (id integer PRIMARY KEY);
 SELECT topology.AddTopoGeometryColumn('topo5284', 'a''b', 'features', 'old_topo', 'POINT');
 INSERT INTO "a'b".features VALUES
-  (1, topology.toTopoGeom('POINT(1 2)'::geometry, 'topo5284', 1));
+  (1, topology.toTopoGeom('POINT(1 2)'::geometry, 'topo5284', 1)),
+  (2, NULL),
+  (3, topology.CreateTopoGeom('topo5284', 1, 1)),
+  (4, NULL);
+-- Reproduce an old importer's assignment to a NULL composite.
+UPDATE "a'b".features SET old_topo.topology_id = 1 WHERE id = 4;
 ALTER TABLE "a'b".features RENAME COLUMN old_topo TO "new.topo";
 ALTER TABLE "a'b".features ADD COLUMN old_topo integer;
 SQL
@@ -62,8 +67,12 @@ SQL
 psql -Xq -v ON_ERROR_STOP=1 "${TARGET_DB}" -f "${WORKDIR}/restore.sql"
 
 result=$(psql -XAt -v ON_ERROR_STOP=1 "${TARGET_DB}" <<'SQL'
+ANALYZE "a'b".features;
+SELECT ST_EstimatedExtent('a''b', 'features', 'new.topo');
 SELECT feature_column, topology_id FROM topology.layer;
-SELECT ("new.topo").topology_id, ST_AsText("new.topo"::geometry) FROM "a'b".features;
+SELECT ("new.topo").topology_id, ST_AsText("new.topo"::geometry) FROM "a'b".features WHERE id = 1;
+SELECT count(*) FROM "a'b".features WHERE "new.topo" IS NOT DISTINCT FROM NULL;
+SELECT ("new.topo").topology_id, ("new.topo").id FROM "a'b".features WHERE id = 3;
 SELECT conname FROM pg_constraint
 WHERE conrelid = '"a''b".features'::regclass AND contype = 'c';
 DO $test$
@@ -78,7 +87,11 @@ END
 $test$;
 SQL
 )
-test "${result}" = 'new.topo|2
+test "${result}" = 'ANALYZE
+BOX(1 2,1 2)
+new.topo|2
 2|MULTIPOINT((1 2))
+2
+2|2
 check_topogeom_new.topo
 DO'

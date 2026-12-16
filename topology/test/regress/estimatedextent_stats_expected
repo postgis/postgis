@@ -1,0 +1,27 @@
+t
+1
+ERROR:  Invalid TopoGeometry: layer_id is NULL
+2
+WARNING:  stats for "ee_stats_features.tg" do not exist
+#2074.before_analyze|t
+#2074.only_parent|BOX(1 2,1 2)
+#2074.inherited|t
+#2074.other_column|BOX(-40 -50,-40 -50)
+#2074.cached|BOX(1 2,1 2)
+#2074.refreshed|BOX(6 7,6 7)
+3
+#2074.partitioned|BOX(11 12,11 12)
+WARNING:  stats for "ee_stats_partitioned.tg" do not exist
+#2074.partitioned_only_parent|t
+#2074.manual|BOX(6 7,6 7)|t
+WARNING:  stats for "ee_stats_features.tg" do not exist
+#2074.pair|t|BOX(-40 -50,-40 -50)
+4
+#2074.pg_temp|BOX(-8 -9,-8 -9)|BOX(-8 -9,-8 -9)
+#2074.strict|t
+t
+#2074.inherited_across_objects|t|BOX(3 4,3 4)
+#2074.disabled_fallback|BOX(3 4,3 4)
+#2074.mixed_named|BOX(7 8,7 8)
+#2074.mixed_fallback|BOX(7 8,7 8)
+t

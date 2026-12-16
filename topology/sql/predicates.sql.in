@@ -41,6 +41,21 @@ CREATE OR REPLACE FUNCTION topology._bbox(tg topology.TopoGeometry)
 --} _bbox(TopoGeometry)
 
 --{
+-- ANALYZE evaluates expressions as the feature table owner, who may not
+-- have access to the topology. Keep direct _bbox calls and data errors strict.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._stats_bbox(tg topology.TopoGeometry)
+  RETURNS geometry
+  AS $$
+BEGIN
+  RETURN topology._bbox(tg);
+EXCEPTION WHEN insufficient_privilege THEN
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql STABLE STRICT;
+--} _stats_bbox(TopoGeometry)
+
+--{
 -- overlaps(TopoGeometry, TopoGeometry)
 --
 -- Availability: 3.8.0

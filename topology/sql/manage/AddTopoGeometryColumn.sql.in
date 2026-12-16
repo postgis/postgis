@@ -138,6 +138,14 @@ BEGIN
     || '.topogeo_s_' || newlayer_id;
 
   --
+  -- Store the sampled extent in the topology schema alongside the layer
+  -- sequence. PostgreSQL drops the statistics with the feature column.
+  EXECUTE format(
+    'CREATE STATISTICS %I.topogeo_bbox_%s ON (topology._stats_bbox(%I)) FROM %s',
+    toponame, newlayer_id, col, tab
+  );
+
+  --
   -- Add constraints on TopoGeom column
   --
   -- Select composite fields directly so field access is unambiguous.

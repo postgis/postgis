@@ -148,6 +148,24 @@
             with INHERITS) if available. If <varname>parent_only</varname> is set to TRUE, only
             statistics for the given table are used and child tables are ignored.
         </para>
+        <para>
+            For registered <xref linkend="topogeometry"/> columns,
+            <xref linkend="AddTopoGeometryColumn"/> creates expression statistics
+            on <literal>topology._stats_bbox(column)</literal>. For layers created
+            before PostGIS 3.8, create expression-only statistics once, for example
+            <code>CREATE STATISTICS roads_extent ON (topology._stats_bbox(tg)) FROM roads;</code>.
+            <command>ANALYZE</command> runs as the feature table owner. If that
+            owner cannot read the underlying topology, maintenance can still
+            proceed but the layer has no usable estimate. Run <command>ANALYZE</command>
+            again after restoring access. The estimate uses the sampled
+            two-dimensional boxes of the features, including referenced child
+            features of hierarchical layers. Refresh the statistics after
+            changing feature rows or the topology primitives they reference.
+            PostgreSQL 14 collects inherited expression statistics for
+            declaratively partitioned tables only. For ordinary inheritance on
+            PostgreSQL 14, both calls use the parent statistics. A partitioned table has no
+            parent-only extent because it stores no rows itself.
+        </para>
 
         <para>Run <command>ANALYZE</command> to refresh the column statistics.
         The estimate has no fixed accuracy guarantee. When PostGIS finds
@@ -155,12 +173,16 @@
 
         <note>
             <para>
-            Escaping names for tables and/or namespaces that include special characters and quotes may require special handling. A user notes: "For schemas and tables, use identifier escaping rules to produce a double-quoted string, and afterwards remove the first and last double-quote character. For geometry column pass as is."
+            Pass schema, table, and column names as text values with their original case.
+            To escape embedded double quotes in schema and table names, double them.
+            The function first looks up the escaped spelling, then tries the supplied
+            text literally if no relation matches. Pass column names literally.
             </para>
         </note>
 
     <para role="availability" conformance="1.0.0">Availability: 1.0.0</para>
     <para role="changed" conformance="2.1.0.">Changed: 2.1.0. Up to 2.0.x this was called ST_Estimated_Extent.</para>
+    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 support for <xref linkend="topogeometry"/> columns.</para>
 
         <para>&curve_support;</para>
       </refsection>
@@ -195,6 +217,24 @@ ROLLBACK;]]></programlisting>
 <screen>t
 
 BOX(1 2,3 4)</screen>
+
+        <para>Collect extent statistics for a registered TopoGeometry layer.</para>
+<programlisting language="sql" role="requires-external-state"><![CDATA[BEGIN;
+SELECT topology.CreateTopology('extent_topo', 0) IS NOT NULL AS topology_created;
+CREATE TABLE extent_features (id integer);
+SELECT topology.AddTopoGeometryColumn('extent_topo', 'extent_features', 'tg', 'POINT');
+INSERT INTO extent_features VALUES
+  (1, topology.toTopoGeom('POINT(1 2)'::geometry, 'extent_topo', 1)),
+  (2, topology.toTopoGeom('POINT(3 4)'::geometry, 'extent_topo', 1));
+ANALYZE extent_features;
+SELECT ST_AsText(ST_BoundingDiagonal(ST_EstimatedExtent('extent_features', 'tg')), 0)
+  AS topology_estimate;
+ROLLBACK;]]></programlisting>
+<screen>t
+
+1
+
+LINESTRING(1 2,3 4)</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
