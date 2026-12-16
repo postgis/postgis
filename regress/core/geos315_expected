@@ -28,3 +28,18 @@ coverage edges interior|MULTILINESTRING((10 10,10 0))
 coverage edges array|MULTILINESTRING((10 10,10 0),(10 0,0 0,0 10,10 10),(10 10,20 10,20 0,10 0))
 union|LINESTRING(0 0,8 0,10 0,14 0)
 unaryunion|LINESTRING(0 0,8 0,10 0,14 0)
+contained|t|t|t
+crossing|t|t|t
+disjoint|f|f|f
+edge|f|f|f
+empty|f|f|f
+endpoint|f|f|f
+line in polygon|t|t|t
+null|||
+point in line|t|t|t
+same srid|t|t|t
+ERROR:  ST_InteriorsIntersect: Operation on mixed SRID geometries (Point, 4326) != (Point, 3857)
+mixed collection|f
+nested collection|f
+homogeneous collection|t
+indexed|2

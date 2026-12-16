@@ -1149,6 +1149,84 @@ WHERE ST_LineCrossingDirection(s1.geom, s2.geom) > 0;
       </refsection>
   </refentry>
 
+  <refentry xml:id="ST_InteriorsIntersect">
+    <refnamediv>
+      <refname>ST_InteriorsIntersect</refname>
+      <refpurpose>Tests whether the interiors of two geometries have any point in common.</refpurpose>
+    </refnamediv>
+
+    <refsynopsisdiv>
+      <funcsynopsis>
+        <funcprototype>
+          <funcdef>boolean <function>ST_InteriorsIntersect</function></funcdef>
+          <paramdef><type>geometry </type> <parameter>geom1</parameter></paramdef>
+          <paramdef><type>geometry </type> <parameter>geom2</parameter></paramdef>
+        </funcprototype>
+      </funcsynopsis>
+    </refsynopsisdiv>
+
+    <refsection>
+      <title>Description</title>
+      <para>Returns true when the interiors of both geometries intersect in 2D.
+        This is the DE-9IM pattern <code>T********</code> evaluated by
+        <xref linkend="ST_Relate"/>.</para>
+      <para>Geometries may have different dimensions. A point inside a polygon,
+        two crossing line interiors, and a polygon contained in another polygon
+        all satisfy the predicate. Contact involving only the boundary of either
+        geometry returns false. Empty geometries return false and both inputs must
+        have the same SRID.</para>
+      <para>For the corresponding predicate on <type>TopoGeometry</type> values,
+        see <xref linkend="TG_InteriorsIntersect"/>.</para>
+      <note><para>This function automatically includes a bounding box comparison
+        that uses available spatial indexes on the geometries.</para></note>
+      <para>PostGIS installs this function only when built with GEOS 3.15.0 or later.</para>
+      <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+    </refsection>
+
+    <refsection>
+      <title>Examples</title>
+      <para>The midpoint lies in the interior of the line. Its endpoint
+        lies on the boundary.</para>
+      <programlisting language="sql" role="requires-geos-3.15">SELECT ST_InteriorsIntersect('LINESTRING(0 0,4 4)', 'POINT(2 2)') AS interior,
+       ST_InteriorsIntersect('LINESTRING(0 0,4 4)', 'POINT(4 4)') AS endpoint;</programlisting>
+
+      <screen> interior | endpoint
+----------+----------
+ t        | f</screen>
+
+      <para>These polygons share an edge. They intersect, but their interiors
+        have no points in common.</para>
+      <programlisting language="sql" role="requires-geos-3.15">SELECT ST_Intersects(a, b) AS intersects,
+       ST_InteriorsIntersect(a, b) AS interiors
+FROM (SELECT
+  'POLYGON ((0 0,3 0,3 3,0 3,0 0))'::geometry AS a,
+  'POLYGON ((3 1,5 1,5 4,3 4,3 1))'::geometry AS b
+) AS example;</programlisting>
+      <screen> intersects | interiors
+------------+-----------
+ t          | f</screen>
+
+      <para>A polygon inside another polygon shares interior points with it.
+        <xref linkend="ST_Overlaps"/> returns false because one polygon
+        contains the other.</para>
+      <programlisting language="sql" role="requires-geos-3.15">SELECT ST_Overlaps(a, b) AS overlaps,
+       ST_InteriorsIntersect(a, b) AS interiors
+FROM (SELECT
+  'POLYGON ((0 0,5 0,5 4,0 4,0 0))'::geometry AS a,
+  'POLYGON ((1 1,3 1,3 3,1 3,1 1))'::geometry AS b
+) AS example;</programlisting>
+      <screen> overlaps | interiors
+----------+-----------
+ f        | t</screen>
+    </refsection>
+
+    <refsection>
+      <title>See Also</title>
+      <para><xref linkend="ST_Intersects"/>, <xref linkend="ST_Overlaps"/>,
+        <xref linkend="ST_Relate"/>, <xref linkend="ST_Touches"/></para>
+    </refsection>
+  </refentry>
+
   <refentry xml:id="ST_Overlaps">
     <refnamediv>
     <refname>ST_Overlaps</refname>
@@ -1321,12 +1399,11 @@ FROM (SELECT 'POLYGON ((40 170,90 30,180 100,40 170))'::geometry AS a,
             <xref linkend="ST_Contains"/>, <xref linkend="ST_ContainsProperly"/>,
             <xref linkend="ST_Covers"/>, <xref linkend="ST_CoveredBy"/>,
             <xref linkend="ST_Crosses"/>, <xref linkend="ST_Disjoint"/>, <xref linkend="ST_Equals"/>,
-            <xref linkend="ST_Intersects"/>, <xref linkend="ST_Overlaps"/>, <xref linkend="ST_Touches"/>,
+            <xref linkend="ST_InteriorsIntersect"/>, <xref linkend="ST_Intersects"/>,
+            <xref linkend="ST_Overlaps"/>, <xref linkend="ST_Touches"/>,
             and <xref linkend="ST_Within"/>.
             Using an explicit pattern allows testing multiple conditions of intersects, crosses, etc in one step.
             It also allows testing spatial relationships which do not have a named spatial relationship function.
-            For example, the relationship "Interior-Intersects" has the DE-9IM pattern <code>T********</code>,
-            which is not evaluated by any named predicate.
             </para>
             <para>
              For more information refer to <xref linkend="eval_spatial_rel"/>.

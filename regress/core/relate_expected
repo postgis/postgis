@@ -554,3 +554,4 @@
 554|0F0FFF0F2
 555|0F0FFF0F2
 ERROR:  GEOSRelatePattern: IllegalArgumentException: IllegalArgumentException: Should be length 9, is [T] instead
+interiors signature|t

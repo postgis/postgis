@@ -78,3 +78,58 @@ SELECT 'union', ST_AsText(ST_Union(
 SELECT 'unaryunion', ST_AsText(ST_UnaryUnion(
 	'GEOMETRYCOLLECTION(LINESTRING(0.5 0, 9 0), LINESTRING(7 0, 13.2 0))'::geometry,
 2));
+
+-- #4868: the interior/interior intersection may have dimension 0, 1 or 2.
+-- Boundary-only contact must remain false even when the bounding boxes overlap.
+SELECT label, ST_InteriorsIntersect(a, b), ST_InteriorsIntersect(b, a),
+       ST_Relate(a, b, 'T********')
+FROM (VALUES
+	('contained', ST_MakeEnvelope(0, 0, 4, 4), ST_MakeEnvelope(1, 1, 3, 3)),
+	('crossing', 'LINESTRING(0 0,4 4)', 'LINESTRING(4 0,0 4)'),
+	('disjoint', 'POINT(8 8)', 'LINESTRING(0 0,4 4)'),
+	('edge', ST_MakeEnvelope(0, 0, 4, 4), ST_MakeEnvelope(4, 0, 6, 4)),
+	('empty', 'POINT EMPTY', 'LINESTRING(0 0,4 4)'),
+	('endpoint', 'POINT(4 4)', 'LINESTRING(0 0,4 4)'),
+	('line in polygon', 'LINESTRING(1 1,3 3)', ST_MakeEnvelope(0, 0, 4, 4)),
+	('null', NULL, 'LINESTRING(0 0,4 4)'),
+	('point in line', 'POINT(2 2)', 'LINESTRING(0 0,4 4)'),
+	('same srid', 'SRID=4326;POINT(2 2)', 'SRID=4326;LINESTRING(0 0,4 4)')
+) AS v(label, a, b)
+ORDER BY label;
+
+SELECT ST_InteriorsIntersect('SRID=4326;POINT EMPTY', 'SRID=3857;POINT(0 0)');
+
+-- The endpoint lies on the boundary of each mixed collection.
+SELECT 'mixed collection', ST_InteriorsIntersect(
+    'GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),POINT(1 0))', 'POINT(1 0)');
+SELECT 'nested collection', ST_InteriorsIntersect(
+    'POINT(1 0)', 'GEOMETRYCOLLECTION(GEOMETRYCOLLECTION(POINT(1 0)),LINESTRING(0 0,1 0))');
+SELECT 'homogeneous collection', ST_InteriorsIntersect(
+	'GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),GEOMETRYCOLLECTION(LINESTRING(1 0,2 0)),POLYGON EMPTY)', 'POINT(1 0)');
+
+-- Bounding-box matches still need the exact predicate.
+BEGIN;
+CREATE TEMP TABLE interiors_index (id integer, geom geometry);
+INSERT INTO interiors_index VALUES
+	(1, 'POINT(0 0)'), (2, 'POINT(2 2)'), (3, 'POINT(2 1)'), (4, 'POINT(8 8)');
+CREATE INDEX interiors_index_geom ON interiors_index USING gist (geom);
+SET LOCAL enable_seqscan = off;
+SET LOCAL enable_bitmapscan = off;
+
+DO $$
+DECLARE
+	plan_line text;
+BEGIN
+	FOR plan_line IN EXECUTE $sql$
+		EXPLAIN (COSTS OFF)
+		SELECT id FROM interiors_index WHERE ST_InteriorsIntersect(geom, 'LINESTRING(0 0,4 4)')
+	$sql$ LOOP
+		IF plan_line LIKE '%Index Cond:%&&%' THEN
+			RETURN;
+		END IF;
+	END LOOP;
+	RAISE EXCEPTION 'ST_InteriorsIntersect did not produce a bounding-box index condition';
+END;
+$$;
+SELECT 'indexed', id FROM interiors_index WHERE ST_InteriorsIntersect(geom, 'LINESTRING(0 0,4 4)');
+ROLLBACK;

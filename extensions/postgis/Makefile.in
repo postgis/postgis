@@ -132,7 +132,7 @@ sql/postgis_upgrade_for_extension.sql: ../../postgis/common_before_upgrade.sql .
 sql/postgis_upgrade_for_extension.sql.in: sql/postgis_for_extension.sql ../../utils/create_upgrade.pl | sql
 	$(PERL) @top_srcdir@/utils/create_upgrade.pl $< > $@
 
-sql/postgis_for_extension.sql: ../../postgis/postgis.sql.in ../../postgis_revision.h | sql
+sql/postgis_for_extension.sql: ../../postgis/postgis.sql.in ../../postgis/sqldefines.h ../../postgis_revision.h | sql
 	$(SQLPP) -I@builddir@/../../postgis $< > $@.tmp
 	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe \

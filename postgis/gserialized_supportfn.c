@@ -70,7 +70,8 @@ enum ST_FUNCTION_IDX
 	ST_3DDFULLYWITHIN_IDX = 13,
 	ST_LINECROSSINGDIRECTION_IDX = 14,
 	ST_ORDERINGEQUALS_IDX = 15,
-	ST_EQUALS_IDX = 16
+	ST_EQUALS_IDX = 16,
+	ST_NO_INDEX_IDX = UINT16_MAX
 };
 
 static const int16 GeometryStrategies[] = {[ST_INTERSECTS_IDX] = RTOverlapStrategyNumber,
@@ -151,6 +152,11 @@ typedef struct {
  */
 static const IndexableFunction IndexableFunctions[] = {
     {"st_intersects", ST_INTERSECTS_IDX, 2, 0, 2},
+#if POSTGIS_GEOS_VERSION >= 31500
+    {"st_interiorsintersect", ST_INTERSECTS_IDX, 2, 0, 2},
+#else
+    {"st_interiorsintersect", ST_NO_INDEX_IDX, 2, 0, 2},
+#endif
     {"st_dwithin", ST_DWITHIN_IDX, 3, 3, 2},
     {"st_contains", ST_CONTAINS_IDX, 2, 0, 2},
     {"st_within", ST_WITHIN_IDX, 2, 0, 2},
@@ -408,6 +414,12 @@ postgis_index_supportfn(PG_FUNCTION_ARGS)
 				Node *leftarg, *rightarg;
 				Oid leftdatatype, rightdatatype, oproid;
 				bool swapped = false;
+				uint8_t opfamilydims;
+				Oid opfamilyam;
+
+				/* A dependency error must reach the predicate, even for disjoint boxes. */
+				if (idxfn.index == ST_NO_INDEX_IDX)
+					PG_RETURN_POINTER((Node *)NULL);
 
 				/*
 				 * Only add an operator condition for GIST, SPGIST, BRIN indexes.
@@ -416,8 +428,7 @@ postgis_index_supportfn(PG_FUNCTION_ARGS)
 				 * gist_geometry_ops_2d, gist_geometry_ops_nd,
 				 * spgist_geometry_ops_2d, spgist_geometry_ops_nd
 				 */
-				uint8_t opfamilydims;
-				Oid opfamilyam = opFamilyAmOid(opfamilyoid, &opfamilydims);
+				opfamilyam = opFamilyAmOid(opfamilyoid, &opfamilydims);
 				if (opfamilyam != GIST_AM_OID && opfamilyam != SPGIST_AM_OID &&
 				    opfamilyam != BRIN_AM_OID)
 				{
