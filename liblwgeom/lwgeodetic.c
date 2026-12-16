@@ -3007,6 +3007,28 @@ lwgeom_calculate_gbox_geodetic(const LWGEOM *geom, GBOX *gbox)
 	return result;
 }
 
+/**
+ * The same place can be written with longitude -180 or 180, or with any
+ * longitude at a pole. ll2cart() then gives about 1e-16 instead of 0, with a
+ * sign that depends on the spelling, so the boxes of one point can be
+ * disjoint. Rounding the key outwards to float does not merge such values, so
+ * the margin is absolute. It is many times the gap, so that a padded key also
+ * reaches a key built without the margin, and existing indexes stay usable.
+ * The boxes themselves stay exact, as other readers, such as _ST_BestSRID,
+ * take their centre. Snapping tiny components to zero in ll2cart() would need
+ * a threshold and would change every calculation that goes through it.
+ */
+void
+gbox_geocentric_float_pad(float *key)
+{
+	const double margin = 16 * DBL_EPSILON;
+	for (uint32_t i = 0; i < 6; i += 2)
+	{
+		key[i] = next_float_down(key[i] - margin);
+		key[i + 1] = next_float_up(key[i + 1] + margin);
+	}
+}
+
 static int
 ptarray_check_geodetic(const POINTARRAY *pa)
 {
