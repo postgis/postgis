@@ -5996,6 +5996,14 @@ Refer to <xref linkend="toTopoGeom"/>.
 					<xref linkend="ST_PointOnSurface"/> on the corresponding geometry.
 					An empty TopoGeometry returns an empty point with the topology's SRID.
 				</para>
+				<para>
+					This function is <literal>VOLATILE</literal> so it can see topology
+					changes made while evaluating its argument. A spatial join that
+					calls it directly can compute the point for every pair of rows.
+					To compute it once per feature and allow an index scan on the
+					other geometry column, use a materialized common table expression.
+					For a constant argument, use an uncorrelated scalar subquery.
+				</para>
 				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
 			</refsection>
 			<refsection>
@@ -6010,6 +6018,14 @@ WHERE feature_name = 'P5';</programlisting>
 <screen xml:id="TP_PointOnSurface_parcel" role="visual-primary visual-overlay psql-expanded">-[ RECORD 1 ]--+--------------------------------------------------------
 input_parcel   | SRID=4326;POLYGON((8 30,3 30,3 38,16 38,16 30,8 30),(4 31,7 31,7 34,4 34,4 31))
 interior_point | SRID=4326;POINT(12 31)</screen>
+				<para>Find nodes within five coordinate units of each parcel's
+					sample point. The join can use the spatial index on the nodes.</para>
+<programlisting language="sql">WITH points AS MATERIALIZED (
+  SELECT feature_name, topology.PointOnSurface(feature) AS geom
+  FROM features.land_parcels
+)
+SELECT p.feature_name, n.node_id
+FROM points p JOIN city_data.node n ON ST_DWithin(n.geom, p.geom, 5);</programlisting>
 			</refsection>
 			<refsection>
 				<title>See Also</title>
@@ -6745,6 +6761,11 @@ ORDER BY a.id, b.id;</programlisting>
           adjacency, including for hierarchical TopoGeometries and collections.
           Coverage is evaluated in two dimensions. Edge direction and Z
           values do not affect this relationship.</para>
+          <para>This function is <literal>VOLATILE</literal> so it can see
+          topology changes made while evaluating its arguments. If both
+          arguments are constant and you want to test coverage only once,
+          use an uncorrelated scalar subquery such as
+          <code>WHERE (SELECT topology.ST_Covers($1, $2))</code>.</para>
           <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
         </refsection>
 

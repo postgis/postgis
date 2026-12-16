@@ -87,6 +87,14 @@ ins.split_face.geom|GEOMETRYCOLLECTION(POLYGON((0 50,0 60,5 60,10 60,10 50,5 50,
 ins.split_face.rel|4|1|2|10|
 ins.split_face.rel|4|1|3|2|50
 ins.split_face.rel|4|1|3|3|50
+inline|t|POINT(1 1)
+created|t|POINT(3 3)
+stored|t|POINT(3 3)
+cleared|f|POINT EMPTY
+edge created|t|t
+face created|t|t
+covers after clear|0
+point after clear|0
 large.create|t
 large.l_col|1
 large.setval|t|t|t|t

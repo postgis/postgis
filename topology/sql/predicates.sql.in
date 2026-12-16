@@ -518,8 +518,9 @@ CREATE OR REPLACE FUNCTION topology.InteriorsIntersect(tg1 topology.TopoGeometry
   LANGUAGE 'c' STABLE STRICT;
 --} InteriorsIntersect(TopoGeometry, TopoGeometry)
 
+-- Read the topology name and test coverage using the caller's snapshot.
 -- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION topology.ST_Covers(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+CREATE OR REPLACE FUNCTION topology._ST_Covers(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
 RETURNS boolean
 AS $$
 DECLARE
@@ -593,6 +594,13 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE STRICT
 SET search_path = pg_catalog, pg_temp;
+
+-- Take a fresh snapshot after evaluating both arguments.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Covers(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+RETURNS boolean
+AS $$ SELECT topology._ST_Covers($1, $2) $$
+LANGUAGE sql VOLATILE STRICT SET search_path = pg_catalog, pg_temp;
 
 --{
 --  equals(TopoGeometry, TopoGeometry)

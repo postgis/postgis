@@ -5826,7 +5826,8 @@ ST_AddEdgeNewFaces(PG_FUNCTION_ARGS)
 }
 
 static Datum
-_topology_face_geom_op(PG_FUNCTION_ARGS, LWGEOM *(*op)(LWT_TOPOLOGY *, LWT_ELEMID), const char *op_name)
+_topology_face_geom_op(PG_FUNCTION_ARGS, LWT_BE_IFACE *iface,
+                       LWGEOM *(*op)(LWT_TOPOLOGY *, LWT_ELEMID), const char *op_name)
 {
 	text *toponame_text;
 	char *toponame;
@@ -5856,7 +5857,7 @@ _topology_face_geom_op(PG_FUNCTION_ARGS, LWGEOM *(*op)(LWT_TOPOLOGY *, LWT_ELEMI
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
+	topo = lwt_LoadTopology(iface, toponame);
 	pfree(toponame);
 	if (!topo)
 	{
@@ -5894,21 +5895,35 @@ Datum ST_GetFaceGeometry(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_GetFaceGeometry);
 Datum
 ST_GetFaceGeometry(PG_FUNCTION_ARGS)
-{ return _topology_face_geom_op(fcinfo, lwt_GetFaceGeometry, "lwt_GetFaceGeometry"); }
+{ return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFaceGeometry, "lwt_GetFaceGeometry"); }
 
 /* GetFaceMaximalOuterRing(atopology, aface) */
 Datum GetFaceMaximalOuterRing(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(GetFaceMaximalOuterRing);
 Datum
 GetFaceMaximalOuterRing(PG_FUNCTION_ARGS)
-{ return _topology_face_geom_op(fcinfo, lwt_GetFaceMaximalOuterRing, "lwt_GetFaceMaximalOuterRing"); }
+{ return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFaceMaximalOuterRing, "lwt_GetFaceMaximalOuterRing"); }
 
 /* PointOnFace(atopology, aface) */
 Datum PointOnFace(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(PointOnFace);
 Datum
 PointOnFace(PG_FUNCTION_ARGS)
-{ return _topology_face_geom_op(fcinfo, lwt_GetFacePoint, "lwt_GetFacePoint"); }
+{ return _topology_face_geom_op(fcinfo, be_iface, lwt_GetFacePoint, "lwt_GetFacePoint"); }
+
+/* Read the face in the snapshot that selected its membership. */
+Datum PointOnFaceReadOnly(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(PointOnFaceReadOnly);
+Datum
+PointOnFaceReadOnly(PG_FUNCTION_ARGS)
+{
+	/* A previous write may have set be_data.data_changed, causing SPI to
+	 * take new snapshots. Use local read-only state for this lookup. */
+	LWT_BE_DATA data = {0};
+	LWT_BE_IFACE reader = {.data = &data, .cb = &be_callbacks};
+
+	return _topology_face_geom_op(fcinfo, &reader, lwt_GetFacePoint, "lwt_GetFacePoint");
+}
 
 typedef struct FACEEDGESSTATE {
 	LWT_ELEMID *elems;
