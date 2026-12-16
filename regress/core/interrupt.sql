@@ -61,6 +61,22 @@ SELECT _timecheck('geography simplification');
 SELECT ST_NPoints(ST_Simplify(geog, 10, true)::geometry) FROM _simplify_route;
 DROP TABLE _simplify_route;
 
+-- Cancel while computing 3D chainage, then reuse the same backend.
+CREATE TEMP TABLE _substring_input AS
+SELECT ST_MakeLine(ST_MakePoint(i, i % 17, i % 29) ORDER BY i) AS geom
+FROM generate_series(0, 12000) AS i;
+
+SELECT _timecheck_start();
+BEGIN;
+SET LOCAL statement_timeout TO 100;
+SELECT bool_and(ST_3DLineSubstring(geom, 0.2, 0.8) IS NOT NULL)
+FROM _substring_input CROSS JOIN generate_series(1, 100000);
+ROLLBACK;
+
+SELECT _timecheck('3D substring');
+SELECT ST_AsText(ST_3DLineSubstring('LINESTRING Z (0 0 0,0 0 4)', 0.25, 0.75));
+DROP TABLE _substring_input;
+
 DROP FUNCTION _timecheck(text);
 DROP FUNCTION _timecheck_start();
 DROP TABLE _segmentize_input;

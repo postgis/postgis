@@ -1123,6 +1123,9 @@ extern POINTARRAY* ptarray_flip_coordinates(POINTARRAY *pa);
 extern POINTARRAY *ptarray_substring(POINTARRAY *pa, double d1, double d2,
                                                           double tolerance);
 
+/** Slice a line by 3D length. Fractions must be finite and satisfy 0 <= from <= to <= 1. */
+extern LWGEOM *lwgeom_substring_3d(const LWGEOM *geometry, double from, double to);
+
 /**
  * @param pa the subject pointarray
  * @param qp the query point

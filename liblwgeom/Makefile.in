@@ -102,6 +102,7 @@ SA_OBJS = \
 	lwstroke.o \
 	lwgeom_measure.o \
 	lwlinearreferencing.o \
+	lwgeom_3dsubstring.o \
 	lwprint.o \
 	gbox.o \
 	gserialized.o \

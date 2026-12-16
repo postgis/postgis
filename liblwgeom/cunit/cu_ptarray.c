@@ -220,6 +220,98 @@ test_ptarray_append_ptarray(void)
 }
 
 static void
+test_ptarray_substring_3d(void)
+{
+	const struct {
+		const char *line;
+		double from, to;
+		bool use_3d;
+		const char *expected;
+	} cases[] = {
+	    {"LINESTRING Z (0 0 0,0 2 5,0 10 10)", 0, 0.5, true, "LINESTRING Z (0 0 0,0 2 5,0 3.71669469 6.07293418)"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 4 8)", 0.25, 0.75, true, "LINESTRING ZM (0 0 1 2,0 0 3 6)"},
+	    {"LINESTRING (0 0,0 4)", 0.25, 0.75, true, "LINESTRING(0 1,0 3)"},
+	    {"LINESTRING Z (0 0 0,0 0 1,0 0 2)", 0.5, 0.5, true, "POINT Z (0 0 1)"},
+	    {"LINESTRING ZM (0 0 0 0,1 0 0 1,1 0 0 5)", 1, 1, true, "POINT ZM (1 0 0 5)"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 0 5,0 0 1 6)", 0, 1, true, "LINESTRING ZM (0 0 0 0,0 0 0 5,0 0 1 6)"},
+	    {"LINESTRING Z (0 0 0,0 0 1)", 1, 1, false, "POINT Z (0 0 1)"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 0 5,0 0 1 6)", 0, 0, true, "POINT ZM (0 0 0 0)"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 1 1,0 0 1 5,0 0 2 6)", 0.5, 0.5, true, "POINT ZM (0 0 1 1)"},
+	    {"LINESTRING Z EMPTY", 0, 1, true, "LINESTRING Z EMPTY"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 1 1,0 0 1 5)", 0, 1, true, "LINESTRING ZM (0 0 0 0,0 0 1 1,0 0 1 5)"},
+	    {"LINESTRING ZM (0 0 0 0,0 0 1 1,0 0 1 5)", 0.5, 1, true, "LINESTRING ZM (0 0 0.5 0.5,0 0 1 1,0 0 1 5)"},
+	    {"LINESTRING Z (0 0 0,1 0 0,1 0 1)", 0, 1, false, "LINESTRING Z (0 0 0,1 0 0)"},
+	    {"LINESTRING Z (0 0 0,1 0 0,1 0 1)", 0.5, 1, false, "LINESTRING Z (0.5 0 0,1 0 0)"},
+	    {"MULTILINESTRING M ((100 0 0,100.3 0 0),(100 1 NaN,100.7 1 5))",
+	     0,
+	     0.3,
+	     true,
+	     "GEOMETRYCOLLECTION M (LINESTRING M (100 0 0,100.3 0 0),POINT M (100 1 NaN))"},
+	    {"MULTILINESTRING ZM ((100 0 0 0,100.3 0 0 0),(100 1 0 NaN,100.7 1 0 5))",
+	     0,
+	     0.3,
+	     true,
+	     "GEOMETRYCOLLECTION ZM (LINESTRING ZM (100 0 0 0,100.3 0 0 0),POINT ZM (100 1 0 NaN))"},
+	    {"LINESTRING M (10 0 NaN,11 0 NaN)", 0.5, 0.5000000000000001, true, "POINT M (10.5 0 NaN)"},
+	    {"LINESTRING M (9 0 0,10 0 NaN,11 0 2)", 0.5, 0.5000000000000001, true, "POINT M (10 0 NaN)"},
+	    {"LINESTRING M (9 0 0,10 0 NaN,11 0 2)",
+	     0.49999999999999994,
+	     0.5000000000000001,
+	     true,
+	     "POINT M (10 0 NaN)"},
+	    {"LINESTRING M (10 0 2,11 0 NaN)", 0.9999999999999999, 1, true, "POINT M (11 0 NaN)"},
+	    {"LINESTRING M (0 0 2,1 0 NaN,1 0 NaN,2 0 6)", 0.5, 1, true, "LINESTRING M (1 0 NaN,1 0 NaN,2 0 6)"},
+	    {"LINESTRING M (0 0 2,1 0 NaN,1 0 4,2 0 6)", 0.5, 1, true, "LINESTRING M (1 0 NaN,1 0 4,2 0 6)"},
+	};
+	POINTARRAY *single = ptarray_construct_empty(true, false, 1);
+	POINT4D point = {1, 2, 3, 0};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *geom = lwgeom_from_text(cases[i].line);
+		LWGEOM *result;
+		if (cases[i].use_3d)
+			result = lwgeom_substring_3d(geom, cases[i].from, cases[i].to);
+		else
+		{
+			LWLINE *line = lwgeom_as_lwline(geom);
+			POINTARRAY *part = ptarray_substring(line->points, cases[i].from, cases[i].to, 0);
+			result = part->npoints == 1 ? lwpoint_as_lwgeom(lwpoint_construct(line->srid, NULL, part))
+						    : lwline_as_lwgeom(lwline_construct(line->srid, NULL, part));
+		}
+		char *wkt = lwgeom_to_text(result);
+
+		ASSERT_STRING_EQUAL(wkt, cases[i].expected);
+		lwfree(wkt);
+		lwgeom_free(result);
+		lwgeom_free(geom);
+	}
+
+	ptarray_append_point(single, &point, LW_FALSE);
+	LWGEOM *line = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, single));
+	LWGEOM *part = lwgeom_substring_3d(line, 0, 1);
+	CU_ASSERT_TRUE(ptarray_same(single, lwgeom_as_lwpoint(part)->point));
+	lwgeom_free(part);
+	lwgeom_free(line);
+}
+
+static void
+test_substring_3d_interrupt(void)
+{
+	LWGEOM *line = lwgeom_from_text("LINESTRING Z (0 0 0,1 1 0,2 2 0)");
+	lwgeom_request_interrupt();
+	LWGEOM *part = lwgeom_substring_3d(line, 0, 0);
+	CU_ASSERT_PTR_NULL(part);
+	lwgeom_free(part);
+
+	part = lwgeom_substring_3d(line, 0.5, 0.5);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(part);
+	CU_ASSERT_EQUAL(part->type, POINTTYPE);
+	lwgeom_free(part);
+	lwgeom_free(line);
+}
+
+static void
 test_ptarray_locate_point(void)
 {
 	LWLINE *line;
@@ -1092,6 +1184,8 @@ ptarray_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("ptarray", NULL, NULL);
 	PG_ADD_TEST(suite, test_ptarray_append_point);
 	PG_ADD_TEST(suite, test_ptarray_append_ptarray);
+	PG_ADD_TEST(suite, test_ptarray_substring_3d);
+	PG_ADD_TEST(suite, test_substring_3d_interrupt);
 	PG_ADD_TEST(suite, test_ptarray_locate_point);
 	PG_ADD_TEST(suite, test_ptarray_isccw);
 	PG_ADD_TEST(suite, test_ptarray_signed_area);

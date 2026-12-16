@@ -37,6 +37,111 @@ line_substring_9|LINESTRING M (1 1 3,2 2 2)
 line_substring_10|LINESTRING Z (1 1 3,2 2 2)
 line_substring_11|POINT(0 0)
 line_substring_12|POINT Z (0.5 0.5 7.5)
+line_substring_13|GEOMETRYCOLLECTION(POINT(0 0))
+line_substring_14|LINESTRING M (1 0 1,1 0 5)
+line_substring_15|POINT Z (0 0 1)
+line_substring_16|GEOMETRYCOLLECTION Z (POINT Z (0 0 1))
+line_substring_17|GEOMETRYCOLLECTION Z (POINT Z (0 0 1),POINT Z (0 0 3))
+line_substring_18|LINESTRING ZM (0 0 1 5,1 0 2 6)
+line_substring_19|LINESTRING Z (0 0 0,1 0 0)
+line_substring_20|LINESTRING Z (0.5 0 0,1 0 0)
+line_substring_21|GEOMETRYCOLLECTION(LINESTRING(0 0,1 0),POINT(10 0))
+line_substring_22|GEOMETRYCOLLECTION(POINT(1 0),LINESTRING(10 0,11 0))
+line_substring_23|GEOMETRYCOLLECTION(POINT(1 0),POINT(10 0))
+line_substring_24|GEOMETRYCOLLECTION(POINT(0.5 0))
+line_substring_25|GEOMETRYCOLLECTION(POINT(11 0))
+line_substring_26|MULTILINESTRING((0 0,1 0),(10 0,10.5 0))
+line_substring_27|GEOMETRYCOLLECTION(LINESTRING(0.5 0,0 0),POINT(10 0))
+line_substring_3d_1|LINESTRING Z (0 0 0,0 2 5,0 3.71669469 6.07293418)
+line_substring_3d_2|7.409572970|7.409572970
+line_substring_3d_3|LINESTRING ZM (0 0 1 2,0 0 3 6)
+line_substring_3d_4|MULTILINESTRING Z ((0 0 0,0 0 2),(0 0 2,0 1 2))
+line_substring_3d_5|MULTILINESTRING Z ((0 0 0,0 0 5))
+line_substring_3d_6|MULTILINESTRING Z ((0 0 0,0 0 1))
+line_substring_3d_7|POINT Z (0 0 1)
+line_substring_3d_8|POINT Z (0 0 1)
+line_substring_3d_9|POINT Z (0 0 0)
+line_substring_3d_10|POINT ZM (1 0 0 5)
+line_substring_3d_11|POINT Z (0 0 1)
+line_substring_3d_12|POINT Z (0 0 1)
+line_substring_3d_13|POINT Z (0 0 3)
+line_substring_3d_14|LINESTRING ZM (0 0 0 0,0 0 0 5,0 0 1 6)
+line_substring_3d_15|t
+line_substring_3d_16|t
+line_substring_3d_17|4326
+line_substring_3d_18|LINESTRING(0 1,0 3)
+line_substring_3d_19|POINT ZM (0 0 0 0)
+line_substring_3d_20|POINT ZM (0 0 1 1)
+line_substring_3d_21|POINT Z (0 0 0.8)
+line_substring_3d_22|POINT Z (0 0 0)
+line_substring_3d_23|POINT Z (1 2 3)
+line_substring_3d_24|t
+line_substring_3d_25|3857|POINT Z (0 0 1)
+line_substring_3d_26|BOX3D(2.5 5 7.5,7.5 15 22.5)
+line_substring_3d_27|LINESTRING ZM (0 0 0 0,0 0 1 1,0 0 1 5)
+line_substring_3d_28|LINESTRING ZM (0 0 0.5 0.5,0 0 1 1,0 0 1 5)
+line_substring_3d_29|GEOMETRYCOLLECTION Z (LINESTRING Z (0 0 100,0 0 100.3),POINT Z (0 0 100))
+line_substring_3d_30|GEOMETRYCOLLECTION Z (POINT Z (0 0 100.2),LINESTRING Z (0 0 0,0 0 0.7))
+line_substring_3d_31|MULTILINESTRING ZM ((0 0 0 0,0 0 1 1),(10 0 0 2,10 0 0 3))
+line_substring_3d_32|MULTILINESTRING ZM ((0 0 1 1,0 0 2 2),(10 0 0 3,10 0 0 4),(0 0 3 5,0 0 4 6))
+line_substring_3d_measured_cut|finite|LINESTRING ZM (1 0 1 3,2 0 2 6)|t
+line_substring_3d_measured_cut|m|LINESTRING M (1 0 NaN,2 0 6)|t
+line_substring_3d_measured_cut|zm|LINESTRING ZM (1 0 1 NaN,2 0 2 6)|t
+line_substring_3d_measured_prefix|finite_m|LINESTRING M (0 0 2,1 0 3)|LINESTRING M (1 0 3,2 0 6)|t
+line_substring_3d_measured_prefix|finite_zm|LINESTRING ZM (0 0 0 2,1 0 1 3)|LINESTRING ZM (1 0 1 3,2 0 2 6)|t
+line_substring_3d_measured_prefix|m|LINESTRING M (0 0 2,1 0 NaN)|LINESTRING M (1 0 NaN,2 0 6)|t
+line_substring_3d_measured_prefix|zm|LINESTRING ZM (0 0 0 2,1 0 1 NaN)|LINESTRING ZM (1 0 1 NaN,2 0 2 6)|t
+line_substring_3d_rounded_nan|across_vertex|POINT M (10 0 NaN)|Valid Geometry|1||POINT M (10 0 NaN)
+line_substring_3d_rounded_nan|decimal_finite|GEOMETRYCOLLECTION M (LINESTRING M (100 0 0,100.3 0 0),POINT M (100 1 5))|Valid Geometry|1||POINT M (100 1 5)
+line_substring_3d_rounded_nan|decimal_nan|GEOMETRYCOLLECTION M (LINESTRING M (100 0 0,100.3 0 0),POINT M (100 1 NaN))|Valid Geometry|1||POINT M (100 1 NaN)
+line_substring_3d_rounded_nan|decimal_xy|GEOMETRYCOLLECTION(LINESTRING(100 0,100.3 0),POINT(100 1))|Valid Geometry|1||POINT(100 1)
+line_substring_3d_rounded_nan|decimal_zm|GEOMETRYCOLLECTION ZM (LINESTRING ZM (100 0 0 0,100.3 0 0 0),POINT ZM (100 1 0 NaN))|Valid Geometry|1||POINT ZM (100 1 0 NaN)
+line_substring_3d_rounded_nan|from_end|POINT M (11 0 NaN)|Valid Geometry|1||POINT M (11 0 NaN)
+line_substring_3d_rounded_nan|genuine_source_measures|LINESTRING M (1 0 NaN,1 0 4,2 0 6)|Valid Geometry|3|f|POINT M (2 0 6)
+line_substring_3d_rounded_nan|genuine_source_repeats|LINESTRING M (1 0 NaN,1 0 NaN,2 0 6)|Valid Geometry|3|f|POINT M (2 0 6)
+line_substring_3d_rounded_nan|inside|POINT M (10.5 0 NaN)|Valid Geometry|1||POINT M (10.5 0 NaN)
+line_substring_3d_rounded_nan|matching_finite|POINT M (10 0 3)|Valid Geometry|1||POINT M (10 0 3)
+line_substring_3d_rounded_nan|vertex|POINT M (10 0 NaN)|Valid Geometry|1||POINT M (10 0 NaN)
+line_substring_3d_leading_measures|LINESTRING ZM (0 0 0 1,0 0 0 7,0.5 0 0.5 7.5)|LINESTRING ZM (1 0 1 NaN,1 0 1 5,2 0 2 6)
+line_substring_3d_absolute_endpoints|t|t
+ERROR:  line_substring: coordinates must be finite
+ERROR:  line_substring: coordinates must be finite
+line_substring_3d_reordered|POINT Z (3 10 6)|1|1
+line_substring_3d_subdivided|POINT Z (3 10 3)|1|1
+line_substring_3d_measure_transition|POINT ZM (3 10 12 1)
+line_substring_3d_member_end_m|POINT ZM (1 10 0 5)
+line_substring_3d_rounded_members|ST_GeometryCollection|2|10|40
+line_substring_3d_short_end|2
+line_substring_3d_half_tie|t|40
+line_substring_3d_below_half_tie|t
+line_substring_3d_short_third_member|t
+line_substring_3d_oblique_tail|40
+line_substring_3d_weighted|1|0.25|0.25|0.25|0.25
+line_substring_3d_weighted|2|0.5|0.5|0.5|0.5
+line_substring_3d_weighted|3|0.75|0.75|0.75|0.75
+line_substring_3d_weighted|4|0.5|0.5|0.5|0.5
+line_substring_3d_boundary|POINT Z (1 30 4)|3|3|40|2|f
+line_substring_3d_boundary|POINT(1 34)|3|3|40|2|f
+line_substring_3d_boundary|POINT Z (1 40 3)|4|4|50|2|f
+line_substring_3d_colliding_boundary|t|t|f
+line_substring_3d_colliding_interior|t|t|t
+line_substring_3d_colliding_vertex|9|9|9|9
+NOTICE:  expected error: line_substring: 2nd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: 3rd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: 2nd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: 2nd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: 2nd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: 3rd arg isn't within [0,1]
+NOTICE:  expected error: line_substring: start fraction must not exceed end fraction
+NOTICE:  expected error: line_substring: 1st arg isn't a line
+line_substring_3d_subdivided_boundary|half|POINT Z (2 10 3)|1|1|f|40
+line_substring_3d_subdivided_boundary|original|POINT Z (2 10 3)|1|1|f|40
+line_substring_3d_subdivided_boundary|quarter|POINT Z (2 10 3)|1|1|f|40
+line_substring_3d_subdivided_interior|1|t|2|1|t
+line_substring_3d_subdivided_interior|2|t|2|1|t
+line_substring_3d_affine_midpoint|t|t|t|t|t|t
+line_substring_3d_subnormal_cut|t
+line_substring_3d_signed_underflow|t
 line_interpolate_point|POINT(0 0)
 line_interpolate_point|POINT Z (0.5 0.5 7.5)
 line_interpolate_point_3d|POINT Z (0 0 0)

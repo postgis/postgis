@@ -201,6 +201,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           ST_Contour overload (Darafei Praliaskouski)
  - #1291, GT-1219, Build circular strings and compound curves directly
           (requested by Evgeny Morozov; implemented by Darafei Praliaskouski)
+ - #5776, GT-1215, GH-980, Add ST_3DLineSubstring to slice by 3D length.
+          Before upgrading, rename any locally installed set-returning
+          ST_3DLineSubstring(geometry, float8, float8) in the PostGIS schema.
+          (reported by vla123; fixed by Darafei Praliaskouski)
  - #1844, GT-383, [topology] Add DropOrphanedTopoGeometries cleanup helper
           (Darafei Praliaskouski)
  - #6034, GT-426, [topology] Add snap_edges parameter to TopoGeo_AddLinestring
