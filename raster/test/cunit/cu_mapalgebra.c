@@ -1325,6 +1325,153 @@ static void test_raster_colormap(void) {
 	cu_free_raster(raster);
 }
 
+struct dynamic_nodata_case_ctx {
+	uint16_t width;
+	const double *outputs;
+	const int *nodata_modes;
+};
+
+static int
+dynamic_nodata_test_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
+{
+	const struct dynamic_nodata_case_ctx *ctx = userarg;
+	size_t idx = (size_t)arg->dst_pixel[1] * ctx->width + (size_t)arg->dst_pixel[0];
+	double out = ctx->outputs[idx];
+
+	if (ctx->nodata_modes && ctx->nodata_modes[idx])
+		*nodata = ctx->nodata_modes[idx];
+	else if (isnan(out))
+		*nodata = RT_ITERATOR_ENABLE_NODATA;
+	else
+		*value = out;
+
+	return 1;
+}
+
+static void
+test_iterator_dynamic_nodata_collision_free(void)
+{
+	static const double out_16bui[] = {0.0, NAN};
+	static const double out_16bf[] = {-(double)POSTGIS_RT_16F_MAX, NAN};
+	static const double out_32bf[] = {-(double)FLT_MAX, 2.0 - FLT_EPSILON, NAN};
+	static const double out_64bf[] = {-DBL_MAX, 1.0 + FLT_EPSILON / 2, NAN};
+	static const double out_1bb_ok[] = {0.0, NAN};
+	static const double out_1bb_full[] = {0.0, 1.0, NAN};
+	static const double out_all_nodata[] = {NAN, NAN, NAN, NAN};
+	static const double out_multibyte[] = {
+	    0.0,
+	    NAN,
+	    2.0,
+	    3.0,
+	    4.0,
+	    5.0,
+	    6.0,
+	    7.0,
+	    8.0,
+	    NAN,
+	    10.0,
+	    11.0,
+	    12.0,
+	    NAN,
+	    14.0,
+	};
+	static const double out_mix[] = {1.0, 2.0};
+	static const int modes_static_then_dynamic[] = {1, RT_ITERATOR_ENABLE_NODATA};
+	static const int modes_dynamic_then_static[] = {RT_ITERATOR_ENABLE_NODATA, 1};
+	const struct {
+		rt_pixtype pixtype;
+		uint16_t width;
+		uint16_t height;
+		const double *outputs;
+		const int *nodata_modes;
+		rt_errorstate expected_err;
+		int check_nodataval;
+		double expected_nodataval;
+		int expected_isnodata_band;
+	} cases[] = {
+	    {PT_16BUI, 2, 1, out_16bui, NULL, ES_NONE, 1, 1.0, 0},
+	    {PT_16BF, 2, 1, out_16bf, NULL, ES_NONE, 0, 0.0, 0},
+	    {PT_32BF, 3, 1, out_32bf, NULL, ES_NONE, 1, 2.0 + 2 * FLT_EPSILON, 0},
+	    {PT_64BF, 3, 1, out_64bf, NULL, ES_NONE, 1, 2.0, 0},
+	    {PT_1BB, 2, 1, out_1bb_ok, NULL, ES_NONE, 1, 1.0, 0},
+	    {PT_1BB, 3, 1, out_1bb_full, NULL, ES_ERROR, 0, 0.0, 0},
+	    {PT_16BUI, 2, 2, out_all_nodata, NULL, ES_NONE, 1, 0.0, 1},
+	    {PT_16BUI, 5, 3, out_multibyte, NULL, ES_NONE, 1, 1.0, 0},
+	    {PT_16BUI, 2, 1, out_mix, modes_static_then_dynamic, ES_ERROR, 0, 0.0, 0},
+	    {PT_16BUI, 2, 1, out_mix, modes_dynamic_then_static, ES_ERROR, 0, 0.0, 0},
+	};
+
+	for (size_t idx = 0; idx < sizeof(cases) / sizeof(cases[0]); idx++)
+	{
+		rt_raster raster = rt_raster_new(cases[idx].width, cases[idx].height);
+		rt_band band = cu_add_band(raster, cases[idx].pixtype, 0, 0);
+		struct rt_iterator_t iterator = {.raster = raster, .nband = 0, .nbnodata = 1};
+		struct dynamic_nodata_case_ctx ctx = {
+		    .width = cases[idx].width,
+		    .outputs = cases[idx].outputs,
+		    .nodata_modes = cases[idx].nodata_modes,
+		};
+		rt_raster result = NULL;
+		double nodataval = 0;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+		CU_ASSERT_EQUAL(rt_raster_iterator(&iterator,
+						   1,
+						   ET_FIRST,
+						   NULL,
+						   cases[idx].pixtype,
+						   0,
+						   0,
+						   0,
+						   0,
+						   NULL,
+						   &ctx,
+						   dynamic_nodata_test_callback,
+						   &result),
+				cases[idx].expected_err);
+
+		if (cases[idx].expected_err != ES_NONE)
+		{
+			CU_ASSERT_PTR_NULL(result);
+			cu_free_raster(raster);
+			continue;
+		}
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+		band = rt_raster_get_band(result, 0);
+		CU_ASSERT_EQUAL(rt_band_get_hasnodata_flag(band), 1);
+		CU_ASSERT_EQUAL(rt_band_get_isnodata_flag(band), cases[idx].expected_isnodata_band);
+		if (cases[idx].check_nodataval)
+		{
+			CU_ASSERT_EQUAL(rt_band_get_nodata(band, &nodataval), ES_NONE);
+			CU_ASSERT_DOUBLE_EQUAL(nodataval, cases[idx].expected_nodataval, DBL_EPSILON);
+		}
+		for (uint16_t y = 0; y < cases[idx].height; y++)
+		{
+			for (uint16_t x = 0; x < cases[idx].width; x++)
+			{
+				double val = 0;
+				int isnodata = 0;
+				double expected = cases[idx].outputs[(size_t)y * cases[idx].width + x];
+
+				CU_ASSERT_EQUAL(rt_band_get_pixel(band, x, y, &val, &isnodata), ES_NONE);
+				if (isnan(expected))
+				{
+					CU_ASSERT_EQUAL(isnodata, 1);
+				}
+				else
+				{
+					CU_ASSERT_EQUAL(isnodata, 0);
+					CU_ASSERT_DOUBLE_EQUAL(
+					    val, expected, cases[idx].pixtype == PT_32BF ? FLT_EPSILON : DBL_EPSILON);
+				}
+			}
+		}
+		cu_free_raster(result);
+		cu_free_raster(raster);
+	}
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1333,6 +1480,7 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_iterator);
 	PG_ADD_TEST(suite, test_single_pixel_iterator_allocation_count);
 	PG_ADD_TEST(suite, test_single_pixel_iterator_nodata_value);
+	PG_ADD_TEST(suite, test_iterator_dynamic_nodata_collision_free);
 	PG_ADD_TEST(suite, test_band_reclass);
 	PG_ADD_TEST(suite, test_raster_colormap);
 }

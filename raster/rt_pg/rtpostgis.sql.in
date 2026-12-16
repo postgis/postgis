@@ -4783,20 +4783,28 @@ CREATE OR REPLACE FUNCTION _st_grayscale4ma(value double precision[][][], pos in
 		green := _value[2][1][1];
 		blue := _value[3][1][1];
 
-		-- ST_Grayscale uses 255 as its output NODATA sentinel. Returning the
-		-- sentinel here lets the wrapper mark it as NODATA only when one of
-		-- the source RGB bands has a NODATA value.
+		-- Keep the temporary marker outside the luminance range.
 		IF red IS NULL OR green IS NULL OR blue IS NULL THEN
-			RETURN 255;
+			RETURN CASE WHEN userargs[1] = 'track-nodata' THEN 256 ELSE 255 END;
 		END IF;
 
-		gray = round(0.2989 * red + 0.5870 * green + 0.1140 * blue);
+		gray := round(0.2989 * red + 0.5870 * green + 0.1140 * blue);
+		IF userargs[1] = 'reserve-nodata' THEN
+			RETURN LEAST(gray, 254);
+		END IF;
 		RETURN gray;
 
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_grayscalereclass(rast raster, nband integer)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_reclass_grayscale'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
 -- Availability: 2.5.0
+-- Changed: 3.8.0 preserve valid channel values alongside NODATA gaps
 CREATE OR REPLACE FUNCTION st_grayscale(
 	rastbandargset rastbandarg[],
 	extenttype text DEFAULT 'INTERSECTION'
@@ -4816,11 +4824,15 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 		rast @extschema@.raster;
 		nband integer;
 
-		stats @extschema@.summarystats;
 		nodata double precision;
-		nodataval integer;
-		reclassexpr text;
+		pixtype text;
 		hasnodata boolean DEFAULT FALSE;
+		reservenodata boolean;
+		tracknodata boolean DEFAULT FALSE;
+		extenttype_upper text;
+		refidx integer;
+		refrast @extschema@.raster;
+		origin record;
 		grayscale @extschema@.raster;
 
 	BEGIN
@@ -4831,15 +4843,22 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 			RAISE EXCEPTION '''rastbandargset'' must have three bands for red, green and blue';
 		ELSIF nrast > _NBANDS THEN
 			RAISE WARNING 'Only the first three elements of ''rastbandargset'' will be used';
-			_set := rastbandargset[1:3];
-		ELSE
-			_set := rastbandargset;
 		END IF;
+
+		-- An array slice starts at one even if the input does not.
+		idx := array_lower(rastbandargset, 1);
+		_set := rastbandargset[idx:idx + _NBANDS - 1];
 
 		FOR idx IN 1.._NBANDS LOOP
 
 			rast := _set[idx].rast;
-			nband := _set[idx].nband;
+			nband := COALESCE(_set[idx].nband, 1);
+			_set[idx] := ROW(rast, nband)::@extschema@.rastbandarg;
+
+			IF rast IS NULL THEN
+				hasnodata := TRUE;
+				CONTINUE;
+			END IF;
 
 			-- check that each raster has the specified band
 			IF @extschema@.ST_HasNoBand(rast, nband) THEN
@@ -4853,30 +4872,65 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 				hasnodata := TRUE;
 			END IF;
 
-			-- check that each band is 8BUI. if not, reclassify to 8BUI
-			IF @extschema@.ST_BandPixelType(rast, nband) != _PIXTYPE THEN
-				stats := @extschema@.ST_SummaryStats(rast, nband);
+		END LOOP;
 
-				IF nodata IS NOT NULL THEN
-					nodataval := _NODATA;
-					reclassexpr := concat(
-						concat('[', nodata , '-', nodata, ']:', _NODATA, '-', _NODATA, ','),
-						concat('[', stats.min , '-', stats.max , ']:0-', _NODATA - 1)
-					);
-				ELSE
-					nodataval := NULL;
-					reclassexpr := concat('[', stats.min , '-', stats.max , ']:0-', _NODATA);
+		reservenodata := hasnodata;
+		-- Match the iterator's ASCII whitespace and case rules.
+		extenttype_upper := upper(btrim(extenttype, E' \t\n\r\f\013') COLLATE "C");
+		IF NOT reservenodata AND extenttype_upper IN ('UNION', 'FIRST', 'SECOND', 'LAST') THEN
+			refidx := CASE
+				WHEN extenttype_upper = 'SECOND' THEN 2
+				WHEN extenttype_upper = 'LAST' THEN _NBANDS
+				ELSE 1
+			END;
+			refrast := _set[refidx].rast;
+
+			FOR idx IN 1.._NBANDS LOOP
+				-- Use the iterator's cell offsets. Aligned raster hulls can
+				-- disagree by one floating-point step on a shared edge.
+				rast := _set[idx].rast;
+				origin := @extschema@.ST_WorldToRasterCoord(
+					rast, @extschema@.ST_UpperLeftX(refrast), @extschema@.ST_UpperLeftY(refrast)
+				);
+				IF origin.columnx < 1 OR origin.rowy < 1
+					OR origin.columnx - 1 > @extschema@.ST_Width(rast) - @extschema@.ST_Width(refrast)
+					OR origin.rowy - 1 > @extschema@.ST_Height(rast) - @extschema@.ST_Height(refrast)
+					OR (extenttype_upper = 'UNION' AND (
+						@extschema@.ST_Width(rast) <> @extschema@.ST_Width(refrast)
+						OR @extschema@.ST_Height(rast) <> @extschema@.ST_Height(refrast)
+					))
+				THEN
+					reservenodata := TRUE;
+					EXIT;
 				END IF;
+			END LOOP;
+		END IF;
 
-				_set[idx] := ROW(
-					@extschema@.ST_Reclass(
-						rast,
-						ROW(nband, reclassexpr, _PIXTYPE, nodataval)::reclassarg
-					),
-					nband
-				)::rastbandarg;
+		FOR idx IN 1.._NBANDS LOOP
 
+			rast := _set[idx].rast;
+			IF rast IS NULL THEN
+				CONTINUE;
 			END IF;
+			nband := _set[idx].nband;
+
+			nodata := @extschema@.ST_BandNoDataValue(rast, nband);
+			pixtype := @extschema@.ST_BandPixelType(rast, nband);
+
+			IF pixtype <> _PIXTYPE THEN
+				rast := @extschema@._ST_GrayscaleReclass(rast, nband);
+				-- A normalized channel can contain missing pixels outside the output.
+				IF NOT reservenodata AND NOT tracknodata THEN
+					tracknodata := @extschema@.ST_BandNoDataValue(rast, nband) IS NOT NULL;
+				END IF;
+			ELSIF nodata IS NOT NULL AND nodata <> _NODATA THEN
+				-- Store the temporary NODATA value of 256 outside the channel range.
+				rast := @extschema@.ST_Reclass(rast, nband, '[0-255]:0-255', '16BUI', 256);
+			ELSE
+				CONTINUE;
+			END IF;
+
+			_set[idx] := ROW(rast, nband)::@extschema@.rastbandarg;
 
 		END LOOP;
 
@@ -4884,11 +4938,29 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 		grayscale := @extschema@.ST_MapAlgebra(
 			_set,
 			'@extschema@._ST_Grayscale4MA(double precision[][][], integer[][], text[])'::regprocedure,
-			'8BUI',
-			extenttype
+			CASE WHEN tracknodata THEN '16BUI' ELSE _PIXTYPE END,
+			extenttype, NULL, 0, 0,
+			VARIADIC ARRAY[CASE
+				WHEN tracknodata THEN 'track-nodata'
+				WHEN reservenodata THEN 'reserve-nodata'
+			END]
 		);
 
-		IF hasnodata THEN
+		IF grayscale IS NULL OR @extschema@.ST_IsEmpty(grayscale) THEN
+			RETURN grayscale;
+		END IF;
+
+		IF tracknodata THEN
+			-- Reserve 255 only when a missing pixel survived the extent selection.
+			grayscale := @extschema@.ST_SetBandNoDataValue(grayscale, 1, 256);
+			IF @extschema@.ST_Count(grayscale, 1) <
+				@extschema@.ST_Width(grayscale)::bigint * @extschema@.ST_Height(grayscale) THEN
+				RETURN @extschema@.ST_Reclass(grayscale, 1, '[0-254]:0-254,255:254', _PIXTYPE, _NODATA);
+			END IF;
+			RETURN @extschema@.ST_Reclass(grayscale, 1, '[0-255]:0-255', _PIXTYPE, NULL);
+		END IF;
+
+		IF reservenodata THEN
 			grayscale := @extschema@.ST_SetBandNoDataValue(grayscale, 1, _NODATA);
 		END IF;
 
@@ -4898,6 +4970,7 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 2.5.0
+-- Changed: 3.8.0 preserve valid channel values alongside NODATA gaps
 CREATE OR REPLACE FUNCTION st_grayscale(
 	rast raster,
  	redband integer DEFAULT 1,
@@ -4912,10 +4985,10 @@ CREATE OR REPLACE FUNCTION st_grayscale(
 
 		RETURN @extschema@.ST_Grayscale(
 			ARRAY[
-				ROW(rast, redband)::rastbandarg,
-				ROW(rast, greenband)::rastbandarg,
-				ROW(rast, blueband)::rastbandarg
-			]::rastbandarg[],
+				ROW(rast, redband)::@extschema@.rastbandarg,
+				ROW(rast, greenband)::@extschema@.rastbandarg,
+				ROW(rast, blueband)::@extschema@.rastbandarg
+			]::@extschema@.rastbandarg[],
 			extenttype
 		);
 
