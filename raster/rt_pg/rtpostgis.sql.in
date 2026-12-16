@@ -5040,6 +5040,18 @@ CREATE OR REPLACE FUNCTION st_value(rast raster, pt geometry, exclude_nodata_val
     AS $$ SELECT @extschema@.ST_value($1, 1::integer, $2, $3, 'nearest'::text) $$
     LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE _COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_values(rast raster, pixels integer[], band integer DEFAULT 1, exclude_nodata_value boolean DEFAULT TRUE)
+	RETURNS double precision[]
+	AS 'MODULE_PATHNAME', 'RASTER_getPixelValues'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_values(rast raster, points geometry[], band integer DEFAULT 1, exclude_nodata_value boolean DEFAULT TRUE, resample text DEFAULT 'nearest')
+	RETURNS double precision[]
+	AS 'MODULE_PATHNAME', 'RASTER_getPixelValues'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_MEDIUM;
+
 -- Availability: 3.2.0 added resample arg
 CREATE OR REPLACE FUNCTION st_setz(rast raster, geom geometry, resample text DEFAULT 'nearest', band integer default 1)
 	RETURNS geometry

@@ -4856,6 +4856,7 @@ WHERE
             <refsection>
                 <title>See Also</title>
                 <para>
+                    <xref linkend="RT_ST_Values"/>,
                     <xref linkend="RT_ST_DumpValues"/>,
                     <xref linkend="RT_ST_SetValue"/>,
                     <xref linkend="RT_ST_DumpAsPolygons"/>,
@@ -4872,6 +4873,74 @@ WHERE
                     <xref linkend="ST_Intersects"/>,
                     <xref linkend="ST_Intersection"/>
                 </para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_Values">
+            <refnamediv>
+                <refname>ST_Values</refname>
+                <refpurpose>Sample a raster band at a series of pixel coordinates or points.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>double precision[] <function>ST_Values</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer[] </type> <parameter>pixels</parameter></paramdef>
+                        <paramdef choice="opt"><type>integer </type> <parameter>band=1</parameter></paramdef>
+                        <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>double precision[] <function>ST_Values</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry[] </type> <parameter>points</parameter></paramdef>
+                        <paramdef choice="opt"><type>integer </type> <parameter>band=1</parameter></paramdef>
+                        <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>resample='nearest'</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Returns one value per sample in input order, including repeated samples.
+                The raster is read once per call. Pass either a two-dimensional array
+                whose rows contain one-based column and row numbers, or a
+                one-dimensional array of nonempty points with the raster's SRID.
+                The output is a one-dimensional array with lower bound 1.</para>
+                <para>The default band is 1. For point samples, the optional
+                <varname>resample</varname> argument accepts the same methods as
+                <xref linkend="RT_ST_Value"/>. Pixels outside the raster and samples
+                with NULL coordinates or a NULL point produce NULL elements.
+                NoData also produces NULL unless <varname>exclude_nodata_value</varname>
+                is false. A missing band returns NULL. An empty sample array returns
+                an empty array when the band exists.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>Read the second pixel of the first row twice, with
+                a sample from the second row between the two reads.</para>
+                <programlisting language="sql">SELECT ST_Values(rast, ARRAY[[2, 1], [1, 2], [2, 1]])
+FROM dummy_rast
+WHERE rid = 2;</programlisting>
+                <screen role="text-primary">{254,253,254}</screen>
+                <para>Sample at two pixel centers. The missing point keeps
+                its position in the result.</para>
+                <programlisting language="sql">SELECT ST_Values(rast, ARRAY[
+    ST_PixelAsCentroid(rast, 1, 3),
+    NULL,
+    ST_PixelAsCentroid(rast, 2, 1)])
+FROM dummy_rast
+WHERE rid = 2;</programlisting>
+                <screen role="text-primary">{250,NULL,254}</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Value"/>, <xref linkend="RT_ST_DumpValues"/></para>
             </refsection>
         </refentry>
 

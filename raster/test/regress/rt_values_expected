@@ -1,0 +1,19 @@
+pixels|{22,33,22,NULL,NULL,NULL,NULL,NULL}
+pixels_nodata|{0,11}
+band|{77,77}
+empty|{}|{}
+no_points|{NULL,NULL}
+invalid_band|t
+null_input|t
+pixel_bounds|{22,33}
+points|{22,NULL,33,NULL,22,NULL,NULL}
+points_nodata|{0,11}
+skewed|{22,33}|{22,33}
+boundary|{11}
+bilinear|{77}
+ERROR:  Pixel coordinates must be an array of column/row pairs
+ERROR:  Pixel coordinates must be an array of column/row pairs
+ERROR:  Sample points must be a one-dimensional array
+ERROR:  Raster and geometry do not have the same SRID
+ERROR:  Attempting to get the value of a pixel with a non-point geometry
+ERROR:  Attempting to get the value of a pixel with a non-point geometry
