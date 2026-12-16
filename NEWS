@@ -182,6 +182,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #6034, GT-426, [topology] Add snap_edges parameter to TopoGeo_AddLinestring
           (Darafei Praliaskouski)
+ - #2601, GT-1289, GH-997, [raster] Add ST_Convolution to apply weighted kernels
+          (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
+ - #2617, GT-1289, [raster] Add explicit mask origins and even dimensions
+          to ST_MapAlgebra (reported by Bborie Park; fixed by
+          Darafei Praliaskouski)
  - #2519, GT-390, [topology] Add GetRelatedTopoGeom function
           (Darafei Praliaskouski)
  - #2843, #5295, GT-1347, [raster] Reproject files before tiling with
@@ -207,6 +212,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - #2629, GT-1289, [raster] Read only active cells of sparse ST_MapAlgebra masks
+          (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
  - GT-1385, Reuse the spherical distance between geography tree nodes
           when computing distance bounds (Darafei Praliaskouski)
  - GT-1304, [topology] Combine ALTER TABLE column changes in UpgradeTopology

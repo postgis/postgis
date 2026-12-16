@@ -2824,6 +2824,38 @@ CREATE OR REPLACE FUNCTION st_mapalgebra(
 	select @extschema@._ST_mapalgebra(ARRAY[ROW($1,$2)]::@extschema@.rastbandarg[],$3,$6,NULL::integer,NULL::integer,$7,$8,$4,$5,VARIADIC $9)
 	$$ LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_mapalgebra(
+	rastbandargset rastbandarg[],
+	callbackfunc regprocedure,
+	pixeltype text,
+	distancex integer, distancey integer,
+	extenttype text, customextent raster,
+	mask double precision[][], weighted boolean,
+	userargs text[], maskorigin integer[]
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebra'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Keep the extent arguments in their legacy positions. Otherwise an
+-- untyped customextent could match both raster and text. With only the
+-- sixth argument differing, literals and NULL still select text (pixeltype).
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_mapalgebra(
+	rast raster, nband int,
+	callbackfunc regprocedure,
+	mask double precision[][], weighted boolean, maskorigin integer[],
+	extenttype text DEFAULT 'INTERSECTION', customextent raster DEFAULT NULL,
+	pixeltype text DEFAULT NULL,
+	VARIADIC userargs text[] DEFAULT NULL
+)
+	RETURNS raster
+	AS $$
+	SELECT @extschema@._ST_MapAlgebra(ARRAY[ROW($1, $2)]::@extschema@.rastbandarg[],
+		$3, $9, NULL::integer, NULL::integer, $7, $8, $4, $5, $10, $6)
+	$$ LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- 1 or 2-Raster ST_MapAlgebra with expressions
 -----------------------------------------------------------------------
@@ -3063,6 +3095,66 @@ CREATE OR REPLACE FUNCTION st_sum4ma(value double precision[][][], pos integer[]
 		RETURN sum;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_convolution(
+	rast raster,
+	nband integer,
+	matrix double precision[][],
+	pixeltype text
+)
+	RETURNS raster
+	AS $$
+	DECLARE
+		width integer;
+		height integer;
+	BEGIN
+		IF rast IS NULL OR matrix IS NULL THEN
+			RETURN NULL;
+		END IF;
+
+		IF pg_catalog.array_ndims(matrix) IS DISTINCT FROM 2 THEN
+			RAISE EXCEPTION 'Convolution matrix must be a two-dimensional array';
+		END IF;
+
+		height := pg_catalog.array_length(matrix, 1);
+		width := pg_catalog.array_length(matrix, 2);
+
+		IF height % 2 = 0 OR width % 2 = 0 THEN
+			RAISE EXCEPTION 'Convolution matrix dimensions must be odd';
+		END IF;
+
+		IF EXISTS (
+			SELECT 1
+			FROM pg_catalog.unnest(matrix) AS w
+			WHERE w = 'NaN'::double precision
+				OR pg_catalog.abs(w) = 'Infinity'::double precision
+		) THEN
+			RAISE EXCEPTION 'Convolution matrix values must be finite';
+		END IF;
+
+		-- #2601 specifies an alias for weighted map algebra. Keep the
+		-- caller's mask order, as ST_MapAlgebra does.
+		RETURN @extschema@.ST_MapAlgebra(
+			rast,
+			nband,
+			'@extschema@.st_sum4ma(double precision[][][], integer[][], text[])'::regprocedure,
+			matrix,
+			true,
+			pixeltype
+		);
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_convolution(
+	rast raster,
+	matrix double precision[][],
+	pixeltype text DEFAULT '32BF'
+)
+	RETURNS raster
+	AS $$ SELECT @extschema@.ST_Convolution($1, 1, $2, $3) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 CREATE OR REPLACE FUNCTION st_mean4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
