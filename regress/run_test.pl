@@ -2222,6 +2222,9 @@ sub restore_db
         }
     }
 
+    # The recreated database did not inherit the calibration setting.
+    compute_executor_slow_factor;
+
     foreach my $hook (@OPT_HOOK_AFTER_RESTORE)
     {
         print "Running after-restore-script $hook\n";
