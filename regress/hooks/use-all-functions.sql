@@ -1,24 +1,24 @@
 DO $BODY$
 DECLARE
 	rec RECORD;
+	missing regprocedure;
 BEGIN
 	DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 	CREATE SCHEMA postgis_upgrade_test_data;
 	FOR rec IN
 		SELECT
 			array_agg(
-				regexp_replace(
-					regexp_replace(
-						regexp_replace(
-							oid::regprocedure::text,
-							'double precision', 'float8'
-						),
-						E'\\(([^)])',
-						E'(NULL::\\1'
-					),
-					',',
-					',NULL::',
-					'g'
+				format('%s.%I(%s)', pronamespace::regnamespace, proname,
+					array_to_string(ARRAY(
+						SELECT CASE
+							-- A cast of NULL to the table row type would
+							-- prevent the upgrade from adding useslargeids.
+							WHEN arg = to_regtype('topology.topology')
+								THEN 'topology.FindTopology(NULL::integer)'
+							ELSE format('NULL::%s', arg::regtype)
+						END
+						FROM unnest(proargtypes) AS args(arg)
+					), ',')
 				)
 				||
 				CASE WHEN prokind = 'w' THEN ' OVER()' ELSE '' END
@@ -49,7 +49,23 @@ BEGIN
 		);
 	END LOOP;
 
-
+	-- Check the selected overloads by OID, not just by name.
+	SELECT p.oid::regprocedure INTO missing
+	FROM pg_catalog.pg_proc p
+	WHERE p.pronamespace = to_regnamespace('topology')
+	  AND p.proargtypes[0] = to_regtype('topology.topology')
+	  AND NOT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_depend d
+		JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid
+		WHERE d.classid = 'pg_rewrite'::regclass
+		  AND d.refclassid = 'pg_proc'::regclass
+		  AND d.refobjid = p.oid
+		  AND r.ev_class = 'postgis_upgrade_test_data.locking_view'::regclass
+	);
+	IF FOUND THEN
+		RAISE EXCEPTION 'locking_view does not depend on %', missing;
+	END IF;
 END;
 $BODY$ LANGUAGE 'plpgsql';
 
