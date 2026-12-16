@@ -100,8 +100,15 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 
 		for (int i = 0; i < n; i++)
 		{
-			Datum argument = PG_GETARG_DATUM(i+2);
-			Oid dataOid = get_fn_expr_argtype(fcinfo->flinfo, i+2);
+			Datum argument;
+			Oid dataOid;
+
+			state->dataIsNull[i] = PG_ARGISNULL(i + 2);
+			if (state->dataIsNull[i])
+				continue;
+
+			argument = PG_GETARG_DATUM(i + 2);
+			dataOid = get_fn_expr_argtype(fcinfo->flinfo, i + 2);
 			old = MemoryContextSwitchTo(aggcontext);
 			state->data[i] = datumCopy(argument, get_typbyval(dataOid), get_typlen(dataOid));
 			MemoryContextSwitchTo(old);
@@ -353,7 +360,7 @@ pgis_geometry_clusterwithin_finalfn(PG_FUNCTION_ARGS)
 
 	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
 
-	if (!p->data[0])
+	if (p->dataIsNull[0])
 	{
 		elog(ERROR, "Tolerance not defined");
 		PG_RETURN_NULL();

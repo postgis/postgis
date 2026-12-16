@@ -503,6 +503,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           ST_CreateTopoGeo polygonizer ring winding, face MBRs, and
           GetFaceContainingPoint boundary/side/angle checks (Darafei
           Praliaskouski)
+ - GT-1386, [geometry] Accept a zero distance in the ST_ClusterWithin
+          aggregate (Darafei Praliaskouski)
  - #5772, GT-891, GH-904, [geometry] ST_LineCrossingDirection orders crossings
           along the second line, fixing the sign when crossings share a segment
           (reported by fkcheng; fixed by Darafei Praliaskouski)
