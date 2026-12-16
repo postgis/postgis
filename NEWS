@@ -930,6 +930,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Developer Experience *
 
+ - #4584, GT-1240, GH-1034, Generate the WKT parser for Git builds
+          (reported by Raúl Marín Rodríguez; fixed by Darafei Praliaskouski)
  - #5796, GH-986, Build SQL extension bundles without PGXS
           (Darafei Praliaskouski)
  - GT-887, Check contributor credits for duplicates and ordering
