@@ -1,6 +1,20 @@
 INSERT INTO public.topology (name) VALUES ('third');
 DO $$
 BEGIN
+  -- ALTER DATABASE SET requires database ownership.
+  IF EXISTS (
+    SELECT FROM pg_catalog.pg_database AS db
+    WHERE db.datname = pg_catalog.current_database()
+      AND pg_catalog.pg_has_role(db.datdba, 'USAGE')
+      AND NOT EXISTS (
+        SELECT FROM pg_catalog.pg_db_role_setting AS settings,
+                    pg_catalog.unnest(settings.setconfig) AS config(setting)
+        WHERE settings.setdatabase = db.oid AND settings.setrole = 0
+          AND config.setting LIKE 'test.executor_slow_factor=%'
+      )
+  ) THEN
+    RAISE EXCEPTION 'Executor timing was not calibrated after restore';
+  END IF;
   IF (SELECT array_agg(id ORDER BY id) FROM restore_app.layer)
      IS DISTINCT FROM ARRAY[1, 2] THEN
     RAISE EXCEPTION 'Hard upgrade did not restore the rows in restore_app.layer';
