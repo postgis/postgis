@@ -119,6 +119,7 @@ RASTER_TEST_MAPALGEBRA = \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebrafctngb \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebrafctngb_userfunc \
 	$(top_srcdir)/raster/test/regress/rt_intersection \
+	$(top_srcdir)/raster/test/regress/rt_intersection_window \
 	$(top_srcdir)/raster/test/regress/rt_clip \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebra \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebra_expr \

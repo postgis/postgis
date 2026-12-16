@@ -47,6 +47,7 @@
 Datum RASTER_envelope(PG_FUNCTION_ARGS);
 Datum RASTER_convex_hull(PG_FUNCTION_ARGS);
 Datum RASTER_dumpAsPolygons(PG_FUNCTION_ARGS);
+Datum RASTER_intersectionWindow(PG_FUNCTION_ARGS);
 
 /* Get pixel geographical shape */
 Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS);
@@ -228,6 +229,182 @@ Datum RASTER_convex_hull(PG_FUNCTION_ARGS)
 }
 
 #define VALUES_LENGTH 2
+
+/**
+ * Return whether an equal-valued, unmasked pair crosses the crop boundary.
+ * GDALPolygonize uses four-connected components for integer bands.
+ */
+static bool
+rtpg_polygonize_crosses_edge(rt_band band, const uint16_t *inside, const uint16_t *outside)
+{
+	double a, b;
+	int nodata;
+
+	if (rt_band_get_pixel(band, inside[0], inside[1], &a, &nodata) != ES_NONE)
+		return true;
+	if (nodata)
+		return false;
+	if (rt_band_get_pixel(band, outside[0], outside[1], &b, NULL) != ES_NONE)
+		return true;
+#if POSTGIS_GDAL_VERSION < 30500
+	/* Older GDALPolygonize reads UInt32 values into a signed Int32 buffer. */
+	if (a >= INT32_MAX && b >= INT32_MAX)
+		return true;
+#endif
+	return a == b;
+}
+
+/**
+ * Copy a small window only when it retains whole components. Masking pixels
+ * with ST_Clip can lose boundary contacts or split a component that connects
+ * outside the window, even when its final intersection has the same area.
+ */
+static rt_raster
+rtpg_polygonize_window(rt_raster raster, rt_band band, const GSERIALIZED *geom)
+{
+	const uint16_t size[] = {rt_raster_get_width(raster), rt_raster_get_height(raster)};
+	const rt_pixtype pixtype = rt_band_get_pixtype(band);
+	GBOX box;
+	double gt[6], bounds[2][2], nodata = 0;
+	const bool hasnodata = rt_band_get_hasnodata_flag(band);
+	uint16_t lo[2], hi[2];
+	uint64_t window_width, raster_width = size[0];
+	rt_raster window;
+	rt_band window_band;
+
+	if (!size[0] || !size[1] || rt_band_is_offline(band) || pixtype > PT_32BUI ||
+	    gserialized_get_gbox_p(geom, &box) == LW_FAILURE)
+		return NULL;
+
+	rt_raster_get_geotransform_matrix(raster, gt);
+	if (gt[2] || gt[4])
+		return NULL;
+
+	bounds[0][0] = box.xmin;
+	bounds[0][1] = box.xmax;
+	bounds[1][0] = box.ymin;
+	bounds[1][1] = box.ymax;
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		const double origin = gt[axis * 3];
+		const double scale = gt[axis * 4 + 1];
+		double first, last;
+
+		/* Rebasing the origin must leave GDAL's pixel corners bit-exact. */
+		if (!scale || trunc(scale) != scale || trunc(origin) != origin ||
+		    !(fabs(origin) + fabs(scale) * size[axis] < 0x1p52))
+			return NULL;
+
+		first = (bounds[axis][scale < 0] - origin) / scale;
+		last = (bounds[axis][scale > 0] - origin) / scale;
+		if (!isfinite(first) || !isfinite(last) || first > size[axis] || last < 0)
+			return NULL;
+
+		/* Keep a pixel beyond both bounds, including exact edge contacts. */
+		lo[axis] = Max(0, floor(first) - 1);
+		hi[axis] = Min(size[axis], ceil(last) + 1);
+	}
+
+	/* A large window brings little benefit and still incurs a copy. */
+	window_width = hi[0] - lo[0];
+	if (window_width * (hi[1] - lo[1]) * 2 > raster_width * size[1])
+		return NULL;
+
+	for (uint32_t axis = 0; axis < 2; axis++)
+	{
+		const uint32_t along = 1 - axis;
+		for (uint16_t i = lo[along]; i < hi[along]; i++)
+		{
+			uint16_t inside[2], outside[2];
+			inside[along] = outside[along] = i;
+			if (lo[axis])
+			{
+				inside[axis] = lo[axis];
+				outside[axis] = lo[axis] - 1;
+				if (rtpg_polygonize_crosses_edge(band, inside, outside))
+					return NULL;
+			}
+			if (hi[axis] < size[axis])
+			{
+				inside[axis] = hi[axis] - 1;
+				outside[axis] = hi[axis];
+				if (rtpg_polygonize_crosses_edge(band, inside, outside))
+					return NULL;
+			}
+		}
+	}
+
+	window = rt_raster_new(hi[0] - lo[0], hi[1] - lo[1]);
+	if (!window)
+		return NULL;
+	gt[0] += lo[0] * gt[1];
+	gt[3] += lo[1] * gt[5];
+	rt_raster_set_geotransform_matrix(window, gt);
+	rt_raster_set_srid(window, rt_raster_get_srid(raster));
+	if (hasnodata)
+		rt_band_get_nodata(band, &nodata);
+	if (rt_raster_generate_new_band(window, pixtype, nodata, hasnodata, nodata, 0) < 0)
+	{
+		rt_raster_destroy_with_bands(window);
+		return NULL;
+	}
+
+	window_band = rt_raster_get_band(window, 0);
+	for (uint16_t y = lo[1]; y < hi[1]; y++)
+	{
+		uint16_t count;
+		void *pixels;
+		if (rt_band_get_pixel_line(band, lo[0], y, hi[0] - lo[0], &pixels, &count) == ES_NONE)
+		{
+			const rt_errorstate written = rt_band_set_pixel_line(window_band, 0, y - lo[1], pixels, count);
+			rtdealloc(pixels);
+			if (written == ES_NONE)
+				continue;
+		}
+		rt_raster_destroy_with_bands(window);
+		return NULL;
+	}
+	return window;
+}
+
+PG_FUNCTION_INFO_V1(RASTER_intersectionWindow);
+Datum
+RASTER_intersectionWindow(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	rt_raster raster = rt_raster_deserialize(pgraster, FALSE);
+	int32_t nband = PG_GETARG_INT32(1);
+	rt_raster window = NULL;
+	rt_pgraster *result;
+
+	if (!raster)
+		elog(ERROR, "Could not deserialize raster");
+
+	if (nband > 0 && nband <= rt_raster_get_num_bands(raster))
+	{
+		rt_band band = rt_raster_get_band(raster, nband - 1);
+		if (!rt_band_get_isnodata_flag(band))
+		{
+			GSERIALIZED *geom = PG_GETARG_GSERIALIZED_P(2);
+			window = rtpg_polygonize_window(raster, band, geom);
+			PG_FREE_IF_COPY(geom, 2);
+		}
+	}
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+
+	if (!window)
+		PG_RETURN_NULL();
+
+	/* Preserve the full-band intersection test's behavior in nodata holes. */
+	result = rt_band_check_is_nodata(rt_raster_get_band(window, 0)) ? NULL : rt_raster_serialize(window);
+	rt_raster_destroy_with_bands(window);
+	if (!result)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(result, result->size);
+	PG_RETURN_POINTER(result);
+}
 
 PG_FUNCTION_INFO_V1(RASTER_dumpAsPolygons);
 Datum RASTER_dumpAsPolygons(PG_FUNCTION_ARGS) {

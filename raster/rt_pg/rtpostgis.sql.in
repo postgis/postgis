@@ -6776,12 +6776,21 @@ CREATE OR REPLACE FUNCTION ST_IntersectionFractions(rast raster, geom geometry)
 
 -----------------------------------------------------------------------
 -- ST_Intersection(geometry, raster) in geometry-space
--- Changed: 3.0.3, fail fast on mismatch srid and schema qualify funcs
 -----------------------------------------------------------------------
+
+-- Internal crop for the raster/geometry intersection.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_IntersectionWindow(rast raster, band integer, geom geometry)
+	RETURNS raster
+	AS 'MODULE_PATHNAME','RASTER_intersectionWindow'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Changed: 3.0.3, fail fast on mismatch srid and schema qualify funcs
 CREATE OR REPLACE FUNCTION ST_Intersection(geomin geometry, rast raster, band integer DEFAULT 1)
 	RETURNS SETOF geomval AS $$
 	DECLARE
 		intersects boolean := FALSE; same_srid boolean := FALSE;
+		window_raster @extschema@.raster;
 	BEGIN
 		same_srid :=  (@extschema@.ST_SRID(geomin) = @extschema@.ST_SRID(rast));
 		IF NOT same_srid THEN
@@ -6789,7 +6798,15 @@ CREATE OR REPLACE FUNCTION ST_Intersection(geomin geometry, rast raster, band in
 				@extschema@.ST_SRID(geomin), @extschema@.ST_SRID(rast)
 				USING HINT = 'Verify using ST_SRID function';
 		END IF;
-		intersects :=  @extschema@.ST_Intersects(geomin, rast, band);
+		-- Reject disjoint bounds before the window helper loads any pixels.
+		IF geomin OPERATOR(@extschema@.&&) rast::@extschema@.geometry THEN
+			window_raster := @extschema@._ST_IntersectionWindow(rast, band, geomin);
+			IF window_raster IS NOT NULL THEN
+				rast := window_raster;
+				band := 1;
+			END IF;
+			intersects := @extschema@._ST_Intersects(geomin, rast, band);
+		END IF;
 		IF intersects THEN
 			-- Return the intersections of the geometry with the vectorized parts of
 			-- the raster and the values associated with those parts, if really their

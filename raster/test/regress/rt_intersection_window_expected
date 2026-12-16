@@ -1,0 +1,19 @@
+mismatched geomval rows|0
+boundary|t
+collection|t
+connected outside|t
+empty|t
+floating band|t
+fractional scale|t
+large pixel values|t
+large window|t
+line M|t
+nodata-only window|t
+outside|t
+partial overlap|t
+point Z|t
+reversed axes|t
+rotated|t
+second band without nodata|t
+unsigned bridge|t
+expanded clip splits connected region|t
