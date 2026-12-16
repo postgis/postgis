@@ -132,6 +132,7 @@ RASTER_TEST_MAPALGEBRA = \
 
 RASTER_TEST_SREL = \
 	$(top_srcdir)/raster/test/regress/rt_gist_relationships \
+	$(top_srcdir)/raster/test/regress/rt_isvisible \
 	$(top_srcdir)/raster/test/regress/rt_intersects \
 	$(top_srcdir)/raster/test/regress/rt_samealignment \
 	$(top_srcdir)/raster/test/regress/rt_geos_relationships \

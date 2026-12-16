@@ -1,0 +1,81 @@
+isvisible-anisotropic|t|f
+isvisible-rotated|t|f
+isvisible-flat|t
+isvisible-curvature-bool|t
+isvisible-target-off-center|t
+isvisible-blocked|f
+ERROR:  RASTER_isVisible: Raster and point geometries do not have the same SRID
+isvisible-null|t
+isvisible-degenerate|t
+isvisible-m-dimension|t
+ERROR:  RASTER_isVisible: point A must be a non-empty point geometry
+ERROR:  RASTER_isVisible: point A must be a non-empty point geometry
+isvisible-both-off-center-diag|t
+isvisible-out-of-bounds|f|f
+isvisible-empty-raster|f
+isvisible-multiband|f
+isvisible-skewed|f|t
+ERROR:  RASTER_isVisible: point coordinates must be finite
+isvisible-ridge-zm|t|f|f
+isvisible-curvature-flip|t|f
+isvisible-endpoint-depth|0.5|-1|f|f|f|f
+isvisible-endpoint-depth|0.5|0|t|t|t|t
+isvisible-endpoint-depth|0.5|1|t|t|t|t
+isvisible-endpoint-depth|1.5|-1|f|f|f|f
+isvisible-endpoint-depth|1.5|0|t|t|t|t
+isvisible-endpoint-depth|1.5|1|t|t|t|t
+isvisible-endpoint-depth|4.5|-1|f|f|f|f
+isvisible-endpoint-depth|4.5|0|t|t|t|t
+isvisible-endpoint-depth|4.5|1|t|t|t|t
+isvisible-endpoint-depth-nodata|t|f|f|f|f
+isvisible-empty-0bands|f
+ERROR:  RASTER_isVisible: Raster has no bands
+ERROR:  RASTER_isVisible: Raster and point geometries do not have the same SRID
+ERROR:  RASTER_isVisible: point B must be a non-empty point geometry
+isvisible-srid0|t
+isvisible-null-curvature|t
+isvisible-curvature-units|2227|t
+isvisible-curvature-units|26943|t
+isvisible-target-boundary|f|t|t
+isvisible-outside-before-conversion|f
+isvisible-outdb-outside|f
+ERROR:  rt_band_load_offline_data: Access to offline bands disabled
+isvisible-outdb-recovered|t
+isvisible-disabled-gtiff|t
+isvisible-recovered-gtiff|t
+isvisible-off-path|4|4|30|t|t|t|t
+isvisible-off-path|5|1|30|t|t|t|t
+isvisible-off-path|6|3|1|t|t|t|t
+isvisible-off-path|6|3|30|f|f|f|f
+isvisible-off-path|8|2|30|t|t|t|t
+isvisible-patch|0.4|1.7|f|f
+isvisible-patch|0.5|1.7|t|t
+isvisible-patch|1.0|1.0|t|t
+isvisible-tangent|below|f|f
+isvisible-tangent|touch|t|t
+isvisible-tangent|above|t|t
+isvisible-plane-contact|t|t
+isvisible-depression|4|0|t|t
+isvisible-depression|4|10.1|t|t
+isvisible-depression|4|11|f|f
+isvisible-depression|7|0|t|t
+isvisible-depression|7|10.1|t|t
+isvisible-depression|7|11|f|f
+isvisible-outer-edge|after|f|f
+isvisible-outer-edge|before|f|f
+isvisible-outer-edge|first|t|t
+isvisible-outer-edge|last|t|t
+isvisible-inner-edge|t|t|t
+isvisible-inner-edge|f|f|f
+isvisible-steep-plane|-1|t|t
+isvisible-steep-plane|0|t|t
+isvisible-steep-plane|1|f|f
+isvisible-adjacent-edge|f|t|t
+isvisible-adjacent-edge|t|f|f
+isvisible-corner-contact|above|f|f
+isvisible-corner-contact|below|t|t
+isvisible-corner-contact|touch|t|t
+isvisible-translated-edge|t|t|t
+isvisible-translated-edge|f|f|f
+isvisible-peak-contact|t|t|t
+isvisible-peak-contact|f|f|f

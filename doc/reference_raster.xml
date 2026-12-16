@@ -5002,6 +5002,85 @@ FROM source</programlisting>
 
         </refentry>
 
+        <refentry xml:id="RT_ST_IsVisible">
+            <refnamediv>
+                <refname>ST_IsVisible</refname>
+                <refpurpose>Tests whether one point is visible from another point using the first raster band as a digital elevation model.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>boolean <function>ST_IsVisible</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>pointa</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>pointb</parameter></paramdef>
+                        <paramdef choice="opt"><type>boolean </type> <parameter>curvature=false</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+
+                <para>Returns true if <varname>pointb</varname> is visible from <varname>pointa</varname> along the surface represented by band 1. Both geometries must be non-empty points with the same SRID as the raster. If a point has a Z coordinate, it is used as the observer or target height above the DEM surface; otherwise a height of zero is used.</para>
+                <para>The default <varname>curvature</varname> value of false disables Earth curvature correction. True applies Earth's curvature and atmospheric refraction using a coefficient of 0.85714, adjusted for the linear units of a projected coordinate reference system. For curvature correction, DEM elevations must use the same units as the horizontal coordinates.</para>
+                <para>Returns false if either point has a negative height, lies outside the raster, or the raster is empty. Zero height places a point on the DEM surface. A non-empty raster must have at least one band.</para>
+                <para>Each point selects its containing raster cell. In raster coordinates, a cell includes its start edge and excludes its end edge. The sightline connects the centers of the two selected cells.
+                Terrain along that segment is interpolated bilinearly between
+                neighboring cell centers. Terrain strictly above the sightline
+                blocks the view. Curvature correction applies only to projected coordinate
+                reference systems with a known spheroid. Finite NoData values are used as stored elevations.
+                If a required sample is non-finite, the view is reported as
+                blocked. In-database bands require no GDAL file driver.</para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0.</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>Two points lie on opposite sides of a two-metre ridge.
+                At a height of one metre above the ground the ridge blocks the
+                view. Raising both points to three metres clears it. The profiles
+                show a cross section along row 3, with distance along the row on
+                the horizontal axis and elevation on the vertical axis.</para>
+                <programlisting language="sql" role="documented-output">WITH dem AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 5, 1, -1, 0, 0, 3857),
+                   '32BF'::text, 0, NULL),
+        1, 3, 3, 2
+    ) AS rast
+), terrain AS (
+    SELECT rast, (SELECT ST_MakeLine(
+                       ST_Point(x - 1, ST_Value(rast, 1, x, 3)) ORDER BY x)
+                   FROM generate_series(1, 5) AS x) AS profile
+    FROM dem
+)
+SELECT h || ' m' AS label,
+       ST_IsVisible(rast, ST_PointZ(0.5, 2.5, h, 3857),
+                          ST_PointZ(4.5, 2.5, h, 3857)) AS visible,
+       ST_AsText(profile) AS terrain,
+       ST_AsText(ST_MakeLine(ST_Point(0, h), ST_Point(4, h))) AS sightline
+FROM terrain CROSS JOIN (VALUES (1), (3)) AS heights(h)
+ORDER BY h;</programlisting>
+                <screen xml:id="ST_IsVisible_profile" role="visual-row-panels visual-output-only text-primary"> label | visible |              terrain             |      sightline
+-------+---------+----------------------------------+---------------------
+ 1 m   | f       | LINESTRING(0 0,1 0,2 2,3 0,4 0) | LINESTRING(0 1,4 1)
+ 3 m   | t       | LINESTRING(0 0,1 0,2 2,3 0,4 0) | LINESTRING(0 3,4 3)
+(2 rows)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="RT_ST_Value"/>,
+                    <xref linkend="RT_ST_SetValue"/>,
+                    <xref linkend="RT_ST_MakeEmptyRaster"/>
+                </para>
+            </refsection>
+        </refentry>
+
+
         <refentry xml:id="RT_ST_SetZ">
             <refnamediv>
                 <refname>ST_SetZ</refname>
