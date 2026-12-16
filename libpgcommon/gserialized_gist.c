@@ -207,6 +207,9 @@ gserialized_datum_get_gidx_p(Datum gsdatum, GIDX *gidx)
 		lwgeom_free(lwgeom);
 		gidx_from_gbox_p(gbox, gidx);
 	}
+	/* Keys of one place written with different longitudes must overlap */
+	if (gserialized_is_geodetic(gpart))
+		gbox_geocentric_float_pad(gidx->c);
 	POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
 	POSTGIS_DEBUGF(4, "got gidx %s", gidx_to_string(gidx));
 	return LW_SUCCESS;

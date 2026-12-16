@@ -368,6 +368,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #6173, [geography] && and index scans keep points at longitude -180 and
+          at the poles (Youssef Harby)
  - GT-1218, Fix ST_AsLatLonText rounding at eight or more fractional digits
           of seconds. After upgrading, check for new duplicate keys before
           rebuilding unique indexes. REINDEX affected expression and partial

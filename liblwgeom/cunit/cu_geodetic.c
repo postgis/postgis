@@ -1795,6 +1795,64 @@ test_edge_intersects_antimeridian_stabline(void)
 	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
 }
 
+/* Float index key of a geography, without padding, as before #6173 */
+static void
+geodetic_float_key(const char *wkt, float *key)
+{
+	LWGEOM *lwg = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
+	GBOX box;
+
+	CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(lwg, &box), LW_SUCCESS);
+	key[0] = next_float_down(box.xmin);
+	key[1] = next_float_up(box.xmax);
+	key[2] = next_float_down(box.ymin);
+	key[3] = next_float_up(box.ymax);
+	key[4] = next_float_down(box.zmin);
+	key[5] = next_float_up(box.zmax);
+	lwgeom_free(lwg);
+}
+
+static bool
+geodetic_float_keys_overlap(const float *a, const float *b)
+{
+	for (uint32_t i = 0; i < 6; i += 2)
+	{
+		if (a[i] > b[i + 1] || b[i] > a[i + 1])
+			return false;
+	}
+	return true;
+}
+
+/* #6173 */
+static void
+test_gbox_geocentric_float_pad(void)
+{
+	const char *wkt[][2] = {
+	    {"POINT(-180 0)", "POLYGON((140 -10,180 -10,180 10,140 10,140 -10))"},
+	    {"POINT(180 0)", "POLYGON((-140 -10,-180 -10,-180 10,-140 10,-140 -10))"},
+	    {"POINT(-180 0)", "POINT(180 0)"},
+	    {"POINT(0 90)", "POLYGON((90 80,90 90,100 80,90 80))"},
+	    {"POINT(0 90)", "POINT(90 90)"},
+	    {"POINT(0 -90)", "POINT(-90 -90)"},
+	};
+
+	for (uint32_t i = 0; i < sizeof(wkt) / sizeof(wkt[0]); i++)
+	{
+		float a[6], b[6], a_pad[6], b_pad[6];
+
+		geodetic_float_key(wkt[i][0], a);
+		geodetic_float_key(wkt[i][1], b);
+		memcpy(a_pad, a, sizeof(a));
+		memcpy(b_pad, b, sizeof(b));
+		gbox_geocentric_float_pad(a_pad);
+		gbox_geocentric_float_pad(b_pad);
+
+		/* A padded key reaches a key built before the padding, both ways */
+		CU_ASSERT(geodetic_float_keys_overlap(a_pad, b));
+		CU_ASSERT(geodetic_float_keys_overlap(a, b_pad));
+	}
+}
+
 static void
 test_lwgeom_covers_sphere_empty_collection(void)
 {
@@ -1857,6 +1915,7 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_geography_substring);
 	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
 	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
+	PG_ADD_TEST(suite, test_gbox_geocentric_float_pad);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 }

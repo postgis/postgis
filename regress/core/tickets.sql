@@ -2327,3 +2327,39 @@ WITH polygons(name, geog) AS (VALUES
   ('east', geography 'POLYGON((180 -15.1725999559,175 -10,170 -10,170 -40,175 -40,180 -35.4101725284,180 -15.1725999559))')
 )
 SELECT '#6128', name, ST_Intersects(geog, geography 'POINT(0 25)') FROM polygons;
+
+-- #6173, && keeps a point written with longitude -180 next to vertices at 180,
+-- and a pole written with another longitude, so GiST scans keep them too.
+SELECT '#6173.box',
+  'POINT(-180 0)'::geography && 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography,
+  'POINT(0 90)'::geography && 'POLYGON((90 80,90 90,100 80,90 80))'::geography;
+CREATE TEMP TABLE ticket_6173 (id integer, g geography(Point, 4326));
+INSERT INTO ticket_6173 VALUES
+  (1, 'POINT(-180 0)'), (2, 'POINT(180 0)'), (3, 'POINT(170 0)'),
+  (4, 'POINT(0 90)'), (5, 'POINT(90 90)'), (6, 'POINT(92 85)');
+CREATE INDEX ticket_6173_gist ON ticket_6173 USING GIST (g);
+SET enable_seqscan = off;
+SELECT '#6173.index',
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Intersects(g, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Covers('POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, g)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_DWithin(g, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, 0)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Intersects(g, 'POLYGON((90 80,90 90,100 80,90 80))'::geography));
+RESET enable_seqscan;
+SET enable_indexscan = off;
+SET enable_bitmapscan = off;
+SELECT '#6173.seq',
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Intersects(g, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Covers('POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, g)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_DWithin(g, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, 0)),
+  (SELECT array_agg(id ORDER BY id) FROM ticket_6173
+   WHERE ST_Intersects(g, 'POLYGON((90 80,90 90,100 80,90 80))'::geography));
+RESET enable_indexscan;
+RESET enable_bitmapscan;
+DROP TABLE ticket_6173;
