@@ -74,6 +74,73 @@ SELECT make_test_raster(2, 2, 2, 1, -1, 0, 0, 3);
 SELECT make_test_raster(3, 2, 2, 1, 1, 0, 0, 4);
 SELECT make_test_raster(4, 2, 2, 2, 2, 0, 0, 5);
 
+CALL AddRasterConstraintsInSteps('test_raster_columns'::name, 'rast'::name, TRUE, 'srid'::text);
+SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid = 'test_raster_columns'::regclass AND conname = 'enforce_srid_rast');
+BEGIN;
+CALL AddRasterConstraintsInSteps('test_raster_columns'::name, 'rast'::name, TRUE, 'scale_x'::text);
+ROLLBACK;
+SELECT COALESCE(scale_x::text, 'NULL') FROM raster_columns WHERE r_table_name = 'test_raster_columns';
+BEGIN;
+CALL AddRasterConstraintsInSteps('test_raster_columns'::name, 'rast'::name, FALSE, 'scale_x'::text);
+COMMIT;
+SELECT scale_x FROM raster_columns WHERE r_table_name = 'test_raster_columns';
+SELECT DropRasterConstraints('test_raster_columns', 'rast'::name, 'srid'::text, 'scale_x'::text);
+CALL AddRasterConstraintsInSteps('test_raster_columns'::name, 'rast'::name, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE);
+CALL AddRasterConstraintsInSteps(current_schema(), 'test_raster_columns'::name, 'rast'::name, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE);
+SELECT srid, scale_x FROM raster_columns WHERE r_table_name = 'test_raster_columns';
+SELECT DropRasterConstraints('test_raster_columns', 'rast'::name, 'srid'::text, 'scale_x'::text);
+
+CREATE TABLE test_raster_columns_regular (rast raster);
+INSERT INTO test_raster_columns_regular
+VALUES (ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 4326), '8BUI'::text, 1, 0));
+
+CREATE TABLE test_raster_xact_log (xid xid8);
+CREATE OR REPLACE FUNCTION test_fail_extent_constraint()
+RETURNS event_trigger LANGUAGE plpgsql AS $$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM pg_event_trigger_ddl_commands()
+		WHERE command_tag = 'ALTER TABLE'
+			AND object_identity LIKE '%test_raster_columns%'
+	) THEN
+		INSERT INTO test_raster_xact_log VALUES (pg_current_xact_id());
+		IF EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conrelid = 'test_raster_columns'::regclass
+				AND conname = 'enforce_max_extent_rast'
+		) THEN
+			RAISE EXCEPTION 'simulated extent constraint failure';
+		END IF;
+	END IF;
+END;
+$$;
+CREATE EVENT TRIGGER test_fail_extent_trg
+	ON ddl_command_end WHEN TAG IN ('ALTER TABLE')
+	EXECUTE FUNCTION test_fail_extent_constraint();
+
+-- Each axis must commit separately even when a single alias requests both.
+CALL AddRasterConstraintsInSteps(current_schema(), 'test_raster_columns'::name, 'rast'::name, TRUE, 'scale'::text, 'blocksize'::text);
+SELECT 'per-axis commits', COUNT(*), COUNT(DISTINCT xid) FROM test_raster_xact_log;
+SELECT DropRasterConstraints('test_raster_columns', 'rast'::name, 'scale'::text, 'blocksize'::text);
+TRUNCATE test_raster_xact_log;
+
+CALL AddRasterConstraintsInSteps(current_schema(), 'test_raster_columns_regular'::name, 'rast'::name, TRUE, 'regular_blocking'::text);
+SELECT 'regular-blocking commits', COUNT(*), COUNT(DISTINCT xid) FROM test_raster_xact_log;
+SELECT regular_blocking FROM raster_columns WHERE r_table_name = 'test_raster_columns_regular';
+DROP TABLE test_raster_columns_regular;
+TRUNCATE test_raster_xact_log;
+
+CALL AddRasterConstraintsInSteps(current_schema(), 'test_raster_columns'::name, 'rast'::name, TRUE, 'srid'::text, 'scale_x'::text, 'extent'::text);
+DROP EVENT TRIGGER test_fail_extent_trg;
+DROP FUNCTION test_fail_extent_constraint();
+SELECT COUNT(DISTINCT xid) FROM test_raster_xact_log;
+DROP TABLE test_raster_xact_log;
+SELECT srid, scale_x, ST_AsEWKT(extent) FROM raster_columns WHERE r_table_name = 'test_raster_columns';
+SELECT DropRasterConstraints('test_raster_columns', 'rast'::name, 'srid'::text, 'scale_x'::text);
+
+CALL AddRasterConstraintsInSteps('test_raster_columns'::name, 'rast'::name, FALSE, VARIADIC ARRAY[]::text[]);
+SELECT 'empty_variadic_constraints_ok';
+
 SELECT AddRasterConstraints(current_schema(), 'test_raster_columns', 'rast'::name);
 SELECT r_table_name, r_raster_column, srid, scale_x, scale_y, blocksize_x, blocksize_y, same_alignment, regular_blocking, num_bands, pixel_types, nodata_values, ST_AsEWKT(extent) FROM raster_columns WHERE r_table_name = 'test_raster_columns';
 

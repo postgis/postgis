@@ -70,7 +70,7 @@ sql/$(EXTENSION)--unpackaged.sql: Makefile | sql
 #grep all lines that start with CREATE OR REPLACE FUNCTION, TRIGGER...
 #then replace CREATE OR REPLACE .. with ALTER EXTENSION..;
 #then remove default values and extra junk
-sql/$(EXTENSION)--unpackaged--$(EXTVERSION).sql: sql/sfcgal.sql sql/$(EXTENSION)--ANY--$(EXTVERSION).sql ../../utils/create_unpackaged.pl Makefile | sql
+sql/$(EXTENSION)--unpackaged--$(EXTVERSION).sql: sql/sfcgal.sql sql/$(EXTENSION)--ANY--$(EXTVERSION).sql ../../utils/create_unpackaged.pl ../../utils/PostGISSignatures.pm Makefile | sql
 	cat $< \
 		| $(PERL) @top_srcdir@/utils/create_unpackaged.pl ${EXTENSION} \
 		> $@

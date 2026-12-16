@@ -160,7 +160,7 @@ rtpostgis_upgrade.sql: ../../postgis/common_before_upgrade.sql rtpostgis_upgrade
 	cat $^ | sed -e 's/^BEGIN;$$//' -e 's/^COMMIT;$$//' | $(PERL) -pe "s/\@POSTGIS_UPGRADE_EXTENSION\@/postgis_raster/g" >> $@
 	echo 'COMMIT;' >> $@
 
-uninstall_rtpostgis.sql: rtpostgis.sql ../../utils/create_uninstall.pl
+uninstall_rtpostgis.sql: rtpostgis.sql ../../utils/create_uninstall.pl ../../utils/PostGISSignatures.pm
 	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
 
 distclean: clean

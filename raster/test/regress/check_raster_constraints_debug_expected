@@ -1,0 +1,46 @@
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: starting srid (1 of 1)
+NOTICE:  Adding SRID constraint
+DEBUG:  verifying table "raster_constraint_debug"
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: finished srid (1 of 1, ok) in <elapsed>
+t
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: starting scale_x (1 of 3)
+NOTICE:  Adding scale-X constraint
+DEBUG:  verifying table "raster_constraint_debug"
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: finished scale_x (1 of 3, ok) in <elapsed>
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: starting unknown (2 of 3)
+NOTICE:  Unknown constraint: 'unknown'.  Skipping
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: finished unknown (2 of 3, skipped) in <elapsed>
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: starting extent (3 of 3)
+NOTICE:  Adding maximum extent constraint
+DEBUG:  AddRasterConstraints public.raster_constraint_debug.rast: finished extent (3 of 3, ok) in <elapsed>
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: starting srid (1 of 2)
+NOTICE:  Adding SRID constraint
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: finished srid (1 of 2, skipped) in <elapsed>
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: starting scale_x (2 of 2)
+NOTICE:  Adding scale-X constraint
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: finished scale_x (2 of 2, skipped) in <elapsed>
+t
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: starting srid (1 of 2)
+NOTICE:  Adding SRID constraint
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: finished srid (1 of 2, skipped) in <elapsed>
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: starting extent (2 of 2)
+NOTICE:  Adding maximum extent constraint
+WARNING:  Unable to add constraint: 'extent'.  Skipping
+DEBUG:  AddRasterConstraints public.raster_constraint_no_sample.rast: finished extent (2 of 2, failed) in <elapsed>
+0
+t
+t
+t
+t
+WARNING:  Unable to add constraint: ' ScAlE '.  Skipping
+ERROR:  None of the constraints specified could be added.  Is the schema name, table name or column name incorrect?
+0
+WARNING:  Unable to add constraint: 'scale'.  Skipping
+t
+enforce_scalex_rast
+enforce_srid_rast
+t
+WARNING:  Unable to add constraint: 'scale_y'.  Skipping
+enforce_scalex_rast
+t
+enforce_scaley_rast

@@ -182,7 +182,7 @@ topology.sql: \
 	../postgis/sqldefines.h \
 	../postgis_revision.h
 
-uninstall_topology.sql: topology.sql ../utils/create_uninstall.pl
+uninstall_topology.sql: topology.sql ../utils/create_uninstall.pl ../utils/PostGISSignatures.pm
 	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
 
 check-unit:
