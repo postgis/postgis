@@ -70,6 +70,9 @@ jobs:
     - name: '🚧 Build TOOL'
       if: steps.changed-surface.outputs.skip != 'true'
       run: |
+        # The native PostgreSQL server must inherit a Windows path to the packaged GDAL data.
+        GDAL_DATA="$(cygpath -m "/${{ matrix.sys }}/share/gdal")"
+        export GDAL_DATA
         MSYSTEM= /${{ matrix.sys }}/bin/initdb -D D:/a/_tmp/psql --encoding=UTF8
         MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl -D D:/a/_tmp/psql -l D:/a/_tmp/postgresql.log start
         MSYSTEM= /${{ matrix.sys }}/bin/pg_ctl register -N "postgresql" -U "NT AUTHORITY\NetworkService" -D D:/a/_tmp/psql -w -S demand
