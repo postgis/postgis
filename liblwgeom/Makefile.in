@@ -151,7 +151,8 @@ TOPO_OBJS = \
 	topo/lwgeom_topo_polygonizer.o \
 	topo/lwt_edgeend.o \
 	topo/lwt_edgeend_star.o \
-	topo/lwt_node_edges.o
+	topo/lwt_node_edges.o \
+	topo/lwt_tolerance.o
 
 LT_SA_OBJS = $(SA_OBJS:.o=.lo)
 LT_NM_OBJS = $(NM_OBJS:.o=.lo)
@@ -187,7 +188,8 @@ TOPO_HEADERS = \
 	topo/liblwgeom_topo_internal.h \
 	topo/lwt_edgeend.h \
 	topo/lwt_edgeend_star.h \
-	topo/lwt_node_edges.h
+	topo/lwt_node_edges.h \
+	topo/lwt_tolerance.h
 
 all: liblwgeom.la
 ifeq (@TOPOLOGY@,topology)

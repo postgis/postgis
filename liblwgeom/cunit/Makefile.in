@@ -60,6 +60,7 @@ OBJS=	\
 	cu_stringbuffer.o \
 	cu_triangulate.o \
 	cu_topo.o \
+	cu_topo_tolerance.o \
 	cu_homogenize.o \
 	cu_force_dims.o \
 	cu_force_sfs.o \
@@ -111,6 +112,8 @@ endif
 # Build the main unit test executable
 cu_tester: ../liblwgeom-topo.la ../liblwgeom.la $(OBJS) cu_tester.h
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) -static ../liblwgeom-topo.la ../liblwgeom.la $(LIBLWGEOM_LDFLAGS)
+
+cu_topo_tolerance.o: $(srcdir)/../topo/lwt_tolerance.h
 
 ../liblwgeom.la:
 	$(MAKE) -C .. liblwgeom.la
