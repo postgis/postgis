@@ -3,9 +3,23 @@ PostGIS 3.7.1dev
 
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
+          distances at antipodal endpoints and small gaps between arcs.
+          This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
+          ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint,
+          geography <->, ST_DistanceSphere and ST_DistanceSpheroid.
+          After upgrading, REINDEX affected expression and partial
+          indexes before using them for repairs. Recompute stored generated
+          values and rebuild indexes on those values, then refresh dependent
+          materialized views in dependency order. Ordinary geography GiST
+          indexes do not need a rebuild (Esteban Zimányi / Université libre
+          de Bruxelles, Darafei Praliaskouski)
+ - GT-1386, [geometry] Accept a zero distance in the ST_ClusterWithin
+          aggregate (Darafei Praliaskouski)
  - GT-1332, [topology] Allow extension upgrades through pgextwlist
           (Darafei Praliaskouski)
- - #6142, GT-1109, [topology] Preserve TopoGeometry carrier values on
+ - #6142, GT-1109, GT-1453, [topology] Preserve TopoGeometry carrier values,
+          partition trigger names and settings, and inherited CHECKs on
           upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei
           Praliaskouski)
  - GT-1422, GT-716, Point deprecated-function cleanup warnings to dependent
@@ -68,7 +82,7 @@ PostGIS 3.7.1dev
  - GT-595, [raster] Preserve small nonzero warp scales (Darafei Praliaskouski)
  - #3318, GT-596, GH-941, [raster] Fix ST_MapAlgebra mask radius
    (reported by Regina Obe; fixed by Darafei Praliaskouski)
- - GT-851, Match geometry metadata by type OID
+ - GT-851, Match geometry_columns entries by type OID
           (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-888, Quote identifiers in ST_FindExtent dynamic queries
    (reported by Aleksander Alekseev / Tiger Data;
@@ -296,6 +310,8 @@ PostGIS 3.7.1dev
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
+          (Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1045, [topology] Keep topology schemas out of search_path
@@ -348,9 +364,8 @@ PostGIS 3.7.1dev
 
  - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
           (Darafei Praliaskouski)
- - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
-          security-barrier views; non-leakproof spatial operators use default
-          selectivity under row-level security or security-barrier views
+ - #3676, GT-1027, Use default selectivity for non-leakproof spatial
+          operators under row-level security or security-barrier views
           (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
 PostGIS 3.7.0
 2026/10/29

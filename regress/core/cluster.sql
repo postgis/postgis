@@ -12,6 +12,15 @@ INSERT INTO cluster_inputs VALUES
 
 SELECT 't1', ST_AsText(unnest(ST_ClusterIntersecting(geom ORDER BY id))) FROM cluster_inputs;
 SELECT 't2', ST_AsText(unnest(ST_ClusterIntersecting(array_agg(geom ORDER BY id)))) FROM cluster_inputs;
+-- A zero tolerance joins touching lines. A NULL tolerance is still an error.
+WITH lines(g) AS (
+  VALUES ('LINESTRING(0 0,1 1)'::geometry), ('LINESTRING(1 1,2 2)'), ('LINESTRING(3 3,4 4)')
+)
+SELECT 'cluster-zero', cardinality(ST_ClusterWithin(g, 0)),
+       cardinality(ST_ClusterWithin(array_agg(g), 0)),
+       cardinality(ST_ClusterWithin(g, 1.5)) FROM lines;
+SELECT 'cluster-null', ST_ClusterWithin(ST_Point(1,1), NULL::float8);
+
 SELECT 't3', ST_AsText(unnest(ST_ClusterWithin(geom, 1.4 ORDER BY id))) FROM cluster_inputs;
 SELECT 't4', ST_AsText(unnest(ST_ClusterWithin(array_agg(geom ORDER BY id), 1.5))) FROM cluster_inputs;
 
