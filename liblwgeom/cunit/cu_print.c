@@ -3,6 +3,7 @@
  * PostGIS - Spatial Types for PostgreSQL
  * http://postgis.net
  * Copyright 2008 Paul Ramsey
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -233,6 +234,31 @@ test_lwpoint_to_latlon_precise_seconds(void)
 	test_lwpoint_to_latlon_assert_format("POINT(0 -0)", "D:M:S.SSSSSSSSC", "-0:-0:-0.00000000N 0:0:0.00000000E");
 	/* Retain historical rounding at the lower precisions. */
 	test_lwpoint_to_latlon_assert_format("POINT(0 0.016652777777777777)", "D:M:S.SC", "0:1:0.0N 0:0:0.0E");
+}
+
+static void
+test_lwpoint_from_latlon_signed_zero(void)
+{
+	/* #2564: Use literal formatter output so the compiler cannot
+	 * drop the sign of a zero in the test input. */
+	LWPOINT *point = lwpoint_from_latlon_template("-0:-0:-0N 30:0:0E", NULL, "D:M:SC");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	CU_ASSERT_EQUAL(lwpoint_get_x(point), 30);
+	CU_ASSERT_EQUAL(lwpoint_get_y(point), 0);
+	lwpoint_free(point);
+
+	point = lwpoint_from_latlon_template("12:0:0N", "-0:-0:-0E", "D:M:SC");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
+	CU_ASSERT_EQUAL(lwpoint_get_x(point), 0);
+	CU_ASSERT_EQUAL(lwpoint_get_y(point), 12);
+	lwpoint_free(point);
+
+	/* No formatter output has signs on just the first and last fields. */
+	cu_error_msg_reset();
+	point = lwpoint_from_latlon_template("-0:0:-0N 30:0:0E", NULL, "D:M:SC");
+	CU_ASSERT_PTR_NULL(point);
+	CU_ASSERT(strlen(cu_error_msg) > 0);
+	cu_error_msg_reset();
 }
 
 static void
@@ -1163,6 +1189,7 @@ print_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_summary_nested_polygon);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_template);
+	PG_ADD_TEST(suite, test_lwpoint_from_latlon_signed_zero);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_precise_seconds);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_whole_minutes);
 	PG_ADD_TEST(suite, test_lwpoint_from_latlon_locale);

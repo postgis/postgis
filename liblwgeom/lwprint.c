@@ -1265,9 +1265,11 @@ lwlatlon_template_match(LATLON_TEMPLATE *state, const char *format, const char *
 				below = -below;
 			matches = lwlatlon_template_render_matches(state, below);
 		}
-		/* IEEE negative zero prints a minus on every field and N or E. */
+		/* Negative zero prints a minus on every field and N or E.
+		 * With -fno-signed-zeros the compiler can turn a literal -0.0
+		 * into +0.0. Read the sign at run time for the format check. */
 		if (!matches && value == 0 && state->negative)
-			matches = lwlatlon_template_render_matches(state, -0.0);
+			matches = lwlatlon_template_render_matches(state, strtod("-0", NULL));
 		/* Rounded negative values can be printed as zero with a negative sign or hemisphere. */
 		if (!matches && value == 0 && (state->negative || state->dir == 'S' || state->dir == 'W'))
 			matches = lwlatlon_template_render_matches(state, -nextafter(0.0, 1.0));
