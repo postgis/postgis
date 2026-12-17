@@ -85,7 +85,7 @@ test_lwgeom_voronoi_ordered(void)
 {
 	const double coords[3][2] = {{10.0, 0.0}, {0.0, 0.0}, {5.0, 5.0}};
 	LWGEOM *in = lwgeom_from_wkt("MULTIPOINT(10 0, 0 0, 5 5)", LW_PARSER_CHECK_NONE);
-	LWGEOM *out = lwgeom_voronoi_diagram(in, NULL, 0, GEOS_VORONOI_PRESERVE_ORDER);
+	LWGEOM *out = lwgeom_voronoi_diagram(in, NULL, 0, LW_VORONOI_PRESERVE_ORDER);
 	LWCOLLECTION *col;
 	GEOSContextHandle_t ctx = lwgeom_geos_context();
 	GEOSGeometry *sites[3];

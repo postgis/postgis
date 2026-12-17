@@ -694,12 +694,12 @@ voronoi_read_window_args(WindowObject win, int row, GBOX *extent)
 		return false;
 	geom = (GSERIALIZED *)PG_DETOAST_DATUM(arg);
 	lwgeom = lwgeom_from_gserialized(geom);
-	if ((Pointer)geom != DatumGetPointer(arg))
-		pfree(geom);
 	/* Compute double-precision bounds directly; gserialized_get_gbox_p rounds Infinity to FLT_MAX. */
 	has_extent = lwgeom && !lwgeom_is_empty(lwgeom) && lwgeom_calculate_gbox(lwgeom, extent) == LW_SUCCESS;
 	if (lwgeom)
 		lwgeom_free(lwgeom);
+	if ((Pointer)geom != DatumGetPointer(arg))
+		pfree(geom);
 	if (!has_extent || !isfinite(extent->xmin) || !isfinite(extent->ymin) || !isfinite(extent->xmax) ||
 	    !isfinite(extent->ymax))
 		lwpgerror("ST_VoronoiCell requires a finite non-empty extent");
@@ -820,7 +820,7 @@ voronoi_compute_partition(WindowObject win, VoronoiWindow *context, int rows)
 		{
 			for (int i = 0; i < nunique; i++)
 				lwmpoint_add_lwpoint(mpoint, lwpoint_make(srid, 0, 0, &sites[i].point));
-			flags = GEOS_VORONOI_PRESERVE_ORDER;
+			flags = LW_VORONOI_PRESERVE_ORDER;
 		}
 
 		diagram = lwgeom_voronoi_diagram(lwmpoint_as_lwgeom(mpoint), has_extent ? &extent : NULL, 0.0, flags);

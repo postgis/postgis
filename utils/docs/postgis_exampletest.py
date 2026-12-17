@@ -85,7 +85,7 @@ FUNCTION_CAPABILITY_REQUIREMENTS = (
         r"VoronoiPolygons)\s*\(",
         re.I,
     )),
-    ("geos", (3, 12, 0), re.compile(r"\bST_Coverage(?:InvalidEdges|Simplify)\s*\(", re.I)),
+    ("geos", (3, 12, 0), re.compile(r"\bST_(?:Coverage(?:InvalidEdges|Simplify)|VoronoiCell)\s*\(", re.I)),
     ("geos", (3, 13, 0), re.compile(r"\bST_ClusterRelateWin\s*\(", re.I)),
     ("geos", (3, 14, 0), re.compile(r"\bST_CoverageClean\s*\(", re.I)),
     ("geos", (3, 15, 0), re.compile(r"\bST_CoverageEdges\s*\(", re.I)),

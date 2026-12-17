@@ -534,6 +534,21 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
             "role": "auto-requires-sfcgal-2.0.0",
         }], requirements)
 
+    def test_st_voronoicell_requires_geos_3_12(self):
+        tester = ExampleTester.__new__(ExampleTester)
+
+        requirements = tester.inferred_capability_requirements(
+            "SELECT ST_VoronoiCell(geom) OVER () FROM sites"
+        )
+
+        self.assertEqual([{
+            "name": "geos",
+            "minimum": (3, 12, 0),
+            "role": "auto-requires-geos-3.12.0",
+        }], requirements)
+        self.assertFalse(tester.requirements_satisfied(requirements, {"geos": (3, 10, 7)}))
+        self.assertTrue(tester.requirements_satisfied(requirements, {"geos": (3, 12, 0)}))
+
     def test_cg_issimple_requires_sfcgal_2_3(self):
         tester = ExampleTester.__new__(ExampleTester)
 

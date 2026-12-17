@@ -2657,14 +2657,18 @@ LWGEOM* lwgeom_node(const LWGEOM* lwgeom_in);
 LWGEOM* lwgeom_delaunay_triangulation(const LWGEOM *geom, double tolerance, int32_t edgeOnly);
 
 
+#define LW_VORONOI_ONLY_EDGES 1
+#define LW_VORONOI_PRESERVE_ORDER 2
+
 /**
  * Take vertices of a geometry and build the Voronoi diagram
  *
  * @param g the input geometry
  * @param env an optional envelope for clipping the results
  * @param tolerance an optional snapping tolerance for improved robustness
- * @param flags GEOS Voronoi flags: 0 for polygons, 1 for edges, and (GEOS 3.12+)
- *              2 to preserve input order in the polygon collection.
+ * @param flags Voronoi flags: 0 for polygons, LW_VORONOI_ONLY_EDGES for edges,
+ *              and (GEOS 3.12+) LW_VORONOI_PRESERVE_ORDER to preserve input
+ *              order in the polygon collection.
  */
 LWGEOM* lwgeom_voronoi_diagram(const LWGEOM* g, const GBOX* env, double tolerance, int flags);
 
