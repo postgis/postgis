@@ -591,6 +591,51 @@ rt_raster_generate_new_band(rt_raster raster,
 	return index;
 }
 
+/* Scalar callers depend on the historical near-zero shortcut in
+ * rt_band_init_value. Array masks need the actual marker in every missing
+ * pixel, including small floating values and infinities from raster WKB. */
+int
+rt_raster_generate_nodata_band(rt_raster raster, rt_pixtype pixtype, double nodata, int index)
+{
+	bool floating = pixtype == PT_16BF || pixtype == PT_32BF || pixtype == PT_64BF;
+	bool exact = floating && (isinf(nodata) || FLT_EQ(nodata, 0.0));
+	double initial = exact ? 0.0 : nodata;
+
+	index = rt_raster_generate_new_band(raster, pixtype, initial, true, initial, index);
+	if (index < 0 || !exact || (nodata == 0.0 && !signbit(nodata)))
+		return index;
+
+	/* These values are in range for every floating type. Narrow once,
+	 * without clamping an infinity to the largest finite value. */
+	rt_band band = rt_raster_get_band(raster, index);
+	size_t count = (size_t)band->width * band->height;
+	if (pixtype == PT_16BF)
+	{
+		uint16_t *pixels = band->data.mem;
+		uint16_t marker = rt_util_float_to_float16((float)nodata);
+		band->nodataval = rt_util_float16_to_float(marker);
+		for (size_t i = 0; i < count; i++)
+			pixels[i] = marker;
+	}
+	else if (pixtype == PT_32BF)
+	{
+		float *pixels = band->data.mem;
+		float marker = (float)nodata;
+		band->nodataval = marker;
+		for (size_t i = 0; i < count; i++)
+			pixels[i] = marker;
+	}
+	else
+	{
+		double *pixels = band->data.mem;
+		band->nodataval = nodata;
+		for (size_t i = 0; i < count; i++)
+			pixels[i] = nodata;
+	}
+
+	return index;
+}
+
 /**
  * Get 6-element array of raster inverse geotransform matrix
  *

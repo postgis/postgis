@@ -9885,7 +9885,7 @@ FROM dummy_rast WHERE rid=2;
             <refentry xml:id="RT_ST_Clip">
                 <refnamediv>
                     <refname>ST_Clip</refname>
-                    <refpurpose>Returns the raster clipped by the input geometry.  If band number is not specified, all bands are processed. If <varname>crop</varname> is not specified or TRUE, the output raster is cropped. If <varname>touched</varname> is set to TRUE, then touched pixels are included, otherwise only if the center of the pixel is in the geometry it is included.</refpurpose>
+                    <refpurpose>Clip a raster by one geometry or an array of geometries.</refpurpose>
                 </refnamediv>
 
                 <refsynopsisdiv>
@@ -9946,6 +9946,13 @@ FROM dummy_rast WHERE rid=2;
                             <paramdef choice="opt"><type>boolean </type> <parameter>touched=FALSE</parameter></paramdef>
                         </funcprototype>
 
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Clip</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>geometry[] </type> <parameter>geom</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>nodataval</parameter></paramdef>
+                        </funcprototype>
+
                     </funcsynopsis>
                 </refsynopsisdiv>
 
@@ -9953,18 +9960,29 @@ FROM dummy_rast WHERE rid=2;
                     <title>Description</title>
 
                     <para>
-                        Returns a raster that is clipped by the input geometry <varname>geom</varname>. If band index is not specified, all bands are processed.
+                        Returns a raster that is clipped by the input geometry <varname>geom</varname>.
+                        The geometry-array overload rasterizes the non-NULL geometries together in one mask and keeps the input raster extent.
+                        Each geometry must use the raster's SRID. The scalar <varname>nodataval</varname> applies to all bands.
+                        An empty array or an array containing only NULLs or empty geometries produces an all-nodata raster.
+                        When <varname>nodataval</varname> is NULL and an input band has no nodata value, a mask covering the whole raster leaves that band without nodata.
+                        A partial mask uses a value of that band's pixel type that none of the selected pixels use.
+                        For 32BF and 64BF bands, the search leaves enough space around a floating-point marker to distinguish it from selected pixels in GDAL masks.
+                        If no suitable marker is found, the call reports an error. Supplying <varname>nodataval</varname> explicitly allows that value to mark pixels as nodata.
+                        If band index is not specified, all bands are processed.
                     </para>
 
                     <para>
-                        Rasters resulting from ST_Clip must have a nodata value assigned for areas clipped, one for each band. If none are provided and the input raster do not have a nodata value defined, nodata values of the resulting raster are set to ST_MinPossibleValue(ST_BandPixelType(rast, band)). When the number of nodata value in the array is smaller than the number of band, the last one in the array is used for the remaining bands. If the number of nodata value is greater than the number of band, the extra nodata values are ignored. All variants accepting an array of nodata values also accept a single value which will be assigned to each band.
+                        Rasters resulting from ST_Clip must have a nodata value assigned for areas clipped, one for each band. For the single-geometry overloads, when neither the caller nor the input band supplies a nodata value, pixels outside the mask are filled with ST_MinPossibleValue(ST_BandPixelType(rast, band)). When the number of nodata value in the array is smaller than the number of band, the last one in the array is used for the remaining bands. If the number of nodata value is greater than the number of band, the extra nodata values are ignored. All variants accepting an array of nodata values also accept a single value which will be assigned to each band.
                     </para>
 
                     <para>
-                        If <varname>crop</varname> is not specified, true is assumed meaning the output raster is cropped to the intersection of the <varname>geom</varname>and <varname>rast</varname> extents. If <varname>crop</varname> is set to false, the new raster gets the same extent as <varname>rast</varname>.  If <varname>touched</varname> is set to true, then all pixels in the <varname>rast</varname> that intersect the geometry are selected.
+                        In the single-geometry overloads, if <varname>crop</varname> is not specified, true is assumed meaning the output raster is cropped to the intersection of the <varname>geom</varname> and <varname>rast</varname> extents. If <varname>crop</varname> is set to false, the new raster gets the same extent as <varname>rast</varname>.  If <varname>touched</varname> is set to true, then all pixels in the <varname>rast</varname> that intersect the geometry are selected.
                     </para>
-                    <note><para>The default behavior is touched=false, which will only select pixels where the center of the pixel is covered by the geometry.</para></note>
+                    <note><para>By default, polygon clipping uses GDAL's pixel-center rule, including GDAL's tie-breaking when a center falls on the polygon boundary.
+                        In the array overload, points select their containing pixel and each polygon contributes pixels from its own rings to the shared mask.
+                        Line segments that intersect the raster footprint select pixels in that mask using their original vertices and GDAL's line rasterization rules.</para></note>
 	                <para role="enhanced" conformance="3.5.0">Enhanced: 3.5.0 - touched argument added.</para>
+	                <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the geometry-array overload.</para>
                     <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
 
                     <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 Rewritten in C</para>
@@ -9975,6 +9993,42 @@ FROM dummy_rast WHERE rid=2;
                 </refsection>
 
                 <refsection><title>Examples</title>
+<para>Two overlapping circles form one mask. The output has the same extent as the
+input. Pixels outside both circles receive the NODATA value.</para>
+<programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS rast,
+           ARRAY[ST_Buffer('POINT(70 -70)'::geometry, 45),
+                 ST_Buffer('POINT(130 -70)'::geometry, 45)] AS circles
+)
+SELECT ST_AsPNG(rast) AS original,
+       ST_AsPNG(ST_Clip(rast, circles, 0)) AS clipped
+FROM source;</programlisting>
+<screen xml:id="RT_ST_Clip_circles" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+
+<para>Each square covers nine pixels. Four pixels belong to both squares,
+so the result has fourteen pixels with data.</para>
+<programlisting language="sql"><![CDATA[WITH source AS (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(5, 5, 0, 5, 1, -1, 0, 0),
+        '8BUI'::text, 7, 0
+    ) AS rast
+), clipper AS (
+    SELECT ARRAY[
+        ST_MakeEnvelope(0, 0, 3, 3),
+        ST_MakeEnvelope(1, 1, 4, 4)
+    ]::geometry[] AS geom
+), clipped AS (
+    SELECT ST_Clip(rast, geom, 99.0) AS rast
+    FROM source CROSS JOIN clipper
+)
+SELECT ST_Width(rast), ST_Height(rast),
+       (ST_SummaryStats(rast, 1, true)).count
+FROM clipped;]]></programlisting>
+<screen> st_width | st_height | count
+----------+-----------+-------
+        5 |         5 |    14
+(1 row)</screen>
+
 <para>Compare clipping the CC0 public-domain <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>, used as a hidden raster fixture, to a circular geometry with and without including every touched pixel.</para>
                         <programlisting language="sql"><![CDATA[WITH source AS (
     SELECT :visual_fixture_apple AS rast,

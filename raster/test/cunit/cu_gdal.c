@@ -415,6 +415,46 @@ test_raster_to_gdal(void)
 	cu_free_raster(raster);
 }
 
+/* #4009: test the validity mask that a GDAL reader actually sees. */
+static void
+test_gdal_clip_nodata(void)
+{
+	const rt_pixtype types[] = {PT_32BF, PT_64BF};
+	const uint8_t selected[] = {1, 1, 1, 1, 1, 1, 0};
+
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
+	{
+		rt_raster rast = rt_raster_new(7, 1);
+		rt_band band = cu_add_band(rast, types[i], 0, 0);
+		double marker;
+		double maximum = -rt_band_get_min_value(band);
+		const double values[] = {-maximum, maximum, 2.0, 2.0 + 32 * FLT_EPSILON, -2.0 - 32 * FLT_EPSILON, NAN};
+		for (uint16_t x = 0; x < 6; x++)
+			CU_ASSERT_EQUAL(rt_band_set_pixel(band, x, 0, values[x], NULL), ES_NONE);
+		CU_ASSERT_TRUE_FATAL(rt_band_find_masked_nodata(band, selected, &marker));
+		CU_ASSERT_EQUAL(rt_band_set_pixel(band, 6, 0, marker, NULL), ES_NONE);
+		CU_ASSERT_EQUAL(rt_band_set_nodata(band, marker, NULL), ES_NONE);
+
+		GDALDriverH driver = NULL;
+		int destroy = 0;
+		GDALDatasetH ds = rt_raster_to_gdal_mem(rast, NULL, NULL, NULL, 0, &driver, &destroy);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds);
+		GDALRasterBandH mask = GDALGetMaskBand(GDALGetRasterBand(ds, 1));
+		uint8_t flags[7] = {0};
+		CU_ASSERT_EQUAL(GDALRasterIO(mask, GF_Read, 0, 0, 7, 1, flags, 7, 1, GDT_Byte, 0, 0), CE_None);
+		for (uint16_t x = 0; x < 7; x++)
+			CU_ASSERT_EQUAL(flags[x], selected[x] ? 255 : 0);
+
+		GDALClose(ds);
+		if (destroy)
+		{
+			GDALDeregisterDriver(driver);
+			GDALDestroyDriver(driver);
+		}
+		cu_free_raster(rast);
+	}
+}
+
 static void
 test_gdal_to_raster(void)
 {
@@ -1288,6 +1328,7 @@ gdal_suite_setup(void)
 	PG_ADD_TEST(suite, test_gdal_polygonize);
 	PG_ADD_TEST(suite, test_gdal_polygonize_interrupt);
 	PG_ADD_TEST(suite, test_raster_to_gdal);
+	PG_ADD_TEST(suite, test_gdal_clip_nodata);
 	PG_ADD_TEST(suite, test_gdal_to_raster);
 	PG_ADD_TEST(suite, test_gdal_warp);
 	PG_ADD_TEST(suite, test_gdal_warp_default_upperleft);

@@ -766,25 +766,60 @@ _rti_mark_nodata_candidates(uint8_t *used, size_t count, rt_pixtype pixtype, dou
 		_rti_mark_pixel(used, (size_t)key);
 }
 
+/*
+ * GDAL mask bands compare both float and double samples with a relative
+ * tolerance of 2 * FLT_EPSILON * abs(sample + marker). Keep a marker in
+ * the middle of an empty group of 32 consecutive floats. Even
+ * after rounding a double to float, the nearest sample in another group
+ * is over 15 float steps away, while the tolerance is at most 8 steps.
+ * Starting at 2 also avoids PostGIS's absolute tolerance. Stay below
+ * 2^103 so adding the marker to FLT_MAX cannot overflow the GDAL sum.
+ */
+#define RT_MASK_GROUP_SIZE 32u
+#define RT_MASK_GROUP_COUNT (2 * ((0x73000000u - RT_NODATA_FLOAT32_FIRST) / RT_MASK_GROUP_SIZE))
+
+static double
+_rti_mask_candidate(size_t index)
+{
+	uint32_t bits = RT_NODATA_FLOAT32_FIRST + (index / 2) * RT_MASK_GROUP_SIZE + RT_MASK_GROUP_SIZE / 2;
+	float value;
+	memcpy(&value, &bits, sizeof(value));
+	return (index & 1) ? -value : value;
+}
+
+static void
+_rti_mark_mask_candidate(uint8_t *used, size_t count, double value)
+{
+	if (!(fabs(value) >= 2.0 && fabs(value) < 0x1p103))
+		return;
+
+	float sample = (float)fabs(value);
+	uint32_t bits;
+	memcpy(&bits, &sample, sizeof(bits));
+	size_t index = 2 * ((bits - RT_NODATA_FLOAT32_FIRST) / RT_MASK_GROUP_SIZE) + (value < 0);
+	if (index < count)
+		_rti_mark_pixel(used, index);
+}
+
 /* Each valid stored pixel blocks at most one candidate except for half-float,
  * whose entire domain fits in a small bitmap. Even the largest candidate
  * bitmap uses at most one bit per output pixel for the other types. */
 static bool
 _rti_find_unused_nodata(rt_band band,
 			const uint8_t *missing,
-			size_t width,
-			size_t output_count,
-			size_t missing_count,
+			const uint8_t *selected,
+			size_t candidate_count,
 			double *sentinel)
 {
 	rt_pixtype pixtype = rt_band_get_pixtype(band);
 	double minimum = rt_pixtype_get_min_value(pixtype);
-	*sentinel = minimum;
-	if (missing_count == output_count)
-		return true;
+	size_t width = rt_band_get_width(band);
+	size_t output_count = width * rt_band_get_height(band);
+	bool wide_mask = selected && (pixtype == PT_32BF || pixtype == PT_64BF);
+	bool nan_used = false;
+	size_t limit = wide_mask ? RT_MASK_GROUP_COUNT : SIZE_MAX;
 
-	size_t candidate_count = output_count - missing_count + 1;
-	size_t limit = SIZE_MAX;
+	*sentinel = minimum;
 	switch (pixtype)
 	{
 	case PT_1BB:
@@ -810,7 +845,8 @@ _rti_find_unused_nodata(rt_band band,
 	case PT_32BF:
 		/* A band has at most UINT32_MAX bytes. Both signs together
 		 * give more candidates than a four-byte band can have pixels. */
-		limit = 2 * (size_t)RT_NODATA_FLOAT32_COUNT;
+		if (!wide_mask)
+			limit = 2 * (size_t)RT_NODATA_FLOAT32_COUNT;
 		break;
 	default:
 		break;
@@ -831,7 +867,9 @@ _rti_find_unused_nodata(rt_band band,
 	bool minimum_used = false;
 	for (size_t pixel = 0; pixel < output_count; pixel++)
 	{
-		if (_rti_pixel_is_marked(missing, pixel))
+		if (selected && !(pixel & 0xffff))
+			LW_ON_INTERRUPT(rtdealloc(used); return false);
+		if (selected ? !selected[pixel] : _rti_pixel_is_marked(missing, pixel))
 			continue;
 		double value;
 		if (rt_band_get_pixel(band, pixel % width, pixel / width, &value, NULL) != ES_NONE)
@@ -840,26 +878,47 @@ _rti_find_unused_nodata(rt_band band,
 			rterror("Could not read output pixel for NODATA selection");
 			return false;
 		}
+		if (wide_mask)
+		{
+			nan_used |= isnan(value);
+			_rti_mark_mask_candidate(used, candidate_count, value);
+			continue;
+		}
+		/* The band's NODATA comparison also checks clamped values,
+		 * so a selected infinity rules out the finite half-float limit. */
+		if (selected && pixtype == PT_16BF)
+			value = rt_util_clamp_to_16F(value);
 		minimum_used |= FLT_EQ(value, minimum);
 		_rti_mark_nodata_candidates(used, candidate_count, pixtype, minimum, value);
 	}
 
 	size_t index = 0;
-	if (minimum_used)
+	if (wide_mask || minimum_used)
 	{
 		while (index < candidate_count && _rti_pixel_is_marked(used, index))
 			index++;
 		if (index < candidate_count)
-			*sentinel = _rti_nodata_candidate(pixtype, minimum, index);
+			*sentinel =
+			    wide_mask ? _rti_mask_candidate(index) : _rti_nodata_candidate(pixtype, minimum, index);
 	}
 	rtdealloc(used);
-	if (index == candidate_count)
+	if (index < candidate_count)
+		return true;
+	if (wide_mask && !nan_used)
 	{
-		rterror("rt_raster_iterator: No unused pixel value is available for output NODATA");
-		return false;
+		*sentinel = NAN;
+		return true;
 	}
+	return false;
+}
 
-	return true;
+bool
+rt_band_find_masked_nodata(rt_band band, const uint8_t *selected, double *nodata)
+{
+	size_t count = (size_t)rt_band_get_width(band) * rt_band_get_height(band);
+	if (!count || !selected)
+		return false;
+	return _rti_find_unused_nodata(band, NULL, selected, count, nodata);
 }
 
 static rt_errorstate
@@ -869,14 +928,17 @@ _rti_materialize_dynamic_nodata(_rti_iterator_arg _param,
 				size_t output_pixel_count,
 				size_t dynamic_nodata_count)
 {
-	double output_nodata;
-	if (!_rti_find_unused_nodata(rtnband,
+	double output_nodata = rt_band_get_min_value(rtnband);
+	if (dynamic_nodata_count < output_pixel_count &&
+	    !_rti_find_unused_nodata(rtnband,
 				     _param->dynamic_nodata_pixels,
-				     width,
-				     output_pixel_count,
-				     dynamic_nodata_count,
+				     NULL,
+				     output_pixel_count - dynamic_nodata_count + 1,
 				     &output_nodata))
+	{
+		rterror("rt_raster_iterator: No unused pixel value is available for output NODATA");
 		return ES_ERROR;
+	}
 
 	for (size_t pixel = 0; pixel < output_pixel_count; pixel++)
 	{

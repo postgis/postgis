@@ -173,6 +173,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Nathaniel Clay; fixed by Darafei Praliaskouski)
  - #4363, GH-1070, [sfcgal] Add CG_IsValid, CG_IsValidDetail, and SFCGAL 2.3+
           CG_IsSimple and CG_IsSimpleDetail predicates (Darafei Praliaskouski)
+ - #4009, GT-1241, GH-1032, [raster] ST_Clip accepts an array of geometries
+          and preserves the input extent (reported by Bborie Park;
+          fixed by Darafei Praliaskouski)
  - #1662, GT-1236, GH-1078, [raster] ST_RasterExtent bounds aligned tiles
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
  - #1224, GT-408, [topology] Add SQL/MM ST_ValidateTopoGeo entrypoint

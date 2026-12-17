@@ -702,6 +702,13 @@ rt_errorstate rt_band_set_nodata(rt_band band, double val, int *converted);
 rt_errorstate rt_band_get_nodata(rt_band band, double *nodata);
 
 /**
+ * Choose a NODATA value distinct from pixels selected by a partial mask.
+ * The mask contains one byte per pixel in row order, nonzero for selected pixels.
+ * Return false if no suitable marker is available or on error.
+ */
+bool rt_band_find_masked_nodata(rt_band band, const uint8_t *selected, double *nodata);
+
+/**
  * Set values of multiple pixels.  Unlike rt_band_set_pixel,
  * values in vals are expected to be of the band's pixel type
  * as this function uses memcpy.
@@ -1196,6 +1203,9 @@ int rt_raster_generate_new_band(rt_raster raster,
 				uint32_t hasnodata,
 				double nodatavalue,
 				int index);
+
+/** Add a band filled with its NODATA marker, returning its index or -1 on error. */
+int rt_raster_generate_nodata_band(rt_raster raster, rt_pixtype pixtype, double nodata, int index);
 
 /**
  * Set scale in projection units
