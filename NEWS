@@ -142,6 +142,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #5314, GT-382, [topology] Add ST_Extent aggregate for TopoGeometry
           (Darafei Praliaskouski)
+ - #4392, GT-1366, ST_VoronoiCell returns the cell for each point in a partition
+          (GEOS 3.12+) (Darafei Praliaskouski)
  - #5932, #5933, GT-430, [topology] Add a TopoElementArray constructor and
           accept single TopoElement inputs in CreateTopoGeom
           (Darafei Praliaskouski)

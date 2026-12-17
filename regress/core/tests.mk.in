@@ -204,7 +204,8 @@ endif
 
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 31200),1)
 	TESTS += \
-		$(top_srcdir)/regress/core/coverage
+		$(top_srcdir)/regress/core/coverage \
+		$(top_srcdir)/regress/core/voronoi_cell
 endif
 
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" "<=" 31200),1)
