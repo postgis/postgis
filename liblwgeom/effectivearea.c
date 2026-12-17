@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2014 Nicklas Avén
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -116,6 +117,19 @@ triarea3d(const double *P1, const double *P2, const double *P3)
 
 	area = fabs(0.5 * (sqrt(cx * cx + cy * cy + cz * cz)));
 	return area;
+}
+
+static inline const double *
+effective_point(const POINTARRAY *pa, uint32_t idx)
+{ return (const double *)getPoint_internal(pa, idx); }
+
+static double
+triarea(const POINTARRAY *pa, uint32_t i1, uint32_t i2, uint32_t i3, int is3d)
+{
+	const double *p1 = effective_point(pa, i1);
+	const double *p2 = effective_point(pa, i2);
+	const double *p3 = effective_point(pa, i3);
+	return is3d ? triarea3d(p1, p2, p3) : triarea2d(p1, p2, p3);
 }
 
 /**
@@ -248,125 +262,108 @@ minheap_update(MINHEAP *tree, areanode *arealist, int idx)
 	return;
 }
 
+static void
+update_neighbor_area(EFFECTIVE_AREAS *ea, MINHEAP *tree, int idx, double min_area, int is3d)
+{
+	areanode *node = &ea->initial_arealist[idx];
+	double area = triarea(ea->inpts, node->prev, idx, node->next, is3d);
+	node->area = FP_MAX(area, min_area);
+	minheap_update(tree, ea->initial_arealist, node->treeindex);
+}
+
 /**
 
 To get the effective area, we have to check what area a point results in when all smaller areas are eliminated
 */
 static void
-tune_areas(EFFECTIVE_AREAS *ea, int avoid_collaps, int set_area, double trshld)
+tune_areas(EFFECTIVE_AREAS *ea, int avoid_collapse, int set_area, double trshld, bool is_ring)
 {
 	LWDEBUG(2, "Entered  tune_areas");
-	const double *P1;
-	const double *P2;
-	const double *P3;
-	double area;
-	int go_on = 1;
+	int npoints = ea->inpts->npoints - is_ring;
+	int is3d = FLAGS_GET_Z(ea->inpts->flags);
+	int stop_size = is_ring ? 3 : 2;
 	double check_order_min_area = 0;
-
-	int npoints = ea->inpts->npoints;
-	int i;
-	int current, before_current, after_current;
-
 	MINHEAP tree = initiate_minheap(npoints);
 
-	int is3d = FLAGS_GET_Z(ea->inpts->flags);
-
-	/*Add all keys (index in initial_arealist) into minheap array*/
-	for (i = 0; i < npoints; i++)
-	{
+	/* Add all keys (index in initial_arealist) into minheap array */
+	for (int i = 0; i < npoints; i++)
 		tree.key_array[i] = ea->initial_arealist + i;
-		LWDEBUGF(
-		    2, "add nr %d, with area %lf, and %lf", i, ea->initial_arealist[i].area, tree.key_array[i]->area);
-	}
 	tree.usedSize = npoints;
 
-	/*order the keys by area, small to big*/
+	/* Order the keys by area, small to big */
 	qsort(tree.key_array, npoints, sizeof(void *), cmpfunc);
+	for (int i = 0; i < npoints; i++)
+		tree.key_array[i]->treeindex = i;
 
-	/*We have to put references to our tree in our point-list*/
-	for (i = 0; i < npoints; i++)
+	while (tree.usedSize > stop_size)
 	{
-		((areanode *)tree.key_array[i])->treeindex = i;
-		LWDEBUGF(4,
-			 "Check ordering qsort gives, area=%lf and belong to point %ld",
-			 ((areanode *)tree.key_array[i])->area,
-			 tree.key_array[i] - ea->initial_arealist);
-	}
-	/*Ok, now we have a minHeap, just need to keep it*/
+		if (is_ring && tree.key_array[0]->area == INFINITY)
+			break;
+		if (!set_area && tree.key_array[0]->area >= trshld)
+			break;
 
-	/*for (i=0;i<npoints-1;i++)*/
-	i = 0;
-	while (go_on)
-	{
-		/*Get a reference to the point with the currently smallest effective area*/
-		current = minheap_pop(&tree, ea->initial_arealist) - ea->initial_arealist;
+		/* Pop the vertex with the smallest effective area. */
+		int current = minheap_pop(&tree, ea->initial_arealist) - ea->initial_arealist;
+		double area =
+		    (is_ring || tree.usedSize >= avoid_collapse) ? ea->initial_arealist[current].area : FLT_MAX;
+		ea->res_arealist[current] = area;
 
-		/*We have found the smallest area. That is the resulting effective area for the "current" point*/
-		if (i < npoints - avoid_collaps)
-			ea->res_arealist[current] = ea->initial_arealist[current].area;
-		else
-			ea->res_arealist[current] = FLT_MAX;
-
-		if (ea->res_arealist[current] < check_order_min_area)
+		if (area < check_order_min_area)
 			lwerror(
 			    "Oh no, this is a bug. For some reason the minHeap returned our points in the wrong order. Please file a ticket in PostGIS ticket system, or send a mail at the mailing list.Returned area = %lf, and last area = %lf",
-			    ea->res_arealist[current],
+			    area,
 			    check_order_min_area);
+		check_order_min_area = area;
 
-		check_order_min_area = ea->res_arealist[current];
+		int before_current = ea->initial_arealist[current].prev;
+		int after_current = ea->initial_arealist[current].next;
 
-		/*The found smallest area point is now regarded as eliminated and we have to recalculate the area the
-		 * adjacent (ignoring earlier eliminated points) points gives*/
+		/* Unlink current before recomputing adjacent triangles. */
+		ea->initial_arealist[before_current].next = after_current;
+		ea->initial_arealist[after_current].prev = before_current;
 
-		/*FInd point before and after*/
-		before_current = ea->initial_arealist[current].prev;
-		after_current = ea->initial_arealist[current].next;
+		/* Update adjacent vertices; line endpoints keep their assigned areas. */
+		if (is_ring || before_current > 0)
+			update_neighbor_area(ea, &tree, before_current, area, is3d);
+		if (is_ring || after_current < npoints - 1)
+			update_neighbor_area(ea, &tree, after_current, area, is3d);
+	}
 
-		P2 = (double *)getPoint_internal(ea->inpts, before_current);
-		P3 = (double *)getPoint_internal(ea->inpts, after_current);
+	if (is_ring && !avoid_collapse && tree.usedSize == 3)
+	{
+		/* Remaining vertices of a hole share its collapse area. */
+		double collapse_area = tree.key_array[0]->area;
+		for (int i = 0; i < 3; i++)
+			ea->res_arealist[tree.key_array[i] - ea->initial_arealist] = collapse_area;
+	}
 
-		/*Check if point before current point is the first in the point array. */
-		if (before_current > 0)
-		{
-
-			P1 = (double *)getPoint_internal(ea->inpts, ea->initial_arealist[before_current].prev);
-			if (is3d)
-				area = triarea3d(P1, P2, P3);
-			else
-				area = triarea2d(P1, P2, P3);
-
-			ea->initial_arealist[before_current].area = FP_MAX(area, ea->res_arealist[current]);
-			minheap_update(&tree, ea->initial_arealist, ea->initial_arealist[before_current].treeindex);
-		}
-		if (after_current < npoints - 1) /*Check if point after current point is the last in the point array. */
-		{
-			P1 = P2;
-			P2 = P3;
-
-			P3 = (double *)getPoint_internal(ea->inpts, ea->initial_arealist[after_current].next);
-
-			if (is3d)
-				area = triarea3d(P1, P2, P3);
-			else
-				area = triarea2d(P1, P2, P3);
-
-			ea->initial_arealist[after_current].area = FP_MAX(area, ea->res_arealist[current]);
-			minheap_update(&tree, ea->initial_arealist, ea->initial_arealist[after_current].treeindex);
-		}
-
-		/*rearrange the nodes so the eliminated point will be ignored on the next run*/
-		ea->initial_arealist[before_current].next = ea->initial_arealist[current].next;
-		ea->initial_arealist[after_current].prev = ea->initial_arealist[current].prev;
-
-		/*Check if we are finished*/
-		if ((!set_area && ea->res_arealist[current] >= trshld) ||
-		    (ea->initial_arealist[0].next == (npoints - 1)))
-			go_on = 0;
-
-		i++;
-	};
 	destroy_minheap(tree);
-	return;
+}
+
+static void
+ptarray_calc_effective_areas(EFFECTIVE_AREAS *ea, int avoid_collapse, int set_area, double trshld, bool is_ring)
+{
+	LWDEBUG(2, "Entered  ptarray_calc_effective_areas");
+	int npoints = ea->inpts->npoints - is_ring;
+	int is3d = FLAGS_GET_Z(ea->inpts->flags);
+	int min_points = is_ring ? 3 : 2;
+
+	if (npoints < min_points)
+		lwerror("%s: not enough points provided", __func__);
+
+	for (int i = 0; i < npoints; i++)
+	{
+		int prev = i > 0 ? i - 1 : (is_ring ? npoints - 1 : 0);
+		int next = i + 1 < npoints ? i + 1 : (is_ring ? 0 : npoints - 1);
+		bool is_endpoint = !is_ring && (i == 0 || i == npoints - 1);
+
+		ea->initial_arealist[i].prev = prev;
+		ea->initial_arealist[i].next = next;
+		ea->initial_arealist[i].area = is_endpoint ? FLT_MAX : triarea(ea->inpts, prev, i, next, is3d);
+		ea->res_arealist[i] = is_endpoint ? FLT_MAX : (is_ring ? INFINITY : FLT_MAX);
+	}
+
+	tune_areas(ea, avoid_collapse, set_area, trshld, is_ring);
 }
 
 /**
@@ -375,105 +372,59 @@ We calculate the effective area for the first time
 */
 void
 ptarray_calc_areas(EFFECTIVE_AREAS *ea, int avoid_collaps, int set_area, double trshld)
-{
-	LWDEBUG(2, "Entered  ptarray_calc_areas");
-	int i;
-	int npoints = ea->inpts->npoints;
-	int is3d = FLAGS_GET_Z(ea->inpts->flags);
-	double area;
-
-	const double *P1;
-	const double *P2;
-	const double *P3;
-
-	if (npoints < 2)
-		lwerror("%s: not enough points provided", __func__);
-
-	P1 = (double *)getPoint_internal(ea->inpts, 0);
-	P2 = (double *)getPoint_internal(ea->inpts, 1);
-
-	/*The first and last point shall always have the maximum effective area. We use float max to not make trouble
-	 * for bbox*/
-	ea->initial_arealist[0].area = ea->initial_arealist[npoints - 1].area = FLT_MAX;
-	ea->res_arealist[0] = ea->res_arealist[npoints - 1] = FLT_MAX;
-
-	ea->initial_arealist[0].next = 1;
-	ea->initial_arealist[0].prev = 0;
-
-	for (i = 1; i < (npoints)-1; i++)
-	{
-		ea->initial_arealist[i].next = i + 1;
-		ea->initial_arealist[i].prev = i - 1;
-		P3 = (double *)getPoint_internal(ea->inpts, i + 1);
-
-		if (is3d)
-			area = triarea3d(P1, P2, P3);
-		else
-			area = triarea2d(P1, P2, P3);
-
-		LWDEBUGF(4, "Write area %lf to point %d on address %p", area, i, &(ea->initial_arealist[i].area));
-		ea->initial_arealist[i].area = area;
-		P1 = P2;
-		P2 = P3;
-	}
-	ea->initial_arealist[npoints - 1].next = npoints - 1;
-	ea->initial_arealist[npoints - 1].prev = npoints - 2;
-
-	for (i = 1; i < (npoints)-1; i++)
-	{
-		ea->res_arealist[i] = FLT_MAX;
-	}
-
-	tune_areas(ea, avoid_collaps, set_area, trshld);
-	return;
-}
+{ ptarray_calc_effective_areas(ea, avoid_collaps, set_area, trshld, false); }
 
 static POINTARRAY *
-ptarray_set_effective_area(POINTARRAY *inpts, int avoid_collaps, int set_area, double trshld)
+ptarray_set_effective_area(const POINTARRAY *inpts, int avoid_collapse, int set_area, double trshld, bool is_ring)
 {
 	LWDEBUG(2, "Entered  ptarray_set_effective_area");
-	uint32_t p;
-	POINT4D pt;
-	EFFECTIVE_AREAS *ea;
-	POINTARRAY *opts;
-	int set_m;
-	if (set_area)
-		set_m = 1;
-	else
-		set_m = FLAGS_GET_M(inpts->flags);
-	ea = initiate_effectivearea(inpts);
+	EFFECTIVE_AREAS *ea = initiate_effectivearea(inpts);
 	if (!ea)
 		return NULL;
 
-	opts = ptarray_construct_empty(FLAGS_GET_Z(inpts->flags), set_m, inpts->npoints);
+	int set_m = set_area ? 1 : FLAGS_GET_M(inpts->flags);
+	POINTARRAY *opts = ptarray_construct_empty(FLAGS_GET_Z(inpts->flags), set_m, inpts->npoints);
+	uint32_t nvertices = inpts->npoints - is_ring;
 
-	ptarray_calc_areas(ea, avoid_collaps, set_area, trshld);
+	ptarray_calc_effective_areas(ea, avoid_collapse, set_area, trshld, is_ring);
 
-	if (set_area)
+	uint32_t first = 0;
+	if (is_ring && set_area)
 	{
-		/*Only return points with an effective area above the threshold*/
-		for (p = 0; p < ea->inpts->npoints; p++)
+		/* Start measured rings at a maximum-M vertex so ST_FilterByM keeps them closed. */
+		double max_area = -1;
+		for (uint32_t i = 0; i < nvertices; i++)
 		{
-			if (ea->res_arealist[p] >= trshld)
+			double area = ea->res_arealist[i];
+			double measure = area == INFINITY ? FLT_MAX : area;
+			if (area >= trshld && measure > max_area)
 			{
-				pt = getPoint4d(ea->inpts, p);
-				pt.m = ea->res_arealist[p];
-				ptarray_append_point(opts, &pt, LW_TRUE);
+				first = i;
+				max_area = measure;
 			}
 		}
 	}
-	else
+
+	for (uint32_t n = 0, i = first; n < nvertices; n++, i = (i + 1) % nvertices)
 	{
-		/*Only return points with an effective area above the threshold*/
-		for (p = 0; p < ea->inpts->npoints; p++)
+		double area = ea->res_arealist[i];
+		if (area >= trshld)
 		{
-			if (ea->res_arealist[p] >= trshld)
-			{
-				pt = getPoint4d(ea->inpts, p);
-				ptarray_append_point(opts, &pt, LW_TRUE);
-			}
+			POINT4D pt = getPoint4d(inpts, i);
+			if (set_area)
+				pt.m = area == INFINITY ? FLT_MAX : area;
+			ptarray_append_point(opts, &pt, LW_TRUE);
 		}
 	}
+
+	if (is_ring && opts->npoints)
+	{
+		/* Preserve the original closing M when unmeasured and vertex 0 survived. */
+		POINT4D pt =
+		    !set_area && ea->res_arealist[0] >= trshld ? getPoint4d(inpts, nvertices) : getPoint4d(opts, 0);
+		ptarray_append_point(opts, &pt, LW_TRUE);
+	}
+
 	destroy_effectivearea(ea);
 
 	return opts;
@@ -488,19 +439,11 @@ lwline_set_effective_area(const LWLINE *iline, int set_area, double trshld)
 	if (lwline_is_empty(iline) || iline->points->npoints < 3)
 		return lwline_clone(iline);
 
-	int set_m;
-	if (set_area)
-		set_m = 1;
-	else
-		set_m = FLAGS_GET_M(iline->flags);
+	POINTARRAY *pa = ptarray_set_effective_area(iline->points, 2, set_area, trshld, false);
+	if (!pa)
+		return NULL;
 
-	LWLINE *oline = lwline_construct_empty(iline->srid, FLAGS_GET_Z(iline->flags), set_m);
-
-	if (iline->points->npoints < 2)
-		return oline;
-
-	oline = lwline_construct(iline->srid, NULL, ptarray_set_effective_area(iline->points, 2, set_area, trshld));
-
+	LWLINE *oline = lwline_construct(iline->srid, NULL, pa);
 	oline->type = iline->type;
 	return oline;
 }
@@ -509,40 +452,48 @@ static LWPOLY *
 lwpoly_set_effective_area(const LWPOLY *ipoly, int set_area, double trshld)
 {
 	LWDEBUG(2, "Entered  lwpoly_set_effective_area");
-	uint32_t i;
-	int set_m;
+	int set_m = set_area ? 1 : FLAGS_GET_M(ipoly->flags);
 	int avoid_collapse = 4;
-	if (set_area)
-		set_m = 1;
-	else
-		set_m = FLAGS_GET_M(ipoly->flags);
 	LWPOLY *opoly = lwpoly_construct_empty(ipoly->srid, FLAGS_GET_Z(ipoly->flags), set_m);
 
 	if (lwpoly_is_empty(ipoly))
-		return opoly; /* should we return NULL instead ? */
+		return opoly;
 
-	for (i = 0; i < ipoly->nrings; i++)
+	bool failed = false;
+	for (uint32_t i = 0; i < ipoly->nrings; i++)
 	{
-		POINTARRAY *pa;
-
 		if (ipoly->rings[i]->npoints < 4)
 			continue;
 
-		pa = ptarray_set_effective_area(ipoly->rings[i], avoid_collapse, set_area, trshld);
-		/* Add ring to simplified polygon */
+		POINTARRAY *pa = ptarray_set_effective_area(
+		    ipoly->rings[i], avoid_collapse, set_area, trshld, ptarray_is_closed_z(ipoly->rings[i]));
+		if (!pa)
+		{
+			failed = true;
+			break;
+		}
 		if (pa->npoints >= 4)
 		{
 			if (lwpoly_add_ring(opoly, pa) == LW_FAILURE)
-				return NULL;
+			{
+				ptarray_free(pa);
+				failed = true;
+				break;
+			}
 		}
-		/*Inner rings we allow to collapse and then we remove them*/
+		else
+			ptarray_free(pa);
+		/* Inner rings we allow to collapse and then we remove them */
 		avoid_collapse = 0;
 	}
 
 	opoly->type = ipoly->type;
 
-	if (lwpoly_is_empty(opoly))
+	if (failed || lwpoly_is_empty(opoly))
+	{
+		lwpoly_free(opoly);
 		return NULL;
+	}
 
 	return opoly;
 }

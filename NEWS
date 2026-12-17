@@ -392,6 +392,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #4283, GT-1433, Preserve the last segment when ST_CurveToLine closes a circle
           (reported by Dan Baston; fixed by Darafei Praliaskouski)
+ - #3905, GH-989, GT-1283, Simplify polygon rings across the closing vertex
+          in ST_SimplifyVW and ST_SetEffectiveArea. After upgrading, recompute
+          affected stored results, including generated columns, and refresh
+          affected materialized views. REINDEX affected expression and partial
+          indexes. If a partition key uses either function, reroute affected
+          rows through the parent table with partition pruning disabled
+          (reported by Tom van Tilburg; fixed by Darafei Praliaskouski)
  - GT-1444, [raster] Fix ST_CountAgg in views when the raster schema is
           outside the caller's search_path (Darafei Praliaskouski)
  - #6095, GT-1432, [topology] Snap lines to isolated nodes with an unknown
