@@ -1,0 +1,49 @@
+t
+ret|1
+ret|2
+stored|1|LINESTRING(0 0,0 1)
+stored|2|LINESTRING(0 0,1 0)
+validation|0
+up|1
+down|-1
+fold|2
+t
+init|1
+ret|-1
+ret|2
+validation|0
+t
+ret|1
+stored|1|LINESTRING(0 0,1 0)
+validation|0
+t
+seed|1
+fold_tail|1
+fold_tail|2
+fold_valid|0
+fold_details|input|1|1
+fold_rel|1
+t
+fold_split_rel|1|LINESTRING(1 0,1.5 0)
+fold_split_rel|5|LINESTRING(1.5 0,2 0)
+fold_split_valid|0
+t
+short_seed_h|1
+short_fwd_h|1
+short_rev_h|-1
+short_det_h|input|1|-1
+short_rel_h|-1
+short_seed_v|2
+short_rev_v|-2
+short_det_v|input|2|-2
+short_rel_v|-2
+short_valid|0
+t
+hook_seed|1
+hook_details|input|1|1
+hook_details|input|2|2
+hook_edge|1|LINESTRING(10 0,20 0)
+hook_edge|2|LINESTRING(0 0,10 0)
+hook_valid|0
+hook_id|1
+hook_id|3

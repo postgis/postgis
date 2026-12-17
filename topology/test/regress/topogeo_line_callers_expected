@@ -1,0 +1,17 @@
+cycle_2|returned 1|t|2|t
+late_resplit|returned 1|t|1|t
+late_components|returned 1|t|1|t
+orient_open|returned 1|t|1|t
+orient_rev|returned 1|t|1|t
+orient_ccw|returned 1|t|1|t
+orient_cw|returned 1|t|1|t
+orient_tol0_ccw|returned 1|t|1|t
+orient_tol0_cw|returned 1|t|1|t
+ulp_cross|returned 1|t|1|t
+zero_new_edges|returned 1|t|1|t
+noface_middle|returned 1|t|2|t
+hole_on_edges|returned 4|t|5|t
+second_ring_error|23514: cannot add hole|t|0|t
+load_then_polygonize|polygonize 1 faces registered|t|1|t
+point_shared_node|degree 2|t|0|t
+point_parallel_edges|degree 4|t|0|t

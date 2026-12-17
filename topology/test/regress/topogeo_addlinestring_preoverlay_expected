@@ -1,0 +1,26 @@
+seed 61|accepted|t|t|t|t
+seed 295|accepted|t|t|t|t
+seed 61 variant 0|accepted|t|t|t
+seed 61 variant 1|accepted|t|t|t
+seed 61 variant 2|accepted|t|t|t
+seed 61 variant 3|accepted|t|t|t
+seed 61 variant 4|accepted|t|t|t
+seed 61 variant 5|accepted|t|t|t
+seed 61 variant 6|accepted|t|t|t
+seed 61 variant 7|accepted|t|t|t
+seed 295 variant 0|accepted|t|t|t
+seed 295 variant 1|accepted|t|t|t
+seed 295 variant 2|accepted|t|t|t
+seed 295 variant 3|accepted|t|t|t
+seed 295 variant 4|accepted|t|t|t
+seed 295 variant 5|accepted|t|t|t
+seed 295 variant 6|accepted|t|t|t
+seed 295 variant 7|accepted|t|t|t
+projection order f f|t|t
+projection order t f|t|t
+projection order f t|t|t
+projection order t t|t|t
+snap chain f f|t|t|t|t
+snap chain f t|t|t|t|t
+snap chain t f|t|t|t|t
+snap chain t t|t|t|t|t

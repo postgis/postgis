@@ -60,6 +60,7 @@ OBJS=	\
 	cu_stringbuffer.o \
 	cu_triangulate.o \
 	cu_topo.o \
+	cu_topo_internal.o \
 	cu_topo_tolerance.o \
 	cu_homogenize.o \
 	cu_force_dims.o \
@@ -112,6 +113,9 @@ endif
 # Build the main unit test executable
 cu_tester: ../liblwgeom-topo.la ../liblwgeom.la $(OBJS) cu_tester.h
 	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) -static ../liblwgeom-topo.la ../liblwgeom.la $(LIBLWGEOM_LDFLAGS)
+
+# This suite includes the implementation to reach private queue helpers.
+cu_topo_internal.o: $(srcdir)/../topo/lwgeom_topo.c $(srcdir)/../topo/lwt_tolerance.h
 
 cu_topo_tolerance.o: $(srcdir)/../topo/lwt_tolerance.h
 
