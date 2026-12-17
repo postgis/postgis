@@ -208,6 +208,10 @@ SVG_PALETTES = {
     "Output": ("#a62c2b", "#d95f3d", "#ef8a47"),
 }
 POINT_TYPES = {"POINT", "MULTIPOINT"}
+AREA_TYPES = {
+    "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
+    "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
+}
 CLUSTER_COLUMN_NAMES = {"cluster", "cluster_id", "cid", "category"}
 LABEL_COLUMN_NAMES = {"label", "name", "title", "description", "place", "places", "parcels"}
 MARKER_SCALE_COLUMN_NAME = "marker_scale"
@@ -3649,15 +3653,27 @@ FROM rendered_and_edge_patches
             paths.setdefault(parent_path, []).append(vertex["point"])
         return list(paths.values())
 
+    def needs_3d_view(self, part):
+        if not part.get("has_z") or not part.get("points_xyz"):
+            return False
+        geometry_type = part.get("type", "").upper()
+        if geometry_type in AREA_TYPES:
+            return True
+        if geometry_type not in {"LINESTRING", "MULTILINESTRING"}:
+            return False
+        # In plan view a vertical segment disappears. Compare neighbours
+        # within each path only: a gap between parts is not a segment.
+        return any(
+            a[:2] == b[:2] and a[2] != b[2]
+            for path in self.xyz_paths(part)
+            for a, b in zip(path, path[1:])
+        )
+
     def project_3d_payload(
         self, payload, database=None, show_tessellation=False, view_override=None
     ):
-        """Project every frame consistently when the visual contains a Z surface."""
+        """Project every frame consistently when a part needs a 3D view."""
         frames = payload.get("frames") or [{"id": "Overlay", "bounds": payload["bounds"]}]
-        area_types = {
-            "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
-            "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
-        }
         parts = payload.get("parts") or []
         three_dimensional_frames = {
             str(part.get("frame", frames[0]["id"])) for part in parts
@@ -3740,7 +3756,7 @@ FROM rendered_and_edge_patches
                     "vertices": [],
                 })
             else:
-                close_paths = geometry_type in area_types
+                close_paths = geometry_type in AREA_TYPES
                 projected["svg"] = " ".join(
                     "M " + " L ".join(f"{x:.12g} {-y:.12g}" for x, y in path)
                     + (" Z" if close_paths else "")
@@ -3754,7 +3770,7 @@ FROM rendered_and_edge_patches
                     [] if close_paths or geometry_type in {"CIRCULARSTRING", "COMPOUNDCURVE"}
                     else [[x, -y] for x, y in projected_paths[0]]
                 )
-            if geometry_type in area_types:
+            if geometry_type in AREA_TYPES:
                 projected.update({
                     "is_3d_face": True,
                     "depth": sum(depths) / len(depths),
@@ -4084,14 +4100,7 @@ FROM rendered_and_edge_patches
         coordinate_style=False,
         coordinate_annotation=None,
     ):
-        if any(
-            part.get("has_z") and part.get("points_xyz")
-            and part.get("type", "").upper() in {
-                "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
-                "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
-            }
-            for part in payload.get("parts") or []
-        ):
+        if any(self.needs_3d_view(part) for part in payload.get("parts") or []):
             payload = self.project_3d_payload(
                 payload,
                 database=database,
@@ -4391,10 +4400,7 @@ FROM rendered_and_edge_patches
             # Projected 3D faces share a base color; their normals supply shading.
             multipart_areas = (
                 len(parts) > 1
-                and all(part["type"].upper() in {
-                    "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
-                    "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
-                } for part in parts)
+                and all(part["type"].upper() in AREA_TYPES for part in parts)
                 and root_type != "POLYHEDRALSURFACE"
                 and not any(part.get("is_3d_face") for part in parts)
                 and not is_3d_boolean_input
@@ -4441,10 +4447,7 @@ FROM rendered_and_edge_patches
                             f"PostGIS returned an invalid SVG path for {visual_id} {part['type']}: {part['svg']}"
                         )
                     svg_data = html.escape(part["svg"], quote=True)
-                    dimension_class = "area" if part["type"].upper() in {
-                        "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
-                        "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
-                    } else "line"
+                    dimension_class = "area" if part["type"].upper() in AREA_TYPES else "line"
                     fill = color if dimension_class == "area" else "none"
                     stroke_color = (
                         {
@@ -4906,10 +4909,7 @@ FROM rendered_and_edge_patches
                 )
                 if all(part["type"].upper() in POINT_TYPES for part in parts):
                     point_groups.append(group_svg)
-                elif all(part["type"].upper() in {
-                    "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
-                    "TRIANGLE", "TIN", "POLYHEDRALSURFACE",
-                } for part in parts):
+                elif all(part["type"].upper() in AREA_TYPES for part in parts):
                     area_groups.append(group_svg)
                 else:
                     line_groups.append(group_svg)

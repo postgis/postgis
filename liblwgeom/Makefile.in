@@ -100,6 +100,7 @@ SA_OBJS = \
 	intervaltree.o \
 	lwalgorithm.o \
 	lwstroke.o \
+	lwgeom_measure.o \
 	lwlinearreferencing.o \
 	lwprint.o \
 	gbox.o \
@@ -214,7 +215,7 @@ $(RYU_LIBPATH): ../deps/ryu/d2s.c
 
 liblwgeom.la: $(LT_OBJS) $(RYU_LIBPATH)
 	$(LIBTOOL) --tag=CC --mode=link $(CC) -rpath $(libdir) $(LT_OBJS) $(RYU_LIBPATH)\
-             -release $(SOVER) -version-info $(VERSION_INFO) $(LDFLAGS) -static -o $@
+             -release $(SOVER) -version-info $(VERSION_INFO) $(LDFLAGS) @GMP_LIBS@ -static -o $@
 
 liblwgeom-topo.la: $(LT_TOPO_OBJS)
 	$(LIBTOOL) --tag=CC --mode=link $(CC) -rpath $(libdir) $(LT_TOPO_OBJS) \

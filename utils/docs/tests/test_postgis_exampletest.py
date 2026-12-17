@@ -3037,6 +3037,43 @@ class VisualExampleTest(unittest.TestCase):
         self.assertEqual({True}, flags_by_key[shallow_key])
         self.assertEqual({False}, flags_by_key[sharp_key])
 
+    def test_vertical_line_segment_survives_projection(self):
+        # The bend in ST_3DAddMeasure sits directly above the first vertex.
+        points = [[0, 0, 0], [0, 0, 3], [4, 0, 3]]
+        payload = {
+            "frames": [{"id": frame, "bounds": [0, 0, 4, 0]}
+                       for frame in ("Code", "Output")],
+            "parts": [
+                {"ord": i, "source": frame, "frame": frame, "label": "line",
+                 "root_type": "LINESTRING", "type": "LINESTRING",
+                 "svg": "M 0 0 L 0 0 4 0", "has_z": True,
+                 "points_xyz": xyz_vertices(points)}
+                for i, frame in enumerate(("Code", "Output"), 1)
+            ],
+        }
+        svg = self.tester.visual_svg("bend", payload)
+        self.assertIn(">Code (3D view)</text>", svg)
+        self.assertIn(">Output (3D view)</text>", svg)
+        self.assertNotIn("M 0 0 L 0 0 4 0", svg)
+
+        # An actual repeated point should leave the XY view alone.
+        points[1][2] = 0
+        svg = self.tester.visual_svg("repeat", payload)
+        self.assertNotIn("3D view", svg)
+        self.assertIn("M 0 0 L 0 0 4 0", svg)
+
+    def test_height_change_between_lines_is_not_a_vertical_segment(self):
+        part = {
+            "type": "MULTILINESTRING", "has_z": True,
+            "points_xyz": [
+                {"path": [1, 1], "point": [0, 0, 0]},
+                {"path": [1, 2], "point": [1, 0, 0]},
+                {"path": [2, 1], "point": [1, 0, 5]},
+                {"path": [2, 2], "point": [2, 0, 5]},
+            ],
+        }
+        self.assertFalse(self.tester.needs_3d_view(part))
+
     def test_mixed_frame_projects_3d_line_with_3d_polygon(self):
         line_points = [[0, 0, 0], [4, 0, 1], [4, 3, 2]]
         payload = {

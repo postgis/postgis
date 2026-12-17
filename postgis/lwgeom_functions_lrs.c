@@ -73,13 +73,11 @@ ST_CalibrateLine(PG_FUNCTION_ARGS)
 
 /*
  * Add a measure dimension to a line, interpolating linearly from the
- * start value to the end value.
- * ST_AddMeasure(Geometry, StartMeasure, EndMeasure) returns Geometry
+ * start value to the end value. Only ST_3DAddMeasure uses segment Z
+ * values to compute length. Both functions preserve the original Z.
  */
-Datum ST_AddMeasure(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(ST_AddMeasure);
-Datum
-ST_AddMeasure(PG_FUNCTION_ARGS)
+static Datum
+pgis_add_measure(PG_FUNCTION_ARGS, bool use_3d)
 {
 	GSERIALIZED *gin = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *gout;
@@ -88,7 +86,6 @@ ST_AddMeasure(PG_FUNCTION_ARGS)
 	LWGEOM *lwin, *lwout;
 	int type = gserialized_get_type(gin);
 
-	/* Raise an error if input is not a linestring or multilinestring */
 	if (type != LINETYPE && type != MULTILINETYPE)
 	{
 		lwpgerror("Only LINESTRING and MULTILINESTRING are supported");
@@ -96,14 +93,17 @@ ST_AddMeasure(PG_FUNCTION_ARGS)
 	}
 
 	lwin = lwgeom_from_gserialized(gin);
-	if (type == LINETYPE)
+	/* Existing indexes and stored values rely on ST_AddMeasure's arithmetic. */
+	if (use_3d)
+		lwout = lwgeom_add_measure_3d(lwin, start_measure, end_measure);
+	else if (type == LINETYPE)
 		lwout = (LWGEOM *)lwline_measured_from_lwline((LWLINE *)lwin, start_measure, end_measure);
 	else
 		lwout = (LWGEOM *)lwmline_measured_from_lwmline((LWMLINE *)lwin, start_measure, end_measure);
-
 	lwgeom_free(lwin);
+	PG_FREE_IF_COPY(gin, 0);
 
-	if (lwout == NULL)
+	if (!lwout)
 		PG_RETURN_NULL();
 
 	gout = geometry_serialize(lwout);
@@ -111,6 +111,18 @@ ST_AddMeasure(PG_FUNCTION_ARGS)
 
 	PG_RETURN_POINTER(gout);
 }
+
+Datum ST_AddMeasure(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_AddMeasure);
+Datum
+ST_AddMeasure(PG_FUNCTION_ARGS)
+{ return pgis_add_measure(fcinfo, false); }
+
+Datum ST_3DAddMeasure(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_3DAddMeasure);
+Datum
+ST_3DAddMeasure(PG_FUNCTION_ARGS)
+{ return pgis_add_measure(fcinfo, true); }
 
 /*
  * Locate a point along a feature based on a measure value.
