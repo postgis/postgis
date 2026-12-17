@@ -261,7 +261,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           once instead of once per tile (requested by Regina Obe;
           implemented by Darafei Praliaskouski)
  - #4688, GT-1041, GH-991, Speed up ST_Intersection of a rectangle with points
-          and lines it covers (requested by Paul Ramsey;
+          and lines it covers (requested by postgispaul;
+          implemented by Darafei Praliaskouski)
+ - #4688, GT-1352, Speed up ST_Intersection for XY single-ring polygons
+          strictly inside a rectangle (GEOS 3.15+) (requested by postgispaul;
           implemented by Darafei Praliaskouski)
  - #6162, GT-957, GH-1199, Cache repeated envelopes and box2d casts in
           ST_TileEnvelope and ST_MakeEnvelope queries (108.5 ms to 72.1 ms on a

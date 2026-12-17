@@ -189,6 +189,28 @@ test_geos_intersection_rectangle_shortcut(void)
 	    "GEOMETRYCOLLECTION(CIRCULARSTRING(1 1,2 2,3 1))",
 	    "CURVEPOLYGON((1 1,1 2,2 2,2 1,1 1))",
 	    "POLYGON((1 1,1 3,3 3,3 1))",
+	    "POLYGON((3 3,1 3,1 1,3 1,3 3))",
+	    "POLYGON((3 3,3 1,1 1,1 3,3 3))",
+	    /* Overlay can rotate the start vertex of a very narrow ring. */
+	    "POLYGON((2e-20 2,1e-20 3,0.5e-20 2,1e-20 1,2e-20 2))",
+	    "POLYGON((1.0000000000000002 1,1 1.000001,1 0.999999,1.0000000000000002 1))",
+	    "POLYGON((-1 1,3 1,3 3,-1 3,-1 1))",
+	    "POLYGON((0 0,2 1,1 2,0 0))",
+	    "POLYGON((1 0,3 0,3 3,1 3,1 0))",
+	    "POLYGON((1 1,3 1,2 2,2 3,2 2,1 1))",
+	    "POLYGON((0.5 3.5,0.5 0.5,3.5 0.5,3.5 3.5,2 0.5,0.5 3.5))",
+	    "POLYGON((1 1,2 1,2 1,2 2,1 2,1 1))",
+	    /* #4688: preserve the order of disjoint shells and holes. */
+	    "POLYGON((3 3,1 3,1 1,3 1,3 3),(2 2,2 2.5,2.5 2,2 2),(1.2 1.2,1.5 1.2,1.2 1.5,1.2 1.2))",
+	    "MULTIPOLYGON(((3 3,2 3,3 2,3 3)),((1 1,1 2,2 1,1 1),(1.1 1.1,1.2 1.1,1.1 1.2,1.1 1.1)))",
+	    "MULTIPOLYGON(((1 1,1 2,2 1,1 1)))",
+	    "MULTIPOLYGON(EMPTY,((1 1,1 2,2 1,1 1)))",
+	    "POLYGON((5 5,6 5,6 6,5 5))",
+	    /* Valid rings may touch. Overlay adds the missing node. */
+	    "MULTIPOLYGON(((1 1,3 1,3 2,1 2,1 1)),((2 2,3 3,1 3,2 2)))",
+	    "POLYGON((1 1,3 1,3 3,1 3,1 1),(2 1,2.5 2,1.5 2,2 1))",
+	    "POLYGON Z((1 1 1,2 1 2,2 2 3,1 1 1))",
+	    "POLYGON M((1 1 0,2 1 1,2 2 2,1 1 0))",
 	    "POLYGON((1 1,3 3,1 3,3 1,1 1))",
 	    "TRIANGLE((1 1,2 1,1 2,1 1))",
 	    "TIN(((1 1,2 1,1 2,1 1)))",
@@ -237,6 +259,33 @@ test_geos_intersection_rectangle_shortcut(void)
 	lwgeom_free(rect);
 }
 
+/* #4688: GEOS can snap away short edges or normalize -0 closure on a single ring. */
+static void
+test_geos_intersection_tiny_ring_edges(void)
+{
+	const char *cases[] = {
+	    "POLYGON((0 0,1e-200 -1e-200,1 -1,1 -2,-1 -2,-1 -1,-1e-200 -1e-200,0 0))",
+	    "POLYGON((-0 1,3 1,3 3,0 3,0 1))",
+	};
+	LWGEOM *rect = lwgeom_from_wkt("POLYGON((-10 -10,10 -10,10 10,-10 10,-10 -10))", LW_PARSER_CHECK_ALL);
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *geom = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_ALL);
+		for (uint32_t reverse = 0; reverse < 2; reverse++)
+		{
+			const LWGEOM *a = reverse ? rect : geom;
+			const LWGEOM *b = reverse ? geom : rect;
+			LWGEOM *expected = lwgeom_intersection_prec(a, b, 0);
+			LWGEOM *out = lwgeom_intersection(a, b);
+			CU_ASSERT_TRUE(expected && out && lwgeom_same(out, expected));
+			lwgeom_free(expected);
+			lwgeom_free(out);
+		}
+		lwgeom_free(geom);
+	}
+	lwgeom_free(rect);
+}
+
 static void
 test_geos_intersection_rectangle_guards(void)
 {
@@ -254,6 +303,14 @@ test_geos_intersection_rectangle_guards(void)
 	    {"POLYGON((0 0,1 1,0 1,1 0,0 0))", "POINT(0.1 0.5)", -1, "POINT EMPTY"},
 	    {"POLYGON Z((0 0 1,0 4 2,4 4 3,4 0 4,0 0 1))", "POINT(0 0)", -1, "POINT(0 0 1)"},
 	    {"POLYGON((0 0,0 2,2 2,2 0,0 0))", "LINESTRING(0.4 0.4,1.6 1.6)", 1, "LINESTRING(0 0,2 2)"},
+#if POSTGIS_GEOS_VERSION >= 31500
+	    /* Match overlay winding and start vertex in either argument position and drop M. */
+	    {"POLYGON((0 0,4 0,4 4,0 4,0 0))", "POLYGON((1 1,3 1,3 3,1 1))", -1, "POLYGON((1 1,3 3,3 1,1 1))"},
+	    {"POLYGON M((1 1 0,2 1 1,2 2 2,1 1 0))",
+	     "POLYGON((0 0,4 0,4 4,0 4,0 0))",
+	     -1,
+	     "POLYGON((1 1,2 2,2 1,1 1))"},
+#endif
 	};
 
 	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
@@ -373,5 +430,6 @@ geos_suite_setup(void)
 	PG_ADD_TEST(suite, test_geos_offsetcurve_crash);
 	PG_ADD_TEST(suite, test_geos_makevalid);
 	PG_ADD_TEST(suite, test_geos_intersection_rectangle_shortcut);
+	PG_ADD_TEST(suite, test_geos_intersection_tiny_ring_edges);
 	PG_ADD_TEST(suite, test_geos_intersection_rectangle_guards);
 }
