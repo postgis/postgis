@@ -3,6 +3,17 @@ PostGIS 3.4.7
  
 * Bug Fixes *
 
+ - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
+          distances at antipodal endpoints and small gaps between arcs.
+          This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
+          ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint,
+          geography <->, ST_DistanceSphere and ST_DistanceSpheroid.
+          After upgrading, REINDEX affected expression and partial
+          indexes before using them for repairs. Recompute stored generated
+          values and rebuild indexes on those values, then refresh dependent
+          materialized views in dependency order. Ordinary geography GiST
+          indexes do not need a rebuild (Esteban Zimányi / Université libre
+          de Bruxelles, Darafei Praliaskouski)
  - GT-1424, GT-716, Point deprecated-function cleanup warnings to dependent
           objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)
 
