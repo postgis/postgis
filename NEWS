@@ -635,9 +635,17 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5895, GT-905, GH-908, [geography] Fix false zero distance from polygons to
           far points (reported by Giovanni Cimolin da Silva;
           fixed by Darafei Praliaskouski)
- - #6130, #6128, GT-1004, [geography] Geography distance and intersection no
-          longer treat antipodal edge endpoints as touching (Esteban Zimányi /
-          Université libre de Bruxelles)
+ - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
+          distances at antipodal endpoints and small gaps between arcs.
+          This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
+          ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint,
+          geography <->, ST_DistanceSphere and ST_DistanceSpheroid.
+          After upgrading, REINDEX affected expression and partial
+          indexes before using them for repairs. Recompute stored generated
+          values and rebuild indexes on those values, then refresh dependent
+          materialized views in dependency order. Ordinary geography GiST
+          indexes do not need a rebuild (Esteban Zimányi / Université libre
+          de Bruxelles, Darafei Praliaskouski)
  - #6133, GT-1028, [geography] Fix geography interpolation on meridians and
           preserve Z/M in ST_LineInterpolatePoint, ST_LineInterpolatePoints, and
           ST_LineSubstring (Esteban Zimányi, Darafei Praliaskouski)

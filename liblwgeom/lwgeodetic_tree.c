@@ -20,6 +20,7 @@
  *
  * Copyright (C) 2012-2015 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright (C) 2012-2015 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -839,19 +840,13 @@ circ_tree_distance_tree_internal(const CIRC_NODE *n1,
 		{
 			GEOGRAPHIC_EDGE e1, e2;
 			GEOGRAPHIC_POINT g;
-			POINT3D A1, A2, B1, B2;
 			geographic_point_init(n1->p1->x, n1->p1->y, &(e1.start));
 			geographic_point_init(n1->p2->x, n1->p2->y, &(e1.end));
 			geographic_point_init(n2->p1->x, n2->p1->y, &(e2.start));
 			geographic_point_init(n2->p2->x, n2->p2->y, &(e2.end));
-			geog2cart(&(e1.start), &A1);
-			geog2cart(&(e1.end), &A2);
-			geog2cart(&(e2.start), &B1);
-			geog2cart(&(e2.end), &B2);
-			if (edge_intersects(&A1, &A2, &B1, &B2))
+			if (edge_intersection(&e1, &e2, &g))
 			{
 				d = 0.0;
-				edge_intersection(&e1, &e2, &g);
 				close1 = close2 = g;
 			}
 			else
