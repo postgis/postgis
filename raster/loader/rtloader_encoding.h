@@ -12,6 +12,7 @@
 #define RTLOADER_ENCODING_H
 
 void rtloader_ascii_strtolower(char *str);
+const char *rtloader_basename(const char *path);
 
 #ifdef POSTGIS_PGSQL_VERSION
 void rtloader_ascii_strtolower_encoding(char *str, int encoding);

@@ -808,12 +808,42 @@ test_raster_wkb_offline_roundtrip(void)
 	cu_free_raster(raster);
 }
 
+static void
+test_raster_hexwkb_all_byte_values(void)
+{
+	rt_raster raster = rt_raster_new(256, 1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
+	rt_band band = cu_add_band(raster, PT_8BUI, FALSE, 0);
+	uint8_t *pixels = rt_band_get_data(band);
+	char expected[513];
+
+	for (uint32_t i = 0; i < 256; i++)
+	{
+		pixels[i] = (uint8_t)i;
+		snprintf(expected + 2 * i, 3, "%02X", i);
+	}
+
+	uint32_t size = 0;
+	char *hexwkb = rt_raster_to_hexwkb(raster, FALSE, &size);
+	CU_ASSERT_PTR_NOT_NULL(hexwkb);
+	if (hexwkb)
+	{
+		CU_ASSERT_EQUAL(strlen(hexwkb), size);
+		CU_ASSERT_TRUE(size > sizeof(expected) - 1);
+		if (size > sizeof(expected) - 1)
+			CU_ASSERT_STRING_EQUAL(hexwkb + size - (sizeof(expected) - 1), expected);
+		rtdealloc(hexwkb);
+	}
+	cu_free_raster(raster);
+}
+
 /* register tests */
 void raster_wkb_suite_setup(void);
 void raster_wkb_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("raster_wkb", NULL, NULL);
 	PG_ADD_TEST(suite, test_raster_wkb);
+	PG_ADD_TEST(suite, test_raster_hexwkb_all_byte_values);
 	PG_ADD_TEST(suite, test_raster_wkb_bad_offline_band);
 	PG_ADD_TEST(suite, test_raster_wkb_offline_roundtrip);
 }
