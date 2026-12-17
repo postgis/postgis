@@ -216,11 +216,12 @@ test_geos_intersection_rectangle_shortcut(void)
 				GEOSGeometry *geos_expected = LWGEOM2GEOS(tin_expected, 0);
 				CU_ASSERT_TRUE(geos_out && geos_expected);
 				if (geos_out && geos_expected)
-					CU_ASSERT_EQUAL(GEOSEquals(geos_out, geos_expected), 1);
+					CU_ASSERT_EQUAL(GEOSEquals_r(lwgeom_geos_context(), geos_out, geos_expected),
+							1);
 				if (geos_out)
-					GEOSGeom_destroy(geos_out);
+					GEOSGeom_destroy_r(lwgeom_geos_context(), geos_out);
 				if (geos_expected)
-					GEOSGeom_destroy(geos_expected);
+					GEOSGeom_destroy_r(lwgeom_geos_context(), geos_expected);
 				lwgeom_free(tin_expected);
 			}
 			else
@@ -297,6 +298,63 @@ test_geos_subdivide(void)
 	lwgeom_free(geom1);
 }
 
+#if POSTGIS_GEOS_VERSION >= 31500
+/* Another GEOS user may invoke PostGIS from a progress callback. Only
+ * request interruption after the nested operation has returned. */
+struct nested_geos {
+	bool finished;
+	bool interrupted;
+};
+
+static void
+nested_progress(double fraction, const char *message, void *userdata)
+{
+	struct nested_geos *state = userdata;
+	(void)fraction;
+	(void)message;
+	if (!state->finished)
+	{
+		LWGEOM *line = lwgeom_from_wkt("LINESTRING(1 1, 0 0)", LW_PARSER_CHECK_NONE);
+		LWGEOM *normalized = lwgeom_normalize(line);
+		CU_ASSERT_PTR_NOT_NULL(normalized);
+		lwgeom_free(normalized);
+		lwgeom_free(line);
+		state->finished = true;
+	}
+}
+
+static int
+interrupt_after_nested_call(void *userdata)
+{
+	struct nested_geos *state = userdata;
+	state->interrupted = state->finished;
+	return state->interrupted;
+}
+
+static void
+test_geos_nested_interrupt(void)
+{
+	struct nested_geos state = {0};
+	GEOSContextHandle_t ctx = GEOS_init_r();
+	GEOSGeometry *boxes[] = {GEOSGeom_createRectangle_r(ctx, 0, 0, 2, 2),
+				 GEOSGeom_createRectangle_r(ctx, 1, 1, 3, 3)};
+	GEOSGeometry *input = GEOSGeom_createCollection_r(ctx, GEOS_GEOMETRYCOLLECTION, boxes, 2);
+
+	GEOSContext_setProgressCallback_r(ctx, nested_progress, &state);
+	GEOSContext_setInterruptCallback_r(ctx, interrupt_after_nested_call, &state);
+	GEOSGeometry *result = GEOSUnaryUnion_r(ctx, input);
+	GEOSContext_setInterruptCallback_r(ctx, NULL, NULL);
+	GEOSContext_setProgressCallback_r(ctx, NULL, NULL);
+	CU_ASSERT_TRUE(state.finished);
+	CU_ASSERT_TRUE(state.interrupted);
+	CU_ASSERT_PTR_NULL(result);
+	if (result)
+		GEOSGeom_destroy_r(ctx, result);
+	GEOSGeom_destroy_r(ctx, input);
+	GEOS_finish_r(ctx);
+}
+#endif
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -306,6 +364,9 @@ geos_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("geos", NULL, NULL);
 	PG_ADD_TEST(suite, test_geos_noop);
+#if POSTGIS_GEOS_VERSION >= 31500
+	PG_ADD_TEST(suite, test_geos_nested_interrupt);
+#endif
 	PG_ADD_TEST(suite, test_geos_subdivide);
 	PG_ADD_TEST(suite, test_geos_linemerge);
 	PG_ADD_TEST(suite, test_geos_offsetcurve);

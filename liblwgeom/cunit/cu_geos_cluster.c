@@ -15,6 +15,7 @@
 #include "CUnit/Basic.h"
 
 #include "../lwgeom_log.h"
+#include <geos_c.h> /* Exercise a separate caller using the global API. */
 #include "../lwgeom_geos.h"
 #include "cu_tester.h"
 
@@ -99,7 +100,7 @@ static void perform_cluster_intersecting_test(char** wkt_inputs, uint32_t num_in
 	uint32_t i;
 	for(i = 0; i < num_clusters; i++)
 	{
-		GEOSGeom_destroy(geos_results[i]);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), geos_results[i]);
 	}
 	lwfree(geos_inputs);
 	lwfree(geos_results);
@@ -147,13 +148,13 @@ static void perform_cluster_within_distance_test(double tolerance, char** wkt_in
 
 static int init_geos_cluster_suite(void)
 {
-	initGEOS(lwnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwnotice);
 	return 0;
 }
 
 static int clean_geos_cluster_suite(void)
 {
-	finishGEOS();
+	lwgeom_geos_finish();
 	return 0;
 }
 
@@ -367,6 +368,51 @@ static void dbscan_test_3612c(void)
 	do_dbscan_test(test);
 }
 
+static uint32_t caller_errors;
+
+static void
+caller_geos_error(const char *format, ...)
+{
+	(void)format;
+	caller_errors++;
+}
+
+static void
+dbscan_geos_context(void)
+{
+	LWGEOM *geoms[] = {
+	    lwgeom_from_wkt("POINT (0 1)", LW_PARSER_CHECK_NONE),
+	    lwgeom_from_wkt("LINESTRING (0 0, 1 0)", LW_PARSER_CHECK_NONE),
+	};
+	UNIONFIND *uf = UF_create(2);
+	uint8_t *members = NULL;
+
+	caller_errors = 0;
+	initGEOS(lwnotice, caller_geos_error);
+	CU_ASSERT_EQUAL(GEOSRelatePatternMatch("FFFFFFFFF", "*"), 2);
+	CU_ASSERT_EQUAL(caller_errors, 1);
+
+	LWGEOM *normalized = lwgeom_normalize(geoms[1]);
+	CU_ASSERT_PTR_NOT_NULL(normalized);
+	lwgeom_free(normalized);
+
+	CU_ASSERT_EQUAL(union_dbscan(geoms, 2, uf, 1, 2, &members), LW_SUCCESS);
+	CU_ASSERT_EQUAL(UF_find(uf, 0), UF_find(uf, 1));
+	CU_ASSERT_EQUAL(GEOSRelatePatternMatch("FFFFFFFFF", "*"), 2);
+	CU_ASSERT_EQUAL(caller_errors, 2);
+
+	lwgeom_request_interrupt();
+	CU_ASSERT_EQUAL(union_dbscan(geoms, 2, uf, 1, 1, NULL), LW_FAILURE);
+	CU_ASSERT_EQUAL(GEOSRelatePatternMatch("FFFFFFFFF", "*"), 2);
+	CU_ASSERT_EQUAL(caller_errors, 3);
+
+	finishGEOS();
+	UF_destroy(uf);
+	lwfree(members);
+	for (uint32_t i = 0; i < 2; i++)
+		lwgeom_free(geoms[i]);
+}
+
 void geos_cluster_suite_setup(void);
 void geos_cluster_suite_setup(void)
 {
@@ -378,6 +424,7 @@ void geos_cluster_suite_setup(void)
 	PG_ADD_TEST(suite, empty_inputs_test);
 	PG_ADD_TEST(suite, multipoint_test);
 	PG_ADD_TEST(suite, dbscan_test);
+	PG_ADD_TEST(suite, dbscan_geos_context);
 	PG_ADD_TEST(suite, dbscan_test_3612a);
 	PG_ADD_TEST(suite, dbscan_test_3612b);
 	PG_ADD_TEST(suite, dbscan_test_3612c);

@@ -44,14 +44,23 @@ struct QueryContext
 /* Utility struct to keep GEOSSTRtree and associated structures to be freed after use */
 struct STRTree
 {
-	GEOSSTRtree* tree;
-	GEOSGeometry** envelopes;
-	uint32_t* geom_ids;
+	GEOSSTRtree *tree;
+	/* Optional geometries owned by callers that index LWGEOM envelopes. */
+	GEOSGeometry **envelopes;
+	uint32_t *geom_ids;
 	uint32_t num_geoms;
 };
 
-static struct STRTree make_strtree(void **geoms, uint32_t num_geoms, uint8_t is_lwgeom);
-static void destroy_strtree(struct STRTree * tree);
+struct DBSCANIndex {
+	GEOSContextHandle_t context;
+	GEOSSTRtree *tree;
+	GEOSGeometry **envelopes;
+	GEOSGeometry *query;
+	uint32_t num_envelopes;
+	uint32_t *geom_ids;
+	bool geos_error;
+};
+
 static int combine_geometries(UNIONFIND *uf,
 			      void **geoms,
 			      uint32_t num_geoms,
@@ -59,87 +68,132 @@ static int combine_geometries(UNIONFIND *uf,
 			      uint32_t *num_clusters,
 			      uint8_t is_lwgeom);
 
-/* Make a minimal GEOSGeometry* whose Envelope covers the same 2D extent as
- * the supplied GBOX.  This is faster and uses less memory than building a
- * five-point polygon with GBOX2GEOS.
- */
-static GEOSGeometry*
-geos_envelope_surrogate(const LWGEOM* g)
-{
-	if (lwgeom_is_empty(g))
-		return GEOSGeom_createEmptyPolygon();
-
-	if (lwgeom_get_type(g) == POINTTYPE) {
-		const POINT2D* pt = getPoint2d_cp(lwgeom_as_lwpoint(g)->point, 0);
-		return make_geos_point(pt->x, pt->y);
-	} else {
-		const GBOX* box = lwgeom_get_bbox(g);
-		if (!box)
-			return NULL;
-
-		return make_geos_segment(box->xmin, box->ymin, box->xmax, box->ymax);
-	}
-}
-
-/** Make a GEOSSTRtree that stores a pointer to a variable containing
- *  the array index of the input geoms */
+/** Make an index holding the input geometries' array indices. */
 static struct STRTree
-make_strtree(void **geoms, uint32_t num_geoms, uint8_t is_lwgeom)
+make_strtree(GEOSGeometry **geoms, uint32_t num_geoms)
 {
-	struct STRTree tree;
-	tree.envelopes = 0;
-	tree.num_geoms = 0;
-	tree.geom_ids = 0;
+	struct STRTree tree = {0};
 
-	tree.tree = GEOSSTRtree_create(STRTREE_NODE_CAPACITY);
-	if (tree.tree == NULL)
-	{
+	tree.tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
+	if (!tree.tree)
 		return tree;
-	}
-	tree.geom_ids  = lwalloc(num_geoms * sizeof(uint32_t));
-	tree.num_geoms = num_geoms;
 
-	if (is_lwgeom)
+	tree.geom_ids = lwalloc(num_geoms * sizeof(uint32_t));
+	for (uint32_t i = 0; i < num_geoms; i++)
 	{
-		uint32_t i;
-		tree.envelopes = lwalloc(num_geoms * sizeof(GEOSGeometry*));
-		for (i = 0; i < num_geoms; i++)
-		{
-			tree.geom_ids[i] = i;
-			tree.envelopes[i] = geos_envelope_surrogate(geoms[i]);
-			GEOSSTRtree_insert(tree.tree, tree.envelopes[i], &(tree.geom_ids[i]));
-		}
+		tree.geom_ids[i] = i;
+		GEOSSTRtree_insert_r(lwgeom_geos_context(), tree.tree, geoms[i], &tree.geom_ids[i]);
 	}
-	else
-	{
-		uint32_t i;
-		tree.envelopes = NULL;
-		for (i = 0; i < num_geoms; i++)
-		{
-			tree.geom_ids[i] = i;
-			GEOSSTRtree_insert(tree.tree, geoms[i], &(tree.geom_ids[i]));
-		}
-	}
-
 	return tree;
 }
 
-/** Clean up STRTree after use */
 static void
-destroy_strtree(struct STRTree * tree)
+destroy_strtree(struct STRTree *tree)
 {
-	size_t i;
-	GEOSSTRtree_destroy(tree->tree);
-
+	if (tree->tree)
+		GEOSSTRtree_destroy_r(lwgeom_geos_context(), tree->tree);
 	if (tree->envelopes)
 	{
-		for (i = 0; i < tree->num_geoms; i++)
+		for (uint32_t i = 0; i < tree->num_geoms; i++)
 		{
-			GEOSGeom_destroy(tree->envelopes[i]);
+			if (tree->envelopes[i])
+				GEOSGeom_destroy_r(lwgeom_geos_context(), tree->envelopes[i]);
 		}
 		lwfree(tree->envelopes);
 	}
-	lwfree(tree->geom_ids);
+	if (tree->geom_ids)
+		lwfree(tree->geom_ids);
+}
+
+struct DBSCANIndex *
+dbscan_index_create(void)
+{
+	struct DBSCANIndex *index = lwalloc(sizeof(*index));
+	memset(index, 0, sizeof(*index));
+	return index;
+}
+
+void
+dbscan_index_destroy(struct DBSCANIndex *index)
+{
+	if (index->context)
+	{
+		if (index->tree)
+			GEOSSTRtree_destroy_r(index->context, index->tree);
+		if (index->query)
+			GEOSGeom_destroy_r(index->context, index->query);
+		for (uint32_t i = 0; i < index->num_envelopes; i++)
+			GEOSGeom_destroy_r(index->context, index->envelopes[i]);
+		GEOS_finish_r(index->context);
+	}
+	if (index->envelopes)
+		lwfree(index->envelopes);
+	if (index->geom_ids)
+		lwfree(index->geom_ids);
+	lwfree(index);
+}
+
+/* Insert and query have no status return. Capture their errors locally. */
+static void
+dbscan_index_error(const char *message, void *userdata)
+{
+	struct DBSCANIndex *index = userdata;
+	(void)message;
+	index->geos_error = true;
+}
+
+/* Two points suffice to encode the envelope. GEOS owns the sequence once
+ * GEOSGeom_createLineString_r is called, including on failure. */
+static GEOSGeometry *
+dbscan_segment(GEOSContextHandle_t ctx, double x1, double y1, double x2, double y2)
+{
+	const double xy[] = {x1, y1, x2, y2};
+	GEOSCoordSequence *seq = GEOSCoordSeq_copyFromBuffer_r(ctx, xy, 2, 0, 0);
+	return seq ? GEOSGeom_createLineString_r(ctx, seq) : NULL;
+}
+
+static GEOSGeometry *
+dbscan_envelope(GEOSContextHandle_t ctx, const LWGEOM *g)
+{
+	if (lwgeom_is_empty(g))
+		return GEOSGeom_createEmptyPolygon_r(ctx);
+
+	if (g->type == POINTTYPE)
+	{
+		const POINT2D *point = getPoint2d_cp(lwgeom_as_lwpoint(g)->point, 0);
+		return GEOSGeom_createPointFromXY_r(ctx, point->x, point->y);
+	}
+
+	const GBOX *box = lwgeom_get_bbox(g);
+	return box ? dbscan_segment(ctx, box->xmin, box->ymin, box->xmax, box->ymax) : NULL;
+}
+
+static bool
+dbscan_index_build(struct DBSCANIndex *index, LWGEOM **geoms, uint32_t num_geoms)
+{
+	index->envelopes = lwalloc(num_geoms * sizeof(*index->envelopes));
+	index->geom_ids = lwalloc(num_geoms * sizeof(*index->geom_ids));
+
+	index->context = GEOS_init_r();
+	if (!index->context)
+		return false;
+	GEOSContext_setErrorMessageHandler_r(index->context, dbscan_index_error, index);
+	index->tree = GEOSSTRtree_create_r(index->context, STRTREE_NODE_CAPACITY);
+	if (!index->tree)
+		return false;
+
+	for (uint32_t i = 0; i < num_geoms; i++)
+	{
+		GEOSGeometry *envelope = dbscan_envelope(index->context, geoms[i]);
+		if (!envelope)
+			return false;
+		index->envelopes[index->num_envelopes++] = envelope;
+		index->geom_ids[i] = i;
+		GEOSSTRtree_insert_r(index->context, index->tree, envelope, &index->geom_ids[i]);
+		if (index->geos_error)
+			return false;
+	}
+	return true;
 }
 
 static void
@@ -177,7 +231,7 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 	if (num_geoms <= 1)
 		return LW_SUCCESS;
 
-	tree = make_strtree((void**) geoms, num_geoms, LW_FALSE);
+	tree = make_strtree(geoms, num_geoms);
 	if (tree.tree == NULL)
 	{
 		destroy_strtree(&tree);
@@ -188,11 +242,11 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 	{
 		const GEOSPreparedGeometry* prep = NULL;
 
-		if (!geoms[p] || GEOSisEmpty(geoms[p]))
+		if (!geoms[p] || GEOSisEmpty_r(lwgeom_geos_context(), geoms[p]))
 			continue;
 
 		cxt.num_items_found = 0;
-		GEOSSTRtree_query(tree.tree, geoms[p], &query_accumulate, &cxt);
+		GEOSSTRtree_query_r(lwgeom_geos_context(), tree.tree, geoms[p], &query_accumulate, &cxt);
 
 		for (i = 0; i < cxt.num_items_found; i++)
 		{
@@ -200,7 +254,7 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 
 			if (p != q && UF_find(uf, p) != UF_find(uf, q))
 			{
-				int geos_type = GEOSGeomTypeId(geoms[p]);
+				int geos_type = GEOSGeomTypeId_r(lwgeom_geos_context(), geoms[p]);
 				int geos_result;
 
 				/* Don't build prepared a geometry around a Point or MultiPoint -
@@ -212,13 +266,13 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 					/* Lazy initialize prepared geometry */
 					if (prep == NULL)
 					{
-						prep = GEOSPrepare(geoms[p]);
+						prep = GEOSPrepare_r(lwgeom_geos_context(), geoms[p]);
 					}
-					geos_result = GEOSPreparedIntersects(prep, geoms[q]);
+					geos_result = GEOSPreparedIntersects_r(lwgeom_geos_context(), prep, geoms[q]);
 				}
 				else
 				{
-					geos_result = GEOSIntersects(geoms[p], geoms[q]);
+					geos_result = GEOSIntersects_r(lwgeom_geos_context(), geoms[p], geoms[q]);
 				}
 				if (geos_result > 1)
 				{
@@ -233,7 +287,7 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 		}
 
 		if (prep)
-			GEOSPreparedGeom_destroy(prep);
+			GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), prep);
 
 		if (!success)
 			break;
@@ -273,7 +327,7 @@ union_related_pairs(
 	if (num_geoms <= 1)
 		return LW_SUCCESS;
 
-	tree = make_strtree((void**) geoms, num_geoms, LW_FALSE);
+	tree = make_strtree(geoms, num_geoms);
 	if (tree.tree == NULL)
 	{
 		destroy_strtree(&tree);
@@ -284,11 +338,11 @@ union_related_pairs(
 	{
 		const GEOSPreparedGeometry* prep = NULL;
 
-		if (!geoms[p] || GEOSisEmpty(geoms[p]))
+		if (!geoms[p] || GEOSisEmpty_r(lwgeom_geos_context(), geoms[p]))
 			continue;
 
 		cxt.num_items_found = 0;
-		GEOSSTRtree_query(tree.tree, geoms[p], &query_accumulate, &cxt);
+		GEOSSTRtree_query_r(lwgeom_geos_context(), tree.tree, geoms[p], &query_accumulate, &cxt);
 
 		/*
 		 * II BI EI
@@ -305,9 +359,10 @@ union_related_pairs(
 
 				if (prep == NULL)
 				{
-					prep = GEOSPrepare(geoms[p]);
+					prep = GEOSPrepare_r(lwgeom_geos_context(), geoms[p]);
 				}
-				geos_result = GEOSPreparedRelatePattern(prep, geoms[q], matrix);
+				geos_result =
+				    GEOSPreparedRelatePattern_r(lwgeom_geos_context(), prep, geoms[q], matrix);
 
 				if (geos_result > 1)
 				{
@@ -322,7 +377,7 @@ union_related_pairs(
 		}
 
 		if (prep)
-			GEOSPreparedGeom_destroy(prep);
+			GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), prep);
 
 		if (!success)
 			break;
@@ -408,31 +463,31 @@ dbscan_distance(const LWGEOM *a, const LWGEOM *b, double eps, RECT_NODE **query)
 }
 
 static int
-dbscan_update_context(GEOSSTRtree* tree, struct QueryContext* cxt, LWGEOM** geoms, uint32_t p, double eps)
+dbscan_update_context(struct DBSCANIndex *index, struct QueryContext *cxt, LWGEOM **geoms, uint32_t p, double eps)
 {
 	cxt->num_items_found = 0;
-
-	GEOSGeometry* query_envelope;
 
 	LW_ON_INTERRUPT(return LW_FAILURE);
 
 	if (geoms[p]->type == POINTTYPE)
 	{
 		const POINT2D* pt = getPoint2d_cp(lwgeom_as_lwpoint(geoms[p])->point, 0);
-		query_envelope = make_geos_segment( pt->x - eps, pt->y - eps, pt->x + eps, pt->y + eps );
+		index->query = dbscan_segment(index->context, pt->x - eps, pt->y - eps, pt->x + eps, pt->y + eps);
 	} else {
 		const GBOX* box = lwgeom_get_bbox(geoms[p]);
-		query_envelope = make_geos_segment( box->xmin - eps, box->ymin - eps, box->xmax + eps, box->ymax + eps );
+		if (!box)
+			return LW_FAILURE;
+		index->query =
+		    dbscan_segment(index->context, box->xmin - eps, box->ymin - eps, box->xmax + eps, box->ymax + eps);
 	}
 
-	if (!query_envelope)
+	if (!index->query)
 		return LW_FAILURE;
 
-	GEOSSTRtree_query(tree, query_envelope, &query_accumulate, cxt);
-
-	GEOSGeom_destroy(query_envelope);
-
-	return LW_SUCCESS;
+	GEOSSTRtree_query_r(index->context, index->tree, index->query, &query_accumulate, cxt);
+	GEOSGeom_destroy_r(index->context, index->query);
+	index->query = NULL;
+	return index->geos_error ? LW_FAILURE : LW_SUCCESS;
 }
 
 /* Union p's cluster with q's cluster, if q is not a border point of another cluster.
@@ -465,10 +520,14 @@ union_if_available(UNIONFIND *uf, uint32_t p, uint32_t q, uint8_t *is_in_core, u
  * to avoid some distance computations altogether.
  */
 static int
-union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, double eps, uint8_t **in_a_cluster_ret)
+union_dbscan_minpoints_1(struct DBSCANIndex *index,
+			 LWGEOM **geoms,
+			 uint32_t num_geoms,
+			 UNIONFIND *uf,
+			 double eps,
+			 uint8_t **in_a_cluster_ret)
 {
 	uint32_t p, i;
-	struct STRTree tree;
 	struct QueryContext cxt =
 	{
 		.items_found = NULL,
@@ -488,12 +547,8 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 	if (num_geoms <= 1)
 		return LW_SUCCESS;
 
-	tree = make_strtree((void**) geoms, num_geoms, LW_TRUE);
-	if (tree.tree == NULL)
-	{
-		destroy_strtree(&tree);
+	if (!dbscan_index_build(index, geoms, num_geoms))
 		return LW_FAILURE;
-	}
 
 	for (p = 0; p < num_geoms; p++)
 	{
@@ -502,11 +557,11 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 		if (lwgeom_is_empty(geoms[p]))
 			continue;
 
-		rv = dbscan_update_context(tree.tree, &cxt, geoms, p, eps);
+		rv = dbscan_update_context(index, &cxt, geoms, p, eps);
 		if (rv == LW_FAILURE)
 		{
-			destroy_strtree(&tree);
-			return LW_FAILURE;
+			success = LW_FAILURE;
+			break;
 		}
 		for (i = 0; i < cxt.num_items_found; i++)
 		{
@@ -531,13 +586,13 @@ union_dbscan_minpoints_1(LWGEOM **geoms, uint32_t num_geoms, UNIONFIND *uf, doub
 	if (cxt.items_found)
 		lwfree(cxt.items_found);
 
-	destroy_strtree(&tree);
 
 	return success;
 }
 
 static int
-union_dbscan_general(LWGEOM **geoms,
+union_dbscan_general(struct DBSCANIndex *index,
+		     LWGEOM **geoms,
 		     uint32_t num_geoms,
 		     UNIONFIND *uf,
 		     double eps,
@@ -545,7 +600,6 @@ union_dbscan_general(LWGEOM **geoms,
 		     uint8_t **in_a_cluster_ret)
 {
 	uint32_t p, i;
-	struct STRTree tree;
 	struct QueryContext cxt =
 	{
 		.items_found = NULL,
@@ -571,10 +625,10 @@ union_dbscan_general(LWGEOM **geoms,
 		return LW_SUCCESS;
 	}
 
-	tree = make_strtree((void**) geoms, num_geoms, LW_TRUE);
-	if (tree.tree == NULL)
+	if (!dbscan_index_build(index, geoms, num_geoms))
 	{
-		destroy_strtree(&tree);
+		if (!in_a_cluster_ret)
+			lwfree(in_a_cluster);
 		return LW_FAILURE;
 	}
 
@@ -591,11 +645,11 @@ union_dbscan_general(LWGEOM **geoms,
 		if (lwgeom_is_empty(geoms[p]))
 			continue;
 
-		rv = dbscan_update_context(tree.tree, &cxt, geoms, p, eps);
+		rv = dbscan_update_context(index, &cxt, geoms, p, eps);
 		if (rv == LW_FAILURE)
 		{
-			destroy_strtree(&tree);
-			return LW_FAILURE;
+			success = LW_FAILURE;
+			break;
 		}
 
 		/* We didn't find enough points to do anything, even if they are all within eps. */
@@ -678,8 +732,22 @@ union_dbscan_general(LWGEOM **geoms,
 	if (cxt.items_found)
 		lwfree(cxt.items_found);
 
-	destroy_strtree(&tree);
 	return success;
+}
+
+int
+union_dbscan_with_index(struct DBSCANIndex *index,
+			LWGEOM **geoms,
+			uint32_t num_geoms,
+			UNIONFIND *uf,
+			double eps,
+			uint32_t min_points,
+			uint8_t **in_a_cluster_ret)
+{
+	if (min_points <= 1)
+		return union_dbscan_minpoints_1(index, geoms, num_geoms, uf, eps, in_a_cluster_ret);
+	else
+		return union_dbscan_general(index, geoms, num_geoms, uf, eps, min_points, in_a_cluster_ret);
 }
 
 int
@@ -690,22 +758,27 @@ union_dbscan(LWGEOM **geoms,
 	     uint32_t min_points,
 	     uint8_t **in_a_cluster_ret)
 {
-	if (min_points <= 1)
-		return union_dbscan_minpoints_1(geoms, num_geoms, uf, eps, in_a_cluster_ret);
-	else
-		return union_dbscan_general(geoms, num_geoms, uf, eps, min_points, in_a_cluster_ret);
+	struct DBSCANIndex *index = dbscan_index_create();
+	int result = union_dbscan_with_index(index, geoms, num_geoms, uf, eps, min_points, in_a_cluster_ret);
+	dbscan_index_destroy(index);
+	return result;
 }
 
 /** Takes an array of LWGEOM* and constructs an array of LWGEOM*, where each element in the constructed array is a
  *  GeometryCollection representing a set of geometries separated by no more than the specified tolerance. Caller is
  *  responsible for freeing the input array, but not the LWGEOM* items inside it. */
 int
-cluster_within_distance(LWGEOM** geoms, uint32_t num_geoms, double tolerance, LWGEOM*** clusterGeoms, uint32_t* num_clusters)
+cluster_within_distance_with_index(struct DBSCANIndex *index,
+				   LWGEOM **geoms,
+				   uint32_t num_geoms,
+				   double tolerance,
+				   LWGEOM ***clusterGeoms,
+				   uint32_t *num_clusters)
 {
 	int cluster_success;
 	UNIONFIND* uf = UF_create(num_geoms);
 
-	if (union_dbscan(geoms, num_geoms, uf, tolerance, 1, NULL) == LW_FAILURE)
+	if (union_dbscan_with_index(index, geoms, num_geoms, uf, tolerance, 1, NULL) == LW_FAILURE)
 	{
 		UF_destroy(uf);
 		return LW_FAILURE;
@@ -716,6 +789,18 @@ cluster_within_distance(LWGEOM** geoms, uint32_t num_geoms, double tolerance, LW
 	return cluster_success;
 }
 
+int
+cluster_within_distance(LWGEOM **geoms,
+			uint32_t num_geoms,
+			double tolerance,
+			LWGEOM ***clusterGeoms,
+			uint32_t *num_clusters)
+{
+	struct DBSCANIndex *index = dbscan_index_create();
+	int result = cluster_within_distance_with_index(index, geoms, num_geoms, tolerance, clusterGeoms, num_clusters);
+	dbscan_index_destroy(index);
+	return result;
+}
 /* The tree indexes geocentric X/Y envelopes. Check Z before calculating
  * distances. An ellipsoid's smallest metric factor is b²/a for an oblate
  * spheroid (a²/b for a prolate one), and a unit chord is no longer than its
@@ -731,7 +816,7 @@ union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHER
 	double expansion = tolerance / (min_axis * (min_axis / max_axis)) + FP_TOLERANCE;
 	int result = LW_FAILURE;
 
-	tree.tree = GEOSSTRtree_create(STRTREE_NODE_CAPACITY);
+	tree.tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
 	if (!tree.tree)
 		goto cleanup;
 
@@ -752,7 +837,7 @@ union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHER
 		tree.envelopes[i] = make_geos_segment(box->xmin, box->ymin, box->xmax, box->ymax);
 		if (!tree.envelopes[i])
 			goto cleanup;
-		GEOSSTRtree_insert(tree.tree, tree.envelopes[i], &tree.geom_ids[i]);
+		GEOSSTRtree_insert_r(lwgeom_geos_context(), tree.tree, tree.envelopes[i], &tree.geom_ids[i]);
 	}
 
 	for (uint32_t i = 0; i < count && uf->num_clusters > 1; i++)
@@ -769,8 +854,8 @@ union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHER
 		if (!envelope)
 			goto cleanup;
 		query.num_items_found = 0;
-		GEOSSTRtree_query(tree.tree, envelope, query_accumulate, &query);
-		GEOSGeom_destroy(envelope);
+		GEOSSTRtree_query_r(lwgeom_geos_context(), tree.tree, envelope, query_accumulate, &query);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), envelope);
 		for (uint32_t j = 0; j < query.num_items_found; j++)
 		{
 			uint32_t other = *(uint32_t *)query.items_found[j];
@@ -855,9 +940,12 @@ combine_geometries(UNIONFIND *uf,
 			}
 			else
 			{
-				int srid = GEOSGetSRID(((GEOSGeometry**) geoms_in_cluster)[0]);
-				GEOSGeometry* combined = GEOSGeom_createCollection(GEOS_GEOMETRYCOLLECTION, (GEOSGeometry**) geoms_in_cluster, j);
-				GEOSSetSRID(combined, srid);
+				int srid = GEOSGetSRID_r(lwgeom_geos_context(), ((GEOSGeometry **)geoms_in_cluster)[0]);
+				GEOSGeometry *combined = GEOSGeom_createCollection_r(lwgeom_geos_context(),
+										     GEOS_GEOMETRYCOLLECTION,
+										     (GEOSGeometry **)geoms_in_cluster,
+										     j);
+				GEOSSetSRID_r(lwgeom_geos_context(), combined, srid);
 				(*clusterGeoms)[k++] = combined;
 			}
 			j = 0;

@@ -110,16 +110,16 @@ lwgeom_extract_unique_endpoints(const LWGEOM* lwg)
 
 	/* UnaryUnion to remove duplicates */
 	/* TODO: do it all within pgis using indices */
-	gepu = GEOSUnaryUnion(gepall);
+	gepu = GEOSUnaryUnion_r(lwgeom_geos_context(), gepall);
 	if ( ! gepu ) {
-		GEOSGeom_destroy(gepall);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gepall);
 		lwerror("GEOSUnaryUnion: %s", lwgeom_geos_errmsg);
 		return NULL;
 	}
-	GEOSGeom_destroy(gepall);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), gepall);
 
 	ret = GEOS2LWGEOM(gepu, FLAGS_GET_Z(lwg->flags));
-	GEOSGeom_destroy(gepu);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), gepu);
 	if ( ! ret ) {
 		lwerror("Error during GEOS2LWGEOM");
 		return NULL;
@@ -143,7 +143,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 		return NULL;
 	}
 
-	initGEOS(lwgeom_geos_error, lwgeom_geos_error);
+	lwgeom_geos_init(lwgeom_geos_error);
 	g1 = LWGEOM2GEOS(lwgeom_in, 1);
 	if ( ! g1 ) {
 		lwerror("LWGEOM2GEOS: %s", lwgeom_geos_errmsg);
@@ -152,13 +152,13 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 
 	ep = lwgeom_extract_unique_endpoints(lwgeom_in);
 	if ( ! ep ) {
-		GEOSGeom_destroy(g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		lwerror("Error extracting unique endpoints from input");
 		return NULL;
 	}
 
-	gn = GEOSNode(g1);
-	GEOSGeom_destroy(g1);
+	gn = GEOSNode_r(lwgeom_geos_context(), g1);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	if ( ! gn ) {
 		lwgeom_free(ep);
 		lwerror("GEOSNode: %s", lwgeom_geos_errmsg);
@@ -166,11 +166,11 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	}
 	LWDEBUGGEOS(1, gn, "Noded");
 
-	nl = GEOSGetNumGeometries(gn);
+	nl = GEOSGetNumGeometries_r(lwgeom_geos_context(), gn);
 	if ( nl > 1 )
 	{
-		gm = GEOSLineMerge(gn);
-		GEOSGeom_destroy(gn);
+		gm = GEOSLineMerge_r(lwgeom_geos_context(), gn);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gn);
 		if ( ! gm ) {
 			lwgeom_free(ep);
 			lwerror("GEOSLineMerge: %s", lwgeom_geos_errmsg);
@@ -180,7 +180,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 		gn = gm;
 
 		lines = GEOS2LWGEOM(gn, FLAGS_GET_Z(lwgeom_in->flags));
-		GEOSGeom_destroy(gn);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gn);
 		if ( ! lines ) {
 			lwgeom_free(ep);
 			lwerror("Error during GEOS2LWGEOM");
@@ -189,9 +189,9 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	}
 	else if ( nl == 1 )
 	{
-		const GEOSGeometry *gc = GEOSGetGeometryN(gn, 0);
+		const GEOSGeometry *gc = GEOSGetGeometryN_r(lwgeom_geos_context(), gn, 0);
 		lines = GEOS2LWGEOM(gc, FLAGS_GET_Z(lwgeom_in->flags));
-		GEOSGeom_destroy(gn);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gn);
 		if ( ! lines ) {
 			lwgeom_free(ep);
 			lwerror("Error during GEOS2LWGEOM");
@@ -202,7 +202,7 @@ lwgeom_node(const LWGEOM* lwgeom_in)
 	{
 		/* No geometries, don't bother with re-adding endpoints */
 		lines = GEOS2LWGEOM(gn, FLAGS_GET_Z(lwgeom_in->flags));
-		GEOSGeom_destroy(gn);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gn);
 		if ( ! lines ) {
 			lwgeom_free(ep);
 			lwerror("Error during GEOS2LWGEOM");

@@ -185,7 +185,7 @@ static void test_lwgeom_wrapx(void)
 static int
 clean_geos_wrapx_suite(void)
 {
-	finishGEOS();
+	lwgeom_geos_finish();
 	return 0;
 }
 

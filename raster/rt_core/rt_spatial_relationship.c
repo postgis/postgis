@@ -204,7 +204,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 		return ES_ERROR;
 	}
 
-	initGEOS(rtinfo, lwgeom_geos_error);
+	lwgeom_geos_init(rtinfo);
 
 	/* get LWMPOLY of each band */
 	if (rt_raster_surface(rast1, nband1, &surface1) != ES_NONE)
@@ -255,30 +255,30 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	switch (testtype)
 	{
 	case GSR_OVERLAPS:
-		rtn = GEOSOverlaps(geom1, geom2);
+		rtn = GEOSOverlaps_r(lwgeom_geos_context(), geom1, geom2);
 		break;
 	case GSR_TOUCHES:
-		rtn = GEOSTouches(geom1, geom2);
+		rtn = GEOSTouches_r(lwgeom_geos_context(), geom1, geom2);
 		break;
 	case GSR_CONTAINS:
-		rtn = GEOSContains(geom1, geom2);
+		rtn = GEOSContains_r(lwgeom_geos_context(), geom1, geom2);
 		break;
 	case GSR_CONTAINSPROPERLY:
-		rtn = GEOSRelatePattern(geom1, geom2, "T**FF*FF*");
+		rtn = GEOSRelatePattern_r(lwgeom_geos_context(), geom1, geom2, "T**FF*FF*");
 		break;
 	case GSR_COVERS:
-		rtn = GEOSRelatePattern(geom1, geom2, "******FF*");
+		rtn = GEOSRelatePattern_r(lwgeom_geos_context(), geom1, geom2, "******FF*");
 		break;
 	case GSR_COVEREDBY:
-		rtn = GEOSRelatePattern(geom1, geom2, "**F**F***");
+		rtn = GEOSRelatePattern_r(lwgeom_geos_context(), geom1, geom2, "**F**F***");
 		break;
 	default:
 		rterror("rt_raster_geos_spatial_relationship: Unknown or unsupported GEOS spatial relationship test");
 		flag = -1;
 		break;
 	}
-	GEOSGeom_destroy(geom1);
-	GEOSGeom_destroy(geom2);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geom1);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geom2);
 
 	/* something happened in the spatial relationship test */
 	if (rtn == 2)
@@ -1097,7 +1097,7 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2, i
 	{
 		int rtn;
 
-		initGEOS(rtinfo, lwgeom_geos_error);
+		lwgeom_geos_init(rtinfo);
 
 		rtn = 1;
 
@@ -1114,14 +1114,14 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2, i
 
 		if ((rt_raster_get_convex_hull(rast2, &(hull[1])) != ES_NONE) || !hull[1])
 		{
-			GEOSGeom_destroy(ghull[0]);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ghull[0]);
 			lwgeom_free(hull[0]);
 			break;
 		}
 		ghull[1] = (GEOSGeometry *)LWGEOM2GEOS(hull[1], 0);
 		if (!ghull[0])
 		{
-			GEOSGeom_destroy(ghull[0]);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ghull[0]);
 			lwgeom_free(hull[1]);
 			lwgeom_free(hull[0]);
 			break;
@@ -1129,19 +1129,19 @@ rt_raster_intersects(rt_raster rast1, int nband1, rt_raster rast2, int nband2, i
 
 		/* test to see if raster within the other */
 		within = 0;
-		if (GEOSWithin(ghull[0], ghull[1]) == 1)
+		if (GEOSWithin_r(lwgeom_geos_context(), ghull[0], ghull[1]) == 1)
 			within = -1;
-		else if (GEOSWithin(ghull[1], ghull[0]) == 1)
+		else if (GEOSWithin_r(lwgeom_geos_context(), ghull[1], ghull[0]) == 1)
 			within = 1;
 
 		if (within != 0)
 			rtn = 1;
 		else
-			rtn = GEOSIntersects(ghull[0], ghull[1]);
+			rtn = GEOSIntersects_r(lwgeom_geos_context(), ghull[0], ghull[1]);
 
 		for (i = 0; i < 2; i++)
 		{
-			GEOSGeom_destroy(ghull[i]);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ghull[i]);
 			lwgeom_free(hull[i]);
 		}
 
@@ -1414,7 +1414,7 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 
 	/* Prepare for GEOS call */
 	/* Initialize GEOS to handle notices and errors */
-	initGEOS(rtinfo, lwgeom_geos_error);
+	lwgeom_geos_init(rtinfo);
 
 	/* Convert the PostGIS LWGEOM into a GEOS-compatible geometry */
 	/* Note: lwgeom_to_geos is a common function within PostGIS for this task */
@@ -1427,11 +1427,18 @@ rt_raster_intersection_fractions(const rt_raster rast_in, const LWGEOM *geom)
 	}
 
 	/* Call the core GEOS function */
-	geos_result = GEOSGridIntersectionFractions(
-	    geos_geom, rast_env.MinX, rast_env.MinY, rast_env.MaxX, rast_env.MaxY, width, height, geos_fractions);
+	geos_result = GEOSGridIntersectionFractions_r(lwgeom_geos_context(),
+						      geos_geom,
+						      rast_env.MinX,
+						      rast_env.MinY,
+						      rast_env.MaxX,
+						      rast_env.MaxY,
+						      width,
+						      height,
+						      geos_fractions);
 
 	/* The GEOS geometry is no longer needed after this call, so we can clean it up */
-	GEOSGeom_destroy(geos_geom);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_geom);
 
 	/* Check if the GEOS function executed successfully (it returns 1 on success) */
 	if (geos_result != 1)

@@ -306,7 +306,7 @@ lwgeom_make_valid_params(LWGEOM* lwgeom_in, char* make_valid_params)
 	 *          otherwise (adding only duplicates of existing points)
 	 */
 
-	initGEOS(lwgeom_geos_error, lwgeom_geos_error);
+	lwgeom_geos_init(lwgeom_geos_error);
 
 	lwgeom_out = lwgeom_make_geos_friendly(lwgeom_in);
 	if (!lwgeom_out) lwerror("Could not make a geos friendly geometry out of input");
@@ -328,7 +328,7 @@ lwgeom_make_valid_params(LWGEOM* lwgeom_in, char* make_valid_params)
 	}
 
 	if (!make_valid_params) {
-		geosout = GEOSMakeValid(geosgeom);
+		geosout = GEOSMakeValid_r(lwgeom_geos_context(), geosgeom);
 	}
 	else {
 		/*
@@ -343,43 +343,45 @@ lwgeom_make_valid_params(LWGEOM* lwgeom_in, char* make_valid_params)
 		param_list_text[OPTION_LIST_SIZE-1] = '\0'; /* ensure null-termination */
 		memset(param_list, 0, sizeof(param_list));
 		option_list_parse(param_list_text, param_list);
-		GEOSMakeValidParams *params = GEOSMakeValidParams_create();
+		GEOSMakeValidParams *params = GEOSMakeValidParams_create_r(lwgeom_geos_context());
 		value = option_list_search(param_list, "method");
 		if (value) {
 			if (strcasecmp(value, "linework") == 0) {
-				GEOSMakeValidParams_setMethod(params, GEOS_MAKE_VALID_LINEWORK);
+				GEOSMakeValidParams_setMethod_r(
+				    lwgeom_geos_context(), params, GEOS_MAKE_VALID_LINEWORK);
 			}
 			else if (strcasecmp(value, "structure") == 0) {
-				GEOSMakeValidParams_setMethod(params, GEOS_MAKE_VALID_STRUCTURE);
+				GEOSMakeValidParams_setMethod_r(
+				    lwgeom_geos_context(), params, GEOS_MAKE_VALID_STRUCTURE);
 			}
 			else
 			{
-				GEOSMakeValidParams_destroy(params);
+				GEOSMakeValidParams_destroy_r(lwgeom_geos_context(), params);
 				lwerror("Unsupported value for 'method', '%s'. Use 'linework' or 'structure'.", value);
 			}
 		}
 		value = option_list_search(param_list, "keepcollapsed");
 		if (value) {
 			if (strcasecmp(value, "true") == 0) {
-				GEOSMakeValidParams_setKeepCollapsed(params, 1);
+				GEOSMakeValidParams_setKeepCollapsed_r(lwgeom_geos_context(), params, 1);
 			}
 			else if (strcasecmp(value, "false") == 0) {
-				GEOSMakeValidParams_setKeepCollapsed(params, 0);
+				GEOSMakeValidParams_setKeepCollapsed_r(lwgeom_geos_context(), params, 0);
 			}
 			else
 			{
-				GEOSMakeValidParams_destroy(params);
+				GEOSMakeValidParams_destroy_r(lwgeom_geos_context(), params);
 				lwerror("Unsupported value for 'keepcollapsed', '%s'. Use 'true' or 'false'", value);
 			}
 		}
-		geosout = GEOSMakeValidWithParams(geosgeom, params);
-		GEOSMakeValidParams_destroy(params);
+		geosout = GEOSMakeValidWithParams_r(lwgeom_geos_context(), geosgeom, params);
+		GEOSMakeValidParams_destroy_r(lwgeom_geos_context(), params);
 	}
-	GEOSGeom_destroy(geosgeom);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geosgeom);
 	if (!geosout) return NULL;
 
 	lwgeom_out = GEOS2LWGEOM(geosout, is3d);
-	GEOSGeom_destroy(geosout);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), geosout);
 
 	if (lwgeom_is_collection(lwgeom_in) && !lwgeom_is_collection(lwgeom_out))
 	{

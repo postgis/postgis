@@ -2332,7 +2332,7 @@ test_lwt_GetFaceContainingPoint_robust(void)
 static int
 topo_suite_init(void)
 {
-	initGEOS(lwnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwnotice);
 	return 0;
 }
 

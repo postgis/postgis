@@ -19,9 +19,9 @@
  **********************************************************************
  *
  * Copyright (C) 2011  OpenGeo.org
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include "postgres.h"
 #include "fmgr.h"
@@ -52,6 +52,20 @@ PG_MODULE_MAGIC_EXT(
 PG_MODULE_MAGIC;
 #endif
 
+static GEOSInterruptCallback *prev_geos_interrupt_callback = NULL;
+static bool pg_geos_interrupt_requested = false;
+static bool in_prev_geos_interrupt_callback = false;
+
+static void
+call_prev_geos_interrupt_callback(void)
+{
+	if (prev_geos_interrupt_callback && !in_prev_geos_interrupt_callback)
+	{
+		in_prev_geos_interrupt_callback = true;
+		prev_geos_interrupt_callback();
+		in_prev_geos_interrupt_callback = false;
+	}
+}
 
 static void interrupt_geos_callback(void)
 {
@@ -68,11 +82,26 @@ static void interrupt_geos_callback(void)
 	 */
 	if (QueryCancelPending || ProcDiePending)
 	{
+		/*
+		 * Run any chained callback first so PostgreSQL's cancel request
+		 * still takes effect if the previous callback clears its own flag.
+		 */
+		call_prev_geos_interrupt_callback();
+		pg_geos_interrupt_requested = true;
 		GEOS_interruptRequest();
 	}
 	else
 	{
-		GEOS_interruptCancel();
+		/*
+		 * Only cancel an interrupt request that PostGIS itself raised so
+		 * another extension's active GEOS_interruptRequest() stays armed.
+		 */
+		if (pg_geos_interrupt_requested)
+		{
+			pg_geos_interrupt_requested = false;
+			GEOS_interruptCancel();
+		}
+		call_prev_geos_interrupt_callback();
 	}
 }
 
@@ -151,10 +180,15 @@ void
 _PG_init(void)
 {
 	/*
-	 * Hook up interrupt checking to call back here
-	 * and examine the PgSQL interrupt state variables
+	 * Check PostgreSQL's interrupt flags using the backend-wide hook,
+	 * chaining any previously installed callback.
+	 * In GEOS 3.14 and 3.15 a nested call with its own interrupt callback
+	 * clears the caller's thread callback on return. This can happen when
+	 * another extension calls PostGIS via SPI from a GEOS progress hook.
 	 */
-	GEOS_interruptRegisterCallback(interrupt_geos_callback);
+	GEOSInterruptCallback *prev = GEOS_interruptRegisterCallback(interrupt_geos_callback);
+	if (prev != interrupt_geos_callback)
+		prev_geos_interrupt_callback = prev;
 	lwgeom_register_interrupt_callback(interrupt_liblwgeom_callback);
 #ifdef HAVE_LIBPROTOBUF
 	lwgeom_wagyu_interruptRegisterCallback(interrupt_wagyu_callback);
@@ -177,5 +211,13 @@ void _PG_fini(void);
 void
 _PG_fini(void)
 {
+	GEOSInterruptCallback *current = GEOS_interruptRegisterCallback(NULL);
+	if (current == interrupt_geos_callback)
+		GEOS_interruptRegisterCallback(prev_geos_interrupt_callback);
+	else
+		GEOS_interruptRegisterCallback(current);
+	prev_geos_interrupt_callback = NULL;
+	pg_geos_interrupt_requested = false;
+	in_prev_geos_interrupt_callback = false;
 	elog(NOTICE, "Goodbye from PostGIS %s", POSTGIS_VERSION);
 }

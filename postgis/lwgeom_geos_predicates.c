@@ -210,7 +210,7 @@ ST_Intersects(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom)
@@ -218,8 +218,8 @@ ST_Intersects(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = prep_cache->gcache.argnum == 1 ? POSTGIS2GEOS(geom2) : POSTGIS2GEOS(geom1);
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedIntersects(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedIntersects_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -230,12 +230,12 @@ ST_Intersects(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSIntersects(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSIntersects_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -283,7 +283,7 @@ ST_Equals(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(true);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
@@ -291,12 +291,12 @@ ST_Equals(PG_FUNCTION_ARGS)
 	g2 = POSTGIS2GEOS(geom2);
 	if (!g2)
 	{
-		GEOSGeom_destroy(g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 	}
-	result = GEOSEquals(g1, g2);
-	GEOSGeom_destroy(g1);
-	GEOSGeom_destroy(g2);
+	result = GEOSEquals_r(lwgeom_geos_context(), g1, g2);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 
 	if (result == 2)
 		HANDLE_GEOS_ERROR("GEOSEquals");
@@ -334,7 +334,7 @@ touches(PG_FUNCTION_ARGS)
 		}
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom)
@@ -342,8 +342,8 @@ touches(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = prep_cache->gcache.argnum == 1 ? POSTGIS2GEOS(geom2) : POSTGIS2GEOS(geom1);
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedTouches(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedTouches_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -354,12 +354,12 @@ touches(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSTouches(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSTouches_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -414,7 +414,7 @@ disjoint(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(!pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom)
@@ -422,8 +422,8 @@ disjoint(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = prep_cache->gcache.argnum == 1 ? POSTGIS2GEOS(geom2) : POSTGIS2GEOS(geom1);
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedDisjoint(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedDisjoint_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -434,12 +434,12 @@ disjoint(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSDisjoint(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSDisjoint_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -481,7 +481,7 @@ overlaps(PG_FUNCTION_ARGS)
 		}
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom)
@@ -489,8 +489,8 @@ overlaps(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = prep_cache->gcache.argnum == 1 ? POSTGIS2GEOS(geom2) : POSTGIS2GEOS(geom1);
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedOverlaps(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedOverlaps_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -501,12 +501,12 @@ overlaps(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSOverlaps(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSOverlaps_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -548,7 +548,7 @@ crosses(PG_FUNCTION_ARGS)
 		}
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom)
@@ -556,8 +556,8 @@ crosses(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = prep_cache->gcache.argnum == 1 ? POSTGIS2GEOS(geom2) : POSTGIS2GEOS(geom1);
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedCrosses(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedCrosses_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -568,12 +568,12 @@ crosses(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSCrosses(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSCrosses_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -627,7 +627,7 @@ contains(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, NULL);
 	if (prep_cache && prep_cache->prepared_geom && prep_cache->gcache.argnum == 1)
@@ -636,8 +636,8 @@ contains(PG_FUNCTION_ARGS)
 		if (!g1)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
 
-		result = GEOSPreparedContains(prep_cache->prepared_geom, g1);
-		GEOSGeom_destroy(g1);
+		result = GEOSPreparedContains_r(lwgeom_geos_context(), prep_cache->prepared_geom, g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	}
 	else
 	{
@@ -648,11 +648,11 @@ contains(PG_FUNCTION_ARGS)
 		if (!g2)
 		{
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		}
-		result = GEOSContains(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSContains_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -706,7 +706,7 @@ within(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, NULL, shared_geom2);
 	if (prep_cache && prep_cache->prepared_geom && prep_cache->gcache.argnum == 2)
@@ -715,8 +715,8 @@ within(PG_FUNCTION_ARGS)
 		if (!g1)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
 
-		result = GEOSPreparedContains(prep_cache->prepared_geom, g1);
-		GEOSGeom_destroy(g1);
+		result = GEOSPreparedContains_r(lwgeom_geos_context(), prep_cache->prepared_geom, g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	}
 	else
 	{
@@ -727,11 +727,11 @@ within(PG_FUNCTION_ARGS)
 		if (!g2)
 		{
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		}
-		result = GEOSWithin(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSWithin_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -771,7 +771,7 @@ containsproperly(PG_FUNCTION_ARGS)
 			PG_RETURN_BOOL(false);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, 0);
 	if (prep_cache && prep_cache->prepared_geom && prep_cache->gcache.argnum == 1)
@@ -779,8 +779,8 @@ containsproperly(PG_FUNCTION_ARGS)
 		GEOSGeometry *g = POSTGIS2GEOS(geom2);
 		if (!g)
 			HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
-		result = GEOSPreparedContainsProperly(prep_cache->prepared_geom, g);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedContainsProperly_r(lwgeom_geos_context(), prep_cache->prepared_geom, g);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 	{
@@ -791,12 +791,12 @@ containsproperly(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSRelatePattern(g1, g2, "T**FF*FF*");
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSRelatePattern_r(lwgeom_geos_context(), g1, g2, "T**FF*FF*");
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -852,7 +852,7 @@ covers(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, 0);
 	if (prep_cache && prep_cache->prepared_geom && prep_cache->gcache.argnum == 1)
@@ -860,8 +860,8 @@ covers(PG_FUNCTION_ARGS)
 		GEOSGeometry *g1 = POSTGIS2GEOS(geom2);
 		if (!g1)
 			HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
-		result = GEOSPreparedCovers(prep_cache->prepared_geom, g1);
-		GEOSGeom_destroy(g1);
+		result = GEOSPreparedCovers_r(lwgeom_geos_context(), prep_cache->prepared_geom, g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	}
 	else
 	{
@@ -873,12 +873,12 @@ covers(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
-		result = GEOSRelatePattern(g1, g2, "******FF*");
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSRelatePattern_r(lwgeom_geos_context(), g1, g2, "******FF*");
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -935,7 +935,7 @@ coveredby(PG_FUNCTION_ARGS)
 		PG_RETURN_BOOL(pip_result);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, 0);
 	if (prep_cache && prep_cache->prepared_geom && prep_cache->gcache.argnum == 2)
@@ -943,8 +943,8 @@ coveredby(PG_FUNCTION_ARGS)
 		GEOSGeometry *g1 = POSTGIS2GEOS(geom2);
 		if (!g1)
 			HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
-		result = GEOSPreparedCovers(prep_cache->prepared_geom, g1);
-		GEOSGeom_destroy(g1);
+		result = GEOSPreparedCovers_r(lwgeom_geos_context(), prep_cache->prepared_geom, g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 	}
 	else
 	{
@@ -956,13 +956,13 @@ coveredby(PG_FUNCTION_ARGS)
 		g2 = POSTGIS2GEOS(geom2);
 		if (!g2)
 		{
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 		}
 
-		result = GEOSCoveredBy(g1, g2);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSCoveredBy_r(lwgeom_geos_context(), g1, g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -1031,7 +1031,7 @@ pgis_relate_pattern(FunctionCallInfo fcinfo, char *im, const char *funcname, boo
 			PG_RETURN_BOOL(false);
 	}
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 #if POSTGIS_GEOS_VERSION >= 31300
 	prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
@@ -1050,8 +1050,8 @@ pgis_relate_pattern(FunctionCallInfo fcinfo, char *im, const char *funcname, boo
 
 		if (!g)
 			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-		result = GEOSPreparedRelatePattern(prep_cache->prepared_geom, g, im);
-		GEOSGeom_destroy(g);
+		result = GEOSPreparedRelatePattern_r(lwgeom_geos_context(), prep_cache->prepared_geom, g, im);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	}
 	else
 #endif
@@ -1064,11 +1064,11 @@ pgis_relate_pattern(FunctionCallInfo fcinfo, char *im, const char *funcname, boo
 		if (!g2)
 		{
 			HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
-			GEOSGeom_destroy(g1);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		}
-		result = GEOSRelatePattern(g1, g2, im);
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		result = GEOSRelatePattern_r(lwgeom_geos_context(), g1, g2, im);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 	}
 
 	if (result == 2)
@@ -1133,7 +1133,7 @@ relate_full(PG_FUNCTION_ARGS)
 	if (PG_NARGS() > 2)
 		bnr = PG_GETARG_INT32(2);
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	lwgeom_geos_init(lwpgnotice);
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
@@ -1141,26 +1141,26 @@ relate_full(PG_FUNCTION_ARGS)
 	g2 = POSTGIS2GEOS(geom2);
 	if (!g2)
 	{
-		GEOSGeom_destroy(g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
 	}
 
 	POSTGIS_DEBUG(3, "constructed geometries ");
 
-	POSTGIS_DEBUGF(3, "%s", GEOSGeomToWKT(g1));
-	POSTGIS_DEBUGF(3, "%s", GEOSGeomToWKT(g2));
+	POSTGIS_DEBUGF(3, "%s", GEOSGeomToWKT_r(lwgeom_geos_context(), g1));
+	POSTGIS_DEBUGF(3, "%s", GEOSGeomToWKT_r(lwgeom_geos_context(), g2));
 
-	relate_str = GEOSRelateBoundaryNodeRule(g1, g2, bnr);
+	relate_str = GEOSRelateBoundaryNodeRule_r(lwgeom_geos_context(), g1, g2, bnr);
 	if (!relate_str)
 	{
-		GEOSGeom_destroy(g1);
-		GEOSGeom_destroy(g2);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 		HANDLE_GEOS_ERROR("GEOSRelate");
 	}
 	result = cstring_to_text(relate_str);
-	GEOSFree(relate_str);
-	GEOSGeom_destroy(g1);
-	GEOSGeom_destroy(g2);
+	GEOSFree_r(lwgeom_geos_context(), relate_str);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);
@@ -1220,7 +1220,7 @@ LWGEOM_dwithin(PG_FUNCTION_ARGS)
 	 */
 	if (use_prepared)
 	{
-		initGEOS(lwpgnotice, lwgeom_geos_error);
+		lwgeom_geos_init(lwpgnotice);
 		prep_cache = GetPrepGeomCache(fcinfo, shared_geom1, shared_geom2);
 		if (prep_cache && prep_cache->prepared_geom)
 		{
@@ -1232,10 +1232,11 @@ LWGEOM_dwithin(PG_FUNCTION_ARGS)
 
 			if (!g)
 				HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
-			is_dwithin = GEOSPreparedDistanceWithin(prep_cache->prepared_geom, g, tolerance);
+			is_dwithin = GEOSPreparedDistanceWithin_r(
+			    lwgeom_geos_context(), prep_cache->prepared_geom, g, tolerance);
 			if (is_dwithin == 2)
 				HANDLE_GEOS_ERROR("GEOSPreparedDistanceWithin");
-			GEOSGeom_destroy(g);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 		}
 	}
 

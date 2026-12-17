@@ -25,45 +25,50 @@
 
 #include "postgres.h"
 #include "fmgr.h"
-#include "funcapi.h"
 #include "utils/builtins.h"
 
 #include "../postgis_config.h"
 #include "lwgeom_geos.h"
 #include "lwgeom_pg.h"
 
-#include <string.h>
-#include <assert.h>
+#define RELATE_MATCH_ERROR_SIZE 256
 
-/* #define POSTGIS_DEBUG_LEVEL 4 */
+/* GEOS calls this before returning its error sentinel. Report the SQL error
+ * after releasing the context, outside the GEOS stack. */
+static void
+relate_match_error(const char *message, void *userdata)
+{ strlcpy(userdata, message, RELATE_MATCH_ERROR_SIZE); }
 
 Datum ST_RelateMatch(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_RelateMatch);
-Datum ST_RelateMatch(PG_FUNCTION_ARGS)
+Datum
+ST_RelateMatch(PG_FUNCTION_ARGS)
 {
-	char *mat, *pat;
-	text *mat_text, *pat_text;
+	text *mat_text = PG_GETARG_TEXT_PP(0);
+	text *pat_text = PG_GETARG_TEXT_PP(1);
+	char *mat = text_to_cstring(mat_text);
+	char *pat = text_to_cstring(pat_text);
+	char error[RELATE_MATCH_ERROR_SIZE] = "";
+	GEOSContextHandle_t ctx = GEOS_init_r();
 	int result;
 
-	/* Read the arguments */
-        mat_text = (PG_GETARG_TEXT_P(0));
-        pat_text = (PG_GETARG_TEXT_P(1));
+	if (!ctx)
+		elog(ERROR, "Could not initialize GEOS context");
 
-        /* Convert from text to cstring */
-        mat = text_to_cstring(mat_text);
-        pat = text_to_cstring(pat_text);
+	GEOSContext_setErrorMessageHandler_r(ctx, relate_match_error, error);
+	result = GEOSRelatePatternMatch_r(ctx, mat, pat);
+	GEOS_finish_r(ctx);
 
-	initGEOS(lwpgnotice, lwgeom_geos_error);
+	pfree(mat);
+	pfree(pat);
+	PG_FREE_IF_COPY(mat_text, 0);
+	PG_FREE_IF_COPY(pat_text, 1);
 
-	result = GEOSRelatePatternMatch(mat, pat);
 	if (result == 2)
 	{
-		lwfree(mat); lwfree(pat);
-		lwpgerror("GEOSRelatePatternMatch: %s", lwgeom_geos_errmsg);
+		lwpgerror("GEOSRelatePatternMatch: %s", error);
 		PG_RETURN_NULL();
 	}
 
-	lwfree(mat); lwfree(pat);
 	PG_RETURN_BOOL(result);
 }
-

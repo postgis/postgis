@@ -104,7 +104,7 @@ test_lwgeom_make_simple(void)
 static int
 clean_geos_node_suite(void)
 {
-	finishGEOS();
+	lwgeom_geos_finish();
 	return 0;
 }
 
