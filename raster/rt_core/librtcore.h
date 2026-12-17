@@ -2328,6 +2328,8 @@ uint16_t rt_util_float_to_float16(float value);
 
 float rt_util_float16_to_float(uint16_t value);
 
+rt_errorstate rt_util_clamp_nodata(rt_pixtype pixtype, double val, double *out);
+
 int rt_util_dbl_trunc_warning(double initialvalue,
 			      int32_t checkvalint,
 			      uint32_t checkvaluint,

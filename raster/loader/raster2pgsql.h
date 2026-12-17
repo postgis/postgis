@@ -40,6 +40,7 @@
 #include <string.h>
 
 #include "librtcore.h"
+#include "gdalwarper.h"
 
 #include "../../postgis_config.h"
 #include "../raster_config.h"
@@ -94,6 +95,7 @@ typedef struct raster_loader_config {
 	uint32_t overview_count;
 	int *overview;
 	char **overview_table;
+	GDALResampleAlg overview_resampling;
 
 	/* case-sensitive of identifiers, 1 = yes, 0 = no (default) */
 	int quoteident;

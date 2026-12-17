@@ -1,0 +1,26 @@
+<VRTDataset rasterXSize="8" rasterYSize="8">
+  <GeoTransform>  0.0000000000000000e+00,  1.0000000000000000e+00,  0.0000000000000000e+00,  0.0000000000000000e+00,  0.0000000000000000e+00, -1.0000000000000000e+00</GeoTransform>
+  <Metadata domain="IMAGE_STRUCTURE">
+    <MDI key="INTERLEAVE">PIXEL</MDI>
+  </Metadata>
+  <VRTRasterBand dataType="Float32" band="1">
+    <NoDataValue>-9999</NoDataValue>
+    <ColorInterp>Gray</ColorInterp>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">OverviewMixedNoDataSrc.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SourceProperties RasterXSize="8" RasterYSize="8" DataType="Float32" BlockXSize="8" BlockYSize="8" />
+      <SrcRect xOff="0" yOff="0" xSize="8" ySize="8" />
+      <DstRect xOff="0" yOff="0" xSize="8" ySize="8" />
+    </SimpleSource>
+  </VRTRasterBand>
+  <VRTRasterBand dataType="Float32" band="2">
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">OverviewMixedNoDataSrc.tif</SourceFilename>
+      <SourceBand>2</SourceBand>
+      <SourceProperties RasterXSize="8" RasterYSize="8" DataType="Float32" BlockXSize="8" BlockYSize="8" />
+      <SrcRect xOff="0" yOff="0" xSize="8" ySize="8" />
+      <DstRect xOff="0" yOff="0" xSize="8" ySize="8" />
+    </SimpleSource>
+  </VRTRasterBand>
+</VRTDataset>

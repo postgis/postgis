@@ -221,6 +221,59 @@ rt_util_float16_to_float(uint16_t value)
 	return v.f;
 }
 
+rt_errorstate
+rt_util_clamp_nodata(rt_pixtype pixtype, double val, double *out)
+{
+	if (!out)
+		return ES_ERROR;
+
+	switch (pixtype)
+	{
+	case PT_1BB:
+		*out = rt_util_clamp_to_1BB(val);
+		return ES_NONE;
+	case PT_2BUI:
+		*out = rt_util_clamp_to_2BUI(val);
+		return ES_NONE;
+	case PT_4BUI:
+		*out = rt_util_clamp_to_4BUI(val);
+		return ES_NONE;
+	case PT_8BSI:
+		*out = rt_util_clamp_to_8BSI(val);
+		return ES_NONE;
+	case PT_8BUI:
+		*out = rt_util_clamp_to_8BUI(val);
+		return ES_NONE;
+	case PT_16BSI:
+		*out = rt_util_clamp_to_16BSI(val);
+		return ES_NONE;
+	case PT_16BUI:
+		*out = rt_util_clamp_to_16BUI(val);
+		return ES_NONE;
+	case PT_32BSI:
+		*out = rt_util_clamp_to_32BSI(val);
+		return ES_NONE;
+	case PT_32BUI:
+		*out = rt_util_clamp_to_32BUI(val);
+		return ES_NONE;
+	case PT_16BF: {
+		float half = rt_util_clamp_to_16F(val);
+		/* Persist the exact half-float encoding so nodata comparisons stay bitwise-stable. */
+		*out = rt_util_float16_to_float(rt_util_float_to_float16(half));
+		return ES_NONE;
+	}
+	case PT_32BF:
+		*out = rt_util_clamp_to_32F(val);
+		return ES_NONE;
+	case PT_64BF:
+		*out = val;
+		return ES_NONE;
+	default:
+		rterror("rt_util_clamp_nodata: Unknown pixeltype %d", pixtype);
+		return ES_ERROR;
+	}
+}
+
 /**
  * Convert cstring name to GDAL Resample Algorithm
  *

@@ -346,6 +346,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           application examples to the manual (Darafei Praliaskouski)
  - #5914, GT-718, [raster] Keep ST_Resample responsive to interrupts
           (Darafei Praliaskouski)
+ - #2113, GT-1242, GH-999, [raster] Choose raster2pgsql overview resampling
+          (reported by Davor Racic, Bborie Park / UC Davis Center for
+          Vectorborne Diseases; fixed by Darafei Praliaskouski)
  - #5958, [raster] Document the VRT loading workflow for tile-set overviews
           (Darafei Praliaskouski)
  - #4402, GT-1207, GH-1106, [raster] Time and commit raster constraints in steps

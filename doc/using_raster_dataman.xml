@@ -60,6 +60,11 @@ psql -d gisdb -f elev.sql
     <programlisting language="bash">raster2pgsql -I -C -e -Y -F -s 26986 -t 128x128 -l 2,4 \
   bostonaerials2008/*.jpg aerials.boston |
   psql -U postgres -d gisdb -h localhost -p 5432</programlisting>
+    <para>For aerial imagery used as a map background, create a factor-2 overview with cubic resampling. From the PostGIS source directory, this example loads a test raster that has a precomputed nearest-neighbor overview. The generated overview uses the source pixels and returns <literal>23</literal> at column 2, row 2.</para>
+    <programlisting language="bash">raster2pgsql -s 3765 -l 2 --overview-resampling cubic \
+  raster/test/regress/loader/SourceOverviewNearAverage.tif public.aerial_example |
+  psql -d gisdb</programlisting>
+    <programlisting language="sql">SELECT ST_Value(rast, 1, 2, 2) FROM public.o_2_aerial_example;</programlisting>
 
     <para>List the raster formats supported by this build:</para>
     <programlisting language="bash">raster2pgsql -G</programlisting>
@@ -461,8 +466,34 @@ SQL
                     <term><option>-l, --overview-factor OVERVIEW_FACTOR</option></term>
 										<listitem><para>Create overview of the raster.  For more than
      one factor, separate with comma(,).  Overview table name follows
-			 the pattern o_<varname>overview factor</varname>_<varname>table</varname>, where <varname>overview factor</varname> is a placeholder for numerical overview factor and <varname>table</varname> is replaced with the base table name. If a source raster already has an overview with matching dimensions, that overview is reused. Created overview is
+			 the pattern o_<varname>overview factor</varname>_<varname>table</varname>, where <varname>overview factor</varname> is a placeholder for numerical overview factor and <varname>table</varname> is replaced with the base table name. The default nearest-neighbor method can reuse a source overview with matching dimensions and alignment. Created overview is
      stored in the database and is not affected by -R. Note that your generated sql file will contain both the main table and overview tables. When loading many files that form one coverage, first create a VRT and pass that VRT to <varname>raster2pgsql</varname> so overview generation works from the complete mosaic instead of each file separately.</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--overview-resampling=ALGORITHM</option></term>
+                    <listitem>
+                        <para>
+                            Resampling algorithm for overviews created with <option>-l</option> (Availability: 3.8.0).
+                            Supported values are <varname>near</varname> (default), <varname>bilinear</varname>,
+                            <varname>cubic</varname>, <varname>cubicspline</varname>, <varname>lanczos</varname>,
+                            <varname>average</varname>, <varname>mode</varname>, <varname>min</varname>,
+                            <varname>max</varname>, <varname>med</varname>, <varname>q1</varname>,
+                            <varname>q3</varname>, <varname>sum</varname>, and <varname>rms</varname>.
+                            Non-nearest overview resampling methods require GDAL >= 3.5.0.
+                            The default <varname>near</varname> can reuse matching source overviews.
+                            All other methods resample the full-resolution input, excluding NODATA pixels.
+                            Bilinear, cubic, cubicspline, and lanczos keep cells whose centers fall inside the source raster.
+                            If no center falls inside a source raster, the loader warns and skips that raster
+                            at the requested overview factor. An empty overview table stays available for later
+                            appends. Both <varname>raster_overviews</varname> registration and any
+                            requested constraints wait until this load emits tiles for that factor
+                            or the table already contains rows from earlier loads.
+                            The other non-nearest methods include partial cells at the input edges.
+                            Unsupported algorithms raise an error. Supplying this option without
+                            <option>-l</option> emits a warning.
+                        </para>
                     </listitem>
                 </varlistentry>
 

@@ -1,0 +1,11 @@
+<VRTDataset rasterXSize="2" rasterYSize="2">
+  <SRS>EPSG:3765</SRS>
+  <GeoTransform>0,1,0,0,0,-1</GeoTransform>
+  <VRTRasterBand dataType="Float32" band="1">
+    <NoDataValue>-9999.9</NoDataValue>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">OverviewNoDataFloat32.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+    </SimpleSource>
+  </VRTRasterBand>
+</VRTDataset>

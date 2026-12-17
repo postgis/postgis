@@ -1440,6 +1440,36 @@ test_offline_band_index_limits(void)
 	CU_ASSERT(band == NULL);
 }
 
+static void
+test_band_clamp_nodata(void)
+{
+	double out = 0.0;
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_8BUI, -9999.0, &out), ES_NONE);
+	CU_ASSERT_DOUBLE_EQUAL(out, 0.0, 0.0);
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_16BSI, 0.5, &out), ES_NONE);
+	CU_ASSERT_DOUBLE_EQUAL(out, 0.0, 0.0);
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_16BF, -9.9, &out), ES_NONE);
+	CU_ASSERT_DOUBLE_EQUAL(out, (double)rt_util_float16_to_float(rt_util_float_to_float16(-9.9F)), 0.0);
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_32BF, -9999.9, &out), ES_NONE);
+	CU_ASSERT_DOUBLE_EQUAL(out, (double)(float)-9999.9, 0.0);
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_64BF, -9999.9, &out), ES_NONE);
+	CU_ASSERT_DOUBLE_EQUAL(out, -9999.9, 0.0);
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_32BF, NAN, &out), ES_NONE);
+	CU_ASSERT_TRUE(isnan(out));
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_64BF, NAN, &out), ES_NONE);
+	CU_ASSERT_TRUE(isnan(out));
+
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_END, 0.0, &out), ES_ERROR);
+	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_8BUI, 0.0, NULL), ES_ERROR);
+}
+
 /* register tests */
 void band_basics_suite_setup(void);
 void
@@ -1465,4 +1495,5 @@ band_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_get_pixel_line);
 	PG_ADD_TEST(suite, test_band_new_offline_from_path);
 	PG_ADD_TEST(suite, test_offline_band_index_limits);
+	PG_ADD_TEST(suite, test_band_clamp_nodata);
 }
