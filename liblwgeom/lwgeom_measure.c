@@ -488,6 +488,20 @@ typedef long double MeasureReal;
 #define MEASURE_MANT_DIG LDBL_MANT_DIG
 #endif
 
+/*
+ * C11 <math.h> classification macros do not accept __float128 under Clang's
+ * _Generic implementations (FreeBSD) and emit ud2 traps on mingw-w64 GCC/Clang.
+ * When MeasureReal is __float128, LDBL_MAX_EXP >= 2200 guarantees an 80-bit
+ * long double covering the same exponent range as __float128.
+ */
+static bool
+measure_isfinite(MeasureReal v)
+{ return isfinite((long double)v); }
+
+static bool
+measure_isnormal(MeasureReal v)
+{ return isnormal((long double)v); }
+
 typedef struct {
 	MeasureReal sum;
 	MeasureReal correction;
@@ -504,7 +518,7 @@ measure_accumulate(MeasureLength *length, const POINT4D *a, const POINT4D *b, bo
 	if (!x && !y && !z)
 		return true;
 	MeasureReal squared = x * x + y * y + z * z;
-	if (!isnormal(squared))
+	if (!measure_isnormal(squared))
 		return false;
 	MeasureReal root = sqrtl(squared);
 #if MEASURE_MANT_DIG > LDBL_MANT_DIG
@@ -514,7 +528,7 @@ measure_accumulate(MeasureLength *length, const POINT4D *a, const POINT4D *b, bo
 	MeasureReal sum = length->sum + add;
 	length->correction = (sum - length->sum) - add;
 	length->sum = sum;
-	return isfinite(sum);
+	return measure_isfinite(sum);
 }
 
 static bool
@@ -579,8 +593,8 @@ measure_fast(LWLINE **parts,
 					MeasureReal total = front.sum + remaining;
 					MeasureReal value = (a + b) / total;
 					measure = value;
-					if (!isfinite(total) || !isfinite(measure) || (start && !isnormal(a)) ||
-					    (end && !isnormal(b)))
+					if (!measure_isfinite(total) || !isfinite(measure) ||
+					    (start && !measure_isnormal(a)) || (end && !measure_isnormal(b)))
 						return false;
 					/* Bound the errors in the norm, compensated sums, products
 					 * and division. Even like-signed terms can put neighboring

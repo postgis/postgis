@@ -976,7 +976,7 @@ rtpg_quantile_rows(const rtpg_valuecount_state *state,
 		   rtpg_stats_result *result)
 {
 	uint64_t *ends;
-	int count = state->nparameters < 0 ? lengthof(quartiles) : state->nparameters;
+	int count = state->nparameters < 0 ? (int)lengthof(quartiles) : state->nparameters;
 
 	/* Each entry's exclusive end rank supports binary search in any input order. */
 	ends = palloc(sizeof(*ends) * size);
