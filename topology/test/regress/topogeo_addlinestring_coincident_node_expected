@@ -1,0 +1,17 @@
+NOTICE:  Checking for coincident nodes
+NOTICE:  Checking for edges crossing nodes
+NOTICE:  Checking for invalid or not-simple edges
+NOTICE:  Checking for crossing edges
+NOTICE:  Checking for edges start_node mismatch
+NOTICE:  Checking for edges end_node mismatch
+NOTICE:  Checking for faces without edges
+NOTICE:  Checking edge linking
+NOTICE:  Building edge rings
+NOTICE:  Found 1 rings, 0 valid shells, 1 valid holes
+NOTICE:  Constructing geometry of all faces
+NOTICE:  Checking faces
+NOTICE:  Checked 1 faces
+NOTICE:  Checking for holes coverage
+NOTICE:  Finished checking for coverage of 1 holes
+NOTICE:  Checking for node containing_face correctness
+NOTICE:  coincident-node|loaded|valid|linework

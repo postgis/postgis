@@ -112,15 +112,43 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topoelementarray_agg.sql \
 	$(top_srcdir)/topology/test/regress/topoelement_cast.sql \
 	$(top_srcdir)/topology/test/regress/topoelement.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_noding_failures.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_face_sliver.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_close_crossings.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_tiny_offsets.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_projection.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_robust.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_common_split.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_projection_repair.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_seed93.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_late_edits.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_cosnap_sweep.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_repeated_vertices.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_snap_past.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_partial_snap.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_cleanup.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_closed_neighbour.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_crossing_chain.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_progress.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_line_callers.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_drift.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_coincident_node.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_self_touch.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_6122.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_preoverlay.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_5990_5840.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_3787.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_5786.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_edge_twist.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_face_split_node.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_signed_orientation.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_single_split.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint_merge_edges.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpolygon.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_small_magnitudes.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_short_segments.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_record_population.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_loadgeometry.sql \
 	$(top_srcdir)/topology/test/regress/topogeom_addtopogeom.sql \
@@ -154,6 +182,9 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_drop \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_if_not_exists_existing
+
+TESTS += \
+	$(top_srcdir)/topology/test/regress/topogeo_addpolygon_bounded.sql
 
 ifeq ($(shell expr "$(POSTGIS_GEOS_VERSION)" ">=" 31500),1)
 TESTS += \

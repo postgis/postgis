@@ -382,6 +382,13 @@ SELECT 't4757.start', topology.CreateTopology('bug4757') > 0;
 SELECT 't4757.0', topology.TopoGeo_addPoint('bug4757', 'POINT(0 0)');
 SELECT 't4757.1', topology.TopoGeo_addLinestring('bug4757',
   'LINESTRING(0 -0.1,1 0,1 1,0 1,0 -0.1)', 1);
+-- Collapsing everything to (0,0) loses (1,1) at distance sqrt(2) > 1.
+SELECT 't4757.coverage',
+  ST_HausdorffDistance(ST_UnaryUnion(ST_Collect(geom)),
+    'LINESTRING(0 -0.1,1 0,1 1,0 1,0 -0.1)'::geometry, 0.05) <= 1
+    IS TRUE
+  FROM bug4757.edge_data;
+SELECT 't4757.valid', count(*) = 0 FROM topology.ValidateTopology('bug4757');
 SELECT 't4757.end', topology.DropTopology('bug4757');
 
 -- See https://trac.osgeo.org/postgis/ticket/4758

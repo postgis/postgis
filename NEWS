@@ -377,6 +377,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  - #2564, GT-1479, GT-1218, Let ST_FromLatLonText read negative zero from
           ST_AsLatLonText with an explicit format (Darafei Praliaskouski)
+ - GT-1320, [topology] TopoGeo_AddLineString, TopoGeo_AddPolygon and
+          TopoGeo_LoadGeometry load overlapping and nearly coincident linework
+          that failed with "non-boundary intersection", "coincident node" or
+          "curve not simple", keep the stored edges within the requested
+          tolerance of the input, and no longer return success with an invalid
+          topology (reported by Lars Aksel Opsahl; fixed by Darafei
+          Praliaskouski)
  - GT-1218, Fix ST_AsLatLonText rounding at eight or more fractional digits
           of seconds. After upgrading, check for new duplicate keys before
           rebuilding unique indexes. REINDEX affected expression and partial

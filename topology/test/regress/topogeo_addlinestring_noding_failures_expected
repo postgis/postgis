@@ -1,0 +1,11 @@
+late_cleanup|t|t|t
+late_cleanup_reversed|t|t|t
+second_resplit|t|t|t
+components_dropped|t|t|t
+cosnap_sweep|t|t|t
+t
+t
+t
+t
+WARNING:  error_location|at shared node: f|at a forbidden crossing: t
+t

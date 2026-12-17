@@ -64,6 +64,12 @@
 struct LWT_BE_IFACE_T {
 	const LWT_BE_DATA *data;
 	const LWT_BE_CALLBACKS *cb;
+	/* Private to PostGIS. Reused edges are signed in the direction of the
+	 * old edge. second is zero when the old edge retains its other half. */
+	int (*updateTopoGeomEdgeReuse)(const LWT_BE_TOPOLOGY *topo,
+				       LWT_ELEMID old_edge,
+				       LWT_ELEMID first,
+				       LWT_ELEMID second);
 };
 
 const char *lwt_be_lastErrorMessage(const LWT_BE_IFACE *be);
@@ -135,6 +141,73 @@ typedef struct {
 	uint32_t count;
 	uint32_t capacity;
 } _lwt_NodedEndpoints;
+
+typedef struct {
+	LWT_ELEMID edge_id;
+	uint32_t version;
+	uint8_t nchildren;
+	uint32_t child_idx[2];
+	int8_t child_dir[2];
+} LWT_EdgeVersionNode;
+
+typedef struct {
+	LWT_ELEMID edge_id;
+	uint32_t current_idx;
+	uint32_t initial_idx;
+	bool created_in_call;
+	bool was_split;
+	bool deleted;
+} LWT_EdgeMapEntry;
+
+typedef struct {
+	LWT_EdgeVersionNode *nodes;
+	uint32_t nnodes;
+	uint32_t nodes_cap;
+	LWT_EdgeMapEntry *slots;
+	uint32_t count;
+	uint32_t capacity;
+} LWT_EdgeHistory;
+
+typedef struct {
+	uint32_t node_idx;
+	int8_t dir;
+} LWT_EdgeHistoryRef;
+
+typedef struct {
+	LWT_ELEMID old_edge;
+	LWT_ELEMID *pieces;
+	uint32_t npieces;
+} LWT_EDGE_SPLIT_DETAIL;
+
+void _lwt_EdgeHistoryFree(LWT_EdgeHistory *h);
+uint32_t _lwt_EdgeHistoryGetCurrent(LWT_EdgeHistory *h, LWT_ELEMID edge_id);
+uint32_t _lwt_EdgeHistoryRecordCreated(LWT_EdgeHistory *h, LWT_ELEMID edge_id);
+void _lwt_EdgeHistoryRecordSplit(LWT_EdgeHistory *h,
+				 LWT_ELEMID old_edge_id,
+				 LWT_ELEMID part0_id,
+				 int8_t part0_dir,
+				 LWT_ELEMID part1_id,
+				 int8_t part1_dir);
+LWT_ELEMID *
+_lwt_EdgeHistoryExpandRefs(const LWT_EdgeHistory *h, const LWT_EdgeHistoryRef *refs, uint32_t nrefs, int *out_count);
+LWT_EDGE_SPLIT_DETAIL *_lwt_EdgeHistoryExportSplits(const LWT_EdgeHistory *h, uint32_t *nsplits_out);
+void _lwt_FreeEdgeSplitDetails(LWT_EDGE_SPLIT_DETAIL *splits, uint32_t nsplits);
+LWT_ELEMID *_lwt_AddLineSnapExistingWithSplits(LWT_TOPOLOGY *topo,
+					       LWLINE *line,
+					       double tol,
+					       int *nedges,
+					       int max_edges,
+					       bool automatic,
+					       bool snap_existing_edges,
+					       LWT_EDGE_SPLIT_DETAIL **splits_out,
+					       uint32_t *nsplits_out);
+
+int _lwt_SnapCrossingEdgesToEndpoints(LWT_TOPOLOGY *topo,
+				      const LWT_ELEMID nid[2],
+				      const double repairTol[2],
+				      LWT_ISO_EDGE **cross_edges,
+				      int ncross,
+				      int *num_new_edges);
 
 LWT_ELEMID _lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2D *pt);
 bool _lwt_NodedEndpointsHasNode(const _lwt_NodedEndpoints *seen, LWT_ELEMID node);

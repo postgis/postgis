@@ -1,0 +1,58 @@
+t
+1
+2
+NOTICE:  Checking for coincident nodes
+NOTICE:  Checking for edges crossing nodes
+NOTICE:  Checking for invalid or not-simple edges
+NOTICE:  Checking for crossing edges
+NOTICE:  Checking for edges start_node mismatch
+NOTICE:  Checking for edges end_node mismatch
+NOTICE:  Checking for faces without edges
+NOTICE:  Checking edge linking
+NOTICE:  Building edge rings
+NOTICE:  Found 1 rings, 0 valid shells, 1 valid holes
+NOTICE:  Constructing geometry of all faces
+NOTICE:  Checking faces
+NOTICE:  Checked 1 faces
+NOTICE:  Checking for holes coverage
+NOTICE:  Finished checking for coverage of 1 holes
+NOTICE:  Checking for node containing_face correctness
+0
+4
+-5
+6
+NOTICE:  Checking for coincident nodes
+NOTICE:  Checking for edges crossing nodes
+NOTICE:  Checking for invalid or not-simple edges
+NOTICE:  Checking for crossing edges
+NOTICE:  Checking for edges start_node mismatch
+NOTICE:  Checking for edges end_node mismatch
+NOTICE:  Checking for faces without edges
+NOTICE:  Checking edge linking
+NOTICE:  Building edge rings
+NOTICE:  Found 2 rings, 1 valid shells, 1 valid holes
+NOTICE:  Constructing geometry of all faces
+NOTICE:  Checking faces
+NOTICE:  Checked 2 faces
+NOTICE:  Checking for holes coverage
+NOTICE:  Finished checking for coverage of 1 holes
+NOTICE:  Checking for node containing_face correctness
+0
+t
+t
+t
+t
+t
+t
+0
+t
+t
+participant crossing|refused|t|t
+participant partial overlap|refused|t|t
+equal halves forward|accepted|t|t
+equal halves reverse|accepted|t|t
+three participants|accepted|t|t
+four participants|accepted|t|t
+stationary neighbour|refused|t|t
+one reused half forward|accepted|t|t
+one reused half reverse|accepted|t|t
