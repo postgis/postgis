@@ -1,0 +1,11 @@
+<VRTDataset rasterXSize="90" rasterYSize="50">
+  <GeoTransform>0, 1, 2, 0, 2, 4</GeoTransform>
+  <VRTRasterBand dataType="Byte" band="1">
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">testraster.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="90" ySize="50"/>
+      <DstRect xOff="0" yOff="0" xSize="90" ySize="50"/>
+    </SimpleSource>
+  </VRTRasterBand>
+</VRTDataset>

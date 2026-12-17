@@ -202,78 +202,45 @@ rt_pixtype_get_min_value(rt_pixtype pixtype) {
 }
 
 /**
- * Returns 1 if clamped values are equal, 0 if not equal, -1 if error
+ * Returns true if clamped values are equal, false otherwise.
  *
  * @param pixtype : the pixel type to clamp the provided values
  * @param val : value to compare to reference value
  * @param refval : reference value to be compared with
- * @param isequal : non-zero if clamped values are equal, 0 otherwise
- *
- * @return ES_NONE on success, ES_ERROR on error
+ * @return true if equal, false if not equal or an error was raised
  */
-rt_errorstate rt_pixtype_compare_clamped_values(
-	rt_pixtype pixtype,
-	double val, double refval,
-	int *isequal
-) {
-	assert(isequal != NULL);
-	*isequal = 0;
-
+bool
+rt_pixtype_compare_clamped_values(rt_pixtype pixtype, double val, double refval)
+{
 	switch (pixtype) {
 		case PT_1BB:
-			if (rt_util_clamp_to_1BB(val) == rt_util_clamp_to_1BB(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_1BB(val) == rt_util_clamp_to_1BB(refval);
 		case PT_2BUI:
-			if (rt_util_clamp_to_2BUI(val) == rt_util_clamp_to_2BUI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_2BUI(val) == rt_util_clamp_to_2BUI(refval);
 		case PT_4BUI:
-			if (rt_util_clamp_to_4BUI(val) == rt_util_clamp_to_4BUI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_4BUI(val) == rt_util_clamp_to_4BUI(refval);
 		case PT_8BSI:
-			if (rt_util_clamp_to_8BSI(val) == rt_util_clamp_to_8BSI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_8BSI(val) == rt_util_clamp_to_8BSI(refval);
 		case PT_8BUI:
-			if (rt_util_clamp_to_8BUI(val) == rt_util_clamp_to_8BUI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_8BUI(val) == rt_util_clamp_to_8BUI(refval);
 		case PT_16BSI:
-			if (rt_util_clamp_to_16BSI(val) == rt_util_clamp_to_16BSI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_16BSI(val) == rt_util_clamp_to_16BSI(refval);
 		case PT_16BUI:
-			if (rt_util_clamp_to_16BUI(val) == rt_util_clamp_to_16BUI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_16BUI(val) == rt_util_clamp_to_16BUI(refval);
 		case PT_16BF:
-			if (FLT_EQ(rt_util_clamp_to_16F(val), rt_util_clamp_to_16F(refval)))
-				*isequal = 1;
-			break;
+			return FLT_EQ(rt_util_clamp_to_16F(val), rt_util_clamp_to_16F(refval));
 		case PT_32BSI:
-			if (rt_util_clamp_to_32BSI(val) == rt_util_clamp_to_32BSI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_32BSI(val) == rt_util_clamp_to_32BSI(refval);
 		case PT_32BUI:
-			if (rt_util_clamp_to_32BUI(val) == rt_util_clamp_to_32BUI(refval))
-				*isequal = 1;
-			break;
+			return rt_util_clamp_to_32BUI(val) == rt_util_clamp_to_32BUI(refval);
 		case PT_32BF:
-			if (FLT_EQ(rt_util_clamp_to_32F(val), rt_util_clamp_to_32F(refval)))
-				*isequal = 1;
-			break;
+			return FLT_EQ(rt_util_clamp_to_32F(val), rt_util_clamp_to_32F(refval));
 		case PT_64BF:
-			if (FLT_EQ(val, refval))
-				*isequal = 1;
-			break;
+			return FLT_EQ(val, refval);
 		default:
 			rterror("rt_pixtype_compare_clamped_values: Unknown pixeltype %d", pixtype);
-			return ES_ERROR;
+			return false;
 	}
-
-	return ES_NONE;
 }
 
 /******************************************************************************
@@ -299,21 +266,26 @@ rt_errorstate rt_pixtype_compare_clamped_values(
  * @param dimx : size of value and nodata along the X axis
  * @param dimy : size of value and nodata along the Y axis
  *
- * @return ES_NONE on success, ES_ERROR on error
+ * @return true on success, false on error
  */
-rt_errorstate rt_pixel_set_to_array(
-	rt_pixel npixel, uint32_t count, rt_mask mask,
-	int x, int y,
-	uint16_t distancex, uint16_t distancey,
-	double ***value,
-	int ***nodata,
-	int *dimx, int *dimy
-) {
+bool
+rt_pixel_set_to_array(rt_pixel npixel,
+		      uint32_t count,
+		      rt_mask mask,
+		      int x,
+		      int y,
+		      uint16_t distancex,
+		      uint16_t distancey,
+		      double ***value,
+		      bool ***nodata,
+		      int *dimx,
+		      int *dimy)
+{
 	uint32_t i;
 	uint32_t j;
 	uint32_t dim[2] = {0};
 	double **values = NULL;
-	int **nodatas = NULL;
+	bool **nodatas = NULL;
 	int zero[2] = {0};
 	int _x;
 	int _y;
@@ -331,29 +303,29 @@ rt_errorstate rt_pixel_set_to_array(
 	if (mask != NULL) {
 	  if (dim[0] != mask->dimx || dim[1] != mask->dimy) {
 	    rterror("rt_pixel_set_array: mask dimensions %d x %d do not match given dims %d x %d", mask->dimx, mask->dimy,  dim[0],  dim[1]);
-	    return ES_ERROR;
+	    return false;
 	  }
 
 	  if (mask->values == NULL || mask->nodata == NULL) {
 	    rterror("rt_pixel_set_array: Invalid mask");
-	    return ES_ERROR;
+	    return false;
 	  }
 
 	}
 
 	/* establish 2D arrays (Y axis) */
 	values = rtalloc(sizeof(double *) * dim[1]);
-	nodatas = rtalloc(sizeof(int *) * dim[1]);
+	nodatas = rtalloc(sizeof(*nodatas) * dim[1]);
 
 	if (values == NULL || nodatas == NULL) {
 		rterror("rt_pixel_set_to_array: Could not allocate memory for 2D array");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* initialize X axis */
 	for (i = 0; i < dim[1]; i++) {
 		values[i] = rtalloc(sizeof(double) * dim[0]);
-		nodatas[i] = rtalloc(sizeof(int) * dim[0]);
+		nodatas[i] = rtalloc(sizeof(*nodatas[i]) * dim[0]);
 
 		if (values[i] == NULL || nodatas[i] == NULL) {
 			rterror("rt_pixel_set_to_array: Could not allocate memory for dimension of 2D array");
@@ -375,15 +347,15 @@ rt_errorstate rt_pixel_set_to_array(
 			rtdealloc(values);
 			rtdealloc(nodatas);
 
-			return ES_ERROR;
+			return false;
 		}
 
 		/* set values to 0 */
 		memset(values[i], 0, sizeof(double) * dim[0]);
 
-		/* set nodatas to 1 */
+		/* set nodatas to true */
 		for (j = 0; j < dim[0]; j++)
-			nodatas[i][j] = 1;
+			nodatas[i][j] = true;
 	}
 
 	/* get 0,0 of grid */
@@ -404,35 +376,36 @@ rt_errorstate rt_pixel_set_to_array(
 		/* no mask */
 		if (mask == NULL) {
 			values[_y][_x] = npixel[i].value;
-			nodatas[_y][_x] = 0;
+			nodatas[_y][_x] = false;
 		}
 		/* mask */
 		else {
 			/* unweighted (boolean) mask */
 			if (mask->weighted == 0) {
 				/* pixel is set to zero or nodata */
-				if (FLT_EQ(mask->values[_y][_x], 0.0) || mask->nodata[_y][_x] == 1)
+				if (FLT_EQ(mask->values[_y][_x], 0.0) || mask->nodata[_y][_x])
 				{
 					values[_y][_x] = 0;
-					nodatas[_y][_x] = 1;
+					nodatas[_y][_x] = true;
 				}
 				/* use pixel */
 				else {
 					values[_y][_x] = npixel[i].value;
-					nodatas[_y][_x] = 0;
+					nodatas[_y][_x] = false;
 				}
 			}
 			/* weighted mask */
 			else {
 				/* nodata */
-				if(mask->nodata[_y][_x] == 1) {
+				if (mask->nodata[_y][_x])
+				{
 					values[_y][_x] = 0;
-					nodatas[_y][_x] = 1;
+					nodatas[_y][_x] = true;
 				}
 				/* apply weight to pixel value */
 				else {
 					values[_y][_x] = npixel[i].value * mask->values[_y][_x];
-					nodatas[_y][_x] = 0;
+					nodatas[_y][_x] = false;
 				}
 			}
 		}
@@ -447,5 +420,5 @@ rt_errorstate rt_pixel_set_to_array(
 	if (dimy != NULL)
 		*dimy = dim[1];
 
-	return ES_NONE;
+	return true;
 }

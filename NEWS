@@ -567,6 +567,17 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
           Praliaskouski)
+ - GT-1095, raster2pgsql stops when alignment cannot be computed
+          (Darafei Praliaskouski)
+ - GT-1095, [raster] ST_Intersects and _ST_Intersects test exact live-pixel
+          footprints rather than boundary-crossing point probes, honoring
+          NODATA across sub-pixel gaps, touching edges and corners, and
+          skewed or negative-scale grids. After upgrading, recompute stale
+          stored values in base tables (running REINDEX first if updates read
+          via affected indexes), run REINDEX on affected expression and
+          partial indexes (including negated predicates) using ST_Intersects
+          or _ST_Intersects, and then refresh dependent materialized views in
+          dependency order (Darafei Praliaskouski)
  - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
           TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
           Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by

@@ -272,7 +272,7 @@ static double
 rtpg_isvisible_sample(rt_band band, int x, int y)
 {
 	double value;
-	if (rt_band_get_pixel(band, x, y, &value, NULL) != ES_NONE)
+	if (!rt_band_get_pixel(band, x, y, &value, NULL))
 		elog(ERROR, "RASTER_isVisible: Could not read DEM sample");
 	return value;
 }
@@ -1145,7 +1145,6 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	void *options_struct = NULL;
 	CPLErr err;
 	uint8_t *out_data;
-	rt_errorstate rterr;
 
 	/* Input points */
 	LWPOINTITERATOR *iterator;
@@ -1192,8 +1191,7 @@ RASTER_InterpolateRaster(PG_FUNCTION_ARGS)
 	if (!in_band)
 		elog(ERROR, "%s: Cannot access raster band %d", __func__, band_number);
 
-	rterr = rt_raster_get_envelope(in_rast, &env);
-	if (rterr == ES_ERROR)
+	if (!rt_raster_get_envelope(in_rast, &env))
 		elog(ERROR, "%s: Unable to calculate envelope", __func__);
 
 	/* Get geometry of input raster */

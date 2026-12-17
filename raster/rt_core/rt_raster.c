@@ -643,9 +643,9 @@ rt_raster_generate_nodata_band(rt_raster raster, rt_pixtype pixtype, double noda
  * @param gt : optional input parameter, 6-element geotransform matrix
  * @param igt : output parameter, 6-element inverse geotransform matrix
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_get_inverse_geotransform_matrix(rt_raster raster, double *gt, double *igt)
 {
 	double _gt[6] = {0};
@@ -661,10 +661,10 @@ rt_raster_get_inverse_geotransform_matrix(rt_raster raster, double *gt, double *
 	if (!GDALInvGeoTransform(_gt, igt))
 	{
 		rterror("rt_raster_get_inverse_geotransform_matrix: Could not compute inverse geotransform matrix");
-		return ES_ERROR;
+		return false;
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -721,9 +721,9 @@ rt_raster_set_geotransform_matrix(rt_raster raster, double *gt)
  * @param yw : output parameter, Y ordinate of the geographical point
  * @param gt : input/output parameter, 3x2 geotransform matrix
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_cell_to_geopoint(rt_raster raster, double xr, double yr, double *xw, double *yw, double *gt)
 {
 	double _gt[6] = {0};
@@ -745,7 +745,7 @@ rt_raster_cell_to_geopoint(rt_raster raster, double xr, double yr, double *xw, d
 	GDALApplyGeoTransform(_gt, xr, yr, xw, yw);
 	RASTER_DEBUGF(4, "GDALApplyGeoTransform (c -> g) for (%f, %f) = (%f, %f)", xr, yr, *xw, *yw);
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -758,17 +758,15 @@ rt_raster_cell_to_geopoint(rt_raster raster, double xr, double yr, double *xw, d
  * @param yr : output parameter, the pixel's row
  * @param igt : input/output parameter, inverse geotransform matrix
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_geopoint_to_cell(rt_raster raster, double xw, double yw, double *xr, double *yr, double *igt)
 {
 	double rnd = 0;
-	rt_errorstate err;
 
-	err = rt_raster_geopoint_to_rasterpoint(raster, xw, yw, xr, yr, igt);
-	if (err != ES_NONE)
-		return err;
+	if (!rt_raster_geopoint_to_rasterpoint(raster, xw, yw, xr, yr, igt))
+		return false;
 
 	rnd = ROUND(*xr, 0);
 	if (FLT_EQ(rnd, *xr))
@@ -784,7 +782,7 @@ rt_raster_geopoint_to_cell(rt_raster raster, double xw, double yw, double *xr, d
 
 	RASTER_DEBUGF(4, "Corrected GDALApplyGeoTransform (g -> c) for (%f, %f) = (%f, %f)", xw, yw, *xr, *yr);
 
-	return ES_NONE;
+	return true;
 }
 
 /**
@@ -797,9 +795,9 @@ rt_raster_geopoint_to_cell(rt_raster raster, double xw, double yw, double *xr, d
  * @param yr : output parameter, the y ordinate in raster space
  * @param igt : input/output parameter, inverse geotransform matrix
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double *xr, double *yr, double *igt)
 {
 	double _igt[6] = {0};
@@ -814,17 +812,17 @@ rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double
 	if (FLT_EQ(_igt[0], 0.) && FLT_EQ(_igt[1], 0.) && FLT_EQ(_igt[2], 0.) && FLT_EQ(_igt[3], 0.) &&
 	    FLT_EQ(_igt[4], 0.) && FLT_EQ(_igt[5], 0.))
 	{
-		if (rt_raster_get_inverse_geotransform_matrix(raster, NULL, _igt) != ES_NONE)
+		if (!rt_raster_get_inverse_geotransform_matrix(raster, NULL, _igt))
 		{
 			rterror("rt_raster_geopoint_to_cell: Could not get inverse geotransform matrix");
-			return ES_ERROR;
+			return false;
 		}
 	}
 
 	GDALApplyGeoTransform(_igt, xw, yw, xr, yr);
 	RASTER_DEBUGF(4, "GDALApplyGeoTransform (g -> c) for (%f, %f) = (%f, %f)", xw, yw, *xr, *yr);
 
-	return ES_NONE;
+	return true;
 }
 
 bool
@@ -939,13 +937,12 @@ rt_tile_grid_window(const rt_tile_grid *grid,
  * @param raster : the raster to get envelope of
  * @param env : pointer to rt_envelope
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
 {
 	int i;
-	int rtn;
 	int set = 0;
 	double _r[2] = {0.};
 	double _w[2] = {0.};
@@ -978,11 +975,10 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
 			break;
 		}
 
-		rtn = rt_raster_cell_to_geopoint(raster, _r[0], _r[1], &(_w[0]), &(_w[1]), _gt);
-		if (rtn != ES_NONE)
+		if (!rt_raster_cell_to_geopoint(raster, _r[0], _r[1], &(_w[0]), &(_w[1]), _gt))
 		{
 			rterror("rt_raster_get_envelope: Could not compute spatial coordinates for raster pixel");
-			return ES_ERROR;
+			return false;
 		}
 
 		if (!set)
@@ -1007,7 +1003,7 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
 		}
 	}
 
-	return ES_NONE;
+	return true;
 }
 
 /******************************************************************************
@@ -1219,9 +1215,19 @@ rt_raster_copy_band(rt_raster torast, rt_raster fromrast, int fromindex, int toi
 
 	/* Get band from source raster */
 	srcband = rt_raster_get_band(fromrast, fromindex);
+	if (!srcband)
+	{
+		rterror("Could not access source band");
+		return -1;
+	}
 
 	/* duplicate band */
 	dstband = rt_band_duplicate(srcband);
+	if (!dstband)
+	{
+		rterror("Could not duplicate source band");
+		return -1;
+	}
 
 	/* Add band to the second raster */
 	return rt_raster_add_band(torast, dstband, toindex);
@@ -1402,7 +1408,7 @@ rt_raster_clone(rt_raster raster, uint8_t deep)
  * rt_raster_copy_to_geometry()
  ******************************************************************************/
 
-rt_errorstate
+bool
 rt_raster_copy_to_geometry(rt_raster raster,
 			   uint32_t bandnum,
 			   char dim,
@@ -1416,7 +1422,6 @@ rt_raster_copy_to_geometry(rt_raster raster,
 	LWPOINTITERATOR *it;
 	POINT4D p;
 	double igt[6] = {0};
-	rt_errorstate err;
 	rt_band band = NULL;
 	double nodatavalue = 0.0;
 
@@ -1425,7 +1430,7 @@ rt_raster_copy_to_geometry(rt_raster raster,
 	if (!band)
 	{
 		rterror("unable to read requested band");
-		return ES_ERROR;
+		return false;
 	}
 	rt_band_get_nodata(band, &nodatavalue);
 
@@ -1451,26 +1456,23 @@ rt_raster_copy_to_geometry(rt_raster raster,
 	else
 	{
 		rterror("unknown value for dim");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* Read every point in the geometry */
 	it = lwpointiterator_create_rw(lwgeom);
 	while (lwpointiterator_has_next(it))
 	{
-		int nodata;
+		bool nodata;
 		double xr, yr, value;
 		lwpointiterator_peek(it, &p);
 
 		/* Convert X/Y world coordinates into raster coordinates */
-		err = rt_raster_geopoint_to_rasterpoint(raster, p.x, p.y, &xr, &yr, igt);
-		if (err != ES_NONE)
+		if (!rt_raster_geopoint_to_rasterpoint(raster, p.x, p.y, &xr, &yr, igt))
 			continue;
 
 		/* Read the raster value for this point */
-		err = rt_band_get_pixel_resample(band, xr, yr, resample, &value, &nodata);
-
-		if (err != ES_NONE)
+		if (!rt_band_get_pixel_resample(band, xr, yr, resample, &value, &nodata))
 		{
 			value = NAN;
 		}
@@ -1487,7 +1489,7 @@ rt_raster_copy_to_geometry(rt_raster raster,
 
 	if (lwgeom_out)
 		*lwgeom_out = lwgeom;
-	return ES_NONE;
+	return true;
 }
 
 /******************************************************************************
@@ -2069,7 +2071,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 					{
 						for (iX = x; iX < iXMax; iX++)
 						{
-							if (rt_band_get_pixel(rtband, iX, iY, &value, NULL) != ES_NONE)
+							if (!rt_band_get_pixel(rtband, iX, iY, &value, NULL))
 							{
 								rterror(
 								    "rt_raster_to_gdal_mem: Could not get pixel value to convert from 8BSI to 16BSI");
@@ -2249,7 +2251,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 	RASTER_DEBUGF(3, "Raster geotransform (%f, %f, %f, %f, %f, %f)", gt[0], gt[1], gt[2], gt[3], gt[4], gt[5]);
 
 	/* srid */
-	if (rt_util_gdal_sr_auth_info(ds, &authname, &authcode) == ES_NONE)
+	if ((rt_util_gdal_sr_auth_info(ds, &authname, &authcode)))
 	{
 		if (authname != NULL && strcmp(authname, "EPSG") == 0 && authcode != NULL)
 		{
@@ -2415,7 +2417,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 						      x,
 						      y,
 						      valid_pixels);
-					if (rt_band_set_pixel_line(band, x, y, values, valid_pixels) != ES_NONE)
+					if (!rt_band_set_pixel_line(band, x, y, values, valid_pixels))
 					{
 						rterror("Could not set raster band pixels");
 						rtdealloc(values);
@@ -2433,7 +2435,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 						RASTER_DEBUGF(
 						    4, "Setting pixel line at (%d, %d) for %d pixels", x, y, nXValid);
-						if (rt_band_set_pixel_line(band, x, y, ptr, nXValid) != ES_NONE)
+						if (!rt_band_set_pixel_line(band, x, y, ptr, nXValid))
 						{
 							rterror("Could not set raster band pixels");
 							rtdealloc(values);
@@ -2577,7 +2579,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 {
 	rt_raster rast = NULL;
 	uint32_t i = 0;
-	int err = 0;
+	bool success = true;
 
 	_rti_rasterize_arg arg = NULL;
 
@@ -2923,8 +2925,8 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			rt_raster_set_offsets(rast, *grid_xw, *grid_yw);
 
 			/* process upper-left corner */
-			if (rt_raster_geopoint_to_cell(
-				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL) != ES_NONE)
+			if (!rt_raster_geopoint_to_cell(
+				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL))
 			{
 				rterror(
 				    "rt_raster_gdal_rasterize: Could not compute raster pixel for spatial coordinates");
@@ -2937,7 +2939,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 				return NULL;
 			}
 
-			if (rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL) != ES_NONE)
+			if (!rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL))
 			{
 				rterror(
 				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
@@ -2962,8 +2964,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 					rt_raster_set_offsets(rast, extent.UpperLeftX, extent.UpperLeftY);
 
 					/* get upper-right corner */
-					if (rt_raster_cell_to_geopoint(
-						rast, rast->width, 0, &(_c[0]), &(_c[1]), NULL) != ES_NONE)
+					if (!rt_raster_cell_to_geopoint(rast, rast->width, 0, &(_c[0]), &(_c[1]), NULL))
 					{
 						rterror(
 						    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
@@ -2990,8 +2991,8 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 					rt_raster_set_offsets(rast, extent.UpperLeftX, extent.UpperLeftY);
 
 					/* get upper-right corner */
-					if (rt_raster_cell_to_geopoint(
-						rast, 0, rast->height, &(_c[0]), &(_c[1]), NULL) != ES_NONE)
+					if (!rt_raster_cell_to_geopoint(
+						rast, 0, rast->height, &(_c[0]), &(_c[1]), NULL))
 					{
 						rterror(
 						    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
@@ -3031,7 +3032,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		{
 			RASTER_DEBUG(3, "Processing negative scale-x");
 
-			if (rt_raster_cell_to_geopoint(rast, _dim[0], 0, &(_w[0]), &(_w[1]), NULL) != ES_NONE)
+			if (!rt_raster_cell_to_geopoint(rast, _dim[0], 0, &(_w[0]), &(_w[1]), NULL))
 			{
 				rterror(
 				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
@@ -3056,7 +3057,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		{
 			RASTER_DEBUG(3, "Processing positive scale-y");
 
-			if (rt_raster_cell_to_geopoint(rast, 0, _dim[1], &(_w[0]), &(_w[1]), NULL) != ES_NONE)
+			if (!rt_raster_cell_to_geopoint(rast, 0, _dim[1], &(_w[0]), &(_w[1]), NULL))
 			{
 				rterror(
 				    "rt_raster_gdal_rasterize: Could not compute spatial coordinates for raster pixel");
@@ -3169,7 +3170,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	/* set bands */
 	for (i = 0; i < arg->numbands; i++)
 	{
-		err = 0;
+		success = true;
 
 		do
 		{
@@ -3178,7 +3179,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			if (cplerr != CE_None)
 			{
 				rterror("rt_raster_gdal_rasterize: Could not add band to GDALDataset");
-				err = 1;
+				success = false;
 				break;
 			}
 
@@ -3186,7 +3187,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			if (NULL == _band)
 			{
 				rterror("rt_raster_gdal_rasterize: Could not get band %d from GDALDataset", i + 1);
-				err = 1;
+				success = false;
 				break;
 			}
 
@@ -3198,7 +3199,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 				if (cplerr != CE_None)
 				{
 					rterror("rt_raster_gdal_rasterize: Could not set nodata value");
-					err = 1;
+					success = false;
 					break;
 				}
 				RASTER_DEBUGF(4, "NODATA value set to %f", GDALGetRasterNoDataValue(_band, NULL));
@@ -3209,12 +3210,12 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 			if (cplerr != CE_None)
 			{
 				rterror("rt_raster_gdal_rasterize: Could not set initial value");
-				err = 1;
+				success = false;
 				break;
 			}
 		} while (0);
 
-		if (err)
+		if (!success)
 		{
 
 			OGR_G_DestroyGeometry(src_geom);
@@ -3282,7 +3283,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		rt_band oldband = NULL;
 
 		double val = 0;
-		int nodata = 0;
+		bool nodata = false;
 		uint32_t hasnodata = 0;
 		double nodataval = 0;
 
@@ -3344,8 +3345,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		{
 			for (uint16_t y = 0; y < _height; y++)
 			{
-				err = rt_band_get_pixel(oldband, x, y, &val, &nodata);
-				if (err != ES_NONE)
+				if (!rt_band_get_pixel(oldband, x, y, &val, &nodata))
 				{
 					rterror("rt_raster_gdal_rasterize: Could not get pixel value");
 					_rti_rasterize_arg_destroy(arg);
@@ -3357,8 +3357,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 				if (nodata)
 					val = nodataval;
 
-				err = rt_band_set_pixel(band, x, y, val, NULL);
-				if (err != ES_NONE)
+				if (!rt_band_set_pixel(band, x, y, val, NULL))
 				{
 					rterror("rt_raster_gdal_rasterize: Could not set pixel value");
 					_rti_rasterize_arg_destroy(arg);
@@ -3407,9 +3406,9 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
  * @param *offset : 4-element array indicating the X,Y offsets
  * for each raster. 0,1 for rast1 X,Y. 2,3 for rast2 X,Y.
  *
- * @return ES_NONE if success, ES_ERROR if error
+ * @return true if success, false if error
  */
-rt_errorstate
+bool
 rt_raster_from_two_rasters(rt_raster rast1,
 			   rt_raster rast2,
 			   rt_extenttype extenttype,
@@ -3423,7 +3422,6 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	uint16_t _dim[2][2] = {{0}};
 
 	rt_raster raster = NULL;
-	int aligned = 0;
 	int dim[2] = {0};
 	double gt[6] = {0.};
 
@@ -3435,15 +3433,10 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	*rtnraster = NULL;
 
 	/* rasters must be aligned */
-	if (rt_raster_same_alignment(rast1, rast2, &aligned, NULL) != ES_NONE)
-	{
-		rterror("rt_raster_from_two_rasters: Could not test for alignment on the two rasters");
-		return ES_ERROR;
-	}
-	if (!aligned)
+	if (!rt_raster_same_alignment(rast1, rast2, NULL))
 	{
 		rterror("rt_raster_from_two_rasters: The two rasters provided do not have the same alignment");
-		return ES_ERROR;
+		return false;
 	}
 
 	/* dimensions */
@@ -3453,12 +3446,12 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	_dim[1][1] = rast2->height;
 
 	/* get raster offsets */
-	if (rt_raster_geopoint_to_cell(
-		_rast[1], _rast[0]->ipX, _rast[0]->ipY, &(_offset[1][0]), &(_offset[1][1]), NULL) != ES_NONE)
+	if (!rt_raster_geopoint_to_cell(
+		_rast[1], _rast[0]->ipX, _rast[0]->ipY, &(_offset[1][0]), &(_offset[1][1]), NULL))
 	{
 		rterror(
 		    "rt_raster_from_two_rasters: Could not compute offsets of the second raster relative to the first raster");
-		return ES_ERROR;
+		return false;
 	}
 	_offset[1][0] = -1 * _offset[1][0];
 	_offset[1][1] = -1 * _offset[1][1];
@@ -3490,7 +3483,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		if (raster == NULL)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
-			return ES_ERROR;
+			return false;
 		}
 		rt_raster_set_srid(raster, _rast[i]->srid);
 		rt_raster_get_geotransform_matrix(_rast[i], gt);
@@ -3526,15 +3519,15 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)");
-			return ES_ERROR;
+			return false;
 		}
 
 		/* upper left corner */
-		if (rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), NULL) != ES_NONE)
+		if (!rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), NULL))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get spatial coordinates of upper-left pixel of output raster");
-			return ES_ERROR;
+			return false;
 		}
 
 		RASTER_DEBUGF(4, "off = (%f, %f, %f, %f)", off[0], off[1], off[2], off[3]);
@@ -3543,31 +3536,29 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		if (raster == NULL)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
-			return ES_ERROR;
+			return false;
 		}
 		rt_raster_set_srid(raster, _rast[0]->srid);
 		rt_raster_set_geotransform_matrix(raster, gt);
 		RASTER_DEBUGF(4, "gt = (%f, %f, %f, %f, %f, %f)", gt[0], gt[1], gt[2], gt[3], gt[4], gt[5]);
 
 		/* get offsets */
-		if (rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL) !=
-		    ES_NONE)
+		if (!rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get offsets of the FIRST raster relative to the output raster");
 			rt_raster_destroy(raster);
-			return ES_ERROR;
+			return false;
 		}
 		_offset[0][0] *= -1;
 		_offset[0][1] *= -1;
 
-		if (rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL) !=
-		    ES_NONE)
+		if (!rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get offsets of the SECOND raster relative to the output raster");
 			rt_raster_destroy(raster);
-			return ES_ERROR;
+			return false;
 		}
 		_offset[1][0] *= -1;
 		_offset[1][1] *= -1;
@@ -3586,7 +3577,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 			if (raster == NULL)
 			{
 				rterror("rt_raster_from_two_rasters: Could not create output raster");
-				return ES_ERROR;
+				return false;
 			}
 			rt_raster_set_srid(raster, _rast[0]->srid);
 			rt_raster_set_scale(raster, 0, 0);
@@ -3599,7 +3590,7 @@ rt_raster_from_two_rasters(rt_raster rast1,
 			}
 
 			*rtnraster = raster;
-			return ES_NONE;
+			return true;
 		}
 
 		if (_offset[1][0] > 0)
@@ -3620,41 +3611,39 @@ rt_raster_from_two_rasters(rt_raster rast1,
 		if (raster == NULL)
 		{
 			rterror("rt_raster_from_two_rasters: Could not create output raster");
-			return ES_ERROR;
+			return false;
 		}
 		rt_raster_set_srid(raster, _rast[0]->srid);
 
 		/* get upper-left corner */
 		rt_raster_get_geotransform_matrix(_rast[0], gt);
-		if (rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), gt) != ES_NONE)
+		if (!rt_raster_cell_to_geopoint(_rast[0], off[0], off[1], &(gt[0]), &(gt[3]), gt))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get spatial coordinates of upper-left pixel of output raster");
 			rt_raster_destroy(raster);
-			return ES_ERROR;
+			return false;
 		}
 
 		rt_raster_set_geotransform_matrix(raster, gt);
 
 		/* get offsets */
-		if (rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL) !=
-		    ES_NONE)
+		if (!rt_raster_geopoint_to_cell(_rast[0], gt[0], gt[3], &(_offset[0][0]), &(_offset[0][1]), NULL))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get pixel coordinates to compute the offsets of the FIRST raster relative to the output raster");
 			rt_raster_destroy(raster);
-			return ES_ERROR;
+			return false;
 		}
 		_offset[0][0] *= -1;
 		_offset[0][1] *= -1;
 
-		if (rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL) !=
-		    ES_NONE)
+		if (!rt_raster_geopoint_to_cell(_rast[1], gt[0], gt[3], &(_offset[1][0]), &(_offset[1][1]), NULL))
 		{
 			rterror(
 			    "rt_raster_from_two_rasters: Could not get pixel coordinates to compute the offsets of the SECOND raster relative to the output raster");
 			rt_raster_destroy(raster);
-			return ES_ERROR;
+			return false;
 		}
 		_offset[1][0] *= -1;
 		_offset[1][1] *= -1;
@@ -3673,5 +3662,5 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	}
 
 	*rtnraster = raster;
-	return ES_NONE;
+	return true;
 }

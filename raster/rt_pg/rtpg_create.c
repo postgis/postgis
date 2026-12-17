@@ -661,8 +661,7 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 
 	double ogt[6] = {0.};
 	rt_raster _rast = NULL;
-	int aligned = 0;
-	int err = 0;
+	bool aligned = false;
 
 	/* destination raster */
 	if (!PG_ARGISNULL(0))
@@ -876,12 +875,13 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 		raster = rt_raster_new(GDALGetRasterXSize(hdsOut), GDALGetRasterYSize(hdsOut));
 		if (rt_raster_is_empty(raster))
 		{
+			GDALClose(hdsOut);
 			elog(ERROR, "RASTER_addBandOutDB: Cannot create new raster");
 			PG_RETURN_NULL();
 		}
 		rt_raster_set_geotransform_matrix(raster, ogt);
 
-		if (rt_util_gdal_sr_auth_info(hdsOut, &authname, &authcode) == ES_NONE)
+		if ((rt_util_gdal_sr_auth_info(hdsOut, &authname, &authcode)))
 		{
 			if (authname != NULL && strcmp(authname, "EPSG") == 0 && authcode != NULL)
 			{
@@ -899,6 +899,11 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 			     SRID_UNKNOWN);
 	}
 
+	/* read remaining metadata and close GDAL dataset before error-raising helpers */
+	if (allbands)
+		numsrcnband = GDALGetRasterCount(hdsOut);
+	GDALClose(hdsOut);
+
 	/* some raster info */
 	width = rt_raster_get_width(raster);
 	height = rt_raster_get_height(raster);
@@ -907,29 +912,16 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 	_rast = rt_raster_new(1, 1);
 	rt_raster_set_geotransform_matrix(_rast, ogt);
 	rt_raster_set_srid(_rast, rt_raster_get_srid(raster));
-	err = rt_raster_same_alignment(raster, _rast, &aligned, NULL);
+	aligned = rt_raster_same_alignment(raster, _rast, NULL);
 	rt_raster_destroy(_rast);
 
-	if (err != ES_NONE)
-	{
-		GDALClose(hdsOut);
-		if (raster != NULL)
-			rt_raster_destroy(raster);
-		if (pgraster != NULL)
-			PG_FREE_IF_COPY(pgraster, 0);
-		elog(ERROR, "RASTER_addBandOutDB: Cannot test alignment of out-db file");
-		return ES_ERROR;
-	}
-	else if (!aligned)
+	if (!aligned)
 		elog(WARNING,
 		     "The in-db representation of the out-db raster is not aligned. Band data may be incorrect");
 
 	/* build up srcnband */
 	if (allbands)
 	{
-		numsrcnband = GDALGetRasterCount(hdsOut);
-		GDALClose(hdsOut);
-
 		srcnband = palloc(sizeof(int) * numsrcnband);
 		if (srcnband == NULL)
 		{
@@ -944,8 +936,6 @@ RASTER_addBandOutDB(PG_FUNCTION_ARGS)
 		for (i = 0, j = 1; i < numsrcnband; i++, j++)
 			srcnband[i] = j;
 	}
-	else
-		GDALClose(hdsOut);
 
 	/* add band */
 	for (i = 0, j = dstnband - 1; i < numsrcnband; i++, j++)
@@ -1435,8 +1425,7 @@ raster_tile(FunctionCallInfo fcinfo, bool aligned)
 		rt_raster_set_srid(tile, arg2->raster.srid);
 
 		/* upper-left of tile in spatial coordinates */
-		if (rt_raster_cell_to_geopoint(
-			arg2->raster.raster, origin[0], origin[1], &ulx, &uly, arg2->raster.gt) != ES_NONE)
+		if (!rt_raster_cell_to_geopoint(arg2->raster.raster, origin[0], origin[1], &ulx, &uly, arg2->raster.gt))
 		{
 			rt_raster_destroy(tile);
 			rt_raster_destroy(arg2->raster.raster);
@@ -1513,8 +1502,8 @@ raster_tile(FunctionCallInfo fcinfo, bool aligned)
 				/* copy data */
 				for (uint32_t row = 0; row < (uint32_t)src_size[1]; row++)
 				{
-					if (rt_band_get_pixel_line(
-						_band, src_x, src_y + row, src_size[0], &vals, &nvals) != ES_NONE)
+					if (!rt_band_get_pixel_line(
+						_band, src_x, src_y + row, src_size[0], &vals, &nvals))
 					{
 						rt_raster_destroy(tile);
 						rt_raster_destroy(arg2->raster.raster);
@@ -1524,9 +1513,8 @@ raster_tile(FunctionCallInfo fcinfo, bool aligned)
 						SRF_RETURN_DONE(funcctx);
 					}
 
-					if (nvals &&
-					    rt_band_set_pixel_line(
-						band, dst_offset[0], dst_offset[1] + row, vals, nvals) != ES_NONE)
+					if (nvals && !rt_band_set_pixel_line(
+							 band, dst_offset[0], dst_offset[1] + row, vals, nvals))
 					{
 						rt_raster_destroy(tile);
 						rt_raster_destroy(arg2->raster.raster);

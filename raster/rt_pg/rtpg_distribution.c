@@ -375,9 +375,9 @@ rtpg_valuecount_pixels(HTAB *counts,
 		for (int x = 0; x < width; x++)
 		{
 			double value;
-			int nodata;
+			bool nodata = false;
 
-			if (rt_band_get_pixel(band, x, y, &value, &nodata) != ES_NONE)
+			if (!rt_band_get_pixel(band, x, y, &value, &nodata))
 				elog(ERROR, "Cannot read raster pixel for coverage statistics");
 			if (exclude_nodata && nodata)
 				continue;

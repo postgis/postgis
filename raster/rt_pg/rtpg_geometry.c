@@ -110,7 +110,7 @@ Datum RASTER_envelope(PG_FUNCTION_ARGS)
 	LWGEOM *geom = NULL;
 	GSERIALIZED* gser = NULL;
 	size_t gser_size;
-	int err = ES_NONE;
+	bool success = true;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
@@ -128,12 +128,13 @@ Datum RASTER_envelope(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	err = rt_raster_get_envelope_geom(raster, &geom);
+	success = rt_raster_get_envelope_geom(raster, &geom);
 
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
 
-	if (err != ES_NONE) {
+	if (!success)
+	{
 		elog(ERROR, "RASTER_envelope: Could not get raster's envelope");
 		PG_RETURN_NULL();
 	}
@@ -163,7 +164,7 @@ Datum RASTER_convex_hull(PG_FUNCTION_ARGS)
 	LWGEOM *geom = NULL;
 	GSERIALIZED* gser = NULL;
 	size_t gser_size;
-	int err = ES_NONE;
+	bool success = true;
 
 	bool minhull = FALSE;
 
@@ -190,7 +191,7 @@ Datum RASTER_convex_hull(PG_FUNCTION_ARGS)
 	}
 
 	if (!minhull)
-		err = rt_raster_get_convex_hull(raster, &geom);
+		success = rt_raster_get_convex_hull(raster, &geom);
 	else {
 		int nband = -1;
 
@@ -206,13 +207,14 @@ Datum RASTER_convex_hull(PG_FUNCTION_ARGS)
 			nband = nband - 1;
 		}
 
-		err = rt_raster_get_perimeter(raster, nband, &geom);
+		success = rt_raster_get_perimeter(raster, nband, &geom);
 	}
 
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
 
-	if (err != ES_NONE) {
+	if (!success)
+	{
 		elog(ERROR, "RASTER_convex_hull: Could not get raster's convex hull");
 		PG_RETURN_NULL();
 	}
@@ -238,13 +240,13 @@ static bool
 rtpg_polygonize_crosses_edge(rt_band band, const uint16_t *inside, const uint16_t *outside)
 {
 	double a, b;
-	int nodata;
+	bool nodata;
 
-	if (rt_band_get_pixel(band, inside[0], inside[1], &a, &nodata) != ES_NONE)
+	if (!rt_band_get_pixel(band, inside[0], inside[1], &a, &nodata))
 		return true;
 	if (nodata)
 		return false;
-	if (rt_band_get_pixel(band, outside[0], outside[1], &b, NULL) != ES_NONE)
+	if (!rt_band_get_pixel(band, outside[0], outside[1], &b, NULL))
 		return true;
 #if POSTGIS_GDAL_VERSION < 30500
 	/* Older GDALPolygonize reads UInt32 values into a signed Int32 buffer. */
@@ -354,11 +356,11 @@ rtpg_polygonize_window(rt_raster raster, rt_band band, const GSERIALIZED *geom)
 	{
 		uint16_t count;
 		void *pixels;
-		if (rt_band_get_pixel_line(band, lo[0], y, hi[0] - lo[0], &pixels, &count) == ES_NONE)
+		if (rt_band_get_pixel_line(band, lo[0], y, hi[0] - lo[0], &pixels, &count))
 		{
-			const rt_errorstate written = rt_band_set_pixel_line(window_band, 0, y - lo[1], pixels, count);
+			const bool written = rt_band_set_pixel_line(window_band, 0, y - lo[1], pixels, count);
 			rtdealloc(pixels);
-			if (written == ES_NONE)
+			if (written)
 				continue;
 		}
 		rt_raster_destroy_with_bands(window);
@@ -596,7 +598,7 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 		int bounds[4] = {0};
 		int pixcount = 0;
 		double value = 0;
-		int isnodata = 0;
+		bool isnodata = false;
 
 		LWPOLY *poly;
 
@@ -713,8 +715,7 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata) !=
-					    ES_NONE)
+					if (!rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata))
 					{
 
 						for (i = 0; i < pixcount; i++)
@@ -909,7 +910,7 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 		int bounds[4] = {0};
 		int pixcount = 0;
 		double value = 0;
-		int isnodata = 0;
+		bool isnodata = false;
 
 		LWPOINT* point = NULL;
 
@@ -1028,8 +1029,7 @@ Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
 				isnodata = TRUE;
 
 				if (hasband) {
-					if (rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata) !=
-					    ES_NONE)
+					if (!rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata))
 					{
 						/* free already created centroid points */
 						for (i = 0; i < pixcount; i++)
@@ -1209,7 +1209,7 @@ Datum RASTER_getPolygon(PG_FUNCTION_ARGS)
 	rt_raster raster = NULL;
 	int num_bands = 0;
 	int nband = 1;
-	int err;
+	bool success;
 	LWMPOLY *surface = NULL;
 	GSERIALIZED *rtn = NULL;
 
@@ -1245,11 +1245,12 @@ Datum RASTER_getPolygon(PG_FUNCTION_ARGS)
 	}
 
 	/* get band surface */
-	err = rt_raster_surface(raster, nband - 1, &surface);
+	success = rt_raster_surface(raster, nband - 1, &surface);
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
 
-	if (err != ES_NONE) {
+	if (!success)
+	{
 		elog(ERROR, "RASTER_getPolygon: Could not get raster band's surface");
 		PG_RETURN_NULL();
 	}
@@ -1297,7 +1298,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 	int n = 0;
 	int i = 0;
 	int j = 0;
-	int haserr = 0;
+	bool success = true;
 
 	text *pixeltypetext = NULL;
 	char *pixeltype = NULL;
@@ -1658,7 +1659,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 	POSTGIS_RT_DEBUGF(3, "RASTER_asRaster: grid (x, y) = %f, %f", gridw[0], gridw[1]);
 
 	/* check dependent variables */
-	haserr = 0;
+	success = true;
 	do {
 		/* only part of scale provided */
 		if (
@@ -1666,7 +1667,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			(scale_x != NULL && scale_y == NULL)
 		) {
 			elog(NOTICE, "Values must be provided for both X and Y of scale if one is specified");
-			haserr = 1;
+			success = false;
 			break;
 		}
 
@@ -1676,7 +1677,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			(dim_x != NULL && dim_y == NULL)
 		) {
 			elog(NOTICE, "Values must be provided for both width and height if one is specified");
-			haserr = 1;
+			success = false;
 			break;
 		}
 
@@ -1697,7 +1698,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			(dim_x == NULL && dim_y == NULL)
 		) {
 			elog(NOTICE, "Values must be provided for X and Y of scale or width and height");
-			haserr = 1;
+			success = false;
 			break;
 		}
 
@@ -1707,7 +1708,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			(ul_xw != NULL && ul_yw == NULL)
 		) {
 			elog(NOTICE, "Values must be provided for both X and Y when specifying the upper-left corner");
-			haserr = 1;
+			success = false;
 			break;
 		}
 
@@ -1717,7 +1718,7 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 			(grid_xw != NULL && grid_yw == NULL)
 		) {
 			elog(NOTICE, "Values must be provided for both X and Y when specifying the alignment");
-			haserr = 1;
+			success = false;
 			break;
 		}
 
@@ -1734,7 +1735,8 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 	}
 	while (0);
 
-	if (haserr) {
+	if (!success)
+	{
 		if (pixtypes_len) pfree(pixtypes);
 		if (values_len) pfree(values);
 		if (nodatavals_len) {
@@ -1925,7 +1927,7 @@ RASTER_rasterExtent_transfn(PG_FUNCTION_ARGS)
 	rt_pgraster *pgraster;
 	rt_raster raster;
 	char reason[128];
-	rt_errorstate err;
+	bool success;
 
 	rtpg_require_agg_context(fcinfo, &aggcontext, __func__);
 
@@ -1951,12 +1953,12 @@ RASTER_rasterExtent_transfn(PG_FUNCTION_ARGS)
 		state = rtpg_extent_alloc_state(aggcontext, NULL);
 
 	reason[0] = '\0';
-	err = rt_raster_extent_add(state, raster, reason, sizeof(reason));
+	success = rt_raster_extent_add(state, raster, reason, sizeof(reason));
 
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 1);
 
-	if (err != ES_NONE)
+	if (!success)
 		elog(ERROR, "ST_RasterExtent: %s", reason);
 
 	PG_RETURN_POINTER(state);
@@ -1987,7 +1989,7 @@ RASTER_rasterExtent_combinefn(PG_FUNCTION_ARGS)
 		PG_RETURN_POINTER(state1);
 
 	reason[0] = '\0';
-	if (rt_raster_extent_merge(state1, state2, reason, sizeof(reason)) != ES_NONE)
+	if (!rt_raster_extent_merge(state1, state2, reason, sizeof(reason)))
 		elog(ERROR, "ST_RasterExtent: %s", reason);
 
 	PG_RETURN_POINTER(state1);
@@ -2057,7 +2059,7 @@ RASTER_rasterExtent_finalfn(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 
 	state = (rt_raster_extent_state *)PG_GETARG_POINTER(0);
-	if (rt_raster_extent_to_geom(state, &geom) != ES_NONE || !geom)
+	if (!rt_raster_extent_to_geom(state, &geom) || !geom)
 		elog(ERROR, "ST_RasterExtent: cannot represent the grid extent in world coordinates");
 
 	gser = gserialized_from_lwgeom(geom, &gser_size);

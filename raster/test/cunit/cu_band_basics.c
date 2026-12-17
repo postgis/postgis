@@ -33,7 +33,7 @@ test_band_metadata(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int temp = 0;
+	bool temp = false;
 	double val = 0;
 	char *path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
 	uint8_t extband = 0;
@@ -75,15 +75,15 @@ test_band_metadata(void)
 	CU_ASSERT(rt_band_get_hasnodata_flag(band));
 
 	/* nodataval */
-	CU_ASSERT_EQUAL(rt_band_set_nodata(band, 0, &temp), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_set_nodata(band, 0, &temp));
 	CU_ASSERT(!temp);
-	CU_ASSERT_EQUAL(rt_band_get_nodata(band, &val), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_get_nodata(band, &val));
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
 	/* clamped nodataval */
-	CU_ASSERT_EQUAL(rt_band_set_nodata(band, -1, &temp), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_set_nodata(band, -1, &temp));
 	CU_ASSERT(temp);
-	CU_ASSERT_EQUAL(rt_band_get_nodata(band, &val), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_get_nodata(band, &val));
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
 	/* isnodata */
@@ -117,18 +117,18 @@ test_band_metadata(void)
 	CU_ASSERT_NOT_EQUAL(rt_band_get_file_timestamp(band), 0);
 
 	/* ext band number */
-	CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));
 	CU_ASSERT_EQUAL(extband, 2);
 
 	/* band data */
-	CU_ASSERT_EQUAL(rt_band_load_offline_data(band), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_load_offline_data(band));
 	CU_ASSERT(rt_band_get_data(band) != NULL);
 
 	for (x = 0; x < width; x++)
 	{
 		for (y = 0; y < height; y++)
 		{
-			CU_ASSERT_EQUAL(rt_band_get_pixel(band, x, y, &val, NULL), ES_NONE);
+			CU_ASSERT_TRUE(rt_band_get_pixel(band, x, y, &val, NULL));
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, 1.);
 		}
 	}
@@ -261,8 +261,8 @@ test_band_pixtype_1BB(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -277,48 +277,48 @@ test_band_pixtype_1BB(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_nodata(band, 3, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 3, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 3, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 3, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 		}
 	}
@@ -334,8 +334,8 @@ test_band_pixtype_2BUI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -350,66 +350,66 @@ test_band_pixtype_2BUI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 3, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 3, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 3, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 4, &clamped); /* invalid: out of range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4, &clamped); /* invalid: out of range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_nodata(band, 5, &clamped); /* invalid: out of range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 5, &clamped); /* invalid: out of range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 4, &clamped); /* out of range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 4, &clamped); /* out of range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 5, &clamped); /* out of range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 5, &clamped); /* out of range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 2, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 2, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 3, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 3, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 3, DBL_EPSILON);
 		}
 	}
@@ -425,8 +425,8 @@ test_band_pixtype_4BUI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -441,80 +441,80 @@ test_band_pixtype_4BUI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 4, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 4, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 8, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 8, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 8, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 15, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 15, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 15, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 16, &clamped); /* out of value range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 16, &clamped); /* out of value range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_nodata(band, 17, &clamped); /* out of value range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 17, &clamped); /* out of value range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 35, &clamped); /* out of value range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 35, &clamped); /* out of value range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 3, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 3, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 3, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 7, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 7, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 7, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 15, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 15, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 15, DBL_EPSILON);
 		}
 	}
@@ -530,8 +530,8 @@ test_band_pixtype_8BUI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -546,82 +546,82 @@ test_band_pixtype_8BUI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 4, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 4, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 8, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 8, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 8, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 15, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 15, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 15, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 31, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 31, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 255, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 255, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 256, &clamped); /* out of value range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 256, &clamped); /* out of value range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
-	err = rt_band_set_pixel(band, 0, 0, 256, &clamped); /* out of value range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 256, &clamped); /* out of value range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 31, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 31, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 255, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 255, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 		}
 	}
@@ -637,8 +637,8 @@ test_band_pixtype_8BSI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -653,106 +653,106 @@ test_band_pixtype_8BSI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 2, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 4, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 4, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 8, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 8, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 8, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 15, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 15, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 15, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 31, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 31, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, -127, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, -127, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, -127, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 127, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 127, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 127, DBL_EPSILON);
 
 	/* out of range (-127..127) */
-	err = rt_band_set_nodata(band, -129, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, -129, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-127..127) */
-	err = rt_band_set_nodata(band, 129, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 129, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-127..127) */
-	err = rt_band_set_pixel(band, 0, 0, -129, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, -129, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-127..127) */
-	err = rt_band_set_pixel(band, 0, 0, 129, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 129, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 31, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 31, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, -127, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, -127, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, -127, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 127, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 127, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 127, DBL_EPSILON);
 		}
 	}
@@ -768,8 +768,8 @@ test_band_pixtype_16BUI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -784,63 +784,63 @@ test_band_pixtype_16BUI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 31, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 31, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 255, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 255, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65535, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65535, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65536, &clamped); /* out of range */
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65536, &clamped); /* out of range */
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of value range */
-	err = rt_band_set_pixel(band, 0, 0, 65536, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 65536, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of dimensions range */
-	err = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, &clamped);
-	CU_ASSERT((err != ES_NONE));
+	success = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, &clamped);
+	CU_ASSERT_FALSE(success);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 255, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 255, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 65535, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 65535, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 		}
 	}
@@ -856,8 +856,8 @@ test_band_pixtype_16BSI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -872,86 +872,86 @@ test_band_pixtype_16BSI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 31, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 31, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 31, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 255, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 255, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, -32767, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, -32767, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, -32767, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 32767, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 32767, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 32767, DBL_EPSILON);
 
 	/* out of range (-32767..32767) */
-	err = rt_band_set_nodata(band, -32769, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, -32769, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-32767..32767) */
-	err = rt_band_set_nodata(band, 32769, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 32769, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-32767..32767) */
-	err = rt_band_set_pixel(band, 0, 0, -32769, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, -32769, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of range (-32767..32767) */
-	err = rt_band_set_pixel(band, 0, 0, 32769, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 32769, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of dimensions range */
-	err = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, NULL);
-	CU_ASSERT((err != ES_NONE));
+	success = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, NULL);
+	CU_ASSERT_FALSE(success);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 255, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 255, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 255, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, -32767, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, -32767, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, -32767, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 32767, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 32767, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 32767, DBL_EPSILON);
 		}
 	}
@@ -967,8 +967,8 @@ test_band_pixtype_32BUI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -983,70 +983,70 @@ test_band_pixtype_32BUI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65535, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65535, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 4294967295UL, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4294967295UL, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 4294967295UL, DBL_EPSILON);
 
 	/* out of range */
-	err = rt_band_set_nodata(band, 4294967296ULL, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 4294967296ULL, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of value range */
-	err = rt_band_set_pixel(band, 0, 0, 4294967296ULL, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 4294967296ULL, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of dimensions range */
-	err = rt_band_set_pixel(band, rt_band_get_width(band), 0, 4294967296ULL, NULL);
-	CU_ASSERT((err != ES_NONE));
+	success = rt_band_set_pixel(band, rt_band_get_width(band), 0, 4294967296ULL, NULL);
+	CU_ASSERT_FALSE(success);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 65535, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 65535, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 4294967295UL, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 4294967295UL, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 4294967295UL, DBL_EPSILON);
 		}
 	}
@@ -1062,8 +1062,8 @@ test_band_pixtype_32BSI(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -1078,71 +1078,71 @@ test_band_pixtype_32BSI(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65535, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65535, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 2147483647, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2147483647, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	/*printf("32BSI pix is %ld\n", (long int)val);*/
 	CU_ASSERT_DOUBLE_EQUAL(val, 2147483647, DBL_EPSILON);
 
 	/* out of range */
-	err = rt_band_set_nodata(band, 2147483648UL, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 2147483648UL, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of value range */
-	err = rt_band_set_pixel(band, 0, 0, 2147483648UL, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_pixel(band, 0, 0, 2147483648UL, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(clamped);
 
 	/* out of dimensions range */
-	err = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, NULL);
-	CU_ASSERT((err != ES_NONE));
+	success = rt_band_set_pixel(band, rt_band_get_width(band), 0, 0, NULL);
+	CU_ASSERT_FALSE(success);
 
 	for (x = 0; x < rt_band_get_width(band); ++x)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 65535, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 65535, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 65535, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 2147483647, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 2147483647, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 2147483647, DBL_EPSILON);
 		}
 	}
@@ -1158,8 +1158,8 @@ test_band_pixtype_32BF(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -1174,26 +1174,26 @@ test_band_pixtype_32BF(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65535.5, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65535.5, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 65535.5, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0.006, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0.006, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0.0060000000521540, DBL_EPSILON);
@@ -1202,28 +1202,28 @@ test_band_pixtype_32BF(void)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 65535.5, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 65535.5, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 65535.5, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0.006, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0.006, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0.0060000000521540, DBL_EPSILON);
 		}
 	}
@@ -1239,8 +1239,8 @@ test_band_pixtype_64BF(void)
 	rt_band band = NULL;
 	int width = 5;
 	int height = 5;
-	int err = 0;
-	int clamped = 0;
+	bool success = false;
+	bool clamped = false;
 	double val = 0;
 	int x;
 	int y;
@@ -1255,26 +1255,26 @@ test_band_pixtype_64BF(void)
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
-	err = rt_band_set_nodata(band, 1, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 1, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 65535.56, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 65535.56, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 65535.56, DBL_EPSILON);
 
-	err = rt_band_set_nodata(band, 0.006, &clamped);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_set_nodata(band, 0.006, &clamped);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT(!clamped);
 	rt_band_get_nodata(band, &val);
 	CU_ASSERT_DOUBLE_EQUAL(val, 0.006, DBL_EPSILON);
@@ -1283,28 +1283,28 @@ test_band_pixtype_64BF(void)
 	{
 		for (y = 0; y < rt_band_get_height(band); ++y)
 		{
-			err = rt_band_set_pixel(band, x, y, 1, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 1, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 1, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 65535.56, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 65535.56, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 65535.56, DBL_EPSILON);
 
-			err = rt_band_set_pixel(band, x, y, 0.006, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
-			err = rt_band_get_pixel(band, x, y, &val, NULL);
-			CU_ASSERT_EQUAL(err, ES_NONE);
+			success = rt_band_set_pixel(band, x, y, 0.006, NULL);
+			CU_ASSERT_TRUE(success);
+			success = rt_band_get_pixel(band, x, y, &val, NULL);
+			CU_ASSERT_TRUE(success);
 			CU_ASSERT_DOUBLE_EQUAL(val, 0.006, DBL_EPSILON);
 		}
 	}
@@ -1323,7 +1323,7 @@ test_band_get_pixel_line(void)
 	int y = 0;
 	void *vals = NULL;
 	uint16_t nvals = 0;
-	int err = 0;
+	bool success = false;
 
 	rast = rt_raster_new(maxX, maxY);
 	CU_ASSERT(rast != NULL);
@@ -1339,20 +1339,20 @@ test_band_get_pixel_line(void)
 			rt_band_set_pixel(band, x, y, x + (y * maxX), NULL);
 	}
 
-	err = rt_band_get_pixel_line(band, 0, 0, maxX, &vals, &nvals);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_get_pixel_line(band, 0, 0, maxX, &vals, &nvals);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT_EQUAL(nvals, maxX);
 	CU_ASSERT_EQUAL(((int8_t *)vals)[3], 3);
 	rtdealloc(vals);
 
-	err = rt_band_get_pixel_line(band, 4, 4, maxX, &vals, &nvals);
-	CU_ASSERT_EQUAL(err, ES_NONE);
+	success = rt_band_get_pixel_line(band, 4, 4, maxX, &vals, &nvals);
+	CU_ASSERT_TRUE(success);
 	CU_ASSERT_EQUAL(nvals, 1);
 	CU_ASSERT_EQUAL(((int8_t *)vals)[0], 24);
 	rtdealloc(vals);
 
-	err = rt_band_get_pixel_line(band, maxX, maxY, maxX, &vals, &nvals);
-	CU_ASSERT_NOT_EQUAL(err, ES_NONE);
+	success = rt_band_get_pixel_line(band, maxX, maxY, maxX, &vals, &nvals);
+	CU_ASSERT_FALSE(success);
 
 	cu_free_raster(rast);
 }
@@ -1377,7 +1377,7 @@ test_band_new_offline_from_path(void)
 	CU_ASSERT_STRING_EQUAL(rt_band_get_ext_path(band), path);
 
 	/* ext band number */
-	CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+	CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));
 	CU_ASSERT_EQUAL(extband, 1);
 
 	/* test rt_band_check_is_nodata */
@@ -1402,6 +1402,62 @@ test_band_new_offline_from_path(void)
 }
 
 static void
+test_band_load_offline_singular_geotransform(void)
+{
+	rt_raster rast = NULL;
+	rt_band band = NULL;
+	char *path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/testraster.tif";
+	double singular_gt[6] = {0, 1, 2, 0, 2, 4};
+	GDALDatasetH *ds_list = NULL;
+	int before_count = 0;
+	int after_count = 0;
+
+	band = rt_band_new_offline(10, 10, PT_8BUI, 0, 0, 0, path);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+
+	rast = rt_raster_new(10, 10);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	rt_raster_set_geotransform_matrix(rast, singular_gt);
+	CU_ASSERT_NOT_EQUAL(rt_raster_add_band(rast, band, 0), -1);
+
+	GDALGetOpenDatasets(&ds_list, &before_count);
+	cu_error_msg_reset();
+	CU_ASSERT_FALSE(rt_band_load_offline_data(band));
+	GDALGetOpenDatasets(&ds_list, &after_count);
+	CU_ASSERT_EQUAL(after_count, before_count);
+	CU_ASSERT_PTR_NULL(band->data.offline.mem);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "rt_band_load_offline_data: Could not get offsets of out-db raster");
+	cu_error_msg_reset();
+
+	cu_free_raster(rast);
+
+	{
+		const char *singular_vrt =
+		    POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/LoaderStopsOnSingularAlignment.vrt";
+		rt_raster vrt_rast = rt_raster_new(90, 50);
+		rt_band vrt_band = rt_band_new_offline(90, 50, PT_8BUI, 0, 0, 0, singular_vrt);
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(vrt_rast);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(vrt_band);
+		rt_raster_set_geotransform_matrix(vrt_rast, singular_gt);
+		CU_ASSERT_NOT_EQUAL(rt_raster_add_band(vrt_rast, vrt_band, 0), -1);
+
+		GDALGetOpenDatasets(&ds_list, &before_count);
+		cu_error_msg_reset();
+		CU_ASSERT_FALSE(rt_band_load_offline_data(vrt_band));
+		GDALGetOpenDatasets(&ds_list, &after_count);
+		CU_ASSERT_EQUAL(after_count, before_count);
+		CU_ASSERT_PTR_NULL(vrt_band->data.offline.mem);
+		CU_ASSERT_STRING_EQUAL(
+		    cu_error_msg,
+		    "rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
+		cu_error_msg_reset();
+
+		cu_free_raster(vrt_rast);
+	}
+}
+
+static void
 test_offline_band_index_limits(void)
 {
 	rt_band band = NULL;
@@ -1416,7 +1472,7 @@ test_offline_band_index_limits(void)
 	CU_ASSERT(band != NULL);
 	if (band)
 	{
-		CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));
 		CU_ASSERT_EQUAL(extband, 255);
 		rt_band_destroy(band);
 	}
@@ -1430,7 +1486,7 @@ test_offline_band_index_limits(void)
 	CU_ASSERT(band != NULL);
 	if (band)
 	{
-		CU_ASSERT_EQUAL(rt_band_get_ext_band_num(band, &extband), ES_NONE);
+		CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));
 		CU_ASSERT_EQUAL(extband, 255);
 		rt_band_destroy(band);
 	}
@@ -1445,29 +1501,29 @@ test_band_clamp_nodata(void)
 {
 	double out = 0.0;
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_8BUI, -9999.0, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_8BUI, -9999.0, &out));
 	CU_ASSERT_DOUBLE_EQUAL(out, 0.0, 0.0);
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_16BSI, 0.5, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_16BSI, 0.5, &out));
 	CU_ASSERT_DOUBLE_EQUAL(out, 0.0, 0.0);
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_16BF, -9.9, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_16BF, -9.9, &out));
 	CU_ASSERT_DOUBLE_EQUAL(out, (double)rt_util_float16_to_float(rt_util_float_to_float16(-9.9F)), 0.0);
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_32BF, -9999.9, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_32BF, -9999.9, &out));
 	CU_ASSERT_DOUBLE_EQUAL(out, (double)(float)-9999.9, 0.0);
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_64BF, -9999.9, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_64BF, -9999.9, &out));
 	CU_ASSERT_DOUBLE_EQUAL(out, -9999.9, 0.0);
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_32BF, NAN, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_32BF, NAN, &out));
 	CU_ASSERT_TRUE(isnan(out));
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_64BF, NAN, &out), ES_NONE);
+	CU_ASSERT_TRUE(rt_util_clamp_nodata(PT_64BF, NAN, &out));
 	CU_ASSERT_TRUE(isnan(out));
 
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_END, 0.0, &out), ES_ERROR);
-	CU_ASSERT_EQUAL(rt_util_clamp_nodata(PT_8BUI, 0.0, NULL), ES_ERROR);
+	CU_ASSERT_FALSE(rt_util_clamp_nodata(PT_END, 0.0, &out));
+	CU_ASSERT_FALSE(rt_util_clamp_nodata(PT_8BUI, 0.0, NULL));
 }
 
 /* register tests */
@@ -1494,6 +1550,7 @@ band_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_pixtype_64BF);
 	PG_ADD_TEST(suite, test_band_get_pixel_line);
 	PG_ADD_TEST(suite, test_band_new_offline_from_path);
+	PG_ADD_TEST(suite, test_band_load_offline_singular_geotransform);
 	PG_ADD_TEST(suite, test_offline_band_index_limits);
 	PG_ADD_TEST(suite, test_band_clamp_nodata);
 }
