@@ -870,6 +870,19 @@ test_short_arc_projection(void)
 	CU_ASSERT_TRUE(edge_point_in_cone(&edge, &point));
 	point_set(7.0000005, 0, &point);
 	CU_ASSERT_TRUE(edge_point_in_cone(&edge, &point));
+
+	/* Near-semicircle endpoint gap in both directions must snap to (6.9999999, 0). */
+	point_set(7.0, 0.0, &point);
+	for (uint32_t reverse = 0; reverse < 2; reverse++)
+	{
+		edge_set(reverse ? 6.9999999 : -173.0, 0.0, reverse ? -173.0 : 6.9999999, 0.0, &edge);
+		CU_ASSERT_FALSE(edge_point_in_cone(&edge, &point));
+		double d = edge_distance_to_point(&edge, &point, &closest);
+		CU_ASSERT(d > 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(d, deg2rad(1e-7), 1e-15);
+		CU_ASSERT_DOUBLE_EQUAL(closest.lat, 0.0, 1e-15);
+		CU_ASSERT_DOUBLE_EQUAL(closest.lon, deg2rad(6.9999999), 1e-15);
+	}
 }
 
 static void

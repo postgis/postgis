@@ -1145,19 +1145,8 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 	vector_difference(&p, &n, &k);
 	normalize(&k);
 	cart2geog(&k, &gk);
-	/* Check whether projected point k lies between start and end using chord
-	 * distance squared rather than edge_point_in_cone's 2e-16 dot-product
-	 * fuzz, which masks short edges; d2 and d3 already cover the endpoints. */
-	POINT3D vs, ve, vcp, dk, ds;
-	geog2cart(&(e->start), &vs);
-	geog2cart(&(e->end), &ve);
-	vector_sum(&vs, &ve, &vcp);
-	normalize(&vcp);
-	vector_difference(&k, &vcp, &dk);
-	vector_difference(&vs, &vcp, &ds);
 	/* gp at a pole of the edge's great circle: k is undefined, every arc point is equidistant */
-	if ((k.x != 0.0 || k.y != 0.0 || k.z != 0.0) &&
-	    ((vs.x == -ve.x && vs.y == -ve.y && vs.z == -ve.z) || dot_product(&dk, &dk) <= dot_product(&ds, &ds)))
+	if ((k.x != 0.0 || k.y != 0.0 || k.z != 0.0) && edge_point_in_cone(e, &gk))
 	{
 		d1 = sphere_distance(gp, &gk);
 	}
