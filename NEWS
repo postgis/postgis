@@ -196,6 +196,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4942, GT-387, [topology] Add RecomputeEdgeLinking repair function
           (Darafei Praliaskouski)
+ - #4400, GT-1362, Add ST_Contour(geometry, ...) to generate contour lines
+          or polygonized elevation bands from a TIN, matching the raster
+          ST_Contour overload (Darafei Praliaskouski)
  - #1291, GT-1219, Build circular strings and compound curves directly
           (requested by Evgeny Morozov; implemented by Darafei Praliaskouski)
  - #1844, GT-383, [topology] Add DropOrphanedTopoGeometries cleanup helper
