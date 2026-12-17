@@ -80,6 +80,30 @@ function still needs to be exposed. It should report an error explaining which
 library version is required. The function must still exist in the C library, so
 guards are almost always on the C side and only rarely in SQL files.
 
+### Version Cutoffs for New Features
+
+When adding a new, previously nonexistent feature (such as a new SQL function or
+a new capability) that requires a newer version of a dependency library like
+GEOS or SFCGAL for all or part of its behavior, do **not** implement fallback
+workarounds for older library versions.
+
+Instead:
+
+1. Enforce a compile-time version cutoff at function entry (for example
+   `#if POSTGIS_GEOS_VERSION < 31200` or `#if POSTGIS_SFCGAL_VERSION < 20100`)
+   that raises an `lwpgerror(...)` naming the function and required library
+   version. Keep the helper code compiled only for the supported versions so
+   older-library builds remain warning-free under `-Wall -Werror`.
+2. Add matching version guards in `regress/**/tests.mk.in` (and CUnit guards in
+   `liblwgeom/cunit/` or `*/cunit/`) so new-feature tests run only when built
+   against a supported dependency version, plus regression coverage verifying the
+   version cutoff or clean build on older versions where appropriate.
+3. Document the minimum library version in the DocBook manual (for example
+   `<para role="geos_requirement" conformance="3.12.0">Requires GEOS &gt;= 3.12.0.</para>`).
+
+Older-version fallback code paths remain appropriate only when preserving
+existing behavior or optimizing an already-existing function.
+
 ## Dependency Version Reporting
 
 `postgis_full_version()` should report dependency details that help reproduce
