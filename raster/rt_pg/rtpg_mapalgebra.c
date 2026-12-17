@@ -34,6 +34,7 @@
 #include <fmgr.h>
 #include <funcapi.h>
 #include <executor/spi.h>
+#include <nodes/bitmapset.h>
 #include <utils/lsyscache.h>   /* for get_typlenbyvalalign */
 #include <utils/array.h>       /* for ArrayType */
 #include <utils/builtins.h>    /* for cstring_to_text */
@@ -2099,6 +2100,12 @@ struct rtpg_union_band_arg_t {
 	int nband; /* source raster's band index, 0-based */
 	rtpg_union_type uniontype;
 
+	/* Arithmetic uses the input type, independently of NoData storage. */
+	bool has_input;
+	rt_pixtype result_pixtype;
+	double result_nodata;
+	Bitmapset *scaled; /* SUM pixels outside the range of double precision */
+
 	uint32_t numraster;
 	rt_raster *raster;
 };
@@ -2140,153 +2147,290 @@ rtpg_union_arg_destroy(rtpg_union_arg arg)
 	pfree(arg);
 }
 
+typedef struct {
+	rtpg_union_type type;
+	rt_pixtype result_pixtype;
+	bool hasnodata;
+	double nodataval;
+	bool collision;
+	bool missing;
+	bool promote;
+	bool final;
+	const Bitmapset *scaled;
+	Bitmapset *next_scaled;
+	uint16_t src_width;
+	int32_t dst_index;
+} rtpg_union_pixel;
+
+/* Conversion precedes the choice of a spare NoData marker. A gap in
+ * another part of the raster must not change the resulting values. */
+static double
+rtpg_union_convert(rt_pixtype type, double value)
+{
+	switch (type)
+	{
+	case PT_1BB:
+		return rt_util_clamp_to_1BB(value);
+	case PT_2BUI:
+		return rt_util_clamp_to_2BUI(value);
+	case PT_4BUI:
+		return rt_util_clamp_to_4BUI(value);
+	case PT_8BSI:
+		return rt_util_clamp_to_8BSI(value);
+	case PT_8BUI:
+		return rt_util_clamp_to_8BUI(value);
+	case PT_16BSI:
+		return rt_util_clamp_to_16BSI(value);
+	case PT_16BUI:
+		return rt_util_clamp_to_16BUI(value);
+	case PT_32BSI:
+		return rt_util_clamp_to_32BSI(value);
+	case PT_32BUI:
+		return rt_util_clamp_to_32BUI(value);
+	case PT_16BF:
+		return rt_util_float16_to_float(rt_util_float_to_float16(rt_util_clamp_to_16F(value)));
+	case PT_32BF:
+		return rt_util_clamp_to_32F(value);
+	default:
+		return value;
+	}
+}
+
+/* A sum can exceed DBL_MAX before cancellation or division. Only those
+ * pixels use units of 2^64, enough headroom for any int64 row count.
+ * Keep ordinary values, including subnormal ones, in their own units. */
+enum
+{
+	UNION_SUM_SHIFT = 64
+};
+
+static double
+rtpg_union_add(double a, double b, bool *scaled)
+{
+	double sum;
+
+	if (!*scaled)
+	{
+		sum = a + b;
+		if (!isinf(sum) || !isfinite(a) || !isfinite(b))
+			return sum;
+		a = ldexp(a, -UNION_SUM_SHIFT);
+	}
+
+	sum = a + ldexp(b, -UNION_SUM_SHIFT);
+	*scaled = isfinite(sum) && fabs(sum) > ldexp(DBL_MAX, -UNION_SUM_SHIFT);
+	return *scaled ? sum : ldexp(sum, UNION_SUM_SHIFT);
+}
+
 static int
 rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
 {
-	rtpg_union_type *utype = (rtpg_union_type *)userarg;
+	rtpg_union_pixel *pixel = userarg;
+	bool missing_a, missing_b, scaled;
+	double a, b;
 
-	if (arg == NULL)
-		return 0;
-
-	if (arg->rasters != 2 || arg->rows != 1 || arg->columns != 1)
-	{
+	if (!arg || arg->rasters != 2 || arg->rows != 1 || arg->columns != 1)
 		elog(ERROR, "rtpg_union_callback: Invalid arguments passed to callback");
-		return 0;
-	}
 
-	*value = 0;
+	missing_a = arg->nodata[0][0][0];
+	missing_b = arg->nodata[1][0][0];
+	a = arg->values[0][0][0];
+	b = arg->values[1][0][0];
 	*nodata = 0;
 
-	/* handle NODATA situations except for COUNT, which is a special case */
-	if (*utype != UT_COUNT)
+	/* The iterator visits every output cell in row-major order. */
+	if (pixel->type == UT_SUM)
+		pixel->dst_index++;
+
+	if (pixel->type == UT_COUNT)
 	{
-		/* both NODATA */
-		if (arg->nodata[0][0][0] && arg->nodata[1][0][0])
+		*value = (missing_a ? 0 : a) + (missing_b ? 0 : 1);
+		return 1;
+	}
+
+	/* MEAN and RANGE combine two intermediate bands in the final pass. */
+	if ((missing_a && missing_b) ||
+	    ((pixel->type == UT_MEAN || pixel->type == UT_RANGE) && (missing_a || missing_b)) ||
+	    (pixel->type == UT_MEAN && a == 0))
+	{
+		*nodata = 1;
+		pixel->missing = true;
+		return 1;
+	}
+
+	scaled = pixel->scaled && !missing_a &&
+		 bms_is_member(arg->src_pixel[0][1] * pixel->src_width + arg->src_pixel[0][0], pixel->scaled);
+	if (missing_a)
+		*value = b;
+	else if (missing_b)
+		*value = a;
+	else
+	{
+		switch (pixel->type)
 		{
-			*nodata = 1;
-			POSTGIS_RT_DEBUGF(4, "value, nodata = %f, %d", *value, *nodata);
-			return 1;
-		}
-		/* second NODATA */
-		else if (!arg->nodata[0][0][0] && arg->nodata[1][0][0])
-		{
-			*value = arg->values[0][0][0];
-			POSTGIS_RT_DEBUGF(4, "value, nodata = %f, %d", *value, *nodata);
-			return 1;
-		}
-		/* first NODATA */
-		else if (arg->nodata[0][0][0] && !arg->nodata[1][0][0])
-		{
-			*value = arg->values[1][0][0];
-			POSTGIS_RT_DEBUGF(4, "value, nodata = %f, %d", *value, *nodata);
-			return 1;
+		case UT_FIRST:
+			*value = a;
+			break;
+		case UT_MIN:
+			*value = float8_min(a, b);
+			break;
+		case UT_MAX:
+			*value = float8_max(a, b);
+			break;
+		case UT_SUM:
+			*value = rtpg_union_add(a, b, &scaled);
+			break;
+		case UT_MEAN:
+			*value = b / a;
+			break;
+		case UT_RANGE:
+			*value = b - a;
+			break;
+		default:
+			*value = b;
+			break;
 		}
 	}
 
-	switch (*utype)
+	if (scaled)
 	{
-	case UT_FIRST:
-		*value = arg->values[0][0][0];
-		break;
-	case UT_MIN:
-		if (arg->values[0][0][0] < arg->values[1][0][0])
-			*value = arg->values[0][0][0];
+		if (pixel->final)
+			*value = ldexp(*value, UNION_SUM_SHIFT);
 		else
-			*value = arg->values[1][0][0];
-		break;
-	case UT_MAX:
-		if (arg->values[0][0][0] > arg->values[1][0][0])
-			*value = arg->values[0][0][0];
-		else
-			*value = arg->values[1][0][0];
-		break;
-	case UT_COUNT:
-		/* both NODATA */
-		if (arg->nodata[0][0][0] && arg->nodata[1][0][0])
-			*value = 0;
-		/* second NODATA */
-		else if (!arg->nodata[0][0][0] && arg->nodata[1][0][0])
-			*value = arg->values[0][0][0];
-		/* first NODATA */
-		else if (arg->nodata[0][0][0] && !arg->nodata[1][0][0])
-			*value = 1;
-		/* has value, increment */
-		else
-			*value = arg->values[0][0][0] + 1;
-		break;
-	case UT_SUM:
-		*value = arg->values[0][0][0] + arg->values[1][0][0];
-		break;
-	case UT_MEAN:
-	case UT_RANGE:
-		break;
-	case UT_LAST:
-	default:
-		*value = arg->values[1][0][0];
-		break;
+			pixel->next_scaled = bms_add_member(pixel->next_scaled, pixel->dst_index);
 	}
 
-	POSTGIS_RT_DEBUGF(4, "value, nodata = %f, %d", *value, *nodata);
+	/* The narrow band writers clip infinities. Retry before committing
+	 * such a value to the working band, even if it has no NoData marker. */
+	if ((pixel->result_pixtype == PT_16BF || pixel->result_pixtype == PT_32BF) && isinf(*value))
+	{
+		pixel->promote = true;
+		return 1;
+	}
 
+	/* A valid result may equal the chosen marker, even if neither input
+	 * did. Once stored in the band these two cases are indistinguishable. */
+	if (pixel->final || (pixel->hasnodata && !pixel->collision))
+	{
+		double stored = rtpg_union_convert(pixel->result_pixtype, *value);
+
+		/* A SUM or RANGE can exceed the input type. Preserve it for
+		 * subsequent operations such as a mean of per-row totals. */
+		if (pixel->final && pixel->type != UT_MEAN && stored != *value && isfinite(*value))
+			pixel->promote = true;
+		*value = stored;
+		if (pixel->hasnodata && FLT_EQ(*value, pixel->nodataval))
+			pixel->collision = true;
+	}
 	return 1;
 }
 
-static int
-rtpg_union_mean_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
+/* Normally only the incoming tile needs processing. If the output format
+ * changes, recompute the full extent so existing gaps use the new marker. */
+static rt_errorstate
+rtpg_union_iterator(rt_iterator inputs,
+		    rtpg_union_band_arg band,
+		    rtpg_union_type type,
+		    rt_pixtype pixtype,
+		    bool hasnodata,
+		    double nodataval,
+		    bool *copy_lines,
+		    rt_raster *result)
 {
-	if (arg == NULL)
-		return 0;
+	rtpg_union_pixel pixel = {0};
+	double spare = -DBL_MAX;
+	bool copy = copy_lines && *copy_lines;
 
-	if (arg->rasters != 2 || arg->rows != 1 || arg->columns != 1)
+	pixel.type = type;
+	pixel.final = !copy_lines;
+	pixel.result_pixtype = pixel.final ? band->result_pixtype : pixtype;
+	pixel.hasnodata = hasnodata;
+	if ((type == UT_SUM || type == UT_MEAN) && band->scaled)
 	{
-		elog(ERROR, "rtpg_union_mean_callback: Invalid arguments passed to callback");
-		return 0;
+		pixel.scaled = band->scaled;
+		pixel.src_width = rt_raster_get_width(inputs[0].raster);
+		copy = false;
 	}
 
-	*value = 0;
-	*nodata = 1;
-
-	POSTGIS_RT_DEBUGF(4, "rast0: %f %d", arg->values[0][0][0], arg->nodata[0][0][0]);
-	POSTGIS_RT_DEBUGF(4, "rast1: %f %d", arg->values[1][0][0], arg->nodata[1][0][0]);
-
-	if (!arg->nodata[0][0][0] && FLT_NEQ(arg->values[0][0][0], 0.0) && !arg->nodata[1][0][0])
+	for (;;)
 	{
-		*value = arg->values[1][0][0] / arg->values[0][0][0];
-		*nodata = 0;
+		rt_extenttype extent = copy ? ET_LAST : ET_UNION;
+		bool retry_extent;
+
+		/* Compare against the marker as stored in this pass. A wider retry
+		 * can still use the original value without narrow conversion. */
+		pixel.nodataval = pixel.hasnodata ? rtpg_union_convert(pixtype, nodataval) : nodataval;
+		pixel.collision = pixel.missing = false;
+		pixel.dst_index = -1;
+		if (rt_raster_iterator(inputs,
+				       2,
+				       extent,
+				       NULL,
+				       pixtype,
+				       pixel.hasnodata,
+				       pixel.nodataval,
+				       0,
+				       0,
+				       NULL,
+				       &pixel,
+				       rtpg_union_callback,
+				       result) != ES_NONE)
+			return ES_ERROR;
+		/* A partial tile's bitmap uses different offsets from the union. */
+		retry_extent = copy && pixel.next_scaled;
+		if (!retry_extent && !pixel.promote && !pixel.collision && (pixel.hasnodata || !pixel.missing))
+		{
+			if (copy_lines)
+				*copy_lines = copy;
+			if (type == UT_SUM && !pixel.final)
+			{
+				bms_free(band->scaled);
+				band->scaled = pixel.next_scaled;
+			}
+			return ES_NONE;
+		}
+
+		rt_band_destroy(rt_raster_get_band(*result, 0));
+		rt_raster_destroy(*result);
+		*result = NULL;
+		copy = false;
+		bms_free(pixel.next_scaled);
+		pixel.next_scaled = NULL;
+		if (retry_extent)
+			continue;
+		if (pixel.promote)
+		{
+			pixtype = pixel.result_pixtype = PT_64BF;
+			pixel.promote = false;
+			continue;
+		}
+		/* A complete result needs no marker. The full pass can reveal
+		 * gaps outside the incoming tile, in which case retry below. */
+		if (!pixel.missing)
+		{
+			pixel.hasnodata = false;
+			continue;
+		}
+
+		/* Keep integer storage when a wider signed type can hold both the
+		 * original values and a marker outside their range. */
+		pixel.hasnodata = true;
+		if (pixtype <= PT_8BUI)
+			pixtype = PT_16BSI;
+		else if (pixtype <= PT_16BUI)
+			pixtype = PT_32BSI;
+		else if (pixtype != PT_64BF)
+			pixtype = PT_64BF;
+		else
+		{
+			/* NaN itself can be valid. Try distinct double values well
+			 * outside the tolerance used for NoData comparisons. */
+			nodataval = spare;
+			spare = nextafter(spare, 0);
+			continue;
+		}
+		nodataval = pixtype == PT_64BF ? get_float8_nan() : rt_pixtype_get_min_value(pixtype);
 	}
-
-	POSTGIS_RT_DEBUGF(4, "value, nodata = (%f, %d)", *value, *nodata);
-
-	return 1;
-}
-
-static int
-rtpg_union_range_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
-{
-	if (arg == NULL)
-		return 0;
-
-	if (arg->rasters != 2 || arg->rows != 1 || arg->columns != 1)
-	{
-		elog(ERROR, "rtpg_union_range_callback: Invalid arguments passed to callback");
-		return 0;
-	}
-
-	*value = 0;
-	*nodata = 1;
-
-	POSTGIS_RT_DEBUGF(4, "rast0: %f %d", arg->values[0][0][0], arg->nodata[0][0][0]);
-	POSTGIS_RT_DEBUGF(4, "rast1: %f %d", arg->values[1][0][0], arg->nodata[1][0][0]);
-
-	if (!arg->nodata[0][0][0] && !arg->nodata[1][0][0])
-	{
-		*value = arg->values[1][0][0] - arg->values[0][0][0];
-		*nodata = 0;
-	}
-
-	POSTGIS_RT_DEBUGF(4, "value, nodata = (%f, %d)", *value, *nodata);
-
-	return 1;
 }
 
 /* called for ST_Union(raster, unionarg[]) */
@@ -2468,6 +2612,24 @@ rtpg_union_noarg(rtpg_union_arg arg, rt_raster raster)
 	return 1;
 }
 
+/* A band without a NoData value covers its whole rectangle. Two aligned
+ * rectangles can also cover their union by spanning it along the same axis. */
+static bool
+rtpg_union_full_coverage(rt_raster a, rt_raster b, rt_raster extent, bool full_a, bool full_b)
+{
+	const uint16_t width = rt_raster_get_width(extent);
+	const uint16_t height = rt_raster_get_height(extent);
+	const uint16_t aw = rt_raster_get_width(a), ah = rt_raster_get_height(a);
+	const uint16_t bw = rt_raster_get_width(b), bh = rt_raster_get_height(b);
+
+	if ((full_a && aw == width && ah == height) || (full_b && bw == width && bh == height))
+		return true;
+
+	return full_a && full_b &&
+	       ((aw == width && bw == width && ah + bh >= height) ||
+		(ah == height && bh == height && aw + bw >= width));
+}
+
 /* UNION aggregate transition function */
 PG_FUNCTION_INFO_V1(RASTER_union_transfn);
 Datum
@@ -2591,8 +2753,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				POSTGIS_RT_DEBUGF(4, "Union type: %s", utypename);
 
 				POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
-				/* see if we need to append new bands */
-				if (raster)
+				/* Zero-sized rasters can carry bands but contribute no pixels. */
+				if (!rt_raster_is_empty(raster))
 				{
 					idx = iwr->numband;
 					numband = rt_raster_get_num_bands(raster);
@@ -2846,43 +3008,70 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	for (uint32_t i = 0; i < iwr->numband; i++)
 	{
 
+		rtpg_union_band_arg band = &iwr->bandarg[i];
+		bool first_input = false;
+
 		/* by raster */
-		for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
+		for (uint32_t j = 0; j < band->numraster; j++)
 		{
+			rt_raster working = iwr->bandarg[i].raster[j];
+			rt_band input;
+			bool full_working, full_input, copy_lines;
+
+			iraster = NULL;
 			reuserast = 0;
 
 			/* type of union */
 			utype = iwr->bandarg[i].uniontype;
 
 			/* raster flags */
-			isempty[0] = rt_raster_is_empty(iwr->bandarg[i].raster[j]);
+			isempty[0] = rt_raster_is_empty(working);
 			isempty[1] = rt_raster_is_empty(raster);
 
-			if (!isempty[0])
-				hasband[0] = rt_raster_has_band(iwr->bandarg[i].raster[j], 0);
-			if (!isempty[1])
-				hasband[1] = rt_raster_has_band(raster, iwr->bandarg[i].nband);
+			hasband[0] = !isempty[0] && rt_raster_has_band(working, 0);
+			hasband[1] = !isempty[1] && rt_raster_has_band(raster, iwr->bandarg[i].nband);
 
-			/* determine pixtype, hasnodata and nodataval */
-			_band = NULL;
-			if (!isempty[0] && hasband[0])
-				_band = rt_raster_get_band(iwr->bandarg[i].raster[j], 0);
-			else if (!isempty[1] && hasband[1])
-				_band = rt_raster_get_band(raster, iwr->bandarg[i].nband);
-			else
+			input = hasband[1] ? rt_raster_get_band(raster, iwr->bandarg[i].nband) : NULL;
+			_band = hasband[0] ? rt_raster_get_band(working, 0) : input;
+			full_working = hasband[0] && !rt_band_get_hasnodata_flag(_band);
+			full_input = input && !rt_band_get_hasnodata_flag(input);
+
+			pixtype = _band ? rt_band_get_pixtype(_band) : PT_64BF;
+			hasnodata = !_band || rt_band_get_hasnodata_flag(_band);
+			nodataval = rt_pixtype_get_min_value(pixtype);
+			if (_band && hasnodata)
+				rt_band_get_nodata(_band, &nodataval);
+
+			/* A leading bandless raster contributes its extent, but its
+			 * placeholder must not determine the type of the first real band.
+			 * Apply that band's format to both passes of MEAN and RANGE. */
+			if (j == 0)
 			{
-				pixtype = PT_64BF;
-				hasnodata = 1;
-				nodataval = rt_pixtype_get_min_value(pixtype);
+				if (!hasband[0])
+				{
+					band->has_input = false;
+					band->result_pixtype = PT_64BF;
+					band->result_nodata = rt_pixtype_get_min_value(PT_64BF);
+					band->scaled = NULL;
+				}
+				first_input = input && !band->has_input;
 			}
-			if (_band != NULL)
+			if (first_input)
 			{
-				pixtype = rt_band_get_pixtype(_band);
-				hasnodata = 1;
-				if (rt_band_get_hasnodata_flag(_band))
-					rt_band_get_nodata(_band, &nodataval);
-				else
-					nodataval = rt_band_get_min_value(_band);
+				band->has_input = true;
+				pixtype = rt_band_get_pixtype(input);
+				nodataval = rt_pixtype_get_min_value(pixtype);
+				if (!full_input)
+					rt_band_get_nodata(input, &nodataval);
+				band->result_pixtype = pixtype;
+				band->result_nodata = nodataval;
+			}
+			else if (input && (band->result_pixtype == PT_64BF ||
+					   band->result_pixtype != rt_band_get_pixtype(input)))
+			{
+				/* Every supported pixel type can be represented by a double. */
+				band->result_pixtype = PT_64BF;
+				pixtype = PT_64BF;
 			}
 
 			/* UT_MEAN and UT_RANGE require two passes */
@@ -2913,6 +3102,36 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				nodataval = 0;
 			}
 
+			if (!isempty[0] && !isempty[1] && ((hasband[0] && hasband[1]) || full_working || full_input))
+			{
+				/* generate empty out raster */
+				if (rt_raster_from_two_rasters(working, raster, ET_UNION, &iraster, _offset) != ES_NONE)
+				{
+					pfree(itrset);
+					rtpg_union_arg_destroy(iwr);
+					rt_raster_destroy(raster);
+					PG_FREE_IF_COPY(pgraster, 1);
+
+					MemoryContextSwitchTo(oldcontext);
+					elog(ERROR, "RASTER_union_transfn: Could not create internal raster");
+					PG_RETURN_NULL();
+				}
+				POSTGIS_RT_DEBUGF(
+				    4, "_offset = %f, %f, %f, %f", _offset[0], _offset[1], _offset[2], _offset[3]);
+
+				if (utype != UT_COUNT && (full_working || full_input))
+				{
+					hasnodata = !rtpg_union_full_coverage(
+					    working, raster, iraster, full_working, full_input);
+				}
+			}
+
+			if (utype == UT_SUM)
+			{
+				pixtype = PT_64BF;
+				nodataval = get_float8_nan();
+			}
+
 			POSTGIS_RT_DEBUGF(4,
 					  "(pixtype, hasnodata, nodataval) = (%s, %d, %f)",
 					  rt_pixtype_name(pixtype),
@@ -2938,30 +3157,18 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				itrset[1].nbnodata = 0;
 			}
 
-			/* if rasters AND bands are present, use copy approach */
-			if (!isempty[0] && !isempty[1] && hasband[0] && hasband[1])
+			/* Raw scanlines can only be copied between matching band formats. */
+			copy_lines = hasband[0] && hasband[1] && pixtype == rt_band_get_pixtype(_band) &&
+				     hasnodata == rt_band_get_hasnodata_flag(_band) &&
+				     (!hasnodata || rt_band_clamped_value_is_nodata(_band, nodataval));
+			noerr = rtpg_union_iterator(
+			    itrset, band, utype, pixtype, hasnodata, nodataval, &copy_lines, &_raster);
+			if (noerr != ES_NONE)
+				elog(ERROR, "RASTER_union_transfn: Could not run raster iterator function");
+
+			if (copy_lines)
 			{
 				POSTGIS_RT_DEBUG(3, "using line method");
-
-				/* generate empty out raster */
-				if (rt_raster_from_two_rasters(
-					iwr->bandarg[i].raster[j], raster, ET_UNION, &iraster, _offset) != ES_NONE)
-				{
-
-					pfree(itrset);
-					rtpg_union_arg_destroy(iwr);
-					if (raster != NULL)
-					{
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 1);
-					}
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_union_transfn: Could not create internal raster");
-					PG_RETURN_NULL();
-				}
-				POSTGIS_RT_DEBUGF(
-				    4, "_offset = %f, %f, %f, %f", _offset[0], _offset[1], _offset[2], _offset[3]);
 
 				/* rasters are spatially the same? */
 				if (rt_raster_get_width(iwr->bandarg[i].raster[j]) == rt_raster_get_width(iraster) &&
@@ -3057,6 +3264,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 							    "RASTER_union_transfn: Could not set pixel line to band of internal raster");
 							PG_RETURN_NULL();
 						}
+						pfree(vals);
 					}
 				}
 				else
@@ -3064,41 +3272,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 					rt_raster_destroy(iraster);
 					iraster = iwr->bandarg[i].raster[j];
 					iband = rt_raster_get_band(iraster, 0);
-				}
-
-				/* run iterator for extent of input raster */
-				noerr = rt_raster_iterator(itrset,
-							   2,
-							   ET_LAST,
-							   NULL,
-							   pixtype,
-							   hasnodata,
-							   nodataval,
-							   0,
-							   0,
-							   NULL,
-							   &utype,
-							   rtpg_union_callback,
-							   &_raster);
-				if (noerr != ES_NONE)
-				{
-
-					pfree(itrset);
-					rtpg_union_arg_destroy(iwr);
-					if (!reuserast)
-					{
-						rt_band_destroy(iband);
-						rt_raster_destroy(iraster);
-					}
-					if (raster != NULL)
-					{
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 1);
-					}
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_union_transfn: Could not run raster iterator function");
-					PG_RETURN_NULL();
 				}
 
 				/* with iterator raster, copy data to output raster */
@@ -3163,6 +3336,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 						    "RASTER_union_transfn: Could not set pixel line to band of internal raster");
 						PG_RETURN_NULL();
 					}
+					pfree(vals);
 				}
 
 				/* free _raster */
@@ -3172,41 +3346,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				/* replace working raster with output raster */
 				_raster = iraster;
 			}
-			else
-			{
-				POSTGIS_RT_DEBUG(3, "using pixel method");
-
-				/* pass everything to iterator */
-				noerr = rt_raster_iterator(itrset,
-							   2,
-							   ET_UNION,
-							   NULL,
-							   pixtype,
-							   hasnodata,
-							   nodataval,
-							   0,
-							   0,
-							   NULL,
-							   &utype,
-							   rtpg_union_callback,
-							   &_raster);
-
-				if (noerr != ES_NONE)
-				{
-
-					pfree(itrset);
-					rtpg_union_arg_destroy(iwr);
-					if (raster != NULL)
-					{
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 1);
-					}
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_union_transfn: Could not run raster iterator function");
-					PG_RETURN_NULL();
-				}
-			}
+			else if (iraster)
+				rt_raster_destroy(iraster);
 
 			/* replace working raster */
 			if (iwr->bandarg[i].raster[j] != NULL && !reuserast)
@@ -3268,7 +3409,7 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 	iwr = (rtpg_union_arg)PG_GETARG_POINTER(0);
 
 	/* init itrset */
-	itrset = palloc(sizeof(struct rt_iterator_t) * 2);
+	itrset = palloc0(sizeof(struct rt_iterator_t) * 2);
 	if (itrset == NULL)
 	{
 		rtpg_union_arg_destroy(iwr);
@@ -3278,65 +3419,32 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 
 	for (uint32_t i = 0; i < iwr->numband; i++)
 	{
-		if (iwr->bandarg[i].uniontype == UT_MEAN || iwr->bandarg[i].uniontype == UT_RANGE)
+		rtpg_union_band_arg band = &iwr->bandarg[i];
+		bool finalize = band->uniontype == UT_SUM || band->uniontype == UT_MEAN || band->uniontype == UT_RANGE;
+
+		/* Zero-sized inputs can leave a working raster without a band. */
+		_raster = band->raster[0];
+		if (!rt_raster_has_band(_raster, 0))
+			continue;
+
+		if (finalize)
 		{
-			/* nothing was unioned for this band */
-			if (iwr->bandarg[i].raster[0] == NULL || iwr->bandarg[i].raster[1] == NULL ||
-			    !rt_raster_has_band(iwr->bandarg[i].raster[0], 0) ||
-			    !rt_raster_has_band(iwr->bandarg[i].raster[1], 0))
+			rt_raster values = band->raster[band->numraster - 1];
+
+			if (band->numraster > 1 && !rt_raster_has_band(values, 0))
 				continue;
 
-			/* raster containing the SUM or MAX is at index 1 */
-			_band = rt_raster_get_band(iwr->bandarg[i].raster[1], 0);
-
-			pixtype = rt_band_get_pixtype(_band);
+			_band = rt_raster_get_band(values, 0);
+			pixtype = band->result_pixtype;
 			hasnodata = rt_band_get_hasnodata_flag(_band);
-			if (hasnodata)
-				rt_band_get_nodata(_band, &nodataval);
-			POSTGIS_RT_DEBUGF(4,
-					  "(pixtype, hasnodata, nodataval) = (%s, %d, %f)",
-					  rt_pixtype_name(pixtype),
-					  hasnodata,
-					  nodataval);
-
-			itrset[0].raster = iwr->bandarg[i].raster[0];
+			nodataval = band->result_nodata;
+			itrset[0].raster = band->raster[0];
 			itrset[0].nband = 0;
-			itrset[1].raster = iwr->bandarg[i].raster[1];
+			itrset[1].raster = band->uniontype == UT_SUM ? NULL : values;
 			itrset[1].nband = 0;
 
-			/* pass everything to iterator */
-			if (iwr->bandarg[i].uniontype == UT_MEAN)
-			{
-				noerr = rt_raster_iterator(itrset,
-							   2,
-							   ET_UNION,
-							   NULL,
-							   pixtype,
-							   hasnodata,
-							   nodataval,
-							   0,
-							   0,
-							   NULL,
-							   NULL,
-							   rtpg_union_mean_callback,
-							   &_raster);
-			}
-			else if (iwr->bandarg[i].uniontype == UT_RANGE)
-			{
-				noerr = rt_raster_iterator(itrset,
-							   2,
-							   ET_UNION,
-							   NULL,
-							   pixtype,
-							   hasnodata,
-							   nodataval,
-							   0,
-							   0,
-							   NULL,
-							   NULL,
-							   rtpg_union_range_callback,
-							   &_raster);
-			}
+			noerr = rtpg_union_iterator(
+			    itrset, band, band->uniontype, pixtype, hasnodata, nodataval, NULL, &_raster);
 
 			if (noerr != ES_NONE)
 			{
@@ -3347,12 +3455,6 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 				elog(ERROR, "RASTER_union_finalfn: Could not run raster iterator function");
 				PG_RETURN_NULL();
 			}
-		}
-		else
-		{
-			_raster = iwr->bandarg[i].raster[0];
-			if (_raster == NULL)
-				continue;
 		}
 
 		/* The first available band creates the result raster. */
@@ -3365,20 +3467,12 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 		else
 			status = rt_raster_copy_band(_rtn, _raster, 0, rt_raster_get_num_bands(_rtn));
 
-		POSTGIS_RT_DEBUG(4, "destroying source rasters");
-
-		/* destroy source rasters */
-		if (iwr->bandarg[i].uniontype == UT_MEAN || iwr->bandarg[i].uniontype == UT_RANGE)
+		/* Only the final pass creates a temporary raster. The aggregate
+		 * context owns the input bands and later window frames reuse them. */
+		if (finalize)
 		{
+			rt_band_destroy(rt_raster_get_band(_raster, 0));
 			rt_raster_destroy(_raster);
-		}
-
-		for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
-		{
-			if (iwr->bandarg[i].raster[j] == NULL)
-				continue;
-			rt_raster_destroy(iwr->bandarg[i].raster[j]);
-			iwr->bandarg[i].raster[j] = NULL;
 		}
 
 		if (status < 0)
@@ -3390,13 +3484,7 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 		}
 	}
 
-	/* cleanup */
-	/* For Windowing functions, it is important to leave */
-	/* the state intact, knowing that the aggcontext will be */
-	/* freed by PgSQL when the statement is complete. */
-	/* https://trac.osgeo.org/postgis/ticket/4770 */
-	// pfree(itrset);
-	// rtpg_union_arg_destroy(iwr);
+	pfree(itrset);
 
 	if (!_rtn)
 		PG_RETURN_NULL();
