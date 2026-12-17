@@ -155,8 +155,9 @@ while( my $line = <INPUT>)
 		}
 		push (@ops, $defn)
 	}
-	elsif ($line =~ /^create aggregate/i) {
+	elsif ($line =~ /^create (?:or replace )?aggregate /i) {
 		my $defn = $line;
+		$defn =~ s/^create or replace aggregate /CREATE AGGREGATE /i;
 		while( not $defn =~ /;\s*$/ ) {
 			$defn .= <INPUT>;
 		}

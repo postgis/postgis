@@ -338,6 +338,34 @@ using the PostGIS package and update scripts for the new server. Recheck
 		<filename>uninstall_legacy.sql</filename>.
 	  </para>
 
+	  <para>
+		Availability: 3.8.0 for deprecation warnings from the SQL-wrapped
+		aliases in <filename>legacy_minimal.sql</filename> and
+		<filename>legacy.sql</filename>, including <function>AsBinary</function>,
+		<function>AsText</function>, <function>Estimated_Extent</function>,
+		<function>GeomFromText</function>, <function>GeometryFromText</function>,
+		<function>ndims</function>, <function>SetSRID</function>,
+		<function>SRID</function>, <function>ST_AsBinary(text)</function> and
+		<function>ST_AsText(bytea)</function>. For example,
+		<literal>SELECT AsText(ST_Point(1, 2));</literal>
+		returns <literal>POINT(1 2)</literal> and warns you to use
+		<function>ST_AsText(geometry)</function>. Installing or uninstalling
+		the legacy scripts resolves the PostGIS schema from the geometry type
+		and preserves existing non-PostGIS functions and aggregates in that
+		schema whose definitions differ from stock PostGIS legacy entries
+		(checked by C module path, stock SQL/PL/pgSQL bodies, and stock
+		aggregate transition, final, and state definitions).
+	  </para>
+
+	  <para>
+		The version-first <function>ST_AsGeoJSON</function> and
+		<function>ST_AsKML</function> overloads in <filename>legacy.sql</filename>
+		also warn. When replacing them, pass explicit precision and output
+		options to preserve the old output. For example, replace
+		<literal>ST_AsGeoJSON(1, geom)</literal> with
+		<literal>ST_AsGeoJSON(geom, 15, 0)</literal> for a geometry.
+	  </para>
+
 	</listitem>
 
 	<listitem>

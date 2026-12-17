@@ -211,3 +211,17 @@ BEGIN
 		END IF;
 END;
 $$;
+
+-- These overloads moved out of core in 3.0. Their presence on newer
+-- installations can come from legacy.sql. Leave those overloads in place
+-- so upgrades do not repeatedly rename aliases that can be reinstalled.
+DO $$
+BEGIN
+    IF pg_catalog.split_part(postgis_scripts_installed(), '.', 1)::integer < 3 THEN
+        PERFORM _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geography, int4, int4)', '3.0.0');
+        PERFORM _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geometry, int4, int4)', '3.0.0');
+        PERFORM _postgis_drop_function_by_signature('st_askml(int4, geometry, int4, text)', '3.0.0');
+        PERFORM _postgis_drop_function_by_signature('st_askml(int4, geography, int4, text)', '3.0.0');
+    END IF;
+END;
+$$;

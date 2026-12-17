@@ -1,0 +1,13 @@
+DO $$
+DECLARE
+	original_search_path text := pg_catalog.current_setting(
+		'postgis.legacy_original_search_path',
+		true
+	);
+BEGIN
+	IF original_search_path IS NOT NULL THEN
+		PERFORM pg_catalog.set_config('search_path', original_search_path, false);
+		PERFORM pg_catalog.set_config('postgis.legacy_original_search_path', '', false);
+	END IF;
+END;
+$$;

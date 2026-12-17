@@ -155,6 +155,7 @@ SHLIB_LINK_F = $(WAYGU_LIB) $(FLATGEOBUF_LIB) ../libpgcommon/libpgcommon.a ../li
 EXTRA_CLEAN=$(SQL_OBJS) \
 	uninstall_postgis.sql \
 	uninstall_legacy.sql \
+	legacy.raw.sql \
 	uninstall_sfcgal.sql \
 	postgis_upgrade.sql.in \
 	postgis_upgrade.sql \
@@ -263,11 +264,33 @@ $(SQL_OBJS): ../postgis_config.h ../postgis_revision.h
 
 postgis.sql: sqldefines.h geography.sql.in postgis_brin.sql.in postgis_spgist.sql.in postgis_letters.sql
 
+LEGACY_SEARCH_PATH = legacy_search_path_begin.sql.in legacy_search_path_end.sql.in
+
+legacy_minimal.sql: legacy_minimal.sql.in sqldefines.h $(LEGACY_SEARCH_PATH) ../utils/create_legacy_guards.pl ../utils/PostGISSignatures.pm
+	$(SQLPP) -I@top_srcdir@/libpgcommon -I@builddir@ -I@srcdir@ $< > $@.tmp
+	grep -v '^#' $@.tmp | \
+		$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" | \
+		$(PERL) -lpe "s'@extschema@\.''g" | \
+		$(PERL) @top_srcdir@/utils/create_legacy_guards.pl --install > $@
+	rm -f $@.tmp
+
+legacy.raw.sql: legacy.sql.in legacy_minimal.sql.in sqldefines.h $(LEGACY_SEARCH_PATH)
+	$(SQLPP) -I@top_srcdir@/libpgcommon -I@builddir@ -I@srcdir@ $< > $@.tmp
+	grep -v '^#' $@.tmp | \
+		$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" | \
+		$(PERL) -lpe "s'@extschema@\.''g" > $@
+	rm -f $@.tmp
+
+legacy.sql: legacy.raw.sql ../utils/create_legacy_guards.pl ../utils/PostGISSignatures.pm
+	$(PERL) @top_srcdir@/utils/create_legacy_guards.pl --install < $< > $@
+
 uninstall_postgis.sql: postgis.sql ../utils/create_uninstall.pl ../utils/PostGISSignatures.pm
 	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
 
-uninstall_legacy.sql: legacy.sql ../utils/create_uninstall.pl ../utils/PostGISSignatures.pm
-	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) > $@
+uninstall_legacy.sql: legacy.raw.sql ../utils/create_uninstall.pl ../utils/create_legacy_guards.pl ../utils/PostGISSignatures.pm $(LEGACY_SEARCH_PATH)
+	$(PERL) @top_srcdir@/utils/create_uninstall.pl $< $(POSTGIS_PGSQL_VERSION) | \
+		$(PERL) @top_srcdir@/utils/create_legacy_guards.pl --uninstall | \
+		$(PERL) -0777 -pe 'BEGIN { sub slurp { open my $$f, "<", shift or die $$!; local $$/; <$$f> } $$b = slurp("@srcdir@/legacy_search_path_begin.sql.in"); $$e = slurp("@srcdir@/legacy_search_path_end.sql.in"); } s/^BEGIN;\n/BEGIN;\n$$b\n/m; s/^COMMIT;\n?/$$e\nCOMMIT;\n/m;' > $@
 
 distclean: clean
 	rm -f Makefile

@@ -178,7 +178,48 @@ END;
 $$;
 
 -- First drop old aggregates
-DROP AGGREGATE IF EXISTS memgeomunion(geometry);
+-- Installations of legacy.sql can have user objects that depend on this
+-- aggregate. Keep those dependencies intact without keeping an extension member.
+DO $$
+DECLARE
+    aggregate_signature text;
+    aggregate_oid oid;
+BEGIN
+    SELECT pg_catalog.format('%I.memgeomunion(%I.geometry)', n.nspname, n.nspname)
+    INTO STRICT aggregate_signature
+    FROM pg_catalog.pg_type t
+    JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.oid = 'geometry'::pg_catalog.regtype;
+
+    SELECT p.oid INTO aggregate_oid
+    FROM pg_catalog.pg_proc p
+    WHERE p.oid = pg_catalog.to_regprocedure(aggregate_signature)
+      AND p.prokind = 'a';
+
+    IF aggregate_oid IS NULL THEN
+        RETURN;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_depend d
+        JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+        WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+          AND d.objid = aggregate_oid AND d.deptype = 'e'
+          AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+          AND e.extname = 'postgis'
+    ) THEN
+        EXECUTE pg_catalog.format('ALTER EXTENSION postgis DROP AGGREGATE %s', aggregate_signature);
+    END IF;
+
+    BEGIN
+        EXECUTE pg_catalog.format('DROP AGGREGATE %s', aggregate_signature);
+    EXCEPTION WHEN dependent_objects_still_exist THEN
+        RAISE WARNING 'Deprecated aggregate % left behind because other objects depend on it', aggregate_signature
+            USING HINT = 'Update dependent objects to use ST_MemUnion(geometry) before removing the legacy aggregate.';
+    END;
+END;
+$$;
 DROP AGGREGATE IF EXISTS geomunion(geometry);
 DROP AGGREGATE IF EXISTS polygonize(geometry); -- Deprecated in 1.2.3, Dropped in 2.0.0
 DROP AGGREGATE IF EXISTS collect(geometry); -- Deprecated in 1.2.3, Dropped in 2.0.0
@@ -223,8 +264,6 @@ SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geometry)', 'xxx'
 SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geography)', 'xxx'); -- this one changed to use default args
 SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geometry, int4)', 'xxx'); -- this one changed to use default args
 SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geography, int4)', 'xxx'); -- this one changed to use default args
-SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geography, int4, int4)', '3.0.0'); -- dropped because the version-first signature is dumb
-SELECT _postgis_drop_function_by_signature('ST_AsGeoJson(int4, geometry, int4, int4)', '3.0.0'); -- dropped because the version-first signature is dumb
 SELECT _postgis_drop_function_by_signature('_ST_AsGeoJson(int4, geometry, int4, int4)', 'xxx'); -- dropped in PostGIS-3.0 (r17300)
 SELECT _postgis_drop_function_by_signature('_ST_AsGeoJson(int4, geography, int4, int4)', 'xxx'); -- dropped in PostGIS-3.0 (r17300)
 SELECT _postgis_drop_function_by_signature('st_asgml(geometry)', 'xxx'); -- changed to use default args
@@ -249,8 +288,6 @@ SELECT _postgis_drop_function_by_signature('st_askml(geometry)', 'xxx'); -- chan
 SELECT _postgis_drop_function_by_signature('st_askml(geography)', 'xxx'); -- changed to use default args
 SELECT _postgis_drop_function_by_signature('st_askml(int4, geometry, int4)', 'xxx'); -- changed to use default args
 SELECT _postgis_drop_function_by_signature('st_askml(int4, geography, int4)', 'xxx'); -- changed to use default args
-SELECT _postgis_drop_function_by_signature('st_askml(int4, geometry, int4, text)', '3.0.0'); -- dropped because the version-first signature is dumb
-SELECT _postgis_drop_function_by_signature('st_askml(int4, geography, int4, text)', '3.0.0'); -- dropped because the version-first signature is dumb
 
 SELECT _postgis_drop_function_by_signature('st_asx3d(geometry)', 'xxx'); -- this one changed to use default parameters so full function deals with it
 SELECT _postgis_drop_function_by_signature('st_asx3d(geometry, int4)', 'xxx'); -- introduce variant with opts so get rid of other without ops
