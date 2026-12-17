@@ -683,14 +683,18 @@ rt_coverage_mean(const rt_coverage_moments *m)
 	int sign = sum.value < 0 ? -1 : 1;
 	uint64_t bits;
 
-	/* A single division suffices if both operands are exact and
-	 * restoring the exponent does not round a subnormal again. */
-	if (!isfinite(sum.value) || !sum.value || !m->count ||
-	    (!sum.correction && m->count <= (UINT64_C(1) << 53) && fabs(mean) >= DBL_MIN))
+	if (!isfinite(sum.value) || !sum.value || !m->count)
 		return mean;
 
+#if FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 1
+	/* Exact operands and a normal result need only one binary64 division. */
+	if (!sum.correction && m->count <= (UINT64_C(1) << 53) && fabs(mean) >= DBL_MIN)
+		return mean;
+#endif
+
 	/* The estimate can miss by a few spacings if both the sum and
-	 * count rounded. Check adjacent midpoints using the integer count. */
+	 * count rounded or division was evaluated at excess precision.
+	 * Check adjacent midpoints using the integer count. */
 	mean = fmin(fabs(mean), DBL_MAX);
 	memcpy(&bits, &mean, sizeof(bits));
 	while (rt_mean_rounds_up(m, bits, sign))
@@ -699,6 +703,78 @@ rt_coverage_mean(const rt_coverage_moments *m)
 		bits--;
 	memcpy(&mean, &bits, sizeof(mean));
 	return sign * mean;
+}
+
+/**
+ * Split the exact zero-based position into an index and fractional weights.
+ * Rounding the product to double can move a rank across a value boundary.
+ * The 53-bit significand times a 64-bit index, including up to 29 alignment
+ * bits, fits in five base-2^30 digits.
+ */
+rt_quantile_rank
+rt_coverage_quantile_rank(uint64_t last, double probability)
+{
+	rt_quantile_rank rank = {0};
+	int64_t pieces[3], product[5] = {0};
+	uint64_t bits;
+	int offset;
+
+	assert(probability >= 0 && probability <= 1);
+	memcpy(&bits, &probability, sizeof(bits));
+	offset = rt_pixel_digits(bits, false, pieces) - RT_SUM_ONES;
+	for (uint32_t i = 0; last; i++, last >>= RT_SUM_BITS)
+		rt_add_product(product + i, pieces, 3, last % RT_SUM_BASE);
+
+	for (uint32_t i = 0; i < sizeof(product) / sizeof(product[0]); i++)
+	{
+		int exponent = (offset + (int)i) * RT_SUM_BITS;
+
+		if (!product[i])
+			continue;
+		if (exponent >= 0)
+			rank.index |= (uint64_t)product[i] << exponent;
+		else
+			rank.parts[rank.nparts++] = ldexp(product[i], exponent);
+	}
+	return rank;
+}
+
+/**
+ * Round the ratio once. If operands or intermediates need rounding,
+ * use the exact midpoint comparison for the mean of zeros and ones.
+ */
+double
+rt_coverage_fraction(uint64_t count, uint64_t total)
+{
+	if (!count)
+		return 0;
+#if FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 1
+	if (total <= (UINT64_C(1) << 53))
+		return (double)count / total;
+#endif
+
+	rt_coverage_moments m = {.count = total};
+	m.sum.low = RT_SUM_ONES;
+	m.sum.high = RT_SUM_ONES - 1;
+	for (; count; count >>= RT_SUM_BITS)
+		m.sum.digits[++m.sum.high] = count % RT_SUM_BASE;
+	return rt_coverage_mean(&m);
+}
+
+/**
+ * Sturges' rule uses the bit length of count - 1. A floating logarithm
+ * can round down to an integer just above a large power of two.
+ */
+uint32_t
+rt_histogram_bin_count(uint64_t count)
+{
+	uint32_t bins = 1;
+
+	if (count < 30)
+		return (uint32_t)ceil(sqrt(count));
+	for (uint64_t n = count - 1; n; n >>= 1)
+		bins++;
+	return bins;
 }
 
 /* Let T = 2^1024 - 2^970 be the round-to-nearest overflow midpoint.
@@ -922,18 +998,7 @@ rt_band_get_histogram(
 
 	/* # of bins not provided */
 	if (bin_count <= 0) {
-		/*
-			determine # of bins
-			http://en.wikipedia.org/wiki/Histogram
-
-			all computed bins are assumed to have equal width
-		*/
-		/* Square-root choice for stats->count < 30 */
-		if (stats->count < 30)
-			bin_count = ceil(sqrt(stats->count));
-		/* Sturges' formula for stats->count >= 30 */
-		else
-			bin_count = ceil(log2((double) stats->count) + 1.);
+		bin_count = rt_histogram_bin_count(stats->count);
 
 		/* bin_width_count provided and bin_width has value */
 		if (bin_width_count > 0 && NULL != bin_width) {

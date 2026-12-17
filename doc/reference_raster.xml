@@ -8150,6 +8150,90 @@ FROM foo;</programlisting>
             </refsection>
         </refentry>
 
+        <refentry xml:id="RT_ST_HistogramAgg">
+            <refnamediv>
+                <refname>ST_HistogramAgg</refname>
+                <refpurpose>Group pixel values from selected raster tiles into automatic or user-defined bins.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster_histogram[] <function>ST_HistogramAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_histogram[] <function>ST_HistogramAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_histogram[] <function>ST_HistogramAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_histogram[] <function>ST_HistogramAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>bin_edges</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Each bin gives its <varname>min</varname>, <varname>max</varname>,
+                pixel <varname>count</varname> and <varname>percent</varname> as a fraction
+                of all eligible pixels. Each bin includes its lower bound. Only the last
+                bin includes its upper bound. Automatic binning gives a constant band one bin
+                with a fraction of one. Values must be finite.</para>
+                <para>For nonconstant values, automatic binning uses the square root of the pixel count for fewer
+                than 30 pixels, and one plus the base-two logarithm of the count otherwise,
+                rounded up in both cases.</para>
+                <para>Each consecutive pair in <varname>bin_edges</varname> defines a bin.
+                Supply at least two finite, strictly increasing edges in a one-dimensional
+                array with no NULL elements. Non-NULL raster rows within a group must use
+                the same edges. A NULL array selects automatic binning. Pixels outside the
+                edge range contribute to the denominator and do not enter any bin. Empty
+                bins are retained when the group contains eligible pixels.</para>
+                <para>Band 1 is used by default. NoData pixels are excluded unless
+                <varname>exclude_nodata_value</varname> is false. Overlapping tiles
+                contribute independently. NULL rasters are skipped. A group without
+                rasters returns NULL. A group with no eligible pixels returns an empty
+                array. Memory use grows with the number of distinct pixel values.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <para>Bin five pixels from two adjacent tiles. Zero marks NoData.
+                Both pixels with value 2 fall in the second bin. It also includes the
+                upper endpoint, 4.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 1, x, 1, 1), '8BUI'::text, 0, 0),
+        1, 1, 1, pixels::double precision[]) AS rast
+    FROM (VALUES (0, ARRAY[[1,2,0]]),
+                 (3, ARRAY[[2,3,4]])) AS t(x, pixels)
+), coverage AS (
+    SELECT ST_HistogramAgg(rast, 1, true,
+                          ARRAY[1,2,4]::double precision[]) AS bins
+    FROM tiles
+)
+SELECT min, max, count, percent
+FROM coverage, unnest(bins);</programlisting>
+                <screen role="text-primary"> min | max | count | percent
+-----+-----+-------+---------
+   1 |   2 |     1 |     0.2
+   2 |   4 |     4 |     0.8
+(2 rows)</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Histogram"/>, <xref linkend="RT_ST_ValueCountAgg"/></para>
+            </refsection>
+        </refentry>
+
         <refentry xml:id="RT_ST_Histogram">
             <refnamediv>
                 <refname>ST_Histogram</refname>
@@ -8371,6 +8455,93 @@ FROM sample;</programlisting>
             <refsection>
                 <title>See Also</title>
                 <para><xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_PixelAsCentroids"/></para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_QuantileAgg">
+            <refnamediv>
+                <refname>ST_QuantileAgg</refname>
+                <refpurpose>Compute quantiles across selected raster tiles.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster_quantile[] <function>ST_QuantileAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_quantile[] <function>ST_QuantileAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_quantile[] <function>ST_QuantileAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_quantile[] <function>ST_QuantileAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>probabilities</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Returns pairs of <varname>quantile</varname> and
+                <varname>value</varname> for the requested probabilities. The defaults give the minimum, lower quartile, median,
+                upper quartile and maximum. Each pixel has equal weight. The aggregate
+                uses the <code>percentile_cont</code> rank formula, multiplying the supplied
+                double-precision probability by the pixel count minus one. It retains the
+                fractional bits of that product when interpolating between adjacent values.
+                Across zero it uses a weighted
+                sum to avoid overflow when the endpoints are far apart. A nonzero weight on
+                an infinity preserves that infinity unless the other value is the opposite
+                infinity or NaN, in which case the result is NaN. NaN values sort last.
+                Counts are exact and no samples are taken.</para>
+                <para>Supply a one-dimensional array of finite numbers between zero and one
+                to request other probabilities. The result follows the array order and preserves
+                duplicates. The probabilities must agree on every non-NULL raster row in the
+                group. A NULL array requests the default quartiles, and an empty array requests
+                no results. NULL elements are invalid.</para>
+                <para>Band 1 is used by default. NoData pixels are excluded unless
+                <varname>exclude_nodata_value</varname> is false. Overlapping tiles
+                contribute independently. NULL rasters are skipped. A group without
+                rasters returns NULL. A group with no eligible pixels returns an empty
+                array. Memory use grows with the number of distinct pixel values.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <para>The tiles contain two and three valid pixels. The median of all five
+                values is 5. Averaging the tile medians (2 and 7) would give 4.5.
+                Request the median first, followed by the lower and upper quartiles.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 1, x, 1, 1), '8BUI'::text, 0, 0),
+        1, 1, 1, pixels::double precision[]) AS rast
+    FROM (VALUES (0, ARRAY[[1,3,0]]),
+                 (3, ARRAY[[5,7,9]])) AS t(x, pixels)
+), coverage AS (
+    SELECT ST_QuantileAgg(rast, 1, true,
+                         ARRAY[0.5,0.25,0.75]::double precision[]) AS stats
+    FROM tiles
+)
+SELECT quantile, value
+FROM coverage, unnest(stats);</programlisting>
+                <screen role="text-primary"> quantile | value
+----------+-------
+      0.5 |     5
+     0.25 |     3
+     0.75 |     7
+(3 rows)</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Quantile"/>, <xref linkend="RT_ST_ValueCountAgg"/></para>
             </refsection>
         </refentry>
 
@@ -8749,6 +8920,153 @@ FROM (
                     <xref linkend="RT_ST_Count"/>,
                     <xref linkend="RT_ST_Clip"/>
                 </para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_ValueCountAgg">
+            <refnamediv>
+                <refname>ST_ValueCountAgg</refname>
+                <refpurpose>Count the occurrences of pixel values across selected raster tiles.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>searchvalues</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>searchvalues</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>raster_valuecount[] <function>ST_ValueCountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>searchvalues</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>roundto</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Returns an array sorted by pixel value. Each element has
+                <varname>value</varname> (double precision), <varname>count</varname>
+                (bigint), and <varname>percent</varname> (the fraction of all
+                eligible pixels, from 0 to 1). Use <function>unnest</function>
+                to expand the array into rows. Select <varname>value</varname> and
+                <varname>percent</varname> to report value frequencies across
+                the selected tiles.</para>
+                <para>The default band is 1. NoData pixels are excluded by
+                default. If <varname>exclude_nodata_value</varname> is false,
+                they are included. Each input row can specify its own options.
+                NULL rasters are ignored. The result is NULL if every raster
+                is NULL or there are no input rows. An input without the
+                requested band raises an error.</para>
+                <para>A NULL or empty <varname>searchvalues</varname> array
+                counts all values. NULL elements in this array are ignored,
+                and repeated values are counted once per pixel. A pixel matches a
+                requested value when their absolute difference is at most 2<superscript>−23</superscript>,
+                the same tolerance used by <function>ST_ValuePercent</function>.
+                Equal infinities and NaNs also match. If several entries match,
+                the first matching entry in the input array receives the count.
+                A requested value with no matches is returned with a count of zero.
+                The fraction includes all eligible pixels in its denominator,
+                even when a search list excludes some values. With no eligible
+                pixels the result has no observed values and any requested
+                values have a fraction of zero. When NoData is included, a
+                tile made entirely of NoData contributes all its pixels to
+                the denominator, even if its NoData value is absent from the
+                search list.</para>
+                <para>With no search values, observed values are sorted and each group
+                starts at the smallest remaining value. Values within the same tolerance
+                of that first value join the group. This gives the same grouping for a
+                set of pixels regardless of tile order or parallel execution. Scalar
+                <function>ST_ValueCount</function> uses pixel traversal order for its
+                group representatives. If some rows supply search values and others
+                do not, counts for the searched keys and for the observed groups are
+                combined when their representatives are equal. Use <varname>roundto</varname>
+                to round both pixel and search values to multiples of the given step
+                before matching. A step of 0.1 rounds to tenths, 0.25 to quarters,
+                and 10 to tens. Powers of ten from 0.1 down to 10<superscript>−22</superscript>
+                use exact decimal place increments. Other steps use the supplied
+                double-precision value. Values exactly halfway between two multiples
+                round away from zero. The argument must be finite and nonnegative.
+                Use 0 to disable rounding. If rounding would overflow, a finite value
+                keeps its original value.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>Select the two western tiles and count two land cover classes.
+                Two of the five valid pixels belong to class 2. Class 5 does not
+                occur. The easternmost tile does not contribute to either count.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 1, x, 1, 1), '8BUI'::text, 0, 0),
+        1, 1, 1, pixels::double precision[]) AS rast
+    FROM (VALUES (0, ARRAY[[1,2,0]]),
+                 (3, ARRAY[[2,3,4]]),
+                 (6, ARRAY[[2,2,2]])) AS t(x, pixels)
+), coverage AS (
+    SELECT ST_ValueCountAgg(rast, 1, ARRAY[2,5]::double precision[]) AS counts
+    FROM tiles WHERE ST_UpperLeftX(rast) &lt; 6
+)
+SELECT value, count, percent
+FROM coverage, unnest(counts);</programlisting>
+                <screen role="text-primary"> value | count | percent
+-------+-------+---------
+     2 |     2 |     0.4
+     5 |     0 |       0
+(2 rows)</screen>
+                <para>Show the pixels of class 2 on the selected tiles.
+                <xref linkend="RT_ST_Reclass"/> maps class 2 to 1 and leaves the
+                other cells as NoData.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 1, x, 1, 1), '8BUI'::text, 0, 0),
+        1, 1, 1, pixels::double precision[]) AS rast
+    FROM (VALUES (0, ARRAY[[1,2,0]]),
+                 (3, ARRAY[[2,3,4]])) AS t(x, pixels)
+)
+SELECT (ST_ValueCountAgg(rast, 1, ARRAY[2]::double precision[]))[1] AS class_2,
+       ST_Collect(ST_ExteriorRing(ST_ConvexHull(rast))
+                  ORDER BY ST_UpperLeftX(rast)) AS tiles,
+       ST_Collect(ST_Polygon(ST_Reclass(rast, 1, '2:1', '1BB', 0))
+                  ORDER BY ST_UpperLeftX(rast)) AS matching_pixels
+FROM tiles;</programlisting>
+                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]---+----------------
+class_2         | (2,2,0.4)
+tiles           | MULTILINESTRING((0 1,3 1,3 0,0 0,0 1),(3 1,6 1,6 0,3 0,3 1))
+matching_pixels | GEOMETRYCOLLECTION(MULTIPOLYGON(((1 1,1 0,2 0,2 1,1 1))),MULTIPOLYGON(((3 1,3 0,4 0,4 1,3 1))))</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_ValueCount"/>, <xref linkend="RT_ST_SummaryStatsAgg"/></para>
             </refsection>
         </refentry>
 
