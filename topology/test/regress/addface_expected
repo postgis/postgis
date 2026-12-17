@@ -133,3 +133,12 @@ Topology 't4' dropped
 #1383|E2|L0|R1
 #1383|E3|L0|R1
 #1383|Topology 'tt' dropped
+many edges|t
+edges|204
+face|1
+sides|102|102
+Topology 'many_edges' dropped
+many hole edges|t
+hole edges|208
+hole face|1
+Topology 'many_hole_edges' dropped
