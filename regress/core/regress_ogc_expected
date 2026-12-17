@@ -108,6 +108,10 @@ centroid3|POINT(0.5 1)
 centroid4|POINT(0.5 1)
 centroid5|POINT(0.5 1)
 exteriorring|LINESTRING(52 18,66 23,73 9,48 6,52 18)
+exteriorring_multi|MULTILINESTRING((10 0,14 0,14 4,10 4,10 0),(0 0,1 0,1 1,0 0))
+exteriorring_one|SRID=4326;MULTILINESTRING((0 0 1 5,1 0 2 6,1 1 3 7,0 0 1 5))
+exteriorring_empty|MULTILINESTRING EMPTY|t
+exteriorring_controls|t|t|t
 polygonize_garray|GEOMETRYCOLLECTION EMPTY
 polygonize_garray|POLYGON((10 0,0 0,0 10,10 10,10 0))
 linemerge149|LINESTRING(-5 -5,0 0,1 1,4 4)

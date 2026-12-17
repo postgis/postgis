@@ -32,3 +32,4 @@ mv_cast|uninserted_ln|SRID=4326;MULTILINESTRING((1 0,0 0))
 mv_before_refresh|t|f
 mv_after_refresh|1
 mv_refresh|uninserted_ln|SRID=4326;MULTILINESTRING((1 0,0.5 1,0 0))
+shells|MULTILINESTRING|2|4326|t

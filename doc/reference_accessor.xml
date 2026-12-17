@@ -1163,7 +1163,7 @@ SELECT ST_Envelope(ST_Collect(
 	  <refnamediv>
 		<refname>ST_ExteriorRing</refname>
 
-		<refpurpose>Returns a LineString representing the exterior ring of a Polygon. </refpurpose>
+		<refpurpose>Returns the outer ring of a Polygon or the outer rings of a MultiPolygon.</refpurpose>
 	  </refnamediv>
 
 	  <refsynopsisdiv>
@@ -1171,7 +1171,7 @@ SELECT ST_Envelope(ST_Collect(
 		  <funcprototype>
 			<funcdef>geometry <function>ST_ExteriorRing</function></funcdef>
 
-			<paramdef><type>geometry </type> <parameter>a_polygon</parameter></paramdef>
+			<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
 		  </funcprototype>
 		</funcsynopsis>
 	  </refsynopsisdiv>
@@ -1179,17 +1179,22 @@ SELECT ST_Envelope(ST_Collect(
 	  <refsection>
 		<title>Description</title>
 
-		<para>Returns a LINESTRING representing the exterior ring (shell) of a POLYGON.
-        Returns	NULL if the geometry is not a polygon.</para>
+		<para>For a Polygon or Triangle, returns the exterior ring as a
+		LineString. For a CurvePolygon, returns the original outer curve.
+		To include the rings around holes, use <xref linkend="ST_Boundary"/>.</para>
 
-		<note>
-		  <para>This function does not support MULTIPOLYGONs.
-          For MULTIPOLYGONs use in conjunction with <xref linkend="ST_GeometryN"/> or <xref linkend="ST_Dump"/> </para>
-        </note>
+		<para>For a MultiPolygon, returns a MultiLineString with one exterior ring
+		for each non-empty polygon in input order. A MultiPolygon with one polygon
+		still returns a MultiLineString. An empty MultiPolygon returns an empty
+		MultiLineString. Other geometry types return NULL.</para>
 
+		<para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 supports
+		MultiPolygon inputs.</para>
 		<para>&sfs_compliant; 2.1.5.1</para>
 		<para>&sqlmm_compliant; SQL-MM 3: 8.2.3, 8.3.3</para>
-                <para>&Z_support;</para>
+		<para>&Z_support;</para>
+		<para>&M_support;</para>
+		<para>&curve_support;</para>
 	  </refsection>
 
 
@@ -1205,33 +1210,23 @@ SELECT geom AS input_polygon,
 FROM input;</programlisting>
 <screen role="visual-overlay visual-primary text-primary">POLYGON((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)) | LINESTRING(0 0,2 9,9 11,14 6,12 0,0 0)</screen>
 
-<para>For a MultiPolygon, dump the component Polygons before extracting their exterior rings. Both component Polygons in this example have holes.</para>
+<para>Get both exterior rings in one MultiLineString. Neither hole is included.</para>
 <programlisting>WITH input(geom) AS (VALUES (
   'MULTIPOLYGON(
     ((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)),
     ((18 1,18 10,29 10,31 4,25 0,18 1),(21 3,25 2,28 5,25 8,21 7,21 3))
   )'::geometry
 ))
-SELECT part.geom AS input_polygon,
-       ST_ExteriorRing(part.geom) AS exterior_ring
-FROM input
-CROSS JOIN LATERAL ST_Dump(geom) AS part
-ORDER BY part.path;</programlisting>
-<screen role="visual-overlay visual-primary text-primary">POLYGON((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)) | LINESTRING(0 0,2 9,9 11,14 6,12 0,0 0)
-POLYGON((18 1,18 10,29 10,31 4,25 0,18 1),(21 3,25 2,28 5,25 8,21 7,21 3)) | LINESTRING(18 1,18 10,29 10,31 4,25 0,18 1)</screen>
+SELECT geom AS input_polygons,
+       ST_ExteriorRing(geom) AS exterior_rings
+FROM input;</programlisting>
+<screen role="visual-overlay visual-primary text-primary">MULTIPOLYGON(((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)),((18 1,18 10,29 10,31 4,25 0,18 1),(21 3,25 2,28 5,25 8,21 7,21 3))) | MULTILINESTRING((0 0,2 9,9 11,14 6,12 0,0 0),(18 1,18 10,29 10,31 4,25 0,18 1))</screen>
 
-<para>Extract exterior rings from a table of Polygons.</para>
-<programlisting>
-SELECT gid, ST_ExteriorRing(geom) AS ering
-FROM sometable;</programlisting>
-
-<para>For a table of MultiPolygons, dump the component Polygons and collect their exterior rings into a MultiLineString.</para>
-<programlisting language="sql">SELECT gid, ST_Collect(ST_ExteriorRing(geom)) AS erings
-FROM (
-  SELECT gid, (ST_Dump(geom)).geom AS geom
-  FROM sometable
-) AS foo
-GROUP BY gid;</programlisting>
+<para>To get a separate row for each exterior ring, use <xref linkend="ST_Dump"/>
+on the result.</para>
+<programlisting language="sql">SELECT gid, ring.path, ring.geom
+FROM sometable
+CROSS JOIN LATERAL ST_Dump(ST_ExteriorRing(geom)) AS ring;</programlisting>
 
 <para>This example returns the 3D exterior ring of a Polygon.</para>
 <programlisting>SELECT ST_ExteriorRing(

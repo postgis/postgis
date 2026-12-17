@@ -7041,7 +7041,7 @@ lwt_GetFaceGeometry(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 { return _lwt_get_face_geometry(topo, faceid, false); }
 
 LWGEOM *
-lwt_GetFaceMaximalOuterRing(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
+lwt_GetFaceExteriorRing(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 {
 	LWGEOM *geom = _lwt_get_face_geometry(topo, faceid, true);
 	LWGEOM *shell = NULL;
@@ -7049,8 +7049,8 @@ lwt_GetFaceMaximalOuterRing(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 	if (!geom || geom->type == LINETYPE)
 		return geom;
 
-	/* The general polygonizer can return an empty geometry or multiple
-	 * polygons for a corrupt face. Match ST_ExteriorRing in this case. */
+	/* The general polygonizer can return an empty polygon or several
+	 * polygons for a corrupt face. */
 	if (geom->type == POLYGONTYPE)
 	{
 		LWPOLY *poly = lwgeom_as_lwpoly(geom);
@@ -7060,6 +7060,12 @@ lwt_GetFaceMaximalOuterRing(LWT_TOPOLOGY *topo, LWT_ELEMID faceid)
 		else
 			shell =
 			    lwline_as_lwgeom(lwline_construct(poly->srid, NULL, ptarray_clone_deep(poly->rings[0])));
+	}
+	else if (geom->type == MULTIPOLYGONTYPE)
+	{
+		LWGEOM *rings = lwmline_as_lwgeom(lwmpoly_exterior_rings(lwgeom_as_lwmpoly(geom)));
+		shell = lwgeom_clone_deep(rings);
+		lwgeom_free(rings);
 	}
 	lwgeom_free(geom);
 	return shell;
