@@ -673,6 +673,21 @@ makepolygon-null-holes|4
 #6157.b|GEOMETRYCOLLECTION(LINESTRING(0 0,10 10,10 0,0 10))
 #6157.c|GEOMETRYCOLLECTION(LINESTRING(0 0,2 2),LINESTRING(2 2,10 10))
 #6130|6654072.8|6671704.8|f|f|LINESTRING(0 0,0 60)
+#6130-gap|f|f|0.1112|0.1112|0.1112
+#6130-near-semicircle|f|f|f|0.01113
+#6130-shortened|f|f|f|0.01113
+#6130-coplanar|8|f|f|t
+#6130-parallel|f|f|0.01106|0.01112
+#6130-overlap|t|0|t|t
+#6130-meridian-east23|f|f|f|f|f
+#6130-meridian-prime|t|t|t|t|t
+#6130-meridian-rot23|t|t|t|t|t
+#6130-meridian-west23|f|f|f|f|f
+#6130-lateral-188m|f|f|187.9763|187.9763|189.0316|LINESTRING(-10 0,-10 0.0017)
+#6130-lateral-1m87|f|f|1.8687|1.8687|1.8792|LINESTRING(-10 0,-10 0.0000169)
+#6130-covers-c1|f|f|f|0.5529
+#6130-covers-c2|f|f|f|55.2871
+#6130-covers-on|t|t|t|0.0000
 #6128|north|t
 #6128|west|f
 #6128|east|f

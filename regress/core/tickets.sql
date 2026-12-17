@@ -2320,6 +2320,94 @@ SELECT '#6130', round(ST_Distance(a, b)::numeric, 1),
   ST_DWithin(a, b, 1000), ST_AsText(ST_ShortestLine(a, b), 3)
 FROM lines;
 
+-- The projection on the great circle falls just beyond the end of the arc.
+WITH lines(a, b, p) AS (VALUES (
+  geography 'LINESTRING(170 3,170 13)', geography 'LINESTRING(-10 -3,170.000001 3)',
+  geography 'POINT(170 3)'))
+SELECT '#6130-gap', ST_Intersects(a, b), ST_DWithin(a, b, 0.01),
+  round(ST_Distance(a, b)::numeric, 4), round(ST_Distance(p, b)::numeric, 4),
+  round(ST_Distance(p, ST_Reverse(b::geometry)::geography)::numeric, 4)
+FROM lines;
+
+-- A shallow arc beyond the endpoint must stay disjoint in either direction.
+WITH arcs(label, a) AS (VALUES
+  ('near-semicircle', geography 'LINESTRING(-173 0,6.9999999 0)'),
+  ('shortened', geography 'LINESTRING(-172.9999 0,6.9999999 0)')),
+shallow(b) AS (VALUES (geography 'LINESTRING(7 0,17 0.00001)'))
+SELECT '#6130-' || label, ST_Intersects(a, b),
+  ST_Intersects(ST_Reverse(a::geometry)::geography, b), ST_DWithin(a, b, 0.001),
+  round(ST_Distance(a, b)::numeric, 5)
+FROM arcs, shallow
+ORDER BY label;
+
+-- Coplanar arcs separated by about 11 mm and 56 micrometres at the equator.
+WITH arcs(a, b) AS (VALUES
+  (geography 'LINESTRING(-173 0,6.9999999 0)', geography 'LINESTRING(7 0,7.000001 0)'),
+  (geography 'LINESTRING(-173 0,6.9999999995 0)', geography 'LINESTRING(7 0,7.000001 0)')),
+pairs AS (
+  SELECT x, y
+  FROM arcs,
+       LATERAL (VALUES (a), (ST_Reverse(a::geometry)::geography)) AS left_arc(x),
+       LATERAL (VALUES (b), (ST_Reverse(b::geometry)::geography)) AS right_arc(y)
+)
+SELECT '#6130-coplanar', count(*), bool_or(ST_Intersects(x, y) OR ST_Intersects(y, x)),
+  bool_or(ST_DWithin(x, y, 0.00001) OR ST_DWithin(y, x, 0.00001)),
+  bool_and(ST_Distance(x, y) > 0 AND ST_Distance(y, x) > 0)
+FROM pairs;
+
+-- Nearly parallel normals do not make these disjoint arcs coplanar.
+WITH arcs(a, b) AS (VALUES (
+  geography 'LINESTRING(-178 0,1.9999999 0)',
+  geography 'LINESTRING(1.9999999 0.0000001,1.9999998 0.0000001)'))
+SELECT '#6130-parallel', ST_Intersects(a, b), ST_DWithin(a, b, 0.00001),
+  round(ST_Distance(a, b)::numeric, 5), round(ST_Distance(b, a, false)::numeric, 5)
+FROM arcs;
+
+-- On overlapping arcs the point of contact must belong to both arcs.
+WITH arcs(a, b) AS (VALUES (
+  geography 'LINESTRING(-180 -10,0 10.0000000005)',
+  geography 'LINESTRING(0 10.000000001,0 10.1)'))
+SELECT '#6130-overlap', ST_Intersects(a, b), ST_Distance(a, b),
+  ST_DWithin(b, ST_ClosestPoint(b, a), 0.00001),
+  ST_DWithin(b, ST_StartPoint(ST_ShortestLine(a, b)::geometry)::geography, 0.00001)
+FROM arcs;
+
+-- Over-the-pole meridian interior overlap and displaced controls.
+WITH cases(label, a, b) AS (VALUES
+  ('prime', geography 'LINESTRING(-180 0,0 0.000001)', geography 'LINESTRING(0 1,0 2)'),
+  ('rot23', geography 'LINESTRING(-157 0,23 0.0000000005)', geography 'LINESTRING(23 1,23 2)'),
+  ('west23', geography 'LINESTRING(-157 0,23 0.0000000005)', geography 'LINESTRING(22.99999 1,22.99999 2)'),
+  ('east23', geography 'LINESTRING(-157 0,23 0.0000000005)', geography 'LINESTRING(23.00001 1,23.00001 2)'))
+SELECT '#6130-meridian-' || label,
+  ST_Intersects(a, b), ST_Intersects(b, a),
+  ST_Distance(a, b) = 0, _ST_DistanceUnCached(a, b) = 0,
+  ST_DWithin(b, ST_StartPoint(ST_ShortestLine(a, b)::geometry)::geography, 0.00001)
+FROM cases
+ORDER BY label;
+
+-- Lateral midpoint gaps near a semicircle and off-line ST_Covers controls.
+WITH latcases(label, a, b) AS (VALUES
+  ('1m87', geography 'LINESTRING(-90 0,89.99999943 0)', geography 'LINESTRING(-10 0.0000169,10 0.0000169)'),
+  ('188m', geography 'LINESTRING(-90 0,89.9999999943 0)', geography 'LINESTRING(-10 0.0017,10 0.0017)'))
+SELECT '#6130-lateral-' || label,
+  ST_Intersects(a, b), ST_DWithin(a, b, 1),
+  round(ST_Distance(a, b)::numeric, 4),
+  round(_ST_DistanceUnCached(a, b)::numeric, 4),
+  round(ST_DistanceSphere(a::geometry, b::geometry)::numeric, 4),
+  ST_AsText(ST_ShortestLine(a, b))
+FROM latcases
+ORDER BY label;
+
+WITH cov(label, a, pt) AS (VALUES
+  ('on', geography 'LINESTRING(-90 0,89.99999943 0)', geography 'POINT(0 0)'),
+  ('c1', geography 'LINESTRING(-90 0,89.99999943 0)', geography 'POINT(0 0.000005)'),
+  ('c2', geography 'LINESTRING(-90 0,89.9999999943 0)', geography 'POINT(0 0.0005)'))
+SELECT '#6130-covers-' || label,
+  ST_Covers(a, pt), ST_CoveredBy(pt, a), ST_Intersects(a, pt),
+  round(ST_Distance(a, pt)::numeric, 4)
+FROM cov
+ORDER BY label;
+
 -- #6128: only the northern polygon contains the prime-meridian point.
 WITH polygons(name, geog) AS (VALUES
   ('north', geography 'POLYGON((-10 10,-5 10,5 20,5 30,-5 40,-10 40,-10 10))'),

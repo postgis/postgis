@@ -541,6 +541,41 @@ test_edge_intersection(void)
 	CU_ASSERT_DOUBLE_EQUAL(g.lat, 90.0, 0.00001);
 	CU_ASSERT_EQUAL(rv, LW_TRUE);
 
+	/* #6130: an overlapping meridian must return a point on the short arc. */
+	edge_set(-180, -10, 0, 10.0000000005, &e1);
+	edge_set(0, 10.000000001, 0, 10.1, &e2);
+	CU_ASSERT_EQUAL(edge_intersection(&e2, &e1, &g), 2);
+	CU_ASSERT(edge_contains_point(&e2, &g));
+	CU_ASSERT(edge_contains_point(&e1, &g));
+
+	/* #6130: interior meridian overlap near a semicircle preserves collinearity. */
+	edge_set(-180, 0, 0, 0.000001, &e1);
+	edge_set(0, 1, 0, 2, &e2);
+	CU_ASSERT_EQUAL(edge_intersection(&e1, &e2, &g), 2);
+	CU_ASSERT(edge_contains_point(&e1, &g));
+	CU_ASSERT(edge_contains_point(&e2, &g));
+	CU_ASSERT_EQUAL(edge_intersection(&e2, &e1, &g), 2);
+	CU_ASSERT(edge_contains_point(&e1, &g));
+	CU_ASSERT(edge_contains_point(&e2, &g));
+
+	edge_set(-157, 0, 23, 5e-10, &e1);
+	edge_set(23, 1, 23, 2, &e2);
+	CU_ASSERT_EQUAL(edge_intersection(&e1, &e2, &g), 2);
+	CU_ASSERT(edge_contains_point(&e1, &g));
+	CU_ASSERT(edge_contains_point(&e2, &g));
+	/* A point noticeably off the meridian is still rejected. */
+	edge_set(23.01, 45, 23.01, 46, &e2);
+	CU_ASSERT_FALSE(edge_contains_point(&e1, &e2.start));
+
+	/* Lateral off-line points at midpoint of near-semicircles are rejected. */
+	edge_set(-90, 0, 89.99999943, 0, &e1);
+	edge_set(0, 0, 0, 0.000005, &e2);
+	CU_ASSERT_TRUE(edge_contains_point(&e1, &e2.start));
+	CU_ASSERT_FALSE(edge_contains_point(&e1, &e2.end));
+	edge_set(-90, 0, 89.9999999943, 0, &e1);
+	edge_set(0, 0, 0, 0.0005, &e2);
+	CU_ASSERT_FALSE(edge_contains_point(&e1, &e2.end));
+
 	/* Equal edges return true */
 	edge_set(45.0, 10.0, 50.0, 20.0, &e1);
 	edge_set(45.0, 10.0, 50.0, 20.0, &e2);
@@ -795,6 +830,33 @@ test_edge_distance_to_point(void)
 	// printf(" ORIG POINT(%g %g)\n", g.lon, g.lat);
 	CU_ASSERT_DOUBLE_EQUAL(g.lat, closest.lat, 0.00001);
 	CU_ASSERT_DOUBLE_EQUAL(g.lon, closest.lon, 0.00001);
+}
+
+/* #6130: a projection on the great circle can fall outside a short arc. */
+static void
+test_short_arc_projection(void)
+{
+	GEOGRAPHIC_EDGE edge;
+	GEOGRAPHIC_POINT point, closest;
+	const double gaps[] = {1e-7, 5e-10};
+
+	for (uint32_t i = 0; i < 2; i++)
+	{
+		point_set(7.0 - gaps[i], 0, &point);
+		for (uint32_t reverse = 0; reverse < 2; reverse++)
+		{
+			edge_set(reverse ? 7.000001 : 7.0, 0, reverse ? 7.0 : 7.000001, 0, &edge);
+			CU_ASSERT_FALSE(edge_point_in_cone(&edge, &point));
+			double d = edge_distance_to_point(&edge, &point, &closest);
+			CU_ASSERT_DOUBLE_EQUAL(d, gaps[i] * M_PI / 180, 1e-16);
+			CU_ASSERT_DOUBLE_EQUAL(closest.lon, 7.0 * M_PI / 180, 1e-16);
+		}
+	}
+
+	point_set(7.0, 0, &point);
+	CU_ASSERT_TRUE(edge_point_in_cone(&edge, &point));
+	point_set(7.0000005, 0, &point);
+	CU_ASSERT_TRUE(edge_point_in_cone(&edge, &point));
 }
 
 static void
@@ -1785,6 +1847,86 @@ test_edge_intersects_antipodal_endpoints(void)
 	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_INTERSECTS | PIR_A_TOUCH_LEFT | PIR_B_TOUCH_RIGHT);
 }
 
+/* #6130: an almost semicircular arc ends just short of its start's antipode. */
+static void
+test_edge_intersects_near_semicircle(void)
+{
+	POINT3D a1, a2, b1, b2;
+	line2pts("LINESTRING(-173 0,6.9999999 0)", &a1, &a2);
+	line2pts("LINESTRING(7 0,7 10)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	line2pts("LINESTRING(7 0,8 0)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&a2, &a1, &b1, &b2), PIR_NO_INTERACT);
+
+	/* Both ends are within the plane tolerance of this shallow arc. */
+	line2pts("LINESTRING(7 0,17 0.00001)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	line2pts("LINESTRING(6.9999998 0,17 0.00001)", &b1, &b2);
+	CU_ASSERT(edge_intersects(&a1, &a2, &b1, &b2) & PIR_INTERSECTS);
+
+	/* Shortening the far end leaves the same gap. */
+	line2pts("LINESTRING(-172.9999 0,6.9999999 0)", &a1, &a2);
+	line2pts("LINESTRING(7 0,17 0.00001)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&a2, &a1, &b2, &b1), PIR_NO_INTERACT);
+
+	/* Just one endpoint of each arc is within the other's plane tolerance. */
+	line2pts("LINESTRING(-173 0,6.999999 0)", &a1, &a2);
+	line2pts("LINESTRING(6.9999991 0,17 0.00001)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+
+	/* A true touch near the start survives reversal of the arc. */
+	line2pts("LINESTRING(-177 0,2.9999999 0)", &a1, &a2);
+	line2pts("LINESTRING(-176.9999999 0,-176.9999999 10)", &b1, &b2);
+	CU_ASSERT(edge_intersects(&a1, &a2, &b1, &b2) & PIR_INTERSECTS);
+	CU_ASSERT(edge_intersects(&a2, &a1, &b1, &b2) & PIR_INTERSECTS);
+
+	/* A touch just inside a short arc survives reversal too. */
+	line2pts("LINESTRING(142 0,142.002 0)", &a1, &a2);
+	line2pts("LINESTRING(142.000000001 0,142.000000001 10)", &b1, &b2);
+	CU_ASSERT(edge_intersects(&a1, &a2, &b1, &b2) & PIR_INTERSECTS);
+	CU_ASSERT(edge_intersects(&a2, &a1, &b1, &b2) & PIR_INTERSECTS);
+
+	/* The short arc projects inside the long one but lies north of its plane. */
+	line2pts("LINESTRING(-178 0,1.9999999 0)", &a1, &a2);
+	line2pts("LINESTRING(1.9999999 0.0000001,1.9999998 0.0000001)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&b2, &b1, &a2, &a1), PIR_NO_INTERACT);
+
+	/* The crossing is just inside the arc. */
+	line2pts("LINESTRING(-179 0,0.9999999 0)", &a1, &a2);
+	line2pts("LINESTRING(0.9999998 -10,0.9999998 10)", &b1, &b2);
+	CU_ASSERT(edge_intersects(&a1, &a2, &b1, &b2) & PIR_INTERSECTS);
+	CU_ASSERT(edge_intersects(&a2, &a1, &b1, &b2) & PIR_INTERSECTS);
+
+	/* Near-semicircle meridian interior overlap and displaced controls. */
+	line2pts("LINESTRING(-180 0,0 0.000001)", &a1, &a2);
+	line2pts("LINESTRING(0 1,0 2)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_INTERSECTS | PIR_COLINEAR);
+	CU_ASSERT_EQUAL(edge_intersects(&a2, &a1, &b2, &b1), PIR_INTERSECTS | PIR_COLINEAR);
+	CU_ASSERT_EQUAL(edge_intersects(&b1, &b2, &a1, &a2), PIR_INTERSECTS | PIR_COLINEAR);
+
+	line2pts("LINESTRING(-157 0,23 0.0000000005)", &a1, &a2);
+	line2pts("LINESTRING(23 1,23 2)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_INTERSECTS | PIR_COLINEAR);
+	line2pts("LINESTRING(22.99999 1,22.99999 2)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	line2pts("LINESTRING(23.00001 1,23.00001 2)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+
+	/* Lateral midpoint-displaced arcs on planes through near-semicircle endpoints remain disjoint. */
+	line2pts("LINESTRING(-90 0,89.99999943 0)", &a1, &a2);
+	line2pts("LINESTRING(-10 0.0000169,10 0.0000169)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&b1, &b2, &a1, &a2), PIR_NO_INTERACT);
+
+	line2pts("LINESTRING(-90 0,89.9999999943 0)", &a1, &a2);
+	line2pts("LINESTRING(-10 0.0017,10 0.0017)", &b1, &b2);
+	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
+	CU_ASSERT_EQUAL(edge_intersects(&b1, &b2, &a1, &a2), PIR_NO_INTERACT);
+}
+
 /* #6128 */
 static void
 test_edge_intersects_antimeridian_stabline(void)
@@ -1839,6 +1981,7 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_edge_intersection);
 	PG_ADD_TEST(suite, test_edge_intersects);
 	PG_ADD_TEST(suite, test_edge_distance_to_point);
+	PG_ADD_TEST(suite, test_short_arc_projection);
 	PG_ADD_TEST(suite, test_edge_distance_to_edge);
 	PG_ADD_TEST(suite, test_lwgeom_distance_sphere);
 	PG_ADD_TEST(suite, test_lwgeom_check_geodetic);
@@ -1856,6 +1999,7 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_gbox_geocentric_get_gbox_cartesian);
 	PG_ADD_TEST(suite, test_geography_substring);
 	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
+	PG_ADD_TEST(suite, test_edge_intersects_near_semicircle);
 	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
