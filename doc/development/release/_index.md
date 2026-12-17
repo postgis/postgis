@@ -32,5 +32,9 @@ supported PostgreSQL versions.
 * Do not remove SQL API or C API functions except in a major release unless the
   old signatures are safely stubbed or migrated.
 * Do not require newer dependency-library versions in a micro release.
+* When a new, previously nonexistent feature needs a newer dependency library
+  version (such as GEOS or SFCGAL) for any part of its behavior, enforce a
+  version cutoff error at function entry instead of adding workarounds for older
+  library versions.
 * Treat `pg_upgrade` as the design constraint for legacy SQL and C signatures.
 * Keep upgrade metadata comments current and minimal.
