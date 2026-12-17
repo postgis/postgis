@@ -33,8 +33,10 @@ that workflow before reviving an old Trac command line.
 
 The Winnie scripts are the long-running Windows packaging and regression-test
 surface. Shared configuration lives in `ci/winnie/winnie_common.sh`, including
-dependency versions, `PATH`, `PKG_CONFIG_PATH`, `PROJ_LIB`, `PROJ_PATH`, and the
-`MSYS2_ARG_CONV_EXCL` path-conversion guard.
+dependency versions, `PATH`, `PKG_CONFIG_PATH`, `PROJ_PATH`, and the
+`MSYS2_ARG_CONV_EXCL` path-conversion guard. Winnie exports `PROJ_DATA` for the
+selected PROJ installation and sets `PROJ_LIB` to the same directory for PROJ
+releases before 9.1.
 
 Use Winnie when the question is about release packaging, dependency bundles, or
 the Windows jobs represented on the project CI inventory. Use the MSYS2 GitHub

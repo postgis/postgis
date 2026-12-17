@@ -55,8 +55,8 @@ cp /c/ming${OS_BUILD}${GCC_TYPE}/mingw${OS_BUILD}/bin/libstdc++-6.dll $outdir/bi
 cp /c/ming${OS_BUILD}${GCC_TYPE}/mingw${OS_BUILD}/bin/libgcc*.dll $outdir/bin
 
 # proj
-cp ${PROJ_LIB}/* $outdir/share/contrib/postgis-${POSTGIS_MINOR_VER}/proj
-cp ${PROJ_PATH}/bin/*.dll $outdir/bin
+cp "$PROJ_DATA"/* "$outdir/share/contrib/postgis-${POSTGIS_MINOR_VER}/proj"
+cp "$PROJ_PATH"/bin/*.dll "$outdir/bin"
 
 
 # geos
