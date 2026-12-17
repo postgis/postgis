@@ -92,6 +92,22 @@ test_lw_segment_side(void)
 	rv = lw_segment_side(&p1, &p2, &q);
 	// printf("on line %g\n",rv);
 	CU_ASSERT_EQUAL(rv, 0);
+
+	/*
+	 * FMA contraction robustness: strictly collinear point on large diagonal
+	 * must report 0 in both endpoint orders, and near-collinear point must
+	 * preserve strict antisymmetry.
+	 */
+	p1 = (POINT2D){7.0, 7.0};
+	p2 = (POINT2D){1000000.0, 1000000.0};
+	q = (POINT2D){999999.9999999997, 999999.9999999997};
+	CU_ASSERT_EQUAL(lw_segment_side(&p1, &p2, &q), 0);
+	CU_ASSERT_EQUAL(lw_segment_side(&p2, &p1, &q), 0);
+
+	q = (POINT2D){999999.9999999998, 999999.9999999997};
+	rv = lw_segment_side(&p1, &p2, &q);
+	CU_ASSERT(rv != 0);
+	CU_ASSERT_EQUAL(rv, -lw_segment_side(&p2, &p1, &q));
 }
 
 static void

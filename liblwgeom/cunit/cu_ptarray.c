@@ -1142,6 +1142,51 @@ test_ptarray_closest_point_on_segment(void)
 	ASSERT_DOUBLE_EQUAL(cp.y, 8);
 	ASSERT_DOUBLE_EQUAL_TOLERANCE(cp.z, 2, 1e-5);
 	ASSERT_DOUBLE_EQUAL(cp.m, 12);
+
+	/*
+	 * Verify exact axis-aligned projection even under FMA contraction:
+	 * on (-10, 0.75) -> (10, 0.75), projecting (-2, 0) and (2, 0)
+	 * must yield exact +/-2.0 rather than +/-1.9999999999999996.
+	 */
+	s0 = (POINT4D){-10, 0.75, 0, 0};
+	s1 = (POINT4D){10, 0.75, 0, 0};
+	qp = (POINT4D){-2, 0, 0, 0};
+	closest_point_on_segment(&qp, &s0, &s1, &cp);
+	CU_ASSERT_EQUAL(cp.x, -2.0);
+	CU_ASSERT_EQUAL(cp.y, 0.75);
+
+	qp = (POINT4D){2, 0, 0, 0};
+	closest_point_on_segment(&qp, &s0, &s1, &cp);
+	CU_ASSERT_EQUAL(cp.x, 2.0);
+	CU_ASSERT_EQUAL(cp.y, 0.75);
+
+	s0 = (POINT4D){0.75, -10, 0, 0};
+	s1 = (POINT4D){0.75, 10, 0, 0};
+	qp = (POINT4D){0, -2, 0, 0};
+	closest_point_on_segment(&qp, &s0, &s1, &cp);
+	CU_ASSERT_EQUAL(cp.x, 0.75);
+	CU_ASSERT_EQUAL(cp.y, -2.0);
+
+	qp = (POINT4D){0, 2, 0, 0};
+	closest_point_on_segment(&qp, &s0, &s1, &cp);
+	CU_ASSERT_EQUAL(cp.x, 0.75);
+	CU_ASSERT_EQUAL(cp.y, 2.0);
+
+	/*
+	 * Verify oblique near-endpoint projection preserves XY symmetry regardless
+	 * of segment orientation or FMA contraction.
+	 */
+	{
+		POINT4D cp_rev;
+		s0 = (POINT4D){1.0, 2.0, 0, 0};
+		s1 = (POINT4D){1000000.0, 700000.0, 0, 0};
+		qp = (POINT4D){1.0000001, 2.0000002, 0, 0};
+		closest_point_on_segment(&qp, &s0, &s1, &cp);
+		closest_point_on_segment(&qp, &s1, &s0, &cp_rev);
+		CU_ASSERT_EQUAL(cp.x, cp_rev.x);
+		CU_ASSERT_EQUAL(cp.y, cp_rev.y);
+		CU_ASSERT(cp.x > s0.x && cp.y > s0.y);
+	}
 }
 
 static void

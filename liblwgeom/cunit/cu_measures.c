@@ -65,6 +65,53 @@ test_calibration_segment_projection(void)
 }
 
 static void
+test_distance2d_sqr_pt_seg_collinear_fma(void)
+{
+	const POINT2D a = {7.0, 7.0};
+	const POINT2D b = {1000000.0, 1000000.0};
+	const POINT2D c = {999999.9999999997, 999999.9999999997};
+	const POINT2D h0 = {-10.0, 0.75};
+	const POINT2D h1 = {10.0, 0.75};
+	const POINT2D hp = {-2.0, 0.0};
+	const POINT2D oa = {1.0, 0.0};
+	const POINT2D ob = {4.0, 1.0};
+	const POINT2D oc = {2.0, 0.0};
+	const POINT2D na = {2.2141336379662744e-52, -1.5150185813859174e-100};
+	const POINT2D nb = {-6.0, -6.000000000000003};
+	const POINT2D nc = {-6.0, -6.0};
+	DISTPTS dl, dl_rev;
+
+	CU_ASSERT_EQUAL(distance2d_sqr_pt_seg(&c, &a, &b), 0.0);
+	CU_ASSERT_EQUAL(distance2d_sqr_pt_seg(&c, &b, &a), 0.0);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c, &a, &b, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, 0.0);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&hp, &h0, &h1, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.p1.x, -2.0);
+	CU_ASSERT_EQUAL(dl.p1.y, 0.75);
+
+	/*
+	 * Verify oblique projection evaluates identically across FP contraction
+	 * modes via explicit fma() from the nearer endpoint.
+	 */
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&oc, &oa, &ob, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.p1.x, fma(3.0 / 10.0, 3.0, 1.0));
+	CU_ASSERT_EQUAL(dl.p1.y, fma(3.0 / 10.0, 1.0, 0.0));
+
+	/* Near B (r > 0.5), projecting from B keeps tiny transverse offsets accurate. */
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&nc, &na, &nb, &dl), LW_TRUE);
+	CU_ASSERT(fabs(dl.p1.x - (-6.0)) <= 1e-14 && fabs(dl.p1.y - (-6.0)) <= 1e-14);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&nc, &nb, &na, &dl_rev), LW_TRUE);
+	CU_ASSERT(fabs(dl.p1.x - dl_rev.p1.x) <= 1e-14 && fabs(dl.p1.y - dl_rev.p1.y) <= 1e-14);
+}
+
+static void
 test_lwgeom_contains_point_error_is_not_boundary(void)
 {
 	POINT2D point = {1, 0};
@@ -1722,6 +1769,7 @@ void measures_suite_setup(void)
 	CU_pSuite suite = CU_add_suite("measures", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwgeom_contains_point_error_is_not_boundary);
 	PG_ADD_TEST(suite, test_calibration_segment_projection);
+	PG_ADD_TEST(suite, test_distance2d_sqr_pt_seg_collinear_fma);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);

@@ -1725,8 +1725,6 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 void
 closest_point_on_segment(const POINT4D *p, const POINT4D *A, const POINT4D *B, POINT4D *ret)
 {
-	double r;
-
 	if (FP_EQUALS(A->x, B->x) && FP_EQUALS(A->y, B->y))
 	{
 		*ret = *A;
@@ -1734,37 +1732,56 @@ closest_point_on_segment(const POINT4D *p, const POINT4D *A, const POINT4D *B, P
 	}
 
 	/*
-	 * We use comp.graphics.algorithms Frequently Asked Questions method
-	 *
-	 * (1)           AC dot AB
-	 *           r = ----------
-	 *                ||AB||^2
-	 *	r has the following meaning:
-	 *	r=0 P = A
-	 *	r=1 P = B
-	 *	r<0 P is on the backward extension of AB
-	 *	r>1 P is on the forward extension of AB
-	 *	0<r<1 P is interior to AB
-	 *
+	 * Handle axis-aligned segments directly so projection onto the segment
+	 * axis keeps exact input coordinates regardless of FMA contraction in
+	 * A + (B - A) * r.
 	 */
-	r = ((p->x - A->x) * (B->x - A->x) + (p->y - A->y) * (B->y - A->y)) /
-	    ((B->x - A->x) * (B->x - A->x) + (B->y - A->y) * (B->y - A->y));
-
-	if (r <= 0)
+	if (A->y == B->y && B->x != A->x)
 	{
-		*ret = *A;
+		double r = (p->x - A->x) / (B->x - A->x);
+		if (r <= 0)
+		{
+			*ret = *A;
+			return;
+		}
+		if (r >= 1)
+		{
+			*ret = *B;
+			return;
+		}
+		ret->x = p->x;
+		ret->y = A->y;
+		ret->z = A->z + ((B->z - A->z) * r);
+		ret->m = A->m + ((B->m - A->m) * r);
 		return;
 	}
-	if (r >= 1)
+
+	if (A->x == B->x && B->y != A->y)
 	{
-		*ret = *B;
+		double r = (p->y - A->y) / (B->y - A->y);
+		if (r <= 0)
+		{
+			*ret = *A;
+			return;
+		}
+		if (r >= 1)
+		{
+			*ret = *B;
+			return;
+		}
+		ret->x = A->x;
+		ret->y = p->y;
+		ret->z = A->z + ((B->z - A->z) * r);
+		ret->m = A->m + ((B->m - A->m) * r);
 		return;
 	}
 
-	ret->x = A->x + ((B->x - A->x) * r);
-	ret->y = A->y + ((B->y - A->y) * r);
-	ret->z = A->z + ((B->z - A->z) * r);
-	ret->m = A->m + ((B->m - A->m) * r);
+	/*
+	 * Delegate oblique projection to lw_pt_seg_project_2d(), which evaluates
+	 * the projection from the nearer endpoint without overflow or asymmetric
+	 * FMA contraction in dot/length-squared expressions.
+	 */
+	lw_pt_seg_project_2d(p, A, B, ret, NULL);
 }
 
 int

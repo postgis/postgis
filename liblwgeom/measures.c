@@ -2307,6 +2307,7 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	if ((A->y - C->y) * dx == (A->x - C->x) * dy)
 	{
 		lw_dist2d_distpts_set(dl, 0.0, C, C);
+		return LW_TRUE;
 	}
 
 	/*
@@ -2323,10 +2324,16 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	 * between A and B then we find that "point on segment"
 	 * and send it to lw_dist2d_pt_pt
 	 */
-	if (is_horizontal || is_vertical)
+	if (is_horizontal)
 	{
-		P.x = A->x + r * dx;
-		P.y = A->y + r * dy;
+		P.x = C->x;
+		P.y = A->y;
+		return lw_dist2d_pt_pt(C, &P, dl);
+	}
+	if (is_vertical)
+	{
+		P.x = A->x;
+		P.y = C->y;
 		return lw_dist2d_pt_pt(C, &P, dl);
 	}
 
@@ -2352,7 +2359,7 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	 * Calculate distance without reference to the
 	 * projected point P.
 	 */
-	double s = ((A->y - C->y) * dx - (A->x - C->x) * dy) / L2;
+	double s = lw_diff_of_products(A->y - C->y, dx, A->x - C->x, dy) / L2;
 
 	double dist = fabs(s) * sqrt(L2);
 	// double dist = fabs(s) * hypot(dx, dy);
@@ -2360,8 +2367,22 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	{
 		dl->distance = dist;
 		{
-			P.x = A->x + r * dx;
-			P.y = A->y + r * dy;
+			/*
+			 * Project from the nearer endpoint with explicit fma() so the
+			 * witness point stays accurate near B (1 - r is exact for r >= 0.5)
+			 * and bit-identical across compiler FP contraction modes.
+			 */
+			if (r <= 0.5)
+			{
+				P.x = fma(r, dx, A->x);
+				P.y = fma(r, dy, A->y);
+			}
+			else
+			{
+				double s1 = 1.0 - r;
+				P.x = fma(s1, -dx, B->x);
+				P.y = fma(s1, -dy, B->y);
+			}
 			if (dl->twisted > 0)
 			{
 				dl->p1 = *C;
@@ -2465,7 +2486,11 @@ distance2d_sqr_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B)
 	 *
 	 */
 
-	double s_numerator = ca_x * ba_y - ca_y * ba_x;
+	double left = ca_x * ba_y;
+	double right = ca_y * ba_x;
+	if (left == right)
+		return 0.0;
+	double s_numerator = lw_diff_of_products(ca_x, ba_y, ca_y, ba_x);
 
 	/* Distance = (s_num / ab) * (s_num / ab) * ab == s_num * s_num / ab) */
 	return s_numerator * s_numerator / ab_length_sqr;
