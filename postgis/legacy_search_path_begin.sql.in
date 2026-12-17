@@ -1,0 +1,28 @@
+DO $$
+DECLARE
+	original_search_path text := pg_catalog.current_setting('search_path');
+	postgis_schema text;
+BEGIN
+	-- The type's input function identifies PostGIS in both extension and
+	-- unpackaged installations.
+	SELECT namespace.nspname INTO STRICT postgis_schema
+	FROM pg_catalog.pg_type AS type
+	JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = type.typnamespace
+	JOIN pg_catalog.pg_proc AS type_input ON type_input.oid = type.typinput
+	WHERE type.typname = 'geometry'
+		AND type.typtype = 'b'
+		AND type_input.pronamespace = type.typnamespace
+		AND type_input.proname = 'geometry_in'
+		AND type_input.prosrc = 'LWGEOM_in';
+	PERFORM pg_catalog.set_config(
+		'postgis.legacy_original_search_path',
+		original_search_path,
+		false
+	);
+	PERFORM pg_catalog.set_config(
+		'search_path',
+		pg_catalog.quote_ident(postgis_schema) || ', pg_catalog, pg_temp',
+		false
+	);
+END;
+$$;

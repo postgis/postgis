@@ -19,6 +19,16 @@ INSERT INTO upgrade_test(g1,g2) VALUES
 CREATE VIEW upgrade_view_test_union AS
 SELECT ST_Union(g1) FROM upgrade_test;
 
+-- Model the legacy aggregate's binary union with a SQL shim. This hook
+-- deliberately invalidates old C library paths below, including legacy
+-- functions installed outside the upgrade scripts.
+CREATE OR REPLACE FUNCTION GeomUnion(geometry, geometry)
+RETURNS geometry LANGUAGE sql IMMUTABLE STRICT
+AS 'SELECT ST_Union($1, $2)';
+CREATE VIEW upgrade_view_test_memgeomunion AS
+SELECT ST_AsText(MemGeomUnion(g1 ORDER BY ST_X(g1))) AS result
+FROM upgrade_test;
+
 -- Unrelated user functions must not be mistaken for PostGIS upgrade debris.
 CREATE SCHEMA upgrade_test_unrelated;
 CREATE FUNCTION upgrade_test_unrelated.user_logic_deprecated_by_postgis_marker()

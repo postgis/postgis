@@ -1,14 +1,47 @@
+legacy_old_catalog_aliases|6
+legacy_old_catalog_calls|t
+WARNING:  AsText signature was deprecated in 1.2.3. Please use ST_AsText
+WARNING:  ST_AsBinary(text) signature was deprecated in 1.5.0. Please use ST_AsBinary(geometry)
+WARNING:  ST_AsText(bytea) signature was deprecated in 1.5.0. Please use ST_AsText(geometry)
+legacy_minimal_empty_search_path|t
+WARNING:  getsrid signature was deprecated in 2.0.0. Please use ST_SRID
+legacy_full_empty_search_path|t
+WARNING:  AsText signature was deprecated in 1.2.3. Please use ST_AsText
+WARNING:  ST_AsBinary(text) signature was deprecated in 1.5.0. Please use ST_AsBinary(geometry)
+WARNING:  ST_AsText(bytea) signature was deprecated in 1.5.0. Please use ST_AsText(geometry)
+legacy_minimal_later_postgis_schema|t
+WARNING:  AsText signature was deprecated in 1.2.3. Please use ST_AsText
+WARNING:  ST_AsBinary(text) signature was deprecated in 1.5.0. Please use ST_AsBinary(geometry)
+WARNING:  ST_AsText(bytea) signature was deprecated in 1.5.0. Please use ST_AsText(geometry)
+legacy_minimal_pg_temp_shadow|t
+legacy_reinstall_keeps_view|t
+WARNING:  getsrid signature was deprecated in 2.0.0. Please use ST_SRID
+getsrid_without_postgis_search_path|t
 2|f
 3|f
+legacy_load_search_path|public, legacy_caller_path
+estimated_extent_properties|2
+legacy_wrapper_search_path|14
+legacy_rewritten_c_aliases|17
 Starting up MapServer/Geoserver tests...
 Setting up the data table...
 public.wmstest.pt SRID:4326 TYPE:POLYGON DIMS:2 
 Running Geoserver 2.0 NG tests...
 Geoserver1|POLYGON
 Geoserver2|4326
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+WARNING:  Force_2d signature was deprecated in 1.2.3. Please use ST_Force2D
+WARNING:  AsBinary signature was deprecated in 1.2.3. Please use ST_AsBinary
 Geoserver3|-500|AAAAAAMAAAABAAA
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
 Geoserver4|1
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+WARNING:  Force_2d signature was deprecated in 1.2.3. Please use ST_Force2D
+WARNING:  AsBinary signature was deprecated in 1.2.3. Please use ST_AsBinary
 Geoserver5|25|AAAAAAMAAAABAAA
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+WARNING:  Force_2d signature was deprecated in 1.2.3. Please use ST_Force2D
+WARNING:  AsBinary signature was deprecated in 1.2.3. Please use ST_AsBinary
 Geoserver6|25|AAAAAAMAAAABAAA
 MapServer1|id
 MapServer2|-9465|AQcAAAABAAAAAQM|-9465
@@ -18,4 +51,92 @@ MapServer4|-9465|010700000001000|-9465
 MapServer4|-9460|010700000001000|-9460
 Removing the data table...
 Done.
+WARNING:  ST_AsBinary(text) signature was deprecated in 1.5.0. Please use ST_AsBinary(geometry)
+WARNING:  ST_AsText(bytea) signature was deprecated in 1.5.0. Please use ST_AsText(geometry)
 1869|POINT(1 2)
+WARNING:  AsBinary signature was deprecated in 1.2.3. Please use ST_AsBinary
+legacy_warn_asbinary|t
+WARNING:  AsText signature was deprecated in 1.2.3. Please use ST_AsText
+legacy_warn_astext|POINT(1 2)
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+legacy_warn_geomfromtext|POINT(1 2)
+WARNING:  ndims signature was deprecated in 1.2.3. Please use ST_NDims
+legacy_warn_ndims|2
+WARNING:  SetSRID signature was deprecated in 1.2.3. Please use ST_SetSRID
+legacy_warn_setsrid|4326
+WARNING:  SRID signature was deprecated in 1.2.3. Please use ST_SRID
+legacy_warn_srid|4326
+WARNING:  GeometryFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+legacy_warn_geometryfromtext|POINT(1 2)
+WARNING:  GeometryFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+legacy_warn_geometryfromtext_1|POINT(1 2)
+WARNING:  GeomFromText signature was deprecated in 1.2.3. Please use ST_GeomFromText
+WARNING:  Area signature was deprecated in 1.2.3. Please use ST_Area
+legacy_warn_area|4
+WARNING:  Centroid signature was deprecated in 1.2.3. Please use ST_Centroid
+legacy_warn_centroid|POINT(1 1)
+WARNING:  Contains signature was deprecated in 1.2.3. Please use ST_Contains
+legacy_warn_contains|t
+WARNING:  distance signature was deprecated in 1.2.3. Please use ST_Distance
+legacy_warn_distance|5
+WARNING:  getsrid signature was deprecated in 2.0.0. Please use ST_SRID
+legacy_warn_getsrid|4326
+WARNING:  getbbox signature was deprecated in 2.0.0. Please use Box2D
+getbbox_exact|t
+WARNING:  ExteriorRing signature was deprecated in 1.2.3. Please use ST_ExteriorRing
+exteriorring_multipolygon|t
+WARNING:  ExteriorRing signature was deprecated in 1.2.3. Please use ST_ExteriorRing
+exteriorring_polygon|LINESTRING(0 0,1 0,1 1,0 0)
+WARNING:  distance_sphere signature was deprecated in 1.2.3. Please use ST_DistanceSphere
+distance_sphere_empty|t
+WARNING:  distance_sphere signature was deprecated in 1.2.3. Please use ST_DistanceSphere
+distance_sphere_mean_radius|t
+WARNING:  length signature was deprecated in 1.2.3. Please use ST_3DLength
+legacy_warn_length3d|5
+WARNING:  SE_EnvelopesIntersect signature was deprecated in 2.0.0. Please use &&
+legacy_warn_se_envelopes|t
+WARNING:  LineFromText signature was deprecated in 1.2.3. Please use ST_LineFromText
+legacy_warn_linefromtext|LINESTRING(0 0,1 1)
+WARNING:  ST_Length3D signature was deprecated in 2.0.0. Please use ST_3DLength
+legacy_warn_st_length3d|5
+WARNING:  fix_geometry_columns signature was deprecated in 2.0.0. Please use geometry_columns
+legacy_warn_fix_gc|This function is obsolete now that geometry_columns is a view
+WARNING:  probe_geometry_columns signature was deprecated in 2.0.0. Please use geometry_columns
+legacy_warn_probe_gc|This function is obsolete now that geometry_columns is a view
+WARNING:  rename_geometry_table_constraints signature was deprecated in 2.0.0. Please use AddGeometryColumn
+legacy_warn_rename_gc|rename_geometry_table_constraint() is obsoleted
+WARNING:  st_box2d signature was deprecated in 1.5.0. Please use box2d
+legacy_warn_st_box2d|BOX(1 2,1 2)
+WARNING:  st_geometry_lt signature was deprecated in 1.5.0. Please use geometry_lt
+legacy_warn_st_geometry_lt|t
+WARNING:  Estimated_Extent signature was deprecated in 1.2.3. Please use ST_EstimatedExtent
+legacy_warn_estimated_extent|t
+legacy_retained_export|t
+WARNING:  ST_AsGeoJSON(integer, geometry, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+legacy_geojson_geometry_defaults|t
+WARNING:  ST_AsGeoJSON(integer, geometry, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+legacy_geojson_geometry_options|t
+WARNING:  ST_AsGeoJSON(integer, geography, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+legacy_geojson_geography_defaults|t
+WARNING:  ST_AsGeoJSON(integer, geography, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+legacy_geojson_geography_options|t
+WARNING:  ST_AsKML(integer, geometry, integer, text) signature was deprecated in 3.0.0. Please use ST_AsKML(geometry, integer, text)
+legacy_kml_geometry_defaults|t
+WARNING:  ST_AsKML(integer, geography, integer, text) signature was deprecated in 3.0.0. Please use ST_AsKML(geometry, integer, text)
+legacy_kml_geography_prefix|t
+legacy_versioned_export_strict|t
+POINT ZM (1 2 3 4)|4326|4
+legacy_search_path|t
+legacy_geometry_fixtures|t
+legacy_uninstall_empty_search_path|t
+user_geocoder_after_minimal_seq|2
+user_geocoder_after_minimal_idx|2
+user_geocoder_after_full_seq|2
+user_geocoder_after_full_idx|2
+user_geocoder_after_uninstall|t
+user_aggregate_and_stock_sql_upgrade|t
+user_aggregate_after_uninstall|t
+WARNING:  fix_geometry_columns signature was deprecated in 2.0.0. Please use geometry_columns
+WARNING:  probe_geometry_columns signature was deprecated in 2.0.0. Please use geometry_columns
+b1_b2_b3_after_install|t
+b1_b2_b3_after_uninstall|t
