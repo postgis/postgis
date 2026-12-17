@@ -436,6 +436,15 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1446, [topology] Keep AddFace working on boundaries with hundreds of
           edges under the GT-873 collection nesting limit
           (Darafei Praliaskouski)
+ - #6095, GT-1458, Preserve the input SRID in ST_CoverageClean,
+          ST_CoverageSimplify and ST_CoverageInvalidEdges. Reject mixed SRIDs
+          within a partition. After upgrading, REINDEX expression and partial
+          indexes whose keys or predicates depend on changed results through
+          an immutable wrapper. If such a wrapper determines a partition key,
+          ensure partitions exist for the corrected keys and route affected
+          rows through the parent table again. Recompute stored results and
+          refresh materialized views to recover missing SRIDs
+          (Darafei Praliaskouski)
  - #4283, GT-1433, Preserve the last segment when ST_CurveToLine closes a circle
           (reported by Dan Baston; fixed by Darafei Praliaskouski)
  - #3905, GH-989, GT-1283, Simplify polygon rings across the closing vertex

@@ -36,6 +36,20 @@ SELECT 'two partition a' AS test,
 FROM coverage
 ORDER BY id, seq;
 
+-- The SRID belongs to the partition, even if the first row is NULL.
+SELECT 'srid', id, seq,
+       ST_SRID(ST_CoverageSimplify(geom, 1) OVER w),
+       ST_SRID(ST_CoverageInvalidEdges(ST_Translate(geom, -seq, 0)) OVER w)
+FROM (SELECT id, seq, ST_SetSRID(geom, CASE id WHEN 1 THEN 0 ELSE 3857 END) AS geom
+      FROM coverage) AS c
+WINDOW w AS (PARTITION BY id ORDER BY seq DESC)
+ORDER BY id, seq;
+
+-- Unknown SRID is not a wildcard.
+SELECT ST_CoverageSimplify(ST_SetSRID(geom, CASE seq WHEN 1 THEN 0 ELSE 3857 END), 1)
+       OVER (ORDER BY seq)
+FROM coverage WHERE id = 1;
+
 -- Add another partition
 INSERT INTO coverage VALUES
 (3, 1, 'POLYGON EMPTY'),
