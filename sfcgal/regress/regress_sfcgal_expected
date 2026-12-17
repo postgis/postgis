@@ -7,6 +7,7 @@ CG_IsValid.invalid_polygon|f
 CG_IsValid.3d_vertical_line|t
 CG_IsValid.polyhedralsurface|t
 CG_IsValid.solid|t
+CG_IsValid.open_shell|t|t|f|f
 CG_IsValidDetail.valid_polygon|t|t|t
 CG_IsValidDetail.invalid_polygon|f|t|t
 CG_Extrude_point|LINESTRING Z (0 0 0,1 0 0)

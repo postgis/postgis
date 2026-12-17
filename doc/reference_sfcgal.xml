@@ -190,6 +190,16 @@ FROM data;</programlisting>
 
                 <para>Returns true if the input geometry is valid according to SFCGAL.</para>
                 <para>This differs from <xref linkend="ST_IsValid"/>, which checks OGC validity through GEOS.</para>
+                <para>A valid PolyhedralSurface can be open. To check closure,
+                    validate the result of <xref linkend="CG_MakeSolid"/> on a
+                    nonempty surface. Adjacent faces must traverse their shared
+                    edge in opposite directions.
+                    Reversing all the faces together preserves this property.
+                    The check does not require outward-facing normals.</para>
+                <para>Use <xref linkend="CG_IsValidDetail"/> on the solid to
+                    diagnose a failure. To require at least four faces, also
+                    test <code>ST_NumPatches(geom) &gt;= 4</code>. An empty
+                    geometry is valid in SFCGAL.</para>
 
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
                 <para>&sfcgal_required;</para>
@@ -203,6 +213,22 @@ FROM data;</programlisting>
 
                 <programlisting>SELECT CG_IsValid('LINESTRING Z (0 0 0,0 0 1)'::geometry);</programlisting>
                 <screen>t</screen>
+
+                <para>A tetrahedron missing one face is a valid surface.
+                    <xref linkend="CG_MakeSolid"/> sets the solid flag even
+                    though the shell is open.</para>
+                <programlisting language="sql">WITH data(geom) AS (
+  VALUES ('POLYHEDRALSURFACE Z (
+    ((0 0 0,0 0 1,0 1 0,0 0 0)),
+    ((0 0 0,0 1 0,1 0 0,0 0 0)),
+    ((0 0 0,1 0 0,0 0 1,0 0 0))
+  )'::geometry)
+)
+SELECT CG_IsValid(geom) AS valid_surface,
+       CG_IsSolid(CG_MakeSolid(geom)) AS solid_flag,
+       CG_IsValid(CG_MakeSolid(geom)) AS valid_solid
+FROM data;</programlisting>
+                <screen role="text-primary">t | t | f</screen>
             </refsection>
 
             <refsection>
@@ -424,6 +450,7 @@ FROM data;</programlisting>
                     Marks a PolyhedralSurface or TIN as a solid. The input is
                     expected to describe a closed shell; the function sets the
                     solid representation and does not validate the shell.
+                    For a PolyhedralSurface, check the result with <xref linkend="CG_IsValid"/>.
                 </para>
                 <para role="availability" conformance="3.5.0">Availability: 3.5.0</para>
                 <para>&sfcgal_required;</para>

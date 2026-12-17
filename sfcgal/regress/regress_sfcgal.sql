@@ -14,6 +14,17 @@ SELECT 'CG_IsValid.invalid_polygon', CG_IsValid('POLYGON((0 0,2 2,2 0,0 2,0 0))'
 SELECT 'CG_IsValid.3d_vertical_line', CG_IsValid('LINESTRING Z (0 0 0,0 0 1)');
 SELECT 'CG_IsValid.polyhedralsurface', CG_IsValid('POLYHEDRALSURFACE Z (((0 0 0,0 0 1,0 1 0,0 0 0)),((0 0 0,0 1 0,1 0 0,0 0 0)),((0 0 0,1 0 0,0 0 1,0 0 0)),((1 0 0,0 1 0,0 0 1,1 0 0)))');
 SELECT 'CG_IsValid.solid', CG_IsValid(CG_MakeSolid('POLYHEDRALSURFACE Z (((0 0 0,0 0 1,0 1 0,0 0 0)),((0 0 0,0 1 0,1 0 0,0 0 0)),((0 0 0,1 0 0,0 0 1,0 0 0)),((1 0 0,0 1 0,0 0 1,1 0 0)))'));
+-- #428. The solid flag must reach SFCGAL even for an open shell.
+WITH data(geom) AS (
+  VALUES ('POLYHEDRALSURFACE Z (
+    ((0 0 0,0 0 1,0 1 0,0 0 0)),
+    ((0 0 0,0 1 0,1 0 0,0 0 0)),
+    ((0 0 0,1 0 0,0 0 1,0 0 0))
+  )'::geometry)
+)
+SELECT 'CG_IsValid.open_shell', CG_IsValid(geom), CG_IsSolid(CG_MakeSolid(geom)),
+       CG_IsValid(CG_MakeSolid(geom)), (CG_IsValidDetail(CG_MakeSolid(geom))).valid
+FROM data;
 SELECT 'CG_IsValidDetail.valid_polygon', valid, reason IS NULL, location IS NULL FROM CG_IsValidDetail('POLYGON((0 0,1 0,1 1,0 0))');
 SELECT 'CG_IsValidDetail.invalid_polygon', valid, reason IS NOT NULL, location IS NULL FROM CG_IsValidDetail('POLYGON((0 0,2 2,2 0,0 2,0 0))');
 SELECT 'CG_Extrude_point', ST_AsText(CG_Extrude('POINT(0 0)', 1, 0, 0));
