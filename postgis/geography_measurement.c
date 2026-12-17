@@ -24,6 +24,7 @@
  **********************************************************************/
 
 #include "postgres.h"
+#include "miscadmin.h"
 #include "catalog/pg_type.h" /* for CSTRINGOID */
 
 #include "../postgis_config.h"
@@ -1262,6 +1263,50 @@ geography_azimuth(PG_FUNCTION_ARGS)
 	}
 
 	PG_RETURN_FLOAT8(azimuth);
+}
+
+PG_FUNCTION_INFO_V1(geography_simplify);
+Datum
+geography_simplify(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *input = PG_GETARG_GSERIALIZED_P_COPY(0);
+	double tolerance = PG_GETARG_FLOAT8(1);
+	bool preserve_collapsed = PG_GETARG_BOOL(2);
+	int type = gserialized_get_type(input);
+	SPHEROID spheroid;
+	LWGEOM *geom;
+	GSERIALIZED *result;
+	bool simplified;
+
+	if (!isfinite(tolerance) || tolerance < 0.0)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Geography simplification tolerance must be finite and non-negative")));
+
+	if (type == POINTTYPE || type == MULTIPOINTTYPE || gserialized_is_empty(input))
+		PG_RETURN_POINTER(input);
+
+	spheroid_init_from_srid(gserialized_get_srid(input), &spheroid);
+
+	geom = lwgeom_from_gserialized(input);
+	simplified = lwgeom_simplify_geodetic_in_place(geom, tolerance / spheroid.radius, preserve_collapsed);
+	CHECK_FOR_INTERRUPTS();
+	if (!simplified)
+	{
+		lwgeom_free(geom);
+		PG_RETURN_POINTER(input);
+	}
+	if (lwgeom_is_empty(geom))
+	{
+		lwgeom_free(geom);
+		pfree(input);
+		PG_RETURN_NULL();
+	}
+
+	result = geography_serialize(geom);
+	lwgeom_free(geom);
+	pfree(input);
+	PG_RETURN_POINTER(result);
 }
 
 /**

@@ -2176,14 +2176,14 @@ ptarray_simplify_in_place_tolerance0(POINTARRAY *pa)
 	pa->npoints = kept_it + 1;
 }
 
-void
-ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts)
+static void
+ptarray_simplify_dp(POINTARRAY *pa, double tolerance, uint32_t minpts, bool geodetic)
 {
 	/* Do not try to simplify really short things */
 	if (pa->npoints < 3 || pa->npoints <= minpts)
 		return;
 
-	if (tolerance == 0 && minpts <= 2)
+	if (!geodetic && tolerance == 0 && minpts <= 2)
 	{
 		ptarray_simplify_in_place_tolerance0(pa);
 		return;
@@ -2208,13 +2208,21 @@ ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts)
 	uint32_t it_first = 0;
 	uint32_t it_last = pa->npoints - 1;
 
-	const double tolerance_sqr = tolerance * tolerance;
+	/* Cartesian split distances are squared; spherical distances are in radians. */
+	const double split_tolerance = geodetic ? tolerance : tolerance * tolerance;
 	/* For the first @minpts points we ignore the tolerance */
-	double it_tol = keptn >= minpts ? tolerance_sqr : -1.0;
+	double it_tol = keptn >= minpts ? split_tolerance : -1.0;
 
 	while (iterator_stack_size)
 	{
-		uint32_t split = ptarray_dp_findsplit_in_place(pa, it_first, it_last, it_tol);
+		uint32_t split = geodetic ? ptarray_geodetic_findsplit(pa, it_first, it_last, it_tol)
+					  : ptarray_dp_findsplit_in_place(pa, it_first, it_last, it_tol);
+		if (geodetic && split == it_last)
+		{
+			lwfree(kept_points);
+			lwfree(iterator_stack);
+			return;
+		}
 		if (split == it_first)
 		{
 			it_first = it_last;
@@ -2227,7 +2235,7 @@ ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts)
 
 			iterator_stack[iterator_stack_size++] = it_last;
 			it_last = split;
-			it_tol = keptn >= minpts ? tolerance_sqr : -1.0;
+			it_tol = keptn >= minpts ? split_tolerance : -1.0;
 		}
 	}
 
@@ -2260,6 +2268,14 @@ ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts)
 	lwfree(kept_points);
 	lwfree(iterator_stack);
 }
+
+void
+ptarray_simplify_in_place(POINTARRAY *pa, double tolerance, uint32_t minpts)
+{ ptarray_simplify_dp(pa, tolerance, minpts, false); }
+
+void
+ptarray_simplify_geodetic_in_place(POINTARRAY *pa, double angular_tolerance, uint32_t minpts)
+{ ptarray_simplify_dp(pa, angular_tolerance, minpts, true); }
 
 /************************************************************************/
 

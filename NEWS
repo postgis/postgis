@@ -81,6 +81,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2894, GT-1383, [raster] Add ST_KernelDensity for weighted points
           (reported by jpk; fixed by Darafei Praliaskouski)
+ - #3377, GT-1223, GH-1067, Add ST_Simplify support for geography and fix
+          ST_Distance, ST_DWithin, ST_Intersects, ST_ClosestPoint, and
+          ST_ShortestLine underestimation beyond short geography segments
+          (reported by Mike Taves; fixed by Darafei Praliaskouski)
  - #1577, GT-1379, [loader] Read single-layer ZIP archives with shp2pgsql
           by default in raster builds (reported by Sandro Santilli;
           fixed by Darafei Praliaskouski)

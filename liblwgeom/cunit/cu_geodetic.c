@@ -795,6 +795,19 @@ test_edge_distance_to_point(void)
 	// printf(" ORIG POINT(%g %g)\n", g.lon, g.lat);
 	CU_ASSERT_DOUBLE_EQUAL(g.lat, closest.lat, 0.00001);
 	CU_ASSERT_DOUBLE_EQUAL(g.lon, closest.lon, 0.00001);
+
+	/* gp at a pole of the edge's great circle (arc >= 120 deg): must snap to an endpoint, not (0,0) */
+	edge_set(10.0, 0.0, 180.0, 0.0, &e);
+	point_set(0.0, 90.0, &g);
+	d = edge_distance_to_point(&e, &g, &closest);
+	CU_ASSERT_DOUBLE_EQUAL(d, M_PI_2, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(closest.lat, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(closest.lon, deg2rad(10.0), 1e-12);
+
+	edge_set(30.0, -50.0, 30.0, 80.0, &e);
+	point_set(-60.0, 0.0, &g);
+	d = edge_distance_to_point(&e, &g, &closest);
+	CU_ASSERT_DOUBLE_EQUAL(d, M_PI_2, 1e-12);
 }
 
 static void
@@ -1810,6 +1823,60 @@ test_lwgeom_covers_sphere_empty_collection(void)
 	lwgeom_free(covered);
 }
 
+/* #3377: ordinary tolerance=0, antipodal shortcut, and pole/dateline endpoint equality. */
+static void
+test_simplify_geodetic_basic(void)
+{
+	LWLINE *eq = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,1 0,2 0)", LW_PARSER_CHECK_NONE));
+	LWLINE *bent = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,1 0.01,2 0)", LW_PARSER_CHECK_NONE));
+	LWLINE *antipodal = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,90 0,180 0)", LW_PARSER_CHECK_NONE));
+	LWLINE *dateline = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(-180 0,0 0,180 0)", LW_PARSER_CHECK_NONE));
+	LWLINE *npole = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(10 90,10 89,20 90)", LW_PARSER_CHECK_NONE));
+	LWLINE *spole = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(10 -90,10 -89,20 -90)", LW_PARSER_CHECK_NONE));
+	LWLINE *poles = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(10 90,0 0,10 -90)", LW_PARSER_CHECK_NONE));
+	LWLINE *short_ext =
+	    lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,0.00004001 0,0.00004 0)", LW_PARSER_CHECK_NONE));
+
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(eq->points, 0, 2, 0.0), 0);
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(bent->points, 0, 2, 0.0), 1);
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(antipodal->points, 0, 2, 1.0), 1);
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(short_ext->points, 0, 2, 0.0001 / 6371008.8), 1);
+	CU_ASSERT_TRUE(ptarray_geodetic_endpoints_equal(dateline->points));
+	CU_ASSERT_TRUE(ptarray_geodetic_endpoints_equal(npole->points));
+	CU_ASSERT_TRUE(ptarray_geodetic_endpoints_equal(spole->points));
+	CU_ASSERT_FALSE(ptarray_geodetic_endpoints_equal(poles->points));
+
+	lwline_free(eq);
+	lwline_free(bent);
+	lwline_free(antipodal);
+	lwline_free(dateline);
+	lwline_free(npole);
+	lwline_free(spole);
+	lwline_free(poles);
+	lwline_free(short_ext);
+}
+
+/* #3377: cancellation must not be mistaken for permission to remove a bend. */
+static void
+test_simplify_geodetic_interrupt(void)
+{
+	LWLINE *line = lwgeom_as_lwline(lwgeom_from_wkt("LINESTRING(0 0,1 1,2 0)", LW_PARSER_CHECK_NONE));
+	POINTARRAY *pa = line->points;
+
+	lwgeom_request_interrupt();
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(pa, 0, 2, 0), 2);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_EQUAL(ptarray_geodetic_findsplit(pa, 0, 2, 0), 1);
+
+	lwgeom_request_interrupt();
+	ptarray_simplify_geodetic_in_place(pa, 1, 2);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_EQUAL(pa->npoints, 3);
+	ptarray_simplify_geodetic_in_place(pa, 1, 2);
+	CU_ASSERT_EQUAL(pa->npoints, 2);
+	lwline_free(line);
+}
+
 static void
 test_interpolate_ordinate_spheroid(void)
 {
@@ -1858,5 +1925,7 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
 	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_empty_collection);
+	PG_ADD_TEST(suite, test_simplify_geodetic_basic);
+	PG_ADD_TEST(suite, test_simplify_geodetic_interrupt);
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 }
