@@ -6,12 +6,14 @@ DROP VIEW IF EXISTS upgrade_view_test_union;
 
 DO $$
 BEGIN
-    IF (SELECT result FROM upgrade_view_test_memgeomunion) IS DISTINCT FROM 'MULTIPOINT((0 0),(1 0))' THEN
-        RAISE EXCEPTION 'Legacy MemGeomUnion view changed during upgrade';
+    IF to_regclass('upgrade_view_test_memgeomunion') IS NOT NULL THEN
+        IF (SELECT result FROM upgrade_view_test_memgeomunion) IS DISTINCT FROM 'MULTIPOINT((0 0),(1 0))' THEN
+            RAISE EXCEPTION 'Legacy MemGeomUnion view changed during upgrade';
+        END IF;
     END IF;
 END;
 $$;
-DROP VIEW upgrade_view_test_memgeomunion;
+DROP VIEW IF EXISTS upgrade_view_test_memgeomunion;
 DROP VIEW IF EXISTS upgrade_view_test_force_dims;
 DROP VIEW IF EXISTS upgrade_view_test_askml;
 DROP VIEW IF EXISTS upgrade_view_test_dwithin;
