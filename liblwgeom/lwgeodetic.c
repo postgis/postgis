@@ -709,10 +709,27 @@ crosses_dateline(const GEOGRAPHIC_POINT *s, const GEOGRAPHIC_POINT *e)
  * by the edge, 1 if the point is to the right, and 0 if the
  * point is on the plane.
  */
+#define NEAR_ANTIPODAL_DET_TOL 2e-16
+
+static long double
+det2_ld(long double a1, long double a2, long double b1, long double b2)
+{ return a1 * b2 - a2 * b1; }
+
+/*
+ * Unnormalized determinant |(A x B) . P| in extended precision so
+ * near-semicircle cancellation does not hide O(DBL_EPSILON) input noise.
+ */
+static long double
+det3d_abs(const POINT3D *A, const POINT3D *B, const POINT3D *P)
+{
+	return fabsl(det2_ld(A->y, A->z, B->y, B->z) * P->x + det2_ld(A->z, A->x, B->z, B->x) * P->y +
+		     det2_ld(A->x, A->y, B->x, B->y) * P->z);
+}
+
 static int
 edge_point_side(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *p)
 {
-	POINT3D normal, pt;
+	POINT3D normal, pt, vs, ve;
 	double w;
 	/* Normal to the plane defined by e */
 	robust_cross_product(&(e->start), &(e->end), &normal);
@@ -724,6 +741,18 @@ edge_point_side(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *p)
 	if (FP_IS_ZERO(w))
 	{
 		LWDEBUG(4, "point is on plane (dot product is zero)");
+		return 0;
+	}
+	/*
+	 * Near a semicircle, unit-normal division amplifies O(DBL_EPSILON)
+	 * input rounding by ~1/s; only trust non-zero side when |(vs x ve) . pt|
+	 * exceeds that rounding floor.
+	 */
+	geog2cart(&(e->start), &vs);
+	geog2cart(&(e->end), &ve);
+	if (dot_product(&vs, &ve) < 0.0 && det3d_abs(&vs, &ve, &pt) <= NEAR_ANTIPODAL_DET_TOL)
+	{
+		LWDEBUG(4, "point is on plane within near-antipodal conditioning tolerance");
 		return 0;
 	}
 
@@ -800,52 +829,52 @@ edge_point_on_plane(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *p)
 }
 
 /**
+ * Test the same finite arc for both intersections and distance projections.
+ * For unit vectors, (P - A) . (P - B) < 0 is equivalent to
+ * P . (A + B) > 1 + A . B. Use the chords for short arcs, where both
+ * sides of the latter comparison can round to the same value.
+ */
+static bool
+point_in_cone(const POINT3D *A, const POINT3D *B, const POINT3D *P)
+{
+	POINT3D PA, PB;
+
+	if (point3d_equals(A, P) || point3d_equals(B, P))
+		return true;
+
+	if (dot_product(A, B) < 0.0)
+	{
+		/*
+		 * Near a half-circle the chords are almost perpendicular.
+		 * Measure along the bisector from the nearer endpoint so that
+		 * rounding in A + B is scaled by the gap to that endpoint.
+		 */
+		POINT3D bisector, delta;
+		vector_sum(A, B, &bisector);
+		vector_difference(P, dot_product(A, P) > dot_product(B, P) ? A : B, &delta);
+		return dot_product(&delta, &bisector) > 0.0;
+	}
+
+	vector_difference(P, A, &PA);
+	vector_difference(P, B, &PB);
+	return dot_product(&PA, &PB) < 0.0;
+}
+
+/**
  * Returns true if the point p is inside the cone defined by the
  * two ends of the edge e.
  */
 int
 edge_point_in_cone(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *p)
 {
-	POINT3D vcp, vs, ve, vp;
-	double vs_dot_vcp, vp_dot_vcp;
+	POINT3D vs, ve, vp;
 	geog2cart(&(e->start), &vs);
 	geog2cart(&(e->end), &ve);
 	/* Antipodal case, everything is inside. */
 	if (vs.x == -1.0 * ve.x && vs.y == -1.0 * ve.y && vs.z == -1.0 * ve.z)
 		return LW_TRUE;
 	geog2cart(p, &vp);
-	/* The normalized sum bisects the angle between start and end. */
-	vector_sum(&vs, &ve, &vcp);
-	normalize(&vcp);
-	/* The projection of start onto the center defines the minimum similarity */
-	vs_dot_vcp = dot_product(&vs, &vcp);
-	LWDEBUGF(4, "vs_dot_vcp %.19g", vs_dot_vcp);
-	/* The projection of candidate p onto the center */
-	vp_dot_vcp = dot_product(&vp, &vcp);
-	LWDEBUGF(4, "vp_dot_vcp %.19g", vp_dot_vcp);
-	/* If p is more similar than start then p is inside the cone */
-	LWDEBUGF(4, "fabs(vp_dot_vcp - vs_dot_vcp) %.39g", fabs(vp_dot_vcp - vs_dot_vcp));
-
-	/*
-	** We want to test that vp_dot_vcp is >= vs_dot_vcp but there are
-	** numerical stability issues for values that are very very nearly
-	** equal. Unfortunately there are also values of vp_dot_vcp that are legitimately
-	** very close to but still less than vs_dot_vcp which we also need to catch.
-	** The tolerance of 10-17 seems to do the trick on 32-bit and 64-bit architectures,
-	** for the test cases here.
-	** However, tuning the tolerance value feels like a dangerous hack.
-	** Fundamentally, the problem is that this test is so sensitive.
-	*/
-
-	/* 1.1102230246251565404236316680908203125e-16 */
-
-	if (vp_dot_vcp > vs_dot_vcp || fabs(vp_dot_vcp - vs_dot_vcp) < 2e-16)
-	{
-		LWDEBUG(4, "point is in cone");
-		return LW_TRUE;
-	}
-	LWDEBUG(4, "point is not in cone");
-	return LW_FALSE;
+	return point_in_cone(&vs, &ve, &vp);
 }
 
 /**
@@ -1146,112 +1175,6 @@ clairaut_geographic(const GEOGRAPHIC_POINT *start,
 	LWDEBUGF(4, "clairaut top == GPOINT(%.6g %.6g)", g_top->lat, g_top->lon);
 	LWDEBUGF(4, "clairaut bottom == GPOINT(%.6g %.6g)", g_bottom->lat, g_bottom->lon);
 	return LW_SUCCESS;
-}
-
-/**
- * Returns true if an intersection can be calculated, and places it in *g.
- * Returns false otherwise.
- */
-int
-edge_intersection(const GEOGRAPHIC_EDGE *e1, const GEOGRAPHIC_EDGE *e2, GEOGRAPHIC_POINT *g)
-{
-	POINT3D ea, eb, v;
-	LWDEBUGF(4, "e1 start(%.20g %.20g) end(%.20g %.20g)", e1->start.lat, e1->start.lon, e1->end.lat, e1->end.lon);
-	LWDEBUGF(4, "e2 start(%.20g %.20g) end(%.20g %.20g)", e2->start.lat, e2->start.lon, e2->end.lat, e2->end.lon);
-
-	LWDEBUGF(4,
-		 "e1 start(%.20g %.20g) end(%.20g %.20g)",
-		 rad2deg(e1->start.lon),
-		 rad2deg(e1->start.lat),
-		 rad2deg(e1->end.lon),
-		 rad2deg(e1->end.lat));
-	LWDEBUGF(4,
-		 "e2 start(%.20g %.20g) end(%.20g %.20g)",
-		 rad2deg(e2->start.lon),
-		 rad2deg(e2->start.lat),
-		 rad2deg(e2->end.lon),
-		 rad2deg(e2->end.lat));
-
-	if (geographic_point_equals(&(e1->start), &(e2->start)))
-	{
-		*g = e1->start;
-		return LW_TRUE;
-	}
-	if (geographic_point_equals(&(e1->end), &(e2->end)))
-	{
-		*g = e1->end;
-		return LW_TRUE;
-	}
-	if (geographic_point_equals(&(e1->end), &(e2->start)))
-	{
-		*g = e1->end;
-		return LW_TRUE;
-	}
-	if (geographic_point_equals(&(e1->start), &(e2->end)))
-	{
-		*g = e1->start;
-		return LW_TRUE;
-	}
-
-	robust_cross_product(&(e1->start), &(e1->end), &ea);
-	normalize(&ea);
-	robust_cross_product(&(e2->start), &(e2->end), &eb);
-	normalize(&eb);
-	LWDEBUGF(4, "e1 cross product == POINT(%.12g %.12g %.12g)", ea.x, ea.y, ea.z);
-	LWDEBUGF(4, "e2 cross product == POINT(%.12g %.12g %.12g)", eb.x, eb.y, eb.z);
-	LWDEBUGF(4, "fabs(dot_product(ea, eb)) == %.14g", fabs(dot_product(&ea, &eb)));
-	if (FP_EQUALS(fabs(dot_product(&ea, &eb)), 1.0))
-	{
-		LWDEBUGF(4, "parallel edges found! dot_product = %.12g", dot_product(&ea, &eb));
-		/* Parallel (maybe equal) edges! */
-		/* Hack alert, only returning ONE end of the edge right now, most do better later. */
-		/* Hack alert #2, returning a value of 2 to indicate a co-linear crossing event. */
-		if (edge_contains_point(e1, &(e2->start)))
-		{
-			*g = e2->start;
-			return 2;
-		}
-		if (edge_contains_point(e1, &(e2->end)))
-		{
-			*g = e2->end;
-			return 2;
-		}
-		if (edge_contains_point(e2, &(e1->start)))
-		{
-			*g = e1->start;
-			return 2;
-		}
-		if (edge_contains_point(e2, &(e1->end)))
-		{
-			*g = e1->end;
-			return 2;
-		}
-	}
-	unit_normal(&ea, &eb, &v);
-	LWDEBUGF(4, "v == POINT(%.12g %.12g %.12g)", v.x, v.y, v.z);
-	g->lat = atan2(v.z, sqrt(v.x * v.x + v.y * v.y));
-	g->lon = atan2(v.y, v.x);
-	LWDEBUGF(4, "g == GPOINT(%.12g %.12g)", g->lat, g->lon);
-	LWDEBUGF(4, "g == POINT(%.12g %.12g)", rad2deg(g->lon), rad2deg(g->lat));
-	if (edge_contains_point(e1, g) && edge_contains_point(e2, g))
-	{
-		return LW_TRUE;
-	}
-	else
-	{
-		LWDEBUG(4, "flipping point to other side of sphere");
-		g->lat = -1.0 * g->lat;
-		g->lon = g->lon + M_PI;
-		if (g->lon > M_PI)
-		{
-			g->lon = -1.0 * (2.0 * M_PI - g->lon);
-		}
-		if (edge_contains_point(e1, g) && edge_contains_point(e2, g))
-		{
-			return LW_TRUE;
-		}
-	}
-	return LW_FALSE;
 }
 
 double
@@ -3539,70 +3462,6 @@ lwgeom_nudge_geodetic(LWGEOM *geom)
 }
 
 /**
- * Utility function for checking if P is within the cone defined by A1/A2.
- */
-static int
-point_in_cone(const POINT3D *A1, const POINT3D *A2, const POINT3D *P)
-{
-	POINT3D AC; /* Center point of A1/A2 */
-	double min_similarity, similarity;
-
-	/* Boundary case */
-	if (point3d_equals(A1, P) || point3d_equals(A2, P))
-		return LW_TRUE;
-
-	/* The normalized sum bisects the angle between start and end. */
-	vector_sum(A1, A2, &AC);
-	normalize(&AC);
-
-	/* The projection of start onto the center defines the minimum similarity */
-	min_similarity = dot_product(A1, &AC);
-
-	/* If the edge is sufficiently curved, use the dot product test */
-	if (fabs(1.0 - min_similarity) > 1e-10)
-	{
-		/* The projection of candidate p onto the center */
-		similarity = dot_product(P, &AC);
-
-		/* If the projection of the candidate is larger than */
-		/* the projection of the start point, the candidate */
-		/* must be closer to the center than the start, so */
-		/* therefor inside the cone */
-		if (similarity > min_similarity)
-		{
-			return LW_TRUE;
-		}
-		else
-		{
-			return LW_FALSE;
-		}
-	}
-	else
-	{
-		/* Where the edge is very narrow, the dot product test */
-		/* fails, but we can use the almost-planar nature of the */
-		/* problem space then to test if the vector from the */
-		/* candidate to the start point in a different direction */
-		/* to the vector from candidate to end point */
-		/* If so, then candidate is between start and end */
-		POINT3D PA1, PA2;
-		vector_difference(P, A1, &PA1);
-		vector_difference(P, A2, &PA2);
-		normalize(&PA1);
-		normalize(&PA2);
-		if (dot_product(&PA1, &PA2) < 0.0)
-		{
-			return LW_TRUE;
-		}
-		else
-		{
-			return LW_FALSE;
-		}
-	}
-	return LW_FALSE;
-}
-
-/**
  * Utility function for edge_intersects(), signum with a tolerance
  * in determining if the value is zero.
  */
@@ -3617,50 +3476,62 @@ dot_product_side(const POINT3D *p, const POINT3D *q)
 	return dp < 0.0 ? -1 : 1;
 }
 
-/**
- * Returns non-zero if edges A and B interact. The type of interaction is given in the
- * return value with the bitmask elements defined above.
- */
-uint32_t
-edge_intersects(const POINT3D *A1, const POINT3D *A2, const POINT3D *B1, const POINT3D *B2)
+static int
+clamp_side_noise(int side, const POINT3D *A, const POINT3D *B, const POINT3D *pt)
 {
-	POINT3D AN, BN, VN; /* Normals to plane A and plane B */
-	double ab_dot;
+	if (side != 0 && det3d_abs(A, B, pt) <= NEAR_ANTIPODAL_DET_TOL)
+		return 0;
+	return side;
+}
+
+/**
+ * Classify two finite arcs and optionally return a point on both.
+ * Recomputing the intersection of nearly parallel great circles in
+ * the distance calculation can select the antipode instead.
+ */
+static uint32_t
+edge_interaction(const POINT3D *A1, const POINT3D *A2, const POINT3D *B1, const POINT3D *B2, POINT3D *hit)
+{
+	POINT3D AC, BC, AN, BN, VN;
+	const POINT3D *touch = NULL;
+	double sA, sB, colinear_tol, tol_ang;
 	int a1_side, a2_side, b1_side, b2_side;
-	int rv = PIR_NO_INTERACT;
+	uint32_t rv = PIR_NO_INTERACT;
 
 	/* Normals to the A-plane and B-plane */
 	unit_normal(A1, A2, &AN);
 	unit_normal(B1, B2, &BN);
-
-	/* Are A-plane and B-plane basically the same? */
-	ab_dot = dot_product(&AN, &BN);
+	cross_product(A1, A2, &AC);
+	cross_product(B1, B2, &BC);
+	sA = sqrt(dot_product(&AC, &AC));
+	sB = sqrt(dot_product(&BC, &BC));
 
 	/*
-	 * https://trac.osgeo.org/postgis/ticket/5765
-	 * Failure because the colinearity check was
-	 * triggering due to an overly loose equality
-	 * check here.
-	 * if ( FP_EQUALS(fabs(ab_dot), 1.0) )
+	 * Nearly parallel normals do not imply coplanarity. Even a short
+	 * arc inside the other arc's cone can lie entirely off its plane.
 	 */
-	if (1.0 - fabs(ab_dot) <= 10e-16)
-	{
-		/* Co-linear case */
-		if (point_in_cone(A1, A2, B1) || point_in_cone(A1, A2, B2) || point_in_cone(B1, B2, A1) ||
-		    point_in_cone(B1, B2, A2))
-		{
-			rv |= PIR_INTERSECTS;
-			rv |= PIR_COLINEAR;
-		}
-		return rv;
-	}
-
-	/* What side of plane-A and plane-B do the end points */
-	/* of A and B fall? */
 	a1_side = dot_product_side(&BN, A1);
 	a2_side = dot_product_side(&BN, A2);
 	b1_side = dot_product_side(&AN, B1);
 	b2_side = dot_product_side(&AN, B2);
+
+	/*
+	 * Near a semicircle (or very short arc), sA = |A1 x A2| is small so
+	 * unit_normal(A1, A2) amplifies O(DBL_EPSILON) Cartesian rounding in
+	 * A1, A2 by ~1/sA. When B's plane contains both endpoints of A, only
+	 * trust AN's side classification when the raw determinant exceeds
+	 * coordinate rounding noise (and symmetrically for BN).
+	 */
+	if (a1_side == 0 && a2_side == 0)
+	{
+		b1_side = clamp_side_noise(b1_side, A1, A2, B1);
+		b2_side = clamp_side_noise(b2_side, A1, A2, B2);
+	}
+	if (b1_side == 0 && b2_side == 0)
+	{
+		a1_side = clamp_side_noise(a1_side, B1, B2, A1);
+		a2_side = clamp_side_noise(a2_side, B1, B2, A2);
+	}
 
 	/* Both ends of A on the same side of plane B. */
 	if (a1_side == a2_side && a1_side != 0)
@@ -3676,54 +3547,89 @@ edge_intersects(const POINT3D *A1, const POINT3D *A2, const POINT3D *B1, const P
 		return PIR_NO_INTERACT;
 	}
 
-	/* A straddles B and B straddles A, so... */
-	if (a1_side != a2_side && (a1_side + a2_side) == 0 && b1_side != b2_side && (b1_side + b2_side) == 0)
+	/* The great circles cross twice. At most one point is on both arcs. */
+	if (a1_side * a2_side < 0 && b1_side * b2_side < 0)
 	{
-		/* Have to check if intersection point is inside both arcs */
 		unit_normal(&AN, &BN, &VN);
-		if (point_in_cone(A1, A2, &VN) && point_in_cone(B1, B2, &VN))
+		if (!point_in_cone(A1, A2, &VN) || !point_in_cone(B1, B2, &VN))
 		{
-			return PIR_INTERSECTS;
+			vector_scale(&VN, -1);
+			if (!point_in_cone(A1, A2, &VN) || !point_in_cone(B1, B2, &VN))
+				return PIR_NO_INTERACT;
 		}
-
-		/* Have to check if intersection point is inside both arcs */
-		vector_scale(&VN, -1);
-		if (point_in_cone(A1, A2, &VN) && point_in_cone(B1, B2, &VN))
-		{
-			return PIR_INTERSECTS;
-		}
-
-		return PIR_NO_INTERACT;
+		if (hit)
+			*hit = VN;
+		return PIR_INTERSECTS;
 	}
-
-	/* The rest are all intersects variants... */
-	rv |= PIR_INTERSECTS;
 
 	/* A touches B */
-	if (a1_side == 0)
+	if (a1_side == 0 && point_in_cone(B1, B2, A1))
 	{
-		/* Touches at A1, A2 is on what side? */
+		touch = A1;
 		rv |= (a2_side < 0 ? PIR_A_TOUCH_RIGHT : PIR_A_TOUCH_LEFT);
 	}
-	else if (a2_side == 0)
+	else if (a2_side == 0 && point_in_cone(B1, B2, A2))
 	{
-		/* Touches at A2, A1 is on what side? */
+		touch = A2;
 		rv |= (a1_side < 0 ? PIR_A_TOUCH_RIGHT : PIR_A_TOUCH_LEFT);
 	}
 
 	/* B touches A */
-	if (b1_side == 0)
+	if (b1_side == 0 && point_in_cone(A1, A2, B1))
 	{
-		/* Touches at B1, B2 is on what side? */
+		touch = B1;
 		rv |= (b2_side < 0 ? PIR_B_TOUCH_RIGHT : PIR_B_TOUCH_LEFT);
 	}
-	else if (b2_side == 0)
+	else if (b2_side == 0 && point_in_cone(A1, A2, B2))
 	{
-		/* Touches at B2, B1 is on what side? */
+		touch = B2;
 		rv |= (b1_side < 0 ? PIR_B_TOUCH_RIGHT : PIR_B_TOUCH_LEFT);
 	}
 
-	return rv;
+	if (!touch)
+		return PIR_NO_INTERACT;
+	if (hit)
+		*hit = *touch;
+
+	/*
+	 * Preserve the collinear flag for overlapping arcs (#5765).
+	 * unit_normal() sums A1 + A2 in double, so its angular error can reach ~1e-15 / sA.
+	 */
+	tol_ang = (sA > FP_TOLERANCE ? 1e-15 / sA : 0.0) + (sB > FP_TOLERANCE ? 1e-15 / sB : 0.0);
+	colinear_tol = FP_MAX(10e-16, 0.5 * tol_ang * tol_ang);
+	if (!a1_side && !a2_side && !b1_side && !b2_side && 1.0 - fabs(dot_product(&AN, &BN)) <= colinear_tol)
+		return PIR_INTERSECTS | PIR_COLINEAR;
+	return rv | PIR_INTERSECTS;
+}
+
+uint32_t
+edge_intersects(const POINT3D *A1, const POINT3D *A2, const POINT3D *B1, const POINT3D *B2)
+{ return edge_interaction(A1, A2, B1, B2, NULL); }
+
+/** Return 1 for an intersection, 2 for a collinear overlap without a shared endpoint. */
+int
+edge_intersection(const GEOGRAPHIC_EDGE *e1, const GEOGRAPHIC_EDGE *e2, GEOGRAPHIC_POINT *g)
+{
+	POINT3D a1, a2, b1, b2, hit;
+	uint32_t flags;
+
+	geog2cart(&e1->start, &a1);
+	geog2cart(&e1->end, &a2);
+	geog2cart(&e2->start, &b1);
+	geog2cart(&e2->end, &b2);
+
+	flags = edge_interaction(&a1, &a2, &b1, &b2, &hit);
+	if (!flags)
+		return LW_FALSE;
+
+	/* Use the horizontal components to retain latitude near the poles. */
+	g->lat = atan2(hit.z, hypot(hit.x, hit.y));
+	g->lon = atan2(hit.y, hit.x);
+	if ((flags & PIR_COLINEAR) && !geographic_point_equals(&e1->start, &e2->start) &&
+	    !geographic_point_equals(&e1->start, &e2->end) && !geographic_point_equals(&e1->end, &e2->start) &&
+	    !geographic_point_equals(&e1->end, &e2->end))
+		return 2;
+	return LW_TRUE;
 }
 
 /**
