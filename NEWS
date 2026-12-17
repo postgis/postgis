@@ -472,6 +472,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           as its shell, or nearer (Darafei Praliaskouski)
  - GT-1413, [topology] Allow TopoGeometry casts when creating and refreshing
           materialized views on PostgreSQL 17 and later (Darafei Praliaskouski)
+ - #4770, GT-1382, [raster] Preserve ST_Union values across window frames
+          (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
