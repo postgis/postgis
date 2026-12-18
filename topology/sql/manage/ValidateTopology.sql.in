@@ -304,12 +304,9 @@ BEGIN
       nodes AS (
         SELECT node_id
         FROM %1$I.node
-        WHERE containing_face IS NULL
-        AND (
-          $1 IS NULL
-          OR geom && $1
-        )
+        WHERE $1 IS NULL OR geom && $1
       ),
+      -- Edge endpoints establish incidence even when containing_face is wrong.
       edge_star AS (
         SELECT
           n.node_id,
@@ -641,51 +638,16 @@ END;
 $BODY$ --}
 LANGUAGE 'plpgsql' VOLATILE;
 
---{
---  ValidateTopology(toponame, [bbox])
---
---  Return one row for each topology inconsistency
---
--- Availability: 1.0.0
--- Changed: 3.2.0 - add bbox optional parameter
--- Changed: 3.8.0 - return a table instead of a named composite
-CREATE OR REPLACE FUNCTION topology.ValidateTopology(toponame varchar, bbox geometry DEFAULT NULL)
-  RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
+-- Check node and edge geometry independently of edge linking and faces.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyGeometry(toponame varchar, bbox geometry DEFAULT NULL)
+RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $$
 DECLARE
   rec RECORD;
-  rec2 RECORD;
-  affected_rows integer;
   invalid_edges bigint[];
-  invalid_faces bigint[];
-  sql text;
-  containing_face bigint;
 BEGIN
-
-  IF NOT EXISTS (
-    SELECT oid
-    FROM pg_catalog.pg_namespace
-    WHERE nspname = toponame
-  )
-  THEN
-    RAISE EXCEPTION 'Topology schema % does not exist', toponame;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT id
-    FROM topology.topology
-    WHERE name = toponame
-  )
-  THEN
-    RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
-  END IF;
-
-  IF bbox IS NOT NULL THEN
-    RAISE NOTICE 'Limiting topology checking to bbox %', ST_AsEWKT(ST_Envelope(bbox));
-  END IF;
-
-
   -- Check for coincident nodes
   RAISE NOTICE 'Checking for coincident nodes';
   FOR rec IN EXECUTE format($sql$
@@ -741,7 +703,7 @@ BEGIN
   -- Scan all edges
   RAISE NOTICE 'Checking for invalid or not-simple edges';
   FOR rec IN EXECUTE format($sql$
-    SELECT e.geom, e.edge_id::int8 as id1, e.left_face::int8, e.right_face::int8
+    SELECT e.geom, e.edge_id::int8 as id1
     FROM %1$I.edge e
     WHERE (
       $1 IS NULL
@@ -751,7 +713,7 @@ BEGIN
   $sql$, toponame) USING bbox
   LOOP --{
 
-    -- Any invalid edge becomes a cancer for higher level complexes
+    -- Exclude invalid edges from the crossing check below.
     IF NOT ST_IsValid(rec.geom) THEN
 
       error = 'invalid edge';
@@ -759,17 +721,6 @@ BEGIN
       id2 = NULL;
       RETURN NEXT;
       invalid_edges := array_append(invalid_edges, rec.id1);
-
-      IF invalid_faces IS NULL OR NOT rec.left_face = ANY ( invalid_faces )
-      THEN
-        invalid_faces := array_append(invalid_faces, rec.left_face);
-      END IF;
-
-      IF rec.right_face != rec.left_face AND ( invalid_faces IS NULL OR
-            NOT rec.right_face = ANY ( invalid_faces ) )
-      THEN
-        invalid_faces := array_append(invalid_faces, rec.right_face);
-      END IF;
 
       CONTINUE;
 
@@ -868,6 +819,72 @@ BEGIN
     id2 = rec.id2;
     RETURN NEXT;
   END LOOP; --}
+END;
+$$
+LANGUAGE 'plpgsql' VOLATILE;
+
+--{
+--  ValidateTopology(toponame, [bbox])
+--
+--  Return one row for each topology inconsistency
+--
+-- Availability: 1.0.0
+-- Changed: 3.2.0 - add bbox optional parameter
+-- Changed: 3.8.0 - return a table instead of a named composite
+CREATE OR REPLACE FUNCTION topology.ValidateTopology(toponame varchar, bbox geometry DEFAULT NULL)
+  RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
+AS
+$$
+DECLARE
+  rec RECORD;
+  rec2 RECORD;
+  affected_rows integer;
+  invalid_edges bigint[];
+  invalid_faces bigint[];
+  sql text;
+  containing_face bigint;
+BEGIN
+
+  IF NOT EXISTS (
+    SELECT oid
+    FROM pg_catalog.pg_namespace
+    WHERE nspname = toponame
+  )
+  THEN
+    RAISE EXCEPTION 'Topology schema % does not exist', toponame;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT id
+    FROM topology.topology
+    WHERE name = toponame
+  )
+  THEN
+    RAISE WARNING 'Topology % is not registered in topology.topology', toponame;
+  END IF;
+
+  IF bbox IS NOT NULL THEN
+    RAISE NOTICE 'Limiting topology checking to bbox %', ST_AsEWKT(ST_Envelope(bbox));
+  END IF;
+
+  FOR error, id1, id2 IN
+    SELECT * FROM topology._ValidateTopologyGeometry(toponame, bbox)
+  LOOP
+    IF error = 'invalid edge' THEN
+      invalid_edges := array_append(invalid_edges, id1);
+    END IF;
+    RETURN NEXT;
+  END LOOP;
+
+  -- Skip missing shell reconstruction on both sides of invalid edges.
+  IF invalid_edges IS NOT NULL THEN
+    EXECUTE format($sql$
+      SELECT array_agg(DISTINCT face_id)
+      FROM %I.edge e
+      CROSS JOIN LATERAL unnest(ARRAY[e.left_face, e.right_face]) AS f(face_id)
+      WHERE e.edge_id = ANY ($1)
+    $sql$, toponame) USING invalid_edges INTO invalid_faces;
+  END IF;
 
   -- Check for faces w/out edges
   RAISE NOTICE 'Checking for faces without edges';
@@ -897,9 +914,7 @@ BEGIN
   -- NOTE: relies on correct start_node/end_node on edges
   RETURN QUERY SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox);
   IF FOUND THEN
-    DROP TABLE IF EXISTS pg_temp.hole_check;
-    DROP TABLE IF EXISTS pg_temp.shell_check;
-    RETURN; -- does not make sense to continue
+    RETURN; -- Ring checks have not created any temporary tables yet.
   END IF;
 
   --- Validate edge rings

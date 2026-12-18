@@ -6,6 +6,20 @@ SELECT pg_get_function_result('topology.ValidateTopology(varchar, geometry)'::re
 SELECT pg_get_function_result('topology.ST_ValidateTopoGeo(varchar, geometry)'::regprocedure);
 SELECT * FROM topology._CheckEdgeLinking(4294967298, -4294967297, 0, 0);
 
+-- Compare the geometry diagnostics on the fixture used by legacy_invalid.
+\i :regdir/../topology/test/invalid_topology.sql
+SELECT '#5865.geometry', error, id1, id2,
+  count(*) FILTER (WHERE geometry_only), count(*) FILTER (WHERE NOT geometry_only)
+FROM (
+  SELECT true AS geometry_only, * FROM topology._ValidateTopologyGeometry('invalid_topology')
+  UNION ALL
+  SELECT false, * FROM topology.ValidateTopology('invalid_topology')
+  WHERE error NOT IN ('face without edges', 'invalid next_left_edge', 'invalid next_right_edge')
+) AS errors
+GROUP BY error, id1, id2
+ORDER BY error, id1, id2;
+SELECT NULL FROM topology.DropTopology('invalid_topology');
+
 -- TODO: merge legacy_validate.sql here
 
 -- See ticket #1789

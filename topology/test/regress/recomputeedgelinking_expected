@@ -5,6 +5,12 @@ ERROR:  RecomputeEdgeLinking requires READ COMMITTED transaction isolation
 #4942.full.updated|6
 #4942.full.idempotent|0
 #4942.full.after|---||
+#5865.before|invalid next_left_edge|25|-25
+#5865.before|invalid next_right_edge|25|25
+#5865.updated|1
+#5865.after|-25|25
+#5865.remaining|not-isolated node has not-null containing_face|21|
+#5865.remaining|not-isolated node has not-null containing_face|22|
 #4942.trigger.exists|1
 #4942.abs.before|9|f|t
 #4942.abs.before|19|t|f

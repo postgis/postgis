@@ -1,6 +1,22 @@
 TABLE(error character varying, id1 bigint, id2 bigint)
 TABLE(error character varying, id1 bigint, id2 bigint)
 invalid next_left_edge|4294967297|4294967298
+t
+#5865.geometry|coincident nodes|1|23|1|1
+#5865.geometry|edge crosses edge|2|28|1|1
+#5865.geometry|edge crosses edge|2|29|1|1
+#5865.geometry|edge crosses edge|2|32|1|1
+#5865.geometry|edge crosses edge|9|27|1|1
+#5865.geometry|edge crosses edge|10|27|1|1
+#5865.geometry|edge crosses edge|19|27|1|1
+#5865.geometry|edge crosses edge|20|27|1|1
+#5865.geometry|edge crosses edge|30|32|1|1
+#5865.geometry|edge crosses node|1|23|1|1
+#5865.geometry|edge crosses node|27|14|1|1
+#5865.geometry|edge end node geometry mismatch|30|3|1|1
+#5865.geometry|edge not simple|28||1|1
+#5865.geometry|edge start node geometry mismatch|30|4|1|1
+#5865.geometry|invalid edge|33||1|1
 #1789|---||
 #1797|---||
 #3233.0|---||
