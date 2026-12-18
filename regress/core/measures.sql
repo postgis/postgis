@@ -482,3 +482,40 @@ SELECT '#6152-near-center', ST_Distance(p,arc) <= 1,
        ST_DWithin(p,arc,1), ST_DWithin(arc,p,1),
        ST_Distance(arc,p) <= 1
 FROM inputs;
+
+WITH inputs(t, p) AS (
+  VALUES ('TRIANGLE((0 0,10 0,0 10,0 0))'::geometry,
+          'POLYGON((8 8,9 8,9 9,8 9,8 8))'::geometry)
+)
+SELECT 'tri-poly-disjoint',
+       ST_Distance(t, p),
+       ST_Distance(p, t),
+       ST_DWithin(t, p, 0),
+       ST_DWithin(p, t, 0),
+       ST_AsText(ST_ShortestLine(t, p)),
+       ST_AsText(ST_ShortestLine(p, t))
+FROM inputs;
+
+WITH inputs(t, p) AS (
+  VALUES ('TRIANGLE((3 2,5 3,4 5,3 2))'::geometry,
+          'POLYGON((-5 -5,15 -5,15 15,-5 15,-5 -5),(0 0,10 0,10 10,0 10,0 0))'::geometry)
+)
+SELECT 'tri-poly-hole',
+       ST_Distance(t, p),
+       ST_Distance(p, t),
+       ST_DWithin(t, p, 0),
+       ST_DWithin(p, t, 0),
+       ST_AsText(ST_ShortestLine(t, p)),
+       ST_AsText(ST_ShortestLine(p, t))
+FROM inputs;
+
+WITH inputs(t, cp) AS (
+  VALUES ('TRIANGLE((0 0,10 0,0 10,0 0))'::geometry,
+          'CURVEPOLYGON((1 1,2 1,2 2,1 2,1 1))'::geometry)
+)
+SELECT 'tri-curvepoly-contained',
+       ST_Distance(t, cp),
+       ST_Distance(cp, t),
+       ST_DWithin(t, cp, 0),
+       ST_DWithin(cp, t, 0)
+FROM inputs;
