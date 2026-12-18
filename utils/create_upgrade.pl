@@ -589,10 +589,12 @@ EOF
                 next;
             }
 
-            # Parse attribute line, possibly with inline comment
-            if (/^\s*([\w"]+)\s+([\w\[\]]+)\s*(--.*)?[,]?\s*$/) {
+            # Parse composite attribute lines, possibly with inline comments
+            if ($def =~ /\bAS\s*\(/i &&
+                /^\s*([\w"]+)\s+([\w\s\[\]]+?)(?:\s*,)?\s*(--.*)?$/) {
                 my ($attr_name, $attr_type, $inline_comment) = ($1, $2, $3);
                 $attr_name =~ s/^"//; $attr_name =~ s/"$//; # remove quotes if any
+                $attr_type =~ s/^\s+|\s+$//g;
                 my $full_comment = $attr_comment;
                 $full_comment .= ($full_comment && $inline_comment ? "\n" : "") if $inline_comment;
                 $full_comment .= $inline_comment ? $inline_comment =~ s/^\s*--\s*//r : '';
@@ -644,15 +646,64 @@ DO LANGUAGE 'plpgsql'
 BEGIN
   IF $last_updated > version_from_num
 EOF
-        # A base type input function can already have created a shell.
-        # A same-version development upgrade needs only complete missing types.
+        # Only skip CREATE TYPE when the resolved type lives in the target schema,
+        # belongs to the current user or their extension, and matches expected attributes.
         if ($missing)
         {
+            my $ns_check = ($newtype !~ /\./)
+                ? " AND t.typnamespace = (SELECT n.oid FROM pg_catalog.pg_namespace n WHERE n.nspname = pg_catalog.current_schema())"
+                : "";
+            my $attr_check = "";
+            if (@attributes)
+            {
+                my $attr_count = scalar @attributes;
+                my @cases;
+                for (my $i = 0; $i < $attr_count; $i++) {
+                    my $attnum = $i + 1;
+                    (my $aname = $attributes[$i]->{name}) =~ s/'/''/g;
+                    (my $atype = $attributes[$i]->{type}) =~ s/'/''/g;
+                    push @cases, "              WHEN ${attnum} THEN a.attname = '${aname}' AND a.atttypid = pg_catalog.to_regtype('${atype}')";
+                }
+                my $cases_sql = join("\n", @cases);
+                $attr_check = <<"EOF";
+       AND t.typrelid <> 0
+       AND (
+           SELECT pg_catalog.count(*) = ${attr_count}
+              AND pg_catalog.bool_and(
+                  NOT a.attisdropped AND CASE a.attnum
+${cases_sql}
+                  ELSE false
+                  END
+              )
+           FROM pg_catalog.pg_attribute a
+           WHERE a.attrelid = t.typrelid AND a.attnum > 0
+       )
+EOF
+            }
             print <<"EOF";
      OR (version_from_num IN (${missing}) AND NOT EXISTS (
-         SELECT 1 FROM pg_catalog.pg_type
-         WHERE oid = pg_catalog.to_regtype('${newtype}') AND typisdefined
-     ))
+         SELECT 1 FROM pg_catalog.pg_type t
+         WHERE t.oid = pg_catalog.to_regtype('${newtype}')
+           AND t.typisdefined${ns_check}
+           AND (
+               EXISTS (
+                   SELECT 1 FROM pg_catalog.pg_roles r
+                   WHERE r.oid = t.typowner
+                     AND (r.rolname = current_user OR r.rolsuper)
+               )
+               OR EXISTS (
+                   SELECT 1
+                   FROM pg_catalog.pg_depend d
+                   JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+                   JOIN pg_catalog.pg_roles r ON r.oid = e.extowner
+                   WHERE d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass
+                     AND d.objid = t.oid
+                     AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+                     AND d.deptype = 'e'
+                     AND (r.rolname = current_user OR r.rolsuper)
+               )
+           )
+${attr_check}     ))
 EOF
         }
         print <<"EOF";
