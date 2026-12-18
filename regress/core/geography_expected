@@ -173,3 +173,16 @@ lrs_sl_1|LINESTRING(25 42.79,25 40)
 #6173.pole_brin_covers|{1,2,3}
 #6173.pole_seq_intersects|{1,2,3}
 #6173.pole_seq_covers|{1,2,3}
+#6174.poly_rows|1|t|0|0|t
+#6174.poly_rows|2|t|0|0|t
+#6174.poly_rows|3|t|0|0|t
+#6174.lat_sweep|89.97|0
+#6174.lat_sweep|89.98|0
+#6174.lat_sweep|89.99|0
+#6174.lat_sweep|89.999|0
+#6174.line|t|t|0
+#6174.south_edge|1|t|f|t
+#6174.south_edge|2|f|t|f
+#6174.hole_boundary|1|t|0
+#6174.hole_boundary|2|t|0
+#6174.hole_boundary|3|t|0

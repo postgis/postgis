@@ -2033,6 +2033,52 @@ test_simplify_geodetic_interrupt(void)
 }
 
 static void
+test_polar_meridian_edge_distance(void)
+{
+	GEOGRAPHIC_EDGE e;
+	GEOGRAPHIC_POINT g, cg, closest;
+	POINT3D p;
+	double d;
+
+	/* #6174: cart2geog stays finite and accurate even if |z| slightly exceeds 1.0 near poles. */
+	p.x = 0.0;
+	p.y = 0.0;
+	p.z = nextafter(1.0, 2.0);
+	cart2geog(&p, &cg);
+	CU_ASSERT(isfinite(cg.lat));
+	CU_ASSERT_DOUBLE_EQUAL(cg.lat, M_PI_2, 1e-15);
+
+	/* North pole meridian edge with point directly on meridian at 89.99 deg */
+	edge_set(-120.0, 85.0, -120.0, 89.9999, &e);
+	point_set(-120.0, 89.99, &g);
+	CU_ASSERT_TRUE(edge_point_in_cone(&e, &g));
+	d = edge_distance_to_point(&e, &g, &closest);
+	CU_ASSERT_EQUAL(d, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(closest.lat, g.lat, 1e-15);
+	CU_ASSERT_DOUBLE_EQUAL(closest.lon, g.lon, 1e-15);
+
+	/* South pole meridian edge symmetry */
+	edge_set(-120.0, -85.0, -120.0, -89.9999, &e);
+	point_set(-120.0, -89.99, &g);
+	d = edge_distance_to_point(&e, &g, &closest);
+	CU_ASSERT_EQUAL(d, 0.0);
+
+	/* Off-meridian point remains strictly positive */
+	point_set(-119.0, 89.99, &g);
+	d = edge_distance_to_point(&e, &g, NULL);
+	CU_ASSERT(d > 1e-7);
+
+	/*
+	 * Both endpoints at the pole: the edge normal is degenerate, so only
+	 * endpoint distances (pi/2) are used.
+	 */
+	edge_set(0.0, 90.0, 90.0, 90.0, &e);
+	point_set(0.0, 0.0, &g);
+	d = edge_distance_to_point(&e, &g, NULL);
+	CU_ASSERT_DOUBLE_EQUAL(d, M_PI_2, 1e-15);
+}
+
+static void
 test_interpolate_ordinate_spheroid(void)
 {
 	CU_ASSERT_EQUAL(interpolate_ordinate_spheroid(0.1, 0.3, 0.0), 0.1);
@@ -2222,4 +2268,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_simplify_geodetic_interrupt);
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 	PG_ADD_TEST(suite, test_gbox_geodetic_antimeridian_pole);
+	PG_ADD_TEST(suite, test_polar_meridian_edge_distance);
 }

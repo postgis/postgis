@@ -750,3 +750,58 @@ SELECT '#6173.pole_seq_covers', array_agg(id ORDER BY id)
 RESET enable_indexscan;
 RESET enable_bitmapscan;
 DROP TABLE pole_pts_6173;
+
+-- #6174: Geography ST_Intersects and distance on meridian edges near poles
+WITH poly(p) AS (
+  SELECT 'POLYGON((-180 85,-120 85,-120 89.9999,-180 89.9999,-180 85))'::geography
+),
+-- Repeat identical point across multiple rows to exercise both uncached (row 1) and cached tree (rows 2-3) paths.
+pts(n, g) AS (
+  VALUES (1, 'POINT(-120 89.99)'::geography),
+         (2, 'POINT(-120 89.99)'::geography),
+         (3, 'POINT(-120 89.99)'::geography)
+)
+SELECT '#6174.poly_rows', n,
+       ST_Intersects(g, p),
+       _ST_DistanceUnCached(g, p),
+       _ST_DistanceTree(g, p),
+       ST_Covers(p, g)
+FROM pts, poly ORDER BY n;
+
+SELECT '#6174.lat_sweep', y, _ST_DistanceTree(
+  ST_Point(-120, y, 4326)::geography,
+  'POLYGON((-180 85,-120 85,-120 89.9999,-180 89.9999,-180 85))'::geography
+)
+FROM unnest(ARRAY[89.97, 89.98, 89.99, 89.999]::float8[]) AS y;
+
+SELECT '#6174.line',
+       ST_Intersects('POINT(-120 89.99)'::geography, 'LINESTRING(-120 85,-120 89.9999)'::geography),
+       ST_Covers('LINESTRING(-120 85,-120 89.9999)'::geography, 'POINT(-120 89.99)'::geography),
+       _ST_DistanceUnCached('POINT(-120 89.99)'::geography, 'LINESTRING(-120 85,-120 89.9999)'::geography, false);
+
+WITH spoly(p) AS (
+  SELECT 'POLYGON((-180 -85,-120 -85,-120 -89.9999,-180 -89.9999,-180 -85),(-160 -86,-140 -86,-140 -88,-160 -88,-160 -86))'::geography
+),
+spts(n, g) AS (
+  VALUES (1, 'POINT(-120 -89.99)'::geography),
+         (2, 'POINT(-119.5 -89.99)'::geography)
+)
+SELECT '#6174.south_edge', n,
+       ST_Intersects(g, p),
+       _ST_DistanceTree(g, p) > 0,
+       ST_Covers(p, g)
+FROM spts, spoly ORDER BY n;
+
+WITH spoly(p) AS (
+  SELECT 'POLYGON((-180 -85,-120 -85,-120 -89.9999,-180 -89.9999,-180 -85),(-160 -86,-140 -86,-140 -88,-160 -88,-160 -86))'::geography
+),
+-- Repeat identical point across 3 rows to exercise both uncached and cached tree paths.
+pts(n, g) AS (
+  VALUES (1, 'POINT(-140 -87)'::geography),
+         (2, 'POINT(-140 -87)'::geography),
+         (3, 'POINT(-140 -87)'::geography)
+)
+SELECT '#6174.hole_boundary', n,
+       ST_Intersects(g, p),
+       _ST_DistanceTree(g, p)
+FROM pts, spoly ORDER BY n;

@@ -432,6 +432,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2798, GT-1335, [raster] Speed up raster2pgsql COPY output, report write
           errors, and preserve Unix filename backslashes with -F
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+ - #6174, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on
+          meridian edges near the poles, including repeated (cached) calls
+          (reported by Youssef Harby; fixed by Darafei Praliaskouski)
  - #2564, GT-1479, GT-1218, Let ST_FromLatLonText read negative zero from
           ST_AsLatLonText with an explicit format (Darafei Praliaskouski)
  - GT-1320, [topology] TopoGeo_AddLineString, TopoGeo_AddPolygon and
