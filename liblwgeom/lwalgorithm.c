@@ -63,8 +63,14 @@ p2d_same(const POINT2D *p1, const POINT2D *p2)
 int
 lw_segment_side(const POINT2D *p1, const POINT2D *p2, const POINT2D *q)
 {
-	double side = ((q->x - p1->x) * (p2->y - p1->y) - (p2->x - p1->x) * (q->y - p1->y));
-	return SIGNUM(side);
+	/*
+	 * Compare the two rounded products directly instead of forming a*b - c*d,
+	 * avoiding asymmetric compiler FMA contraction while preserving exact zeros
+	 * and endpoint antisymmetry.
+	 */
+	double left = (q->x - p1->x) * (p2->y - p1->y);
+	double right = (p2->x - p1->x) * (q->y - p1->y);
+	return (left > right) - (left < right);
 }
 
 /**

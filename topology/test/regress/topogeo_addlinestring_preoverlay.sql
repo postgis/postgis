@@ -73,6 +73,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- On seed 61, accurate nearer-endpoint fma() projection clears edge 28 with a
+-- valid topology; seed 295 still exercises the strict TopoGeo_AddPoint refusal.
 CREATE TEMP VIEW preoverlay_seeds AS
 SELECT * FROM (VALUES
   (61, ARRAY[
