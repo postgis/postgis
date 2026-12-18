@@ -434,10 +434,33 @@ ll2cart(const POINT2D *g, POINT3D *p)
 {
 	double x_rad = M_PI * g->x / 180.0;
 	double y_rad = M_PI * g->y / 180.0;
-	double cos_y_rad = cos(y_rad);
-	p->x = cos_y_rad * cos(x_rad);
-	p->y = cos_y_rad * sin(x_rad);
-	p->z = sin(y_rad);
+	double cos_x, sin_x, cos_y, sin_y;
+
+	if (fabs(g->x) == 180.0)
+	{
+		sin_x = 0.0;
+		cos_x = -1.0;
+	}
+	else
+	{
+		sin_x = sin(x_rad);
+		cos_x = cos(x_rad);
+	}
+
+	if (fabs(g->y) == 90.0)
+	{
+		sin_y = copysign(1.0, g->y);
+		cos_y = 0.0;
+	}
+	else
+	{
+		sin_y = sin(y_rad);
+		cos_y = cos(y_rad);
+	}
+
+	p->x = cos_y * cos_x;
+	p->y = cos_y * sin_x;
+	p->z = sin_y;
 }
 
 /**
@@ -2438,7 +2461,6 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 	uint32_t i;
 	int in_hole_count = 0;
 	POINT3D p;
-	GEOGRAPHIC_POINT gpt_to_test;
 	POINT2D pt_outside;
 	GBOX gbox;
 #if POSTGIS_DEBUG_LEVEL >= 4
@@ -2460,8 +2482,7 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 		lwgeom_calculate_gbox_geodetic((LWGEOM *)poly, &gbox);
 
 	/* Point not in box? Done! */
-	geographic_point_init(pt_to_test->x, pt_to_test->y, &gpt_to_test);
-	geog2cart(&gpt_to_test, &p);
+	ll2cart(pt_to_test, &p);
 	if (!gbox_contains_point3d(&gbox, &p))
 	{
 		LWDEBUG(4, "the point is not in the box!");

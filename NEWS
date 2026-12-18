@@ -422,6 +422,13 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           privileges are missing, a warning reports affected BRIN indexes
           and how a superuser can finish the fix
           (reported by maf99; fixed by Darafei Praliaskouski)
+ - #6173, Fix geography &&, ST_Covers, and GiST/SP-GiST/BRIN index scans
+          missing matches at ±180 degrees and the poles by eliminating trig
+          roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding
+          boxes outward in float. REINDEX affected geography indexes, and for
+          existing stored non-point geometries with ±180 or polar vertices run
+          UPDATE t SET g = g::geometry::geography before REINDEX
+          (reported by Youssef Harby; fixed by Darafei Praliaskouski)
  - #2798, GT-1335, [raster] Speed up raster2pgsql COPY output, report write
           errors, and preserve Unix filename backslashes with -F
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
