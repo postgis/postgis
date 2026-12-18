@@ -1259,7 +1259,7 @@ void gbox_float_round(GBOX *gbox)
 		gbox->mmax = next_float_up(gbox->mmax);
 	}
 
-	if ( FLAGS_GET_Z(gbox->flags) )
+	if ( FLAGS_GET_Z(gbox->flags) || FLAGS_GET_GEODETIC(gbox->flags) )
 	{
 		gbox->zmin = next_float_down(gbox->zmin);
 		gbox->zmax = next_float_up(gbox->zmax);

@@ -91,7 +91,7 @@ CircTreePIP(const CIRC_NODE *tree1, const GSERIALIZED *g1, const POINT4D *in_poi
 {
 	int tree1_type = gserialized_get_type(g1);
 	GBOX gbox1;
-	GEOGRAPHIC_POINT in_gpoint;
+	POINT2D in_pt2d = {in_point->x, in_point->y};
 	POINT3D in_point3d;
 
 	POSTGIS_DEBUGF(3, "tree1_type=%d", tree1_type);
@@ -109,9 +109,8 @@ CircTreePIP(const CIRC_NODE *tree1, const GSERIALIZED *g1, const POINT4D *in_poi
 			lwgeom_free(lwgeom1);
 		}
 
-		/* Flip the candidate point into geographics */
-		geographic_point_init(in_point->x, in_point->y, &in_gpoint);
-		geog2cart(&in_gpoint, &in_point3d);
+		/* Flip the candidate point into geocentric 3D matching lwgeom_calculate_gbox_geodetic */
+		ll2cart(&in_pt2d, &in_point3d);
 
 		/* If the candidate isn't in the tree box, it's not in the tree area */
 		if (!gbox_contains_point3d(&gbox1, &in_point3d))
