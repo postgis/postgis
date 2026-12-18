@@ -21,7 +21,7 @@ BEGIN
 	);
 	PERFORM pg_catalog.set_config(
 		'search_path',
-		pg_catalog.quote_ident(postgis_schema) || ', pg_catalog, pg_temp',
+		'pg_catalog, ' || pg_catalog.quote_ident(postgis_schema) || ', pg_temp',
 		false
 	);
 END;

@@ -149,9 +149,9 @@ BEGIN
   -- a WARNING if in a previous version (only up to minor version checked)
   --
 	curver_text := POSTGIS_LIB_VERSION;
-	IF pg_catalog.split_part(curver_text,'.',1)::int > pg_catalog.split_part(version,'.',1)::int OR
-	   ( pg_catalog.split_part(curver_text,'.',1) = pg_catalog.split_part(version,'.',1) AND
-		 pg_catalog.split_part(curver_text,'.',2) != split_part(version,'.',2) )
+	IF pg_catalog.split_part(curver_text,'.',1)::int OPERATOR(pg_catalog.>) pg_catalog.split_part(version,'.',1)::int OR
+	   ( pg_catalog.split_part(curver_text,'.',1) OPERATOR(pg_catalog.=) pg_catalog.split_part(version,'.',1) AND
+		 pg_catalog.split_part(curver_text,'.',2) OPERATOR(pg_catalog.<>) pg_catalog.split_part(version,'.',2) )
 	THEN
 	  RAISE WARNING '% signature was deprecated in %. Please use %', oldname, version, newname;
 	ELSE

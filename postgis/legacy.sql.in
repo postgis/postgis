@@ -2643,10 +2643,13 @@ CREATE OR REPLACE FUNCTION ST_AsKML(version integer, geom geometry, maxdecimaldi
 -- still use the caller's search path.
 DO $$
 DECLARE
-    retained regprocedure;
+    postgis_schema name := (pg_catalog.current_schemas(false))[
+        CASE WHEN pg_catalog.current_schema() = 'pg_catalog' THEN 2 ELSE 1 END
+    ];
+    retained pg_catalog.regprocedure;
 BEGIN
     FOR retained IN
-        SELECT p.oid::regprocedure
+        SELECT p.oid::pg_catalog.regprocedure
         FROM (VALUES
             ('st_asgeojson', 'geometry', 'integer', 'st_asgeojson($2::geometry,15,0)'),
             ('st_asgeojson', 'geography', 'integer', 'st_asgeojson($2::geometry,$3,$4)'),
@@ -2655,11 +2658,11 @@ BEGIN
         ) AS legacy(name, input_type, last_type, body)
         JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
             pg_catalog.format('%I.%I(integer,%I.%I,integer,%s)',
-                pg_catalog.current_schema(), legacy.name || '_deprecated_by_postgis_3.0.0',
-                pg_catalog.current_schema(), legacy.input_type, legacy.last_type))
+                postgis_schema, legacy.name || '_deprecated_by_postgis_3.0.0',
+                postgis_schema, legacy.input_type, legacy.last_type))
         JOIN pg_catalog.pg_language l ON l.oid = p.prolang
         WHERE l.lanname = 'sql' AND p.prokind = 'f'
-          AND p.prorettype = 'pg_catalog.text'::regtype AND NOT p.proretset
+          AND p.prorettype = 'pg_catalog.text'::pg_catalog.regtype AND NOT p.proretset
           AND p.proisstrict AND p.provolatile = 'i' AND NOT p.prosecdef
           AND pg_catalog.lower(pg_catalog.btrim(p.prosrc)) = 'select ' || legacy.body || ';'
           AND NOT EXISTS (
