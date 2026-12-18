@@ -103,7 +103,7 @@ CREATE OR REPLACE FUNCTION SE_Is3D(geometry)
 	RETURNS bool
 	AS $$
 		SELECT @extschema@._postgis_deprecate('SE_Is3D', 'ST_HasZ', '2.0.0');
-		SELECT @extschema@.ST_HasZ($1);
+		SELECT @extschema@.ST_zmflag($1) IN (2, 3);
 	$$
 	LANGUAGE 'sql' IMMUTABLE STRICT SET search_path FROM CURRENT;
 
@@ -112,7 +112,7 @@ CREATE OR REPLACE FUNCTION SE_IsMeasured(geometry)
 	RETURNS bool
 	AS $$
 		SELECT @extschema@._postgis_deprecate('SE_IsMeasured', 'ST_HasM', '2.0.0');
-		SELECT @extschema@.ST_HasM($1);
+		SELECT @extschema@.ST_zmflag($1) IN (1, 3);
 	$$
 	LANGUAGE 'sql' IMMUTABLE STRICT SET search_path FROM CURRENT;
 

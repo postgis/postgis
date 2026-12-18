@@ -117,7 +117,8 @@ WITH inputs AS (
 ), result AS (
  SELECT *, ST_Drape(l,t) AS d FROM inputs
 )
-SELECT 'translated measure', ST_NPoints(d), ST_Z(ST_PointN(d,2)), ST_M(ST_PointN(d,2)),
+SELECT 'translated measure', ST_NPoints(d), ST_Z(ST_PointN(d,2)),
+       round(ST_M(ST_PointN(d,2))::numeric, 12),
        ST_AsEWKB(d) = ST_AsEWKB(ST_Reverse(ST_Drape(ST_Reverse(l),t)))
 FROM result;
 

@@ -624,7 +624,20 @@ SELECT 'b1_b2_b3_after_uninstall',
 	AND pg_catalog.to_regprocedure('public.probe_geometry_columns()') IS NULL
 	AND pg_catalog.to_regprocedure('public.memgeomunion(public.geometry)') IS NOT NULL
 	AND pg_catalog.to_regprocedure('public.srid(public.geometry)') IS NOT NULL
-	AND public.srid(public.ST_Point(1, 2)) = 999;
+	AND public.srid(public.ST_Point(1, 2)) = 999
+	AND pg_catalog.to_regprocedure('public.se_is3d(public.geometry)') IS NULL
+	AND pg_catalog.to_regprocedure('public.se_ismeasured(public.geometry)') IS NULL
+	AND NOT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_proc AS p
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+		WHERE n.nspname = 'public'
+		  AND p.prosrc LIKE '%_postgis_deprecate(%'
+		  AND p.oid NOT IN (
+			'public.srid(public.geometry)'::pg_catalog.regprocedure,
+			'public.postgis_svn_version()'::pg_catalog.regprocedure
+		  )
+	);
 
 DROP AGGREGATE public.memgeomunion(public.geometry);
 DROP FUNCTION public.srid(public.geometry);
