@@ -423,7 +423,7 @@ void
 cart2geog(const POINT3D *p, GEOGRAPHIC_POINT *g)
 {
 	g->lon = atan2(p->y, p->x);
-	g->lat = asin(p->z);
+	g->lat = atan2(p->z, hypot(p->x, p->y));
 }
 
 /**
@@ -434,10 +434,33 @@ ll2cart(const POINT2D *g, POINT3D *p)
 {
 	double x_rad = M_PI * g->x / 180.0;
 	double y_rad = M_PI * g->y / 180.0;
-	double cos_y_rad = cos(y_rad);
-	p->x = cos_y_rad * cos(x_rad);
-	p->y = cos_y_rad * sin(x_rad);
-	p->z = sin(y_rad);
+	double cos_x, sin_x, cos_y, sin_y;
+
+	if (fabs(g->x) == 180.0)
+	{
+		sin_x = 0.0;
+		cos_x = -1.0;
+	}
+	else
+	{
+		sin_x = sin(x_rad);
+		cos_x = cos(x_rad);
+	}
+
+	if (fabs(g->y) == 90.0)
+	{
+		sin_y = copysign(1.0, g->y);
+		cos_y = 0.0;
+	}
+	else
+	{
+		sin_y = sin(y_rad);
+		cos_y = cos(y_rad);
+	}
+
+	p->x = cos_y * cos_x;
+	p->y = cos_y * sin_x;
+	p->z = sin_y;
 }
 
 /**
@@ -1127,7 +1150,7 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 {
 	double d1 = 1000000000.0, d2, d3, d_nearest;
 	POINT3D n, p, k;
-	GEOGRAPHIC_POINT gk, g_nearest;
+	GEOGRAPHIC_POINT gk = {0}, g_nearest;
 
 	/* Zero length edge, */
 	if (geographic_point_equals(&(e->start), &(e->end)))
@@ -1140,14 +1163,41 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 
 	robust_cross_product(&(e->start), &(e->end), &n);
 	normalize(&n);
-	geog2cart(gp, &p);
-	vector_scale(&n, dot_product(&p, &n));
-	vector_difference(&p, &n, &k);
-	normalize(&k);
-	cart2geog(&k, &gk);
-	if (edge_point_in_cone(e, &gk))
+	/*
+	 * normalize() zeroes a degenerate normal (pole-to-pole or antipodal
+	 * edge); skip the projection.
+	 */
+	if (n.x != 0.0 || n.y != 0.0 || n.z != 0.0)
 	{
-		d1 = sphere_distance(gp, &gk);
+		double pn, klen;
+		geog2cart(gp, &p);
+		pn = dot_product(&p, &n);
+		k.x = p.x - pn * n.x;
+		k.y = p.y - pn * n.y;
+		k.z = p.z - pn * n.z;
+		klen = sqrt(dot_product(&k, &k));
+		if (klen > 0.0)
+		{
+			POINT3D vs, ve;
+			k.x /= klen;
+			k.y /= klen;
+			k.z /= klen;
+			geog2cart(&(e->start), &vs);
+			geog2cart(&(e->end), &ve);
+			if (point_in_cone(&vs, &ve, &k))
+			{
+				if (FP_IS_ZERO(pn))
+				{
+					gk = *gp;
+					d1 = 0.0;
+				}
+				else
+				{
+					cart2geog(&k, &gk);
+					d1 = atan2(fabs(pn), klen);
+				}
+			}
+		}
 	}
 	d2 = sphere_distance(gp, &(e->start));
 	d3 = sphere_distance(gp, &(e->end));
@@ -2384,7 +2434,6 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 	uint32_t i;
 	int in_hole_count = 0;
 	POINT3D p;
-	GEOGRAPHIC_POINT gpt_to_test;
 	POINT2D pt_outside;
 	GBOX gbox;
 #if POSTGIS_DEBUG_LEVEL >= 4
@@ -2406,8 +2455,7 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 		lwgeom_calculate_gbox_geodetic((LWGEOM *)poly, &gbox);
 
 	/* Point not in box? Done! */
-	geographic_point_init(pt_to_test->x, pt_to_test->y, &gpt_to_test);
-	geog2cart(&gpt_to_test, &p);
+	ll2cart(pt_to_test, &p);
 	if (!gbox_contains_point3d(&gbox, &p))
 	{
 		LWDEBUG(4, "the point is not in the box!");
