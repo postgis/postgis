@@ -730,12 +730,10 @@ circ_internal_nodes_sort(CIRC_NODE **nodes, uint32_t num_nodes, const CIRC_NODE 
 static int
 circ_node_may_contain_point(const CIRC_NODE *node, const POINT2D *pt)
 {
-	GEOGRAPHIC_POINT gp;
 	POINT3D p;
 	if (!node->gbox)
 		return LW_TRUE;
-	geographic_point_init(pt->x, pt->y, &gp);
-	geog2cart(&gp, &p);
+	ll2cart(pt, &p);
 	return gbox_contains_point3d(node->gbox, &p);
 }
 
