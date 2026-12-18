@@ -344,6 +344,99 @@ static void test_mindistance2d_tolerance(void)
 }
 
 static void
+assert_line_endpoints(LWGEOM *line, double x1, double y1, double x2, double y2)
+{
+	LWLINE *lwline;
+	POINT2D p1, p2;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+	CU_ASSERT_EQUAL_FATAL(line->type, LINETYPE);
+	lwline = lwgeom_as_lwline(line);
+	CU_ASSERT_EQUAL_FATAL(lwline->points->npoints, 2);
+	getPoint2d_p(lwline->points, 0, &p1);
+	getPoint2d_p(lwline->points, 1, &p2);
+	CU_ASSERT_DOUBLE_EQUAL(p1.x, x1, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p1.y, y1, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p2.x, x2, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p2.y, y2, 1e-12);
+	lwgeom_free(line);
+}
+
+static void
+test_lw_dist2d_tri_poly(void)
+{
+	LWGEOM *tri = lwgeom_from_text("TRIANGLE((0 0,10 0,0 10,0 0))");
+	LWGEOM *sq = lwgeom_from_text("POLYGON((8 8,9 8,9 9,8 9,8 8))");
+	LWGEOM *tri_hole = lwgeom_from_text("TRIANGLE((3 2,5 3,4 5,3 2))");
+	LWGEOM *poly_hole = lwgeom_from_text("POLYGON((-5 -5,15 -5,15 15,-5 15,-5 -5),(0 0,10 0,10 10,0 10,0 0))");
+	LWGEOM *inner_sq = lwgeom_from_text("POLYGON((1 1,2 1,2 2,1 2,1 1))");
+	LWGEOM *inner_tri = lwgeom_from_text("TRIANGLE((1 1,2 1,1 2,1 1))");
+	LWGEOM *outer_sq = lwgeom_from_text("POLYGON((0 0,10 0,10 10,0 10,0 0))");
+	LWGEOM *curvepoly = lwgeom_from_text("CURVEPOLYGON((1 1,2 1,2 2,1 2,1 1))");
+	DISTPTS dl;
+	double expected = 3.0 * sqrt(2.0);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(tri);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(sq);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(tri_hole);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_hole);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(inner_sq);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(inner_tri);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(outer_sq);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(curvepoly);
+
+	/* Disjoint triangle and square: both orders and endpoint direction */
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(tri, sq, 0.0), expected, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(sq, tri, 0.0), expected, 1e-12);
+	assert_line_endpoints(lwgeom_closest_line(tri, sq), 5.0, 5.0, 8.0, 8.0);
+	assert_line_endpoints(lwgeom_closest_line(sq, tri), 8.0, 8.0, 5.0, 5.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_maxdistance2d(tri, sq), hypot(9.0, 9.0), 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_maxdistance2d(sq, tri), hypot(9.0, 9.0), 1e-12);
+
+	/* Direct C entry point preserves dl->twisted and does not free borrowed ring */
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	dl.twisted = 1;
+	CU_ASSERT_EQUAL(lw_dist2d_tri_poly(lwgeom_as_lwtriangle(tri), lwgeom_as_lwpoly(sq), &dl), LW_TRUE);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, expected, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 5.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 5.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p2.x, 8.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p2.y, 8.0, 1e-12);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	dl.twisted = -1;
+	CU_ASSERT_EQUAL(lw_dist2d_tri_poly(lwgeom_as_lwtriangle(tri), lwgeom_as_lwpoly(sq), &dl), LW_TRUE);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, expected, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 8.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 8.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p2.x, 5.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(dl.p2.y, 5.0, 1e-12);
+
+	/* Triangle inside a polygon hole */
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(tri_hole, poly_hole, 0.0), 2.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(poly_hole, tri_hole, 0.0), 2.0, 1e-12);
+	assert_line_endpoints(lwgeom_closest_line(tri_hole, poly_hole), 3.0, 2.0, 3.0, 0.0);
+	assert_line_endpoints(lwgeom_closest_line(poly_hole, tri_hole), 3.0, 0.0, 3.0, 2.0);
+
+	/* Contained polygon, triangle, and linear curve polygon */
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(tri, inner_sq, 0.0), 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(inner_sq, tri, 0.0), 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(inner_tri, outer_sq, 0.0), 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(outer_sq, inner_tri, 0.0), 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(tri, curvepoly, 0.0), 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d_tolerance(curvepoly, tri, 0.0), 0.0, 0.0);
+
+	lwgeom_free(tri);
+	lwgeom_free(sq);
+	lwgeom_free(tri_hole);
+	lwgeom_free(poly_hole);
+	lwgeom_free(inner_sq);
+	lwgeom_free(inner_tri);
+	lwgeom_free(outer_sq);
+	lwgeom_free(curvepoly);
+}
+
+static void
 test_empty_compound_curvepoly_outer_ring(void)
 {
 	LWGEOM *line1 = lwgeom_from_wkt("LINESTRING(2 2, 3 2, 3 3, 2 2)", LW_PARSER_CHECK_NONE);
@@ -1771,6 +1864,7 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_calibration_segment_projection);
 	PG_ADD_TEST(suite, test_distance2d_sqr_pt_seg_collinear_fma);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
+	PG_ADD_TEST(suite, test_lw_dist2d_tri_poly);
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);
 	PG_ADD_TEST(suite, test_rect_tree_contains_point);
