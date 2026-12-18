@@ -3,6 +3,10 @@ PostGIS 3.6.5dev
 
 * Fixes *
 
+- #6174, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on
+  meridian edges near the poles, including repeated (cached) calls
+  (reported by Youssef Harby; fixed by Darafei Praliaskouski)
+
 - #6173, Fix geography &&, ST_Covers, and GiST/SP-GiST/BRIN index scans
   missing matches at ±180 degrees and the poles by eliminating trig
   roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding
