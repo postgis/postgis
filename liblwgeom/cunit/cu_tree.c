@@ -675,6 +675,61 @@ test_geography_tree_closestpoint(void)
 	lwgeom_free(lwg3);
 }
 
+static void
+test_tree_circ_on_boundary(void)
+{
+	LWGEOM *g;
+	CIRC_NODE *c;
+	POINT2D pt, pt_outside;
+	int rv, on_boundary;
+
+	/* #6174: point on polar meridian edge & polygon hole boundary sets on_boundary */
+	g = lwgeom_from_wkt(
+	    "POLYGON((-180 85,-120 85,-120 89.9999,-180 89.9999,-180 85),"
+	    "(-160 86,-140 86,-140 88,-160 88,-160 86))",
+	    LW_PARSER_CHECK_NONE);
+	c = lwgeom_calculate_circ_tree(g);
+	pt_outside = (POINT2D){0.0, 0.0};
+
+	/* Point on meridian edge */
+	pt = (POINT2D){-120.0, 89.99};
+	on_boundary = 99;
+	rv = circ_tree_contains_point(c, &pt, &pt_outside, 0, &on_boundary);
+	CU_ASSERT_EQUAL(rv, 1);
+	CU_ASSERT_EQUAL(on_boundary, LW_TRUE);
+
+	/* Point on vertex */
+	pt = (POINT2D){-120.0, 85.0};
+	on_boundary = 99;
+	rv = circ_tree_contains_point(c, &pt, &pt_outside, 0, &on_boundary);
+	CU_ASSERT_EQUAL(rv, 1);
+	CU_ASSERT_EQUAL(on_boundary, LW_TRUE);
+
+	/* Point on hole boundary */
+	pt = (POINT2D){-140.0, 87.0};
+	on_boundary = 99;
+	rv = circ_tree_contains_point(c, &pt, &pt_outside, 0, &on_boundary);
+	CU_ASSERT_EQUAL(rv, 1);
+	CU_ASSERT_EQUAL(on_boundary, LW_TRUE);
+
+	/* Strictly inside exterior ring (not on boundary) */
+	pt = (POINT2D){-170.0, 87.0};
+	on_boundary = 99;
+	rv = circ_tree_contains_point(c, &pt, &pt_outside, 0, &on_boundary);
+	CU_ASSERT_EQUAL(rv, 1);
+	CU_ASSERT_EQUAL(on_boundary, LW_FALSE);
+
+	/* Outside polygon */
+	pt = (POINT2D){-119.0, 89.99};
+	on_boundary = 99;
+	rv = circ_tree_contains_point(c, &pt, &pt_outside, 0, &on_boundary);
+	CU_ASSERT_EQUAL(rv, 0);
+	CU_ASSERT_EQUAL(on_boundary, LW_FALSE);
+
+	circ_tree_free(c);
+	lwgeom_free(g);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -691,6 +746,7 @@ tree_suite_setup(void)
 	PG_ADD_TEST(suite, test_tree_circ_create);
 	PG_ADD_TEST(suite, test_tree_circ_pip);
 	PG_ADD_TEST(suite, test_tree_circ_pip2);
+	PG_ADD_TEST(suite, test_tree_circ_on_boundary);
 	PG_ADD_TEST(suite, test_tree_circ_distance);
 	PG_ADD_TEST(suite, test_tree_circ_distance_threshold);
 	PG_ADD_TEST(suite, test_geography_tree_closestpoint);
