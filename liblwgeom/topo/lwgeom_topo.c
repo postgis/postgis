@@ -13683,11 +13683,11 @@ _lwt_ShouldReverseLineFromReferenceIdx(const LWLINE *comp,
 
 			if (found)
 			{
-				double clen = hypot(c1->x - c0->x, c1->y - c0->y);
+				double seg_len = hypot(c1->x - c0->x, c1->y - c0->y);
 				if (approx_fwd && !approx_bwd)
-					approx_only_fwd_len += clen;
+					approx_only_fwd_len += seg_len;
 				else if (approx_bwd && !approx_fwd)
-					approx_only_bwd_len += clen;
+					approx_only_bwd_len += seg_len;
 
 				if (!has_first_approx || seg_best_ri < first_approx_ri ||
 				    (seg_best_ri == first_approx_ri && seg_best_rs < first_approx_rs))
