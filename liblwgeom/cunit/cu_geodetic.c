@@ -1460,11 +1460,7 @@ test_spheroid_distance(void)
 {
 	GEOGRAPHIC_POINT g1, g2;
 	double d;
-#ifndef PROJ_GEODESIC
-	double epsilon; /* irregular */
-#else
 	const double epsilon = 1e-8; /* at least 10 nm precision */
-#endif
 	SPHEROID s;
 
 	/* Init to WGS84 */
@@ -1475,9 +1471,6 @@ test_spheroid_distance(void)
 	point_set(0.0, 0.0, &g1);
 	point_set(0.0, 1.0, &g2);
 	d = spheroid_distance(&g1, &g2, &s);
-#ifndef PROJ_GEODESIC
-	epsilon = 1e-6;
-#endif
 	CU_ASSERT_DOUBLE_EQUAL(d, 110574.3885577987957342, epsilon);
 
 	/* Ten horizontal degrees
@@ -1485,9 +1478,6 @@ test_spheroid_distance(void)
 	point_set(-10.0, 0.0, &g1);
 	point_set(0.0, 0.0, &g2);
 	d = spheroid_distance(&g1, &g2, &s);
-#ifndef PROJ_GEODESIC
-	epsilon = 1e-3;
-#endif
 	CU_ASSERT_DOUBLE_EQUAL(d, 1113194.9079327357264771, epsilon);
 
 	/* One horizontal degree
@@ -1495,9 +1485,6 @@ test_spheroid_distance(void)
 	point_set(-1.0, 0.0, &g1);
 	point_set(0.0, 0.0, &g2);
 	d = spheroid_distance(&g1, &g2, &s);
-#ifndef PROJ_GEODESIC
-	epsilon = 1e-4;
-#endif
 	CU_ASSERT_DOUBLE_EQUAL(d, 111319.4907932735726477, epsilon);
 
 	/* Around world w/ slight bend
@@ -1505,9 +1492,6 @@ test_spheroid_distance(void)
 	point_set(-180.0, 0.0, &g1);
 	point_set(0.0, 1.0, &g2);
 	d = spheroid_distance(&g1, &g2, &s);
-#ifndef PROJ_GEODESIC
-	epsilon = 1e-5;
-#endif
 	CU_ASSERT_DOUBLE_EQUAL(d, 19893357.0700676468277450, epsilon);
 
 	/* Up to pole
@@ -1515,9 +1499,6 @@ test_spheroid_distance(void)
 	point_set(-180.0, 0.0, &g1);
 	point_set(0.0, 90.0, &g2);
 	d = spheroid_distance(&g1, &g2, &s);
-#ifndef PROJ_GEODESIC
-	epsilon = 1e-6;
-#endif
 	CU_ASSERT_DOUBLE_EQUAL(d, 10001965.7293127228117396, epsilon);
 }
 
@@ -1558,10 +1539,8 @@ test_spheroid_area(void)
 	a1 = lwgeom_area_sphere(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a1, 12341436880.106982993974659, 0.1);
 	/* spheroid: Planimeter -E -p 20 -r --input-string "3 -2;4 -2;4 -1;3 -1" */
-#ifdef PROJ_GEODESIC
 	a2 = lwgeom_area_spheroid(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a2, 12286884908.946891319597874, 0.1);
-#endif
 	lwgeom_free(lwg);
 
 	/* One-degree square */
@@ -1571,10 +1550,8 @@ test_spheroid_area(void)
 	a1 = lwgeom_area_sphere(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a1, 12360265021.368023059138681, 0.1);
 	/* spheroid: Planimeter -E -p 20 --input-string "2 8.5;1 8.5;1 9.5;2 9.5" */
-#ifdef PROJ_GEODESIC
 	a2 = lwgeom_area_spheroid(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a2, 12305128751.042900673161556, 0.1);
-#endif
 	lwgeom_free(lwg);
 
 	/* One-degree square *near* the antimeridian */
@@ -1584,10 +1561,8 @@ test_spheroid_area(void)
 	a1 = lwgeom_area_sphere(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a1, 12360265021.368023059138681, 0.1);
 	/* spheroid: Planimeter -E -p 20 -r --input-string "2 179.5;1 179.5;1 178.5;2 178.5" */
-#ifdef PROJ_GEODESIC
 	a2 = lwgeom_area_spheroid(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a2, 12305128751.042900673161556, 0.1);
-#endif
 	lwgeom_free(lwg);
 
 	/* One-degree square *across* the antimeridian */
@@ -1597,10 +1572,8 @@ test_spheroid_area(void)
 	a1 = lwgeom_area_sphere(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a1, 12360265021.368023059138681, 0.1);
 	/* spheroid: Planimeter -E -p 20 --input-string "2 179.5;1 179.5;1 -179.5;2 -179.5" */
-#ifdef PROJ_GEODESIC
 	a2 = lwgeom_area_spheroid(lwg, &s);
 	CU_ASSERT_DOUBLE_EQUAL(a2, 12305128751.042900673161556, 0.1);
-#endif
 	lwgeom_free(lwg);
 }
 
@@ -2401,6 +2374,123 @@ test_lwgeom_covers_sphere_boxless_controls(void)
 	}
 }
 
+/* Brute-force sampling oracle preserved from pre-cleanup lwgeodetic.c for edge_calculate_gbox verification. */
+static int
+edge_calculate_gbox_slow(const GEOGRAPHIC_EDGE *e, GBOX *gbox)
+{
+	const int steps = 20000;
+	double dx, dy, dz;
+	double distance = sphere_distance(&(e->start), &(e->end));
+	POINT3D pn, p, start, end;
+
+	/* Edge is zero length, just return the naive box */
+	if (FP_IS_ZERO(distance))
+	{
+		geog2cart(&(e->start), &start);
+		geog2cart(&(e->end), &end);
+		gbox_init_point3d(&start, gbox);
+		gbox_merge_point3d(&end, gbox);
+		return LW_SUCCESS;
+	}
+
+	/* Edge is antipodal (one point on each side of the globe),
+	   set the box to contain the whole world and return */
+	if (FP_EQUALS(distance, M_PI))
+	{
+		gbox->xmin = gbox->ymin = gbox->zmin = -1.0;
+		gbox->xmax = gbox->ymax = gbox->zmax = 1.0;
+		return LW_SUCCESS;
+	}
+
+	/* Walk along the chord between start and end incrementally,
+	   normalizing at each step. */
+	geog2cart(&(e->start), &start);
+	geog2cart(&(e->end), &end);
+	dx = (end.x - start.x) / steps;
+	dy = (end.y - start.y) / steps;
+	dz = (end.z - start.z) / steps;
+	p = start;
+	gbox->xmin = gbox->xmax = p.x;
+	gbox->ymin = gbox->ymax = p.y;
+	gbox->zmin = gbox->zmax = p.z;
+	for (int i = 0; i < steps; i++)
+	{
+		p.x += dx;
+		p.y += dy;
+		p.z += dz;
+		pn = p;
+		normalize(&pn);
+		gbox_merge_point3d(&pn, gbox);
+	}
+	return LW_SUCCESS;
+}
+
+static void
+test_edge_calculate_gbox_oracle(void)
+{
+	struct {
+		double lon1, lat1, lon2, lat2;
+	} cases[] = {
+	    /* Zero-length and short arcs */
+	    {45.0, -30.0, 45.0, -30.0},
+	    {10.0, 20.0, 10.001, 20.001},
+	    {-122.4194, 37.7749, -122.4184, 37.7759},
+	    /* Equator arcs */
+	    {-40.0, 0.0, 50.0, 0.0},
+	    {-60.0, 0.0, 60.0, 0.0},
+	    {170.0, 0.0, -170.0, 0.0},
+	    /* Antimeridian crossings */
+	    {170.0, 25.0, -170.0, 35.0},
+	    {175.0, -40.0, -172.0, -25.0},
+	    /* Polar vertex and near-pole arcs */
+	    {0.0, 80.0, 0.0, 90.0},
+	    {-90.0, 80.0, 85.0, 80.0},
+	    {-120.0, -75.0, 55.0, -75.0},
+	    {15.0, -82.0, 15.0, -90.0},
+	    /* Meridional and oblique cross-equator arcs */
+	    {120.0, -50.0, 120.0, 70.0},
+	    {-122.4, 37.8, 2.35, 48.86},
+	    {-70.0, -35.0, 40.0, 55.0},
+	    {-85.0, 10.0, 85.0, 20.0},
+	};
+	const double enclose_tol = 1e-12;
+	const double tight_tol = 1e-6;
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		GEOGRAPHIC_EDGE e;
+		POINT3D a1, a2;
+		GBOX gbox_fast = {0};
+		GBOX gbox_slow = {0};
+
+		gbox_fast.flags = lwflags(0, 0, 1);
+		gbox_slow.flags = lwflags(0, 0, 1);
+
+		point_set(cases[i].lon1, cases[i].lat1, &(e.start));
+		point_set(cases[i].lon2, cases[i].lat2, &(e.end));
+		geog2cart(&(e.start), &a1);
+		geog2cart(&(e.end), &a2);
+
+		CU_ASSERT_EQUAL(edge_calculate_gbox(&a1, &a2, &gbox_fast), LW_SUCCESS);
+		CU_ASSERT_EQUAL(edge_calculate_gbox_slow(&e, &gbox_slow), LW_SUCCESS);
+
+		/* Analytical box must enclose every sampled arc point and remain tight to the oracle. */
+		CU_ASSERT_TRUE(gbox_fast.xmin <= gbox_slow.xmin + enclose_tol);
+		CU_ASSERT_TRUE(gbox_fast.xmax >= gbox_slow.xmax - enclose_tol);
+		CU_ASSERT_TRUE(gbox_fast.ymin <= gbox_slow.ymin + enclose_tol);
+		CU_ASSERT_TRUE(gbox_fast.ymax >= gbox_slow.ymax - enclose_tol);
+		CU_ASSERT_TRUE(gbox_fast.zmin <= gbox_slow.zmin + enclose_tol);
+		CU_ASSERT_TRUE(gbox_fast.zmax >= gbox_slow.zmax - enclose_tol);
+
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.xmin, gbox_slow.xmin, tight_tol);
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.xmax, gbox_slow.xmax, tight_tol);
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.ymin, gbox_slow.ymin, tight_tol);
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.ymax, gbox_slow.ymax, tight_tol);
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.zmin, gbox_slow.zmin, tight_tol);
+		CU_ASSERT_DOUBLE_EQUAL(gbox_fast.zmax, gbox_slow.zmax, tight_tol);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2446,4 +2536,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_gbox_geodetic_antimeridian_pole);
 	PG_ADD_TEST(suite, test_polar_meridian_edge_distance);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_boxless_controls);
+	PG_ADD_TEST(suite, test_edge_calculate_gbox_oracle);
 }

@@ -153,5 +153,6 @@ assert_string_equal_impl(const char *obtained, const char *expected, const char 
 
 /* Utility functions */
 void do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt);
+LWGEOM *lwgeom_from_text(const char *str);
 
 #endif /* _CU_TESTER_H */

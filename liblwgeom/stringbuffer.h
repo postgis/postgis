@@ -61,8 +61,6 @@ extern lwvarlena_t *stringbuffer_getvarlenacopy(stringbuffer_t *s);
 extern lwvarlena_t * stringbuffer_getvarlena(stringbuffer_t *s);
 extern int stringbuffer_getlength(stringbuffer_t *sb);
 extern char stringbuffer_lastchar(stringbuffer_t *s);
-extern int stringbuffer_trim_trailing_white(stringbuffer_t *s);
-extern int stringbuffer_trim_trailing_zeroes(stringbuffer_t *s);
 
 /**
  * If necessary, expand the stringbuffer_t internal buffer to accommodate the

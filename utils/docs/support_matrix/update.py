@@ -117,7 +117,6 @@ SOURCE_GATE_MACROS = {
     "HAVE_LIBPROTOBUF": "protobuf-c",
     "HAVE_ICONV": "iconv",
     "HAVE_ICONVCTL": "iconv",
-    "PROJ_GEODESIC": "proj",
 }
 SOURCE_GATE_CLASSIFICATION = {
     ("libpgcommon/lwgeom_cache.c", "POSTGIS_PGSQL_VERSION<200"): (
@@ -199,10 +198,6 @@ SOURCE_GATE_CLASSIFICATION = {
         "optional",
         "JSON-C enables GeoJSON input parsing.",
     ),
-    ("liblwgeom/lwspheroid.c", "PROJ_GEODESIC"): (
-        "behavior",
-        "PROJ geodesic support selects Karney calculations; otherwise PostGIS uses local fallback routines.",
-    ),
     ("loader/shp2pgsql-core.c", "HAVE_ICONVCTL"): (
         "feature",
         "iconvctl enables stricter character-conversion behavior in shp2pgsql when available.",
@@ -214,10 +209,6 @@ SOURCE_GATE_CLASSIFICATION = {
     ("postgis/geobuf.h", "definedHAVE_LIBPROTOBUF"): (
         "optional",
         "Geobuf support is compiled only with protobuf-c.",
-    ),
-    ("postgis/geography_measurement.c", "PROJ_GEODESIC"): (
-        "behavior",
-        "PROJ geodesic support changes geography distance rounding and spheroid fallback behavior.",
     ),
     ("postgis/lwgeom_geos.c", "POSTGIS_GEOS_VERSION<31100"): (
         "feature",
@@ -1194,8 +1185,6 @@ def source_gate_threshold(expression: str) -> str | None:
         return "optional"
     if "HAVE_SFCGAL" in expression:
         return "optional"
-    if "PROJ_GEODESIC" in expression:
-        return "4.9.0"
     return None
 
 

@@ -958,55 +958,6 @@ LWGEOM* wkt_parser_collection_finalize(int lwtype, LWGEOM *geom, char *dimension
 }
 
 /**
- * Create a 2D control point for NURBS with the weight stored in the M component (XYM).
- *
- * @param c1 X coordinate.
- * @param c2 Y coordinate.
- * @param weight Weight for the NURBS control point (stored in M).
- * @return POINT with X=c1, Y=c2, Z=0.0 and M=weight; flags indicate no Z and presence of M.
- */
-POINT wkt_parser_nurbs_coord_3(double c1, double c2, double weight)
-{
-	POINT p;
-	p.flags = 0;
-	p.x = c1;
-	p.y = c2;
-	p.z = 0.0;
-	p.m = weight;  /* Weight goes in M coordinate */
-	FLAGS_SET_Z(p.flags, 0);
-	FLAGS_SET_M(p.flags, 1);
-	return p;
-}
-
-/**
- * Create a 3D control point for NURBS with the weight stored in the M component (XYZM).
- *
- * The returned POINT has X=c1, Y=c2, Z=c3, and M=weight, and has both Z and M flags enabled.
- *
- * @param c1 X coordinate.
- * @param c2 Y coordinate.
- * @param c3 Z coordinate.
- * @param weight Curve weight stored in the point's M component.
- * @return POINT initialized as an XYZM control point with appropriate flags set.
- */
-POINT wkt_parser_nurbs_coord_4(double c1, double c2, double c3, double weight)
-{
-	POINT p;
-	p.flags = 0;
-	p.x = c1;
-	p.y = c2;
-	p.z = c3;
-	p.m = weight;  /* Weight goes in M coordinate */
-	FLAGS_SET_Z(p.flags, 1);
-	FLAGS_SET_M(p.flags, 1);
-	return p;
-}
-
-/**
- * Create a new NURBS curve from WKT parsing
- */
-
-/**
  * Construct a NURBS curve geometry from parsed components.
  *
  * Builds and returns a LWNURBSCURVE (as LWGEOM) using the supplied polynomial

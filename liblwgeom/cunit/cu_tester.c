@@ -344,3 +344,14 @@ do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt)
 	lwgeom_free(observed);
 }
 
+LWGEOM *
+lwgeom_from_text(const char *str)
+{
+	LWGEOM_PARSER_RESULT r;
+	if (LW_FAILURE == lwgeom_parse_wkt(&r, (char *)str, LW_PARSER_CHECK_NONE))
+	{
+		lwgeom_parser_result_free(&r);
+		return NULL;
+	}
+	return r.geom;
+}
