@@ -143,9 +143,6 @@ LWGEOM_in(PG_FUNCTION_ARGS)
 		/* If we picked up an SRID at the head of the WKB set it manually */
 		if (srid)
 			lwgeom_set_srid(lwgeom, srid);
-		/* Add a bbox if necessary */
-		if (lwgeom_needs_bbox(lwgeom))
-			lwgeom_add_bbox(lwgeom);
 		lwfree(wkb);
 		ret = geometry_serialize(lwgeom);
 		lwgeom_free(lwgeom);
@@ -172,8 +169,6 @@ LWGEOM_in(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 		lwgeom = lwg_parser_result.geom;
-		if (lwgeom_needs_bbox(lwgeom))
-			lwgeom_add_bbox(lwgeom);
 		ret = geometry_serialize(lwgeom);
 		lwgeom_parser_result_free(&lwg_parser_result);
 	}
@@ -409,9 +404,6 @@ LWGEOMFromEWKB(PG_FUNCTION_ARGS)
 		lwgeom_set_srid(lwgeom, srid);
 	}
 
-	if (lwgeom_needs_bbox(lwgeom))
-		lwgeom_add_bbox(lwgeom);
-
 	geom = geometry_serialize(lwgeom);
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(bytea_wkb, 0);
@@ -432,9 +424,6 @@ LWGEOMFromTWKB(PG_FUNCTION_ARGS)
 	uint8_t *twkb = (uint8_t *)VARDATA(bytea_twkb);
 
 	lwgeom = lwgeom_from_twkb(twkb, VARSIZE_ANY_EXHDR(bytea_twkb), LW_PARSER_CHECK_ALL);
-
-	if (lwgeom_needs_bbox(lwgeom))
-		lwgeom_add_bbox(lwgeom);
 
 	geom = geometry_serialize(lwgeom);
 	lwgeom_free(lwgeom);
@@ -752,9 +741,6 @@ LWGEOM_recv(PG_FUNCTION_ARGS)
 		ereport(ERROR, (errmsg("recv error - invalid geometry")));
 		PG_RETURN_NULL();
 	}
-
-	if (lwgeom_needs_bbox(lwgeom))
-		lwgeom_add_bbox(lwgeom);
 
 	/* Set cursor to the end of buffer (so the backend is happy) */
 	buf->cursor = buf->len;

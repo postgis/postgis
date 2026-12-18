@@ -6,6 +6,7 @@
  * Copyright (C) 2009-2011 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright (C) 2008      Mark Cave-Ayland <mark.cave-ayland@siriusit.co.uk>
  * Copyright (C) 2004-2007 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This is free software; you can redistribute and/or modify it under
  * the terms of the GNU General Public Licence. See the COPYING file.
@@ -157,21 +158,11 @@ bool postgis_guc_find_option(const char *name);
  */
 
 extern void pg_parser_errhint(LWGEOM_PARSER_RESULT *lwg_parser_result);
-extern void pg_unparser_errhint(LWGEOM_UNPARSER_RESULT *lwg_unparser_result);
 
 #define PG_PARSER_ERROR(lwg_parser_result) \
 	do \
 	{ \
 		pg_parser_errhint(&lwg_parser_result); \
-	} while (0);
-
-/*
- * Standard macro for reporting unparser errors to PostgreSQL
- */
-#define PG_UNPARSER_ERROR(lwg_unparser_result) \
-	do \
-	{ \
-		pg_unparser_errhint(&lwg_unparser_result); \
 	} while (0);
 
 /* TODO: only cancel the interrupt if inside an outer call ? */
@@ -288,6 +279,8 @@ Datum LWGEOM_dropBBOX(PG_FUNCTION_ARGS);
 void lwpgerror(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 void lwpgnotice(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 void lwpgwarning(const char *fmt, ...) __attribute((format(printf, 1, 2)));
+
+int pgis_compare_doubles(const void *a, const void *b);
 
 Datum CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3);
 

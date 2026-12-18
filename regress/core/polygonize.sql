@@ -11,3 +11,16 @@ SELECT 1, ST_AsText(ST_Polygonize(
 SELECT 2, ST_AsEWKT(ST_Polygonize(
 'MULTILINESTRING((0 0 0, 0 10 0, 10 10 0),(10 10 0, 10 0 5, 0 0 0))'
 ::geometry));
+
+SELECT 'poly_zero', ST_Polygonize(g) IS NULL
+FROM (SELECT NULL::geometry AS g WHERE false) q;
+
+SELECT 'poly_all_null', ST_Polygonize(g) IS NULL
+FROM (VALUES (NULL::geometry), (NULL::geometry)) q(g);
+
+SELECT 'poly_mixed_ordered', ST_AsEWKT(ST_Normalize(ST_Polygonize(g ORDER BY id)))
+FROM (VALUES
+  (3, 'SRID=3857;LINESTRING(1 1, 0 1, 0 0)'::geometry),
+  (2, NULL::geometry),
+  (1, 'SRID=3857;LINESTRING(0 0, 1 0, 1 1)'::geometry)
+) AS q(id, g);

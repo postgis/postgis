@@ -66,3 +66,9 @@ NOTICE:  kmeans_init: there are at least 3 duplicate inputs, number of output cl
 weight-and-limit-support-1|1
 weight-and-limit-support-2|2
 clusterkmeans-large-coordinates|2
+cluster_intersecting_zero_null|t|t
+cluster_toasted_win|1|0|0
+cluster_toasted_win|2|0|0
+cluster_toasted_win|3|1|1
+cluster_toasted_win|4||
+cluster_toasted_win|5|3|3

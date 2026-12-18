@@ -548,7 +548,6 @@ pgis_expand_geography_box(const GBOX *box, int32_t srid)
 	}
 
 	carrier = lwcollection_as_lwgeom(lwcollection_construct(MULTIPOINTTYPE, srid, NULL, 6, points));
-	lwgeom_set_geodetic(carrier, true);
 	result = geography_serialize(carrier);
 	lwgeom_free(carrier);
 	return result;
@@ -1334,16 +1333,10 @@ geography_segmentize(PG_FUNCTION_ARGS)
 	/* Calculate the densified geometry */
 	lwgeom2 = lwgeom_segmentize_sphere(lwgeom1, max_seg_length);
 
-	/*
-	** Set the geodetic flag so subsequent
-	** functions do the right thing.
-	*/
-	lwgeom_set_geodetic(lwgeom2, true);
-
 	/* Recalculate the boxes after re-setting the geodetic bit */
 	lwgeom_drop_bbox(lwgeom2);
 
-	/* We are trusting geography_serialize will add a box if needed */
+	/* We are trusting geography_serialize will set geodetic and add a box if needed */
 	g2 = geography_serialize(lwgeom2);
 
 	/* Clean up */
@@ -1421,7 +1414,6 @@ geography_line_substring(PG_FUNCTION_ARGS)
 
 	lwline_free(lwline);
 	PG_FREE_IF_COPY(gs, 0);
-	lwgeom_set_geodetic(lwresult, true);
 	result = geography_serialize(lwresult);
 	lwgeom_free(lwresult);
 
@@ -1487,7 +1479,6 @@ geography_line_interpolate_point(PG_FUNCTION_ARGS)
 	lwgeom_free(lwline_as_lwgeom(lwline));
 	PG_FREE_IF_COPY(gs, 0);
 
-	lwgeom_set_geodetic(lwresult, true);
 	result = geography_serialize(lwresult);
 	lwgeom_free(lwresult);
 
@@ -1652,7 +1643,6 @@ geography_add_measure(PG_FUNCTION_ARGS)
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(gs, 0);
 
-	lwgeom_set_geodetic(lwresult, true);
 	result = geography_serialize(lwresult);
 	lwgeom_free(lwresult);
 

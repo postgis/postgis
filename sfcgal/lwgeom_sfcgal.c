@@ -185,9 +185,6 @@ SFCGALGeometry2POSTGIS(const sfcgal_geometry_t *geom, int force3D, int32_t SRID)
 	GSERIALIZED *result;
 	LWGEOM *lwgeom = SFCGAL2LWGEOM(geom, force3D, SRID);
 
-	if (lwgeom_needs_bbox(lwgeom) == LW_TRUE)
-		lwgeom_add_bbox(lwgeom);
-
 	result = geometry_serialize(lwgeom);
 	lwgeom_free(lwgeom);
 
@@ -502,27 +499,7 @@ sfcgal_tesselate(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(sfcgal_constrained_delaunay_triangles);
 Datum
 sfcgal_constrained_delaunay_triangles(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *input, *output;
-	sfcgal_geometry_t *geom;
-	sfcgal_geometry_t *result;
-	srid_t srid;
-
-	sfcgal_postgis_init();
-
-	input = PG_GETARG_GSERIALIZED_P(0);
-	srid = gserialized_get_srid(input);
-	geom = POSTGIS2SFCGALGeometry(input);
-	PG_FREE_IF_COPY(input, 0);
-
-	result = sfcgal_geometry_triangulate_2dz(geom);
-	sfcgal_geometry_delete(geom);
-
-	output = SFCGALGeometry2POSTGIS(result, 0, srid);
-	sfcgal_geometry_delete(result);
-
-	PG_RETURN_POINTER(output);
-}
+{ return sfcgal_triangulate(fcinfo); }
 
 PG_FUNCTION_INFO_V1(sfcgal_force_lhr);
 Datum
@@ -1827,20 +1804,19 @@ sfcgal_translate_2d(PG_FUNCTION_ARGS)
 
 	sfcgal_postgis_init();
 
-	input = PG_GETARG_GSERIALIZED_P_COPY(0);
+	input = PG_GETARG_GSERIALIZED_P(0);
 	dx = PG_GETARG_FLOAT8(1);
 	dy = PG_GETARG_FLOAT8(2);
 	srid = gserialized_get_srid(input);
 
 	geom = POSTGIS2SFCGALGeometry(input);
+	PG_FREE_IF_COPY(input, 0);
 
 	result = sfcgal_geometry_translate_2d(geom, dx, dy);
 	sfcgal_geometry_delete(geom);
 
 	output = SFCGALGeometry2POSTGIS(result, 0, srid);
 	sfcgal_geometry_delete(result);
-
-	PG_FREE_IF_COPY(input, 0);
 
 	PG_RETURN_POINTER(output);
 #endif
@@ -1864,21 +1840,20 @@ sfcgal_translate_3d(PG_FUNCTION_ARGS)
 
 	sfcgal_postgis_init();
 
-	input = PG_GETARG_GSERIALIZED_P_COPY(0);
+	input = PG_GETARG_GSERIALIZED_P(0);
 	dx = PG_GETARG_FLOAT8(1);
 	dy = PG_GETARG_FLOAT8(2);
 	dz = PG_GETARG_FLOAT8(3);
 	srid = gserialized_get_srid(input);
 
 	geom = POSTGIS2SFCGALGeometry(input);
+	PG_FREE_IF_COPY(input, 0);
 
 	result = sfcgal_geometry_translate_3d(geom, dx, dy, dz);
 	sfcgal_geometry_delete(geom);
 
 	output = SFCGALGeometry2POSTGIS(result, 1, srid); // Force 3D output
 	sfcgal_geometry_delete(result);
-
-	PG_FREE_IF_COPY(input, 0);
 
 	PG_RETURN_POINTER(output);
 #endif

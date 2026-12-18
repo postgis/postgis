@@ -80,7 +80,6 @@
 #include "liblwgeom.h"        /* For standard geometry types. */
 #include "lwgeom_pg.h"        /* For debugging macros. */
 #include <gserialized_gist.h> /* For utility functions. */
-#include <lwgeom_pg.h>        /* For debugging macros. */
 #include <math.h>
 
 /*
@@ -93,24 +92,6 @@ Datum gserialized_spgist_picksplit_2d(PG_FUNCTION_ARGS);
 Datum gserialized_spgist_inner_consistent_2d(PG_FUNCTION_ARGS);
 Datum gserialized_spgist_leaf_consistent_2d(PG_FUNCTION_ARGS);
 Datum gserialized_spgist_compress_2d(PG_FUNCTION_ARGS);
-
-/*
- * Comparator for qsort
- *
- * We don't need to use the floating point macros in here, because this
- * is only going to be used in a place to effect the performance
- * of the index, not the correctness.
- */
-static int
-compareDoubles(const void *a, const void *b)
-{
-	double x = *(double *)a;
-	double y = *(double *)b;
-
-	if (x == y)
-		return 0;
-	return (x > y) ? 1 : -1;
-}
 
 typedef struct
 {
@@ -384,10 +365,10 @@ PGDLLEXPORT Datum gserialized_spgist_picksplit_2d(PG_FUNCTION_ARGS)
 		highYs[i] = (double)box->ymax;
 	}
 
-	qsort(lowXs, in->nTuples, sizeof(double), compareDoubles);
-	qsort(highXs, in->nTuples, sizeof(double), compareDoubles);
-	qsort(lowYs, in->nTuples, sizeof(double), compareDoubles);
-	qsort(highYs, in->nTuples, sizeof(double), compareDoubles);
+	qsort(lowXs, in->nTuples, sizeof(double), pgis_compare_doubles);
+	qsort(highXs, in->nTuples, sizeof(double), pgis_compare_doubles);
+	qsort(lowYs, in->nTuples, sizeof(double), pgis_compare_doubles);
+	qsort(highYs, in->nTuples, sizeof(double), pgis_compare_doubles);
 
 	median = in->nTuples / 2;
 

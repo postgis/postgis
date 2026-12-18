@@ -170,24 +170,6 @@ Datum gserialized_same_3d(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(result);
 }
 
-/*
- * Comparator for qsort
- *
- * We don't need to use the floating point macros in here, because this
- * is only going to be used in a place to effect the performance
- * of the index, not the correctness.
- */
-static int
-compareDoubles(const void *a, const void *b)
-{
-	double x = *(double *)a;
-	double y = *(double *)b;
-
-	if (x == y)
-		return 0;
-	return (x > y) ? 1 : -1;
-}
-
 typedef struct
 {
 	BOX3D left;
@@ -511,12 +493,12 @@ PGDLLEXPORT Datum gserialized_spgist_picksplit_3d(PG_FUNCTION_ARGS)
 
 	if (nboxes > 0)
 	{
-		qsort(lowXs, nboxes, sizeof(double), compareDoubles);
-		qsort(highXs, nboxes, sizeof(double), compareDoubles);
-		qsort(lowYs, nboxes, sizeof(double), compareDoubles);
-		qsort(highYs, nboxes, sizeof(double), compareDoubles);
-		qsort(lowZs, nboxes, sizeof(double), compareDoubles);
-		qsort(highZs, nboxes, sizeof(double), compareDoubles);
+		qsort(lowXs, nboxes, sizeof(double), pgis_compare_doubles);
+		qsort(highXs, nboxes, sizeof(double), pgis_compare_doubles);
+		qsort(lowYs, nboxes, sizeof(double), pgis_compare_doubles);
+		qsort(highYs, nboxes, sizeof(double), pgis_compare_doubles);
+		qsort(lowZs, nboxes, sizeof(double), pgis_compare_doubles);
+		qsort(highZs, nboxes, sizeof(double), pgis_compare_doubles);
 
 		median = nboxes / 2;
 

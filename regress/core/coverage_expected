@@ -43,3 +43,5 @@ grid squares|1|2|50000
 grid squares|2|0|50000
 grid squares|2|1|50000
 grid squares|2|2|10000
+all null|t
+ordered union|8

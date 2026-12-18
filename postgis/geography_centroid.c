@@ -44,7 +44,7 @@ LWPOINT *cart_to_lwpoint(const double_t x_sum,
 			 const double_t z_sum,
 			 const double_t weight_sum,
 			 const int32_t srid);
-POINT3D *lonlat_to_cart(const double_t raw_lon, const double_t raw_lat);
+static POINT3D lonlat_to_cart(const double_t raw_lon, const double_t raw_lat);
 
 /**
  * geography_centroid(GSERIALIZED *g)
@@ -194,7 +194,7 @@ geography_centroid_from_wpoints(const int32_t srid, const POINT3DM *points, cons
 	double_t weight_sum = 0;
 
 	double_t weight = 1;
-	POINT3D *point;
+	POINT3D point;
 
 	uint32_t i;
 	for (i = 0; i < size; i++)
@@ -202,40 +202,37 @@ geography_centroid_from_wpoints(const int32_t srid, const POINT3DM *points, cons
 		point = lonlat_to_cart(points[i].x, points[i].y);
 		weight = points[i].m;
 
-		x_sum += point->x * weight;
-		y_sum += point->y * weight;
-		z_sum += point->z * weight;
+		x_sum += point.x * weight;
+		y_sum += point.y * weight;
+		z_sum += point.z * weight;
 
 		weight_sum += weight;
-
-		lwfree(point);
 	}
 
 	return cart_to_lwpoint(x_sum, y_sum, z_sum, weight_sum, srid);
 }
 
-POINT3D *
+static POINT3D
 lonlat_to_cart(const double_t raw_lon, const double_t raw_lat)
 {
 	double_t lat, lon;
 	double_t sin_lat;
 
-	POINT3D *point = lwalloc(sizeof(POINT3D));
-	;
+	POINT3D point;
 
-	// prepare coordinate for trigonometric functions from [-90, 90] -> [0, pi]
+	/* prepare coordinate for trigonometric functions from [-90, 90] -> [0, pi] */
 	lat = (raw_lat + 90) / 180 * M_PI;
 
-	// prepare coordinate for trigonometric functions from [-180, 180] -> [-pi, pi]
+	/* prepare coordinate for trigonometric functions from [-180, 180] -> [-pi, pi] */
 	lon = raw_lon / 180 * M_PI;
 
 	/* calculate value only once */
 	sin_lat = sinl(lat);
 
 	/* convert to 3D cartesian coordinates */
-	point->x = sin_lat * cosl(lon);
-	point->y = sin_lat * sinl(lon);
-	point->z = cosl(lat);
+	point.x = sin_lat * cosl(lon);
+	point.y = sin_lat * sinl(lon);
+	point.z = cosl(lat);
 
 	return point;
 }

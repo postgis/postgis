@@ -68,3 +68,8 @@ ST_MakePolygonNurbsHole|CURVEPOLYGON((0 0,4 0,4 4,0 4,0 0),NURBSCURVE(DEGREE 2,C
 ERROR:  Shell must be closed
 ERROR:  lwgeom_makepoly: mixed dimensioned rings
 ERROR:  lwgeom_makepoly: mixed dimensioned rings
+agg_zero|t|t
+NOTICE:  No points or linestrings in input array
+agg_all_null|t|t
+agg_mixed_ordered|SRID=4326;MULTIPOINT(0 1,2 3,EMPTY)|SRID=4326;LINESTRING(0 1,2 3)
+agg_toasted|3|900|900

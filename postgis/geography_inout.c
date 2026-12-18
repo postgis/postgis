@@ -493,8 +493,7 @@ geography_from_geometry(PG_FUNCTION_ARGS)
 	/* force recalculate of box by dropping */
 	lwgeom_drop_bbox(lwgeom);
 
-	lwgeom_set_geodetic(lwgeom, true);
-	/* We are trusting geography_serialize will add a box if needed */
+	/* We are trusting geography_serialize will set geodetic and add a box if needed */
 	g_ser = geography_serialize(lwgeom);
 
 	lwgeom_free(lwgeom);

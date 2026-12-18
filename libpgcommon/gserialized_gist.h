@@ -134,3 +134,36 @@ void gidx_set_unknown(GIDX *a);
 bool gidx_overlaps(GIDX *a, GIDX *b);
 bool gidx_equals(GIDX *a, GIDX *b);
 bool gidx_contains(GIDX *a, GIDX *b);
+
+/*
+ * Function to pack floats of different realms.
+ * This function serves to pack bit flags inside float type.
+ * Result value can be from two different "realms".
+ * Every value from realm 1 is greater than any value from realm 0.
+ * Values from the same realm lose one bit of precision.
+ *
+ * This technique is possible due to floating point numbers specification
+ * according to IEEE 754: exponent bits are highest
+ * (excluding sign bits, but here penalty is always positive). If float a is
+ * greater than float b, integer A with same bit representation as a is greater
+ * than integer B with same bits as b.
+ */
+static inline float
+pack_float(const float value, const uint8_t realm)
+{
+	union {
+		float f;
+		struct {
+			unsigned value : 31, sign : 1;
+		} vbits;
+		struct {
+			unsigned value : 30, realm : 1, sign : 1;
+		} rbits;
+	} a;
+
+	a.f = value;
+	a.rbits.value = a.vbits.value >> 1;
+	a.rbits.realm = realm;
+
+	return a.f;
+}
