@@ -56,7 +56,7 @@ _lwt_describe_point(const LWPOINT *pt, char *buf, size_t bufsize)
 	return true;
 }
 
-static int
+int
 _lwt_compare_elemid(const void *a, const void *b)
 {
 	const LWT_ELEMID *ea = a;
@@ -1614,7 +1614,7 @@ lwt_pt_in_extent(const POINT2D *A1, const POINT2D *A2, const POINT2D *P)
  * A point is on the segment when its exact orientation with respect
  * to it is zero and it is within its extent.
  */
-static int
+int
 lwt_pt_on_segment_exact(const POINT2D *A1, const POINT2D *A2, const POINT2D *P)
 {
 	if (lwt_segment_side_robust(A1, A2, P) != 0)
@@ -15855,6 +15855,61 @@ _lwt_point_param_exact(const POINT2D *p0, const POINT2D *p1, const POINT2D *pt, 
 	mpq_clear(c);
 	mpq_clear(num);
 	mpq_clear(den);
+}
+
+uint32_t
+_lwt_segment_contacts(const POINT4D *start,
+		      const POINT4D *end,
+		      const POINT2D *c,
+		      const POINT2D *d,
+		      LWT_SEGMENT_CONTACT contacts[2],
+		      bool *exact)
+{
+	const POINT2D *a = (const POINT2D *)start, *b = (const POINT2D *)end;
+	POINT2D points[2];
+	GBOX box = _lwt_segment_box(a, b);
+	if (!_lwt_box_meets_segment(&box, c, d))
+		return 0;
+	int kind = lwt_segment_intersection_in_box(a, b, c, d, points, points);
+	if (kind == LWSEG_INTERSECT_NONE)
+		return 0;
+
+	uint32_t count = kind == LWSEG_INTERSECT_OVERLAP ? 2 : 1;
+	*exact = true;
+	mpq_t t;
+	mpq_init(t);
+	if (kind == LWSEG_INTERSECT_CROSS)
+	{
+		lwt_seg_mpq_cache cache = {0};
+		double xl, xh, yl, yh;
+		_lwt_segment_cross_point_exact_cached(&cache, 0, a, b, c, d, t, points, &xl, &xh, &yl, &yh);
+		_lwt_seg_mpq_cache_clear(&cache);
+		*exact = xl == xh && yl == yh;
+	}
+	for (uint32_t i = 0; i < count; i++)
+	{
+		if (kind != LWSEG_INTERSECT_CROSS)
+			_lwt_point_param_exact(a, b, &points[i], t);
+		double z = start->z;
+		if (z != end->z)
+		{
+			/* Interpolate before rounding t. Even 5 * (1/5) can
+			 * otherwise disagree with the Z of an existing node. */
+			mpq_t za, zb;
+			mpq_inits(za, zb, NULL);
+			mpq_set_d(za, z);
+			mpq_set_d(zb, end->z);
+			mpq_sub(zb, zb, za);
+			mpq_mul(zb, zb, t);
+			mpq_add(zb, zb, za);
+			z = _lwt_mpq_round_nearest(zb, NULL, NULL);
+			mpq_clears(za, zb, NULL);
+		}
+		contacts[i] =
+		    (LWT_SEGMENT_CONTACT){{points[i].x, points[i].y, z, 0}, _lwt_mpq_round_nearest(t, NULL, NULL)};
+	}
+	mpq_clear(t);
+	return count;
 }
 
 static int

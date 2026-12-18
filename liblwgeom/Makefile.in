@@ -159,6 +159,7 @@ TOPO_OBJS = \
 	topo/lwt_edgeend_star.o \
 	topo/lwt_node_edges.o \
 	topo/lwt_repair_faces.o \
+	topo/lwt_repair_patch.o \
 	topo/lwt_tolerance.o
 
 LT_SA_OBJS = $(SA_OBJS:.o=.lo)
@@ -197,6 +198,7 @@ TOPO_HEADERS = \
 	topo/lwt_edgeend_star.h \
 	topo/lwt_node_edges.h \
 	topo/lwt_repair.h \
+	topo/lwt_repair_patch.h \
 	topo/lwt_tolerance.h
 
 all: liblwgeom.la

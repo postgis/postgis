@@ -15,12 +15,14 @@
 #include "fmgr.h"
 #include "miscadmin.h"      /* for CHECK_FOR_INTERRUPTS */
 #include "c.h"              /* for UINT64_FORMAT and uint64 */
+#include "common/shortest_dec.h"
 #include "utils/builtins.h" /* for cstring_to_text, pg_lltoa, pg_ulltoa_n */
 #include "utils/elog.h"
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include "utils/memutils.h"  /* for transaction contexts */
 #include "utils/hsearch.h"   /* for HTAB */
 #include "utils/array.h"     /* for ArrayType */
+#include "utils/jsonb.h"
 #include "utils/typcache.h"  /* for lookup_rowtype_tupdesc */
 #include "catalog/namespace.h" /* for get_namespace_oid */
 #include "catalog/pg_type.h"   /* for INT4OID, TEXTOID, REGCLASSOID */
@@ -39,6 +41,7 @@
 #include "topo/liblwgeom_topo.h"
 #include "topo/liblwgeom_topo_internal.h"
 #include "topo/lwt_repair.h"
+#include "topo/lwt_repair_patch.h"
 
 /*#define POSTGIS_DEBUG_LEVEL 1*/
 #include "lwgeom_log.h"
@@ -7872,6 +7875,193 @@ topo_edge_end_sort_cmp(const void *va, const void *vb)
 			return cmp;
 	}
 	return a->id < b->id ? -1 : a->id > b->id ? 1 : 0;
+}
+
+static Datum
+repair_patch_array_next(ArrayIterator iterator)
+{
+	Datum value;
+	bool isnull;
+
+	if (!array_iterate(iterator, &value, &isnull) || isnull)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("_RepairPlanPatch arrays require non-null elements")));
+	return value;
+}
+
+static LWGEOM *
+repair_patch_input_geom(ArrayIterator iterator, uint8_t type)
+{
+	GSERIALIZED *geom = (GSERIALIZED *)PG_DETOAST_DATUM(repair_patch_array_next(iterator));
+
+	if (gserialized_get_type(geom) != type)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("_RepairPlanPatch expected a %s", lwtype_name(type))));
+	return lwgeom_from_gserialized(geom);
+}
+
+static char *
+repair_patch_json(const LWT_REPAIR_PATCH *patch)
+{
+	StringInfo json = makeStringInfo();
+	appendStringInfo(json,
+			 "{\"status\":%d,\"id1\":%" PRId64 ",\"id2\":%" PRId64 ",\"node_map\":[",
+			 patch->status,
+			 patch->id1,
+			 patch->id2);
+	for (uint32_t i = 0; i < patch->nnode_map; i++)
+	{
+		const LWT_REPAIR_NODE *node = &patch->node_map[i];
+		char *hex = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(node->geom), WKB_EXTENDED | WKB_NDR);
+		appendStringInfo(json,
+				 "%s{\"old_node\":%" PRId64 ",\"new_node\":%" PRId64 ",\"geom\":\"%s\"}",
+				 i ? "," : "",
+				 node->old_node,
+				 node->new_node,
+				 hex);
+		lwfree(hex);
+	}
+	appendStringInfoString(json, "],\"edges\":[");
+	for (uint32_t i = 0; i < patch->nedges; i++)
+	{
+		const LWT_ISO_EDGE *edge = &patch->edges[i];
+		char *hex = lwgeom_to_hexwkb_buffer(lwline_as_lwgeom(edge->geom), WKB_EXTENDED | WKB_NDR);
+		appendStringInfo(json,
+				 "%s{\"edge_id\":%" PRId64 ",\"start_node\":%" PRId64 ",\"end_node\":%" PRId64
+				 ",\"geom\":\"%s\"}",
+				 i ? "," : "",
+				 edge->edge_id,
+				 edge->start_node,
+				 edge->end_node,
+				 hex);
+		lwfree(hex);
+	}
+	appendStringInfoString(json, "],\"edge_map\":[");
+	for (uint32_t i = 0; i < patch->nedge_map; i++)
+	{
+		const LWT_REPAIR_EDGE *map = &patch->edge_map[i];
+		char start[DOUBLE_SHORTEST_DECIMAL_LEN], end[DOUBLE_SHORTEST_DECIMAL_LEN],
+		    displacement[DOUBLE_SHORTEST_DECIMAL_LEN];
+
+		/* Preserve round trips regardless of extra_float_digits. */
+		double_to_shortest_decimal_buf(map->source_start, start);
+		double_to_shortest_decimal_buf(map->source_end, end);
+		double_to_shortest_decimal_buf(map->displacement, displacement);
+		appendStringInfo(json,
+				 "%s{\"old_edge\":%" PRId64 ",\"new_edge_slot\":%" PRId64
+				 ",\"ordinal\":%u,\"direction\":%d,"
+				 "\"source_start\":%s,\"source_end\":%s,\"displacement\":%s}",
+				 i ? "," : "",
+				 map->old_edge,
+				 map->new_edge_slot,
+				 map->ordinal,
+				 map->direction,
+				 start,
+				 end,
+				 displacement);
+	}
+	appendStringInfoString(json, "]}");
+	return json->data;
+}
+
+static Datum
+repair_patch_finish(LWT_REPAIR_PATCH *patch, MemoryContext caller, MemoryContext scratch)
+{
+	char *json = repair_patch_json(patch);
+	Datum result;
+
+	_lwt_FreeRepairPatch(patch);
+	MemoryContextSwitchTo(caller);
+	result = DirectFunctionCall1(jsonb_in, CStringGetDatum(json));
+	MemoryContextDelete(scratch);
+	return result;
+}
+
+/* Plan a complete geometric replacement using only the supplied arrays. */
+Datum RepairPlanPatch(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(RepairPlanPatch);
+Datum
+RepairPlanPatch(PG_FUNCTION_ARGS)
+{
+	enum
+	{
+		NODE_ID,
+		NODE_GEOM,
+		NODE_REFERENCED,
+		EDGE_ID,
+		EDGE_START,
+		EDGE_END,
+		EDGE_GEOM,
+		EDGE_FIXED,
+		NUM_ARRAYS
+	};
+	ArrayIterator arrays[NUM_ARRAYS];
+	uint32_t nnodes = 0, nedges = 0;
+	LWT_ISO_NODE *nodes;
+	LWT_ISO_EDGE *edges;
+	bool *referenced, *fixed;
+	LWT_REPAIR_INPUT input;
+	LWT_REPAIR_PATCH patch;
+
+	/* Keep detoasted inputs alive while their coordinates are borrowed. */
+	MemoryContext scratch =
+	    AllocSetContextCreate(CurrentMemoryContext, "topology repair patch", ALLOCSET_DEFAULT_SIZES);
+	MemoryContext caller = MemoryContextSwitchTo(scratch);
+	for (uint32_t i = 0; i < NUM_ARRAYS; i++)
+	{
+		ArrayType *array = PG_GETARG_ARRAYTYPE_P(i);
+		uint32_t count = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
+		if (i == NODE_ID)
+			nnodes = count;
+		if (i == EDGE_ID)
+			nedges = count;
+		if (ARR_NDIM(array) > 1 || (i < EDGE_ID && count != nnodes) || (i >= EDGE_ID && count != nedges))
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			     errmsg(
+				 "_RepairPlanPatch needs one-dimensional arrays of matching lengths for each primitive type")));
+		if (count > LWT_REPAIR_DEFAULT_MAX_ELEMENTS)
+		{
+			patch = (LWT_REPAIR_PATCH){.status = LWT_REPAIR_LIMIT};
+			return repair_patch_finish(&patch, caller, scratch);
+		}
+		arrays[i] = array_create_iterator(array, 0, NULL);
+	}
+
+	/* Counts are capped above, so these products cannot overflow. */
+	nodes = palloc0(sizeof(*nodes) * nnodes);
+	edges = palloc0(sizeof(*edges) * nedges);
+	referenced = palloc(sizeof(*referenced) * nnodes);
+	fixed = palloc(sizeof(*fixed) * nedges);
+	for (uint32_t i = 0; i < nnodes; i++)
+	{
+		CHECK_FOR_INTERRUPTS();
+		nodes[i].node_id = DatumGetInt64(repair_patch_array_next(arrays[NODE_ID]));
+		nodes[i].geom = lwgeom_as_lwpoint(repair_patch_input_geom(arrays[NODE_GEOM], POINTTYPE));
+		referenced[i] = DatumGetBool(repair_patch_array_next(arrays[NODE_REFERENCED]));
+	}
+	for (uint32_t i = 0; i < nedges; i++)
+	{
+		CHECK_FOR_INTERRUPTS();
+		edges[i].edge_id = DatumGetInt64(repair_patch_array_next(arrays[EDGE_ID]));
+		edges[i].start_node = DatumGetInt64(repair_patch_array_next(arrays[EDGE_START]));
+		edges[i].end_node = DatumGetInt64(repair_patch_array_next(arrays[EDGE_END]));
+		edges[i].geom = lwgeom_as_lwline(repair_patch_input_geom(arrays[EDGE_GEOM], LINETYPE));
+		fixed[i] = DatumGetBool(repair_patch_array_next(arrays[EDGE_FIXED]));
+	}
+
+	input = (LWT_REPAIR_INPUT){.nodes = nodes,
+				   .nnodes = nnodes,
+				   .edges = edges,
+				   .nedges = nedges,
+				   .fixed = fixed,
+				   .referenced = referenced,
+				   .hasz = PG_GETARG_BOOL(8)};
+	_lwt_PlanRepairPatch(&input, PG_GETARG_FLOAT8(9), NULL, &patch);
+	return repair_patch_finish(&patch, caller, scratch);
 }
 
 /*

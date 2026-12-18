@@ -83,6 +83,23 @@ struct LWT_BE_IFACE_T {
 				       LWT_ELEMID second);
 };
 
+/* Contacts in traversal coordinates on the first (nonzero) segment.
+ * A positive overlap has two endpoints. A proper crossing is rounded once
+ * from its exact rational coordinates, independent of segment order. */
+typedef struct {
+	POINT4D point;
+	double fraction;
+} LWT_SEGMENT_CONTACT;
+
+uint32_t _lwt_segment_contacts(const POINT4D *start,
+			       const POINT4D *end,
+			       const POINT2D *c,
+			       const POINT2D *d,
+			       LWT_SEGMENT_CONTACT contacts[2],
+			       bool *exact);
+int lwt_pt_on_segment_exact(const POINT2D *a, const POINT2D *b, const POINT2D *p);
+int _lwt_compare_elemid(const void *a, const void *b);
+
 const char *lwt_be_lastErrorMessage(const LWT_BE_IFACE *be);
 
 LWT_BE_TOPOLOGY *lwt_be_loadTopologyByName(LWT_BE_IFACE *be, const char *name);
