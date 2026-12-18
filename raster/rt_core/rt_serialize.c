@@ -95,66 +95,76 @@ d_binptr_to_pos(const uint8_t *const ptr, const uint8_t *const end, size_t size)
 
 #endif /* if POSTGIS_DEBUG_LEVEL > 2 */
 
-#ifdef OPTIMIZE_SPACE
-
-/*
- * Set given number of bits of the given byte,
- * starting from given bitOffset (from the first)
- * to the given value.
- *
- * Examples:
- *   char ch;
- *   ch=0; setBits(&ch, 1, 1, 0) -> ch==8
- *   ch=0; setBits(&ch, 3, 2, 1) -> ch==96 (0x60)
- *
- * Note that number of bits set must be <= 8-bitOffset
- *
- */
-void
-setBits(char *ch, double val, int bits, int bitOffset)
+bool
+rt_serialize_write_nodata(uint8_t **to, rt_pixtype pixtype, double nodataval)
 {
-	char mask = 0xFF >> (8 - bits);
-	char ival = val;
+	uint8_t *ptr = *to;
 
-	assert(ch != NULL);
-	assert(8 - bitOffset >= bits);
-
-	RASTER_DEBUGF(4, "ival:%d bits:%d mask:%hhx bitoffset:%d\n", ival, bits, mask, bitOffset);
-
-	/* clear all but significant bits from ival */
-	ival &= mask;
-#if POSTGIS_RASTER_WARN_ON_TRUNCATION > 0
-	if (ival != val)
+	switch (pixtype)
 	{
-		rtwarn(
-		    "Pixel value for %d-bits band got truncated"
-		    " from %g to %hhu",
-		    bits,
-		    val,
-		    ival);
+	case PT_1BB:
+	case PT_2BUI:
+	case PT_4BUI:
+	case PT_8BUI: {
+		uint8_t v = nodataval;
+		*ptr = v;
+		ptr += 1;
+		break;
 	}
-#endif /* POSTGIS_RASTER_WARN_ON_TRUNCATION */
+	case PT_8BSI: {
+		int8_t v = nodataval;
+		*ptr = (uint8_t)v;
+		ptr += 1;
+		break;
+	}
+	case PT_16BSI: {
+		int16_t v = nodataval;
+		memcpy(ptr, &v, 2);
+		ptr += 2;
+		break;
+	}
+	case PT_16BUI: {
+		uint16_t v = nodataval;
+		memcpy(ptr, &v, 2);
+		ptr += 2;
+		break;
+	}
+	case PT_32BSI: {
+		int32_t v = nodataval;
+		memcpy(ptr, &v, 4);
+		ptr += 4;
+		break;
+	}
+	case PT_32BUI: {
+		uint32_t v = nodataval;
+		memcpy(ptr, &v, 4);
+		ptr += 4;
+		break;
+	}
+	case PT_16BF: {
+		uint16_t v = rt_util_float_to_float16((float)nodataval);
+		memcpy(ptr, &v, 2);
+		ptr += 2;
+		break;
+	}
+	case PT_32BF: {
+		float v = nodataval;
+		memcpy(ptr, &v, 4);
+		ptr += 4;
+		break;
+	}
+	case PT_64BF: {
+		memcpy(ptr, &nodataval, 8);
+		ptr += 8;
+		break;
+	}
+	default:
+		return false;
+	}
 
-	RASTER_DEBUGF(4, " cleared ival:%hhx\n", ival);
-
-	/* Shift ival so the significant bits start at
-	 * the first bit */
-	ival <<= (8 - bitOffset - bits);
-
-	RASTER_DEBUGF(4, " ival shifted:%hhx\n", ival);
-	RASTER_DEBUGF(4, "  ch:%hhx\n", *ch);
-
-	/* clear first bits of target */
-	*ch &= ~(mask << (8 - bits - bitOffset));
-
-	RASTER_DEBUGF(4, "  ch cleared:%hhx\n", *ch);
-
-	/* Set the first bit of target */
-	*ch |= ival;
-
-	RASTER_DEBUGF(4, "  ch ored:%hhx\n", *ch);
+	*to = ptr;
+	return true;
 }
-#endif /* OPTIMIZE_SPACE */
 
 void
 swap_char(uint8_t *a, uint8_t *b)
@@ -622,65 +632,8 @@ rt_raster_serialize(rt_raster raster)
 		assert(!((ptr - ret) % pixbytes));
 
 		/* Add nodata value */
-		switch (pixtype)
+		if (!rt_serialize_write_nodata(&ptr, pixtype, band->nodataval))
 		{
-		case PT_1BB:
-		case PT_2BUI:
-		case PT_4BUI:
-		case PT_8BUI: {
-			uint8_t v = band->nodataval;
-			*ptr = v;
-			ptr += 1;
-			break;
-		}
-		case PT_8BSI: {
-			int8_t v = band->nodataval;
-			*ptr = (uint8_t)v;
-			ptr += 1;
-			break;
-		}
-		case PT_16BSI: {
-			int16_t v = band->nodataval;
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_16BUI: {
-			uint16_t v = band->nodataval;
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_32BSI: {
-			int32_t v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_32BUI: {
-			uint32_t v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_16BF: {
-			uint16_t v = rt_util_float_to_float16((float)band->nodataval);
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_32BF: {
-			float v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_64BF: {
-			memcpy(ptr, &band->nodataval, 8);
-			ptr += 8;
-			break;
-		}
-		default:
 			rterror("rt_raster_serialize: Fatal error caused by unknown pixel type. Aborting.");
 			rtdealloc(ret);
 			return NULL;

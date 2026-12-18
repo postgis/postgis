@@ -278,23 +278,25 @@ rtpg_strsplit(const char *str, const char *delimiter, uint32_t *n) {
 	return rtn;
 }
 
+/* Compact writable expression string in place; preserves vertical tab (\v) to match prior strreplace behavior. */
 char *
-rtpg_removespaces(char *str) {
-	char *rtn;
-	char *tmp;
+rtpg_removespaces(char *str)
+{
+	char *dst;
 
-	rtn = rtpg_strreplace(str, " ", "", NULL);
+	if (!str)
+		return NULL;
 
-	tmp = rtpg_strreplace(rtn, "\n", "", NULL);
-	pfree(rtn);
-	rtn = rtpg_strreplace(tmp, "\t", "", NULL);
-	pfree(tmp);
-	tmp = rtpg_strreplace(rtn, "\f", "", NULL);
-	pfree(rtn);
-	rtn = rtpg_strreplace(tmp, "\r", "", NULL);
-	pfree(tmp);
+	dst = str;
+	for (const char *p = str; *p; p++)
+	{
+		char c = *p;
+		if (c != ' ' && c != '\n' && c != '\t' && c != '\f' && c != '\r')
+			*dst++ = c;
+	}
+	*dst = '\0';
 
-	return rtn;
+	return str;
 }
 
 char*

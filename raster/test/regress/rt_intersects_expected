@@ -259,3 +259,11 @@
 2.6|2|46|ST_MultiPolygon|t
 #4463.1|t
 #4463.2|t
+NOTICE:  The first raster provided has no bands
+NOTICE:  The second raster provided has no bands
+NOTICE:  Invalid band index (must use 1-based) for the first raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the first raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the second raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the second raster. Returning NULL
+3.1|||||||||t|t
+NOTICE:  3.2.intersects: The two rasters provided have different SRIDs

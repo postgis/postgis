@@ -566,43 +566,62 @@ Datum RASTER_dumpAsPolygons(PG_FUNCTION_ARGS) {
 #undef VALUES_LENGTH
 #define VALUES_LENGTH 4
 
-/**
- * Return the geographical shape of all pixels
- */
-PG_FUNCTION_INFO_V1(RASTER_getPixelPolygons);
-Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
+typedef enum
+{
+	RT_PIXEL_GEOM_POLYGON = 0,
+	RT_PIXEL_GEOM_CENTROID
+} rt_pixel_geom_kind;
+
+static void
+cleanup_pixel_state(FunctionCallInfo fcinfo,
+		    rt_pixel pix,
+		    size_t pixcount,
+		    rt_band band,
+		    rt_raster raster,
+		    rt_pgraster *pgraster)
+{
+	if (pix)
+	{
+		for (size_t i = 0; i < pixcount; i++)
+			lwgeom_free(pix[i].geom);
+		pfree(pix);
+	}
+	if (band)
+		rt_band_destroy(band);
+	if (raster)
+		rt_raster_destroy(raster);
+	if (pgraster)
+		PG_FREE_IF_COPY(pgraster, 0);
+}
+
+static Datum
+raster_get_pixel_geoms(PG_FUNCTION_ARGS, rt_pixel_geom_kind kind, const char *fn_name)
 {
 	FuncCallContext *funcctx;
 	TupleDesc tupdesc;
 	rt_pixel pix = NULL;
 	rt_pixel pix2;
-	int call_cntr;
-	int max_calls;
-	int i = 0;
+	uint64 call_cntr;
+	uint64 max_calls;
 
 	/* stuff done only on the first call of the function */
-	if (SRF_IS_FIRSTCALL()) {
+	if (SRF_IS_FIRSTCALL())
+	{
 		MemoryContext oldcontext;
 		rt_pgraster *pgraster = NULL;
 		rt_raster raster = NULL;
 		rt_band band = NULL;
 		int nband = 1;
 		int numbands;
-		bool hasband = TRUE;
-		bool exclude_nodata_value = TRUE;
-		bool nocolumnx = FALSE;
-		bool norowy = FALSE;
-		/* 64 bit so that x++ past a bounds of INT_MAX cannot wrap and loop forever */
-		int64 x = 0;
-		int64 y = 0;
+		bool hasband = false;
+		bool exclude_nodata_value = true;
+		bool nocolumnx = true;
+		bool norowy = true;
 		int bounds[4] = {0};
-		int pixcount = 0;
-		double value = 0;
-		bool isnodata = false;
+		size_t pixcount = 0;
+		size_t capacity = 0;
 
-		LWPOLY *poly;
-
-		POSTGIS_RT_DEBUG(3, "RASTER_getPixelPolygons first call");
+		POSTGIS_RT_DEBUGF(3, "%s first call", fn_name);
 
 		/* create a function context for cross-call persistence */
 		funcctx = SRF_FIRSTCALL_INIT();
@@ -610,34 +629,34 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 		/* switch to memory context appropriate for multiple function calls */
 		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
-		if (PG_ARGISNULL(0)) {
+		if (PG_ARGISNULL(0))
+		{
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
-		pgraster = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+		pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
 
 		/* band */
-		if (PG_ARGISNULL(1))
-			hasband = FALSE;
-		else {
+		if (!PG_ARGISNULL(1))
+		{
 			nband = PG_GETARG_INT32(1);
-			hasband = TRUE;
+			hasband = true;
 		}
 
 		/* column */
-		if (PG_ARGISNULL(2))
-			nocolumnx = TRUE;
-		else {
+		if (!PG_ARGISNULL(2))
+		{
 			bounds[0] = PG_GETARG_INT32(2);
 			bounds[1] = bounds[0];
+			nocolumnx = false;
 		}
 
 		/* row */
-		if (PG_ARGISNULL(3))
-			norowy = TRUE;
-		else {
+		if (!PG_ARGISNULL(3))
+		{
 			bounds[2] = PG_GETARG_INT32(3);
 			bounds[3] = bounds[2];
+			norowy = false;
 		}
 
 		/* exclude NODATA */
@@ -645,132 +664,139 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 			exclude_nodata_value = PG_GETARG_BOOL(4);
 
 		raster = rt_raster_deserialize(pgraster, FALSE);
-		if (!raster) {
+		if (!raster)
+		{
 			PG_FREE_IF_COPY(pgraster, 0);
-			ereport(ERROR, (
-				errcode(ERRCODE_OUT_OF_MEMORY),
-				errmsg("Could not deserialize raster")
-			));
+			ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("Could not deserialize raster")));
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
 
 		/* raster empty, return empty set */
-		if (rt_raster_is_empty(raster)) {
+		if (rt_raster_is_empty(raster))
+		{
 			elog(NOTICE, "Raster is empty. Returning empty set");
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
+			cleanup_pixel_state(fcinfo, NULL, 0, NULL, raster, pgraster);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
 		}
 
 		/* band specified, load band and info */
-		if (hasband) {
+		if (hasband)
+		{
 			numbands = rt_raster_get_num_bands(raster);
 			POSTGIS_RT_DEBUGF(3, "band %d", nband);
 			POSTGIS_RT_DEBUGF(3, "# of bands %d", numbands);
 
-			if (nband < 1 || nband > numbands) {
+			if (nband < 1 || nband > numbands)
+			{
 				elog(NOTICE, "Invalid band index (must use 1-based). Returning empty set");
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
+				cleanup_pixel_state(fcinfo, NULL, 0, NULL, raster, pgraster);
 				MemoryContextSwitchTo(oldcontext);
 				SRF_RETURN_DONE(funcctx);
 			}
 
 			band = rt_raster_get_band(raster, nband - 1);
-			if (!band) {
+			if (!band)
+			{
 				elog(NOTICE, "Could not find band at index %d. Returning empty set", nband);
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
+				cleanup_pixel_state(fcinfo, NULL, 0, NULL, raster, pgraster);
 				MemoryContextSwitchTo(oldcontext);
 				SRF_RETURN_DONE(funcctx);
 			}
 
 			if (!rt_band_get_hasnodata_flag(band))
-				exclude_nodata_value = FALSE;
+				exclude_nodata_value = false;
 		}
 
 		/* set bounds if columnx, rowy not set */
-		if (nocolumnx) {
+		if (nocolumnx)
+		{
 			bounds[0] = 1;
 			bounds[1] = rt_raster_get_width(raster);
 		}
-		if (norowy) {
+		if (norowy)
+		{
 			bounds[2] = 1;
 			bounds[3] = rt_raster_get_height(raster);
 		}
-		POSTGIS_RT_DEBUGF(3, "bounds (min x, max x, min y, max y) = (%d, %d, %d, %d)",
-			bounds[0], bounds[1], bounds[2], bounds[3]);
+		POSTGIS_RT_DEBUGF(3,
+				  "bounds (min x, max x, min y, max y) = (%d, %d, %d, %d)",
+				  bounds[0],
+				  bounds[1],
+				  bounds[2],
+				  bounds[3]);
 
-		/* rowy */
-		pixcount = 0;
-		for (y = bounds[2]; y <= bounds[3]; y++) {
-			/* columnx */
-			for (x = bounds[0]; x <= bounds[1]; x++) {
+		/* 64 bit so that x++ past a bounds of INT_MAX cannot wrap and loop forever */
+		for (int64 y = bounds[2]; y <= bounds[3]; y++)
+		{
+			for (int64 x = bounds[0]; x <= bounds[1]; x++)
+			{
+				double value = 0;
+				bool isnodata = true;
+				LWGEOM *geom;
 
 				CHECK_FOR_INTERRUPTS();
 
-				value = 0;
-				isnodata = TRUE;
-
-				if (hasband) {
+				if (hasband)
+				{
 					if (!rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata))
 					{
-
-						for (i = 0; i < pixcount; i++)
-							lwgeom_free(pix[i].geom);
-						if (pixcount) pfree(pix);
-
-						rt_band_destroy(band);
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 0);
-
+						cleanup_pixel_state(fcinfo, pix, pixcount, band, raster, pgraster);
 						MemoryContextSwitchTo(oldcontext);
-						elog(ERROR, "RASTER_getPixelPolygons: Could not get pixel value");
+						elog(ERROR, "%s: Could not get pixel value", fn_name);
 						SRF_RETURN_DONE(funcctx);
 					}
 
 					/* don't continue if pixel is NODATA and to exclude NODATA */
-					if (isnodata && exclude_nodata_value) {
-						POSTGIS_RT_DEBUG(5, "pixel value is NODATA and exclude_nodata_value = TRUE");
+					if (isnodata && exclude_nodata_value)
+					{
+						POSTGIS_RT_DEBUG(
+						    5, "pixel value is NODATA and exclude_nodata_value = TRUE");
 						continue;
 					}
 				}
 
 				/* geometry */
-				poly = rt_raster_pixel_as_polygon(raster, (int)(x - 1), (int)(y - 1));
-				if (!poly) {
-					for (i = 0; i < pixcount; i++)
-						lwgeom_free(pix[i].geom);
-					if (pixcount) pfree(pix);
-
-					if (hasband) rt_band_destroy(band);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-
+				geom = (kind == RT_PIXEL_GEOM_POLYGON)
+					   ? (LWGEOM *)rt_raster_pixel_as_polygon(raster, (int)(x - 1), (int)(y - 1))
+					   : (LWGEOM *)rt_raster_pixel_as_centroid_point(
+						 raster, (int)(x - 1), (int)(y - 1));
+				if (!geom)
+				{
+					cleanup_pixel_state(fcinfo, pix, pixcount, band, raster, pgraster);
 					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_getPixelPolygons: Could not get pixel polygon");
+					elog(ERROR,
+					     "%s: Could not get pixel %s",
+					     fn_name,
+					     kind == RT_PIXEL_GEOM_POLYGON ? "polygon" : "centroid");
 					SRF_RETURN_DONE(funcctx);
 				}
 
-				if (!pixcount)
-					pix = palloc(sizeof(struct rt_pixel_t) * (pixcount + 1));
-				else
-					pix = repalloc(pix, sizeof(struct rt_pixel_t) * (pixcount + 1));
-				if (pix == NULL) {
-
-					lwpoly_free(poly);
-					if (hasband) rt_band_destroy(band);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_getPixelPolygons: Could not allocate memory for storing pixel polygons");
-					SRF_RETURN_DONE(funcctx);
+				if (pixcount == capacity)
+				{
+					size_t max_cap = MaxAllocSize / sizeof(struct rt_pixel_t);
+					size_t new_cap =
+					    capacity ? (capacity > max_cap / 2 ? max_cap : capacity * 2) : 16;
+					if (new_cap > max_cap)
+						new_cap = max_cap;
+					if (new_cap <= pixcount)
+					{
+						lwgeom_free(geom);
+						cleanup_pixel_state(fcinfo, pix, pixcount, band, raster, pgraster);
+						MemoryContextSwitchTo(oldcontext);
+						elog(ERROR,
+						     "%s: Could not allocate memory for storing %s",
+						     fn_name,
+						     kind == RT_PIXEL_GEOM_POLYGON ? "pixel polygons"
+										   : "pixel centroids");
+						SRF_RETURN_DONE(funcctx);
+					}
+					pix = capacity ? repalloc(pix, sizeof(struct rt_pixel_t) * new_cap)
+						       : palloc(sizeof(struct rt_pixel_t) * new_cap);
+					capacity = new_cap;
 				}
-				pix[pixcount].geom = (LWGEOM *) poly;
-				POSTGIS_RT_DEBUGF(5, "poly @ %p", poly);
+				pix[pixcount].geom = geom;
 				POSTGIS_RT_DEBUGF(5, "geom @ %p", pix[pixcount].geom);
 
 				/* x, y */
@@ -781,26 +807,20 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 				pix[pixcount].value = value;
 
 				/* NODATA */
-				if (hasband) {
-					if (exclude_nodata_value)
-						pix[pixcount].nodata = isnodata;
-					else
-						pix[pixcount].nodata = FALSE;
-				}
-				else {
-					pix[pixcount].nodata = isnodata;
-				}
+				pix[pixcount].nodata = hasband ? (exclude_nodata_value ? isnodata : false) : isnodata;
 
 				pixcount++;
 			}
 		}
 
-		if (hasband) rt_band_destroy(band);
+		if (band)
+			rt_band_destroy(band);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
 
 		/* shortcut if no pixcount */
-		if (pixcount < 1) {
+		if (pixcount < 1)
+		{
 			elog(NOTICE, "No pixels found for band %d", nband);
 			MemoryContextSwitchTo(oldcontext);
 			SRF_RETURN_DONE(funcctx);
@@ -811,14 +831,14 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 
 		/* total number of tuples to be returned */
 		funcctx->max_calls = pixcount;
-		POSTGIS_RT_DEBUGF(3, "pixcount = %d", pixcount);
+		POSTGIS_RT_DEBUGF(3, "pixcount = %zu", pixcount);
 
 		/* Build a tuple descriptor for our result type */
-		if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE) {
-			ereport(ERROR, (
-				errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-				errmsg("function returning record called in context that cannot accept type record")
-			));
+		if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+		{
+			ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("function returning record called in context that cannot accept type record")));
 		}
 
 		BlessTupleDesc(tupdesc);
@@ -836,7 +856,8 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 	pix2 = funcctx->user_fctx;
 
 	/* do when there is more left to send */
-	if (call_cntr < max_calls) {
+	if (call_cntr < max_calls)
+	{
 		Datum values[VALUES_LENGTH];
 		bool nulls[VALUES_LENGTH];
 		HeapTuple tuple;
@@ -845,7 +866,7 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 		GSERIALIZED *gser = NULL;
 		size_t gser_size = 0;
 
-		POSTGIS_RT_DEBUGF(3, "call number %d", call_cntr);
+		POSTGIS_RT_DEBUGF(3, "call number %llu", (unsigned long long)call_cntr);
 
 		memset(nulls, FALSE, sizeof(bool) * VALUES_LENGTH);
 
@@ -870,334 +891,27 @@ Datum RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
 		SRF_RETURN_NEXT(funcctx, result);
 	}
 	/* do when there is no more left */
-	else {
+	else
+	{
 		pfree(pix2);
 		SRF_RETURN_DONE(funcctx);
 	}
 }
 
-#undef VALUES_LENGTH
-#define VALUES_LENGTH 4
+/**
+ * Return the geographical shape of all pixels
+ */
+PG_FUNCTION_INFO_V1(RASTER_getPixelPolygons);
+Datum
+RASTER_getPixelPolygons(PG_FUNCTION_ARGS)
+{ return raster_get_pixel_geoms(fcinfo, RT_PIXEL_GEOM_POLYGON, "RASTER_getPixelPolygons"); }
 
 /**
  * Return centroid points of all pixels
  */
 PG_FUNCTION_INFO_V1(RASTER_getPixelCentroids);
 Datum RASTER_getPixelCentroids(PG_FUNCTION_ARGS)
-{
-	FuncCallContext *funcctx;
-	TupleDesc tupdesc;
-	rt_pixel pix = NULL;
-	rt_pixel pix2;
-	int call_cntr;
-	int max_calls;
-	int i = 0;
-
-	if (SRF_IS_FIRSTCALL()) {
-		MemoryContext oldcontext;
-		rt_pgraster *pgraster = NULL;
-		rt_raster raster = NULL;
-		rt_band band = NULL;
-		int nband = 1;
-		int numbands;
-		bool hasband = FALSE;
-		bool exclude_nodata_value = TRUE;
-		bool nocolumnx = TRUE;
-		bool norowy = TRUE;
-		/* 64 bit so that x++ past a bounds of INT_MAX cannot wrap and loop forever */
-		int64 x = 0;
-		int64 y = 0;
-		int bounds[4] = {0};
-		int pixcount = 0;
-		double value = 0;
-		bool isnodata = false;
-
-		LWPOINT* point = NULL;
-
-		POSTGIS_RT_DEBUG(3, "RASTER_getPixelCentroids first call");
-
-		/* create a function context for cross-call persistence */
-		funcctx = SRF_FIRSTCALL_INIT();
-
-		/* switch to memory context appropriate for multiple function calls */
-		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
-
-		/* raster */
-		if (PG_ARGISNULL(0)) {
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-		pgraster = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
-
-		/* band */
-		if (!PG_ARGISNULL(1)) {
-			nband = PG_GETARG_INT32(1);
-			hasband = TRUE;
-		}
-
-		/* column */
-		if (!PG_ARGISNULL(2)) {
-			bounds[0] = PG_GETARG_INT32(2);
-			bounds[1] = bounds[0];
-			nocolumnx = FALSE;
-		}
-
-		/* row */
-		if (!PG_ARGISNULL(3)) {
-			bounds[2] = PG_GETARG_INT32(3);
-			bounds[3] = bounds[2];
-			norowy = FALSE;
-		}
-
-		/* exclude NODATA */
-		if (!PG_ARGISNULL(4))
-			exclude_nodata_value = PG_GETARG_BOOL(4);
-
-		/* deserialize raster */
-		raster = rt_raster_deserialize(pgraster, FALSE);
-		if (!raster) {
-			PG_FREE_IF_COPY(pgraster, 0);
-			ereport(ERROR, (
-				errcode(ERRCODE_OUT_OF_MEMORY),
-				errmsg("Could not deserialize raster")
-			));
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		/* raster empty, return empty set */
-		if (rt_raster_is_empty(raster)) {
-			elog(NOTICE, "Raster is empty. Returning empty set");
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		/* band specified, load band and info */
-		if (hasband) {
-			numbands = rt_raster_get_num_bands(raster);
-			POSTGIS_RT_DEBUGF(3, "band %d", nband);
-			POSTGIS_RT_DEBUGF(3, "# of bands %d", numbands);
-
-			/* check band index */
-			if (nband < 1 || nband > numbands) {
-				elog(NOTICE, "Invalid band index (must use 1-based). Returning empty set");
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
-				MemoryContextSwitchTo(oldcontext);
-				SRF_RETURN_DONE(funcctx);
-			}
-
-			/* get band */
-			band = rt_raster_get_band(raster, nband - 1);
-			if (!band) {
-				elog(NOTICE, "Could not find band at index %d. Returning empty set", nband);
-
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
-
-				MemoryContextSwitchTo(oldcontext);
-				SRF_RETURN_DONE(funcctx);
-			}
-
-			if (!rt_band_get_hasnodata_flag(band))
-				exclude_nodata_value = FALSE;
-		}
-
-		/* set bounds if columnx, rowy not set */
-		if (nocolumnx) {
-			bounds[0] = 1;
-			bounds[1] = rt_raster_get_width(raster);
-		}
-		if (norowy) {
-			bounds[2] = 1;
-			bounds[3] = rt_raster_get_height(raster);
-		}
-		POSTGIS_RT_DEBUGF(3, "bounds (min x, max x, min y, max y) = (%d, %d, %d, %d)",
-			bounds[0], bounds[1], bounds[2], bounds[3]);
-
-		/* rowy */
-		pixcount = 0;
-		for (y = bounds[2]; y <= bounds[3]; y++) {
-			/* columnx */
-			for (x = bounds[0]; x <= bounds[1]; x++) {
-
-				CHECK_FOR_INTERRUPTS();
-
-				value = 0;
-				isnodata = TRUE;
-
-				if (hasband) {
-					if (!rt_band_get_pixel(band, (int)(x - 1), (int)(y - 1), &value, &isnodata))
-					{
-						/* free already created centroid points */
-						for (i = 0; i < pixcount; i++)
-							lwgeom_free(pix[i].geom);
-						if (pixcount) pfree(pix);
-
-						rt_band_destroy(band);
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 0);
-
-						MemoryContextSwitchTo(oldcontext);
-						elog(ERROR, "RASTER_getPixelCentroids: Could not get pixel value");
-						SRF_RETURN_DONE(funcctx);
-					}
-
-					/* don't continue if pixel is NODATA and to exclude NODATA */
-					if (isnodata && exclude_nodata_value) {
-						POSTGIS_RT_DEBUG(5, "pixel value is NODATA and exclude_nodata_value = TRUE");
-						continue;
-					}
-				}
-
-				/* geometry */
-				point = rt_raster_pixel_as_centroid_point(raster, (int)(x - 1), (int)(y - 1));
-				if (!point) {
-					/*  free already created centroid points */
-					for (i = 0; i < pixcount; i++)
-						lwgeom_free(pix[i].geom);
-					if (pixcount) pfree(pix);
-
-					if (hasband) rt_band_destroy(band);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_getPixelCentroids: Could not get pixel centroid");
-					SRF_RETURN_DONE(funcctx);
-				}
-
-				/* allocate space for new point */
-				if (!pixcount) {
-					pix = palloc(sizeof(struct rt_pixel_t) * (pixcount + 1));
-				}
-				else {
-					pix = repalloc(pix, sizeof(struct rt_pixel_t) * (pixcount + 1));
-				}
-				if (pix == NULL) {
-					lwpoint_free(point);
-
-					if (hasband) rt_band_destroy(band);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_getPixelCentroids: Could not allocate memory for storing pixel centroids");
-					SRF_RETURN_DONE(funcctx);
-				}
-
-				/* set pixel geometry */
-				pix[pixcount].geom = (LWGEOM *) point;
-				POSTGIS_RT_DEBUGF(5, "point @ %p", point);
-				POSTGIS_RT_DEBUGF(5, "geom @ %p", pix[pixcount].geom);
-
-				/* set pixel coordinates */
-				pix[pixcount].x = (int)x;
-				pix[pixcount].y = (int)y;
-
-				/* set pixel value */
-				pix[pixcount].value = value;
-
-				/* NODATA */
-				if (hasband) {
-					if (exclude_nodata_value)
-						pix[pixcount].nodata = isnodata;
-					else
-						pix[pixcount].nodata = FALSE;
-				}
-				else {
-					pix[pixcount].nodata = isnodata;
-				}
-
-				/* update pixcount*/
-				pixcount++;
-			}
-		}
-
-		/* cleanup */
-		if (hasband) rt_band_destroy(band);
-		rt_raster_destroy(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-
-		/* shortcut if no pixcount */
-		if (pixcount < 1) {
-			elog(NOTICE, "No pixels found for band %d", nband);
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		/* store pixel data */
-		funcctx->user_fctx = pix;
-
-		/* set total number of tuples to be returned */
-		funcctx->max_calls = pixcount;
-		POSTGIS_RT_DEBUGF(3, "pixcount = %d", pixcount);
-
-		/* build a tuple descriptor for our result type */
-		if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE) {
-			ereport(ERROR, (
-				errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-				errmsg("function returning record called in context that cannot accept type record")
-			));
-		}
-		/* set tuple descriptor */
-		BlessTupleDesc(tupdesc);
-		funcctx->tuple_desc = tupdesc;
-
-		MemoryContextSwitchTo(oldcontext);
-	}
-
-	/* stuff done on every call of the function */
-	funcctx = SRF_PERCALL_SETUP();
-
-	call_cntr = funcctx->call_cntr;
-	max_calls = funcctx->max_calls;
-	tupdesc = funcctx->tuple_desc;
-	pix2 = funcctx->user_fctx;
-
-	/* do when there is more left to send */
-	if (call_cntr < max_calls) {
-		Datum values[VALUES_LENGTH];
-		bool nulls[VALUES_LENGTH];
-		HeapTuple tuple;
-		Datum result;
-
-		GSERIALIZED *gser = NULL;
-		size_t gser_size = 0;
-
-		POSTGIS_RT_DEBUGF(3, "call number %d", call_cntr);
-
-		memset(nulls, FALSE, sizeof(bool) * VALUES_LENGTH);
-
-		/* convert LWGEOM go GSERIALIZED */
-		gser = gserialized_from_lwgeom(pix2[call_cntr].geom, &gser_size);
-		lwgeom_free(pix2[call_cntr].geom); /* free geometry object */
-
-		/* set result tuple data */
-		values[0] = PointerGetDatum(gser);
-		if (pix2[call_cntr].nodata)
-			nulls[1] = TRUE;
-		else
-			values[1] = Float8GetDatum(pix2[call_cntr].value);
-		values[2] = Int32GetDatum(pix2[call_cntr].x);
-		values[3] = Int32GetDatum(pix2[call_cntr].y);
-
-		/* build a tuple */
-		tuple = heap_form_tuple(tupdesc, values, nulls);
-
-		/* make the tuple into a datum */
-		result = HeapTupleGetDatum(tuple);
-
-		SRF_RETURN_NEXT(funcctx, result);
-	}
-	/* do when there is no more left */
-	else {
-		pfree(pix2);
-		SRF_RETURN_DONE(funcctx);
-	}
-}
+{ return raster_get_pixel_geoms(fcinfo, RT_PIXEL_GEOM_CENTROID, "RASTER_getPixelCentroids"); }
 
 /**
  * Get raster band's polygon

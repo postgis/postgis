@@ -590,5 +590,39 @@ SELECT
 
 RESET enable_seqscan;
 DROP FUNCTION raster_intersects_plan_has(text, text);
+
+-- Edge cases for raster-raster ST_Intersects: both NULL positions, no-band, invalid band index, one-sided bands, mixed SRIDs
+SET client_min_messages TO notice;
+WITH r AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0) AS r1,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0) AS r2,
+		ST_MakeEmptyRaster(2, 2, 0, 0, 1) AS noband
+)
+SELECT
+	'3.1',
+	ST_Intersects(NULL::raster, 1, r2, 1),
+	ST_Intersects(r1, 1, NULL::raster, 1),
+	ST_Intersects(noband, 1, r2, 1),
+	ST_Intersects(r1, 1, noband, 1),
+	ST_Intersects(r1, 0, r2, 1),
+	ST_Intersects(r1, 2, r2, 1),
+	ST_Intersects(r1, 1, r2, 0),
+	ST_Intersects(r1, 1, r2, 2),
+	ST_Intersects(r1, 1, r2, NULL),
+	ST_Intersects(r1, NULL, r2, 1)
+FROM r;
+
+DO $$
+DECLARE
+	r1 raster := ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 4326), 1, '8BUI', 1, 0);
+	r2 raster := ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 3857), 1, '8BUI', 1, 0);
+BEGIN
+	PERFORM ST_Intersects(r1, 1, r2, 1);
+EXCEPTION WHEN OTHERS THEN
+	RAISE NOTICE '3.2.intersects: %', SQLERRM;
+END $$;
+SET client_min_messages TO warning;
+
 DROP TABLE IF EXISTS raster_intersects_rast;
 DROP TABLE IF EXISTS raster_intersects_geom;

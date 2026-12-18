@@ -126,8 +126,6 @@ typedef struct raster_loader_config {
 	/* register raster as of out-of-db, 1 = yes, 0 = no (default) */
 	int outdb;
 
-	/* type of operation, (d|a|c|p) */
-	char opt;
 	bool append_band;
 
 	/* raw action options and normalized execution plan */
@@ -153,12 +151,6 @@ typedef struct raster_loader_config {
 
 	/* skip NODATA value check for bands */
 	bool skip_nodataval_check;
-
-	/* endianness of binary output, 0 = XDR, 1 = NDR (default) */
-	int endian;
-
-	/* version of output format */
-	int version;
 
 	/* use a transaction, 0 = no, 1 = yes (default) */
 	int transaction;

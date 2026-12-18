@@ -1410,7 +1410,6 @@ init_config(RTLOADERCFG *config)
 	memset(config->tile_origin, 0, sizeof(double) * 2);
 	config->pad_tile = 0;
 	config->outdb = 0;
-	config->opt = 'c';
 	config->append_band = false;
 	memset(&config->actions, 0, sizeof(config->actions));
 	config->actions.mode = 'c';
@@ -1424,8 +1423,6 @@ init_config(RTLOADERCFG *config)
 	config->hasnodata = 0;
 	config->nodataval = 0;
 	config->skip_nodataval_check = 0;
-	config->endian = 1;
-	config->version = 0;
 	config->transaction = 1;
 	config->copy_statements = 0;
 	config->max_tiles_per_copy = 50;
@@ -1433,7 +1430,7 @@ init_config(RTLOADERCFG *config)
 
 static void rtdealloc_config(RTLOADERCFG *config);
 
-static void
+static _Noreturn void
 exit_config_error(RTLOADERCFG *config)
 {
 	rtdealloc_config(config);
@@ -3765,8 +3762,7 @@ main(int argc, char **argv)
 			if (n < 1)
 			{
 				rterror(_("Could not process -b"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 
 			config->nband_count = 0;
@@ -3794,8 +3790,7 @@ main(int argc, char **argv)
 							rtdealloc(elements[j]);
 						rtdealloc(elements);
 						rtdealloc(t);
-						rtdealloc_config(config);
-						exit(1);
+						exit_config_error(config);
 					}
 				}
 				else
@@ -3812,8 +3807,7 @@ main(int argc, char **argv)
 							rtdealloc(elements[j]);
 						rtdealloc(elements);
 						rtdealloc(t);
-						rtdealloc_config(config);
-						exit(1);
+						exit_config_error(config);
 					}
 					*range = atoi(t);
 				}
@@ -3832,8 +3826,7 @@ main(int argc, char **argv)
 						rtdealloc(elements[j]);
 					rtdealloc(elements);
 					rtdealloc(t);
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 
 				for (l = 0; l < p; l++, m++)
@@ -3857,8 +3850,7 @@ main(int argc, char **argv)
 				if (config->nband[j] < 1)
 				{
 					rterror(_("Band index %d must be greater than 0"), config->nband[j]);
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 			}
 		}
@@ -3877,8 +3869,7 @@ main(int argc, char **argv)
 				if (n != 2)
 				{
 					rterror(_("Could not process -t"));
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 
 				for (j = 0; j < n; j++)
@@ -3897,8 +3888,7 @@ main(int argc, char **argv)
 					if (config->tile_size[j] < 1)
 					{
 						rterror(_("Tile size must be greater than 0x0"));
-						rtdealloc_config(config);
-						exit(1);
+						exit_config_error(config);
 					}
 				}
 			}
@@ -3915,13 +3905,11 @@ main(int argc, char **argv)
 			if (!optarg)
 			{
 				rterror(_("-A/--tile-origin requires a value"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			if (!rtloader_parse_xy(optarg, "xX", config->tile_origin, "-A/--tile-origin"))
 			{
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			config->tile_origin_set = true;
 		}
@@ -3990,8 +3978,7 @@ main(int argc, char **argv)
 			if (config->raster_column == NULL)
 			{
 				rterror(_("Could not allocate memory for storing raster column name"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			strncpy(config->raster_column, optarg, len);
 		}
@@ -4024,8 +4011,7 @@ main(int argc, char **argv)
 			if (config->file_column_name == NULL)
 			{
 				rterror(_("Could not allocate memory for storing filename column name"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			strncpy(config->file_column_name, optarg, len);
 			config->file_column = 1;
@@ -4038,8 +4024,7 @@ main(int argc, char **argv)
 			if (n < 1)
 			{
 				rterror(_("Could not process -l"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 
 			config->overview_count = n;
@@ -4047,8 +4032,7 @@ main(int argc, char **argv)
 			if (config->overview == NULL)
 			{
 				rterror(_("Could not allocate memory for storing overview factors"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			for (j = 0; j < n; j++)
 			{
@@ -4069,8 +4053,7 @@ main(int argc, char **argv)
 						config->overview[j],
 						MINOVFACTOR,
 						MAXOVFACTOR);
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 			}
 		}
@@ -4164,8 +4147,7 @@ main(int argc, char **argv)
 			if (config->tablespace == NULL)
 			{
 				rterror(_("Could not allocate memory for storing tablespace of new table"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			strncpy(config->tablespace, optarg, len);
 		}
@@ -4178,8 +4160,7 @@ main(int argc, char **argv)
 			if (config->idx_tablespace == NULL)
 			{
 				rterror(_("Could not allocate memory for storing tablespace of new indices"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			strncpy(config->idx_tablespace, optarg, len);
 		}
@@ -4205,10 +4186,8 @@ main(int argc, char **argv)
 			{
 				rterror(_(
 				    "Endian value must be 0 (XDR) or 1 (NDR); only NDR output is supported at this time"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
-			config->endian = 1;
 		}
 		/* version */
 		else if (option_matches(argv[argit], "-V", "--wkb-version") &&
@@ -4219,10 +4198,8 @@ main(int argc, char **argv)
 			if (*optarg == '\0' || *endptr != '\0' || version != 0)
 			{
 				rterror(_("Only WKB version 0 is supported at this time"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
-			config->version = 0;
 		}
 		/* transaction */
 		else if (CSEQUAL(argv[argit], "-e"))
@@ -4236,8 +4213,7 @@ main(int argc, char **argv)
 		else if (CSEQUAL(argv[argit], "--transaction"))
 		{
 			rterror(_("--transaction is the default; omit -e/--no-transaction instead"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		/* COPY statements */
 		else if (option_matches(argv[argit], "-Y", "--copy"))
@@ -4251,8 +4227,7 @@ main(int argc, char **argv)
 				if (*optarg == '\0' || *endptr != '\0' || max_tiles_per_copy < 1)
 				{
 					rterror(_("--copy row limit must be greater than 0"));
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 				config->max_tiles_per_copy = (int)max_tiles_per_copy;
 			}
@@ -4310,8 +4285,7 @@ main(int argc, char **argv)
 			{
 				config->rt_file_count = 0;
 				rterror(_("Could not allocate memory for storing raster files"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 
 			len = strlen(argv[argit]) + 1;
@@ -4319,8 +4293,7 @@ main(int argc, char **argv)
 			if (config->rt_file[config->rt_file_count - 1] == NULL)
 			{
 				rterror(_("Could not allocate memory for storing raster filename"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 			strncpy(config->rt_file[config->rt_file_count - 1], argv[argit], len);
 		}
@@ -4365,14 +4338,12 @@ main(int argc, char **argv)
 		if (config->outdb)
 		{
 			rterror(_("Invalid argument combination - cannot use -A with -R"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		if (!config->tile_size[0] && !config->tile_size[1])
 		{
 			rterror(_("Invalid argument combination - cannot use -A without -t"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 	}
 
@@ -4381,8 +4352,7 @@ main(int argc, char **argv)
 
 	if (!apply_action_presets(config))
 	{
-		rtdealloc_config(config);
-		exit(1);
+		exit_config_error(config);
 	}
 
 	if (config->append_band)
@@ -4409,8 +4379,7 @@ main(int argc, char **argv)
 	if (!config->rt_file_count)
 	{
 		rterror(_("No raster provided"));
-		rtdealloc_config(config);
-		exit(1);
+		exit_config_error(config);
 	}
 	/*
 		at least two files, see if last is table
@@ -4433,8 +4402,7 @@ main(int argc, char **argv)
 				if (config->schema == NULL)
 				{
 					rterror(_("Could not allocate memory for storing schema name"));
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 				snprintf(config->schema,
 					 ptr - config->rt_file[config->rt_file_count - 1] + 1,
@@ -4448,8 +4416,7 @@ main(int argc, char **argv)
 				if (config->table == NULL)
 				{
 					rterror(_("Could not allocate memory for storing table name"));
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 				snprintf(config->table,
 					 strlen(config->rt_file[config->rt_file_count - 1]) - strlen(config->schema),
@@ -4466,8 +4433,7 @@ main(int argc, char **argv)
 				if (config->table == NULL)
 				{
 					rterror(_("Could not allocate memory for storing table name"));
-					rtdealloc_config(config);
-					exit(1);
+					exit_config_error(config);
 				}
 				strncpy(config->table, config->rt_file[config->rt_file_count - 1], len);
 			}
@@ -4478,8 +4444,7 @@ main(int argc, char **argv)
 			{
 				config->rt_file_count = 0;
 				rterror(_("Could not reallocate the memory holding raster names"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 		}
 	}
@@ -4502,8 +4467,7 @@ main(int argc, char **argv)
 		if (drv == NULL)
 		{
 			rterror(_("Unable to read raster file: %s"), config->rt_file[i]);
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 	}
 
@@ -4512,8 +4476,7 @@ main(int argc, char **argv)
 	if (!config->rt_filename)
 	{
 		rterror(_("Could not allocate memory for cleaned raster filenames"));
-		rtdealloc_config(config);
-		exit(1);
+		exit_config_error(config);
 	}
 	memset(config->rt_filename, 0, sizeof(*config->rt_filename) * config->rt_file_count);
 	for (uint32_t j = 0; j < config->rt_file_count; j++)
@@ -4525,8 +4488,7 @@ main(int argc, char **argv)
 		if (!config->rt_filename[j])
 		{
 			rterror(_("Could not allocate memory for cleaned raster filename"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		memcpy(config->rt_filename[j], base, len);
 	}
@@ -4550,8 +4512,7 @@ main(int argc, char **argv)
 		if (file == NULL)
 		{
 			rterror(_("Could not allocate memory for proxy table name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		strcpy(file, config->rt_filename[0]);
 
@@ -4568,8 +4529,7 @@ main(int argc, char **argv)
 		if (config->table == NULL)
 		{
 			rterror(_("Could not allocate memory for proxy table name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		strcpy(config->table, file);
 		rtdealloc(file);
@@ -4582,8 +4542,7 @@ main(int argc, char **argv)
 		if (config->raster_column == NULL)
 		{
 			rterror(_("Could not allocate memory for default raster column name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		strcpy(config->raster_column, "rast");
 	}
@@ -4595,8 +4554,7 @@ main(int argc, char **argv)
 		if (config->file_column_name == NULL)
 		{
 			rterror(_("Could not allocate memory for default filename column name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 		strcpy(config->file_column_name, "filename");
 	}
@@ -4639,8 +4597,7 @@ main(int argc, char **argv)
 		if (config->overview_table == NULL)
 		{
 			rterror(_("Could not allocate memory for overview table names"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		for (i = 0; i < config->overview_count; i++)
@@ -4650,8 +4607,7 @@ main(int argc, char **argv)
 			if (config->overview_table[i] == NULL)
 			{
 				rterror(_("Could not allocate memory for overview table name"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 		}
 	}
@@ -4726,8 +4682,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting schema name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->schema);
@@ -4739,8 +4694,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting table name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->table);
@@ -4752,8 +4706,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting raster column name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->raster_column);
@@ -4765,8 +4718,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting raster column name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->file_column_name);
@@ -4778,8 +4730,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting tablespace name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->tablespace);
@@ -4791,8 +4742,7 @@ main(int argc, char **argv)
 		if (tmp == NULL)
 		{
 			rterror(_("Could not allocate memory for quoting index tablespace name"));
-			rtdealloc_config(config);
-			exit(1);
+			exit_config_error(config);
 		}
 
 		rtdealloc(config->idx_tablespace);
@@ -4806,8 +4756,7 @@ main(int argc, char **argv)
 			if (tmp == NULL)
 			{
 				rterror(_("Could not allocate memory for quoting overview table name"));
-				rtdealloc_config(config);
-				exit(1);
+				exit_config_error(config);
 			}
 
 			rtdealloc(config->overview_table[i]);
@@ -4824,8 +4773,7 @@ main(int argc, char **argv)
 	if (buffer == NULL)
 	{
 		rterror(_("Could not allocate memory for output string buffer"));
-		rtdealloc_config(config);
-		exit(1);
+		exit_config_error(config);
 	}
 	init_stringbuffer(buffer);
 
@@ -4834,8 +4782,7 @@ main(int argc, char **argv)
 	{
 		rterror(_("Unable to process rasters"));
 		rtdealloc_stringbuffer(buffer, 1);
-		rtdealloc_config(config);
-		exit(1);
+		exit_config_error(config);
 	}
 
 	flush_stringbuffer(buffer);

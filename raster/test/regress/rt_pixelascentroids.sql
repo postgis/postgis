@@ -73,5 +73,31 @@ INSERT INTO raster_pixelascentroids VALUES(
 		1, '32BUI', 0, 0));
 SELECT x, y, ST_AsText(geom) FROM raster_pixelascentroids, lateral ST_PixelAsCentroids(rast, 1, FALSE) foo;
 
+-- Single-cell bounds with null band and valid/NODATA band cells
+SELECT 'single-null-band', x, y, val IS NULL, ST_AsText(geom)
+FROM raster_pixelascentroids, LATERAL _ST_PixelAsCentroids(rast, NULL, 2, 3);
+SELECT 'single-band-incl-nodata', x, y, val, ST_AsText(geom)
+FROM raster_pixelascentroids, LATERAL _ST_PixelAsCentroids(rast, 1, 1, 1, FALSE);
+SELECT 'single-band-excl-nodata', count(*)
+FROM raster_pixelascentroids, LATERAL _ST_PixelAsCentroids(rast, 1, 1, 1, TRUE);
+
+-- Sparse NODATA and multi-doubling capacity growth (20x20), plus all-NODATA empty result
+WITH sparse AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(20, 20, 0, 0, 1), '8BUI'::text, 0, 0), 1, 1, 1, 5),
+			1, 10, 10, 7
+		),
+		1, 20, 20, 9
+	) AS r
+),
+all_nodata AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1), '8BUI'::text, 0, 0) AS r
+)
+SELECT 'sparse-excl', count(*), sum(val) FROM sparse, LATERAL ST_PixelAsCentroids(r, 1, TRUE)
+UNION ALL
+SELECT 'sparse-incl', count(*), sum(val) FROM sparse, LATERAL ST_PixelAsCentroids(r, 1, FALSE)
+UNION ALL
+SELECT 'all-nodata', count(*), sum(val) FROM all_nodata, LATERAL ST_PixelAsCentroids(r, 1, TRUE);
 
 DROP TABLE IF EXISTS raster_pixelascentroids;

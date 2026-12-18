@@ -4547,7 +4547,7 @@ CREATE OR REPLACE FUNCTION st_hillshade(
 		-- get properties
 		_pixwidth := @extschema@.ST_PixelWidth(_rast);
 		_pixheight := @extschema@.ST_PixelHeight(_rast);
-		SELECT width, height, scalex INTO _width, _height FROM @extschema@.ST_Metadata(_rast);
+		SELECT width, height INTO _width, _height FROM @extschema@.ST_Metadata(_rast);
 
 		RETURN @extschema@.ST_MapAlgebra(
 			ARRAY[ROW(_rast, _nband)]::@extschema@.rastbandarg[],
@@ -4674,10 +4674,6 @@ CREATE OR REPLACE FUNCTION st_tpi(
 		_rast @extschema@.raster;
 		_nband integer;
 		_pixtype text;
-		_pixwidth double precision;
-		_pixheight double precision;
-		_width integer;
-		_height integer;
 		_customextent @extschema@.raster;
 		_extenttype text;
 	BEGIN
@@ -4703,11 +4699,6 @@ CREATE OR REPLACE FUNCTION st_tpi(
 			_nband := nband;
 			_pixtype := pixeltype;
 		END IF;
-
-		-- get properties
-		_pixwidth := @extschema@.ST_PixelWidth(_rast);
-		_pixheight := @extschema@.ST_PixelHeight(_rast);
-		SELECT width, height INTO _width, _height FROM @extschema@.ST_Metadata(_rast);
 
 		RETURN @extschema@.ST_MapAlgebra(
 			ARRAY[ROW(_rast, _nband)]::rastbandarg[],
@@ -4810,10 +4801,6 @@ CREATE OR REPLACE FUNCTION st_roughness(
 		_rast @extschema@.raster;
 		_nband integer;
 		_pixtype text;
-		_pixwidth double precision;
-		_pixheight double precision;
-		_width integer;
-		_height integer;
 		_customextent @extschema@.raster;
 		_extenttype text;
 	BEGIN
@@ -4956,10 +4943,6 @@ CREATE OR REPLACE FUNCTION st_tri(
 		_rast @extschema@.raster;
 		_nband integer;
 		_pixtype text;
-		_pixwidth double precision;
-		_pixheight double precision;
-		_width integer;
-		_height integer;
 		_customextent @extschema@.raster;
 		_extenttype text;
 	BEGIN
@@ -4985,11 +4968,6 @@ CREATE OR REPLACE FUNCTION st_tri(
 			_nband := nband;
 			_pixtype := pixeltype;
 		END IF;
-
-		-- get properties
-		_pixwidth := @extschema@.ST_PixelWidth(_rast);
-		_pixheight := @extschema@.ST_PixelHeight(_rast);
-		SELECT width, height INTO _width, _height FROM @extschema@.ST_Metadata(_rast);
 
 		RETURN @extschema@.ST_MapAlgebra(
 			ARRAY[ROW(_rast, _nband)]::rastbandarg[],

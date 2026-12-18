@@ -24,6 +24,7 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include <math.h>
 
 static void test_raster_wkb(void) {
 	/* will use default allocators and message handlers */
@@ -837,6 +838,134 @@ test_raster_hexwkb_all_byte_values(void)
 	cu_free_raster(raster);
 }
 
+static void
+check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bool check_nan, bool check_neg_zero)
+{
+	rt_raster raster;
+	size_t datasize;
+	void *mem;
+	rt_band band;
+	void *ser;
+	rt_raster from_ser;
+	uint32_t wkbsize = 0;
+	uint8_t *wkb;
+	rt_raster from_wkb;
+	rt_raster copies[2];
+
+	raster = rt_raster_new(2, 1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
+	datasize = (size_t)rt_pixtype_size(pixtype) * 2;
+	mem = rtalloc(datasize);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(mem);
+	memset(mem, 0, datasize);
+
+	band = rt_band_new_inline(2, 1, pixtype, 1, nodataval, mem);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	rt_band_set_ownsdata_flag(band, 1);
+	CU_ASSERT_TRUE(rt_raster_add_band(raster, band, 0) >= 0);
+
+	/* Sub-byte and integer pixel roundtrip sanity */
+	if (pixtype == PT_1BB)
+	{
+		CU_ASSERT_TRUE(rt_band_set_pixel(band, 1, 0, 1, NULL));
+	}
+	else if (pixtype == PT_2BUI)
+	{
+		CU_ASSERT_TRUE(rt_band_set_pixel(band, 1, 0, 3, NULL));
+	}
+	else if (pixtype == PT_4BUI)
+	{
+		CU_ASSERT_TRUE(rt_band_set_pixel(band, 1, 0, 15, NULL));
+	}
+
+	ser = rt_raster_serialize(raster);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ser);
+	from_ser = rt_raster_deserialize(ser, FALSE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(from_ser);
+
+	wkb = rt_raster_to_wkb(raster, FALSE, &wkbsize);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(wkb);
+	from_wkb = rt_raster_from_wkb(wkb, wkbsize);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(from_wkb);
+
+	copies[0] = from_ser;
+	copies[1] = from_wkb;
+	for (uint32_t i = 0; i < 2; i++)
+	{
+		double got = 0.0;
+		rt_band b = rt_raster_get_band(copies[i], 0);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(b);
+		CU_ASSERT_EQUAL(rt_band_get_pixtype(b), pixtype);
+		CU_ASSERT_TRUE(rt_band_get_hasnodata_flag(b));
+		CU_ASSERT_TRUE(rt_band_get_nodata(b, &got));
+		if (check_nan)
+		{
+			CU_ASSERT_TRUE(isnan(got));
+		}
+		else if (check_neg_zero)
+		{
+			uint64_t got_bits = 0;
+			memcpy(&got_bits, &got, sizeof(got_bits));
+			CU_ASSERT_EQUAL(got_bits, UINT64_C(0x8000000000000000));
+		}
+		else
+		{
+			CU_ASSERT_DOUBLE_EQUAL(got, expected, 1e-6);
+		}
+
+		if (pixtype == PT_1BB || pixtype == PT_2BUI || pixtype == PT_4BUI)
+		{
+			double pix = 0.0;
+			bool isnodata = false;
+			double want_pix = (pixtype == PT_1BB) ? 1.0 : ((pixtype == PT_2BUI) ? 3.0 : 15.0);
+			CU_ASSERT_TRUE(rt_band_get_pixel(b, 1, 0, &pix, &isnodata));
+			CU_ASSERT_DOUBLE_EQUAL(pix, want_pix, 0.0);
+		}
+	}
+
+	cu_free_raster(from_wkb);
+	rtdealloc(wkb);
+	cu_free_raster(from_ser);
+	rtdealloc(ser);
+	cu_free_raster(raster);
+}
+
+static void
+test_raster_wkb_and_serialize_nodata(void)
+{
+	static const struct {
+		rt_pixtype pixtype;
+		double nodata;
+	} cases[] = {
+	    {PT_1BB, 1.0},
+	    {PT_2BUI, 2.0},
+	    {PT_4BUI, 9.0},
+	    {PT_8BSI, -42.0},
+	    {PT_8BUI, 200.0},
+	    {PT_16BSI, -12345.0},
+	    {PT_16BUI, 54321.0},
+	    {PT_32BSI, -1234567.0},
+	    {PT_32BUI, 3000000000.0},
+	    {PT_16BF, 1.5},
+	    {PT_32BF, -3.25},
+	    {PT_64BF, 1e-12},
+	};
+	uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
+	double neg_zero = 0.0;
+	memcpy(&neg_zero, &neg_zero_bits, sizeof(neg_zero));
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+		check_nodata_roundtrip(cases[i].pixtype, cases[i].nodata, cases[i].nodata, false, false);
+
+	check_nodata_roundtrip(PT_16BF, NAN, 0.0, true, false);
+	check_nodata_roundtrip(PT_32BF, NAN, 0.0, true, false);
+	check_nodata_roundtrip(PT_64BF, NAN, 0.0, true, false);
+
+	check_nodata_roundtrip(PT_16BF, neg_zero, 0.0, false, true);
+	check_nodata_roundtrip(PT_32BF, neg_zero, 0.0, false, true);
+	check_nodata_roundtrip(PT_64BF, neg_zero, 0.0, false, true);
+}
+
 /* register tests */
 void raster_wkb_suite_setup(void);
 void raster_wkb_suite_setup(void)
@@ -846,5 +975,6 @@ void raster_wkb_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_hexwkb_all_byte_values);
 	PG_ADD_TEST(suite, test_raster_wkb_bad_offline_band);
 	PG_ADD_TEST(suite, test_raster_wkb_offline_roundtrip);
+	PG_ADD_TEST(suite, test_raster_wkb_and_serialize_nodata);
 }
 

@@ -5200,6 +5200,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 		/* split string to its components */
 		/* comma (,) separating rangesets */
 		comma_set = rtpg_strsplit(expr, ",", &comma_n);
+		pfree(expr);
 		if (comma_n < 1)
 		{
 			elog(

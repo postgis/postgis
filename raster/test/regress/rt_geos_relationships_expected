@@ -105,3 +105,22 @@ ERROR:  Tolerance cannot be less than zero
 2.3|0|31||
 2.3|0|32||
 ERROR:  Tolerance cannot be less than zero
+NOTICE:  The first raster provided has no bands
+NOTICE:  The second raster provided has no bands
+NOTICE:  The first raster provided has no bands
+NOTICE:  The second raster provided has no bands
+NOTICE:  The first raster provided has no bands
+NOTICE:  The second raster provided has no bands
+NOTICE:  The first raster provided has no bands
+NOTICE:  Invalid band index (must use 1-based) for the first raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the first raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the second raster. Returning NULL
+NOTICE:  Invalid band index (must use 1-based) for the second raster. Returning NULL
+NOTICE:  The first raster provided has no bands
+NOTICE:  The second raster provided has no bands
+3.1||||||||||||||t|t||||
+ERROR:  Tolerance cannot be less than zero
+NOTICE:  3.2.contains: The two rasters provided have different SRIDs
+NOTICE:  3.2.dwithin: The two rasters provided have different SRIDs
+NOTICE:  Distance cannot be less than zero.  Returning NULL
+NOTICE:  3.2.dwithin.negdist: NULL

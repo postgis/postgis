@@ -1630,41 +1630,8 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, bool *nodata)
 	switch (pixtype)
 	{
 	case PT_1BB:
-#ifdef OPTIMIZE_SPACE
-	{
-		int byteOffset = offset / 8;
-		int bitOffset = offset % 8;
-		data += byteOffset;
-
-		/* Bit to set is bitOffset into data */
-		*value = getBits(data, val, 1, bitOffset);
-		break;
-	}
-#endif
 	case PT_2BUI:
-#ifdef OPTIMIZE_SPACE
-	{
-		int byteOffset = offset / 4;
-		int bitOffset = offset % 4;
-		data += byteOffset;
-
-		/* Bits to set start at bitOffset into data */
-		*value = getBits(data, val, 2, bitOffset);
-		break;
-	}
-#endif
 	case PT_4BUI:
-#ifdef OPTIMIZE_SPACE
-	{
-		int byteOffset = offset / 2;
-		int bitOffset = offset % 2;
-		data += byteOffset;
-
-		/* Bits to set start at bitOffset into data */
-		*value = getBits(data, val, 2, bitOffset);
-		break;
-	}
-#endif
 	case PT_8BSI: {
 		int8_t val = (int8_t)data[offset];
 		*value = val;
