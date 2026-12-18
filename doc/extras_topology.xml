@@ -1206,6 +1206,48 @@ objects. The optional <varname>bbox</varname> limits the area checked.
                         </thead>
                         <tbody>
                             <row>
+                                    <entry>mixed SRIDs</entry>
+                                    <entry/><entry/>
+                                    <entry>Nodes, edges, face bounding boxes or the topology itself have different SRIDs. Validation stops before spatial comparisons.</entry>
+                            </row>
+                            <row>
+                                    <entry>invalid face geometry</entry>
+                                    <entry>Identifier of the face.</entry><entry/>
+                                    <entry>The face geometry is empty, invalid, or not a single polygon.</entry>
+                            </row>
+                            <row>
+                                    <entry>face overlaps face</entry>
+                                    <entry>Identifier of first face.</entry>
+                                    <entry>Identifier of second face.</entry>
+                                    <entry>The faces overlap.</entry>
+                            </row>
+                            <row>
+                                    <entry>face within face</entry>
+                                    <entry>Identifier of the inner face.</entry>
+                                    <entry>Identifier of the outer face.</entry>
+                                    <entry>One face is within another.</entry>
+                            </row>
+                            <row>
+                                    <entry>universal face missing</entry>
+                                    <entry>0</entry><entry/>
+                                    <entry>The universal face row is missing, even when a bounding box is supplied.</entry>
+                            </row>
+                            <row>
+                                    <entry>universal face has shell rings</entry>
+                                    <entry>0</entry><entry/>
+                                    <entry>A counterclockwise ring bounds the universal face on its interior.</entry>
+                            </row>
+                            <row>
+                                    <entry>invalid face</entry>
+                                    <entry>Negative face identifier.</entry><entry/>
+                                    <entry>A face has a negative identifier.</entry>
+                            </row>
+                            <row>
+                                    <entry>invalid node</entry>
+                                    <entry>Identifier of the node.</entry><entry/>
+                                    <entry>The node geometry is empty, invalid, or NULL.</entry>
+                            </row>
+                            <row>
                                     <entry>coincident nodes</entry>
                                     <entry>Identifier of first node.</entry>
                                     <entry>Identifier of second node.</entry>
@@ -1227,7 +1269,7 @@ See <xref linkend="ST_Relate"/>.
                                     <entry>Identifier of the edge.</entry>
                                     <entry/>
                                     <entry>
-An edge geometry is invalid.
+An edge geometry is empty or invalid.
 See <xref linkend="ST_IsValid"/>.
                                     </entry>
                             </row>
@@ -1280,8 +1322,8 @@ Identifier of the orphaned face.
                                     </entry>
                                     <entry/>
                                     <entry>
-No edge reports an existing face on either of its sides
-(left_face, right_face).
+No edge reports this bounded face on either side. This diagnostic
+also accounts for its empty geometry.
                                     </entry>
                             </row>
                             <row>
@@ -1361,7 +1403,7 @@ Signed id of the edge which should be indicated as the next right edge.
                                     </entry>
                                     <entry>
 The edge indicated as the next edge encountered walking on the right
-side of an edge is wrong.
+side of an edge is wrong, or its cached absolute identifier does not match.
                                     </entry>
                             </row>
                             <row>
@@ -1374,7 +1416,7 @@ Signed id of the edge which should be indicated as the next left edge.
                                     </entry>
                                     <entry>
 The edge indicated as the next edge encountered walking on the
-left side of an edge is wrong.
+left side of an edge is wrong, or its cached absolute identifier does not match.
                                     </entry>
                             </row>
                             <row>
@@ -1467,9 +1509,22 @@ face without edges |   1 |
 			<refsection>
 				<title>Description</title>
 
-				<para>Provides the SQL/MM entrypoint name (ISO/IEC 13249-3 Clause 11.3.19) as a wrapper delegating to <xref linkend="ValidateTopology"/>, optionally limiting the check to the area specified by the <varname>bbox</varname> parameter.</para>
+				<para>This SQL/MM entry point (ISO/IEC 13249-3, Clause 11.3.19)
+				calls <xref linkend="ValidateTopology"/>. It checks for coincident nodes,
+				crossings, non-simple edges, endpoint mismatches and mixed SRIDs.
+				It checks that face 0 exists and that bounded faces have edges and
+				form valid polygons without overlap or containment. An island in a
+				hole of another face is valid.</para>
 
-				<para>It returns the same checks and results as <xref linkend="ValidateTopology"/> (for example, returning zero rows on an empty topology rather than raising an empty-topology exception).</para>
+				<para>PostGIS also checks edge links, ring labels, hole placement,
+				face bounding boxes and node isolation. The optional <varname>bbox</varname>
+				limits spatial checks. The presence of face 0 and consistency of SRIDs
+				are checked across the topology.</para>
+
+				<para>PostGIS returns one <code>(error, id1, id2)</code> row per
+				diagnostic, using its own error messages and <type>bigint</type>
+				identifiers. An empty topology returns zero rows instead of raising
+				the SQL/MM empty-topology exception.</para>
 
 				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
 			</refsection>

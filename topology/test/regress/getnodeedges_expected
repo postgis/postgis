@@ -75,11 +75,13 @@ Topology 'city_data' dropped
 #5722|links|5|2
 srid_empty|gne|1|1
 srid_empty|gne|2|2
+srid_empty|val|invalid edge|2|
 Topology 't_srid_empty' dropped
 3d_empty|gne|1|1
 3d_empty|gne|2|2
 3d_empty|az|1|1|0.000000
 3d_empty|az|2|2|
+3d_empty|val|invalid edge|2|
 Topology 't_3d_empty' dropped
 sort_overflow|{1,2}
 sort_underflow|{1,2}
