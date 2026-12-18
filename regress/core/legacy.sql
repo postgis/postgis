@@ -77,7 +77,7 @@ SELECT 'legacy_minimal_empty_search_path',
 			AND l.lanname = 'sql'
 			AND p.probin IS NULL
 			AND p.prosrc LIKE '%_postgis_deprecate%'
-			AND p.proconfig = ARRAY['search_path=public, pg_catalog, pg_temp']
+			AND p.proconfig = ARRAY['search_path=pg_catalog, public, pg_temp']
 	)
 	AND (
 		SELECT count(*)
@@ -111,7 +111,7 @@ SELECT 'legacy_minimal_later_postgis_schema',
 			AND l.lanname = 'sql'
 			AND p.probin IS NULL
 			AND p.prosrc LIKE '%_postgis_deprecate%'
-			AND p.proconfig = ARRAY['search_path=public, pg_catalog, pg_temp']
+			AND p.proconfig = ARRAY['search_path=pg_catalog, public, pg_temp']
 	)
 	AND (
 		SELECT count(*)
@@ -193,7 +193,7 @@ AND NOT prosecdef
 AND proisstrict
 AND provolatile = 'i'
 AND proconfig = ARRAY[
-	'search_path=public, pg_catalog, pg_temp'
+	'search_path=pg_catalog, public, pg_temp'
 ];
 
 SELECT 'legacy_rewritten_c_aliases', count(*)
@@ -225,7 +225,7 @@ AND NOT prosecdef
 AND proisstrict
 AND provolatile = 'i'
 AND proconfig = ARRAY[
-	'search_path=public, pg_catalog, pg_temp'
+	'search_path=pg_catalog, public, pg_temp'
 ];
 
 SELECT 'Starting up MapServer/Geoserver tests...';
@@ -398,6 +398,8 @@ SELECT 'legacy_retained_export',
     AND public."st_askml_deprecated_by_postgis_3.0.0"(1, 'POINT(1 2)'::public.geometry, 1, '') = 'user kml'
     AND (SELECT proconfig IS NULL FROM pg_catalog.pg_proc WHERE oid =
         'public."st_askml_deprecated_by_postgis_3.0.0"(integer, public.geometry, integer, text)'::regprocedure)
+    AND (SELECT proconfig = ARRAY['search_path=pg_catalog, public, pg_temp'] FROM pg_catalog.pg_proc WHERE oid =
+        'public."st_asgeojson_deprecated_by_postgis_3.0.0"(integer, public.geometry, integer, integer)'::regprocedure)
     AND (SELECT proconfig = ARRAY['search_path=public, legacy_shadow'] FROM pg_catalog.pg_proc WHERE oid =
         'public."st_asgeojson_deprecated_by_postgis_3.0.0"(integer, public.geography, integer, integer)'::regprocedure);
 DROP VIEW pg_temp.legacy_retained_export;
@@ -429,6 +431,32 @@ SELECT 'legacy_versioned_export_strict',
   public.ST_AsGeoJSON(NULL::integer, 'POINT(1 2)'::public.geometry) IS NULL
   AND public.ST_AsKML(2, NULL::public.geography) IS NULL;
 SET search_path TO public, legacy_caller_path;
+
+-- Decoy pg_catalog functions in the PostGIS schema must not hijack
+-- _postgis_deprecate or legacy wrappers.
+CREATE FUNCTION public.split_part(text, text, integer)
+RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'public split_part decoy called';
+END;
+$$;
+DISCARD PLANS;
+SELECT 'legacy_split_part_decoy_wrappers',
+	public.ST_AsGeoJSON(1, 'POINT(1.234 2.345)'::public.geometry, 1, 1) =
+		public.ST_AsGeoJSON('POINT(1.234 2.345)'::public.geometry, 15, 0)
+	AND public.ST_AsGeoJSON(1, 'POINT(1.234 2.345)'::public.geography, 1, 1) =
+		public.ST_AsGeoJSON('POINT(1.234 2.345)'::public.geometry, 1, 1)
+	AND public.ST_AsKML(2, 'SRID=4326;POINT(1.234 2.345)'::public.geometry, 1, 'p') =
+		public.ST_AsKML('SRID=4326;POINT(1.234 2.345)'::public.geometry, 1, 'p')
+	AND public.ST_AsKML(2, 'SRID=4326;POINT(1.234 2.345)'::public.geography, 1, 'p') =
+		public.ST_AsKML('SRID=4326;POINT(1.234 2.345)'::public.geometry, 1, 'p')
+	AND public.AsText(public.ST_Point(1, 2)) = 'POINT(1 2)';
+SET search_path TO public, pg_catalog;
+SELECT 'legacy_split_part_decoy_deprecate',
+	public._postgis_deprecate('legacy_old', 'legacy_new', '3.0.0');
+SET search_path TO public, legacy_caller_path;
+DROP FUNCTION public.split_part(text, text, integer);
 
 PREPARE legacy_prep(text, integer) AS
 	SELECT public.AsText(public.SetSRID(public.GeomFromText($1), $2)),

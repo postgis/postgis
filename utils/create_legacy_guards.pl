@@ -385,6 +385,10 @@ sub is_postgis_cond_sql {
 	return func_match_sql($lc_name, $extra_md5);
 }
 
+sub postgis_schema_expr {
+	return "(pg_catalog.current_schemas(false))[CASE WHEN pg_catalog.current_schema() = 'pg_catalog' THEN 2 ELSE 1 END]";
+}
+
 sub emit_install_guard {
 	my ($kind, $name, $raw_args, $stmt) = @_;
 	my $lc_name = lc($name);
@@ -392,11 +396,15 @@ sub emit_install_guard {
 	my $sig_fmt = sql_quote("%I.$lc_name($arg_types)");
 	my $extra_md5 = ($kind eq 'f') ? extract_stmt_prosrc_md5($stmt) : undef;
 	my $cond = is_postgis_cond_sql($kind, $lc_name, $extra_md5);
+	my $schema_expr = postgis_schema_expr();
 	$stmt =~ s/\s+$//;
+	my ($create_prefix, $stmt_body) = ($stmt =~ /^\s*(CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|AGGREGATE)\s+)(.*)$/is)
+		or die "Unexpected legacy DDL statement in $0: $stmt\n";
+	my $create_prefix_fmt = sql_quote($create_prefix . '%I.');
 	print <<SQL;
 DO \$postgis_legacy\$
 DECLARE
-	postgis_schema name := pg_catalog.current_schema();
+	postgis_schema name := $schema_expr;
 	existing_proc pg_catalog.pg_proc;
 	existing_lang name;
 	is_postgis boolean := false;
@@ -411,8 +419,7 @@ BEGIN
 	ELSE
 $cond	END IF;
 	IF is_postgis THEN
-		EXECUTE \$postgis_legacy_stmt\$
-$stmt
+		EXECUTE pg_catalog.format($create_prefix_fmt, postgis_schema) || \$postgis_legacy_stmt\$$stmt_body
 		\$postgis_legacy_stmt\$;
 	ELSE
 		RAISE NOTICE 'Preserving non-PostGIS object %', existing_proc.oid::pg_catalog.regprocedure;
@@ -428,11 +435,12 @@ sub emit_uninstall_guard {
 	my $arg_types = extract_arg_types($raw_args);
 	my $sig_fmt = sql_quote("%I.$lc_name($arg_types)");
 	my $cond = is_postgis_cond_sql($kind, $lc_name, undef);
+	my $schema_expr = postgis_schema_expr();
 	my $drop_verb = ($kind eq 'a') ? 'DROP AGGREGATE' : 'DROP FUNCTION';
 	print <<SQL;
 DO \$postgis_legacy\$
 DECLARE
-	postgis_schema name := pg_catalog.current_schema();
+	postgis_schema name := $schema_expr;
 	existing_proc pg_catalog.pg_proc;
 	existing_lang name;
 	is_postgis boolean := false;

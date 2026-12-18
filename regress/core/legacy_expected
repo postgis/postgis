@@ -125,6 +125,14 @@ legacy_kml_geometry_defaults|t
 WARNING:  ST_AsKML(integer, geography, integer, text) signature was deprecated in 3.0.0. Please use ST_AsKML(geometry, integer, text)
 legacy_kml_geography_prefix|t
 legacy_versioned_export_strict|t
+WARNING:  ST_AsGeoJSON(integer, geometry, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+WARNING:  ST_AsGeoJSON(integer, geography, integer, integer) signature was deprecated in 3.0.0. Please use ST_AsGeoJSON(geometry, integer, integer)
+WARNING:  ST_AsKML(integer, geometry, integer, text) signature was deprecated in 3.0.0. Please use ST_AsKML(geometry, integer, text)
+WARNING:  ST_AsKML(integer, geography, integer, text) signature was deprecated in 3.0.0. Please use ST_AsKML(geometry, integer, text)
+WARNING:  AsText signature was deprecated in 1.2.3. Please use ST_AsText
+legacy_split_part_decoy_wrappers|t
+WARNING:  legacy_old signature was deprecated in 3.0.0. Please use legacy_new
+legacy_split_part_decoy_deprecate|
 POINT ZM (1 2 3 4)|4326|4
 legacy_search_path|t
 legacy_geometry_fixtures|t
