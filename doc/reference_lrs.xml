@@ -176,7 +176,107 @@ FROM street;
 			<para>
 				<xref linkend="ST_LineInterpolatePoint"/>,
 				<xref linkend="ST_LineInterpolatePoints"/>,
+				<xref linkend="ST_3DLineSubstring"/>,
 				<xref linkend="ST_LineLocatePoint"/>
+			</para>
+		  </refsection>
+		</refentry>
+
+		<refentry xml:id="ST_3DLineSubstring">
+		  <refnamediv>
+			<refname>ST_3DLineSubstring</refname>
+
+			<refpurpose>Returns the part of a 3D line between two fractional locations.</refpurpose>
+		  </refnamediv>
+
+		  <refsynopsisdiv>
+			<funcsynopsis>
+			  <funcprototype>
+				<funcdef>geometry <function>ST_3DLineSubstring</function></funcdef>
+				<paramdef><type>geometry </type> <parameter>a_linestring</parameter></paramdef>
+				<paramdef><type>float8 </type> <parameter>startfraction</parameter></paramdef>
+				<paramdef><type>float8 </type> <parameter>endfraction</parameter></paramdef>
+			  </funcprototype>
+			</funcsynopsis>
+		  </refsynopsisdiv>
+
+		  <refsection>
+			<title>Description</title>
+
+			<para>Extracts a section of a LINESTRING or MULTILINESTRING using
+			fractions of its 3D length. For inputs without Z, it uses 2D length.
+			M values are interpolated at new vertices when present.
+			Both fractions must be finite and in the range [0, 1].
+			The start fraction must be less than or equal to the end fraction.
+			An empty input returns NULL.</para>
+
+			<para>Equal fractions return a POINT. For a MULTILINESTRING,
+			fractions are measured along its members in order, without
+			counting gaps. A cut uses its exact fraction of the total
+			length. New vertex coordinates are rounded to double precision.
+			At an internal member boundary, an equal-fraction slice returns
+			the endpoint of the preceding member with length.
+			Fractions 0 and 1 locate the first and last vertex, respectively.
+			For a multiline with nonzero total length, a range keeps members
+			of zero length in its interior. A full [0, 1] slice also keeps
+			zero-length members at its endpoints. A portion whose coordinates
+			all round to a single position can be returned as a point in a
+			geometry collection.</para>
+
+			<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			<para>&Z_support;</para>
+
+			<important>
+			  <para>Before upgrading to PostGIS 3.8, rename any locally installed
+			  <function>ST_3DLineSubstring(geometry, float8, float8)</function>
+			  that returns <literal>SETOF geometry</literal> and is in the PostGIS
+			  extension schema. PostgreSQL cannot replace it with the new scalar
+			  function.</para>
+			</important>
+
+			<para>Choose an unused name. The example assumes an installation in
+			<literal>public</literal>. Run it as the local function's owner.</para>
+			<programlisting language="sql">ALTER FUNCTION public.ST_3DLineSubstring(public.geometry, float8, float8)
+  RENAME TO local_3dlinesubstring;</programlisting>
+			<para>Existing views that depend on the function keep using it.
+			Update SQL that calls the old set-returning function by name to
+			use the new name.</para>
+		  </refsection>
+
+		  <refsection>
+			<title>Examples</title>
+
+			<para>The first segment rises four units over a horizontal distance
+			of three, so its 3D length is five. The second segment is level
+			and also has length five. Halfway along the 3D line is the bend.
+			Using the 2D length places the midpoint one unit past the bend.</para>
+			<programlisting language="sql">WITH data AS (
+  SELECT 'LINESTRING Z (0 0 0,3 0 4,3 5 4)'::geometry AS geom
+)
+SELECT ST_AsText(ST_3DLineSubstring(geom, 0, 0.5)) AS half_3d,
+       ST_AsText(ST_LineSubstring(geom, 0, 0.5)) AS half_2d
+FROM data;</programlisting>
+<screen role="visual-overlay text-primary">LINESTRING Z (0 0 0,3 0 4) | LINESTRING Z (0 0 0,3 0 4,3 1 4)</screen>
+
+			<para>Compare the 3D lengths of the two slices for the line in the
+			<xref linkend="ST_LineSubstring"/> example.</para>
+			<programlisting language="sql">WITH data AS (
+  SELECT 'LINESTRING Z (0 0 0,0 2 5,0 10 10)'::geometry AS geom
+)
+SELECT round(ST_3DLength(geom)::numeric, 6) AS total,
+       round(ST_3DLength(ST_3DLineSubstring(geom, 0, 0.5))::numeric, 6) AS half_3d,
+       round(ST_3DLength(ST_LineSubstring(geom, 0, 0.5))::numeric, 6) AS half_2d
+FROM data;</programlisting>
+<screen>14.819146 | 7.409573 | 8.922908</screen>
+		  </refsection>
+
+		  <refsection>
+			<title>See Also</title>
+
+			<para>
+				<xref linkend="ST_3DLength"/>,
+				<xref linkend="ST_3DLineInterpolatePoint"/>,
+				<xref linkend="ST_LineSubstring"/>
 			</para>
 		  </refsection>
 		</refentry>
@@ -546,7 +646,7 @@ FROM data;</programlisting>
 		  <refsection>
 			<title>See Also</title>
 
-			<para><xref linkend="ST_Length"/>, <xref linkend="ST_LineExtend"/>, <xref linkend="ST_LineInterpolatePoint"/>, <xref linkend="ST_LineLocatePoint"/>, <xref linkend="ST_LineMerge"/>, <xref linkend="ST_Split"/></para>
+			<para><xref linkend="ST_Length"/>, <xref linkend="ST_3DLineSubstring"/>, <xref linkend="ST_LineExtend"/>, <xref linkend="ST_LineInterpolatePoint"/>, <xref linkend="ST_LineLocatePoint"/>, <xref linkend="ST_LineMerge"/>, <xref linkend="ST_Split"/></para>
 		  </refsection>
 	</refentry>
 

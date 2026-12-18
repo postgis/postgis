@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2001-2005 Refractions Research Inc.
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -690,6 +691,48 @@ LWGEOM_line_substring(PG_FUNCTION_ARGS)
 	lwgeom_free(olwgeom);
 	PG_FREE_IF_COPY(geom, 0);
 	PG_RETURN_POINTER(ret);
+}
+
+Datum ST_3DLineSubstring(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_3DLineSubstring);
+Datum
+ST_3DLineSubstring(PG_FUNCTION_ARGS)
+{
+	double from = PG_GETARG_FLOAT8(1);
+	double to = PG_GETARG_FLOAT8(2);
+	GSERIALIZED *input, *output;
+	LWGEOM *line, *slice;
+	uint8_t type;
+
+	if (!isfinite(from) || from < 0 || from > 1)
+		elog(ERROR, "line_substring: 2nd arg isn't within [0,1]");
+	if (!isfinite(to) || to < 0 || to > 1)
+		elog(ERROR, "line_substring: 3rd arg isn't within [0,1]");
+	if (from > to)
+		elog(ERROR, "line_substring: start fraction must not exceed end fraction");
+
+	input = PG_GETARG_GSERIALIZED_P(0);
+	type = gserialized_get_type(input);
+	if (type != LINETYPE && type != MULTILINETYPE)
+		elog(ERROR, "line_substring: 1st arg isn't a line");
+	if (gserialized_is_empty(input))
+	{
+		PG_FREE_IF_COPY(input, 0);
+		PG_RETURN_NULL();
+	}
+
+	line = lwgeom_from_gserialized(input);
+	slice = lwgeom_substring_3d(line, from, to);
+	if (!slice)
+	{
+		CHECK_FOR_INTERRUPTS();
+		elog(ERROR, "line_substring: could not resolve chainage");
+	}
+	output = geometry_serialize(slice);
+	lwgeom_free(slice);
+	lwgeom_free(line);
+	PG_FREE_IF_COPY(input, 0);
+	PG_RETURN_POINTER(output);
 }
 
 /**********************************************************************

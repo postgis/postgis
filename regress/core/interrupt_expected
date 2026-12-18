@@ -7,3 +7,6 @@ t
 ERROR:  canceling statement due to statement timeout
 geography simplification interrupted on time
 2
+ERROR:  canceling statement due to statement timeout
+3D substring interrupted on time
+LINESTRING Z (0 0 1,0 0 3)
