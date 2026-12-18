@@ -87,16 +87,16 @@ circ_node_leaf_new(const POINTARRAY *pa, int i)
 	if (FP_EQUALS(diameter, 0.0))
 		return NULL;
 
-	/* Allocate */
-	node = lwalloc(sizeof(CIRC_NODE));
-	node->p1 = p1;
-	node->p2 = p2;
-
-	/* Convert ends to X/Y/Z, sum, and normalize to get mid-point */
+	/* Convert ends to X/Y/Z, check antipodal before allocating, sum, and normalize for mid-point */
 	geog2cart(&g1, &q1);
 	geog2cart(&g2, &q2);
 	if (edge_error_if_antipodal(&q1, &q2))
 		return NULL;
+
+	/* Allocate */
+	node = lwalloc(sizeof(CIRC_NODE));
+	node->p1 = p1;
+	node->p2 = p2;
 	vector_sum(&q1, &q2, &c);
 	normalize(&c);
 	cart2geog(&c, &gc);

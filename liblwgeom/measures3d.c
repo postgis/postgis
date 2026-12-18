@@ -227,6 +227,8 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 		lwpoints[1] = lwpoint_make3dz(srid, x2, y2, z2);
 
 		result = (LWGEOM *)lwline_from_ptarray(srid, 2, lwpoints);
+		lwpoint_free(lwpoints[0]);
+		lwpoint_free(lwpoints[1]);
 	}
 
 	return result;

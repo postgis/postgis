@@ -3,10 +3,23 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 import unittest
+
+
+def _find_posix_shell():
+    sh = shutil.which("sh")
+    if not sh:
+        return None
+    sh_dir = Path(sh).resolve().parent
+    for candidate in ("bash", "bash.exe"):
+        bash = sh_dir / candidate
+        if bash.is_file():
+            return str(bash)
+    return sh
 
 
 class FakePostgresTools:
@@ -29,7 +42,7 @@ class FakePostgresTools:
         self._write_fake_commands()
 
     def _write_fake_commands(self):
-        pg_config = """#!/usr/bin/env bash
+        pg_config = """#!/usr/bin/env sh
 set -eu
 
 case "$1" in
@@ -153,8 +166,8 @@ sys.exit(0)
 
     def env(self):
         env = os.environ.copy()
-        env["PATH"] = f"{self.bin_dir}:{env['PATH']}"
-        env["CHECK_ALL_UPGRADES_SHAREDIR"] = str(self.sharedir)
+        env["PATH"] = f"{self.bin_dir}{os.pathsep}{env['PATH']}"
+        env["CHECK_ALL_UPGRADES_SHAREDIR"] = self.sharedir.as_posix()
         env["CHECK_ALL_UPGRADES_PG_VERSION"] = "PostgreSQL 16.2 (Debian)"
         env["CHECK_ALL_UPGRADES_AUTO_VERSION"] = self.current_version
         env["CHECK_ALL_UPGRADES_PSQL_PATH_MAP"] = json.dumps(self.path_map)
@@ -164,6 +177,10 @@ sys.exit(0)
         return env
 
     def run(self, to_version, args=(), extra_env=None):
+        shell = _find_posix_shell()
+        if shell is None:
+            raise unittest.SkipTest("test requires a POSIX shell on PATH")
+
         if self.gmake_log.exists():
             self.gmake_log.unlink()
         if self.psql_log.exists():
@@ -174,7 +191,7 @@ sys.exit(0)
             env.update(extra_env)
 
         return subprocess.run(
-            ["bash", str(self.repo_root / "utils/check_all_upgrades.sh"), *args, to_version],
+            [shell, "utils/check_all_upgrades.sh", *args, to_version],
             cwd=self.repo_root,
             env=env,
             text=True,
