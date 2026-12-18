@@ -354,6 +354,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1507, #444, [liblwgeom] Expose GML, MARC21, and X3D geometry parsers
           and MARC21 writer in liblwgeom (reported by Olivier Courtin;
           fixed by Darafei Praliaskouski)
+ - #3555, GT-1404, [raster] Parallelize ST_Union aggregate across workers
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - GT-1449, ST_ExteriorRing returns MultiPolygon shells as a MultiLineString;
           topology.GetFaceExteriorRing returns all outer rings for a corrupt
           multi-polygon face. After upgrading, reconnect and REINDEX affected

@@ -37,6 +37,7 @@
 #include <funcapi.h>
 #include <miscadmin.h> /* for CHECK_FOR_INTERRUPTS */
 #include <executor/spi.h>
+#include <lib/stringinfo.h>
 #include <nodes/bitmapset.h>
 #include <utils/lsyscache.h>   /* for get_typlenbyvalalign */
 #include <utils/array.h>       /* for ArrayType */
@@ -60,6 +61,9 @@ Datum RASTER_blur(PG_FUNCTION_ARGS);
 
 /* raster union aggregate */
 Datum RASTER_union_transfn(PG_FUNCTION_ARGS);
+Datum RASTER_union_combinefn(PG_FUNCTION_ARGS);
+Datum RASTER_union_serialfn(PG_FUNCTION_ARGS);
+Datum RASTER_union_deserialfn(PG_FUNCTION_ARGS);
 Datum RASTER_union_finalfn(PG_FUNCTION_ARGS);
 
 /* raster clip */
@@ -2144,6 +2148,7 @@ rtpg_union_arg_destroy(rtpg_union_arg arg)
 	{
 		for (uint32_t i = 0; i < arg->numband; i++)
 		{
+			bms_free(arg->bandarg[i].scaled);
 			if (!arg->bandarg[i].numraster)
 				continue;
 
@@ -2175,9 +2180,12 @@ typedef struct {
 	bool missing;
 	bool promote;
 	bool final;
+	bool combine;
 	const Bitmapset *scaled;
+	const Bitmapset *scaled_b;
 	Bitmapset *next_scaled;
 	uint16_t src_width;
+	uint16_t src_width_b;
 	int32_t dst_index;
 } rtpg_union_pixel;
 
@@ -2224,28 +2232,36 @@ enum
 };
 
 static double
-rtpg_union_add(double a, double b, bool *scaled)
+rtpg_union_add(double a, bool scaled_a, double b, bool scaled_b, bool *out_scaled)
 {
 	double sum;
 
-	if (!*scaled)
+	if (!scaled_a && !scaled_b)
 	{
 		sum = a + b;
 		if (!isinf(sum) || !isfinite(a) || !isfinite(b))
+		{
+			*out_scaled = false;
 			return sum;
-		a = ldexp(a, -UNION_SUM_SHIFT);
+		}
+		sum = ldexp(a, -UNION_SUM_SHIFT) + ldexp(b, -UNION_SUM_SHIFT);
 	}
+	else if (scaled_a && !scaled_b)
+		sum = a + ldexp(b, -UNION_SUM_SHIFT);
+	else if (!scaled_a && scaled_b)
+		sum = ldexp(a, -UNION_SUM_SHIFT) + b;
+	else
+		sum = a + b;
 
-	sum = a + ldexp(b, -UNION_SUM_SHIFT);
-	*scaled = isfinite(sum) && fabs(sum) > ldexp(DBL_MAX, -UNION_SUM_SHIFT);
-	return *scaled ? sum : ldexp(sum, UNION_SUM_SHIFT);
+	*out_scaled = isfinite(sum) && fabs(sum) > ldexp(DBL_MAX, -UNION_SUM_SHIFT);
+	return *out_scaled ? sum : ldexp(sum, UNION_SUM_SHIFT);
 }
 
 static int
 rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
 {
 	rtpg_union_pixel *pixel = userarg;
-	bool missing_a, missing_b, scaled;
+	bool missing_a, missing_b, scaled_a, scaled_b, scaled;
 	double a, b;
 
 	if (!arg || arg->rasters != 2 || arg->rows != 1 || arg->columns != 1)
@@ -2263,7 +2279,7 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 
 	if (pixel->type == UT_COUNT)
 	{
-		*value = (missing_a ? 0 : a) + (missing_b ? 0 : 1);
+		*value = (missing_a ? 0 : a) + (missing_b ? 0 : (pixel->combine ? b : 1));
 		return 1;
 	}
 
@@ -2277,12 +2293,21 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 		return 1;
 	}
 
-	scaled = pixel->scaled && !missing_a &&
-		 bms_is_member(arg->src_pixel[0][1] * pixel->src_width + arg->src_pixel[0][0], pixel->scaled);
+	scaled_a = pixel->scaled && !missing_a &&
+		   bms_is_member(arg->src_pixel[0][1] * pixel->src_width + arg->src_pixel[0][0], pixel->scaled);
+	scaled_b = pixel->scaled_b && !missing_b &&
+		   bms_is_member(arg->src_pixel[1][1] * pixel->src_width_b + arg->src_pixel[1][0], pixel->scaled_b);
+	scaled = scaled_a;
 	if (missing_a)
+	{
 		*value = b;
+		scaled = scaled_b;
+	}
 	else if (missing_b)
+	{
 		*value = a;
+		scaled = scaled_a;
+	}
 	else
 	{
 		switch (pixel->type)
@@ -2297,7 +2322,7 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 			*value = float8_max(a, b);
 			break;
 		case UT_SUM:
-			*value = rtpg_union_add(a, b, &scaled);
+			*value = rtpg_union_add(a, scaled_a, b, scaled_b, &scaled);
 			break;
 		case UT_MEAN:
 			*value = b / a;
@@ -2356,12 +2381,15 @@ rtpg_union_iterator(rt_iterator inputs,
 		    bool hasnodata,
 		    double nodataval,
 		    bool *copy_lines,
+		    bool combine,
+		    const Bitmapset *scaled_b,
 		    rt_raster *result)
 {
 	rtpg_union_pixel pixel = {0};
 	bool copy = copy_lines && *copy_lines;
 
 	pixel.type = type;
+	pixel.combine = combine;
 	pixel.final = !copy_lines;
 	pixel.result_pixtype = pixel.final ? band->result_pixtype : pixtype;
 	pixel.hasnodata = hasnodata;
@@ -2369,6 +2397,12 @@ rtpg_union_iterator(rt_iterator inputs,
 	{
 		pixel.scaled = band->scaled;
 		pixel.src_width = rt_raster_get_width(inputs[0].raster);
+		copy = false;
+	}
+	if ((type == UT_SUM || type == UT_MEAN) && scaled_b)
+	{
+		pixel.scaled_b = scaled_b;
+		pixel.src_width_b = rt_raster_get_width(inputs[1].raster);
 		copy = false;
 	}
 
@@ -2502,7 +2536,7 @@ rtpg_union_unionarg_process(rtpg_union_arg arg, ArrayType *array)
 
 	/* prep arg */
 	arg->numband = n;
-	arg->bandarg = palloc(sizeof(struct rtpg_union_band_arg_t) * arg->numband);
+	arg->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * arg->numband);
 	if (arg->bandarg == NULL)
 	{
 		elog(ERROR, "rtpg_union_unionarg_process: Could not allocate memory for band information");
@@ -2605,9 +2639,14 @@ rtpg_union_noarg(rtpg_union_arg arg, rt_raster raster)
 	/* more bands to process */
 	POSTGIS_RT_DEBUG(4, "input raster has more bands, adding more bandargs");
 	if (arg->numband)
+	{
+		uint32_t prev = arg->numband;
 		arg->bandarg = repalloc(arg->bandarg, sizeof(struct rtpg_union_band_arg_t) * numbands);
+		if (arg->bandarg)
+			memset(arg->bandarg + prev, 0, sizeof(struct rtpg_union_band_arg_t) * (numbands - prev));
+	}
 	else
-		arg->bandarg = palloc(sizeof(struct rtpg_union_band_arg_t) * numbands);
+		arg->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * numbands);
 	if (arg->bandarg == NULL)
 	{
 		elog(ERROR, "rtpg_union_noarg: Could not reallocate memory for band information");
@@ -2815,6 +2854,11 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 						POSTGIS_RT_DEBUG(4, "Reallocating iwr->bandarg");
 						iwr->bandarg = repalloc(
 						    iwr->bandarg, sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
+						if (iwr->bandarg)
+							memset(iwr->bandarg + idx,
+							       0,
+							       sizeof(struct rtpg_union_band_arg_t) *
+								   (iwr->numband - idx));
 					}
 					/* prevent initial values step happening below */
 					else
@@ -2824,7 +2868,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				else
 				{
 					POSTGIS_RT_DEBUG(4, "Allocating iwr->bandarg");
-					iwr->bandarg = palloc(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
+					iwr->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
 				}
 				if (iwr->bandarg == NULL)
 				{
@@ -2884,7 +2928,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				}
 
 				iwr->numband = 1;
-				iwr->bandarg = palloc(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
+				iwr->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
 				if (iwr->bandarg == NULL)
 				{
 
@@ -3200,7 +3244,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				     hasnodata == rt_band_get_hasnodata_flag(_band) &&
 				     (!hasnodata || rt_band_clamped_value_is_nodata(_band, nodataval));
 			success = rtpg_union_iterator(
-			    itrset, band, utype, pixtype, hasnodata, nodataval, &copy_lines, &_raster);
+			    itrset, band, utype, pixtype, hasnodata, nodataval, &copy_lines, false, NULL, &_raster);
 			if (!success)
 				elog(ERROR, "RASTER_union_transfn: Could not run raster iterator function");
 
@@ -3481,7 +3525,7 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 			itrset[1].nband = 0;
 
 			success = rtpg_union_iterator(
-			    itrset, band, band->uniontype, pixtype, hasnodata, nodataval, NULL, &_raster);
+			    itrset, band, band->uniontype, pixtype, hasnodata, nodataval, NULL, false, NULL, &_raster);
 
 			if (!success)
 			{
@@ -3536,6 +3580,764 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgraster, pgraster->size);
 	PG_RETURN_POINTER(pgraster);
+}
+
+static void
+rtpg_union_destroy_raster(rt_raster rast)
+{
+	if (!rast)
+		return;
+	for (int k = rt_raster_get_num_bands(rast) - 1; k >= 0; k--)
+		rt_band_destroy(rt_raster_get_band(rast, k));
+	rt_raster_destroy(rast);
+}
+
+static rt_raster
+rtpg_union_raster_clone(rt_raster src)
+{
+	rt_raster dst;
+
+	if (!src)
+		return NULL;
+
+	dst = rt_raster_clone(src, rt_raster_get_num_bands(src) > 0 ? 1 : 0);
+	if (!dst)
+		elog(ERROR, "rtpg_union_raster_clone: Could not clone working raster");
+	return dst;
+}
+
+static void
+rtpg_union_band_arg_copy(rtpg_union_band_arg dst, const struct rtpg_union_band_arg_t *src)
+{
+	dst->nband = src->nband;
+	dst->uniontype = src->uniontype;
+	dst->has_input = src->has_input;
+	dst->result_pixtype = src->result_pixtype;
+	dst->result_nodata = src->result_nodata;
+	dst->scaled = bms_copy(src->scaled);
+	dst->numraster = src->numraster;
+	dst->raster = NULL;
+
+	if (src->numraster > 0)
+	{
+		dst->raster = palloc0(sizeof(rt_raster) * src->numraster);
+		for (uint32_t j = 0; j < src->numraster; j++)
+			dst->raster[j] = rtpg_union_raster_clone(src->raster[j]);
+	}
+}
+
+static rtpg_union_arg
+rtpg_union_arg_copy(rtpg_union_arg src)
+{
+	rtpg_union_arg dst = palloc0(sizeof(struct rtpg_union_arg_t));
+
+	dst->numband = src->numband;
+	if (src->numband > 0)
+	{
+		dst->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * src->numband);
+		for (uint32_t i = 0; i < src->numband; i++)
+			rtpg_union_band_arg_copy(&dst->bandarg[i], &src->bandarg[i]);
+	}
+	return dst;
+}
+
+static void
+rtpg_union_read_bytes(const char **ptr, size_t *rem, void *dst, size_t len, const char *ctx)
+{
+	if (*rem < len)
+		elog(ERROR, "%s: Truncated serialized aggregate state", ctx);
+	if (len > 0)
+		memcpy(dst, *ptr, len);
+	*ptr += len;
+	*rem -= len;
+}
+
+PG_FUNCTION_INFO_V1(RASTER_union_serialfn);
+Datum
+RASTER_union_serialfn(PG_FUNCTION_ARGS)
+{
+	rtpg_union_arg state;
+	StringInfoData buf;
+	bytea *result;
+
+	if (!AggCheckCallContext(fcinfo, NULL))
+		elog(ERROR, "RASTER_union_serialfn: Cannot be called in a non-aggregate context");
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	state = (rtpg_union_arg)PG_GETARG_POINTER(0);
+	initStringInfo(&buf);
+	appendBinaryStringInfo(&buf, &state->numband, sizeof(uint32_t));
+
+	for (uint32_t i = 0; i < state->numband; i++)
+	{
+		rtpg_union_band_arg b = &state->bandarg[i];
+		int32_t nband = b->nband;
+		int32_t utype = (int32_t)b->uniontype;
+		uint8_t has_input = b->has_input ? 1 : 0;
+		int32_t rpt = (int32_t)b->result_pixtype;
+		uint32_t nscaled = (uint32_t)bms_num_members(b->scaled);
+		int member = -1;
+
+		appendBinaryStringInfo(&buf, &nband, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, &utype, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, &has_input, sizeof(uint8_t));
+		appendBinaryStringInfo(&buf, &rpt, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, &b->result_nodata, sizeof(double));
+		appendBinaryStringInfo(&buf, &nscaled, sizeof(uint32_t));
+		while ((member = bms_next_member(b->scaled, member)) >= 0)
+		{
+			int32_t idx = (int32_t)member;
+			appendBinaryStringInfo(&buf, &idx, sizeof(int32_t));
+		}
+
+		appendBinaryStringInfo(&buf, &b->numraster, sizeof(uint32_t));
+		for (uint32_t j = 0; j < b->numraster; j++)
+		{
+			rt_raster rast = b->raster ? b->raster[j] : NULL;
+			if (!rast)
+			{
+				uint32_t zero = 0;
+				appendBinaryStringInfo(&buf, &zero, sizeof(uint32_t));
+			}
+			else
+			{
+				rt_pgraster *pgr = rt_raster_serialize(rast);
+				uint32_t sz;
+				if (!pgr)
+					elog(ERROR, "RASTER_union_serialfn: Could not serialize working raster");
+				sz = (uint32_t)pgr->size;
+				appendBinaryStringInfo(&buf, &sz, sizeof(uint32_t));
+				appendBinaryStringInfo(&buf, pgr, sz);
+				pfree(pgr);
+			}
+		}
+	}
+
+	result = (bytea *)palloc(VARHDRSZ + buf.len);
+	SET_VARSIZE(result, VARHDRSZ + buf.len);
+	if (buf.len > 0)
+		memcpy(VARDATA(result), buf.data, buf.len);
+	pfree(buf.data);
+
+	PG_RETURN_BYTEA_P(result);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_union_deserialfn);
+Datum
+RASTER_union_deserialfn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	bytea *sstate;
+	const char *ptr;
+	size_t rem;
+	rtpg_union_arg state;
+
+	if (!AggCheckCallContext(fcinfo, &aggcontext))
+		elog(ERROR, "RASTER_union_deserialfn: Cannot be called in a non-aggregate context");
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	sstate = PG_GETARG_BYTEA_PP(0);
+	ptr = VARDATA_ANY(sstate);
+	rem = VARSIZE_ANY_EXHDR(sstate);
+
+	/* Allocate in the per-input-tuple CurrentMemoryContext so combine frees worker states. */
+	state = palloc0(sizeof(struct rtpg_union_arg_t));
+
+	rtpg_union_read_bytes(&ptr, &rem, &state->numband, sizeof(uint32_t), "RASTER_union_deserialfn");
+	if (state->numband > 0)
+	{
+		state->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * state->numband);
+		for (uint32_t i = 0; i < state->numband; i++)
+		{
+			rtpg_union_band_arg b = &state->bandarg[i];
+			int32_t nband, utype, rpt;
+			uint8_t has_input;
+			uint32_t nscaled, numraster;
+
+			rtpg_union_read_bytes(&ptr, &rem, &nband, sizeof(int32_t), "RASTER_union_deserialfn");
+			rtpg_union_read_bytes(&ptr, &rem, &utype, sizeof(int32_t), "RASTER_union_deserialfn");
+			rtpg_union_read_bytes(&ptr, &rem, &has_input, sizeof(uint8_t), "RASTER_union_deserialfn");
+			rtpg_union_read_bytes(&ptr, &rem, &rpt, sizeof(int32_t), "RASTER_union_deserialfn");
+			rtpg_union_read_bytes(&ptr, &rem, &b->result_nodata, sizeof(double), "RASTER_union_deserialfn");
+			rtpg_union_read_bytes(&ptr, &rem, &nscaled, sizeof(uint32_t), "RASTER_union_deserialfn");
+
+			b->nband = nband;
+			b->uniontype = (rtpg_union_type)utype;
+			b->has_input = has_input != 0;
+			b->result_pixtype = (rt_pixtype)rpt;
+
+			for (uint32_t k = 0; k < nscaled; k++)
+			{
+				int32_t idx;
+				rtpg_union_read_bytes(&ptr, &rem, &idx, sizeof(int32_t), "RASTER_union_deserialfn");
+				if (idx < 0)
+					elog(ERROR, "RASTER_union_deserialfn: Invalid scaled pixel index");
+				b->scaled = bms_add_member(b->scaled, idx);
+			}
+
+			rtpg_union_read_bytes(&ptr, &rem, &numraster, sizeof(uint32_t), "RASTER_union_deserialfn");
+			if (numraster > 2)
+				elog(ERROR, "RASTER_union_deserialfn: Invalid working raster count %u", numraster);
+			b->numraster = numraster;
+			if (numraster > 0)
+				b->raster = palloc0(sizeof(rt_raster) * numraster);
+
+			for (uint32_t j = 0; j < numraster; j++)
+			{
+				uint32_t sz;
+				rtpg_union_read_bytes(&ptr, &rem, &sz, sizeof(uint32_t), "RASTER_union_deserialfn");
+				if (sz > 0)
+				{
+					rt_pgraster *pgr;
+					rt_raster raw;
+					if (sz < sizeof(struct rt_raster_serialized_t))
+						elog(ERROR, "RASTER_union_deserialfn: Invalid serialized raster size");
+					pgr = (rt_pgraster *)palloc(sz);
+					rtpg_union_read_bytes(&ptr, &rem, pgr, sz, "RASTER_union_deserialfn");
+					raw = rt_raster_deserialize_with_size(pgr, sz, FALSE);
+					if (!raw)
+					{
+						pfree(pgr);
+						elog(ERROR, "RASTER_union_deserialfn: Could not deserialize raster");
+					}
+					b->raster[j] = rtpg_union_raster_clone(raw);
+					rtpg_union_destroy_raster(raw);
+					pfree(pgr);
+				}
+			}
+		}
+	}
+
+	if (rem != 0)
+		elog(ERROR, "RASTER_union_deserialfn: Trailing bytes in serialized aggregate state");
+
+	PG_FREE_IF_COPY(sstate, 0);
+	PG_RETURN_POINTER(state);
+}
+
+static bool
+rtpg_union_same_nodata(bool h1, double nd1, bool h2, double nd2)
+{
+	if (h1 != h2)
+		return false;
+	if (!h1)
+		return true;
+	return (isnan(nd1) && isnan(nd2)) || FLT_EQ(nd1, nd2);
+}
+
+static bool
+rtpg_union_merge_aligned(rtpg_union_band_arg b1,
+			 uint32_t j,
+			 rtpg_union_type utype,
+			 rt_raster w2,
+			 const Bitmapset *scaled_b)
+{
+	rt_raster w1 = b1->raster[j];
+	rt_band bw1 = rt_raster_has_band(w1, 0) ? rt_raster_get_band(w1, 0) : NULL;
+	rt_band bw2 = rt_raster_has_band(w2, 0) ? rt_raster_get_band(w2, 0) : NULL;
+	rt_pixtype pt1;
+	int h1, h2;
+	double nd1 = 0.0, nd2 = 0.0;
+	double offset[4] = {0};
+	rt_raster dst = NULL;
+	rt_band bdst;
+	bool reuserast;
+	int x1, y1, x2, y2;
+	uint16_t w1_w, w1_h, w2_w, w2_h, dst_w;
+	int px;
+	uint8_t *ddata;
+	const uint8_t *sdata;
+	bool all_nodata2;
+
+	if (!bw1 || !bw2 || b1->scaled || scaled_b)
+		return false;
+	if (rt_band_is_offline(bw1) || rt_band_is_offline(bw2))
+		return false;
+
+	pt1 = rt_band_get_pixtype(bw1);
+	if (pt1 != rt_band_get_pixtype(bw2) || pt1 < PT_8BSI || pt1 == PT_16BF || pt1 > PT_64BF)
+		return false;
+	if (!rt_raster_same_alignment(w1, w2, NULL))
+		return false;
+
+	h1 = rt_band_get_hasnodata_flag(bw1);
+	h2 = rt_band_get_hasnodata_flag(bw2);
+	if (h1)
+		rt_band_get_nodata(bw1, &nd1);
+	if (h2)
+		rt_band_get_nodata(bw2, &nd2);
+
+	if (utype == UT_COUNT)
+	{
+		if (pt1 != PT_32BUI || h1 || h2)
+			return false;
+	}
+	else if (utype == UT_SUM)
+	{
+		if (pt1 != PT_64BF || !rtpg_union_same_nodata(h1, nd1, h2, nd2))
+			return false;
+	}
+	else if (utype == UT_LAST || utype == UT_FIRST || utype == UT_MIN || utype == UT_MAX)
+	{
+		if (!rtpg_union_same_nodata(h1, nd1, h2, nd2))
+			return false;
+	}
+	else
+		return false;
+
+	if (!rt_raster_from_two_rasters(w1, w2, ET_UNION, &dst, offset))
+		return false;
+
+	x1 = (int)offset[0];
+	y1 = (int)offset[1];
+	x2 = (int)offset[2];
+	y2 = (int)offset[3];
+	w1_w = rt_raster_get_width(w1);
+	w1_h = rt_raster_get_height(w1);
+	w2_w = rt_raster_get_width(w2);
+	w2_h = rt_raster_get_height(w2);
+	dst_w = rt_raster_get_width(dst);
+
+	if (!h1 && utype != UT_COUNT && !(utype == UT_LAST && rtpg_union_full_coverage(w1, w2, dst, true, true)))
+	{
+		rt_raster_destroy(dst);
+		return false;
+	}
+
+	reuserast = (utype != UT_SUM && x1 == 0 && y1 == 0 && dst_w == w1_w && rt_raster_get_height(dst) == w1_h);
+	if (reuserast)
+	{
+		rt_raster_destroy(dst);
+		dst = w1;
+	}
+	else
+	{
+		const uint8_t *w1_data = rt_band_get_data(bw1);
+		uint8_t *dst_buf;
+		size_t row_bytes;
+
+		if (rt_raster_generate_new_band(dst, pt1, nd1, h1, nd1, 0) == -1)
+		{
+			rt_raster_destroy(dst);
+			return false;
+		}
+		bdst = rt_raster_get_band(dst, 0);
+		px = rt_pixtype_size(pt1);
+		dst_buf = rt_band_get_data(bdst);
+		row_bytes = (size_t)w1_w * px;
+		for (uint16_t y = 0; y < w1_h; y++)
+			memcpy(
+			    dst_buf + ((size_t)(y1 + y) * dst_w + x1) * px, w1_data + (size_t)y * row_bytes, row_bytes);
+	}
+
+	bdst = rt_raster_get_band(dst, 0);
+	px = rt_pixtype_size(pt1);
+	ddata = rt_band_get_data(bdst);
+	sdata = rt_band_get_data(bw2);
+	all_nodata2 = rt_band_get_isnodata_flag(bw2);
+
+	if (!all_nodata2)
+	{
+		for (uint16_t y = 0; y < w2_h; y++)
+		{
+			uint8_t *drow = ddata + ((size_t)(y2 + y) * dst_w + x2) * px;
+			const uint8_t *srow = sdata + (size_t)y * w2_w * px;
+
+			if (utype == UT_LAST && !h2)
+			{
+				memcpy(drow, srow, (size_t)w2_w * px);
+				continue;
+			}
+
+#define UNION_MERGE_INT_ROW(CTYPE, ND_CAST) \
+	do \
+	{ \
+		CTYPE ndv = (CTYPE)(ND_CAST); \
+		for (uint16_t x = 0; x < w2_w; x++) \
+		{ \
+			CTYPE dv, sv; \
+			memcpy(&sv, srow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
+			if (h2 && sv == ndv) \
+				continue; \
+			memcpy(&dv, drow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
+			if (utype == UT_LAST) \
+				dv = sv; \
+			else if (utype == UT_FIRST) \
+			{ \
+				if (h1 && dv == ndv) \
+					dv = sv; \
+				else \
+					continue; \
+			} \
+			else if (utype == UT_MIN) \
+				dv = (h1 && dv == ndv) || sv < dv ? sv : dv; \
+			else if (utype == UT_MAX) \
+				dv = (h1 && dv == ndv) || sv > dv ? sv : dv; \
+			memcpy(drow + (size_t)x * sizeof(CTYPE), &dv, sizeof(CTYPE)); \
+		} \
+	} while (0)
+
+#define UNION_MERGE_FLT_ROW(CTYPE) \
+	do \
+	{ \
+		bool nd_nan = h1 && isnan(nd1); \
+		for (uint16_t x = 0; x < w2_w; x++) \
+		{ \
+			CTYPE dv, sv; \
+			bool d_is_nd, s_is_nd; \
+			memcpy(&sv, srow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
+			s_is_nd = h2 && (nd_nan ? isnan((double)sv) : FLT_EQ((double)sv, nd1)); \
+			if (s_is_nd) \
+				continue; \
+			memcpy(&dv, drow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
+			d_is_nd = h1 && (nd_nan ? isnan((double)dv) : FLT_EQ((double)dv, nd1)); \
+			if (utype == UT_SUM) \
+			{ \
+				if (d_is_nd) \
+					dv = sv; \
+				else \
+				{ \
+					double sum = (double)dv + (double)sv; \
+					if ((isinf(sum) && isfinite((double)dv) && isfinite((double)sv)) || \
+					    (h1 && FLT_EQ(sum, nd1))) \
+					{ \
+						rtpg_union_destroy_raster(dst); \
+						return false; \
+					} \
+					dv = (CTYPE)sum; \
+				} \
+			} \
+			else if (utype == UT_LAST) \
+				dv = sv; \
+			else if (utype == UT_FIRST) \
+			{ \
+				if (d_is_nd) \
+					dv = sv; \
+				else \
+					continue; \
+			} \
+			else if (utype == UT_MIN) \
+				dv = d_is_nd ? sv : (CTYPE)float8_min((double)dv, (double)sv); \
+			else if (utype == UT_MAX) \
+				dv = d_is_nd ? sv : (CTYPE)float8_max((double)dv, (double)sv); \
+			memcpy(drow + (size_t)x * sizeof(CTYPE), &dv, sizeof(CTYPE)); \
+		} \
+	} while (0)
+
+			if (utype == UT_COUNT)
+			{
+				for (uint16_t x = 0; x < w2_w; x++)
+				{
+					uint32_t dv, sv;
+					memcpy(&sv, srow + (size_t)x * sizeof(uint32_t), sizeof(uint32_t));
+					if (sv == 0)
+						continue;
+					memcpy(&dv, drow + (size_t)x * sizeof(uint32_t), sizeof(uint32_t));
+					dv = (sv > UINT32_MAX - dv) ? UINT32_MAX : dv + sv;
+					memcpy(drow + (size_t)x * sizeof(uint32_t), &dv, sizeof(uint32_t));
+				}
+			}
+			else
+			{
+				switch (pt1)
+				{
+				case PT_8BSI:
+					UNION_MERGE_INT_ROW(int8_t, llround(nd1));
+					break;
+				case PT_8BUI:
+					UNION_MERGE_INT_ROW(uint8_t, llround(nd1));
+					break;
+				case PT_16BSI:
+					UNION_MERGE_INT_ROW(int16_t, llround(nd1));
+					break;
+				case PT_16BUI:
+					UNION_MERGE_INT_ROW(uint16_t, llround(nd1));
+					break;
+				case PT_32BSI:
+					UNION_MERGE_INT_ROW(int32_t, llround(nd1));
+					break;
+				case PT_32BUI:
+					UNION_MERGE_INT_ROW(uint32_t, llround(nd1));
+					break;
+				case PT_32BF:
+					UNION_MERGE_FLT_ROW(float);
+					break;
+				case PT_64BF:
+					UNION_MERGE_FLT_ROW(double);
+					break;
+				default:
+					if (!reuserast)
+						rtpg_union_destroy_raster(dst);
+					return false;
+				}
+			}
+#undef UNION_MERGE_INT_ROW
+#undef UNION_MERGE_FLT_ROW
+		}
+	}
+
+	if (h1 && (!rt_band_get_isnodata_flag(bw1) || !all_nodata2))
+		rt_band_set_isnodata_flag(bdst, 0);
+
+	if (!reuserast)
+	{
+		rtpg_union_destroy_raster(w1);
+		b1->raster[j] = dst;
+	}
+	return true;
+}
+
+static void
+rtpg_union_merge_working(rt_iterator itrset,
+			 rtpg_union_band_arg b1,
+			 uint32_t j,
+			 rtpg_union_type utype,
+			 rt_raster w2,
+			 const Bitmapset *scaled_b)
+{
+	rt_raster w1 = b1->raster[j];
+	rt_raster _raster = NULL;
+	rt_pixtype pixtype = PT_64BF;
+	int hasnodata = 1;
+	double nodataval = get_float8_nan();
+	bool copy_lines = false;
+	bool empty1 = rt_raster_is_empty(w1);
+	bool empty2 = rt_raster_is_empty(w2);
+
+	if (empty2)
+	{
+		if (w1 == NULL && w2 != NULL)
+			b1->raster[j] = rtpg_union_raster_clone(w2);
+		return;
+	}
+
+	if (empty1)
+	{
+		rtpg_union_destroy_raster(w1);
+		b1->raster[j] = rtpg_union_raster_clone(w2);
+		if (utype == UT_SUM)
+		{
+			bms_free(b1->scaled);
+			b1->scaled = bms_copy(scaled_b);
+		}
+		return;
+	}
+
+	if (rtpg_union_merge_aligned(b1, j, utype, w2, scaled_b))
+		return;
+
+	if (utype == UT_COUNT)
+	{
+		pixtype = PT_32BUI;
+		hasnodata = 0;
+		nodataval = 0;
+	}
+	else if (utype == UT_SUM)
+	{
+		rt_band bw1 = rt_raster_has_band(w1, 0) ? rt_raster_get_band(w1, 0) : NULL;
+		rt_band bw2 = rt_raster_has_band(w2, 0) ? rt_raster_get_band(w2, 0) : NULL;
+		pixtype = PT_64BF;
+		hasnodata = !bw1 || !bw2 || rt_band_get_hasnodata_flag(bw1) || rt_band_get_hasnodata_flag(bw2);
+		nodataval = get_float8_nan();
+	}
+	else
+	{
+		rt_band bw1 = rt_raster_has_band(w1, 0) ? rt_raster_get_band(w1, 0) : NULL;
+		rt_band bw2 = rt_raster_has_band(w2, 0) ? rt_raster_get_band(w2, 0) : NULL;
+		rt_band pick = NULL;
+
+		if (bw1 && bw2 && b1->result_pixtype == PT_64BF && rt_band_get_pixtype(bw1) != rt_band_get_pixtype(bw2))
+		{
+			pixtype = PT_64BF;
+			hasnodata = 1;
+			nodataval = get_float8_nan();
+		}
+		else if (bw1 && bw2)
+		{
+			rt_pixtype pt1 = rt_band_get_pixtype(bw1);
+			rt_pixtype pt2 = rt_band_get_pixtype(bw2);
+			int h1 = rt_band_get_hasnodata_flag(bw1);
+			int h2 = rt_band_get_hasnodata_flag(bw2);
+
+			pick = (pt1 >= pt2) ? bw1 : bw2;
+			pixtype = rt_band_get_pixtype(pick);
+			hasnodata = h1 || h2;
+			nodataval = rt_pixtype_get_min_value(pixtype);
+			if (hasnodata)
+			{
+				rt_band ndband = (rt_band_get_hasnodata_flag(pick) || !h1) ? pick : bw1;
+				if (!rt_band_get_hasnodata_flag(ndband))
+					ndband = bw2;
+				rt_band_get_nodata(ndband, &nodataval);
+			}
+		}
+		else if (bw1 || bw2)
+		{
+			pick = bw1 ? bw1 : bw2;
+			pixtype = rt_band_get_pixtype(pick);
+			hasnodata = rt_band_get_hasnodata_flag(pick);
+			nodataval = rt_pixtype_get_min_value(pixtype);
+			if (hasnodata)
+				rt_band_get_nodata(pick, &nodataval);
+		}
+	}
+
+	itrset[0].raster = w1;
+	itrset[0].nband = 0;
+	itrset[0].nbnodata = 1;
+	itrset[1].raster = w2;
+	itrset[1].nband = 0;
+	itrset[1].nbnodata = 1;
+
+	if (!rtpg_union_iterator(
+		itrset, b1, utype, pixtype, hasnodata, nodataval, &copy_lines, true, scaled_b, &_raster))
+		elog(ERROR, "RASTER_union_combinefn: Could not combine working rasters");
+
+	rtpg_union_destroy_raster(w1);
+	b1->raster[j] = _raster;
+}
+
+PG_FUNCTION_INFO_V1(RASTER_union_combinefn);
+Datum
+RASTER_union_combinefn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	MemoryContext oldcontext;
+	rtpg_union_arg state1;
+	rtpg_union_arg state2;
+	rt_iterator itrset;
+	uint32_t common;
+
+	if (!AggCheckCallContext(fcinfo, &aggcontext))
+		elog(ERROR, "RASTER_union_combinefn: Cannot be called in a non-aggregate context");
+
+	if (PG_ARGISNULL(0) && PG_ARGISNULL(1))
+		PG_RETURN_NULL();
+	if (PG_ARGISNULL(1))
+		PG_RETURN_POINTER((rtpg_union_arg)PG_GETARG_POINTER(0));
+
+	state2 = (rtpg_union_arg)PG_GETARG_POINTER(1);
+	oldcontext = MemoryContextSwitchTo(aggcontext);
+
+	if (PG_ARGISNULL(0))
+	{
+		rtpg_union_arg copy = rtpg_union_arg_copy(state2);
+		MemoryContextSwitchTo(oldcontext);
+		PG_RETURN_POINTER(copy);
+	}
+
+	state1 = (rtpg_union_arg)PG_GETARG_POINTER(0);
+	if (state2->numband == 0)
+	{
+		MemoryContextSwitchTo(oldcontext);
+		PG_RETURN_POINTER(state1);
+	}
+
+	if (state1->numband == 0)
+	{
+		state1->numband = state2->numband;
+		state1->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * state1->numband);
+		for (uint32_t i = 0; i < state1->numband; i++)
+			rtpg_union_band_arg_copy(&state1->bandarg[i], &state2->bandarg[i]);
+		MemoryContextSwitchTo(oldcontext);
+		PG_RETURN_POINTER(state1);
+	}
+
+	/* Single-argument ST_Union(rast) can encounter different band counts per worker. */
+	if (state2->numband > state1->numband)
+	{
+		uint32_t prev = state1->numband;
+		rt_raster extent = (prev > 0 && state1->bandarg[0].numraster > 0) ? state1->bandarg[0].raster[0] : NULL;
+
+		state1->bandarg = repalloc(state1->bandarg, sizeof(struct rtpg_union_band_arg_t) * state2->numband);
+		memset(state1->bandarg + prev, 0, sizeof(struct rtpg_union_band_arg_t) * (state2->numband - prev));
+		state1->numband = state2->numband;
+
+		for (uint32_t i = prev; i < state1->numband; i++)
+		{
+			rtpg_union_band_arg b = &state1->bandarg[i];
+			b->nband = state2->bandarg[i].nband;
+			b->uniontype = state2->bandarg[i].uniontype;
+			b->numraster = state2->bandarg[i].numraster;
+			if (b->numraster > 0)
+			{
+				b->raster = palloc0(sizeof(rt_raster) * b->numraster);
+				if (!rt_raster_is_empty(extent))
+				{
+					for (uint32_t j = 0; j < b->numraster; j++)
+						b->raster[j] = rt_raster_clone(extent, 0);
+				}
+			}
+		}
+	}
+
+	common = state1->numband < state2->numband ? state1->numband : state2->numband;
+	itrset = palloc0(sizeof(struct rt_iterator_t) * 2);
+
+	for (uint32_t i = 0; i < common; i++)
+	{
+		rtpg_union_band_arg b1 = &state1->bandarg[i];
+		rtpg_union_band_arg b2 = &state2->bandarg[i];
+
+		if (b1->nband != b2->nband || b1->uniontype != b2->uniontype || b1->numraster != b2->numraster)
+			elog(ERROR,
+			     "RASTER_union_combinefn: Cannot combine states with different aggregate parameters");
+
+		if (!b1->has_input && b2->has_input)
+		{
+			b1->has_input = true;
+			b1->result_pixtype = b2->result_pixtype;
+			b1->result_nodata = b2->result_nodata;
+		}
+		else if (b1->has_input && b2->has_input && b1->result_pixtype != b2->result_pixtype)
+		{
+			b1->result_pixtype = PT_64BF;
+		}
+
+		for (uint32_t j = 0; j < b1->numraster; j++)
+		{
+			rtpg_union_type utype = b1->uniontype;
+			if (b1->uniontype == UT_MEAN)
+				utype = (j == 0) ? UT_COUNT : UT_SUM;
+			else if (b1->uniontype == UT_RANGE)
+				utype = (j == 0) ? UT_MIN : UT_MAX;
+
+			rtpg_union_merge_working(itrset, b1, j, utype, b2->raster ? b2->raster[j] : NULL, b2->scaled);
+		}
+	}
+
+	if (state1->numband > state2->numband)
+	{
+		rt_raster src_ext =
+		    (state2->numband > 0 && state2->bandarg[0].numraster > 0) ? state2->bandarg[0].raster[0] : NULL;
+		if (!rt_raster_is_empty(src_ext))
+		{
+			rt_raster placeholder = rt_raster_clone(src_ext, 0);
+			for (uint32_t i = state2->numband; i < state1->numband; i++)
+			{
+				rtpg_union_band_arg b1 = &state1->bandarg[i];
+				for (uint32_t j = 0; j < b1->numraster; j++)
+				{
+					rtpg_union_type utype = b1->uniontype;
+					if (b1->uniontype == UT_MEAN)
+						utype = (j == 0) ? UT_COUNT : UT_SUM;
+					else if (b1->uniontype == UT_RANGE)
+						utype = (j == 0) ? UT_MIN : UT_MAX;
+
+					rtpg_union_merge_working(itrset, b1, j, utype, placeholder, NULL);
+				}
+			}
+			rt_raster_destroy(placeholder);
+		}
+	}
+
+	pfree(itrset);
+	MemoryContextSwitchTo(oldcontext);
+	PG_RETURN_POINTER(state1);
 }
 
 /* ---------------------------------------------------------------- */
