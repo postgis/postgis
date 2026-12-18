@@ -221,6 +221,6 @@ WITH src AS (
 SELECT
   ST_Value(ST_Reclass(r, 1, E' 0\t-\n100\f:\r1 - 10 , \n101\t-\r500 : 11\f-\t150 ', '8BUI'), 1, 1, 1),
   ST_Value(ST_Reclass(r, 1, E' 0\t-\n100\f:\r1 - 10 , \n101\t-\r500 : 11\f-\t150 ', '8BUI'), 1, 2, 1),
-  ST_Value(ST_Reclass(r, 1, E'0-100:\v1-10', '8BUI'), 1, 1, 1),
-  ST_Value(ST_Reclass(r, 1, E'0-50\v0:10-20', '8BUI'), 1, 1, 1)
+  ST_Value(ST_Reclass(r, 1, E'0-100:\x0b1-10', '8BUI'), 1, 1, 1),
+  ST_Value(ST_Reclass(r, 1, E'0-50\x0b0:10-20', '8BUI'), 1, 1, 1)
 FROM src;

@@ -471,7 +471,8 @@ test_geos_subdivide_snapped_empty_no_leak(void)
 	{
 		double grid = i ? 1.0 : -1.0;
 		long start = subdivide_live_allocs;
-		LWGEOM *line = lwgeom_from_wkt("LINESTRING(0 0,.1 .1,.2 0,.3 .1,.35 0,.4 .1)", LW_PARSER_CHECK_ALL);
+		LWGEOM *line =
+		    lwgeom_from_wkt("LINESTRING(0 0,.1 .05,.2 .02,.3 .08,.35 .03,.4 .1)", LW_PARSER_CHECK_ALL);
 		LWCOLLECTION *result;
 
 		CU_ASSERT_PTR_NOT_NULL_FATAL(line);
