@@ -842,6 +842,7 @@ static void
 check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bool check_nan, bool check_neg_zero)
 {
 	rt_raster raster;
+	int pixsize;
 	size_t datasize;
 	void *mem;
 	rt_band band;
@@ -854,7 +855,9 @@ check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bo
 
 	raster = rt_raster_new(2, 1);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
-	datasize = (size_t)rt_pixtype_size(pixtype) * 2;
+	pixsize = rt_pixtype_size(pixtype);
+	CU_ASSERT_TRUE_FATAL(pixsize > 0);
+	datasize = (size_t)pixsize * 2;
 	mem = rtalloc(datasize);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(mem);
 	memset(mem, 0, datasize);

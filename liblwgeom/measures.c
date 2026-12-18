@@ -2455,17 +2455,27 @@ lw_split_sum(LWSPLIT_NUMBER a, LWSPLIT_NUMBER b)
 
 typedef struct {
 	LWSPLIT_NUMBER x, y, length;
+	double len_sqr;
 } LWSPLIT_VECTOR;
 
 static LWSPLIT_VECTOR
 lw_split_vector(const POINT4D *a, const POINT4D *b)
 {
 	LWSPLIT_VECTOR v;
+	LWSPLIT_NUMBER len2;
 	v.x = lw_split_delta(a->x, b->x);
 	v.y = lw_split_delta(a->y, b->y);
 	v.length.exponent = lw_split_common_exponent(v.x, v.y);
-	v.length.mantissa = hypot(ldexp(v.x.mantissa, v.x.exponent - v.length.exponent),
-				  ldexp(v.y.mantissa, v.y.exponent - v.length.exponent));
+	/*
+	 * Compute scaled squared length via lw_split_sum/lw_split_product and
+	 * IEEE sqrt() instead of libm hypot(): components are already scaled to
+	 * [0, 1) so overflow/underflow cannot occur, ldexp() prevents asymmetric
+	 * compiler FMA contraction, addition is X/Y-symmetric, and rounding is
+	 * bit-identical across glibc, FreeBSD msun, and Apple libSystem.
+	 */
+	len2 = lw_split_sum(lw_split_product(v.x, v.x), lw_split_product(v.y, v.y));
+	v.len_sqr = ldexp(len2.mantissa, len2.exponent - 2 * v.length.exponent);
+	v.length.mantissa = sqrt(v.len_sqr);
 	return v;
 }
 
@@ -2496,7 +2506,7 @@ lw_pt_seg_project_2d(const POINT4D *pt, const POINT4D *a, const POINT4D *b, POIN
 	LWSPLIT_VECTOR ab = lw_split_vector(a, b);
 	LWSPLIT_VECTOR offset = lw_split_vector(a, pt);
 	LWSPLIT_NUMBER dot = lw_split_dot(offset, ab);
-	const double len_sqr = ab.length.mantissa * ab.length.mantissa;
+	const double len_sqr = ab.len_sqr;
 
 	/* Calculate from the nearer endpoint to keep the short distance accurate. */
 	const bool reverse = ldexp(dot.mantissa, dot.exponent - 2 * ab.length.exponent) > 0.5 * len_sqr;
@@ -2529,8 +2539,7 @@ lw_pt_seg_project_2d(const POINT4D *pt, const POINT4D *a, const POINT4D *b, POIN
 
 	if (projected)
 	{
-		const double length = ab.length.mantissa;
-		const LWSPLIT_NUMBER fraction = {dot.mantissa / length / length, dot.exponent - 2 * ab.length.exponent};
+		const LWSPLIT_NUMBER fraction = {dot.mantissa / ab.len_sqr, dot.exponent - 2 * ab.length.exponent};
 		projected->x = lw_split_interpolate(a->x, b->x, ab.x, fraction);
 		projected->y = lw_split_interpolate(a->y, b->y, ab.y, fraction);
 		projected->z = lw_split_interpolate(a->z, b->z, lw_split_delta(a->z, b->z), fraction);

@@ -101,6 +101,8 @@ sub canonicalize_args {
 		$a =~ s/\bint8\b/bigint/g;
 		$a =~ s/\bchar\b/character/g;
 		$a =~ s/\bbool\b/boolean/g;
+		# PostgreSQL stores and pg_dump emits all array dimensions as [].
+		$a =~ s/(?:\[\])+/[]/g;
 		push @out, $a;
 	}
 	return @out;
