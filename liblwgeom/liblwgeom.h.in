@@ -1829,6 +1829,22 @@ extern LWGEOM* lwgeom_from_geojson(const char *geojson, char **srs);
  */
 extern LWGEOM *lwgeom_from_kml(const char *kml, size_t size);
 
+typedef struct
+{
+	void *userdata;
+	bool (*lookup_srs)(void *userdata, int32_t srid, bool authority_order, bool *reverse_axis);
+	PJ_CONTEXT *(*proj_context)(void *userdata);
+	void (*check_stack)(void);
+	void (*set_cleanup)(void *userdata, void (*release)(void *), void *arg);
+} LWGML_OPTIONS;
+
+/**
+ * Parse a GML 2/3 geometry fragment from a buffer of size bytes.
+ * The caller owns the returned LWGEOM and frees it with lwgeom_free.
+ */
+extern LWGEOM *lwgeom_from_gml(const char *gml, size_t size);
+extern LWGEOM *lwgeom_from_gml_opts(const char *gml, size_t size, const LWGML_OPTIONS *options);
+
 /**
  * Create an LWGEOM object from an Encoded Polyline representation
  *
@@ -2610,6 +2626,18 @@ int box3d_transform(GBOX *box, LWPROJ *pj);
  */
 LWPROJ *lwproj_from_str(const char* str_in, const char* str_out);
 LWPROJ *lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out);
+
+/**
+ * Determine whether a PROJ CRS object uses GIS-friendly (Easting/Northing
+ * or geocentric XYZ) horizontal axis order.
+ * Unwraps BoundCRS and CompoundCRS horizontal sub-CRS.
+ *
+ * @param ctx PROJ context (may be PJ_DEFAULT_CTX)
+ * @param crs borrowed PROJ CRS handle
+ * @param friendly output: true if east/west-first or geocentric, false if north/south-first
+ * @return true if axis order was determined, false if indeterminate
+ */
+bool lwproj_crs_axis_order_is_gis_friendly(PJ_CONTEXT *ctx, const PJ *crs, bool *friendly);
 
 /**
  * Transform (reproject) a geometry in-place using a PROJ pipeline.

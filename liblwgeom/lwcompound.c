@@ -177,7 +177,8 @@ int lwcompound_add_lwgeom(LWCOMPOUND *comp, LWGEOM *geom)
 		}
 	}
 
-	col = lwcollection_add_lwgeom(col, geom);
+	if (!lwcollection_add_lwgeom(col, geom))
+		return LW_FAILURE;
 	return LW_SUCCESS;
 }
 

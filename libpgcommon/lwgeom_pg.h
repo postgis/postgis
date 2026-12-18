@@ -284,4 +284,16 @@ int pgis_compare_doubles(const void *a, const void *b);
 
 Datum CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3);
 
+typedef struct {
+	MemoryContextCallback cb;
+	MemoryContext caller_ctx;
+	MemoryContext parse_ctx;
+	void (*release)(void *);
+	void *arg;
+} pgis_xml_parse_ctx;
+
+pgis_xml_parse_ctx *pgis_xml_parse_begin(void);
+void pgis_xml_parse_set_cleanup(void *userdata, void (*release)(void *), void *arg);
+GSERIALIZED *pgis_xml_parse_finish(pgis_xml_parse_ctx *ctx, LWGEOM *geom);
+
 #endif /* !defined _LWGEOM_PG_H */

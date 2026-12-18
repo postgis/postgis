@@ -53,12 +53,22 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 	double semi_major_metre = DBL_MAX, semi_minor_metre = DBL_MAX;
 
 	/* Usable inputs? */
-	if (! (str_in && str_out))
+	if (!(str_in && str_out))
 		return NULL;
+
+	/*
+	 * Allocate the LWPROJ wrapper before creating PROJ handles so an
+	 * interrupt check inside the host allocator (e.g. pg_alloc) cannot
+	 * leak an unowned PJ*.
+	 */
+	LWPROJ *lp = lwalloc(sizeof(LWPROJ));
 
 	PJ *pj = proj_create_crs_to_crs(ctx, str_in, str_out, NULL);
 	if (!pj)
+	{
+		lwfree(lp);
 		return NULL;
+	}
 
 	/* Fill in geodetic parameter information when a null-transform */
 	/* is passed, because that's how we signal we want to store */
@@ -71,6 +81,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		if (pj_type == PJ_TYPE_UNKNOWN)
 		{
 			proj_destroy(pj);
+			lwfree(lp);
 			lwerror("lwproj_from_str: unable to access source crs type");
 			return NULL;
 		}
@@ -81,6 +92,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		if (!pj_ellps)
 		{
 			proj_destroy(pj);
+			lwfree(lp);
 			lwerror("lwproj_from_str: unable to access source crs ellipsoid");
 			return NULL;
 		}
@@ -88,6 +100,7 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		{
 			proj_destroy(pj_ellps);
 			proj_destroy(pj);
+			lwfree(lp);
 			lwerror("lwproj_from_str: unable to access source crs ellipsoid parameters");
 			return NULL;
 		}
@@ -103,14 +116,83 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 	else if (pj != pj_norm)
 		proj_destroy(pj);
 
-	/* Allocate and populate return value */
-	LWPROJ *lp = lwalloc(sizeof(LWPROJ));
 	lp->pj = pj_norm; /* Caller is going to have to explicitly proj_destroy this */
 	lp->pipeline_is_forward = true;
 	lp->source_is_latlong = source_is_latlong;
 	lp->source_semi_major_metre = semi_major_metre;
 	lp->source_semi_minor_metre = semi_minor_metre;
 	return lp;
+}
+
+bool
+lwproj_crs_axis_order_is_gis_friendly(PJ_CONTEXT *ctx, const PJ *crs, bool *friendly)
+{
+	const PJ *cur = crs;
+	PJ *owned = NULL;
+	PJ *cs = NULL;
+	const char *first = NULL, *second = NULL;
+	const char *first_abbrev = NULL, *second_abbrev = NULL;
+	bool found = false;
+
+	/* A bound CRS can have a compound source, and a compound CRS
+	 * can itself contain a bound horizontal component. */
+	while (cur)
+	{
+		PJ *child;
+		PJ_TYPE type = proj_get_type(cur);
+		if (type == PJ_TYPE_BOUND_CRS)
+			child = proj_get_source_crs(ctx, cur);
+		else if (type == PJ_TYPE_COMPOUND_CRS)
+			child = proj_crs_get_sub_crs(ctx, cur, 0);
+		else
+			break;
+		if (owned)
+			proj_destroy(owned);
+		owned = child;
+		cur = child;
+	}
+	if (!cur)
+		return false;
+
+	/* Geocentric axes are X, Y, Z, not compass directions. */
+	if (proj_get_type(cur) == PJ_TYPE_GEOCENTRIC_CRS)
+	{
+		if (owned)
+			proj_destroy(owned);
+		*friendly = true;
+		return true;
+	}
+	cs = proj_crs_get_coordinate_system(ctx, cur);
+	if (cs && proj_cs_get_axis_info(ctx, cs, 0, NULL, &first_abbrev, &first, NULL, NULL, NULL, NULL) &&
+	    proj_cs_get_axis_info(ctx, cs, 1, NULL, &second_abbrev, &second, NULL, NULL, NULL, NULL) && first && second)
+	{
+		if ((!strcmp(first, "north") || !strcmp(first, "south")) &&
+		    (!strcmp(second, "east") || !strcmp(second, "west")))
+		{
+			*friendly = false;
+			found = true;
+		}
+		else if ((!strcmp(first, "east") || !strcmp(first, "west")) &&
+			 (!strcmp(second, "north") || !strcmp(second, "south")))
+		{
+			*friendly = true;
+			found = true;
+		}
+		/* At a pole both axes can point along different meridians in
+		 * the same compass direction. Use the easting/northing labels. */
+		else if (first_abbrev && second_abbrev && !strcmp(first, second) &&
+			 (!strcmp(first, "north") || !strcmp(first, "south")) &&
+			 ((!strcmp(first_abbrev, "N") && !strcmp(second_abbrev, "E")) ||
+			  (!strcmp(first_abbrev, "E") && !strcmp(second_abbrev, "N"))))
+		{
+			*friendly = !strcmp(first_abbrev, "E");
+			found = true;
+		}
+	}
+	proj_destroy(cs);
+	if (owned)
+		proj_destroy(owned);
+	return found;
 }
 
 static LWPROJ *

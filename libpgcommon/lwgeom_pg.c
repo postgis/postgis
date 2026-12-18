@@ -27,6 +27,7 @@
 #include <catalog/indexing.h>
 #include <executor/spi.h>
 #include <utils/builtins.h>
+#include <utils/memutils.h>
 #include <utils/guc.h>
 #include <utils/guc_tables.h>
 #include <utils/fmgroids.h>
@@ -61,9 +62,7 @@ postgisConstants *POSTGIS_CONSTANTS = NULL;
 /* Utility call to lookup type oid given name and nspoid */
 static Oid
 TypenameNspGetTypid(const char *typname, Oid nsp_oid)
-{
-	return GetSysCacheOid2(TYPENAMENSP, Anum_pg_type_oid, PointerGetDatum(typname), ObjectIdGetDatum(nsp_oid));
-}
+{ return GetSysCacheOid2(TYPENAMENSP, Anum_pg_type_oid, PointerGetDatum(typname), ObjectIdGetDatum(nsp_oid)); }
 
 /*
  * get_extension_schema - given an extension OID, fetch its extnamespace
@@ -395,11 +394,10 @@ pg_realloc(void *mem, size_t size)
 
 static void
 pg_free(void *ptr)
-{
-	pfree(ptr);
-}
+{ pfree(ptr); }
 
-static void pg_format_message(char *errmsg, size_t errmsg_size, const char *fmt, va_list ap) __attribute__((format(printf, 3, 0)));
+static void pg_format_message(char *errmsg, size_t errmsg_size, const char *fmt, va_list ap)
+    __attribute__((format(printf, 3, 0)));
 
 static void
 pg_format_message(char *errmsg, size_t errmsg_size, const char *fmt, va_list ap)
@@ -718,5 +716,56 @@ CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum
 	if (fcinfo->isnull)
 		elog(ERROR, "function returned NULL");
 
+	return result;
+}
+
+static void
+pgis_xml_parse_cleanup_cb(void *arg)
+{
+	pgis_xml_parse_ctx *ctx = (pgis_xml_parse_ctx *)arg;
+
+	if (ctx->release)
+	{
+		void (*release)(void *) = ctx->release;
+		void *release_arg = ctx->arg;
+		ctx->release = NULL;
+		ctx->arg = NULL;
+		release(release_arg);
+	}
+}
+
+pgis_xml_parse_ctx *
+pgis_xml_parse_begin(void)
+{
+	MemoryContext parse_ctx =
+	    AllocSetContextCreate(CurrentMemoryContext, "XML parse context", ALLOCSET_DEFAULT_SIZES);
+	pgis_xml_parse_ctx *ctx = MemoryContextAllocZero(parse_ctx, sizeof(*ctx));
+
+	ctx->cb.func = pgis_xml_parse_cleanup_cb;
+	ctx->cb.arg = ctx;
+	ctx->parse_ctx = parse_ctx;
+	ctx->caller_ctx = MemoryContextSwitchTo(parse_ctx);
+	MemoryContextRegisterResetCallback(parse_ctx, &ctx->cb);
+	return ctx;
+}
+
+void
+pgis_xml_parse_set_cleanup(void *userdata, void (*release)(void *), void *arg)
+{
+	pgis_xml_parse_ctx *ctx = (pgis_xml_parse_ctx *)userdata;
+
+	ctx->release = release;
+	ctx->arg = arg;
+}
+
+GSERIALIZED *
+pgis_xml_parse_finish(pgis_xml_parse_ctx *ctx, LWGEOM *geom)
+{
+	GSERIALIZED *result = NULL;
+
+	MemoryContextSwitchTo(ctx->caller_ctx);
+	if (geom)
+		result = geometry_serialize(geom);
+	MemoryContextDelete(ctx->parse_ctx);
 	return result;
 }
