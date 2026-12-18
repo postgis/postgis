@@ -28,6 +28,9 @@ DROP SCHEMA IF EXISTS postgis_upgrade_test_data CASCADE;
 \i :regdir/hooks/drop-deprecated-functions.sql
 -- :regdir is the source tree in out-of-tree builds, not the staged install.
 \i :scripts_dir/uninstall_legacy.sql
+-- Drop the SQL GeomUnion shim installed by hook-before-upgrade.sql, which
+-- uninstall_legacy.sql intentionally preserves as a non-PostGIS function.
+DROP FUNCTION IF EXISTS GeomUnion(geometry, geometry);
 DROP VIEW IF EXISTS postgis_upgrade_test_srtext_view;
 
 DO $$
