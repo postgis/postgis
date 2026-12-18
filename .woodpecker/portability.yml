@@ -7,7 +7,7 @@ when:
 # This workflow keeps the existing amd64 CI honest by attacking ABI properties
 # that normal amd64 builds cannot falsify.
 #
-# Both emulated tier images pin their platform manifest digest because the
+# All three emulated tier images pin their platform manifest digest because the
 # Docker backend does not pass a per-step platform override; a tag-only pull
 # from an amd64 daemon asks Docker Hub for an amd64 variant and fails before
 # QEMU can run.
@@ -32,9 +32,44 @@ when:
 # QEMU depends on persistent binfmt_misc registrations on the amd64 Woodie agent
 # host and the qemu scheduler label. Woodpecker starts the foreign-architecture
 # step image directly; steps do not need a Docker socket or a nested docker run
-# probe.
+# probe. A native step checks the handler before each foreign image starts.
 variables:
   native-image: &native-image repo.osgeo.org/postgis/build-test:debian13
+  binfmt-image: &binfmt-image debian:trixie-slim
+  arm64-when: &arm64-when
+    - event: push
+      branch: [master, stable-*]
+    - event: cron
+  s390x-when: &s390x-when
+    - event: [push, tag, cron]
+      branch: master
+    - event: tag
+    - event: pull_request
+      path:
+        include:
+          - .woodpecker/portability.yml
+  binfmt-preflight: &binfmt-preflight |
+    export DEBIAN_FRONTEND=noninteractive
+    dpkg --add-architecture "$${FOREIGN_DEB_ARCH}"
+    apt-get update
+    tmpdir="$$(mktemp -d)"
+    trap 'rm -rf "$${tmpdir}"' EXIT
+    chown _apt "$${tmpdir}"
+    cd "$${tmpdir}"
+    apt-get download "busybox-static:$${FOREIGN_DEB_ARCH}"
+    dpkg-deb -x ./busybox-static_*_"$${FOREIGN_DEB_ARCH}".deb unpacked
+    if ! output="$$(./unpacked/usr/bin/busybox uname -m 2>&1)"; then
+      echo "Woodie agent cannot execute $${FOREIGN_DEB_ARCH} binaries through binfmt_misc/QEMU." >&2
+      echo "Check the qemu-user-binfmt registration on the amd64 agent host." >&2
+      printf '%s\n' "$${output}" >&2
+      exit 1
+    fi
+    if ! printf '%s\n' "$${output}" | grep -Eq "$${FOREIGN_UNAME_RE}"; then
+      echo "$${FOREIGN_DEB_ARCH} binfmt probe returned unexpected uname -m: $${output}" >&2
+      exit 1
+    fi
+    rm -rf /var/lib/apt/lists/*
+    echo "$${FOREIGN_DEB_ARCH} binfmt probe passed: $${output}"
   prepare-debian: &prepare-debian |
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
@@ -142,6 +177,13 @@ clone:
       partial: false
 
 steps:
+  # The sequential steps share the checkout and use separate build directories.
+  autogen:
+    image: *native-image
+    pull: true
+    commands:
+      - ./autogen.sh
+
   native-unsigned-char:
     image: *native-image
     pull: true
@@ -150,7 +192,6 @@ steps:
       - export PORTABILITY_CFLAGS="-O2 -Wall -Werror -fno-omit-frame-pointer -funsigned-char"
       - *abi-env
       - *start-postgresql
-      - ./autogen.sh
       - *build-and-test
 
   native-alignment-ubsan:
@@ -170,8 +211,16 @@ steps:
       - export PORTABILITY_LDFLAGS="-fsanitize=alignment,undefined"
       - *abi-env
       - *start-postgresql
-      - ./autogen.sh
       - *build-and-test
+
+  preflight-arm64-binfmt:
+    image: *binfmt-image
+    pull: true
+    when: *arm64-when
+    commands:
+      - export FOREIGN_DEB_ARCH=arm64
+      - export FOREIGN_UNAME_RE='^aarch64$'
+      - *binfmt-preflight
 
   arm64-berrie64-qemu:
     image: arm64v8/debian:trixie-slim@sha256:8b5033c95ca60cdffb0e0f4c446e5f714e82d8960a9ef4153c0eaf13e988b0ea
@@ -179,12 +228,7 @@ steps:
     # Keep this off broad pull-request runs. The emulated arm64 tier preserves
     # the former standalone arm64 workflow's branch and cron coverage without
     # making every contributor wait for expensive QEMU regression coverage.
-    when:
-      - event: push
-        branch:
-          - master
-          - stable-*
-      - event: cron
+    when: *arm64-when
     commands:
       - uname -m | grep -E '^aarch64$'
       - export PORTABILITY_TIER=arm64-berrie64-qemu
@@ -192,8 +236,15 @@ steps:
       - *prepare-debian
       - *abi-env
       - *start-postgresql
-      - ./autogen.sh
       - *build-and-test
+
+  preflight-armhf-binfmt:
+    image: *binfmt-image
+    pull: true
+    commands:
+      - export FOREIGN_DEB_ARCH=armhf
+      - export FOREIGN_UNAME_RE='^(armv7l|armv8l)$'
+      - *binfmt-preflight
 
   armhf-berrie-qemu:
     image: arm32v7/debian@sha256:743aca1ad24c5e48132df88f561f8d1365bfb6da33e006eb44b44fe32a7a30eb
@@ -206,8 +257,16 @@ steps:
       - *prepare-debian
       - *abi-env
       - *start-postgresql
-      - ./autogen.sh
       - *build-and-test
+
+  preflight-s390x-binfmt:
+    image: *binfmt-image
+    pull: true
+    when: *s390x-when
+    commands:
+      - export FOREIGN_DEB_ARCH=s390x
+      - export FOREIGN_UNAME_RE='^s390x$'
+      - *binfmt-preflight
 
   s390x-big-endian-qemu:
     image: s390x/debian@sha256:4b236f9aafe8a6201c6dca29ce78c28e1eb1e314ecedc2cd2c545f9e49d060e3
@@ -224,14 +283,7 @@ steps:
     # step completed four times and passed all four; there were no findings under
     # triage, so the mute had nothing left to justify it and a failure here now
     # fails the workflow like any other.
-    when:
-      - event: [push, tag, cron]
-        branch: master
-      - event: tag
-      - event: pull_request
-        path:
-          include:
-            - .woodpecker/portability.yml
+    when: *s390x-when
     commands:
       - uname -m | grep -E '^s390x$'
       - export PORTABILITY_TIER=s390x-big-endian-qemu
@@ -239,7 +291,6 @@ steps:
       - *prepare-debian
       - *abi-env
       - *start-postgresql
-      - ./autogen.sh
       - *build-and-test
 
   # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
