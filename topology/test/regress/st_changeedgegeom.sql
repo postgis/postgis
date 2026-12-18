@@ -207,3 +207,18 @@ SELECT '#3508.6', 'unexpected invalidity', * FROM topology.ValidateTopology('t35
 -- The final geometry must not hit an isolated node.
 SELECT '#3508.7', topology.ST_ChangeEdgeGeom('t3508', 1, 'LINESTRING(0 0, 5 2, 10 0)');
 SELECT NULL FROM topology.DropTopology('t3508');
+
+-- Interior edit sweeping a single isolated node with endpoints outside motion box
+SELECT NULL FROM topology.CreateTopology('t_iso_sweep');
+SELECT NULL FROM topology.TopoGeo_addLinestring('t_iso_sweep', 'LINESTRING(0 0, 20 0, 50 0, 80 0, 100 0)');
+SELECT NULL FROM topology.TopoGeo_addLinestring('t_iso_sweep', 'LINESTRING(0 0, 0 -10, 100 -10, 100 0)');
+SELECT 'iso_sweep.node', topology.ST_AddIsoNode('t_iso_sweep', 0, 'POINT(50 5)');
+SELECT 'iso_sweep.fail', topology.ST_ChangeEdgeGeom('t_iso_sweep', 1, 'LINESTRING(0 0, 20 0, 50 10, 80 0, 100 0)');
+SELECT NULL FROM topology.DropTopology('t_iso_sweep');
+
+SELECT NULL FROM topology.CreateTopology('t_iso_sweep_univ');
+SELECT NULL FROM topology.TopoGeo_addLinestring('t_iso_sweep_univ', 'LINESTRING(0 0, 20 0, 50 0, 80 0, 100 0)');
+SELECT 'iso_sweep_univ.node', topology.ST_AddIsoNode('t_iso_sweep_univ', 0, 'POINT(50 5)');
+SELECT 'iso_sweep_univ.ok', topology.ST_ChangeEdgeGeom('t_iso_sweep_univ', 1, 'LINESTRING(0 0, 20 0, 50 10, 80 0, 100 0)');
+SELECT 'iso_sweep_univ.valid', count(*) FROM topology.ValidateTopology('t_iso_sweep_univ');
+SELECT NULL FROM topology.DropTopology('t_iso_sweep_univ');

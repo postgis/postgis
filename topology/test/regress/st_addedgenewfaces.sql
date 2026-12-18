@@ -8,7 +8,7 @@ SELECT topology.ST_AddEdgeNewFaces('city_data', 7, 6,
 SELECT topology.ST_AddEdgeNewFaces('city_data', 5, 7,
  'LINESTRING(36 38,57 33)');
 -- See http://trac.osgeo.org/postgis/ticket/1857
-SELECT topology.ST_AddEdgeModFace('city_data', 5, 5,
+SELECT topology.ST_AddEdgeNewFaces('city_data', 5, 5,
  'LINESTRING(36 38,57 33)');
 
 -- Crosses a node
@@ -32,6 +32,10 @@ SELECT topology.ST_AddEdgeNewFaces('city_data', 5, 5,
 -- Empty curve
 SELECT topology.ST_AddEdgeNewFaces('city_data', 5, 5,
  'LINESTRING EMPTY');
+
+-- Invalid geometry type
+SELECT topology.ST_AddEdgeNewFaces('city_data', 5, 5,
+ 'POINT(36 38)');
 
 -- Coincident edge
 SELECT topology.ST_AddEdgeNewFaces('city_data', 18, 19,
