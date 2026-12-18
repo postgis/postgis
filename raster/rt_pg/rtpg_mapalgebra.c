@@ -3940,6 +3940,8 @@ rtpg_clip_segment_hits_hull(const POINT2D *a, const POINT2D *b, const POINT2D co
 typedef struct {
 	mpq_t crossing;
 	mpq_t step;
+	double dcrossing;
+	double dstep;
 	int first_row;
 	int end_row;
 } rtpg_clip_edge;
@@ -3991,6 +3993,8 @@ rtpg_clip_ring_clockwise(const POINTARRAY *ring)
 	for (i = 0; i < count; i++)
 	{
 		const POINT2D *q = getPoint2d_cp(ring, i);
+		if ((i & 1023U) == 0)
+			CHECK_FOR_INTERRUPTS();
 		if (!isfinite(q->x) || !isfinite(q->y))
 			elog(ERROR, "RASTER_clip: Polygon coordinates are not finite");
 		if (q->x < p->x || (q->x == p->x && q->y < p->y))
@@ -4066,27 +4070,55 @@ rtpg_clip_scan_edge(rtpg_clip_scan *scan, mpq_t a[2], mpq_t b[2], bool clockwise
 	mpq_mul(edge->crossing, edge->crossing, edge->step);
 	mpq_add(edge->crossing, edge->crossing, a[0]);
 	mpq_add(edge->crossing, edge->crossing, scan->half);
+	edge->dcrossing = mpq_get_d(edge->crossing);
+	edge->dstep = mpq_get_d(edge->step);
 }
 
 static int
 rtpg_clip_edge_order(const void *a, const void *b)
 { return ((const rtpg_clip_edge *)a)->first_row - ((const rtpg_clip_edge *)b)->first_row; }
 
+/* Compute the clipped scanline column in binary64 when the error interval falls
+ * strictly inside one pixel column (or clamps to 0 or scan->width), falling back
+ * to exact rationals near pixel boundaries or on overflow. */
 static int
-rtpg_clip_crossing_order(const void *a, const void *b)
-{ return *(const int *)a - *(const int *)b; }
+rtpg_clip_edge_col(rtpg_clip_scan *scan, const rtpg_clip_edge *edge, int row)
+{
+	double k = row - edge->first_row;
+	double val = edge->dcrossing + k * edge->dstep;
+	/* mpq_get_d truncates toward zero (<= 1 DBL_EPSILON relative); 4*DBL_EPSILON
+	 * covers truncation of both endpoints, k*step, sum, and boundary comparisons. */
+	double err =
+	    4.0 * DBL_EPSILON * (fabs(edge->dcrossing) + k * fabs(edge->dstep) + fabs(val)) + (8.0 + 2.0 * k) * DBL_MIN;
+
+	if (isfinite(err))
+	{
+		if (val + err < 1.0)
+			return 0;
+		if (val - err >= scan->width)
+			return scan->width;
+		if (val - err >= 0.0 && val + err < scan->width && floor(val - err) == floor(val + err))
+			return (int)floor(val - err);
+	}
+	mpq_set_ui(scan->work, row - edge->first_row, 1);
+	mpq_mul(scan->work, scan->work, edge->step);
+	mpq_add(scan->work, scan->work, edge->crossing);
+	return rtpg_clip_scan_index(scan, scan->work, scan->width, false);
+}
 
 static void
 rtpg_clip_scan_rows(rtpg_clip_scan *scan)
 {
 	uint32_t *active = palloc(sizeof(*active) * scan->count);
-	int *crossings = palloc(sizeof(*crossings) * scan->count);
+	/* Parity toggle array avoids qsort(crossings) per scanline row. */
+	uint8_t *parity = palloc0((size_t)scan->width + 1);
 	uint32_t next = 0, nactive = 0;
 
 	qsort(scan->edges, scan->count, sizeof(*scan->edges), rtpg_clip_edge_order);
 	for (int row = 0; next < scan->count || nactive; row++)
 	{
 		uint32_t remaining = 0;
+		int min_col = scan->width, max_col = 0;
 
 		CHECK_FOR_INTERRUPTS();
 		if (nactive == 0)
@@ -4095,20 +4127,33 @@ rtpg_clip_scan_rows(rtpg_clip_scan *scan)
 			active[nactive++] = next++;
 		for (uint32_t i = 0; i < nactive; i++)
 		{
-			rtpg_clip_edge *edge = &scan->edges[active[i]];
-			crossings[i] = rtpg_clip_scan_index(scan, edge->crossing, scan->width, false);
+			const rtpg_clip_edge *edge = &scan->edges[active[i]];
+			int col;
+
+			if ((i & 1023U) == 0)
+				CHECK_FOR_INTERRUPTS();
+			col = rtpg_clip_edge_col(scan, edge, row);
+			parity[col] ^= 1;
+			min_col = Min(min_col, col);
+			max_col = Max(max_col, col);
 			if (row + 1 < edge->end_row)
-			{
-				mpq_add(edge->crossing, edge->crossing, edge->step);
 				active[remaining++] = active[i];
-			}
 		}
-		qsort(crossings, nactive, sizeof(*crossings), rtpg_clip_crossing_order);
-		for (uint32_t i = 1; i < nactive; i += 2)
-			rtpg_clip_span(scan, row, crossings[i - 1], crossings[i]);
+		if (nactive > 0)
+		{
+			uint8_t *dst = scan->data + (size_t)row * scan->width;
+			uint8_t inside = 0;
+
+			for (int x = min_col; x < max_col; x++)
+			{
+				inside ^= parity[x];
+				dst[x] |= inside;
+			}
+			memset(parity + min_col, 0, (size_t)(max_col - min_col + 1));
+		}
 		nactive = remaining;
 	}
-	pfree(crossings);
+	pfree(parity);
 	pfree(active);
 }
 

@@ -846,3 +846,28 @@ SELECT '#4009-polygon-seams', name,
        ST_Count(ST_Clip(r, ARRAY[donut, ST_MakeEnvelope(0.75, 0.75, 2.25, 2.25)], 0)),
        ST_Count(ST_Clip(r, ARRAY[whole], 0))
 FROM shapes ORDER BY name;
+
+-- Multi-thousand-edge polygon crossing a tall raster stays fast and exact.
+WITH poly AS (
+	SELECT ST_MakePolygon(ST_MakeLine(
+		ARRAY[ST_Point(5, 5001)] ||
+		ARRAY(SELECT CASE WHEN i % 2 = 0
+			THEN ST_Point(10 + i * 0.04, 5001)
+			ELSE ST_Point(10 + i * 0.04, -1) END
+		      FROM generate_series(1, 2000) i) ||
+		ARRAY[ST_Point(94.5, 5001), ST_Point(94.5, -1), ST_Point(5, -1), ST_Point(5, 5001)]
+	)) AS geom
+), rast AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(100, 5000, 0, 5000, 1, -1, 0, 0, 0),
+			  1, '8BUI', 7, 0) AS r
+), clipped AS MATERIALIZED (
+	SELECT ST_Clip(r, ARRAY[geom], 0) AS c FROM poly, rast
+)
+SELECT 'many-edge-scanline',
+	ST_Count(c) > 200000,
+	ST_Value(c, 5, 2500) IS NULL,
+	ST_Value(c, 6, 2500) = 7,
+	ST_Value(c, 94, 2500) = 7,
+	ST_Value(c, 95, 2500) = 7,
+	ST_Value(c, 96, 2500) IS NULL
+FROM clipped;

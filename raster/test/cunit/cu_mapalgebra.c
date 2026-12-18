@@ -1636,6 +1636,28 @@ test_band_find_unused_nodata(void)
 	cu_free_raster(full_rast);
 }
 
+static void
+test_band_convolve_uniform(void)
+{
+	rt_raster src_rast = rt_raster_new(32768, 1), dst_rast = rt_raster_new(32768, 1);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, NAN), dst = cu_add_band(dst_rast, PT_64BF, 1, NAN);
+	double *k = rtalloc(65535 * sizeof(double)), v = 0.0;
+	bool isn = true;
+
+	for (uint32_t i = 0; i < 65535; i++)
+		k[i] = 1.0 / 65535.0;
+	rt_band_init_value(src, 4.0);
+	rt_band_set_pixel(src, 0, 0, 0.0, NULL);
+	rt_band_set_pixel(src, 32767, 0, NAN, NULL);
+	CU_ASSERT_TRUE(rt_band_convolve(src, dst, k, k, NULL, 65535, 65535, true, true));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 100, 0, &v, &isn));
+	CU_ASSERT_FALSE(isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, (32766.0 * 4.0) / 32767.0, 1e-12);
+	rtdealloc(k);
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1650,4 +1672,5 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_convolve);
 	PG_ADD_TEST(suite, test_band_convolve_interrupt);
 	PG_ADD_TEST(suite, test_band_find_unused_nodata);
+	PG_ADD_TEST(suite, test_band_convolve_uniform);
 }

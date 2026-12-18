@@ -664,6 +664,7 @@ st_blur_singular_grid|27|t
 st_blur_sigma_0_015_subnormal|t|t|t
 st_blur_max_dimension|t
 st_blur_zero_sign_transpose|t
+st_blur_wide_uniform|t|t
 ERROR:  ST_Blur: Sigma is too large; required kernel radius exceeds 32767
 ERROR:  Sigma must be finite and greater than zero
 ERROR:  Sigma must be finite and greater than zero

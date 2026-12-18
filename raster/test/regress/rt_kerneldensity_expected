@@ -33,6 +33,7 @@ maximum-tail|t|t
 ERROR:  ST_KernelDensity: density is out of range
 finite-midpoint|t
 ERROR:  ST_KernelDensity: density is out of range
+many-recheck|{5000,10000}|t
 ERROR:  ST_KernelDensity: bandwidth must be finite and positive
 ERROR:  ST_KernelDensity: weights must be finite and nonnegative
 ERROR:  ST_KernelDensity: expected point geometries
