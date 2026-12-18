@@ -1930,6 +1930,7 @@ CREATE OR REPLACE FUNCTION topology.EdgeMerge(atopology varchar, signed_edge_id 
 -- Cleanup functions
 #include "sql/cleanup/RemoveUnusedPrimitives.sql.in"
 #include "sql/cleanup/RecomputeEdgeLinking.sql.in"
+#include "sql/cleanup/RepairPlanFaces.sql.in"
 #include "sql/cleanup/DropOrphanedTopoGeometries.sql.in"
 
 

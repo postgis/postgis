@@ -38,6 +38,7 @@
 #include "liblwgeom_internal.h" /* for gbox_clone */
 #include "topo/liblwgeom_topo.h"
 #include "topo/liblwgeom_topo_internal.h"
+#include "topo/lwt_repair.h"
 
 /*#define POSTGIS_DEBUG_LEVEL 1*/
 #include "lwgeom_log.h"
@@ -9590,6 +9591,156 @@ TopoGeometry_bbox(PG_FUNCTION_ARGS)
 
 	SPI_finish();
 	PG_RETURN_POINTER(result);
+}
+
+/* Result columns: kind, edge_id, old_face, new_face, left_face, right_face, role, reason, mbr */
+#define RP_NCOLS 9
+/* Row sections: faces, retired faces, edges, lineage, refusals */
+#define RP_NSECTIONS 5
+static const char *const repair_kinds[RP_NSECTIONS] = {"face", "retire", "edge", "lineage", "refusal"};
+static const char *const repair_roles[] = {"", "keep", "split", "merge", "orphan", "create", "evidence"};
+static const char *const repair_reasons[] =
+    {"", "bad_ring", "edge_limit", "ambiguous", "open_boundary", "orphan_referenced"};
+typedef struct REPAIRPLANSTATE {
+	LWT_REPAIR_PLAN *plan;
+	int32_t srid;
+	uint64_t counts[RP_NSECTIONS];
+	int section;
+	uint64_t curr;
+} REPAIRPLANSTATE;
+
+/* Copy a bigint array of identifiers. INT64_MIN has no absolute value
+ * to tell an edge from its direction, and is rejected with NULL. */
+static LWT_ELEMID *
+repair_ids(ArrayType *array, uint64_t *count)
+{
+	Datum *elems;
+	bool *isnull;
+	int n;
+	LWT_ELEMID *ids;
+	deconstruct_array(array, INT8OID, 8, FLOAT8PASSBYVAL, 'd', &elems, &isnull, &n);
+	ids = palloc(sizeof(LWT_ELEMID) * (n + 1));
+	for (int i = 0; i < n; ++i)
+	{
+		if (isnull[i] || DatumGetInt64(elems[i]) == PG_INT64_MIN)
+			lwpgerror("edge and face id arrays cannot contain NULL elements or " INT64_FORMAT,
+				  PG_INT64_MIN);
+		ids[i] = DatumGetInt64(elems[i]);
+	}
+	*count = n;
+	return ids;
+}
+
+#define REPAIR_SET(col, datum) (values[col] = (datum), nulls[col] = false)
+
+/* Fill the row at the cursor of the state */
+static void
+repair_row(const REPAIRPLANSTATE *state, Datum *values, bool *nulls)
+{
+	const LWT_REPAIR_PLAN *plan = state->plan;
+	uint64_t i = state->curr;
+	memset(nulls, true, RP_NCOLS * sizeof(bool));
+	REPAIR_SET(0, CStringGetTextDatum(repair_kinds[state->section]));
+	switch (state->section)
+	{
+	case 0:
+		REPAIR_SET(3, Int64GetDatum(plan->faces[i].face_id));
+		REPAIR_SET(6, CStringGetTextDatum(plan->faces[i].insert ? "create" : "update"));
+		REPAIR_SET(8,
+			   PointerGetDatum(geometry_serialize(topo_bbox_to_lwgeom(&plan->faces[i].mbr, state->srid))));
+		break;
+	case 1:
+		REPAIR_SET(2, Int64GetDatum(plan->retired[i]));
+		break;
+	case 2:
+		REPAIR_SET(1, Int64GetDatum(plan->edges[i].edge_id));
+		REPAIR_SET(4, Int64GetDatum(plan->edges[i].face_left));
+		REPAIR_SET(5, Int64GetDatum(plan->edges[i].face_right));
+		break;
+	case 3:
+		REPAIR_SET(2, Int64GetDatum(plan->lineage[i].old_face));
+		REPAIR_SET(3, Int64GetDatum(plan->lineage[i].new_face));
+		REPAIR_SET(6, CStringGetTextDatum(repair_roles[plan->lineage[i].role]));
+		break;
+	default:
+		if (plan->refusals[i].face_id)
+			REPAIR_SET(2, Int64GetDatum(plan->refusals[i].face_id));
+		if (plan->refusals[i].edge_id)
+			REPAIR_SET(1, Int64GetDatum(plan->refusals[i].edge_id));
+		REPAIR_SET(7, CStringGetTextDatum(repair_reasons[plan->refusals[i].reason]));
+	}
+}
+
+/* _RepairPlanFaces(atopology, seed_edge_ids, unreferenced_face_ids, max_edges) */
+Datum _RepairPlanFaces(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_RepairPlanFaces);
+Datum
+_RepairPlanFaces(PG_FUNCTION_ARGS)
+{
+	FuncCallContext *funcctx;
+	REPAIRPLANSTATE *state;
+	Datum values[RP_NCOLS];
+	bool nulls[RP_NCOLS];
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		MemoryContext oldcontext;
+		LWT_TOPOLOGY *topo;
+		LWT_ELEMID *seeds, *unreferenced = NULL;
+		uint64_t nseeds, nunreferenced = 0;
+		int64 max_edges = 0;
+		int pre = be_data.topoLoadFailMessageFlavor;
+		if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+			lwpgerror("topology name and seed edges cannot be null");
+		if (!PG_ARGISNULL(3))
+			max_edges = PG_GETARG_INT64(3);
+		if (max_edges < 0)
+			lwpgerror("max_edges cannot be negative");
+		funcctx = SRF_FIRSTCALL_INIT();
+		SPI_connect();
+		be_data.topoLoadFailMessageFlavor = 1;
+		topo = lwt_LoadTopologyArg(fcinfo, false);
+		be_data.topoLoadFailMessageFlavor = pre;
+		if (!topo)
+			lwpgerror("%s", cb_lastErrorMessage(&be_data));
+		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+		seeds = repair_ids(PG_GETARG_ARRAYTYPE_P(1), &nseeds);
+		if (!PG_ARGISNULL(2))
+			unreferenced = repair_ids(PG_GETARG_ARRAYTYPE_P(2), &nunreferenced);
+		state = palloc0(sizeof(REPAIRPLANSTATE));
+		state->srid = lwt_GetTopologySRID(topo);
+		state->plan = _lwt_RepairPlanFaces(topo, seeds, nseeds, unreferenced, nunreferenced, max_edges);
+		lwt_FreeTopology(topo);
+		if (!state->plan)
+			lwpgerror("%s", cb_lastErrorMessage(&be_data));
+		state->counts[0] = state->plan->num_faces;
+		state->counts[1] = state->plan->num_retired;
+		state->counts[2] = state->plan->num_edges;
+		state->counts[3] = state->plan->num_lineage;
+		state->counts[4] = state->plan->num_refusals;
+		funcctx->user_fctx = state;
+
+		get_call_result_type(fcinfo, NULL, &funcctx->tuple_desc);
+		BlessTupleDesc(funcctx->tuple_desc);
+		MemoryContextSwitchTo(oldcontext);
+		SPI_finish();
+	}
+
+	funcctx = SRF_PERCALL_SETUP();
+	state = funcctx->user_fctx;
+	while (state->section < RP_NSECTIONS && state->curr >= state->counts[state->section])
+	{
+		state->section++;
+		state->curr = 0;
+	}
+	if (state->section == RP_NSECTIONS)
+	{
+		_lwt_RepairPlanFree(state->plan);
+		SRF_RETURN_DONE(funcctx);
+	}
+	repair_row(state, values, nulls);
+	state->curr++;
+	SRF_RETURN_NEXT(funcctx, HeapTupleGetDatum(heap_form_tuple(funcctx->tuple_desc, values, nulls)));
 }
 
 Datum TopoGeometry_overlaps(PG_FUNCTION_ARGS);

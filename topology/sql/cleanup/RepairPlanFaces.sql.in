@@ -1,0 +1,61 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+--{
+-- Plan the repair of the faces around the given edges.
+--
+-- The faces are rebuilt from edge geometry and edge linking
+-- (next_left_edge, next_right_edge). The function only reads the
+-- topology and allocates no identifier: faces to create are numbered
+-- -1, -2, ... in the plan.
+--
+-- A face is what the edges separating it from another face close
+-- around. Edges with one face on both sides separate nothing, whatever
+-- face they name. A plan that old labels do not prove is refused.
+--
+-- Optional unreferenced_face_ids lists faces no TopoGeometry is made of.
+-- Only these may be retired without a face left of them, and only among
+-- them may shell length settle a plan that would be refused.
+-- Optional max_edges limits how many edges are kept, 0 is the built-in
+-- limit.
+--
+-- Rows come in this order, unused columns are NULL:
+--   kind='face'    new_face is the face_id and mbr the face mbr. role is
+--                  'create' for a face row to insert: a new face has a
+--                  negative face_id, and a kept face whose row is missing
+--                  its own. role is 'update' for a row whose mbr changes.
+--   kind='retire'  old_face is deleted once edges and lineage are applied
+--   kind='edge'    edge_id shall have left_face and right_face
+--   kind='lineage' old_face became new_face, role is one of
+--                  keep, split, merge, orphan, create, evidence
+--   kind='refusal' the plan is refused because of old_face (NULL when
+--                  none) at edge_id (NULL when none), reason is one of
+--                  bad_ring, edge_limit, ambiguous, open_boundary,
+--                  orphan_referenced
+-- A refused plan has refusal rows only, and nothing of it may be applied.
+--
+-- _RepairPlanFaces(atopology, seed_edge_ids, [unreferenced_face_ids], [max_edges])
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._RepairPlanFaces(
+	atopology varchar,
+	seed_edge_ids bigint[],
+	unreferenced_face_ids bigint[] DEFAULT NULL,
+	max_edges bigint DEFAULT 0
+)
+RETURNS TABLE(
+	kind text, edge_id bigint, old_face bigint, new_face bigint,
+	left_face bigint, right_face bigint, role text, reason text, mbr geometry
+) AS
+	'MODULE_PATHNAME', '_RepairPlanFaces'
+LANGUAGE 'c' STABLE;
+--} _RepairPlanFaces

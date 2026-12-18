@@ -40,6 +40,17 @@
 #define LWTFMT_ELEMID PRId64
 #endif
 
+static inline uint64_t
+_lwt_hash_u64(uint64_t x)
+{
+	x ^= x >> 33;
+	x *= UINT64_C(0xff51afd7ed558ccd);
+	x ^= x >> 33;
+	x *= UINT64_C(0xc4ceb9fe1a85ec53);
+	x ^= x >> 33;
+	return x;
+}
+
 /************************************************************************
  *
  * Generic SQL handler
@@ -104,6 +115,10 @@ LWT_ELEMID lwt_be_ExistsEdgeIntersectingPoint(LWT_TOPOLOGY *topo, const LWPOINT 
 
 LWT_ELEMID lwt_be_getNextEdgeId(LWT_TOPOLOGY *topo);
 LWT_ISO_EDGE *lwt_be_getEdgeById(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields);
+LWT_ISO_EDGE *
+lwt_be_getEdgeByFace(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box);
+LWT_ISO_FACE *lwt_be_getFaceById(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields);
+LWT_ELEMID *lwt_be_getRingEdges(LWT_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numedges, uint64_t limit);
 LWT_ISO_EDGE *lwt_be_getEdgeWithinDistance2D(LWT_TOPOLOGY *topo,
 					     const LWPOINT *pt,
 					     double dist,
@@ -213,6 +228,17 @@ LWT_ELEMID _lwt_NodedEndpointsFind(const _lwt_NodedEndpoints *seen, const POINT2
 bool _lwt_NodedEndpointsHasNode(const _lwt_NodedEndpoints *seen, LWT_ELEMID node);
 void _lwt_NodedEndpointsAdd(_lwt_NodedEndpoints *seen, const POINT2D *pt, LWT_ELEMID node);
 void _lwt_NodedEndpointsFree(_lwt_NodedEndpoints *seen);
+
+/* Exact streaming orientation of a ring pushed vertex by vertex, first
+ * vertex repeated at the end. Pushed points must outlive the next two
+ * pushes. Finish gives 1 for CCW, -1 for CW and 0 for zero area. */
+typedef struct LWT_ORIENT_ACC_T LWT_ORIENT_ACC;
+LWT_ORIENT_ACC *_lwt_orient_acc_new(void);
+void _lwt_orient_acc_free(LWT_ORIENT_ACC *acc);
+bool _lwt_orient_acc_push(LWT_ORIENT_ACC *acc, const POINT2D *pt);
+int _lwt_orient_acc_finish(const LWT_ORIENT_ACC *acc);
+
+int _lwt_ptarray_winding_robust(const POINTARRAY *pa, const POINT2D *pt, int *wn);
 
 /************************************************************************
  *

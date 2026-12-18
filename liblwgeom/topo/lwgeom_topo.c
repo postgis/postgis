@@ -43,17 +43,6 @@
 #include <math.h>
 #include <string.h>
 
-static inline uint64_t
-_lwt_hash_u64(uint64_t x)
-{
-	x ^= x >> 33;
-	x *= UINT64_C(0xff51afd7ed558ccd);
-	x ^= x >> 33;
-	x *= UINT64_C(0xc4ceb9fe1a85ec53);
-	x ^= x >> 33;
-	return x;
-}
-
 static bool
 _lwt_describe_point(const LWPOINT *pt, char *buf, size_t bufsize)
 {
@@ -1031,7 +1020,7 @@ lwt_be_getEdgeById(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems
 	CBT3(topo, getEdgeById, ids, numelems, fields);
 }
 
-static LWT_ISO_FACE *
+LWT_ISO_FACE *
 lwt_be_getFaceById(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
 {
 	CBT3(topo, getFaceById, ids, numelems, fields);
@@ -1043,7 +1032,7 @@ lwt_be_getEdgeByNode(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numele
 	CBT3(topo, getEdgeByNode, ids, numelems, fields);
 }
 
-static LWT_ISO_EDGE *
+LWT_ISO_EDGE *
 lwt_be_getEdgeByFace(LWT_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *numelems, int fields, const GBOX *box)
 {
 	CBT4(topo, getEdgeByFace, ids, numelems, fields, box);
@@ -1168,7 +1157,7 @@ lwt_be_updateTopoGeomEdgeHeal(LWT_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELEMID e
 	CBT3(topo, updateTopoGeomEdgeHeal, edge1, edge2, newedge);
 }
 
-static LWT_ELEMID *
+LWT_ELEMID *
 lwt_be_getRingEdges(LWT_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numedges, uint64_t limit)
 {
 	CBT3(topo, getRingEdges, edge, numedges, limit);
@@ -1639,19 +1628,15 @@ lwt_pt_on_segment_exact(const POINT2D *A1, const POINT2D *A2, const POINT2D *P)
  * Exact-orientation point-in-ring / point-on-boundary test.
  * Uses lwt_segment_side_robust so large coordinates with small clearances
  * do not suffer floating-point cancellation into false boundary hits.
+ *
+ * Adds the winding of pa, walked forward, around pt to *wn and returns
+ * LW_TRUE when pt lies on pa, so a ring made of several pointarrays is
+ * tested by summing over its parts.
  */
-static int
-_lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool check_closed)
+int
+_lwt_ptarray_winding_robust(const POINTARRAY *pa, const POINT2D *pt, int *wn)
 {
-	int wn = 0;
-	const POINT2D *seg1;
-
-	if (!pa || !pa->npoints)
-		lwerror("%s called on empty pointarray", __func__);
-
-	seg1 = getPoint2d_cp(pa, 0);
-	if (check_closed && !p2d_same(seg1, getPoint2d_cp(pa, pa->npoints - 1)))
-		lwerror("%s called on unclosed ring", __func__);
+	const POINT2D *seg1 = getPoint2d_cp(pa, 0);
 
 	for (uint32_t i = 1; i < pa->npoints; i++)
 	{
@@ -1675,16 +1660,31 @@ _lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool
 
 		side = lwt_segment_side_robust(seg1, seg2, pt);
 		if (side == 0 && lwt_pt_in_extent(seg1, seg2, pt))
-			return LW_BOUNDARY;
+			return LW_TRUE;
 
 		if (side < 0 && seg1->y <= pt->y && pt->y < seg2->y)
-			wn++;
+			(*wn)++;
 		else if (side > 0 && seg2->y <= pt->y && pt->y < seg1->y)
-			wn--;
+			(*wn)--;
 
 		seg1 = seg2;
 	}
+	return LW_FALSE;
+}
 
+static int
+_lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool check_closed)
+{
+	int wn = 0;
+
+	if (!pa || !pa->npoints)
+		lwerror("%s called on empty pointarray", __func__);
+
+	if (check_closed && !p2d_same(getPoint2d_cp(pa, 0), getPoint2d_cp(pa, pa->npoints - 1)))
+		lwerror("%s called on unclosed ring", __func__);
+
+	if (_lwt_ptarray_winding_robust(pa, pt, &wn))
+		return LW_BOUNDARY;
 	return wn == 0 ? LW_OUTSIDE : LW_INSIDE;
 }
 
@@ -4360,7 +4360,7 @@ _lwt_GetInteriorEdgePoint(const LWLINE *edge, POINT2D *ip)
 	return 1;
 }
 
-typedef struct {
+struct LWT_ORIENT_ACC_T {
 	mpf_t sum;
 	mpf_t tmp;
 	mpf_t x0;
@@ -4370,7 +4370,7 @@ typedef struct {
 	const POINT2D *p2;
 	uint64_t count;
 	bool initialized;
-} LWT_ORIENT_ACC;
+};
 
 static void
 _lwt_orient_acc_init(LWT_ORIENT_ACC *acc)
@@ -4394,7 +4394,22 @@ _lwt_orient_acc_clear(LWT_ORIENT_ACC *acc)
 	acc->initialized = false;
 }
 
-static inline bool
+LWT_ORIENT_ACC *
+_lwt_orient_acc_new(void)
+{
+	LWT_ORIENT_ACC *acc = lwalloc(sizeof(LWT_ORIENT_ACC));
+	_lwt_orient_acc_init(acc);
+	return acc;
+}
+
+void
+_lwt_orient_acc_free(LWT_ORIENT_ACC *acc)
+{
+	_lwt_orient_acc_clear(acc);
+	lwfree(acc);
+}
+
+bool
 _lwt_orient_acc_push(LWT_ORIENT_ACC *acc, const POINT2D *pt)
 {
 	if (!isfinite(pt->x) || !isfinite(pt->y))
@@ -4446,7 +4461,7 @@ _lwt_orient_acc_push(LWT_ORIENT_ACC *acc, const POINT2D *pt)
 	return true;
 }
 
-static int
+int
 _lwt_orient_acc_finish(const LWT_ORIENT_ACC *acc)
 {
 	int cmp;
