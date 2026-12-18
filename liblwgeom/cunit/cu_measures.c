@@ -2042,6 +2042,153 @@ test_dist_collection_empty_positions(void)
 	}
 }
 
+static void
+test_lwline_calibrate_duplicates_and_tree(void)
+{
+	const uint32_t nv = 200;
+	POINTARRAY *pa = ptarray_construct_empty(LW_FALSE, LW_FALSE, nv);
+	for (uint32_t i = 0; i < nv; i++)
+	{
+		/* Duplicate vertex at i=50 exercises zero-length segment handling alongside tree search. */
+		uint32_t k = (i == 50) ? 49 : i;
+		POINT4D p = {k * 3.0, (k % 7) * 2.0 - 6.0, 0.0, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE);
+	}
+	LWLINE *line = lwline_construct(SRID_UNKNOWN, NULL, pa);
+	double start_m = 0.0, end_m = 1000.0;
+
+	/* Distinct XY points plus duplicates trigger the rect_tree_from_ptarray path (>4 groups, >16 vertices). */
+	LWGEOM *mp = lwgeom_from_wkt(
+	    "MULTIPOINT M((3 -4 10),(15 4 20),(30 0 30),(90 -2 40),(180 2 50),(300 -2 60),(15 4 20),(15 4 20))",
+	    LW_PARSER_CHECK_NONE);
+	LWLINE *cal = lwline_calibrate(line, mp, 1.0, &start_m, &end_m);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(cal);
+	CU_ASSERT_EQUAL(cal->points->npoints, nv);
+	const uint32_t check_idx[] = {1, 5, 10, 30, 60, 100};
+	for (uint32_t j = 0; j < sizeof(check_idx) / sizeof(*check_idx); j++)
+	{
+		POINT4D pt;
+		getPoint4d_p(cal->points, check_idx[j], &pt);
+		CU_ASSERT_DOUBLE_EQUAL(pt.m, 10.0 * (j + 1U), 0.0);
+	}
+	lwline_free(cal);
+	lwgeom_free(mp);
+
+	/* Error-order preservation and duplicate-XY measure conflict. */
+	LWGEOM *bad_m = lwgeom_from_wkt("MULTIPOINT M((3 -4 1),(3 -4 2))", LW_PARSER_CHECK_NONE);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad_m, 10.0, &start_m, &end_m));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration anchors at the same location have different measures");
+	lwgeom_free(bad_m);
+
+	LWGEOM *bad1 = lwgeom_from_wkt("GEOMETRYCOLLECTION M(POINT M(5 100 1),POINT M EMPTY)", LW_PARSER_CHECK_NONE);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad1, 1.0, &start_m, &end_m));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration point is outside the snapping tolerance");
+	lwgeom_free(bad1);
+
+	LWGEOM *bad2 = lwgeom_from_wkt("GEOMETRYCOLLECTION M(POINT M EMPTY,POINT M(5 100 1))", LW_PARSER_CHECK_NONE);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad2, 1.0, &start_m, &end_m));
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration anchors must be non-empty points with an M ordinate");
+	lwgeom_free(bad2);
+
+	/* Scale test: 10,000 duplicates on a 10,000-vertex line. */
+	lwline_free(line);
+	pa = ptarray_construct_empty(LW_FALSE, LW_FALSE, 10000);
+	for (uint32_t i = 0; i < 10000; i++)
+	{
+		POINT4D p = {i, (i % 2) ? 1.0 : 0.0, 0.0, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE);
+	}
+	line = lwline_construct(SRID_UNKNOWN, NULL, pa);
+	LWGEOM **dups = lwalloc(10000 * sizeof(*dups));
+	for (uint32_t i = 0; i < 10000; i++)
+		dups[i] = lwpoint_as_lwgeom(lwpoint_make3dm(SRID_UNKNOWN, 500.5, 0.5, 42.0));
+	mp = lwcollection_as_lwgeom(lwcollection_construct(MULTIPOINTTYPE, SRID_UNKNOWN, NULL, 10000, dups));
+	cal = lwline_calibrate(line, mp, 2.0, &start_m, &end_m);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(cal);
+	lwline_free(cal);
+	lwgeom_free(mp);
+	lwline_free(line);
+}
+
+static void
+test_lwgeom_add_measure_3d_exact_tie(void)
+{
+	/* 500 pairwise-independent classes p_i = dx^2 + 1 plus prime-divisibility terms (3, 9, 12, 36). */
+	const uint32_t nclasses = 500, npts = 3 * nclasses + 7;
+	POINTARRAY *pa = ptarray_construct_empty(LW_TRUE, LW_FALSE, npts);
+	double x = 0.0, y = 0.0, z = 0.0;
+	POINT4D p = {0, 0, 0, 0};
+
+	ptarray_append_point(pa, &p, LW_TRUE);
+	for (uint32_t i = 0; i < nclasses; i++)
+	{
+		double dx = 2.0 * (i + 1U);
+		x += dx;
+		p = (POINT4D){x, 1.0, 0.0, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE);
+		x += dx;
+		p = (POINT4D){x, 0.0, 0.0, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE);
+	}
+	for (uint32_t k = 0; k < 2; k++)
+	{
+		x += 1.0;
+		y += 1.0;
+		z += 1.0;
+		p = (POINT4D){x, y, z, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE); /* sqrt(3) */
+	}
+	for (uint32_t k = 0; k < 2; k++)
+	{
+		x += 1.0;
+		y += 2.0;
+		z += 2.0;
+		p = (POINT4D){x, y, z, 0.0};
+		ptarray_append_point(pa, &p, LW_TRUE); /* sqrt(9) */
+	}
+	uint32_t mid_idx = pa->npoints - 1;
+	x += 2.0;
+	y += 2.0;
+	z += 2.0;
+	p = (POINT4D){x, y, z, 0.0};
+	ptarray_append_point(pa, &p, LW_TRUE); /* sqrt(12) = 2*sqrt(3) */
+	x += 2.0;
+	y += 4.0;
+	z += 4.0;
+	p = (POINT4D){x, y, z, 0.0};
+	ptarray_append_point(pa, &p, LW_TRUE); /* sqrt(36) = 2*sqrt(9) */
+	for (uint32_t i = 0; i < nclasses; i++)
+	{
+		double dx = 4.0 * (i + 1U);
+		x += dx;
+		y += (i % 2) ? -2.0 : 2.0;
+		p = (POINT4D){x, y, z, 0.0}; /* sqrt(4*(dx/2)^2 + 4) = 2*sqrt((2*(i+1))^2 + 1) */
+		ptarray_append_point(pa, &p, LW_TRUE);
+	}
+
+	LWGEOM *line = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, pa));
+	LWGEOM *measured = lwgeom_add_measure_3d(line, -1.0, 1.0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(measured);
+	POINT4D mp;
+	getPoint4d_p(lwgeom_as_lwline(measured)->points, mid_idx, &mp);
+	CU_ASSERT_DOUBLE_EQUAL(mp.m, 0.0, 0.0);
+	CU_ASSERT_FALSE(signbit(mp.m));
+	lwgeom_free(measured);
+
+	/* Perturbing suffix breaks the tie away from 0.0. */
+	p.x += 1.0;
+	ptarray_set_point4d(pa, pa->npoints - 1, &p);
+	measured = lwgeom_add_measure_3d(line, -1.0, 1.0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(measured);
+	getPoint4d_p(lwgeom_as_lwline(measured)->points, mid_idx, &mp);
+	CU_ASSERT_TRUE(mp.m < 0.0);
+	lwgeom_free(measured);
+	lwgeom_free(line);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2072,4 +2219,6 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_rect_tree_distance_tree);
 	PG_ADD_TEST(suite, test_poly_curvepoly_containment_distance);
 	PG_ADD_TEST(suite, test_dist_collection_empty_positions);
+	PG_ADD_TEST(suite, test_lwline_calibrate_duplicates_and_tree);
+	PG_ADD_TEST(suite, test_lwgeom_add_measure_3d_exact_tie);
 }

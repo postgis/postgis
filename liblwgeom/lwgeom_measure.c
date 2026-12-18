@@ -39,9 +39,11 @@
 typedef struct {
 	mpz_t square;
 	mpz_t weight;
+	uint64_t sig;
 	uint32_t total;
 	uint32_t prefix;
 	bool grouped;
+	bool sig_ready;
 	UT_hash_handle hh;
 } MeasureTerm;
 
@@ -135,33 +137,134 @@ measure_index(MeasureBounds *bounds, mpz_t square)
 	}
 }
 
+/*
+ * Cheap bucket key for grouping proportional squared segment lengths without
+ * integer factorization.
+ *
+ * Two terms with squared lengths r and s belong to the same square class iff
+ * r * s = square (for example 3 and 12 = 3 * 2^2 share sqrt(3)). Writing
+ * square = p^power * m with gcd(m, p) = 1:
+ *   - (power & 1) is the parity of p's exponent (unchanged by any k^2 factor);
+ *   - Legendre(m | p) = +1 iff m is a square mod p (also invariant under k^2).
+ * Packing these 2 bits for 32 small odd primes (3..137) into a 64-bit key
+ * guarantees that any two terms in the same square class land in the same
+ * bucket. Rare non-proportional collisions share a bucket safely because
+ * measure_equal() still checks exact mpz_perfect_square_p() inside each bucket.
+ */
+static void
+measure_signature(MeasureTerm *term)
+{
+	static const uint32_t primes[32] = {3,  5,  7,  11, 13, 17, 19, 23, 29,  31,  37,  41,  43,  47,  53,  59,
+					    61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137};
+	mpz_t cofactor;
+	bool has_cofactor = false;
+
+	term->sig = 0;
+	for (uint32_t i = 0; i < 32; i++)
+	{
+		uint32_t p = primes[i];
+		int legendre = mpz_kronecker_ui(term->square, p);
+		uint64_t prime_bits = 0;
+
+		/* If p divides term->square, factor out p^power first to get cofactor m. */
+		if (!legendre)
+		{
+			uint32_t power = 0;
+			if (!has_cofactor)
+			{
+				mpz_init_set(cofactor, term->square);
+				has_cofactor = true;
+			}
+			else
+				mpz_set(cofactor, term->square);
+			while (mpz_fdiv_ui(cofactor, p) == 0)
+			{
+				mpz_divexact_ui(cofactor, cofactor, p);
+				power++;
+			}
+			legendre = mpz_kronecker_ui(cofactor, p);
+			prime_bits = power & 1U;
+		}
+		/* bit 0 = odd power of p; bit 1 = cofactor is a quadratic residue mod p. */
+		if (legendre > 0)
+			prime_bits |= 2U;
+		term->sig |= prime_bits << (2U * i);
+	}
+	if (has_cofactor)
+		mpz_clear(cofactor);
+	term->sig_ready = true;
+}
+
+static int
+measure_term_sig_cmp(const void *first, const void *second)
+{
+	uint64_t a = (*(const MeasureTerm *const *)first)->sig;
+	uint64_t b = (*(const MeasureTerm *const *)second)->sig;
+	return (a > b) - (a < b);
+}
+
 /* Distinct square classes have linearly independent square roots over Q.
  * In the class of r, multiply by sqrt(r) so every weight multiplies an
  * integer sqrt(r*s). This detects exact ties without factoring radicands. */
 static bool
 measure_equal(MeasureBounds *bounds, mpz_t sum, mpz_t product)
 {
-	for (MeasureTerm *r = bounds->terms; r; r = r->hh.next)
+	size_t count = 0, idx = 0;
+	MeasureTerm **active;
+
+	for (MeasureTerm *t = bounds->terms; t; t = t->hh.next)
+		if (!t->grouped && mpz_sgn(t->weight))
+			count++;
+	if (!count)
+		return true;
+
+	active = lwalloc(count * sizeof(*active));
+	for (MeasureTerm *t = bounds->terms; t; t = t->hh.next)
 	{
-		if (r->grouped || !mpz_sgn(r->weight))
+		LW_ON_INTERRUPT(lwfree(active); bounds->cancelled = true; return false);
+		if (t->grouped || !mpz_sgn(t->weight))
 			continue;
-		mpz_mul(sum, r->square, r->weight);
-		for (MeasureTerm *s = r->hh.next; s; s = s->hh.next)
+		if (!t->sig_ready)
+			measure_signature(t);
+		active[idx++] = t;
+	}
+	/* Group terms with identical 64-bit bucket keys so exact mpz_perfect_square_p()
+	 * only runs inside each bucket instead of across all active terms. */
+	qsort(active, count, sizeof(*active), measure_term_sig_cmp);
+
+	for (size_t lo = 0, hi; lo < count; lo = hi)
+	{
+		hi = lo + 1;
+		while (hi < count && active[hi]->sig == active[lo]->sig)
+			hi++;
+		for (size_t i = lo; i < hi; i++)
 		{
-			LW_ON_INTERRUPT(bounds->cancelled = true; return false);
-			if (s->grouped || !mpz_sgn(s->weight))
+			MeasureTerm *r = active[i];
+			if (r->grouped)
 				continue;
-			mpz_mul(product, r->square, s->square);
-			if (mpz_perfect_square_p(product))
+			mpz_mul(sum, r->square, r->weight);
+			for (size_t j = i + 1; j < hi; j++)
 			{
-				mpz_sqrt(product, product);
-				mpz_addmul(sum, product, s->weight);
-				s->grouped = true;
+				MeasureTerm *s = active[j];
+				LW_ON_INTERRUPT(lwfree(active); bounds->cancelled = true; return false);
+				if (s->grouped)
+					continue;
+				mpz_mul(product, r->square, s->square);
+				if (mpz_perfect_square_p(product))
+				{
+					mpz_sqrt(product, product);
+					mpz_addmul(sum, product, s->weight);
+					s->grouped = true;
+				}
+			}
+			if (mpz_sgn(sum))
+			{
+				lwfree(active);
+				return false;
 			}
 		}
-		if (mpz_sgn(sum))
-			return false;
 	}
+	lwfree(active);
 	return true;
 }
 
