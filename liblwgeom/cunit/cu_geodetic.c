@@ -1937,6 +1937,142 @@ test_edge_intersects_antimeridian_stabline(void)
 	CU_ASSERT_EQUAL(edge_intersects(&a1, &a2, &b1, &b2), PIR_NO_INTERACT);
 }
 
+static void
+test_gbox_geodetic_antimeridian_pole(void)
+{
+	struct {
+		const char *pt_wkt;
+		const char *poly_wkt;
+		int expected_overlap;
+	} cases[] = {
+		{"POINT(-180 0)", "POLYGON((140 -10,180 -10,180 10,140 10,140 -10))", LW_TRUE},
+		{"POINT(0 90)", "POLYGON((90 80,90 90,100 80,90 80))", LW_TRUE},
+		{"POINT(0 -90)", "POLYGON((90 -80,90 -90,100 -80,90 -80))", LW_TRUE},
+		{"POINT(10 0)", "POLYGON((140 -10,180 -10,180 10,140 10,140 -10))", LW_FALSE},
+		{"POINT(0 -90)", "POLYGON((90 80,90 90,100 80,90 80))", LW_FALSE},
+		{"POINT(0 90)", "POLYGON((90 -80,90 -90,100 -80,90 -80))", LW_FALSE},
+	};
+	size_t i;
+	POINT2D ll;
+	POINT3D p1, p2;
+
+	/* Verify exact ll2cart at antimeridian (+-180) and poles (+-90) and NaN preservation */
+	ll = (POINT2D){-180.0, 0.0};
+	ll2cart(&ll, &p1);
+	ll = (POINT2D){180.0, 0.0};
+	ll2cart(&ll, &p2);
+	CU_ASSERT_EQUAL(p1.x, p2.x);
+	CU_ASSERT_EQUAL(p1.y, p2.y);
+	CU_ASSERT_EQUAL(p1.z, p2.z);
+	CU_ASSERT_EQUAL(p1.x, -1.0);
+	CU_ASSERT_EQUAL(p1.y, 0.0);
+	CU_ASSERT_EQUAL(p1.z, 0.0);
+
+	ll = (POINT2D){0.0, 90.0};
+	ll2cart(&ll, &p1);
+	ll = (POINT2D){-123.45, 90.0};
+	ll2cart(&ll, &p2);
+	CU_ASSERT_EQUAL(p1.x, p2.x);
+	CU_ASSERT_EQUAL(p1.y, p2.y);
+	CU_ASSERT_EQUAL(p1.z, p2.z);
+	CU_ASSERT_EQUAL(p1.x, 0.0);
+	CU_ASSERT_EQUAL(p1.y, 0.0);
+	CU_ASSERT_EQUAL(p1.z, 1.0);
+
+	ll = (POINT2D){0.0, -90.0};
+	ll2cart(&ll, &p1);
+	ll = (POINT2D){180.0, -90.0};
+	ll2cart(&ll, &p2);
+	CU_ASSERT_EQUAL(p1.x, p2.x);
+	CU_ASSERT_EQUAL(p1.y, p2.y);
+	CU_ASSERT_EQUAL(p1.z, p2.z);
+	CU_ASSERT_EQUAL(p1.x, 0.0);
+	CU_ASSERT_EQUAL(p1.y, 0.0);
+	CU_ASSERT_EQUAL(p1.z, -1.0);
+
+	ll = (POINT2D){NAN, 0.0};
+	ll2cart(&ll, &p1);
+	CU_ASSERT_TRUE(isnan(p1.x) && isnan(p1.y));
+	ll = (POINT2D){0.0, NAN};
+	ll2cart(&ll, &p1);
+	CU_ASSERT_TRUE(isnan(p1.x) && isnan(p1.z));
+
+	/* NaN geography preserves non-finite gbox instead of clamping to [-1, 1] */
+	{
+		LWGEOM *nan_pt = lwgeom_from_wkt("POINT(NaN 0)", LW_PARSER_CHECK_NONE);
+		GBOX nan_box;
+		FLAGS_SET_GEODETIC(nan_pt->flags, 1);
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(nan_pt, &nan_box), LW_SUCCESS);
+		CU_ASSERT_FALSE(isfinite(nan_box.xmin) && isfinite(nan_box.xmax) &&
+		                isfinite(nan_box.ymin) && isfinite(nan_box.ymax));
+		lwgeom_free(nan_pt);
+	}
+
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *pt = lwgeom_from_wkt(cases[i].pt_wkt, LW_PARSER_CHECK_NONE);
+		LWGEOM *poly = lwgeom_from_wkt(cases[i].poly_wkt, LW_PARSER_CHECK_NONE);
+		GBOX pt_box, poly_box;
+
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(pt, &pt_box), LW_SUCCESS);
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(poly, &poly_box), LW_SUCCESS);
+		CU_ASSERT_EQUAL(gbox_overlaps(&pt_box, &poly_box), cases[i].expected_overlap);
+
+		gbox_float_round(&pt_box);
+		gbox_float_round(&poly_box);
+		CU_ASSERT_EQUAL(gbox_overlaps(&pt_box, &poly_box), cases[i].expected_overlap);
+
+		lwgeom_free(pt);
+		lwgeom_free(poly);
+	}
+
+	/* Verify lwgeom_covers_lwgeom_sphere consistency at antimeridian and poles */
+	{
+		struct {
+			const char *poly_wkt;
+			const char *pt_wkt;
+			int expected_covers;
+		} cov_cases[] = {
+			{"POLYGON((140 -10,180 -10,180 10,140 10,140 -10))", "POINT(-180 0)", LW_TRUE},
+			{"POLYGON((-180 -10,-140 -10,-140 10,-180 10,-180 -10))", "POINT(180 0)", LW_TRUE},
+			{"POLYGON((90 80,90 90,100 80,90 80))", "POINT(0 90)", LW_TRUE},
+			{"POLYGON((90 -80,90 -90,100 -80,90 -80))", "POINT(0 -90)", LW_TRUE},
+			{"POLYGON((90 80,90 90,100 80,90 80))", "POINT(0 -90)", LW_FALSE},
+		};
+		for (i = 0; i < sizeof(cov_cases) / sizeof(cov_cases[0]); i++)
+		{
+			LWGEOM *poly = lwgeom_from_wkt(cov_cases[i].poly_wkt, LW_PARSER_CHECK_NONE);
+			LWGEOM *pt = lwgeom_from_wkt(cov_cases[i].pt_wkt, LW_PARSER_CHECK_NONE);
+			FLAGS_SET_GEODETIC(poly->flags, 1);
+			FLAGS_SET_GEODETIC(pt->flags, 1);
+			lwgeom_add_bbox(poly);
+			lwgeom_add_bbox(pt);
+			CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt), cov_cases[i].expected_covers);
+			lwgeom_free(poly);
+			lwgeom_free(pt);
+		}
+	}
+
+	/* Verify 2D geodetic gbox_float_round rounds zmin/zmax outward to float */
+	{
+		LWGEOM *pt = lwgeom_from_wkt("POINT(0 45)", LW_PARSER_CHECK_NONE);
+		GBOX gbox;
+		double orig_zmin, orig_zmax;
+
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(pt, &gbox), LW_SUCCESS);
+		CU_ASSERT_FALSE(FLAGS_GET_Z(gbox.flags));
+		CU_ASSERT_TRUE(FLAGS_GET_GEODETIC(gbox.flags));
+		orig_zmin = gbox.zmin;
+		orig_zmax = gbox.zmax;
+		gbox_float_round(&gbox);
+		CU_ASSERT_TRUE(gbox.zmin <= orig_zmin);
+		CU_ASSERT_TRUE(gbox.zmax >= orig_zmax);
+		CU_ASSERT_EQUAL((double)(float)gbox.zmin, gbox.zmin);
+		CU_ASSERT_EQUAL((double)(float)gbox.zmax, gbox.zmax);
+		lwgeom_free(pt);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1974,4 +2110,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_edge_intersects_antipodal_endpoints);
 	PG_ADD_TEST(suite, test_edge_intersects_near_semicircle);
 	PG_ADD_TEST(suite, test_edge_intersects_antimeridian_stabline);
+	PG_ADD_TEST(suite, test_gbox_geodetic_antimeridian_pole);
 }
