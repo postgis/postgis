@@ -33,6 +33,7 @@
 #include <postgres.h>
 #include <fmgr.h>
 #include <funcapi.h>
+#include <miscadmin.h>       /* for CHECK_FOR_INTERRUPTS */
 #include <utils/builtins.h>  /* for text_to_cstring() */
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
 #include "utils/array.h"     /* for ArrayType */
@@ -306,6 +307,8 @@ RASTER_bandIsNoData(PG_FUNCTION_ARGS)
 
 	rt_raster_destroy(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
+	if (forcechecking)
+		CHECK_FOR_INTERRUPTS();
 
 	PG_RETURN_BOOL(bandisnodata);
 }
@@ -886,7 +889,10 @@ rtpg_set_band_nodata_value(rt_band band, int32_t bandindex, bool nodata_is_null,
 
 		/* Recheck all pixels if requested */
 		if (forcechecking)
+		{
 			rt_band_check_is_nodata(band);
+			CHECK_FOR_INTERRUPTS();
+		}
 	}
 }
 
@@ -996,6 +1002,7 @@ RASTER_setBandNoDataValues(PG_FUNCTION_ARGS)
 	while (array_iterate(bands, &band_value, &band_is_null))
 	{
 		int32_t bandindex = band_is_null ? -1 : DatumGetInt32(band_value);
+		CHECK_FOR_INTERRUPTS();
 		if (!rtpg_get_band_or_notice(raster, bandindex))
 		{
 			valid_bands = false;
@@ -1007,6 +1014,8 @@ RASTER_setBandNoDataValues(PG_FUNCTION_ARGS)
 	if (valid_bands)
 	{
 		bool forcechecking = !PG_ARGISNULL(3) && PG_GETARG_BOOL(3);
+		Bitmapset *touched = NULL;
+		int idx = -1;
 		Datum nodata_value;
 		bool nodata_is_null;
 		ArrayIterator nodata = array_create_iterator(nodata_array, 0, NULL);
@@ -1018,10 +1027,23 @@ RASTER_setBandNoDataValues(PG_FUNCTION_ARGS)
 			int32_t bandindex = DatumGetInt32(band_value);
 			rt_band band = rt_raster_get_band(raster, bandindex - 1);
 			double value = nodata_is_null ? 0 : DatumGetFloat8(nodata_value);
-			rtpg_set_band_nodata_value(band, bandindex, nodata_is_null, value, forcechecking);
+			CHECK_FOR_INTERRUPTS();
+			rtpg_set_band_nodata_value(band, bandindex, nodata_is_null, value, false);
+			if (forcechecking)
+				touched = bms_add_member(touched, bandindex - 1);
 		}
 		array_free_iterator(nodata);
 		array_free_iterator(bands);
+		while ((idx = bms_next_member(touched, idx)) >= 0)
+		{
+			rt_band band = rt_raster_get_band(raster, idx);
+			if (rt_band_get_hasnodata_flag(band))
+			{
+				rt_band_check_is_nodata(band);
+				CHECK_FOR_INTERRUPTS();
+			}
+		}
+		bms_free(touched);
 		pgrtn = rt_raster_serialize(raster);
 	}
 

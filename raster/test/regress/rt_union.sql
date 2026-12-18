@@ -901,3 +901,52 @@ SELECT 'union-infinite-marker', pt,
 	ST_DumpValues(ST_Union(ARRAY[a, b], 'MEAN'), 1)
 		IS NOT DISTINCT FROM ARRAY[[NULL::float8, NULL, expected]]
 FROM tiles ORDER BY pt;
+
+-- Integer widening on gap-plus-collision must reset the NoData marker to the widened type minimum.
+WITH grid AS (
+	SELECT ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0) AS g
+), u AS (
+	SELECT ST_Union(
+		ST_AddBand(g, 1, '8BUI', 9, 0),
+		ST_AddBand(ST_SetUpperLeft(g, 2, 0), 1, '8BUI', 0, 255)
+	) AS rast
+	FROM grid
+)
+SELECT 'union-widen-nodata', ST_BandPixelType(rast, 1), ST_BandNoDataValue(rast, 1)
+FROM u;
+
+-- PT_64BF collisions select an unused marker while skipping -DBL_MAX ULPs and occupied integers.
+WITH pixels AS (
+	SELECT string_agg(
+		CASE WHEN x <= 520 THEN int8send(-4503599627370497::int8 - x)
+		     WHEN x <= 525 THEN float8send((x - 520)::float8)
+		     ELSE float8send('NaN'::float8)
+		END, ''::bytea ORDER BY x
+	) AS data
+	FROM generate_series(0, 526) AS x
+), tiles AS (
+	SELECT
+		ST_RastFromWKB(
+			decode('0000000001', 'hex')
+			|| float8send(1) || float8send(-1) || float8send(0) || float8send(0)
+			|| float8send(0) || float8send(0) || int4send(0) || int2send(527::int2) || int2send(1::int2)
+			|| decode('0b', 'hex') || float8send(0) || data
+		) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(1, 1, 528, 0, 1, -1, 0, 0, 0), 1, '64BF', 777, -9999) AS b
+	FROM pixels
+), unions AS (
+	SELECT 'pair-ab' AS kind, ST_Union(a, b) AS u FROM tiles UNION ALL
+	SELECT 'arr-ba', ST_Union(ARRAY[b, a]) FROM tiles UNION ALL
+	SELECT 'arr-b-nodata-collides',
+		ST_Union(ARRAY[ST_SetBandNoDataValue(b, 1, 1), a]) FROM tiles
+)
+SELECT 'union-64bf-collision', kind,
+	ST_Width(u),
+	ST_Count(u),
+	ST_BandNoDataValue(u, 1),
+	ST_Value(u, 1, 1, 1) = -'1.7976931348623157e+308'::float8,
+	ST_Value(u, 1, 526, 1),
+	ST_Value(u, 1, 527, 1),
+	ST_Value(u, 1, 528, 1) IS NULL,
+	ST_Value(u, 1, 529, 1)
+FROM unions ORDER BY kind;

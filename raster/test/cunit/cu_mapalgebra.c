@@ -1602,6 +1602,40 @@ test_band_convolve_interrupt(void)
 	cu_free_raster(dst_rast);
 }
 
+static void
+test_band_find_unused_nodata(void)
+{
+	rt_raster rast = rt_raster_new(16, 1);
+	rt_band band = cu_add_band(rast, PT_64BF, 0, 0);
+	rt_raster full_rast = rt_raster_new(2, 1);
+	rt_band full_band = cu_add_band(full_rast, PT_1BB, 0, 0);
+	const double values[16] = {
+	    -DBL_MAX, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 0.99999998, NAN, INFINITY};
+	double marker = 0.0;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(full_band);
+	for (uint16_t x = 0; x < 16; x++)
+		CU_ASSERT_TRUE(rt_band_set_pixel(band, x, 0, values[x], NULL));
+
+	CU_ASSERT_TRUE(rt_band_find_unused_nodata(band, &marker));
+	CU_ASSERT_DOUBLE_EQUAL(marker, 13.0, 0.0);
+	for (uint16_t x = 0; x < 16; x++)
+		CU_ASSERT_FALSE(FLT_EQ(marker, values[x]));
+
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(rt_band_find_unused_nodata(band, &marker));
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT_TRUE(rt_band_set_pixel(full_band, 0, 0, 0.0, NULL));
+	CU_ASSERT_TRUE(rt_band_set_pixel(full_band, 1, 0, 1.0, NULL));
+	CU_ASSERT_FALSE(rt_band_find_unused_nodata(full_band, &marker));
+	CU_ASSERT_FALSE(rt_band_find_unused_nodata(NULL, &marker));
+
+	cu_free_raster(rast);
+	cu_free_raster(full_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1615,4 +1649,5 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_colormap);
 	PG_ADD_TEST(suite, test_band_convolve);
 	PG_ADD_TEST(suite, test_band_convolve_interrupt);
+	PG_ADD_TEST(suite, test_band_find_unused_nodata);
 }

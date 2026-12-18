@@ -381,4 +381,35 @@ PREPARE set_nd_arr AS
 EXECUTE set_nd_arr(ARRAY[1, 2], ARRAY[5, 6]);
 DEALLOCATE set_nd_arr;
 
+-- Repeated band indexes defer forcechecking until the final nodata value.
+WITH r AS (
+    SELECT ST_AddBand(
+        ST_AddBand(ST_MakeEmptyRaster(100, 100, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 5, NULL),
+        '8BUI'::text, 9, NULL
+    ) AS rast
+)
+SELECT
+    ST_BandNoDataValue(u1, 1) AS u1_b1_nd,
+    ST_BandIsNoData(u1, 1) AS u1_b1_isnd,
+    ST_BandNoDataValue(u1, 2) AS u1_b2_nd,
+    ST_BandIsNoData(u1, 2) AS u1_b2_isnd,
+    ST_BandNoDataValue(u2, 1) IS NULL AS u2_b1_cleared,
+    ST_BandIsNoData(u2, 1) AS u2_b1_isnd
+FROM (
+    SELECT
+        ST_SetBandNoDataValue(
+            rast,
+            array_fill(1, ARRAY[200]) || ARRAY[2, 2],
+            array_fill(4::double precision, ARRAY[199]) || ARRAY[5::double precision, 8, 9],
+            true
+        ) AS u1,
+        ST_SetBandNoDataValue(
+            rast,
+            ARRAY[1, 1],
+            ARRAY[5, NULL]::double precision[],
+            true
+        ) AS u2
+    FROM r
+) AS updated;
+
 DROP TABLE rt_band_properties_test;

@@ -750,3 +750,7 @@ union-infinity|32BF|finite maximum|t|t|t|t|t|t|t
 union-infinity|32BF|positive infinity|t|t|t|t|t|t|t
 union-infinite-marker|16BF|t|t
 union-infinite-marker|32BF|t|t
+union-widen-nodata|16BSI|-32768
+union-64bf-collision|arr-b-nodata-collides|529|528|6|t|5|NaN|t|777
+union-64bf-collision|arr-ba|529|528|-9999|t|5|NaN|t|777
+union-64bf-collision|pair-ab|529|528|6|t|5|NaN|t|777

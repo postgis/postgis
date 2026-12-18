@@ -2328,8 +2328,10 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 	}
 
 	/* A valid result may equal the chosen marker, even if neither input
-	 * did. Once stored in the band these two cases are indistinguishable. */
-	if (pixel->final || (pixel->hasnodata && !pixel->collision))
+	 * did. Once stored in the band these two cases are indistinguishable.
+	 * Keep converting even after a collision so a PT_64BF retry scan sees
+	 * the exact stored output values. */
+	if (pixel->final || pixel->hasnodata)
 	{
 		double stored = rtpg_union_convert(pixel->result_pixtype, *value);
 
@@ -2338,7 +2340,7 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 		if (pixel->final && pixel->type != UT_MEAN && stored != *value && isfinite(*value))
 			pixel->promote = true;
 		*value = stored;
-		if (pixel->hasnodata && FLT_EQ(*value, pixel->nodataval))
+		if (pixel->hasnodata && !pixel->collision && FLT_EQ(*value, pixel->nodataval))
 			pixel->collision = true;
 	}
 	return 1;
@@ -2357,7 +2359,6 @@ rtpg_union_iterator(rt_iterator inputs,
 		    rt_raster *result)
 {
 	rtpg_union_pixel pixel = {0};
-	double spare = -DBL_MAX;
 	bool copy = copy_lines && *copy_lines;
 
 	pixel.type = type;
@@ -2375,6 +2376,10 @@ rtpg_union_iterator(rt_iterator inputs,
 	{
 		rt_extenttype extent = copy ? ET_LAST : ET_UNION;
 		bool retry_extent;
+		bool find_64bf;
+		bool found_nodata;
+
+		CHECK_FOR_INTERRUPTS();
 
 		/* Compare against the marker as stored in this pass. A wider retry
 		 * can still use the original value without narrow conversion. */
@@ -2409,12 +2414,25 @@ rtpg_union_iterator(rt_iterator inputs,
 			return true;
 		}
 
+		find_64bf = !retry_extent && !pixel.promote && pixel.collision && pixel.missing && pixtype == PT_64BF;
+		found_nodata = !find_64bf || rt_band_find_unused_nodata(rt_raster_get_band(*result, 0), &nodataval);
+
 		rt_band_destroy(rt_raster_get_band(*result, 0));
 		rt_raster_destroy(*result);
 		*result = NULL;
 		copy = false;
 		bms_free(pixel.next_scaled);
 		pixel.next_scaled = NULL;
+		if (!found_nodata)
+		{
+			CHECK_FOR_INTERRUPTS();
+			return false;
+		}
+		if (find_64bf)
+		{
+			pixel.hasnodata = true;
+			continue;
+		}
 		if (retry_extent)
 			continue;
 		if (pixel.promote)
@@ -2442,10 +2460,7 @@ rtpg_union_iterator(rt_iterator inputs,
 			pixtype = PT_64BF;
 		else
 		{
-			/* NaN itself can be valid. Try distinct double values well
-			 * outside the tolerance used for NoData comparisons. */
-			nodataval = spare;
-			spare = nextafter(spare, 0);
+			nodataval = rt_pixtype_get_min_value(PT_64BF);
 			continue;
 		}
 		nodataval = pixtype == PT_64BF ? get_float8_nan() : rt_pixtype_get_min_value(pixtype);
