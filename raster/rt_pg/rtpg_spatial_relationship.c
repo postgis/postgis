@@ -9,6 +9,7 @@
  * Copyright (C) 2009-2011 Pierre Racine <pierre.racine@sbf.ulaval.ca>
  * Copyright (C) 2009-2011 Mateusz Loskot <mateusz@loskot.net>
  * Copyright (C) 2008-2009 Sandro Santilli <strk@kbt.io>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -70,1057 +71,243 @@ Datum RASTER_notSameAlignmentReason(PG_FUNCTION_ARGS);
 /* by an input geometry */
 Datum RASTER_intersectionFractions(PG_FUNCTION_ARGS);
 
-/**
- * See if two rasters intersect
- */
-PG_FUNCTION_INFO_V1(RASTER_intersects);
-Datum RASTER_intersects(PG_FUNCTION_ARGS)
+typedef enum
+{
+	RT_SPATIAL_INTERSECTS = 0,
+	RT_SPATIAL_OVERLAPS,
+	RT_SPATIAL_TOUCHES,
+	RT_SPATIAL_CONTAINS,
+	RT_SPATIAL_CONTAINS_PROPERLY,
+	RT_SPATIAL_COVERS,
+	RT_SPATIAL_COVEREDBY,
+	RT_SPATIAL_DWITHIN,
+	RT_SPATIAL_DFULLYWITHIN
+} rt_spatial_pred;
+
+static void
+cleanup_spatial_rasters(FunctionCallInfo fcinfo, rt_raster rast[2], rt_pgraster *pgrast[2], const int pgrastpos[2])
+{
+	for (uint32_t k = 0; k < 2; k++)
+	{
+		if (rast[k])
+			rt_raster_destroy(rast[k]);
+		if (pgrast[k])
+			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
+	}
+}
+
+static Datum
+raster_spatial_relationship(PG_FUNCTION_ARGS, rt_spatial_pred pred, const char *fn_name)
 {
 	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
+	rt_pgraster *pgrast[2] = {NULL, NULL};
 	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
+	rt_raster rast[2] = {NULL, NULL};
 	uint32_t bandindex[2] = {0};
 	uint32_t hasbandindex[2] = {0};
+	double distance = 0;
+	bool result = false;
+	int nband0;
+	int nband1;
 
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
+	for (uint32_t i = 0, j = 0; i < set_count; i++)
+	{
+		uint32_t numBands;
 
-	for (i = 0, j = 0; i < set_count; i++) {
 		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+		if (PG_ARGISNULL(j))
+		{
+			cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 			PG_RETURN_NULL();
 		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
+		pgrast[i] = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
+		pgrastpos[i] = (int)j;
 		j++;
 
 		/* raster */
 		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_intersects: Could not deserialize the %s raster", i < 1 ? "first" : "second");
+		if (!rast[i])
+		{
+			cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
+			elog(ERROR, "%s: Could not deserialize the %s raster", fn_name, i < 1 ? "first" : "second");
 			PG_RETURN_NULL();
 		}
 
 		/* numbands */
 		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
+		if (numBands < 1)
+		{
 			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 			PG_RETURN_NULL();
 		}
 
 		/* band index */
-		if (!PG_ARGISNULL(j)) {
+		if (!PG_ARGISNULL(j))
+		{
 			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
+			if (bandindex[i] < 1 || bandindex[i] > numBands)
+			{
+				elog(NOTICE,
+				     "Invalid band index (must use 1-based) for the %s raster. Returning NULL",
+				     i < 1 ? "first" : "second");
+				cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 				PG_RETURN_NULL();
 			}
 			hasbandindex[i] = 1;
 		}
 		else
 			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
+		POSTGIS_RT_DEBUGF(4, "hasbandindex[%u] = %u", i, hasbandindex[i]);
+		POSTGIS_RT_DEBUGF(4, "bandindex[%u] = %u", i, bandindex[i]);
 		j++;
 	}
 
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
+	/* Check optional distance before band balance and SRID to preserve diagnostic order. */
+	if (pred == RT_SPATIAL_DWITHIN || pred == RT_SPATIAL_DFULLYWITHIN)
+	{
+		if (PG_ARGISNULL(4))
+		{
+			elog(NOTICE, "Distance cannot be NULL.  Returning NULL");
+			cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
+			PG_RETURN_NULL();
 		}
+
+		distance = PG_GETARG_FLOAT8(4);
+		if (distance < 0)
+		{
+			elog(NOTICE, "Distance cannot be less than zero.  Returning NULL");
+			cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
+			PG_RETURN_NULL();
+		}
+	}
+
+	/* hasbandindex must be balanced */
+	if ((hasbandindex[0] && !hasbandindex[1]) || (!hasbandindex[0] && hasbandindex[1]))
+	{
+		elog(NOTICE,
+		     "Missing band index.  Band indices must be provided for both rasters if any one is provided");
+		cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 		PG_RETURN_NULL();
 	}
 
 	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1]))
+	{
+		cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 		elog(ERROR, "The two rasters provided have different SRIDs");
 		PG_RETURN_NULL();
 	}
 
-	result = rt_raster_intersects(rast[0],
-				      (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				      rast[1],
-				      (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
+	nband0 = hasbandindex[0] ? (int)bandindex[0] - 1 : -1;
+	nband1 = hasbandindex[1] ? (int)bandindex[1] - 1 : -1;
+
+	switch (pred)
+	{
+	case RT_SPATIAL_INTERSECTS:
+		result = rt_raster_intersects(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_OVERLAPS:
+		result = rt_raster_overlaps(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_TOUCHES:
+		result = rt_raster_touches(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_CONTAINS:
+		result = rt_raster_contains(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_CONTAINS_PROPERLY:
+		result = rt_raster_contains_properly(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_COVERS:
+		result = rt_raster_covers(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_COVEREDBY:
+		result = rt_raster_coveredby(rast[0], nband0, rast[1], nband1);
+		break;
+	case RT_SPATIAL_DWITHIN:
+		result = rt_raster_within_distance(rast[0], nband0, rast[1], nband1, distance);
+		break;
+	case RT_SPATIAL_DFULLYWITHIN:
+		result = rt_raster_fully_within_distance(rast[0], nband0, rast[1], nband1, distance);
+		break;
 	}
 
+	cleanup_spatial_rasters(fcinfo, rast, pgrast, pgrastpos);
 	PG_RETURN_BOOL(result);
 }
+
+/**
+ * See if two rasters intersect
+ */
+PG_FUNCTION_INFO_V1(RASTER_intersects);
+Datum
+RASTER_intersects(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_INTERSECTS, "RASTER_intersects"); }
 
 /**
  * See if two rasters overlap
  */
 PG_FUNCTION_INFO_V1(RASTER_overlaps);
-Datum RASTER_overlaps(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_overlaps: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_overlaps(rast[0],
-				    (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				    rast[1],
-				    (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_overlaps(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_OVERLAPS, "RASTER_overlaps"); }
 
 /**
  * See if two rasters touch
  */
 PG_FUNCTION_INFO_V1(RASTER_touches);
-Datum RASTER_touches(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_touches: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_touches(rast[0],
-				   (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				   rast[1],
-				   (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_touches(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_TOUCHES, "RASTER_touches"); }
 
 /**
  * See if the first raster contains the second raster
  */
 PG_FUNCTION_INFO_V1(RASTER_contains);
-Datum RASTER_contains(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_contains: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_contains(rast[0],
-				    (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				    rast[1],
-				    (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_contains(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_CONTAINS, "RASTER_contains"); }
 
 /**
  * See if the first raster contains properly the second raster
  */
 PG_FUNCTION_INFO_V1(RASTER_containsProperly);
-Datum RASTER_containsProperly(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_containsProperly: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_contains_properly(rast[0],
-					     (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-					     rast[1],
-					     (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_containsProperly(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_CONTAINS_PROPERLY, "RASTER_containsProperly"); }
 
 /**
  * See if the first raster covers the second raster
  */
 PG_FUNCTION_INFO_V1(RASTER_covers);
-Datum RASTER_covers(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_covers: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_covers(rast[0],
-				  (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				  rast[1],
-				  (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_covers(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_COVERS, "RASTER_covers"); }
 
 /**
  * See if the first raster is covered by the second raster
  */
 PG_FUNCTION_INFO_V1(RASTER_coveredby);
-Datum RASTER_coveredby(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_coveredby: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_coveredby(rast[0],
-				     (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-				     rast[1],
-				     (hasbandindex[1] ? (int)bandindex[1] - 1 : -1));
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_coveredby(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_COVEREDBY, "RASTER_coveredby"); }
 
 /**
  * See if the two rasters are within the specified distance of each other
  */
 PG_FUNCTION_INFO_V1(RASTER_dwithin);
-Datum RASTER_dwithin(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-	double distance = 0;
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_dwithin: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* distance */
-	if (PG_ARGISNULL(4)) {
-		elog(NOTICE, "Distance cannot be NULL.  Returning NULL");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	distance = PG_GETARG_FLOAT8(4);
-	if (distance < 0) {
-		elog(NOTICE, "Distance cannot be less than zero.  Returning NULL");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_within_distance(rast[0],
-					   (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-					   rast[1],
-					   (hasbandindex[1] ? (int)bandindex[1] - 1 : -1),
-					   distance);
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_dwithin(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_DWITHIN, "RASTER_dwithin"); }
 
 /**
  * See if the two rasters are fully within the specified distance of each other
  */
 PG_FUNCTION_INFO_V1(RASTER_dfullywithin);
-Datum RASTER_dfullywithin(PG_FUNCTION_ARGS)
-{
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-	uint32_t bandindex[2] = {0};
-	uint32_t hasbandindex[2] = {0};
-	double distance = 0;
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	uint32_t numBands;
-	bool result;
-
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM(PG_GETARG_DATUM(j));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], FALSE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_dfullywithin: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(rast[i]);
-		if (numBands < 1) {
-			elog(NOTICE, "The %s raster provided has no bands", i < 1 ? "first" : "second");
-			if (i > 0) i++;
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-
-		/* band index */
-		if (!PG_ARGISNULL(j)) {
-			bandindex[i] = PG_GETARG_INT32(j);
-			if (bandindex[i] < 1 || bandindex[i] > numBands) {
-				elog(NOTICE, "Invalid band index (must use 1-based) for the %s raster. Returning NULL", i < 1 ? "first" : "second");
-				if (i > 0) i++;
-				for (k = 0; k < i; k++) {
-					rt_raster_destroy(rast[k]);
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
-				PG_RETURN_NULL();
-			}
-			hasbandindex[i] = 1;
-		}
-		else
-			hasbandindex[i] = 0;
-		POSTGIS_RT_DEBUGF(4, "hasbandindex[%d] = %d", i, hasbandindex[i]);
-		POSTGIS_RT_DEBUGF(4, "bandindex[%d] = %d", i, bandindex[i]);
-		j++;
-	}
-
-	/* distance */
-	if (PG_ARGISNULL(4)) {
-		elog(NOTICE, "Distance cannot be NULL.  Returning NULL");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	distance = PG_GETARG_FLOAT8(4);
-	if (distance < 0) {
-		elog(NOTICE, "Distance cannot be less than zero.  Returning NULL");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* hasbandindex must be balanced */
-	if (
-		(hasbandindex[0] && !hasbandindex[1]) ||
-		(!hasbandindex[0] && hasbandindex[1])
-	) {
-		elog(NOTICE, "Missing band index.  Band indices must be provided for both rasters if any one is provided");
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-
-	/* SRID must match */
-	if (rt_raster_get_srid(rast[0]) != rt_raster_get_srid(rast[1])) {
-		for (k = 0; k < set_count; k++) {
-			rt_raster_destroy(rast[k]);
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		elog(ERROR, "The two rasters provided have different SRIDs");
-		PG_RETURN_NULL();
-	}
-
-	result = rt_raster_fully_within_distance(rast[0],
-						 (hasbandindex[0] ? (int)bandindex[0] - 1 : -1),
-						 rast[1],
-						 (hasbandindex[1] ? (int)bandindex[1] - 1 : -1),
-						 distance);
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	PG_RETURN_BOOL(result);
-}
+Datum
+RASTER_dfullywithin(PG_FUNCTION_ARGS)
+{ return raster_spatial_relationship(fcinfo, RT_SPATIAL_DFULLYWITHIN, "RASTER_dfullywithin"); }
 
 /**
  * See if two rasters are aligned

@@ -377,3 +377,40 @@ ORDER BY id;
 
 DROP TABLE IF EXISTS raster_value_arrays;
 DROP FUNCTION IF EXISTS make_value_array(integer,integer,double precision, double precision, text);
+
+-- strict_multi_assignment and terrain wrapper checks across customextent and interpolate_nodata
+BEGIN;
+SET LOCAL plpgsql.extra_errors = 'strict_multi_assignment';
+WITH base AS (
+	SELECT ST_SetValue(
+		ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1), '8BUI'::text, 6, 0), 1, 3, 3, 12),
+		1, 4, 4, 0
+	) AS r
+),
+cases AS (
+	SELECT
+		custom,
+		interp,
+		ST_HillShade(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS hs,
+		ST_TPI(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS tpi,
+		ST_TRI(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS tri,
+		ST_Roughness(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS rough,
+		ST_Slope(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS slope,
+		ST_Aspect(r, 1, CASE WHEN custom THEN ST_MakeEmptyRaster(3, 3, 1, -1, 1) ELSE NULL::raster END, '32BF', interpolate_nodata => interp) AS aspect
+	FROM base, unnest(ARRAY[false, true]) AS custom, unnest(ARRAY[false, true]) AS interp
+)
+SELECT
+	'terrain',
+	custom,
+	interp,
+	ST_Width(hs),
+	ST_Height(hs),
+	round((ST_SummaryStats(hs)).mean::numeric, 4),
+	round((ST_SummaryStats(tpi)).mean::numeric, 4),
+	round((ST_SummaryStats(tri)).mean::numeric, 4),
+	round((ST_SummaryStats(rough)).mean::numeric, 4),
+	round((ST_SummaryStats(slope)).mean::numeric, 4),
+	round((ST_SummaryStats(aspect)).mean::numeric, 4)
+FROM cases
+ORDER BY custom, interp;
+COMMIT;

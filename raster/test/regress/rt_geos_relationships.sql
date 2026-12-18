@@ -269,4 +269,63 @@ FROM raster_geos_rast r1
 CROSS JOIN raster_geos_rast r2
 WHERE r1.rid = 0;
 
+-- Edge cases: NULL raster positions, no-band rasters, invalid band index, one-sided bands, distance order, mixed SRIDs
+SET client_min_messages TO notice;
+WITH r AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0) AS r1,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0) AS r2,
+		ST_MakeEmptyRaster(2, 2, 0, 0, 1) AS noband
+)
+SELECT
+	'3.1',
+	ST_Contains(NULL::raster, 1, r2, 1),
+	ST_Contains(r1, 1, NULL::raster, 1),
+	ST_Contains(noband, 1, r2, 1),
+	ST_Contains(r1, 1, noband, 1),
+	ST_Overlaps(noband, 1, r2, 1),
+	ST_Touches(r1, 1, noband, 1),
+	ST_ContainsProperly(noband, 1, r2, 1),
+	ST_Covers(r1, 1, noband, 1),
+	ST_CoveredBy(noband, 1, r2, 1),
+	ST_Contains(r1, 0, r2, 1),
+	ST_Contains(r1, 2, r2, 1),
+	ST_Contains(r1, 1, r2, 0),
+	ST_Contains(r1, 1, r2, 2),
+	ST_Contains(r1, 1, r2, NULL),
+	ST_Contains(r1, NULL, r2, 1),
+	ST_DWithin(noband, 1, r2, 1, 1),
+	ST_DFullyWithin(r1, 1, noband, 1, 1),
+	ST_DWithin(r1, 1, r2, NULL, NULL),
+	ST_DFullyWithin(r1, 1, r2, NULL, NULL)
+FROM r;
+
+SELECT
+	'3.1.neg',
+	ST_DWithin(
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0), 1,
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1, 0), NULL, -1
+	);
+
+DO $$
+DECLARE
+	r1 raster := ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 4326), 1, '8BUI', 1, 0);
+	r2 raster := ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 3857), 1, '8BUI', 1, 0);
+BEGIN
+	BEGIN
+		PERFORM ST_Contains(r1, 1, r2, 1);
+	EXCEPTION WHEN OTHERS THEN
+		RAISE NOTICE '3.2.contains: %', SQLERRM;
+	END;
+	BEGIN
+		PERFORM ST_DWithin(r1, 1, r2, 1, 1);
+	EXCEPTION WHEN OTHERS THEN
+		RAISE NOTICE '3.2.dwithin: %', SQLERRM;
+	END;
+	IF ST_DWithin(r1, 1, r2, 1, -1) IS NULL THEN
+		RAISE NOTICE '3.2.dwithin.negdist: NULL';
+	END IF;
+END $$;
+SET client_min_messages TO warning;
+
 DROP TABLE IF EXISTS raster_geos_rast;

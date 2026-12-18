@@ -634,90 +634,16 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 			*ptr |= BANDTYPE_FLAG_ISNODATA;
 		ptr += 1;
 
-#if 0
-		/* no padding required for WKB */
-		/* Add padding (if needed) */
-		if (pixbytes > 1) {
-			memset(ptr, '\0', pixbytes - 1);
-			ptr += pixbytes - 1;
-		}
-		/* Consistency checking (ptr is pixbytes-aligned) */
-		assert(!(((uint64_t) ptr) % pixbytes));
-#endif
-
 		RASTER_DEBUGF(3, "Writing band nodata to wkb position %zu", d_binptr_to_pos(ptr, wkbend, *wkbsize));
 
 		/* Add nodata value */
-		switch (pixtype)
+		if (!rt_serialize_write_nodata(&ptr, pixtype, band->nodataval))
 		{
-		case PT_1BB:
-		case PT_2BUI:
-		case PT_4BUI:
-		case PT_8BUI: {
-			uint8_t v = band->nodataval;
-			*ptr = v;
-			ptr += 1;
-			break;
-		}
-		case PT_8BSI: {
-			int8_t v = band->nodataval;
-			*ptr = (uint8_t)v;
-			ptr += 1;
-			break;
-		}
-		case PT_16BSI: {
-			int16_t v = band->nodataval;
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_16BUI: {
-			uint16_t v = band->nodataval;
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_32BSI: {
-			int32_t v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_32BUI: {
-			uint32_t v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_16BF: {
-			uint16_t v = rt_util_float_to_float16((float)band->nodataval);
-			memcpy(ptr, &v, 2);
-			ptr += 2;
-			break;
-		}
-		case PT_32BF: {
-			float v = band->nodataval;
-			memcpy(ptr, &v, 4);
-			ptr += 4;
-			break;
-		}
-		case PT_64BF: {
-			memcpy(ptr, &band->nodataval, 8);
-			ptr += 8;
-			break;
-		}
-		default:
 			rterror("rt_raster_to_wkb: Fatal error caused by unknown pixel type. Aborting.");
 			rtdealloc(wkb);
 			abort(); /* shouldn't happen */
 			return 0;
 		}
-
-#if 0
-		/* no padding for WKB */
-		/* Consistency checking (ptr is pixbytes-aligned) */
-		assert(!((uint64_t) ptr % pixbytes));
-#endif
 
 		if (!outasin && band->offline)
 		{
@@ -754,18 +680,6 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 
 			ptr += datasize;
 		}
-
-#if 0
-		/* no padding for WKB */
-		/* Pad up to 8-bytes boundary */
-		while ((uint64_t) ptr % 8) {
-			*ptr = 0;
-			++ptr;
-		}
-
-		/* Consistency checking (ptr is pixbytes-aligned) */
-		assert(!((uint64_t) ptr % pixbytes));
-#endif
 	}
 
 	return wkb;

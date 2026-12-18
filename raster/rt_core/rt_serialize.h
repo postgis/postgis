@@ -65,26 +65,6 @@ d_binptr_to_pos(const uint8_t * const ptr, const uint8_t * const end, size_t siz
 
 #endif /* if POSTGIS_DEBUG_LEVEL > 2 */
 
-#ifdef OPTIMIZE_SPACE
-
-/*
- * Set given number of bits of the given byte,
- * starting from given bitOffset (from the first)
- * to the given value.
- *
- * Examples:
- *   char ch;
- *   ch=0; setBits(&ch, 1, 1, 0) -> ch==8
- *   ch=0; setBits(&ch, 3, 2, 1) -> ch==96 (0x60)
- *
- * Note that number of bits set must be <= 8-bitOffset
- *
- */
-void
-setBits(char* ch, double val, int bits, int bitOffset);
-
-#endif /* ifdef OPTIMIZE_SPACE */
-
 void
 swap_char(uint8_t *a, uint8_t *b);
 
@@ -161,5 +141,7 @@ read_float64(const uint8_t** from, uint8_t littleEndian);
 void
 write_float64(uint8_t** to, uint8_t littleEndian, double v);
 */
+
+bool rt_serialize_write_nodata(uint8_t **to, rt_pixtype pixtype, double nodataval);
 
 #endif /* RT_SERIALIZE_H_INCLUDED */
