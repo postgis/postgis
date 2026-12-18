@@ -815,6 +815,7 @@ SELECT '#3915.shortestline', ST_AsText(ST_ShortestLine('LINESTRING(0 0, 180 0)':
 SELECT '#3915.dwithin', ST_DWithin('LINESTRING(0 0, 180 0)'::geography, 'POINT(90 45)'::geography, 1.0);
 SELECT '#3915.length_spheroid', ST_Length('LINESTRING(0 0, 180 0)'::geography);
 SELECT '#3915.length_sphere', ST_Length('LINESTRING(0 0, 180 0)'::geography, false);
+SELECT '#3915.area_antipodal', ST_Area('LINESTRING(0 0, 180 0)'::geography);
 SELECT '#3915.split_dist',
        round(ST_Distance('LINESTRING(0 0, 90 0, 180 0)'::geography, 'POINT(90 45)'::geography)::numeric, 2);
 SELECT '#3915.split_length', round(ST_Length('LINESTRING(0 0, 90 0, 180 0)'::geography)::numeric, 2);

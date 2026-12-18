@@ -17,6 +17,7 @@
 #include "CUnit/Basic.h"
 
 #include "liblwgeom_internal.h"
+#include "bytebuffer.h"
 #include "lwascii.h"
 #include "optionlist.h"
 #include "stringlist.h"
@@ -403,6 +404,73 @@ static void test_stringlist(void)
 	stringlist_release(&s);
 }
 
+static void
+test_bytebuffer_varlena(void)
+{
+	const size_t sizes[] = {BYTEBUFFER_STATICSIZE - 1, BYTEBUFFER_STATICSIZE, BYTEBUFFER_STATICSIZE + 1};
+
+	for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
+	{
+		size_t n = sizes[i];
+		bytebuffer_t bb;
+		lwvarlena_t *v;
+
+		bytebuffer_init_with_size(&bb, 16);
+		CU_ASSERT_PTR_EQUAL(bb.buf_start, bb.buf_static);
+		CU_ASSERT_EQUAL(bb.capacity, BYTEBUFFER_STATICSIZE);
+
+		for (size_t j = 0; j < n; j++)
+			bytebuffer_append_byte(&bb, (uint8_t)(j & 0xff));
+
+		CU_ASSERT_TRUE(bb.success);
+		CU_ASSERT_EQUAL(bytebuffer_getlength(&bb), n);
+		if (n <= BYTEBUFFER_STATICSIZE)
+		{
+			CU_ASSERT_PTR_EQUAL(bb.buf_start, bb.buf_static);
+			CU_ASSERT_EQUAL(bb.capacity, BYTEBUFFER_STATICSIZE);
+		}
+		else
+		{
+			CU_ASSERT_PTR_NOT_EQUAL(bb.buf_start, bb.buf_static);
+			CU_ASSERT_TRUE(bb.capacity >= n);
+		}
+
+		v = bytebuffer_get_buffer_varlena(&bb);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(v);
+		CU_ASSERT_EQUAL(LWSIZE_GET(v->size) - LWVARHDRSZ, n);
+		for (size_t j = 0; j < n; j++)
+		{
+			if ((uint8_t)v->data[j] != (uint8_t)(j & 0xff))
+			{
+				CU_FAIL("bytebuffer varlena content mismatch");
+				break;
+			}
+		}
+
+		lwfree(v);
+		bytebuffer_destroy_buffer(&bb);
+		if (n > BYTEBUFFER_STATICSIZE)
+			CU_ASSERT_PTR_NULL(bb.buf_start);
+	}
+
+	/* Verify exact ZigZag + LEB128 varint encoding (-12345 -> zigzag 24689 -> 0xf1 0xc0 0x01). */
+	{
+		static const uint8_t expected_varint[] = {0xf1, 0xc0, 0x01};
+		bytebuffer_t bb;
+		lwvarlena_t *v;
+
+		bytebuffer_init_with_size(&bb, 16);
+		bytebuffer_append_varint(&bb, (int64_t)-12345);
+		CU_ASSERT_TRUE(bb.success);
+		CU_ASSERT_EQUAL(bytebuffer_getlength(&bb), sizeof(expected_varint));
+		v = bytebuffer_get_buffer_varlena(&bb);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(v);
+		CU_ASSERT_EQUAL(LWSIZE_GET(v->size) - LWVARHDRSZ, sizeof(expected_varint));
+		CU_ASSERT_EQUAL(memcmp(v->data, expected_varint, sizeof(expected_varint)), 0);
+		lwfree(v);
+		bytebuffer_destroy_buffer(&bb);
+	}
+}
 
 /*
 ** Used by the test harness to register the tests in this file.
@@ -425,4 +493,5 @@ void misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_ascii_bytes);
 	PG_ADD_TEST(suite, test_optionlist);
 	PG_ADD_TEST(suite, test_stringlist);
+	PG_ADD_TEST(suite, test_bytebuffer_varlena);
 }

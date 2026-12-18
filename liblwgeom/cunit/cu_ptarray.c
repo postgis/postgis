@@ -22,15 +22,6 @@
 #include "liblwgeom_internal.h"
 #include "cu_tester.h"
 
-static LWGEOM *
-lwgeom_from_text(const char *str)
-{
-	LWGEOM_PARSER_RESULT r;
-	if (LW_FAILURE == lwgeom_parse_wkt(&r, (char *)str, LW_PARSER_CHECK_NONE))
-		return NULL;
-	return r.geom;
-}
-
 static char *
 lwgeom_to_text(const LWGEOM *geom)
 {

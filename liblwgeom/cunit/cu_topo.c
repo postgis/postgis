@@ -21,15 +21,6 @@
 #include "lwgeom_geos.h"
 #include "cu_tester.h"
 
-static LWGEOM *
-lwgeom_from_text(const char *str)
-{
-	LWGEOM_PARSER_RESULT r;
-	if (LW_FAILURE == lwgeom_parse_wkt(&r, (char *)str, LW_PARSER_CHECK_NONE))
-		return NULL;
-	return r.geom;
-}
-
 static void
 test_lwt_IsTopoRingCCW_large_finite_coordinates(void)
 {

@@ -37,14 +37,6 @@ empty_compound_errorreporter(const char *fmt, va_list ap)
 	cu_error_msg[MAX_CUNIT_ERROR_LENGTH] = '\0';
 }
 
-static LWGEOM* lwgeom_from_text(const char *str)
-{
-	LWGEOM_PARSER_RESULT r;
-	if( LW_FAILURE == lwgeom_parse_wkt(&r, (char*)str, LW_PARSER_CHECK_NONE) )
-		return NULL;
-	return r.geom;
-}
-
 static void
 test_calibration_segment_projection(void)
 {
