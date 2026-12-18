@@ -93,6 +93,22 @@ static bool
 contour_past_upper(double z, double v, bool strict)
 { return strict ? z < v : z <= v; }
 
+static double
+contour_step_z(double base, double interval, int64 k, double cur_z, int step)
+{
+	double next_z = base + (k + step) * interval;
+
+	if (isfinite(next_z) && ((step > 0 && next_z <= cur_z) || (step < 0 && next_z >= cur_z)))
+		ereport(ERROR,
+			(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+			 errmsg("Elevation interval is too small for the input elevations")));
+	return next_z;
+}
+
+static bool
+contour_past_bound(double z, double v, bool upper, bool strict)
+{ return upper ? contour_past_upper(z, v, strict) : contour_past_lower(z, v, strict); }
+
 /*
  * Find the integer index k of base + k * interval bounding v:
  *   upper = false: smallest k with z(k) >= v (or > v if strict)
@@ -102,7 +118,9 @@ static int64
 contour_index_bound(double v, double base, double interval, bool upper, bool strict)
 {
 	double scaled = (v - base) / interval;
-	double approx;
+	int step_back = upper ? 1 : -1;
+	int step_fwd = -step_back;
+	double z;
 	int64 k;
 
 	if (!isfinite(scaled) || scaled < -MAX_LEVEL_INDEX || scaled > MAX_LEVEL_INDEX)
@@ -110,21 +128,28 @@ contour_index_bound(double v, double base, double interval, bool upper, bool str
 			(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 			 errmsg("Elevation interval is too small for the input elevations")));
 
-	approx = (upper == strict) ? ceil(scaled) : floor(scaled);
-	k = approx;
-	if (!upper)
+	k = (upper == strict) ? ceil(scaled) : floor(scaled);
+	z = base + k * interval;
+	/*
+	 * Ensure stepping k by +-1 advances the float8 level around k so large
+	 * bases with small intervals cannot stall in the adjustment loops.
+	 */
+	contour_step_z(base, interval, k, z, step_fwd);
+
+	for (;;)
 	{
-		while (contour_past_lower(base + (k - 1) * interval, v, strict))
-			k--;
-		while (!contour_past_lower(base + k * interval, v, strict))
-			k++;
+		double next_z = contour_step_z(base, interval, k, z, step_back);
+		CHECK_FOR_INTERRUPTS();
+		if (!contour_past_bound(next_z, v, upper, strict))
+			break;
+		k += step_back;
+		z = next_z;
 	}
-	else
+	while (!contour_past_bound(z, v, upper, strict))
 	{
-		while (contour_past_upper(base + (k + 1) * interval, v, strict))
-			k++;
-		while (!contour_past_upper(base + k * interval, v, strict))
-			k--;
+		CHECK_FOR_INTERRUPTS();
+		z = contour_step_z(base, interval, k, z, step_fwd);
+		k += step_fwd;
 	}
 	return k;
 }
