@@ -127,10 +127,13 @@ SELECT pg_temp.check_tiny_offsets(31, ARRAY[
   'LINESTRING(0 0,0 4.953914556990591e-56)'::geometry
 ], ARRAY[0, 9.9999999999999995e-07]::double precision[]);
 
+-- Depending on GEOS (e.g. GEOS 3.12), call 2 can load or raise a SQL/MM
+-- refusal for these near-coincident segments. Both paths must pass
+-- validation; a successful load must also pass coverage.
 SELECT pg_temp.check_tiny_offsets(35, ARRAY[
   'LINESTRING(-3.9880952509864464e-16 -3.9880952570848757e-16,-3.988095250986445e-16 -3.988095257084874e-16)'::geometry,
   'POLYGON((-3.988095250986445e-16 -3.988095257084874e-16,-6.999999999999997 -6.999999999999995,-3.988095250986445e-16 -3.988095257084874e-16,-6.999999999999992 -6.999999999999992,-7.000000000000003 -7.000000000000003,0 0,0 0,0 0,-3.988095250986445e-16 -3.988095257084874e-16))'::geometry
-], ARRAY[3.9880952570848757e-16, 0]::double precision[]);
+], ARRAY[3.9880952570848757e-16, 0]::double precision[], 2);
 
 SELECT pg_temp.check_tiny_offsets(38, ARRAY[
   'LINESTRING(-8 -8,-8 -8,-8.000000000000002 -8.000000000000002,-7.999999999999997 -7.999999999999997)'::geometry,

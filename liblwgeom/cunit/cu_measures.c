@@ -54,6 +54,25 @@ test_calibration_segment_projection(void)
 	CU_ASSERT_EQUAL(projected.m, 12);
 	CU_ASSERT_EQUAL(lw_pt_seg_project_2d(&anchor, &b, &a, NULL, &along), 2);
 	CU_ASSERT_EQUAL(along, 2);
+
+	/* Oblique projection must be bit-identical under X/Y axis swap */
+	{
+		const POINT4D oa = {-4.0, 1e-14, 0, 0};
+		const POINT4D ob = {3.5, -3.49999999999999, 0, 0};
+		const POINT4D oq = {1.49999999999999, 1.5, 0, 0};
+		const POINT4D oa_sw = {oa.y, oa.x, 0, 0};
+		const POINT4D ob_sw = {ob.y, ob.x, 0, 0};
+		const POINT4D oq_sw = {oq.y, oq.x, 0, 0};
+		POINT4D p_xy, p_yx;
+		double along_xy, along_yx, d_xy, d_yx;
+
+		d_xy = lw_pt_seg_project_2d(&oq, &oa, &ob, &p_xy, &along_xy);
+		d_yx = lw_pt_seg_project_2d(&oq_sw, &oa_sw, &ob_sw, &p_yx, &along_yx);
+		CU_ASSERT_EQUAL(d_xy, d_yx);
+		CU_ASSERT_EQUAL(along_xy, along_yx);
+		CU_ASSERT_EQUAL(p_xy.x, p_yx.y);
+		CU_ASSERT_EQUAL(p_xy.y, p_yx.x);
+	}
 }
 
 static void

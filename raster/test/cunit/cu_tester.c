@@ -227,6 +227,7 @@ void cu_free_raster(rt_raster raster) {
 rt_band cu_add_band(rt_raster raster, rt_pixtype pixtype, int hasnodata, double nodataval) {
 	void* mem = NULL;
 	int32_t bandNum = 0;
+	int pixsize = 0;
 	size_t datasize = 0;
 	rt_band band = NULL;
 	uint16_t width = 0;
@@ -235,18 +236,19 @@ rt_band cu_add_band(rt_raster raster, rt_pixtype pixtype, int hasnodata, double 
 	width = rt_raster_get_width(raster);
 	height = rt_raster_get_height(raster);
 
-	datasize = rt_pixtype_size(pixtype) * width * height;
+	pixsize = rt_pixtype_size(pixtype);
+	CU_ASSERT_TRUE_FATAL(pixsize > 0);
+	datasize = (size_t)pixsize * width * height;
 	mem = rtalloc(datasize);
 	CU_ASSERT(mem != NULL);
 
-	if (hasnodata)
-		memset(mem, nodataval, datasize);
-	else
-		memset(mem, 0, datasize);
+	memset(mem, 0, datasize);
 
 	band = rt_band_new_inline(width, height, pixtype, hasnodata, nodataval, mem);
 	CU_ASSERT(band != NULL);
 	rt_band_set_ownsdata_flag(band, 1);
+	if (hasnodata)
+		rt_band_init_value(band, nodataval);
 
 	bandNum = rt_raster_add_band(raster, band, rt_raster_get_num_bands(raster));
 	CU_ASSERT(bandNum >= 0);

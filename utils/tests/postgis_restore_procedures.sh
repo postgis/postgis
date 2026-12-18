@@ -29,6 +29,7 @@ cat > "$tmp/toc" <<'TOC'
 101; 0 0 COMMENT public PROCEDURE addrasterconstraintsinsteps(rastschema name, rasttable name, rastcolumn name, commit_between_constraints boolean, VARIADIC constraints text[]) postgres
 102; 0 0 COMMENT public FUNCTION st_band(rast raster, OUT skipped text, nband integer) postgres
 103; 0 0 COMMENT public PROCEDURE user_custom_proc(a integer) postgres
+104; 0 0 COMMENT public FUNCTION _st_convolve(rast raster, nband integer, matrix double precision[], pixeltype text, normalized boolean) postgres
 TOC
 
 PATH="$tmp/bin:$PATH" "$restore" -L "$tmp/toc" -s public "$tmp/dump" >/dev/null
@@ -39,6 +40,10 @@ if grep -q 'addrasterconstraints' "$tmp/dump.lst"; then
 fi
 if grep -q 'st_band' "$tmp/dump.lst"; then
     echo 'postgis_restore failed to skip FUNCTION comment with OUT before IN parameter' >&2
+    exit 1
+fi
+if grep -q '_st_convolve' "$tmp/dump.lst"; then
+    echo 'postgis_restore failed to skip FUNCTION with multidimensional array arg' >&2
     exit 1
 fi
 if ! grep -q 'user_custom_proc' "$tmp/dump.lst"; then
