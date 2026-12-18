@@ -127,3 +127,6 @@ point-arc-arc|LINESTRING(-2 2,0 1)|POINT(-2 2)
 arc-center|LINESTRING(0 1,0 0)|POINT(0 1)
 #6152-collinear-arc-order|LINESTRING(0 -1,-0.5 -1)|POINT(0 -1)|LINESTRING(-0.5 -1,0 -1)|POINT(-0.5 -1)|0.5
 #6152-near-center|t|t|t|t
+tri-poly-disjoint|4.24264068711928|4.24264068711928|f|f|LINESTRING(5 5,8 8)|LINESTRING(8 8,5 5)
+tri-poly-hole|2|2|f|f|LINESTRING(3 2,3 0)|LINESTRING(3 0,3 2)
+tri-curvepoly-contained|0|0|t|t
