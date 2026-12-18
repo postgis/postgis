@@ -62,7 +62,7 @@ for my $tbl ('loadedrast', 'o_2_loadedrast', 'o_4_loadedrast')
 	open(my $chk, '-|', 'psql', '--no-psqlrc', '--quiet', '--tuples-only', '--no-align',
 		'-d', $DB, '-c', "SELECT DISTINCT filename FROM $OPT_SCHEMA.$tbl")
 		or die "Could not query $tbl: $!";
-	my @vals = map { chomp; $_ } <$chk>;
+	my @vals = map { s/\r?\n\z//; $_ } <$chk>;
 	close($chk) or die "psql query on $tbl failed";
 	die "Unexpected filenames in $tbl: [@vals] (expected [$expected_name])"
 		unless @vals == 1 && $vals[0] eq $expected_name;

@@ -38,7 +38,7 @@ exact endpoint|LINESTRING Z (0 0 10,1 -1 0)|t
 short diagonal|LINESTRING Z (-1e-20 -1e-20 0,0 0 10,1e-20 1e-20 10)|t
 outside unit diagonal|LINESTRING Z (3e-20 1e-20 9,4e-20 2e-20 9)
 near projected endpoint|3|10|7|t
-translated measure|3|7|0|t
+translated measure|3|7|0.000000000000|t
 tin m 2d|LINESTRING M (-1 1 0,0 1 12,1 1 13,3 1 0)
 tin m keep z|LINESTRING ZM (-1 1 7 0,0 1 9 12,1 1 11 13,3 1 15 0)
 tin zm|LINESTRING ZM (-1 1 0 0,0 1 2 120,1 1 3 130,3 1 0 0)|t
