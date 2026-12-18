@@ -3,6 +3,12 @@ PostGIS 3.6.5dev
 
 * Fixes *
 
+- #6172, Upgrades by non-superusers on managed PostgreSQL no longer fail
+  on the BRIN or geometry operator catalog fixups; when superuser
+  privileges are missing, a warning reports affected BRIN indexes
+  and how a superuser can finish the fix
+  (reported by maf99; fixed by Darafei Praliaskouski)
+
 - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
   distances at antipodal endpoints and small gaps between arcs.
   This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
