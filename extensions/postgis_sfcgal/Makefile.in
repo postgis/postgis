@@ -2,25 +2,6 @@ include @srcdir@/../upgradeable_versions.mk
 
 EXTENSION    = postgis_sfcgal
 EXTVERSION    = @POSTGIS_LIB_VERSION@
-MINORVERSION  = @POSTGIS_MAJOR_VERSION@.@POSTGIS_MINOR_VERSION@
-
-GREP = @GREP@
-
-MICRO_NUMBER  = $(shell echo $(EXTVERSION) | \
-						$(PERL) -pe 's/\d.\d.(\d+)[a-zA-Z]*\d*/$1/'
-
-PREREL_NUMBER = $(shell echo $(EXTVERSION) | \
-                        $(PERL) -pe 's/\d\.\d\.(.*)/\1/' | \
-                        $(GREP) "[a-zA-Z]" | \
-                        $(PERL) -pe 's/\d+[a-zA-Z]+(\d+)/\1/'
-
-MICRO_PREV    = $(shell if test "$(MICRO_NUMBER)x" != "x"; then expr $(MICRO_NUMBER) - 1; fi)
-PREREL_PREV   = $(shell if test "$(PREREL_NUMBER)x" != "x"; then expr $(PREREL_NUMBER) - 1; fi)
-
-PREREL_PREFIX = $(shell echo $(EXTVERSION) | \
-                        $(PERL) -pe 's/\d\.\d\.(.*)/\1/' | \
-                        $(GREP) "[a-zA-Z]" | \
-                        $(PERL) -pe 's/(\d+[a-zA-Z]+)\d*/\1/'
 
 DATA_built = \
 	$(EXTENSION).control \
@@ -32,12 +13,7 @@ DATA_built = \
 # Scripts making up the extension minor upgrade file
 # NOTE: order matters
 EXTENSION_UPGRADE_SCRIPTS = \
-	sql/sfcgal_upgrade_minor.sql
-
-# Scripts making up the extension upgrade-from-unpackaged file
-# NOTE: order matters
-EXTENSION_UNPACKAGED_UPGRADE_SCRIPTS = \
-	sql/sfcgal.sql
+	sql/sfcgal_upgrade.sql
 
 # Scripts making up the extension file
 # NOTE: order matters
@@ -59,7 +35,7 @@ $(EXTENSION).control: $(EXTENSION).control.in Makefile
 
 sql/$(EXTENSION)--$(EXTVERSION).sql: $(EXTENSION_SCRIPTS) | sql
 	printf '\\echo Use "CREATE EXTENSION $(EXTENSION)" to load this file. \\quit\n' > $@
-	cat $^ > $@
+	cat $^ >> $@
 
 sql/sfcgal.sql: ../../sfcgal/sfcgal.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
@@ -80,12 +56,9 @@ sql/$(EXTENSION)--unpackaged--$(EXTVERSION).sql: sql/sfcgal.sql sql/$(EXTENSION)
 sql/sfcgal_upgrade.sql : ../../sfcgal/sfcgal_upgrade.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
 
-sql/sfcgal_upgrade_minor.sql: ../postgis_extension_helper.sql sql/sfcgal_upgrade.sql ../postgis_extension_helper_uninstall.sql | sql
+sql/$(EXTENSION)--ANY--$(EXTVERSION).sql: $(EXTENSION_UPGRADE_SCRIPTS) | sql
 	printf '\\echo Use "CREATE EXTENSION $(EXTENSION)" to load this file. \\quit\n' > $@
 	cat $^ >> $@
-
-sql/$(EXTENSION)--ANY--$(EXTVERSION).sql: $(EXTENSION_UPGRADE_SCRIPTS)
-	cat $(EXTENSION_UPGRADE_SCRIPTS) > $@
 
 include @srcdir@/../upgrade-paths-rules.mk
 

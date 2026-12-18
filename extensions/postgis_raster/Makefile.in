@@ -8,26 +8,9 @@ MODULEPATH    = $$libdir/$(EXTENSION)-@POSTGIS_MAJOR_VERSION@
 ifeq (@LIBINCLUDEMINORVERSION@,yes)
 MODULEPATH=$$libdir/$(EXTENSION)-$(MINORVERSION)
 endif
-GREP = @GREP@
 
 # SQL preprocessor
 SQLPP = @SQLPP@
-
-MICRO_NUMBER  = $(shell echo $(EXTVERSION) | \
-						$(PERL) -pe 's/\d.\d.(\d+)[a-zA-Z]*\d*/$1/'
-
-PREREL_NUMBER = $(shell echo $(EXTVERSION) | \
-                        $(PERL) -pe 's/\d\.\d\.(.*)/\1/' | \
-                        $(GREP) "[a-zA-Z]" | \
-                        $(PERL) -pe 's/\d+[a-zA-Z]+(\d+)/\1/'
-
-MICRO_PREV    = $(shell if test "$(MICRO_NUMBER)x" != "x"; then expr $(MICRO_NUMBER) - 1; fi)
-PREREL_PREV   = $(shell if test "$(PREREL_NUMBER)x" != "x"; then expr $(PREREL_NUMBER) - 1; fi)
-
-PREREL_PREFIX = $(shell echo $(EXTVERSION) | \
-                        $(PERL) -pe 's/\d\.\d\.(.*)/\1/' | \
-                        $(GREP) "[a-zA-Z]" | \
-                        $(PERL) -pe 's/(\d+[a-zA-Z]+)\d*/\1/'
 
 DATA_built = \
 	$(EXTENSION).control \
@@ -48,14 +31,7 @@ EXTENSION_UPGRADE_SCRIPTS = \
 	sql/rtpostgis_upgrade.sql \
 	../postgis_extension_helper_uninstall.sql
 
-# Scripts making up the extension upgrade-from-unpackaged file
-# NOTE: order matters
-EXTENSION_UNPACKAGED_UPGRADE_SCRIPTS = \
-	sql/$(EXTENSION)--$(EXTVERSION).sql
-
 EXTRA_CLEAN = sql
-
-CURV_big=@POSTGIS_MAJOR_VERSION@@POSTGIS_MINOR_VERSION@
 
 all: sql/$(EXTENSION)--$(EXTVERSION).sql sql/$(EXTENSION)--unpackaged--$(EXTVERSION).sql
 

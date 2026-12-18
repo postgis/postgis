@@ -23,16 +23,20 @@ INSTALL ?= install -c
 INSTALL_DATA ?= $(INSTALL) -m 644
 MKDIR_P ?= mkdir -p
 
+CONTROL_FILES = $(addsuffix .control, $(EXTENSION))
+DATA_NO_CONTROL = $(filter-out $(CONTROL_FILES), $(DATA))
+DATA_BUILT_NO_CONTROL = $(filter-out $(CONTROL_FILES), $(DATA_built))
+
 .PHONY: all install installdirs uninstall clean installcheck
 
 all: $(DATA_built)
 
 install: all installdirs
 ifneq (,$(EXTENSION))
-	$(INSTALL_DATA) $(addprefix $(srcdir)/, $(addsuffix .control, $(EXTENSION))) '$(DESTDIR)$(datadir)/extension/'
+	$(INSTALL_DATA) $(CONTROL_FILES) '$(DESTDIR)$(datadir)/extension/'
 endif
-ifneq (,$(DATA)$(DATA_built))
-	$(INSTALL_DATA) $(addprefix $(srcdir)/, $(DATA)) $(DATA_built) '$(DESTDIR)$(datadir)/$(datamoduledir)/'
+ifneq (,$(DATA_NO_CONTROL)$(DATA_BUILT_NO_CONTROL))
+	$(INSTALL_DATA) $(addprefix $(srcdir)/, $(DATA_NO_CONTROL)) $(DATA_BUILT_NO_CONTROL) '$(DESTDIR)$(datadir)/$(datamoduledir)/'
 endif
 ifdef DOCS
 ifdef docdir
@@ -44,7 +48,7 @@ installdirs:
 ifneq (,$(EXTENSION))
 	$(MKDIR_P) '$(DESTDIR)$(datadir)/extension'
 endif
-ifneq (,$(DATA)$(DATA_built))
+ifneq (,$(DATA_NO_CONTROL)$(DATA_BUILT_NO_CONTROL))
 	$(MKDIR_P) '$(DESTDIR)$(datadir)/$(datamoduledir)'
 endif
 ifdef DOCS
@@ -55,10 +59,10 @@ endif
 
 uninstall:
 ifneq (,$(EXTENSION))
-	rm -f $(addprefix '$(DESTDIR)$(datadir)/extension'/, $(notdir $(addsuffix .control, $(EXTENSION))))
+	rm -f $(addprefix '$(DESTDIR)$(datadir)/extension'/, $(notdir $(CONTROL_FILES)))
 endif
-ifneq (,$(DATA)$(DATA_built))
-	rm -f $(addprefix '$(DESTDIR)$(datadir)/$(datamoduledir)'/, $(notdir $(DATA) $(DATA_built)))
+ifneq (,$(DATA_NO_CONTROL)$(DATA_BUILT_NO_CONTROL))
+	rm -f $(addprefix '$(DESTDIR)$(datadir)/$(datamoduledir)'/, $(notdir $(DATA_NO_CONTROL) $(DATA_BUILT_NO_CONTROL)))
 endif
 ifdef DOCS
 ifdef docdir

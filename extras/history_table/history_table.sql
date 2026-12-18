@@ -27,16 +27,10 @@ DECLARE
 v_current_table text;
 v_history_table text;
 
-v_geometry_type text; --checks for the type of p_geometry_field
-v_dimensions integer; --checks for the ndims in p_geometry_field
-v_srid integer;       --checks for the srid in p_geometry_field
 v_gid text;           --checks the name of the pk column in p_table
 
 --SQL statement that will create the historic table
 v_table_sql text;
-
---SQL statement that will perform an update on geometry_columns
-v_update_geometry_sql text;
 
 --SQL statement that will perform an update on historic_tables
 v_update_history_sql text;
@@ -48,10 +42,15 @@ BEGIN
 	--determines the name of historic table
 	v_history_table:= p_schema || '.' || p_table || '_history';
 
-	--sql to determine the values of geometry type, srid and ndims
-	v_geometry_type:= (SELECT "type" FROM public.geometry_columns WHERE f_table_schema = p_schema AND f_table_name = p_table AND f_geometry_column = p_geometry_field);
-	v_dimensions:= (SELECT coord_dimension FROM public.geometry_columns WHERE f_table_schema = p_schema AND f_table_name = p_table AND f_geometry_column = p_geometry_field);
-	v_srid:= (SELECT srid FROM public.geometry_columns WHERE f_table_schema = p_schema AND f_table_name = p_table AND f_geometry_column = p_geometry_field);
+	--ensure the geometry column exists and is registered
+	IF NOT EXISTS (
+		SELECT 1 FROM public.geometry_columns
+		WHERE f_table_schema = p_schema
+			AND f_table_name = p_table
+			AND f_geometry_column = p_geometry_field
+	) THEN
+		RAISE EXCEPTION 'Geometry column %.%.% not found in geometry_columns', p_schema, p_table, p_geometry_field;
+	END IF;
 	v_gid:= (SELECT column_name FROM information_schema.key_column_usage WHERE table_schema = p_schema AND table_name = p_table);
 	--end sql
 
@@ -68,17 +67,6 @@ BEGIN
 	'CONSTRAINT ' || p_table || '_history_pk primary key(history_id));';
 	--end sql
 
-	--update geometry columns
-	v_update_geometry_sql:='INSERT INTO public.geometry_columns(f_table_catalog,f_table_schema,f_table_name,f_geometry_column,coord_dimension,srid,type) values (' ||
-	quote_literal('') || ',' ||
-	quote_literal(p_schema) || ',' ||
-	quote_literal(p_table || '_history') || ',' ||
-	quote_literal(p_geometry_field) || ',' ||
-	v_dimensions::text || ',' ||
-	v_srid::text || ',' ||
-	quote_literal(v_geometry_type) || ');';
-	--end update geometry_columns
-
 	--insert into historic_tables
 	v_update_history_sql:='INSERT INTO public.historic_information(table_id,table_name,primary_field,geometry_field) VALUES (' ||
 	'DEFAULT,' ||
@@ -88,7 +76,6 @@ BEGIN
 	--end update historic tables
 
 	execute v_table_sql;
-	execute v_update_geometry_sql;
 	execute v_update_history_sql;
 
 	execute _postgis_add_insert_rule(p_schema,p_table,v_gid);
