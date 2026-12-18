@@ -7,6 +7,7 @@ ERROR:  SQL/MM Spatial exception - non-existent node
 ERROR:  SQL/MM Spatial exception - curve not simple
 ERROR:  Invalid edge (no two distinct vertices exist)
 ERROR:  Invalid edge (no two distinct vertices exist)
+ERROR:  ST_AddEdgeNewFaces fourth argument must be a line geometry
 ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 8 at or near POINT(41 22) (overlap of edge segment 1 and input segment 1)
 ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 5 at or near POINT(48.0714285714286 41.9285714285714)
 ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 4 at or near POINT(45 32)

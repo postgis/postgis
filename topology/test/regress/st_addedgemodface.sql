@@ -33,6 +33,10 @@ SELECT topology.ST_AddEdgeModFace('city_data', 5, 5,
 SELECT topology.ST_AddEdgeModFace('city_data', 5, 5,
  'LINESTRING EMPTY');
 
+-- Invalid geometry type
+SELECT topology.ST_AddEdgeModFace('city_data', 5, 5,
+ 'POINT(36 38)');
+
 -- Coincident edge
 SELECT topology.ST_AddEdgeModFace('city_data', 18, 19,
  'LINESTRING(35 22,47 22)');

@@ -2819,6 +2819,201 @@ test_lwt_AddLine_short_reverse(void)
 	me_ctx_free(&ctx);
 }
 
+static LWT_ISO_NODE *
+me_getNodeWithinDistance2D_all(const LWT_BE_TOPOLOGY *t,
+			       const LWPOINT *pt,
+			       double dist,
+			       uint64_t *numelems,
+			       int fields,
+			       int64_t limit)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ISO_NODE *res;
+	if (limit < 0)
+		return me_getNodeWithinDistance2D(t, pt, dist, numelems, fields, limit);
+	if (!m->nnodes)
+	{
+		*numelems = 0;
+		return NULL;
+	}
+	res = lwalloc(sizeof(LWT_ISO_NODE) * m->nnodes);
+	for (uint64_t i = 0; i < m->nnodes; i++)
+	{
+		res[i] = m->nodes[i];
+		res[i].geom = (fields & LWT_COL_NODE_GEOM)
+				  ? lwgeom_as_lwpoint(lwgeom_clone_deep(lwpoint_as_lwgeom(m->nodes[i].geom)))
+				  : NULL;
+	}
+	*numelems = m->nnodes;
+	return res;
+}
+
+static void
+test_lwt_AddPoint_nearest_tie_and_boundary(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+	LWPOINT *query;
+	LWT_ELEMID id;
+
+	/* Reversed candidate order in backend: larger node_id (20) appears before smaller (10). */
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	backend.callbacks.getNodeWithinDistance2D = me_getNodeWithinDistance2D_all;
+	LWT_ISO_NODE pair[2] = {{.node_id = 20, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, 0.0, 0.0)},
+				{.node_id = 10, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, 2.0, 0.0)}};
+	me_insertNodes(topo.be_topo, pair, 2);
+	lwpoint_free(pair[0].geom);
+	lwpoint_free(pair[1].geom);
+	ctx.next_node_id = 100;
+
+	/* Equal distance tie-breaker must pick smallest node_id regardless of backend order. */
+	query = lwpoint_make2d(SRID_UNKNOWN, 1.0, 0.0);
+	id = lwt_AddPoint(&topo, query, 1.5);
+	CU_ASSERT_EQUAL(id, 10);
+	CU_ASSERT_EQUAL(ctx.nnodes, 2);
+
+	/* Exact tolerance boundary (dist == tol) must not snap to existing node. */
+	id = lwt_AddPoint(&topo, query, 1.0);
+	CU_ASSERT_EQUAL(id, 100);
+	CU_ASSERT_EQUAL(ctx.nnodes, 3);
+	lwpoint_free(query);
+
+	/* Zero tolerance snaps only on exact zero distance. */
+	query = lwpoint_make2d(SRID_UNKNOWN, 0.0, 0.0);
+	id = lwt_AddPoint(&topo, query, 0.0);
+	CU_ASSERT_EQUAL(id, 20);
+	CU_ASSERT_EQUAL(ctx.nnodes, 3);
+	lwpoint_free(query);
+
+	query = lwpoint_make2d(SRID_UNKNOWN, 0.1, 0.0);
+	id = lwt_AddPoint(&topo, query, 0.0);
+	CU_ASSERT_EQUAL(id, 101);
+	CU_ASSERT_EQUAL(ctx.nnodes, 4);
+	lwpoint_free(query);
+	me_ctx_free(&ctx);
+
+	/* A NaN-coordinate candidate must not snap even when placed before a valid candidate. */
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	backend.callbacks.getNodeWithinDistance2D = me_getNodeWithinDistance2D_all;
+	LWT_ISO_NODE nan_and_valid[2] = {
+	    {.node_id = 1, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, NAN, 0.0)},
+	    {.node_id = 10, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, 2.0, 0.0)}};
+	me_insertNodes(topo.be_topo, nan_and_valid, 2);
+	lwpoint_free(nan_and_valid[0].geom);
+	lwpoint_free(nan_and_valid[1].geom);
+	ctx.next_node_id = 100;
+
+	query = lwpoint_make2d(SRID_UNKNOWN, 1.9, 0.0);
+	id = lwt_AddPoint(&topo, query, 0.5);
+	CU_ASSERT_EQUAL(id, 10);
+	CU_ASSERT_EQUAL(ctx.nnodes, 2);
+	lwpoint_free(query);
+	me_ctx_free(&ctx);
+
+	/* Forward candidate order: smaller node_id (5) appears before larger (15). */
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	backend.callbacks.getNodeWithinDistance2D = me_getNodeWithinDistance2D_all;
+	LWT_ISO_NODE fwd_pair[2] = {
+	    {.node_id = 5, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, 0.0, 0.0)},
+	    {.node_id = 15, .containing_face = 0, .geom = lwpoint_make2d(SRID_UNKNOWN, 2.0, 0.0)}};
+	me_insertNodes(topo.be_topo, fwd_pair, 2);
+	lwpoint_free(fwd_pair[0].geom);
+	lwpoint_free(fwd_pair[1].geom);
+	ctx.next_node_id = 100;
+
+	query = lwpoint_make2d(SRID_UNKNOWN, 1.0, 0.0);
+	id = lwt_AddPoint(&topo, query, 1.5);
+	CU_ASSERT_EQUAL(id, 5);
+	CU_ASSERT_EQUAL(ctx.nnodes, 2);
+	lwpoint_free(query);
+	me_ctx_free(&ctx);
+}
+
+static LWT_ISO_EDGE *
+me_getEdgeById_unique(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	uint64_t req = *numelems, outn = 0;
+	LWT_ISO_EDGE *res = lwalloc(sizeof(LWT_ISO_EDGE) * (m->nedges ? m->nedges : 1));
+	(void)fields;
+	/* Match SQL IN (...) semantics: return each edge at most once regardless of duplicates in ids. */
+	for (uint64_t j = 0; j < m->nedges; j++)
+	{
+		for (uint64_t i = 0; i < req; i++)
+		{
+			if (m->edges[j].edge_id == ids[i])
+			{
+				res[outn] = m->edges[j];
+				res[outn].geom =
+				    lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(m->edges[j].geom)));
+				outn++;
+				break;
+			}
+		}
+	}
+	*numelems = outn;
+	if (!outn)
+	{
+		lwfree(res);
+		return NULL;
+	}
+	return res;
+}
+
+static void
+test_lwt_AddFaceSplit_dangling_ring_dedup(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+	LWLINE *base, *spur, *close_line;
+	LWT_ELEMID *ids;
+	int nedges = 0;
+
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	backend.callbacks.getEdgeById = me_getEdgeById_unique;
+
+	/* Build an open chain with an inward dangling edge, then close the face. */
+	base = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 5 0, 10 0)");
+	spur = (LWLINE *)lwgeom_from_text("LINESTRING(5 0, 5 4)");
+	close_line = (LWLINE *)lwgeom_from_text("LINESTRING(10 0, 10 10, 0 10, 0 0)");
+
+	ids = lwt_AddLine(&topo, base, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	lwfree(ids);
+
+	ids = lwt_AddLine(&topo, spur, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	lwfree(ids);
+
+	ids = lwt_AddLine(&topo, close_line, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	lwfree(ids);
+
+	/* Face 1 must exist with the outer square MBR despite the repeated +e/-e spur traversal. */
+	CU_ASSERT_EQUAL(ctx.nfaces, 2);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ctx.faces[1].mbr);
+	CU_ASSERT_DOUBLE_EQUAL(ctx.faces[1].mbr->xmin, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(ctx.faces[1].mbr->ymin, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(ctx.faces[1].mbr->xmax, 10.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(ctx.faces[1].mbr->ymax, 10.0, 1e-12);
+
+	LWGEOM *face_geom = lwt_GetFaceGeometry(&topo, ctx.faces[1].face_id);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(face_geom);
+	CU_ASSERT_EQUAL(face_geom->type, POLYGONTYPE);
+	CU_ASSERT_DOUBLE_EQUAL(lwgeom_area(face_geom), 100.0, 1e-12);
+	lwgeom_free(face_geom);
+
+	lwline_free(base);
+	lwline_free(spur);
+	lwline_free(close_line);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -2844,4 +3039,6 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddPoint_cosnap);
 	PG_ADD_TEST(suite, test_lwt_SnapCrossingEdges_zero_new_edges_changed);
 	PG_ADD_TEST(suite, test_lwt_AddLine_short_reverse);
+	PG_ADD_TEST(suite, test_lwt_AddPoint_nearest_tie_and_boundary);
+	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_dangling_ring_dedup);
 }

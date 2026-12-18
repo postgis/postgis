@@ -544,18 +544,6 @@ _lwt_EdgeHistoryExpandRefs(const LWT_EdgeHistory *h, const LWT_EdgeHistoryRef *r
 }
 
 static int
-_lwt_cmp_elemid_asc(const void *a, const void *b)
-{
-	LWT_ELEMID ea = *(const LWT_ELEMID *)a;
-	LWT_ELEMID eb = *(const LWT_ELEMID *)b;
-	if (ea < eb)
-		return -1;
-	if (ea > eb)
-		return 1;
-	return 0;
-}
-
-static int
 _lwt_cmp_split_detail_asc(const void *a, const void *b)
 {
 	const LWT_EDGE_SPLIT_DETAIL *sa = (const LWT_EDGE_SPLIT_DETAIL *)a;
@@ -594,7 +582,7 @@ _lwt_EdgeHistoryExportSplits(const LWT_EdgeHistory *h, uint32_t *nsplits_out)
 		LWT_EdgeHistoryRef ref;
 		LWT_ELEMID *pieces;
 		int np = 0;
-		uint32_t unique_n = 0;
+		uint64_t unique_n;
 
 		if (e->edge_id <= 0 || e->created_in_call || !e->was_split)
 			continue;
@@ -606,16 +594,11 @@ _lwt_EdgeHistoryExportSplits(const LWT_EdgeHistory *h, uint32_t *nsplits_out)
 			if (pieces[pi] < 0)
 				pieces[pi] = -pieces[pi];
 		}
-		if (np > 1)
-			qsort(pieces, (size_t)np, sizeof(LWT_ELEMID), _lwt_cmp_elemid_asc);
-		for (int pi = 0; pi < np; pi++)
-		{
-			if (unique_n == 0 || pieces[pi] != pieces[unique_n - 1])
-				pieces[unique_n++] = pieces[pi];
-		}
+		unique_n = (uint64_t)np;
+		_lwt_sort_unique_elemids(pieces, &unique_n);
 		splits[si].old_edge = e->edge_id;
 		splits[si].pieces = pieces;
-		splits[si].npieces = unique_n;
+		splits[si].npieces = (uint32_t)unique_n;
 		si++;
 	}
 
@@ -658,7 +641,6 @@ _lwt_split_linked_ring(const LWT_RING_EDGE_IDS *ring,
 	LWT_ELEMID *start_nodes;
 	LWT_ELEMID *nodes_sorted;
 	LWT_ELEMID prev_end_node = 0;
-	int has_duplicate = LW_FALSE;
 	uint64_t num_unique;
 	uint64_t *stack_pos;
 	LWT_RING_STACK_ITEM *stack;
@@ -709,17 +691,10 @@ _lwt_split_linked_ring(const LWT_RING_EDGE_IDS *ring,
 
 	nodes_sorted = lwalloc(sizeof(LWT_ELEMID) * ring->num_ids);
 	memcpy(nodes_sorted, start_nodes, sizeof(LWT_ELEMID) * ring->num_ids);
-	qsort(nodes_sorted, ring->num_ids, sizeof(LWT_ELEMID), _lwt_compare_elemid);
-	for (i = 1; i < ring->num_ids; ++i)
-	{
-		if (nodes_sorted[i] == nodes_sorted[i - 1])
-		{
-			has_duplicate = LW_TRUE;
-			break;
-		}
-	}
+	num_unique = ring->num_ids;
+	_lwt_sort_unique_elemids(nodes_sorted, &num_unique);
 
-	if (!has_duplicate)
+	if (num_unique == ring->num_ids)
 	{
 		int ok = _lwt_append_ring_ids(out_rings, num_out_rings, out_capacity, ring->ids, ring->num_ids);
 		lwfree(nodes_sorted);
@@ -727,8 +702,6 @@ _lwt_split_linked_ring(const LWT_RING_EDGE_IDS *ring,
 		return ok;
 	}
 
-	num_unique = ring->num_ids;
-	_lwt_sort_unique_elemids(nodes_sorted, &num_unique);
 	stack_pos = lwalloc(sizeof(uint64_t) * num_unique);
 	for (i = 0; i < num_unique; ++i)
 		stack_pos[i] = UINT64_MAX;
@@ -2584,7 +2557,6 @@ _lwt_PtarraySpanBox2D(const POINTARRAY *pa, uint32_t start, uint32_t end, GBOX *
 static bool
 _lwt_ComputeChangedEdgeBoxes(const POINTARRAY *oldpa,
 			     const POINTARRAY *newpa,
-			     GBOX *changed_old_box,
 			     GBOX *changed_new_box,
 			     GBOX *changed_union_box)
 {
@@ -2630,8 +2602,6 @@ _lwt_ComputeChangedEdgeBoxes(const POINTARRAY *oldpa,
 	    !_lwt_PtarraySpanBox2D(newpa, new_start, new_end, &nbox))
 		return false;
 
-	if (changed_old_box)
-		*changed_old_box = obox;
 	if (changed_new_box)
 		*changed_new_box = nbox;
 	if (changed_union_box)
@@ -2839,7 +2809,7 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 
 	if (!has_mbox)
 	{
-		if (!_lwt_ComputeChangedEdgeBoxes(oldedge->points, newedge->points, NULL, NULL, &mbox))
+		if (!_lwt_ComputeChangedEdgeBoxes(oldedge->points, newedge->points, NULL, &mbox))
 		{
 			if (motion_poly_g)
 				GEOSGeom_destroy_r(lwgeom_geos_context(), motion_poly_g);
@@ -3016,7 +2986,7 @@ _lwt_EdgeMoveWillHitStagedEdges(LWLINE *oldedge, LWLINE *newedge, LWLINE **stage
 	if (staged_edge_count <= 0)
 		return 0;
 
-	has_mbox = _lwt_ComputeChangedEdgeBoxes(oldedge->points, newedge->points, NULL, NULL, &mbox);
+	has_mbox = _lwt_ComputeChangedEdgeBoxes(oldedge->points, newedge->points, NULL, &mbox);
 	if (!has_mbox)
 		return 0;
 
@@ -4541,31 +4511,16 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 			 GBOX *ringbox)
 {
 	LWT_ELEMID *edge_ids;
-	uint64_t numedges, j, i;
+	uint64_t numedges, i;
 	LWT_ISO_EDGE *ring_edges;
 	POINTARRAY *full_ring_pa = NULL;
 
 	/* Construct a polygon using edges of the ring */
-	numedges = 0;
+	numedges = num_signed_edge_ids;
 	edge_ids = lwalloc(sizeof(LWT_ELEMID) * num_signed_edge_ids);
 	for (i = 0; i < num_signed_edge_ids; ++i)
-	{
-		LWT_ELEMID absid = llabs(signed_edge_ids[i]);
-		int found = 0;
-		/* Do not add the same edge twice */
-		for (j = 0; j < numedges; ++j)
-		{
-			if (edge_ids[j] == absid)
-			{
-				found = 1;
-				break;
-			}
-		}
-		if (!found)
-		{
-			edge_ids[numedges++] = absid;
-		}
-	}
+		edge_ids[i] = llabs(signed_edge_ids[i]);
+	_lwt_sort_unique_elemids(edge_ids, &numedges);
 	i = numedges;
 	ring_edges = lwt_be_getEdgeById(topo, edge_ids, &i, LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM);
 	lwfree(edge_ids);
@@ -8087,8 +8042,7 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	}
 
 	GBOX changed_new_box, mbox;
-	bool has_2d_change =
-	    _lwt_ComputeChangedEdgeBoxes(oldedge->geom->points, geom->points, NULL, &changed_new_box, &mbox);
+	bool has_2d_change = _lwt_ComputeChangedEdgeBoxes(oldedge->geom->points, geom->points, &changed_new_box, &mbox);
 
 	if (has_2d_change && _lwt_EdgeCrosses_cosnapped(topo,
 							oldedge->start_node,
@@ -8130,34 +8084,27 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	/* Sweeping isolated nodes in face 0 does not change their face. */
 	const int isolated_in_universal_face = oldedge->face_left == 0 && oldedge->face_right == 0 &&
 					       oldedge->next_left == -edge_id && oldedge->next_right == edge_id;
-	// 3. if any node beside endnodes are found:
-	if (numnodes > (1 + isclosed ? 0 : 1))
+	/* Bail out if any non-endpoint node in the motion range changes side. */
+	for (i = 0; i < numnodes; ++i)
 	{
+		LWT_ISO_NODE *n = &(nodes[i]);
+		if (n->node_id == oldedge->start_node)
+			continue;
+		if (n->node_id == oldedge->end_node)
+			continue;
+		if (isolated_in_universal_face && n->containing_face == 0)
+			continue;
+		const POINT2D *pt = getPoint2d_cp(n->geom->point, 0);
+		int ocont = _lwt_ptarray_contains_point_robust(oldedge->geom->points, pt, isclosed) == LW_INSIDE;
+		int ncont = _lwt_ptarray_contains_point_robust(geom->points, pt, isclosed) == LW_INSIDE;
+		if (ocont != ncont)
 		{
-			//   3.2. bail out if any node is in one and not the other
-			for (i = 0; i < numnodes; ++i)
-			{
-				LWT_ISO_NODE *n = &(nodes[i]);
-				if (n->node_id == oldedge->start_node)
-					continue;
-				if (n->node_id == oldedge->end_node)
-					continue;
-				if (isolated_in_universal_face && n->containing_face == 0)
-					continue;
-				const POINT2D *pt = getPoint2d_cp(n->geom->point, 0);
-				int ocont = _lwt_ptarray_contains_point_robust(oldedge->geom->points, pt, isclosed) ==
-					    LW_INSIDE;
-				int ncont = _lwt_ptarray_contains_point_robust(geom->points, pt, isclosed) == LW_INSIDE;
-				if (ocont != ncont)
-				{
-					size_t sz;
-					char *wkt = lwgeom_to_wkt(lwpoint_as_lwgeom(n->geom), WKT_ISO, 15, &sz);
-					_lwt_release_nodes(nodes, numnodes);
-					lwerror("Edge motion collision at %s", wkt);
-					lwfree(wkt); /* would not necessarely reach this point */
-					return -1;
-				}
-			}
+			size_t sz;
+			char *wkt = lwgeom_to_wkt(lwpoint_as_lwgeom(n->geom), WKT_ISO, 15, &sz);
+			_lwt_release_nodes(nodes, numnodes);
+			lwerror("Edge motion collision at %s", wkt);
+			lwfree(wkt); /* would not necessarely reach this point */
+			return -1;
 		}
 	}
 	if (numnodes)
@@ -8206,28 +8153,26 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	if (!isclosed && oldedge->face_left != oldedge->face_right && span_pre.nextCW != 0 &&
 	    span_pre.nextCW == span_pre.nextCCW && epan_pre.nextCW != 0 && epan_pre.nextCW == epan_pre.nextCCW)
 	{
+		LWDEBUG(1, "Twist check before");
+		twist_ring_edges = lwt_be_getRingEdges(topo, edge_id, &twist_ring_num, 0);
+		/* Get winding of left face ring */
+		if (!twist_ring_edges)
 		{
-			LWPOLY *shell;
-
-			LWDEBUG(1, "Twist check before");
-			twist_ring_edges = lwt_be_getRingEdges(topo, edge_id, &twist_ring_num, 0);
-			/* Get winding of left face ring */
-			if (!twist_ring_edges)
-			{
-				// PGTOPO_BE_ERRORF("no ring edges for edge %" LWTFMT_ELEMID, sedge);
-				PGTOPO_BE_ERROR();
-				return -1;
-			}
-			LWDEBUGF(1, "getRingEdges returned %" PRIu64 " edges", twist_ring_num);
-
-			shell = _lwt_MakeRingShell(topo, twist_ring_edges, twist_ring_num, &leftRingIsCCW, NULL);
-			lwpoly_free(shell); /* TODO: don't build it at all */
-
-			LWDEBUGF(1,
-				 "Ring of edge %" LWTFMT_ELEMID " is %sclockwise",
-				 edge_id,
-				 leftRingIsCCW ? "counter" : "");
+			_lwt_release_edges(oldedge, 1);
+			PGTOPO_BE_ERROR();
+			return -1;
 		}
+		LWDEBUGF(1, "getRingEdges returned %" PRIu64 " edges", twist_ring_num);
+
+		if (_lwt_RingWindingWithReplacement(topo, 0, NULL, twist_ring_edges, twist_ring_num, &leftRingIsCCW) <
+		    0)
+		{
+			lwfree(twist_ring_edges);
+			_lwt_release_edges(oldedge, 1);
+			return -1;
+		}
+
+		LWDEBUGF(1, "Ring of edge %" LWTFMT_ELEMID " is %sclockwise", edge_id, leftRingIsCCW ? "counter" : "");
 	}
 
 	/* update edge geometry */
@@ -11717,10 +11662,9 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 {
 	uint64_t num, i;
 	double mindist = FLT_MAX;
-	LWT_ISO_NODE *nodes, *nodes2;
+	LWT_ISO_NODE *nodes;
 	LWT_ISO_EDGE *edges;
 	LWGEOM *pt = lwpoint_as_lwgeom(point);
-	scored_node *sorted;
 	int flds;
 	LWT_ELEMID id = 0;
 
@@ -11753,42 +11697,16 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	if (num && nodes)
 	{
 		LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " nodes", nodeTol, num);
-		/* Order by distance if there are more than a single return */
-		if (num > 1)
-		{
-			{
-				sorted = lwalloc(sizeof(scored_node) * num);
-				for (i = 0; i < num; ++i)
-				{
-					sorted[i].node = nodes + i;
-					sorted[i].score = lwgeom_mindistance2d(lwpoint_as_lwgeom(nodes[i].geom), pt);
-					LWDEBUGF(1,
-						 "Node %" LWTFMT_ELEMID " distance: %.15g",
-						 sorted[i].node->node_id,
-						 sorted[i].score);
-				}
-				qsort(sorted, num, sizeof(scored_node), compare_scored_node);
-				nodes2 = lwalloc(sizeof(LWT_ISO_NODE) * num);
-				for (i = 0; i < num; ++i)
-				{
-					nodes2[i] = *sorted[i].node;
-				}
-				lwfree(sorted);
-				lwfree(nodes);
-				nodes = nodes2;
-			}
-		}
-
 		for (i = 0; i < num; ++i)
 		{
 			LWT_ISO_NODE *n = &(nodes[i]);
 			LWGEOM *g = lwpoint_as_lwgeom(n->geom);
 			double dist = lwgeom_mindistance2d(g, pt);
-			/* TODO: move this check in the previous sort scan ... */
-			/* must be closer than tolerated, unless distance is zero */
-			if (dist && dist >= nodeTol)
+			LWDEBUGF(1, "Node %" LWTFMT_ELEMID " distance: %.15g", n->node_id, dist);
+			/* Must be closer than tolerated (unless zero) and not NaN. */
+			if (!(dist == 0.0 || dist < nodeTol))
 				continue;
-			if (!id || dist < mindist)
+			if (!id || dist < mindist || (dist == mindist && n->node_id < id))
 			{
 				id = n->node_id;
 				mindist = dist;

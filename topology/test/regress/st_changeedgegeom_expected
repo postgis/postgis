@@ -44,3 +44,8 @@ ERROR:  Edge ring changes winding
 #3508.4|1
 #3508.5|Edge 1 changed
 ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(5 2)
+iso_sweep.node|3
+ERROR:  Edge motion collision at POINT(50 5)
+iso_sweep_univ.node|3
+iso_sweep_univ.ok|Edge 1 changed
+iso_sweep_univ.valid|0

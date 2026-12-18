@@ -5451,11 +5451,8 @@ ST_AddIsoEdge(PG_FUNCTION_ARGS)
 	PG_RETURN_INT64(edge_id);
 }
 
-/*  ST_AddEdgeModFace(atopology, snode, enode, line) */
-Datum ST_AddEdgeModFace(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(ST_AddEdgeModFace);
-Datum
-ST_AddEdgeModFace(PG_FUNCTION_ARGS)
+static Datum
+_topology_add_edge_face_op(PG_FUNCTION_ARGS, bool mod_face)
 {
 	text *toponame_text;
 	char *toponame;
@@ -5465,6 +5462,7 @@ ST_AddEdgeModFace(PG_FUNCTION_ARGS)
 	LWGEOM *lwgeom;
 	LWLINE *line;
 	LWT_TOPOLOGY *topo;
+	const char *sql_name = mod_face ? "ST_AddEdgeModFace" : "ST_AddEdgeNewFaces";
 
 	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2) || PG_ARGISNULL(3))
 	{
@@ -5486,12 +5484,16 @@ ST_AddEdgeModFace(PG_FUNCTION_ARGS)
 	{
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 3);
-		lwpgerror("ST_AddEdgeModFace fourth argument must be a line geometry");
+		pfree(toponame);
+		lwpgerror("%s fourth argument must be a line geometry", sql_name);
 		PG_RETURN_NULL();
 	}
 
 	if (SPI_OK_CONNECT != SPI_connect())
 	{
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 3);
+		pfree(toponame);
 		lwpgerror("Could not connect to SPI");
 		PG_RETURN_NULL();
 	}
@@ -5501,13 +5503,16 @@ ST_AddEdgeModFace(PG_FUNCTION_ARGS)
 	if (!topo)
 	{
 		/* should never reach this point, as lwerror would raise an exception */
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(geom, 3);
 		SPI_finish();
 		PG_RETURN_NULL();
 	}
 
-	POSTGIS_DEBUG(1, "Calling lwt_AddEdgeModFace");
-	edge_id = lwt_AddEdgeModFace(topo, startnode_id, endnode_id, line, 0);
-	POSTGIS_DEBUG(1, "lwt_AddEdgeModFace returned");
+	POSTGIS_DEBUGF(1, "Calling %s", mod_face ? "lwt_AddEdgeModFace" : "lwt_AddEdgeNewFaces");
+	edge_id = mod_face ? lwt_AddEdgeModFace(topo, startnode_id, endnode_id, line, 0)
+			   : lwt_AddEdgeNewFaces(topo, startnode_id, endnode_id, line, 0);
+	POSTGIS_DEBUGF(1, "%s returned", mod_face ? "lwt_AddEdgeModFace" : "lwt_AddEdgeNewFaces");
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(geom, 3);
 	lwt_FreeTopology(topo);
@@ -5522,78 +5527,20 @@ ST_AddEdgeModFace(PG_FUNCTION_ARGS)
 	SPI_finish();
 	PG_RETURN_INT64(edge_id);
 }
+
+/*  ST_AddEdgeModFace(atopology, snode, enode, line) */
+Datum ST_AddEdgeModFace(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_AddEdgeModFace);
+Datum
+ST_AddEdgeModFace(PG_FUNCTION_ARGS)
+{ return _topology_add_edge_face_op(fcinfo, true); }
 
 /*  ST_AddEdgeNewFaces(atopology, snode, enode, line) */
 Datum ST_AddEdgeNewFaces(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_AddEdgeNewFaces);
 Datum
 ST_AddEdgeNewFaces(PG_FUNCTION_ARGS)
-{
-	text *toponame_text;
-	char *toponame;
-	LWT_ELEMID startnode_id, endnode_id;
-	LWT_ELEMID edge_id;
-	GSERIALIZED *geom;
-	LWGEOM *lwgeom;
-	LWLINE *line;
-	LWT_TOPOLOGY *topo;
-
-	if (PG_ARGISNULL(0) || PG_ARGISNULL(1) || PG_ARGISNULL(2) || PG_ARGISNULL(3))
-	{
-		lwpgerror("SQL/MM Spatial exception - null argument");
-		PG_RETURN_NULL();
-	}
-
-	toponame_text = PG_GETARG_TEXT_P(0);
-	toponame = text_to_cstring(toponame_text);
-	PG_FREE_IF_COPY(toponame_text, 0);
-
-	startnode_id = PG_GETARG_INT64(1);
-	endnode_id = PG_GETARG_INT64(2);
-
-	geom = PG_GETARG_GSERIALIZED_P(3);
-	lwgeom = lwgeom_from_gserialized(geom);
-	line = lwgeom_as_lwline(lwgeom);
-	if (!line)
-	{
-		lwgeom_free(lwgeom);
-		PG_FREE_IF_COPY(geom, 3);
-		lwpgerror("ST_AddEdgeModFace fourth argument must be a line geometry");
-		PG_RETURN_NULL();
-	}
-
-	if (SPI_OK_CONNECT != SPI_connect())
-	{
-		lwpgerror("Could not connect to SPI");
-		PG_RETURN_NULL();
-	}
-
-	topo = lwt_LoadTopologyForWrite(be_iface, toponame);
-	pfree(toponame);
-	if (!topo)
-	{
-		/* should never reach this point, as lwerror would raise an exception */
-		SPI_finish();
-		PG_RETURN_NULL();
-	}
-
-	POSTGIS_DEBUG(1, "Calling lwt_AddEdgeNewFaces");
-	edge_id = lwt_AddEdgeNewFaces(topo, startnode_id, endnode_id, line, 0);
-	POSTGIS_DEBUG(1, "lwt_AddEdgeNewFaces returned");
-	lwgeom_free(lwgeom);
-	PG_FREE_IF_COPY(geom, 3);
-	lwt_FreeTopology(topo);
-
-	if (edge_id == -1)
-	{
-		/* should never reach this point, as lwerror would raise an exception */
-		SPI_finish();
-		PG_RETURN_NULL();
-	}
-
-	SPI_finish();
-	PG_RETURN_INT64(edge_id);
-}
+{ return _topology_add_edge_face_op(fcinfo, false); }
 
 static Datum
 _topology_face_geom_op(PG_FUNCTION_ARGS, LWT_BE_IFACE *iface,
@@ -8224,13 +8171,13 @@ typedef struct
 	int last_bucket_idx;
 } TopoExtentState;
 
-static void topo_extent_spi_error(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
+static void topo_spi_error(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 
 /*
  * Finish SPI and raise a PostgreSQL ERROR with a formatted message.
  */
 static void
-topo_extent_spi_error(const char *fmt, ...)
+topo_spi_error(const char *fmt, ...)
 {
 	char buf[512];
 	va_list ap;
@@ -8563,7 +8510,7 @@ topo_extent_lookup_meta(SPIPlanPtr meta_plan,
 
 	spi_result = SPI_execute_plan(meta_plan, meta_values, NULL, false, 1);
 	if (spi_result != SPI_OK_SELECT)
-		topo_extent_spi_error("Unexpected return (%d) executing topology metadata query", spi_result);
+		topo_spi_error("Unexpected return (%d) executing topology metadata query", spi_result);
 
 	if (SPI_processed == 0)
 	{
@@ -8850,7 +8797,7 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		    "WHERE t.id = $1";
 		meta_plan = SPI_prepare(meta_sql, 2, meta_argtypes);
 		if (!meta_plan)
-			topo_extent_spi_error("Could not prepare topology metadata query (%d)", SPI_result);
+			topo_spi_error("Could not prepare topology metadata query (%d)", SPI_result);
 		SPI_keepplan(meta_plan);
 	}
 
@@ -8890,7 +8837,7 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		if (bucket->nids > INT_MAX)
 		{
 			pfree(quoted_topo);
-			topo_extent_spi_error("Too many distinct TopoGeometry IDs in ST_Extent");
+			topo_spi_error("Too many distinct TopoGeometry IDs in ST_Extent");
 		}
 
 		id_datums = palloc(sizeof(Datum) * bucket->nids);
@@ -8911,7 +8858,7 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 		pfree(quoted_topo);
 
 		if (spi_result != SPI_OK_SELECT)
-			topo_extent_spi_error("Unexpected return (%d) executing topology extent query", spi_result);
+			topo_spi_error("Unexpected return (%d) executing topology extent query", spi_result);
 
 		if (SPI_processed > 0)
 		{
@@ -8972,20 +8919,6 @@ typedef struct {
 	uint32_t ntopos;
 	uint32_t cap_topos;
 } TopoBBoxCache;
-
-static void __attribute__((noreturn, format(printf, 1, 2)))
-topo_bbox_spi_error(const char *fmt, ...)
-{
-	char buf[512];
-	va_list ap;
-
-	va_start(ap, fmt);
-	vsnprintf(buf, sizeof(buf), fmt, ap);
-	va_end(ap);
-
-	SPI_finish();
-	ereport(ERROR, (errmsg("%s", buf)));
-}
 
 static void
 topo_bbox_free_plan(SPIPlanPtr *plan)
@@ -9060,11 +8993,11 @@ topo_bbox_prepare_plan(const char *sql, int nargs, Oid *argtypes)
 {
 	SPIPlanPtr plan = SPI_prepare(sql, nargs, argtypes);
 	if (!plan)
-		topo_bbox_spi_error("Unexpected return (%d) preparing topology bbox query: %s", SPI_result, sql);
+		topo_spi_error("Unexpected return (%d) preparing topology bbox query: %s", SPI_result, sql);
 	if (SPI_keepplan(plan) != 0)
 	{
 		SPI_freeplan(plan);
-		topo_bbox_spi_error("Failed to keep topology bbox query plan");
+		topo_spi_error("Failed to keep topology bbox query plan");
 	}
 	return plan;
 }
@@ -9074,7 +9007,7 @@ topo_bbox_exec_select(SPIPlanPtr plan, Datum *values, int limit, const char *err
 {
 	int rc = SPI_execute_plan(plan, values, NULL, false, limit);
 	if (rc != SPI_OK_SELECT)
-		topo_bbox_spi_error("Unexpected return (%d) %s", rc, err_ctx);
+		topo_spi_error("Unexpected return (%d) %s", rc, err_ctx);
 }
 
 static Datum
@@ -9083,7 +9016,7 @@ topo_geom_get_attr(HeapTupleHeader tg, AttrNumber attnum, const char *name)
 	bool isnull;
 	Datum val = GetAttributeByNum(tg, attnum, &isnull);
 	if (isnull)
-		topo_bbox_spi_error("Invalid TopoGeometry: %s is NULL", name);
+		topo_spi_error("Invalid TopoGeometry: %s is NULL", name);
 	return val;
 }
 
@@ -9142,7 +9075,7 @@ topo_bbox_get_topo_idx(TopoBBoxCache *cache, int32 topology_id)
 	if (SPI_processed == 0)
 	{
 		SPI_freetuptable(SPI_tuptable);
-		topo_bbox_spi_error("No topology with id \"%d\" in topology.topology", topology_id);
+		topo_spi_error("No topology with id \"%d\" in topology.topology", topology_id);
 	}
 
 	name_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
@@ -9153,7 +9086,7 @@ topo_bbox_get_topo_idx(TopoBBoxCache *cache, int32 topology_id)
 		if (name)
 			pfree(name);
 		SPI_freetuptable(SPI_tuptable);
-		topo_bbox_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
+		topo_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
 	}
 
 	{
@@ -9261,7 +9194,7 @@ topo_bbox_validate_layer(TopoBBoxCache *cache, uint32_t topo_idx, int32 layer_id
 		return lentry->level;
 
 	if (!topo_bbox_fetch_layer_row(cache, topo->topology_id, layer_id, &level, &child_id))
-		topo_bbox_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
+		topo_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
 
 	cur_layer = layer_id;
 	cur_level = level;
@@ -9272,15 +9205,15 @@ topo_bbox_validate_layer(TopoBBoxCache *cache, uint32_t topo_idx, int32 layer_id
 		int32 next_child = -1;
 
 		if (++depth > 1024)
-			topo_bbox_spi_error("Hierarchical layer cycle detected in topology %d at layer %d",
-					    topo->topology_id,
-					    cur_layer);
+			topo_spi_error("Hierarchical layer cycle detected in topology %d at layer %d",
+				       topo->topology_id,
+				       cur_layer);
 		if (cur_child < 0 ||
 		    !topo_bbox_fetch_layer_row(cache, topo->topology_id, cur_child, &next_level, &next_child))
-			topo_bbox_spi_error("Invalid layer %d in topology %d (unexistent child layer %d)",
-					    cur_layer,
-					    topo->topology_id,
-					    cur_child);
+			topo_spi_error("Invalid layer %d in topology %d (unexistent child layer %d)",
+				       cur_layer,
+				       topo->topology_id,
+				       cur_child);
 		cur_layer = cur_child;
 		cur_level = next_level;
 		cur_child = next_child;
@@ -9485,7 +9418,7 @@ topo_bbox_validate_meta(TopoBBoxCache *cache, const TopoGeomInfo *info, uint32_t
 	int32 level = topo_bbox_validate_layer(cache, topo_idx, info->layer_id);
 
 	if (info->type < 1 || info->type > 4)
-		topo_bbox_spi_error("Invalid TopoGeometries (unknown type %d)", info->type);
+		topo_spi_error("Invalid TopoGeometries (unknown type %d)", info->type);
 
 	*topo_idx_out = topo_idx;
 	*level_out = level;
@@ -9771,20 +9704,6 @@ typedef struct {
 	uint32_t cap_topos;
 } TopoIICache;
 
-static void __attribute__((noreturn, format(printf, 1, 2)))
-topo_ii_spi_error(const char *fmt, ...)
-{
-	char buf[512];
-	va_list ap;
-
-	va_start(ap, fmt);
-	vsnprintf(buf, sizeof(buf), fmt, ap);
-	va_end(ap);
-
-	SPI_finish();
-	ereport(ERROR, (errmsg("%s", buf)));
-}
-
 static void
 topo_ii_free_plan(SPIPlanPtr *plan)
 {
@@ -9858,11 +9777,11 @@ topo_ii_prepare_plan(const char *sql, int nargs, Oid *argtypes)
 {
 	SPIPlanPtr plan = SPI_prepare(sql, nargs, argtypes);
 	if (!plan)
-		topo_ii_spi_error("Unexpected return (%d) preparing InteriorsIntersect query: %s", SPI_result, sql);
+		topo_spi_error("Unexpected return (%d) preparing InteriorsIntersect query: %s", SPI_result, sql);
 	if (SPI_keepplan(plan) != 0)
 	{
 		SPI_freeplan(plan);
-		topo_ii_spi_error("Failed to keep InteriorsIntersect query plan");
+		topo_spi_error("Failed to keep InteriorsIntersect query plan");
 	}
 	return plan;
 }
@@ -9872,7 +9791,7 @@ topo_ii_exec_select(SPIPlanPtr plan, Datum *values, int limit, const char *err_c
 {
 	int rc = SPI_execute_plan(plan, values, NULL, false, limit);
 	if (rc != SPI_OK_SELECT)
-		topo_ii_spi_error("Unexpected return (%d) %s", rc, err_ctx);
+		topo_spi_error("Unexpected return (%d) %s", rc, err_ctx);
 }
 
 static void
@@ -9887,17 +9806,17 @@ topo_ii_extract_info(HeapTupleHeader tg, TopoIIGeomInfo *out)
 
 	val = GetAttributeByNum(tg, 2, &isnull);
 	if (isnull)
-		topo_ii_spi_error("Invalid TopoGeometry: layer_id is NULL");
+		topo_spi_error("Invalid TopoGeometry: layer_id is NULL");
 	out->layer_id = DatumGetInt32(val);
 
 	val = GetAttributeByNum(tg, 3, &isnull);
 	if (isnull)
-		topo_ii_spi_error("Invalid TopoGeometry: id is NULL");
+		topo_spi_error("Invalid TopoGeometry: id is NULL");
 	out->id = DatumGetInt64(val);
 
 	val = GetAttributeByNum(tg, 4, &isnull);
 	if (isnull)
-		topo_ii_spi_error("Invalid TopoGeometry: type is NULL");
+		topo_spi_error("Invalid TopoGeometry: type is NULL");
 	out->type = DatumGetInt32(val);
 }
 
@@ -9934,7 +9853,7 @@ topo_ii_get_topo_entry(TopoIICache *cache, int32 topology_id)
 	if (SPI_processed == 0)
 	{
 		SPI_freetuptable(SPI_tuptable);
-		topo_ii_spi_error("Invalid TopoGeometry (unexistent topology id %d)", topology_id);
+		topo_spi_error("Invalid TopoGeometry (unexistent topology id %d)", topology_id);
 	}
 
 	name_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
@@ -9942,7 +9861,7 @@ topo_ii_get_topo_entry(TopoIICache *cache, int32 topology_id)
 	if (!name)
 	{
 		SPI_freetuptable(SPI_tuptable);
-		topo_ii_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
+		topo_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
 	}
 
 	{
@@ -10015,7 +9934,7 @@ topo_ii_get_layer_level(TopoIICache *cache, TopoIITopoEntry *topo, int32 layer_i
 	if (SPI_processed == 0)
 	{
 		SPI_freetuptable(SPI_tuptable);
-		topo_ii_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
+		topo_spi_error("Could not find TopoGeometry layer %d in topology %d", layer_id, topo->topology_id);
 	}
 
 	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
@@ -10171,13 +10090,13 @@ topo_ii_ensure_postgis_schema(TopoIICache *cache)
 	    true,
 	    1);
 	if (rc != SPI_OK_SELECT || SPI_processed == 0)
-		topo_ii_spi_error("Could not determine PostGIS schema for topology.Geometry");
+		topo_spi_error("Could not determine PostGIS schema for topology.Geometry");
 
 	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 	schema_quoted = isnull ? NULL : TextDatumGetCString(dat);
 	SPI_freetuptable(SPI_tuptable);
 	if (!schema_quoted)
-		topo_ii_spi_error("Could not determine PostGIS schema for topology.Geometry");
+		topo_spi_error("Could not determine PostGIS schema for topology.Geometry");
 
 	oldcontext = MemoryContextSwitchTo(cache->mcxt);
 	cache->postgis_schema_quoted = pstrdup(schema_quoted);
@@ -10270,9 +10189,9 @@ TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
 
 	if (info1.topology_isnull != info2.topology_isnull ||
 	    (!info1.topology_isnull && info1.topology_id != info2.topology_id))
-		topo_ii_spi_error("Cannot compare TopoGeometries from different topologies");
+		topo_spi_error("Cannot compare TopoGeometries from different topologies");
 	if (info1.topology_isnull)
-		topo_ii_spi_error("Invalid TopoGeometry: topology_id is NULL");
+		topo_spi_error("Invalid TopoGeometry: topology_id is NULL");
 
 	cache = topo_ii_get_cache(fcinfo);
 	topo = topo_ii_get_topo_entry(cache, info1.topology_id);
@@ -10280,9 +10199,9 @@ TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
 	level2 = (info2.layer_id == info1.layer_id) ? level1 : topo_ii_get_layer_level(cache, topo, info2.layer_id);
 
 	if (info1.type < 1 || info1.type > 4)
-		topo_ii_spi_error("Invalid TopoGeometries (unknown type %d)", info1.type);
+		topo_spi_error("Invalid TopoGeometries (unknown type %d)", info1.type);
 	if (info2.type < 1 || info2.type > 4)
-		topo_ii_spi_error("Invalid TopoGeometries (unknown type %d)", info2.type);
+		topo_spi_error("Invalid TopoGeometries (unknown type %d)", info2.type);
 
 	if (level1 == 0 && level2 == 0 && info1.type == info2.type && (info1.type == 1 || info1.type == 3))
 	{
