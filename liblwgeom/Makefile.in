@@ -84,7 +84,10 @@ SA_OBJS = \
 	lwtin.o \
 	lwout_wkb.o \
 	lwin_geojson.o \
+	lwin_gml.o \
 	lwin_kml.o \
+	lwin_marc21.o \
+	lwin_x3d.o \
 	lwin_wkb.o \
 	lwin_twkb.o \
 	lwiterator.o \
@@ -118,6 +121,7 @@ SA_OBJS = \
 	lwout_geojson.o \
 	lwout_svg.o \
 	lwout_x3d.o \
+	lwout_marc21.o \
 	lwout_encoded_polyline.o \
 	lwgeom_debug.o \
 	lwgeom_geos.o \

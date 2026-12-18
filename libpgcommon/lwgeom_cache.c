@@ -268,65 +268,13 @@ static bool
 postgis_srs_explicit_axis_order(const char *srtext, bool *friendly)
 {
 	PJ_CONTEXT *ctx = pgis_proj_context();
-	PJ *crs, *cs = NULL;
-	const char *first = NULL, *second = NULL;
-	const char *first_abbrev = NULL, *second_abbrev = NULL;
-	bool found = false;
+	PJ *crs = proj_create_from_wkt(ctx, srtext, NULL, NULL, NULL);
+	bool found;
 
-	crs = proj_create_from_wkt(ctx, srtext, NULL, NULL, NULL);
-	/* A bound CRS can have a compound source, and a compound CRS
-	 * can itself contain a bound horizontal component. */
-	while (crs)
-	{
-		PJ *child;
-		PJ_TYPE type = proj_get_type(crs);
-		if (type == PJ_TYPE_BOUND_CRS)
-			child = proj_get_source_crs(ctx, crs);
-		else if (type == PJ_TYPE_COMPOUND_CRS)
-			child = proj_crs_get_sub_crs(ctx, crs, 0);
-		else
-			break;
-		proj_destroy(crs);
-		crs = child;
-	}
 	if (!crs)
 		return false;
 
-	/* Geocentric axes are X, Y, Z, not compass directions. */
-	if (proj_get_type(crs) == PJ_TYPE_GEOCENTRIC_CRS)
-	{
-		proj_destroy(crs);
-		*friendly = true;
-		return true;
-	}
-	cs = proj_crs_get_coordinate_system(ctx, crs);
-	if (cs && proj_cs_get_axis_info(ctx, cs, 0, NULL, &first_abbrev, &first, NULL, NULL, NULL, NULL) &&
-	    proj_cs_get_axis_info(ctx, cs, 1, NULL, &second_abbrev, &second, NULL, NULL, NULL, NULL) && first && second)
-	{
-		if ((!strcmp(first, "north") || !strcmp(first, "south")) &&
-		    (!strcmp(second, "east") || !strcmp(second, "west")))
-		{
-			*friendly = false;
-			found = true;
-		}
-		else if ((!strcmp(first, "east") || !strcmp(first, "west")) &&
-			 (!strcmp(second, "north") || !strcmp(second, "south")))
-		{
-			*friendly = true;
-			found = true;
-		}
-		/* At a pole both axes can point along different meridians in
-		 * the same compass direction. Use the easting/northing labels. */
-		else if (first_abbrev && second_abbrev && !strcmp(first, second) &&
-			 (!strcmp(first, "north") || !strcmp(first, "south")) &&
-			 ((!strcmp(first_abbrev, "N") && !strcmp(second_abbrev, "E")) ||
-			  (!strcmp(first_abbrev, "E") && !strcmp(second_abbrev, "N"))))
-		{
-			*friendly = !strcmp(first_abbrev, "E");
-			found = true;
-		}
-	}
-	proj_destroy(cs);
+	found = lwproj_crs_axis_order_is_gis_friendly(ctx, crs, friendly);
 	proj_destroy(crs);
 	return found;
 }

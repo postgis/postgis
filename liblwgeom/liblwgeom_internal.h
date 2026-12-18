@@ -649,4 +649,14 @@ lwvarlena_t *lwgeom_to_gml2_opts(const LWGEOM *geom, const char *srs, int precis
 lwvarlena_t *
 lwgeom_extent_to_gml2_opts(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix);
 
+typedef void (*lw_xml_set_cleanup_cb)(void *userdata, void (*release)(void *), void *arg);
+extern LWGEOM *
+lwgeom_from_marc21_internal(const char *marc21, size_t size, lw_xml_set_cleanup_cb set_cleanup, void *userdata);
+extern LWGEOM *lwgeom_from_x3d_internal(const char *x3d,
+					size_t size,
+					int32_t srid,
+					const char **errdetail,
+					lw_xml_set_cleanup_cb set_cleanup,
+					void *userdata);
+
 #endif /* _LIBLWGEOM_INTERNAL_H */
