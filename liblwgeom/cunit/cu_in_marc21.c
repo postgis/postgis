@@ -9,12 +9,78 @@
  **********************************************************************/
 
 #include <limits.h>
+#include <setjmp.h>
 #include <string.h>
 #include "CUnit/Basic.h"
 #include "liblwgeom_internal.h"
 #include "cu_tester.h"
 
 #ifdef HAVE_LIBXML2
+
+typedef struct {
+	void (*release)(void *);
+	void *arg;
+	jmp_buf env;
+} Marc21UnwindHost;
+
+static Marc21UnwindHost *marc21_unwind_host;
+extern lwallocator lwalloc_var;
+static lwallocator marc21_saved_alloc;
+
+static void
+marc21_set_cleanup(void *userdata, void (*release)(void *), void *arg)
+{
+	Marc21UnwindHost *host = (Marc21UnwindHost *)userdata;
+	host->release = release;
+	host->arg = arg;
+}
+
+static void *
+marc21_abort_alloc(size_t size)
+{
+	if (marc21_unwind_host && marc21_unwind_host->release)
+		longjmp(marc21_unwind_host->env, 1);
+	return marc21_saved_alloc(size);
+}
+
+static void
+marc21_clobber_stack(void)
+{
+	volatile unsigned char junk[512];
+	for (size_t i = 0; i < sizeof(junk); i++)
+		junk[i] = 0xa5;
+}
+
+static void
+test_marc21_unwind_cleanup(void)
+{
+	const char xml[] =
+	    "<record><datafield tag=\"034\"><subfield code=\"d\">W0043000</subfield>"
+	    "<subfield code=\"e\">W0043000</subfield><subfield code=\"f\">N0541500</subfield>"
+	    "<subfield code=\"g\">N0541500</subfield></datafield></record>";
+	Marc21UnwindHost host = {0};
+
+	marc21_saved_alloc = lwalloc_var;
+	marc21_unwind_host = &host;
+	lwgeom_set_handlers(marc21_abort_alloc, NULL, NULL, NULL, NULL);
+
+	if (setjmp(host.env) == 0)
+	{
+		(void)lwgeom_from_marc21_internal(xml, strlen(xml), marc21_set_cleanup, &host);
+		lwgeom_set_handlers(marc21_saved_alloc, NULL, NULL, NULL, NULL);
+		marc21_unwind_host = NULL;
+		CU_FAIL("expected unwind during MARC21 parse");
+		return;
+	}
+
+	lwgeom_set_handlers(marc21_saved_alloc, NULL, NULL, NULL, NULL);
+	marc21_unwind_host = NULL;
+	marc21_clobber_stack();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(host.release);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(host.arg);
+	host.release(host.arg);
+	lwfree(host.arg);
+}
 
 static void
 test_marc21_in(void)
@@ -106,4 +172,7 @@ in_marc21_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("marc21_input", NULL, NULL);
 	PG_ADD_TEST(suite, test_marc21_in);
+#ifdef HAVE_LIBXML2
+	PG_ADD_TEST(suite, test_marc21_unwind_cleanup);
+#endif
 }

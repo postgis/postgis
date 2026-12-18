@@ -429,9 +429,11 @@ LWGEOM *
 lwgeom_from_marc21_internal(const char *marc21, size_t size, lw_xml_set_cleanup_cb set_cleanup, void *userdata)
 {
 #ifdef HAVE_LIBXML2
-	MARC21Parser parser = {0};
+	MARC21Parser *parser;
 	xmlNodePtr xmlroot = NULL;
 	LWGEOM *lwgeom = NULL;
+	bool has_error;
+	char errbuf[sizeof(parser->errbuf)];
 
 	if (!marc21 || size > INT_MAX)
 	{
@@ -439,26 +441,32 @@ lwgeom_from_marc21_internal(const char *marc21, size_t size, lw_xml_set_cleanup_
 		return NULL;
 	}
 
+	/* Keep cleanup state on the heap so ERROR/interrupt unwinds leave a valid target. */
+	parser = lwalloc0(sizeof(*parser));
 	if (set_cleanup)
-		set_cleanup(userdata, marc21_release_foreign, &parser);
+		set_cleanup(userdata, marc21_release_foreign, parser);
 
 	xmlInitParser();
-	parser.doc = xmlReadMemory(marc21, (int)size, NULL, NULL, 0);
-	if (!parser.doc || !(xmlroot = xmlDocGetRootElement(parser.doc)))
-		marc21_set_error(&parser, "invalid MARC21/XML document.");
+	parser->doc = xmlReadMemory(marc21, (int)size, NULL, NULL, 0);
+	if (!parser->doc || !(xmlroot = xmlDocGetRootElement(parser->doc)))
+		marc21_set_error(parser, "invalid MARC21/XML document.");
 	else
-		lwgeom = parse_marc21(&parser, xmlroot);
+		lwgeom = parse_marc21(parser, xmlroot);
 
 	if (set_cleanup)
 		set_cleanup(userdata, NULL, NULL);
 
-	marc21_release_foreign(&parser);
+	marc21_release_foreign(parser);
+	has_error = parser->has_error;
+	if (has_error)
+		memcpy(errbuf, parser->errbuf, sizeof(errbuf));
+	lwfree(parser);
 
-	if (parser.has_error)
+	if (has_error)
 	{
 		if (lwgeom)
 			lwgeom_free(lwgeom);
-		lwerror("%s", parser.errbuf);
+		lwerror("%s", errbuf);
 		return NULL;
 	}
 

@@ -33,6 +33,7 @@ typedef struct {
 	xmlDocPtr doc;
 	xmlChar *value;
 	const char *errdetail;
+	bool rejected_dtd;
 } x3d_reader;
 
 static void
@@ -632,9 +633,9 @@ lwgeom_from_x3d_internal(const char *x3d,
 			 void *userdata)
 {
 #ifdef HAVE_LIBXML2
-	x3d_reader reader = {0};
+	x3d_reader *reader;
 	LWGEOM *geom = NULL;
-	bool rejected_dtd = false;
+	const char *detail;
 	int options = XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING | XML_PARSE_IGNORE_ENC;
 	const char *fallback = "Expected a well-formed XML geometry element without a document type declaration.";
 
@@ -645,37 +646,42 @@ lwgeom_from_x3d_internal(const char *x3d,
 	if (!x3d || size > INT_MAX)
 		return lw_x3d_fail(errdetail, fallback, true);
 
+	/* Keep cleanup state on the heap so ERROR/interrupt unwinds leave a valid target. */
+	reader = lwalloc0(sizeof(*reader));
 	if (set_cleanup)
-		set_cleanup(userdata, lw_x3d_cleanup, &reader);
+		set_cleanup(userdata, lw_x3d_cleanup, reader);
 
 	xmlInitParser();
-	reader.parser = xmlNewParserCtxt();
-	if (!reader.parser)
+	reader->parser = xmlNewParserCtxt();
+	if (!reader->parser)
 	{
 		if (set_cleanup)
 			set_cleanup(userdata, NULL, NULL);
+		lwfree(reader);
 		return lw_x3d_fail(errdetail, "could not allocate XML parser", false);
 	}
 
-	reader.parser->_private = &rejected_dtd;
-	reader.parser->sax->internalSubset = lw_x3d_reject_dtd;
-	reader.doc = xmlCtxtReadMemory(reader.parser, x3d, (int)size, NULL, "UTF-8", options);
-	xmlFreeParserCtxt(reader.parser);
-	reader.parser = NULL;
+	reader->parser->_private = &reader->rejected_dtd;
+	reader->parser->sax->internalSubset = lw_x3d_reject_dtd;
+	reader->doc = xmlCtxtReadMemory(reader->parser, x3d, (int)size, NULL, "UTF-8", options);
+	xmlFreeParserCtxt(reader->parser);
+	reader->parser = NULL;
 
 	/* Some libxml2 versions return an unfinished document after xmlStopParser. */
-	if (!reader.doc || rejected_dtd)
-		lw_x3d_error(&reader, fallback);
+	if (!reader->doc || reader->rejected_dtd)
+		lw_x3d_error(reader, fallback);
 	else
-		geom = lw_x3d_geometry(&reader, clamp_srid(srid));
+		geom = lw_x3d_geometry(reader, clamp_srid(srid));
 
 	if (set_cleanup)
 		set_cleanup(userdata, NULL, NULL);
 
-	lw_x3d_cleanup(&reader);
+	lw_x3d_cleanup(reader);
+	detail = reader->errdetail;
+	lwfree(reader);
 
 	if (!geom)
-		return lw_x3d_fail(errdetail, reader.errdetail ? reader.errdetail : fallback, true);
+		return lw_x3d_fail(errdetail, detail ? detail : fallback, true);
 
 	return geom;
 #else
