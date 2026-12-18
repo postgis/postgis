@@ -52,6 +52,7 @@ html_builddir=$(abs_builddir)/html
 images_builddir=$(html_builddir)/images
 pdf_images_builddir=$(abs_builddir)/pdf/images
 VISUAL_EXAMPLES=@VISUAL_EXAMPLES@
+visual_examples_mode=$(abs_builddir)/.visual-examples-mode
 ifeq ($(VISUAL_EXAMPLES),yes)
 visual_examples_manifest=$(images_builddir)/visual-examples/manifest.xml
 visual_examples_inputs=$(wildcard $(visual_examples_manifest) $(images_builddir)/visual-examples/*.svg)
@@ -134,7 +135,7 @@ HTML_RUNTIME_ASSETS = \
 # or build-time SVG figures.
 # The checksum is deterministic and changes whenever the document or an asset
 # that participates in the rendered page changes.
-HTML_ASSET_VERSION = $(shell cat postgis-out.xml $(HTML_RUNTIME_ASSETS) $(HTML_REF_INDEX_JS) $(images_builddir)/visual-examples/*.svg $(visual_examples_manifest) 2>/dev/null | cksum | cut -d ' ' -f 1)
+HTML_ASSET_VERSION = $(shell cat postgis-out.xml $(HTML_RUNTIME_ASSETS) $(HTML_REF_INDEX_JS) $(visual_examples_inputs) 2>/dev/null | cksum | cut -d ' ' -f 1)
 
 XSLTPROC_CHUNKED_HTML_OPTS = \
 	--stringparam chunker.output.encoding UTF-8 \
@@ -483,7 +484,8 @@ $(HTML_REF_INDEX_JS): $(HTML_REF_INDEX_JSON)
 		$(MAKE) $(HTML_REF_INDEX_JSON); \
 	fi
 
-$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) | visual-examples
+$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
+	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		$(XSLTPROC_CHUNKED_HTML_OPTS) \
 		--stringparam postgis.visual.manifest "$(visual_examples_manifest)" \
@@ -520,7 +522,7 @@ review-html: html ## Compare this manual with REVIEW_HTML_BASE using synchronize
 localized_html_targets = $(addprefix html-localized-,$(translations))
 localized_chunked_install_targets = $(addprefix chunked-html-install-localized-,$(translations))
 
-.PHONY: html-localized chunked-html-install-localized localized-html-ready
+.PHONY: html-localized chunked-html-install-localized localized-html-ready localized-html-assets
 
 html-localized: $(localized_html_targets) ## Generate a single-file html/postgis-<lang>.html for supported languages
 	@:
@@ -528,19 +530,19 @@ html-localized: $(localized_html_targets) ## Generate a single-file html/postgis
 chunked-html-install-localized: $(localized_chunked_install_targets) ## Install multi-file html for supported languages
 	@:
 
-# Localized builds share the English reference index installed alongside all
-# manuals.  Build it once before fan-out; recursive localized makes only read
-# it and never race to replace it with a translated index.
-localized-html-ready: check-localized $(HTML_REF_INDEX)
+# Prepare the shared English assets once before the localized HTML fan-out.
+localized-html-assets: $(HTML_REF_INDEX) visual-examples
+
+localized-html-ready: check-localized localized-html-assets
 	@:
 
 html-localized-%: | localized-html-ready
 	@echo "Making html for language $*..."
-	$(MAKE) -C po/$* local-html
+	$(MAKE) -C po/$* local-html visual_examples_prepared=yes
 
-chunked-html-install-localized-%: | $(HTML_REF_INDEX)
+chunked-html-install-localized-%: | localized-html-assets
 	@echo "Making chunked-html-install for language $*..."
-	$(MAKE) -C po/$* local-chunked-html-install
+	$(MAKE) -C po/$* local-chunked-html-install visual_examples_prepared=yes
 
 %-localized:
 	rule=$(patsubst %-localized,%,$@); \
@@ -549,7 +551,8 @@ chunked-html-install-localized-%: | $(HTML_REF_INDEX)
     $(MAKE) -C po/$$lang local-$$rule || exit 1; \
   done
 
-$(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) | visual-examples
+$(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
+	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		--stringparam html.stylesheet style.css?v=$(HTML_ASSET_VERSION) \
 		--stringparam html.script "postgis-ref-index.js?v=$(HTML_ASSET_VERSION) example-blocks.js?v=$(HTML_ASSET_VERSION)" \
@@ -560,7 +563,7 @@ $(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBO
 		$<
 
 
-postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf: postgis-out.xml $(abs_srcdir)/texstyle-common.sty $(abs_srcdir)/texstyle.sty $(POSTGIS_DBLATEX_BLOCK_LABELS_XSL) $(POSTGIS_HTML_BLOCK_LABELS_XSL) $(POSTGIS_BLOCK_LABELS_COMMON_XSL) $(visual_examples_inputs) | visual-examples images pdf-images
+postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf: postgis-out.xml $(abs_srcdir)/texstyle-common.sty $(abs_srcdir)/texstyle.sty $(POSTGIS_DBLATEX_BLOCK_LABELS_XSL) $(POSTGIS_HTML_BLOCK_LABELS_XSL) $(POSTGIS_BLOCK_LABELS_COMMON_XSL) $(visual_examples_mode) | pdf-images
 ifeq ($(DBLATEX),)
 	@echo
 	@echo "configure was unable to find the 'dblatex' utility program."
@@ -621,6 +624,13 @@ epub: postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_
 epub-localized: check-localized ## Generate a postgis-<version>-<lang>.epub for supported languages
 
 pdf: postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf ## Generate postgis-<version>-en.pdf
+
+chunked-html html pdf:
+	@if ! test -s "$(visual_examples_manifest)"; then \
+		echo "Examples were not executed. Example figures and the output representation selector are unavailable." \
+		     "Configure with --with-visual-examples (requires a running PostgreSQL server) to include them."; \
+	fi
+
 pdf-localized: check-localized ## Generate a postgis-<version>-<lang>.pdf for supported languages
 
 doxygen.cfg: doxygen.cfg.in
@@ -636,16 +646,44 @@ images images-install: visual-examples
 images images-install images-uninstall images-clean:
 	$(MAKE) -C $(images_builddir) $@
 
-# With --with-visual-examples, render the examples from a staged build
-# when the manifest is missing; otherwise build without them.
-visual-examples:
+.PHONY: visual-examples visual-examples-mode-check
+
+# Refresh before checking the mode or file times. A refresh can replace
+# the manifest and remove SVGs that existed when Make read this file.
+$(visual_examples_mode): visual-examples-mode-check | visual-examples
+	@mode=without-examples; \
+	if test -s '$(visual_examples_manifest)'; then mode=with-examples; fi; \
+	if test "$$mode" != "$$(cat '$@' 2>/dev/null)"; then \
+		echo "$$mode" > '$@'; \
+	elif test "$$mode" = with-examples; then \
+		for asset in '$(visual_examples_manifest)' '$(images_builddir)/visual-examples/'*.svg; do \
+			if test "$$asset" -nt '$@'; then touch '$@' || exit 1; break; fi; \
+		done; \
+	fi
+
 ifeq ($(VISUAL_EXAMPLES),yes)
+ifneq ($(CURDIR),$(realpath $(abs_builddir)))
+ifneq ($(visual_examples_prepared),yes)
+# A direct invocation in a language directory still uses the English cache.
+visual-examples:
+	$(MAKE) -C "$(abs_builddir)" visual-examples DOCSUFFIX=-en
+endif
+else
+# Restored caches may have newer timestamps than the inputs they were built from.
+visual_examples_runner=$(abs_top_srcdir)/utils/docs/postgis_exampletest.py
+visual-examples: postgis-out.xml
+	@manifest='$(visual_examples_manifest)'; \
+	if test -s "$$manifest" && \
+	   ! (command -v "$(PYTHON3)" >/dev/null 2>&1 && \
+	      "$(PYTHON3)" "$(visual_examples_runner)" --check-visual-cache "$$manifest" \
+	          --visual-config '@VISUAL_EXAMPLES_CONFIG@' "$<"); then \
+		$(RM) "$$manifest"; \
+	fi
 	@if ! test -s '$(visual_examples_manifest)'; then \
 		echo "Generating visual examples..."; \
-		$(MAKE) -C $(top_builddir) visual-examples || exit 1; \
+		$(MAKE) -C "$(abs_top_builddir)" doc-visual-examples || exit 1; \
 	fi
-else
-	@true
+endif
 endif
 
 pdf-images: visual-examples images
@@ -672,6 +710,7 @@ cheatsheet-clean:
 	rm -f $(GENERATED_CHEATSHEET_FILES)
 
 clean: images-clean html-clean pdf-clean epub-clean cheatsheet-clean clean-pot ## Remove generated files except comments
+	rm -f $(visual_examples_mode)
 	rm -f images # work around https://trac.osgeo.org/postgis/ticket/5422
 	rm -f $(HTML_DOCBOOK_XSL) $(CHUNK_HTML_DOCBOOK_XSL)
 	rm -f postgis-out-epub.xml

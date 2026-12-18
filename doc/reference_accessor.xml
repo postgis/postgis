@@ -160,7 +160,7 @@ FROM
 				<programlisting language="sql">SELECT ST_Boundary(geom)
 FROM (SELECT 'LINESTRING(100 150,50 60,70 80,160 170)'::geometry As geom) As f;
                 </programlisting>
-<screen role="visual-primary text-primary">
+<screen role="visual-primary text-primary geometry-as-text">
 MULTIPOINT((100 150),(160 170))
 </screen>
 
@@ -170,21 +170,21 @@ FROM (SELECT
 'POLYGON (( 10 130,50 190,110 190,140 150,150 80,100 10,20 40,10 130 ),
     ( 70 40,100 50,120 80,80 110,50 90,70 40 ))'::geometry As geom) As f;
                 </programlisting>
-<screen role="visual-primary text-primary">
+<screen role="visual-primary text-primary geometry-as-text">
 MULTILINESTRING((10 130,50 190,110 190,140 150,150 80,100 10,20 40,10 130),
         (70 40,100 50,120 80,80 110,50 90,70 40))
 </screen>
 
 		 <programlisting>SELECT ST_Boundary('LINESTRING(1 1,0 0,-1 1)');</programlisting>
-<screen role="visual-primary text-primary">MULTIPOINT((1 1),(-1 1))</screen>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT((1 1),(-1 1))</screen>
 <programlisting>SELECT ST_Boundary('POLYGON((1 1,0 0,-1 1,1 1))');</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(1 1,0 0,-1 1,1 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(1 1,0 0,-1 1,1 1)</screen>
 <para>This example uses a 3D polygon.</para>
 <programlisting>SELECT ST_Boundary('POLYGON((1 1 1,0 0 1,-1 1 1,1 1 1))');</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(1 1 1,0 0 1,-1 1 1,1 1 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(1 1 1,0 0 1,-1 1 1,1 1 1)</screen>
 <para>This example uses a 3D MultiLineString.</para>
 <programlisting>SELECT ST_Boundary('MULTILINESTRING((1 1 1,0 0 0.5,-1 1 1),(1 1 0.5,0 0 0.5,-1 1 0.5,1 1 0.5) )');</programlisting>
-<screen role="visual-primary text-primary">MULTIPOINT(1 1 1,-1 1 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT(1 1 1,-1 1 1)</screen>
 		<para>An empty polygon has an empty MultiLineString boundary.</para>
 		<programlisting language="sql">SELECT ST_AsText(ST_Boundary('POLYGON EMPTY'::geometry)) AS boundary;</programlisting>
 		<screen>MULTILINESTRING EMPTY</screen>
@@ -196,7 +196,7 @@ MULTILINESTRING((10 130,50 190,110 190,140 150,150 80,100 10,20 40,10 130),
 FROM (VALUES (
   'MULTILINESTRING((0 0,20 0,10 18,0 0),(25 0,35 15))'::geometry
 )) AS t(g);</programlisting>
-		<screen role="psql-expanded visual-separate-output text-primary">
+		<screen role="psql-expanded visual-separate-output text-primary geometry-as-text">
 -[ RECORD 1 ]-
 boundary       | MULTIPOINT((25 0),(35 15))
 all_ends       | MULTIPOINT((0 0),(25 0),(35 15))
@@ -209,7 +209,7 @@ all_ends       | MULTIPOINT((0 0),(25 0),(35 15))
 FROM (VALUES (
   'MULTILINESTRING((0 0,-10 15,-20 0,0 0),(0 0,20 0),(20 0,40 15))'::geometry
 )) AS t(g);</programlisting>
-		<screen role="psql-expanded visual-separate-output text-primary">
+		<screen role="psql-expanded visual-separate-output text-primary geometry-as-text">
 -[ RECORD 1 ]-
 single         | MULTIPOINT((40 15))
 shared         | MULTIPOINT((0 0),(20 0))
@@ -285,7 +285,7 @@ The result is still topologically valid.
 SELECT geom AS input_polygon,
        ST_BoundingDiagonal(geom) AS diagonal
 FROM input;</programlisting>
-<screen role="visual-overlay visual-primary text-primary">POLYGON((10 20,30 60,70 40,90 10,50 -10,10 20)) | LINESTRING(10 -10,90 60)</screen>
+<screen role="visual-overlay visual-primary text-primary geometry-as-text">POLYGON((10 20,30 60,70 40,90 10,50 -10,10 20)) | LINESTRING(10 -10,90 60)</screen>
 
 		<para>This example returns the minimum X coordinate of a buffer around a point.</para>
 		<programlisting>
@@ -479,7 +479,7 @@ SELECT a.geom, ST_HasArc(a.geom)
   FROM ( SELECT (ST_Dump(p_geom)).geom AS geom
          FROM (SELECT 'COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))'::geometry AS p_geom) AS b
         ) AS a;</programlisting>
-<screen>          st_asewkt          | st_hasarc
+<screen role="geometry-as-text">            geom             | st_hasarc
 -----------------------------+----------
  CIRCULARSTRING(0 0,1 1,1 0) | t
  LINESTRING(1 0,0 1)         | f
@@ -493,7 +493,7 @@ SELECT (a.p_geom).path[1] As path,(a.p_geom).geom As geom_ewkt
 ((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0)),((0 0 0,1 0 0,1 0 1,0 0 1,0 0 0)),((1 1 0,1 1 1,1 0 1,1 0 0,1 1 0)),
 ((0 1 0,0 1 1,1 1 1,1 1 0,0 1 0)),((0 0 1,1 0 1,1 1 1,0 1 1,0 0 1))
 )' ) AS p_geom )  AS a;</programlisting>
-<screen> path |                geom_ewkt
+<screen role="geometry-as-text"> path |                geom_ewkt
 ------+------------------------------------------
     1 | POLYGON((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0))
     2 | POLYGON((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0))
@@ -520,7 +520,7 @@ SELECT (g.gdump).path,(g.gdump).geom as wkt
             ))
             )' ) AS gdump
     ) AS g;</programlisting>
-<screen> path |                 wkt
+<screen role="geometry-as-text"> path |                 wkt
 ------+-------------------------------------
  {1}  | TRIANGLE((0 0 0,0 0 1,0 1 0,0 0 0))
  {2}  | TRIANGLE((0 0 0,0 1 0,1 1 0,0 0 0))
@@ -599,7 +599,7 @@ FROM (SELECT 1 As edge_id,
      SELECT 2 As edge_id,
     ST_DumpPoints(ST_GeomFromText('LINESTRING(3 5,5 6,9 10)')) AS dp
    ) As foo;</programlisting>
-<screen> edge_id | index |    wktnode
+<screen role="geometry-as-text"> edge_id | index |    wktnode
 ---------+-------+--------------
        1 |     1 | POINT(1 2)
        1 |     2 | POINT(3 4)
@@ -628,7 +628,7 @@ FROM (
         )'::geometry AS geom
     ) AS g
   ) j;</programlisting>
-<screen>   path    | st_astext
+<screen role="geometry-as-text">   path    |    geom
 -----------+------------
  {1,1}     | POINT(0 1)
  {2,1}     | POINT(0 3)
@@ -674,7 +674,7 @@ FROM (
 SELECT ST_Collect((dp).geom ORDER BY (dp).path) AS vertices
 FROM source
 CROSS JOIN LATERAL ST_DumpPoints(source.geom) AS dp;</programlisting>
-<screen role="visual-primary text-primary">MULTIPOINT((0 1),(0 3),(3 4),(2 0),(2 3),(0 2),(2 0),(3 0),(3 3),(6 3),(6 0),(3 0),(5 1),(4 2),(5 2),(5 1),(0 5),(0 8),(4 8),(4 5),(0 5),(1 6),(3 6),(2 7),(1 6),(5 4),(5 8),(6 7),(5 4))</screen>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT((0 1),(0 3),(3 4),(2 0),(2 3),(0 2),(2 0),(3 0),(3 3),(6 3),(6 0),(3 0),(5 1),(4 2),(5 2),(5 1),(0 5),(0 8),(4 8),(4 5),(0 5),(1 6),(3 6),(2 7),(1 6),(5 4),(5 8),(6 7),(5 4))</screen>
 
 			<para>This example uses a cube represented as a PolyhedralSurface.</para>
 			<programlisting>
@@ -686,7 +686,7 @@ SELECT (g.gdump).path,(g.gdump).geom as wkt
 ((1 1 0,1 1 1,1 0 1,1 0 0,1 1 0)),
 ((0 1 0,0 1 1,1 1 1,1 1 0,0 1 0)),((0 0 1,1 0 1,1 1 1,0 1 1,0 0 1)) )' ) AS gdump
     ) AS g;</programlisting>
-<screen>  path   |     wkt
+<screen role="geometry-as-text">  path   |     wkt
 ---------+--------------
  {1,1,1} | POINT(0 0 0)
  {1,1,2} | POINT(0 0 1)
@@ -731,7 +731,7 @@ SELECT (g.gdump).path,(g.gdump).geom as wkt
                 0 0
             ))' ) AS gdump
     ) AS g;</programlisting>
-<screen> path |    wkt
+<screen role="geometry-as-text"> path |    wkt
 ------+------------
  {1,1} | POINT(0 0)
  {1,2} | POINT(0 9)
@@ -755,7 +755,7 @@ SELECT (g.gdump).path,(g.gdump).geom as wkt
             ))
             )' ) AS gdump
     ) AS g;</programlisting>
-<screen>  path   |     wkt
+<screen role="geometry-as-text">  path   |     wkt
 ---------+--------------
  {1,1,1} | POINT(0 0 0)
  {1,1,2} | POINT(0 0 1)
@@ -835,7 +835,7 @@ FROM (
 )'::geometry AS geom
         ) AS g
 ) j;</programlisting>
-<screen>  path   │      st_astext
+<screen role="geometry-as-text">  path   │         geom
 ---------------------------------
  {1,1}   │ LINESTRING(1 1,3 3)
  {1,2}   │ LINESTRING(3 3,4 4)
@@ -859,8 +859,8 @@ FROM (
     ))'::geometry AS geom
         ) AS g
 ) j;</programlisting>
-<screen> path  │      st_astext
- ---------------------------------
+<screen role="geometry-as-text"> path  │           geom
+----------------------------------
  {1,1} │ LINESTRING(0 0,0 9)
  {1,2} │ LINESTRING(0 9,9 0)
  {1,3} │ LINESTRING(9 0,0 0)
@@ -884,8 +884,8 @@ FROM (
     )'::geometry AS geom
         ) AS g
 ) j;</programlisting>
-<screen>  path   │        st_asewkt
-  ---------------------------------
+<screen role="geometry-as-text">  path   │          geom
+-----------------------------------
  {1,1,1} │ LINESTRING(0 0 0,0 0 1)
  {1,1,2} │ LINESTRING(0 0 1,0 1 0)
  {1,1,3} │ LINESTRING(0 1 0,0 0 0)
@@ -952,7 +952,7 @@ FROM polyTable
         <para>Extracting shell and holes from a polygon.</para>
 <programlisting>SELECT path,geom As geom
 FROM ST_DumpRings('POLYGON ((1 9,9 9,9 1,1 1,1 9),(2 2,2 3,3 3,3 2,2 2),(4 2,4 4,6 4,6 2,4 2))');</programlisting>
-<screen> path |              geom
+<screen role="geometry-as-text"> path |              geom
 ------+--------------------------------
  {0}  | POLYGON((1 9,9 9,9 1,1 1,1 9))
  {1}  | POLYGON((2 2,2 3,3 3,3 2,2 2))
@@ -992,7 +992,7 @@ FROM shell AS s
 JOIN holes AS h
   ON ST_DWithin(s.ring_geom, h.ring_geom, 1.0);
 </programlisting>
-<screen> ring_no |                   close_part
+<screen role="geometry-as-text"> ring_no |                   close_part
 ---------+-------------------------------------------------
        1 | MULTILINESTRING((1 2,1 1,2 1))
        2 | MULTILINESTRING((8.5 1,9 1,9.5 1,9.5 2,9 2))
@@ -1050,7 +1050,7 @@ JOIN holes AS h
 
 <para>End point of a LineString</para>
 		<programlisting>SELECT ST_EndPoint('LINESTRING(1 1,2 2,3 3)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(3 3)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(3 3)</screen>
 
 <para>End point of a non-LineString is NULL</para>
 <programlisting>SELECT ST_EndPoint('POINT(1 1)'::geometry) IS NULL AS is_null;</programlisting>
@@ -1059,15 +1059,15 @@ JOIN holes AS h
 <para>End point of a 3D LineString</para>
 <para>3D endpoint.</para>
 <programlisting>SELECT ST_EndPoint('LINESTRING(1 1 2,1 2 3,0 0 5)');</programlisting>
-<screen role="visual-primary text-primary">POINT(0 0 5)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0 0 5)</screen>
 
 <para>End point of a CircularString</para>
 <programlisting>SELECT ST_EndPoint('CIRCULARSTRING(5 2,-3 2,-2 1,-4 2,6 3)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(6 3)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(6 3)</screen>
 
 <para>End point of a NURBSCurve</para>
 <programlisting>SELECT ST_EndPoint('NURBSCURVE(2, (0 0, 1 1, 2 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(2 0)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(2 0)</screen>
 <para>Use <xref linkend="ST_Dump"/> to get one endpoint per component
 of a MultiLineString.</para>
 <programlisting language="sql"><![CDATA[SELECT part.path, ST_AsText(ST_EndPoint(part.geom)) AS end_point
@@ -1130,13 +1130,13 @@ ORDER BY part.path;]]></programlisting>
 		<title>Examples</title>
 
 		<programlisting>SELECT ST_Envelope('POINT(1 3)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(1 3)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(1 3)</screen>
 <programlisting>SELECT ST_Envelope('LINESTRING(0 0,1 3)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POLYGON((0 0,0 3,1 3,1 0,0 0))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((0 0,0 3,1 3,1 0,0 0))</screen>
 <programlisting>SELECT ST_Envelope('POLYGON((0 0,0 1,1.0000001 1,1.0000001 0,0 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POLYGON((0 0,0 1,1.0000001 1,1.0000001 0,0 0))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((0 0,0 1,1.0000001 1,1.0000001 0,0 0))</screen>
 <programlisting>SELECT ST_Envelope('POLYGON((0 0,0 1,1.0000000001 1,1.0000000001 0,0 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POLYGON((0 0,0 1,1.0000000001 1,1.0000000001 0,0 0))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((0 0,0 1,1.0000000001 1,1.0000000001 0,0 0))</screen>
 <programlisting>SELECT Box3D(geom), Box2D(geom), ST_Envelope(geom) As envelopewkt
     FROM (SELECT 'POLYGON((0 0,0 1000012333334.34545678,1.0000001 1,1.0000001 0,0 0))'::geometry As geom) As foo;
 
@@ -1147,7 +1147,7 @@ SELECT ST_Envelope(ST_Collect(
             'LINESTRING(55 75,125 150)',
             ST_Point(20, 80)
             )) As wktenv;</programlisting>
-<screen role="visual-primary text-primary">POLYGON((20 75,20 150,125 150,125 75,20 75))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((20 75,20 150,125 150,125 75,20 75))</screen>
 <para>Envelope of a 3D line.</para>
 <programlisting language="sql">SELECT ST_AsEWKT(ST_Envelope('LINESTRING Z (0 0 4,2 3 9)'::geometry)) AS envelope;</programlisting>
 <screen>POLYGON((0 0,0 3,2 3,2 0,0 0))</screen>
@@ -1208,7 +1208,7 @@ SELECT ST_Envelope(ST_Collect(
 SELECT geom AS input_polygon,
        ST_ExteriorRing(geom) AS exterior_ring
 FROM input;</programlisting>
-<screen role="visual-overlay visual-primary text-primary">POLYGON((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)) | LINESTRING(0 0,2 9,9 11,14 6,12 0,0 0)</screen>
+<screen role="visual-overlay visual-primary text-primary geometry-as-text">POLYGON((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)) | LINESTRING(0 0,2 9,9 11,14 6,12 0,0 0)</screen>
 
 <para>Get both exterior rings in one MultiLineString. Neither hole is included.</para>
 <programlisting>WITH input(geom) AS (VALUES (
@@ -1220,7 +1220,7 @@ FROM input;</programlisting>
 SELECT geom AS input_polygons,
        ST_ExteriorRing(geom) AS exterior_rings
 FROM input;</programlisting>
-<screen role="visual-overlay visual-primary text-primary">MULTIPOLYGON(((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)),((18 1,18 10,29 10,31 4,25 0,18 1),(21 3,25 2,28 5,25 8,21 7,21 3))) | MULTILINESTRING((0 0,2 9,9 11,14 6,12 0,0 0),(18 1,18 10,29 10,31 4,25 0,18 1))</screen>
+<screen role="visual-overlay visual-primary text-primary geometry-as-text">MULTIPOLYGON(((0 0,2 9,9 11,14 6,12 0,0 0),(4 3,9 3,10 7,5 8,4 3)),((18 1,18 10,29 10,31 4,25 0,18 1),(21 3,25 2,28 5,25 8,21 7,21 3))) | MULTILINESTRING((0 0,2 9,9 11,14 6,12 0,0 0),(18 1,18 10,29 10,31 4,25 0,18 1))</screen>
 
 <para>To get a separate row for each exterior ring, use <xref linkend="ST_Dump"/>
 on the result.</para>
@@ -1232,7 +1232,7 @@ CROSS JOIN LATERAL ST_Dump(ST_ExteriorRing(geom)) AS ring;</programlisting>
 <programlisting>SELECT ST_ExteriorRing(
     'POLYGON Z ((0 0 5,4 0 5,4 3 5,0 3 5,0 0 5))'
     );</programlisting>
-<screen role="visual-primary text-primary">LINESTRING(0 0 5,4 0 5,4 3 5,0 3 5,0 0 5)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING(0 0 5,4 0 5,4 3 5,0 3 5,0 0 5)</screen>
 	  </refsection>
 
 	  <refsection>
@@ -1327,7 +1327,7 @@ VALUES
 WHERE n <= ST_NumGeometries(geom)
 ORDER BY id, n;
 ]]></programlisting>
-<screen><![CDATA[ n |               geomewkt
+<screen role="geometry-as-text"><![CDATA[ n |               geomewkt
 ---+-----------------------------------------
  1 | POINT(1 2 7)
  2 | POINT(3 4 7)
@@ -1577,7 +1577,7 @@ FROM
 SELECT geom AS input_polygon,
        ST_InteriorRingN(geom, 1) AS ring
 FROM data;</programlisting>
-        <screen role="visual-primary docbook-qa-ignore-wide-lines">POLYGON((21 2,18.320508075688775 -7.999999999999998,11.000000000000002 -15.320508075688771,1 -18,-8.999999999999996 -15.320508075688775,-16.32050807568877 -8.000000000000007,-19 2,-16.320508075688778 11.999999999999995,-9.000000000000009 19.320508075688767,1 22,10.999999999999986 19.32050807568878,18.320508075688767 12.000000000000009,21 2),(11 2,9.660254037844384 7.000000000000004,5.999999999999993 10.66025403784439,1 12,-4.000000000000004 10.660254037844384,-7.660254037844389 6.999999999999997,-9 2,-7.660254037844386 -3.000000000000004,-3.999999999999998 -6.660254037844387,1 -8,6.000000000000001 -6.660254037844386,9.660254037844387 -2.999999999999999,11 2)) | LINESTRING(11 2,9.660254037844384 7.000000000000004,5.999999999999993 10.66025403784439,1 12,-4.000000000000004 10.660254037844384,-7.660254037844389 6.999999999999997,-9 2,-7.660254037844386 -3.000000000000004,-3.999999999999998 -6.660254037844387,1 -8,6.000000000000001 -6.660254037844386,9.660254037844387 -2.999999999999999,11 2)</screen>
+        <screen role="visual-primary docbook-qa-ignore-wide-lines geometry-as-text">POLYGON((21 2,18.320508075688775 -7.999999999999998,11.000000000000002 -15.320508075688771,1 -18,-8.999999999999996 -15.320508075688775,-16.32050807568877 -8.000000000000007,-19 2,-16.320508075688778 11.999999999999995,-9.000000000000009 19.320508075688767,1 22,10.999999999999986 19.32050807568878,18.320508075688767 12.000000000000009,21 2),(11 2,9.660254037844384 7.000000000000004,5.999999999999993 10.66025403784439,1 12,-4.000000000000004 10.660254037844384,-7.660254037844389 6.999999999999997,-9 2,-7.660254037844386 -3.000000000000004,-3.999999999999998 -6.660254037844387,1 -8,6.000000000000001 -6.660254037844386,9.660254037844387 -2.999999999999999,11 2)) | LINESTRING(11 2,9.660254037844384 7.000000000000004,5.999999999999993 10.66025403784439,1 12,-4.000000000000004 10.660254037844384,-7.660254037844389 6.999999999999997,-9 2,-7.660254037844386 -3.000000000000004,-3.999999999999998 -6.660254037844387,1 -8,6.000000000000001 -6.660254037844386,9.660254037844387 -2.999999999999999,11 2)</screen>
 		<para>Return one row per hole with its area.</para>
 		<programlisting language="sql">SELECT rings.path[1] AS hole, ST_Area(rings.geom) AS hole_area
 FROM ST_DumpRings(
@@ -1707,7 +1707,7 @@ FROM ST_InteriorRingN(
     (4 0,6 1)
   )',
   2) AS curve;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">CIRCULARSTRING(2 0,3 1,4 0)</screen>
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">CIRCULARSTRING(2 0,3 1,4 0)</screen>
       </refsection>
 
       <refsection>
@@ -2800,7 +2800,7 @@ VALUES ('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
     ((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0)),((0 0 0,1 0 0,1 0 1,0 0 1,0 0 0)),
     ((1 1 0,1 1 1,1 0 1,1 0 0,1 1 0)),
     ((0 1 0,0 1 1,1 1 1,1 1 0,0 1 0)),((0 0 1,1 0 1,1 1 1,0 1 1,0 0 1)) )'::geometry) ) As foo(geom);</programlisting>
-<screen role="visual-primary text-primary">POLYGON((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0))</screen>
+<screen role="visual-primary text-primary geometry-as-text">POLYGON((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0))</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->
@@ -2894,18 +2894,18 @@ SELECT ST_PointN(
       generate_series(1, ST_NPoints(column1))
    )
 FROM ( VALUES ('LINESTRING(0 0,1 1,2 2)'::geometry) ) AS foo;</programlisting>
-<screen role="visual-primary text-primary"> POINT(0 0)
+<screen role="visual-primary text-primary geometry-as-text"> POINT(0 0)
  POINT(1 1)
  POINT(2 2)
 (3 rows)</screen>
 	<para>This example uses a CircularString.</para>
 	<programlisting>SELECT ST_PointN('CIRCULARSTRING(1 2,3 2,1 2)', 2);</programlisting>
-	<screen role="visual-primary text-primary">POINT(3 2)</screen>
+	<screen role="visual-primary text-primary geometry-as-text">POINT(3 2)</screen>
 	<para>The index is 1-based. A negative index counts backward from the end of the LineString.</para>
 	<programlisting>SELECT f
 FROM ST_GeomFromText('LINESTRING(0 0 0,1 1 1,2 2 2)') AS g
   CROSS JOIN ST_PointN(g, -2) AS f;</programlisting>
-	<screen role="visual-primary text-primary">POINT Z (1 1 1)</screen>
+	<screen role="visual-primary text-primary geometry-as-text">POINT Z (1 1 1)</screen>
 	<para>Select multiple points from a LineString in the requested array order.</para>
 	<programlisting language="sql">SELECT ord, ST_AsText(g)
 FROM ST_PointN(
@@ -2987,7 +2987,7 @@ FROM ST_PointN('LINESTRING(0 0,1 1,2 2,3 3)'::geometry, 2, 3)
 			<title>Examples</title>
 
 			<programlisting language="sql">SELECT ST_Points('POLYGON Z ((30 10 4,10 30 5,40 40 6,30 10 4))');</programlisting>
-			<screen role="visual-primary text-primary">MULTIPOINT Z ((30 10 4),(10 30 5),(40 40 6),(30 10 4))</screen>
+			<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT Z ((30 10 4),(10 30 5),(40 40 6),(30 10 4))</screen>
 		</refsection>
 
 		<refsection>
@@ -3040,23 +3040,23 @@ FROM ST_PointN('LINESTRING(0 0,1 1,2 2,3 3)'::geometry, 2, 3)
 	  <title>Examples</title>
 <para>Start point of a LineString</para>
 	  <programlisting>SELECT ST_StartPoint('LINESTRING(0 1,0 2)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(0 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0 1)</screen>
 
 <para>Start point of a Point is the Point itself</para>
 <programlisting>SELECT ST_StartPoint('POINT(0 1)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(0 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0 1)</screen>
 
 <para>Start point of a 3D LineString</para>
 <programlisting>SELECT ST_StartPoint('LINESTRING(0 1 1,0 2 2)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(0 1 1)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0 1 1)</screen>
 
 <para>Start point of a CircularString</para>
 <programlisting>SELECT ST_StartPoint('CIRCULARSTRING(5 2,-3 2,-2 1,-4 2,6 3)'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(5 2)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(5 2)</screen>
 
 <para>Start point of a NURBSCurve</para>
 <programlisting language="sql">SELECT ST_StartPoint('NURBSCURVE(2, (0 0, 1 1, 2 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary">POINT(0 0)</screen>
+<screen role="visual-primary text-primary geometry-as-text">POINT(0 0)</screen>
 
 <para>Build edge node references from the start and end points of a LineString
 table. The example uses exact endpoint equality, so linework with nearly
@@ -3253,19 +3253,19 @@ FROM (VALUES ('MULTILINESTRING((1 2,3 4),(5 6,7 8))'::geometry)) AS input(geom);
 	  <title>Examples</title>
 <para>Set start M value of a LineString</para>
 	  <programlisting>SELECT ST_SetStartM('LINESTRING M(0 0 10,1 1 20,2 0 30)'::geometry, 100);</programlisting>
-<screen role="visual-primary text-primary">LINESTRING M (0 0 100,1 1 20,2 0 30)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING M (0 0 100,1 1 20,2 0 30)</screen>
 
 <para>Add M dimension and set start M value</para>
 <programlisting>SELECT ST_SetStartM('LINESTRING(0 0,1 1,2 0)'::geometry, 50);</programlisting>
-<screen role="visual-primary text-primary">LINESTRING M (0 0 50,1 1 0,2 0 0)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING M (0 0 50,1 1 0,2 0 0)</screen>
 
 <para>Set start M value of a CircularString</para>
 <programlisting>SELECT ST_SetStartM('CIRCULARSTRING M(0 0 5,1 1 10,2 0 15)'::geometry, 99);</programlisting>
-<screen role="visual-primary text-primary">CIRCULARSTRING M (0 0 99,1 1 10,2 0 15)</screen>
+<screen role="visual-primary text-primary geometry-as-text">CIRCULARSTRING M (0 0 99,1 1 10,2 0 15)</screen>
 
 <para>Set start M value of a NURBSCurve</para>
 <programlisting language="sql">SELECT ST_SetStartM('NURBSCURVE M(2, (0 0 100, 1 1 200, 2 0 300))'::geometry, 500);</programlisting>
-<screen role="visual-primary text-primary">NURBSCURVE M (DEGREE 2,CONTROLPOINTS M (NURBSPOINT(WEIGHTEDPOINT M (0 0 500),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (1 1 200),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (2 0 300),WEIGHT 1)),KNOTS (KNOT(0,3), KNOT(1,3)))</screen>
+<screen role="visual-primary text-primary geometry-as-text">NURBSCURVE M (DEGREE 2,CONTROLPOINTS M (NURBSPOINT(WEIGHTEDPOINT M (0 0 500),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (1 1 200),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (2 0 300),WEIGHT 1)),KNOTS (KNOT(0,3), KNOT(1,3)))</screen>
 	</refsection>
 
 	<refsection>
@@ -3310,19 +3310,19 @@ FROM (VALUES ('MULTILINESTRING((1 2,3 4),(5 6,7 8))'::geometry)) AS input(geom);
 	  <title>Examples</title>
 <para>Set end M value of a LineString</para>
 	  <programlisting>SELECT ST_SetEndM('LINESTRING M(0 0 10,1 1 20,2 0 30)'::geometry, 999);</programlisting>
-<screen role="visual-primary text-primary">LINESTRING M (0 0 10,1 1 20,2 0 999)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING M (0 0 10,1 1 20,2 0 999)</screen>
 
 <para>Add M dimension and set end M value</para>
 <programlisting>SELECT ST_SetEndM('LINESTRING(0 0,1 1,2 0)'::geometry, 75);</programlisting>
-<screen role="visual-primary text-primary">LINESTRING M (0 0 0,1 1 0,2 0 75)</screen>
+<screen role="visual-primary text-primary geometry-as-text">LINESTRING M (0 0 0,1 1 0,2 0 75)</screen>
 
 <para>Set end M value of a CircularString</para>
 <programlisting>SELECT ST_SetEndM('CIRCULARSTRING M(0 0 5,1 1 10,2 0 15)'::geometry, 88);</programlisting>
-<screen role="visual-primary text-primary">CIRCULARSTRING M (0 0 5,1 1 10,2 0 88)</screen>
+<screen role="visual-primary text-primary geometry-as-text">CIRCULARSTRING M (0 0 5,1 1 10,2 0 88)</screen>
 
 <para>Set end M value of a NURBSCurve</para>
 <programlisting language="sql">SELECT ST_SetEndM('NURBSCURVE M(2, (0 0 100, 1 1 200, 2 0 300))'::geometry, 999);</programlisting>
-<screen role="visual-primary text-primary">NURBSCURVE M (DEGREE 2,CONTROLPOINTS M (NURBSPOINT(WEIGHTEDPOINT M (0 0 100),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (1 1 200),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (2 0 999),WEIGHT 1)),KNOTS (KNOT(0,3), KNOT(1,3)))</screen>
+<screen role="visual-primary text-primary geometry-as-text">NURBSCURVE M (DEGREE 2,CONTROLPOINTS M (NURBSPOINT(WEIGHTEDPOINT M (0 0 100),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (1 1 200),WEIGHT 1), NURBSPOINT(WEIGHTEDPOINT M (2 0 999),WEIGHT 1)),KNOTS (KNOT(0,3), KNOT(1,3)))</screen>
 	</refsection>
 
 	<refsection>
@@ -3732,7 +3732,7 @@ ST_Summary('SRID=4326;POLYGON((0 0 1,1 1 2,1 2 3,1 1 1,0 0 1))'::geometry) As ge
 				<title>Examples</title>
 				<para>This example extracts control points from a NURBS curve.</para>
 				<programlisting>SELECT ST_ControlPoints('NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary">MULTIPOINT((0 0),(5 10),(10 0))</screen>
+<screen role="visual-primary text-primary geometry-as-text">MULTIPOINT((0 0),(5 10),(10 0))</screen>
 				<para>This example counts the control points.</para>
 <programlisting>SELECT ST_NPoints(ST_ControlPoints('NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry));</programlisting>
 <screen>3</screen>
@@ -4068,13 +4068,13 @@ FROM (SELECT 'NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry AS curve) AS c,
 				<title>Examples</title>
 				<para>This example converts a NURBS curve to a LineString using the default quality.</para>
 				<programlisting language="sql">SELECT ST_NurbsToLineString('NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry);</programlisting>
-<screen role="visual-primary text-primary docbook-qa-ignore-wide-lines">LINESTRING(0 0,0.3125 0.60546875,0.625 1.171875,0.9375 1.69921875,1.25 2.1875,1.5625 2.63671875,1.875 3.046875,2.1875 3.41796875,2.5 3.75,2.8125 4.04296875,3.125 4.296875,3.4375 4.51171875,3.75 4.6875,4.0625 4.82421875,4.375 4.921875,4.6875 4.98046875,5 5,5.3125 4.98046875,5.625 4.921875,5.9375 4.82421875,6.25 4.6875,6.5625 4.51171875,6.875 4.296875,7.1875 4.04296875,7.5 3.75,7.8125 3.41796875,8.125 3.046875,8.4375 2.63671875,8.75 2.1875,9.0625 1.69921875,9.375 1.171875,9.6875 0.60546875,10 0)</screen>
+<screen role="visual-primary text-primary docbook-qa-ignore-wide-lines geometry-as-text">LINESTRING(0 0,0.3125 0.60546875,0.625 1.171875,0.9375 1.69921875,1.25 2.1875,1.5625 2.63671875,1.875 3.046875,2.1875 3.41796875,2.5 3.75,2.8125 4.04296875,3.125 4.296875,3.4375 4.51171875,3.75 4.6875,4.0625 4.82421875,4.375 4.921875,4.6875 4.98046875,5 5,5.3125 4.98046875,5.625 4.921875,5.9375 4.82421875,6.25 4.6875,6.5625 4.51171875,6.875 4.296875,7.1875 4.04296875,7.5 3.75,7.8125 3.41796875,8.125 3.046875,8.4375 2.63671875,8.75 2.1875,9.0625 1.69921875,9.375 1.171875,9.6875 0.60546875,10 0)</screen>
 				<para>This example creates a high-quality approximation with 64 segments.</para>
 <programlisting language="sql">SELECT ST_NurbsToLineString('NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry, 64);</programlisting>
-<screen role="visual-primary docbook-qa-ignore-wide-lines">LINESTRING(0 0,0.15625 0.3076171875,0.3125 0.60546875,0.46875 0.8935546875,0.625 1.171875,0.78125 1.4404296875,0.9375 1.69921875,1.09375 1.9482421875,1.25 2.1875,1.40625 2.4169921875,1.5625 2.63671875,1.71875 2.8466796875,1.875 3.046875,2.03125 3.2373046875,2.1875 3.41796875,2.34375 3.5888671875,2.5 3.75,2.65625 3.9013671875,2.8125 4.04296875,2.96875 4.1748046875,3.125 4.296875,3.28125 4.4091796875,3.4375 4.51171875,3.59375 4.6044921875,3.75 4.6875,3.90625 4.7607421875,4.0625 4.82421875,4.21875 4.8779296875,4.375 4.921875,4.53125 4.9560546875,4.6875 4.98046875,4.84375 4.9951171875,5 5,5.15625 4.9951171875,5.3125 4.98046875,5.46875 4.9560546875,5.625 4.921875,5.78125 4.8779296875,5.9375 4.82421875,6.09375 4.7607421875,6.25 4.6875,6.40625 4.6044921875,6.5625 4.51171875,6.71875 4.4091796875,6.875 4.296875,7.03125 4.1748046875,7.1875 4.04296875,7.34375 3.9013671875,7.5 3.75,7.65625 3.5888671875,7.8125 3.41796875,7.96875 3.2373046875,8.125 3.046875,8.28125 2.8466796875,8.4375 2.63671875,8.59375 2.4169921875,8.75 2.1875,8.90625 1.9482421875,9.0625 1.69921875,9.21875 1.4404296875,9.375 1.171875,9.53125 0.8935546875,9.6875 0.60546875,9.84375 0.3076171875,10 0)</screen>
+<screen role="visual-primary docbook-qa-ignore-wide-lines geometry-as-text">LINESTRING(0 0,0.15625 0.3076171875,0.3125 0.60546875,0.46875 0.8935546875,0.625 1.171875,0.78125 1.4404296875,0.9375 1.69921875,1.09375 1.9482421875,1.25 2.1875,1.40625 2.4169921875,1.5625 2.63671875,1.71875 2.8466796875,1.875 3.046875,2.03125 3.2373046875,2.1875 3.41796875,2.34375 3.5888671875,2.5 3.75,2.65625 3.9013671875,2.8125 4.04296875,2.96875 4.1748046875,3.125 4.296875,3.28125 4.4091796875,3.4375 4.51171875,3.59375 4.6044921875,3.75 4.6875,3.90625 4.7607421875,4.0625 4.82421875,4.21875 4.8779296875,4.375 4.921875,4.53125 4.9560546875,4.6875 4.98046875,4.84375 4.9951171875,5 5,5.15625 4.9951171875,5.3125 4.98046875,5.46875 4.9560546875,5.625 4.921875,5.78125 4.8779296875,5.9375 4.82421875,6.09375 4.7607421875,6.25 4.6875,6.40625 4.6044921875,6.5625 4.51171875,6.71875 4.4091796875,6.875 4.296875,7.03125 4.1748046875,7.1875 4.04296875,7.34375 3.9013671875,7.5 3.75,7.65625 3.5888671875,7.8125 3.41796875,7.96875 3.2373046875,8.125 3.046875,8.28125 2.8466796875,8.4375 2.63671875,8.59375 2.4169921875,8.75 2.1875,8.90625 1.9482421875,9.0625 1.69921875,9.21875 1.4404296875,9.375 1.171875,9.53125 0.8935546875,9.6875 0.60546875,9.84375 0.3076171875,10 0)</screen>
 				<para>This example creates a lower-quality, faster approximation with 16 segments.</para>
 <programlisting language="sql">SELECT ST_NurbsToLineString('NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry, 16);</programlisting>
-<screen role="visual-primary text-primary docbook-qa-ignore-wide-lines">LINESTRING(0 0,0.625 1.171875,1.25 2.1875,1.875 3.046875,2.5 3.75,3.125 4.296875,3.75 4.6875,4.375 4.921875,5 5,5.625 4.921875,6.25 4.6875,6.875 4.296875,7.5 3.75,8.125 3.046875,8.75 2.1875,9.375 1.171875,10 0)</screen>
+<screen role="visual-primary text-primary docbook-qa-ignore-wide-lines geometry-as-text">LINESTRING(0 0,0.625 1.171875,1.25 2.1875,1.875 3.046875,2.5 3.75,3.125 4.296875,3.75 4.6875,4.375 4.921875,5 5,5.625 4.921875,6.25 4.6875,6.875 4.296875,7.5 3.75,8.125 3.046875,8.75 2.1875,9.375 1.171875,10 0)</screen>
 		</refsection>
 
 		<refsection>

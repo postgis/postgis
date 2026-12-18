@@ -3,6 +3,7 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import html
 import json
 import math
@@ -23,6 +24,7 @@ XML_NS = "http://www.w3.org/XML/1998/namespace"
 FORCE_ROLE = "example-test"
 EXTERNAL_STATE_ROLE = "requires-external-state"
 DOCUMENTED_OUTPUT_ROLE = "documented-output"
+GEOMETRY_AS_TEXT_ROLE = "geometry-as-text"
 CAPABILITY_ROLE_RE = re.compile(
     r"^requires-(geos|proj|sfcgal|cgal|protobuf|raster)-(\d+(?:\.\d+)*)$", re.I
 )
@@ -40,12 +42,106 @@ CAPABILITY_VERSION_QUERIES = {
     ),
 }
 VISUAL_FIXTURE_RE = re.compile(r":visual_fixture_([a-z][a-z0-9_]*)\b")
+VISUAL_MANIFEST_VERSION = "2"
+
+
+def visual_fixture_paths():
+    fixture_dir = Path(__file__).with_name("visual_example_fixtures")
+    return sorted(path for path in fixture_dir.iterdir() if path.suffix in {".sql", ".png"})
+
+
+def visual_inputs_digest(xml_file, visual_config=""):
+    renderer = Path(__file__)
+    inputs = [
+        ("manual", Path(xml_file)),
+        ("renderer", renderer),
+        ("xml_tree", renderer.with_name("xml_tree.py")),
+    ]
+    inputs.extend((f"fixture/{path.name}", path) for path in visual_fixture_paths())
+    digest = hashlib.sha256(visual_config.encode("utf-8") + b"\0")
+    for name, path in inputs:
+        digest.update(name.encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def visual_cache_matches(manifest_file, xml_file, visual_config=""):
+    manifest = Path(manifest_file)
+    try:
+        root = ET.parse(manifest).getroot()
+        return (
+            root.tag == "visual-examples"
+            and root.get("format-version") == VISUAL_MANIFEST_VERSION
+            and root.get("inputs-sha256") == visual_inputs_digest(xml_file, visual_config)
+            and complete_cache(manifest, root)
+        )
+    except (OSError, ET.ParseError):
+        return False
+
+
+def complete_cache(manifest, root=None):
+    try:
+        if root is None:
+            root = ET.parse(manifest).getroot()
+        with manifest.with_name("manifest.json").open(encoding="utf-8") as source:
+            records = json.load(source)
+        if root.tag != "visual-examples" or not isinstance(records, list):
+            return False
+        if not all(isinstance(record, dict) for record in records):
+            return False
+
+        json_figures = {}
+        json_output = {}
+        for record in records:
+            refentry = record.get("refentry")
+            screen = record.get("screen")
+            if not isinstance(refentry, str) or type(screen) is not int or screen < 1:
+                return False
+            key = (refentry, str(screen))
+            if "id" in record:
+                name = record["id"]
+                if not isinstance(name, str) or not name or Path(name).name != name:
+                    return False
+                if name in json_figures:
+                    return False
+                json_figures[name] = key
+            # Native output can be indexed without an accompanying figure.
+            if "native_output" in record:
+                output = record["native_output"]
+                if not isinstance(output, str) or not output or key in json_output:
+                    return False
+                json_output[key] = output
+
+        nodes = root.findall("native-output")
+        if any(node.get("format") != "hexewkb" or len(node) for node in nodes):
+            return False
+        xml_output = {
+            (node.get("refentry"), node.get("screen")): node.text for node in nodes
+        }
+        if len(xml_output) != len(nodes) or xml_output != json_output:
+            return False
+
+        figures = root.findall("visual")
+        xml_figures = {
+            visual.get("id"): (visual.get("refentry"), visual.get("screen"))
+            for visual in figures
+        }
+        if len(xml_figures) != len(figures) or xml_figures != json_figures:
+            return False
+        if len(set(json_figures.values())) != len(json_figures):
+            return False
+
+        return all(
+            svg.is_file() and ET.parse(svg).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+            for svg in (manifest.with_name(f"{name}.svg") for name in json_figures)
+        )
+    except (OSError, ValueError, ET.ParseError):
+        return False
 
 
 def load_visual_fixtures():
-    fixture_dir = Path(__file__).with_name("visual_example_fixtures")
     fixtures = {}
-    for path in sorted(fixture_dir.iterdir()):
+    for path in visual_fixture_paths():
         if path.suffix == ".sql":
             fixtures[path.stem] = path.read_text(encoding="utf-8").strip()
         elif path.suffix == ".png":
@@ -130,11 +226,12 @@ ENVIRONMENT_CHECKS = (
 
 
 class QueryRows(list):
-    def __init__(self, rows, headers=None, types=None, visuals=None):
+    def __init__(self, rows, headers=None, types=None, visuals=None, psql_output=None):
         super().__init__(rows)
         self.headers = headers or []
         self.types = types or []
         self.visuals = visuals or []
+        self.psql_output = psql_output
 WKT_TYPES = (
     "POINT|LINESTRING|POLYGON|MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
     "GEOMETRYCOLLECTION|CIRCULARSTRING|COMPOUNDCURVE|CURVEPOLYGON|"
@@ -250,6 +347,7 @@ class ExampleTester:
     disabled_capabilities = frozenset()
 
     def __init__(self, xml_file, disabled_capabilities=()):
+        self.xml_file = xml_file
         self.index = parse_xml(xml_file)
         self.doc = self.index.tree
         self.disabled_capabilities = frozenset(disabled_capabilities)
@@ -731,11 +829,15 @@ class ExampleTester:
             for value in row
         )
 
-    def expected_has_geometry_text(self, expected):
+    def expected_has_geometry_text(self, expected, output_types=None):
         return any(
             isinstance(value, str) and WKT_VALUE_RE.match(value)
+            and (output_types is None or (
+                column < len(output_types)
+                and GEOMETRY_OUTPUT_TYPE_RE.fullmatch(output_types[column])
+            ))
             for row in expected
-            for value in row
+            for column, value in enumerate(row)
         )
 
     def documented_visual_types(self, expected):
@@ -1501,8 +1603,9 @@ class ExampleTester:
                 f"{VISUAL_SEPARATE_OUTPUT_ROLE} and {VISUAL_OVERLAY_ROLE}"
             )
         visual = None
-        if screen is not None and not skip_visual:
+        if screen is not None:
             refentry, screen_ordinal = self.visual_location(screen)
+        if screen is not None and not skip_visual:
             visual = self.visual_candidate(query, expected, explicit_visual)
 
         return {
@@ -1510,6 +1613,10 @@ class ExampleTester:
             "query": query,
             "expected": expected,
             "expected_headers": expected_headers,
+            "geometry_as_text": (
+                self.has_role(screen, GEOMETRY_AS_TEXT_ROLE)
+                if screen is not None else None
+            ),
             "valid": valid,
             "forced": forced,
             "version": self.query_is_version_example(query),
@@ -1687,6 +1794,7 @@ class ExampleTester:
         return QueryRows(
             self.expected_rows_from_psql_lines(lines),
             self.psql_headers_from_lines(lines),
+            psql_output=result.stdout.rstrip("\n"),
         )
 
     def psql_environment(self):
@@ -1772,8 +1880,9 @@ class ExampleTester:
         return None
 
     def prepare_visual_rows(self, actual, types):
+        psql_output = getattr(actual, "psql_output", None)
         if not actual:
-            return QueryRows(actual, getattr(actual, "headers", []), types)
+            return QueryRows(actual, getattr(actual, "headers", []), types, psql_output=psql_output)
         actual = self.coalesce_single_column_wkt_rows(actual)
         width = max((len(row) for row in actual), default=0)
         if len(types) != width:
@@ -1815,7 +1924,7 @@ class ExampleTester:
                     f"{image['format']} image, {image['width']} x {image['height']} pixels"
                 )
             rows.append(display_row)
-        return QueryRows(rows, headers, types, visuals)
+        return QueryRows(rows, headers, types, visuals, psql_output=psql_output)
 
     def coalesce_single_column_wkt_rows(self, rows):
         if not (
@@ -1922,7 +2031,8 @@ class ExampleTester:
                     return False
         return True
 
-    def run_examples(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1):
+    def run_examples(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1, visual_config=""):
+        input_digest = visual_inputs_digest(self.xml_file, visual_config) if render_dir else None
         all_examples = self.examples()
         self.validate_visual_fixtures(database)
         required_capabilities = {
@@ -1946,7 +2056,12 @@ class ExampleTester:
             if not example.get("documented_only") and example not in unavailable_examples
         ]
         if visual_only:
-            examples = [example for example in examples if example["visual_id"]]
+            examples = [
+                example for example in examples
+                if example["visual_id"] or example.get("geometry_as_text") or (
+                    render_dir and self.expected_has_geometry_text(example["expected"])
+                )
+            ]
         else:
             self.check_environment(database)
         failures = []
@@ -1978,7 +2093,7 @@ class ExampleTester:
                     actual = self.run_one_example(database, example)
                     return {
                         "label": example["label"],
-                        "visual": self.render_visual_example(database, example, actual),
+                        "visual": self.render_example_assets(database, example, actual),
                     }
                 except RuntimeError as exc:
                     if not keep_going:
@@ -2018,18 +2133,20 @@ class ExampleTester:
             if render_dir:
                 visuals.extend(render_documented_visuals())
             if render_dir:
-                self.publish_visual_examples(render_dir, visuals)
+                self.publish_visual_examples(render_dir, visuals, input_digest)
             print(f"manual example tests passed: {ran}")
             if unavailable_examples:
                 print(f"manual examples skipped for unavailable capabilities: {len(unavailable_examples)}")
             if render_dir:
-                print(f"visual examples rendered: {len(visuals)}")
+                self.print_visual_asset_counts(visuals)
             return
 
         for example in examples:
             try:
                 actual = self.run_one_example(database, example)
-                visual = self.render_visual_example(database, example, actual) if example["visual_id"] else None
+                visual = self.render_example_assets(database, example, actual) if (
+                    render_dir or example["visual_id"]
+                ) else None
             except RuntimeError as exc:
                 if not keep_going:
                     raise
@@ -2045,44 +2162,82 @@ class ExampleTester:
 
         if render_dir:
             visuals.extend(render_documented_visuals())
-            self.publish_visual_examples(render_dir, visuals)
+            self.publish_visual_examples(render_dir, visuals, input_digest)
 
         print(f"manual example tests passed: {ran}")
         if unavailable_examples:
             print(f"manual examples skipped for unavailable capabilities: {len(unavailable_examples)}")
         if render_dir:
-            print(f"visual examples rendered: {len(visuals)}")
+            self.print_visual_asset_counts(visuals)
+
+    def render_example_assets(self, database, example, actual):
+        assets = self.render_visual_example(database, example, actual) if example["visual_id"] else None
+        if self.expected_has_geometry_text(example["expected"], getattr(actual, "types", [])):
+            assets = assets or {
+                "refentry": example["visual_refentry"],
+                "screen": example["visual_screen"],
+                "source": example["label"],
+            }
+            assets["native_output"] = actual.psql_output
+        return assets
+
+    def print_visual_asset_counts(self, assets):
+        print(f"visual examples rendered: {sum('svg' in asset for asset in assets)}")
+        print(f"native example outputs recorded: {sum(bool(asset.get('native_output')) for asset in assets)}")
 
     def run_one_example(self, database, example):
         if not example["valid"]:
             raise RuntimeError(f"Could not parse manual example test at {example['label']}")
 
+        geometry_as_text = example.get("geometry_as_text")
+        geometry_text = self.expected_has_geometry_text(example["expected"])
+        hexwkb = self.expected_has_hexwkb(example["expected"])
         try:
             query = self.expand_visual_fixtures(example["query"])
             actual = self.run_psql_query(database, query)
-            if example.get("visual_kind") == "explicit" or (
-                (
-                    self.expected_has_hexwkb(example["expected"])
-                    or self.expected_has_geometry_text(example["expected"])
-                )
-            ):
+            if example.get("visual_kind") == "explicit" or geometry_text or hexwkb or geometry_as_text:
                 actual = self.prepare_visual_rows(
                     actual, self.query_output_types(database, query)
                 )
         except RuntimeError as exc:
             raise RuntimeError(f"Example test failed to run: {example['label']}\n{exc}") from exc
 
+        output_types = getattr(actual, "types", [])
+        for documented, returned, output_type in zip(
+            example.get("expected_headers", []),
+            getattr(actual, "headers", []),
+            output_types,
+        ):
+            if (
+                documented.lower() in {"st_astext", "st_asewkt", "wkt", "ewkt"}
+                and documented != returned
+                and GEOMETRY_OUTPUT_TYPE_RE.fullmatch(output_type)
+            ):
+                raise RuntimeError(
+                    f"Example test failed: {example['label']}\n"
+                    f"Stale output header {documented!r}: the query returns "
+                    f"{returned!r} ({output_type})."
+                )
+
+        has_native_geometry = any(GEOMETRY_OUTPUT_TYPE_RE.fullmatch(t) for t in output_types)
+        if geometry_as_text and not has_native_geometry:
+            raise RuntimeError(
+                f"Example test failed: {example['label']}\n"
+                f"Screen has role {GEOMETRY_AS_TEXT_ROLE!r} but the query returns "
+                "no geometry or geography column."
+            )
+        if geometry_as_text is False and self.expected_has_geometry_text(example["expected"], output_types):
+            raise RuntimeError(
+                f"Example test failed: {example['label']}\n"
+                "Screen shows native geometry or geography as text. "
+                f"Add role {GEOMETRY_AS_TEXT_ROLE!r}."
+            )
+
         if example["catalog"]:
             equal = self.catalog_rows_equal(actual, example["expected"])
         elif example["version"]:
             equal = self.version_rows_equal(actual, example["expected"])
-        elif (
-            any(GEOMETRY_OUTPUT_TYPE_RE.fullmatch(output_type or "") for output_type in getattr(actual, "types", []))
-            and (
-                self.expected_has_hexwkb(example["expected"])
-                or self.expected_has_geometry_text(example["expected"])
-            )
-        ):
+        elif has_native_geometry and (hexwkb or geometry_text):
             equal = self.typed_rows_equal(
                 database,
                 actual,
@@ -2638,15 +2793,6 @@ SELECT json_build_object(
             "preferred": example["visual_preferred"] and not output_omitted,
             "kind": "input-context-fallback" if output_omitted else example["visual_kind"],
             "output_omitted": output_omitted,
-            "native_output": (
-                self.rows_to_string(actual)
-                if self.expected_has_geometry_text(example.get("expected", []))
-                and any(
-                    GEOMETRY_OUTPUT_TYPE_RE.fullmatch(output_type or "")
-                    for output_type in getattr(actual, "types", [])
-                )
-                else None
-            ),
             "layers": rendered_layers,
             "svg": self.visual_svg(
                 example["visual_id"], payload, database=database,
@@ -4995,7 +5141,7 @@ FROM rendered_and_edge_patches
             + "".join(legend_svg) + '\n</svg>\n'
         )
 
-    def publish_visual_examples(self, render_dir, visuals):
+    def publish_visual_examples(self, render_dir, visuals, input_digest):
         destination = Path(render_dir)
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix=f".{destination.name}-", dir=destination.parent))
@@ -5003,6 +5149,9 @@ FROM rendered_and_edge_patches
             manifest = []
             seen = set()
             for visual in visuals:
+                if "svg" not in visual:
+                    manifest.append(visual)
+                    continue
                 if not visual["id"] or visual["id"] in seen:
                     raise RuntimeError(f"Duplicate or missing visual example id: {visual['id']!r}")
                 seen.add(visual["id"])
@@ -5029,18 +5178,25 @@ FROM rendered_and_edge_patches
             (temporary / "manifest.json").write_text(
                 json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
-            manifest_root = ET.Element("visual-examples")
+            manifest_root = ET.Element("visual-examples", {
+                "format-version": VISUAL_MANIFEST_VERSION,
+                "inputs-sha256": input_digest,
+            })
             for item in manifest:
+                if item.get("native_output"):
+                    native_output = ET.SubElement(manifest_root, "native-output", {
+                        "format": "hexewkb",
+                        "refentry": item["refentry"],
+                        "screen": str(item["screen"]),
+                    })
+                    native_output.text = item["native_output"]
+                if "id" not in item:
+                    continue
                 visual_node = ET.SubElement(manifest_root, "visual", {
                     key: ("true" if value is True else "false" if value is False else str(value))
                     for key, value in item.items()
                     if key not in {"layers", "native_output"} and value is not None
                 })
-                if item.get("native_output"):
-                    native_output = ET.SubElement(visual_node, "native-output", {
-                        "format": "hexewkb",
-                    })
-                    native_output.text = item["native_output"]
                 for layer in item["layers"]:
                     ET.SubElement(visual_node, "layer", {
                         key: ("true" if value is True else "false" if value is False else str(value))
@@ -5092,17 +5248,25 @@ def parse_source_example(body, screen_body=None):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Report or run manual example tests.",
-        usage="%(prog)s --report|--run|--check-environment [--database DB] [--keep-going] [--render-dir DIR] <postgis-out.xml>",
+        description="Report or run manual examples, or check their visual output cache.",
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--report", action="store_true")
     mode.add_argument("--run", action="store_true")
     mode.add_argument("--check-environment", action="store_true")
+    mode.add_argument(
+        "--check-visual-cache", metavar="MANIFEST",
+        help="check whether visual outputs match these inputs",
+    )
     parser.add_argument("--database")
     parser.add_argument("--keep-going", action="store_true", help="run all examples before failing")
-    parser.add_argument("--render-dir", help="write selected build-time SVG assets after a successful --run")
-    parser.add_argument("--visual-only", action="store_true", help="run only selected visual examples")
+    parser.add_argument("--render-dir", help="write SVG figures and native output metadata after a successful --run")
+    parser.add_argument("--visual-config", default="", help="configured backend capabilities for the visual cache")
+    parser.add_argument(
+        "--visual-only",
+        action="store_true",
+        help="run examples selected for figures or native output metadata",
+    )
     parser.add_argument("--jobs", type=int, default=1, help="parallel workers for --visual-only (default: 1)")
     parser.add_argument(
         "--disable-sfcgal",
@@ -5117,6 +5281,9 @@ def main():
     args = parse_args()
 
     try:
+        if args.check_visual_cache:
+            return 0 if visual_cache_matches(args.check_visual_cache, args.xml_file, args.visual_config) else 1
+
         disabled_capabilities = {"sfcgal", "cgal"} if args.disable_sfcgal else ()
         tester = ExampleTester(args.xml_file, disabled_capabilities=disabled_capabilities)
 
@@ -5131,6 +5298,7 @@ def main():
                 render_dir=args.render_dir,
                 visual_only=args.visual_only,
                 jobs=max(1, args.jobs),
+                visual_config=args.visual_config,
             )
         elif args.check_environment:
             if not args.database:

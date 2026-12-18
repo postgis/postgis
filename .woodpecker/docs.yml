@@ -347,7 +347,7 @@ steps:
     pull: true
     commands:
       - make -C build-docs/doc/po/it_IT local-html
-    depends_on: check-xml-it_IT
+    depends_on: [ render-visual-examples, check-xml-it_IT ]
     when:
       - path: *when_localized
 

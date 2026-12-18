@@ -932,7 +932,7 @@ SELECT
     AS "input_(c) simple, closed",
   (SELECT geom FROM cases WHERE label = 'd' AND NOT ST_IsSimple(geom))
     AS "input_(d) not simple";</programlisting>
-<screen xml:id="visual-simple-linestrings" role="visual-primary visual-separate-output psql-expanded">-[ RECORD 1 ]----------
+<screen xml:id="visual-simple-linestrings" role="visual-primary visual-separate-output psql-expanded geometry-as-text">-[ RECORD 1 ]----------
 input_(a) simple         | LINESTRING(10 190,140 130,70 80,190 10)
 input_(b) not simple     | LINESTRING(10 190,130 40,170 160,10 10)
 input_(c) simple, closed | LINESTRING(90 190,120 190,130 140,190 50,70 10,10 70,10 150,90 190)
@@ -960,7 +960,7 @@ SELECT
     AS "input_(f) simple",
   (SELECT geom FROM cases WHERE label = 'g' AND NOT ST_IsSimple(geom))
     AS "input_(g) not simple";</programlisting>
-<screen xml:id="visual-simple-multilinestrings" role="visual-primary visual-separate-output psql-expanded">-[ RECORD 1 ]----------
+<screen xml:id="visual-simple-multilinestrings" role="visual-primary visual-separate-output psql-expanded geometry-as-text">-[ RECORD 1 ]----------
 input_(e) simple     | MULTILINESTRING((30 190,60 60,170 10),(100 190,180 150,160 70))
 input_(f) simple     | MULTILINESTRING((30 190,60 60,170 10),(30 190,180 150,160 70))
 input_(g) not simple | MULTILINESTRING((30 190,60 60,170 10),(100 190,180 150,80 10))</screen>
@@ -1035,7 +1035,7 @@ SELECT
     AS "input_(h) valid",
   (SELECT geom FROM cases WHERE label = 'i' AND ST_IsValid(geom))
     AS "input_(i) valid, tangent hole";</programlisting>
-<screen xml:id="visual-valid-polygons" role="visual-primary visual-separate-output psql-expanded">-[ RECORD 1 ]----------
+<screen xml:id="visual-valid-polygons" role="visual-primary visual-separate-output psql-expanded geometry-as-text">-[ RECORD 1 ]----------
 input_(h) valid               | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(50 100,70 80,110 100,110 140,50 100))
 input_(i) valid, tangent hole | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(190 60,140 40,110 60,120 90,190 60))</screen>
 
@@ -1069,7 +1069,7 @@ FROM cases
 WHERE NOT ST_IsValid(geom)
   AND ST_IsValidReason(geom) LIKE reason_pattern
 ORDER BY label;</programlisting>
-<screen xml:id="visual-invalid-polygons" role="visual-primary visual-output-only visual-row-panels text-primary">          label          | geom
+<screen xml:id="visual-invalid-polygons" role="visual-primary visual-output-only visual-row-panels text-primary geometry-as-text">          label          | geom
 -------------------------+----------------------------------------------------------------------------------------------------------------------------------------
  (j) disconnected interior | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(130 170,10 140,50 120,110 110,130 170))
  (k) crossing rings       | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(90 189,10 139,80 110,110 130,90 189))
@@ -1118,7 +1118,7 @@ FROM cases
 WHERE ST_IsValid(geom) = valid
   AND (valid OR ST_IsValidReason(geom) LIKE reason_pattern)
 ORDER BY label;</programlisting>
-<screen xml:id="visual-validity-multipolygons" role="visual-primary visual-output-only visual-row-panels text-primary">      label       | geom
+<screen xml:id="visual-validity-multipolygons" role="visual-primary visual-output-only visual-row-panels text-primary geometry-as-text">      label       | geom
 ------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
  (n) point touch  | MULTIPOLYGON(((10 40,29 118,100 75,180 88,140 30,70 10,10 40)),((50 170,100 190,160 180,180 140,180 90,120 120,30 120,50 170)))
  (o) shared edge  | MULTIPOLYGON(((10 40,30 120,120 120,180 88,140 30,70 10,10 40)),((50 170,100 190,160 180,180 140,180 90,120 120,30 120,50 170)))
@@ -1192,7 +1192,7 @@ ST_IsValid('LINESTRING(10 10,150 150,180 50,20 130)') AS self_int;</programlisti
       </para>
 	<programlisting language="sql">SELECT valid, reason,location AS location
 	FROM ST_IsValidDetail('POLYGON ((20 20,120 190,50 190,170 50,20 20))') AS t;</programlisting>
-	<screen role="text-primary"> valid |      reason       |                  location
+	<screen role="text-primary geometry-as-text"> valid |      reason       |                  location
 -------+-------------------+---------------------------------------------
  f     | Self-intersection | POINT(91.51162790697674 141.56976744186048)</screen>
 
@@ -2150,7 +2150,7 @@ for %%F in ("C:\data\shapefiles\*.shp") do (
         and dump the resulting columns into a parsable text file:</para>
 
 	  <programlisting role="requires-external-state">SELECT road_id,road_geom AS geom, road_name FROM roads;</programlisting>
-	<screen role="text-primary">road_id | geom                                    | road_name
+	<screen role="text-primary geometry-as-text">road_id | geom                                    | road_name
 --------+-----------------------------------------+-----------
       1 | LINESTRING(191232 243118,191108 243242) | Jeff Rd
       2 | LINESTRING(189141 244158,189265 244817) | Geordie Rd

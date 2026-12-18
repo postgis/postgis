@@ -1325,25 +1325,15 @@
     }
   }
 
-  function setOutputRepresentation(block, button, nativeOutput) {
+  function setOutputRepresentation(block, nativeOutput) {
     var readable = block && block.querySelector('pre.screen:not(.postgis-native-output)');
     var native = block && block.querySelector('pre.postgis-native-output');
-    if (!readable || !native || !button) return;
+    if (!readable || !native) return;
     revealOutputText(block);
     readable.hidden = nativeOutput;
-    readable.setAttribute('aria-hidden', nativeOutput ? 'true' : 'false');
     native.hidden = !nativeOutput;
-    native.setAttribute('aria-hidden', nativeOutput ? 'false' : 'true');
-    var text = nativeOutput
-      ? blockLabel(block, 'data-postgis-show-ewkt-label', 'Show EWKT')
-      : blockLabel(block, 'data-postgis-show-hexewkb-label', 'Show HEXEWKB');
-    var aria = nativeOutput
-      ? blockLabel(block, 'data-postgis-show-readable-ewkt-label', 'Show readable EWKT')
-      : blockLabel(block, 'data-postgis-show-native-hexewkb-label', 'Show native HEXEWKB');
-    button.textContent = text;
-    button.setAttribute('aria-label', aria);
-    button.setAttribute('title', aria);
-    button.setAttribute('aria-expanded', nativeOutput ? 'true' : 'false');
+    block.querySelector('.postgis-output-format-text').hidden = nativeOutput;
+    block.querySelector('.postgis-output-format-hexewkb').hidden = !nativeOutput;
   }
 
   function preferVisualOutput(block) {
@@ -1493,12 +1483,11 @@
     return true;
   }
 
-  function handleOutputRepresentationToggle(event) {
-    var button = event.target.closest && event.target.closest('.postgis-output-representation-toggle');
-    if (!button) return false;
-    var block = button.closest('.postgis-example-output');
-    setOutputRepresentation(block, button, button.getAttribute('aria-expanded') !== 'true');
-    return true;
+  function handleOutputRepresentationChange(event) {
+    var select = event.target.closest && event.target.closest('.postgis-output-representation');
+    if (select) {
+      setOutputRepresentation(select.closest('.postgis-example-output'), select.value === 'hexewkb');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1570,7 +1559,7 @@
   }
 
   function handleCopyClick(event) {
-    if (handleFigureToggle(event) || handleOutputToggle(event) || handleOutputRepresentationToggle(event)) {
+    if (handleFigureToggle(event) || handleOutputToggle(event)) {
       return;
     }
     var button = event.target.closest && event.target.closest('.postgis-copy-button');
@@ -1600,6 +1589,11 @@
   // ---------------------------------------------------------------------------
 
   function highlightWhenReady() {
+    var controls = document.querySelectorAll('.postgis-output-representation');
+    for (var i = 0; i < controls.length; i += 1) {
+      controls[i].value = 'text';
+      controls[i].hidden = false;
+    }
     loadRefIndex().then(function (refIndex) {
       refIndex.currentFunction = currentFunctionName(refIndex);
       applySyntaxHighlighting(refIndex);
@@ -1617,6 +1611,7 @@
   }
 
   document.addEventListener('click', handleCopyClick);
+  document.addEventListener('change', handleOutputRepresentationChange);
   document.addEventListener('mouseover', function (event) { setParenMatch(event, true); });
   document.addEventListener('mouseout', function (event) { setParenMatch(event, false); });
   document.addEventListener('mouseover', function (event) {

@@ -63,9 +63,11 @@ branding and interface icons; the DocBook checker rejects other raster image
 references. Use DocBook markup for equations and tables.
 
 Visual examples are off by default. Configure with `--with-visual-examples`
-(requires Python 3 and a running PostgreSQL server) and `make -C doc html` or
-`make -C doc pdf` will render them automatically from a staged build when they
-are missing. They can also be rendered explicitly:
+(requires Python 3 and a running PostgreSQL server) to include example figures
+in HTML and PDF and the output representation selector in HTML. Without this
+flag, the build omits both. With it, `make -C doc html` or `make -C doc pdf`
+generates missing example assets automatically from a staged build. You can
+also generate them explicitly:
 
 ```sh
 ./configure --with-visual-examples
@@ -78,6 +80,10 @@ The renderer writes SVG and a manifest under
 `doc/html/images/visual-examples`. HTML embeds those SVG files directly. The
 PDF build rasterizes the same SVG source at high resolution only as a backend
 compatibility fallback, so HTML and PDF do not have separate authored figures.
+Localized builds use the same cache generated from the English manual. An
+executed build using a running PostgreSQL server creates a temporary example
+database. Set `EXAMPLETESTDB` to an unused name if the default
+`postgis_exampletest` already exists.
 Raster-returning SQL examples are also executed at build time; their exact
 pixels are embedded in the generated SVG container rather than checked in as a
 manual screenshot.
@@ -110,7 +116,7 @@ cooperate:
   carry no per-example role. Documented-output examples are exempt, because they
   are drawn from their recorded `<screen>` output and never execute.
 
-A figure is emitted only when the manifest holds an entry for that block, so a
+A figure is emitted only when the manifest lists an SVG for that block, so a
 skipped example degrades to its recorded text output instead of a broken image.
 Do not add a figure for an example that a backend gate will skip.
 
@@ -181,6 +187,10 @@ depth-sorted faces and hidden-edge cues and are not a reason to skip a figure.
 Use `role="text-primary"` on a `screen`
 when the exact textual type or coordinates carry meaning that the accompanying
 figure cannot show; the figure is still generated, but HTML leaves Output open.
+Use `role="geometry-as-text"` on a `screen` that shows a native geometry or
+geography column as WKT or EWKT. For runnable examples, the example runner
+requires this role when such a column is displayed as text and rejects the
+role if the query returns no geometry or geography column.
 Use `role="documented-output"` on a `programlisting` only when the adjacent
 `screen` is an authored preview for a figure and must not be treated as the
 query's exact current text output, for example when dependency-version details
@@ -203,10 +213,12 @@ Return native `geometry`/`geography` values when an `ST_AsText` or `ST_AsEWKT`
 wrapper would exist only to make the documented output readable. Put the
 readable WKT or EWKT in the adjacent `screen`; the example runner recognizes
 the server's typed HEXEWKB result, compares it to that text through canonical
-EWKB, and sends the native value directly to the figure renderer. HTML keeps
-the readable WKT/EWKT visible by default and offers `Show HEXEWKB` when the
-native transport value is useful for debugging. Keep an
-explicit text conversion only when the function's text representation is the
+EWKB, and sends the native value directly to the figure renderer. The
+`geometry-as-text` role labels the display format in HTML and PDF even when
+the build has no generated example assets. When the example
+executes, the manifest also records the psql output. In HTML, readers can switch
+between the documented text and the captured HEXEWKB with or without a figure. Keep an
+explicit text conversion when the function's text representation is the
 behavior being documented.
 Keep a short plain paragraph immediately before the associated
 `programlisting` when an example needs an introduction; HTML joins that prose

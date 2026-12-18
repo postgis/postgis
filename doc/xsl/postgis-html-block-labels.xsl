@@ -18,6 +18,11 @@
 <xsl:param name="postgis.visual.manifest" select="''"/>
 <xsl:param name="postgis.visual.version" select="''"/>
 
+<!-- DocBook emits an empty <div class="titlepage"/> before each function.
+     In text/html the slash does not close the div. The next function and
+     its output controls then become descendants of the previous one. -->
+<xsl:template name="refentry.titlepage"/>
+
 <!-- HTML parsers only enter MathML integration for the unprefixed <math>
      element.  Emit MathML's default namespace so browsers typeset equations. -->
 <xsl:template match="mml:*">
@@ -250,7 +255,11 @@
   </xsl:variable>
   <xsl:variable name="manifest.visual"
                 select="document($postgis.visual.manifest)/visual-examples/visual[@refentry = $refentry.id and @screen = string($screen.ordinal)]"/>
-  <xsl:variable name="native.output" select="$manifest.visual/native-output[@format = 'hexewkb']"/>
+  <xsl:variable name="native.output"
+                select="document($postgis.visual.manifest)/visual-examples/native-output[
+                          @refentry = $refentry.id and
+                          @screen = string($screen.ordinal) and
+                          @format = 'hexewkb']"/>
   <xsl:variable name="show.text.label">
     <xsl:call-template name="postgis-localized-block-label">
       <xsl:with-param name="kind" select="'show-text'"/>
@@ -269,26 +278,6 @@
   <xsl:variable name="hide.output.text.label">
     <xsl:call-template name="postgis-localized-block-label">
       <xsl:with-param name="kind" select="'hide-output-text'"/>
-    </xsl:call-template>
-  </xsl:variable>
-  <xsl:variable name="show.hexewkb.label">
-    <xsl:call-template name="postgis-localized-block-label">
-      <xsl:with-param name="kind" select="'show-hexewkb'"/>
-    </xsl:call-template>
-  </xsl:variable>
-  <xsl:variable name="show.native.hexewkb.label">
-    <xsl:call-template name="postgis-localized-block-label">
-      <xsl:with-param name="kind" select="'show-native-hexewkb'"/>
-    </xsl:call-template>
-  </xsl:variable>
-  <xsl:variable name="show.ewkt.label">
-    <xsl:call-template name="postgis-localized-block-label">
-      <xsl:with-param name="kind" select="'show-ewkt'"/>
-    </xsl:call-template>
-  </xsl:variable>
-  <xsl:variable name="show.readable.ewkt.label">
-    <xsl:call-template name="postgis-localized-block-label">
-      <xsl:with-param name="kind" select="'show-readable-ewkt'"/>
     </xsl:call-template>
   </xsl:variable>
   <!-- A figure is only emitted when the manifest actually holds an entry for
@@ -329,34 +318,62 @@
     <xsl:attribute name="data-postgis-hide-text-label"><xsl:value-of select="$hide.text.label"/></xsl:attribute>
     <xsl:attribute name="data-postgis-show-output-text-label"><xsl:value-of select="$show.output.text.label"/></xsl:attribute>
     <xsl:attribute name="data-postgis-hide-output-text-label"><xsl:value-of select="$hide.output.text.label"/></xsl:attribute>
-    <xsl:attribute name="data-postgis-show-hexewkb-label"><xsl:value-of select="$show.hexewkb.label"/></xsl:attribute>
-    <xsl:attribute name="data-postgis-show-native-hexewkb-label"><xsl:value-of select="$show.native.hexewkb.label"/></xsl:attribute>
-    <xsl:attribute name="data-postgis-show-ewkt-label"><xsl:value-of select="$show.ewkt.label"/></xsl:attribute>
-    <xsl:attribute name="data-postgis-show-readable-ewkt-label"><xsl:value-of select="$show.readable.ewkt.label"/></xsl:attribute>
     <xsl:attribute name="aria-labelledby">
       <xsl:value-of select="$label.id"/>
     </xsl:attribute>
     <div class="postgis-example-header">
-      <div class="postgis-example-label">
-        <xsl:attribute name="id">
-          <xsl:value-of select="$label.id"/>
-        </xsl:attribute>
-        <xsl:call-template name="postgis-localized-block-label">
-          <xsl:with-param name="kind" select="'output'"/>
-        </xsl:call-template>
+      <div class="postgis-output-heading">
+        <span class="postgis-example-label" id="{$label.id}">
+          <xsl:call-template name="postgis-localized-block-label">
+            <xsl:with-param name="kind" select="'output'"/>
+          </xsl:call-template>
+        </span>
+        <xsl:if test="$native.output or contains($role.tokens, ' geometry-as-text ')">
+          <xsl:text> · </xsl:text>
+          <a class="postgis-output-format-note">
+            <xsl:attribute name="href">
+              <xsl:call-template name="href.target">
+                <xsl:with-param name="object" select="key('id', 'example-geometry-output')"/>
+              </xsl:call-template>
+            </xsl:attribute>
+            <span class="postgis-output-format-text">
+              <xsl:call-template name="postgis-localized-block-label">
+                <xsl:with-param name="kind" select="'geometry-shown-as-text'"/>
+              </xsl:call-template>
+            </span>
+            <xsl:if test="$native.output">
+              <span class="postgis-output-format-hexewkb" hidden="hidden">
+                <xsl:call-template name="postgis-localized-block-label">
+                  <xsl:with-param name="kind" select="'geometry-shown-as-hexewkb'"/>
+                </xsl:call-template>
+              </span>
+            </xsl:if>
+          </a>
+        </xsl:if>
       </div>
       <xsl:if test="$native.output">
-        <button class="postgis-output-representation-toggle" type="button"
-                aria-expanded="false">
-          <xsl:attribute name="aria-label"><xsl:value-of select="$show.native.hexewkb.label"/></xsl:attribute>
-          <xsl:attribute name="title"><xsl:value-of select="$show.native.hexewkb.label"/></xsl:attribute>
-          <xsl:value-of select="$show.hexewkb.label"/>
-        </button>
+        <select class="postgis-output-representation" hidden="hidden">
+          <xsl:attribute name="aria-label">
+            <xsl:call-template name="postgis-localized-block-label">
+              <xsl:with-param name="kind" select="'geometry-representation'"/>
+            </xsl:call-template>
+          </xsl:attribute>
+          <option value="text">
+            <xsl:call-template name="postgis-localized-block-label">
+              <xsl:with-param name="kind" select="'format-text'"/>
+            </xsl:call-template>
+          </option>
+          <option value="hexewkb">
+            <xsl:call-template name="postgis-localized-block-label">
+              <xsl:with-param name="kind" select="'format-hexewkb'"/>
+            </xsl:call-template>
+          </option>
+        </select>
       </xsl:if>
     </div>
     <xsl:apply-imports/>
     <xsl:if test="$native.output">
-      <pre class="screen postgis-native-output" hidden="hidden" aria-hidden="true"><xsl:value-of select="$native.output"/></pre>
+      <pre class="screen postgis-native-output" hidden="hidden"><xsl:value-of select="$native.output"/></pre>
     </xsl:if>
   </div>
   <xsl:if test="string($visual.id) != ''">

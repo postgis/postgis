@@ -51,6 +51,7 @@ doc/html/*.html
 doc/html/review/
 doc/html/docbook.css
 doc/Makefile
+doc/.visual-examples-mode
 doc/Makefile.comments
 doc/**.xsl.xml
 *.tag

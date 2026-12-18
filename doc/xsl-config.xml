@@ -179,10 +179,11 @@
         <label role="hide-text"><para>Hide text</para></label>
         <label role="show-output-text"><para>Show output text</para></label>
         <label role="hide-output-text"><para>Hide output text</para></label>
-        <label role="show-hexewkb"><para>Show HEXEWKB</para></label>
-        <label role="show-native-hexewkb"><para>Show native HEXEWKB</para></label>
-        <label role="show-ewkt"><para>Show EWKT</para></label>
-        <label role="show-readable-ewkt"><para>Show readable EWKT</para></label>
+        <label role="geometry-shown-as-text"><para>shown as WKT or EWKT</para></label>
+        <label role="geometry-shown-as-hexewkb"><para>shown as HEXEWKB</para></label>
+        <label role="geometry-representation"><para>Output format</para></label>
+        <label role="format-text"><para>WKT / EWKT</para></label>
+        <label role="format-hexewkb"><para>HEXEWKB, as psql prints it</para></label>
     </block_labels>
 
     <cheatsheets>

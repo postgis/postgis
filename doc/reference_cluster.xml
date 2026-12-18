@@ -230,7 +230,7 @@ WITH testdata AS
 
 SELECT unnest(ST_ClusterIntersecting(geom)) FROM testdata;
 </programlisting>
-<screen role="visual-primary text-primary">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
+<screen role="visual-primary text-primary geometry-as-text">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
 GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
       </refsection>
       <refsection>
@@ -297,7 +297,7 @@ SELECT id,
        cid
 FROM clustered
 ORDER BY id;</programlisting>
-<screen role="visual-primary text-primary"> id |            geom_wkt            | cid
+<screen role="visual-primary text-primary geometry-as-text"> id |            geom_wkt            | cid
 ----+--------------------------------+-----
   1 | LINESTRING(0 0,1 1)            |   0
   2 | LINESTRING(5 5,4 4)            |   0
@@ -336,7 +336,7 @@ ORDER BY min(id);</programlisting>
 SELECT array_agg(id ORDER BY id) AS members,
        ST_Collect(ST_ShiftLongitude(geog::geometry) ORDER BY id) AS cluster
 FROM clustered GROUP BY cid ORDER BY min(id);</programlisting>
-        <screen role="visual-primary text-primary visual-output-only psql-expanded" xml:id="clusterintersectingwin-geography">-[ RECORD 1 ]-------------------------------------------
+        <screen role="visual-primary text-primary visual-output-only psql-expanded geometry-as-text" xml:id="clusterintersectingwin-geography">-[ RECORD 1 ]-------------------------------------------
 members | {1,2}
 cluster | MULTILINESTRING((179 0,181 0),(180 -1,180 1))
 -[ RECORD 2 ]-------------------------------------------
@@ -403,7 +403,7 @@ SELECT cluster,
 FROM clustered
 GROUP BY cluster
 ORDER BY cluster;</programlisting>
-<screen role="visual-primary">0 | 1,2,5 | MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,2 4))
+<screen role="visual-primary geometry-as-text">0 | 1,2,5 | MULTILINESTRING((0 0,1 1),(2 2,1 1),(2 2,2 4))
 1 | 3,4 | MULTILINESTRING((0 1,1 0),(0 1,0 4))
 2 | 6 | MULTILINESTRING((1.5 2.5,2.5 3.5))</screen>
       </refsection>
@@ -471,7 +471,7 @@ SELECT string_agg(id::text, ',' ORDER BY id)
        ST_Collect(geom ORDER BY id)
          FILTER (WHERE tree_id = 0) AS excluded_edges
 FROM marked;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">-[ RECORD 1 ]-----
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">-[ RECORD 1 ]-----
 tree_edge_ids     | 1,2,3
 tree_edges        | MULTILINESTRING((0 0,1 0),(0 0,0 1),(1 1,0 1))
 excluded_edge_ids | 4,5,6
@@ -561,7 +561,7 @@ SELECT cid,
 FROM clustered
 GROUP BY cid
 ORDER BY cid;</programlisting>
-<screen role="visual-primary visual-overlay text-primary">0 | C1,C2 | POLYGON((200 10,210 10,220 10,220 0,210 0,200 0,200 10))
+<screen role="visual-primary visual-overlay text-primary geometry-as-text">0 | C1,C2 | POLYGON((200 10,210 10,220 10,220 0,210 0,200 0,200 10))
 1 | A1,A2 | POLYGON((0 10,10 10,20 10,20 0,10 0,0 0,0 10))
 2 | B1,B2 | POLYGON((100 10,110 10,120 10,120 0,110 0,100 0,100 10))</screen>
 
@@ -584,7 +584,7 @@ SELECT ST_ClusterKMeans(geom, 3) over (PARTITION BY type) AS cid,
        ST_SnapToGrid(geom, 1) AS parcel_geom
 FROM parcels
 ORDER BY type, parcel_id;</programlisting>
-<screen role="visual-primary text-primary visual-output-only"> cid | parcel_id |    type     | parcel_geom
+<screen role="visual-primary text-primary visual-output-only geometry-as-text"> cid | parcel_id |    type     | parcel_geom
 -----+-----------+-------------+--------------------------------------------------------------
    0 | 001       | commercial  | POLYGON((33 60,0 60,0 98,71 98,71 35,33 60))
    2 | 003       | commercial  | POLYGON((106 98,138 98,137 91,134 84,131 77,126 71,120 66,113 63,106 61,106 98))
@@ -653,7 +653,7 @@ SELECT cid,
 FROM clustered
 GROUP BY cid
 ORDER BY cid;</programlisting>
-	<screen role="visual-primary text-primary visual-output-only">0 | Melbourne, Sydney | MULTIPOINT((144.96 -37.81),(151.21 -33.87))
+	<screen role="visual-primary text-primary visual-output-only geometry-as-text">0 | Melbourne, Sydney | MULTIPOINT((144.96 -37.81),(151.21 -33.87))
 1 | Boston, New York | MULTIPOINT((-71.06 42.36),(-74.01 40.71))
 2 | Osaka, Tokyo | MULTIPOINT((135.5 34.69),(139.69 35.68))
 3 | London, Paris | MULTIPOINT((-0.13 51.51),(2.35 48.86))</screen>
@@ -745,7 +745,7 @@ WITH testdata AS
 
 SELECT unnest(ST_ClusterWithin(geom, 1.4)) FROM testdata;
 </programlisting>
-<screen role="visual-primary text-primary">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
+<screen role="visual-primary text-primary geometry-as-text">GEOMETRYCOLLECTION(LINESTRING(0 0,1 1),LINESTRING(5 5,4 4),LINESTRING(0 0,-1 -1),POLYGON((0 0,4 0,4 4,0 4,0 0)))
 GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
         <para>Two points across the antimeridian form one geography cluster at
         25 km; a third point farther north forms another. Longitudes are shifted
@@ -758,7 +758,7 @@ GEOMETRYCOLLECTION(LINESTRING(6 6,7 7))</screen>
 SELECT ST_ShiftLongitude(c::geometry) AS cluster
 FROM points CROSS JOIN LATERAL unnest(ST_ClusterWithin(g, 25000)) AS c
 ORDER BY ST_NumGeometries(c::geometry) DESC;</programlisting>
-        <screen role="visual-primary text-primary visual-output-only" xml:id="clusterwithin-geography-antimeridian">GEOMETRYCOLLECTION(POINT(179.95 0),POINT(180.05 0.03))
+        <screen role="visual-primary text-primary visual-output-only geometry-as-text" xml:id="clusterwithin-geography-antimeridian">GEOMETRYCOLLECTION(POINT(179.95 0),POINT(180.05 0.03))
 GEOMETRYCOLLECTION(POINT(180.1 1))</screen>
         <para>Reducing the distance to 5 km separates all three points.</para>
         <programlisting language="sql" role="example-test">WITH points AS (
@@ -843,7 +843,7 @@ SELECT id,
   geom,
   ST_ClusterWithinWin(geom, 1.4) OVER () AS cluster
 FROM testdata;</programlisting>
-<screen role="visual-primary text-primary"> id |           st_astext            | cluster
+<screen role="visual-primary text-primary geometry-as-text"> id |              geom              | cluster
 ----+--------------------------------+---------
   1 | LINESTRING(0 0,1 1)            |       0
   2 | LINESTRING(5 5,4 4)            |       0
@@ -862,7 +862,7 @@ FROM testdata;</programlisting>
 SELECT array_agg(id ORDER BY id) AS members,
        ST_Collect(ST_ShiftLongitude(geog::geometry) ORDER BY id) AS cluster
 FROM clustered GROUP BY cid ORDER BY min(id);</programlisting>
-        <screen role="visual-primary text-primary visual-output-only psql-expanded" xml:id="clusterwithinwin-geography">-[ RECORD 1 ]-------------------------------------------
+        <screen role="visual-primary text-primary visual-output-only psql-expanded geometry-as-text" xml:id="clusterwithinwin-geography">-[ RECORD 1 ]-------------------------------------------
 members | {1,2,3}
 cluster | MULTIPOINT((179.99 0),(180 0),(180.01 0))
 -[ RECORD 2 ]-------------------------------------------

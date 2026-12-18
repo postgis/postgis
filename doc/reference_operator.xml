@@ -1043,7 +1043,7 @@ FROM
 FROM ( VALUES
     ('LINESTRING(0 0, 1 1)'::geometry),
     ('LINESTRING(1 1, 0 0)'::geometry)) AS foo;]]></programlisting>
-<screen><![CDATA[          st_astext
+<screen role="geometry-as-text"><![CDATA[       column1
 ---------------------
  LINESTRING(0 0,1 1)
  LINESTRING(1 1,0 0)
@@ -1055,7 +1055,7 @@ FROM ( VALUES
     ('LINESTRING(0 0, 1 1)'::geometry),
     ('LINESTRING(1 1, 0 0)'::geometry)) AS foo
 GROUP BY column1;]]></programlisting>
-<screen><![CDATA[      st_astext
+<screen role="geometry-as-text"><![CDATA[       column1
 ---------------------
  LINESTRING(0 0,1 1)
  LINESTRING(1 1,0 0)
