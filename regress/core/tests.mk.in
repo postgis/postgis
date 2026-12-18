@@ -54,6 +54,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/ctors \
 	$(top_srcdir)/regress/core/curvetoline \
 	$(top_srcdir)/regress/core/delaunaytriangles \
+	$(top_srcdir)/regress/core/drape \
 	$(top_srcdir)/regress/core/dump \
 	$(top_srcdir)/regress/core/dumppoints \
 	$(top_srcdir)/regress/core/dumpsegments \

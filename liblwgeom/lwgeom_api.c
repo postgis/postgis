@@ -650,6 +650,143 @@ interpolate_point4d(const POINT4D *A, const POINT4D *B, POINT4D *I, double F)
 	I->m=A->m+((B->m-A->m)*F);
 }
 
+/*
+ * Drape a point array vertex-by-vertex and segment-by-segment. Missing input Z/M
+ * dimensions added on output initialize to 0.0; segment_cb emits strictly
+ * interior cut points.
+ */
+static POINTARRAY *
+lwgeom_drape_ptarray(const POINTARRAY *in,
+		     bool in_has_z,
+		     bool in_has_m,
+		     bool out_has_z,
+		     bool out_has_m,
+		     lw_drape_point_cb point_cb,
+		     lw_drape_segment_cb segment_cb,
+		     void *ctx)
+{
+	POINTARRAY *out = ptarray_construct_empty(out_has_z, out_has_m, in->npoints);
+	POINT4D a = {0}, b = {0};
+
+	for (uint32_t i = 0; i < in->npoints; i++)
+	{
+		LW_ON_INTERRUPT({
+			ptarray_free(out);
+			return NULL;
+		});
+		getPoint4d_p(in, i, &b);
+		if (!isfinite(b.x) || !isfinite(b.y))
+		{
+			ptarray_free(out);
+			lwerror("ST_Drape: Geometry XY coordinates must be finite");
+			return NULL;
+		}
+		if (!in_has_z)
+			b.z = 0.0;
+		if (!in_has_m)
+			b.m = 0.0;
+		if (i > 0)
+			segment_cb(&a, &b, out, ctx);
+		a = b;
+		point_cb(&b, ctx);
+		ptarray_append_point(out, &b, LW_TRUE);
+	}
+	return out;
+}
+
+/* Recursively drape simple, polygonal, and collection geometries with Z/M preserved or added. */
+LWGEOM *
+lwgeom_drape(const LWGEOM *geom,
+	     bool drape_z,
+	     bool drape_m,
+	     lw_drape_point_cb point_cb,
+	     lw_drape_segment_cb segment_cb,
+	     void *ctx)
+{
+	bool in_has_z = FLAGS_GET_Z(geom->flags);
+	bool in_has_m = FLAGS_GET_M(geom->flags);
+	bool out_has_z = in_has_z || drape_z;
+	bool out_has_m = in_has_m || drape_m;
+
+	LW_ON_INTERRUPT(return NULL;);
+
+	switch (geom->type)
+	{
+	case POINTTYPE: {
+		const LWPOINT *pt = (const LWPOINT *)geom;
+		POINT4D p;
+		if (lwpoint_is_empty(pt))
+			return (LWGEOM *)lwpoint_construct_empty(geom->srid, out_has_z, out_has_m);
+		getPoint4d_p(pt->point, 0, &p);
+		if (!isfinite(p.x) || !isfinite(p.y))
+		{
+			lwerror("ST_Drape: Geometry XY coordinates must be finite");
+			return NULL;
+		}
+		if (!in_has_z)
+			p.z = 0.0;
+		if (!in_has_m)
+			p.m = 0.0;
+		point_cb(&p, ctx);
+		return (LWGEOM *)lwpoint_make(geom->srid, out_has_z, out_has_m, &p);
+	}
+	case LINETYPE: {
+		const LWLINE *line = (const LWLINE *)geom;
+		POINTARRAY *pts =
+		    lwgeom_drape_ptarray(line->points, in_has_z, in_has_m, out_has_z, out_has_m, point_cb, segment_cb, ctx);
+		if (!pts)
+			return NULL;
+		return (LWGEOM *)lwline_construct(geom->srid, NULL, pts);
+	}
+	case POLYGONTYPE: {
+		const LWPOLY *poly = (const LWPOLY *)geom;
+		POINTARRAY **rings;
+		uint32_t i;
+		if (lwpoly_is_empty(poly))
+			return (LWGEOM *)lwpoly_construct_empty(geom->srid, out_has_z, out_has_m);
+		rings = lwalloc(sizeof(POINTARRAY *) * poly->nrings);
+		for (i = 0; i < poly->nrings; i++)
+		{
+			rings[i] = lwgeom_drape_ptarray(
+			    poly->rings[i], in_has_z, in_has_m, out_has_z, out_has_m, point_cb, segment_cb, ctx);
+			if (!rings[i])
+			{
+				for (uint32_t j = 0; j < i; j++)
+					ptarray_free(rings[j]);
+				lwfree(rings);
+				return NULL;
+			}
+		}
+		return (LWGEOM *)lwpoly_construct(geom->srid, NULL, poly->nrings, rings);
+	}
+	case MULTIPOINTTYPE:
+	case MULTILINETYPE:
+	case MULTIPOLYGONTYPE:
+	case COLLECTIONTYPE: {
+		const LWCOLLECTION *col = (const LWCOLLECTION *)geom;
+		LWGEOM **geoms;
+		uint32_t i;
+		if (col->ngeoms == 0)
+			return (LWGEOM *)lwcollection_construct_empty(geom->type, geom->srid, out_has_z, out_has_m);
+		geoms = lwalloc(sizeof(LWGEOM *) * col->ngeoms);
+		for (i = 0; i < col->ngeoms; i++)
+		{
+			geoms[i] = lwgeom_drape(col->geoms[i], drape_z, drape_m, point_cb, segment_cb, ctx);
+			if (!geoms[i])
+			{
+				for (uint32_t j = 0; j < i; j++)
+					lwgeom_free(geoms[j]);
+				lwfree(geoms);
+				return NULL;
+			}
+		}
+		return (LWGEOM *)lwcollection_construct(geom->type, geom->srid, NULL, col->ngeoms, geoms);
+	}
+	default:
+		lwerror("ST_Drape: Unsupported geometry type: %s", lwtype_name(geom->type));
+		return NULL;
+	}
+}
 
 int _lwgeom_interrupt_requested = 0;
 void

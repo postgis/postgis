@@ -5375,8 +5375,82 @@ FROM test_raster</programlisting>
             <refsection>
                 <title>See Also</title>
                 <para>
+                    <xref linkend="RT_ST_Drape"/>,
                     <xref linkend="RT_ST_Value"/>,
                     <xref linkend="RT_ST_SetM"/>
+                </para>
+            </refsection>
+        </refentry>
+
+
+        <refentry xml:id="RT_ST_Drape">
+            <refnamediv>
+                <refname>ST_Drape</refname>
+                <refpurpose>Projects a geometry onto the Z or M values of a raster band.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>geometry <function>ST_Drape</function></funcdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef choice="opt"><type>integer </type> <parameter>bandnumber=1</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>resample=bilinear</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>dimension=z</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Returns a geometry with <varname>Z</varname> or <varname>M</varname>
+                (<parameter>dimension</parameter> <varname>'z'</varname> or <varname>'m'</varname>,
+                default <varname>'z'</varname>) sampled from the specified raster band
+                using the requested resampling algorithm (<varname>bilinear</varname>,
+                <varname>nearest</varname>, <varname>nearest-ul</varname>,
+                <varname>nearest-ur</varname>, <varname>nearest-ll</varname>, or
+                <varname>nearest-lr</varname>). Supports Point, MultiPoint, LineString,
+                MultiLineString, Polygon, MultiPolygon, and GeometryCollection inputs.</para>
+                <para>For linear and polygonal inputs, additional vertices are inserted where
+                segments cross the raster borders and resampling grid lines (cell edges for
+                <varname>nearest</varname> variants, pixel-center lines for
+                <varname>bilinear</varname>); interior splits outside the raster or in NODATA
+                with no covered neighboring split are omitted. At input vertices outside the raster footprint
+                or over NODATA pixels, the draped dimension keeps its original value (or zero if
+                absent on the input), while segments between a covered sample and an uncovered
+                vertex ramp linearly. Raster coverage follows PostGIS raster's half-open [0, width) by
+                [0, height) cell grid convention used by the resampling lookup. Any non-draped
+                Z or M dimension is preserved at input vertices and interpolated along segments;
+                call <function>ST_Drape</function> twice in sequence to drape both Z and M from
+                different bands.</para>
+                <para>The raster and geometry must have the same SRID.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <programlisting language="sql">WITH test_raster AS (
+    SELECT ST_SetValues(
+        ST_AddBand(
+            ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326),
+            1, '16BSI', 0, -999
+        ),
+        1, 1, 1,
+        ARRAY[ARRAY[10.0::float8, 50.0::float8], ARRAY[40.0::float8, 20.0::float8]]
+    ) AS rast
+)
+SELECT ST_AsText(ST_Drape('SRID=4326;LINESTRING(-1 1,3 1)'::geometry, rast))
+FROM test_raster;</programlisting>
+                <screen>LINESTRING Z (-1 1 0,0 1 32.5,0.5 1 25,1.5 1 35,2 1 0,3 1 0)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="ST_Drape"/>,
+                    <xref linkend="RT_ST_SetZ"/>,
+                    <xref linkend="RT_ST_Value"/>
                 </para>
             </refsection>
         </refentry>

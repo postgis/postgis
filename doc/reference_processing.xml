@@ -1183,6 +1183,75 @@ ORDER BY id;</programlisting>
       </refsection>
     </refentry>
 
+    <refentry xml:id="ST_Drape">
+      <refnamediv>
+        <refname>ST_Drape</refname>
+        <refpurpose>Projects a geometry onto the Z and/or M coordinates of a triangulated surface.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_Drape</function></funcdef>
+            <paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>
+            <paramdef><type>geometry</type> <parameter>tin</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Returns a geometry with elevations or measures interpolated from a
+        TIN Z, TIN M, or TIN ZM. Supports Point, MultiPoint, LineString,
+        MultiLineString, Polygon, MultiPolygon, and GeometryCollection inputs. For
+        linear and polygonal inputs, the result includes the input vertices and
+        additional vertices where segments cross triangle edges. A TIN Z drapes
+        Z while preserving input M, a TIN M drapes M while preserving input Z,
+        and a TIN ZM drapes both Z and M in a single pass. Input vertices
+        outside the TIN keep their original Z and M values (or zero when an
+        added dimension was missing), while segments connecting a covered vertex
+        to an outside vertex ramp linearly between those endpoints.</para>
+        <para>The inputs must have the same SRID. The TIN must have Z, M, or ZM
+        coordinates (a 2D empty TIN defaults to Z output) and represent a
+        single surface value at each covered XY location, with matching values
+        along shared edges. Triangles with zero area in XY are rejected.
+        The function does not check the surface for overlapping triangles.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>The line crosses two triangles with different slopes; at the entry,
+        exit, and shared edge, the inserted vertices match the TIN surface while
+        the outside endpoints keep their original Z values.</para>
+        <programlisting language="sql">WITH inputs AS (
+    SELECT
+        'TIN Z (((0 0 0,8 0 2,0 8 4,0 0 0)),((8 0 2,8 8 8,0 8 4,8 0 2)))'::geometry AS input_tin,
+        'LINESTRING Z (-4 4 7,12 4 9)'::geometry AS input_line
+)
+SELECT input_tin, input_line, ST_Drape(input_line, input_tin) AS draped
+FROM inputs;</programlisting>
+        <screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]----------
+input_tin  | TIN Z (((0 0 0,8 0 2,0 8 4,0 0 0)),((8 0 2,8 8 8,0 8 4,8 0 2)))
+input_line | LINESTRING Z (-4 4 7,12 4 9)
+draped     | LINESTRING Z (-4 4 7,0 4 2,4 4 3,8 4 5,12 4 9)</screen>
+        <para>A line that follows the lower TIN boundary also keeps the boundary
+        segment elevation interpolated along the triangle edge.</para>
+        <programlisting language="sql">WITH inputs AS (
+    SELECT
+        'TIN Z (((0 0 0,8 0 2,0 8 4,0 0 0)),((8 0 2,8 8 8,0 8 4,8 0 2)))'::geometry AS input_tin,
+        'LINESTRING Z (-4 0 7,12 0 9)'::geometry AS input_line
+)
+SELECT input_tin, input_line, ST_Drape(input_line, input_tin) AS draped
+FROM inputs;</programlisting>
+        <screen role="visual-primary visual-overlay text-primary psql-expanded">-[ RECORD 1 ]----------
+input_tin  | TIN Z (((0 0 0,8 0 2,0 8 4,0 0 0)),((8 0 2,8 8 8,0 8 4,8 0 2)))
+input_line | LINESTRING Z (-4 0 7,12 0 9)
+draped     | LINESTRING Z (-4 0 7,0 0 0,8 0 2,12 0 9)</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="RT_ST_Drape"/>, <xref linkend="ST_DelaunayTriangles"/>, <xref linkend="ST_Force_3DZ"/></para>
+      </refsection>
+    </refentry>
+
     <refentry xml:id="ST_FilterByM">
       <refnamediv>
         <refname>ST_FilterByM</refname>

@@ -88,6 +88,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #1577, GT-1379, [loader] Read single-layer ZIP archives with shp2pgsql
           by default in raster builds (reported by Sandro Santilli;
           fixed by Darafei Praliaskouski)
+ - #4397, GT-1365, Add ST_Drape to assign Z and/or M from TIN and raster
+          surfaces (Darafei Praliaskouski)
  - #1236, GT-1354, [topology] Validate TopoGeometry references with IsValid
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4865, GT-407, GH-1003, [topology] Add PointOnSurface for TopoGeometry

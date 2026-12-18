@@ -312,6 +312,76 @@ test_substring_3d_interrupt(void)
 }
 
 static void
+drape_test_point_cb(POINT4D *pt, void *ctx)
+{
+	(void)ctx;
+	pt->z = 1.0;
+}
+
+static void
+drape_test_segment_cb(const POINT4D *a, const POINT4D *b, POINTARRAY *out, void *ctx)
+{
+	POINT4D mid;
+	(void)ctx;
+	interpolate_point4d(a, b, &mid, 0.5);
+	ptarray_append_point(out, &mid, LW_TRUE);
+}
+
+static int drape_interrupt_countdown = 0;
+
+static void
+drape_test_interrupt_cb(void)
+{
+	if (drape_interrupt_countdown-- <= 0)
+		lwgeom_request_interrupt();
+}
+
+static void
+test_lwgeom_drape_interrupt(void)
+{
+	const char *cases[] = {
+	    "POINT(0 0)",
+	    "LINESTRING(0 0,1 1,2 2)",
+	    "POLYGON((0 0,1 0,1 1,0 0),(0.1 0.1,0.2 0.1,0.2 0.2,0.1 0.1))",
+	    "MULTILINESTRING((0 0,1 1),(2 2,3 3))",
+	};
+	const int delays[] = {0, 2, 6, 4};
+
+	lwinterrupt_callback *saved = lwgeom_register_interrupt_callback(drape_test_interrupt_cb);
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *g = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_NONE);
+		LWGEOM *draped;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+		drape_interrupt_countdown = delays[i];
+		lwgeom_cancel_interrupt();
+		draped = lwgeom_drape(g, true, false, drape_test_point_cb, drape_test_segment_cb, NULL);
+		lwgeom_cancel_interrupt();
+		CU_ASSERT_PTR_NULL(draped);
+		lwgeom_free(g);
+	}
+	lwgeom_register_interrupt_callback(saved);
+
+	/* Verify Z, M, and ZM flag propagation on uncovered/draped output. */
+	{
+		LWGEOM *g = lwgeom_from_wkt("POINT(1 2)", LW_PARSER_CHECK_NONE);
+		LWGEOM *mz, *mm, *mzm;
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+		mz = lwgeom_drape(g, true, false, drape_test_point_cb, drape_test_segment_cb, NULL);
+		mm = lwgeom_drape(g, false, true, drape_test_point_cb, drape_test_segment_cb, NULL);
+		mzm = lwgeom_drape(g, true, true, drape_test_point_cb, drape_test_segment_cb, NULL);
+		CU_ASSERT_TRUE(FLAGS_GET_Z(mz->flags) && !FLAGS_GET_M(mz->flags));
+		CU_ASSERT_TRUE(!FLAGS_GET_Z(mm->flags) && FLAGS_GET_M(mm->flags));
+		CU_ASSERT_TRUE(FLAGS_GET_Z(mzm->flags) && FLAGS_GET_M(mzm->flags));
+		lwgeom_free(mz);
+		lwgeom_free(mm);
+		lwgeom_free(mzm);
+		lwgeom_free(g);
+	}
+}
+
+static void
 test_ptarray_locate_point(void)
 {
 	LWLINE *line;
@@ -1231,6 +1301,7 @@ ptarray_suite_setup(void)
 	PG_ADD_TEST(suite, test_ptarray_append_ptarray);
 	PG_ADD_TEST(suite, test_ptarray_substring_3d);
 	PG_ADD_TEST(suite, test_substring_3d_interrupt);
+	PG_ADD_TEST(suite, test_lwgeom_drape_interrupt);
 	PG_ADD_TEST(suite, test_ptarray_locate_point);
 	PG_ADD_TEST(suite, test_ptarray_isccw);
 	PG_ADD_TEST(suite, test_ptarray_signed_area);

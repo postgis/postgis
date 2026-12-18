@@ -1,0 +1,34 @@
+mpt|MULTIPOINT ZM ((0.5 1.5 10 2),(1.5 0.5 3 4),(-1 1 5 6))|MULTIPOINT ZM ((0.5 1.5 10 2),(1.5 0.5 3 4),(-1 1 5 6))
+pt center|POINT Z (0.5 1.5 10)|POINT Z (0.5 1.5 10)
+pt empty|POINT Z EMPTY|POINT Z EMPTY
+pt m|POINT ZM (0.5 1.5 10 9)|POINT ZM (0.5 1.5 10 9)
+pt nodata|POINT Z (1.5 0.5 12)|POINT Z (1.5 0.5 12)
+pt outside|POINT Z (-1 1 7)|POINT Z (-1 1 7)
+centers|LINESTRING Z (0.5 1.5 10,1.5 1.5 50)|LINESTRING Z (0.5 1.5 10,1 1.5 50,1.5 1.5 50)|t|t
+cross mid|LINESTRING Z (-1 1 0,0 1 32.5,0.5 1 25,1.5 1 35,2 1 0,3 1 0)|LINESTRING Z (-1 1 0,0 1 40,1 1 20,2 1 0,3 1 0)|t|t
+diag zm|LINESTRING ZM (-0.5 -0.5 10 0,0 0 15 5,0.5 0.5 40 10,1.5 1.5 50 20,2 2 35 25,2.5 2.5 40 30)|LINESTRING ZM (-0.5 -0.5 10 0,0 0 15 5,1 1 20 15,2 2 35 25,2.5 2.5 40 30)|t|t
+empty|LINESTRING Z EMPTY|LINESTRING Z EMPTY|t|t
+outside|LINESTRING Z (-2 1 5,-1 1 9)|LINESTRING Z (-2 1 5,-1 1 9)|t|t
+vertical|LINESTRING Z (0.5 1.5 10,0.5 1.5 10)|LINESTRING Z (0.5 1.5 10,0.5 1.5 10)|t|t
+nodata gap bil|LINESTRING Z (-1 0.5 7,0 0.5 10,0.5 0.5 10,1.5 0.5 12,2.5 0.5 30,3 0.5 15,4 0.5 17)
+nodata gap nr|LINESTRING Z (-1 0.5 5,0 0.5 10,1 0.5 9,2 0.5 30,3 0.5 13,4 0.5 15)
+band2|POINT Z (1.5 0.5 77)
+coll|t|t|t
+mline|t|t|t
+mpoly|t|t|t
+poly|t|t|t
+nearest|20
+nearest-ll|40
+nearest-lr|20
+nearest-ul|10
+nearest-ur|50
+ERROR:  RASTER_drape: Invalid band index 0 (must be between 1 and 1)
+ERROR:  RASTER_drape: Invalid band index 2 (must be between 1 and 1)
+ERROR:  RASTER_drape: Invalid band index 1 (must be between 1 and 0)
+ERROR:  Unknown resample type 'bicubic' requested
+ERROR:  Raster and geometry do not have the same SRID
+ERROR:  ST_Drape: Unsupported geometry type: CircularString
+ERROR:  RASTER_drape: Invalid dimension 'x' (must be 'z' or 'm')
+dim m|LINESTRING M (-1 1 0,0 1 32.5,0.5 1 25,1.5 1 35,2 1 0,3 1 0)
+dim M keep z|LINESTRING ZM (-1 1 7 0,0 1 9 32.5,0.5 1 10 25,1.5 1 12 35,2 1 13 0,3 1 15 0)
+chain zm|LINESTRING ZM (-1 1 0 0,0 1 32.5 325,0.5 1 25 250,1.5 1 35 350,2 1 0 0,3 1 0 0)
