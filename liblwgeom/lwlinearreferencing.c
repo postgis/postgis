@@ -26,12 +26,32 @@
 
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
+#include "lwtree.h"
 #include "measures3d.h"
 
 typedef struct {
 	double distance;
 	POINT4D point;
 } LWLINE_CALIBRATION_POINT;
+
+typedef struct {
+	POINT4D point;
+	uint32_t index;
+} LWLINE_CALIBRATION_INPUT;
+
+typedef struct {
+	const POINTARRAY *line;
+	const double *distances;
+	const POINT4D *point;
+	double tolerance;
+	LWLINE_CALIBRATION_POINT *anchor;
+	double best_offset;
+	uint32_t best_seg;
+	uint32_t visits;
+	bool ambiguous;
+	bool lost_precision;
+	bool cancelled;
+} LWLINE_CALIBRATION_SEARCH;
 
 static int
 calibration_point_compare(const void *first, const void *second)
@@ -41,60 +61,143 @@ calibration_point_compare(const void *first, const void *second)
 	return (a > b) - (a < b);
 }
 
+static int
+calibration_input_compare(const void *first, const void *second)
+{
+	const LWLINE_CALIBRATION_INPUT *a = first, *b = second;
+	if (a->point.x != b->point.x)
+		return (a->point.x > b->point.x) - (a->point.x < b->point.x);
+	if (a->point.y != b->point.y)
+		return (a->point.y > b->point.y) - (a->point.y < b->point.y);
+	return (a->index > b->index) - (a->index < b->index);
+}
+
+static int
+calibration_group_order(const void *first, const void *second)
+{
+	uint32_t a = ((const LWLINE_CALIBRATION_INPUT *)first)->index;
+	uint32_t b = ((const LWLINE_CALIBRATION_INPUT *)second)->index;
+	return (a > b) - (a < b);
+}
+
+static double
+calibration_box_dist(const RECT_NODE *node, const POINT4D *pt)
+{
+	double dx = pt->x < node->xmin ? node->xmin - pt->x : (pt->x > node->xmax ? pt->x - node->xmax : 0.0);
+	double dy = pt->y < node->ymin ? node->ymin - pt->y : (pt->y > node->ymax ? pt->y - node->ymax : 0.0);
+	return hypot(dx, dy);
+}
+
+static void
+calibration_check_segment(LWLINE_CALIBRATION_SEARCH *s, uint32_t i)
+{
+	POINT4D a, b, projected;
+	double offset, along, distance;
+
+	if (s->distances[i] == s->distances[i - 1])
+		return;
+	getPoint4d_p(s->line, i - 1, &a);
+	getPoint4d_p(s->line, i, &b);
+	/* The calibration replaces M, so only interpolate the line's XYZ. */
+	a.m = b.m = 0;
+	offset = lw_pt_seg_project_2d(s->point, &a, &b, &projected, &along);
+	if (!isfinite(offset) || offset > s->tolerance || offset > s->best_offset)
+		return;
+
+	distance = (projected.x == b.x && projected.y == b.y) ? s->distances[i]
+							      : FP_MIN(s->distances[i], s->distances[i - 1] + along);
+	/* Prefer the lowest segment index on ties with equal distance so tree order matches linear scan. */
+	if (offset < s->best_offset || (offset == s->best_offset && distance == s->anchor->distance && i < s->best_seg))
+	{
+		if (offset < s->best_offset)
+			s->ambiguous = false;
+		s->best_offset = offset;
+		s->best_seg = i;
+		s->anchor->distance = distance;
+		s->anchor->point = projected;
+		s->anchor->point.m = s->point->m;
+		s->lost_precision = (distance == s->distances[i] && (projected.x != b.x || projected.y != b.y)) ||
+				    (distance == s->distances[i - 1] && (projected.x != a.x || projected.y != a.y));
+	}
+	else if (offset == s->best_offset && distance != s->anchor->distance)
+		s->ambiguous = true;
+}
+
+static void
+calibration_search_tree(LWLINE_CALIBRATION_SEARCH *s, const RECT_NODE *node)
+{
+	double limit, d;
+	int n, order[RECT_NODE_SIZE];
+	double cd[RECT_NODE_SIZE];
+
+	if (++s->visits % 1024 == 0)
+		LW_ON_INTERRUPT(s->cancelled = true; return);
+	limit = FP_MIN(s->tolerance, s->best_offset);
+	d = calibration_box_dist(node, s->point);
+	/* 16-ULP margin accounts for projection roundoff relative to box distance. */
+	if (d > limit && isfinite(d) && d * (1.0 - 16.0 * DBL_EPSILON) > limit)
+		return;
+	if (node->type == RECT_NODE_LEAF_TYPE)
+	{
+		calibration_check_segment(s, (uint32_t)node->l.seg_num + 1);
+		return;
+	}
+	n = node->i.num_nodes;
+	for (int i = 0; i < n; i++)
+	{
+		order[i] = i;
+		cd[i] = calibration_box_dist(node->i.nodes[i], s->point);
+	}
+	for (int i = 1; i < n; i++)
+	{
+		int k = order[i], j = i - 1;
+		while (j >= 0 && cd[order[j]] > cd[k])
+		{
+			order[j + 1] = order[j];
+			j--;
+		}
+		order[j + 1] = k;
+	}
+	for (int i = 0; i < n && !s->cancelled; i++)
+		calibration_search_tree(s, node->i.nodes[order[i]]);
+}
+
 /* Adjacent segments can identify the same vertex. A tie elsewhere is ambiguous. */
 static bool
 calibration_locate(const POINTARRAY *line,
 		   const double *distances,
+		   const RECT_NODE *tree,
 		   const POINT4D *point,
 		   double tolerance,
 		   LWLINE_CALIBRATION_POINT *anchor)
 {
-	double best_offset = INFINITY;
-	bool ambiguous = false, lost_precision = false;
-	POINT4D a, b;
-	getPoint4d_p(line, 0, &a);
-	for (uint32_t i = 1; i < line->npoints; i++, a = b)
-	{
-		POINT4D projected;
-		double offset, along, distance;
-		if (i % 1024 == 0)
-			LW_ON_INTERRUPT(return false);
-		getPoint4d_p(line, i, &b);
-		if (distances[i] == distances[i - 1])
-			continue;
+	LWLINE_CALIBRATION_SEARCH s = {.line = line,
+				       .distances = distances,
+				       .point = point,
+				       .tolerance = tolerance,
+				       .anchor = anchor,
+				       .best_offset = INFINITY,
+				       .best_seg = UINT32_MAX};
 
-		/* The calibration replaces M, so only interpolate the line's XYZ. */
-		a.m = b.m = 0;
-		offset = lw_pt_seg_project_2d(point, &a, &b, &projected, &along);
-		if (!isfinite(offset) || offset > tolerance || offset > best_offset)
-			continue;
-
-		if (projected.x == b.x && projected.y == b.y)
-			distance = distances[i];
-		else
-			distance = FP_MIN(distances[i], distances[i - 1] + along);
-
-		if (offset < best_offset)
+	if (tree)
+		calibration_search_tree(&s, tree);
+	else
+		for (uint32_t i = 1; i < line->npoints; i++)
 		{
-			best_offset = offset;
-			anchor->distance = distance;
-			anchor->point = projected;
-			anchor->point.m = point->m;
-			ambiguous = false;
-			lost_precision = (distance == distances[i] && (projected.x != b.x || projected.y != b.y)) ||
-					 (distance == distances[i - 1] && (projected.x != a.x || projected.y != a.y));
+			if (i % 1024 == 0)
+				LW_ON_INTERRUPT(return false);
+			calibration_check_segment(&s, i);
 		}
-		else if (offset == best_offset && distance != anchor->distance)
-			ambiguous = true;
-	}
 
-	if (ambiguous)
+	if (s.cancelled)
+		return false;
+	if (s.ambiguous)
 		lwerror("Calibration point has more than one closest location on the line");
-	else if (lost_precision)
+	else if (s.lost_precision)
 		lwerror("Calibration line distances exceed floating-point range or precision");
-	else if (!isfinite(best_offset))
+	else if (!isfinite(s.best_offset))
 		lwerror("Calibration point is outside the snapping tolerance");
-	return !ambiguous && !lost_precision && isfinite(best_offset);
+	return !s.ambiguous && !s.lost_precision && isfinite(s.best_offset);
 }
 
 /** Calibrate M by 2D distance, preserving the route and inserting interior anchors. */
@@ -112,10 +215,14 @@ lwline_calibrate(const LWLINE *line,
 	const size_t nanchors_max = (size_t)npoints + (start_measure ? 1 : 0) + (end_measure ? 1 : 0);
 	const bool has_z = FLAGS_GET_Z(input->flags);
 	LWLINE_CALIBRATION_POINT *anchors;
+	LWLINE_CALIBRATION_INPUT *inputs = NULL;
+	RECT_NODE *tree = NULL;
 	double *distances;
 	POINTARRAY *output = NULL;
 	POINT4D first, last;
-	uint32_t nanchors = 0, unique = 0, previous = 0;
+	uint32_t nanchors = 0, unique = 0, previous = 0, valid_points = npoints, ngroups = 0;
+	const char *validation_err = NULL;
+	bool m_conflict = false;
 
 	if (!isfinite(tolerance) || tolerance < 0)
 	{
@@ -146,6 +253,7 @@ lwline_calibrate(const LWLINE *line,
 
 	distances = lwalloc(nvertices * sizeof(*distances));
 	anchors = lwalloc(nanchors_max * sizeof(*anchors));
+	inputs = lwalloc(npoints * sizeof(*inputs));
 	getPoint4d_p(input, 0, &first);
 	last = first;
 	distances[0] = 0;
@@ -176,6 +284,8 @@ lwline_calibrate(const LWLINE *line,
 		goto cleanup;
 	}
 
+	/* Validate up to the first bad point, deduplicate valid XY groups, then restore
+	 * input order so any locate error preserves the original precedence. */
 	for (uint32_t i = 0; i < npoints; i++)
 	{
 		const LWGEOM *geometry = collection ? collection->geoms[i] : points;
@@ -184,18 +294,52 @@ lwline_calibrate(const LWLINE *line,
 		LW_ON_INTERRUPT(goto cleanup);
 		if (!measured || !lwgeom_has_m(geometry) || lwpoint_is_empty(measured))
 		{
-			lwerror("Calibration anchors must be non-empty points with an M ordinate");
-			goto cleanup;
+			validation_err = "Calibration anchors must be non-empty points with an M ordinate";
+			valid_points = i;
+			break;
 		}
 		getPoint4d_p(measured->point, 0, &point);
 		if (!isfinite(point.x) || !isfinite(point.y) || !isfinite(point.m))
 		{
-			lwerror("Calibration point XY coordinates and measures must be finite");
-			goto cleanup;
+			validation_err = "Calibration point XY coordinates and measures must be finite";
+			valid_points = i;
+			break;
 		}
-		if (!calibration_locate(input, distances, &point, tolerance, &anchors[nanchors]))
-			goto cleanup;
-		nanchors++;
+		inputs[i] = (LWLINE_CALIBRATION_INPUT){point, i};
+	}
+	if (valid_points > 0)
+	{
+		qsort(inputs, valid_points, sizeof(*inputs), calibration_input_compare);
+		for (uint32_t i = 0; i < valid_points; i++)
+		{
+			if (ngroups == 0 || inputs[i].point.x != inputs[ngroups - 1].point.x ||
+			    inputs[i].point.y != inputs[ngroups - 1].point.y)
+				inputs[ngroups++] = inputs[i];
+			else if (inputs[i].point.m != inputs[ngroups - 1].point.m)
+				m_conflict = true;
+		}
+		qsort(inputs, ngroups, sizeof(*inputs), calibration_group_order);
+		/* Build a tree only when multiple points amortize setup, within a ~140 MB node budget. */
+		if (ngroups > 4 && nvertices > 16 && nvertices <= 1000000)
+			tree = rect_tree_from_ptarray(input, LINETYPE);
+		for (uint32_t i = 0; i < ngroups; i++)
+		{
+			LW_ON_INTERRUPT(goto cleanup);
+			if (!calibration_locate(
+				input, distances, tree, &inputs[i].point, tolerance, &anchors[nanchors]))
+				goto cleanup;
+			nanchors++;
+		}
+	}
+	if (validation_err)
+	{
+		lwerror("%s", validation_err);
+		goto cleanup;
+	}
+	if (m_conflict)
+	{
+		lwerror("Calibration anchors at the same location have different measures");
+		goto cleanup;
 	}
 	if (start_measure)
 	{
@@ -250,6 +394,9 @@ lwline_calibrate(const LWLINE *line,
 	}
 
 cleanup:
+	if (tree)
+		rect_tree_free(tree);
+	lwfree(inputs);
 	lwfree(anchors);
 	lwfree(distances);
 	return output ? lwline_construct(line->srid, NULL, output) : NULL;
