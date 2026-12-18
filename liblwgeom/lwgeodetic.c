@@ -423,7 +423,7 @@ void
 cart2geog(const POINT3D *p, GEOGRAPHIC_POINT *g)
 {
 	g->lon = atan2(p->y, p->x);
-	g->lat = asin(p->z);
+	g->lat = atan2(p->z, hypot(p->x, p->y));
 }
 
 /**
@@ -1150,7 +1150,7 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 {
 	double d1 = 1000000000.0, d2, d3, d_nearest;
 	POINT3D n, p, k;
-	GEOGRAPHIC_POINT gk, g_nearest;
+	GEOGRAPHIC_POINT gk = {0}, g_nearest;
 
 	/* Zero length edge, */
 	if (geographic_point_equals(&(e->start), &(e->end)))
@@ -1163,15 +1163,41 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 
 	robust_cross_product(&(e->start), &(e->end), &n);
 	normalize(&n);
-	geog2cart(gp, &p);
-	vector_scale(&n, dot_product(&p, &n));
-	vector_difference(&p, &n, &k);
-	normalize(&k);
-	cart2geog(&k, &gk);
-	/* gp at a pole of the edge's great circle: k is undefined, every arc point is equidistant */
-	if ((k.x != 0.0 || k.y != 0.0 || k.z != 0.0) && edge_point_in_cone(e, &gk))
+	/*
+	 * normalize() zeroes a degenerate normal (pole-to-pole or antipodal
+	 * edge); skip the projection.
+	 */
+	if (n.x != 0.0 || n.y != 0.0 || n.z != 0.0)
 	{
-		d1 = sphere_distance(gp, &gk);
+		double pn, klen;
+		geog2cart(gp, &p);
+		pn = dot_product(&p, &n);
+		k.x = p.x - pn * n.x;
+		k.y = p.y - pn * n.y;
+		k.z = p.z - pn * n.z;
+		klen = sqrt(dot_product(&k, &k));
+		if (klen > 0.0)
+		{
+			POINT3D vs, ve;
+			k.x /= klen;
+			k.y /= klen;
+			k.z /= klen;
+			geog2cart(&(e->start), &vs);
+			geog2cart(&(e->end), &ve);
+			if (point_in_cone(&vs, &ve, &k))
+			{
+				if (FP_IS_ZERO(pn))
+				{
+					gk = *gp;
+					d1 = 0.0;
+				}
+				else
+				{
+					cart2geog(&k, &gk);
+					d1 = atan2(fabs(pn), klen);
+				}
+			}
+		}
 	}
 	d2 = sphere_distance(gp, &(e->start));
 	d3 = sphere_distance(gp, &(e->end));
