@@ -84,6 +84,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/removeedges.sql \
 	$(top_srcdir)/topology/test/regress/removeunusedprimitives.sql \
 	$(top_srcdir)/topology/test/regress/recomputeedgelinking.sql \
+	$(top_srcdir)/topology/test/regress/repairtopology.sql \
 	$(top_srcdir)/topology/test/regress/repairplanfaces.sql \
 	$(top_srcdir)/topology/test/regress/renametopogeometrycolumn.sql \
 	$(top_srcdir)/topology/test/regress/renametopology.sql \

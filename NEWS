@@ -202,6 +202,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #4942, GT-387, [topology] Add RecomputeEdgeLinking repair function
           (Darafei Praliaskouski)
+ - #5865, [topology] Add RepairTopology to repair invalid topologies
+          (Darafei Praliaskouski)
  - #4400, GT-1362, Add ST_Contour(geometry, ...) to generate contour lines
           or polygonized elevation bands from a TIN, matching the raster
           ST_Contour overload (Darafei Praliaskouski)

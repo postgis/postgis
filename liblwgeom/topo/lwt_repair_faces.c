@@ -530,7 +530,15 @@ _lwt_repair_load_ring(LWT_REPAIR_STATE *s, LWT_ELEMID start)
 	bool ok;
 
 	if (!ids || n == UINT64_MAX)
+	{
+		const char *msg = lwt_be_lastErrorMessage(s->topo->be_iface);
+		if (msg && (strstr(msg, "topologically non-closed") || strstr(msg, "has NULL next_")))
+		{
+			_lwt_repair_refuse_all(s, LWT_REPAIR_BAD_RING, _lwt_repair_abs(start));
+			return true;
+		}
 		return _lwt_repair_be_error(s);
+	}
 	ok = _lwt_repair_load(s, ids, n);
 	lwfree(ids);
 	return ok;
@@ -580,7 +588,7 @@ _lwt_repair_walk(LWT_REPAIR_STATE *s, LWT_ELEMID start, bool frontier)
 		if (!c && !fetched)
 		{
 			fetched = true;
-			ok = _lwt_repair_load_ring(s, start);
+			ok = _lwt_repair_load_ring(s, start) && !s->fatal.reason;
 			c = _lwt_repair_half(s, h);
 		}
 		if (!ok)

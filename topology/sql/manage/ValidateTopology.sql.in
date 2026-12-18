@@ -94,8 +94,11 @@ BEGIN
           topology.GetRingEdges(
             %1$L,
             $1
-          ) r, %1$I.edge e
-        WHERE e.edge_id = abs(r.edge)
+          ) r
+        CROSS JOIN LATERAL (
+          SELECT geom, left_face, right_face FROM %1$I.edge
+          WHERE edge_id = abs(r.edge) OFFSET 0
+        ) e
       )
       SELECT
         ST_MakeLine(geom ORDER BY sequence),
@@ -189,6 +192,14 @@ $BODY$ LANGUAGE 'plpgsql' STABLE; --}
 -- Changed: 3.8.0 takes the topology name
 -- Replaces _validatetopologygetringedges(bigint) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyGetRingEdges(atopology varchar, starting_edge bigint)
+RETURNS bigint[] AS $$
+BEGIN
+  RETURN topology._ValidateTopologyGetRingEdges($1, $2, '');
+END
+$$ LANGUAGE plpgsql VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyGetRingEdges(atopology varchar, starting_edge bigint, table_prefix text)
 RETURNS bigint[]
 AS
 $BODY$
@@ -196,35 +207,31 @@ DECLARE
   ret bigint[];
   sql text;
 BEGIN
+  IF table_prefix IS NULL OR length(table_prefix) > 54
+     OR table_prefix COLLATE "C" !~ '^[a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'Invalid topology table prefix' USING ERRCODE = '22023';
+  END IF;
+  -- UNION stops at the first repeated signed edge, even for a broken
+  -- ring. Keep the lookup inside the lateral subquery so each iteration
+  -- passes a single key to both arms of a repair overlay.
   sql := format($sql$
-  WITH RECURSIVE edgering AS (
-    SELECT
-      $1 as signed_edge_id,
-      edge_id,
-      next_left_edge,
-      next_right_edge
-    FROM %1$I.edge_data
-    WHERE edge_id = abs($1)
+    WITH RECURSIVE edgering AS (
+      SELECT $1 AS signed_edge_id,
+        CASE WHEN $1 < 0 THEN next_right_edge ELSE next_left_edge END::bigint AS next_edge
+      FROM %1$I.%2$sedge_data
+      WHERE edge_id = abs($1)
       UNION
-    SELECT
-      CASE WHEN p.signed_edge_id < 0 THEN
-        p.next_right_edge
-      ELSE
-        p.next_left_edge
-      END,
-      e.edge_id,
-      e.next_left_edge,
-      e.next_right_edge
-    FROM %1$I.edge_data e, edgering p
-    WHERE e.edge_id =
-      CASE WHEN p.signed_edge_id < 0 THEN
-        abs(p.next_right_edge)
-      ELSE
-        abs(p.next_left_edge)
-      END
-  )
-  SELECT array_agg(signed_edge_id)
-  FROM edgering$sql$, atopology);
+      SELECT p.next_edge,
+        CASE WHEN p.next_edge < 0 THEN e.next_right_edge ELSE e.next_left_edge END::bigint
+      FROM edgering p
+      CROSS JOIN LATERAL (
+        SELECT next_left_edge, next_right_edge FROM %1$I.%2$sedge_data
+        WHERE edge_id = abs(p.next_edge)
+        OFFSET 0
+      ) e
+    )
+    SELECT array_agg(signed_edge_id)
+    FROM edgering$sql$, atopology, table_prefix);
   EXECUTE sql USING starting_edge INTO ret;
 
   RETURN ret;
@@ -292,23 +299,50 @@ LANGUAGE 'plpgsql' IMMUTABLE STRICT;
 -- Changed: 3.8.0 takes the topology name
 -- Replaces _validatetopologyedgelinking(geometry) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyEdgeLinking(atopology varchar, bbox geometry DEFAULT NULL)
+RETURNS TABLE(error varchar, id1 bigint, id2 bigint) AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM topology._ValidateTopologyEdgeLinking($1, $2, '', false);
+END
+$$ LANGUAGE plpgsql VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyEdgeLinking(atopology varchar, bbox geometry, table_prefix text, include_endpoints boolean)
 RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $BODY$
 DECLARE
   sql text;
+  nodes_sql text;
 BEGIN
-  RAISE NOTICE 'Checking edge linking';
+  IF table_prefix IS NULL OR length(table_prefix) > 54
+     OR table_prefix COLLATE "C" !~ '^[a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'Invalid topology table prefix' USING ERRCODE = '22023';
+  END IF;
+  IF table_prefix <> '' AND bbox IS NULL THEN
+    -- Repair has checked the base stars. Check both the old endpoints
+    -- retained in touch and every endpoint introduced by the patch.
+    nodes_sql := format($sql$
+      SELECT node_id FROM %1$I.%2$stouch
+      UNION
+      SELECT unnest(ARRAY[start_node,end_node]) FROM %1$I.%2$sd_edge
+    $sql$, atopology, table_prefix);
+  ELSE
+    nodes_sql := format($sql$
+      SELECT node_id FROM %1$I.%2$snode
+      WHERE $1 IS NULL OR geom && $1
+      UNION
+      SELECT unnest(ARRAY[start_node,end_node]) FROM %1$I.%2$sedge_data
+      WHERE $2 AND $1 IS NOT NULL AND geom && $1
+    $sql$, atopology, table_prefix);
+  END IF;
+  IF table_prefix = '' THEN
+    RAISE NOTICE 'Checking edge linking';
+  END IF;
   -- NOTE: this check relies on correct start_node and end_node
   --       for edges, if those are not correct the results
   --       of this check do not make much sense.
   sql := format($sql$
-      WITH
-      nodes AS (
-        SELECT node_id
-        FROM %1$I.node
-        WHERE $1 IS NULL OR geom && $1
-      ),
+      WITH nodes AS (%3$s),
       -- Edge endpoints establish incidence even when containing_face is wrong.
       -- Zero cannot name an edge end. Pass it for a stale absolute key
       -- to report the expected signed link once. Take the absolute value
@@ -320,8 +354,10 @@ BEGIN
           CASE WHEN e.abs_next_right_edge = abs(e.next_right_edge::numeric)
             THEN e.next_right_edge ELSE 0 END AS next_edge,
           e.geom
-        FROM %1$I.edge_data e
-        JOIN nodes n ON e.start_node = n.node_id
+        FROM nodes n
+        CROSS JOIN LATERAL (
+          SELECT * FROM %1$I.%2$sedge_data WHERE start_node = n.node_id %4$s
+        ) e
           UNION ALL
         SELECT
           n.node_id,
@@ -329,8 +365,10 @@ BEGIN
           CASE WHEN e.abs_next_left_edge = abs(e.next_left_edge::numeric)
             THEN e.next_left_edge ELSE 0 END AS next_edge,
           e.geom
-        FROM %1$I.edge_data e
-        JOIN nodes n ON e.end_node = n.node_id
+        FROM nodes n
+        CROSS JOIN LATERAL (
+          SELECT * FROM %1$I.%2$sedge_data WHERE end_node = n.node_id %4$s
+        ) e
       ),
       bad_nodes AS (
         SELECT
@@ -353,8 +391,9 @@ BEGIN
       FROM bad_nodes b
       CROSS JOIN LATERAL generate_series(1, array_length(b.errs, 1), 2) AS i
       WHERE b.errs IS NOT NULL
-      ORDER BY b.node_id, i$sql$, atopology);
-  RETURN QUERY EXECUTE sql USING bbox;
+      ORDER BY b.node_id, i$sql$, atopology, table_prefix, nodes_sql,
+        CASE WHEN table_prefix <> '' THEN 'OFFSET 0' END);
+  RETURN QUERY EXECUTE sql USING bbox, include_endpoints;
 END;
 $BODY$ --}
 LANGUAGE 'plpgsql' VOLATILE;
@@ -394,8 +433,8 @@ LANGUAGE 'c' IMMUTABLE STRICT;
 -- The topology schema is supplied explicitly; trusted functions are resolved
 -- through the caller's search_path.
 --
--- Creates a pg_temp.hole_check table
--- Creates a pg_temp.shell_check table
+-- Creates a pg_temp.postgis_topology_hole_check table
+-- Creates a pg_temp.postgis_topology_shell_check table
 --
 -- Changed: 3.6.0 uses bigint for IDs
 -- Changed: 3.8.0 takes the topology name
@@ -416,12 +455,12 @@ DECLARE
   dir_edge bigint;
   edges bigint[];
 BEGIN
-  CREATE TEMP TABLE shell_check (
+  CREATE TEMP TABLE postgis_topology_shell_check (
     face_id bigint PRIMARY KEY,
     ring_geom geometry
   );
 
-  CREATE TEMP TABLE hole_check (
+  CREATE TEMP TABLE postgis_topology_hole_check (
     ring_id bigint,
     hole_mbr geometry, -- point
     hole_point geometry, -- point
@@ -510,14 +549,18 @@ BEGIN
     all_rings_with_ring_geom AS (
       SELECT
         r.ring_id,
-        ST_MakeLine(
-          CASE WHEN signed_edge_id > 0 THEN
-            e.geom
-          ELSE
-            ST_Reverse(e.geom)
-          END
-          ORDER BY seq
-        ) geom,
+        -- A ring can leave the box, even along the universal face.
+        -- Check the SRIDs before passing its edges to ST_MakeLine.
+        CASE WHEN min(ST_SRID(e.geom)) = max(ST_SRID(e.geom)) THEN
+          ST_MakeLine(array_agg(
+            CASE WHEN signed_edge_id > 0 THEN
+              e.geom
+            ELSE
+              ST_Reverse(e.geom)
+            END
+            ORDER BY seq
+          ))
+        END geom,
         array_agg(
           DISTINCT
           CASE WHEN signed_edge_id > 0 THEN
@@ -525,7 +568,7 @@ BEGIN
           ELSE
             e.right_face
           END
-        ) side_faces,
+        )::bigint[] side_faces,
         count(signed_edge_id) num_edges,
         count(distinct abs(signed_edge_id)) distinct_edges
       FROM
@@ -540,6 +583,14 @@ BEGIN
   FOR rec IN EXECUTE sql LOOP --}{
 
     found_rings := found_rings + 1;
+
+    IF rec.ring_geom IS NULL THEN
+      error := 'mixed SRIDs';
+      id1 := NULL;
+      id2 := NULL;
+      RETURN NEXT;
+      EXIT;
+    END IF;
 
     -- Check that there's a single face advertised
     IF array_upper(rec.side_faces,1) != 1
@@ -592,7 +643,7 @@ BEGIN
     RAISE DEBUG 'Ring % - side faces:[%] - %',
       rec.ring_id,
       array_to_string(rec.side_faces, ','),
-      CASE WHEN is_shell THEN 'shell (will end in shell_check)' ELSE 'hole' END
+      CASE WHEN is_shell THEN 'shell (will end in postgis_topology_shell_check)' ELSE 'hole' END
     ;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
 
@@ -600,7 +651,7 @@ BEGIN
       -- Check that a single face is ever used
       --       for each distinct CCW ring (shell)
       BEGIN
-        INSERT INTO pg_temp.shell_check VALUES (
+        INSERT INTO pg_temp.postgis_topology_shell_check VALUES (
           rec.side_faces[1],
           ST_MakePolygon(rec.ring_geom)
         );
@@ -613,7 +664,7 @@ BEGIN
       END;
     ELSE -- }{ It's an hole (CW)
     -- NOTE: multiple CW rings (holes) can exist for a given face
-      INSERT INTO pg_temp.hole_check VALUES (
+      INSERT INTO pg_temp.postgis_topology_hole_check VALUES (
         rec.ring_id,
         ST_Envelope(rec.ring_geom),
         ST_PointN(rec.ring_geom, 1),
@@ -638,7 +689,7 @@ BEGIN
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   FOR rec IN
-    SELECT * FROM pg_temp.hole_check
+    SELECT * FROM pg_temp.postgis_topology_hole_check
   LOOP
     RAISE DEBUG 'Hole % in_shell % point % mbr %',
       rec.ring_id, rec.in_shell, ST_AsText(rec.hole_point), ST_AsText(rec.hole_mbr);
@@ -652,6 +703,14 @@ LANGUAGE 'plpgsql' VOLATILE;
 -- Check node and edge geometry independently of edge linking and faces.
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyGeometry(toponame varchar, bbox geometry DEFAULT NULL)
+RETURNS TABLE(error varchar, id1 bigint, id2 bigint) AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM topology._ValidateTopologyGeometry($1, $2, '');
+END
+$$ LANGUAGE plpgsql VOLATILE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ValidateTopologyGeometry(toponame varchar, bbox geometry, table_prefix text)
 RETURNS TABLE(error varchar, id1 bigint, id2 bigint)
 AS
 $$
@@ -660,9 +719,101 @@ DECLARE
   invalid_nodes bigint[] := '{}';
   invalid_edges bigint[];
 BEGIN
+  IF table_prefix IS NULL OR length(table_prefix) > 54
+     OR table_prefix COLLATE "C" !~ '^[a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'Invalid topology table prefix' USING ERRCODE = '22023';
+  END IF;
+  IF table_prefix <> '' THEN
+    -- The base geometry was checked before staging. With no box, every
+    -- new error must involve a surviving delta row. With a box, also
+    -- check unchanged primitives brought into the expanded repair area.
+    -- OFFSET 0 keeps each probe parameterized through the UNION ALL view.
+    -- UNION reports a pair only once when both primitives were staged.
+    RETURN QUERY EXECUTE format($sql$
+      WITH nodes AS (
+        SELECT node_id, geom FROM %1$I.%2$sd_node WHERE $1 IS NULL AND NOT deleted
+        UNION ALL
+        SELECT node_id, geom FROM %1$I.%2$snode WHERE $1 IS NOT NULL AND geom && $1
+      ), edges AS (
+        SELECT edge_id, start_node, end_node, geom FROM %1$I.%2$sd_edge
+        WHERE $1 IS NULL AND NOT deleted
+        UNION ALL
+        SELECT edge_id, start_node, end_node, geom FROM %1$I.%2$sedge_data
+        WHERE $1 IS NOT NULL AND geom && $1
+      ), incident AS (
+        SELECT e.edge_id, e.start_node, e.end_node, e.geom AS edge_geom,
+               n.node_id, n.geom AS node_geom
+        FROM edges e
+        CROSS JOIN LATERAL (
+          SELECT node_id, geom FROM %1$I.%2$snode
+          WHERE node_id IN (e.start_node, e.end_node) OFFSET 0
+        ) n
+        UNION ALL
+        SELECT e.edge_id, e.start_node, e.end_node, e.geom, n.node_id, n.geom
+        FROM nodes n
+        CROSS JOIN LATERAL (
+          SELECT edge_id, start_node, end_node, geom FROM %1$I.%2$sedge_data
+          WHERE start_node = n.node_id OR end_node = n.node_id OFFSET 0
+        ) e
+        WHERE $1 IS NULL
+      )
+      SELECT 'invalid node'::varchar, node_id::bigint, NULL::bigint
+      FROM nodes WHERE ST_IsEmpty(geom) OR ST_IsValid(geom, 0) IS NOT TRUE
+      UNION
+      SELECT 'invalid edge', edge_id, NULL
+      FROM edges WHERE ST_IsEmpty(geom) OR ST_IsValid(geom, 0) IS NOT TRUE
+      UNION
+      SELECT 'edge not simple', edge_id, NULL
+      FROM edges WHERE ST_IsValid(geom, 0) AND NOT ST_IsSimple(geom)
+      UNION
+      SELECT 'coincident nodes', least(a.node_id,b.node_id), greatest(a.node_id,b.node_id)
+      FROM nodes a
+      CROSS JOIN LATERAL (
+        SELECT node_id, geom FROM %1$I.%2$snode WHERE geom && a.geom OFFSET 0
+      ) b
+      WHERE a.node_id <> b.node_id AND ST_X(a.geom) = ST_X(b.geom) AND ST_Y(a.geom) = ST_Y(b.geom)
+        AND ST_IsValid(a.geom, 0) AND ST_IsValid(b.geom, 0)
+      UNION
+      SELECT 'edge crosses edge', least(a.edge_id,b.edge_id), greatest(a.edge_id,b.edge_id)
+      FROM edges a
+      CROSS JOIN LATERAL (
+        SELECT edge_id, geom FROM %1$I.%2$sedge_data WHERE geom && a.geom OFFSET 0
+      ) b
+      WHERE a.edge_id <> b.edge_id AND ($1 IS NULL OR b.geom && $1)
+        AND ST_IsValid(a.geom, 0) AND ST_IsValid(b.geom, 0)
+        AND topology.TopoEdgesHaveInteriorIntersection(a.geom, b.geom)
+      UNION
+      SELECT 'edge crosses node', e.edge_id, n.node_id
+      FROM edges e
+      CROSS JOIN LATERAL (
+        SELECT node_id, geom FROM %1$I.%2$snode WHERE geom && e.geom OFFSET 0
+      ) n
+      WHERE n.node_id NOT IN (e.start_node, e.end_node) AND ($1 IS NULL OR n.geom && $1)
+        AND ST_IsValid(n.geom, 0) AND ST_Within(n.geom, e.geom)
+      UNION
+      SELECT 'edge crosses node', e.edge_id, n.node_id
+      FROM nodes n
+      CROSS JOIN LATERAL (
+        SELECT edge_id, start_node, end_node, geom FROM %1$I.%2$sedge_data
+        WHERE geom && n.geom OFFSET 0
+      ) e
+      WHERE $1 IS NULL AND n.node_id NOT IN (e.start_node, e.end_node)
+        AND ST_IsValid(n.geom, 0) AND ST_Within(n.geom, e.geom)
+      UNION
+      SELECT 'edge start node geometry mismatch', edge_id, node_id
+      FROM incident WHERE node_id = start_node AND ST_IsValid(node_geom, 0)
+        AND NOT ST_Equals(ST_StartPoint(edge_geom), node_geom)
+      UNION
+      SELECT 'edge end node geometry mismatch', edge_id, node_id
+      FROM incident WHERE node_id = end_node AND ST_IsValid(node_geom, 0)
+        AND NOT ST_Equals(ST_EndPoint(edge_geom), node_geom)
+    $sql$, toponame, table_prefix) USING bbox;
+    RETURN;
+  END IF;
+
   -- Empty points are valid geometries but cannot locate a node.
   FOR id1 IN EXECUTE format($sql$
-    SELECT node_id FROM %I.node
+    SELECT node_id FROM %1$I.node
     WHERE ($1 IS NULL OR geom && $1)
     AND (ST_IsEmpty(geom) OR ST_IsValid(geom, 0) IS NOT TRUE)
     ORDER BY node_id
@@ -677,7 +828,7 @@ BEGIN
   -- Check for coincident nodes
   RAISE NOTICE 'Checking for coincident nodes';
   FOR rec IN EXECUTE format($sql$
-    SELECT a.node_id as id1, b.node_id as id2
+    SELECT a.node_id::bigint as id1, b.node_id::bigint as id2
     FROM %1$I.node a,
       %1$I.node b
     WHERE a.node_id < b.node_id
@@ -705,7 +856,7 @@ BEGIN
   -- TODO: do this in the single edge loop
   RAISE NOTICE 'Checking for edges crossing nodes';
   FOR rec IN EXECUTE format($sql$
-    SELECT n.node_id as nid, e.edge_id as eid
+    SELECT n.node_id::bigint as nid, e.edge_id::bigint as eid
     FROM %1$I.node n,
       %1$I.edge e
     WHERE e.start_node != n.node_id
@@ -768,8 +919,8 @@ BEGIN
   RAISE NOTICE 'Checking for crossing edges';
   FOR rec IN EXECUTE format($sql$
     SELECT
-      e1.edge_id as id1,
-      e2.edge_id as id2,
+      e1.edge_id::bigint as id1,
+      e2.edge_id::bigint as id2,
       e1.geom as g1,
       e2.geom as g2,
       topology.TopoEdgesHaveInteriorIntersection(e1.geom, e2.geom) as cross
@@ -810,7 +961,7 @@ BEGIN
   -- TODO: move this in the first edge table scan
   RAISE NOTICE 'Checking for edges start_node mismatch';
   FOR rec IN EXECUTE format($sql$
-    SELECT e.edge_id as id1, n.node_id as id2
+    SELECT e.edge_id::bigint as id1, n.node_id::bigint as id2
     FROM %1$I.edge e,
       %1$I.node n
     WHERE e.start_node = n.node_id
@@ -832,7 +983,7 @@ BEGIN
   -- TODO: move this in the first edge table scan
   RAISE NOTICE 'Checking for edges end_node mismatch';
   FOR rec IN EXECUTE format($sql$
-    SELECT e.edge_id as id1, n.node_id as id2
+    SELECT e.edge_id::bigint as id1, n.node_id::bigint as id2
     FROM %1$I.edge e,
       %1$I.node n
     WHERE e.end_node = n.node_id
@@ -910,13 +1061,25 @@ BEGIN
   RETURN QUERY EXECUTE format($sql$
     SELECT 'mixed SRIDs'::varchar, NULL::int8, NULL::int8
     FROM (
-      SELECT ST_SRID(geom) AS srid FROM %1$I.node
-      UNION ALL SELECT ST_SRID(geom) FROM %1$I.edge_data
-      UNION ALL SELECT ST_SRID(mbr) FROM %1$I.face
+      SELECT ST_SRID(geom) AS srid FROM %1$I.node WHERE $2 IS NULL OR geom && $2
+      UNION ALL SELECT ST_SRID(geom) FROM %1$I.edge_data WHERE $2 IS NULL OR geom && $2
+      UNION ALL SELECT ST_SRID(mbr) FROM %1$I.face WHERE $2 IS NULL OR mbr && $2
+      -- An edge in the box can have endpoints outside it. Conversely,
+      -- reconstructing a face in the box uses its entire boundary.
+      UNION ALL
+      SELECT ST_SRID(n.geom) FROM %1$I.edge_data e CROSS JOIN LATERAL (
+        SELECT geom FROM %1$I.node WHERE node_id IN (e.start_node,e.end_node) OFFSET 0
+      ) n WHERE $2 IS NOT NULL AND e.geom && $2
+      UNION ALL
+      SELECT ST_SRID(e.geom) FROM %1$I.face f CROSS JOIN LATERAL (
+        SELECT geom FROM %1$I.edge_data
+        WHERE (left_face > 0 AND left_face = f.face_id)
+           OR (right_face > 0 AND right_face = f.face_id) OFFSET 0
+      ) e WHERE $2 IS NOT NULL AND f.face_id > 0 AND f.mbr && $2
       UNION ALL SELECT $1
     ) primitives
     HAVING min(srid) <> max(srid)
-  $sql$, toponame) USING topology_srid;
+  $sql$, toponame) USING topology_srid, bbox;
   IF FOUND THEN
     RETURN;
   END IF;
@@ -947,16 +1110,17 @@ BEGIN
   FOR rec IN EXECUTE format($sql$
     SELECT f.face_id::int8 as id1
     FROM %1$I.face f
-    LEFT JOIN %1$I.edge_data e ON (
-      f.face_id = e.left_face OR
-      f.face_id = e.right_face
-    )
     WHERE f.face_id > 0
     AND (
       $1 IS NULL
       OR mbr && $1
     )
-    AND e.edge_id IS NULL
+    -- Exclude the universal face from both probes. Otherwise its high
+    -- frequency can make a sequential scan look cheap for every face.
+    AND NOT EXISTS (SELECT FROM %1$I.edge_data
+                    WHERE left_face > 0 AND left_face = f.face_id OFFSET 0)
+    AND NOT EXISTS (SELECT FROM %1$I.edge_data
+                    WHERE right_face > 0 AND right_face = f.face_id OFFSET 0)
   $sql$, toponame) USING bbox
   LOOP --{
     invalid_faces := array_append(invalid_faces, rec.id1);
@@ -989,8 +1153,8 @@ BEGIN
   --- Validate edge rings
   RETURN QUERY SELECT * FROM topology._ValidateTopologyRings(toponame, bbox);
   IF FOUND THEN
-    DROP TABLE IF EXISTS pg_temp.hole_check;
-    DROP TABLE IF EXISTS pg_temp.shell_check;
+    DROP TABLE IF EXISTS pg_temp.postgis_topology_hole_check;
+    DROP TABLE IF EXISTS pg_temp.postgis_topology_shell_check;
     RETURN; -- does not make sense to continue
   END IF;
 
@@ -1000,10 +1164,12 @@ BEGIN
   RAISE NOTICE 'Constructing geometry of all faces';
 
   sql := format($sql$
-  CREATE TEMP TABLE face_check ON COMMIT DROP AS
+  CREATE TEMP TABLE postgis_topology_face_check ON COMMIT DROP AS
   SELECT sc.face_id, sc.ring_geom AS geom, f.mbr
-  FROM pg_temp.shell_check sc, %1$I.face f
-  WHERE f.face_id = sc.face_id
+  FROM pg_temp.postgis_topology_shell_check sc
+  CROSS JOIN LATERAL (
+    SELECT mbr FROM %1$I.face WHERE face_id = sc.face_id OFFSET 0
+  ) f
   $sql$, toponame);
   EXECUTE sql;
 
@@ -1013,17 +1179,26 @@ BEGIN
     affected_rows;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
 
-  DROP TABLE pg_temp.shell_check;
+  DROP TABLE pg_temp.postgis_topology_shell_check;
+
+  -- A walked shell can belong to a face whose stale MBR missed the box.
+  IF bbox IS NOT NULL AND EXISTS (
+    SELECT FROM pg_temp.postgis_topology_face_check WHERE ST_SRID(mbr) <> ST_SRID(geom)
+  ) THEN
+    RETURN QUERY SELECT 'mixed SRIDs'::varchar, NULL::bigint, NULL::bigint;
+    DROP TABLE pg_temp.postgis_topology_hole_check, pg_temp.postgis_topology_face_check;
+    RETURN;
+  END IF;
 
   --
-  -- Add to face_check any missing face whose mbr overlaps
+  -- Add to postgis_topology_face_check any missing face whose mbr overlaps
   -- the given one.
   --
   -- This is done to still be able to check MBR consistency
   -- See https://trac.osgeo.org/postgis/ticket/5766#comment:6
   --
   sql := format($sql$
-  INSERT INTO pg_temp.face_check
+  INSERT INTO pg_temp.postgis_topology_face_check
   SELECT face_id,
     -- A full ring walk has already found every shell.
     CASE WHEN face_id = 0 OR $1 IS NULL THEN NULL
@@ -1040,28 +1215,28 @@ BEGIN
     END
   )
   AND face_id NOT IN (
-    SELECT face_id FROM pg_temp.face_check
+    SELECT face_id FROM pg_temp.postgis_topology_face_check
   );
   $sql$, toponame);
   EXECUTE sql USING bbox, toponame, invalid_faces;
 
 #ifdef POSTGIS_TOPOLOGY_DEBUG
   GET DIAGNOSTICS affected_rows = ROW_COUNT;
-  RAISE DEBUG 'Added % missing faces in face_check table', affected_rows;
+  RAISE DEBUG 'Added % missing faces in postgis_topology_face_check table', affected_rows;
 #endif /* POSTGIS_TOPOLOGY_DEBUG */
 
   -- Build a gist index on geom
-  CREATE INDEX ON face_check USING gist (geom);
+  CREATE INDEX ON pg_temp.postgis_topology_face_check USING gist (geom);
 
   -- Build a btree index on id
-  CREATE INDEX ON face_check (face_id);
+  CREATE INDEX ON pg_temp.postgis_topology_face_check (face_id);
 
   -- Scan the table looking for NULL geometries
   -- or geometries with wrong MBR consistency
   RAISE NOTICE 'Checking faces';
   affected_rows := 0;
   FOR rec IN
-    SELECT * FROM face_check
+    SELECT * FROM pg_temp.postgis_topology_face_check
   LOOP --{
 
     affected_rows := affected_rows + 1;
@@ -1119,10 +1294,10 @@ BEGIN
   RAISE NOTICE 'Checking for holes coverage';
   affected_rows := 0;
   FOR rec IN
-    SELECT * FROM hole_check
+    SELECT * FROM pg_temp.postgis_topology_hole_check
   LOOP --{
     SELECT f.face_id
-    FROM face_check f
+    FROM pg_temp.postgis_topology_face_check f
     WHERE rec.hole_mbr @ f.geom
     AND _ST_Contains(f.geom, rec.hole_point)
     ORDER BY ST_Area(f.geom) ASC
@@ -1145,23 +1320,23 @@ BEGIN
 
   -- An invalid edge can prevent reconstruction of either adjacent face.
   IF invalid_faces IS NOT NULL THEN
-    DELETE FROM pg_temp.face_check WHERE face_id = ANY (invalid_faces);
+    DELETE FROM pg_temp.postgis_topology_face_check WHERE face_id = ANY (invalid_faces);
   END IF;
 
   -- A hole may contain another face and a maximal ring may visit
   -- a dangling edge twice. Reuse the shell only when we walked every
   -- ring and it is already the entire polygon.
-  UPDATE pg_temp.face_check f
+  UPDATE pg_temp.postgis_topology_face_check f
   SET geom = CASE WHEN topology_srid IS NOT NULL THEN
     topology.ST_GetFaceGeometry(toponame, f.face_id)
   END
   WHERE f.face_id > 0 AND (
     bbox IS NOT NULL OR f.geom IS NULL OR NOT ST_IsValid(f.geom, 0)
-    OR f.face_id IN (SELECT in_shell FROM pg_temp.hole_check)
+    OR f.face_id IN (SELECT in_shell FROM pg_temp.postgis_topology_hole_check)
   );
 
   RETURN QUERY
-    UPDATE pg_temp.face_check f SET geom = NULL
+    UPDATE pg_temp.postgis_topology_face_check f SET geom = NULL
     WHERE f.face_id > 0 AND f.geom IS NOT NULL AND (
       ST_IsEmpty(f.geom) OR GeometryType(f.geom) <> 'POLYGON'
       OR NOT ST_IsValid(f.geom, 0)
@@ -1170,12 +1345,12 @@ BEGIN
 
   RETURN QUERY
     SELECT 'face overlaps face'::varchar, a.face_id, b.face_id
-    FROM pg_temp.face_check a JOIN pg_temp.face_check b
+    FROM pg_temp.postgis_topology_face_check a JOIN pg_temp.postgis_topology_face_check b
       ON a.face_id < b.face_id AND ST_Overlaps(a.geom, b.geom)
     WHERE a.face_id > 0
     UNION ALL
     SELECT 'face within face', a.face_id, b.face_id
-    FROM pg_temp.face_check a JOIN pg_temp.face_check b
+    FROM pg_temp.postgis_topology_face_check a JOIN pg_temp.postgis_topology_face_check b
       ON a.face_id <> b.face_id AND ST_Within(a.geom, b.geom)
     WHERE a.face_id > 0 AND b.face_id > 0;
 
@@ -1240,8 +1415,8 @@ BEGIN
   END LOOP; --}
 
 
-  DROP TABLE pg_temp.hole_check;
-  DROP TABLE pg_temp.face_check;
+  DROP TABLE pg_temp.postgis_topology_hole_check;
+  DROP TABLE pg_temp.postgis_topology_face_check;
 
 
   RETURN;

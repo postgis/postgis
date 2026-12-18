@@ -1482,7 +1482,7 @@ face without edges |   1 |
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="ST_ValidateTopoGeo"/>, <xref linkend="validatetopology_returntype"/></para>
+				<para><xref linkend="ST_ValidateTopoGeo"/>, <xref linkend="validatetopology_returntype"/>, <xref linkend="RepairTopology"/></para>
 			</refsection>
 		</refentry>
 
@@ -1777,6 +1777,170 @@ linkend="ValidateTopology"/>.
 <xref linkend="ValidateTopologyPrecision"/>,
 <xref linkend="ValidateTopology"/>
                 </para>
+			</refsection>
+		</refentry>
+
+		<refentry xml:id="RepairTopology">
+			<refnamediv>
+				<refname>RepairTopology</refname>
+				<refpurpose>Plans or applies repairs to an invalid topology.</refpurpose>
+			</refnamediv>
+			<refsynopsisdiv><funcsynopsis><funcprototype>
+				<funcdef>table(phase text, action text, element_type text, old_id bigint, new_id bigint, displacement float8, detail jsonb) <function>RepairTopology</function></funcdef>
+				<paramdef><type>text </type><parameter>atopology</parameter></paramdef>
+				<paramdef choice="opt"><type>float8 </type><parameter>tolerance=0</parameter></paramdef>
+				<paramdef choice="opt"><type>geometry </type><parameter>bbox=NULL</parameter></paramdef>
+				<paramdef choice="opt"><type>boolean </type><parameter>dry_run=false</parameter></paramdef>
+			</funcprototype></funcsynopsis></refsynopsisdiv>
+			<refsection>
+				<title>Description</title>
+				<para>
+Repairs edge crossings, self-intersections, coincident nodes and edge
+incidence in place. Rebuilds edge links and face labels, corrects face
+bounding boxes and node <varname>containing_face</varname> values, and
+retires unreferenced faces without edges. The function validates the
+repaired area and checks topology relations before returning.
+				</para>
+				<para>
+The default <varname>tolerance</varname> of zero requires exact XY recovery.
+An edge endpoint can be reassigned to an existing node at that location.
+Otherwise, moving it to its recorded node requires sufficient tolerance.
+An intersection such as (1/3, 1/3) cannot be stored exactly in double
+precision and may also require a positive tolerance. Positive values bound
+XY displacement in the coordinate system of the topology. The value
+<literal>-1</literal> uses only the registered precision, even when it is
+zero. Other negative values, infinity, NaN and NULL are errors. Conflicting
+Z values at a shared node can prevent repair.
+				</para>
+				<para>
+The optional <varname>bbox</varname> selects where repair starts. Its SRID
+must match the topology. An empty geometry selects nothing. The repair can
+extend beyond the box to complete incident edge stars, rings and faces.
+Use <xref linkend="TP_RecomputeEdgeLinking"/> for links alone.
+Unlike <xref linkend="MakeTopologyPrecise"/>, this function does not round
+all coordinates to a grid.
+				</para>
+				<para>
+A split edge is replaced in each simple TopoGeometry by its pieces with
+the original traversal direction. A split face contributes all its parts.
+Merging faces requires identical sets of TopoGeometry memberships.
+Hierarchical layers keep their references to the children. Ambiguous
+referenced faces, loss of a referenced primitive, or exceeding a planner
+limit can cause a refusal. Applying a refused plan raises SQLSTATE
+<literal>55000</literal> and leaves the topology unchanged.
+				</para>
+				<para>
+The result has one row per change, followed by a row with
+<varname>phase</varname> and <varname>action</varname> both equal to
+<literal>summary</literal>. Its JSON <varname>detail</varname> reports
+<literal>changes</literal>, <literal>refused</literal> and the resolved
+<literal>tolerance</literal>. A valid topology returns just the summary.
+For a creation <varname>old_id</varname> is NULL. For a deletion
+<varname>new_id</varname> is NULL. Relation changes identify the
+TopoGeometry and give its layer in <varname>detail</varname>.
+<varname>displacement</varname> reports the XY displacement bound for
+edge pieces.
+				</para>
+				<para>
+The function checks the requested area with <xref linkend="ValidateTopology"/>
+and checks relations across the topology when <varname>bbox</varname> is NULL.
+A clean area returns the summary without staging a repair. Validation itself
+can create temporary tables. A clean read-only preview uses an internal
+validator that can work without temporary tables.
+				</para>
+				<para>
+Repair stores changes in temporary tables and looks up unchanged primitives
+through the topology indexes. Local cost depends on the selected primitives,
+the complete rings and faces reached from them, and affected TopoGeometries.
+Validation includes the old and new extents of changed faces. A large extent
+can bring other defects into scope and cause a refusal. Without a box,
+checking all primitives, rings and relations takes work proportional to the
+size and complexity of the topology even for a single defect.
+The helper <function>_ValidateTopologyRepair</function> checks staged data
+and is internal to the repair process. Apply mode checks the stored result
+with <xref linkend="ValidateTopology"/>.
+				</para>
+				<para>
+The geometry planner processes separate clusters independently. Its limit of
+4096 elements applies per cluster, including a limit of 4096 line segments.
+The function refuses a repair if any cluster exceeds a limit.
+				</para>
+				<para>
+With <varname>dry_run</varname> true the function takes no topology write
+locks, writes no topology rows and consumes no topology sequence values.
+Negative identifiers stand for IDs that would be allocated. A refusal
+produces an action of <literal>refused</literal> before the summary.
+Both modes validate the staged plan before allocating sequence values.
+If new IDs are needed, both modes require SELECT on the corresponding
+sequences. A missing sequence or one more than 65536 IDs behind the largest
+stored ID causes a refusal. Cached or concurrently allocated values can
+differ from the preview. A trigger or sequence failure during application
+can still consume sequence values.
+Staging requires TEMP privilege on the database in both modes and cannot
+run on a hot standby. Applying changes also requires INSERT, UPDATE and
+DELETE privileges on the primitive and relation tables and permission to
+draw any required sequence values. A preview does
+not reserve the plan against concurrent edits. Applying a repair requires
+READ COMMITTED or READ UNCOMMITTED
+isolation and locks the primitive and relation tables against other
+writers until the transaction ends. See <xref linkend="Topology_ConcurrentEditing"/>.
+				</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+			<refsection>
+				<title>Examples</title>
+				<para>A damaged import relabelled every edge side of face 2 as
+face 1, so ValidateTopology reports <literal>face without edges</literal>
+and <literal>face has multiple shells</literal>. Preview the repair, apply
+it and validate. The transaction rolls back the example topology
+afterwards.</para>
+<programlisting language="sql"><![CDATA[BEGIN;
+SELECT topology.CreateTopology('repair_example');
+SELECT topology.TopoGeo_AddPolygon('repair_example', 'POLYGON((0 0,2 0,2 1,0 1,0 0))');
+SELECT topology.TopoGeo_AddLineString('repair_example', 'LINESTRING(1 0,1 1)');
+UPDATE repair_example.edge_data SET left_face = 1 WHERE left_face = 2;
+UPDATE repair_example.edge_data SET right_face = 1 WHERE right_face = 2;
+SELECT error, id1, id2 FROM topology.ValidateTopology('repair_example');
+-- Preview the plan without changing the topology
+SELECT phase, action, element_type, old_id, new_id
+FROM topology.RepairTopology('repair_example', dry_run => true);
+SELECT phase, action, element_type, old_id, new_id
+FROM topology.RepairTopology('repair_example');
+SELECT count(*) AS errors FROM topology.ValidateTopology('repair_example');
+-- errors: 0
+ROLLBACK;]]></programlisting>
+
+				<para>Two edges cross at (1/3, 1/3), which has no exact
+double-precision coordinate. With <literal>tolerance => 0</literal> the call
+is refused. A tolerance of 1e-12 allows the intersection to be rounded.</para>
+<programlisting language="sql"><![CDATA[BEGIN;
+SELECT topology.CreateTopology('repair_tolerance');
+SELECT topology.TopoGeo_AddLineString('repair_tolerance', 'LINESTRING(0 0,1 1)');
+SELECT topology.TopoGeo_AddLineString('repair_tolerance', 'LINESTRING(10 1,10.5 0)');
+-- Move the second line so that the stored edges cross
+UPDATE repair_tolerance.edge_data SET geom = ST_Translate(geom, -10, 0)
+WHERE ST_XMin(geom) >= 10;
+UPDATE repair_tolerance.node SET geom = ST_Translate(geom, -10, 0)
+WHERE ST_X(geom) >= 10;
+SELECT action, element_type, old_id, new_id, displacement <= 1e-12 AS within_tolerance
+FROM topology.RepairTopology('repair_tolerance', tolerance => 1e-12)
+WHERE phase <> 'summary';
+SELECT count(*) AS errors FROM topology.ValidateTopology('repair_tolerance');
+-- errors: 0
+ROLLBACK;]]></programlisting>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para>
+<xref linkend="ValidateTopology"/>,
+<xref linkend="ValidateTopologyRelation"/>,
+<xref linkend="TP_RecomputeEdgeLinking"/>,
+<xref linkend="MakeTopologyPrecise"/>,
+<xref linkend="ValidateTopologyPrecision"/>,
+<xref linkend="FindVertexSegmentPairsBelowDistance"/>,
+<xref linkend="TP_RemoveUnusedPrimitives"/>
+				</para>
 			</refsection>
 		</refentry>
 
@@ -5082,6 +5246,7 @@ before reading incident edges.
 			<title>See Also</title>
 			<para>
 <xref linkend="ValidateTopology"/>,
+<xref linkend="RepairTopology"/>,
 <xref linkend="GetNodeEdges"/>
             </para>
 		  </refsection>

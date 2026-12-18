@@ -137,6 +137,7 @@ topology.sql: \
 	sql/cleanup/RemoveUnusedPrimitives.sql.in \
 	sql/cleanup/RecomputeEdgeLinking.sql.in \
 	sql/cleanup/RepairPlanFaces.sql.in \
+	sql/cleanup/RepairTopology.sql.in \
 	sql/sqlmm.sql.in \
 	sql/populate.sql.in \
 	sql/polygonize.sql.in \

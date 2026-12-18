@@ -110,6 +110,8 @@ struct LWT_BE_TOPOLOGY_T {
 	LWT_BE_DATA *be_data;
 	char *name;
 	const char *quoted_name;
+	char *base_quoted_name;
+	char *table_prefix;
 	int id;
 	int32_t srid;
 	double precision;
@@ -460,6 +462,8 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 	topo->be_data = (LWT_BE_DATA *)be; /* const cast.. */
 	topo->name = pstrdup(name);
 	topo->quoted_name = quote_identifier(topo->name);
+	topo->base_quoted_name = NULL;
+	topo->table_prefix = NULL;
 	topo->hasZ = 0;
 	topo->usesLargeIDs = false;
 	topo->primitives_read_only = false;
@@ -715,6 +719,90 @@ lwt_LoadTopologyArg(FunctionCallInfo fcinfo, bool topology_record)
 	}
 }
 
+static char *
+read_topology_table_prefix(FunctionCallInfo fcinfo, int arg)
+{
+	text *value;
+	const char *bytes;
+	size_t len;
+	char *prefix = NULL;
+
+	if (PG_NARGS() <= arg || PG_ARGISNULL(arg))
+		return NULL;
+
+	value = PG_GETARG_TEXT_PP(arg);
+	bytes = VARDATA_ANY(value);
+	len = VARSIZE_ANY_EXHDR(value);
+
+	if (len > 63)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Topology table prefix exceeds 63 bytes")));
+
+	for (size_t i = 0; i < len; i++)
+	{
+		char c = bytes[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			     errmsg(
+				 "Topology table prefix must contain only lowercase ASCII letters, digits and underscores")));
+	}
+
+	/* Prevent PostgreSQL from truncating the composed table name. */
+	if (len > NAMEDATALEN - sizeof("edge_data"))
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("Topology table prefix leaves no room for the table name")));
+
+	if (len)
+		prefix = pnstrdup(bytes, len);
+	PG_FREE_IF_COPY(value, arg);
+	return prefix;
+}
+
+/* These read-only entry points do not publish a loaded topology to the split tracker. */
+static LWT_TOPOLOGY *
+load_read_topology_arg(FunctionCallInfo fcinfo, bool topology_record, int prefix_arg, int fail_flavor)
+{
+	char *prefix = topology_record ? read_topology_table_prefix(fcinfo, prefix_arg) : NULL;
+	const LWT_BE_TOPOLOGY *previous_topo = be_data.last_loaded_topo;
+	int previous_flavor = be_data.topoLoadFailMessageFlavor;
+	LWT_TOPOLOGY *volatile topo = NULL;
+
+	PG_TRY();
+	{
+		if (!topology_record)
+			be_data.topoLoadFailMessageFlavor = fail_flavor;
+		topo = lwt_LoadTopologyArg(fcinfo, topology_record);
+	}
+	PG_FINALLY();
+	{
+		be_data.topoLoadFailMessageFlavor = previous_flavor;
+		be_data.last_loaded_topo = previous_topo;
+	}
+	PG_END_TRY();
+
+	if (topo && prefix)
+	{
+		LWT_BE_TOPOLOGY *be_topo = topo->be_topo;
+
+		/* The record names the live topology. Only the overlay is temporary. */
+		be_topo->base_quoted_name = pstrdup(be_topo->quoted_name);
+		if (be_topo->quoted_name != be_topo->name)
+			pfree((char *)be_topo->quoted_name);
+		be_topo->quoted_name = pstrdup("pg_temp");
+		be_topo->table_prefix = prefix;
+	}
+	else if (prefix)
+		pfree(prefix);
+	return topo;
+}
+
+static const char *
+topology_table_prefix(const LWT_BE_TOPOLOGY *topo)
+{ return topo->table_prefix ? topo->table_prefix : ""; }
+
 static LWT_TOPOLOGY *
 lwt_LoadTopologyArgForWrite(FunctionCallInfo fcinfo, bool topology_record)
 {
@@ -838,6 +926,12 @@ cb_topoGetPrecision(const LWT_BE_TOPOLOGY *topo)
 static int
 cb_freeTopology(LWT_BE_TOPOLOGY *topo)
 {
+	if (topo->be_data && topo->be_data->last_loaded_topo == topo)
+		topo->be_data->last_loaded_topo = NULL;
+	if (topo->table_prefix)
+		pfree(topo->table_prefix);
+	if (topo->base_quoted_name)
+		pfree(topo->base_quoted_name);
 	if (topo->quoted_name != topo->name)
 		pfree((char *)topo->quoted_name);
 	pfree(topo->name);
@@ -1534,7 +1628,7 @@ cb_getEdgeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
 	addEdgeFields(sql, fields, 0);
-	appendStringInfo(sql, " FROM %s.edge_data", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%sedge_data\"", topo->quoted_name, topology_table_prefix(topo));
 	appendStringInfoString(sql, " WHERE edge_id IN (");
 	// add all identifiers here
 	for (i = 0; i < *numelems; ++i)
@@ -1588,7 +1682,7 @@ cb_getEdgeByNode(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
 	addEdgeFields(sql, fields, 0);
-	appendStringInfo(sql, " FROM %s.edge_data", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%sedge_data\"", topo->quoted_name, topology_table_prefix(topo));
 	appendStringInfoString(sql, " WHERE start_node IN (");
 	// add all identifiers here
 	for (i = 0; i < *numelems; ++i)
@@ -1673,10 +1767,11 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	appendStringInfoString(sql, "SELECT ");
 	addEdgeFields(sql, fields, 0);
 	appendStringInfo(sql,
-			 " FROM %s.edge_data"
+			 " FROM %s.\"%sedge_data\""
 			 " WHERE ( left_face = ANY($1) "
 			 " OR right_face = ANY ($1) )",
-			 topo->quoted_name);
+			 topo->quoted_name,
+			 topology_table_prefix(topo));
 
 	values[0] = PointerGetDatum(array_ids);
 	argtypes[0] = idarraytype;
@@ -1742,7 +1837,7 @@ cb_getFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *nu
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
 	addFaceFields(sql, fields);
-	appendStringInfo(sql, " FROM %s.face", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%sface\"", topo->quoted_name, topology_table_prefix(topo));
 	appendStringInfoString(sql, " WHERE face_id IN (");
 	// add all identifiers here
 	for (i = 0; i < *numelems; ++i)
@@ -1784,6 +1879,155 @@ cb_getFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *nu
 	return faces;
 }
 
+/**
+ * Walk one directed ring, or both sides in lockstep for the shorter ring.
+ * A recursive join to the overlay can scan the entire base table at
+ * each step. Reuse a prepared lookup per hop so the edge ID reaches
+ * the primary key indexes on both arms of the UNION ALL.
+ */
+static LWT_ELEMID *
+get_overlay_ring_edges(const LWT_BE_TOPOLOGY *topo,
+		       LWT_ELEMID edge,
+		       uint64_t *numelems,
+		       int limit,
+		       bool shorter,
+		       LWT_ELEMID *out_sedge,
+		       LWT_ELEMID **out_other_edges)
+{
+	MemoryContext context = CurrentMemoryContext;
+	Oid idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
+	char *sql = psprintf("SELECT next_left_edge, next_right_edge FROM pg_temp.\"%sedge_data\" WHERE edge_id = $1",
+			     topo->table_prefix);
+	SPIPlanPtr plan = SPI_prepare(sql, 1, &idtype);
+	HASHCTL ctl = {0};
+	HTAB *seen[2];
+	LWT_ELEMID *rings[2] = {NULL, NULL};
+	LWT_ELEMID *result = NULL;
+	LWT_ELEMID next[2] = {edge, 0};
+	int sides = shorter ? 2 : 1;
+	size_t capacity = 0;
+	char idbuf[LWT_BE_INT64_BUFSIZE];
+
+	*numelems = UINT64_MAX;
+	if (!plan)
+	{
+		cberror(topo->be_data, "unexpected return (%d) from query preparation: %s", SPI_result, sql);
+		pfree(sql);
+		return NULL;
+	}
+	pfree(sql);
+	if (shorter)
+		next[1] = -edge;
+
+	ctl.keysize = ctl.entrysize = sizeof(LWT_ELEMID);
+	ctl.hcxt = context;
+	for (int i = 0; i < sides; i++)
+		seen[i] = hash_create("Topology ring edges", 16, &ctl, HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
+
+	for (size_t n = 0;; n++)
+	{
+		if (limit > 0 && n == (size_t)limit)
+		{
+			cberror(topo->be_data, "Max traversing limit hit: %d", limit);
+			goto done;
+		}
+		if (n == capacity)
+		{
+			if (capacity > MaxAllocSize / sizeof(LWT_ELEMID) / 2)
+				lwpgerror("Too many edges in topology ring");
+			capacity = capacity ? capacity * 2 : 16;
+			for (int i = 0; i < sides; i++)
+				rings[i] = rings[i] ? repalloc(rings[i], capacity * sizeof(LWT_ELEMID))
+						    : palloc(capacity * sizeof(LWT_ELEMID));
+		}
+		for (int i = 0; i < sides; i++)
+		{
+			LWT_ELEMID h = next[i];
+			int col = h > 0 ? 1 : 2;
+			bool found, isnull;
+			Datum key, dat;
+			int status;
+
+			CHECK_FOR_INTERRUPTS();
+			hash_search(seen[i], &h, HASH_ENTER, &found);
+			if (found || !h || h == INT64_MIN || (!topo->usesLargeIDs && ABS(h) > INT32_MAX))
+				goto nonclosed;
+
+			key = topo->usesLargeIDs ? Int64GetDatum(ABS(h)) : Int32GetDatum((int32_t)ABS(h));
+			status = SPI_execute_plan(plan, &key, NULL, !topo->be_data->data_changed, 1);
+			MemoryContextSwitchTo(context);
+			if (status != SPI_OK_SELECT)
+			{
+				cberror(topo->be_data, "unexpected return (%d) from ring lookup", status);
+				goto done;
+			}
+			if (!SPI_processed)
+			{
+				if (SPI_tuptable)
+					SPI_freetuptable(SPI_tuptable);
+				if (n)
+					goto nonclosed;
+				cberror(topo->be_data,
+					"No edge with id %s in Topology \"%s\"",
+					lwt_be_int64_to_str(ABS(edge), idbuf),
+					topo->name);
+				if (!shorter)
+					*numelems = 0;
+				goto done;
+			}
+			dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, col, &isnull);
+			if (isnull)
+			{
+				SPI_freetuptable(SPI_tuptable);
+				cberror(topo->be_data,
+					"Edge %s has NULL next_%s_edge",
+					lwt_be_int64_to_str(h, idbuf),
+					h > 0 ? "left" : "right");
+				goto done;
+			}
+			rings[i][n] = h;
+			next[i] = tuple_get_int64(SPI_tuptable->tupdesc, col, dat);
+			SPI_freetuptable(SPI_tuptable);
+			if (shorter && next[i] == (i ? edge : -edge))
+			{
+				*numelems = 0;
+				goto done;
+			}
+		}
+
+		if (next[0] == edge || (shorter && next[1] == -edge))
+		{
+			int winner = next[0] == edge ? 0 : 1;
+
+			*numelems = n + 1;
+			result = rings[winner];
+			rings[winner] = NULL;
+			if (out_sedge)
+				*out_sedge = result[0];
+			if (shorter && out_other_edges && !winner && next[1] == -edge)
+			{
+				*out_other_edges = rings[1];
+				rings[1] = NULL;
+			}
+			goto done;
+		}
+	}
+
+nonclosed:
+	cberror(topo->be_data,
+		"Corrupted topology: ring of edge %s is topologically non-closed",
+		lwt_be_int64_to_str(edge, idbuf));
+done:
+	SPI_freeplan(plan);
+	for (int i = 0; i < sides; i++)
+	{
+		hash_destroy(seen[i]);
+		if (rings[i])
+			pfree(rings[i]);
+	}
+	return result;
+}
+
 static LWT_ELEMID *
 cb_getRingEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numelems, int limit)
 {
@@ -1795,17 +2039,20 @@ cb_getRingEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *numelems
 	uint64_t i;
 	MemoryContext oldcontext = CurrentMemoryContext;
 
+	if (topo->table_prefix)
+		return get_overlay_ring_edges(topo, edge, numelems, limit, false, NULL, NULL);
+
 	initStringInfo(sql);
 	appendStringInfo(sql,
 			 "WITH RECURSIVE edgering AS ( "
 			 "SELECT %" LWTFMT_ELEMID
 			 "::int8 as signed_edge_id, edge_id, next_left_edge, next_right_edge "
-			 "FROM %s.edge_data WHERE edge_id = %" LWTFMT_ELEMID
+			 "FROM %s.\"edge_data\" WHERE edge_id = %" LWTFMT_ELEMID
 			 "::int8 UNION "
 			 "SELECT CASE WHEN "
 			 "p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END, "
 			 "e.edge_id, e.next_left_edge, e.next_right_edge "
-			 "FROM %s.edge_data e, edgering p WHERE "
+			 "FROM %s.\"edge_data\" e, edgering p WHERE "
 			 "e.edge_id = CASE WHEN p.signed_edge_id < 0 THEN "
 			 "abs(p.next_right_edge) ELSE abs(p.next_left_edge) END ) "
 			 "SELECT * FROM edgering",
@@ -1957,6 +2204,9 @@ cb_getShorterRingEdges(const LWT_BE_TOPOLOGY *topo,
 		return NULL;
 	}
 
+	if (topo->table_prefix)
+		return get_overlay_ring_edges(topo, edge, numelems, 0, true, out_sedge, out_other_edges);
+
 	idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
 	argtypes[0] = idtype;
 	argtypes[1] = idtype;
@@ -1970,13 +2220,13 @@ cb_getShorterRingEdges(const LWT_BE_TOPOLOGY *topo,
 			 "WITH RECURSIVE edgering AS ( "
 			 "SELECT s.side, s.sedge AS signed_edge_id, e.next_left_edge, e.next_right_edge "
 			 "FROM (VALUES (1, $1), (-1, $2)) AS s(side, sedge) "
-			 "JOIN %s.edge_data e ON e.edge_id = $3 "
+			 "JOIN %s.\"edge_data\" e ON e.edge_id = $3 "
 			 "UNION "
 			 "SELECT p.side, "
 			 "CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END, "
 			 "e.next_left_edge, e.next_right_edge "
 			 "FROM edgering p "
-			 "JOIN %s.edge_data e ON e.edge_id = abs("
+			 "JOIN %s.\"edge_data\" e ON e.edge_id = abs("
 			 "CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END) "
 			 "WHERE CASE WHEN p.signed_edge_id < 0 THEN p.next_right_edge ELSE p.next_left_edge END "
 			 "NOT IN ($1, $2) "
@@ -2232,7 +2482,7 @@ cb_getNodeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *num
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
 	addNodeFields(sql, fields);
-	appendStringInfo(sql, " FROM %s.node", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%snode\"", topo->quoted_name, topology_table_prefix(topo));
 	appendStringInfoString(sql, " WHERE node_id IN (");
 	// add all identifiers here
 	for (i = 0; i < *numelems; ++i)
@@ -2285,7 +2535,7 @@ cb_getNodeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	initStringInfo(sql);
 	appendStringInfoString(sql, "SELECT ");
 	addNodeFields(sql, fields);
-	appendStringInfo(sql, " FROM %s.node", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%snode\"", topo->quoted_name, topology_table_prefix(topo));
 	appendStringInfoString(sql, " WHERE containing_face IN (");
 	// add all identifiers here
 	for (i = 0; i < *numelems; ++i)
@@ -2384,7 +2634,7 @@ cb_execPointWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 		appendStringInfo(sql, "SELECT %s", fldsdata->data);
 	pfree(fldsdata->data);
 
-	appendStringInfo(sql, " FROM %s.%s WHERE ", topo->quoted_name, table_name);
+	appendStringInfo(sql, " FROM %s.\"%s%s\" WHERE ", topo->quoted_name, topology_table_prefix(topo), table_name);
 	if (nsp_ident)
 		appendStringInfo(sql, "%s.", nsp_ident);
 
@@ -4433,14 +4683,15 @@ cb_updateTopoGeomEdgeHeal(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge1, LWT_ELE
  * or there's an error (*numedges=UINT64_MAX).
  */
 static LWT_ISO_EDGE *
-cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *numedges, int fields)
+get_closest_edge_batch(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *numedges, int fields, int64_t limit)
 {
 	MemoryContext oldcontext = CurrentMemoryContext;
 	StringInfoData sqldata;
 	StringInfo sql = &sqldata;
 	GSERIALIZED *pts;
-	Datum values[1];
-	Oid argtypes[1];
+	Datum values[2];
+	Oid argtypes[2];
+	int nargs = 1;
 	Portal portal;
 	int cursor_opts = 0;
 	LWT_ISO_EDGE *edges = NULL;
@@ -4471,11 +4722,37 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 		addEdgeFields(sql, fields, 0);
 		appendStringInfoString(sql, ", ");
 	}
-	appendStringInfo(sql,
-			 "geom <-> $1 AS _knn_dist"
-			 " FROM %s.edge_data"
-			 " ORDER BY geom <-> $1 ASC",
-			 topo->quoted_name);
+	appendStringInfoString(sql, "geom <-> $1 AS _knn_dist");
+	if (topo->table_prefix)
+	{
+		char *projection = sql->data;
+
+		/*
+		 * Ordering the overlay view sorts all live edges. Give each GiST
+		 * index its own bounded KNN search so Merge Append can stop after
+		 * the nearest candidates from the base and delta tables.
+		 * A scalar primary-key probe excludes both deleted and replaced
+		 * base rows without turning the KNN scan into a hash anti-join.
+		 */
+		initStringInfo(sql);
+		appendStringInfo(sql,
+				 "(%s FROM %s.edge_data e WHERE "
+				 "(SELECT d.edge_id FROM pg_temp.\"%sd_edge\" d WHERE d.edge_id = e.edge_id) IS NULL "
+				 "ORDER BY geom <-> $1 LIMIT $2) UNION ALL "
+				 "(%s FROM pg_temp.\"%sd_edge\" WHERE NOT deleted "
+				 "ORDER BY geom <-> $1 LIMIT $2) ORDER BY _knn_dist LIMIT $2",
+				 projection,
+				 topo->base_quoted_name,
+				 topo->table_prefix,
+				 projection,
+				 topo->table_prefix);
+		pfree(projection);
+		values[1] = Int64GetDatum(limit);
+		argtypes[1] = INT8OID;
+		nargs = 2;
+	}
+	else
+		appendStringInfo(sql, " FROM %s.\"edge_data\" ORDER BY geom <-> $1 ASC", topo->quoted_name);
 
 	POSTGIS_DEBUGF(1, "cb_getClosestEdge query: %s", sql->data);
 
@@ -4489,14 +4766,8 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	cursor_opts |= CURSOR_OPT_FAST_PLAN;
 #endif
 
-	portal = SPI_cursor_open_with_args(NULL,
-					   sql->data,
-					   1,
-					   argtypes,
-					   values,
-					   NULL,
-					   !topo->be_data->data_changed,
-					   cursor_opts);
+	portal = SPI_cursor_open_with_args(
+	    NULL, sql->data, nargs, argtypes, values, NULL, !topo->be_data->data_changed, cursor_opts);
 	MemoryContextSwitchTo(oldcontext); /* switch back */
 	pfree(pts);                        /* not needed anymore */
 	if (!portal)
@@ -4599,6 +4870,32 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	return edges;
 }
 
+/**
+ * The overlay query starts with two rows. A full batch of ties within
+ * float8 tolerance may omit the true nearest edge. Double the limit until
+ * liblwgeom has every candidate it needs to compare exact segment distances.
+ * Ordinary topologies stream candidates through a single cursor.
+ */
+static LWT_ISO_EDGE *
+cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *numedges, int fields)
+{
+	int64_t limit = topo->table_prefix ? 2 : 0;
+
+	for (;;)
+	{
+		LWT_ISO_EDGE *edges = get_closest_edge_batch(topo, pt, numedges, fields, limit);
+
+		if (!edges || !limit || *numedges < (uint64_t)limit)
+			return edges;
+
+		for (uint64_t i = 0; i < *numedges; i++)
+			if (edges[i].geom)
+				lwline_free(edges[i].geom);
+		pfree(edges);
+		limit *= 2;
+	}
+}
+
 static GBOX *
 cb_computeFaceMBR(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face)
 {
@@ -4620,10 +4917,11 @@ cb_computeFaceMBR(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face)
 	appendStringInfo(sql,
 			 "SELECT ST_BoundingDiagonal(ST_Collect("
 			 "ST_BoundingDiagonal(geom, true)"
-			 "), true) FROM %s.edge_data "
+			 "), true) FROM %s.\"%sedge_data\" "
 			 "WHERE left_face != right_face AND "
 			 "( left_face = %" LWTFMT_ELEMID " OR right_face = %" LWTFMT_ELEMID ")",
 			 topo->quoted_name,
+			 topology_table_prefix(topo),
 			 face,
 			 face);
 
@@ -4791,7 +5089,11 @@ cb_getNodeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		addNodeFields(sql, fields);
 	}
 	hexbox = _box2d_to_hexwkb(box, topo->srid);
-	appendStringInfo(sql, " FROM %s.node WHERE geom && '%s'::geometry", topo->quoted_name, hexbox);
+	appendStringInfo(sql,
+			 " FROM %s.\"%snode\" WHERE geom && '%s'::geometry",
+			 topo->quoted_name,
+			 topology_table_prefix(topo),
+			 hexbox);
 	lwfree(hexbox);
 	if (elems_requested == -1)
 	{
@@ -4874,7 +5176,7 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		appendStringInfoString(sql, "SELECT ");
 		addEdgeFields(sql, fields, 0);
 	}
-	appendStringInfo(sql, " FROM %s.edge_data", topo->quoted_name);
+	appendStringInfo(sql, " FROM %s.\"%sedge_data\"", topo->quoted_name, topology_table_prefix(topo));
 
 	if (box)
 	{
@@ -4965,7 +5267,11 @@ cb_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		addFaceFields(sql, fields);
 	}
 	hexbox = _box2d_to_hexwkb(box, topo->srid);
-	appendStringInfo(sql, " FROM %s.face WHERE mbr && '%s'::geometry", topo->quoted_name, hexbox);
+	appendStringInfo(sql,
+			 " FROM %s.\"%sface\" WHERE mbr && '%s'::geometry",
+			 topo->quoted_name,
+			 topology_table_prefix(topo),
+			 hexbox);
 	lwfree(hexbox);
 	if (elems_requested == -1)
 	{
@@ -7508,11 +7814,9 @@ GetRingEdges(PG_FUNCTION_ARGS)
 /* GetFaceContainingPoint(atopology, point) */
 Datum GetFaceContainingPoint(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(GetFaceContainingPoint);
-Datum
-GetFaceContainingPoint(PG_FUNCTION_ARGS)
+static Datum
+GetFaceContainingPoint_impl(FunctionCallInfo fcinfo, bool topology_record)
 {
-	text *toponame_text;
-	char *toponame;
 	LWT_ELEMID face_id;
 	GSERIALIZED *geom;
 	LWGEOM *lwgeom;
@@ -7524,10 +7828,6 @@ GetFaceContainingPoint(PG_FUNCTION_ARGS)
 		/* should only happen when the SQL function is not declared STRICT */
 		PG_RETURN_NULL();
 	}
-
-	toponame_text = PG_GETARG_TEXT_P(0);
-	toponame = text_to_cstring(toponame_text);
-	PG_FREE_IF_COPY(toponame_text, 0);
 
 	geom = PG_GETARG_GSERIALIZED_P(1);
 	lwgeom = lwgeom_from_gserialized(geom);
@@ -7554,8 +7854,7 @@ GetFaceContainingPoint(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	topo = lwt_LoadTopology(be_iface, toponame);
-	pfree(toponame);
+	topo = load_read_topology_arg(fcinfo, topology_record, 2, be_data.topoLoadFailMessageFlavor);
 	if (!topo)
 	{
 		/* should never reach this point, as lwerror would raise an exception */
@@ -7580,6 +7879,16 @@ GetFaceContainingPoint(PG_FUNCTION_ARGS)
 	SPI_finish();
 	PG_RETURN_INT64(face_id);
 }
+
+Datum
+GetFaceContainingPoint(PG_FUNCTION_ARGS)
+{ return GetFaceContainingPoint_impl(fcinfo, false); }
+
+Datum GetFaceContainingPointByRecord(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(GetFaceContainingPointByRecord);
+Datum
+GetFaceContainingPointByRecord(PG_FUNCTION_ARGS)
+{ return GetFaceContainingPoint_impl(fcinfo, true); }
 
 Datum RegisterMissingFaces(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(RegisterMissingFaces);
@@ -9799,26 +10108,46 @@ typedef struct REPAIRPLANSTATE {
 	uint64_t curr;
 } REPAIRPLANSTATE;
 
-/* Copy a bigint array of identifiers. INT64_MIN has no absolute value
- * to tell an edge from its direction, and is rejected with NULL. */
+/* Copy bigint identifiers into the current context. Signed edge IDs must have an absolute value. */
 static LWT_ELEMID *
-repair_ids(ArrayType *array, uint64_t *count)
+repair_ids(FunctionCallInfo fcinfo, int arg, uint64_t *count)
 {
-	Datum *elems;
-	bool *isnull;
-	int n;
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(arg);
+	ArrayIterator iterator;
+	int n = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
 	LWT_ELEMID *ids;
-	deconstruct_array(array, INT8OID, 8, FLOAT8PASSBYVAL, 'd', &elems, &isnull, &n);
-	ids = palloc(sizeof(LWT_ELEMID) * (n + 1));
+
+	if ((size_t)n > MaxAllocSize / sizeof(*ids))
+		ereport(ERROR, (errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED), errmsg("Too many edge or face IDs")));
+	ids = palloc(sizeof(*ids) * n);
+	iterator = array_create_iterator(array, 0, NULL);
 	for (int i = 0; i < n; ++i)
 	{
-		if (isnull[i] || DatumGetInt64(elems[i]) == PG_INT64_MIN)
+		Datum value;
+		bool isnull;
+
+		if (!array_iterate(iterator, &value, &isnull) || isnull || DatumGetInt64(value) == PG_INT64_MIN)
 			lwpgerror("edge and face id arrays cannot contain NULL elements or " INT64_FORMAT,
 				  PG_INT64_MIN);
-		ids[i] = DatumGetInt64(elems[i]);
+		ids[i] = DatumGetInt64(value);
 	}
+	array_free_iterator(iterator);
+	PG_FREE_IF_COPY(array, arg);
 	*count = n;
 	return ids;
+}
+
+static void *
+repair_copy_rows(const void *rows, size_t row_size, uint64_t count)
+{
+	size_t bytes;
+
+	if (!count)
+		return NULL;
+
+	/* The planner already allocated at least count * row_size bytes. */
+	bytes = count * row_size;
+	return memcpy(palloc(bytes), rows, bytes);
 }
 
 #define REPAIR_SET(col, datum) (values[col] = (datum), nulls[col] = false)
@@ -9864,8 +10193,8 @@ repair_row(const REPAIRPLANSTATE *state, Datum *values, bool *nulls)
 /* _RepairPlanFaces(atopology, seed_edge_ids, unreferenced_face_ids, max_edges) */
 Datum _RepairPlanFaces(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(_RepairPlanFaces);
-Datum
-_RepairPlanFaces(PG_FUNCTION_ARGS)
+static Datum
+RepairPlanFaces_impl(FunctionCallInfo fcinfo, bool topology_record)
 {
 	FuncCallContext *funcctx;
 	REPAIRPLANSTATE *state;
@@ -9876,10 +10205,11 @@ _RepairPlanFaces(PG_FUNCTION_ARGS)
 	{
 		MemoryContext oldcontext;
 		LWT_TOPOLOGY *topo;
+		LWT_REPAIR_PLAN *plan;
 		LWT_ELEMID *seeds, *unreferenced = NULL;
 		uint64_t nseeds, nunreferenced = 0;
-		int64 max_edges = 0;
-		int pre = be_data.topoLoadFailMessageFlavor;
+		int64_t max_edges = 0;
+		int32_t srid;
 		if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
 			lwpgerror("topology name and seed edges cannot be null");
 		if (!PG_ARGISNULL(3))
@@ -9887,32 +10217,45 @@ _RepairPlanFaces(PG_FUNCTION_ARGS)
 		if (max_edges < 0)
 			lwpgerror("max_edges cannot be negative");
 		funcctx = SRF_FIRSTCALL_INIT();
-		SPI_connect();
-		be_data.topoLoadFailMessageFlavor = 1;
-		topo = lwt_LoadTopologyArg(fcinfo, false);
-		be_data.topoLoadFailMessageFlavor = pre;
+		if (SPI_connect() != SPI_OK_CONNECT)
+			lwpgerror("Could not connect to SPI");
+		seeds = repair_ids(fcinfo, 1, &nseeds);
+		if (!PG_ARGISNULL(2))
+			unreferenced = repair_ids(fcinfo, 2, &nunreferenced);
+		topo = load_read_topology_arg(fcinfo, topology_record, 4, 1);
 		if (!topo)
 			lwpgerror("%s", cb_lastErrorMessage(&be_data));
-		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
-		seeds = repair_ids(PG_GETARG_ARRAYTYPE_P(1), &nseeds);
-		if (!PG_ARGISNULL(2))
-			unreferenced = repair_ids(PG_GETARG_ARRAYTYPE_P(2), &nunreferenced);
-		state = palloc0(sizeof(REPAIRPLANSTATE));
-		state->srid = lwt_GetTopologySRID(topo);
-		state->plan = _lwt_RepairPlanFaces(topo, seeds, nseeds, unreferenced, nunreferenced, max_edges);
+		srid = lwt_GetTopologySRID(topo);
+		plan = _lwt_RepairPlanFaces(topo, seeds, nseeds, unreferenced, nunreferenced, max_edges);
 		lwt_FreeTopology(topo);
-		if (!state->plan)
+		pfree(seeds);
+		if (unreferenced)
+			pfree(unreferenced);
+		if (!plan)
 			lwpgerror("%s", cb_lastErrorMessage(&be_data));
-		state->counts[0] = state->plan->num_faces;
-		state->counts[1] = state->plan->num_retired;
-		state->counts[2] = state->plan->num_edges;
-		state->counts[3] = state->plan->num_lineage;
-		state->counts[4] = state->plan->num_refusals;
+
+		/* The input and planner working memory belong to the SPI context. */
+		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+		state = palloc0(sizeof(REPAIRPLANSTATE));
+		state->srid = srid;
+		state->plan = palloc(sizeof(LWT_REPAIR_PLAN));
+		*state->plan = *plan;
+		state->plan->faces = repair_copy_rows(plan->faces, sizeof(*plan->faces), plan->num_faces);
+		state->plan->retired = repair_copy_rows(plan->retired, sizeof(*plan->retired), plan->num_retired);
+		state->plan->edges = repair_copy_rows(plan->edges, sizeof(*plan->edges), plan->num_edges);
+		state->plan->lineage = repair_copy_rows(plan->lineage, sizeof(*plan->lineage), plan->num_lineage);
+		state->plan->refusals = repair_copy_rows(plan->refusals, sizeof(*plan->refusals), plan->num_refusals);
+		state->counts[0] = plan->num_faces;
+		state->counts[1] = plan->num_retired;
+		state->counts[2] = plan->num_edges;
+		state->counts[3] = plan->num_lineage;
+		state->counts[4] = plan->num_refusals;
 		funcctx->user_fctx = state;
 
 		get_call_result_type(fcinfo, NULL, &funcctx->tuple_desc);
 		BlessTupleDesc(funcctx->tuple_desc);
 		MemoryContextSwitchTo(oldcontext);
+		_lwt_RepairPlanFree(plan);
 		SPI_finish();
 	}
 
@@ -9932,6 +10275,16 @@ _RepairPlanFaces(PG_FUNCTION_ARGS)
 	state->curr++;
 	SRF_RETURN_NEXT(funcctx, HeapTupleGetDatum(heap_form_tuple(funcctx->tuple_desc, values, nulls)));
 }
+
+Datum
+_RepairPlanFaces(PG_FUNCTION_ARGS)
+{ return RepairPlanFaces_impl(fcinfo, false); }
+
+Datum _RepairPlanFacesByRecord(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(_RepairPlanFacesByRecord);
+Datum
+_RepairPlanFacesByRecord(PG_FUNCTION_ARGS)
+{ return RepairPlanFaces_impl(fcinfo, true); }
 
 Datum TopoGeometry_overlaps(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_overlaps);
