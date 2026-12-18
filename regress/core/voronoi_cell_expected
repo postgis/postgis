@@ -24,6 +24,7 @@ window.degenerate|zero|0
 window.collinear|horizontal|3|t
 window.collinear|vertical|3|t
 window.large|1000|1000|t
+window.toasted_extent|2|2|t
 scalar.unambiguous|2
 ERROR:  window function st_voronoicell requires an OVER clause at character 8
 ERROR:  ST_VoronoiCell requires Point input

@@ -2316,6 +2316,13 @@ lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int f
 	GEOSGeometry *geos_env = NULL;
 	GEOSGeometry *geos_result;
 
+#if POSTGIS_GEOS_VERSION >= 31500
+	_Static_assert(LW_VORONOI_ONLY_EDGES == GEOS_VORONOI_ONLY_EDGES,
+		       "LW_VORONOI_ONLY_EDGES must match GEOS_VORONOI_ONLY_EDGES");
+	_Static_assert(LW_VORONOI_PRESERVE_ORDER == GEOS_VORONOI_PRESERVE_ORDER,
+		       "LW_VORONOI_PRESERVE_ORDER must match GEOS_VORONOI_PRESERVE_ORDER");
+#endif
+
 	if (num_points < 2)
 	{
 		LWCOLLECTION *empty = lwcollection_construct_empty(COLLECTIONTYPE, lwgeom_get_srid(g), 0, 0);

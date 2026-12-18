@@ -116,6 +116,17 @@ WITH pts AS (
 )
 SELECT 'window.large', count(*), count(cell), bool_and(ST_Covers(cell, pt)) FROM cells;
 
+-- Toasted/compressed large (>4KB) Polygon extent exercises PG_DETOAST_DATUM copy + pfree.
+CREATE TEMP TABLE voronoi_toast_extent (id int, pt geometry, ext geometry);
+INSERT INTO voronoi_toast_extent
+WITH buf AS (SELECT ST_Buffer('POINT(0 0)'::geometry, 20.0, 200) AS ext)
+SELECT i, ST_MakePoint((i - 1.5) * 4.0, 0.0), ext
+FROM buf, generate_series(1, 2) AS i;
+SELECT 'window.toasted_extent', count(*), count(cell),
+       bool_and(ST_MemSize(ext) > 4096 AND ST_Covers(cell, pt) AND round(ST_Area(cell)::numeric, 2) = 800.00)
+FROM (SELECT pt, ext, ST_VoronoiCell(pt, ext) OVER (ORDER BY id) AS cell FROM voronoi_toast_extent) s;
+DROP TABLE voronoi_toast_extent;
+
 -- Scalar ST_VoronoiPolygons remains unambiguous.
 SELECT 'scalar.unambiguous', ST_NumGeometries(ST_VoronoiPolygons('MULTIPOINT(0 0, 2 0)'::geometry));
 
