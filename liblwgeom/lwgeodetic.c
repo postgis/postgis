@@ -1149,7 +1149,7 @@ double
 edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEOGRAPHIC_POINT *closest)
 {
 	double d1 = 1000000000.0, d2, d3, d_nearest;
-	POINT3D n, p, k;
+	POINT3D n, p, k, es, ee;
 	GEOGRAPHIC_POINT gk = {0}, g_nearest;
 
 	/* Zero length edge, */
@@ -1159,6 +1159,15 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 			*closest = e->start;
 
 		return sphere_distance(&(e->start), gp);
+	}
+
+	geog2cart(&(e->start), &es);
+	geog2cart(&(e->end), &ee);
+	if (edge_error_if_antipodal(&es, &ee))
+	{
+		if (closest)
+			*closest = e->start;
+		return FLT_MAX;
 	}
 
 	robust_cross_product(&(e->start), &(e->end), &n);
@@ -1178,13 +1187,10 @@ edge_distance_to_point(const GEOGRAPHIC_EDGE *e, const GEOGRAPHIC_POINT *gp, GEO
 		klen = sqrt(dot_product(&k, &k));
 		if (klen > 0.0)
 		{
-			POINT3D vs, ve;
 			k.x /= klen;
 			k.y /= klen;
 			k.z /= klen;
-			geog2cart(&(e->start), &vs);
-			geog2cart(&(e->end), &ve);
-			if (point_in_cone(&vs, &ve, &k))
+			if (point_in_cone(&es, &ee, &k))
 			{
 				if (FP_IS_ZERO(pn))
 				{
@@ -1410,6 +1416,18 @@ edge_calculate_gbox_slow(const GEOGRAPHIC_EDGE *e, GBOX *gbox)
 	return LW_SUCCESS;
 }
 
+/* Raise an error and return LW_TRUE when an edge connects exact antipodes. */
+int
+edge_error_if_antipodal(const POINT3D *A1, const POINT3D *A2)
+{
+	if (FP_EQUALS(A1->x, -A2->x) && FP_EQUALS(A1->y, -A2->y) && FP_EQUALS(A1->z, -A2->z))
+	{
+		lwerror("Antipodal (180 degrees long) edge detected!");
+		return LW_TRUE;
+	}
+	return LW_FALSE;
+}
+
 /**
  * The magic function, given an edge in spherical coordinates, calculate a
  * 3D bounding box that fully contains it, taking into account the curvature
@@ -1439,11 +1457,8 @@ edge_calculate_gbox(const POINT3D *A1, const POINT3D *A2, GBOX *gbox)
 		return LW_SUCCESS;
 
 	/* Error out on antipodal edge */
-	if (FP_EQUALS(A1->x, -1 * A2->x) && FP_EQUALS(A1->y, -1 * A2->y) && FP_EQUALS(A1->z, -1 * A2->z))
-	{
-		lwerror("Antipodal (180 degrees long) edge detected!");
+	if (edge_error_if_antipodal(A1, A2))
 		return LW_FAILURE;
-	}
 
 	/* Create A3, a vector in the plane of A1/A2, orthogonal to A1  */
 	unit_normal(A1, A2, &AN);
@@ -3220,6 +3235,7 @@ double
 ptarray_length_spheroid(const POINTARRAY *pa, const SPHEROID *s)
 {
 	GEOGRAPHIC_POINT a, b;
+	POINT3D ca, cb;
 	double za = 0.0, zb = 0.0;
 	POINT4D p;
 	uint32_t i;
@@ -3237,6 +3253,7 @@ ptarray_length_spheroid(const POINTARRAY *pa, const SPHEROID *s)
 	/* Initialize first point */
 	getPoint4d_p(pa, 0, &p);
 	geographic_point_init(p.x, p.y, &a);
+	geog2cart(&a, &ca);
 	if (hasz)
 		za = p.z;
 
@@ -3246,6 +3263,9 @@ ptarray_length_spheroid(const POINTARRAY *pa, const SPHEROID *s)
 		seglength = 0.0;
 		getPoint4d_p(pa, i, &p);
 		geographic_point_init(p.x, p.y, &b);
+		geog2cart(&b, &cb);
+		if (edge_error_if_antipodal(&ca, &cb))
+			return -1.0;
 		if (hasz)
 			zb = p.z;
 
@@ -3265,6 +3285,7 @@ ptarray_length_spheroid(const POINTARRAY *pa, const SPHEROID *s)
 
 		/* B gets incremented in the next loop, so we save the value here */
 		a = b;
+		ca = cb;
 		za = zb;
 	}
 	return length;
@@ -3495,6 +3516,9 @@ edge_interaction(const POINT3D *A1, const POINT3D *A2, const POINT3D *B1, const 
 	double sA, sB, colinear_tol, tol_ang;
 	int a1_side, a2_side, b1_side, b2_side;
 	uint32_t rv = PIR_NO_INTERACT;
+
+	if (edge_error_if_antipodal(A1, A2) || edge_error_if_antipodal(B1, B2))
+		return PIR_NO_INTERACT;
 
 	/* Normals to the A-plane and B-plane */
 	unit_normal(A1, A2, &AN);

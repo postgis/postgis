@@ -854,8 +854,44 @@ FROM data;</programlisting>
 				  </question>
 
 				  <answer>
-					<para>We use great circle arcs as the "interpolation line" between two points. That means any two points are actually joined up two ways, depending on which direction you travel along the great circle. All our code assumes that the points are joined by the *shorter* of the two paths along the great circle.
-					As a consequence, shapes that have arcs of more than 180 degrees will not be correctly modelled.</para>
+					<para>A <type>geography</type> edge follows the shorter great-circle
+					arc when its endpoints have an angular separation of less than
+					180 degrees (not just a smaller longitude difference). Exact
+					antipodal (180-degree) edges have no defined route: polygon input and
+					functions such as <xref linkend="ST_Distance"/>, <xref linkend="ST_Length"/>,
+					<xref linkend="ST_Covers"/>, <xref linkend="ST_Intersects"/>,
+					<xref linkend="ST_Segmentize"/>, and <xref linkend="ST_DWithin"/> raise
+					an <quote>Antipodal (180 degrees long) edge detected!</quote> error.
+					To choose a route between antipodal endpoints
+					or to follow an arc longer than 180 degrees, add intermediate
+					vertices so that each edge spans less than 180 degrees.</para>
+					<para>Intermediate vertices fix the route of a line, not the interior
+					of a polygon: a <type>geography</type> polygon covering more than a
+					hemisphere is not modelled correctly (area and containment may
+					describe the smaller complement instead, or disagree), so split it
+					into smaller polygons.</para>
+					<para>For example, the first line below crosses the antimeridian. The second
+					follows the equator through Greenwich.</para>
+					<programlisting language="sql">SELECT ST_Covers('LINESTRING(-150 0,150 0)'::geography,
+                 'POINT(-75 0)'::geography) AS short_arc,
+       ST_Covers('LINESTRING(-150 0,0 0,150 0)'::geography,
+                 'POINT(-75 0)'::geography) AS long_arc;</programlisting>
+					<screen> short_arc | long_arc
+-----------+----------
+ f         | t</screen>
+					<para>For a rectangular map view in longitude and latitude, test
+					point coordinates against a <type>geometry</type> envelope. Casting
+					the envelope to <type>geography</type> changes its edges into arcs.
+					This example selects the point at 140°E in a view 300° wide.
+					For a view that crosses the antimeridian, split the envelope there
+					and test against either part. Comparing <code>geog::geometry</code>
+					against a <type>geometry</type> envelope requires an expression index
+					on <code>(geog::geometry)</code> to use an index scan.</para>
+					<programlisting language="sql">SELECT ST_Covers(ST_MakeEnvelope(-150, -60, 150, 60, 4326),
+                 'POINT(140 36)'::geography::geometry) AS in_view;</programlisting>
+					<screen> in_view
+---------
+ t</screen>
 				  </answer>
 				</qandaentry>
 
