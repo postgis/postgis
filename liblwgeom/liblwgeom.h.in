@@ -1840,12 +1840,13 @@ typedef struct
 } LWGML_OPTIONS;
 
 /**
- * Parse a GML 2/3 geometry fragment from a buffer of size bytes.
- * The caller owns the returned LWGEOM and frees it with lwgeom_free.
+ * Parse a GML 2/3, MARC21/XML, or UTF-8 X3D geometry fragment from a buffer of
+ * size bytes. The caller owns the returned LWGEOM and frees it with lwgeom_free.
  */
 extern LWGEOM *lwgeom_from_gml(const char *gml, size_t size);
 extern LWGEOM *lwgeom_from_gml_opts(const char *gml, size_t size, const LWGML_OPTIONS *options);
 extern LWGEOM *lwgeom_from_marc21(const char *marc21, size_t size);
+extern LWGEOM *lwgeom_from_x3d(const char *x3d, size_t size, int32_t srid);
 
 /**
  * Create an LWGEOM object from an Encoded Polyline representation

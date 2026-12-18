@@ -87,6 +87,7 @@ SA_OBJS = \
 	lwin_gml.o \
 	lwin_kml.o \
 	lwin_marc21.o \
+	lwin_x3d.o \
 	lwin_wkb.o \
 	lwin_twkb.o \
 	lwiterator.o \
