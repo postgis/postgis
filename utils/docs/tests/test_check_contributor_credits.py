@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -122,6 +124,15 @@ class ContributorCreditFixture:
 
 class ContributorCreditValidationTest(unittest.TestCase):
     def setUp(self):
+        if shutil.which("git") is None:
+            self.skipTest("contributor credit unit tests require git on PATH")
+        patcher = mock.patch.dict(
+            os.environ,
+            {k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+            clear=True,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.fixture = ContributorCreditFixture()
 
     def tearDown(self):

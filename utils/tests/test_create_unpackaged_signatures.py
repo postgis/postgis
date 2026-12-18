@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).with_name("create_unpackaged.pl")
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "create_unpackaged.pl"
 
 
 class RoutineSignatures(unittest.TestCase):

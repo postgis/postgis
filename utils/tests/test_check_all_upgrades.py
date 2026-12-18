@@ -192,7 +192,7 @@ sys.exit(0)
 
 class CheckAllUpgradesHarnessTest(unittest.TestCase):
     def setUp(self):
-        self.repo_root = Path(__file__).resolve().parents[1]
+        self.repo_root = Path(__file__).resolve().parents[2]
         self.harness = FakePostgresTools(self.repo_root)
 
     def tearDown(self):

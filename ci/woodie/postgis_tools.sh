@@ -22,4 +22,4 @@ make install
 /tmp/pgx/bin/postgis help
 /tmp/pgx/bin/shp2pgsql
 /tmp/pgx/bin/raster2pgsql
-python3 utils/test_check_all_upgrades.py
+python3 -B utils/tests/test_check_all_upgrades.py

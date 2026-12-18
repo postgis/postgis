@@ -48,7 +48,7 @@ steps:
     pull: true
     commands:
       - sh ci/test-parallel-jobs.sh
-      - python3 ci/test_macos_gate.py
+      - python3 -B -m unittest discover -s ci/tests
       - ./autogen.sh
 
   usan-clang:

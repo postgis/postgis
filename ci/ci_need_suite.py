@@ -12,10 +12,18 @@ Any ambiguity prints a RUN verdict and exits 0.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import os
-import subprocess
+from pathlib import Path
 import sys
+
+CI_DIR = Path(__file__).resolve().parent
+UTILS_DIR = CI_DIR.parent / "utils"
+for module_dir in (str(CI_DIR), str(UTILS_DIR)):
+    if module_dir not in sys.path:
+        sys.path.insert(0, module_dir)
+
+import ci_changed_paths
+import check_upgrade_surface
 
 
 CI_AND_BUILD_GLOBS = (
@@ -62,21 +70,8 @@ LOADER_GLOBS = (
     "regress/loader/**",
 )
 
-UPGRADE_GLOBS = (
-    "Version.config",
-    "spatial_ref_sys.sql",
+UPGRADE_GLOBS = check_upgrade_surface.SQL_VISIBLE_GLOBS + (
     "postgis/postgis_after_upgrade.sql",
-    "extensions/**",
-    "postgis/*.sql.in",
-    "raster/rt_pg/*.sql.in",
-    "topology/*.sql.in",
-    "topology/**/*.sql.in",
-    "sfcgal/**/*.sql.in",
-    "utils/create_upgrade.pl",
-    "utils/create_unpackaged.pl",
-    "utils/create_extension_unpackage.pl",
-    "utils/postgis_restore.pl",
-    "utils/postgis_restore.pl.in",
     "utils/check_all_upgrades.sh",
     "utils/check_cluster_upgrade.sh",
 )
@@ -92,34 +87,25 @@ NEWS_GLOBS = (
 )
 
 
-def match_any(path: str, globs: tuple[str, ...]) -> str | None:
-    for pattern in globs:
-        if fnmatch.fnmatch(path, pattern):
-            return pattern
-    return None
+match_any = check_upgrade_surface.match_any
 
 
-def changed_paths(base: str | None, head: str) -> tuple[list[str], str]:
-    cmd = ["python3", "ci/ci_changed_paths.py", "--head", head]
-    if base:
-        cmd.extend(["--base", base])
-    result = subprocess.run(
-        cmd,
-        check=False,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+def changed_paths(base: str | None, head: str) -> tuple[str, list[str]]:
+    return ci_changed_paths.resolve_changed_paths(base, head)
+
+
+def run_upgrade_surface(
+    merge_base: str,
+    paths: list[str],
+    head: str,
+    base: str | None = None,
+) -> int:
+    return check_upgrade_surface.check_upgrade_surface(
+        base=base,
+        head=head,
+        merge_base=merge_base,
+        changed_paths=paths,
     )
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or "changed path helper failed")
-    return [line for line in result.stdout.splitlines() if line], result.stdout
-
-
-def run_upgrade_surface(base: str | None, head: str) -> int:
-    cmd = ["python3", "utils/check_upgrade_surface.py", "--head", head]
-    if base:
-        cmd.extend(["--base", base])
-    return subprocess.call(cmd)
 
 
 def need_for_suite(paths: list[str], suite: str, target: str, extension: str) -> tuple[bool, str]:
@@ -187,7 +173,7 @@ def main() -> int:
         return 0
 
     try:
-        paths, _ = changed_paths(args.base, args.head)
+        merge_base, paths = changed_paths(args.base, args.head)
     except Exception as exc:
         print(f"RUN: changed-path discovery failed open: {exc}")
         return 0
@@ -202,7 +188,11 @@ def main() -> int:
         return 0
 
     if args.upgrade_surface:
-        rc = run_upgrade_surface(args.base, args.head)
+        try:
+            rc = run_upgrade_surface(merge_base, paths, args.head, args.base)
+        except Exception as exc:
+            print(f"RUN: upgrade-surface check failed open: {exc}")
+            return 0
         if rc == 78:
             return 78
         return 0
