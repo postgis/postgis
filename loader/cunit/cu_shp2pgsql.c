@@ -14,13 +14,21 @@
 #include "cu_shp2pgsql.h"
 #include "cu_tester.h"
 #include "../shp2pgsql-core.h"
+#include "liblwgeom.h"
+#include <math.h>
 #include <string.h>
 #include <locale.h>
 #include <ctype.h>
 #include <unistd.h>
 
+int GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, int force_multi);
+
 /* Test functions */
 static void test_ShpLoaderSimpleLineParts(void);
+static void test_ShpLoaderSkewedLineParts(void);
+static void test_ShpLoaderPointGeometryPaths(void);
+static void test_FindPolygonsMultipleHolesAndOrphans(void);
+static void test_ShpLoaderSimplePolygonRejectsMultipart(void);
 void test_ShpLoaderCreate(void);
 void test_ShpLoaderDestroy(void);
 void test_ShpLoaderGetSQLHeader_drop_prepare(void);
@@ -88,6 +96,12 @@ register_shp2pgsql_suite(void)
 	    (NULL ==
 	     CU_add_test(pSuite, "test_ShpLoaderRejectsInvalidFIDColumn()", test_ShpLoaderRejectsInvalidFIDColumn)) ||
 	    (!CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing)) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderSkewedLineParts()", test_ShpLoaderSkewedLineParts) ||
+	    !CU_add_test(pSuite, "test_ShpLoaderPointGeometryPaths()", test_ShpLoaderPointGeometryPaths) ||
+	    !CU_add_test(
+		pSuite, "test_FindPolygonsMultipleHolesAndOrphans()", test_FindPolygonsMultipleHolesAndOrphans) ||
+	    !CU_add_test(
+		pSuite, "test_ShpLoaderSimplePolygonRejectsMultipart()", test_ShpLoaderSimplePolygonRejectsMultipart) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderZipInput()", test_ShpLoaderZipInput) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderTopoGeometryDefaults()", test_ShpLoaderTopoGeometryDefaults) ||
@@ -153,6 +167,348 @@ test_FindPolygonsOnePointInnerRing(void)
 	free(geometry);
 	ShpLoaderDestroy(state);
 	free(config.encoding);
+}
+
+static void
+assert_hexwkb_matches_wkt(const char *hexwkb, const char *expected_wkt)
+{
+	LWGEOM *geom = lwgeom_from_hexwkb(hexwkb, LW_PARSER_CHECK_NONE);
+	char *wkt;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	wkt = lwgeom_to_wkt(geom, WKT_EXTENDED, WKT_PRECISION, NULL);
+	lwgeom_free(geom);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(wkt);
+	CU_ASSERT_STRING_EQUAL(wkt, expected_wkt);
+	lwfree(wkt);
+}
+
+static void
+test_ShpLoaderSkewedLineParts(void)
+{
+	int starts[] = {0, 2, 12};
+	double x[] = {0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21, 22};
+	double y[] = {0, 1, 2, 2, 3, 2, 3, 2, 3, 2, 3, 2, 20, 21, 20};
+	double z[] = {10, 11, 12, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23};
+	const char *expected_2d =
+	    "MULTILINESTRING((0 0,1 1),(2 2,3 3,4 2,5 3,6 2,7 3,8 2,9 3,10 2),(20 20,21 21,22 20))";
+	const char *expected_3dz =
+	    "SRID=4326;MULTILINESTRING((0 0 10,1 1 11),(2 2 12,3 3 13,4 2 14,5 3 15,6 2 16,7 3 17,8 2 18,9 3 19,10 2 20),(20 20 21,21 21 22,22 20 23))";
+	SHPObject object = {
+	    .nSHPType = SHPT_ARC,
+	    .nParts = 3,
+	    .panPartStart = starts,
+	    .nVertices = 15,
+	    .padfX = x,
+	    .padfY = y,
+	    .padfZ = z,
+	};
+
+	for (uint32_t use_wkt = 0; use_wkt <= 1; use_wkt++)
+	{
+		SHPLOADERCONFIG config = {.use_wkt = (int)use_wkt};
+		SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+		char *geometry = NULL;
+
+		CU_ASSERT_EQUAL_FATAL(GenerateLineStringGeometry(&state, &object, &geometry), SHPLOADEROK);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+		if (use_wkt)
+		{
+			CU_ASSERT_STRING_EQUAL(geometry, expected_2d);
+		}
+		else
+		{
+			assert_hexwkb_matches_wkt(geometry, expected_2d);
+		}
+		free(geometry);
+
+		geometry = NULL;
+		state.has_z = 1;
+		state.from_srid = 4326;
+		CU_ASSERT_EQUAL_FATAL(GenerateLineStringGeometry(&state, &object, &geometry), SHPLOADEROK);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+		if (use_wkt)
+		{
+			CU_ASSERT_STRING_EQUAL(geometry, expected_3dz);
+		}
+		else
+		{
+			assert_hexwkb_matches_wkt(geometry, expected_3dz);
+		}
+		free(geometry);
+	}
+}
+
+static void
+test_ShpLoaderPointGeometryPaths(void)
+{
+	double x[] = {3, 5};
+	double y[] = {4, 6};
+	double nan_coord[] = {NAN};
+	const struct {
+		int nVertices;
+		double *padfX;
+		double *padfY;
+		int force_multi;
+		const char *expected;
+	} cases[] = {
+	    {1, x, y, 0, "POINT(3 4)"},
+	    {1, x, y, 1, "MULTIPOINT(3 4)"},
+	    {2, x, y, 0, "MULTIPOINT(3 4,5 6)"},
+	    {1, nan_coord, nan_coord, 0, "POINT EMPTY"},
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		SHPObject object = {
+		    .nSHPType = SHPT_POINT,
+		    .nVertices = cases[i].nVertices,
+		    .padfX = cases[i].padfX,
+		    .padfY = cases[i].padfY,
+		};
+
+		for (uint32_t use_wkt = 0; use_wkt <= 1; use_wkt++)
+		{
+			SHPLOADERCONFIG config = {.use_wkt = (int)use_wkt};
+			SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+			char *geometry = NULL;
+
+			CU_ASSERT_EQUAL_FATAL(GeneratePointGeometry(&state, &object, &geometry, cases[i].force_multi),
+					      SHPLOADEROK);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+			if (use_wkt)
+			{
+				CU_ASSERT_STRING_EQUAL(geometry, cases[i].expected);
+			}
+			else
+			{
+				assert_hexwkb_matches_wkt(geometry, cases[i].expected);
+			}
+			free(geometry);
+		}
+	}
+}
+
+static void
+test_FindPolygonsMultipleHolesAndOrphans(void)
+{
+	/* Case 1: One outer ring with 4 disjoint holes in a specific order. */
+	int starts_holes[] = {0, 5, 10, 15, 20};
+	double x_holes[] = {
+	    0,  0,  20, 20, 0,  /* CW outer [0..20] */
+	    2,  4,  4,  2,  2,  /* CCW hole 1 */
+	    6,  8,  8,  6,  6,  /* CCW hole 2 */
+	    10, 12, 12, 10, 10, /* CCW hole 3 */
+	    14, 16, 16, 14, 14, /* CCW hole 4 */
+	};
+	double y_holes[] = {
+	    0, 20, 20, 0, 0, /* CW outer [0..20] */
+	    2, 2,  4,  4, 2, /* CCW hole 1 */
+	    2, 2,  4,  4, 2, /* CCW hole 2 */
+	    2, 2,  4,  4, 2, /* CCW hole 3 */
+	    2, 2,  4,  4, 2, /* CCW hole 4 */
+	};
+	double zeros_25[25] = {0};
+
+	/* Case 2: Nested shells: outer CW, hole CCW, island CW, island's hole CCW. */
+	int starts_nested[] = {0, 5, 10, 15};
+	double x_nested[] = {
+	    0,  0,  30, 30, 0,  /* CW outer [0..30] */
+	    2,  28, 28, 2,  2,  /* CCW hole [2..28] */
+	    6,  6,  24, 24, 6,  /* CW island [6..24] */
+	    10, 20, 20, 10, 10, /* CCW island hole [10..20] */
+	};
+	double y_nested[] = {
+	    0, 30, 30, 0, 0, 2, 2, 28, 28, 2, 6, 24, 24, 6, 6, 10, 10, 20, 20, 10,
+	};
+
+	/* Case 3: Outer CW + CCW orphan ring outside it + CCW hole inside the orphan ring. */
+	int starts_orphan[] = {0, 5, 10};
+	double x_orphan[] = {
+	    0,
+	    0,
+	    10,
+	    10,
+	    0, /* CW outer [0..10] */
+	    20,
+	    30,
+	    30,
+	    20,
+	    20, /* CCW orphan [20..30] */
+	    22,
+	    28,
+	    28,
+	    22,
+	    22, /* CCW hole inside orphan [22..28] */
+	};
+	double y_orphan[] = {
+	    0,
+	    10,
+	    10,
+	    0,
+	    0,
+	    20,
+	    20,
+	    30,
+	    30,
+	    20,
+	    22,
+	    22,
+	    28,
+	    28,
+	    22,
+	};
+
+	const struct {
+		int nParts;
+		int *panPartStart;
+		int nVertices;
+		double *padfX;
+		double *padfY;
+		int simple_geometries;
+		const char *expected;
+	} cases[] = {
+	    {5,
+	     starts_holes,
+	     25,
+	     x_holes,
+	     y_holes,
+	     0,
+	     "MULTIPOLYGON(((0 0,0 20,20 20,20 0,0 0),(2 2,4 2,4 4,2 4,2 2),(6 2,8 2,8 4,6 4,6 2),(10 2,12 2,12 4,10 4,10 2),(14 2,16 2,16 4,14 4,14 2)))"},
+	    {5,
+	     starts_holes,
+	     25,
+	     x_holes,
+	     y_holes,
+	     1,
+	     "POLYGON((0 0,0 20,20 20,20 0,0 0),(2 2,4 2,4 4,2 4,2 2),(6 2,8 2,8 4,6 4,6 2),(10 2,12 2,12 4,10 4,10 2),(14 2,16 2,16 4,14 4,14 2))"},
+	    {4,
+	     starts_nested,
+	     20,
+	     x_nested,
+	     y_nested,
+	     0,
+	     "MULTIPOLYGON(((0 0,0 30,30 30,30 0,0 0),(2 2,28 2,28 28,2 28,2 2)),((6 6,6 24,24 24,24 6,6 6),(10 10,20 10,20 20,10 20,10 10)))"},
+	    {3,
+	     starts_orphan,
+	     15,
+	     x_orphan,
+	     y_orphan,
+	     0,
+	     "MULTIPOLYGON(((0 0,0 10,10 10,10 0,0 0)),((20 20,30 20,30 30,20 30,20 20),(22 22,28 22,28 28,22 28,22 22)))"},
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		SHPObject object = {
+		    .nSHPType = SHPT_POLYGON,
+		    .nParts = cases[i].nParts,
+		    .panPartStart = cases[i].panPartStart,
+		    .nVertices = cases[i].nVertices,
+		    .padfX = cases[i].padfX,
+		    .padfY = cases[i].padfY,
+		    .padfZ = zeros_25,
+		    .padfM = zeros_25,
+		};
+
+		for (uint32_t use_wkt = 0; use_wkt <= 1; use_wkt++)
+		{
+			SHPLOADERCONFIG config = {.simple_geometries = cases[i].simple_geometries,
+						  .use_wkt = (int)use_wkt};
+			SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+			char *geometry = NULL;
+
+			CU_ASSERT_EQUAL_FATAL(GeneratePolygonGeometry(&state, &object, &geometry), SHPLOADEROK);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(geometry);
+			if (use_wkt)
+			{
+				CU_ASSERT_STRING_EQUAL(geometry, cases[i].expected);
+			}
+			else
+			{
+				assert_hexwkb_matches_wkt(geometry, cases[i].expected);
+			}
+			free(geometry);
+		}
+	}
+}
+
+static void
+test_ShpLoaderSimplePolygonRejectsMultipart(void)
+{
+	int starts[] = {0, 5};
+	double x_two_outers[] = {
+	    0,
+	    0,
+	    10,
+	    10,
+	    0,
+	    20,
+	    20,
+	    30,
+	    30,
+	    20,
+	};
+	double y_two_outers[] = {
+	    0,
+	    10,
+	    10,
+	    0,
+	    0,
+	    20,
+	    30,
+	    30,
+	    20,
+	    20,
+	};
+	double x_with_orphan[] = {
+	    0,
+	    0,
+	    10,
+	    10,
+	    0,
+	    20,
+	    30,
+	    30,
+	    20,
+	    20,
+	};
+	double y_with_orphan[] = {
+	    0,
+	    10,
+	    10,
+	    0,
+	    0,
+	    20,
+	    20,
+	    30,
+	    30,
+	    20,
+	};
+	double zeros[10] = {0};
+	double *xs[] = {x_two_outers, x_with_orphan};
+	double *ys[] = {y_two_outers, y_with_orphan};
+
+	for (uint32_t i = 0; i < sizeof(xs) / sizeof(xs[0]); i++)
+	{
+		SHPLOADERCONFIG config = {.simple_geometries = 1, .use_wkt = 1};
+		SHPLOADERSTATE state = {.config = &config, .from_srid = SRID_UNKNOWN};
+		SHPObject object = {
+		    .nSHPType = SHPT_POLYGON,
+		    .nParts = 2,
+		    .panPartStart = starts,
+		    .nVertices = 10,
+		    .padfX = xs[i],
+		    .padfY = ys[i],
+		    .padfZ = zeros,
+		    .padfM = zeros,
+		};
+		char *geometry = NULL;
+
+		CU_ASSERT_EQUAL(GeneratePolygonGeometry(&state, &object, &geometry), SHPLOADERERR);
+		CU_ASSERT_PTR_NULL(geometry);
+		CU_ASSERT_STRING_EQUAL(state.message, "We have a Multipolygon with 2 parts, can't use -S switch!");
+	}
 }
 
 void

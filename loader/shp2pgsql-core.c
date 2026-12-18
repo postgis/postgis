@@ -46,7 +46,7 @@ typedef struct struct_ring {
 	Point *list; /* list of points */
 	struct struct_ring *next;
 	int n;               /* number of points in list */
-	unsigned int linked; /* number of "next" rings */
+	struct struct_ring *tail; /* Last ring in this shell's chain. */
 } Ring;
 
 /*
@@ -352,6 +352,21 @@ escape_insert_string(char *str)
 	return result;
 }
 
+static int
+ShpLoaderWriteGeometry(SHPLOADERSTATE *state, LWGEOM *lwgeom, char **geometry)
+{
+	char *mem = state->config->use_wkt ? lwgeom_to_wkt(lwgeom, WKT_EXTENDED, WKT_PRECISION, NULL)
+					   : lwgeom_to_hexwkb_buffer(lwgeom, WKB_EXTENDED);
+	lwgeom_free(lwgeom);
+	if (!mem)
+	{
+		snprintf(state->message, SHPLOADERMSGLEN, "unable to write geometry");
+		return SHPLOADERERR;
+	}
+	*geometry = mem;
+	return SHPLOADEROK;
+}
+
 /**
  * @brief Generate an allocated geometry string for shapefile object obj using the state parameters
  * if "force_multi" is true, single points will instead be created as multipoints with a single vertice.
@@ -364,14 +379,7 @@ GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, in
 
 	POINT4D point4d;
 
-	int dims = 0;
 	int u;
-
-	char *mem;
-	size_t mem_length;
-
-	FLAGS_SET_Z(dims, state->has_z);
-	FLAGS_SET_M(dims, state->has_m);
 
 	/* POINT EMPTY encoded as POINT(NaN NaN) */
 	if (obj->nVertices == 1 && isnan(obj->padfX[0]) && isnan(obj->padfY[0]))
@@ -425,29 +433,7 @@ GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, in
 		}
 	}
 
-	if (state->config->use_wkt)
-	{
-		mem = lwgeom_to_wkt(lwgeom, WKT_EXTENDED, WKT_PRECISION, &mem_length);
-	}
-	else
-	{
-		mem = lwgeom_to_hexwkb_buffer(lwgeom, WKB_EXTENDED);
-	}
-
-	if (!mem)
-	{
-		snprintf(state->message, SHPLOADERMSGLEN, "unable to write geometry");
-		lwgeom_free(lwgeom);
-		return SHPLOADERERR;
-	}
-
-	/* Free all of the allocated items */
-	lwgeom_free(lwgeom);
-
-	/* Return the string - everything ok */
-	*geometry = mem;
-
-	return SHPLOADEROK;
+	return ShpLoaderWriteGeometry(state, lwgeom, geometry);
 }
 
 /**
@@ -460,13 +446,7 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 	LWGEOM **lwmultilinestrings;
 	LWGEOM *lwgeom = NULL;
 	POINT4D point4d;
-	int dims = 0;
 	int u, v, start_vertex, end_vertex;
-	char *mem;
-	size_t mem_length;
-
-	FLAGS_SET_Z(dims, state->has_z);
-	FLAGS_SET_M(dims, state->has_m);
 
 	if (state->config->simple_geometries == 1 && obj->nParts != 1)
 	{
@@ -489,9 +469,6 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 	/* We need an array of pointers to each of our sub-geometries */
 	for (u = 0; u < obj->nParts; u++)
 	{
-		/* Create a ptarray containing the line points */
-		POINTARRAY *pa = ptarray_construct_empty(state->has_z, state->has_m, obj->nParts);
-
 		/* Set the start/end vertices depending upon whether this is
 		a MULTILINESTRING or not */
 		if (u == obj->nParts - 1)
@@ -500,6 +477,10 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 			end_vertex = obj->panPartStart[u + 1];
 
 		start_vertex = obj->panPartStart[u];
+
+		/* Reserve space for this part's vertices. */
+		POINTARRAY *pa = ptarray_construct_empty(
+		    state->has_z, state->has_m, end_vertex > start_vertex ? end_vertex - start_vertex : 0);
 
 		for (v = start_vertex; v < end_vertex; v++)
 		{
@@ -531,24 +512,7 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 		lwfree(lwmultilinestrings);
 	}
 
-	if (!state->config->use_wkt)
-		mem = lwgeom_to_hexwkb_buffer(lwgeom, WKB_EXTENDED);
-	else
-		mem = lwgeom_to_wkt(lwgeom, WKT_EXTENDED, WKT_PRECISION, &mem_length);
-
-	if (!mem)
-	{
-		snprintf(state->message, SHPLOADERMSGLEN, "unable to write geometry");
-		return SHPLOADERERR;
-	}
-
-	/* Free all of the allocated items */
-	lwgeom_free(lwgeom);
-
-	/* Return the string - everything ok */
-	*geometry = mem;
-
-	return SHPLOADEROK;
+	return ShpLoaderWriteGeometry(state, lwgeom, geometry);
 }
 
 /**
@@ -612,6 +576,15 @@ ShpLoaderOpenShapeFieldAllocFailure(SHPLOADERSTATE *state)
 	return SHPLOADERERR;
 }
 
+static int
+ReleasePolygonArrays(Ring **Outer, int out_index, Ring **Inner, int in_index)
+{
+	/* Before linking, each completed ring belongs to exactly one array. */
+	ReleasePolygons(Outer, out_index);
+	ReleasePolygons(Inner, in_index);
+	return -1;
+}
+
 int
 FindPolygons(SHPObject *obj, Ring ***Out)
 {
@@ -659,64 +632,22 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 		/* Compute number of vertices */
 		nv = ve - vs;
 		if (nv <= 0 || (size_t)nv > SIZE_MAX / sizeof(*ring->list))
-		{
-			for (pi = 0; pi < out_index; pi++)
-			{
-				free(Outer[pi]->list);
-				free(Outer[pi]);
-			}
-			for (pi = 0; pi < in_index; pi++)
-			{
-				free(Inner[pi]->list);
-				free(Inner[pi]);
-			}
-			free(Outer);
-			free(Inner);
-			return -1;
-		}
+			return ReleasePolygonArrays(Outer, out_index, Inner, in_index);
 		size_t ring_list_size = sizeof(*ring->list) * (size_t)nv;
 
 		/* Allocate memory for a ring */
 		ring = (Ring *)malloc(sizeof(Ring));
 		if (!ring)
-		{
-			/* Free rings allocated so far (stored in Outer/Inner) */
-			for (pi = 0; pi < out_index; pi++)
-			{
-				free(Outer[pi]->list);
-				free(Outer[pi]);
-			}
-			for (pi = 0; pi < in_index; pi++)
-			{
-				free(Inner[pi]->list);
-				free(Inner[pi]);
-			}
-			free(Outer);
-			free(Inner);
-			return -1;
-		}
+			return ReleasePolygonArrays(Outer, out_index, Inner, in_index);
 		ring->list = (Point *)malloc(ring_list_size);
 		if (!ring->list)
 		{
 			free(ring);
-			/* Free rings allocated so far (stored in Outer/Inner) */
-			for (pi = 0; pi < out_index; pi++)
-			{
-				free(Outer[pi]->list);
-				free(Outer[pi]);
-			}
-			for (pi = 0; pi < in_index; pi++)
-			{
-				free(Inner[pi]->list);
-				free(Inner[pi]);
-			}
-			free(Outer);
-			free(Inner);
-			return -1;
+			return ReleasePolygonArrays(Outer, out_index, Inner, in_index);
 		}
 		ring->n = nv;
 		ring->next = NULL;
-		ring->linked = 0;
+		ring->tail = ring;
 
 		/* Iterate over ring vertices */
 		for (vi = vs; vi < ve; vi++)
@@ -782,11 +713,8 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 
 		if (outer)
 		{
-			outer->linked++;
-			while (outer->next)
-				outer = outer->next;
-
-			outer->next = inner;
+			outer->tail->next = inner;
+			outer->tail = inner;
 		}
 		else
 		{
@@ -842,21 +770,13 @@ int
 GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 {
 	Ring **Outer;
-	int polygon_total, ring_total;
+	int polygon_total;
 	int pi, vi; /* part index and vertex index */
 
 	LWGEOM **lwpolygons;
 	LWGEOM *lwgeom;
 
 	POINT4D point4d;
-
-	int dims = 0;
-
-	char *mem;
-	size_t mem_length;
-
-	FLAGS_SET_Z(dims, state->has_z);
-	FLAGS_SET_M(dims, state->has_m);
 
 	polygon_total = FindPolygons(obj, &Outer);
 
@@ -874,6 +794,7 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 			 _("We have a Multipolygon with %d parts, can't use -S switch!"),
 			 polygon_total);
 
+		ReleasePolygons(Outer, polygon_total);
 		return SHPLOADERERR;
 	}
 
@@ -891,20 +812,8 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 	{
 		LWPOLY *lwpoly = lwpoly_construct_empty(state->from_srid, state->has_z, state->has_m);
 
-		Ring *polyring;
-		int ring_index = 0;
-
-		/* Firstly count through the total number of rings in this polygon */
-		ring_total = 0;
-		polyring = Outer[pi];
-		while (polyring)
-		{
-			ring_total = ring_total + 1;
-			polyring = polyring->next;
-		}
-
 		/* Cycle through each ring within the polygon, starting with the outer */
-		polyring = Outer[pi];
+		Ring *polyring = Outer[pi];
 
 		while (polyring)
 		{
@@ -929,7 +838,6 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 			lwpoly_add_ring(lwpoly, pa);
 
 			polyring = polyring->next;
-			ring_index = ring_index + 1;
 		}
 
 		/* Generate the LWGEOM */
@@ -948,30 +856,8 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 		lwfree(lwpolygons);
 	}
 
-	if (!state->config->use_wkt)
-		mem = lwgeom_to_hexwkb_buffer(lwgeom, WKB_EXTENDED);
-	else
-		mem = lwgeom_to_wkt(lwgeom, WKT_EXTENDED, WKT_PRECISION, &mem_length);
-
-	if (!mem)
-	{
-		/* Free the linked list of rings */
-		ReleasePolygons(Outer, polygon_total);
-
-		snprintf(state->message, SHPLOADERMSGLEN, "unable to write geometry");
-		return SHPLOADERERR;
-	}
-
-	/* Free all of the allocated items */
-	lwgeom_free(lwgeom);
-
-	/* Free the linked list of rings */
 	ReleasePolygons(Outer, polygon_total);
-
-	/* Return the string - everything ok */
-	*geometry = mem;
-
-	return SHPLOADEROK;
+	return ShpLoaderWriteGeometry(state, lwgeom, geometry);
 }
 
 /*
