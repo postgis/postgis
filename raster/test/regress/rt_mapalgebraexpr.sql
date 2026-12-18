@@ -153,6 +153,53 @@ SELECT 'T12',
     '[rast.x]'
   ) AS rast;
 
+-- Constant and NULL expressions across mixed, all-NODATA, and valid-zero inputs
+WITH inputs AS (
+  SELECT
+    ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), '8BUI'::text, 5, 0) AS a,
+    ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), '8BUI'::text, 0, 0) AS b,
+    ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), '8BUI'::text, 0, NULL) AS c
+), examples AS (
+  SELECT 'mixed' AS seed, ST_SetValue(a, 1, 2, 1, 0) AS r FROM inputs
+  UNION ALL
+  SELECT 'all-NODATA' AS seed, b AS r FROM inputs
+  UNION ALL
+  SELECT 'all-NODATA-pixels' AS seed, ST_SetValue(ST_SetValue(a, 1, 1, 1, 0), 1, 2, 1, 0) AS r FROM inputs
+  UNION ALL
+  SELECT 'zero-valid' AS seed, c AS r FROM inputs
+)
+SELECT 'T13', seed, fill,
+  ST_DumpValues(ST_MapAlgebraExpr(r, 1, '8BUI', '7', fill), 1, false) AS expr_const,
+  ST_DumpValues(ST_MapAlgebraExpr(r, 1, '8BUI', '7+0*[rast]', fill), 1, false) AS expr_pixel,
+  ST_DumpValues(ST_MapAlgebra(r, 1, '8BUI', '7', fill), 1, false) AS ma_const,
+  ST_DumpValues(ST_MapAlgebra(r, 1, '8BUI', '7+0*[rast]', fill), 1, false) AS ma_pixel,
+  ST_DumpValues(ST_MapAlgebraExpr(r, 1, '8BUI', 'NULL', fill), 1, false) AS expr_null_const,
+  ST_DumpValues(ST_MapAlgebraExpr(r, 1, '8BUI', 'NULL+0*[rast]', fill), 1, false) AS expr_null_pixel
+FROM examples
+CROSS JOIN unnest(ARRAY[NULL::float8, 2, 7]) AS fill
+ORDER BY seed, fill NULLS FIRST;
+
+-- Identity expressions [rast] and [rast.val] with native and changed pixel types
+WITH inputs AS (
+  SELECT 'mixed' AS seed,
+    ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), '8BUI'::text, 5, 0), 1, 2, 1, 0) AS r
+  UNION ALL
+  SELECT 'zero-valid' AS seed,
+    ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), '8BUI'::text, 0, NULL) AS r
+), cases AS (
+  SELECT seed, ptype, expr, fill,
+    ST_MapAlgebraExpr(r, 1, ptype, expr, fill) AS out
+  FROM inputs
+  CROSS JOIN unnest(ARRAY[NULL::text, '16BSI']) AS ptype
+  CROSS JOIN unnest(ARRAY['[rast]', '[rast.val]']) AS expr
+  CROSS JOIN unnest(ARRAY[NULL::float8, 2]) AS fill
+)
+SELECT 'T14', seed, COALESCE(ptype, 'native') AS ptype, expr, fill,
+  ST_BandPixelType(out, 1) AS out_ptype,
+  ST_DumpValues(out, 1, false) AS out_vals
+FROM cases
+ORDER BY seed, ptype NULLS FIRST, expr, fill NULLS FIRST;
+
 DROP FUNCTION ST_TestRaster(ulx float8, uly float8, val float8);
 DROP FUNCTION raster_plus_twenty(pixel FLOAT, VARIADIC args TEXT[]);
 DROP FUNCTION raster_plus_arg1(pixel FLOAT, VARIADIC args TEXT[]);

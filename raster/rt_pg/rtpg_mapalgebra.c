@@ -6310,8 +6310,6 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	char *newexpr = NULL;
 	char *initexpr = NULL;
 	char *expression = NULL;
-	bool hasnodataval = false;
-	double nodataval = 0.;
 	rt_pixtype newpixeltype;
 	int skipcomputation = 0;
 	int len = 0;
@@ -6550,14 +6548,10 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	 **/
 	if (!PG_ARGISNULL(4))
 	{
-		hasnodataval = true;
-		nodataval = PG_GETARG_FLOAT8(4);
-		newinitialvalue = nodataval;
+		newinitialvalue = PG_GETARG_FLOAT8(4);
 
 		POSTGIS_RT_DEBUGF(3, "RASTER_mapAlgebraExpr: new initial value = %f", newinitialvalue);
 	}
-	else
-		hasnodataval = false;
 
 	/**
 	 * Optimization: If the raster is only filled with nodata values return
@@ -6576,44 +6570,6 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 		/* Free memory */
 		if (initexpr)
 			pfree(initexpr);
-		rt_raster_destroy(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-
-		/* Serialize created raster */
-		pgrtn = rt_raster_serialize(newrast);
-		rt_raster_destroy(newrast);
-		if (NULL == pgrtn)
-		{
-			elog(ERROR, "RASTER_mapAlgebraExpr: Could not serialize raster");
-			PG_RETURN_NULL();
-		}
-
-		SET_VARSIZE(pgrtn, pgrtn->size);
-		PG_RETURN_POINTER(pgrtn);
-	}
-
-	/**
-	 * Optimization: If expression resume to 'RAST' and hasnodataval is zero,
-	 * we can just return the band from the original raster
-	 **/
-	if (initexpr != NULL && (!strcmp(initexpr, "SELECT [rast]") || !strcmp(initexpr, "SELECT [rast.val]")) &&
-	    !hasnodataval)
-	{
-
-		POSTGIS_RT_DEBUGF(3,
-				  "RASTER_mapAlgebraExpr: Expression resumes to RAST. "
-				  "Returning raster with band %d from original raster",
-				  nband);
-
-		POSTGIS_RT_DEBUGF(
-		    4, "RASTER_mapAlgebraExpr: New raster has %d bands", rt_raster_get_num_bands(newrast));
-
-		rt_raster_copy_band(newrast, raster, nband - 1, 0);
-
-		POSTGIS_RT_DEBUGF(
-		    4, "RASTER_mapAlgebraExpr: New raster now has %d bands", rt_raster_get_num_bands(newrast));
-
-		pfree(initexpr);
 		rt_raster_destroy(raster);
 		PG_FREE_IF_COPY(pgraster, 0);
 
@@ -6683,19 +6639,14 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 
 		skipcomputation = 1;
 
-		/**
-		 * Compute the new value, set it and we will return after creating the
-		 * new raster
-		 **/
-		if (!hasnodataval)
+		/*
+		 * Only a band without a NODATA mask can return the constant fill
+		 * across the whole band; otherwise NODATA cells keep newinitialvalue
+		 * and valid cells must still be written in the loop below.
+		 */
+		if (!rt_band_get_hasnodata_flag(band))
 		{
 			newinitialvalue = newval;
-			skipcomputation = 2;
-		}
-
-		/* Return the new raster as it will be before computing pixel by pixel */
-		else if (FLT_NEQ(newval, newinitialvalue))
-		{
 			skipcomputation = 2;
 		}
 	}
@@ -6710,7 +6661,6 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	 * Optimization: If expression is NULL, or all the pixels could be set in
 	 * one step, return the initialized raster now
 	 **/
-	/*if (initexpr == NULL || skipcomputation == 2) {*/
 	if (expression == NULL || skipcomputation == 2)
 	{
 
@@ -6865,13 +6815,14 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	{
 		for (y = 0; y < height; y++)
 		{
-			bool success = rt_band_get_pixel(band, x, y, &r, NULL);
+			bool isnodata = false;
+			bool success = rt_band_get_pixel(band, x, y, &r, &isnodata);
 
-			/**
-			 * We compute a value only for the withdata value pixel since the
-			 * nodata value has already been set by the first optimization
-			 **/
-			if (success && FLT_NEQ(r, newnodatavalue))
+			/*
+			 * Use the band's NODATA flag instead of comparing against
+			 * newnodatavalue, which falls back to min_value on no-NODATA bands.
+			 */
+			if (success && !isnodata)
 			{
 				if (skipcomputation == 0)
 				{
