@@ -51,3 +51,7 @@ ERROR:  Fixed contour levels must be finite
 ERROR:  Fixed contour levels must be finite
 ERROR:  Too many triangle-level intersections
 ERROR:  Elevation interval is too small for the input elevations
+ERROR:  Elevation interval is too small for the input elevations
+ERROR:  Elevation interval is too small for the input elevations
+contour.large_base_ok|0|t|t
+contour.dbl_max_ok|0

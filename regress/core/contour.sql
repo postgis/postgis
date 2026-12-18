@@ -147,3 +147,9 @@ SELECT * FROM ST_Contour('TIN EMPTY'::geometry, fixed_levels => ARRAY['NaN'::flo
 SELECT * FROM ST_Contour('TIN EMPTY'::geometry, fixed_levels => ARRAY['Infinity'::float8]);
 SELECT * FROM ST_Contour('TIN Z (((0 0 0,4 0 10,0 4 10,0 0 0)))'::geometry, 1e-9);
 SELECT * FROM ST_Contour('TIN Z (((0 0 1e30,4 0 1.1e30,0 4 1.1e30,0 0 1e30)))'::geometry, 1);
+SELECT * FROM ST_Contour('TIN Z (((0 0 1e30,1 0 1.0000000000000002e30,0 1 1.0000000000000002e30,0 0 1e30)))'::geometry, 1, 1e30);
+SELECT * FROM ST_Contour('TIN Z (((0 0 -1.0000000000000002e30,1 0 -1e30,0 1 -1e30,0 0 -1.0000000000000002e30)))'::geometry, 1, -1e30);
+SELECT 'contour.large_base_ok', id, value = 1.0000000000000002e30::float8, ST_Equals(geom, 'LINESTRING(1 0,0 1)')
+FROM ST_Contour('TIN Z (((0 0 1e30,1 0 1.0000000000000002e30,0 1 1.0000000000000002e30,0 0 1e30)))'::geometry, 2e14, 1e30);
+SELECT 'contour.dbl_max_ok', count(*)
+FROM ST_Contour('TIN Z (((0 0 1.6e308,1 0 1.7e308,0 1 1.7e308,0 0 1.6e308)))'::geometry, 1e308);
