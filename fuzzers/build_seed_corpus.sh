@@ -63,9 +63,6 @@ python3 "$FUZZERS_DIR/build_raster_wkb_seed_corpus.py" \
     "$POSTGIS_SOURCE_DIR" \
     "$OUT/raster_wkb_fuzzer_seed_corpus.zip"
 
-cp "$OUT/wkb_roundtrip_property_fuzzer_seed_corpus.zip" \
-    "$OUT/kmeans_cluster_property_fuzzer_seed_corpus.zip"
-
 python3 "$FUZZERS_DIR/build_kmeans_seed_corpus.py" \
     "$POSTGIS_SOURCE_DIR" \
     "$OUT/kmeans_cluster_property_fuzzer_seed_corpus.zip"

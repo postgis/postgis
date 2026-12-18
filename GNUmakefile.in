@@ -65,14 +65,21 @@ endif
 
 all: postgis_revision.h
 
-clean: docs-clean clean-local
+clean: clean-local
 
 clean-local:
 
 # TODO: drop 'test' target..
 test: check
 
-check: check-unit docs-check check-lint check-spell
+check: check-unit
+
+ifeq ($(filter doc,$(SUBDIRS)),)
+clean: docs-clean
+check: docs-check
+endif
+
+check: check-lint check-spell
 
 ifeq (@SUPPORT_POSTGRESQL@,yes)
 check: check-regress

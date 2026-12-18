@@ -803,7 +803,7 @@ html-assets-install: images-install $(HTML_REF_INDEX)
 	$(INSTALL_DATA) $(HTML_REF_INDEX_JSON) $(DESTDIR)$(htmldir)/
 	$(INSTALL_DATA) $(HTML_REF_INDEX_JS) $(DESTDIR)$(htmldir)/
 
-html-assets-uninstall: images-install
+html-assets-uninstall: images-uninstall
 	rm -f $(DESTDIR)$(htmldir)/style.css
 	rm -f $(DESTDIR)$(htmldir)/example-blocks.js
 	rm -f $(DESTDIR)$(htmldir)/postgis-ref-index.json

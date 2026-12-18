@@ -100,11 +100,6 @@ if ( $VERBOSE )
 	print "Table2: \"$SCHEMA2\".\"$TABLE2\".\"$COLUMN2\"\n";
 }
 
-# Get geometry types
-
-#$TYPE1 = get_geometry_type($SCHEMA1, $TABLE1, $COLUMN1);
-#$TYPE2 = get_geometry_type($SCHEMA2, $TABLE2, $COLUMN2);
-
 # vacuum analyze table
 if ( $VACUUM )
 {
@@ -127,7 +122,6 @@ $delta = $est-$real;
 $error = $delta/$TOTROWS;
 $error = int(($error)*10000)/100;
 
-#print "      Types: $TYPE1 - $TYPE2\n";
 print "       Rows: $NROWS1 x $NROWS2 = $TOTROWS\n";
 print "  Estimated: ".$est."\n";
 print "       Real: ".$real."\n";
@@ -135,58 +129,8 @@ print "  Error: ".$error."%\n";
 
 ##################################################################
 
-sub print_extent
-{
-	local($ext) = shift;
-	local($s);
-
-	$s = $ext->{'xmin'}." ".$ext->{'ymin'}."  ";
-	$s .= $ext->{'xmax'}." ".$ext->{'ymax'};
-
-	return $s;
-}
-
-sub split_extent
-{
-	local($ext) = shift;
-	local($bps) = shift;
-
-	local($width, $height, $cell_width, $cell_height);
-	local($x,$y);
-	local(@stack);
-
-	$width = $ext->{'xmax'} - $ext->{'xmin'};
-	$height = $ext->{'ymax'} - $ext->{'ymin'};
-	$cell_width = $width / $bps;
-	$cell_height = $height / $bps;
-
-	if ($VERBOSE)
-	{
-		print "cell_w: $cell_width\n";
-		print "cell_h: $cell_height\n";
-	}
-
-	@stack = ();
-	for ($x=0; $x<$bps; $x++)
-	{
-		for($y=0; $y<$bps; $y++)
-		{
-			local(%cell);
-			$cell{'xmin'} = $ext->{'xmin'}+$x*$cell_width;
-			$cell{'ymin'} = $ext->{'ymin'}+$y*$cell_height;
-			$cell{'xmax'} = $ext->{'xmin'}+($x+1)*$cell_width;
-			$cell{'ymax'} = $ext->{'ymin'}+($y+1)*$cell_height;
-			print "cell: ".print_extent(\%cell)."\n" if ($VERBOSE);
-			push(@stack, \%cell);
-		}
-	}
-	return @stack;
-}
-
 sub test_join
 {
-	local($ext) = shift;
-
 	# Test whole extent query
 	$query = 'explain analyze select count(1) from "'.
 		$SCHEMA1.'"."'.$TABLE1.'" t1, "'.$SCHEMA2.'"."'.$TABLE2.
@@ -210,24 +154,6 @@ sub test_join
 	}
 
 	return ($est,$real);
-}
-
-sub get_geometry_type
-{
-	my $schema = shift;
-	my $table = shift;
-	my $col = shift;
-	my $query = 'select distinct geometrytype("'.$col.'") from "'.$schema.'"."'.$table.'"';
-	my $res = $conn->exec($query);
-	if ( $res->resultStatus != PGRES_TUPLES_OK )  {
-		print STDERR $conn->errorMessage;
-		exit(1);
-	}
-	if ( $res->ntuples() > 1 ) {
-		print STDERR "Mixed geometry types in \"$SCHEMA1\".\"$TABLE1\".\"$COLUMN1\"\n";
-		exit(1);
-	}
-	return $res->getvalue(0, 0);
 }
 
 sub vacuum

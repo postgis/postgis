@@ -135,58 +135,8 @@ print "  Error: ".$error."%\n";
 
 ##################################################################
 
-sub print_extent
-{
-	local($ext) = shift;
-	local($s);
-
-	$s = $ext->{'xmin'}." ".$ext->{'ymin'}."  ";
-	$s .= $ext->{'xmax'}." ".$ext->{'ymax'};
-
-	return $s;
-}
-
-sub split_extent
-{
-	local($ext) = shift;
-	local($bps) = shift;
-
-	local($width, $height, $cell_width, $cell_height);
-	local($x,$y);
-	local(@stack);
-
-	$width = $ext->{'xmax'} - $ext->{'xmin'};
-	$height = $ext->{'ymax'} - $ext->{'ymin'};
-	$cell_width = $width / $bps;
-	$cell_height = $height / $bps;
-
-	if ($VERBOSE)
-	{
-		print "cell_w: $cell_width\n";
-		print "cell_h: $cell_height\n";
-	}
-
-	@stack = ();
-	for ($x=0; $x<$bps; $x++)
-	{
-		for($y=0; $y<$bps; $y++)
-		{
-			local(%cell);
-			$cell{'xmin'} = $ext->{'xmin'}+$x*$cell_width;
-			$cell{'ymin'} = $ext->{'ymin'}+$y*$cell_height;
-			$cell{'xmax'} = $ext->{'xmin'}+($x+1)*$cell_width;
-			$cell{'ymax'} = $ext->{'ymin'}+($y+1)*$cell_height;
-			print "cell: ".print_extent(\%cell)."\n" if ($VERBOSE);
-			push(@stack, \%cell);
-		}
-	}
-	return @stack;
-}
-
 sub test_join
 {
-	local($ext) = shift;
-
 	# Test whole extent query
 	$query = 'explain analyze select * from "'.
 		$SCHEMA1.'"."'.$TABLE1.'" t1, "'.$SCHEMA2.'"."'.$TABLE2.
