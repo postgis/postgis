@@ -417,6 +417,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #6172, Upgrades by non-superusers on managed PostgreSQL no longer fail
+          on the BRIN or geometry operator catalog fixups; when superuser
+          privileges are missing, a warning reports affected BRIN indexes
+          and how a superuser can finish the fix
+          (reported by maf99; fixed by Darafei Praliaskouski)
  - #2798, GT-1335, [raster] Speed up raster2pgsql COPY output, report write
           errors, and preserve Unix filename backslashes with -F
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
