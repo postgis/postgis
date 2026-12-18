@@ -5,34 +5,26 @@ weight: 11
 geekdocHidden: false
 ---
 
-The macOS CI job is not a Woodpecker configuration gap. The current Darwin
-coverage is the GitHub Actions workflow in `.github/workflows/ci-macos.yml`,
-which runs on `macos-latest`, installs dependencies with Homebrew, builds with
-Apple clang and Darwin `make`, installs PostGIS, and runs regression tests with
-extension and dump/restore coverage.
+The GitHub Actions workflow in `.github/workflows/ci-macos.yml` remains the
+existing Darwin job. `.woodpecker/macos.yml` adds native Darwin ARM64 coverage
+on the registered Apple agent, using Homebrew dependencies, Apple clang, a
+private PostgreSQL instance, and extension and dump/restore regressions.
 
-Woodpecker jobs running on Linux cannot substitute for that lane. Containers,
-Wine, and cross-compilation do not exercise Darwin libc, the Mach-O dynamic
+Woodpecker jobs running on Linux cannot substitute for either Darwin lane.
+Containers, Wine, and cross-compilation do not exercise Darwin libc, the Mach-O dynamic
 loader, Homebrew's dependency graph, Apple clang, Darwin filesystem behavior, or
 codesign and SIP-adjacent behavior. Real macOS coverage needs macOS on Apple
 hardware.
 
-## Option 1: Keep GitHub Actions Authoritative
+## Option 1: Keep The GitHub Actions Job
 
 This is the recommended default.
 
-PostGIS keeps the current GitHub Actions macOS job as the authoritative Darwin
-signal and does not try to make Woodpecker claim full parity. The project loses
-one property: Woodpecker cannot independently prove every release and pull
-request platform from the OSGeo CI surface alone.
+The GitHub Actions macOS job and the native Woodpecker workflow provide
+independent Darwin build and regression results.
 
-If GitHub Actions is unavailable, if `macos-latest` changes underneath the
-workflow, or if GitHub changes access to macOS runners, the project loses the
-Darwin signal until the workflow is updated or another Apple runner is
-available. That does not by itself block source tarball creation, Debbie release
-jobs, Winnie jobs, or Linux/FreeBSD/ARM Woodpecker coverage, but the release
-greenlight checklist's "all bots are green" check should treat the Darwin row as
-unknown rather than green.
+If GitHub Actions is unavailable, the release checklist can still track the
+Apple Silicon build on Woodpecker.
 
 The cost is the existing GitHub Actions dependency. As of 2026-07-27, GitHub's
 published hosted-runner rates list standard macOS at `$0.062` per minute,
@@ -41,10 +33,17 @@ minute. Public-repository billing and organization quotas are GitHub account
 policy, not a PostGIS repository setting, so the operational risk is runner
 availability and image churn more than direct per-minute cost in this repo.
 
-## Option 2: Register A Hosted Apple Runner As A Woodpecker Agent
+## Option 2: Maintain The Registered Apple Woodpecker Agent
 
-This gives Woodpecker real Darwin coverage, but it creates a standing hosted
-machine to administer.
+The native Woodpecker workflow uses a registered Apple agent. Keeping this lane
+available requires maintaining that host, its Woodpecker agent, and Homebrew
+dependencies. The workflow matches `platform: darwin/arm64` and
+`osgeo-capability: macos-native`. Provision the registered Local backend with
+Apple clang, Python 3, and the Homebrew build dependencies from
+`.github/workflows/ci-macos.yml`, including PostgreSQL 18. The workflow uses
+the installed binaries directly and writes the cluster and PostGIS
+installation into job-specific directories. It needs no package installation
+or service changes during the job.
 
 Representative hosted Apple hardware prices found on 2026-07-27:
 
@@ -79,9 +78,9 @@ the purchase price:
   and macOS updates current.
 
 OSGeo already hosts buildbots, so this is not a new infrastructure category.
-The decision is whether the incremental Apple-hardware ownership and
-administration cost is worth moving the Darwin signal from GitHub Actions into
-Woodpecker.
+When evaluating dedicated project hardware against maintaining an existing
+donated agent, weigh hardware and hosting administration against keeping
+Woodpecker's Apple Silicon signal independent of GitHub Actions.
 
 ## Option 4: Virtualized macOS
 
@@ -100,19 +99,8 @@ host to run macOS as a Woodpecker substitute.
 
 ## Recommendation
 
-Keep GitHub Actions authoritative for Darwin and record the Woodpecker row as
-not coverable by configuration alone.
-
-The maintainer-disagreeable version of the reasoning is simple: Darwin coverage
-matters, but PostGIS does not currently have enough macOS-specific failure rate
-or release dependency to justify adding a permanent Apple machine and a named
-administrator. The cheapest credible hosted option is about `$100` to `$150` per
-month before maintenance time. A project-owned Mac mini lowers recurring rental
-cost but replaces it with physical hosting and administration. AWS is too
-expensive for an always-on lane. Virtualized macOS is useful only after the
-project already has Apple hardware, so it is not a way around the ownership
-decision.
-
-Revisit this decision if GitHub Actions macOS becomes unavailable for the
-project, if a recurring Darwin-only defect starts escaping releases, or if OSGeo
-accepts a named owner and budget for an Apple Woodpecker agent.
+Keep the GitHub Actions macOS job and use the Woodpecker workflow to cover
+Apple Silicon in OSGeo CI. The
+Woodpecker agent must remain registered and maintained, and fork pull-request
+pipelines must require approval before running on it. This workflow does not
+make Linux containers or virtual machines a substitute for Darwin execution.
