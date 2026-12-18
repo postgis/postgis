@@ -691,3 +691,13 @@ makepolygon-null-holes|4
 #6128|north|t
 #6128|west|f
 #6128|east|f
+#5095|t|t|t|f|t
+#5095.crossing|t|t|t|t
+#5095.disjoint|t|t|f|f
+#5095.long_existing_hit|t|t
+#5095.long_existing_miss|t|t
+#5095.long_crossing|t|t
+#5095.long_disjoint|f|f
+#5095.near_touch|t|t|t
+#5095.nearly_antipodal|t|t|t
+#5095.nearly_parallel|t|t|t

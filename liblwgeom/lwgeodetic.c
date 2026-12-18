@@ -3611,6 +3611,17 @@ edge_intersection(const GEOGRAPHIC_EDGE *e1, const GEOGRAPHIC_EDGE *e2, GEOGRAPH
 	POINT3D a1, a2, b1, b2, hit;
 	uint32_t flags;
 
+	if (geographic_point_equals(&e1->start, &e2->start) || geographic_point_equals(&e1->start, &e2->end))
+	{
+		*g = e1->start;
+		return LW_TRUE;
+	}
+	if (geographic_point_equals(&e1->end, &e2->start) || geographic_point_equals(&e1->end, &e2->end))
+	{
+		*g = e1->end;
+		return LW_TRUE;
+	}
+
 	geog2cart(&e1->start, &a1);
 	geog2cart(&e1->end, &a2);
 	geog2cart(&e2->start, &b1);
@@ -3620,12 +3631,37 @@ edge_intersection(const GEOGRAPHIC_EDGE *e1, const GEOGRAPHIC_EDGE *e2, GEOGRAPH
 	if (!flags)
 		return LW_FALSE;
 
+	if (!(flags & PIR_COLINEAR))
+	{
+		POINT3D ea, eb, vn;
+
+		/*
+		 * Use robust_cross_product() normals for the crossing point to avoid
+		 * A1 + A2 cancellation on nearly antipodal arcs, and refine near-touch
+		 * crossings that fall within FP_TOLERANCE of an endpoint plane.
+		 */
+		robust_cross_product(&e1->start, &e1->end, &ea);
+		normalize(&ea);
+		robust_cross_product(&e2->start, &e2->end, &eb);
+		normalize(&eb);
+		if ((ea.x != 0.0 || ea.y != 0.0 || ea.z != 0.0) && (eb.x != 0.0 || eb.y != 0.0 || eb.z != 0.0))
+		{
+			unit_normal(&ea, &eb, &vn);
+			if (dot_product(&vn, &vn) > 0.0)
+			{
+				if (dot_product(&vn, &hit) < 0.0)
+					vector_scale(&vn, -1);
+				if (flags == PIR_INTERSECTS ||
+				    (point_in_cone(&a1, &a2, &vn) && point_in_cone(&b1, &b2, &vn)))
+					hit = vn;
+			}
+		}
+	}
+
 	/* Use the horizontal components to retain latitude near the poles. */
 	g->lat = atan2(hit.z, hypot(hit.x, hit.y));
 	g->lon = atan2(hit.y, hit.x);
-	if ((flags & PIR_COLINEAR) && !geographic_point_equals(&e1->start, &e2->start) &&
-	    !geographic_point_equals(&e1->start, &e2->end) && !geographic_point_equals(&e1->end, &e2->start) &&
-	    !geographic_point_equals(&e1->end, &e2->end))
+	if (flags & PIR_COLINEAR)
 		return 2;
 	return LW_TRUE;
 }
