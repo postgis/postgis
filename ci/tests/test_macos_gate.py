@@ -10,7 +10,7 @@ import unittest
 
 class MacOSGateTest(unittest.TestCase):
     def test_workflow_gate(self):
-        script = Path(__file__).resolve().parent / "woodie" / "macos.sh"
+        script = Path(__file__).resolve().parents[1] / "woodie" / "macos.sh"
         with tempfile.TemporaryDirectory() as directory:
             stub_dir = Path(directory)
             gate = stub_dir / "python3"

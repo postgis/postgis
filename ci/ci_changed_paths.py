@@ -60,12 +60,20 @@ def resolve_base(explicit_base: str | None) -> str:
     raise RuntimeError("no pull-request target branch or local master ref found")
 
 
-def changed_paths(base: str, head: str) -> list[str]:
+def changed_paths_with_base(base: str, head: str) -> tuple[str, list[str]]:
     merge_base = run_git(["merge-base", base, head]).stdout.strip()
     if not merge_base:
         raise RuntimeError(f"no merge base between {base} and {head}")
     diff = run_git(["diff", "--name-only", f"{merge_base}...{head}"]).stdout
-    return [line for line in diff.splitlines() if line]
+    return merge_base, [line for line in diff.splitlines() if line]
+
+
+def resolve_changed_paths(
+    explicit_base: str | None = None,
+    head: str = "HEAD",
+) -> tuple[str, list[str]]:
+    base = resolve_base(explicit_base)
+    return changed_paths_with_base(base, head)
 
 
 def main() -> int:
@@ -80,8 +88,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        base = resolve_base(args.base)
-        paths = changed_paths(base, args.head)
+        _, paths = resolve_changed_paths(args.base, args.head)
     except Exception as exc:
         print(f"RUN: changed-path discovery failed open: {exc}", file=sys.stderr)
         return 2

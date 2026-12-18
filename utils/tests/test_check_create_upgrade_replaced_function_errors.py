@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 
-SCRIPT = Path(__file__).with_name("check_create_upgrade_replaced_function_errors.sh")
+SCRIPT = Path(__file__).resolve().parents[1] / "check_create_upgrade_replaced_function_errors.sh"
 
 
 class CreateUpgradeReplacedFunctionErrorsTest(unittest.TestCase):

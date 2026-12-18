@@ -100,6 +100,15 @@ class NewsFixture:
 
 class NewsValidationTest(unittest.TestCase):
     def setUp(self):
+        if shutil.which("git") is None:
+            self.skipTest("NEWS unit tests require git on PATH")
+        patcher = mock.patch.dict(
+            os.environ,
+            {k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+            clear=True,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.fixture = NewsFixture()
 
     def tearDown(self):

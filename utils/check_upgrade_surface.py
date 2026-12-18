@@ -16,6 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+CI_DIR = Path(__file__).resolve().parent.parent / "ci"
+
 
 SQL_VISIBLE_GLOBS = (
     "Version.config",
@@ -25,6 +27,7 @@ SQL_VISIBLE_GLOBS = (
     "raster/rt_pg/*.sql.in",
     "topology/*.sql.in",
     "topology/**/*.sql.in",
+    "sfcgal/*.sql.in",
     "sfcgal/**/*.sql.in",
     "utils/create_upgrade.pl",
     "utils/create_unpackaged.pl",
@@ -65,38 +68,11 @@ def run(args: list[str], cwd: Path | None = None, check: bool = True) -> subproc
     )
 
 
-def git(args: list[str], check: bool = True) -> str:
-    return run(["git", *args], check=check).stdout
-
-
 def match_any(path: str, globs: tuple[str, ...]) -> str | None:
     for pattern in globs:
         if fnmatch.fnmatch(path, pattern):
             return pattern
     return None
-
-
-def resolve_base(base: str | None, head: str) -> tuple[str, list[str]]:
-    cmd = ["python3", "ci/ci_changed_paths.py", "--head", head]
-    if base:
-        cmd.extend(["--base", base])
-    result = run(cmd, check=False)
-    if result.returncode != 0:
-        raise RuntimeError(result.stdout.strip() or "changed path helper failed")
-    paths = [line for line in result.stdout.splitlines() if line]
-
-    resolved_base = base
-    if not resolved_base:
-        for candidate in ("refs/ci-target/master", "upstream/master", "origin/master", "master"):
-            if run(["git", "rev-parse", "--verify", candidate], check=False).returncode == 0:
-                resolved_base = candidate
-                break
-    if not resolved_base:
-        raise RuntimeError("no base ref available for symbol comparison")
-    merge_base = git(["merge-base", resolved_base, head]).strip()
-    if not merge_base:
-        raise RuntimeError(f"no merge base between {resolved_base} and {head}")
-    return merge_base, paths
 
 
 def build_tree(ref: str, root: Path, name: str) -> Path:
@@ -211,21 +187,36 @@ def ensure_abidiff() -> str | None:
     return abidiff
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base")
-    parser.add_argument("--head", default="HEAD")
-    parser.add_argument(
-        "--work-dir",
-        default=os.environ.get("TMPDIR", ".tmp") + "/upgrade-surface",
-    )
-    args = parser.parse_args()
+def _resolve_changed_paths(base: str | None, head: str) -> tuple[str, list[str]]:
+    if str(CI_DIR) not in sys.path:
+        sys.path.insert(0, str(CI_DIR))
+    import ci_changed_paths
 
-    try:
-        merge_base, paths = resolve_base(args.base, args.head)
-    except Exception as exc:
-        print(f"RUN: upgrade-surface discovery failed open: {exc}")
+    return ci_changed_paths.resolve_changed_paths(base, head)
+
+
+def check_upgrade_surface(
+    *,
+    base: str | None = None,
+    head: str = "HEAD",
+    merge_base: str | None = None,
+    changed_paths: list[str] | None = None,
+    work_dir: Path | str | None = None,
+) -> int:
+    if merge_base is None and changed_paths is None:
+        try:
+            merge_base, paths = _resolve_changed_paths(base, head)
+        except Exception as exc:
+            print(f"RUN: upgrade-surface discovery failed open: {exc}")
+            return 0
+    elif not merge_base or changed_paths is None:
+        print(
+            "RUN: upgrade-surface discovery failed open: "
+            "pre-resolved check requires both merge_base and changed_paths"
+        )
         return 0
+    else:
+        paths = list(changed_paths)
 
     if not paths:
         print("RUN: changed-path list is empty; failing open")
@@ -241,16 +232,19 @@ def main() -> int:
         print("SKIP: no upgrade-relevant change (no SQL-visible path or module source changed)")
         return 78
 
+    if work_dir is None:
+        work_dir = os.path.join(os.environ.get("TMPDIR") or ".tmp", "upgrade-surface")
+
     try:
         # Concurrent CI steps can share both the checkout and PIDs. Allocate
         # the scratch path atomically so their Git worktrees never overlap.
-        work_dir = Path(args.work_dir).resolve()
-        work_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="run-", dir=work_dir) as scratch:
+        resolved_work_dir = Path(work_dir).resolve()
+        resolved_work_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="run-", dir=resolved_work_dir) as scratch:
             root = Path(scratch)
             try:
                 base_build = build_tree(merge_base, root, "base")
-                head_build = build_tree(args.head, root, "head")
+                head_build = build_tree(head, root, "head")
                 needs_upgrade, reason = compare_symbols(base_build, head_build)
             finally:
                 for tree in (root / "base" / "src", root / "head" / "src"):
@@ -266,6 +260,23 @@ def main() -> int:
 
     print(f"SKIP: no upgrade-relevant change ({reason})")
     return 78
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base")
+    parser.add_argument("--head", default="HEAD")
+    parser.add_argument(
+        "--work-dir",
+        default=os.path.join(os.environ.get("TMPDIR") or ".tmp", "upgrade-surface"),
+    )
+    args = parser.parse_args()
+
+    return check_upgrade_surface(
+        base=args.base,
+        head=args.head,
+        work_dir=args.work_dir,
+    )
 
 
 if __name__ == "__main__":
