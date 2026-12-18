@@ -219,6 +219,23 @@ SELECT 'overflow-midpoint', ST_Value(ST_KernelDensity(ST_MakeEmptyRaster(1, 1, -
 		8.164273952999042e+209, 7.006020282060707e+193
 	]::float8[]) AS weight), 0.5), 1, 1);
 
+-- Many near-overflow cells on a long row or column must not fall back to O(P*F).
+WITH inputs AS (
+	SELECT ST_MakeEmptyRaster(10000, 1, 0, 1, 1.0) AS row_rast,
+	       ARRAY(SELECT ROW(ST_Point(i - 0.5, 0.5), 1.6942858637676767e307::float8)::geomval
+		     FROM generate_series(1, 10000) i) AS row_pts,
+	       ST_MakeEmptyRaster(1, 5000, 0, 5000, 1.0) AS col_rast,
+	       ARRAY(SELECT ROW(ST_Point(0.5, i - 0.5), 1.6942858637676767e307::float8)::geomval
+		     FROM generate_series(1, 5000) i) AS col_pts
+), stats AS (
+	SELECT (ST_SummaryStats(ST_KernelDensity(row_rast, row_pts, 0.3))).* FROM inputs
+	UNION ALL
+	SELECT (ST_SummaryStats(ST_KernelDensity(col_rast, col_pts, 0.3))).* FROM inputs
+)
+SELECT 'many-recheck', array_agg(count ORDER BY count),
+	bool_and(min = 1.7976931348623155e308::float8 AND max = 1.7976931348623155e308::float8)
+FROM stats;
+
 SELECT ST_KernelDensity(ST_MakeEmptyRaster(1, 1, 0, 1, 1.0), ARRAY[]::geomval[], 0);
 SELECT ST_KernelDensity(ST_MakeEmptyRaster(1, 1, 0, 1, 1.0),
 	ARRAY[ROW(ST_Point(0, 0), -1)]::geomval[], 1);

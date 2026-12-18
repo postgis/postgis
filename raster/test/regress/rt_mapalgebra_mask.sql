@@ -681,6 +681,19 @@ SELECT 'st_blur_zero_sign_transpose',
 		AND encode(float8send(ST_Value(b, y, x)), 'hex') = '0000000000000000')
 FROM blurred, generate_series(1, 2) x, generate_series(1, 2) y;
 
+-- Large uniform blur across a 32768-wide band runs in linear time.
+WITH input AS (
+	SELECT ST_SetValue(ST_SetValue(
+		ST_AddBand(ST_MakeEmptyRaster(32768, 1, 0, 0, 1), 1, '1BB', 1, NULL),
+		1, 1, 0), 32768, 1, 0) AS rast
+), blurred AS (
+	SELECT ST_Blur(rast, 1e200) AS rast FROM input
+)
+SELECT 'st_blur_wide_uniform',
+	abs(ST_Value(rast, 1, 1) - 32766.0 / 32768.0) < 1e-14,
+	ST_Value(rast, 1, 1) = ST_Value(rast, 32768, 1)
+FROM blurred;
+
 SELECT ST_Blur(ST_MakeEmptyRaster(65535, 1, 0, 0, 1, -1, 0, 0, 0), 1e200);
 SELECT ST_Blur(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), 0.0);
 SELECT ST_Blur(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), -1.0);

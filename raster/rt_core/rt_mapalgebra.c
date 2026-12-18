@@ -2680,6 +2680,49 @@ _rt_convolve_1d(const double *in_val,
 	uint16_t line_len = along_x ? width : height;
 	size_t step = along_x ? 1U : width;
 
+	/* When a uniform kernel covers the whole line, every output pixel gets the same sum
+	 * (left-to-right addition differs slightly in rounding order from center-out). */
+	if (radius >= line_len - 1U)
+	{
+		double k0 = kernel[0];
+		bool uniform = true;
+		for (uint16_t i = 1; i < klen; i++)
+		{
+			if (kernel[i] != k0)
+			{
+				uniform = false;
+				break;
+			}
+		}
+		if (uniform)
+		{
+			for (uint16_t outer = 0; outer < outer_len; outer++)
+			{
+				size_t line_offset = along_x ? (size_t)outer * width : outer;
+				double vsum = 0.0, wsum = 0.0;
+
+				LW_ON_INTERRUPT(return false);
+				for (uint16_t p = 0; p < line_len; p++)
+				{
+					size_t src = line_offset + (size_t)p * step;
+					if ((p & 4095U) == 0)
+						LW_ON_INTERRUPT(return false);
+					vsum += in_val[src] * k0;
+					if (in_w)
+						wsum += in_w[src] * k0;
+				}
+				for (uint16_t p = 0; p < line_len; p++)
+				{
+					size_t dst = line_offset + (size_t)p * step;
+					out_val[dst] = vsum;
+					if (out_w)
+						out_w[dst] = wsum;
+				}
+			}
+			return true;
+		}
+	}
+
 	for (uint16_t outer = 0; outer < outer_len; outer++)
 	{
 		size_t line_offset = along_x ? (size_t)outer * width : outer;
@@ -2700,6 +2743,9 @@ _rt_convolve_1d(const double *in_val,
 			for (uint16_t d = 1; d <= max_d; d++)
 			{
 				size_t off = (size_t)d * step;
+
+				if ((d & 4095U) == 0)
+					LW_ON_INTERRUPT(return false);
 
 				vsum += ((p >= d) ? in_val[dst - off] * kernel[radius - d] : 0.0) +
 					((p + d < line_len) ? in_val[dst + off] * kernel[radius + d] : 0.0);

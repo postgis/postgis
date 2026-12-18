@@ -3512,18 +3512,75 @@ kde_above_pi_multiple(Datum numerator, Datum factor, Datum pi_low, Datum pi_high
 		kde_refine_pi_comparison(numerator, factor));
 }
 
+typedef struct {
+	double x, y, weight;
+	uint16_t xmin, xmax, ymin, ymax;
+} kde_obs;
+
+static inline bool
+kde_needs_recheck(double value)
+{ return value < 0 || value > KDE_PEAK_DENSITY; }
+
+static int
+kde_obs_cmp_ymin(const void *a, const void *b)
+{
+	const kde_obs *oa = a, *ob = b;
+	return (oa->ymin > ob->ymin) - (oa->ymin < ob->ymin);
+}
+
+static int
+kde_obs_ptr_cmp_xmin(const void *a, const void *b)
+{
+	const kde_obs *const *oa = a, *const *ob = b;
+	return ((*oa)->xmin > (*ob)->xmin) - ((*oa)->xmin < (*ob)->xmin);
+}
+
+static void
+kde_point_bounds(const POINT4D *point,
+		 const double *gt,
+		 int grid_exponent,
+		 const double *inverse,
+		 double rx,
+		 double ry,
+		 double grid_error_x,
+		 double grid_error_y,
+		 bool have_inverse,
+		 int width,
+		 int height,
+		 int *xmin,
+		 int *xmax,
+		 int *ymin,
+		 int *ymax)
+{
+	*xmin = 0;
+	*xmax = width;
+	*ymin = 0;
+	*ymax = height;
+	if (have_inverse)
+	{
+		double px = scalbn(point->x - gt[0], -grid_exponent);
+		double py = scalbn(point->y - gt[3], -grid_exponent);
+		kde_bounds(inverse[1] * px, inverse[2] * py, rx, grid_error_x, width, xmin, xmax);
+		kde_bounds(inverse[4] * px, inverse[5] * py, ry, grid_error_y, height, ymin, ymax);
+	}
+}
+
 /* At either end of float8, sum the exact dyadic numerators before
  * applying the common bandwidth and pi. */
 static double
-kde_recheck_density(ArrayType *points, int srid, const double *gt, int x, int y, double radius, bool underflow)
+kde_recheck_density(const kde_obs *const *obs,
+		    uint32_t nobs,
+		    const double *gt,
+		    int x,
+		    int y,
+		    double radius,
+		    bool underflow)
 {
 	MemoryContext work =
 	    AllocSetContextCreate(CurrentMemoryContext, "Kernel density exact sum", ALLOCSET_SMALL_SIZES);
 	MemoryContext previous = MemoryContextSwitchTo(work);
 	MemoryContext scratch = AllocSetContextCreate(work, "Kernel density observation", ALLOCSET_SMALL_SIZES);
-	ArrayIterator iterator = array_create_iterator(points, 0, NULL);
-	POINT4D point;
-	double weight, result;
+	double result;
 	Datum h = kde_numeric_double(radius);
 	Datum h2 = DirectFunctionCall2(numeric_mul, h, h);
 	Datum h4 = DirectFunctionCall2(numeric_mul, h2, h2);
@@ -3543,17 +3600,21 @@ kde_recheck_density(ArrayType *points, int srid, const double *gt, int x, int y,
 	Datum zero = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
 	Datum sum = DirectFunctionCall1(int8_numeric, Int64GetDatum(0));
 
-	while (true)
+	for (uint32_t i = 0; i < nobs; i++)
 	{
+		POINT4D point = {0};
 		Datum remainder;
+		if ((i & 255U) == 0)
+			CHECK_FOR_INTERRUPTS();
+		point.x = obs[i]->x;
+		point.y = obs[i]->y;
 		MemoryContextSwitchTo(scratch);
-		if (!kde_next_observation(iterator, srid, &point, &weight))
-			break;
 		remainder = kde_numeric_remainder(gt, &point, x, y, h2);
 		if (DatumGetInt32(DirectFunctionCall2(numeric_cmp, remainder, zero)) > 0)
 		{
 			Datum squared = DirectFunctionCall2(numeric_mul, remainder, remainder);
-			Datum contribution = DirectFunctionCall2(numeric_mul, squared, kde_numeric_double(weight));
+			Datum contribution =
+			    DirectFunctionCall2(numeric_mul, squared, kde_numeric_double(obs[i]->weight));
 			Datum previous_sum = sum;
 			MemoryContextSwitchTo(work);
 			sum = DirectFunctionCall2(numeric_add, sum, contribution);
@@ -3562,7 +3623,6 @@ kde_recheck_density(ArrayType *points, int srid, const double *gt, int x, int y,
 		MemoryContextReset(scratch);
 	}
 	MemoryContextSwitchTo(work);
-	array_free_iterator(iterator);
 	sum = DirectFunctionCall2(numeric_mul, sum, DirectFunctionCall1(int8_numeric, Int64GetDatum(3)));
 	if (underflow)
 	{
@@ -3593,6 +3653,153 @@ kde_recheck_density(ArrayType *points, int srid, const double *gt, int x, int y,
 	MemoryContextSwitchTo(previous);
 	MemoryContextDelete(work);
 	return result;
+}
+
+/* Sweep active observations by row and column so each flagged cell only
+ * checks points whose bounding boxes actually cover it, keeping memory flat. */
+static void
+kde_recheck_pixels(ArrayType *points,
+		   int srid,
+		   const double *gt,
+		   int grid_exponent,
+		   const double *inverse,
+		   double rx,
+		   double ry,
+		   double grid_error_x,
+		   double grid_error_y,
+		   bool have_inverse,
+		   int width,
+		   int height,
+		   double radius,
+		   double midpoint,
+		   double tolerance,
+		   double *pixels)
+{
+	int first_row = height, last_row = -1;
+	uint32_t cap = 64, nobs = 0, nyactive = 0, next_obs = 0;
+	kde_obs *obs;
+	const kde_obs **y_active, **x_active;
+	ArrayIterator iterator;
+	POINT4D point;
+	double weight;
+	bool y_dirty = false;
+
+	for (int y = 0; y < height; y++)
+	{
+		double *row = pixels + (size_t)y * width;
+		CHECK_FOR_INTERRUPTS();
+		for (int x = 0; x < width; x++)
+		{
+			if (row[x] < 0)
+			{
+				double scaled = -row[x];
+				if (fabs(scaled - midpoint) > tolerance)
+				{
+					row[x] = scalbn(scaled, -KDE_SMALL_SHIFT);
+					continue;
+				}
+			}
+			else if (!(row[x] > KDE_PEAK_DENSITY))
+				continue;
+			if (y < first_row)
+				first_row = y;
+			last_row = y;
+		}
+	}
+	if (last_row < first_row)
+		return;
+
+	obs = palloc(sizeof(*obs) * cap);
+	iterator = array_create_iterator(points, 0, NULL);
+	while (kde_next_observation(iterator, srid, &point, &weight))
+	{
+		int xmin, xmax, ymin, ymax;
+		kde_point_bounds(&point,
+				 gt,
+				 grid_exponent,
+				 inverse,
+				 rx,
+				 ry,
+				 grid_error_x,
+				 grid_error_y,
+				 have_inverse,
+				 width,
+				 height,
+				 &xmin,
+				 &xmax,
+				 &ymin,
+				 &ymax);
+		if (xmin >= xmax || ymin >= ymax || ymax <= first_row || ymin > last_row)
+			continue;
+		if (nobs == cap)
+		{
+			uint32_t max_cap = MaxAllocSize / sizeof(*obs);
+			if (cap >= max_cap)
+				elog(ERROR, "ST_KernelDensity: too many observations");
+			cap = cap <= max_cap / 2U ? cap * 2U : max_cap;
+			obs = repalloc(obs, sizeof(*obs) * cap);
+		}
+		obs[nobs++] =
+		    (kde_obs){point.x, point.y, weight, (uint16_t)xmin, (uint16_t)xmax, (uint16_t)ymin, (uint16_t)ymax};
+	}
+	array_free_iterator(iterator);
+	if (nobs > 1U)
+		qsort(obs, nobs, sizeof(*obs), kde_obs_cmp_ymin);
+
+	y_active = nobs ? palloc(sizeof(*y_active) * nobs) : NULL;
+	x_active = nobs ? palloc(sizeof(*x_active) * nobs) : NULL;
+	for (int y = first_row; y <= last_row; y++)
+	{
+		double *row = pixels + (size_t)y * width;
+		uint32_t keep = 0, nxactive = 0, next_y = 0;
+		bool has_flagged = false;
+
+		CHECK_FOR_INTERRUPTS();
+		for (uint32_t i = 0; i < nyactive; i++)
+			if (y_active[i]->ymax > y)
+				y_active[keep++] = y_active[i];
+		nyactive = keep;
+		while (next_obs < nobs && obs[next_obs].ymin <= y)
+		{
+			if (obs[next_obs].ymax > y)
+			{
+				y_active[nyactive++] = &obs[next_obs];
+				y_dirty = true;
+			}
+			next_obs++;
+		}
+		for (int x = 0; x < width && !has_flagged; x++)
+			has_flagged = kde_needs_recheck(row[x]);
+		if (!has_flagged)
+			continue;
+		if (y_dirty && nyactive > 1U)
+		{
+			qsort(y_active, nyactive, sizeof(*y_active), kde_obs_ptr_cmp_xmin);
+			y_dirty = false;
+		}
+		for (int x = 0; x < width; x++)
+		{
+			uint32_t xkeep = 0;
+			if (!kde_needs_recheck(row[x]))
+				continue;
+			for (uint32_t i = 0; i < nxactive; i++)
+				if (x_active[i]->xmax > x)
+					x_active[xkeep++] = x_active[i];
+			nxactive = xkeep;
+			while (next_y < nyactive && y_active[next_y]->xmin <= x)
+			{
+				if (y_active[next_y]->xmax > x)
+					x_active[nxactive++] = y_active[next_y];
+				next_y++;
+			}
+			row[x] = kde_recheck_density(x_active, nxactive, gt, x, y, radius, row[x] < 0);
+		}
+	}
+	if (x_active)
+		pfree(x_active);
+	if (y_active)
+		pfree(y_active);
+	pfree(obs);
 }
 
 static inline void
@@ -3727,13 +3934,21 @@ RASTER_kernelDensity(PG_FUNCTION_ARGS)
 		int xmin = 0, xmax = width, ymin = 0, ymax = height, pivot;
 		int scale_exponent = 0;
 
-		if (have_inverse)
-		{
-			double px = scalbn(point.x - gt[0], -grid_exponent);
-			double py = scalbn(point.y - gt[3], -grid_exponent);
-			kde_bounds(inverse[1] * px, inverse[2] * py, rx, grid_error_x, width, &xmin, &xmax);
-			kde_bounds(inverse[4] * px, inverse[5] * py, ry, grid_error_y, height, &ymin, &ymax);
-		}
+		kde_point_bounds(&point,
+				 gt,
+				 grid_exponent,
+				 inverse,
+				 rx,
+				 ry,
+				 grid_error_x,
+				 grid_error_y,
+				 have_inverse,
+				 width,
+				 height,
+				 &xmin,
+				 &xmax,
+				 &ymin,
+				 &ymax);
 		if (xmin >= xmax || ymin >= ymax)
 			continue;
 
@@ -3916,23 +4131,22 @@ RASTER_kernelDensity(PG_FUNCTION_ARGS)
 		 * roundoff units for the taper and its square. Add one
 		 * binary64 epsilon per observation for the scaled sum. */
 		double tolerance = midpoint * (0x1p-38 + observations * DBL_EPSILON);
-		for (int y = 0; y < height; y++)
-		{
-			double *row = pixels + (size_t)y * width;
-			CHECK_FOR_INTERRUPTS();
-			for (int x = 0; x < width; x++)
-			{
-				if (row[x] < 0)
-				{
-					double scaled = -row[x];
-					row[x] = fabs(scaled - midpoint) <= tolerance
-						     ? kde_recheck_density(points, srid, gt, x, y, radius, true)
-						     : scalbn(scaled, -KDE_SMALL_SHIFT);
-				}
-				else if (row[x] > KDE_PEAK_DENSITY)
-					row[x] = kde_recheck_density(points, srid, gt, x, y, radius, false);
-			}
-		}
+		kde_recheck_pixels(points,
+				   srid,
+				   gt,
+				   grid_exponent,
+				   inverse,
+				   rx,
+				   ry,
+				   grid_error_x,
+				   grid_error_y,
+				   have_inverse,
+				   width,
+				   height,
+				   radius,
+				   midpoint,
+				   tolerance,
+				   pixels);
 	}
 	if (columns)
 		pfree(columns);
