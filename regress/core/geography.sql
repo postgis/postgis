@@ -405,3 +405,137 @@ SELECT '#5895.county', round(ST_Distance(
     40.98603, -106.19494 40.986936, -106.195372 40.989938)))',
   geography 'POINT(-3.35196 10.18321)'
 )::numeric, 3);
+
+-- #6173: geography && and GiST index scans at antimeridian and poles
+SELECT '#6173.antimeridian',
+  'POINT(-180 0)'::geography && 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography,
+  'POINT(10 0)'::geography && 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography,
+  'POINT(180 0)'::geography && 'POLYGON((-180 -10,-140 -10,-140 10,-180 10,-180 -10))'::geography,
+  ST_Covers('POLYGON((-180 -10,-140 -10,-140 10,-180 10,-180 -10))'::geography, 'POINT(180 0)'::geography);
+SELECT '#6173.north_pole',
+  'POINT(0 90)'::geography && 'POLYGON((90 80,90 90,100 80,90 80))'::geography,
+  'POINT(0 -90)'::geography && 'POLYGON((90 80,90 90,100 80,90 80))'::geography;
+SELECT '#6173.south_pole',
+  'POINT(0 -90)'::geography && 'POLYGON((90 -80,90 -90,100 -80,90 -80))'::geography,
+  'POINT(0 90)'::geography && 'POLYGON((90 -80,90 -90,100 -80,90 -80))'::geography;
+
+CREATE TEMP TABLE pts_6173 (id int, geog geography(Point, 4326));
+INSERT INTO pts_6173 VALUES
+  (1, 'POINT(-180 0)'),
+  (2, 'POINT(180 0)'),
+  (3, 'POINT(170 0)'),
+  (4, 'POINT(10 0)');
+CREATE INDEX pts_6173_geog_gist ON pts_6173 USING gist (geog);
+ANALYZE pts_6173;
+
+SET enable_seqscan = off;
+SELECT '#6173.gist_intersects', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography);
+SELECT '#6173.gist_dwithin', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_DWithin(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, 0);
+SELECT '#6173.gist_covers', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Covers('POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, geog);
+
+DROP INDEX pts_6173_geog_gist;
+CREATE INDEX pts_6173_geog_spgist ON pts_6173 USING spgist (geog);
+ANALYZE pts_6173;
+SELECT '#6173.spgist_overlaps', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE geog && 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography;
+SELECT '#6173.spgist_intersects', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography);
+
+DROP INDEX pts_6173_geog_spgist;
+CREATE INDEX pts_6173_geog_brin ON pts_6173 USING brin (geog);
+ANALYZE pts_6173;
+SELECT '#6173.brin_overlaps', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE geog && 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography;
+SELECT '#6173.brin_intersects', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography);
+DROP INDEX pts_6173_geog_brin;
+RESET enable_seqscan;
+
+SET enable_indexscan = off;
+SET enable_bitmapscan = off;
+SELECT '#6173.seq_intersects', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography);
+SELECT '#6173.seq_dwithin', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_DWithin(geog, 'POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, 0);
+SELECT '#6173.seq_covers', array_agg(id ORDER BY id)
+  FROM pts_6173
+  WHERE ST_Covers('POLYGON((140 -10,180 -10,180 10,140 10,140 -10))'::geography, geog);
+RESET enable_indexscan;
+RESET enable_bitmapscan;
+DROP TABLE pts_6173;
+
+-- #6173: polar GiST / SP-GiST / BRIN index scans vs sequential scan (including ST_Covers)
+CREATE TEMP TABLE pole_pts_6173 (id int, geog geography(Point, 4326));
+INSERT INTO pole_pts_6173 VALUES
+  (1, 'POINT(0 90)'),
+  (2, 'POINT(90 90)'),
+  (3, 'POINT(92 85)'),
+  (4, 'POINT(0 -90)');
+CREATE INDEX pole_pts_6173_gist ON pole_pts_6173 USING gist (geog);
+ANALYZE pole_pts_6173;
+
+SET enable_seqscan = off;
+SELECT '#6173.pole_gist_overlaps', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE geog && 'POLYGON((90 80,90 90,100 80,90 80))'::geography;
+SELECT '#6173.pole_gist_intersects', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((90 80,90 90,100 80,90 80))'::geography);
+SELECT '#6173.pole_gist_dwithin', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_DWithin(geog, 'POLYGON((90 80,90 90,100 80,90 80))'::geography, 0);
+SELECT '#6173.pole_gist_covers', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Covers('POLYGON((90 80,90 90,100 80,90 80))'::geography, geog);
+
+DROP INDEX pole_pts_6173_gist;
+CREATE INDEX pole_pts_6173_spgist ON pole_pts_6173 USING spgist (geog);
+ANALYZE pole_pts_6173;
+SELECT '#6173.pole_spgist_overlaps', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE geog && 'POLYGON((90 80,90 90,100 80,90 80))'::geography;
+SELECT '#6173.pole_spgist_intersects', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((90 80,90 90,100 80,90 80))'::geography);
+SELECT '#6173.pole_spgist_covers', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Covers('POLYGON((90 80,90 90,100 80,90 80))'::geography, geog);
+
+DROP INDEX pole_pts_6173_spgist;
+CREATE INDEX pole_pts_6173_brin ON pole_pts_6173 USING brin (geog);
+ANALYZE pole_pts_6173;
+SELECT '#6173.pole_brin_overlaps', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE geog && 'POLYGON((90 80,90 90,100 80,90 80))'::geography;
+SELECT '#6173.pole_brin_intersects', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((90 80,90 90,100 80,90 80))'::geography);
+SELECT '#6173.pole_brin_covers', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Covers('POLYGON((90 80,90 90,100 80,90 80))'::geography, geog);
+DROP INDEX pole_pts_6173_brin;
+RESET enable_seqscan;
+
+SET enable_indexscan = off;
+SET enable_bitmapscan = off;
+SELECT '#6173.pole_seq_intersects', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Intersects(geog, 'POLYGON((90 80,90 90,100 80,90 80))'::geography);
+SELECT '#6173.pole_seq_covers', array_agg(id ORDER BY id)
+  FROM pole_pts_6173
+  WHERE ST_Covers('POLYGON((90 80,90 90,100 80,90 80))'::geography, geog);
+RESET enable_indexscan;
+RESET enable_bitmapscan;
+DROP TABLE pole_pts_6173;
