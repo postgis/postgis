@@ -2001,9 +2001,6 @@ GEOS2POSTGIS(GEOSGeom geom, uint8_t want3d)
 
 	POSTGIS_DEBUGF(4, "%s: GEOS2LWGEOM returned a %s", __func__, lwgeom_summary(lwgeom, 0));
 
-	if (lwgeom_needs_bbox(lwgeom))
-		lwgeom_add_bbox(lwgeom);
-
 	result = geometry_serialize(lwgeom);
 	lwgeom_free(lwgeom);
 

@@ -39,7 +39,6 @@ typedef struct CollectionBuildState
 	Datum data[CollectionBuildStateDataSize];
 	bool dataIsNull[CollectionBuildStateDataSize];
 	Oid geomOid;
-	float8 gridSize;
 } CollectionBuildState;
 
 

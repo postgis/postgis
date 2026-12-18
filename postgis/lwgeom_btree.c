@@ -21,9 +21,9 @@
  * Copyright (C) 2010 Olivier Courtin <olivier.courtin@oslandia.com>
  * Copyright (C) 2010 Mark Cave-Ayland <mark.cave-ayland@siriusit.co.uk>
  * Copyright (C) 2009-2011 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include "postgres.h"
 #include "fmgr.h"
@@ -47,83 +47,82 @@ Datum lwgeom_neq(PG_FUNCTION_ARGS);
 Datum lwgeom_ge(PG_FUNCTION_ARGS);
 Datum lwgeom_gt(PG_FUNCTION_ARGS);
 Datum lwgeom_cmp(PG_FUNCTION_ARGS);
+Datum geography_lt(PG_FUNCTION_ARGS);
+Datum geography_le(PG_FUNCTION_ARGS);
+Datum geography_eq(PG_FUNCTION_ARGS);
+Datum geography_ge(PG_FUNCTION_ARGS);
+Datum geography_gt(PG_FUNCTION_ARGS);
+Datum geography_cmp(PG_FUNCTION_ARGS);
 
-PG_FUNCTION_INFO_V1(lwgeom_lt);
-Datum lwgeom_lt(PG_FUNCTION_ARGS)
+static inline int
+gserialized_btree_cmp(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
 	int cmp = gserialized_cmp(g1, g2);
 	PG_FREE_IF_COPY(g1, 0);
 	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp < 0);
+	return cmp;
 }
+
+PG_FUNCTION_INFO_V1(lwgeom_lt);
+Datum
+lwgeom_lt(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) < 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_le);
 Datum lwgeom_le(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int cmp = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp <= 0);
-}
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) <= 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_eq);
 Datum lwgeom_eq(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int cmp = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp == 0);
-}
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) == 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_neq);
 Datum lwgeom_neq(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int cmp = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp != 0);
-}
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) != 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_ge);
 Datum lwgeom_ge(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int cmp = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp >= 0);
-}
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) >= 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_gt);
 Datum lwgeom_gt(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int cmp = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_BOOL(cmp > 0);
-}
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) > 0); }
 
 PG_FUNCTION_INFO_V1(lwgeom_cmp);
 Datum lwgeom_cmp(PG_FUNCTION_ARGS)
-{
-	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
-	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
-	int ret = gserialized_cmp(g1, g2);
-	PG_FREE_IF_COPY(g1, 0);
-	PG_FREE_IF_COPY(g2, 1);
-	PG_RETURN_INT32(ret);
-}
+{ PG_RETURN_INT32(gserialized_btree_cmp(fcinfo)); }
+
+PG_FUNCTION_INFO_V1(geography_lt);
+Datum
+geography_lt(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) < 0); }
+
+PG_FUNCTION_INFO_V1(geography_le);
+Datum
+geography_le(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) <= 0); }
+
+PG_FUNCTION_INFO_V1(geography_eq);
+Datum
+geography_eq(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) == 0); }
+
+PG_FUNCTION_INFO_V1(geography_ge);
+Datum
+geography_ge(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) >= 0); }
+
+PG_FUNCTION_INFO_V1(geography_gt);
+Datum
+geography_gt(PG_FUNCTION_ARGS)
+{ PG_RETURN_BOOL(gserialized_btree_cmp(fcinfo) > 0); }
+
+PG_FUNCTION_INFO_V1(geography_cmp);
+Datum
+geography_cmp(PG_FUNCTION_ARGS)
+{ PG_RETURN_INT32(gserialized_btree_cmp(fcinfo)); }
 
 PG_FUNCTION_INFO_V1(lwgeom_hash);
 Datum lwgeom_hash(PG_FUNCTION_ARGS)

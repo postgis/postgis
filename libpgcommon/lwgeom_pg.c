@@ -361,13 +361,6 @@ pg_parser_errhint(LWGEOM_PARSER_RESULT *lwg_parser_result)
 	}
 }
 
-void
-pg_unparser_errhint(LWGEOM_UNPARSER_RESULT *lwg_unparser_result)
-{
-	/* For the unparser simply output the error message without any associated HINT */
-	elog(ERROR, "%s", lwg_unparser_result->message);
-}
-
 static void *
 pg_alloc(size_t size)
 {
@@ -498,14 +491,10 @@ pg_install_lwgeom_handlers(void)
 GSERIALIZED *
 geography_serialize(LWGEOM *lwgeom)
 {
-	size_t ret_size;
-	GSERIALIZED *g;
 	/** force to geodetic in case it's not **/
 	lwgeom_set_geodetic(lwgeom, true);
 
-	g = gserialized_from_lwgeom(lwgeom, &ret_size);
-	SET_VARSIZE(g, ret_size);
-	return g;
+	return geometry_serialize(lwgeom);
 }
 
 /**
@@ -521,6 +510,23 @@ geometry_serialize(LWGEOM *lwgeom)
 	g = gserialized_from_lwgeom(lwgeom, &ret_size);
 	SET_VARSIZE(g, ret_size);
 	return g;
+}
+
+/*
+ * Comparator for qsort.
+ * We don't need to use the floating point macros in here, because this
+ * is only going to be used in a place to affect the performance
+ * of the index, not the correctness.
+ */
+int
+pgis_compare_doubles(const void *a, const void *b)
+{
+	double x = *(const double *)a;
+	double y = *(const double *)b;
+
+	if (x == y)
+		return 0;
+	return (x > y) ? 1 : -1;
 }
 
 void

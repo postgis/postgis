@@ -166,3 +166,39 @@ SELECT ST_MakePolygon(
 SELECT ST_MakePolygon(
   'CIRCULARSTRING M (0 0 0, 1 1 0, 2 0 0, 1 -1 0, 0 0 0)'::geometry,
   ARRAY['CIRCULARSTRING Z (1 1 7, 2 2 7, 3 1 7, 2 0 7, 1 1 7)'::geometry]);
+
+-- Ordered, empty, all-NULL, zero-row, and toasted aggregate inputs for ST_Collect / ST_MakeLine
+SELECT 'agg_zero',
+  ST_Collect(g) IS NULL,
+  ST_MakeLine(g) IS NULL
+FROM (SELECT NULL::geometry AS g WHERE false) q;
+
+SELECT 'agg_all_null',
+  ST_Collect(g) IS NULL,
+  ST_MakeLine(g) IS NULL
+FROM (VALUES (NULL::geometry), (NULL::geometry)) q(g);
+
+SELECT 'agg_mixed_ordered',
+  ST_AsEWKT(ST_Collect(g ORDER BY id)),
+  ST_AsEWKT(ST_MakeLine(g ORDER BY id))
+FROM (VALUES
+  (3, 'SRID=4326;POINT(2 3)'::geometry),
+  (1, 'SRID=4326;POINT(0 1)'::geometry),
+  (2, NULL::geometry),
+  (4, 'SRID=4326;POINT EMPTY'::geometry)
+) AS q(id, g);
+
+CREATE TEMP TABLE ctors_toasted (id int, g geometry);
+ALTER TABLE ctors_toasted ALTER COLUMN g SET STORAGE EXTERNAL;
+INSERT INTO ctors_toasted
+SELECT i, ST_MakeLine(ST_MakePoint(i, j) ORDER BY j)
+FROM generate_series(1, 3) i, generate_series(1, 300) j
+GROUP BY i;
+
+SELECT 'agg_toasted',
+  ST_NumGeometries(ST_Collect(g ORDER BY id)),
+  ST_NPoints(ST_Collect(g ORDER BY id)),
+  ST_NPoints(ST_MakeLine(g ORDER BY id))
+FROM ctors_toasted;
+
+DROP TABLE ctors_toasted;

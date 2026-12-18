@@ -1,1 +1,6 @@
 ERROR:  Invalid relate matrix provided
+cluster_relate_toasted|1|0
+cluster_relate_toasted|2|0
+cluster_relate_toasted|3|1
+cluster_relate_toasted|4|
+cluster_relate_toasted|5|3

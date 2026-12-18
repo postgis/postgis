@@ -43,3 +43,8 @@ mixed collection|f
 nested collection|f
 homogeneous collection|t
 indexed|2
+mst_toasted|1|1
+mst_toasted|2|2
+mst_toasted|3|0
+mst_toasted|4|
+mst_toasted|5|3

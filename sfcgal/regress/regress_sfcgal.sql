@@ -186,3 +186,14 @@ SELECT
     ST_Dimension(CG_MakeSolid(tin_z)),
     ST_Dimension(CG_MakeSolid(tin))
 FROM geom;
+
+SELECT 'triangulate_alias_match', label,
+  ST_AsEWKT(CG_Triangulate(g)) = ST_AsEWKT(CG_ConstrainedDelaunayTriangles(g)),
+  ST_SRID(CG_Triangulate(g)) = ST_SRID(g),
+  ST_SRID(CG_ConstrainedDelaunayTriangles(g)) = ST_SRID(g)
+FROM (VALUES
+  ('empty', 'SRID=3857;POLYGON EMPTY'::geometry),
+  ('2d', 'SRID=3857;POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))'::geometry),
+  ('3d', 'SRID=3857;POLYGON Z ((0 0 1, 2 0 2, 2 2 3, 0 2 4, 0 0 1))'::geometry)
+) AS v(label, g)
+ORDER BY label;

@@ -260,3 +260,100 @@ FROM (VALUES
     ('GEOMETRYCOLLECTION EMPTY'::geometry)
 ) AS f(geom)
 GROUP BY geom ORDER BY 2;
+
+-- B-tree operators and index scans for geometry and geography (EMPTY, Z/M, duplicates, toasted)
+CREATE TEMP TABLE btree_geom (id int, g geometry);
+ALTER TABLE btree_geom ALTER COLUMN g SET STORAGE EXTERNAL;
+INSERT INTO btree_geom VALUES
+  (1, 'POINT EMPTY'::geometry),
+  (2, 'POINT EMPTY'::geometry),
+  (3, 'POINT(0 0)'::geometry),
+  (4, 'POINT Z (0 0 1)'::geometry),
+  (5, 'POINT M (0 0 2)'::geometry),
+  (6, 'POINT ZM (0 0 1 2)'::geometry),
+  (7, (SELECT ST_MakeLine(ST_MakePoint(i, 0) ORDER BY i) FROM generate_series(1, 140) i)),
+  (8, (SELECT ST_MakeLine(ST_MakePoint(i, 0) ORDER BY i) FROM generate_series(1, 140) i));
+INSERT INTO btree_geom
+SELECT 100 + i, ST_MakePoint(i, i) FROM generate_series(1, 400) i;
+CREATE INDEX btree_geom_idx ON btree_geom USING btree (g);
+ANALYZE btree_geom;
+
+CREATE TEMP TABLE btree_geog (id int, g geography);
+ALTER TABLE btree_geog ALTER COLUMN g SET STORAGE EXTERNAL;
+INSERT INTO btree_geog VALUES
+  (1, 'POINT EMPTY'::geography),
+  (2, 'POINT EMPTY'::geography),
+  (3, 'POINT(0 0)'::geography),
+  (4, 'POINT Z (0 0 1)'::geography),
+  (5, 'POINT M (0 0 2)'::geography),
+  (6, 'POINT ZM (0 0 1 2)'::geography),
+  (7, (SELECT ST_MakeLine(ST_MakePoint(i * 0.01, 0)::geometry ORDER BY i)::geography FROM generate_series(1, 140) i)),
+  (8, (SELECT ST_MakeLine(ST_MakePoint(i * 0.01, 0)::geometry ORDER BY i)::geography FROM generate_series(1, 140) i));
+INSERT INTO btree_geog
+SELECT 100 + i, ST_MakePoint(i * 0.01, i * 0.01)::geography FROM generate_series(1, 400) i;
+CREATE INDEX btree_geog_idx ON btree_geog USING btree (g);
+ANALYZE btree_geog;
+
+SELECT 'btree_geom_distinct',
+  count(DISTINCT g),
+  count(*) FILTER (WHERE g <> 'POINT EMPTY'::geometry)
+FROM btree_geom;
+
+SELECT 'btree_geog_distinct',
+  count(DISTINCT g)
+FROM btree_geog;
+
+DO $$
+DECLARE
+  plan_line text;
+  geom_idx_used boolean := false;
+  geog_idx_used boolean := false;
+  target_geom geometry := (SELECT g FROM btree_geom WHERE id = 7);
+  target_geog geography := (SELECT g FROM btree_geog WHERE id = 7);
+  c_idx bigint;
+  c_seq bigint;
+BEGIN
+  PERFORM set_config('enable_seqscan', 'off', true);
+  PERFORM set_config('enable_bitmapscan', 'off', true);
+  FOR plan_line IN EXECUTE 'EXPLAIN (COSTS OFF) SELECT id FROM btree_geom WHERE g = $1' USING target_geom LOOP
+    IF plan_line LIKE '%Index Scan%btree_geom_idx%' THEN geom_idx_used := true; END IF;
+  END LOOP;
+  FOR plan_line IN EXECUTE 'EXPLAIN (COSTS OFF) SELECT id FROM btree_geog WHERE g = $1' USING target_geog LOOP
+    IF plan_line LIKE '%Index Scan%btree_geog_idx%' THEN geog_idx_used := true; END IF;
+  END LOOP;
+  IF NOT geom_idx_used OR NOT geog_idx_used THEN
+    RAISE EXCEPTION 'Expected btree Index Scan (geom=%, geog=%)', geom_idx_used, geog_idx_used;
+  END IF;
+
+  SELECT count(*) INTO c_idx FROM btree_geom WHERE g <= target_geom AND g >= 'POINT EMPTY'::geometry;
+  PERFORM set_config('enable_seqscan', 'on', true);
+  PERFORM set_config('enable_indexscan', 'off', true);
+  SELECT count(*) INTO c_seq FROM btree_geom WHERE g <= target_geom AND g >= 'POINT EMPTY'::geometry;
+  IF c_idx <> c_seq THEN
+    RAISE EXCEPTION 'btree_geom scan mismatch: idx=% seq=%', c_idx, c_seq;
+  END IF;
+
+  PERFORM set_config('enable_seqscan', 'off', true);
+  PERFORM set_config('enable_indexscan', 'on', true);
+  SELECT count(*) INTO c_idx FROM btree_geog WHERE g <= target_geog AND g >= 'POINT EMPTY'::geography;
+  PERFORM set_config('enable_seqscan', 'on', true);
+  PERFORM set_config('enable_indexscan', 'off', true);
+  SELECT count(*) INTO c_seq FROM btree_geog WHERE g <= target_geog AND g >= 'POINT EMPTY'::geography;
+  IF c_idx <> c_seq THEN
+    RAISE EXCEPTION 'btree_geog scan mismatch: idx=% seq=%', c_idx, c_seq;
+  END IF;
+END;
+$$;
+
+SELECT 'btree_geom_order_head', array_agg(id)
+FROM (
+  SELECT id FROM btree_geom WHERE id <= 8 ORDER BY g, id
+) q;
+
+SELECT 'btree_geog_order_head', array_agg(id)
+FROM (
+  SELECT id FROM btree_geog WHERE id <= 8 ORDER BY g, id
+) q;
+
+DROP TABLE btree_geom;
+DROP TABLE btree_geog;

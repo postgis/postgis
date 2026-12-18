@@ -133,3 +133,23 @@ END;
 $$;
 SELECT 'indexed', id FROM interiors_index WHERE ST_InteriorsIntersect(geom, 'LINESTRING(0 0,4 4)');
 ROLLBACK;
+
+CREATE TEMP TABLE mst_toasted (id int, geom geometry);
+ALTER TABLE mst_toasted ALTER COLUMN geom SET STORAGE EXTERNAL;
+INSERT INTO mst_toasted
+SELECT 1, ST_MakeLine(ST_MakePoint(j, 0) ORDER BY j) FROM generate_series(0, 300) j
+UNION ALL
+SELECT 2, ST_MakeLine(ST_MakePoint(10, j - 150) ORDER BY j) FROM generate_series(0, 300) j
+UNION ALL
+SELECT 3, 'LINESTRING EMPTY'::geometry
+UNION ALL
+SELECT 4, NULL::geometry
+UNION ALL
+SELECT 5, ST_MakeLine(ST_MakePoint(j, 500) ORDER BY j) FROM generate_series(0, 300) j;
+
+SELECT 'mst_toasted', id,
+  ST_MinimumSpanningTree(geom) OVER (ORDER BY id)
+FROM mst_toasted
+ORDER BY id;
+
+DROP TABLE mst_toasted;

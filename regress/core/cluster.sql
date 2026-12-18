@@ -107,3 +107,28 @@ select 'weight-and-limit-support-2', count(distinct cid) from (select ST_Cluster
 
 -- Large finite coordinates overflow squared distances; radius splitting must remain bounded.
 select 'clusterkmeans-large-coordinates', count(distinct cid) from (select ST_ClusterKMeans(geom, 1, 1.0) over () as cid from (values ('POINT(0 0)'::geometry), ('POINT(1e155 0)')) g(geom)) kmeans;
+
+SELECT 'cluster_intersecting_zero_null',
+  (SELECT ST_ClusterIntersecting(g) IS NULL FROM (SELECT NULL::geometry AS g WHERE false) q),
+  (SELECT ST_ClusterIntersecting(g) IS NULL FROM (VALUES (NULL::geometry), (NULL::geometry)) q(g));
+
+CREATE TEMP TABLE cluster_toasted (id int, geom geometry);
+ALTER TABLE cluster_toasted ALTER COLUMN geom SET STORAGE EXTERNAL;
+INSERT INTO cluster_toasted
+SELECT 1, ST_MakeLine(ST_MakePoint(j, 0) ORDER BY j) FROM generate_series(0, 300) j
+UNION ALL
+SELECT 2, ST_MakeLine(ST_MakePoint(10, j - 150) ORDER BY j) FROM generate_series(0, 300) j
+UNION ALL
+SELECT 3, 'LINESTRING EMPTY'::geometry
+UNION ALL
+SELECT 4, NULL::geometry
+UNION ALL
+SELECT 5, ST_MakeLine(ST_MakePoint(j, 500) ORDER BY j) FROM generate_series(0, 300) j;
+
+SELECT 'cluster_toasted_win', id,
+  ST_ClusterIntersectingWin(geom) OVER (ORDER BY id),
+  ST_ClusterWithinWin(geom, 1.0) OVER (ORDER BY id)
+FROM cluster_toasted
+ORDER BY id;
+
+DROP TABLE cluster_toasted;

@@ -19,9 +19,9 @@
  **********************************************************************
  *
  * Copyright 2009 Paul Ramsey <pramsey@opengeo.org>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include "postgres.h"
 #include "fmgr.h"
@@ -73,9 +73,9 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 	MemoryContext aggcontext, old;
 	CollectionBuildState *state;
 	LWGEOM *geom = NULL;
+	LWGEOM *tmp = NULL;
 	GSERIALIZED *gser = NULL;
 	Datum argType = get_fn_expr_argtype(fcinfo->flinfo, 1);
-	double gridSize = -1.0;
 
 	if (argType == InvalidOid)
 		ereport(ERROR,
@@ -96,7 +96,6 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 		state = MemoryContextAlloc(aggcontext, sizeof(CollectionBuildState));
 		state->geoms = NULL;
 		state->geomOid = argType;
-		state->gridSize = gridSize;
 
 		for (int i = 0; i < n; i++)
 		{
@@ -122,17 +121,14 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(1))
 		gser = PG_GETARG_GSERIALIZED_P(1);
 
-	if (PG_NARGS()>2 && !PG_ARGISNULL(2))
-	{
-		gridSize = PG_GETARG_FLOAT8(2);
-		/*lwnotice("Passed gridSize %g", gridSize);*/
-		if ( gridSize > state->gridSize ) state->gridSize = gridSize;
-	}
+	/* Decode in the per-row context so temporary LWGEOM allocations are not retained in aggcontext. */
+	if (gser)
+		tmp = lwgeom_from_gserialized(gser);
 
 	/* Take a copy of the geometry into the aggregate context */
 	old = MemoryContextSwitchTo(aggcontext);
-	if (gser)
-		geom = lwgeom_clone_deep(lwgeom_from_gserialized(gser));
+	if (tmp)
+		geom = lwgeom_clone_deep(tmp);
 
 	/* Initialize or append to list as necessary */
 	if (state->geoms)
@@ -141,19 +137,20 @@ pgis_geometry_accum_transfn(PG_FUNCTION_ARGS)
 		state->geoms = list_make1(geom);
 
 	MemoryContextSwitchTo(old);
+	if (tmp)
+		lwgeom_free(tmp);
 
 	PG_RETURN_POINTER(state);
 }
 
-
-Datum pgis_accum_finalfn(CollectionBuildState *state, MemoryContext mctx, FunctionCallInfo fcinfo);
+static Datum pgis_accum_finalfn(CollectionBuildState *state, FunctionCallInfo fcinfo);
 
 /**
 ** The final function reads the List of LWGEOM* from the aggregate
 ** memory context and constructs an Array using construct_md_array()
 */
-Datum
-pgis_accum_finalfn(CollectionBuildState *state, MemoryContext mctx, __attribute__((__unused__)) FunctionCallInfo fcinfo)
+static Datum
+pgis_accum_finalfn(CollectionBuildState *state, __attribute__((__unused__)) FunctionCallInfo fcinfo)
 {
 	ListCell *l;
 	size_t nelems = 0;
@@ -196,9 +193,6 @@ pgis_accum_finalfn(CollectionBuildState *state, MemoryContext mctx, __attribute_
 		elems[i] = elem;
 		nulls[i] = isNull;
 		i++;
-
-		if (i >= nelems)
-			break;
 	}
 
 	/* Turn element array into PgSQL array */
@@ -209,31 +203,33 @@ pgis_accum_finalfn(CollectionBuildState *state, MemoryContext mctx, __attribute_
 	return PointerGetDatum(arr);
 }
 
-/**
-* The "collect" final function passes the geometry[] to a geometrycollection
-* conversion before returning the result.
-*/
-PG_FUNCTION_INFO_V1(pgis_geometry_collect_finalfn);
-Datum
-pgis_geometry_collect_finalfn(PG_FUNCTION_ARGS)
+static Datum
+pgis_geometry_accum_final_call(PG_FUNCTION_ARGS, PGFunction func)
 {
 	CollectionBuildState *p;
-	Datum result = 0;
-	Datum geometry_array = 0;
+	Datum result;
+	Datum geometry_array;
 
 	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();   /* returns null iff no input values */
+		PG_RETURN_NULL(); /* returns null iff no input values */
 
-	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
-
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
-	result = PGISDirectFunctionCall1( LWGEOM_collect_garray, geometry_array );
+	p = (CollectionBuildState *)PG_GETARG_POINTER(0);
+	geometry_array = pgis_accum_finalfn(p, fcinfo);
+	result = PGISDirectFunctionCall1(func, geometry_array);
 	if (!result)
 		PG_RETURN_NULL();
 
 	PG_RETURN_DATUM(result);
 }
 
+/**
+ * The "collect" final function passes the geometry[] to a geometrycollection
+ * conversion before returning the result.
+ */
+PG_FUNCTION_INFO_V1(pgis_geometry_collect_finalfn);
+Datum
+pgis_geometry_collect_finalfn(PG_FUNCTION_ARGS)
+{ return pgis_geometry_accum_final_call(fcinfo, LWGEOM_collect_garray); }
 
 /**
 * The "polygonize" final function passes the geometry[] to a polygonization
@@ -242,23 +238,7 @@ pgis_geometry_collect_finalfn(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(pgis_geometry_polygonize_finalfn);
 Datum
 pgis_geometry_polygonize_finalfn(PG_FUNCTION_ARGS)
-{
-	CollectionBuildState *p;
-	Datum result = 0;
-	Datum geometry_array = 0;
-
-	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();   /* returns null iff no input values */
-
-	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
-
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
-	result = PGISDirectFunctionCall1( polygonize_garray, geometry_array );
-	if (!result)
-		PG_RETURN_NULL();
-
-	PG_RETURN_DATUM(result);
-}
+{ return pgis_geometry_accum_final_call(fcinfo, polygonize_garray); }
 
 /**
 * The "makeline" final function passes the geometry[] to a line builder
@@ -267,23 +247,7 @@ pgis_geometry_polygonize_finalfn(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(pgis_geometry_makeline_finalfn);
 Datum
 pgis_geometry_makeline_finalfn(PG_FUNCTION_ARGS)
-{
-	CollectionBuildState *p;
-	Datum result = 0;
-	Datum geometry_array = 0;
-
-	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();   /* returns null iff no input values */
-
-	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
-
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
-	result = PGISDirectFunctionCall1( LWGEOM_makeline_garray, geometry_array );
-	if (!result)
-		PG_RETURN_NULL();
-
-	PG_RETURN_DATUM(result);
-}
+{ return pgis_geometry_accum_final_call(fcinfo, LWGEOM_makeline_garray); }
 
 /* Unlike grid size, the geography cluster tolerance describes the whole group. */
 PG_FUNCTION_INFO_V1(pgis_geography_clusterwithin_transfn);
@@ -309,7 +273,7 @@ pgis_geography_cluster_finalfn(PG_FUNCTION_ARGS)
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
 	state = (CollectionBuildState *)PG_GETARG_POINTER(0);
-	array = pgis_accum_finalfn(state, CurrentMemoryContext, fcinfo);
+	array = pgis_accum_finalfn(state, fcinfo);
 	if (PG_NARGS() > 1)
 		result = PGISDirectFunctionCall2(cluster_geography_garray, array, state->data[0]);
 	else
@@ -326,22 +290,7 @@ pgis_geography_cluster_finalfn(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(pgis_geometry_clusterintersecting_finalfn);
 Datum
 pgis_geometry_clusterintersecting_finalfn(PG_FUNCTION_ARGS)
-{
-	CollectionBuildState *p;
-	Datum result = 0;
-	Datum geometry_array = 0;
-
-	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();
-
-	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
-	result = PGISDirectFunctionCall1( clusterintersecting_garray, geometry_array );
-	if (!result)
-		PG_RETURN_NULL();
-
-	PG_RETURN_DATUM(result);
-}
+{ return pgis_geometry_accum_final_call(fcinfo, clusterintersecting_garray); }
 
 /**
  * The "cluster_within_distance" final function passes the geometry[] to a
@@ -366,7 +315,7 @@ pgis_geometry_clusterwithin_finalfn(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
+	geometry_array = pgis_accum_finalfn(p, fcinfo);
 	result = PGISDirectFunctionCall2( cluster_within_distance_garray, geometry_array, p->data[0]);
 	if (!result)
 		PG_RETURN_NULL();
@@ -383,24 +332,7 @@ pgis_geometry_clusterwithin_finalfn(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(pgis_geometry_coverageunion_finalfn);
 Datum
 pgis_geometry_coverageunion_finalfn(PG_FUNCTION_ARGS)
-{
-	CollectionBuildState *p;
-	Datum result = 0;
-	Datum geometry_array = 0;
-
-	if (PG_ARGISNULL(0))
-		PG_RETURN_NULL();   /* returns null iff no input values */
-
-	p = (CollectionBuildState*) PG_GETARG_POINTER(0);
-
-	geometry_array = pgis_accum_finalfn(p, CurrentMemoryContext, fcinfo);
-	result = PGISDirectFunctionCall1(ST_CoverageUnion, geometry_array);
-	if (!result)
-		PG_RETURN_NULL();
-
-	PG_RETURN_DATUM(result);
-}
-
+{ return pgis_geometry_accum_final_call(fcinfo, ST_CoverageUnion); }
 
 /**
 * A modified version of PostgreSQL's DirectFunctionCall1 which allows NULL results; this

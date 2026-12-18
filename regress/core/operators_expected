@@ -123,3 +123,7 @@ ndsamem|9|{7,8,9}
 #3777.1|POINT EMPTY|1
 #3777.1|POINT(0 0)|3
 #3777.1|POINT(0 1)|1
+btree_geom_distinct|406|406
+btree_geog_distinct|406
+btree_geom_order_head|{1,2,3,5,4,6,7,8}
+btree_geog_order_head|{1,2,3,5,4,6,7,8}

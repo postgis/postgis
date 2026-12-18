@@ -115,3 +115,13 @@ FROM squares
 GROUP BY i, j
 ORDER By i, j;
 
+SELECT 'all null', ST_CoverageUnion(g) IS NULL
+FROM (VALUES (NULL::geometry), (NULL::geometry)) q(g);
+
+SELECT 'ordered union', ST_Area(ST_CoverageUnion(g ORDER BY id DESC))
+FROM (VALUES
+  (1, 'POLYGON((0 0, 0 2, 2 2, 2 0, 0 0))'::geometry),
+  (2, NULL::geometry),
+  (3, 'POLYGON((2 0, 2 2, 4 2, 4 0, 2 0))'::geometry)
+) AS q(id, g);
+

@@ -110,13 +110,14 @@ read_geos_from_partition(WindowObject win_obj, uint32_t i, bool* is_null)
 		return gg;
 	}
 
-	g = (GSERIALIZED*) PG_DETOAST_DATUM_COPY(arg);
+	g = (GSERIALIZED *)PG_DETOAST_DATUM(arg);
 	lwg = lwgeom_from_gserialized(g);
 	gg = LWGEOM2GEOS(lwg, LW_TRUE);
 	lwgeom_free(lwg);
-	if (!gg) {
+	if ((Pointer)g != DatumGetPointer(arg))
+		pfree(g);
+	if (!gg)
 		*is_null = LW_TRUE;
-	}
 	return gg;
 }
 
