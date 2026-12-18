@@ -167,43 +167,32 @@ ring_make_geos_friendly(POINTARRAY* ring)
 /* Make sure all rings are closed and have > 3 points.
  * May return the input untouched.
  */
-LWGEOM*
-lwpoly_make_geos_friendly(LWPOLY* poly)
+LWGEOM *
+lwpoly_make_geos_friendly(LWPOLY *poly)
 {
-	LWGEOM* ret;
-	POINTARRAY** new_rings;
-	uint32_t i;
-
 	/* If the polygon has no rings there's nothing to do */
-	if (!poly->nrings) return (LWGEOM*)poly;
-
-	/* Allocate enough pointers for all rings */
-	new_rings = lwalloc(sizeof(POINTARRAY*) * poly->nrings);
+	if (!poly->nrings)
+		return (LWGEOM *)poly;
 
 	/* All rings must be closed and have > 3 points */
-	for (i = 0; i < poly->nrings; i++)
+	for (uint32_t i = 0; i < poly->nrings; i++)
 	{
-		POINTARRAY* ring_in = poly->rings[i];
-		POINTARRAY* ring_out = ring_make_geos_friendly(ring_in);
+		POINTARRAY *ring_in = poly->rings[i];
+		POINTARRAY *ring_out = ring_make_geos_friendly(ring_in);
 
+		assert(ring_out);
 		if (ring_in != ring_out)
 		{
 			LWDEBUGF(
-			    3, "lwpoly_make_geos_friendly: ring %d cleaned, now has %d points", i, ring_out->npoints);
+			    3, "lwpoly_make_geos_friendly: ring %u cleaned, now has %u points", i, ring_out->npoints);
 			ptarray_free(ring_in);
+			poly->rings[i] = ring_out;
 		}
 		else
-			LWDEBUGF(3, "lwpoly_make_geos_friendly: ring %d untouched", i);
-
-		assert(ring_out);
-		new_rings[i] = ring_out;
+			LWDEBUGF(3, "lwpoly_make_geos_friendly: ring %u untouched", i);
 	}
 
-	lwfree(poly->rings);
-	poly->rings = new_rings;
-	ret = (LWGEOM*)poly;
-
-	return ret;
+	return (LWGEOM *)poly;
 }
 
 /* Need NO or >1 points. Duplicate first if only one. */

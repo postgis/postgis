@@ -1853,6 +1853,203 @@ test_lwgeom_is_trajectory(void)
 	ASSERT_INT_EQUAL(ret, LW_TRUE); /* ok (corner case) */
 }
 
+/* G2: polygon and curvepolygon containment/hole/boundary/NURBS/DIST_MAX distance */
+static void
+test_poly_curvepoly_containment_distance(void)
+{
+	struct {
+		const char *wkt1;
+		const char *wkt2;
+		int mode;
+		double expected_dist;
+		double expected_x;
+		double expected_y;
+		int check_point;
+	} cases[] = {
+	    /* Poly1 first vertex inside Poly2 outer ring */
+	    {"POLYGON((2 2,4 2,4 4,2 4,2 2))", "POLYGON((0 0,10 0,10 10,0 10,0 0))", DIST_MIN, 0.0, 2.0, 2.0, 1},
+	    /* Reverse order: Poly2 first vertex inside Poly1 outer ring */
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "POLYGON((2 2,4 2,4 4,2 4,2 2))", DIST_MIN, 0.0, 2.0, 2.0, 1},
+	    /* Boundary contact at first vertex (LW_BOUNDARY) */
+	    {"POLYGON((0 5,2 5,2 7,0 7,0 5))", "POLYGON((0 0,10 0,10 10,0 10,0 0))", DIST_MIN, 0.0, 0.0, 5.0, 1},
+	    /* Poly2 inside a hole of Poly1 */
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,2 8,8 8,8 2,2 2))",
+	     "POLYGON((4 4,5 4,5 5,4 5,4 4))",
+	     DIST_MIN,
+	     2.0,
+	     0.0,
+	     0.0,
+	     0},
+	    /* Reverse order: Poly1 inside a hole of Poly2 */
+	    {"POLYGON((4 4,5 4,5 5,4 5,4 4))",
+	     "POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,2 8,8 8,8 2,2 2))",
+	     DIST_MIN,
+	     2.0,
+	     0.0,
+	     0.0,
+	     0},
+	    /* DIST_MAX ignores containment and uses outer rings */
+	    {"POLYGON((2 2,4 2,4 4,2 4,2 2))",
+	     "POLYGON((0 0,10 0,10 10,0 10,0 0))",
+	     DIST_MAX,
+	     hypot(8.0, 8.0),
+	     0.0,
+	     0.0,
+	     0},
+	    /* CurvePolygon containing CurvePolygon (circular + compound) */
+	    {"CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))",
+	     "CURVEPOLYGON((4 1,6 1,6 2,4 2,4 1))",
+	     DIST_MIN,
+	     0.0,
+	     4.0,
+	     1.0,
+	     1},
+	    {"CURVEPOLYGON((4 1,6 1,6 2,4 2,4 1))",
+	     "CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(0 0,5 5,10 0),(10 0,0 0)))",
+	     DIST_MIN,
+	     0.0,
+	     4.0,
+	     1.0,
+	     1},
+	    /* CurvePolygon with NURBS ring containing inner CurvePolygon */
+	    {"CURVEPOLYGON(NURBSCURVE(2,(0 0,5 10,10 0,5 -10,0 0)))",
+	     "CURVEPOLYGON((4 1,6 1,6 2,4 2,4 1))",
+	     DIST_MIN,
+	     0.0,
+	     4.0,
+	     1.0,
+	     1},
+	    /* CurvePolygon with hole */
+	    {"CURVEPOLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,2 8,8 8,8 2,2 2))",
+	     "CURVEPOLYGON((4 4,5 4,5 5,4 5,4 4))",
+	     DIST_MIN,
+	     2.0,
+	     0.0,
+	     0.0,
+	     0},
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *g1 = lwgeom_from_wkt(cases[i].wkt1, LW_PARSER_CHECK_NONE);
+		LWGEOM *g2 = lwgeom_from_wkt(cases[i].wkt2, LW_PARSER_CHECK_NONE);
+		DISTPTS dl;
+		int rv;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g2);
+		lw_dist2d_distpts_init(&dl, cases[i].mode);
+		if (g1->type == POLYGONTYPE)
+			rv = lw_dist2d_poly_poly((LWPOLY *)g1, (LWPOLY *)g2, &dl);
+		else
+			rv = lw_dist2d_curvepoly_curvepoly((LWCURVEPOLY *)g1, (LWCURVEPOLY *)g2, &dl);
+
+		CU_ASSERT_EQUAL(rv, LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, cases[i].expected_dist, 1e-9);
+		if (cases[i].check_point)
+		{
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, cases[i].expected_x, 1e-9);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, cases[i].expected_y, 1e-9);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p2.x, cases[i].expected_x, 1e-9);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p2.y, cases[i].expected_y, 1e-9);
+		}
+		lwgeom_free(g1);
+		lwgeom_free(g2);
+	}
+}
+
+/* G4: 2D and 3D collection distance with empty first, middle, and last members */
+static void
+test_dist_collection_empty_positions(void)
+{
+	const char *empty_positions[] = {
+	    "GEOMETRYCOLLECTION Z(POINT Z EMPTY, POINT Z(2 0 1), POINT Z(10 0 1))",
+	    "GEOMETRYCOLLECTION Z(POINT Z(2 0 1), POINT Z EMPTY, POINT Z(10 0 1))",
+	    "GEOMETRYCOLLECTION Z(POINT Z(2 0 1), POINT Z(10 0 1), POINT Z EMPTY)",
+	    "GEOMETRYCOLLECTION Z(POINT Z EMPTY, POINT Z(2 0 1), POINT Z EMPTY, POINT Z(10 0 1), POINT Z EMPTY)",
+	};
+	const char *other = "GEOMETRYCOLLECTION Z(POINT Z EMPTY, POINT Z(5 0 1), POINT Z EMPTY)";
+	const char *all_empty = "GEOMETRYCOLLECTION Z(POINT Z EMPTY, LINESTRING Z EMPTY)";
+
+	for (size_t i = 0; i < sizeof(empty_positions) / sizeof(empty_positions[0]); i++)
+	{
+		LWGEOM *g_coll = lwgeom_from_wkt(empty_positions[i], LW_PARSER_CHECK_NONE);
+		LWGEOM *g_other = lwgeom_from_wkt(other, LW_PARSER_CHECK_NONE);
+		LWGEOM *g_scalar = lwgeom_from_wkt("POINT Z(5 0 1)", LW_PARSER_CHECK_NONE);
+		LWGEOM *cp;
+		const POINT2D *p2d;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g_coll);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g_other);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g_scalar);
+
+		/* Both orders against collection */
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(g_coll, g_other), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(g_other, g_coll), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(g_coll, g_other), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(g_other, g_coll), 3.0, 1e-9);
+
+		/* Both orders against scalar */
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(g_coll, g_scalar), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(g_scalar, g_coll), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(g_coll, g_scalar), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(g_scalar, g_coll), 3.0, 1e-9);
+
+		/* Closest point returns (2,0) on g_coll and (5,0) on g_other */
+		cp = lwgeom_closest_point(g_coll, g_other);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cp);
+		p2d = getPoint2d_cp(lwgeom_as_lwpoint(cp)->point, 0);
+		CU_ASSERT_DOUBLE_EQUAL(p2d->x, 2.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(p2d->y, 0.0, 1e-9);
+		lwgeom_free(cp);
+
+		cp = lwgeom_closest_point(g_other, g_coll);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cp);
+		p2d = getPoint2d_cp(lwgeom_as_lwpoint(cp)->point, 0);
+		CU_ASSERT_DOUBLE_EQUAL(p2d->x, 5.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(p2d->y, 0.0, 1e-9);
+		lwgeom_free(cp);
+
+		cp = lwgeom_closest_point_3d(g_coll, g_other);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cp);
+		CU_ASSERT_DOUBLE_EQUAL(getPoint3dz(lwgeom_as_lwpoint(cp)->point, 0).x, 2.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(getPoint3dz(lwgeom_as_lwpoint(cp)->point, 0).z, 1.0, 1e-9);
+		lwgeom_free(cp);
+
+		cp = lwgeom_closest_point_3d(g_other, g_coll);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cp);
+		CU_ASSERT_DOUBLE_EQUAL(getPoint3dz(lwgeom_as_lwpoint(cp)->point, 0).x, 5.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(getPoint3dz(lwgeom_as_lwpoint(cp)->point, 0).z, 1.0, 1e-9);
+		lwgeom_free(cp);
+
+		lwgeom_free(g_coll);
+		lwgeom_free(g_other);
+		lwgeom_free(g_scalar);
+	}
+
+	/* CurvePolygon exception in 2D distance plus all-empty handling */
+	{
+		LWGEOM *cp_poly = lwgeom_from_wkt("CURVEPOLYGON((0 0,2 0,2 2,0 2,0 0))", LW_PARSER_CHECK_NONE);
+		LWGEOM *cp_empty = lwgeom_from_wkt("CURVEPOLYGON EMPTY", LW_PARSER_CHECK_NONE);
+		LWGEOM *pt = lwgeom_from_wkt("POINT(5 0)", LW_PARSER_CHECK_NONE);
+		LWGEOM *empty_coll = lwgeom_from_wkt(all_empty, LW_PARSER_CHECK_NONE);
+
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(cp_poly, pt), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(pt, cp_poly), 3.0, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(cp_empty, pt), FLT_MAX, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(pt, cp_empty), FLT_MAX, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(empty_coll, pt), FLT_MAX, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance2d(pt, empty_coll), FLT_MAX, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(empty_coll, pt), FLT_MAX, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(lwgeom_mindistance3d(pt, empty_coll), FLT_MAX, 1e-9);
+
+		lwgeom_free(cp_poly);
+		lwgeom_free(cp_empty);
+		lwgeom_free(pt);
+		lwgeom_free(empty_coll);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1881,4 +2078,6 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_tcpa);
 	PG_ADD_TEST(suite, test_lwgeom_is_trajectory);
 	PG_ADD_TEST(suite, test_rect_tree_distance_tree);
+	PG_ADD_TEST(suite, test_poly_curvepoly_containment_distance);
+	PG_ADD_TEST(suite, test_dist_collection_empty_positions);
 }

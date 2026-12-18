@@ -207,6 +207,58 @@ static void test_wkb_out_polyhedralsurface(void)
 //	printf("\nnew: %s\nold: %s\n",s,t);
 }
 
+/* G6: nested all-empty collections in EWKB vs ISO WKB and both endiannesses */
+static void
+test_wkb_out_nested_empty_variants(void)
+{
+	LWGEOM *g =
+	    lwgeom_from_wkt("GEOMETRYCOLLECTION(MULTIPOLYGON EMPTY, GEOMETRYCOLLECTION(LINESTRING EMPTY, POINT EMPTY))",
+			    LW_PARSER_CHECK_NONE);
+	struct {
+		uint8_t variant;
+		const char *expected_hex;
+	} cases[] = {
+	    /* Extended form preserves the nested collection structure */
+	    {WKB_EXTENDED | WKB_XDR,
+	     "000000000700000002"
+	     "000000000600000000"
+	     "000000000700000002"
+	     "000000000200000000"
+	     "00000000017FF80000000000007FF8000000000000"},
+	    {WKB_EXTENDED | WKB_NDR,
+	     "010700000002000000"
+	     "010600000000000000"
+	     "010700000002000000"
+	     "010200000000000000"
+	     "0101000000000000000000F87F000000000000F87F"},
+	    /* ISO form collapses nested empty collection to GEOMETRYCOLLECTION EMPTY */
+	    {WKB_ISO | WKB_XDR, "000000000700000000"},
+	    {WKB_ISO | WKB_NDR, "010700000000000000"},
+	};
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		char *hex = (char *)lwgeom_to_wkb_buffer(g, cases[i].variant | WKB_HEX);
+		lwvarlena_t *bin = lwgeom_to_wkb_varlena(g, cases[i].variant);
+		size_t expected_bytes = strlen(cases[i].expected_hex) / 2;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(hex);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(bin);
+		ASSERT_STRING_EQUAL(hex, cases[i].expected_hex);
+		CU_ASSERT_EQUAL(LWSIZE_GET(bin->size) - LWVARHDRSZ, expected_bytes);
+		for (size_t b = 0; b < expected_bytes; b++)
+		{
+			unsigned int byte_val = 0;
+			sscanf(cases[i].expected_hex + 2 * b, "%2x", &byte_val);
+			CU_ASSERT_EQUAL((uint8_t)bin->data[b], (uint8_t)byte_val);
+		}
+		lwfree(hex);
+		lwfree(bin);
+	}
+	lwgeom_free(g);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -227,4 +279,5 @@ void wkb_out_suite_setup(void)
 	PG_ADD_TEST(suite, test_wkb_out_multicurve);
 	PG_ADD_TEST(suite, test_wkb_out_multisurface);
 	PG_ADD_TEST(suite, test_wkb_out_polyhedralsurface);
+	PG_ADD_TEST(suite, test_wkb_out_nested_empty_variants);
 }

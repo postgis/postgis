@@ -1107,10 +1107,12 @@ lwgeom_drop_bbox(LWGEOM *lwgeom)
 void
 lwgeom_add_bbox(LWGEOM *lwgeom)
 {
+	if (lwgeom->bbox)
+		return;
 	/* an empty LWGEOM has no bbox */
-	if ( lwgeom_is_empty(lwgeom) ) return;
+	if (lwgeom_is_empty(lwgeom))
+		return;
 
-	if ( lwgeom->bbox ) return;
 	FLAGS_SET_BBOX(lwgeom->flags, 1);
 	lwgeom->bbox = gbox_new(lwgeom->flags);
 	lwgeom_calculate_gbox(lwgeom, lwgeom->bbox);
@@ -3315,29 +3317,17 @@ lwgeom_subdivide_recursive(const LWGEOM *geom,
 
 	++depth;
 
+	const GBOX subboxes[2] = {subbox1, subbox2};
+	for (uint32_t i = 0; i < 2; i++)
 	{
 		LWGEOM *subbox = (LWGEOM *)lwpoly_construct_envelope(
-		    geom->srid, subbox1.xmin, subbox1.ymin, subbox1.xmax, subbox1.ymax);
+		    geom->srid, subboxes[i].xmin, subboxes[i].ymin, subboxes[i].xmax, subboxes[i].ymax);
 		LWGEOM *clipped = lwgeom_intersection_prec(geom, subbox, gridSize);
 		lwgeom_simplify_in_place(clipped, 0.0, LW_TRUE);
 		lwgeom_free(subbox);
 		if (clipped && !lwgeom_is_empty(clipped))
-		{
 			lwgeom_subdivide_recursive(clipped, dimension, maxvertices, depth, col, gridSize);
-			lwgeom_free(clipped);
-		}
-	}
-	{
-		LWGEOM *subbox = (LWGEOM *)lwpoly_construct_envelope(
-		    geom->srid, subbox2.xmin, subbox2.ymin, subbox2.xmax, subbox2.ymax);
-		LWGEOM *clipped = lwgeom_intersection_prec(geom, subbox, gridSize);
-		lwgeom_simplify_in_place(clipped, 0.0, LW_TRUE);
-		lwgeom_free(subbox);
-		if (clipped && !lwgeom_is_empty(clipped))
-		{
-			lwgeom_subdivide_recursive(clipped, dimension, maxvertices, depth, col, gridSize);
-			lwgeom_free(clipped);
-		}
+		lwgeom_free(clipped);
 	}
 }
 

@@ -323,10 +323,7 @@ lw_dist2d_recursive(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS *dl)
 	for (i = 0; i < n1; i++)
 	{
 
-		if (lw_dist2d_is_collection(lwg1))
-			g1 = c1->geoms[i];
-		else
-			g1 = (LWGEOM *)lwg1;
+		g1 = c1 ? c1->geoms[i] : (LWGEOM *)lwg1;
 
 		if (!g1)
 			continue;
@@ -343,10 +340,7 @@ lw_dist2d_recursive(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS *dl)
 		}
 		for (j = 0; j < n2; j++)
 		{
-			if (lw_dist2d_is_collection(lwg2))
-				g2 = c2->geoms[j];
-			else
-				g2 = (LWGEOM *)lwg2;
+			g2 = c2 ? c2->geoms[j] : (LWGEOM *)lwg2;
 
 			if (!g2)
 				continue;
@@ -365,8 +359,7 @@ lw_dist2d_recursive(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS *dl)
 			if (!g2->bbox)
 				lwgeom_add_bbox(g2);
 
-			/* If one of geometries is empty, skip */
-			if (lwgeom_is_empty(g1) || lwgeom_is_empty(g2))
+			if (lwgeom_is_empty(g2))
 				continue;
 
 			if ((dl->mode != DIST_MAX) && (!lw_dist2d_check_overlap(g1, g2)) &&
@@ -938,8 +931,6 @@ and not in holes so we check which one is inside.
 int
 lw_dist2d_poly_poly(LWPOLY *poly1, LWPOLY *poly2, DISTPTS *dl)
 {
-	const POINT2D *pt;
-
 	LWDEBUG(2, "lw_dist2d_poly_poly called");
 
 	/*1	if we are looking for maxdistance, just check the outer rings.*/
@@ -949,46 +940,29 @@ lw_dist2d_poly_poly(LWPOLY *poly1, LWPOLY *poly2, DISTPTS *dl)
 	/* 2	check if poly1 has first point outside poly2 and vice versa, if so, just check outer rings
 	here it would be possible to handle the information about which one is inside which one and only search for the
 	smaller ones in the bigger ones holes.*/
-	pt = getPoint2d_cp(poly1->rings[0], 0);
-	if (ptarray_contains_point(poly2->rings[0], pt) == LW_OUTSIDE)
-	{
-		pt = getPoint2d_cp(poly2->rings[0], 0);
-		if (ptarray_contains_point(poly1->rings[0], pt) == LW_OUTSIDE)
-			return lw_dist2d_ptarray_ptarray(poly1->rings[0], poly2->rings[0], dl);
-	}
+	const POINT2D *pt1 = getPoint2d_cp(poly1->rings[0], 0);
+	const int outside = ptarray_contains_point(poly2->rings[0], pt1) == LW_OUTSIDE;
+	const POINT2D *pt2 = getPoint2d_cp(poly2->rings[0], 0);
+	if (outside && ptarray_contains_point(poly1->rings[0], pt2) == LW_OUTSIDE)
+		return lw_dist2d_ptarray_ptarray(poly1->rings[0], poly2->rings[0], dl);
 
 	/*3	check if first point of poly2 is in a hole of poly1. If so check outer ring of poly2 against that hole
 	 * of poly1*/
-	pt = getPoint2d_cp(poly2->rings[0], 0);
 	for (uint32_t i = 1; i < poly1->nrings; i++)
-		if (ptarray_contains_point(poly1->rings[i], pt) != LW_OUTSIDE)
+		if (ptarray_contains_point(poly1->rings[i], pt2) != LW_OUTSIDE)
 			return lw_dist2d_ptarray_ptarray(poly1->rings[i], poly2->rings[0], dl);
 
 	/*4	check if first point of poly1 is in a hole of poly2. If so check outer ring of poly1 against that hole
 	 * of poly2*/
-	pt = getPoint2d_cp(poly1->rings[0], 0);
 	for (uint32_t i = 1; i < poly2->nrings; i++)
-		if (ptarray_contains_point(poly2->rings[i], pt) != LW_OUTSIDE)
+		if (ptarray_contains_point(poly2->rings[i], pt1) != LW_OUTSIDE)
 			return lw_dist2d_ptarray_ptarray(poly1->rings[0], poly2->rings[i], dl);
 
 	/*5	If we have come all the way here we know that the first point of one of them is inside the other ones
-	 * outer ring and not in holes so we check which one is inside.*/
-	pt = getPoint2d_cp(poly1->rings[0], 0);
-	if (ptarray_contains_point(poly2->rings[0], pt) != LW_OUTSIDE)
-	{
-		lw_dist2d_distpts_set(dl, 0.0, pt, pt);
-		return LW_TRUE;
-	}
-
-	pt = getPoint2d_cp(poly2->rings[0], 0);
-	if (ptarray_contains_point(poly1->rings[0], pt) != LW_OUTSIDE)
-	{
-		lw_dist2d_distpts_set(dl, 0.0, pt, pt);
-		return LW_TRUE;
-	}
-
-	lwerror("Unspecified error in function lw_dist2d_poly_poly");
-	return LW_FALSE;
+	 * outer ring and not in holes.*/
+	const POINT2D *inside = outside ? pt2 : pt1;
+	lw_dist2d_distpts_set(dl, 0.0, inside, inside);
+	return LW_TRUE;
 }
 
 int
@@ -1024,7 +998,6 @@ lw_dist2d_circstring_circstring(LWCIRCSTRING *line1, LWCIRCSTRING *line2, DISTPT
 int
 lw_dist2d_curvepoly_curvepoly(LWCURVEPOLY *poly1, LWCURVEPOLY *poly2, DISTPTS *dl)
 {
-	const POINT2D *pt;
 	POINT2D scratch1, scratch2;
 
 	/*1	if we are looking for maxdistance, just check the outer rings.*/
@@ -1034,46 +1007,29 @@ lw_dist2d_curvepoly_curvepoly(LWCURVEPOLY *poly1, LWCURVEPOLY *poly2, DISTPTS *d
 	/* 2	check if poly1 has first point outside poly2 and vice versa, if so, just check outer rings
 	here it would be possible to handle the information about which one is inside which one and only search for the
 	smaller ones in the bigger ones holes.*/
-	pt = lw_curvering_getfirstpoint2d_cp(poly1->rings[0], &scratch1);
-	if (lwgeom_contains_point(poly2->rings[0], pt) == LW_OUTSIDE)
-	{
-		pt = lw_curvering_getfirstpoint2d_cp(poly2->rings[0], &scratch2);
-		if (lwgeom_contains_point(poly1->rings[0], pt) == LW_OUTSIDE)
-			return lw_dist2d_recursive(poly1->rings[0], poly2->rings[0], dl);
-	}
+	const POINT2D *pt1 = lw_curvering_getfirstpoint2d_cp(poly1->rings[0], &scratch1);
+	const int outside = lwgeom_contains_point(poly2->rings[0], pt1) == LW_OUTSIDE;
+	const POINT2D *pt2 = lw_curvering_getfirstpoint2d_cp(poly2->rings[0], &scratch2);
+	if (outside && lwgeom_contains_point(poly1->rings[0], pt2) == LW_OUTSIDE)
+		return lw_dist2d_recursive(poly1->rings[0], poly2->rings[0], dl);
 
 	/*3	check if first point of poly2 is in a hole of poly1. If so check outer ring of poly2 against that hole
 	 * of poly1*/
-	pt = lw_curvering_getfirstpoint2d_cp(poly2->rings[0], &scratch2);
 	for (uint32_t i = 1; i < poly1->nrings; i++)
-		if (lwgeom_contains_point(poly1->rings[i], pt) != LW_OUTSIDE)
+		if (lwgeom_contains_point(poly1->rings[i], pt2) != LW_OUTSIDE)
 			return lw_dist2d_recursive(poly1->rings[i], poly2->rings[0], dl);
 
 	/*4	check if first point of poly1 is in a hole of poly2. If so check outer ring of poly1 against that hole
 	 * of poly2*/
-	pt = lw_curvering_getfirstpoint2d_cp(poly1->rings[0], &scratch1);
 	for (uint32_t i = 1; i < poly2->nrings; i++)
-		if (lwgeom_contains_point(poly2->rings[i], pt) != LW_OUTSIDE)
+		if (lwgeom_contains_point(poly2->rings[i], pt1) != LW_OUTSIDE)
 			return lw_dist2d_recursive(poly1->rings[0], poly2->rings[i], dl);
 
 	/*5	If we have come all the way here we know that the first point of one of them is inside the other ones
-	 * outer ring and not in holes so we check which one is inside.*/
-	pt = lw_curvering_getfirstpoint2d_cp(poly1->rings[0], &scratch1);
-	if (lwgeom_contains_point(poly2->rings[0], pt) != LW_OUTSIDE)
-	{
-		lw_dist2d_distpts_set(dl, 0.0, pt, pt);
-		return LW_TRUE;
-	}
-
-	pt = lw_curvering_getfirstpoint2d_cp(poly2->rings[0], &scratch2);
-	if (lwgeom_contains_point(poly1->rings[0], pt) != LW_OUTSIDE)
-	{
-		lw_dist2d_distpts_set(dl, 0.0, pt, pt);
-		return LW_TRUE;
-	}
-
-	lwerror("Unspecified error in function lw_dist2d_curvepoly_curvepoly");
-	return LW_FALSE;
+	 * outer ring and not in holes.*/
+	const POINT2D *inside = outside ? pt2 : pt1;
+	lw_dist2d_distpts_set(dl, 0.0, inside, inside);
+	return LW_TRUE;
 }
 
 /**

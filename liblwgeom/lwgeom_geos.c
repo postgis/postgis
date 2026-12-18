@@ -439,8 +439,7 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 	GEOSCoordSeq sq;
 	GEOSGeom g, shell;
 	GEOSGeom *geoms = NULL;
-	uint32_t ngeoms, i, j;
-	int is_empty = LW_FALSE;
+	uint32_t ngeoms, i;
 #if LWDEBUG_LEVEL >= 4
 	char *wkt;
 #endif
@@ -463,16 +462,14 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 		return g;
 	}
 
-	is_empty = lwgeom_is_empty(lwgeom);
-
 	switch (lwgeom->type)
 	{
 	case POINTTYPE: {
-		if (is_empty)
+		LWPOINT *lwp = (LWPOINT *)lwgeom;
+		if (lwpoint_is_empty(lwp))
 			g = GEOSGeom_createEmptyPoint_r(lwgeom_geos_context());
 		else
 		{
-			LWPOINT *lwp = (LWPOINT *)lwgeom;
 			if (lwgeom_has_z(lwgeom))
 			{
 				sq = ptarray_to_GEOSCoordSeq(lwp->point, 0);
@@ -490,11 +487,11 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 	}
 
 	case LINETYPE: {
-		if (is_empty)
+		LWLINE *lwl = (LWLINE *)lwgeom;
+		if (lwline_is_empty(lwl))
 			g = GEOSGeom_createEmptyLineString_r(lwgeom_geos_context());
 		else
 		{
-			LWLINE *lwl = (LWLINE *)lwgeom;
 			/* TODO: if (autofix) */
 			if (lwl->points->npoints == 1)
 			{
@@ -514,7 +511,7 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 
 	case POLYGONTYPE: {
 		LWPOLY *lwpoly = (LWPOLY *)lwgeom;
-		if (is_empty)
+		if (lwpoly_is_empty(lwpoly))
 			g = GEOSGeom_createEmptyPolygon_r(lwgeom_geos_context());
 		else
 		{
@@ -548,11 +545,11 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 	}
 
 	case TRIANGLETYPE: {
-		if (is_empty)
+		LWTRIANGLE *lwt = (LWTRIANGLE *)lwgeom;
+		if (lwtriangle_is_empty(lwt))
 			g = GEOSGeom_createEmptyPolygon_r(lwgeom_geos_context());
 		else
 		{
-			LWTRIANGLE *lwt = (LWTRIANGLE *)lwgeom;
 			shell = ptarray_to_GEOSLinearRing(lwt->points, autofix);
 			if (!shell)
 				return NULL;
@@ -584,25 +581,19 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 		if (ngeoms > 0)
 			geoms = lwalloc(sizeof(GEOSGeom) * ngeoms);
 
-		j = 0;
 		for (i = 0; i < ngeoms; ++i)
 		{
-			GEOSGeometry *g;
-
-			/* if (lwgeom_is_empty(lwc->geoms[i])) continue; */
-
-			g = LWGEOM2GEOS(lwc->geoms[i], 0);
-			if (!g)
+			GEOSGeometry *subg = LWGEOM2GEOS(lwc->geoms[i], 0);
+			if (!subg)
 			{
-				uint32_t k;
-				for (k = 0; k < j; k++)
+				for (uint32_t k = 0; k < i; k++)
 					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[k]);
 				lwfree(geoms);
 				return NULL;
 			}
-			geoms[j++] = g;
+			geoms[i] = subg;
 		}
-		g = GEOSGeom_createCollection_r(lwgeom_geos_context(), geostype, geoms, j);
+		g = GEOSGeom_createCollection_r(lwgeom_geos_context(), geostype, geoms, ngeoms);
 		if (ngeoms > 0)
 			lwfree(geoms);
 		if (!g)

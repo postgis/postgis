@@ -1336,7 +1336,7 @@ GSERIALIZED* gserialized1_from_lwgeom(LWGEOM *geom, size_t *size)
 	/*
 	** See if we need a bounding box, add one if we don't have one.
 	*/
-	if ( (! geom->bbox) && lwgeom_needs_bbox(geom) && (!lwgeom_is_empty(geom)) )
+	if (!geom->bbox && lwgeom_needs_bbox(geom))
 	{
 		lwgeom_add_bbox(geom);
 	}

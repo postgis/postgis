@@ -1558,26 +1558,24 @@ lwpoly_pt_outside_hack(const LWPOLY *poly, POINT2D *pt_outside)
 	return LW_SUCCESS;
 }
 
+static int
+lwpoly_pt_outside_gbox(const LWPOLY *poly, const GBOX *gbox, POINT2D *pt_outside)
+{
+	int rv = gbox_pt_outside(gbox, pt_outside);
+	if (rv == LW_FALSE)
+		return lwpoly_pt_outside_hack(poly, pt_outside);
+	return rv;
+}
+
 int
 lwpoly_pt_outside(const LWPOLY *poly, POINT2D *pt_outside)
 {
-	int rv;
-	/* Make sure we have boxes */
+	GBOX gbox;
 	if (poly->bbox)
-	{
-		rv = gbox_pt_outside(poly->bbox, pt_outside);
-	}
-	else
-	{
-		GBOX gbox;
-		lwgeom_calculate_gbox_geodetic((LWGEOM *)poly, &gbox);
-		rv = gbox_pt_outside(&gbox, pt_outside);
-	}
-
-	if (rv == LW_FALSE)
-		return lwpoly_pt_outside_hack(poly, pt_outside);
-
-	return rv;
+		return lwpoly_pt_outside_gbox(poly, poly->bbox, pt_outside);
+	if (lwgeom_calculate_gbox_geodetic((const LWGEOM *)poly, &gbox) == LW_FAILURE)
+		return LW_FALSE;
+	return lwpoly_pt_outside_gbox(poly, &gbox, pt_outside);
 }
 
 /**
@@ -2386,11 +2384,26 @@ lwgeom_distance_spheroid(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, const SPH
 	return -1.0;
 }
 
+static const LWPOLY *
+lwpoly_ensure_geodetic_box(const LWPOLY *poly, LWPOLY *view, GBOX *gbox)
+{
+	if (!poly->bbox && lwgeom_calculate_gbox_geodetic((const LWGEOM *)poly, gbox) == LW_SUCCESS)
+	{
+		*view = *poly;
+		view->bbox = gbox;
+		FLAGS_SET_BBOX(view->flags, 1);
+		return view;
+	}
+	return poly;
+}
+
 int
 lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 {
 	int type1, type2;
 	GBOX gbox1, gbox2;
+	LWPOLY poly1_view;
+	const LWGEOM *geom1 = lwgeom1;
 	gbox1.flags = gbox2.flags = 0;
 
 	assert(lwgeom1);
@@ -2410,6 +2423,8 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 	/* Make sure we have boxes */
 	if (lwgeom1->bbox)
 		gbox1 = *(lwgeom1->bbox);
+	else if (type1 == POLYGONTYPE)
+		geom1 = (const LWGEOM *)lwpoly_ensure_geodetic_box((const LWPOLY *)lwgeom1, &poly1_view, &gbox1);
 	else
 		lwgeom_calculate_gbox_geodetic(lwgeom1, &gbox1);
 
@@ -2424,15 +2439,15 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 	{
 		POINT2D pt_to_test;
 		getPoint2d_p(((LWPOINT *)lwgeom2)->point, 0, &pt_to_test);
-		return lwpoly_covers_point2d((LWPOLY *)lwgeom1, &pt_to_test);
+		return lwpoly_covers_point2d((const LWPOLY *)geom1, &pt_to_test);
 	}
 	else if (type1 == POLYGONTYPE && type2 == LINETYPE)
 	{
-		return lwpoly_covers_lwline((LWPOLY *)lwgeom1, (LWLINE *)lwgeom2);
+		return lwpoly_covers_lwline((const LWPOLY *)geom1, (LWLINE *)lwgeom2);
 	}
 	else if (type1 == POLYGONTYPE && type2 == POLYGONTYPE)
 	{
-		return lwpoly_covers_lwpoly((LWPOLY *)lwgeom1, (LWPOLY *)lwgeom2);
+		return lwpoly_covers_lwpoly((const LWPOLY *)geom1, (LWPOLY *)lwgeom2);
 	}
 	else if (type1 == LINETYPE && type2 == POINTTYPE)
 	{
@@ -2477,7 +2492,7 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 			if (lwgeom_is_empty(col->geoms[i]))
 				continue;
 			found_nonempty = true;
-			if (!lwgeom_covers_lwgeom_sphere(lwgeom1, col->geoms[i]))
+			if (!lwgeom_covers_lwgeom_sphere(geom1, col->geoms[i]))
 			{
 				return LW_FALSE;
 			}
@@ -2519,8 +2534,8 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 	/* Make sure we have boxes */
 	if (poly->bbox)
 		gbox = *(poly->bbox);
-	else
-		lwgeom_calculate_gbox_geodetic((LWGEOM *)poly, &gbox);
+	else if (lwgeom_calculate_gbox_geodetic((const LWGEOM *)poly, &gbox) == LW_FAILURE)
+		return LW_FALSE;
 
 	/* Point not in box? Done! */
 	ll2cart(pt_to_test, &p);
@@ -2531,7 +2546,7 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 	}
 
 	/* Calculate our outside point from the gbox */
-	lwpoly_pt_outside(poly, &pt_outside);
+	lwpoly_pt_outside_gbox(poly, &gbox, &pt_outside);
 
 	LWDEBUGF(4, "pt_outside POINT(%.18g %.18g)", pt_outside.x, pt_outside.y);
 	LWDEBUGF(4, "pt_to_test POINT(%.18g %.18g)", pt_to_test->x, pt_to_test->y);
@@ -2597,6 +2612,10 @@ lwpoly_covers_lwpoly(const LWPOLY *poly1, const LWPOLY *poly2)
 		LWDEBUG(4, "returning false, geometry2 is empty or null");
 		return LW_FALSE;
 	}
+
+	GBOX gbox;
+	LWPOLY view;
+	poly1 = lwpoly_ensure_geodetic_box(poly1, &view, &gbox);
 
 	/* check if all vertices of poly2 are inside poly1 */
 	for (i = 0; i < poly2->nrings; i++)
@@ -2665,8 +2684,12 @@ lwpoly_covers_lwline(const LWPOLY *poly, const LWLINE *line)
 int
 lwpoly_covers_pointarray(const LWPOLY *lwpoly, const POINTARRAY *pta)
 {
-	uint32_t i;
-	for (i = 0; i < pta->npoints; i++)
+	GBOX gbox;
+	LWPOLY view;
+	if (pta->npoints > 0)
+		lwpoly = lwpoly_ensure_geodetic_box(lwpoly, &view, &gbox);
+
+	for (uint32_t i = 0; i < pta->npoints; i++)
 	{
 		const POINT2D *pt_to_test = getPoint2d_cp(pta, i);
 
