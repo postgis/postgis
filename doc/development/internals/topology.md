@@ -124,3 +124,60 @@ The migration lives in `_postgis_topology_upgrade_user_type_attribute()` in
   volume on carrier tables (including neighboring TOAST columns) and explicit
   transactional preflight refusals where PostgreSQL DDL cannot preserve a
   dependent object automatically.
+
+## Concurrent Write Serialization (`#4684`)
+
+Every topology has an invariant world/universal row `face_id = 0` in
+`<topology>.face`, created by `CreateTopology()`.
+
+### Lock Target: Universal Face Row (`FOR NO KEY UPDATE`)
+
+Topology mutators in `topology/postgis_topology.c` (`lwt_LoadTopologyForWrite`,
+`lwt_LoadTopologyArgForWrite`) and PL/pgSQL (`toTopoGeom`,
+`AddNode`/`AddEdge`/`AddFace`, `ST_CreateTopoGeo`, cleanup and `RenameTopology`)
+serialize concurrent writers per topology by running:
+
+```sql
+SELECT 1 FROM <topology>.face WHERE face_id = 0 FOR NO KEY UPDATE
+```
+
+Why universal face `0` instead of the obvious alternatives:
+
+- **Versus primitive row locks (`edge_data`/`node` `FOR NO KEY UPDATE`):**
+  row locks on existing primitives cannot stop concurrent `INSERT` phantom races
+  (for example, adding a point inside a concurrently inserted polygon ring).
+- **Versus `topology.topology FOR NO KEY UPDATE`:** PostgreSQL requires
+  `UPDATE` privilege on `topology.topology`, breaking non-owner topology editors
+  unless wrapped in `SECURITY DEFINER`; it also funnels unrelated topologies onto
+  a shared catalog heap page.
+- **Versus `LOCK TABLE <topo>.face`:** table-level `SHARE ROW EXCLUSIVE` locks
+  block `ANALYZE` and `autovacuum`.
+- **Versus advisory locks:** `pg_advisory_xact_lock_int4` shares a global
+  database advisory lock namespace and is opaque to relation-level `pg_locks`
+  inspection.
+- **DDL mutators (`UpdateTopologySRID`, `DropTopology`, `DropTopoGeometryColumn`):**
+  rely on their existing `ACCESS EXCLUSIVE` DDL locks (plus `DropOrphanedTopoGeometries`
+  already using `LOCK TABLE <topology>.relation IN SHARE ROW EXCLUSIVE MODE`) rather
+  than taking `face_id = 0 FOR NO KEY UPDATE` beforehand, avoiding lock-upgrade
+  deadlocks (`40P01`) when another session has already read `<topology>.face`.
+- **Read-only-primitive callers (`allow_primitive_creation = false`, `CreateTopoGeom`, `RelationTrigger`):**
+  load without taking the `face` write lock so roles with `SELECT` on primitives
+  and `INSERT` on `relation` need no `UPDATE` privilege on `<topology>.face`.
+- **`READ ONLY` transactions:** skip `FOR NO KEY UPDATE` so non-mutating
+  lookups (such as `TopoGeo_AddPoint` resolving an existing node) keep working.
+
+`FOR NO KEY UPDATE` on `<topology>.face WHERE face_id = 0` is visible in
+`pg_locks`, requires `UPDATE` privilege on `<topology>.face`, allows concurrent
+`SELECT`s and `ANALYZE`/`autovacuum`, is compatible with `FOR KEY SHARE` foreign
+keys referencing `face(face_id)`, and produces minimal WAL (once per writing
+transaction per topology).
+
+### Mandatory Snapshot Refresh in `topology/postgis_topology.c`
+
+Acquiring the lock alone is not sufficient in C: `cb_*` SPI queries pass
+`!topo->be_data->data_changed` as `read_only`, which reuses an older executor
+snapshot in `READ COMMITTED` transactions after blocking on a lock. Therefore
+`acquire_topology_write_lock()` executes `FOR NO KEY UPDATE` with
+`read_only = false`, sets `be_topo->be_data->data_changed = true` (reset by
+`xact_callback`), and `lwt_LoadTopologyForWrite()` reloads the topology metadata
+so concurrent `UpdateTopologySRID` or `RenameTopology` changes are observed.

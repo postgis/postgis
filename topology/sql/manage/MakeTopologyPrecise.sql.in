@@ -35,6 +35,13 @@ BEGIN
     RAISE EXCEPTION 'Could not find topology "%"', toponame;
   END IF;
 
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topo.name
+    );
+  END IF;
+
   IF gridSize IS NULL THEN
     gridSize := topo.precision;
   END IF;

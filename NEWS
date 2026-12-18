@@ -368,6 +368,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #5681, GT-374, [topology] Document transaction and vacuum management during
           topology loading (Darafei Praliaskouski)
+ - #4684, GT-1369, [topology] Serialize concurrent topology edits per
+          topology with universal face row locks (FOR NO KEY UPDATE) and fresh
+          READ COMMITTED snapshots (reported by Lars Aksel Opsahl; fixed by
+          Darafei Praliaskouski)
  - GT-378, #917, [topology] Allow Polygonize to be limited by a rectangular
           extent (Darafei Praliaskouski)
  - #5204, GT-411, [topology] Allow AsTopoJSON to emit the smallest geometry

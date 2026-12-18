@@ -31,6 +31,13 @@ BEGIN
       RAISE EXCEPTION 'No topology with id "%" in topology.topology', (tg).topology_id;
   END IF;
 
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topology_info.name
+    );
+  END IF;
+
   -- Clear the TopoGeometry contents
   sql := 'DELETE FROM ' || quote_ident(topology_info.name)
         || '.relation WHERE layer_id = '

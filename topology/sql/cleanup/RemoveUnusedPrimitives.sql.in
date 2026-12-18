@@ -45,6 +45,13 @@ BEGIN
     RAISE EXCEPTION 'Could not find topology "%"', atopology;
   END IF;
 
+  IF pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      topo.name
+    );
+  END IF;
+
   IF edge_ids IS NULL THEN
     RAISE NOTICE 'Removing unused edges';
   ELSE

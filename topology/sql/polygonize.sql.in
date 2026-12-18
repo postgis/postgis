@@ -39,6 +39,16 @@ BEGIN
       USING ERRCODE = '22004';
   END IF;
 
+  PERFORM 1
+  FROM topology.topology
+  WHERE name = toponame;
+  IF FOUND AND pg_catalog.current_setting('transaction_read_only') = 'off' THEN
+    EXECUTE pg_catalog.format(
+      'SELECT 1 FROM %I.face WHERE face_id = 0 FOR NO KEY UPDATE',
+      toponame
+    );
+  END IF;
+
   SELECT n.nspname
   INTO postgis_schema
   FROM pg_catalog.pg_proc p
