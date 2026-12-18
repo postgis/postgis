@@ -37,6 +37,26 @@ SELECT '#4942.full.after', '---', null, null
 ORDER BY 1,2,3,4;
 ROLLBACK;
 
+-- A wrong containing_face must not hide either link of an incident edge.
+BEGIN;
+UPDATE city_data.node SET containing_face = 1 WHERE node_id IN (21, 22);
+UPDATE city_data.edge_data
+SET next_left_edge = -next_left_edge, next_right_edge = -next_right_edge
+WHERE edge_id = 25;
+-- The early return on link errors must leave caller tables alone.
+CREATE TEMP TABLE hole_check (id int);
+CREATE TEMP TABLE shell_check (id int);
+SELECT '#5865.before', * FROM topology.ValidateTopology('city_data')
+WHERE error LIKE 'invalid next_%'
+ORDER BY 2, 3, 4;
+DROP TABLE pg_temp.hole_check, pg_temp.shell_check;
+SELECT '#5865.updated', topology.RecomputeEdgeLinking('city_data');
+SELECT '#5865.after', next_left_edge, next_right_edge
+FROM city_data.edge_data WHERE edge_id = 25;
+SELECT '#5865.remaining', * FROM topology.ValidateTopology('city_data')
+ORDER BY 2, 3, 4;
+ROLLBACK;
+
 -- Repair also refreshes the absolute next-edge cache columns both with and
 -- without the edge_data_sync_links trigger.
 

@@ -193,8 +193,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           fixed by Darafei Praliaskouski)
  - #1662, GT-1236, GH-1078, [raster] ST_RasterExtent bounds aligned tiles
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
- - #1224, GT-408, [topology] Add SQL/MM ST_ValidateTopoGeo entrypoint
-          (Darafei Praliaskouski)
+ - #1224, GT-408, [topology] Add ST_ValidateTopoGeo. Both validators check
+          for mixed SRIDs, missing face 0, invalid nodes and faces, stale
+          edge links, and overlapping or nested faces
+          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2086, GT-1372, [topology] EdgeMerge joins signed walks through degree-two
           nodes while retaining the starting node and signed edge ID
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
@@ -426,6 +428,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - #5865, [topology] ValidateTopology and RecomputeEdgeLinking now check
+          incident edges even when a node has an incorrect containing_face
+          (Darafei Praliaskouski)
  - GT-1505, Fix false-positive PROJ version mismatch in postgis_full_version()
           when runtime suffixes are present, emit a single warning from typed
           WKT/WKB constructors, and bind ST_GeomFromWKB(bytea, integer) directly

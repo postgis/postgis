@@ -23,11 +23,14 @@ invalid next_left_edge|27|10
 invalid next_left_edge|29|-33
 invalid next_left_edge|30|-3
 invalid next_left_edge|31|-28
+invalid next_left_edge|32|30
 invalid next_left_edge|33|33
 invalid next_right_edge|9|27
 invalid next_right_edge|27|-22
 invalid next_right_edge|28|-30
 invalid next_right_edge|29|7
+invalid next_right_edge|30|32
+invalid next_right_edge|32|-32
 invalid next_right_edge|33|31
 #4936|missing_count|1
 #4936|missing|face without edges|10|

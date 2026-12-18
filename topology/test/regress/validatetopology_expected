@@ -1,6 +1,22 @@
 TABLE(error character varying, id1 bigint, id2 bigint)
 TABLE(error character varying, id1 bigint, id2 bigint)
 invalid next_left_edge|4294967297|4294967298
+t
+#5865.geometry|coincident nodes|1|23|1|1
+#5865.geometry|edge crosses edge|2|28|1|1
+#5865.geometry|edge crosses edge|2|29|1|1
+#5865.geometry|edge crosses edge|2|32|1|1
+#5865.geometry|edge crosses edge|9|27|1|1
+#5865.geometry|edge crosses edge|10|27|1|1
+#5865.geometry|edge crosses edge|19|27|1|1
+#5865.geometry|edge crosses edge|20|27|1|1
+#5865.geometry|edge crosses edge|30|32|1|1
+#5865.geometry|edge crosses node|1|23|1|1
+#5865.geometry|edge crosses node|27|14|1|1
+#5865.geometry|edge end node geometry mismatch|30|3|1|1
+#5865.geometry|edge not simple|28||1|1
+#5865.geometry|edge start node geometry mismatch|30|4|1|1
+#5865.geometry|invalid edge|33||1|1
 #1789|---||
 #1797|---||
 #3233.0|---||
@@ -23,6 +39,7 @@ unwalkable|t|t|0
 outside|chain|face has wrong mbr|1
 outside|edge|face has wrong mbr|1
 outside|hole|face has wrong mbr|1
+outside|hole|invalid face geometry|1
 below|0
 mixed-ids|city_data|0
 mixed-ids|large_ids|0
@@ -46,10 +63,12 @@ mixed-ids|huge|0
 #4830.2|---||
 #4830.2|hole not in advertised face|-5|
 #4830.3|---||
+#4830.3|face within face|9|1
 #4830.3|hole not in advertised face|-26|
 #4830.4|---||
 #4830.4|hole not in advertised face|-25|
 #4830.5|---||
+#4830.5|face within face|9|1
 #4830.5|hole not in advertised face|-26|
 #5017.2|mixed face labeling in ring
 #5017.3|mixed face labeling in ring
@@ -65,6 +84,33 @@ mixed-ids|huge|0
 #1224.null_bbox|face without edges|1|
 #1224.disjoint|
 #1224.empty_topo|0
+#1224.missing_universal|all|universal face missing|0|
+#1224.missing_universal|disjoint|universal face missing|0|
+#1224.invalid_nodes|invalid node|1|
+#1224.invalid_nodes|invalid node|2|
+#1224.invalid_nodes|invalid node|3|
+#1224.invalid_face|invalid face|-1|
+#1224.universal_shell|universal face has shell rings|0|
+#1224.valid_island|0
+#1224.universal_island_hole|face within face|2|1
+#1224.universal_island_hole|hole not in advertised face|-2|
+#1224.overlapping_faces|edge crosses edge|1|2
+#1224.overlapping_faces|face overlaps face|1|2
+#1224.universal_dangling|hole not in advertised face|-3|
+#1224.dangling_face|face has no rings|3|
+#1224.dangling_face|hole not in advertised face|-3|
+#1224.dangling_face|invalid face geometry|3|
+#1224.null_face_mbr|face has wrong mbr|2|
+#1224.abs_links|face within face|2|1
+#1224.abs_links|hole not in advertised face|-2|
+#1224.abs_links|invalid next_left_edge|1|1
+#1224.abs_links|invalid next_right_edge|1|-1
+#1224.abs_repaired|1
+#1224.abs_after|0
+#1224.empty_edge|invalid edge|3|
+#1224.mixed_srids|mixed SRIDs||
+#1224.registered_srid|mixed SRIDs||
+#1224.unregistered|0
 #1224.postgis_sp|face without edges|1|
 #1224.prep1|face without edges|1|
 #1224.prep2|face without edges|1|
@@ -81,6 +127,9 @@ mixed-ids|huge|0
 #5766.2|no bbox|("face has wrong mbr",0,)
 #5766.2|overlapping bbox|("face has wrong mbr",0,)
 #5766.2|disjoint bbox|
+#6065|invalidities|face has no rings|2|
+#6065|invalidities|face within face|1|2
+#6065|invalidities|face within face|2|1
 #6065|invalidities|hole not in advertised face|-4|
 t6139|invalidity|edge crosses edge|1|2
 t6138|end of validation

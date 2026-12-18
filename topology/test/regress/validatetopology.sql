@@ -6,6 +6,20 @@ SELECT pg_get_function_result('topology.ValidateTopology(varchar, geometry)'::re
 SELECT pg_get_function_result('topology.ST_ValidateTopoGeo(varchar, geometry)'::regprocedure);
 SELECT * FROM topology._CheckEdgeLinking(4294967298, -4294967297, 0, 0);
 
+-- Compare the geometry diagnostics on the fixture used by legacy_invalid.
+\i :regdir/../topology/test/invalid_topology.sql
+SELECT '#5865.geometry', error, id1, id2,
+  count(*) FILTER (WHERE geometry_only), count(*) FILTER (WHERE NOT geometry_only)
+FROM (
+  SELECT true AS geometry_only, * FROM topology._ValidateTopologyGeometry('invalid_topology')
+  UNION ALL
+  SELECT false, * FROM topology.ValidateTopology('invalid_topology')
+  WHERE error NOT IN ('face without edges', 'invalid next_left_edge', 'invalid next_right_edge')
+) AS errors
+GROUP BY error, id1, id2
+ORDER BY error, id1, id2;
+SELECT NULL FROM topology.DropTopology('invalid_topology');
+
 -- TODO: merge legacy_validate.sql here
 
 -- See ticket #1789
@@ -428,9 +442,110 @@ SET LOCAL search_path TO :"postgis_schema";
 SELECT NULL FROM topology.CreateTopology('t1224_empty');
 SELECT '#1224.empty_topo', pg_catalog.count(*)
 FROM topology.ST_ValidateTopoGeo('t1224_empty');
+
+SAVEPOINT empty_topology;
+DELETE FROM t1224_empty.face WHERE face_id = 0;
+SELECT '#1224.missing_universal', c.label, v.*
+FROM (VALUES ('all', NULL::geometry),
+             ('disjoint', ST_MakeEnvelope(20, 20, 40, 40))) AS c(label, bbox)
+CROSS JOIN LATERAL topology.ST_ValidateTopoGeo('t1224_empty', c.bbox) v
+ORDER BY c.label, v.error, v.id1, v.id2;
+ROLLBACK TO empty_topology;
+
+INSERT INTO t1224_empty.node (node_id, containing_face, geom) VALUES
+  (1, 0, 'POINT EMPTY'), (2, 0, 'POINT(0 NaN)'), (3, 0, NULL);
+SELECT '#1224.invalid_nodes', * FROM topology.ST_ValidateTopoGeo('t1224_empty')
+ORDER BY 2, 3, 4;
+ROLLBACK TO empty_topology;
+
+INSERT INTO t1224_empty.face (face_id, mbr) VALUES (-1, ST_MakeEnvelope(0, 0, 1, 1));
+SELECT '#1224.invalid_face', * FROM topology.ST_ValidateTopoGeo('t1224_empty')
+ORDER BY 2, 3, 4;
+ROLLBACK TO empty_topology;
+
 SELECT NULL FROM topology.CreateTopology('t1224_valid');
-SELECT NULL FROM topology.TopoGeo_addPolygon('t1224_valid',
-  'POLYGON((0 0, 5 10, 10 0, 0 0))');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t1224_valid',
+  'LINESTRING(0 0,10 0,10 10,0 10,0 0)');
+
+-- Give a counterclockwise shell to face 0.
+SAVEPOINT shell;
+UPDATE t1224_valid.edge_data SET left_face = 0 WHERE edge_id = 1;
+DELETE FROM t1224_valid.face WHERE face_id = 1;
+SELECT '#1224.universal_shell', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO shell;
+
+-- Face 2 fills the hole in face 1, with face 0 outside face 1.
+SELECT NULL FROM topology.TopoGeo_AddLineString('t1224_valid',
+  'LINESTRING(2 2,4 2,4 4,2 4,2 2)');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t1224_valid', 'LINESTRING(6 6,7 7)');
+SELECT '#1224.valid_island', count(*) FROM topology.ST_ValidateTopoGeo('t1224_valid');
+
+-- The clockwise side of the island and both sides of the dangling edge
+-- are inside face 1.
+SAVEPOINT island;
+UPDATE t1224_valid.edge_data SET right_face = 0 WHERE edge_id = 2;
+SELECT '#1224.universal_island_hole', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+
+-- Slide face 2 across the boundary of face 1.
+UPDATE t1224_valid.edge_data SET geom = ST_Translate(geom, 7, 0) WHERE edge_id = 2;
+UPDATE t1224_valid.node SET geom = ST_Translate(geom, 7, 0) WHERE node_id = 2;
+UPDATE t1224_valid.face SET mbr = ST_Translate(mbr, 7, 0) WHERE face_id = 2;
+SELECT '#1224.overlapping_faces', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO island;
+
+UPDATE t1224_valid.edge_data SET left_face = 0, right_face = 0 WHERE edge_id = 3;
+SELECT '#1224.universal_dangling', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+
+-- A dangling edge alone cannot bound a face.
+INSERT INTO t1224_valid.face (face_id, mbr) VALUES (3, ST_MakeEnvelope(6, 6, 7, 7));
+UPDATE t1224_valid.edge_data SET left_face = 3, right_face = 3 WHERE edge_id = 3;
+SELECT '#1224.dangling_face', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO island;
+
+UPDATE t1224_valid.face SET mbr = NULL WHERE face_id = 2;
+SELECT '#1224.null_face_mbr', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO island;
+
+-- Change only the absolute links while still satisfying both foreign keys.
+SET CONSTRAINTS ALL IMMEDIATE;
+ALTER TABLE t1224_valid.edge_data DISABLE TRIGGER edge_data_sync_links;
+UPDATE t1224_valid.edge_data SET abs_next_left_edge = 2, abs_next_right_edge = 3
+WHERE edge_id = 1;
+-- A stale cache must not hide unrelated ring errors.
+UPDATE t1224_valid.edge_data SET right_face = 0 WHERE edge_id = 2;
+SELECT '#1224.abs_links', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+UPDATE t1224_valid.edge_data SET right_face = 1 WHERE edge_id = 2;
+SELECT '#1224.abs_repaired', topology.RecomputeEdgeLinking('t1224_valid');
+SELECT '#1224.abs_after', count(*) FROM topology.ST_ValidateTopoGeo('t1224_valid');
+ROLLBACK TO island;
+
+UPDATE t1224_valid.edge_data SET geom = 'LINESTRING EMPTY' WHERE edge_id = 3;
+SELECT '#1224.empty_edge', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO island;
+
+-- A topology with unknown SRID can store a geometry with a different SRID.
+UPDATE t1224_valid.edge_data SET geom = ST_SetSRID(geom, 4326) WHERE edge_id = 1;
+SELECT '#1224.mixed_srids', * FROM topology.ST_ValidateTopoGeo('t1224_valid')
+ORDER BY 2, 3, 4;
+ROLLBACK TO island;
+
+-- Face reconstruction uses the registered SRID, even if all primitives agree.
+UPDATE topology.topology SET srid = 4326 WHERE name = 't1224_valid';
+SELECT '#1224.registered_srid', * FROM topology.ST_ValidateTopoGeo('t1224_valid');
+ROLLBACK TO island;
+
+DELETE FROM topology.topology WHERE name = 't1224_valid';
+SELECT '#1224.unregistered', count(*) FROM topology.ST_ValidateTopoGeo('t1224_valid');
+ROLLBACK TO island;
+
 SELECT NULL FROM topology.TopoGeo_addPoint('t1224_valid', 'POINT(5 3)');
 SELECT NULL FROM topology.CreateTopology('t1224');
 SELECT NULL FROM topology.TopoGeo_addPolygon('t1224',
@@ -521,7 +636,7 @@ VALUES
 ( 2,3,1,1,2,2,2,'LINESTRING(17.42207545158653 69.11091383590062,17.42207545158684 69.11091383590066)' ),
 ( 3,4,2,-3,-4,2,2,'LINESTRING(17.422075702665087 69.11091383235977,17.579930758184094 69.12294910230447,17.622976580401446 69.12848944101118)' ),
 ( 4,1,4,-1,-2,1,2,'LINESTRING(17.42207545158684 69.11091383590066,17.42207570266477 69.11091383235974,17.422075702665087 69.11091383235977)' );
-SELECT '#6065', 'invalidities', * FROM topology.ValidateTopology('t6065');
+SELECT '#6065', 'invalidities', * FROM topology.ValidateTopology('t6065') ORDER BY 3, 4, 5;
 ROLLBACK;
 
 

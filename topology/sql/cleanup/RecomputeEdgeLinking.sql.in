@@ -69,12 +69,9 @@ BEGIN
       nodes AS (
         SELECT node_id
         FROM %1$I.node
-        WHERE containing_face IS NULL
-        AND (
-          $1 IS NULL
-          OR geom OPERATOR(%2$I.&&) $1
-        )
+        WHERE $1 IS NULL OR geom OPERATOR(%2$I.&&) $1
       ),
+      -- Edge endpoints establish incidence even when containing_face is wrong.
       edge_star AS (
         SELECT
           n.node_id,
