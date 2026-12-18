@@ -47,6 +47,7 @@ extern void in_encoded_polyline_suite_setup(void);
 extern void in_geojson_suite_setup(void);
 extern void in_gml_suite_setup(void);
 extern void in_kml_suite_setup(void);
+extern void in_marc21_suite_setup(void);
 extern void iterator_suite_setup(void);
 extern void twkb_in_suite_setup(void);
 extern void gserialized1_suite_setup(void);
@@ -67,6 +68,7 @@ extern void out_kml_suite_setup(void);
 extern void out_svg_suite_setup(void);
 extern void twkb_out_suite_setup(void);
 extern void out_x3d_suite_setup(void);
+extern void out_marc21_suite_setup(void);
 extern void ptarray_suite_setup(void);
 #if HAVE_SFCGAL
 extern void sfcgal_suite_setup(void);
@@ -107,6 +109,7 @@ PG_SuiteSetup setupfuncs[] = {algorithms_suite_setup,
 #endif
 			      in_gml_suite_setup,
 			      in_kml_suite_setup,
+			      in_marc21_suite_setup,
 			      iterator_suite_setup,
 			      twkb_in_suite_setup,
 			      gserialized1_suite_setup,
@@ -126,6 +129,7 @@ PG_SuiteSetup setupfuncs[] = {algorithms_suite_setup,
 			      out_kml_suite_setup,
 			      out_svg_suite_setup,
 			      out_x3d_suite_setup,
+			      out_marc21_suite_setup,
 			      ptarray_suite_setup,
 			      print_suite_setup,
 #if HAVE_SFCGAL

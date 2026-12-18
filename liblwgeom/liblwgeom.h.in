@@ -1807,6 +1807,7 @@ extern lwvarlena_t* lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int prec
 extern lwvarlena_t* lwgeom_to_kml2(const LWGEOM *geom, int precision, const char *prefix);
 extern lwvarlena_t* lwgeom_to_geojson(const LWGEOM *geo, const char *srs, int precision, int has_bbox);
 extern lwvarlena_t* lwgeom_to_x3d3(const LWGEOM *geom, int precision, int opts, const char *defid);
+extern lwvarlena_t *lwgeom_to_marc21(const LWGEOM *geom, const char *format);
 extern lwvarlena_t* lwgeom_to_svg(const LWGEOM *geom, int precision, int relative);
 extern lwvarlena_t* lwgeom_to_encoded_polyline(const LWGEOM *geom, int precision);
 
@@ -1844,6 +1845,7 @@ typedef struct
  */
 extern LWGEOM *lwgeom_from_gml(const char *gml, size_t size);
 extern LWGEOM *lwgeom_from_gml_opts(const char *gml, size_t size, const LWGML_OPTIONS *options);
+extern LWGEOM *lwgeom_from_marc21(const char *marc21, size_t size);
 
 /**
  * Create an LWGEOM object from an Encoded Polyline representation
