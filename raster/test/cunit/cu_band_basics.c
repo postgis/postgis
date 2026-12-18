@@ -1526,6 +1526,27 @@ test_band_clamp_nodata(void)
 	CU_ASSERT_FALSE(rt_util_clamp_nodata(PT_8BUI, 0.0, NULL));
 }
 
+static void
+test_band_check_is_nodata_interrupt(void)
+{
+	rt_raster rast = rt_raster_new(1, 2048);
+	rt_band band = cu_add_band(rast, PT_8BUI, 1, 7);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	rt_band_init_value(band, 7);
+	rt_band_set_isnodata_flag(band, 0);
+
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(rt_band_check_is_nodata(band));
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_FALSE(rt_band_get_isnodata_flag(band));
+
+	CU_ASSERT_TRUE(rt_band_check_is_nodata(band));
+	CU_ASSERT_TRUE(rt_band_get_isnodata_flag(band));
+
+	cu_free_raster(rast);
+}
+
 /* register tests */
 void band_basics_suite_setup(void);
 void
@@ -1553,4 +1574,5 @@ band_basics_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_load_offline_singular_geotransform);
 	PG_ADD_TEST(suite, test_offline_band_index_limits);
 	PG_ADD_TEST(suite, test_band_clamp_nodata);
+	PG_ADD_TEST(suite, test_band_check_is_nodata_interrupt);
 }

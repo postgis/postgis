@@ -867,9 +867,9 @@ _rti_find_unused_nodata(rt_band band,
 	bool minimum_used = false;
 	for (size_t pixel = 0; pixel < output_count; pixel++)
 	{
-		if (selected && !(pixel & 0xffff))
+		if (!missing && !(pixel & 0xffff))
 			LW_ON_INTERRUPT(rtdealloc(used); return false);
-		if (selected ? !selected[pixel] : _rti_pixel_is_marked(missing, pixel))
+		if ((selected && !selected[pixel]) || (!selected && missing && _rti_pixel_is_marked(missing, pixel)))
 			continue;
 		double value;
 		if (!rt_band_get_pixel(band, pixel % width, pixel / width, &value, NULL))
@@ -919,6 +919,20 @@ rt_band_find_masked_nodata(rt_band band, const uint8_t *selected, double *nodata
 	if (!count || !selected)
 		return false;
 	return _rti_find_unused_nodata(band, NULL, selected, count, nodata);
+}
+
+bool
+rt_band_find_unused_nodata(rt_band band, double *nodata)
+{
+	size_t count;
+
+	if (!band || !nodata)
+		return false;
+
+	count = (size_t)rt_band_get_width(band) * rt_band_get_height(band);
+	if (!count)
+		return false;
+	return _rti_find_unused_nodata(band, NULL, NULL, count + 1, nodata);
 }
 
 static bool

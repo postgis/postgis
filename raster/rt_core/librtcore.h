@@ -701,6 +701,12 @@ bool rt_band_get_nodata(rt_band band, double *nodata);
 bool rt_band_find_masked_nodata(rt_band band, const uint8_t *selected, double *nodata);
 
 /**
+ * Choose a NODATA value distinct from all pixels in the band.
+ * Return false if no suitable marker is available, on interrupt, or on error.
+ */
+bool rt_band_find_unused_nodata(rt_band band, double *nodata);
+
+/**
  * Set values of multiple pixels.  Unlike rt_band_set_pixel,
  * values in vals are expected to be of the band's pixel type
  * as this function uses memcpy.
