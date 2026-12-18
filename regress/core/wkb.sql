@@ -543,3 +543,24 @@ SELECT st_wkbtosql(E'\\x');
 SELECT st_mpolyfromwkb(E'\\x'::BYTEA);
 SELECT st_mlinefromwkb(E'\\x'::bytea);
 SELECT st_mlinefromwkb(E'\\x'::bytea,1);
+
+-- Typed WKB constructors emit a single EWKB warning; 2-arg ST_GeomFromWKB and forwarded aliases match.
+SELECT 'typed_wkb_ewkb_single_warn',
+	ST_AsEWKT(ST_PointFromWKB(ST_AsEWKB('SRID=4326;POINT(1 2)'::geometry)));
+SELECT 'geomfromwkb_srid_ewkb_single_warn',
+	ST_AsEWKT(ST_GeomFromWKB(ST_AsEWKB('SRID=4326;POINT(1 2)'::geometry), 3857));
+SELECT 'typed_wkb_checks',
+	ST_PointFromWKB(ST_AsBinary('LINESTRING(0 0,1 1)'::geometry)) IS NULL,
+	ST_PointFromWKB(NULL::bytea) IS NULL,
+	ST_AsEWKT(ST_LinestringFromWKB(ST_AsBinary('LINESTRING Z (0 0 1,1 1 2)'::geometry), 4326)),
+	ST_AsText(ST_LinestringFromWKB(ST_AsBinary('LINESTRING EMPTY'::geometry))),
+	ST_AsEWKT(ST_PolygonFromWKB(ST_AsBinary('POLYGON((0 0,1 0,1 1,0 0))'::geometry), 4326)),
+	ST_AsText(ST_PolygonFromWKB(ST_AsBinary('POLYGON EMPTY'::geometry))),
+	ST_AsEWKT(ST_MultiPointFromWKB(ST_AsBinary('MULTIPOINT M ((1 2 3))'::geometry), 4326)),
+	ST_AsText(ST_MultiPointFromWKB(ST_AsBinary('MULTIPOINT((1 2))'::geometry))),
+	ST_AsText(ST_MultiLineFromWKB(ST_AsBinary('MULTILINESTRING((0 0,1 1))'::geometry))),
+	ST_AsEWKT(ST_MLineFromWKB(ST_AsBinary('MULTILINESTRING((0 0,1 1))'::geometry), 4326)),
+	ST_AsEWKT(ST_MultiPolyFromWKB(ST_AsBinary('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'::geometry), 4326)),
+	ST_AsText(ST_MultiPolyFromWKB(ST_AsBinary('MULTIPOLYGON EMPTY'::geometry))),
+	ST_AsEWKT(ST_GeomCollFromWKB(ST_AsBinary('GEOMETRYCOLLECTION(POINT(1 2))'::geometry), 4326)),
+	ST_AsText(ST_GeomCollFromWKB(ST_AsBinary('GEOMETRYCOLLECTION EMPTY'::geometry)));

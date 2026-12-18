@@ -2591,19 +2591,10 @@ CREATE OR REPLACE FUNCTION populate_geometry_columns(use_typmod boolean DEFAULT 
 $$
 DECLARE
 	inserted	integer;
-	oldcount	integer;
 	probed	  integer;
-	stale	   integer;
 	gcs		 RECORD;
-	gc		  RECORD;
-	gsrid	   integer;
-	gndims	  integer;
-	gtype	   text;
-	query	   text;
-	gc_is_valid boolean;
 
 BEGIN
-	SELECT count(*) INTO oldcount FROM @extschema@.geometry_columns;
 	inserted := 0;
 
 	-- Count the number of geometry columns in all tables and views
@@ -2636,12 +2627,6 @@ BEGIN
 
 		inserted := inserted + @extschema@.populate_geometry_columns(gcs.oid, use_typmod);
 	END LOOP;
-
-	IF oldcount > inserted THEN
-		stale = oldcount-inserted;
-	ELSE
-		stale = 0;
-	END IF;
 
 	RETURN 'probed:' ||probed|| ' inserted:'||inserted;
 END
@@ -2681,8 +2666,6 @@ DECLARE
 	gsrid	   integer;
 	gndims	  integer;
 	gtype	   text;
-	query	   text;
-	gc_is_valid boolean;
 	inserted	integer;
 	constraint_successful boolean := false;
 
@@ -2706,7 +2689,6 @@ BEGIN
 
 		RAISE DEBUG 'Processing column %.%.%', gcs.nspname, gcs.relname, gcs.attname;
 
-		gc_is_valid := true;
 		-- Find the srid, coord_dimension, and type of current geometry
 		-- in geometry_columns -- which is now a view
 
@@ -2736,7 +2718,6 @@ BEGIN
 				EXCEPTION
 						WHEN invalid_parameter_value OR feature_not_supported THEN
 						RAISE WARNING 'Could not convert ''%'' in ''%.%'' to use typmod with srid %, type %: %', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), gsrid, @extschema@.postgis_type_name(gtype::varchar, gndims, true), SQLERRM;
-							gc_is_valid := false;
 				END;
 
 			ELSE
@@ -2751,7 +2732,6 @@ BEGIN
 					EXCEPTION
 						WHEN check_violation THEN
 							RAISE WARNING 'Not inserting ''%'' in ''%.%'' into geometry_columns: could not apply constraint CHECK (st_srid(%) = %)', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), quote_ident(gcs.attname), gsrid;
-							gc_is_valid := false;
 					END;
 				END IF;
 
@@ -2765,7 +2745,6 @@ BEGIN
 					EXCEPTION
 						WHEN check_violation THEN
 							RAISE WARNING 'Not inserting ''%'' in ''%.%'' into geometry_columns: could not apply constraint CHECK (st_ndims(%) = %)', quote_ident(gcs.attname), quote_ident(gcs.nspname), quote_ident(gcs.relname), quote_ident(gcs.attname), gndims;
-							gc_is_valid := false;
 					END;
 				END IF;
 
@@ -2823,13 +2802,15 @@ DECLARE
 	real_schema name;
 	sql text;
 	new_srid integer;
+	canonical_type varchar;
 
 BEGIN
 
 	-- Verify geometry type
 	-- Call with the declared argument types so no better matching overload
 	-- in the install schema can take the call (see populate_geometry_columns)
-	IF (@extschema@.postgis_type_name(new_type, new_dim, true) IS NULL )
+	canonical_type := @extschema@.postgis_type_name(new_type, new_dim, true);
+	IF ( canonical_type IS NULL )
 	THEN
 		RAISE EXCEPTION 'Invalid type name "%(%)" - valid ones are:
 	POINT, MULTIPOINT,
@@ -2915,7 +2896,7 @@ BEGIN
 		 sql := 'ALTER TABLE ' ||
 			quote_ident(real_schema) || '.' || quote_ident(table_name)
 			|| ' ADD COLUMN ' || quote_ident(column_name) ||
-			' geometry(' || @extschema@.postgis_type_name(new_type, new_dim, true) || ', ' || new_srid::text || ')';
+			' geometry(' || canonical_type || ', ' || new_srid::text || ')';
 		RAISE DEBUG '%', sql;
 	ELSE
 		sql := 'ALTER TABLE ' ||
@@ -3648,6 +3629,21 @@ CREATE OR REPLACE FUNCTION _postgis_has_deprecated_functions()
 	LANGUAGE 'sql' STABLE;
 
 -- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _postgis_proj_version_mismatch(
+	runtime_version text,
+	compiled_version text
+)
+	RETURNS boolean
+	AS $$
+	-- Keep raw PROJ strings for reporting, but compare only the numeric prefix:
+	-- PROJ runtime status may append configuration details after the version.
+	SELECT (pg_catalog.string_to_array(pg_catalog.split_part(runtime_version, ' ', 1), '.'))[1:3]
+		OPERATOR(pg_catalog.<>)
+		(pg_catalog.string_to_array(pg_catalog.split_part(compiled_version, ' ', 1), '.'))[1:3];
+	$$
+	LANGUAGE 'sql' IMMUTABLE STRICT;
+
+-- Availability: 3.8.0
 -- Build structured output from the same probes as postgis_full_version()
 -- instead of parsing its human-readable status string.
 CREATE OR REPLACE FUNCTION postgis_full_version_json() RETURNS jsonb
@@ -3657,8 +3653,6 @@ DECLARE
 	librev text;
 	projver text;
 	projver_compiled text;
-	projver_compare text;
-	projver_compiled_compare text;
 	geosver text;
 	geosver_compiled text;
 	sfcgalver text := NULL;
@@ -3697,10 +3691,6 @@ BEGIN
 	SELECT @extschema@.postgis_geos_compiled_version() INTO geosver_compiled;
 	SELECT @extschema@.postgis_proj_version() INTO projver;
 	SELECT @extschema@.postgis_proj_compiled_version() INTO projver_compiled;
-	-- Keep projver raw for reporting, but compare only the numeric prefix:
-	-- PROJ runtime status may append configuration details after the version.
-	projver_compare := pg_catalog.split_part(projver, ' ', 1);
-	projver_compiled_compare := pg_catalog.split_part(projver_compiled, ' ', 1);
 	SELECT @extschema@.postgis_libxml_version() INTO libxmlver;
 	SELECT @extschema@.postgis_libjson_version() INTO json_lib_ver;
 	SELECT @extschema@.postgis_libprotobuf_version() INTO protobuf_lib_ver;
@@ -3784,8 +3774,7 @@ BEGIN
 		));
 	END IF;
 
-	IF projver IS NOT NULL
-		AND (pg_catalog.string_to_array(projver_compare, '.'))[1:3] != (pg_catalog.string_to_array(projver_compiled_compare, '.'))[1:3]
+	IF @extschema@._postgis_proj_version_mismatch(projver, projver_compiled)
 	THEN
 		warnings := warnings || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
 			'code', 'proj_compiled_version_mismatch',
@@ -4214,7 +4203,7 @@ BEGIN
 
 	IF  projver IS NOT NULL THEN
 		fullver = fullver || ' PROJ="' || projver || '"';
-		IF (pg_catalog.string_to_array(projver, '.'))[1:3] != (pg_catalog.string_to_array(projver_compiled, '.'))[1:3]
+		IF @extschema@._postgis_proj_version_mismatch(projver, projver_compiled)
 		THEN
 			fullver = pg_catalog.format('%s (compiled against PROJ %s)', fullver, projver_compiled);
 		END IF;
@@ -6753,21 +6742,22 @@ CREATE OR REPLACE FUNCTION ST_WKTToSQL(text)
 CREATE OR REPLACE FUNCTION ST_PointFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_Point''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Point''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
 -- PostGIS equivalent function: PointFromText(text, integer)
--- TODO: improve this ... by not duplicating constructor time.
 CREATE OR REPLACE FUNCTION ST_PointFromText(text, integer)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_Point''
-	THEN @extschema@.ST_GeomFromText($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Point''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6776,9 +6766,10 @@ CREATE OR REPLACE FUNCTION ST_PointFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_LineFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_LineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6787,9 +6778,10 @@ CREATE OR REPLACE FUNCTION ST_LineFromText(text)
 CREATE OR REPLACE FUNCTION ST_LineFromText(text, integer)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromText($1,$2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_LineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6798,9 +6790,10 @@ CREATE OR REPLACE FUNCTION ST_LineFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_PolyFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Polygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6809,9 +6802,10 @@ CREATE OR REPLACE FUNCTION ST_PolyFromText(text)
 CREATE OR REPLACE FUNCTION ST_PolyFromText(text, integer)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromText($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Polygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6835,9 +6829,10 @@ CREATE OR REPLACE FUNCTION ST_MLineFromText(text, integer)
 	RETURNS geometry
 	AS '
 	SELECT CASE
-	WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_MultiLineString''
-	THEN @extschema@.ST_GeomFromText($1,$2)
+	WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiLineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6846,9 +6841,10 @@ CREATE OR REPLACE FUNCTION ST_MLineFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_MLineFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_MultiLineString''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiLineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6871,9 +6867,10 @@ CREATE OR REPLACE FUNCTION ST_MultiLineStringFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_MPointFromText(text, integer)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromText($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPoint''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6882,9 +6879,10 @@ CREATE OR REPLACE FUNCTION ST_MPointFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_MPointFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPoint''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6900,9 +6898,10 @@ CREATE OR REPLACE FUNCTION ST_MultiPointFromText(text)
 CREATE OR REPLACE FUNCTION ST_MPolyFromText(text, integer)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromText($1,$2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPolygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6911,9 +6910,10 @@ CREATE OR REPLACE FUNCTION ST_MPolyFromText(text, integer)
 CREATE OR REPLACE FUNCTION ST_MPolyFromText(text)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromText($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPolygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6937,9 +6937,10 @@ CREATE OR REPLACE FUNCTION ST_GeomCollFromText(text, integer)
 	RETURNS geometry
 	AS '
 	SELECT CASE
-	WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1, $2)) = ''ST_GeometryCollection''
-	THEN @extschema@.ST_GeomFromText($1,$2)
+	WHEN @extschema@.ST_GeometryType(g) = ''ST_GeometryCollection''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6949,9 +6950,10 @@ CREATE OR REPLACE FUNCTION ST_GeomCollFromText(text)
 	RETURNS geometry
 	AS '
 	SELECT CASE
-	WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromText($1)) = ''ST_GeometryCollection''
-	THEN @extschema@.ST_GeomFromText($1)
+	WHEN @extschema@.ST_GeometryType(g) = ''ST_GeometryCollection''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromText($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
@@ -6964,19 +6966,21 @@ CREATE OR REPLACE FUNCTION ST_GeomFromWKB(bytea)
 	_COST_LOW;
 
 -- PostGIS equivalent function: GeomFromWKB(bytea, int)
+-- Changed: 3.8.0 bind directly to LWGEOM_from_WKB
 CREATE OR REPLACE FUNCTION ST_GeomFromWKB(bytea, int)
 	RETURNS geometry
-	AS 'SELECT @extschema@.ST_SetSRID(@extschema@.ST_GeomFromWKB($1), $2)'
-	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	AS 'MODULE_PATHNAME','LWGEOM_from_WKB'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- PostGIS equivalent function: PointFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_PointFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_Point''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Point''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -6985,9 +6989,10 @@ CREATE OR REPLACE FUNCTION ST_PointFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_PointFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_Point''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Point''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -6996,9 +7001,10 @@ CREATE OR REPLACE FUNCTION ST_PointFromWKB(bytea)
 CREATE OR REPLACE FUNCTION ST_LineFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_LineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7007,9 +7013,10 @@ CREATE OR REPLACE FUNCTION ST_LineFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_LineFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_LineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7017,22 +7024,14 @@ CREATE OR REPLACE FUNCTION ST_LineFromWKB(bytea)
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_LinestringFromWKB(bytea, int)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_LineFromWKB($1, $2)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_LinestringFromWKB(bytea)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_LineString''
-	THEN @extschema@.ST_GeomFromWKB($1)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_LineFromWKB($1)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -7040,9 +7039,10 @@ CREATE OR REPLACE FUNCTION ST_LinestringFromWKB(bytea)
 CREATE OR REPLACE FUNCTION ST_PolyFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Polygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7051,9 +7051,10 @@ CREATE OR REPLACE FUNCTION ST_PolyFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_PolyFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_Polygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7061,22 +7062,14 @@ CREATE OR REPLACE FUNCTION ST_PolyFromWKB(bytea)
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_PolygonFromWKB(bytea, int)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1,$2)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_PolyFromWKB($1, $2)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_PolygonFromWKB(bytea)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_Polygon''
-	THEN @extschema@.ST_GeomFromWKB($1)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_PolyFromWKB($1)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -7084,9 +7077,10 @@ CREATE OR REPLACE FUNCTION ST_PolygonFromWKB(bytea)
 CREATE OR REPLACE FUNCTION ST_MPointFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPoint''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7095,9 +7089,10 @@ CREATE OR REPLACE FUNCTION ST_MPointFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_MPointFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPoint''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7105,33 +7100,14 @@ CREATE OR REPLACE FUNCTION ST_MPointFromWKB(bytea)
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_MultiPointFromWKB(bytea, int)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1,$2)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_MPointFromWKB($1, $2)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_MultiPointFromWKB(bytea)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiPoint''
-	THEN @extschema@.ST_GeomFromWKB($1)
-	ELSE NULL END
-	'
-	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
-	_COST_LOW;
-
--- Availability: 1.2.2
-CREATE OR REPLACE FUNCTION ST_MultiLineFromWKB(bytea)
-	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiLineString''
-	THEN @extschema@.ST_GeomFromWKB($1)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_MPointFromWKB($1)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -7139,9 +7115,10 @@ CREATE OR REPLACE FUNCTION ST_MultiLineFromWKB(bytea)
 CREATE OR REPLACE FUNCTION ST_MLineFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_MultiLineString''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiLineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7150,10 +7127,18 @@ CREATE OR REPLACE FUNCTION ST_MLineFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_MLineFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiLineString''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiLineString''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 1.2.2
+CREATE OR REPLACE FUNCTION ST_MultiLineFromWKB(bytea)
+	RETURNS geometry
+	AS 'SELECT @extschema@.ST_MLineFromWKB($1)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -7162,9 +7147,10 @@ CREATE OR REPLACE FUNCTION ST_MLineFromWKB(bytea)
 CREATE OR REPLACE FUNCTION ST_MPolyFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPolygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7173,31 +7159,24 @@ CREATE OR REPLACE FUNCTION ST_MPolyFromWKB(bytea, int)
 CREATE OR REPLACE FUNCTION ST_MPolyFromWKB(bytea)
 	RETURNS geometry
 	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	SELECT CASE WHEN @extschema@.ST_GeometryType(g) = ''ST_MultiPolygon''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_MultiPolyFromWKB(bytea, int)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_MPolyFromWKB($1, $2)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
 -- Availability: 1.2.2
 CREATE OR REPLACE FUNCTION ST_MultiPolyFromWKB(bytea)
 	RETURNS geometry
-	AS '
-	SELECT CASE WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_MultiPolygon''
-	THEN @extschema@.ST_GeomFromWKB($1)
-	ELSE NULL END
-	'
+	AS 'SELECT @extschema@.ST_MPolyFromWKB($1)'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
 
@@ -7206,9 +7185,10 @@ CREATE OR REPLACE FUNCTION ST_GeomCollFromWKB(bytea, int)
 	RETURNS geometry
 	AS '
 	SELECT CASE
-	WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1, $2)) = ''ST_GeometryCollection''
-	THEN @extschema@.ST_GeomFromWKB($1, $2)
+	WHEN @extschema@.ST_GeometryType(g) = ''ST_GeometryCollection''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1, $2) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7218,9 +7198,10 @@ CREATE OR REPLACE FUNCTION ST_GeomCollFromWKB(bytea)
 	RETURNS geometry
 	AS '
 	SELECT CASE
-	WHEN @extschema@.ST_GeometryType(@extschema@.ST_GeomFromWKB($1)) = ''ST_GeometryCollection''
-	THEN @extschema@.ST_GeomFromWKB($1)
+	WHEN @extschema@.ST_GeometryType(g) = ''ST_GeometryCollection''
+	THEN g
 	ELSE NULL END
+	FROM (SELECT @extschema@.ST_GeomFromWKB($1) AS g OFFSET 0) AS parsed
 	'
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_LOW;
@@ -7400,96 +7381,36 @@ CREATE OR REPLACE FUNCTION postgis_type_name(geomname varchar, coord_dimension i
 	RETURNS varchar
 AS
 $$
-	SELECT CASE WHEN $3 THEN new_name ELSE old_name END As geomname
+	SELECT CASE WHEN $3 THEN canonical || suffix ELSE legacy || legacy_suffix END AS geomname
 	FROM
 	( VALUES
-			('GEOMETRY', 'Geometry', 2),
-			('GEOMETRY', 'GeometryZ', 3),
-			('GEOMETRYM', 'GeometryM', 3),
-			('GEOMETRY', 'GeometryZM', 4),
-
-			('GEOMETRYCOLLECTION', 'GeometryCollection', 2),
-			('GEOMETRYCOLLECTION', 'GeometryCollectionZ', 3),
-			('GEOMETRYCOLLECTIONM', 'GeometryCollectionM', 3),
-			('GEOMETRYCOLLECTION', 'GeometryCollectionZM', 4),
-
-			('POINT', 'Point', 2),
-			('POINT', 'PointZ', 3),
-			('POINTM','PointM', 3),
-			('POINT', 'PointZM', 4),
-
-			('MULTIPOINT','MultiPoint', 2),
-			('MULTIPOINT','MultiPointZ', 3),
-			('MULTIPOINTM','MultiPointM', 3),
-			('MULTIPOINT','MultiPointZM', 4),
-
-			('POLYGON', 'Polygon', 2),
-			('POLYGON', 'PolygonZ', 3),
-			('POLYGONM', 'PolygonM', 3),
-			('POLYGON', 'PolygonZM', 4),
-
-			('MULTIPOLYGON', 'MultiPolygon', 2),
-			('MULTIPOLYGON', 'MultiPolygonZ', 3),
-			('MULTIPOLYGONM', 'MultiPolygonM', 3),
-			('MULTIPOLYGON', 'MultiPolygonZM', 4),
-
-			('MULTILINESTRING', 'MultiLineString', 2),
-			('MULTILINESTRING', 'MultiLineStringZ', 3),
-			('MULTILINESTRINGM', 'MultiLineStringM', 3),
-			('MULTILINESTRING', 'MultiLineStringZM', 4),
-
-			('LINESTRING', 'LineString', 2),
-			('LINESTRING', 'LineStringZ', 3),
-			('LINESTRINGM', 'LineStringM', 3),
-			('LINESTRING', 'LineStringZM', 4),
-
-			('CIRCULARSTRING', 'CircularString', 2),
-			('CIRCULARSTRING', 'CircularStringZ', 3),
-			('CIRCULARSTRINGM', 'CircularStringM' ,3),
-			('CIRCULARSTRING', 'CircularStringZM', 4),
-
-			('COMPOUNDCURVE', 'CompoundCurve', 2),
-			('COMPOUNDCURVE', 'CompoundCurveZ', 3),
-			('COMPOUNDCURVEM', 'CompoundCurveM', 3),
-			('COMPOUNDCURVE', 'CompoundCurveZM', 4),
-
-			('CURVEPOLYGON', 'CurvePolygon', 2),
-			('CURVEPOLYGON', 'CurvePolygonZ', 3),
-			('CURVEPOLYGONM', 'CurvePolygonM', 3),
-			('CURVEPOLYGON', 'CurvePolygonZM', 4),
-
-			('MULTICURVE', 'MultiCurve', 2),
-			('MULTICURVE', 'MultiCurveZ', 3),
-			('MULTICURVEM', 'MultiCurveM', 3),
-			('MULTICURVE', 'MultiCurveZM', 4),
-
-			('MULTISURFACE', 'MultiSurface', 2),
-			('MULTISURFACE', 'MultiSurfaceZ', 3),
-			('MULTISURFACEM', 'MultiSurfaceM', 3),
-			('MULTISURFACE', 'MultiSurfaceZM', 4),
-
-			('POLYHEDRALSURFACE', 'PolyhedralSurface', 2),
-			('POLYHEDRALSURFACE', 'PolyhedralSurfaceZ', 3),
-			('POLYHEDRALSURFACEM', 'PolyhedralSurfaceM', 3),
-			('POLYHEDRALSURFACE', 'PolyhedralSurfaceZM', 4),
-
-			('TRIANGLE', 'Triangle', 2),
-			('TRIANGLE', 'TriangleZ', 3),
-			('TRIANGLEM', 'TriangleM', 3),
-			('TRIANGLE', 'TriangleZM', 4),
-
-			('TIN', 'Tin', 2),
-			('TIN', 'TinZ', 3),
-			('TINM', 'TinM', 3),
-			('TIN', 'TinZM', 4),
-
-			('NURBSCURVE',  'NurbsCurve', 2),
-			('NURBSCURVE',  'NurbsCurveZ', 3),
-			('NURBSCURVEM', 'NurbsCurveM', 3),
-			('NURBSCURVE',  'NurbsCurveZM', 4) )
-			 As g(old_name, new_name, coord_dimension)
-	WHERE (upper(old_name) = upper($1) OR upper(new_name) = upper($1))
-		AND coord_dimension = $2;
+		('GEOMETRY', 'Geometry'),
+		('GEOMETRYCOLLECTION', 'GeometryCollection'),
+		('POINT', 'Point'),
+		('MULTIPOINT', 'MultiPoint'),
+		('POLYGON', 'Polygon'),
+		('MULTIPOLYGON', 'MultiPolygon'),
+		('MULTILINESTRING', 'MultiLineString'),
+		('LINESTRING', 'LineString'),
+		('CIRCULARSTRING', 'CircularString'),
+		('COMPOUNDCURVE', 'CompoundCurve'),
+		('CURVEPOLYGON', 'CurvePolygon'),
+		('MULTICURVE', 'MultiCurve'),
+		('MULTISURFACE', 'MultiSurface'),
+		('POLYHEDRALSURFACE', 'PolyhedralSurface'),
+		('TRIANGLE', 'Triangle'),
+		('TIN', 'Tin'),
+		('NURBSCURVE', 'NurbsCurve')
+	) AS g(legacy, canonical)
+	CROSS JOIN
+	( VALUES
+		('', '', 2),
+		('', 'Z', 3),
+		('M', 'M', 3),
+		('', 'ZM', 4)
+	) AS d(legacy_suffix, suffix, dims)
+	WHERE (upper(legacy || legacy_suffix) = upper($1) OR upper(canonical || suffix) = upper($1))
+		AND dims = $2;
 $$
 LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
 
@@ -7954,7 +7875,7 @@ $$
 		END IF;
 
 		-- convert the hull perimeter to a linestring so we can manipulate individual points
-		vexring := CASE WHEN @extschema@.ST_GeometryType(vexhull) = 'ST_LineString' THEN vexhull ELSE @extschema@.ST_ExteriorRing(vexhull) END;
+		vexring := @extschema@.ST_ExteriorRing(vexhull);
 		IF abs(@extschema@.ST_X(@extschema@.ST_PointN(vexring,1))) < 1 THEN --scale the geometry to prevent stupid precision errors - not sure it works so make low for now
 			scale_factor := 100;
 			vexring := @extschema@.ST_Scale(vexring, scale_factor,scale_factor);
@@ -8123,9 +8044,12 @@ $$
 					--RAISE NOTICE 'Curr vex % ', @extschema@.ST_AsText(var_tempgeom);
 					IF @extschema@.ST_Area(var_tempgeom) <= var_newarea AND @extschema@.ST_IsValid(var_tempgeom)  THEN --AND @extschema@.ST_GeometryType(var_tempgeom) ILIKE '%Polygon'
 
-						var_tempgeom := @extschema@.ST_Buffer(@extschema@.ST_ConcaveHull(var_geoms[1],least(param_pctconvex + param_pctconvex/var_div),true),var_buf, 'quad_segs=2');
+						var_geoms[1] := @extschema@.ST_Buffer(@extschema@.ST_ConcaveHull(var_geoms[1],least(param_pctconvex + param_pctconvex/var_div),true),var_buf, 'quad_segs=2');
+						var_tempgeom := var_geoms[1];
 						FOR i IN 1 .. 4 LOOP
-							var_geoms[i] := @extschema@.ST_Buffer(@extschema@.ST_ConcaveHull(var_geoms[i],least(param_pctconvex + param_pctconvex/var_div),true), var_buf, 'quad_segs=2');
+							IF i > 1 THEN
+								var_geoms[i] := @extschema@.ST_Buffer(@extschema@.ST_ConcaveHull(var_geoms[i],least(param_pctconvex + param_pctconvex/var_div),true), var_buf, 'quad_segs=2');
+							END IF;
 							IF @extschema@.ST_IsValid(var_geoms[i]) Then
 								var_tempgeom := @extschema@.ST_Union(var_tempgeom, var_geoms[i]);
 							ELSE
@@ -8138,7 +8062,6 @@ $$
 						IF @extschema@.ST_IsValid(var_tempgeom) THEN
 							var_resultgeom := var_tempgeom;
 						END IF;
-						var_newarea := @extschema@.ST_Area(var_resultgeom);
 					ELSIF @extschema@.ST_IsValid(var_tempgeom) THEN
 						var_resultgeom := var_tempgeom;
 					END IF;

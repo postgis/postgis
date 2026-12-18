@@ -423,6 +423,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1505, Fix false-positive PROJ version mismatch in postgis_full_version()
+          when runtime suffixes are present, emit a single warning from typed
+          WKT/WKB constructors, and bind ST_GeomFromWKB(bytea, integer) directly
+          to C (no longer inlined with ST_SetSRID(ST_GeomFromWKB(col), srid)
+          indexes) (Darafei Praliaskouski)
  - #5095, GT-1051, Refine geography closest-point and shortest-line crossing
           accuracy near endpoints and on nearly antipodal arcs (reported by
           Dario; fixed by Darafei Praliaskouski)

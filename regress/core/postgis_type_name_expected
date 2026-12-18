@@ -174,3 +174,10 @@ TINM(3)|TinM
 TINZ(3)|TinZ
 TINZM(3)|
 TINZM(4)|TinZM
+NURBSCURVE(2)|NurbsCurve
+NURBSCURVE(3)|NurbsCurveZ
+NURBSCURVEM(3)|NurbsCurveM
+NURBSCURVEZM(4)|NurbsCurveZM
+Point(3, false)|POINT
+PointM(3, false)|POINTM
+nurbscurve(3, false)|NURBSCURVE

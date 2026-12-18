@@ -16,3 +16,13 @@ unrelated geography type metadata|0
 1
 1
 1
+WARNING:  Could not convert 'g1' in 'public.pop_multi_tbl' to use typmod with srid 4326, type Point: cannot alter type of a column used by a view or rule
+WARNING:  Could not convert 'g2' in 'public.pop_multi_tbl' to use typmod with srid 4326, type LineString: cannot alter type of a column used by a view or rule
+populate_typmod_with_view|0
+populate_db_with_view|t|t
+populate_view_gc|pop_multi_tbl|g1|2|4326|POINT
+populate_view_gc|pop_multi_tbl|g2|2|4326|LINESTRING
+populate_view_gc|pop_multi_view|g1|2|0|GEOMETRY
+populate_view_gc|pop_multi_view|g2|2|0|GEOMETRY
+addgeomcol_typmod|t
+addgeomcol_gc|3|4326|POINT

@@ -223,3 +223,27 @@ INSERT INTO sec018_constraint_type_geom VALUES ('SRID=4326;POINT(3 4)');
 SELECT populate_geometry_columns('sec018_constraint_type_geom'::regclass, false);
 DROP TABLE sec018_constraint_type_geom;
 DROP FUNCTION public.postgis_constraint_type(name, name, name);
+
+-- populate_geometry_columns over a multi-column table with a dependent view
+BEGIN;
+SELECT substring(populate_geometry_columns(false) FROM 'probed:([0-9]+)')::int AS base_probed \gset
+CREATE TABLE pop_multi_tbl(id int, g1 geometry, g2 geometry);
+INSERT INTO pop_multi_tbl VALUES (1, 'SRID=4326;POINT(1 2)', 'SRID=4326;LINESTRING(0 0, 1 1)');
+CREATE VIEW pop_multi_view AS SELECT id, g1, g2 FROM pop_multi_tbl;
+SELECT 'populate_typmod_with_view', populate_geometry_columns('pop_multi_tbl'::regclass, true);
+SELECT populate_geometry_columns(false) AS pop_res \gset
+SELECT 'populate_db_with_view',
+	substring(:'pop_res' FROM 'probed:([0-9]+)')::int - :base_probed = 2 AS probed_delta_ok,
+	substring(:'pop_res' FROM 'inserted:([0-9]+)')::int = 2 AS inserted_ok;
+SELECT 'populate_view_gc', f_table_name, f_geometry_column, coord_dimension, srid, type
+	FROM geometry_columns
+	WHERE f_table_schema = 'public'
+	AND f_table_name IN ('pop_multi_tbl', 'pop_multi_view')
+	ORDER BY f_table_name, f_geometry_column;
+SELECT 'addgeomcol_typmod', AddGeometryColumn('public', 'pop_multi_tbl', 'g3', 4326, 'Point', 3, true) = 'public.pop_multi_tbl.g3 SRID:4326 TYPE:Point DIMS:3 ';
+SELECT 'addgeomcol_gc', coord_dimension, srid, type
+	FROM geometry_columns
+	WHERE f_table_schema = 'public'
+	AND f_table_name = 'pop_multi_tbl'
+	AND f_geometry_column = 'g3';
+ROLLBACK;

@@ -496,10 +496,25 @@ SELECT 'postgis_full_version_json_proj_access',
 	doc -> 'warnings' @> '[{"code": "proj_file_access_restricted"}]'::jsonb,
 	NOT (doc -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb)
 FROM full_version;
+SELECT 'postgis_full_version_text_proj_access',
+	strpos(v, 'PROJ="9.6.0 FILE_ACCESS=SRID_ONLY"') > 0,
+	strpos(v, 'WARNING: PROJ cannot restrict file access') > 0,
+	strpos(v, 'compiled against PROJ') = 0
+FROM (SELECT :schema postgis_full_version() AS v) AS t;
+CREATE OR REPLACE FUNCTION :schema postgis_proj_version() RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT '9.6.0 NETWORK_ENABLED=OFF'::text $$;
+SELECT 'postgis_full_version_proj_suffix_match',
+	NOT (:schema postgis_full_version_json() -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb),
+	strpos(v, 'PROJ="9.6.0 NETWORK_ENABLED=OFF"') > 0,
+	strpos(v, 'compiled against PROJ') = 0
+FROM (SELECT :schema postgis_full_version() AS v) AS t;
 CREATE OR REPLACE FUNCTION :schema postgis_proj_version() RETURNS text
 LANGUAGE sql IMMUTABLE AS $$ SELECT '9.7.0 NETWORK_ENABLED=OFF'::text $$;
 SELECT 'postgis_full_version_json_proj_mismatch',
 	:schema postgis_full_version_json() -> 'warnings' @> '[{"code": "proj_compiled_version_mismatch"}]'::jsonb;
+SELECT 'postgis_full_version_text_proj_mismatch',
+	strpos(v, 'PROJ="9.7.0 NETWORK_ENABLED=OFF" (compiled against PROJ 9.6.0)') > 0
+FROM (SELECT :schema postgis_full_version() AS v) AS t;
 ROLLBACK;
 
 BEGIN;

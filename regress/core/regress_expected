@@ -284,7 +284,10 @@ leakproof_compare_support|14
 leakproof_geometry_overlaps|t
 postgis_full_version_json|t|t|t|boolean|array|t|t
 postgis_full_version_json_proj_access|t|t
+postgis_full_version_text_proj_access|t|t|t
+postgis_full_version_proj_suffix_match|t|t|t
 postgis_full_version_json_proj_mismatch|t
+postgis_full_version_text_proj_mismatch|t
 postgis_full_version_json_newer_raster_scripts|t|t
 postgis_full_version_deprecated_false_positive|t|t
 postgis_full_version_deprecated_positive|t|t
