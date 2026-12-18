@@ -684,3 +684,15 @@ BEGIN
   END IF;
 END
 $$;
+
+-- Typed WKT constructors emit a single EWKT warning and return NULL on type mismatch.
+SELECT 'typed_wkt_ewkt_single_warn', ST_AsEWKT(ST_PointFromText('SRID=4326;POINT(1 2)'));
+SELECT 'typed_wkt_checks',
+	ST_PointFromText('LINESTRING(0 0, 1 1)') IS NULL,
+	ST_PointFromText(NULL::text) IS NULL,
+	ST_AsEWKT(ST_PointFromText('POINT Z (1 2 3)', 3857)),
+	ST_AsText(ST_PolygonFromText('POLYGON EMPTY')),
+	ST_AsText(ST_MultiLineStringFromText('MULTILINESTRING((0 0,1 1))')),
+	ST_AsText(ST_MultiPointFromText('MULTIPOINT M ((1 2 3))')),
+	ST_AsText(ST_MultiPolygonFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))')),
+	ST_AsText(ST_GeomCollFromText('GEOMETRYCOLLECTION(POINT(1 2))'));

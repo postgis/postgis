@@ -106,3 +106,6 @@ TIN M ( ((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)) )|TIN M (
 TIN ZM ( ((0 0 0 0, 0 0 1 0, 0 1 0 4, 0 0 0 0)), ((0 0 0 1, 0 1 0 2, 1 1 0 3, 0 0 0 1)) )|TIN ZM (((0 0 0 0,0 0 1 0,0 1 0 4,0 0 0 0)),((0 0 0 1,0 1 0 2,1 1 0 3,0 0 0 1)))|t
 srid_prefix_ok|SRID=4326;POINT(1 2)
 ERROR:  parse error - invalid geometry
+WARNING:  OGC WKT expected, EWKT provided - use GeomFromEWKT() for this
+typed_wkt_ewkt_single_warn|SRID=4326;POINT(1 2)
+typed_wkt_checks|t|t|SRID=3857;POINT(1 2 3)|POLYGON EMPTY|MULTILINESTRING((0 0,1 1))|MULTIPOINT M ((1 2 3))|MULTIPOLYGON(((0 0,1 0,1 1,0 0)))|GEOMETRYCOLLECTION(POINT(1 2))

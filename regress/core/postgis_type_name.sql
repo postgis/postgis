@@ -190,3 +190,11 @@ SELECT 'TINZ(3)', postgis_type_name('TINZ', 3);
 SELECT 'TINZM(3)', postgis_type_name('TINZM', 3);
 SELECT 'TINZM(4)', postgis_type_name('TINZM', 4);
 
+SELECT 'NURBSCURVE(2)', postgis_type_name('NURBSCURVE', 2);
+SELECT 'NURBSCURVE(3)', postgis_type_name('NURBSCURVE', 3);
+SELECT 'NURBSCURVEM(3)', postgis_type_name('NURBSCURVEM', 3);
+SELECT 'NURBSCURVEZM(4)', postgis_type_name('NURBSCURVEZM', 4);
+SELECT 'Point(3, false)', postgis_type_name('Point', 3, false);
+SELECT 'PointM(3, false)', postgis_type_name('PointM', 3, false);
+SELECT 'nurbscurve(3, false)', postgis_type_name('nurbscurve', 3, false);
+
