@@ -15,6 +15,8 @@
 
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
+
+extern LWGEOM *lwpoly_make_geos_friendly(LWPOLY *poly);
 /*
  * TODO: change lwgeom_same to lwgeom_equals
  * (requires porting predicates to liblwgeom)
@@ -167,8 +169,94 @@ static void test_lwgeom_make_valid(void)
 
 }
 
-/* TODO: add more tests ! */
+/* G8: in-place ring replacement preserves spare capacity and updates only changed rings */
+static void
+test_lwpoly_make_geos_friendly_preserves_capacity(void)
+{
+	LWPOLY *poly = lwpoly_construct_empty(0, 0, 0);
+	POINTARRAY *outer = ptarray_construct(0, 0, 4);
+	POINTARRAY *hole1 = ptarray_construct(0, 0, 2);
+	POINTARRAY *hole2 = ptarray_construct(0, 0, 4);
+	POINTARRAY *extra = ptarray_construct(0, 0, 4);
+	POINTARRAY **orig_rings;
+	uint32_t orig_maxrings;
+	POINT4D pt = {0};
 
+	/* Closed 4-point outer ring */
+	pt.x = 0;
+	pt.y = 0;
+	ptarray_set_point4d(outer, 0, &pt);
+	pt.x = 20;
+	pt.y = 0;
+	ptarray_set_point4d(outer, 1, &pt);
+	pt.x = 20;
+	pt.y = 20;
+	ptarray_set_point4d(outer, 2, &pt);
+	pt.x = 0;
+	pt.y = 0;
+	ptarray_set_point4d(outer, 3, &pt);
+
+	/* Unclosed 2-point hole ring requiring close + padding to 4 points */
+	pt.x = 2;
+	pt.y = 2;
+	ptarray_set_point4d(hole1, 0, &pt);
+	pt.x = 4;
+	pt.y = 2;
+	ptarray_set_point4d(hole1, 1, &pt);
+
+	/* Closed 4-point hole ring */
+	pt.x = 10;
+	pt.y = 10;
+	ptarray_set_point4d(hole2, 0, &pt);
+	pt.x = 14;
+	pt.y = 10;
+	ptarray_set_point4d(hole2, 1, &pt);
+	pt.x = 14;
+	pt.y = 14;
+	ptarray_set_point4d(hole2, 2, &pt);
+	pt.x = 10;
+	pt.y = 10;
+	ptarray_set_point4d(hole2, 3, &pt);
+
+	/* Extra closed 4-point hole ring for post-repair lwpoly_add_ring check */
+	pt.x = 15;
+	pt.y = 15;
+	ptarray_set_point4d(extra, 0, &pt);
+	pt.x = 17;
+	pt.y = 15;
+	ptarray_set_point4d(extra, 1, &pt);
+	pt.x = 17;
+	pt.y = 17;
+	ptarray_set_point4d(extra, 2, &pt);
+	pt.x = 15;
+	pt.y = 15;
+	ptarray_set_point4d(extra, 3, &pt);
+
+	CU_ASSERT_EQUAL(lwpoly_add_ring(poly, outer), LW_SUCCESS);
+	CU_ASSERT_EQUAL(lwpoly_add_ring(poly, hole1), LW_SUCCESS);
+	CU_ASSERT_EQUAL(lwpoly_add_ring(poly, hole2), LW_SUCCESS);
+	CU_ASSERT_EQUAL(poly->nrings, 3);
+	CU_ASSERT_TRUE(poly->maxrings > poly->nrings);
+
+	orig_rings = poly->rings;
+	orig_maxrings = poly->maxrings;
+
+	CU_ASSERT_PTR_EQUAL(lwpoly_make_geos_friendly(poly), (LWGEOM *)poly);
+	CU_ASSERT_PTR_EQUAL(poly->rings, orig_rings);
+	CU_ASSERT_EQUAL(poly->maxrings, orig_maxrings);
+	CU_ASSERT_EQUAL(poly->nrings, 3);
+	CU_ASSERT_PTR_EQUAL(poly->rings[0], outer);
+	CU_ASSERT_PTR_NOT_EQUAL(poly->rings[1], hole1);
+	CU_ASSERT_EQUAL(poly->rings[1]->npoints, 4);
+	CU_ASSERT_TRUE(ptarray_is_closed_2d(poly->rings[1]));
+	CU_ASSERT_PTR_EQUAL(poly->rings[2], hole2);
+
+	/* Spare capacity remains usable without OOB write */
+	CU_ASSERT_EQUAL(lwpoly_add_ring(poly, extra), LW_SUCCESS);
+	CU_ASSERT_EQUAL(poly->nrings, 4);
+
+	lwpoly_free(poly);
+}
 
 /*
 ** Used by test harness to register the tests in this file.
@@ -178,4 +266,5 @@ void clean_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("geometry_clean", NULL, NULL);
 	PG_ADD_TEST(suite, test_lwgeom_make_valid);
+	PG_ADD_TEST(suite, test_lwpoly_make_geos_friendly_preserves_capacity);
 }

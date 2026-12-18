@@ -814,6 +814,60 @@ test_gserialized2_wkb_roundtrip_float_rounded_box(void)
 	lwfree(wkb);
 }
 
+/* G7: lwgeom_add_bbox cache hit / empty handling and gserialized2 serialization parity */
+static void
+test_gserialized2_bbox_empty_collections(void)
+{
+	const char *cases[] = {
+	    "POINT EMPTY",
+	    "GEOMETRYCOLLECTION(POINT EMPTY, MULTILINESTRING EMPTY)",
+	    "GEOMETRYCOLLECTION(POINT EMPTY, LINESTRING(1 2, 3 4), POLYGON EMPTY)",
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *uncached = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_NONE);
+		LWGEOM *cached = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_NONE);
+		GBOX *orig_box;
+		size_t sz1 = 0, sz2 = 0;
+		GSERIALIZED *g1, *g2;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(uncached);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(cached);
+		lwgeom_drop_bbox(uncached);
+		lwgeom_add_bbox(cached);
+		orig_box = cached->bbox;
+		lwgeom_add_bbox(cached);
+		CU_ASSERT_PTR_EQUAL(cached->bbox, orig_box);
+
+		g1 = gserialized2_from_lwgeom(uncached, &sz1);
+		g2 = gserialized2_from_lwgeom(cached, &sz2);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(g2);
+		CU_ASSERT_EQUAL(sz1, sz2);
+		CU_ASSERT_EQUAL(memcmp(g1, g2, sz1), 0);
+
+		if (i < 2)
+		{
+			CU_ASSERT_PTR_NULL(uncached->bbox);
+			CU_ASSERT_PTR_NULL(cached->bbox);
+			CU_ASSERT_EQUAL(FLAGS_GET_BBOX(uncached->flags), 0);
+			CU_ASSERT_EQUAL(FLAGS_GET_BBOX(cached->flags), 0);
+		}
+		else
+		{
+			CU_ASSERT_PTR_NOT_NULL(uncached->bbox);
+			CU_ASSERT_PTR_NOT_NULL(cached->bbox);
+			CU_ASSERT_EQUAL(FLAGS_GET_BBOX(uncached->flags), 1);
+		}
+
+		lwfree(g1);
+		lwfree(g2);
+		lwgeom_free(uncached);
+		lwgeom_free(cached);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -842,4 +896,5 @@ gserialized2_suite_setup(void)
 	PG_ADD_TEST(suite, test_gserialized2_malformed_empty_polygon_ring);
 	PG_ADD_TEST(suite, test_gserialized2_malformed_short_allocation);
 	PG_ADD_TEST(suite, test_gserialized2_wkb_roundtrip_float_rounded_box);
+	PG_ADD_TEST(suite, test_gserialized2_bbox_empty_collections);
 }

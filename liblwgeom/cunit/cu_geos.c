@@ -355,6 +355,138 @@ test_geos_subdivide(void)
 	lwgeom_free(geom1);
 }
 
+/* G5: preserve empty members, type, count, and order in nested collections converted to GEOS */
+static void
+test_lwgeom2geos_nested_empty_collections(void)
+{
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+
+	{
+		LWGEOM *all_empty = lwgeom_from_wkt(
+		    "GEOMETRYCOLLECTION(POINT EMPTY, GEOMETRYCOLLECTION(LINESTRING EMPTY, POLYGON EMPTY), MULTIPOINT EMPTY)",
+		    LW_PARSER_CHECK_NONE);
+		GEOSGeometry *geos = LWGEOM2GEOS(all_empty, 0);
+		const GEOSGeometry *sub;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(all_empty);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geos);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, geos), GEOS_GEOMETRYCOLLECTION);
+		CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(ctx, geos), 3);
+
+		sub = GEOSGetGeometryN_r(ctx, geos, 0);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, sub), GEOS_POINT);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, sub), 1);
+
+		sub = GEOSGetGeometryN_r(ctx, geos, 1);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, sub), GEOS_GEOMETRYCOLLECTION);
+		CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(ctx, sub), 2);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, sub, 0)), GEOS_LINESTRING);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, sub, 0)), 1);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, sub, 1)), GEOS_POLYGON);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, sub, 1)), 1);
+
+		sub = GEOSGetGeometryN_r(ctx, geos, 2);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, sub), GEOS_MULTIPOINT);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, sub), 1);
+
+		GEOSGeom_destroy_r(ctx, geos);
+		lwgeom_free(all_empty);
+	}
+
+	{
+		LWGEOM *mixed = lwgeom_from_wkt(
+		    "GEOMETRYCOLLECTION(POINT EMPTY, TRIANGLE((0 0,2 0,0 2,0 0)), GEOMETRYCOLLECTION(POINT(1 1), LINESTRING EMPTY))",
+		    LW_PARSER_CHECK_NONE);
+		GEOSGeometry *geos = LWGEOM2GEOS(mixed, 0);
+		const GEOSGeometry *sub;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(mixed);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geos);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, geos), GEOS_GEOMETRYCOLLECTION);
+		CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(ctx, geos), 3);
+
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, geos, 0)), GEOS_POINT);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, geos, 0)), 1);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, geos, 1)), GEOS_POLYGON);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, geos, 1)), 0);
+
+		sub = GEOSGetGeometryN_r(ctx, geos, 2);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, sub), GEOS_GEOMETRYCOLLECTION);
+		CU_ASSERT_EQUAL(GEOSGetNumGeometries_r(ctx, sub), 2);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, sub, 0)), GEOS_POINT);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, sub, 0)), 0);
+		CU_ASSERT_EQUAL(GEOSGeomTypeId_r(ctx, GEOSGetGeometryN_r(ctx, sub, 1)), GEOS_LINESTRING);
+		CU_ASSERT_EQUAL(GEOSisEmpty_r(ctx, GEOSGetGeometryN_r(ctx, sub, 1)), 1);
+
+		GEOSGeom_destroy_r(ctx, geos);
+		lwgeom_free(mixed);
+	}
+}
+
+extern lwallocator lwalloc_var;
+extern lwreallocator lwrealloc_var;
+extern lwfreeor lwfree_var;
+
+static long subdivide_live_allocs = 0;
+
+static void *
+subdivide_count_alloc(size_t size)
+{
+	void *p = malloc(size);
+	if (p)
+		subdivide_live_allocs++;
+	return p;
+}
+
+static void *
+subdivide_count_realloc(void *ptr, size_t size)
+{
+	if (!ptr)
+		return subdivide_count_alloc(size);
+	return realloc(ptr, size);
+}
+
+static void
+subdivide_count_free(void *ptr)
+{
+	if (ptr)
+		subdivide_live_allocs--;
+	free(ptr);
+}
+
+/* G9: snapped empty subdivision clips must not leak */
+static void
+test_geos_subdivide_snapped_empty_no_leak(void)
+{
+	lwallocator saved_alloc = lwalloc_var;
+	lwreallocator saved_realloc = lwrealloc_var;
+	lwfreeor saved_free = lwfree_var;
+
+	/* Ensure GEOS context is initialized before counting liblwgeom allocations */
+	(void)lwgeom_geos_context();
+
+	lwgeom_set_handlers(subdivide_count_alloc, subdivide_count_realloc, subdivide_count_free, NULL, NULL);
+
+	for (int i = 0; i < 2; i++)
+	{
+		double grid = i ? 1.0 : -1.0;
+		long start = subdivide_live_allocs;
+		LWGEOM *line = lwgeom_from_wkt("LINESTRING(0 0,.1 .1,.2 0,.3 .1,.35 0,.4 .1)", LW_PARSER_CHECK_ALL);
+		LWCOLLECTION *result;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+		result = lwgeom_subdivide_prec(line, 5, grid);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+		CU_ASSERT_EQUAL(result->ngeoms, i ? 0U : 2U);
+
+		lwcollection_free(result);
+		lwgeom_free(line);
+		CU_ASSERT_EQUAL(subdivide_live_allocs - start, 0);
+	}
+
+	lwgeom_set_handlers(saved_alloc, saved_realloc, saved_free, NULL, NULL);
+}
+
 #if POSTGIS_GEOS_VERSION >= 31500
 /* Another GEOS user may invoke PostGIS from a progress callback. Only
  * request interruption after the nested operation has returned. */
@@ -425,6 +557,8 @@ geos_suite_setup(void)
 	PG_ADD_TEST(suite, test_geos_nested_interrupt);
 #endif
 	PG_ADD_TEST(suite, test_geos_subdivide);
+	PG_ADD_TEST(suite, test_lwgeom2geos_nested_empty_collections);
+	PG_ADD_TEST(suite, test_geos_subdivide_snapped_empty_no_leak);
 	PG_ADD_TEST(suite, test_geos_linemerge);
 	PG_ADD_TEST(suite, test_geos_offsetcurve);
 	PG_ADD_TEST(suite, test_geos_offsetcurve_crash);

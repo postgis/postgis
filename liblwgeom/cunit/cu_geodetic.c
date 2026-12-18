@@ -2317,6 +2317,90 @@ test_gbox_geodetic_antimeridian_pole(void)
 	}
 }
 
+/* G3: boxless polygon covers_lwgeom_sphere with polar, empty, multi-vertex, and antipodal controls */
+static void
+test_lwgeom_covers_sphere_boxless_controls(void)
+{
+	struct {
+		const char *poly_wkt;
+		const char *target_wkt;
+		int expected;
+	} cases[] = {
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "POINT(4 4)", LW_TRUE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "POINT(50 4)", LW_FALSE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "LINESTRING(1 1,2 2,3 3,4 4,5 5)", LW_TRUE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "LINESTRING(1 1,2 2,50 4)", LW_FALSE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "POLYGON((2 2,4 2,4 4,2 4,2 2))", LW_TRUE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "MULTIPOINT((1 1),(2 2),(5 5))", LW_TRUE},
+	    /* Polar polygon */
+	    {"POLYGON((0 80,120 80,-120 80,0 80))", "POINT(0 90)", LW_TRUE},
+	    {"POLYGON((0 80,120 80,-120 80,0 80))", "POINT(0 -90)", LW_FALSE},
+	    /* Empty controls */
+	    {"POLYGON EMPTY", "POINT(0 0)", LW_FALSE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "GEOMETRYCOLLECTION(POINT EMPTY)", LW_FALSE},
+	    {"POLYGON((0 0,10 0,10 10,0 10,0 0))", "MULTIPOINT EMPTY", LW_FALSE},
+	};
+
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *poly = lwgeom_from_wkt(cases[i].poly_wkt, LW_PARSER_CHECK_NONE);
+		LWGEOM *target = lwgeom_from_wkt(cases[i].target_wkt, LW_PARSER_CHECK_NONE);
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(target);
+		lwgeom_set_geodetic(poly, LW_TRUE);
+		lwgeom_set_geodetic(target, LW_TRUE);
+		lwgeom_drop_bbox(poly);
+		lwgeom_drop_bbox(target);
+
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, target), cases[i].expected);
+		CU_ASSERT_PTR_NULL(poly->bbox);
+
+		lwgeom_add_bbox(poly);
+		lwgeom_add_bbox(target);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, target), cases[i].expected);
+
+		lwgeom_free(poly);
+		lwgeom_free(target);
+	}
+
+	/* Globe-spanning polygon exercises lwpoly_pt_outside_hack fallback */
+	{
+		LWGEOM *poly = lwgeom_from_wkt("POLYGON((-120 -60,0 -60,120 -60,120 60,0 60,-120 60,-120 -60))",
+					       LW_PARSER_CHECK_NONE);
+		LWGEOM *inside = lwgeom_from_wkt("POINT(0 0)", LW_PARSER_CHECK_NONE);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(inside);
+		lwgeom_set_geodetic(poly, LW_TRUE);
+		lwgeom_set_geodetic(inside, LW_TRUE);
+		lwgeom_drop_bbox(poly);
+		lwgeom_drop_bbox(inside);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, inside), LW_TRUE);
+		lwgeom_free(poly);
+		lwgeom_free(inside);
+	}
+
+	/* Antipodal edge check is preserved on boxless polygon and target */
+	{
+		LWGEOM *antipodal_poly = lwgeom_from_wkt("POLYGON((0 0,180 0,0 45,0 0))", LW_PARSER_CHECK_NONE);
+		LWGEOM *pt = lwgeom_from_wkt("POINT(10 10)", LW_PARSER_CHECK_NONE);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(antipodal_poly);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(pt);
+		lwgeom_set_geodetic(antipodal_poly, LW_TRUE);
+		lwgeom_set_geodetic(pt, LW_TRUE);
+		lwgeom_drop_bbox(antipodal_poly);
+		lwgeom_drop_bbox(pt);
+
+		cu_error_msg_reset();
+		lwgeom_covers_lwgeom_sphere(antipodal_poly, pt);
+		ASSERT_STRING_EQUAL(cu_error_msg, "Antipodal (180 degrees long) edge detected!");
+		cu_error_msg_reset();
+
+		lwgeom_free(antipodal_poly);
+		lwgeom_free(pt);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2361,4 +2445,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_interpolate_ordinate_spheroid);
 	PG_ADD_TEST(suite, test_gbox_geodetic_antimeridian_pole);
 	PG_ADD_TEST(suite, test_polar_meridian_edge_distance);
+	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_boxless_controls);
 }
