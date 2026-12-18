@@ -109,3 +109,6 @@ ERROR:  End angle must be greater than start angle
 ERROR:  Start and end angles must be finite
 ERROR:  Start and end angles must be finite
 ERROR:  Operation "MEDIAN" is not supported
+#2312.convolve-parity|t|t|t
+ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
+#2312.mean-nan-inf-parity|t|NaN

@@ -2233,6 +2233,31 @@ bool rt_raster_iterator(rt_iterator itrset,
  */
 rt_raster rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap);
 
+/**
+ * Convolve a raster band with separable 1D kernels or a 2D kernel.
+ *
+ * @param src: source band
+ * @param dst: destination band (must match src dimensions)
+ * @param kx: horizontal 1D kernel (if separable) or row-major 2D kernel
+ * @param ky: vertical 1D kernel (if separable, else NULL)
+ * @param knull: optional row-major mask of skipped 2D kernel cells (NULL if none)
+ * @param kwidth: kernel width (must be odd and > 0)
+ * @param kheight: kernel height (must be odd and > 0)
+ * @param separable: true to run separable 1D X/Y passes, false for 2D convolution
+ * @param normalize: true to divide each pixel by total active weight
+ *
+ * @return true on success, false on error or interrupt
+ */
+bool rt_band_convolve(rt_band src,
+		      rt_band dst,
+		      const double *kx,
+		      const double *ky,
+		      const bool *knull,
+		      uint16_t kwidth,
+		      uint16_t kheight,
+		      bool separable,
+		      bool normalize);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

@@ -9956,6 +9956,81 @@ FROM dummy_rast WHERE rid=2;
     <section xml:id="Raster_Processing_MapAlgebra">
         <title>Raster Processing: Map Algebra</title>
 
+        <refentry xml:id="RT_ST_Blur">
+            <refnamediv>
+                <refname>ST_Blur</refname>
+                <refpurpose>Blurs each band of a raster with a Gaussian filter.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Blur</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef choice="opt"><type>double precision </type> <parameter>sigma=1.0</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+
+                <para>Applies a Gaussian filter independently to each band. The result
+                    preserves the raster grid, georeferencing and band order. Output bands
+                    have pixel type <literal>64BF</literal>.</para>
+
+                <para><varname>sigma</varname> is the finite positive standard deviation in
+                    pixels and defaults to <literal>1.0</literal>. The filter runs in two passes
+                    along rows and columns with a window radius of
+                    <literal>ceil(3 * sigma)</literal>, bounded by the raster span.</para>
+
+                <para>Weights are normalized over the available pixels. The filter excludes
+                    NODATA cells and cells outside the raster. A NODATA cell is filled when
+                    its window contains samples with positive kernel weight. An empty window
+                    or a Gaussian average that evaluates to NaN yields NODATA, while infinite
+                    averages are preserved.</para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <para>Compare the CC0 public-domain <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>
+                    with a blur of standard deviation 4. The three bands are
+                    converted back to 8-bit values for <xref linkend="RT_ST_AsPNG"/>.</para>
+<programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS rast
+)
+SELECT ST_AsPNG(rast) AS original,
+       ST_AsPNG(ST_Reclass(ST_Blur(rast, 4),
+           ROW(1, '[0-255]:[0-255]', '8BUI', NULL)::reclassarg,
+           ROW(2, '[0-255]:[0-255]', '8BUI', NULL)::reclassarg,
+           ROW(3, '[0-255]:[0-255]', '8BUI', NULL)::reclassarg)) AS blurred
+FROM source;</programlisting>
+<screen xml:id="RT_ST_Blur_photo" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+
+                <para>In this 3 by 3 raster only the center pixel is nonzero.
+                    With <varname>sigma</varname> set to <literal>1.0</literal>, each pixel
+                    averages over the available cells within <literal>ceil(3 * sigma)</literal>
+                    pixels, normalized by the sum of their weights.</para>
+<programlisting language="sql">WITH input AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 0, NULL),
+        1, 1, 1, ARRAY[[0,0,0],[0,100,0],[0,0,0]]::double precision[][]
+    ) AS rast
+), blurred AS (
+    SELECT ST_Blur(rast, 1.0) AS rast FROM input
+)
+SELECT round(ST_Value(rast, 2, 2)::numeric, 6) AS center,
+       round(ST_Value(rast, 1, 1)::numeric, 6) AS corner
+FROM blurred;</programlisting>
+<screen>  center   |  corner
+-----------+-----------
+ 20.417996 | 12.124841</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_Convolution"/>, <xref linkend="RT_ST_MapAlgebra"/>, <xref linkend="RT_ST_Neighborhood"/></para>
+            </refsection>
+        </refentry>
+
             <refentry xml:id="RT_ST_Clip">
                 <refnamediv>
                     <refname>ST_Clip</refname>
@@ -11381,7 +11456,7 @@ WHERE t1.rid = 1
                         or matrix returns null.
                     </para>
                     <para>
-                        This function applies weights in mask order through
+                        This function applies weights in mask order, equivalent to
                         <xref linkend="RT_ST_MapAlgebra"/> with <varname>weighted</varname> set
                         to true and <xref linkend="RT_ST_Sum4ma"/> as the callback.
                         An asymmetric mask therefore computes cross-correlation.
@@ -11437,6 +11512,7 @@ FROM (SELECT :visual_fixture_apple AS rast) AS src;</programlisting>
                 <refsection>
                     <title>See Also</title>
                     <para>
+                        <xref linkend="RT_ST_Blur"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_ST_Sum4ma"/>
                     </para>

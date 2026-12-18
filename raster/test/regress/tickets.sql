@@ -360,3 +360,32 @@ SELECT '#2310.eq-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -
 SELECT '#2310.nan-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 0, 1, 0, 'NaN'::double precision, 'SUM');
 SELECT '#2310.inf-angle', ST_Wedge(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 0, 1, '-Infinity'::double precision, 0, 'SUM');
 SELECT '#2312.bad-op', ST_Circle(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, 0), 1, 1, 'MEDIAN');
+
+WITH src AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), '32BF'::text, 0, -9999),
+		1, 1, 1, ARRAY[[1,-9999,3,4],[5,6,7,8],[-9999,10,11,12],[13,14,15,16]]::double precision[][]
+	) AS rast,
+	'{{NULL,1,NULL},{1,1,1},{NULL,1,NULL}}'::double precision[][] AS c1
+)
+SELECT '#2312.convolve-parity',
+	ST_AsBinary(ST_Circle(rast, 1, 1, 'SUM', '64BF')) =
+		ST_AsBinary(ST_MapAlgebra(rast, 1, 'st_sum4ma(double precision[][][], integer[][], text[])'::regprocedure, c1, false, '64BF')),
+	ST_AsBinary(ST_Circle(rast, 1, 1, 'MEAN', '64BF')) =
+		ST_AsBinary(ST_MapAlgebra(rast, 1, 'st_mean4ma(double precision[][][], integer[][], text[])'::regprocedure, c1, false, '64BF')),
+	ST_Value(ST_Wedge(rast, 1, 1, 1, 0.1, 0.2, 'MEAN', '32BF'), 2, 2) IS NULL
+FROM src;
+
+SELECT ST_Annulus(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), '8BUI'::text, 1, NULL), 1, 1, 1, 'MEAN');
+
+WITH src AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(3, 1, 0, 0, 1, -1, 0, 0, 0), '64BF'::text, 0, -9999),
+		1, 1, 1, ARRAY[['Infinity'::float8, '-Infinity'::float8, 'NaN'::float8]]::double precision[][]
+	) AS rast
+)
+SELECT '#2312.mean-nan-inf-parity',
+	ST_DumpValues(ST_Circle(rast, 1, 1, 'MEAN', '64BF'), 1) =
+		ST_DumpValues(ST_MapAlgebra(rast, 1, 'st_mean4ma(double precision[][][], integer[][], text[])'::regprocedure, '{{NULL,1,NULL},{1,1,1},{NULL,1,NULL}}'::double precision[][], false, '64BF'), 1),
+	ST_Value(ST_Circle(rast, 1, 1, 'MEAN', '64BF'), 2, 1)::text
+FROM src;

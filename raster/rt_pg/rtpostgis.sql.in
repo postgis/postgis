@@ -3372,47 +3372,8 @@ CREATE OR REPLACE FUNCTION st_convolution(
 	pixeltype text
 )
 	RETURNS raster
-	AS $$
-	DECLARE
-		width integer;
-		height integer;
-	BEGIN
-		IF rast IS NULL OR matrix IS NULL THEN
-			RETURN NULL;
-		END IF;
-
-		IF pg_catalog.array_ndims(matrix) IS DISTINCT FROM 2 THEN
-			RAISE EXCEPTION 'Convolution matrix must be a two-dimensional array';
-		END IF;
-
-		height := pg_catalog.array_length(matrix, 1);
-		width := pg_catalog.array_length(matrix, 2);
-
-		IF height % 2 = 0 OR width % 2 = 0 THEN
-			RAISE EXCEPTION 'Convolution matrix dimensions must be odd';
-		END IF;
-
-		IF EXISTS (
-			SELECT 1
-			FROM pg_catalog.unnest(matrix) AS w
-			WHERE w = 'NaN'::double precision
-				OR pg_catalog.abs(w) = 'Infinity'::double precision
-		) THEN
-			RAISE EXCEPTION 'Convolution matrix values must be finite';
-		END IF;
-
-		-- #2601 specifies an alias for weighted map algebra. Keep the
-		-- caller's mask order, as ST_MapAlgebra does.
-		RETURN @extschema@.ST_MapAlgebra(
-			rast,
-			nband,
-			'@extschema@.st_sum4ma(double precision[][][], integer[][], text[])'::regprocedure,
-			matrix,
-			true,
-			pixeltype
-		);
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_convolution'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
 
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION st_convolution(
@@ -3423,6 +3384,27 @@ CREATE OR REPLACE FUNCTION st_convolution(
 	RETURNS raster
 	AS $$ SELECT @extschema@.ST_Convolution($1, 1, $2, $3) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_convolve(
+	rast raster,
+	nband integer,
+	matrix double precision[][],
+	pixeltype text,
+	normalized boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_convolution'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Blur(
+	rast raster,
+	sigma double precision DEFAULT 1.0
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_blur'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
 
 CREATE OR REPLACE FUNCTION st_mean4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
@@ -3610,7 +3592,7 @@ CREATE OR REPLACE FUNCTION _st_focal_mask(
 			full_circle := thetaend - thetastart >= twopi;
 		END IF;
 		-- PL/pgSQL keeps this local array expanded for in-place subscripting.
-		mask := array_fill(0.0::double precision, ARRAY[width, width]);
+		mask := array_fill(NULL::double precision, ARRAY[width, width]);
 
 		FOR y IN 1..width LOOP
 			FOR x IN 1..width LOOP
@@ -3694,6 +3676,15 @@ CREATE OR REPLACE FUNCTION st_wedge(
 	AS $$
 		SELECT CASE
 			WHEN $3 IS NULL OR $4 IS NULL OR $5 IS NULL OR $6 IS NULL OR $7 IS NULL THEN NULL
+			WHEN $1 IS NOT NULL AND $10 IS NULL
+			     AND pg_catalog.upper($7 COLLATE pg_catalog."C") IN ('SUM', 'MEAN')
+			     AND ($9 IS NULL OR pg_catalog.upper($9 COLLATE pg_catalog."C") IN ('INTERSECTION', 'UNION', 'FIRST', 'SECOND', 'LAST'))
+			THEN @extschema@._ST_Convolve(
+				$1, $2,
+				@extschema@._st_focal_mask(1.0, $3, $4, $5, $6),
+				$8,
+				pg_catalog.upper($7 COLLATE pg_catalog."C") = 'MEAN'
+			)
 			ELSE @extschema@.ST_MapAlgebra(
 				$1, $2,
 				@extschema@._st_focal_callback($7),

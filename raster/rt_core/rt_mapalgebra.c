@@ -2632,3 +2632,332 @@ rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap)
 
 	return rtnraster;
 }
+
+/******************************************************************************
+ * rt_band_convolve()
+ ******************************************************************************/
+
+static inline double
+_rt_convolve_zero(double value)
+{
+	uint64_t bits;
+
+	/* Clear -0.0 in integer bits so -fno-signed-zeros cannot fold it away. */
+	memcpy(&bits, &value, sizeof(bits));
+	if ((bits << 1) == 0)
+		bits = 0;
+	memcpy(&value, &bits, sizeof(bits));
+	return value;
+}
+
+static bool
+_rt_convolve_1d(const double *in_val,
+		const double *in_w,
+		double *out_val,
+		double *out_w,
+		uint16_t width,
+		uint16_t height,
+		const double *kernel,
+		uint16_t klen,
+		bool along_x)
+{
+	uint16_t radius = (klen - 1U) / 2U;
+	uint16_t outer_len = along_x ? height : width;
+	uint16_t line_len = along_x ? width : height;
+	size_t step = along_x ? 1U : width;
+
+	for (uint16_t outer = 0; outer < outer_len; outer++)
+	{
+		size_t line_offset = along_x ? (size_t)outer * width : outer;
+
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t p = 0; p < line_len; p++)
+		{
+			size_t dst = line_offset + (size_t)p * step;
+			uint16_t max_d = p > (line_len - 1U - p) ? p : (line_len - 1U - p);
+			double vsum = in_val[dst] * kernel[radius];
+			double wsum = in_w ? in_w[dst] * kernel[radius] : 0.0;
+
+			if ((p & 1023U) == 0)
+				LW_ON_INTERRUPT(return false);
+			if (max_d > radius)
+				max_d = radius;
+
+			for (uint16_t d = 1; d <= max_d; d++)
+			{
+				size_t off = (size_t)d * step;
+
+				vsum += ((p >= d) ? in_val[dst - off] * kernel[radius - d] : 0.0) +
+					((p + d < line_len) ? in_val[dst + off] * kernel[radius + d] : 0.0);
+				if (in_w)
+					wsum += ((p >= d) ? in_w[dst - off] * kernel[radius - d] : 0.0) +
+						((p + d < line_len) ? in_w[dst + off] * kernel[radius + d] : 0.0);
+			}
+			out_val[dst] = vsum;
+			if (out_w)
+				out_w[dst] = wsum;
+		}
+	}
+	return true;
+}
+
+bool
+rt_band_convolve(rt_band src,
+		 rt_band dst,
+		 const double *kx,
+		 const double *ky,
+		 const bool *knull,
+		 uint16_t kwidth,
+		 uint16_t kheight,
+		 bool separable,
+		 bool normalize)
+{
+	uint16_t width, height;
+	size_t dbytes;
+	double *vals = NULL, *weights = NULL, *tmp_val = NULL, *tmp_w = NULL;
+	double bmin = INFINITY, bmax = -INFINITY;
+	int dst_hasnodata;
+	double dst_nodata;
+	bool all_nodata, any_valid = false, all_finite = true, clamp_minmax = false, all_missing = true, ok = false;
+	bool run_x, run_y;
+
+	if (!src || !dst || !kx || (separable && !ky) || rt_band_get_width(src) != rt_band_get_width(dst) ||
+	    rt_band_get_height(src) != rt_band_get_height(dst) || kwidth == 0 || (kwidth & 1U) == 0 || kheight == 0 ||
+	    (kheight & 1U) == 0)
+	{
+		rterror("%s: Invalid band or kernel dimensions", __func__);
+		return false;
+	}
+
+	width = rt_band_get_width(src);
+	height = rt_band_get_height(src);
+	if (width == 0 || height == 0)
+		return true;
+
+	run_x = separable && (kwidth > 1 || kx[0] != 1.0);
+	run_y = separable && (kheight > 1 || ky[0] != 1.0);
+
+	dst_hasnodata = rt_band_get_hasnodata_flag(dst);
+	dst_nodata = dst_hasnodata ? 0.0 : rt_band_get_min_value(dst);
+	if (dst_hasnodata)
+		rt_band_get_nodata(dst, &dst_nodata);
+
+	all_nodata = rt_band_get_isnodata_flag(src);
+	if (!all_nodata)
+	{
+		if (!rt_band_data_size(__func__, width, height, sizeof(double), SIZE_MAX, &dbytes))
+			return false;
+		vals = rtalloc(dbytes);
+		if (normalize)
+			weights = rtalloc(dbytes);
+		if (!vals || (normalize && !weights))
+		{
+			rterror("%s: Out of memory reading band samples", __func__);
+			goto cleanup;
+		}
+		for (uint16_t y = 0; y < height; y++)
+		{
+			LW_ON_INTERRUPT(goto cleanup);
+			for (uint16_t x = 0; x < width; x++)
+			{
+				double v = 0.0;
+				bool missing = false;
+				size_t idx = (size_t)y * width + x;
+
+				if (!rt_band_get_pixel(src, x, y, &v, &missing))
+					goto cleanup;
+				vals[idx] = missing ? 0.0 : v;
+				if (weights)
+					weights[idx] = missing ? 0.0 : 1.0;
+				if (missing)
+					continue;
+				any_valid = true;
+				if (!isfinite(v))
+					all_finite = false;
+				else
+				{
+					bmin = v < bmin ? v : bmin;
+					bmax = v > bmax ? v : bmax;
+				}
+			}
+		}
+		all_nodata = !any_valid;
+	}
+
+	if (all_nodata)
+	{
+		if (normalize)
+		{
+			if (!dst_hasnodata)
+			{
+				rterror(
+				    "RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value");
+				goto cleanup;
+			}
+			rt_band_init_value(dst, dst_nodata);
+			rt_band_set_isnodata_flag(dst, 1);
+		}
+		else
+		{
+			for (uint16_t y = 0; y < height; y++)
+			{
+				LW_ON_INTERRUPT(goto cleanup);
+				for (uint16_t x = 0; x < width; x++)
+					if (!rt_band_set_pixel(dst, x, y, 0.0, NULL))
+						goto cleanup;
+			}
+		}
+		ok = true;
+		goto cleanup;
+	}
+
+	if (!separable || run_x || run_y)
+	{
+		tmp_val = rtalloc(dbytes);
+		if (normalize)
+			tmp_w = rtalloc(dbytes);
+		if (!tmp_val || (normalize && !tmp_w))
+		{
+			rterror("%s: Out of memory allocating convolution buffer", __func__);
+			goto cleanup;
+		}
+	}
+
+	if (separable)
+	{
+		double *sw;
+
+		if (run_x)
+		{
+			if (!_rt_convolve_1d(vals, weights, tmp_val, tmp_w, width, height, kx, kwidth, true))
+				goto cleanup;
+			sw = vals;
+			vals = tmp_val;
+			tmp_val = sw;
+			sw = weights;
+			weights = tmp_w;
+			tmp_w = sw;
+		}
+		if (run_y)
+		{
+			if (!_rt_convolve_1d(vals, weights, tmp_val, tmp_w, width, height, ky, kheight, false))
+				goto cleanup;
+			sw = vals;
+			vals = tmp_val;
+			tmp_val = sw;
+			sw = weights;
+			weights = tmp_w;
+			tmp_w = sw;
+		}
+	}
+	else
+	{
+		int32_t rx = (int32_t)(kwidth / 2U);
+		int32_t ry = (int32_t)(kheight / 2U);
+		double *sw;
+
+		for (uint16_t y = 0; y < height; y++)
+		{
+			int32_t sy0 = (int32_t)y > ry ? (int32_t)y - ry : 0;
+			int32_t sy1 = (int32_t)y + ry < height ? (int32_t)y + ry : (int32_t)height - 1;
+
+			LW_ON_INTERRUPT(goto cleanup);
+			for (uint16_t x = 0; x < width; x++)
+			{
+				int32_t sx0 = (int32_t)x > rx ? (int32_t)x - rx : 0;
+				int32_t sx1 = (int32_t)x + rx < width ? (int32_t)x + rx : (int32_t)width - 1;
+				double vsum = 0.0, wsum = 0.0;
+
+				if ((x & 1023U) == 0)
+					LW_ON_INTERRUPT(goto cleanup);
+				for (int32_t sy = sy0; sy <= sy1; sy++)
+				{
+					size_t krow = (size_t)(sy - (int32_t)y + ry) * kwidth;
+					size_t srow = (size_t)sy * width;
+
+					for (int32_t sx = sx0; sx <= sx1; sx++)
+					{
+						size_t kidx = krow + (size_t)(sx - (int32_t)x + rx);
+
+						if (knull && knull[kidx])
+							continue;
+						vsum += vals[srow + sx] * kx[kidx];
+						if (normalize)
+							wsum += weights[srow + sx] * kx[kidx];
+					}
+				}
+				tmp_val[(size_t)y * width + x] = vsum;
+				if (normalize)
+					tmp_w[(size_t)y * width + x] = wsum;
+			}
+		}
+		sw = vals;
+		vals = tmp_val;
+		tmp_val = sw;
+		sw = weights;
+		weights = tmp_w;
+		tmp_w = sw;
+	}
+
+	if (normalize && all_finite)
+	{
+		size_t n = separable ? kwidth : (size_t)kwidth * kheight;
+
+		clamp_minmax = true;
+		for (size_t i = 0; i < n && clamp_minmax; i++)
+			clamp_minmax = (!separable && knull && knull[i]) || kx[i] >= 0.0;
+		for (uint16_t i = 0; separable && i < kheight && clamp_minmax; i++)
+			clamp_minmax = ky[i] >= 0.0;
+	}
+
+	if (normalize && dst_hasnodata)
+		rt_band_init_value(dst, dst_nodata);
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(goto cleanup);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+			double out;
+
+			if (!normalize)
+			{
+				if (!rt_band_set_pixel(dst, x, y, _rt_convolve_zero(vals[idx]), NULL))
+					goto cleanup;
+				continue;
+			}
+			if (!(weights[idx] > 0.0))
+			{
+				if (!dst_hasnodata)
+				{
+					rterror(
+					    "RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value");
+					goto cleanup;
+				}
+				continue;
+			}
+			out = vals[idx] / weights[idx];
+			if (isnan(out) && dst_hasnodata && isnan(dst_nodata))
+				continue;
+			if (clamp_minmax && !isnan(out))
+				out = out < bmin ? bmin : (out > bmax ? bmax : out);
+			if (!rt_band_set_pixel(dst, x, y, _rt_convolve_zero(out), NULL))
+				goto cleanup;
+			all_missing = false;
+		}
+	}
+	if (normalize && all_missing && dst_hasnodata)
+		rt_band_set_isnodata_flag(dst, 1);
+	ok = true;
+
+cleanup:
+	if (tmp_w)
+		rtdealloc(tmp_w);
+	if (tmp_val)
+		rtdealloc(tmp_val);
+	if (weights)
+		rtdealloc(weights);
+	if (vals)
+		rtdealloc(vals);
+	return ok;
+}
