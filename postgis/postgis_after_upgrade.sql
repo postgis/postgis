@@ -455,7 +455,49 @@ SELECT _postgis_drop_function_by_signature('DisableLongTransactions()', '3.5.0')
 
 
 -- #4394
-update pg_operator set oprcanhash = true, oprcanmerge = true where oprname = '=' and oprcode = 'geometry_eq'::regproc;
+DO language plpgsql
+$$
+DECLARE
+    n_schema oid;
+BEGIN
+    n_schema := COALESCE(
+        (SELECT e.extnamespace FROM pg_catalog.pg_extension e
+         WHERE e.extname = 'postgis'),
+        (SELECT t.typnamespace
+         FROM pg_catalog.pg_type t
+         JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+         JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+         WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
+         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         LIMIT 1)
+    );
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_operator o
+        JOIN pg_catalog.pg_proc p ON p.oid = o.oprcode
+        WHERE o.oprname = '='
+          AND o.oprnamespace = n_schema
+          AND p.proname = 'geometry_eq'
+          AND p.pronamespace = n_schema
+          AND (NOT o.oprcanhash OR NOT o.oprcanmerge)
+    ) THEN
+        BEGIN
+            UPDATE pg_catalog.pg_operator AS o
+            SET oprcanhash = true, oprcanmerge = true
+            FROM pg_catalog.pg_proc AS p
+            WHERE o.oprcode = p.oid
+              AND o.oprname = '='
+              AND o.oprnamespace = n_schema
+              AND p.proname = 'geometry_eq'
+              AND p.pronamespace = n_schema
+              AND (NOT o.oprcanhash OR NOT o.oprcanmerge);
+        EXCEPTION WHEN insufficient_privilege THEN
+            RAISE WARNING 'Could not update oprcanhash/oprcanmerge on geometry = operator: %. Re-run SELECT postgis_extensions_upgrade(); (or the PostGIS upgrade script) as a superuser to apply this fix.', SQLERRM;
+        END;
+    END IF;
+END;
+$$;
 
 
 DO language 'plpgsql'
@@ -476,391 +518,156 @@ $$;
 -- #5564 fix up the brin op classes for upgrades
 DO language plpgsql
 $$
+DECLARE
+    n_schema_oid oid;
+    v_schema_name name;
+    rec record;
+    n_opfamily_oid oid;
+    n_opclass_oid oid;
+    n_proc_oid oid;
+    v_temp_opclass text;
+    n_brin_indexes bigint;
 BEGIN
-    -- Check if the function is already associated with any operator class
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geom2d_brin_inclusion_merge' AND
-              amprocfamily IN (
-                  SELECT oid FROM pg_catalog.pg_opfamily
-                  WHERE opfname = 'brin_geometry_inclusion_ops_2d'
-              )
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class for 'brin_geometry_inclusion_ops_2d_temp'
-            CREATE OPERATOR CLASS brin_geometry_inclusion_ops_2d_temp
-                FOR TYPE geometry USING brin AS
-                    FUNCTION 11 geom2d_brin_inclusion_merge(internal, internal);
+    SELECT n.oid, n.nspname
+    INTO n_schema_oid, v_schema_name
+    FROM pg_catalog.pg_namespace n
+    WHERE n.oid = COALESCE(
+        (SELECT e.extnamespace FROM pg_catalog.pg_extension e
+         WHERE e.extname = 'postgis'),
+        (SELECT t.typnamespace
+         FROM pg_catalog.pg_type t
+         JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+         JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+         WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
+         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         LIMIT 1)
+    );
 
-            -- find current and new operator family OIDs
-            WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid
-                    FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geometry_inclusion_ops_2d_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geometry_inclusion_ops_2d'
-            ),
-            -- Update the amprocfamily in pg_amproc
-            amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE amp.amprocfamily = a.oid_ofamily AND
-                      amp.amproc::text = 'geom2d_brin_inclusion_merge'
-                RETURNING amp.*
-            )
-            -- Update dependencies in pg_depend to the existing operator class
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geometry_inclusion_ops_2d'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                      SELECT o.oid
-                      FROM pg_catalog.pg_opclass AS o
-                      WHERE opcname = 'brin_geometry_inclusion_ops_2d_temp'
-                  );
-
-            -- Drop the temporary operator family after use
-            DROP OPERATOR FAMILY brin_geometry_inclusion_ops_2d_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION
-                'Could not add geom2d_brin_inclusion_merge to brin_geometry_inclusion_ops_2d class: %',
-                SQLERRM;
-        END;
+    IF n_schema_oid IS NULL THEN
+        RAISE EXCEPTION 'Could not determine PostGIS schema for BRIN operator class fixup';
     END IF;
 
-    -- Check if the mergeability function is already associated with any operator class
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geom3d_brin_inclusion_mergeable'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class with the new function
-            CREATE OPERATOR CLASS brin_geometry_inclusion_ops_3d_temp
-            FOR TYPE geometry USING brin AS
-                FUNCTION 12 geom3d_brin_inclusion_mergeable(internal, internal);
+    FOR rec IN
+        SELECT *
+        FROM (VALUES
+            ('brin_geometry_inclusion_ops_2d', 'geometry', 11, 'geom2d_brin_inclusion_merge'),
+            ('brin_geometry_inclusion_ops_3d', 'geometry', 12, 'geom3d_brin_inclusion_mergeable'),
+            ('brin_geometry_inclusion_ops_3d', 'geometry', 11, 'geom3d_brin_inclusion_merge'),
+            ('brin_geometry_inclusion_ops_4d', 'geometry', 12, 'geom4d_brin_inclusion_mergeable'),
+            ('brin_geometry_inclusion_ops_4d', 'geometry', 11, 'geom4d_brin_inclusion_merge'),
+            ('brin_geography_inclusion_ops', 'geography', 11, 'geog_brin_inclusion_merge'),
+            ('brin_geography_inclusion_ops', 'geography', 12, 'geog_brin_inclusion_mergeable')
+        ) AS t(opclass, type_name, procnum, procname)
+    LOOP
+        SELECT opf.oid, opc.oid
+        INTO n_opfamily_oid, n_opclass_oid
+        FROM pg_catalog.pg_opfamily opf
+        JOIN pg_catalog.pg_opclass opc
+          ON opc.opcfamily = opf.oid
+         AND opc.opcnamespace = opf.opfnamespace
+        JOIN pg_catalog.pg_am am
+          ON am.oid = opf.opfmethod
+        WHERE am.amname = 'brin'
+          AND opf.opfnamespace = n_schema_oid
+          AND opf.opfname = rec.opclass
+          AND opc.opcname = rec.opclass;
 
-            -- Change the pg_amproc association to the existing opclass
-             WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geometry_inclusion_ops_3d_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geometry_inclusion_ops_3d'
-            ), amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE
-                    amp.amprocfamily = a.oid_ofamily
-                    AND amp.amproc::text = 'geom3d_brin_inclusion_mergeable'
-                RETURNING amp.*
-            )
-            -- Change the opclass dependency to the existing one
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geometry_inclusion_ops_3d'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                    SELECT o.oid
-                    FROM pg_catalog.pg_opclass AS o
-                    WHERE opcname = 'brin_geometry_inclusion_ops_3d_temp'
+        SELECT p.oid
+        INTO n_proc_oid
+        FROM pg_catalog.pg_proc p
+        WHERE p.pronamespace = n_schema_oid
+          AND p.proname = rec.procname
+          AND p.pronargs = 2;
+
+        IF n_opfamily_oid IS NULL OR n_opclass_oid IS NULL OR n_proc_oid IS NULL THEN
+            RAISE EXCEPTION 'Could not add % to % class: missing catalog entry', rec.procname, rec.opclass;
+        END IF;
+
+        IF NOT EXISTS (
+               SELECT 1
+               FROM pg_catalog.pg_amproc amp
+               JOIN pg_catalog.pg_opfamily opf ON opf.oid = amp.amprocfamily
+               JOIN pg_catalog.pg_proc p ON p.oid = amp.amproc
+               WHERE opf.opfname = rec.opclass
+                 AND p.proname = rec.procname
+                 AND opf.opfnamespace = p.pronamespace
+                 AND opf.opfnamespace = n_schema_oid
+                 AND amp.amprocnum = rec.procnum
+           )
+        THEN
+            BEGIN
+                -- Create a temporary operator class rather than ALTER OPERATOR FAMILY ... ADD
+                -- so pg_amproc gets an internal pg_opclass dependency matching a fresh install.
+                v_temp_opclass := rec.opclass || '_temp';
+
+                EXECUTE pg_catalog.format(
+                    'CREATE OPERATOR CLASS %I.%I FOR TYPE %I.%I USING brin AS FUNCTION %s %I.%I(internal, internal)',
+                    v_schema_name, v_temp_opclass,
+                    v_schema_name, rec.type_name,
+                    rec.procnum,
+                    v_schema_name, rec.procname
                 );
 
-            -- Dropping the autogenerated temporary family which cascades to temporary class
-            DROP OPERATOR FAMILY brin_geometry_inclusion_ops_3d_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION 'Could not add geom3d_brin_inclusion_mergeable to brin_geometry_inclusion_ops_3d class: %', SQLERRM;
-        END;
-    END IF;
+                WITH temp_ids AS (
+                    SELECT opf.oid AS temp_opfamily_oid,
+                           opc.oid AS temp_opclass_oid
+                    FROM pg_catalog.pg_opfamily opf
+                    JOIN pg_catalog.pg_opclass opc
+                      ON opc.opcfamily = opf.oid
+                     AND opc.opcnamespace = opf.opfnamespace
+                    JOIN pg_catalog.pg_am am
+                      ON am.oid = opf.opfmethod
+                    WHERE am.amname = 'brin'
+                      AND opf.opfnamespace = n_schema_oid
+                      AND opf.opfname = v_temp_opclass
+                      AND opc.opcname = v_temp_opclass
+                ),
+                amupdate AS (
+                    UPDATE pg_catalog.pg_amproc AS amp
+                    SET amprocfamily = n_opfamily_oid
+                    FROM temp_ids AS t
+                    WHERE amp.amprocfamily = t.temp_opfamily_oid
+                      AND amp.amprocnum = rec.procnum
+                      AND amp.amproc = n_proc_oid
+                    RETURNING amp.oid, t.temp_opclass_oid
+                )
+                UPDATE pg_catalog.pg_depend AS d
+                SET refobjid = n_opclass_oid
+                FROM amupdate AS u
+                WHERE d.classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+                  AND d.objid = u.oid
+                  AND d.refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+                  AND d.refobjid = u.temp_opclass_oid;
 
-    -- Check if the function is already associated with any operator class
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geom3d_brin_inclusion_merge'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class with the new function
-            CREATE OPERATOR CLASS brin_geometry_inclusion_ops_3d_temp
-            FOR TYPE geometry USING brin AS
-                FUNCTION 11 geom3d_brin_inclusion_merge(internal, internal);
-
-            -- Change the pg_amproc association to the existing opclass
-             WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geometry_inclusion_ops_3d_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geometry_inclusion_ops_3d'
-            ), amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE
-                    amp.amprocfamily = a.oid_ofamily
-                    AND amp.amproc::text = 'geom3d_brin_inclusion_merge'
-                RETURNING amp.*
-            )
-            -- Change the opclass dependency to the existing one
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geometry_inclusion_ops_3d'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                    SELECT o.oid
-                    FROM pg_catalog.pg_opclass AS o
-                    WHERE opcname = 'brin_geometry_inclusion_ops_3d_temp'
+                EXECUTE pg_catalog.format(
+                    'DROP OPERATOR FAMILY %I.%I USING brin',
+                    v_schema_name, v_temp_opclass
                 );
+            EXCEPTION
+                WHEN insufficient_privilege THEN
+                    SELECT pg_catalog.count(*)
+                    INTO n_brin_indexes
+                    FROM pg_catalog.pg_index idx
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.pg_opclass opc
+                        WHERE opc.opcfamily = n_opfamily_oid
+                          AND opc.oid = ANY(idx.indclass)
+                    );
 
-            -- Dropping the autogenerated temporary family which cascades to temporary class
-            DROP OPERATOR FAMILY brin_geometry_inclusion_ops_3d_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION 'Could not add geom3d_brin_inclusion_merge to brin_geometry_inclusion_ops_3d class: %', SQLERRM;
-        END;
-    END IF;
-
-    -- Check if the mergeability function is already associated with any operator class
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geom4d_brin_inclusion_mergeable'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class with the new function
-            CREATE OPERATOR CLASS brin_geometry_inclusion_ops_4d_temp
-            FOR TYPE geometry USING brin AS
-                FUNCTION 12 geom4d_brin_inclusion_mergeable(internal, internal);
-
-            -- Change the pg_amproc association to the existing opclass
-             WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geometry_inclusion_ops_4d_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geometry_inclusion_ops_4d'
-            ) , amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE
-                    amp.amprocfamily = a.oid_ofamily
-                    AND amp.amproc::text = 'geom4d_brin_inclusion_mergeable'
-                RETURNING amp.*
-            )
-            -- Change the opclass dependency to the existing one
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geometry_inclusion_ops_4d'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                    SELECT o.oid
-                    FROM pg_catalog.pg_opclass AS o
-                    WHERE opcname = 'brin_geometry_inclusion_ops_4d_temp'
-                );
-
-            -- Dropping the autogenerated temporary family also drops the temporary class
-            DROP OPERATOR FAMILY brin_geometry_inclusion_ops_4d_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION
-                'Could not add geom4d_brin_inclusion_mergeable to brin_geometry_inclusion_ops_4d class: %',
-                SQLERRM;
-        END;
-    END IF;
-
-    -- Check if the function is already associated with any operator class
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geom4d_brin_inclusion_merge'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class with the new function
-            CREATE OPERATOR CLASS brin_geometry_inclusion_ops_4d_temp
-            FOR TYPE geometry USING brin AS
-                FUNCTION 11 geom4d_brin_inclusion_merge(internal, internal);
-
-            -- Change the pg_amproc association to the existing opclass
-             WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geometry_inclusion_ops_4d_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geometry_inclusion_ops_4d'
-            ) , amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE
-                    amp.amprocfamily = a.oid_ofamily
-                    AND amp.amproc::text = 'geom4d_brin_inclusion_merge'
-                RETURNING amp.*
-            )
-            -- Change the opclass dependency to the existing one
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geometry_inclusion_ops_4d'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                    SELECT o.oid
-                    FROM pg_catalog.pg_opclass AS o
-                    WHERE opcname = 'brin_geometry_inclusion_ops_4d_temp'
-                );
-
-            -- Dropping the autogenerated temporary family also drops the temporary class
-            DROP OPERATOR FAMILY brin_geometry_inclusion_ops_4d_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION
-                'Could not add geom4d_brin_inclusion_merge to brin_geometry_inclusion_ops_4d class: %',
-                SQLERRM;
-        END;
-    END IF;
-
--- geography brin
-    -- Check if the function 'geog_brin_inclusion_merge' already exists
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geog_brin_inclusion_merge'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class for 'brin_geography_inclusion_ops_temp'
-            CREATE OPERATOR CLASS brin_geography_inclusion_ops_temp
-                FOR TYPE geography USING brin AS
-                    FUNCTION 11 geog_brin_inclusion_merge(internal, internal);
-
-            -- find current and new operator family OIDs
-            WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid
-                    FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geography_inclusion_ops_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geography_inclusion_ops'
-            ),
-            -- Update the amprocfamily in pg_amproc
-            amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE amp.amprocfamily = a.oid_ofamily AND
-                      amp.amproc::text = 'geog_brin_inclusion_merge'
-                RETURNING amp.*
-            )
-            -- Update dependencies in pg_depend to the existing operator class
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geography_inclusion_ops'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                      SELECT o.oid
-                      FROM pg_catalog.pg_opclass AS o
-                      WHERE opcname = 'brin_geography_inclusion_ops_temp'
-                  );
-
-            -- Drop the temporary operator family after use
-            DROP OPERATOR FAMILY brin_geography_inclusion_ops_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION
-                'Could not add geog_brin_inclusion_merge to brin_geography_inclusion_ops class: %',
-                SQLERRM;
-        END;
-    END IF;
-
--- geography brin mergeability
-    -- Check if the function 'geog_brin_inclusion_mergeable' already exists
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_amproc
-        WHERE amproc::text = 'geog_brin_inclusion_mergeable'
-    ) THEN
-        BEGIN
-            -- Create a temporary operator class for 'brin_geography_inclusion_ops_temp'
-            CREATE OPERATOR CLASS brin_geography_inclusion_ops_temp
-                FOR TYPE geography USING brin AS
-                    FUNCTION 12 geog_brin_inclusion_mergeable(internal, internal);
-
-            -- find current and new operator family OIDs
-            WITH a AS (
-                SELECT n.oid AS oid_nfamily, o.oid AS oid_ofamily
-                FROM pg_catalog.pg_opfamily AS n
-                CROSS JOIN (
-                    SELECT oid
-                    FROM pg_catalog.pg_opfamily
-                    WHERE opfname = 'brin_geography_inclusion_ops_temp'
-                ) AS o
-                WHERE n.opfname = 'brin_geography_inclusion_ops'
-            ),
-            -- Update the amprocfamily in pg_amproc
-            amupdate AS (
-                UPDATE pg_catalog.pg_amproc AS amp
-                SET amprocfamily = a.oid_nfamily
-                FROM a
-                WHERE amp.amprocfamily = a.oid_ofamily AND
-                      amp.amproc::text = 'geog_brin_inclusion_mergeable'
-                RETURNING amp.*
-            )
-            -- Update dependencies in pg_depend to the existing operator class
-            UPDATE pg_depend AS d
-            SET refobjid = (
-                SELECT n.oid
-                FROM pg_catalog.pg_opclass AS n
-                WHERE opcname = 'brin_geography_inclusion_ops'
-            )
-            FROM amupdate
-            WHERE d.objid = amupdate.oid AND
-                  refobjid = (
-                      SELECT o.oid
-                      FROM pg_catalog.pg_opclass AS o
-                      WHERE opcname = 'brin_geography_inclusion_ops_temp'
-                  );
-
-            -- Drop the temporary operator family after use
-            DROP OPERATOR FAMILY brin_geography_inclusion_ops_temp USING brin;
-        EXCEPTION WHEN OTHERS THEN
-            RAISE EXCEPTION
-                'Could not add geog_brin_inclusion_mergeable to brin_geography_inclusion_ops class: %',
-                SQLERRM;
-        END;
-    END IF;
+                    RAISE WARNING
+                        'Could not add % to % operator class due to insufficient privileges (%). '
+                        'This database currently has % using % '
+                        '(see PostGIS #5564: without this fixup, affected BRIN indexes can crash the PostgreSQL server during autovacuum, range summarization, or parallel builds). '
+                        'Have a superuser re-run SELECT postgis_extensions_upgrade(); (or the PostGIS upgrade script) to complete this fix.',
+                        rec.procname, rec.opclass, SQLERRM,
+                        CASE WHEN n_brin_indexes = 1 THEN '1 existing BRIN index'
+                             ELSE pg_catalog.format('%s existing BRIN indexes', n_brin_indexes) END,
+                        rec.opclass;
+                WHEN OTHERS THEN
+                    RAISE EXCEPTION 'Could not add % to % class: %', rec.procname, rec.opclass, SQLERRM;
+            END;
+        END IF;
+    END LOOP;
 END;
-
 $$;
