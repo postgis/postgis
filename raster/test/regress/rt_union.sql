@@ -950,3 +950,73 @@ SELECT 'union-64bf-collision', kind,
 	ST_Value(u, 1, 528, 1) IS NULL,
 	ST_Value(u, 1, 529, 1)
 FROM unions ORDER BY kind;
+
+-- #2281. Burn multiple bands with mixed pixel types and aggregate per band.
+WITH ref AS (
+	SELECT ST_MakeEmptyRaster(0, 0, 0, 4, 1, -1, 0, 0, 0) AS rast
+), records(geom, val) AS (
+	VALUES
+		(ST_MakeEnvelope(0, 1, 2, 4), 10.5),
+		(ST_MakeEnvelope(1, 0, 4, 3), 20.25),
+		(ST_MakeEnvelope(2, 2, 4, 4), -4.0),
+		(NULL::geometry, 99.0),
+		('POLYGON EMPTY'::geometry, 50.0)
+), burned AS (
+	SELECT ST_AsRaster(geom, ref.rast,
+		ARRAY['8BUI', '32BF'],
+		ARRAY[1, val],
+		ARRAY[0, -9999]) AS rast
+	FROM records CROSS JOIN ref
+), datacube AS (
+	SELECT ST_Union(rast, ARRAY[
+		ROW(1, 'COUNT'),
+		ROW(2, 'SUM'),
+		ROW(2, 'MEAN'),
+		ROW(2, 'MIN'),
+		ROW(2, 'MAX'),
+		ROW(2, 'RANGE')
+	]::unionarg[]) AS rast
+	FROM burned
+)
+SELECT '#2281-datacube',
+	ST_Width(rast),
+	ST_Height(rast),
+	ST_BandPixelType(rast, 1),
+	ST_BandPixelType(rast, 2),
+	ST_DumpValues(rast, 1),
+	ST_DumpValues(rast, 2),
+	ST_DumpValues(rast, 3) = ST_DumpValues(
+		ST_MapAlgebra(rast, 2, rast, 1, '[rast1] / NULLIF([rast2], 0)', '32BF'), 1),
+	ST_DumpValues(rast, 4),
+	ST_DumpValues(rast, 5),
+	ST_DumpValues(rast, 6)
+FROM datacube;
+
+WITH ref AS (
+	SELECT ST_MakeEmptyRaster(0, 0, 0, 2, 1, -1, 0, 0, 0) AS rast
+), records(geom, val) AS (
+	VALUES
+		('LINESTRING(0.2 1.8, 1.8 1.8)'::geometry, 2.5),
+		('LINESTRING(1.2 1.8, 2.8 0.2)'::geometry, 5.5)
+), burned AS (
+	SELECT ST_AsRaster(geom, ref.rast,
+		ARRAY['8BUI', '64BF'],
+		ARRAY[1, val],
+		ARRAY[0, 'NaN'::float8],
+		true) AS rast
+	FROM records CROSS JOIN ref
+), datacube AS (
+	SELECT ST_Union(rast, ARRAY[
+		ROW(1, 'COUNT'),
+		ROW(2, 'SUM'),
+		ROW(2, 'MEAN')
+	]::unionarg[]) AS rast
+	FROM burned
+)
+SELECT '#2281-touched-nan',
+	ST_BandPixelType(rast, 1),
+	ST_BandPixelType(rast, 2),
+	ST_DumpValues(rast, 1),
+	ST_DumpValues(rast, 2),
+	ST_DumpValues(rast, 3)
+FROM datacube;

@@ -1921,11 +1921,29 @@ SELECT ST_AsPNG(
  PNG image, 200 x 200 pixels
                 </screen>
 
+                <para>Burn a geometry into two bands with mixed pixel types: an integer hit flag in band 1 and a floating-point measurement in band 2.</para>
+                <programlisting language="sql">SELECT
+    ST_BandPixelType(rast, 1) AS band1_type,
+    ST_BandPixelType(rast, 2) AS band2_type,
+    ST_Value(rast, 1, 1, 1) AS band1_val,
+    ST_Value(rast, 2, 1, 1) AS band2_val
+FROM ST_AsRaster(
+    ST_MakeEnvelope(0, 0, 2, 2),
+    ST_MakeEmptyRaster(0, 0, 0, 2, 1, -1, 0, 0, 0),
+    ARRAY['8BUI', '32BF'],
+    ARRAY[1, 12.5],
+    ARRAY[0, -9999]
+) AS rast;</programlisting>
+                <screen role="text-primary"> band1_type | band2_type | band1_val | band2_val
+------------+------------+-----------+-----------
+ 8BUI       | 32BF       |         1 |      12.5
+(1 row)</screen>
+
             </refsection>
             <!-- Optionally add a "See Also" section -->
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_BandPixelType"/>, <xref linkend="ST_Buffer"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsPNG"/>, <xref linkend="RT_ST_AsJPEG"/>, <xref linkend="RT_ST_SRID"/></para>
+                <para><xref linkend="RT_ST_BandPixelType"/>, <xref linkend="ST_Buffer"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsPNG"/>, <xref linkend="RT_ST_AsJPEG"/>, <xref linkend="RT_ST_SRID"/>, <xref linkend="RT_ST_Union"/></para>
             </refsection>
         </refentry>
 
@@ -1959,7 +1977,10 @@ SELECT ST_AsPNG(
 
                 <para>
 Returns a single-band raster containing the rendered version of all incoming
-geometries, each with its associated value.
+geometries, each with its associated value. For multi-band burning with
+per-band aggregate operations, burn each geometry with multi-band
+<xref linkend="RT_ST_AsRaster"/> and combine the rasters with
+<xref linkend="RT_ST_Union"/> using <xref linkend="unionarg"/>.
                 </para>
 
                 <para role="availability" conformance="3.6.0">Availability: 3.6.0 </para>
@@ -13841,6 +13862,39 @@ FROM stations;</programlisting>
 <screen> mean
 ------
    11
+(1 row)</screen>
+                    <para>Burn geometries into two bands with <xref linkend="RT_ST_AsRaster"/>
+                    and combine them with per-band <type>unionarg[]</type> operations to compute
+                    hit counts, sums, and averages in one pass.</para>
+<programlisting language="sql" role="example-test">WITH ref AS (
+  SELECT ST_MakeEmptyRaster(0, 0, 0, 2, 1, -1, 0, 0, 0) AS rast
+), records(geom, val) AS (
+  VALUES
+    (ST_MakeEnvelope(0, 0, 2, 2), 10.5),
+    (ST_MakeEnvelope(1, 0, 2, 2), 20.5)
+), burned AS (
+  SELECT ST_AsRaster(
+    geom, ref.rast,
+    ARRAY['8BUI', '32BF'],
+    ARRAY[1, val],
+    ARRAY[0, -9999]
+  ) AS rast
+  FROM records CROSS JOIN ref
+), datacube AS (
+  SELECT ST_Union(
+    rast,
+    ARRAY[ROW(1, 'COUNT'), ROW(2, 'SUM'), ROW(2, 'MEAN')]::unionarg[]
+  ) AS rast
+  FROM burned
+)
+SELECT
+  ST_DumpValues(rast, 1) AS hits,
+  ST_DumpValues(rast, 2) AS sums,
+  ST_DumpValues(rast, 3) AS means
+FROM datacube;</programlisting>
+<screen role="text-primary">     hits      |         sums          |           means
+---------------+-----------------------+---------------------------
+ {{1,2},{1,2}} | {{10.5,31},{10.5,31}} | {{10.5,15.5},{10.5,15.5}}
 (1 row)</screen>
                 </refsection>
 
