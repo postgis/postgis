@@ -279,3 +279,23 @@ BEGIN
 	END LOOP;
 END
 $postgis_upgrade$;
+
+-- Drop internal 3.8.0dev RepairTopology helper signatures if they changed shape.
+DO $postgis_upgrade$
+DECLARE
+	sig text;
+BEGIN
+	FOREACH sig IN ARRAY ARRAY[
+		'topology._RepairTopologyCheckPatch(text, bigint[], bigint[], jsonb, bigint, bigint)',
+		'topology._RepairTopologyPlanGeometry(topology.topology, text, double precision, bigint)'
+	]
+	LOOP
+		IF EXISTS (
+			SELECT FROM pg_catalog.pg_proc
+			WHERE oid = pg_catalog.to_regprocedure(sig)
+		) THEN
+			PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
+		END IF;
+	END LOOP;
+END
+$postgis_upgrade$;

@@ -8688,6 +8688,7 @@ RepairPlanPatch(PG_FUNCTION_ARGS)
 	LWT_ISO_NODE *nodes;
 	LWT_ISO_EDGE *edges;
 	bool *referenced, *fixed;
+	double tolerance;
 	LWT_REPAIR_INPUT input;
 	LWT_REPAIR_PATCH patch;
 
@@ -8739,14 +8740,16 @@ RepairPlanPatch(PG_FUNCTION_ARGS)
 		fixed[i] = DatumGetBool(repair_patch_array_next(arrays[EDGE_FIXED]));
 	}
 
+	tolerance = PG_GETARG_FLOAT8(9);
 	input = (LWT_REPAIR_INPUT){.nodes = nodes,
 				   .nnodes = nnodes,
 				   .edges = edges,
 				   .nedges = nedges,
 				   .fixed = fixed,
 				   .referenced = referenced,
-				   .hasz = PG_GETARG_BOOL(8)};
-	_lwt_PlanRepairPatch(&input, PG_GETARG_FLOAT8(9), NULL, &patch);
+				   .hasz = PG_GETARG_BOOL(8),
+				   .snap_close = tolerance > 0};
+	_lwt_PlanRepairPatch(&input, tolerance, NULL, &patch);
 	return repair_patch_finish(&patch, caller, scratch);
 }
 

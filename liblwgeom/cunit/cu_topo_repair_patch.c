@@ -535,6 +535,164 @@ test_repair_fixed_overlap(void)
 	free_repair_input(&input);
 }
 
+static void
+test_repair_snap_close_nodes_and_collapse(void)
+{
+	/* Referenced node wins over close incident node; exact dist == tol does not merge. */
+	LWT_ISO_NODE nodes[] = {
+	    repair_node(1, "POINT(20 0)"),
+	    repair_node(2, "POINT(25 0)"),
+	    repair_node(3, "POINT(25.003 0)"),
+	    repair_node(4, "POINT(30 0)"),
+	    repair_node(5, "POINT(25 4)"),
+	    repair_node(6, "POINT(40 0)"),
+	    repair_node(7, "POINT(40.0625 0)"),
+	};
+	LWT_ISO_EDGE edges[] = {
+	    repair_edge(10, 1, 2, "LINESTRING(20 0,25 0)"),
+	    repair_edge(20, 2, 3, "LINESTRING(25 0,25.003 0)"),
+	    repair_edge(30, 3, 4, "LINESTRING(25.003 0,30 0)"),
+	    repair_edge(40, 3, 5, "LINESTRING(25.003 0,25 4)"),
+	};
+	const bool referenced[] = {false, false, true, false, false, false, false};
+	LWT_REPAIR_INPUT input = {
+	    .nodes = nodes,
+	    .nnodes = COUNT(nodes),
+	    .edges = edges,
+	    .nedges = COUNT(edges),
+	    .referenced = referenced,
+	    .snap_close = true,
+	};
+	LWT_REPAIR_PATCH patch;
+
+	if (plan_repair(&input, 0.0625, &patch))
+	{
+		int merged_2_to_3 = 0, exact_boundary_untouched = 0;
+		for (uint32_t i = 0; i < patch.nnode_map; i++)
+		{
+			if (patch.node_map[i].old_node == 2 && patch.node_map[i].new_node == 3)
+				merged_2_to_3++;
+			if (patch.node_map[i].old_node == 7 && patch.node_map[i].new_node == 7)
+				exact_boundary_untouched++;
+		}
+		CU_ASSERT_EQUAL(merged_2_to_3, 1);
+		CU_ASSERT_EQUAL(exact_boundary_untouched, 1);
+		CU_ASSERT_PTR_NULL(patch_edge(&patch, 20));
+		CU_ASSERT_EQUAL(patch.nedges, 3);
+		CU_ASSERT_EQUAL(patch.nedge_map, 3);
+	}
+	_lwt_FreeRepairPatch(&patch);
+
+	/* Fixed-edge endpoint stays pinned and absorbs a close non-fixed node. */
+	const bool fixed[] = {true, false, false, false};
+	input.fixed = fixed;
+	input.referenced = NULL;
+	if (plan_repair(&input, 0.0625, &patch))
+	{
+		int merged_3_to_2 = 0;
+		for (uint32_t i = 0; i < patch.nnode_map; i++)
+			if (patch.node_map[i].old_node == 3 && patch.node_map[i].new_node == 2)
+				merged_3_to_2++;
+		CU_ASSERT_EQUAL(merged_3_to_2, 1);
+		CU_ASSERT_PTR_NOT_NULL(patch_edge(&patch, 10));
+	}
+	_lwt_FreeRepairPatch(&patch);
+	free_repair_input(&input);
+}
+
+static void
+test_repair_snap_close_segments_and_vertices(void)
+{
+	/* Sliver interior vertex (5, 0.001) snaps onto bottom segment (0,0)->(10,0),
+	 * merging edges 10 and 20; node 5 at (25, 0.005) snaps onto V-bend;
+	 * close interior vertices on 30/40 resolve without cross-insertion. */
+	LWT_ISO_NODE nodes[] = {
+	    repair_node(1, "POINT(0 0)"),
+	    repair_node(2, "POINT(10 0)"),
+	    repair_node(3, "POINT(20 1)"),
+	    repair_node(4, "POINT(30 1)"),
+	    repair_node(5, "POINT(25 0)"),
+	    repair_node(6, "POINT(25 -2)"),
+	    repair_node(7, "POINT(40 0)"),
+	    repair_node(8, "POINT(50 0)"),
+	};
+	LWT_ISO_EDGE edges[] = {
+	    repair_edge(10, 1, 2, "LINESTRING(0 0,10 0)"),
+	    repair_edge(20, 1, 2, "LINESTRING(0 0,5 0.001,10 0)"),
+	    repair_edge(30, 3, 4, "LINESTRING(20 1,25 0.005,30 1)"),
+	    repair_edge(40, 5, 6, "LINESTRING(25 0,25 -2)"),
+	    repair_edge(50, 7, 8, "LINESTRING(40 0,45 0.001,50 0)"),
+	    repair_edge(60, 7, 8, "LINESTRING(40 0,45 0.002,50 0)"),
+	};
+	LWT_REPAIR_INPUT input = {
+	    .nodes = nodes,
+	    .nnodes = COUNT(nodes),
+	    .edges = edges,
+	    .nedges = COUNT(edges),
+	    .snap_close = true,
+	};
+	LWT_REPAIR_PATCH patch;
+
+	if (plan_repair(&input, 0.01, &patch))
+	{
+		const LWT_ISO_EDGE *e30 = patch_edge(&patch, 30);
+		CU_ASSERT_EQUAL(patch.nnode_map, COUNT(nodes));
+		CU_ASSERT_EQUAL(patch.nedges, 5);
+		CU_ASSERT_EQUAL(patch.nedge_map, 7);
+		CU_ASSERT_PTR_NOT_NULL(e30);
+		if (e30)
+			CU_ASSERT_TRUE(e30->start_node == 5 || e30->end_node == 5);
+	}
+	_lwt_FreeRepairPatch(&patch);
+
+	/* Strictly smaller tolerance leaves 0.001 pairs untouched. */
+	if (plan_repair(&input, 0.0005, &patch))
+	{
+		CU_ASSERT_EQUAL(patch.nedges, COUNT(edges));
+		CU_ASSERT_EQUAL(patch.nedge_map, COUNT(edges));
+	}
+	_lwt_FreeRepairPatch(&patch);
+	free_repair_input(&input);
+}
+
+static void
+test_repair_snap_close_ring_and_fixed_vertex(void)
+{
+	/* Normal closed ring must not collapse; introducing an interior split on
+	 * a fixed edge refuses cleanly with LWT_REPAIR_FIXED. */
+	LWT_ISO_NODE nodes[] = {
+	    repair_node(1, "POINT(0 0)"),
+	    repair_node(2, "POINT(0 0.004)"),
+	    repair_node(3, "POINT(10 0)"),
+	};
+	LWT_ISO_EDGE edges[] = {
+	    repair_edge(10, 1, 1, "LINESTRING(0 0,10 0,10 10,0 10,0 0)"),
+	    repair_edge(20, 2, 3, "LINESTRING(0 0.004,5 -0.002,10 0)"),
+	};
+	const bool fixed[] = {false, true};
+	LWT_REPAIR_INPUT input = {
+	    .nodes = nodes,
+	    .nnodes = 1,
+	    .edges = edges,
+	    .nedges = 1,
+	    .snap_close = true,
+	};
+	LWT_REPAIR_PATCH patch;
+
+	if (plan_repair(&input, 0.01, &patch))
+	{
+		CU_ASSERT_EQUAL(patch.nedges, 1);
+		CU_ASSERT_PTR_NOT_NULL(patch_edge(&patch, 10));
+	}
+	_lwt_FreeRepairPatch(&patch);
+
+	input.nnodes = COUNT(nodes);
+	input.nedges = COUNT(edges);
+	input.fixed = fixed;
+	assert_refused(&input, 0.01, NULL, LWT_REPAIR_FIXED);
+	free_repair_input(&input);
+}
+
 void topo_repair_patch_suite_setup(void);
 void
 topo_repair_patch_suite_setup(void)
@@ -551,4 +709,7 @@ topo_repair_patch_suite_setup(void)
 	PG_ADD_TEST(suite, test_repair_joint_endpoints);
 	PG_ADD_TEST(suite, test_repair_no_nodes);
 	PG_ADD_TEST(suite, test_repair_snap_merged);
+	PG_ADD_TEST(suite, test_repair_snap_close_nodes_and_collapse);
+	PG_ADD_TEST(suite, test_repair_snap_close_segments_and_vertices);
+	PG_ADD_TEST(suite, test_repair_snap_close_ring_and_fixed_vertex);
 }

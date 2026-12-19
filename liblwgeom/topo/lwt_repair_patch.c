@@ -7,6 +7,7 @@
 #include "liblwgeom_topo_internal.h"
 #include "lwt_repair_patch.h"
 #include "lwt_tolerance.h"
+#include "measures.h"
 
 /* All contacts are measured against the same snapshot. Never feed a
  * rounded crossing or a split piece back into the segment search. */
@@ -14,6 +15,7 @@ typedef struct {
 	LWT_ELEMID id;
 	const LWT_ISO_EDGE *source;
 	const POINTARRAY *points;
+	POINTARRAY *owned_points;
 	POINT4D ends[2];
 	uint32_t first, last;
 	bool fixed;
@@ -116,6 +118,113 @@ prepare_nodes(RepairPlan *plan)
 			return refuse(p, LWT_REPAIR_Z_CONFLICT, row->old_node, owner->old_node);
 		row->new_node = owner->old_node;
 	}
+	if (in->snap_close && plan->tolerance > 0 && in->nnodes > 1)
+	{
+		uint32_t *ranks = lwalloc(sizeof(*ranks) * in->nnodes);
+		uint32_t *kept = lwalloc(sizeof(*kept) * in->nnodes);
+		uint32_t nkept = 0;
+		bool merged_close = false;
+		for (uint32_t i = 0; i < in->nnodes; i++)
+		{
+			LWT_REPAIR_NODE *row = &p->node_map[i];
+			if (row->old_node != row->new_node)
+			{
+				ranks[i] = 4;
+				continue;
+			}
+			uint32_t rank = 3;
+			for (uint32_t j = 0; j < in->nedges; j++)
+			{
+				if (in->edges[j].start_node != row->old_node && in->edges[j].end_node != row->old_node)
+					continue;
+				if (in->fixed && in->fixed[j])
+				{
+					rank = 0;
+					break;
+				}
+				rank = 2;
+			}
+			if (rank > 0)
+			{
+				for (uint32_t k = 0; k < in->nnodes; k++)
+				{
+					if (in->nodes[k].node_id == row->old_node && in->referenced &&
+					    in->referenced[k])
+					{
+						rank = 1;
+						break;
+					}
+				}
+			}
+			ranks[i] = rank;
+		}
+		for (uint32_t r = 0; r < 4; r++)
+		{
+			for (uint32_t i = 0; i < in->nnodes; i++)
+			{
+				if (ranks[i] != r)
+					continue;
+				LWT_REPAIR_NODE *row = &p->node_map[i];
+				if (r == 0)
+				{
+					kept[nkept++] = i;
+					continue;
+				}
+				const POINT4D pt = getPoint4d(row->geom->point, 0);
+				LWT_REPAIR_NODE *best = NULL;
+				double best_dist = plan->tolerance;
+				uint32_t best_rank = 4;
+				for (uint32_t k = 0; k < nkept; k++)
+				{
+					uint32_t idx = kept[k];
+					LWT_REPAIR_NODE *cand = &p->node_map[idx];
+					double dist = distance2d_pt_pt((const POINT2D *)&pt,
+								       getPoint2d_cp(cand->geom->point, 0));
+					if (dist >= plan->tolerance)
+						continue;
+					if (!best || dist < best_dist ||
+					    (dist == best_dist &&
+					     (ranks[idx] < best_rank ||
+					      (ranks[idx] == best_rank && cand->old_node < best->old_node))))
+					{
+						best = cand;
+						best_dist = dist;
+						best_rank = ranks[idx];
+					}
+				}
+				if (!best)
+				{
+					kept[nkept++] = i;
+					continue;
+				}
+				if (in->hasz && getPoint4d(best->geom->point, 0).z != pt.z)
+				{
+					LWT_ELEMID old_id = row->old_node, best_id = best->old_node;
+					lwfree(kept);
+					lwfree(ranks);
+					return refuse(p, LWT_REPAIR_Z_CONFLICT, old_id, best_id);
+				}
+				LWT_ELEMID old_id = row->old_node;
+				for (uint32_t m = 0; m < in->nnodes; m++)
+					if (p->node_map[m].new_node == old_id)
+						p->node_map[m].new_node = best->old_node;
+				merged_close = true;
+			}
+		}
+		if (merged_close)
+		{
+			_lwt_NodedEndpointsFree(&plan->index);
+			plan->index = (_lwt_NodedEndpoints){0};
+			for (uint32_t k = 0; k < nkept; k++)
+			{
+				uint32_t idx = kept[k];
+				_lwt_NodedEndpointsAdd(
+				    &plan->index, getPoint2d_cp(p->node_map[idx].geom->point, 0), idx + 1);
+			}
+		}
+		lwfree(kept);
+		lwfree(ranks);
+	}
 	return true;
 }
 
@@ -136,10 +245,12 @@ prepare_edge(RepairPlan *plan, RepairEdge *e)
 			n = bsearch(&id, p->node_map, p->nnode_map, sizeof(*n), _lwt_compare_elemid);
 		if (!n)
 			return refuse(p, LWT_REPAIR_ENDPOINT, e->id, id);
-		POINT4D q = getPoint4d(n->geom->point, 0);
-		/* A merged node publishes its survivor's signed zero bits. */
+		LWT_REPAIR_NODE *dst = n;
 		if (n->old_node != n->new_node)
-			q = getPoint4d(node_at(plan, &q)->geom->point, 0);
+			dst = bsearch(&n->new_node, p->node_map, p->nnode_map, sizeof(*n), _lwt_compare_elemid);
+		if (!dst)
+			return refuse(p, LWT_REPAIR_ENDPOINT, e->id, id);
+		POINT4D q = getPoint4d(dst->geom->point, 0);
 		if (plan->input->hasz && q.z != pt.z)
 			return refuse(p, LWT_REPAIR_Z_CONFLICT, e->id, n->old_node);
 		if (e->fixed && (n->new_node != id || !P2D_SAME_STRICT(&pt, &q)))
@@ -150,7 +261,7 @@ prepare_edge(RepairPlan *plan, RepairEdge *e)
 			 * move from a whole-line coverage check. Test singletons too. */
 			POINTARRAY point = {.npoints = 1, .serialized_pointlist = (uint8_t *)&pt};
 			LWLINE a = {.type = LINETYPE, .points = &point},
-			       b = {.type = LINETYPE, .points = n->geom->point};
+			       b = {.type = LINETYPE, .points = dst->geom->point};
 			if (!plan->tolerance || !_lwt_LineworkWithinTolerance(lwline_as_lwgeom(&a),
 									      lwline_as_lwgeom(&b),
 									      plan->tolerance,
@@ -187,6 +298,356 @@ prepare_edge(RepairPlan *plan, RepairEdge *e)
 			return refuse(p, LWT_REPAIR_DISPLACEMENT, e->id, 0);
 		e->points = NULL;
 	}
+	return true;
+}
+
+typedef struct {
+	POINT4D pt;
+	LWT_ELEMID single_edge;
+} SnapVertex;
+
+typedef struct {
+	POINT4D pt;
+	double proj;
+	double dist;
+} SnapHit;
+
+static int
+compare_snap_hit(const void *a, const void *b)
+{
+	const SnapHit *x = a, *y = b;
+	if (x->proj != y->proj)
+		return (x->proj > y->proj) - (x->proj < y->proj);
+	if (x->dist != y->dist)
+		return (x->dist > y->dist) - (x->dist < y->dist);
+	if (x->pt.x != y->pt.x)
+		return (x->pt.x > y->pt.x) - (x->pt.x < y->pt.x);
+	return (x->pt.y > y->pt.y) - (x->pt.y < y->pt.y);
+}
+
+static bool
+replace_edge_points(RepairPlan *plan, RepairEdge *e, POINTARRAY *pa)
+{
+	if (pa->npoints < 2)
+	{
+		if (e->fixed || !P2D_SAME_STRICT(&e->ends[0], &e->ends[1]))
+		{
+			ptarray_free(pa);
+			return refuse(plan->patch, e->fixed ? LWT_REPAIR_FIXED : LWT_REPAIR_INVALID, e->id, 0);
+		}
+		LWT_REPAIR_NODE *dst = node_at(plan, &e->ends[0]);
+		LWLINE point = {.type = LINETYPE, .points = dst->geom->point};
+		if (!_lwt_LineworkWithinTolerance(lwline_as_lwgeom(e->source->geom),
+						  lwline_as_lwgeom(&point),
+						  plan->tolerance,
+						  plan->limits.max_segment_pairs))
+		{
+			ptarray_free(pa);
+			return refuse(plan->patch, LWT_REPAIR_DISPLACEMENT, e->id, 0);
+		}
+		ptarray_free(pa);
+		if (e->owned_points)
+			ptarray_free(e->owned_points);
+		e->owned_points = NULL;
+		e->points = NULL;
+		e->first = UINT32_MAX;
+		return true;
+	}
+	if (e->owned_points)
+		ptarray_free(e->owned_points);
+	e->owned_points = pa;
+	e->points = pa;
+	e->first = 0;
+	e->last = pa->npoints - 2;
+	return true;
+}
+
+static bool
+append_dedup_point(RepairPlan *plan, LWT_ELEMID edge_id, POINTARRAY *out, const POINT4D *pt)
+{
+	if (out->npoints > 0)
+	{
+		POINT4D prev = getPoint4d(out, out->npoints - 1);
+		if (P2D_SAME_STRICT(&prev, pt))
+		{
+			if (plan->input->hasz && prev.z != pt->z)
+				return refuse(plan->patch, LWT_REPAIR_Z_CONFLICT, edge_id, 0);
+			return true;
+		}
+	}
+	ptarray_append_point(out, pt, true);
+	return true;
+}
+
+/* Snap non-fixed interior vertices to close surviving nodes or earlier
+ * canonical vertices, then insert close target points onto non-fixed segments. */
+static bool
+snap_patch_edges(RepairPlan *plan)
+{
+	const LWT_REPAIR_INPUT *in = plan->input;
+	LWT_REPAIR_PATCH *p = plan->patch;
+	uint32_t max_pts = 0;
+
+	/* Step A: normalize endpoints and snap interior vertices to close surviving nodes. */
+	for (uint32_t i = 0; i < in->nedges; i++)
+	{
+		RepairEdge *e = &plan->edges[i];
+		if (!e->points)
+			continue;
+		max_pts += e->points->npoints;
+		if (e->fixed)
+			continue;
+		const POINTARRAY *src = e->points;
+		POINTARRAY *out = ptarray_construct_empty(in->hasz, false, src->npoints);
+		if (!append_dedup_point(plan, e->id, out, &e->ends[0]))
+		{
+			ptarray_free(out);
+			return false;
+		}
+		for (uint32_t k = 1; k + 1 < src->npoints; k++)
+		{
+			POINT4D v = getPoint4d(src, k);
+			LWT_REPAIR_NODE *best = NULL;
+			double best_dist = plan->tolerance;
+			for (uint32_t m = 0; m < p->nnode_map; m++)
+			{
+				LWT_REPAIR_NODE *node = &p->node_map[m];
+				if (node->old_node != node->new_node)
+					continue;
+				double dist = distance2d_pt_pt((const POINT2D *)&v,
+							       getPoint2d_cp(node->geom->point, 0));
+				if (dist < best_dist)
+				{
+					best = node;
+					best_dist = dist;
+				}
+			}
+			if (best)
+			{
+				POINT4D npt = getPoint4d(best->geom->point, 0);
+				if (in->hasz && npt.z != v.z)
+				{
+					ptarray_free(out);
+					return refuse(p, LWT_REPAIR_Z_CONFLICT, e->id, best->old_node);
+				}
+				v = npt;
+			}
+			if (!append_dedup_point(plan, e->id, out, &v))
+			{
+				ptarray_free(out);
+				return false;
+			}
+		}
+		if (!append_dedup_point(plan, e->id, out, &e->ends[1]))
+		{
+			ptarray_free(out);
+			return false;
+		}
+		if (!replace_edge_points(plan, e, out))
+			return false;
+	}
+
+	/* Step B: harmonize close interior vertices across distinct edges. */
+	SnapVertex *canon = lwalloc(sizeof(*canon) * (max_pts + 1));
+	uint32_t ncanon = 0;
+	for (uint32_t pass = 0; pass < 2; pass++)
+	{
+		for (uint32_t i = 0; i < in->nedges; i++)
+		{
+			RepairEdge *e = &plan->edges[i];
+			if (!e->points || e->fixed != (pass == 0) || e->points->npoints < 3)
+				continue;
+			const POINTARRAY *src = e->points;
+			if (e->fixed)
+			{
+				for (uint32_t k = 1; k + 1 < src->npoints; k++)
+					canon[ncanon++] = (SnapVertex){getPoint4d(src, k), e->id};
+				continue;
+			}
+			bool changed = false;
+			POINTARRAY *out = ptarray_construct_empty(in->hasz, false, src->npoints);
+			POINT4D p0 = getPoint4d(src, 0);
+			ptarray_append_point(out, &p0, true);
+			for (uint32_t k = 1; k + 1 < src->npoints; k++)
+			{
+				POINT4D v = getPoint4d(src, k);
+				const SnapVertex *best = NULL;
+				double best_dist = plan->tolerance;
+				for (uint32_t c = 0; c < ncanon; c++)
+				{
+					if (canon[c].single_edge == e->id)
+						continue;
+					double dist = distance2d_pt_pt((const POINT2D *)&v,
+								       (const POINT2D *)&canon[c].pt);
+					if (dist < best_dist)
+					{
+						best = &canon[c];
+						best_dist = dist;
+					}
+				}
+				if (best)
+				{
+					if (in->hasz && best->pt.z != v.z)
+					{
+						ptarray_free(out);
+						lwfree(canon);
+						return refuse(p, LWT_REPAIR_Z_CONFLICT, e->id, 0);
+					}
+					if (!P2D_SAME_STRICT(&v, &best->pt))
+						changed = true;
+					v = best->pt;
+				}
+				else
+					canon[ncanon++] = (SnapVertex){v, e->id};
+				if (!append_dedup_point(plan, e->id, out, &v))
+				{
+					ptarray_free(out);
+					lwfree(canon);
+					return false;
+				}
+			}
+			POINT4D pend = getPoint4d(src, src->npoints - 1);
+			if (!append_dedup_point(plan, e->id, out, &pend))
+			{
+				ptarray_free(out);
+				lwfree(canon);
+				return false;
+			}
+			if (changed || out->npoints != src->npoints)
+			{
+				if (!replace_edge_points(plan, e, out))
+				{
+					lwfree(canon);
+					return false;
+				}
+			}
+			else
+				ptarray_free(out);
+		}
+	}
+	lwfree(canon);
+
+	/* Step C: insert close surviving nodes and other-edge interior vertices onto segments. */
+	SnapVertex *targets = lwalloc(sizeof(*targets) * (in->nnodes + max_pts + 1));
+	uint32_t ntargets = 0;
+	for (uint32_t i = 0; i < p->nnode_map; i++)
+	{
+		if (p->node_map[i].old_node == p->node_map[i].new_node)
+			targets[ntargets++] = (SnapVertex){getPoint4d(p->node_map[i].geom->point, 0), 0};
+	}
+	for (uint32_t i = 0; i < in->nedges; i++)
+	{
+		const RepairEdge *e = &plan->edges[i];
+		if (!e->points || e->points->npoints < 3)
+			continue;
+		for (uint32_t k = 1; k + 1 < e->points->npoints; k++)
+		{
+			POINT4D v = getPoint4d(e->points, k);
+			bool found = false;
+			for (uint32_t t = 0; t < ntargets; t++)
+			{
+				if (!P2D_SAME_STRICT(&targets[t].pt, &v))
+					continue;
+				if (targets[t].single_edge != e->id)
+					targets[t].single_edge = 0;
+				found = true;
+				break;
+			}
+			if (!found)
+				targets[ntargets++] = (SnapVertex){v, e->id};
+		}
+	}
+
+	SnapHit *hits = lwalloc(sizeof(*hits) * (ntargets + 1));
+	for (uint32_t i = 0; i < in->nedges; i++)
+	{
+		RepairEdge *e = &plan->edges[i];
+		if (!e->points || e->fixed)
+			continue;
+		const POINTARRAY *src = e->points;
+		bool inserted = false;
+		POINTARRAY *out = ptarray_construct_empty(in->hasz, false, src->npoints);
+		POINT4D first = getPoint4d(src, 0);
+		ptarray_append_point(out, &first, true);
+		for (uint32_t s = 0; s + 1 < src->npoints; s++)
+		{
+			POINT4D a = getPoint4d(src, s), b = getPoint4d(src, s + 1);
+			double dx = b.x - a.x, dy = b.y - a.y;
+			double len2 = dx * dx + dy * dy;
+			uint32_t nhits = 0;
+			if (len2 > 0)
+			{
+				for (uint32_t t = 0; t < ntargets; t++)
+				{
+					const SnapVertex *tv = &targets[t];
+					if (tv->single_edge == e->id || P2D_SAME_STRICT(&tv->pt, &a) ||
+					    P2D_SAME_STRICT(&tv->pt, &b))
+						continue;
+					double proj = (tv->pt.x - a.x) * dx + (tv->pt.y - a.y) * dy;
+					if (proj <= 0 || proj >= len2)
+						continue;
+					DISTPTS dl;
+					lw_dist2d_distpts_init(&dl, DIST_MIN);
+					lw_dist2d_pt_seg(
+					    (const POINT2D *)&tv->pt, (const POINT2D *)&a, (const POINT2D *)&b, &dl);
+					if (dl.distance > 0 && dl.distance < plan->tolerance)
+					{
+						hits[nhits++] = (SnapHit){
+						    tv->pt,
+						    proj,
+						    distance2d_pt_pt((const POINT2D *)&a, (const POINT2D *)&tv->pt)};
+					}
+				}
+			}
+			if (nhits > 1)
+				qsort(hits, nhits, sizeof(*hits), compare_snap_hit);
+			for (uint32_t h = 0; h < nhits; h++)
+			{
+				if (out->npoints >= plan->limits.max_elements)
+				{
+					ptarray_free(out);
+					lwfree(hits);
+					lwfree(targets);
+					return refuse(p, LWT_REPAIR_LIMIT, e->id, 0);
+				}
+				if (!append_dedup_point(plan, e->id, out, &hits[h].pt))
+				{
+					ptarray_free(out);
+					lwfree(hits);
+					lwfree(targets);
+					return false;
+				}
+				inserted = true;
+			}
+			if (out->npoints >= plan->limits.max_elements)
+			{
+				ptarray_free(out);
+				lwfree(hits);
+				lwfree(targets);
+				return refuse(p, LWT_REPAIR_LIMIT, e->id, 0);
+			}
+			if (!append_dedup_point(plan, e->id, out, &b))
+			{
+				ptarray_free(out);
+				lwfree(hits);
+				lwfree(targets);
+				return false;
+			}
+		}
+		if (inserted)
+		{
+			if (!replace_edge_points(plan, e, out))
+			{
+				lwfree(hits);
+				lwfree(targets);
+				return false;
+			}
+		}
+		else
+			ptarray_free(out);
+	}
+	lwfree(hits);
+	lwfree(targets);
 	return true;
 }
 
@@ -605,9 +1066,7 @@ build_plan(RepairPlan *plan)
 	}
 	/* A source segment contributes at most two contacts per other
 	 * segment and one per node. Capacity is bounded even for dense input. */
-	uint64_t per_segment = 2 * segments + in->nnodes;
-	uint32_t capacity = FP_MIN(limit, in->nnodes + segments * (1 + per_segment));
-	p->node_map = lwalloc0(sizeof(*p->node_map) * (capacity + 1));
+	p->node_map = lwalloc0(sizeof(*p->node_map) * (limit + 1));
 	if (!prepare_nodes(plan))
 		return false;
 	if (!in->nedges)
@@ -625,6 +1084,22 @@ build_plan(RepairPlan *plan)
 		if (!prepare_edge(plan, e))
 			return false;
 	}
+	if (in->snap_close && plan->tolerance > 0)
+	{
+		if (!snap_patch_edges(plan))
+			return false;
+		segments = 0;
+		for (uint32_t i = 0; i < in->nedges; i++)
+		{
+			if (!plan->edges[i].points)
+				continue;
+			segments += plan->edges[i].points->npoints - 1;
+			if (segments > limit || segments > plan->limits.max_segment_pairs / (segments + in->nnodes))
+				return refuse(p, LWT_REPAIR_LIMIT, plan->edges[i].id, 0);
+		}
+	}
+	uint64_t per_segment = 2 * segments + in->nnodes;
+	uint32_t capacity = FP_MIN(limit, in->nnodes + segments * (1 + per_segment));
 	plan->contacts = lwalloc(sizeof(*plan->contacts) * (per_segment + 1));
 	p->edges = lwalloc(sizeof(*p->edges) * capacity);
 	p->edge_map = lwalloc(sizeof(*p->edge_map) * capacity);
@@ -668,7 +1143,12 @@ _lwt_PlanRepairPatch(const LWT_REPAIR_INPUT *input,
 	plan.limits.max_segment_pairs = FP_MIN(defaults.max_segment_pairs, plan.limits.max_segment_pairs);
 	bool success = build_plan(&plan);
 	if (plan.edges)
+	{
+		for (uint32_t i = 0; i < input->nedges; i++)
+			if (plan.edges[i].owned_points)
+				ptarray_free(plan.edges[i].owned_points);
 		lwfree(plan.edges);
+	}
 	_lwt_NodedEndpointsFree(&plan.index);
 	if (plan.contacts)
 		lwfree(plan.contacts);
