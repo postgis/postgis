@@ -5924,6 +5924,13 @@ CREATE OR REPLACE FUNCTION ST_GeomFromX3D(x3d text, srid integer DEFAULT 0)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_GeomFromCollada(collada text, srid integer DEFAULT 0)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME','ST_GeomFromCollada'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 
 
 -----------------------------------------------------------------------
@@ -8152,6 +8159,16 @@ CREATE OR REPLACE FUNCTION ST_AsX3D(geom geometry, maxdecimaldigits integer DEFA
 	RETURNS TEXT
 	AS $$SELECT @extschema@._ST_AsX3D(3,$1,$2,$3,'');$$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE
+	_COST_MEDIUM;
+
+-----------------------------------------------------------------------
+-- COLLADA OUTPUT
+-----------------------------------------------------------------------
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_AsCollada(geom geometry, maxdecimaldigits integer DEFAULT 15)
+	RETURNS text
+	AS 'MODULE_PATHNAME','LWGEOM_asCollada'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
 -----------------------------------------------------------------------

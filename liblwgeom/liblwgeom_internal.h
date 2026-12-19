@@ -660,5 +660,11 @@ extern LWGEOM *lwgeom_from_x3d_internal(const char *x3d,
 					const char **errdetail,
 					lw_xml_set_cleanup_cb set_cleanup,
 					void *userdata);
+extern LWGEOM *lwgeom_from_collada_internal(const char *collada,
+					    size_t size,
+					    int32_t srid,
+					    const char **errdetail,
+					    lw_xml_set_cleanup_cb set_cleanup,
+					    void *userdata);
 
 #endif /* _LIBLWGEOM_INTERNAL_H */

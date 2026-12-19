@@ -1,0 +1,22 @@
+point 2d|POINT(1 2 0)
+point 3d|POINT(1 2 3)
+point m|POINT(1 2 0)
+multipoint|MULTIPOINT(1 2 0,3 4 0)
+linestring|LINESTRING(0 0 1,1 2 3,4 5 6)
+multilinestring|MULTILINESTRING((0 0 0,1 1 1),(2 2 2,3 3 3))
+polygon|POLYGON((0 0 2,4 0 2,4 3 2,0 3 2,0 0 2))
+triangle|TIN Z (((0 0 0,1 0 0,0 1 0,0 0 0)))
+tin|TIN Z (((0 0 0,1 0 0,0 1 0,0 0 0)),((1 0 0,1 1 0,0 1 0,1 0 0)))
+cube|POLYHEDRALSURFACE(((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),((0 0 0,0 1 0,1 1 0,1 0 0,0 0 0)),((0 0 0,1 0 0,1 0 1,0 0 1,0 0 0)),((1 1 0,1 1 1,1 0 1,1 0 0,1 1 0)),((0 1 0,0 1 1,1 1 1,1 1 0,0 1 0)),((0 0 1,1 0 1,1 1 1,0 1 1,0 0 1)))
+collection|GEOMETRYCOLLECTION(POINT(1 2 3),LINESTRING(0 0 0,1 1 1))
+empty|GEOMETRYCOLLECTION EMPTY
+precision|SRID=4326;POINT(1.23 2.35 3.46)
+holed_area|8|t
+vertical_holed|8
+curve|ST_LineString
+xml_ns|t
+collada_150_stride|SRID=3857;TIN Z (((0 0 0,1 0 1,1 1 0,0 0 0)))
+polygons_ph|POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2))
+linestrips_xform|LINESTRING(10 20 30,11 22 33,14 25 36)
+nulls|t|t
+invalid cases rejected
