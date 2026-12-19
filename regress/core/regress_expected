@@ -291,3 +291,17 @@ postgis_full_version_text_proj_mismatch|t
 postgis_full_version_json_newer_raster_scripts|t|t
 postgis_full_version_deprecated_false_positive|t|t
 postgis_full_version_deprecated_positive|t|t
+317|t|t
+318|f
+319|t|f
+320|f
+321|f
+322|f
+323|t|t|t
+324|t|f
+ERROR:  ST_OrderingEquals: tolerance must be finite and non-negative
+ERROR:  ST_OrderingEquals: tolerance must be finite and non-negative
+ERROR:  ST_OrderingEquals: tolerance must be finite and non-negative
+ERROR:  ST_OrderingEquals: tolerance must be finite and non-negative
+ERROR:  ST_OrderingEqualsTolerance: Operation on mixed SRID geometries (Point, 4326) != (Point, 3857)
+330|t

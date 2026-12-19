@@ -1109,8 +1109,14 @@ WHERE ST_LineCrossingDirection(s1.geom, s2.geom) > 0;
     <funcsynopsis>
       <funcprototype>
       <funcdef>boolean <function>ST_OrderingEquals</function></funcdef>
-      <paramdef><type>geometry </type> <parameter>A</parameter></paramdef>
-      <paramdef><type>geometry </type> <parameter>B</parameter></paramdef>
+      <paramdef><type>geometry </type> <parameter>geom1</parameter></paramdef>
+      <paramdef><type>geometry </type> <parameter>geom2</parameter></paramdef>
+      </funcprototype>
+      <funcprototype>
+      <funcdef>boolean <function>ST_OrderingEquals</function></funcdef>
+      <paramdef><type>geometry </type> <parameter>geom1</parameter></paramdef>
+      <paramdef><type>geometry </type> <parameter>geom2</parameter></paramdef>
+      <paramdef><type>float8 </type> <parameter>tolerance</parameter></paramdef>
       </funcprototype>
     </funcsynopsis>
     </refsynopsisdiv>
@@ -1118,12 +1124,20 @@ WHERE ST_LineCrossingDirection(s1.geom, s2.geom) > 0;
     <refsection>
     <title>Description</title>
 
-    <para>ST_OrderingEquals compares two geometries and returns t (TRUE) if the
-      geometries are equal and the coordinates are in the same order;
-      otherwise it returns f (FALSE).</para>
+    <para>The two-argument form compares two geometries for exact equality of
+      their coordinates, dimensions, and vertex order; otherwise it returns f (FALSE).</para>
 
+    <para>The three-argument form with <parameter>tolerance</parameter> compares
+      the 2D XY structure and vertex order via GEOS, returning true if both
+      geometries have the same component types and vertex counts in the same
+      order, and each corresponding pair of XY vertices is within
+      <parameter>tolerance</parameter> units of each other. Z and M coordinates
+      are ignored by the tolerance overload. Mismatched SRIDs or a negative or
+      non-finite tolerance cause an error.</para>
+
+    <para role="availability" conformance="3.8.0">Availability: 3.8.0 - 3-argument <parameter>tolerance</parameter> overload introduced.</para>
     <note>
-      <para>This function is implemented as per the ArcSDE SQL
+      <para>The two-argument form is implemented as per the ArcSDE SQL
     specification rather than SQL-MM.
     http://edndoc.esri.com/arcsde/9.1/sql_api/sqlapi3.htm#ST_OrderingEquals</para>
     </note>
@@ -1142,6 +1156,17 @@ WHERE ST_LineCrossingDirection(s1.geom, s2.geom) > 0;
 <programlisting language="sql">SELECT ST_OrderingEquals('POLYGON((0 0,0 1,1 1,1 0,0 0))',
 'POLYGON((0 0,1 0,1 1,0 1,0 0))');</programlisting>
 <screen role="visual-primary text-primary">f</screen>
+<programlisting language="sql">SELECT ST_OrderingEquals('LINESTRING(0 0, 10 10)'::geometry,
+                         'LINESTRING(0 0, 10.05 10)'::geometry, 0.1) AS within_tol,
+       ST_OrderingEquals('LINESTRING(0 0, 10 10)'::geometry,
+                         'LINESTRING(0 0, 10.2 10)'::geometry, 0.1) AS outside_tol,
+       ST_OrderingEquals('LINESTRING(0 0, 10 10)'::geometry,
+                         'LINESTRING(10 10, 0 0)'::geometry, 0.1) AS reversed,
+       ST_OrderingEquals('POINT Z (0 0 1)'::geometry,
+                         'POINT Z (0 0 2)'::geometry, 0) AS exact_xy;</programlisting>
+<screen role="text-primary"> within_tol | outside_tol | reversed | exact_xy
+------------+-------------+----------+----------
+ t          | f           | f        | t</screen>
       </refsection>
       <refsection>
       <title>See Also</title>
