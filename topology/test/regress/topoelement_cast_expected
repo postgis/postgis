@@ -13,6 +13,9 @@ t5933.empty_array|t
 t5932.constructor|t
 t5932.explicit_bigint|{{101,2}}
 t5932.null_constructor|t
+t5932.domain_cast_ndims|1|2
+t5932.domain_cast_create|MULTIPOINT((50 70))
+t5932.domain_cast_append_create|MULTIPOINT((50 70),(60 70))
 t5932.prepared|{{101,2}}
 t5933.prepared|MULTIPOINT((50 90))
 t5932.restricted_search_path|t

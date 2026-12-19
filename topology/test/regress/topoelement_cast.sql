@@ -129,6 +129,35 @@ SELECT 't5932.explicit_bigint', topology.TopoElementArray(
 
 SELECT 't5932.null_constructor', topology.TopoElementArray(NULL::topology.TopoElement) IS NULL;
 
+SELECT 't5932.domain_cast_ndims',
+  pg_catalog.array_ndims(
+    (SELECT g::topology.TopoElement FROM tt.f_point WHERE lbl = '5070')::topology.TopoElementArray
+  ),
+  pg_catalog.array_ndims(
+    topology.TopoElementArray((SELECT g::topology.TopoElement FROM tt.f_point WHERE lbl = '5070'))
+  );
+
+SELECT 't5932.domain_cast_create', ST_AsText(
+  topology.CreateTopoGeom(
+    'tt',
+    1,
+    layer_id(findLayer('tt', 'f_hier_point', 'g')),
+    (SELECT g::topology.TopoElement FROM tt.f_point WHERE lbl = '5070')::topology.TopoElementArray
+  )::geometry
+);
+
+SELECT 't5932.domain_cast_append_create', ST_AsText(
+  topology.CreateTopoGeom(
+    'tt',
+    1,
+    layer_id(findLayer('tt', 'f_hier_point', 'g')),
+    topology.TopoElementArray_append(
+      (SELECT g::topology.TopoElement FROM tt.f_point WHERE lbl = '5070')::topology.TopoElementArray,
+      (SELECT g::topology.TopoElement FROM tt.f_point WHERE lbl = '6070')
+    )
+  )::geometry
+);
+
 PREPARE t5932_prep AS SELECT 't5932.prepared', topology.TopoElementArray($1);
 EXECUTE t5932_prep('{101,2}');
 DEALLOCATE t5932_prep;

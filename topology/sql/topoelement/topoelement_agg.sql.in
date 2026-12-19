@@ -30,18 +30,30 @@
 -- Append a TopoElement to a TopoElementArray
 --
 -- Changed: 3.6.0 to use bigint for ids
+-- Changed: 3.8.0 normalize empty and single-element 1-D TopoElementArray inputs
 CREATE OR REPLACE FUNCTION topology.TopoElementArray_append(topology.TopoElementArray, topology.TopoElement)
 	RETURNS topology.TopoElementArray
 AS
 $$
 	SELECT CASE
-		WHEN $1 IS NULL THEN
-			('{' || $2::text || '}')::topology.TopoElementArray
+		WHEN $1 IS NULL OR pg_catalog.array_ndims($1) IS NULL THEN
+			CASE
+				WHEN $2 IS NULL THEN $1
+				ELSE topology.TopoElementArray($2)
+			END
+		WHEN pg_catalog.array_ndims($1) = 1 THEN
+			CASE
+				WHEN $2 IS NULL THEN topology._NormalizeTopoElementArray($1)
+				ELSE (topology._NormalizeTopoElementArray($1)::bigint[][] || $2::bigint[])::topology.TopoElementArray
+			END
 		ELSE
-			($1::bigint[][]||$2::bigint[])::topology.TopoElementArray
+			CASE
+				WHEN $2 IS NULL THEN $1
+				ELSE ($1::bigint[][] || $2::bigint[])::topology.TopoElementArray
+			END
 		END;
 $$
-LANGUAGE 'sql' IMMUTABLE;
+LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 --} TopoElementArray_append
 
 --{

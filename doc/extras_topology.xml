@@ -5768,7 +5768,7 @@ FROM generate_series(1, 3) As e CROSS JOIN generate_series(1, 4) As t;</programl
 			</refsection>
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="topoelement"/>, <xref linkend="topoelementarray"/></para>
+				<para><xref linkend="topoelement"/>, <xref linkend="topoelementarray"/>, <xref linkend="TopoElementArray_Constructor"/></para>
 			</refsection>
           </refentry>
 
@@ -5796,12 +5796,12 @@ FROM generate_series(1, 3) As e CROSS JOIN generate_series(1, 4) As t;</programl
 
 			<refsection>
 				<title>Examples</title>
-				<para>This is a full self-contained workflow</para>
+				<para>These examples assume a <literal>neighborhoods</literal> table with a <type>topology.TopoGeometry</type> column named <literal>topo</literal> and a <literal>city</literal> column for grouping. Include the <literal>topology</literal> schema in your search path.</para>
 				<para>Return the TopoElement representation of each topogeometry.</para>
 				<programlisting>SELECT TopoElement(topo)
 FROM neighborhoods;</programlisting>
 
-				<para>Use a cast to aggregate topogeometries into a TopoElementArray.</para>
+				<para>Use the <xref linkend="TopoElementArray_Agg"/> aggregate to collect topogeometries in a <xref linkend="topoelementarray"/>; cast each <xref linkend="topogeometry"/> to a <xref linkend="topoelement"/> first.</para>
 				<programlisting>SELECT topology.TopoElementArray_Agg(topo::topoelement)
 FROM neighborhoods
 GROUP BY city;</programlisting>
@@ -5832,7 +5832,8 @@ GROUP BY city;</programlisting>
 			<refsection>
 				<title>Description</title>
 				<para>Constructs a one-element <xref linkend="topoelementarray"/> from a single <xref linkend="topoelement"/>.</para>
-				<para>PostgreSQL resolves untyped string literals (such as <literal>'{101,2}'</literal>) and uncast <type>bigint[]</type> expressions (such as <literal>ARRAY[edge_id, 2]</literal>) passed to <function>topology.TopoElementArray(...)</function> using domain type-cast syntax unless cast to <type>::topology.TopoElement</type> (or supplied as a 2-D <type>::topology.TopoElementArray</type>). PostgreSQL also ignores <literal>CREATE CAST</literal> between domains, so use <function>topology.TopoElementArray(te)</function> rather than <literal>te::topology.topoelementarray</literal>.</para>
+				<para><xref linkend="topoelement"/> and <xref linkend="topoelementarray"/> share <type>bigint[]</type> as their PostgreSQL base type. Each array value carries its dimensions. Casting a <xref linkend="topoelement"/> to a <xref linkend="topoelementarray"/> changes its domain type and preserves the one-dimensional array (for example, casting <literal>{101,2}</literal> returns <literal>{101,2}</literal>), because PostgreSQL ignores <literal>CREATE CAST</literal> between domains. Use <function>topology.TopoElementArray(te)</function> to wrap a single element into <literal>{{101,2}}</literal>. <xref linkend="CreateTopoGeom"/> and <xref linkend="TopoElementArray_Agg"/> also accept and normalize single-element one-dimensional <xref linkend="topoelementarray"/> inputs.</para>
+				<para>PostgreSQL resolves untyped string literals (such as <literal>'{101,2}'</literal>) and uncast <type>bigint[]</type> expressions (such as <literal>ARRAY[edge_id, 2]</literal>) in a call to <function>topology.TopoElementArray(...)</function> using domain type-cast syntax. Cast the input to <type>topology.TopoElement</type> to call the one-element constructor, or supply an existing two-dimensional value cast to <type>topology.TopoElementArray</type>.</para>
 				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
 			</refsection>
 
@@ -5841,6 +5842,9 @@ GROUP BY city;</programlisting>
 				<para>Construct a TopoElementArray from a single TopoElement.</para>
 				<programlisting>SELECT topology.TopoElementArray(ARRAY[101::bigint, 2]::topology.topoelement) AS tea;</programlisting>
 <screen>{{101,2}}</screen>
+				<para>Casting a TopoElement to TopoElementArray preserves one dimension.</para>
+				<programlisting>SELECT array_ndims(('{101,2}'::topology.TopoElement)::topology.TopoElementArray) AS dimensions;</programlisting>
+<screen>1</screen>
 			</refsection>
 
 			<refsection>
