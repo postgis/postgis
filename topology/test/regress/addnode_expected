@@ -1,4 +1,5 @@
 t
+NOTICE:  AddNode has been deprecated since PostGIS 3.8.0. Use TopoGeo_AddPoint or ST_AddIsoNode instead.
 p1|1
 p1b|1
 p2|2
