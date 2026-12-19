@@ -157,3 +157,12 @@ rast1-alias|2|2|4326|255|11
 ERROR:  rtpg_nmapalgebra_rastbandarg_process: Band number provided for rastbandarg at index 0 must be greater than zero (1-based)
 ERROR:  RASTER_nMapAlgebraExpr: Invalid pixel type: 32bf
 t
+trac2133-chunk1-coords|t|-24
+trac2133-chunk1-div10|t|20.7
+trac2133-chunk2-union|t|115
+trac2133-nan-64bf|t|-1.625
+trac2133-nan-8bui|t|
+trac2133-div0-caught
+trac2133-overflow-caught
+trac2133-underflow-caught
+trac2133-recovered-ok
