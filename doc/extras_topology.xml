@@ -3493,13 +3493,31 @@ to disable snapping.
                 </para></note>
 
                 <para>
-To load several geometries into a populated topology as one batch, call this
-function within a transaction. When the standard face foreign keys are
-deferrable, use <command>SET CONSTRAINTS</command> to check them at commit.
-A foreign-key violation at commit rolls back the batch.
-The loader still updates edges and faces incrementally as it processes the
-input. For bulk construction of an empty topology, see
+When <varname>ageom</varname> contains multiple lines or polygon rings
+(such as a <varname>MULTIPOLYGON</varname>, <varname>MULTILINESTRING</varname>,
+<varname>GEOMETRYCOLLECTION</varname>, or polygon with holes), the loader
+operates in batch mode: in 2D topologies with zero tolerance, it pre-nodes and
+deduplicates the batch linework before inserting edges; in all batch cases it
+inserts edges before resolving new and split faces in a single pass, updates
+existing <varname>TopoGeometry</varname> definitions for split faces, and
+updates isolated node face references. When points precede lines in 3D
+(<varname>hasZ</varname>) topologies or with non-zero or automatic tolerance,
+input order is preserved by flushing any pending batch faces and isolated nodes
+before loading each subsequent point. This works on both empty and populated
+topologies; for bulk construction of an empty topology, see
 <xref linkend="ST_CreateTopoGeo"/>.
+                </para>
+
+                <para>
+To load a large table into a populated topology, group rows into
+collections (for example with <xref linkend="ST_Collect"/>) in sized batches
+rather than loading one geometry at a time. When calling
+<function>TopoGeo_LoadGeometry</function> multiple times inside one
+transaction and deferring face foreign-key checks, use
+<command>SET CONSTRAINTS</command> with the schema-qualified
+<varname>face_exists</varname>, <varname>left_face_exists</varname>, and
+<varname>right_face_exists</varname> constraint names; a foreign-key violation
+at commit rolls back the transaction.
                 </para>
 
                 <note><para>
@@ -3510,7 +3528,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <!-- use this format if new function -->
                 <para role="availability" conformance="3.5.0">Availability: 3.5.0</para>
                 <para role="changed" conformance="3.8.0">Changed: 3.8.0 requires the input geometry SRID to match the topology SRID.</para>
-                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added support for passing a topology record and batch face resolution for multi-geometries and collections on populated topologies.</para>
 			</refsection>
 
 
@@ -3518,15 +3536,22 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
                 <title>Examples</title>
                 <para>
 Load geometries from a staging table into the existing
-<varname>city_topo</varname> topology in a single transaction.
+<varname>city_topo</varname> topology in one batch call, or in chunked
+calls inside one transaction followed by <command>VACUUM ANALYZE</command>.
                 </para>
-                <programlisting>BEGIN;
+                <programlisting>SELECT topology.TopoGeo_LoadGeometry('city_topo', ST_Collect(geom))
+FROM staging_geometries;
+
+-- With deferred face foreign keys across multiple calls in one transaction:
+BEGIN;
 SET CONSTRAINTS city_topo.face_exists,
                 city_topo.left_face_exists,
                 city_topo.right_face_exists DEFERRED;
-SELECT topology.TopoGeo_LoadGeometry('city_topo', geom)
-FROM staging_geometries;
-COMMIT;</programlisting>
+SELECT topology.TopoGeo_LoadGeometry('city_topo', ST_Collect(geom))
+FROM staging_geometries
+GROUP BY id / 5000;
+COMMIT;
+VACUUM ANALYZE city_topo.edge_data, city_topo.node, city_topo.face;</programlisting>
             </refsection>
 
 			<!-- Optionally add a "See Also" section -->

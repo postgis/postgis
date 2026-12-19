@@ -16,6 +16,7 @@
 #include "miscadmin.h"      /* for CHECK_FOR_INTERRUPTS */
 #include "c.h"              /* for UINT64_FORMAT and uint64 */
 #include "common/shortest_dec.h"
+#include "utils/acl.h"      /* for pg_class_aclcheck */
 #include "utils/builtins.h" /* for cstring_to_text, pg_lltoa, pg_ulltoa_n */
 #include "utils/elog.h"
 #include "utils/lsyscache.h" /* for get_typlenbyvalalign */
@@ -111,6 +112,11 @@ struct LWT_BE_DATA_T {
 	TOPOGEO_SPLIT_TRACKER *split_tracker;
 	TopoStateGuard *state_guards;
 	const LWT_BE_TOPOLOGY *last_loaded_topo;
+	bool batch_pivot_active;
+	bool batch_pivot_inserted;
+	const LWT_BE_TOPOLOGY *batch_pivot_topo;
+	HTAB *batch_owned_edges;
+	MemoryContext batch_owned_ctx;
 };
 
 static LWT_BE_DATA be_data;
@@ -1842,6 +1848,7 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	int16 typlen;
 	bool typbyval;
 	char typalign;
+	bool query_has_minus_one = false;
 
 	/* Match the callback argument type to the topology schema's chosen ID width. */
 	idtype = topo->usesLargeIDs ? INT8OID : INT4OID;
@@ -1850,6 +1857,8 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	datum_ids = palloc(sizeof(Datum) * (*numelems));
 	for (i = 0; i < *numelems; ++i)
 	{
+		if (ids[i] == -1)
+			query_has_minus_one = true;
 		datum_ids[i] = topo->usesLargeIDs ? Int64GetDatum(ids[i]) : Int32GetDatum(ids[i]);
 	}
 	array_ids = construct_array(datum_ids, *numelems, idtype, typlen, typbyval, typalign);
@@ -1912,6 +1921,29 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	}
 
 	SPI_freetuptable(SPI_tuptable);
+
+	if (query_has_minus_one && topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo &&
+	    *numelems > 0 && (fields & LWT_COL_EDGE_EDGE_ID))
+	{
+		/* Reject any unlabelled edge introduced by a trigger mid-batch rather
+		 * than folding unrelated caller-owned edges into batch face resolution. */
+		for (i = 0; i < *numelems; ++i)
+		{
+			bool found = false;
+			if (!topo->be_data->batch_owned_edges ||
+			    !hash_search(topo->be_data->batch_owned_edges, &edges[i].edge_id, HASH_FIND, &found))
+			{
+				LWT_ELEMID foreign_id = edges[i].edge_id;
+				pfree(edges);
+				*numelems = UINT64_MAX;
+				cberror(topo->be_data,
+					"Cannot use batch face resolution: unlabelled edge %" LWTFMT_ELEMID
+					" was not created by this batch",
+					foreign_id);
+				return NULL;
+			}
+		}
+	}
 
 	return edges;
 }
@@ -3356,6 +3388,160 @@ cb_insertNodes(const LWT_BE_TOPOLOGY *topo, LWT_ISO_NODE *nodes, uint64_t numele
 	return 1;
 }
 
+typedef struct {
+	TopoStateGuard base;
+	bool previous_active;
+	bool previous_inserted;
+	const LWT_BE_TOPOLOGY *previous_topo;
+	HTAB *previous_owned_edges;
+	MemoryContext previous_owned_ctx;
+} BatchPivotGuard;
+
+static void
+batch_pivot_restore(TopoStateGuard *base)
+{
+	BatchPivotGuard *guard = (BatchPivotGuard *)base;
+
+	be_data.batch_pivot_active = guard->previous_active;
+	be_data.batch_pivot_inserted = guard->previous_inserted;
+	be_data.batch_pivot_topo = guard->previous_topo;
+	be_data.batch_owned_edges = guard->previous_owned_edges;
+	be_data.batch_owned_ctx = guard->previous_owned_ctx;
+}
+
+static void
+_record_batch_owned_edge(LWT_BE_DATA *bd, LWT_ELEMID edge_id)
+{
+	if (!bd->batch_owned_ctx)
+		return;
+	if (!bd->batch_owned_edges)
+	{
+		HASHCTL ctl = {0};
+		ctl.keysize = sizeof(LWT_ELEMID);
+		ctl.entrysize = sizeof(LWT_ELEMID);
+		ctl.hcxt = bd->batch_owned_ctx;
+		bd->batch_owned_edges =
+		    hash_create("Topology batch owned edges", 64, &ctl, HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
+	}
+	hash_search(bd->batch_owned_edges, &edge_id, HASH_ENTER, NULL);
+}
+
+static bool
+_can_use_batch_pivot_face(const LWT_BE_TOPOLOGY *topo)
+{
+	Oid nsp_oid;
+	Oid face_oid;
+	Oid edge_oid;
+	Oid userid;
+
+	if (!topo || !topo->name)
+		return false;
+	nsp_oid = get_namespace_oid(topo->name, true);
+	if (!OidIsValid(nsp_oid))
+		return false;
+	face_oid = get_relname_relid("face", nsp_oid);
+	if (!OidIsValid(face_oid))
+		return false;
+	edge_oid = get_relname_relid("edge_data", nsp_oid);
+	if (!OidIsValid(edge_oid))
+		return false;
+	userid = GetUserId();
+	return pg_class_aclcheck(face_oid, userid, ACL_SELECT) == ACLCHECK_OK &&
+	       pg_class_aclcheck(face_oid, userid, ACL_INSERT) == ACLCHECK_OK &&
+	       pg_class_aclcheck(face_oid, userid, ACL_DELETE) == ACLCHECK_OK &&
+	       pg_class_aclcheck(edge_oid, userid, ACL_SELECT) == ACLCHECK_OK &&
+	       pg_class_aclcheck(edge_oid, userid, ACL_UPDATE) == ACLCHECK_OK;
+}
+
+static bool
+_has_preexisting_pivot_or_unlabelled(const LWT_BE_TOPOLOGY *topo)
+{
+	MemoryContext oldcontext = CurrentMemoryContext;
+	StringInfoData sql;
+	int spi_result;
+	bool has_pivot = false;
+	bool has_unlabelled = false;
+	bool isnull = false;
+
+	initStringInfo(&sql);
+	appendStringInfo(&sql,
+			 "SELECT EXISTS(SELECT 1 FROM %s.face WHERE face_id = -1), "
+			 "EXISTS(SELECT 1 FROM %s.edge_data WHERE left_face = -1 OR right_face = -1)",
+			 topo->quoted_name,
+			 topo->quoted_name);
+	spi_result = SPI_execute(sql.data, !topo->be_data->data_changed, 1);
+	MemoryContextSwitchTo(oldcontext);
+	pfree(sql.data);
+	if (spi_result != SPI_OK_SELECT || SPI_processed != 1)
+	{
+		/* Fall back to incremental mode if preflight state cannot be read. */
+		return true;
+	}
+	has_pivot = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull));
+	has_unlabelled = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull));
+	SPI_freetuptable(SPI_tuptable);
+	return has_pivot || has_unlabelled;
+}
+
+static bool
+_ensure_batch_pivot_face(const LWT_BE_TOPOLOGY *topo)
+{
+	MemoryContext oldcontext = CurrentMemoryContext;
+	StringInfoData sql;
+	int spi_result;
+	bool has_pivot = false;
+	bool has_unlabelled = false;
+	bool isnull = false;
+
+	if (!topo->be_data->batch_pivot_active || topo->be_data->batch_pivot_topo != topo ||
+	    topo->be_data->batch_pivot_inserted)
+		return true;
+
+	initStringInfo(&sql);
+	appendStringInfo(&sql,
+			 "SELECT EXISTS(SELECT 1 FROM %s.face WHERE face_id = -1), "
+			 "EXISTS(SELECT 1 FROM %s.edge_data WHERE left_face = -1 OR right_face = -1)",
+			 topo->quoted_name,
+			 topo->quoted_name);
+	spi_result = SPI_execute(sql.data, false, 1);
+	MemoryContextSwitchTo(oldcontext);
+	if (spi_result != SPI_OK_SELECT || SPI_processed != 1)
+	{
+		pfree(sql.data);
+		cberror(topo->be_data, "Failed checking topology batch pivot state");
+		return false;
+	}
+	has_pivot = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull));
+	has_unlabelled = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull));
+	SPI_freetuptable(SPI_tuptable);
+
+	if (has_pivot || has_unlabelled)
+	{
+		/* Preflight verified no -1 face or unlabelled edges existed. If a
+		 * trigger introduced them mid-batch, reject rather than silently
+		 * disabling the pivot guard and sweeping up unrelated edges. */
+		pfree(sql.data);
+		cberror(topo->be_data,
+			"Cannot use batch face resolution: face -1 or unlabelled edges appeared after preflight");
+		return false;
+	}
+
+	resetStringInfo(&sql);
+	appendStringInfo(&sql, "INSERT INTO %s.face(face_id) VALUES (-1)", topo->quoted_name);
+	spi_result = SPI_execute(sql.data, false, 0);
+	MemoryContextSwitchTo(oldcontext);
+	if (spi_result != SPI_OK_INSERT || SPI_processed != 1)
+	{
+		pfree(sql.data);
+		cberror(topo->be_data, "Failed creating temporary batch pivot face");
+		return false;
+	}
+	topo->be_data->data_changed = true;
+	topo->be_data->batch_pivot_inserted = true;
+	pfree(sql.data);
+	return true;
+}
+
 static int
 cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numelems)
 {
@@ -3368,6 +3554,20 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 
 	if (topology_write_rejected(topo))
 		return -1;
+
+	if (topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo &&
+	    !topo->be_data->batch_pivot_inserted)
+	{
+		for (i = 0; i < numelems; ++i)
+		{
+			if (edges[i].face_left == -1 || edges[i].face_right == -1)
+			{
+				if (!_ensure_batch_pivot_face(topo))
+					return -1;
+				break;
+			}
+		}
+	}
 
 	initStringInfo(sql);
 	/* NOTE: we insert into "edge", on which an insert rule is defined */
@@ -3418,6 +3618,15 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 			if (edges[i].edge_id != -1)
 				continue;
 			fillEdgeFields(&edges[i], SPI_tuptable->vals[i], SPI_tuptable->tupdesc, LWT_COL_EDGE_EDGE_ID);
+		}
+	}
+
+	if (topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo)
+	{
+		for (i = 0; i < numelems; ++i)
+		{
+			if (edges[i].face_left == -1 || edges[i].face_right == -1)
+				_record_batch_owned_edge(topo->be_data, edges[i].edge_id);
 		}
 	}
 
@@ -3512,6 +3721,15 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	if (topology_write_rejected(topo))
 		return -1;
 
+	if (topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo &&
+	    !topo->be_data->batch_pivot_inserted &&
+	    (((upd_fields & LWT_COL_EDGE_FACE_LEFT) && upd_edge->face_left == -1) ||
+	     ((upd_fields & LWT_COL_EDGE_FACE_RIGHT) && upd_edge->face_right == -1)))
+	{
+		if (!_ensure_batch_pivot_face(topo))
+			return -1;
+	}
+
 	initStringInfo(sql);
 	appendStringInfo(sql, "UPDATE %s.edge_data SET ", topo->quoted_name);
 	addEdgeUpdate(sql, upd_edge, upd_fields, 1, updSet);
@@ -3541,7 +3759,14 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 	pfree(sqldata.data);
 
 	if (SPI_processed)
+	{
 		topo->be_data->data_changed = true;
+		if (topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo && sel_edge &&
+		    sel_fields == LWT_COL_EDGE_EDGE_ID &&
+		    (((upd_fields & LWT_COL_EDGE_FACE_LEFT) && upd_edge->face_left == -1) ||
+		     ((upd_fields & LWT_COL_EDGE_FACE_RIGHT) && upd_edge->face_right == -1)))
+			_record_batch_owned_edge(topo->be_data, sel_edge->edge_id);
+	}
 
 	POSTGIS_DEBUGF(1, "cb_updateEdges: update query processed " UINT64_FORMAT " rows", SPI_processed);
 
@@ -3792,6 +4017,32 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 
 	if (!numedges)
 		return 0;
+
+	if (topo->be_data->batch_pivot_active && topo->be_data->batch_pivot_topo == topo &&
+	    (fields & (LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT)))
+	{
+		bool needs_pivot = false;
+		for (i = 0; i < numedges; ++i)
+		{
+			if (((fields & LWT_COL_EDGE_FACE_LEFT) && edges[i].face_left == -1) ||
+			    ((fields & LWT_COL_EDGE_FACE_RIGHT) && edges[i].face_right == -1))
+			{
+				needs_pivot = true;
+				break;
+			}
+		}
+		if (needs_pivot)
+		{
+			if (!topo->be_data->batch_pivot_inserted && !_ensure_batch_pivot_face(topo))
+				return -1;
+			for (i = 0; i < numedges; ++i)
+			{
+				if (((fields & LWT_COL_EDGE_FACE_LEFT) && edges[i].face_left == -1) ||
+				    ((fields & LWT_COL_EDGE_FACE_RIGHT) && edges[i].face_right == -1))
+					_record_batch_owned_edge(topo->be_data, edges[i].edge_id);
+			}
+		}
+	}
 
 	/* A split can give both sides of a dangling edge the same new face.
 	 * Keep that batch on the array path as well as the one-sided ones. */
@@ -8574,11 +8825,95 @@ TopoGeo_LoadGeometry_impl(FunctionCallInfo fcinfo, bool topology_record)
 	/* Nothing to do if the input is empty */
 	if (gserialized_is_empty(geom) != LW_TRUE)
 	{
+		bool inserted_pivot = false;
+		bool allow_batch = false;
+		BatchPivotGuard *pivot_guard = NULL;
 		lwgeom = lwgeom_from_gserialized(geom);
+
+		/* Arm lazy pivot creation only when the caller holds the privileges
+		 * needed for pivot face -1 and batch edge updates, and no caller-managed
+		 * face -1 or unlabelled edges exist before the batch starts. Keeping
+		 * the guard unarmed on fallback lets incremental loading split
+		 * pre-existing unlabelled edges normally. */
+		if (_lwt_CountLoadGeometryLinework(lwgeom, 2) >= 2 && _can_use_batch_pivot_face(topo->be_topo) &&
+		    !_has_preexisting_pivot_or_unlabelled(topo->be_topo))
+		{
+			allow_batch = true;
+			pivot_guard = palloc(sizeof(*pivot_guard));
+			pivot_guard->previous_active = be_data.batch_pivot_active;
+			pivot_guard->previous_inserted = be_data.batch_pivot_inserted;
+			pivot_guard->previous_topo = be_data.batch_pivot_topo;
+			pivot_guard->previous_owned_edges = be_data.batch_owned_edges;
+			pivot_guard->previous_owned_ctx = be_data.batch_owned_ctx;
+			topo_state_guard_push(&pivot_guard->base, CurrentMemoryContext, batch_pivot_restore);
+			be_data.batch_pivot_active = true;
+			be_data.batch_pivot_inserted = false;
+			be_data.batch_pivot_topo = topo->be_topo;
+			be_data.batch_owned_edges = NULL;
+			be_data.batch_owned_ctx = CurrentMemoryContext;
+		}
+
 		POSTGIS_DEBUG(1, "Calling lwt_LoadGeometry");
-		lwt_LoadGeometry(topo, lwgeom, tol);
+		_lwt_LoadGeometryWithBatch(topo, lwgeom, tol, allow_batch);
 		POSTGIS_DEBUG(1, "lwt_LoadGeometry returned");
 		lwgeom_free(lwgeom);
+
+		if (pivot_guard)
+		{
+			LWT_ELEMID minus_one = -1;
+			uint64_t n = 1;
+			LWT_ISO_EDGE *foreign;
+
+			inserted_pivot = be_data.batch_pivot_inserted;
+			/* Re-check unlabelled edge ownership and unexpected pivot face -1
+			 * after trailing points (and reused-only lines) so a trigger
+			 * injecting either late in the call cannot exit with
+			 * inserted_pivot=false undetected. */
+			foreign = cb_getEdgeByFace(topo->be_topo, &minus_one, &n, LWT_COL_EDGE_EDGE_ID, NULL);
+			if (foreign)
+				pfree(foreign);
+			if (n == UINT64_MAX)
+			{
+				char errmsg[MAXERRLEN];
+				strlcpy(errmsg, be_data.lastErrorMsg, sizeof(errmsg));
+				topo_state_guard_finish(&pivot_guard->base);
+				PG_FREE_IF_COPY(geom, 1);
+				lwt_FreeTopology(topo);
+				SPI_finish();
+				lwpgerror("%s", errmsg);
+				PG_RETURN_NULL();
+			}
+			if (!inserted_pivot && _has_preexisting_pivot_or_unlabelled(topo->be_topo))
+			{
+				topo_state_guard_finish(&pivot_guard->base);
+				PG_FREE_IF_COPY(geom, 1);
+				lwt_FreeTopology(topo);
+				SPI_finish();
+				lwpgerror(
+				    "Cannot use batch face resolution: face -1 or unlabelled edges appeared "
+				    "after preflight");
+				PG_RETURN_NULL();
+			}
+			topo_state_guard_finish(&pivot_guard->base);
+		}
+
+		if (inserted_pivot)
+		{
+			StringInfoData sql;
+			int spi_result;
+			initStringInfo(&sql);
+			appendStringInfo(&sql, "DELETE FROM %s.face WHERE face_id = -1", topo->be_topo->quoted_name);
+			spi_result = SPI_execute(sql.data, false, 0);
+			pfree(sql.data);
+			if (spi_result != SPI_OK_DELETE || SPI_processed != 1)
+			{
+				PG_FREE_IF_COPY(geom, 1);
+				lwt_FreeTopology(topo);
+				SPI_finish();
+				lwpgerror("Failed removing temporary batch pivot face");
+				PG_RETURN_NULL();
+			}
+		}
 	}
 
 	PG_FREE_IF_COPY(geom, 1);

@@ -168,6 +168,11 @@ LWT_REPAIR_PLAN *_lwt_RepairPlanFaces(LWT_TOPOLOGY *topo,
 				      uint64_t num_unreferenced_faces,
 				      uint64_t max_edges);
 
+LWT_REPAIR_PLAN *_lwt_RepairPlanFacesForBatch(LWT_TOPOLOGY *topo,
+					      const LWT_ELEMID *seed_edges,
+					      uint64_t num_seed_edges,
+					      uint64_t max_edges);
+
 void _lwt_RepairPlanFree(LWT_REPAIR_PLAN *plan);
 
 #endif /* LWT_REPAIR_H */

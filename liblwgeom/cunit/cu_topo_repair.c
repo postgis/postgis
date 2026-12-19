@@ -273,7 +273,11 @@ static const LWT_BE_IFACE repair_iface = {.cb = &repair_callbacks};
 
 /* Plan as text, one "kind values;" per row in plan order, NULL without a plan */
 static char *
-repair_plan(RepairBackend *be, const LWT_ELEMID *seeds, const LWT_ELEMID *unreferenced, uint64_t max_edges)
+repair_plan_mode(RepairBackend *be,
+		 const LWT_ELEMID *seeds,
+		 const LWT_ELEMID *unreferenced,
+		 uint64_t max_edges,
+		 bool batch)
 {
 	static const char *const roles[] = {"", "keep", "split", "merge", "orphan", "create", "evidence"};
 	static const char *const reasons[] = {
@@ -288,7 +292,8 @@ repair_plan(RepairBackend *be, const LWT_ELEMID *seeds, const LWT_ELEMID *unrefe
 		nseeds++;
 	while (unreferenced && unreferenced[nunreferenced])
 		nunreferenced++;
-	plan = _lwt_RepairPlanFaces(&topo, seeds, nseeds, unreferenced, nunreferenced, max_edges);
+	plan = batch ? _lwt_RepairPlanFacesForBatch(&topo, seeds, nseeds, max_edges)
+		     : _lwt_RepairPlanFaces(&topo, seeds, nseeds, unreferenced, nunreferenced, max_edges);
 	if (!plan)
 		return NULL;
 
@@ -331,23 +336,31 @@ repair_plan(RepairBackend *be, const LWT_ELEMID *seeds, const LWT_ELEMID *unrefe
 	return text;
 }
 
+static char *
+repair_plan(RepairBackend *be, const LWT_ELEMID *seeds, const LWT_ELEMID *unreferenced, uint64_t max_edges)
+{ return repair_plan_mode(be, seeds, unreferenced, max_edges, false); }
+
 static inline void
-cu_check_plan(RepairBackend *be,
-	      const LWT_ELEMID *seeds,
-	      const LWT_ELEMID *unreferenced,
-	      uint64_t max_edges,
-	      const char *expected,
-	      const char *file,
-	      int line)
+cu_check_plan_mode(RepairBackend *be,
+		   const LWT_ELEMID *seeds,
+		   const LWT_ELEMID *unreferenced,
+		   uint64_t max_edges,
+		   bool batch,
+		   const char *expected,
+		   const char *file,
+		   int line)
 {
-	char *text = repair_plan(be, seeds, unreferenced, max_edges);
+	char *text = repair_plan_mode(be, seeds, unreferenced, max_edges, batch);
 	assert_string_equal(text, expected, file, line);
 	if (text)
 		lwfree(text);
 }
 
 #define CHECK_PLAN(be, seeds, unreferenced, max_edges, expected) \
-	cu_check_plan((be), (seeds), (unreferenced), (max_edges), (expected), __FILE__, __LINE__)
+	cu_check_plan_mode((be), (seeds), (unreferenced), (max_edges), false, (expected), __FILE__, __LINE__)
+
+#define CHECK_BATCH_PLAN(be, seeds, max_edges, expected) \
+	cu_check_plan_mode((be), (seeds), NULL, (max_edges), true, (expected), __FILE__, __LINE__)
 
 /* No plan, and an error holding the message */
 static inline void
@@ -696,6 +709,284 @@ test_repair_locality(void)
 	repair_backend_free(&be);
 }
 
+/* Batch face resolution with unlabelled (-1) edges */
+static void
+test_repair_batch_unlabelled(void)
+{
+	/* Closed square with dangling interior stick, both unlabelled (-1) */
+	static const RepairEdge dangling_linked[] = {
+	    {1, 1, -1, -1, 2, -1, REPAIR_SQUARE},
+	    {1, 2, -1, -1, -2, 1, "LINESTRING(0 0,2 2)"},
+	};
+	/* New unlabelled loop inside unread face 1 */
+	static const RepairEdge inside_unread[] = {
+	    {1, 1, 1, 0, 1, -1, REPAIR_SQUARE},
+	    {2, 2, -1, -1, 2, -2, REPAIR_INNER},
+	};
+	/* New unlabelled moat enclosing unread island face 2 */
+	static const RepairEdge moat[] = {
+	    {1, 1, -1, -1, 1, -1, REPAIR_SQUARE},
+	    {2, 2, 2, 0, 2, -2, REPAIR_INNER},
+	};
+	/* Existing CCW square (2,2)-(8,8) (face 1 inside, face 0 outside)
+	 * enclosed by new unlabelled (0,0)-(10,10) and containing new unlabelled
+	 * (4,4)-(6,6): both sides of edge 1 match distinct scan groups. */
+	static const RepairEdge nested_both_sides[] = {
+	    {1, 1, 1, 0, 1, -1, "LINESTRING(2 2,8 2,8 8,2 8,2 2)"},
+	    {2, 2, -1, -1, 2, -2, REPAIR_SQUARE},
+	    {3, 3, -1, -1, 3, -3, REPAIR_INNER},
+	};
+	RepairBackend be;
+
+	repair_backend_init(&be, dangling_linked, 2, NULL, 0);
+	CHECK_BATCH_PLAN(&be, IDS(1, 2), 0, "insert -1 0 0 10 10;edge 1 -1 0;edge 2 -1 -1;create 0 -1;");
+	repair_backend_free(&be);
+
+	/* Split existing face 1 by unlabelled chord 7 */
+	repair_backend_init(&be, rect_edges, 7, rect_faces, 1);
+	be.boxes[0] = (GBOX){.xmin = 0, .ymin = 0, .xmax = 10, .ymax = 10};
+	be.edges[1].face_left = be.edges[2].face_left = be.edges[3].face_left = 1;
+	be.edges[6].face_left = be.edges[6].face_right = -1;
+	CHECK_BATCH_PLAN(
+	    &be,
+	    IDS(7),
+	    0,
+	    "insert -1 5 0 10 10;update 1 0 0 5 10;edge 2 -1 0;edge 3 -1 0;edge 4 -1 0;edge 7 1 -1;split 1 -1;split 1 1;");
+	repair_backend_free(&be);
+
+	repair_backend_init(&be, inside_unread, 2, square_faces, 1);
+	CHECK_BATCH_PLAN(&be, IDS(2), 0, "insert -1 4 4 6 6;edge 2 -1 1;split 1 -1;split 1 1;");
+	repair_backend_free(&be);
+
+	repair_backend_init(&be, moat, 2, square_faces, 2);
+	CHECK_BATCH_PLAN(&be, IDS(1), 0, "insert -1 0 0 10 10;edge 1 -1 0;edge 2 2 -1;create 0 -1;");
+	repair_backend_free(&be);
+
+	repair_backend_init(&be, nested_both_sides, 3, square_faces, 1);
+	be.boxes[0] = (GBOX){.xmin = 2, .ymin = 2, .xmax = 8, .ymax = 8};
+	CHECK_BATCH_PLAN(
+	    &be,
+	    IDS(2, 3),
+	    0,
+	    "insert -2 4 4 6 6;insert -1 0 0 10 10;edge 1 1 -1;edge 2 -1 0;edge 3 -2 1;create 0 -1;split 1 -2;split 1 1;");
+	repair_backend_free(&be);
+
+	/* Two tiny distant shells must skip the combined union_box scan. */
+	{
+		static const RepairEdge distant_shells[] = {
+		    {1, 1, -1, -1, 1, -1, "LINESTRING(0 0,1 0,1 1,0 1,0 0)"},
+		    {2, 2, -1, -1, 2, -2, "LINESTRING(100 0,101 0,101 1,100 1,100 0)"},
+		};
+		repair_backend_init(&be, distant_shells, 2, NULL, 0);
+		CHECK_BATCH_PLAN(
+		    &be,
+		    IDS(1, 2),
+		    0,
+		    "insert -2 100 0 101 1;insert -1 0 0 1 1;edge 1 -1 0;edge 2 -2 0;create 0 -2;create 0 -1;");
+		CU_ASSERT_EQUAL(be.scans, 2);
+		repair_backend_free(&be);
+	}
+}
+
+typedef struct {
+	LWT_ISO_EDGE edges[21];
+	uint32_t scans;
+	uint32_t tree_candidates;
+} GridBackend;
+
+static LWT_ISO_EDGE *
+grid_getEdgeById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *count, int fields)
+{
+	const GridBackend *be = (const GridBackend *)topo;
+	LWT_ISO_EDGE *out = lwalloc(sizeof(LWT_ISO_EDGE) * 21);
+	uint64_t n = 0;
+	uint32_t i;
+
+	(void)fields;
+	for (i = 0; i < 21; i++)
+	{
+		if (!repair_listed(be->edges[i].edge_id, ids, *count))
+			continue;
+		out[n] = be->edges[i];
+		out[n].geom = lwline_clone_deep(be->edges[i].geom);
+		n++;
+	}
+	*count = n;
+	return out;
+}
+
+static LWT_ISO_EDGE *
+grid_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *count, int fields, const GBOX *box)
+{
+	(void)topo;
+	(void)ids;
+	(void)fields;
+	(void)box;
+	*count = 0;
+	return NULL;
+}
+
+static LWT_ISO_EDGE *
+grid_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *count, int fields, int limit)
+{
+	GridBackend *be = (GridBackend *)topo;
+	LWT_ISO_EDGE *out = lwalloc(sizeof(LWT_ISO_EDGE) * 21);
+	uint64_t n = 0;
+	uint32_t i;
+
+	(void)fields;
+	(void)limit;
+	be->scans++;
+	for (i = 0; i < 21; i++)
+	{
+		GBOX eb;
+		ptarray_calculate_gbox_cartesian(be->edges[i].geom->points, &eb);
+		if (box && !gbox_overlaps_2d(box, &eb))
+			continue;
+		out[n] = be->edges[i];
+		out[n].geom = lwline_clone_deep(be->edges[i].geom);
+		if (be->edges[i].face_left == 1 || be->edges[i].face_right == 0)
+			be->tree_candidates++;
+		n++;
+	}
+	*count = n;
+	return out;
+}
+
+static LWT_ISO_FACE *
+grid_getFaceById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *count, int fields)
+{
+	LWT_ISO_FACE *out;
+	(void)topo;
+	(void)fields;
+	if (!repair_listed(1, ids, *count))
+	{
+		*count = 0;
+		return NULL;
+	}
+	out = lwalloc(sizeof(LWT_ISO_FACE));
+	out[0].face_id = 1;
+	out[0].mbr = lwalloc(sizeof(GBOX));
+	*out[0].mbr = (GBOX){.xmin = 0.25, .ymin = 0.25, .xmax = 1.25, .ymax = 1.25};
+	*count = 1;
+	return out;
+}
+
+static LWT_ISO_FACE *
+grid_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *count, int fields, int limit)
+{
+	(void)topo;
+	(void)box;
+	(void)fields;
+	(void)limit;
+	*count = 0;
+	return NULL;
+}
+
+static LWT_ELEMID *
+grid_getRingEdges(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID edge, uint64_t *count, int limit)
+{
+	LWT_ELEMID *ring = lwalloc(sizeof(LWT_ELEMID));
+	(void)topo;
+	(void)limit;
+	ring[0] = edge;
+	*count = 1;
+	return ring;
+}
+
+/* Exercise the nscan > 16 GEOS STRtree scan branch under Valgrind, including
+ * an existing labelled island (edge 21, face 1/0) so GEOSSTRtree_query_r runs. */
+static void
+test_repair_batch_strtree(void)
+{
+	static const LWT_BE_CALLBACKS grid_cb = {
+	    .getEdgeById = grid_getEdgeById,
+	    .getEdgeByFace = grid_getEdgeByFace,
+	    .getEdgeWithinBox2D = grid_getEdgeWithinBox2D,
+	    .getFaceById = grid_getFaceById,
+	    .getFaceWithinBox2D = grid_getFaceWithinBox2D,
+	    .getRingEdges = grid_getRingEdges,
+	};
+	static const LWT_BE_IFACE grid_iface = {.cb = &grid_cb};
+	GridBackend be;
+	LWT_TOPOLOGY topo = {.be_iface = &grid_iface, .be_topo = (LWT_BE_TOPOLOGY *)&be};
+	LWT_ELEMID seeds[20];
+	LWT_REPAIR_PLAN *plan;
+	uint32_t i;
+
+	memset(&be, 0, sizeof(be));
+	for (i = 0; i < 20; i++)
+	{
+		char wkt[256];
+		uint32_t row = i / 5;
+		LWT_ELEMID eid = (LWT_ELEMID)i + 1;
+		double x = (double)(i % 5) * 2.0;
+		double y = (double)row * 2.0;
+		snprintf(wkt,
+			 sizeof(wkt),
+			 "LINESTRING(%g %g,%g %g,%g %g,%g %g,%g %g)",
+			 x,
+			 y,
+			 x + 1.5,
+			 y,
+			 x + 1.5,
+			 y + 1.5,
+			 x,
+			 y + 1.5,
+			 x,
+			 y);
+		be.edges[i] = (LWT_ISO_EDGE){
+		    eid, eid, eid, -1, -1, eid, -eid, lwgeom_as_lwline(lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE))};
+		seeds[i] = eid;
+	}
+	/* Existing labelled island inside square 0 (0..1.5, 0..1.5). */
+	be.edges[20] =
+	    (LWT_ISO_EDGE){21,
+			   21,
+			   21,
+			   1,
+			   0,
+			   21,
+			   -21,
+			   lwgeom_as_lwline(lwgeom_from_wkt(
+			       "LINESTRING(0.25 0.25,1.25 0.25,1.25 1.25,0.25 1.25,0.25 0.25)", LW_PARSER_CHECK_NONE))};
+
+	plan = _lwt_RepairPlanFacesForBatch(&topo, seeds, 20, 0);
+	CU_ASSERT_PTR_NOT_NULL(plan);
+	if (plan)
+	{
+		LWT_ELEMID sq0_face = 0;
+		bool found_island = false;
+		LWT_ELEMID island_left = -999;
+		LWT_ELEMID island_right = -999;
+		uint64_t ei;
+
+		CU_ASSERT_EQUAL(plan->num_refusals, 0);
+		CU_ASSERT_EQUAL(plan->num_faces, 20);
+		CU_ASSERT_EQUAL(be.scans, 1);
+		CU_ASSERT_EQUAL(be.tree_candidates, 1);
+		for (ei = 0; ei < plan->num_edges; ei++)
+		{
+			if (plan->edges[ei].edge_id == 1)
+				sq0_face = plan->edges[ei].face_left;
+			else if (plan->edges[ei].edge_id == 21)
+			{
+				found_island = true;
+				island_left = plan->edges[ei].face_left;
+				island_right = plan->edges[ei].face_right;
+			}
+		}
+		CU_ASSERT_TRUE(sq0_face < 0);
+		CU_ASSERT_TRUE(found_island);
+		CU_ASSERT_EQUAL(island_left, 1);
+		CU_ASSERT_EQUAL(island_right, sq0_face);
+		_lwt_RepairPlanFree(plan);
+	}
+
+	for (i = 0; i < 21; i++)
+		lwline_free(be.edges[i].geom);
+}
+
 void topo_repair_suite_setup(void);
 void
 topo_repair_suite_setup(void)
@@ -709,4 +1000,6 @@ topo_repair_suite_setup(void)
 	PG_ADD_TEST(suite, test_repair_orphans_and_rows);
 	PG_ADD_TEST(suite, test_repair_enclosed);
 	PG_ADD_TEST(suite, test_repair_locality);
+	PG_ADD_TEST(suite, test_repair_batch_unlabelled);
+	PG_ADD_TEST(suite, test_repair_batch_strtree);
 }
