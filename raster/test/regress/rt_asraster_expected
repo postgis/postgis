@@ -75,3 +75,6 @@ NOTICE:  The rasters have different scales on the X axis
 #1168-GeometryCollectionCurveStraight|t|t|t|t
 #1168-NURBSCurveMatchesCurveToLine|t|t|t|t
 t
+#2281|{{1,NULL,1}}|{{-1.25,NULL,-1.25}}|{{300.75,NULL,300.75}}|{{2,NULL,2}}
+#2281-no-nodata|f|t|{{-1.25,0,-1.25}}
+#2281-null-geom|t|t|

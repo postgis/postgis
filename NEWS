@@ -537,6 +537,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - GT-1406, Reject raster union extents that exceed the raster size limit
           (Darafei Praliaskouski)
+ - #2281, GT-1381, [raster] Preserve values and NoData in ST_AsRaster when bands
+          have different pixel types. After upgrading, recompute affected
+          stored raster results and generated columns, REINDEX affected
+          expression and partial indexes, and refresh affected materialized
+          views. (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2111, GT-1410, [raster] Prevent out-db band numbers from wrapping
           to a different band and report band 256 correctly in ST_BandMetaData
           (reported by Bborie Park; fixed by Darafei Praliaskouski)

@@ -616,3 +616,25 @@ DROP TABLE spatial_ref_sys;
 DROP TABLE raster_asraster_geom;
 DROP TABLE raster_asraster_rast;
 DROP TABLE raster_asraster_dst;
+
+-- #2281. The first byte band must not quantize later bands or their NoData.
+WITH mixed AS (
+	SELECT ST_AsRaster('MULTIPOINT((0.5 0.5),(2.5 0.5))'::geometry,
+		ST_MakeEmptyRaster(0, 0, 0, 1, 1.0),
+		ARRAY['8BUI', '32BF', '32BF', '8BUI'],
+		ARRAY[1, -1.25, 300.75, 2], ARRAY[0, -9999, -9999, 0]) AS rast
+)
+SELECT '#2281', ST_DumpValues(rast, 1), ST_DumpValues(rast, 2),
+	ST_DumpValues(rast, 3), ST_DumpValues(rast, 4)
+FROM mixed;
+
+WITH example AS (
+	SELECT label, ST_AsRaster(geom, ST_MakeEmptyRaster(0, 0, 0, 1, 1.0),
+		ARRAY['8BUI', '64BF'], ARRAY[1, -1.25], ARRAY[0, NULL]) AS rast
+	FROM (VALUES ('#2281-null-geom', NULL::geometry),
+		('#2281-no-nodata', 'MULTIPOINT((0.5 0.5),(2.5 0.5))'::geometry)) AS v(label, geom)
+)
+SELECT label, rast IS NULL, ST_BandNoDataValue(rast, 2) IS NULL,
+	ST_DumpValues(rast, 2)
+FROM example
+ORDER BY label;

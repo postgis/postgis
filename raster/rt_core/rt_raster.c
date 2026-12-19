@@ -3235,9 +3235,23 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	for (i = 0; i < arg->numbands; i++)
 		arg->bandlist[i] = i + 1;
 
-	/* burn geometry */
-	cplerr = GDALRasterizeGeometries(
-	    _ds, arg->numbands, arg->bandlist, 1, &src_geom, NULL, NULL, arg->value, options, NULL, NULL);
+	/* GDAL uses the first band's type for the whole working buffer.
+	 * Burn runs of matching types together to preserve values and NoData. */
+	i = 0;
+	do
+	{
+		int *bands = arg->bandlist + i;
+		double *values = arg->value + i;
+		uint32_t count = 1;
+
+		while (i + count < arg->numbands && arg->pixtype[i + count] == arg->pixtype[i])
+			count++;
+
+		cplerr =
+		    GDALRasterizeGeometries(_ds, count, bands, 1, &src_geom, NULL, NULL, values, options, NULL, NULL);
+		i += count;
+	} while (cplerr == CE_None && i < arg->numbands);
+
 	if (cplerr != CE_None)
 	{
 		rterror("rt_raster_gdal_rasterize: Could not rasterize geometry");
