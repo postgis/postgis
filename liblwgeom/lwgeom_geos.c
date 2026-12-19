@@ -866,6 +866,7 @@ lwpoly_get_rectangle_box(const LWPOLY *poly, GBOX *box)
 	    !isfinite(opposite->x) || !isfinite(opposite->y))
 		return false;
 
+	*box = (GBOX){0};
 	box->xmin = FP_MIN(first->x, opposite->x);
 	box->xmax = FP_MAX(first->x, opposite->x);
 	box->ymin = FP_MIN(first->y, opposite->y);
@@ -940,7 +941,167 @@ lwgeom_intersection_rectangle_shortcut(const LWGEOM *geom, const LWGEOM *rect)
 	return lwgeom_force_dims(geom, FLAGS_GET_Z(geom->flags), 0, 0, 0);
 }
 
+static bool
+lwgeom_is_lower_dim_type(uint8_t type)
+{ return type == POINTTYPE || type == MULTIPOINTTYPE || type == LINETYPE || type == MULTILINETYPE; }
+
+static bool
+ptarray_in_rectangle(const POINTARRAY *pa, const GBOX *rect_box, bool strict, bool *has_points)
+{
+	bool hasz = FLAGS_GET_Z(pa->flags);
+	bool hasm = FLAGS_GET_M(pa->flags);
+	for (uint32_t i = 0; i < pa->npoints; i++)
+	{
+		POINT4D p;
+		getPoint4d_p(pa, i, &p);
+		if (!isfinite(p.x) || !isfinite(p.y) || (hasz && !isfinite(p.z)) || (hasm && !isfinite(p.m)))
+			return false;
+		if (strict ? (p.x <= rect_box->xmin || p.x >= rect_box->xmax || p.y <= rect_box->ymin ||
+			      p.y >= rect_box->ymax)
+			   : (p.x < rect_box->xmin || p.x > rect_box->xmax || p.y < rect_box->ymin ||
+			      p.y > rect_box->ymax))
+			return false;
+		*has_points = true;
+	}
+	return true;
+}
+
+static bool
+lwgeom_in_rectangle_2d(const LWGEOM *geom, const LWGEOM *rect, bool strict)
+{
+	if (rect->type != POLYGONTYPE || !lwgeom_is_lower_dim_type(geom->type) || FLAGS_GET_GEODETIC(rect->flags) ||
+	    FLAGS_GET_GEODETIC(geom->flags))
+		return false;
+
+	GBOX rect_box;
+	if (!lwpoly_get_rectangle_box(lwgeom_as_lwpoly(rect), &rect_box))
+		return false;
+
+	if (geom->bbox && !gbox_overlaps_2d(&rect_box, geom->bbox))
+		return false;
+
+	bool has_points = false;
+	switch (geom->type)
+	{
+	case POINTTYPE:
+		return ptarray_in_rectangle(lwgeom_as_lwpoint(geom)->point, &rect_box, strict, &has_points) &&
+		       has_points;
+	case LINETYPE:
+		return ptarray_in_rectangle(lwgeom_as_lwline(geom)->points, &rect_box, strict, &has_points) &&
+		       has_points;
+	case MULTIPOINTTYPE:
+	case MULTILINETYPE: {
+		const LWCOLLECTION *col = (const LWCOLLECTION *)geom;
+		for (uint32_t i = 0; i < col->ngeoms; i++)
+		{
+			const LWGEOM *sub = col->geoms[i];
+			const POINTARRAY *pa =
+			    (sub->type == POINTTYPE) ? ((const LWPOINT *)sub)->point : ((const LWLINE *)sub)->points;
+			if (!ptarray_in_rectangle(pa, &rect_box, strict, &has_points))
+				return false;
+		}
+		return has_points;
+	}
+	default:
+		return false;
+	}
+}
+
+static LWGEOM *
+lwgeom_difference_empty_in_rectangle_shortcut(const LWGEOM *geom, const LWGEOM *rect, int32_t srid)
+{
+	if (!lwgeom_in_rectangle_2d(geom, rect, false))
+		return NULL;
+
+	uint8_t is3d = FLAGS_GET_Z(geom->flags);
+	if (geom->type == POINTTYPE || geom->type == MULTIPOINTTYPE)
+		return (LWGEOM *)lwpoint_construct_empty(srid, is3d, 0);
+
+	return (LWGEOM *)lwline_construct_empty(srid, is3d, 0);
+}
+
 #if POSTGIS_GEOS_VERSION >= 31500
+static POINTARRAY *
+lwpoly_rectangle_ring_cw(const LWPOLY *rect)
+{
+	const POINTARRAY *ring = rect->rings[0];
+	if (memcmp(getPoint2d_cp(ring, 0), getPoint2d_cp(ring, 4), sizeof(POINT2D)) != 0)
+		return NULL;
+
+	const POINT2D *p0 = getPoint2d_cp(ring, 0);
+	const POINT2D *p1 = getPoint2d_cp(ring, 1);
+	const POINT2D *p2 = getPoint2d_cp(ring, 2);
+	/* Axis-aligned non-degenerate rectangle: horizontal 0->1 has p0->y == p1->y. */
+	bool ccw = (p0->y == p1->y) ? ((p1->x > p0->x) == (p2->y > p1->y)) : ((p1->y > p0->y) != (p2->x > p1->x));
+
+	static const uint32_t cw_idx[5] = {0, 1, 2, 3, 4};
+	static const uint32_t ccw_idx[5] = {0, 3, 2, 1, 4};
+	const uint32_t *idx = ccw ? ccw_idx : cw_idx;
+
+	POINTARRAY *out = ptarray_construct(0, 0, 5);
+	for (uint32_t i = 0; i < 5; i++)
+	{
+		const POINT2D *pt = getPoint2d_cp(ring, idx[i]);
+		POINT4D p4 = {pt->x, pt->y, 0.0, 0.0};
+		ptarray_set_point4d(out, i, &p4);
+	}
+	return out;
+}
+
+static LWGEOM *
+lwpoly_rectangle_clone_cw(const LWPOLY *rect, int32_t srid)
+{
+	POINTARRAY *ring = lwpoly_rectangle_ring_cw(rect);
+	if (!ring)
+		return NULL;
+
+	POINTARRAY **rings = lwalloc(sizeof(POINTARRAY *));
+	rings[0] = ring;
+	return (LWGEOM *)lwpoly_construct(srid, NULL, 1, rings);
+}
+
+static LWGEOM *
+lwpoly_rectangle_with_hole(const LWPOLY *rect, GEOSGeometry *hole, int32_t srid)
+{
+	POINTARRAY *outer = lwpoly_rectangle_ring_cw(rect);
+	if (!outer)
+		return NULL;
+
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+	const GEOSGeometry *ext;
+	const GEOSCoordSequence *cs;
+	if (!ctx || GEOSOrientPolygons_r(ctx, hole, 0) || !(ext = GEOSGetExteriorRing_r(ctx, hole)) ||
+	    !(cs = GEOSGeom_getCoordSeq_r(ctx, ext)))
+	{
+		ptarray_free(outer);
+		return NULL;
+	}
+
+	POINTARRAY **rings = lwalloc(sizeof(POINTARRAY *) * 2);
+	rings[0] = outer;
+	rings[1] = ptarray_from_GEOSCoordSeq(cs, 0);
+	return (LWGEOM *)lwpoly_construct(srid, NULL, 2, rings);
+}
+
+static LWGEOM *
+lwgeom_rectangle_absorbs_lower_dim(const LWGEOM *geom, const LWGEOM *rect, int32_t srid)
+{
+	if (!lwgeom_in_rectangle_2d(geom, rect, true))
+		return NULL;
+
+	return lwpoly_rectangle_clone_cw(lwgeom_as_lwpoly(rect), srid);
+}
+
+static LWGEOM *
+lwgeom_rectangle_absorbs_lower_dim_sym(const LWGEOM *geom1, const LWGEOM *geom2, int32_t srid)
+{
+	if (geom1->type == POLYGONTYPE && lwgeom_is_lower_dim_type(geom2->type))
+		return lwgeom_rectangle_absorbs_lower_dim(geom2, geom1, srid);
+	if (geom2->type == POLYGONTYPE && lwgeom_is_lower_dim_type(geom1->type))
+		return lwgeom_rectangle_absorbs_lower_dim(geom1, geom2, srid);
+	return NULL;
+}
+
 /** Can overlay leave a single-ring polygon intact apart from its orientation? */
 static bool
 lwpoly_inside_rectangle(const LWGEOM *geom, const LWGEOM *rect, const GEOSGeometry *geos)
@@ -1190,12 +1351,44 @@ lwgeom_difference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	if (lwgeom_is_empty(geom1))
 		return lwgeom_clone_deep(geom1); /* match empty type? */
 
+	if (prec < 0)
+	{
+		result = lwgeom_difference_empty_in_rectangle_shortcut(geom1, geom2, srid);
+		if (result)
+			return result;
+#if POSTGIS_GEOS_VERSION >= 31500
+		if (!is3d)
+		{
+			result = lwgeom_rectangle_absorbs_lower_dim(geom2, geom1, srid);
+			if (result)
+				return result;
+		}
+#endif
+	}
+
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
 		GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
 		GEOS_FREE_AND_FAIL(g1);
+
+#if POSTGIS_GEOS_VERSION >= 31500
+	if (prec < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
+	{
+		if (lwpoly_inside_rectangle(geom1, geom2, g1))
+		{
+			GEOS_FREE(g1, g2);
+			return (LWGEOM *)lwpoly_construct_empty(srid, 0, 0);
+		}
+		if (lwpoly_inside_rectangle(geom2, geom1, g2) &&
+		    (result = lwpoly_rectangle_with_hole(lwgeom_as_lwpoly(geom1), g2, srid)))
+		{
+			GEOS_FREE(g1, g2);
+			return result;
+		}
+	}
+#endif
 
 	if (prec >= 0)
 	{
@@ -1242,12 +1435,44 @@ lwgeom_symdifference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	if (lwgeom_is_empty(geom1))
 		return lwgeom_clone_deep(geom2);
 
+#if POSTGIS_GEOS_VERSION >= 31500
+	if (prec < 0 && !is3d)
+	{
+		result = lwgeom_rectangle_absorbs_lower_dim_sym(geom1, geom2, srid);
+		if (result)
+			return result;
+	}
+#endif
+
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
 		GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
 		GEOS_FREE_AND_FAIL(g1);
+
+#if POSTGIS_GEOS_VERSION >= 31500
+	if (prec < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
+	{
+		const LWGEOM *rect = NULL;
+		GEOSGeometry *hole = NULL;
+		if (lwpoly_inside_rectangle(geom1, geom2, g1))
+		{
+			rect = geom2;
+			hole = g1;
+		}
+		else if (lwpoly_inside_rectangle(geom2, geom1, g2))
+		{
+			rect = geom1;
+			hole = g2;
+		}
+		if (rect && (result = lwpoly_rectangle_with_hole(lwgeom_as_lwpoly(rect), hole, srid)))
+		{
+			GEOS_FREE(g1, g2);
+			return result;
+		}
+	}
+#endif
 
 	if (prec >= 0)
 	{
@@ -1422,12 +1647,37 @@ lwgeom_union_prec(const LWGEOM *geom1, const LWGEOM *geom2, double gridSize)
 	if (lwgeom_is_empty(geom2))
 		return lwgeom_clone_deep(geom1);
 
+#if POSTGIS_GEOS_VERSION >= 31500
+	if (gridSize < 0 && !is3d)
+	{
+		result = lwgeom_rectangle_absorbs_lower_dim_sym(geom1, geom2, srid);
+		if (result)
+			return result;
+	}
+#endif
+
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
 		GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
 		GEOS_FREE_AND_FAIL(g1);
+
+#if POSTGIS_GEOS_VERSION >= 31500
+	if (gridSize < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
+	{
+		const LWGEOM *rect = NULL;
+		if (lwpoly_inside_rectangle(geom1, geom2, g1))
+			rect = geom2;
+		else if (lwpoly_inside_rectangle(geom2, geom1, g2))
+			rect = geom1;
+		if (rect && (result = lwpoly_rectangle_clone_cw(lwgeom_as_lwpoly(rect), srid)))
+		{
+			GEOS_FREE(g1, g2);
+			return result;
+		}
+	}
+#endif
 
 	if (gridSize >= 0)
 	{

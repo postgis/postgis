@@ -314,6 +314,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #4688, GT-1352, Speed up ST_Intersection for XY single-ring polygons
           strictly inside a rectangle (GEOS 3.15+) (requested by postgispaul;
           implemented by Darafei Praliaskouski)
+ - #4688, Speed up ST_Union, ST_Difference and ST_SymDifference when an
+          axis-aligned XY rectangle covers a point, line or single-ring
+          polygon (GEOS 3.15+ for rectangle-output paths) (requested by
+          postgispaul; implemented by Darafei Praliaskouski)
  - #6162, GT-957, GH-1199, Cache repeated envelopes and box2d casts in
           ST_TileEnvelope and ST_MakeEnvelope queries (108.5 ms to 72.1 ms on a
           200,000-point test) (John Carmack, Darafei Praliaskouski)

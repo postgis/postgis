@@ -329,6 +329,172 @@ test_geos_intersection_rectangle_guards(void)
 }
 
 static void
+test_geos_overlay_rectangle_shortcut(void)
+{
+	const char *rects[] = {
+	    "POLYGON((0 0,4 0,4 4,0 4,0 0))",
+	    "POLYGON((0 0,0 4,4 4,4 0,0 0))",
+	    "POLYGON((4 0,4 4,0 4,0 0,4 0))",
+	    "POLYGON((4 4,0 4,0 0,4 0,4 4))",
+	    "POLYGON M((0 0 1,4 0 2,4 4 3,0 4 4,0 0 1))",
+	};
+	const char *cases[] = {
+	    "POINT(1 2)",
+	    "POINT(0 2)",
+	    "POINT(0 0)",
+	    "POINT EMPTY",
+	    "POINT Z(1 2 7)",
+	    "POINT M(1 2 7)",
+	    "POINT ZM(1 2 9 7)",
+	    "MULTIPOINT((1 1),(2 2))",
+	    "MULTIPOINT((1 1),(1 1))",
+	    "MULTIPOINT((0 2),(2 2))",
+	    "MULTIPOINT(EMPTY,(1 1))",
+	    "LINESTRING(1 1,2 2,1 3,1 1)",
+	    "LINESTRING(1 1,1 1)",
+	    "LINESTRING(1 1,1 1,2 2)",
+	    "LINESTRING(1 1,3 3,1 3,3 1)",
+	    "LINESTRING(0 1,2 2)",
+	    "LINESTRING(0 0,4 0)",
+	    "LINESTRING Z(1 1 3,2 2 5)",
+	    "LINESTRING Z(1 1 3,2 2 NaN,3 3 5)",
+	    "LINESTRING ZM(3 3 5 7,2 1 6 8,1 2 9 10)",
+	    "MULTILINESTRING((1 1,3 1),(2 1,4 1))",
+	    "MULTILINESTRING((1 1,3 3),(1 3,3 1))",
+	    "MULTILINESTRING(EMPTY,(1 1,2 2))",
+	    "POLYGON((1 1,1 3,3 3,3 1))",
+	    "POLYGON((3 3,1 3,1 1,3 1,3 3))",
+	    "POLYGON((3 3,3 1,1 1,1 3,3 3))",
+	    "POLYGON((-0 1,3 1,3 3,0 3,0 1))",
+	    "POLYGON((0.5 0.5,1e-200 0.5,1 1,2 1,0.5 0.5))",
+	    "POLYGON((2e-20 2,1e-20 3,0.5e-20 2,1e-20 1,2e-20 2))",
+	    "POLYGON((1.0000000000000002 1,1 1.000001,1 0.999999,1.0000000000000002 1))",
+	    "POLYGON((0 1,2 1,2 3,0 3,0 1))",
+	    "POLYGON((1 1,3 1,2 2,2 3,2 2,1 1))",
+	    "POLYGON((0.5 3.5,0.5 0.5,3.5 0.5,3.5 3.5,2 0.5,0.5 3.5))",
+	    "POLYGON((1 1,2 1,2 1,2 2,1 2,1 1))",
+	    "POLYGON((3 3,1 3,1 1,3 1,3 3),(2 2,2 2.5,2.5 2,2 2))",
+	    "POLYGON Z((1 1 1,2 1 2,2 2 3,1 1 1))",
+	    "POLYGON M((1 1 0,2 1 1,2 2 2,1 1 0))",
+	    "POLYGON((1 1,3 3,1 3,3 1,1 1))",
+	    "MULTIPOLYGON(((1 1,1 2,2 1,1 1)))",
+	    "MULTIPOLYGON(EMPTY,((1 1,1 2,2 1,1 1)))",
+	    "TRIANGLE((1 1,2 1,1 2,1 1))",
+	    "CURVEPOLYGON((1 1,1 2,2 2,2 1,1 1))",
+	};
+
+	for (uint32_t r = 0; r < sizeof(rects) / sizeof(rects[0]); r++)
+	{
+		LWGEOM *rect = lwgeom_from_wkt(rects[r], LW_PARSER_CHECK_NONE);
+		for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+		{
+			LWGEOM *geom = lwgeom_from_wkt(cases[i], LW_PARSER_CHECK_NONE);
+			for (uint32_t reverse = 0; reverse < 2; reverse++)
+			{
+				const LWGEOM *first = reverse ? rect : geom;
+				const LWGEOM *second = reverse ? geom : rect;
+				LWGEOM *eu = lwgeom_union_prec(first, second, 0);
+				LWGEOM *ou = lwgeom_union(first, second);
+				CU_ASSERT_TRUE((eu && ou) ? lwgeom_same(ou, eu) : ou == eu);
+				lwgeom_free(eu);
+				lwgeom_free(ou);
+
+				LWGEOM *ed = lwgeom_difference_prec(first, second, 0);
+				LWGEOM *od = lwgeom_difference(first, second);
+				CU_ASSERT_TRUE((ed && od) ? lwgeom_same(od, ed) : od == ed);
+				lwgeom_free(ed);
+				lwgeom_free(od);
+
+				LWGEOM *es = lwgeom_symdifference_prec(first, second, 0);
+				LWGEOM *os = lwgeom_symdifference(first, second);
+				CU_ASSERT_TRUE((es && os) ? lwgeom_same(os, es) : os == es);
+				lwgeom_free(es);
+				lwgeom_free(os);
+			}
+			lwgeom_free(geom);
+		}
+		lwgeom_free(rect);
+	}
+}
+
+static void
+test_geos_overlay_rectangle_guards(void)
+{
+	const struct {
+		int op; /* 0: union, 1: diff, 2: symdiff */
+		const char *a;
+		const char *b;
+		double grid;
+		const char *expected;
+	} cases[] = {
+	    /* Difference(geom, rect) returns single-type empty matching max dimension and Z. */
+	    {1, "POINT(1 2)", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POINT EMPTY"},
+	    {1, "MULTIPOINT((0 2),(2 2))", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POINT EMPTY"},
+	    {1, "LINESTRING(0 0,4 0)", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "LINESTRING EMPTY"},
+	    {1, "MULTILINESTRING((1 1,2 2),(2 3,3 2))", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "LINESTRING EMPTY"},
+	    {1, "SRID=4326;POINT Z(1 2 9)", "SRID=4326;POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "SRID=4326;POINT EMPTY"},
+	    {1, "POLYGON((1 1,3 1,3 3,1 3,1 1))", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POLYGON EMPTY"},
+	    /* Z on inner geometry is interpolated onto the rectangle. */
+	    {0, "POINT Z(1 2 9)", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POLYGON((0 0 9,0 4 9,4 4 9,4 0 9,0 0 9))"},
+	    /* Precision grid skips shortcuts. */
+	    {0, "POLYGON((0 0,2 0,2 2,0 2,0 0))", "POINT(0.4 0.4)", 1, "POLYGON((0 0,0 2,2 2,2 0,0 0))"},
+#if POSTGIS_GEOS_VERSION >= 31500
+	    /* Preserve rectangle start vertex, orient CW outer / CCW hole, drop M. */
+	    {0, "POINT M(1 2 7)", "POLYGON((4 0,4 4,0 4,0 0,4 0))", -1, "POLYGON((4 0,0 0,0 4,4 4,4 0))"},
+	    {1,
+	     "POLYGON M((0 0 1,4 0 2,4 4 3,0 4 4,0 0 1))",
+	     "LINESTRING M(1 1 5,2 2 6)",
+	     -1,
+	     "POLYGON((0 0,0 4,4 4,4 0,0 0))"},
+	    {1,
+	     "POLYGON((0 0,4 0,4 4,0 4,0 0))",
+	     "POLYGON((1 1,1 3,3 3,3 1,1 1))",
+	     -1,
+	     "POLYGON((0 0,0 4,4 4,4 0,0 0),(1 1,3 1,3 3,1 3,1 1))"},
+	    {2,
+	     "POLYGON((3 3,1 3,1 1,3 1,3 3))",
+	     "POLYGON((4 0,4 4,0 4,0 0,4 0))",
+	     -1,
+	     "POLYGON((4 0,0 0,0 4,4 4,4 0),(3 3,1 3,1 1,3 1,3 3))"},
+#endif
+	};
+
+	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		LWGEOM *a = lwgeom_from_wkt(cases[i].a, LW_PARSER_CHECK_NONE);
+		LWGEOM *b = lwgeom_from_wkt(cases[i].b, LW_PARSER_CHECK_NONE);
+		LWGEOM *out = NULL;
+		if (cases[i].op == 0)
+			out = lwgeom_union_prec(a, b, cases[i].grid);
+		else if (cases[i].op == 1)
+			out = lwgeom_difference_prec(a, b, cases[i].grid);
+		else
+			out = lwgeom_symdifference_prec(a, b, cases[i].grid);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		char *actual = lwgeom_to_ewkt(out);
+		ASSERT_STRING_EQUAL(actual, cases[i].expected);
+		lwfree(actual);
+		lwgeom_free(out);
+		lwgeom_free(a);
+		lwgeom_free(b);
+	}
+
+	/* Verify Z flag is preserved on empty Difference(Z, rect) result. */
+	LWGEOM *pz = lwgeom_from_wkt("POINT Z(1 2 9)", LW_PARSER_CHECK_NONE);
+	LWGEOM *lz = lwgeom_from_wkt("LINESTRING Z(1 1 5,2 2 6)", LW_PARSER_CHECK_NONE);
+	LWGEOM *rect = lwgeom_from_wkt("POLYGON((0 0,4 0,4 4,0 4,0 0))", LW_PARSER_CHECK_NONE);
+	LWGEOM *dp = lwgeom_difference(pz, rect);
+	LWGEOM *dl = lwgeom_difference(lz, rect);
+	CU_ASSERT_TRUE(dp && lwgeom_is_empty(dp) && lwgeom_has_z(dp) && !lwgeom_has_m(dp));
+	CU_ASSERT_TRUE(dl && lwgeom_is_empty(dl) && lwgeom_has_z(dl) && !lwgeom_has_m(dl));
+	lwgeom_free(dp);
+	lwgeom_free(dl);
+	lwgeom_free(pz);
+	lwgeom_free(lz);
+	lwgeom_free(rect);
+}
+
+static void
 test_geos_subdivide(void)
 {
 	char *ewkt = "LINESTRING(0 0, 10 10)";
@@ -567,4 +733,6 @@ geos_suite_setup(void)
 	PG_ADD_TEST(suite, test_geos_intersection_rectangle_shortcut);
 	PG_ADD_TEST(suite, test_geos_intersection_tiny_ring_edges);
 	PG_ADD_TEST(suite, test_geos_intersection_rectangle_guards);
+	PG_ADD_TEST(suite, test_geos_overlay_rectangle_shortcut);
+	PG_ADD_TEST(suite, test_geos_overlay_rectangle_guards);
 }

@@ -2607,3 +2607,54 @@ SELECT '#5832.arc-small-offaxis-gist', count(*) FROM curves_5832
   WHERE ST_Intersects(g, 'POINT(0.00001 0.000005)');
 RESET enable_seqscan;
 RESET enable_bitmapscan;
+
+-- #4688: rectangle-covered ST_Union, ST_Difference, ST_SymDifference
+WITH env AS (
+  SELECT ST_MakeEnvelope(0, 0, 10, 10, 4326) AS rect,
+         ST_MakeEnvelope(0, 0, 10, 10) AS rect0
+), cases(label, g, g0) AS (VALUES
+  ('pt', 'SRID=4326;POINT(3 4)'::geometry, 'POINT(3 4)'::geometry),
+  ('pt_bd', 'SRID=4326;POINT(0 4)'::geometry, 'POINT(0 4)'::geometry),
+  ('mpt', 'SRID=4326;MULTIPOINT((2 2),(6 7))'::geometry, 'MULTIPOINT((2 2),(6 7))'::geometry),
+  ('line', 'SRID=4326;LINESTRING(1 1,5 6,8 2)'::geometry, 'LINESTRING(1 1,5 6,8 2)'::geometry),
+  ('line_bd', 'SRID=4326;LINESTRING(0 1,5 6)'::geometry, 'LINESTRING(0 1,5 6)'::geometry),
+  ('mline', 'SRID=4326;MULTILINESTRING((1 1,3 3),(4 4,8 2))'::geometry, 'MULTILINESTRING((1 1,3 3),(4 4,8 2))'::geometry),
+  ('poly', 'SRID=4326;POLYGON((2 2,6 2,6 6,2 6,2 2))'::geometry, 'POLYGON((2 2,6 2,6 6,2 6,2 2))'::geometry),
+  ('poly_bd', 'SRID=4326;POLYGON((0 2,4 2,4 6,0 6,0 2))'::geometry, 'POLYGON((0 2,4 2,4 6,0 6,0 2))'::geometry)
+)
+SELECT '#4688.' || label,
+  ST_Equals(ST_Union(g, rect), rect) AND ST_Equals(ST_Union(rect, g), rect),
+  ST_IsEmpty(ST_Difference(g, rect)),
+  GeometryType(ST_Difference(g, rect)),
+  ST_Equals(ST_Difference(rect, g), ST_Difference(rect, g, 0.0)),
+  ST_Equals(ST_SymDifference(g, rect), ST_SymDifference(g, rect, 0.0)),
+  ST_Equals(ST_SymDifference(rect, g), ST_SymDifference(rect, g, 0.0)),
+  ST_SRID(ST_Union(g, rect0)) = 4326
+FROM env CROSS JOIN cases
+ORDER BY label;
+
+SELECT '#4688.diff_z',
+  ST_IsEmpty(d), GeometryType(d), ST_HasZ(d), ST_HasM(d), ST_SRID(d)
+FROM (
+  SELECT ST_Difference('SRID=4326;LINESTRING ZM(1 1 5 9,2 2 6 8)'::geometry,
+                       ST_MakeEnvelope(0, 0, 10, 10, 4326)) AS d
+) q;
+
+SELECT '#4688.union_z',
+  ST_AsEWKT(ST_Normalize(ST_Union('POINT Z(1 2 9)'::geometry, ST_MakeEnvelope(0, 0, 4, 4))));
+
+CREATE FUNCTION pg_temp.catcherror_4688(sql text)
+RETURNS text
+AS $$
+BEGIN
+  EXECUTE sql;
+  RETURN 'NO ERROR';
+EXCEPTION WHEN OTHERS THEN
+  RETURN split_part(SQLERRM, ':', 1) || ':' || split_part(SQLERRM, ':', 2) || ':' || split_part(split_part(SQLERRM, ':', 3), ' ', 2);
+END;
+$$ LANGUAGE plpgsql;
+
+SELECT '#4688.invalid_union', pg_temp.catcherror_4688('SELECT ST_Union(''POLYGON((1 1,3 3,1 3,3 1,1 1))'', ST_MakeEnvelope(0, 0, 4, 4))');
+SELECT '#4688.invalid_diff1', pg_temp.catcherror_4688('SELECT ST_Difference(''POLYGON((1 1,3 3,1 3,3 1,1 1))'', ST_MakeEnvelope(0, 0, 4, 4))');
+SELECT '#4688.invalid_diff2', pg_temp.catcherror_4688('SELECT ST_Difference(ST_MakeEnvelope(0, 0, 4, 4), ''POLYGON((1 1,3 3,1 3,3 1,1 1))'')');
+SELECT '#4688.invalid_symdiff', pg_temp.catcherror_4688('SELECT ST_SymDifference(''POLYGON((1 1,3 3,1 3,3 1,1 1))'', ST_MakeEnvelope(0, 0, 4, 4))');
