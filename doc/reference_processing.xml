@@ -607,9 +607,68 @@ FROM ST_Dump('MULTIPOLYGON (
     <refsection>
       <title>See Also</title>
 
-      <para><xref linkend="ST_Collect"/>, <xref linkend="ST_Dump"/>, <xref linkend="ST_PointOnSurface"/>, <xref linkend="ST_GeometricMedian"/></para>
+      <para><xref linkend="ST_3DCentroid"/>, <xref linkend="ST_Collect"/>, <xref linkend="ST_Dump"/>, <xref linkend="ST_PointOnSurface"/>, <xref linkend="ST_GeometricMedian"/></para>
     </refsection>
   </refentry>
+
+    <refentry xml:id="ST_3DCentroid">
+      <refnamediv>
+        <refname>ST_3DCentroid</refname>
+        <refpurpose>Computes the centroid of a geometry using Cartesian lengths and areas in 3D.</refpurpose>
+      </refnamediv>
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_3DCentroid</function></funcdef>
+            <paramdef><type>geometry </type><parameter>geom</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+      <refsection>
+        <title>Description</title>
+        <para>Returns a point with the input SRID and dimensions. Use the same units
+        for X, Y and Z. For 2D inputs, the computation uses XY distances and areas.</para>
+        <para>Points have equal weight. Each straight line segment contributes its
+        midpoint weighted by its length, including vertical segments. This also
+        applies to closed lines. An M value is averaged along a segment and does
+        not affect its length. A zero-length line contributes the mean of its
+        endpoints as a single point.</para>
+        <para>Polygon and triangle faces are weighted by surface area. Holes
+        subtract area regardless of ring direction. For a TIN or polyhedral
+        surface the result is the centroid of the faces, even for a closed shell.
+        Faces with a single exterior ring that collapses to a line or point
+        contribute length or a single point. This fallback applies only when
+        all vertices of the ring are collinear. Other faces must be
+        non-degenerate and planar, with coplanar holes. Measured surfaces
+        are unsupported.</para>
+        <para>Curves are approximated with <xref linkend="ST_CurveToLine"/>
+        at its default resolution of 32 segments per quadrant. To control this
+        approximation, linearize the geometry first.</para>
+        <para>In a collection, faces take precedence over lines, and lines with
+        positive length take precedence over points. Empty members are ignored.
+        An empty input returns an empty point.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para>&Z_support;</para>
+      </refsection>
+      <refsection>
+        <title>Examples</title>
+        <para>The first segment rises 4 units over a horizontal distance of 3.
+        Both segments are 5 units long in 3D, so their midpoints have equal weight.</para>
+<programlisting language="sql" role="visual-skip">SELECT ST_3DCentroid('LINESTRING Z (0 0 0,3 0 4,3 5 4)') AS centroid;</programlisting>
+<screen>POINT Z (2.25 1.25 3)</screen>
+        <para>This vertical triangle has zero projected area in XY. Its
+        centroid lies one third of the way from each edge to the opposite vertex.</para>
+<programlisting language="sql">WITH sample AS (
+  SELECT 'POLYGON Z ((0 0 0,0 0 6,9 0 6,0 0 0))'::geometry AS vertical_face
+)
+SELECT ST_3DCentroid(vertical_face) AS centroid FROM sample;</programlisting>
+<screen xml:id="ST_3DCentroid_triangle" role="visual-primary visual-overlay text-primary">POINT Z (3 0 4)</screen>
+      </refsection>
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_Centroid"/>, <xref linkend="ST_3DLength"/></para>
+      </refsection>
+    </refentry>
 
     <refentry xml:id="ST_ChaikinSmoothing">
       <refnamediv>

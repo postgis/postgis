@@ -1676,6 +1676,28 @@ do_median_test(char *input, char *expected, int fail_if_not_converged, int iter_
 }
 
 static void
+test_centroid_3d(void)
+{
+	/* The two equal-length segments have midpoints (0,0,2) and (2,0,4).
+	 * Repeating the first vertex must not give it extra weight. */
+	LWGEOM *line = lwgeom_from_wkt("LINESTRING Z(0 0 0,0 0 0,0 0 4,4 0 4)", LW_PARSER_CHECK_NONE);
+	LWPOINT *center = lwgeom_centroid_3d(line);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(center);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_x(center), 1, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_y(center), 0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_z(center), 3, 1e-12);
+	lwpoint_free(center);
+
+	/* An interrupted computation must not yield a partial centroid. */
+	lwgeom_request_interrupt();
+	center = lwgeom_centroid_3d(line);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_PTR_NULL(center);
+	lwpoint_free(center);
+	lwgeom_free(line);
+}
+
+static void
 test_median_robustness(void)
 {
 	/* A simple implementation of Weiszfeld's algorithm will fail if the median is equal
@@ -2225,6 +2247,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_kmeans);
 	PG_ADD_TEST(suite, test_kmeans_overflowed_radius);
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
+	PG_ADD_TEST(suite, test_centroid_3d);
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
 	PG_ADD_TEST(suite, test_lwcurvepoly_force_clockwise_full_circle);
