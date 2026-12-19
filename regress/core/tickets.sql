@@ -2658,3 +2658,15 @@ SELECT '#4688.invalid_union', pg_temp.catcherror_4688('SELECT ST_Union(''POLYGON
 SELECT '#4688.invalid_diff1', pg_temp.catcherror_4688('SELECT ST_Difference(''POLYGON((1 1,3 3,1 3,3 1,1 1))'', ST_MakeEnvelope(0, 0, 4, 4))');
 SELECT '#4688.invalid_diff2', pg_temp.catcherror_4688('SELECT ST_Difference(ST_MakeEnvelope(0, 0, 4, 4), ''POLYGON((1 1,3 3,1 3,3 1,1 1))'')');
 SELECT '#4688.invalid_symdiff', pg_temp.catcherror_4688('SELECT ST_SymDifference(''POLYGON((1 1,3 3,1 3,3 1,1 1))'', ST_MakeEnvelope(0, 0, 4, 4))');
+-- #5563: sub-ULP off-line binary64 point-segment distance must match ST_Intersects/ST_DWithin(0)
+SELECT '#5563',
+  ST_Equals('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(2 0, 0.2 0.9, 0 1)'::geometry),
+  ST_Intersects('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry),
+  ST_DWithin('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry, 0),
+  ST_DWithin('LINESTRING(0 1, 2 0)'::geometry, 'POINT(0.2 0.9)'::geometry, 0),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry) =
+    ST_Distance('LINESTRING(0 1, 2 0)'::geometry, 'POINT(0.2 0.9)'::geometry),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry) > 0,
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry) =
+    ST_Distance('LINESTRING(0 1, 2 0)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry) > 0;

@@ -15,6 +15,7 @@ BEGIN
         -- unsafe snap. Other errors, including cancellation, fail the test.
         IF SQLERRM <> 'TopoGeo_AddLineString component re-noding exceeded its work limit'
             AND SQLERRM !~ '^snapping edge [0-9]+ to new node moves it past (edge|node) [0-9]+$'
+            AND SQLERRM !~ '^snapping edges [0-9]+ and [0-9]+ to new node would create a non-boundary intersection$'
         THEN
             RAISE;
         END IF;

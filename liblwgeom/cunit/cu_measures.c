@@ -123,6 +123,122 @@ test_distance2d_sqr_pt_seg_collinear_fma(void)
 }
 
 static void
+test_distance2d_near_collinear_exact(void)
+{
+	/* Trac #5563: (0.2, 0.9) is 2.482534153247273e-17 off (2,0)-(0,1) in binary64. */
+	const POINT2D a1 = {2.0, 0.0};
+	const POINT2D b1 = {0.0, 1.0};
+	const POINT2D c1 = {0.2, 0.9};
+	const POINT2D d1 = {0.2, 2.0};
+	/* GEOS #968: (0.9, 0.2) is 2.482534153247273e-17 off (1,0)-(0,2) in binary64. */
+	const POINT2D a2 = {1.0, 0.0};
+	const POINT2D b2 = {0.0, 2.0};
+	const POINT2D c2 = {0.9, 0.2};
+	/* TestOverlayPLPrec: exact det = -1, dist ~ 2.6243991974585954e-15. */
+	const POINT2D a3 = {-123456789.0, -40.0};
+	const POINT2D b3 = {381039468754763.0, 123456789.0};
+	const POINT2D c3 = {0.0, 0.0};
+	/* Extreme scales: no overflow, underflow, or false zero. */
+	const POINT2D a4 = {0.0, 0.0};
+	const POINT2D b4 = {1e200, 1e200};
+	const POINT2D c4 = {1e200, 0.0};
+	const POINT2D b5 = {1e-200, 1e-200};
+	const POINT2D c5 = {1e-200, 0.0};
+	/* >106-bit cancellation where 106-bit double-double fails by 2x and breaks symmetry. */
+	const POINT2D a6 = {0x1p-120, 0x1p-120};
+	const POINT2D b6 = {2.0, 2.0 + 0x1p-51};
+	const POINT2D c6 = {1.0, 1.0 + 0x1p-52};
+	/* 400-bit exponent gap where double-double rounds off 2^-400 to false zero. */
+	const POINT2D a7 = {1.0, 1.0};
+	const POINT2D b7 = {-0x1p-400, -0x1p-400};
+	const POINT2D c7 = {0x1p-400, 3.0 * 0x1p-400};
+	DISTPTS dl, dl_rev;
+
+	double d2_fwd = distance2d_sqr_pt_seg(&c1, &a1, &b1);
+	double d2_rev = distance2d_sqr_pt_seg(&c1, &b1, &a1);
+	CU_ASSERT_TRUE(d2_fwd > 0.0);
+	CU_ASSERT_EQUAL(d2_fwd, d2_rev);
+	CU_ASSERT_DOUBLE_EQUAL(sqrt(d2_fwd), 2.482534153247273e-17, 1e-29);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c1, &a1, &b1, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c1, &b1, &a1, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 2.482534153247273e-17, 1e-29);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c2, &a2, &b2, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c2, &b2, &a2, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 2.482534153247273e-17, 1e-29);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c3, &a3, &b3, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c3, &b3, &a3, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 2.6243991974585954e-15, 1e-27);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&a1, &b1, &c1, &d1, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&b1, &a1, &c1, &d1, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 2.482534153247273e-17, 1e-29);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	dl.distance = DBL_MAX;
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c4, &a4, &b4, &dl), LW_TRUE);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 1e200 / sqrt(2.0), 1e186);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c5, &a4, &b5, &dl), LW_TRUE);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 1e-200 / sqrt(2.0), 1e-213);
+
+	{
+		const POINT2D a5s = {0.0, 0.0};
+		const POINT2D b5s = {1e-100, 1e-100};
+		const POINT2D c5s = {1e-100, 0.0};
+		CU_ASSERT_DOUBLE_EQUAL(distance2d_sqr_pt_seg(&c5s, &a5s, &b5s), 0.5e-200, 1e-213);
+	}
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c6, &a6, &b6, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c6, &b6, &a6, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 5.9060314094446505e-53, 1e-65);
+
+	lw_dist2d_distpts_init(&dl, DIST_MIN);
+	lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c7, &a7, &b7, &dl), LW_TRUE);
+	CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&c7, &b7, &a7, &dl_rev), LW_TRUE);
+	CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+	CU_ASSERT_DOUBLE_EQUAL(dl.distance, 5.4766720075163e-121, 1e-133);
+
+	/* Endpoint delegation at < 1e-154 and >= 1e150 without false underflow or overflow. */
+	{
+		const POINT2D p_u = {1e-200, 2e-200};
+		const POINT2D a_u = {8.7e-313, 5.4e-315};
+		const POINT2D b_u = {7.75e-304, 1.91e-307};
+		const POINT2D p_o = {1e200, 0.0};
+		const POINT2D a_o = {0.0, 0.0};
+		const POINT2D b_o = {0.0, 1.0};
+
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&p_u, &a_u, &b_u, &dl), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, sqrt(5.0) * 1e-200, 1e-213);
+
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		dl.distance = DBL_MAX;
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&p_o, &a_o, &b_o, &dl), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, 1e200, 1e186);
+	}
+}
+
+static void
 test_lwgeom_contains_point_error_is_not_boundary(void)
 {
 	POINT2D point = {1, 0};
@@ -2272,6 +2388,7 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_contains_point_error_is_not_boundary);
 	PG_ADD_TEST(suite, test_calibration_segment_projection);
 	PG_ADD_TEST(suite, test_distance2d_sqr_pt_seg_collinear_fma);
+	PG_ADD_TEST(suite, test_distance2d_near_collinear_exact);
 	PG_ADD_TEST(suite, test_mindistance2d_tolerance);
 	PG_ADD_TEST(suite, test_lw_dist2d_tri_poly);
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
