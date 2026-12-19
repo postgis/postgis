@@ -42,8 +42,12 @@ else
     PROTOBUF_C_CFLAGS=""
     PROTOBUF_C_LIBS=""
 fi
+GMP_CFLAGS=$(pkg-config --cflags gmp 2>/dev/null || true)
 # Reuse the GMP flags that configure selected for the raster archive.
-GMP_LIBS=$(sed -n 's/^GMP_LIBS = //p' "$POSTGIS_BUILD_DIR/raster/rt_core/Makefile")
+GMP_LIBS=$(sed -n 's/^GMP_LIBS = //p' "$POSTGIS_BUILD_DIR/raster/rt_core/Makefile" 2>/dev/null || true)
+if [ -z "$GMP_LIBS" ]; then
+    GMP_LIBS=$(pkg-config --libs gmp 2>/dev/null || echo "-lgmp")
+fi
 POSTGIS_FUZZER_LIBS="$JSON_C_LIBS $GEOS_LIBS $PROJ_LIBS $XML2_LIBS"
 POSTGIS_PACKAGE_RUNTIME_LIBS="${POSTGIS_PACKAGE_RUNTIME_LIBS:-1}"
 
@@ -52,6 +56,9 @@ target_local_cflags()
     case "$1" in
 		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "-I$POSTGIS_SOURCE_DIR/raster/rt_core -I$POSTGIS_BUILD_DIR/raster/rt_core -I$POSTGIS_SOURCE_DIR/raster -I$POSTGIS_BUILD_DIR/raster -I$POSTGIS_SOURCE_DIR -I$POSTGIS_BUILD_DIR"
+            ;;
+		distance2d_property_fuzzer)
+            echo "-I$POSTGIS_SOURCE_DIR -I$POSTGIS_BUILD_DIR"
             ;;
     esac
 }
@@ -62,6 +69,9 @@ target_cflags()
 		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "$GDAL_CFLAGS"
             ;;
+		distance2d_property_fuzzer)
+            echo "$GMP_CFLAGS"
+            ;;
     esac
 }
 
@@ -70,6 +80,9 @@ target_libs()
     case "$1" in
 		raster_deserialize_fuzzer|raster_wkb_fuzzer)
             echo "$POSTGIS_BUILD_DIR/raster/rt_core/librtcore.a $GDAL_LIBS $GMP_LIBS"
+            ;;
+		distance2d_property_fuzzer)
+            echo "$GMP_LIBS"
             ;;
     esac
 }
@@ -134,7 +147,8 @@ build_fuzzer()
         sourceFilename=$objectFile
     fi
 
-    "$CXX" $CXXFLAGS -std=c++11 -I"$POSTGIS_SOURCE_DIR/liblwgeom" -I"$POSTGIS_BUILD_DIR/liblwgeom" $CPPFLAGS \
+    "$CXX" $CXXFLAGS -std=c++11 -I"$POSTGIS_SOURCE_DIR/liblwgeom" -I"$POSTGIS_BUILD_DIR/liblwgeom" \
+        $(target_local_cflags "$fuzzerName") $(target_cflags "$fuzzerName") $CPPFLAGS \
         "$sourceFilename" -o "$OUT/$fuzzerName" \
         $LDFLAGS \
         -lFuzzingEngine -lstdc++ $(target_libs "$fuzzerName") \
