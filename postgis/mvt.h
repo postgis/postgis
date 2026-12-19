@@ -102,6 +102,7 @@ typedef struct mvt_agg_context
 } mvt_agg_context;
 
 /* Prototypes */
+VectorTile__Tile *mvt_unpack(const bytea *ba);
 LWGEOM *mvt_geom(LWGEOM *geom, const GBOX *bounds, uint32_t extent, uint32_t buffer, bool clip_geom);
 void mvt_agg_init_context(mvt_agg_context *ctx);
 void mvt_agg_transfn(mvt_agg_context *ctx);

@@ -1396,6 +1396,7 @@ SELECT ST_AsMARC21('SRID=4326;GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.51666666
         <title>See Also</title>
             <para>
                 <xref linkend="ST_AsMVT"/>,
+                <xref linkend="ST_FromMVT"/>,
                 <xref linkend="ST_TileEnvelope"/>,
                 <xref linkend="PostGIS_Wagyu_Version"/>
             </para>
@@ -1451,9 +1452,13 @@ SELECT ST_AsMARC21('SRID=4326;GEOMETRYCOLLECTION(POLYGON((13.1 52.65,13.51666666
     The rows must contain a geometry column which will be encoded as a feature geometry.
     The geometry must be in tile coordinate space
     and valid as per the <link xlink:href="https://www.mapbox.com/vector-tiles/specification/">MVT specification</link>.
+    Tile geometry whose coordinate deltas exceed the MVT range raises an error.
     <xref linkend="ST_AsMVTGeom"/> can be used to transform geometry into tile coordinate space.
     Other row columns are encoded as feature attributes.
     </para>
+
+    <para>Layer names, attribute keys and string values are encoded as UTF-8.
+    In SQL_ASCII databases, these strings must already be valid UTF-8.</para>
 
     <para>The <link xlink:href="https://www.mapbox.com/vector-tiles/">Mapbox Vector Tile</link> format
     can store features with varying sets of attributes.
@@ -1502,7 +1507,7 @@ FROM mvtgeom;
     <refsection>
       <title>See Also</title>
         <para>
-          <xref linkend="ST_AsMVTGeom"/>, <xref linkend="ST_TileEnvelope"/>
+          <xref linkend="ST_AsMVTGeom"/>, <xref linkend="ST_TileEnvelope"/>, <xref linkend="ST_FromMVT"/>
         </para>
       </refsection>
   </refentry>

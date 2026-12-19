@@ -938,6 +938,107 @@ WITH input(label, geom, box, extent, clip) AS (
 )
 SELECT label, ST_Area(ST_AsMVTGeom(geom, box, extent, 0, clip)) FROM input;
 
+-- #4909: read, edit and re-encode a feature without changing its neighbors.
+WITH src(id, geom, name, active, elevation) AS (
+    VALUES (0, ST_Point(-2,3), 'one', true, -1.5::float8),
+           (7, ST_Point(5,6), 'two', false, 1.25::float8)
+), tile AS (
+    SELECT ST_AsMVT(src, 'places', 512, 'geom', 'id' ORDER BY id) AS data FROM src
+), edited AS (
+    SELECT feature_id::bigint AS id, geom,
+           CASE WHEN feature_id = 7 THEN properties || '{"name":"changed"}'::jsonb
+                ELSE properties END AS properties
+    FROM tile, ST_FromMVT(data)
+), updated AS (
+    SELECT ST_AsMVT(edited, 'places', 512, 'geom', 'id' ORDER BY id) AS data FROM edited
+)
+SELECT layer, extent, feature_id, ST_AsText(geom), properties
+FROM updated, ST_FromMVT(data) ORDER BY feature_id;
+
+WITH shapes(id,geom) AS (
+    VALUES (1,'MULTIPOINT((2 3),(-4 5))'::geometry),
+           (2,'LINESTRING(0 1,2 3)'::geometry),
+           (3,'MULTILINESTRING((0 1,2 3),(4 5,6 -7))'::geometry),
+           (4,'POLYGON((0 0,8 0,8 8,0 8,0 0),(2 2,2 4,4 4,4 2,2 2))'::geometry),
+           (5,'MULTIPOLYGON(((0 0,5 0,0 5,0 0)),((10 10,15 10,10 15,10 10)))'::geometry)
+), tile AS (
+    SELECT ST_AsMVT(shapes,'a',4096,'geom','id') ||
+           ST_AsMVT(shapes,'b',1024,'geom','id') AS data FROM shapes
+)
+SELECT layer, extent, count(*), bool_and(ST_AsBinary(d.geom) = ST_AsBinary(s.geom)),
+       bool_and(d.properties = '{}'::jsonb)
+FROM tile, ST_FromMVT(data) d JOIN shapes s ON s.id = d.feature_id
+GROUP BY layer, extent ORDER BY layer;
+
+SELECT count(*) FROM ST_FromMVT(''::bytea);
+SELECT count(*) FROM ST_FromMVT(NULL::bytea);
+SELECT feature_id IS NULL, ST_AsText(geom) FROM ST_FromMVT(
+    (SELECT ST_AsMVT(s) FROM (SELECT ST_Point(25,17) AS geom) AS s));
+
+-- Independent MVT 2.1 multipolygon example, including a hole in the second polygon.
+SELECT feature_id,ST_AsText(geom) FROM ST_FromMVT(decode('1a3f78020a0474657374123208ffffffffffffffffff01180322210900001a1400001413000f0916021a1200001211000f09040d1a0008080000070f1200288020','hex'));
+SELECT properties FROM ST_FromMVT(decode('1aa10178020a0474657374122208ffffffffffffffffff0118012203093222120e00000101020203030404050506062880201a067369676e6564220b20ffffffffffffffffff011a05666c6f61742205150000a03f1a08756e7369676e6564220b28ffffffffffffffffff011a067a69677a6167220230031a06646f75626c65220919000000000000c0bf1a047465787422070a0568656c6c6f1a04626f6f6c22023801','hex'));
+SELECT * FROM ST_FromMVT(decode('1a','hex'));
+SELECT * FROM ST_FromMVT(decode('1a2078020a0474657374121308ffffffffffffffffff011801220209001200288020','hex'));
+SELECT * FROM ST_FromMVT(decode('1a2478020a0474657374121708ffffffffffffffffff01180322060900000a02021200288020','hex'));
+SELECT * FROM ST_FromMVT(decode('1a2378020a0474657374121608ffffffffffffffffff011801220309000012020001288020','hex'));
+
+-- Empty strings in the layer name, attribute key, and value are preserved.
+WITH src AS (SELECT ST_Point(16,20) AS geom, '{"":""}'::jsonb AS attrs)
+SELECT layer = '', properties = '{"":""}'::jsonb, ST_AsText(geom)
+FROM ST_FromMVT((SELECT ST_AsMVT(src, '') FROM src));
+
+-- This fixture also runs with a LATIN1 server encoding. The MVT bytes are UTF-8.
+WITH strings AS (
+    SELECT convert_from(decode('636cc3a9', 'hex'), 'UTF8') AS attribute,
+           convert_from(decode('c3a96372616e', 'hex'), 'UTF8') AS layer_name,
+           convert_from(decode('c3856c6573756e64', 'hex'), 'UTF8') AS city
+), src AS (
+    SELECT id, geom, jsonb_build_object(attribute, label) AS attrs
+    FROM strings, LATERAL (VALUES (1, ST_Point(1,2), city),
+                                 (2, ST_Point(3,4), 'Pisa')) AS f(id, geom, label)
+), tile AS (
+    SELECT ST_AsMVT(src, layer_name, 4096, 'geom', 'id' ORDER BY id) AS data FROM src, strings
+), edited AS (
+    SELECT feature_id::int AS id, geom,
+           CASE WHEN feature_id = 2 THEN jsonb_build_object(attribute, 'Rome')
+                ELSE properties END AS attrs
+    FROM tile, strings, ST_FromMVT(data)
+), rebuilt AS (
+    SELECT ST_AsMVT(edited, layer_name, 4096, 'geom', 'id' ORDER BY id) AS data FROM edited, strings
+)
+SELECT encode(convert_to(layer, 'UTF8'), 'hex'), feature_id, ST_AsText(geom),
+       encode(convert_to(properties ->> attribute, 'UTF8'), 'hex')
+FROM rebuilt, strings, ST_FromMVT(data) ORDER BY feature_id;
+
+-- Edit feature 2 in buffered tiles whose other feature crosses INT32_MAX.
+WITH tiles(kind, data) AS (
+    VALUES ('points', decode('1a4d0a0663697469657312130801120200001801220911feffffff0f020402120d08021202000118012203090a0c1a056c6162656c22060a046b65657022080a066265666f726528ffffffff077802','hex')),
+           ('line', decode('1a4e0a0663697469657312140801120200001802220a09feffffff0f020a0402120d08021202000118012203090a0c1a056c6162656c22060a046b65657022080a066265666f726528ffffffff077802','hex'))
+), original AS (
+    SELECT kind, feature_id::bigint AS id, d.* FROM tiles, ST_FromMVT(data) AS d
+), edited AS (
+    SELECT kind, id, geom,
+           CASE WHEN id = 2 THEN '{"label":"after"}'::jsonb ELSE properties END AS attrs
+    FROM original
+), rebuilt AS (
+    SELECT kind, ST_AsMVT(feature, 'cities', 2147483647, 'geom', 'id' ORDER BY feature.id) AS data
+    FROM edited, LATERAL (SELECT id, geom, attrs) AS feature GROUP BY kind
+)
+SELECT kind, o.id, ST_AsBinary(o.geom) = ST_AsBinary(d.geom), o.extent = d.extent, d.properties
+FROM rebuilt CROSS JOIN LATERAL ST_FromMVT(data) AS d
+JOIN original o USING (kind)
+WHERE o.id = d.feature_id ORDER BY kind, o.id;
+
+SELECT ST_AsMVT(s) FROM (SELECT 'LINESTRING(-2147483647 0,1 0)'::geometry AS geom) AS s;
+
+-- Protobuf strings with U+0000 cannot be returned as PostgreSQL text or jsonb.
+-- The value "Oak\0Elm" and the distinct keys "name\0en" and "name\0de"
+-- must not be truncated. The third tile has layer name "parks\0north".
+SELECT count(*) FROM ST_FromMVT(decode('1a2d0a06706c61636573120d080012020000180122030920281a046e616d6522090a074f616b00456c6d2880207802','hex'));
+SELECT count(*) FROM ST_FromMVT(decode('1a400a06706c61636573120f0800120400000101180122030920281a076e616d6500656e1a076e616d6500646522050a034f616b22070a0545696368652880207802','hex'));
+SELECT count(*) FROM ST_FromMVT(decode('1a2e0a0b7061726b73006e6f727468120d080012020000180122030920281a046e616d6522050a034f616b2880207802','hex'));
+
 -- Tile coordinates are rounded after the affine transformation.
 SELECT 'tile-box', g && ST_StartPoint(g)
 FROM (SELECT ST_AsMVTGeom('LINESTRING(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10) AS g) AS t;
@@ -947,3 +1048,120 @@ SELECT 'tile-multipoint', g && ST_GeometryN(g, 1)
 FROM (SELECT ST_AsMVTGeom('MULTIPOINT(1.25 0,2.35 1,1.25 2)', 'BOX(0 0,10 10)', 10, 0, false) AS g) AS t;
 SELECT 'tile-clipped-line', ST_AsText(g), g && ST_StartPoint(g), g && ST_EndPoint(g)
 FROM (SELECT ST_AsMVTGeom('LINESTRING(-4 1.25,5.25 2.35,12 7.6)', 'BOX(0 0,10 10)', 10, 0, true) AS g) AS t;
+
+-- #4909: unproject MVT features back to map coordinates via bounds or z/x/y.
+WITH tiles(z, x, y, box) AS (
+    VALUES (0, 0, 0, ST_TileEnvelope(0, 0, 0)),
+           (10, 518, 352, ST_TileEnvelope(10, 518, 352))
+), features AS (
+    SELECT z, x, y, box, id, kind,
+           ST_Translate(geom, ST_XMin(box), ST_YMin(box)) AS map_geom
+    FROM tiles, LATERAL (
+        SELECT 1 AS id, 'pt'::text AS kind,
+               ST_SetSRID(ST_Point((ST_XMax(box) - ST_XMin(box)) * 0.25, (ST_YMax(box) - ST_YMin(box)) * 0.625), 3857) AS geom
+        UNION ALL
+        SELECT 2, 'mpt',
+               ST_SetSRID(ST_GeomFromText('MULTIPOINT((' ||
+                   ((ST_XMax(box) - ST_XMin(box)) * 0.125) || ' ' || ((ST_YMax(box) - ST_YMin(box)) * 0.25) || '),(' ||
+                   ((ST_XMax(box) - ST_XMin(box)) * 0.75) || ' ' || ((ST_YMax(box) - ST_YMin(box)) * 0.875) || '))'), 3857)
+        UNION ALL
+        SELECT 3, 'line',
+               ST_SetSRID(ST_MakeLine(
+                   ST_Point((ST_XMax(box) - ST_XMin(box)) * 0.1, (ST_YMax(box) - ST_YMin(box)) * 0.2),
+                   ST_Point((ST_XMax(box) - ST_XMin(box)) * 0.9, (ST_YMax(box) - ST_YMin(box)) * 0.8)), 3857)
+        UNION ALL
+        SELECT 4, 'poly',
+               ST_SetSRID(ST_Difference(
+                   ST_MakeEnvelope((ST_XMax(box) - ST_XMin(box)) * 0.1, (ST_YMax(box) - ST_YMin(box)) * 0.1,
+                                   (ST_XMax(box) - ST_XMin(box)) * 0.9, (ST_YMax(box) - ST_YMin(box)) * 0.9, 3857),
+                   ST_MakeEnvelope((ST_XMax(box) - ST_XMin(box)) * 0.3, (ST_YMax(box) - ST_YMin(box)) * 0.3,
+                                   (ST_XMax(box) - ST_XMin(box)) * 0.7, (ST_YMax(box) - ST_YMin(box)) * 0.7, 3857)), 3857)
+        UNION ALL
+        SELECT 5, 'mpoly',
+               ST_SetSRID(ST_Collect(
+                   ST_MakeEnvelope((ST_XMax(box) - ST_XMin(box)) * 0.05, (ST_YMax(box) - ST_YMin(box)) * 0.05,
+                                   (ST_XMax(box) - ST_XMin(box)) * 0.25, (ST_YMax(box) - ST_YMin(box)) * 0.25, 3857),
+                   ST_MakeEnvelope((ST_XMax(box) - ST_XMin(box)) * 0.75, (ST_YMax(box) - ST_YMin(box)) * 0.75,
+                                   (ST_XMax(box) - ST_XMin(box)) * 0.95, (ST_YMax(box) - ST_YMin(box)) * 0.95, 3857)), 3857)
+        UNION ALL
+        SELECT 6, 'buf_pt',
+               ST_SetSRID(ST_Point((ST_XMax(box) - ST_XMin(box)) * 1.05, (ST_YMax(box) - ST_YMin(box)) * -0.05), 3857)
+    ) AS s
+), mvt_rows AS (
+    SELECT z, x, y, box, id, kind, map_geom,
+           ST_AsMVTGeom(map_geom, box, 4096, 512, true) AS tgeom
+    FROM features
+), encoded AS (
+    SELECT z, x, y, box,
+           ST_AsMVT(q, 'shapes', 4096, 'tgeom', 'id' ORDER BY id) AS tile
+    FROM (SELECT z, x, y, box, id, kind, tgeom FROM mvt_rows) AS q
+    GROUP BY z, x, y, box
+)
+SELECT 'zxy_roundtrip', e.z,
+       count(*) = 6,
+       bool_and(ST_SRID(d.geom) = 3857),
+       bool_and(ST_IsValid(d.geom)),
+       bool_and(ST_HausdorffDistance(d.geom, f.map_geom) <= (ST_XMax(e.box) - ST_XMin(e.box)) / 4096.0 * 1.5)
+FROM encoded e
+CROSS JOIN LATERAL ST_FromMVT(e.tile, e.z, e.x, e.y) AS d
+JOIN features f ON f.z = e.z AND f.id = d.feature_id
+GROUP BY e.z ORDER BY e.z;
+
+-- Custom bounds with SRID 4326, implicit box2d cast (SRID 0), and 5-arg custom root bounds.
+WITH env AS (
+    SELECT ST_MakeEnvelope(-10, 20, 30, 60, 4326) AS g4326,
+           'BOX(0 0,100 200)'::box2d AS b2d,
+           ST_TileEnvelope(2, 1, 1, ST_MakeEnvelope(-180, -90, 180, 90, 4326)) AS sub_env
+), t4326 AS (
+    SELECT ST_AsMVT(q, 'l4326', 4096, 'geom', 'id') AS data
+    FROM (SELECT 1 AS id, ST_AsMVTGeom(ST_SetSRID(ST_Point(10, 40), 4326), env.g4326, 4096) AS geom FROM env) AS q
+), tb2d AS (
+    SELECT ST_AsMVT(q, 'lb2d', 100, 'geom', 'id') AS data
+    FROM (SELECT 1 AS id, ST_AsMVTGeom(ST_Point(25, 150), env.b2d, 100) AS geom FROM env) AS q
+), t5arg AS (
+    SELECT ST_AsMVT(q, 'l5', 4096, 'geom', 'id') AS data
+    FROM (SELECT 1 AS id, ST_AsMVTGeom(ST_SetSRID(ST_Point(-45, 22.5), 4326), env.sub_env, 4096) AS geom FROM env) AS q
+)
+SELECT 'bounds_4326', ST_SRID(geom), round(ST_X(geom)::numeric, 2), round(ST_Y(geom)::numeric, 2)
+FROM t4326, env, ST_FromMVT(data, env.g4326)
+UNION ALL
+SELECT 'bounds_box2d', ST_SRID(geom), round(ST_X(geom)::numeric, 2), round(ST_Y(geom)::numeric, 2)
+FROM tb2d, env, ST_FromMVT(data, env.b2d)
+UNION ALL
+SELECT 'bounds_5arg', ST_SRID(geom), round(ST_X(geom)::numeric, 2), round(ST_Y(geom)::numeric, 2)
+FROM t5arg, ST_FromMVT(data, 2, 1, 1, ST_MakeEnvelope(-180, -90, 180, 90, 4326));
+
+-- Multi-layer mixed extents unproject each layer using its own extent.
+WITH env AS (
+    SELECT ST_MakeEnvelope(0, 0, 100, 100, 3857) AS bounds
+), multi AS (
+    SELECT (SELECT ST_AsMVT(q, 'hi', 4096, 'geom', 'id')
+            FROM (SELECT 1 AS id, ST_AsMVTGeom(ST_SetSRID(ST_Point(25, 75), 3857), env.bounds, 4096) AS geom FROM env) AS q) ||
+           (SELECT ST_AsMVT(q, 'lo', 256, 'geom', 'id')
+            FROM (SELECT 2 AS id, ST_AsMVTGeom(ST_SetSRID(ST_Point(25, 75), 3857), env.bounds, 256) AS geom FROM env) AS q) AS data
+)
+SELECT 'mixed_extents', layer, extent, ST_SRID(geom),
+       abs(ST_X(geom) - 25) < 0.5 AND abs(ST_Y(geom) - 75) < 0.5
+FROM multi, env, ST_FromMVT(data, env.bounds)
+ORDER BY layer;
+
+-- NULL arguments return 0 rows cleanly (or tile-space when bounds is NULL).
+WITH t AS (
+    SELECT ST_AsMVT(q, 'p', 4096, 'geom', 'id') AS data
+    FROM (SELECT 1 AS id, ST_Point(10, 20) AS geom) AS q
+)
+SELECT 'null_tile_bounds', count(*) FROM ST_FromMVT(NULL::bytea, 'BOX(0 0,10 10)'::box2d)
+UNION ALL
+SELECT 'null_tile_zxy', count(*) FROM ST_FromMVT(NULL::bytea, 0, 0, 0)
+UNION ALL
+SELECT 'null_z', count(*) FROM t, ST_FromMVT(data, NULL::integer, 0, 0)
+UNION ALL
+SELECT 'null_bounds_tile_space', count(*) FROM t, ST_FromMVT(data, NULL::geometry) WHERE ST_SRID(geom) = 0 AND ST_AsText(geom) = 'POINT(10 20)';
+
+-- Error paths for bounds, z/x/y, and invalid tiles.
+SELECT * FROM ST_FromMVT(decode('1a', 'hex'), 'POINT(0 0)'::geometry);
+SELECT * FROM ST_FromMVT(''::bytea, 'LINESTRING EMPTY'::geometry);
+SELECT * FROM ST_FromMVT(''::bytea, 'LINESTRING(0 0,10 0)'::geometry);
+SELECT * FROM ST_FromMVT(''::bytea, -1, 0, 0);
+SELECT * FROM ST_FromMVT(''::bytea, 2, 4, 0);
+SELECT * FROM ST_FromMVT(decode('1a', 'hex'), 0, 0, 0);

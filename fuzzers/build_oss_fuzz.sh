@@ -29,7 +29,6 @@ export CXXFLAGS="$CXXFLAGS -std=c++11"
 POSTGIS_OSS_FUZZ_CONFIGURE_FLAGS=(
     --enable-static
     --with-raster
-    --without-protobuf
     --enable-debug
 )
 

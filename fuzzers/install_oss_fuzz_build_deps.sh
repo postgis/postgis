@@ -18,6 +18,6 @@ apt-get update
 apt-get install -y --no-install-recommends \
     make autoconf automake libtool bison flex g++ postgresql-server-dev-all \
     libgeos-dev libproj-dev libxml2-dev pkg-config libjson-c-dev libgmp-dev \
-    libgdal-dev libc++-dev libc++abi-dev patchelf
+    libgdal-dev libprotobuf-c-dev protobuf-c-compiler libc++-dev libc++abi-dev patchelf
 
 rm -rf /var/lib/apt/lists/*

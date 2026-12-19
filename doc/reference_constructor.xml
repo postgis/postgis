@@ -1179,7 +1179,7 @@ POLYGON((-20037508.342789244 -20037508.342789244,-20037508.342789244 20037508.34
         </refsection>
         <refsection>
             <title>See Also</title>
-            <para><xref linkend="ST_MakeEnvelope"/></para>
+            <para><xref linkend="ST_MakeEnvelope"/>, <xref linkend="ST_FromMVT"/></para>
         </refsection>
     </refentry>
 

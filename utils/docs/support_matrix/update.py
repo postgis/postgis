@@ -234,6 +234,10 @@ SOURCE_GATE_CLASSIFICATION = {
         "optional",
         "Geobuf output is unavailable without protobuf-c.",
     ),
+    ("postgis/lwgeom_in_mvt.c", "HAVE_LIBPROTOBUF"): (
+        "optional",
+        "protobuf-c enables MVT input.",
+    ),
     ("postgis/lwgeom_out_mvt.c", "HAVE_LIBPROTOBUF"): (
         "optional",
         "protobuf-c enables MVT output; unavailable paths fail when it is absent.",

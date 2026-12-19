@@ -188,7 +188,48 @@ R2.a|396
 R2.b|396
 R2.c|387
 R2.d|396
+places|512|0|POINT(-2 3)|{"name": "one", "active": true, "elevation": -1.5}
+places|512|7|POINT(5 6)|{"name": "changed", "active": false, "elevation": 1.25}
+a|4096|5|t|t
+b|1024|5|t|t
+0
+0
+t|POINT(25 17)
+18446744073709551615|MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((11 11,20 11,20 20,11 20,11 11),(13 13,13 17,17 17,17 13,13 13)))
+{"bool": true, "text": "hello", "float": 1.25, "double": -0.125, "signed": -1, "zigzag": -2, "unsigned": 18446744073709551615}
+ERROR:  ST_FromMVT: invalid vector tile
+ERROR:  ST_FromMVT: invalid geometry command or count
+ERROR:  ST_FromMVT: expected a polygon ring ending in ClosePath
+ERROR:  ST_FromMVT: property index out of range
+t|t|POINT(16 20)
+c3a96372616e|1|POINT(1 2)|c3856c6573756e64
+c3a96372616e|2|POINT(3 4)|526f6d65
+line|1|t|t|{"label": "keep"}
+line|2|t|t|{"label": "after"}
+points|1|t|t|{"label": "keep"}
+points|2|t|t|{"label": "after"}
+ERROR:  ST_AsMVT: coordinate delta out of range
+ERROR:  invalid byte sequence for encoding "UTF8": 0x00
+ERROR:  invalid byte sequence for encoding "UTF8": 0x00
+ERROR:  invalid byte sequence for encoding "UTF8": 0x00
 tile-box|t
 tile-unclipped|t
 tile-multipoint|t
 tile-clipped-line|LINESTRING(0 9,5 8,10 4)|t|t
+zxy_roundtrip|0|t|t|t|t
+zxy_roundtrip|10|t|t|t|t
+bounds_4326|4326|10.00|40.00
+bounds_box2d|0|25.00|150.00
+bounds_5arg|4326|-45.00|22.50
+mixed_extents|hi|4096|3857|t
+mixed_extents|lo|256|3857|t
+null_tile_bounds|0
+null_tile_zxy|0
+null_z|0
+null_bounds_tile_space|1
+ERROR:  ST_FromMVT: bounds must be a non-empty geometry with positive width and height
+ERROR:  ST_FromMVT: bounds must be a non-empty geometry with positive width and height
+ERROR:  ST_FromMVT: bounds must be a non-empty geometry with positive width and height
+ERROR:  ST_TileEnvelope: Invalid tile zoom value, -1
+ERROR:  ST_TileEnvelope: Invalid tile x value, 4
+ERROR:  ST_FromMVT: invalid vector tile
