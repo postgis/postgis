@@ -10,6 +10,8 @@ These pages describe repeatable environments for building and testing PostGIS.
 
 * [Ubuntu setup](ubuntu.md) covers a local Ubuntu package-based environment.
 * [macOS setup](macos.md) covers the Homebrew-based GitHub Actions environment.
+* [macOS Woodie agent](macos-woodie.md) covers the physical-Mac Woodpecker
+  agent bootstrap.
 * [FreeBSD setup](freebsd.md) covers the FreeBSD VM GitHub Actions environment.
 * [Windows setup](windows.md) covers the current MSYS2 and Winnie MinGW build
   surfaces.
