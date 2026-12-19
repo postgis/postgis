@@ -48,6 +48,9 @@ test_pixtype_gdal_mapping(void)
 	CU_ASSERT_EQUAL(rt_util_gdal_datatype_to_pixtype(GDT_Float16), PT_16BF);
 	CU_ASSERT_EQUAL(rt_util_pixtype_to_gdal_datatype(PT_16BF), GDT_Float16);
 #endif
+	/* Verify odd-exponent mantissa carry into the binary16 exponent. */
+	CU_ASSERT_EQUAL(rt_util_float_to_float16(8191.0f), 0x7000);
+	CU_ASSERT_DOUBLE_EQUAL(rt_util_float16_to_float(rt_util_float_to_float16(8191.0f)), 8192.0, 0.0);
 }
 
 static void test_pixtype_alignment(void) {

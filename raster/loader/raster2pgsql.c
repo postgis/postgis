@@ -37,6 +37,7 @@
 #include "ogr_srs_api.h"
 #include <assert.h>
 #include <errno.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -154,6 +155,75 @@ raster_destroy(rt_raster raster)
 		rt_band_destroy(band);
 	}
 	rt_raster_destroy(raster);
+}
+
+/* Match -N against the precision of Float16/Float32 source samples when finite
+ * and in range; out-of-range finite -N values cannot match any source pixel. */
+static bool
+normalize_source_nodata(rt_pixtype pixtype, double *nodata)
+{
+	const double value = *nodata;
+	if (!isfinite(value))
+		return true;
+
+	if (pixtype == PT_16BF)
+	{
+		if (fabs(value) >= POSTGIS_RT_16F_MAX + 16.0)
+			return false;
+		*nodata = rt_util_float16_to_float(rt_util_float_to_float16((float)value));
+	}
+	else if (pixtype == PT_32BF)
+	{
+		const double overflow = (double)FLT_MAX + ldexp(0.5, FLT_MAX_EXP - FLT_MANT_DIG);
+		if (fabs(value) >= overflow)
+			return false;
+		*nodata = (float)fmin(fmax(value, -FLT_MAX), FLT_MAX);
+	}
+	return true;
+}
+
+/* Shift a valid sample by one representable step if clamping to the output
+ * type would make it collide with the output band's NoData sentinel. */
+static double
+avoid_nodata_collision(rt_pixtype type, double value, double nodata)
+{
+	if (type == PT_16BF)
+		value = rt_util_float16_to_float(rt_util_float_to_float16(rt_util_clamp_to_16F(value)));
+	if (!rt_pixtype_compare_clamped_values(type, value, nodata))
+		return value;
+	if (isnan(nodata))
+		return 0.0;
+
+	double minimum = rt_pixtype_get_min_value(type);
+	if (type != PT_16BF && type != PT_32BF && type != PT_64BF)
+		return nodata == minimum ? minimum + 1 : nodata - 1;
+
+	if (type == PT_32BF)
+		value = rt_util_clamp_to_32F(value);
+	bool up = value > nodata || (value == nodata && nodata <= minimum);
+	if (type == PT_16BF)
+	{
+		uint16_t bits = rt_util_float_to_float16((float)value);
+		do
+		{
+			if (!(bits & 0x7fff))
+				bits = up ? 1 : 0x8001;
+			else
+				bits += (bits & 0x8000) ? (up ? -1 : 1) : (up ? 1 : -1);
+			value = rt_util_float16_to_float(bits);
+		} while (FLT_EQ(value, nodata));
+		return value;
+	}
+
+	double dir = up ? INFINITY : -INFINITY;
+	double next = type == PT_32BF ? nextafterf((float)value, (float)dir) : nextafter(value, dir);
+	if (rt_pixtype_compare_clamped_values(type, next, nodata))
+	{
+		next = nodata + copysign(2 * FLT_EPSILON, dir);
+		if (rt_pixtype_compare_clamped_values(type, next, nodata))
+			next = type == PT_32BF ? nextafterf((float)next, (float)dir) : nextafter(next, dir);
+	}
+	return next;
 }
 
 static int
@@ -549,6 +619,11 @@ usage()
 	      "      than one band index, separate with comma (,). Ranges can be\n"
 	      "      defined by separating with dash (-). If unspecified, all bands\n"
 	      "      of raster will be extracted.\n"));
+	printf(
+	    _("  -B, --pixel-type <pixeltype> Pixel type to use for all output bands. If unspecified,\n"
+	      "      raster2pgsql uses each source band's pixel type. One of: 1BB, 2BUI,\n"
+	      "      4BUI, 8BSI, 8BUI, 16BSI, 16BUI, 16BF, 32BSI, 32BUI, 32BF, 64BF.\n"
+	      "      Cannot be used with -R.\n"));
 	printf(
 	    _("  -t, --tile-size <tile size> Cut raster into tiles to be inserted one per\n"
 	      "      table row. <tile size> is expressed as WIDTHxHEIGHT.\n"
@@ -1034,7 +1109,8 @@ init_warped_overview_bands(GDALDatasetH hdsOv,
 			   GDALWarpOptions *warp_options,
 			   const RASTERINFO *info,
 			   bool has_nodata,
-			   uint32_t band_count)
+			   uint32_t band_count,
+			   bool convert)
 {
 	uint32_t dst_idx = 0;
 
@@ -1067,7 +1143,7 @@ init_warped_overview_bands(GDALDatasetH hdsOv,
 
 		warp_options->panSrcBands[dst_idx] = (int)(i + 1);
 		warp_options->panDstBands[dst_idx] = dst_idx + 1;
-		if (GDALAddBand(hdsOv, info->gdalbandtype[i], NULL) != CE_None)
+		if (GDALAddBand(hdsOv, convert ? GDT_Float64 : info->gdalbandtype[i], NULL) != CE_None)
 		{
 			rterror(_("Could not add band to temporary VRT"));
 			return false;
@@ -1081,7 +1157,13 @@ init_warped_overview_bands(GDALDatasetH hdsOv,
 		if (has_nodata)
 		{
 			double nodata = info->nodataval[i];
-			if (!rt_util_clamp_nodata(info->bandtype[i], nodata, &nodata))
+			if (convert)
+			{
+				rt_pixtype src_type = rt_util_gdal_datatype_to_pixtype(info->gdalbandtype[i]);
+				if (src_type != PT_END)
+					normalize_source_nodata(src_type, &nodata);
+			}
+			else if (!rt_util_clamp_nodata(info->bandtype[i], nodata, &nodata))
 				return false;
 			GDALSetRasterNoDataValue(hbandOv, nodata);
 			warp_options->padfSrcNoDataReal[dst_idx] = nodata;
@@ -1170,7 +1252,8 @@ open_warped_overview(GDALDatasetH hdsSrc,
 		     const double dst_pixels[6],
 		     const int dim[2],
 		     bool has_nodata,
-		     uint32_t band_count)
+		     uint32_t band_count,
+		     bool convert)
 {
 	GDALDriverH vrt_driver = GDALGetDriverByName("VRT");
 	char *dst_options[] = {"SUBCLASS=VRTWarpedDataset", NULL};
@@ -1196,7 +1279,7 @@ open_warped_overview(GDALDatasetH hdsSrc,
 	warp_options->hDstDS = hdsOv;
 	warp_options->eResampleAlg = algorithm;
 
-	if (!init_warped_overview_bands(hdsOv, warp_options, info, has_nodata, band_count))
+	if (!init_warped_overview_bands(hdsOv, warp_options, info, has_nodata, band_count, convert))
 		return free_warped_overview_error(hdsOv, warp_options, NULL);
 
 	/* Resample the input grid, even when --warp has reprojected it.
@@ -1279,6 +1362,11 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 	}
 	if (config->target_aligned_pixels)
 		args = CSLAddString(args, "-tap");
+	if (config->pixtype != PT_END)
+	{
+		args = CSLAddString(args, "-ot");
+		args = CSLAddString(args, "Float64");
+	}
 	if (config->hasnodata)
 	{
 		stringbuffer_t values;
@@ -1292,10 +1380,20 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 			rt_pixtype pixtype = rt_util_gdal_datatype_to_pixtype(GDALGetRasterDataType(hband));
 			char number[32];
 
-			if (pixtype != PT_END)
+			if (config->pixtype != PT_END)
+			{
+				if (!has_nodata && pixtype != PT_END)
+					normalize_source_nodata(pixtype, &effective);
+			}
+			else if (pixtype != PT_END)
 				rt_util_clamp_nodata(pixtype, effective, &effective);
 			CPLsnprintf(number, sizeof(number), "%.17g", effective);
 			stringbuffer_aprintf(&values, "%s%s", band == 1 ? "" : " ", number);
+		}
+		if (config->pixtype != PT_END)
+		{
+			args = CSLAddString(args, "-srcnodata");
+			args = CSLAddString(args, stringbuffer_getstring(&values));
 		}
 		args = CSLAddString(args, "-dstnodata");
 		args = CSLAddString(args, stringbuffer_getstring(&values));
@@ -1320,7 +1418,8 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 		  const int dim[2],
 		  const double dst_offset[2],
 		  const double dst_size[2],
-		  bool use_source_overview)
+		  bool use_source_overview,
+		  bool convert)
 {
 	GDALDatasetH hdsOv = VRTCreate(dim[0], dim[1]);
 	if (!hdsOv)
@@ -1357,7 +1456,7 @@ open_overview_vrt(GDALDatasetH hdsSrc,
 			source_dim[1] = dim[1];
 		}
 
-		GDALAddBand(hdsOv, info->gdalbandtype[i], NULL);
+		GDALAddBand(hdsOv, convert ? GDT_Float64 : info->gdalbandtype[i], NULL);
 		hbandOv = (VRTSourcedRasterBandH)GDALGetRasterBand(hdsOv, i + 1);
 
 		if (info->hasnodata[i])
@@ -1405,6 +1504,7 @@ init_config(RTLOADERCFG *config)
 	memset(config->warp_resolution, 0, sizeof(config->warp_resolution));
 	config->nband = NULL;
 	config->nband_count = 0;
+	config->pixtype = PT_END;
 	memset(config->tile_size, 0, sizeof(int) * 2);
 	config->tile_origin_set = false;
 	memset(config->tile_origin, 0, sizeof(double) * 2);
@@ -1733,29 +1833,64 @@ write_copy_rows(const char *schema,
 	return success;
 }
 
+/* SQL ST_Transform uses GDAL MEM, which widens sub-byte and (on older GDAL) 8BSI bands. */
+static const char *
+reprojection_identity_range(rt_pixtype pixtype)
+{
+	switch (pixtype)
+	{
+	case PT_1BB:
+	case PT_2BUI:
+	case PT_4BUI:
+		return "0-255:0-255";
+	case PT_8BSI:
+		return "[-128-127]:[-128-127]";
+	default:
+		return NULL;
+	}
+}
+
 static bool
 write_insert_rows(const char *schema,
 		  const char *table,
 		  const char *columns,
 		  const char *values,
 		  int out_srid,
+		  rt_pixtype pixtype,
 		  STRINGBUFFER *tileset,
 		  STRINGBUFFER *buffer)
 {
+	const char *identity_range = out_srid == SRID_UNKNOWN ? NULL : reprojection_identity_range(pixtype);
+
 	for (uint32_t x = 0; x < tileset->length; x++)
 	{
 		const char *tile = tileset->line[x];
-		char *sql =
-		    out_srid != SRID_UNKNOWN
-			? rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
-						 schema,
-						 table,
-						 columns,
-						 tile,
-						 out_srid,
-						 values)
-			: rtloader_alloc_sprintf(
-			      "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
+		char *sql;
+		if (identity_range)
+			sql = rtloader_alloc_sprintf(
+			    "INSERT INTO %s%s (%s) VALUES ((SELECT ST_Reclass(rast, VARIADIC ARRAY("
+			    "SELECT ROW(bandnum, '%s', '%s', nodatavalue)::reclassarg "
+			    "FROM ST_BandMetaData(rast, ARRAY[]::integer[]) ORDER BY bandnum)) "
+			    "FROM (SELECT ST_Transform('%s'::raster, %d) AS rast) AS warped)%s);",
+			    schema,
+			    table,
+			    columns,
+			    identity_range,
+			    rt_pixtype_name(pixtype),
+			    tile,
+			    out_srid,
+			    values);
+		else if (out_srid != SRID_UNKNOWN)
+			sql = rtloader_alloc_sprintf("INSERT INTO %s%s (%s) VALUES (ST_Transform('%s'::raster, %d)%s);",
+						     schema,
+						     table,
+						     columns,
+						     tile,
+						     out_srid,
+						     values);
+		else
+			sql = rtloader_alloc_sprintf(
+			    "INSERT INTO %s%s (%s) VALUES ('%s'::raster%s);", schema, table, columns, tile, values);
 
 		if (!sql || !append_sql_to_buffer(buffer, sql))
 		{
@@ -1807,8 +1942,10 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 	if (columns && (!filename || fields))
 	{
 		const char *values = fields ? fields : id;
-		success = copy ? write_copy_rows(schema, table, columns, values, tileset, buffer, &error)
-			       : write_insert_rows(schema, table, columns, values, out_srid, tileset, buffer);
+		success =
+		    copy
+			? write_copy_rows(schema, table, columns, values, tileset, buffer, &error)
+			: write_insert_rows(schema, table, columns, values, out_srid, config->pixtype, tileset, buffer);
 	}
 
 	if (!success && (!error || error[0]))
@@ -2349,52 +2486,55 @@ read_raster_tile(GDALDatasetH source,
 		 const int dst_offset[2],
 		 const int src_size[2],
 		 const int *band_map,
+		 bool convert,
 		 double gt[6])
 {
 	rt_raster rast = rt_raster_new(size[0], size[1]);
 	int nodata_band = 1;
 	int data_band = 1;
+	double *row_buf = NULL;
 	if (!rast)
 		return NULL;
 
 	rt_raster_set_geotransform_matrix(rast, gt);
 	rt_raster_set_srid(rast, info->srid);
 
-	for (uint32_t i = 0; i < info->nband_count; i++)
+	if (convert && src_size[0] > 0 && src_size[1] > 0)
 	{
-		GDALDataType type = info->gdalbandtype[i];
-		double nodata = info->nodataval[i];
-		int index = rt_raster_generate_new_band(rast, info->bandtype[i], 0, info->hasnodata[i], nodata, i);
-		if (index < 0)
+		row_buf = rtalloc(rt_util_size_from_signed(src_size[0]) * sizeof(*row_buf));
+		if (!row_buf)
 		{
 			raster_destroy(rast);
 			return NULL;
 		}
-		rt_band band = rt_raster_get_band(rast, index);
-		uint8_t *data = rt_band_get_data(band);
-		int pixel_bytes = GDALGetDataTypeSizeBytes(type);
-		int line_bytes = size[0] * pixel_bytes;
+	}
 
-		/* Fill in the target type to preserve small nonzero Float64 nodata values.
-		 * RasterIO below overwrites only the intersection with the source. */
-		if (info->hasnodata[i] && (src_size[0] != size[0] || src_size[1] != size[1]))
+	for (uint32_t i = 0; i < info->nband_count; i++)
+	{
+		GDALDataType type = info->gdalbandtype[i];
+		double nodata = info->nodataval[i];
+		bool hasnodata = info->hasnodata[i];
+		int index;
+		if (convert)
+			index = hasnodata ? rt_raster_generate_nodata_band(rast, info->bandtype[i], nodata, i)
+					  : rt_raster_generate_new_band(rast, info->bandtype[i], 0, false, 0, i);
+		else
+			index = rt_raster_generate_new_band(rast, info->bandtype[i], 0, hasnodata, nodata, i);
+		if (index < 0)
 		{
-			for (uint32_t row = 0; row < (uint32_t)size[1]; row++)
-				GDALCopyWords(&nodata,
-					      GDT_Float64,
-					      0,
-					      data + (size_t)row * line_bytes,
-					      type,
-					      pixel_bytes,
-					      size[0]);
+			if (row_buf)
+				rtdealloc(row_buf);
+			raster_destroy(rast);
+			return NULL;
 		}
+		rt_band band = rt_raster_get_band(rast, index);
 
 		GDALDatasetH band_source = source;
 		int band_number = band_map ? band_map[i] : (int)i + 1;
 		/* Mixed overview bands are warped in two independent NODATA groups. */
 		if (data_source)
 		{
-			if (info->hasnodata[i])
+			if (hasnodata)
 				band_number = nodata_band++;
 			else
 			{
@@ -2403,27 +2543,105 @@ read_raster_tile(GDALDatasetH source,
 			}
 		}
 		GDALRasterBandH gdal_band = GDALGetRasterBand(band_source, band_number);
-		if (GDALRasterIO(gdal_band,
-				 GF_Read,
-				 origin[0] + dst_offset[0],
-				 origin[1] + dst_offset[1],
-				 src_size[0],
-				 src_size[1],
-				 data + (size_t)dst_offset[1] * line_bytes + dst_offset[0] * pixel_bytes,
-				 src_size[0],
-				 src_size[1],
-				 type,
-				 pixel_bytes,
-				 line_bytes) != CE_None)
+
+		if (convert)
 		{
-			raster_destroy(rast);
-			return NULL;
+			rt_pixtype src_type = rt_util_gdal_datatype_to_pixtype(type);
+			double src_nodata = nodata;
+			double dst_nodata = 0.0;
+			if (src_type == PT_END)
+			{
+				rterror(_("Unsupported source pixel type in band %u"), i + 1);
+				rtdealloc(row_buf);
+				raster_destroy(rast);
+				return NULL;
+			}
+			bool match_nodata = hasnodata && normalize_source_nodata(src_type, &src_nodata);
+			if (hasnodata && !rt_band_get_nodata(band, &dst_nodata))
+			{
+				rtdealloc(row_buf);
+				raster_destroy(rast);
+				return NULL;
+			}
+			for (int y = 0; y < src_size[1] && row_buf; y++)
+			{
+				if (GDALRasterIO(gdal_band,
+						 GF_Read,
+						 origin[0] + dst_offset[0],
+						 origin[1] + dst_offset[1] + y,
+						 src_size[0],
+						 1,
+						 row_buf,
+						 src_size[0],
+						 1,
+						 GDT_Float64,
+						 0,
+						 0) != CE_None)
+				{
+					rtdealloc(row_buf);
+					raster_destroy(rast);
+					return NULL;
+				}
+				for (int x = 0; x < src_size[0]; x++)
+				{
+					double val = row_buf[x];
+					if (match_nodata && (val == src_nodata || (isnan(val) && isnan(src_nodata))))
+						continue;
+					if (hasnodata)
+						val = avoid_nodata_collision(info->bandtype[i], val, dst_nodata);
+					if (!rt_band_set_pixel(band, dst_offset[0] + x, dst_offset[1] + y, val, NULL))
+					{
+						rtdealloc(row_buf);
+						raster_destroy(rast);
+						return NULL;
+					}
+				}
+			}
+		}
+		else
+		{
+			uint8_t *data = rt_band_get_data(band);
+			int pixel_bytes = GDALGetDataTypeSizeBytes(type);
+			int line_bytes = size[0] * pixel_bytes;
+
+			/* Fill in the target type to preserve small nonzero Float64 nodata values.
+			 * RasterIO below overwrites only the intersection with the source. */
+			if (hasnodata && (src_size[0] != size[0] || src_size[1] != size[1]))
+			{
+				for (uint32_t row = 0; row < (uint32_t)size[1]; row++)
+					GDALCopyWords(&nodata,
+						      GDT_Float64,
+						      0,
+						      data + (size_t)row * line_bytes,
+						      type,
+						      pixel_bytes,
+						      size[0]);
+			}
+
+			if (GDALRasterIO(gdal_band,
+					 GF_Read,
+					 origin[0] + dst_offset[0],
+					 origin[1] + dst_offset[1],
+					 src_size[0],
+					 src_size[1],
+					 data + (size_t)dst_offset[1] * line_bytes + dst_offset[0] * pixel_bytes,
+					 src_size[0],
+					 src_size[1],
+					 type,
+					 pixel_bytes,
+					 line_bytes) != CE_None)
+			{
+				raster_destroy(rast);
+				return NULL;
+			}
 		}
 
 		/* The initial fill value says nothing about the pixels just read. */
-		if (info->hasnodata[i])
+		if (hasnodata)
 			rt_band_set_isnodata_flag(band, 0);
 	}
+	if (row_buf)
+		rtdealloc(row_buf);
 	return rast;
 }
 
@@ -2657,13 +2875,15 @@ build_overview(int idx,
 		dst_size[axis] = dimOv[axis] - dst_offset[axis];
 	}
 
+	const bool convert = config->pixtype != PT_END;
 #if GDAL_VERSION_NUM >= 3050000
 	if (nearest)
 	{
 		/* Reuse a matching source overview only if its grid was not shifted. */
 		bool use_source_overview =
 		    dst_offset[0] == 0 && dst_offset[1] == 0 && source_has_matching_overviews(hdsSrc, info, dimOv);
-		hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview);
+		hdsOv =
+		    open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview, convert);
 	}
 	else
 	{
@@ -2687,7 +2907,8 @@ build_overview(int idx,
 					     dst_pixels,
 					     dimOv,
 					     nodata_count > 0,
-					     first_count);
+					     first_count,
+					     convert);
 		if (hdsOv && first_count < info->nband_count)
 		{
 			hdsDataOv = open_warped_overview(hdsPlainSrc,
@@ -2697,7 +2918,8 @@ build_overview(int idx,
 							 dst_pixels,
 							 dimOv,
 							 false,
-							 info->nband_count - first_count);
+							 info->nband_count - first_count,
+							 convert);
 			if (!hdsDataOv)
 				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, NULL);
 		}
@@ -2706,7 +2928,7 @@ build_overview(int idx,
 	/* Reuse a matching source overview only if its grid was not shifted. */
 	bool use_source_overview =
 	    dst_offset[0] == 0 && dst_offset[1] == 0 && source_has_matching_overviews(hdsSrc, info, dimOv);
-	hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview);
+	hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview, convert);
 #endif
 	if (!hdsOv)
 		return close_overview_datasets(hdsSrc, hdsPlainSrc, NULL, NULL);
@@ -2759,7 +2981,7 @@ build_overview(int idx,
 			GDALApplyGeoTransform(gtOv, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
 			rast = read_raster_tile(
-			    hdsOv, hdsDataOv, info, _tile_size, tile_origin, src_offset, src_size, NULL, gt);
+			    hdsOv, hdsDataOv, info, _tile_size, tile_origin, src_offset, src_size, NULL, convert, gt);
 			if (rast == NULL)
 			{
 				rterror(_("Could not read overview tile"));
@@ -3010,7 +3232,8 @@ convert_raster(int idx,
 		GDALGetBlockSize(hbandSrc, &naturalx, &naturaly);
 
 		/* convert data type to that of postgis raster */
-		info->bandtype[i] = rt_util_gdal_datatype_to_pixtype(info->gdalbandtype[i]);
+		info->bandtype[i] = config->pixtype == PT_END ? rt_util_gdal_datatype_to_pixtype(info->gdalbandtype[i])
+							      : config->pixtype;
 
 		/* hasnodata and nodataval */
 		int hasnodata;
@@ -3216,8 +3439,16 @@ convert_raster(int idx,
 				/* compute tile's upper-left corner */
 				GDALApplyGeoTransform(info->gt, tile_origin[0], tile_origin[1], &(gt[0]), &(gt[3]));
 
-				rast = read_raster_tile(
-				    hdsSrc, NULL, info, _tile_size, tile_origin, src_offset, src_size, info->nband, gt);
+				rast = read_raster_tile(hdsSrc,
+							NULL,
+							info,
+							_tile_size,
+							tile_origin,
+							src_offset,
+							src_size,
+							info->nband,
+							config->pixtype != PT_END,
+							gt);
 
 				if (!rast)
 				{
@@ -3854,6 +4085,22 @@ main(int argc, char **argv)
 				}
 			}
 		}
+		/* output pixel type */
+		else if (option_matches(argv[argit], "-B", "--pixel-type"))
+		{
+			optarg = option_value(argc, argv, &argit, "--pixel-type");
+			if (!optarg || !*optarg)
+			{
+				rterror(_("-B/--pixel-type requires a value"));
+				exit_config_error(config);
+			}
+			config->pixtype = rt_pixtype_index_from_name(optarg);
+			if (config->pixtype == PT_END)
+			{
+				rterror(_("Invalid pixel type: %s"), optarg);
+				exit_config_error(config);
+			}
+		}
 		/* tile size */
 		else if (option_matches(argv[argit], "-t", "--tile-size") &&
 			 (optarg = option_value(argc, argv, &argit, "--tile-size")) != NULL)
@@ -4352,6 +4599,12 @@ main(int argc, char **argv)
 
 	if (!apply_action_presets(config))
 	{
+		exit_config_error(config);
+	}
+
+	if (config->outdb && config->pixtype != PT_END)
+	{
+		rterror(_("Invalid argument combination - cannot use -B with -R"));
 		exit_config_error(config);
 	}
 

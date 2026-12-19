@@ -154,6 +154,7 @@ RASTER_TEST_BUGS = \
 
 RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Basic \
+	$(top_srcdir)/raster/test/regress/loader/PixelTypes \
 	$(top_srcdir)/raster/test/regress/loader/BasicNoTransaction \
 	$(top_srcdir)/raster/test/regress/loader/AppendBand \
 	$(top_srcdir)/raster/test/regress/loader/Projected \

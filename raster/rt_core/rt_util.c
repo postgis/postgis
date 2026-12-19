@@ -176,7 +176,7 @@ rt_util_float_to_float16(float value)
 	if (exponent >= 31)
 		return (uint16_t)(sign | 0x7c00U | (mantissa ? 0x200U : 0));
 
-	return (uint16_t)(sign | ((uint32_t)exponent << 10) | ((mantissa + 0x1000U) >> 13));
+	return (uint16_t)(sign | (((uint32_t)exponent << 10) + ((mantissa + 0x1000U) >> 13)));
 }
 
 float
