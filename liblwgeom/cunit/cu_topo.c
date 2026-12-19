@@ -3191,6 +3191,71 @@ test_lwt_AddEdge_preinsert_split_and_cw_island(void)
 	me_ctx_free(&ctx);
 }
 
+static void
+test_lwt_AddLine_3d_split_preserves_edge_z(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+	LWLINE *l1, *l2;
+	LWPOINT *pt2d;
+	LWT_ELEMID *ids;
+	LWT_ELEMID nid;
+	int nedges = 0;
+
+	/* 1. Large-coordinate endpoint snap within automatic tolerance (-1) on a sloping edge */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	topo.hasZ = 1;
+	l1 = (LWLINE *)lwgeom_from_text("LINESTRING Z (100000000 0 10, 100000010 0.0000001 20)");
+	l2 = (LWLINE *)lwgeom_from_text("LINESTRING Z (100000005 0 99, 100000005 -5 99)");
+	ids = lwt_AddLine(&topo, l1, -1.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	lwfree(ids);
+	ids = lwt_AddLine(&topo, l2, -1.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	lwfree(ids);
+	CU_ASSERT_EQUAL_FATAL(ctx.nnodes, 4);
+	CU_ASSERT_EQUAL_FATAL(ctx.nedges, 3);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_z(ctx.nodes[2].geom), 15.0, 1e-12);
+	for (int i = 0; i < ctx.nedges; i++)
+	{
+		POINT4D ep;
+		LWT_ISO_NODE *sn = NULL, *en = NULL;
+		for (int j = 0; j < ctx.nnodes; j++)
+		{
+			if (ctx.nodes[j].node_id == ctx.edges[i].start_node)
+				sn = &ctx.nodes[j];
+			if (ctx.nodes[j].node_id == ctx.edges[i].end_node)
+				en = &ctx.nodes[j];
+		}
+		CU_ASSERT_PTR_NOT_NULL_FATAL(sn);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(en);
+		getPoint4d_p(ctx.edges[i].geom->points, 0, &ep);
+		CU_ASSERT_DOUBLE_EQUAL(ep.z, lwpoint_get_z(sn->geom), 1e-12);
+		getPoint4d_p(ctx.edges[i].geom->points, ctx.edges[i].geom->points->npoints - 1, &ep);
+		CU_ASSERT_DOUBLE_EQUAL(ep.z, lwpoint_get_z(en->geom), 1e-12);
+	}
+	lwline_free(l1);
+	lwline_free(l2);
+	me_ctx_free(&ctx);
+
+	/* 2. 2D point splitting a 3D edge keeps interpolated Z (never NaN) */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	topo.hasZ = 1;
+	l1 = (LWLINE *)lwgeom_from_text("LINESTRING Z (0 0 10, 10 0 20)");
+	ids = lwt_AddLine(&topo, l1, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	lwfree(ids);
+	pt2d = (LWPOINT *)lwgeom_from_text("POINT(5 0.002)");
+	nid = lwt_AddPoint(&topo, pt2d, 0.01);
+	CU_ASSERT_TRUE(nid > 0);
+	CU_ASSERT_EQUAL_FATAL(ctx.nnodes, 3);
+	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_z(ctx.nodes[2].geom), 15.0, 1e-12);
+	lwpoint_free(pt2d);
+	lwline_free(l1);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -3219,4 +3284,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddPoint_nearest_tie_and_boundary);
 	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_dangling_ring_dedup);
 	PG_ADD_TEST(suite, test_lwt_AddEdge_preinsert_split_and_cw_island);
+	PG_ADD_TEST(suite, test_lwt_AddLine_3d_split_preserves_edge_z);
 }

@@ -2734,8 +2734,8 @@ Existing edges and faces may be split by the line.  New nodes and faces may be a
                 </para>
 
                 <para>
-In a topology with Z, crossings are determined in XY. A new node on an
-existing edge takes its Z from that edge, interpolated at the crossing.
+In a topology with Z, crossings and snaps are determined in XY. A new node on an
+existing edge takes its Z from that edge, interpolated at the crossing or snap.
 The incoming line uses that Z at the node. This preserves the shape of
 the stored edge, so loading the lines in reverse order can give a different
 elevation at the crossing.
