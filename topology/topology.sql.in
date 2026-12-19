@@ -397,6 +397,35 @@ CREATE DOMAIN topology.TopoElementArray AS bigint[][]
     AND pg_catalog.array_upper(VALUE, 3) IS NULL
   );
 
+--{
+-- _NormalizeTopoElementArray(TopoElementArray)
+--
+-- Normalize a single-element 1-D TopoElementArray (such as from casting a
+-- TopoElement to TopoElementArray) into a 2-D {{id,type}} TopoElementArray.
+-- Empty and 2-D arrays are returned unchanged; malformed 1-D arrays raise.
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._NormalizeTopoElementArray(tg_objs topology.TopoElementArray)
+  RETURNS topology.TopoElementArray
+AS
+$$
+DECLARE
+  i integer;
+BEGIN
+  IF pg_catalog.array_ndims(tg_objs) = 1 THEN
+    IF pg_catalog.array_length(tg_objs, 1) != 2 THEN
+      RAISE EXCEPTION 'Invalid TopoElementArray element: expected 2 values, got %',
+        pg_catalog.array_length(tg_objs, 1);
+    END IF;
+    i := pg_catalog.array_lower(tg_objs, 1);
+    RETURN ARRAY[ARRAY[tg_objs[i], tg_objs[i + 1]]]::topology.TopoElementArray;
+  END IF;
+  RETURN tg_objs;
+END
+$$
+LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE COST 1;
+--} _NormalizeTopoElementArray(TopoElementArray)
+
 
 --{ RelationTrigger()
 --
@@ -853,14 +882,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid Topogeo ID % (must be > 0)', tg_id;
   END IF;
 
-  IF pg_catalog.array_ndims(tg_objs) = 1 THEN
-    i = pg_catalog.array_lower(tg_objs, 1);
-    IF pg_catalog.array_length(tg_objs, 1) != 2 THEN
-      RAISE EXCEPTION 'Invalid TopoElementArray element: expected 2 values, got %',
-        pg_catalog.array_length(tg_objs, 1);
-    END IF;
-    tg_objs := ARRAY[ARRAY[tg_objs[i], tg_objs[i + 1]]]::topology.TopoElementArray;
-  END IF;
+  tg_objs := topology._NormalizeTopoElementArray(tg_objs);
 
   IF tg_type < 1 OR tg_type > 4 THEN
     RAISE EXCEPTION 'Invalid TopoGeometry type % (must be in the range 1..4)', tg_type;
