@@ -77,6 +77,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1524, #853, [topology] Add topology.Envelope(TopoGeometry) for fast
+          bounding box computation from topology primitives without geometry
+          conversion (requested by Sandro Santilli; implemented by Darafei
+          Praliaskouski)
  - #1467, GT-598, GH-1050, Convert simple 2D geometry columns to typmod on
           opt-in restore. The typmod assigns the column SRID to SRID 0 inputs
           (reported by Regina Obe; fixed by Darafei Praliaskouski)

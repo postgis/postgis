@@ -1,0 +1,62 @@
+traffic_signs|N1N2N3|SRID=4326;POLYGON((8 30,8 35,25 35,25 30,8 30))|t|t
+traffic_signs|N1N6N14|SRID=4326;POLYGON((8 14,8 33,57 33,57 14,8 14))|t|t
+traffic_signs|N3N4|SRID=4326;POLYGON((20 35,20 37,25 37,25 35,20 35))|t|t
+traffic_signs|N4|SRID=4326;POINT(20 37)|t|t
+traffic_signs|S1|SRID=4326;POINT(21 14)|t|t
+traffic_signs|S2|SRID=4326;POINT(35 14)|t|t
+traffic_signs|S3|SRID=4326;POINT(57 33)|t|t
+traffic_signs|S4|SRID=4326;POINT(20 37)|t|t
+city_streets|E20E19|SRID=4326;LINESTRING(21 6,21 22)|t|t
+city_streets|E25|SRID=4326;LINESTRING(9 35,13 35)|t|t
+city_streets|E7E8|SRID=4326;LINESTRING(21 22,47 22)|t|t
+city_streets|R1|SRID=4326;LINESTRING(9 14,35 14)|t|t
+city_streets|R1a|SRID=4326;LINESTRING(9 14,35 14)|t|t
+city_streets|R2|SRID=4326;POLYGON((36 28,36 42,62 42,62 28,36 28))|t|t
+city_streets|R3|SRID=4326;LINESTRING(9 35,13 35)|t|t
+city_streets|R4|SRID=4326;LINESTRING(25 30,25 35)|t|t
+land_parcels|F1|SRID=4326;POLYGON((3 30,3 38,16 38,16 30,3 30))|t|t
+land_parcels|F3|SRID=4326;POLYGON((9 14,9 22,21 22,21 14,9 14))|t|t
+land_parcels|F3F4|SRID=4326;POLYGON((9 14,9 22,35 22,35 14,9 14))|t|t
+land_parcels|F6|SRID=4326;POLYGON((9 6,9 14,21 14,21 6,9 6))|t|t
+land_parcels|P1|SRID=4326;POLYGON((9 6,9 22,21 22,21 6,9 6))|t|t
+land_parcels|P2|SRID=4326;POLYGON((21 6,21 22,35 22,35 6,21 6))|t|t
+land_parcels|P3|SRID=4326;POLYGON((35 6,35 22,47 22,47 6,35 6))|t|t
+land_parcels|P4|SRID=4326;POLYGON((17 30,17 40,31 40,31 30,17 30))|t|t
+land_parcels|P5|SRID=4326;POLYGON((3 30,3 38,16 38,16 30,3 30))|t|t
+big_signs|S1S2|SRID=4326;LINESTRING(21 14,35 14)|t|t
+big_streets|R1R2|SRID=4326;POLYGON((9 14,9 42,62 42,62 14,9 14))|t|t
+big_streets|R4|SRID=4326;LINESTRING(25 30,25 35)|t|t
+big_parcels|F3F6|SRID=4326;POLYGON((9 6,9 22,21 22,21 6,9 6))|t|t
+big_parcels|P1P2|SRID=4326;POLYGON((9 6,9 22,35 22,35 6,9 6))|t|t
+big_parcels|P3P4|SRID=4326;POLYGON((17 6,17 40,47 40,47 6,17 6))|t|t
+mixed_coll|SRID=4326;POLYGON((3 22,3 38,57 38,57 22,3 22))|t|t
+huge_parcels|SRID=4326;POLYGON((9 6,9 40,47 40,47 6,9 6))|t|t
+null_tg|t
+empty_puntal|SRID=4326;GEOMETRYCOLLECTION EMPTY|t
+empty_lineal|SRID=4326;GEOMETRYCOLLECTION EMPTY
+empty_areal|SRID=4326;GEOMETRYCOLLECTION EMPTY
+empty_coll|SRID=4326;GEOMETRYCOLLECTION EMPTY
+empty_hier|SRID=4326;GEOMETRYCOLLECTION EMPTY
+null_mbr_parcel|t
+null_mbr_coll|t
+null_mbr_hier2|t
+null_mbr_edgeless|SRID=4326;GEOMETRYCOLLECTION EMPTY
+t
+copy_huge_parcels|SRID=4326;POLYGON((9 6,9 40,47 40,47 6,9 6))
+Topology 'city_copy' dropped
+t
+t
+t
+same_stmt_pt|SRID=3857;POINT(0.1 0.2)|ST_Point
+returning_line|SRID=3857;LINESTRING(0.1 0.2,0.1 5.3)|ST_LineString
+same_stmt_add_elem|SRID=3857;POINT(0.1 0.2)
+t
+empty_search_path|t
+t
+shadow_not_called|t
+WARNING:  err_null_topo:t
+WARNING:  err_bad_topo:t
+WARNING:  err_bad_layer:t
+WARNING:  err_bad_type:t
+Topology 'env_prec' dropped
+Topology 'city_data' dropped
