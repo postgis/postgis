@@ -7,5 +7,76 @@
 
 <xsl:import href="@@XSLBASE@@/xhtml5/chunk.xsl"/>
 <xsl:include href="@@ABS_SRCDIR@@/xsl/postgis-html-block-labels.xsl"/>
+<xsl:param name="postgis_version"/>
+
+<xsl:template name="user.head.content">
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+</xsl:template>
+
+<xsl:template name="user.header.content">
+  <xsl:variable name="id">
+    <xsl:choose>
+      <xsl:when test="self::d:book">index</xsl:when>
+      <xsl:otherwise><xsl:value-of select="@xml:id"/></xsl:otherwise>
+    </xsl:choose>
+  </xsl:variable>
+  <xsl:variable name="index" select="document('manual-pages.xsl.xml')/pages"/>
+  <xsl:variable name="pages" select="$index/page"/>
+  <xsl:variable name="page" select="$pages[@id=$id]"/>
+  <xsl:variable name="chapter" select="ancestor::d:chapter/@xml:id"/>
+  <xsl:variable name="query" select="$page/@query | $pages[not($page/@query) and @id=$chapter]/@query"/>
+  <xsl:variable name="labels" select="document('xsl-config.xml')/config/manual_navigation/label"/>
+  <xsl:variable name="languages" select="$index/languages/language"/>
+  <xsl:variable name="tag" select="/d:book/@xml:lang"/>
+  <xsl:variable name="current" select="$languages[@tag=$tag or (not($tag) and @tag='en')]"/>
+  <xsl:variable name="weblate" select="$current/@weblate"/>
+  <xsl:if test="$current">
+    <nav class="manual-nav" data-directory="{$current/@dir}">
+      <details>
+        <summary>
+          <xsl:value-of select="$labels[@role='language']/para"/><xsl:text> · </xsl:text>
+          <span class="manual-current" lang="{$current/@tag}"><xsl:value-of select="$current"/></span>
+        </summary>
+        <div>
+          <xsl:for-each select="$languages">
+            <!-- A versioned fallback also works on the /docs/Foo.html alias. -->
+            <a href="https://postgis.net/docs/manual-{$postgis_version}/{@dir}/{$id}.html" hreflang="{@tag}" lang="{@tag}">
+              <xsl:if test="@dir=$current/@dir"><xsl:attribute name="aria-current">page</xsl:attribute></xsl:if>
+              <xsl:value-of select="."/>
+            </a>
+          </xsl:for-each>
+        </div>
+      </details>
+      <a class="manual-translate">
+        <xsl:attribute name="href">
+          <xsl:text>https://weblate.osgeo.org/</xsl:text>
+          <xsl:choose>
+            <xsl:when test="not($query)">
+              <xsl:text>projects/postgis/postgis-manual/</xsl:text>
+              <xsl:if test="$weblate!='en'"><xsl:value-of select="$weblate"/>/</xsl:if>
+            </xsl:when>
+            <xsl:when test="$weblate='en'">search/postgis/postgis-manual/?q=<xsl:value-of select="$query"/></xsl:when>
+            <xsl:otherwise>translate/postgis/postgis-manual/<xsl:value-of select="$weblate"/>/?q=<xsl:value-of select="$query"/></xsl:otherwise>
+          </xsl:choose>
+        </xsl:attribute>
+        <xsl:choose>
+          <xsl:when test="not($query)"><xsl:value-of select="$labels[@role='manual']/para"/></xsl:when>
+          <xsl:when test="$page/@section or not($page/@query)"><xsl:value-of select="$labels[@role='section']/para"/></xsl:when>
+          <xsl:otherwise><xsl:value-of select="$labels[@role='translate']/para"/></xsl:otherwise>
+        </xsl:choose>
+      </a>
+      <xsl:if test="$page">
+        <span>
+          <a href="https://gitea.osgeo.org/postgis/postgis/_edit/master/doc/{$page/@file}">
+            <xsl:value-of select="$labels[@role='edit']/para"/>
+          </a>
+          <xsl:text> · </xsl:text>
+          <a href="https://gitea.osgeo.org/postgis/postgis/src/branch/master/doc/{$page/@file}#L{$page/@line}"
+             title="{$labels[@role='source']/para} · {$page/@file}:{$page/@line}">L<xsl:value-of select="$page/@line"/></a>
+        </span>
+      </xsl:if>
+    </nav>
+  </xsl:if>
+</xsl:template>
 
 </xsl:stylesheet>

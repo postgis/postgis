@@ -1585,10 +1585,99 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Manual navigation
+  // ---------------------------------------------------------------------------
+
+  function preferredLanguage(links, languages) {
+    var previous;
+    for (var i = 0; i < languages.length; i += 1) {
+      var tag = languages[i].toLowerCase();
+      // Browsers may insert a bare language after a regional preference.
+      // Do not use that fallback to suggest a different writing system.
+      if (tag === previous) continue;
+      var exact = links.find(function (link) { return link.hreflang.toLowerCase() === tag; });
+      if (exact) return exact;
+      if (typeof Intl === 'undefined' || !Intl.Locale) continue;
+      try {
+        var wanted = new Intl.Locale(tag).maximize();
+        previous = wanted.language;
+        var matches = links.filter(function (link) {
+          var available = new Intl.Locale(link.hreflang).maximize();
+          return available.language === wanted.language && available.script === wanted.script;
+        });
+        var regional = matches.find(function (link) {
+          return new Intl.Locale(link.hreflang).maximize().region === wanted.region;
+        });
+        if (regional || matches.length) return regional || matches[0];
+      } catch (error) {
+        // Ignore an unsupported locale and try the next browser preference.
+      }
+    }
+    return null;
+  }
+
+  function localizeLanguageLabels(elements) {
+    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return;
+    elements.forEach(function (element) {
+      var tag = element.getAttribute('lang');
+      try {
+        var name = new Intl.DisplayNames([tag], { type: 'language', fallback: 'none' }).of(tag);
+        if (name) element.textContent = name;
+      } catch (error) {
+        // Preserve the generated label for unsupported or invalid tags.
+      }
+    });
+  }
+
+  function languagePath(pathname, current, target) {
+    // The download includes English chunks but only single-file translations.
+    // Keep the versioned online links in the archive and on local copies.
+    var directory = pathname.split('/').slice(-2)[0];
+    if (directory === 'postgis-' + current) return target;
+    var page = target.split('/').slice(-2).join('/');
+    return (directory === current ? '../' : './') + page;
+  }
+
+  function setupManualNavigation() {
+    var nav = document.querySelector('.manual-nav');
+    if (!nav) return;
+    var menu = nav.querySelector('details');
+    var links = Array.from(menu.querySelectorAll('a[hreflang]'));
+    localizeLanguageLabels(links.concat(Array.from(nav.querySelectorAll('.manual-current[lang]'))));
+    var preferred = preferredLanguage(links, navigator.languages || [navigator.language]);
+    if (preferred && !preferred.hasAttribute('aria-current')) {
+      var suggestion = preferred.cloneNode(true);
+      suggestion.className = 'manual-suggestion';
+      menu.after(suggestion);
+      links.push(suggestion);
+    }
+    if (window.location.protocol !== 'file:') {
+      links.forEach(function (link) {
+        link.href = languagePath(window.location.pathname, nav.dataset.directory, link.href);
+      });
+    }
+    function keepSection() {
+      links.forEach(function (link) { link.hash = window.location.hash; });
+    }
+    keepSection();
+    window.addEventListener('hashchange', keepSection);
+    document.addEventListener('click', function (event) {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Bootstrapping
   // ---------------------------------------------------------------------------
 
   function highlightWhenReady() {
+    setupManualNavigation();
     var controls = document.querySelectorAll('.postgis-output-representation');
     for (var i = 0; i < controls.length; i += 1) {
       controls[i].value = 'text';
@@ -1627,6 +1716,9 @@
   window.addEventListener('resize', handleResize);
 
   window.POSTGIS_EXAMPLE_BLOCKS_TEST = {
+    preferredLanguage: preferredLanguage,
+    localizeLanguageLabels: localizeLanguageLabels,
+    languagePath: languagePath,
     scanGeometryCandidates: scanGeometryCandidates,
     wrapLiteralRange: wrapLiteralRange,
     setOutputTextCollapsed: setOutputTextCollapsed,

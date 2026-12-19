@@ -609,7 +609,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 		  </refsection>
 		  <refsection>
 			<title>See Also</title>
-			<para><xref linkend="ST_GeomFromEWKT"/>, <xref linkend="ST_GeomFromWKB"/>, <xref linkend="ST_SRID"/></para>
+			<para><xref linkend="ST_AsText"/>, <xref linkend="ST_GeomFromEWKT"/>, <xref linkend="ST_GeomFromWKB"/>, <xref linkend="ST_SRID"/></para>
 		  </refsection>
 	</refentry>
 

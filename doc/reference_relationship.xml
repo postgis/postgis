@@ -894,6 +894,8 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
       Geometries intersect if they have any point in common.
       </para>
 
+      <para>To get the geometry shared by the two inputs, use <xref linkend="ST_Intersection"/>.</para>
+
       <para>
       For geography, a distance tolerance of 0.00001 meters is used
       (so points that are very close are considered to intersect).</para>
@@ -1000,7 +1002,7 @@ FROM (SELECT line, ST_ClosestPoint(line, 'POINT(1 1)') AS pt
     </refsection>
     <refsection>
       <title>See Also</title>
-      <para><xref linkend="geometry_overlaps"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Disjoint"/>, <xref linkend="ST_DWithin"/></para>
+      <para><xref linkend="geometry_overlaps"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Contains"/>, <xref linkend="ST_Disjoint"/>, <xref linkend="ST_DWithin"/></para>
     </refsection>
   </refentry>
 
@@ -2151,6 +2153,8 @@ FROM (VALUES
 
     <para>Returns true if the geometries are within a given distance</para>
 
+    <para>To construct the area within a given distance of a geometry, use <xref linkend="ST_Buffer"/>.</para>
+
     <para>For <type>geometry</type>: The distance is specified in units defined by the
     spatial reference system of the geometries.  For this function to make
     sense, the source geometries must be in the same coordinate system
@@ -2242,7 +2246,7 @@ SELECT b.tower_id, b.geom
     <refsection>
     <title>See Also</title>
 
-    <para><xref linkend="ST_Distance"/>, <xref linkend="ST_3DDWithin"/></para>
+    <para><xref linkend="ST_Distance"/>, <xref linkend="ST_3DDWithin"/>, <xref linkend="ST_Intersects"/></para>
     </refsection>
   </refentry>
 

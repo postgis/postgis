@@ -143,6 +143,7 @@ XSLTPROC_CHUNKED_HTML_OPTS = \
 	--stringparam admon.graphics.path ../images/ \
 	--stringparam img.src.path ../ \
 	--stringparam html.stylesheet ../style.css?v=$(HTML_ASSET_VERSION) \
+	--stringparam postgis_version $(POSTGIS_MAJOR_VERSION).$(POSTGIS_MINOR_VERSION) \
 	--stringparam html.script "../postgis-ref-index.js?v=$(HTML_ASSET_VERSION) ../example-blocks.js?v=$(HTML_ASSET_VERSION)"
 
 HTML_DOCBOOK_XSL=$(builddir)/postgis-html.xsl
@@ -485,7 +486,18 @@ $(HTML_REF_INDEX_JS): $(HTML_REF_INDEX_JSON)
 		$(MAKE) $(HTML_REF_INDEX_JSON); \
 	fi
 
-$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
+# Read the checked-in catalog without depending on the update-pot rule.
+# Only invalidate the HTML when the English source map actually changes.
+.PHONY: manual-pages-check
+manual-pages.xsl.xml: $(abs_top_srcdir)/utils/docs/manual_navigation.py manual-pages-check
+ifeq ($(PYTHON3),)
+	@echo '<pages/>' > $@.tmp
+else
+	$(PYTHON3) $< "$(abs_srcdir)" $(translations) > $@.tmp
+endif
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) manual-pages.xsl.xml $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
 	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		$(XSLTPROC_CHUNKED_HTML_OPTS) \
@@ -691,6 +703,7 @@ pdf-images: visual-examples images
 	$(MAKE) -C $(images_builddir) $@ PDF_IMAGES_BUILD_DIR="$(pdf_images_builddir)"
 
 html-clean:
+	rm -f manual-pages.xsl.xml manual-pages.xsl.xml.tmp
 	rm -f $(html_builddir)/postgis$(DOCSUFFIX).html
 	rm -rf $(html_builddir)/postgis$(DOCSUFFIX)/
 	rm -rf $(html_builddir)/review/
@@ -862,6 +875,7 @@ ifeq ($(PYTHON3),)
 	@echo "Skipping $@: python3 is not available."
 else
 	$(PYTHON3) $(abs_top_srcdir)/utils/docs/tests/test_docbook_qa.py
+	$(PYTHON3) $(abs_top_srcdir)/utils/docs/tests/test_manual_navigation.py
 endif
 
 check-po: $(abs_top_srcdir)/utils/docs/check_po_xml.py $(abs_top_srcdir)/doc/postgis.xml ## Validate XML fragments and entities in translation .po files

@@ -186,6 +186,15 @@
         <label role="format-hexewkb"><para>HEXEWKB, as psql prints it</para></label>
     </block_labels>
 
+    <manual_navigation>
+        <label role="language"><para>Language</para></label>
+        <label role="translate"><para>Translate this page</para></label>
+        <label role="section"><para>Translate this section</para></label>
+        <label role="manual"><para>Translate the manual</para></label>
+        <label role="edit"><para>Edit on Gitea</para></label>
+        <label role="source"><para>View source</para></label>
+    </manual_navigation>
+
     <cheatsheets>
         <para role="new_in_release">
             New in this release
