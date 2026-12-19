@@ -137,7 +137,7 @@ ptarray_area_spheroid(const POINTARRAY *pa, const SPHEROID *spheroid)
 	struct geod_polygon poly;
 	geod_polygon_init(&poly, 0);
 	uint32_t i;
-	double area; /* returned polygon area */
+	double area; /* returned signed polygon area */
 	POINT2D p;   /* long/lat units are degrees */
 
 	/* Pass points from point array; don't close the linearring */

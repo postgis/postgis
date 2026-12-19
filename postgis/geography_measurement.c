@@ -760,7 +760,7 @@ geography_point_outside(PG_FUNCTION_ARGS)
 {
 	GBOX gbox;
 	LWGEOM *lwpoint = NULL;
-	POINT2D pt;
+	POINT2D pt = {0, 0};
 
 	/* We need the bounding box to get an outside point for area algorithm */
 	if (gserialized_datum_get_gbox_p(PG_GETARG_DATUM(0), &gbox) == LW_FAILURE)
@@ -771,8 +771,17 @@ geography_point_outside(PG_FUNCTION_ARGS)
 	}
 	POSTGIS_DEBUGF(4, "got gbox %s", gbox_to_string(&gbox));
 
-	/* Get an exterior point, based on this gbox */
-	gbox_pt_outside(&gbox, &pt);
+	/* Get an exterior point, based on this gbox, or geometry fallback when gbox spans the globe */
+	if (gbox_pt_outside(&gbox, &pt) == LW_FAILURE)
+	{
+		GSERIALIZED *g = PG_GETARG_GSERIALIZED_P(0);
+		LWGEOM *lwgeom = lwgeom_from_gserialized(g);
+		int ok = lwgeom_pt_outside(lwgeom, &pt);
+		lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(g, 0);
+		if (ok == LW_FAILURE)
+			elog(ERROR, "%s: Unable to generate outside point!", __func__);
+	}
 
 	lwpoint = (LWGEOM *)lwpoint_make2d(4326, pt.x, pt.y);
 

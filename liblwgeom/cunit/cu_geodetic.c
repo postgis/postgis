@@ -1618,6 +1618,17 @@ test_gbox_utils(void)
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, 179.5, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, 1.50024, 0.0001);
 	lwgeom_free(lwg);
+
+	/* Polar point and full-XY geocentric box must not produce NaN width */
+	lwg = lwgeom_from_wkt("POINT(0 90)", LW_PARSER_CHECK_NONE);
+	lwgeom_calculate_gbox_geodetic(lwg, &gbox);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_angular_width(&gbox), 0.0, 1e-12);
+	lwgeom_free(lwg);
+
+	gbox = (GBOX){
+	    .flags = lwflags(0, 0, 1), .xmin = -1.0, .xmax = 1.0, .ymin = -1.0, .ymax = 1.0, .zmin = -0.3, .zmax = 0.3};
+	a1 = gbox_angular_width(&gbox);
+	CU_ASSERT(!isnan(a1));
 }
 
 static void
@@ -1845,11 +1856,42 @@ BOX3D_BOXLL_TEST(double xmin, double ymin, double xmax, double ymax)
 void
 test_gbox_geocentric_get_gbox_cartesian(void)
 {
+	GBOX gbox_gc, gbox_ll;
+
 	BOX3D_BOXLL_TEST(-90, 80, 90, 80);
 	BOX3D_BOXLL_TEST(1, 1, 2, 2);
 	BOX3D_BOXLL_TEST(10, 10, 20, 20);
 	BOX3D_BOXLL_TEST(100, 10, 120, 10);
 	BOX3D_BOXLL_TEST(-100, 10, 120, 10);
+
+	/* Symmetric globe-spanning box must span all longitudes instead of collapsing to (0,0) */
+	gbox_gc = (GBOX){
+	    .flags = lwflags(0, 0, 1), .xmin = -1.0, .xmax = 1.0, .ymin = -1.0, .ymax = 1.0, .zmin = -0.5, .zmax = 0.5};
+	gbox_geocentric_get_gbox_cartesian(&gbox_gc, &gbox_ll);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmin, -180.0, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmax, 180.0, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.ymin, -30.0, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.ymax, 30.0, 1e-9);
+
+	/* Cap larger than a hemisphere (> 90 deg radius) must span all longitudes */
+	gbox_gc = (GBOX){
+	    .flags = lwflags(0, 0, 1), .xmin = -0.3, .xmax = 1.0, .ymin = -1.0, .ymax = 1.0, .zmin = -0.9, .zmax = 0.9};
+	gbox_geocentric_get_gbox_cartesian(&gbox_gc, &gbox_ll);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmin, -180.0, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmax, 180.0, 1e-9);
+
+	/* Antimeridian-crossing cap must keep xmin <= xmax */
+	gbox_gc = (GBOX){.flags = lwflags(0, 0, 1),
+			 .xmin = -1.0,
+			 .xmax = -0.8,
+			 .ymin = -0.3,
+			 .ymax = 0.3,
+			 .zmin = -0.3,
+			 .zmax = 0.3};
+	gbox_geocentric_get_gbox_cartesian(&gbox_gc, &gbox_ll);
+	CU_ASSERT(gbox_ll.xmin <= gbox_ll.xmax);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmin, -180.0, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(gbox_ll.xmax, 180.0, 1e-9);
 }
 
 /* #6130 */
@@ -2337,20 +2379,26 @@ test_lwgeom_covers_sphere_boxless_controls(void)
 		lwgeom_free(target);
 	}
 
-	/* Globe-spanning polygon exercises lwpoly_pt_outside_hack fallback */
+	/* Globe-spanning polygon (<= 1 hemisphere, CCW) exercises lwpoly_pt_outside_hack */
 	{
-		LWGEOM *poly = lwgeom_from_wkt("POLYGON((-120 -60,0 -60,120 -60,120 60,0 60,-120 60,-120 -60))",
-					       LW_PARSER_CHECK_NONE);
+		LWGEOM *poly = lwgeom_from_wkt("POLYGON((-120 -30,0 -30,120 -30,120 30,0 30,-120 30,-120 -30))",
+		                               LW_PARSER_CHECK_NONE);
 		LWGEOM *inside = lwgeom_from_wkt("POINT(0 0)", LW_PARSER_CHECK_NONE);
+		LWGEOM *outside = lwgeom_from_wkt("POINT(180 0)", LW_PARSER_CHECK_NONE);
 		CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
 		CU_ASSERT_PTR_NOT_NULL_FATAL(inside);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(outside);
 		lwgeom_set_geodetic(poly, LW_TRUE);
 		lwgeom_set_geodetic(inside, LW_TRUE);
+		lwgeom_set_geodetic(outside, LW_TRUE);
 		lwgeom_drop_bbox(poly);
 		lwgeom_drop_bbox(inside);
+		lwgeom_drop_bbox(outside);
 		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, inside), LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, outside), LW_FALSE);
 		lwgeom_free(poly);
 		lwgeom_free(inside);
+		lwgeom_free(outside);
 	}
 
 	/* Antipodal edge check is preserved on boxless polygon and target */
@@ -2549,6 +2597,179 @@ test_lwgeom_remove_holes_spheroid(void)
 	lwgeom_free(mp);
 }
 
+static void
+test_geography_wide_features(void)
+{
+	/* Wide 300-deg equatorial band (<= 1 hemisphere) in both CCW and CW order */
+	const char *wide_eq[] = {
+	    "POLYGON((-150 -5,0 -5,150 -5,150 5,0 5,-150 5,-150 -5))",
+	    "POLYGON((-150 -5,-150 5,0 5,150 5,150 -5,0 -5,-150 -5))",
+	};
+	LWGEOM *pt_in = lwgeom_from_wkt("POINT(0 0)", LW_PARSER_CHECK_NONE);
+	LWGEOM *pt_pole = lwgeom_from_wkt("POINT(0 80)", LW_PARSER_CHECK_NONE);
+	lwgeom_set_geodetic(pt_in, LW_TRUE);
+	lwgeom_set_geodetic(pt_pole, LW_TRUE);
+
+	for (size_t i = 0; i < sizeof(wide_eq) / sizeof(wide_eq[0]); i++)
+	{
+		LWGEOM *poly = lwgeom_from_wkt(wide_eq[i], LW_PARSER_CHECK_NONE);
+		GBOX gbox = {0};
+		POINT2D pt_out = {0};
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
+		lwgeom_set_geodetic(poly, LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(poly, &gbox), LW_SUCCESS);
+		CU_ASSERT(gbox.zmin > -0.5 && gbox.zmax < 0.5);
+		CU_ASSERT_EQUAL(gbox_pt_outside(&gbox, &pt_out), LW_SUCCESS);
+
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt_in), LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt_pole), LW_FALSE);
+		lwgeom_free(poly);
+	}
+
+	/* Wide 300-deg northern band does not falsely enclose the North Pole */
+	{
+		LWGEOM *north_band =
+		    lwgeom_from_wkt("POLYGON((-150 10,0 10,150 10,150 20,0 20,-150 20,-150 10))", LW_PARSER_CHECK_NONE);
+		LWGEOM *np = lwgeom_from_wkt("POINT(0 90)", LW_PARSER_CHECK_NONE);
+		GBOX gbox = {0};
+		lwgeom_set_geodetic(north_band, LW_TRUE);
+		lwgeom_set_geodetic(np, LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_calculate_gbox_geodetic(north_band, &gbox), LW_SUCCESS);
+		CU_ASSERT(gbox.zmin > 0.0 && gbox.zmax < 1.0);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(north_band, np), LW_FALSE);
+		lwgeom_free(north_band);
+		lwgeom_free(np);
+	}
+
+	/* Duplicate leading vertex in globe-spanning polygon falls back to first real edge */
+	{
+		LWGEOM *poly = lwgeom_from_wkt(
+		    "POLYGON((-120 -30,-120 -30,0 -30,120 -30,120 30,0 30,-120 30,-120 -30))", LW_PARSER_CHECK_NONE);
+		POINT2D pt_out = {0};
+		lwgeom_set_geodetic(poly, LW_TRUE);
+		CU_ASSERT_EQUAL(lwpoly_pt_outside((LWPOLY *)poly, &pt_out), LW_SUCCESS);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt_in), LW_TRUE);
+		lwgeom_free(poly);
+	}
+
+
+
+	/* Point on hole boundary is covered by polygon */
+	{
+		LWGEOM *donut = lwgeom_from_wkt(
+		    "POLYGON((-10 -10,10 -10,10 10,-10 10,-10 -10),(-2 -2,2 -2,2 2,-2 2,-2 -2))",
+		    LW_PARSER_CHECK_NONE);
+		LWGEOM *pt_hole_edge = lwgeom_from_wkt("POINT(2 0)", LW_PARSER_CHECK_NONE);
+		lwgeom_set_geodetic(donut, LW_TRUE);
+		lwgeom_set_geodetic(pt_hole_edge, LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(donut, pt_hole_edge), LW_TRUE);
+		lwgeom_free(donut);
+		lwgeom_free(pt_hole_edge);
+	}
+
+	/* Exact antipodal stab line in ptarray_contains_point_sphere must not error */
+	{
+		LWGEOM *sq = lwgeom_from_wkt("POLYGON((-10 -10,10 -10,10 10,-10 10,-10 -10))", LW_PARSER_CHECK_NONE);
+		POINT2D p_in = {0.0, 0.0};
+		POINT2D p_anti = {180.0, 0.0};
+		cu_error_msg_reset();
+		CU_ASSERT_EQUAL(ptarray_contains_point_sphere(((LWPOLY *)sq)->rings[0], &p_anti, &p_in), LW_TRUE);
+		ASSERT_STRING_EQUAL(cu_error_msg, "");
+		lwgeom_free(sq);
+	}
+
+	/* Near-globe box missing x=-1 finds outside axis pole instead of failing on normalized corners */
+	{
+		GBOX near_globe = {.flags = lwflags(0, 0, 1),
+				   .xmin = -0.99,
+				   .xmax = 1.0,
+				   .ymin = -1.0,
+				   .ymax = 1.0,
+				   .zmin = -1.0,
+				   .zmax = 1.0};
+		POINT2D pt_out = {0};
+		POINT3D pt_3d;
+		CU_ASSERT_EQUAL(gbox_pt_outside(&near_globe, &pt_out), LW_SUCCESS);
+		ll2cart(&pt_out, &pt_3d);
+		CU_ASSERT_EQUAL(gbox_contains_point3d(&near_globe, &pt_3d), LW_FALSE);
+	}
+
+	/* > half-hemisphere band (320x44 deg, ~0.78 hemispheres) in both CCW and CW order */
+	{
+		const char *wide_big[] = {
+		    "POLYGON((-160 -22,-80 -22,0 -22,80 -22,160 -22,160 22,80 22,0 22,-80 22,-160 22,-160 -22))",
+		    "POLYGON((-160 -22,-160 22,-80 22,0 22,80 22,160 22,160 -22,80 -22,0 -22,-80 -22,-160 -22))",
+		};
+		for (size_t i = 0; i < sizeof(wide_big) / sizeof(wide_big[0]); i++)
+		{
+			LWGEOM *poly = lwgeom_from_wkt(wide_big[i], LW_PARSER_CHECK_NONE);
+			POINT2D pt_out = {0};
+			lwgeom_set_geodetic(poly, LW_TRUE);
+			CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt_in), LW_TRUE);
+			CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, pt_pole), LW_FALSE);
+			CU_ASSERT_EQUAL(lwgeom_pt_outside(poly, &pt_out), LW_SUCCESS);
+			{
+				LWPOINT *lwp = lwpoint_make2d(SRID_UNKNOWN, pt_out.x, pt_out.y);
+				lwgeom_set_geodetic((LWGEOM *)lwp, LW_TRUE);
+				CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(poly, (LWGEOM *)lwp), LW_FALSE);
+				lwpoint_free(lwp);
+			}
+			lwgeom_free(poly);
+		}
+	}
+
+	/* Valid disjoint 9-part MultiPolygon (full XYZ box) covers distributed MultiPoint; GC fallback */
+	{
+		LWGEOM *mp9 = lwgeom_from_wkt("MULTIPOLYGON("
+					      "((-5 -5,5 -5,5 5,-5 5,-5 -5)),"
+					      "((85 -5,95 -5,95 5,85 5,85 -5)),"
+					      "((-95 -5,-85 -5,-85 5,-95 5,-95 -5)),"
+					      "((175 -5,180 -5,180 5,175 5,175 -5)),"
+					      "((-5 82,5 82,0 90,-5 82)),"
+					      "((-5 -82,0 -90,5 -82,-5 -82)),"
+					      "((40 -5,50 -5,50 5,40 5,40 -5)),"
+					      "((-50 -5,-40 -5,-40 5,-50 5,-50 -5)),"
+					      "((130 -5,140 -5,140 5,130 5,130 -5)))",
+					      LW_PARSER_CHECK_NONE);
+		LWGEOM *pts_all = lwgeom_from_wkt(
+		    "MULTIPOINT((0 0),(90 0),(-90 0),(178 0),(0 85),(0 -85),(45 0),(-45 0),(135 0))",
+		    LW_PARSER_CHECK_NONE);
+		LWGEOM *pts_out = lwgeom_from_wkt("MULTIPOINT((0 0),(45 35))", LW_PARSER_CHECK_NONE);
+		LWGEOM *gc_world = lwgeom_from_wkt("GEOMETRYCOLLECTION("
+						   "POLYGON((-180 0,-90 0,0 0,0 90,-180 0)),"
+						   "POLYGON((0 0,90 0,180 0,0 90,0 0)),"
+						   "POLYGON((-180 0,0 -90,0 0,-90 0,-180 0)),"
+						   "POLYGON((0 0,0 -90,180 0,90 0,0 0)))",
+						   LW_PARSER_CHECK_NONE);
+		POINT2D pt_out = {0};
+
+		lwgeom_set_geodetic(mp9, LW_TRUE);
+		lwgeom_set_geodetic(pts_all, LW_TRUE);
+		lwgeom_set_geodetic(pts_out, LW_TRUE);
+		lwgeom_set_geodetic(gc_world, LW_TRUE);
+
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(mp9, pts_all), LW_TRUE);
+		CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(mp9, pts_out), LW_FALSE);
+		CU_ASSERT_EQUAL(lwgeom_pt_outside(mp9, &pt_out), LW_SUCCESS);
+		{
+			LWPOINT *lwp = lwpoint_make2d(SRID_UNKNOWN, pt_out.x, pt_out.y);
+			lwgeom_set_geodetic((LWGEOM *)lwp, LW_TRUE);
+			CU_ASSERT_EQUAL(lwgeom_covers_lwgeom_sphere(mp9, (LWGEOM *)lwp), LW_FALSE);
+			lwpoint_free(lwp);
+		}
+		CU_ASSERT_EQUAL(lwgeom_pt_outside(gc_world, &pt_out), LW_FAILURE);
+
+		lwgeom_free(mp9);
+		lwgeom_free(pts_all);
+		lwgeom_free(pts_out);
+		lwgeom_free(gc_world);
+	}
+
+	lwgeom_free(pt_in);
+	lwgeom_free(pt_pole);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2596,4 +2817,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_boxless_controls);
 	PG_ADD_TEST(suite, test_edge_calculate_gbox_oracle);
 	PG_ADD_TEST(suite, test_lwgeom_remove_holes_spheroid);
+	PG_ADD_TEST(suite, test_geography_wide_features);
 }
