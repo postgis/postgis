@@ -11904,6 +11904,36 @@ SELECT
 FROM foo;
                     </programlisting>
 
+                    <para>
+                        Number the pixels of a nonempty raster from left to right, row by row.
+                        The expression skips one raster width for each preceding row and then
+                        adds the column number. A new band on a copy of the grid assigns an
+                        ID to every cell, including cells that were NoData in the input.
+                    </para>
+
+                    <programlisting language="sql">
+WITH grid AS (
+    SELECT ST_MakeEmptyRaster(3, 2, 0, 0, 1) AS rast
+)
+SELECT ST_DumpValues(ST_MapAlgebra(
+    ST_AddBand(ST_MakeEmptyRaster(rast), '32BUI'::text),
+    '32BUI',
+    format('([rast.y] - 1)::bigint * %s + [rast.x]', ST_Width(rast))
+), 1) AS pixel_ids
+FROM grid;
+                    </programlisting>
+                    <screen>
+     pixel_ids
+-------------------
+ {{1,2,3},{4,5,6}}
+                    </screen>
+                    <para>
+                        The IDs are local to each raster. To carry them into a vector grid,
+                        pass the result of <function>ST_MapAlgebra</function> to
+                        <xref linkend="RT_ST_PixelAsPolygons"/> and use each polygon's
+                        <varname>val</varname> as its cell ID.
+                    </para>
+
                     <para>Variant 3 and 4.</para>
 
                     <programlisting language="sql">
