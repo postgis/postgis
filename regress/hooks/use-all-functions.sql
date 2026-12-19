@@ -54,6 +54,10 @@ BEGIN
 	FROM pg_catalog.pg_proc p
 	WHERE p.pronamespace = to_regnamespace('topology')
 	  AND p.proargtypes[0] = to_regtype('topology.topology')
+	  AND p.prokind IN ('f', 'w')
+	  AND ( NOT coalesce(p.proargmodes, '{}') && ARRAY['v', 'o']::"char"[] )
+	  AND ( NOT p.proargtypes::oid[] && ARRAY['internal'::regtype]::oid[] )
+	  AND ( NOT p.prorettype = ANY( ARRAY['anyelement'::regtype] ) )
 	  AND NOT EXISTS (
 		SELECT 1
 		FROM pg_catalog.pg_depend d

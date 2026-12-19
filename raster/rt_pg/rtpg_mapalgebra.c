@@ -3668,7 +3668,7 @@ RASTER_union_serialfn(PG_FUNCTION_ARGS)
 
 	state = (rtpg_union_arg)PG_GETARG_POINTER(0);
 	initStringInfo(&buf);
-	appendBinaryStringInfo(&buf, &state->numband, sizeof(uint32_t));
+	appendBinaryStringInfo(&buf, (const char *)&state->numband, sizeof(uint32_t));
 
 	for (uint32_t i = 0; i < state->numband; i++)
 	{
@@ -3680,26 +3680,26 @@ RASTER_union_serialfn(PG_FUNCTION_ARGS)
 		uint32_t nscaled = (uint32_t)bms_num_members(b->scaled);
 		int member = -1;
 
-		appendBinaryStringInfo(&buf, &nband, sizeof(int32_t));
-		appendBinaryStringInfo(&buf, &utype, sizeof(int32_t));
-		appendBinaryStringInfo(&buf, &has_input, sizeof(uint8_t));
-		appendBinaryStringInfo(&buf, &rpt, sizeof(int32_t));
-		appendBinaryStringInfo(&buf, &b->result_nodata, sizeof(double));
-		appendBinaryStringInfo(&buf, &nscaled, sizeof(uint32_t));
+		appendBinaryStringInfo(&buf, (const char *)&nband, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, (const char *)&utype, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, (const char *)&has_input, sizeof(uint8_t));
+		appendBinaryStringInfo(&buf, (const char *)&rpt, sizeof(int32_t));
+		appendBinaryStringInfo(&buf, (const char *)&b->result_nodata, sizeof(double));
+		appendBinaryStringInfo(&buf, (const char *)&nscaled, sizeof(uint32_t));
 		while ((member = bms_next_member(b->scaled, member)) >= 0)
 		{
 			int32_t idx = (int32_t)member;
-			appendBinaryStringInfo(&buf, &idx, sizeof(int32_t));
+			appendBinaryStringInfo(&buf, (const char *)&idx, sizeof(int32_t));
 		}
 
-		appendBinaryStringInfo(&buf, &b->numraster, sizeof(uint32_t));
+		appendBinaryStringInfo(&buf, (const char *)&b->numraster, sizeof(uint32_t));
 		for (uint32_t j = 0; j < b->numraster; j++)
 		{
 			rt_raster rast = b->raster ? b->raster[j] : NULL;
 			if (!rast)
 			{
 				uint32_t zero = 0;
-				appendBinaryStringInfo(&buf, &zero, sizeof(uint32_t));
+				appendBinaryStringInfo(&buf, (const char *)&zero, sizeof(uint32_t));
 			}
 			else
 			{
@@ -3708,8 +3708,8 @@ RASTER_union_serialfn(PG_FUNCTION_ARGS)
 				if (!pgr)
 					elog(ERROR, "RASTER_union_serialfn: Could not serialize working raster");
 				sz = (uint32_t)pgr->size;
-				appendBinaryStringInfo(&buf, &sz, sizeof(uint32_t));
-				appendBinaryStringInfo(&buf, pgr, sz);
+				appendBinaryStringInfo(&buf, (const char *)&sz, sizeof(uint32_t));
+				appendBinaryStringInfo(&buf, (const char *)pgr, sz);
 				pfree(pgr);
 			}
 		}

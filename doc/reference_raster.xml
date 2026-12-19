@@ -8276,7 +8276,7 @@ SELECT ST_Count(rast) AS all_pixels, ST_Count(rast, mask) AS masked_pixels,
        (SELECT ST_Collect(ST_ExteriorRing(p.geom) ORDER BY p.y, p.x)
         FROM ST_PixelAsPolygons(rast) AS p) AS pixel_grid
 FROM src;</programlisting>
-                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]-+----------------
+                <screen role="visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]-+----------------
 all_pixels    | 4
 masked_pixels | 3
 pixel_grid    | MULTILINESTRING((0 2,1 2,1 1,0 1,0 2),(1 2,2 2,2 1,1 1,1 2),(0 1,1 1,1 0,0 0,0 1),(1 1,2 1,2 0,1 0,1 1))</screen>
@@ -8403,7 +8403,7 @@ SELECT ST_CountAgg(rast, ST_MakeEnvelope(1, 0, 4, 1), 1, true, false)
        ST_Collect(ST_ExteriorRing(ST_ConvexHull(rast))
                   ORDER BY ST_UpperLeftX(rast)) AS tile_boundaries
 FROM tiles;</programlisting>
-                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]---+----------------
+                <screen role="visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]---+----------------
 selected_pixels | 3
 tile_boundaries | MULTILINESTRING((0 1,2 1,2 0,0 0,0 1),(2 1,4 1,4 0,2 0,2 1))</screen>
             </refsection>
@@ -8968,7 +8968,7 @@ SELECT ST_Quantile(rast, 0.5) AS whole_tile, q.value AS top_row,
         FROM ST_PixelAsCentroids(rast) AS p) AS pixel_centers
 FROM src, ST_Quantile(rast, ST_MakeEnvelope(0, 1, 2, 2),
                       quantiles => ARRAY[0.5]::double precision[]) AS q;</programlisting>
-                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]-+----------------
+                <screen role="visual-overlay psql-expanded geometry-as-text">-[ RECORD 1 ]-+----------------
 whole_tile    | 15
 top_row       | 5
 pixel_centers | MULTIPOINT((0.5 1.5),(1.5 1.5),(0.5 0.5),(1.5 0.5))</screen>

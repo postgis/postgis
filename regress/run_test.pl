@@ -212,6 +212,7 @@ our $POSTGIS_RESTORE;
 sub postgis_restore
 {
     $POSTGIS_RESTORE = findOrDie 'postgis_restore.pl', @_ unless defined($POSTGIS_RESTORE);
+    return $POSTGIS_RESTORE;
 }
 
 if ( $OPT_UPGRADE_PATH )

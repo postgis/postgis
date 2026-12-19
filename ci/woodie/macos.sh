@@ -49,10 +49,17 @@ done
 unset PGHOST PGPORT PGUSER PGDATABASE PGDATA PGHOSTADDR PGOPTIONS \
   PGSERVICE PGSERVICEFILE PGPASSFILE PGSSLMODE PSQLRC PGCLIENTENCODING || true
 
+if locale -a 2>/dev/null | grep -qx 'C.UTF-8'; then
+  export LC_ALL=C.UTF-8 LANG=C.UTF-8
+else
+  export LC_ALL=C LANG=C
+fi
+
 PGROOT="$(mktemp -d "${TMPDIR:-/tmp}/postgis-macos-ci.XXXXXXXX")"
 PGDATA="${PGROOT}/data"
-# Keep the socket path under /tmp so long macOS TMPDIR values do not exceed sun_path.
-PGHOST="$(mktemp -d /tmp/pgis-sock.XXXXXX)"
+# Keep the socket path short to stay within macOS sun_path limits, falling back
+# to TMPDIR when a sandbox blocks direct writes to /tmp.
+PGHOST="$(mktemp -d /tmp/pgis-sock.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/pgs.XXXXXX")"
 PGIS_REG_TMPDIR="${PGROOT}/regress"
 BUILDDIR="${PGROOT}/build"
 PGPORT=20000
@@ -121,7 +128,7 @@ cd "${BUILDDIR}"
 
 # Each workflow uses its own Unix socket directory and data directory. TCP is
 # disabled, so the port only selects a filename in the private socket directory.
-"${INITDB}" -D "${PGDATA}" -A trust --no-sync
+"${INITDB}" -D "${PGDATA}" -A trust --no-sync --encoding=UTF8 --locale=C
 "${POSTGRES}" -D "${PGDATA}" -F -h '' -p "${PGPORT}" -k "${PGHOST}" \
   -c fsync=off -c full_page_writes=off -c synchronous_commit=off \
   -c "extension_control_path=${EXTENSION_SHARE}:\$system" \
