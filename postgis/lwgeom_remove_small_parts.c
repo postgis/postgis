@@ -19,11 +19,13 @@
  **********************************************************************
  *
  * Copyright (C) 2024 Sam Peters <gluser1357@gmx.de>
+ * Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
 #include "postgres.h"
 #include "funcapi.h"
+#include <math.h>
 #include "utils/array.h"
 #include "utils/builtins.h"
 #include "utils/lsyscache.h"
@@ -32,6 +34,8 @@
 
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
+#include "lwgeom_pg.h"
+#include "lwgeom_transform.h"
 
 // ===============================================================================
 // helper function for polygon and polyline POINTARRAY's
@@ -271,3 +275,85 @@ ST_RemoveSmallParts(PG_FUNCTION_ARGS)
 	PG_FREE_IF_COPY(serialized_in, 0);
 	PG_RETURN_POINTER(serialized_out);
 }
+
+static bool
+lwtype_may_have_holes(uint8_t type, bool is_geog)
+{
+	switch (type)
+	{
+	case POLYGONTYPE:
+	case MULTIPOLYGONTYPE:
+	case COLLECTIONTYPE:
+		return true;
+	case CURVEPOLYTYPE:
+	case MULTISURFACETYPE:
+		return !is_geog;
+	default:
+		return false;
+	}
+}
+
+static Datum
+filter_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
+{
+	double min_area;
+	bool may_have_holes;
+	GSERIALIZED *header;
+	GSERIALIZED *serialized_in;
+	GSERIALIZED *serialized_out;
+	LWGEOM *geom;
+	SPHEROID s;
+
+	min_area = PG_GETARG_FLOAT8(1);
+
+	if (isnan(min_area) || min_area == -INFINITY)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("ST_FilterHolesByArea: area threshold must be finite or positive infinity")));
+
+	if (min_area <= 0.0)
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
+
+	header = PG_GETARG_GSERIALIZED_HEADER(0);
+	may_have_holes = lwtype_may_have_holes(gserialized_get_type(header), is_geog);
+	PG_FREE_IF_COPY(header, 0);
+	if (!may_have_holes)
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
+
+	serialized_in = PG_GETARG_GSERIALIZED_P(0);
+	geom = lwgeom_from_gserialized(serialized_in);
+
+	if (is_geog)
+	{
+		bool use_spheroid = PG_GETARG_BOOL(2);
+		spheroid_init_from_srid(gserialized_get_srid(serialized_in), &s);
+		if (!use_spheroid)
+			s.a = s.b = s.radius;
+		if (s.a == s.b)
+			s.f = s.e_sq = 0.0;
+	}
+
+	if (!lwgeom_filter_holes_by_area_in_place(geom, min_area, is_geog ? &s : NULL))
+	{
+		lwgeom_free(geom);
+		PG_FREE_IF_COPY(serialized_in, 0);
+		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
+	}
+
+	lwgeom_refresh_bbox(geom);
+	serialized_out = is_geog ? geography_serialize(geom) : geometry_serialize(geom);
+	lwgeom_free(geom);
+
+	PG_FREE_IF_COPY(serialized_in, 0);
+	PG_RETURN_POINTER(serialized_out);
+}
+
+PG_FUNCTION_INFO_V1(ST_FilterHolesByArea);
+Datum
+ST_FilterHolesByArea(PG_FUNCTION_ARGS)
+{ return filter_holes_pg(fcinfo, false); }
+
+PG_FUNCTION_INFO_V1(geography_filter_holes_by_area);
+Datum
+geography_filter_holes_by_area(PG_FUNCTION_ARGS)
+{ return filter_holes_pg(fcinfo, true); }

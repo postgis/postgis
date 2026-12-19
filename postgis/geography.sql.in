@@ -634,6 +634,20 @@ CREATE OR REPLACE FUNCTION ST_Segmentize(geog geography, max_segment_length floa
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_FilterHolesByArea(geog geography, minArea float8 DEFAULT 'Infinity', use_spheroid boolean DEFAULT true)
+	RETURNS geography
+	AS 'MODULE_PATHNAME','geography_filter_holes_by_area'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0 - this is just a hack to prevent unknown from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION ST_FilterHolesByArea(text, float8 DEFAULT 'Infinity')
+	RETURNS geometry AS
+	$$ SELECT @extschema@.ST_FilterHolesByArea($1::@extschema@.geometry, $2); $$
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 -- Availability: 1.5.0
 CREATE OR REPLACE FUNCTION _ST_BestSRID(geography, geography)
 	RETURNS integer

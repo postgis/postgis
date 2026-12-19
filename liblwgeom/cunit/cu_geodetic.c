@@ -2491,6 +2491,64 @@ test_edge_calculate_gbox_oracle(void)
 	}
 }
 
+static void
+test_lwgeom_filter_holes_by_area_spheroid(void)
+{
+	SPHEROID ellip, sph;
+	LWGEOM *poly, *mp, *out, *exp;
+	double hole_ellip, hole_sph, mid_thresh;
+
+	spheroid_init(&ellip, WGS84_MAJOR_AXIS, WGS84_MINOR_AXIS);
+	sph = ellip;
+	sph.a = sph.b = sph.radius;
+	sph.f = sph.e_sq = 0.0;
+
+	/* Equatorial 1x1 deg hole: ellipsoidal area is ~1.2308e10 m^2, spherical ~1.2364e10 m^2 */
+	poly = lwgeom_from_wkt("POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,3 2,3 3,2 3,2 2))", LW_PARSER_CHECK_NONE);
+	LWGEOM *hole_only = lwgeom_from_wkt("POLYGON((2 2,3 2,3 3,2 3,2 2))", LW_PARSER_CHECK_NONE);
+	hole_ellip = lwgeom_area_spheroid(hole_only, &ellip);
+	hole_sph = lwgeom_area_spheroid(hole_only, &sph);
+	lwgeom_free(hole_only);
+	CU_ASSERT(hole_ellip < hole_sph);
+
+	/* Threshold strictly between ellipsoidal and spherical hole areas */
+	mid_thresh = 0.5 * (hole_ellip + hole_sph);
+	out = lwgeom_filter_holes_by_area_spheroid(poly, mid_thresh, &ellip);
+	exp = lwgeom_from_wkt("POLYGON((0 0,10 0,10 10,0 10,0 0))", LW_PARSER_CHECK_NONE);
+	ASSERT_LWGEOM_EQUAL(out, exp);
+	lwgeom_free(out);
+
+	out = lwgeom_filter_holes_by_area_spheroid(poly, mid_thresh, &sph);
+	ASSERT_LWGEOM_EQUAL(out, poly);
+	lwgeom_free(out);
+	lwgeom_free(exp);
+	lwgeom_free(poly);
+
+	/* Occupied-hole island in geodetic MultiPolygon removed when enclosing hole is removed */
+	mp = lwgeom_from_wkt(
+	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)),((2.5 2.5,3.5 2.5,3.5 3.5,2.5 3.5,2.5 2.5)),((20 0,22 0,22 2,20 2,20 0)))",
+	    LW_PARSER_CHECK_NONE);
+	out = lwgeom_filter_holes_by_area_spheroid(mp, 1e11, &ellip);
+	exp = lwgeom_from_wkt("MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 0,22 0,22 2,20 2,20 0)))",
+			      LW_PARSER_CHECK_NONE);
+	ASSERT_LWGEOM_EQUAL(out, exp);
+	lwgeom_free(out);
+	lwgeom_free(exp);
+
+	/* Threshold smaller than the hole retains both hole and island */
+	out = lwgeom_filter_holes_by_area_spheroid(mp, 1e9, &ellip);
+	ASSERT_LWGEOM_EQUAL(out, mp);
+	lwgeom_free(out);
+
+	/* NaN threshold error */
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwgeom_filter_holes_by_area_spheroid(mp, NAN, &ellip));
+	ASSERT_STRING_EQUAL(cu_error_msg, "ST_FilterHolesByArea: area threshold must be finite or positive infinity");
+	cu_error_msg_reset();
+
+	lwgeom_free(mp);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2537,4 +2595,5 @@ geodetic_suite_setup(void)
 	PG_ADD_TEST(suite, test_polar_meridian_edge_distance);
 	PG_ADD_TEST(suite, test_lwgeom_covers_sphere_boxless_controls);
 	PG_ADD_TEST(suite, test_edge_calculate_gbox_oracle);
+	PG_ADD_TEST(suite, test_lwgeom_filter_holes_by_area_spheroid);
 }
