@@ -741,3 +741,17 @@ makepolygon-null-holes|4
 #5832.arc-small-offaxis-seq|1
 #5832.arc-small-gist|1
 #5832.arc-small-offaxis-gist|1
+#4688.line|t|t|LINESTRING|t|t|t|t
+#4688.line_bd|t|t|LINESTRING|t|t|t|t
+#4688.mline|t|t|LINESTRING|t|t|t|t
+#4688.mpt|t|t|POINT|t|t|t|t
+#4688.poly|t|t|POLYGON|t|t|t|t
+#4688.poly_bd|t|t|POLYGON|t|t|t|t
+#4688.pt|t|t|POINT|t|t|t|t
+#4688.pt_bd|t|t|POINT|t|t|t|t
+#4688.diff_z|t|LINESTRING|t|f|4326
+#4688.union_z|POLYGON((0 0 9,0 4 9,4 4 9,4 0 9,0 0 9))
+#4688.invalid_union|lwgeom_union_prec: GEOS Error:TopologyException
+#4688.invalid_diff1|lwgeom_difference_prec: GEOS Error:TopologyException
+#4688.invalid_diff2|lwgeom_difference_prec: GEOS Error:TopologyException
+#4688.invalid_symdiff|lwgeom_symdifference_prec: GEOS Error:TopologyException
