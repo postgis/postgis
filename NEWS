@@ -77,6 +77,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #1332, GT-602, GH-988, Export axis-aligned bounding boxes with ST_AsX3D
+          option 8 (requested by Regina Obe; implemented by Darafei
+          Praliaskouski)
  - #4909, GT-1389, ST_FromMVT reads features from Mapbox Vector Tiles in tile or
           map coordinates (requested by Augustin Trancart; implemented by
           Darafei Praliaskouski)

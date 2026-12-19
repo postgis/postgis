@@ -1670,7 +1670,9 @@ M 7 -8 L 10 -10 6 -14 4 -11 Z</screen>
         <para>Below is how we currently map PostGIS 2D/3D types to X3D types</para>
     </note>
 
-        <para>The 'options' argument is a bitfield that denotes whether to represent coordinates with the X3D GeoCoordinates geospatial node, whether to flip the x/y axis, and whether GeometryCollection members should be emitted as geometry nodes without enclosing Shape tags.  By default, <code>ST_AsX3D</code> outputs in database form (long,lat or X,Y), but the X3D default of lat/lon, y/x may be preferred.</para>
+        <para>The <parameter>options</parameter> bit field controls how coordinates and geometry nodes are written.
+        Combine options by adding their values. By default coordinates are
+        in database order (longitude, latitude or X, Y).</para>
 
         <itemizedlist>
             <listitem>
@@ -1689,8 +1691,15 @@ M 7 -8 L 10 -10 6 -14 4 -11 Z</screen>
             <listitem>
               <para>4: For GeometryCollection output, omit the default Shape wrappers around child geometry nodes.</para>
             </listitem>
-        </itemizedlist>
 
+            <listitem>
+              <para>8: Output the axis-aligned bounding box of the geometry (Availability: 3.8.0).
+              A box with zero extent along one or more axes is emitted as a two-sided face, line or PointSet.
+              The box preserves Z coordinates, using Z=0 for 2D inputs, and ignores M.
+              Combine with 1 to flip X/Y or with 2 to use GeoCoordinates.
+              The result represents the entire input, including all members of a collection.</para>
+            </listitem>
+        </itemizedlist>
 
     <informaltable rowsep="1" frame="all" tabstyle="postgis-reference-table">
         <tgroup cols="3">
@@ -1753,6 +1762,7 @@ M 7 -8 L 10 -10 6 -14 4 -11 Z</screen>
     <para role="availability" conformance="2.0.0">Availability: 2.0.0: ISO-IEC-19776-1.2-X3DEncodings-XML</para>
     <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0: Support for GeoCoordinates and axis (x/y, long/lat) flipping.  Look at options for details.</para>
     <para role="enhanced" conformance="3.7.0">Enhanced: 3.7.0: Support for curve geometries. NURBSCURVE is emitted as X3D NurbsCurve; other curve types are linearized before output. Option 4 can emit GeometryCollection child geometry nodes without Shape wrappers.</para>
+    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0: Support for axis-aligned bounding box output with option 8.</para>
     <!-- Optionally mention 3d support -->
     <para>&Z_support;</para>
         <!-- Optionally mention supports Polyhedral Surface  -->
@@ -1765,6 +1775,26 @@ M 7 -8 L 10 -10 6 -14 4 -11 Z</screen>
 
     <refsection>
     <title>Examples</title>
+
+        <para>For a 2D line, option 8 returns a single face at Z = 0. Setting
+          <literal>solid='false'</literal> makes the face visible from both sides.</para>
+        <programlisting language="sql">
+SELECT ST_AsX3D('LINESTRING(2 8,3 7,10 11)', 0, 8);
+        </programlisting>
+        <screen role="text-primary"><![CDATA[<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='2 7 0 2 11 0 10 11 0 10 7 0 ' /></IndexedFaceSet>]]></screen>
+
+        <para>A line spanning all three axes has a box with six faces. The
+          figure shows the line and its box at the same scale. The last
+          column checks that option 8 produces the same X3D as exporting
+          the box directly. The coordinates stay in the input axis order.</para>
+        <programlisting language="sql">WITH data(g) AS (
+  VALUES ('LINESTRING Z (1 1 2,4 2 5,3 6 4)'::geometry)
+)
+SELECT g AS input_line, Box3D(g)::geometry AS bounds,
+       ST_AsX3D(g, 0, 8) = ST_AsX3D(Box3D(g)::geometry, 0) AS same_x3d
+FROM data;</programlisting>
+        <screen role="visual-primary visual-separate-output geometry-as-text docbook-qa-ignore-wide-lines">LINESTRING(1 1 2,4 2 5,3 6 4) | POLYHEDRALSURFACE(((1 1 2,1 6 2,4 6 2,4 1 2,1 1 2)),((1 1 5,4 1 5,4 6 5,1 6 5,1 1 5)),((1 1 2,1 1 5,1 6 5,1 6 2,1 1 2)),((4 1 2,4 6 2,4 6 5,4 1 5,4 1 2)),((1 1 2,4 1 2,4 1 5,1 1 5,1 1 2)),((1 6 2,1 6 5,4 6 5,4 6 2,1 6 2))) | t</screen>
+
     <para>Create a complete X3D document containing a cube that is viewable in FreeWRL and other X3D viewers.</para>
     <programlisting language="sql"><![CDATA[SELECT '<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE X3D PUBLIC "ISO//Web3D//DTD X3D 3.0//EN" "http://www.web3d.org/specifications/x3d-3.0.dtd">

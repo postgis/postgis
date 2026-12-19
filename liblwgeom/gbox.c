@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2009 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -82,6 +83,81 @@ BOX3D* box3d_from_gbox(const GBOX *gbox)
 
 	b->srid = SRID_UNKNOWN;
  	return b;
+}
+
+static LWGEOM *
+box3d_face(const POINT4D points[8], const uint8_t idx[4])
+{
+	POINT4D p1 = points[idx[0]], p2 = points[idx[1]], p3 = points[idx[2]], p4 = points[idx[3]];
+	return lwpoly_as_lwgeom(lwpoly_construct_rectangle(LW_TRUE, LW_FALSE, &p1, &p2, &p3, &p4));
+}
+
+/** Represent a box with the lowest-dimensional geometry that has its extent. */
+LWGEOM *
+lwgeom_from_box3d(const BOX3D *box)
+{
+	static const uint8_t box_faces[6][4] = {
+	    {0, 1, 2, 3}, /* z = zmin */
+	    {4, 7, 6, 5}, /* z = zmax */
+	    {0, 4, 5, 1}, /* x = xmin */
+	    {3, 2, 6, 7}, /* x = xmax */
+	    {0, 3, 7, 4}, /* y = ymin */
+	    {1, 5, 6, 2}, /* y = ymax */
+	};
+	static const uint8_t x_plane_face[4] = {0, 1, 5, 4};
+
+	/* Each axis contributes even if its extent is smaller than FP_TOLERANCE. */
+	const bool flat_x = box->xmin == box->xmax;
+	const bool flat_y = box->ymin == box->ymax;
+	const bool flat_z = box->zmin == box->zmax;
+	const uint32_t varying = (!flat_x) + (!flat_y) + (!flat_z);
+
+	if (varying == 0)
+		return lwpoint_as_lwgeom(lwpoint_make3dz(box->srid, box->xmin, box->ymin, box->zmin));
+
+	if (varying == 1)
+	{
+		POINTARRAY *pa = ptarray_construct_empty(LW_TRUE, LW_FALSE, 2);
+		POINT4D endpoints[2] = {
+		    {box->xmin, box->ymin, box->zmin, 0.0},
+		    {box->xmax, box->ymax, box->zmax, 0.0},
+		};
+		for (uint32_t i = 0; i < 2; i++)
+			ptarray_append_point(pa, &endpoints[i], LW_TRUE);
+		return lwline_as_lwgeom(lwline_construct(box->srid, NULL, pa));
+	}
+
+	POINT4D points[8] = {
+	    {box->xmin, box->ymin, box->zmin, 0.0},
+	    {box->xmin, box->ymax, box->zmin, 0.0},
+	    {box->xmax, box->ymax, box->zmin, 0.0},
+	    {box->xmax, box->ymin, box->zmin, 0.0},
+	    {box->xmin, box->ymin, box->zmax, 0.0},
+	    {box->xmin, box->ymax, box->zmax, 0.0},
+	    {box->xmax, box->ymax, box->zmax, 0.0},
+	    {box->xmax, box->ymin, box->zmax, 0.0},
+	};
+
+	if (varying == 2)
+	{
+		const uint8_t *face = box_faces[0];
+		if (flat_x)
+			face = x_plane_face;
+		else if (flat_y)
+			face = box_faces[4];
+		LWGEOM *plane = box3d_face(points, face);
+		lwgeom_set_srid(plane, box->srid);
+		return plane;
+	}
+
+	LWGEOM **geoms = lwalloc(sizeof(LWGEOM *) * 6);
+	LWGEOM *bbox_geom;
+	for (uint32_t i = 0; i < 6; i++)
+		geoms[i] = box3d_face(points, box_faces[i]);
+
+	bbox_geom = lwcollection_as_lwgeom(lwcollection_construct(POLYHEDRALSURFACETYPE, box->srid, NULL, 6, geoms));
+	FLAGS_SET_SOLID(bbox_geom->flags, 1);
+	return bbox_geom;
 }
 
 /* TODO to be removed */
