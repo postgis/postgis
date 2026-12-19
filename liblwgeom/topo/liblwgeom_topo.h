@@ -889,6 +889,41 @@ typedef struct LWT_BE_CALLBACKS_T {
 	 */
 	bool (*updateMergedFaceEdges)(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID old_face, LWT_ELEMID new_face);
 
+	/**
+	 * Walk rings on one or both sides of a candidate split edge before it is
+	 * inserted into edge_data.
+	 * Optional. Without this callback, face splitting falls back to walking
+	 * rings after the edge has been inserted.
+	 *
+	 * @param topo the topology to operate on
+	 * @param new_edge_id positive identifier reserved for the candidate edge
+	 * @param pos_start first signed edge after +new_edge_id (0 to skip + side)
+	 * @param pos_end last signed edge before +new_edge_id (0 if pos_start == 0)
+	 * @param neg_start first signed edge after -new_edge_id (0 to skip - side)
+	 * @param neg_end last signed edge before -new_edge_id (0 if neg_start == 0)
+	 * @param numedges output parameter, gets the number of edges in the
+	 *                 returned closed ring (including new_edge_id / -new_edge_id),
+	 *                 0 if the side does not close a split ring, or UINT64_MAX on error.
+	 * @param out_sedge output parameter, receives +new_edge_id or -new_edge_id
+	 *                  corresponding to the returned ring.
+	 * @param out_other_edges optional output parameter: if non-NULL and both
+	 *                        rings close with the exact same length, receives
+	 *                        the other ring's signed edge array (length *numedges);
+	 *                        otherwise set to NULL.
+	 *
+	 * @return an array of signed edge identifiers starting with *out_sedge, or NULL
+	 *         if *numedges == 0 (no split) or *numedges == UINT64_MAX (error).
+	 */
+	LWT_ELEMID *(*getShorterSplitRingEdges)(const LWT_BE_TOPOLOGY *topo,
+						LWT_ELEMID new_edge_id,
+						LWT_ELEMID pos_start,
+						LWT_ELEMID pos_end,
+						LWT_ELEMID neg_start,
+						LWT_ELEMID neg_end,
+						uint64_t *numedges,
+						LWT_ELEMID *out_sedge,
+						LWT_ELEMID **out_other_edges);
+
 } LWT_BE_CALLBACKS;
 
 /**
