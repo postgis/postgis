@@ -7363,12 +7363,12 @@ $$
 LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -----------------------------------------------------------------------
--- ST_FilterHolesByArea
+-- ST_RemoveHoles
 -----------------------------------------------------------------------
 -- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION ST_FilterHolesByArea(geom geometry, minArea double precision DEFAULT 'Infinity')
+CREATE OR REPLACE FUNCTION ST_RemoveHoles(geom geometry, area_below double precision DEFAULT 'Infinity')
 RETURNS geometry
-AS 'MODULE_PATHNAME','ST_FilterHolesByArea'
+AS 'MODULE_PATHNAME','ST_RemoveHoles'
 LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_MEDIUM;
 

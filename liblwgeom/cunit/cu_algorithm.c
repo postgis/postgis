@@ -2131,10 +2131,10 @@ test_ptarray_simplify(void)
 }
 
 static void
-assert_filter_holes_wkt(const char *wkt, double min_area, const char *expected_wkt)
+assert_remove_holes_wkt(const char *wkt, double area_below, const char *expected_wkt)
 {
 	LWGEOM *in = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
-	LWGEOM *out = lwgeom_filter_holes_by_area(in, min_area);
+	LWGEOM *out = lwgeom_remove_holes(in, area_below);
 	LWGEOM *exp = lwgeom_from_wkt(expected_wkt, LW_PARSER_CHECK_NONE);
 	ASSERT_LWGEOM_EQUAL(out, exp);
 	lwgeom_free(in);
@@ -2143,67 +2143,67 @@ assert_filter_holes_wkt(const char *wkt, double min_area, const char *expected_w
 }
 
 static void
-test_lwgeom_filter_holes_by_area(void)
+test_lwgeom_remove_holes(void)
 {
 	LWGEOM *empty = lwgeom_from_wkt("POLYGON EMPTY", LW_PARSER_CHECK_NONE);
 	LWGEOM *out;
 
 	/* Polygon, MultiPolygon, CurvePolygon, MultiSurface, GeometryCollection */
-	assert_filter_holes_wkt("POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,2 1,2 2,1 2,1 1),(4 4,8 4,8 8,4 8,4 4))",
+	assert_remove_holes_wkt("POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,2 1,2 2,1 2,1 1),(4 4,8 4,8 8,4 8,4 4))",
 				2.0,
 				"POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,8 4,8 8,4 8,4 4))");
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "CURVEPOLYGON((0 0,10 0,10 10,0 10,0 0),CIRCULARSTRING(1 1,2 2,3 1,2 0,1 1),CIRCULARSTRING(5 5,7 7,9 5,7 3,5 5))",
 	    4.0,
 	    "CURVEPOLYGON((0 0,10 0,10 10,0 10,0 0),CIRCULARSTRING(5 5,7 7,9 5,7 3,5 5))");
-	assert_filter_holes_wkt("GEOMETRYCOLLECTION(POINT(1 1),POLYGON((0 0,5 0,5 5,0 5,0 0),(1 1,2 1,2 2,1 2,1 1)))",
+	assert_remove_holes_wkt("GEOMETRYCOLLECTION(POINT(1 1),POLYGON((0 0,5 0,5 5,0 5,0 0),(1 1,2 1,2 2,1 2,1 1)))",
 				INFINITY,
 				"GEOMETRYCOLLECTION(POINT(1 1),POLYGON((0 0,5 0,5 5,0 5,0 0)))");
 
 	/* MultiPolygon occupied-hole island removed when hole is removed, kept when hole is kept */
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "MULTIPOLYGON(((3 3,7 3,7 7,3 7,3 3)),((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2)),((20 0,25 0,25 5,20 5,20 0)))",
 	    50.0,
 	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 0,25 0,25 5,20 5,20 0)))");
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2)),((3 3,7 3,7 7,3 7,3 3)))",
 	    36.0,
 	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2)),((3 3,7 3,7 7,3 7,3 3)))");
 
 	/* Diamond island touching all 4 edges of a removed hole must also be removed */
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2)),((5 2,8 5,5 8,2 5,5 2)))",
 	    40.0,
 	    "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)))");
 
 	/* MultiSurface curved island inside a removed curved hole */
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "MULTISURFACE(CURVEPOLYGON((-5 -5,5 -5,5 5,-5 5,-5 -5),CIRCULARSTRING(-2 0,2 0,-2 0)),CURVEPOLYGON(CIRCULARSTRING(-1 0,1 0,-1 0)))",
 	    20.0,
 	    "MULTISURFACE(CURVEPOLYGON((-5 -5,5 -5,5 5,-5 5,-5 -5)))");
 
 	/* GeometryCollection preserves overlapping sibling polygons */
-	assert_filter_holes_wkt(
+	assert_remove_holes_wkt(
 	    "GEOMETRYCOLLECTION(POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,8 2,8 8,2 8,2 2)),POLYGON((3 3,7 3,7 7,3 7,3 3)))",
 	    50.0,
 	    "GEOMETRYCOLLECTION(POLYGON((0 0,10 0,10 10,0 10,0 0)),POLYGON((3 3,7 3,7 7,3 7,3 3)))");
 
 	/* Non-positive threshold & empty input */
-	out = lwgeom_filter_holes_by_area(empty, 0.0);
+	out = lwgeom_remove_holes(empty, 0.0);
 	ASSERT_LWGEOM_EQUAL(out, empty);
 	lwgeom_free(out);
-	out = lwgeom_filter_holes_by_area(empty, -5.0);
+	out = lwgeom_remove_holes(empty, -5.0);
 	ASSERT_LWGEOM_EQUAL(out, empty);
 	lwgeom_free(out);
-	CU_ASSERT_PTR_NULL(lwgeom_filter_holes_by_area(NULL, 1.0));
+	CU_ASSERT_PTR_NULL(lwgeom_remove_holes(NULL, 1.0));
 
 	/* NaN / -Inf error behavior */
 	cu_error_msg_reset();
-	CU_ASSERT_PTR_NULL(lwgeom_filter_holes_by_area(empty, NAN));
-	ASSERT_STRING_EQUAL(cu_error_msg, "ST_FilterHolesByArea: area threshold must be finite or positive infinity");
+	CU_ASSERT_PTR_NULL(lwgeom_remove_holes(empty, NAN));
+	ASSERT_STRING_EQUAL(cu_error_msg, "ST_RemoveHoles: area threshold must be finite or positive infinity");
 	cu_error_msg_reset();
-	CU_ASSERT_PTR_NULL(lwgeom_filter_holes_by_area(empty, -INFINITY));
-	ASSERT_STRING_EQUAL(cu_error_msg, "ST_FilterHolesByArea: area threshold must be finite or positive infinity");
+	CU_ASSERT_PTR_NULL(lwgeom_remove_holes(empty, -INFINITY));
+	ASSERT_STRING_EQUAL(cu_error_msg, "ST_RemoveHoles: area threshold must be finite or positive infinity");
 	cu_error_msg_reset();
 
 	lwgeom_free(empty);
@@ -2254,5 +2254,5 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_trim_bits);
 	PG_ADD_TEST(suite, test_trim_bits_empty);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);
-	PG_ADD_TEST(suite, test_lwgeom_filter_holes_by_area);
+	PG_ADD_TEST(suite, test_lwgeom_remove_holes);
 }

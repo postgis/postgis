@@ -7,8 +7,8 @@ threshold|0|1
 threshold|1|1
 threshold|2|0
 threshold|inf|0
-ERROR:  ST_FilterHolesByArea: area threshold must be finite or positive infinity
-ERROR:  ST_FilterHolesByArea: area threshold must be finite or positive infinity
+ERROR:  ST_RemoveHoles: area threshold must be finite or positive infinity
+ERROR:  ST_RemoveHoles: area threshold must be finite or positive infinity
 line|LINESTRING(0 0,1 1)
 12|POLYGON EMPTY
 13|t|t
@@ -37,5 +37,8 @@ geog-spheroid|0|1|0|1
 geog-mp-island|2|MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 0,22 0,22 2,20 2,20 0)))
 geog-mp-keep|2|1
 geog-misc|GEOMETRYCOLLECTION(POINT(1 1),POLYGON((0 0,10 0,10 10,0 10,0 0)))|POLYGON Z ((0 0 1,10 0 1,10 10 1,0 10 1,0 0 1))|POLYGON((0 0,10 0,10 10,0 10,0 0))|POLYGON EMPTY|POINT(1 2)
-ERROR:  ST_FilterHolesByArea: area threshold must be finite or positive infinity
-ERROR:  ST_FilterHolesByArea: area threshold must be finite or positive infinity
+ERROR:  ST_RemoveHoles: area threshold must be finite or positive infinity
+ERROR:  ST_RemoveHoles: area threshold must be finite or positive infinity
+named-empty-text|POLYGON EMPTY
+named-geom|POLYGON((0 0,10 0,10 10,0 10,0 0))
+named-geog|POLYGON((0 0,10 0,10 10,0 10,0 0))

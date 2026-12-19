@@ -294,9 +294,9 @@ lwtype_may_have_holes(uint8_t type, bool is_geog)
 }
 
 static Datum
-filter_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
+remove_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
 {
-	double min_area;
+	double area_below;
 	bool may_have_holes;
 	GSERIALIZED *header;
 	GSERIALIZED *serialized_in;
@@ -304,14 +304,14 @@ filter_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
 	LWGEOM *geom;
 	SPHEROID s;
 
-	min_area = PG_GETARG_FLOAT8(1);
+	area_below = PG_GETARG_FLOAT8(1);
 
-	if (isnan(min_area) || min_area == -INFINITY)
+	if (isnan(area_below) || area_below == -INFINITY)
 		ereport(ERROR,
 			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			 errmsg("ST_FilterHolesByArea: area threshold must be finite or positive infinity")));
+			 errmsg("ST_RemoveHoles: area threshold must be finite or positive infinity")));
 
-	if (min_area <= 0.0)
+	if (area_below <= 0.0)
 		PG_RETURN_DATUM(PG_GETARG_DATUM(0));
 
 	header = PG_GETARG_GSERIALIZED_HEADER(0);
@@ -333,7 +333,7 @@ filter_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
 			s.f = s.e_sq = 0.0;
 	}
 
-	if (!lwgeom_filter_holes_by_area_in_place(geom, min_area, is_geog ? &s : NULL))
+	if (!lwgeom_remove_holes_in_place(geom, area_below, is_geog ? &s : NULL))
 	{
 		lwgeom_free(geom);
 		PG_FREE_IF_COPY(serialized_in, 0);
@@ -348,12 +348,12 @@ filter_holes_pg(PG_FUNCTION_ARGS, bool is_geog)
 	PG_RETURN_POINTER(serialized_out);
 }
 
-PG_FUNCTION_INFO_V1(ST_FilterHolesByArea);
+PG_FUNCTION_INFO_V1(ST_RemoveHoles);
 Datum
-ST_FilterHolesByArea(PG_FUNCTION_ARGS)
-{ return filter_holes_pg(fcinfo, false); }
+ST_RemoveHoles(PG_FUNCTION_ARGS)
+{ return remove_holes_pg(fcinfo, false); }
 
-PG_FUNCTION_INFO_V1(geography_filter_holes_by_area);
+PG_FUNCTION_INFO_V1(geography_remove_holes);
 Datum
-geography_filter_holes_by_area(PG_FUNCTION_ARGS)
-{ return filter_holes_pg(fcinfo, true); }
+geography_remove_holes(PG_FUNCTION_ARGS)
+{ return remove_holes_pg(fcinfo, true); }

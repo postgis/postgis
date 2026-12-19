@@ -150,7 +150,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #1185, GT-410, [topology] Simplify TopoGeometry table removal
           (Darafei Praliaskouski)
- - #5996, GT-1216, GH-968, Add ST_FilterHolesByArea for geometry and geography
+ - #5996, GT-1216, GH-968, Add ST_RemoveHoles for geometry and geography
           to drop polygon holes smaller than a threshold, removing enclosed
           islands in MultiPolygon and MultiSurface
           (reported by Paul Ramsey; fixed by Darafei Praliaskouski)

@@ -36,11 +36,11 @@ typedef struct {
 } RemovedHoleList;
 
 static bool
-validate_min_area(double min_area)
+validate_area_below(double area_below)
 {
-	if (isnan(min_area) || min_area == -INFINITY)
+	if (isnan(area_below) || area_below == -INFINITY)
 	{
-		lwerror("ST_FilterHolesByArea: area threshold must be finite or positive infinity");
+		lwerror("ST_RemoveHoles: area threshold must be finite or positive infinity");
 		return false;
 	}
 	return true;
@@ -134,10 +134,14 @@ geodetic_ring_area(const POINTARRAY *ring, const SPHEROID *spheroid)
 }
 
 static bool
-filter_poly_holes(LWPOLY *poly, double min_area, const SPHEROID *spheroid, uint32_t owner_idx, RemovedHoleList *removed)
+remove_poly_holes(LWPOLY *poly,
+		  double area_below,
+		  const SPHEROID *spheroid,
+		  uint32_t owner_idx,
+		  RemovedHoleList *removed)
 {
 	uint32_t kept = 1;
-	const bool remove_all = isinf(min_area);
+	const bool remove_all = isinf(area_below);
 
 	if (poly->nrings <= 1)
 		return false;
@@ -152,7 +156,7 @@ filter_poly_holes(LWPOLY *poly, double min_area, const SPHEROID *spheroid, uint3
 		if (!remove_all)
 			area = spheroid ? geodetic_ring_area(ring, spheroid) : fabs(ptarray_signed_area(ring));
 
-		if (remove_all || area < min_area)
+		if (remove_all || area < area_below)
 		{
 			if (removed)
 				removed_holes_push(removed, owner_idx, NULL, ring, spheroid);
@@ -173,10 +177,10 @@ filter_poly_holes(LWPOLY *poly, double min_area, const SPHEROID *spheroid, uint3
 }
 
 static bool
-filter_curvepoly_holes(LWCURVEPOLY *cpoly, double min_area, uint32_t owner_idx, RemovedHoleList *removed)
+remove_curvepoly_holes(LWCURVEPOLY *cpoly, double area_below, uint32_t owner_idx, RemovedHoleList *removed)
 {
 	uint32_t kept = 1;
-	const bool remove_all = isinf(min_area);
+	const bool remove_all = isinf(area_below);
 
 	if (cpoly->nrings <= 1)
 		return false;
@@ -185,7 +189,7 @@ filter_curvepoly_holes(LWCURVEPOLY *cpoly, double min_area, uint32_t owner_idx, 
 	{
 		LWGEOM *ring = cpoly->rings[i];
 		/* Round to the same precision as the SQL result of ST_Area. */
-		if (remove_all || (double)lwcurve_ring_area_abs(ring) < min_area)
+		if (remove_all || (double)lwcurve_ring_area_abs(ring) < area_below)
 		{
 			if (removed)
 				removed_holes_push(removed, owner_idx, ring, NULL, NULL);
@@ -368,25 +372,25 @@ geom_inside_removed_holes(const LWGEOM *sub, uint32_t sub_idx, const RemovedHole
 }
 
 static bool
-filter_polygon_member(LWGEOM *geom,
-		      double min_area,
+remove_polygon_member(LWGEOM *geom,
+		      double area_below,
 		      const SPHEROID *spheroid,
 		      uint32_t owner_idx,
 		      RemovedHoleList *removed)
 {
 	if (geom->type == POLYGONTYPE)
-		return filter_poly_holes((LWPOLY *)geom, min_area, spheroid, owner_idx, removed);
+		return remove_poly_holes((LWPOLY *)geom, area_below, spheroid, owner_idx, removed);
 	if (geom->type == CURVEPOLYTYPE)
 	{
 		if (spheroid)
-			lwerror("ST_FilterHolesByArea: curved geography polygons are not supported");
-		return filter_curvepoly_holes((LWCURVEPOLY *)geom, min_area, owner_idx, removed);
+			lwerror("ST_RemoveHoles: curved geography polygons are not supported");
+		return remove_curvepoly_holes((LWCURVEPOLY *)geom, area_below, owner_idx, removed);
 	}
 	return false;
 }
 
 static bool
-filter_multi_holes(LWCOLLECTION *col, double min_area, const SPHEROID *spheroid)
+remove_multi_holes(LWCOLLECTION *col, double area_below, const SPHEROID *spheroid)
 {
 	RemovedHoleList removed = {0};
 	bool changed = false;
@@ -395,10 +399,10 @@ filter_multi_holes(LWCOLLECTION *col, double min_area, const SPHEROID *spheroid)
 		return false;
 
 	if (col->ngeoms == 1)
-		return filter_polygon_member(col->geoms[0], min_area, spheroid, 0, NULL);
+		return remove_polygon_member(col->geoms[0], area_below, spheroid, 0, NULL);
 
 	for (uint32_t i = 0; i < col->ngeoms; i++)
-		changed |= filter_polygon_member(col->geoms[i], min_area, spheroid, i, &removed);
+		changed |= remove_polygon_member(col->geoms[i], area_below, spheroid, i, &removed);
 
 	/* Filling a hole in a MultiPolygon/MultiSurface invalidates any sibling
 	 * island polygon wholly enclosed by that removed hole. */
@@ -425,21 +429,21 @@ filter_multi_holes(LWCOLLECTION *col, double min_area, const SPHEROID *spheroid)
 }
 
 static bool
-filter_holes_recursive(LWGEOM *geom, double min_area, const SPHEROID *spheroid)
+remove_holes_recursive(LWGEOM *geom, double area_below, const SPHEROID *spheroid)
 {
 	switch (geom->type)
 	{
 	case POLYGONTYPE:
 	case CURVEPOLYTYPE:
-		return filter_polygon_member(geom, min_area, spheroid, 0, NULL);
+		return remove_polygon_member(geom, area_below, spheroid, 0, NULL);
 	case MULTIPOLYGONTYPE:
 	case MULTISURFACETYPE:
-		return filter_multi_holes((LWCOLLECTION *)geom, min_area, spheroid);
+		return remove_multi_holes((LWCOLLECTION *)geom, area_below, spheroid);
 	case COLLECTIONTYPE: {
 		LWCOLLECTION *col = (LWCOLLECTION *)geom;
 		bool changed = false;
 		for (uint32_t i = 0; i < col->ngeoms; i++)
-			changed |= filter_holes_recursive(col->geoms[i], min_area, spheroid);
+			changed |= remove_holes_recursive(col->geoms[i], area_below, spheroid);
 		return changed;
 	}
 	default:
@@ -448,23 +452,23 @@ filter_holes_recursive(LWGEOM *geom, double min_area, const SPHEROID *spheroid)
 }
 
 int
-lwgeom_filter_holes_by_area_in_place(LWGEOM *lwgeom, double min_area, const SPHEROID *spheroid)
+lwgeom_remove_holes_in_place(LWGEOM *lwgeom, double area_below, const SPHEROID *spheroid)
 {
-	if (!validate_min_area(min_area))
+	if (!validate_area_below(area_below))
 		return LW_FALSE;
-	if (!lwgeom || min_area <= 0.0)
+	if (!lwgeom || area_below <= 0.0)
 		return LW_FALSE;
 
-	return filter_holes_recursive(lwgeom, min_area, spheroid) ? LW_TRUE : LW_FALSE;
+	return remove_holes_recursive(lwgeom, area_below, spheroid) ? LW_TRUE : LW_FALSE;
 }
 
 static LWGEOM *
-filter_holes_copy(const LWGEOM *lwgeom, double min_area, const SPHEROID *spheroid)
+remove_holes_copy(const LWGEOM *lwgeom, double area_below, const SPHEROID *spheroid)
 {
 	LWGEOM *out;
 	bool changed = false;
 
-	if (!validate_min_area(min_area))
+	if (!validate_area_below(area_below))
 		return NULL;
 	if (!lwgeom)
 		return NULL;
@@ -476,7 +480,7 @@ filter_holes_copy(const LWGEOM *lwgeom, double min_area, const SPHEROID *spheroi
 		lwgeom_drop_bbox(out);
 		changed = true;
 	}
-	if (min_area > 0.0 && lwgeom_filter_holes_by_area_in_place(out, min_area, spheroid))
+	if (area_below > 0.0 && lwgeom_remove_holes_in_place(out, area_below, spheroid))
 	{
 		lwgeom_drop_bbox(out);
 		changed = true;
@@ -487,11 +491,11 @@ filter_holes_copy(const LWGEOM *lwgeom, double min_area, const SPHEROID *spheroi
 }
 
 LWGEOM *
-lwgeom_filter_holes_by_area(const LWGEOM *lwgeom, double min_area)
-{ return filter_holes_copy(lwgeom, min_area, NULL); }
+lwgeom_remove_holes(const LWGEOM *lwgeom, double area_below)
+{ return remove_holes_copy(lwgeom, area_below, NULL); }
 
 LWGEOM *
-lwgeom_filter_holes_by_area_spheroid(const LWGEOM *lwgeom, double min_area, const SPHEROID *spheroid)
+lwgeom_remove_holes_spheroid(const LWGEOM *lwgeom, double area_below, const SPHEROID *spheroid)
 {
 	SPHEROID default_spheroid;
 
@@ -500,5 +504,5 @@ lwgeom_filter_holes_by_area_spheroid(const LWGEOM *lwgeom, double min_area, cons
 		spheroid_init(&default_spheroid, WGS84_MAJOR_AXIS, WGS84_MINOR_AXIS);
 		spheroid = &default_spheroid;
 	}
-	return filter_holes_copy(lwgeom, min_area, spheroid);
+	return remove_holes_copy(lwgeom, area_below, spheroid);
 }
