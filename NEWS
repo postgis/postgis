@@ -77,6 +77,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #1467, GT-598, GH-1050, Convert simple 2D geometry columns to typmod on
+          opt-in restore. The typmod assigns the column SRID to SRID 0 inputs
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #1332, GT-602, GH-988, Export axis-aligned bounding boxes with ST_AsX3D
           option 8 (requested by Regina Obe; implemented by Darafei
           Praliaskouski)

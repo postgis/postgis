@@ -5,7 +5,7 @@ postgis_restore - restore a PostGIS database from an archive file created by pg_
 
 .SH "SYNTAX"
 .LP
-postgis_restore [\fI-v\fR] [\fI-L TOC\fR] [\fI-s schema\fR] [\fI-d\fR] \fIdumpfile\fR [\fI-- pg_restore-arg ...\fR]
+postgis_restore [\fI-v\fR] [\fI-L TOC\fR] [\fI-s schema\fR] [\fI-d\fR] [\fI--convert-to-typmod\fR] \fIdumpfile\fR [\fI-- pg_restore-arg ...\fR]
 
 .SH "DESCRIPTION"
 .LP
@@ -24,7 +24,18 @@ those created with \fIpg_dump -Fc\fR.
 .SH "USAGE"
 .LP
 Usage information is printed when the script is invoked with no
-arguments.
+arguments or \fI--help\fR.
+
+Use \fI--convert-to-typmod\fR to convert simple 2D constraint-based geometry
+columns to typmod geometry columns while restoring. Eligible columns have
+matching dimension, type and SRID constraints for POINT, LINESTRING or POLYGON
+with a nonzero SRID. Partitioned tables, attached partitions, inheritance
+families with multiple parents and tables with comments on the geometry
+constraints keep their original checks. After conversion, an inserted
+geometry with SRID 0 silently receives the column SRID before
+any \fICHECK\fR constraint runs. The original SRID constraint rejected such
+inserts. A POINT typmod also normalizes MULTIPOINT EMPTY to POINT EMPTY.
+This option is available starting with PostGIS 3.8.0.
 
 Options after \fI--\fR following the dump file are passed to \fIpg_restore\fR
 when selecting and replaying archive entries. The script generates SQL on standard
@@ -55,7 +66,12 @@ PostGIS-enable the new database:
 
 Restore your data:
 
-	postgis_restore.pl olddb.dump | psql newdb
+	postgis_restore olddb.dump | psql newdb
+
+Restore and convert simple 2D constraint-based geometry columns to typmod
+columns:
+
+	postgis_restore --convert-to-typmod olddb.dump | psql newdb
 
 Restore schema objects without application data:
 

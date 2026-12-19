@@ -335,7 +335,13 @@ include $(top_srcdir)/regress/runtest.mk
 
 # Allow CI to verify an installed extension without the staged scripts.
 ifneq ($(POSTGIS_REGRESS_SKIP_STAGED_INSTALL),1)
-check-regress: staged-install
+check-regress: staged-install postgis-restore-typmod-check
+
+# This hard-upgrade test loads the staged SQL into fresh databases.
+# The installed-extension job must run without a staged installation.
+.PHONY: postgis-restore-typmod-check
+postgis-restore-typmod-check: staged-install
+	$(MAKE) -C regress postgis-restore-typmod-run POSTGIS_REGRESS_SKIP_STAGED_INSTALL=1
 endif
 check-regress: check-regress-deps
 
