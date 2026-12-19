@@ -71,6 +71,10 @@ python3 "$FUZZERS_DIR/build_mvt_seed_corpus.py" \
     "$POSTGIS_SOURCE_DIR" \
     "$OUT/mvt_import_fuzzer_seed_corpus.zip"
 
+python3 "$FUZZERS_DIR/build_distance2d_seed_corpus.py" \
+    "$POSTGIS_SOURCE_DIR" \
+    "$OUT/distance2d_property_fuzzer_seed_corpus.zip"
+
 python3 "$FUZZERS_DIR/build_collada_seed_corpus.py" \
     "$POSTGIS_SOURCE_DIR" \
     "$OUT/collada_import_fuzzer_seed_corpus.zip"
