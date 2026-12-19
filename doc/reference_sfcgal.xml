@@ -790,8 +790,130 @@ intersects | t</screen>
 </refsection>
 <refsection>
     <title>See Also</title>
-    <para><xref linkend="CG_Intersects"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Intersects"/>, <xref linkend="ST_Disjoint"/></para>
+    <para><xref linkend="CG_Intersects"/>, <xref linkend="CG_3DContains"/>, <xref linkend="CG_3DWithin"/>, <xref linkend="ST_3DIntersects"/>, <xref linkend="ST_Intersects"/>, <xref linkend="ST_Disjoint"/></para>
 </refsection>
+</refentry>
+
+<refentry xml:id="CG_3DContains">
+    <refnamediv>
+        <refname>CG_3DContains</refname>
+        <refpurpose>Tests if every point of geomB lies in geomA in 3D, and their interiors have a point in common</refpurpose>
+    </refnamediv>
+    <refsynopsisdiv>
+        <funcsynopsis>
+            <funcprototype>
+                <funcdef>boolean <function>CG_3DContains</function></funcdef>
+                <paramdef>
+                    <type>geometry</type>
+                    <parameter>geomA</parameter>
+                </paramdef>
+                <paramdef>
+                    <type>geometry</type>
+                    <parameter>geomB</parameter>
+                </paramdef>
+            </funcprototype>
+        </funcsynopsis>
+    </refsynopsisdiv>
+    <refsection>
+        <title>Description</title>
+        <para>Returns true if geometry <varname>geomA</varname> contains geometry <varname>geomB</varname> in 3D.
+        <varname>geomA</varname> contains <varname>geomB</varname> if and only if all points of <varname>geomB</varname>
+        lie in <varname>geomA</varname> and the interiors of <varname>geomA</varname> and <varname>geomB</varname> share
+        at least one point in 3D space.</para>
+        <para><function>CG_3DContains</function> is the converse of <xref linkend="CG_3DWithin"/>:
+        <code>CG_3DContains(geomA, geomB) = CG_3DWithin(geomB, geomA)</code>.</para>
+        <para>Supports points, linestrings, polygons, triangles, TINs, polyhedral surfaces, solids,
+        curved geometries (linearized), and collections. Closed polyhedral surfaces are treated as
+        3D volumes only when marked as solid (for example via <xref linkend="CG_MakeSolid"/> or a
+        <varname>box3d</varname> cast); otherwise they are treated as 2D surfaces in 3D space.
+        Missing Z coordinates are treated as 0. Empty geometries return false, and both inputs must
+        share the same SRID.</para>
+        <para>Performed by the SFCGAL module (requires SFCGAL &gt;= 2.1.0).</para>
+        <note><para>&index_aware;</para></note>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para>&sfcgal_required;</para>
+        <para>&Z_support;</para>
+        <para>&P_support;</para>
+        <para>&T_support;</para>
+    </refsection>
+    <refsection>
+        <title>Examples</title>
+        <para>A solid 3D box contains an interior point, but does not contain a point lying solely on its boundary face.</para>
+        <programlisting language="sql">SELECT
+  CG_3DContains('BOX3D(0 0 0, 2 2 2)'::box3d::geometry, 'POINT Z (1 1 1)'::geometry) AS inside_pt,
+  CG_3DContains('BOX3D(0 0 0, 2 2 2)'::box3d::geometry, 'POINT Z (0 1 1)'::geometry) AS boundary_pt;</programlisting>
+        <screen role="text-primary"> inside_pt | boundary_pt
+-----------+-------------
+ t         | f</screen>
+        <para>A tilted 3D polygon contains a 3D line lying inside its plane and interior.</para>
+        <programlisting language="sql">SELECT CG_3DContains(
+  'POLYGON Z ((0 0 0, 4 0 0, 4 4 4, 0 4 4, 0 0 0))'::geometry,
+  'LINESTRING Z (1 1 1, 3 3 3)'::geometry
+);</programlisting>
+        <screen role="text-primary">t</screen>
+    </refsection>
+    <refsection>
+        <title>See Also</title>
+        <para><xref linkend="CG_3DWithin"/>, <xref linkend="CG_3DIntersects"/>, <xref linkend="ST_Contains"/></para>
+    </refsection>
+</refentry>
+
+<refentry xml:id="CG_3DWithin">
+    <refnamediv>
+        <refname>CG_3DWithin</refname>
+        <refpurpose>Tests if every point of geomA lies in geomB in 3D, and their interiors have a point in common</refpurpose>
+    </refnamediv>
+    <refsynopsisdiv>
+        <funcsynopsis>
+            <funcprototype>
+                <funcdef>boolean <function>CG_3DWithin</function></funcdef>
+                <paramdef>
+                    <type>geometry</type>
+                    <parameter>geomA</parameter>
+                </paramdef>
+                <paramdef>
+                    <type>geometry</type>
+                    <parameter>geomB</parameter>
+                </paramdef>
+            </funcprototype>
+        </funcsynopsis>
+    </refsynopsisdiv>
+    <refsection>
+        <title>Description</title>
+        <para>Returns true if geometry <varname>geomA</varname> is within geometry <varname>geomB</varname> in 3D.
+        <varname>geomA</varname> is within <varname>geomB</varname> if and only if all points of <varname>geomA</varname>
+        lie in <varname>geomB</varname> and the interiors of <varname>geomA</varname> and <varname>geomB</varname> share
+        at least one point in 3D space.</para>
+        <para><function>CG_3DWithin</function> is the converse of <xref linkend="CG_3DContains"/>:
+        <code>CG_3DWithin(geomA, geomB) = CG_3DContains(geomB, geomA)</code>.</para>
+        <para>Supports points, linestrings, polygons, triangles, TINs, polyhedral surfaces, solids,
+        curved geometries (linearized), and collections. Closed polyhedral surfaces are treated as
+        3D volumes only when marked as solid (for example via <xref linkend="CG_MakeSolid"/> or a
+        <varname>box3d</varname> cast); otherwise they are treated as 2D surfaces in 3D space.
+        Missing Z coordinates are treated as 0. Empty geometries return false, and both inputs must
+        share the same SRID.</para>
+        <para>Performed by the SFCGAL module (requires SFCGAL &gt;= 2.1.0).</para>
+        <note><para>&index_aware;</para></note>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        <para>&sfcgal_required;</para>
+        <para>&Z_support;</para>
+        <para>&P_support;</para>
+        <para>&T_support;</para>
+    </refsection>
+    <refsection>
+        <title>Examples</title>
+        <para>A 3D point inside a 3D solid is within it, whereas a point on its boundary face is not.</para>
+        <programlisting language="sql">SELECT
+  CG_3DWithin('POINT Z (1 1 1)'::geometry, 'BOX3D(0 0 0, 2 2 2)'::box3d::geometry) AS inside_pt,
+  CG_3DWithin('POINT Z (0 1 1)'::geometry, 'BOX3D(0 0 0, 2 2 2)'::box3d::geometry) AS boundary_pt;</programlisting>
+        <screen role="text-primary"> inside_pt | boundary_pt
+-----------+-------------
+ t         | f</screen>
+    </refsection>
+    <refsection>
+        <title>See Also</title>
+        <para><xref linkend="CG_3DContains"/>, <xref linkend="CG_3DIntersects"/>, <xref linkend="ST_Within"/></para>
+    </refsection>
 </refentry>
 
 <refentry xml:id="CG_Difference">

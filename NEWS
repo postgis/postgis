@@ -89,6 +89,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Darafei Praliaskouski)
  - #1138, GT-603, GH-1030, [raster] Select the output pixel type in raster2pgsql
           (reported by Etienne Bellemare Racine; fixed by Darafei Praliaskouski)
+ - #5960, [sfcgal] Add CG_3DContains and CG_3DWithin 3D topological
+          containment predicates (Darafei Praliaskouski)
  - GT-1524, #853, [topology] Add topology.Envelope(TopoGeometry) for fast
           bounding box computation from topology primitives without geometry
           conversion (requested by Sandro Santilli; implemented by Darafei

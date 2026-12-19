@@ -71,6 +71,8 @@ enum ST_FUNCTION_IDX
 	ST_LINECROSSINGDIRECTION_IDX = 14,
 	ST_ORDERINGEQUALS_IDX = 15,
 	ST_EQUALS_IDX = 16,
+	CG_3DCONTAINS_IDX = 17,
+	CG_3DWITHIN_IDX = 18,
 	ST_NO_INDEX_IDX = UINT16_MAX
 };
 
@@ -90,7 +92,9 @@ static const int16 GeometryStrategies[] = {[ST_INTERSECTS_IDX] = RTOverlapStrate
 					   [ST_3DDFULLYWITHIN_IDX] = RTOverlapStrategyNumber,
 					   [ST_LINECROSSINGDIRECTION_IDX] = RTOverlapStrategyNumber,
 					   [ST_ORDERINGEQUALS_IDX] = RTSameStrategyNumber,
-					   [ST_EQUALS_IDX] = RTSameStrategyNumber};
+					   [ST_EQUALS_IDX] = RTSameStrategyNumber,
+					   [CG_3DCONTAINS_IDX] = RTContainsStrategyNumber,
+					   [CG_3DWITHIN_IDX] = RTContainedByStrategyNumber};
 
 /* We use InvalidStrategy for the functions that don't currently exist for geography */
 static const int16 GeographyStrategies[] = {
@@ -110,7 +114,9 @@ static const int16 GeographyStrategies[] = {
     [ST_3DDFULLYWITHIN_IDX] = InvalidStrategy,
     [ST_LINECROSSINGDIRECTION_IDX] = InvalidStrategy,
     [ST_ORDERINGEQUALS_IDX] = InvalidStrategy,
-    [ST_EQUALS_IDX] = InvalidStrategy};
+    [ST_EQUALS_IDX] = InvalidStrategy,
+    [CG_3DCONTAINS_IDX] = InvalidStrategy,
+    [CG_3DWITHIN_IDX] = InvalidStrategy};
 
 static int16
 get_strategy_by_type(Oid first_type, uint16_t index)
@@ -162,6 +168,8 @@ static const IndexableFunction IndexableFunctions[] = {
     {"st_within", ST_WITHIN_IDX, 2, 0, 2},
     {"st_touches", ST_TOUCHES_IDX, 2, 0, 2},
     {"st_3dintersects", ST_3DINTERSECTS_IDX, 2, 0, 3},
+    {"cg_3dcontains", CG_3DCONTAINS_IDX, 2, 0, 3},
+    {"cg_3dwithin", CG_3DWITHIN_IDX, 2, 0, 3},
     {"st_containsproperly", ST_CONTAINSPROPERLY_IDX, 2, 0, 2},
     {"st_coveredby", ST_COVEREDBY_IDX, 2, 0, 2},
     {"st_overlaps", ST_OVERLAPS_IDX, 2, 0, 2},
@@ -500,6 +508,13 @@ postgis_index_supportfn(PG_FUNCTION_ARGS)
 							     leftdatatype,
 							     rightdatatype,
 							     get_strategy_by_type(leftdatatype, idxfn.index));
+				/* 3D/4D BRIN opfamilies only expose overlap (&&&), not containment. */
+				if (!OidIsValid(oproid) &&
+				    (idxfn.index == CG_3DCONTAINS_IDX || idxfn.index == CG_3DWITHIN_IDX))
+				{
+					oproid = get_opfamily_member(
+					    opfamilyoid, leftdatatype, rightdatatype, RTOverlapStrategyNumber);
+				}
 				if (!OidIsValid(oproid))
 					elog(ERROR,
 					     "no spatial operator found for '%s': opfamily %u type %d",

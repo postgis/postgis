@@ -65,6 +65,8 @@ Datum sfcgal_area(PG_FUNCTION_ARGS);
 Datum sfcgal_area3D(PG_FUNCTION_ARGS);
 Datum sfcgal_intersects(PG_FUNCTION_ARGS);
 Datum sfcgal_intersects3D(PG_FUNCTION_ARGS);
+Datum sfcgal_contains3D(PG_FUNCTION_ARGS);
+Datum sfcgal_within3D(PG_FUNCTION_ARGS);
 Datum sfcgal_intersection(PG_FUNCTION_ARGS);
 Datum sfcgal_intersection3D(PG_FUNCTION_ARGS);
 Datum sfcgal_difference(PG_FUNCTION_ARGS);
@@ -661,6 +663,310 @@ sfcgal_intersects3D(PG_FUNCTION_ARGS)
 	sfcgal_geometry_delete(geom1);
 
 	PG_RETURN_BOOL(result);
+}
+
+#if POSTGIS_SFCGAL_VERSION >= 20100
+static bool
+gbox_is_strictly_bounded(const GBOX *box)
+{
+	if (!gbox_is_valid(box))
+		return false;
+	/* next_float_down/up clamp +/-Inf to +/-FLT_MAX; fall through to lwgeom_isfinite(). */
+	if (fabs(box->xmin) >= FLT_MAX || fabs(box->xmax) >= FLT_MAX ||
+	    fabs(box->ymin) >= FLT_MAX || fabs(box->ymax) >= FLT_MAX)
+		return false;
+	if (FLAGS_GET_Z(box->flags) && (fabs(box->zmin) >= FLT_MAX || fabs(box->zmax) >= FLT_MAX))
+		return false;
+	if (FLAGS_GET_M(box->flags) && (fabs(box->mmin) >= FLT_MAX || fabs(box->mmax) >= FLT_MAX))
+		return false;
+	return true;
+}
+
+static bool
+gbox_contains_3d(const GBOX *box1, const GBOX *box2)
+{
+	double z1min = FLAGS_GET_Z(box1->flags) ? box1->zmin : 0.0;
+	double z1max = FLAGS_GET_Z(box1->flags) ? box1->zmax : 0.0;
+	double z2min = FLAGS_GET_Z(box2->flags) ? box2->zmin : 0.0;
+	double z2max = FLAGS_GET_Z(box2->flags) ? box2->zmax : 0.0;
+
+	return box2->xmin >= box1->xmin && box2->xmax <= box1->xmax &&
+	       box2->ymin >= box1->ymin && box2->ymax <= box1->ymax &&
+	       z2min >= z1min && z2max <= z1max;
+}
+
+static bool
+lwgeom_needs_linearization_for_sfcgal(const LWGEOM *geom)
+{
+	switch (geom->type)
+	{
+	case CIRCSTRINGTYPE:
+	case COMPOUNDTYPE:
+	case CURVEPOLYTYPE:
+	case MULTICURVETYPE:
+	case MULTISURFACETYPE:
+#if POSTGIS_SFCGAL_VERSION < 20300
+	case NURBSCURVETYPE:
+#endif
+		return true;
+	case COLLECTIONTYPE: {
+		const LWCOLLECTION *col = (const LWCOLLECTION *)geom;
+		for (uint32_t i = 0; i < col->ngeoms; i++)
+		{
+			if (lwgeom_needs_linearization_for_sfcgal(col->geoms[i]))
+				return true;
+		}
+		return false;
+	}
+	default:
+		return false;
+	}
+}
+
+static sfcgal_geometry_t *
+lwgeom_to_sfcgal_for_contains3d(const LWGEOM *lw)
+{
+	if (lwgeom_needs_linearization_for_sfcgal(lw))
+	{
+		LWGEOM *linear = lwgeom_stroke(lw, 32);
+		sfcgal_geometry_t *sg;
+		if (!linear)
+			lwpgerror("Unable to linearize curved geometry for 3D containment");
+		sg = LWGEOM2SFCGAL(linear);
+		lwgeom_free(linear);
+		return sg;
+	}
+	return LWGEOM2SFCGAL(lw);
+}
+
+static sfcgal_geometry_t *
+sfcgal_symdiff_3d(const sfcgal_geometry_t *a, const sfcgal_geometry_t *b)
+{
+	sfcgal_geometry_t *d1;
+	sfcgal_geometry_t *d2;
+	sfcgal_geometry_t *u;
+
+	if (!a || sfcgal_geometry_is_empty(a))
+		return b ? sfcgal_geometry_clone(b) : sfcgal_geometry_collection_create();
+	if (!b || sfcgal_geometry_is_empty(b))
+		return sfcgal_geometry_clone(a);
+
+	d1 = sfcgal_geometry_difference_3d(a, b);
+	d2 = sfcgal_geometry_difference_3d(b, a);
+	u = sfcgal_geometry_union_3d(d1, d2);
+	sfcgal_geometry_delete(d1);
+	sfcgal_geometry_delete(d2);
+	return u;
+}
+
+/*
+ * Compute the topological boundary of an SFCGAL geometry for 3D containment.
+ *
+ * SFCGAL's sfcgal_geometry_boundary() rejects SOLID, MULTISOLID, and
+ * GEOMETRYCOLLECTION, and its MULTILINESTRING boundary drops odd-degree (>1)
+ * shared vertices instead of applying OGC mod-2 cancellation. Compute those
+ * composite boundaries recursively via mod-2 symmetric difference.
+ * Returns NULL when the boundary is empty.
+ */
+static sfcgal_geometry_t *
+sfcgal_boundary_for_contains(const sfcgal_geometry_t *geom)
+{
+	if (!geom || sfcgal_geometry_is_empty(geom))
+		return NULL;
+
+	switch (sfcgal_geometry_type_id(geom))
+	{
+	case SFCGAL_TYPE_POINT:
+	case SFCGAL_TYPE_MULTIPOINT:
+		return NULL;
+
+	case SFCGAL_TYPE_SOLID: {
+		size_t nshells = sfcgal_solid_num_shells(geom);
+		sfcgal_geometry_t *acc = NULL;
+
+		if (nshells == 0)
+			return NULL;
+		if (nshells == 1)
+		{
+			const sfcgal_geometry_t *shell = sfcgal_solid_shell_n(geom, 0);
+			return sfcgal_geometry_is_empty(shell) ? NULL : sfcgal_geometry_clone(shell);
+		}
+		for (size_t i = 0; i < nshells; i++)
+		{
+			const sfcgal_geometry_t *shell = sfcgal_solid_shell_n(geom, i);
+			sfcgal_geometry_t *next;
+
+			if (sfcgal_geometry_is_empty(shell))
+				continue;
+			if (!acc)
+			{
+				acc = sfcgal_geometry_clone(shell);
+				continue;
+			}
+			next = sfcgal_symdiff_3d(acc, shell);
+			sfcgal_geometry_delete(acc);
+			acc = next;
+			if (acc && sfcgal_geometry_is_empty(acc))
+			{
+				sfcgal_geometry_delete(acc);
+				acc = NULL;
+			}
+		}
+		return acc;
+	}
+
+	case SFCGAL_TYPE_MULTILINESTRING:
+	case SFCGAL_TYPE_MULTISOLID:
+	case SFCGAL_TYPE_GEOMETRYCOLLECTION: {
+		size_t ngeoms = sfcgal_geometry_num_geometries(geom);
+		sfcgal_geometry_t *acc = NULL;
+
+		for (size_t i = 0; i < ngeoms; i++)
+		{
+			const sfcgal_geometry_t *child = sfcgal_geometry_collection_geometry_n(geom, i);
+			sfcgal_geometry_t *cb = sfcgal_boundary_for_contains(child);
+			sfcgal_geometry_t *next;
+
+			if (!cb || sfcgal_geometry_is_empty(cb))
+			{
+				if (cb)
+					sfcgal_geometry_delete(cb);
+				continue;
+			}
+			if (!acc)
+			{
+				acc = cb;
+				continue;
+			}
+			next = sfcgal_symdiff_3d(acc, cb);
+			sfcgal_geometry_delete(acc);
+			sfcgal_geometry_delete(cb);
+			acc = next;
+			if (acc && sfcgal_geometry_is_empty(acc))
+			{
+				sfcgal_geometry_delete(acc);
+				acc = NULL;
+			}
+		}
+		return acc;
+	}
+
+	default: {
+		sfcgal_geometry_t *bnd = sfcgal_geometry_boundary(geom);
+		if (!bnd || sfcgal_geometry_is_empty(bnd))
+		{
+			if (bnd)
+				sfcgal_geometry_delete(bnd);
+			return NULL;
+		}
+		return bnd;
+	}
+	}
+}
+
+static bool
+sfcgal_contains3D_internal(const GSERIALIZED *geom1, const GSERIALIZED *geom2)
+{
+	GBOX box1, box2;
+	LWGEOM *lw1, *lw2;
+	sfcgal_geometry_t *sg1, *sg2, *bnd;
+	bool result = false;
+
+	if (gserialized_is_empty(geom1) || gserialized_is_empty(geom2))
+		return false;
+
+	if (gserialized_get_gbox_p(geom1, &box1) && gserialized_get_gbox_p(geom2, &box2) &&
+	    gbox_is_strictly_bounded(&box1) && gbox_is_strictly_bounded(&box2))
+	{
+		if (!gbox_contains_3d(&box1, &box2))
+			return false;
+	}
+
+	lw1 = lwgeom_from_gserialized(geom1);
+	lw2 = lwgeom_from_gserialized(geom2);
+
+	if (!lwgeom_isfinite(lw1) || !lwgeom_isfinite(lw2))
+	{
+		lwgeom_free(lw1);
+		lwgeom_free(lw2);
+		lwpgerror("3D containment check requires finite coordinates");
+		return false;
+	}
+
+	sfcgal_postgis_init();
+
+	sg1 = lwgeom_to_sfcgal_for_contains3d(lw1);
+	sg2 = lwgeom_to_sfcgal_for_contains3d(lw2);
+	lwgeom_free(lw1);
+	lwgeom_free(lw2);
+
+	/*
+	 * A contains B in 3D iff every point of B lies in A (covers_3d(A, B))
+	 * and B is not wholly contained in the topological boundary of A.
+	 */
+	if (sfcgal_geometry_covers_3d(sg1, sg2))
+	{
+		bnd = sfcgal_boundary_for_contains(sg1);
+		if (!bnd || !sfcgal_geometry_covers_3d(bnd, sg2))
+			result = true;
+		if (bnd)
+			sfcgal_geometry_delete(bnd);
+	}
+
+	sfcgal_geometry_delete(sg1);
+	sfcgal_geometry_delete(sg2);
+	return result;
+}
+#endif
+
+PG_FUNCTION_INFO_V1(sfcgal_contains3D);
+Datum
+sfcgal_contains3D(PG_FUNCTION_ARGS)
+{
+#if POSTGIS_SFCGAL_VERSION < 20100
+	lwpgerror(
+	    "The SFCGAL version this PostGIS binary was compiled against (%d) doesn't support "
+	    "'sfcgal_contains3D' function (requires SFCGAL 2.1.0+)",
+	    POSTGIS_SFCGAL_VERSION);
+	PG_RETURN_NULL();
+#else
+	GSERIALIZED *geom1 = PG_GETARG_GSERIALIZED_P(0);
+	GSERIALIZED *geom2 = PG_GETARG_GSERIALIZED_P(1);
+	bool result;
+
+	gserialized_error_if_srid_mismatch(geom1, geom2, __func__);
+	result = sfcgal_contains3D_internal(geom1, geom2);
+
+	PG_FREE_IF_COPY(geom1, 0);
+	PG_FREE_IF_COPY(geom2, 1);
+
+	PG_RETURN_BOOL(result);
+#endif
+}
+
+PG_FUNCTION_INFO_V1(sfcgal_within3D);
+Datum
+sfcgal_within3D(PG_FUNCTION_ARGS)
+{
+#if POSTGIS_SFCGAL_VERSION < 20100
+	lwpgerror(
+	    "The SFCGAL version this PostGIS binary was compiled against (%d) doesn't support "
+	    "'sfcgal_within3D' function (requires SFCGAL 2.1.0+)",
+	    POSTGIS_SFCGAL_VERSION);
+	PG_RETURN_NULL();
+#else
+	GSERIALIZED *geom1 = PG_GETARG_GSERIALIZED_P(0);
+	GSERIALIZED *geom2 = PG_GETARG_GSERIALIZED_P(1);
+	bool result;
+
+	gserialized_error_if_srid_mismatch(geom1, geom2, __func__);
+	result = sfcgal_contains3D_internal(geom2, geom1);
+
+	PG_FREE_IF_COPY(geom1, 0);
+	PG_FREE_IF_COPY(geom2, 1);
+
+	PG_RETURN_BOOL(result);
+#endif
 }
 
 PG_FUNCTION_INFO_V1(sfcgal_intersection);
