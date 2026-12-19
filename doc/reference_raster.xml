@@ -5831,6 +5831,33 @@ UPDATE dummy_rast SET rast = ST_SetValue(rast, 1, ST_Point(3427927.75, 5793243.9
                         <paramdef><type>boolean </type> <parameter>keepnodata=FALSE</parameter></paramdef>
                     </funcprototype>
 
+                  <funcprototype>
+                        <funcdef>raster <function>ST_SetValues</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast1</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband1</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>x</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>y</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>width</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>height</parameter></paramdef>
+                        <paramdef><type>raster </type> <parameter>rast2</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband2</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keepdestnodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keepsourcenodata</parameter></paramdef>
+                    </funcprototype>
+
+                  <funcprototype>
+                        <funcdef>raster <function>ST_SetValues</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast1</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>x</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>y</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>width</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>height</parameter></paramdef>
+                        <paramdef><type>raster </type> <parameter>rast2</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband2</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keepdestnodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keepsourcenodata</parameter></paramdef>
+                    </funcprototype>
+
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -5864,7 +5891,28 @@ UPDATE dummy_rast SET rast = ST_SetValue(rast, 1, ST_Point(3427927.75, 5793243.9
                     For Variant 5, an array of <xref linkend="geomval"/> is used to determine the specific pixels to be set.  If all the geometries in the array are of type POINT or MULTIPOINT, the function uses a shortcut where the longitude and latitude of each point is used to set a pixel directly.  Otherwise, the geometries are converted to rasters and then iterated through in one pass. See example Variant 5.
                 </para>
 
+                <para>
+                    Variants 6 and 7 copy values from the corresponding pixels of <varname>rast2</varname>.
+                    The rasters must have the same SRID, pixel size, skew, and axis directions.
+                    The affine basis must be invertible. The origins must be separated by an integer
+                    number of columns and rows. Rounded origins are accepted when both transforms
+                    agree at the start of their common columns and rows, and world-coordinate precision
+                    distinguishes the offset from neighboring pixels. This applies to parent rasters
+                    and to sibling tiles that share the corner. Separately rounded tiles can disagree
+                    at that corner even if <xref linkend="RT_ST_SameAlignment"/> is true.
+                    The copy does not resample.
+                    Only the intersection of the requested destination window and the two rasters is changed.
+                    Values are converted to the destination band's pixel type. Variant 7 writes to destination band 1.
+                    For both variants, specify the source band and both NODATA flags.
+                    If <varname>keepdestnodata</varname> is TRUE, NODATA pixels in the destination band are left unchanged.
+                    If <varname>keepsourcenodata</varname> is TRUE, NODATA pixels in the source band are skipped.
+                    Otherwise their numeric value is copied. For example, a source NODATA value of 255
+                    becomes a data value of 255 in an 8BUI destination whose NODATA value is 0.
+                    A NULL flag acts as FALSE.
+                </para>
+
                 <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 for Variants 6 and 7.</para>
 
             </refsection>
 
@@ -6246,6 +6294,58 @@ ORDER BY y;</programlisting>
  4 | {NULL,2,2,2,NULL}
  5 | {NULL,NULL,NULL,NULL,NULL}
 (5 rows)</screen>
+
+                <para>Variant 6.</para>
+
+                <para>Copy values from an aligned source raster into a 3 by 3 destination raster.</para>
+                <programlisting language="sql">WITH dst AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0) AS rast
+), src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 1, -1, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0),
+        1, 1, 1,
+        ARRAY[[5, 6], [7, 8]]::double precision[][]
+    ) AS rast
+)
+SELECT
+    (poly).x,
+    (poly).y,
+    (poly).val
+FROM (
+    SELECT ST_PixelAsPolygons(
+        ST_SetValues(dst.rast, 1, 1, 1, 3, 3, src.rast, 1, FALSE, FALSE),
+        1, FALSE
+    ) AS poly
+    FROM dst, src
+) foo
+ORDER BY 1, 2;</programlisting>
+<screen role="text-primary"> x | y | val
+---+---+-----
+ 1 | 1 |   1
+ 1 | 2 |   1
+ 1 | 3 |   1
+ 2 | 1 |   1
+ 2 | 2 |   5
+ 2 | 3 |   7
+ 3 | 1 |   1
+ 3 | 2 |   6
+ 3 | 3 |   8</screen>
+
+                <para>Copy a 100 by 70 pixel window from the green band of the
+                <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>
+                into a white raster on the same grid. The pixels outside the window stay white.</para>
+                <programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS photo
+), aligned AS (
+    SELECT photo, ST_AddBand(ST_MakeEmptyRaster(photo),
+                             '8BUI'::text, 255, NULL) AS canvas
+    FROM source
+)
+SELECT ST_AsPNG(photo, 2) AS "green band",
+       ST_AsPNG(ST_SetValues(canvas, 51, 36, 100, 70,
+                             photo, 2, FALSE, FALSE)) AS "copied window"
+FROM aligned;</programlisting>
+<screen xml:id="ST_SetValues_copy" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
 
             </refsection>
 

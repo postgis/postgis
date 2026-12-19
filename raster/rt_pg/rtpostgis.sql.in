@@ -5787,6 +5787,32 @@ CREATE OR REPLACE FUNCTION ST_SetValues(
 	AS 'MODULE_PATHNAME', 'RASTER_setPixelValuesGeomval'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SetValues(
+	rast1 raster, nband1 integer,
+	x integer, y integer,
+	width integer, height integer,
+	rast2 raster, nband2 integer,
+	keepdestnodata boolean,
+	keepsourcenodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_setPixelValuesRaster'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE COST 100;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SetValues(
+	rast1 raster,
+	x integer, y integer,
+	width integer, height integer,
+	rast2 raster, nband2 integer,
+	keepdestnodata boolean,
+	keepsourcenodata boolean
+)
+	RETURNS raster
+	AS $$ SELECT @extschema@.ST_SetValues($1, 1, $2, $3, $4, $5, $6, $7, $8, $9) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_SetValue (set one or more pixels to a single value)
 -----------------------------------------------------------------------

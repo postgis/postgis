@@ -1,0 +1,162 @@
+copy_aligned|{{1,1,1,1},{1,10,20,1},{1,30,40,1},{1,1,1,1}}
+skip_source_nodata|{{1,1,1,1},{1,10,1,1},{1,30,40,1},{1,1,1,1}}
+keep_dest_nodata|{{1,1,1,1},{1,0,20,1},{1,30,40,1},{1,1,1,1}}
+first_band_wrapper|{{1,1,1},{1,99,1},{1,1,1}}
+null_scalar_fill|{{0,0,1},{0,0,1},{1,1,1}}
+null_scalar_fill_first_band|{{0,0,1},{0,0,1},{1,1,1}}
+all_nodata_source_copy_raw|{{1,1,1,1},{1,255,255,1},{1,255,255,1},{1,1,1,1}}
+all_nodata_source_keep_dest_nodata|{{1,1,1,1},{1,0,255,1},{1,255,255,1},{1,1,1,1}}
+all_nodata_source_skip|{{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1}}
+mixed_source_nodata_copy_raw|{{1,1,1,1},{1,10,255,1},{1,255,255,1},{1,1,1,1}}
+non_overlapping|{{1,1},{1,1}}
+multiband_copy|{{1,1},{1,1}}|{{22,22},{22,22}}
+keepsourcenodata_no_src_nodata|{{7,7},{7,7}}
+null_and_empty_inputs|t|{{1,1},{1,1}}|{{1,1},{1,1}}|{{1,1},{1,1}}|{{1,1},{1,1}}|{{1,1},{1,1}}|{{1,1},{1,1}}
+null_nodata_flags|{{42,42},{42,42}}
+large_window_clamp|{{1,1,1,1},{1,10,20,1},{1,30,40,1},{1,1,1,1}}|{{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1}}|{{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1}}
+nonsquare_overhang_neg_window|{{22,23,1},{1,1,1},{1,1,1}}
+nonsquare_all_nodata_raw|{{1,1,1,1},{1,255,255,255},{1,255,255,255},{1,1,1,1}}
+multiband_diff_bands|{{1,1},{1,1}}|{{33,33},{33,33}}
+prep_scalar_null_1|{{0,0},{0,0}}
+prep_scalar_null_2|{{0,0},{0,0}}
+prep_copy_9|{{77,77},{77,77}}
+prep_copy_10|{{88,88},{88,88}}
+srid_mismatch|The two rasters do not have the same SRID
+alignment_mismatch|The two rasters do not have the same alignment
+scale_sign_mismatch_y|The two rasters do not have the same alignment
+scale_sign_mismatch_x|The two rasters do not have the same alignment
+invalid_window_errors|Values for x, y, width, and height must be non-NULL, and width and height must be greater than zero|Values for x, y, width, and height must be non-NULL, and width and height must be greater than zero|Values for x, y, width, and height must be non-NULL, and width and height must be greater than zero|Values for x, y, width, and height must be non-NULL, and width and height must be greater than zero
+fine_half_cell_shift|The two rasters do not have the same alignment
+fine_rounded_origin_shift|{{1,1},{1,9}}
+fine_scale_mismatch|The two rasters do not have the same alignment
+fine_skew_basis_mismatch|The two rasters do not have the same alignment
+fine_skew_half_cell_shift|The two rasters do not have the same alignment
+fine_skew_rounded_origin_shift|The two rasters do not have the same alignment
+precise_integer_translation|{{1,9},{1,9}}
+precise_quarter_negative|The two rasters do not have the same alignment
+precise_quarter_positive|The two rasters do not have the same alignment
+precise_quarter_zero_origin|The two rasters do not have the same alignment
+precise_three_sixteenths|The two rasters do not have the same alignment
+rounded_integer_translation|{{1,9},{1,9}}
+rounded_skew_translation|{{1,1},{1,9}}
+precise_skew_origin|{{1,1},{1,9}}|The two rasters do not have the same alignment
+tile_into_parent_geog|{{1,1},{1,9}}|{{1,1},{1,9}}
+tile_into_parent_merc|{{1,1},{1,9}}|{{1,1},{1,9}}
+tile_into_parent_merc_skew|{{1,1},{1,9}}|{{1,1},{1,9}}
+tile_into_sibling_geog|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+tile_into_sibling_geog_fine|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+tile_into_sibling_merc|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+tile_into_sibling_merc_fine|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+tile_into_sibling_merc_finer|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+tile_into_sibling_translated|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+precise_offset_axis|The two rasters do not have the same alignment
+precise_offset_skew|The two rasters do not have the same alignment
+precise_tenth_axis|The two rasters do not have the same alignment
+precise_tenth_merc|The two rasters do not have the same alignment
+precise_tenth_skew|The two rasters do not have the same alignment
+precise_diagonal_shift|The two rasters do not have the same alignment
+fine_midpoint_odd|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+fine_midpoint_outside|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+fine_midpoint_tile|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+double_midpoint|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+double_midpoint_outside|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+double_midpoint_unreachable|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+padded_binade|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+boundary_lattice|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+boundary_lattice|0|{{1,99,1}}|{{1,99,1}}|{{1,1,1}}|{{1,1,1}}
+boundary_lattice|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+projected_lattice|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+projected_lattice|0|{{1,99,1}}|{{1,99,1}}|{{1,1,1}}|{{1,1,1}}
+projected_lattice|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+shared_row_x|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+shared_row_x|0|{{1,99,1}}|{{1,99,1}}|{{1,1,1}}|{{1,1,1}}
+shared_row_x|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+shared_row_y|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+shared_row_y|0|{{1,99,1}}|{{1,99,1}}|{{1,1,1}}|{{1,1,1}}
+shared_row_y|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+unreachable_midpoint|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+unreachable_midpoint|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+skewed_siblings_geog|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+skewed_siblings_merc|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_sibling_cross|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_sibling_north|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_sibling_positive_y|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+precise_odd_step|The two rasters do not have the same alignment|{{1,99,1}}
+rounded_sibling_midpoints|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+precise_boundary_step|The two rasters do not have the same alignment|99
+reachable_odd_step_eighteen|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+reachable_odd_step_sixteen|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+reachable_midpoint_pair|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+signed_skew_grid|7.9375|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+signed_skew_grid|8|{{1,99,1}}|{{1,99,1}}|{{1,1,1}}|{{1,1,1}}
+signed_skew_grid|8.0625|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_alias|t|f|f|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+decimal_corner|alias|t|{{1,2,3,99,5,6}}|{{1,2,3,99,5,6}}|{{4,5,6}}|{{4,5,6}}
+decimal_corner|shift|f|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+decimal_corner|tile|t|{{1,2,3,99,5,6}}|{{1,2,3,99,5,6}}|{{4,5,6}}|{{4,5,6}}
+rounded_tile_corner|arcsecond|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|arcsecond|0|{{1,2,3,99}}|{{1,2,3,99}}|{{4}}|{{4}}
+rounded_tile_corner|arcsecond|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|decimal|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|decimal|0|{{1,2,3,99}}|{{1,2,3,99}}|{{4}}|{{4}}
+rounded_tile_corner|decimal|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|mercator|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|mercator|0|{{1,2,3,99}}|{{1,2,3,99}}|{{4}}|{{4}}
+rounded_tile_corner|mercator|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|west|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_tile_corner|west|0|{{1,2,3,99}}|{{1,2,3,99}}|{{4}}|{{4}}
+rounded_tile_corner|west|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+rounded_ambiguous_corner|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+overflowing_corner|0|{{1,9,9},{1,9,9},{1,1,1}}|{{1,9,9},{1,9,9},{1,1,1}}|{{9,9,9},{1,1,9},{1,1,9}}|{{9,9,9},{1,1,9},{1,1,9}}
+overflowing_corner|0.25|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+coarse_four_fifths|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+coarse_skew_siblings|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+diagonal_phase|-1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+diagonal_phase|0|{{11,11,11},{11,11,11},{11,11,11},{11,11,11},{11,99,11}}|{{11,11,11},{11,11,11},{11,11,11},{11,11,11},{11,99,11}}|{{88,11,11},{11,11,11},{11,11,11},{11,11,11},{11,11,11}}|{{88,11,11},{11,11,11},{11,11,11},{11,11,11},{11,11,11}}
+diagonal_phase|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+cancelling_affine_products|{{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,99}}|{{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,99}}|{{1}}|The two rasters do not have the same alignment
+exact_rotated_siblings|{{4,99,6}}|{{4,99,6}}|{{5,88,7,8}}|{{5,88,7,8}}
+exact_basis_product_cancellation|0|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}
+exact_basis_product_cancellation|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_product_cancellation|1|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}
+exact_basis_product_overflow|0|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}
+exact_basis_product_overflow|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_product_overflow|1|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}
+exact_basis_product_underflow|0|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}
+exact_basis_product_underflow|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_product_underflow|1|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}
+exact_basis_singular|0|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_singular|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_singular|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_singular_large|0|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_singular_large|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_singular_large|1|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_skew|0|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}
+exact_basis_skew|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_skew|1|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}
+exact_basis_thin|0|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}
+exact_basis_thin|0.5|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+exact_basis_thin|1|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}
+exact_basis_diagonal|{{11,99,99},{11,11,11}}|{{11,99,99},{11,11,11}}|{{99,99,99},{11,11,99}}|{{99,99,99},{11,11,99}}
+exact_mixed_exponents|{{11,11},{11,99}}|{{11,11},{11,99}}|{{11}}|{{11}}
+exact_overflowing_origin_difference|{{11,11,11,99}}|{{11,11,11,99}}|{{11}}|{{11}}
+exact_offset_after_cancellation|99|99
+distant_rounded_origin|2|0|{{11,11,99},{11,11,99}}|{{11,11,99},{11,11,99}}|{{11,99,99},{11,99,99}}|{{11,99,99},{11,99,99}}
+distant_rounded_origin|3|0|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+distant_rounded_origin|65534|0|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+distant_rounded_origin|65535|0|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+distant_rounded_origin|65536|0|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+distant_rounded_origin|65536|0.05|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+distant_rounded_origin|1000000|0|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+disjoint_large_offset|exact_thirds|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+disjoint_large_offset|fractional_column|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+disjoint_large_offset|fractional_row|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+disjoint_large_offset|fractional_thirds|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment|The two rasters do not have the same alignment
+disjoint_large_offset|integer_rounds_as_float8|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+disjoint_large_offset|near_float8_limit|{{11,11,11},{11,11,11}}|{{11,11,11},{11,11,11}}|{{99,99,99},{99,99,99}}|{{99,99,99},{99,99,99}}
+skewed_copy_both_nodata_flags_and_conversion|{{1,1,1},{1,255,1},{1,0,40}}
+distant_aligned_source|t
+raw_samples_32BF|t|t|{{77,77}}
+raw_samples_64BF|t|t|{{77,77}}
+rounded_sibling_corner|t|{{1},{99}}|{{1},{99}}|{{1,88}}|{{1,88}}
+rounded_cancelling_corner|t|99|99|1|1

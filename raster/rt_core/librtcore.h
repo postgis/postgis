@@ -1456,6 +1456,10 @@ bool rt_raster_geopoint_to_cell(rt_raster raster, double xw, double yw, double *
  */
 bool rt_raster_geopoint_to_rasterpoint(rt_raster raster, double xw, double yw, double *xr, double *yr, double *igt);
 
+/** Return the integral source origin on the destination grid in the same CRS.
+ * Saturate offsets outside the possible raster dimensions. */
+bool rt_raster_copy_grid_offset(rt_raster dst, rt_raster src, int32_t cell[2]);
+
 /** Tile grid in source pixel coordinates, with each start at or before zero. */
 typedef struct {
 	int start[2];

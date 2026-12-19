@@ -42,6 +42,8 @@ else
     PROTOBUF_C_CFLAGS=""
     PROTOBUF_C_LIBS=""
 fi
+# Reuse the GMP flags that configure selected for the raster archive.
+GMP_LIBS=$(sed -n 's/^GMP_LIBS = //p' "$POSTGIS_BUILD_DIR/raster/rt_core/Makefile")
 POSTGIS_FUZZER_LIBS="$JSON_C_LIBS $GEOS_LIBS $PROJ_LIBS $XML2_LIBS"
 POSTGIS_PACKAGE_RUNTIME_LIBS="${POSTGIS_PACKAGE_RUNTIME_LIBS:-1}"
 
@@ -67,7 +69,7 @@ target_libs()
 {
     case "$1" in
 		raster_deserialize_fuzzer|raster_wkb_fuzzer)
-            echo "$POSTGIS_BUILD_DIR/raster/rt_core/librtcore.a $GDAL_LIBS"
+            echo "$POSTGIS_BUILD_DIR/raster/rt_core/librtcore.a $GDAL_LIBS $GMP_LIBS"
             ;;
     esac
 }

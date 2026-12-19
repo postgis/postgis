@@ -31,6 +31,7 @@
 
 #include <limits.h>
 #include <float.h>
+#include <gmp.h>
 #include "librtcore.h"
 #include "librtcore_internal.h"
 
@@ -861,6 +862,162 @@ rt_tile_origin_cell(const double gt[6], const double origin[2], double cell[2])
 		cell[axis] = nearest;
 	}
 	return true;
+}
+
+/* Compute a*b - c*d with one reusable temporary. */
+static void
+rt_grid_product_difference(mpq_t result, const mpq_t a, const mpq_t b, const mpq_t c, const mpq_t d, mpq_t temp)
+{
+	mpq_mul(result, a, b);
+	mpq_mul(temp, c, d);
+	mpq_sub(result, result, temp);
+}
+
+/* The largest finite spacing adjacent to a stored coordinate. */
+static double
+rt_grid_spacing(double world)
+{
+	double x = fabs(world);
+	double next = nextafter(x, INFINITY);
+	return isfinite(next) ? next - x : x - nextafter(x, 0);
+}
+
+/* Once both forward transforms agree at a corner, bound the offset in
+ * each grid axis. The exact residual accounts for rounding in the affine
+ * arithmetic, including cancellation. Also allow one adjacent spacing for
+ * each stored origin. The total must stay below half a pixel. */
+static bool
+rt_grid_rounding_is_unique(mpq_t a,
+			   mpq_t b,
+			   mpq_t c,
+			   mpq_t d,
+			   mpq_t det,
+			   mpq_t dx,
+			   mpq_t dy,
+			   const double base[6],
+			   const double target[6],
+			   double col,
+			   double row)
+{
+	mpq_t x, y, m, n, temp;
+	mpq_inits(x, y, m, n, temp, NULL);
+	mpq_set_d(m, col);
+	mpq_set_d(n, row);
+	/* Subtract both products from the observed displacement. */
+	mpq_mul(x, a, m);
+	mpq_sub(x, dx, x);
+	mpq_mul(temp, b, n);
+	mpq_sub(x, x, temp);
+	mpq_mul(y, c, m);
+	mpq_sub(y, dy, y);
+	mpq_mul(temp, d, n);
+	mpq_sub(y, y, temp);
+	mpq_abs(x, x);
+	mpq_abs(y, y);
+
+	mpq_set_d(m, fmax(rt_grid_spacing(base[0]), rt_grid_spacing(target[0])));
+	mpq_set_d(n, fmax(rt_grid_spacing(base[3]), rt_grid_spacing(target[3])));
+	mpq_mul_2exp(m, m, 1);
+	mpq_mul_2exp(n, n, 1);
+	mpq_add(m, m, x);
+	mpq_add(n, n, y);
+	mpq_abs(det, det);
+	mpq_abs(a, a);
+	mpq_abs(b, b);
+	mpq_abs(c, c);
+	mpq_abs(d, d);
+	mpq_neg(b, b);
+	mpq_neg(c, c);
+	rt_grid_product_difference(x, d, m, b, n, temp);
+	rt_grid_product_difference(y, a, n, c, m, temp);
+	mpq_mul_2exp(x, x, 1);
+	mpq_mul_2exp(y, y, 1);
+	bool aligned = mpq_cmp(x, det) < 0 && mpq_cmp(y, det) < 0;
+	mpq_clears(x, y, m, n, temp, NULL);
+	return aligned;
+}
+
+bool
+rt_raster_copy_grid_offset(rt_raster dst, rt_raster src, int32_t cell[2])
+{
+	double dst_gt[6], src_gt[6];
+	rt_raster_get_geotransform_matrix(dst, dst_gt);
+	rt_raster_get_geotransform_matrix(src, src_gt);
+	for (size_t i = 0; i < 6; i++)
+	{
+		if (!isfinite(dst_gt[i]) || !isfinite(src_gt[i]) || (i != 0 && i != 3 && dst_gt[i] != src_gt[i]))
+			return false;
+	}
+
+	bool same_origin = dst_gt[0] == src_gt[0] && dst_gt[3] == src_gt[3];
+	if (same_origin && (dst_gt[2] == 0 || dst_gt[4] == 0))
+	{
+		cell[0] = cell[1] = 0;
+		return dst_gt[1] != 0 && dst_gt[5] != 0;
+	}
+
+	/* Solve in rationals so that integrality is tested on the stored
+	 * transform, even if intermediate products cannot fit in a double. */
+	mpq_t a, b, c, d, dx, dy, det, temp, offsets[2];
+	mpq_inits(a, b, c, d, dx, dy, det, temp, offsets[0], offsets[1], NULL);
+	mpq_set_d(a, dst_gt[1]);
+	mpq_set_d(b, dst_gt[2]);
+	mpq_set_d(c, dst_gt[4]);
+	mpq_set_d(d, dst_gt[5]);
+	rt_grid_product_difference(det, a, d, b, c, temp);
+
+	bool aligned = mpq_sgn(det) != 0;
+	if (aligned && !same_origin)
+	{
+		mpq_set_d(dx, src_gt[0]);
+		mpq_set_d(temp, dst_gt[0]);
+		mpq_sub(dx, dx, temp);
+		mpq_set_d(dy, src_gt[3]);
+		mpq_set_d(temp, dst_gt[3]);
+		mpq_sub(dy, dy, temp);
+		rt_grid_product_difference(offsets[0], dx, d, dy, b, temp);
+		rt_grid_product_difference(offsets[1], dy, a, dx, c, temp);
+		mpq_div(offsets[0], offsets[0], det);
+		mpq_div(offsets[1], offsets[1], det);
+		aligned = mpz_cmp_ui(mpq_denref(offsets[0]), 1) == 0 && mpz_cmp_ui(mpq_denref(offsets[1]), 1) == 0;
+	}
+	if (aligned)
+	{
+		for (size_t i = 0; i < 2; i++)
+		{
+			/* An offset this large in either direction cannot intersect
+			 * a raster with uint16 dimensions. Clip after checking both axes. */
+			mpz_srcptr offset = mpq_numref(offsets[i]);
+			cell[i] = mpz_cmpabs_ui(offset, UINT16_MAX) > 0 ? (int32_t)UINT16_MAX * mpz_sgn(offset)
+									: mpz_get_si(offset);
+		}
+	}
+	else if (mpq_sgn(det) != 0)
+	{
+		double col = round(mpq_get_d(offsets[0]));
+		double row = round(mpq_get_d(offsets[1]));
+		if (isfinite(col) && isfinite(row))
+		{
+			/* Evaluate the corner at the start of both grids' common
+			 * columns and rows. Opposite-signed shifts can put that
+			 * corner away from either raster's origin. */
+			double dst_x, dst_y, src_x, src_y;
+			GDALApplyGeoTransform(dst_gt, fmax(col, 0), fmax(row, 0), &dst_x, &dst_y);
+			GDALApplyGeoTransform(src_gt, fmax(-col, 0), fmax(-row, 0), &src_x, &src_y);
+			/* Equal infinities do not establish a common grid corner. */
+			if (isfinite(dst_x) && isfinite(dst_y) && dst_x == src_x && dst_y == src_y &&
+			    rt_grid_rounding_is_unique(a, b, c, d, det, dx, dy, dst_gt, src_gt, col, row))
+			{
+				/* Check alignment at the actual offset before clipping it. */
+				cell[0] = fmax(-UINT16_MAX, fmin(col, UINT16_MAX));
+				cell[1] = fmax(-UINT16_MAX, fmin(row, UINT16_MAX));
+				aligned = true;
+			}
+		}
+	}
+
+	mpq_clears(a, b, c, d, dx, dy, det, temp, offsets[0], offsets[1], NULL);
+	return aligned;
 }
 
 bool
