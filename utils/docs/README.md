@@ -58,6 +58,7 @@ for the data contract and website handoff.
 * `docbook_qa.py` and `xml_tree.py` validate source and generated DocBook/HTML.
 * `postgis_exampletest.py` classifies and runs examples from the manual.
 * `check_localized_cheatsheets.sh` checks translated cheat sheets.
+* `check_po_xml.py` validates XML fragments and entities in `.po` translations.
 * `fix_xml_entities.sh` normalizes malformed entity whitespace in translations.
 * `check_contributor_credits.py` checks Git and `NEWS` contributors against the
   manual credits.

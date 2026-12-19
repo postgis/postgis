@@ -47,9 +47,12 @@ field or a URL fragment such as `#ST_Buffer` to jump both panes to a common
 function. The comparison is an uninstalled review artifact and
 `make -C doc html-clean` removes it.
 
-Use `make -C doc check-localized` after translation-related changes. Use
-`make -C doc update-po` to refresh translation files when source XML changes
-need to be propagated.
+Use `make -C doc check-localized` after translation-related changes, or run
+`python3 utils/docs/check_po_xml.py [file.po]` (or `make -C doc check-po`) to
+catch broken XML fragments and malformed entities such as
+`&last_release_version ;` before a full DocBook build. Use `make -C doc
+update-po` to refresh translation files when source XML changes need to be
+propagated.
 
 Manual translations are coordinated in Weblate at
 <https://weblate.osgeo.org/projects/postgis/>. The website currently advertises

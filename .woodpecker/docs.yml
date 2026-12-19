@@ -17,6 +17,7 @@ variables:
       - "doc/html/*.js"
       - "doc/html/*.css"
       # Build-time geometry renderer
+      - "utils/docs/check_po_xml.py"
       - "utils/docs/postgis_exampletest.py"
       - "utils/docs/tests/test_postgis_exampletest.py"
       - "liblwgeom/lwout_svg.c"
