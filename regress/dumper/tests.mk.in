@@ -14,6 +14,7 @@
 POSTGIS_PGSQL_VERSION=@POSTGIS_PGSQL_VERSION@
 
 TESTS += \
+	$(top_srcdir)/regress/dumper/restore_filters \
 	$(top_srcdir)/regress/dumper/mfiledmp \
 	$(top_srcdir)/regress/dumper/literalsrid \
 	$(top_srcdir)/regress/dumper/realtable \

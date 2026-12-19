@@ -5,7 +5,7 @@ postgis_restore - restore a PostGIS database from an archive file created by pg_
 
 .SH "SYNTAX"
 .LP
-postgis_restore [\fI-v\fR] [\fI-L TOC\fR] [\fI-s schema\fR] \fIdumpfile\fR
+postgis_restore [\fI-v\fR] [\fI-L TOC\fR] [\fI-s schema\fR] [\fI-d\fR] \fIdumpfile\fR [\fI-- pg_restore-arg ...\fR]
 
 .SH "DESCRIPTION"
 .LP
@@ -26,6 +26,18 @@ those created with \fIpg_dump -Fc\fR.
 Usage information is printed when the script is invoked with no
 arguments.
 
+Options after \fI--\fR following the dump file are passed to \fIpg_restore\fR
+when selecting and replaying archive entries. The script generates SQL on standard
+output. Use archive filtering options such as \fI--schema-only\fR or
+\fI--table\fR. The script inspects the full archive to locate PostGIS
+unless you supply \fI-s schema\fR. Use this option if a partial dump does
+not identify the PostGIS schema. Supply a single selection file with either
+the wrapper's \fI-L TOC\fR or \fI-- --use-list=TOC\fR. Verbose diagnostics go
+to standard error. With \fI-1\fR or \fI--single-transaction\fR, the transaction
+includes both the archive SQL and PostGIS catalog maintenance.
+Options that replace SQL output, such as
+\fI--dbname\fR, \fI--file\fR and \fI--list\fR, are rejected.
+
 .SH "EXAMPLES"
 .LP
 
@@ -44,6 +56,10 @@ PostGIS-enable the new database:
 Restore your data:
 
 	postgis_restore.pl olddb.dump | psql newdb
+
+Restore schema objects without application data:
+
+	postgis_restore.pl -d olddb.dump -- --schema-only | psql newdb
 
 .SH "AUTHORS"
 .LP
