@@ -1075,6 +1075,21 @@ SELECT '#3705b', ST_AsX3D('MULTIPOLYGON(((0 0,1 0,0 1,0 0)))'::geometry, 0) LIKE
 SELECT '#3705c', ST_AsX3D('GEOMETRYCOLLECTION(POINT(1 2),POINT(3 4))'::geometry, 0) LIKE '<Shape><Polypoint2D%';
 SELECT '#3705d', ST_AsX3D('POINTM(1 2 3)'::geometry, 0);
 
+-- #1332
+SELECT '#1332a', ST_AsX3D('LINESTRING(2 8,3 7,10 11)', 0, 8);
+SELECT '#1332b', ST_AsX3D('LINESTRING(2 8,3 7,10 11)', 0, 9);
+SELECT '#1332-null', ST_AsX3D(NULL::geometry, 0, 8) IS NULL;
+SELECT '#1332-empty', ST_AsX3D('LINESTRING EMPTY'::geometry, 0, 8) = '';
+SELECT '#1332-empty-col', ST_AsX3D('GEOMETRYCOLLECTION(POINT EMPTY)'::geometry, 0, 8) = '';
+SELECT '#1332-point2d', ST_AsX3D('POINT(1 2)'::geometry, 0, 8);
+SELECT '#1332-3d', ST_AsX3D('LINESTRING Z(1 2 3,4 5 9)'::geometry, 0, 8);
+SELECT '#1332-collection', ST_AsX3D('GEOMETRYCOLLECTION(POINT(1 2),POINT(3 4))'::geometry, 0, 8);
+SELECT '#1332-skip-shapes', ST_AsX3D('GEOMETRYCOLLECTION(POINT(1 2),POINT(3 4))'::geometry, 0, 12);
+SELECT '#1332-geocoords', ST_AsX3D('SRID=4326;LINESTRING(1 2,3 4)'::geometry, 0, 11);
+SELECT '#1332-curve', ST_AsX3D('CIRCULARSTRING(0 0,1 1,2 0)'::geometry, 0, 8);
+SELECT '#1332-m', ST_AsX3D('LINESTRING M(1 2 5,3 4 6)'::geometry, 0, 8);
+SELECT '#1332-srid-mismatch', ST_AsX3D('SRID=3857;LINESTRING(1 2,3 4)'::geometry, 0, 10);
+
 -- #3709
 select '#3709', ST_SnapToGrid(ST_Project('SRID=4326;POINT(1 1)'::geography, 100000, 20)::geometry, 0.0001) = ST_SnapToGrid(ST_Project('SRID=4326;POINT(1 1)'::geography, -100000, 20+pi())::geometry, 0.0001);
 

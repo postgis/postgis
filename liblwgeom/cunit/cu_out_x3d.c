@@ -382,6 +382,96 @@ out_x3d3_test_option(void)
 	    "<PointSet ><Coordinate point='0 1 3 ' /></PointSet> <LineSet  vertexCount='2'><Coordinate point='2 3 3 4 5 3' /></LineSet>",
 	    0,
 	    LW_X3D_SKIP_COLLECTION_SHAPES);
+	/* Degenerate boxes and vertical planes retain their dimensions. */
+	do_x3d3_test("POINT(1 2)", "<PointSet ><Coordinate point='1 2 0 ' /></PointSet>", 0, LW_X3D_USE_BBOX);
+	do_x3d3_test("POINT Z(1 2 3)", "<PointSet ><Coordinate point='1 2 3 ' /></PointSet>", 0, LW_X3D_USE_BBOX);
+	do_x3d3_test(
+	    "SRID=4326;POINT Z(1 2 3)",
+	    "<PointSet ><GeoCoordinate geoSystem='\"GD\" \"WE\" \"latitude_first\"' point='2 1 3 ' /></PointSet>",
+	    0,
+	    LW_X3D_USE_BBOX | LW_X3D_USE_GEOCOORDS | LW_X3D_FLIP_XY);
+	do_x3d3_test("LINESTRING EMPTY", "", 0, LW_X3D_USE_BBOX);
+	do_x3d3_test("GEOMETRYCOLLECTION(POINT EMPTY)", "", 0, LW_X3D_USE_BBOX);
+	do_x3d3_test("LINESTRING Z(5 2 3,3 2 3,1 2 3)",
+		     "<LineSet  vertexCount='2'><Coordinate point='1 2 3 5 2 3' /></LineSet>",
+		     0,
+		     LW_X3D_USE_BBOX);
+	do_x3d3_test("LINESTRING Z(1 2 9,1 2 5,1 2 3)",
+		     "<LineSet  vertexCount='2'><Coordinate point='1 2 3 1 2 9' /></LineSet>",
+		     0,
+		     LW_X3D_USE_BBOX);
+	do_x3d3_test(
+	    "LINESTRING Z(1 2 3,1 5 9)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 3 1 5 3 1 5 9 1 2 9 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
+	do_x3d3_test(
+	    "LINESTRING Z(1 2 3,4 2 9)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 3 4 2 3 4 2 9 1 2 9 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
+	do_x3d3_test(
+	    "SRID=4326;LINESTRING(1 2,3 4)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><GeoCoordinate geoSystem='\"GD\" \"WE\" \"longitude_first\"' point='1 2 0 1 4 0 3 4 0 3 2 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX | LW_X3D_USE_GEOCOORDS);
+	do_x3d3_test(
+	    "SRID=4326;LINESTRING(1 2,3 4)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><GeoCoordinate geoSystem='\"GD\" \"WE\" \"latitude_first\"' point='2 1 0 4 1 0 4 3 0 2 3 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX | LW_X3D_USE_GEOCOORDS | LW_X3D_FLIP_XY);
+	do_x3d3_test(
+	    "GEOMETRYCOLLECTION(POINT(1 2),POINT(3 4))",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 0 1 4 0 3 4 0 3 2 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX | LW_X3D_SKIP_COLLECTION_SHAPES);
+	do_x3d3_test(
+	    "CIRCULARSTRING(0 0,1 1,2 0)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='0 0 0 0 1 0 2 1 0 2 0 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
+	do_x3d3_test(
+	    "NURBSCURVE(2, (0 0, 1 1, 2 0))",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='0 0 0 0 0.5 0 2 0.5 0 2 0 0 ' /></IndexedFaceSet>",
+	    1,
+	    LW_X3D_USE_BBOX);
+
+	/* A 3D box emits all six faces. */
+	do_x3d3_test(
+	    "LINESTRING Z(1 2 3,4 5 9)",
+	    "<IndexedFaceSet convex='false'  coordIndex='0 1 2 3 -1 4 5 6 7 -1 8 9 10 11 -1 12 13 14 15 -1 16 17 18 19 -1 20 21 22 23'><Coordinate point='1 2 3 1 5 3 4 5 3 4 2 3 1 2 9 4 2 9 4 5 9 1 5 9 1 2 3 1 2 9 1 5 9 1 5 3 4 2 3 4 5 3 4 5 9 4 2 9 1 2 3 4 2 3 4 2 9 1 2 9 1 5 3 1 5 9 4 5 9 4 5 3' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
+
+	/* Reflecting a Cartesian box also reverses its outward face winding. */
+	do_x3d3_contains("LINESTRING Z(1 2 3,4 5 9)", "ccw='false'", 0, LW_X3D_USE_BBOX | LW_X3D_FLIP_XY);
+
+	/* axis-aligned bounding box */
+	do_x3d3_test(
+	    "LINESTRING(2 8,3 7,10 11)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='2 7 0 2 11 0 10 11 0 10 7 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
+
+	do_x3d3_test(
+	    "LINESTRING(0 0,5e-13 1)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='0 0 0 0 1 0 5e-13 1 0 5e-13 0 0 ' /></IndexedFaceSet>",
+	    15,
+	    LW_X3D_USE_BBOX);
+
+	/* bounding box with flipped coordinates */
+	do_x3d3_test(
+	    "LINESTRING(2 8,3 7,10 11)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='7 2 0 11 2 0 11 10 0 7 10 0 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX | LW_X3D_FLIP_XY);
+
+	/* bounding box of a planar 3D input */
+	do_x3d3_test(
+	    "LINESTRING Z(1 2 3,4 6 3)",
+	    "<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 3 1 6 3 4 6 3 4 2 3 ' /></IndexedFaceSet>",
+	    0,
+	    LW_X3D_USE_BBOX);
 }
 
 /*

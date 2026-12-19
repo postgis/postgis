@@ -38,10 +38,28 @@ lwvarlena_t *
 lwgeom_to_x3d3(const LWGEOM *geom, int precision, int opts, const char *defid)
 {
 	stringbuffer_t *sb;
+	LWGEOM *bbox_geom = NULL;
+	const LWGEOM *x3d_geom = geom;
 	int rv;
 
-	/* Empty varlena for empties */
-	if (lwgeom_is_empty(geom))
+	const bool empty = lwgeom_is_empty(geom);
+	if (!empty && (opts & LW_X3D_USE_BBOX))
+	{
+		/* Calculate from all coordinates, including arc extrema. A cached
+		 * float box may be rounded outwards. Use the same point, line, face
+		 * or closed surface as the SQL box3d-to-geometry cast. */
+		GBOX extent = {0};
+		if (lwgeom_calculate_gbox(geom, &extent) == LW_SUCCESS)
+		{
+			BOX3D *box = box3d_from_gbox(&extent);
+			box->srid = geom->srid;
+			bbox_geom = lwgeom_from_box3d(box);
+			lwfree(box);
+			x3d_geom = bbox_geom;
+		}
+	}
+
+	if (empty || ((opts & LW_X3D_USE_BBOX) && !bbox_geom))
 	{
 		lwvarlena_t *v = lwalloc(LWVARHDRSZ);
 		LWSIZE_SET(v->size, LWVARHDRSZ);
@@ -49,7 +67,10 @@ lwgeom_to_x3d3(const LWGEOM *geom, int precision, int opts, const char *defid)
 	}
 
 	sb = stringbuffer_create();
-	rv = lwgeom_to_x3d3_sb(geom, precision, opts, defid, sb);
+	rv = lwgeom_to_x3d3_sb(x3d_geom, precision, opts, defid, sb);
+
+	if (bbox_geom)
+		lwgeom_free(bbox_geom);
 
 	if (rv == LW_FAILURE)
 	{
@@ -70,16 +91,16 @@ lwgeom_to_x3d3_sb(const LWGEOM *geom, int precision, int opts, const char *defid
 
 	switch (type)
 	{
-	case POINTTYPE:
-		return asx3d3_point_sb((LWPOINT *)geom, precision, opts, defid, sb);
-
 	case LINETYPE:
 		return asx3d3_line_sb((LWLINE *)geom, precision, opts, defid, sb);
 
+	case POINTTYPE:
+		if (!(opts & LW_X3D_USE_BBOX))
+			return asx3d3_point_sb((LWPOINT *)geom, precision, opts, defid, sb);
+		/* A point box needs a PointSet to carry the coordinate node. */
+		/* fall through */
 	case POLYGONTYPE: {
-		/** We might change this later, but putting a polygon in an indexed face set
-		 * seems like the simplest way to go so treat just like a mulitpolygon
-		 */
+		/* Use the multi-geometry writer for a single point box or polygon. */
 		LWCOLLECTION *tmp = (LWCOLLECTION *)lwgeom_as_multi(geom);
 		int rv;
 		if (!tmp)
@@ -341,7 +362,12 @@ asx3d3_multi_sb(const LWCOLLECTION *col, int precision, int opts, const char *de
 		break;
 	case MULTIPOLYGONTYPE:
 		x3dtype = "IndexedFaceSet";
-		stringbuffer_aprintf(sb, "<%s %s convex='false' coordIndex='", x3dtype, defid);
+		/* A zero-thickness box has one face, visible from either side. */
+		stringbuffer_aprintf(sb,
+				     "<%s %s convex='false'%s coordIndex='",
+				     x3dtype,
+				     defid,
+				     (opts & LW_X3D_USE_BBOX) ? " solid='false'" : "");
 		asx3d3_mpoly_coordindex_sb((const LWMPOLY *)col, sb);
 		stringbuffer_aprintf(sb, "'>");
 		has_coordinate_node = LW_TRUE;
@@ -414,8 +440,12 @@ asx3d3_psurface_sb(const LWPSURFACE *psur, int precision, int opts, const char *
 	uint32_t np;
 	LWPOLY *patch;
 
-	/* Open outmost tag */
-	stringbuffer_aprintf(sb, "<IndexedFaceSet convex='false' %s coordIndex='", defid);
+	/* Swapping Cartesian X and Y reverses the winding of the box faces.
+	 * GeoCoordinate changes the coordinate order and declares that order. */
+	const char *winding = "";
+	if ((opts & LW_X3D_USE_BBOX) && (opts & LW_X3D_FLIP_XY) && !X3D_USE_GEOCOORDS(opts))
+		winding = " ccw='false'";
+	stringbuffer_aprintf(sb, "<IndexedFaceSet convex='false'%s %s coordIndex='", winding, defid);
 
 	j = 0;
 	for (i = 0; i < psur->ngeoms; i++)

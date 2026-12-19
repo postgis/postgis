@@ -331,6 +331,19 @@ ERROR:  invalid KML representation
 #3705b|t
 #3705c|t
 #3705d|1 2
+#1332a|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='2 7 0 2 11 0 10 11 0 10 7 0 ' /></IndexedFaceSet>
+#1332b|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='7 2 0 11 2 0 11 10 0 7 10 0 ' /></IndexedFaceSet>
+#1332-null|t
+#1332-empty|t
+#1332-empty-col|t
+#1332-point2d|<PointSet ><Coordinate point='1 2 0 ' /></PointSet>
+#1332-3d|<IndexedFaceSet convex='false'  coordIndex='0 1 2 3 -1 4 5 6 7 -1 8 9 10 11 -1 12 13 14 15 -1 16 17 18 19 -1 20 21 22 23'><Coordinate point='1 2 3 1 5 3 4 5 3 4 2 3 1 2 9 4 2 9 4 5 9 1 5 9 1 2 3 1 2 9 1 5 9 1 5 3 4 2 3 4 5 3 4 5 9 4 2 9 1 2 3 4 2 3 4 2 9 1 2 9 1 5 3 1 5 9 4 5 9 4 5 3' /></IndexedFaceSet>
+#1332-collection|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 0 1 4 0 3 4 0 3 2 0 ' /></IndexedFaceSet>
+#1332-skip-shapes|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 0 1 4 0 3 4 0 3 2 0 ' /></IndexedFaceSet>
+#1332-geocoords|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><GeoCoordinate geoSystem='"GD" "WE" "latitude_first"' point='2 1 0 4 1 0 4 3 0 2 3 0 ' /></IndexedFaceSet>
+#1332-curve|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='0 0 0 0 1 0 2 1 0 2 0 0 ' /></IndexedFaceSet>
+#1332-m|<IndexedFaceSet  convex='false' solid='false' coordIndex='0 1 2 3'><Coordinate point='1 2 0 1 4 0 3 4 0 3 2 0 ' /></IndexedFaceSet>
+ERROR:  Only SRID 4326 is supported for geocoordinates.
 #3709|t
 NOTICE:  Hole lies outside shell at or near point 25495368.044100001 6671726.9312000005
 #3719a|f
