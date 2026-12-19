@@ -11,6 +11,9 @@ valid_zeros|{{4}}|{{0}}
 large_values|{{1.7e+308}}|{{1.7e+308}}
 large_cancellation|{{1.7e+308}}
 small_remainder|{{3}}|{{1}}
+partial_cancel|{{1e-100}}
+residual_1e_100|{{1e-100}}
+residual_1e_300|{{1e-300}}
 bandless|2|2|0
 null|t
 ERROR:  Raster block dimensions must be positive

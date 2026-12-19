@@ -30,6 +30,7 @@
 
 #include <postgres.h>
 #include <fmgr.h>
+#include <float.h>
 #include "miscadmin.h" /* for CHECK_FOR_INTERRUPTS */
 #include "utils/float.h"
 #include <utils/builtins.h> /* for text_to_cstring() */
@@ -70,6 +71,25 @@ Datum RASTER_valueCount(PG_FUNCTION_ARGS);
 Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS);
 
 #define VALUES_LENGTH 6
+
+/* Verify summarystats TupleDesc matches fixed-size values[6]/nulls[6] before heap_form_tuple(). */
+static void
+rtpg_validate_summarystats_tupdesc(TupleDesc tupdesc)
+{
+	static const Oid expected_types[VALUES_LENGTH] = {
+	    INT8OID, FLOAT8OID, FLOAT8OID, FLOAT8OID, FLOAT8OID, FLOAT8OID};
+	int i;
+
+	if (!tupdesc || tupdesc->natts != VALUES_LENGTH)
+		elog(ERROR, "Unexpected summarystats tuple descriptor");
+
+	for (i = 0; i < VALUES_LENGTH; i++)
+	{
+		Form_pg_attribute attr = TupleDescAttr(tupdesc, i);
+		if (attr->attisdropped || attr->atttypid != expected_types[i])
+			elog(ERROR, "Unexpected summarystats tuple descriptor");
+	}
+}
 
 /**
  * Get summary stats of a band
@@ -164,6 +184,7 @@ Datum RASTER_summaryStats(PG_FUNCTION_ARGS)
 		));
 	}
 
+	rtpg_validate_summarystats_tupdesc(tupdesc);
 	BlessTupleDesc(tupdesc);
 
 	memset(nulls, FALSE, sizeof(bool) * VALUES_LENGTH);
@@ -461,6 +482,7 @@ Datum RASTER_summaryStatsCoverage(PG_FUNCTION_ARGS)
 		));
 	}
 
+	rtpg_validate_summarystats_tupdesc(tupdesc);
 	BlessTupleDesc(tupdesc);
 
 	memset(nulls, FALSE, sizeof(bool) * VALUES_LENGTH);
@@ -948,6 +970,7 @@ Datum RASTER_summaryStats_finalfn(PG_FUNCTION_ARGS)
 		));
 	}
 
+	rtpg_validate_summarystats_tupdesc(tupdesc);
 	BlessTupleDesc(tupdesc);
 
 	memset(nulls, FALSE, sizeof(bool) * VALUES_LENGTH);
@@ -2265,6 +2288,29 @@ rtpg_block_value(rt_band band, int x0, int y0, int x1, int y1, rtpg_block_operat
 					else
 						correction += (scaled - next) + sum;
 					sum = next;
+				}
+				if (sum == 0 && correction == 0)
+					scale = 0;
+				else if (scale > 0 && isfinite(sum) && isfinite(correction))
+				{
+					long double mag =
+					    fabsl(sum) >= fabsl(correction) ? fabsl(sum) : fabsl(correction);
+					if (mag > 0 && mag < 0.25L)
+					{
+						int exp, scale_exp, min_exp;
+
+						frexpl(mag, &exp);
+						frexp(scale, &scale_exp);
+						min_exp = DBL_MIN_EXP - scale_exp;
+						if (exp < min_exp)
+							exp = min_exp;
+						if (exp < 0)
+						{
+							sum = ldexpl(sum, -exp);
+							correction = ldexpl(correction, -exp);
+							scale = ldexp(scale, exp);
+						}
+					}
 				}
 				break;
 			case RT_BLOCK_MAX:

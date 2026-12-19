@@ -1070,6 +1070,54 @@ rtpg_histogram_rows(const rtpg_valuecount_state *state,
 	}
 }
 
+/* Verify composite output TupleDesc before heap_form_tuple() in rtpg_stats_append(). */
+static void
+rtpg_validate_stats_tupdesc(TupleDesc tupdesc, rtpg_stats_mode mode)
+{
+	static const Oid default_types[] = {FLOAT8OID, INT8OID, FLOAT8OID};
+	static const Oid quantile_types[] = {FLOAT8OID, FLOAT8OID};
+	static const Oid histogram_types[] = {FLOAT8OID, FLOAT8OID, INT8OID, FLOAT8OID};
+	const Oid *expected;
+	int natts;
+	int i;
+
+	switch (mode)
+	{
+	case RT_STATS_DEFAULT:
+		expected = default_types;
+		natts = lengthof(default_types);
+		break;
+	case RT_STATS_QUANTILES:
+		expected = quantile_types;
+		natts = lengthof(quantile_types);
+		break;
+	case RT_STATS_BINS:
+		expected = histogram_types;
+		natts = lengthof(histogram_types);
+		break;
+	default:
+		elog(ERROR, "Unexpected raster statistics mode");
+		return;
+	}
+
+	if (!tupdesc || tupdesc->natts != natts)
+	{
+		if (tupdesc)
+			ReleaseTupleDesc(tupdesc);
+		elog(ERROR, "Unexpected raster statistics tuple descriptor");
+	}
+
+	for (i = 0; i < natts; i++)
+	{
+		Form_pg_attribute attr = TupleDescAttr(tupdesc, i);
+		if (attr->attisdropped || attr->atttypid != expected[i])
+		{
+			ReleaseTupleDesc(tupdesc);
+			elog(ERROR, "Unexpected raster statistics tuple descriptor");
+		}
+	}
+}
+
 static Datum
 rtpg_stats_final(FunctionCallInfo fcinfo, rtpg_stats_mode mode)
 {
@@ -1086,6 +1134,7 @@ rtpg_stats_final(FunctionCallInfo fcinfo, rtpg_stats_mode mode)
 
 	entries = rtpg_valuecount_sorted(state->counts, size);
 	result.desc = lookup_rowtype_tupdesc(type, -1);
+	rtpg_validate_stats_tupdesc(result.desc, mode);
 	result.rows = initArrayResult(type, CurrentMemoryContext, false);
 	switch (mode)
 	{

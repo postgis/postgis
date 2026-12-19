@@ -54,6 +54,20 @@ SELECT 'small_remainder', ST_DumpValues(ST_BlockReduce(rast, 3, 1, 'sum'), 1),
 	ST_DumpValues(ST_BlockReduce(rast, 3, 1, 'mean'), 1)
 FROM small_remainder;
 
+-- Rescale down after cancellation so small trailing residuals do not underflow scale.
+WITH cancelled_residuals(name, vals) AS (
+	VALUES
+		('residual_1e_100', ARRAY[[1e308,-1e308,1e-100]]::float8[]),
+		('residual_1e_300', ARRAY[[1e308,-1e308,1e-300]]::float8[]),
+		('partial_cancel', ARRAY[[(2::float8 ^ 1020), -(2::float8 ^ 1020) + (2::float8 ^ 970), -(2::float8 ^ 970), 1e-100]]::float8[])
+)
+SELECT name, ST_DumpValues(ST_BlockReduce(
+	ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(array_length(vals, 2), 1, 0, 0, 1), '64BF'::text, 0),
+		1, 1, 1, vals),
+	array_length(vals, 2), 1, 'sum'), 1)
+FROM cancelled_residuals
+ORDER BY name;
+
 SELECT 'bandless', ST_Width(rast), ST_Height(rast), ST_NumBands(rast)
 FROM (SELECT ST_BlockReduce(ST_MakeEmptyRaster(3, 2, 0, 0, 1), 2, 1, 'sum') AS rast) AS bandless;
 SELECT 'null', ST_BlockReduce(NULL::raster, 2, 2, 'sum') IS NULL;
