@@ -15,7 +15,9 @@ SELECT 'e10',  topology.addEdge('tt', 'LINESTRING(2 2, 5 2, 2 5)');
 SELECT 'e11',  topology.addEdge('tt', 'LINESTRING(2 2, 2 5)');
 
 -- Call, check linking
+SET client_min_messages TO NOTICE;
 SELECT topology.polygonize('tt');
+SET client_min_messages TO ERROR;
 SELECT face_id, Box2d(mbr) from tt.face ORDER by face_id;
 SELECT edge_id, left_face, right_face from tt.edge ORDER by edge_id;
 

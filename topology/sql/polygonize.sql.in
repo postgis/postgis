@@ -118,7 +118,7 @@ BEGIN
     faces = 0;
     FOR rec in EXECUTE sql USING bbox LOOP
       BEGIN
-        PERFORM topology.AddFace(toponame, rec.geom);
+        PERFORM topology._AddFace(toponame, rec.geom);
         faces = faces + 1;
       EXCEPTION
         WHEN OTHERS THEN

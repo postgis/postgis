@@ -4934,7 +4934,7 @@ This function does not use nor set the next_left_edge and next_right_edge fields
 			<refnamediv>
 				<refname>AddNode</refname>
 
-				<refpurpose>Adds a point node to the node table in the specified topology schema and returns the nodeid of new node. If point already exists as node, the existing nodeid is returned.</refpurpose>
+				<refpurpose>Deprecated: adds a point node to the node table in the specified topology schema and returns the nodeid of new node, or the existing nodeid if the point already exists. Use <function>TopoGeo_AddPoint</function> or <function>ST_AddIsoNode</function> instead.</refpurpose>
 			</refnamediv>
 
 			<refsynopsisdiv>
@@ -4972,6 +4972,7 @@ get the correct containing face computed.
 
                 <note><para>If the <varname>apoint</varname> geometry already exists as a node, the node is not added but the existing nodeid is returned.</para></note>
 
+                <warning><para><xref linkend="AddNode"/> is deprecated as of 3.8.0. Use <xref linkend="TopoGeo_AddPoint"/> or <xref linkend="ST_AddIsoNode"/> instead.</para></warning>
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
 			</refsection>
@@ -4986,7 +4987,7 @@ get the correct containing face computed.
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="AddEdge"/>, <xref linkend="CreateTopology"/></para>
+				<para><xref linkend="TopoGeo_AddPoint"/>, <xref linkend="ST_AddIsoNode"/>, <xref linkend="AddEdge"/>, <xref linkend="CreateTopology"/></para>
 			</refsection>
 		</refentry>
 
@@ -5045,7 +5046,7 @@ get the correct containing face computed.
 			<refnamediv>
 				<refname>AddFace</refname>
 
-				<refpurpose>Registers a face primitive to a topology and gets its identifier.</refpurpose>
+				<refpurpose>Deprecated: registers a face primitive to a topology and gets its identifier. Use <function>TopoGeo_AddPolygon</function> instead.</refpurpose>
 			</refnamediv>
 
 			<refsynopsisdiv>
@@ -5097,6 +5098,7 @@ existing face record be updated. It is up to the caller to deal with that.
 
                 <note><para>The <varname>apolygon</varname> geometry must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para></note>
 
+                <warning><para><xref linkend="AddFace"/> is deprecated as of 3.8.0. Use <xref linkend="TopoGeo_AddPolygon"/> instead.</para></warning>
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
 			</refsection>
@@ -5143,7 +5145,7 @@ SELECT topology.AddFace(
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="AddEdge"/>, <xref linkend="CreateTopology"/>, <xref linkend="spatial_ref_sys"/></para>
+				<para><xref linkend="TopoGeo_AddPolygon"/>, <xref linkend="AddEdge"/>, <xref linkend="CreateTopology"/>, <xref linkend="spatial_ref_sys"/></para>
 			</refsection>
 		</refentry>
 

@@ -199,9 +199,11 @@ $$ LANGUAGE 'plpgsql' STABLE STRICT;
 -- For the project: "Sviluppo strumenti software per il trattamento di dati
 -- geografici basati su QuantumGIS e Postgis (CIG 0494241492)"
 --
+-- Internal helper for AddNode and AddEdge without emitting a deprecation notice.
+--
 -- Changed: 3.6.0 uses bigint for IDs
--- Replaces addnode(varchar, geometry, boolean, boolean) deprecated in 3.6.0
-CREATE OR REPLACE FUNCTION topology.AddNode(atopology varchar, apoint geometry, allowEdgeSplitting boolean DEFAULT false, setContainingFace boolean DEFAULT false)
+-- Changed: 3.8.0 extracted from AddNode
+CREATE OR REPLACE FUNCTION topology._AddNode(atopology varchar, apoint geometry, allowEdgeSplitting boolean DEFAULT false, setContainingFace boolean DEFAULT false)
 	RETURNS bigint
 AS
 $$
@@ -288,6 +290,24 @@ BEGIN
 
 	RETURN nodeid;
 
+END
+$$
+LANGUAGE 'plpgsql' VOLATILE;
+--} _AddNode
+
+-- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 deprecated
+-- Replaces addnode(varchar, geometry, boolean, boolean) deprecated in 3.6.0
+CREATE OR REPLACE FUNCTION topology.AddNode(atopology varchar, apoint geometry, allowEdgeSplitting boolean DEFAULT false, setContainingFace boolean DEFAULT false)
+	RETURNS bigint
+AS
+$$
+BEGIN
+	-- AddNode defaults to leaving isolated nodes with NULL containing_face.
+	-- Keep this at NOTICE so callers can suppress it without hiding warnings.
+	RAISE NOTICE 'AddNode has been deprecated since PostGIS 3.8.0. Use TopoGeo_AddPoint or ST_AddIsoNode instead.';
+
+	RETURN topology._AddNode(atopology, apoint, allowEdgeSplitting, setContainingFace);
 END
 $$
 LANGUAGE 'plpgsql' VOLATILE;
@@ -483,12 +503,12 @@ BEGIN
 		|| edgeid ||','
 
 		-- start_node
-		|| 'topology.addNode('
+		|| 'topology._AddNode('
 		|| quote_literal(atopology)
 		|| ', ST_StartPoint($1)), '
 
 		-- end_node
-		|| 'topology.addNode('
+		|| 'topology._AddNode('
 		|| quote_literal(atopology)
 		|| ', ST_EndPoint($1)), '
 
@@ -548,9 +568,11 @@ LANGUAGE 'plpgsql' VOLATILE;
 -- For the project: "Sviluppo strumenti software per il trattamento di dati
 -- geografici basati su QuantumGIS e Postgis (CIG 0494241492)"
 --
+-- Internal helper for AddFace and Polygonize without emitting a deprecation notice.
+--
 -- Changed: 3.6.0 uses bigint for IDs
--- Replaces addface(varchar, geometry, boolean) deprecated in 3.6.0
-CREATE OR REPLACE FUNCTION topology.AddFace(atopology varchar, apoly geometry, force_new boolean DEFAULT FALSE)
+-- Changed: 3.8.0 extracted from AddFace
+CREATE OR REPLACE FUNCTION topology._AddFace(atopology varchar, apoly geometry, force_new boolean DEFAULT FALSE)
 	RETURNS bigint
 AS
 $$
@@ -809,6 +831,24 @@ BEGIN
 
   RETURN faceid;
 
+END
+$$
+LANGUAGE 'plpgsql' VOLATILE;
+--} _AddFace
+
+-- Changed: 3.6.0 uses bigint for IDs
+-- Changed: 3.8.0 deprecated
+-- Replaces addface(varchar, geometry, boolean) deprecated in 3.6.0
+CREATE OR REPLACE FUNCTION topology.AddFace(atopology varchar, apoly geometry, force_new boolean DEFAULT FALSE)
+	RETURNS bigint
+AS
+$$
+BEGIN
+	-- AddFace leaves edge linking unset and force_new leaves dangling face references.
+	-- Keep this at NOTICE so callers can suppress it without hiding warnings.
+	RAISE NOTICE 'AddFace has been deprecated since PostGIS 3.8.0. Use TopoGeo_AddPolygon instead.';
+
+	RETURN topology._AddFace(atopology, apoly, force_new);
 END
 $$
 LANGUAGE 'plpgsql' VOLATILE;
