@@ -38,6 +38,9 @@ kml_precision_01|<Point><coordinates>1,1</coordinates></Point>
 kml_precision_02|<Point><coordinates>1.1111111,1.1111111</coordinates></Point>
 kml_prefix_01|<Point><coordinates>1,2</coordinates></Point>
 kml_prefix_02|<kml:Point><kml:coordinates>1,2</kml:coordinates></kml:Point>
+kml_surface|<MultiGeometry><Polygon><altitudeMode>absolute</altitudeMode><outerBoundaryIs><LinearRing><coordinates>0,0,0 1,0,0 0,1,0 0,0,0</coordinates></LinearRing></outerBoundaryIs></Polygon><Polygon><altitudeMode>absolute</altitudeMode><outerBoundaryIs><LinearRing><coordinates>1,0,0 0,0,0 0,0,2 1,0,0</coordinates></LinearRing></outerBoundaryIs></Polygon></MultiGeometry>
+kml_surface_faces|<k:MultiGeometry><k:Polygon><k:altitudeMode>absolute</k:altitudeMode><k:outerBoundaryIs><k:LinearRing><k:coordinates>0,0,5 2,0,5 2,2,5 0,2,5 0,0,5</k:coordinates></k:LinearRing></k:outerBoundaryIs><k:innerBoundaryIs><k:LinearRing><k:coordinates>0.5,0.5,5 1,0.5,5 1,1,5 0.5,0.5,5</k:coordinates></k:LinearRing></k:innerBoundaryIs></k:Polygon><k:Polygon><k:altitudeMode>absolute</k:altitudeMode><k:outerBoundaryIs><k:LinearRing><k:coordinates>2,0,5 4,0,5 4,0,10 2,0,10 2,0,5</k:coordinates></k:LinearRing></k:outerBoundaryIs></k:Polygon></k:MultiGeometry>
+kml_surface_2d|<MultiGeometry><Polygon><outerBoundaryIs><LinearRing><coordinates>0,0 1,0 0,1 0,0</coordinates></LinearRing></outerBoundaryIs></Polygon></MultiGeometry>
 kml_projection_01|<Point><coordinates>-74.078,4.596</coordinates></Point>
 encoded_polyline_01|_p~iF~ps|U_ulLnnqC_mqNvxq`@
 encoded_polyline_02|_p~iF~ps|U_ulLnnqC_mqNvxq`@

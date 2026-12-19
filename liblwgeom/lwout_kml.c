@@ -20,9 +20,9 @@
  *
  * Copyright 2006 Corporacion Autonoma Regional de Santander
  * Copyright 2010 Paul Ramsey <pramsey@cleverelephant.ca>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include "liblwgeom_internal.h"
 #include "stringbuffer.h"
@@ -31,7 +31,8 @@ static int lwgeom_to_kml2_sb(const LWGEOM *geom, int precision, const char *pref
 static int lwpoint_to_kml2_sb(const LWPOINT *point, int precision, const char *prefix, stringbuffer_t *sb);
 static int lwline_to_kml2_sb(const LWLINE *line, int precision, const char *prefix, stringbuffer_t *sb);
 static int lwtriangle_to_kml2_sb(const LWTRIANGLE *tri, int precision, const char *prefix, stringbuffer_t *sb);
-static int lwpoly_to_kml2_sb(const LWPOLY *poly, int precision, const char *prefix, stringbuffer_t *sb);
+static int
+lwpoly_to_kml2_sb(const LWPOLY *poly, int precision, const char *prefix, stringbuffer_t *sb, bool absolute_altitude);
 static int lwcollection_to_kml2_sb(const LWCOLLECTION *col, int precision, const char *prefix, stringbuffer_t *sb);
 static int ptarray_to_kml2_sb(const POINTARRAY *pa, int precision, stringbuffer_t *sb);
 
@@ -80,11 +81,12 @@ lwgeom_to_kml2_sb(const LWGEOM *geom, int precision, const char *prefix, stringb
 		return lwtriangle_to_kml2_sb((LWTRIANGLE *)geom, precision, prefix, sb);
 
 	case POLYGONTYPE:
-		return lwpoly_to_kml2_sb((LWPOLY*)geom, precision, prefix, sb);
+		return lwpoly_to_kml2_sb((LWPOLY *)geom, precision, prefix, sb, false);
 
 	case MULTIPOINTTYPE:
 	case MULTILINETYPE:
 	case MULTIPOLYGONTYPE:
+	case POLYHEDRALSURFACETYPE:
 	case TINTYPE:
 		return lwcollection_to_kml2_sb((LWCOLLECTION*)geom, precision, prefix, sb);
 
@@ -162,13 +164,17 @@ lwtriangle_to_kml2_sb(const LWTRIANGLE *tri, int precision, const char *prefix, 
 }
 
 static int
-lwpoly_to_kml2_sb(const LWPOLY *poly, int precision, const char *prefix, stringbuffer_t *sb)
+lwpoly_to_kml2_sb(const LWPOLY *poly, int precision, const char *prefix, stringbuffer_t *sb, bool absolute_altitude)
 {
 	uint32_t i;
 	int rv;
 
 	/* Open polygon */
 	if ( stringbuffer_aprintf(sb, "<%sPolygon>", prefix) < 0 ) return LW_FAILURE;
+	/* The default clampToGround mode would flatten vertical faces. */
+	if (absolute_altitude &&
+	    stringbuffer_aprintf(sb, "<%saltitudeMode>absolute</%saltitudeMode>", prefix, prefix) < 0)
+		return LW_FAILURE;
 	for ( i = 0; i < poly->nrings; i++ )
 	{
 		/* Inner or outer ring opening tags */
@@ -204,7 +210,17 @@ lwcollection_to_kml2_sb(const LWCOLLECTION *col, int precision, const char *pref
 	if ( stringbuffer_aprintf(sb, "<%sMultiGeometry>", prefix) < 0 ) return LW_FAILURE;
 	for ( i = 0; i < col->ngeoms; i++ )
 	{
-		rv = lwgeom_to_kml2_sb(col->geoms[i], precision, prefix, sb);
+		if (col->type == POLYHEDRALSURFACETYPE)
+		{
+			const LWPOLY *face = (const LWPOLY *)col->geoms[i];
+
+			/* A Polygon without an outer ring can stop KML readers before later faces. */
+			if (lwpoly_is_empty(face))
+				continue;
+			rv = lwpoly_to_kml2_sb(face, precision, prefix, sb, FLAGS_GET_Z(face->flags));
+		}
+		else
+			rv = lwgeom_to_kml2_sb(col->geoms[i], precision, prefix, sb);
 		if ( rv == LW_FAILURE ) return LW_FAILURE;
 	}
 	/* Close geometry */

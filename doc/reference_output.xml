@@ -1013,14 +1013,14 @@ SELECT ST_AsGML(
         <funcdef>text <function>ST_AsKML</function></funcdef>
         <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
         <paramdef choice="opt"><type>integer </type> <parameter>maxdecimaldigits=15</parameter></paramdef>
-        <paramdef choice="opt"><type>text </type> <parameter>nprefix=NULL</parameter></paramdef>
+        <paramdef choice="opt"><type>text </type> <parameter>nprefix=''</parameter></paramdef>
       </funcprototype>
 
       <funcprototype>
         <funcdef>text <function>ST_AsKML</function></funcdef>
         <paramdef><type>geography </type> <parameter>geog</parameter></paramdef>
         <paramdef choice="opt"><type>integer </type> <parameter>maxdecimaldigits=15</parameter></paramdef>
-        <paramdef choice="opt"><type>text </type> <parameter>nprefix=NULL</parameter></paramdef>
+        <paramdef choice="opt"><type>text </type> <parameter>nprefix=''</parameter></paramdef>
       </funcprototype>
 
     </funcsynopsis>
@@ -1053,7 +1053,15 @@ SELECT ST_AsGML(
       <para>AsKML output will not work with geometries that do not have an SRID</para>
     </note>
 
+    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 - Polyhedral surfaces are written as
+      a <literal>MultiGeometry</literal> with one <literal>Polygon</literal> per nonempty face.
+      KML does not retain the polyhedral surface type.</para>
+    <para>For a polyhedral surface with Z coordinates, each face uses the KML
+      <literal>absolute</literal> altitude mode. KML interprets the exported Z
+      values as meters above its vertical datum.</para>
+
     <para>&Z_support;</para>
+    <para>&P_support;</para>
     </refsection>
 
     <refsection>

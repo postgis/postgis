@@ -70,6 +70,19 @@ SELECT 'kml_precision_02', ST_AsKML(ST_GeomFromEWKT('SRID=4326;POINT(1.1111111 1
 SELECT 'kml_prefix_01', ST_AsKML(ST_GeomFromEWKT('SRID=4326;POINT(1 2)'), 0, '');
 SELECT 'kml_prefix_02', ST_AsKML(ST_GeomFromEWKT('SRID=4326;POINT(1 2)'), 0, 'kml');
 
+-- Polyhedral surfaces use one polygon per face, including vertical faces.
+SELECT 'kml_surface', ST_AsKML(
+    'SRID=4326;POLYHEDRALSURFACE Z (((0 0 0,1 0 0,0 1 0,0 0 0)),((1 0 0,0 0 0,0 0 2,1 0 0)))'::geometry);
+
+-- A surface with a hole and a second face with changing Z serializes every ring.
+SELECT 'kml_surface_faces', ST_AsKML(
+    'SRID=4326;POLYHEDRALSURFACE Z (((0 0 5,2 0 5,2 2 5,0 2 5,0 0 5),(0.5 0.5 5,1 0.5 5,1 1 5,0.5 0.5 5)),((2 0 5,4 0 5,4 0 10,2 0 10,2 0 5)))'::geometry,
+    6, 'k');
+
+-- A surface with no Z uses KML's default altitude mode.
+SELECT 'kml_surface_2d', ST_AsKML(
+    'SRID=4326;POLYHEDRALSURFACE (((0 0,1 0,0 1,0 0)))'::geometry);
+
 -- Projected
 -- National Astronomical Observatory of Colombia - Bogota, Colombia (Placemark)
 SELECT 'kml_projection_01', ST_AsKML(ST_GeomFromEWKT('SRID=3116;POINT(1000000 1000000)'), 3);
