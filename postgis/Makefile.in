@@ -228,6 +228,7 @@ ifeq (@HAVE_PROTOBUF@,yes)
 PROTOCC=@PROTOCC@
 lwgeom_in_mvt.o lwgeom_out_mvt.o mvt.o mvt_decode.o: vector_tile.pb-c.h
 lwgeom_out_geobuf.o geobuf.o: geobuf.pb-c.h
+vector_tile.pb-c.o geobuf.pb-c.o: override CFLAGS += -Wno-missing-braces
 vector_tile.pb-c.h: vector_tile.pb-c.c
 geobuf.pb-c.h: geobuf.pb-c.c
 

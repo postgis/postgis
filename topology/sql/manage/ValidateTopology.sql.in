@@ -1343,10 +1343,14 @@ BEGIN
     )
     RETURNING 'invalid face geometry'::varchar, f.face_id, NULL::bigint;
 
+  -- Pre-RelateNG GEOS (< 3.13) can report ST_Overlaps on adjacent tiny
+  -- slivers whose OverlayNG intersection is only 1-dimensional.
   RETURN QUERY
     SELECT 'face overlaps face'::varchar, a.face_id, b.face_id
     FROM pg_temp.postgis_topology_face_check a JOIN pg_temp.postgis_topology_face_check b
-      ON a.face_id < b.face_id AND ST_Overlaps(a.geom, b.geom)
+      ON a.face_id < b.face_id
+        AND ST_Overlaps(a.geom, b.geom)
+        AND ST_Dimension(ST_Intersection(a.geom, b.geom)) = 2
     WHERE a.face_id > 0
     UNION ALL
     SELECT 'face within face', a.face_id, b.face_id

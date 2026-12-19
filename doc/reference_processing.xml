@@ -655,14 +655,14 @@ FROM ST_Dump('MULTIPOLYGON (
         <para>The first segment rises 4 units over a horizontal distance of 3.
         Both segments are 5 units long in 3D, so their midpoints have equal weight.</para>
 <programlisting language="sql" role="visual-skip">SELECT ST_3DCentroid('LINESTRING Z (0 0 0,3 0 4,3 5 4)') AS centroid;</programlisting>
-<screen>POINT Z (2.25 1.25 3)</screen>
+<screen role="geometry-as-text">POINT Z (2.25 1.25 3)</screen>
         <para>This vertical triangle has zero projected area in XY. Its
         centroid lies one third of the way from each edge to the opposite vertex.</para>
 <programlisting language="sql">WITH sample AS (
   SELECT 'POLYGON Z ((0 0 0,0 0 6,9 0 6,0 0 0))'::geometry AS vertical_face
 )
 SELECT ST_3DCentroid(vertical_face) AS centroid FROM sample;</programlisting>
-<screen xml:id="ST_3DCentroid_triangle" role="visual-primary visual-overlay text-primary">POINT Z (3 0 4)</screen>
+<screen xml:id="ST_3DCentroid_triangle" role="visual-primary visual-overlay text-primary geometry-as-text">POINT Z (3 0 4)</screen>
       </refsection>
       <refsection>
         <title>See Also</title>

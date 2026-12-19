@@ -1950,7 +1950,7 @@ view       | POLYGON((12 12,12 18,18 18,18 12,12 12))</screen>
 ))
 SELECT geom AS original, ST_RemoveHoles(geom, 16) AS filtered
 FROM input;</programlisting>
-<screen role="visual-output-only visual-separate-output visual-primary text-primary">POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,2 1,2 2,1 2,1 1),(4 4,8 4,8 8,4 8,4 4)) | POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,8 4,8 8,4 8,4 4))</screen>
+<screen role="visual-output-only visual-separate-output visual-primary text-primary geometry-as-text">POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,2 1,2 2,1 2,1 1),(4 4,8 4,8 8,4 8,4 4)) | POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,8 4,8 8,4 8,4 4))</screen>
 
 	  </refsection>
 
