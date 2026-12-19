@@ -23,6 +23,7 @@ The gated pull-request bodies are:
 | ---------- | ---------- |
 | Woodpecker regression matrix | build, install, preinstall, extension-upgrade, and cluster-upgrade work in `.woodpecker/regress.yml` |
 | Woodpecker QA matrix | sanitizer and standard-conforming-strings-off work in `.woodpecker/qa.yml` |
+| Woodpecker source distribution | archive membership and raster-free build, CUnit, and cleanup checks in `.woodpecker/dist.yml` |
 | GitHub Actions mirror workflows | Linux Docker, FreeBSD, macOS, MSYS2, and CodeQL build or analysis bodies |
 
 The status context still appears. A skipped body exits successfully after
@@ -49,6 +50,10 @@ Subsystem source changes run the matching subsystem coverage:
 | `loader/**`, `regress/loader/**` | loader regression coverage |
 | `Version.config`, `extensions/**`, SQL template files, upgrade generators, `postgis_restore.pl`, `utils/check_all_upgrades.sh`, `utils/check_cluster_upgrade.sh` | extension, double-upgrade, locked-upgrade, cluster-upgrade, and platform workflow coverage |
 | `NEWS`, `doc/credits.xml`, the NEWS and contributor checkers, and the NEWS tests | NEWS checker coverage when that suite uses the gate |
+
+Source distribution checks owned by `.woodpecker/dist.yml` skip only `AGENTS.md`,
+`NEWS`, `doc/development/**`, `doc/rfc/**`, and `doc/skills/**`, because other
+repository files are packaged or used by `make_dist.sh`.
 
 Unknown suites run rather than skip.
 
