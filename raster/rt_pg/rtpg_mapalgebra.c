@@ -10173,6 +10173,99 @@ rtpg_finish_raster(FunctionCallInfo fcinfo, rt_raster out_rast)
 	PG_RETURN_POINTER(result);
 }
 
+static inline bool
+rtpg_split_kv_option(char *opt, char **key_out, char **val_out)
+{
+	char *eq = strchr(opt, '=');
+
+	if (!eq || strchr(eq + 1, '='))
+		return false;
+	*eq = '\0';
+	*key_out = rtpg_trim(opt);
+	*val_out = rtpg_trim(eq + 1);
+	return true;
+}
+
+/* Prepare src/dst single-band raster objects; returns false with early_return_out set if done. */
+static bool
+rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
+			 const char *caller,
+			 int32_t nband,
+			 rt_pixtype *pixtype_io,
+			 bool copy_nodata,
+			 rt_pgraster **pgraster_out,
+			 rt_raster *src_rast_out,
+			 rt_raster *out_rast_out,
+			 rt_band *src_band_out,
+			 rt_band *dst_band_out,
+			 Datum *early_return_out)
+{
+	rt_pgraster *pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+	rt_raster raster = rt_raster_deserialize(pgraster, FALSE), out_rast;
+	rt_band src_band;
+	rt_pixtype pixtype = *pixtype_io;
+	int hasnodata = 0, band_idx;
+	double nodataval;
+	size_t bytes = 0;
+
+	if (!raster)
+		elog(ERROR, "%s: Could not deserialize raster", caller);
+	if (rt_raster_is_empty(raster) || !rt_raster_has_band(raster, nband - 1))
+	{
+		elog(NOTICE,
+		     rt_raster_is_empty(raster)
+			 ? "All input rasters are empty. Returning empty raster"
+			 : "All input rasters do not have bands at indicated indexes. Returning empty raster");
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		if (!(out_rast = rt_raster_new(0, 0)))
+			elog(ERROR, "%s: Could not create empty raster", caller);
+		*early_return_out = rtpg_finish_raster(fcinfo, out_rast);
+		return false;
+	}
+
+	src_band = rt_raster_get_band(raster, nband - 1);
+	if (pixtype == PT_END)
+		pixtype = rt_band_get_pixtype(src_band);
+	*pixtype_io = pixtype;
+	if (!copy_nodata)
+		nodataval = rt_pixtype_get_min_value(pixtype);
+	else if ((hasnodata = rt_band_get_hasnodata_flag(src_band)))
+		rt_band_get_nodata(src_band, &nodataval);
+	else
+		nodataval = rt_band_get_min_value(src_band);
+
+	if (!rt_band_data_size(caller,
+			       rt_raster_get_width(raster),
+			       rt_raster_get_height(raster),
+			       rt_pixtype_size_for(caller, pixtype),
+			       MaxAllocSize,
+			       &bytes))
+	{
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		fcinfo->isnull = true;
+		*early_return_out = (Datum)0;
+		return false;
+	}
+	if (!(out_rast = rt_raster_clone(raster, 0)) ||
+	    (band_idx = rt_raster_generate_new_band(out_rast, pixtype, nodataval, hasnodata, nodataval, 0)) < 0)
+	{
+		if (out_rast)
+			rt_raster_destroy_with_bands(out_rast);
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		elog(ERROR, "%s: Could not allocate output band", caller);
+	}
+
+	*pgraster_out = pgraster;
+	*src_rast_out = raster;
+	*out_rast_out = out_rast;
+	*src_band_out = src_band;
+	*dst_band_out = rt_raster_get_band(out_rast, band_idx);
+	return true;
+}
+
 PG_FUNCTION_INFO_V1(RASTER_convolution);
 Datum
 RASTER_convolution(PG_FUNCTION_ARGS)
@@ -10187,9 +10280,7 @@ RASTER_convolution(PG_FUNCTION_ARGS)
 	rt_pgraster *pgraster;
 	rt_raster raster, out_rast;
 	rt_band src_band, dst_band;
-	int hasnodata, band_idx;
-	double nodataval = 0.0;
-	size_t bytes = 0;
+	Datum early;
 
 	if (PG_ARGISNULL(0) || PG_ARGISNULL(2))
 		PG_RETURN_NULL();
@@ -10218,51 +10309,22 @@ RASTER_convolution(PG_FUNCTION_ARGS)
 			elog(ERROR, "ST_Convolution: Invalid pixel type");
 	}
 
-	pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
-	if (!(raster = rt_raster_deserialize(pgraster, FALSE)))
-		elog(ERROR, "ST_Convolution: Could not deserialize raster");
-
-	if (rt_raster_is_empty(raster) || !rt_raster_has_band(raster, nband - 1))
+	if (!rtpg_prepare_band_filter(fcinfo,
+				      "ST_Convolution",
+				      nband,
+				      &pixtype,
+				      true,
+				      &pgraster,
+				      &raster,
+				      &out_rast,
+				      &src_band,
+				      &dst_band,
+				      &early))
 	{
-		elog(NOTICE,
-		     rt_raster_is_empty(raster)
-			 ? "All input rasters are empty. Returning empty raster"
-			 : "All input rasters do not have bands at indicated indexes. Returning empty raster");
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
 		pfree(kvals);
 		pfree(knulls);
-		if (!(out_rast = rt_raster_new(0, 0)))
-			elog(ERROR, "ST_Convolution: Could not create empty raster");
-		return rtpg_finish_raster(fcinfo, out_rast);
+		return early;
 	}
-
-	src_band = rt_raster_get_band(raster, nband - 1);
-	if (pixtype == PT_END)
-		pixtype = rt_band_get_pixtype(src_band);
-	if ((hasnodata = rt_band_get_hasnodata_flag(src_band)))
-		rt_band_get_nodata(src_band, &nodataval);
-	else
-		nodataval = rt_band_get_min_value(src_band);
-
-	if (!rt_band_data_size("ST_Convolution",
-			       rt_raster_get_width(raster),
-			       rt_raster_get_height(raster),
-			       rt_pixtype_size_for("ST_Convolution", pixtype),
-			       MaxAllocSize,
-			       &bytes) ||
-	    !(out_rast = rt_raster_clone(raster, 0)) ||
-	    (band_idx = rt_raster_generate_new_band(out_rast, pixtype, nodataval, hasnodata, nodataval, 0)) < 0)
-	{
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		pfree(kvals);
-		pfree(knulls);
-		if (bytes)
-			elog(ERROR, "ST_Convolution: Could not allocate output band");
-		PG_RETURN_NULL();
-	}
-	dst_band = rt_raster_get_band(out_rast, band_idx);
 
 	if (!rt_band_convolve(src_band, dst_band, kvals, NULL, knulls, kwidth, kheight, false, normalize))
 	{
