@@ -76,12 +76,14 @@ OBJS=	\
 	cu_out_encoded_polyline.o \
 	cu_surface.o \
 	cu_out_x3d.o \
+	cu_out_collada.o \
 	cu_out_marc21.o \
 	cu_in_geojson.o \
 	cu_in_gml.o \
 	cu_in_kml.o \
 	cu_in_marc21.o \
 	cu_in_x3d.o \
+	cu_in_collada.o \
 	cu_in_twkb.o \
 	cu_in_wkb.o \
 	cu_in_wkt.o \

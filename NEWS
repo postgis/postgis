@@ -77,6 +77,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1548, #873, Add ST_AsCollada and ST_GeomFromCollada for COLLADA 1.4/1.5
+          XML export and import (requested by Regina Obe; implemented by
+          Darafei Praliaskouski)
  - GT-1524, #853, [topology] Add topology.Envelope(TopoGeometry) for fast
           bounding box computation from topology primitives without geometry
           conversion (requested by Sandro Santilli; implemented by Darafei

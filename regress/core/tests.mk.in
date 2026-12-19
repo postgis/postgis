@@ -49,6 +49,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/clipbybox2d \
 	$(top_srcdir)/regress/core/cluster_geography \
 	$(top_srcdir)/regress/core/cluster \
+	$(top_srcdir)/regress/core/collada \
 	$(top_srcdir)/regress/core/computed_columns \
 	$(top_srcdir)/regress/core/contour \
 	$(top_srcdir)/regress/core/ctors \

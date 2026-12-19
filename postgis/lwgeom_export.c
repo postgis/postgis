@@ -46,6 +46,7 @@ Datum LWGEOM_asGeoJson(PG_FUNCTION_ARGS);
 Datum LWGEOM_asGeoJson_old(PG_FUNCTION_ARGS);
 Datum LWGEOM_asSVG(PG_FUNCTION_ARGS);
 Datum LWGEOM_asX3D(PG_FUNCTION_ARGS);
+Datum LWGEOM_asCollada(PG_FUNCTION_ARGS);
 Datum LWGEOM_asEncodedPolyline(PG_FUNCTION_ARGS);
 Datum geometry_to_json(PG_FUNCTION_ARGS);
 Datum geometry_to_jsonb(PG_FUNCTION_ARGS);
@@ -387,6 +388,35 @@ Datum LWGEOM_asX3D(PG_FUNCTION_ARGS)
 	}
 
 	PG_RETURN_TEXT_P(lwgeom_to_x3d3(lwgeom, precision, option, defid));
+}
+
+/**
+ * Encode feature as COLLADA 1.4.1
+ */
+PG_FUNCTION_INFO_V1(LWGEOM_asCollada);
+Datum
+LWGEOM_asCollada(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *geom;
+	LWGEOM *lwgeom;
+	lwvarlena_t *v;
+	int precision = OUT_DEFAULT_DECIMAL_DIGITS;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	geom = PG_GETARG_GSERIALIZED_P(0);
+
+	if (PG_NARGS() > 1 && !PG_ARGISNULL(1))
+		precision = PG_GETARG_INT32(1);
+
+	lwgeom = lwgeom_from_gserialized(geom);
+	v = lwgeom_to_collada(lwgeom, precision);
+	lwgeom_free(lwgeom);
+	PG_FREE_IF_COPY(geom, 0);
+	if (!v)
+		PG_RETURN_NULL();
+	PG_RETURN_TEXT_P(v);
 }
 
 /**
