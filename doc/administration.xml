@@ -388,6 +388,24 @@ using the PostGIS package and update scripts for the new server. Recheck
 	  </para>
 	  <programlisting language="bash">postgis_restore -d "/somepath/olddb.backup" -- --schema-only | psql newdb</programlisting>
 
+	  <para>
+		Use <command>--convert-to-typmod</command> to convert eligible
+		constraint-based columns during restore. This option applies to
+		two-dimensional <literal>POINT</literal>, <literal>LINESTRING</literal>
+		and <literal>POLYGON</literal> columns with a nonzero SRID and matching
+		dimension, type and SRID constraints. Partitioned tables, attached
+		partitions, inheritance families with multiple parents and tables
+		with comments on the geometry constraints keep their original checks.
+		After conversion, an inserted geometry with SRID 0
+		silently receives the column SRID before any <literal>CHECK</literal>
+		constraint runs. The original SRID constraint rejected such inserts.
+		A <literal>POINT</literal> typmod also normalizes
+		<literal>MULTIPOINT EMPTY</literal> to <literal>POINT EMPTY</literal>.
+		Availability: 3.8.0.
+	  </para>
+
+	  <programlisting language="bash">postgis_restore --convert-to-typmod "/somepath/olddb.backup" | psql -X -v ON_ERROR_STOP=1 newdb</programlisting>
+
 	</listitem>
 
 	</orderedlist>

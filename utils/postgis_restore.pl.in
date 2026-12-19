@@ -37,7 +37,7 @@ use File::Temp qw(tempfile);
 my $me = $0;
 
 my $usage = qq{
-Usage:	$me [-v] [-L TOC] [-s schema] [-d] <dumpfile> [-- pg_restore-arg ...]
+Usage:	$me [-v] [-L TOC] [-s schema] [-d] [--convert-to-typmod] <dumpfile> [-- pg_restore-arg ...]
         Restore a custom dump (pg_dump -Fc) of a PostGIS-enabled database.
         First dump the old database: pg_dump -Fc MYDB > MYDB.dmp
         Then create a new database: createdb NEWDB
@@ -52,6 +52,13 @@ Usage:	$me [-v] [-L TOC] [-s schema] [-d] <dumpfile> [-- pg_restore-arg ...]
         Use -L to provide a TOC rather than extracting it from the dump.
         Use -s if you installed PostGIS in a custom schema.
         Use -d to specify the dump file as an option.
+        Use --convert-to-typmod to convert simple 2D constraint-based
+        geometry columns to typmod geometry columns while restoring.
+        This is opt-in: unlike the original ST_SRID CHECK constraint
+        which rejected SRID 0, a converted typmod column silently assigns
+        the column SRID to inserted geometries with SRID 0 (typmod
+        coercion runs before any CHECK constraint). A POINT typmod
+        also normalizes MULTIPOINT EMPTY to POINT EMPTY.
         Put additional pg_restore arguments after -- following the dump file.
 
 };
@@ -59,6 +66,10 @@ Usage:	$me [-v] [-L TOC] [-s schema] [-d] <dumpfile> [-- pg_restore-arg ...]
 my $DEBUG = 0;
 my $POSTGIS_SCHEMA;
 my $POSTGIS_TOC;
+my $CONVERT_TO_TYPMOD = 0;
+my $ident = qr/"(?:[^"]|"")*"|[A-Za-z_][A-Za-z0-9_\$]*/;
+my $table_name = qr/(?:($ident)\.)?($ident)/;
+my $create_table = qr/^CREATE (?:UNLOGGED )?TABLE /;
 
 # NOTE: the SRID limits here are being discussed:
 # http://lists.osgeo.org/pipermail/postgis-devel/2012-February/018440.html
@@ -84,6 +95,13 @@ while (@ARGV && $ARGV[0] =~ /^-/) {
   elsif ( $arg eq '-d' ) {
     die $usage if defined($dumpfile) || !@ARGV || $ARGV[0] eq '--';
     $dumpfile = shift(@ARGV);
+  }
+  elsif ( $arg eq '--convert-to-typmod' ) {
+    $CONVERT_TO_TYPMOD = 1;
+  }
+  elsif ( $arg eq '--help' || $arg eq '-h' ) {
+    print $usage;
+    exit 0;
   }
   elsif ( $arg eq '--' ) {
     unshift(@ARGV, $arg) if defined($dumpfile);
@@ -146,6 +164,11 @@ else {
 }
 
 my ($manifest_file, $manifest) = tempfile('postgis-restore-XXXXXX', TMPDIR => 1, UNLINK => 1);
+my ($table_toc, $table_toc_path);
+my $has_table_toc = 0;
+if ( $CONVERT_TO_TYPMOD ) {
+  ($table_toc, $table_toc_path) = tempfile(UNLINK => 1, TMPDIR => 1);
+}
 while ( my $l = <$dump> ) {
 
   next if $l =~ /^\;/;
@@ -172,6 +195,12 @@ while ( my $l = <$dump> ) {
   }
   print STDERR "KEEP: $sigHR\n" if $DEBUG;
   print {$manifest_file} $l or die "$me: Cannot write manifest '$manifest': $!\n";
+  if ( $table_toc && $l =~ /^\d+; \d+ \d+ (?:TABLE (?!DATA )|COMMENT .* CONSTRAINT )/ ) {
+    # Read table definitions, partition attachments and comments on checks.
+    # Leave data out of the prepass, even for very large tables.
+    print {$table_toc} $l or die "$me: Cannot write table manifest: $!\n";
+    $has_table_toc = 1;
+  }
 
 }
 close($manifest_file) || die "$me: Cannot close manifest '$manifest': $!\n";
@@ -183,6 +212,11 @@ close($dump) || die "$me: pg_restore returned an error\n";
 #
 print STDERR "  Writing ASCII to stdout...\n"
   if $DEBUG;
+my $unconverted_tables = {};
+if ( $table_toc ) {
+  close($table_toc) || die "$me: could not write table manifest: $!\n";
+  $unconverted_tables = tables_to_keep($table_toc_path) if $has_table_toc;
+}
 open( INPUT, '-|', 'pg_restore', @$replay_args, '-f', '-', '-L', $manifest, '--', $dumpfile )
   || die "$me:\tCan't run pg_restore\n";
 
@@ -199,6 +233,7 @@ print STDOUT "SET search_path = \"$quoted_schema\";\n";
 
 my $inCopy;
 my $standard_strings = 1;
+my %table_geom_columns;
 while( my $l = <INPUT> ) {
   # COPY rows are data even when a text field looks like SQL or a dump
   # header. The spatial_ref_sys block below consumes its own COPY data.
@@ -228,7 +263,6 @@ while( my $l = <INPUT> ) {
       $restore_topology = 1 if $table eq 'topology';
     }
   }
-
   next if $l =~ /^ *--/;
 
   if ( $l =~ /^SET search_path/ ) {
@@ -313,32 +347,28 @@ while( my $l = <INPUT> ) {
   # );
   #
   #
-  elsif ( $l =~ /CREATE TABLE *([^ ,]*)/)
+  elsif ( $l =~ $create_table )
   {
-    print STDOUT $l;
-    while( my $subline = <INPUT>)
+    print STDOUT rewrite_table_spatial_constraints(
+      \%table_geom_columns, $unconverted_tables, read_statement(\*INPUT, $l));
+    next;
+  }
+
+  elsif ( $l =~ /^ALTER TABLE / )
+  {
+    my @sublines = read_statement(\*INPUT, $l);
+    for my $subline (@sublines)
     {
-      if ( $subline =~ /CONSTRAINT "?enforce_dims_/i ) {
-        $subline =~ s/\bndims\(/st_ndims(/;
-      }
-      if ( $subline =~ /CONSTRAINT "?enforce_srid_/i ) {
-        $subline =~ s/\bsrid\(/st_srid(/;
-        if ( $subline =~ /=\s\(?([-0-9][0-9]*)\)/ ) {
-          my $oldsrid = $1;
-          my $newsrid = clamp_srid($oldsrid);
-          $subline =~ s/=\s*(\(?)[-0-9][0-9]*/= $1$newsrid/;
-        } else {
-          print STDERR "WARNING: could not find SRID value in: $subline";
-        }
-      }
-      print STDOUT $subline;
-      last if $subline =~ /;[\t ]*$/;
+      rewrite_legacy_spatial_constraint(\$subline)
+        if $subline =~ /\bADD CONSTRAINT /;
     }
+    print STDOUT @sublines;
     next;
   }
 
   # Clamp SRIDS in spatial_ref_sys
-  elsif ( $l =~ /COPY spatial_ref_sys /)
+  elsif ( $l =~ /^COPY (?:($ident)\.)?spatial_ref_sys / &&
+          (!defined($1) || normalize_sql_identifier($1) eq ($POSTGIS_SCHEMA // 'public')) )
   {
     print STDOUT $l;
     while( my $subline = <INPUT>)
@@ -764,6 +794,279 @@ sub strip_argument_names {
 	}
 	#print "XXX striped: " . join(',', @out) . "\n";
 	return @out;
+}
+
+sub normalize_sql_identifier
+{
+	my $ident = shift;
+	if ( $ident =~ /^"(.*)"$/s )
+	{
+		$ident = $1;
+		$ident =~ s/""/"/g;
+		return $ident;
+	}
+	return lc($ident);
+}
+
+sub normalize_table_name
+{
+	my ($schema, $table) = @_;
+	return (defined($schema) ? normalize_sql_identifier($schema) : '') . "\0" .
+		normalize_sql_identifier($table);
+}
+
+# Read one statement in pg_restore's line-oriented SQL output.
+sub read_statement
+{
+	my ($input, $line) = @_;
+	my @lines = ($line);
+	while ( $lines[-1] !~ /;[\t ]*$/ && defined($line = <$input>) )
+	{
+		push @lines, $line;
+	}
+	return @lines;
+}
+
+sub parent_tables
+{
+	my (@lines) = @_;
+	for my $line (@lines)
+	{
+		next unless $line =~ /^(?:\) )?INHERITS \(((?:$ident\.)?$ident(?:, (?:$ident\.)?$ident)*)\)/;
+		my $list = $1;
+		my @parents;
+		while ( $list =~ /$table_name/g )
+		{
+			push @parents, normalize_table_name($1, $2);
+		}
+		return @parents;
+	}
+	return ();
+}
+
+# A child with multiple parents must merge columns with identical typmods.
+# Preserve its whole inheritance family rather than changing a parent before
+# finding a conflicting sibling. Scan only table definitions, never table data.
+sub tables_to_keep
+{
+	my ($toc) = @_;
+	open(my $input, '-|', 'pg_restore', '--schema-only', '-f', '-', '-L', $toc, '--', $dumpfile)
+		|| die "$me: can't inspect archive table definitions: $!\n";
+	my (%related, %seen, %keep);
+	while ( my $line = <$input> )
+	{
+		# A later COMMENT ON CONSTRAINT needs the named CHECK to survive.
+		# Keep the table and its inheritance family in their original form.
+		if ( $line =~ /^COMMENT ON CONSTRAINT ($ident) ON $table_name IS / )
+		{
+			my ($constraint, $schema, $table) = ($1, $2, $3);
+			if ( normalize_sql_identifier($constraint) =~ /^enforce_(?:dims|geotype|srid)_/i )
+			{
+				$keep{normalize_table_name($schema, $table)} = 1;
+			}
+			next;
+		}
+		if ( $line =~ /^ALTER TABLE (?:ONLY )?(?:$ident\.)?$ident ATTACH PARTITION $table_name / )
+		{
+			$keep{normalize_table_name($1, $2)} = 1;
+		}
+		next unless $line =~ /$create_table$table_name(?=\s|\()/;
+		my $table = normalize_table_name($1, $2);
+		$seen{$table} = 1;
+		my @lines = read_statement($input, $line);
+		my @parents = parent_tables(@lines);
+		$keep{$table} = 1 if @parents > 1 || grep { /^(?:\) )?PARTITION (?:BY|OF) / } @lines;
+		for my $parent (@parents)
+		{
+			push @{$related{$table}}, $parent;
+			push @{$related{$parent}}, $table;
+		}
+	}
+	close($input) || die "$me: pg_restore could not inspect archive table definitions\n";
+
+	# A filtered restore may leave an inheritance parent outside the archive.
+	my @pending = (keys %keep, grep { !$seen{$_} } keys %related);
+	%keep = ();
+	while ( @pending )
+	{
+		my $table = pop @pending;
+		next if $keep{$table};
+		$keep{$table} = 1;
+		push @pending, @{$related{$table}} if $related{$table};
+	}
+	return \%keep;
+}
+
+sub rewrite_legacy_spatial_constraint
+{
+	my $line = shift;
+	return unless $$line =~ /^\s*(?:ALTER TABLE (?:ONLY )?(?:$ident\.)?$ident ADD )?(?:ADD )?CONSTRAINT "?enforce_(dims|srid)_/i;
+	if ( lc($1) eq 'dims' )
+	{
+		$$line =~ s/\bndims(?=\()/st_ndims/;
+		return;
+	}
+
+	$$line =~ s/\bsrid(?=\()/st_srid/;
+	if ( $$line =~ /\bst_srid\(\s*$ident\s*\)\s*=\s*\(?\s*(-?[0-9]+)/i )
+	{
+		my ($oldsrid, $offset, $length) = ($1, $-[1], $+[1] - $-[1]);
+		substr($$line, $offset, $length, clamp_srid($oldsrid));
+	}
+	else
+	{
+		print STDERR "WARNING: could not find SRID value in: $$line";
+	}
+}
+
+sub eligible_typmod
+{
+	my ($col_info, $constr) = @_;
+	return undef unless defined $constr;
+	return undef if $constr->{'ambiguous'};
+	return undef unless defined $constr->{'dims'};
+	return undef unless defined $constr->{'geotype'};
+	return undef unless defined $constr->{'srid'};
+
+	if ( $constr->{'srid'} == 0 )
+	{
+		print STDERR "  Leaving $col_info->{'name'} as constraint-based geometry: SRID 0 does not constrain typmod SRIDs\n" if $DEBUG;
+		return undef;
+	}
+	if ( $constr->{'dims'} != 2 )
+	{
+		print STDERR "  Leaving $col_info->{'name'} as constraint-based geometry: only 2D typmod conversion is supported\n" if $DEBUG;
+		return undef;
+	}
+
+	my $geotype = $constr->{'geotype'};
+	# Geometry typmods accept promoted singleton values for multi types,
+	# and GEOMETRYCOLLECTION typmods accept multi-geometries. Removing
+	# those exact-type checks would broaden the restored column. Convert
+	# only the three simple single-geometry types. POINT typmods also
+	# normalize MULTIPOINT EMPTY to POINT EMPTY.
+	if ( $geotype ne 'POINT' && $geotype ne 'LINESTRING' && $geotype ne 'POLYGON' )
+	{
+		print STDERR "  Leaving $col_info->{'name'} as constraint-based geometry: exact type equivalence is not supported for $geotype\n" if $DEBUG;
+		return undef;
+	}
+
+	return $geotype . ',' . $constr->{'srid'};
+}
+
+sub rewrite_table_spatial_constraints
+{
+	my ($table_geom_columns_ref, $unconverted_tables, @sublines) = @_;
+	my $table_key;
+	if ( $sublines[0] =~ /$create_table$table_name(?=\s|\()/ )
+	{
+		$table_key = normalize_table_name($1, $2);
+	}
+
+	for my $line (@sublines)
+	{
+		rewrite_legacy_spatial_constraint(\$line);
+	}
+	return @sublines unless $CONVERT_TO_TYPMOD && defined $table_key &&
+		!$unconverted_tables->{$table_key};
+
+	my (%columns, %constraints, @output);
+	my $schema = $POSTGIS_SCHEMA // 'public';
+	my $quoted_schema = $schema;
+	$quoted_schema =~ s/"/""/g;
+	my $postgis_prefix = qr/(?:(?-i:\Q$schema\E|"\Q$quoted_schema\E")\.)?/;
+	my %constraint_patterns = (
+		dims => qr/\(\s*(?:$postgis_prefix)st_ndims\(\s*($ident)\s*\)\s*=\s*(\(?[0-9]+\)?)\s*\)/i,
+		geotype => qr/\(\s*\(\s*(?:$postgis_prefix)geometrytype\(\s*($ident)\s*\)\s*=\s*'([^']+)'::text\s*\)\s+OR\s+\(\s*($ident)\s+IS\s+NULL\s*\)\s*\)/i,
+		srid => qr/\(\s*(?:$postgis_prefix)st_srid\(\s*($ident)\s*\)\s*=\s*(\(?[0-9]+\)?)\s*\)/i,
+	);
+
+	for (my $i = 0; $i <= $#sublines; $i++)
+	{
+		my $subline = $sublines[$i];
+
+		if ( $subline =~ /^(\s*)($ident)\s+((?:$postgis_prefix)geometry)((?:\s+(?!\(|\[)\S.*?)?\s*,?\s*)$/i &&
+		     $2 !~ /^(?:CONSTRAINT|CHECK|UNIQUE|PRIMARY|FOREIGN|EXCLUDE|LIKE)$/i )
+		{
+			$columns{normalize_sql_identifier($2)} = {
+				'index' => $i,
+				'indent' => $1,
+				'name' => $2,
+				'type' => $3,
+				'suffix' => $4
+			};
+		}
+
+		next unless $subline =~ /^\s*CONSTRAINT "?enforce_(dims|geotype|srid)_.*? CHECK \((.*)\)\s*,?\s*$/i;
+		my ($kind, $expr) = (lc($1), $2);
+		next unless $expr =~ /^$constraint_patterns{$kind}$/;
+		my ($col, $value, $null_col) = ($1, $2, $3);
+		$value =~ s/[()]//g if $kind ne 'geotype';
+		$col = normalize_sql_identifier($col);
+		next if defined $null_col && $col ne normalize_sql_identifier($null_col);
+		my $constraint = $constraints{$col} //= {};
+		$constraint->{'ambiguous'} = 1 if defined $constraint->{$kind};
+		$constraint->{$kind} = $value;
+		$constraint->{lines}{$kind} = $i;
+	}
+
+	# A convertible family has at most one direct parent for each table.
+	my ($parent) = parent_tables(@sublines);
+	my %inherited_type = defined $parent ? %{$table_geom_columns_ref->{$parent} // {}} : ();
+	$table_geom_columns_ref->{$table_key} = { %inherited_type };
+
+	foreach my $col (keys %columns)
+	{
+		my $local_typmod = eligible_typmod($columns{$col}, $constraints{$col});
+		my $target_typmod;
+
+		if ( defined $inherited_type{$col} )
+		{
+			if ( $inherited_type{$col} eq '' )
+			{
+				print STDERR "  Leaving $columns{$col}{'name'} as constraint-based geometry: inherited parent column is unconverted\n" if $DEBUG;
+				$table_geom_columns_ref->{$table_key}{$col} = '';
+				next;
+			}
+			$target_typmod = $inherited_type{$col};
+		}
+		else
+		{
+			$target_typmod = $local_typmod;
+		}
+
+		if ( !defined $target_typmod )
+		{
+			$table_geom_columns_ref->{$table_key}{$col} = '';
+			next;
+		}
+
+		$sublines[$columns{$col}{'index'}] =
+			$columns{$col}{'indent'} . $columns{$col}{'name'} . ' ' .
+			$columns{$col}{'type'} . '(' . $target_typmod . ')' .
+			$columns{$col}{'suffix'};
+		if ( defined $local_typmod && $local_typmod eq $target_typmod )
+		{
+			undef $sublines[$_] for values %{$constraints{$col}{lines}};
+		}
+		$table_geom_columns_ref->{$table_key}{$col} = $target_typmod;
+		print STDERR "  Converted $columns{$col}{'name'} to typmod geometry($target_typmod)\n" if $DEBUG;
+	}
+
+	foreach my $subline (@sublines)
+	{
+		push @output, $subline if defined $subline;
+	}
+
+	for (my $i = 1; $i <= $#output; $i++)
+	{
+		if ( $output[$i] =~ /^\)(?:\s|;|$)/ && $output[$i - 1] =~ /,\s*$/ )
+		{
+			$output[$i - 1] =~ s/,\s*$/\n/;
+		}
+	}
+
+	return @output;
 }
 
 

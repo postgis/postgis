@@ -67,6 +67,17 @@ all install uninstall:
 
 check: check-regress
 
+ifneq ($(POSTGIS_REGRESS_SKIP_STAGED_INSTALL),1)
+check: postgis-restore-typmod-run
+check-regress postgis-restore-typmod-run: | staged-install
+endif
+
+.PHONY: postgis-restore-typmod-run
+postgis-restore-typmod-run:
+	$(MAKE) -C ../utils postgis_restore.pl
+	$(SHELL) $(srcdir)/dumper/restore_typmod.sh $(abs_top_builddir)/utils/postgis_restore.pl \
+		$(REGRESS_INSTALLDIR)/share/contrib/postgis $(srcdir)/dumper
+
 check-unit:
 
 include $(builddir)/core/tests.mk
