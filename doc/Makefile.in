@@ -493,7 +493,7 @@ manual-pages.xsl.xml: $(abs_top_srcdir)/utils/docs/manual_navigation.py manual-p
 ifeq ($(PYTHON3),)
 	@echo '<pages/>' > $@.tmp
 else
-	$(PYTHON3) $< "$(abs_srcdir)" > $@.tmp
+	$(PYTHON3) $< "$(abs_srcdir)" $(translations) > $@.tmp
 endif
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 

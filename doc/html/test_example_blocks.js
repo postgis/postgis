@@ -320,6 +320,31 @@ async function main() {
   assert.strictEqual(preferred('zh-Hant-TW', 'zh-TW'), null);
   assert.strictEqual(preferred('zh-TW', 'zh', 'en-US'), languages[0]);
   assert.strictEqual(preferred('zh-HK', 'zh', 'zh-Hans'), languages[3]);
+  const extended = ['pt-BR', 'pt-PT', 'zh-Hans', 'zh-Hant'].map(hreflang => ({ hreflang }));
+  assert.strictEqual(geometry.preferredLanguage(extended, ['pt-PT']), extended[1]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['pt-Latn-PT']), extended[1]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['pt-PT-u-ca-gregory']), extended[1]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['pt-Latn-BR', 'pt-PT']), extended[0]);
+  assert.strictEqual(geometry.preferredLanguage(extended.slice(0, 1), ['pt-Latn-PT']), extended[0]);
+  assert.strictEqual(geometry.preferredLanguage([extended[1], extended[0]], ['pt-Latn-PT']), extended[1]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['zh-TW']), extended[3]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['zh-Hant']), extended[3]);
+  assert.strictEqual(geometry.preferredLanguage(extended, ['zh-CN']), extended[2]);
+  const serbian = [{hreflang: 'sr-Cyrl'}];
+  assert.strictEqual(geometry.preferredLanguage(serbian, ['sr-Latn', 'sr']), null);
+  assert.strictEqual(geometry.preferredLanguage(serbian, ['sr-RS']), serbian[0]);
+  const labels = ['pt-BR', 'it', 'not_a_tag'].map(tag => ({
+    textContent: 'original', getAttribute: () => tag
+  }));
+  geometry.localizeLanguageLabels(labels);
+  assert.strictEqual(labels[0].textContent, new Intl.DisplayNames(['pt-BR'], {type: 'language'}).of('pt-BR'));
+  assert.strictEqual(labels[1].textContent, new Intl.DisplayNames(['it'], {type: 'language'}).of('it'));
+  assert.strictEqual(labels[2].textContent, 'original');
+  sandbox.Intl = {};
+  const fallback = { textContent: 'Generated label', getAttribute: () => 'pt-BR' };
+  geometry.localizeLanguageLabels([fallback]);
+  assert.strictEqual(fallback.textContent, 'Generated label');
+  delete sandbox.Intl;
   const target = 'https://postgis.net/docs/manual-3.8/br/ST_Buffer.html';
   assert.strictEqual(geometry.languagePath('/docs/ST_Buffer.html', 'en', target), './br/ST_Buffer.html');
   assert.strictEqual(geometry.languagePath('/docs/manual-dev/en/ST_Buffer.html', 'en', target), '../br/ST_Buffer.html');

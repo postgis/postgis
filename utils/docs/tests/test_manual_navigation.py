@@ -4,9 +4,40 @@ import unittest
 from pathlib import Path
 from textwrap import dedent
 from urllib.parse import unquote
+from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from manual_navigation import build_index
+from manual_navigation import add_languages, build_index
+
+
+class TestManualLanguages(unittest.TestCase):
+    def test_uses_enabled_translations_and_their_publication_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            doc = Path(temp)
+            for locale, suffix in (("pt_BR", "br"), ("nl", "nl"), ("unused", "unused")):
+                folder = doc / "po" / locale
+                folder.mkdir(parents=True)
+                custom = "XML_LANG = pt-BR\n" if locale == "pt_BR" else ""
+                (folder / "Makefile.in").write_text(f"DOCSUFFIX=-{suffix}\n{custom}")
+                (folder / "postgis-manual.po").write_text('msgid ""\nmsgstr ""\n')
+            (doc / "po/pt_BR/postgis-manual.po").write_text(
+                'msgid ""\nmsgstr ""\n'
+                '"Language-Team: Portuguese (Brazil) <https://weblate.osgeo.org/projects/"\n'
+                '"postgis/postgis-manual/pt_BR/>\\n"\n'
+            )
+
+            def entries(*translations):
+                index = ET.Element("pages")
+                add_languages(index, doc, translations)
+                return [(l.get("dir"), l.get("tag"), l.get("weblate"), l.text)
+                        for l in index.findall("languages/language")]
+
+            english = ("en", "en", "en", "English")
+            brazil = ("br", "pt-BR", "pt_BR", "Portuguese (Brazil)")
+            dutch = ("nl", "nl", "nl", "nl")
+            self.assertEqual(entries("pt_BR"), [english, brazil])
+            self.assertEqual(entries("pt_BR", "nl"), [english, dutch, brazil])
+            self.assertEqual(entries("nl"), [english, dutch])
 
 
 class TestManualNavigation(unittest.TestCase):

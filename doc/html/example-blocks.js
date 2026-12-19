@@ -1589,21 +1589,44 @@
   // ---------------------------------------------------------------------------
 
   function preferredLanguage(links, languages) {
-    var traditional = false;
+    var previous;
     for (var i = 0; i < languages.length; i += 1) {
       var tag = languages[i].toLowerCase();
-      // The only Chinese translation is Simplified Chinese.
-      if (/^zh-(hant|tw|hk|mo)\b/.test(tag)) {
-        traditional = true;
-        continue;
-      }
-      // Some browsers insert the bare language after its regional tag.
-      if (traditional && tag === 'zh') continue;
-      for (var j = 0; j < links.length; j += 1) {
-        if (links[j].hreflang.split('-')[0] === tag.split('-')[0]) return links[j];
+      // Browsers may insert a bare language after a regional preference.
+      // Do not use that fallback to suggest a different writing system.
+      if (tag === previous) continue;
+      var exact = links.find(function (link) { return link.hreflang.toLowerCase() === tag; });
+      if (exact) return exact;
+      if (typeof Intl === 'undefined' || !Intl.Locale) continue;
+      try {
+        var wanted = new Intl.Locale(tag).maximize();
+        previous = wanted.language;
+        var matches = links.filter(function (link) {
+          var available = new Intl.Locale(link.hreflang).maximize();
+          return available.language === wanted.language && available.script === wanted.script;
+        });
+        var regional = matches.find(function (link) {
+          return new Intl.Locale(link.hreflang).maximize().region === wanted.region;
+        });
+        if (regional || matches.length) return regional || matches[0];
+      } catch (error) {
+        // Ignore an unsupported locale and try the next browser preference.
       }
     }
     return null;
+  }
+
+  function localizeLanguageLabels(elements) {
+    if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return;
+    elements.forEach(function (element) {
+      var tag = element.getAttribute('lang');
+      try {
+        var name = new Intl.DisplayNames([tag], { type: 'language', fallback: 'none' }).of(tag);
+        if (name) element.textContent = name;
+      } catch (error) {
+        // Preserve the generated label for unsupported or invalid tags.
+      }
+    });
   }
 
   function languagePath(pathname, current, target) {
@@ -1620,6 +1643,7 @@
     if (!nav) return;
     var menu = nav.querySelector('details');
     var links = Array.from(menu.querySelectorAll('a[hreflang]'));
+    localizeLanguageLabels(links.concat(Array.from(nav.querySelectorAll('.manual-current[lang]'))));
     var preferred = preferredLanguage(links, navigator.languages || [navigator.language]);
     if (preferred && !preferred.hasAttribute('aria-current')) {
       var suggestion = preferred.cloneNode(true);
@@ -1693,6 +1717,7 @@
 
   window.POSTGIS_EXAMPLE_BLOCKS_TEST = {
     preferredLanguage: preferredLanguage,
+    localizeLanguageLabels: localizeLanguageLabels,
     languagePath: languagePath,
     scanGeometryCandidates: scanGeometryCandidates,
     wrapLiteralRange: wrapLiteralRange,

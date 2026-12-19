@@ -10,6 +10,41 @@ from xml.etree import ElementTree as ET
 from xml.parsers import expat
 
 
+def translation_team(path):
+    """Read the Weblate team from the PO header, including wrapped lines."""
+    with path.open(encoding="utf-8") as po:
+        for line in po:
+            if line.startswith('msgstr ""'):
+                break
+        header = []
+        for line in po:
+            if not line.startswith('"'):
+                break
+            header.append(json.loads(line))
+    return re.search(
+        r"^Language-Team: (.+?) <https://weblate\.osgeo\.org/projects/postgis/"
+        r"postgis-manual/([\w-]+)/?>",
+        "".join(header), re.MULTILINE,
+    )
+
+
+def add_languages(index, directory, translations):
+    languages = ET.SubElement(index, "languages")
+    ET.SubElement(languages, "language", dir="en", tag="en", weblate="en").text = "English"
+    for locale in sorted(translations):
+        folder = directory / "po" / locale
+        # These are the per-language settings used by po/Makefile.local.
+        makefile = (folder / "Makefile.in").read_text(encoding="utf-8")
+        settings = dict(re.findall(
+            r"^(DOCSUFFIX|XML_LANG)\s*=\s*([\w-]+)\s*(?:#.*)?$", makefile, re.MULTILINE,
+        ))
+        suffix = settings["DOCSUFFIX"].removeprefix("-")
+        tag = settings.get("XML_LANG", suffix.replace("_", "-"))
+        team = translation_team(folder / "postgis-manual.po")
+        name, weblate = team.groups() if team else (tag, locale)
+        ET.SubElement(languages, "language", dir=suffix, tag=tag, weblate=weblate).text = name
+
+
 def catalog_messages(path):
     """Read singular source strings from the gettext template."""
     messages = {}
@@ -152,6 +187,9 @@ def build_index(directory):
 
 
 if __name__ == "__main__":
-    ET.ElementTree(build_index(Path(sys.argv[1]))).write(
+    directory = Path(sys.argv[1])
+    index = build_index(directory)
+    add_languages(index, directory, sys.argv[2:])
+    ET.ElementTree(index).write(
         sys.stdout.buffer, encoding="utf-8", xml_declaration=True
     )

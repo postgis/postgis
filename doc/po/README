@@ -21,7 +21,11 @@ Adding new languages implies (relative to doc/ dir):
 
   - Adding a Makefile.in under the new language directory
     (take the Makefile.in from another language as a template, change
-    the DOCSUFFIX)
+    the DOCSUFFIX). The online language switcher uses this suffix
+    for the published directory. Set XML_LANG if the language tag
+    differs from the suffix with underscores changed to hyphens.
+    Weblate links use the Language-Team URL in the PO header when
+    available and otherwise use the translation directory name.
 
   - Re-running ./autogen.sh && ./configure
 
