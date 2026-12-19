@@ -564,6 +564,7 @@ int ptarray_raycast_intersections(const POINTARRAY *pa, const POINT2D *p, int *o
 int ptarrayarc_raycast_intersections(const POINTARRAY *pa, const POINT2D *p, int *on_boundary);
 int lwcompound_contains_point(const LWCOMPOUND *comp, const POINT2D *pt);
 int lwgeom_contains_point(const LWGEOM *geom, const POINT2D *pt);
+int lwgeom_has_nurbs(const LWGEOM *geom);
 
 /*
  * The ways two line segments can intersect.

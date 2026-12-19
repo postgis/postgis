@@ -168,8 +168,8 @@ lwgeom_force_counterclockwise(LWGEOM *lwgeom)
 	return lwgeom_force_orientation(lwgeom, LW_COUNTERCLOCKWISE);
 }
 
-static int
-lwcurvepoly_contains_nurbs(const LWGEOM *geom)
+int
+lwgeom_has_nurbs(const LWGEOM *geom)
 {
 	switch (geom->type)
 	{
@@ -185,7 +185,7 @@ lwcurvepoly_contains_nurbs(const LWGEOM *geom)
 	{
 		const LWCOLLECTION *coll = lwgeom_as_lwcollection(geom);
 		for (uint32_t i = 0; i < coll->ngeoms; i++)
-			if (lwcurvepoly_contains_nurbs(coll->geoms[i]))
+			if (lwgeom_has_nurbs(coll->geoms[i]))
 				return 1;
 	}
 	return 0;
@@ -380,7 +380,7 @@ lwcurvepoly_ring_has_orientation(const LWGEOM *ring, int orientation, int *is_fu
 static int
 lwcurvepoly_orientation(LWCURVEPOLY *poly, int orientation, int force)
 {
-	if (lwcurvepoly_contains_nurbs(lwcurvepoly_as_lwgeom(poly)))
+	if (lwgeom_has_nurbs(lwcurvepoly_as_lwgeom(poly)))
 		return LW_TRUE;
 	int has_orientation = LW_TRUE;
 	for (uint32_t i = 0; i < poly->nrings; i++)

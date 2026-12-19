@@ -472,68 +472,60 @@ size_t gbox_serialized_size(lwflags_t flags)
 
 int lw_arc_calculate_gbox_cartesian_2d(const POINT2D *A1, const POINT2D *A2, const POINT2D *A3, GBOX *gbox)
 {
-	POINT2D xmin, ymin, xmax, ymax;
-	POINT2D C;
-	int A2_side;
-	double radius_A;
+	long double ux, uy;
+	long double radius;
+	POINT2D extrema[4];
 
 	LWDEBUG(2, "lw_arc_calculate_gbox_cartesian_2d called.");
 
-	radius_A = lw_arc_center(A1, A2, A3, &C);
+	gbox->xmin = FP_MIN(FP_MIN(A1->x, A2->x), A3->x);
+	gbox->ymin = FP_MIN(FP_MIN(A1->y, A2->y), A3->y);
+	gbox->xmax = FP_MAX(FP_MAX(A1->x, A2->x), A3->x);
+	gbox->ymax = FP_MAX(FP_MAX(A1->y, A2->y), A3->y);
 
-	/* Negative radius signals straight line, p1/p2/p3 are collinear */
-	if (radius_A < 0.0)
+	if (p2d_same(A1, A3))
 	{
-        gbox->xmin = FP_MIN(A1->x, A3->x);
-        gbox->ymin = FP_MIN(A1->y, A3->y);
-        gbox->xmax = FP_MAX(A1->x, A3->x);
-        gbox->ymax = FP_MAX(A1->y, A3->y);
-	    return LW_SUCCESS;
+		ux = ((long double)A2->x - A1->x) / 2;
+		uy = ((long double)A2->y - A1->y) / 2;
+	}
+	else
+	{
+		long double bx = (long double)A2->x - A1->x;
+		long double by = (long double)A2->y - A1->y;
+		long double cx = (long double)A3->x - A1->x;
+		long double cy = (long double)A3->y - A1->y;
+		long double det = 2 * (bx * cy - by * cx);
+		long double b2, c2;
+
+		if (det == 0)
+			return LW_SUCCESS;
+
+		b2 = bx * bx + by * by;
+		c2 = cx * cx + cy * cy;
+		ux = (b2 * cy - c2 * by) / det;
+		uy = (c2 * bx - b2 * cx) / det;
 	}
 
-	/* Matched start/end points imply circle */
-	if ( A1->x == A3->x && A1->y == A3->y )
-	{
-		gbox->xmin = C.x - radius_A;
-		gbox->ymin = C.y - radius_A;
-		gbox->xmax = C.x + radius_A;
-		gbox->ymax = C.y + radius_A;
+	radius = hypotl(ux, uy);
+	if (!isfinite(ux) || !isfinite(uy) || !isfinite(radius))
 		return LW_SUCCESS;
+
+	extrema[0] = (POINT2D){(double)(A1->x + (ux - radius)), (double)(A1->y + uy)};
+	extrema[1] = (POINT2D){(double)(A1->x + ux), (double)(A1->y + (uy - radius))};
+	extrema[2] = (POINT2D){(double)(A1->x + (ux + radius)), (double)(A1->y + uy)};
+	extrema[3] = (POINT2D){(double)(A1->x + ux), (double)(A1->y + (uy + radius))};
+
+	for (int i = 0; i < 4; i++)
+	{
+		if (!isfinite(extrema[i].x) || !isfinite(extrema[i].y))
+			continue;
+		if (!lw_pt_in_arc(&extrema[i], A1, A2, A3))
+			continue;
+		gbox->xmin = FP_MIN(gbox->xmin, extrema[i].x);
+		gbox->ymin = FP_MIN(gbox->ymin, extrema[i].y);
+		gbox->xmax = FP_MAX(gbox->xmax, extrema[i].x);
+		gbox->ymax = FP_MAX(gbox->ymax, extrema[i].y);
 	}
-
-	/* First approximation, bounds of start/end points */
-    gbox->xmin = FP_MIN(A1->x, A3->x);
-    gbox->ymin = FP_MIN(A1->y, A3->y);
-    gbox->xmax = FP_MAX(A1->x, A3->x);
-    gbox->ymax = FP_MAX(A1->y, A3->y);
-
-	/* Create points for the possible extrema */
-	xmin.x = C.x - radius_A;
-	xmin.y = C.y;
-	ymin.x = C.x;
-	ymin.y = C.y - radius_A;
-	xmax.x = C.x + radius_A;
-	xmax.y = C.y;
-	ymax.x = C.x;
-	ymax.y = C.y + radius_A;
-
-	/* Divide the circle into two parts, one on each side of a line
-	   joining p1 and p3. The circle extrema on the same side of that line
-	   as p2 is on, are also the extrema of the bbox. */
-
-	A2_side = lw_segment_side(A1, A3, A2);
-
-	if ( A2_side == lw_segment_side(A1, A3, &xmin) )
-		gbox->xmin = xmin.x;
-
-	if ( A2_side == lw_segment_side(A1, A3, &ymin) )
-		gbox->ymin = ymin.y;
-
-	if ( A2_side == lw_segment_side(A1, A3, &xmax) )
-		gbox->xmax = xmax.x;
-
-	if ( A2_side == lw_segment_side(A1, A3, &ymax) )
-		gbox->ymax = ymax.y;
 
 	return LW_SUCCESS;
 }
