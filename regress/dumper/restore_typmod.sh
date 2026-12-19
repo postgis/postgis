@@ -5,7 +5,9 @@ set -eu
 restore=$1
 staged_sql=$2
 fixtures=$3
-work=$(mktemp -d "${PGIS_REG_TMPDIR:-${TMPDIR:-/tmp}}/restore_typmod.XXXXXXXX")
+tmpdir=${PGIS_REG_TMPDIR:-${TMPDIR:-/tmp}}
+mkdir -p "$tmpdir"
+work=$(mktemp -d "$tmpdir/restore_typmod.XXXXXXXX")
 name=pgis_typmod_${work##*.}
 source_db=${name}_source
 plain_db=${name}_plain
