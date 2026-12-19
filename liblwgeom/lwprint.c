@@ -1085,6 +1085,8 @@ lwdouble_to_dms(double val,
 	}
 
 	/* Divvy the number up into D, DM, or DMS */
+	uint64_t val_bits;
+	memcpy(&val_bits, &val, sizeof(val_bits));
 	if (val < 0)
 	{
 		val *= -1;
@@ -1147,6 +1149,16 @@ lwdouble_to_dms(double val,
 	else if (is_negative)
 	{
 		degrees *= -1;
+	}
+
+	/* MSVCRT modf(-0.0, &iptr) returns +0.0 for the fractional part instead
+	 * of -0.0, and -fno-signed-zeros can strip zero signs in arithmetic.
+	 * Preserve the IEEE 754 negative-zero bit pattern across all fields. */
+	if (val_bits == (UINT64_C(1) << 63))
+	{
+		memcpy(&degrees, &val_bits, sizeof(degrees));
+		memcpy(&minutes, &val_bits, sizeof(minutes));
+		memcpy(&seconds, &val_bits, sizeof(seconds));
 	}
 
 	/* Format the degrees into their string piece. */
