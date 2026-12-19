@@ -77,6 +77,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #3197, GT-1280, GH-934, ST_OrderingEquals(geom1, geom2, tolerance) for
+          tolerance-based vertex equality (Darafei Praliaskouski)
  - #4868, GT-1337, Add ST_InteriorsIntersect for geometry (GEOS 3.15+)
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2894, GT-1383, [raster] Add ST_KernelDensity for weighted points

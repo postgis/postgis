@@ -574,3 +574,23 @@ BEGIN
 	);
 END
 $$;
+
+SELECT 317, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0.3 0.4)', 0.5),
+            :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0.0000004 0)', 0.0000005);
+SELECT 318, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0.4 0.4)', 0.5);
+SELECT 319, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0 0)', 0),
+            :schema ST_OrderingEquals('POINT(0 0)', 'POINT(1e-12 0)', 0);
+SELECT 320, :schema ST_OrderingEquals('LINESTRING(0 0, 1 1)', 'LINESTRING(1 1, 0 0)', 0.1);
+SELECT 321, :schema ST_OrderingEquals('LINESTRING(0 0, 1 1)', 'MULTILINESTRING((0 0, 1 1))', 0.1);
+SELECT 322, :schema ST_OrderingEquals('LINESTRING(0 0, 8 8, 14 5)', 'LINESTRING(0 0, 4 4, 8 8, 14 5)', 0.1);
+SELECT 323, :schema ST_OrderingEquals('POINT Z (0 0 1)', 'POINT Z (0 0 2)', 0),
+            :schema ST_OrderingEquals('POINT M (0 0 1)', 'POINT M (0 0 2)', 0),
+            :schema ST_OrderingEquals('POINT Z (0 0 1)', 'POINT(0 0)', 0);
+SELECT 324, :schema ST_OrderingEquals('POINT EMPTY', 'POINT EMPTY', 0.1),
+            :schema ST_OrderingEquals('POINT EMPTY', 'LINESTRING EMPTY', 0.1);
+SELECT 325, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0 0)', -0.1);
+SELECT 326, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0 0)', 'NaN'::float8);
+SELECT 327, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0 0)', 'Infinity'::float8);
+SELECT 328, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0 0)', '-Infinity'::float8);
+SELECT 329, :schema ST_OrderingEquals(ST_SetSRID('POINT(0 0)'::geometry, 4326), ST_SetSRID('POINT(0 0)'::geometry, 3857), 0.1);
+SELECT 330, :schema ST_OrderingEquals('POINT(0 0)', 'POINT(0.3 0)', tolerance => 0.5);

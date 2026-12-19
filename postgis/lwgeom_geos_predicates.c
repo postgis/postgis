@@ -61,6 +61,7 @@ Datum covers(PG_FUNCTION_ARGS);
 Datum overlaps(PG_FUNCTION_ARGS);
 Datum coveredby(PG_FUNCTION_ARGS);
 Datum ST_Equals(PG_FUNCTION_ARGS);
+Datum ST_OrderingEqualsTolerance(PG_FUNCTION_ARGS);
 
 /*
  * Utility to quickly check for polygonal geometries
@@ -300,6 +301,54 @@ ST_Equals(PG_FUNCTION_ARGS)
 
 	if (result == 2)
 		HANDLE_GEOS_ERROR("GEOSEquals");
+
+	PG_RETURN_BOOL(result);
+}
+
+PG_FUNCTION_INFO_V1(ST_OrderingEqualsTolerance);
+Datum
+ST_OrderingEqualsTolerance(PG_FUNCTION_ARGS)
+{
+	double tolerance = PG_GETARG_FLOAT8(2);
+	SHARED_GSERIALIZED *shared_geom1;
+	SHARED_GSERIALIZED *shared_geom2;
+	const GSERIALIZED *geom1;
+	const GSERIALIZED *geom2;
+	GEOSGeometry *g1, *g2;
+	int8_t result;
+
+	if (!isfinite(tolerance) || tolerance < 0.0)
+	{
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("ST_OrderingEquals: tolerance must be finite and non-negative")));
+	}
+
+	shared_geom1 = ToastCacheGetGeometry(fcinfo, 0);
+	shared_geom2 = ToastCacheGetGeometry(fcinfo, 1);
+	geom1 = shared_gserialized_get(shared_geom1);
+	geom2 = shared_gserialized_get(shared_geom2);
+
+	gserialized_error_if_srid_mismatch(geom1, geom2, __func__);
+
+	lwgeom_geos_init(lwpgnotice);
+
+	g1 = POSTGIS2GEOS(geom1);
+	if (!g1)
+		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+	g2 = POSTGIS2GEOS(geom2);
+	if (!g2)
+	{
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
+	}
+
+	result = GEOSEqualsExact_r(lwgeom_geos_context(), g1, g2, tolerance);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
+
+	if (result == 2)
+		HANDLE_GEOS_ERROR("GEOSEqualsExact");
 
 	PG_RETURN_BOOL(result);
 }
