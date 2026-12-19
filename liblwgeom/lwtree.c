@@ -187,122 +187,160 @@ rect_leaf_node_intersects(RECT_NODE_LEAF *n1, RECT_NODE_LEAF *n2)
 	return LW_FALSE;
 }
 
-/*
- * Returns 1 if segment is to the right of point.
- */
-static inline int
-rect_leaf_node_segment_side(RECT_NODE_LEAF *node, const POINT2D *q, int *on_boundary)
+/* Count intersections with a rightward ray using the lower-inclusive
+ * rule. Boundary detection is separate and includes both endpoints. */
+static int
+rect_segment_crossings(const POINT2D *a, const POINT2D *b, const POINT2D *p, int *boundary)
 {
-	const POINT2D *p1, *p2, *p3;
-	switch (node->seg_type)
+	int side = lw_segment_side(a, b, p);
+	if (side == 0 && (p2d_same(a, p) || lw_pt_in_seg(p, a, b) || p2d_same(b, p)))
+		*boundary = LW_TRUE;
+
+	return (a->y <= p->y && p->y < b->y && side < 0) || (b->y <= p->y && p->y < a->y && side > 0);
+}
+
+/* At an endpoint only the arc heading above the ray contributes.
+ * dy/d(angle) is x - cx. At a horizontal tangent test the circle
+ * minimum instead, since both incident directions lead upwards there. */
+static int
+rect_arc_endpoint_crossing(const POINT2D *end, const POINT2D *p, long double x, long double y, int direction)
+{
+	if (end->x <= p->x)
+		return 0;
+	if (x == 0)
+		return y < 0;
+	return direction * x > 0;
+}
+
+/* Circumcenter relative to the first vertex, before division by w. */
+typedef struct {
+	long double x, y, w;
+} RECT_ARC_CENTER;
+
+/*
+ * Return the center relative to the first vertex. Keep the denominator
+ * separate so callers can test whether a point lies on the circle before
+ * rounding the center. A zero denominator indicates a collinear triple.
+ * Bounding boxes and predicates must not flatten arcs based on a fixed
+ * coordinate tolerance. Translated coordinates also preserve small offsets
+ * when the arc lies far from the origin.
+ */
+static RECT_ARC_CENTER
+rect_arc_center_precise(const POINT2D *a, const POINT2D *b, const POINT2D *c)
+{
+	long double bx = (long double)b->x - a->x, by = (long double)b->y - a->y;
+	long double cx = (long double)c->x - a->x, cy = (long double)c->y - a->y;
+	long double determinant = 2 * (bx * cy - by * cx);
+
+	if (p2d_same(a, c))
+		return (RECT_ARC_CENTER){bx, by, 2};
+	if (determinant == 0)
+		return (RECT_ARC_CENTER){0};
+	long double b2 = bx * bx + by * by;
+	long double c2 = cx * cx + cy * cy;
+	return (RECT_ARC_CENTER){b2 * cy - c2 * by, c2 * bx - b2 * cx, determinant};
+}
+
+static bool
+rect_arc_center(const POINT2D *a,
+		const POINT2D *b,
+		const POINT2D *c,
+		RECT_ARC_CENTER *center,
+		long double *cx,
+		long double *cy)
+{
+	*center = rect_arc_center_precise(a, b, c);
+	if (center->w == 0)
+		return false;
+	*cx = center->x / center->w;
+	*cy = center->y / center->w;
+	return true;
+}
+
+static int
+rect_arc_crossings(const POINT2D *a, const POINT2D *b, const POINT2D *c, const POINT2D *p, int *boundary)
+{
+	RECT_ARC_CENTER center;
+	long double cx, cy;
+	int crossings = 0;
+
+	if (!rect_arc_center(a, b, c, &center, &cx, &cy))
 	{
-	case RECT_NODE_SEG_LINEAR: {
-		int side;
-		p1 = getPoint2d_cp(node->pa, node->seg_num);
-		p2 = getPoint2d_cp(node->pa, node->seg_num + 1);
+		int first = rect_segment_crossings(a, b, p, boundary);
+		return first + rect_segment_crossings(b, c, p, boundary);
+	}
 
-		side = lw_segment_side(p1, p2, q);
+	long double px = (long double)p->x - a->x;
+	long double py = (long double)p->y - a->y;
+	/* Expand |p - center|^2 - |center|^2, then multiply by w. */
+	long double side_of_circle = center.w * (px * px + py * py) - 2 * (px * center.x + py * center.y);
 
-		/* Always note case where we're on boundary */
-		if (side == 0 && lw_pt_in_seg(q, p1, p2))
-		{
-			*on_boundary = LW_TRUE;
-			return 0;
-		}
-
-		/* Segment points up and point is on left */
-		if (p1->y < p2->y && side == -1 && q->y != p2->y)
-		{
-			return 1;
-		}
-
-		/* Segment points down and point is on right */
-		if (p1->y > p2->y && side == 1 && q->y != p2->y)
-		{
-			return 1;
-		}
-
-		/* Segment is horizontal, do we cross first point? */
-		if (p1->y == p2->y && q->x < p1->x)
-		{
-			return 1;
-		}
-
+	if (p2d_same(a, p) || p2d_same(b, p) || p2d_same(c, p) || (side_of_circle == 0 && lw_pt_in_arc(p, a, b, c)))
+	{
+		*boundary = LW_TRUE;
 		return 0;
 	}
-	case RECT_NODE_SEG_CIRCULAR: {
-		int arc_side, seg_side;
 
-		p1 = getPoint2d_cp(node->pa, node->seg_num * 2);
-		p2 = getPoint2d_cp(node->pa, node->seg_num * 2 + 1);
-		p3 = getPoint2d_cp(node->pa, node->seg_num * 2 + 2);
+	if (p2d_same(a, c))
+		return side_of_circle < 0;
 
-		/* Always note case where we're on boundary */
-		arc_side = lw_arc_side(p1, p2, p3, q);
-		if (arc_side == 0)
+	long double dx = px - cx;
+	long double dy = py - cy;
+	long double radius2 = cx * cx + cy * cy;
+
+	/* Take exact input coordinates for crossings at a shared vertex.
+	 * A computed root at the same endpoint can round to either side of
+	 * its defining chord, and must not be counted a second time. */
+	int direction = center.w > 0 ? 1 : -1;
+	long double ex = ((long double)c->x - a->x) - cx;
+	long double ey = ((long double)c->y - a->y) - cy;
+	if (p->y == a->y)
+		crossings += rect_arc_endpoint_crossing(a, p, -cx, -cy, direction);
+	if (p->y == c->y)
+		crossings += rect_arc_endpoint_crossing(c, p, ex, ey, -direction);
+
+	long double horizontal2 = radius2 - dy * dy;
+	if (horizontal2 > 0)
+	{
+		long double horizontal = sqrtl(horizontal2);
+		for (int side = -1; side <= 1; side += 2)
 		{
-			*on_boundary = LW_TRUE;
-			return 0;
+			POINT2D hit = {(double)(a->x + (cx + side * horizontal)), p->y};
+			if ((p->y == a->y && side * -cx >= 0) || (p->y == c->y && side * ex >= 0))
+				continue;
+			if (side * horizontal > dx && lw_pt_in_arc(&hit, a, b, c))
+				crossings++;
 		}
-
-		seg_side = lw_segment_side(p1, p3, q);
-		if (seg_side == arc_side)
-		{
-			/* Segment points up and point is on left */
-			if (p1->y < p3->y && seg_side == -1 && q->y != p3->y)
-			{
-				return 1;
-			}
-
-			/* Segment points down and point is on right */
-			if (p1->y > p3->y && seg_side == 1 && q->y != p3->y)
-			{
-				return 1;
-			}
-		}
-		else
-		{
-			/* Segment points up and point is on left */
-			if (p1->y < p3->y && seg_side == 1 && q->y != p3->y)
-			{
-				return 1;
-			}
-
-			/* Segment points down and point is on right */
-			if (p1->y > p3->y && seg_side == -1 && q->y != p3->y)
-			{
-				return 1;
-			}
-
-			/* Segment is horizontal, do we cross first point? */
-			if (p1->y == p3->y)
-			{
-				return 1;
-			}
-		}
-
-		return 0;
 	}
-	default: {
-		lwerror("%s: unsupported seg_type - %d", __func__, node->seg_type);
-		return 0;
-	}
-	}
+	return crossings;
+}
 
+static int
+rect_leaf_node_segment_crossings(const RECT_NODE_LEAF *node, const POINT2D *p, int *boundary)
+{
+	if (node->seg_type == RECT_NODE_SEG_LINEAR)
+		return rect_segment_crossings(
+		    getPoint2d_cp(node->pa, node->seg_num), getPoint2d_cp(node->pa, node->seg_num + 1), p, boundary);
+
+	if (node->seg_type == RECT_NODE_SEG_CIRCULAR)
+		return rect_arc_crossings(getPoint2d_cp(node->pa, 2 * node->seg_num),
+					  getPoint2d_cp(node->pa, 2 * node->seg_num + 1),
+					  getPoint2d_cp(node->pa, 2 * node->seg_num + 2),
+					  p,
+					  boundary);
+
+	lwerror("Unsupported segment type %d", node->seg_type);
 	return 0;
 }
 
 /*
  * Only pass the head of a ring. Either a LinearRing from a polygon
  * or a CompoundCurve from a CurvePolygon.
- * Takes a horizontal line through the ring, and adds up the
- * crossing directions. An "inside" point will be on the same side
- * ("both left" or "both right") of the edges the line crosses,
- * so it will have a non-zero return sum. An "outside" point will
- * be on both sides, and will have a zero return sum.
+ * Count intersections between the ring and a horizontal ray. An odd
+ * count indicates an inside point and an even count an outside point.
  */
 static int
-rect_tree_ring_contains_point(RECT_NODE *node, const POINT2D *pt, int *on_boundary)
+rect_tree_ring_contains_point(const RECT_NODE *node, const POINT2D *pt, int *on_boundary)
 {
 	/* Only test nodes that straddle our stabline vertically */
 	/* and might be to the right horizontally */
@@ -310,7 +348,7 @@ rect_tree_ring_contains_point(RECT_NODE *node, const POINT2D *pt, int *on_bounda
 	{
 		if (rect_node_is_leaf(node))
 		{
-			return rect_leaf_node_segment_side(&node->l, pt, on_boundary);
+			return rect_leaf_node_segment_crossings(&node->l, pt, on_boundary);
 		}
 		else
 		{
@@ -332,7 +370,7 @@ rect_tree_ring_contains_point(RECT_NODE *node, const POINT2D *pt, int *on_bounda
  * (multiply contained by interior rings?)
  */
 static int
-rect_tree_area_contains_point(RECT_NODE *node, const POINT2D *pt)
+rect_tree_area_contains_point(const RECT_NODE *node, const POINT2D *pt)
 {
 	/* Can't do anything with a leaf node, makes no sense */
 	if (rect_node_is_leaf(node))
@@ -371,7 +409,7 @@ rect_tree_area_contains_point(RECT_NODE *node, const POINT2D *pt)
  * Simple containment test for node/point inputs
  */
 static int
-rect_node_bounds_point(RECT_NODE *node, const POINT2D *pt)
+rect_node_bounds_point(const RECT_NODE *node, const POINT2D *pt)
 {
 	if (pt->y < node->ymin || pt->y > node->ymax || pt->x < node->xmin || pt->x > node->xmax)
 		return LW_FALSE;
@@ -384,7 +422,7 @@ rect_node_bounds_point(RECT_NODE *node, const POINT2D *pt)
  * and false otherwise.
  */
 int
-rect_tree_contains_point(RECT_NODE *node, const POINT2D *pt)
+rect_tree_contains_point(const RECT_NODE *node, const POINT2D *pt)
 {
 	int c;
 
@@ -413,6 +451,26 @@ rect_tree_contains_point(RECT_NODE *node, const POINT2D *pt)
 	default:
 		return LW_FALSE;
 	}
+}
+
+bool
+rect_tree_intersects_points(const RECT_NODE *tree, const LWGEOM *points)
+{
+	if (points->type == POINTTYPE)
+	{
+		const LWPOINT *point = (const LWPOINT *)points;
+		const POINT2D *p = point->point->npoints ? getPoint2d_cp(point->point, 0) : NULL;
+		return p && isfinite(p->x) && isfinite(p->y) && rect_tree_contains_point(tree, p);
+	}
+
+	if (points->type == MULTIPOINTTYPE || points->type == COLLECTIONTYPE)
+	{
+		const LWCOLLECTION *collection = (const LWCOLLECTION *)points;
+		for (uint32_t i = 0; i < collection->ngeoms; i++)
+			if (rect_tree_intersects_points(tree, collection->geoms[i]))
+				return true;
+	}
+	return false;
 }
 
 /*
@@ -572,7 +630,7 @@ rect_node_internal_new(const RECT_NODE *seed)
  * spatially coherent structure.
  */
 static RECT_NODE *
-rect_nodes_merge(RECT_NODE **nodes, uint32_t num_nodes)
+rect_nodes_merge(RECT_NODE **nodes, uint32_t num_nodes, uint8_t collection_type)
 {
 	if (num_nodes < 1)
 	{
@@ -586,7 +644,11 @@ rect_nodes_merge(RECT_NODE **nodes, uint32_t num_nodes)
 		for (i = 0; i < num_nodes; i++)
 		{
 			if (!node)
+			{
 				node = rect_node_internal_new(nodes[i]);
+				if (collection_type)
+					node->geom_type = collection_type;
+			}
 
 			rect_node_internal_add_node(node, nodes[i]);
 
@@ -645,7 +707,7 @@ rect_tree_from_ptarray(const POINTARRAY *pa, int geom_type)
 	}
 
 	/* Merge the list into a tree */
-	tree = rect_nodes_merge(nodes, j);
+	tree = rect_nodes_merge(nodes, j, 0);
 
 	/* Free the old list structure, leaving the tree in place */
 	lwfree(nodes);
@@ -739,8 +801,9 @@ rect_tree_from_lwpoly(const LWGEOM *lwgeom)
 			nodes[j++] = node;
 		}
 	}
-	tree = rect_nodes_merge(nodes, j);
-	tree->geom_type = lwgeom->type;
+	tree = rect_nodes_merge(nodes, j, 0);
+	if (tree)
+		tree->geom_type = lwgeom->type;
 	lwfree(nodes);
 	return tree;
 }
@@ -783,9 +846,10 @@ rect_tree_from_lwcurvepoly(const LWGEOM *lwgeom)
 	/* tree after node merge */
 	qsort(nodes, j, sizeof(RECT_NODE *), rect_node_cmp);
 
-	tree = rect_nodes_merge(nodes, j);
+	tree = rect_nodes_merge(nodes, j, 0);
 
-	tree->geom_type = lwgeom->type;
+	if (tree)
+		tree->geom_type = lwgeom->type;
 	lwfree(nodes);
 	return tree;
 }
@@ -826,9 +890,17 @@ rect_tree_from_lwcollection(const LWGEOM *lwgeom)
 	if (lwgeom->type != COMPOUNDTYPE)
 		qsort(nodes, j, sizeof(RECT_NODE *), rect_node_cmp);
 
-	tree = rect_nodes_merge(nodes, j);
+	if (lwgeom->type == MULTISURFACETYPE && j == 1)
+	{
+		/* Keep the child area and its ring types under a collection root. */
+		tree = rect_node_internal_new(nodes[0]);
+		rect_node_internal_add_node(tree, nodes[0]);
+	}
+	else
+		tree = rect_nodes_merge(nodes, j, lwgeom->type == MULTISURFACETYPE ? lwgeom->type : 0);
 
-	tree->geom_type = lwgeom->type;
+	if (tree)
+		tree->geom_type = lwgeom->type;
 	lwfree(nodes);
 	return tree;
 }

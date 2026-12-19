@@ -29,9 +29,7 @@
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"  /* For FP comparators. */
 #include "lwgeom_pg.h"
-#include "lwtree.h"
-#include "lwgeom_cache.h"
-
+#include "lwgeom_rectree.h"
 
 /* Prototypes */
 Datum ST_DistanceRectTree(PG_FUNCTION_ARGS);
@@ -52,6 +50,7 @@ Datum ST_DistanceRectTreeCached(PG_FUNCTION_ARGS);
 typedef struct {
 	GeomCache           gcache;
 	RECT_NODE           *index;
+	LWGEOM *geom;
 } RectTreeGeomCache;
 
 
@@ -84,8 +83,13 @@ RectTreeFreer(GeomCache *cache)
 	{
 		rect_tree_free(rect_cache->index);
 		rect_cache->index = 0;
-		rect_cache->gcache.argnum = 0;
 	}
+	if (rect_cache->geom)
+	{
+		lwgeom_free(rect_cache->geom);
+		rect_cache->geom = NULL;
+	}
+	rect_cache->gcache.argnum = 0;
 	return LW_SUCCESS;
 }
 
@@ -111,6 +115,43 @@ GetRectTreeGeomCache(FunctionCallInfo fcinfo, SHARED_GSERIALIZED *g1, SHARED_GSE
 	return (RectTreeGeomCache*)GetGeomCache(fcinfo, &RectTreeCacheMethods, g1, g2);
 }
 
+static int
+CurvedSurfaceBuilder(const LWGEOM *lwgeom, GeomCache *cache)
+{
+	RectTreeGeomCache *rect_cache = (RectTreeGeomCache *)cache;
+	if (!lwgeom_has_nurbs(lwgeom))
+		rect_cache->index = rect_tree_from_lwgeom(lwgeom);
+	/* Cache leaves use the POINTARRAY wrappers in this deserialization. */
+	if (rect_cache->index)
+		rect_cache->geom = (LWGEOM *)lwgeom;
+	else
+		lwgeom_free((LWGEOM *)lwgeom);
+	return LW_SUCCESS;
+}
+
+static GeomCacheMethods CurvedSurfaceCacheMethods = {RECT_CACHE_ENTRY,
+						     CurvedSurfaceBuilder,
+						     RectTreeFreer,
+						     RectTreeAllocator};
+
+const RECT_NODE *
+GetCurvedSurfaceTree(FunctionCallInfo fcinfo, SHARED_GSERIALIZED *surface)
+{
+	const RectTreeGeomCache *cache =
+	    (const RectTreeGeomCache *)GetGeomCache(fcinfo, &CurvedSurfaceCacheMethods, surface, NULL);
+	LWGEOM *geom;
+	RECT_NODE *tree;
+	if (cache)
+		return cache->index;
+
+	/* The first occurrence builds in the current call context. Tree leaves
+	 * reference the deserialized geometry until that context is reset. */
+	geom = lwgeom_from_gserialized(shared_gserialized_get(surface));
+	tree = lwgeom_has_nurbs(geom) ? NULL : rect_tree_from_lwgeom(geom);
+	if (!tree)
+		lwgeom_free(geom);
+	return tree;
+}
 
 /**********************************************************************
 * ST_DistanceRectTree

@@ -590,6 +590,60 @@ static int tree_pt(RECT_NODE *tree, double x, double y)
 	return rect_tree_contains_point(tree, &pt);
 }
 
+static void
+test_rect_tree_curved_containment(void)
+{
+	LWGEOM *geom = lwgeom_from_wkt("CURVEPOLYGON(CIRCULARSTRING(5 0,-5 0,0 5,3 4,5 0))", LW_PARSER_CHECK_ALL);
+	RECT_NODE *tree = rect_tree_from_lwgeom(geom);
+	CU_ASSERT_EQUAL(tree_pt(tree, 0, 0), 1);
+	CU_ASSERT_EQUAL(tree_pt(tree, 0, 5), 1);
+	CU_ASSERT_EQUAL(tree_pt(tree, -4, -4), 0);
+	rect_tree_free(tree);
+	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt("CURVEPOLYGON(CIRCULARSTRING(0 0,5 5,10 0,5 -5,0 0))", LW_PARSER_CHECK_ALL);
+	tree = rect_tree_from_lwgeom(geom);
+	CU_ASSERT_EQUAL(tree_pt(tree, 8, 4), 1);
+	CU_ASSERT_EQUAL(tree_pt(tree, 8.0000000000001, 4), 0);
+	rect_tree_free(tree);
+	lwgeom_free(geom);
+
+	/* Small-arc bounds must not collapse to the chord. */
+	geom = lwgeom_from_wkt("CURVEPOLYGON(CIRCULARSTRING(0 0,0.00001 0.00001,0.00002 0,0.00001 -0.00001,0 0))",
+			       LW_PARSER_CHECK_ALL);
+	tree = rect_tree_from_lwgeom(geom);
+	CU_ASSERT_EQUAL(tree_pt(tree, 0.0000175, 0.000006), 1);
+	CU_ASSERT_EQUAL(tree_pt(tree, 0.000019, 0.000008), 0);
+	rect_tree_free(tree);
+	lwgeom_free(geom);
+}
+
+static void
+test_lw_arc_calculate_gbox_cartesian_2d(void)
+{
+	const POINT2D a1 = {0.0, 0.0};
+	const POINT2D a2 = {0.00001, 0.00001};
+	const POINT2D a3 = {0.00002, 0.0};
+	const POINT2D c1 = {0.0, 0.0};
+	const POINT2D c2 = {10.0, 0.0};
+	const POINT2D c3 = {4.0, 0.0};
+	GBOX gbox;
+
+	gbox_init(&gbox);
+	CU_ASSERT_EQUAL(lw_arc_calculate_gbox_cartesian_2d(&a1, &a2, &a3, &gbox), LW_SUCCESS);
+	CU_ASSERT_TRUE(gbox.xmin <= 0.0);
+	CU_ASSERT_TRUE(gbox.xmax >= 0.00002);
+	CU_ASSERT_TRUE(gbox.ymin <= 0.0);
+	CU_ASSERT_TRUE(gbox.ymax >= 0.00001);
+
+	gbox_init(&gbox);
+	CU_ASSERT_EQUAL(lw_arc_calculate_gbox_cartesian_2d(&c1, &c2, &c3, &gbox), LW_SUCCESS);
+	CU_ASSERT_DOUBLE_EQUAL(gbox.xmin, 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(gbox.xmax, 10.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(gbox.ymin, 0.0, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(gbox.ymax, 0.0, 0.0);
+}
+
 static void test_rect_tree_contains_point(void)
 {
 	LWGEOM *poly;
@@ -2223,6 +2277,8 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_empty_compound_curvepoly_outer_ring);
 	PG_ADD_TEST(suite, test_mindistance3d_tolerance);
 	PG_ADD_TEST(suite, test_rect_tree_contains_point);
+	PG_ADD_TEST(suite, test_rect_tree_curved_containment);
+	PG_ADD_TEST(suite, test_lw_arc_calculate_gbox_cartesian_2d);
 	PG_ADD_TEST(suite, test_rect_tree_intersects_tree);
 	PG_ADD_TEST(suite, test_lwgeom_segmentize2d);
 	PG_ADD_TEST(suite, test_lwgeom_locate_along);

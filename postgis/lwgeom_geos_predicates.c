@@ -42,6 +42,7 @@
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
 #include "lwgeom_itree.h"
+#include "lwgeom_rectree.h"
 #include "lwgeom_geos_prepared.h"
 #include "lwgeom_accum.h"
 
@@ -97,12 +98,10 @@ lwgeom_is_pointlike(const LWGEOM *lwgeom)
 		return LW_FALSE;
 
 	lwcol = (const LWCOLLECTION *)lwgeom;
-	if (lwcol->ngeoms == 0)
-		return LW_FALSE;
 
 	for (i = 0; i < lwcol->ngeoms; i++)
 	{
-		if (!lwgeom_is_pointlike(lwcol->geoms[i]))
+		if (!lwgeom_is_empty(lwcol->geoms[i]) && !lwgeom_is_pointlike(lwcol->geoms[i]))
 			return LW_FALSE;
 	}
 
@@ -167,6 +166,37 @@ try_itree_pointlike_pip(FunctionCallInfo fcinfo,
 	return true;
 }
 
+static bool
+try_curved_surface_pip(FunctionCallInfo fcinfo,
+		       const GSERIALIZED *surface,
+		       SHARED_GSERIALIZED *shared_surface,
+		       const GSERIALIZED *points,
+		       bool *result)
+{
+	int type = gserialized_get_type(surface);
+	LWGEOM *point_set;
+	const RECT_NODE *tree;
+	bool found = false;
+
+	if ((type != CURVEPOLYTYPE && type != MULTISURFACETYPE) || !is_point_or_collection(points))
+		return false;
+	point_set = lwgeom_from_gserialized(points);
+	if (!lwgeom_is_pointlike(point_set))
+	{
+		lwgeom_free(point_set);
+		return false;
+	}
+
+	tree = GetCurvedSurfaceTree(fcinfo, shared_surface);
+	if (tree)
+	{
+		*result = rect_tree_intersects_points(tree, point_set);
+		found = true;
+	}
+	lwgeom_free(point_set);
+	return found;
+}
+
 PG_FUNCTION_INFO_V1(ST_Intersects);
 Datum
 ST_Intersects(PG_FUNCTION_ARGS)
@@ -210,6 +240,11 @@ ST_Intersects(PG_FUNCTION_ARGS)
 	{
 		PG_RETURN_BOOL(pip_result);
 	}
+
+	/* Keep the same bounding-box prefilter as the planner's index condition. */
+	if (try_curved_surface_pip(fcinfo, geom1, shared_geom1, geom2, &pip_result) ||
+	    try_curved_surface_pip(fcinfo, geom2, shared_geom2, geom1, &pip_result))
+		PG_RETURN_BOOL(pip_result);
 
 	lwgeom_geos_init(lwpgnotice);
 
@@ -462,6 +497,10 @@ disjoint(PG_FUNCTION_ARGS)
 	{
 		PG_RETURN_BOOL(!pip_result);
 	}
+
+	if (try_curved_surface_pip(fcinfo, geom1, shared_geom1, geom2, &pip_result) ||
+	    try_curved_surface_pip(fcinfo, geom2, shared_geom2, geom1, &pip_result))
+		PG_RETURN_BOOL(!pip_result);
 
 	lwgeom_geos_init(lwpgnotice);
 
