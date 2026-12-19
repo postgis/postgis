@@ -7071,8 +7071,15 @@ WHERE rid = 2;
                     <listitem><para>Cubic</para></listitem>
                     <listitem><para>CubicSpline</para></listitem>
                     <listitem><para>Lanczos</para></listitem>
+                    <listitem><para>Average</para></listitem>
+                    <listitem><para>Mode</para></listitem>
                     <listitem><para>Max</para></listitem>
                     <listitem><para>Min</para></listitem>
+                    <listitem><para>Med</para></listitem>
+                    <listitem><para>Q1</para></listitem>
+                    <listitem><para>Q3</para></listitem>
+                    <listitem><para>Sum (requires GDAL 3.1+)</para></listitem>
+                    <listitem><para>RMS (requires GDAL 3.3+)</para></listitem>
                 </itemizedlist></para>
 
                 <para>The default is NearestNeighbor which is the fastest but results in the worst interpolation.</para>
@@ -7086,6 +7093,7 @@ WHERE rid = 2;
                     </para>
                 </note>
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0 Requires GDAL 1.6.1+</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Average, Mode, Med, Q1, Q3, Sum, and RMS resampling options added</para>
                 <para role="enhanced" conformance="3.4.0">Enhanced: 3.4.0 max and min resampling options added</para>
             </refsection>
 
@@ -7215,8 +7223,15 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
                     <listitem><para>Cubic</para></listitem>
                     <listitem><para>CubicSpline</para></listitem>
                     <listitem><para>Lanczos</para></listitem>
+                    <listitem><para>Average</para></listitem>
+                    <listitem><para>Mode</para></listitem>
                     <listitem><para>Max</para></listitem>
                     <listitem><para>Min</para></listitem>
+                    <listitem><para>Med</para></listitem>
+                    <listitem><para>Q1</para></listitem>
+                    <listitem><para>Q3</para></listitem>
+                    <listitem><para>Sum (requires GDAL 3.1+)</para></listitem>
+                    <listitem><para>RMS (requires GDAL 3.3+)</para></listitem>
                 </itemizedlist></para>
 
                 <para>The default is NearestNeighbor which is the fastest but results in the worst interpolation.</para>
@@ -7232,6 +7247,7 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
                 <note><para>ST_Rescale is different from <xref linkend="RT_ST_SetScale"/> in that ST_SetScale do not resample the raster to match the raster extent. ST_SetScale only changes the metadata (or georeference) of the raster to correct an originally mis-specified scaling. ST_Rescale results in a raster having different width and height computed to fit the geographic extent of the input raster. ST_SetScale do not modify the width, nor the height of the raster.</para></note>
 
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0  Requires GDAL 1.6.1+</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Average, Mode, Med, Q1, Q3, Sum, and RMS resampling options added</para>
                 <para role="enhanced" conformance="3.4.0">Enhanced: 3.4.0 max and min resampling options added</para>
                 <para role="changed" conformance="2.1.0">Changed: 2.1.0 Works on rasters with no SRID</para>
             </refsection>

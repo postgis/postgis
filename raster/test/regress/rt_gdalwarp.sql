@@ -1121,3 +1121,61 @@ FROM ST_Reskew(
 	ST_AddBand(ST_MakeEmptyRaster(65535, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0),
 	0, 1.0 / 65536
 ) AS out;
+
+-- #3077: RasterIO fast path and additional GDAL resampling algorithms
+WITH src AS (
+	SELECT ST_AddBand(
+		ST_SetValues(
+			ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 4, 1, -1, 0, 0, 0), 1, '64BF', 0, -999),
+			1, 1, 1,
+			ARRAY[
+				[-999, 2, 10, 10],
+				[-999, 4, 10, 30],
+				[1, 3, 5, 7],
+				[9, 11, 13, 15]
+			]::float8[]
+		),
+		2, '8BUI', 7, NULL
+	) AS rast
+)
+SELECT '3077-mixed-nn',
+	ST_DumpValues(ST_Resize(rast, 2, 2, 'NearestNeighbour'), 1),
+	ST_DumpValues(ST_Resize(rast, 2, 2, 'NearestNeighbour'), 2),
+	ST_BandNoDataValue(ST_Resize(rast, 2, 2, 'NearestNeighbour'), 1),
+	ST_BandNoDataValue(ST_Resize(rast, 2, 2, 'NearestNeighbour'), 2) IS NULL
+FROM src;
+
+WITH src AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 4, 1, -1, 0, 0, 0), 1, '64BF', 0, -999),
+		1, 1, 1,
+		ARRAY[
+			[-999, 2, 10, 10],
+			[-999, 4, 10, 30],
+			[1, 3, 5, 7],
+			[9, 11, 13, 15]
+		]::float8[]
+	) AS rast
+)
+SELECT '3077-algs',
+	alg,
+	ST_DumpValues(ST_Resize(rast, 2, 2, alg), 1)
+FROM src, (VALUES ('Average'), ('Mode'), ('Med'), ('Q1'), ('Q3')) AS a(alg)
+ORDER BY alg;
+
+WITH src AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 4, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0),
+		1, 1, 1,
+		ARRAY[
+			[0, 12, 13, 14],
+			[21, 22, 23, 24],
+			[31, 32, 33, 34],
+			[41, 42, 43, 44]
+		]::float8[]
+	) AS rast
+)
+SELECT '3077-rescale-flip-oob',
+	ST_Metadata(out),
+	ST_DumpValues(out, 1)
+FROM src, LATERAL ST_Rescale(rast, 1.7, 1.7, 'NearestNeighbour') AS out;

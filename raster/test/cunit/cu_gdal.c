@@ -1296,6 +1296,246 @@ test_loader_cache_size(void)
 	CU_ASSERT(raster2pgsql_cache_limit(100 * mib, 0, false) == 100 * mib);
 }
 
+static void
+test_gdal_resample_alg_names(void)
+{
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("NEARESTNEIGHBOUR"), GRA_NearestNeighbour);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("NEARESTNEIGHBOR"), GRA_NearestNeighbour);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("BILINEAR"), GRA_Bilinear);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("CUBIC"), GRA_Cubic);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("CUBICSPLINE"), GRA_CubicSpline);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("LANCZOS"), GRA_Lanczos);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("AVERAGE"), GRA_Average);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("MODE"), GRA_Mode);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("MAX"), GRA_Max);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("MIN"), GRA_Min);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("MED"), GRA_Med);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("Q1"), GRA_Q1);
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("Q3"), GRA_Q3);
+#if POSTGIS_GDAL_VERSION >= 30100
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("SUM"), GRA_Sum);
+#endif
+#if POSTGIS_GDAL_VERSION >= 30300
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("RMS"), GRA_RMS);
+#endif
+	CU_ASSERT_EQUAL(rt_util_gdal_resample_alg("UNKNOWN"), GRA_NearestNeighbour);
+}
+
+static void
+test_gdal_warp_rasterio_fastpath(void)
+{
+	static const rt_pixtype pts[] = {PT_1BB,
+					 PT_2BUI,
+					 PT_4BUI,
+					 PT_8BSI,
+					 PT_8BUI,
+					 PT_16BSI,
+					 PT_16BUI,
+					 PT_32BSI,
+					 PT_32BUI,
+					 PT_16BF,
+					 PT_32BF,
+					 PT_64BF};
+	int dw = 7, dh = 7;
+
+	for (size_t p = 0; p < sizeof(pts) / sizeof(pts[0]); p++)
+	{
+		bool unsigned_narrow = (pts[p] == PT_1BB || pts[p] == PT_2BUI || pts[p] == PT_4BUI ||
+					pts[p] == PT_8BUI || pts[p] == PT_16BUI || pts[p] == PT_32BUI);
+		double nd = unsigned_narrow ? 0.0 : -99.0;
+		rt_raster src = rt_raster_new(10, 10);
+		rt_raster_set_offsets(src, 0.0, 10.0);
+		rt_raster_set_scale(src, 1.0, -1.0);
+		rt_band b = cu_add_band(src, pts[p], 1, nd);
+		CU_ASSERT_FATAL(b != NULL);
+		for (int y = 0; y < 10; y++)
+			for (int x = 0; x < 10; x++)
+			{
+				double v =
+				    (x == 0 && y == 0) ? nd : ((pts[p] == PT_1BB) ? 1.0 : (double)((x + y) % 3 + 1));
+				CU_ASSERT_TRUE(rt_band_set_pixel(b, x, y, v, NULL));
+			}
+
+		rt_raster out = rt_raster_gdal_warp(src,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    &dw,
+						    &dh,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    GRA_NearestNeighbour,
+						    0.125);
+		CU_ASSERT_FATAL(out != NULL);
+		CU_ASSERT_EQUAL(rt_raster_get_width(out), 7);
+		CU_ASSERT_EQUAL(rt_raster_get_height(out), 7);
+
+		rt_band ob = rt_raster_get_band(out, 0);
+		CU_ASSERT_FATAL(ob != NULL);
+		double val = 0.0;
+		bool isnd = false;
+		CU_ASSERT_TRUE(rt_band_get_pixel(ob, 0, 0, &val, &isnd));
+		CU_ASSERT_TRUE(isnd);
+		CU_ASSERT_TRUE(rt_band_get_pixel(ob, 3, 3, &val, &isnd));
+		CU_ASSERT_FALSE(isnd);
+		CU_ASSERT_TRUE(val >= 1.0 && val <= 3.0);
+
+		cu_free_raster(out);
+		cu_free_raster(src);
+	}
+
+	/* Mixed nodata, flipped Y, and out-of-bounds rescale padding */
+	{
+		rt_raster src = rt_raster_new(4, 4);
+		rt_raster_set_offsets(src, 0.0, 4.0);
+		rt_raster_set_scale(src, 1.0, -1.0);
+		rt_band b0 = cu_add_band(src, PT_32BF, 1, -999.0);
+		rt_band b1 = cu_add_band(src, PT_64BF, 0, 0.0);
+		rt_band b2 = cu_add_band(src, PT_8BSI, 1, -10.0);
+		CU_ASSERT_FATAL(b0 && b1 && b2);
+
+		for (int y = 0; y < 4; y++)
+			for (int x = 0; x < 4; x++)
+			{
+				rt_band_set_pixel(b0, x, y, (x == 0 && y == 0) ? -999.0 : (10.0 + x + y * 4), NULL);
+				rt_band_set_pixel(b1, x, y, (x == 1 && y == 1) ? NAN : (100.0 + x + y * 4), NULL);
+				rt_band_set_pixel(b2, x, y, (x == 2 && y == 2) ? -10.0 : (x - y), NULL);
+			}
+
+		double sx = 1.7, sy = 1.7; /* 4/1.7 -> 3x3, flipped Y, OOB at index 2 */
+		rt_raster out = rt_raster_gdal_warp(src,
+						    NULL,
+						    NULL,
+						    &sx,
+						    &sy,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    NULL,
+						    GRA_NearestNeighbour,
+						    0.125);
+		CU_ASSERT_FATAL(out != NULL);
+		CU_ASSERT_EQUAL(rt_raster_get_width(out), 3);
+		CU_ASSERT_EQUAL(rt_raster_get_height(out), 3);
+
+		/* Flipped Y puts out_y=-1.1, so row 0 (y=-0.25) and col 2 (x=4.25) are OOB; (0,1) hits src(0,2)=-2 */
+		double v = 0.0;
+		bool nd = false;
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 2, 0, &v, &nd));
+		CU_ASSERT_TRUE(nd);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 1), 2, 0, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, 0.0, DBL_EPSILON);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 0, 0, &v, &nd));
+		CU_ASSERT_TRUE(nd);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 2), 0, 1, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, -2.0, DBL_EPSILON);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 2), 1, 2, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, 2.0, DBL_EPSILON);
+
+		cu_free_raster(out);
+		cu_free_raster(src);
+	}
+
+	/* 64BF Average (and RMS on GDAL >= 3.3) with nodata and NaN */
+	{
+		rt_raster src = rt_raster_new(4, 4);
+		rt_raster_set_offsets(src, 0.0, 4.0);
+		rt_raster_set_scale(src, 1.0, -1.0);
+		rt_band b = cu_add_band(src, PT_64BF, 1, -999.0);
+		CU_ASSERT_FATAL(b != NULL);
+		for (int y = 0; y < 4; y++)
+			for (int x = 0; x < 4; x++)
+				rt_band_set_pixel(b, x, y, (x < 2 && y < 2) ? -999.0 : 4.0, NULL);
+		rt_band_set_pixel(b, 2, 0, 8.0, NULL);
+		rt_band_set_pixel(b, 3, 0, 8.0, NULL);
+
+		int w2 = 2, h2 = 2;
+		rt_raster avg = rt_raster_gdal_warp(
+		    src, NULL, NULL, NULL, NULL, &w2, &h2, NULL, NULL, NULL, NULL, NULL, NULL, GRA_Average, 0.0);
+		CU_ASSERT_FATAL(avg != NULL);
+		double v = 0.0;
+		bool nd = false;
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(avg, 0), 0, 0, &v, &nd));
+		CU_ASSERT_TRUE(nd);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(avg, 0), 1, 0, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, 6.0, 1e-9);
+		cu_free_raster(avg);
+
+#if POSTGIS_GDAL_VERSION >= 30300
+		rt_raster rms = rt_raster_gdal_warp(
+		    src, NULL, NULL, NULL, NULL, &w2, &h2, NULL, NULL, NULL, NULL, NULL, NULL, GRA_RMS, 0.0);
+		CU_ASSERT_FATAL(rms != NULL);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(rms, 0), 0, 0, &v, &nd));
+		CU_ASSERT_TRUE(nd);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(rms, 0), 1, 0, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, sqrt((64.0 + 64.0 + 16.0 + 16.0) / 4.0), 1e-9);
+		cu_free_raster(rms);
+#endif
+		cu_free_raster(src);
+	}
+
+	/* Disjoint X with overlapping Y must not hang in border loop and must fill nodata */
+	{
+		rt_raster src = rt_raster_new(4, 4);
+		rt_raster_set_offsets(src, 0.0, 4.0);
+		rt_raster_set_scale(src, 1.0, -1.0);
+		cu_add_band(src, PT_8BUI, 1, 255.0);
+
+		rt_raster grid = rt_raster_new(2, 2);
+		rt_raster_set_offsets(grid, 10.0, 3.0);
+		rt_raster_set_scale(grid, 1.0, -1.0);
+
+		rt_raster out = rt_raster_gdal_warp_to_grid(src, grid, NULL, NULL, GRA_NearestNeighbour, 0.125);
+		CU_ASSERT_FATAL(out != NULL);
+		double v = 0.0;
+		bool nd = false;
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 0, 0, &v, &nd));
+		CU_ASSERT_TRUE(nd);
+		cu_free_raster(out);
+		rt_raster_destroy(grid);
+		cu_free_raster(src);
+	}
+}
+
+static void
+test_gdal_warp_rasterio_interrupt(void)
+{
+	rt_raster rast_in = rt_raster_new(256, 256);
+	rt_band b = cu_add_band(rast_in, PT_8BUI, 0, 0);
+	CU_ASSERT_FATAL(rast_in != NULL && b != NULL);
+	rt_raster_set_offsets(rast_in, 0.0, 256.0);
+	rt_raster_set_scale(rast_in, 1.0, -1.0);
+
+	int dw = 128, dh = 128;
+	gdal_warp_interrupt_callback_count = 0;
+	lwinterrupt_callback *previous_callback = lwgeom_register_interrupt_callback(gdal_warp_request_interrupt);
+	rt_raster rast_out = rt_raster_gdal_warp(
+	    rast_in, NULL, NULL, NULL, NULL, &dw, &dh, NULL, NULL, NULL, NULL, NULL, NULL, GRA_NearestNeighbour, 0.125);
+	lwgeom_register_interrupt_callback(previous_callback);
+	lwgeom_cancel_interrupt();
+
+	CU_ASSERT(gdal_warp_interrupt_callback_count > 0);
+	CU_ASSERT_PTR_NULL(rast_out);
+
+	if (rast_out)
+		cu_free_raster(rast_out);
+	cu_free_raster(rast_in);
+}
+
 /* register tests */
 static void test_gdal_local_path_exists(void) {
 	/* Database connection strings name no file and go to GDAL */
@@ -1333,4 +1573,7 @@ gdal_suite_setup(void)
 	PG_ADD_TEST(suite, test_gdal_warp_preserves_data);
 	PG_ADD_TEST(suite, test_gdal_warp_callback_interrupt);
 	PG_ADD_TEST(suite, test_gdal_to_raster_interrupt);
+	PG_ADD_TEST(suite, test_gdal_resample_alg_names);
+	PG_ADD_TEST(suite, test_gdal_warp_rasterio_fastpath);
+	PG_ADD_TEST(suite, test_gdal_warp_rasterio_interrupt);
 }
