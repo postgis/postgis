@@ -298,10 +298,28 @@ rt_util_gdal_resample_alg(const char *algname)
 		return GRA_Cubic;
 	else if (strcmp(algname, "LANCZOS") == 0)
 		return GRA_Lanczos;
+	else if (strcmp(algname, "AVERAGE") == 0)
+		return GRA_Average;
+	else if (strcmp(algname, "MODE") == 0)
+		return GRA_Mode;
 	else if (strcmp(algname, "MAX") == 0)
 		return GRA_Max;
 	else if (strcmp(algname, "MIN") == 0)
 		return GRA_Min;
+	else if (strcmp(algname, "MED") == 0)
+		return GRA_Med;
+	else if (strcmp(algname, "Q1") == 0)
+		return GRA_Q1;
+	else if (strcmp(algname, "Q3") == 0)
+		return GRA_Q3;
+#if POSTGIS_GDAL_VERSION >= 30100
+	else if (strcmp(algname, "SUM") == 0)
+		return GRA_Sum;
+#endif
+#if POSTGIS_GDAL_VERSION >= 30300
+	else if (strcmp(algname, "RMS") == 0)
+		return GRA_RMS;
+#endif
 	return GRA_NearestNeighbour;
 }
 

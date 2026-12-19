@@ -351,6 +351,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - #3077, [raster] Speed up axis-aligned unskewed same-SRS resampling via
+          GDALRasterIOEx for NearestNeighbour and 64BF Average/RMS, and expose
+          Average, Mode, Med, Q1, Q3, Sum, and RMS resampling algorithms
+          (reported by Bborie Park; fixed by Darafei Praliaskouski)
  - GT-1507, #444, [liblwgeom] Expose GML, MARC21, and X3D geometry parsers
           and MARC21 writer in liblwgeom (reported by Olivier Courtin;
           fixed by Darafei Praliaskouski)

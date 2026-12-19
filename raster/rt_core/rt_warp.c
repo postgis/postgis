@@ -254,6 +254,435 @@ _rti_warp_arg_destroy(_rti_warp_arg arg)
 	arg = NULL;
 }
 
+static bool
+_rti_warp_rasterio_alg(GDALResampleAlg resample_alg, rt_pixtype pt, GDALRIOResampleAlg *rio_alg)
+{
+	GDALDataType gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+	if (gdal_pt == GDT_Unknown || rt_util_gdal_datatype_to_pixtype(gdal_pt) == PT_END)
+		return false;
+
+	if (resample_alg == GRA_NearestNeighbour)
+	{
+		*rio_alg = GRIORA_NearestNeighbour;
+		return true;
+	}
+	/*
+	 * Non-nearest GDALRasterIOEx resampling differs from GDALWarp on kernel
+	 * scaling, boundary padding, integer rounding, and nodata weighting. Only
+	 * 64-bit float Average and RMS match GDALWarp across all sizes and nodata
+	 * patterns when contained within the source grid.
+	 */
+	if (pt == PT_64BF && resample_alg == GRA_Average)
+	{
+		*rio_alg = GRIORA_Average;
+		return true;
+	}
+#if POSTGIS_GDAL_VERSION >= 30300
+	if (pt == PT_64BF && resample_alg == GRA_RMS)
+	{
+		*rio_alg = GRIORA_RMS;
+		return true;
+	}
+#endif
+	return false;
+}
+
+static bool
+_rti_warp_can_rasterio_nearest(rt_raster raster,
+			       const char *src_srs,
+			       const char *dst_srs,
+			       const double *skew_x,
+			       const double *skew_y,
+			       GDALResampleAlg resample_alg,
+			       rt_raster exact_grid)
+{
+	double gt[6];
+	uint16_t numBands;
+
+	if (resample_alg != GRA_NearestNeighbour)
+		return false;
+	if (src_srs && dst_srs && strcmp(src_srs, dst_srs) != 0)
+		return false;
+	if (_rti_warp_nonzero(skew_x) || _rti_warp_nonzero(skew_y))
+		return false;
+
+	rt_raster_get_geotransform_matrix(raster, gt);
+	if (gt[2] != 0.0 || gt[4] != 0.0 || gt[1] == 0.0 || gt[5] == 0.0)
+		return false;
+
+	if (exact_grid)
+	{
+		rt_raster_get_geotransform_matrix(exact_grid, gt);
+		if (gt[2] != 0.0 || gt[4] != 0.0 || gt[1] == 0.0 || gt[5] == 0.0)
+			return false;
+	}
+
+	numBands = rt_raster_get_num_bands(raster);
+	for (uint16_t i = 0; i < numBands; i++)
+	{
+		GDALRIOResampleAlg rio_alg;
+		rt_band band = rt_raster_get_band(raster, i);
+		if (!band || !_rti_warp_rasterio_alg(resample_alg, rt_band_get_pixtype(band), &rio_alg))
+			return false;
+	}
+	return true;
+}
+
+static double
+_rti_warp_snap_edge(double value, double bound, double tol)
+{
+	if (fabs(value) <= tol)
+		return 0.0;
+	if (fabs(value - bound) <= tol)
+		return bound;
+	return value;
+}
+
+static void
+_rti_warp_copy_nearest_pixel(uint8_t *dst_data,
+			     rt_pixtype out_pt,
+			     const uint8_t *src_data,
+			     rt_pixtype src_pt,
+			     size_t dst_idx,
+			     size_t src_idx,
+			     size_t pixbytes)
+{
+	if (src_pt == PT_8BSI && out_pt == PT_16BSI)
+		((int16_t *)dst_data)[dst_idx] = (int16_t)((const int8_t *)src_data)[src_idx];
+	else
+		memcpy(dst_data + dst_idx * pixbytes, src_data + src_idx * pixbytes, pixbytes);
+}
+
+static void
+_rti_warp_axis_window(double off,
+		      double step,
+		      int dst_dim,
+		      int src_dim,
+		      bool allow_oob,
+		      int *dst_begin,
+		      int *dst_end,
+		      bool *inside)
+{
+	double tol = 16.0 * DBL_EPSILON * (double)src_dim;
+	double u0 = _rti_warp_snap_edge(off, (double)src_dim, tol);
+	double u1 = _rti_warp_snap_edge(off + (double)dst_dim * step, (double)src_dim, tol);
+	double lo = step > 0.0 ? u0 : u1;
+	double hi = step > 0.0 ? u1 : u0;
+
+	if (lo >= 0.0 && hi <= (double)src_dim)
+	{
+		*dst_begin = 0;
+		*dst_end = dst_dim;
+		*inside = true;
+		return;
+	}
+
+	*inside = false;
+	if (!allow_oob)
+	{
+		*dst_begin = 0;
+		*dst_end = 0;
+		return;
+	}
+
+	int b = 0;
+	int e = dst_dim;
+	if (step > 0.0)
+	{
+		if (u0 < 0.0)
+			b = (int)ceil(-off / step);
+		if (u1 > (double)src_dim)
+			e = (int)floor(((double)src_dim - off) / step);
+		while (b < e && _rti_warp_snap_edge(off + (double)b * step, (double)src_dim, tol) < 0.0)
+			b++;
+		while (e > b && _rti_warp_snap_edge(off + (double)e * step, (double)src_dim, tol) > (double)src_dim)
+			e--;
+	}
+	else
+	{
+		if (u0 > (double)src_dim)
+			b = (int)ceil(((double)src_dim - off) / step);
+		if (u1 < 0.0)
+			e = (int)floor(-off / step);
+		while (b < e && _rti_warp_snap_edge(off + (double)b * step, (double)src_dim, tol) > (double)src_dim)
+			b++;
+		while (e > b && _rti_warp_snap_edge(off + (double)e * step, (double)src_dim, tol) < 0.0)
+			e--;
+	}
+	if (b < 0)
+		b = 0;
+	if (e > dst_dim)
+		e = dst_dim;
+	*dst_begin = b;
+	*dst_end = e > b ? e : b;
+}
+
+static bool
+_rti_warp_try_rasterio(rt_raster raster,
+		       GDALDatasetH src_ds,
+		       const double src_gt[6],
+		       const double dst_gt[6],
+		       const int dim[2],
+		       GDALResampleAlg resample_alg,
+		       rt_raster *out_rast,
+		       bool *failed)
+{
+	*out_rast = NULL;
+	*failed = false;
+
+	if (dim[0] <= 0 || dim[1] <= 0 || dim[0] > UINT16_MAX || dim[1] > UINT16_MAX)
+		return false;
+	if (src_gt[2] != 0.0 || src_gt[4] != 0.0 || dst_gt[2] != 0.0 || dst_gt[4] != 0.0)
+		return false;
+	if (src_gt[1] == 0.0 || src_gt[5] == 0.0 || dst_gt[1] == 0.0 || dst_gt[5] == 0.0)
+		return false;
+
+	int src_w = rt_raster_get_width(raster);
+	int src_h = rt_raster_get_height(raster);
+	if (src_w <= 0 || src_h <= 0)
+		return false;
+
+	uint16_t numBands = rt_raster_get_num_bands(raster);
+	for (uint16_t i = 0; i < numBands; i++)
+	{
+		GDALRIOResampleAlg rio_alg;
+		rt_band band = rt_raster_get_band(raster, i);
+		if (!band || !_rti_warp_rasterio_alg(resample_alg, rt_band_get_pixtype(band), &rio_alg))
+			return false;
+	}
+
+	double step_x = dst_gt[1] / src_gt[1];
+	double step_y = dst_gt[5] / src_gt[5];
+	double off_x = (dst_gt[0] - src_gt[0]) / src_gt[1];
+	double off_y = (dst_gt[3] - src_gt[3]) / src_gt[5];
+	if (!isfinite(step_x) || !isfinite(step_y) || !isfinite(off_x) || !isfinite(off_y))
+		return false;
+
+	bool allow_oob = (resample_alg == GRA_NearestNeighbour);
+	int dx0 = 0, dx1 = 0, dy0 = 0, dy1 = 0;
+	bool full_x = false, full_y = false;
+	_rti_warp_axis_window(off_x, step_x, dim[0], src_w, allow_oob, &dx0, &dx1, &full_x);
+	_rti_warp_axis_window(off_y, step_y, dim[1], src_h, allow_oob, &dy0, &dy1, &full_y);
+	if (!allow_oob && (!full_x || !full_y))
+		return false;
+
+	bool has_interior = (dx0 < dx1 && dy0 < dy1);
+	bool full_cover = (dx0 == 0 && dx1 == dim[0] && dy0 == 0 && dy1 == dim[1]);
+
+	double dfXOff = 0.0, dfYOff = 0.0, dfXSize = 0.0, dfYSize = 0.0;
+	int nxoff = 0, nyoff = 0, nxsize = 0, nysize = 0;
+	bool use_fp_win = false;
+	if (has_interior)
+	{
+		double tol_x = 16.0 * DBL_EPSILON * (double)src_w;
+		double tol_y = 16.0 * DBL_EPSILON * (double)src_h;
+		double ux0 = _rti_warp_snap_edge(off_x + (double)dx0 * step_x, (double)src_w, tol_x);
+		double ux1 = _rti_warp_snap_edge(off_x + (double)dx1 * step_x, (double)src_w, tol_x);
+		double uy0 = _rti_warp_snap_edge(off_y + (double)dy0 * step_y, (double)src_h, tol_y);
+		double uy1 = _rti_warp_snap_edge(off_y + (double)dy1 * step_y, (double)src_h, tol_y);
+		dfXOff = step_x > 0.0 ? ux0 : ux1;
+		dfXSize = step_x > 0.0 ? (ux1 - ux0) : (ux0 - ux1);
+		dfYOff = step_y > 0.0 ? uy0 : uy1;
+		dfYSize = step_y > 0.0 ? (uy1 - uy0) : (uy0 - uy1);
+		if (dfXOff < 0.0)
+		{
+			dfXSize += dfXOff;
+			dfXOff = 0.0;
+		}
+		if (dfYOff < 0.0)
+		{
+			dfYSize += dfYOff;
+			dfYOff = 0.0;
+		}
+		if (dfXOff + dfXSize > (double)src_w)
+		{
+			dfXSize = (double)src_w - dfXOff;
+			while (dfXOff + dfXSize > (double)src_w && dfXSize > 0.0)
+				dfXSize = nextafter(dfXSize, 0.0);
+		}
+		if (dfYOff + dfYSize > (double)src_h)
+		{
+			dfYSize = (double)src_h - dfYOff;
+			while (dfYOff + dfYSize > (double)src_h && dfYSize > 0.0)
+				dfYSize = nextafter(dfYSize, 0.0);
+		}
+
+		if (dfXSize <= 0.0 || dfYSize <= 0.0)
+		{
+			has_interior = false;
+			full_cover = false;
+		}
+		else
+		{
+			nxoff = (int)floor(dfXOff);
+			nyoff = (int)floor(dfYOff);
+			nxsize = (int)ceil(dfXOff + dfXSize) - nxoff;
+			nysize = (int)ceil(dfYOff + dfYSize) - nyoff;
+			if (nxoff < 0 || nyoff < 0 || nxoff + nxsize > src_w || nyoff + nysize > src_h || nxsize <= 0 ||
+			    nysize <= 0)
+				return false;
+			use_fp_win = (dfXOff != (double)nxoff || dfYOff != (double)nyoff || dfXSize != (double)nxsize ||
+				      dfYSize != (double)nysize);
+		}
+	}
+
+	rt_raster dst = rt_raster_new(dim[0], dim[1]);
+	if (!dst)
+	{
+		rterror("rt_raster_gdal_warp: Out of memory allocating raster");
+		*failed = true;
+		return false;
+	}
+	double gt_copy[6];
+	memcpy(gt_copy, dst_gt, sizeof(gt_copy));
+	rt_raster_set_geotransform_matrix(dst, gt_copy);
+
+	for (uint16_t i = 0; i < numBands; i++)
+	{
+		LW_ON_INTERRUPT(rt_raster_destroy_with_bands(dst); *failed = true; return false;);
+
+		rt_band src_band = rt_raster_get_band(raster, i);
+		rt_pixtype pt = rt_band_get_pixtype(src_band);
+		GDALRIOResampleAlg rio_alg = GRIORA_NearestNeighbour;
+		_rti_warp_rasterio_alg(resample_alg, pt, &rio_alg);
+
+		GDALDataType gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+		rt_pixtype out_pt = rt_util_gdal_datatype_to_pixtype(gdal_pt);
+		int pixbytes = rt_pixtype_size_for(__func__, out_pt);
+		if (pixbytes < 1)
+		{
+			rt_raster_destroy_with_bands(dst);
+			*failed = true;
+			return false;
+		}
+
+		bool hasnodata = rt_band_get_hasnodata_flag(src_band) != FALSE;
+		double nodata = 0.0;
+		if (hasnodata)
+			rt_band_get_nodata(src_band, &nodata);
+
+		double init_val = (!full_cover && hasnodata) ? nodata : 0.0;
+		int idx = rt_raster_generate_new_band(dst, out_pt, init_val, hasnodata ? 1 : 0, nodata, i);
+		if (idx < 0)
+		{
+			rterror("rt_raster_gdal_warp: Could not allocate output band");
+			rt_raster_destroy_with_bands(dst);
+			*failed = true;
+			return false;
+		}
+		rt_band dst_band = rt_raster_get_band(dst, idx);
+		uint8_t *dst_data = rt_band_get_data(dst_band);
+
+		if (has_interior)
+		{
+			GDALRasterBandH hband = GDALGetRasterBand(src_ds, (int)(i + 1));
+			if (!hband)
+			{
+				rterror("rt_raster_gdal_warp: Could not get GDAL source band %u", i);
+				rt_raster_destroy_with_bands(dst);
+				*failed = true;
+				return false;
+			}
+
+			int iw = dx1 - dx0;
+			int ih = dy1 - dy0;
+			size_t psz = (size_t)pixbytes;
+			GSpacing pspace = step_x < 0.0 ? -(GSpacing)psz : (GSpacing)psz;
+			GSpacing lspace =
+			    step_y < 0.0 ? -(GSpacing)((size_t)dim[0] * psz) : (GSpacing)((size_t)dim[0] * psz);
+			uint8_t *base = dst_data + ((size_t)dy0 * (size_t)dim[0] + (size_t)dx0) * psz;
+			if (step_x < 0.0)
+				base += (size_t)(iw - 1) * psz;
+			if (step_y < 0.0)
+				base += (size_t)(ih - 1) * (size_t)dim[0] * psz;
+
+			GDALRasterIOExtraArg extra;
+			INIT_RASTERIO_EXTRA_ARG(extra);
+			extra.eResampleAlg = rio_alg;
+			extra.pfnProgress = rt_util_gdal_progress_func;
+			extra.pProgressData = (void *)"GDALRasterIO";
+			if (use_fp_win)
+			{
+				extra.bFloatingPointWindowValidity = TRUE;
+				extra.dfXOff = dfXOff;
+				extra.dfYOff = dfYOff;
+				extra.dfXSize = dfXSize;
+				extra.dfYSize = dfYSize;
+			}
+
+			if (GDALRasterIOEx(hband,
+					   GF_Read,
+					   nxoff,
+					   nyoff,
+					   nxsize,
+					   nysize,
+					   base,
+					   iw,
+					   ih,
+					   gdal_pt,
+					   pspace,
+					   lspace,
+					   &extra) != CE_None)
+			{
+				rterror("rt_raster_gdal_warp: Could not resample raster");
+				rt_raster_destroy_with_bands(dst);
+				*failed = true;
+				return false;
+			}
+		}
+
+		if (!full_cover)
+		{
+			const uint8_t *src_data = NULL;
+			for (int dy = 0; dy < dim[1]; dy++)
+			{
+				LW_ON_INTERRUPT(rt_raster_destroy_with_bands(dst); *failed = true; return false;);
+				double cy = off_y + ((double)dy + 0.5) * step_y;
+				if (cy < 0.0 || cy >= (double)src_h)
+					continue;
+				int sy = (int)floor(cy);
+				bool in_y = (has_interior && dy >= dy0 && dy < dy1);
+				for (int dx = 0; dx < dim[0]; dx++)
+				{
+					if (in_y && dx == dx0)
+					{
+						dx = dx1 - 1;
+						continue;
+					}
+					double cx = off_x + ((double)dx + 0.5) * step_x;
+					if (cx < 0.0 || cx >= (double)src_w)
+						continue;
+					if (!src_data)
+					{
+						src_data = rt_band_get_data(src_band);
+						if (!src_data)
+						{
+							rterror("rt_raster_gdal_warp: Could not load source band data");
+							rt_raster_destroy_with_bands(dst);
+							*failed = true;
+							return false;
+						}
+					}
+					int sx = (int)floor(cx);
+					_rti_warp_copy_nearest_pixel(dst_data,
+								     out_pt,
+								     src_data,
+								     pt,
+								     (size_t)dy * (size_t)dim[0] + (size_t)dx,
+								     (size_t)sy * (size_t)src_w + (size_t)sx,
+								     (size_t)pixbytes);
+				}
+			}
+		}
+
+		if (hasnodata)
+			rt_band_set_isnodata_flag(dst_band, 0);
+	}
+
+	*out_rast = dst;
+	return true;
+}
+
 /**
  * Return a warped raster using GDAL Warp API.
  * When non-zero skew values are requested, the output extent is computed
@@ -343,7 +772,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 			has_nodata_count++;
 	}
 
-	if (has_nodata_count > 0 && has_nodata_count < numBands)
+	if (has_nodata_count > 0 && has_nodata_count < numBands &&
+	    !_rti_warp_can_rasterio_nearest(raster, src_srs, dst_srs, skew_x, skew_y, resample_alg, exact_grid))
 	{
 		nodata_bands = rtalloc(sizeof(uint32_t) * has_nodata_count);
 		data_bands = rtalloc(sizeof(uint32_t) * (numBands - has_nodata_count));
@@ -524,21 +954,19 @@ _rti_raster_gdal_warp(rt_raster raster,
 		return NULL;
 	}
 
+	rt_raster_get_geotransform_matrix(raster, src_gt);
+
 	/*
 	 * Give GDAL the affine transform explicitly for default rasters, which
 	 * dataset-based discovery may treat as ungeoreferenced.
 	 */
 	if (!exact_grid && !src_srs && !dst_srs && rt_raster_get_srid(raster) == SRID_UNKNOWN)
 	{
-		rt_raster_get_geotransform_matrix(raster, src_gt);
 		default_geotransform = FLT_EQ(src_gt[0], 0.0) && FLT_EQ(src_gt[3], 0.0) && FLT_EQ(src_gt[1], 1.0) &&
 				       FLT_EQ(src_gt[5], -1.0) && FLT_EQ(src_gt[2], 0.0) && FLT_EQ(src_gt[4], 0.0);
 		if (default_geotransform)
 			rtwarn("Raster has default geotransform. Adjusting metadata for use of GDAL Warp API");
 	}
-
-	if (exact_grid)
-		rt_raster_get_geotransform_matrix(raster, src_gt);
 
 	/* set transform options */
 	if (arg->src.srs || arg->dst.srs)
@@ -919,6 +1347,22 @@ create_destination:
 			_dim[1]);
 		_rti_warp_arg_destroy(arg);
 		return NULL;
+	}
+
+	if (!arg->src.srs && !arg->dst.srs)
+	{
+		bool rio_failed = false;
+		if (_rti_warp_try_rasterio(raster, arg->src.ds, src_gt, _gt, _dim, resample_alg, &rast, &rio_failed))
+		{
+			_rti_warp_arg_destroy(arg);
+			RASTER_DEBUG(3, "rt_raster_gdal_warp: done via GDALRasterIOEx");
+			return rast;
+		}
+		if (rio_failed)
+		{
+			_rti_warp_arg_destroy(arg);
+			return NULL;
+		}
 	}
 
 	/* load VRT driver */
