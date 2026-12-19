@@ -1882,6 +1882,7 @@ LANGUAGE 'plpgsql' VOLATILE STRICT;
 #include "sql/topogeometry/type.sql.in"
 #include "sql/topogeometry/srid.sql.in"
 #include "sql/topogeometry/extent.sql.in"
+#include "sql/topogeometry/envelope.sql.in"
 #include "sql/topogeometry/pointonsurface.sql.in"
 #include "sql/topogeometry/cleartopogeom.sql.in"
 #include "sql/topogeometry/simplify.sql.in"

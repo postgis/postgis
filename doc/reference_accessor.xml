@@ -1155,7 +1155,7 @@ SELECT ST_Envelope(ST_Collect(
 	  <refsection>
 		<title>See Also</title>
 
-		<para><xref linkend="Box2D"/>, <xref linkend="Box3D"/>, <xref linkend="ST_OrientedEnvelope"/></para>
+		<para><xref linkend="Box2D"/>, <xref linkend="Box3D"/>, <xref linkend="ST_OrientedEnvelope"/>, <xref linkend="TG_Envelope"/></para>
 	  </refsection>
 	</refentry>
 

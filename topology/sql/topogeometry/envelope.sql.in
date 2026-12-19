@@ -1,0 +1,26 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Darafei Praliaskouski <me@komzpa.net>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- Read metadata, memberships and primitives using the caller's snapshot.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._Envelope(tg topology.TopoGeometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'TopoGeometry_envelope'
+	LANGUAGE 'c' STABLE STRICT;
+
+-- Take a fresh snapshot after evaluating the argument. The STABLE helper
+-- keeps that snapshot across all reads, even if a concurrent writer commits.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.Envelope(tg topology.TopoGeometry)
+	RETURNS geometry
+AS $$ SELECT topology._Envelope($1) $$
+LANGUAGE 'sql' VOLATILE STRICT SET search_path = pg_catalog, pg_temp;

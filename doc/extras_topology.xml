@@ -6417,6 +6417,70 @@ FROM points p JOIN city_data.node n ON ST_DWithin(n.geom, p.geom, 5);</programli
 			</refsection>
 		</refentry>
 
+		<refentry xml:id="TG_Envelope">
+			<refnamediv>
+				<refname>Envelope</refname>
+				<refpurpose>Returns a geometry representing the bounding box of a TopoGeometry.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+						<funcdef>geometry <function>Envelope</function></funcdef>
+						<paramdef><type>topogeometry</type> <parameter>tg</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+
+				<para>
+					Returns the 2D minimum bounding box geometry for the supplied TopoGeometry
+					in the topology's spatial reference system. The bounding box is computed
+					directly from topology primitive bounds (<varname>node.geom</varname>,
+					<varname>edge_data.geom</varname>, and <varname>face.mbr</varname>) and
+					recursive hierarchical memberships without converting the TopoGeometry to
+					a geometry.
+				</para>
+				<para>
+					Degenerate bounding boxes return a <varname>POINT</varname> or
+					<varname>LINESTRING</varname> geometry. An empty TopoGeometry returns
+					<varname>GEOMETRYCOLLECTION EMPTY</varname> with the topology's SRID.
+				</para>
+				<para>
+					This function is <literal>VOLATILE</literal> so it sees topology changes
+					made while evaluating its argument. To compute it once per feature in a
+					join and allow spatial index scans, use a materialized common table
+					expression.
+				</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+
+				<para>Return the bounding box of parcel P1 in the city_data topology.</para>
+<programlisting language="sql">SELECT ST_AsEWKT(topology.Envelope(feature)) AS envelope
+FROM features.land_parcels
+WHERE feature_name = 'P1';</programlisting>
+<screen>                       envelope
+-------------------------------------------------------
+ SRID=4326;POLYGON((9 6,9 22,21 22,21 6,9 6))
+(1 row)</screen>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para>
+					<xref linkend="ST_Envelope"/>,
+					<xref linkend="TG_ST_Extent"/>,
+					<xref linkend="TP_PointOnSurface"/>,
+					<xref linkend="topogeometry"/>
+				</para>
+			</refsection>
+		</refentry>
+
 		<refentry xml:id="TG_ST_Extent">
 			<refnamediv>
 				<refname>ST_Extent</refname>
@@ -6447,7 +6511,7 @@ FROM points p JOIN city_data.node n ON ST_DWithin(n.geom, p.geom, 5);</programli
 
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="ST_Extent"/>, <xref linkend="GetTopoGeomElements"/>, <xref linkend="topogeometry"/></para>
+				<para><xref linkend="ST_Extent"/>, <xref linkend="TG_Envelope"/>, <xref linkend="GetTopoGeomElements"/>, <xref linkend="topogeometry"/></para>
 			</refsection>
 		</refentry>
 
