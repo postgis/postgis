@@ -8239,6 +8239,14 @@ ORDER BY 1, 2;</programlisting>
                     <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                     <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
                   </funcprototype>
+                  <funcprototype>
+                    <funcdef>bigint <function>ST_Count</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -8247,12 +8255,31 @@ ORDER BY 1, 2;</programlisting>
 
                 <para>Returns the number of pixels in a given band of a raster or raster coverage.  If no band is specified <varname>nband</varname> defaults to 1. </para>
                 <note><para>If <varname>exclude_nodata_value</varname> is set to true, will only count pixels with value not equal to the <varname>nodata</varname> value of the raster. Set <varname>exclude_nodata_value</varname> to false to get count all pixels</para></note>
+                <para>With a geometry, counts the pixels selected by the mask described in
+                <xref linkend="RT_ST_SummaryStats"/>. Set <varname>exclude_nodata_value</varname>
+                to false to include source NoData pixels inside the mask. An empty
+                selection returns zero.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 - Added geometry filtering.</para>
                 <para role="changed" conformance="3.1.0">Changed: 3.1.0 - The ST_Count(rastertable, rastercolumn, ...) variants removed. Use <xref linkend="RT_ST_CountAgg"/> instead.</para>
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
             </refsection>
 
             <refsection>
                 <title>Examples</title>
+                <para>The mask leaves out the lower right pixel. The last column
+                draws the four pixel boundaries for comparison.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1), '1BB'::text, 0, NULL) AS rast,
+           'POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))'::geometry AS mask
+)
+SELECT ST_Count(rast) AS all_pixels, ST_Count(rast, mask) AS masked_pixels,
+       (SELECT ST_Collect(ST_ExteriorRing(p.geom) ORDER BY p.y, p.x)
+        FROM ST_PixelAsPolygons(rast) AS p) AS pixel_grid
+FROM src;</programlisting>
+                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]-+----------------
+all_pixels    | 4
+masked_pixels | 3
+pixel_grid    | MULTILINESTRING((0 2,1 2,1 1,0 1,0 2),(1 2,2 2,2 1,1 1,1 2),(0 1,1 1,1 0,0 0,0 1),(1 1,2 1,2 0,1 0,1 1))</screen>
                 <!-- TODO: Fix once we confirm the right behavior -->
                 <para>Example will count all pixels not 249 and one will count all pixels.</para>
                 <programlisting language="sql">
@@ -8305,6 +8332,15 @@ SELECT rid, ST_Count(ST_SetBandNoDataValue(rast, 249)) As exclude_nodata,
                         <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
                     </funcprototype>
 
+                    <funcprototype>
+                        <funcdef>bigint <function>ST_CountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                    </funcprototype>
+
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -8316,6 +8352,12 @@ SELECT rid, ST_Count(ST_SetBandNoDataValue(rast, 249)) As exclude_nodata,
                     If <varname>exclude_nodata_value</varname> is set to true, will only count pixels with value not equal to the <varname>NODATA</varname> value of the raster. Set <varname>exclude_nodata_value</varname> to false to get count all pixels
                 </para>
                 <para>By default will sample all pixels. To get faster response, set <varname>sample_percent</varname> to value between zero (0) and one (1)</para>
+
+                <para>With a geometry, the aggregate adds the pixel counts returned by
+                <xref linkend="RT_ST_Count"/> for each tile. Pass all five arguments.
+                Each mask must have the SRID of its tile. Empty selections contribute zero.
+                A pixel covered by two overlapping tiles counts once in each tile.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0 </para>
             </refsection>
@@ -8349,6 +8391,21 @@ FROM foo;</programlisting>
 -------------------
                 20
 (1 row)</screen>
+                <para>A rectangle spans two adjacent tiles. It covers one pixel in the
+                western tile and both pixels in the eastern tile.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(2, 1, x, 1, 1),
+                      '1BB'::text, 0, NULL) AS rast
+    FROM (VALUES (0), (2)) AS origins(x)
+)
+SELECT ST_CountAgg(rast, ST_MakeEnvelope(1, 0, 4, 1), 1, true, false)
+       AS selected_pixels,
+       ST_Collect(ST_ExteriorRing(ST_ConvexHull(rast))
+                  ORDER BY ST_UpperLeftX(rast)) AS tile_boundaries
+FROM tiles;</programlisting>
+                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]---+----------------
+selected_pixels | 3
+tile_boundaries | MULTILINESTRING((0 1,2 1,2 0,0 0,0 1),(2 1,4 1,4 0,2 0,2 1))</screen>
             </refsection>
 
             <refsection>
@@ -8488,6 +8545,16 @@ FROM coverage, unnest(bins);</programlisting>
                     <paramdef><type>integer </type> <parameter>bins</parameter></paramdef>
                     <paramdef><type>boolean </type> <parameter>right</parameter></paramdef>
                   </funcprototype>
+
+                  <funcprototype>
+                    <funcdef>SETOF record <function>ST_Histogram</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>bins=0</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -8496,6 +8563,21 @@ FROM coverage, unnest(bins);</programlisting>
 
                 <para>Returns set of records consisting of min, max, count, percent for a given raster band for each bin. If no band is specified <varname>nband</varname> defaults to 1. </para>
                 <note><para>By default only considers pixel values not equal to the <varname>nodata</varname> value . Set <varname>exclude_nodata_value</varname> to false to get count all pixels.</para></note>
+
+                <para>The geometry variant uses the same
+                    pixel selection as <xref linkend="RT_ST_SummaryStats"/>. For polygons, set
+                    <varname>touched</varname> to false to select pixels by
+                    their centers, or true to select all pixels that intersect
+                    the geometry. The geometry and raster must have the same SRID.
+                    <varname>exclude_nodata_value</varname> applies to the selected
+                    source pixels. If no values are selected, no bins are returned.
+                    The bins have equal widths. Omit <varname>bins</varname> or
+                    pass zero to choose the number automatically. A constant
+                    range is returned as a single bin.</para>
+                <para>The <varname>percent</varname> column gives the fraction of
+                    values in each bin. A single bin contains all the values
+                    and has a fraction of 1.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry variant.</para>
 
                 <variablelist>
                     <varlistentry>
@@ -8519,6 +8601,22 @@ FROM coverage, unnest(bins);</programlisting>
 
             <refsection>
                 <title>Examples</title>
+                <para>The L-shaped mask selects three pixels. Two have value 0
+                    and one has value 1. Both values are data.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 4326), '1BB'::text, 0, NULL),
+        1, 2, 1, 1
+    ) AS rast,
+    ST_GeomFromText('POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))', 4326) AS geom
+)
+SELECT min, max, count, round(percent::numeric, 3) AS fraction
+FROM src CROSS JOIN LATERAL ST_Histogram(rast, geom, 1, TRUE, FALSE, 2)
+ORDER BY min;</programlisting>
+                <screen role="text-primary"> min | max | count | fraction
+-----+-----+-------+---------
+   0 | 0.5 |     2 | 0.667
+ 0.5 |   1 |     1 | 0.333</screen>
                 <para>Single raster tile - compute histograms for bands 1, 2, 3 and autocompute bins.</para>
                 <programlisting language="sql">SELECT band, (stats).*
 FROM (SELECT rid, band, ST_Histogram(rast, band) As stats
@@ -8812,6 +8910,17 @@ FROM coverage, unnest(stats);</programlisting>
                     <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                     <paramdef><type>double precision </type> <parameter>quantile</parameter></paramdef>
                   </funcprototype>
+                  <funcprototype>
+                    <funcdef>SETOF record <function>ST_Quantile</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision[] </type> <parameter>quantiles=NULL</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT quantile</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT value</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -8819,6 +8928,11 @@ FROM coverage, unnest(stats);</programlisting>
                 <title>Description</title>
 
                 <para>Compute quantiles for a raster or raster table coverage in the context of the sample or population. Thus, a value could be examined to be at the raster's 25%, 50%, 75% percentile.</para>
+                <para>With a geometry, quantiles use only the pixels selected by
+                <xref linkend="RT_ST_SummaryStats"/>. An empty selection returns no rows.
+                By default the result includes the minimum, the three quartiles and the
+                maximum. Pass an array of probabilities to choose other quantiles.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
                 <note><para>If <varname>exclude_nodata_value</varname> is set to false, will also count pixels with no data.</para></note>
                 <para role="changed" conformance="3.1.0">Changed: 3.1.0 Removed ST_Quantile(table_name, column_name) variant. </para>
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
@@ -8841,6 +8955,23 @@ FROM (SELECT ST_Quantile(rast, ARRAY[0.25, 0.75]) As pvq
 <programlisting language="sql">SELECT ST_Quantile(rast, 0.75) As value
 FROM dummy_rast WHERE rid=2;</programlisting>
 <screen role="text-primary">254</screen>
+                <para>The top row contains 0 and 10, so its median is 5.
+                The median of all four pixels is 15.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1), '32BF'::text, 0, NULL),
+        1, 1, 1, ARRAY[[0, 10], [20, 30]]::double precision[][]
+    ) AS rast
+)
+SELECT ST_Quantile(rast, 0.5) AS whole_tile, q.value AS top_row,
+       (SELECT ST_Collect(p.geom ORDER BY p.y, p.x)
+        FROM ST_PixelAsCentroids(rast) AS p) AS pixel_centers
+FROM src, ST_Quantile(rast, ST_MakeEnvelope(0, 1, 2, 2),
+                      quantiles => ARRAY[0.5]::double precision[]) AS q;</programlisting>
+                <screen role="visual-overlay psql-expanded">-[ RECORD 1 ]-+----------------
+whole_tile    | 15
+top_row       | 5
+pixel_centers | MULTIPOINT((0.5 1.5),(1.5 1.5),(0.5 0.5),(1.5 0.5))</screen>
 <para>Real live example. Quantile of all pixels in band 2 intersecting a geometry.</para>
 <programlisting language="sql">
 SELECT rid, (ST_Quantile(rast, 2)).* As pvc
@@ -8906,6 +9037,14 @@ ORDER BY value, quantile, rid
                     <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                     <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
                   </funcprototype>
+                  <funcprototype>
+                    <funcdef>summarystats <function>ST_SummaryStats</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -8918,6 +9057,17 @@ ORDER BY value, quantile, rid
 
                 <note><para>By default will sample all pixels. To get faster response, set <varname>sample_percent</varname> to lower than 1</para></note>
 
+                <para>With a geometry, only pixels selected by the geometry mask contribute.
+                The geometry and raster must use the same SRID. Polygon masks select pixel
+                centers by default. Set <varname>touched</varname> to true to include all
+                pixels touched by the mask. Point and line masks use the rasterization
+                rules of <xref linkend="RT_ST_Clip"/>. The <xref linkend="RT_ST_Count"/> example
+                shows the mask over the pixel grid. Keeping the mask separate lets
+                a band without a NoData value use its entire range.
+                Setting <varname>exclude_nodata_value</varname> to false includes source
+                NoData values inside the mask. An empty selection returns a count of zero
+                and NULL for the remaining statistics.</para>
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 - Added geometry filtering.</para>
                 <para role="changed" conformance="3.1.0">Changed: 3.1.0 ST_SummaryStats(rastertable, rastercolumn, ...) variants are removed. Use <xref linkend="RT_ST_SummaryStatsAgg"/> instead. </para>
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
 
@@ -8925,6 +9075,19 @@ ORDER BY value, quantile, rid
 
             <refsection>
                 <title>Examples</title>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 4326), '1BB'::text, 0, NULL),
+        1, 2, 1, 1
+    ) AS rast,
+    ST_GeomFromText('POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))', 4326) AS geom
+)
+SELECT (stats).count, (stats).sum, round((stats).mean::numeric, 3) AS mean,
+       round((stats).stddev::numeric, 3) AS stddev, (stats).min, (stats).max
+FROM (SELECT ST_SummaryStats(rast, geom) AS stats FROM src) AS masked;</programlisting>
+                <screen role="text-primary"> count | sum | mean  | stddev | min | max
+-------+-----+-------+--------+-----+-----
+     3 |   1 | 0.333 |  0.471 |   0 |   1</screen>
                 <para>Single raster tile.</para>
                 <programlisting language="sql">
 SELECT rid, band, (stats).*
@@ -9047,6 +9210,14 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
                         <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                         <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
                     </funcprototype>
+                    <funcprototype>
+                        <funcdef>summarystats <function>ST_SummaryStatsAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>exclude_nodata_value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                    </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -9079,6 +9250,15 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
                     are <literal>NaN</literal>, in which case both are <literal>NaN</literal>.
                     If positive and negative zero tie for an extremum, the first
                     zero encountered determines its sign.</para>
+
+                <para>The geometry overload applies the mask supplied for each raster row before
+                combining statistics. Each raster and the geometry must have the same SRID.
+                Polygon masks select pixel centers unless <varname>touched</varname> is true.
+                A pixel with a valid zero value remains part of the statistics. When no pixels
+                are selected, the result has count zero and NULL values for the other fields.
+                This overload scans every selected pixel and takes no
+                <varname>sample_percent</varname> argument.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0 </para>
             </refsection>
@@ -9121,6 +9301,33 @@ FROM (
 -------+---------+--------+--------+---------+-------
     20 | -68.584 | -3.429 |  6.571 | -10.000 | 3.142
 (1 row)</screen>
+
+                <para>Combine the two pixels of the first tile (0 and 2)
+                    with the single pixel of the second tile (4). The mean is
+                    2 because each selected pixel has equal weight.</para>
+                <programlisting language="sql">WITH tiles AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 1, 1), '8BUI'::text, 0, NULL),
+        1, 2, 1, 2
+    ) AS rast
+    UNION ALL
+    SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 1, 1), '8BUI'::text, 4, NULL)
+), masks(label, geom) AS (
+    VALUES ('both', ST_MakeEnvelope(0, 0, 3, 1)),
+           ('outside', ST_MakeEnvelope(10, 10, 11, 11))
+), selected AS (
+    SELECT label, ST_SummaryStatsAgg(rast, geom, 1, TRUE, FALSE) AS stats
+    FROM tiles CROSS JOIN masks
+    GROUP BY label
+)
+SELECT label, (stats).count, (stats).sum, (stats).mean,
+       round((stats).stddev::numeric, 3) AS stddev, (stats).min, (stats).max
+FROM selected ORDER BY label;</programlisting>
+                <screen role="text-primary">  label  | count | sum | mean | stddev | min | max
+---------+-------+-----+------+--------+-----+-----
+ both    |     3 |   6 |    2 |  1.633 |   0 |   4
+ outside |     0 |     |      |        |     |
+(2 rows)</screen>
             </refsection>
 
             <refsection>
@@ -9317,6 +9524,18 @@ matching_pixels | GEOMETRYCOLLECTION(MULTIPOLYGON(((1 1,1 0,2 0,2 1,1 1))),MULTI
                     <paramdef><type>double precision </type> <parameter>OUT value</parameter></paramdef>
                     <paramdef><type>integer </type> <parameter>OUT count</parameter></paramdef>
                   </funcprototype>
+                  <funcprototype>
+                    <funcdef>SETOF record <function>ST_ValueCount</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision[] </type> <parameter>searchvalues=NULL</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>roundto=0</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT value</parameter></paramdef>
+                    <paramdef><type>integer </type> <parameter>OUT count</parameter></paramdef>
+                  </funcprototype>
 
                   <funcprototype>
                     <funcdef>bigint <function>ST_ValueCount</function></funcdef>
@@ -9405,11 +9624,35 @@ matching_pixels | GEOMETRYCOLLECTION(MULTIPOLYGON(((1 1,1 0,2 0,2 1,1 1))),MULTI
                 <para>Returns a set of records with columns <varname>value</varname>  <varname>count</varname> which contain the pixel band value and count of pixels in the raster tile or raster coverage of selected band. </para>
                 <para>If no band is specified <varname>nband</varname> defaults to 1. If no <varname>searchvalues</varname> are specified, will return all pixel values found in the raster or raster coverage.  If one searchvalue is given, will return an integer instead of records denoting the count of pixels having that pixel band value</para>
                 <note><para>If <varname>exclude_nodata_value</varname> is set to false, will also count pixels with no data.</para></note>
+                <para>With a geometry, count only the pixels selected by
+                <xref linkend="RT_ST_SummaryStats"/>. The result has one row per value.
+                An empty selection returns no rows. Pass <varname>searchvalues</varname>
+                to restrict the output and <varname>roundto</varname> to group
+                values after rounding.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
             </refsection>
 
             <refsection>
                 <title>Examples</title>
+
+                <para>Both 0 and 1 are data. The L-shaped polygon selects the top
+                row and the lower left pixel.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1), '1BB'::text, 0, NULL),
+        1, 2, 1, 1
+    ) AS rast,
+    'POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))'::geometry AS geom
+)
+SELECT value, count
+FROM src, ST_ValueCount(rast, geom)
+ORDER BY value;</programlisting>
+                <screen role="text-primary"> value | count
+-------+-------
+     0 |     2
+     1 |     1
+(2 rows)</screen>
 
                 <para>Example will count only pixels of band 1 that are not 249.</para>
                 <programlisting language="sql">UPDATE dummy_rast SET rast = ST_SetBandNoDataValue(rast, 249) WHERE rid=2;
@@ -9495,7 +9738,76 @@ SELECT rid, ST_ValueCount(rast, 2, 100) As count
 
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_Count"/>, <xref linkend="RT_ST_SetBandNoDataValue"/></para>
+                <para><xref linkend="RT_ST_Count"/>, <xref linkend="RT_ST_ValuePercent"/>, <xref linkend="RT_ST_SetBandNoDataValue"/></para>
+            </refsection>
+        </refentry>
+        <refentry xml:id="RT_ST_ValuePercent">
+            <refnamediv>
+                <refname>ST_ValuePercent</refname>
+                <refpurpose>Returns the selected pixel values and the fraction of selected pixels with each value.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                  <funcprototype>
+                    <funcdef>SETOF record <function>ST_ValuePercent</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision[] </type> <parameter>searchvalues=NULL</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>roundto=0</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT value</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT percent</parameter></paramdef>
+                  </funcprototype>
+                  <funcprototype>
+                    <funcdef>SETOF record <function>ST_ValuePercent</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>touched=false</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision[] </type> <parameter>searchvalues=NULL</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>roundto=0</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT value</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>OUT percent</parameter></paramdef>
+                  </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>Divide the number of pixels with each value by the total number
+                of eligible pixels. The result is a fraction from 0 to 1. NoData pixels
+                are excluded unless <varname>exclude_nodata_value</varname> is false.
+                A search list limits the output rows and leaves the denominator unchanged.
+                Rounding follows <xref linkend="RT_ST_ValueCount"/>.</para>
+                <para>With a geometry, both counts use the mask described in
+                <xref linkend="RT_ST_SummaryStats"/>. An empty selection returns no rows.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>Only one of the three selected pixels is 1. Asking for just that
+                value returns its share of all three pixels.</para>
+                <programlisting language="sql">WITH src AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1), '1BB'::text, 0, NULL),
+        1, 2, 1, 1
+    ) AS rast,
+    'POLYGON((0 0,1 0,1 1,2 1,2 2,0 2,0 0))'::geometry AS geom
+)
+SELECT value, round(percent::numeric, 3) AS fraction
+FROM src, ST_ValuePercent(rast, geom, searchvalues => ARRAY[1]::double precision[]);</programlisting>
+                <screen role="text-primary"> value | fraction
+-------+----------
+     1 |    0.333
+(1 row)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_ValueCount"/>, <xref linkend="RT_ST_Clip"/></para>
             </refsection>
         </refentry>
     </section>

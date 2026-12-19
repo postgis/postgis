@@ -48,26 +48,44 @@ compare_quantile_values(const void *a, const void *b)
 * rt_band_get_summary_stats()
 ******************************************************************************/
 
-/**
- * Compute summary statistics for a band
- *
- * @param band : the band to query for summary stats
- * @param exclude_nodata_value : if non-zero, ignore nodata values
- * @param sample : percentage of pixels to sample
- * @param inc_vals : flag to include values in return struct
- * @param cK : number of pixels counted thus far in coverage
- * @param cM : M component of 1-pass stddev for coverage
- * @param cQ : Q component of 1-pass stddev for coverage
- *
- * @return the summary statistics for a band or NULL
- */
-rt_bandstats
-rt_band_get_summary_stats(
-	rt_band band,
-	int exclude_nodata_value, double sample, int inc_vals,
-	uint64_t *cK, double *cM, double *cQ
-) {
+/* Limit statistics, moments, and frequency scans to the same half-open
+ * window. Clip the signed origin before subtracting it in per-pixel lookup. */
+static void
+rt_stats_bounds(rt_band band,
+		const rt_band_selection *mask,
+		uint32_t *xmin,
+		uint32_t *xmax,
+		uint32_t *ymin,
+		uint32_t *ymax)
+{
+	const int64_t right = (int64_t)mask->x + mask->band->width;
+	const int64_t bottom = (int64_t)mask->y + mask->band->height;
+
+	*xmin = mask->x > 0 ? mask->x : 0;
+	*ymin = mask->y > 0 ? mask->y : 0;
+	*xmax = right <= 0 ? 0 : (right < band->width ? right : band->width);
+	*ymax = bottom <= 0 ? 0 : (bottom < band->height ? bottom : band->height);
+}
+
+static inline bool
+rt_stats_mask_pixel(const rt_band_selection *mask, int x, int y, bool *outside)
+{
+	double unused;
+	return rt_band_get_pixel(mask->band, x - mask->x, y - mask->y, &unused, outside);
+}
+
+static rt_bandstats
+rt_band_summary_stats_impl(rt_band band,
+			   int exclude_nodata_value,
+			   double sample,
+			   int inc_vals,
+			   uint64_t *cK,
+			   double *cM,
+			   double *cQ,
+			   const rt_band_selection *mask)
+{
 	uint32_t x = 0;
+	uint32_t xmin = 0, ymin = 0, xmax;
 	int64_t y = 0;
 	uint32_t z = 0;
 	uint32_t offset = 0;
@@ -82,7 +100,6 @@ rt_band_get_summary_stats(
 
 	uint32_t do_sample = 0;
 	uint32_t sample_size = 0;
-	uint32_t sample_capacity = 0;
 	uint32_t sample_per = 0;
 	uint32_t sample_int = 0;
 	uint32_t i = 0;
@@ -102,6 +119,7 @@ rt_band_get_summary_stats(
 #endif
 
 	assert(NULL != band);
+	xmax = band->width;
 
 	/* band is empty (width < 1 || height < 1) */
 	if (band->width < 1 || band->height < 1) {
@@ -173,7 +191,7 @@ rt_band_get_summary_stats(
 
 	/* sample all pixels */
 	if (!do_sample) {
-		sample_size = band->width * band->height;
+		sample_size = (uint32_t)band->width * band->height;
 		sample_per = band->height;
 	}
 	/*
@@ -182,7 +200,7 @@ rt_band_get_summary_stats(
 	 	"systematic random sample without replacement"
 	*/
 	else {
-		sample_size = round((band->width * band->height) * sample);
+		sample_size = round(((uint32_t)band->width * band->height) * sample);
 		sample_per = round(sample_size / band->width);
 		if (sample_per < 1)
 			sample_per = 1;
@@ -192,13 +210,16 @@ rt_band_get_summary_stats(
 
 	RASTER_DEBUGF(3, "sampling %d of %d available pixels w/ %d per set"
 		, sample_size, (band->width * band->height), sample_per);
-	/* Sampling visits each column independently, so rounding can produce
-	 * more collected values than the rounded total sample_size. */
-	sample_capacity = band->width * sample_per;
+	if (mask)
+		rt_stats_bounds(band, mask, &xmin, &xmax, &ymin, &sample_per);
 
-	if (inc_vals) {
+	if (inc_vals && xmin < xmax && ymin < sample_per)
+	{
+		/* Independent per-column sampling may exceed the rounded sample size. */
+		size_t sample_capacity = (size_t)(xmax - xmin) * (sample_per - ymin);
 		values = rtalloc(sizeof(double) * sample_capacity);
-		if (NULL == values) {
+		if (!values)
+		{
 			rtwarn("Could not allocate memory for values");
 			inc_vals = 0;
 		}
@@ -207,6 +228,8 @@ rt_band_get_summary_stats(
 	/* initialize stats */
 	stats = (rt_bandstats) rtalloc(sizeof(struct rt_bandstats_t));
 	if (NULL == stats) {
+		if (values)
+			rtdealloc(values);
 		rterror("rt_band_get_summary_stats: Could not allocate memory for stats");
 		return NULL;
 	}
@@ -219,12 +242,13 @@ rt_band_get_summary_stats(
 	stats->values = NULL;
 	stats->sorted = 0;
 
-	for (x = 0, k = 0; x < band->width; x++)
+	for (x = xmin, k = 0; x < xmax; x++)
 	{
 		y = -1;
 		diff = 0;
 
-		for (i = 0, z = 0; i < sample_per; i++) {
+		for (i = ymin, z = 0; i < sample_per; i++)
+		{
 			if (!do_sample)
 				y = i;
 			else {
@@ -235,6 +259,19 @@ rt_band_get_summary_stats(
 			RASTER_DEBUGF(5, "(x, y, z) = (%u, %lld, %u)", x, y, z);
 			if (y >= band->height || z > sample_per) break;
 
+			if (mask)
+			{
+				if (!rt_stats_mask_pixel(mask, x, y, &isnodata))
+				{
+					if (values)
+						rtdealloc(values);
+					rtdealloc(stats);
+					rterror("Cannot read statistics mask");
+					return NULL;
+				}
+				if (isnodata)
+					continue;
+			}
 			success = rt_band_get_pixel(band, x, y, &value, &isnodata);
 
 			if ((success) && (!exclude_nodata_value || (exclude_nodata_value && !isnodata)))
@@ -296,11 +333,7 @@ rt_band_get_summary_stats(
 	if (k > 0) {
 		if (inc_vals) {
 			/* free unused memory */
-			if (sample_capacity != k)
-			{
-				values = rtrealloc(values, k * sizeof(double));
-			}
-
+			values = rtrealloc(values, k * sizeof(double));
 			stats->values = values;
 		}
 
@@ -319,7 +352,7 @@ rt_band_get_summary_stats(
 		}
 	}
 	/* inc_vals thus values allocated but not used */
-	else if (inc_vals)
+	else if (values)
 		rtdealloc(values);
 
 	/* if do_sample is one */
@@ -336,6 +369,26 @@ rt_band_get_summary_stats(
 	RASTER_DEBUG(3, "done");
 	return stats;
 }
+
+rt_bandstats
+rt_band_get_summary_stats(rt_band band,
+			  int exclude_nodata_value,
+			  double sample,
+			  int inc_vals,
+			  uint64_t *cK,
+			  double *cM,
+			  double *cQ)
+{ return rt_band_summary_stats_impl(band, exclude_nodata_value, sample, inc_vals, cK, cM, cQ, NULL); }
+
+rt_bandstats
+rt_band_get_masked_summary_stats(rt_band band,
+				 int exclude_nodata_value,
+				 int inc_vals,
+				 const rt_band_selection *mask,
+				 uint64_t *cK,
+				 double *cM,
+				 double *cQ)
+{ return rt_band_summary_stats_impl(band, exclude_nodata_value, 1, inc_vals, cK, cM, cQ, mask); }
 
 /* Coverage moments for ST_SummaryStatsAgg. */
 
@@ -841,11 +894,15 @@ rt_coverage_stddev(const rt_coverage_moments *m, bool sampled)
 
 /* Scan a single band for ST_SummaryStatsAgg. The immutable scalar functions
  * above must retain their arithmetic for indexes and generated columns. */
-void
-rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sample, rt_coverage_moments *m)
+static void
+rt_band_coverage_moments_impl(rt_band band,
+			      bool exclude_nodata_value,
+			      double sample,
+			      const rt_band_selection *mask,
+			      rt_coverage_moments *m)
 {
 	const uint8_t *pixels = NULL;
-	uint32_t per_column = band->height;
+	uint32_t xmin = 0, xmax = band->width, ymin = 0, per_column = band->height;
 	uint32_t interval = 0;
 
 	memset(m, 0, sizeof(*m));
@@ -874,13 +931,16 @@ rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sam
 		srand(time(NULL));
 	}
 
+	if (mask)
+		rt_stats_bounds(band, mask, &xmin, &xmax, &ymin, &per_column);
+
 	if (!band->offline && !band->isnodata && (band->pixtype == PT_8BUI || band->pixtype == PT_64BF))
 		pixels = rt_band_get_data(band);
 
 	m->sum.low = m->sum.high = RT_SUM_ONES;
-	for (uint32_t x = 0; x < band->width; x++)
+	for (uint32_t x = xmin; x < xmax; x++)
 	{
-		for (uint32_t i = 0; i < per_column; i++)
+		for (uint32_t i = ymin; i < per_column; i++)
 		{
 			uint32_t y = interval ? i * interval + rand() % interval : i;
 			double value;
@@ -888,6 +948,17 @@ rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sam
 
 			if (y >= band->height)
 				break;
+			if (mask)
+			{
+				if (!rt_stats_mask_pixel(mask, x, y, &isnodata))
+				{
+					memset(m, 0, sizeof(*m));
+					rterror("Cannot read statistics mask");
+					return;
+				}
+				if (isnodata)
+					continue;
+			}
 			if (pixels)
 			{
 				size_t index = (size_t)y * band->width + x;
@@ -914,6 +985,17 @@ rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sam
 	if (m->sampled && !m->count)
 		rtwarn("All sampled pixels of band have the NODATA value");
 }
+
+void
+rt_band_get_coverage_moments(rt_band band, bool exclude_nodata_value, double sample, rt_coverage_moments *m)
+{ rt_band_coverage_moments_impl(band, exclude_nodata_value, sample, NULL, m); }
+
+void
+rt_band_get_masked_coverage_moments(rt_band band,
+				    bool exclude_nodata_value,
+				    const rt_band_selection *mask,
+				    rt_coverage_moments *m)
+{ rt_band_coverage_moments_impl(band, exclude_nodata_value, 1, mask, m); }
 
 /******************************************************************************
 * rt_band_get_histogram()
@@ -1033,7 +1115,7 @@ rt_band_get_histogram(
 		}
 
 		bins->count = stats->count;
-		bins->percent = -1;
+		bins->percent = 1.0;
 		bins->min = qmin;
 		bins->max = qmax;
 		bins->inc_min = bins->inc_max = 1;
@@ -2127,11 +2209,29 @@ rt_band_get_quantiles_stream(
  * @return the number of times the provide value(s) occur or NULL
  */
 rt_valuecount
-rt_band_get_value_count(
-	rt_band band, int exclude_nodata_value,
-	double *search_values, uint32_t search_values_count, double roundto,
-	uint32_t *rtn_total, uint32_t *rtn_count
-) {
+rt_band_get_value_count(rt_band band,
+			int exclude_nodata_value,
+			double *search_values,
+			uint32_t search_values_count,
+			double roundto,
+			uint32_t *rtn_total,
+			uint32_t *rtn_count)
+{
+	return rt_band_get_masked_value_count(
+	    band, exclude_nodata_value, search_values, search_values_count, roundto, rtn_total, rtn_count, NULL);
+}
+
+rt_valuecount
+rt_band_get_masked_value_count(rt_band band,
+			       int exclude_nodata_value,
+			       double *search_values,
+			       uint32_t search_values_count,
+			       double roundto,
+			       uint32_t *rtn_total,
+			       uint32_t *rtn_count,
+			       const rt_band_selection *mask)
+{
+	uint32_t xmin = 0, ymin = 0, xmax, ymax;
 	rt_valuecount vcnts = NULL;
 	rt_pixtype pixtype = PT_END;
 	uint8_t *data = NULL;
@@ -2142,8 +2242,6 @@ rt_band_get_value_count(
 	double tmpd = 0;
 	uint32_t i = 0;
 
-	uint32_t x = 0;
-	uint32_t y = 0;
 	bool success;
 	double pxlval;
 	bool isnodata = false;
@@ -2165,6 +2263,8 @@ rt_band_get_value_count(
 	assert(NULL != band);
 	assert(NULL != rtn_count);
 
+	xmax = band->width;
+	ymax = band->height;
 	data = rt_band_get_data(band);
 	if (data == NULL) {
 		rterror("rt_band_get_summary_stats: Cannot get band data");
@@ -2260,8 +2360,10 @@ rt_band_get_value_count(
 		search_values_count = 0;
 	RASTER_DEBUGF(3, "search_values_count = %d", search_values_count);
 
-	/* entire band is nodata */
-	if (rt_band_get_isnodata_flag(band) != FALSE) {
+	/* A partial mask can select any number of pixels, even when every
+	 * source value is NoData. Only the unmasked case knows its area. */
+	if (!mask && rt_band_get_isnodata_flag(band) != FALSE)
+	{
 		if (exclude_nodata_value) {
 			rtwarn("All pixels of band have the NODATA value");
 			return NULL;
@@ -2306,8 +2408,25 @@ rt_band_get_value_count(
 		}
 	}
 
-	for (x = 0; x < band->width; x++) {
-		for (y = 0; y < band->height; y++) {
+	if (mask)
+		rt_stats_bounds(band, mask, &xmin, &xmax, &ymin, &ymax);
+	for (uint32_t x = xmin; x < xmax; x++)
+	{
+		for (uint32_t y = ymin; y < ymax; y++)
+		{
+			if (mask)
+			{
+				if (!rt_stats_mask_pixel(mask, x, y, &isnodata))
+				{
+					if (vcnts)
+						rtdealloc(vcnts);
+					*rtn_count = 0;
+					rterror("Cannot read statistics mask");
+					return NULL;
+				}
+				if (isnodata)
+					continue;
+			}
 			success = rt_band_get_pixel(band, x, y, &pxlval, &isnodata);
 
 			/* error getting value, continue */
@@ -2364,6 +2483,17 @@ rt_band_get_value_count(
 	elapsed = ((double) (stop - start)) / CLOCKS_PER_SEC;
 	RASTER_DEBUGF(3, "elapsed time = %0.4f", elapsed);
 #endif
+
+	/* No requested value has a defined fraction of an empty selection. */
+	if (mask && !total)
+	{
+		if (vcnts)
+			rtdealloc(vcnts);
+		if (rtn_total)
+			*rtn_total = 0;
+		*rtn_count = 0;
+		return NULL;
+	}
 
 	for (i = 0; i < vcnts_count; i++) {
 		vcnts[i].percent = (double) vcnts[i].count / total;

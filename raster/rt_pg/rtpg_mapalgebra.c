@@ -4410,6 +4410,66 @@ rtpg_clip_geom_2d(const GSERIALIZED *gser)
 	return geom2d;
 }
 
+/* Clip to the source footprint before rasterizing, including on skewed grids. */
+LWGEOM *
+rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser)
+{
+	LWGEOM *geom = rtpg_clip_geom_2d(gser);
+	LWGEOM *hull = NULL;
+	LWGEOM *intersection;
+
+	if (!rt_raster_get_convex_hull(raster, &hull))
+	{
+		lwgeom_free(geom);
+		elog(ERROR, "Could not get convex hull of raster");
+	}
+	intersection = lwgeom_intersection(hull, geom);
+	lwgeom_free(hull);
+	lwgeom_free(geom);
+	if (!intersection)
+		elog(ERROR, "Could not compute intersection of raster and geometry");
+	return intersection;
+}
+
+/* Share the exact GDAL selection rule between clipping and statistics. */
+rt_raster
+rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched)
+{
+	double gt[6];
+	char *options[] = {"ALL_TOUCHED=TRUE", NULL};
+	lwvarlena_t *wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
+	rt_raster mask;
+
+	rt_raster_get_geotransform_matrix(raster, gt);
+	mask = rt_raster_gdal_rasterize((unsigned char *)wkb->data,
+					LWSIZE_GET(wkb->size) - LWVARHDRSZ,
+					NULL,
+					0,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					&gt[1],
+					&gt[5],
+					NULL,
+					NULL,
+					&gt[0],
+					&gt[3],
+					&gt[2],
+					&gt[4],
+					touched ? options : NULL);
+	pfree(wkb);
+	if (!mask)
+		elog(ERROR, "Could not rasterize intersection geometry");
+	rt_raster_set_srid(mask, clamp_srid(rt_raster_get_srid(raster)));
+	if (rt_raster_is_empty(mask))
+		rt_raster_set_geotransform_matrix(mask, gt);
+	return mask;
+}
+
 /* Burn the visible part of the same integer line GDAL draws. The major
  * axis advances by one pixel and the minor coordinate rounds to nearest.
  * A half-step tie stays on the side nearer the original first endpoint.
@@ -5286,7 +5346,6 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 {
 	const int geom_arg = geom_array ? 1 : 2;
 	rt_pgraster *pgraster = NULL;
-	LWGEOM *rastgeom = NULL;
 	double gt[6] = {0};
 	int32_t srid = SRID_UNKNOWN;
 
@@ -5295,7 +5354,6 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 
 	GSERIALIZED *gser = NULL;
 	LWGEOM *geom = NULL;
-	lwvarlena_t *wkb = NULL;
 
 	ArrayType *array;
 	Oid etype;
@@ -5308,7 +5366,6 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 
 	int k = 0;
 	rtpg_clip_arg arg = NULL;
-	LWGEOM *tmpgeom = NULL;
 
 	rt_pixtype pixtype;
 	int hasnodata;
@@ -5324,10 +5381,6 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 	rt_band output_band = NULL;
 	double value;
 	bool isnodata;
-	/** Used to send to GDAL if ALL_TOUCHED rasterization is requested **/
-	char **options = NULL;
-	/** How many options we have currently.  Right now we'll have at most 1, but that could change in future **/
-	int options_len = 0;
 
 	POSTGIS_RT_DEBUG(3, "Starting...");
 
@@ -5410,34 +5463,12 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 			PG_FREE_IF_COPY(gser, 2);
 			PG_RETURN_NULL();
 		}
-		geom = rtpg_clip_geom_2d(gser);
-	}
 
-	if (!geom_array)
-	{
 		if (!PG_ARGISNULL(4) && !PG_GETARG_BOOL(4))
 			arg->extenttype = ET_FIRST;
 
-		/* get intersection geometry of input raster and input geometry */
-		if (!rt_raster_get_convex_hull(arg->raster, &rastgeom))
-		{
-			rtpg_clip_arg_destroy(arg);
-			PG_FREE_IF_COPY(pgraster, 0);
-			lwgeom_free(geom);
-			PG_FREE_IF_COPY(gser, 2);
-
-			elog(ERROR, "RASTER_clip: Could not get convex hull of raster");
-			PG_RETURN_NULL();
-		}
-
-		/* Deserialized point arrays may still reference the detoasted inputs. */
-		tmpgeom = lwgeom_intersection(rastgeom, geom);
-		lwgeom_free(rastgeom);
-		lwgeom_free(geom);
+		geom = rtpg_clip_intersection(arg->raster, gser);
 		PG_FREE_IF_COPY(gser, 2);
-		geom = tmpgeom;
-		if (!geom)
-			elog(ERROR, "RASTER_clip: Could not compute intersection of raster and geometry");
 	}
 
 	/* A cropped scalar clip with no intersection returns an empty raster. */
@@ -5639,50 +5670,8 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 
 	if (!geom_array)
 	{
-		wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
+		arg->mask = rtpg_clip_mask(arg->raster, geom, !PG_ARGISNULL(5) && PG_GETARG_BOOL(5));
 		lwgeom_free(geom);
-
-		/* we want to mark all pixels that are inside or touching the geometry - touched (5) */
-		if (!PG_ARGISNULL(5) && PG_GETARG_BOOL(5) == TRUE)
-		{
-			options_len = options_len + 1;
-			options = (char **)palloc(sizeof(char *) * options_len);
-			options[options_len - 1] = palloc(sizeof(char) * (strlen("ALL_TOUCHED=TRUE") + 1));
-			strcpy(options[options_len - 1], "ALL_TOUCHED=TRUE");
-		}
-
-		if (options_len)
-		{
-			options_len++;
-			options = (char **)repalloc(options, sizeof(char *) * options_len);
-			options[options_len - 1] = NULL;
-		}
-
-		/* rasterize geometry */
-		arg->mask = rt_raster_gdal_rasterize((unsigned char *)wkb->data,
-						     LWSIZE_GET(wkb->size) - LWVARHDRSZ,
-						     NULL,
-						     0,
-						     NULL,
-						     NULL,
-						     NULL,
-						     NULL,
-						     NULL,
-						     NULL,
-						     NULL,
-						     &(gt[1]),
-						     &(gt[5]),
-						     NULL,
-						     NULL,
-						     &(gt[0]),
-						     &(gt[3]),
-						     &(gt[2]),
-						     &(gt[4]),
-						     options);
-
-		if (options_len)
-			pfree(options);
-		pfree(wkb);
 	}
 
 	if (arg->mask == NULL)
@@ -5700,16 +5689,8 @@ raster_clip(PG_FUNCTION_ARGS, bool geom_array)
 		 * to an adjacent cell, even when the two transforms are identical. */
 		rtn = rt_raster_clone(arg->raster, 0);
 	}
-	else
-	{
-		/* Set SRID and preserve alignment when the scalar mask is empty. */
-		rt_raster_set_srid(arg->mask, srid);
-		if (rt_raster_is_empty(arg->mask))
-			rt_raster_set_geotransform_matrix(arg->mask, gt);
-
-		if (!rt_raster_from_two_rasters(arg->raster, arg->mask, arg->extenttype, &rtn, offset))
-			rtn = NULL;
-	}
+	else if (!rt_raster_from_two_rasters(arg->raster, arg->mask, arg->extenttype, &rtn, offset))
+		rtn = NULL;
 
 	if (!rtn)
 	{

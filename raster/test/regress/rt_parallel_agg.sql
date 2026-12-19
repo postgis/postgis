@@ -80,6 +80,8 @@ SELECT 'countagg_null_parameter_mismatch',
 CALL p_force_parallel_mode('off');
 SET max_parallel_workers_per_gather = 0;
 
+-- The mask selects -10 and id from the top row. Sample whole tiles across
+-- the table so several workers see them without rasterizing 20,000 masks.
 CREATE TEMP TABLE raster_parallel_agg_serial AS
 SELECT
 	ST_RasterExtent(ST_SetUpperLeft(rast, (id - 1) * 2, (id - 1) * 4)) AS grid_extent,
@@ -88,7 +90,11 @@ SELECT
 	ST_CountAgg(rast, TRUE) AS count_default_band,
 	ST_SummaryStatsAgg(rast, 1, TRUE, 1) AS stats_full,
 	ST_SummaryStatsAgg(rast, TRUE, 1) AS stats_default_band,
-	ST_SummaryStatsAgg(rast, 1, TRUE) AS stats_default_sample
+	ST_SummaryStatsAgg(rast, 1, TRUE) AS stats_default_sample,
+	ST_CountAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
+		FILTER (WHERE id % 100 = 0) AS masked_count,
+	ST_SummaryStatsAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
+		FILTER (WHERE id % 100 = 0) AS masked
 FROM raster_parallel_agg_test;
 
 CALL p_force_parallel_mode('on');
@@ -104,6 +110,11 @@ SELECT 'countagg_plan',
 SELECT 'summarystatsagg_plan',
 	qnodes('SELECT ST_SummaryStatsAgg(rast, 1, TRUE, 1) FROM raster_parallel_agg_test');
 
+SELECT 'masked_stats_plan',
+	qnodes('SELECT ST_CountAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE),
+		ST_SummaryStatsAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
+		FILTER (WHERE id % 100 = 0) FROM raster_parallel_agg_test');
+
 -- Different origins force each worker to track its own grid offsets.
 SELECT 'rasterextent_plan',
 	qnodes('SELECT ST_RasterExtent(ST_SetUpperLeft(rast, (id - 1) * 2, (id - 1) * 4))
@@ -117,7 +128,11 @@ WITH parallel_result AS (
 		ST_CountAgg(rast, TRUE) AS count_default_band,
 		ST_SummaryStatsAgg(rast, 1, TRUE, 1) AS stats_full,
 		ST_SummaryStatsAgg(rast, TRUE, 1) AS stats_default_band,
-		ST_SummaryStatsAgg(rast, 1, TRUE) AS stats_default_sample
+		ST_SummaryStatsAgg(rast, 1, TRUE) AS stats_default_sample,
+		ST_CountAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
+			FILTER (WHERE id % 100 = 0) AS masked_count,
+		ST_SummaryStatsAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
+			FILTER (WHERE id % 100 = 0) AS masked
 	FROM raster_parallel_agg_test
 )
 SELECT 'parallel_results',
@@ -132,7 +147,13 @@ SELECT 'parallel_results',
 	(p.stats_full).min = (s.stats_full).min,
 	(p.stats_full).max = (s.stats_full).max,
 	p.stats_default_band = p.stats_full,
-	p.stats_default_sample = p.stats_full
+	p.stats_default_sample = p.stats_full,
+	p.masked_count = 400 AND p.masked_count = s.masked_count,
+	(p.masked).count = 400 AND (p.masked).count = (s.masked).count,
+	(p.masked).sum = 2008000 AND (p.masked).sum = (s.masked).sum,
+	(p.masked).mean = (s.masked).mean,
+	abs((p.masked).stddev - (s.masked).stddev) < 1e-8,
+	(p.masked).min = -10 AND (p.masked).max = 20000
 FROM parallel_result p, raster_parallel_agg_serial s;
 
 -- Exercise partial states containing only NULL or NODATA rasters.

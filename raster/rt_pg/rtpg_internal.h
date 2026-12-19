@@ -69,4 +69,7 @@ void rtpg_assert_callback(const char *caller, Oid proc, Oid expected_return, int
 
 void rtpg_assert_neighborhood_size(const char *caller, int32_t distancex, int32_t distancey);
 
+LWGEOM *rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser);
+rt_raster rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched);
+
 #endif /* RTPG_INTERNAL_H_INCLUDED */
