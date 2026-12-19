@@ -311,6 +311,20 @@ async function main() {
     { filename: 'example-blocks.js' });
   const geometry = sandbox.window.POSTGIS_EXAMPLE_BLOCKS_TEST;
 
+  const languages = ['en', 'ru', 'pt-BR', 'zh-Hans'].map(hreflang => ({ hreflang }));
+  const preferred = (...tags) => geometry.preferredLanguage(languages, tags);
+  assert.strictEqual(preferred('ru-RU', 'en'), languages[1]);
+  assert.strictEqual(preferred('en-GB', 'ru'), languages[0]);
+  assert.strictEqual(preferred('unknown', 'pt'), languages[2]);
+  assert.strictEqual(preferred('zh-CN'), languages[3]);
+  assert.strictEqual(preferred('zh-Hant-TW', 'zh-TW'), null);
+  assert.strictEqual(preferred('zh-TW', 'zh', 'en-US'), languages[0]);
+  assert.strictEqual(preferred('zh-HK', 'zh', 'zh-Hans'), languages[3]);
+  const target = 'https://postgis.net/docs/manual-3.8/br/ST_Buffer.html';
+  assert.strictEqual(geometry.languagePath('/docs/ST_Buffer.html', 'en', target), './br/ST_Buffer.html');
+  assert.strictEqual(geometry.languagePath('/docs/manual-dev/en/ST_Buffer.html', 'en', target), '../br/ST_Buffer.html');
+  assert.strictEqual(geometry.languagePath('/html/postgis-en/ST_Buffer.html', 'en', target), target);
+
   const stackCode = { tagName: 'DIV', textContent: 'code', children: [] };
   const stackOutput = { tagName: 'DIV', textContent: 'output', children: [], previousElementSibling: stackCode };
   const emptyStackParagraph = {

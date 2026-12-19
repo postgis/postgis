@@ -39,19 +39,13 @@ div.navfooter {
 
 /* Phone width */
 @media (max-width: 40em) {
-    html {
-        font-size: 14pt;
-    }
     body {
-        padding: 0em 3em 0em 3em;
+        padding: 0 1rem;
+        overflow-wrap: anywhere;
     }
-    div.navheader {
-        margin: 0em -3em 0em -3em;
-        padding: 2em 3em 2em 3em;
-    }
-    div.navfooter {
-        margin: 0em -3em 0em -3em;
-        padding: 2em 3em 2em 3em;
+    div.navheader, div.navfooter {
+        margin: 0 -1rem;
+        padding: 1.25rem 1rem;
     }
 }
 
@@ -75,6 +69,70 @@ div.navfooter a {
 }
 div.navfooter a:hover {
     color: #e9cb2b;
+}
+
+.manual-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+    padding: .6rem 0;
+    border-bottom: 1px solid #d4dfe8;
+    color: #345;
+    font-size: .9rem;
+}
+.manual-nav details {
+    position: relative;
+}
+.manual-nav summary {
+    cursor: pointer;
+    font-weight: bold;
+    padding: .4rem 0;
+}
+.manual-nav details > div {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    width: min(33rem, 100vw - 12rem);
+    max-height: 55vh;
+    overflow: auto;
+    padding: .5rem;
+    background: white;
+    border: 1px solid #c4d2de;
+    border-radius: .4rem;
+    box-shadow: 0 .4rem 1rem #2342;
+}
+.manual-nav a {
+    color: #285a82;
+    padding: .4rem 0;
+}
+.manual-nav details a, .manual-nav .manual-suggestion {
+    padding: .5rem;
+    border-radius: .25rem;
+}
+.manual-nav .manual-suggestion, .manual-nav a[aria-current] {
+    background: #e5f3f6;
+    font-weight: bold;
+}
+.manual-nav .manual-suggestion::after {
+    content: " →";
+}
+.manual-nav a:hover, .manual-nav summary:hover {
+    color: #123d60;
+    text-decoration: underline;
+}
+.manual-translate {
+    margin-left: auto;
+}
+@media (max-width: 40em) {
+    .manual-nav details > div {
+        width: calc(100vw - 2rem);
+        box-sizing: border-box;
+    }
+    .manual-translate {
+        margin-left: 0;
+    }
 }
 
 div.refnamediv {
@@ -693,6 +751,9 @@ table.postgis-example-grid td {
 }
 
 @media print {
+    .manual-nav {
+        display: none;
+    }
     p:not([class]):has(+ .postgis-example-code) {
         background: #fff;
         border-color: #000;

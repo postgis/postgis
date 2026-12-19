@@ -1585,10 +1585,75 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Manual navigation
+  // ---------------------------------------------------------------------------
+
+  function preferredLanguage(links, languages) {
+    var traditional = false;
+    for (var i = 0; i < languages.length; i += 1) {
+      var tag = languages[i].toLowerCase();
+      // The only Chinese translation is Simplified Chinese.
+      if (/^zh-(hant|tw|hk|mo)\b/.test(tag)) {
+        traditional = true;
+        continue;
+      }
+      // Some browsers insert the bare language after its regional tag.
+      if (traditional && tag === 'zh') continue;
+      for (var j = 0; j < links.length; j += 1) {
+        if (links[j].hreflang.split('-')[0] === tag.split('-')[0]) return links[j];
+      }
+    }
+    return null;
+  }
+
+  function languagePath(pathname, current, target) {
+    // The download includes English chunks but only single-file translations.
+    // Keep the versioned online links in the archive and on local copies.
+    var directory = pathname.split('/').slice(-2)[0];
+    if (directory === 'postgis-' + current) return target;
+    var page = target.split('/').slice(-2).join('/');
+    return (directory === current ? '../' : './') + page;
+  }
+
+  function setupManualNavigation() {
+    var nav = document.querySelector('.manual-nav');
+    if (!nav) return;
+    var menu = nav.querySelector('details');
+    var links = Array.from(menu.querySelectorAll('a[hreflang]'));
+    var preferred = preferredLanguage(links, navigator.languages || [navigator.language]);
+    if (preferred && !preferred.hasAttribute('aria-current')) {
+      var suggestion = preferred.cloneNode(true);
+      suggestion.className = 'manual-suggestion';
+      menu.after(suggestion);
+      links.push(suggestion);
+    }
+    if (window.location.protocol !== 'file:') {
+      links.forEach(function (link) {
+        link.href = languagePath(window.location.pathname, nav.dataset.directory, link.href);
+      });
+    }
+    function keepSection() {
+      links.forEach(function (link) { link.hash = window.location.hash; });
+    }
+    keepSection();
+    window.addEventListener('hashchange', keepSection);
+    document.addEventListener('click', function (event) {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Bootstrapping
   // ---------------------------------------------------------------------------
 
   function highlightWhenReady() {
+    setupManualNavigation();
     var controls = document.querySelectorAll('.postgis-output-representation');
     for (var i = 0; i < controls.length; i += 1) {
       controls[i].value = 'text';
@@ -1627,6 +1692,8 @@
   window.addEventListener('resize', handleResize);
 
   window.POSTGIS_EXAMPLE_BLOCKS_TEST = {
+    preferredLanguage: preferredLanguage,
+    languagePath: languagePath,
     scanGeometryCandidates: scanGeometryCandidates,
     wrapLiteralRange: wrapLiteralRange,
     setOutputTextCollapsed: setOutputTextCollapsed,
