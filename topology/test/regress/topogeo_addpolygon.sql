@@ -404,6 +404,8 @@ SELECT topology.TopoGeo_AddPolygon('t2993', 'SRID=4326;POLYGON((2 2,6 2,6 6,2 6,
 SELECT 't2993.split', count(*) = 2 AND count(DISTINCT edge_id) = 2
        AND bool_and(old_face = :outer_face AND new_face = :inner_face AND both_sides AND same_geom)
 FROM t2993_updates WHERE edge_id IN (:edge_a, :edge_b);
+SELECT 't2993.boundary_zero_updates', count(*) = 0
+FROM t2993_updates WHERE edge_id NOT IN (:edge_a, :edge_b);
 SELECT 't2993.neighbor_untouched', count(*) = 0
 FROM t2993_updates WHERE edge_id = :neighbor;
 
@@ -417,4 +419,37 @@ SELECT 't2993.merge', count(*) = 3 AND count(DISTINCT edge_id) = 3
                     AND new_face = :merged_face AND both_sides AND same_geom)
 FROM t2993_updates WHERE edge_id IN (:edge_a, :edge_b, :neighbor);
 SELECT 't2993.valid_after_merge', NOT EXISTS (SELECT FROM topology.ValidateTopology('t2993'));
+
+-- CW island inside merged_face must keep merged_face on the outer shell (0 outer-edge updates).
+TRUNCATE t2993_updates;
+SELECT topology.TopoGeo_AddPolygon('t2993', 'SRID=4326;POLYGON((0.5 0.5,0.5 1.5,1.5 1.5,1.5 0.5,0.5 0.5))') AS cw_island_face \gset
+SELECT 't2993.cw_island_outer_untouched', count(*) = 0
+FROM t2993_updates;
+SELECT 't2993.cw_island_kept_outer_face', :cw_island_face <> :merged_face
+       AND ST_Area(topology.ST_GetFaceGeometry('t2993', :merged_face)) > 50;
+
+-- Disjoint polygon creates 0 edge_data updates and 1 node update (no duplicate update).
+CREATE TEMP TABLE t2993_node_updates (node_id bigint);
+CREATE FUNCTION pg_temp.capture_t2993_node_update() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO t2993_node_updates VALUES (NEW.node_id);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER capture_t2993_node_update AFTER UPDATE ON t2993.node
+FOR EACH ROW EXECUTE FUNCTION pg_temp.capture_t2993_node_update();
+TRUNCATE t2993_updates;
+SELECT topology.TopoGeo_AddPolygon('t2993', 'SRID=4326;POLYGON((20 0,25 0,25 5,20 5,20 0))') AS disjoint_face \gset
+SELECT 't2993.disjoint_edge_updates', count(*) = 0 FROM t2993_updates;
+SELECT 't2993.disjoint_node_updates', count(*) = 1 FROM t2993_node_updates;
+
+-- Connected split across outer boundary updates prev_right once (combined link+face),
+-- prev_left once (link), and the new split chord edge 0 times.
+SELECT NULL FROM topology.TopoGeo_AddPoint('t2993', 'SRID=4326;POINT(22 0)');
+SELECT NULL FROM topology.TopoGeo_AddPoint('t2993', 'SRID=4326;POINT(22 5)');
+TRUNCATE t2993_updates;
+SELECT topology.TopoGeo_AddLineString('t2993', 'SRID=4326;LINESTRING(22 0, 22 5)') AS split_chord \gset
+SELECT 't2993.connected_split_updates', count(*) = 2 AND count(DISTINCT edge_id) = 2
+       AND count(*) FILTER (WHERE edge_id = :split_chord) = 0
+FROM t2993_updates;
+SELECT 't2993.valid_end', NOT EXISTS (SELECT FROM topology.ValidateTopology('t2993'));
 SELECT 't2993.end', topology.DropTopology('t2993');

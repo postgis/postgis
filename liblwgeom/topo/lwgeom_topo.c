@@ -913,6 +913,10 @@ lwt_FreeBackendIface(LWT_BE_IFACE *iface)
 	CHECKCB((to)->be_iface, method); \
 	return (to)->be_iface->cb->method((to)->be_topo, a1, a2, a3, a4, a5, a6)
 
+#define CBT8(to, method, a1, a2, a3, a4, a5, a6, a7, a8) \
+	CHECKCB((to)->be_iface, method); \
+	return (to)->be_iface->cb->method((to)->be_topo, a1, a2, a3, a4, a5, a6, a7, a8)
+
 const char *
 lwt_be_lastErrorMessage(const LWT_BE_IFACE *be)
 {
@@ -1177,6 +1181,33 @@ lwt_be_getShorterRingEdges(LWT_TOPOLOGY *topo,
 			   LWT_ELEMID **out_other_edges)
 {
 	CBT4(topo, getShorterRingEdges, edge, numedges, out_sedge, out_other_edges);
+}
+
+static int
+lwt_be_hasGetShorterSplitRingEdges(const LWT_TOPOLOGY *topo)
+{ return topo->be_iface && topo->be_iface->cb && topo->be_iface->cb->getShorterSplitRingEdges != NULL; }
+
+static LWT_ELEMID *
+lwt_be_getShorterSplitRingEdges(LWT_TOPOLOGY *topo,
+				LWT_ELEMID new_edge_id,
+				LWT_ELEMID pos_start,
+				LWT_ELEMID pos_end,
+				LWT_ELEMID neg_start,
+				LWT_ELEMID neg_end,
+				uint64_t *numedges,
+				LWT_ELEMID *out_sedge,
+				LWT_ELEMID **out_other_edges)
+{
+	CBT8(topo,
+	     getShorterSplitRingEdges,
+	     new_edge_id,
+	     pos_start,
+	     pos_end,
+	     neg_start,
+	     neg_end,
+	     numedges,
+	     out_sedge,
+	     out_other_edges);
 }
 
 LWT_ELEMID
@@ -4511,6 +4542,23 @@ int
 lwt_IsTopoRingCCW(const POINTARRAY *pa)
 { return _lwt_TopoRingOrientation(pa) > 0; }
 
+static void
+_lwt_release_ring_edges(LWT_ISO_EDGE *ring_edges, uint64_t numedges, LWT_ELEMID unowned_edge_id)
+{
+	if (unowned_edge_id > 0)
+	{
+		for (uint64_t i = 0; i < numedges; ++i)
+		{
+			if (ring_edges[i].edge_id == unowned_edge_id)
+			{
+				ring_edges[i].geom = NULL;
+				break;
+			}
+		}
+	}
+	_lwt_release_edges(ring_edges, numedges);
+}
+
 /*
  * @param isccw will be set to 1 if the ring is CounterClockwise, 0 otherwise
  * @param ringbox if not null will be set to the bounding box of the ring
@@ -4522,12 +4570,16 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 			 uint64_t num_signed_edge_ids,
 			 LWT_ELEMID replace_edge_id,
 			 LWLINE *replace_edge,
+			 bool replace_is_new,
 			 int *isccw,
 			 GBOX *ringbox)
 {
 	LWT_ELEMID *edge_ids;
 	uint64_t numedges, i;
-	LWT_ISO_EDGE *ring_edges;
+	LWT_ISO_EDGE *ring_edges = NULL;
+	LWT_ISO_EDGE stack_edge;
+	bool saw_replaced = false;
+	bool stack_only = false;
 	POINTARRAY *full_ring_pa = NULL;
 
 	/* Construct a polygon using edges of the ring */
@@ -4536,19 +4588,63 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 	for (i = 0; i < num_signed_edge_ids; ++i)
 		edge_ids[i] = llabs(signed_edge_ids[i]);
 	_lwt_sort_unique_elemids(edge_ids, &numedges);
-	i = numedges;
-	ring_edges = lwt_be_getEdgeById(topo, edge_ids, &i, LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM);
-	lwfree(edge_ids);
-	if (i == UINT64_MAX)
+
+	if (replace_is_new && replace_edge_id > 0 && replace_edge)
 	{
-		PGTOPO_BE_ERROR();
-		return NULL;
+		uint64_t w = 0;
+		for (i = 0; i < numedges; ++i)
+		{
+			if (edge_ids[i] == replace_edge_id)
+				saw_replaced = true;
+			else
+				edge_ids[w++] = edge_ids[i];
+		}
+		numedges = w;
 	}
-	else if (i != numedges)
+
+	if (numedges > 0)
 	{
-		_lwt_release_edges(ring_edges, i);
-		lwerror("Unexpected error: %" LWTFMT_ELEMID " edges found when expecting %" PRIu64, i, numedges);
-		return NULL;
+		i = numedges;
+		ring_edges = lwt_be_getEdgeById(topo, edge_ids, &i, LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM);
+		lwfree(edge_ids);
+		if (i == UINT64_MAX)
+		{
+			PGTOPO_BE_ERROR();
+			return NULL;
+		}
+		else if (i != numedges)
+		{
+			_lwt_release_edges(ring_edges, i);
+			lwerror(
+			    "Unexpected error: %" LWTFMT_ELEMID " edges found when expecting %" PRIu64, i, numedges);
+			return NULL;
+		}
+		if (saw_replaced)
+		{
+			LWT_ISO_EDGE *merged = lwalloc(sizeof(LWT_ISO_EDGE) * (numedges + 1));
+			memcpy(merged, ring_edges, sizeof(LWT_ISO_EDGE) * numedges);
+			lwfree(ring_edges);
+			memset(&merged[numedges], 0, sizeof(LWT_ISO_EDGE));
+			merged[numedges].edge_id = replace_edge_id;
+			merged[numedges].geom = replace_edge;
+			ring_edges = merged;
+			numedges++;
+		}
+	}
+	else
+	{
+		lwfree(edge_ids);
+		if (!saw_replaced)
+		{
+			lwerror("Unexpected error: empty ring edge list");
+			return NULL;
+		}
+		memset(&stack_edge, 0, sizeof(stack_edge));
+		stack_edge.edge_id = replace_edge_id;
+		stack_edge.geom = replace_edge;
+		ring_edges = &stack_edge;
+		numedges = 1;
+		stack_only = true;
 	}
 
 	/* Compute BBOX */
@@ -4562,7 +4658,9 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 						   : ring_edges[i].geom->points;
 			if (LW_SUCCESS != ptarray_calculate_gbox_cartesian(pa, &edgebox))
 			{
-				_lwt_release_edges(ring_edges, numedges);
+				if (!stack_only)
+					_lwt_release_ring_edges(
+					    ring_edges, numedges, replace_is_new ? replace_edge_id : 0);
 				lwerror("Could not calculate bounding box of edge %" LWTFMT_ELEMID,
 					ring_edges[i].edge_id);
 				return NULL;
@@ -4577,11 +4675,12 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 	/* Build the ring using the already fetched edges. Sorting lets the shared
 	 * point-array builder find each edge without another backend query.
 	 */
-	qsort(ring_edges, numedges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
+	if (numedges > 1)
+		qsort(ring_edges, numedges, sizeof(LWT_ISO_EDGE), _lwt_compare_edge_id);
 	LWT_ISO_EDGE *replaced_slot = NULL;
 	LWLINE *orig_replaced_geom = NULL;
 	int ring_isccw = 0;
-	if (replace_edge)
+	if (replace_edge && !replace_is_new)
 	{
 		replaced_slot = (LWT_ISO_EDGE *)_lwt_find_edge_by_id(ring_edges, numedges, replace_edge_id);
 		if (replaced_slot)
@@ -4594,7 +4693,8 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 	full_ring_pa = _lwt_make_ring_pointarray(&ring, ring_edges, numedges, &ring_isccw);
 	if (replaced_slot)
 		replaced_slot->geom = orig_replaced_geom;
-	_lwt_release_edges(ring_edges, numedges);
+	if (!stack_only)
+		_lwt_release_ring_edges(ring_edges, numedges, replace_is_new ? replace_edge_id : 0);
 	if (!full_ring_pa)
 	{
 		lwerror("Corrupted topology: ring of edge %" LWTFMT_ELEMID " could not be assembled",
@@ -4608,14 +4708,17 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 }
 
 static LWPOLY *
-_lwt_MakeRingShell(LWT_TOPOLOGY *topo,
-		   LWT_ELEMID *signed_edge_ids,
-		   uint64_t num_signed_edge_ids,
-		   int *isccw,
-		   GBOX *ringbox)
+_lwt_MakeRingShellWithEdge(LWT_TOPOLOGY *topo,
+			   LWT_ELEMID *signed_edge_ids,
+			   uint64_t num_signed_edge_ids,
+			   LWT_ELEMID replace_edge_id,
+			   LWLINE *replace_edge,
+			   bool replace_is_new,
+			   int *isccw,
+			   GBOX *ringbox)
 {
-	POINTARRAY *full_ring_pa =
-	    _lwt_BuildRingPointArray(topo, signed_edge_ids, num_signed_edge_ids, 0, NULL, isccw, ringbox);
+	POINTARRAY *full_ring_pa = _lwt_BuildRingPointArray(
+	    topo, signed_edge_ids, num_signed_edge_ids, replace_edge_id, replace_edge, replace_is_new, isccw, ringbox);
 	if (!full_ring_pa)
 	{
 		return NULL;
@@ -4645,8 +4748,8 @@ _lwt_RingWindingWithReplacement(LWT_TOPOLOGY *topo,
 				uint64_t num_signed_edge_ids,
 				int *isccw)
 {
-	POINTARRAY *full_ring_pa =
-	    _lwt_BuildRingPointArray(topo, signed_edge_ids, num_signed_edge_ids, replace_edge_id, replace_edge, isccw, NULL);
+	POINTARRAY *full_ring_pa = _lwt_BuildRingPointArray(
+	    topo, signed_edge_ids, num_signed_edge_ids, replace_edge_id, replace_edge, false, isccw, NULL);
 	if (!full_ring_pa)
 		return -1;
 
@@ -4859,28 +4962,63 @@ _lwt_RingEdgeIndexFree(LWT_RING_EDGE_INDEX *idx)
 	idx->capacity = 0;
 }
 
+typedef struct {
+	LWT_ELEMID newface_id;
+	GBOX newface_mbr;
+	bool has_newface_mbr;
+	LWPOLY *shell;
+	LWT_ELEMID *active_edges;
+	uint64_t num_active_edges;
+	LWT_ELEMID used_sedge;
+	int newface_outside;
+	int skip_other_mbr;
+} LWT_PreparedFaceSplit;
+
+typedef struct {
+	LWT_ELEMID edge_id;
+	int fields;
+	LWT_ELEMID next_left;
+	LWT_ELEMID next_right;
+	LWT_ELEMID face_left;
+	LWT_ELEMID face_right;
+} LWT_PendingEdgeUpdate;
+
+static void
+_lwt_PreparedFaceSplitFree(LWT_PreparedFaceSplit *prep)
+{
+	if (prep && prep->shell)
+	{
+		lwpoly_free(prep->shell);
+		prep->shell = NULL;
+	}
+}
+
 /*
- * Add a split face using a pre-walked ring (and optional equal-length
- * opposite ring for tie-breaking toward CCW).
- * Caller retains ownership of signed_edge_ids and alt_signed_edge_ids.
+ * Prepare a split face using a pre-walked ring (and optional equal-length
+ * opposite ring for tie-breaking toward CCW), inserting the new face
+ * record without yet updating edges or isolated nodes.
  */
 static LWT_ELEMID
-_lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
-			  LWT_ELEMID sedge,
-			  LWT_ELEMID face,
-			  int mbr_only,
-			  LWT_ELEMID *signed_edge_ids,
-			  uint64_t num_signed_edge_ids,
-			  LWT_ELEMID *alt_signed_edge_ids,
-			  LWT_ELEMID *out_used_sedge,
-			  int *skip_other_mbr)
+_lwt_PrepareFaceSplitWithRing(LWT_TOPOLOGY *topo,
+			      LWT_ELEMID sedge,
+			      LWT_ELEMID face,
+			      int mbr_only,
+			      bool prefer_ccw,
+			      LWT_ELEMID *signed_edge_ids,
+			      uint64_t num_signed_edge_ids,
+			      LWT_ELEMID *alt_signed_edge_ids,
+			      LWT_ELEMID replace_edge_id,
+			      LWLINE *replace_edge,
+			      bool replace_is_new,
+			      LWT_ELEMID *out_used_sedge,
+			      int *skip_other_mbr,
+			      LWT_PreparedFaceSplit *prep)
 {
-	uint64_t numfaceedges, i;
-	int newface_outside;
-	LWT_ISO_EDGE *edges;
+	uint64_t i;
 	LWT_ELEMID *active_edges = signed_edge_ids;
 	LWT_ELEMID active_sedge = sedge;
 
+	memset(prep, 0, sizeof(*prep));
 	if (skip_other_mbr)
 		*skip_other_mbr = 0;
 	if (out_used_sedge)
@@ -4907,7 +5045,8 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	 */
 	int isccw = 0;
 	GBOX ringbox;
-	LWPOLY *shell = _lwt_MakeRingShell(topo, active_edges, num_signed_edge_ids, &isccw, &ringbox);
+	LWPOLY *shell = _lwt_MakeRingShellWithEdge(
+	    topo, active_edges, num_signed_edge_ids, replace_edge_id, replace_edge, replace_is_new, &isccw, &ringbox);
 	if (!shell)
 	{
 		/* ring_edges should be NULL */
@@ -4916,15 +5055,21 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	}
 	LWDEBUGF(1, "Ring of edge %" LWTFMT_ELEMID " is %sclockwise", active_sedge, isccw ? "counter" : "");
 
-	/* If both sides of a universe split have equal ring length and this side is
-	 * CW, switch to the opposite CCW side before creating any face.
+	/* If both sides of a split have equal ring length and this side is CW,
+	 * switch to the opposite CCW side when requested (universe or shorter-ring mode).
 	 */
-	if (!mbr_only && face == 0 && !isccw && alt_signed_edge_ids)
+	if (!mbr_only && (face == 0 || prefer_ccw) && !isccw && alt_signed_edge_ids)
 	{
 		int alt_isccw = 0;
 		GBOX alt_ringbox;
-		LWPOLY *alt_shell =
-		    _lwt_MakeRingShell(topo, alt_signed_edge_ids, num_signed_edge_ids, &alt_isccw, &alt_ringbox);
+		LWPOLY *alt_shell = _lwt_MakeRingShellWithEdge(topo,
+							       alt_signed_edge_ids,
+							       num_signed_edge_ids,
+							       replace_edge_id,
+							       replace_edge,
+							       replace_is_new,
+							       &alt_isccw,
+							       &alt_ringbox);
 		if (!alt_shell)
 		{
 			lwpoly_free(shell);
@@ -4949,7 +5094,6 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	}
 
 	const GBOX *shellbox = &ringbox;
-	const POINTARRAY *pa = shell->rings[0];
 
 	if (face == 0)
 	{
@@ -4971,23 +5115,21 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	{
 		if (isccw)
 		{
+			LWT_ISO_FACE updface;
+			updface.face_id = face;
+			updface.mbr = (GBOX *)shellbox; /* const cast, we won't free it, later */
+			int ret = lwt_be_updateFacesById(topo, &updface, 1);
+			if (ret == -1)
 			{
-				LWT_ISO_FACE updface;
-				updface.face_id = face;
-				updface.mbr = (GBOX *)shellbox; /* const cast, we won't free it, later */
-				int ret = lwt_be_updateFacesById(topo, &updface, 1);
-				if (ret == -1)
-				{
-					lwpoly_free(shell); /* NOTE: owns shellbox above */
-					PGTOPO_BE_ERROR();
-					return -2;
-				}
-				if (ret != 1)
-				{
-					lwpoly_free(shell); /* NOTE: owns shellbox above */
-					lwerror("Unexpected error: %d faces found when expecting 1", ret);
-					return -2;
-				}
+				lwpoly_free(shell); /* NOTE: owns shellbox above */
+				PGTOPO_BE_ERROR();
+				return -2;
+			}
+			if (ret != 1)
+			{
+				lwpoly_free(shell); /* NOTE: owns shellbox above */
+				lwerror("Unexpected error: %d faces found when expecting 1", ret);
+				return -2;
 			}
 		}
 		lwpoly_free(shell); /* NOTE: owns shellbox above */
@@ -5004,8 +5146,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 		 * oldface->mbr so the remaining ring's mbr_only walk can be skipped.
 		 */
 		uint64_t nfaces = 1;
-		oldface = lwt_be_getFaceById(
-		    topo, &face, &nfaces, !isccw ? LWT_COL_FACE_ALL : LWT_COL_FACE_MBR);
+		oldface = lwt_be_getFaceById(topo, &face, &nfaces, !isccw ? LWT_COL_FACE_ALL : LWT_COL_FACE_MBR);
 		if (nfaces == UINT64_MAX)
 		{
 			lwpoly_free(shell); /* NOTE: owns shellbox */
@@ -5029,6 +5170,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 			    ringbox.ymin > oldface->mbr->ymin && ringbox.ymax < oldface->mbr->ymax)
 			{
 				*skip_other_mbr = 1;
+				prep->skip_other_mbr = 1;
 			}
 			_lwt_release_faces(oldface, 1);
 			oldface = NULL;
@@ -5064,31 +5206,50 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 		_lwt_release_faces(oldface, 1);
 	}
 
-	/* Update side location of new face edges */
-
-	/* We want the new face to be on the left, if possible */
+	prep->newface_mbr = ringbox;
 	if (face != 0 && !isccw)
-	{ /* ring is clockwise in a real face */
-		/* face shrunk, must update all non-contained edges and nodes */
+	{
 		LWDEBUG(1, "New face is on the outside of the ring, updating rings in former shell");
-		newface_outside = 1;
-		/* newface is outside */
+		prep->newface_outside = 1;
+		prep->has_newface_mbr = false;
 	}
 	else
 	{
 		LWDEBUG(1, "New face is on the inside of the ring, updating forward edges in new ring");
-		newface_outside = 0;
-		/* newface is inside */
+		prep->newface_outside = 0;
+		prep->has_newface_mbr = true;
 	}
+
+	prep->newface_id = newface.face_id;
+	prep->shell = shell;
+	prep->active_edges = active_edges;
+	prep->num_active_edges = num_signed_edge_ids;
+	prep->used_sedge = active_sedge;
+	return newface.face_id;
+}
+
+static int
+_lwt_ApplyFaceSplitToFacePrimitives(LWT_TOPOLOGY *topo,
+				    LWT_ELEMID face,
+				    LWT_PreparedFaceSplit *prep,
+				    LWT_ELEMID skip_edge_id,
+				    LWT_PendingEdgeUpdate *pending,
+				    int num_pending)
+{
+	uint64_t numfaceedges, i;
+	LWT_ISO_EDGE *edges;
+	const GBOX *shellbox = &prep->newface_mbr;
+	const GBOX *facebox = prep->has_newface_mbr ? &prep->newface_mbr : NULL;
+	const POINTARRAY *pa = prep->shell->rings[0];
 
 	/* Update edges bounding the old face */
 	/* (1) fetch all edges where left_face or right_face is = oldface */
 	int fields = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT | LWT_COL_EDGE_GEOM;
 	numfaceedges = 1;
-	edges = lwt_be_getEdgeByFace(topo, &face, &numfaceedges, fields, newface.mbr);
+	edges = lwt_be_getEdgeByFace(topo, &face, &numfaceedges, fields, facebox);
 	if (numfaceedges == UINT64_MAX)
 	{
-		lwpoly_free(shell);
+		_lwt_PreparedFaceSplitFree(prep);
 		PGTOPO_BE_ERROR();
 		return -2;
 	}
@@ -5101,7 +5262,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	{
 		LWT_RING_EDGE_INDEX ring_index;
 
-		_lwt_RingEdgeIndexInit(&ring_index, active_edges, num_signed_edge_ids);
+		_lwt_RingEdgeIndexInit(&ring_index, prep->active_edges, prep->num_active_edges);
 		/* A dangling edge can be traversed in both directions by the ring.
 		 * Record which sides move, then write each edge only once. */
 		uint8_t *sides = lwalloc0(numfaceedges * sizeof(*sides));
@@ -5114,64 +5275,93 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 			int contains;
 			POINT2D ep;
 
+			if (skip_edge_id > 0 && e->edge_id == skip_edge_id)
+				continue;
+
 			/* On the boundary, the direction of traversal determines the side. */
 			ring_mask = _lwt_RingEdgeIndexLookup(&ring_index, e->edge_id);
 			if (ring_mask)
 			{
 				sides[i] = ring_mask;
-				continue;
-			}
-
-			/* Check if the edge is inside the new face */
-
-			if (!getPoint2d_p(e->geom->points, 0, &ep))
-			{
-				LWT_ELEMID edge_id = e->edge_id;
-				_lwt_RingEdgeIndexFree(&ring_index);
-				lwpoly_free(shell);
-				lwfree(sides);
-				_lwt_release_edges(edges, numfaceedges);
-				lwerror("Edge %" LWTFMT_ELEMID " is empty", edge_id);
-				return -2;
-			}
-
-			contains = gbox_contains_point2d(shellbox, &ep) == LW_TRUE ? LW_INSIDE : LW_OUTSIDE;
-			contains = contains == LW_INSIDE ? _lwt_ptarray_contains_point_robust(pa, &ep, true) : contains;
-
-			LWDEBUGF(1,
-				 "Edge %" LWTFMT_ELEMID " first point %s new ring",
-				 e->edge_id,
-				 (contains == LW_INSIDE    ? "inside"
-				  : contains == LW_OUTSIDE ? "outside"
-							   : "on boundary of"));
-
-			/* (2.2) skip edges (NOT, if newface_outside) contained in ring */
-			if (newface_outside)
-			{
-				if (contains != LW_OUTSIDE)
-				{
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " not outside of the new ring, not updating it",
-						 e->edge_id);
-					continue;
-				}
 			}
 			else
 			{
-				if (contains != LW_INSIDE)
+				/* Check if the edge is inside the new face */
+				if (!getPoint2d_p(e->geom->points, 0, &ep))
 				{
-					LWDEBUGF(1,
-						 "Edge %" LWTFMT_ELEMID " not inside the new ring, not updating it",
-						 e->edge_id);
-					continue;
+					LWT_ELEMID edge_id = e->edge_id;
+					_lwt_RingEdgeIndexFree(&ring_index);
+					_lwt_PreparedFaceSplitFree(prep);
+					lwfree(sides);
+					_lwt_release_edges(edges, numfaceedges);
+					lwerror("Edge %" LWTFMT_ELEMID " is empty", edge_id);
+					return -2;
 				}
+
+				contains = gbox_contains_point2d(shellbox, &ep) == LW_TRUE ? LW_INSIDE : LW_OUTSIDE;
+				contains = contains == LW_INSIDE ? _lwt_ptarray_contains_point_robust(pa, &ep, true)
+								 : contains;
+
+				LWDEBUGF(1,
+					 "Edge %" LWTFMT_ELEMID " first point %s new ring",
+					 e->edge_id,
+					 (contains == LW_INSIDE    ? "inside"
+					  : contains == LW_OUTSIDE ? "outside"
+								   : "on boundary of"));
+
+				/* (2.2) skip edges (NOT, if newface_outside) contained in ring */
+				if (prep->newface_outside)
+				{
+					if (contains != LW_OUTSIDE)
+					{
+						LWDEBUGF(1,
+							 "Edge %" LWTFMT_ELEMID
+							 " not outside of the new ring, not updating it",
+							 e->edge_id);
+						continue;
+					}
+				}
+				else
+				{
+					if (contains != LW_INSIDE)
+					{
+						LWDEBUGF(1,
+							 "Edge %" LWTFMT_ELEMID
+							 " not inside the new ring, not updating it",
+							 e->edge_id);
+						continue;
+					}
+				}
+
+				/* Off the ring, replace only references to the face being split. */
+				if (e->face_left == face)
+					sides[i] |= LWT_RING_EDGE_FWD;
+				if (e->face_right == face)
+					sides[i] |= LWT_RING_EDGE_BWD;
 			}
 
-			/* Off the ring, replace only references to the face being split. */
-			if (e->face_left == face)
-				sides[i] |= LWT_RING_EDGE_FWD;
-			if (e->face_right == face)
-				sides[i] |= LWT_RING_EDGE_BWD;
+			if (sides[i] && pending)
+			{
+				for (int k = 0; k < num_pending; ++k)
+				{
+					if (pending[k].edge_id != e->edge_id)
+						continue;
+					if ((sides[i] & LWT_RING_EDGE_FWD) &&
+					    !(pending[k].fields & LWT_COL_EDGE_FACE_LEFT))
+					{
+						pending[k].fields |= LWT_COL_EDGE_FACE_LEFT;
+						pending[k].face_left = prep->newface_id;
+					}
+					if ((sides[i] & LWT_RING_EDGE_BWD) &&
+					    !(pending[k].fields & LWT_COL_EDGE_FACE_RIGHT))
+					{
+						pending[k].fields |= LWT_COL_EDGE_FACE_RIGHT;
+						pending[k].face_right = prep->newface_id;
+					}
+					sides[i] = 0;
+					break;
+				}
+			}
 		}
 
 		_lwt_RingEdgeIndexFree(&ring_index);
@@ -5193,15 +5383,15 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 				if (sides[i] != mask)
 					continue;
 				updates[count].edge_id = edges[i].edge_id;
-				updates[count].face_left = updates[count].face_right = newface.face_id;
+				updates[count].face_left = updates[count].face_right = prep->newface_id;
 				++count;
 			}
 			if (!count)
 				continue;
-			ret = lwt_be_updateEdgesById(topo, updates, count, update_fields);
+			int ret = lwt_be_updateEdgesById(topo, updates, count, update_fields);
 			if (ret != count)
 			{
-				lwpoly_free(shell);
+				_lwt_PreparedFaceSplitFree(prep);
 				lwfree(sides);
 				lwfree(updates);
 				_lwt_release_edges(edges, numfaceedges);
@@ -5220,10 +5410,10 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 	/* Update isolated nodes which are now in new face */
 	uint64_t numisonodes = 1;
 	fields = LWT_COL_NODE_NODE_ID | LWT_COL_NODE_GEOM;
-	LWT_ISO_NODE *nodes = lwt_be_getNodeByFace(topo, &face, &numisonodes, fields, newface.mbr);
+	LWT_ISO_NODE *nodes = lwt_be_getNodeByFace(topo, &face, &numisonodes, fields, facebox);
 	if (numisonodes == UINT64_MAX)
 	{
-		lwpoly_free(shell);
+		_lwt_PreparedFaceSplitFree(prep);
 		PGTOPO_BE_ERROR();
 		return -2;
 	}
@@ -5240,8 +5430,8 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 				 "Node %" LWTFMT_ELEMID " is %scontained in new ring, newface is %s",
 				 n->node_id,
 				 contains ? "" : "not ",
-				 newface_outside ? "outside" : "inside");
-			if (newface_outside)
+				 prep->newface_outside ? "outside" : "inside");
+			if (prep->newface_outside)
 			{
 				if (contains)
 				{
@@ -5261,7 +5451,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 				}
 			}
 			updated_nodes[nodes_to_update].node_id = n->node_id;
-			updated_nodes[nodes_to_update++].containing_face = newface.face_id;
+			updated_nodes[nodes_to_update++].containing_face = prep->newface_id;
 			LWDEBUGF(1, "Node %" LWTFMT_ELEMID " will be updated", n->node_id);
 		}
 		_lwt_release_nodes(nodes, numisonodes);
@@ -5272,7 +5462,7 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 			if (ret == -1)
 			{
 				lwfree(updated_nodes);
-				lwpoly_free(shell);
+				_lwt_PreparedFaceSplitFree(prep);
 				PGTOPO_BE_ERROR();
 				return -2;
 			}
@@ -5280,9 +5470,121 @@ _lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
 		lwfree(updated_nodes);
 	}
 
-	lwpoly_free(shell);
+	_lwt_PreparedFaceSplitFree(prep);
+	return 0;
+}
 
-	return newface.face_id;
+/*
+ * Add a split face using a pre-walked ring (and optional equal-length
+ * opposite ring for tie-breaking toward CCW).
+ * Caller retains ownership of signed_edge_ids and alt_signed_edge_ids.
+ */
+static LWT_ELEMID
+_lwt_AddFaceSplitWithRing(LWT_TOPOLOGY *topo,
+			  LWT_ELEMID sedge,
+			  LWT_ELEMID face,
+			  int mbr_only,
+			  LWT_ELEMID *signed_edge_ids,
+			  uint64_t num_signed_edge_ids,
+			  LWT_ELEMID *alt_signed_edge_ids,
+			  LWT_ELEMID *out_used_sedge,
+			  int *skip_other_mbr)
+{
+	LWT_PreparedFaceSplit prep;
+	LWT_ELEMID newface_id = _lwt_PrepareFaceSplitWithRing(topo,
+							      sedge,
+							      face,
+							      mbr_only,
+							      face == 0,
+							      signed_edge_ids,
+							      num_signed_edge_ids,
+							      alt_signed_edge_ids,
+							      0,
+							      NULL,
+							      false,
+							      out_used_sedge,
+							      skip_other_mbr,
+							      &prep);
+	if (newface_id <= 0)
+		return newface_id;
+
+	if (_lwt_ApplyFaceSplitToFacePrimitives(topo, face, &prep, 0, NULL, 0) < 0)
+		return -2;
+
+	return newface_id;
+}
+
+static void
+_lwt_AddPendingPrevEdgeUpdate(LWT_PendingEdgeUpdate *pending,
+			      int *n_pending,
+			      LWT_ELEMID signed_prev,
+			      LWT_ELEMID next_edge_val)
+{
+	LWT_ELEMID edge_id = llabs(signed_prev);
+	int field = signed_prev > 0 ? LWT_COL_EDGE_NEXT_LEFT : LWT_COL_EDGE_NEXT_RIGHT;
+	LWT_PendingEdgeUpdate *slot = NULL;
+
+	for (int k = 0; k < *n_pending; ++k)
+	{
+		if (pending[k].edge_id == edge_id)
+		{
+			slot = &pending[k];
+			break;
+		}
+	}
+	if (!slot)
+	{
+		slot = &pending[(*n_pending)++];
+		memset(slot, 0, sizeof(*slot));
+		slot->edge_id = edge_id;
+	}
+	slot->fields |= field;
+	if (signed_prev > 0)
+		slot->next_left = next_edge_val;
+	else
+		slot->next_right = next_edge_val;
+}
+
+static int
+_lwt_FlushPendingEdgeUpdates(LWT_TOPOLOGY *topo, LWT_PendingEdgeUpdate *pending, int n_pending)
+{
+	LWT_ISO_EDGE upd[2];
+
+	if (n_pending <= 0)
+		return 0;
+
+	if (n_pending == 2 && pending[0].fields == pending[1].fields)
+	{
+		for (int k = 0; k < 2; ++k)
+		{
+			upd[k].edge_id = pending[k].edge_id;
+			upd[k].next_left = pending[k].next_left;
+			upd[k].next_right = pending[k].next_right;
+			upd[k].face_left = pending[k].face_left;
+			upd[k].face_right = pending[k].face_right;
+		}
+		if (lwt_be_updateEdgesById(topo, upd, 2, pending[0].fields) < 0)
+		{
+			PGTOPO_BE_ERROR();
+			return -1;
+		}
+		return 0;
+	}
+
+	for (int k = 0; k < n_pending; ++k)
+	{
+		upd[0].edge_id = pending[k].edge_id;
+		upd[0].next_left = pending[k].next_left;
+		upd[0].next_right = pending[k].next_right;
+		upd[0].face_left = pending[k].face_left;
+		upd[0].face_right = pending[k].face_right;
+		if (lwt_be_updateEdgesById(topo, &upd[0], 1, pending[k].fields) < 0)
+		{
+			PGTOPO_BE_ERROR();
+			return -1;
+		}
+	}
+	return 0;
 }
 
 static LWT_ELEMID
@@ -5350,8 +5652,6 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	uint64_t i;
 	LWT_ELEMID prev_left;
 	LWT_ELEMID prev_right;
-	LWT_ISO_EDGE seledge;
-	LWT_ISO_EDGE updedge;
 
 	if (!skipChecks)
 	{
@@ -5698,121 +5998,604 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 		}
 	}
 
-	/*
-	 * Insert the new edge, and update all linking
-	 */
+	LWT_ELEMID old_face = newedge.face_left;
+	bool is_isolated_loop = isclosed && span.was_isolated;
+	bool dangling = !isclosed && (epan.was_isolated || span.was_isolated);
+	bool can_presplit = (modFace != LWT_FACE_SPLIT_NONE) && !dangling &&
+			    (is_isolated_loop || lwt_be_hasGetShorterSplitRingEdges(topo));
+	LWT_ELEMID newface1 = -1;
+	LWT_ELEMID newface = -1;
+	LWT_ELEMID used_sedge = newedge.edge_id;
+	LWT_ELEMID short_sedge = newedge.edge_id;
+	LWT_PreparedFaceSplit prep0 = {0}, prep1 = {0};
+	LWT_ELEMID *short_edges = NULL;
+	LWT_ELEMID *other_edges = NULL;
+	LWT_ELEMID *opp_edges = NULL;
+	uint64_t num_short = 0;
+	uint64_t num_opp = 0;
+	bool free_short = false;
+	bool free_opp = false;
+	LWT_ELEMID loop_pos[1] = {newedge.edge_id};
+	LWT_ELEMID loop_neg[1] = {-newedge.edge_id};
+	int ret;
 
-	int ret = lwt_be_insertEdges(topo, &newedge, 1);
+	/*
+	 * Determine face splits before inserting newedge when possible so
+	 * newedge is written once with its final left_face/right_face values.
+	 */
+	if (can_presplit)
+	{
+		LWT_ELEMID pos_start = newedge.next_left;
+		LWT_ELEMID pos_end = prev_left;
+		LWT_ELEMID neg_start = newedge.next_right;
+		LWT_ELEMID neg_end = prev_right;
+
+		if (is_isolated_loop)
+		{
+			if (modFace == LWT_FACE_SPLIT_NEW_FACES)
+			{
+				newface1 = _lwt_PrepareFaceSplitWithRing(topo,
+									 -newedge.edge_id,
+									 old_face,
+									 0,
+									 false,
+									 loop_neg,
+									 1,
+									 NULL,
+									 newedge.edge_id,
+									 newedge.geom,
+									 true,
+									 NULL,
+									 NULL,
+									 &prep1);
+				if (newface1 == -2)
+					return -1;
+				if (newface1 > 0)
+					newedge.face_right = newface1;
+				if (newface1 != 0)
+				{
+					newface = _lwt_PrepareFaceSplitWithRing(topo,
+										newedge.edge_id,
+										old_face,
+										0,
+										false,
+										loop_pos,
+										1,
+										NULL,
+										newedge.edge_id,
+										newedge.geom,
+										true,
+										NULL,
+										NULL,
+										&prep0);
+					if (newface == -2)
+					{
+						_lwt_PreparedFaceSplitFree(&prep1);
+						return -1;
+					}
+					if (newface > 0)
+						newedge.face_left = newface;
+				}
+			}
+			else
+			{
+				bool prefer_ccw = (old_face == 0 || modFace == LWT_FACE_SPLIT_MOD_SHORTER);
+				newface = _lwt_PrepareFaceSplitWithRing(topo,
+									newedge.edge_id,
+									old_face,
+									0,
+									prefer_ccw,
+									loop_pos,
+									1,
+									loop_neg,
+									newedge.edge_id,
+									newedge.geom,
+									true,
+									&used_sedge,
+									old_face != 0 ? &prep0.skip_other_mbr : NULL,
+									&prep0);
+				if (newface == -2)
+					return -1;
+				if (newface > 0)
+				{
+					short_sedge = newedge.edge_id;
+					short_edges = loop_pos;
+					other_edges = loop_neg;
+					num_short = 1;
+					if (used_sedge > 0)
+						newedge.face_left = newface;
+					else
+						newedge.face_right = newface;
+				}
+			}
+		}
+		else if (modFace == LWT_FACE_SPLIT_NEW_FACES)
+		{
+			LWT_ELEMID opp_sedge = -newedge.edge_id;
+			if (neg_start == -newedge.edge_id)
+			{
+				opp_edges = loop_neg;
+				num_opp = 1;
+			}
+			else
+			{
+				opp_edges = lwt_be_getShorterSplitRingEdges(
+				    topo, newedge.edge_id, 0, 0, neg_start, neg_end, &num_opp, &opp_sedge, NULL);
+				free_opp = (opp_edges != NULL);
+			}
+			if (num_opp == UINT64_MAX)
+			{
+				PGTOPO_BE_ERROR();
+				return -1;
+			}
+			if (num_opp > 0)
+			{
+				newface1 = _lwt_PrepareFaceSplitWithRing(topo,
+									 -newedge.edge_id,
+									 old_face,
+									 0,
+									 false,
+									 opp_edges,
+									 num_opp,
+									 NULL,
+									 newedge.edge_id,
+									 newedge.geom,
+									 true,
+									 NULL,
+									 NULL,
+									 &prep1);
+				if (newface1 == -2)
+				{
+					if (free_opp)
+						lwfree(opp_edges);
+					return -1;
+				}
+				if (newface1 > 0)
+					newedge.face_right = newface1;
+				if (newface1 != 0)
+				{
+					LWT_ELEMID pos_sedge = newedge.edge_id;
+					if (pos_start == newedge.edge_id)
+					{
+						short_edges = loop_pos;
+						num_short = 1;
+					}
+					else
+					{
+						short_edges = lwt_be_getShorterSplitRingEdges(topo,
+											      newedge.edge_id,
+											      pos_start,
+											      pos_end,
+											      0,
+											      0,
+											      &num_short,
+											      &pos_sedge,
+											      NULL);
+						free_short = (short_edges != NULL);
+					}
+					if (num_short == UINT64_MAX)
+					{
+						_lwt_PreparedFaceSplitFree(&prep1);
+						if (free_opp)
+							lwfree(opp_edges);
+						PGTOPO_BE_ERROR();
+						return -1;
+					}
+					if (num_short > 0)
+					{
+						newface = _lwt_PrepareFaceSplitWithRing(topo,
+											newedge.edge_id,
+											old_face,
+											0,
+											false,
+											short_edges,
+											num_short,
+											NULL,
+											newedge.edge_id,
+											newedge.geom,
+											true,
+											NULL,
+											NULL,
+											&prep0);
+						if (newface == -2)
+						{
+							_lwt_PreparedFaceSplitFree(&prep1);
+							if (free_short)
+								lwfree(short_edges);
+							if (free_opp)
+								lwfree(opp_edges);
+							return -1;
+						}
+						if (newface > 0)
+							newedge.face_left = newface;
+					}
+				}
+			}
+			else
+			{
+				newface1 = 0;
+			}
+		}
+		else if (modFace == LWT_FACE_SPLIT_MOD_LEFT && old_face != 0)
+		{
+			if (pos_start == newedge.edge_id)
+			{
+				short_edges = loop_pos;
+				num_short = 1;
+			}
+			else
+			{
+				short_edges = lwt_be_getShorterSplitRingEdges(
+				    topo, newedge.edge_id, pos_start, pos_end, 0, 0, &num_short, &short_sedge, NULL);
+				free_short = (short_edges != NULL);
+			}
+			if (num_short == UINT64_MAX)
+			{
+				PGTOPO_BE_ERROR();
+				return -1;
+			}
+			if (num_short > 0)
+			{
+				newface = _lwt_PrepareFaceSplitWithRing(topo,
+									newedge.edge_id,
+									old_face,
+									0,
+									false,
+									short_edges,
+									num_short,
+									NULL,
+									newedge.edge_id,
+									newedge.geom,
+									true,
+									&used_sedge,
+									&prep0.skip_other_mbr,
+									&prep0);
+				if (newface == -2)
+				{
+					if (free_short)
+						lwfree(short_edges);
+					return -1;
+				}
+				if (newface > 0)
+					newedge.face_left = newface;
+			}
+			else
+			{
+				newface = 0;
+			}
+		}
+		else
+		{
+			bool prefer_ccw = (old_face == 0 || modFace == LWT_FACE_SPLIT_MOD_SHORTER);
+
+			if (pos_start == newedge.edge_id)
+			{
+				short_edges = loop_pos;
+				num_short = 1;
+				short_sedge = newedge.edge_id;
+			}
+			else if (neg_start == -newedge.edge_id)
+			{
+				short_edges = loop_neg;
+				num_short = 1;
+				short_sedge = -newedge.edge_id;
+			}
+			else
+			{
+				short_edges = lwt_be_getShorterSplitRingEdges(topo,
+									      newedge.edge_id,
+									      pos_start,
+									      pos_end,
+									      neg_start,
+									      neg_end,
+									      &num_short,
+									      &short_sedge,
+									      &other_edges);
+				free_short = (short_edges != NULL);
+			}
+			if (num_short == UINT64_MAX)
+			{
+				if (other_edges)
+					lwfree(other_edges);
+				PGTOPO_BE_ERROR();
+				return -1;
+			}
+			if (num_short > 0)
+			{
+				newface = _lwt_PrepareFaceSplitWithRing(topo,
+									short_sedge,
+									old_face,
+									0,
+									prefer_ccw,
+									short_edges,
+									num_short,
+									other_edges,
+									newedge.edge_id,
+									newedge.geom,
+									true,
+									&used_sedge,
+									old_face != 0 ? &prep0.skip_other_mbr : NULL,
+									&prep0);
+				if (newface == -2)
+				{
+					if (free_short)
+						lwfree(short_edges);
+					if (other_edges)
+						lwfree(other_edges);
+					return -1;
+				}
+				if (newface < 0)
+				{
+					/* Universe side was on short_sedge; walk opposite side. */
+					LWT_ELEMID want_sedge = -short_sedge;
+					LWT_ELEMID opp_start = want_sedge > 0 ? pos_start : neg_start;
+					LWT_ELEMID opp_end = want_sedge > 0 ? pos_end : neg_end;
+					if (free_short)
+					{
+						lwfree(short_edges);
+						short_edges = NULL;
+						free_short = false;
+					}
+					if (other_edges)
+					{
+						opp_edges = other_edges;
+						num_opp = num_short;
+						other_edges = NULL;
+						free_opp = true;
+					}
+					else if ((want_sedge > 0 && pos_start == newedge.edge_id) ||
+						 (want_sedge < 0 && neg_start == -newedge.edge_id))
+					{
+						opp_edges = want_sedge > 0 ? loop_pos : loop_neg;
+						num_opp = 1;
+					}
+					else
+					{
+						LWT_ELEMID walk_sedge = want_sedge;
+						opp_edges =
+						    lwt_be_getShorterSplitRingEdges(topo,
+										    newedge.edge_id,
+										    want_sedge > 0 ? opp_start : 0,
+										    want_sedge > 0 ? opp_end : 0,
+										    want_sedge < 0 ? opp_start : 0,
+										    want_sedge < 0 ? opp_end : 0,
+										    &num_opp,
+										    &walk_sedge,
+										    NULL);
+						free_opp = (opp_edges != NULL);
+						if (num_opp == UINT64_MAX)
+						{
+							PGTOPO_BE_ERROR();
+							return -1;
+						}
+					}
+					if (num_opp > 0)
+					{
+						newface = _lwt_PrepareFaceSplitWithRing(topo,
+											want_sedge,
+											old_face,
+											0,
+											false,
+											opp_edges,
+											num_opp,
+											NULL,
+											newedge.edge_id,
+											newedge.geom,
+											true,
+											&used_sedge,
+											NULL,
+											&prep0);
+						if (newface == -2)
+						{
+							if (free_opp)
+								lwfree(opp_edges);
+							return -1;
+						}
+					}
+				}
+				if (newface > 0)
+				{
+					if (used_sedge > 0)
+						newedge.face_left = newface;
+					else
+						newedge.face_right = newface;
+				}
+			}
+		}
+	}
+
+	/*
+	 * Insert the new edge with its final left_face/right_face values.
+	 */
+	ret = lwt_be_insertEdges(topo, &newedge, 1);
 	if (ret == -1)
 	{
+		_lwt_PreparedFaceSplitFree(&prep0);
+		_lwt_PreparedFaceSplitFree(&prep1);
+		if (free_short)
+			lwfree(short_edges);
+		if (other_edges && !is_isolated_loop)
+			lwfree(other_edges);
+		if (free_opp)
+			lwfree(opp_edges);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
 	else if (ret == 0)
 	{
+		_lwt_PreparedFaceSplitFree(&prep0);
+		_lwt_PreparedFaceSplitFree(&prep1);
+		if (free_short)
+			lwfree(short_edges);
+		if (other_edges && !is_isolated_loop)
+			lwfree(other_edges);
+		if (free_opp)
+			lwfree(opp_edges);
 		lwerror("Insertion of split edge failed (no reason)");
 		return -1;
 	}
 
-	int updfields;
-
-	/* Link prev_left to us
-	 * (if it's not us already) */
-	if (llabs(prev_left) != newedge.edge_id)
-	{
-		if (prev_left > 0)
-		{
-			/* its next_left_edge is us */
-			updfields = LWT_COL_EDGE_NEXT_LEFT;
-			updedge.next_left = newedge.edge_id;
-			seledge.edge_id = prev_left;
-		}
-		else
-		{
-			/* its next_right_edge is us */
-			updfields = LWT_COL_EDGE_NEXT_RIGHT;
-			updedge.next_right = newedge.edge_id;
-			seledge.edge_id = -prev_left;
-		}
-
-		ret = lwt_be_updateEdges(topo, &seledge, LWT_COL_EDGE_EDGE_ID, &updedge, updfields, NULL, 0);
-		if (ret == -1)
-		{
-			PGTOPO_BE_ERROR();
-			return -1;
-		}
-	}
-
-	/* Link prev_right to us
-	 * (if it's not us already) */
-	if (llabs(prev_right) != newedge.edge_id)
-	{
-		if (prev_right > 0)
-		{
-			/* its next_left_edge is -us */
-			updfields = LWT_COL_EDGE_NEXT_LEFT;
-			updedge.next_left = -newedge.edge_id;
-			seledge.edge_id = prev_right;
-		}
-		else
-		{
-			/* its next_right_edge is -us */
-			updfields = LWT_COL_EDGE_NEXT_RIGHT;
-			updedge.next_right = -newedge.edge_id;
-			seledge.edge_id = -prev_right;
-		}
-
-		ret = lwt_be_updateEdges(topo, &seledge, LWT_COL_EDGE_EDGE_ID, &updedge, updfields, NULL, 0);
-		if (ret == -1)
-		{
-			PGTOPO_BE_ERROR();
-			return -1;
-		}
-	}
-
 	/* NOT IN THE SPECS...
 	 * set containing_face = null for start_node and end_node
-	 * if they where isolated
-	 *
+	 * if they where isolated (avoiding duplicate update on closed edges)
 	 */
-	LWT_ISO_NODE updnode, selnode;
-	updnode.containing_face = -1;
-	if (span.was_isolated)
+	if (span.was_isolated || epan.was_isolated)
 	{
-		selnode.node_id = start_node;
-		ret = lwt_be_updateNodes(
-		    topo, &selnode, LWT_COL_NODE_NODE_ID, &updnode, LWT_COL_NODE_CONTAINING_FACE, NULL, 0);
-		if (ret == -1)
+		LWT_ISO_NODE updnodes[2];
+		int nupd = 0;
+		if (span.was_isolated)
 		{
-			PGTOPO_BE_ERROR();
-			return -1;
+			updnodes[nupd].node_id = start_node;
+			updnodes[nupd].containing_face = -1;
+			++nupd;
 		}
-	}
-	if (epan.was_isolated)
-	{
-		selnode.node_id = end_node;
-		ret = lwt_be_updateNodes(
-		    topo, &selnode, LWT_COL_NODE_NODE_ID, &updnode, LWT_COL_NODE_CONTAINING_FACE, NULL, 0);
+		if (epan.was_isolated && end_node != start_node)
+		{
+			updnodes[nupd].node_id = end_node;
+			updnodes[nupd].containing_face = -1;
+			++nupd;
+		}
+		ret = lwt_be_updateNodesById(topo, updnodes, nupd, LWT_COL_NODE_CONTAINING_FACE);
 		if (ret == -1)
 		{
+			_lwt_PreparedFaceSplitFree(&prep0);
+			_lwt_PreparedFaceSplitFree(&prep1);
+			if (free_short)
+				lwfree(short_edges);
+			if (other_edges && !is_isolated_loop)
+				lwfree(other_edges);
+			if (free_opp)
+				lwfree(opp_edges);
 			PGTOPO_BE_ERROR();
 			return -1;
 		}
 	}
 
-	/* Check face splitting, if required */
+	LWT_PendingEdgeUpdate pending[2];
+	int n_pending = 0;
+	if (llabs(prev_left) != newedge.edge_id)
+		_lwt_AddPendingPrevEdgeUpdate(pending, &n_pending, prev_left, newedge.edge_id);
+	if (llabs(prev_right) != newedge.edge_id)
+		_lwt_AddPendingPrevEdgeUpdate(pending, &n_pending, prev_right, -newedge.edge_id);
+
+	if (can_presplit)
+	{
+		if (newface1 > 0)
+		{
+			if (_lwt_ApplyFaceSplitToFacePrimitives(
+				topo, old_face, &prep1, newedge.edge_id, pending, n_pending) < 0)
+			{
+				_lwt_PreparedFaceSplitFree(&prep0);
+				if (free_short)
+					lwfree(short_edges);
+				if (other_edges && !is_isolated_loop)
+					lwfree(other_edges);
+				if (free_opp)
+					lwfree(opp_edges);
+				return -1;
+			}
+		}
+		if (newface > 0)
+		{
+			if (_lwt_ApplyFaceSplitToFacePrimitives(
+				topo, old_face, &prep0, newedge.edge_id, pending, n_pending) < 0)
+			{
+				if (free_short)
+					lwfree(short_edges);
+				if (other_edges && !is_isolated_loop)
+					lwfree(other_edges);
+				if (free_opp)
+					lwfree(opp_edges);
+				return -1;
+			}
+		}
+
+		if (_lwt_FlushPendingEdgeUpdates(topo, pending, n_pending) < 0)
+		{
+			if (free_short)
+				lwfree(short_edges);
+			if (other_edges && !is_isolated_loop)
+				lwfree(other_edges);
+			if (free_opp)
+				lwfree(opp_edges);
+			return -1;
+		}
+
+		if (newface > 0 && old_face != 0 && !prep0.skip_other_mbr && modFace != LWT_FACE_SPLIT_NEW_FACES)
+		{
+			LWT_ELEMID other_sedge = -used_sedge;
+			LWT_ELEMID *other_ring = (other_sedge == -short_sedge)  ? other_edges
+						 : (other_sedge == short_sedge) ? short_edges
+										: NULL;
+			uint64_t other_count = num_short;
+			int ret_mbr;
+			if (other_ring)
+			{
+				ret_mbr = _lwt_AddFaceSplitWithRing(
+				    topo, other_sedge, old_face, 1, other_ring, other_count, NULL, NULL, NULL);
+			}
+			else
+			{
+				ret_mbr = _lwt_AddFaceSplit(topo, other_sedge, old_face, 1);
+			}
+			if (ret_mbr == -2)
+			{
+				if (free_short)
+					lwfree(short_edges);
+				if (other_edges && !is_isolated_loop)
+					lwfree(other_edges);
+				if (free_opp)
+					lwfree(opp_edges);
+				return -1;
+			}
+		}
+
+		if (free_short)
+			lwfree(short_edges);
+		if (other_edges && !is_isolated_loop)
+			lwfree(other_edges);
+		if (free_opp)
+			lwfree(opp_edges);
+
+		if (newface <= 0 && (modFace != LWT_FACE_SPLIT_NEW_FACES || newface1 <= 0))
+		{
+			LWDEBUG(1, "New edge does not split any face");
+			return newedge.edge_id;
+		}
+		if (old_face != 0)
+		{
+			ret = lwt_be_updateTopoGeomFaceSplit(topo, old_face, newface, newface1);
+			if (ret == 0)
+			{
+				PGTOPO_BE_ERROR();
+				return -1;
+			}
+			if (modFace == LWT_FACE_SPLIT_NEW_FACES)
+			{
+				ret = lwt_be_deleteFacesById(topo, &old_face, 1);
+				if (ret == -1)
+				{
+					PGTOPO_BE_ERROR();
+					return -1;
+				}
+			}
+		}
+		return newedge.edge_id;
+	}
+
+	if (_lwt_FlushPendingEdgeUpdates(topo, pending, n_pending) < 0)
+		return -1;
+
+	/* Check face splitting, if required (fallback when backend lacks pre-insert split walk) */
 
 	if (modFace != LWT_FACE_SPLIT_NONE)
 	{
 
-		if (!isclosed && (epan.was_isolated || span.was_isolated))
+		if (dangling)
 		{
 			LWDEBUG(1, "New edge is dangling, so it cannot split any face");
 			return newedge.edge_id; /* no split */
 		}
-
-		LWT_ELEMID newface1 = -1;
-		LWT_ELEMID newface = -1;
 
 		/* IDEA: avoid building edge ring if input is closed, which means we
 		 *       know in advance it splits a face */
@@ -5830,13 +6613,9 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 		else if ((newedge.face_left == 0 || modFace == LWT_FACE_SPLIT_MOD_SHORTER) &&
 			 lwt_be_hasGetShorterRingEdges(topo))
 		{
-			uint64_t num_short = 0;
-			LWT_ELEMID short_sedge = newedge.edge_id;
-			LWT_ELEMID used_sedge = newedge.edge_id;
-			LWT_ELEMID *other_edges = NULL;
-			LWT_ELEMID *short_edges = lwt_be_getShorterRingEdges(
-			    topo, newedge.edge_id, &num_short, &short_sedge, &other_edges);
 			int skip_other_mbr = 0;
+			short_edges =
+			    lwt_be_getShorterRingEdges(topo, newedge.edge_id, &num_short, &short_sedge, &other_edges);
 
 			if (num_short == UINT64_MAX)
 			{

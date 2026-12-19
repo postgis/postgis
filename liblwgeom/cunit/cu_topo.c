@@ -601,6 +601,8 @@ typedef struct {
 	uint64_t last_box_count;
 	int closest_force_first_only;
 	uint32_t cosnap_removal_checks;
+	uint64_t edge_updates;
+	uint64_t node_updates;
 } MockMaxEdgesCtx;
 
 typedef struct {
@@ -850,6 +852,7 @@ me_updateEdges(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *sel, int sf, const 
 			lwline_free(e->geom);
 			e->geom = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(upd->geom)));
 		}
+		m->edge_updates++;
 		cnt++;
 	}
 	return cnt;
@@ -988,7 +991,10 @@ me_updateNodesById(const LWT_BE_TOPOLOGY *t, const LWT_ISO_NODE *nodes, uint64_t
 		for (uint64_t j = 0; j < m->nnodes; j++)
 		{
 			if (m->nodes[j].node_id == nodes[i].node_id && (uf & (LWT_COL_NODE_CONTAINING_FACE)))
+			{
 				m->nodes[j].containing_face = nodes[i].containing_face;
+				m->node_updates++;
+			}
 		}
 	}
 	return (int)numnodes;
@@ -1014,6 +1020,7 @@ me_updateNodes(const LWT_BE_TOPOLOGY *t,
 			continue;
 		if (upd_fields & (LWT_COL_NODE_CONTAINING_FACE))
 			n->containing_face = upd_node->containing_face;
+		m->node_updates++;
 		cnt++;
 	}
 	return cnt;
@@ -3005,6 +3012,185 @@ test_lwt_AddFaceSplit_dangling_ring_dedup(void)
 	me_ctx_free(&ctx);
 }
 
+static LWT_ELEMID *
+me_getShorterSplitRingEdges(const LWT_BE_TOPOLOGY *t,
+			    LWT_ELEMID new_edge_id,
+			    LWT_ELEMID pos_start,
+			    LWT_ELEMID pos_end,
+			    LWT_ELEMID neg_start,
+			    LWT_ELEMID neg_end,
+			    uint64_t *numelems,
+			    LWT_ELEMID *out_sedge,
+			    LWT_ELEMID **out_other_edges)
+{
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
+	LWT_ELEMID *rings[2] = {NULL, NULL};
+	uint64_t counts[2] = {0, 0};
+	uint64_t caps[2] = {0, 0};
+	LWT_ELEMID cur[2] = {pos_start, neg_start};
+	LWT_ELEMID seeds[2] = {new_edge_id, -new_edge_id};
+	LWT_ELEMID ends[2] = {pos_end, neg_end};
+	LWT_ELEMID opps[2] = {neg_end, pos_end};
+	bool active[2] = {pos_start != 0, neg_start != 0};
+	bool closed[2] = {false, false};
+
+	if (out_other_edges)
+		*out_other_edges = NULL;
+	if (out_sedge)
+		*out_sedge = pos_start ? new_edge_id : -new_edge_id;
+
+	for (int s = 0; s < 2; ++s)
+	{
+		if (!active[s])
+			continue;
+		caps[s] = 16;
+		rings[s] = lwalloc(sizeof(LWT_ELEMID) * caps[s]);
+		rings[s][counts[s]++] = seeds[s];
+	}
+
+	while ((active[0] && !closed[0]) || (active[1] && !closed[1]))
+	{
+		for (int s = 0; s < 2; ++s)
+		{
+			const LWT_ISO_EDGE *e = NULL;
+			LWT_ELEMID seid = cur[s];
+			if (!active[s] || closed[s])
+				continue;
+			if (counts[s] == caps[s])
+			{
+				caps[s] *= 2;
+				rings[s] = lwrealloc(rings[s], sizeof(LWT_ELEMID) * caps[s]);
+			}
+			rings[s][counts[s]++] = seid;
+			if (opps[s] && seid == opps[s])
+			{
+				lwfree(rings[0]);
+				lwfree(rings[1]);
+				*numelems = 0;
+				return NULL;
+			}
+			if (seid == ends[s])
+			{
+				closed[s] = true;
+				continue;
+			}
+			for (uint64_t j = 0; j < m->nedges; ++j)
+			{
+				if (m->edges[j].edge_id == llabs(seid))
+				{
+					e = &m->edges[j];
+					break;
+				}
+			}
+			if (!e)
+			{
+				lwfree(rings[0]);
+				lwfree(rings[1]);
+				*numelems = UINT64_MAX;
+				return NULL;
+			}
+			cur[s] = seid > 0 ? e->next_left : e->next_right;
+		}
+		if (closed[0] && (!active[1] || closed[1] || counts[1] >= counts[0]))
+			break;
+		if (closed[1] && (!active[0] || closed[0] || counts[0] >= counts[1]))
+			break;
+	}
+
+	if (closed[0] && closed[1] && counts[0] == counts[1])
+	{
+		*numelems = counts[0];
+		if (out_sedge)
+			*out_sedge = seeds[0];
+		if (out_other_edges)
+			*out_other_edges = rings[1];
+		else
+			lwfree(rings[1]);
+		return rings[0];
+	}
+	if (closed[0] && (!closed[1] || counts[0] < counts[1]))
+	{
+		lwfree(rings[1]);
+		*numelems = counts[0];
+		if (out_sedge)
+			*out_sedge = seeds[0];
+		return rings[0];
+	}
+	lwfree(rings[0]);
+	*numelems = counts[1];
+	if (out_sedge)
+		*out_sedge = seeds[1];
+	return rings[1];
+}
+
+static void
+test_lwt_AddEdge_preinsert_split_and_cw_island(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+	LWLINE *outer_line, *island_line, *chord;
+	LWT_ELEMID *ids;
+	int nedges = 0;
+
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	backend.callbacks.getShorterSplitRingEdges = me_getShorterSplitRingEdges;
+
+	/* 1. Isolated CCW square in universe face 0: 0 edge updates, 1 node update */
+	outer_line = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 10 0, 10 10, 0 10, 0 0)");
+	ids = lwt_AddLine(&topo, outer_line, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 0);
+	CU_ASSERT_EQUAL(ctx.node_updates, 1);
+	CU_ASSERT_EQUAL(ctx.nfaces, 2);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_left, 1);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
+	lwfree(ids);
+
+	/* 2. Isolated CW island inside face 1: keeps face 1 on outer edge, 0 edge updates */
+	ctx.edge_updates = 0;
+	ctx.node_updates = 0;
+	island_line = (LWLINE *)lwgeom_from_text("LINESTRING(2 2, 2 4, 4 4, 4 2, 2 2)");
+	ids = lwt_AddLine(&topo, island_line, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 0);
+	CU_ASSERT_EQUAL(ctx.node_updates, 1);
+	CU_ASSERT_EQUAL(ctx.nfaces, 3);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_left, 1);
+	CU_ASSERT_EQUAL(ctx.edges[1].face_left, 1);
+	CU_ASSERT_EQUAL(ctx.edges[1].face_right, 2);
+	lwfree(ids);
+
+	/* 3. Connected split on outer face via getShorterSplitRingEdges:
+	 * Split outer edge at (5,0) and (5,10), then add chord (5,0)->(5,10).
+	 * New chord edge has 0 post-insert updates; prev_right & prev_left each updated once.
+	 */
+	LWPOINT *p1 = lwpoint_make2d(SRID_UNKNOWN, 5.0, 0.0);
+	LWPOINT *p2 = lwpoint_make2d(SRID_UNKNOWN, 5.0, 10.0);
+	CU_ASSERT_TRUE_FATAL(lwt_AddPoint(&topo, p1, 0.0) > 0);
+	CU_ASSERT_TRUE_FATAL(lwt_AddPoint(&topo, p2, 0.0) > 0);
+	lwpoint_free(p1);
+	lwpoint_free(p2);
+
+	uint64_t edges_before = ctx.nedges;
+	ctx.edge_updates = 0;
+	chord = (LWLINE *)lwgeom_from_text("LINESTRING(5 0, 5 10)");
+	ids = lwt_AddLine(&topo, chord, 0.0, &nedges, -1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
+	CU_ASSERT_EQUAL(nedges, 1);
+	CU_ASSERT_EQUAL(ctx.nedges, edges_before + 1);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 2);
+	CU_ASSERT_EQUAL(ctx.nfaces, 4);
+	lwfree(ids);
+
+	lwline_free(outer_line);
+	lwline_free(island_line);
+	lwline_free(chord);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -3032,4 +3218,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddLine_short_reverse);
 	PG_ADD_TEST(suite, test_lwt_AddPoint_nearest_tie_and_boundary);
 	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_dangling_ring_dedup);
+	PG_ADD_TEST(suite, test_lwt_AddEdge_preinsert_split_and_cw_island);
 }
