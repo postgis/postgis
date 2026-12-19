@@ -4473,6 +4473,74 @@ CREATE OR REPLACE FUNCTION st_aspect(
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
+-- ST_Sharpen
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_sharpen(
+	rast raster,
+	nband integer,
+	pixeltype text,
+	method text,
+	options text[] DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_sharpen'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_sharpen(
+	rast raster,
+	nband integer,
+	pixeltype text,
+	method text,
+	options text[] DEFAULT NULL,
+	interpolate_nodata boolean DEFAULT FALSE
+)
+	RETURNS raster
+	AS $$
+	DECLARE
+		_rast @extschema@.raster;
+		_nband integer;
+		_pixtype text;
+	BEGIN
+		IF rast IS NULL THEN
+			RETURN NULL;
+		END IF;
+		_nband := COALESCE(nband, 1);
+		IF interpolate_nodata IS TRUE AND _nband >= 1 AND NOT @extschema@.ST_IsEmpty(rast)
+		   AND _nband <= @extschema@.ST_NumBands(rast)
+		   AND @extschema@.ST_BandNoDataValue(rast, _nband) IS NOT NULL THEN
+			_pixtype := COALESCE(pixeltype, @extschema@.ST_BandPixelType(rast, _nband));
+			_rast := @extschema@.ST_MapAlgebra(
+				ARRAY[ROW(rast, _nband)]::@extschema@.rastbandarg[],
+				'@extschema@.st_invdistweight4ma(double precision[][][], integer[][], text[])'::regprocedure,
+				'64BF',
+				'FIRST', NULL,
+				1, 1
+			);
+			_nband := 1;
+		ELSE
+			_rast := rast;
+			_nband := nband;
+			_pixtype := pixeltype;
+		END IF;
+
+		RETURN @extschema@._ST_Sharpen(_rast, _nband, _pixtype, method, options);
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_sharpen(
+	rast raster,
+	method text DEFAULT 'UMM',
+	options text[] DEFAULT NULL
+)
+	RETURNS raster
+	AS $$ SELECT @extschema@.ST_Sharpen($1, 1, '32BF', $2, $3) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-----------------------------------------------------------------------
 -- ST_HillShade
 -- http://webhelp.esri.com/arcgisdesktop/9.3/index.cfm?TopicName=How%20Hillshade%20works
 -----------------------------------------------------------------------

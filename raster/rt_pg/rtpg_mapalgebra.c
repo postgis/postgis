@@ -58,6 +58,7 @@ Datum RASTER_nMapAlgebra(PG_FUNCTION_ARGS);
 Datum RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS);
 Datum RASTER_convolution(PG_FUNCTION_ARGS);
 Datum RASTER_blur(PG_FUNCTION_ARGS);
+Datum RASTER_sharpen(PG_FUNCTION_ARGS);
 
 /* raster union aggregate */
 Datum RASTER_union_transfn(PG_FUNCTION_ARGS);
@@ -10434,6 +10435,128 @@ RASTER_blur(PG_FUNCTION_ARGS)
 	}
 
 	pfree(kernel);
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	return rtpg_finish_raster(fcinfo, out_rast);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_sharpen);
+Datum
+RASTER_sharpen(PG_FUNCTION_ARGS)
+{
+	static const double umm_kernel[9] = {1, 1, 1, 1, 0, 1, 1, 1, 1};
+	static const double log_kernel[25] = {
+	    0, 1, 2, 1, 0, 1, 0, -2, 0, 1, 2, -2, 0, -2, 2, 1, 0, -2, 0, 1, 0, 1, 2, 1, 0,
+	};
+	int32_t nband;
+	rt_pixtype pixtype = PT_END;
+	bool log_method = false;
+	double amount = 1.0;
+	rt_pgraster *pgraster;
+	rt_raster raster, out_rast;
+	rt_band src_band, dst_band;
+	Datum early;
+	bool overflowed = false, nodata_exhausted = false;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	nband = PG_ARGISNULL(1) ? 1 : PG_GETARG_INT32(1);
+	if (nband < 1)
+		elog(ERROR, "ST_Sharpen: Band number must be greater than zero (1-based)");
+
+	if (!PG_ARGISNULL(2))
+	{
+		char *ptname = rtpg_strtoupper(text_to_cstring(PG_GETARG_TEXT_P(2)));
+
+		pixtype = rt_pixtype_index_from_name(ptname);
+		pfree(ptname);
+		if (pixtype == PT_END)
+			elog(ERROR, "ST_Sharpen: Invalid pixel type");
+	}
+
+	if (!PG_ARGISNULL(3))
+	{
+		char *method = text_to_cstring(PG_GETARG_TEXT_P(3));
+
+		if (pg_strcasecmp(method, "log") == 0)
+			log_method = true;
+		else if (pg_strcasecmp(method, "umm") != 0)
+			elog(ERROR, "Unsupported sharpen method \"%s\". Use UMM or LoG", method);
+		pfree(method);
+	}
+
+	if (!PG_ARGISNULL(4))
+	{
+		ArrayType *opts = PG_GETARG_ARRAYTYPE_P(4);
+		Datum *elems;
+		bool *elem_nulls;
+		int nelems = 0;
+
+		deconstruct_array(opts, TEXTOID, -1, false, 'i', &elems, &elem_nulls, &nelems);
+		for (int i = 0; i < nelems; i++)
+		{
+			char *opt, *raw, *key, *val;
+			double num;
+
+			if (elem_nulls[i])
+				continue;
+			opt = TextDatumGetCString(elems[i]);
+			raw = pstrdup(opt);
+			if (!rtpg_split_kv_option(opt, &key, &val) || pg_strcasecmp(key, "amount") != 0)
+				elog(ERROR, "Unsupported ST_Sharpen option \"%s\". Only amount=<value> is supported", raw);
+			pfree(raw);
+			num = DatumGetFloat8(DirectFunctionCall1(float8in, CStringGetDatum(val)));
+			if (!isfinite(num) || num < 0.0)
+				elog(ERROR, "ST_Sharpen amount must be a non-negative finite value");
+			amount = num;
+			pfree(opt);
+		}
+		if (nelems > 0)
+		{
+			pfree(elems);
+			pfree(elem_nulls);
+		}
+		PG_FREE_IF_COPY(opts, 4);
+	}
+
+	if (!rtpg_prepare_band_filter(fcinfo,
+				      "ST_Sharpen",
+				      nband,
+				      &pixtype,
+				      false,
+				      &pgraster,
+				      &raster,
+				      &out_rast,
+				      &src_band,
+				      &dst_band,
+				      &early))
+		return early;
+
+	if (!rt_band_convolve_centered(src_band,
+				       dst_band,
+				       log_method ? log_kernel : umm_kernel,
+				       log_method ? 5 : 3,
+				       log_method ? 5 : 3,
+				       log_method ? (-amount / 16.0) : (-amount / 9.0),
+				       true,
+				       &overflowed,
+				       &nodata_exhausted))
+	{
+		rt_raster_destroy_with_bands(out_rast);
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		if (overflowed)
+			float_overflow_error();
+		if (nodata_exhausted)
+			ereport(ERROR,
+				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+				 errmsg("No NODATA value is available in output pixel type %s", rt_pixtype_name(pixtype)),
+				 errhint("Use a wider output pixel type.")));
+		CHECK_FOR_INTERRUPTS();
+		elog(ERROR, "ST_Sharpen: Could not sharpen raster band");
+	}
+
 	rt_raster_destroy_with_bands(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
 	return rtpg_finish_raster(fcinfo, out_rast);

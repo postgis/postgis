@@ -15293,6 +15293,104 @@ GROUP BY t1.rast;
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_Sharpen">
+                <refnamediv>
+                    <refname>ST_Sharpen</refname>
+                    <refpurpose>Returns a sharpened raster from a raster band.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Sharpen</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>method=UMM</parameter></paramdef>
+                            <paramdef choice="opt"><type>text[] </type> <parameter>options=NULL</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Sharpen</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>method</parameter></paramdef>
+                            <paramdef choice="opt"><type>text[] </type> <parameter>options=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+
+                    <para>Returns a single-band raster sharpened with the selected method.
+                    The short form processes band 1 and returns 32-bit floating-point pixels.
+                    The band-selecting form also sets the output pixel type. A NULL band number selects band 1.
+                    A NULL output pixel type uses the selected input band's pixel type.
+                    The result keeps the input raster's pixel grid and spatial reference.</para>
+
+                    <para>Method names are case-insensitive. <literal>UMM</literal> (the default) adds the
+                    difference between each pixel and its 3 by 3 neighborhood mean, scaled by the amount.
+                    <literal>LoG</literal> subtracts the scaled Laplacian of a Gaussian-smoothed image
+                    using a 5 by 5 kernel combining a 3 by 3 binomial Gaussian with a four-neighbor Laplacian.</para>
+
+                    <para>The <varname>options</varname> array accepts <varname>amount=&lt;value&gt;</varname>.
+                    The amount must be a finite non-negative number and defaults to 1.0. Zero leaves valid pixel
+                    values unchanged while still applying NODATA interpolation and output pixel type conversion.</para>
+
+                    <para>If <varname>interpolate_nodata</varname> is TRUE, the function fills NODATA pixels
+                    before sharpening using <xref linkend="RT_ST_InvDistWeight4ma"/> over each 3 by 3 neighborhood.
+                    A NODATA center that remains after interpolation returns NODATA. Both methods substitute the
+                    center value for neighbors that are NODATA or outside the input raster.</para>
+
+                    <para>When an integer output needs a NODATA marker, the function reserves an unused value
+                    in the output range. Use a wider output type if every value is occupied.</para>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Compare the two filters on the red band of the
+                    <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
+                    The unsharp mask brings out fine texture. The larger LoG kernel
+                    also sharpens the borders between light and dark regions.</para>
+                    <programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS rast
+)
+SELECT ST_AsPNG(rast, 1) AS "source band",
+       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'UMM', ARRAY['amount=2'])) AS "unsharp mask",
+       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'LoG', ARRAY['amount=2'])) AS "Laplacian of Gaussian"
+FROM source;</programlisting>
+                    <screen xml:id="ST_Sharpen_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+
+                    <programlisting language="sql">
+WITH image AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1, -9999),
+        3, 3, 5
+    ) AS rast
+)
+SELECT
+    round(ST_Value(ST_Sharpen(rast, 'UMM', ARRAY['amount=0.5']), 3, 3)::numeric, 6) AS umm,
+    ST_Value(ST_Sharpen(rast, 'LoG', ARRAY['amount=0.5']), 3, 3) AS log
+FROM image;</programlisting>
+                    <screen role="text-primary">   umm    | log
+----------+-----
+ 6.777778 |   6
+(1 row)</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_MapAlgebra"/>,
+                        <xref linkend="RT_ST_InvDistWeight4ma"/>,
+                        <xref linkend="RT_ST_Slope"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Roughness">
                 <refnamediv>
                     <refname>ST_Roughness</refname>

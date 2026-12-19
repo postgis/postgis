@@ -1,0 +1,11 @@
+umm_default|8.555555|umm_edge|1.000000|umm_half|6.777778|umm_zero|5|log_default|7|log_diag|1|log_half|6
+band2_8bui|8BUI|8|band2_nullpix|16BSI|null_band|8BUI|clamp_hi|255|null_rast|t|empty_rast|t
+nodata_false|t|nodata_true|216.551025|idw_type_preserve|8BUI|4|valid_zero_preserved|t
+flat_1e308|t|log_large_contrast|-1.125000|meta_preserved|t
+ERROR:  Unsupported sharpen method "unknown". Use UMM or LoG
+ERROR:  Unsupported ST_Sharpen option "radius=2". Only amount=<value> is supported
+ERROR:  ST_Sharpen amount must be a non-negative finite value
+ERROR:  ST_Sharpen amount must be a non-negative finite value
+ERROR:  ST_Sharpen amount must be a non-negative finite value
+ERROR:  value out of range: overflow
+ERROR:  No NODATA value is available in output pixel type 2BUI

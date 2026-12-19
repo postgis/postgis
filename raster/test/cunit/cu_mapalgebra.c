@@ -1658,6 +1658,61 @@ test_band_convolve_uniform(void)
 	cu_free_raster(dst_rast);
 }
 
+static void
+test_band_convolve_centered(void)
+{
+	static const double umm[9] = {1, 1, 1, 1, 0, 1, 1, 1, 1};
+	rt_raster src_rast = rt_raster_new(3, 3), dst_rast = rt_raster_new(3, 3);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band dst = cu_add_band(dst_rast, PT_64BF, 0, -9999.0);
+	rt_raster full_src_r = rt_raster_new(5, 1), full_dst_r = rt_raster_new(5, 1);
+	rt_band full_src = cu_add_band(full_src_r, PT_4BUI, 1, 15.0);
+	rt_band full_dst = cu_add_band(full_dst_r, PT_2BUI, 0, 0.0);
+	bool overflowed = false, exhausted = false, isn = false;
+	double v = 0.0;
+
+	/* Impulse at center with one NODATA neighbor (substituted by center). */
+	rt_band_init_value(src, 1.0);
+	rt_band_set_pixel(src, 1, 1, 5.0, NULL);
+	rt_band_set_pixel(src, 0, 0, -9999.0, NULL);
+	CU_ASSERT_TRUE(rt_band_convolve_centered(src, dst, umm, 3, 3, -1.0 / 9.0, true, &overflowed, &exhausted));
+	CU_ASSERT_FALSE(overflowed);
+	CU_ASSERT_FALSE(exhausted);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 0, 0, &v, &isn) && isn);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 5.0 + (-1.0 / 9.0) * 7.0 * (1.0 - 5.0), 1e-12);
+
+	/* Large finite values: zero overflow on flat & high-contrast regions. */
+	rt_band_init_value(src, 1e308);
+	CU_ASSERT_TRUE(rt_band_convolve_centered(src, dst, umm, 3, 3, -1.0 / 9.0, true, &overflowed, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 1e308, 1e294);
+
+	/* True arithmetic overflow reports overflowed=true cleanly. */
+	rt_band_set_pixel(src, 0, 0, -1e308, NULL);
+	CU_ASSERT_FALSE(rt_band_convolve_centered(src, dst, umm, 3, 3, -1e10, true, &overflowed, &exhausted));
+	CU_ASSERT_TRUE(overflowed);
+
+	/* Exhausted unsigned NODATA domain sets exhausted=true. */
+	rt_band_set_pixel(full_src, 0, 0, 0.0, NULL);
+	rt_band_set_pixel(full_src, 1, 0, 1.0, NULL);
+	rt_band_set_pixel(full_src, 2, 0, 2.0, NULL);
+	rt_band_set_pixel(full_src, 3, 0, 3.0, NULL);
+	rt_band_set_pixel(full_src, 4, 0, 15.0, NULL);
+	CU_ASSERT_FALSE(rt_band_convolve_centered(full_src, full_dst, umm, 3, 3, 0.0, true, &overflowed, &exhausted));
+	CU_ASSERT_TRUE(exhausted);
+
+	/* All-NODATA band sets destination NODATA cleanly even when dst had hasnodata=0. */
+	rt_band_set_isnodata_flag(src, 1);
+	CU_ASSERT_TRUE(rt_band_convolve_centered(src, dst, umm, 3, 3, -1.0 / 9.0, true, &overflowed, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_isnodata_flag(dst));
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+	cu_free_raster(full_src_r);
+	cu_free_raster(full_dst_r);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1673,4 +1728,5 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_convolve_interrupt);
 	PG_ADD_TEST(suite, test_band_find_unused_nodata);
 	PG_ADD_TEST(suite, test_band_convolve_uniform);
+	PG_ADD_TEST(suite, test_band_convolve_centered);
 }
