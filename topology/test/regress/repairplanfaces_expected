@@ -1,0 +1,57 @@
+nodes|7
+edge|1
+edge|2
+edge|3
+edge|4
+edge|5
+edge|6
+edge|7
+edge|8
+TABLE(kind text, edge_id bigint, old_face bigint, new_face bigint, left_face bigint, right_face bigint, role text, reason text, mbr geometry)
+valid|lineage||1|1|||keep|||
+valid|lineage||2|2|||keep|||
+unsplit|face|||-1|||create||POLYGON((5 0,5 10,10 10,10 0,5 0))|4326
+unsplit|face|||1|||update||POLYGON((0 0,0 10,5 10,5 0,0 0))|4326
+unsplit|edge|2|||-1|0||||
+unsplit|edge|3|||-1|0||||
+unsplit|edge|4|||-1|0||||
+unsplit|edge|7|||1|-1||||
+unsplit|lineage||1|-1|||split|||
+unsplit|lineage||1|1|||split|||
+limited|refusal|||||||edge_limit||
+sequence untouched|t|tables untouched|t
+shell|face|||-1|||create||POLYGON((20 0,20 2,22 2,22 0,20 0))|4326
+shell|edge|8|||-1|0||||
+shell|lineage||0|-1|||create|||
+ambiguous|refusal|1|1|||||ambiguous||
+ambiguous|refusal|5|2|||||ambiguous||
+evidence|edge|1|||2|0||||
+evidence|lineage||1|1|||evidence|||
+evidence|lineage||2|2|||evidence|||
+missing|face|||2|||create||POLYGON((0 0,0 10,5 10,5 0,0 0))|4326
+missing|lineage||1|1|||keep|||
+missing|lineage||2|2|||keep|||
+orphan|refusal|8|3|||||orphan_referenced||
+retired|face|||-1|||create||POLYGON((20 0,20 2,22 2,22 0,20 0))|4326
+retired|retire||3|||||||
+retired|edge|8|||-1|0||||
+retired|lineage||0|-1|||create|||
+retired|lineage||1|1|||keep|||
+retired|lineage||2|2|||keep|||
+retired|lineage||3|-1|||orphan|||
+node|8
+edge|9
+island|face|||-1|||create||POLYGON((18 -2,18 4,24 4,24 -2,18 -2))|4326
+island|edge|8|||3|-1||||
+island|edge|9|||-1|0||||
+island|lineage||0|-1|||create|||
+island limited|refusal|||||||edge_limit||
+ERROR:  No topology with name "nonexistent" in topology.topology
+ERROR:  topology name and seed edges cannot be null
+ERROR:  topology name and seed edges cannot be null
+ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
+ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
+ERROR:  edge and face id arrays cannot contain NULL elements or -9223372036854775808
+ERROR:  max_edges cannot be negative
+ERROR:  Cannot plan face repair around non-existent edge 99999
+empty|0

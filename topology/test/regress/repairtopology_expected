@@ -1,0 +1,212 @@
+clean|0|1|t
+clean.precision|0
+clean.unchanged|t
+validators.clean|t|t
+ERROR:  P0001
+ERROR:  P0001
+ERROR:  22023
+ERROR:  22023
+ERROR:  22023
+ERROR:  22023
+ERROR:  22023
+ERROR:  22023
+ERROR:  25000
+e.serializable|1
+#5865.before|invalid next_left_edge|2
+#5865.before|invalid next_right_edge|2
+validators.links|t|t
+empty|1|t
+#5865.dry|t
+#5865.dry_locks|0
+#5865.repair|t
+caller.temp|{edge,edge_data,face,face_check,hole_check,node,shell_check}
+#5865.restored|t
+#5865.idempotent|0
+scratch.guc.preview|t|0
+scratch.guc.apply|t
+scratch.guc.after|t
+#5859.before|face has wrong mbr
+#5859.before|face without edges
+#5859.before|hole not in advertised face
+#5859.before|invalid face geometry
+#5859.before|universal face has shell rings
+validators.faces|t|t
+#5859.repair|t
+#5859.after|0
+#5859.faces|{0,1,2,3,4,5,6,7,8}|f|10
+#5859.hole|t|1
+#5859.features|31|t
+#5862.before|coincident nodes
+#5862.before|edge crosses edge
+#5862.before|edge crosses node
+#5862.before|edge end node geometry mismatch
+#5862.before|edge not simple
+#5862.before|edge start node geometry mismatch
+validators.geometry|t|t
+#5862.dry|t|t|t|t
+#5862.same_plan|0
+#5862.done|f|0
+#5862.after|0
+#5862.linework|t
+#5862.nodes|1|t
+#5862.endpoints|114|115
+ERROR:  55000
+endpoint.tolerance|t
+endpoint.after|0
+third.preview|{refused,summary}|t
+ERROR:  55000
+third.atomic|t
+third.tolerance|t|t
+third.after|0
+third.edges|4
+ERROR:  55000
+tg.unequal.atomic|t
+tg.repair|t
+tg.after|0
+tg.relation|0
+tg.features|31|t
+tg.signed|2|t
+tg.faces|0|10
+ERROR:  55000
+tg.ambiguous.atomic|t
+tg.orphan.preview|t|t
+ERROR:  55000
+tg.orphan.atomic|t
+bbox.overlap|1
+bbox|t
+bbox.near|-6|BOX(9 14,21 22)
+bbox.distant|-16|BOX(0 0,1 1)
+mbr.srid.repair|1
+mbr.srid.after|0
+mbr.type.repair|1
+mbr.type.after|0
+relation.preview|t
+ERROR:  55000
+relation.outside|1
+null.edge.preview|t
+ERROR:  55000
+ERROR:  55000
+diagonal.split|1
+diagonal.sides|t
+diagonal.after|0
+diagonal.features|31|t
+interior.repair|t
+interior.sides|3|4
+interior.after|0
+interior.features|31|t
+bbox.hole.repair|t
+bbox.hole.sides|9|1
+bbox.hole.after|0
+bbox.hole.features|31|t
+bbox.hole.zero|1
+bbox.hole.zero.after|0
+bbox.empty.node.preview|t
+ERROR:  55000
+bbox.orphans|2
+bbox.orphans.after|0
+postcheck.plan|1|2
+negative.seq.preview|t
+ERROR:  55000
+negative.seq.atomic|t
+lagging.seq.preview|t|t
+ERROR:  55000
+lagging.seq.atomic|t
+postcheck.preview|t|t
+ERROR:  55000
+postcheck.atomic|t
+cluster.limit.preview|t
+ERROR:  55000
+bbox.invalid.star|Invalid topology primitives
+clusters.repair|2
+clusters.after|0
+sweep.child|t|t
+sweep.siblings|0|0|0|base
+sweep.parent|0|0|0|hierarchical
+sweep.moved|0|0|0|hierarchical,relation-only
+sweep.metadata|t
+sweep.metadata.after|0|0|0
+sweep.metadata.shapes|relation-only|1|t
+sweep.before|coincident nodes
+sweep.before|edge crosses edge
+sweep.before|edge crosses node
+sweep.before|face without edges
+sweep.before|invalid next_left_edge
+sweep.before|invalid next_right_edge
+sweep.repair|t
+sweep.after|0|0|0
+sweep.child.faces|2
+sweep.shapes|base|25|t
+sweep.shapes|hierarchical|7|t
+sweep.shapes|relation-only|1|t
+sweep.again|0|0
+sweep.unchanged|t
+missing|1
+universal|1
+restored|0|t
+bbox.interior|1
+bbox.interior.after|0
+bbox.srid.nearest|1
+bbox.boundary|1
+bbox.srid.remote|0
+bbox.srid.local|1
+bbox.srid.remote.face|1|t
+bbox.srid.remote.face|100|t
+bbox.hidden.srid|1
+bbox.hidden.srid.after|0
+bbox.hidden.zero|2
+bbox.hidden.zero.after|0
+bbox.hidden.preview|2
+bbox.hidden.apply|2
+bbox.hidden.parent|1|1|t
+bbox.hidden.after|0
+bbox.hidden.third|2
+bbox.hidden.third.parent|1|t
+bbox.hidden.third.after|0
+bbox.hidden.third.again|0
+bbox.hidden.shrunk|2
+bbox.hidden.shrunk.parent|1|t
+bbox.hidden.shrunk.after|0
+bbox.east.link|1
+bbox.east.link.after|0
+bbox.hidden.east.disjoint|5
+bbox.hidden.east.disjoint.state|{1,1,1,1}|t
+bbox.hidden.east.disjoint.after|0
+bbox.hidden.east.shrunk|5
+bbox.hidden.east.shrunk.state|{1,1,1,1}|t
+bbox.hidden.east.shrunk.after|0
+bbox.hidden.east.partial|5
+bbox.hidden.east.partial.state|{1,1,1,1}|t
+bbox.hidden.east.partial.after|0
+bbox.hidden.east.combined.before|1
+bbox.hidden.east.combined|6
+bbox.hidden.east.combined.state|{1,1,1,1}|3|t
+bbox.hidden.east.combined.after|0
+bbox.shells.before|face has multiple shells
+bbox.shells.repair|1
+bbox.shells.after|0
+bbox.shells.labels|2|t
+pinched.before|0
+pinched.unreferenced|1
+pinched.unreferenced.after|0
+pinched.unreferenced.faces|t|t
+pinched.referenced|1
+pinched.referenced.after|0
+pinched.referenced.faces|1|t
+pinched.referenced.faces|2|t
+nested.hole.before|t
+nested.hole.repair|1
+nested.hole.sides|1|0
+nested.hole.sides|2|1
+nested.hole.sides|3|2
+nested.hole.after|0
+local|1
+local.remaining|invalid next_right_edge|2
+ERROR:  55000
+shared.refused|f
+shared|3000000000|3000000002
+shared.after|0
+face.slot.plan|1
+face.slot.preview|t
+ERROR:  55000
+ERROR:  55000
+postcheck.rollback|2

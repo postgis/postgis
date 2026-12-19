@@ -36,7 +36,7 @@ $$ LANGUAGE 'sql' IMMUTABLE STRICT;
 -- }
 
 -- {
--- Draw the next value of a topology primary key.
+-- Resolve the sequence of a topology primary key.
 --
 -- The sequence to draw from is the one the column DEFAULT refers to, read out
 -- of pg_depend.  Reading information_schema.columns.column_default and running
@@ -51,8 +51,8 @@ $$ LANGUAGE 'sql' IMMUTABLE STRICT;
 --
 -- Availability: 3.8.0
 -- }{
-CREATE OR REPLACE FUNCTION topology._NextPrimaryKeyValue(atopology varchar, atable name, acolumn name)
-  RETURNS bigint
+CREATE OR REPLACE FUNCTION topology._PrimaryKeySequence(atopology varchar, atable name, acolumn name)
+  RETURNS regclass
 AS $$
 DECLARE
   relid regclass;
@@ -125,7 +125,17 @@ BEGIN
       relid::text, pg_catalog.quote_ident(acolumn);
   END IF;
 
-  RETURN pg_catalog.nextval(seqid);
+  RETURN seqid::regclass;
+END
+$$ LANGUAGE 'plpgsql' STABLE STRICT;
+-- }
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._NextPrimaryKeyValue(atopology varchar, atable name, acolumn name)
+  RETURNS bigint
+AS $$
+BEGIN
+  RETURN pg_catalog.nextval(topology._PrimaryKeySequence(atopology, atable, acolumn));
 END
 $$ LANGUAGE 'plpgsql' VOLATILE STRICT;
 -- }
