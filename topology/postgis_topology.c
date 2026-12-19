@@ -765,7 +765,7 @@ read_topology_table_prefix(FunctionCallInfo fcinfo, int arg)
 static LWT_TOPOLOGY *
 load_read_topology_arg(FunctionCallInfo fcinfo, bool topology_record, int prefix_arg, int fail_flavor)
 {
-	char *prefix = topology_record ? read_topology_table_prefix(fcinfo, prefix_arg) : NULL;
+	char *volatile prefix = topology_record ? read_topology_table_prefix(fcinfo, prefix_arg) : NULL;
 	const LWT_BE_TOPOLOGY *previous_topo = be_data.last_loaded_topo;
 	int previous_flavor = be_data.topoLoadFailMessageFlavor;
 	LWT_TOPOLOGY *volatile topo = NULL;

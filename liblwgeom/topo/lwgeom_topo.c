@@ -7919,7 +7919,9 @@ _lwt_UpdateFaceMBRs(LWT_TOPOLOGY *topo, const LWT_ELEMID *face_ids, size_t n_fac
 		else if (updated_faces != n_update)
 		{
 			lwerror(
-			    "Unexpected error: %" PRIu64 " faces updated when expecting %zu", updated_faces, n_update);
+			    "Unexpected error: %" PRIu64 " faces updated when expecting %" PRIu64,
+			    updated_faces,
+			    (uint64_t)n_update);
 			status = -1;
 		}
 	}

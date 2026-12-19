@@ -2160,7 +2160,7 @@ SELECT ST_AsEWKT(ST_GeomFromGML('
 SELECT feature_id, properties -&gt;&gt; 'name' AS name, geom
 FROM rebuilt, ST_FromMVT(data)
 ORDER BY feature_id;</programlisting>
-		<screen role="visual-primary text-primary"> feature_id | name |     geom
+		<screen role="visual-primary text-primary geometry-as-text"> feature_id | name |     geom
 ------------+------+--------------
           1 | Oak  | POINT(16 20)
           2 | Ash  | POINT(32 40)
