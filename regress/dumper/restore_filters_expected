@@ -1,0 +1,10 @@
+87|CHECK ((srid > 5))
+1|new
+2|custom
+3|local
+-- comment
+SET search_path = xyz;
+0
+verbose-list|2|0|{1,3}
+multiline-insert|1|t
+srs-constraints|{c,p}

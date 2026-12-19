@@ -19,6 +19,13 @@ cat > "$tmp/bin/pg_restore" <<'MOCK'
 if [ "${1-}" = --version ]; then
     echo 'pg_restore (PostgreSQL) 19.0'
 fi
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-L" ]; then
+        cp "$2" "$RESTORE_MANIFEST"
+        exit 0
+    fi
+    shift
+done
 exit 0
 MOCK
 chmod +x "$tmp/bin/pg_dump" "$tmp/bin/pg_restore"
@@ -32,7 +39,7 @@ cat > "$tmp/toc" <<'TOC'
 104; 0 0 COMMENT public FUNCTION _st_convolve(rast raster, nband integer, matrix double precision[], pixeltype text, normalized boolean) postgres
 TOC
 
-PATH="$tmp/bin:$PATH" "$restore" -L "$tmp/toc" -s public "$tmp/dump" >/dev/null
+RESTORE_MANIFEST="$tmp/dump.lst" PATH="$tmp/bin:$PATH" "$restore" -L "$tmp/toc" -s public "$tmp/dump" >/dev/null
 
 if grep -q 'addrasterconstraints' "$tmp/dump.lst"; then
     echo 'postgis_restore failed to skip PostGIS PROCEDURE comment lines' >&2

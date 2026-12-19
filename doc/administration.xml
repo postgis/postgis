@@ -380,6 +380,14 @@ using the PostGIS package and update scripts for the new server. Recheck
 
 	  <programlisting language="bash">postgis_restore "/somepath/olddb.backup" | psql -h localhost -p 5432 -U postgres newdb 2&gt; errors.txt</programlisting>
 
+	  <para>
+		To pass archive filtering options to
+		<application>pg_restore</application>, put them after a
+		<literal>--</literal> separator following the dump path.
+		For example, to restore object definitions without application data:
+	  </para>
+	  <programlisting language="bash">postgis_restore -d "/somepath/olddb.backup" -- --schema-only | psql newdb</programlisting>
+
 	</listitem>
 
 	</orderedlist>

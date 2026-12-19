@@ -400,6 +400,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           comments (Darafei Praliaskouski)
  - #3472, GT-706, ST_AsX3D can emit collection members without Shape wrappers
           (requested by Tom van Tilburg; implemented by Darafei Praliaskouski)
+ - #2584, GT-643, Pass pg_restore options through postgis_restore
+          (Jason Smith, Darafei Praliaskouski)
  - #1195, GT-435, [topology] Allow CopyTopology to skip layers
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #6097, [topology] Add exclude_shared_node parameter to
