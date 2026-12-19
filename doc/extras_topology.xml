@@ -2259,6 +2259,32 @@ data changes committed by other sessions (or updates queried from
 </para>
 </note>
 
+<para>
+For example, suppose <literal>mycoverage</literal> has an integer primary key
+<literal>id</literal>, a source geometry column <literal>geom</literal>,
+and a TopoGeometry column <literal>topogeom</literal> registered as layer 1 of
+<literal>mytopology</literal>. To keep two batches atomic and refresh statistics
+between them, split the update by ID within one transaction.
+</para>
+<programlisting>BEGIN;
+
+UPDATE mycoverage
+SET topogeom = topology.toTopoGeom(geom, 'mytopology', 1)
+WHERE id &lt; 10000 AND topogeom IS NULL;
+
+ANALYZE mytopology.edge_data, mytopology.node, mytopology.face, mytopology.relation;
+
+UPDATE mycoverage
+SET topogeom = topology.toTopoGeom(geom, 'mytopology', 1)
+WHERE id &gt;= 10000 AND topogeom IS NULL;
+
+COMMIT;</programlisting>
+<para>
+Choose batch boundaries for the load. A successful <command>ANALYZE</command>
+makes statistics that include the first batch available to the next
+<command>UPDATE</command> in the same transaction. Both batches commit together.
+</para>
+
 	</section>
 
 	<section xml:id="Topology_Constructors">
