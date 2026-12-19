@@ -16390,7 +16390,7 @@ CROSS JOIN LATERAL (VALUES
             <refentry xml:id="RT_ST_Polygon">
               <refnamediv>
                     <refname>ST_Polygon</refname>
-                    <refpurpose>Returns a multipolygon geometry formed by the union of pixels that have a pixel value that is not no data value.  If no band number is specified, band num defaults to 1.</refpurpose>
+                    <refpurpose>Returns a MultiPolygon geometry formed by the union of pixels that have a pixel value that is not no data value.  If no band number is specified, band num defaults to 1.</refpurpose>
               </refnamediv>
 
               <refsynopsisdiv>
@@ -16407,8 +16407,8 @@ CROSS JOIN LATERAL (VALUES
                     <title>Description</title>
                     <para>Changed 3.3.0, validation and fixing is disabled to improve performance. May result invalid geometries.</para>
                     <para role="availability" conformance="0.1.6">Availability: 0.1.6 Requires GDAL 1.7 or higher.</para>
-                    <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 Improved Speed (fully C-Based) and the returning multipolygon is ensured to be valid.</para>
-                    <para role="changed" conformance="2.1.0">Changed: 2.1.0 In prior versions would sometimes return a polygon, changed to always return multipolygon.</para>
+                    <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 Improved Speed (fully C-Based) and the returning MultiPolygon is ensured to be valid.</para>
+                    <para role="changed" conformance="2.1.0">Changed: 2.1.0 In prior versions would sometimes return a polygon, changed to always return MultiPolygon.</para>
                 </refsection>
 
                 <refsection>

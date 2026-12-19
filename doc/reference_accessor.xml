@@ -265,7 +265,7 @@ The returned geometry retains the SRID and dimensionality
 			</para>
 
 			<note><para>
-In degenerate cases (i.e. a single vertex in input) the returned linestring
+In degenerate cases (i.e. a single vertex in input) the returned LineString
 will be formally invalid (no interior).
 The result is still topologically valid.
 			</para></note>
@@ -1314,7 +1314,7 @@ CROSS JOIN LATERAL ST_Dump(ST_ExteriorRing(geom)) AS ring;</programlisting>
 	  <refsection>
 		<title>Standard Examples</title>
 
-		<para>Extracting a subset of points from a 3D multipoint.</para>
+		<para>Extracting a subset of points from a 3D MultiPoint.</para>
 		<programlisting>
 <![CDATA[
 SELECT n, ST_GeometryN(geom, n) As geomewkt
@@ -1539,7 +1539,7 @@ FROM
 	  <refsection>
 		<title>Description</title>
 
-		<para>Returns the Nth interior ring (hole) of a POLYGON geometry as a LINESTRING. The index starts at 1. Returns NULL if the geometry is not a polygon or the index is out of range.</para>
+		<para>Returns the Nth interior ring (hole) of a POLYGON geometry as a LineString. The index starts at 1. Returns NULL if the geometry is not a polygon or the index is out of range.</para>
 		<para>The array overload takes a one-dimensional integer array and returns one
 			row per entry in array order, including NULL rows for NULL or out-of-range
 			indexes. An empty array or NULL input returns no rows.</para>
@@ -1974,7 +1974,7 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 				<para>
 					Closed linestrings are not considered polygonal components,
 					so you would still get a true return by passing
-          a single closed linestring no matter its orientation.
+          a single closed LineString no matter its orientation.
 				</para>
 			</note>
 
@@ -2040,7 +2040,7 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 				<para>
 					Closed linestrings are not considered polygonal components,
 					so you would still get a true return by passing
-          a single closed linestring no matter its orientation.
+          a single closed LineString no matter its orientation.
 				</para>
 			</note>
 
@@ -2847,8 +2847,8 @@ VALUES ('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 	  <refsection>
 		<title>Description</title>
 
-		<para>Return the Nth point in a single linestring or circular linestring in the
-			geometry. Negative values are counted backwards from the end of the LineString, so that -1 is the last point. Returns NULL if there is no linestring in the
+		<para>Return the Nth point in a single LineString or circular LineString in the
+			geometry. Negative values are counted backwards from the end of the LineString, so that -1 is the last point. Returns NULL if there is no LineString in the
 			geometry.</para>
 		<para>The array overload takes a one-dimensional integer array and returns one
 			row per entry in array order, including NULL rows for NULL or out-of-range
@@ -2879,8 +2879,8 @@ VALUES ('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 		<para>&Z_support;</para>
 		<para>&curve_support;</para>
 		<para role="changed" conformance="2.0.0">Changed: 2.0.0 no longer works with single geometry multilinestrings.  In older
-	  versions of PostGIS -- a single line multilinestring would work happily with this
-	  function and return the start point.  In 2.0.0 it just returns NULL like any other multilinestring.</para>
+	  versions of PostGIS -- a single line MultiLineString would work happily with this
+	  function and return the start point.  In 2.0.0 it just returns NULL like any other MultiLineString.</para>
 		<para role="changed" conformance="2.3.0"> Changed: 2.3.0 : negative indexing available (-1 is last point)
     </para>
       <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the integer array and range overloads.</para>
@@ -4045,7 +4045,7 @@ FROM (SELECT 'NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry AS curve) AS c,
 	<refentry xml:id="ST_NurbsToLineString">
 		<refnamediv>
 			<refname>ST_NurbsToLineString</refname>
-			<refpurpose>Converts a NURBS curve to a LINESTRING by uniform sampling.</refpurpose>
+			<refpurpose>Converts a NURBS curve to a LineString by uniform sampling.</refpurpose>
 		</refnamediv>
 
 		<refsynopsisdiv>
@@ -4060,7 +4060,7 @@ FROM (SELECT 'NURBSCURVE(2, (0 0, 5 10, 10 0))'::geometry AS curve) AS c,
 
 		<refsection>
 			<title>Description</title>
-			<para>Converts a NURBS curve to a LINESTRING geometry by creating a piecewise linear approximation. The curve is sampled at uniformly distributed parameter values and the resulting points are connected with straight line segments.</para>
+			<para>Converts a NURBS curve to a LineString geometry by creating a piecewise linear approximation. The curve is sampled at uniformly distributed parameter values and the resulting points are connected with straight line segments.</para>
 
 			<para>The optional <varname>num_segments</varname> parameter specifies the number of line segments in the output (default: 32, range: 2-10000). Higher values produce smoother approximations but increase geometry complexity.</para>
 

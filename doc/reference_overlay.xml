@@ -243,7 +243,7 @@ Computes a geometry representing the shared portion of geometries A and B.
 <screen role="visual-primary text-primary geometry-as-text">POINT(0 0)</screen>
 <para>
 Clip all lines (trails) by country. Here we assume country geom are POLYGON or MULTIPOLYGONS.
-NOTE: we are only keeping intersections that result in a LINESTRING or MULTILINESTRING because we don't
+NOTE: we are only keeping intersections that result in a LineString or MultiLineString because we don't
 care about trails that just share a point. The dump is needed to expand a geometry collection into individual single MULT* parts.
 The below is fairly generic and will work for polys, etc. by just changing the where clause.</para>
 <programlisting>select clipped.gid, clipped.f_name, clipped_geom
@@ -508,13 +508,13 @@ SELECT ST_Node('MULTILINESTRING ((2 5,2 1,7 1),(6 1,4 1,2 3,2 5))'::geometry) As
             <note><para>
             If the input and blade do not intersect due to numerical precision issues,
             the input may not be split as expected.
-            For point or multipoint blades on lines, pass a <varname>tolerance</varname>.
+            For point or MultiPoint blades on lines, pass a <varname>tolerance</varname>.
             For linear or polygonal blades, it may be necessary
             to snap the input to the blade first, using <xref linkend="ST_Snap"/> with a small tolerance.
             </para></note>
 
             <para role="availability" conformance="2.0.0">Availability: 2.0.0 requires GEOS</para>
-            <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0 support for splitting a line by a multiline, a multipoint or (multi)polygon boundary was introduced.</para>
+            <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0 support for splitting a line by a multiline, a MultiPoint or (multi)polygon boundary was introduced.</para>
             <para role="enhanced" conformance="2.5.0">Enhanced: 2.5.0 support for splitting a polygon by a multiline was introduced.</para>
             <para role="availability" conformance="3.8.0">Availability: 3.8.0 for the three-argument overload.</para>
 

@@ -1018,7 +1018,7 @@ input_(g) not simple | MULTILINESTRING((30 190,60 60,170 10),(100 190,180 150,80
 	Simplicity is primarily used as a basis for defining geometric validity.
     It is also a requirement for some kinds of spatial data models
     (for example, linear networks often disallow lines that cross).
-    Multipoint and linear geometry can be made simple using <xref linkend="ST_UnaryUnion"/>.
+    MultiPoint and linear geometry can be made simple using <xref linkend="ST_UnaryUnion"/>.
     </para>
     </section>
 
@@ -2020,8 +2020,8 @@ AVERYLONGCOLUMNNAME DBFFIELD2</literallayout>
       <listitem>
         <para>
           Generate simple geometries instead of MULTI geometries.  Will only succeed if
-          all the geometries are actually single (I.E. a MULTIPOLYGON with a single shell, or
-          or a MULTIPOINT with a single vertex).
+          all the geometries are actually single (I.E. a MultiPolygon with a single shell, or
+          or a MultiPoint with a single vertex).
         </para>
       </listitem>
     </varlistentry>

@@ -604,6 +604,30 @@ class DocBookSourceLintTest(_DocBookQATestCase):
         )
         return check_html_file(path, set())
 
+    def test_geometry_type_casing_violations_and_clean_cases(self):
+        self.assertCategories(
+            '<refentry xml:id="f"><para>Creates a <type>multipolygon</type>.</para></refentry>',
+            {"geometry-type-casing"},
+        )
+        self.assertCategories(
+            '<refentry xml:id="f"><para>Returns a multipolygon.</para></refentry>',
+            {"geometry-type-casing"},
+        )
+        self.assertCategories(
+            '<refentry xml:id="f"><refnamediv><refpurpose>Splits a Multipoint.</refpurpose></refnamediv></refentry>',
+            {"geometry-type-casing"},
+        )
+        self.assertCategories(
+            '<refentry xml:id="f"><para>Returns a LINESTRING.</para></refentry>',
+            {"geometry-type-casing"},
+        )
+        self.assertCategories(
+            '<refentry xml:id="f"><para>A <type>MultiPolygon</type> contains polygon elements such as '
+            '<code>MULTIPOLYGON(((0 0,0 1,1 1,0 0)))</code>, <literal>LINESTRING</literal>, '
+            "'MULTILINESTRING', LINESTRING EMPTY, and 2D LINESTRING geometry.</para></refentry>",
+            set(),
+        )
+
 
 class DocBookHtmlLintTest(_DocBookQATestCase):
     def html_findings(self, body: str, required_kinds: set[str] | None = None):

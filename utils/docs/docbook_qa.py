@@ -121,6 +121,58 @@ OUTPUT_DASH_RUN_RE = re.compile(r"(?m)^\s*-{3,}")
 PSQL_MESSAGE_RE = re.compile(r"(?m)^\s*(?:ERROR|NOTICE|WARNING|DETAIL|HINT|CONTEXT):")
 REDUNDANT_OUTPUT_CAPTION_RE = re.compile(r"(?:output|result|results|returns|the output):?", re.IGNORECASE)
 ANCIENT_VERSION_RE = re.compile(r"\b(?:0\.\d+|1\.[0-5])(?:\.\d+)?\b")
+GEOMETRY_TYPE_NAMES = (
+    "Point",
+    "LineString",
+    "Polygon",
+    "MultiPoint",
+    "MultiLineString",
+    "MultiPolygon",
+    "GeometryCollection",
+    "CircularString",
+    "CompoundCurve",
+    "CurvePolygon",
+    "MultiCurve",
+    "MultiSurface",
+    "PolyhedralSurface",
+    "Triangle",
+    "TIN",
+)
+COMPOUND_GEOMETRY_TYPE_NAMES = tuple(
+    name for name in GEOMETRY_TYPE_NAMES if name not in {"Point", "Polygon", "Triangle", "TIN"}
+)
+GEOMETRY_TYPE_CANONICAL = {name.lower(): name for name in GEOMETRY_TYPE_NAMES}
+PROSE_CODE_SKIP_TAGS = {
+    "code",
+    "command",
+    "email",
+    "filename",
+    "function",
+    "link",
+    "literal",
+    "parameter",
+    "programlisting",
+    "screen",
+    "symbol",
+    "ulink",
+    "uri",
+    "varname",
+    "xref",
+}
+PROSE_WKT_LITERAL_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(name.upper()) for name in GEOMETRY_TYPE_NAMES) + r")"
+    r"(?:\s+[ZM]{1,2})?\s*(?:\(|EMPTY\b)"
+)
+PROSE_SINGLE_QUOTED_RE = re.compile(r"'[^'\n]*'")
+PROSE_COMPOUND_TYPE_RE = re.compile(
+    r"\b(" + "|".join(re.escape(name) for name in COMPOUND_GEOMETRY_TYPE_NAMES) + r")\b",
+    re.IGNORECASE,
+)
+PROSE_ARTICLE_UPPER_TYPE_RE = re.compile(
+    r"\b(?:a|an|the|returned|single|input|output)\s+("
+    + "|".join(re.escape(name.upper()) for name in COMPOUND_GEOMETRY_TYPE_NAMES)
+    + r")\b(?!\s+(?:geometry|geography)\b|,)"
+)
 SELECT_START_RE = re.compile(r"^\s*SELECT\b", re.IGNORECASE | re.MULTILINE)
 EXAMPLE_SECTION_TITLE_RE = re.compile(r"^(?:same\s+)?examples?\b", re.IGNORECASE)
 RASTER_IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
@@ -475,6 +527,42 @@ def has_ragged_scalar_output_indent(text: str) -> bool:
     return all(VERBATIM_SIMPLE_SCALAR_RE.fullmatch(line.strip()) for line in lines)
 
 
+def prose_text_without_code(node: ET.Element) -> str:
+    parts: list[str] = []
+
+    def walk(current: ET.Element, include_self: bool) -> None:
+        if not include_self and local_name(current) in PROSE_CODE_SKIP_TAGS:
+            return
+        if current.text:
+            parts.append(current.text)
+        for child in current:
+            walk(child, False)
+            if child.tail:
+                parts.append(child.tail)
+
+    walk(node, True)
+    return " ".join("".join(parts).split())
+
+
+def find_geometry_type_casing_issues(text: str) -> list[tuple[str, str]]:
+    stripped = PROSE_SINGLE_QUOTED_RE.sub(" ", PROSE_WKT_LITERAL_RE.sub(" ", text))
+    seen: set[tuple[str, str]] = set()
+    issues: list[tuple[str, str]] = []
+    for match in PROSE_COMPOUND_TYPE_RE.finditer(stripped):
+        word = match.group(1)
+        canonical = GEOMETRY_TYPE_CANONICAL[word.lower()]
+        if word != canonical and word != word.upper() and (word, canonical) not in seen:
+            seen.add((word, canonical))
+            issues.append((word, canonical))
+    for match in PROSE_ARTICLE_UPPER_TYPE_RE.finditer(stripped):
+        word = match.group(1)
+        canonical = GEOMETRY_TYPE_CANONICAL[word.lower()]
+        if (word, canonical) not in seen:
+            seen.add((word, canonical))
+            issues.append((word, canonical))
+    return issues
+
+
 def add_source_findings(root: ET.Element, path: Path) -> list[Finding]:
     findings: list[Finding] = []
 
@@ -752,6 +840,22 @@ def add_source_findings(root: ET.Element, path: Path) -> list[Finding]:
             findings.append(Finding(
                 "warning", "metadata-role-in-admonition", source_location(path, node),
                 f"metadata para role={role!r} is nested inside an admonition; prefer a plain role para in Description",
+            ))
+
+    for node in named_descendants(root, "type"):
+        type_text = normalized_text(node)
+        canonical = GEOMETRY_TYPE_CANONICAL.get(type_text.lower())
+        if canonical is not None and type_text != canonical:
+            findings.append(Finding(
+                "warning", "geometry-type-casing", source_location(path, node),
+                f"geometry <type> {type_text!r} should use canonical casing {canonical!r}",
+            ))
+
+    for node in named_descendants(root, "para", "refpurpose"):
+        for found, canonical in find_geometry_type_casing_issues(prose_text_without_code(node)):
+            findings.append(Finding(
+                "warning", "geometry-type-casing", source_location(path, node),
+                f"named geometry type {found!r} in prose should use {canonical!r} (or WKT / code markup)",
             ))
     return findings
 

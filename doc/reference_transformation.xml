@@ -897,7 +897,7 @@ FROM params;</programlisting>
 		<para>Move a point 1 degree longitude</para>
 		<programlisting>SELECT ST_Translate(ST_GeomFromText('POINT(-71.01 42.37)', 4326), 1, 0) AS wgs_transgeomtxt;</programlisting>
 <screen role="geometry-as-text">POINT(-70.01 42.37)</screen>
-		<para>Move a linestring 1 degree longitude and 1/2 degree latitude</para>
+		<para>Move a LineString 1 degree longitude and 1/2 degree latitude</para>
 		<programlisting>SELECT ST_Translate(ST_GeomFromText('LINESTRING(-71.01 42.37,-71.11 42.38)', 4326), 1, 0.5) AS wgs_transgeomtxt;</programlisting>
 <screen role="geometry-as-text">LINESTRING(-70.01 42.87,-70.11 42.88)</screen>
 		<para>Move a 3d point</para>

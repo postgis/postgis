@@ -1181,6 +1181,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Developer Experience *
 
+ - #3455, GT-1345, Document geometry names and SQL parameter conventions in the
+          developer guide, enforce geometry type casing in docbook_qa.py, and
+          normalize geometry type capitalization across the manual
+          (requested by Dan Baston; implemented by Darafei Praliaskouski)
  - #5381, #6014, #5074, Validate DocBook XML/entities/elements in doc/po
           translations via a dedicated non-blocking CI check and fall back
           individual broken translations to English at build time so Weblate

@@ -38,7 +38,7 @@
 			<title>Description</title>
 
 			<para>Returns a point interpolated along a line at a fractional location.
-            First argument must be a LINESTRING.
+            First argument must be a LineString.
             Second argument is a float between 0 and 1
 			representing the fraction of line length
             where the point is to be located.
@@ -142,7 +142,7 @@ FROM street;
 			<title>Description</title>
 
 			<para>Returns a point interpolated along a 3D line at a fractional location.
-            First argument must be a LINESTRING. Second argument is a float between 0 and 1
+            First argument must be a LineString. Second argument is a float between 0 and 1
 			representing the point location as a fraction of line length.
             The M value is interpolated if present.
             </para>
@@ -203,14 +203,14 @@ FROM street;
 		  <refsection>
 			<title>Description</title>
 
-			<para>Extracts a section of a LINESTRING or MULTILINESTRING using
+			<para>Extracts a section of a LineString or MultiLineString using
 			fractions of its 3D length. For inputs without Z, it uses 2D length.
 			M values are interpolated at new vertices when present.
 			Both fractions must be finite and in the range [0, 1].
 			The start fraction must be less than or equal to the end fraction.
 			An empty input returns NULL.</para>
 
-			<para>Equal fractions return a POINT. For a MULTILINESTRING,
+			<para>Equal fractions return a Point. For a MultiLineString,
 			fractions are measured along its members in order, without
 			counting gaps. A cut uses its exact fraction of the total
 			length. New vertex coordinates are rounded to double precision.
@@ -315,7 +315,7 @@ FROM data;</programlisting>
 
 			<para>Returns one or more points interpolated along a line at a fractional interval.
             The first argument
-			must be a LINESTRING. The second argument is a float8 between 0 and 1
+			must be a LineString. The second argument is a float8 between 0 and 1
 			representing the spacing between the points as a fraction of
 			line length. If the third argument is false, at most one point
 			will be constructed (which is equivalent to <xref linkend="ST_LineInterpolatePoint"/>.)
@@ -323,7 +323,7 @@ FROM data;</programlisting>
 
 		<para>
 			If the result has zero or one points, it is returned as a POINT.
-			If it has two or more points, it is returned as a MULTIPOINT.
+			If it has two or more points, it is returned as a MultiPoint.
 		</para>
 
 
@@ -490,7 +490,7 @@ LIMIT 1;</programlisting>
 
 			<para>Computes the line which is the section of the input line
 			starting and ending at the given fractional locations.
-            The first argument must be a LINESTRING.
+            The first argument must be a LineString.
 			The second and third arguments are values in the range [0, 1]
             representing the start and end locations.
             For geometry inputs, the fractions are measured in 2D line length.
@@ -1058,7 +1058,7 @@ at_gap         | MULTIPOINT ZM ((0 0 1 12.5),(5 0 1 12.5))</screen>
 
 		   <para>Geometry uses planar 2D segment lengths. Geography uses spheroidal
 		   segment lengths, including vertical displacement in meters when Z is
-		   present. Measures continue across the parts of a MULTILINESTRING
+		   present. Measures continue across the parts of a MultiLineString
 		   without counting the distance between parts.</para>
 
 			<para role="availability" conformance="1.5.0">Availability: 1.5.0 for geometry.</para>

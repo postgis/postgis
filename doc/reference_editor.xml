@@ -708,7 +708,7 @@ the given vertex <parameter>point</parameter>.
 	  <refnamediv>
 		<refname>ST_ForceCollection</refname>
 
-		<refpurpose>Convert the geometry into a GEOMETRYCOLLECTION.</refpurpose>
+		<refpurpose>Convert the geometry into a GeometryCollection.</refpurpose>
 	  </refnamediv>
 
 	  <refsynopsisdiv>
@@ -723,7 +723,7 @@ the given vertex <parameter>point</parameter>.
 	  <refsection>
 		<title>Description</title>
 
-		<para>Converts the geometry into a GEOMETRYCOLLECTION. This is
+		<para>Converts the geometry into a GeometryCollection. This is
 			useful for simplifying the WKB representation.</para>
 
 		<para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces was introduced.</para>
@@ -1580,7 +1580,7 @@ FROM test, generate_series(15, -15, -1) AS digits;</programlisting>
 	<refentry xml:id="ST_RemovePoint">
 	  <refnamediv>
 		<refname>ST_RemovePoint</refname>
-		<refpurpose>Remove a point from a linestring.</refpurpose>
+		<refpurpose>Remove a point from a LineString.</refpurpose>
 	  </refnamediv>
 	  <refsynopsisdiv>
 		<funcsynopsis>
@@ -1596,7 +1596,7 @@ FROM test, generate_series(15, -15, -1) AS digits;</programlisting>
 		<title>Description</title>
 
 		<para>Removes a point from a LineString, given its index (0-based).
-        Useful for turning a closed line (ring) into an open linestring.
+        Useful for turning a closed line (ring) into an open LineString.
         </para>
         <para role="enhanced" conformance="3.2.0">Enhanced: 3.2.0</para>
 		<para role="availability" conformance="1.1.0">Availability: 1.1.0</para>
@@ -1852,16 +1852,16 @@ view       | POLYGON((12 12,12 18,18 18,18 12,12 12))</screen>
 			<listitem><para>a POLYGON with all rings with less vertices,</para></listitem>
 			<listitem><para>a POLYGON with a reduced number of interior rings (having possibly less vertices),</para></listitem>
 			<listitem><para>a POLYGON EMPTY, or</para></listitem>
-			<listitem><para>a MULTIPOLYGON with a reduced number of polygons (having possibly less interior rings or vertices), or</para></listitem>
+			<listitem><para>a MultiPolygon with a reduced number of polygons (having possibly less interior rings or vertices), or</para></listitem>
 			<listitem><para>a MULTIPOLYGON EMPTY.</para></listitem>
 			</itemizedlist>
 		</para>
-		<para>For linestring types, evaluation is done for each linestring which can lead to one of the following results:
+		<para>For LineString types, evaluation is done for each LineString which can lead to one of the following results:
             <itemizedlist>
             <listitem><para>the original geometry,</para></listitem>
-			<listitem><para>a LINESTRING with a reduced number of vertices,</para></listitem>
+			<listitem><para>a LineString with a reduced number of vertices,</para></listitem>
 			<listitem><para>a LINESTRING EMPTY,</para></listitem>
-			<listitem><para>a MULTILINESTRING with a reduced number of linestrings (having possibly less vertices), or</para></listitem>
+			<listitem><para>a MultiLineString with a reduced number of linestrings (having possibly less vertices), or</para></listitem>
 			<listitem><para>a MULTILINESTRING EMPTY.</para></listitem>
 			</itemizedlist>
 		</para>
@@ -2175,7 +2175,7 @@ ORDER BY segment_no;</programlisting>
 			<para>Change first point in line string from -1 3 to -1 1.</para>
 			<programlisting language="sql">SELECT ST_SetPoint('LINESTRING(-1 2,-1 3)', 0, 'POINT(-1 1)');</programlisting>
 <screen role="visual-primary text-primary geometry-as-text">LINESTRING(-1 1,-1 3)</screen>
-<para>Change last point in a line string (let's play with 3D linestring this time)</para>
+<para>Change last point in a line string (let's play with 3D LineString this time)</para>
 <programlisting language="sql">
 SELECT ST_SetPoint(foo.geom, ST_NumPoints(foo.geom) - 1, 'POINT(-1 1 3)')
 FROM (SELECT 'LINESTRING(-1 2 3,-1 3 4,5 6 7)'::geometry As geom) As foo;</programlisting>
