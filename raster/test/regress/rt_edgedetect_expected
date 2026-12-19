@@ -1,0 +1,10 @@
+sobel_flat|0.000000|sobel_vert|8.000000|sobel_horiz|8.000000|sobel_dump|(1,"{{0,6.32455539703369,6.32455539703369},{0,8,8},{0,6.32455539703369,6.32455539703369}}")|pixeltype|8BUI
+band2|10.000000|null_sobel|t|null_canny|t|empty|0|missing_band|0
+canny_step|(1,"{{0,1,0,0,0},{0,1,0,0,0},{0,1,0,0,0},{0,1,0,0,0},{0,1,0,0,0}}")|canny_hyst|(1,"{{0,0,0,1,0,0},{0,0,0,1,0,0},{0,0,0,1,0,0},{0,0,0,1,0,0},{0,0,0,1,0,0},{0,0,1,0,0,0}}")|canny_diag|9
+mixed_nodata|8|t|255|caps|254|255|nonfinite|(1,"{{NULL,0,0},{0,0,0},{0,0,0}}")
+sobel_1e180|t|flat_1e308|t|t
+ERROR:  Unsupported edge detection method "Prewitt". Use Sobel or Canny
+ERROR:  ST_EdgeDetect low_threshold (20) must not exceed high_threshold (10)
+ERROR:  Unknown ST_EdgeDetect option "band=0". Supported options: band=<number>, pixeltype=<pixel type>, low_threshold=<number>, high_threshold=<number>
+ERROR:  ST_EdgeDetect cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider, or omit NODATA pixels
+ERROR:  value out of range: overflow

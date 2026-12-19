@@ -15002,6 +15002,66 @@ WHERE rid = 2;</programlisting>
         <section xml:id="Raster_Processing_DEM">
             <title>Raster Processing: DEM (Elevation)</title>
 
+            <refentry xml:id="RT_ST_EdgeDetect">
+                <refnamediv>
+                    <refname>ST_EdgeDetect</refname>
+                    <refpurpose>Returns a raster with edges detected using the selected method.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_EdgeDetect</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>method=Sobel</parameter></paramdef>
+                            <paramdef choice="opt"><type>text[] </type> <parameter>options=NULL</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+
+                    <para>Returns a raster with edges detected from the selected input band. The Sobel method returns the gradient magnitude. The Canny method applies Gaussian smoothing, gradient magnitude and direction, non-maximum suppression, double thresholding, and edge tracking by hysteresis, returning 1 for edge pixels and 0 for non-edge pixels. For Canny, <literal>low_threshold=VALUE</literal> and <literal>high_threshold=VALUE</literal> set the gradient magnitude thresholds; defaults are 10 and 20.</para>
+
+                    <para>The optional <varname>options</varname> array accepts <literal>band=N</literal> to select the input band and <literal>pixeltype=TYPE</literal> to select the output pixel type. Defaults are band 1 and 32BF.</para>
+
+                    <para>A NODATA center pixel returns NODATA. NODATA or non-finite neighbors use the center pixel value, and non-finite centers return zero. Output <literal>pixeltype=1BB</literal> cannot preserve NODATA alongside both 0 and 1 values, so use <literal>2BUI</literal> or wider when the input contains NODATA pixels. With NODATA present and an unsigned output pixel type selected, Sobel reserves the largest pixel value for NODATA and caps valid magnitudes one below it.</para>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Compare the edges in the first band of the CC0 public-domain
+                    <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
+                    Sobel shows the strength of each edge. Canny returns a binary mask. Raising both thresholds
+                    removes weaker edges in the background.
+                    For display, <xref linkend="RT_ST_Reclass"/> maps the edge pixels from 1 to 255.</para>
+                    <programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS rast
+)
+SELECT ST_AsPNG(rast, 1) AS "source band",
+       ST_AsPNG(ST_EdgeDetect(rast, 'Sobel', ARRAY['pixeltype=8BUI'])) AS "Sobel",
+       ST_AsPNG(ST_Reclass(ST_EdgeDetect(rast, 'Canny'), 1,
+                           '0:0,1:255', '8BUI')) AS "Canny (10, 20)",
+       ST_AsPNG(ST_Reclass(ST_EdgeDetect(rast, 'Canny',
+                           ARRAY['low_threshold=50', 'high_threshold=100']),
+                           1, '0:0,1:255', '8BUI')) AS "Canny (50, 100)"
+FROM source;</programlisting>
+                    <screen xml:id="ST_EdgeDetect_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_MapAlgebra"/>,
+                        <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_Slope"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Aspect">
                 <refnamediv>
                     <refname>ST_Aspect</refname>

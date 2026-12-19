@@ -3309,3 +3309,298 @@ rt_band_convolve_centered(rt_band src,
 	rtdealloc(valid);
 	return ok;
 }
+
+static double
+_rt_edge_nodata_for_pixtype(rt_pixtype pixtype)
+{
+	switch (pixtype)
+	{
+	case PT_2BUI:
+		return 3.0;
+	case PT_4BUI:
+		return 15.0;
+	case PT_8BUI:
+		return 255.0;
+	case PT_16BUI:
+		return 65535.0;
+	case PT_32BUI:
+		return 4294967295.0;
+	case PT_16BF:
+		return -8192.0;
+	case PT_8BSI:
+	case PT_16BSI:
+	case PT_32BSI:
+		return -1.0;
+	default:
+		return -9999.0;
+	}
+}
+
+static bool
+_rt_canny_hysteresis(uint8_t *cls, uint16_t width, uint16_t height)
+{
+	size_t ncells = (size_t)width * height;
+	size_t cap = ncells < 256 ? ncells : 256, top = 0;
+	uint32_t *stack = rtalloc((cap ? cap : 1U) * sizeof(*stack));
+
+	if (!stack)
+		return false;
+
+	for (size_t i = 0; i < ncells; i++)
+	{
+		if (cls[i] != 3)
+			continue;
+		if (top == cap)
+		{
+			cap *= 2;
+			stack = rtrealloc(stack, cap * sizeof(*stack));
+			if (!stack)
+				return false;
+		}
+		stack[top++] = (uint32_t)i;
+	}
+
+	while (top)
+	{
+		uint32_t cell = stack[--top];
+		uint16_t col = (uint16_t)(cell % width), row = (uint16_t)(cell / width);
+		uint16_t x0 = col ? col - 1U : 0U, y0 = row ? row - 1U : 0U;
+		uint16_t x1 = col + 1U < width ? col + 1U : width - 1U;
+		uint16_t y1 = row + 1U < height ? row + 1U : height - 1U;
+
+		if ((top & 1023U) == 0)
+			LW_ON_INTERRUPT(rtdealloc(stack); return false);
+		for (uint16_t ny = y0; ny <= y1; ny++)
+		{
+			for (uint16_t nx = x0; nx <= x1; nx++)
+			{
+				size_t nidx = (size_t)ny * width + nx;
+
+				if (cls[nidx] != 2)
+					continue;
+				cls[nidx] = 3;
+				if (top == cap)
+				{
+					cap *= 2;
+					stack = rtrealloc(stack, cap * sizeof(*stack));
+					if (!stack)
+						return false;
+				}
+				stack[top++] = (uint32_t)nidx;
+			}
+		}
+	}
+
+	rtdealloc(stack);
+	return true;
+}
+
+bool
+rt_band_edge_detect(rt_band src,
+		    rt_band dst,
+		    bool canny,
+		    double low_threshold,
+		    double high_threshold,
+		    bool *overflowed,
+		    bool *nodata_1bb)
+{
+	static const double gauss_diff[9] = {1, 2, 1, 2, 0, 2, 1, 2, 1};
+	static const double sobel_x[9] = {-1, 0, 1, -2, 0, 2, -1, 0, 1};
+	static const double sobel_y[9] = {-1, -2, -1, 0, 0, 0, 1, 2, 1};
+	static const int8_t dir_dx[4] = {1, 1, 0, -1};
+	static const int8_t dir_dy[4] = {0, 1, 1, 1};
+	uint16_t width, height;
+	size_t ncells;
+	double *vals = NULL, *smoothed = NULL, *gx = NULL, *gy = NULL, *mag = NULL;
+	const double *grad_src;
+	uint8_t *valid = NULL, *dir = NULL, *cls = NULL;
+	bool any_missing = false, all_nodata = false, ok = false;
+	double mag_limit = INFINITY;
+
+	if (overflowed)
+		*overflowed = false;
+	if (nodata_1bb)
+		*nodata_1bb = false;
+	if (!src || !dst || rt_band_get_width(src) != rt_band_get_width(dst) ||
+	    rt_band_get_height(src) != rt_band_get_height(dst))
+	{
+		rterror("%s: Invalid band dimensions", __func__);
+		return false;
+	}
+
+	width = rt_band_get_width(src);
+	height = rt_band_get_height(src);
+	ncells = (size_t)width * height;
+	if (ncells == 0)
+		return true;
+	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
+		return false;
+
+	if (any_missing)
+	{
+		rt_pixtype pixtype = rt_band_get_pixtype(dst);
+		double nodata;
+
+		if (pixtype == PT_1BB)
+		{
+			if (nodata_1bb)
+				*nodata_1bb = true;
+			goto cleanup;
+		}
+		nodata = _rt_edge_nodata_for_pixtype(pixtype);
+		if (!rt_band_set_nodata(dst, nodata, NULL))
+			goto cleanup;
+		rt_band_init_value(dst, nodata);
+		if (!canny && nodata > 0.0)
+			mag_limit = nodata - 1.0;
+	}
+
+	if (all_nodata)
+	{
+		rt_band_set_isnodata_flag(dst, 1);
+		ok = true;
+		goto cleanup;
+	}
+
+	gx = rtalloc(ncells * sizeof(*gx));
+	gy = rtalloc(ncells * sizeof(*gy));
+	if (canny)
+	{
+		smoothed = rtalloc(ncells * sizeof(*smoothed));
+		mag = rtalloc(ncells * sizeof(*mag));
+		dir = rtalloc(ncells * sizeof(*dir));
+		cls = rtalloc(ncells * sizeof(*cls));
+	}
+	if (!gx || !gy || (canny && (!smoothed || !mag || !dir || !cls)))
+	{
+		rterror("%s: Out of memory allocating edge detection buffers", __func__);
+		goto cleanup;
+	}
+	if (canny &&
+	    !_rt_convolve_2d_centered(vals, valid, width, height, gauss_diff, 3, 3, 1.0 / 16.0, true, true, smoothed, NULL))
+		goto cleanup;
+
+	grad_src = canny ? smoothed : vals;
+	if (!_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_x, 3, 3, 1.0, false, true, gx, overflowed) ||
+	    !_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_y, 3, 3, 1.0, false, true, gy, overflowed))
+		goto cleanup;
+
+	if (!canny)
+	{
+		for (uint16_t y = 0; y < height; y++)
+		{
+			LW_ON_INTERRUPT(goto cleanup);
+			for (uint16_t x = 0; x < width; x++)
+			{
+				size_t idx = (size_t)y * width + x;
+				double gmag;
+
+				if (!valid[idx])
+					continue;
+				gmag = hypot(gx[idx], gy[idx]);
+				if (isinf(gmag))
+				{
+					if (overflowed)
+						*overflowed = true;
+					goto cleanup;
+				}
+				if (gmag > mag_limit)
+					gmag = mag_limit;
+				if (!rt_band_set_pixel(dst, x, y, gmag, NULL))
+					goto cleanup;
+			}
+		}
+		ok = true;
+		goto cleanup;
+	}
+
+	memset(cls, 0, ncells * sizeof(*cls));
+	for (size_t i = 0; i < ncells; i++)
+	{
+		double m = hypot(gx[i], gy[i]);
+		double angle;
+
+		if (isinf(m))
+		{
+			if (overflowed)
+				*overflowed = true;
+			goto cleanup;
+		}
+		mag[i] = m;
+		angle = atan2(gy[i], gx[i]) * (180.0 / M_PI);
+		if (angle < 0.0)
+			angle += 180.0;
+		if (isnan(angle) || angle < 22.5 || angle >= 157.5)
+			dir[i] = 0;
+		else if (angle < 67.5)
+			dir[i] = 1;
+		else if (angle < 112.5)
+			dir[i] = 2;
+		else
+			dir[i] = 3;
+	}
+
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(goto cleanup);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+			double m = mag[idx], m1 = 0.0, m2 = 0.0;
+			int x1 = (int)x - dir_dx[dir[idx]], y1 = (int)y - dir_dy[dir[idx]];
+			int x2 = (int)x + dir_dx[dir[idx]], y2 = (int)y + dir_dy[dir[idx]];
+
+			if (!valid[idx] || !isfinite(m) || m <= 0.0)
+				continue;
+			if (x1 >= 0 && x1 < width && y1 >= 0 && y1 < height)
+			{
+				size_t i1 = (size_t)y1 * width + (size_t)x1;
+				if (valid[i1] && isfinite(mag[i1]))
+					m1 = mag[i1];
+			}
+			if (x2 >= 0 && x2 < width && y2 >= 0 && y2 < height)
+			{
+				size_t i2 = (size_t)y2 * width + (size_t)x2;
+				if (valid[i2] && isfinite(mag[i2]))
+					m2 = mag[i2];
+			}
+			if (m > m1 && m >= m2)
+				cls[idx] = m >= high_threshold ? 3 : (m >= low_threshold ? 2 : 0);
+		}
+	}
+
+	if (!_rt_canny_hysteresis(cls, width, height))
+		goto cleanup;
+
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(goto cleanup);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+
+			if (valid[idx] && !rt_band_set_pixel(dst, x, y, cls[idx] == 3 ? 1.0 : 0.0, NULL))
+				goto cleanup;
+		}
+	}
+	ok = true;
+
+cleanup:
+	if (cls)
+		rtdealloc(cls);
+	if (dir)
+		rtdealloc(dir);
+	if (mag)
+		rtdealloc(mag);
+	if (smoothed)
+		rtdealloc(smoothed);
+	if (gy)
+		rtdealloc(gy);
+	if (gx)
+		rtdealloc(gx);
+	if (vals)
+		rtdealloc(vals);
+	if (valid)
+		rtdealloc(valid);
+	return ok;
+}

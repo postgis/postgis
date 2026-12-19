@@ -2314,6 +2314,19 @@ bool rt_band_convolve_centered(rt_band src,
 			       bool *overflowed,
 			       bool *nodata_exhausted);
 
+/**
+ * Detect edges on a band using Sobel gradient magnitude or Canny hysteresis.
+ *
+ * @return true on success, false on overflow, 1BB+NODATA, error, or interrupt
+ */
+bool rt_band_edge_detect(rt_band src,
+			 rt_band dst,
+			 bool canny,
+			 double low_threshold,
+			 double high_threshold,
+			 bool *overflowed,
+			 bool *nodata_1bb);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.
