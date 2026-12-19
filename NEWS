@@ -483,6 +483,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #2578, GT-391, [topology] Document topology.topology and topology.layer
           metadata tables (Darafei Praliaskouski)
+ - GT-1533, #785, [topology] Snap endpoints within topology precision in
+          ST_AddIsoEdge, ST_AddEdgeModFace, ST_AddEdgeNewFaces, and
+          ST_ChangeEdgeGeom; honor -1 tolerance in GetNodeByPoint,
+          GetEdgeByPoint, and GetFaceByPoint (Darafei Praliaskouski)
 
 * Bug Fixes *
 

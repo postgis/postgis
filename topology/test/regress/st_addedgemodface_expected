@@ -218,3 +218,23 @@ ring_index|dangling|2|2
 ring_index|isonodes|POINT(10 8)|2
 ring_index|isonodes|POINT(30 8)|1
 Topology 'city_data' dropped
+t
+1
+2
+3
+4
+t785.mod.e1|1
+t785.mod.e2|2
+t785.mod.e3|3
+t785.mod.e4|4
+ERROR:  SQL/MM Spatial exception - start node not geometry start point.
+t785.mod.faces|1
+t785.mod.valid|0
+Topology 't785_modface' dropped
+t
+1
+2
+t785.modz.e1|1
+t785.modz.geom|LINESTRING(0 0 15,10 0 25)
+t785.modz.valid|0
+Topology 't785_modface_z' dropped

@@ -1047,7 +1047,8 @@ void lwt_FreeTopology(LWT_TOPOLOGY *topo);
  *
  * @param topo the topology to operate on
  * @param point the point to use for query
- * @param tol max distance around the given point to look for a node
+ * @param tol max distance around the given point to look for a node,
+ *            -1 to use the topology precision (or automatic minimum tolerance)
  * @return a node identifier if one is found, 0 if none is found, -1
  *         on error (multiple nodes within distance).
  *         The liblwgeom error handler will be invoked in case of error.
@@ -1060,7 +1061,8 @@ LWT_ELEMID lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol);
  * @param topo the topology to operate on
  * @param point the point to use for query
  * @param tol max distance around the given point to look for an
- *            intersecting edge
+ *            intersecting edge, -1 to use the topology precision (or
+ *            automatic minimum tolerance)
  * @return an edge identifier if one is found, 0 if none is found, -1
  *         on error (multiple edges within distance).
  *         The liblwgeom error handler will be invoked in case of error.
@@ -1073,7 +1075,8 @@ LWT_ELEMID lwt_GetEdgeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol);
  * @param topo the topology to operate on
  * @param point the point to use for query
  * @param tol max distance around the given point to look for a
- *            containing face
+ *            containing face, -1 to use the topology precision (or
+ *            automatic minimum tolerance)
  * @return a face identifier if one is found (0 if universe), -1
  *         on error (multiple faces within distance or point on node
  *         or edge).

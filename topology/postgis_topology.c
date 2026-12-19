@@ -7021,7 +7021,7 @@ GetNodeByPoint(PG_FUNCTION_ARGS)
 	{
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 1);
-		lwpgerror("Tolerance must be -1 or >=0 ");
+		lwpgerror("Tolerance must be -1 or >=0");
 		PG_RETURN_NULL();
 	}
 
@@ -7093,7 +7093,7 @@ GetEdgeByPoint(PG_FUNCTION_ARGS)
 	{
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 1);
-		lwpgerror("Tolerance must be -1 or >=0 ");
+		lwpgerror("Tolerance must be -1 or >=0");
 		PG_RETURN_NULL();
 	}
 
@@ -7167,7 +7167,7 @@ GetFaceByPoint(PG_FUNCTION_ARGS)
 	{
 		lwgeom_free(lwgeom);
 		PG_FREE_IF_COPY(geom, 1);
-		lwpgerror("Tolerance must be -1 or >=0 ");
+		lwpgerror("Tolerance must be -1 or >=0");
 		PG_RETURN_NULL();
 	}
 

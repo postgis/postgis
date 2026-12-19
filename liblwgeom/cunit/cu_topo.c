@@ -3256,6 +3256,161 @@ test_lwt_AddLine_3d_split_preserves_edge_z(void)
 	me_ctx_free(&ctx);
 }
 
+static void
+test_lwt_sqlmm_precision_endpoint_snap(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+	LWT_ELEMID n1, n2, n3, n4, e1, e2, e3, e4;
+	LWLINE *line, *bad, *collapse;
+	const POINT2D *sp, *ep;
+
+	setup_mock_topology(&backend, &ctx, &topo, true);
+	topo.precision = 0.5;
+
+	n1 = me_add_iso_node(&topo, 0, 0.0, 0.0);
+	n2 = me_add_iso_node(&topo, 0, 10.0, 0.0);
+	n3 = me_add_iso_node(&topo, 0, 10.0, 10.0);
+	n4 = me_add_iso_node(&topo, 0, 0.0, 10.0);
+
+	/* lwt_AddIsoEdge snaps endpoints within topo->precision without mutating caller line */
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(0.1 -0.1, 0 0, 9.8 0.2)");
+	e1 = lwt_AddIsoEdge(&topo, n1, n2, line);
+	CU_ASSERT_TRUE_FATAL(e1 > 0);
+	sp = getPoint2d_cp(line->points, 0);
+	ep = getPoint2d_cp(line->points, line->points->npoints - 1);
+	CU_ASSERT_DOUBLE_EQUAL(sp->x, 0.1, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(ep->x, 9.8, 1e-12);
+	CU_ASSERT_EQUAL(ctx.edges[e1 - 1].geom->points->npoints, 2);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 0)->x, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 0)->y, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 1)->x, 10.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 1)->y, 0.0, 1e-12);
+	lwline_free(line);
+
+	/* lwt_ChangeEdgeGeom snaps endpoints within topo->precision without mutating caller line */
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(0.2 0.2, 5 1, 9.8 0.2)");
+	CU_ASSERT_EQUAL(lwt_ChangeEdgeGeom(&topo, e1, line), 0);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(line->points, 0)->x, 0.2, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 0)->x, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e1 - 1].geom->points, 2)->x, 10.0, 1e-12);
+	lwline_free(line);
+
+	bad = (LWLINE *)lwgeom_from_text("LINESTRING(0.6 0, 5 1, 10 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_ChangeEdgeGeom(&topo, e1, bad), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "SQL/MM Spatial exception - start node not geometry start point.");
+	cu_error_msg_reset();
+	lwline_free(bad);
+
+	/* Beyond topo->precision must still fail */
+	bad = (LWLINE *)lwgeom_from_text("LINESTRING(10.6 0, 10 10)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_AddEdgeModFace(&topo, n2, n3, bad, 0), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "SQL/MM Spatial exception - start node not geometry start point.");
+	cu_error_msg_reset();
+	lwline_free(bad);
+
+	/* lwt_AddEdgeModFace and lwt_AddEdgeNewFaces snap endpoints within topo->precision */
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(10.1 0.1, 10 9.9)");
+	e2 = lwt_AddEdgeModFace(&topo, n2, n3, line, 0);
+	CU_ASSERT_TRUE_FATAL(e2 > 0);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e2 - 1].geom->points, 0)->x, 10.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(getPoint2d_cp(ctx.edges[e2 - 1].geom->points, 1)->y, 10.0, 1e-12);
+	lwline_free(line);
+
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(9.9 10.1, 0.1 9.9)");
+	e3 = lwt_AddEdgeNewFaces(&topo, n3, n4, line, 0);
+	CU_ASSERT_TRUE_FATAL(e3 > 0);
+	lwline_free(line);
+
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(-0.1 9.9, 0.1 0.1)");
+	e4 = lwt_AddEdgeNewFaces(&topo, n4, n1, line, 0);
+	CU_ASSERT_TRUE_FATAL(e4 > 0);
+	CU_ASSERT_EQUAL(ctx.nfaces, 2);
+	lwline_free(line);
+
+	/* Snapping both ends to same node of a 2-point line collapses and must error cleanly */
+	collapse = (LWLINE *)lwgeom_from_text("LINESTRING(0.1 0, 0 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_AddEdgeModFace(&topo, n1, n1, collapse, 0), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Invalid edge (no two distinct vertices exist)");
+	cu_error_msg_reset();
+	lwline_free(collapse);
+
+	me_ctx_free(&ctx);
+}
+
+static void
+test_lwt_GetByPoint_topology_precision(void)
+{
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	MockMaxEdgesCtx ctx;
+	MockMaxEdgesTopo be_topo;
+	LWT_TOPOLOGY topo;
+	LWPOINT *qpt = (LWPOINT *)lwgeom_from_text("POINT(0 0)");
+	const char *node_wkts[2] = {"POINT(1 0)", "POINT(3 0)"};
+	const char *edge_wkts[2] = {"LINESTRING(1 -1, 1 1)", "LINESTRING(3 -1, 3 1)"};
+
+	memset(&cb, 0, sizeof(cb));
+	cb.lastErrorMessage = me_lastErrorMessage;
+	cb.getNodeWithinDistance2D = me_getNodeWithinDistance2D;
+	cb.getEdgeWithinDistance2D = me_getEdgeWithinDistance2D;
+	iface = (LWT_BE_IFACE){.cb = &cb};
+
+	me_ctx_init(&ctx, false);
+	ctx.cap_nodes = 2;
+	ctx.nodes = lwalloc(sizeof(LWT_ISO_NODE) * ctx.cap_nodes);
+	memset(ctx.nodes, 0, sizeof(LWT_ISO_NODE) * ctx.cap_nodes);
+	ctx.cap_edges = 2;
+	ctx.edges = lwalloc(sizeof(LWT_ISO_EDGE) * ctx.cap_edges);
+	memset(ctx.edges, 0, sizeof(LWT_ISO_EDGE) * ctx.cap_edges);
+	for (int i = 0; i < 2; i++)
+	{
+		ctx.nodes[i].node_id = i + 1;
+		ctx.nodes[i].containing_face = 0;
+		ctx.nodes[i].geom = (LWPOINT *)lwgeom_from_text(node_wkts[i]);
+		ctx.edges[i].edge_id = i + 1;
+		ctx.edges[i].geom = (LWLINE *)lwgeom_from_text(edge_wkts[i]);
+	}
+	ctx.nnodes = 2;
+	ctx.nedges = 2;
+
+	be_topo.m = &ctx;
+	topo.be_iface = &iface;
+	topo.be_topo = (LWT_BE_TOPOLOGY *)&be_topo;
+	topo.srid = SRID_UNKNOWN;
+	topo.hasZ = 0;
+
+	/* tol = -1 uses topo.precision when > 0 */
+	topo.precision = 1.5;
+	CU_ASSERT_EQUAL(lwt_GetNodeByPoint(&topo, qpt, -1), 1);
+	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, -1), 1);
+
+	topo.precision = 0.5;
+	CU_ASSERT_EQUAL(lwt_GetNodeByPoint(&topo, qpt, -1), 0);
+	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, -1), 0);
+
+	/* tol = -1 with precision = 0 uses automatic minimum tolerance */
+	topo.precision = 0.0;
+	CU_ASSERT_EQUAL(lwt_GetNodeByPoint(&topo, qpt, -1), 0);
+	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, -1), 0);
+
+	/* Negative tolerances other than -1 must error cleanly */
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_GetNodeByPoint(&topo, qpt, -2.0), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Tolerance must be -1 or >=0");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_GetEdgeByPoint(&topo, qpt, -0.5), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Tolerance must be -1 or >=0");
+	cu_error_msg_reset();
+
+	lwpoint_free(qpt);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -3285,4 +3440,6 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_dangling_ring_dedup);
 	PG_ADD_TEST(suite, test_lwt_AddEdge_preinsert_split_and_cw_island);
 	PG_ADD_TEST(suite, test_lwt_AddLine_3d_split_preserves_edge_z);
+	PG_ADD_TEST(suite, test_lwt_sqlmm_precision_endpoint_snap);
+	PG_ADD_TEST(suite, test_lwt_GetByPoint_topology_precision);
 }

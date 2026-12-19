@@ -11,3 +11,7 @@ t5|t
 ERROR:  Two or more faces found
 ERROR:  Two or more faces found
 ERROR:  Corrupted topology (see #5946)
+t785_face.in|t
+t785_face.out|t
+t785_face.zero|t
+ERROR:  Tolerance must be -1 or >=0

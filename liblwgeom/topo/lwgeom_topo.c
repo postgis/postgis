@@ -3068,6 +3068,60 @@ _lwt_EdgeMoveWillHitStagedEdges(LWLINE *oldedge, LWLINE *newedge, LWLINE **stage
 	return 0;
 }
 
+static int _lwt_FirstDistinctVertex2D(const POINTARRAY *pa, const POINT2D *ref, int from, int dir, POINT2D *op);
+
+static LWLINE *
+_lwt_SnapLineEndpointsToNodes(const LWLINE *geom,
+			      bool snap_start,
+			      const POINT2D *start_pt,
+			      bool snap_end,
+			      const POINT2D *end_pt,
+			      bool check_simple)
+{
+	LWLINE *snapped = lwgeom_as_lwline(lwgeom_clone_deep(lwline_as_lwgeom(geom)));
+	POINT2D p0, pn;
+	POINT4D p4d;
+
+	if (!snapped)
+		return NULL;
+
+	if (snap_start)
+	{
+		getPoint4d_p(snapped->points, 0, &p4d);
+		p4d.x = start_pt->x;
+		p4d.y = start_pt->y;
+		ptarray_set_point4d(snapped->points, 0, &p4d);
+	}
+	if (snap_end)
+	{
+		uint32_t last = snapped->points->npoints - 1;
+		getPoint4d_p(snapped->points, last, &p4d);
+		p4d.x = end_pt->x;
+		p4d.y = end_pt->y;
+		ptarray_set_point4d(snapped->points, last, &p4d);
+	}
+
+	ptarray_remove_repeated_points_in_place(snapped->points, 0.0, 2);
+	getPoint2d_p(snapped->points, 0, &p0);
+	if (snapped->points->npoints < 2 || !_lwt_FirstDistinctVertex2D(snapped->points, &p0, 0, 1, &pn))
+	{
+		lwline_free(snapped);
+		lwerror("Invalid edge (no two distinct vertices exist)");
+		return NULL;
+	}
+
+	lwgeom_refresh_bbox(lwline_as_lwgeom(snapped));
+
+	if (check_simple && !lwgeom_is_simple(lwline_as_lwgeom(snapped)))
+	{
+		lwline_free(snapped);
+		lwerror("SQL/MM Spatial exception - curve not simple");
+		return NULL;
+	}
+
+	return snapped;
+}
+
 LWT_ELEMID
 lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, const LWLINE *geom)
 {
@@ -3080,6 +3134,10 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 	LWT_ISO_NODE updated_nodes[2];
 	int skipISOChecks = 0;
 	POINT2D p1, p2;
+	POINT2D snap_start_pt = {0, 0}, snap_end_pt = {0, 0};
+	bool snap_start = false, snap_end = false;
+	LWLINE *snapped = NULL;
+	const LWLINE *work_geom = geom;
 
 	/* NOT IN THE SPECS:
 	 * A closed edge is never isolated (as it forms a face)
@@ -3087,6 +3145,12 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 	if (startNode == endNode)
 	{
 		lwerror("Closed edges would not be isolated, try lwt_AddEdgeNewFaces");
+		return -1;
+	}
+
+	if (!geom || !geom->points || geom->points->npoints < 2)
+	{
+		lwerror("Invalid edge: less than 2 vertices");
 		return -1;
 	}
 
@@ -3151,11 +3215,19 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 				getPoint2d_p(n->geom->point, 0, &p2);
 				if (!P2D_SAME_STRICT(&p1, &p2))
 				{
-					_lwt_release_nodes(endpoints, num_nodes);
-					lwerror(
-					    "SQL/MM Spatial exception - "
-					    "start node not geometry start point.");
-					return -1;
+					if (topo->precision > 0 && distance2d_pt_pt(&p1, &p2) <= topo->precision)
+					{
+						snap_start = true;
+						snap_start_pt = p2;
+					}
+					else
+					{
+						_lwt_release_nodes(endpoints, num_nodes);
+						lwerror(
+						    "SQL/MM Spatial exception - "
+						    "start node not geometry start point.");
+						return -1;
+					}
 				}
 			}
 			else
@@ -3165,11 +3237,19 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 				getPoint2d_p(n->geom->point, 0, &p2);
 				if (!P2D_SAME_STRICT(&p1, &p2))
 				{
-					_lwt_release_nodes(endpoints, num_nodes);
-					lwerror(
-					    "SQL/MM Spatial exception - "
-					    "end node not geometry end point.");
-					return -1;
+					if (topo->precision > 0 && distance2d_pt_pt(&p1, &p2) <= topo->precision)
+					{
+						snap_end = true;
+						snap_end_pt = p2;
+					}
+					else
+					{
+						_lwt_release_nodes(endpoints, num_nodes);
+						lwerror(
+						    "SQL/MM Spatial exception - "
+						    "end node not geometry end point.");
+						return -1;
+					}
 				}
 			}
 		}
@@ -3178,11 +3258,21 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 	if (num_nodes)
 		_lwt_release_nodes(endpoints, num_nodes);
 
+	if (snap_start || snap_end)
+	{
+		snapped = _lwt_SnapLineEndpointsToNodes(
+		    geom, snap_start, &snap_start_pt, snap_end, &snap_end_pt, !skipISOChecks);
+		if (!snapped)
+			return -1;
+		work_geom = snapped;
+	}
+
 	if (!skipISOChecks)
 	{
-		if (_lwt_EdgeCrosses(topo, startNode, endNode, geom, 0))
+		if (_lwt_EdgeCrosses(topo, startNode, endNode, work_geom, 0))
 		{
-			/* would have called lwerror already, leaking :( */
+			if (snapped)
+				lwline_free(snapped);
 			return -1;
 		}
 	}
@@ -3194,6 +3284,8 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 	newedge.edge_id = lwt_be_getNextEdgeId(topo);
 	if (newedge.edge_id == -1)
 	{
+		if (snapped)
+			lwline_free(snapped);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
@@ -3207,9 +3299,11 @@ lwt_AddIsoEdge(LWT_TOPOLOGY *topo, LWT_ELEMID startNode, LWT_ELEMID endNode, con
 	newedge.face_left = newedge.face_right = containing_face;
 	newedge.next_left = -newedge.edge_id;
 	newedge.next_right = newedge.edge_id;
-	newedge.geom = (LWLINE *)geom; /* const cast.. */
+	newedge.geom = (LWLINE *)work_geom; /* const cast.. */
 
 	int ret = lwt_be_insertEdges(topo, &newedge, 1);
+	if (snapped)
+		lwline_free(snapped);
 	if (ret == -1)
 	{
 		PGTOPO_BE_ERROR();
@@ -5652,6 +5746,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	uint64_t i;
 	LWT_ELEMID prev_left;
 	LWT_ELEMID prev_right;
+	LWLINE *snapped = NULL;
 
 	if (!skipChecks)
 	{
@@ -5780,6 +5875,9 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 
 	if (!skipChecks)
 	{
+		bool snap_start = false, snap_end = false;
+		POINT2D snap_start_pt = {0, 0}, snap_end_pt = {0, 0};
+
 		if (!start_node_geom)
 		{
 			if (num_nodes)
@@ -5793,14 +5891,23 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			getPoint2d_p(pa, 0, &pn);
 			if (!P2D_SAME_STRICT(&pn, &p1))
 			{
-				if (num_nodes)
-					_lwt_release_nodes(endpoints, num_nodes);
-				lwerror(
-				    "SQL/MM Spatial exception"
-				    " - start node not geometry start point."
-				    //" - start node not geometry start point (%g,%g != %g,%g).", pn.x, pn.y, p1.x, p1.y
-				);
-				return -1;
+				if (topo->precision > 0 && distance2d_pt_pt(&pn, &p1) <= topo->precision)
+				{
+					snap_start = true;
+					snap_start_pt = pn;
+				}
+				else
+				{
+					if (num_nodes)
+						_lwt_release_nodes(endpoints, num_nodes);
+					lwerror(
+					    "SQL/MM Spatial exception"
+					    " - start node not geometry start point."
+					    //" - start node not geometry start point (%g,%g != %g,%g).", pn.x, pn.y,
+					    // p1.x, p1.y
+					);
+					return -1;
+				}
 			}
 		}
 
@@ -5817,24 +5924,62 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			getPoint2d_p(pa, 0, &pn);
 			if (!P2D_SAME_STRICT(&pn, &p2))
 			{
-				if (num_nodes)
-					_lwt_release_nodes(endpoints, num_nodes);
-				lwerror(
-				    "SQL/MM Spatial exception"
-				    " - end node not geometry end point."
-				    //" - end node not geometry end point (%g,%g != %g,%g).", pn.x, pn.y, p2.x, p2.y
-				);
-				return -1;
+				if (topo->precision > 0 && distance2d_pt_pt(&pn, &p2) <= topo->precision)
+				{
+					snap_end = true;
+					snap_end_pt = pn;
+				}
+				else
+				{
+					if (num_nodes)
+						_lwt_release_nodes(endpoints, num_nodes);
+					lwerror(
+					    "SQL/MM Spatial exception"
+					    " - end node not geometry end point."
+					    //" - end node not geometry end point (%g,%g != %g,%g).", pn.x, pn.y, p2.x,
+					    // p2.y
+					);
+					return -1;
+				}
 			}
 		}
 
-	} /* ! skipChecks */
+		if (endpoints)
+		{
+			_lwt_release_nodes(endpoints, num_nodes);
+			endpoints = NULL;
+		}
 
-	if (endpoints)
+		if (snap_start || snap_end)
+		{
+			snapped = _lwt_SnapLineEndpointsToNodes(
+			    geom, snap_start, &snap_start_pt, snap_end, &snap_end_pt, true);
+			if (!snapped)
+				return -1;
+			if (snap_start)
+				p1 = snap_start_pt;
+			if (snap_end)
+				p2 = snap_end_pt;
+			if (_lwt_InitEdgeEndByLine(&span, &epan, snapped, &p1, &p2))
+			{
+				lwline_free(snapped);
+				return -1;
+			}
+			geom = snapped;
+			newedge.geom = snapped;
+		}
+	} /* ! skipChecks */
+	else if (endpoints)
+	{
 		_lwt_release_nodes(endpoints, num_nodes);
+	}
 
 	if (!skipChecks && _lwt_EdgeCrosses(topo, start_node, end_node, geom, 0))
+	{
+		if (snapped)
+			lwline_free(snapped);
 		return -1;
+	}
 
 	/*
 	 * All checks passed, time to prepare the new edge
@@ -5843,6 +5988,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	newedge.edge_id = lwt_be_getNextEdgeId(topo);
 	if (newedge.edge_id == -1)
 	{
+		if (snapped)
+			lwline_free(snapped);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
@@ -5910,6 +6057,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			else if (newedge.face_right != epan.ccwFace)
 			{
+				if (snapped)
+					lwline_free(snapped);
 				/* side-location conflict */
 				lwerror(
 				    "Side-location conflict: "
@@ -5927,6 +6076,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			else if (newedge.face_left != epan.cwFace)
 			{
+				if (snapped)
+					lwline_free(snapped);
 				/* side-location conflict */
 				lwerror(
 				    "Side-location conflict: "
@@ -5982,6 +6133,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	{
 		if (newedge.face_left != newedge.face_right)
 		{
+			if (snapped)
+				lwline_free(snapped);
 			lwerror("Left(%" LWTFMT_ELEMID ")/right(%" LWTFMT_ELEMID
 				")"
 				" faces mismatch: invalid topology ?",
@@ -5991,6 +6144,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 		}
 		else if (newedge.face_left == -1)
 		{
+			if (snapped)
+				lwline_free(snapped);
 			lwerror(
 			    "Could not derive edge face from linked primitives:"
 			    " invalid topology ?");
@@ -6049,7 +6204,11 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 									 NULL,
 									 &prep1);
 				if (newface1 == -2)
+				{
+					if (snapped)
+						lwline_free(snapped);
 					return -1;
+				}
 				if (newface1 > 0)
 					newedge.face_right = newface1;
 				if (newface1 != 0)
@@ -6071,6 +6230,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 					if (newface == -2)
 					{
 						_lwt_PreparedFaceSplitFree(&prep1);
+						if (snapped)
+							lwline_free(snapped);
 						return -1;
 					}
 					if (newface > 0)
@@ -6095,7 +6256,11 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 									old_face != 0 ? &prep0.skip_other_mbr : NULL,
 									&prep0);
 				if (newface == -2)
+				{
+					if (snapped)
+						lwline_free(snapped);
 					return -1;
+				}
 				if (newface > 0)
 				{
 					short_sedge = newedge.edge_id;
@@ -6125,6 +6290,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			if (num_opp == UINT64_MAX)
 			{
+				if (snapped)
+					lwline_free(snapped);
 				PGTOPO_BE_ERROR();
 				return -1;
 			}
@@ -6148,6 +6315,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 				{
 					if (free_opp)
 						lwfree(opp_edges);
+					if (snapped)
+						lwline_free(snapped);
 					return -1;
 				}
 				if (newface1 > 0)
@@ -6178,6 +6347,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 						_lwt_PreparedFaceSplitFree(&prep1);
 						if (free_opp)
 							lwfree(opp_edges);
+						if (snapped)
+							lwline_free(snapped);
 						PGTOPO_BE_ERROR();
 						return -1;
 					}
@@ -6204,6 +6375,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 								lwfree(short_edges);
 							if (free_opp)
 								lwfree(opp_edges);
+							if (snapped)
+								lwline_free(snapped);
 							return -1;
 						}
 						if (newface > 0)
@@ -6231,6 +6404,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			}
 			if (num_short == UINT64_MAX)
 			{
+				if (snapped)
+					lwline_free(snapped);
 				PGTOPO_BE_ERROR();
 				return -1;
 			}
@@ -6254,6 +6429,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 				{
 					if (free_short)
 						lwfree(short_edges);
+					if (snapped)
+						lwline_free(snapped);
 					return -1;
 				}
 				if (newface > 0)
@@ -6297,6 +6474,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 			{
 				if (other_edges)
 					lwfree(other_edges);
+				if (snapped)
+					lwline_free(snapped);
 				PGTOPO_BE_ERROR();
 				return -1;
 			}
@@ -6322,6 +6501,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 						lwfree(short_edges);
 					if (other_edges)
 						lwfree(other_edges);
+					if (snapped)
+						lwline_free(snapped);
 					return -1;
 				}
 				if (newface < 0)
@@ -6365,6 +6546,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 						free_opp = (opp_edges != NULL);
 						if (num_opp == UINT64_MAX)
 						{
+							if (snapped)
+								lwline_free(snapped);
 							PGTOPO_BE_ERROR();
 							return -1;
 						}
@@ -6389,6 +6572,8 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 						{
 							if (free_opp)
 								lwfree(opp_edges);
+							if (snapped)
+								lwline_free(snapped);
 							return -1;
 						}
 					}
@@ -6408,6 +6593,11 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 	 * Insert the new edge with its final left_face/right_face values.
 	 */
 	ret = lwt_be_insertEdges(topo, &newedge, 1);
+	if (snapped)
+	{
+		lwline_free(snapped);
+		snapped = NULL;
+	}
 	if (ret == -1)
 	{
 		_lwt_PreparedFaceSplitFree(&prep0);
@@ -8712,105 +8902,24 @@ _lwt_UpdateFaceMBRs(LWT_TOPOLOGY *topo, const LWT_ELEMID *face_ids, size_t n_fac
 }
 
 static int
-_lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
-			     LWT_ELEMID edge_id,
-			     LWLINE *geom,
-			     const LWT_ELEMID *cosnapped,
-			     uint64_t num_cosnapped,
-			     const LWT_ELEMID *skip_start_sids,
-			     size_t n_skip_start,
-			     const LWT_ELEMID *skip_end_sids,
-			     size_t n_skip_end)
+_lwt_ChangeEdgeGeom_apply(LWT_TOPOLOGY *topo,
+			  LWT_ELEMID edge_id,
+			  LWT_ISO_EDGE *oldedge,
+			  POINT2D p1,
+			  POINT2D p2,
+			  LWLINE *geom,
+			  const LWT_ELEMID *cosnapped,
+			  uint64_t num_cosnapped,
+			  const LWT_ELEMID *skip_start_sids,
+			  size_t n_skip_start,
+			  const LWT_ELEMID *skip_end_sids,
+			  size_t n_skip_end)
 {
-	LWT_ISO_EDGE *oldedge;
 	LWT_ISO_EDGE newedge;
-	POINT2D p1, p2, pt;
+	POINT2D pt;
 	uint64_t i;
 	int isclosed = 0;
 	int leftRingIsCCW = -1;
-
-	/* curve must be simple */
-	if (!lwgeom_is_simple(lwline_as_lwgeom(geom)))
-	{
-		lwerror("SQL/MM Spatial exception - curve not simple");
-		return -1;
-	}
-
-	i = 1;
-	oldedge = lwt_be_getEdgeById(topo, &edge_id, &i, LWT_COL_EDGE_ALL);
-	if (!oldedge)
-	{
-		LWDEBUGF(1,
-			 "lwt_ChangeEdgeGeom: "
-			 "lwt_be_getEdgeById returned NULL and set i=%" PRIu64 "",
-			 i);
-		if (i == UINT64_MAX)
-		{
-			PGTOPO_BE_ERROR();
-			return -1;
-		}
-		else if (i == 0)
-		{
-			lwerror("SQL/MM Spatial exception - non-existent edge %" LWTFMT_ELEMID, edge_id);
-			return -1;
-		}
-		else
-		{
-			lwerror(
-			    "Backend coding error: getEdgeById callback returned NULL "
-			    "but numelements output parameter has value %" PRIu64
-			    " "
-			    "(expected 0 or 1)",
-			    i);
-			return -1;
-		}
-	}
-
-	LWDEBUGF(1,
-		 "lwt_ChangeEdgeGeom: "
-		 "old edge has %d points, new edge has %d points",
-		 oldedge->geom->points->npoints,
-		 geom->points->npoints);
-
-	/*
-	 * e) Check StartPoint consistency
-	 */
-	getPoint2d_p(oldedge->geom->points, 0, &p1);
-	getPoint2d_p(geom->points, 0, &pt);
-	if (!P2D_SAME_STRICT(&p1, &pt))
-	{
-		_lwt_release_edges(oldedge, 1);
-		lwerror(
-		    "SQL/MM Spatial exception - "
-		    "start node not geometry start point.");
-		return -1;
-	}
-
-	/*
-	 * f) Check EndPoint consistency
-	 */
-	if (oldedge->geom->points->npoints < 2)
-	{
-		_lwt_release_edges(oldedge, 1);
-		lwerror("Corrupted topology: edge %" LWTFMT_ELEMID " has less than 2 vertices", oldedge->edge_id);
-		return -1;
-	}
-	getPoint2d_p(oldedge->geom->points, oldedge->geom->points->npoints - 1, &p2);
-	if (geom->points->npoints < 2)
-	{
-		_lwt_release_edges(oldedge, 1);
-		lwerror("Invalid edge: less than 2 vertices");
-		return -1;
-	}
-	getPoint2d_p(geom->points, geom->points->npoints - 1, &pt);
-	if (!P2D_SAME_STRICT(&pt, &p2))
-	{
-		_lwt_release_edges(oldedge, 1);
-		lwerror(
-		    "SQL/MM Spatial exception - "
-		    "end node not geometry end point.");
-		return -1;
-	}
 
 	/* Not in the specs:
 	 * if the edge is closed, check we didn't change winding !
@@ -8890,14 +8999,15 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 			continue;
 		if (isolated_in_universal_face && n->containing_face == 0)
 			continue;
-		const POINT2D *pt = getPoint2d_cp(n->geom->point, 0);
-		int ocont = _lwt_ptarray_contains_point_robust(oldedge->geom->points, pt, isclosed) == LW_INSIDE;
-		int ncont = _lwt_ptarray_contains_point_robust(geom->points, pt, isclosed) == LW_INSIDE;
+		const POINT2D *npt = getPoint2d_cp(n->geom->point, 0);
+		int ocont = _lwt_ptarray_contains_point_robust(oldedge->geom->points, npt, isclosed) == LW_INSIDE;
+		int ncont = _lwt_ptarray_contains_point_robust(geom->points, npt, isclosed) == LW_INSIDE;
 		if (ocont != ncont)
 		{
 			size_t sz;
 			char *wkt = lwgeom_to_wkt(lwpoint_as_lwgeom(n->geom), WKT_ISO, 15, &sz);
 			_lwt_release_nodes(nodes, numnodes);
+			_lwt_release_edges(oldedge, 1);
 			lwerror("Edge motion collision at %s", wkt);
 			lwfree(wkt); /* would not necessarely reach this point */
 			return -1;
@@ -8918,6 +9028,7 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	int res = _lwt_InitEdgeEndByLine(&span_pre, &epan_pre, oldedge->geom, &p1, &p2);
 	if (res)
 	{
+		_lwt_release_edges(oldedge, 1);
 		return -1; /* lwerror should have been raised */
 	}
 	_lwt_FindAdjacentEdges_skip(
@@ -8988,7 +9099,7 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 		if (twist_ring_edges)
 			lwfree(twist_ring_edges);
 		_lwt_release_edges(oldedge, 1);
-		lwerror("Unexpected error: %" PRIu64 " edges updated when expecting 1", i);
+		lwerror("Unexpected error: edges updated mismatch when expecting 1");
 		return -1;
 	}
 
@@ -9002,6 +9113,7 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	{
 		if (twist_ring_edges)
 			lwfree(twist_ring_edges);
+		_lwt_release_edges(oldedge, 1);
 		return -1; /* lwerror should have been raised */
 	}
 	_lwt_FindAdjacentEdges_skip(
@@ -9020,52 +9132,45 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 	/* Bail out if next CW or CCW edge on start node changed */
 	if (span_pre.nextCW != span_post.nextCW || span_pre.nextCCW != span_post.nextCCW)
 	{
-		{
-			LWT_ELEMID nid = oldedge->start_node;
-			if (twist_ring_edges)
-				lwfree(twist_ring_edges);
-			_lwt_release_edges(oldedge, 1);
-			lwerror("Edge changed disposition around start node %" LWTFMT_ELEMID, nid);
-			return -1;
-		}
+		LWT_ELEMID nid = oldedge->start_node;
+		if (twist_ring_edges)
+			lwfree(twist_ring_edges);
+		_lwt_release_edges(oldedge, 1);
+		lwerror("Edge changed disposition around start node %" LWTFMT_ELEMID, nid);
+		return -1;
 	}
 
 	/* Bail out if next CW or CCW edge on end node changed */
 	if (epan_pre.nextCW != epan_post.nextCW || epan_pre.nextCCW != epan_post.nextCCW)
 	{
-		{
-			LWT_ELEMID nid = oldedge->end_node;
-			if (twist_ring_edges)
-				lwfree(twist_ring_edges);
-			_lwt_release_edges(oldedge, 1);
-			lwerror("Edge changed disposition around end node %" LWTFMT_ELEMID, nid);
-			return -1;
-		}
+		LWT_ELEMID nid = oldedge->end_node;
+		if (twist_ring_edges)
+			lwfree(twist_ring_edges);
+		_lwt_release_edges(oldedge, 1);
+		lwerror("Edge changed disposition around end node %" LWTFMT_ELEMID, nid);
+		return -1;
 	}
 
 	/* Check winding of left face ring did not change */
 	if (leftRingIsCCW != -1)
 	{
+		int isCCW;
+
+		LWDEBUG(1, "Twist check after");
+		if (_lwt_RingWindingWithReplacement(topo, edge_id, geom, twist_ring_edges, twist_ring_num, &isCCW) < 0)
 		{
-			int isCCW;
-
-			LWDEBUG(1, "Twist check after");
-			if (_lwt_RingWindingWithReplacement(
-				topo, edge_id, geom, twist_ring_edges, twist_ring_num, &isCCW) < 0)
-			{
-				lwfree(twist_ring_edges);
-				_lwt_release_edges(oldedge, 1);
-				return -1;
-			}
 			lwfree(twist_ring_edges);
-			twist_ring_edges = NULL;
+			_lwt_release_edges(oldedge, 1);
+			return -1;
+		}
+		lwfree(twist_ring_edges);
+		twist_ring_edges = NULL;
 
-			if (isCCW != leftRingIsCCW)
-			{
-				_lwt_release_edges(oldedge, 1);
-				lwerror("Edge ring changes winding");
-				return -1;
-			}
+		if (isCCW != leftRingIsCCW)
+		{
+			_lwt_release_edges(oldedge, 1);
+			lwerror("Edge ring changes winding");
+			return -1;
 		}
 	}
 
@@ -9101,6 +9206,150 @@ _lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
 
 	_lwt_release_edges(oldedge, 1);
 	return 0; /* success */
+}
+
+static int
+_lwt_ChangeEdgeGeom_internal(LWT_TOPOLOGY *topo,
+			     LWT_ELEMID edge_id,
+			     LWLINE *geom,
+			     const LWT_ELEMID *cosnapped,
+			     uint64_t num_cosnapped,
+			     const LWT_ELEMID *skip_start_sids,
+			     size_t n_skip_start,
+			     const LWT_ELEMID *skip_end_sids,
+			     size_t n_skip_end)
+{
+	LWT_ISO_EDGE *oldedge;
+	POINT2D p1, p2, pt;
+	uint64_t i;
+	bool snap_start = false, snap_end = false;
+	LWLINE *snapped = NULL;
+	int ret;
+
+	/* curve must be simple */
+	if (!lwgeom_is_simple(lwline_as_lwgeom(geom)))
+	{
+		lwerror("SQL/MM Spatial exception - curve not simple");
+		return -1;
+	}
+
+	i = 1;
+	oldedge = lwt_be_getEdgeById(topo, &edge_id, &i, LWT_COL_EDGE_ALL);
+	if (!oldedge)
+	{
+		LWDEBUGF(1,
+			 "lwt_ChangeEdgeGeom: "
+			 "lwt_be_getEdgeById returned NULL and set i=%" PRIu64 "",
+			 i);
+		if (i == UINT64_MAX)
+		{
+			PGTOPO_BE_ERROR();
+			return -1;
+		}
+		else if (i == 0)
+		{
+			lwerror("SQL/MM Spatial exception - non-existent edge %" LWTFMT_ELEMID, edge_id);
+			return -1;
+		}
+		else
+		{
+			lwerror(
+			    "Backend coding error: getEdgeById callback returned NULL "
+			    "but numelements output parameter has value %" PRIu64
+			    " "
+			    "(expected 0 or 1)",
+			    i);
+			return -1;
+		}
+	}
+
+	LWDEBUGF(1,
+		 "lwt_ChangeEdgeGeom: "
+		 "old edge has %d points, new edge has %d points",
+		 oldedge->geom->points->npoints,
+		 geom->points->npoints);
+
+	if (oldedge->geom->points->npoints < 2)
+	{
+		_lwt_release_edges(oldedge, 1);
+		lwerror("Corrupted topology: edge %" LWTFMT_ELEMID " has less than 2 vertices", oldedge->edge_id);
+		return -1;
+	}
+	if (!geom->points || geom->points->npoints < 2)
+	{
+		_lwt_release_edges(oldedge, 1);
+		lwerror("Invalid edge: less than 2 vertices");
+		return -1;
+	}
+
+	/*
+	 * e) Check StartPoint consistency
+	 */
+	getPoint2d_p(oldedge->geom->points, 0, &p1);
+	getPoint2d_p(geom->points, 0, &pt);
+	if (!P2D_SAME_STRICT(&p1, &pt))
+	{
+		if (topo->precision > 0 && distance2d_pt_pt(&p1, &pt) <= topo->precision)
+		{
+			snap_start = true;
+		}
+		else
+		{
+			_lwt_release_edges(oldedge, 1);
+			lwerror(
+			    "SQL/MM Spatial exception - "
+			    "start node not geometry start point.");
+			return -1;
+		}
+	}
+
+	/*
+	 * f) Check EndPoint consistency
+	 */
+	getPoint2d_p(oldedge->geom->points, oldedge->geom->points->npoints - 1, &p2);
+	getPoint2d_p(geom->points, geom->points->npoints - 1, &pt);
+	if (!P2D_SAME_STRICT(&pt, &p2))
+	{
+		if (topo->precision > 0 && distance2d_pt_pt(&pt, &p2) <= topo->precision)
+		{
+			snap_end = true;
+		}
+		else
+		{
+			_lwt_release_edges(oldedge, 1);
+			lwerror(
+			    "SQL/MM Spatial exception - "
+			    "end node not geometry end point.");
+			return -1;
+		}
+	}
+
+	if (snap_start || snap_end)
+	{
+		snapped = _lwt_SnapLineEndpointsToNodes(geom, snap_start, &p1, snap_end, &p2, true);
+		if (!snapped)
+		{
+			_lwt_release_edges(oldedge, 1);
+			return -1;
+		}
+		geom = snapped;
+	}
+
+	ret = _lwt_ChangeEdgeGeom_apply(topo,
+					edge_id,
+					oldedge,
+					p1,
+					p2,
+					geom,
+					cosnapped,
+					num_cosnapped,
+					skip_start_sids,
+					n_skip_start,
+					skip_end_sids,
+					n_skip_end);
+	if (snapped)
+		lwline_free(snapped);
+	return ret;
 }
 
 int
@@ -10336,6 +10585,47 @@ LWT_ELEMID
 lwt_NewEdgeHeal(LWT_TOPOLOGY *topo, LWT_ELEMID e1, LWT_ELEMID e2)
 { return _lwt_HealEdges(topo, e1, e2, 0, 0); }
 
+/* Return the smallest delta that can perturb
+ * the given value */
+static inline double
+_lwt_minToleranceDouble(double d)
+{
+	double ret = 3.6 * pow(10, -(15 - log10(d ? d : 1.0)));
+	return ret;
+}
+
+/* Return the smallest delta that can perturb
+ * the maximum absolute value of a geometry ordinate
+ */
+static double
+_lwt_minTolerance(const LWGEOM *g)
+{
+	GBOX box;
+	const GBOX *gbox = g->bbox;
+	double max;
+	double ret;
+
+	if (!gbox)
+	{
+		if (lwgeom_calculate_gbox(g, &box) != LW_SUCCESS)
+			return 0; /* empty */
+		gbox = &box;
+	}
+	max = FP_ABS(gbox->xmin);
+	if (max < FP_ABS(gbox->xmax))
+		max = FP_ABS(gbox->xmax);
+	if (max < FP_ABS(gbox->ymin))
+		max = FP_ABS(gbox->ymin);
+	if (max < FP_ABS(gbox->ymax))
+		max = FP_ABS(gbox->ymax);
+
+	ret = _lwt_minToleranceDouble(max);
+
+	return ret;
+}
+
+#define _LWT_MINTOLERANCE(topo, geom) (topo->precision ? topo->precision : _lwt_minTolerance(geom))
+
 LWT_ELEMID
 lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 {
@@ -10350,6 +10640,13 @@ lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 		lwerror("Empty query point");
 		return -1;
 	}
+	if (tol < 0 && tol != -1)
+	{
+		lwerror("Tolerance must be -1 or >=0");
+		return -1;
+	}
+	if (tol == -1)
+		tol = _LWT_MINTOLERANCE(topo, lwpoint_as_lwgeom(pt));
 	elem = lwt_be_getNodeWithinDistance2D(topo, pt, tol, &num, flds, 2);
 	if (num == UINT64_MAX)
 	{
@@ -10385,6 +10682,13 @@ lwt_GetEdgeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
 		lwerror("Empty query point");
 		return -1;
 	}
+	if (tol < 0 && tol != -1)
+	{
+		lwerror("Tolerance must be -1 or >=0");
+		return -1;
+	}
+	if (tol == -1)
+		tol = _LWT_MINTOLERANCE(topo, qp);
 	elem = lwt_be_getEdgeWithinDistance2D(topo, pt, tol, &num, flds, 2);
 	if (num == UINT64_MAX)
 	{
@@ -10413,7 +10717,15 @@ lwt_GetFaceByPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt, double tol)
 	LWT_ISO_EDGE *elem;
 	uint64_t num, i;
 	int flds = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM | LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT;
-	LWGEOM *qp = lwpoint_as_lwgeom(pt);
+	const LWGEOM *qp = lwpoint_as_lwgeom(pt);
+
+	if (tol < 0 && tol != -1)
+	{
+		lwerror("Tolerance must be -1 or >=0");
+		return -1;
+	}
+	if (tol == -1)
+		tol = _LWT_MINTOLERANCE(topo, qp);
 
 	id = lwt_GetFaceContainingPoint(topo, pt);
 	if (id == -1)
@@ -10509,43 +10821,6 @@ lwt_GetFaceByPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt, double tol)
 
 	return id;
 }
-
-/* Return the smallest delta that can perturb
- * the given value */
-static inline double
-_lwt_minToleranceDouble(double d)
-{
-	double ret = 3.6 * pow(10, -(15 - log10(d ? d : 1.0)));
-	return ret;
-}
-
-/* Return the smallest delta that can perturb
- * the maximum absolute value of a geometry ordinate
- */
-static double
-_lwt_minTolerance(LWGEOM *g)
-{
-	const GBOX *gbox;
-	double max;
-	double ret;
-
-	gbox = lwgeom_get_bbox(g);
-	if (!gbox)
-		return 0; /* empty */
-	max = FP_ABS(gbox->xmin);
-	if (max < FP_ABS(gbox->xmax))
-		max = FP_ABS(gbox->xmax);
-	if (max < FP_ABS(gbox->ymin))
-		max = FP_ABS(gbox->ymin);
-	if (max < FP_ABS(gbox->ymax))
-		max = FP_ABS(gbox->ymax);
-
-	ret = _lwt_minToleranceDouble(max);
-
-	return ret;
-}
-
-#define _LWT_MINTOLERANCE(topo, geom) (topo->precision ? topo->precision : _lwt_minTolerance(geom))
 
 typedef struct scored_node_t {
 	LWT_ISO_NODE *node;
