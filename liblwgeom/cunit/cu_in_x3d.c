@@ -9,12 +9,75 @@
  **********************************************************************/
 
 #include <limits.h>
+#include <setjmp.h>
 #include <string.h>
 #include "CUnit/Basic.h"
 #include "liblwgeom_internal.h"
 #include "cu_tester.h"
 
 #ifdef HAVE_LIBXML2
+
+typedef struct {
+	void (*release)(void *);
+	void *arg;
+	jmp_buf env;
+} X3dUnwindHost;
+
+static X3dUnwindHost *x3d_unwind_host;
+extern lwallocator lwalloc_var;
+static lwallocator x3d_saved_alloc;
+
+static void
+x3d_set_cleanup(void *userdata, void (*release)(void *), void *arg)
+{
+	X3dUnwindHost *host = (X3dUnwindHost *)userdata;
+	host->release = release;
+	host->arg = arg;
+}
+
+static void *
+x3d_abort_alloc(size_t size)
+{
+	if (x3d_unwind_host && x3d_unwind_host->release)
+		longjmp(x3d_unwind_host->env, 1);
+	return x3d_saved_alloc(size);
+}
+
+static void
+x3d_clobber_stack(void)
+{
+	volatile unsigned char junk[512];
+	for (size_t i = 0; i < sizeof(junk); i++)
+		junk[i] = 0xa5;
+}
+
+static void
+test_x3d_unwind_cleanup(void)
+{
+	const char xml[] = "<Polypoint2D point=\"1 2, 3 4\"/>";
+	X3dUnwindHost host = {0};
+
+	x3d_saved_alloc = lwalloc_var;
+	x3d_unwind_host = &host;
+	lwgeom_set_handlers(x3d_abort_alloc, NULL, NULL, NULL, NULL);
+
+	if (setjmp(host.env) == 0)
+	{
+		(void)lwgeom_from_x3d_internal(xml, strlen(xml), 0, NULL, x3d_set_cleanup, &host);
+		lwgeom_set_handlers(x3d_saved_alloc, NULL, NULL, NULL, NULL);
+		x3d_unwind_host = NULL;
+		CU_FAIL("expected unwind during X3D parse");
+		return;
+	}
+
+	lwgeom_set_handlers(x3d_saved_alloc, NULL, NULL, NULL, NULL);
+	x3d_unwind_host = NULL;
+	x3d_clobber_stack();
+	CU_ASSERT_PTR_NOT_NULL_FATAL(host.release);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(host.arg);
+	host.release(host.arg);
+	lwfree(host.arg);
+}
 
 static void
 assert_x3d_in(const char *x3d, size_t size, int32_t srid, const char *expected)
@@ -109,4 +172,7 @@ in_x3d_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("x3d_input", NULL, NULL);
 	PG_ADD_TEST(suite, test_x3d_in);
+#ifdef HAVE_LIBXML2
+	PG_ADD_TEST(suite, test_x3d_unwind_cleanup);
+#endif
 }
