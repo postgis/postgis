@@ -12267,6 +12267,34 @@ static bool _lwt_RepairProjectedPoint(const LWLINE *line, const LWPOINT *source,
 static bool
 _lwt_PointWithinToleranceAllEdges(const LWT_ISO_EDGE *edges, uint64_t num, const POINT2D *point, double tolerance);
 
+static double
+_lwt_InterpolateLineZ(const LWLINE *line, const POINT2D *pt)
+{
+	const POINTARRAY *pa = line ? line->points : NULL;
+	POINT4D p_in = {.x = pt->x, .y = pt->y, .z = 0.0, .m = 0.0};
+	double best_d = 0.0;
+	double best_z = 0.0;
+
+	if (!pa || pa->npoints < 2)
+		return 0.0;
+
+	for (uint32_t i = 0; i < pa->npoints - 1; i++)
+	{
+		POINT4D a, b, proj;
+		double d;
+		getPoint4d_p(pa, i, &a);
+		getPoint4d_p(pa, i + 1, &b);
+		closest_point_on_segment(&p_in, &a, &b, &proj);
+		d = distance2d_sqr_pt_pt(pt, (const POINT2D *)&proj);
+		if (i == 0 || d < best_d)
+		{
+			best_d = d;
+			best_z = proj.z;
+		}
+	}
+	return best_z;
+}
+
 /*
  *
  * Move the given point as close as possible to the
@@ -12353,28 +12381,38 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 		}
 	}
 	bool snapped = !lwgeom_same(prj, lwpoint);
-	if (lwgeom_has_z(lwpoint))
+	bool edge_has_z = FLAGS_GET_Z(participants[0].geom->flags);
+	if (edge_has_z || lwgeom_has_z(lwpoint))
 	{
+		/*
+		 * ClosestPoint drops Z (#2033). When !use_point_z (edge geometry
+		 * supplies the split Z) or when the incoming point lacks Z,
+		 * interpolate Z along the primary edge so snapping cannot overwrite
+		 * an existing vertex Z with point->z or NaN.
+		 */
+		LWGEOM *tmp;
+		double z;
+		POINT4D p4d;
+		LWPOINT *prjpt;
+
+		if (edge_has_z && (!use_point_z || !lwgeom_has_z(lwpoint)))
 		{
-			/*
-			-- This is a workaround for ClosestPoint lack of Z support:
-			-- http://trac.osgeo.org/postgis/ticket/2033
-			*/
-			LWGEOM *tmp;
-			double z;
-			POINT4D p4d;
-			LWPOINT *prjpt;
-			/* add Z to "prj" */
-			tmp = lwgeom_force_3dz(prj, 0);
-			prjpt = lwgeom_as_lwpoint(tmp);
+			const POINT2D *projected = getPoint2d_cp(lwgeom_as_lwpoint(prj)->point, 0);
+			z = _lwt_InterpolateLineZ(participants[0].geom, projected);
+		}
+		else
+		{
 			getPoint4d_p(point->point, 0, &p4d);
 			z = p4d.z;
-			getPoint4d_p(prjpt->point, 0, &p4d);
-			p4d.z = z;
-			ptarray_set_point4d(prjpt->point, 0, &p4d);
-			lwgeom_free(prj);
-			prj = tmp;
 		}
+
+		tmp = lwgeom_force_3dz(prj, 0);
+		prjpt = lwgeom_as_lwpoint(tmp);
+		getPoint4d_p(prjpt->point, 0, &p4d);
+		p4d.z = z;
+		ptarray_set_point4d(prjpt->point, 0, &p4d);
+		lwgeom_free(prj);
+		prj = tmp;
 	}
 
 	LWPOINT *target = lwgeom_as_lwpoint(prj);
@@ -12408,6 +12446,13 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 				candidate.y = source->y;
 				ptarray_set_point4d(target->point, 0, &candidate);
 				lwgeom_drop_bbox(prj);
+			}
+			if (!use_point_z && edge_has_z && FLAGS_GET_Z(target->flags))
+			{
+				POINT4D repaired;
+				getPoint4d_p(target->point, 0, &repaired);
+				repaired.z = _lwt_InterpolateLineZ(participants[0].geom, (const POINT2D *)&repaired);
+				ptarray_set_point4d(target->point, 0, &repaired);
 			}
 		}
 		snapped = !p2d_same(projected, source);
@@ -16672,7 +16717,9 @@ _lwt_segment_contacts(const POINT4D *start,
 		if (kind != LWSEG_INTERSECT_CROSS)
 			_lwt_point_param_exact(a, b, &points[i], t);
 		double z = start->z;
-		if (z != end->z)
+		if (!isfinite(z) || !isfinite(end->z))
+			z = NAN;
+		else if (z != end->z)
 		{
 			/* Interpolate before rounding t. Even 5 * (1/5) can
 			 * otherwise disagree with the Z of an existing node. */
@@ -18388,11 +18435,13 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				tmp = lwgeom_clone_deep(tmp);
 
 			POINTARRAY *points = lwgeom_as_lwline(tmp)->points;
-			POINT4D snapped_start;
-			const POINT2D *node_point = getPoint2d_cp(node->geom->point, 0);
+			POINT4D snapped_start, node_p4d;
+			getPoint4d_p(node->geom->point, 0, &node_p4d);
 			getPoint4d_p(points, 0, &snapped_start);
-			snapped_start.x = node_point->x;
-			snapped_start.y = node_point->y;
+			snapped_start.x = node_p4d.x;
+			snapped_start.y = node_p4d.y;
+			if (FLAGS_GET_Z(node->geom->flags) && FLAGS_GET_Z(points->flags))
+				snapped_start.z = node_p4d.z;
 			ptarray_set_point4d(points, 0, &snapped_start);
 			if (input_was_closed)
 				ptarray_set_point4d(points, points->npoints - 1, &snapped_start);
