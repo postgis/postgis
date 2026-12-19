@@ -1,0 +1,1 @@
+--warp -s 4326:3857 -C -I --if-not-exists -l 2 -f 'rast"col' -n 'file"col' -m 'bad"col'

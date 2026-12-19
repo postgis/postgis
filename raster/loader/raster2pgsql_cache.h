@@ -29,19 +29,21 @@ raster2pgsql_cache_band_size(uint32_t width,
 			     bool aligned,
 			     uint64_t budget)
 {
+	uint64_t columns, image_rows, last, rows, blocks, pixels, per_block;
+	/* Allow for GDAL's cache bookkeeping and allocation alignment per block. */
+	const uint64_t overhead = 256;
+
 	if (!width || !height || !tile_height || !block_width || !block_height || !pixel_bytes)
 		return 0;
 
-	uint64_t columns = ((uint64_t)width + block_width - 1) / block_width;
-	uint64_t image_rows = ((uint64_t)height + block_height - 1) / block_height;
+	columns = ((uint64_t)width + block_width - 1) / block_width;
+	image_rows = ((uint64_t)height + block_height - 1) / block_height;
 	/* A tile row starting inside a source block can straddle an extra block. */
-	uint64_t last = (uint64_t)tile_height - 1 + (aligned ? 0 : block_height - 1);
-	uint64_t rows = last / block_height + 1;
-	uint64_t blocks = columns * (rows < image_rows ? rows : image_rows);
-	uint64_t pixels = (uint64_t)block_width * block_height;
-	/* Allow for GDAL's cache bookkeeping and allocation alignment per block. */
-	const uint64_t overhead = 256;
-	uint64_t per_block = budget / blocks;
+	last = (uint64_t)tile_height - 1 + (aligned ? 0 : block_height - 1);
+	rows = last / block_height + 1;
+	blocks = columns * (rows < image_rows ? rows : image_rows);
+	pixels = (uint64_t)block_width * block_height;
+	per_block = budget / blocks;
 	if (per_block < overhead || pixels > (per_block - overhead) / pixel_bytes)
 		return budget;
 

@@ -1,0 +1,5 @@
+1|raster|text|jsonb
+t|t|t|t
+t|t
+loadedrast.rast"col, o_2_loadedrast.rast"col
+loadedrast_rast"col_gist, o_2_loadedrast_rast"col_gist

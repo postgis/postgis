@@ -28,10 +28,12 @@
 #include "raster2pgsql.h"
 #include "lwascii.h"
 #include "rtloader_encoding.h"
+#include "rtloader_json.h"
 #include "rtloader_video.h"
 #include "rtloader_jpeg_pocs.h"
 #include "stringbuffer.h"
 #include "raster2pgsql_cache.h"
+#include "cpl_hash_set.h"
 #include "cpl_string.h"
 #include "cpl_vsi.h"
 #include "gdal_vrt.h"
@@ -44,9 +46,6 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdarg.h>
-#ifdef POSTGIS_PGSQL_VERSION
-#include <libpq-fe.h>
-#endif
 
 #define xstr(s) str(s)
 #define str(s) #s
@@ -186,6 +185,9 @@ normalize_source_nodata(rt_pixtype pixtype, double *nodata)
 static double
 avoid_nodata_collision(rt_pixtype type, double value, double nodata)
 {
+	double minimum, dir, next;
+	bool up;
+
 	if (type == PT_16BF)
 		value = rt_util_float16_to_float(rt_util_float_to_float16(rt_util_clamp_to_16F(value)));
 	if (!rt_pixtype_compare_clamped_values(type, value, nodata))
@@ -193,13 +195,13 @@ avoid_nodata_collision(rt_pixtype type, double value, double nodata)
 	if (isnan(nodata))
 		return 0.0;
 
-	double minimum = rt_pixtype_get_min_value(type);
+	minimum = rt_pixtype_get_min_value(type);
 	if (type != PT_16BF && type != PT_32BF && type != PT_64BF)
 		return nodata == minimum ? minimum + 1 : nodata - 1;
 
 	if (type == PT_32BF)
 		value = rt_util_clamp_to_32F(value);
-	bool up = value > nodata || (value == nodata && nodata <= minimum);
+	up = value > nodata || (value == nodata && nodata <= minimum);
 	if (type == PT_16BF)
 	{
 		uint16_t bits = rt_util_float_to_float16((float)value);
@@ -214,8 +216,8 @@ avoid_nodata_collision(rt_pixtype type, double value, double nodata)
 		return value;
 	}
 
-	double dir = up ? INFINITY : -INFINITY;
-	double next = type == PT_32BF ? nextafterf((float)value, (float)dir) : nextafter(value, dir);
+	dir = up ? INFINITY : -INFINITY;
+	next = type == PT_32BF ? nextafterf((float)value, (float)dir) : nextafter(value, dir);
 	if (rt_pixtype_compare_clamped_values(type, next, nodata))
 	{
 		next = nodata + copysign(2 * FLT_EPSILON, dir);
@@ -268,24 +270,6 @@ array_range(int min, int max, int step, int **range, uint32_t *len)
 	return 1;
 }
 
-/* SQL uses the client's encoding for filenames and identifiers. A trail
- * byte can look like a backslash without being a separate character. */
-static size_t
-loader_client_char_width(const char *str, int encoding)
-{
-#ifdef POSTGIS_PGSQL_VERSION
-	if ((unsigned char)*str >= 0x80)
-	{
-		int width = PQmblenBounded(str, encoding);
-		return width > 1 ? (size_t)width : 1;
-	}
-#else
-	(void)str;
-	(void)encoding;
-#endif
-	return 1;
-}
-
 static size_t
 escape_char_len(unsigned char ch, size_t width, bool copy)
 {
@@ -299,18 +283,17 @@ escape_char_len(unsigned char ch, size_t width, bool copy)
 static char *
 escape_loader_text(const char *str, bool copy)
 {
+	int encoding;
+	size_t len = 1;
+	char *result, *ptr;
+
 	if (!str)
 		return NULL;
 
-#ifdef POSTGIS_PGSQL_VERSION
-	int encoding = PQenv2encoding();
-#else
-	int encoding = 0;
-#endif
-	size_t len = 1;
+	encoding = rtloader_client_encoding();
 	for (const char *src = str; *src;)
 	{
-		size_t width = loader_client_char_width(src, encoding);
+		size_t width = rtloader_client_char_width(src, encoding);
 		size_t add = escape_char_len((unsigned char)*src, width, copy);
 		src += width;
 		if (!rt_util_size_add(&len, add, SIZE_MAX))
@@ -320,17 +303,17 @@ escape_loader_text(const char *str, bool copy)
 		}
 	}
 
-	char *result = rtalloc(len);
+	result = rtalloc(len);
 	if (!result)
 	{
 		rterror(_("Could not allocate escaped field"));
 		return NULL;
 	}
 
-	char *ptr = result;
+	ptr = result;
 	for (const char *src = str; *src;)
 	{
-		size_t width = loader_client_char_width(src, encoding);
+		size_t width = rtloader_client_char_width(src, encoding);
 		unsigned char ch = (unsigned char)*src;
 		if (copy && (ch == '\\' || ch == '\t' || ch == '\n' || ch == '\r'))
 		{
@@ -354,6 +337,251 @@ escape_loader_text(const char *str, bool copy)
 static char *
 escape_sql_literal(const char *str)
 { return escape_loader_text(str, false); }
+
+static char *
+quote_pg_identifier(const char *identifier, const char *suffix)
+{
+	size_t suffix_len = (suffix ? strlen(suffix) : 0);
+	size_t len = 3;
+	const char *src;
+	char *quoted = NULL;
+	char *ptr = NULL;
+
+	if (!rt_util_size_add(&len, suffix_len, SIZE_MAX))
+		return NULL;
+	for (src = identifier; *src; src++)
+	{
+		size_t add = (*src == '"') ? 2 : 1;
+		if (!rt_util_size_add(&len, add, SIZE_MAX))
+			return NULL;
+	}
+
+	quoted = rtalloc(len);
+	if (!quoted)
+		return NULL;
+
+	ptr = quoted;
+	*ptr++ = '"';
+	for (src = identifier; *src; src++)
+	{
+		if (*src == '"')
+			*ptr++ = '"';
+		*ptr++ = *src;
+	}
+	*ptr++ = '"';
+	if (suffix)
+	{
+		memcpy(ptr, suffix, suffix_len);
+		ptr += suffix_len;
+	}
+	*ptr = '\0';
+
+	return quoted;
+}
+
+static bool
+quote_pg_identifier_inplace(char **identifier, const char *suffix, const char *errmsg)
+{
+	char *quoted = NULL;
+
+	if (!*identifier)
+		return true;
+
+	quoted = quote_pg_identifier(*identifier, suffix);
+	if (!quoted)
+	{
+		rterror("%s", errmsg);
+		return false;
+	}
+
+	rtdealloc(*identifier);
+	*identifier = quoted;
+	return true;
+}
+
+/*
+ * Undo quote_pg_identifier() for an index name or a constraint argument.
+ * Strip only the outer pair: a doubled quote at either end belongs to the
+ * name. In E'...' literals, escape backslashes only at character boundaries.
+ */
+static char *
+identifier_value(const char *name, const char *end, bool literal)
+{
+	char *out, *dst;
+	size_t length;
+	size_t size = 1;
+	int encoding = rtloader_client_encoding();
+
+	if (end - name >= 2 && *name == '"' && end[-1] == '"')
+	{
+		name++;
+		end--;
+	}
+
+	/* At most one extra byte per input byte for a quote or backslash. */
+	length = rt_util_size_from_signed(end - name);
+	if (!rt_util_size_add(&size, length, SIZE_MAX) || (literal && !rt_util_size_add(&size, length, SIZE_MAX)))
+	{
+		rterror(_("Identifier exceeds maximum size"));
+		return NULL;
+	}
+	out = rtalloc(size);
+	if (!out)
+	{
+		rterror(_("Not enough memory"));
+		return NULL;
+	}
+
+	dst = out;
+	while (name < end)
+	{
+		size_t width = rtloader_client_char_width(name, encoding);
+		if (width > rt_util_size_from_signed(end - name))
+			width = 1;
+		if (*name == '"' && name + 1 < end && name[1] == '"')
+			name++;
+		else if (literal && (*name == '\'' || *name == '\\'))
+			*dst++ = *name;
+		memcpy(dst, name, width);
+		dst += width;
+		name += width;
+	}
+	*dst = '\0';
+	return out;
+}
+
+static char *
+unquote_pg_identifier(const char *name)
+{ return identifier_value(name, name + strlen(name), false); }
+
+/* Check the same folded and clipped names that CREATE TABLE will use,
+ * before -d -e can emit a nontransactional DROP. */
+static bool
+valid_column_names(const RTLOADERCFG *config)
+{
+	static const char *const system_columns[] = {"tableoid", "cmax", "xmax", "cmin", "xmin", "ctid"};
+	const struct {
+		const char *option;
+		const char *name;
+	} columns[] = {
+	    {"-f/--raster-column", config->raster_column},
+	    {"-n/--filename-column", config->file_column ? config->file_column_name : NULL},
+	    {"-m/--metadata-column", config->metadata_column_name},
+	    {"--file-id", config->file_id_enabled ? "file_id" : NULL},
+	};
+	int encoding = rtloader_client_encoding();
+
+	for (size_t i = 0; i < sizeof(columns) / sizeof(columns[0]); i++)
+	{
+		const char *name = columns[i].name;
+		bool conflict;
+		if (!name)
+			continue;
+		if (!*name)
+		{
+			rterror(_("%s requires a non-empty column name"), columns[i].option);
+			return false;
+		}
+		for (size_t j = 0; j < sizeof(system_columns) / sizeof(system_columns[0]); j++)
+		{
+			if (!strcmp(name, system_columns[j]))
+			{
+				rterror(
+				    _("%s conflicts with PostgreSQL system column named %s"), columns[i].option, name);
+				return false;
+			}
+		}
+		/* An append to a custom table need not have a serial key. */
+		conflict = (config->plan.create_table != LOADER_CREATE_NONE || name == config->metadata_column_name) &&
+			   !strcmp(name, "rid");
+		for (size_t j = 0; j < i && !conflict; j++)
+			conflict = columns[j].name && rtloader_identifiers_equal(name, columns[j].name, encoding);
+		if (conflict)
+		{
+			rterror(_("%s conflicts with another column named %s"), columns[i].option, name);
+			return false;
+		}
+		if (strlen(name) > MAXNAMELEN)
+			rtwarn(
+			    _("The column name \"%s\" may exceed the maximum string length permitted for PostgreSQL identifiers (%d)"),
+			    name,
+			    MAXNAMELEN);
+	}
+	return true;
+}
+
+static bool
+read_metadata_domain(GDALDatasetH dataset, const char *domain, char ***items)
+{
+	CPLErrorReset();
+	*items = GDALGetMetadata(dataset, domain);
+	if (CPLGetLastErrorType() >= CE_Failure)
+	{
+		rterror(_("Could not read GDAL metadata domain \"%s\": %s"), domain, CPLGetLastErrorMsg());
+		return false;
+	}
+	return true;
+}
+
+/* Serialize the source once, before warping, for all its tiles and overviews.
+ * Some drivers omit the default domain from their domain list. */
+static char *
+gdal_metadata_field(GDALDatasetH dataset, bool copy)
+{
+	stringbuffer_t json;
+	CPLHashSet *root_keys;
+	char **items, **domains, **defaults;
+	char **exif = NULL;
+	char *field = NULL;
+	bool has_exif = false;
+	bool ok = true;
+
+	if (!read_metadata_domain(dataset, "", &items))
+		return NULL;
+	/* GDAL owns the returned list and further reads may invalidate it. */
+	defaults = CSLDuplicate(items);
+	CPLErrorReset();
+	domains = GDALGetMetadataDomainList(dataset);
+	if (CPLGetLastErrorType() >= CE_Failure)
+	{
+		rterror(_("Could not list GDAL metadata domains: %s"), CPLGetLastErrorMsg());
+		ok = false;
+	}
+
+	stringbuffer_init(&json);
+	stringbuffer_append_char(&json, '{');
+	root_keys = CPLHashSetNew(CPLHashSetHashStr, CPLHashSetEqualStr, CPLFree);
+	/* Only names actually written at the root can prevent flattening. */
+	for (char **domain = domains; ok && domain && *domain; domain++)
+	{
+		/* Both subdataset listings synthesize host or VSI paths. */
+		if (!**domain || EQUAL(*domain, "DERIVED_SUBDATASETS") || EQUAL(*domain, "SUBDATASETS"))
+			continue;
+		if (!strcmp(*domain, "EXIF"))
+		{
+			has_exif = true;
+			continue;
+		}
+		ok = read_metadata_domain(dataset, *domain, &items);
+		if (ok && items && *items && CPLHashSetInsert(root_keys, CPLStrdup(*domain)))
+			rtloader_json_domain(&json, *domain, items);
+	}
+	if (ok && has_exif)
+		ok = read_metadata_domain(dataset, "EXIF", &exif);
+	if (ok)
+		rtloader_json_tags(&json, root_keys, defaults, exif);
+	CPLHashSetDestroy(root_keys);
+	CSLDestroy(domains);
+	CSLDestroy(defaults);
+
+	stringbuffer_append(&json, "}");
+	if (ok && json.success)
+		field = escape_loader_text(stringbuffer_getstring(&json), copy);
+	stringbuffer_release(&json);
+	if (!field)
+		rterror(_("Could not serialize GDAL dataset metadata"));
+	return field;
+}
 
 /* split a string based on a delimiter */
 static char **
@@ -461,41 +689,6 @@ trim(const char *input)
 	}
 	memcpy(rtn, input, len);
 	rtn[len] = '\0';
-
-	return rtn;
-}
-
-static char *
-chartrim(const char *input, char *remove)
-{
-	char *rtn = NULL;
-	char *ptr = NULL;
-	uint32_t offset = 0;
-	size_t len = 0;
-
-	if (!input)
-		return NULL;
-	else if (!*input)
-		return (char *)input;
-
-	/* trim left */
-	while (strchr(remove, *input) != NULL)
-		input++;
-
-	/* trim right */
-	ptr = ((char *)input) + strlen(input);
-	while (strchr(remove, *--ptr) != NULL)
-		offset++;
-
-	len = strlen(input) - offset + 1;
-	rtn = rtalloc(sizeof(char) * len);
-	if (NULL == rtn)
-	{
-		rterror(_("Not enough memory"));
-		return NULL;
-	}
-	strncpy(rtn, input, len);
-	rtn[strlen(input) - offset] = '\0';
 
 	return rtn;
 }
@@ -609,6 +802,9 @@ usage()
 	printf(_("  --file-id <integer> Add file_id, starting at this value for the first input.\n"));
 	printf(_("  -F, --filename Add a column with the filename of the raster.\n"));
 	printf(_("  -n, --filename-column <column> Specify the name of the filename column. Implies -F.\n"));
+	printf(_("  -m, --metadata-column <column> Set the jsonb GDAL metadata column name\n"
+		 "      (default: \"metadata\" when creating a table).\n"));
+	printf(_("  --no-metadata Do not add the GDAL metadata jsonb column.\n"));
 	printf(
 	    _("  -l, --overview-factor <overview factor> Create overview of the raster. For more than\n"
 	      "      one factor, separate with comma(,). Overview table name follows\n"
@@ -681,8 +877,8 @@ usage()
 	    _("  --no-jpeg-pocs Disable default DCT-POCS decoding for JPEG inputs and\n"
 	      "      fall back to GDAL (8BUI).\n"));
 	printf(
-	    _("  --fast Prefer fast passthrough decoding defaults (currently implies\n"
-	      "      --no-jpeg-pocs).\n"));
+	    _("  --fast Skip optional work for faster loading (implies --no-jpeg-pocs\n"
+	      "      and disables the default metadata jsonb column).\n"));
 	printf(_("  -?, --help Display this help screen.\n"));
 	printf(
 	    _("\nFor in-db tiles that share wide source blocks, the loader may raise the GDAL\n"
@@ -726,6 +922,7 @@ init_rastinfo(RASTERINFO *info)
 {
 	info->srid = SRID_UNKNOWN;
 	info->srs = NULL;
+	info->metadata = NULL;
 	memset(info->dim, 0, sizeof(uint32_t) * 2);
 	info->nband_count = 0;
 	info->nband = NULL;
@@ -786,6 +983,8 @@ rtdealloc_rastinfo(RASTERINFO *info)
 {
 	if (info->srs != NULL)
 		rtdealloc(info->srs);
+	if (info->metadata)
+		rtdealloc(info->metadata);
 	if (info->nband_count > 0 && info->nband != NULL)
 		rtdealloc(info->nband);
 	if (info->gdalbandtype != NULL)
@@ -798,84 +997,12 @@ rtdealloc_rastinfo(RASTERINFO *info)
 		rtdealloc(info->nodataval);
 }
 
-static int
-copy_rastinfo(RASTERINFO *dst, RASTERINFO *src)
-{
-	if (src->srs != NULL)
-	{
-		dst->srs = rtalloc(sizeof(char) * (strlen(src->srs) + 1));
-		if (dst->srs == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		strcpy(dst->srs, src->srs);
-	}
-	memcpy(dst->dim, src->dim, sizeof(uint32_t) * 2);
-	dst->nband_count = src->nband_count;
-	if (src->nband_count && src->nband != NULL)
-	{
-		dst->nband = rtalloc(sizeof(int) * src->nband_count);
-		if (dst->nband == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		memcpy(dst->nband, src->nband, sizeof(int) * src->nband_count);
-	}
-	if (src->gdalbandtype != NULL)
-	{
-		dst->gdalbandtype = rtalloc(sizeof(GDALDataType) * src->nband_count);
-		if (dst->gdalbandtype == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		memcpy(dst->gdalbandtype, src->gdalbandtype, sizeof(GDALDataType) * src->nband_count);
-	}
-	if (src->bandtype != NULL)
-	{
-		dst->bandtype = rtalloc(sizeof(rt_pixtype) * src->nband_count);
-		if (dst->bandtype == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		memcpy(dst->bandtype, src->bandtype, sizeof(rt_pixtype) * src->nband_count);
-	}
-	if (src->hasnodata != NULL)
-	{
-		dst->hasnodata = rtalloc(sizeof(*dst->hasnodata) * src->nband_count);
-		if (dst->hasnodata == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		memcpy(dst->hasnodata, src->hasnodata, sizeof(*dst->hasnodata) * src->nband_count);
-	}
-	if (src->nodataval != NULL)
-	{
-		dst->nodataval = rtalloc(sizeof(double) * src->nband_count);
-		if (dst->nodataval == NULL)
-		{
-			rterror(_("Not enough memory"));
-			return 0;
-		}
-		memcpy(dst->nodataval, src->nodataval, sizeof(double) * src->nband_count);
-	}
-	memcpy(dst->gt, src->gt, sizeof(double) * 6);
-	memcpy(dst->tile_size, src->tile_size, sizeof(int) * 2);
-	dst->srid = src->srid;
-
-	return 1;
-}
-
 static void
 diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 {
 	static uint8_t msg[6] = {0};
 	uint32_t i = 0;
-	uint32_t min_bands = x->nband_count < ref->nband_count ? x->nband_count : ref->nband_count;
+	const uint32_t common_bands = x->nband_count < ref->nband_count ? x->nband_count : ref->nband_count;
 
 	/* # of bands */
 	if (!msg[0] && x->nband_count != ref->nband_count)
@@ -887,7 +1014,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* pixel types */
 	if (!msg[1])
 	{
-		for (i = 0; i < min_bands; i++)
+		for (i = 0; i < common_bands; i++)
 		{
 			if (x->bandtype[i] != ref->bandtype[i])
 			{
@@ -902,7 +1029,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* hasnodata */
 	if (!msg[2])
 	{
-		for (i = 0; i < min_bands; i++)
+		for (i = 0; i < common_bands; i++)
 		{
 			if (x->hasnodata[i] != ref->hasnodata[i])
 			{
@@ -917,7 +1044,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* nodataval */
 	if (!msg[3])
 	{
-		for (i = 0; i < min_bands; i++)
+		for (i = 0; i < common_bands; i++)
 		{
 			if (!x->hasnodata[i] && !ref->hasnodata[i])
 				continue;
@@ -1221,6 +1348,7 @@ open_warped_overview(GDALDatasetH hdsSrc,
 	GDALDatasetH hdsOv =
 	    vrt_driver ? GDALCreate(vrt_driver, "", dim[0], dim[1], 0, GDT_Unknown, dst_options) : NULL;
 	GDALWarpOptions *warp_options = NULL;
+	const double src_pixels[6] = {0, 1, 0, 0, 0, 1};
 
 	if (!hdsOv)
 	{
@@ -1246,7 +1374,6 @@ open_warped_overview(GDALDatasetH hdsSrc,
 	/* Resample the input grid, even when --warp has reprojected it.
 	 * Going through the world geotransforms can round a cell boundary
 	 * across an adjacent source pixel. Keep the map transform as metadata. */
-	const double src_pixels[6] = {0, 1, 0, 0, 0, 1};
 	warp_options->pfnTransformer = GDALGenImgProjTransform;
 	warp_options->pTransformerArg = GDALCreateGenImgProjTransformer3(NULL, src_pixels, NULL, dst_pixels);
 	if (!warp_options->pTransformerArg)
@@ -1268,9 +1395,18 @@ open_warped_overview(GDALDatasetH hdsSrc,
 /* Open a lazily evaluated warp of the whole dataset so every tile and
  * overview of this input is read from the same destination grid. */
 static GDALDatasetH
-open_input_raster(const RTLOADERCFG *config, int idx)
+open_input_raster(const RTLOADERCFG *config, int idx, char **metadata)
 {
 	GDALDatasetH source;
+	int bands;
+	GDALDataType type;
+	char source_srs[32], target_srs[32];
+	const char *embedded_srs;
+	char *common[] = {"-of", "VRT", "-r", "near", "-et", "0", "-nosrcalpha", "-t_srs", target_srs, NULL};
+	char **args;
+	GDALWarpAppOptions *options;
+	GDALDatasetH warped;
+
 	if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
 	{
 		if (config->jpeg_pocs_explicit)
@@ -1280,18 +1416,34 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 	}
 	else
 		source = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
-	if (!source || !config->warp)
+
+	if (!source)
+		return NULL;
+
+	/* The warped VRT omits source metadata domains such as EXIF and XMP.
+	 * Overview reads reuse the base tiles' document. */
+	if (metadata && config->metadata_column_name)
+	{
+		*metadata = gdal_metadata_field(source, config->copy_statements);
+		if (!*metadata)
+		{
+			GDALClose(source);
+			return NULL;
+		}
+	}
+
+	if (!config->warp)
 		return source;
 
 	/* GDALWarp creates all destination bands with the first band's type. */
-	const int bands = GDALGetRasterCount(source);
+	bands = GDALGetRasterCount(source);
 	if (bands == 0)
 	{
 		rterror(_("No bands found in raster: %s"), config->rt_file[idx]);
 		GDALClose(source);
 		return NULL;
 	}
-	const GDALDataType type = GDALGetRasterDataType(GDALGetRasterBand(source, 1));
+	type = GDALGetRasterDataType(GDALGetRasterBand(source, 1));
 	for (int band = 2; band <= bands; band++)
 	{
 		if (GDALGetRasterDataType(GDALGetRasterBand(source, band)) != type)
@@ -1302,9 +1454,7 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 		}
 	}
 
-	char source_srs[32];
-	char target_srs[32];
-	const char *embedded_srs = GDALGetProjectionRef(source);
+	embedded_srs = GDALGetProjectionRef(source);
 	if (config->srid == SRID_UNKNOWN && (!embedded_srs || !*embedded_srs))
 	{
 		rterror(_("No embedded source CRS in raster: %s"), config->rt_file[idx]);
@@ -1314,8 +1464,7 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 
 	snprintf(target_srs, sizeof(target_srs), "EPSG:%d", config->out_srid);
 	snprintf(source_srs, sizeof(source_srs), "EPSG:%d", config->srid);
-	char *common[] = {"-of", "VRT", "-r", "near", "-et", "0", "-nosrcalpha", "-t_srs", target_srs, NULL};
-	char **args = CSLDuplicate(common);
+	args = CSLDuplicate(common);
 	if (config->srid != SRID_UNKNOWN)
 	{
 		args = CSLAddString(args, "-s_srs");
@@ -1370,9 +1519,9 @@ open_input_raster(const RTLOADERCFG *config, int idx)
 		stringbuffer_release(&values);
 	}
 
-	GDALWarpAppOptions *options = GDALWarpAppOptionsNew(args, NULL);
+	options = GDALWarpAppOptionsNew(args, NULL);
 	CSLDestroy(args);
-	GDALDatasetH warped = options ? GDALWarp("", NULL, 1, &source, options, NULL) : NULL;
+	warped = options ? GDALWarp("", NULL, 1, &source, options, NULL) : NULL;
 	if (options)
 		GDALWarpAppOptionsFree(options);
 
@@ -1463,6 +1612,9 @@ init_config(RTLOADERCFG *config)
 	config->file_id_enabled = false;
 	config->file_id_start = 0;
 	config->file_column_name = NULL;
+	config->metadata_column_name = NULL;
+	config->no_metadata = false;
+	config->fast = false;
 	config->overview_count = 0;
 	config->overview = NULL;
 	config->overview_table = NULL;
@@ -1505,7 +1657,6 @@ init_config(RTLOADERCFG *config)
 	config->jpeg_pocs = RT_JPEG_POCS_NONE;
 	config->jpeg_pocs_explicit = 0;
 	config->jpeg_pocs_disabled = 0;
-	config->fast = 0;
 }
 
 static void rtdealloc_config(RTLOADERCFG *config);
@@ -1591,7 +1742,7 @@ rtdealloc_config(RTLOADERCFG *config)
 		for (i = config->rt_file_count - 1; i >= 0; i--)
 		{
 			rtdealloc(config->rt_file[i]);
-			if (config->rt_filename)
+			if (config->rt_filename && config->rt_filename[i])
 				rtdealloc(config->rt_filename[i]);
 		}
 		rtdealloc(config->rt_file);
@@ -1606,6 +1757,8 @@ rtdealloc_config(RTLOADERCFG *config)
 		rtdealloc(config->raster_column);
 	if (config->file_column_name != NULL)
 		rtdealloc(config->file_column_name);
+	if (config->metadata_column_name)
+		rtdealloc(config->metadata_column_name);
 	if (config->overview_count > 0)
 	{
 		if (config->overview != NULL)
@@ -1718,6 +1871,9 @@ append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRI
 	const char *schema = config->schema ? config->schema : "";
 	for (uint32_t tile = 0; tile < tileset->length; tile++)
 	{
+		char tag[32];
+		uint32_t suffix = 0;
+		char *sql;
 		char *body = rtloader_alloc_sprintf(
 		    "<<band_append>>\n"
 		    "DECLARE\n"
@@ -1770,13 +1926,11 @@ append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRI
 			return 0;
 
 		/* Pick a dollar-quote delimiter that cannot appear in the body. */
-		char tag[32];
-		uint32_t suffix = 0;
 		do
 		{
 			snprintf(tag, sizeof(tag), "$raster2pgsql%u$", suffix++);
 		} while (strstr(body, tag));
-		char *sql = rtloader_alloc_sprintf("DO %s\n%s\n%s;", tag, body, tag);
+		sql = rtloader_alloc_sprintf("DO %s\n%s\n%s;", tag, body, tag);
 		rtdealloc(body);
 		if (!sql || !append_sql_to_buffer(buffer, sql))
 		{
@@ -1803,6 +1957,8 @@ write_copy_rows(const char *schema,
 		const char **error)
 {
 	char *sql = rtloader_alloc_sprintf("COPY %s%s (%s) FROM stdin;", schema, table, columns);
+	bool success = true;
+
 	if (!sql || !append_sql_to_buffer(buffer, sql))
 	{
 		if (sql)
@@ -1813,7 +1969,6 @@ write_copy_rows(const char *schema,
 	/* Write the COPY header first, then stream each tile and its metadata
 	 * without allocating a second copy of the encoded tile. */
 	flush_stringbuffer(buffer);
-	bool success = true;
 	for (uint32_t x = 0; x < tileset->length && success; x++)
 	{
 		const char *tile = tileset->line[x];
@@ -1900,6 +2055,7 @@ insert_records(int idx,
 	       const char *filename_override,
 	       const RTLOADERCFG *config,
 	       const char *table,
+	       const char *metadata,
 	       STRINGBUFFER *tileset,
 	       STRINGBUFFER *buffer)
 {
@@ -1922,23 +2078,35 @@ insert_records(int idx,
 
 	/* Build the column list and corresponding values together, once per
 	 * batch. Neither depends on the individual tile or its reprojection. */
-	columns = rtloader_alloc_sprintf("%s%s%s%s",
+	columns = rtloader_alloc_sprintf("%s%s%s%s%s%s",
 					 config->raster_column,
 					 filename ? "," : "",
 					 filename ? config->file_column_name : "",
+					 metadata ? "," : "",
+					 metadata ? config->metadata_column_name : "",
 					 config->file_id_enabled ? ",\"file_id\"" : "");
 
 	if (columns && filename)
 	{
 		escaped = escape_loader_text(filename, copy);
-		if (escaped)
-			fields = copy ? rtloader_alloc_sprintf("\t%s%s", escaped, id)
-				      : rtloader_alloc_sprintf(",E'%s'%s", escaped, id);
-		else
+		if (!escaped)
 			error = "";
 	}
+	if (columns && (!filename || escaped) && (filename || metadata))
+	{
+		const char *prefix = copy ? "\t" : ",E'";
+		const char *suffix = copy ? "" : "'";
+		fields = rtloader_alloc_sprintf("%s%s%s%s%s%s%s",
+						filename ? prefix : "",
+						filename ? escaped : "",
+						filename ? suffix : "",
+						metadata ? prefix : "",
+						metadata ? metadata : "",
+						metadata ? suffix : "",
+						id);
+	}
 
-	if (columns && (!filename || fields))
+	if (columns && (!filename || escaped) && (!(filename || metadata) || fields))
 	{
 		const char *values = fields ? fields : id;
 		success =
@@ -1963,13 +2131,14 @@ static int
 write_base_tiles(int idx,
 		 const char *filename_override,
 		 const RTLOADERCFG *config,
+		 const char *metadata,
 		 STRINGBUFFER *tileset,
 		 STRINGBUFFER *buffer)
 {
 	if (config->append_band)
 		return append_band_records(config, tileset, buffer);
 
-	return insert_records(idx, filename_override, config, config->table, tileset, buffer);
+	return insert_records(idx, filename_override, config, config->table, metadata, tileset, buffer);
 }
 
 static int
@@ -1993,123 +2162,41 @@ drop_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 	return 1;
 }
 
-static int
-create_table(const char *schema,
-	     const char *table,
-	     const char *column,
-	     const int file_column,
-	     const char *file_column_name,
-	     bool file_id_enabled,
-	     const char *tablespace,
-	     const char *idx_tablespace,
-	     int if_not_exists,
-	     STRINGBUFFER *buffer)
+static bool
+create_table(const RTLOADERCFG *config, const char *table, STRINGBUFFER *buffer)
 {
-	char *sql = NULL;
-
-	assert(table != NULL);
-	assert(column != NULL);
-
-	sql = rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s%s)%s%s;",
-				     (if_not_exists ? "IF NOT EXISTS " : ""),
-				     (schema != NULL ? schema : ""),
-				     table,
-				     (idx_tablespace != NULL ? " USING INDEX TABLESPACE " : ""),
-				     (idx_tablespace != NULL ? idx_tablespace : ""),
-				     column,
-				     (file_column ? "," : ""),
-				     (file_column ? file_column_name : ""),
-				     (file_column ? " text" : ""),
-				     file_id_enabled ? ",\"file_id\" integer NOT NULL" : "",
-				     (tablespace != NULL ? " TABLESPACE " : ""),
-				     (tablespace != NULL ? tablespace : ""));
-	if (sql == NULL)
+	const char *filename = config->file_column ? config->file_column_name : NULL;
+	const char *metadata = config->metadata_column_name;
+	char *sql =
+	    rtloader_alloc_sprintf("CREATE TABLE %s%s%s (\"rid\" serial PRIMARY KEY%s%s,%s raster%s%s%s%s%s%s%s)%s%s;",
+				   config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS ? "IF NOT EXISTS " : "",
+				   config->schema ? config->schema : "",
+				   table,
+				   config->idx_tablespace ? " USING INDEX TABLESPACE " : "",
+				   config->idx_tablespace ? config->idx_tablespace : "",
+				   config->raster_column,
+				   filename ? "," : "",
+				   filename ? filename : "",
+				   filename ? " text" : "",
+				   metadata ? "," : "",
+				   metadata ? metadata : "",
+				   metadata ? " jsonb" : "",
+				   config->file_id_enabled ? ",\"file_id\" integer NOT NULL" : "",
+				   config->tablespace ? " TABLESPACE " : "",
+				   config->tablespace ? config->tablespace : "");
+	if (!sql)
 	{
 		rterror(_("Could not allocate memory for CREATE TABLE statement"));
-		return 0;
+		return false;
 	}
 
 	if (!append_sql_to_buffer(buffer, sql))
 	{
 		rtdealloc(sql);
-		return 0;
+		return false;
 	}
 
-	return 1;
-}
-
-static int
-create_index(const char *schema,
-	     const char *table,
-	     const char *column,
-	     const char *tablespace,
-	     int if_not_exists,
-	     STRINGBUFFER *buffer)
-{
-	char *sql = NULL;
-	size_t len = 0;
-	char *_table = NULL;
-	char *_column = NULL;
-
-	assert(table != NULL);
-	assert(column != NULL);
-
-	_table = chartrim(table, "\"");
-	_column = chartrim(column, "\"");
-
-	/* create index */
-	len = strlen("CREATE INDEX IF NOT EXISTS \"__gist\" ON  USING gist (st_convexhull());") + 1;
-	if (schema != NULL)
-		len += strlen(schema);
-	len += strlen(_table);
-	len += strlen(_column);
-	len += strlen(table);
-	len += strlen(column);
-	if (tablespace != NULL)
-		len += strlen(" TABLESPACE ") + strlen(tablespace);
-
-	sql = rtalloc(sizeof(char) * len);
-	if (sql == NULL)
-	{
-		rterror(_("Could not allocate memory for CREATE INDEX statement"));
-		rtdealloc(_table);
-		rtdealloc(_column);
-		return 0;
-	}
-	if (if_not_exists)
-	{
-		snprintf(sql,
-			 len,
-			 "CREATE INDEX IF NOT EXISTS \"%s_%s_gist\" ON %s%s USING gist (st_convexhull(%s))%s%s;",
-			 _table,
-			 _column,
-			 (schema != NULL ? schema : ""),
-			 table,
-			 column,
-			 (tablespace != NULL ? " TABLESPACE " : ""),
-			 (tablespace != NULL ? tablespace : ""));
-	}
-	else
-	{
-		snprintf(sql,
-			 len,
-			 "CREATE INDEX ON %s%s USING gist (st_convexhull(%s))%s%s;",
-			 (schema != NULL ? schema : ""),
-			 table,
-			 column,
-			 (tablespace != NULL ? " TABLESPACE " : ""),
-			 (tablespace != NULL ? tablespace : ""));
-	}
-	rtdealloc(_table);
-	rtdealloc(_column);
-
-	if (!append_sql_to_buffer(buffer, sql))
-	{
-		rtdealloc(sql);
-		return 0;
-	}
-
-	return 1;
+	return true;
 }
 
 static int
@@ -2119,7 +2206,7 @@ analyze_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 
 	assert(table != NULL);
 
-	sql = rtloader_alloc_sprintf("ANALYZE %s%s;", (schema != NULL ? schema : ""), table);
+	sql = rtloader_alloc_sprintf("ANALYZE %s%s;", (schema ? schema : ""), table);
 	if (sql == NULL)
 	{
 		rterror(_("Could not allocate memory for ANALYZE TABLE statement"));
@@ -2142,8 +2229,7 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 
 	assert(table != NULL);
 
-	sql = rtloader_alloc_sprintf(
-	    "VACUUM%s %s%s;", (analyze ? " ANALYZE" : ""), (schema != NULL ? schema : ""), table);
+	sql = rtloader_alloc_sprintf("VACUUM%s %s%s;", (analyze ? " ANALYZE" : ""), (schema ? schema : ""), table);
 	if (sql == NULL)
 	{
 		rterror(_("Could not allocate memory for VACUUM statement"));
@@ -2159,6 +2245,42 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 	return 1;
 }
 
+/* Both raster and overview constraints take names as SQL literals.
+ * Strip schema dots before removing the identifier quotes. */
+static char *
+overview_name(const char *name, bool schema)
+{
+	const char *end;
+
+	if (!name)
+		return NULL;
+	end = name + strlen(name);
+	if (schema)
+	{
+		while (name < end && *name == '.')
+			name++;
+		while (end > name && end[-1] == '.')
+			end--;
+	}
+	return identifier_value(name, end, true);
+}
+
+/* Quote a complete PL/pgSQL body, taking ownership of the input. */
+static char *
+do_block(char *body)
+{
+	char *quoted;
+	char *sql;
+
+	quoted = escape_sql_literal(body);
+	rtdealloc(body);
+	if (!quoted)
+		return NULL;
+	sql = rtloader_alloc_sprintf("DO E'%s';", quoted);
+	rtdealloc(quoted);
+	return sql;
+}
+
 /* An append or CREATE IF NOT EXISTS can leave an existing table populated
  * even when this run emitted no tiles. Test it in a separate statement:
  * a WHERE EXISTS on the constraint call itself keeps the table open and
@@ -2167,8 +2289,6 @@ static char *
 constraint_block(char *command, const char *schema, const char *check_table)
 {
 	char *body;
-	char *quoted;
-	char *sql;
 
 	if (check_table)
 		body =
@@ -2181,14 +2301,152 @@ constraint_block(char *command, const char *schema, const char *check_table)
 	rtdealloc(command);
 	if (!body)
 		return NULL;
-	quoted = escape_sql_literal(body);
-	rtdealloc(body);
-	if (!quoted)
-		return NULL;
-	sql = rtloader_alloc_sprintf("DO E'%s';", quoted);
-	rtdealloc(quoted);
-	return sql;
+	return do_block(body);
 }
+
+/*
+ * A long legacy index name can be clipped onto a table, a primary key,
+ * or an overview's index. Only the server knows its encoding, identifier
+ * limit and existing relations. Start with the stored table and column
+ * names so an append using their clipped spellings reuses the index.
+ * Check the target's indexes before looking for a free name: an earlier
+ * collision may have disappeared since the index was created.
+ */
+static char *
+guarded_index_statement(const RTLOADERCFG *config, const char *table, const char *legacy_sql)
+{
+	char *target = rtloader_alloc_sprintf("%s%s", config->schema ? config->schema : "", table);
+	char *relation = target ? escape_sql_literal(target) : NULL;
+	char *column = overview_name(config->raster_column, false);
+	char *tablespace = config->idx_tablespace ? escape_sql_literal(config->idx_tablespace) : NULL;
+	char *command = NULL;
+
+	if (target)
+		rtdealloc(target);
+	if (relation && column && (!config->idx_tablespace || tablespace))
+	{
+		command = rtloader_alloc_sprintf(
+		    "DECLARE\n"
+		    "  target constant pg_catalog.regclass := E'%s';\n"
+		    "  col constant pg_catalog.name := E'%s';\n"
+		    "  ns pg_catalog.oid;\n"
+		    "  base text;\n"
+		    "  candidate pg_catalog.name;\n"
+		    "  attempt integer := 0;\n"
+		    "BEGIN\n"
+		    "  SELECT relnamespace, relname::text || '_' || col::text || '_gist'\n"
+		    "    INTO STRICT ns, base FROM pg_catalog.pg_class WHERE oid = target;\n"
+		    "  IF EXISTS (\n"
+		    "    SELECT FROM pg_catalog.pg_index i\n"
+		    "    JOIN pg_catalog.pg_opclass op ON op.oid = i.indclass[0]\n"
+		    "    JOIN pg_catalog.pg_am am ON am.oid = op.opcmethod\n"
+		    "    WHERE i.indrelid = target AND am.amname = 'gist' AND op.opcdefault AND i.indisvalid\n"
+		    "      AND i.indpred IS NULL AND i.indnkeyatts = 1\n"
+		    "      AND pg_catalog.pg_get_expr(i.indexprs, i.indrelid) =\n"
+		    "          pg_catalog.format('%%I(%%I)', 'st_convexhull', col)\n"
+		    "  ) THEN RETURN; END IF;\n"
+		    "  candidate := base;\n"
+		    "  WHILE EXISTS (SELECT FROM pg_catalog.pg_class WHERE relnamespace = ns AND relname = candidate) LOOP\n"
+		    "    attempt := attempt + 1;\n"
+		    "    candidate := 'gist_' || attempt || '_' || base;\n"
+		    "  END LOOP;\n"
+		    "%s%s%s"
+		    "  EXECUTE pg_catalog.format('CREATE INDEX IF NOT EXISTS %%I ON %%s USING gist (st_convexhull(%%I))%%s',\n"
+		    "    candidate, target, col, E'%s%s');\n"
+		    "END;",
+		    relation,
+		    column,
+		    legacy_sql ? "  IF candidate::text = base THEN\n    " : "",
+		    legacy_sql ? legacy_sql : "",
+		    legacy_sql ? "\n    RETURN;\n  END IF;\n" : "",
+		    tablespace ? " TABLESPACE " : "",
+		    tablespace ? tablespace : "");
+	}
+	if (relation)
+		rtdealloc(relation);
+	if (column)
+		rtdealloc(column);
+	if (tablespace)
+		rtdealloc(tablespace);
+	return command ? do_block(command) : NULL;
+}
+
+static char *
+index_statement(const RTLOADERCFG *config, const char *table)
+{
+	const char *schema = config->schema ? config->schema : "";
+	const char *column = config->raster_column;
+	const char *space = config->idx_tablespace ? " TABLESPACE " : "";
+	const char *tablespace = config->idx_tablespace ? config->idx_tablespace : "";
+	char *raw_table, *raw_column, *name, *guarded;
+	char *sql = NULL;
+
+	if (config->plan.create_index != LOADER_CREATE_IF_NOT_EXISTS)
+		return rtloader_alloc_sprintf("CREATE INDEX ON %s%s USING gist (st_convexhull(%s))%s%s;",
+					      schema,
+					      table,
+					      column,
+					      space,
+					      tablespace);
+
+	raw_table = unquote_pg_identifier(table);
+	raw_column = unquote_pg_identifier(column);
+	name = raw_table && raw_column ? rtloader_alloc_sprintf("%s_%s_gist", raw_table, raw_column) : NULL;
+	if (raw_table)
+		rtdealloc(raw_table);
+	if (raw_column)
+		rtdealloc(raw_column);
+	if (!name)
+		return NULL;
+
+	/* Use the legacy spelling when it fits. Even a short name can
+	 * belong to another relation, including after DROP TABLE. */
+	if (strlen(name) <= MAXNAMELEN)
+	{
+		char *quoted = quote_pg_identifier(name, NULL);
+		if (quoted)
+		{
+			sql = rtloader_alloc_sprintf(
+			    "CREATE INDEX IF NOT EXISTS %s ON %s%s USING gist (st_convexhull(%s))%s%s;",
+			    quoted,
+			    schema,
+			    table,
+			    column,
+			    space,
+			    tablespace);
+			rtdealloc(quoted);
+		}
+	}
+	rtdealloc(name);
+	guarded = guarded_index_statement(config, table, sql);
+	if (sql)
+		rtdealloc(sql);
+	return guarded;
+}
+
+static bool
+create_indexes(const RTLOADERCFG *config, STRINGBUFFER *buffer)
+{
+	for (uint32_t i = 0; i <= config->overview_count; i++)
+	{
+		const char *table = i ? config->overview_table[i - 1] : config->table;
+		char *sql = index_statement(config, table);
+		if (!sql)
+		{
+			rterror(_("Could not allocate memory for CREATE INDEX statement"));
+			return false;
+		}
+		if (!append_sql_to_buffer(buffer, sql))
+		{
+			rtdealloc(sql);
+			return false;
+		}
+		if (config->plan.load_data && !analyze_table(config->schema, table, buffer))
+			return false;
+	}
+	return true;
+}
+
 static int
 add_raster_constraints(const char *schema,
 		       const char *table,
@@ -2202,7 +2460,6 @@ add_raster_constraints(const char *schema,
 	char *sql = NULL;
 	char *args = NULL;
 
-	char *_tmp = NULL;
 	char *_schema = NULL;
 	char *_table = NULL;
 	char *_column = NULL;
@@ -2210,26 +2467,9 @@ add_raster_constraints(const char *schema,
 	assert(table != NULL);
 	assert(column != NULL);
 
-	/* schema */
-	if (schema != NULL)
-	{
-		_tmp = chartrim(schema, ".");
-		_schema = chartrim(_tmp, "\"");
-		rtdealloc(_tmp);
-		_tmp = escape_sql_literal(_schema);
-		rtdealloc(_schema);
-		_schema = _tmp;
-	}
-
-	/* table */
-	_tmp = chartrim(table, "\"");
-	_table = escape_sql_literal(_tmp);
-	rtdealloc(_tmp);
-
-	/* column */
-	_tmp = chartrim(column, "\"");
-	_column = escape_sql_literal(_tmp);
-	rtdealloc(_tmp);
+	_schema = overview_name(schema, true);
+	_table = overview_name(table, false);
+	_column = overview_name(column, false);
 
 	if ((!schema || _schema) && _table && _column)
 		args = rtloader_alloc_sprintf(
@@ -2284,46 +2524,6 @@ add_raster_constraints(const char *schema,
 	return 1;
 }
 
-/* Overview names go into ordinary SQL literals. Strip schema dots
- * before identifier quotes, then double any embedded apostrophes. */
-static char *
-overview_name(const char *name, bool schema)
-{
-	const char *end;
-	char *out, *dst;
-
-	if (!name)
-		return NULL;
-	end = name + strlen(name);
-	if (schema)
-	{
-		while (name < end && *name == '.')
-			name++;
-		while (end > name && end[-1] == '.')
-			end--;
-	}
-	while (name < end && *name == '"')
-		name++;
-	while (end > name && end[-1] == '"')
-		end--;
-
-	out = rtalloc(2 * (size_t)(end - name) + 1);
-	if (!out)
-	{
-		rterror(_("Not enough memory"));
-		return NULL;
-	}
-	dst = out;
-	for (; name < end; name++)
-	{
-		if (*name == '\'')
-			*dst++ = '\'';
-		*dst++ = *name;
-	}
-	*dst = '\0';
-	return out;
-}
-
 static int
 add_overview_constraints(const char *ovschema,
 			 const char *ovtable,
@@ -2359,7 +2559,7 @@ add_overview_constraints(const char *ovschema,
 	_column = overview_name(column, false);
 
 	if ((!ovschema || _ovschema) && _ovtable && _ovcolumn && (!schema || _schema) && _table && _column)
-		sql = rtloader_alloc_sprintf("%s AddOverviewConstraints('%s','%s','%s','%s','%s','%s',%d);",
+		sql = rtloader_alloc_sprintf("%s AddOverviewConstraints(E'%s',E'%s',E'%s',E'%s',E'%s',E'%s',%d);",
 					     check_table ? "PERFORM" : "SELECT",
 					     _ovschema ? _ovschema : "",
 					     _ovtable,
@@ -2447,26 +2647,33 @@ raise_block_cache(GDALDatasetH source, const RASTERINFO *info, GIntBig tile_widt
 	GIntBig usable_ram = CPLGetUsablePhysicalRAM();
 	bool user_configured = CPLGetConfigOption("GDAL_CACHEMAX", NULL);
 	GIntBig limit = raster2pgsql_cache_limit(current, usable_ram > 0 ? usable_ram : 0, user_configured);
+	GIntBig required = 0;
+	const char *interleave;
+	bool interleaved;
+	int raster_bands;
+	uint32_t bands;
+
 	if (limit == current)
 		return;
 
 	/* Pixel-interleaved drivers can cache the other bands during a read. */
-	const char *interleave = GDALGetMetadataItem(source, "INTERLEAVE", "IMAGE_STRUCTURE");
-	bool interleaved = interleave && EQUAL(interleave, "PIXEL");
-	int raster_bands = GDALGetRasterCount(source);
-	uint32_t bands = info->nband_count;
+	interleave = GDALGetMetadataItem(source, "INTERLEAVE", "IMAGE_STRUCTURE");
+	interleaved = interleave && EQUAL(interleave, "PIXEL");
+	raster_bands = GDALGetRasterCount(source);
+	bands = info->nband_count;
 	if (interleaved && raster_bands > 0)
 		bands = (uint32_t)raster_bands;
 
-	GIntBig required = 0;
 	for (uint32_t i = 0; i < bands && required < limit; i++)
 	{
 		int band_number = interleaved ? (int)i + 1 : info->nband[i];
 		GDALRasterBandH band = GDALGetRasterBand(source, band_number);
+		int block_width, block_height;
+		bool aligned;
+
 		if (!band)
 			continue;
 
-		int block_width, block_height;
 		GDALGetBlockSize(band, &block_width, &block_height);
 		if (block_width < 1 || block_height < 1)
 			continue;
@@ -2474,7 +2681,7 @@ raise_block_cache(GDALDatasetH source, const RASTERINFO *info, GIntBig tile_widt
 		if (block_width <= tile_width)
 			continue;
 
-		bool aligned = tile_height % block_height == 0;
+		aligned = tile_height % block_height == 0;
 		required += raster2pgsql_cache_band_size(GDALGetRasterBandXSize(band),
 							 GDALGetRasterBandYSize(band),
 							 tile_height,
@@ -2548,7 +2755,12 @@ read_raster_tile(GDALDatasetH source,
 		GDALDataType type = info->gdalbandtype[i];
 		double nodata = info->nodataval[i];
 		bool hasnodata = info->hasnodata[i];
+		rt_band band;
+		GDALDatasetH band_source;
+		GDALRasterBandH gdal_band;
+		int band_number;
 		int index;
+
 		if (convert)
 			index = hasnodata ? rt_raster_generate_nodata_band(rast, info->bandtype[i], nodata, i)
 					  : rt_raster_generate_new_band(rast, info->bandtype[i], 0, false, 0, i);
@@ -2561,10 +2773,10 @@ read_raster_tile(GDALDatasetH source,
 			raster_destroy(rast);
 			return NULL;
 		}
-		rt_band band = rt_raster_get_band(rast, index);
+		band = rt_raster_get_band(rast, index);
 
-		GDALDatasetH band_source = source;
-		int band_number = band_map ? band_map[i] : (int)i + 1;
+		band_source = source;
+		band_number = band_map ? band_map[i] : (int)i + 1;
 		/* Mixed overview bands are warped in two independent NODATA groups. */
 		if (data_source)
 		{
@@ -2576,13 +2788,15 @@ read_raster_tile(GDALDatasetH source,
 				band_number = data_band++;
 			}
 		}
-		GDALRasterBandH gdal_band = GDALGetRasterBand(band_source, band_number);
+		gdal_band = GDALGetRasterBand(band_source, band_number);
 
 		if (convert)
 		{
 			rt_pixtype src_type = rt_util_gdal_datatype_to_pixtype(type);
 			double src_nodata = nodata;
 			double dst_nodata = 0.0;
+			bool match_nodata;
+
 			if (src_type == PT_END)
 			{
 				rterror(_("Unsupported source pixel type in band %u"), i + 1);
@@ -2590,7 +2804,7 @@ read_raster_tile(GDALDatasetH source,
 				raster_destroy(rast);
 				return NULL;
 			}
-			bool match_nodata = hasnodata && normalize_source_nodata(src_type, &src_nodata);
+			match_nodata = hasnodata && normalize_source_nodata(src_type, &src_nodata);
 			if (hasnodata && !rt_band_get_nodata(band, &dst_nodata))
 			{
 				rtdealloc(row_buf);
@@ -2690,7 +2904,7 @@ open_overview_source(const RTLOADERCFG *config, int idx, bool nearest)
 		const char *const open_options[] = {"OVERVIEW_LEVEL=NONE", NULL};
 		return GDALOpenEx(config->rt_file[idx], GA_ReadOnly | GDAL_OF_RASTER, NULL, open_options, NULL);
 	}
-	return open_input_raster(config, idx);
+	return open_input_raster(config, idx, NULL);
 }
 #endif
 
@@ -2720,8 +2934,12 @@ build_overview(int idx,
 	       STRINGBUFFER *buffer)
 {
 	static const double alignment_epsilon = 1e-12;
+	const bool convert = config->pixtype != PT_END;
 #if GDAL_VERSION_NUM >= 3050000
 	const bool nearest = config->overview_resampling == GRA_NearestNeighbour;
+	const bool use_centers = overview_uses_pixel_centers(config->overview_resampling);
+#else
+	bool use_source_overview;
 #endif
 	GDALDatasetH hdsSrc;
 	GDALDatasetH hdsPlainSrc = NULL;
@@ -2755,7 +2973,7 @@ build_overview(int idx,
 #if GDAL_VERSION_NUM >= 3050000
 	hdsSrc = open_overview_source(config, idx, nearest);
 #else
-	hdsSrc = open_input_raster(config, idx);
+	hdsSrc = open_input_raster(config, idx, NULL);
 #endif
 	if (!hdsSrc)
 	{
@@ -2809,10 +3027,12 @@ build_overview(int idx,
 		    inverse, refinfo->gt[0] - info->gt[0], refinfo->gt[3] - info->gt[3], &ref_cell[0], &ref_cell[1]);
 		for (uint32_t axis = 0; axis < 2; axis++)
 		{
+			double phase;
+
 			/* The origins are aligned on the base grid. Snap to a coarse
 			 * cell corner at or before the start of the source. */
 			ref_cell[axis] = round(ref_cell[axis]);
-			double phase = fmod(ref_cell[axis], factor);
+			phase = fmod(ref_cell[axis], factor);
 			overview_origin_offset[axis] = phase > 0 ? phase - factor : phase;
 		}
 
@@ -2866,11 +3086,10 @@ build_overview(int idx,
 		GDALApplyGeoTransform(refinfo->gt, snapped[0], snapped[1], &gtOv[0], &gtOv[3]);
 	}
 
-#if GDAL_VERSION_NUM >= 3050000
-	const bool use_centers = overview_uses_pixel_centers(config->overview_resampling);
-#endif
 	for (uint32_t axis = 0; axis < 2; axis++)
 	{
+		double offset;
+
 #if GDAL_VERSION_NUM >= 3050000
 		if (!nearest)
 		{
@@ -2878,13 +3097,15 @@ build_overview(int idx,
 			 * Interpolation requires a center inside it. Otherwise GDAL
 			 * fills the entire cell, even in bands without NODATA. */
 			const double half = factor / 2.0;
+			double extent;
+
 			if (use_centers && overview_origin_offset[axis] + half < 0)
 			{
 				overview_origin_offset[axis] += factor;
 				gtOv[0] += gtOv[axis + 1];
 				gtOv[3] += gtOv[axis + 4];
 			}
-			double extent = info->dim[axis] - overview_origin_offset[axis];
+			extent = info->dim[axis] - overview_origin_offset[axis];
 			dimOv[axis] = (int)ceil((extent - (use_centers ? half : 0)) / factor);
 			if (dimOv[axis] <= 0)
 			{
@@ -2899,7 +3120,7 @@ build_overview(int idx,
 		}
 #endif
 
-		double offset = -overview_origin_offset[axis] / factor;
+		offset = -overview_origin_offset[axis] / factor;
 		/* The nearest VRT maps the full source onto an integer window. */
 		dimOv[axis] = (int)(info->dim[axis] + (factor / 2)) / factor;
 		if (offset > alignment_epsilon)
@@ -2910,7 +3131,6 @@ build_overview(int idx,
 		dst_size[axis] = dimOv[axis] - dst_offset[axis];
 	}
 
-	const bool convert = config->pixtype != PT_END;
 #if GDAL_VERSION_NUM >= 3050000
 	if (nearest)
 	{
@@ -2922,19 +3142,21 @@ build_overview(int idx,
 	}
 	else
 	{
+		uint32_t nodata_count = 0;
+		uint32_t first_count;
+		const double dst_pixels[6] = {
+		    overview_origin_offset[0], factor, 0, overview_origin_offset[1], 0, factor};
+
 		hdsPlainSrc = open_plain_source_vrt(hdsSrc, info);
 		if (!hdsPlainSrc)
 			return close_overview_datasets(hdsSrc, NULL, NULL, NULL);
 
-		uint32_t nodata_count = 0;
 		for (uint32_t j = 0; j < info->nband_count; j++)
 			if (info->hasnodata[j])
 				nodata_count++;
 
 		/* Warp bands without NODATA separately so their NaNs remain data. */
-		uint32_t first_count = nodata_count ? nodata_count : info->nband_count;
-		const double dst_pixels[6] = {
-		    overview_origin_offset[0], factor, 0, overview_origin_offset[1], 0, factor};
+		first_count = nodata_count ? nodata_count : info->nband_count;
 		hdsOv = open_warped_overview(hdsPlainSrc,
 					     config->overview_resampling,
 					     info,
@@ -2961,7 +3183,7 @@ build_overview(int idx,
 	}
 #else
 	/* Reuse a matching source overview only if its grid was not shifted. */
-	bool use_source_overview =
+	use_source_overview =
 	    dst_offset[0] == 0 && dst_offset[1] == 0 && source_has_matching_overviews(hdsSrc, info, dimOv);
 	hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview, convert);
 #endif
@@ -3044,7 +3266,7 @@ build_overview(int idx,
 			/* flush if tileset gets too big */
 			if (tileset->length >= config->max_tiles_per_copy)
 			{
-				if (!insert_records(idx, NULL, config, ovtable, tileset, buffer))
+				if (!insert_records(idx, NULL, config, ovtable, info->metadata, tileset, buffer))
 				{
 					rterror(_("Could not convert raster tiles into INSERT or COPY statements"));
 					return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
@@ -3056,7 +3278,7 @@ build_overview(int idx,
 	}
 
 	close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
-	return 1;
+	return !tileset->length || insert_records(idx, NULL, config, ovtable, info->metadata, tileset, buffer);
 }
 
 static int
@@ -3273,6 +3495,8 @@ convert_raster_dataset(int idx,
 	/* go through bands for attributes */
 	for (i = 0; i < info->nband_count; i++)
 	{
+		int hasnodata;
+
 		hbandSrc = GDALGetRasterBand(hdsSrc, info->nband[i]);
 
 		/* datatype */
@@ -3295,7 +3519,6 @@ convert_raster_dataset(int idx,
 							      : config->pixtype;
 
 		/* hasnodata and nodataval */
-		int hasnodata;
 		info->nodataval[i] = GDALGetRasterNoDataValue(hbandSrc, &hasnodata);
 		info->hasnodata[i] = hasnodata != 0;
 		if (!info->hasnodata[i])
@@ -3470,7 +3693,7 @@ convert_raster_dataset(int idx,
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!write_base_tiles(idx, filename_override, config, tileset, buffer))
+					if (!write_base_tiles(idx, filename_override, config, info->metadata, tileset, buffer))
 					{
 						rterror(_("Could not write raster tile statements"));
 						return 0;
@@ -3563,7 +3786,7 @@ convert_raster_dataset(int idx,
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!write_base_tiles(idx, filename_override, config, tileset, buffer))
+					if (!write_base_tiles(idx, filename_override, config, info->metadata, tileset, buffer))
 					{
 						rterror(_("Could not write raster tile statements"));
 						if (owns_source)
@@ -3580,7 +3803,7 @@ convert_raster_dataset(int idx,
 			GDALClose(hdsSrc);
 	}
 
-	return 1;
+	return !tileset->length || write_base_tiles(idx, filename_override, config, info->metadata, tileset, buffer);
 }
 
 static int
@@ -3596,7 +3819,7 @@ convert_raster(int idx,
 {
 	GDALDatasetH hdsSrc;
 	info->srid = config->warp ? config->out_srid : config->srid;
-	hdsSrc = open_input_raster(config, idx);
+	hdsSrc = open_input_raster(config, idx, &info->metadata);
 	if (hdsSrc == NULL)
 	{
 		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
@@ -3635,6 +3858,14 @@ emit_video_frame_cb(GDALDatasetH hds_mem, int frame_index, void *userdata)
 	frame_info.srid = ctx->config->srid;
 	init_stringbuffer(&tileset);
 
+	if (ctx->config->metadata_column_name)
+	{
+		frame_info.metadata = gdal_metadata_field(hds_mem, ctx->config->copy_statements);
+		if (!frame_info.metadata)
+			return 0;
+	}
+
+	/* convert_raster_dataset flushes the final partial batch with frame_info.metadata. */
 	if (!convert_raster_dataset(ctx->idx,
 				    frame_name,
 				    hds_mem,
@@ -3654,20 +3885,19 @@ emit_video_frame_cb(GDALDatasetH hds_mem, int frame_index, void *userdata)
 		return 0;
 	}
 
-	if (tileset.length && !write_base_tiles(ctx->idx, frame_name, ctx->config, &tileset, ctx->buffer))
-	{
-		rterror(_("Could not write video frame tile statements"));
-		rtdealloc_rastinfo(&frame_info);
-		rtdealloc_stringbuffer(&tileset, 0);
-		return 0;
-	}
-
 	rtdealloc_stringbuffer(&tileset, 0);
 	flush_stringbuffer(ctx->buffer);
 
 	if (!*ctx->have_ref)
 	{
-		copy_rastinfo(ctx->refinfo, &frame_info);
+		/* Transfer the reference grid and bands. Frame metadata is no longer needed. */
+		*ctx->refinfo = frame_info;
+		if (ctx->refinfo->metadata)
+		{
+			rtdealloc(ctx->refinfo->metadata);
+			ctx->refinfo->metadata = NULL;
+		}
+		init_rastinfo(&frame_info);
 		*ctx->have_ref = true;
 	}
 	else
@@ -3687,6 +3917,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	 * to only some levels, and NODATA checks can omit every base tile. */
 	bool base_has_tiles = false;
 	bool overview_has_tiles[MAXOVFACTOR + 1] = {false};
+	bool new_tables;
 
 	assert(config != NULL);
 	assert(config->table != NULL);
@@ -3746,48 +3977,19 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 		}
 	}
 
-	/* create table */
 	if (config->plan.create_table != LOADER_CREATE_NONE)
 	{
-		if (!create_table(config->schema,
-				  config->table,
-				  config->raster_column,
-				  config->file_column,
-				  config->file_column_name,
-				  config->file_id_enabled,
-				  config->tablespace,
-				  config->idx_tablespace,
-				  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
-				  buffer))
+		for (i = 0; i <= config->overview_count; i++)
 		{
-			rterror(_("Could not add CREATE TABLE statement to string buffer"));
-			return 0;
-		}
-
-		if (config->overview_count)
-		{
-			for (i = 0; i < config->overview_count; i++)
+			const char *table = i ? config->overview_table[i - 1] : config->table;
+			if (!create_table(config, table, buffer))
 			{
-				if (!create_table(config->schema,
-						  config->overview_table[i],
-						  config->raster_column,
-						  config->file_column,
-						  config->file_column_name,
-						  config->file_id_enabled,
-						  config->tablespace,
-						  config->idx_tablespace,
-						  config->plan.create_table == LOADER_CREATE_IF_NOT_EXISTS,
-						  buffer))
-				{
-					rterror(
-					    _("Could not add an overview's CREATE TABLE statement to string buffer"));
-					return 0;
-				}
+				rterror(_("Could not create table %s"), table);
+				return 0;
 			}
 		}
 	}
 
-	/* no need to load data in prepare mode */
 	if (config->plan.load_data)
 	{
 		RASTERINFO refinfo;
@@ -3826,7 +4028,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				init_rastinfo(&rastinfo);
 				init_stringbuffer(&tileset);
 
-				/* convert raster */
+				/* convert raster (flushes final partial batch with this source's metadata) */
 				if (!convert_raster(i,
 						    config,
 						    &rastinfo,
@@ -3845,23 +4047,12 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 					return 0;
 				}
 
-				/* Write any remaining base tiles. */
-				if (tileset.length && !write_base_tiles(i, NULL, config, &tileset, buffer))
-				{
-					rterror(_("Could not write raster tile statements"));
-					free(xmp);
-					rtdealloc_rastinfo(&refinfo);
-					rtdealloc_rastinfo(&rastinfo);
-					rtdealloc_stringbuffer(&tileset, 0);
-					return 0;
-				}
-
 				rtdealloc_stringbuffer(&tileset, 0);
 
 				/* flush buffer after every raster */
 				flush_stringbuffer(buffer);
 
-				/* overviews */
+				/* overviews (reuse base tiles' metadata) */
 				if (config->overview_count)
 				{
 					for (uint32_t j = 0; j < config->overview_count; j++)
@@ -3887,19 +4078,6 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 							return 0;
 						}
 
-						if (tileset.length &&
-						    !insert_records(
-							i, NULL, config, config->overview_table[j], &tileset, buffer))
-						{
-							rterror(_(
-							    "Could not convert overview tiles into INSERT or COPY statements"));
-							free(xmp);
-							rtdealloc_rastinfo(&refinfo);
-							rtdealloc_rastinfo(&rastinfo);
-							rtdealloc_stringbuffer(&tileset, 0);
-							return 0;
-						}
-
 						rtdealloc_stringbuffer(&tileset, 0);
 
 						/* flush buffer after every raster */
@@ -3911,7 +4089,15 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				{
 					if (config->rt_file_count > 1 || config->motion_frames)
 					{
-						copy_rastinfo(&refinfo, &rastinfo);
+						/* Transfer the reference grid and bands. The source's JSON
+						 * can be large and is no longer needed after its last tile. */
+						refinfo = rastinfo;
+						if (refinfo.metadata)
+						{
+							rtdealloc(refinfo.metadata);
+							refinfo.metadata = NULL;
+						}
+						init_rastinfo(&rastinfo);
 						have_ref = true;
 					}
 				}
@@ -3966,70 +4152,16 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				}
 			}
 		}
-
 		rtdealloc_rastinfo(&refinfo);
 	}
 
-	/* index */
-	if (config->plan.create_index != LOADER_CREATE_NONE)
-	{
-		/* create index */
-		if (!create_index(config->schema,
-				  config->table,
-				  config->raster_column,
-				  config->idx_tablespace,
-				  config->plan.create_index == LOADER_CREATE_IF_NOT_EXISTS,
-				  buffer))
-		{
-			rterror(_("Could not add CREATE INDEX statement to string buffer"));
-			return 0;
-		}
+	if (config->plan.create_index != LOADER_CREATE_NONE && !create_indexes(config, buffer))
+		return 0;
 
-		/* analyze */
-		if (config->plan.load_data)
-		{
-			if (!analyze_table(config->schema, config->table, buffer))
-			{
-				rterror(_("Could not add ANALYZE statement to string buffer"));
-				return 0;
-			}
-		}
-
-		if (config->overview_count)
-		{
-			for (i = 0; i < config->overview_count; i++)
-			{
-				/* create index */
-				if (!create_index(config->schema,
-						  config->overview_table[i],
-						  config->raster_column,
-						  config->idx_tablespace,
-						  config->plan.create_index == LOADER_CREATE_IF_NOT_EXISTS,
-						  buffer))
-				{
-					rterror(
-					    _("Could not add an overview's CREATE INDEX statement to string buffer"));
-					return 0;
-				}
-
-				/* analyze */
-				if (config->plan.load_data)
-				{
-					if (!analyze_table(config->schema, config->overview_table[i], buffer))
-					{
-						rterror(_(
-						    "Could not add an overview's ANALYZE statement to string buffer"));
-						return 0;
-					}
-				}
-			}
-		}
-	}
-
-	/* Without -l, retain the usual base-table constraint SQL. */
-	const bool new_tables = config->plan.create_table == LOADER_CREATE_ALWAYS;
+	new_tables = config->plan.create_table == LOADER_CREATE_ALWAYS;
 	if (config->plan.add_constraints)
 	{
+		/* Without -l, retain the usual base-table constraint SQL. */
 		const bool check_base = config->overview_count && !base_has_tiles;
 		if ((!check_base || !new_tables) && !add_raster_constraints(config->schema,
 									    config->table,
@@ -4163,7 +4295,6 @@ main(int argc, char **argv)
 	char **elements = NULL;
 	uint32_t n = 0;
 	GDALDriverH drv = NULL;
-	char *tmp = NULL;
 	int argit = 0;
 
 	rt_init_allocators();
@@ -4205,11 +4336,14 @@ main(int argc, char **argv)
 		    (optarg = option_value(argc, argv, &argit, "--srid")) != NULL)
 		{
 			char *end;
-			errno = 0;
-			long source = strtol(optarg, &end, 10);
+			long source;
 			long target = SRID_UNKNOWN;
-			bool valid = errno != ERANGE && end != optarg && (*end == '\0' || *end == ':') &&
-				     source >= INT32_MIN && source <= INT32_MAX;
+			bool valid;
+
+			errno = 0;
+			source = strtol(optarg, &end, 10);
+			valid = errno != ERANGE && end != optarg && (*end == '\0' || *end == ':') &&
+				source >= INT32_MIN && source <= INT32_MAX;
 			if (valid && *end == ':')
 			{
 				const char *target_arg = end + 1;
@@ -4495,10 +4629,12 @@ main(int argc, char **argv)
 		}
 		else if (option_matches(argv[argit], NULL, "--file-id"))
 		{
-			optarg = option_value(argc, argv, &argit, "--file-id");
 			char *end;
+			long id;
+
+			optarg = option_value(argc, argv, &argit, "--file-id");
 			errno = 0;
-			long id = optarg ? strtol(optarg, &end, 10) : 0;
+			id = optarg ? strtol(optarg, &end, 10) : 0;
 			if (!optarg || end == optarg || *end || errno == ERANGE || id < INT32_MIN || id > INT32_MAX ||
 			    config->file_id_enabled)
 			{
@@ -4526,6 +4662,41 @@ main(int argc, char **argv)
 			}
 			strncpy(config->file_column_name, optarg, len);
 			config->file_column = 1;
+		}
+		/* metadata column name */
+		else if (option_matches(argv[argit], "-m", "--metadata-column"))
+		{
+			size_t len;
+			char *name;
+
+			optarg = option_value(argc, argv, &argit, "--metadata-column");
+			if (!optarg || !*optarg)
+			{
+				rterror(_("-m/--metadata-column requires a non-empty column name"));
+				exit_config_error(config);
+			}
+			len = strlen(optarg) + 1;
+			name = rtalloc(len);
+			if (!name)
+			{
+				rterror(_("Could not allocate memory for storing metadata column name"));
+				exit_config_error(config);
+			}
+			memcpy(name, optarg, len);
+			if (config->metadata_column_name)
+				rtdealloc(config->metadata_column_name);
+			config->metadata_column_name = name;
+			config->no_metadata = false;
+		}
+		/* disable metadata column */
+		else if (CSEQUAL(argv[argit], "--no-metadata"))
+		{
+			if (config->metadata_column_name)
+			{
+				rtdealloc(config->metadata_column_name);
+				config->metadata_column_name = NULL;
+			}
+			config->no_metadata = true;
 		}
 		/* overview factors */
 		else if (option_matches(argv[argit], "-l", "--overview-factor") &&
@@ -4566,18 +4737,27 @@ main(int argc, char **argv)
 						MAXOVFACTOR);
 					exit_config_error(config);
 				}
+				for (uint32_t k = 0; k < j; k++)
+				{
+					if (config->overview[k] == config->overview[j])
+					{
+						rterror(_("Duplicate overview factor %d"), config->overview[j]);
+						exit_config_error(config);
+					}
+				}
 			}
 		}
 		/* overview resampling algorithm */
 		else if (option_matches(argv[argit], NULL, "--overview-resampling"))
 		{
+			bool requires_newer_gdal = false;
+
 			optarg = option_value(argc, argv, &argit, "--overview-resampling");
 			if (!optarg || !*optarg)
 			{
 				rterror(_("--overview-resampling requires an algorithm"));
 				exit_config_error(config);
 			}
-			bool requires_newer_gdal = false;
 			if (!parse_overview_resampling(optarg, &config->overview_resampling, &requires_newer_gdal))
 			{
 				if (requires_newer_gdal)
@@ -4824,9 +5004,10 @@ main(int argc, char **argv)
 			config->jpeg_pocs_explicit = 0;
 			config->jpeg_pocs_disabled = 1;
 		}
+		/* fast loading preset */
 		else if (CSEQUAL(argv[argit], "--fast"))
 		{
-			config->fast = 1;
+			config->fast = true;
 			config->jpeg_pocs = RT_JPEG_POCS_NONE;
 			config->jpeg_pocs_explicit = 0;
 			config->jpeg_pocs_disabled = 1;
@@ -5016,13 +5197,13 @@ main(int argc, char **argv)
 	{
 		/* Match incoming tiles on their final grid. Only --warp reprojects before the lookup. */
 		if (!config->transaction || config->outdb || sql_transform_srid(config) != SRID_UNKNOWN ||
-		    config->file_column || config->file_id_enabled || config->overview_count ||
-		    config->copy_statements || config->plan.drop_table || config->plan.create_table ||
-		    !config->plan.load_data || config->plan.create_index || config->plan.add_constraints ||
-		    config->plan.vacuum || config->plan.analyze)
+		    config->file_column || config->metadata_column_name || config->file_id_enabled ||
+		    config->overview_count || config->copy_statements || config->plan.drop_table ||
+		    config->plan.create_table || !config->plan.load_data || config->plan.create_index ||
+		    config->plan.add_constraints || config->plan.vacuum || config->plan.analyze)
 		{
 			rterror(_(
-			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename or file ID columns, overviews, COPY, or table maintenance"));
+			    "--append-band requires transactional in-db loading into an existing table, without SQL reprojection, filename, metadata, or file ID columns, overviews, COPY, or table maintenance"));
 			exit_config_error(config);
 		}
 		/* A NODATA-only tile still needs its band appended. */
@@ -5182,14 +5363,14 @@ main(int argc, char **argv)
 	/* first file as proxy table name */
 	if (config->table == NULL)
 	{
+		char *file;
+		char *ptr;
+
 		if (config->append_band)
 		{
 			rterror(_("--append-band requires an explicit target table"));
 			exit_config_error(config);
 		}
-		char *file;
-		char *ptr;
-
 		file = rtalloc(sizeof(char) * (strlen(config->rt_filename[0]) + 1));
 		if (file == NULL)
 		{
@@ -5241,6 +5422,21 @@ main(int argc, char **argv)
 		strcpy(config->file_column_name, "filename");
 	}
 
+	/* metadata_column_name defaults to "metadata" when creating a table,
+	 * unless disabled by --no-metadata or --fast. */
+	if (config->metadata_column_name == NULL && !config->no_metadata && !config->fast &&
+	    config->plan.create_table != LOADER_CREATE_NONE)
+	{
+		static const char default_metadata_column[] = "metadata";
+		config->metadata_column_name = rtalloc(sizeof(default_metadata_column));
+		if (config->metadata_column_name == NULL)
+		{
+			rterror(_("Could not allocate memory for default metadata column name"));
+			exit_config_error(config);
+		}
+		memcpy(config->metadata_column_name, default_metadata_column, sizeof(default_metadata_column));
+	}
+
 	/****************************************************************************
 	 * literal PostgreSQL identifiers disabled
 	 ****************************************************************************/
@@ -5256,18 +5452,16 @@ main(int argc, char **argv)
 			rtloader_ascii_strtolower(config->raster_column);
 		if (config->file_column_name != NULL)
 			rtloader_ascii_strtolower(config->file_column_name);
+		if (config->metadata_column_name)
+			rtloader_ascii_strtolower(config->metadata_column_name);
 		if (config->tablespace != NULL)
 			rtloader_ascii_strtolower(config->tablespace);
 		if (config->idx_tablespace != NULL)
 			rtloader_ascii_strtolower(config->idx_tablespace);
 	}
 
-	if (config->file_id_enabled && (!strcmp(config->raster_column, "file_id") ||
-					(config->file_column && !strcmp(config->file_column_name, "file_id"))))
-	{
-		rterror(_("--file-id conflicts with another column named file_id"));
+	if (!valid_column_names(config))
 		exit_config_error(config);
-	}
 
 	/****************************************************************************
 	 * overview table names
@@ -5282,13 +5476,20 @@ main(int argc, char **argv)
 			exit_config_error(config);
 		}
 
+		memset(config->overview_table, 0, sizeof(char *) * config->overview_count);
 		for (i = 0; i < config->overview_count; i++)
 		{
 			config->overview_table[i] =
 			    rtloader_alloc_sprintf("o_%d_%s", config->overview[i], config->table);
-			if (config->overview_table[i] == NULL)
+			if (!config->overview_table[i])
 			{
 				rterror(_("Could not allocate memory for overview table name"));
+				exit_config_error(config);
+			}
+			if (rtloader_identifiers_equal(
+				config->table, config->overview_table[i], rtloader_client_encoding()))
+			{
+				rterror(_("Overview table name conflicts with the base table after truncation"));
 				exit_config_error(config);
 			}
 		}
@@ -5310,20 +5511,6 @@ main(int argc, char **argv)
 		rtwarn(
 		    _("The table name \"%s\" may exceed the maximum string length permitted for PostgreSQL identifiers (%d)"),
 		    config->table,
-		    MAXNAMELEN);
-	}
-	if (config->raster_column != NULL && strlen(config->raster_column) > MAXNAMELEN)
-	{
-		rtwarn(
-		    _("The column name \"%s\" may exceed the maximum string length permitted for PostgreSQL identifiers (%d)"),
-		    config->raster_column,
-		    MAXNAMELEN);
-	}
-	if (config->file_column_name != NULL && strlen(config->file_column_name) > MAXNAMELEN)
-	{
-		rtwarn(
-		    _("The column name \"%s\" may exceed the maximum string length permitted for PostgreSQL identifiers (%d)"),
-		    config->file_column_name,
 		    MAXNAMELEN);
 	}
 	if (config->tablespace != NULL && strlen(config->tablespace) > MAXNAMELEN)
@@ -5358,91 +5545,39 @@ main(int argc, char **argv)
 	 * double quote identifiers
 	 ****************************************************************************/
 
-	if (config->schema != NULL)
 	{
-		tmp = rtloader_alloc_sprintf("\"%s\".", config->schema);
-		if (tmp == NULL)
-		{
-			rterror(_("Could not allocate memory for quoting schema name"));
-			exit_config_error(config);
-		}
+		const struct {
+			char **field;
+			const char *suffix;
+			const char *errmsg;
+		} quoted_fields[] = {
+		    {&config->schema, ".", _("Could not allocate memory for quoting schema name")},
+		    {&config->table, NULL, _("Could not allocate memory for quoting table name")},
+		    {&config->raster_column, NULL, _("Could not allocate memory for quoting raster column name")},
+		    {&config->file_column_name, NULL, _("Could not allocate memory for quoting filename column name")},
+		    {&config->metadata_column_name,
+		     NULL,
+		     _("Could not allocate memory for quoting metadata column name")},
+		    {&config->tablespace, NULL, _("Could not allocate memory for quoting tablespace name")},
+		    {&config->idx_tablespace, NULL, _("Could not allocate memory for quoting index tablespace name")},
+		};
 
-		rtdealloc(config->schema);
-		config->schema = tmp;
-	}
-	if (config->table != NULL)
-	{
-		tmp = rtloader_alloc_sprintf("\"%s\"", config->table);
-		if (tmp == NULL)
+		for (i = 0; i < sizeof(quoted_fields) / sizeof(quoted_fields[0]); i++)
 		{
-			rterror(_("Could not allocate memory for quoting table name"));
-			exit_config_error(config);
-		}
-
-		rtdealloc(config->table);
-		config->table = tmp;
-	}
-	if (config->raster_column != NULL)
-	{
-		tmp = rtloader_alloc_sprintf("\"%s\"", config->raster_column);
-		if (tmp == NULL)
-		{
-			rterror(_("Could not allocate memory for quoting raster column name"));
-			exit_config_error(config);
-		}
-
-		rtdealloc(config->raster_column);
-		config->raster_column = tmp;
-	}
-	if (config->file_column_name != NULL)
-	{
-		tmp = rtloader_alloc_sprintf("\"%s\"", config->file_column_name);
-		if (tmp == NULL)
-		{
-			rterror(_("Could not allocate memory for quoting raster column name"));
-			exit_config_error(config);
-		}
-
-		rtdealloc(config->file_column_name);
-		config->file_column_name = tmp;
-	}
-	if (config->tablespace != NULL)
-	{
-		tmp = rtloader_alloc_sprintf("\"%s\"", config->tablespace);
-		if (tmp == NULL)
-		{
-			rterror(_("Could not allocate memory for quoting tablespace name"));
-			exit_config_error(config);
-		}
-
-		rtdealloc(config->tablespace);
-		config->tablespace = tmp;
-	}
-	if (config->idx_tablespace != NULL)
-	{
-		tmp = rtloader_alloc_sprintf("\"%s\"", config->idx_tablespace);
-		if (tmp == NULL)
-		{
-			rterror(_("Could not allocate memory for quoting index tablespace name"));
-			exit_config_error(config);
-		}
-
-		rtdealloc(config->idx_tablespace);
-		config->idx_tablespace = tmp;
-	}
-	if (config->overview_count)
-	{
-		for (i = 0; i < config->overview_count; i++)
-		{
-			tmp = rtloader_alloc_sprintf("\"%s\"", config->overview_table[i]);
-			if (tmp == NULL)
+			if (!quote_pg_identifier_inplace(
+				quoted_fields[i].field, quoted_fields[i].suffix, quoted_fields[i].errmsg))
 			{
-				rterror(_("Could not allocate memory for quoting overview table name"));
 				exit_config_error(config);
 			}
-
-			rtdealloc(config->overview_table[i]);
-			config->overview_table[i] = tmp;
+		}
+	}
+	for (i = 0; i < config->overview_count; i++)
+	{
+		if (!quote_pg_identifier_inplace(&config->overview_table[i],
+						 NULL,
+						 _("Could not allocate memory for quoting overview table name")))
+		{
+			exit_config_error(config);
 		}
 	}
 

@@ -341,6 +341,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           fixed by Darafei Praliaskouski)
  - #1662, GT-1236, GH-1078, [raster] ST_RasterExtent bounds aligned tiles
           (reported by Pierre Racine; fixed by Darafei Praliaskouski)
+ - #2189, GT-1286, GH-1062, Save GDAL metadata as jsonb by default on table
+          create in raster2pgsql (-m renames; --no-metadata/--fast skip)
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #1224, GT-408, [topology] Add ST_ValidateTopoGeo. Both validators check
           for mixed SRIDs, missing face 0, invalid nodes and faces, stale
           edge links, and overlapping or nested faces

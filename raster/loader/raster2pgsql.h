@@ -96,6 +96,11 @@ typedef struct raster_loader_config {
 	int32_t file_id_start;
 	char *file_column_name;
 
+	/* optional raster GDAL metadata column name */
+	char *metadata_column_name;
+	bool no_metadata;
+	bool fast;
+
 	/* overview factor */
 	uint32_t overview_count;
 	int *overview;
@@ -181,7 +186,6 @@ typedef struct raster_loader_config {
 	rt_jpeg_pocs_mode jpeg_pocs;
 	int jpeg_pocs_explicit;
 	int jpeg_pocs_disabled;
-	int fast;
 
 } RTLOADERCFG;
 
@@ -191,6 +195,9 @@ typedef struct rasterinfo_t {
 
 	/* srs of raster */
 	char *srs;
+
+	/* GDAL metadata JSON escaped for the selected COPY or INSERT format */
+	char *metadata;
 
 	/* width, height */
 	uint32_t dim[2];

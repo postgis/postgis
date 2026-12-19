@@ -1,0 +1,9 @@
+byte_after_prefix|5f7830304539e9
+control_after_prefix|5f783030303101
+literal_after_byte|e978303045395f
+literal_after_control|0178303030315f
+literal_token|5f78303030315f
+mixed_case_prefix|5f7830306539e9
+prefix_before_token|5f78303030315f78303045395f
+short_prefix|5f78303030
+terminal_prefix|5f7830303031

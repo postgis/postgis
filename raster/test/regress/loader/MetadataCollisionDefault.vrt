@@ -1,0 +1,9 @@
+<VRTDataset rasterXSize="1" rasterYSize="1">
+  <Metadata>
+    <MDI key="IMAGE_STRUCTURE">default tag</MDI>
+    <MDI key="COMMENT">keep under default</MDI>
+  </Metadata>
+  <Metadata domain="IMAGE_STRUCTURE"><MDI key="INTERLEAVE">PIXEL</MDI></Metadata>
+  <Metadata domain="EXIF"><MDI key="EXIF_Make">Test camera</MDI></Metadata>
+  <VRTRasterBand dataType="Byte" band="1"/>
+</VRTDataset>

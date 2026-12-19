@@ -1,0 +1,8 @@
+<VRTDataset rasterXSize="1" rasterYSize="1">
+  <Metadata format="json">[1,2]</Metadata>
+  <Metadata domain="EXIF">
+    <MDI key="a=1">one</MDI>
+    <MDI key="a=2">two</MDI>
+  </Metadata>
+  <VRTRasterBand dataType="Byte" band="1"/>
+</VRTDataset>

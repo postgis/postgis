@@ -110,7 +110,7 @@ update. This mode requires in-db loading and a transaction.
 Use \fB\-\-warp\fR to reproject the input before matching tiles.
 The resulting grid must match the target exactly.
 This mode is incompatible with SQL reprojection, COPY, overviews,
-filename columns, and table creation or maintenance options.
+filename or metadata columns, and table creation or maintenance options.
 .TP
 \fB\-c\fR
 Create a new table and populate it. This is the default mode.
@@ -143,6 +143,42 @@ Add a column containing the source raster filename.
 .TP
 \fB\-n\fR, \fB\-\-filename\-column\fR <\fIcolumn\fR>
 Specify the filename column name. This implies \-F.
+.TP
+\fB\-m\fR, \fB\-\-metadata\-column\fR <\fIcolumn\fR>
+Add a jsonb column containing GDAL dataset metadata. When creating a table
+(\fB\-c\fR, \fB\-d\fR, or \fB\-p\fR), this column is enabled by default under the
+name \fBmetadata\fR unless \fB\-\-no\-metadata\fR or \fB\-\-fast\fR is
+specified. In append mode (\fB\-a\fR), no metadata column is added unless
+\fB\-m\fR is given explicitly. Each tile from a source
+raster, including its overview tiles, receives the same metadata. Empty
+domains, SUBDATASETS and DERIVED_SUBDATASETS are omitted.
+.IP
+Tags from the default domain ("") and EXIF normally appear at the root as
+string values. If both contribute the same key at the root, the loader writes
+it once, using the default domain's value. Other domains such as
+IMAGE_STRUCTURE keep their names as top-level keys.
+.IP
+If a tag would overwrite a domain at the root, the loader keeps the entire
+group of tags under its domain name ("" or EXIF) instead. A nested EXIF
+domain also reserves its name. If any item in a tag list lacks an = separator
+or has an empty or repeated key, the domain holds an array of the original
+strings in order.
+.IP
+Domains starting with xml:, such as xml:XMP, store documents as strings.
+Domains starting with json: embed valid documents as JSON. The loader stores
+malformed documents, documents containing NUL, and documents exceeding jsonb numeric limits or
+12,288 levels of nesting as strings. Multiple documents form an array.
+.IP
+NUL and invalid UTF-8 bytes are written as _x00HH_ where HH is the byte in
+hexadecimal. A literal _xHHHH prefix with four hexadecimal digits becomes
+_x005F_xHHHH. To recover the original bytes, extract the string and decode
+_x00HH_ escapes in a single left-to-right pass. JSON Unicode escapes keep
+the metadata independent of client encoding. Use a UTF-8 database to store
+the full Unicode range.
+.TP
+\fB\-\-no\-metadata\fR
+Do not add the GDAL metadata jsonb column, even when creating a table
+(\fB\-c\fR, \fB\-d\fR, or \fB\-p\fR). Overrides an earlier \fB\-m\fR.
 .TP
 \fB\-l\fR, \fB\-\-overview\-factor\fR <\fIoverview_factor\fR>
 Create overview tables for the raster. Separate multiple factors with commas.
@@ -280,8 +316,9 @@ Disable default DCT-POCS decoding for JPEG inputs and decode them via GDAL in
 their native pixel type (\fB8BUI\fR).
 .TP
 \fB\-\-fast\fR
-Prefer fast passthrough decoding defaults (currently implies
-\fB\-\-no\-jpeg\-pocs\fR).
+Skip optional work for faster loading. Currently implies
+\fB\-\-no\-jpeg\-pocs\fR and disables the default \fBmetadata\fR jsonb
+column when creating a table unless \fB\-m\fR is specified explicitly.
 .TP
 \fB\-?\fR, \fB\-\-help\fR
 Display version and usage information.
@@ -296,6 +333,36 @@ Load a population raster with automatic tiling and run VACUUM ANALYZE.
 set \-o pipefail
 raster2pgsql \-M \-Y \-s 54009 \-t auto data/mid/ghs/GHS_POP.tif \e
   ghs_globe_population_raster | psql \-q \-v ON_ERROR_STOP=1
+.fi
+.PP
+Load JPEG, HEIC, and TIFF photos and query their EXIF capture timestamps.
+GDAL puts JPEG EXIF tags in the default domain (the empty string) and uses
+the EXIF domain for HEIC and some TIFF files. The loader normally puts
+tags from both domains at the root, so the same query works for all three
+formats.
+.PP
+.nf
+set \-o pipefail
+raster2pgsql \-F \-m gdal_metadata \e
+  photo.jpg photo.heic photo.tif public.rasters |
+  psql \-v ON_ERROR_STOP=1 \-d gisdb
+
+psql \-v ON_ERROR_STOP=1 \-d gisdb <<'SQL'
+SELECT filename,
+       gdal_metadata\->>'EXIF_DateTimeOriginal' AS captured_at
+FROM public.rasters;
+SQL
+.fi
+.PP
+Use a GIN index with the @> containment operator to speed up tag filters.
+.PP
+.nf
+CREATE INDEX rasters_gdal_metadata_idx
+  ON public.rasters USING gin (gdal_metadata);
+
+SELECT filename
+FROM public.rasters
+WHERE gdal_metadata @> '{"EXIF_DateTimeOriginal": "2026:06:01 12:34:56"}';
 .fi
 .PP
 Load a directory of tiles with GNU Parallel. Use the first tile to create
