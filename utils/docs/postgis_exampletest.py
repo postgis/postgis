@@ -194,7 +194,7 @@ FUNCTION_CAPABILITY_REQUIREMENTS = (
     ("geos", (3, 15, 0), re.compile(r"\bST_CoverageEdges\s*\(", re.I)),
     ("sfcgal", (2, 0, 0), re.compile(r"\bCG_3DBuffer\s*\(", re.I)),
     ("sfcgal", (2, 1, 0), re.compile(
-        r"\bCG_(?:3DAlphaWrapping|3DDifference|3DUnion|AlphaShape|"
+        r"\bCG_(?:3DAlphaWrapping|3DContains|3DDifference|3DUnion|3DWithin|AlphaShape|"
         r"ApproximateMedialAxis|ConstrainedDelaunayTriangles|"
         r"ExtrudeStraightSkeleton|OptimalAlphaShape|Simplify|"
         r"StraightSkeletonPartition|Volume)\s*\(",
