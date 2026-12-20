@@ -11005,6 +11005,93 @@ END;</programlisting>
 (4 rows)</screen>
 <para>Crop, single-band clipping, and all-band clipping.</para>
 <para>The figures above are generated from this section's example query.</para>
+
+<para>Crop a georeferenced 1334x1003 drone orthophoto mosaic (EPSG:32637; Keda vineyard flight by Darafei Praliaskouski, CC0) with irregular NODATA borders and two small interior NODATA holes (5,577 m² and 72 m²) to its largest interior rectangles using <xref linkend="ST_Polygon"/>, <xref linkend="ST_RemoveHoles"/>, <xref linkend="ST_MaximumInscribedRectangle"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_ResampleToGrid"/>, and <function>ST_Clip</function>. The first panel overlays the strict zero-NODATA rectangles—axis-aligned (orange), freely oriented (cyan), and A4 <literal>sqrt(2):1</literal> landscape (magenta)—plus the larger freely oriented rectangle obtained after ignoring holes under 10,000 m² (yellow). Panels 2–4 show the zero-NODATA crops; panels 5–6 show the larger hole-ignoring crops, leaving only the small interior gaps transparent.</para>
+<programlisting language="sql"><![CDATA[WITH source AS MATERIALIZED (
+  -- Load the RGBA GeoTIFF and treat transparent alpha pixels (band 4 = 0) as NODATA.
+  SELECT ST_SetBandNoDataValue(:visual_fixture_keda_drone_ortho, 4, 0) AS rast
+), base AS MATERIALIZED (
+  -- Mark 0 as NODATA on all four bands so overlay compositing preserves transparency.
+  SELECT ST_SetBandNoDataValue(rast, ARRAY[1,2,3,4], ARRAY[0,0,0,0]) AS rast
+  FROM source
+), footprint AS MATERIALIZED (
+  -- Vectorize the valid area and also build a copy without holes smaller than 10,000 m2.
+  SELECT ST_Polygon(rast, 4) AS geom,
+    ST_RemoveHoles(ST_Polygon(rast, 4), 10000) AS filled_geom
+  FROM source
+), rects AS MATERIALIZED (
+  -- Compute strict zero-NODATA and hole-ignoring inscribed rectangles; NULL draw_ord skips overlay clutter.
+  SELECT v.*
+  FROM footprint,
+    LATERAL (VALUES
+      (1,    'free-angle',             ST_MaximumInscribedRectangle(geom),                 ARRAY[20,225,240,255]),
+      (2,    'A4 (1.414:1)',           ST_MaximumInscribedRectangle(geom, sqrt(2)),        ARRAY[255,60,210,255]),
+      (3,    'axis-aligned',           ST_MaximumInscribedRectangle(geom, NULL, 0),        ARRAY[255,90,30,255]),
+      (4,    'free-angle (no holes)',  ST_MaximumInscribedRectangle(filled_geom),          ARRAY[255,220,40,255]),
+      (NULL, 'A4 (no holes)',          ST_MaximumInscribedRectangle(filled_geom, sqrt(2)), NULL::int[])
+    ) AS v(draw_ord, kind, geom, color)
+), stats AS (
+  -- Count valid source pixels once to calculate each crop's coverage percentage.
+  SELECT ST_Count(rast, 4, true) AS total_valid
+  FROM source
+), overlay_layers AS (
+  -- Rasterize the selected rectangle outlines clipped to the valid footprint over the photo.
+  SELECT 0 AS ord, base.rast FROM base
+  UNION ALL
+  SELECT r.draw_ord,
+    ST_AsRaster(
+      ST_Intersection(ST_Buffer(ST_Boundary(r.geom), 2 * ST_PixelWidth(source.rast)), footprint.geom),
+      base.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'],
+      r.color, ARRAY[0,0,0,0]
+    )
+  FROM rects r, footprint, base, source
+  WHERE r.draw_ord IS NOT NULL
+), overlay AS (
+  -- Stack the outline layers on top of the source image and clip to its envelope.
+  SELECT ST_Clip(
+    (SELECT ST_Union(rast, 'LAST' ORDER BY ord) FROM overlay_layers),
+    ST_Envelope(source.rast),
+    true
+  ) AS rast
+  FROM source
+), rotated_crops AS (
+  -- Build an upright oriented grid for each rotated rectangle and resample onto it.
+  SELECT r.kind,
+    ST_ResampleToGrid(source.rast, ST_MakeEmptyRaster(source.rast, r.geom), 'Bilinear') AS rast
+  FROM source, rects r
+  WHERE r.kind <> 'axis-aligned'
+), variants AS (
+  -- Collect the overview panel, three strict crops, and two hole-ignoring crops in display order.
+  SELECT 1 AS ord, 'inscribed rectangles' AS title, rast FROM overlay
+  UNION ALL
+  SELECT 2, 'cropped (axis-aligned)', ST_Clip(source.rast, r.geom, true)
+  FROM source, rects r WHERE r.kind = 'axis-aligned'
+  UNION ALL
+  SELECT 3, 'cropped (rotated)', rast FROM rotated_crops WHERE kind = 'free-angle'
+  UNION ALL
+  SELECT 4, 'cropped (A4 1.414:1)', rast FROM rotated_crops WHERE kind = 'A4 (1.414:1)'
+  UNION ALL
+  SELECT 5, 'cropped (rotated, ST_RemoveHoles)', rast FROM rotated_crops WHERE kind = 'free-angle (no holes)'
+  UNION ALL
+  SELECT 6, 'cropped (A4, ST_RemoveHoles)', rast FROM rotated_crops WHERE kind = 'A4 (no holes)'
+)
+-- Report dimensions, valid pixel share, and PNG bytes for visual rendering.
+SELECT v.title,
+  ST_Width(v.rast) || 'x' || ST_Height(v.rast) AS dim,
+  ST_Count(v.rast, 4, true) || '/' || (ST_Width(v.rast) * ST_Height(v.rast)) AS valid_pixels,
+  round((ST_Count(v.rast, 4, true) * 100.0 / stats.total_valid)::numeric, 1) || '%' AS share_of_valid,
+  ST_AsPNG(v.rast) AS image
+FROM variants v, stats
+ORDER BY v.ord;]]></programlisting>
+<screen xml:id="RT_ST_Clip_inscribed_crop" role="visual-primary"> title                             | dim       | valid_pixels   | share_of_valid | image
+-----------------------------------+-----------+----------------+----------------+------------------------------
+ inscribed rectangles              | 1334x1003 | 876630/1338002 | 100.0%         | PNG image, 1334 x 1003 pixels
+ cropped (axis-aligned)            | 678x438   | 296964/296964  | 33.9%          | PNG image, 678 x 438 pixels
+ cropped (rotated)                 | 988x506   | 499928/499928  | 57.0%          | PNG image, 988 x 506 pixels
+ cropped (A4 1.414:1)              | 823x582   | 478986/478986  | 54.6%          | PNG image, 823 x 582 pixels
+ cropped (rotated, ST_RemoveHoles) | 1040x584  | 607204/607360  | 69.3%          | PNG image, 1040 x 584 pixels
+ cropped (A4, ST_RemoveHoles)      | 906x640   | 579688/579840  | 66.1%          | PNG image, 906 x 640 pixels
+(6 rows)</screen>
                 </refsection>
 
                 <!-- Optionally add a "See Also" section -->
@@ -11014,7 +11101,12 @@ END;</programlisting>
                         <xref linkend="RT_ST_AddBand"/>,
                         <xref linkend="RT_ST_Count"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
-                        <xref linkend="RT_ST_Intersection"/>
+                        <xref linkend="RT_ST_Intersection"/>,
+                        <xref linkend="RT_ST_MakeEmptyRaster"/>,
+                        <xref linkend="RT_ST_Polygon"/>,
+                        <xref linkend="RT_ST_ResampleToGrid"/>,
+                        <xref linkend="ST_MaximumInscribedRectangle"/>,
+                        <xref linkend="ST_RemoveHoles"/>
                     </para>
                 </refsection>
             </refentry>
