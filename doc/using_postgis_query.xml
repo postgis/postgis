@@ -647,7 +647,7 @@ FROM bc_roads AS r
 JOIN bc_municipality AS m
   ON ST_Contains(m.geom, r.geom)
 GROUP BY m.name
-ORDER BY roads_km;</programlisting>
+ORDER BY roads_km DESC;</programlisting>
 <screen>name                        | roads_km
 ----------------------------+----------
 SURREY                      | 1539.476
@@ -699,19 +699,31 @@ WHERE
 		  </question>
 
 		  <answer>
-			<programlisting>SELECT
-  sum(ST_Length(r.geom))/1000 AS kilometers
+			<para>Use <xref linkend="ST_Intersection"/> to measure only the
+			part of each road segment inside Victoria. In this simplified
+			example, coordinates are in meters. The first segment contributes
+			2 km. The city boundary cuts the second segment in half, so it
+			contributes only 500 m.
+			To use the tables above, omit the <code>WITH</code> clause.</para>
+
+			<programlisting language="sql">WITH bc_roads(name, geom) AS (
+  VALUES ('Douglas St', 'LINESTRING(0 50,2000 50)'::geometry),
+         ('Douglas St', 'LINESTRING(2000 50,3000 50)'::geometry)
+), bc_municipality(name, geom) AS (
+  VALUES ('VICTORIA', ST_MakeEnvelope(-100, 0, 2500, 100))
+)
+SELECT
+  sum(ST_Length(ST_Intersection(m.geom, r.geom)))/1000 AS kilometers
 FROM bc_roads r
 JOIN bc_municipality m
-  ON ST_Intersects(m.geom, r.geom
+  ON ST_Intersects(m.geom, r.geom)
 WHERE
   r.name = 'Douglas St'
   AND m.name = 'VICTORIA';</programlisting>
-<screen>
-kilometers
-------------------
-4.89151904172838
-</screen>
+<screen> kilometers
+------------
+        2.5
+(1 row)</screen>
 		  </answer>
 		</qandaentry>
 
