@@ -10413,18 +10413,28 @@ FROM dummy_rast WHERE rid=2;
                         <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
                         <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
                     </funcprototype>
+                    <funcprototype>
+                        <funcdef>bytea <function>ST_AsAPNG</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
+                        <paramdef><type>text[]</type> <parameter>options</parameter></paramdef>
+                    </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
             <refsection>
                 <title>Description</title>
                 <para>Use <code>ORDER BY</code> inside the aggregate to set playback order.
-                    Each non-NULL raster contributes one frame, even if two frames are identical.
-                    Two or more frames loop indefinitely. A single frame produces a standard still
-                    PNG without animation chunks. With no frames the result is NULL.</para>
+                    Two or more distinct frames loop indefinitely. A single frame produces a standard still
+                    PNG without animation chunks. With no frames the result is NULL. Identical consecutive
+                    frames are coalesced by summing their delays when the combined fraction fits APNG
+                    bounds; multi-frame animations automatically crop each changed bounding box and mask
+                    static background pixels using alpha transparency when lossless size improves.</para>
                 <para>Specify each frame's duration in milliseconds (at least 1). The reduced
                     rational fraction <code>delay_ms / 1000</code> must fit in a 16-bit unsigned
                     APNG numerator (for example, up to 65535 ms when coprime to 1000, or multiples
                     of 1000 up to 65535000 ms). Some players lengthen very short delays.</para>
+                <para>Pass optional GDAL <code>PNG</code> creation <varname>options</varname> such as
+                    <code>ARRAY['ZLEVEL=9']</code> consistently across all frames in the group.</para>
                 <para>Supply 1, 2, 3, or 4 in-db bands of pixel type <code>8BUI</code> or
                     <code>16BUI</code>. Each frame replaces the previous one without blending.
                     All frames must have the same dimensions, SRID, band count, pixel types,
@@ -10481,22 +10491,31 @@ FROM frames;</programlisting>
                         <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
                         <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
                     </funcprototype>
+                    <funcprototype>
+                        <funcdef>bytea <function>ST_AsWebP</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
+                        <paramdef><type>text[]</type> <parameter>options</parameter></paramdef>
+                    </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
             <refsection>
                 <title>Description</title>
                 <para>Use <code>ORDER BY</code> inside the aggregate to set playback order.
-                    Each non-NULL raster contributes one frame, even if two frames are identical.
-                    Two or more frames loop indefinitely. A single frame produces a still image
-                    without timing information. With no frames the result is NULL.</para>
+                    Two or more distinct frames loop indefinitely. A single frame produces a still image
+                    without timing information. With no frames the result is NULL. Identical consecutive
+                    frames are coalesced by summing their delays when within the WebP frame duration limit;
+                    changed frames automatically crop to an even-aligned dirty rectangle and mask static
+                    background pixels using lossless alpha blending when smaller.</para>
                 <para>Specify each frame's duration in milliseconds from 1 to 16777215.
                     The total must fit in a signed 32-bit millisecond timestamp.
                     Some players lengthen very short delays.</para>
                 <para>Supply three in-db <code>8BUI</code> bands in red, green, blue order and an
                     optional fourth alpha band, from 0 (transparent) to 255 (opaque).
-                    Each frame replaces the previous one, including transparent pixels.
-                    Band values are encoded as supplied. To make NoData transparent, assign
-                    it zero alpha with <xref linkend="RT_ST_ColorMap"/>.</para>
+                    Band values are encoded as supplied in lossless mode (default). Pass optional GDAL
+                    <code>WEBP</code> creation <varname>options</varname> consistently across all frames,
+                    for example <code>ARRAY['LOSSLESS=NO', 'QUALITY=80']</code> for lossy compression.
+                    To make NoData transparent, assign it zero alpha with <xref linkend="RT_ST_ColorMap"/>.</para>
                 <para>All frames must have the same dimensions, SRID, band count, and finite
                     geotransform, including the upper-left corner. Each dimension must be between 1
                     and 16383 pixels. WebP does not store georeferencing.</para>

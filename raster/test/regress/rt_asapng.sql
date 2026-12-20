@@ -3,8 +3,9 @@ SELECT step, delay, ST_ColorMap(
 	ST_AddBand(ST_MakeEmptyRaster(3, 1, 10, 10, 1), 1, '8BUI', value, 0), 1,
 	'1 255 0 0 255
 	 2 0 0 255 64
+	 3 0 255 0 128
 	 nv 0 0 0 0', 'EXACT') AS rast
-FROM (VALUES (4, 999, 0), (3, 123, 2), (2, 257, 2), (1, 75, 1)) AS t(step, delay, value);
+FROM (VALUES (4, 999, 0), (3, 123, 3), (2, 257, 2), (1, 75, 1)) AS t(step, delay, value);
 
 -- Disabled driver check before enabling PNG
 SELECT ST_AsAPNG(rast, delay) FROM frames LIMIT 1;
@@ -68,9 +69,9 @@ FROM chunks
 WHERE tag IN ('IHDR', 'acTL', 'fcTL', 'IDAT', 'fdAT', 'IEND')
 ORDER BY idx;
 
--- Compare frame 0 IDAT and frames 1..3 fdAT payloads against still ST_AsPNG IDAT payloads
+-- Compare frame 0 IDAT and frames 1..3 fdAT payloads against still ST_AsPNG IDAT payloads (matching ZLEVEL=6)
 WITH RECURSIVE parse_apng(pos, idx, animation) AS (
-	SELECT 9, 0, ST_AsAPNG(rast, delay ORDER BY step)
+	SELECT 9, 0, ST_AsAPNG(rast, delay, ARRAY['ZLEVEL=6'] ORDER BY step)
 	FROM frames
 	UNION ALL
 	SELECT pos + 12 + (
@@ -152,6 +153,60 @@ FROM frames;
 
 -- Empty input
 SELECT 'empty', ST_AsAPNG(NULL::raster, NULL) IS NULL;
+SELECT 'empty_opts', ST_AsAPNG(NULL::raster, NULL, ARRAY['ZLEVEL=9']) IS NULL;
+
+-- Duplicate-frame coalescing (step 2 + step 3 -> single 380 ms frame = 19/50 s = 0x0013/0x0032)
+WITH dup_frames AS (
+	SELECT 1 AS s, 100 AS d, rast FROM frames WHERE step = 1
+	UNION ALL SELECT 2, 257, rast FROM frames WHERE step = 2
+	UNION ALL SELECT 3, 123, rast FROM frames WHERE step = 2
+	UNION ALL SELECT 4, 999, rast FROM frames WHERE step = 4
+), movie AS (
+	SELECT ST_AsAPNG(rast, d ORDER BY s) AS animation FROM dup_frames
+)
+	SELECT 'dup_coalesce',
+	       encode(substring(animation FROM position('acTL'::bytea IN animation) + 4 FOR 8), 'hex'),
+	       encode(substring(rest FROM position('fcTL'::bytea IN rest) + 24 FOR 4), 'hex')
+	FROM (
+		SELECT animation,
+		       substring(animation FROM position('fcTL'::bytea IN animation) + 30) AS rest
+		FROM movie
+	) s;
+
+-- Duplicate-frame overflow guard: 65535 ms + 2 ms = 65537/1000 exceeds 16-bit APNG numerator -> keep 2 frames
+WITH big_dup AS (
+	SELECT 1 AS s, 65535 AS d, rast FROM frames WHERE step = 1
+	UNION ALL SELECT 2, 2, rast FROM frames WHERE step = 1
+)
+SELECT 'dup_overflow',
+       encode(substring(anim FROM position('acTL'::bytea IN anim) + 4 FOR 8), 'hex')
+FROM (SELECT ST_AsAPNG(rast, d ORDER BY s) AS anim FROM big_dup) t;
+
+-- Temporal delta optimization (dirty rect + alpha mask) on noisy static background
+WITH e AS (SELECT ST_MakeEmptyRaster(48, 48, 0, 48, 1) AS g),
+bg AS (
+	SELECT ST_AddBand(
+		ST_MapAlgebra(ST_AddBand(g, 1, '8BUI', 0), 1, '8BUI', 'round(127.0 + 100.0 * sin([rast.x]*0.27 + [rast.y]*0.19))'),
+		ARRAY[
+			ST_MapAlgebra(ST_AddBand(g, 1, '8BUI', 0), 1, '8BUI', 'round(127.0 + 100.0 * cos([rast.x]*0.21 - [rast.y]*0.31))'),
+			ST_MapAlgebra(ST_AddBand(g, 1, '8BUI', 0), 1, '8BUI', 'round(127.0 + 100.0 * sin([rast.x]*0.37 + [rast.y]*0.13))')
+		]
+	) AS r FROM e
+), anim AS (
+	SELECT s, 100 AS d,
+	       ST_SetValues(ST_SetValues(ST_SetValues(r,
+		   1, 6 + s*5, 10, ARRAY[[255,255,255,255],[255,255,255,255],[255,255,255,255],[255,255,255,255]]::float8[][]),
+		   2, 6 + s*5, 10, ARRAY[[30,30,30,30],[30,30,30,30],[30,30,30,30],[30,30,30,30]]::float8[][]),
+		   3, 6 + s*5, 10, ARRAY[[30,30,30,30],[30,30,30,30],[30,30,30,30],[30,30,30,30]]::float8[][]) AS rast
+	FROM bg, generate_series(0, 4) AS s
+), cmp AS (
+	SELECT sum(length(ST_AsPNG(rast))) AS naive_bytes,
+	       length(ST_AsAPNG(rast, d ORDER BY s)) AS opt_bytes,
+	       length(ST_AsAPNG(rast, d, ARRAY['ZLEVEL=0'] ORDER BY s)) AS z0_bytes,
+	       length(ST_AsAPNG(rast, d, ARRAY['ZLEVEL=9'] ORDER BY s)) AS z9_bytes
+	FROM anim
+)
+SELECT 'delta_opt', opt_bytes * 2 < naive_bytes, z9_bytes < z0_bytes FROM cmp;
 
 -- Error cases
 SELECT ST_AsAPNG(rast, NULL) FROM frames;
@@ -168,5 +223,10 @@ SELECT ST_AsAPNG(
 SELECT ST_AsAPNG(ST_SetUpperLeft(rast, step, 0), delay) FROM frames;
 SELECT ST_AsAPNG(ST_SetSRID(rast, step), delay) FROM frames;
 SELECT ST_AsAPNG(ST_Resize(rast, step, 1), delay) FROM frames;
+SELECT ST_AsAPNG(
+	ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 1), 2, '16BUI', 1),
+	100
+);
+SELECT ST_AsAPNG(rast, delay, CASE WHEN step = 1 THEN ARRAY['ZLEVEL=1'] ELSE ARRAY['ZLEVEL=9'] END ORDER BY step) FROM frames;
 
 DROP VIEW frames;

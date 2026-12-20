@@ -26,6 +26,10 @@ window|4|t|t
 4b_16bui|t
 delay_65536|2000007d
 empty|t
+empty_opts|t
+dup_coalesce|0000000300000000|00130032
+dup_overflow|0000000200000000
+delta_opt|t|t
 ERROR:  ST_AsAPNG delay must be at least 1 millisecond
 ERROR:  ST_AsAPNG delay must be at least 1 millisecond
 ERROR:  ST_AsAPNG delay 65537 ms exceeds the 16-bit APNG numerator limit
@@ -38,3 +42,5 @@ ERROR:  ST_AsAPNG requires the same band count and pixel types for all frames
 ERROR:  ST_AsAPNG requires the same finite geotransform for all frames
 ERROR:  ST_AsAPNG requires the same dimensions and SRID for all frames
 ERROR:  ST_AsAPNG requires the same dimensions and SRID for all frames
+ERROR:  ST_AsAPNG requires all bands to have the same pixel type
+ERROR:  ST_AsAPNG requires the same options for all frames
