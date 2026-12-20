@@ -66,19 +66,30 @@ renderer. Static raster files under `doc/html/images/static` are limited to
 branding and interface icons; the DocBook checker rejects other raster image
 references. Use DocBook markup for equations and tables.
 
-Visual examples are off by default. Configure with `--with-visual-examples`
-(requires Python 3 and a running PostgreSQL server) to include example figures
-in HTML and PDF and the output representation selector in HTML. Without this
-flag, the build omits both. With it, `make -C doc html` or `make -C doc pdf`
-generates missing example assets automatically from a staged build. You can
-also generate them explicitly:
+Configure with `--with-visual-examples` to include generated figures in
+`make -C doc html`, `chunked-html` and `pdf`, and enable the EWKT / HEXEWKB
+output selector in HTML. The build starts a temporary PostgreSQL cluster
+using the configured binaries, connects through a private Unix socket and
+removes the cluster when the examples finish. Allow a few minutes for the
+first build to compile PostGIS if needed and run the examples. Subsequent
+builds reuse the figures and native output until the manual XML, renderer or
+example fixtures change.
 
-```sh
-./configure --with-visual-examples
-make -C regress visual-examples
-make -C doc html
-make -C doc pdf
-```
+By default, the manual omits example figures and the output selector.
+An opted-in build fails if it cannot run the examples. To disable them for a
+single build, use `make -C doc html VISUAL_EXAMPLES=no`.
+
+To regenerate the figures, run `make -C regress visual-examples`.
+This target and `make -C regress exampletest` also start a temporary server.
+They fail if it cannot start.
+
+If a CI job already started a disposable server, it can reuse that server
+with `make -C regress visual-examples EXAMPLETEST_USE_EXISTING=yes`.
+Set `PGHOST` and `PGPORT` for that server first. The tests create
+`postgis_exampletest` and remove it on exit. If the database already
+exists, the tests stop without changing it. Pass
+`EXAMPLETESTDB=<unused-name>` to choose another name. Supply a database
+name here. Connection strings are unsupported.
 
 The renderer writes SVG and a manifest under
 `doc/html/images/visual-examples`. HTML embeds those SVG files directly. The
@@ -178,9 +189,9 @@ such as psql, pgAdmin, and other tools that display PostgreSQL object comments,
 so the `refpurpose`, signatures, and examples should make sense outside the
 HTML manual too.
 
-Run `make -C regress visual-examples` before building HTML or PDF. It verifies
-every runnable example and automatically generates a figure for geometry found
-in the result or in SQL literals. The staged PostGIS library supplies the SVG
+The visual example run verifies examples selected for figures or native output
+and generates figures for geometry found in the result or in SQL literals.
+The staged PostGIS library supplies the SVG
 paths and the PDF fallbacks are rasterized from the same SVG, so no second
 geometry implementation or checked-in image is needed. Use
 `role="visual-primary"` with a stable `xml:id` only when an authored example

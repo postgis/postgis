@@ -468,13 +468,13 @@ being defined.
 		  </refsection>
             <refsection>
                 <title>Examples</title>
-                 <programlisting>SELECT te[1] AS id, te[2] AS type FROM
+                 <programlisting role="requires-topology-1.0">SELECT te[1] AS id, te[2] AS type FROM
 ( SELECT ARRAY[1, 2]::topology.topoelement AS te ) f;</programlisting>
 <screen> id | type
 ----+------
   1 |    2
                  </screen>
-                 <programlisting>SELECT ARRAY[1, 2]::topology.topoelement;</programlisting>
+                 <programlisting role="requires-topology-1.0">SELECT ARRAY[1, 2]::topology.topoelement;</programlisting>
 <screen>  te
 -------
  {1,2}
@@ -507,13 +507,13 @@ being defined.
 		  </refsection>
             <refsection>
                 <title>Examples</title>
-                 <programlisting>SELECT '{{1,2},{4,3}}'::topology.topoelementarray AS tea;</programlisting>
+                 <programlisting role="requires-topology-1.0">SELECT '{{1,2},{4,3}}'::topology.topoelementarray AS tea;</programlisting>
 <screen>{{1,2},{4,3}}</screen>
                  <para>This is the more verbose equivalent.</para>
-                 <programlisting>SELECT ARRAY[ARRAY[1, 2], ARRAY[4, 3]]::topology.topoelementarray AS tea;</programlisting>
+                 <programlisting role="requires-topology-1.0">SELECT ARRAY[ARRAY[1, 2], ARRAY[4, 3]]::topology.topoelementarray AS tea;</programlisting>
 <screen>{{1,2},{4,3}}</screen>
                  <para>This example uses the array aggregate function packaged with topology.</para>
-                 <programlisting>
+                 <programlisting role="requires-topology-1.0">
 SELECT topology.TopoElementArray_Agg(ARRAY[e, t] ORDER BY e, t) As tea
 FROM generate_series(1, 4) As e CROSS JOIN generate_series(1, 3) As t;
                  </programlisting>
@@ -2845,7 +2845,7 @@ up to caller, see <xref linkend="Topology_StatsManagement"/>.
 				<para>A horizontal line at elevation 0 crosses a vertical line at
 				elevation 10. The horizontal line is loaded first, so the four
 				edges meet at <literal>POINT Z (5 0 0)</literal>.</para>
-<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.crossing_edges()
+<programlisting language="sql" role="example-test requires-topology-1.0">CREATE OR REPLACE FUNCTION pg_temp.crossing_edges()
 RETURNS SETOF geometry
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -3835,7 +3835,7 @@ Updates all existing joined edges and relationships accordingly.
 				starting node survives. The small dots on the merged edge mark the
 				vertices where nodes were removed. To keep the node at (0, 0), run
 				the last query with <literal>pg_temp.merge_ring(1)</literal>.</para>
-<programlisting language="sql" role="example-test">CREATE OR REPLACE FUNCTION pg_temp.merge_ring(signed_edge_id bigint)
+<programlisting language="sql" role="example-test requires-topology-1.0">CREATE OR REPLACE FUNCTION pg_temp.merge_ring(signed_edge_id bigint)
 RETURNS TABLE (signed_id bigint, edges geometry, nodes geometry,
                edge geometry, node geometry)
 LANGUAGE plpgsql AS $$
@@ -5888,7 +5888,7 @@ SELECT ST_GetFaceGeometry('topo_boston_test', f.face_id)
 
 			<refsection>
 				<title>Examples</title>
-				<programlisting>SELECT topology.TopoElementArray_Agg(ARRAY[e, t] ORDER BY e, t) As tea
+				<programlisting role="requires-topology-1.0">SELECT topology.TopoElementArray_Agg(ARRAY[e, t] ORDER BY e, t) As tea
 FROM generate_series(1, 3) As e CROSS JOIN generate_series(1, 4) As t;</programlisting>
 <screen>{{1,1},{1,2},{1,3},{1,4},{2,1},{2,2},{2,3},{2,4},{3,1},{3,2},{3,3},{3,4}}</screen>
 			</refsection>
@@ -5966,7 +5966,7 @@ GROUP BY city;</programlisting>
 			<refsection>
 				<title>Examples</title>
 				<para>Construct a TopoElementArray from a single TopoElement.</para>
-				<programlisting>SELECT topology.TopoElementArray(ARRAY[101::bigint, 2]::topology.topoelement) AS tea;</programlisting>
+				<programlisting role="requires-topology-1.0">SELECT topology.TopoElementArray(ARRAY[101::bigint, 2]::topology.topoelement) AS tea;</programlisting>
 <screen>{{101,2}}</screen>
 				<para>Casting a TopoElement to TopoElementArray preserves one dimension.</para>
 				<programlisting>SELECT array_ndims(('{101,2}'::topology.TopoElement)::topology.TopoElementArray) AS dimensions;</programlisting>

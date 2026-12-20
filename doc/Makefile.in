@@ -51,11 +51,11 @@ DOCSUFFIX=-en
 html_builddir=$(abs_builddir)/html
 images_builddir=$(html_builddir)/images
 pdf_images_builddir=$(abs_builddir)/pdf/images
-VISUAL_EXAMPLES=@VISUAL_EXAMPLES@
+VISUAL_EXAMPLES ?= @VISUAL_EXAMPLES@
 visual_examples_mode=$(abs_builddir)/.visual-examples-mode
 ifeq ($(VISUAL_EXAMPLES),yes)
 visual_examples_manifest=$(images_builddir)/visual-examples/manifest.xml
-visual_examples_inputs=$(wildcard $(visual_examples_manifest) $(images_builddir)/visual-examples/*.svg)
+visual_examples_inputs=$(if $(wildcard $(visual_examples_manifest)),$(wildcard $(visual_examples_manifest) $(images_builddir)/visual-examples/*.svg))
 else
 visual_examples_manifest=
 visual_examples_inputs=
@@ -502,7 +502,7 @@ $(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUN
 	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		$(XSLTPROC_CHUNKED_HTML_OPTS) \
-		--stringparam postgis.visual.manifest "$(visual_examples_manifest)" \
+		--stringparam postgis.visual.manifest "$(wildcard $(visual_examples_manifest))" \
 		--stringparam postgis.visual.version "$(HTML_ASSET_VERSION)" \
 		$(XSLTPROCFLAGS) \
 		--output $(dir $@) \
@@ -590,7 +590,7 @@ $(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBO
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		--stringparam html.stylesheet style.css?v=$(HTML_ASSET_VERSION) \
 		--stringparam html.script "postgis-ref-index.js?v=$(HTML_ASSET_VERSION) example-blocks.js?v=$(HTML_ASSET_VERSION)" \
-		--stringparam postgis.visual.manifest "$(visual_examples_manifest)" \
+		--stringparam postgis.visual.manifest "$(wildcard $(visual_examples_manifest))" \
 		--stringparam postgis.visual.version "$(HTML_ASSET_VERSION)" \
 		--output $(html_builddir)/postgis$(DOCSUFFIX).html \
 		$(HTML_DOCBOOK_XSL) \
@@ -619,7 +619,7 @@ else
 		 -P figure.warning="images/warning" \
 		 -P figure.caution="images/caution" \
 		 -P latex.output.revhistory=0 \
-		 -P postgis.visual.manifest="$(visual_examples_manifest)" \
+		 -P postgis.visual.manifest="$(wildcard $(visual_examples_manifest))" \
 		 --texinputs "$(srcdir):$(abs_srcdir)" \
 		 -s "texstyle" \
 		 $(DBLATEX_EXTRA_OPTIONS) \
@@ -659,12 +659,6 @@ epub-localized: check-localized ## Generate a postgis-<version>-<lang>.epub for 
 
 pdf: postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf ## Generate postgis-<version>-en.pdf
 
-chunked-html html pdf:
-	@if ! test -s "$(visual_examples_manifest)"; then \
-		echo "Examples were not executed. Example figures and the output representation selector are unavailable." \
-		     "Configure with --with-visual-examples (requires a running PostgreSQL server) to include them."; \
-	fi
-
 pdf-localized: check-localized ## Generate a postgis-<version>-<lang>.pdf for supported languages
 
 doxygen.cfg: doxygen.cfg.in
@@ -703,6 +697,7 @@ visual-examples:
 	$(MAKE) -C "$(abs_builddir)" visual-examples DOCSUFFIX=-en
 endif
 else
+# Start our own server so a documentation build never uses the caller's database.
 # Restored caches may have newer timestamps than the inputs they were built from.
 visual_examples_runner=$(abs_top_srcdir)/utils/docs/postgis_exampletest.py
 visual-examples: postgis-out.xml
@@ -713,10 +708,14 @@ visual-examples: postgis-out.xml
 	          --visual-config '@VISUAL_EXAMPLES_CONFIG@' "$<"); then \
 		$(RM) "$$manifest"; \
 	fi
-	@if ! test -s '$(visual_examples_manifest)'; then \
-		echo "Generating visual examples..."; \
-		$(MAKE) -C "$(abs_top_builddir)" doc-visual-examples || exit 1; \
-	fi
+	@case "$${MAKEFLAGS%% *}" in -*) ;; *[nqt]*) exit 0;; esac; \
+	if test -s '$(visual_examples_manifest)'; then exit 0; fi; \
+	if ! command -v "$(PYTHON3)" >/dev/null 2>&1; then \
+		echo "Visual examples require Python 3." >&2; exit 1; \
+	fi; \
+	exec "$(PYTHON3)" "$(abs_top_srcdir)/utils/docs/run_visual_examples.py" \
+		"@PGSQL_BINDIR@" "$(abs_top_builddir)" "$(visual_examples_manifest)" \
+		-- $(MAKE) -C "$(abs_top_builddir)" doc-visual-examples
 endif
 endif
 
@@ -913,8 +912,8 @@ else ifeq ($(XSLTPROC),)
 else ifeq ($(XSLBASE),)
 	@echo "Skipping $@: DocBook XSL stylesheets are not available."
 else
-	@if test "$(VISUAL_EXAMPLES)" != yes; then \
-		echo "Skipping $@: configure was run without --with-visual-examples."; \
+	@if test "$(VISUAL_EXAMPLES)" = no; then \
+		echo "Skipping $@: visual examples are disabled."; \
 	elif ! test -s "$(visual_examples_manifest)"; then \
 		echo "Skipping $@: visual examples are missing. Run 'make -C regress visual-examples' first."; \
 	else \
