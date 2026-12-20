@@ -2622,13 +2622,15 @@ SELECT json_build_object(
                 f'<text class="frame-label" x="{left + cell_width / 2:.12g}" '
                 f'y="{top + 16:.12g}" text-anchor="middle">{label}</text>'
             )
+            is_pixelated = max(image["width"], image["height"]) <= 64
+            layer_class = "geometry-layer image-layer pixelated" if is_pixelated else "geometry-layer image-layer"
+            image_style = ' style="image-rendering:crisp-edges;image-rendering:pixelated"' if is_pixelated else ""
             panels.append(
                 f'<rect class="image-background" x="{x:.12g}" y="{y:.12g}" '
                 f'width="{width:.12g}" height="{height:.12g}" fill="white"/>'
-                f'<g class="geometry-layer image-layer" data-postgis-geometry-id="{layer_id}">'
+                f'<g class="{layer_class}" data-postgis-geometry-id="{layer_id}">'
                 f'<image x="{x:.12g}" y="{y:.12g}" width="{width:.12g}" '
-                f'height="{height:.12g}" preserveAspectRatio="none" '
-                'style="image-rendering:crisp-edges;image-rendering:pixelated" '
+                f'height="{height:.12g}" preserveAspectRatio="none"{image_style} '
                 f'href="data:{image["media_type"]};base64,{image["data"]}"/>'
                 '</g>'
             )
@@ -2640,7 +2642,6 @@ SELECT json_build_object(
             f'<title id="{safe_id}-title">Rendered SQL image output for {safe_id}</title>\n'
             '<style>.frame-label{font-family:sans-serif;font-size:12px;font-weight:600;fill:#344}'
             '.geometry-layer{opacity:1;transition:opacity 90ms ease}'
-            '.image-layer image{image-rendering:crisp-edges;image-rendering:pixelated}'
             'svg:has(.geometry-layer.active) .geometry-layer:not(.active){opacity:.2}'
             '.geometry-layer.active{filter:brightness(.72)}</style>\n'
             + ''.join(panels) + '\n</svg>\n'

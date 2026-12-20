@@ -1000,6 +1000,7 @@ class ExampleTestComparisonTest(unittest.TestCase):
             "width": 150, "height": 90, "data": "YWJj",
         }])
         self.assertRegex(svg, r'<image[^>]+width="560"[^>]+height="336"')
+        self.assertNotIn('image-rendering:pixelated', svg)
         self.assertNotIn('class="legend-row"', svg)
 
     def test_image_gallery_uses_one_shared_pixel_scale(self):
