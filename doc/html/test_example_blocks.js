@@ -657,6 +657,16 @@ async function main() {
   assert.strictEqual(geometry.currentFunctionName(refIndex), null);
   assert.match(geometry.highlightSql('ST_Buffer(g, 1)', refIndex),
     /<a\b[^>]*href="ST_Buffer\.html"[^>]*>ST_Buffer<\/a>/);
+  const comparisons = geometry.normalizeRefIndex({
+    operators: { '=': [
+      { id: 'ST_Geometry_EQ', href: 'ST_Geometry_EQ.html', label: '=' },
+      { id: 'RT_Raster_EQ', href: 'RT_Raster_EQ.html', label: '=' }
+    ] }
+  });
+  assert.doesNotMatch(geometry.highlightSql('WHERE edge_id = 3', comparisons), /<a\b/);
+  sandbox.window.location.pathname = '/manual/RT_Raster_EQ.html';
+  assert.match(geometry.highlightSql('rast1 = rast2', comparisons), /href="RT_Raster_EQ.html"/);
+  sandbox.window.location.pathname = '';
   assert.match(geometry.highlightSql('VACUUM ANALYZE table_name;', refIndex),
     /<span class="postgis-sql-keyword">VACUUM<\/span> <span class="postgis-sql-keyword">ANALYZE<\/span>/);
   const doBlock = geometry.highlightSql(
