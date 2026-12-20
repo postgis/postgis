@@ -228,6 +228,7 @@ XML_SOURCES = \
 	reference_raster.xml \
 	reference_relationship.xml \
 	reference_sfcgal.xml \
+	reference_sfcgal_legacy.xml \
 	reference_srs.xml \
 	reference_trajectory.xml \
 	reference_transformation.xml \
