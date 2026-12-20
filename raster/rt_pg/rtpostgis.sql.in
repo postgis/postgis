@@ -4235,7 +4235,7 @@ CREATE OR REPLACE FUNCTION _st_slope4ma(value double precision[][][], pos intege
 			WHEN 'PER' THEN
 				slope := 100.0 * slope;
 			-- radians
-			WHEN 'rad' THEN
+			WHEN 'RAD' THEN
 				slope := atan(slope);
 			-- degrees (default)
 			ELSE
@@ -4444,7 +4444,7 @@ CREATE OR REPLACE FUNCTION _st_aspect4ma(value double precision[][][], pos integ
 		-- output depends on user preference
 		CASE substring(upper(trim(leading from _units)) for 3)
 			-- radians
-			WHEN 'rad' THEN
+			WHEN 'RAD' THEN
 				RETURN aspect;
 			-- degrees (default)
 			ELSE

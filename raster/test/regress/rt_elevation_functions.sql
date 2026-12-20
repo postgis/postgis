@@ -414,3 +414,35 @@ SELECT
 FROM cases
 ORDER BY custom, interp;
 COMMIT;
+
+-- ST_Slope and ST_Aspect units ('RADIANS', 'rad', 'PERCENT', 'DEGREES')
+WITH r AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1), '32BF'::text, 0, -9999),
+		1, 1, 1,
+		ARRAY[
+			[1, 2, 4],
+			[2, 5, 8],
+			[3, 6, 9]
+		]::double precision[][]
+	) AS rast
+), flat AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1), '32BF'::text, 5, -9999) AS rast
+)
+SELECT
+	'units_slope',
+	round(ST_Value(ST_Slope(rast, 1, '32BF', 'DEGREES'), 1, 2, 2)::numeric, 4) AS deg,
+	round(ST_Value(ST_Slope(rast, 1, '32BF', 'RADIANS'), 1, 2, 2)::numeric, 4) AS rad,
+	round(ST_Value(ST_Slope(rast, 1, '32BF', 'rad'), 1, 2, 2)::numeric, 4) AS rad_lower,
+	round(radians(ST_Value(ST_Slope(rast, 1, '32BF', 'DEGREES'), 1, 2, 2))::numeric, 4) AS expected_rad,
+	round(ST_Value(ST_Slope(rast, 1, '32BF', 'PERCENT'), 1, 2, 2)::numeric, 4) AS pct
+FROM r
+UNION ALL
+SELECT
+	'units_aspect',
+	round(ST_Value(ST_Aspect(rast, 1, '32BF', 'DEGREES'), 1, 2, 2)::numeric, 4),
+	round(ST_Value(ST_Aspect(rast, 1, '32BF', 'RADIANS'), 1, 2, 2)::numeric, 4),
+	round(ST_Value(ST_Aspect(rast, 1, '32BF', 'rad'), 1, 2, 2)::numeric, 4),
+	round(radians(ST_Value(ST_Aspect(rast, 1, '32BF', 'DEGREES'), 1, 2, 2))::numeric, 4),
+	round(ST_Value(ST_Aspect((SELECT rast FROM flat), 1, '32BF', 'RADIANS'), 1, 2, 2)::numeric, 4)
+FROM r;
