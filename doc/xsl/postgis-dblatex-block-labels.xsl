@@ -11,6 +11,14 @@
   distinguish input/code from output without relying on color or background.
 -->
 <xsl:include href="postgis-block-labels-common.xsl"/>
+<!-- Keep straight quotes in monospace text in XeTeX manuals.
+     dblatex enables TeX punctuation substitutions for all fonts. -->
+<xsl:param name="xetex.font">
+  <xsl:value-of select="concat('\setmainfont{',$body.font.family,'}&#10;')"/>
+  <xsl:value-of select="concat('\setsansfont{',$sans.font.family,'}&#10;')"/>
+  <xsl:value-of select="concat('\setmonofont[Mapping=]{',$monospace.font.family,'}&#10;')"/>
+</xsl:param>
+
 <xsl:param name="postgis.visual.manifest" select="''"/>
 
 <!-- dblatex's MathML converter preserves display style but ignores mathsize;
