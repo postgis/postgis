@@ -187,6 +187,9 @@
         return entries[i];
       }
     }
+    // A comparison such as WHERE edge_id = 3 says nothing about geometry
+    // or raster equality. Only link "=" on its own operator page.
+    if (token === '=') return null;
     for (i = 0; i < entries.length; i += 1) {
       if (entries[i].id && document.getElementById(entries[i].id)) {
         return entries[i];
