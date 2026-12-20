@@ -2448,6 +2448,18 @@ ogr2ogr -f GPKG m_roads.gpkg PG:"dbname=mydb" \
     -sql "SELECT * FROM public.roads WHERE name LIKE 'M%'" -nln m_roads
 ]]></programlisting>
 
+	  <para>To load CityGML 3D models (including <varname>PolyhedralSurface Z</varname>
+	  solids and feature attributes), use <command>ogr2ogr</command> with the
+	  <link xlink:href="https://gdal.org/en/stable/drivers/vector/gml.html">GDAL GML driver</link>,
+	  or prefix the input with <code>GMLAS:</code> to use the
+	  <link xlink:href="https://gdal.org/en/stable/drivers/vector/gmlas.html">GDAL GMLAS driver</link>
+	  for schema-driven relational tables:</para>
+
+	  <programlisting language="bash"><![CDATA[
+ogr2ogr -f PostgreSQL PG:"dbname=mydb" citymodel.gml -lco SCHEMA=public
+ogr2ogr -f PostgreSQL PG:"dbname=mydb" GMLAS:citymodel.gml -lco SCHEMA=public
+]]></programlisting>
+
 	  <para>To read a GeoPackage from SQL without loading it, see
 	  <link xlink:href="https://github.com/pramsey/pgsql-ogr-fdw">ogr_fdw</link>.</para>
 	</section>
