@@ -38,7 +38,6 @@
 	<xsl:variable name='var_matrix'>'FF1FF0102'</xsl:variable>
 	<xsl:variable name='var_boolean'>false</xsl:variable>
 	<xsl:variable name='var_geom_name'>the_geom</xsl:variable>
-	<xsl:variable name='var_toponame'>'topo_test'</xsl:variable>
 	<xsl:variable name='var_logtable'>topology_garden_log36</xsl:variable>
 	<xsl:variable name='var_logupdatesql'>UPDATE <xsl:value-of select="$var_logtable" /> SET log_end = clock_timestamp()
 		FROM (SELECT logid FROM <xsl:value-of select="$var_logtable" /> ORDER BY logid DESC limit 1) As foo
@@ -497,6 +496,10 @@ INSERT INTO <xsl:value-of select="$var_logtable" />(log_label, func, log_start, 
 BEGIN;
     <xsl:value-of select="$var_logresultsasjsonb" />
 	<xsl:value-of select="$var_logupdatesql" />
+	<xsl:if test="$fnname = 'UpdateTopologySRID'">
+    -- Keep the topology in the same SRID as the next geometry fixtures.
+    SELECT topology.UpdateTopologySRID(<xsl:value-of select="$var_topology_name" />, <xsl:value-of select="$var_topology_srid" />);
+	</xsl:if>
 COMMIT;
 SELECT  'Ending <xsl:value-of select="db:funcdef/db:function" />(<xsl:value-of select="$fnargs" />)';
 	</xsl:when>
@@ -685,15 +688,14 @@ SELECT '<xsl:value-of select="$fnname" /><xsl:text> </xsl:text><xsl:value-of sel
 						<xsl:text>ST_AsEWKT(foo1.the_geom)</xsl:text>
 					</xsl:when>
 
-					<xsl:when test="contains(db:parameter, 'toponame')">
-						<xsl:value-of select="$var_toponame" />
-					</xsl:when>
-
-					<xsl:when test="contains(db:parameter, 'topology_schema_name')">
+					<xsl:when test="normalize-space(db:type) = 'topology.topology'">
+						<xsl:text>topology.FindTopology(</xsl:text>
 						<xsl:value-of select="$var_topology_name" />
+						<xsl:text>)</xsl:text>
 					</xsl:when>
 
-					<xsl:when test="contains(db:parameter, 'topology_name')">
+					<xsl:when test="db:parameter = 'atopology' or contains(db:parameter, 'toponame') or
+						contains(db:parameter, 'topology_schema_name') or contains(db:parameter, 'topology_name')">
 						<xsl:value-of select="$var_topology_name" />
 					</xsl:when>
 
