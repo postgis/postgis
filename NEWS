@@ -515,6 +515,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - [raster] Fix ST_Slope and ST_Aspect returning degrees instead of radians
+          when units is 'RADIANS' or 'rad' due to a case mismatch
+          (Darafei Praliaskouski)
  - #5563, Fix 2D point-to-segment and segment-to-segment distance
           returning 0 asymmetrically on sub-ULP off-line binary64 inputs,
           aligning ST_Distance and ST_DWithin(..., 0) with ST_Intersects and
