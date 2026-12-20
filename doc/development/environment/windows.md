@@ -5,9 +5,11 @@ weight: 20
 geekdocHidden: false
 ---
 
-PostGIS has two maintained Windows build surfaces:
+PostGIS has three maintained Windows build surfaces:
 
 * The MSYS2 GitHub Actions job in `.github/workflows/msys.yml`.
+* The native Windows MSYS2 Woodpecker job in `.woodpecker/msys2-native-windows.yml`
+  and `ci/woodie/msys2_native_windows.sh`.
 * The Winnie Jenkins scripts under `ci/winnie/`.
 
 Use those files as the current source of truth when checking Windows-specific
@@ -28,6 +30,32 @@ The job initializes a temporary PostgreSQL cluster, runs `./autogen.sh`,
 configures PostGIS with the MSYS2 `pg_config`, builds, and runs `make check`.
 When changing Windows-sensitive build code, compare the local change against
 that workflow before reviving an old Trac command line.
+
+## MSYS2 Woodie Runner
+
+`.woodpecker/msys2-native-windows.yml` runs `ci/woodie/msys2_native_windows.sh`
+across the `mingw64`, `ucrt64`, and `clang64` MSYS2 toolchains on a Windows
+`local`-backend Woodpecker agent with these labels:
+
+```text
+platform=windows/amd64
+backend=local
+osgeo-capability=windows-msys2-native
+```
+
+The workflow runs on `push` to `master` and on `master` pull requests
+touching `.woodpecker/msys2-native-windows.yml` or
+`ci/woodie/msys2_native_windows.sh` via Woodpecker's path filter rather than
+running `ci/ci_need_suite.py` on unrelated pull requests.
+
+`ci/woodie/msys2_native_windows.sh` enforces a strict package and tool preflight
+matching `.github/workflows/msys.yml`: it verifies required MSYS2 host tools,
+`${prefix}/bin` tools, and `pacman -Q` packages for `mingw64`, `ucrt64`, and
+`clang64`, failing fast if anything is missing instead of installing packages in
+CI. Before building and running `make check`, it clears ambient `PG*`
+variables, binds `PGHOST=127.0.0.1` on an available random port, isolates
+workspace temporary and `PROJ_DATA` directories per `MSYS2_SYSTEM`, and tears
+down the temporary PostgreSQL cluster cleanly on exit or signal.
 
 ## Winnie
 

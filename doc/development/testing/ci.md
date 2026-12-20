@@ -27,6 +27,7 @@ service that owns the behavior:
 | macOS GitHub Actions job | `.github/workflows/ci-macos.yml`; see [macOS development environment](../environment/macos.md) |
 | macOS Woodie job | `.woodpecker/macos.yml` and `ci/woodie/macos.sh`; see [macOS Woodie agent](../environment/macos-woodie.md) |
 | MSYS2/MinGW GitHub Actions job | `.github/workflows/msys.yml` |
+| MSYS2 native Windows Woodie job | `.woodpecker/msys2-native-windows.yml` and `ci/woodie/msys2_native_windows.sh`; see [Windows development environments](../environment/windows.md#msys2-woodie-runner) |
 | GitHub CodeQL, codespell, and contributor-credit jobs | `.github/workflows/codeql.yml`, `.github/workflows/codespell.yml`, and `.github/workflows/contributor-credits.yml` |
 | Woodpecker pull-request and branch pipelines | `.woodpecker/*.yml`, with pipeline status published by Woodie at <https://woodie.osgeo.org/repos/30> |
 | Debbie build, docs, and release jobs | `ci/debbie/`, the Debbie Jenkins jobs, and release-process notes |
@@ -100,7 +101,7 @@ only overlap part of its defect class.
 | 64-bit ARM | Jenkins Berrie64 and Woodpecker | `.woodpecker/linux-arm64.yml` runs the portability build and focused regressions on a native `linux/arm64` agent for tags and cron. This covers native ARM64 execution for those checks; it does not replace Berrie64 garden or all-upgrades coverage. |
 | CodeQL | GitHub Actions | In flight as Woodpecker configuration carried separately. Woodpecker can build a CodeQL database and produce SARIF, but GitHub remains authoritative for code-scanning upload, annotations, and alert management unless Woodie artifact retention and SARIF consumption are also configured. |
 | macOS | GitHub Actions and Woodpecker | GitHub Actions retains its existing macOS job. `.woodpecker/macos.yml` adds native Darwin ARM64 coverage on the registered Apple agent for pushes, pull requests, and tags. Fork pull-request pipelines must remain subject to Woodpecker's approval policy. |
-| Native Windows MSYS2 and Winnie | GitHub Actions MSYS2 and Jenkins Winnie | Not covered natively by Linux Woodpecker. MinGW+Wine coverage is valuable ABI/runtime coverage but not native Windows parity. A Woodpecker replacement would need a licensed native Windows agent, registered with Woodie and owned like any other CI host. |
+| Native Windows MSYS2 and Winnie | GitHub Actions MSYS2, Jenkins Winnie, and Woodpecker native MSYS2 | `.woodpecker/msys2-native-windows.yml` (via `ci/woodie/msys2_native_windows.sh`) runs `mingw64`, `ucrt64`, and `clang64` on a Windows `local`-backend Woodpecker agent (`platform=windows/amd64`, `osgeo-capability=windows-msys2-native`) for `master` pushes and path-filtered workflow pull requests. MinGW+Wine coverage on Linux Woodpecker remains valuable ABI/runtime coverage, not native Windows parity. |
 
 The companion inventory and debugging documents are deliberately narrower than
 this parity map. Dashboard ownership, CI image provenance, and failure-debugging
@@ -145,9 +146,13 @@ evaluation software to evaluation, test, or demonstration use and prohibit
 production-environment use after the evaluation period. A legitimate unattended
 PostGIS Windows agent therefore needs OSGeo-provided Windows licensing, such as
 proper Windows Server VM licensing or Windows Enterprise/VDA licensing for a
-desktop VM, plus a named host owner. Until that exists, keep GitHub Actions
-MSYS2 and Jenkins Winnie authoritative for native Windows behavior and describe
-Linux Woodpecker's MinGW+Wine job as MinGW ABI/runtime coverage only.
+desktop VM, plus a named host owner. Alongside GitHub Actions MSYS2 and Jenkins
+Winnie, `.woodpecker/msys2-native-windows.yml` and
+`ci/woodie/msys2_native_windows.sh` provide native Windows MSYS2 coverage
+(`mingw64`, `ucrt64`, `clang64`) on a Windows `local`-backend Woodpecker agent
+(`platform=windows/amd64`, `osgeo-capability=windows-msys2-native`) for `master`
+pushes and path-filtered workflow pull requests. Keep Linux Woodpecker's
+MinGW+Wine job described as MinGW ABI/runtime coverage only.
 
 ### macOS
 

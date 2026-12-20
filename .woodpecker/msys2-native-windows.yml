@@ -1,0 +1,34 @@
+labels:
+  platform: windows/amd64
+  backend: local
+  osgeo-capability: windows-msys2-native
+
+# This workflow intentionally selects the native Windows local-backend agent.
+# The MinGW-on-Wine Woodpecker job covers ABI/runtime behavior under Wine; this
+# row exists to match GitHub Actions' MSYS2 job on a real Windows kernel.
+# Exercise workflow changes on pull requests and run the matrix on master pushes.
+when:
+  - event: pull_request
+    branch: master
+    path:
+      include:
+        - .woodpecker/msys2-native-windows.yml
+        - ci/woodie/msys2_native_windows.sh
+      on_empty: false
+  - event: push
+    branch: master
+
+skip_clone: true
+
+steps:
+  build-regress:
+    image: bash
+    commands:
+      - CHERE_INVOKING=1 GIT_TERMINAL_PROMPT=0 bash -lc 'set -eu; git init .; git remote remove origin >/dev/null 2>&1 || true; git remote add origin "$CI_REPO_CLONE_URL"; git fetch --depth=1 origin "$CI_COMMIT_SHA" || git fetch --depth=50 origin "$CI_COMMIT_REF"; git checkout --detach "$CI_COMMIT_SHA"'
+      - bash ci/woodie/msys2_native_windows.sh
+
+matrix:
+  include:
+    - MSYS2_SYSTEM: mingw64
+    - MSYS2_SYSTEM: ucrt64
+    - MSYS2_SYSTEM: clang64
