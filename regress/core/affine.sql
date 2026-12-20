@@ -114,3 +114,7 @@ select 'ST_Affine_nan_z_x', lower(ST_AsEWKT(ST_Affine(ST_MakePoint(100, 200, 'Na
   1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0)));
 select 'ST_Affine_nan_z_y', lower(ST_AsEWKT(ST_Affine(ST_MakePoint(100, 200, 'NaN'),
   1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0)));
+
+-- Empty point scale factor / origin must not read uninitialized stack memory
+select 'ST_Scale_empty_factor', ST_AsEWKT(ST_Scale('POINT ZM (1 1 1 1)'::geometry, 'POINT ZM EMPTY'::geometry));
+select 'ST_Scale_empty_origin', ST_AsEWKT(ST_Scale('POINT Z (1 2 3)'::geometry, 'POINT Z (2 3 4)'::geometry, 'POINT Z EMPTY'::geometry));

@@ -316,3 +316,6 @@ SELECT '#6026', id
 
 DROP TABLE reproduce_6026;
 
+-- Empty M point distance_nd must return NULL rather than reading uninitialized stack
+SELECT 'distance_nd_empty_lhs', ('POINT M EMPTY'::geometry <<->> 'POINT M (0 0 0)'::geometry) IS NULL;
+SELECT 'distance_nd_empty_rhs', ('POINT M (0 0 0)'::geometry <<->> 'POINT M EMPTY'::geometry) IS NULL;

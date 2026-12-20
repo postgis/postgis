@@ -679,3 +679,9 @@ select 'locate_along_empty_mline', ST_AsText(ST_LocateAlong('MULTILINESTRING M E
 select 'locate_along_empty_line', ST_AsText(ST_LocateAlong('LINESTRING M EMPTY'::geometry, 1));
 select 'locate_between_empty_line', ST_AsText(ST_LocateBetween('LINESTRING M EMPTY'::geometry, 1, 1));
 select 'locate_between_empty_range', ST_AsText(ST_LocateBetween('MULTILINESTRING M EMPTY'::geometry, 1, 2));
+select 'locate_between_empty_point', ST_AsText(ST_LocateBetween('POINT M EMPTY'::geometry, -1e300, 1e300));
+select 'locate_between_empty_mpoint', ST_AsText(ST_LocateBetween('MULTIPOINT M (EMPTY)'::geometry, -1e300, 1e300));
+select 'locate_between_elev_empty_point', ST_AsText(ST_LocateBetweenElevations('POINT Z EMPTY'::geometry, -1e300, 1e300));
+select 'locate_between_elev_empty_mpoint', ST_AsText(ST_LocateBetweenElevations('MULTIPOINT Z (EMPTY)'::geometry, -1e300, 1e300));
+select 'line_locate_point_empty_point', ST_LineLocatePoint('LINESTRING(0 0, 10 0)'::geometry, 'POINT EMPTY'::geometry) IS NULL;
+select 'line_locate_point_empty_line', ST_LineLocatePoint('LINESTRING EMPTY'::geometry, 'POINT(5 0)'::geometry) IS NULL;

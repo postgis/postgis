@@ -70,3 +70,5 @@ ST_Rotate_nan_z|t
 ST_Translate_nan_zm|srid=2056;linestring(110 180 nan 7,130 220 450 8)
 ST_Affine_nan_z_x|point(nan 200 nan)
 ST_Affine_nan_z_y|point(100 nan nan)
+ERROR:  Scale factor geometry parameter must be a non-empty point
+ST_Scale_empty_origin|POINT(2 6 12)
