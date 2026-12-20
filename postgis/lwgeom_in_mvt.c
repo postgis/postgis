@@ -191,7 +191,6 @@ ST_FromMVT(PG_FUNCTION_ARGS)
 			double width, height;
 			bool valid;
 
-			PG_FREE_IF_COPY(gs_bounds, 1);
 			valid = lwbounds && !lwgeom_is_empty(lwbounds) &&
 				lwgeom_calculate_gbox(lwbounds, &gbox) == LW_SUCCESS;
 			if (valid)
@@ -205,6 +204,7 @@ ST_FromMVT(PG_FUNCTION_ARGS)
 			}
 			if (lwbounds)
 				lwgeom_free(lwbounds);
+			PG_FREE_IF_COPY(gs_bounds, 1);
 			if (!valid)
 				ereport(
 				    ERROR,
