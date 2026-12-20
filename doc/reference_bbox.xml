@@ -428,6 +428,11 @@ BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)
             <funcdef>box2d <function>ST_Extent</function></funcdef>
             <paramdef><type>geometry set</type> <parameter>geomfield</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>box3d <function>ST_Extent</function></funcdef>
+            <paramdef><type>geometry set</type> <parameter>geomfield</parameter></paramdef>
+            <paramdef><type>boolean</type> <parameter>keep_srid</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -448,10 +453,21 @@ BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)
         </note>
 
         <note>
-          <para>The returned <code>box2d</code> value carries the coordinate bounds.
-            To create a geometry with the SRID of the inputs, cast the box to
-            <type>geometry</type> and assign their SRID with <xref linkend="ST_SetSRID"/>.</para>
+          <para>The one-argument form returns a <code>box2d</code> with no SRID
+            and requires all nonempty input geometries to share the same SRID,
+            raising an error on mixed SRIDs.
+            The two-argument form returns a <xref linkend="box3d_type"/> with
+            double-precision X and Y bounds (Z set to 0): with
+            <parameter>keep_srid</parameter> = <literal>true</literal>, all
+            nonempty input geometries must share the same SRID, which is
+            preserved on the result; with <literal>false</literal>, the SRID is
+            stripped to unknown (0) and mixed SRIDs are accepted without
+            transforming coordinates.</para>
         </note>
+
+        <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added the
+          two-argument <function>ST_Extent</function>(geometry, keep_srid) form
+          returning <xref linkend="box3d_type"/>.</para>
 
         <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
         <para>&P_support;</para>
@@ -490,6 +506,11 @@ FROM points;]]></programlisting>
 ----------+-----------+---------------
  box2d    |         0 |          4326
 (1 row)</screen>
+        <para>Pass <literal>true</literal> to retain the SRID directly as a <type>box3d</type>.</para>
+<programlisting language="sql" role="example-test">SELECT ST_Extent(geom, true)::text
+FROM (VALUES (ST_Point(10, 20, 4326)),
+             (ST_Point(30, 40, 4326))) AS points(geom);</programlisting>
+<screen role="text-primary">SRID=4326;BOX3D(10 20 0,30 40 0)</screen>
       </refsection>
 
       <refsection>
@@ -514,6 +535,11 @@ FROM points;]]></programlisting>
             <funcdef>box3d <function>ST_3DExtent</function></funcdef>
             <paramdef><type>geometry set</type> <parameter>geomfield</parameter></paramdef>
           </funcprototype>
+          <funcprototype>
+            <funcdef>box3d <function>ST_3DExtent</function></funcdef>
+            <paramdef><type>geometry set</type> <parameter>geomfield</parameter></paramdef>
+            <paramdef><type>boolean</type> <parameter>keep_srid</parameter></paramdef>
+          </funcprototype>
         </funcsynopsis>
       </refsynopsisdiv>
 
@@ -526,10 +552,17 @@ FROM points;]]></programlisting>
         <para>The bounding box coordinates are in the spatial reference system of the input geometries.</para>
 
         <note>
-          <para>Use input geometries with the same SRID. The resulting
-            <xref linkend="box3d_type"/> retains that SRID when cast to
-            <type>geometry</type> or converted to text.</para>
+          <para>The one-argument form requires matching SRIDs (raising an error on
+            mixed SRIDs) and preserves that SRID on the returned
+            <xref linkend="box3d_type"/>. The two-argument form controls SRID
+            retention explicitly: <literal>true</literal> requires matching SRIDs
+            and keeps the SRID; <literal>false</literal> strips the SRID to
+            unknown (0) and accepts mixed SRIDs without transforming
+            coordinates.</para>
         </note>
+
+        <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added the
+          two-argument <function>ST_3DExtent</function>(geometry, keep_srid) form.</para>
 
         <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
         <para role="changed" conformance="2.0.0">Changed: 2.0.0 In prior versions this used to be called ST_Extent3D</para>
