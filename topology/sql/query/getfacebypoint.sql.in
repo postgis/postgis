@@ -40,6 +40,14 @@ DECLARE
   sideFaces BIGINT[];
 BEGIN
 
+  IF tol1 < 0 AND tol1 != -1 THEN
+    RAISE EXCEPTION 'Tolerance must be -1 or >=0';
+  END IF;
+
+  IF tol1 = -1 THEN
+    tol1 := topology._st_mintolerance(atopology, apoint);
+  END IF;
+
   -- Check if any edge intersects the query circle
   sql := format(
     $$

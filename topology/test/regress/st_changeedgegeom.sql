@@ -222,3 +222,14 @@ SELECT 'iso_sweep_univ.node', topology.ST_AddIsoNode('t_iso_sweep_univ', 0, 'POI
 SELECT 'iso_sweep_univ.ok', topology.ST_ChangeEdgeGeom('t_iso_sweep_univ', 1, 'LINESTRING(0 0, 20 0, 50 10, 80 0, 100 0)');
 SELECT 'iso_sweep_univ.valid', count(*) FROM topology.ValidateTopology('t_iso_sweep_univ');
 SELECT NULL FROM topology.DropTopology('t_iso_sweep_univ');
+
+-- Topology precision endpoint snapping (#785)
+SELECT NULL FROM topology.CreateTopology('t785_chg', 0, 0.5);
+SELECT 't785.chg.n1', topology.ST_AddIsoNode('t785_chg', 0, 'POINT(0 0)');
+SELECT 't785.chg.n2', topology.ST_AddIsoNode('t785_chg', 0, 'POINT(10 0)');
+SELECT 't785.chg.e1', topology.ST_AddIsoEdge('t785_chg', 1, 2, 'LINESTRING(0 0, 10 0)');
+SELECT 't785.chg.ok', topology.ST_ChangeEdgeGeom('t785_chg', 1, 'LINESTRING(0.1 -0.1, 5 2, 9.8 0.2)');
+SELECT 't785.chg.geom', ST_AsText(geom) FROM t785_chg.edge WHERE edge_id = 1;
+SELECT 't785.chg.fail', topology.ST_ChangeEdgeGeom('t785_chg', 1, 'LINESTRING(0.6 0, 5 2, 10 0)');
+SELECT 't785.chg.valid', count(*) FROM topology.ValidateTopology('t785_chg');
+SELECT NULL FROM topology.DropTopology('t785_chg');

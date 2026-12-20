@@ -202,3 +202,11 @@ F49|POLYGON((38 40,38 43,41 43,41 40,38 40))
 F50|POLYGON((35 25,35 45,63 45,63 25,35 25))
 F51|POLYGON((9 14,9 22,21 22,21 14,9 14))
 Topology 'city_data' dropped
+t
+1
+2
+t785.nf.e1|1
+t785.nf.e2|2
+ERROR:  SQL/MM Spatial exception - end node not geometry end point.
+t785.nf.valid|0
+Topology 't785_newfaces' dropped

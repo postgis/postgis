@@ -75,3 +75,19 @@ SELECT topology.ST_AddIsoEdge('tt',
 -- on different faces (TODO req. nodes contained in face)
 
 SELECT topology.DropTopology('tt');
+
+-- Topology precision endpoint snapping (#785)
+SELECT topology.CreateTopology('t785_isoedge', 0, 0.5) > 0;
+SELECT topology.ST_AddIsoNode('t785_isoedge', 0, 'POINT(0 0)');
+SELECT topology.ST_AddIsoNode('t785_isoedge', 0, 'POINT(10 0)');
+SELECT topology.ST_AddIsoNode('t785_isoedge', 0, 'POINT(20 0)');
+SELECT topology.ST_AddIsoNode('t785_isoedge', 0, 'POINT(20 10)');
+-- Endpoints within precision (0.5) snap onto registered nodes without moving nodes
+SELECT 't785.iso.ok', topology.ST_AddIsoEdge('t785_isoedge', 1, 2, 'LINESTRING(0.1 -0.1, 0 0, 9.8 0.2)');
+SELECT 't785.iso.geom', ST_AsText(geom) FROM t785_isoedge.edge WHERE edge_id = 1;
+-- Beyond precision fails
+SELECT 't785.iso.fail', topology.ST_AddIsoEdge('t785_isoedge', 3, 4, 'LINESTRING(20.6 0, 20 10)');
+-- Snapping an endpoint into a self-intersection must be rejected
+SELECT 't785.iso.nonsimple', topology.ST_AddIsoEdge('t785_isoedge', 3, 4, 'LINESTRING(20.1 0, 20 5, 20 0, 20 10)');
+SELECT 't785.iso.valid', count(*) FROM topology.ValidateTopology('t785_isoedge');
+SELECT topology.DropTopology('t785_isoedge');

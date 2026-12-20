@@ -31,3 +31,14 @@ ERROR:  Closed edges would not be isolated, try ST_AddEdgeNewFaces
 ERROR:  SQL/MM Spatial exception - not isolated node
 ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 2 at or near POINT(10 3.33333333333333)
 Topology 'tt' dropped
+t
+1
+2
+3
+4
+t785.iso.ok|1
+t785.iso.geom|LINESTRING(0 0,10 0)
+ERROR:  SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  SQL/MM Spatial exception - curve not simple
+t785.iso.valid|0
+Topology 't785_isoedge' dropped

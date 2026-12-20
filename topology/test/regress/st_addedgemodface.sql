@@ -673,3 +673,27 @@ ROLLBACK;
 
 DROP TABLE newedge;
 SELECT topology.DropTopology('city_data');
+
+-- Topology precision endpoint snapping (#785)
+SELECT topology.CreateTopology('t785_modface', 0, 0.5) > 0;
+SELECT topology.ST_AddIsoNode('t785_modface', 0, 'POINT(0 0)');
+SELECT topology.ST_AddIsoNode('t785_modface', 0, 'POINT(10 0)');
+SELECT topology.ST_AddIsoNode('t785_modface', 0, 'POINT(10 10)');
+SELECT topology.ST_AddIsoNode('t785_modface', 0, 'POINT(0 10)');
+SELECT 't785.mod.e1', topology.ST_AddEdgeModFace('t785_modface', 1, 2, 'LINESTRING(0.1 -0.1, 9.9 0.1)');
+SELECT 't785.mod.e2', topology.ST_AddEdgeModFace('t785_modface', 2, 3, 'LINESTRING(10.1 0.1, 10.1 9.9)');
+SELECT 't785.mod.e3', topology.ST_AddEdgeModFace('t785_modface', 3, 4, 'LINESTRING(9.9 10.1, -0.1 9.9)');
+SELECT 't785.mod.e4', topology.ST_AddEdgeModFace('t785_modface', 4, 1, 'LINESTRING(0.1 10.1, -0.1 -0.1)');
+SELECT 't785.mod.fail', topology.ST_AddEdgeModFace('t785_modface', 1, 3, 'LINESTRING(0.6 0, 10 10)');
+SELECT 't785.mod.faces', count(*) FROM t785_modface.face WHERE face_id > 0;
+SELECT 't785.mod.valid', count(*) FROM topology.ValidateTopology('t785_modface');
+SELECT topology.DropTopology('t785_modface');
+
+-- 3D topology preserves edge Z while snapping endpoint XY (#785)
+SELECT topology.CreateTopology('t785_modface_z', 0, 0.5, true) > 0;
+SELECT topology.ST_AddIsoNode('t785_modface_z', 0, 'POINT Z(0 0 10)');
+SELECT topology.ST_AddIsoNode('t785_modface_z', 0, 'POINT Z(10 0 20)');
+SELECT 't785.modz.e1', topology.ST_AddEdgeModFace('t785_modface_z', 1, 2, 'LINESTRING Z(0.1 0 15, 9.9 0 25)');
+SELECT 't785.modz.geom', ST_AsEWKT(geom) FROM t785_modface_z.edge WHERE edge_id = 1;
+SELECT 't785.modz.valid', count(*) FROM topology.ValidateTopology('t785_modface_z');
+SELECT topology.DropTopology('t785_modface_z');

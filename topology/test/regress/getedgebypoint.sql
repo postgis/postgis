@@ -57,3 +57,14 @@ SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 0.5) = 0;
 SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 1.5) = 3000000001;
 SELECT topology.GetEdgeByPoint('many_edge_large', 'POINT(0 0)', 3.5);
 SELECT topology.DropTopology('many_edge_large');
+
+-- #785: tolerance -1 honors topology precision
+SELECT topology.CreateTopology('t785_edge_prec', 0, 0.5) > 0;
+SELECT topology.ST_AddIsoNode('t785_edge_prec', 0, 'POINT(1 -1)') = 1;
+SELECT topology.ST_AddIsoNode('t785_edge_prec', 0, 'POINT(1 1)') = 2;
+SELECT topology.ST_AddIsoEdge('t785_edge_prec', 1, 2, 'LINESTRING(1 -1, 1 1)') = 1;
+SELECT topology.GetEdgeByPoint('t785_edge_prec', 'POINT(0.6 0)', -1) = 1;
+SELECT topology.GetEdgeByPoint('t785_edge_prec', 'POINT(0.4 0)', -1) = 0;
+SELECT topology.GetEdgeByPoint('t785_edge_prec', 'POINT(0.6 0)', 0) = 0;
+SELECT topology.GetEdgeByPoint('t785_edge_prec', 'POINT(0.6 0)', -2);
+SELECT topology.DropTopology('t785_edge_prec');

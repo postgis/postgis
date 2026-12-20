@@ -505,3 +505,13 @@ SELECT 'F'||face_id, st_astext(mbr) FROM city_data.face ORDER BY face_id;
 
 DROP TABLE newedge;
 SELECT topology.DropTopology('city_data');
+
+-- Topology precision endpoint snapping (#785)
+SELECT topology.CreateTopology('t785_newfaces', 0, 0.5) > 0;
+SELECT topology.ST_AddIsoNode('t785_newfaces', 0, 'POINT(0 0)');
+SELECT topology.ST_AddIsoNode('t785_newfaces', 0, 'POINT(10 0)');
+SELECT 't785.nf.e1', topology.ST_AddEdgeNewFaces('t785_newfaces', 1, 2, 'LINESTRING(0.1 -0.1, 0 10, 10 10, 10.1 0.1)');
+SELECT 't785.nf.e2', topology.ST_AddEdgeNewFaces('t785_newfaces', 2, 1, 'LINESTRING(9.8 -0.2, -0.1 0.1)');
+SELECT 't785.nf.fail', topology.ST_AddEdgeNewFaces('t785_newfaces', 1, 2, 'LINESTRING(0 0, 5 5, 10.6 0)');
+SELECT 't785.nf.valid', count(*) FROM topology.ValidateTopology('t785_newfaces');
+SELECT topology.DropTopology('t785_newfaces');

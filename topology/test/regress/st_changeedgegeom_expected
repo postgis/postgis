@@ -49,3 +49,10 @@ ERROR:  Edge motion collision at POINT(50 5)
 iso_sweep_univ.node|3
 iso_sweep_univ.ok|Edge 1 changed
 iso_sweep_univ.valid|0
+t785.chg.n1|1
+t785.chg.n2|2
+t785.chg.e1|1
+t785.chg.ok|Edge 1 changed
+t785.chg.geom|LINESTRING(0 0,5 2,10 0)
+ERROR:  SQL/MM Spatial exception - start node not geometry start point.
+t785.chg.valid|0

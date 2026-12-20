@@ -75,3 +75,12 @@ END;
 $$ LANGUAGE 'plpgsql';
 
 SELECT NULL FROM topology.DropTopology('topo');
+
+-- #785: tolerance -1 honors topology precision
+SELECT NULL FROM topology.CreateTopology('t785_face_prec', 0, 0.5);
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t785_face_prec', 'POLYGON((1 0, 1 2, 3 2, 3 0, 1 0))');
+SELECT 't785_face.in', topology.GetFaceByPoint('t785_face_prec', 'POINT(0.6 1)', -1) = 1;
+SELECT 't785_face.out', topology.GetFaceByPoint('t785_face_prec', 'POINT(0.4 1)', -1) = 0;
+SELECT 't785_face.zero', topology.GetFaceByPoint('t785_face_prec', 'POINT(0.6 1)', 0) = 0;
+SELECT 't785_face.neg', topology.GetFaceByPoint('t785_face_prec', 'POINT(0.6 1)', -2);
+SELECT NULL FROM topology.DropTopology('t785_face_prec');

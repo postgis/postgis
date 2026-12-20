@@ -34,3 +34,12 @@ t
 t
 ERROR:  Two or more edges found
 Topology 'many_edge_large' dropped
+t
+t
+t
+t
+t
+t
+t
+ERROR:  Tolerance must be -1 or >=0
+Topology 't785_edge_prec' dropped
