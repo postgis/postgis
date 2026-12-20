@@ -2292,9 +2292,52 @@ a topology-related object and returns a topology.layer record.</para>
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="FindTopology"/></para>
+                <para><xref linkend="FindLayers"/>, <xref linkend="FindTopology"/></para>
 			</refsection>
 		</refentry>
+
+        <refentry xml:id="FindLayers">
+            <refnamediv>
+                <refname>FindLayers</refname>
+
+                <refpurpose>Returns all topology.layer records registered for a table or partition tree.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>SETOF topology.layer <function>FindLayers</function></funcdef>
+                        <paramdef><type>regclass</type> <parameter>layer_table</parameter></paramdef>
+                        <paramdef><type>name</type> <parameter>feature_column</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+
+                <para>Returns all <varname>topology.layer</varname> records registered for
+<parameter>feature_column</parameter> on <parameter>layer_table</parameter> or any table in its
+declarative partition tree (<function>pg_partition_tree</function>), ordered by
+<varname>topology_id</varname> and <varname>layer_id</varname>.</para>
+
+                <para>Unlike <xref linkend="FindLayer"/>, this supports partitioned feature tables whose leaf
+partitions belong to separate topologies.</para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+<programlisting>SELECT topology_id, layer_id, table_name
+FROM topology.FindLayers('public.parcels'::regclass, 'tg');</programlisting>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="FindLayer"/>, <xref linkend="Topology_Partitioning"/></para>
+            </refsection>
+        </refentry>
 
 		<refentry xml:id="TotalTopologySize">
 			<refnamediv>
@@ -2522,6 +2565,96 @@ makes statistics that include the first batch available to the next
 </para>
 
 	</section>
+
+    <section xml:id="Topology_Partitioning" xreflabel="partitioning feature tables across multiple topologies">
+        <title>Partitioning Feature Tables Across Multiple Topologies</title>
+        <para>
+Large national or regional coverages are often built as spatially disconnected
+topologies—each in its own topology schema—to keep primitive table sizes,
+index depth, and writer locks isolated. You can query and manage these shards
+through a single declarative PostgreSQL partitioned feature table by creating
+and registering each leaf table with <xref linkend="AddTopoGeometryColumn"/>
+against its shard topology before attaching it to the partitioned parent:
+        </para>
+<programlisting>CREATE TABLE public.parcels (
+  shard integer NOT NULL,
+  fid bigint NOT NULL,
+  tg topology.TopoGeometry,
+  PRIMARY KEY (shard, fid)
+) PARTITION BY LIST (shard);
+
+CREATE TABLE public.parcels_01 (
+  shard integer NOT NULL CHECK (shard = 1),
+  fid bigint NOT NULL
+);
+
+SELECT topology.AddTopoGeometryColumn('region_01', 'public.parcels_01'::regclass, 'tg', 'POLYGON');
+-- assuming region_01 and region_02 topologies already exist
+ALTER TABLE public.parcels ATTACH PARTITION public.parcels_01 FOR VALUES IN (1);</programlisting>
+        <para>
+Operations that inspect each <xref linkend="topogeometry"/> value's
+<varname>topology_id</varname>—such as casting to <type>geometry</type>,
+<xref linkend="TG_Envelope"/>, <xref linkend="FindLayer"/> (<type>TopoGeometry</type>),
+<xref linkend="TG_ST_Extent"/>, and <type>geometry</type> functions or predicates over
+<literal>tg::geometry</literal> (such as <literal>ST_Union(tg::geometry)</literal>)—work
+transparently across the parent table. Bounding-box predicates on
+<type>TopoGeometry</type> (<literal>&amp;&amp;</literal> and
+<xref linkend="TG_Overlaps"/>) also compare values across different topologies
+using raw bounds without reprojection. Operations that combine or compare
+<type>TopoGeometry</type> primitive structures directly (such as
+<literal>topology.ST_Union(tg)</literal>, <xref linkend="TG_Intersects"/>,
+<xref linkend="TG_InteriorsIntersect"/>, <xref linkend="TG_ST_Covers"/>, and
+<xref linkend="TG_Equals"/>) require inputs from the same topology. Cross-shard
+spatial queries and aggregations over <literal>tg::geometry</literal>,
+<xref linkend="TG_ST_Extent"/>, or cross-topology <literal>&amp;&amp;</literal> /
+<xref linkend="TG_Overlaps"/> also require all shards to share a common SRID (or
+be transformed with <xref linkend="ST_Transform"/> after casting to
+<type>geometry</type>): geometry predicates such as
+<xref linkend="ST_Intersects"/> reject mismatched SRIDs, while
+<xref linkend="TG_ST_Extent"/> and <literal>&amp;&amp;</literal> /
+<xref linkend="TG_Overlaps"/> combine or compare raw shard bounds without
+reprojection. Cross-shard <literal>ST_Union(tg::geometry)</literal> also requires
+nonempty shards to have matching coordinate dimensions (for example, mixing 2D
+and 3D topologies raises a mixed-dimension error unless normalized with
+<xref linkend="ST_Force2D"/>). Use <xref linkend="FindLayers"/> to discover all
+shard layers under the partitioned parent (whereas <xref linkend="FindLayer"/> by
+table name inspects only the single relation and returns <literal>NULL</literal>
+for an unregistered parent), and include the partition key when querying to enable
+PostgreSQL partition pruning.
+        </para>
+        <para>
+When accessing primitive or relation tables (<varname>node</varname>,
+<varname>edge_data</varname>, <varname>face</varname>, <varname>relation</varname>)
+across shards, build a <literal>UNION ALL</literal> view that tags each row with
+its shard's <varname>topology.topology.id</varname> as <varname>topology_id</varname>
+so composite identities—<literal>(topology_id, node_id)</literal>,
+<literal>(topology_id, edge_id)</literal>, <literal>(topology_id, face_id)</literal>,
+and <literal>(topology_id, layer_id, topogeo_id, element_id, element_type)</literal>
+for <varname>relation</varname>—remain unique without renumbering sequences.
+Resolve each row's topology through <literal>f.tableoid</literal> and its current
+schema namespace so <xref linkend="RenameTopology"/> updates stay accurate even
+if an old topology name is later reused:
+        </para>
+<programlisting>CREATE VIEW public.all_faces AS
+SELECT t.id AS topology_id, t.name AS topology_name, f.face_id, f.mbr
+FROM region_01.face f
+JOIN pg_catalog.pg_class c ON c.oid = f.tableoid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+JOIN topology.topology t ON t.name = n.nspname
+WHERE f.face_id &gt; 0
+UNION ALL
+SELECT t.id AS topology_id, t.name AS topology_name, f.face_id, f.mbr
+FROM region_02.face f
+JOIN pg_catalog.pg_class c ON c.oid = f.tableoid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+JOIN topology.topology t ON t.name = n.nspname
+WHERE f.face_id &gt; 0;</programlisting>
+        <para>
+Before calling <xref linkend="DropTopoGeometryColumn"/> on a leaf shard, run
+<command>ALTER TABLE ... DETACH PARTITION</command> first because PostgreSQL
+forbids dropping an inherited column while the partition remains attached.
+        </para>
+    </section>
 
 	<section xml:id="Topology_Constructors">
     <title>Topology Constructors</title><info>
