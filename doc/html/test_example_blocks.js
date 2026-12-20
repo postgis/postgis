@@ -433,6 +433,37 @@ async function main() {
   assert.strictEqual(outputButton.textContent, 'Показать текст');
   assert.strictEqual(outputButton.attributes['aria-label'], 'Показать текстовый вывод');
 
+  const figure = {
+    classList: {
+      contains(name) { return outputState.has(name); },
+      toggle: outputBlock.classList.toggle
+    },
+    getAttribute(name) {
+      return {
+        'data-postgis-show-figure-label': 'Паказаць малюнак',
+        'data-postgis-hide-figure-label': 'Схаваць малюнак'
+      }[name];
+    }
+  };
+  const figureButton = {
+    closest(selector) {
+      if (selector === '.postgis-geometry-toggle') return this;
+      if (selector === '.postgis-geometry-figure') return figure;
+    },
+    attributes: {},
+    setAttribute: outputButton.setAttribute
+  };
+  for (const [label, expanded] of [['Паказаць малюнак', 'false'], ['Схаваць малюнак', 'true']]) {
+    listeners.click({ target: figureButton });
+    assert.strictEqual(figureButton.textContent, label);
+    assert.strictEqual(figureButton.attributes.title, label);
+    assert.strictEqual(figureButton.attributes['aria-label'], label);
+    assert.strictEqual(figureButton.attributes['aria-expanded'], expanded);
+  }
+  delete figure.getAttribute;
+  listeners.click({ target: figureButton });
+  assert.strictEqual(figureButton.textContent, 'Show figure');
+
   const readableOutput = makePre('POINT(1 2)');
   const nativeOutput = makePre('0101000000000000000000F03F0000000000000040');
   readableOutput.hidden = false;

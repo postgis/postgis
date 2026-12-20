@@ -41909,52 +41909,122 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Code"
-msgstr ""
+msgstr "Kod"
 
 #. Tag: para
 #, no-c-format
 msgid "Output"
-msgstr ""
+msgstr "Wynik"
+
+#. Tag: para
+#, no-c-format
+msgid "Rows"
+msgstr "Liczba wierszy"
 
 #. Tag: para
 #, no-c-format
 msgid "Figure"
-msgstr ""
+msgstr "Rysunek"
+
+#. Tag: para
+#, no-c-format
+msgid "Show figure"
+msgstr "Pokaż rysunek"
+
+#. Tag: para
+#, no-c-format
+msgid "Hide figure"
+msgstr "Ukryj rysunek"
 
 #. Tag: para
 #, no-c-format
 msgid "Copy"
-msgstr ""
+msgstr "Kopiuj"
 
 #. Tag: para
 #, no-c-format
 msgid "Copied"
-msgstr ""
+msgstr "Skopiowano"
 
 #. Tag: para
 #, no-c-format
 msgid "Failed"
-msgstr ""
+msgstr "Nie udało się"
 
 #. Tag: para
 #, no-c-format
 msgid "Show text"
-msgstr ""
+msgstr "Pokaż tekst"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide text"
-msgstr ""
+msgstr "Ukryj tekst"
 
 #. Tag: para
 #, no-c-format
 msgid "Show output text"
-msgstr ""
+msgstr "Pokaż tekst wyniku"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide output text"
-msgstr ""
+msgstr "Ukryj tekst wyniku"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as WKT or EWKT"
+msgstr "w formacie WKT lub EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as HEXEWKB"
+msgstr "w formacie HEXEWKB"
+
+#. Tag: para
+#, no-c-format
+msgid "Output format"
+msgstr "Format wyniku"
+
+#. Tag: para
+#, no-c-format
+msgid "WKT / EWKT"
+msgstr "WKT / EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "HEXEWKB, as psql prints it"
+msgstr "HEXEWKB w zapisie psql"
+
+#. Tag: para
+#, no-c-format
+msgid "Language"
+msgstr "Język"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this page"
+msgstr "Przetłumacz tę stronę"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this section"
+msgstr "Przetłumacz tę sekcję"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate the manual"
+msgstr "Przetłumacz podręcznik"
+
+#. Tag: para
+#, no-c-format
+msgid "Edit on Gitea"
+msgstr "Edytuj w Gitea"
+
+#. Tag: para
+#, no-c-format
+msgid "View source"
+msgstr "Wyświetl źródło"
 
 #. Tag: para
 #, no-c-format

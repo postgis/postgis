@@ -1447,10 +1447,7 @@
       var toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'postgis-geometry-toggle';
-      toggle.textContent = 'Hide figure';
-      toggle.setAttribute('aria-label', 'Hide figure');
-      toggle.setAttribute('title', 'Hide figure');
-      toggle.setAttribute('aria-expanded', 'true');
+      setFigureCollapsed(figure, toggle, false);
       if (!object.id) object.id = visualId + '-figure';
       toggle.setAttribute('aria-controls', object.id);
       figure.querySelector('.postgis-example-header').appendChild(toggle);
@@ -1462,16 +1459,19 @@
     }
   }
 
+  function setFigureCollapsed(figure, button, collapsed) {
+    figure.classList.toggle('postgis-geometry-collapsed', collapsed);
+    setButtonState(button, collapsed
+      ? blockLabel(figure, 'data-postgis-show-figure-label', 'Show figure')
+      : blockLabel(figure, 'data-postgis-hide-figure-label', 'Hide figure'));
+    button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+
   function handleFigureToggle(event) {
     var button = event.target.closest && event.target.closest('.postgis-geometry-toggle');
     if (!button) return false;
     var figure = button.closest('.postgis-geometry-figure');
-    var collapsed = !figure.classList.contains('postgis-geometry-collapsed');
-    figure.classList.toggle('postgis-geometry-collapsed', collapsed);
-    button.textContent = collapsed ? 'Show figure' : 'Hide figure';
-    button.setAttribute('aria-label', collapsed ? 'Show figure' : 'Hide figure');
-    button.setAttribute('title', collapsed ? 'Show figure' : 'Hide figure');
-    button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    setFigureCollapsed(figure, button, !figure.classList.contains('postgis-geometry-collapsed'));
     return true;
   }
 

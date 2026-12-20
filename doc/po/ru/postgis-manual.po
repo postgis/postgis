@@ -41752,52 +41752,122 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Code"
-msgstr ""
+msgstr "Код"
 
 #. Tag: para
 #, no-c-format
 msgid "Output"
-msgstr ""
+msgstr "Результат"
+
+#. Tag: para
+#, no-c-format
+msgid "Rows"
+msgstr "Строк"
 
 #. Tag: para
 #, no-c-format
 msgid "Figure"
-msgstr ""
+msgstr "Рисунок"
+
+#. Tag: para
+#, no-c-format
+msgid "Show figure"
+msgstr "Показать рисунок"
+
+#. Tag: para
+#, no-c-format
+msgid "Hide figure"
+msgstr "Скрыть рисунок"
 
 #. Tag: para
 #, no-c-format
 msgid "Copy"
-msgstr ""
+msgstr "Копировать"
 
 #. Tag: para
 #, no-c-format
 msgid "Copied"
-msgstr ""
+msgstr "Скопировано"
 
 #. Tag: para
 #, no-c-format
 msgid "Failed"
-msgstr ""
+msgstr "Не удалось"
 
 #. Tag: para
 #, no-c-format
 msgid "Show text"
-msgstr ""
+msgstr "Показать текст"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide text"
-msgstr ""
+msgstr "Скрыть текст"
 
 #. Tag: para
 #, no-c-format
 msgid "Show output text"
-msgstr ""
+msgstr "Показать текст результата"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide output text"
-msgstr ""
+msgstr "Скрыть текст результата"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as WKT or EWKT"
+msgstr "в формате WKT или EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as HEXEWKB"
+msgstr "в формате HEXEWKB"
+
+#. Tag: para
+#, no-c-format
+msgid "Output format"
+msgstr "Формат результата"
+
+#. Tag: para
+#, no-c-format
+msgid "WKT / EWKT"
+msgstr "WKT / EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "HEXEWKB, as psql prints it"
+msgstr "HEXEWKB, как в psql"
+
+#. Tag: para
+#, no-c-format
+msgid "Language"
+msgstr "Язык"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this page"
+msgstr "Перевести эту страницу"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this section"
+msgstr "Перевести этот раздел"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate the manual"
+msgstr "Перевести руководство"
+
+#. Tag: para
+#, no-c-format
+msgid "Edit on Gitea"
+msgstr "Редактировать в Gitea"
+
+#. Tag: para
+#, no-c-format
+msgid "View source"
+msgstr "Посмотреть исходный текст"
 
 #. Tag: para
 #, no-c-format

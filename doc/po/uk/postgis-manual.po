@@ -49877,52 +49877,122 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Code"
-msgstr ""
+msgstr "Код"
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "Вивід растрових зображень"
+msgstr "Результат"
+
+#. Tag: para
+#, no-c-format
+msgid "Rows"
+msgstr "Кількість рядків"
 
 #. Tag: para
 #, no-c-format
 msgid "Figure"
-msgstr ""
+msgstr "Рисунок"
+
+#. Tag: para
+#, no-c-format
+msgid "Show figure"
+msgstr "Показати рисунок"
+
+#. Tag: para
+#, no-c-format
+msgid "Hide figure"
+msgstr "Приховати рисунок"
 
 #. Tag: para
 #, no-c-format
 msgid "Copy"
-msgstr ""
+msgstr "Скопіювати"
 
 #. Tag: para
 #, no-c-format
 msgid "Copied"
-msgstr ""
+msgstr "Скопійовано"
 
 #. Tag: para
 #, no-c-format
 msgid "Failed"
-msgstr ""
+msgstr "Не вдалося"
 
 #. Tag: para
 #, no-c-format
 msgid "Show text"
-msgstr ""
+msgstr "Показати текст"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide text"
-msgstr ""
+msgstr "Приховати текст"
 
 #. Tag: para
 #, no-c-format
 msgid "Show output text"
-msgstr ""
+msgstr "Показати текст результату"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide output text"
-msgstr ""
+msgstr "Приховати текст результату"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as WKT or EWKT"
+msgstr "у форматі WKT або EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "shown as HEXEWKB"
+msgstr "у форматі HEXEWKB"
+
+#. Tag: para
+#, no-c-format
+msgid "Output format"
+msgstr "Формат результату"
+
+#. Tag: para
+#, no-c-format
+msgid "WKT / EWKT"
+msgstr "WKT / EWKT"
+
+#. Tag: para
+#, no-c-format
+msgid "HEXEWKB, as psql prints it"
+msgstr "HEXEWKB, як у psql"
+
+#. Tag: para
+#, no-c-format
+msgid "Language"
+msgstr "Мова"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this page"
+msgstr "Перекласти цю сторінку"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this section"
+msgstr "Перекласти цей розділ"
+
+#. Tag: para
+#, no-c-format
+msgid "Translate the manual"
+msgstr "Перекласти посібник"
+
+#. Tag: para
+#, no-c-format
+msgid "Edit on Gitea"
+msgstr "Редагувати в Gitea"
+
+#. Tag: para
+#, no-c-format
+msgid "View source"
+msgstr "Переглянути вихідний текст"
 
 #. Tag: para
 #, no-c-format
