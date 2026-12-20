@@ -528,6 +528,10 @@ struct _rti_iterator_arg_t {
 	bool previous_window_interior;
 
 	uint8_t *dynamic_nodata_pixels;
+	double *single_values;
+	bool *single_nodatas;
+	double **single_value_rows;
+	bool **single_nodata_rows;
 	rt_iterator_arg arg;
 };
 
@@ -563,6 +567,10 @@ _rti_iterator_arg_init()
 	_param->empty.values = NULL;
 	_param->empty.nodata = NULL;
 	_param->dynamic_nodata_pixels = NULL;
+	_param->single_values = NULL;
+	_param->single_nodatas = NULL;
+	_param->single_value_rows = NULL;
+	_param->single_nodata_rows = NULL;
 
 	_param->cells = NULL;
 	_param->ncell = 0;
@@ -635,6 +643,14 @@ _rti_iterator_arg_destroy(_rti_iterator_arg _param)
 
 	if (_param->dynamic_nodata_pixels)
 		rtdealloc(_param->dynamic_nodata_pixels);
+	if (_param->single_values)
+		rtdealloc(_param->single_values);
+	if (_param->single_nodatas)
+		rtdealloc(_param->single_nodatas);
+	if (_param->single_value_rows)
+		rtdealloc(_param->single_value_rows);
+	if (_param->single_nodata_rows)
+		rtdealloc(_param->single_nodata_rows);
 
 	if (_param->arg != NULL)
 	{
@@ -1389,6 +1405,460 @@ _rti_read_mask_window(_rti_iterator_arg param, rt_mask mask, int x, int y)
 	return true;
 }
 
+static bool
+_rti_prepare_grid(const char *caller,
+		  rt_iterator itrset,
+		  uint16_t itrcount,
+		  rt_extenttype extenttype,
+		  rt_raster customextent,
+		  uint16_t distancex,
+		  uint16_t distancey,
+		  rt_mask mask,
+		  _rti_iterator_arg *param_out,
+		  rt_raster *rtnrast_out,
+		  size_t *output_pixel_count_out)
+{
+	_rti_iterator_arg _param = NULL;
+	rt_raster rtnrast = NULL;
+	rt_raster rast = NULL;
+	int allnull = 0;
+	int allempty = 0;
+	bool aligned = false;
+	double offset[4] = {0.};
+	int i = 0;
+	bool success;
+	int _width = 0;
+	int _height = 0;
+	size_t output_pixel_count = 0;
+
+	*param_out = NULL;
+	*rtnrast_out = NULL;
+	*output_pixel_count_out = 0;
+
+	/* check that custom extent is provided if extenttype = ET_CUSTOM */
+	if (extenttype == ET_CUSTOM && rt_raster_is_empty(customextent))
+	{
+		rterror_func(caller, "Custom extent cannot be empty if extent type is ET_CUSTOM");
+		return false;
+	}
+
+	/* initialize _param */
+	if ((_param = _rti_iterator_arg_init()) == NULL)
+	{
+		rterror_func(caller, "Could not initialize internal variables");
+		return false;
+	}
+
+	/* fill _param */
+	if (!_rti_iterator_arg_populate(_param, itrset, itrcount, distancex, distancey, mask, &allnull, &allempty))
+	{
+		rterror_func(caller, "Could not populate for internal variables");
+		_rti_iterator_arg_destroy(_param);
+		return false;
+	}
+
+	/* shortcut if all null, return NULL */
+	if (allnull == itrcount)
+	{
+		RASTER_DEBUG(3, "all rasters are NULL, returning NULL");
+
+		_rti_iterator_arg_destroy(_param);
+
+		return true;
+	}
+	/* shortcut if all empty, return empty raster */
+	else if (allempty == itrcount)
+	{
+		RASTER_DEBUG(3, "all rasters are empty, returning empty raster");
+
+		_rti_iterator_arg_destroy(_param);
+
+		rtnrast = rt_raster_new(0, 0);
+		if (rtnrast == NULL)
+		{
+			rterror_func(caller, "Could not create empty raster");
+			return false;
+		}
+		rt_raster_set_scale(rtnrast, 0, 0);
+
+		*rtnrast_out = rtnrast;
+		return true;
+	}
+
+	/* check that all rasters are aligned */
+	RASTER_DEBUG(3, "checking alignment of all rasters");
+	rast = NULL;
+
+	/* find raster to use as reference */
+	/* use custom if provided */
+	if (extenttype == ET_CUSTOM)
+	{
+		RASTER_DEBUG(4, "using custom extent as reference raster");
+		rast = customextent;
+	}
+	/* use first valid one in _param->raster */
+	else
+	{
+		for (i = 0; i < itrcount; i++)
+		{
+			if (!_param->isempty[i])
+			{
+				RASTER_DEBUGF(4, "using raster at index %d as reference raster", i);
+				rast = _param->raster[i];
+				break;
+			}
+		}
+	}
+
+	/* no rasters found, SHOULD NEVER BE HERE! */
+	if (rast == NULL)
+	{
+		rterror_func(caller, "Could not find reference raster to use for alignment tests");
+
+		_rti_iterator_arg_destroy(_param);
+
+		return false;
+	}
+
+	do
+	{
+		aligned = true;
+
+		/* check custom first if set. also skip if rasters are the same */
+		if (extenttype == ET_CUSTOM && rast != customextent)
+		{
+			aligned = rt_raster_same_alignment(rast, customextent, NULL);
+			RASTER_DEBUGF(5, "custom extent alignment: %d", aligned);
+			if (!aligned)
+				break;
+		}
+
+		for (i = 0; i < itrcount; i++)
+		{
+			/* skip NULL rasters and if rasters are the same */
+			if (_param->isempty[i] || rast == _param->raster[i])
+				continue;
+
+			aligned = rt_raster_same_alignment(rast, _param->raster[i], NULL);
+			RASTER_DEBUGF(5, "raster at index %d alignment: %d", i, aligned);
+
+			/* abort checking since a raster isn't aligned */
+			if (!aligned)
+				break;
+		}
+	} while (0);
+
+	/* not aligned, error */
+	if (!aligned)
+	{
+		rterror_func(
+		    caller,
+		    "The set of rasters provided (custom extent included, if appropriate) do not have the same alignment");
+
+		_rti_iterator_arg_destroy(_param);
+
+		return false;
+	}
+
+	/* use extenttype to build output raster (no bands though) */
+	i = -1;
+	switch (extenttype)
+	{
+	case ET_INTERSECTION:
+	case ET_UNION:
+		/* make copy of first "real" raster */
+		rtnrast = rtalloc(sizeof(struct rt_raster_t));
+		if (rtnrast == NULL)
+		{
+			rterror_func(caller, "Could not allocate memory for output raster");
+
+			_rti_iterator_arg_destroy(_param);
+
+			return false;
+		}
+
+		for (i = 0; i < itrcount; i++)
+		{
+			if (!_param->isempty[i])
+			{
+				memcpy(rtnrast, _param->raster[i], sizeof(struct rt_raster_t));
+				break;
+			}
+		}
+		rtnrast->numBands = 0;
+		rtnrast->bands = NULL;
+
+		/* get extent of output raster */
+		rast = NULL;
+		for (i = i + 1; i < itrcount; i++)
+		{
+			if (_param->isempty[i])
+				continue;
+
+			success = rt_raster_from_two_rasters(rtnrast, _param->raster[i], extenttype, &rast, NULL);
+			rtdealloc(rtnrast);
+
+			if (!rast || !success)
+			{
+				rterror_func(caller,
+					     "Could not compute %s extent of rasters",
+					     extenttype == ET_UNION ? "union" : "intersection");
+
+				_rti_iterator_arg_destroy(_param);
+
+				return false;
+			}
+			else if (rt_raster_is_empty(rast))
+			{
+				rtinfo("rt_raster_iterator: Computed raster for %s extent is empty",
+				       extenttype == ET_UNION ? "union" : "intersection");
+
+				_rti_iterator_arg_destroy(_param);
+
+				*rtnrast_out = rast;
+				return true;
+			}
+
+			rtnrast = rast;
+			rast = NULL;
+		}
+
+		break;
+	/*
+		first, second and last have similar checks
+		and continue into custom
+	*/
+	case ET_FIRST:
+		i = 0;
+		/* FALLTHROUGH */
+	case ET_SECOND:
+		if (i < 0)
+		{
+			if (itrcount < 2)
+				i = 0;
+			else
+				i = 1;
+		}
+		/* FALLTHROUGH */
+	case ET_LAST:
+		if (i < 0)
+			i = itrcount - 1;
+
+		/* input raster is null, return NULL */
+		if (_param->raster[i] == NULL)
+		{
+			RASTER_DEBUGF(3,
+				      "returning NULL as %s raster is NULL and extent type is ET_%s",
+				      (i == 0 ? "first" : (i == 1 ? "second" : "last")),
+				      (i == 0 ? "FIRST" : (i == 1 ? "SECOND" : "LAST")));
+
+			_rti_iterator_arg_destroy(_param);
+
+			return true;
+		}
+		/* input raster is empty, return empty raster */
+		else if (_param->isempty[i])
+		{
+			RASTER_DEBUGF(3,
+				      "returning empty raster as %s raster is empty and extent type is ET_%s",
+				      (i == 0 ? "first" : (i == 1 ? "second" : "last")),
+				      (i == 0 ? "FIRST" : (i == 1 ? "SECOND" : "LAST")));
+
+			_rti_iterator_arg_destroy(_param);
+
+			rtnrast = rt_raster_new(0, 0);
+			if (rtnrast == NULL)
+			{
+				rterror_func(caller, "Could not create empty raster");
+				return false;
+			}
+			rt_raster_set_scale(rtnrast, 0, 0);
+
+			*rtnrast_out = rtnrast;
+			return true;
+		}
+		/* FALLTHROUGH */
+	/* copy the custom extent raster */
+	case ET_CUSTOM:
+		rtnrast = rtalloc(sizeof(struct rt_raster_t));
+		if (rtnrast == NULL)
+		{
+			rterror_func(caller, "Could not allocate memory for output raster");
+
+			_rti_iterator_arg_destroy(_param);
+
+			return false;
+		}
+
+		switch (extenttype)
+		{
+		case ET_CUSTOM:
+			memcpy(rtnrast, customextent, sizeof(struct rt_raster_t));
+			break;
+		/* first, second, last */
+		default:
+			memcpy(rtnrast, _param->raster[i], sizeof(struct rt_raster_t));
+			break;
+		}
+		rtnrast->numBands = 0;
+		rtnrast->bands = NULL;
+		break;
+	}
+
+	_width = rt_raster_get_width(rtnrast);
+	_height = rt_raster_get_height(rtnrast);
+	if (!rt_util_size_mul(_width, _height, &output_pixel_count))
+	{
+		_rti_iterator_arg_destroy(_param);
+		rt_raster_destroy(rtnrast);
+		rterror_func(caller, "Invalid output raster dimensions");
+		return false;
+	}
+
+	/* fill _param->offset */
+	for (i = 0; i < itrcount; i++)
+	{
+		if (_param->isempty[i])
+			continue;
+
+		success = rt_raster_from_two_rasters(rtnrast, _param->raster[i], ET_FIRST, &rast, offset);
+		rtdealloc(rast);
+		if (!success)
+		{
+			rterror_func(caller, "Could not compute raster offsets");
+
+			_rti_iterator_arg_destroy(_param);
+			rt_raster_destroy(rtnrast);
+
+			return false;
+		}
+
+		_param->offset[i][0] = offset[2];
+		_param->offset[i][1] = offset[3];
+		RASTER_DEBUGF(4, "rast %d offset: %f %f", i, offset[2], offset[3]);
+	}
+
+	*param_out = _param;
+	*rtnrast_out = rtnrast;
+	*output_pixel_count_out = output_pixel_count;
+	return true;
+}
+
+bool
+rt_raster_grid_init(rt_iterator itrset,
+		    uint16_t itrcount,
+		    rt_extenttype extenttype,
+		    rt_raster customextent,
+		    const char *caller,
+		    rt_raster_grid *rtngrid)
+{
+	_rti_iterator_arg _param = NULL;
+	rt_raster rtnrast = NULL;
+	size_t output_pixel_count = 0;
+	rt_raster_grid grid = NULL;
+
+	assert(itrset != NULL && itrcount > 0);
+	assert(rtngrid != NULL);
+
+	*rtngrid = NULL;
+
+	if (!_rti_prepare_grid(caller ? caller : "rt_raster_grid_init",
+			       itrset,
+			       itrcount,
+			       extenttype,
+			       customextent,
+			       0,
+			       0,
+			       NULL,
+			       &_param,
+			       &rtnrast,
+			       &output_pixel_count))
+		return false;
+
+	if (!_param)
+	{
+		if (rtnrast)
+			rt_raster_destroy(rtnrast);
+		return true;
+	}
+
+	grid = rtalloc(sizeof(struct rt_raster_grid_t));
+	if (!grid)
+	{
+		_rti_iterator_arg_destroy(_param);
+		rt_raster_destroy(rtnrast);
+		rterror("Could not allocate memory for rt_raster_grid");
+		return false;
+	}
+
+	grid->count = itrcount;
+	grid->width = rt_raster_get_width(rtnrast);
+	grid->height = rt_raster_get_height(rtnrast);
+	grid->extent = rtnrast;
+	grid->bands = rtalloc(sizeof(rt_band) * itrcount);
+	grid->band_width = rtalloc(sizeof(int) * itrcount);
+	grid->band_height = rtalloc(sizeof(int) * itrcount);
+	grid->hasnodata = rtalloc(sizeof(bool) * itrcount);
+	grid->offset_x = rtalloc(sizeof(int) * itrcount);
+	grid->offset_y = rtalloc(sizeof(int) * itrcount);
+	if (!grid->bands || !grid->band_width || !grid->band_height || !grid->hasnodata || !grid->offset_x ||
+	    !grid->offset_y)
+	{
+		_rti_iterator_arg_destroy(_param);
+		rt_raster_grid_destroy(grid);
+		rterror("Could not allocate memory for rt_raster_grid arrays");
+		return false;
+	}
+
+	for (uint32_t i = 0; i < itrcount; i++)
+	{
+		if (_param->isempty[i] || _param->band.rtband[i] == NULL || _param->band.isnodata[i])
+		{
+			grid->bands[i] = NULL;
+			grid->band_width[i] = 0;
+			grid->band_height[i] = 0;
+			grid->hasnodata[i] = true;
+			grid->offset_x[i] = 0;
+			grid->offset_y[i] = 0;
+		}
+		else
+		{
+			grid->bands[i] = _param->band.rtband[i];
+			grid->band_width[i] = _param->width[i];
+			grid->band_height[i] = _param->height[i];
+			grid->hasnodata[i] = _param->band.hasnodata[i];
+			grid->offset_x[i] = (int)_param->offset[i][0];
+			grid->offset_y[i] = (int)_param->offset[i][1];
+		}
+	}
+
+	_rti_iterator_arg_destroy(_param);
+	*rtngrid = grid;
+	return true;
+}
+
+void
+rt_raster_grid_destroy(rt_raster_grid grid)
+{
+	if (!grid)
+		return;
+	if (grid->extent)
+		rt_raster_destroy(grid->extent);
+	if (grid->bands)
+		rtdealloc(grid->bands);
+	if (grid->band_width)
+		rtdealloc(grid->band_width);
+	if (grid->band_height)
+		rtdealloc(grid->band_height);
+	if (grid->hasnodata)
+		rtdealloc(grid->hasnodata);
+	if (grid->offset_x)
+		rtdealloc(grid->offset_x);
+	if (grid->offset_y)
+		rtdealloc(grid->offset_y);
+	rtdealloc(grid);
+}
+
 /**
  * n-raster iterator.
  * The raster returned should be freed by the caller
@@ -1449,14 +1919,7 @@ rt_raster_iterator(rt_iterator itrset,
 	/* output raster's band */
 	rt_band rtnband = NULL;
 
-	/* working raster */
-	rt_raster rast = NULL;
-
 	_rti_iterator_arg _param = NULL;
-	int allnull = 0;
-	int allempty = 0;
-	bool aligned = false;
-	double offset[4] = {0.};
 	rt_pixel npixels;
 
 	int i = 0;
@@ -1479,12 +1942,7 @@ rt_raster_iterator(rt_iterator itrset,
 	bool burned_minval_for_nodata = false;
 	size_t output_pixel_count;
 	size_t dynamic_nodata_count = 0;
-	/* The expression overloads accept at most two input rasters. */
-	double single_values[2];
-	bool single_nodatas[2];
-	double *single_value_rows[2] = {&single_values[0], &single_values[1]};
-	bool *single_nodata_rows[2] = {&single_nodatas[0], &single_nodatas[1]};
-	bool single_pixel_path = itrcount <= 2 && distancex == 0 && distancey == 0 && !mask;
+	bool single_pixel_path = distancex == 0 && distancey == 0 && !mask;
 	bool mask_window;
 
 	RASTER_DEBUG(3, "Starting...");
@@ -1510,13 +1968,6 @@ rt_raster_iterator(rt_iterator itrset,
 		return false;
 	}
 
-	/* check that custom extent is provided if extenttype = ET_CUSTOM */
-	if (extenttype == ET_CUSTOM && rt_raster_is_empty(customextent))
-	{
-		rterror("Custom extent cannot be empty if extent type is ET_CUSTOM");
-		return false;
-	}
-
 	/* check that pixtype != PT_END */
 	if (pixtype == PT_END)
 	{
@@ -1524,271 +1975,27 @@ rt_raster_iterator(rt_iterator itrset,
 		return false;
 	}
 
-	/* initialize _param */
-	if ((_param = _rti_iterator_arg_init()) == NULL)
-	{
-		rterror("Could not initialize internal variables");
+	if (!_rti_prepare_grid("rt_raster_iterator",
+			       itrset,
+			       itrcount,
+			       extenttype,
+			       customextent,
+			       distancex,
+			       distancey,
+			       mask,
+			       &_param,
+			       &rtnrast,
+			       &output_pixel_count))
 		return false;
-	}
 
-	/* fill _param */
-	if (!_rti_iterator_arg_populate(_param, itrset, itrcount, distancex, distancey, mask, &allnull, &allempty))
+	if (!_param)
 	{
-		rterror("Could not populate for internal variables");
-		_rti_iterator_arg_destroy(_param);
-		return false;
-	}
-
-	/* shortcut if all null, return NULL */
-	if (allnull == itrcount)
-	{
-		RASTER_DEBUG(3, "all rasters are NULL, returning NULL");
-
-		_rti_iterator_arg_destroy(_param);
-
-		return true;
-	}
-	/* shortcut if all empty, return empty raster */
-	else if (allempty == itrcount)
-	{
-		RASTER_DEBUG(3, "all rasters are empty, returning empty raster");
-
-		_rti_iterator_arg_destroy(_param);
-
-		rtnrast = rt_raster_new(0, 0);
-		if (rtnrast == NULL)
-		{
-			rterror("Could not create empty raster");
-			return false;
-		}
-		rt_raster_set_scale(rtnrast, 0, 0);
-
 		*rtnraster = rtnrast;
 		return true;
 	}
 
-	/* check that all rasters are aligned */
-	RASTER_DEBUG(3, "checking alignment of all rasters");
-	rast = NULL;
-
-	/* find raster to use as reference */
-	/* use custom if provided */
-	if (extenttype == ET_CUSTOM)
-	{
-		RASTER_DEBUG(4, "using custom extent as reference raster");
-		rast = customextent;
-	}
-	/* use first valid one in _param->raster */
-	else
-	{
-		for (i = 0; i < itrcount; i++)
-		{
-			if (!_param->isempty[i])
-			{
-				RASTER_DEBUGF(4, "using raster at index %d as reference raster", i);
-				rast = _param->raster[i];
-				break;
-			}
-		}
-	}
-
-	/* no rasters found, SHOULD NEVER BE HERE! */
-	if (rast == NULL)
-	{
-		rterror("Could not find reference raster to use for alignment tests");
-
-		_rti_iterator_arg_destroy(_param);
-
-		return false;
-	}
-
-	do
-	{
-		aligned = true;
-
-		/* check custom first if set. also skip if rasters are the same */
-		if (extenttype == ET_CUSTOM && rast != customextent)
-		{
-			aligned = rt_raster_same_alignment(rast, customextent, NULL);
-			RASTER_DEBUGF(5, "custom extent alignment: %d", aligned);
-			if (!aligned)
-				break;
-		}
-
-		for (i = 0; i < itrcount; i++)
-		{
-			/* skip NULL rasters and if rasters are the same */
-			if (_param->isempty[i] || rast == _param->raster[i])
-				continue;
-
-			aligned = rt_raster_same_alignment(rast, _param->raster[i], NULL);
-			RASTER_DEBUGF(5, "raster at index %d alignment: %d", i, aligned);
-
-			/* abort checking since a raster isn't aligned */
-			if (!aligned)
-				break;
-		}
-	} while (0);
-
-	/* not aligned, error */
-	if (!aligned)
-	{
-		rterror(
-		    "The set of rasters provided (custom extent included, if appropriate) do not have the same alignment");
-
-		_rti_iterator_arg_destroy(_param);
-
-		return false;
-	}
-
-	/* use extenttype to build output raster (no bands though) */
-	i = -1;
-	switch (extenttype)
-	{
-	case ET_INTERSECTION:
-	case ET_UNION:
-		/* make copy of first "real" raster */
-		rtnrast = rtalloc(sizeof(struct rt_raster_t));
-		if (rtnrast == NULL)
-		{
-			rterror("Could not allocate memory for output raster");
-
-			_rti_iterator_arg_destroy(_param);
-
-			return false;
-		}
-
-		for (i = 0; i < itrcount; i++)
-		{
-			if (!_param->isempty[i])
-			{
-				memcpy(rtnrast, _param->raster[i], sizeof(struct rt_raster_t));
-				break;
-			}
-		}
-		rtnrast->numBands = 0;
-		rtnrast->bands = NULL;
-
-		/* get extent of output raster */
-		rast = NULL;
-		for (i = i + 1; i < itrcount; i++)
-		{
-			if (_param->isempty[i])
-				continue;
-
-			success = rt_raster_from_two_rasters(rtnrast, _param->raster[i], extenttype, &rast, NULL);
-			rtdealloc(rtnrast);
-
-			if (!rast || !success)
-			{
-				rterror("Could not compute %s extent of rasters",
-					extenttype == ET_UNION ? "union" : "intersection");
-
-				_rti_iterator_arg_destroy(_param);
-
-				return false;
-			}
-			else if (rt_raster_is_empty(rast))
-			{
-				rtinfo("rt_raster_iterator: Computed raster for %s extent is empty",
-				       extenttype == ET_UNION ? "union" : "intersection");
-
-				_rti_iterator_arg_destroy(_param);
-
-				*rtnraster = rast;
-				return true;
-			}
-
-			rtnrast = rast;
-			rast = NULL;
-		}
-
-		break;
-	/*
-		first, second and last have similar checks
-		and continue into custom
-	*/
-	case ET_FIRST:
-		i = 0;
-		/* FALLTHROUGH */
-	case ET_SECOND:
-		if (i < 0)
-		{
-			if (itrcount < 2)
-				i = 0;
-			else
-				i = 1;
-		}
-		/* FALLTHROUGH */
-	case ET_LAST:
-		if (i < 0)
-			i = itrcount - 1;
-
-		/* input raster is null, return NULL */
-		if (_param->raster[i] == NULL)
-		{
-			RASTER_DEBUGF(3,
-				      "returning NULL as %s raster is NULL and extent type is ET_%s",
-				      (i == 0 ? "first" : (i == 1 ? "second" : "last")),
-				      (i == 0 ? "FIRST" : (i == 1 ? "SECOND" : "LAST")));
-
-			_rti_iterator_arg_destroy(_param);
-
-			return true;
-		}
-		/* input raster is empty, return empty raster */
-		else if (_param->isempty[i])
-		{
-			RASTER_DEBUGF(3,
-				      "returning empty raster as %s raster is empty and extent type is ET_%s",
-				      (i == 0 ? "first" : (i == 1 ? "second" : "last")),
-				      (i == 0 ? "FIRST" : (i == 1 ? "SECOND" : "LAST")));
-
-			_rti_iterator_arg_destroy(_param);
-
-			rtnrast = rt_raster_new(0, 0);
-			if (rtnrast == NULL)
-			{
-				rterror("Could not create empty raster");
-				return false;
-			}
-			rt_raster_set_scale(rtnrast, 0, 0);
-
-			*rtnraster = rtnrast;
-			return true;
-		}
-		/* FALLTHROUGH */
-	/* copy the custom extent raster */
-	case ET_CUSTOM:
-		rtnrast = rtalloc(sizeof(struct rt_raster_t));
-		if (rtnrast == NULL)
-		{
-			rterror("Could not allocate memory for output raster");
-
-			_rti_iterator_arg_destroy(_param);
-
-			return false;
-		}
-
-		switch (extenttype)
-		{
-		case ET_CUSTOM:
-			memcpy(rtnrast, customextent, sizeof(struct rt_raster_t));
-			break;
-		/* first, second, last */
-		default:
-			memcpy(rtnrast, _param->raster[i], sizeof(struct rt_raster_t));
-			break;
-		}
-		rtnrast->numBands = 0;
-		rtnrast->bands = NULL;
-		break;
-	}
-
 	_width = rt_raster_get_width(rtnrast);
 	_height = rt_raster_get_height(rtnrast);
-	if (!rt_util_size_mul(_width, _height, &output_pixel_count))
-		return _rti_iterator_fail(_param, NULL, rtnrast, "Invalid output raster dimensions");
 
 	RASTER_DEBUGF(
 	    4,
@@ -1870,28 +2077,21 @@ rt_raster_iterator(rt_iterator itrset,
 		return false;
 	}
 
-	/* fill _param->offset */
-	for (i = 0; i < itrcount; i++)
+	if (single_pixel_path)
 	{
-		if (_param->isempty[i])
-			continue;
-
-		success = rt_raster_from_two_rasters(rtnrast, _param->raster[i], ET_FIRST, &rast, offset);
-		rtdealloc(rast);
-		if (!success)
+		_param->single_values = rtalloc(sizeof(double) * itrcount);
+		_param->single_nodatas = rtalloc(sizeof(bool) * itrcount);
+		_param->single_value_rows = rtalloc(sizeof(double *) * itrcount);
+		_param->single_nodata_rows = rtalloc(sizeof(bool *) * itrcount);
+		if (!_param->single_values || !_param->single_nodatas || !_param->single_value_rows ||
+		    !_param->single_nodata_rows)
+			return _rti_iterator_fail(
+			    _param, rtnband, rtnrast, "Could not allocate single-pixel row buffers");
+		for (uint32_t k = 0; k < itrcount; k++)
 		{
-			rterror("Could not compute raster offsets");
-
-			_rti_iterator_arg_destroy(_param);
-			rt_band_destroy(rtnband);
-			rt_raster_destroy(rtnrast);
-
-			return false;
+			_param->single_value_rows[k] = &_param->single_values[k];
+			_param->single_nodata_rows[k] = &_param->single_nodatas[k];
 		}
-
-		_param->offset[i][0] = offset[2];
-		_param->offset[i][1] = offset[3];
-		RASTER_DEBUGF(4, "rast %d offset: %f %f", i, offset[2], offset[3]);
 	}
 
 	/* loop over each pixel (POI) of output raster */
@@ -2023,10 +2223,10 @@ rt_raster_iterator(rt_iterator itrset,
 				/* A 1x1 callback window needs no pixel record or conversion. */
 				if (single_pixel_path)
 				{
-					single_values[i] = pixel_nodata ? 0 : value;
-					single_nodatas[i] = pixel_nodata;
-					_param->arg->values[i] = &single_value_rows[i];
-					_param->arg->nodata[i] = &single_nodata_rows[i];
+					_param->single_values[i] = pixel_nodata ? 0 : value;
+					_param->single_nodatas[i] = pixel_nodata;
+					_param->arg->values[i] = &_param->single_value_rows[i];
+					_param->arg->nodata[i] = &_param->single_nodata_rows[i];
 					continue;
 				}
 

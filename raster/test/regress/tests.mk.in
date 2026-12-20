@@ -75,6 +75,7 @@ RASTER_TEST_BANDPROPS = \
 	$(top_srcdir)/raster/test/regress/rt_pixelaspolygons \
 	$(top_srcdir)/raster/test/regress/rt_pixelaspoints \
 	$(top_srcdir)/raster/test/regress/rt_pixelascentroids \
+	$(top_srcdir)/raster/test/regress/rt_pixeltable \
 	$(top_srcdir)/raster/test/regress/rt_setvalues_array \
 	$(top_srcdir)/raster/test/regress/rt_setvalues_raster \
 	$(top_srcdir)/raster/test/regress/rt_summarystats \
@@ -129,6 +130,7 @@ RASTER_TEST_MAPALGEBRA = \
 	$(top_srcdir)/raster/test/regress/rt_clip \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebra \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebra_expr \
+	$(top_srcdir)/raster/test/regress/rt_mapalgebra_multi \
 	$(top_srcdir)/raster/test/regress/rt_mapalgebra_mask \
 	$(top_srcdir)/raster/test/regress/rt_union \
 	$(top_srcdir)/raster/test/regress/rt_invdistweight4ma \
