@@ -2321,7 +2321,7 @@ WITH RECURSIVE raw AS (
   SELECT frame, min(ord) AS first_ord,
     CASE WHEN bool_and(shared_coordinate_space)
       THEN (SELECT ST_Extent(ST_Force2D(all_geometries.geom)) FROM framed AS all_geometries)
-      ELSE ST_Extent(ST_Force2D(geom))
+      ELSE ST_Extent(ST_SetSRID(ST_Force2D(geom), 0))
     END AS box,
     CASE WHEN count(DISTINCT ST_SRID(geom)) = 1 THEN max(ST_SRID(geom)) ELSE 0 END AS srid
   FROM framed
