@@ -469,5 +469,77 @@ psql_exec(
     die "Case 8b DropTopology failed: rca=$rca rcb=$rcb\n" if $rca != 0 || $rcb != 0;
 }
 
+# 9. Read the topology after a waiting TopoGeometry argument reuses a
+# point committed by the other session.
+psql_exec(<<'SQL');
+SELECT topology.CreateTopology('topo_snap');
+CREATE TABLE public.snap_feat (id int);
+SELECT topology.AddTopoGeometryColumn('topo_snap', 'public', 'snap_feat', 'tg', 'POINT');
+SQL
+{
+    my ($pa, $a_out, $a_in) = open_session(0);
+    print {$a_in} <<'SQL';
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SELECT topology.TopoGeo_AddPoint('topo_snap', 'POINT(77 77)');
+SELECT 'A_READY';
+SQL
+    read_until($a_out, 'A_READY');
+
+    my ($pb, $b_out, $b_in) = open_session(0);
+    print {$b_in} <<'SQL';
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SELECT pg_backend_pid();
+WITH made AS MATERIALIZED (
+    SELECT topology.toTopoGeom('POINT(77 77)', 'topo_snap', 1) AS tg
+)
+SELECT topology.ST_Intersects(tg, 'POINT(77 77)'::geometry),
+       tg OPERATOR(topology.&&) 'POINT(77 77)'::geometry
+FROM made;
+COMMIT;
+SELECT 'B_DONE';
+SQL
+    read_until($b_out, 'BEGIN');
+    my $b_pgpid = <$b_out>;
+    die "Case 9 missing B backend pid\n" unless defined $b_pgpid;
+    $b_pgpid =~ s/\r?\n$//;
+    wait_for_face_lock_wait($b_pgpid);
+
+    print {$a_in} "COMMIT;\nSELECT 'A_DONE';\n";
+    read_until($a_out, 'A_DONE');
+    my $result = read_until($b_out, 'B_DONE');
+    die "Case 9 predicates missed the committed point: " . join(' | ', @$result) . "\n"
+        unless grep { $_ eq 't|t' } @$result;
+
+    my ($rca) = close_session($pa, $a_out, $a_in);
+    my ($rcb) = close_session($pb, $b_out, $b_in);
+    die "Case 9 sessions failed: rca=$rca rcb=$rcb\n" if $rca != 0 || $rcb != 0;
+}
+
+# The predicate error must roll back the point created by its argument.
+psql_exec(<<'SQL');
+DO $$
+BEGIN
+    BEGIN
+        PERFORM topology.ST_Intersects(
+            topology.toTopoGeom('POINT(78 78)', 'topo_snap', 1),
+            'SRID=3857;POINT(78 78)'::geometry
+        );
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM <> 'ST_Intersects: Operation on mixed SRID geometries (0 != 3857)' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'expected mixed SRID error from ST_Intersects';
+END
+$$;
+SQL
+
+my $nodes = psql_scalar("SELECT count(*) = 1 AND bool_and(ST_X(geom) = 77 AND ST_Y(geom) = 77)
+                        FROM topo_snap.node;");
+die "Case 9 expected one point at (77 77)\n" if $nodes ne 't';
+my $errs = psql_scalar("SELECT count(*) FROM topology.ValidateTopology('topo_snap');");
+die "Case 9 ValidateTopology errors=$errs\n" if $errs ne '0';
+
 print "concurrent topology editing tests passed\n";
 exit 0;

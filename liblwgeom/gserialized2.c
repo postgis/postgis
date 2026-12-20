@@ -1012,7 +1012,8 @@ int gserialized2_get_gbox_p(const GSERIALIZED *g, GBOX *box)
 	{
 		LWGEOM *lwgeom = lwgeom_from_gserialized(g);
 		int ret = lwgeom_calculate_gbox(lwgeom, box);
-		gbox_float_round(box);
+		if (ret == LW_SUCCESS)
+			gbox_float_round(box);
 		lwgeom_free(lwgeom);
 		return ret;
 	}

@@ -7338,7 +7338,7 @@ WHERE a.gid = 1;</programlisting>
           <refname>&amp;&amp;</refname>
           <refname>Overlaps</refname>
 
-          <refpurpose>Returns true if the 2D bounding boxes of two topogeometries overlap.</refpurpose>
+          <refpurpose>Returns true if the 2D bounding boxes of two topogeometries, or a topogeometry and a geometry, overlap.</refpurpose>
         </refnamediv>
 
         <refsynopsisdiv>
@@ -7358,9 +7358,15 @@ WHERE a.gid = 1;</programlisting>
 Returns true if the 2D bounding boxes of two topogeometries overlap.
           </para>
 
-          <para>
-The <code>&amp;&amp;</code> operator calls this function. Bounds are computed from topology primitives without first converting the complete topogeometries to geometry. For areal faces, stored <code>face.mbr</code> boxes are used when non-null, falling back to the extent of bounding <code>edge_data</code> geometries when <code>face.mbr</code> is <code>NULL</code>. The operator is not index-assisted for TopoGeometry inputs.
-          </para>
+          <para>The <code>&amp;&amp;</code> operator calls this function for two <xref linkend="topogeometry"/> inputs. It also accepts a <type>geometry</type> on either side of a TopoGeometry.</para>
+
+          <para>PostgreSQL resolves an unknown literal next to a TopoGeometry as a TopoGeometry for this operator. Cast WKT explicitly to <type>geometry</type> to select the geometry overload, for example <code>tg &amp;&amp; 'POINT(1 1)'::geometry</code>.</para>
+
+          <para>The operator computes bounds directly from topology primitives. It uses the stored <code>face.mbr</code> for a face, falling back to the extent of its boundary edges in <code>edge_data</code> when the MBR is <code>NULL</code>.</para>
+
+          <para>This assumes each stored <code>face.mbr</code> matches the envelope of its face geometry reconstructed from boundary edges. <xref linkend="ValidateTopology"/> checks that consistency for real faces.</para>
+
+          <para>The operator does not use a spatial index for TopoGeometry inputs.</para>
 
         <para role="availability" conformance="3.8.0">Availability: 3.8.0 </para>
         </refsection>
@@ -7559,10 +7565,8 @@ Returns true if any pair of primitives from the
 two topogeometries intersect.
           </para>
 
-          <!-- optionally mention that this function uses indexes if appropriate -->
           <note>
-            <para>This function not supported for topogeometries that are geometry collections.  It also can not compare topogeometries from different topologies.
-            Also not currently supported for hierarchical topogeometries (topogeometries composed of other topogeometries).</para>
+            <para><function>topology.Intersects</function> requires two non-hierarchical topogeometries from the same topology and does not support geometry collections. Use <xref linkend="TG_ST_Intersects"/> for these cases or to compare a TopoGeometry with a <type>geometry</type>.</para>
           </note>
           <!-- use this format if new function -->
         <para role="availability" conformance="1.1.0">Availability: 1.1.0 </para>
@@ -7588,7 +7592,65 @@ WHERE a.gid = 1;</programlisting>
         <refsection>
           <title>See Also</title>
 
-          <para><xref linkend="ST_Intersects"/></para>
+          <para><xref linkend="ST_Intersects"/>, <xref linkend="TG_ST_Intersects"/></para>
+        </refsection>
+      </refentry>
+
+      <refentry xml:id="TG_ST_Intersects">
+        <refnamediv>
+          <refname>ST_Intersects</refname>
+
+          <refpurpose>Returns true if a topogeometry and a geometry, or two topogeometries, spatially intersect.</refpurpose>
+        </refnamediv>
+
+        <refsynopsisdiv>
+          <funcsynopsis>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Intersects</function></funcdef>
+              <paramdef><type>topogeometry </type> <parameter>tg</parameter></paramdef>
+              <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+            </funcprototype>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Intersects</function></funcdef>
+              <paramdef><type>geometry </type> <parameter>geom1</parameter></paramdef>
+              <paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Intersects</function></funcdef>
+              <paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef>
+              <paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Intersects</function></funcdef>
+              <paramdef><type>topogeometry </type> <parameter>tg1</parameter></paramdef>
+              <paramdef><type>text </type> <parameter>wkt2</parameter></paramdef>
+            </funcprototype>
+            <funcprototype>
+              <funcdef>boolean <function>ST_Intersects</function></funcdef>
+              <paramdef><type>text </type> <parameter>wkt1</parameter></paramdef>
+              <paramdef><type>topogeometry </type> <parameter>tg2</parameter></paramdef>
+            </funcprototype>
+          </funcsynopsis>
+        </refsynopsisdiv>
+
+        <refsection>
+          <title>Description</title>
+
+          <para>Returns true if the inputs share any point in 2D space. The function first compares bounding boxes using the same primitive bounds and <code>face.mbr</code> assumptions as <link linkend="TG_Overlaps">&amp;&amp;</link>. Only overlapping boxes require conversion to <type>geometry</type> and an exact <xref linkend="ST_Intersects"/> test.</para>
+
+          <para>In a read-only <literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal> transaction, either mixed argument order can use a 2D <literal>GiST</literal>, <literal>SP-GiST</literal>, or <literal>BRIN</literal> index on the <type>geometry</type> column. The index skips disjoint boxes and the function rechecks candidates.</para>
+
+          <para>In other transactions a topology edit can move a feature outside its initial box during a scan. The function still checks the bounding boxes for each pair, but the planner cannot safely use a fixed box to exclude rows.</para>
+
+          <para>The <type>text</type> overloads accept WKT/EWKT so untyped literals paired with a TopoGeometry resolve unambiguously. The function supports hierarchical topogeometries, geometry collections, and comparisons across topologies with the same SRID. It raises an error for mixed SRIDs whenever evaluated, as does <xref linkend="ST_Intersects"/> on <type>geometry</type>.</para>
+
+          <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        </refsection>
+
+        <refsection>
+          <title>See Also</title>
+
+          <para><xref linkend="ST_Intersects"/>, <link linkend="TG_Overlaps">&amp;&amp;</link>, <xref linkend="TG_Intersects"/></para>
         </refsection>
       </refentry>
 </section>

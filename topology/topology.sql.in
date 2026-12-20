@@ -1506,12 +1506,12 @@ LANGUAGE 'plpgsql' VOLATILE STRICT;
 --} GetRelatedTopoGeom()
 
 --{
--- Geometry(TopoGeometry)
+-- _Geometry(TopoGeometry)
 --
--- Construct a Geometry from a TopoGeometry.
+-- Construct a Geometry from a TopoGeometry using the caller's active snapshot.
 --
--- }{
-CREATE OR REPLACE FUNCTION topology.Geometry(topogeom topology.TopoGeometry)
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._Geometry(topogeom topology.TopoGeometry)
   RETURNS Geometry
 AS $BODY$
 DECLARE
@@ -1563,7 +1563,7 @@ BEGIN
       $$
 SELECT ST_Multi(
   ST_Union(
-    topology.Geometry(
+    topology._Geometry(
       ROW(
         $1,
         pr.element_type,
@@ -1592,7 +1592,7 @@ SELECT
   count(element_id),
   ST_Multi(
     ST_Union(
-      topology.ST_GetFaceGeometry(
+      topology._ST_GetFaceGeometry(
         %1$L,
         element_id
       )
@@ -1670,7 +1670,7 @@ AND r.element_id = n.node_id
       $$
 WITH areas AS (
   SELECT ST_Union(
-    topology.ST_GetFaceGeometry(
+    topology._ST_GetFaceGeometry(
       %1$L,
       element_id
     )
@@ -1740,7 +1740,21 @@ SELECT ST_Multi(ST_Collect(g)) FROM un
   RETURN geom;
 END
 $BODY$
-LANGUAGE 'plpgsql' VOLATILE STRICT;
+LANGUAGE 'plpgsql' STABLE STRICT;
+--} _Geometry(TopoGeometry)
+
+--{
+-- Geometry(TopoGeometry)
+--
+-- Construct a Geometry from a TopoGeometry.
+-- Take a fresh snapshot after evaluating the argument so same-statement
+-- topology writes remain visible on a single consistent snapshot.
+--
+-- }{
+CREATE OR REPLACE FUNCTION topology.Geometry(topogeom topology.TopoGeometry)
+  RETURNS Geometry
+AS $$ SELECT topology._Geometry($1) $$
+LANGUAGE SQL VOLATILE STRICT;
 --} Geometry(TopoGeometry)
 
 -- 7.3+ explicit cast

@@ -155,6 +155,17 @@ CREATE OR REPLACE FUNCTION topology.ST_GetFaceGeometry(toponame varchar, aface b
 --} ST_GetFaceGeometry
 
 --{
+-- _ST_GetFaceGeometry(atopology, aface)
+--
+-- Read the selected face using the caller's active snapshot.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._ST_GetFaceGeometry(toponame varchar, aface bigint)
+  RETURNS GEOMETRY AS
+	'MODULE_PATHNAME', 'ST_GetFaceGeometryReadOnly'
+  LANGUAGE 'c' STABLE;
+--} _ST_GetFaceGeometry
+
+--{
 -- Topo-Geo and Topo-Net 3: Routine Details
 -- X.3.1
 --
