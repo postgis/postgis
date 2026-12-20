@@ -171,7 +171,10 @@
     <block_labels>
         <label role="code"><para>Code</para></label>
         <label role="output"><para>Output</para></label>
+        <label role="rows"><para>Rows</para></label>
         <label role="figure"><para>Figure</para></label>
+        <label role="show-figure"><para>Show figure</para></label>
+        <label role="hide-figure"><para>Hide figure</para></label>
         <label role="copy"><para>Copy</para></label>
         <label role="copied"><para>Copied</para></label>
         <label role="copy-failed"><para>Failed</para></label>
