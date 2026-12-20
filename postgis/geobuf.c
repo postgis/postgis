@@ -129,7 +129,8 @@ set_int_value(Data__Value *value, int64 intval)
 	else
 	{
 		value->value_type_case = DATA__VALUE__VALUE_TYPE_NEG_INT_VALUE;
-		value->neg_int_value = (uint64_t)llabs(intval);
+		/* Two's complement negation in unsigned arithmetic: llabs(INT64_MIN) is undefined behaviour */
+		value->neg_int_value = (uint64_t)0 - (uint64_t)intval;
 	}
 }
 
@@ -228,9 +229,11 @@ encode_coords(struct geobuf_agg_context *ctx, POINTARRAY *pa, int64_t *coords, i
 		getPoint4d_p(pa, i, &pt);
 		sum[0] += coords[c++] = (int64_t)(ceil(pt.x * ctx->e) - sum[0]);
 		sum[1] += coords[c++] = (int64_t)(ceil(pt.y * ctx->e) - sum[1]);
-		if (ctx->dimensions == 3)
+		/* Every slot of the len * dimensions buffer must be written: callers announce
+		 * n_coords = len * dimensions and protobuf-c serialises all of them. */
+		if (ctx->dimensions >= 3)
 			sum[2] += coords[c++] = (int64_t)(ceil(pt.z * ctx->e) - sum[2]);
-		else if (ctx->dimensions == 4)
+		if (ctx->dimensions == 4)
 			sum[3] += coords[c++] = (int64_t)(ceil(pt.m * ctx->e) - sum[3]);
 	}
 	return coords;
@@ -271,17 +274,27 @@ encode_mpoint(struct geobuf_agg_context *ctx, LWMPOINT *lwmpoint)
 	if (ngeoms == 0)
 		return geometry;
 
-	pa = ptarray_construct_empty(0, 0, ngeoms);
+	/* Keep the Z/M flags of the input so that z and m survive the copy below */
+	pa = ptarray_construct_empty(FLAGS_GET_Z(lwmpoint->flags), FLAGS_GET_M(lwmpoint->flags), ngeoms);
 
 	for (i = 0; i < ngeoms; i++)
 	{
-		POINT4D pt;
-		getPoint4d_p(lwmpoint->geoms[i]->point, 0, &pt);
-		ptarray_append_point(pa, &pt, 0);
+		POINT4D pt = {0.0, 0.0, 0.0, 0.0};
+		const POINTARRAY *member = lwmpoint->geoms[i]->point;
+
+		/* Skip EMPTY members instead of copying an uninitialised POINT4D */
+		if (!member || member->npoints == 0)
+			continue;
+		if (!getPoint4d_p(member, 0, &pt))
+			continue;
+		ptarray_append_point(pa, &pt, LW_TRUE);
 	}
 
-	geometry->n_coords = (size_t)ngeoms * ctx->dimensions;
-	geometry->coords = encode_coords(ctx, pa, NULL, ngeoms, 0);
+	if (pa->npoints == 0)
+		return geometry;
+
+	geometry->n_coords = (size_t)pa->npoints * ctx->dimensions;
+	geometry->coords = encode_coords(ctx, pa, NULL, pa->npoints, 0);
 
 	return geometry;
 }
@@ -530,7 +543,7 @@ analyze_pa(struct geobuf_agg_context *ctx, POINTARRAY *pa)
 		getPoint4d_p(pa, i, &pt);
 		analyze_val(ctx, pt.x);
 		analyze_val(ctx, pt.y);
-		if (ctx->dimensions == 3)
+		if (ctx->dimensions >= 3)
 			analyze_val(ctx, pt.z);
 		if (ctx->dimensions == 4)
 			analyze_val(ctx, pt.m);
