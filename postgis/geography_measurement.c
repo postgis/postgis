@@ -1499,7 +1499,14 @@ geography_line_locate_point(PG_FUNCTION_ARGS)
 	lwpoint = lwgeom_as_lwpoint(lwgeom_from_gserialized(gs2));
 
 	pa = lwline->points;
-	lwpoint_getPoint4d_p(lwpoint, &p);
+	if (!lwpoint_getPoint4d_p(lwpoint, &p))
+	{
+		lwline_free(lwline);
+		lwpoint_free(lwpoint);
+		PG_FREE_IF_COPY(gs1, 0);
+		PG_FREE_IF_COPY(gs2, 1);
+		PG_RETURN_NULL();
+	}
 
 	ret = ptarray_locate_point_spheroid(pa, &p, &s, tolerance, NULL, &p_proj);
 

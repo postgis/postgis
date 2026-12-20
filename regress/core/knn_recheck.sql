@@ -239,3 +239,7 @@ SET enable_seqscan = false;
 SELECT '#5782', l FROM t5782 ORDER BY g <-> 'POINT(18.006691126034692 69.04048768506776)'::geometry;
 DROP TABLE t5782;
 SET enable_seqscan to default;
+
+-- Empty M point distance_nd must return NULL rather than reading uninitialized stack
+SELECT 'distance_nd_empty_lhs', ('POINT M EMPTY'::geometry <<->> 'POINT M (0 0 0)'::geometry) IS NULL;
+SELECT 'distance_nd_empty_rhs', ('POINT M (0 0 0)'::geometry <<->> 'POINT M EMPTY'::geometry) IS NULL;
