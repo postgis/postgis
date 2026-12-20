@@ -1709,12 +1709,21 @@ FROM data;</programlisting>
                 produces 5 faces (one side wall is filtered out because the
                 slope reaches the far edge before the full height).
             </para>
-            <programlisting language="sql" role="visual-skip">SELECT
-  ST_NumPatches(CG_GenerateSkillionRoof(
-    'POLYGON((0 0,5 0,5 4,0 4,0 0))', 2.0)) AS "height 2",
-  ST_NumPatches(CG_GenerateSkillionRoof(
-    'POLYGON((0 0,5 0,5 4,0 4,0 0))', 4.0)) AS "height 4";</programlisting>
-<screen role="text-primary">6 | 5</screen>
+            <programlisting language="sql">WITH data AS (
+  SELECT 'POLYGON((0 0,5 0,5 4,0 4,0 0))'::geometry AS footprint
+), roofs AS (
+  SELECT footprint,
+         CG_GenerateSkillionRoof(footprint, 2.0) AS roof_2,
+         CG_GenerateSkillionRoof(footprint, 4.0) AS roof_4
+  FROM data
+)
+SELECT footprint AS input_footprint,
+       roof_2 AS result_roof_height_2,
+       roof_4 AS result_roof_height_4,
+       ST_NumPatches(roof_2) AS "height 2",
+       ST_NumPatches(roof_4) AS "height 4"
+FROM roofs;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns visual-separate-output">6 | 5</screen>
 
             <para>The height 2.0 result is shown with its footprint.</para>
             <programlisting language="sql">WITH data AS (

@@ -597,6 +597,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Refresh cached boxes on affected rows with
           postgis_addbbox(postgis_dropbbox(geom))
           (Darafei Praliaskouski)
+ - GT-1146, Clarify input and output in manual figures (Darafei Praliaskouski)
  - GT-1322, ORDER BY geom <-> ... no longer fails with "index returned tuples
           in wrong order" when the distance rounds below the GiST bound
           (Darafei Praliaskouski)

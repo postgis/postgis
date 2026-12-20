@@ -360,12 +360,13 @@ Supported bits are:
         <programlisting language="sql">WITH input(arc) AS (
   VALUES ('CIRCULARSTRING(0 0,1 2,3 0)'::geometry)
 )
-SELECT ST_OrderingEquals(
-         ST_CurveToLine(arc, 0.1, 1, 1),
+SELECT arc AS input_arc, line AS result_line,
+       ST_OrderingEquals(
+         line,
          ST_Reverse(ST_CurveToLine(ST_Reverse(arc), 0.1, 1, 1))
        ) AS same_path
-FROM input;</programlisting>
-        <screen>t</screen>
+FROM input CROSS JOIN LATERAL ST_CurveToLine(arc, 0.1, 1, 1) AS t(line);</programlisting>
+        <screen role="visual-geometry-columns">t</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
@@ -2006,10 +2007,12 @@ FROM data;</programlisting>
 <programlisting language="sql">WITH data(geom) AS (
   VALUES ('LINESTRING(0 0,1 0,2 1)'::geometry)
 )
-SELECT ST_Equals(geom, ST_Reverse(geom)) AS same_point_set,
+SELECT geom AS input_line,
+       ST_Reverse(geom) AS result_reversed,
+       ST_Equals(geom, ST_Reverse(geom)) AS same_point_set,
        ST_OrderingEquals(geom, ST_Reverse(geom)) AS same_vertex_order
 FROM data;</programlisting>
-<screen> same_point_set | same_vertex_order
+<screen role="visual-geometry-columns"> same_point_set | same_vertex_order
 ----------------+-------------------
  t              | f
 (1 row)</screen>
@@ -2107,10 +2110,11 @@ FROM data;</programlisting>
 <programlisting language="sql">WITH input(geom) AS (
   VALUES ('LINESTRING(0 0,1 0,9 0)'::geometry)
 )
-SELECT segment.path[1] AS segment_no, ST_Length(segment.geom) AS length
+SELECT segment.path[1] AS segment_no, ST_Length(segment.geom) AS length,
+       segment.geom AS result_segment
 FROM input CROSS JOIN LATERAL ST_DumpSegments(ST_Segmentize(geom, 5)) AS segment
 ORDER BY segment_no;</programlisting>
-<screen> segment_no | length
+<screen role="visual-geometry-columns"> segment_no | length
 ------------+--------
           1 |      1
           2 |      4

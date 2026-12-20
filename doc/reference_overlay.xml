@@ -128,12 +128,15 @@
     SELECT parcel_id, ST_Union(geom) AS geom
     FROM cutters
     GROUP BY parcel_id
+), remaining AS (
+    SELECT p.id, COALESCE(ST_Difference(p.geom, m.geom), p.geom) AS geom
+    FROM parcels AS p
+    LEFT JOIN merged AS m ON m.parcel_id = p.id
 )
-SELECT p.id, ST_Area(COALESCE(ST_Difference(p.geom, m.geom), p.geom)) AS remaining
-FROM parcels AS p
-LEFT JOIN merged AS m ON m.parcel_id = p.id
-ORDER BY p.id;</programlisting>
-<screen> id | remaining
+SELECT id, ST_Area(geom) AS remaining, geom AS result_parcel
+FROM remaining
+ORDER BY id;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns"> id | remaining
 ----+-----------
   1 |         9
   2 |         4
@@ -278,18 +281,33 @@ FROM data;</programlisting>
         If the result must be polygonal, use
         <xref linkend="ST_CollectionExtract"/> with type 3. The result
         is empty when the intersection only contains lines or points.</para>
-<programlisting language="sql">WITH overlap AS (
-    SELECT ST_Intersection(
-        ST_MakeEnvelope(0, 0, 2, 2),
-        ST_MakeEnvelope(2, 0, 4, 2)
-    ) AS geom
+<programlisting language="sql">WITH input AS (
+    SELECT ST_MakeEnvelope(0, 0, 2, 2) AS a,
+           ST_MakeEnvelope(2, 0, 4, 2) AS b
+), overlap AS (
+    SELECT a, b, ST_Intersection(a, b) AS geom
+    FROM input
 )
-SELECT ST_GeometryType(geom) AS shared_type,
+SELECT a AS input_a, b AS input_b, geom AS result_intersection,
+       ST_GeometryType(geom) AS shared_type,
        ST_IsEmpty(ST_CollectionExtract(geom, 3)) AS no_polygon
 FROM overlap;</programlisting>
-<screen>  shared_type  | no_polygon
+<screen role="visual-primary text-primary visual-geometry-columns">  shared_type  | no_polygon
 ---------------+------------
  ST_LineString | t
+(1 row)</screen>
+<para>When polygons overlap in area, the intersection is the shared polygon:</para>
+<programlisting language="sql">WITH input AS (
+    SELECT ST_MakeEnvelope(0, 0, 2, 2) AS a,
+           ST_MakeEnvelope(1, 1, 3, 3) AS b
+)
+SELECT a AS input_a, b AS input_b,
+       ST_Intersection(a, b) AS result_intersection,
+       ST_Area(ST_Intersection(a, b)) AS shared_area
+FROM input;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns"> shared_area
+------------
+          1
 (1 row)</screen>
       </refsection>
         <refsection>
@@ -544,9 +562,10 @@ exact_split     | GEOMETRYCOLLECTION(LINESTRING(0 0,100 0))</screen>
   SELECT ST_MakeEnvelope(0, 0, 6, 2) AS area,
          'MULTILINESTRING((2 -1,2 3),(4 -1,4 3))'::geometry AS blade
 )
-SELECT array_agg(ST_Area(piece.geom) ORDER BY piece.path) AS areas
+SELECT array_agg(ST_Area(piece.geom) ORDER BY piece.path) AS areas,
+       ST_Collect(piece.geom) AS result_split
 FROM input CROSS JOIN LATERAL ST_Dump(ST_Split(area, blade)) AS piece;</programlisting>
-<screen>{4,4,4}</screen>
+<screen role="visual-primary text-primary visual-geometry-columns">{4,4,4}</screen>
         </refsection>
         <refsection>
         <title>See Also</title>
@@ -781,11 +800,17 @@ new_areas(geom) AS (
   VALUES (ST_MakeEnvelope(1, 0, 3, 2)),
          (ST_MakeEnvelope(3, 0, 5, 2))
 )
-SELECT ST_Area(ST_SymDifference(old_cover.geom, new_cover.geom))
-       AS changed_area
+SELECT
+       (SELECT ST_Collect(geom) FROM old_areas) AS input_old_cover,
+       (SELECT ST_Collect(geom) FROM new_areas) AS input_new_cover,
+       ST_SymDifference(old_cover.geom, new_cover.geom) AS result_changed,
+       ST_Area(ST_SymDifference(old_cover.geom, new_cover.geom)) AS changed_area
 FROM (SELECT ST_Union(geom) AS geom FROM old_areas) AS old_cover
 CROSS JOIN (SELECT ST_Union(geom) AS geom FROM new_areas) AS new_cover;</programlisting>
-<screen>4</screen>
+<screen role="visual-primary text-primary visual-geometry-columns"> changed_area
+--------------
+            4
+(1 row)</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
@@ -1034,10 +1059,10 @@ FROM (
   FROM parcels
   GROUP BY zone
 )
-SELECT zone, ST_Area(part.geom) AS area
+SELECT zone, ST_Area(part.geom) AS area, part.geom AS result_parcel
 FROM dissolved CROSS JOIN LATERAL ST_Dump(dissolved.geom) AS part
 ORDER BY zone, area;</programlisting>
-<screen> zone | area
+<screen role="visual-primary text-primary visual-geometry-columns"> zone | area
 ------+------
  A    |    2
  A    |    6

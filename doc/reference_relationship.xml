@@ -146,7 +146,7 @@ FROM (SELECT 'POINT(0 0 2)'::geometry As pt, 'LINESTRING (0 0 1,0 2 3)'::geometr
 
     <para><function>ST_Contains</function> returns <varname>TRUE</varname> in the following situations:</para>
 
-    <para>A LineString contains a MultiPoint whose points lie in its interior or boundary.</para>
+    <para>A LineString (a) contains a MultiPoint (b) whose points lie in its interior or boundary.</para>
     <programlisting language="sql">SELECT ST_Contains(a, b)
 FROM (SELECT
   'LINESTRING (10 190,60 80,130 120,190 10)'::geometry AS a,

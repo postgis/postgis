@@ -215,6 +215,11 @@ coordinate frame. Use `role="visual-separate-output"` when independent output
 columns should be compared in separate frames at a common scale. Geometry
 columns named with an `input_` prefix are treated as authored input layers; in
 separate-output mode their remaining column names also label their frames.
+Use `role="visual-geometry-columns"` on a `screen` when the example
+returns extra geometry columns for the figure alongside documented values
+such as areas or counts. Name the figure-only columns `input_*` or
+`result_*`. The figure includes those columns, and the example checker
+compares the remaining columns with the `screen`.
 Use `role="psql-expanded"` on a `screen` when a wide result is clearer in
 psql's expanded display: one `-[ RECORD n ]-` block per row and one
 `column | value` line per field. The example runner transposes this display
