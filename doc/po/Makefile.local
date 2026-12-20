@@ -3,11 +3,15 @@
 
 XML_LANG ?= $(subst _,-,$(patsubst -%,%,$(DOCSUFFIX)))
 
+LOCALIZED_MAKE = yes
+SANITIZED_PO = postgis-manual.sanitized.po
+
 local-all: local-html comments
 
 # We do not want to recurse in parent dir for the "clean" rule
 local-clean: local-html-clean local-pdf-clean local-epub-clean local-cheatsheet-clean
 	rm -f images # work around https://trac.osgeo.org/postgis/ticket/5422
+	rm -f $(SANITIZED_PO) $(SANITIZED_PO).tmp
 	rm -f $(XML_INPUTS)
 	rm -f postgis-out.xml.in postgis-nospecial.xml.in
 	rm -rf xsl
@@ -28,7 +32,16 @@ include ../../Makefile
 # XML gettext tools
 PO2XML=po2xml
 
-$(XML_SOURCES): %.xml: postgis-manual.po $(abs_srcdir)/%.xml
+# Drop individual broken XML translations to English at build time so Weblate
+# markup mistakes cannot break full localized builds.
+$(SANITIZED_PO): postgis-manual.po $(abs_top_srcdir)/utils/docs/check_po_xml.py $(abs_top_srcdir)/doc/postgis.xml
+ifneq ($(PYTHON3),)
+	$(PYTHON3) $(abs_top_srcdir)/utils/docs/check_po_xml.py --doc-dir "$(abs_srcdir)" --sanitize $< $@.tmp && mv $@.tmp $@
+else
+	cp $< $@
+endif
+
+$(XML_SOURCES): %.xml: $(SANITIZED_PO) $(abs_srcdir)/%.xml
 	$(PO2XML) $(abs_srcdir)/$@ $< > $@.tmp
 	if test "$@" = "postgis.xml"; then \
 		$(PERL) -0pi -e 's/(<book\b)(?![^>]*\bxml:lang=)/$$1 xml:lang="$(XML_LANG)"/' $@.tmp; \

@@ -18,6 +18,7 @@ variables:
       - "doc/html/*.css"
       # Build-time geometry renderer
       - "utils/docs/check_po_xml.py"
+      - "utils/docs/tests/test_check_po_xml.py"
       - "utils/docs/postgis_exampletest.py"
       - "utils/docs/tests/test_postgis_exampletest.py"
       - "liblwgeom/lwout_svg.c"
@@ -158,6 +159,14 @@ steps:
       - make -C build-docs/doc/ epub
     when:
       - path: *when_path
+
+  check-po:
+    image: *test_image
+    pull: true
+    commands:
+      - python3 utils/docs/check_po_xml.py
+    when:
+      - path: *when_path_full
 
   # Report clone/network diagnostics for SAC #3666 (ci/sac_dns_debug.md). Never changes the build result.
   extended-diagnostics:

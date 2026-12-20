@@ -102,10 +102,15 @@ esac
 
 release_docs_tmpdir=
 release_docs_pgdata=
+doc_postgis_xml_orig=
+degraded_localized=()
 
 cleanup_release_docs_pg()
 {
   status=$?
+  if test -n "${doc_postgis_xml_orig}" && test -f "${doc_postgis_xml_orig}"; then
+    mv -f -- "${doc_postgis_xml_orig}" "$(dirname "${doc_postgis_xml_orig}")/postgis.xml" || true
+  fi
   if test "${status}" -ne 0 && test -n "${release_docs_tmpdir}" && test -f "${release_docs_tmpdir}/postgresql.log"; then
     tail -n 100 "${release_docs_tmpdir}/postgresql.log"
   fi
@@ -209,7 +214,8 @@ echo "Micro: $POSTGIS_MICRO_VERSION"
 #inject a development time stamp if we are in development branch
 # TODO: provide support for an env variable to do this ?
 if [[ "$POSTGIS_MICRO_VERSION" == *"dev"* ]]; then
-  cp postgis.xml postgis.xml.orig #we for dev will inject stuff into file, so backup original
+  doc_postgis_xml_orig="$(pwd)/postgis.xml.orig"
+  cp postgis.xml "${doc_postgis_xml_orig}" # we for dev will inject stuff into file, so backup original
   GIT_TIMESTAMP=$(git log -1 --pretty=format:%ct)
   GIT_TIMESTAMP=$(date -d @"${GIT_TIMESTAMP}") #convert to UTC date
   export GIT_TIMESTAMP
@@ -219,22 +225,38 @@ if [[ "$POSTGIS_MICRO_VERSION" == *"dev"* ]]; then
   sed -i 's,'"$part_old"','"$part_new"',' postgis.xml
 fi
 
+run_localized()
+{
+  local label=$1
+  shift
+  if ! "$@"; then
+    echo "WARNING: localized documentation step failed (continuing publish): ${label}" >&2
+    degraded_localized+=("${label}")
+  fi
+}
+
+# Build and install English documentation first so broken translations cannot
+# block the primary manual, PDF, or website assets.
 make cheatsheets
+make html
 make -e chunked-html # TODO: do we really want this too in the doc-html-*.tar.gz package ?
-make -j"${LOCALIZED_HTML_JOBS}" html-localized # TODO: do we really want this too in the doc-html-*.tar.gz package ?
+make html-assets-install
+make html-install
+make chunked-html-install
+make cheatsheet-install
+make pdf-install
+#make epub-install # || : survive failure
+
+# Build and install localized HTML and cheat sheets best-effort per language.
+run_localized "html-localized" make -k -j"${LOCALIZED_HTML_JOBS}" html-localized
 
 package="doc-html-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}.tar.gz"
 tar -czf "$package" --exclude='static' --exclude='wkt' --exclude '*.o' html
 cp "${package}" "${STUFF_DIR}"
 
-# Install all html
-make html-assets-install
-make html-install
-make html-install-localized
-make chunked-html-install
-make -j"${LOCALIZED_HTML_JOBS}" chunked-html-install-localized
-make cheatsheet-install
-make cheatsheet-install-localized
+run_localized "html-install-localized" make -k html-install-localized
+run_localized "chunked-html-install-localized" make -k -j"${LOCALIZED_HTML_JOBS}" chunked-html-install-localized
+run_localized "cheatsheet-install-localized" make -k cheatsheet-install-localized
 
 # Strip out the "postgis-" suffix
 # from chunked html directories, backing
@@ -250,29 +272,11 @@ done < <(
   find "${HTML_DIR}" -maxdepth 1 -mindepth 1 -type d -name 'postgis-*'
 )
 
-
-# Build and install pdf and epub
-make pdf-install # || : survive failure
-#make epub-install # || : survive failure
-
-# build japanese, french, german, chinese, korean pdf
-make -C ../doc/po/ja local-pdf-install
-make -C ../doc/po/fr local-pdf-install
-make -C ../doc/po/de local-pdf-install
-make -C ../doc/po/zh_Hans local-pdf-install
-make -C ../doc/po/ko_KR local-pdf-install
-make -C ../doc/po/sv local-pdf-install
-
-# build comments files
-make -C ../doc/po/ja comments
-make -C ../doc/po/fr comments
-make -C ../doc/po/de comments
-make -C ../doc/po/zh_Hans comments
-make -C ../doc/po/ko_KR comments
-make -C ../doc/po/sv comments
-# Build and install localized pdf and epub
-# make pdf-install-localized # || : survive failures
-#make epub-install-localized # || : survive failures
+# Build japanese, french, german, chinese, korean, swedish PDF and comments best-effort.
+for lang in ja fr de zh_Hans ko_KR sv; do
+  run_localized "local-pdf-install:${lang}" make -C "../doc/po/${lang}" local-pdf-install
+  run_localized "comments:${lang}" make -C "../doc/po/${lang}" comments
+done
 
 if [[ "$POSTGIS_MICRO_VERSION" == *"dev"* ]]; then
 
@@ -286,6 +290,13 @@ if [[ "$POSTGIS_MICRO_VERSION" == *"dev"* ]]; then
   done
 
   # restore the backedup xml file
-  cp postgis.xml.orig postgis.xml
+  if test -f "${doc_postgis_xml_orig}"; then
+    mv -f -- "${doc_postgis_xml_orig}" postgis.xml
+    doc_postgis_xml_orig=
+  fi
 
+fi
+
+if test "${#degraded_localized[@]}" -gt 0; then
+  echo "WARNING: localized doc targets degraded: ${degraded_localized[*]}" >&2
 fi
