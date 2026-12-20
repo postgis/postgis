@@ -9,8 +9,10 @@ The current macOS pull-request build is defined in
 `.github/workflows/ci-macos.yml`. Use that workflow as the source of truth when
 checking platform-specific dependencies or flags.
 
-For the decision about whether Woodpecker should grow native Darwin coverage,
-see [macOS coverage options](../testing/macos-coverage-options.md).
+The native Darwin ARM64 Woodpecker workflow is defined in `.woodpecker/macos.yml`
+and `ci/woodie/macos.sh`; see [macOS Woodie agent](macos-woodie.md) for host
+registration and [macOS coverage options](../testing/macos-coverage-options.md)
+for the coverage boundary.
 
 At the time of this note, the job uses `macos-latest`, Homebrew, PostgreSQL 18,
 and clang through ccache. It builds the topology, SFCGAL, and protobuf paths,
