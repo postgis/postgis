@@ -147,6 +147,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_single_split.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint_merge_edges.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addpoint_6121.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpoint.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addpolygon.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_small_magnitudes.sql \
