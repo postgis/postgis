@@ -529,7 +529,7 @@ srs_find_planar(const char *auth_name, const LWGEOM *bounds, struct srs_data *st
 	}
 
 	/* Put the list of entries into order of area size, smallest to largest */
-	qsort(state->entries, state->num_entries, sizeof(struct srs_data), srs_entry_cmp);
+	qsort(state->entries, state->num_entries, sizeof(*(state->entries)), srs_entry_cmp);
 
 	proj_crs_info_list_destroy(crs_list_ptr);
 	proj_get_crs_list_parameters_destroy(params);
