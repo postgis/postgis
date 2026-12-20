@@ -14,6 +14,8 @@ if test "${CI_PIPELINE_EVENT:-}" = pull_request; then
   export NEWS_CHECK_BASE_REF
 fi
 
+bash ci/github/test_pull_image_with_fallback.sh
+
 sh autogen.sh
 ./configure --without-pgconfig --prefix=/tmp/pgx
 make
