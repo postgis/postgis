@@ -144,21 +144,16 @@ XSLTPROC_CHUNKED_HTML_OPTS = \
 	--stringparam img.src.path ../ \
 	--stringparam html.stylesheet ../style.css?v=$(HTML_ASSET_VERSION) \
 	--stringparam postgis_version $(POSTGIS_MAJOR_VERSION).$(POSTGIS_MINOR_VERSION) \
-	--stringparam html.script "../postgis-ref-index.js?v=$(HTML_ASSET_VERSION) ../example-blocks.js?v=$(HTML_ASSET_VERSION)"
+	--stringparam html.script "../$(notdir $(HTML_REF_INDEX_JS))?v=$(HTML_ASSET_VERSION) ../example-blocks.js?v=$(HTML_ASSET_VERSION)"
 
 HTML_DOCBOOK_XSL=$(builddir)/postgis-html.xsl
 CHUNK_HTML_DOCBOOK_XSL=$(builddir)/postgis-chunk-html.xsl
 POSTGIS_HTML_BLOCK_LABELS_XSL=$(abs_srcdir)/xsl/postgis-html-block-labels.xsl
 POSTGIS_DBLATEX_BLOCK_LABELS_XSL=$(abs_srcdir)/xsl/postgis-dblatex-block-labels.xsl
 POSTGIS_BLOCK_LABELS_COMMON_XSL=$(abs_srcdir)/xsl/postgis-block-labels-common.xsl
-HTML_REF_INDEX_JSON=$(html_builddir)/postgis-ref-index.json
-HTML_REF_INDEX_JS=$(html_builddir)/postgis-ref-index.js
+HTML_REF_INDEX_JSON=$(html_builddir)/postgis-ref-index$(filter-out -en,$(DOCSUFFIX)).json
+HTML_REF_INDEX_JS=$(HTML_REF_INDEX_JSON:.json=.js)
 HTML_REF_INDEX=$(HTML_REF_INDEX_JSON) $(HTML_REF_INDEX_JS)
-ifeq ($(DOCSUFFIX),-en)
-HTML_REF_INDEX_DEPS=$(HTML_REF_INDEX)
-else
-HTML_REF_INDEX_DEPS=
-endif
 
 # DBLatex's dblatex script for PDF generation from DocBook
 DBLATEX=@DBLATEX@
@@ -498,7 +493,7 @@ else
 endif
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 
-$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) manual-pages.xsl.xml $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
+$(html_builddir)/postgis$(DOCSUFFIX)/index.html: postgis-out.xml Makefile $(CHUNK_HTML_DOCBOOK_XSL) manual-pages.xsl.xml $(HTML_REF_INDEX) $(HTML_RUNTIME_ASSETS) \
 	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		$(XSLTPROC_CHUNKED_HTML_OPTS) \
@@ -559,8 +554,8 @@ chunked-html-install-localized: $(localized_chunked_install_targets) ## Install 
 cheatsheet-install-localized: $(localized_cheatsheet_install_targets) ## Install cheat sheets for supported languages
 	@:
 
-# Prepare the shared English assets once before the localized HTML fan-out.
-localized-html-assets: $(HTML_REF_INDEX) visual-examples
+# Prepare shared visual examples once before the localized HTML fan-out.
+localized-html-assets: visual-examples
 
 html-localized-%: check-localized-% | localized-html-assets
 	@echo "Making html for language $*..."
@@ -585,11 +580,11 @@ cheatsheet-install-localized-%:
     $(MAKE) -C po/$$lang local-$$rule || exit 1; \
   done
 
-$(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBOOK_XSL) $(HTML_REF_INDEX_DEPS) $(HTML_RUNTIME_ASSETS) \
+$(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBOOK_XSL) $(HTML_REF_INDEX) $(HTML_RUNTIME_ASSETS) \
 	$(visual_examples_mode)
 	$(XSLTPROC) $(XSLTPROC_COMMONOPTS) \
 		--stringparam html.stylesheet style.css?v=$(HTML_ASSET_VERSION) \
-		--stringparam html.script "postgis-ref-index.js?v=$(HTML_ASSET_VERSION) example-blocks.js?v=$(HTML_ASSET_VERSION)" \
+		--stringparam html.script "$(notdir $(HTML_REF_INDEX_JS))?v=$(HTML_ASSET_VERSION) example-blocks.js?v=$(HTML_ASSET_VERSION)" \
 		--stringparam postgis.visual.manifest "$(wildcard $(visual_examples_manifest))" \
 		--stringparam postgis.visual.version "$(HTML_ASSET_VERSION)" \
 		--output $(html_builddir)/postgis$(DOCSUFFIX).html \
@@ -817,37 +812,60 @@ man-uninstall:
 	rm -f $(DESTDIR)$(mandir)/man1/postgis.1
 	rm -f $(DESTDIR)$(mandir)/man1/postgis_restore.1
 
-html-install: $(html_builddir)/postgis$(DOCSUFFIX).html
+html-install: $(html_builddir)/postgis$(DOCSUFFIX).html html-ref-index-install
 	mkdir -p $(DESTDIR)$(htmldir)
 	$(INSTALL_DATA) $(html_builddir)/postgis$(DOCSUFFIX).html $(DESTDIR)$(htmldir)/
 
 html-uninstall:
 	rm -f $(DESTDIR)$(htmldir)/postgis$(DOCSUFFIX).html
+	$(remove_unused_html_index)
 
-chunked-html-install: chunked-html
+chunked-html-install: chunked-html html-ref-index-install
 	mkdir -p $(DESTDIR)$(htmldir)
 	cp -R $(html_builddir)/postgis$(DOCSUFFIX) $(DESTDIR)$(htmldir)/
 
 chunked-html-uninstall:
 	rm -rf $(DESTDIR)$(htmldir)/postgis$(DOCSUFFIX)/
+	$(remove_unused_html_index)
 
-html-assets-install: images-install $(HTML_REF_INDEX)
+.PHONY: html-ref-index-install
+html-ref-index-install: $(HTML_REF_INDEX)
+	mkdir -p $(DESTDIR)$(htmldir)
+	$(INSTALL_DATA) $(HTML_REF_INDEX) $(DESTDIR)$(htmldir)/
+
+installed_html_index = $(addprefix $(DESTDIR)$(htmldir)/,$(notdir $(HTML_REF_INDEX)))
+# postgis_release_docs.sh renames postgis-<language> directories.
+released_html_languages = en $(patsubst pt_BR,br,$(patsubst it_IT,it,$(translations)))
+released_html_page = "$(DESTDIR)$(htmldir)/$(1)/index.html"
+remove_unused_html_index = test -f "$(DESTDIR)$(htmldir)/postgis$(DOCSUFFIX).html" || \
+                           test -f "$(DESTDIR)$(htmldir)/postgis$(DOCSUFFIX)/index.html" || \
+                           test -f $(call released_html_page,$(patsubst -%,%,$(DOCSUFFIX))) || \
+                           rm -f $(installed_html_index)
+
+html-assets-install: images-install html-ref-index-install
 	$(INSTALL_DATA) $(abs_srcdir)/html/style.css $(DESTDIR)$(htmldir)/
 	$(INSTALL_DATA) $(abs_srcdir)/html/example-blocks.js $(DESTDIR)$(htmldir)/
-	$(INSTALL_DATA) $(HTML_REF_INDEX_JSON) $(DESTDIR)$(htmldir)/
-	$(INSTALL_DATA) $(HTML_REF_INDEX_JS) $(DESTDIR)$(htmldir)/
 
-html-assets-uninstall: images-uninstall
-	rm -f $(DESTDIR)$(htmldir)/style.css
-	rm -f $(DESTDIR)$(htmldir)/example-blocks.js
-	rm -f $(DESTDIR)$(htmldir)/postgis-ref-index.json
-	rm -f $(DESTDIR)$(htmldir)/postgis-ref-index.js
+# Make executes recipes containing $(MAKE) during a dry run. Leave removals to the submake.
+html-assets-uninstall:
+	@set -- "$(DESTDIR)$(htmldir)"/postgis-*.html "$(DESTDIR)$(htmldir)"/postgis-*/index.html; \
+	for manual do if test -f "$$manual"; then exit 0; fi; done; \
+	for lang in $(released_html_languages); do \
+	  if test -f $(call released_html_page,$$lang); then exit 0; fi; \
+	done; \
+	$(MAKE) remove-html-assets
+
+.PHONY: remove-html-assets
+remove-html-assets: images-uninstall
+	rm -f "$(DESTDIR)$(htmldir)/style.css" "$(DESTDIR)$(htmldir)/example-blocks.js"
+	$(remove_unused_html_index)
 
 docs-install: html-install html-assets-install
 	mkdir -p $(DESTDIR)$(PGSQL_DOCDIR)/postgis
 	$(INSTALL_DATA) ../README.postgis $(DESTDIR)$(PGSQL_DOCDIR)/postgis/README.postgis
 
-docs-uninstall: html-uninstall html-assets-uninstall
+docs-uninstall: html-uninstall
+	$(MAKE) html-assets-uninstall
 	rm -f $(DESTDIR)$(PGSQL_DOCDIR)/postgis/README.postgis
 
 install: comments-install man-install ## Install sql comments and man pages

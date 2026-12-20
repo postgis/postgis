@@ -23,6 +23,11 @@
     if (!scriptElement || !scriptElement.src) {
       return null;
     }
+    var indexScript = scriptElement.previousElementSibling;
+    var indexUrl = indexScript && indexScript.src;
+    if (indexUrl && /\/postgis-ref-index(?:-[a-zA-Z_]+)?\.js(?:\?|$)/.test(indexUrl)) {
+      return indexUrl.replace(/\.js(\?|$)/, '.json$1');
+    }
     return new URL('postgis-ref-index.json', scriptElement.src).toString();
   }
 
