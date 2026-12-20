@@ -293,6 +293,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - #2133, [raster] Speed up expression-based ST_MapAlgebra and
+          ST_MapAlgebraExpr by evaluating scalar expressions directly instead of
+          running SPI per pixel
+          (reported by Regina Obe; fixed by Darafei Praliaskouski)
  - #2993, [topology] Pre-compute face splits before inserting new edges and
           keep outer face on clockwise islands to avoid redundant edge and
           node updates (Darafei Praliaskouski)

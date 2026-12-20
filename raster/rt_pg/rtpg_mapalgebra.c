@@ -39,11 +39,17 @@
 #include <executor/spi.h>
 #include <lib/stringinfo.h>
 #include <nodes/bitmapset.h>
+#include <nodes/nodeFuncs.h> /* for exprType */
+#include <nodes/params.h>
+#include <nodes/plannodes.h>
+#include <optimizer/clauses.h> /* for contain_subplans */
 #include <utils/lsyscache.h>   /* for get_typlenbyvalalign */
 #include <utils/array.h>       /* for ArrayType */
 #include <utils/builtins.h>    /* for cstring_to_text */
 #include <utils/float.h>       /* for float8in */
 #include <utils/fmgrprotos.h>  /* for exact arithmetic on distant line endpoints */
+#include <utils/plancache.h>
+#include <utils/snapmgr.h>
 #include <catalog/pg_type.h>   /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
 #include <executor/executor.h> /* for GetAttributeByName */
 
@@ -1280,16 +1286,155 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 /* ---------------------------------------------------------------- */
 
 typedef struct {
+	CachedPlan *cplan;
+	ParamListInfo param_list;
+	ExprState *expr_state;
+} rtpg_expr_fast_plan;
+
+static bool
+rtpg_expr_fast_init(SPIPlanPtr spi_plan, uint32_t argcount, const Oid *argtype, rtpg_expr_fast_plan *fast)
+{
+	CachedPlan *cplan;
+	PlannedStmt *pstmt;
+	Result *res;
+	TargetEntry *tle;
+	ParamListInfo param_list;
+	ExprState *expr_state;
+
+	memset(fast, 0, sizeof(*fast));
+	if (!spi_plan || argcount == 0 || !argtype || !ActiveSnapshotSet())
+		return false;
+
+	cplan = SPI_plan_get_cached_plan(spi_plan);
+	if (!cplan)
+		return false;
+
+	if (list_length(cplan->stmt_list) != 1)
+	{
+		ReleaseCachedPlan(cplan, NULL);
+		return false;
+	}
+
+	pstmt = linitial_node(PlannedStmt, cplan->stmt_list);
+	if (pstmt->commandType != CMD_SELECT || pstmt->hasReturning || pstmt->hasModifyingCTE ||
+	    pstmt->subplans != NIL || pstmt->planTree == NULL || !IsA(pstmt->planTree, Result))
+	{
+		ReleaseCachedPlan(cplan, NULL);
+		return false;
+	}
+
+	res = (Result *)pstmt->planTree;
+	if (res->plan.lefttree != NULL || res->plan.righttree != NULL || res->plan.initPlan != NIL ||
+	    res->plan.qual != NIL || res->resconstantqual != NULL || list_length(res->plan.targetlist) != 1)
+	{
+		ReleaseCachedPlan(cplan, NULL);
+		return false;
+	}
+
+	tle = linitial_node(TargetEntry, res->plan.targetlist);
+	if (tle->resjunk || tle->expr == NULL || exprType((Node *)tle->expr) != FLOAT8OID ||
+	    contain_subplans((Node *)tle->expr))
+	{
+		ReleaseCachedPlan(cplan, NULL);
+		return false;
+	}
+
+	param_list = makeParamList((int)argcount);
+	for (uint32_t i = 0; i < argcount; i++)
+	{
+		param_list->params[i].value = (Datum)0;
+		param_list->params[i].isnull = true;
+		param_list->params[i].pflags = 0;
+		param_list->params[i].ptype = argtype[i];
+	}
+
+	expr_state = ExecInitExprWithParams(tle->expr, param_list);
+	if (!expr_state)
+	{
+		pfree(param_list);
+		ReleaseCachedPlan(cplan, NULL);
+		return false;
+	}
+
+	fast->cplan = cplan;
+	fast->param_list = param_list;
+	fast->expr_state = expr_state;
+	return true;
+}
+
+static void
+rtpg_expr_fast_destroy(rtpg_expr_fast_plan *fast)
+{
+	if (fast->cplan)
+		ReleaseCachedPlan(fast->cplan, NULL);
+	memset(fast, 0, sizeof(*fast));
+}
+
+static bool
+rtpg_expr_eval(SPIPlanPtr plan,
+	       const rtpg_expr_fast_plan *fast,
+	       ExprContext *econtext,
+	       Datum *values,
+	       const char *nulls,
+	       uint32_t argcount,
+	       double *value,
+	       bool *isnull,
+	       const char *caller,
+	       int plan_id)
+{
+	if (fast && fast->expr_state)
+	{
+		ParamExternData *params = fast->param_list->params;
+		Datum datum;
+
+		for (uint32_t i = 0; i < argcount; i++)
+		{
+			params[i].value = values[i];
+			params[i].isnull = (nulls[i] == 'n');
+		}
+		econtext->ecxt_param_list_info = fast->param_list;
+		datum = ExecEvalExprSwitchContext(fast->expr_state, econtext, isnull);
+		if (!*isnull)
+			*value = DatumGetFloat8(datum);
+		ResetExprContext(econtext);
+		return true;
+	}
+
+	if (SPI_execute_plan(plan, values, nulls, TRUE, 1) != SPI_OK_SELECT || !SPI_tuptable || SPI_processed != 1)
+	{
+		POSTGIS_RT_DEBUGF(3, "%s: unexpected error running prepared plan %d", caller, plan_id);
+		return false;
+	}
+
+	{
+		Datum datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, isnull);
+		if (SPI_result == SPI_ERROR_NOATTRIBUTE)
+		{
+			SPI_freetuptable(SPI_tuptable);
+			POSTGIS_RT_DEBUGF(3, "%s: could not get result of prepared plan %d", caller, plan_id);
+			return false;
+		}
+		if (!*isnull)
+			*value = DatumGetFloat8(datum);
+		SPI_freetuptable(SPI_tuptable);
+	}
+	return true;
+}
+
+typedef struct {
 	int exprcount;
 
 	struct {
 		SPIPlanPtr spi_plan;
 		uint32_t spi_argcount;
 		uint8_t *spi_argpos;
+		rtpg_expr_fast_plan fast;
 
 		int hasval;
 		double val;
 	} expr[3];
+
+	ExprContext *econtext;
 
 	struct {
 		int hasval;
@@ -1335,6 +1480,7 @@ rtpg_nmapalgebraexpr_arg_init(int cnt, char **kw)
 	arg->callback.kw.val = kw;
 
 	arg->callback.exprcount = 3;
+	arg->callback.econtext = NULL;
 	for (int i = 0; i < arg->callback.exprcount; i++)
 	{
 		arg->callback.expr[i].spi_plan = NULL;
@@ -1346,6 +1492,7 @@ rtpg_nmapalgebraexpr_arg_init(int cnt, char **kw)
 			return NULL;
 		}
 		memset(arg->callback.expr[i].spi_argpos, 0, sizeof(uint8_t) * cnt);
+		memset(&arg->callback.expr[i].fast, 0, sizeof(arg->callback.expr[i].fast));
 		arg->callback.expr[i].hasval = 0;
 		arg->callback.expr[i].val = 0;
 	}
@@ -1364,8 +1511,15 @@ rtpg_nmapalgebraexpr_arg_destroy(rtpg_nmapalgebraexpr_arg arg)
 
 	rtpg_nmapalgebra_arg_destroy(arg->bandarg);
 
+	if (arg->callback.econtext)
+	{
+		FreeExprContext(arg->callback.econtext, true);
+		arg->callback.econtext = NULL;
+	}
+
 	for (i = 0; i < arg->callback.exprcount; i++)
 	{
+		rtpg_expr_fast_destroy(&arg->callback.expr[i].fast);
 		if (arg->callback.expr[i].spi_plan)
 			SPI_freeplan(arg->callback.expr[i].spi_plan);
 		if (arg->callback.kw.count)
@@ -1475,24 +1629,18 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 		}
 	}
 
-	/* run prepared plan */
+	/* run compiled expression or prepared plan */
 	if (plan != NULL)
 	{
 		Datum values[12];
 		char nulls[12];
-		int spi_result = 0;
-
-		TupleDesc tupdesc;
-		SPITupleTable *tuptable = NULL;
-		HeapTuple tuple;
-		Datum datum;
-		bool isnull = FALSE;
+		bool isnull = false;
 
 		POSTGIS_RT_DEBUGF(4, "Running plan %d", id);
 
 		/* init values and nulls */
-		memset(values, (Datum)NULL, sizeof(Datum) * callback->kw.count);
-		memset(nulls, FALSE, sizeof(char) * callback->kw.count);
+		memset(values, 0, sizeof(Datum) * callback->kw.count);
+		memset(nulls, ' ', sizeof(char) * callback->kw.count);
 
 		if (callback->expr[id].spi_argcount)
 		{
@@ -1515,42 +1663,26 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 
 				switch (i)
 				{
-				/* [rast.x] */
+				/* [rast.x] / [rast1.x] */
 				case 0:
-					values[idx] = Int32GetDatum(arg->src_pixel[0][0] + 1);
-					break;
-				/* [rast.y] */
-				case 1:
-					values[idx] = Int32GetDatum(arg->src_pixel[0][1] + 1);
-					break;
-				/* [rast.val] */
-				case 2:
-				/* [rast] */
-				case 3:
-					if (!arg->nodata[0][0][0])
-						values[idx] = Float8GetDatum(arg->values[0][0][0]);
-					else
-						nulls[idx] = TRUE;
-					break;
-
-				/* [rast1.x] */
 				case 4:
 					values[idx] = Int32GetDatum(arg->src_pixel[0][0] + 1);
 					break;
-				/* [rast1.y] */
+				/* [rast.y] / [rast1.y] */
+				case 1:
 				case 5:
 					values[idx] = Int32GetDatum(arg->src_pixel[0][1] + 1);
 					break;
-				/* [rast1.val] */
+				/* [rast.val] / [rast] / [rast1.val] / [rast1] */
+				case 2:
+				case 3:
 				case 6:
-				/* [rast1] */
 				case 7:
 					if (!arg->nodata[0][0][0])
 						values[idx] = Float8GetDatum(arg->values[0][0][0]);
 					else
-						nulls[idx] = TRUE;
+						nulls[idx] = 'n';
 					break;
-
 				/* [rast2.x] */
 				case 8:
 					values[idx] = Int32GetDatum(arg->src_pixel[1][0] + 1);
@@ -1559,51 +1691,36 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 				case 9:
 					values[idx] = Int32GetDatum(arg->src_pixel[1][1] + 1);
 					break;
-				/* [rast2.val] */
+				/* [rast2.val] / [rast2] */
 				case 10:
-				/* [rast2] */
 				case 11:
 					if (!arg->nodata[1][0][0])
 						values[idx] = Float8GetDatum(arg->values[1][0][0]);
 					else
-						nulls[idx] = TRUE;
+						nulls[idx] = 'n';
 					break;
 				}
 			}
 		}
 
-		/* run prepared plan */
-		spi_result = SPI_execute_plan(plan, values, nulls, TRUE, 1);
-		if (spi_result != SPI_OK_SELECT || !SPI_tuptable || SPI_processed != 1)
+		if (!rtpg_expr_eval(plan,
+				    &callback->expr[id].fast,
+				    callback->econtext,
+				    values,
+				    nulls,
+				    callback->expr[id].spi_argcount,
+				    value,
+				    &isnull,
+				    "rtpg_nmapalgebraexpr_callback",
+				    id))
 		{
-			elog(ERROR,
-			     "rtpg_nmapalgebraexpr_callback: Unexpected error when running prepared statement %d",
-			     id);
+			elog(ERROR, "rtpg_nmapalgebraexpr_callback: Could not evaluate prepared statement %d", id);
 			return 0;
 		}
 
-		/* get output of prepared plan */
-		tupdesc = SPI_tuptable->tupdesc;
-		tuptable = SPI_tuptable;
-		tuple = tuptable->vals[0];
-
-		datum = SPI_getbinval(tuple, tupdesc, 1, &isnull);
-		if (SPI_result == SPI_ERROR_NOATTRIBUTE)
+		if (isnull)
 		{
-			if (SPI_tuptable)
-				SPI_freetuptable(tuptable);
-			elog(ERROR, "rtpg_nmapalgebraexpr_callback: Could not get result of prepared statement %d", id);
-			return 0;
-		}
-
-		if (!isnull)
-		{
-			*value = DatumGetFloat8(datum);
-			POSTGIS_RT_DEBUG(4, "Getting value from Datum");
-		}
-		else
-		{
-			/* 2 raster, check nodatanodataval */
+			/* 2 raster, check nodatanodataval; 1 raster, check nodataval */
 			if (arg->rasters > 1)
 			{
 				if (callback->nodatanodata.hasval)
@@ -1611,7 +1728,6 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 				else
 					*nodata = 1;
 			}
-			/* 1 raster, check nodataval */
 			else
 			{
 				if (callback->expr[1].hasval)
@@ -1620,9 +1736,6 @@ rtpg_nmapalgebraexpr_callback(rt_iterator_arg arg, void *userarg, double *value,
 					*nodata = 1;
 			}
 		}
-
-		if (SPI_tuptable)
-			SPI_freetuptable(tuptable);
 	}
 
 	if (*nodata && !callback->hasnodata)
@@ -1908,11 +2021,11 @@ RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS)
 			}
 
 			arg->callback.expr[i].spi_plan = SPI_prepare(sql, arg->callback.expr[i].spi_argcount, argtype);
-			pfree(argtype);
 			pfree(sql);
 
 			if (arg->callback.expr[i].spi_plan == NULL)
 			{
+				pfree(argtype);
 				rtpg_nmapalgebraexpr_arg_destroy(arg);
 				SPI_finish();
 				elog(
@@ -1921,6 +2034,14 @@ RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS)
 				    exprpos[i]);
 				PG_RETURN_NULL();
 			}
+
+			if (rtpg_expr_fast_init(arg->callback.expr[i].spi_plan,
+						arg->callback.expr[i].spi_argcount,
+						argtype,
+						&arg->callback.expr[i].fast) &&
+			    arg->callback.econtext == NULL)
+				arg->callback.econtext = CreateStandaloneExprContext();
+			pfree(argtype);
 		}
 		/* no args, just execute query */
 		else
@@ -7175,12 +7296,13 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 	int idx = 0;
 	int ret = -1;
 	TupleDesc tupdesc;
-	SPIPlanPtr spi_plan = NULL;
 	SPITupleTable *tuptable = NULL;
 	HeapTuple tuple;
+	SPIPlanPtr spi_plan = NULL;
+	rtpg_expr_fast_plan fast = {0};
+	ExprContext *econtext = NULL;
 	char *strFromText = NULL;
 	Datum *values = NULL;
-	Datum datum = (Datum)NULL;
 	char *nulls = NULL;
 	bool isnull = FALSE;
 	int i = 0;
@@ -7655,6 +7777,9 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 			elog(ERROR, "RASTER_mapAlgebraExpr: Could not prepare expression");
 			PG_RETURN_NULL();
 		}
+
+		if (rtpg_expr_fast_init(spi_plan, (uint32_t)argcount, argtype, &fast))
+			econtext = CreateStandaloneExprContext();
 	}
 
 	for (x = 0; x < width; x++)
@@ -7703,12 +7828,20 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 							}
 						}
 
-						ret = SPI_execute_plan(spi_plan, values, nulls, TRUE, 0);
-						if (ret != SPI_OK_SELECT || SPI_tuptable == NULL || SPI_processed != 1)
+						if (!rtpg_expr_eval(spi_plan,
+								    &fast,
+								    econtext,
+								    values,
+								    nulls,
+								    (uint32_t)argcount,
+								    &newval,
+								    &isnull,
+								    "RASTER_mapAlgebraExpr",
+								    0))
 						{
-							if (SPI_tuptable)
-								SPI_freetuptable(tuptable);
-
+							if (econtext)
+								FreeExprContext(econtext, true);
+							rtpg_expr_fast_destroy(&fast);
 							SPI_freeplan(spi_plan);
 							SPI_finish();
 
@@ -7726,22 +7859,7 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 							PG_RETURN_NULL();
 						}
 
-						tupdesc = SPI_tuptable->tupdesc;
-						tuptable = SPI_tuptable;
-
-						tuple = tuptable->vals[0];
-						datum = SPI_getbinval(tuple, tupdesc, 1, &isnull);
-						if (SPI_result == SPI_ERROR_NOATTRIBUTE)
-						{
-							POSTGIS_RT_DEBUGF(
-							    3,
-							    "Expression for pixel %d,%d (value %g) errored, skip setting",
-							    x + 1,
-							    y + 1,
-							    r);
-							newval = newinitialvalue;
-						}
-						else if (isnull)
+						if (isnull)
 						{
 							POSTGIS_RT_DEBUGF(
 							    3,
@@ -7751,12 +7869,6 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 							    r);
 							newval = newinitialvalue;
 						}
-						else
-						{
-							newval = DatumGetFloat8(datum);
-						}
-
-						SPI_freetuptable(tuptable);
 					}
 
 					else
@@ -7772,6 +7884,9 @@ RASTER_mapAlgebraExpr(PG_FUNCTION_ARGS)
 
 	if (initexpr != NULL)
 	{
+		if (econtext)
+			FreeExprContext(econtext, true);
+		rtpg_expr_fast_destroy(&fast);
 		SPI_freeplan(spi_plan);
 		SPI_finish();
 
@@ -8914,6 +9029,20 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 
 #define ARGKWCOUNT 8
 
+static void
+rtpg_mapalgebra2_free_spi(SPIPlanPtr *spi_plan, rtpg_expr_fast_plan *fast, uint32_t spi_count, ExprContext *econtext)
+{
+	if (econtext)
+		FreeExprContext(econtext, true);
+	for (uint32_t k = 0; k < spi_count; k++)
+	{
+		rtpg_expr_fast_destroy(&fast[k]);
+		if (spi_plan[k] != NULL)
+			SPI_freeplan(spi_plan[k]);
+	}
+	SPI_finish();
+}
+
 /**
  * Two raster MapAlgebra
  */
@@ -8960,6 +9089,8 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	char *expr = NULL;
 	char *sql = NULL;
 	SPIPlanPtr spi_plan[3] = {NULL};
+	rtpg_expr_fast_plan fast[3] = {{0}};
+	ExprContext *econtext = NULL;
 	uint16_t spi_empty = 0;
 	Oid *argtype = NULL;
 	uint8_t argpos[3][8] = {{0}};
@@ -9535,9 +9666,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 				if (sql == NULL)
 				{
 
-					for (k = 0; k < spi_count; k++)
-						SPI_freeplan(spi_plan[k]);
-					SPI_finish();
+					rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 					for (k = 0; k < set_count; k++)
 					{
@@ -9572,9 +9701,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 					{
 
 						pfree(sql);
-						for (k = 0; k < spi_count; k++)
-							SPI_freeplan(spi_plan[k]);
-						SPI_finish();
+						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 						for (k = 0; k < set_count; k++)
 						{
@@ -9616,15 +9743,13 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 					}
 
 					spi_plan[i] = SPI_prepare(sql, spi_argcount[i], argtype);
-					pfree(argtype);
 
 					if (spi_plan[i] == NULL)
 					{
 
+						pfree(argtype);
 						pfree(sql);
-						for (k = 0; k < spi_count; k++)
-							SPI_freeplan(spi_plan[k]);
-						SPI_finish();
+						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 						for (k = 0; k < set_count; k++)
 						{
@@ -9641,6 +9766,11 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						    spi_exprpos[i]);
 						PG_RETURN_NULL();
 					}
+
+					if (rtpg_expr_fast_init(spi_plan[i], spi_argcount[i], argtype, &fast[i]) &&
+					    econtext == NULL)
+						econtext = CreateStandaloneExprContext();
+					pfree(argtype);
 				}
 				/* no args, just execute query */
 				else
@@ -9650,9 +9780,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 					{
 
 						pfree(sql);
-						for (k = 0; k < spi_count; k++)
-							SPI_freeplan(spi_plan[k]);
-						SPI_finish();
+						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 						for (k = 0; k < set_count; k++)
 						{
@@ -9681,9 +9809,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						pfree(sql);
 						if (SPI_tuptable)
 							SPI_freetuptable(tuptable);
-						for (k = 0; k < spi_count; k++)
-							SPI_freeplan(spi_plan[k]);
-						SPI_finish();
+						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 						for (k = 0; k < set_count; k++)
 						{
@@ -9872,11 +9998,8 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						{
 
 							if (calltype == TEXTOID)
-							{
-								for (k = 0; k < spi_count; k++)
-									SPI_freeplan(spi_plan[k]);
-								SPI_finish();
-							}
+								rtpg_mapalgebra2_free_spi(
+								    spi_plan, fast, spi_count, econtext);
 
 							for (k = 0; k < set_count; k++)
 							{
@@ -9944,10 +10067,9 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 					{
 						POSTGIS_RT_DEBUGF(4, "Using prepared plan: %d", i);
 
-						/* reset values to (Datum) NULL */
-						memset(values, (Datum)NULL, sizeof(Datum) * ARGKWCOUNT);
-						/* reset nulls to FALSE */
-						memset(nulls, FALSE, sizeof(char) * ARGKWCOUNT);
+						/* reset values to (Datum) 0 and nulls to ' ' */
+						memset(values, 0, sizeof(Datum) * ARGKWCOUNT);
+						memset(nulls, ' ', sizeof(char) * ARGKWCOUNT);
 
 						/* expression has argument(s) */
 						if (spi_argcount[i])
@@ -9962,47 +10084,51 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 								if (strstr(argkw[j], "[rast1.x]") != NULL)
 								{
-									values[idx] = _pos[0][0];
+									values[idx] = Int32GetDatum(_pos[0][0]);
 								}
 								else if (strstr(argkw[j], "[rast1.y]") != NULL)
 								{
-									values[idx] = _pos[0][1];
+									values[idx] = Int32GetDatum(_pos[0][1]);
 								}
 								else if ((strstr(argkw[j], "[rast1.val]") != NULL) ||
 									 (strstr(argkw[j], "[rast1]") != NULL))
 								{
 									if (_isempty[0] || !_haspixel[0])
-										nulls[idx] = TRUE;
+										nulls[idx] = 'n';
 									else
 										values[idx] = Float8GetDatum(_pixel[0]);
 								}
 								else if (strstr(argkw[j], "[rast2.x]") != NULL)
 								{
-									values[idx] = _pos[1][0];
+									values[idx] = Int32GetDatum(_pos[1][0]);
 								}
 								else if (strstr(argkw[j], "[rast2.y]") != NULL)
 								{
-									values[idx] = _pos[1][1];
+									values[idx] = Int32GetDatum(_pos[1][1]);
 								}
 								else if ((strstr(argkw[j], "[rast2.val]") != NULL) ||
 									 (strstr(argkw[j], "[rast2]") != NULL))
 								{
 									if (_isempty[1] || !_haspixel[1])
-										nulls[idx] = TRUE;
+										nulls[idx] = 'n';
 									else
 										values[idx] = Float8GetDatum(_pixel[1]);
 								}
 							}
 						}
 
-						/* run prepared plan */
-						spi_result = SPI_execute_plan(spi_plan[i], values, nulls, TRUE, 1);
-						if (spi_result != SPI_OK_SELECT || !SPI_tuptable || SPI_processed != 1)
+						if (!rtpg_expr_eval(spi_plan[i],
+								    &fast[i],
+								    econtext,
+								    values,
+								    nulls,
+								    spi_argcount[i],
+								    &pixel,
+								    &isnull,
+								    "RASTER_mapAlgebra2",
+								    i))
 						{
-
-							for (k = 0; k < spi_count; k++)
-								SPI_freeplan(spi_plan[k]);
-							SPI_finish();
+							rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 							for (k = 0; k < set_count; k++)
 							{
@@ -10020,45 +10146,8 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 							PG_RETURN_NULL();
 						}
 
-						/* get output of prepared plan */
-						tupdesc = SPI_tuptable->tupdesc;
-						tuptable = SPI_tuptable;
-						tuple = tuptable->vals[0];
-
-						datum = SPI_getbinval(tuple, tupdesc, 1, &isnull);
-						if (SPI_result == SPI_ERROR_NOATTRIBUTE)
-						{
-
-							if (SPI_tuptable)
-								SPI_freetuptable(tuptable);
-							for (k = 0; k < spi_count; k++)
-								SPI_freeplan(spi_plan[k]);
-							SPI_finish();
-
-							for (k = 0; k < set_count; k++)
-							{
-								if (_rast[k] != NULL)
-									rt_raster_destroy(_rast[k]);
-								if (pgrastpos[k] != -1)
-									PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-							}
-							rt_raster_destroy(raster);
-
-							elog(
-							    ERROR,
-							    "RASTER_mapAlgebra2: Could not get result of prepared statement %d",
-							    i);
-							PG_RETURN_NULL();
-						}
-
 						if (!isnull)
-						{
 							haspixel = 1;
-							pixel = DatumGetFloat8(datum);
-						}
-
-						if (SPI_tuptable)
-							SPI_freetuptable(tuptable);
 					}
 				}
 				break;
@@ -10135,14 +10224,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 	/* CLEANUP */
 	if (calltype == TEXTOID)
-	{
-		for (i = 0; i < spi_count; i++)
-		{
-			if (spi_plan[i] != NULL)
-				SPI_freeplan(spi_plan[i]);
-		}
-		SPI_finish();
-	}
+		rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
 	for (k = 0; k < set_count; k++)
 	{

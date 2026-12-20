@@ -1295,7 +1295,8 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, bool *converted)
 	}
 
 	/* Overflow checking */
-	if (rt_util_dbl_trunc_warning(val, checkvalint, checkvaluint, checkvalfloat, checkvaldouble, pixtype) &&
+	if ((converted != NULL || POSTGIS_RASTER_WARN_ON_TRUNCATION > 0) &&
+	    rt_util_dbl_trunc_warning(val, checkvalint, checkvaluint, checkvalfloat, checkvaldouble, pixtype) &&
 	    converted != NULL)
 	{
 		*converted = true;

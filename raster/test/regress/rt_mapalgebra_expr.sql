@@ -506,3 +506,89 @@ WITH rast AS (
 SELECT ST_AsBinary(ST_MapAlgebra(rast, 1, '32BF', '[rast.val] / 10.0', -999)) =
        ST_AsBinary(ST_MapAlgebraExpr(rast, 1, '32BF', '[rast.val] / 10.0', -999))
 FROM rast;
+
+-- Trac #2133: chunked (>256px) 1-raster and 2-raster parity, NaN/NODATA/clamping, and subxact error recovery
+WITH inputs AS (
+    SELECT
+        ST_SetValues(
+            ST_AddBand(ST_MakeEmptyRaster(300, 3, 0, 0, 1, -1, 0, 0, 0), 1, '16BSI', 0, -32768),
+            1, 1, 1,
+            ARRAY(SELECT ARRAY(SELECT CASE WHEN (x + y) % 17 = 0 THEN -32768 ELSE x - 50 END FROM generate_series(1, 300) x) FROM generate_series(1, 3) y)
+        ) AS r1,
+        ST_SetValues(
+            ST_AddBand(ST_MakeEmptyRaster(270, 3, 10, 0, 1, -1, 0, 0, 0), 1, '16BSI', 0, -32768),
+            1, 1, 1,
+            ARRAY(SELECT ARRAY(SELECT CASE WHEN (x + y) % 13 = 0 THEN -32768 ELSE y * 10 END FROM generate_series(1, 270) x) FROM generate_series(1, 3) y)
+        ) AS r2,
+        ST_SetValues(
+            ST_AddBand(ST_MakeEmptyRaster(4, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1.0, -999),
+            1, 1, 1,
+            ARRAY[[0.0, -0.0, -999.0, 1e10],
+                  ['NaN'::float8, 'Infinity'::float8, '-Infinity'::float8, -3.25]]::double precision[][]
+        ) AS rnan
+)
+SELECT 'trac2133-chunk1-div10',
+       ST_AsBinary(ST_MapAlgebra(r1, 1, '32BF', '[rast.val]/10.0', -999)) =
+       ST_AsBinary(ST_MapAlgebraExpr(r1, 1, '32BF', '[rast.val]/10.0', -999)),
+       round(ST_Value(ST_MapAlgebra(r1, 1, '32BF', '[rast.val]/10.0', -999), 1, 257, 2)::numeric, 2)
+FROM inputs
+UNION ALL
+SELECT 'trac2133-chunk1-coords',
+       ST_AsBinary(ST_MapAlgebra(r1, 1, '32BF', '-([rast.val] + [rast.x] - [rast.y]) * 0.5 + abs([rast.val])', -999)) =
+       ST_AsBinary(ST_MapAlgebraExpr(r1, 1, '32BF', '-([rast.val] + [rast.x] - [rast.y]) * 0.5 + abs([rast.val])', -999)),
+       round(ST_Value(ST_MapAlgebra(r1, 1, '32BF', '-([rast.val] + [rast.x] - [rast.y]) * 0.5 + abs([rast.val])', -999), 1, 260, 2)::numeric, 2)
+FROM inputs
+UNION ALL
+SELECT 'trac2133-chunk2-union',
+       ST_AsBinary(ST_MapAlgebra(r1, 1, r2, 1, '([rast1.val] + [rast2.val]) / 2.0', '32BF', 'UNION', '[rast2.val]', '[rast1.val]', -999.0)) =
+       ST_AsBinary(ST_MapAlgebraExpr(r1, 1, r2, 1, '([rast1.val] + [rast2.val]) / 2.0', '32BF', 'UNION', '[rast2.val]', '[rast1.val]', -999.0)),
+       round(ST_Value(ST_MapAlgebra(r1, 1, r2, 1, '([rast1.val] + [rast2.val]) / 2.0', '32BF', 'UNION', '[rast2.val]', '[rast1.val]', -999.0), 1, 260, 2)::numeric, 2)
+FROM inputs
+UNION ALL
+SELECT 'trac2133-nan-8bui',
+       ST_AsBinary(ST_MapAlgebra(rnan, 1, '8BUI', '[rast.val] * 2 + 1', 0)) =
+       ST_AsBinary(ST_MapAlgebraExpr(rnan, 1, '8BUI', '[rast.val] * 2 + 1', 0)),
+       ST_Value(ST_MapAlgebra(rnan, 1, '8BUI', '[rast.val] * 2 + 1', 0), 1, 1, 2)
+FROM inputs
+UNION ALL
+SELECT 'trac2133-nan-64bf',
+       ST_AsBinary(ST_MapAlgebra(rnan, 1, '64BF', '[rast.val] / 2.0', -999)) =
+       ST_AsBinary(ST_MapAlgebraExpr(rnan, 1, '64BF', '[rast.val] / 2.0', -999)),
+       ST_Value(ST_MapAlgebra(rnan, 1, '64BF', '[rast.val] / 2.0', -999), 1, 4, 2)
+FROM inputs
+ORDER BY 1;
+
+-- Caught arithmetic errors in subtransactions leave no leaked state.
+CREATE TEMP TABLE _trac2133_err (id serial, msg text);
+DO $$
+DECLARE
+    r64 raster := ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '64BF', 10, -999), 1, 2, 2, 1e-300);
+    r_big raster := ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '64BF', 1e300, -999);
+    out raster;
+BEGIN
+    BEGIN
+        out := ST_MapAlgebra(r64, 1, '64BF', '[rast] / 0', -999);
+        RAISE EXCEPTION 'expected division_by_zero';
+    EXCEPTION WHEN division_by_zero THEN
+        INSERT INTO _trac2133_err(msg) VALUES ('trac2133-div0-caught');
+    END;
+    BEGIN
+        out := ST_MapAlgebra(r_big, 1, '64BF', '[rast] * 1e20', -999);
+        RAISE EXCEPTION 'expected overflow';
+    EXCEPTION WHEN numeric_value_out_of_range THEN
+        INSERT INTO _trac2133_err(msg) VALUES ('trac2133-overflow-caught');
+    END;
+    BEGIN
+        out := ST_MapAlgebra(r64, 1, '64BF', '[rast] * 1e-30', -999);
+        RAISE EXCEPTION 'expected underflow';
+    EXCEPTION WHEN numeric_value_out_of_range THEN
+        INSERT INTO _trac2133_err(msg) VALUES ('trac2133-underflow-caught');
+    END;
+    out := ST_MapAlgebra(r64, 1, '64BF', '[rast] / 2.0', -999);
+    IF ST_Value(out, 1, 1) <> 5.0 THEN
+        RAISE EXCEPTION 'unexpected value after recovery: %', ST_Value(out, 1, 1);
+    END IF;
+    INSERT INTO _trac2133_err(msg) VALUES ('trac2133-recovered-ok');
+END $$;
+SELECT msg FROM _trac2133_err ORDER BY id;
+DROP TABLE _trac2133_err;
