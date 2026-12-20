@@ -1713,6 +1713,50 @@ test_band_convolve_centered(void)
 	cu_free_raster(full_dst_r);
 }
 
+static void
+test_band_edge_detect(void)
+{
+	rt_raster src_rast = rt_raster_new(5, 5), dst_rast = rt_raster_new(5, 5);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band dst_sobel = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	rt_band dst_canny = cu_add_band(dst_rast, PT_8BUI, 0, 0.0);
+	rt_raster bb_rast = rt_raster_new(5, 5);
+	rt_band dst_1bb = cu_add_band(bb_rast, PT_1BB, 0, 0.0);
+	bool overflowed = false, nodata_1bb = false, isn = false;
+	double v = 0.0;
+
+	/* Vertical step 1..3: middle column has horizontal Sobel magnitude 8. */
+	for (uint16_t y = 0; y < 5; y++)
+	{
+		for (uint16_t x = 0; x < 5; x++)
+			rt_band_set_pixel(src, x, y, x < 2 ? 1.0 : 3.0, NULL);
+	}
+	CU_ASSERT_TRUE(rt_band_edge_detect(src, dst_sobel, false, 10.0, 20.0, &overflowed, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst_sobel, 2, 2, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 8.0, 1e-12);
+	CU_ASSERT_TRUE(rt_band_edge_detect(src, dst_canny, true, 1.0, 3.0, &overflowed, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst_canny, 1, 2, &v, &isn) && !isn && v == 1.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst_canny, 3, 2, &v, &isn) && !isn && v == 0.0);
+
+	/* NODATA center returns NODATA, and PT_1BB rejects NODATA input cleanly. */
+	rt_band_set_pixel(src, 0, 0, -9999.0, NULL);
+	CU_ASSERT_TRUE(rt_band_edge_detect(src, dst_sobel, false, 10.0, 20.0, &overflowed, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst_sobel, 0, 0, &v, &isn) && isn);
+	CU_ASSERT_FALSE(rt_band_edge_detect(src, dst_1bb, true, 10.0, 20.0, &overflowed, &nodata_1bb));
+	CU_ASSERT_TRUE(nodata_1bb);
+
+	/* Overflow detection on true >DBL_MAX gradient. */
+	rt_band_init_value(src, 0.0);
+	for (uint16_t y = 0; y < 5; y++)
+		rt_band_set_pixel(src, 2, y, 1e308, NULL);
+	CU_ASSERT_FALSE(rt_band_edge_detect(src, dst_sobel, false, 10.0, 20.0, &overflowed, &nodata_1bb));
+	CU_ASSERT_TRUE(overflowed);
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+	cu_free_raster(bb_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1729,4 +1773,5 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_find_unused_nodata);
 	PG_ADD_TEST(suite, test_band_convolve_uniform);
 	PG_ADD_TEST(suite, test_band_convolve_centered);
+	PG_ADD_TEST(suite, test_band_edge_detect);
 }

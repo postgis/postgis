@@ -4286,6 +4286,20 @@ CREATE OR REPLACE FUNCTION st_slope(
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
+-- ST_EdgeDetect
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_edgedetect(
+	rast raster,
+	method text DEFAULT 'Sobel',
+	options text[] DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_edgeDetect'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_Aspect
 -- http://webhelp.esri.com/arcgisdesktop/9.3/index.cfm?TopicName=How%20Hillshade%20works
 -----------------------------------------------------------------------

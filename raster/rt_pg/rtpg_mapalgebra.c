@@ -59,6 +59,7 @@ Datum RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS);
 Datum RASTER_convolution(PG_FUNCTION_ARGS);
 Datum RASTER_blur(PG_FUNCTION_ARGS);
 Datum RASTER_sharpen(PG_FUNCTION_ARGS);
+Datum RASTER_edgeDetect(PG_FUNCTION_ARGS);
 
 /* raster union aggregate */
 Datum RASTER_union_transfn(PG_FUNCTION_ARGS);
@@ -10555,6 +10556,135 @@ RASTER_sharpen(PG_FUNCTION_ARGS)
 				 errhint("Use a wider output pixel type.")));
 		CHECK_FOR_INTERRUPTS();
 		elog(ERROR, "ST_Sharpen: Could not sharpen raster band");
+	}
+
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	return rtpg_finish_raster(fcinfo, out_rast);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_edgeDetect);
+Datum
+RASTER_edgeDetect(PG_FUNCTION_ARGS)
+{
+	static const char *const opts_msg =
+	    "Unknown ST_EdgeDetect option \"%s\". Supported options: band=<number>, pixeltype=<pixel type>, low_threshold=<number>, high_threshold=<number>";
+	bool canny = false;
+	int32_t nband = 1;
+	rt_pixtype pixtype = PT_32BF;
+	double low_threshold = 10.0, high_threshold = 20.0;
+	rt_pgraster *pgraster;
+	rt_raster raster, out_rast;
+	rt_band src_band, dst_band;
+	Datum early;
+	bool overflowed = false, nodata_1bb = false;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	if (!PG_ARGISNULL(1))
+	{
+		char *method = text_to_cstring(PG_GETARG_TEXT_P(1));
+
+		if (pg_strcasecmp(method, "canny") == 0)
+			canny = true;
+		else if (pg_strcasecmp(method, "sobel") != 0)
+			elog(ERROR, "Unsupported edge detection method \"%s\". Use Sobel or Canny", method);
+		pfree(method);
+	}
+
+	if (!PG_ARGISNULL(2))
+	{
+		ArrayType *opts = PG_GETARG_ARRAYTYPE_P(2);
+		Datum *elems;
+		bool *elem_nulls;
+		int nelems = 0;
+
+		deconstruct_array(opts, TEXTOID, -1, false, 'i', &elems, &elem_nulls, &nelems);
+		for (int i = 0; i < nelems; i++)
+		{
+			char *opt, *raw, *key, *val;
+
+			if (elem_nulls[i])
+				continue;
+			opt = TextDatumGetCString(elems[i]);
+			raw = pstrdup(opt);
+			if (!rtpg_split_kv_option(opt, &key, &val))
+				elog(ERROR, opts_msg, raw);
+
+			if (pg_strcasecmp(key, "band") == 0)
+			{
+				nband = DatumGetInt32(DirectFunctionCall1(int4in, CStringGetDatum(val)));
+				if (nband < 1)
+					elog(ERROR, opts_msg, raw);
+			}
+			else if (pg_strcasecmp(key, "pixeltype") == 0)
+			{
+				char *ptname = rtpg_strtoupper(pstrdup(val));
+				rt_pixtype pt = rt_pixtype_index_from_name(ptname);
+
+				pfree(ptname);
+				if (pt == PT_END)
+					elog(ERROR, opts_msg, raw);
+				pixtype = pt;
+			}
+			else if (canny &&
+				 (pg_strcasecmp(key, "low_threshold") == 0 || pg_strcasecmp(key, "high_threshold") == 0))
+			{
+				double t = DatumGetFloat8(DirectFunctionCall1(float8in, CStringGetDatum(val)));
+
+				if (!isfinite(t) || t < 0.0)
+					elog(ERROR, opts_msg, raw);
+				if (pg_strcasecmp(key, "low_threshold") == 0)
+					low_threshold = t;
+				else
+					high_threshold = t;
+			}
+			else
+				elog(ERROR, opts_msg, raw);
+			pfree(raw);
+			pfree(opt);
+		}
+		if (nelems > 0)
+		{
+			pfree(elems);
+			pfree(elem_nulls);
+		}
+		PG_FREE_IF_COPY(opts, 2);
+	}
+
+	if (low_threshold > high_threshold)
+		elog(ERROR,
+		     "ST_EdgeDetect low_threshold (%g) must not exceed high_threshold (%g)",
+		     low_threshold,
+		     high_threshold);
+
+	if (!rtpg_prepare_band_filter(fcinfo,
+				      "ST_EdgeDetect",
+				      nband,
+				      &pixtype,
+				      false,
+				      &pgraster,
+				      &raster,
+				      &out_rast,
+				      &src_band,
+				      &dst_band,
+				      &early))
+		return early;
+
+	if (!rt_band_edge_detect(src_band, dst_band, canny, low_threshold, high_threshold, &overflowed, &nodata_1bb))
+	{
+		rt_raster_destroy_with_bands(out_rast);
+		rt_raster_destroy_with_bands(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		if (nodata_1bb)
+			elog(
+			    ERROR,
+			    "ST_EdgeDetect cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider, or omit NODATA pixels");
+		if (overflowed)
+			float_overflow_error();
+		CHECK_FOR_INTERRUPTS();
+		elog(ERROR, "ST_EdgeDetect: Could not detect edges on raster band");
 	}
 
 	rt_raster_destroy_with_bands(raster);
