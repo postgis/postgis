@@ -344,6 +344,14 @@ async function main() {
   const fallback = { textContent: 'Generated label', getAttribute: () => 'pt-BR' };
   geometry.localizeLanguageLabels([fallback]);
   assert.strictEqual(fallback.textContent, 'Generated label');
+  // A browser without Belarusian locale data would otherwise return 'Belarusian'.
+  sandbox.Intl = { DisplayNames: class {
+    static supportedLocalesOf() { return []; }
+    of() { return 'Belarusian'; }
+  } };
+  const be = { textContent: 'беларуская', getAttribute: () => 'be' };
+  geometry.localizeLanguageLabels([be]);
+  assert.strictEqual(be.textContent, 'беларуская');
   delete sandbox.Intl;
   const target = 'https://postgis.net/docs/manual-3.8/br/ST_Buffer.html';
   assert.strictEqual(geometry.languagePath('/docs/ST_Buffer.html', 'en', target), './br/ST_Buffer.html');

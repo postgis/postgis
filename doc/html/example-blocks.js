@@ -1629,6 +1629,8 @@
     elements.forEach(function (element) {
       var tag = element.getAttribute('lang');
       try {
+        // Some browsers fall back to the UI locale even with fallback: 'none'.
+        if (!Intl.DisplayNames.supportedLocalesOf([tag]).length) return;
         var name = new Intl.DisplayNames([tag], { type: 'language', fallback: 'none' }).of(tag);
         if (name) element.textContent = name;
       } catch (error) {

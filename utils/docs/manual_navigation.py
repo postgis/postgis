@@ -42,6 +42,9 @@ def add_languages(index, directory, translations):
         tag = settings.get("XML_LANG", suffix.replace("_", "-"))
         team = translation_team(folder / "postgis-manual.po")
         name, weblate = team.groups() if team else (tag, locale)
+        # Not all browsers have the Belarusian locale in Intl.DisplayNames.
+        if tag == "be":
+            name = "беларуская"
         ET.SubElement(languages, "language", dir=suffix, tag=tag, weblate=weblate).text = name
 
 

@@ -16,18 +16,18 @@
 <xsl:template name="user.header.content">
   <xsl:variable name="id">
     <xsl:choose>
-      <xsl:when test="self::d:book">index</xsl:when>
-      <xsl:otherwise><xsl:value-of select="@xml:id"/></xsl:otherwise>
+      <xsl:when test="self::d:book or self::book">index</xsl:when>
+      <xsl:otherwise><xsl:value-of select="@xml:id | @id"/></xsl:otherwise>
     </xsl:choose>
   </xsl:variable>
   <xsl:variable name="index" select="document('manual-pages.xsl.xml')/pages"/>
   <xsl:variable name="pages" select="$index/page"/>
   <xsl:variable name="page" select="$pages[@id=$id]"/>
-  <xsl:variable name="chapter" select="ancestor::d:chapter/@xml:id"/>
+  <xsl:variable name="chapter" select="ancestor::d:chapter/@xml:id | ancestor::chapter/@id"/>
   <xsl:variable name="query" select="$page/@query | $pages[not($page/@query) and @id=$chapter]/@query"/>
   <xsl:variable name="labels" select="document('xsl-config.xml')/config/manual_navigation/label"/>
   <xsl:variable name="languages" select="$index/languages/language"/>
-  <xsl:variable name="tag" select="/d:book/@xml:lang"/>
+  <xsl:variable name="tag" select="/*/@xml:lang"/>
   <xsl:variable name="current" select="$languages[@tag=$tag or (not($tag) and @tag='en')]"/>
   <xsl:variable name="weblate" select="$current/@weblate"/>
   <xsl:if test="$current">

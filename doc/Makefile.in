@@ -92,8 +92,7 @@ ifeq ($(XSLTPROCFLAGS),)
 	XSLTPROCFLAGS=--nonet
 endif
 
-XSLT_PATH= \
-	$(builddir):$(abs_srcdir)
+XSLT_PATH = $(abspath $(builddir)):$(abs_srcdir)
 
 XSLTPROC_PATH_OPT= \
 	--path "$(XSLT_PATH)"
@@ -648,12 +647,12 @@ postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSIO
 ifeq ($(DBTOEPUB),)
 	@echo
 	@echo "configure was unable to find the 'dbtoepub' utility program."
-	@echo "To create pdf files, install dbtoepub and then re-run configure."
+	@echo "To create EPUB files, install dbtoepub and then re-run configure."
 	@echo
 	@false
 else
-	ln -fs html/images .; # work around https://trac.osgeo.org/postgis/ticket/5422
-	$(DBTOEPUB) -c "$(abs_srcdir)/html/style.css" \
+	ln -fs "$(images_builddir)" .; # work around https://trac.osgeo.org/postgis/ticket/5422
+	$(DBTOEPUB) $(DBTOEPUB_EXTRA_OPTIONS) -c "$(abs_srcdir)/html/style.css" \
 	 -o postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).epub \
 		$<
 endif
