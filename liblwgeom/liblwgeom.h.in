@@ -1147,10 +1147,10 @@ extern LWGEOM* lwgeom_force_sfs(LWGEOM *geom, int version);
 /*
  * convenience functions to hide the POINTARRAY
  */
-extern int lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out);
-extern int lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out);
-extern int lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out);
-extern int lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out);
+extern int lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out) __attribute__ (( warn_unused_result ));
 
 /******************************************************************
  * LWLINE functions
