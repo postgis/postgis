@@ -111,19 +111,21 @@ test_marc21_in(void)
 		size_t size;
 		const char *err;
 	} errs[] = {
-	    {NULL, 0, "invalid MARC21/XML document."},
-	    {"<record/>", (size_t)INT_MAX + 1, "invalid MARC21/XML document."},
-	    {"<record>", 0, "invalid MARC21/XML document."},
-	    {"<collection/>", 0, "invalid MARC21/XML document. Root element <record> expected but <collection> found."},
+	    {NULL, 0, "lwgeom_from_marc21_internal: invalid MARC21/XML document."},
+	    {"<record/>", (size_t)INT_MAX + 1, "lwgeom_from_marc21_internal: invalid MARC21/XML document."},
+	    {"<record>", 0, "lwgeom_from_marc21_internal: invalid MARC21/XML document."},
+	    {"<collection/>",
+	     0,
+	     "lwgeom_from_marc21_internal: invalid MARC21/XML document. Root element <record> expected but <collection> found."},
 	    {"<record><datafield tag=\"034\"><subfield code=\"d\">W150-4600</subfield></datafield></record>",
 	     0,
-	     "parse error - invalid literal at 034$d: \"W150-4600\""},
+	     "lwgeom_from_marc21_internal: parse error - invalid literal at 034$d: \"W150-4600\""},
 	    {"<record><datafield tag=\"034\"><subfield code=\"d\">W0790.</subfield><subfield code=\"e\">W079.0</subfield><subfield code=\"f\">N040.0</subfield><subfield code=\"g\">N039.0</subfield></datafield></record>",
 	     0,
-	     "parse error - invalid literal: \"W0790.\""},
+	     "lwgeom_from_marc21_internal: parse error - invalid literal: \"W0790.\""},
 	    {"<record><datafield tag=\"034\"><subfield code=\"d\">W0043000</subfield></datafield></record>",
 	     0,
-	     "parse error - the Coded Cartographic Mathematical Data (datafield:034) in the given MARC21/XML is incomplete. Coordinates for subfields \"$d\",\"$e\",\"$f\" and \"$g\" are expected."},
+	     "lwgeom_from_marc21_internal: parse error - the Coded Cartographic Mathematical Data (datafield:034) in the given MARC21/XML is incomplete. Coordinates for subfields \"$d\",\"$e\",\"$f\" and \"$g\" are expected."},
 	};
 
 	for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)

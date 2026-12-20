@@ -2077,7 +2077,7 @@ test_polar_meridian_edge_distance(void)
 static void
 test_antipodal_edge_errors(void)
 {
-	const char *expected = "Antipodal (180 degrees long) edge detected!";
+	const char *expected = "edge_error_if_antipodal: Antipodal (180 degrees long) edge detected!";
 	GEOGRAPHIC_EDGE e;
 	GEOGRAPHIC_POINT g, closest;
 	POINT3D a1, a2, b1, b2;
@@ -2366,7 +2366,7 @@ test_lwgeom_covers_sphere_boxless_controls(void)
 
 		cu_error_msg_reset();
 		lwgeom_covers_lwgeom_sphere(antipodal_poly, pt);
-		ASSERT_STRING_EQUAL(cu_error_msg, "Antipodal (180 degrees long) edge detected!");
+		ASSERT_STRING_EQUAL(cu_error_msg, "edge_error_if_antipodal: Antipodal (180 degrees long) edge detected!");
 		cu_error_msg_reset();
 
 		lwgeom_free(antipodal_poly);

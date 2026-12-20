@@ -41,5 +41,5 @@
 41|4326
 42|NURBSCURVE EMPTY
 43|NURBSCURVE Z EMPTY
-ERROR:  WKB NURBSCURVE: degree 3 requires at least 4 control points, got 2
-ERROR:  WKB NURBSCURVE EMPTY: expected 0 knots, got 1
+ERROR:  lwnurbscurve_from_wkb_state: WKB NURBSCURVE: degree 3 requires at least 4 control points, got 2
+ERROR:  lwnurbscurve_from_wkb_state: WKB NURBSCURVE EMPTY: expected 0 knots, got 1

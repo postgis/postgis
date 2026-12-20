@@ -3,8 +3,8 @@ t
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
-ERROR:  SQL/MM Spatial exception - invalid topology name
-ERROR:  SQL/MM Spatial exception - invalid topology name
+ERROR:  lwt_LoadTopology: SQL/MM Spatial exception - invalid topology name
+ERROR:  lwt_LoadTopology: SQL/MM Spatial exception - invalid topology name
 E1
 E2
 E3
@@ -42,7 +42,7 @@ t
 #3265.5|1|(2,-2)
 #3265.5|1|(3,3)
 #3265.6|2|(1,-3)
-ERROR:  Corrupted topology: unable to build geometry of face 1 from its 2 edges
+ERROR:  _lwt_GetFaceEdgesByPolygonize: Corrupted topology: unable to build geometry of face 1 from its 2 edges
 dup_validate|t
 dup_f1|1|1
 dup_f1|2|2

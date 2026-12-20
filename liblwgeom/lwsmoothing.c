@@ -220,7 +220,7 @@ LWGEOM* lwgeom_chaikin(const LWGEOM *igeom, int n_iterations, int preserve_endpo
 	case COLLECTIONTYPE:
 		return (LWGEOM*)lwcollection_chaikin((LWCOLLECTION *)igeom,n_iterations,preserve_endpoint);
 	default:
-		lwerror("lwgeom_chaikin: unsupported geometry type: %s",lwtype_name(igeom->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(igeom->type));
 	}
 	return NULL;
 }
@@ -434,7 +434,7 @@ lwgeom_catmull_rom(const LWGEOM *igeom, int n_segments)
 {
 	if (n_segments > 100)
 	{
-		lwerror("lwgeom_catmull_rom: nSegments must be <= 100");
+		lwerror("nSegments must be <= 100");
 		return NULL;
 	}
 	switch (igeom->type)
@@ -451,7 +451,7 @@ lwgeom_catmull_rom(const LWGEOM *igeom, int n_segments)
 	case COLLECTIONTYPE:
 		return (LWGEOM *)lwcollection_catmull_rom((LWCOLLECTION *)igeom, n_segments);
 	default:
-		lwerror("lwgeom_catmull_rom: unsupported geometry type: %s", lwtype_name(igeom->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(igeom->type));
 	}
 	return NULL;
 }

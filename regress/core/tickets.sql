@@ -604,9 +604,9 @@ begin
 exception
 when others then
     err_str := SQLERRM;
-    if proj_version >= 8 and SQLERRM = 'transform: Invalid coordinate (2049)' then
+    if proj_version >= 8 and SQLERRM = 'ptarray_transform: Invalid coordinate (2049)' then
         raise notice '#1580.2: Caught a PROJ error';
-    elsif proj_version < 8 and SQLERRM = 'transform: latitude or longitude exceeded limits (-14)' then
+    elsif proj_version < 8 and SQLERRM = 'ptarray_transform: latitude or longitude exceeded limits (-14)' then
         raise notice '#1580.2: Caught a PROJ error';
     else
     	raise notice '#1580.2: Unexpected PROJ Result. Proj version = %. Error string: %', proj_version, err_str;

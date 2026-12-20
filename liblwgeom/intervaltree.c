@@ -100,7 +100,7 @@ itree_new_node(IntervalTree *itree)
 {
 	IntervalTreeNode *node = NULL;
 	if (itree->numNodes >= itree->maxNodes)
-		lwerror("%s ran out of node space", __func__);
+		lwerror("Ran out of node space");
 
 	node = &(itree->nodes[itree->numNodes++]);
 	node->min = FLT_MAX;
@@ -190,7 +190,7 @@ itree_add_pointarray(IntervalTree *itree, const POINTARRAY *pa)
 
 	/* EMPTY/unusable ring */
 	if (!pa || pa->npoints < 4)
-		lwerror("%s called with unusable ring", __func__);
+		lwerror("Unusable ring");
 
 	/* fill in the leaf nodes */
 	for (uint32_t i = 0; i < pa->npoints-1; i++)
@@ -309,7 +309,8 @@ itree_from_multipolygon(const LWMPOLY *mpoly)
 IntervalTree *
 itree_from_lwgeom(const LWGEOM *geom)
 {
-	if (!geom) lwerror("%s called with null geometry", __func__);
+	if (!geom)
+		lwerror("Null geometry");
 	switch(lwgeom_get_type(geom))
 	{
 		case MULTIPOLYGONTYPE:
@@ -317,7 +318,7 @@ itree_from_lwgeom(const LWGEOM *geom)
 		case POLYGONTYPE:
 			return itree_from_polygon(lwgeom_as_lwpoly(geom));
 		default:
-			lwerror("%s got asked to build index on non-polygon", __func__);
+			lwerror("Cannot build an index on non-polygon geometry");
 	}
 	return NULL;
 }

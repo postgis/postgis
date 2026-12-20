@@ -412,7 +412,7 @@ lwgeom_from_geojson(const char *geojson, char **srs)
 {
 #ifndef HAVE_LIBJSON
 	*srs = NULL;
-	lwerror("You need JSON-C for lwgeom_from_geojson");
+	lwerror("JSON-C support is required");
 	return NULL;
 #else  /* HAVE_LIBJSON */
 

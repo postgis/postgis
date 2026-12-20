@@ -64,7 +64,7 @@ CREATE FUNCTION pg_temp.proj_access_policy_denial(error_state text, error_messag
 RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
   SELECT (error_state = 'XX000'
-          AND error_message LIKE 'could not parse coordinate operation %')
+          AND error_message LIKE 'lwgeom_transform_pipeline_ctx: could not parse coordinate operation %')
       OR (error_state = '42501'
           AND error_message LIKE 'free-form CRS definitions need superuser or pg_read_server_files%')
 $$;

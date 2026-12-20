@@ -378,7 +378,7 @@ static void lwcompound_to_wkt_sb(const LWCOMPOUND *comp, stringbuffer_t *sb, int
 		}
 		else
 		{
-			lwerror("lwcompound_to_wkt_sb: Unknown type received %d - %s", type, lwtype_name(type));
+			lwerror("Unknown type received %d - %s", type, lwtype_name(type));
 		}
 	}
 	stringbuffer_append_len(sb, ")", 1);
@@ -428,7 +428,7 @@ static void lwcurvepoly_to_wkt_sb(const LWCURVEPOLY *cpoly, stringbuffer_t *sb, 
 			lwnurbscurve_to_wkt_sb((LWNURBSCURVE*)cpoly->rings[i], sb, precision, variant );
 			break;
 		default:
-			lwerror("lwcurvepoly_to_wkt_sb: Unknown type received %d - %s", type, lwtype_name(type));
+			lwerror("Unknown type received %d - %s", type, lwtype_name(type));
 		}
 	}
 	stringbuffer_append_len(sb, ")", 1);
@@ -479,7 +479,7 @@ static void lwmcurve_to_wkt_sb(const LWMCURVE *mcurv, stringbuffer_t *sb, int pr
 			lwnurbscurve_to_wkt_sb((LWNURBSCURVE*)mcurv->geoms[i], sb, precision, variant );
 			break;
 		default:
-			lwerror("lwmcurve_to_wkt_sb: Unknown type received %d - %s", type, lwtype_name(type));
+			lwerror("Unknown type received %d - %s", type, lwtype_name(type));
 		}
 	}
 	stringbuffer_append_len(sb, ")", 1);
@@ -523,7 +523,7 @@ static void lwmsurface_to_wkt_sb(const LWMSURFACE *msurf, stringbuffer_t *sb, in
 			lwcurvepoly_to_wkt_sb((LWCURVEPOLY*)msurf->geoms[i], sb, precision, variant);
 			break;
 		default:
-			lwerror("lwmsurface_to_wkt_sb: Unknown type received %d - %s", type, lwtype_name(type));
+			lwerror("Unknown type received %d - %s", type, lwtype_name(type));
 		}
 	}
 	stringbuffer_append_len(sb, ")", 1);
@@ -811,8 +811,7 @@ static void lwgeom_to_wkt_sb(const LWGEOM *geom, stringbuffer_t *sb, int precisi
 		lwnurbscurve_to_wkt_sb((LWNURBSCURVE*)geom, sb, precision, variant);
 		break;
 	default:
-		lwerror("lwgeom_to_wkt_sb: Type %d - %s unsupported.",
-		        geom->type, lwtype_name(geom->type));
+		lwerror("Type %d - %s unsupported.", geom->type, lwtype_name(geom->type));
 	}
 }
 

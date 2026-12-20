@@ -740,7 +740,7 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 		case CURVEPOLYTYPE:
 			return lw_dist2d_point_curvepoly((LWPOINT *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -762,7 +762,7 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 		case CURVEPOLYTYPE:
 			return lw_dist2d_line_curvepoly((LWLINE *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -785,7 +785,7 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 		case CURVEPOLYTYPE:
 			return lw_dist2d_tri_curvepoly((LWTRIANGLE *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -809,7 +809,7 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 		case CURVEPOLYTYPE:
 			return lw_dist2d_circstring_curvepoly((LWCIRCSTRING *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -832,7 +832,7 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 			dl->twisted = 1;
 			return lw_dist2d_poly_curvepoly((LWPOLY *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -854,12 +854,12 @@ lw_dist2d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS 
 			dl->twisted = 1;
 			return lw_dist2d_curvepoly_curvepoly((LWCURVEPOLY *)lwg1, (LWCURVEPOLY *)lwg2, dl);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
 	default: {
-		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t1));
+		lwerror("Unsupported geometry type: %s", lwtype_name(t1));
 		return LW_FALSE;
 	}
 	}
@@ -1003,7 +1003,7 @@ lw_dist2d_point_curvepoly(LWPOINT *point, LWCURVEPOLY *poly, DISTPTS *dl)
 	const POINT2D *p = getPoint2d_cp(point->point, 0);
 
 	if (dl->mode == DIST_MAX)
-		lwerror("lw_dist2d_point_curvepoly cannot calculate max distance");
+		lwerror("Cannot calculate max distance");
 
 	/* Return distance to outer ring if not inside it */
 	if (lwgeom_contains_point(poly->rings[0], p) == LW_OUTSIDE)
@@ -1173,7 +1173,7 @@ lw_curvering_getfirstpoint2d_cp(LWGEOM *geom, POINT2D *scratch)
 	case COMPOUNDTYPE: {
 		LWCOMPOUND *comp = (LWCOMPOUND *)geom;
 		if (comp->ngeoms == 0)
-			lwerror("lw_curvering_getfirstpoint2d_cp: empty compound ring");
+			lwerror("empty compound ring");
 		return lw_curvering_getfirstpoint2d_cp(comp->geoms[0], scratch);
 	}
 	case NURBSCURVETYPE: {
@@ -1181,13 +1181,13 @@ lw_curvering_getfirstpoint2d_cp(LWGEOM *geom, POINT2D *scratch)
 		if (!scratch || !pt || !lwpoint_getPoint2d_p(pt, scratch))
 		{
 			lwpoint_free(pt);
-			lwerror("lw_curvering_getfirstpoint2d_cp: invalid NURBSCURVE ring");
+			lwerror("invalid NURBSCURVE ring");
 		}
 		lwpoint_free(pt);
 		return scratch;
 	}
 	default:
-		lwerror("lw_curvering_getfirstpoint2d_cp: unknown type");
+		lwerror("unknown type");
 	}
 	return NULL;
 }
@@ -1416,13 +1416,13 @@ lw_dist2d_pt_ptarrayarc(const POINT2D *p, const POINTARRAY *pa, DISTPTS *dl)
 
 	if (pa->npoints % 2 == 0 || pa->npoints < 3)
 	{
-		lwerror("lw_dist2d_pt_ptarrayarc called with non-arc input");
+		lwerror("Non-arc input");
 		return LW_FALSE;
 	}
 
 	if (dl->mode == DIST_MAX)
 	{
-		lwerror("lw_dist2d_pt_ptarrayarc does not currently support DIST_MAX mode");
+		lwerror("DIST_MAX mode is not supported");
 		return LW_FALSE;
 	}
 
@@ -1516,13 +1516,13 @@ lw_dist2d_ptarray_ptarrayarc(const POINTARRAY *pa, const POINTARRAY *pb, DISTPTS
 
 	if (pb->npoints % 2 == 0 || pb->npoints < 3)
 	{
-		lwerror("lw_dist2d_ptarray_ptarrayarc called with non-arc input");
+		lwerror("Non-arc input");
 		return LW_FALSE;
 	}
 
 	if (dl->mode == DIST_MAX)
 	{
-		lwerror("lw_dist2d_ptarray_ptarrayarc does not currently support DIST_MAX mode");
+		lwerror("DIST_MAX mode is not supported");
 		return LW_FALSE;
 	}
 	else
@@ -1571,13 +1571,13 @@ lw_dist2d_ptarrayarc_ptarrayarc(const POINTARRAY *pa, const POINTARRAY *pb, DIST
 
 	if (pa->npoints % 2 == 0 || pa->npoints < 3 || pb->npoints % 2 == 0 || pb->npoints < 3)
 	{
-		lwerror("lw_dist2d_ptarrayarc_ptarrayarc called with non-arc input");
+		lwerror("Non-arc input");
 		return LW_FALSE;
 	}
 
 	if (dl->mode == DIST_MAX)
 	{
-		lwerror("lw_dist2d_ptarrayarc_ptarrayarc does not currently support DIST_MAX mode");
+		lwerror("DIST_MAX mode is not supported");
 		return LW_FALSE;
 	}
 	else
@@ -1628,7 +1628,7 @@ lw_dist2d_seg_arc(const POINT2D *A1,
 
 	/* Bail out on crazy modes */
 	if (dl->mode < 0)
-		lwerror("lw_dist2d_seg_arc does not support maxdistance mode");
+		lwerror("Maximum distance is not supported");
 
 	if (p2d_same(A1, A2))
 		return lw_dist2d_pt_arc(A1, B1, B2, B3, dl);
@@ -1651,7 +1651,7 @@ lw_dist2d_seg_arc(const POINT2D *A1,
 	/* Calculate distance between the line and circle center */
 	lw_dist2d_distpts_init(&dltmp, DIST_MIN);
 	if (lw_dist2d_pt_seg(&C, A1, A2, &dltmp) == LW_FALSE)
-		lwerror("lw_dist2d_pt_seg failed in lw_dist2d_seg_arc");
+		lwerror("lw_dist2d_pt_seg failed");
 
 	D = dltmp.p1;
 	dist_C_D = dltmp.distance;
@@ -1741,7 +1741,7 @@ lw_dist2d_pt_arc(const POINT2D *P, const POINT2D *A1, const POINT2D *A2, const P
 	POINT2D X; /* point circle(A) where line from C to P crosses */
 
 	if (dl->mode < 0)
-		lwerror("lw_dist2d_pt_arc does not support maxdistance mode");
+		lwerror("Maximum distance is not supported");
 
 	/* What if the arc is a point? */
 	if (lw_arc_is_pt(A1, A2, A3))
@@ -1960,7 +1960,7 @@ lw_dist2d_arc_arc(const POINT2D *A1,
 	POINT2D intersectionPts[2];
 
 	if (dl->mode != DIST_MIN)
-		lwerror("lw_dist2d_arc_arc only supports mindistance");
+		lwerror("Only minimum distance is supported");
 
 	/* What if one or both of our "arcs" is actually a point? */
 	if (lw_arc_is_pt(B1, B2, B3) && lw_arc_is_pt(A1, A2, A3))

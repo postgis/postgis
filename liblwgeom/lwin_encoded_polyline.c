@@ -43,19 +43,19 @@ encoded_polyline_read_varint(const char *encodedpolyline, int length, int *idx, 
 		int byte;
 		if (*idx >= length)
 		{
-			lwerror("lwgeom_from_encoded_polyline: input is truncated");
+			lwerror("input is truncated");
 			return LW_FALSE;
 		}
 
 		byte = (unsigned char)encodedpolyline[(*idx)++] - 63;
 		if (byte < 0)
 		{
-			lwerror("lwgeom_from_encoded_polyline: input contains an invalid byte");
+			lwerror("input contains an invalid byte");
 			return LW_FALSE;
 		}
 		if (shift > 30 || (shift == 30 && ((byte & 0x1C) || (byte >= 0x20))))
 		{
-			lwerror("lwgeom_from_encoded_polyline: coordinate value is too large");
+			lwerror("coordinate value is too large");
 			return LW_FALSE;
 		}
 
@@ -82,7 +82,7 @@ encoded_polyline_add_delta(int32_t *coordinate, int32_t delta)
 	int64_t next = (int64_t)*coordinate + delta;
 	if (next < INT32_MIN || next > INT32_MAX)
 	{
-		lwerror("lwgeom_from_encoded_polyline: coordinate value is too large");
+		lwerror("coordinate value is too large");
 		return LW_FALSE;
 	}
 

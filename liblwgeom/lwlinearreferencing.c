@@ -1209,7 +1209,7 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 	}
 
 	if (!lwin)
-		lwerror("lwgeom_clip_to_ordinate_range: null input geometry!");
+		lwerror("null input geometry!");
 
 	switch (lwin->type)
 	{
@@ -1242,7 +1242,7 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 
 	/* Stop if result is NULL */
 	if (!out_col)
-		lwerror("lwgeom_clip_to_ordinate_range clipping routine returned NULL");
+		lwerror("Clipping routine returned NULL");
 
 	/* Return if we aren't going to offset the result */
 	if (FP_IS_ZERO(offset) || lwgeom_is_empty(lwcollection_as_lwgeom(out_col)))
@@ -1273,8 +1273,7 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 		}
 		else
 		{
-			lwerror("lwgeom_clip_to_ordinate_range found an unexpected type (%s) in the offset routine",
-				lwtype_name(type));
+			lwerror("Unexpected type (%s) in the offset routine", lwtype_name(type));
 		}
 	}
 
@@ -1297,7 +1296,7 @@ lwgeom_interpolate_point(const LWGEOM *lwin, const LWPOINT *lwpt)
 	double ret = 0.0;
 
 	if (!lwin)
-		lwerror("lwgeom_interpolate_point: null input geometry!");
+		lwerror("null input geometry!");
 
 	if (!lwgeom_has_m(lwin))
 		lwerror("Input geometry does not have a measure dimension");
@@ -1330,7 +1329,7 @@ lwgeom_interpolate_point_3d(const LWGEOM *lwin, const LWPOINT *lwpt)
 	uint32_t i;
 
 	if (!lwin)
-		lwerror("lwgeom_interpolate_point_3d: null input geometry!");
+		lwerror("null input geometry!");
 
 	if (!lwgeom_has_m(lwin))
 		lwerror("Input geometry does not have a measure dimension");

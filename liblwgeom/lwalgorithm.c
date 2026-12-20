@@ -731,7 +731,7 @@ decode_geohash_bbox(char *geohash, double *lat, double *lon, int precision)
 		char *base32_pos = strchr(base32, c);
 		if (!base32_pos)
 		{
-			lwerror("%s: Invalid character '%c'", __func__, geohash[i]);
+			lwerror("Invalid character '%c'", geohash[i]);
 			return;
 		}
 		char cd = base32_pos - base32;

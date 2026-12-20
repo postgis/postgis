@@ -63,7 +63,7 @@ _rti_raster_get_band_perimeter(rt_band band, uint16_t *trim)
 			for (x = offset; x < width; x += 3) {
 				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
 				{
-					rterror("_rti_raster_get_band_perimeter: Could not get band pixel");
+					rterror("Could not get band pixel");
 					return false;
 				}
 
@@ -90,7 +90,7 @@ _rti_raster_get_band_perimeter(rt_band band, uint16_t *trim)
 			for (y = offset; y < height; y += 3) {
 				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
 				{
-					rterror("_rti_raster_get_band_perimeter: Could not get band pixel");
+					rterror("Could not get band pixel");
 					return false;
 				}
 
@@ -117,7 +117,7 @@ _rti_raster_get_band_perimeter(rt_band band, uint16_t *trim)
 			for (x = offset; x < width; x += 3) {
 				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
 				{
-					rterror("_rti_raster_get_band_perimeter: Could not get band pixel");
+					rterror("Could not get band pixel");
 					return false;
 				}
 
@@ -144,7 +144,7 @@ _rti_raster_get_band_perimeter(rt_band band, uint16_t *trim)
 			for (y = offset; y < height; y += 3) {
 				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
 				{
-					rterror("_rti_raster_get_band_perimeter: Could not get band pixel");
+					rterror("Could not get band pixel");
 					return false;
 				}
 
@@ -221,7 +221,7 @@ rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **perimeter)
 	/* nband < 0 means all bands */
 	if (nband >= 0) {
 		if (nband >= numband) {
-			rterror("rt_raster_get_boundary: Band %d not found for raster", nband);
+			rterror("Band %d not found for raster", nband);
 			return false;
 		}
 
@@ -234,7 +234,7 @@ rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **perimeter)
 
 	_nband = rtalloc(sizeof(uint16_t) * numband);
 	if (_nband == NULL) {
-		rterror("rt_raster_get_boundary: Could not allocate memory for band indices");
+		rterror("Could not allocate memory for band indices");
 		return false;
 	}
 
@@ -248,7 +248,7 @@ rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **perimeter)
 	for (i = 0; i < numband; i++) {
 		band = rt_raster_get_band(raster, _nband[i]);
 		if (band == NULL) {
-			rterror("rt_raster_get_boundary: Could not get band at index %d", _nband[i]);
+			rterror("Could not get band at index %d", _nband[i]);
 			rtdealloc(_nband);
 			return false;
 		}
@@ -259,7 +259,7 @@ rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **perimeter)
 
 		if (!(_rti_raster_get_band_perimeter(band, trim)))
 		{
-			rterror("rt_raster_get_boundary: Could not get band perimeter");
+			rterror("Could not get band perimeter");
 			rtdealloc(_nband);
 			return false;
 		}
@@ -287,12 +287,12 @@ rt_raster_get_perimeter(rt_raster raster, int nband, LWGEOM **perimeter)
 	/* only one ring */
 	rings = (POINTARRAY **) rtalloc(sizeof (POINTARRAY*));
 	if (!rings) {
-		rterror("rt_raster_get_perimeter: Could not allocate memory for polygon ring");
+		rterror("Could not allocate memory for polygon ring");
 		return false;
 	}
 	rings[0] = ptarray_construct(0, 0, 5);
 	if (!rings[0]) {
-		rterror("rt_raster_get_perimeter: Could not construct point array");
+		rterror("Could not construct point array");
 		return false;
 	}
 	pts = rings[0];
@@ -392,7 +392,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		*/
 		if (!rt_raster_get_convex_hull(raster, &tmp))
 		{
-			rterror("rt_raster_surface: Could not get convex hull of raster");
+			rterror("Could not get convex hull of raster");
 			return false;
 		}
 		mpoly = lwgeom_as_multi(tmp);
@@ -405,14 +405,14 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 	}
 	/* check that nband is valid */
 	else if (nband >= rt_raster_get_num_bands(raster)) {
-		rterror("rt_raster_surface: The band index %d is invalid", nband);
+		rterror("The band index %d is invalid", nband);
 		return false;
 	}
 
 	/* get band */
 	band = rt_raster_get_band(raster, nband);
 	if (band == NULL) {
-		rterror("rt_raster_surface: Error getting band %d from raster", nband);
+		rterror("Error getting band %d from raster", nband);
 		return false;
 	}
 
@@ -426,7 +426,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		*/
 		if (!rt_raster_get_convex_hull(raster, &tmp))
 		{
-			rterror("rt_raster_surface: Could not get convex hull of raster");
+			rterror("Could not get convex hull of raster");
 			return false;
 		}
 		mpoly = lwgeom_as_multi(tmp);
@@ -457,7 +457,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		geomscount = gvcount;
 		geoms = rtalloc(sizeof(GEOSGeometry *) * geomscount);
 		if (geoms == NULL) {
-			rterror("rt_raster_surface: Could not allocate memory for pixel polygons as GEOSGeometry");
+			rterror("Could not allocate memory for pixel polygons as GEOSGeometry");
 			for (i = 0; i < gvcount; i++) lwpoly_free(gv[i].geom);
 			rtdealloc(gv);
 			return false;
@@ -469,7 +469,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 				for (k = i; k < gvcount; k++) lwpoly_free(gv[k].geom);
 				rtdealloc(gv);
 				rtdealloc(geoms);
-				rterror("rt_raster_surface: Could not convert pixel polygon to LWGEOM");
+				rterror("Could not convert pixel polygon to LWGEOM");
 				return false;
 			}
 #if POSTGIS_DEBUG_LEVEL > 3
@@ -489,7 +489,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		gc = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, geomscount);
 
 		if (gc == NULL) {
-			rterror("rt_raster_surface: Could not create GEOS GEOMETRYCOLLECTION from set of pixel polygons");
+			rterror("Could not create GEOS GEOMETRYCOLLECTION from set of pixel polygons");
 
 			for (i = 0; i < geomscount; i++)
 				GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
@@ -504,14 +504,14 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		rtdealloc(geoms);
 
 		if (gunion == NULL) {
-			rterror("rt_raster_surface: Could not union the pixel polygons using GEOSUnaryUnion()");
+			rterror("Could not union the pixel polygons using GEOSUnaryUnion()");
 			return false;
 		}
 
 		/* convert union result from GEOSGeometry to LWGEOM */
 		mpoly = GEOS2LWGEOM(gunion, 0);
 		if (mpoly == NULL) {
-			rterror("rt_raster_surface: Could not convert union result from GEOS");
+			rterror("Could not convert union result from GEOS");
 			GEOSGeom_destroy_r(lwgeom_geos_context(), gunion);
 			return false;
 		}
@@ -543,7 +543,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		mpoly = lwpoly_as_lwgeom(gv[0].geom);
 		rtdealloc(gv);
 		if (mpoly == NULL) {
-			rterror("rt_raster_surface: Could not convert polygonized pixel geometry");
+			rterror("Could not convert polygonized pixel geometry");
 			return false;
 		}
 #if POSTGIS_DEBUG_LEVEL > 3
@@ -606,7 +606,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 	*surface = lwgeom_as_lwmpoly(mpoly);
 	if (*surface == NULL) {
 		lwgeom_free(mpoly);
-		rterror("rt_raster_surface: Could not convert surface geometry to multipolygon");
+		rterror("Could not convert surface geometry to multipolygon");
 		return false;
 	}
 	return true;
@@ -777,7 +777,7 @@ rt_raster_get_envelope_geom(rt_raster raster, LWGEOM **env)
 			if (!rt_raster_cell_to_geopoint(
 				raster, rt_raster_get_width(raster), rt_raster_get_height(raster), &p4d.x, &p4d.y, gt))
 			{
-				rterror("rt_raster_get_envelope: Could not get second point for linestring");
+				rterror("Could not get second point for linestring");
 				return false;
 			}
 			ptarray_append_point(pts, &p4d, LW_TRUE);
@@ -797,12 +797,12 @@ rt_raster_get_envelope_geom(rt_raster raster, LWGEOM **env)
 		/* only one ring */
 		rings = (POINTARRAY **) rtalloc(sizeof (POINTARRAY*));
 		if (!rings) {
-			rterror("rt_raster_get_envelope_geom: Could not allocate memory for polygon ring");
+			rterror("Could not allocate memory for polygon ring");
 			return false;
 		}
 		rings[0] = ptarray_construct(0, 0, 5);
 		if (!rings[0]) {
-			rterror("rt_raster_get_envelope_geom: Could not construct point array");
+			rterror("Could not construct point array");
 			return false;
 		}
 		pts = rings[0];
@@ -810,7 +810,7 @@ rt_raster_get_envelope_geom(rt_raster raster, LWGEOM **env)
 		success = rt_raster_get_envelope(raster, &rtenv);
 		if (!success)
 		{
-			rterror("rt_raster_get_envelope_geom: Could not get raster envelope");
+			rterror("Could not get raster envelope");
 			return success;
 		}
 
@@ -904,7 +904,7 @@ rt_raster_get_convex_hull(rt_raster raster, LWGEOM **hull)
 			if (!rt_raster_cell_to_geopoint(
 				raster, rt_raster_get_width(raster), rt_raster_get_height(raster), &p4d.x, &p4d.y, gt))
 			{
-				rterror("rt_raster_get_convex_hull: Could not get second point for linestring");
+				rterror("Could not get second point for linestring");
 				return false;
 			}
 			ptarray_append_point(pts, &p4d, LW_TRUE);
@@ -922,14 +922,14 @@ rt_raster_get_convex_hull(rt_raster raster, LWGEOM **hull)
 		/* only one ring */
 		rings = (POINTARRAY **) rtalloc(sizeof (POINTARRAY*));
 		if (!rings) {
-			rterror("rt_raster_get_convex_hull: Could not allocate memory for polygon ring");
+			rterror("Could not allocate memory for polygon ring");
 			return false;
 		}
 		rings[0] = ptarray_construct(0, 0, 5);
 		/* TODO: handle error on ptarray construction */
 		/* XXX jorgearevalo: the error conditions aren't managed in ptarray_construct */
 		if (!rings[0]) {
-			rterror("rt_raster_get_convex_hull: Could not construct point array");
+			rterror("Could not construct point array");
 			return false;
 		}
 		pts = rings[0];
@@ -1372,7 +1372,7 @@ rt_raster_gdal_polygonize(
 	 *******************************/
 	band = rt_raster_get_band(raster, nband);
 	if (NULL == band) {
-		rterror("rt_raster_gdal_polygonize: Error getting band %d from raster", nband);
+		rterror("Error getting band %d from raster", nband);
 		return NULL;
 	}
 	pixtype = rt_band_get_pixtype(band);
@@ -1398,7 +1398,7 @@ rt_raster_gdal_polygonize(
 	 *****************************************************/
 	memdataset = rt_raster_to_gdal_mem(raster, NULL, bandNums, excludeNodataValues, 1, &gdal_drv, &destroy_gdal_drv);
 	if (NULL == memdataset) {
-		rterror("rt_raster_gdal_polygonize: Couldn't convert raster to GDAL MEM dataset");
+		rterror("Couldn't convert raster to GDAL MEM dataset");
 		return NULL;
 	}
 
@@ -1420,7 +1420,7 @@ rt_raster_gdal_polygonize(
 	ogr_drv = OGRGetDriverByName("Memory");
 	memdatasource = OGR_Dr_CreateDataSource(ogr_drv, "", NULL);
 	if (NULL == memdatasource) {
-		rterror("rt_raster_gdal_polygonize: Couldn't create a OGR Datasource to store pols");
+		rterror("Couldn't create a OGR Datasource to store pols");
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
 		return NULL;
@@ -1428,7 +1428,7 @@ rt_raster_gdal_polygonize(
 
 	/* Can MEM driver create new layers? */
 	if (!OGR_DS_TestCapability(memdatasource, ODsCCreateLayer)) {
-		rterror("rt_raster_gdal_polygonize: MEM driver can't create new layers, aborting");
+		rterror("MEM driver can't create new layers, aborting");
 
 		/* xxx jorgearevalo: what should we do now? */
 		GDALClose(memdataset);
@@ -1452,7 +1452,7 @@ rt_raster_gdal_polygonize(
 	hLayer = OGR_DS_CreateLayer(memdatasource, "PolygonizedLayer", NULL, wkbPolygon, NULL);
 
 	if (NULL == hLayer) {
-		rterror("rt_raster_gdal_polygonize: Couldn't create layer to store polygons");
+		rterror("Couldn't create layer to store polygons");
 
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
@@ -1481,7 +1481,7 @@ rt_raster_gdal_polygonize(
 	/* Get GDAL raster band */
 	gdal_band = GDALGetRasterBand(memdataset, 1);
 	if (NULL == gdal_band) {
-		rterror("rt_raster_gdal_polygonize: Couldn't get GDAL band to polygonize");
+		rterror("Couldn't get GDAL band to polygonize");
 
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
@@ -1515,7 +1515,7 @@ rt_raster_gdal_polygonize(
 	}
 
 	if (cplerr != CE_None) {
-		rterror("rt_raster_gdal_polygonize: Could not polygonize GDAL band");
+		rterror("Could not polygonize GDAL band");
 
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
@@ -1538,7 +1538,7 @@ rt_raster_gdal_polygonize(
 	pols = (rt_geomval) rtalloc(nFeatureCount * sizeof(struct rt_geomval_t));
 
 	if (NULL == pols) {
-		rterror("rt_raster_gdal_polygonize: Could not allocate memory for geomval set");
+		rterror("Could not allocate memory for geomval set");
 
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
@@ -1567,7 +1567,7 @@ rt_raster_gdal_polygonize(
 		/* allocate wkb buffer */
 		wkb = rtalloc(sizeof(unsigned char) * wkbsize);
 		if (wkb == NULL) {
-			rterror("rt_raster_gdal_polygonize: Could not allocate memory for WKB buffer");
+			rterror("Could not allocate memory for WKB buffer");
 
 			OGR_F_Destroy(hFeature);
 			GDALClose(memdataset);
@@ -1584,7 +1584,8 @@ rt_raster_gdal_polygonize(
 
 		/* convert WKB to LWGEOM */
 		lwgeom = lwgeom_from_wkb(wkb, wkbsize, LW_PARSER_CHECK_NONE);
-		if (!lwgeom) rterror("%s: invalid wkb", __func__);
+		if (!lwgeom)
+			rterror("invalid wkb");
 
 #if POSTGIS_DEBUG_LEVEL > 3
 		{

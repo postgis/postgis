@@ -168,7 +168,7 @@ lwflags_t gserialized2_get_lwflags(const GSERIALIZED *g)
 		uint64_t xflags = 0;
 		if (gsize < offsetof(GSERIALIZED, data) + sizeof(uint64_t))
 		{
-			lwerror("%s: GSERIALIZED too small for extended flags", __func__);
+			lwerror("GSERIALIZED too small for extended flags");
 			return lwflags;
 		}
 		memcpy(&xflags, g->data, sizeof(uint64_t));
@@ -293,7 +293,7 @@ uint32_t gserialized2_get_type(const GSERIALIZED *g)
 	size_t gsize = gserialized2_buffer_size(g);
 	if (gsize < hsz + sizeof(uint32_t))
 	{
-		lwerror("%s: GSERIALIZED too small for geometry type", __func__);
+		lwerror("GSERIALIZED too small for geometry type");
 		return 0;
 	}
 	return *((uint32_t*)(ptr));
@@ -365,7 +365,7 @@ gserialized2_read_uint32_checked(uint8_t *ptr, uint8_t *end, const char *field)
 	uint32_t value = 0;
 	if (!gserialized2_range_available(ptr, end, sizeof(uint32_t)))
 	{
-		lwerror("%s: GSERIALIZED too small for %s", __func__, field);
+		lwerror("GSERIALIZED too small for %s", field);
 		return 0;
 	}
 	memcpy(&value, ptr, sizeof(uint32_t));
@@ -377,7 +377,7 @@ gserialized2_pointarray_payload_size(uint32_t npoints, lwflags_t lwflags, size_t
 {
 	if (!lw_size_mul((size_t)npoints, sizeof(double) * FLAGS_NDIMS(lwflags), nbytes))
 	{
-		lwerror("%s: GSERIALIZED point count overflows payload size", __func__);
+		lwerror("GSERIALIZED point count overflows payload size");
 		return LW_FAILURE;
 	}
 	return LW_SUCCESS;
@@ -391,7 +391,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 
 	if (!gserialized2_range_available(data_ptr, data_end, 2 * sizeof(uint32_t)))
 	{
-		lwerror("%s: GSERIALIZED geometry payload is too short", __func__);
+		lwerror("GSERIALIZED geometry payload is too short");
 		return LW_FAILURE;
 	}
 
@@ -403,7 +403,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 	case POINTTYPE:
 		if (count > 1)
 		{
-			lwerror("%s: invalid point count %u", __func__, count);
+			lwerror("invalid point count %u", count);
 			return LW_FAILURE;
 		}
 		/* fall through */
@@ -424,13 +424,13 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 
 		if (!lw_size_mul((size_t)count, sizeof(uint32_t), &ring_counts_size))
 		{
-			lwerror("%s: GSERIALIZED ring count overflows payload size", __func__);
+			lwerror("GSERIALIZED ring count overflows payload size");
 			return LW_FAILURE;
 		}
 		ring_counts_padded_size = ring_counts_size + ((count % 2) ? sizeof(uint32_t) : 0);
 		if (!gserialized2_range_available(ring_counts, data_end, ring_counts_padded_size))
 		{
-			lwerror("%s: GSERIALIZED polygon ring table exceeds payload size", __func__);
+			lwerror("GSERIALIZED polygon ring table exceeds payload size");
 			return LW_FAILURE;
 		}
 
@@ -448,14 +448,14 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 				return LW_FAILURE;
 			if (!lw_size_add(point_bytes_sum, ring_point_bytes, &point_bytes_sum))
 			{
-				lwerror("%s: GSERIALIZED polygon coordinate size overflows", __func__);
+				lwerror("GSERIALIZED polygon coordinate size overflows");
 				return LW_FAILURE;
 			}
 		}
 		consumed = 2 * sizeof(uint32_t) + ring_counts_padded_size;
 		if (!lw_size_add(consumed, point_bytes_sum, &consumed))
 		{
-			lwerror("%s: GSERIALIZED polygon size overflows", __func__);
+			lwerror("GSERIALIZED polygon size overflows");
 			return LW_FAILURE;
 		}
 		break;
@@ -492,7 +492,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 				return LW_FAILURE;
 			if (subsize == 0)
 			{
-				lwerror("%s: GSERIALIZED collection member has zero size", __func__);
+				lwerror("GSERIALIZED collection member has zero size");
 				return LW_FAILURE;
 			}
 			subgeom_ptr += subsize;
@@ -508,7 +508,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 		consumed = 6 * sizeof(uint32_t);
 		if (!gserialized2_range_available(data_ptr, data_end, consumed))
 		{
-			lwerror("%s: GSERIALIZED NURBS header exceeds payload size", __func__);
+			lwerror("GSERIALIZED NURBS header exceeds payload size");
 			return LW_FAILURE;
 		}
 		degree = gserialized2_read_uint32_checked(data_ptr + 2 * sizeof(uint32_t), data_end, "NURBS degree");
@@ -519,7 +519,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 		if (!lw_size_mul((size_t)nweights, sizeof(double), &weight_bytes) ||
 		    !lw_size_mul((size_t)nknots, sizeof(double), &knot_bytes))
 		{
-			lwerror("%s: GSERIALIZED NURBS vector size overflows", __func__);
+			lwerror("GSERIALIZED NURBS vector size overflows");
 			return LW_FAILURE;
 		}
 		if (gserialized2_pointarray_payload_size(count, lwflags, &point_bytes) == LW_FAILURE)
@@ -527,12 +527,12 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 		if (!lw_size_add(consumed, weight_bytes, &consumed) || !lw_size_add(consumed, knot_bytes, &consumed) ||
 		    !lw_size_add(consumed, point_bytes, &consumed))
 		{
-			lwerror("%s: GSERIALIZED NURBS size overflows", __func__);
+			lwerror("GSERIALIZED NURBS size overflows");
 			return LW_FAILURE;
 		}
 		if (!gserialized2_range_available(data_ptr, data_end, consumed))
 		{
-			lwerror("%s: GSERIALIZED NURBS payload exceeds declared size", __func__);
+			lwerror("GSERIALIZED NURBS payload exceeds declared size");
 			return LW_FAILURE;
 		}
 		weights_ptr = data_ptr + 6 * sizeof(uint32_t);
@@ -551,7 +551,7 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 
 	if (!gserialized2_range_available(data_ptr, data_end, consumed))
 	{
-		lwerror("%s: GSERIALIZED geometry payload exceeds declared size", __func__);
+		lwerror("GSERIALIZED geometry payload exceeds declared size");
 		return LW_FAILURE;
 	}
 
@@ -634,7 +634,7 @@ int gserialized2_is_empty(const GSERIALIZED *g)
 	uint8_t *p, *end;
 	if (gserialized2_payload_bounds(g, &p, &end) == LW_FAILURE)
 	{
-		lwerror("%s: invalid GSERIALIZED header size", __func__);
+		lwerror("invalid GSERIALIZED header size");
 		return LW_TRUE;
 	}
 	if (gserialized2_validate_geometry_buffer(p, end, gserialized2_get_lwflags(g), NULL) == LW_FAILURE)
@@ -981,7 +981,7 @@ gserialized2_peek_first_point(const GSERIALIZED *g, POINT4D *out_point)
 		break;
 
 	default:
-		lwerror("%s is currently not implemented for type %d", __func__, type);
+		lwerror("Type %d is not supported", type);
 		return LW_FAILURE;
 	}
 
@@ -2475,7 +2475,7 @@ LWGEOM* lwgeom_from_gserialized2(const GSERIALIZED *g)
 
 	if (gserialized2_payload_bounds(g, &data_ptr, NULL) == LW_FAILURE)
 	{
-		lwerror("%s: invalid GSERIALIZED header size", __func__);
+		lwerror("invalid GSERIALIZED header size");
 		return NULL;
 	}
 	if (gserialized2_validate_geometry_buffer(
@@ -2489,7 +2489,7 @@ LWGEOM* lwgeom_from_gserialized2(const GSERIALIZED *g)
 
 	if (!lwgeom)
 	{
-		lwerror("%s: unable create geometry", __func__); /* Ooops! */
+		lwerror("unable create geometry"); /* Ooops! */
 		return NULL;
 	}
 

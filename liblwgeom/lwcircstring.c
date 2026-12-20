@@ -151,7 +151,7 @@ lwcircstring_from_lwpointarray(int32_t srid, uint32_t npoints, LWPOINT *const *p
 		const LWGEOM *lwg = (LWGEOM*)points[i];
 		if (lwg->type != POINTTYPE)
 		{
-			lwerror("%s: invalid input type: %s", __func__, lwtype_name(lwg->type));
+			lwerror("invalid input type: %s", lwtype_name(lwg->type));
 			return NULL;
 		}
 		has_z |= lwgeom_has_z(lwg);
@@ -169,7 +169,7 @@ lwcircstring_from_lwpointarray(int32_t srid, uint32_t npoints, LWPOINT *const *p
 		const LWPOINT *lwpt = points[i];
 		if (!getPoint4d_p(lwpt->point, 0, &pt))
 		{
-			lwerror("%s: failed getPoint4d_p", __func__);
+			lwerror("failed getPoint4d_p");
 			return NULL;
 		}
 		ptarray_set_point4d(pa, i, &pt);

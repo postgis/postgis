@@ -43,7 +43,7 @@ char* hexbytes_from_bytes(const uint8_t *bytes, size_t size)
 	uint32_t i;
 	if ( ! bytes || ! size )
 	{
-		lwerror("hexbutes_from_bytes: invalid input");
+		lwerror("invalid input");
 		return NULL;
 	}
 	hex = lwalloc(size * 2 + 1);
@@ -150,7 +150,7 @@ static uint32_t lwgeom_wkb_type(const LWGEOM *geom, uint8_t variant)
 		wkb_type = WKB_TRIANGLE_TYPE;
 		break;
 	default:
-		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+		lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 	}
 
 	/* NURBS curves always use ISO dimension encoding */
@@ -1002,7 +1002,7 @@ lwgeom_to_wkb_size(const LWGEOM *geom, uint8_t variant)
 			break;
 		/* Unknown type! */
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 	}
 
 	return size;
@@ -1069,7 +1069,7 @@ static uint8_t* lwgeom_to_wkb_buf(const LWGEOM *geom, uint8_t *buf, uint8_t vari
 
 		/* Unknown type! */
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 	}
 	/* Return value to keep compiler happy. */
 	return 0;

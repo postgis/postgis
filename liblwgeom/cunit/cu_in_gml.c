@@ -129,10 +129,10 @@ test_gml_parsing(void)
 	for (uint32_t i = 0; i < sizeof(valid_cases) / sizeof(valid_cases[0]); i++)
 		assert_gml(valid_cases[i].gml, strlen(valid_cases[i].gml), valid_cases[i].expected);
 
-	assert_gml_fail(NULL, 0, "invalid GML representation");
-	assert_gml_fail("<gml:Point/>", (size_t)INT_MAX + 1, "invalid GML representation");
+	assert_gml_fail(NULL, 0, "lwgeom_from_gml_opts: invalid GML representation");
+	assert_gml_fail("<gml:Point/>", (size_t)INT_MAX + 1, "lwgeom_from_gml_opts: invalid GML representation");
 	for (uint32_t i = 0; i < sizeof(invalid_cases) / sizeof(invalid_cases[0]); i++)
-		assert_gml_fail(invalid_cases[i], strlen(invalid_cases[i]), "invalid GML representation");
+		assert_gml_fail(invalid_cases[i], strlen(invalid_cases[i]), "lwgeom_from_gml_opts: invalid GML representation");
 
 	for (int k = 2; k <= 14; k++)
 		pos += snprintf(xlink_limit + pos,
@@ -146,7 +146,7 @@ test_gml_parsing(void)
 				k - 1,
 				k - 1);
 	snprintf(xlink_limit + pos, sizeof(xlink_limit) - (size_t)pos, "</gml:MultiGeometry>");
-	assert_gml_fail(xlink_limit, strlen(xlink_limit), "invalid GML representation");
+	assert_gml_fail(xlink_limit, strlen(xlink_limit), "lwgeom_from_gml_opts: invalid GML representation");
 	assert_gml("<gml:Point><gml:pos>5 6</gml:pos></gml:Point>",
 		   strlen("<gml:Point><gml:pos>5 6</gml:pos></gml:Point>"),
 		   "POINT(5 6)");
@@ -191,7 +191,7 @@ test_gml_standalone_srs_and_reproject(void)
 	for (uint32_t i = 0; i < sizeof(srs_cases) / sizeof(srs_cases[0]); i++)
 		assert_gml(srs_cases[i].gml, strlen(srs_cases[i].gml), srs_cases[i].expected);
 	for (uint32_t i = 0; i < sizeof(bad_srs) / sizeof(bad_srs[0]); i++)
-		assert_gml_fail(bad_srs[i], strlen(bad_srs[i]), "unknown spatial reference system");
+		assert_gml_fail(bad_srs[i], strlen(bad_srs[i]), "lwgeom_from_gml_opts: unknown spatial reference system");
 
 	for (uint32_t i = 0; i < sizeof(mixed_27562) / sizeof(mixed_27562[0]); i++)
 	{
@@ -285,7 +285,7 @@ test_gml_custom_callbacks(void)
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwgeom_from_gml_opts(gml_4326, strlen(gml_4326), &opts));
 	CU_ASSERT_FALSE(host.armed);
-	ASSERT_STRING_EQUAL(cu_error_msg, "unknown spatial reference system");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_from_gml_opts: unknown spatial reference system");
 	cu_error_msg_reset();
 	fake_host_active = NULL;
 }

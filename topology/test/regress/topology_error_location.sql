@@ -83,7 +83,7 @@ BEGIN
   PERFORM topology.ST_AddEdgeModFace('err_loc_digon', 1, 2, edge_a);
   BEGIN
     PERFORM topology.ST_AddEdgeModFace('err_loc_digon', 1, 2, edge_b);
-  EXCEPTION WHEN OTHERS THEN msg := SQLERRM;
+  EXCEPTION WHEN OTHERS THEN msg := regexp_replace(SQLERRM, '^_lwt_ReportEdgeCrossing: ', '');
   END;
   PERFORM pg_temp.check_contact(msg, edge_a, edge_b, 'crossing');
   -- The WKT point rounds to the shared endpoint. The segment numbers
@@ -125,7 +125,7 @@ BEGIN
   BEGIN
     PERFORM topology.ST_AddEdgeModFace('err_loc_witness', start_id, end_id, attempted);
   EXCEPTION WHEN OTHERS THEN
-    msg := SQLERRM;
+    msg := regexp_replace(SQLERRM, '^_lwt_ReportEdgeCrossing: ', '');
   END;
   IF EXISTS (SELECT FROM topology.ValidateTopology('err_loc_witness'))
      OR (SELECT ST_Equals(ST_UnaryUnion(ST_Collect(geom)), stored)
@@ -268,7 +268,7 @@ BEGIN
     BEGIN
       PERFORM topology.ST_AddEdgeModFace('err_loc_multiple', attempt.start_id, attempt.end_id,
                                          attempt.line::geometry);
-    EXCEPTION WHEN OTHERS THEN msg := SQLERRM;
+    EXCEPTION WHEN OTHERS THEN msg := regexp_replace(SQLERRM, '^_lwt_ReportEdgeCrossing: ', '');
     END;
     PERFORM pg_temp.check_contact(msg, (SELECT geom FROM err_loc_multiple.edge_data WHERE edge_id = 1),
       attempt.line::geometry, CASE WHEN msg LIKE '%POINT(8 1)' THEN 'touch' ELSE 'crossing' END);

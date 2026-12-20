@@ -107,7 +107,7 @@ extract_pointarrays_from_lwgeom(const LWGEOM* g)
 		return n;
 	}
 	default:
-		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(g->type));
+		lwerror("Unsupported geometry type: %s", lwtype_name(g->type));
 	}
 
 	return NULL;

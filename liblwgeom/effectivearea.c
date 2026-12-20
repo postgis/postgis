@@ -349,7 +349,7 @@ ptarray_calc_effective_areas(EFFECTIVE_AREAS *ea, int avoid_collapse, int set_ar
 	int min_points = is_ring ? 3 : 2;
 
 	if (npoints < min_points)
-		lwerror("%s: not enough points provided", __func__);
+		lwerror("not enough points provided");
 
 	for (int i = 0; i < npoints; i++)
 	{
@@ -541,7 +541,7 @@ lwgeom_set_effective_area(const LWGEOM *igeom, int set_area, double trshld)
 	case COLLECTIONTYPE:
 		return (LWGEOM *)lwcollection_set_effective_area((LWCOLLECTION *)igeom, set_area, trshld);
 	default:
-		lwerror("lwgeom_simplify: unsupported geometry type: %s", lwtype_name(igeom->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(igeom->type));
 	}
 	return NULL;
 }

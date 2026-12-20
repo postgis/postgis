@@ -526,7 +526,7 @@ lwgeom_reverse_in_place(LWGEOM *geom)
 		}
 		default:
 		{
-			lwerror("%s: Unknown geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("Unknown geometry type: %s", lwtype_name(geom->type));
 			return;
 		}
 
@@ -864,7 +864,7 @@ void
 lwgeom_release(LWGEOM *lwgeom)
 {
 	if ( ! lwgeom )
-		lwerror("lwgeom_release: someone called on 0x0");
+		lwerror("someone called on 0x0");
 
 	LWDEBUGF(3, "releasing type %s", lwtype_name(lwgeom->type));
 
@@ -915,7 +915,7 @@ lwgeom_clone(const LWGEOM *lwgeom)
 	case COLLECTIONTYPE:
 		return (LWGEOM *)lwcollection_clone((LWCOLLECTION *)lwgeom);
 	default:
-		lwerror("lwgeom_clone: Unknown geometry type: %s", lwtype_name(lwgeom->type));
+		lwerror("Unknown geometry type: %s", lwtype_name(lwgeom->type));
 		return NULL;
 	}
 }
@@ -962,7 +962,7 @@ lwgeom_clone_deep(const LWGEOM *lwgeom)
 	case NURBSCURVETYPE:
 		return (LWGEOM *)lwnurbscurve_clone_deep((LWNURBSCURVE *)lwgeom);
 	default:
-		lwerror("lwgeom_clone_deep: Unknown geometry type: %s", lwtype_name(lwgeom->type));
+		lwerror("Unknown geometry type: %s", lwtype_name(lwgeom->type));
 		return NULL;
 	}
 }
@@ -1064,8 +1064,7 @@ lwgeom_same(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 		return lwcollection_same((LWCOLLECTION *)lwgeom1,
 		                         (LWCOLLECTION *)lwgeom2);
 	default:
-		lwerror("lwgeom_same: unsupported geometry type: %s",
-		        lwtype_name(lwgeom1->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(lwgeom1->type));
 		return LW_FALSE;
 	}
 
@@ -1257,7 +1256,7 @@ lwgeom_force_dims(const LWGEOM *geom, int hasz, int hasm, double zval, double mv
 		case NURBSCURVETYPE:
 			return lwnurbscurve_as_lwgeom(lwnurbscurve_force_dims((LWNURBSCURVE*)geom, hasz, hasm, zval, mval));
 		default:
-			lwerror("lwgeom_force_2d: unsupported geom type: %s", lwtype_name(geom->type));
+			lwerror("unsupported geom type: %s", lwtype_name(geom->type));
 			return NULL;
 	}
 }
@@ -1416,7 +1415,7 @@ lwgeom_set_geodetic(LWGEOM *geom, int value)
 				lwgeom_set_geodetic(col->geoms[i], value);
 			break;
 		default:
-			lwerror("lwgeom_set_geodetic: unsupported geom type: %s", lwtype_name(geom->type));
+			lwerror("unsupported geom type: %s", lwtype_name(geom->type));
 			return;
 	}
 }
@@ -1461,8 +1460,7 @@ lwgeom_longitude_shift(LWGEOM *lwgeom)
 			lwgeom_longitude_shift(coll->geoms[i]);
 		return;
 	default:
-		lwerror("lwgeom_longitude_shift: unsupported geom type: %s",
-		        lwtype_name(lwgeom->type));
+		lwerror("unsupported geom type: %s", lwtype_name(lwgeom->type));
 	}
 }
 
@@ -1717,7 +1715,7 @@ void lwgeom_free(LWGEOM *lwgeom)
 		lwnurbscurve_free((LWNURBSCURVE *)lwgeom);
 		break;
 	default:
-		lwerror("lwgeom_free called with unknown type (%d) %s", lwgeom->type, lwtype_name(lwgeom->type));
+		lwerror("Unknown type (%d) %s", lwgeom->type, lwtype_name(lwgeom->type));
 	}
 	return;
 }
@@ -1835,8 +1833,7 @@ uint32_t lwgeom_count_vertices(const LWGEOM *geom)
 		result = lwcollection_count_vertices((const LWCOLLECTION *)geom);
 		break;
 	default:
-		lwerror("%s: unsupported input geometry type: %s",
-		        __func__, lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %s", lwtype_name(geom->type));
 		break;
 	}
 	LWDEBUGF(3, "counted %d vertices", result);
@@ -1909,8 +1906,7 @@ int lwgeom_dimension(const LWGEOM *geom)
 		return maxdim;
 	}
 	default:
-		lwerror("%s: unsupported input geometry type: %s",
-		        __func__, lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %s", lwtype_name(geom->type));
 	}
 	return -1;
 }
@@ -1959,7 +1955,7 @@ uint32_t lwgeom_count_rings(const LWGEOM *geom)
 		break;
 	}
 	default:
-		lwerror("lwgeom_count_rings: unsupported input geometry type: %s", lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %s", lwtype_name(geom->type));
 		break;
 	}
 	LWDEBUGF(3, "counted %d rings", result);
@@ -2046,8 +2042,7 @@ extern int lwgeom_dimensionality(const LWGEOM *geom)
 		return lwcollection_dimensionality((const LWCOLLECTION *)geom);
 		break;
 	default:
-		lwerror("lwgeom_dimensionality: unsupported input geometry type: %s",
-		        lwtype_name(geom->type));
+		lwerror("unsupported input geometry type: %s", lwtype_name(geom->type));
 		break;
 	}
 	return 0;
@@ -2142,8 +2137,7 @@ lwgeom_swap_ordinates_internal(LWGEOM *in, LWORD o1, LWORD o2, bool swap_cached_
 		break;
 
 	default:
-		lwerror("lwgeom_swap_ordinates: unsupported geometry type: %s",
-		        lwtype_name(in->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(in->type));
 		return;
 	}
 
@@ -2434,7 +2428,7 @@ lwgeom_remove_repeated_points_in_place(LWGEOM *geom, double tolerance)
 		break;
 	}
 	default: {
-		lwerror("%s: unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(geom->type));
 		break;
 	}
 	}
@@ -2583,7 +2577,7 @@ lwgeom_simplify_with_metric(LWGEOM *geom, double epsilon, int preserve_collapsed
 		}
 		default:
 		{
-			lwerror("%s: unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+			lwerror("unsupported geometry type: %s", lwtype_name(geom->type));
 			break;
 		}
 	}
@@ -2796,7 +2790,7 @@ lwgeom_affine(LWGEOM *geom, const AFFINE *affine)
 			}
 			else
 			{
-				lwerror("lwgeom_affine: unable to handle type '%s'", lwtype_name(type));
+				lwerror("unable to handle type '%s'", lwtype_name(type));
 			}
 		}
 	}
@@ -2869,7 +2863,7 @@ lwgeom_scale(LWGEOM *geom, const POINT4D *factor)
 			}
 			else
 			{
-				lwerror("lwgeom_scale: unable to handle type '%s'", lwtype_name(type));
+				lwerror("unable to handle type '%s'", lwtype_name(type));
 			}
 		}
 	}
@@ -2926,8 +2920,7 @@ lwgeom_construct_empty(uint8_t type, int32_t srid, char hasz, char hasm)
 		case NURBSCURVETYPE:
 			return lwnurbscurve_as_lwgeom(lwnurbscurve_construct_empty(srid, hasz, hasm));
 		default:
-			lwerror("lwgeom_construct_empty: unsupported geometry type: %s",
-		        	lwtype_name(type));
+			lwerror("unsupported geometry type: %s", lwtype_name(type));
 			return NULL;
 	}
 }
@@ -2967,7 +2960,7 @@ lwgeom_startpoint(const LWGEOM *lwgeom, POINT4D *pt)
 		case POLYHEDRALSURFACETYPE:
 			return lwcollection_startpoint((LWCOLLECTION*)lwgeom, pt);
 		default:
-			lwerror("lwgeom_startpoint: unsupported geometry type: %s", lwtype_name(lwgeom->type));
+			lwerror("unsupported geometry type: %s", lwtype_name(lwgeom->type));
 			return LW_FAILURE;
 	}
 }
@@ -3132,7 +3125,7 @@ lwgeom_grid_in_place_internal(LWGEOM *geom, gridspec *grid, bool drop_box)
 		}
 		default:
 		{
-			lwerror("lwgeom_grid_in_place: Unsupported geometry type: %s", lwtype_name(geom->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 			return;
 		}
 	}
@@ -3187,7 +3180,7 @@ lwgeom_subdivide_recursive(const LWGEOM *geom,
 	double height = clip.ymax - clip.ymin;
 
 	if ( geom->type == POLYHEDRALSURFACETYPE || geom->type == TINTYPE )
-		lwerror("%s: unsupported geometry type '%s'", __func__, lwtype_name(geom->type));
+		lwerror("unsupported geometry type '%s'", lwtype_name(geom->type));
 
 	if ( width == 0.0 && height == 0.0 )
 	{
@@ -3346,7 +3339,7 @@ lwgeom_subdivide_prec(const LWGEOM *geom, uint32_t maxvertices, double gridSize)
 	if ( maxvertices < minmaxvertices )
 	{
 		lwcollection_free(col);
-		lwerror("%s: cannot subdivide to fewer than %d vertices per output", __func__, minmaxvertices);
+		lwerror("cannot subdivide to fewer than %d vertices per output", minmaxvertices);
 	}
 
 	lwgeom_subdivide_recursive(geom, lwgeom_dimension(geom), maxvertices, startdepth, col, gridSize);
@@ -3748,7 +3741,7 @@ lwgeom_boundary(LWGEOM *lwgeom)
 		return lwout;
 	}
 	default:
-		lwerror("%s: unsupported geometry type: %s", __func__, lwtype_name(lwgeom->type));
+		lwerror("unsupported geometry type: %s", lwtype_name(lwgeom->type));
 		return NULL;
 	}
 }

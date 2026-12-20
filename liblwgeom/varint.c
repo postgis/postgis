@@ -67,7 +67,7 @@ _varint_u64_encode_buf(uint64_t val, uint8_t *buf)
 		}
 	}
 	/* This cannot happen */
-	lwerror("%s: Got out of infinite loop. Consciousness achieved.", __func__);
+	lwerror("Got out of infinite loop. Consciousness achieved.");
 	return (size_t)0;
 }
 
@@ -123,7 +123,7 @@ varint_u64_decode(const uint8_t *the_start, const uint8_t *the_end, size_t *size
 			if (nShift >= 63)
 			{
 				*size = 0;
-				lwerror("%s: varint exceeds 64 bits", __func__);
+				lwerror("varint exceeds 64 bits");
 				return 0;
 			}
 			/* We get here when there is more to read in the input varInt */
@@ -140,7 +140,7 @@ varint_u64_decode(const uint8_t *the_start, const uint8_t *the_end, size_t *size
 			if (nShift >= 64 || (nShift == 63 && nByte > 1))
 			{
 				*size = 0;
-				lwerror("%s: varint exceeds 64 bits", __func__);
+				lwerror("varint exceeds 64 bits");
 				return 0;
 			}
 			/* move the "cursor" one step */
@@ -151,7 +151,7 @@ varint_u64_decode(const uint8_t *the_start, const uint8_t *the_end, size_t *size
 			return nVal | ((uint64_t)nByte << nShift);
 		}
 	}
-	lwerror("%s: varint extends past end of buffer", __func__);
+	lwerror("varint extends past end of buffer");
 	*size = 0;
 	return 0;
 }

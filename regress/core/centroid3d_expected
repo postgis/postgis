@@ -26,10 +26,10 @@ chain|t
 spline|t
 surface|t
 curved face|t
-ERROR:  ST_3DCentroid does not support measured surfaces
-ERROR:  ST_3DCentroid requires planar faces
-ERROR:  ST_3DCentroid requires planar faces
-ERROR:  ST_3DCentroid requires non-degenerate planar rings
-ERROR:  ST_3DCentroid requires non-degenerate planar rings
-ERROR:  ST_3DCentroid requires planar faces
-ERROR:  ST_3DCentroid requires finite coordinates
+ERROR:  accumulate: ST_3DCentroid does not support measured surfaces
+ERROR:  add_ring: ST_3DCentroid requires planar faces
+ERROR:  add_ring: ST_3DCentroid requires planar faces
+ERROR:  add_ring: ST_3DCentroid requires non-degenerate planar rings
+ERROR:  add_ring: ST_3DCentroid requires non-degenerate planar rings
+ERROR:  add_ring: ST_3DCentroid requires planar faces
+ERROR:  lwgeom_centroid_3d: ST_3DCentroid requires finite coordinates

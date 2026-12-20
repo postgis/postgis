@@ -1435,7 +1435,7 @@ lwt_vector_cross_exact(const POINT2D *a0, const POINT2D *a1, const POINT2D *b0, 
 	if (!isfinite(a0->x) || !isfinite(a0->y) || !isfinite(a1->x) || !isfinite(a1->y) || !isfinite(b0->x) ||
 	    !isfinite(b0->y) || !isfinite(b1->x) || !isfinite(b1->y))
 	{
-		lwerror("Non-finite coordinate in lwt_vector_cross_exact");
+		lwerror("Non-finite coordinate");
 		return 0;
 	}
 
@@ -1709,10 +1709,10 @@ _lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool
 	int wn = 0;
 
 	if (!pa || !pa->npoints)
-		lwerror("%s called on empty pointarray", __func__);
+		lwerror("called on empty pointarray");
 
 	if (check_closed && !p2d_same(getPoint2d_cp(pa, 0), getPoint2d_cp(pa, pa->npoints - 1)))
-		lwerror("%s called on unclosed ring", __func__);
+		lwerror("called on unclosed ring");
 
 	if (_lwt_ptarray_winding_robust(pa, pt, &wn))
 		return LW_BOUNDARY;
@@ -21217,7 +21217,7 @@ _lwt_LoadGeometryRecursive(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol)
 	}
 
 	default: {
-		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+		lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 		return;
 	}
 	}

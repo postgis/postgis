@@ -34,7 +34,7 @@ uint32_t
 lwcompound_num_curves(const LWCOMPOUND *compound)
 {
 	if ( compound->type != COMPOUNDTYPE )
-		lwerror("%s only supports compound curves", __func__);
+		lwerror("Only compound curves are supported");
 	return compound->ngeoms;
 }
 
@@ -212,7 +212,7 @@ int lwgeom_contains_point(const LWGEOM *geom, const POINT2D *pt)
 			return result;
 		}
 	}
-	lwerror("lwgeom_contains_point failed");
+	lwerror("Point containment failed");
 	return LW_OUTSIDE;
 }
 
@@ -253,7 +253,7 @@ lwcompound_contains_point(const LWCOMPOUND *comp, const POINT2D *pt)
 		}
 		else
 		{
-			lwerror("%s: unsupported type %s", __func__, lwtype_name(sub->type));
+			lwerror("unsupported type %s", lwtype_name(sub->type));
 		}
 		if (on_boundary)
 			return LW_BOUNDARY;
@@ -287,7 +287,7 @@ lwcompound_get_lwpoint(const LWCOMPOUND *lwcmp, uint32_t where)
 	npoints = lwgeom_count_vertices((LWGEOM*)lwcmp);
 	if ( where >= npoints )
 	{
-		lwerror("%s: index %d is not in range of number of vertices (%d) in input", __func__, where, npoints);
+		lwerror("index %d is not in range of number of vertices (%d) in input", where, npoints);
 		return NULL;
 	}
 

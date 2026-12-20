@@ -1,7 +1,7 @@
 1|POINT(1688980 5904660)
 2|POINT(426860 5427940)
-ERROR:  could not parse coordinate operation 'bad coordinate transform pipeline'
-ERROR:  lwgeom_transform_pipeline: Failed to transform
+ERROR:  lwgeom_transform_pipeline_ctx: could not parse coordinate operation 'bad coordinate transform pipeline'
+ERROR:  lwgeom_transform_pipeline_ctx: Failed to transform
 5|0
 6|12345
 7|POINT(151.2 -33.8)

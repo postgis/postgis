@@ -50,8 +50,7 @@ const GeometryType GeometryWriter::get_geometrytype(const LWGEOM *lwgeom)
 	case COLLECTIONTYPE:
 		return GeometryType::GeometryCollection;
 	default:
-		lwerror("flatgeobuf: get_geometrytype: '%s' geometry type not supported",
-				lwtype_name(type));
+		lwerror_func("flatgeobuf", "get_geometrytype: '%s' geometry type not supported", lwtype_name(type));
 		return GeometryType::Unknown;
 	}
 }
@@ -185,8 +184,9 @@ const Offset<Geometry> GeometryWriter::write(int depth)
 		case GeometryType::TIN:
 			writeTIN(m_ogrGeometry->toTriangulatedSurface()); break;*/
 		default:
-			lwerror("flatgeobuf: GeometryWriter::write: '%s' geometry type not supported",
-				lwtype_name(m_lwgeom->type));
+			lwerror_func("flatgeobuf",
+				     "GeometryWriter::write: '%s' geometry type not supported",
+				     lwtype_name(m_lwgeom->type));
 			return 0;
 	}
 	const auto pEnds = m_ends.empty() ? nullptr : &m_ends;

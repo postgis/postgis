@@ -152,7 +152,7 @@ SFCGAL_type_to_lwgeom_type(sfcgal_geometry_type_t type)
 		return NURBSCURVETYPE;
 #endif
 	default:
-		lwerror("SFCGAL_type_to_lwgeom_type: Unknown Type");
+		lwerror("Unknown Type");
 		return 0;
 	}
 }
@@ -252,7 +252,7 @@ ptarray_from_SFCGAL(const sfcgal_geometry_t *geom, int want3d)
 
 	/* Other types should not be called directly ... */
 	default:
-		lwerror("ptarray_from_SFCGAL: Unknown Type");
+		lwerror("Unknown Type");
 		break;
 	}
 	return pa;
@@ -357,7 +357,7 @@ ptarray_to_SFCGAL(const POINTARRAY *pa, int type)
 	}
 	break;
 	default:
-		lwerror("ptarray_to_SFCGAL: Unknown Type");
+		lwerror("Unknown Type");
 		return NULL;
 	}
 }
@@ -768,7 +768,7 @@ SFCGAL2LWGEOM(const sfcgal_geometry_t *geom, int force3D, int32_t srid)
 #endif
 
 	default:
-		lwerror("SFCGAL2LWGEOM: Unknown Type");
+		lwerror("Unknown Type");
 		return NULL;
 	}
 }
@@ -909,7 +909,7 @@ LWGEOM2SFCGAL(const LWGEOM *geom)
 #endif
 
 	default:
-		lwerror("LWGEOM2SFCGAL: Unsupported geometry type %s !", lwtype_name(geom->type));
+		lwerror("Unsupported geometry type %s !", lwtype_name(geom->type));
 		return NULL;
 	}
 }

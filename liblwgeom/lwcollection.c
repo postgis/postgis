@@ -69,7 +69,7 @@ lwcollection_construct(uint8_t type, int32_t srid, GBOX *bbox, uint32_t ngeoms, 
 			LWDEBUGF(3, "lwcollection_construct type=[%d]=%d", i, geoms[i]->type);
 
 			if ( zm != FLAGS_GET_ZM(geoms[i]->flags) )
-				lwerror("lwcollection_construct: mixed dimension geometries: %d/%d", zm, FLAGS_GET_ZM(geoms[i]->flags));
+				lwerror("mixed dimension geometries: %d/%d", zm, FLAGS_GET_ZM(geoms[i]->flags));
 		}
 #endif
 	}

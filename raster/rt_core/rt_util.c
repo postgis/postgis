@@ -64,7 +64,7 @@ rt_band_data_size(const char *caller, uint16_t width, uint16_t height, int pixby
 	if (!rt_util_size_mul(width, height, &bytes) ||
 	    !rt_util_size_mul(bytes, rt_util_size_from_signed(pixbytes), &bytes) || bytes > limit)
 	{
-		rterror("%s: Raster dimensions are too large for band data", caller);
+		rterror_func(caller, "Raster dimensions are too large for band data");
 		return false;
 	}
 	*size = bytes;
@@ -269,7 +269,7 @@ rt_util_clamp_nodata(rt_pixtype pixtype, double val, double *out)
 		*out = val;
 		return true;
 	default:
-		rterror("rt_util_clamp_nodata: Unknown pixeltype %d", pixtype);
+		rterror("Unknown pixeltype %d", pixtype);
 		return false;
 	}
 }
@@ -463,14 +463,14 @@ rt_util_gdal_convert_sr(const char *srs, int proj4)
 	}
 	else
 	{
-		rterror("rt_util_gdal_convert_sr: Could not process the provided srs: %s", srs);
+		rterror("Could not process the provided srs: %s", srs);
 		return NULL;
 	}
 
 	OSRDestroySpatialReference(hsrs);
 	if (rtn == NULL)
 	{
-		rterror("rt_util_gdal_convert_sr: Could not process the provided srs: %s", srs);
+		rterror("Could not process the provided srs: %s", srs);
 		return NULL;
 	}
 
@@ -538,8 +538,7 @@ rt_util_gdal_sr_auth_info(GDALDatasetH hds, char **authname, char **authcode)
 
 				if (*authname == NULL || *authcode == NULL)
 				{
-					rterror(
-					    "rt_util_gdal_sr_auth_info: Could not allocate memory for auth name and code");
+					rterror("Could not allocate memory for auth name and code");
 					if (*authname != NULL)
 						rtdealloc(*authname);
 					if (*authcode != NULL)
@@ -860,7 +859,7 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 	{
 		if (strstr(gdal_enabled_drivers, GDAL_DISABLE_ALL) != NULL)
 		{
-			rterror("rt_util_gdal_open: Cannot open file. All GDAL drivers disabled");
+			rterror_func("rt_util_gdal_open", "Cannot open file. All GDAL drivers disabled");
 			return NULL;
 		}
 		else if (strstr(gdal_enabled_drivers, GDAL_ENABLE_ALL) != NULL)
@@ -870,7 +869,8 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 		else if ((strstr(fn, "/vsi") != NULL) && (strstr(fn, "/vsimem") == NULL) &&
 			 (strstr(gdal_enabled_drivers, GDAL_VSICURL) == NULL))
 		{
-			rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+			rterror_func(
+			    "rt_util_gdal_open", "Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 			return NULL;
 		}
 	}
@@ -882,7 +882,7 @@ rt_util_gdal_open_impl(const char *fn, GDALAccess fn_access, int shared, int sta
 	 */
 	if (!rt_util_gdal_vsi_allowed(fn))
 	{
-		rterror("rt_util_gdal_open: Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		rterror_func("rt_util_gdal_open", "Cannot open %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return NULL;
 	}
 	if (outdb && !rt_util_gdal_local_path_exists(fn))
@@ -966,13 +966,13 @@ rt_util_envelope_to_lwpoly(rt_envelope env)
 	rings = (POINTARRAY **)rtalloc(sizeof(POINTARRAY *));
 	if (!rings)
 	{
-		rterror("rt_util_envelope_to_lwpoly: Out of memory building envelope's geometry");
+		rterror("Out of memory building envelope's geometry");
 		return NULL;
 	}
 	rings[0] = ptarray_construct(0, 0, 5);
 	if (!rings[0])
 	{
-		rterror("rt_util_envelope_to_lwpoly: Out of memory building envelope's geometry ring");
+		rterror("Out of memory building envelope's geometry ring");
 		return NULL;
 	}
 
@@ -1002,7 +1002,7 @@ rt_util_envelope_to_lwpoly(rt_envelope env)
 	npoly = lwpoly_construct(SRID_UNKNOWN, 0, 1, rings);
 	if (npoly == NULL)
 	{
-		rterror("rt_util_envelope_to_lwpoly: Could not build envelope's geometry");
+		rterror("Could not build envelope's geometry");
 		return NULL;
 	}
 

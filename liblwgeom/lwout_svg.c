@@ -788,8 +788,7 @@ assvg_geom(stringbuffer_t* sb, const LWGEOM *geom, int relative, int precision)
 		break;
 
 	default:
-		lwerror("assvg_geom_buf: '%s' geometry type not supported.",
-		        lwtype_name(type));
+		lwerror("'%s' geometry type not supported.", lwtype_name(type));
 	}
 
 }
@@ -863,7 +862,7 @@ lwgeom_to_svg(const LWGEOM *geom, int precision, int relative)
 		break;
 
 	default:
-		lwerror("lwgeom_to_svg: '%s' geometry type not supported", lwtype_name(type));
+		lwerror("'%s' geometry type not supported", lwtype_name(type));
 	}
 
 	return stringbuffer_getvarlena(&sb);

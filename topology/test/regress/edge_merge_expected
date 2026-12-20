@@ -5,9 +5,9 @@ t
 1
 2
 3
-ERROR:  Invalid signed edge identifier 0
-ERROR:  Invalid signed edge identifier -9223372036854775808
-ERROR:  Expected one edge with id 999, found 0
+ERROR:  lwt_EdgeMerge: Invalid signed edge identifier 0
+ERROR:  lwt_EdgeMerge: Invalid signed edge identifier -9223372036854775808
+ERROR:  lwt_EdgeMerge: Expected one edge with id 999, found 0
 1
 1|1|1|LINESTRING(0 0,1 0,1 1,0 0)
 Topology 'edge_merge_forward' dropped
@@ -56,7 +56,7 @@ t
 2
 3
 1
-ERROR:  TopoGeom 1 in layer 1 (edge_merge_relation.f_poi.g) cannot be represented removing node 3 connecting edges 1 and 3
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 1 (edge_merge_relation.f_poi.g) cannot be represented removing node 3 connecting edges 1 and 3
 1|1|2|LINESTRING(0 0,1 0)
 2|3|2|LINESTRING(1 1,1 0)
 3|3|1|LINESTRING(1 1,0 0)

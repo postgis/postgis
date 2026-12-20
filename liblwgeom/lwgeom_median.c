@@ -301,7 +301,7 @@ lwgeom_median(const LWGEOM* g, double tol, uint32_t max_iter, char fail_if_not_c
 		case MULTIPOINTTYPE:
 			return lwmpoint_median(lwgeom_as_lwmpoint(g), tol, max_iter, fail_if_not_converged);
 		default:
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(g->type));
+			lwerror("Unsupported geometry type: %s", lwtype_name(g->type));
 			return NULL;
 	}
 }

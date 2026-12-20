@@ -189,15 +189,61 @@ lwnotice(const char *fmt, ...)
 }
 
 void
-lwerror(const char *fmt, ...)
+lwmessage_with_prefix(lwreporter reporter, const char *func, const char *fmt, va_list ap)
+{
+	if (!func || !*func)
+	{
+		reporter(fmt, ap);
+		return;
+	}
+
+	/* Leave argument formatting to the reporter so it retains its own
+	 * printf dialect and output length. Use a fixed stack buffer because
+	 * an error reporter can exit or longjmp. */
+	char prefixed[1024];
+	const size_t fmt_size = strlen(fmt) + 1;
+	size_t escaped_len = 0;
+
+	for (const char *p = func; *p; p++)
+		escaped_len += (*p == '%') ? 2 : 1;
+
+	if (fmt_size > sizeof(prefixed) - 2 || escaped_len > sizeof(prefixed) - 2 - fmt_size)
+	{
+		reporter(fmt, ap);
+		return;
+	}
+
+	char *out = prefixed;
+
+	for (const char *p = func; *p; p++)
+	{
+		if (*p == '%')
+			*out++ = '%';
+		*out++ = *p;
+	}
+	*out++ = ':';
+	*out++ = ' ';
+	memcpy(out, fmt, fmt_size);
+	reporter(prefixed, ap);
+}
+
+void
+(lwerror)(const char *fmt, ...)
 {
 	va_list ap;
 
 	va_start(ap, fmt);
+	lwmessage_with_prefix(lwerror_var, NULL, fmt, ap);
+	va_end(ap);
+}
 
-	/* Call the supplied function */
-	(*lwerror_var)(fmt, ap);
+void
+lwerror_func(const char *func, const char *fmt, ...)
+{
+	va_list ap;
 
+	va_start(ap, fmt);
+	lwmessage_with_prefix(lwerror_var, func, fmt, ap);
 	va_end(ap);
 }
 

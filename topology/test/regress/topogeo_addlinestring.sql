@@ -846,7 +846,7 @@ DO $$
 BEGIN
   PERFORM * FROM topology.TopoGeo_AddLineStringDetails('same373', 'LINESTRING(5 -5, 5 5)');
 EXCEPTION WHEN OTHERS THEN
-  RAISE EXCEPTION '%', regexp_replace(SQLERRM, E'^\\[[^]]+\\] ', '');
+  RAISE EXCEPTION '%', regexp_replace(SQLERRM, E'^([[:alnum:]_]+: )\\[[^]]+\\] ', E'\\1');
 END $$;
 SELECT '#5848.trigger_reentrant_after_err_edges', count(*) FROM same373.edge_data;
 CREATE OR REPLACE FUNCTION public.trig_reentrant_same373() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -287,34 +287,30 @@ static void out_geojson_test_geoms(void)
 			0);
 
 	/* Nested GeometryCollection */
-	do_geojson_unsupported(
-	    "GEOMETRYCOLLECTION(POINT(0 1),GEOMETRYCOLLECTION(LINESTRING(2 3,4 5)))",
-	    "GeoJson: geometry not supported.");
+	do_geojson_unsupported("GEOMETRYCOLLECTION(POINT(0 1),GEOMETRYCOLLECTION(LINESTRING(2 3,4 5)))",
+			       "asgeojson_geometry: GeoJson: geometry not supported.");
 
 	/* CircularString */
-	do_geojson_unsupported(
-	    "CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
-	    "lwgeom_to_geojson: 'CircularString' geometry type not supported");
+	do_geojson_unsupported("CIRCULARSTRING(-2 0,0 2,2 0,0 2,2 4)",
+			       "asgeojson_geometry: 'CircularString' geometry type not supported");
 
 	/* CompoundCurve */
-	do_geojson_unsupported(
-	    "COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
-	    "lwgeom_to_geojson: 'CompoundCurve' geometry type not supported");
+	do_geojson_unsupported("COMPOUNDCURVE(CIRCULARSTRING(0 0,1 1,1 0),(1 0,0 1))",
+			       "asgeojson_geometry: 'CompoundCurve' geometry type not supported");
 
 	/* CurvePolygon */
 	do_geojson_unsupported(
 	    "CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0))",
-	    "lwgeom_to_geojson: 'CurvePolygon' geometry type not supported");
+	    "asgeojson_geometry: 'CurvePolygon' geometry type not supported");
 
 	/* MultiCurve */
-	do_geojson_unsupported(
-	    "MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
-	    "lwgeom_to_geojson: 'MultiCurve' geometry type not supported");
+	do_geojson_unsupported("MULTICURVE((5 5,3 5,3 3,0 3),CIRCULARSTRING(0 0,2 1,2 2))",
+			       "asgeojson_geometry: 'MultiCurve' geometry type not supported");
 
 	/* MultiSurface */
 	do_geojson_unsupported(
 	    "MULTISURFACE(CURVEPOLYGON(CIRCULARSTRING(-2 0,-1 -1,0 0,1 -1,2 0,0 2,-2 0),(-1 0,0 0.5,1 0,0 1,-1 0)),((7 8,10 10,6 14,4 11,7 8)))",
-	    "lwgeom_to_geojson: 'MultiSurface' geometry type not supported");
+	    "asgeojson_geometry: 'MultiSurface' geometry type not supported");
 }
 
 static void
@@ -323,7 +319,7 @@ do_geojson_nonfinite(LWGEOM *g, int has_bbox)
 	lwvarlena_t *v = lwgeom_to_geojson(g, NULL, 15, has_bbox);
 
 	CU_ASSERT_PTR_NULL(v);
-	ASSERT_STRING_EQUAL("non-finite coordinate not supported", cu_error_msg);
+	ASSERT_STRING_EQUAL(cu_error_msg, "asgeojson_append_double: non-finite coordinate not supported");
 	cu_error_msg_reset();
 
 	if (v)

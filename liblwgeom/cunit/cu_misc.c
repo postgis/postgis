@@ -23,6 +23,28 @@
 #include "stringlist.h"
 #include "cu_tester.h"
 
+static void
+test_misc_error_prefix(void)
+{
+	const char *format = "%s (%d)";
+	char long_func[1025];
+
+	lwerror("literal message");
+	ASSERT_STRING_EQUAL(cu_error_msg, "test_misc_error_prefix: literal message");
+
+	lwerror(format, "50% complete", 50);
+	ASSERT_STRING_EQUAL(cu_error_msg, "test_misc_error_prefix: 50% complete (50)");
+
+	(lwerror)("abi fallback");
+	ASSERT_STRING_EQUAL(cu_error_msg, "abi fallback");
+
+	memset(long_func, 'a', sizeof(long_func) - 1);
+	long_func[sizeof(long_func) - 1] = '\0';
+	lwerror_func(long_func, "overflow fallback");
+	ASSERT_STRING_EQUAL(cu_error_msg, "overflow fallback");
+
+	cu_error_msg_reset();
+}
 
 static void test_misc_simplify(void)
 {
@@ -479,6 +501,7 @@ void misc_suite_setup(void);
 void misc_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("miscellaneous", NULL, NULL);
+	PG_ADD_TEST(suite, test_misc_error_prefix);
 	PG_ADD_TEST(suite, test_misc_simplify);
 	PG_ADD_TEST(suite, test_misc_startpoint);
 	PG_ADD_TEST(suite, test_misc_count_vertices);

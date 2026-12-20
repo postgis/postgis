@@ -8,42 +8,42 @@ negative_zero_two_arg|SRID=4326;POINT(-0.5 -0.5)
 mixed_prefix_suffix|SRID=4326;POINT(-79 40)
 mixed_prefix_suffix_dms|-79.982195278|40.446195000
 roundtrip_default|SRID=4326;POINT(-3.234234166666666 -2.32498)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 boundary_poles_antimeridian|SRID=4326;POINT(180 90)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 utf8_word_boundary_strasse_ok|SRID=4326;POINT(12 32)
 utf8_word_boundary_sued_ok|SRID=4326;POINT(-12 32)
 utf8_unicode_primes|SRID=4326;POINT(12.5 32.25277777777778)
 utf8_combining_mark_ok|SRID=4326;POINT(12 32)
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 null_input||
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 compact_minutes|POINT(120.71872333333333 48.20386833333333)
 compact_seconds|POINT(120.38725638888889 48.20892555555555)
 compact_matches_delimited|t
 split_format|POINT(120.71872333333333 48.20386833333333)
 template_roundtrip|2°19'29.928"S 3°14'3.243"W
-ERROR:  Invalid or ambiguous latitude/longitude text for format
-ERROR:  Invalid or ambiguous latitude/longitude text for format
+ERROR:  lwpoint_from_latlon_template: Invalid or ambiguous latitude/longitude text for format
+ERROR:  lwpoint_from_latlon_template: Invalid or ambiguous latitude/longitude text for format
 null_pair|POINT(2 1)
 null_first|
 rounding_carry|POINT(26 13)
@@ -52,106 +52,106 @@ loose_two|SRID=4326;POINT(-98.98 31.92)
 precision_roundtrip|t
 rounded_negative_zero|POINT(0 0)
 high_precision_point|t
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 precise_minutes|t
 attached_units|POINT(-79 -40)|POINT(-79 -40)|POINT(-40 -79)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 quoted_dms|t
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 spaced_units|25
 nbsp_pair|POINT(-79 -40)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 zero_roundtrip|POINT(30 0)|POINT(30 0)
 signed_zero|4
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 matched_prose|t
 precise_seconds|2
 minute_boundary|t|t|t
 whole_minute_roundtrip|t|t
 seconds_carry_once|t
 seconds_carry_once|t
-ERROR:  Invalid or ambiguous latitude/longitude text for format
-ERROR:  Invalid or ambiguous latitude/longitude text for format
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_template: Invalid or ambiguous latitude/longitude text for format
+ERROR:  lwpoint_from_latlon_template: Invalid or ambiguous latitude/longitude text for format
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
 unit_literal|POINT(-79 -40)
 minute_plural|40.5|-40.5
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 fractional_seconds|t
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
 word_literal|POINT(-79 -40)|POINT(-79 -40)
 map_prose|POINT(-79 -40)|POINT(-79 -40)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 direction_unit|40Sdeg 79Wdeg|t|t|t|t
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 axis_boundary|POINT(-79 -40)|POINT(-40 -79)|POINT(-79.25 -40.5)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 axis_label|POINT(-79 -40)|POINT(-79 -40)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 axis_punctuation|POINT(-79 -40)|POINT(-40 -79)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 unit_period|POINT(-79.25 -40.5)|POINT(-79.25 -40.5)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 axis_words|POINT(79 40)|POINT(-79 -40)|POINT(-79 -40)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
 numeric_controls|POINT(-79.25 -40.5)|POINT(-79.25 -40.5)|POINT(-79.25 -40.5)|POINT(-79.25 -40.5)
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 arc_units|POINT(-79.25 -40.5)|t|t|t
 literal_units|t
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
-ERROR:  Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon_parts: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
+ERROR:  lwpoint_from_latlon: Invalid latitude/longitude text
 partial_compact|030:0S 045:0W|t|t
 partial_compact|40°030.000S 79°015.000W|t|t
 labelled_padding|POINT(-79.25 -40.5)|POINT(-5.1 -4.05)

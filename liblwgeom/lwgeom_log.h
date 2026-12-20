@@ -118,6 +118,10 @@
 
 #endif /* POSTGIS_DEBUG_LEVEL <= 0 */
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * Write a notice out to the notice handler.
  *
@@ -129,14 +133,16 @@
 void lwnotice(const char *fmt, ...) __attribute__ ((format (printf, 1, 2)));
 
 /**
- * Write a notice out to the error handler.
+ * Write a message out to the error handler.
  *
  * Uses standard printf() substitutions.
  * Use for errors you always want output.
  * For debugging, use LWDEBUG() or LWDEBUGF().
  * @ingroup logging
  */
-void lwerror(const char *fmt, ...) __attribute__ ((format (printf, 1, 2)));
+void lwerror(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void lwerror_func(const char *func, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#define lwerror(...) lwerror_func(__func__, __VA_ARGS__)
 
 /**
  * Write a debug message out.
@@ -146,6 +152,10 @@ void lwerror(const char *fmt, ...) __attribute__ ((format (printf, 1, 2)));
  * @ingroup logging
  */
 void lwdebug(int level, const char *fmt, ...) __attribute__ ((format (printf, 2, 3)));
+
+#ifdef __cplusplus
+}
+#endif
 
 
 

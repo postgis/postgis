@@ -61,7 +61,7 @@ test_kml_collection_children(void)
 	cu_error_msg_reset();
 	LWGEOM *geom = lwgeom_from_kml(malformed_child, strlen(malformed_child));
 	CU_ASSERT_PTR_NULL(geom);
-	ASSERT_STRING_EQUAL(cu_error_msg, "invalid KML representation");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_from_kml: invalid KML representation");
 	lwgeom_free(geom);
 	cu_error_msg_reset();
 }
@@ -93,17 +93,17 @@ test_kml_error(void)
 
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwgeom_from_kml(mixed, strlen(mixed)));
-	ASSERT_STRING_EQUAL(cu_error_msg, "invalid KML representation: mixed coordinates dimension");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_from_kml: invalid KML representation: mixed coordinates dimension");
 	cu_error_msg_reset();
 
 	LWGEOM *geom = lwgeom_from_kml(bad_hole, strlen(bad_hole));
 	CU_ASSERT_PTR_NULL(geom);
-	ASSERT_STRING_EQUAL(cu_error_msg, "invalid KML representation");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_from_kml: invalid KML representation");
 	lwgeom_free(geom);
 	cu_error_msg_reset();
 
 	CU_ASSERT_PTR_NULL(lwgeom_from_kml(bad_ns, strlen(bad_ns)));
-	ASSERT_STRING_EQUAL(cu_error_msg, "invalid KML representation");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_from_kml: invalid KML representation");
 	cu_error_msg_reset();
 }
 #else

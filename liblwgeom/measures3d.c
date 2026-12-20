@@ -625,7 +625,7 @@ lw_dist3d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS3
 		}
 		else
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -653,7 +653,7 @@ lw_dist3d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS3
 		}
 		else
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -681,7 +681,7 @@ lw_dist3d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS3
 		}
 		else
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
@@ -709,14 +709,14 @@ lw_dist3d_distribute_bruteforce(const LWGEOM *lwg1, const LWGEOM *lwg2, DISTPTS3
 		}
 		else
 		{
-			lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t2));
+			lwerror("Unsupported geometry type: %s", lwtype_name(t2));
 			return LW_FALSE;
 		}
 	}
 
 	else
 	{
-		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(t1));
+		lwerror("Unsupported geometry type: %s", lwtype_name(t1));
 		return LW_FALSE;
 	}
 }
@@ -1579,19 +1579,13 @@ pt_in_ring_3d(const POINT3DZ *p, const POINTARRAY *ring, PLANE3D *plane)
 	POINT3DZ first, last;
 
 	if ( !ring || ring->npoints == 0 )
-		lwerror("%s called on empty pointarray", __func__);
+		lwerror("Empty point array");
 
 	getPoint3dz_p(ring, 0, &first);
 	getPoint3dz_p(ring, ring->npoints - 1, &last);
 	if (memcmp(&first, &last, sizeof(POINT3DZ)))
 	{
-		lwerror("pt_in_ring_3d: V[n] != V[0] (%g %g %g!= %g %g %g)",
-			first.x,
-			first.y,
-			first.z,
-			last.x,
-			last.y,
-			last.z);
+		lwerror("V[n] != V[0] (%g %g %g!= %g %g %g)", first.x, first.y, first.z, last.x, last.y, last.z);
 		return LW_FALSE;
 	}
 

@@ -1942,12 +1942,12 @@ LWGEOM_makepoly(PG_FUNCTION_ARGS)
 		for (i = 0; i <= nholes; i++)
 		{
 			if (rings[i]->srid != srid)
-				lwerror("lwgeom_makepoly: mixed SRIDs in input rings");
+				lwerror("mixed SRIDs in input rings");
 			if (FLAGS_GET_Z(rings[i]->flags) != has_z || FLAGS_GET_M(rings[i]->flags) != has_m)
-				lwerror("lwgeom_makepoly: mixed dimensioned rings");
+				lwerror("mixed dimensioned rings");
 			lwgeom_makepoly_validate_curve_ring(rings[i], i == 0 ? "Shell" : "Hole");
 			if (LW_FAILURE == lwcurvepoly_add_ring(outcurvepoly, rings[i]))
-				lwerror("lwgeom_makepoly: could not add ring %d to curve polygon", i);
+				lwerror("could not add ring %d to curve polygon", i);
 			if (i == 0)
 				shell = NULL;
 			rings[i] = NULL;

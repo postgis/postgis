@@ -34,7 +34,7 @@ BEGIN
         ids := ARRAY[topology.TopoGeo_AddPoint('tiny_offsets', input, tol)];
       END CASE;
     EXCEPTION WHEN OTHERS THEN
-      IF SQLERRM NOT LIKE 'SQL/MM Spatial exception - %' THEN
+      IF SQLERRM !~ '^[[:alnum:]_]+: SQL/MM Spatial exception - ' THEN
         RAISE;
       END IF;
       refusals := array_append(refusals, call_no);

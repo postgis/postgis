@@ -125,7 +125,7 @@ rt_band_summary_stats_impl(rt_band band,
 	if (band->width < 1 || band->height < 1) {
 		stats = (rt_bandstats) rtalloc(sizeof(struct rt_bandstats_t));
 		if (NULL == stats) {
-			rterror("rt_band_get_summary_stats: Could not allocate memory for stats");
+			rterror("Could not allocate memory for stats");
 			return NULL;
 		}
 
@@ -158,7 +158,7 @@ rt_band_summary_stats_impl(rt_band band,
 	{
 		stats = (rt_bandstats) rtalloc(sizeof(struct rt_bandstats_t));
 		if (NULL == stats) {
-			rterror("rt_band_get_summary_stats: Could not allocate memory for stats");
+			rterror("Could not allocate memory for stats");
 			return NULL;
 		}
 
@@ -230,7 +230,7 @@ rt_band_summary_stats_impl(rt_band band,
 	if (NULL == stats) {
 		if (values)
 			rtdealloc(values);
-		rterror("rt_band_get_summary_stats: Could not allocate memory for stats");
+		rterror_func("rt_band_get_summary_stats", "Could not allocate memory for stats");
 		return NULL;
 	}
 	stats->sample = sample;
@@ -1050,7 +1050,7 @@ rt_band_get_histogram(
 	assert(NULL != rtn_count);
 
 	if (stats->count < 1 || NULL == stats->values) {
-		rterror("rt_util_get_histogram: rt_bandstats object has no value");
+		rterror("rt_bandstats object has no value");
 		return NULL;
 	}
 
@@ -1058,7 +1058,7 @@ rt_band_get_histogram(
 	if (NULL != bin_width && bin_width_count > 0) {
 		for (i = 0; i < bin_width_count; i++) {
 			if (bin_width[i] < 0 || FLT_EQ(bin_width[i], 0.0)) {
-				rterror("rt_util_get_histogram: bin_width element is less than or equal to zero");
+				rterror("bin_width element is less than or equal to zero");
 				return NULL;
 			}
 		}
@@ -1110,7 +1110,7 @@ rt_band_get_histogram(
 	if (bin_count < 2) {
 		bins = rtalloc(sizeof(struct rt_histogram_t));
 		if (NULL == bins) {
-			rterror("rt_util_get_histogram: Could not allocate memory for histogram");
+			rterror("Could not allocate memory for histogram");
 			return NULL;
 		}
 
@@ -1132,7 +1132,7 @@ rt_band_get_histogram(
 		if (NULL == bin_width) {
 			bin_width = rtalloc(sizeof(double));
 			if (NULL == bin_width) {
-				rterror("rt_util_get_histogram: Could not allocate memory for bin widths");
+				rterror("Could not allocate memory for bin widths");
 				return NULL;
 			}
 			init_width = 1;
@@ -1144,7 +1144,7 @@ rt_band_get_histogram(
 	/* initialize bins */
 	bins = rtalloc(bin_count * sizeof(struct rt_histogram_t));
 	if (NULL == bins) {
-		rterror("rt_util_get_histogram: Could not allocate memory for histogram");
+		rterror("Could not allocate memory for histogram");
 		if (init_width) rtdealloc(bin_width);
 		return NULL;
 	}
@@ -1310,7 +1310,7 @@ rt_band_get_quantiles(
 	assert(NULL != rtn_count);
 
 	if (stats->count < 1 || NULL == stats->values) {
-		rterror("rt_band_get_quantiles: rt_bandstats object has no value");
+		rterror("rt_bandstats object has no value");
 		return NULL;
 	}
 
@@ -1323,7 +1323,7 @@ rt_band_get_quantiles(
 		quantiles = rtalloc(sizeof(double) * quantiles_count);
 		init_quantiles = 1;
 		if (NULL == quantiles) {
-			rterror("rt_band_get_quantiles: Could not allocate memory for quantile input");
+			rterror("Could not allocate memory for quantile input");
 			return NULL;
 		}
 
@@ -1334,13 +1334,12 @@ rt_band_get_quantiles(
 	}
 	else if (quantiles_count > 0 && !quantiles_are_valid(quantiles, quantiles_count))
 		return NULL;
-
 	qsort(quantiles, quantiles_count, sizeof(*quantiles), compare_quantile_values);
 
 	/* initialize rt_quantile */
 	rtn = rtalloc(sizeof(struct rt_quantile_t) * quantiles_count);
 	if (NULL == rtn) {
-		rterror("rt_band_get_quantiles: Could not allocate memory for quantile output");
+		rterror("Could not allocate memory for quantile output");
 		if (init_quantiles) rtdealloc(quantiles);
 		return NULL;
 	}
@@ -1664,7 +1663,7 @@ rt_band_get_quantiles_stream(
 
 	data = rt_band_get_data(band);
 	if (data == NULL) {
-		rterror("rt_band_get_summary_stats: Cannot get band data");
+		rterror("Cannot get band data");
 		return NULL;
 	}
 
@@ -1683,7 +1682,7 @@ rt_band_get_quantiles_stream(
 			quantiles = rtalloc(sizeof(double) * quantiles_count);
 			init_quantiles = 1;
 			if (NULL == quantiles) {
-				rterror("rt_band_get_quantiles_stream: Could not allocate memory for quantile input");
+				rterror("Could not allocate memory for quantile input");
 				return NULL;
 			}
 
@@ -1694,7 +1693,6 @@ rt_band_get_quantiles_stream(
 		}
 		else if (!quantiles_are_valid(quantiles, quantiles_count))
 			return NULL;
-
 		qsort(quantiles, quantiles_count, sizeof(*quantiles), compare_quantile_values);
 
 		/* initialize linked-list set */
@@ -1702,7 +1700,7 @@ rt_band_get_quantiles_stream(
 		RASTER_DEBUGF(4, "qlls_count = %d", *qlls_count);
 		*qlls = rtalloc(sizeof(struct quantile_llist) * *qlls_count);
 		if (NULL == *qlls) {
-			rterror("rt_band_get_quantiles_stream: Could not allocate memory for quantile output");
+			rterror("Could not allocate memory for quantile output");
 			if (init_quantiles) rtdealloc(quantiles);
 			return NULL;
 		}
@@ -1720,7 +1718,7 @@ rt_band_get_quantiles_stream(
 			/* initialize index */
 			qll->index = rtalloc(sizeof(struct quantile_llist_index) * j);
 			if (NULL == qll->index) {
-				rterror("rt_band_get_quantiles_stream: Could not allocate memory for quantile output");
+				rterror("Could not allocate memory for quantile output");
 				if (init_quantiles) rtdealloc(quantiles);
 				return NULL;
 			}
@@ -2267,7 +2265,7 @@ rt_band_get_masked_value_count(rt_band band,
 	ymax = band->height;
 	data = rt_band_get_data(band);
 	if (data == NULL) {
-		rterror("rt_band_get_summary_stats: Cannot get band data");
+		rterror("Cannot get band data");
 		return NULL;
 	}
 
@@ -2341,7 +2339,7 @@ rt_band_get_masked_value_count(rt_band band,
 	if (search_values_count > 0 && NULL != search_values) {
 		vcnts = (rt_valuecount) rtalloc(sizeof(struct rt_valuecount_t) * search_values_count);
 		if (NULL == vcnts) {
-			rterror("rt_band_get_count_of_values: Could not allocate memory for value counts");
+			rterror("Could not allocate memory for value counts");
 			*rtn_count = 0;
 			return NULL;
 		}
@@ -2391,7 +2389,7 @@ rt_band_get_masked_value_count(rt_band band,
 			else {
 				vcnts = (rt_valuecount) rtalloc(sizeof(struct rt_valuecount_t));
 				if (NULL == vcnts) {
-					rterror("rt_band_get_count_of_values: Could not allocate memory for value counts");
+					rterror("Could not allocate memory for value counts");
 					*rtn_count = 0;
 					return NULL;
 				}
@@ -2464,7 +2462,7 @@ rt_band_get_masked_value_count(rt_band band,
 				/* add new valuecount */
 				vcnts = rtrealloc(vcnts, sizeof(struct rt_valuecount_t) * (vcnts_count + 1));
 				if (NULL == vcnts) {
-					rterror("rt_band_get_count_of_values: Could not allocate memory for value counts");
+					rterror("Could not allocate memory for value counts");
 					*rtn_count = 0;
 					return NULL;
 				}

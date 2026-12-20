@@ -252,7 +252,7 @@ test_lwgeom_contains_point_error_is_not_boundary(void)
 	CU_ASSERT_PTR_NOT_NULL_FATAL(unsupported);
 	cu_error_msg_reset();
 	CU_ASSERT_EQUAL(lwgeom_contains_point(unsupported, &point), LW_OUTSIDE);
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_contains_point failed");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_contains_point: Point containment failed");
 	cu_error_msg_reset();
 	lwgeom_free(unsupported);
 }
@@ -1701,9 +1701,7 @@ test_lw_dist2d_ptarray_ptarrayarc(void)
 	rv = lw_dist2d_ptarray_ptarrayarc(lwline1->points, lwline2->points, &dl);
 	//printf("%s\n", cu_error_msg);
 	CU_ASSERT_EQUAL( rv, LW_FAILURE );
-	ASSERT_STRING_EQUAL(
-	    cu_error_msg,
-	    "lw_dist2d_ptarray_ptarrayarc called with non-arc input");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lw_dist2d_ptarray_ptarrayarc: Non-arc input");
 
 	lwline_free(lwline2);
 
@@ -1741,7 +1739,7 @@ test_lw_dist2d_ptarrayarc_ptarrayarc_rejects_even_point_count(void)
 	cu_error_msg_reset();
 	rv = lw_dist2d_ptarrayarc_ptarrayarc(valid->points, invalid->points, &dl);
 	CU_ASSERT_EQUAL(rv, LW_FAILURE);
-	ASSERT_STRING_EQUAL(cu_error_msg, "lw_dist2d_ptarrayarc_ptarrayarc called with non-arc input");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lw_dist2d_ptarrayarc_ptarrayarc: Non-arc input");
 
 	lwgeom_free((LWGEOM *)invalid);
 	lwgeom_free((LWGEOM *)valid);
@@ -1761,9 +1759,7 @@ test_lwgeom_tcpa(void)
 	lwgeom_free(g1);
 	lwgeom_free(g2);
 	ASSERT_DOUBLE_EQUAL(m, -1.0);
-	ASSERT_STRING_EQUAL(
-	    cu_error_msg,
-	    "Both input geometries must have a measure dimension");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_cpa_lines: Both input geometries must have a measure dimension");
 
 	/* Invalid input, not linestrings */
 
@@ -1773,8 +1769,7 @@ test_lwgeom_tcpa(void)
 	lwgeom_free(g1);
 	lwgeom_free(g2);
 	ASSERT_DOUBLE_EQUAL(m, -1.0);
-	ASSERT_STRING_EQUAL(cu_error_msg,
-			    "Both input geometries must be linestrings");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_cpa_lines: Both input geometries must be linestrings");
 
 	/* Invalid input, too short linestring */
 
@@ -1786,10 +1781,9 @@ test_lwgeom_tcpa(void)
 	lwgeom_free(g2);
 	ASSERT_DOUBLE_EQUAL(dist, -77.0); /* not touched */
 	ASSERT_DOUBLE_EQUAL(m, -1.0);
-	ASSERT_STRING_EQUAL(
-	    cu_error_msg,
-	    "Both input lines must have at least 2 points" /* should be accepted
-							      ? */
+	ASSERT_STRING_EQUAL(cu_error_msg,
+			    "lwgeom_cpa_lines: Both input lines must have at least 2 points" /* should be accepted
+									      ? */
 
 	);
 
@@ -1801,8 +1795,7 @@ test_lwgeom_tcpa(void)
 	lwgeom_free(g1);
 	lwgeom_free(g2);
 	ASSERT_DOUBLE_EQUAL(m, -1.0);
-	ASSERT_STRING_EQUAL(cu_error_msg,
-			    "Both input lines must have at least 2 points"
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_cpa_lines: Both input lines must have at least 2 points"
 
 	);
 
@@ -2267,19 +2260,19 @@ test_lwline_calibrate_duplicates_and_tree(void)
 	LWGEOM *bad_m = lwgeom_from_wkt("MULTIPOINT M((3 -4 1),(3 -4 2))", LW_PARSER_CHECK_NONE);
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad_m, 10.0, &start_m, &end_m));
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration anchors at the same location have different measures");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwline_calibrate: Calibration anchors at the same location have different measures");
 	lwgeom_free(bad_m);
 
 	LWGEOM *bad1 = lwgeom_from_wkt("GEOMETRYCOLLECTION M(POINT M(5 100 1),POINT M EMPTY)", LW_PARSER_CHECK_NONE);
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad1, 1.0, &start_m, &end_m));
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration point is outside the snapping tolerance");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "calibration_locate: Calibration point is outside the snapping tolerance");
 	lwgeom_free(bad1);
 
 	LWGEOM *bad2 = lwgeom_from_wkt("GEOMETRYCOLLECTION M(POINT M EMPTY,POINT M(5 100 1))", LW_PARSER_CHECK_NONE);
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwline_calibrate(line, bad2, 1.0, &start_m, &end_m));
-	CU_ASSERT_STRING_EQUAL(cu_error_msg, "Calibration anchors must be non-empty points with an M ordinate");
+	CU_ASSERT_STRING_EQUAL(cu_error_msg, "lwline_calibrate: Calibration anchors must be non-empty points with an M ordinate");
 	lwgeom_free(bad2);
 
 	/* Scale test: 10,000 duplicates on a 10,000-vertex line. */

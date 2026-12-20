@@ -2,7 +2,7 @@ max|node|22
 max|edge|26
 ERROR:  Invalid geometry type (MULTILINESTRING) passed to TopoGeo_AddLinestring, expected LINESTRING
 ERROR:  Invalid geometry type (POINT) passed to TopoGeo_AddLinestring, expected LINESTRING
-ERROR:  No topology with name "invalid" in topology.topology
+ERROR:  lwt_LoadTopology: No topology with name "invalid" in topology.topology
 empty|
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
@@ -238,7 +238,7 @@ gh1151.endpoint-zero-edge.end-exact|1
 gh1151.endpoint-zero-edge.end-projected|0
 t5568|invalidities at start|
 t5568|invalidities at end|
-ERROR:  No topology with name "invalid" in topology.topology
+ERROR:  lwt_LoadTopology: No topology with name "invalid" in topology.topology
 ERROR:  SQL/MM Spatial exception - null argument
 #5848.empty|0
 #5848.1|input||1|1
@@ -248,7 +248,7 @@ ERROR:  SQL/MM Spatial exception - null argument
 #5848.2|split|1|1|
 #5848.2|split|1|2|
 #5848.3|valid|0
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 1
 #5848.after_max_edges|input||8|8
 #5848.after_max_edges|input||9|9
 #5848.after_max_edges|split|1|1|
@@ -348,7 +348,7 @@ ERROR:  Adding line to topology requires creating more edges than the requested 
 #5848.trigger_nested_inner|split|1|3|
 #5848.trigger_nested_inner|split|2|2|
 #5848.trigger_nested_inner|split|2|5|
-ERROR:  Backend error: Re-entrant modification of topology "same373" during TopoGeo_AddLineStringDetails is not supported
+ERROR:  lwt_NewEdgesSplit: Backend error: Re-entrant modification of topology "same373" during TopoGeo_AddLineStringDetails is not supported
 #5848.trigger_reentrant_after_err_edges|1
 #5848.trigger_reentrant_caught|input||4|4
 #5848.trigger_reentrant_caught|input||5|5
@@ -368,10 +368,10 @@ ERROR:  Topology "rup "373"" edge 3 was removed during TopoGeo_AddLineStringDeta
 #5848.rup373_quoted_edges|{1,2}
 #5848.rup373_quoted_valid|0
 #5993.0|existing-data|1
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 0
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 0
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 1
 #5993.3|double-split-in-limit|1
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 1
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 1
 #5864.1|{1}
 #5864.2|{2}
 #5864.3|t
@@ -430,7 +430,7 @@ r2.b.edges|2|LINESTRING(0 0,10 0)|LINESTRING(5 1.2,10 1.2)
 Topology 'r2_b' dropped
 r2.limit.setup|t
 r2.limit.seed|1
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 0
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 0
 r2.limit.edges|1|LINESTRING(0 0,10 0)
 Topology 'r2_limit' dropped
 ERROR:  Geometry SRID (3857) does not match topology SRID (4326)
@@ -466,7 +466,7 @@ t6034.snap.staged_closed_swept_collision.edges|3|LINESTRING(-1.6 5,0 0,10 0)
 t6034.snap.staged_closed_swept_collision.edges|4|LINESTRING(-4 5,-2 10)
 t6034.snap.staged_closed_swept_collision.edges|5|LINESTRING(-1.6 5,-4 5)
 t6034.snap.staged_closed_swept_collision.edges|6|LINESTRING(-4 5,-7 5)
-ERROR:  Adding line to topology requires creating more edges than the requested limit of 0
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 0
 t6034.snap.max_edges.rollback|t
 t6034.snap.adjacency_collision.edges|1|LINESTRING(0 0,4 0.5)
 t6034.snap.adjacency_collision.edges|2|LINESTRING(0 0,1 0.05,2 0.05,2 0.2,0 0)

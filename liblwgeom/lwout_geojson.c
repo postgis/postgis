@@ -401,7 +401,7 @@ asgeojson_geometry(stringbuffer_t *sb, const LWGEOM *geom, const geojson_opts *o
 		break;
 	default:
 		sb->success = false;
-		lwerror("lwgeom_to_geojson: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror("'%s' geometry type not supported", lwtype_name(geom->type));
 	}
 }
 

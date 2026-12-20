@@ -60,7 +60,7 @@ test_marc21_out(void)
 	CU_ASSERT_PTR_NULL(lwgeom_to_marc21(empty, "hdddmmss"));
 	cu_error_msg_reset();
 	CU_ASSERT_PTR_NULL(lwgeom_to_marc21(pt, "badfmt"));
-	ASSERT_STRING_EQUAL(cu_error_msg, "invalid output format: \"badfmt\"");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_to_marc21: invalid output format: \"badfmt\"");
 	cu_error_msg_reset();
 
 	lwgeom_free(empty);

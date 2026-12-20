@@ -77,7 +77,7 @@ rt_band_new_inline(uint16_t width,
 	band = rtalloc(sizeof(struct rt_band_t));
 	if (band == NULL)
 	{
-		rterror("rt_band_new_inline: Out of memory allocating rt_band");
+		rterror("Out of memory allocating rt_band");
 		return NULL;
 	}
 
@@ -99,7 +99,7 @@ rt_band_new_inline(uint16_t width,
 	/* properly set nodataval as it may need to be constrained to the data type */
 	if (hasnodata && !rt_band_set_nodata(band, nodataval, NULL))
 	{
-		rterror("rt_band_new_inline: Could not set NODATA value");
+		rterror("Could not set NODATA value");
 		rt_band_destroy(band);
 		return NULL;
 	}
@@ -243,7 +243,7 @@ rt_band_init_value(rt_band band, double initval)
 		break;
 	}
 	default: {
-		rterror("%s: Unknown pixeltype %d", __func__, pixtype);
+		rterror("Unknown pixeltype %d", pixtype);
 		return;
 	}
 	}
@@ -290,7 +290,7 @@ rt_band_new_offline(uint16_t width,
 	/* The serialized out-db band number is a zero-based byte. */
 	if (bandNum < 0 || bandNum > UINT8_MAX)
 	{
-		rterror("rt_band_new_offline: Out-db band index %d is outside the supported range 0..%d",
+		rterror("Out-db band index %d is outside the supported range 0..%d",
 			bandNum,
 			UINT8_MAX);
 		return NULL;
@@ -299,7 +299,7 @@ rt_band_new_offline(uint16_t width,
 	band = rtalloc(sizeof(struct rt_band_t));
 	if (band == NULL)
 	{
-		rterror("rt_band_new_offline: Out of memory allocating rt_band");
+		rterror("Out of memory allocating rt_band");
 		return NULL;
 	}
 
@@ -318,7 +318,7 @@ rt_band_new_offline(uint16_t width,
 	/* properly set nodataval as it may need to be constrained to the data type */
 	if (hasnodata && !rt_band_set_nodata(band, nodataval, NULL))
 	{
-		rterror("rt_band_new_offline: Could not set NODATA value");
+		rterror("Could not set NODATA value");
 		rt_band_destroy(band);
 		return NULL;
 	}
@@ -330,7 +330,7 @@ rt_band_new_offline(uint16_t width,
 	band->data.offline.path = rtalloc(sizeof(char) * (pathlen + 1));
 	if (band->data.offline.path == NULL)
 	{
-		rterror("rt_band_new_offline: Out of memory allocating offline path");
+		rterror("Out of memory allocating offline path");
 		rt_band_destroy(band);
 		return NULL;
 	}
@@ -379,7 +379,7 @@ rt_band_new_offline_from_path(uint16_t width,
 	/* Validate before GDAL calls or narrowing to the serialized byte. */
 	if (bandNum < 1 || bandNum > (int32_t)UINT8_MAX + 1)
 	{
-		rterror("rt_band_new_offline_from_path: Out-db band number %d is outside the supported range 1..%d",
+		rterror("Out-db band number %d is outside the supported range 1..%d",
 			bandNum,
 			UINT8_MAX + 1);
 		return NULL;
@@ -387,7 +387,7 @@ rt_band_new_offline_from_path(uint16_t width,
 
 	if (!enable_outdb_rasters)
 	{
-		rterror("rt_band_new_offline_from_path: Access to offline bands disabled");
+		rterror("Access to offline bands disabled");
 		return NULL;
 	}
 
@@ -404,22 +404,21 @@ rt_band_new_offline_from_path(uint16_t width,
 	if (hdsSrc == NULL)
 	{
 		if (!force)
-			rterror("rt_band_new_offline_from_path: Cannot open offline raster: %s", path);
+			rterror("Cannot open offline raster: %s", path);
 		return NULL;
 	}
 
 	nband = GDALGetRasterCount(hdsSrc);
 	if (!nband && !force)
 	{
-		rterror("rt_band_new_offline_from_path: No bands found in offline raster: %s", path);
+		rterror("No bands found in offline raster: %s", path);
 		GDALClose(hdsSrc);
 		return NULL;
 	}
 	/* bandNum is 1-based */
 	else if (bandNum > nband && !force)
 	{
-		rterror(
-		    "rt_band_new_offline_from_path: Specified band %d not found in offline raster: %s", bandNum, path);
+		rterror("Specified band %d not found in offline raster: %s", bandNum, path);
 		GDALClose(hdsSrc);
 		return NULL;
 	}
@@ -427,7 +426,7 @@ rt_band_new_offline_from_path(uint16_t width,
 	hbandSrc = GDALGetRasterBand(hdsSrc, bandNum);
 	if (hbandSrc == NULL && !force)
 	{
-		rterror("rt_band_new_offline_from_path: Cannot get band %d from GDAL dataset", bandNum);
+		rterror("Cannot get band %d from GDAL dataset", bandNum);
 		GDALClose(hdsSrc);
 		return NULL;
 	}
@@ -436,9 +435,8 @@ rt_band_new_offline_from_path(uint16_t width,
 	pt = rt_util_gdal_datatype_to_pixtype(gdpixtype);
 	if (pt == PT_END && !force)
 	{
-		rterror("rt_band_new_offline_from_path: Unsupported pixel type %s of band %d from GDAL dataset",
-			GDALGetDataTypeName(gdpixtype),
-			bandNum);
+		rterror(
+		    "Unsupported pixel type %s of band %d from GDAL dataset", GDALGetDataTypeName(gdpixtype), bandNum);
 		GDALClose(hdsSrc);
 		return NULL;
 	}
@@ -491,7 +489,7 @@ rt_band_duplicate(rt_band band)
 		data = rtalloc(datasize);
 		if (!data)
 		{
-			rterror("rt_band_duplicate: Out of memory allocating online band data");
+			rterror("Out of memory allocating online band data");
 			return NULL;
 		}
 		memcpy(data, band->data.mem, datasize);
@@ -505,7 +503,7 @@ rt_band_duplicate(rt_band band)
 	}
 
 	if (!rtn)
-		rterror("%s: Could not copy band", __func__);
+		rterror("Could not copy band");
 
 	return rtn;
 }
@@ -635,19 +633,19 @@ rt_band_load_offline_data(rt_band band)
 
 	if (!band->offline)
 	{
-		rterror("rt_band_load_offline_data: Band is not offline");
+		rterror("Band is not offline");
 		return false;
 	}
 	else if (!strlen(band->data.offline.path))
 	{
-		rterror("rt_band_load_offline_data: Offline band does not a have a specified file");
+		rterror("Offline band does not a have a specified file");
 		return false;
 	}
 
 	/* offline_data is disabled */
 	if (!enable_outdb_rasters)
 	{
-		rterror("rt_band_load_offline_data: Access to offline bands disabled");
+		rterror("Access to offline bands disabled");
 		return false;
 	}
 
@@ -655,7 +653,7 @@ rt_band_load_offline_data(rt_band band)
 	hdsSrc = rt_util_gdal_open_outdb(band->data.offline.path, GA_ReadOnly, 1);
 	if (hdsSrc == NULL)
 	{
-		rterror("rt_band_load_offline_data: Cannot open offline raster: %s", band->data.offline.path);
+		rterror("Cannot open offline raster: %s", band->data.offline.path);
 		return false;
 	}
 
@@ -664,14 +662,14 @@ rt_band_load_offline_data(rt_band band)
 	if (!nband)
 	{
 		GDALClose(hdsSrc);
-		rterror("rt_band_load_offline_data: No bands found in offline raster: %s", band->data.offline.path);
+		rterror("No bands found in offline raster: %s", band->data.offline.path);
 		return false;
 	}
 	/* bandNum is 0-based */
 	else if (band->data.offline.bandNum + 1 > nband)
 	{
 		GDALClose(hdsSrc);
-		rterror("rt_band_load_offline_data: Specified band %d not found in offline raster: %s",
+		rterror("Specified band %d not found in offline raster: %s",
 			band->data.offline.bandNum,
 			band->data.offline.path);
 		return false;
@@ -696,7 +694,7 @@ rt_band_load_offline_data(rt_band band)
 	if (!_rast)
 	{
 		GDALClose(hdsSrc);
-		rterror("rt_band_load_offline_data: Could not allocate raster for alignment check");
+		rterror("Could not allocate raster for alignment check");
 		return false;
 	}
 	rt_raster_set_geotransform_matrix(_rast, ogt);
@@ -716,8 +714,7 @@ rt_band_load_offline_data(rt_band band)
 		{
 			rt_raster_destroy(_rast);
 			GDALClose(hdsSrc);
-			rterror(
-			    "rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
+			rterror("Could not test alignment of in-db representation of out-db raster");
 			return false;
 		}
 	}
@@ -730,8 +727,7 @@ rt_band_load_offline_data(rt_band band)
 		if (!reason)
 		{
 			GDALClose(hdsSrc);
-			rterror(
-			    "rt_band_load_offline_data: Could not test alignment of in-db representation of out-db raster");
+			rterror("Could not test alignment of in-db representation of out-db raster");
 			return false;
 		}
 		rtwarn("The in-db representation of the out-db raster is not aligned. Band data may be incorrect");
@@ -746,7 +742,7 @@ rt_band_load_offline_data(rt_band band)
 		    !rt_raster_geopoint_to_cell(band->raster, ogt[0], ogt[3], &(offset[0]), &(offset[1]), igt))
 		{
 			GDALClose(hdsSrc);
-			rterror("rt_band_load_offline_data: Could not get offsets of out-db raster");
+			rterror("Could not get offsets of out-db raster");
 			return false;
 		}
 	}
@@ -799,7 +795,7 @@ rt_band_load_offline_data(rt_band band)
 
 	if (_rast == NULL)
 	{
-		rterror("rt_band_load_offline_data: Cannot load data from offline raster: %s", band->data.offline.path);
+		rterror("Cannot load data from offline raster: %s", band->data.offline.path);
 		return false;
 	}
 
@@ -807,7 +803,7 @@ rt_band_load_offline_data(rt_band band)
 	if (_band == NULL)
 	{
 		rt_raster_destroy(_rast);
-		rterror("rt_band_load_offline_data: Cannot load data from offline raster: %s", band->data.offline.path);
+		rterror("Cannot load data from offline raster: %s", band->data.offline.path);
 		return false;
 	}
 
@@ -834,26 +830,26 @@ rt_band_get_file_size(rt_band band)
 	assert(NULL != band);
 	if (!band->offline)
 	{
-		rterror("rt_band_get_file_size: Band is not offline");
+		rterror("Band is not offline");
 		return 0;
 	}
 	/* offline_data is disabled */
 	if (!enable_outdb_rasters)
 	{
-		rterror("rt_band_get_file_size: Access to offline bands disabled");
+		rterror("Access to offline bands disabled");
 		return 0;
 	}
 
 	/* a stat must not reach where an open would not be allowed to */
 	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
 	{
-		rterror("rt_band_get_file_size: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		rterror("Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return 0;
 	}
 
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{
-		rterror("rt_band_get_file_size: Cannot access file");
+		rterror("Cannot access file");
 		return 0;
 	}
 
@@ -868,26 +864,26 @@ rt_band_get_file_timestamp(rt_band band)
 	assert(NULL != band);
 	if (!band->offline)
 	{
-		rterror("rt_band_get_file_timestamp: Band is not offline");
+		rterror("Band is not offline");
 		return 0;
 	}
 	/* offline_data is disabled */
 	if (!enable_outdb_rasters)
 	{
-		rterror("rt_band_get_file_timestamp: Access to offline bands disabled");
+		rterror("Access to offline bands disabled");
 		return 0;
 	}
 
 	/* a stat must not reach where an open would not be allowed to */
 	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
 	{
-		rterror("rt_band_get_file_timestamp: Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		rterror("Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
 		return 0;
 	}
 
 	if (VSIStatL(band->data.offline.path, &sStat) != 0)
 	{
-		rterror("rt_band_get_file_timestamp: Cannot access file");
+		rterror("Cannot access file");
 		return 0;
 	}
 
@@ -975,7 +971,7 @@ rt_band_set_isnodata_flag(rt_band band, int flag)
 			band->isnodata = false;
 		else
 		{
-			rterror("rt_band_set_isnodata_flag: Cannot set isnodata flag as band has no NODATA");
+			rterror("Cannot set isnodata flag as band has no NODATA");
 			return false;
 		}
 	}
@@ -1095,7 +1091,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 
 	if (band->offline)
 	{
-		rterror("rt_band_set_pixel_line not implemented yet for OFFDB bands");
+		rterror("OFFDB bands are not supported");
 		return false;
 	}
 
@@ -1105,7 +1101,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
-		rterror("rt_band_set_pixel_line: Coordinates out of range (%d, %d) vs (%d, %d)",
+		rterror("Coordinates out of range (%d, %d) vs (%d, %d)",
 			x,
 			y,
 			band->width,
@@ -1124,7 +1120,7 @@ rt_band_set_pixel_line(rt_band band, int x, int y, void *vals, uint32_t len)
 	/* make sure len of values to copy don't exceed end of data */
 	if (len > band_size / pixel_size - offset)
 	{
-		rterror("rt_band_set_pixel_line: Could not apply pixels as values length exceeds end of data");
+		rterror("Could not apply pixels as values length exceeds end of data");
 		return false;
 	}
 
@@ -1175,7 +1171,7 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, bool *converted)
 
 	if (band->offline)
 	{
-		rterror("rt_band_set_pixel not implemented yet for OFFDB bands");
+		rterror("OFFDB bands are not supported");
 		return false;
 	}
 
@@ -1183,7 +1179,7 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, bool *converted)
 
 	if (x < 0 || x >= band->width || y < 0 || y >= band->height)
 	{
-		rterror("rt_band_set_pixel: Coordinates out of range");
+		rterror("Coordinates out of range");
 		return false;
 	}
 
@@ -1282,7 +1278,7 @@ rt_band_set_pixel(rt_band band, int x, int y, double val, bool *converted)
 		break;
 	}
 	default: {
-		rterror("rt_band_set_pixel: Unknown pixeltype %d", pixtype);
+		rterror("Unknown pixeltype %d", pixtype);
 		return false;
 	}
 	}
@@ -1356,7 +1352,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	data = rt_band_get_data(band);
 	if (!data)
 	{
-		rterror("rt_band_get_pixel_line: Cannot get band data");
+		rterror("Cannot get band data");
 		return false;
 	}
 
@@ -1382,7 +1378,7 @@ rt_band_get_pixel_line(rt_band band, int x, int y, uint16_t len, void **vals, ui
 	_vals = rtalloc(values_size);
 	if (!_vals)
 	{
-		rterror("rt_band_get_pixel_line: Could not allocate memory for pixel values");
+		rterror("Could not allocate memory for pixel values");
 		return false;
 	}
 
@@ -1620,7 +1616,7 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, bool *nodata)
 	data = rt_band_get_data(band);
 	if (data == NULL)
 	{
-		rterror("rt_band_get_pixel: Cannot get band data");
+		rterror("Cannot get band data");
 		return false;
 	}
 
@@ -1679,7 +1675,7 @@ rt_band_get_pixel(rt_band band, int x, int y, double *value, bool *nodata)
 		break;
 	}
 	default: {
-		rterror("rt_band_get_pixel: Unknown pixeltype %d", pixtype);
+		rterror("Unknown pixeltype %d", pixtype);
 		return false;
 	}
 	}
@@ -1936,7 +1932,7 @@ rt_band_get_nearest_pixel(rt_band band,
 					{
 						if (!rt_band_get_pixel(band, _x, _y, &pixval, &isnodata))
 						{
-							rterror("rt_band_get_nearest_pixel: Could not get pixel value");
+							rterror("Could not get pixel value");
 							if (count)
 								rtdealloc(*npixels);
 							*npixels = NULL;
@@ -1967,8 +1963,7 @@ rt_band_get_nearest_pixel(rt_band band,
 							    *npixels, sizeof(struct rt_pixel_t) * count);
 						if (!new_pixels)
 						{
-							rterror(
-							    "rt_band_get_nearest_pixel: Could not allocate memory for nearest pixel(s)");
+							rterror("Could not allocate memory for nearest pixel(s)");
 							if (*npixels)
 								rtdealloc(*npixels);
 							*npixels = NULL;
@@ -2049,7 +2044,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 		{
 			if (!rt_band_get_pixel(band, x, y, &pixval, &isnodata))
 			{
-				rterror("rt_band_get_pixel_of_value: Cannot get band pixel");
+				rterror("Cannot get band pixel");
 				rtdealloc(*pixels);
 				*pixels = NULL;
 				/* Zero cannot be mistaken for a pixel count after rterror returns. */
@@ -2076,7 +2071,7 @@ rt_band_get_pixel_of_value(rt_band band, int exclude_nodata_value, double *searc
 					pixel = (rt_pixel)rtrealloc(*pixels, sizeof(struct rt_pixel_t) * count);
 				if (!pixel)
 				{
-					rterror("rt_band_get_pixel_of_value: Could not allocate memory for pixel(s)");
+					rterror("Could not allocate memory for pixel(s)");
 					rtdealloc(*pixels);
 					*pixels = NULL;
 					/* Zero cannot be mistaken for a pixel count after rterror returns. */
@@ -2114,7 +2109,7 @@ rt_band_get_nodata(rt_band band, double *nodata)
 
 	if (!band->hasnodata)
 	{
-		rterror("rt_band_get_nodata: Band has no NODATA value");
+		rterror("Band has no NODATA value");
 		return false;
 	}
 
@@ -2157,7 +2152,7 @@ rt_band_check_is_nodata(rt_band band)
 				LW_ON_INTERRUPT(band->isnodata = FALSE; return false);
 			if (!rt_band_get_pixel(band, i, j, &pxValue, &pixel_isnodata))
 			{
-				rterror("rt_band_check_is_nodata: Cannot get band pixel");
+				rterror("Cannot get band pixel");
 				return false;
 			}
 			else if (!pixel_isnodata)
@@ -2300,7 +2295,7 @@ rt_band_corrected_clamped_value(rt_band band, double val, double *newval, bool *
 	case PT_64BF:
 		break;
 	default:
-		rterror("rt_band_corrected_clamped_value: Unknown pixeltype %d", band->pixtype);
+		rterror("Unknown pixeltype %d", band->pixtype);
 		return false;
 	}
 

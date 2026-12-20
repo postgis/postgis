@@ -1,12 +1,12 @@
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
 ERROR:  SQL/MM Spatial exception - null argument
-ERROR:  SQL/MM Spatial exception - invalid topology name
-ERROR:  SQL/MM Spatial exception - non-connected edges
-ERROR:  SQL/MM Spatial exception - other edges connected (19,20)
-ERROR:  Edge 2 is closed, cannot heal to edge 3
-ERROR:  Edge 2 is closed, cannot heal to edge 3
-ERROR:  Cannot heal edge 25 with itself, try with another
+ERROR:  lwt_LoadTopology: SQL/MM Spatial exception - invalid topology name
+ERROR:  _lwt_HealEdges: SQL/MM Spatial exception - non-connected edges
+ERROR:  _lwt_HealEdges: SQL/MM Spatial exception - other edges connected (19,20)
+ERROR:  _lwt_HealEdges: Edge 2 is closed, cannot heal to edge 3
+ERROR:  _lwt_HealEdges: Edge 2 is closed, cannot heal to edge 3
+ERROR:  _lwt_HealEdges: Cannot heal edge 25 with itself, try with another
 E1|POINT(8 30)|POINT(8 30)|1|-1|1|1
 E2|POINT(25 30)|POINT(25 30)|3|-2|2|2
 E3|POINT(25 30)|POINT(25 35)|-3|2|2|3
@@ -102,16 +102,16 @@ mix_layer|3
 N1
 E1
 E2
-ERROR:  TopoGeom 1 in layer 2 (t.f_poi.g) cannot be represented removing node 1 connecting edges 1 and 2
-ERROR:  TopoGeom 1 in layer 2 (t.f_poi.g) cannot be represented removing node 1 connecting edges 2 and 1
-ERROR:  TopoGeom 1 in layer 3 (t.f_mix.g) cannot be represented removing node 1 connecting edges 1 and 2
-ERROR:  TopoGeom 1 in layer 3 (t.f_mix.g) cannot be represented removing node 1 connecting edges 2 and 1
-ERROR:  TopoGeom 1 in layer 1 (t.f_lin.g) cannot be represented healing edges 1 and 2
-ERROR:  TopoGeom 1 in layer 1 (t.f_lin.g) cannot be represented healing edges 2 and 1
-ERROR:  TopoGeom 2 in layer 3 (t.f_mix.g) cannot be represented healing edges 1 and 2
-ERROR:  TopoGeom 2 in layer 3 (t.f_mix.g) cannot be represented healing edges 2 and 1
-ERROR:  SQL/MM Spatial exception - non-existent edge 200
-ERROR:  SQL/MM Spatial exception - non-existent edge 100
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 2 (t.f_poi.g) cannot be represented removing node 1 connecting edges 1 and 2
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 2 (t.f_poi.g) cannot be represented removing node 1 connecting edges 2 and 1
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 3 (t.f_mix.g) cannot be represented removing node 1 connecting edges 1 and 2
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 3 (t.f_mix.g) cannot be represented removing node 1 connecting edges 2 and 1
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 1 (t.f_lin.g) cannot be represented healing edges 1 and 2
+ERROR:  _lwt_HealEdges: TopoGeom 1 in layer 1 (t.f_lin.g) cannot be represented healing edges 2 and 1
+ERROR:  _lwt_HealEdges: TopoGeom 2 in layer 3 (t.f_mix.g) cannot be represented healing edges 1 and 2
+ERROR:  _lwt_HealEdges: TopoGeom 2 in layer 3 (t.f_mix.g) cannot be represented healing edges 2 and 1
+ERROR:  _lwt_HealEdges: SQL/MM Spatial exception - non-existent edge 200
+ERROR:  _lwt_HealEdges: SQL/MM Spatial exception - non-existent edge 100
 tg-update|E3
 tg-update|E4
 tg-update|before|2|-4
@@ -121,7 +121,7 @@ tg-update|before|3|4
 tg-update|MH(3,4)|5
 tg-update|after|2|5
 tg-update|after|3|-5
-ERROR:  SQL/MM Spatial exception - non-connected edges
+ERROR:  _lwt_HealEdges: SQL/MM Spatial exception - non-connected edges
 Topology 't' dropped
 #1955|t
 #1955.1|E1

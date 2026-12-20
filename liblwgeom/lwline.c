@@ -220,7 +220,7 @@ lwline_from_lwgeom_array(int32_t srid, uint32_t ngeoms, LWGEOM **geoms)
 		else
 		{
 			ptarray_free(pa);
-			lwerror("lwline_from_ptarray: invalid input type: %s", lwtype_name(g->type));
+			lwerror("invalid input type: %s", lwtype_name(g->type));
 			return NULL;
 		}
 	}
@@ -258,7 +258,7 @@ lwline_from_ptarray(int32_t srid, uint32_t npoints, LWPOINT **points)
 	{
 		if (points[i]->type != POINTTYPE)
 		{
-			lwerror("lwline_from_ptarray: invalid input type: %s", lwtype_name(points[i]->type));
+			lwerror("invalid input type: %s", lwtype_name(points[i]->type));
 			return NULL;
 		}
 		if (FLAGS_GET_Z(points[i]->flags))
@@ -407,7 +407,7 @@ lwline_measured_from_lwline(const LWLINE *lwline, double m_start, double m_end)
 
 	if (lwline->type != LINETYPE)
 	{
-		lwerror("lwline_construct_from_lwline: only line types supported");
+		lwerror("only line types supported");
 		return NULL;
 	}
 
@@ -701,11 +701,11 @@ lwline_extend(const LWLINE *line, double distance_forward, double distance_backw
 	bool forward = false, backward = false;
 
 	if (distance_forward < 0 || distance_backward < 0)
-		lwerror("%s: distances must be non-negative", __func__);
+		lwerror("distances must be non-negative");
 
 	if (!line || lwline_is_empty(line) || lwline_count_vertices(line) < 2)
 	{
-		lwerror("%s: line must have at least two points", __func__);
+		lwerror("line must have at least two points");
 	}
 
 	pa = line->points;
@@ -719,7 +719,7 @@ lwline_extend(const LWLINE *line, double distance_forward, double distance_backw
 		{
 			if (i == pa->npoints - 1)
 			{
-				lwerror("%s: line must have at least two distinct points", __func__);
+				lwerror("line must have at least two distinct points");
 			}
 			i++;
 			getPoint4d_p(pa, i, &p01);
@@ -738,7 +738,7 @@ lwline_extend(const LWLINE *line, double distance_forward, double distance_backw
 		{
 			if (i == 0)
 			{
-				lwerror("%s: line must have at least two distinct points", __func__);
+				lwerror("line must have at least two distinct points");
 			}
 			i--;
 			getPoint4d_p(pa, i, &p11);

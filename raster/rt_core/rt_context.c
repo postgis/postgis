@@ -71,8 +71,6 @@ default_rt_error_handler(const char *fmt, va_list ap) {
     newfmt[1023] = '\0';
 
     vprintf(newfmt, ap);
-
-    va_end(ap);
 }
 
 void
@@ -84,8 +82,6 @@ default_rt_warning_handler(const char *fmt, va_list ap) {
     newfmt[1023] = '\0';
 
     vprintf(newfmt, ap);
-
-    va_end(ap);
 }
 
 void
@@ -97,8 +93,6 @@ default_rt_info_handler(const char *fmt, va_list ap) {
     newfmt[1023] = '\0';
 
     vprintf(newfmt, ap);
-
-    va_end(ap);
 }
 
 char * default_rt_options(const char* varname) {
@@ -215,15 +209,27 @@ rtdealloc(void * mem) {
  * structure.
  */
 void
-rterror(const char *fmt, ...) {
-    va_list ap;
+(rterror)(const char *fmt, ...)
+{
+	va_list ap;
 
-    va_start(ap, fmt);
+	va_start(ap, fmt);
 
-    /* Call the supplied function */
-    (*ctx_t.err)(fmt, ap);
+	lwmessage_with_prefix(ctx_t.err, NULL, fmt, ap);
 
-    va_end(ap);
+	va_end(ap);
+}
+
+void
+rterror_func(const char *func, const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+
+	lwmessage_with_prefix(ctx_t.err, func, fmt, ap);
+
+	va_end(ap);
 }
 
 void
@@ -237,7 +243,6 @@ rtinfo(const char *fmt, ...) {
 
     va_end(ap);
 }
-
 
 void
 rtwarn(const char *fmt, ...) {

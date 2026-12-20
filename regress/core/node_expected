@@ -14,6 +14,6 @@ collapse|LINESTRING EMPTY
 collapsed-z|LINESTRING Z EMPTY|3|3857
 mixed|MULTILINESTRING|t|t
 empty|MULTILINESTRING EMPTY
-ERROR:  Expected a LineString or MultiLineString
-ERROR:  Measured lines are not supported by ST_MakeSimple
-ERROR:  ST_MakeSimple requires finite coordinates
+ERROR:  lwgeom_make_simple: Expected a LineString or MultiLineString
+ERROR:  lwgeom_make_simple: Measured lines are not supported by ST_MakeSimple
+ERROR:  lwgeom_make_simple: ST_MakeSimple requires finite coordinates

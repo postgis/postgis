@@ -111,7 +111,7 @@ collada_mesh_reserve_verts(ColladaMesh *mesh, uint32_t add)
 	}
 	if (!lw_size_mul(cap, 3 * sizeof(double), &bytes) || bytes > LW_MAX_ALLOC_SIZE)
 	{
-		lwerror("lwgeom_to_collada: vertex buffer exceeds maximum allocation size");
+		lwerror_func("lwgeom_to_collada", "vertex buffer exceeds maximum allocation size");
 		return false;
 	}
 	mesh->coords = mesh->coords ? lwrealloc(mesh->coords, bytes) : lwalloc(bytes);
@@ -124,7 +124,7 @@ collada_mesh_push_vert(ColladaMesh *mesh, double x, double y, double z, uint32_t
 {
 	if (!isfinite(x) || !isfinite(y) || !isfinite(z))
 	{
-		lwerror("lwgeom_to_collada: non-finite coordinate encountered");
+		lwerror_func("lwgeom_to_collada", "non-finite coordinate encountered");
 		return false;
 	}
 	if (!collada_mesh_reserve_verts(mesh, 1))
@@ -178,7 +178,7 @@ collada_mesh_push_index(ColladaMesh *mesh, uint32_t idx)
 			cap = cap > UINT32_MAX / 2 ? needed : cap * 2;
 		if (!lw_size_mul(cap, sizeof(uint32_t), &bytes) || bytes > LW_MAX_ALLOC_SIZE)
 		{
-			lwerror("lwgeom_to_collada: index buffer exceeds maximum allocation size");
+			lwerror_func("lwgeom_to_collada", "index buffer exceeds maximum allocation size");
 			return false;
 		}
 		mesh->indices = mesh->indices ? lwrealloc(mesh->indices, bytes) : lwalloc(bytes);
@@ -204,7 +204,7 @@ collada_mesh_push_vcount(ColladaMesh *mesh, uint32_t vc)
 			cap = cap > UINT32_MAX / 2 ? needed : cap * 2;
 		if (!lw_size_mul(cap, sizeof(uint32_t), &bytes) || bytes > LW_MAX_ALLOC_SIZE)
 		{
-			lwerror("lwgeom_to_collada: vcount buffer exceeds maximum allocation size");
+			lwerror_func("lwgeom_to_collada", "vcount buffer exceeds maximum allocation size");
 			return false;
 		}
 		mesh->vcounts = mesh->vcounts ? lwrealloc(mesh->vcounts, bytes) : lwalloc(bytes);
@@ -915,7 +915,7 @@ collada_build_mesh(const LWGEOM *geom, ColladaMesh *mesh)
 		return true;
 	}
 	default:
-		lwerror("lwgeom_to_collada: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror_func("lwgeom_to_collada", "'%s' geometry type not supported", lwtype_name(geom->type));
 		return false;
 	}
 }
@@ -994,7 +994,7 @@ collada_collect_geoms(const LWGEOM *geom, ColladaGeomList *list)
 			return true;
 		return collada_geom_list_push(list, geom, false);
 	default:
-		lwerror("lwgeom_to_collada: '%s' geometry type not supported", lwtype_name(geom->type));
+		lwerror_func("lwgeom_to_collada", "'%s' geometry type not supported", lwtype_name(geom->type));
 		return false;
 	}
 }

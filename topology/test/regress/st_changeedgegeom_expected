@@ -1,51 +1,51 @@
 T1|Edge 25 changed
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
-ERROR:  SQL/MM Spatial exception - end node not geometry end point.
-ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(20 37)
-ERROR:  SQL/MM Spatial exception - curve not simple
-ERROR:  Invalid edge (no two distinct vertices exist)
-ERROR:  SQL/MM Spatial exception - non-existent edge 666
-ERROR:  SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(10.2 38)
+ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - end node not geometry end point.
+ERROR:  _lwt_EdgeCrosses_cosnapped: SQL/MM Spatial exception - geometry crosses a node at POINT(20 37)
+ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - curve not simple
+ERROR:  _lwt_ChangeEdgeGeom_apply: Invalid edge (no two distinct vertices exist)
+ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - non-existent edge 666
+ERROR:  _lwt_ReportEdgeCrossing: SQL/MM Spatial exception - non-boundary intersection with edge 1 at or near POINT(10.2 38)
 T2|Edge 5 changed
 T3|Edge 5 changed
 T4|Edge 26 changed
 T4F|t
-ERROR:  Edge motion collision at POINT(9 35)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(9 35)
 T5|Edge 3 changed
 T6|Edge 3 changed
-ERROR:  Edge motion collision at POINT(20 37)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(20 37)
 T7|Edge 2 changed
 T7F|t
-ERROR:  Edge motion collision at POINT(20 37)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(20 37)
 T7.1|Edge 2 changed
 T7F.1|t
-ERROR:  Edge twist at node POINT(4 31)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge twist at node POINT(4 31)
 T8|Edge 26 changed
 T8F|t
-ERROR:  Edge motion collision at POINT(9 6)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(9 6)
 T9|27
-ERROR:  Edge changed disposition around start node 20
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge changed disposition around start node 20
 T10|28
-ERROR:  Edge changed disposition around start node 17
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge changed disposition around start node 17
 T11|Edge 16 changed
 T11F|t
 T12.1|23
-ERROR:  Edge motion collision at POINT(49 10)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(49 10)
 T13.1|29
 T13.2|Edge 29 changed
 T13.3|26
 T13.4|Edge 29 changed
 Topology 'city_data' dropped
 t5709|edge|1
-ERROR:  Edge ring changes winding
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge ring changes winding
 #3508.1|1
 #3508.2|2
 #3508.3|3
 #3508.4|1
 #3508.5|Edge 1 changed
-ERROR:  SQL/MM Spatial exception - geometry crosses a node at POINT(5 2)
+ERROR:  _lwt_EdgeCrosses_cosnapped: SQL/MM Spatial exception - geometry crosses a node at POINT(5 2)
 iso_sweep.node|3
-ERROR:  Edge motion collision at POINT(50 5)
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(50 5)
 iso_sweep_univ.node|3
 iso_sweep_univ.ok|Edge 1 changed
 iso_sweep_univ.valid|0
@@ -54,5 +54,5 @@ t785.chg.n2|2
 t785.chg.e1|1
 t785.chg.ok|Edge 1 changed
 t785.chg.geom|LINESTRING(0 0,5 2,10 0)
-ERROR:  SQL/MM Spatial exception - start node not geometry start point.
+ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - start node not geometry start point.
 t785.chg.valid|0

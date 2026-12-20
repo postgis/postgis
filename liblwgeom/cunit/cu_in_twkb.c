@@ -336,7 +336,7 @@ test_twkb_in_deep_collection(void)
 	/* Recursive collection parsing must reject hostile nesting before the C
 	 * stack becomes the effective input validator.
 	 */
-	ASSERT_STRING_EQUAL(cu_error_msg, "Geometry has too many chained collections");
+	ASSERT_STRING_EQUAL(cu_error_msg, "lwcollection_from_twkb_state: Geometry has too many chained collections");
 	CU_ASSERT_PTR_NULL(geom);
 	lwfree(twkb);
 	cu_error_msg_reset();

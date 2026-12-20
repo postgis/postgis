@@ -262,6 +262,8 @@ extern void rtdealloc(void *mem);
  * Wrappers used for reporting errors and info.
  **/
 void rterror(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void rterror_func(const char *func, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#define rterror(...) rterror_func(__func__, __VA_ARGS__)
 void rtinfo(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void rtwarn(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
