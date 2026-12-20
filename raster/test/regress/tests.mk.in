@@ -103,6 +103,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_astiff \
 	$(top_srcdir)/raster/test/regress/rt_asjpeg \
 	$(top_srcdir)/raster/test/regress/rt_aspng \
+	$(top_srcdir)/raster/test/regress/rt_asapng \
 	$(top_srcdir)/raster/test/regress/rt_reclass \
 	$(top_srcdir)/raster/test/regress/rt_reclassexact \
 	$(top_srcdir)/raster/test/regress/rt_gdalwarp \
@@ -246,4 +247,10 @@ endif
 ifeq ($(shell expr "$(POSTGIS_GDAL_VERSION)" ">=" 31100),1)
     TESTS += \
         $(top_srcdir)/raster/test/regress/loader/OverviewNoDataFloat16
+endif
+
+HAVE_GDAL_WEBP := $(shell gdalinfo --format WEBP >/dev/null 2>&1 && echo yes)
+ifeq ($(HAVE_GDAL_WEBP),yes)
+    TESTS += \
+        $(top_srcdir)/raster/test/regress/rt_aswebp
 endif

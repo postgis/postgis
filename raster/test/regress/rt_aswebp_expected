@@ -1,0 +1,23 @@
+ERROR:  ST_AsWebP requires GDAL driver WEBP to be enabled in postgis.gdal_enabled_drivers
+1|t|4b000002|t
+2|t|01010002|t
+3|t|7b000002|t
+4|t|e7030002|t
+window|1|WEBPVP8L
+window|2|WEBPVP8X
+window|3|WEBPVP8X
+window|4|WEBPVP8X
+rgb|t
+empty|t
+ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
+ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
+ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
+ERROR:  ST_AsWebP animation exceeds the timestamp limit
+ERROR:  ST_AsWebP requires three RGB or four RGBA bands
+ERROR:  ST_AsWebP requires in-db 8BUI bands
+ERROR:  ST_AsWebP requires the same band count and pixel types for all frames
+ERROR:  ST_AsWebP requires the same finite geotransform for all frames
+ERROR:  ST_AsWebP requires the same dimensions and SRID for all frames
+ERROR:  ST_AsWebP requires the same dimensions and SRID for all frames
+ERROR:  ST_AsWebP width and height must be between 1 and 16383
+ERROR:  ST_AsWebP width and height must be between 1 and 16383

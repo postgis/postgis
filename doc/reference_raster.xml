@@ -10121,7 +10121,7 @@ FROM dummy_rast WHERE rid = 2;
             <!-- Optionally add a "See Also" section -->
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_Raster_Applications"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_SRID"/></para>
+                <para><xref linkend="RT_Raster_Applications"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_SRID"/>, <xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_AsWebP"/></para>
             </refsection>
         </refentry>
 
@@ -10315,7 +10315,7 @@ FROM dummy_rast WHERE rid=2;
             <!-- Optionally add a "See Also" section -->
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_ColorMap"/>, <xref linkend="RT_ST_GDALDrivers"/>,  <xref linkend="RT_Raster_Applications"/></para>
+                <para><xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_ColorMap"/>, <xref linkend="RT_ST_GDALDrivers"/>,  <xref linkend="RT_Raster_Applications"/></para>
             </refsection>
         </refentry>
 
@@ -10398,6 +10398,165 @@ FROM dummy_rast WHERE rid=2;
             <refsection>
                 <title>See Also</title>
                 <para><xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_SRID"/></para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_AsAPNG">
+            <refnamediv>
+                <refname>ST_AsAPNG</refname>
+                <refpurpose>Aggregate. Encodes ordered raster frames as an Animated PNG (APNG) image.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>bytea <function>ST_AsAPNG</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Use <code>ORDER BY</code> inside the aggregate to set playback order.
+                    Each non-NULL raster contributes one frame, even if two frames are identical.
+                    Two or more frames loop indefinitely. A single frame produces a standard still
+                    PNG without animation chunks. With no frames the result is NULL.</para>
+                <para>Specify each frame's duration in milliseconds (at least 1). The reduced
+                    rational fraction <code>delay_ms / 1000</code> must fit in a 16-bit unsigned
+                    APNG numerator (for example, up to 65535 ms when coprime to 1000, or multiples
+                    of 1000 up to 65535000 ms). Some players lengthen very short delays.</para>
+                <para>Supply 1, 2, 3, or 4 in-db bands of pixel type <code>8BUI</code> or
+                    <code>16BUI</code>. Each frame replaces the previous one without blending.
+                    All frames must have the same dimensions, SRID, band count, pixel types,
+                    and finite geotransform.</para>
+                <para>Requires the GDAL <code>PNG</code> driver to be enabled via
+                    <varname>postgis.gdal_enabled_drivers</varname> (for example,
+                    <code>SET postgis.gdal_enabled_drivers = 'PNG';</code>).</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0.
+                    Requires GDAL PNG driver enabled in <varname>postgis.gdal_enabled_drivers</varname>.</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <para>Generate a 12-frame smooth propagating concentric thermal wave inside a
+                    circular mask, leaving pixels outside the circle as transparent NoData.</para>
+                <programlisting language="sql">WITH grid AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(160, 120, 0, 120, 1), '32BF'::text, 0, -9999) AS rast
+), frames AS (
+    SELECT frame,
+           ST_ColorMap(
+               ST_MapAlgebra(
+                   grid.rast, 1, '32BF',
+                   format(
+                       'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
+                       'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - %s) ' ||
+                       'ELSE NULL END',
+                       frame * pi() / 6.0
+                   )
+               ),
+               1, 'fire'
+           ) AS rast
+    FROM grid, generate_series(0, 11) AS frame
+)
+SELECT ST_AsAPNG(rast, 100 ORDER BY frame) AS animation
+FROM frames;</programlisting>
+                <screen xml:id="visual-st-asapng-wave" role="visual-primary">Animated PNG image, 160 x 120 pixels</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_AsPNG"/>, <xref linkend="RT_ST_AsWebP"/>,
+                    <xref linkend="RT_ST_ColorMap"/>, <xref linkend="RT_ST_MapAlgebra_expr"/>,
+                    <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="postgis_gdal_enabled_drivers"/></para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_AsWebP">
+            <refnamediv>
+                <refname>ST_AsWebP</refname>
+                <refpurpose>Aggregate. Encodes ordered raster frames as a lossless WebP image.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>bytea <function>ST_AsWebP</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>integer</type> <parameter>delay_ms</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Use <code>ORDER BY</code> inside the aggregate to set playback order.
+                    Each non-NULL raster contributes one frame, even if two frames are identical.
+                    Two or more frames loop indefinitely. A single frame produces a still image
+                    without timing information. With no frames the result is NULL.</para>
+                <para>Specify each frame's duration in milliseconds from 1 to 16777215.
+                    The total must fit in a signed 32-bit millisecond timestamp.
+                    Some players lengthen very short delays.</para>
+                <para>Supply three in-db <code>8BUI</code> bands in red, green, blue order and an
+                    optional fourth alpha band, from 0 (transparent) to 255 (opaque).
+                    Each frame replaces the previous one, including transparent pixels.
+                    Band values are encoded as supplied. To make NoData transparent, assign
+                    it zero alpha with <xref linkend="RT_ST_ColorMap"/>.</para>
+                <para>All frames must have the same dimensions, SRID, band count, and finite
+                    geotransform, including the upper-left corner. Each dimension must be between 1
+                    and 16383 pixels. WebP does not store georeferencing.</para>
+                <para>Requires the GDAL <code>WEBP</code> driver to be enabled via
+                    <varname>postgis.gdal_enabled_drivers</varname> (for example,
+                    <code>SET postgis.gdal_enabled_drivers = 'WEBP';</code>).</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0.
+                    Requires GDAL compiled with WEBP support and enabled in <varname>postgis.gdal_enabled_drivers</varname>.</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <para>Animate daily temperatures using one fixed color scale. The missing
+                    reading on the last day clears the last cell. Pause on that day.</para>
+                <programlisting language="sql">WITH readings(day, temperatures) AS (
+    VALUES (1, ARRAY[[5, 10, 15]]), (2, ARRAY[[10, 15, 20]]),
+           (3, ARRAY[[15, 20, 0]])
+), frames AS (
+    SELECT day, ST_ColorMap(
+        ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 1, 10, 10, 1),
+                     1, '8BUI', 0, 0), 1, 1, 1, temperatures::float8[][]),
+        '20 230 65 30 255
+          5 40 90 180 255
+         nv 0 0 0 0') AS rast
+    FROM readings
+)
+SELECT ST_AsWebP(ST_Resize(rast, 300, 100),
+                 CASE WHEN day = 3 THEN 1200 ELSE 500 END
+                 ORDER BY day) AS animation
+FROM frames;</programlisting>
+                <para>Generate a 12-frame smooth propagating concentric thermal wave inside a
+                    circular mask, leaving pixels outside the circle as transparent NoData.</para>
+                <programlisting language="sql">WITH grid AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(160, 120, 0, 120, 1), '32BF'::text, 0, -9999) AS rast
+), frames AS (
+    SELECT frame,
+           ST_ColorMap(
+               ST_MapAlgebra(
+                   grid.rast, 1, '32BF',
+                   format(
+                       'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
+                       'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - %s) ' ||
+                       'ELSE NULL END',
+                       frame * pi() / 6.0
+                   )
+               ),
+               1, 'fire'
+           ) AS rast
+    FROM grid, generate_series(0, 11) AS frame
+)
+SELECT ST_AsWebP(rast, 100 ORDER BY frame) AS animation
+FROM frames;</programlisting>
+                <screen xml:id="visual-st-aswebp-wave" role="visual-primary">Animated WebP image, 160 x 120 pixels</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_ColorMap"/>,
+                    <xref linkend="RT_ST_MapAlgebra_expr"/>, <xref linkend="RT_ST_Resize"/>,
+                    <xref linkend="RT_ST_AsGDALRaster"/>,
+                    <xref linkend="RT_Raster_MapAlgebra_Reclass_Rendering"/>,
+                    <xref linkend="postgis_gdal_enabled_drivers"/></para>
             </refsection>
         </refentry>
     </section>

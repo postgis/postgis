@@ -1967,6 +1967,46 @@ CREATE OR REPLACE FUNCTION st_asgdalraster(rast raster, format text, options tex
 	AS 'MODULE_PATHNAME', 'RASTER_asGDALRaster'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsAPNG_transfn(internal, raster, integer)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asAPNG_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsAPNG_finalfn(internal)
+	RETURNS bytea
+	AS 'MODULE_PATHNAME', 'RASTER_asAPNG_finalfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsAPNG(rast raster, delay_ms integer) (
+	SFUNC = _ST_AsAPNG_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsAPNG_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsWebP_transfn(internal, raster, integer)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asWebP_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsWebP_finalfn(internal)
+	RETURNS bytea
+	AS 'MODULE_PATHNAME', 'RASTER_asWebP_finalfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsWebP(rast raster, delay_ms integer) (
+	SFUNC = _ST_AsWebP_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsWebP_finalfn,
+	PARALLEL = safe
+);
+
 CREATE OR REPLACE FUNCTION ST_Contour(
 		rast raster,
 		bandnumber integer DEFAULT 1,
