@@ -464,6 +464,21 @@ postgis-out-epub.xml: postgis-out.xml Makefile
 chunked-html: ## Generate multi-file html in html/postgis-en/
 
 chunked-html: $(html_builddir)/postgis$(DOCSUFFIX)/index.html
+
+# Out-of-tree pages reference the same runtime assets as installed pages.
+ifneq ($(realpath $(abs_srcdir)),$(realpath $(abs_builddir)))
+HTML_BUILD_ASSETS := $(addprefix $(html_builddir)/,$(notdir $(HTML_RUNTIME_ASSETS)))
+
+$(HTML_BUILD_ASSETS): $(html_builddir)/%: $(abs_srcdir)/html/%
+	@mkdir -p "$(dir $@)"
+	@temporary=$$(mktemp "$@.XXXXXX") || exit 1; \
+	trap 'rm -f "$$temporary"' EXIT; \
+	$(INSTALL_DATA) "$<" "$$temporary" && mv -f "$$temporary" "$@"
+
+$(html_builddir)/postgis$(DOCSUFFIX).html $(html_builddir)/postgis$(DOCSUFFIX)/index.html: | $(HTML_BUILD_ASSETS)
+localized-html-assets: $(HTML_BUILD_ASSETS)
+endif
+
 $(HTML_DOCBOOK_XSL) $(CHUNK_HTML_DOCBOOK_XSL): $(builddir)/%: $(abs_srcdir)/xsl/%.in $(POSTGIS_HTML_BLOCK_LABELS_XSL) $(POSTGIS_BLOCK_LABELS_COMMON_XSL) Makefile
 	$(PERL) -pe "s!\@\@XSLBASE\@\@!$(XSLBASE)!g; s!\@\@ABS_SRCDIR\@\@!$(abs_srcdir)!g;" $< > $@
 
@@ -722,8 +737,11 @@ html-clean:
 	rm -f manual-pages.xsl.xml manual-pages.xsl.xml.tmp
 	rm -f $(html_builddir)/postgis$(DOCSUFFIX).html
 	rm -rf $(html_builddir)/postgis$(DOCSUFFIX)/
-	rm -rf $(html_builddir)/review/
 	rm -f $(HTML_REF_INDEX)
+ifeq ($(LOCALIZED_MAKE),)
+	rm -rf $(html_builddir)/review/
+	$(if $(HTML_BUILD_ASSETS),$(RM) $(HTML_BUILD_ASSETS))
+endif
 
 pdf-clean:
 	rm -f postgis*$(DOCSUFFIX).pdf
@@ -863,7 +881,7 @@ remove-html-assets: images-uninstall
 
 docs-install: html-install html-assets-install
 	mkdir -p $(DESTDIR)$(PGSQL_DOCDIR)/postgis
-	$(INSTALL_DATA) ../README.postgis $(DESTDIR)$(PGSQL_DOCDIR)/postgis/README.postgis
+	$(INSTALL_DATA) "$(abs_top_srcdir)/README.postgis" $(DESTDIR)$(PGSQL_DOCDIR)/postgis/README.postgis
 
 docs-uninstall: html-uninstall
 	$(MAKE) html-assets-uninstall
