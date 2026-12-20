@@ -742,9 +742,9 @@ SELECT AddRasterConstraints('myrasters'::name, 'rast'::name);
 SELECT srid, scale_x, scale_y, blocksize_x, blocksize_y, num_bands, pixel_types, nodata_values
     FROM raster_columns
     WHERE r_table_name = 'myrasters';</programlisting>
-<screen role="text-primary"> srid | scale_x | scale_y | blocksize_x | blocksize_y | num_bands | pixel_types| nodata_values
+<screen role="text-primary"> srid | scale_x | scale_y | blocksize_x | blocksize_y | num_bands | pixel_types | nodata_values
 ------+---------+---------+-------------+-------------+-----------+-------------+---------------
- 4326 |       2 |       2 |        1000 |        1000 |         1 | {8BSI}      | {0}</screen>
+ 4326 |       2 |       2 |        1000 |        1000 |         1 | {8BSI}      | {NULL}</screen>
 
         <para>Commit each requested constraint separately by calling the procedure outside an explicit transaction.</para>
         <programlisting language="sql">CREATE TABLE public.myrasters3(rid SERIAL primary key, rast raster);
@@ -1634,11 +1634,11 @@ INSERT INTO dummy_rast(rid, rast)
      )
     );
 
-SELECT  (bmd).*
+SELECT (bmd).pixeltype, (bmd).nodatavalue, (bmd).isoutdb, (bmd).path
 FROM (SELECT ST_BandMetaData(rast, generate_series(1, 2)) As bmd
     FROM dummy_rast WHERE rid = 10) AS foo;</programlisting>
 <screen role="text-primary"> pixeltype | nodatavalue | isoutdb | path
------------+----------------+-------------+---------+------
+-----------+-------------+---------+------
  1BB       |             | f       |
  4BUI      |             | f       |</screen>
 <para>This example outputs metadata for the raster.</para>
@@ -2149,25 +2149,25 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                   <refsection>
                     <title>Examples Basic</title>
                     <para>Create 16 tiles in a 4x4 grid to cover the WGS84 area from upper left corner (22, 77) to lower right corner (55, 33).</para>
-                    <programlisting language="sql" role="requires-raster-1.0">SELECT (ST_MetaData(tile)).* FROM ST_MakeEmptyCoverage(1, 1, 4, 4, 22, 33, (55 - 22)/(4)::float, (33 - 77)/(4)::float, 0., 0., 4326) tile;</programlisting>
+                    <programlisting language="sql" role="requires-raster-1.0">SELECT (ST_MetaData(tile)).* FROM ST_MakeEmptyCoverage(1, 1, 4, 4, 22, 77, (55 - 22)/(4)::float, (33 - 77)/(4)::float, 0., 0., 4326) tile;</programlisting>
 <screen role="text-primary"> upperleftx | upperlefty | width | height | scalex | scaley | skewx | skewy | srid | numbands
--------------------------------------------------------------------------------------
-         22 |         33 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      30.25 |         33 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-       38.5 |         33 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      46.75 |         33 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-         22 |         22 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      30.25 |         22 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-       38.5 |         22 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      46.75 |         22 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-         22 |         11 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      30.25 |         11 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-       38.5 |         11 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      46.75 |         11 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-         22 |          0 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      30.25 |          0 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-       38.5 |          0 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
-      46.75 |          0 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0</screen>
+------------+------------+-------+--------+--------+--------+-------+-------+------+----------
+         22 |         77 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      30.25 |         77 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+       38.5 |         77 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      46.75 |         77 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+         22 |         66 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      30.25 |         66 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+       38.5 |         66 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      46.75 |         66 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+         22 |         55 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      30.25 |         55 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+       38.5 |         55 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      46.75 |         55 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+         22 |         44 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      30.25 |         44 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+       38.5 |         44 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0
+      46.75 |         44 |     1 |      1 |   8.25 |    -11 |     0 |     0 | 4326 |        0</screen>
                   </refsection>
 
                   <refsection>
@@ -3821,10 +3821,10 @@ FROM dummy_rast;</programlisting>
         ST_WorldToRasterCoordX(rast, 3427927.8, 20.5) As xcoord_xwyw,
         ST_WorldToRasterCoordX(rast, ST_GeomFromText('POINT(3427927.8 20.5)', ST_SRID(rast))) As ptxcoord
 FROM dummy_rast;</programlisting>
-<screen role="text-primary"> rid | xcoord  |  xcoord_xwyw   | ptxcoord
------+---------+---------+----------
-   1 | 1713964 | 1713964 |  1713964
-   2 |       1 |       1 |        1</screen>
+<screen role="text-primary"> rid | xcoord  | xcoord_xwyw | ptxcoord
+-----+---------+-------------+----------
+   1 | 1713964 |     1713964 |  1713964
+   2 |       2 |           2 |        2</screen>
             </refsection>
 
             <!-- Optionally add a "See Also" section -->
