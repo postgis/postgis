@@ -672,6 +672,17 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
         self.assertFalse(tester.requirements_satisfied(requirements, {"geos": (3, 10, 7)}))
         self.assertTrue(tester.requirements_satisfied(requirements, {"geos": (3, 12, 0)}))
 
+    def test_cg_3d_predicates_require_sfcgal_2_1(self):
+        tester = ExampleTester.__new__(ExampleTester)
+        for name in ("CG_3DContains", "CG_3DWithin"):
+            with self.subTest(function=name):
+                requirements = tester.inferred_capability_requirements(f"SELECT {name}(a, b)")
+                self.assertFalse(tester.requirements_satisfied(requirements, {"sfcgal": (2, 0, 0)}))
+                self.assertTrue(tester.requirements_satisfied(requirements, {"sfcgal": (2, 1, 0)}))
+
+        requirements = tester.inferred_capability_requirements("SELECT CG_3DIntersects(a, b)")
+        self.assertTrue(tester.requirements_satisfied(requirements, {"sfcgal": (2, 0, 0)}))
+
     def test_cg_issimple_requires_sfcgal_2_3(self):
         tester = ExampleTester.__new__(ExampleTester)
 
