@@ -90,6 +90,15 @@ SELECT '3dextent_1arg_mixed_err',
 FROM (VALUES ('SRID=4326;POINT Z(1 2 3)'::geometry),
              ('SRID=3857;POINT Z(4 5 6)'::geometry)) AS v(g);
 
+-- Disambiguate box2d calls when both geometry and box3d overloads exist
+SELECT 'box2d_setsrid',
+       pg_typeof(ST_SetSRID(ST_Extent('POINT(1 2)'::geometry), 4326)),
+       ST_AsEWKT(ST_SetSRID(ST_Extent('POINT(1 2)'::geometry), 4326)),
+       ST_SRID('BOX(1 2,3 4)'::box2d),
+       ST_AsEWKT(ST_SetSRID('BOX(1 2,3 4)'::box2d, 4326)),
+       ST_SetSRID(NULL::box2d, 4326) IS NULL,
+       ST_SRID(NULL::box2d) IS NULL;
+
 -- Parallel aggregate combine check
 BEGIN;
 CREATE TEMP TABLE t1329_par AS

@@ -4432,6 +4432,22 @@ CREATE CAST (geometry AS text) WITH FUNCTION text(geometry) AS IMPLICIT;
 CREATE CAST (bytea AS geometry) WITH FUNCTION geometry(bytea) AS IMPLICIT;
 CREATE CAST (geometry AS bytea) WITH FUNCTION bytea(geometry) AS IMPLICIT;
 
+-- Disambiguate box2d calls when both geometry and box3d overloads exist
+-- (box2d casts implicitly to both; historically box2d resolved via geometry).
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SetSRID(box box2d, srid integer)
+	RETURNS geometry
+	AS 'SELECT @extschema@.ST_SetSRID(@extschema@.geometry($1), $2)'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SRID(box box2d)
+	RETURNS integer
+	AS 'SELECT @extschema@.ST_SRID(@extschema@.geometry($1))'
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_LOW;
+
 ---------------------------------------------------------------
 -- Algorithms
 ---------------------------------------------------------------

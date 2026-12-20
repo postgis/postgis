@@ -17,6 +17,7 @@ ERROR:  Operation on mixed SRID geometries (4326 != 3857)
 ERROR:  Operation on mixed SRID geometries (4326 != 3857)
 ERROR:  Operation on mixed SRID geometries (4326 != 3857)
 ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+box2d_setsrid|geometry|SRID=4326;POINT(1 2)|0|SRID=4326;POLYGON((1 2,1 4,3 4,3 2,1 2))|t|t
 par_extent|SRID=4326;BOX3D(1 2 0,200 201 0)
 par_3dextent|SRID=4326;BOX3D(1 2 3,200 201 202)
 par_extent_strip|BOX3D(1 2 0,200 201 0)
