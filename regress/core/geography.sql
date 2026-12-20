@@ -820,3 +820,154 @@ SELECT '#3915.split_dist',
        round(ST_Distance('LINESTRING(0 0, 90 0, 180 0)'::geography, 'POINT(90 45)'::geography)::numeric, 2);
 SELECT '#3915.split_length', round(ST_Length('LINESTRING(0 0, 90 0, 180 0)'::geography)::numeric, 2);
 SELECT '#3915.pt_pt_antipodal', round(ST_Distance('POINT(0 0)'::geography, 'POINT(180 0)'::geography)::numeric, 2);
+
+-- #3915: wide (> 180 deg) geography polygons <= 1 hemisphere and consistent PiP / GiST / extent
+WITH bands(orient, g) AS (
+  VALUES
+    ('ccw', 'POLYGON((-150 -5,0 -5,150 -5,150 5,0 5,-150 5,-150 -5))'::geography),
+    ('cw',  'POLYGON((-150 -5,-150 5,0 5,150 5,150 -5,0 -5,-150 -5))'::geography)
+)
+SELECT '#3915.wide_band', orient,
+       ST_Covers(g, 'POINT(0 0)'::geography),
+       ST_Covers(g, 'POINT(0 80)'::geography),
+       ST_Intersects(g, 'POINT(0 0)'::geography),
+       ST_Intersects(g, 'POINT(0 80)'::geography),
+       round(_ST_DistanceUnCached(g, 'POINT(0 0)'::geography)::numeric, 2),
+       round(_ST_DistanceTree(g, 'POINT(0 0)'::geography)::numeric, 2),
+       _ST_DistanceTree(g, 'POINT(0 80)'::geography) > 5000000,
+       NOT ST_Covers(g, _ST_PointOutside(g)),
+       g && 'POINT(0 80)'::geography
+FROM bands ORDER BY orient;
+
+SELECT '#3915.north_band_pole',
+       ST_Covers('POLYGON((-150 10,0 10,150 10,150 20,0 20,-150 20,-150 10))'::geography, 'POINT(0 90)'::geography),
+       'POLYGON((-150 10,0 10,150 10,150 20,0 20,-150 20,-150 10))'::geography && 'POINT(0 90)'::geography;
+
+-- Cached CircTree and uncached paths agree on globe-spanning polygons (<= 1 hemisphere, CCW)
+WITH polys(orient, g) AS (
+  VALUES
+    ('ccw', 'POLYGON((-120 -30,0 -30,120 -30,120 30,0 30,-120 30,-120 -30))'::geography)
+),
+pts(n, p) AS (VALUES (1, 'POINT(0 0)'::geography), (2, 'POINT(0 0)'::geography), (3, 'POINT(180 0)'::geography), (4, 'POINT(180 0)'::geography))
+SELECT '#3915.cached_hemi240', orient, n,
+       round(ST_Distance(g, p)::numeric, 2),
+       ST_Covers(g, p),
+       _ST_DistanceUnCached(g, p) > 0,
+       round(ST_Area(g)::numeric, 0),
+       NOT ST_Covers(g, _ST_PointOutside(g))
+FROM pts, polys ORDER BY orient, n;
+
+-- GiST index scan matches sequential scan for wide band
+CREATE TEMP TABLE wide_geog_3915 (id int, geog geography);
+INSERT INTO wide_geog_3915 VALUES
+  (1, 'POLYGON((-150 -5,-150 5,0 5,150 5,150 -5,0 -5,-150 -5))'),
+  (2, 'POLYGON((10 60,20 60,20 70,10 70,10 60))');
+CREATE INDEX wide_geog_3915_gist ON wide_geog_3915 USING gist (geog);
+ANALYZE wide_geog_3915;
+
+SET enable_seqscan = off;
+SELECT '#3915.gist_wide_0_0', array_agg(id ORDER BY id) FROM wide_geog_3915 WHERE ST_Covers(geog, 'POINT(0 0)'::geography);
+SELECT '#3915.gist_wide_0_80', array_agg(id ORDER BY id) FROM wide_geog_3915 WHERE ST_Intersects(geog, 'POINT(0 80)'::geography);
+RESET enable_seqscan;
+
+-- ST_EstimatedExtent on wide & symmetric globe-spanning geographies must not collapse to BOX(0 0,0 0)
+SELECT '#3915.est_extent_wide',
+       ST_XMin(e), round(ST_YMin(e)::numeric, 2), ST_XMax(e), ST_YMax(e)
+FROM (SELECT ST_EstimatedExtent('wide_geog_3915', 'geog') AS e) t;
+INSERT INTO wide_geog_3915 VALUES
+  (3, 'POLYGON((-120 -30,0 -30,120 -30,120 30,0 30,-120 30,-120 -30))');
+ANALYZE wide_geog_3915;
+SELECT '#3915.est_extent', ST_EstimatedExtent('wide_geog_3915', 'geog');
+DROP TABLE wide_geog_3915;
+
+-- _ST_BestSRID on polar point does not fail from zero XY magnitude
+SELECT '#3915.bestsrid_pole', _ST_BestSRID('POINT(0 90)'::geography) > 0;
+
+-- > half-hemisphere band (~0.77 hemispheres) in both CCW and CW order
+WITH bands(orient, g) AS (
+  VALUES
+    ('ccw', 'POLYGON((-160 -22,-80 -22,0 -22,80 -22,160 -22,160 22,80 22,0 22,-80 22,-160 22,-160 -22))'::geography),
+    ('cw',  'POLYGON((-160 -22,-160 22,-80 22,0 22,80 22,160 22,160 -22,80 -22,0 -22,-80 -22,-160 -22))'::geography)
+)
+SELECT '#3915.wide_band_gt_half_hemi', orient,
+       ST_Covers(g, 'POINT(0 0)'::geography),
+       ST_Covers(g, 'POINT(0 80)'::geography),
+       ST_Intersects(g, 'POINT(0 0)'::geography),
+       round(ST_Distance(g, 'POINT(0 0)'::geography)::numeric, 2),
+       round(ST_Area(g)::numeric, 0),
+       NOT ST_Covers(g, _ST_PointOutside(g))
+FROM bands ORDER BY orient;
+
+-- Hole boundary is covered consistently across uncached PiP and CircTree paths
+WITH donut AS (
+  SELECT 'POLYGON((-10 -10,10 -10,10 10,-10 10,-10 -10),(-2 -2,2 -2,2 2,-2 2,-2 -2))'::geography AS g
+),
+pts(n, p) AS (
+  VALUES
+    (1, 'POINT(6 0)'::geography),
+    (2, 'POINT(0 0)'::geography),
+    (3, 'POINT(2 0)'::geography),
+    (4, 'POINT(2 0)'::geography)
+)
+SELECT '#3915.hole_boundary', n,
+       ST_Covers(g, p),
+       ST_DWithin(g, p, 0)
+FROM pts, donut ORDER BY n;
+
+-- Valid disjoint 9-part MultiPolygon (> CIRC_NODE_SIZE=8) covers distributed MultiPoint, GiST, and extent
+WITH mp9 AS (
+  SELECT 'MULTIPOLYGON(
+    ((-5 -5,5 -5,5 5,-5 5,-5 -5)),
+    ((85 -5,95 -5,95 5,85 5,85 -5)),
+    ((-95 -5,-85 -5,-85 5,-95 5,-95 -5)),
+    ((175 -5,180 -5,180 5,175 5,175 -5)),
+    ((-5 82,5 82,0 90,-5 82)),
+    ((-5 -82,0 -90,5 -82,-5 -82)),
+    ((40 -5,50 -5,50 5,40 5,40 -5)),
+    ((-50 -5,-40 -5,-40 5,-50 5,-50 -5)),
+    ((130 -5,140 -5,140 5,130 5,130 -5)))'::geography AS g
+),
+pts(n, p) AS (
+  VALUES
+    (1, 'MULTIPOINT((45 35),(135 0))'::geography),
+    (2, 'MULTIPOINT((45 35),(135 0))'::geography)
+)
+SELECT '#3915.mpoly_9part_disjoint', n,
+       ST_Covers(g, 'MULTIPOINT((0 0),(90 0),(-90 0),(178 0),(0 85),(0 -85),(45 0),(-45 0),(135 0))'::geography),
+       ST_Covers(g, 'MULTIPOINT((0 0),(45 35))'::geography),
+       NOT ST_Covers(g, _ST_PointOutside(g)),
+       round(ST_Distance(g, p)::numeric, 2)
+FROM pts, mp9 ORDER BY n;
+
+CREATE TEMP TABLE mp9_geog_3915 (id int, geog geography);
+INSERT INTO mp9_geog_3915 VALUES (
+  1,
+  'MULTIPOLYGON(((-5 -5,5 -5,5 5,-5 5,-5 -5)),((85 -5,95 -5,95 5,85 5,85 -5)),((-95 -5,-85 -5,-85 5,-95 5,-95 -5)),((175 -5,180 -5,180 5,175 5,175 -5)),((-5 82,5 82,0 90,-5 82)),((-5 -82,0 -90,5 -82,-5 -82)),((40 -5,50 -5,50 5,40 5,40 -5)),((-50 -5,-40 -5,-40 5,-50 5,-50 -5)),((130 -5,140 -5,140 5,130 5,130 -5)))'
+);
+CREATE INDEX mp9_geog_3915_gist ON mp9_geog_3915 USING gist (geog);
+ANALYZE mp9_geog_3915;
+SET enable_seqscan = off;
+SELECT '#3915.mpoly_9part_gist', array_agg(id ORDER BY id)
+FROM mp9_geog_3915
+WHERE ST_Covers(geog, 'MULTIPOINT((0 0),(90 0),(-90 0),(178 0),(0 85),(0 -85),(45 0),(-45 0),(135 0))'::geography);
+RESET enable_seqscan;
+SELECT '#3915.mpoly_9part_est_extent', ST_EstimatedExtent('mp9_geog_3915', 'geog');
+DROP TABLE mp9_geog_3915;
+
+-- Valid GeometryCollection of 4 touching quadrants: additive area, point coverage, seam distance, no outside point
+WITH gc AS (
+  SELECT 'GEOMETRYCOLLECTION(
+    POLYGON((-180 0,-90 0,0 0,0 90,-180 0)),
+    POLYGON((0 0,90 0,180 0,0 90,0 0)),
+    POLYGON((-180 0,0 -90,0 0,-90 0,-180 0)),
+    POLYGON((0 0,0 -90,180 0,90 0,0 0)))'::geography AS g
+)
+SELECT '#3915.gc_4quad',
+       ST_Covers(g, 'MULTIPOINT((-77 39),(139 36),(-47 -15),(149 -35))'::geography),
+       ST_Intersects(g, 'LINESTRING(-1 10,1 10)'::geography),
+       round(ST_Distance(g, 'LINESTRING(-1 10,1 10)'::geography)::numeric, 2),
+       round(ST_Area(g)::numeric, 0)
+FROM gc;
+
+SELECT '#3915.gc_4quad_pt_outside',
+       _ST_PointOutside('GEOMETRYCOLLECTION(POLYGON((-180 0,-90 0,0 0,0 90,-180 0)),POLYGON((0 0,90 0,180 0,0 90,0 0)),POLYGON((-180 0,0 -90,0 0,-90 0,-180 0)),POLYGON((0 0,0 -90,180 0,90 0,0 0)))'::geography);

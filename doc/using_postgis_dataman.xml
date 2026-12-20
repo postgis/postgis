@@ -866,10 +866,20 @@ FROM data;</programlisting>
 					or to follow an arc longer than 180 degrees, add intermediate
 					vertices so that each edge spans less than 180 degrees.</para>
 					<para>Intermediate vertices fix the route of a line, not the interior
-					of a polygon: a <type>geography</type> polygon covering more than a
-					hemisphere is not modelled correctly (area and containment may
-					describe the smaller complement instead, or disagree), so split it
-					into smaller polygons.</para>
+					of a single polygon. A single <type>geography</type> polygon can span more
+					than 180 degrees of longitude and works up to one hemisphere in either
+					clockwise or counter-clockwise ring order when its geocentric bounding box
+					leaves an outside point on the sphere, provided each edge spans less than
+					180 degrees; when its bounding box covers the whole globe, PostGIS falls back
+					to counter-clockwise exterior ring order (per GeoJSON convention). Single
+					polygons larger than one hemisphere cannot reliably select the larger
+					complement because PostGIS <type>geography</type> polygons do not represent
+					the inverted complement. For larger regions, store smaller polygons as
+					separate rows and combine results (for example with <code>EXISTS</code>,
+					<code>MIN</code>, or <code>SUM</code>): adjacent polygons sharing an edge
+					cannot form a valid <varname>MULTIPOLYGON</varname>, and while a
+					<varname>GEOMETRYCOLLECTION</varname> can hold them, predicates such as
+					<xref linkend="ST_Covers"/> evaluate collection members individually.</para>
 					<para>For example, the first line below crosses the antimeridian. The second
 					follows the equator through Greenwich.</para>
 					<programlisting language="sql">SELECT ST_Covers('LINESTRING(-150 0,150 0)'::geography,

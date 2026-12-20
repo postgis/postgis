@@ -226,21 +226,31 @@ gbox_angular_width(const GBOX *gbox)
 	double d[6];
 	int i, j;
 	POINT3D pt[3];
-	double maxangle;
-	double magnitude;
+	double maxangle = 0.0;
+	double magnitude = 0.0;
 
 	/* Take a copy of the box corners so we can treat them as a list */
 	/* Elements are xmin, xmax, ymin, ymax, zmin, zmax */
 	memcpy(d, &(gbox->xmin), 6 * sizeof(double));
 
-	/* Start with the bottom corner */
-	pt[0].x = gbox->xmin;
-	pt[0].y = gbox->ymin;
-	magnitude = sqrt(pt[0].x * pt[0].x + pt[0].y * pt[0].y);
-	pt[0].x /= magnitude;
-	pt[0].y /= magnitude;
+	/* Seed with the first non-zero (x, y) box corner */
+	for (i = 0; i < 4; i++)
+	{
+		pt[0].x = d[i / 2];
+		pt[0].y = d[2 + (i % 2)];
+		magnitude = sqrt(pt[0].x * pt[0].x + pt[0].y * pt[0].y);
+		if (magnitude > 0.0)
+		{
+			pt[0].x /= magnitude;
+			pt[0].y /= magnitude;
+			pt[0].z = 0.0;
+			break;
+		}
+	}
+	if (magnitude == 0.0)
+		return 0.0;
 
-	/* Generate all 8 corner vectors of the box */
+	/* Generate all 4 corner vectors of the box in XY */
 	/* Find the vector furthest from our seed vector */
 	for (j = 0; j < 2; j++)
 	{
@@ -253,18 +263,23 @@ gbox_angular_width(const GBOX *gbox)
 			pt_n.x = d[i / 2];
 			pt_n.y = d[2 + (i % 2)];
 			magnitude = sqrt(pt_n.x * pt_n.x + pt_n.y * pt_n.y);
+			if (magnitude == 0.0)
+				continue;
 			pt_n.x /= magnitude;
 			pt_n.y /= magnitude;
 			pt_n.z = 0.0;
 
 			dotprod = pt_n.x * pt[j].x + pt_n.y * pt[j].y;
-			angle = acos(dotprod > 1.0 ? 1.0 : dotprod);
+			dotprod = FP_MAX(-1.0, FP_MIN(1.0, dotprod));
+			angle = acos(dotprod);
 			if (angle > maxangle)
 			{
 				pt[j + 1] = pt_n;
 				maxangle = angle;
 			}
 		}
+		if (maxangle < 0.0)
+			return 0.0;
 	}
 
 	/* Return the distance between the two furthest vectors */
@@ -313,17 +328,93 @@ gbox_centroid(const GBOX *gbox, POINT2D *out)
 	return LW_SUCCESS;
 }
 
+/*
+ * Return LW_TRUE when a closed ring may encircle the given coordinate axis
+ * (0=X, 1=Y, 2=Z), or passes directly over it.
+ */
+static int
+ptarray_axis_may_wrap(const POINTARRAY *pa, int axis)
+{
+	POINT3D p1, p2;
+	double sum_angle = 0.0;
+	uint32_t i;
+
+	if (!pa || pa->npoints < 2)
+		return LW_FALSE;
+
+	ll2cart(getPoint2d_cp(pa, 0), &p1);
+	for (i = 1; i < pa->npoints; i++)
+	{
+		double u1, v1, u2, v2, cross, dot;
+		ll2cart(getPoint2d_cp(pa, i), &p2);
+		if (axis == 0)
+		{
+			u1 = p1.y;
+			v1 = p1.z;
+			u2 = p2.y;
+			v2 = p2.z;
+		}
+		else if (axis == 1)
+		{
+			u1 = p1.z;
+			v1 = p1.x;
+			u2 = p2.z;
+			v2 = p2.x;
+		}
+		else
+		{
+			u1 = p1.x;
+			v1 = p1.y;
+			u2 = p2.x;
+			v2 = p2.y;
+		}
+
+		if (u1 * u1 + v1 * v1 <= 1e-24 || u2 * u2 + v2 * v2 <= 1e-24)
+			return LW_TRUE;
+
+		cross = u1 * v2 - v1 * u2;
+		dot = u1 * u2 + v1 * v2;
+		if (fabs(cross) <= 1e-12 && dot <= 0.0)
+			return LW_TRUE;
+
+		sum_angle += atan2(cross, dot);
+		p1 = p2;
+	}
+
+	return fabs(sum_angle) >= M_PI ? LW_TRUE : LW_FALSE;
+}
+
+/*
+ * Determine whether any ring of poly can wrap a pole on the given axis.
+ * When winding around the axis is zero on every ring, +axis and -axis lie on
+ * the same side of the boundary; if the remaining polar caps exceed one
+ * hemisphere (amin > 0, amax < 0, or amax - amin < 1.0), neither pole can be
+ * inside a polygon of at most one hemisphere.
+ */
+static int
+lwpoly_axis_needs_pole(const LWPOLY *poly, double amin, double amax, int axis)
+{
+	uint32_t i;
+
+	if (amin <= 0.0 && amax >= 0.0 && amax - amin >= 1.0 - 1e-9)
+		return LW_TRUE;
+
+	for (i = 0; i < poly->nrings; i++)
+	{
+		if (ptarray_axis_may_wrap(poly->rings[i], axis))
+			return LW_TRUE;
+	}
+	return LW_FALSE;
+}
+
 /**
  * Check to see if this geocentric gbox is wrapped around a pole.
  * Only makes sense if this gbox originated from a polygon, as it's assuming
  * the box is generated from external edges and there's an "interior" which
  * contains the pole.
- *
- * This function is overdetermined, for very large polygons it might add an
- * unwarranted pole. STILL NEEDS WORK!
  */
 static int
-gbox_check_poles(GBOX *gbox)
+gbox_check_poles(const LWPOLY *poly, GBOX *gbox)
 {
 	int rv = LW_FALSE;
 #if POSTGIS_DEBUG_LEVEL >= 4
@@ -333,7 +424,8 @@ gbox_check_poles(GBOX *gbox)
 	lwfree(gbox_str);
 #endif
 	/* Z axis */
-	if (gbox->xmin < 0.0 && gbox->xmax > 0.0 && gbox->ymin < 0.0 && gbox->ymax > 0.0)
+	if (gbox->xmin < 0.0 && gbox->xmax > 0.0 && gbox->ymin < 0.0 && gbox->ymax > 0.0 &&
+	    lwpoly_axis_needs_pole(poly, gbox->zmin, gbox->zmax, 2))
 	{
 		/* Extrema lean positive */
 		if ((gbox->zmin > 0.0) && (gbox->zmax > 0.0))
@@ -358,7 +450,8 @@ gbox_check_poles(GBOX *gbox)
 	}
 
 	/* Y axis */
-	if (gbox->xmin < 0.0 && gbox->xmax > 0.0 && gbox->zmin < 0.0 && gbox->zmax > 0.0)
+	if (gbox->xmin < 0.0 && gbox->xmax > 0.0 && gbox->zmin < 0.0 && gbox->zmax > 0.0 &&
+	    lwpoly_axis_needs_pole(poly, gbox->ymin, gbox->ymax, 1))
 	{
 		if ((gbox->ymin > 0.0) && (gbox->ymax > 0.0))
 		{
@@ -380,7 +473,8 @@ gbox_check_poles(GBOX *gbox)
 	}
 
 	/* X axis */
-	if (gbox->ymin < 0.0 && gbox->ymax > 0.0 && gbox->zmin < 0.0 && gbox->zmax > 0.0)
+	if (gbox->ymin < 0.0 && gbox->ymax > 0.0 && gbox->zmin < 0.0 && gbox->zmax > 0.0 &&
+	    lwpoly_axis_needs_pole(poly, gbox->xmin, gbox->xmax, 0))
 	{
 		if ((gbox->xmin > 0.0) && (gbox->xmax > 0.0))
 		{
@@ -492,6 +586,21 @@ cross_product(const POINT3D *a, const POINT3D *b, POINT3D *n)
 	n->y = a->z * b->x - a->x * b->z;
 	n->z = a->x * b->y - a->y * b->x;
 	return;
+}
+
+void
+point3d_orthogonal_basis(const POINT3D *s, POINT3D *u, POINT3D *v)
+{
+	POINT3D ref = {0.0, 0.0, 1.0};
+	if (fabs(s->z) > 0.9)
+	{
+		ref.x = 1.0;
+		ref.z = 0.0;
+	}
+	cross_product(s, &ref, u);
+	normalize(u);
+	cross_product(s, u, v);
+	normalize(v);
 }
 
 /**
@@ -1315,24 +1424,21 @@ edge_calculate_gbox(const POINT3D *A1, const POINT3D *A2, GBOX *gbox)
 }
 
 /*
- * When we have a globe-covering gbox but we still want an outside
- * point, we do this Very Bad Hack, which is look at the first two points
- * in the ring and then nudge a point to the left of that arc.
- * There is an assumption of convexity built in there, as well as that
- * the shape doesn't have a sharp reversal in it. It's ugly, but
- * it fixes some common cases (large selection polygons) that users
- * are generating. At some point all of geodetic needs a clean-room
- * rewrite.
- * There is also an assumption of CCW exterior ring, which is how the
- * GeoJSON spec defined geographic ring orientation.
+ * When we have a globe-covering gbox (up to 1 hemisphere in CCW exterior
+ * ring order per GeoJSON convention) and no box-based outside point is
+ * available, pick an edge midpoint and step slightly to the right (-qCross)
+ * of the exterior ring.
  */
 static int
 lwpoly_pt_outside_hack(const LWPOLY *poly, POINT2D *pt_outside)
 {
+	static const double steps[] = {0.2, 0.05, 0.01, 1e-3, 1e-5};
 	GEOGRAPHIC_POINT g1, g2, gSum;
 	POINT4D p1, p2;
-	POINT3D q1, q2, qMid, qCross, qSum;
+	POINT3D q1, q2, qMid, qCross, qSum, fallback = {0};
 	POINTARRAY *pa;
+	int have_fallback = LW_FALSE;
+
 	if (lwgeom_is_empty((LWGEOM *)poly))
 		return LW_FAILURE;
 	if (poly->nrings < 1)
@@ -1341,27 +1447,77 @@ lwpoly_pt_outside_hack(const LWPOLY *poly, POINT2D *pt_outside)
 	if (pa->npoints < 2)
 		return LW_FAILURE;
 
-	/* First two points of ring */
-	getPoint4d_p(pa, 0, &p1);
-	getPoint4d_p(pa, 1, &p2);
-	/* Convert to XYZ unit vectors */
-	geographic_point_init(p1.x, p1.y, &g1);
-	geographic_point_init(p2.x, p2.y, &g2);
-	geog2cart(&g1, &q1);
-	geog2cart(&g2, &q2);
-	/* Mid-point of first two points */
-	vector_sum(&q1, &q2, &qMid);
-	normalize(&qMid);
-	/* Cross product of first two points (perpendicular) */
-	cross_product(&q1, &q2, &qCross);
-	normalize(&qCross);
-	/* Invert it to put it outside, and scale down */
-	vector_scale(&qCross, -0.2);
-	/* Project midpoint to the right */
-	vector_sum(&qMid, &qCross, &qSum);
-	normalize(&qSum);
-	/* Convert back to lon/lat */
-	cart2geog(&qSum, &gSum);
+	for (uint32_t i = 0; i + 1 < pa->npoints; i++)
+	{
+		getPoint4d_p(pa, i, &p1);
+		getPoint4d_p(pa, i + 1, &p2);
+		geographic_point_init(p1.x, p1.y, &g1);
+		geographic_point_init(p2.x, p2.y, &g2);
+		geog2cart(&g1, &q1);
+		geog2cart(&g2, &q2);
+
+		if (p3d_same(&q1, &q2) || edge_error_if_antipodal(&q1, &q2))
+			continue;
+
+		vector_sum(&q1, &q2, &qMid);
+		normalize(&qMid);
+		cross_product(&q1, &q2, &qCross);
+		normalize(&qCross);
+
+		if (!have_fallback)
+		{
+			POINT3D step_vec = qCross;
+			vector_scale(&step_vec, -0.2);
+			vector_sum(&qMid, &step_vec, &fallback);
+			normalize(&fallback);
+			have_fallback = LW_TRUE;
+		}
+
+		for (size_t s_idx = 0; s_idx < sizeof(steps) / sizeof(steps[0]); s_idx++)
+		{
+			POINT3D step_vec = qCross;
+			int crossed = LW_FALSE;
+
+			vector_scale(&step_vec, -steps[s_idx]);
+			vector_sum(&qMid, &step_vec, &qSum);
+			normalize(&qSum);
+
+			for (uint32_t r = 0; r < poly->nrings && !crossed; r++)
+			{
+				const POINTARRAY *ring = poly->rings[r];
+				POINT3D e1, e2;
+				if (!ring || ring->npoints < 2)
+					continue;
+				ll2cart(getPoint2d_cp(ring, 0), &e1);
+				for (uint32_t j = 1; j < ring->npoints; j++)
+				{
+					ll2cart(getPoint2d_cp(ring, j), &e2);
+					if (p3d_same(&e1, &e2))
+						continue;
+					if (!(r == 0 && j - 1 == i) &&
+					    edge_intersects(&qMid, &qSum, &e1, &e2) != PIR_NO_INTERACT)
+					{
+						crossed = LW_TRUE;
+						break;
+					}
+					e1 = e2;
+				}
+			}
+
+			if (!crossed)
+			{
+				cart2geog(&qSum, &gSum);
+				pt_outside->x = rad2deg(gSum.lon);
+				pt_outside->y = rad2deg(gSum.lat);
+				return LW_SUCCESS;
+			}
+		}
+	}
+
+	if (!have_fallback)
+		return LW_FAILURE;
+
+	cart2geog(&fallback, &gSum);
 	pt_outside->x = rad2deg(gSum.lon);
 	pt_outside->y = rad2deg(gSum.lat);
 	return LW_SUCCESS;
@@ -1385,6 +1541,98 @@ lwpoly_pt_outside(const LWPOLY *poly, POINT2D *pt_outside)
 	if (lwgeom_calculate_gbox_geodetic((const LWGEOM *)poly, &gbox) == LW_FAILURE)
 		return LW_FALSE;
 	return lwpoly_pt_outside_gbox(poly, &gbox, pt_outside);
+}
+
+static int
+lwgeom_point2d_is_outside(const LWGEOM *lwgeom, const POINT2D *cand)
+{
+	LWPOINT *pt = lwpoint_make2d(lwgeom->srid, cand->x, cand->y);
+	int covered;
+	lwgeom_set_geodetic((LWGEOM *)pt, LW_TRUE);
+	covered = lwgeom_covers_lwgeom_sphere(lwgeom, (const LWGEOM *)pt);
+	lwpoint_free(pt);
+	return !covered;
+}
+
+static int
+lwcollection_find_pt_outside(const LWGEOM *root, const LWGEOM *cur, POINT2D *pt_outside)
+{
+	const LWCOLLECTION *col = (const LWCOLLECTION *)cur;
+	for (uint32_t i = 0; i < col->ngeoms; i++)
+	{
+		const LWGEOM *child = col->geoms[i];
+		if (!child || lwgeom_is_empty(child))
+			continue;
+		if (child->type == POLYGONTYPE)
+		{
+			POINT2D cand;
+			if (lwpoly_pt_outside((const LWPOLY *)child, &cand) == LW_SUCCESS &&
+			    lwgeom_point2d_is_outside(root, &cand))
+			{
+				*pt_outside = cand;
+				return LW_SUCCESS;
+			}
+		}
+		else if (lwtype_is_collection(child->type))
+		{
+			if (lwcollection_find_pt_outside(root, child, pt_outside) == LW_SUCCESS)
+				return LW_SUCCESS;
+		}
+	}
+	return LW_FAILURE;
+}
+
+int
+lwgeom_pt_outside(const LWGEOM *lwgeom, POINT2D *pt_outside)
+{
+	/* 6 axis poles + 8 octant centers covering the sphere evenly */
+	static const POINT2D probes[] = {
+	    {0.0, 0.0},
+	    {180.0, 0.0},
+	    {90.0, 0.0},
+	    {-90.0, 0.0},
+	    {0.0, 90.0},
+	    {0.0, -90.0},
+	    {45.0, 35.264389682754654},
+	    {-45.0, 35.264389682754654},
+	    {135.0, 35.264389682754654},
+	    {-135.0, 35.264389682754654},
+	    {45.0, -35.264389682754654},
+	    {-45.0, -35.264389682754654},
+	    {135.0, -35.264389682754654},
+	    {-135.0, -35.264389682754654},
+	};
+	GBOX gbox;
+	gbox_init(&gbox);
+	gbox.flags = lwflags(0, 0, 1);
+
+	if (!lwgeom || lwgeom_is_empty(lwgeom))
+		return LW_FAILURE;
+
+	if (lwgeom->bbox && FLAGS_GET_GEODETIC(lwgeom->bbox->flags))
+		gbox = *(lwgeom->bbox);
+	else if (lwgeom_calculate_gbox_geodetic(lwgeom, &gbox) == LW_FAILURE)
+		return LW_FAILURE;
+
+	if (gbox_pt_outside(&gbox, pt_outside) == LW_SUCCESS)
+		return LW_SUCCESS;
+
+	if (lwgeom->type == POLYGONTYPE)
+		return lwpoly_pt_outside_gbox((const LWPOLY *)lwgeom, &gbox, pt_outside);
+
+	for (size_t i = 0; i < sizeof(probes) / sizeof(probes[0]); i++)
+	{
+		if (lwgeom_point2d_is_outside(lwgeom, &probes[i]))
+		{
+			*pt_outside = probes[i];
+			return LW_SUCCESS;
+		}
+	}
+
+	if (lwtype_is_collection(lwgeom->type))
+		return lwcollection_find_pt_outside(lwgeom, lwgeom, pt_outside);
+
+	return LW_FAILURE;
 }
 
 /**
@@ -1473,6 +1721,28 @@ gbox_pt_outside(const GBOX *gbox, POINT2D *pt_outside)
 
 		/* Try a wider growth to push the corners outside the original box. */
 		grow *= 2.0;
+	}
+
+	/* If all normalized corners land inside a near-globe box, check the 6 unit axis poles. */
+	{
+		static const POINT3D axis_poles[6] = {
+		    {1.0, 0.0, 0.0},
+		    {-1.0, 0.0, 0.0},
+		    {0.0, 1.0, 0.0},
+		    {0.0, -1.0, 0.0},
+		    {0.0, 0.0, 1.0},
+		    {0.0, 0.0, -1.0},
+		};
+		for (i = 0; i < 6; i++)
+		{
+			if (!gbox_contains_point3d(gbox, &axis_poles[i]))
+			{
+				cart2geog(&axis_poles[i], &g);
+				pt_outside->x = rad2deg(g.lon);
+				pt_outside->y = rad2deg(g.lat);
+				return LW_SUCCESS;
+			}
+		}
 	}
 
 	/* This should never happen! */
@@ -2269,24 +2539,6 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 		return lwpoint_same((LWPOINT *)lwgeom1, (LWPOINT *)lwgeom2);
 	}
 
-	/* If any of the first argument parts covers the second argument, it's true */
-	if (lwtype_is_collection(type1))
-	{
-		uint32_t i;
-		LWCOLLECTION *col = (LWCOLLECTION *)lwgeom1;
-
-		for (i = 0; i < col->ngeoms; i++)
-		{
-			if (lwgeom_is_empty(col->geoms[i]))
-				continue;
-			if (lwgeom_covers_lwgeom_sphere(col->geoms[i], lwgeom2))
-			{
-				return LW_TRUE;
-			}
-		}
-		return LW_FALSE;
-	}
-
 	/* Only if all of the second arguments are covered by the first argument is the condition true */
 	if (lwtype_is_collection(type2))
 	{
@@ -2308,6 +2560,24 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
 		return found_nonempty;
 	}
 
+	/* If any of the first argument parts covers the second argument, it's true */
+	if (lwtype_is_collection(type1))
+	{
+		uint32_t i;
+		LWCOLLECTION *col = (LWCOLLECTION *)lwgeom1;
+
+		for (i = 0; i < col->ngeoms; i++)
+		{
+			if (lwgeom_is_empty(col->geoms[i]))
+				continue;
+			if (lwgeom_covers_lwgeom_sphere(col->geoms[i], lwgeom2))
+			{
+				return LW_TRUE;
+			}
+		}
+		return LW_FALSE;
+	}
+
 	/* Don't get here */
 	lwerror("reached end of function without resolution");
 	return LW_FALSE;
@@ -2318,6 +2588,12 @@ lwgeom_covers_lwgeom_sphere(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2)
  * a guaranteed outside point (lon/lat decimal degrees) (calculate with gbox_pt_outside())
  * return LW_TRUE if point is inside or on edge of polygon.
  */
+static int
+ptarray_contains_point_sphere_full(const POINTARRAY *pa,
+				   const POINT2D *pt_outside,
+				   const POINT2D *pt_to_test,
+				   int *on_boundary);
+
 int
 lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 {
@@ -2378,10 +2654,15 @@ lwpoly_covers_point2d(const LWPOLY *poly, const POINT2D *pt_to_test)
 	/* But maybe point is in a hole... */
 	for (i = 1; i < poly->nrings; i++)
 	{
+		int on_boundary = LW_FALSE;
 		LWDEBUGF(4, "ring test loop %d", i);
-		/* Count up hole containment. Odd => outside boundary. */
-		if (ptarray_contains_point_sphere(poly->rings[i], &pt_outside, pt_to_test))
+		/* Points on a hole boundary are covered by the polygon. */
+		if (ptarray_contains_point_sphere_full(poly->rings[i], &pt_outside, pt_to_test, &on_boundary))
+		{
+			if (on_boundary)
+				return LW_TRUE;
 			in_hole_count++;
+		}
 	}
 
 	LWDEBUGF(4, "in_hole_count == %d", in_hole_count);
@@ -2785,7 +3066,7 @@ lwpolygon_calculate_gbox_geodetic(const LWPOLY *poly, GBOX *gbox)
 	}
 
 	/* If the box wraps a poly, push that axis to the absolute min/max as appropriate */
-	gbox_check_poles(gbox);
+	gbox_check_poles(poly, gbox);
 
 	return LW_SUCCESS;
 }
@@ -3524,13 +3805,20 @@ edge_intersection(const GEOGRAPHIC_EDGE *e1, const GEOGRAPHIC_EDGE *e2, GEOGRAPH
  * to derive one in postgis, or the gbox_pt_outside() function if you don't mind burning CPU cycles
  * building a gbox first).
  */
-int
-ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, const POINT2D *pt_to_test)
+static int
+ptarray_contains_point_sphere_full(const POINTARRAY *pa,
+				   const POINT2D *pt_outside,
+				   const POINT2D *pt_to_test,
+				   int *on_boundary)
 {
 	POINT3D S1, S2; /* Stab line end points */
 	POINT3D E1, E2; /* Edge end points (3-space) */
 	POINT2D p;      /* Edge end points (lon/lat) */
+	GEOGRAPHIC_POINT S1_geo;
 	uint32_t count = 0, i, inter;
+
+	if (on_boundary)
+		*on_boundary = LW_FALSE;
 
 	/* Null input, not enough points for a ring? You ain't closed! */
 	if (!pa || pa->npoints < 4)
@@ -3539,6 +3827,43 @@ ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, c
 	/* Set up our stab line */
 	ll2cart(pt_to_test, &S1);
 	ll2cart(pt_outside, &S2);
+	geographic_point_init(pt_to_test->x, pt_to_test->y, &S1_geo);
+
+	/* Avoid exact antipodal stab line by routing through a non-boundary orthogonal midpoint. */
+	if (FP_EQUALS(S1.x, -S2.x) && FP_EQUALS(S1.y, -S2.y) && FP_EQUALS(S1.z, -S2.z))
+	{
+		POINT3D u, v;
+		point3d_orthogonal_basis(&S1, &u, &v);
+		for (int k = 0; k < 16; k++)
+		{
+			double ang = k * 0.4;
+			POINT3D m = {
+			    cos(ang) * u.x + sin(ang) * v.x,
+			    cos(ang) * u.y + sin(ang) * v.y,
+			    cos(ang) * u.z + sin(ang) * v.z,
+			};
+			GEOGRAPHIC_POINT gm;
+			POINT2D m_pt;
+			int m_ob = LW_FALSE;
+			int c1, c2, c1_ob = LW_FALSE;
+
+			normalize(&m);
+			cart2geog(&m, &gm);
+			m_pt.x = rad2deg(gm.lon);
+			m_pt.y = rad2deg(gm.lat);
+			c2 = ptarray_contains_point_sphere_full(pa, pt_outside, &m_pt, &m_ob);
+			if (m_ob)
+				continue;
+			c1 = ptarray_contains_point_sphere_full(pa, &m_pt, pt_to_test, &c1_ob);
+			if (c1_ob)
+			{
+				if (on_boundary)
+					*on_boundary = LW_TRUE;
+				return LW_TRUE;
+			}
+			return c1 != c2;
+		}
+	}
 
 	/* Initialize first point */
 	getPoint2d_p(pa, 0, &p);
@@ -3547,12 +3872,15 @@ ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, c
 	/* Walk every edge and see if the stab line hits it */
 	for (i = 1; i < pa->npoints; i++)
 	{
+		GEOGRAPHIC_EDGE edge;
 		LWDEBUGF(4, "testing edge (%d)", i);
 		LWDEBUGF(4, "  start point == POINT(%.12g %.12g)", p.x, p.y);
 
+		cart2geog(&E1, &(edge.start));
 		/* Read next point. */
 		getPoint2d_p(pa, i, &p);
 		ll2cart(&p, &E2);
+		geographic_point_init(p.x, p.y, &(edge.end));
 
 		/* Skip over too-short edges. */
 		if (point3d_equals(&E1, &E2))
@@ -3563,6 +3891,8 @@ ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, c
 		/* Our test point is on an edge end! Point is "in ring" by our definition */
 		if (point3d_equals(&S1, &E1))
 		{
+			if (on_boundary)
+				*on_boundary = LW_TRUE;
 			return LW_TRUE;
 		}
 
@@ -3574,8 +3904,11 @@ ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, c
 		{
 			/* If the stabline is touching the edge, that implies the test point */
 			/* is on the edge, so we're done, the point is in (on) the ring. */
-			if ((inter & PIR_A_TOUCH_RIGHT) || (inter & PIR_A_TOUCH_LEFT))
+			if ((inter & PIR_A_TOUCH_RIGHT) || (inter & PIR_A_TOUCH_LEFT) ||
+			    ((inter & PIR_COLINEAR) && edge_contains_point(&edge, &S1_geo)))
 			{
+				if (on_boundary)
+					*on_boundary = LW_TRUE;
 				return LW_TRUE;
 			}
 
@@ -3615,6 +3948,10 @@ ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, c
 
 	return LW_FALSE;
 }
+
+int
+ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, const POINT2D *pt_to_test)
+{ return ptarray_contains_point_sphere_full(pa, pt_outside, pt_to_test, NULL); }
 
 /*
  * Given a geodetic bounding volume, calculate a lon/lat bounding
@@ -3673,66 +4010,85 @@ gbox_geocentric_get_gbox_cartesian(const GBOX *gbox_geocentric, GBOX *gbox_plana
 	}
 	normalize(&cap_center);
 
-	/*
-	 * Find the volume corner that is furthest from the center,
-	 * and calculate the angle between the center and the corner.
-	 * Now we have a "cap" (center and angle)
-	 */
-	for (uint32_t i = 0; i < 8; i++)
+	if (FP_IS_ZERO(cap_center.x) && FP_IS_ZERO(cap_center.y) && FP_IS_ZERO(cap_center.z))
 	{
-		double angle = vector_angle(&cap_center, &(corners[i]));
-		if (angle > furthest_angle)
-			furthest_angle = angle;
+		/* Symmetric globe-spanning box: spans all longitudes, bounded in latitude by z. */
+		lat0 = asin(FP_MAX(-1.0, FP_MIN(1.0, gbox_geocentric->zmin)));
+		lat1 = asin(FP_MAX(-1.0, FP_MIN(1.0, gbox_geocentric->zmax)));
+		lon0 = -M_PI;
+		lon1 = M_PI;
 	}
-	cap_angle = furthest_angle;
-
-	/*
-	 * Calculate the planar box that contains the cap.
-	 * If the cap contains a pole, then we include all longitudes
-	 */
-	cart2geog(&cap_center, &cap_center_g);
-
-	/* Check whether cap includes the south pole */
-	lat0 = cap_center_g.lat - cap_angle;
-	if (lat0 <= -M_PI_2)
+	else
 	{
-		lat0 = -M_PI_2;
-		all_longitudes = LW_TRUE;
-	}
-
-	/* Check whether cap includes the north pole */
-	lat1 = cap_center_g.lat + cap_angle;
-	if (lat1 >= M_PI_2)
-	{
-		lat1 = M_PI_2;
-		all_longitudes = LW_TRUE;
-	}
-
-	if (!all_longitudes)
-	{
-		// Compute the range of longitudes covered by the cap.  We use the law
-		// of sines for spherical triangles.  Consider the triangle ABC where
-		// A is the north pole, B is the center of the cap, and C is the point
-		// of tangency between the cap boundary and a line of longitude.  Then
-		// C is a right angle, and letting a,b,c denote the sides opposite A,B,C,
-		// we have sin(a)/sin(A) = sin(c)/sin(C), or sin(A) = sin(a)/sin(c).
-		// Here "a" is the cap angle, and "c" is the colatitude (90 degrees
-		// minus the latitude).  This formula also works for negative latitudes.
-		//
-		// The formula for sin(a) follows from the relationship h = 1 - cos(a).
-
-		double sin_a = sin(cap_angle);
-		double sin_c = cos(cap_center_g.lat);
-		if (sin_a <= sin_c)
+		/*
+		 * Find the volume corner that is furthest from the center,
+		 * and calculate the angle between the center and the corner.
+		 * Now we have a "cap" (center and angle)
+		 */
+		for (uint32_t i = 0; i < 8; i++)
 		{
-			double angle_A = asin(sin_a / sin_c);
-			lon0 = remainder(cap_center_g.lon - angle_A, 2 * M_PI);
-			lon1 = remainder(cap_center_g.lon + angle_A, 2 * M_PI);
+			double angle = vector_angle(&cap_center, &(corners[i]));
+			if (angle > furthest_angle)
+				furthest_angle = angle;
 		}
-		else
+		cap_angle = furthest_angle;
+
+		/*
+		 * Calculate the planar box that contains the cap.
+		 * If the cap contains a pole, then we include all longitudes
+		 */
+		cart2geog(&cap_center, &cap_center_g);
+
+		/* Check whether cap includes the south pole */
+		lat0 = cap_center_g.lat - cap_angle;
+		if (lat0 <= -M_PI_2)
 		{
-			lon0 = -M_PI;
-			lon1 = M_PI;
+			lat0 = -M_PI_2;
+			all_longitudes = LW_TRUE;
+		}
+
+		/* Check whether cap includes the north pole */
+		lat1 = cap_center_g.lat + cap_angle;
+		if (lat1 >= M_PI_2)
+		{
+			lat1 = M_PI_2;
+			all_longitudes = LW_TRUE;
+		}
+
+		if (cap_angle >= M_PI_2)
+			all_longitudes = LW_TRUE;
+
+		if (!all_longitudes)
+		{
+			// Compute the range of longitudes covered by the cap.  We use the law
+			// of sines for spherical triangles.  Consider the triangle ABC where
+			// A is the north pole, B is the center of the cap, and C is the point
+			// of tangency between the cap boundary and a line of longitude.  Then
+			// C is a right angle, and letting a,b,c denote the sides opposite A,B,C,
+			// we have sin(a)/sin(A) = sin(c)/sin(C), or sin(A) = sin(a)/sin(c).
+			// Here "a" is the cap angle, and "c" is the colatitude (90 degrees
+			// minus the latitude).  This formula also works for negative latitudes.
+			//
+			// The formula for sin(a) follows from the relationship h = 1 - cos(a).
+
+			double sin_a = sin(cap_angle);
+			double sin_c = cos(cap_center_g.lat);
+			if (sin_a <= sin_c)
+			{
+				double angle_A = asin(sin_a / sin_c);
+				lon0 = remainder(cap_center_g.lon - angle_A, 2 * M_PI);
+				lon1 = remainder(cap_center_g.lon + angle_A, 2 * M_PI);
+				if (lon0 > lon1)
+				{
+					lon0 = -M_PI;
+					lon1 = M_PI;
+				}
+			}
+			else
+			{
+				lon0 = -M_PI;
+				lon1 = M_PI;
+			}
 		}
 	}
 

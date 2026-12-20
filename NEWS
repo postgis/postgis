@@ -814,6 +814,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           detected!" from geography distance, length, perimeter, and
           intersection functions instead of silently returning wrong values
           (Darafei Praliaskouski)
+ - #3915, GT-1528, [geography] Fix wide (> 180-degree) geography features up to
+          one hemisphere per polygon in either ring orientation: fix bounding-box
+          pole expansion, _ST_PointOutside, cached CircTree point-in-polygon
+          across multi-part collections, collection ST_Covers order, hole-boundary
+          containment, antipodal stab lines, and ST_EstimatedExtent
+          (Darafei Praliaskouski)
  - #2800, GT-595, GH-1021, [raster] Preserve ST_Rescale extent
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2924, GT-919, GH-957, [raster] Raster warps preserve skew and alignment with

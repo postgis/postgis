@@ -730,6 +730,116 @@ test_tree_circ_on_boundary(void)
 	lwgeom_free(g);
 }
 
+static void
+test_tree_circ_wide_and_antipodal(void)
+{
+	/* Exact antipodal stab line in circ_tree_contains_point must not raise an antipodal error */
+	{
+		LWGEOM *g = lwgeom_from_wkt("POLYGON((-10 -10,10 -10,10 10,-10 10,-10 -10))", LW_PARSER_CHECK_NONE);
+		CIRC_NODE *tree;
+		POINT2D pt = {0.0, 0.0};
+		POINT2D pt_anti = {180.0, 0.0};
+		int on_boundary = 99;
+
+		lwgeom_set_geodetic(g, LW_TRUE);
+		tree = lwgeom_calculate_circ_tree(g);
+		cu_error_msg_reset();
+		CU_ASSERT_EQUAL(circ_tree_contains_point(tree, &pt, &pt_anti, 0, &on_boundary), 1);
+		CU_ASSERT_EQUAL(on_boundary, LW_FALSE);
+		ASSERT_STRING_EQUAL(cu_error_msg, "");
+		circ_tree_free(tree);
+		lwgeom_free(g);
+	}
+
+	/* Wide CW band and globe-spanning CCW polygon: radius <= M_PI and consistent circ_tree_pip */
+	{
+		LWGEOM *cw =
+		    lwgeom_from_wkt("POLYGON((-150 -5,-150 5,0 5,150 5,150 -5,0 -5,-150 -5))", LW_PARSER_CHECK_NONE);
+		CIRC_NODE *tree;
+		lwgeom_set_geodetic(cw, LW_TRUE);
+		tree = lwgeom_calculate_circ_tree(cw);
+		CU_ASSERT(tree->radius <= M_PI);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){0.0, 0.0}), LW_TRUE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){0.0, 80.0}), LW_FALSE);
+		circ_tree_free(tree);
+		lwgeom_free(cw);
+	}
+
+	/* MultiPolygon spanning > 180 deg falls back cleanly per polygon in circ_tree_pip */
+	{
+		LWGEOM *mp = lwgeom_from_wkt(
+		    "MULTIPOLYGON(((-120 -30,0 -30,120 -30,120 30,0 30,-120 30,-120 -30)),((170 -5,175 -5,175 5,170 5,170 -5)))",
+		    LW_PARSER_CHECK_NONE);
+		CIRC_NODE *tree;
+		lwgeom_set_geodetic(mp, LW_TRUE);
+		tree = lwgeom_calculate_circ_tree(mp);
+		CU_ASSERT(tree->radius <= M_PI);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){0.0, 0.0}), LW_TRUE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){172.0, 0.0}), LW_TRUE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){180.0, 0.0}), LW_FALSE);
+		circ_tree_free(tree);
+		lwgeom_free(mp);
+	}
+
+	/* Disjoint 9-part MultiPolygon (> CIRC_NODE_SIZE=8) exercises 2-level collection nodes and PiP short-circuit */
+	{
+		const char *mp9_wkt = "MULTIPOLYGON("
+				      "((-5 -5,5 -5,5 5,-5 5,-5 -5)),"
+				      "((85 -5,95 -5,95 5,85 5,85 -5)),"
+				      "((-95 -5,-85 -5,-85 5,-95 5,-95 -5)),"
+				      "((175 -5,180 -5,180 5,175 5,175 -5)),"
+				      "((-5 82,5 82,0 90,-5 82)),"
+				      "((-5 -82,0 -90,5 -82,-5 -82)),"
+				      "((40 -5,50 -5,50 5,40 5,40 -5)),"
+				      "((-50 -5,-40 -5,-40 5,-50 5,-50 -5)),"
+				      "((130 -5,140 -5,140 5,130 5,130 -5)))";
+		const POINT2D pts[] = {{0.0, 0.0},  {90.0, 0.0}, {-90.0, 0.0}, {178.0, 0.0}, {0.0, 85.0},
+				       {0.0, -85.0}, {45.0, 0.0}, {-45.0, 0.0}, {135.0, 0.0}};
+		LWGEOM *mp9 = lwgeom_from_wkt(mp9_wkt, LW_PARSER_CHECK_NONE);
+		LWGEOM *line_in_p9 = lwgeom_from_wkt("LINESTRING(132 -2, 138 2)", LW_PARSER_CHECK_NONE);
+		LWGEOM *mpt = lwgeom_from_wkt("MULTIPOINT((45 35),(135 0))", LW_PARSER_CHECK_NONE);
+		CIRC_NODE *tree_mp9, *tree_line, *tree_mpt;
+		SPHEROID s;
+
+		spheroid_init(&s, WGS84_RADIUS, WGS84_RADIUS);
+		lwgeom_set_geodetic(mp9, LW_TRUE);
+		lwgeom_set_geodetic(line_in_p9, LW_TRUE);
+		lwgeom_set_geodetic(mpt, LW_TRUE);
+
+		tree_mp9 = lwgeom_calculate_circ_tree(mp9);
+		tree_line = lwgeom_calculate_circ_tree(line_in_p9);
+		tree_mpt = lwgeom_calculate_circ_tree(mpt);
+
+		for (size_t i = 0; i < sizeof(pts) / sizeof(pts[0]); i++)
+			CU_ASSERT_EQUAL(circ_tree_pip(tree_mp9, &pts[i]), LW_TRUE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree_mp9, &(POINT2D){45.0, 35.0}), LW_FALSE);
+
+		CU_ASSERT_DOUBLE_EQUAL(circ_tree_distance_tree(tree_mp9, tree_line, &s, 0.0), 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(circ_tree_distance_tree(tree_mp9, tree_mpt, &s, 0.0), 0.0, 1e-12);
+
+		circ_tree_free(tree_mp9);
+		circ_tree_free(tree_line);
+		circ_tree_free(tree_mpt);
+		lwgeom_free(mp9);
+		lwgeom_free(line_in_p9);
+		lwgeom_free(mpt);
+	}
+
+	/* MultiPolygon with an empty sibling keeps POLYGONTYPE on the single non-empty member */
+	{
+		LWGEOM *mp_empty = lwgeom_from_wkt("MULTIPOLYGON(EMPTY,((-10 -10,10 -10,10 10,-10 10,-10 -10)))",
+						   LW_PARSER_CHECK_NONE);
+		CIRC_NODE *tree;
+		lwgeom_set_geodetic(mp_empty, LW_TRUE);
+		tree = lwgeom_calculate_circ_tree(mp_empty);
+		CU_ASSERT_EQUAL(tree->geom_type, POLYGONTYPE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){0.0, 0.0}), LW_TRUE);
+		CU_ASSERT_EQUAL(circ_tree_pip(tree, &(POINT2D){30.0, 0.0}), LW_FALSE);
+		circ_tree_free(tree);
+		lwgeom_free(mp_empty);
+	}
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -750,4 +860,5 @@ tree_suite_setup(void)
 	PG_ADD_TEST(suite, test_tree_circ_distance);
 	PG_ADD_TEST(suite, test_tree_circ_distance_threshold);
 	PG_ADD_TEST(suite, test_geography_tree_closestpoint);
+	PG_ADD_TEST(suite, test_tree_circ_wide_and_antipodal);
 }

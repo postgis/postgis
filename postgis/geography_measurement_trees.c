@@ -125,10 +125,9 @@ CircTreePIP(const CIRC_NODE *tree1, const GSERIALIZED *g1, const POINT4D *in_poi
 			POINT2D pt2d_inside;
 			pt2d_inside.x = in_point->x;
 			pt2d_inside.y = in_point->y;
-			/* Calculate a definitive outside point */
+			/* Calculate a definitive outside point; fall back to polygon tree PiP when box spans globe */
 			if (gbox_pt_outside(&gbox1, &pt2d_outside) == LW_FAILURE)
-				if (circ_tree_get_point_outside(tree1, &pt2d_outside) == LW_FAILURE)
-					lwpgerror("%s: Unable to generate outside point!", __func__);
+				return circ_tree_pip(tree1, &pt2d_inside);
 
 			POSTGIS_DEBUGF(3,
 				       "p2d_inside=POINT(%g %g) p2d_outside=POINT(%g %g)",

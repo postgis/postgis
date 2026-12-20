@@ -198,3 +198,27 @@ ERROR:  edge_error_if_antipodal: Antipodal (180 degrees long) edge detected!
 #3915.split_dist|4984944.38
 #3915.split_length|20037508.34
 #3915.pt_pt_antipodal|20003931.46
+#3915.wide_band|ccw|t|f|t|f|0.00|0.00|t|t|f
+#3915.wide_band|cw|t|f|t|f|0.00|0.00|t|t|f
+#3915.north_band_pole|f|f
+#3915.cached_hemi240|ccw|1|0.00|t|f|231507232475040|t
+#3915.cached_hemi240|ccw|2|0.00|t|f|231507232475040|t
+#3915.cached_hemi240|ccw|3|6679169.45|f|t|231507232475040|t
+#3915.cached_hemi240|ccw|4|6679169.45|f|t|231507232475040|t
+#3915.gist_wide_0_0|{1}
+#3915.gist_wide_0_80|
+#3915.est_extent_wide|-180|-12.76|180|90
+#3915.est_extent|BOX(-180 -90,180 90)
+#3915.bestsrid_pole|t
+#3915.wide_band_gt_half_hemi|ccw|t|f|t|0.00|197252639686999|t
+#3915.wide_band_gt_half_hemi|cw|t|f|t|0.00|197252639686999|t
+#3915.hole_boundary|1|t|t
+#3915.hole_boundary|2|f|f
+#3915.hole_boundary|3|t|t
+#3915.hole_boundary|4|t|t
+#3915.mpoly_9part_disjoint|1|t|f|t|0.00
+#3915.mpoly_9part_disjoint|2|t|f|t|0.00
+#3915.mpoly_9part_gist|{1}
+#3915.mpoly_9part_est_extent|BOX(-180 -90,180 90)
+#3915.gc_4quad|t|t|0.00|510065621724088
+ERROR:  geography_point_outside: Unable to generate outside point!

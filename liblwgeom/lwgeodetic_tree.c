@@ -306,7 +306,7 @@ circ_node_internal_new(CIRC_NODE **c, uint32_t num_nodes)
 		if (FP_EQUALS(dist, 0))
 		{
 			LWDEBUG(3, "  distance between centers is zero");
-			new_radius = r1 + 2 * dist;
+			new_radius = FP_MAX(r1, ri) + dist;
 			new_center = c1;
 		}
 		else if (dist < fabs(r1 - ri))
@@ -350,6 +350,8 @@ circ_node_internal_new(CIRC_NODE **c, uint32_t num_nodes)
 				new_radius *= 1.1;
 			}
 		}
+		if (new_radius > M_PI)
+			new_radius = M_PI;
 		LWDEBUGF(3, " new center is (%g %g) new radius is %g", new_center.lon, new_center.lat, new_radius);
 	}
 
@@ -537,6 +539,38 @@ circ_tree_contains_point(const CIRC_NODE *node,
 	geographic_point_init(pt_outside->x, pt_outside->y, &(stab_edge.end));
 	geog2cart(&(stab_edge.start), &S1);
 	geog2cart(&(stab_edge.end), &S2);
+
+	/* Avoid exact antipodal stab line by routing through a non-boundary orthogonal midpoint. */
+	if (level == 0 && FP_EQUALS(S1.x, -S2.x) && FP_EQUALS(S1.y, -S2.y) && FP_EQUALS(S1.z, -S2.z))
+	{
+		POINT3D u, v;
+		point3d_orthogonal_basis(&S1, &u, &v);
+		for (int k = 0; k < 16; k++)
+		{
+			double ang = k * 0.4;
+			POINT3D m = {
+			    cos(ang) * u.x + sin(ang) * v.x,
+			    cos(ang) * u.y + sin(ang) * v.y,
+			    cos(ang) * u.z + sin(ang) * v.z,
+			};
+			GEOGRAPHIC_POINT gm;
+			POINT2D m_pt;
+			int m_ob = LW_FALSE;
+			int c1, c2;
+
+			normalize(&m);
+			cart2geog(&m, &gm);
+			m_pt.x = rad2deg(gm.lon);
+			m_pt.y = rad2deg(gm.lat);
+			c2 = circ_tree_contains_point(node, &m_pt, pt_outside, 0, &m_ob);
+			if (m_ob)
+				continue;
+			c1 = circ_tree_contains_point(node, pt, &m_pt, 0, ob);
+			if (*ob)
+				return 1;
+			return c1 != c2;
+		}
+	}
 
 	LWDEBUGF(3, "%*s entered", level, "");
 
@@ -729,6 +763,30 @@ circ_node_may_contain_point(const CIRC_NODE *node, const POINT2D *pt)
 		return LW_TRUE;
 	ll2cart(pt, &p);
 	return gbox_contains_point3d(node->gbox, &p);
+}
+
+int
+circ_tree_pip(const CIRC_NODE *node, const POINT2D *pt)
+{
+	if (!node)
+		return LW_FALSE;
+
+	if (node->geom_type == POLYGONTYPE)
+	{
+		if (!circ_node_may_contain_point(node, pt))
+			return LW_FALSE;
+		return circ_tree_contains_point(node, pt, &(node->pt_outside), 0, NULL);
+	}
+
+	if (node->geom_type && lwtype_is_collection(node->geom_type))
+	{
+		for (uint32_t i = 0; i < node->num_nodes; i++)
+		{
+			if (circ_tree_pip(node->nodes[i], pt))
+				return LW_TRUE;
+		}
+	}
+	return LW_FALSE;
 }
 
 /***********************************************************************/
@@ -1054,6 +1112,16 @@ lwpoly_calculate_circ_tree(const LWPOLY *lwpoly)
 	return node;
 }
 
+static void
+circ_node_set_collection_type(CIRC_NODE *node, uint8_t geom_type)
+{
+	if (!node || node->geom_type != 0)
+		return;
+	node->geom_type = geom_type;
+	for (uint32_t i = 0; i < node->num_nodes; i++)
+		circ_node_set_collection_type(node->nodes[i], geom_type);
+}
+
 static CIRC_NODE *
 lwcollection_calculate_circ_tree(const LWCOLLECTION *lwcol)
 {
@@ -1073,13 +1141,19 @@ lwcollection_calculate_circ_tree(const LWCOLLECTION *lwcol)
 		if (node)
 			nodes[j++] = node;
 	}
+	if (j == 0)
+	{
+		lwfree(nodes);
+		return NULL;
+	}
 	/* Put the trees into a spatially correlated order */
 	circ_nodes_sort(nodes, j);
 	/* Merge the trees pairwise up to a parent node and return */
 	node = circ_nodes_merge(nodes, j);
 	/* Don't need the working list any more */
 	lwfree(nodes);
-	node->geom_type = lwgeom_get_type((LWGEOM *)lwcol);
+	/* Tag only untyped merge nodes so singleton child trees keep their own geom_type. */
+	circ_node_set_collection_type(node, lwgeom_get_type((LWGEOM *)lwcol));
 	return node;
 }
 
