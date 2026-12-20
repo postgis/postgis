@@ -2468,7 +2468,7 @@ BEGIN
 
   IF bbox IS NOT NULL THEN
     EXECUTE format($sql$
-      SELECT ST_SetSRID(ST_Extent(g)::geometry, $2) FROM (
+      SELECT ST_SetSRID(ST_Extent(g, false)::geometry, $2) FROM (
         SELECT $1 AS g
         -- A link change affects one endpoint. Including the whole edge would
         -- pull unrelated defects into validation.
