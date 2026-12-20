@@ -65,6 +65,7 @@ doc/po/*/postgis-manual.sanitized.po
 doc/po/*/postgis-manual.sanitized.po.tmp
 doc/po/*/html
 doc/po/*/postgis-html.xsl
+doc/po/*/postgis-epub.xsl
 doc/po/*/Makefile
 doc/po/*/xsl
 doc/po/*/*_comments.sql

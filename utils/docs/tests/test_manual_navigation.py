@@ -14,7 +14,7 @@ class TestManualLanguages(unittest.TestCase):
     def test_uses_enabled_translations_and_their_publication_settings(self):
         with tempfile.TemporaryDirectory() as temp:
             doc = Path(temp)
-            for locale, suffix in (("pt_BR", "br"), ("nl", "nl"), ("unused", "unused")):
+            for locale, suffix in (("pt_BR", "br"), ("nl", "nl"), ("be", "be"), ("unused", "unused")):
                 folder = doc / "po" / locale
                 folder.mkdir(parents=True)
                 custom = "XML_LANG = pt-BR\n" if locale == "pt_BR" else ""
@@ -38,6 +38,7 @@ class TestManualLanguages(unittest.TestCase):
             self.assertEqual(entries("pt_BR"), [english, brazil])
             self.assertEqual(entries("pt_BR", "nl"), [english, dutch, brazil])
             self.assertEqual(entries("nl"), [english, dutch])
+            self.assertEqual(entries("be"), [english, ("be", "be", "be", "беларуская")])
 
 
 class TestManualNavigation(unittest.TestCase):

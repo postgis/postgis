@@ -37,6 +37,8 @@ variables:
         # Any localized assets
         - "doc/po/*/Makefile.in"
         - "doc/po/*/*.po"
+        - "doc/po/*/*.xsl"
+        - "doc/po/*/*.xsl.in"
   # Every localized step shares this one filter on purpose. The localized steps are
   # chained to each other to cap memory (see the generated section below), and
   # Woodpecker rejects a whole pipeline when an included step depends on a step that
@@ -47,6 +49,8 @@ variables:
       include:
         - "doc/po/*/Makefile.in"
         - "doc/po/*/*.po"
+        - "doc/po/*/*.xsl"
+        - "doc/po/*/*.xsl.in"
 
 clone:
   # Seed public objects from the mirror. The next step fetches the exact SHA from Gitea.

@@ -18,6 +18,17 @@
 <xsl:param name="postgis.visual.manifest" select="''"/>
 <xsl:param name="postgis.visual.version" select="''"/>
 
+<!-- A chapter may have no language attribute of its own. Let browsers
+     and screen readers use the language of the book on every page. -->
+<xsl:template name="root.attributes">
+  <xsl:call-template name="language.attribute">
+    <xsl:with-param name="node" select="/*"/>
+  </xsl:call-template>
+  <xsl:call-template name="xml.language.attribute">
+    <xsl:with-param name="node" select="/*"/>
+  </xsl:call-template>
+</xsl:template>
+
 <!-- DocBook emits an empty <div class="titlepage"/> before each function.
      In text/html the slash does not close the div. The next function and
      its output controls then become descendants of the previous one. -->

@@ -1,3 +1,28 @@
 include @srcdir@/../Makefile.local
+DBLATEX_EXTRA_OPTIONS = -b xetex -p "$(abspath $(srcdir)/dblatex.xsl)"
 DOCSUFFIX=-be
 srcdir=@srcdir@
+
+postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf: $(srcdir)/docbook.xsl $(srcdir)/dblatex.xsl
+
+# Register the Belarusian fallback for both HTML formats.
+XSLTPROC_COMMONOPTS += --param l10n.xml "document('$(abspath docbook.xml)')" \
+	--param local.l10n.xml "document('$(abspath docbook.xml)')"
+$(HTML_DOCBOOK_XSL) $(CHUNK_HTML_DOCBOOK_XSL): docbook.xml
+XML_INPUTS += docbook.xml postgis-epub.xsl
+
+# dbtoepub runs its own xsltproc. Pass the same locale catalog via its stylesheet.
+ifneq ($(DBTOEPUB),)
+DBTOEPUB_EXTRA_OPTIONS = -s postgis-epub.xsl
+postgis-out-epub.xml: postgis-epub.xsl
+endif
+postgis-epub.xsl: $(srcdir)/epub.xsl.in docbook.xml Makefile
+	$(PERL) -pe "s!\@\@XSLBASE\@\@!$(XSLBASE)!g;" $< > $@.tmp && mv $@.tmp $@
+
+# Use a local base URI so libxslt can cache each language file. With the
+# catalog URL as xml:base it can reload en.xml for every generated label.
+docbook.xml: $(srcdir)/docbook.xsl Makefile
+	@set -e; catalog="$(XSLBASE)/common/l10n.xml"; \
+	case "$$catalog" in http://*|https://*) catalog=$$($(XMLCATALOG) '' "$$catalog");; esac; \
+	$(XSLTPROC) $(XSLTPROCFLAGS) --stringparam catalog "$$catalog" \
+		--output "$@.$$$$" $< $< && mv "$@.$$$$" $@
