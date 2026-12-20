@@ -318,7 +318,7 @@ SELECT array_agg(id ORDER BY id) AS member_ids
 FROM clustered
 GROUP BY cid
 ORDER BY min(id);</programlisting>
-<screen role="text-primary"> member_ids
+<screen role="visual-skip text-primary"> member_ids
 ------------
  {10,20}
  {30}

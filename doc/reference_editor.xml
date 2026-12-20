@@ -359,13 +359,18 @@ Supported bits are:
         type when a shared arc is traversed in opposite directions.</para>
         <programlisting language="sql">WITH input(arc) AS (
   VALUES ('CIRCULARSTRING(0 0,1 2,3 0)'::geometry)
+), linearized AS (
+  SELECT arc, ST_CurveToLine(arc, 0.1, 1, 1) AS geom
+  FROM input
 )
-SELECT ST_OrderingEquals(
-         ST_CurveToLine(arc, 0.1, 1, 1),
+SELECT ST_Collect(arc) AS input_arc,
+       ST_Collect(geom) AS result_line,
+       bool_and(ST_OrderingEquals(
+         geom,
          ST_Reverse(ST_CurveToLine(ST_Reverse(arc), 0.1, 1, 1))
-       ) AS same_path
-FROM input;</programlisting>
-        <screen>t</screen>
+       )) AS same_path
+FROM linearized;</programlisting>
+        <screen role="visual-geometry-columns">t</screen>
       </refsection>
 
       <!-- Optionally add a "See Also" section -->
@@ -2006,10 +2011,12 @@ FROM data;</programlisting>
 <programlisting language="sql">WITH data(geom) AS (
   VALUES ('LINESTRING(0 0,1 0,2 1)'::geometry)
 )
-SELECT ST_Equals(geom, ST_Reverse(geom)) AS same_point_set,
+SELECT geom AS input_line,
+       ST_Reverse(geom) AS result_reversed,
+       ST_Equals(geom, ST_Reverse(geom)) AS same_point_set,
        ST_OrderingEquals(geom, ST_Reverse(geom)) AS same_vertex_order
 FROM data;</programlisting>
-<screen> same_point_set | same_vertex_order
+<screen role="visual-geometry-columns"> same_point_set | same_vertex_order
 ----------------+-------------------
  t              | f
 (1 row)</screen>
@@ -2107,15 +2114,16 @@ FROM data;</programlisting>
 <programlisting language="sql">WITH input(geom) AS (
   VALUES ('LINESTRING(0 0,1 0,9 0)'::geometry)
 )
-SELECT segment.path[1] AS segment_no, ST_Length(segment.geom) AS length
-FROM input CROSS JOIN LATERAL ST_DumpSegments(ST_Segmentize(geom, 5)) AS segment
-ORDER BY segment_no;</programlisting>
-<screen> segment_no | length
-------------+--------
-          1 |      1
-          2 |      4
-          3 |      4
-(3 rows)</screen>
+SELECT input.geom AS input_line,
+       ST_Segmentize(input.geom, 5) AS result_segmentized,
+       array_agg(ST_Length(segment.geom) ORDER BY segment.path) AS segment_lengths
+FROM input
+CROSS JOIN LATERAL ST_DumpSegments(ST_Segmentize(input.geom, 5)) AS segment
+GROUP BY input.geom;</programlisting>
+<screen role="visual-geometry-columns">segment_lengths
+-----------------
+ {1,4,4}
+(1 row)</screen>
 
 		</refsection>
 		<refsection>

@@ -291,6 +291,7 @@ GEOGRAPHY_INPUT_RE = re.compile(
     re.I,
 )
 VISUAL_ROLE = "visual-primary"
+VISUAL_GEOMETRY_COLUMNS_ROLE = "visual-geometry-columns"
 VISUAL_SKIP_ROLE = "visual-skip"
 VISUAL_DIRECTION_ROLE = "visual-direction"
 VISUAL_OUTPUT_ONLY_ROLE = "visual-output-only"
@@ -305,6 +306,8 @@ SVG_PALETTES = {
     "Code": ("#2878b8", "#59a4d8", "#0f5f9c"),
     "Output": ("#a62c2b", "#d95f3d", "#ef8a47"),
 }
+SVG_INPUT_PANEL_PALETTE = ("#a62c2b", "#2878b8", "#639a36", "#8a60a2", "#d18a27", "#168a8a")
+SVG_OVERLAY_OUTPUT_PALETTE = ("#ef8a47", "#2b2d42", "#d95f3d")
 POINT_TYPES = {"POINT", "MULTIPOINT"}
 AREA_TYPES = {
     "POLYGON", "MULTIPOLYGON", "CURVEPOLYGON", "MULTISURFACE",
@@ -1549,6 +1552,7 @@ class ExampleTester:
             self.has_role(screen, role)
             for role in (
                 VISUAL_ROLE,
+                VISUAL_GEOMETRY_COLUMNS_ROLE,
                 VISUAL_DIRECTION_ROLE,
                 VISUAL_SEPARATE_OUTPUT_ROLE,
                 VISUAL_ROW_PANELS_ROLE,
@@ -1603,11 +1607,21 @@ class ExampleTester:
                 f"Visual example {self.source_label(node)} cannot request both "
                 f"{VISUAL_SEPARATE_OUTPUT_ROLE} and {VISUAL_OVERLAY_ROLE}"
             )
+        visual_geometry_columns = screen is not None and self.has_role(
+            screen, VISUAL_GEOMETRY_COLUMNS_ROLE
+        )
         visual = None
         if screen is not None:
             refentry, screen_ordinal = self.visual_location(screen)
         if screen is not None and not skip_visual:
             visual = self.visual_candidate(query, expected, explicit_visual)
+
+        visual_preferred = visual["preferred"] if visual is not None else False
+        if visual is not None and visual_geometry_columns:
+            visual_preferred = (
+                self.has_role(screen, VISUAL_ROLE)
+                and not self.has_role(screen, "text-primary")
+            )
 
         return {
             "label": self.source_label(node),
@@ -1631,11 +1645,12 @@ class ExampleTester:
             "volatile": self.query_is_version_example(query) or self.query_is_catalog_example(query),
             "visual_id": self.visual_id(screen) if visual is not None else None,
             "visual_kind": visual["kind"] if visual is not None else None,
-            "visual_preferred": visual["preferred"] if visual is not None else False,
+            "visual_preferred": visual_preferred,
             "visual_direction": visual_direction,
             "visual_hide_output_area_vertices": visual_hide_output_area_vertices,
             "visual_map": visual_map,
             "visual_output_only": visual_output_only,
+            "visual_geometry_columns": visual_geometry_columns,
             "visual_separate_output": visual_separate_output,
             "visual_row_panels": visual_row_panels,
             "visual_matrix_3x3": visual_matrix_3x3,
@@ -2173,7 +2188,8 @@ class ExampleTester:
 
     def render_example_assets(self, database, example, actual):
         assets = self.render_visual_example(database, example, actual) if example["visual_id"] else None
-        if self.expected_has_geometry_text(example["expected"], getattr(actual, "types", [])):
+        visible = self.documented_rows(example, actual)
+        if self.expected_has_geometry_text(example["expected"], getattr(visible, "types", [])):
             assets = assets or {
                 "refentry": example["visual_refentry"],
                 "screen": example["visual_screen"],
@@ -2186,6 +2202,22 @@ class ExampleTester:
         print(f"visual examples rendered: {sum('svg' in asset for asset in assets)}")
         print(f"native example outputs recorded: {sum(bool(asset.get('native_output')) for asset in assets)}")
 
+    def documented_rows(self, example, actual):
+        if not example.get("visual_geometry_columns"):
+            return actual
+        visible_columns = [
+            index for index, (header, output_type) in enumerate(zip(actual.headers, actual.types))
+            if not (
+                header.lower().startswith(("input_", "result_"))
+                and GEOMETRY_OUTPUT_TYPE_RE.fullmatch(output_type or "")
+            )
+        ]
+        return QueryRows(
+            [[row[index] for index in visible_columns] for row in actual],
+            [actual.headers[index] for index in visible_columns],
+            [actual.types[index] for index in visible_columns],
+        )
+
     def run_one_example(self, database, example):
         if not example["valid"]:
             raise RuntimeError(f"Could not parse manual example test at {example['label']}")
@@ -2196,17 +2228,24 @@ class ExampleTester:
         try:
             query = self.expand_visual_fixtures(example["query"])
             actual = self.run_psql_query(database, query)
-            if example.get("visual_kind") == "explicit" or geometry_text or hexwkb or geometry_as_text:
+            if (
+                example.get("visual_geometry_columns")
+                or example.get("visual_kind") == "explicit"
+                or geometry_text or hexwkb or geometry_as_text
+            ):
                 actual = self.prepare_visual_rows(
                     actual, self.query_output_types(database, query)
                 )
         except RuntimeError as exc:
             raise RuntimeError(f"Example test failed to run: {example['label']}\n{exc}") from exc
 
-        output_types = getattr(actual, "types", [])
+        # The plot uses the full result. Match headers and types against
+        # the same subset of columns as the text under the example.
+        comparable = self.documented_rows(example, actual)
+        output_types = getattr(comparable, "types", [])
         for documented, returned, output_type in zip(
             example.get("expected_headers", []),
-            getattr(actual, "headers", []),
+            getattr(comparable, "headers", []),
             output_types,
         ):
             if (
@@ -2235,24 +2274,24 @@ class ExampleTester:
             )
 
         if example["catalog"]:
-            equal = self.catalog_rows_equal(actual, example["expected"])
+            equal = self.catalog_rows_equal(comparable, example["expected"])
         elif example["version"]:
-            equal = self.version_rows_equal(actual, example["expected"])
+            equal = self.version_rows_equal(comparable, example["expected"])
         elif has_native_geometry and (hexwkb or geometry_text):
             equal = self.typed_rows_equal(
                 database,
-                actual,
+                comparable,
                 example["expected"],
                 example.get("geometry_output_precision"),
             )
         else:
-            equal = self.rows_equal(actual, example["expected"])
+            equal = self.rows_equal(comparable, example["expected"])
         if not equal:
             raise RuntimeError(
                 f"Example test failed: {example['label']}\n"
                 f"Query:\n{example['query']}\n"
                 f"Expected:\n{self.rows_to_string(example['expected'])}\n"
-                f"Actual:\n{self.rows_to_string(actual)}"
+                f"Actual:\n{self.rows_to_string(comparable)}"
             )
         return actual
 
@@ -4261,9 +4300,27 @@ FROM rendered_and_edge_patches
         }]
         frame_count = len(frames)
         has_3d_frames = any(frame.get("three_dimensional") for frame in frames)
-        show_frame_labels = frame_count > 1 or any(
-            frame.get("three_dimensional") for frame in frames
+        generic_2d = not (
+            map_style or coordinate_style or has_3d_frames
+            or visual_id.startswith(("visual-rt-", "visual-cg-3d", "visual-st-angle-"))
         )
+        input_geometries_by_frame = {}
+        output_frames = set()
+        for part in payload.get("parts") or []:
+            frame_id = str(part.get("frame", frames[0]["id"]))
+            if part.get("source") == "Code":
+                input_geometries_by_frame.setdefault(frame_id, set()).add(part["ord"])
+            elif part.get("source") == "Output":
+                output_frames.add(frame_id)
+        multi_input_frames = {
+            frame_id for frame_id, ordinals in input_geometries_by_frame.items()
+            if generic_2d and len(ordinals) > 1
+        }
+        shared_frames = (
+            output_frames.intersection(input_geometries_by_frame) if generic_2d else set()
+        )
+        input_only_frames = multi_input_frames - output_frames
+        show_frame_labels = frame_count > 1 or has_3d_frames or bool(input_only_frames)
         frame_rows = None
         if matrix_3x3 and frame_count > 9:
             sources_by_frame = {}
@@ -4401,6 +4458,9 @@ FROM rendered_and_edge_patches
                 )
             if show_frame_labels:
                 frame_label = str(frame.get("label", frame_id))
+                if frame_id in input_only_frames:
+                    srid_match = re.search(r"(\s+\(SRID \d+\))$", frame_label)
+                    frame_label = "Input" + (srid_match.group(1) if srid_match else "")
                 if frame.get("three_dimensional"):
                     frame_label = (
                         "3D view" if frame_count == 1 or frame_label == "Overlay"
@@ -4463,6 +4523,7 @@ FROM rendered_and_edge_patches
                 value = next_value
 
         area_groups = []
+        area_outline_groups = []
         line_groups = []
         point_groups = []
         three_d_scenes = {}
@@ -4476,6 +4537,15 @@ FROM rendered_and_edge_patches
         legend_styles = {}
         for part in payload.get("parts") or []:
             parts_by_ord.setdefault(part["ord"], []).append(part)
+        code_label_counts = {}
+        for parts in parts_by_ord.values():
+            part = parts[0]
+            if part["source"] == "Code":
+                key = (
+                    str(part.get("frame", frames[0]["id"])),
+                    str(part.get("label", "")).strip(),
+                )
+                code_label_counts[key] = code_label_counts.get(key, 0) + 1
         for ordinal, parts in sorted(parts_by_ord.items()):
             if any(part.get("is_3d_face") for part in parts):
                 # Paint smaller projected-depth faces first.  The view-vector
@@ -4532,6 +4602,16 @@ FROM rendered_and_edge_patches
                 "shortest_line": "#ef8a47",
                 "union_result": "#ef8a47",
             }
+            multi_input_frame = frame_id in multi_input_frames
+            shared_frame = frame_id in shared_frames
+            if multi_input_frame and source == "Code":
+                color = SVG_INPUT_PANEL_PALETTE[
+                    source_index % len(SVG_INPUT_PANEL_PALETTE)
+                ]
+            elif multi_input_frame and source == "Output":
+                color = SVG_OVERLAY_OUTPUT_PALETTE[
+                    source_index % len(SVG_OVERLAY_OUTPUT_PALETTE)
+                ]
             if visual_id.startswith("visual-cg-3d") and (
                 has_3d_frames or visual_id.startswith("visual-cg-3dintersection-")
             ):
@@ -4540,6 +4620,9 @@ FROM rendered_and_edge_patches
             hidden_edge_shapes = []
             visible_edge_shapes = []
             shapes = []
+            area_fill_shapes = []
+            area_outline_shapes = []
+            point_shapes = []
             legend_face_styles = []
             face_shapes_3d = []
             is_3d_geometry = any(part.get("is_3d_face") for part in parts)
@@ -4555,7 +4638,8 @@ FROM rendered_and_edge_patches
             for part_index, part in enumerate(parts):
                 part_color = (
                     SVG_PALETTES[source][(source_index + part_index) % len(SVG_PALETTES[source])]
-                    if multipart_areas and not map_style else color
+                    if multipart_areas and not (map_style or multi_input_frame or shared_frame)
+                    else color
                 )
                 if str(part.get("dimension")) == "0" or part["type"].upper() in {"POINT", "MULTIPOINT"}:
                     points = part.get("points") or [[part.get("x"), part.get("y")]]
@@ -4570,7 +4654,8 @@ FROM rendered_and_edge_patches
                             continue
                         point_x = float(point[0])
                         point_y = float(point[1])
-                        shapes.append(
+                        markers = point_shapes if generic_2d else shapes
+                        markers.append(
                             f'<path class="point" d="M {point_x - radius:.12g} {point_y:.12g} '
                             f'A {radius:.12g} {radius:.12g} 0 1 0 {point_x + radius:.12g} {point_y:.12g} '
                             f'A {radius:.12g} {radius:.12g} 0 1 0 {point_x - radius:.12g} {point_y:.12g} Z" '
@@ -4672,6 +4757,7 @@ FROM rendered_and_edge_patches
                         visual_id == "visual-cg-3dintersection-02"
                         and source == "Output"
                     )
+                    translucent_overlay_input = source == "Code" and multi_input_frame
                     fill_opacity = (
                         0.18 if visual_id.startswith("visual-cg-3dalphawrapping-") and source == "Output"
                         else 0.38 if is_3d_boolean_input
@@ -4679,7 +4765,7 @@ FROM rendered_and_edge_patches
                         else 1 if part.get("fill_3d_face", True)
                         else 0
                     ) if part.get("is_3d_face") else (
-                        1
+                        0.6 if translucent_overlay_input else 1
                     ) if dimension_class == "area" else 0
                     stroke_opacity = (
                         0 if edge_segments_3d_ready
@@ -4724,6 +4810,13 @@ FROM rendered_and_edge_patches
                             f' data-postgis-depth="{face_depth:.12g}"'
                             if part.get("is_3d_face") else ""
                         )
+                        face_stroke = (
+                            "none"
+                            if dimension_class == "area"
+                            and generic_2d
+                            and not part.get("is_3d_face")
+                            else face_stroke_color
+                        )
                         projection_dash = (
                             f' stroke-dasharray="{5 / scale:.12g} {4 / scale:.12g}"'
                             if dimension_class == "line"
@@ -4736,7 +4829,7 @@ FROM rendered_and_edge_patches
                         )
                         face_shape = (
                             f'<path class="{dimension_class}"{face_attributes} d="{face_svg}" '
-                            f'stroke="{face_stroke_color}" '
+                            f'stroke="{face_stroke}" '
                             f'fill="{part_color if dimension_class == "area" else fill}" '
                             f'fill-opacity="{fill_opacity}" '
                             f'stroke-opacity="{face_stroke_opacity}" '
@@ -4747,6 +4840,16 @@ FROM rendered_and_edge_patches
                         )
                         if part.get("is_3d_face"):
                             face_shapes_3d.append((face_depth, face_shape))
+                        elif generic_2d and dimension_class == "area":
+                            area_fill_shapes.append(face_shape)
+                            outline_color = self.shade_color(part_color, 0.55)
+                            area_outline_shapes.append(
+                                f'<path class="area-outline" d="{face_svg}" '
+                                f'stroke="{outline_color}" fill="none" '
+                                f'stroke-width="{1.25 / scale:.12g}" '
+                                'fill-rule="evenodd" stroke-linecap="round" '
+                                'stroke-linejoin="round" pointer-events="none"/>'
+                            )
                         else:
                             shapes.append(face_shape)
                     if (
@@ -5049,6 +5152,17 @@ FROM rendered_and_edge_patches
                 legend_styles[geometry_id] = max(
                     set(legend_face_styles), key=legend_face_styles.count
                 )
+            elif generic_2d:
+                # Keep geometry IDs on each paint layer for the manual's
+                # hover interaction, including mixed geometry collections.
+                for contents, groups in (
+                    (area_fill_shapes, area_groups),
+                    (area_outline_shapes, area_outline_groups),
+                    (shapes, line_groups),
+                    (point_shapes, point_groups),
+                ):
+                    if contents:
+                        groups.append(geometry_group("".join(contents)))
             else:
                 group_svg = geometry_group(
                     "".join(shapes) + "".join(hidden_edge_shapes)
@@ -5065,6 +5179,23 @@ FROM rendered_and_edge_patches
                 or str(part.get("dimension")) == "0"
                 for part in parts
             )
+            input_label = str(parts[0].get("label", "")).strip()
+            if (multi_input_frame or shared_frame) and source == "Code":
+                legend_label = input_label
+                if (
+                    not legend_label
+                    or re.fullmatch(r"Code(?:\s+\d+)?", legend_label, re.I)
+                    or code_label_counts.get((frame_id, legend_label), 0) > 1
+                ):
+                    if not multi_input_frame:
+                        legend_label = "Input"
+                    elif source_index < 26:
+                        legend_label = chr(65 + source_index)
+                    else:
+                        legend_label = f"Input {source_index + 1}"
+                legend.append((geometry_id, color, legend_label))
+            elif shared_frame and source == "Output":
+                legend.append((geometry_id, color, input_label or "Output"))
             if has_3d_frames and visual_id.startswith("visual-cg-3d"):
                 label = re.sub(r"\s+", "_", str(parts[0].get("label", "")).strip().lower())
                 if label in {"first_geometry", "input_a", "input_cube"}:
@@ -5137,7 +5268,9 @@ FROM rendered_and_edge_patches
             + (f'<rect width="{svg_width}" height="{svg_height}" fill="#fff"/>\n' if map_style else "")
             + "".join(backgrounds) + "\n" + "".join(frame_labels) + "\n"
             '<g class="plot-grid" aria-hidden="true">' + "".join(grid) + '</g>\n'
-            + "".join(area_groups + three_d_groups + line_groups + point_groups)
+            + "".join(area_groups)
+            + "".join(area_outline_groups)
+            + "".join(three_d_groups + line_groups + point_groups)
             + '\n' + "".join(coordinate_annotations) + "\n"
             + "".join(legend_svg) + '\n</svg>\n'
         )

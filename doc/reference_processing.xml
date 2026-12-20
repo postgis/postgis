@@ -322,13 +322,12 @@ scored AS (
   FROM eroded
   WHERE NOT ST_IsEmpty(eroded_geom)
 )
-SELECT id, erosion_index, erosion_index &gt; 1.1 AS possible_spike
-FROM scored
-ORDER BY id;</programlisting>
-<screen>  id   | erosion_index | possible_spike
--------+---------------+----------------
- plain |         0.900 | f
- spike |         1.147 | t</screen>
+SELECT
+  (SELECT ST_Collect(geom) FROM sample) AS input_sample,
+  (SELECT ST_Collect(eroded_geom) FROM eroded) AS result_eroded,
+  string_agg(format('%s: %s / %s', id, erosion_index, erosion_index &gt; 1.1), '; ' ORDER BY id) AS scores
+FROM scored;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns">plain: 0.900 / f; spike: 1.147 / t</screen>
 
 	                <para>A variable-distance buffer can be approximated by buffering
 	                each vertex of a line by a distance interpolated along the line, building
@@ -2367,14 +2366,15 @@ one face.</para>
     FROM boundaries
     GROUP BY group_id
 )
-SELECT group_id, ST_NumGeometries(ST_Polygonize(ARRAY[geom])) AS faces
-FROM noded
-ORDER BY group_id;</programlisting>
-<screen> group_id | faces
-----------+-------
-        1 |     2
-        2 |     1
-(2 rows)</screen>
+SELECT
+    (SELECT ST_Collect(geom) FROM boundaries) AS input_boundaries,
+    ST_Collect(ST_Polygonize(ARRAY[geom])) AS result_faces,
+    string_agg(
+        group_id || ': ' || ST_NumGeometries(ST_Polygonize(ARRAY[geom])),
+        ', ' ORDER BY group_id
+    ) AS face_counts
+FROM noded;</programlisting>
+<screen role="visual-primary text-primary visual-geometry-columns">1: 2, 2: 1</screen>
 
         <para>Polygonizing two polygon coverages and transferring attributes to the resultants:</para>
 <programlisting>WITH poly_a(id, geom) AS (VALUES
