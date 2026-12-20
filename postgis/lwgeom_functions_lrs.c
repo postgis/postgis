@@ -294,11 +294,25 @@ LWGEOM_line_locate_point(PG_FUNCTION_ARGS)
 
 	gserialized_error_if_srid_mismatch(geom1, geom2, __func__);
 
+	if (gserialized_is_empty(geom1) || gserialized_is_empty(geom2))
+	{
+		PG_FREE_IF_COPY(geom1, 0);
+		PG_FREE_IF_COPY(geom2, 1);
+		PG_RETURN_NULL();
+	}
+
 	lwline = lwgeom_as_lwline(lwgeom_from_gserialized(geom1));
 	lwpoint = lwgeom_as_lwpoint(lwgeom_from_gserialized(geom2));
 
 	pa = lwline->points;
-	lwpoint_getPoint4d_p(lwpoint, &p);
+	if (!lwpoint_getPoint4d_p(lwpoint, &p))
+	{
+		lwline_free(lwline);
+		lwpoint_free(lwpoint);
+		PG_FREE_IF_COPY(geom1, 0);
+		PG_FREE_IF_COPY(geom2, 1);
+		PG_RETURN_NULL();
+	}
 
 	ret = ptarray_locate_point(pa, &p, NULL, &p_proj);
 

@@ -55,3 +55,9 @@ locate_along_empty_mline|MULTIPOINT M EMPTY
 locate_along_empty_line|MULTIPOINT M EMPTY
 locate_between_empty_line|MULTIPOINT M EMPTY
 locate_between_empty_range|MULTILINESTRING M EMPTY
+locate_between_empty_point|MULTIPOINT M EMPTY
+locate_between_empty_mpoint|MULTIPOINT M EMPTY
+locate_between_elev_empty_point|MULTIPOINT Z EMPTY
+locate_between_elev_empty_mpoint|MULTIPOINT Z EMPTY
+line_locate_point_empty_point|t
+line_locate_point_empty_line|t
