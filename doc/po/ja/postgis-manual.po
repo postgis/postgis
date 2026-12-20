@@ -2560,10 +2560,10 @@ msgid ""
 "optionally limiting the operation to the objects intersecting the area "
 "specified by the <varname>bbox</varname> parameter."
 msgstr ""
-"トポロジーの全ての頂点をトポロジーの精度グリッドにスナップするか、<varname>"
-"gridSize</varname> パラメーターで指定したサイズのにグリッドにスナップします。"
-"任意に <varname>bbox</varname> パラメーターで指定した領域とインターセクトする"
-"ものだけを処理することもできます。"
+"トポロジーの全ての頂点をトポロジーの精度グリッドにスナップするか、"
+"<varname>gridSize</varname> パラメーターで指定したサイズのにグリッドにスナッ"
+"プします。任意に <varname>bbox</varname> パラメーターで指定した領域とインター"
+"セクトするものだけを処理することもできます。"
 
 #. Tag: para
 #, no-c-format
@@ -3877,8 +3877,8 @@ msgstr ""
 msgid ""
 "If <varname>apoint</varname> doesn't intersect an edge, returns 0 (zero)."
 msgstr ""
-"<varname>apoint</varname> がエッジとインターセクトしない場合には、0を返します"
-"。"
+"<varname>apoint</varname> がエッジとインターセクトしない場合には、0を返しま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -3935,8 +3935,8 @@ msgid ""
 "The function will effectively look for a face intersecting a circle having "
 "the point as center and the tolerance as radius."
 msgstr ""
-"この関数は、ポイントを中心に持ち半径が許容値となる円とインターセクトする"
-"フェイスを効率的に探します。"
+"この関数は、ポイントを中心に持ち半径が許容値となる円とインターセクトするフェ"
+"イスを効率的に探します。"
 
 #. Tag: para
 #, no-c-format
@@ -3951,7 +3951,8 @@ msgstr ""
 #, no-c-format
 msgid ""
 "If more than one face intersect the query location an exception is thrown."
-msgstr "1以上のフェイスがクエリー位置とインターセクトする場合には例外が投げられます。"
+msgstr ""
+"1以上のフェイスがクエリー位置とインターセクトする場合には例外が投げられます。"
 
 #. Tag: para
 #, no-c-format
@@ -4026,8 +4027,8 @@ msgstr ""
 msgid ""
 "If <varname>apoint</varname> doesn't intersect a node, returns 0 (zero)."
 msgstr ""
-"<varname>apoint</varname> がノードとインターセクトしない場合には、0を返します"
-"。"
+"<varname>apoint</varname> がノードとインターセクトしない場合には、0を返しま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -4496,8 +4497,8 @@ msgid ""
 "This query errors because the edge intersects an existing edge away from the "
 "endpoints."
 msgstr ""
-"このクエリーはエッジが既存のエッジと終端以外の場所でインターセクトするため"
-"エラーになります。"
+"このクエリーはエッジが既存のエッジと終端以外の場所でインターセクトするためエ"
+"ラーになります。"
 
 #. Tag: para
 #, no-c-format
@@ -9708,8 +9709,8 @@ msgstr ""
 msgid ""
 "Tests if a geometry has no points of self-intersection or self-tangency."
 msgstr ""
-"ジオメトリーが自己インターセクションまたは自己接触となるポイントが無いかを"
-"テストします。"
+"ジオメトリーが自己インターセクションまたは自己接触となるポイントが無いかをテ"
+"ストします。"
 
 #. Tag: para
 #, no-c-format
@@ -9766,7 +9767,8 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The optional <varname>boundaryNodeRule</varname> values are:"
-msgstr "任意パラメーター <varname>boundaryNodeRule</varname> の値は次の通りです:"
+msgstr ""
+"任意パラメーター <varname>boundaryNodeRule</varname> の値は次の通りです:"
 
 #. Tag: para
 #, no-c-format
@@ -12156,10 +12158,10 @@ msgid ""
 "cluster, and does not intersect any geometry in other clusters."
 msgstr ""
 "入力ジオメトリーから接続されたものをクラスタとし、クラスタ間は接続されていな"
-"いように分割して GEOMETRYCOLLECTION の配列を返す集約関数です。クラスタ内の個"
-"々のジオメトリーは同一クラスタ内の他のジオメトリーの少なくとも一つと"
-"インターセクトし、他のクラスタ内のいずれのジオメトリーともインターセクトしま"
-"せん。"
+"いように分割して GEOMETRYCOLLECTION の配列を返す集約関数です。クラスタ内の"
+"個々のジオメトリーは同一クラスタ内の他のジオメトリーの少なくとも一つとイン"
+"ターセクトし、他のクラスタ内のいずれのジオメトリーともインターセクトしませ"
+"ん。"
 
 #. Tag: para
 #, no-c-format
@@ -13954,8 +13956,8 @@ msgid ""
 "<emphasis role=\"bold\">Non-overlapping</emphasis> - polygons do not overlap "
 "(their interiors do not intersect)"
 msgstr ""
-"<emphasis role=\"bold\">オーバラップなし</emphasis> - ポリゴン同士が"
-"オーバラップしない (ポリゴンの内部でインターセクトしない)"
+"<emphasis role=\"bold\">オーバラップなし</emphasis> - ポリゴン同士がオーバ"
+"ラップしない (ポリゴンの内部でインターセクトしない)"
 
 #. Tag: para
 #, no-c-format
@@ -14238,9 +14240,9 @@ msgid ""
 "appeared to be shared). Use <xref linkend=\"ST_CoverageInvalidEdges\"/> to "
 "determine if a coverage is valid."
 msgstr ""
-"入力が妥当なカバレッジでない場合には、出力に予期しない何か (境界の"
-"インターセクト、共有されているように見えるのに分かれている境界) が出現する可"
-"能性があります。カバレッジが妥当かどうかを判断するには <xref "
+"入力が妥当なカバレッジでない場合には、出力に予期しない何か (境界のインターセ"
+"クト、共有されているように見えるのに分かれている境界) が出現する可能性があり"
+"ます。カバレッジが妥当かどうかを判断するには <xref "
 "linkend=\"ST_CoverageInvalidEdges\"/> を使います。"
 
 #. Tag: para
@@ -16256,9 +16258,9 @@ msgid ""
 "operations by eliminating nearly-coincident edges (which cause problems "
 "during noding and intersection calculation)."
 msgstr ""
-"一つのジオメトリーからもう一つへの変換によって、近傍エッジ (ノード生成と"
-"インターセクション計算で問題を引き起こします) を除くことになり、オーバレイ演"
-"算のロバスト性が改善されます。"
+"一つのジオメトリーからもう一つへの変換によって、近傍エッジ (ノード生成とイン"
+"ターセクション計算で問題を引き起こします) を除くことになり、オーバレイ演算の"
+"ロバスト性が改善されます。"
 
 #. Tag: para
 #, no-c-format
@@ -19583,7 +19585,8 @@ msgstr ""
 msgid ""
 "This will change the srid of the roads table to 4326 from whatever it was "
 "before:"
-msgstr "これにより道路テーブルの SRID は、変更前の値に関わらず 4326に変更されます:"
+msgstr ""
+"これにより道路テーブルの SRID は、変更前の値に関わらず 4326に変更されます:"
 
 #. Tag: para
 #, no-c-format
@@ -20473,10 +20476,10 @@ msgid ""
 "selects the parcel that is most similar to the building."
 msgstr ""
 "<emphasis role=\"bold\">例:</emphasis> 個々の建物について、最もよく表現する区"
-"画を見つけます。最初に建物ジオメトリーとインターセクトする区画を求めます"
-"。<code>DISTINCT ON</code> で、個々の建物が一回ずつしかリストに挙がらないこと"
-"が保障されます。<code>ORDER BY .. ST_HausdorffDistance</code> で、最も建物に"
-"近い区画を選択します。"
+"画を見つけます。最初に建物ジオメトリーとインターセクトする区画を求めます。"
+"<code>DISTINCT ON</code> で、個々の建物が一回ずつしかリストに挙がらないことが"
+"保障されます。<code>ORDER BY .. ST_HausdorffDistance</code> で、最も建物に近"
+"い区画を選択します。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -21299,8 +21302,8 @@ msgid ""
 "Returns <varname>TRUE</varname> if A's 2D bounding box intersects B's 2D "
 "bounding box."
 msgstr ""
-"A の 2次元バウンディングボックスが B の 2次元バウンディングボックスと"
-"インターセクトする場合に <varname>TRUE</varname> を返します。"
+"A の 2次元バウンディングボックスが B の 2次元バウンディングボックスとインター"
+"セクトする場合に <varname>TRUE</varname> を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -21361,10 +21364,10 @@ msgid ""
 msgstr ""
 "<varname>&amp;&amp;</varname> 演算子は、ジオメトリー A のキャッシュされた 2次"
 "元バウンディングボックスが、2次元バウンディングボックス B とインターセクトす"
-"る場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数による"
-"バウンディングボックスを使います。B が倍精度浮動小数点数を使う box2d である場"
-"合には、単精度浮動小数点数によるバウンディングボックス (BOX2DF) に変換される"
-"ことになります。"
+"る場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数によるバウン"
+"ディングボックスを使います。B が倍精度浮動小数点数を使う box2d である場合に"
+"は、単精度浮動小数点数によるバウンディングボックス (BOX2DF) に変換されること"
+"になります。"
 
 #. Tag: para
 #, no-c-format
@@ -21406,8 +21409,8 @@ msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
 "(BOX2DF) intersects a geometry's (cached) 2D bounding box."
 msgstr ""
-"単精度浮動小数点数による 2次元バウンディングボックスがジオメトリーの "
-"(キャッシュされている) 2次元バウンディングボックスとインターセクトする場合に "
+"単精度浮動小数点数による 2次元バウンディングボックスがジオメトリーの (キャッ"
+"シュされている) 2次元バウンディングボックスとインターセクトする場合に "
 "<varname>TRUE</varname> を返します。"
 
 #. Tag: para
@@ -21419,12 +21422,12 @@ msgid ""
 "box2d, it will be internally converted to a float precision 2D bounding box "
 "(BOX2DF)"
 msgstr ""
-"<varname>&amp;&amp;</varname> 演算子は、2次元バウンディングボックス A が、"
-"ジオメトリー B のキャッシュされた 2次元バウンディングボックスとインターセクト"
-"する場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数による"
-"バウンディングボックスを使います。A が倍精度浮動小数点数を使う box2d である場"
-"合には、単精度浮動小数点数によるバウンディングボックス (BOX2DF) に変換される"
-"ことになります。"
+"<varname>&amp;&amp;</varname> 演算子は、2次元バウンディングボックス A が、ジ"
+"オメトリー B のキャッシュされた 2次元バウンディングボックスとインターセクトす"
+"る場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数によるバウン"
+"ディングボックスを使います。A が倍精度浮動小数点数を使う box2d である場合に"
+"は、単精度浮動小数点数によるバウンディングボックス (BOX2DF) に変換されること"
+"になります。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -21483,8 +21486,8 @@ msgid ""
 "Returns <varname>TRUE</varname> if A's n-D bounding box intersects B's n-D "
 "bounding box."
 msgstr ""
-"A の n 次元バウンディングボックスが B の n 次元バウンディングボックスと"
-"インターセクトする場合に <varname>TRUE</varname> を返します。"
+"A の n 次元バウンディングボックスが B の n 次元バウンディングボックスとイン"
+"ターセクトする場合に <varname>TRUE</varname> を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -21493,9 +21496,9 @@ msgid ""
 "varname> if the n-D bounding box of geometry A intersects the n-D bounding "
 "box of geometry B."
 msgstr ""
-"<varname>&amp;&amp;&amp;</varname> 演算子は、A の n 次元"
-"バウンディングボックスが B の n 次元バウンディングボックスとインターセクトす"
-"る場合に <varname>TRUE</varname> を返します。"
+"<varname>&amp;&amp;&amp;</varname> 演算子は、A の n 次元バウンディングボック"
+"スが B の n 次元バウンディングボックスとインターセクトする場合に "
+"<varname>TRUE</varname> を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -21527,11 +21530,11 @@ msgid ""
 "bounding box (GIDX)"
 msgstr ""
 "<varname>&amp;&amp;&amp;</varname> 演算子は、ジオメトリー A のキャッシュされ"
-"た n 次元バウンディングボックスが、n 次元バウンディングボックス B と"
-"インターセクトする場合に、<varname>TRUE</varname> を返します。単精度浮動小数"
-"点数によるバウンディングボックスを使います。B が倍精度浮動小数点数を使う "
-"box3d である場合には、単精度浮動小数点数による 3次元バウンディングボックス "
-"(GIDX) に変換されることになります。"
+"た n 次元バウンディングボックスが、n 次元バウンディングボックス B とインター"
+"セクトする場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数によ"
+"るバウンディングボックスを使います。B が倍精度浮動小数点数を使う box3d である"
+"場合には、単精度浮動小数点数による 3次元バウンディングボックス (GIDX) に変換"
+"されることになります。"
 
 #. Tag: para
 #, no-c-format
@@ -21558,11 +21561,11 @@ msgid ""
 "bounding box (GIDX)"
 msgstr ""
 "<varname>&amp;&amp;&amp;</varname> 演算子は、n 次元バウンディングボックス A "
-"が、ジオメトリー B のキャッシュされた n 次元バウンディングボックスと"
-"インターセクトする場合に、<varname>TRUE</varname> を返します。単精度浮動小数"
-"点数によるバウンディングボックスを使います。A が倍精度浮動小数点数を使う "
-"box3d である場合には、単精度浮動小数点数による 3次元バウンディングボックス "
-"(GIDX) に変換されることになります。"
+"が、ジオメトリー B のキャッシュされた n 次元バウンディングボックスとインター"
+"セクトする場合に、<varname>TRUE</varname> を返します。単精度浮動小数点数によ"
+"るバウンディングボックスを使います。A が倍精度浮動小数点数を使う box3d である"
+"場合には、単精度浮動小数点数による 3次元バウンディングボックス (GIDX) に変換"
+"されることになります。"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -21570,8 +21573,8 @@ msgid ""
 "Returns <varname>TRUE</varname> if two n-D float precision bounding boxes "
 "(GIDX) intersect each other."
 msgstr ""
-"二つの単精度浮動小数点数による n 次元バウンディングボックス (GIDX) が相互に"
-"インターセクトする場合に <varname>TRUE</varname> を返します。"
+"二つの単精度浮動小数点数による n 次元バウンディングボックス (GIDX) が相互にイ"
+"ンターセクトする場合に <varname>TRUE</varname> を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -21584,8 +21587,8 @@ msgstr ""
 "<varname>&amp;&amp;&amp;</varname> 演算子は、n 次元バウンディングボックス A "
 "と B が相互にインターセクトする場合に、<varname>TRUE</varname> を返します。単"
 "精度浮動小数点数によるバウンディングボックスを使います。A または B が倍精度浮"
-"動小数点数を使う box3d である場合には、単精度浮動小数点数による 3次元"
-"バウンディングボックス (GIDX) に変換されることになります。"
+"動小数点数を使う box3d である場合には、単精度浮動小数点数による 3次元バウン"
+"ディングボックス (GIDX) に変換されることになります。"
 
 #. Tag: para
 #, no-c-format
@@ -24655,8 +24658,8 @@ msgid ""
 msgstr ""
 "2次元ボックスでジオメトリーを切り抜きます。高速ですが不正な方法になることもあ"
 "ります。トポロジー的に不正な入力ジオメトリーでは例外が投げられ結果を返しませ"
-"ん。出力ジオメトリーの妥当性は保証されません (ポリゴンで自己"
-"インターセクションが発生するかも知れません)。"
+"ん。出力ジオメトリーの妥当性は保証されません (ポリゴンで自己インターセクショ"
+"ンが発生するかも知れません)。"
 
 #. Tag: para
 #, no-c-format
@@ -24679,8 +24682,8 @@ msgid ""
 "Computes a geometry representing the part of geometry A that does not "
 "intersect geometry B."
 msgstr ""
-"ジオメトリー B とインターセクトしていないジオメトリー A の一部を表現する"
-"ジオメトリーを計算します。"
+"ジオメトリー B とインターセクトしていないジオメトリー A の一部を表現するジオ"
+"メトリーを計算します。"
 
 #. Tag: para
 #, no-c-format
@@ -24690,10 +24693,10 @@ msgid ""
 "code>. If A is completely contained in B then an empty atomic geometry of "
 "appropriate type is returned."
 msgstr ""
-"ジオメトリー B とインターセクトしていないジオメトリー A の一部を表現する"
-"ジオメトリーを計算します。これは <code>A - ST_Intersection(A,B)</code> と同じ"
-"です。A が完全に B に包含されている場合には、適切なタイプの空のジオメトリーが"
-"返されます。"
+"ジオメトリー B とインターセクトしていないジオメトリー A の一部を表現するジオ"
+"メトリーを計算します。これは <code>A - ST_Intersection(A,B)</code> と同じで"
+"す。A が完全に B に包含されている場合には、適切なタイプの空のジオメトリーが返"
+"されます。"
 
 #. Tag: para
 #, no-c-format
@@ -24781,8 +24784,8 @@ msgid ""
 "If the geometries have no points in common (i.e. are disjoint) then an empty "
 "atomic geometry of appropriate type is returned."
 msgstr ""
-"ジオメトリーが共通するポイントを持っていない (つまり接続していない) 場合には"
-"、適切なタイプの空のジオメトリーが返されます。"
+"ジオメトリーが共通するポイントを持っていない (つまり接続していない) 場合に"
+"は、適切なタイプの空のジオメトリーが返されます。"
 
 #. Tag: para
 #, no-c-format
@@ -24832,9 +24835,9 @@ msgstr ""
 "&geography_transform; 最初に二つのジオグラフィ値のバウンディングボックスに適"
 "合する最適な SRID を決定します (二つのジオグラフィ値が UTM ゾーンの半分以内だ"
 "けど同じ UTM ゾーンでない場合はどちらか一つを選びます) (UTM またはランベルト"
-"正積方位図法の北極又は南極を優先し、最悪の場合にメルカトルに後退します)。次に"
-"、最適な平面空間参照系でインターセクトする領域を計算して、WGS84ジオグラフィに"
-"再変換します。"
+"正積方位図法の北極又は南極を優先し、最悪の場合にメルカトルに後退します)。次"
+"に、最適な平面空間参照系でインターセクトする領域を計算して、WGS84ジオグラフィ"
+"に再変換します。"
 
 #. Tag: para
 #, no-c-format
@@ -24891,10 +24894,10 @@ msgid ""
 msgstr ""
 "国別に全てのライン (trains) を切り抜きます。 国のジオメトリーは POLYGON また"
 "は MULTIPOLYGON であると仮定します。ご注意: ポイントだけを共有する trails は"
-"気にしないので、LINESTRING または MULTILINESTRING の結果となる"
-"インターセクションだけを保持しています。ジオメトリーコレクションを個々の"
-"マルチ系ジオメトリーの要素に分解するためにダンプが必要です。下の例は非常に汎"
-"用的で、WHERE 節を変更するだけでポリゴンでも動作します。"
+"気にしないので、LINESTRING または MULTILINESTRING の結果となるインターセク"
+"ションだけを保持しています。ジオメトリーコレクションを個々のマルチ系ジオメト"
+"リーの要素に分解するためにダンプが必要です。下の例は非常に汎用的で、WHERE 節"
+"を変更するだけでポリゴンでも動作します。"
 
 #. Tag: para
 #, no-c-format
@@ -25276,8 +25279,8 @@ msgid ""
 "Computes a geometry representing the portions of geometries A and B that do "
 "not intersect."
 msgstr ""
-"ジオメトリー A とジオメトリー B がインターセクトしていない部分を表現する"
-"ジオメトリーを返します。"
+"ジオメトリー A とジオメトリー B がインターセクトしていない部分を表現するジオ"
+"メトリーを返します。"
 
 #. Tag: para
 #, no-c-format
@@ -25287,10 +25290,10 @@ msgid ""
 "ST_Intersection(A,B)</code>. It is called a symmetric difference because "
 "<code>ST_SymDifference(A,B) = ST_SymDifference(B,A)</code>."
 msgstr ""
-"ジオメトリー A とジオメトリー B がインターセクトしていない部分を表現する"
-"ジオメトリーを返します。この関数は、<code>ST_Union(A,B) - ST_Intersection"
-"(A,B)</code> と同じです。SymDifference (対象差) と呼ばれるのは <code>ST_Union"
-"(A,B) - ST_Intersection(A,B)</code> だからです。"
+"ジオメトリー A とジオメトリー B がインターセクトしていない部分を表現するジオ"
+"メトリーを返します。この関数は、<code>ST_Union(A,B) - ST_Intersection(A,B)</"
+"code> と同じです。SymDifference (対象差) と呼ばれるのは <code>ST_Union(A,B) "
+"- ST_Intersection(A,B)</code> だからです。"
 
 #. Tag: para
 #, no-c-format
@@ -26325,9 +26328,9 @@ msgid ""
 msgstr ""
 "凹包は (通常は) 入力ジオメトリーを包含する凹ジオメトリーで、凹ジオメトリーの"
 "頂点は入力頂点の部分集合です。一般的に凹包はポリゴンです。二つ以上の同一線上"
-"の点の凹包は 2点のラインストリングです。一つ以上の同一点の凹包はポイントです"
-"。 <varname>param_allow_holes</varname> 引数に TRUE を与えない限りポリゴンは"
-"穴を持ちません。"
+"の点の凹包は 2点のラインストリングです。一つ以上の同一点の凹包はポイントで"
+"す。 <varname>param_allow_holes</varname> 引数に TRUE を与えない限りポリゴン"
+"は穴を持ちません。"
 
 #. Tag: para
 #, no-c-format
@@ -27679,7 +27682,8 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Simplifying a set of lines. Lines may intersect after simplification."
-msgstr "ラインの集合の簡略化。ラインは簡略化後のインターセクトする場合があります。"
+msgstr ""
+"ラインの集合の簡略化。ラインは簡略化後のインターセクトする場合があります。"
 
 #. Tag: para
 #, no-c-format
@@ -27739,8 +27743,8 @@ msgid ""
 msgstr ""
 "この関数は、どの種類のジオメトリー (GEOMETRYCOLLECTION も含む) を引数にとって"
 "も呼ぶことができますが、ラインとポリゴン要素だけを簡略化します。結果はリング"
-"の数は同じで、入力が相互にインターセクトしていないなら結果も相互に"
-"インターセクトしません。線ジオメトリーの端点は保持されます。"
+"の数は同じで、入力が相互にインターセクトしていないなら結果も相互にインターセ"
+"クトしません。線ジオメトリーの端点は保持されます。"
 
 #. Tag: para
 #, no-c-format
@@ -28133,11 +28137,11 @@ msgid ""
 "has zero area."
 msgstr ""
 "与えられたジオメトリーの頂点から 2次元 <link xlink:href=\"https://"
-"ja.wikipedia.org/wiki/%E3%83%9C%E3%83%AD%E3%83%8E%E3%82%A4%E5%9B%B3\">"
-"ボロノイ図</link> を生成し、ボロノイ図のサイト間の境界を MULTILIESTRING で返"
-"します。入力ジオメトリーが NULL の場合には NULL を返します。入力ジオメトリー"
-"の頂点が一つの場合には空ジオメトリーを返します。<varname>extend_to</varname> "
-"で作られるエンベロープの面積が 0の場合には空ジオメトリーを返します。"
+"ja.wikipedia.org/wiki/%E3%83%9C%E3%83%AD%E3%83%8E%E3%82%A4%E5%9B%B3\">ボロノ"
+"イ図</link> を生成し、ボロノイ図のサイト間の境界を MULTILIESTRING で返しま"
+"す。入力ジオメトリーが NULL の場合には NULL を返します。入力ジオメトリーの頂"
+"点が一つの場合には空ジオメトリーを返します。<varname>extend_to</varname> で作"
+"られるエンベロープの面積が 0の場合には空ジオメトリーを返します。"
 
 #. Tag: para
 #, no-c-format
@@ -28693,19 +28697,22 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "<varname>blocksize</varname> sets both X and Y blocksize"
-msgstr "<varname>blocksize</varname> ブロックの X と Y 両方のサイズを指定します。"
+msgstr ""
+"<varname>blocksize</varname> ブロックの X と Y 両方のサイズを指定します。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "<varname>blocksize_x</varname> sets X tile (width in pixels of each tile)"
-msgstr "<varname>blocksize_x</varname> X タイル (タイル毎のピクセル幅) を設定します。"
+msgstr ""
+"<varname>blocksize_x</varname> X タイル (タイル毎のピクセル幅) を設定します。"
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "<varname>blocksize_y</varname> sets Y tile (height in pixels of each tile)"
-msgstr "<varname>blocksize_y</varname> Y タイル (タイル毎のピクセル幅) を設定します。"
+msgstr ""
+"<varname>blocksize_y</varname> Y タイル (タイル毎のピクセル幅) を設定します。"
 
 #. Tag: para
 #, no-c-format
@@ -31169,13 +31176,13 @@ msgid ""
 "intersect and return value. If <varname>exclude_nodata_value</varname> is "
 "not passed in then reads it from metadata of raster."
 msgstr ""
-"指定したバンドにおける columnx, rowy で指定したピクセルまたは指定した"
-"ジオメトリーポイントに対応するピクセルの値を返します。 バンド番号は 1始まりで"
-"、指定しない場合には、1番と仮定します。<varname>exclude_nodata_value</"
-"varname> が FALSE に設定された場合には、<varname>NODATA</varname> ピクセルを"
-"含む全てのピクセルがインターセクトするかが考慮され、値を返します。<varname>"
-"exclude_nodata_value</varname> を渡さない場合には、ラスターのメタデータから読"
-"みます。"
+"指定したバンドにおける columnx, rowy で指定したピクセルまたは指定したジオメト"
+"リーポイントに対応するピクセルの値を返します。 バンド番号は 1始まりで、指定し"
+"ない場合には、1番と仮定します。<varname>exclude_nodata_value</varname> が "
+"FALSE に設定された場合には、<varname>NODATA</varname> ピクセルを含む全てのピ"
+"クセルがインターセクトするかが考慮され、値を返します。"
+"<varname>exclude_nodata_value</varname> を渡さない場合には、ラスターのメタ"
+"データから読みます。"
 
 #. Tag: para
 #, no-c-format
@@ -31349,10 +31356,10 @@ msgid ""
 "intersect and return value. If <varname>exclude_nodata_value</varname> is "
 "not passed in then reads it from metadata of raster."
 msgstr ""
-"バンド番号は 1始まりで、<varname>bandnum</varname> が指定されていない場合には"
-"、1番と仮定します。<varname>exclude_nodata_value</varname> が FALSE に設定さ"
-"れた場合には、<varname>NODATA</varname> ピクセルを含む全てのピクセルが"
-"インターセクトするかが考慮され、値を返します。<varname>exclude_nodata_value</"
+"バンド番号は 1始まりで、<varname>bandnum</varname> が指定されていない場合に"
+"は、1番と仮定します。<varname>exclude_nodata_value</varname> が FALSE に設定"
+"された場合には、<varname>NODATA</varname> ピクセルを含む全てのピクセルがイン"
+"ターセクトするかが考慮され、値を返します。<varname>exclude_nodata_value</"
 "varname> を渡さない場合には、ラスターのメタデータから読みます。"
 
 #. Tag: para
@@ -31524,11 +31531,10 @@ msgid ""
 "a given columnx, rowy pixel or the pixels that intersect a particular "
 "geometry. Band numbers start at 1 and assumed to be 1 if not specified."
 msgstr ""
-"与えられたバンドの columnX, columnY か、ラスターと同じ空間参照系の"
-"ジオメトリーポイントで指定されたピクセルの値または指定したジオメトリーと"
-"インターセクトするピクセル群の値を設定することから得られる、変更された"
-"ラスターを返します。バンド番号は 1始まりで、指定しない場合には、1番と仮定しま"
-"す。"
+"与えられたバンドの columnX, columnY か、ラスターと同じ空間参照系のジオメト"
+"リーポイントで指定されたピクセルの値または指定したジオメトリーとインターセク"
+"トするピクセル群の値を設定することから得られる、変更されたラスターを返しま"
+"す。バンド番号は 1始まりで、指定しない場合には、1番と仮定します。"
 
 #. Tag: para
 #, no-c-format
@@ -33873,12 +33879,12 @@ msgid ""
 "varname>. If <varname>touched</varname> is set to true, then all pixels in "
 "the <varname>rast</varname> that intersect the geometry are selected."
 msgstr ""
-"<varname>crop</varname> が指定されていない場合には、TRUE として扱われ、出力"
-"ラスターは <varname>geom</varname> と <varname>rast</varname> の範囲の共有領"
-"域で切り取ります。<varname>crop</varname> が FALSE に指定されている場合には、"
-"新しいラスターは <varname>rast</varname> と同じ範囲になります。<varname>"
-"touched</varname> が TRUE に指定されている場合には、ジオメトリーと"
-"インターセクトする <varname>rast</varname> 内の全てのピクセルが選択されます。"
+"<varname>crop</varname> が指定されていない場合には、TRUE として扱われ、出力ラ"
+"スターは <varname>geom</varname> と <varname>rast</varname> の範囲の共有領域"
+"で切り取ります。<varname>crop</varname> が FALSE に指定されている場合には、新"
+"しいラスターは <varname>rast</varname> と同じ範囲になります。"
+"<varname>touched</varname> が TRUE に指定されている場合には、ジオメトリーとイ"
+"ンターセクトする <varname>rast</varname> 内の全てのピクセルが選択されます。"
 
 #. Tag: para
 #, no-c-format
@@ -34234,9 +34240,9 @@ msgid ""
 "representing the shared portion of two rasters or the geometrical "
 "intersection of a vectorization of the raster and a geometry.</refpurpose>"
 msgstr ""
-"<refpurpose>二つのラスターの共有部分またはベクター化したラスターと"
-"ジオメトリーとのインターセクトした部分を表現する、ラスターまたはジオメトリー"
-"とピクセル値の組の集合を返します。</refpurpose>"
+"<refpurpose>二つのラスターの共有部分またはベクター化したラスターとジオメト"
+"リーとのインターセクトした部分を表現する、ラスターまたはジオメトリーとピクセ"
+"ル値の組の集合を返します。</refpurpose>"
 
 #. Tag: para
 #, no-c-format
@@ -34304,9 +34310,9 @@ msgstr ""
 "結果ラスターの範囲は、二つのラスターの範囲についてインターセクトしている部分"
 "です。結果ラスターは、<varname>returnband</varname> 引数として渡されたものに"
 "あわせられた'BAND1','BAND2','BOTH'バンドを含みます。どのバンドでも NODATA 値"
-"の領域は、結果ラスターの全てのバンドの NODATA 値領域に現れます。言い換えると"
-"、あらゆる NODATA 値ピクセルとインターセクトしているピクセルは、結果ラスター"
-"では NODATA 値ピクセルになります。"
+"の領域は、結果ラスターの全てのバンドの NODATA 値領域に現れます。言い換える"
+"と、あらゆる NODATA 値ピクセルとインターセクトしているピクセルは、結果ラス"
+"ターでは NODATA 値ピクセルになります。"
 
 #. Tag: para
 #, no-c-format
@@ -34326,12 +34332,12 @@ msgstr ""
 "の結果ラスターは、NODATA 値を持たなければなりません。結果ラスターのどのバンド"
 "にも、一つか二つの NODATA 値を持つ <varname>nodataval[]</varname> 配列を与え"
 "ることで NODATA 値を定義したり置き換えたりできます。この配列は、引数で与え"
-"た'BAND1','BAND2','BOTH'バンドに依存します。 配列の一つ目の値は、一つ目の"
-"バンドの NODATA 値を入れ替えるものです。二つ目の値は二つ目のバンドの NODATA "
-"値を入れ替えるものです。入力バンドの一つが NODATA 値を持っておらず、かつ配列"
-"を渡さなかった場合には、ST_MinPossibleValue 関数を使って NODATA 値が選ばれま"
-"す。NODATA 値の配列を受け付ける形式の全てが、単一値を受け付けます。単一値は結"
-"果ラスターのそれぞれのバンドに適用されます。"
+"た'BAND1','BAND2','BOTH'バンドに依存します。 配列の一つ目の値は、一つ目のバン"
+"ドの NODATA 値を入れ替えるものです。二つ目の値は二つ目のバンドの NODATA 値を"
+"入れ替えるものです。入力バンドの一つが NODATA 値を持っておらず、かつ配列を渡"
+"さなかった場合には、ST_MinPossibleValue 関数を使って NODATA 値が選ばれます。"
+"NODATA 値の配列を受け付ける形式の全てが、単一値を受け付けます。単一値は結果ラ"
+"スターのそれぞれのバンドに適用されます。"
 
 #. Tag: para
 #, no-c-format
@@ -34529,10 +34535,10 @@ msgid ""
 "the pixel value of that value in the neighborhood position."
 msgstr ""
 "N 次元の数値配列 (行列) で、地図代数コールバック関数に渡すセルを決めるための"
-"フィルターに使われます。0は近隣セル値を NODATA として扱うべきであることを示し"
-"、1はデータとして扱うべきであることをそれぞれ意味します。weight が TRUE に指"
-"定されいる場合には、この配列の値は、近隣セルのピクセル値に対して掛け算を行う"
-"ための数になります。"
+"フィルターに使われます。0は近隣セル値を NODATA として扱うべきであることを示"
+"し、1はデータとして扱うべきであることをそれぞれ意味します。weight が TRUE に"
+"指定されいる場合には、この配列の値は、近隣セルのピクセル値に対して掛け算を行"
+"うための数になります。"
 
 #. Tag: para
 #, no-c-format
@@ -34870,8 +34876,8 @@ msgid ""
 "<varname>INTERSECTION</varname> - The extent of the new raster is the "
 "intersection of the two rasters. This is the default."
 msgstr ""
-"<varname>INTERSECTION</varname> - 新しいラスターの範囲は二つのラスターの"
-"インターセクトした領域です。これがデフォルトです。"
+"<varname>INTERSECTION</varname> - 新しいラスターの範囲は二つのラスターのイン"
+"ターセクトした領域です。これがデフォルトです。"
 
 #. Tag: para
 #, no-c-format
@@ -37280,9 +37286,9 @@ msgid ""
 "if the bounding box of raster/geometr A intersects the bounding box of "
 "raster/geometr B."
 msgstr ""
-"<varname>&amp;&amp;</varname> 演算子は、A のバウンディングボックスが B の"
-"バウンディングボックスにインターセクトする場合に <varname>TRUE</varname> を返"
-"します。"
+"<varname>&amp;&amp;</varname> 演算子は、A のバウンディングボックスが B のバウ"
+"ンディングボックスにインターセクトする場合に <varname>TRUE</varname> を返しま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -37534,8 +37540,8 @@ msgid ""
 "Return true if rastB intersects the interior of rastA but not the boundary "
 "or exterior of rastA."
 msgstr ""
-"rastB が rastA の内部でインターセクトし、かつ rastA の境界とも外部とも"
-"インターセクトしない場合に TRUE を返します。"
+"rastB が rastA の内部でインターセクトし、かつ rastA の境界とも外部ともイン"
+"ターセクトしない場合に TRUE を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -37546,11 +37552,11 @@ msgid ""
 "in the test. If the band number is provided, only those pixels with value "
 "(not NODATA) are considered in the test."
 msgstr ""
-"rastB が rastA の内部でインターセクトし、かつ rastA の境界とも外部とも"
-"インターセクトしない場合には、rastA は rastB に対して ContainsProperly (確実"
-"に包含している) です。バンド番号が指定されていないか NULL に指定されている場"
-"合には、ラスターの凸包のみを考慮してテストします。バンド番号が指定されている"
-"場合には、値を持つ (NODATA でない) ピクセルについてテストします。"
+"rastB が rastA の内部でインターセクトし、かつ rastA の境界とも外部ともイン"
+"ターセクトしない場合には、rastA は rastB に対して ContainsProperly (確実に包"
+"含している) です。バンド番号が指定されていないか NULL に指定されている場合に"
+"は、ラスターの凸包のみを考慮してテストします。バンド番号が指定されている場合"
+"には、値を持つ (NODATA でない) ピクセルについてテストします。"
 
 #. Tag: para
 #, no-c-format
@@ -37705,14 +37711,15 @@ msgid ""
 "with value (not NODATA) are considered in the test."
 msgstr ""
 "rastA が rastB とインターセクトする場合に TRUE を返します。バンド番号が指定さ"
-"れていないか NULL に指定されている場合には、ラスターの凸包のみを考慮して"
-"テストします。バンド番号が指定されている場合には、値を持つ (NODATA でない) "
-"ピクセルについてテストします。"
+"れていないか NULL に指定されている場合には、ラスターの凸包のみを考慮してテス"
+"トします。バンド番号が指定されている場合には、値を持つ (NODATA でない) ピクセ"
+"ルについてテストします。"
 
 #. Tag: para
 #, no-c-format
 msgid "Enhanced: 2.0.0 support raster/raster intersects was introduced."
-msgstr "Enhanced: 2.0.0 ラスター/ラスターのインターセクト対応が導入されました。"
+msgstr ""
+"Enhanced: 2.0.0 ラスター/ラスターのインターセクト対応が導入されました。"
 
 #. Tag: para
 #, no-c-format
@@ -37751,11 +37758,11 @@ msgid ""
 "the raster is considered in the test. If the band number is provided, only "
 "those pixels with value (not NODATA) are considered in the test."
 msgstr ""
-"rastA が rastB をオーバラップする場合に TRUE を返します。rastA と rastB が"
-"インターセクトして、かつ一方がもう一方に完全には包含されない場合にはいう意味"
-"です。バンド番号が指定されていないか NULL に指定されている場合には、ラスター"
-"の凸包のみを考慮してテストします。バンド番号が指定されている場合には、値を持"
-"つ (NODATA でない) ピクセルについてテストします。"
+"rastA が rastB をオーバラップする場合に TRUE を返します。rastA と rastB がイ"
+"ンターセクトして、かつ一方がもう一方に完全には包含されない場合にはいう意味で"
+"す。バンド番号が指定されていないか NULL に指定されている場合には、ラスターの"
+"凸包のみを考慮してテストします。バンド番号が指定されている場合には、値を持つ "
+"(NODATA でない) ピクセルについてテストします。"
 
 #. Tag: para
 #, no-c-format
@@ -37793,9 +37800,9 @@ msgid ""
 msgstr ""
 "rastA が rastB に接触する場合に TRUE を返します。rastA と rastB が少なくとも"
 "一つの共通の点を持ち、かつ二つのラスターの内部同士がインターセクトしないとい"
-"う意味です。バンド番号が指定されていないか NULL に指定されている場合には、"
-"ラスターの凸包のみを考慮してテストします。バンド番号が指定されている場合には"
-"、値を持つ (NODATA でない) ピクセルについてテストします。"
+"う意味です。バンド番号が指定されていないか NULL に指定されている場合には、ラ"
+"スターの凸包のみを考慮してテストします。バンド番号が指定されている場合には、"
+"値を持つ (NODATA でない) ピクセルについてテストします。"
 
 #. Tag: para
 #, no-c-format
@@ -38310,9 +38317,9 @@ msgid ""
 "Tests if two geometries spatially intersect in 3D - only for points, "
 "linestrings, polygons, polyhedral surface (area)"
 msgstr ""
-"二つのジオメトリーが 3次元空間において空間的にインターセクトするかどうかを"
-"テストします。ポイント、ラインストリング、ポリゴン、多面体サーフェス (面) に"
-"ついてのみ動作します。"
+"二つのジオメトリーが 3次元空間において空間的にインターセクトするかどうかをテ"
+"ストします。ポイント、ラインストリング、ポリゴン、多面体サーフェス (面) につ"
+"いてのみ動作します。"
 
 #. Tag: para
 #, no-c-format
@@ -38339,12 +38346,11 @@ msgid ""
 "kind of issues where a distance of a centimeter you want to just consider as "
 "intersecting, use <xref linkend=\"ST_3DDWithin\"/>."
 msgstr ""
-"浮動小数点数のロバスト性の障害のため、ジオメトリー処理後に期待するような"
-"インターセクトが常にあるわけではないことになります。たとえば、ジオメトリーに"
-"対するラインストリング上の最接近点がラインストリング上に無いことがあります。"
-"インターセクトと考えたいのにセンチメートル程度の距離があると、この問題は発生"
-"しますが、この種の問題への対応には、<xref linkend=\"ST_3DDWithin\"/> を使いま"
-"す。"
+"浮動小数点数のロバスト性の障害のため、ジオメトリー処理後に期待するようなイン"
+"ターセクトが常にあるわけではないことになります。たとえば、ジオメトリーに対す"
+"るラインストリング上の最接近点がラインストリング上に無いことがあります。イン"
+"ターセクトと考えたいのにセンチメートル程度の距離があると、この問題は発生しま"
+"すが、この種の問題への対応には、<xref linkend=\"ST_3DDWithin\"/> を使います。"
 
 #. Tag: para
 #, no-c-format
@@ -38555,9 +38561,9 @@ msgid ""
 "returns <varname>FALSE</varname> in the following situations (whereas "
 "<function>ST_Covers</function> returns <varname>TRUE</varname>):"
 msgstr ""
-"次に示す状況にあっては、内部のインターセクトの状態のために (<function>"
-"ST_Covers</function> だと <varname>TRUE</varname> を返すのに)<function>"
-"ST_Contains</function> は <varname>FALSE</varname> を返します。"
+"次に示す状況にあっては、内部のインターセクトの状態のために "
+"(<function>ST_Covers</function> だと <varname>TRUE</varname> を返すの"
+"に)<function>ST_Contains</function> は <varname>FALSE</varname> を返します。"
 
 #. Tag: para
 #, no-c-format
@@ -39151,7 +39157,8 @@ msgstr "数学用語では: <emphasis>ST_Intersects(A, B) ⇔ A ⋂ B ≠ ∅ </
 #, no-c-format
 msgid ""
 "Geometries intersect if their DE-9IM Intersection Matrix matches one of:"
-msgstr "DE-9IM 交差行列が次の通り合致するとジオメトリーはインターセクトしています:"
+msgstr ""
+"DE-9IM 交差行列が次の通り合致するとジオメトリーはインターセクトしています:"
 
 #. Tag: para
 #, no-c-format
@@ -39377,9 +39384,9 @@ msgid ""
 "equivalently, neither one covers the other). The overlaps relation is "
 "symmetric and irreflexive."
 msgstr ""
-"ジオメトリー A と B が「空間的にオーバラップする」場合に TRUE を返します。"
-"ジオメトリーが同じ次元で、内部のインターセクションも同じ次元で、少なくとも一"
-"つの点がもう一方の外側にある (一方がもう一方を覆っている状態でないのと等価で"
+"ジオメトリー A と B が「空間的にオーバラップする」場合に TRUE を返します。ジ"
+"オメトリーが同じ次元で、内部のインターセクションも同じ次元で、少なくとも一つ"
+"の点がもう一方の外側にある (一方がもう一方を覆っている状態でないのと等価で"
 "す) と、二つのジオメトリーがオーバラップしていると言います。オーバラップの関"
 "係は、対称性があり、無反射性があります。"
 
@@ -39507,9 +39514,9 @@ msgid ""
 "geometries. It is represented by a 9-character text string using the symbols "
 "'F', '0', '1', '2' (e.g. <code>'FF1FF0102'</code>)."
 msgstr ""
-"DE-9IM は 9要素の行列で、二つのジオメトリーの内部、境界、外部の"
-"インターセクションの次元を示しています。'F', '0', '1', '2'の文字による 9文字"
-"の文字列で表現します (例えば <code>'FF1FF0102'</code>)。"
+"DE-9IM は 9要素の行列で、二つのジオメトリーの内部、境界、外部のインターセク"
+"ションの次元を示しています。'F', '0', '1', '2'の文字による 9文字の文字列で表"
+"現します (例えば <code>'FF1FF0102'</code>)。"
 
 #. Tag: para
 #, no-c-format
@@ -39530,11 +39537,11 @@ msgid ""
 "\"Interior-Intersects\" has the DE-9IM pattern <code>T********</code>, which "
 "is not evaluated by any named predicate."
 msgstr ""
-"<emphasis>intersection matrix pattern</emphasis> で、特定の種類の空間関係の"
-"テストができます。パターンでは追加の文字 'T' (「インターセクションが空でない"
-"」という意味) と '*' (「値はなんでもいい」という意味) を使うことができます。"
-"一般的な空間関係については、名前の付いた関数 <xref linkend=\"ST_Contains\"/>"
-", <xref linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, "
+"<emphasis>intersection matrix pattern</emphasis> で、特定の種類の空間関係のテ"
+"ストができます。パターンでは追加の文字 'T' (「インターセクションが空でない」"
+"という意味) と '*' (「値はなんでもいい」という意味) を使うことができます。一"
+"般的な空間関係については、名前の付いた関数 <xref linkend=\"ST_Contains\"/>, "
+"<xref linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, "
 "<xref linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Crosses\"/>, <xref "
 "linkend=\"ST_Disjoint\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
 "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
@@ -39572,9 +39579,8 @@ msgid ""
 msgstr ""
 "他の名前の付いた空間関係述語の多くと異なり、この関数は自動ではインデックスの"
 "呼び出しを*行いません*。インターセクト*しない*ジオメトリーで TRUE になる関係 "
-"(「接続しない」など) があるためです。インターセクションが求められる関係"
-"パターンを使用している場合には、関数呼び出しに&amp;&amp;を取り入れてください"
-"。"
+"(「接続しない」など) があるためです。インターセクションが求められる関係パター"
+"ンを使用している場合には、関数呼び出しに&amp;&amp;を取り入れてください。"
 
 #. Tag: para
 #, no-c-format
@@ -39759,10 +39765,10 @@ msgid ""
 "boundary."
 msgstr ""
 "A と B がインターセクトするが A の内部と B の内部がインターセクトしない場合に"
-"は <varname>TRUE</varname> を返します。A と B が少なくとも一つの共有点があり"
-"、共有点が少なくとも一つの境界の上にあることと同じです。ポイント/ポイント入力"
-"では、ポイントは境界を持たないため、常に <varname>FALSE</varname> を返します"
-"。"
+"は <varname>TRUE</varname> を返します。A と B が少なくとも一つの共有点があ"
+"り、共有点が少なくとも一つの境界の上にあることと同じです。ポイント/ポイント入"
+"力では、ポイントは境界を持たないため、常に <varname>FALSE</varname> を返しま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -40592,7 +40598,8 @@ msgstr "二つのジオメトリーのインターセクトする (共有する)
 #. Tag: para
 #, no-c-format
 msgid "NOTE: this function returns a geometry representing the intersection."
-msgstr "ご注意: この関数はインターセクトした部分を表現するジオメトリーを返します。"
+msgstr ""
+"ご注意: この関数はインターセクトした部分を表現するジオメトリーを返します。"
 
 #. Tag: para
 #, no-c-format
@@ -40957,9 +40964,8 @@ msgstr ""
 "数は、最初にポリゴンをより単純なポリゴンに分解したうえで凸分解を行います。"
 "CG_ApproxConvexPartition は三角形を使い、CG_GreeneApproxConvexPartition は単"
 "調分割を使います。両方の関数は、凸分割の要素数について最適数の 4倍を超えない"
-"ことを保証しますが、実行時の複雑さが異なります。三角形ベースの近似"
-"アルゴリズムでは、しばしば、凸要素が少なくなりますが、常にそうなるとは限りま"
-"せん。"
+"ことを保証しますが、実行時の複雑さが異なります。三角形ベースの近似アルゴリズ"
+"ムでは、しばしば、凸要素が少なくなりますが、常にそうなるとは限りません。"
 
 #. Tag: para
 #, no-c-format
@@ -41340,8 +41346,8 @@ msgid ""
 "Repair a self-intersecting bowtie polygon with the default "
 "<literal>EVEN_ODD</literal> rule."
 msgstr ""
-"自己インターセクションを持つ蝶ネクタイ形状のポリゴンをデフォルトの <literal>"
-"EVEN_ODD</literal> 規則で修復する。"
+"自己インターセクションを持つ蝶ネクタイ形状のポリゴンをデフォルトの "
+"<literal>EVEN_ODD</literal> 規則で修復する。"
 
 #. Tag: para
 #, no-c-format
@@ -41818,10 +41824,10 @@ msgid ""
 msgstr ""
 "ポリゴン P の分割は、内部同士がインターセクトせず、結合すると元のポリゴン P "
 "の内部と同じになるようなポリゴンの集合です。Y 単調のポリゴンとは、頂点 v1,… "
-"vn が、v1,…,vk と vk,…,vn,v1 の二つのチェーンに、水平線がどちらかのチェーンに"
-"、たかだか 1回インターセクトするようになるように分割することができるポリゴン"
-"です。このアルゴリズムは、最適なポリゴン数に対して生成されるポリゴン数の限度"
-"を保証しません。"
+"vn が、v1,…,vk と vk,…,vn,v1 の二つのチェーンに、水平線がどちらかのチェーン"
+"に、たかだか 1回インターセクトするようになるように分割することができるポリゴ"
+"ンです。このアルゴリズムは、最適なポリゴン数に対して生成されるポリゴン数の限"
+"度を保証しません。"
 
 #. Tag: para
 #, no-c-format
@@ -42176,9 +42182,9 @@ msgstr ""
 "アルゴリズムは制約付き三角分割を基にしていて、Z 値と M 値の保存のための追加操"
 "作を持つ <link xlink:href=\"https://doc.cgal.org/latest/"
 "Polyline_simplification_2/index.html\">CGAL Polyline Simplification 2</link> "
-"ライブラリを使っています。トポロジーが保存され、ジオメトリーどうしが"
-"インターセクトしているとき、Z 値と M 値はインターセクトしているポイントで補間"
-"されます。"
+"ライブラリを使っています。トポロジーが保存され、ジオメトリーどうしがインター"
+"セクトしているとき、Z 値と M 値はインターセクトしているポイントで補間されま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -43200,8 +43206,8 @@ msgid ""
 "Valid trajectories are expected as input to spatio-temporal functions like "
 "<xref linkend=\"ST_ClosestPointOfApproach\"/>"
 msgstr ""
-"<xref linkend=\"ST_ClosestPointOfApproach\"/> などの時空間関数は、妥当な"
-"トラジェクトリを入力値として期待します。"
+"<xref linkend=\"ST_ClosestPointOfApproach\"/> などの時空間関数は、妥当なトラ"
+"ジェクトリを入力値として期待します。"
 
 #. Tag: para
 #, no-c-format
@@ -44387,8 +44393,8 @@ msgstr ""
 msgid ""
 "Single polygons may become multi-geometries in case of self-intersections."
 msgstr ""
-"単一ポリゴンは、自己インターセクショを持つ場合には、マルチポリゴンになります"
-"。"
+"単一ポリゴンは、自己インターセクショを持つ場合には、マルチポリゴンになりま"
+"す。"
 
 #. Tag: para
 #, no-c-format
@@ -44995,8 +45001,8 @@ msgid ""
 msgstr ""
 "この文書では例の図示はデフォルトでは行いません。例の図示を伴う文書をビルドす"
 "るにはコンフィギュアで `--with-visual-examples` を付けて、かつ動作している "
-"PostgreSQL インスタンスを用意します。例を示す図は文書ビルド時 (または `make -"
-"C regress visual-examples`と明示的に実行している時) に自動的に生成されます。"
+"PostgreSQL インスタンスを用意します。例を示す図は文書ビルド時 (または `make "
+"-C regress visual-examples`と明示的に実行している時) に自動的に生成されます。"
 
 #. Tag: title
 #, no-c-format
@@ -45144,9 +45150,9 @@ msgid ""
 "link>, Add single-geometry variants of ST_MaxDistance and ST_LongestLine "
 "(Darafei Praliaskouski)"
 msgstr ""
-"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4208\">#4208</link>"
-", ST_MaxDistance と ST_LongestLine において単一ジオメトリーに対応する形式を追"
-"加しました (Darafei Praliaskouskiさん)"
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4208\">#4208</"
+"link>, ST_MaxDistance と ST_LongestLine において単一ジオメトリーに対応する形"
+"式を追加しました (Darafei Praliaskouskiさん)"
 
 #. Tag: para
 #, no-c-format
@@ -45344,9 +45350,9 @@ msgid ""
 "dynamic images (Regina Obe)"
 msgstr ""
 "<link xlink:href=\"https://git.osgeo.org/postgis/postgis/pull/806\">GT-806</"
-"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6124\">"
-"#6124</link> 動的画像構築を有効にするためのコンフィギュレーションの"
-"スイッチ --with-visual-examples (Regina Obe さん)"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/ticket/"
+"6124\">#6124</link> 動的画像構築を有効にするためのコンフィギュレーションのス"
+"イッチ --with-visual-examples (Regina Obe さん)"
 
 #. Tag: title
 #, no-c-format
@@ -46624,8 +46630,8 @@ msgid ""
 "Example: A CurvePolygon with the shell defined by a CompoundCurve containing "
 "a CircularString and a LineString, and a hole defined by a CircularString"
 msgstr ""
-"例: CIRCULARSTRING と LINESTRING からなる COMPOUNDCURVE で定義される外側"
-"リングを持ち、CIRCULARSTRING で定義される穴を持つ CURVEPOLYGON。"
+"例: CIRCULARSTRING と LINESTRING からなる COMPOUNDCURVE で定義される外側リン"
+"グを持ち、CIRCULARSTRING で定義される穴を持つ CURVEPOLYGON。"
 
 #. Tag: title
 #, no-c-format
@@ -47176,9 +47182,9 @@ msgid ""
 "for data on the spheroidal surface of the earth."
 msgstr ""
 "PostGIS ジオメトリー型の基礎は平面です。平面上の 2点間の最短経路は直線です。"
-"ジオメトリーに関する関数 (面積、距離、長さ、インターセクション等) は直線"
-"ベクトルとデカルト平面を使って計算しています。これで実装が簡単になり実行速度"
-"も上がりますが、地球の球面の上にあるデータについては不正確になります。"
+"ジオメトリーに関する関数 (面積、距離、長さ、インターセクション等) は直線ベク"
+"トルとデカルト平面を使って計算しています。これで実装が簡単になり実行速度も上"
+"がりますが、地球の球面の上にあるデータについては不正確になります。"
 
 #. Tag: para
 #, no-c-format
@@ -47190,9 +47196,9 @@ msgid ""
 "account, the functions provide more accurate results."
 msgstr ""
 "PostGIS ジオグラフィというデータ型は球面モデルに基づいています。球面上の 2点"
-"の最短経路は大円の弧にあたります。ジオグラフィの関数 (面積、距離、長さ、"
-"インターセクション等) は球面上の弧を使います。球面上の世界の形状を考慮に入れ"
-"るので、より正確な結果が得られます。"
+"の最短経路は大円の弧にあたります。ジオグラフィの関数 (面積、距離、長さ、イン"
+"ターセクション等) は球面上の弧を使います。球面上の世界の形状を考慮に入れるの"
+"で、より正確な結果が得られます。"
 
 #. Tag: para
 #, no-c-format
@@ -49477,8 +49483,8 @@ msgid ""
 "normal index on the attribute fields)."
 msgstr ""
 "空間データテーブルが数千行を超えたら、空間検索の速度向上のためインデックスを"
-"構築したくなるでしょう (これは属性検索でない場合です。属性でしたら通常の"
-"インデックスを属性フィールドに追加します)。"
+"構築したくなるでしょう (これは属性検索でない場合です。属性でしたら通常のイン"
+"デックスを属性フィールドに追加します)。"
 
 #. Tag: para
 #, no-c-format
@@ -49578,12 +49584,12 @@ msgid ""
 msgstr ""
 "BRIN インデックスは、連続するテーブルブロックの集合 (<emphasis>ブロック範囲</"
 "emphasis> と言います) の全てのジオメトリーを囲むバウンディングボックスを格納"
-"します。インデックスを使用した問い合わせを実行する時に、問い合わせ範囲と"
-"インターセクトするブロック範囲を見つけるためにスキャンします。これは、データ"
-"が物理的に整列していて、ブロック範囲のバウンディングボックスのオーバラップが"
-"最小である (理想的には相互に排他的である) 場合に限って効率的です。結果"
-"インデックスは非常に小さいサイズですが、通常、読み込み効率は、同じデータにお"
-"ける GiST インデックスより悪くなります。"
+"します。インデックスを使用した問い合わせを実行する時に、問い合わせ範囲とイン"
+"ターセクトするブロック範囲を見つけるためにスキャンします。これは、データが物"
+"理的に整列していて、ブロック範囲のバウンディングボックスのオーバラップが最小"
+"である (理想的には相互に排他的である) 場合に限って効率的です。結果インデック"
+"スは非常に小さいサイズですが、通常、読み込み効率は、同じデータにおける GiST "
+"インデックスより悪くなります。"
 
 #. Tag: para
 #, no-c-format
@@ -50061,8 +50067,8 @@ msgstr ""
 "<link xlink:href=\"http://www.opengeospatial.org/standards/sfs\">OpenGIS "
 "Simple Features Implementation Specification for SQL</link> によると「二つの"
 "ジオメトリーの比較の基本的なアプローチは、二つのジオメトリーの内部、境界、外"
-"部のインターセクションの比較と、『インターセクション行列』の要素に基づく 2"
-"ジオメトリーの関係の分類です」。"
+"部のインターセクションの比較と、『インターセクション行列』の要素に基づく 2ジ"
+"オメトリーの関係の分類です」。"
 
 #. Tag: para
 #, no-c-format
@@ -50396,8 +50402,8 @@ msgid ""
 "<literal>T</literal> =&gt; intersection dimension is non-empty; i.e. is in "
 "<literal>{0,1,2}</literal>"
 msgstr ""
-"<literal>T</literal> =&gt; インターセクションの次元は空ではないという意味です"
-"。すなわち <literal>{0,1,2}</literal> のいずれかです。"
+"<literal>T</literal> =&gt; インターセクションの次元は空ではないという意味で"
+"す。すなわち <literal>{0,1,2}</literal> のいずれかです。"
 
 #. Tag: para
 #, no-c-format
@@ -51643,9 +51649,9 @@ msgid ""
 "expensive than keeping the operation in raster space."
 msgstr ""
 "は、ジオメトリーとセル値の組合せとなる <xref linkend=\"geomval\"/> の行を返し"
-"ます。これにより通常のジオメトリーのオーバーレイとフィルターによって逆"
-"カバレッジクエリーの答えを出せるようになりますが、多数のセルのポリゴン化は通"
-"常はラスターで処理を続ける場合よりも計算コストが高くなります。"
+"ます。これにより通常のジオメトリーのオーバーレイとフィルターによって逆カバ"
+"レッジクエリーの答えを出せるようになりますが、多数のセルのポリゴン化は通常は"
+"ラスターで処理を続ける場合よりも計算コストが高くなります。"
 
 #. Tag: para
 #, no-c-format
@@ -52607,6 +52613,278 @@ msgstr "2.5次元/3次元対応"
 #, no-c-format
 msgid "Supports geography"
 msgstr "ジオグラフィ対応"
+
+#. Tag: title
+#, no-c-format
+msgid "Deprecated SFCGAL Function Aliases"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"These <code>ST_</code> names remain available for compatibility and emit "
+"deprecation notices. Their entries contain only the legacy signature and "
+"migration link. Use the corresponding <code>CG_</code> pages for behavior, "
+"examples, and geometry support details."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_3DIntersection</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_3DIntersection</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_3DIntersection\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_3DDifference</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_3DDifference</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_3DDifference\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_3DUnion</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_3DUnion</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_3DUnion\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_Tesselate</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_Tesselate</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_Tesselate\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_3DArea</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_3DArea</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_3DArea\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_Extrude</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_Extrude</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_Extrude\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_ForceLHR</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_ForceLHR</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_ForceLHR\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_Orientation</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_Orientation</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_Orientation\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_MinkowskiSum</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_MinkowskiSum</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_MinkowskiSum\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_StraightSkeleton</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_StraightSkeleton</function> is deprecated as of 3.1.0. Use "
+"<xref linkend=\"CG_StraightSkeleton\"/> instead."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Like <function>CG_StraightSkeleton</function>, this function ignores the Z "
+"dimension and always gives a 2D result, even when used on a 3D geometry."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_ApproximateMedialAxis</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_ApproximateMedialAxis</function> is deprecated as of 3.5.0. Use "
+"<xref linkend=\"CG_ApproximateMedialAxis\"/> instead."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Like <function>CG_ApproximateMedialAxis</function>, this function ignores "
+"the Z dimension and always gives a 2D result, even when used on a 3D "
+"geometry."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_IsPlanar</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_IsPlanar</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_IsPlanar\"/> instead."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Availability: 2.2.0: This was documented in 2.1.0 but got accidentally left "
+"out in 2.1 release."
+msgstr ""
+"Availability: 2.2.0: これは2.1.0のマニュアルに記述されていましたが、2.1版では"
+"偶然に外れてしまいました。"
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_Volume</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_Volume</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_Volume\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_MakeSolid</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_MakeSolid</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_MakeSolid\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_IsSolid</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_IsSolid</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_IsSolid\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid ""
+"Deprecated alias for <function>CG_ConstrainedDelaunayTriangles</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_ConstrainedDelaunayTriangles</function> is deprecated as of "
+"3.5.0. Use <xref linkend=\"CG_ConstrainedDelaunayTriangles\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_3DConvexHull</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_3DConvexHull</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_3DConvexHull\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_AlphaShape</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_AlphaShape</function> is deprecated as of 3.5.0. Use <xref "
+"linkend=\"CG_AlphaShape\"/> instead."
+msgstr ""
+
+#. Tag: refpurpose
+#, no-c-format
+msgid "Deprecated alias for <function>CG_OptimalAlphaShape</function>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<function>ST_OptimalAlphaShape</function> is deprecated as of 3.5.0. Use "
+"<xref linkend=\"CG_OptimalAlphaShape\"/> instead."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Availability: 3.3.0 - requires SFCGAL &gt;= 1.4.1."
+msgstr "Availability: 3.3.0 - SFCGAL &gt;= 1.4.1 が必要です。"
 
 #, no-c-format
 #~ msgid ", <xref linkend=\"GetNodeEdges\"/>"
@@ -56093,14 +56371,6 @@ msgstr "ジオグラフィ対応"
 
 #, no-c-format
 #~ msgid ""
-#~ "Availability: 2.2.0: This was documented in 2.1.0 but got accidentally "
-#~ "left out in 2.1 release."
-#~ msgstr ""
-#~ "Availability: 2.2.0: これは2.1.0のマニュアルに記述されていましたが、2.1版"
-#~ "では偶然に外れてしまいました。"
-
-#, no-c-format
-#~ msgid ""
 #~ "is deprecated as of 3.5.0. Use <xref linkend=\"CG_IsSolid\"/> instead."
 #~ msgstr ""
 #~ "は3.5.0では非推奨です。<xref linkend=\"CG_IsSolid\"/>を代わりに使います。"
@@ -56410,10 +56680,6 @@ msgstr "ジオグラフィ対応"
 #~ msgstr ""
 #~ "は3.5.0では非推奨です。<xref linkend=\"CG_OptimalAlphaShape\"/>を代わりに"
 #~ "使います。"
-
-#, no-c-format
-#~ msgid "Availability: 3.3.0 - requires SFCGAL &gt;= 1.4.1."
-#~ msgstr "Availability: 3.3.0 - SFCGAL &gt;= 1.4.1 が必要です。"
 
 #, no-c-format
 #~ msgid ""
