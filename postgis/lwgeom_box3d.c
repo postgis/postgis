@@ -424,6 +424,12 @@ BOX3D_combine(PG_FUNCTION_ARGS)
 		PG_RETURN_POINTER(result);
 	}
 
+	if (box->srid != srid)
+	{
+		PG_FREE_IF_COPY(geom, 1);
+		ereport(ERROR, (errmsg("Operation on mixed SRID geometries (%d != %d)", box->srid, srid)));
+	}
+
 	result = palloc(sizeof(BOX3D));
 	result->xmax = Max(box->xmax, gbox.xmax);
 	result->ymax = Max(box->ymax, gbox.ymax);
@@ -454,6 +460,9 @@ BOX3D_combine_BOX3D(PG_FUNCTION_ARGS)
 	if (!box1 && !box0)
 		PG_RETURN_NULL();
 
+	if (box0->srid != box1->srid)
+		ereport(ERROR, (errmsg("Operation on mixed SRID geometries (%d != %d)", box0->srid, box1->srid)));
+
 	result = palloc(sizeof(BOX3D));
 	result->xmax = Max(box0->xmax, box1->xmax);
 	result->ymax = Max(box0->ymax, box1->ymax);
@@ -463,6 +472,131 @@ BOX3D_combine_BOX3D(PG_FUNCTION_ARGS)
 	result->zmin = Min(box0->zmin, box1->zmin);
 	result->srid = box0->srid;
 
+	PG_RETURN_POINTER(result);
+}
+
+static Datum
+box3d_extent_combine_internal(PG_FUNCTION_ARGS, bool keep_z)
+{
+	BOX3D *box = PG_ARGISNULL(0) ? NULL : (BOX3D *)PG_GETARG_POINTER(0);
+	GSERIALIZED *geom = PG_ARGISNULL(1) ? NULL : (GSERIALIZED *)PG_DETOAST_DATUM(PG_GETARG_DATUM(1));
+	bool keep_srid;
+	LWGEOM *lwgeom;
+	GBOX gbox;
+	BOX3D *result;
+	int32_t srid;
+	int rv;
+
+	if (PG_ARGISNULL(2))
+		ereport(ERROR, (errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED), errmsg("keep_srid must not be NULL")));
+	keep_srid = PG_GETARG_BOOL(2);
+
+	if (!box && !geom)
+		PG_RETURN_NULL();
+
+	if (!geom)
+	{
+		result = palloc(sizeof(BOX3D));
+		memcpy(result, box, sizeof(BOX3D));
+		if (!keep_srid)
+			result->srid = SRID_UNKNOWN;
+		if (!keep_z)
+		{
+			result->zmin = 0.0;
+			result->zmax = 0.0;
+		}
+		PG_RETURN_POINTER(result);
+	}
+
+	lwgeom = lwgeom_from_gserialized(geom);
+	srid = keep_srid ? lwgeom->srid : SRID_UNKNOWN;
+	rv = lwgeom_calculate_gbox(lwgeom, &gbox);
+	lwgeom_free(lwgeom);
+	PG_FREE_IF_COPY(geom, 1);
+
+	if (rv == LW_FAILURE)
+	{
+		if (!box)
+			PG_RETURN_NULL();
+		result = palloc(sizeof(BOX3D));
+		memcpy(result, box, sizeof(BOX3D));
+		if (!keep_srid)
+			result->srid = SRID_UNKNOWN;
+		if (!keep_z)
+		{
+			result->zmin = 0.0;
+			result->zmax = 0.0;
+		}
+		PG_RETURN_POINTER(result);
+	}
+
+	if (!box)
+	{
+		result = box3d_from_gbox(&gbox);
+		if (!keep_z)
+		{
+			result->zmin = 0.0;
+			result->zmax = 0.0;
+		}
+		result->srid = srid;
+		PG_RETURN_POINTER(result);
+	}
+
+	if (keep_srid && box->srid != srid)
+		ereport(ERROR, (errmsg("Operation on mixed SRID geometries (%d != %d)", box->srid, srid)));
+
+	result = palloc(sizeof(BOX3D));
+	result->xmax = Max(box->xmax, gbox.xmax);
+	result->ymax = Max(box->ymax, gbox.ymax);
+	result->xmin = Min(box->xmin, gbox.xmin);
+	result->ymin = Min(box->ymin, gbox.ymin);
+	if (keep_z)
+	{
+		result->zmin = Min(box->zmin, gbox.zmin);
+		result->zmax = Max(box->zmax, gbox.zmax);
+	}
+	else
+	{
+		result->zmin = 0.0;
+		result->zmax = 0.0;
+	}
+	result->srid = srid;
+
+	PG_RETURN_POINTER(result);
+}
+
+PG_FUNCTION_INFO_V1(BOX3D_extent_combine_2d);
+Datum
+BOX3D_extent_combine_2d(PG_FUNCTION_ARGS)
+{
+	return box3d_extent_combine_internal(fcinfo, false);
+}
+
+PG_FUNCTION_INFO_V1(BOX3D_extent_combine_3d);
+Datum
+BOX3D_extent_combine_3d(PG_FUNCTION_ARGS)
+{
+	return box3d_extent_combine_internal(fcinfo, true);
+}
+
+PG_FUNCTION_INFO_V1(BOX3D_get_srid);
+Datum
+BOX3D_get_srid(PG_FUNCTION_ARGS)
+{
+	const BOX3D *box = (const BOX3D *)PG_GETARG_POINTER(0);
+	PG_RETURN_INT32(box->srid);
+}
+
+PG_FUNCTION_INFO_V1(BOX3D_set_srid);
+Datum
+BOX3D_set_srid(PG_FUNCTION_ARGS)
+{
+	const BOX3D *box = (const BOX3D *)PG_GETARG_POINTER(0);
+	int32_t srid = clamp_srid(PG_GETARG_INT32(1));
+	BOX3D *result = palloc(sizeof(BOX3D));
+
+	memcpy(result, box, sizeof(BOX3D));
+	result->srid = srid;
 	PG_RETURN_POINTER(result);
 }
 

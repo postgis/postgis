@@ -95,6 +95,15 @@
       <paramdef><type>integer </type>
       <parameter>srid</parameter></paramdef>
       </funcprototype>
+      <funcprototype>
+      <funcdef>box3d <function>ST_SetSRID</function></funcdef>
+
+      <paramdef><type>box3d </type>
+      <parameter>box</parameter></paramdef>
+
+      <paramdef><type>integer </type>
+      <parameter>srid</parameter></paramdef>
+      </funcprototype>
     </funcsynopsis>
     </refsynopsisdiv>
 
@@ -112,6 +121,7 @@
     </note>
     <para>&sfs_compliant;</para>
     <para>&curve_support;</para>
+    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added <type>box3d</type> overload.</para>
     </refsection>
 
     <refsection>
@@ -144,6 +154,10 @@
       <funcdef>integer <function>ST_SRID</function></funcdef>
       <paramdef><type>geometry </type> <parameter>g1</parameter></paramdef>
       </funcprototype>
+      <funcprototype>
+      <funcdef>integer <function>ST_SRID</function></funcdef>
+      <paramdef><type>box3d </type> <parameter>box</parameter></paramdef>
+      </funcprototype>
     </funcsynopsis>
     </refsynopsisdiv>
 
@@ -157,6 +171,7 @@
     <para>&sfs_compliant; s2.1.1.1</para>
     <para>&sqlmm_compliant; SQL-MM 3: 5.1.5</para>
     <para>&curve_support;</para>
+    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 added <type>box3d</type> overload.</para>
 
     </refsection>
 

@@ -36,6 +36,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           requires both corners to have the same number of coordinates
           and rejects trailing non-whitespace characters.
           (Darafei Praliaskouski)
+ - #1329, GT-1436, ST_CombineBBox(box3d, ...), ST_Extent(geometry), and
+          ST_3DExtent(geometry) now raise an error on mixed SRID inputs
+          instead of picking an order-dependent SRID. Pass keep_srid => false
+          to ST_Extent(geometry, boolean) or ST_3DExtent(geometry, boolean)
+          to intentionally ignore SRIDs. (Darafei Praliaskouski)
  - #1990, GT-1353, ST_AsGML option 1 follows EPSG axis order in GML 2
           and 3. For EPSG:4326 it writes latitude first. Remove any
           ST_FlipCoordinates used to compensate for the old order.
@@ -157,6 +162,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #4065, GT-1435, Fit, compose and invert reusable transformations for
           ST_Affine (requested by Paul Ramsey; implemented by Darafei
           Praliaskouski)
+ - #1329, GT-1436, Add ST_SRID(box3d), ST_SetSRID(box3d, integer), and
+          keep_srid overloads for ST_Extent and ST_3DExtent returning box3d
+          (requested by Regina Obe and Sandro Santilli; implemented by
+          Darafei Praliaskouski)
  - GT-592, #398, GH-1023, [loader] Prompt for pgsql2shp passwords
           (reported by Mike Taves; fixed by Darafei Praliaskouski)
  - #4867, GT-379, [topology] Add InteriorsIntersect predicate for TopoGeometry

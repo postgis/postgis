@@ -1,0 +1,23 @@
+srid_default|0
+srid_parsed|4326
+set_srid|3857|SRID=3857;BOX3D(1 2 3,4 5 6)
+NOTICE:  SRID value -5 converted to the officially unknown SRID value 0
+set_srid_clamped|0
+type_1arg|box2d|box3d
+extent_keep|box3d|4326|SRID=4326;BOX3D(1 2 0,4 5 0)
+extent_strip|0|BOX3D(1 2 0,4 5 0)
+extent_all_empty|t
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+ERROR:  keep_srid must not be NULL
+3dextent_keep|box3d|3857|SRID=3857;BOX3D(1 2 -3,4 5 9)
+3dextent_strip|0|BOX3D(1 2 -3,4 5 9)
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+combine_same|4326|4326
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+ERROR:  Operation on mixed SRID geometries (4326 != 3857)
+par_extent|SRID=4326;BOX3D(1 2 0,200 201 0)
+par_3dextent|SRID=4326;BOX3D(1 2 3,200 201 202)
+par_extent_strip|BOX3D(1 2 0,200 201 0)
+par_3dextent_strip|BOX3D(1 2 3,200 201 202)
