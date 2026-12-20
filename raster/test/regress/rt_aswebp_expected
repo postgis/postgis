@@ -9,6 +9,10 @@ window|3|WEBPVP8X
 window|4|WEBPVP8X
 rgb|t
 empty|t
+empty_opts|t
+dup_coalesce|t|t
+dup_overflow|t
+delta_opt|t|t
 ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
 ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
 ERROR:  ST_AsWebP delay must be between 1 and 16777215 milliseconds
@@ -21,3 +25,4 @@ ERROR:  ST_AsWebP requires the same dimensions and SRID for all frames
 ERROR:  ST_AsWebP requires the same dimensions and SRID for all frames
 ERROR:  ST_AsWebP width and height must be between 1 and 16383
 ERROR:  ST_AsWebP width and height must be between 1 and 16383
+ERROR:  ST_AsWebP requires the same options for all frames

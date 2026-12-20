@@ -1974,6 +1974,12 @@ CREATE OR REPLACE FUNCTION _ST_AsAPNG_transfn(internal, raster, integer)
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsAPNG_transfn(internal, raster, integer, text[])
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asAPNG_opts_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION _ST_AsAPNG_finalfn(internal)
 	RETURNS bytea
 	AS 'MODULE_PATHNAME', 'RASTER_asAPNG_finalfn'
@@ -1988,9 +1994,23 @@ CREATE AGGREGATE ST_AsAPNG(rast raster, delay_ms integer) (
 );
 
 -- Availability: 3.8.0
+CREATE AGGREGATE ST_AsAPNG(rast raster, delay_ms integer, options text[]) (
+	SFUNC = _ST_AsAPNG_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsAPNG_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION _ST_AsWebP_transfn(internal, raster, integer)
 	RETURNS internal
 	AS 'MODULE_PATHNAME', 'RASTER_asWebP_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsWebP_transfn(internal, raster, integer, text[])
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asWebP_opts_transfn'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
@@ -2001,6 +2021,14 @@ CREATE OR REPLACE FUNCTION _ST_AsWebP_finalfn(internal)
 
 -- Availability: 3.8.0
 CREATE AGGREGATE ST_AsWebP(rast raster, delay_ms integer) (
+	SFUNC = _ST_AsWebP_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsWebP_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsWebP(rast raster, delay_ms integer, options text[]) (
 	SFUNC = _ST_AsWebP_transfn,
 	STYPE = internal,
 	FINALFUNC = _ST_AsWebP_finalfn,
