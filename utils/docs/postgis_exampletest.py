@@ -41,6 +41,11 @@ CAPABILITY_VERSION_QUERIES = {
         "SELECT 1 FROM pg_proc WHERE proname = 'st_makeemptyraster'"
         ") THEN '1.0.0' ELSE '' END"
     ),
+    "gdal_webp": (
+        "SELECT CASE WHEN EXISTS ("
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'WEBP'"
+        ") THEN '1.0.0' ELSE '' END"
+    ),
 }
 VISUAL_FIXTURE_RE = re.compile(r":visual_fixture_([a-z][a-z0-9_]*)\b")
 VISUAL_MANIFEST_VERSION = "2"
@@ -169,12 +174,13 @@ UNION ALL
 SELECT 'intersects', name, other FROM conflicts"""
 FUNCTION_CAPABILITY_REQUIREMENTS = (
     ("raster", (1, 0, 0), re.compile(
-        r"\b(?:ST_(?:AddBand|AsPNG|AsRaster|Band|Clip|ColorMap|ConvexHull|"
+        r"\b(?:ST_(?:AddBand|AsAPNG|AsPNG|AsRaster|AsWebP|Band|Clip|ColorMap|ConvexHull|"
         r"FromGDALRaster|GDALDrivers|Grayscale|MapAlgebra|MakeEmptyRaster|"
         r"MinConvexHull|Pixel|Polygon|Raster|Resample|Rescale|Resize|"
         r"SetBand|SetM|SetValue|SetValues|SetZ|Transform|Value)|PostGIS_Raster_)",
         re.I,
     )),
+    ("gdal_webp", (1, 0, 0), re.compile(r"\bST_AsWebP\s*\(", re.I)),
     ("geos", (3, 11, 0), re.compile(
         r"\bST_(?:DelaunayTriangles|LargestEmptyCircle|LineMerge|"
         r"MaximumInscribedCircle|OffsetCurve|OrientedEnvelope|"
@@ -1818,7 +1824,7 @@ class ExampleTester:
         options = env.get("PGOPTIONS", "").strip()
         settings = []
         if "postgis.gdal_enabled_drivers" not in options:
-            settings.extend(["-c", "postgis.gdal_enabled_drivers=PNG"])
+            settings.extend(["-c", r"postgis.gdal_enabled_drivers=PNG\ WEBP"])
         if "statement_timeout" not in options:
             timeout = env.get("POSTGIS_EXAMPLETEST_STATEMENT_TIMEOUT", "60s")
             settings.extend(["-c", f"statement_timeout={timeout}"])
@@ -1889,9 +1895,62 @@ class ExampleTester:
         if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
             width = int.from_bytes(raw[16:20], "big")
             height = int.from_bytes(raw[20:24], "big")
+            is_anim = False
+            offset = 8
+            while offset + 12 <= len(raw):
+                chunk_size = int.from_bytes(raw[offset:offset + 4], "big")
+                chunk_id = raw[offset + 4:offset + 8]
+                data_end = offset + 12 + chunk_size
+                if data_end > len(raw):
+                    break
+                if chunk_id == b"acTL":
+                    is_anim = True
+                    break
+                if chunk_id in (b"IDAT", b"IEND"):
+                    break
+                offset = data_end
             return {
-                "format": "PNG", "media_type": "image/png", "width": width,
-                "height": height, "data": base64.b64encode(raw).decode("ascii"),
+                "format": "Animated PNG" if is_anim else "PNG",
+                "media_type": "image/png",
+                "width": width,
+                "height": height,
+                "data": base64.b64encode(raw).decode("ascii"),
+            }
+        if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            riff_size = int.from_bytes(raw[4:8], "little")
+            end = min(len(raw), 8 + riff_size)
+            width = height = None
+            is_anim = False
+            offset = 12
+            while offset + 8 <= end:
+                chunk_id = raw[offset:offset + 4]
+                chunk_size = int.from_bytes(raw[offset + 4:offset + 8], "little")
+                data_start = offset + 8
+                data_end = data_start + chunk_size
+                if data_end > end:
+                    break
+                payload = raw[data_start:data_end]
+                if chunk_id == b"ANIM":
+                    is_anim = True
+                elif chunk_id == b"VP8X" and len(payload) >= 10:
+                    width = int.from_bytes(payload[4:7], "little") + 1
+                    height = int.from_bytes(payload[7:10], "little") + 1
+                elif width is None and chunk_id == b"VP8L" and len(payload) >= 5 and payload[0] == 0x2F:
+                    bits = int.from_bytes(payload[1:5], "little")
+                    width = (bits & 0x3FFF) + 1
+                    height = ((bits >> 14) & 0x3FFF) + 1
+                elif width is None and chunk_id == b"VP8 " and len(payload) >= 10 and payload[3:6] == b"\x9d\x01\x2a":
+                    width = int.from_bytes(payload[6:8], "little") & 0x3FFF
+                    height = int.from_bytes(payload[8:10], "little") & 0x3FFF
+                offset = data_end + (chunk_size & 1)
+            if not width or not height:
+                return None
+            return {
+                "format": "Animated WebP" if is_anim else "WebP",
+                "media_type": "image/webp",
+                "width": width,
+                "height": height,
+                "data": base64.b64encode(raw).decode("ascii"),
             }
         return None
 
@@ -1923,10 +1982,10 @@ class ExampleTester:
                     continue
                 header = headers[column_index] if column_index < len(headers) else ""
                 source = "Code" if header.lower().startswith("input_") else "Output"
-                label = header[len("input_"):] if source == "Code" else header
-                label = self.display_label(label)
+                raw_label = header[len("input_"):] if source == "Code" else header
+                label = self.display_label(raw_label)
                 row_labeled = False
-                if not label or label.lower() in {"?column?", "image", "st_aspng"}:
+                if not label or raw_label.strip().lower() in {"?column?", "image", "st_asapng", "st_aspng", "st_aswebp"}:
                     label = self.display_label(row_label) or source
                     row_labeled = bool(row_label)
                 if len(actual) > 1 and not row_labeled:

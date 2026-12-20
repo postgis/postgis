@@ -908,6 +908,57 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertEqual("image/png", prepared.visuals[0]["media_type"])
         self.assertEqual(base64.b64encode(raw).decode("ascii"), prepared.visuals[0]["data"])
 
+    @staticmethod
+    def _png_chunk(tag, payload):
+        return len(payload).to_bytes(4, "big") + tag + payload + b"\x00\x00\x00\x00"
+
+    @staticmethod
+    def _riff_chunk(tag, payload):
+        pad = b"\x00" if len(payload) & 1 else b""
+        return tag + len(payload).to_bytes(4, "little") + payload + pad
+
+    def test_animated_png_actl_bytea_and_svg_embedding(self):
+        ihdr = self._png_chunk(
+            b"IHDR",
+            (160).to_bytes(4, "big") + (120).to_bytes(4, "big") + b"\x08\x06\x00\x00\x00",
+        )
+        actl = self._png_chunk(b"acTL", (12).to_bytes(4, "big") + (0).to_bytes(4, "big"))
+        raw = b"\x89PNG\r\n\x1a\n" + ihdr + actl
+        actual = QueryRows([["\\x" + raw.hex()]], ["st_asapng"])
+        prepared = self.tester.prepare_visual_rows(actual, ["bytea"])
+        self.assertEqual([["Animated PNG image, 160 x 120 pixels"]], prepared)
+        self.assertEqual("Output", prepared.visuals[0]["label"])
+        self.assertEqual("image/png", prepared.visuals[0]["media_type"])
+        svg = self.tester.visual_image_svg("visual-st-asapng-wave", prepared.visuals)
+        encoded = base64.b64encode(raw).decode("ascii")
+        self.assertIn(f'href="data:image/png;base64,{encoded}"', svg)
+
+    def test_still_webp_vp8l_bytea_is_summarized_with_fallback_label(self):
+        bits = (160 - 1) | ((120 - 1) << 14)
+        vp8l = self._riff_chunk(b"VP8L", b"\x2f" + bits.to_bytes(4, "little"))
+        raw = b"RIFF" + (4 + len(vp8l)).to_bytes(4, "little") + b"WEBP" + vp8l
+        actual = QueryRows([["\\x" + raw.hex()]], ["st_aswebp"])
+        prepared = self.tester.prepare_visual_rows(actual, ["bytea"])
+        self.assertEqual([["WebP image, 160 x 120 pixels"]], prepared)
+        self.assertEqual(1, len(prepared.visuals))
+        self.assertEqual("Output", prepared.visuals[0]["label"])
+        self.assertEqual("image/webp", prepared.visuals[0]["media_type"])
+        self.assertEqual(base64.b64encode(raw).decode("ascii"), prepared.visuals[0]["data"])
+
+    def test_animated_webp_vp8x_anim_bytea_and_svg_embedding(self):
+        vp8x_payload = b"\x02\x00\x00\x00" + (180 - 1).to_bytes(3, "little") + (120 - 1).to_bytes(3, "little")
+        chunks = self._riff_chunk(b"VP8X", vp8x_payload) + self._riff_chunk(b"ANIM", b"\x00" * 6)
+        raw = b"RIFF" + (4 + len(chunks)).to_bytes(4, "little") + b"WEBP" + chunks
+        actual = QueryRows([["\\x" + raw.hex()]], ["animation"])
+        prepared = self.tester.prepare_visual_rows(actual, ["bytea"])
+        self.assertEqual([["Animated WebP image, 180 x 120 pixels"]], prepared)
+        self.assertEqual("animation", prepared.visuals[0]["label"])
+        self.assertEqual("image/webp", prepared.visuals[0]["media_type"])
+        svg = self.tester.visual_image_svg("st-aswebp-wave", prepared.visuals)
+        encoded = base64.b64encode(raw).decode("ascii")
+        self.assertIn(f'href="data:image/webp;base64,{encoded}"', svg)
+        self.assertIn('>animation</text>', svg)
+
     def test_non_image_bytea_remains_text_output(self):
         actual = QueryRows([["\\x0102"]], ["payload"])
         prepared = self.tester.prepare_visual_rows(actual, ["bytea"])

@@ -1,0 +1,40 @@
+ERROR:  ST_AsAPNG requires GDAL driver PNG to be enabled in postgis.gdal_enabled_drivers
+header|t|IHDR|t|t|t|t|t|0000000400000000
+chunk|0|IHDR|13
+chunk|1|acTL|0000000400000000
+chunk|2|fcTL|00000000000300280000
+chunk|3|IDAT|true
+chunk|4|fcTL|00000001010103e80000
+chunk|5|fdAT|true
+chunk|6|fcTL|00000003007b03e80000
+chunk|7|fdAT|true
+chunk|8|fcTL|0000000503e703e80000
+chunk|9|fdAT|true
+chunk|10|IEND|false
+payload|1|IDAT|t
+payload|2|fdAT|t
+payload|3|fdAT|t
+payload|4|fdAT|t
+window|1|f|t
+window|2|t|t
+window|3|t|t
+window|4|t|t
+1b_8bui|t
+2b_8bui|t
+3b_8bui|t
+1b_16bui|t
+4b_16bui|t
+delay_65536|2000007d
+empty|t
+ERROR:  ST_AsAPNG delay must be at least 1 millisecond
+ERROR:  ST_AsAPNG delay must be at least 1 millisecond
+ERROR:  ST_AsAPNG delay 65537 ms exceeds the 16-bit APNG numerator limit
+ERROR:  ST_AsAPNG requires a non-empty raster
+ERROR:  ST_AsAPNG requires 1, 2, 3, or 4 bands
+ERROR:  ST_AsAPNG requires in-db 8BUI or 16BUI bands
+ERROR:  ST_AsAPNG requires in-db 8BUI or 16BUI bands
+ERROR:  ST_AsAPNG requires the same band count and pixel types for all frames
+ERROR:  ST_AsAPNG requires the same band count and pixel types for all frames
+ERROR:  ST_AsAPNG requires the same finite geotransform for all frames
+ERROR:  ST_AsAPNG requires the same dimensions and SRID for all frames
+ERROR:  ST_AsAPNG requires the same dimensions and SRID for all frames
