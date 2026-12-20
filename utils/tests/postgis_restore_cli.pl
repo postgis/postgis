@@ -200,4 +200,39 @@ SQL
     like($err, qr/pg_restore returned an error/, 'replay failure shows a diagnostic');
 }
 
+{
+    my $crlf_toc = $entry . "3; 123 999 TABLE public pts owner\n";
+    $crlf_toc =~ s/\n/\r\n/g;
+    my $crlf_replay = join("\r\n",
+        'CREATE TABLE public.pts (',
+        '    id integer,',
+        '    geom public.geometry,',
+        '    CONSTRAINT enforce_dims_geom CHECK ((public.st_ndims(geom) = 2)),',
+        '    CONSTRAINT enforce_geotype_geom CHECK (((public.geometrytype(geom) = \'POINT\'::text) OR (geom IS NULL))),',
+        '    CONSTRAINT enforce_srid_geom CHECK ((public.st_srid(geom) = 4326))',
+        ');',
+        'COPY public.pts (id) FROM stdin;',
+        '1',
+        '\.',
+        '-- Data for Name: spatial_ref_sys; Type: TABLE DATA; Schema: public; Owner: owner',
+        'COPY public.spatial_ref_sys (srid) FROM stdin;',
+        '2000',
+        '\.',
+        ''
+    );
+    write_file("$tmp/toc", $crlf_toc);
+    write_file("$tmp/replay", $crlf_replay);
+    ($status, undef, $sql, $err) = run_restore('--convert-to-typmod', $dump);
+    is($status, 0, 'CRLF pg_restore output succeeds with --convert-to-typmod');
+    like($sql, qr/CREATE TEMP TABLE _pgis_restore_spatial_ref_sys/,
+        'CRLF replay prepares spatial_ref_sys before COPY');
+    like($sql, qr/DROP TABLE _pgis_restore_spatial_ref_sys/,
+        'CRLF replay finishes spatial_ref_sys after COPY');
+    like($sql, qr/geom public\.geometry\(POINT,4326\)/,
+        'CRLF CREATE TABLE constraints are rewritten to typmod');
+    unlike($sql, qr/\r/, 'CRLF line endings are normalized in output SQL');
+    write_file("$tmp/toc", $entry);
+    unlink "$tmp/replay" or die "unlink replay: $!";
+}
+
 done_testing();

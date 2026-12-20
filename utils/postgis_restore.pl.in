@@ -157,6 +157,7 @@ print STDERR "  Writing manifest of things to read from dump file...\n" if $DEBU
 my $dump;
 if ( defined($POSTGIS_TOC) && !@restoreArgs ) {
   open($dump, '<', $POSTGIS_TOC) || die "$me: Cannot open TOC file '$POSTGIS_TOC': $!\n";
+  binmode($dump, ':raw:crlf');
 }
 else {
   push @$list_args, '-L', $POSTGIS_TOC if defined($POSTGIS_TOC);
@@ -219,6 +220,7 @@ if ( $table_toc ) {
 }
 open( INPUT, '-|', 'pg_restore', @$replay_args, '-f', '-', '-L', $manifest, '--', $dumpfile )
   || die "$me:\tCan't run pg_restore\n";
+binmode(INPUT, ':raw:crlf');
 
 # Keep catalog preparation and cleanup in the same transaction as replay.
 # The native transaction flag was validated while selecting the TOC.
@@ -412,6 +414,7 @@ print STDERR "Done.\n";
 sub open_toc {
   open(my $toc, '-|', 'pg_restore', '-l', @_, '-f', '-', '--', $dumpfile)
     || die "$me: Cannot open dump file '$dumpfile'\n";
+  binmode($toc, ':raw:crlf');
   return $toc;
 }
 
@@ -852,6 +855,7 @@ sub tables_to_keep
 	my ($toc) = @_;
 	open(my $input, '-|', 'pg_restore', '--schema-only', '-f', '-', '-L', $toc, '--', $dumpfile)
 		|| die "$me: can't inspect archive table definitions: $!\n";
+	binmode($input, ':raw:crlf');
 	my (%related, %seen, %keep);
 	while ( my $line = <$input> )
 	{

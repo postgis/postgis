@@ -338,7 +338,7 @@ lw_pt_seg_perp_dist_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B)
  * Exact projection region of C onto segment AB:
  *   -1 if dot(C - A, B - A) <= 0 (closest to A)
  *    1 if dot(C - B, B - A) >= 0 (closest to B)
- *    0 if strictly interior, with exact r in (0, 1) via dotA / (dotA - dotB).
+ *    0 if strictly interior, with exact r in (0, 1) via dot_a / (dot_a - dot_b).
  */
 static int
 lw_pt_seg_proj_region_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B, double *r_out)

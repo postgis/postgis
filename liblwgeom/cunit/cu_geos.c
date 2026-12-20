@@ -401,7 +401,20 @@ test_geos_overlay_rectangle_shortcut(void)
 
 				LWGEOM *ed = lwgeom_difference_prec(first, second, 0);
 				LWGEOM *od = lwgeom_difference(first, second);
+#if POSTGIS_GEOS_VERSION >= 31200
 				CU_ASSERT_TRUE((ed && od) ? lwgeom_same(od, ed) : od == ed);
+#else
+				/* GEOS < 3.12 drops Z on empty geometries (GEOSHasZ_r). */
+				if (ed && od && lwgeom_is_empty(od) && lwgeom_is_empty(ed))
+				{
+					CU_ASSERT_TRUE(od->type == ed->type && od->srid == ed->srid &&
+						       lwgeom_has_m(od) == lwgeom_has_m(ed));
+				}
+				else
+				{
+					CU_ASSERT_TRUE((ed && od) ? lwgeom_same(od, ed) : od == ed);
+				}
+#endif
 				lwgeom_free(ed);
 				lwgeom_free(od);
 
@@ -434,11 +447,11 @@ test_geos_overlay_rectangle_guards(void)
 	    {1, "MULTILINESTRING((1 1,2 2),(2 3,3 2))", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "LINESTRING EMPTY"},
 	    {1, "SRID=4326;POINT Z(1 2 9)", "SRID=4326;POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "SRID=4326;POINT EMPTY"},
 	    {1, "POLYGON((1 1,3 1,3 3,1 3,1 1))", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POLYGON EMPTY"},
-	    /* Z on inner geometry is interpolated onto the rectangle. */
-	    {0, "POINT Z(1 2 9)", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POLYGON((0 0 9,0 4 9,4 4 9,4 0 9,0 0 9))"},
-	    /* Precision grid skips shortcuts. */
-	    {0, "POLYGON((0 0,2 0,2 2,0 2,0 0))", "POINT(0.4 0.4)", 1, "POLYGON((0 0,0 2,2 2,2 0,0 0))"},
 #if POSTGIS_GEOS_VERSION >= 31500
+	    /* Precision grid skips shortcuts; ring start vertex differs on GEOS < 3.15. */
+	    {0, "POLYGON((0 0,2 0,2 2,0 2,0 0))", "POINT(0.4 0.4)", 1, "POLYGON((0 0,0 2,2 2,2 0,0 0))"},
+	    /* Z on inner geometry is interpolated onto the rectangle; start vertex preserved on GEOS >= 3.15. */
+	    {0, "POINT Z(1 2 9)", "POLYGON((0 0,4 0,4 4,0 4,0 0))", -1, "POLYGON((0 0 9,0 4 9,4 4 9,4 0 9,0 0 9))"},
 	    /* Preserve rectangle start vertex, orient CW outer / CCW hole, drop M. */
 	    {0, "POINT M(1 2 7)", "POLYGON((4 0,4 4,0 4,0 0,4 0))", -1, "POLYGON((4 0,0 0,0 4,4 4,4 0))"},
 	    {1,
@@ -479,10 +492,38 @@ test_geos_overlay_rectangle_guards(void)
 		lwgeom_free(b);
 	}
 
-	/* Verify Z flag is preserved on empty Difference(Z, rect) result. */
+	/* Verify Z on inner geometry is interpolated onto the rectangle across all GEOS versions. */
 	LWGEOM *pz = lwgeom_from_wkt("POINT Z(1 2 9)", LW_PARSER_CHECK_NONE);
 	LWGEOM *lz = lwgeom_from_wkt("LINESTRING Z(1 1 5,2 2 6)", LW_PARSER_CHECK_NONE);
 	LWGEOM *rect = lwgeom_from_wkt("POLYGON((0 0,4 0,4 4,0 4,0 0))", LW_PARSER_CHECK_NONE);
+	LWGEOM *exp_z = lwgeom_from_wkt("POLYGON((0 0 9,0 4 9,4 4 9,4 0 9,0 0 9))", LW_PARSER_CHECK_NONE);
+	LWGEOM *uz = lwgeom_union(pz, rect);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(uz);
+	LWGEOM *uz_norm = lwgeom_normalize(uz);
+	LWGEOM *exp_z_norm = lwgeom_normalize(exp_z);
+	CU_ASSERT_TRUE(uz_norm && exp_z_norm && lwgeom_same(uz_norm, exp_z_norm));
+	lwgeom_free(uz_norm);
+	lwgeom_free(exp_z_norm);
+	lwgeom_free(uz);
+	lwgeom_free(exp_z);
+
+	/* Precision grid skips shortcuts; ring start vertex differs on GEOS < 3.15. */
+	LWGEOM *pg_rect = lwgeom_from_wkt("POLYGON((0 0,2 0,2 2,0 2,0 0))", LW_PARSER_CHECK_NONE);
+	LWGEOM *pg_pt = lwgeom_from_wkt("POINT(0.4 0.4)", LW_PARSER_CHECK_NONE);
+	LWGEOM *pg_exp = lwgeom_from_wkt("POLYGON((0 0,0 2,2 2,2 0,0 0))", LW_PARSER_CHECK_NONE);
+	LWGEOM *pg_out = lwgeom_union_prec(pg_rect, pg_pt, 1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pg_out);
+	LWGEOM *pg_out_norm = lwgeom_normalize(pg_out);
+	LWGEOM *pg_exp_norm = lwgeom_normalize(pg_exp);
+	CU_ASSERT_TRUE(pg_out_norm && pg_exp_norm && lwgeom_same(pg_out_norm, pg_exp_norm));
+	lwgeom_free(pg_out_norm);
+	lwgeom_free(pg_exp_norm);
+	lwgeom_free(pg_out);
+	lwgeom_free(pg_exp);
+	lwgeom_free(pg_pt);
+	lwgeom_free(pg_rect);
+
+	/* Verify Z flag is preserved on empty Difference(Z, rect) result. */
 	LWGEOM *dp = lwgeom_difference(pz, rect);
 	LWGEOM *dl = lwgeom_difference(lz, rect);
 	CU_ASSERT_TRUE(dp && lwgeom_is_empty(dp) && lwgeom_has_z(dp) && !lwgeom_has_m(dp));

@@ -3030,7 +3030,7 @@ me_getShorterSplitRingEdges(const LWT_BE_TOPOLOGY *t,
 	LWT_ELEMID cur[2] = {pos_start, neg_start};
 	LWT_ELEMID seeds[2] = {new_edge_id, -new_edge_id};
 	LWT_ELEMID ends[2] = {pos_end, neg_end};
-	LWT_ELEMID opps[2] = {neg_end, pos_end};
+	LWT_ELEMID opposite[2] = {neg_end, pos_end};
 	bool active[2] = {pos_start != 0, neg_start != 0};
 	bool closed[2] = {false, false};
 
@@ -3062,7 +3062,7 @@ me_getShorterSplitRingEdges(const LWT_BE_TOPOLOGY *t,
 				rings[s] = lwrealloc(rings[s], sizeof(LWT_ELEMID) * caps[s]);
 			}
 			rings[s][counts[s]++] = seid;
-			if (opps[s] && seid == opps[s])
+			if (opposite[s] && seid == opposite[s])
 			{
 				lwfree(rings[0]);
 				lwfree(rings[1]);
@@ -3217,11 +3217,11 @@ test_lwt_AddLine_3d_split_preserves_edge_z(void)
 	CU_ASSERT_EQUAL_FATAL(ctx.nnodes, 4);
 	CU_ASSERT_EQUAL_FATAL(ctx.nedges, 3);
 	CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_z(ctx.nodes[2].geom), 15.0, 1e-12);
-	for (int i = 0; i < ctx.nedges; i++)
+	for (uint64_t i = 0; i < ctx.nedges; i++)
 	{
 		POINT4D ep;
 		LWT_ISO_NODE *sn = NULL, *en = NULL;
-		for (int j = 0; j < ctx.nnodes; j++)
+		for (uint64_t j = 0; j < ctx.nnodes; j++)
 		{
 			if (ctx.nodes[j].node_id == ctx.edges[i].start_node)
 				sn = &ctx.nodes[j];
