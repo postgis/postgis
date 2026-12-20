@@ -1755,6 +1755,29 @@ class VisualExampleTest(unittest.TestCase):
             self.assertIn("ST_FromGDALRaster(decode('", expanded)
             self.assertIn("', 'base64'))", expanded)
 
+    def test_tif_fixture_expands_to_exact_base64_expression(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tif = Path(tmpdir) / "dem_sample.tif"
+            tif.write_bytes(b"II*\x00dem-payload")
+            with mock.patch("postgis_exampletest.visual_fixture_paths", return_value=[tif]):
+                expanded = self.tester.expand_visual_fixtures(
+                    "SELECT :visual_fixture_dem_sample AS rast"
+                )
+        self.assertEqual(
+            "SELECT ST_FromGDALRaster(decode('SUkqAGRlbS1wYXlsb2Fk', 'base64')) AS rast",
+            expanded,
+        )
+
+    def test_large_psql_query_uses_stdin_instead_of_argv(self):
+        big_query = "SELECT '" + ("x" * 70000) + "'"
+        completed = mock.Mock(returncode=0, stdout=" ?column? \n----------\n ok\n(1 row)\n", stderr="")
+        with mock.patch("postgis_exampletest.subprocess.run", return_value=completed) as run_mock:
+            self.tester.run_psql_query("visdb", big_query)
+        cmd = run_mock.call_args.args[0]
+        self.assertIn("-q", cmd)
+        self.assertNotIn("-c", cmd)
+        self.assertEqual(big_query + "\n;\n", run_mock.call_args.kwargs["input"])
+
     def test_unknown_visual_fixture_is_an_error(self):
         with self.assertRaisesRegex(RuntimeError, "Unknown visual example fixture"):
             self.tester.expand_visual_fixtures("SELECT :visual_fixture_missing")
