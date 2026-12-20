@@ -1358,7 +1358,7 @@ SELECT ST_Overlaps(a, b) AS overlaps, ST_Crosses(a, b) AS crosses,
 FROM (SELECT 'POINT (100 100)'::geometry As a,
              'LINESTRING (30 50,40 160,160 40,180 160)'::geometry  AS b) AS t</programlisting>
 <screen role="visual-primary visual-overlay text-primary">overlaps | crosses | intersects | b_contains_a
----------+----------------------+--------------
+---------+---------+------------+--------------
 f        | f       | t          | t</screen>
 <para>A LineString that partly covers a Polygon intersects and crosses,
 but does not overlap since it has different dimension.</para>

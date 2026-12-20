@@ -1115,12 +1115,12 @@ FROM cases
 WHERE NOT ST_IsValid(geom)
   AND ST_IsValidReason(geom) LIKE reason_pattern
 ORDER BY label;</programlisting>
-<screen xml:id="visual-invalid-polygons" role="visual-primary visual-output-only visual-row-panels text-primary geometry-as-text">          label          | geom
--------------------------+----------------------------------------------------------------------------------------------------------------------------------------
+<screen xml:id="visual-invalid-polygons" role="visual-primary visual-output-only visual-row-panels text-primary geometry-as-text">          label            | geom
+---------------------------+----------------------------------------------------------------------------------------------------------------------------------------
  (j) disconnected interior | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(130 170,10 140,50 120,110 110,130 170))
- (k) crossing rings       | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(90 189,10 139,80 110,110 130,90 189))
- (l) cut line             | POLYGON((10 100,60 140,60 190,60 140,130 170,190 60,160 10,50 20,10 100))
- (m) hole outside shell   | POLYGON((10 40,10 100,130 130,190 80,140 20,50 10,10 40),(81 143,103 143,112 162,107 175,89 183,71 169,81 143))</screen>
+ (k) crossing rings        | POLYGON((10 140,90 190,130 170,190 60,160 10,50 20,10 140),(90 189,10 139,80 110,110 130,90 189))
+ (l) cut line              | POLYGON((10 100,60 140,60 190,60 140,130 170,190 60,160 10,50 20,10 100))
+ (m) hole outside shell    | POLYGON((10 40,10 100,130 130,190 80,140 20,50 10,10 40),(81 143,103 143,112 162,107 175,89 183,71 169,81 143))</screen>
 
 	  <para>A <varname>MULTIPOLYGON</varname> is <emphasis>valid</emphasis> if:
 	  </para>
@@ -2205,7 +2205,7 @@ for %%F in ("C:\data\shapefiles\*.shp") do (
       5 | LINESTRING(190131 224148,190871 228134) | Phil Tce
       6 | LINESTRING(198231 263418,198213 268322) | Dave Cres
       7 | LINESTRING(218421 284121,224123 241231) | Chris Way
-(6 rows)</screen>
+(7 rows)</screen>
 
 	  <para>There will be times when some kind of restriction is
 	  necessary to cut down the number of records returned. In the case of
