@@ -125,7 +125,7 @@ steps:
   build-html:
     image: *test_image
     pull: true
-    depends_on: [ check-xml, render-visual-examples ]
+    depends_on: [ check-xml, build-images ]
     commands:
       - make -C build-docs/doc html
     when:
@@ -141,9 +141,9 @@ steps:
   build-chunked-html:
     image: *test_image
     pull: true
-    depends_on: [ check-xml, render-visual-examples ]
+    depends_on: [ check-xml, build-images ]
     commands:
-      - make -C build-docs/doc html
+      - make -C build-docs/doc chunked-html
     when:
       - path: *when_path
   build-pdf:
