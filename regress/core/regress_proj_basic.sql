@@ -48,3 +48,48 @@ EXCEPTION WHEN OTHERS THEN
 	RAISE NOTICE 'empty bounds rejected';
 END
 $$;
+
+-- Geography overload and text disambiguation wrapper.
+SELECT 'srs_search_geog_eq_geom',
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geography)) =
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geometry));
+
+SELECT 'srs_search_text_eq_geom',
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)')) =
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geometry)),
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)', authname => 'EPSG')) =
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geometry)),
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geography, authname => 'EPSG')) =
+	(SELECT array_agg(ROW(auth_name, auth_srid)) FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geometry));
+
+-- Returned CRSs are ordered by area of use, smallest to largest.
+WITH search AS (
+	SELECT row_number() OVER () AS rn,
+		(ST_Y(point_ne) - ST_Y(point_sw)) *
+			CASE
+				WHEN ST_X(point_ne) < ST_X(point_sw) THEN 360.0 - (ST_X(point_sw) - ST_X(point_ne))
+				ELSE ST_X(point_ne) - ST_X(point_sw)
+			END AS area
+	FROM postgis_srs_search('SRID=4326;LINESTRING(-90 30,-91 31)'::geography)
+),
+ordered AS (
+	SELECT area, lag(area) OVER (ORDER BY rn) AS prev_area
+	FROM search
+)
+SELECT 'srs_search_area_order',
+	count(*) >= 2,
+	count(DISTINCT area) >= 2,
+	bool_and(prev_area IS NULL OR area >= prev_area)
+FROM ordered;
+
+DO $$
+BEGIN
+	PERFORM * FROM postgis_srs_search('POINT EMPTY'::geography, 'EPSG');
+	RAISE EXCEPTION 'empty geography bounds were accepted';
+EXCEPTION WHEN OTHERS THEN
+	IF SQLERRM != 'postgis_srs_search: cannot search with an empty bounds geometry' THEN
+		RAISE;
+	END IF;
+	RAISE NOTICE 'empty geography bounds rejected';
+END
+$$;

@@ -1093,4 +1093,38 @@ CREATE OR REPLACE FUNCTION ST_AddMeasure(bytea, float8, float8)
 		SELECT @extschema@.ST_AddMeasure($1::@extschema@.geometry, $2, $3);
 	END;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION postgis_srs_search(
+		bounds geography,
+		authname text DEFAULT 'EPSG')
+	RETURNS TABLE(
+		auth_name TEXT,
+		auth_srid TEXT,
+		srname TEXT,
+		srtext TEXT,
+		proj4text TEXT,
+		point_sw GEOMETRY,
+		point_ne GEOMETRY
+		)
+	AS $$ SELECT * FROM @extschema@.postgis_srs_search($1::@extschema@.geometry, $2); $$
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
+-- Availability: 3.8.0 - this prevents unknown from causing ambiguous name because of geography
+CREATE OR REPLACE FUNCTION postgis_srs_search(
+		bounds text,
+		authname text DEFAULT 'EPSG')
+	RETURNS TABLE(
+		auth_name TEXT,
+		auth_srid TEXT,
+		srname TEXT,
+		srtext TEXT,
+		proj4text TEXT,
+		point_sw GEOMETRY,
+		point_ne GEOMETRY
+		)
+	AS $$ SELECT * FROM @extschema@.postgis_srs_search($1::@extschema@.geometry, $2); $$
+	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_HIGH;
+
 ----------------------------------------------------------------

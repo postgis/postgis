@@ -639,6 +639,11 @@ point_ne  | POINT(-114.08 60.01)</screen>
                 <paramdef><type>geometry </type> <parameter>bounds</parameter></paramdef>
                 <paramdef choice="opt"><type>text </type> <parameter>auth_name=EPSG</parameter></paramdef>
             </funcprototype>
+            <funcprototype>
+                <funcdef>table(auth_name text, auth_srid text, srname text, srtext text, proj4text text, point_sw geometry, point_ne geometry) <function>postgis_srs_search</function></funcdef>
+                <paramdef><type>geography </type> <parameter>bounds</parameter></paramdef>
+                <paramdef choice="opt"><type>text </type> <parameter>auth_name=EPSG</parameter></paramdef>
+            </funcprototype>
         </funcsynopsis>
     </refsynopsisdiv>
 
@@ -651,6 +656,7 @@ point_ne  | POINT(-114.08 60.01)</screen>
       <para>The search only looks for projected coordinate systems, and is intended for users to explore the possible systems that work for the extent of their data.</para>
 
       <para role="availability" conformance="3.4.0">Availability: 3.4.0</para>
+      <para role="changed" conformance="3.8.0">Changed: 3.8.0 Added geography support.</para>
       <para>Proj version 6+</para>
 
     </refsection>
