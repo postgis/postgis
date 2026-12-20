@@ -112,8 +112,8 @@ FROM (
          )::geography AS geog
 ) AS subquery;</programlisting>
 	<screen role="text-primary"> sqft_spheroid | sqft_sphere | sqm_spheroid
-----------------+-------------+--------------
-         928.68 |      927.19 |        86.28</screen>
+---------------+-------------+--------------
+        928.68 |      927.19 |        86.28</screen>
 
  <para>If your data is in geography already:</para>
 	 <programlisting language="sql">SELECT ST_Area(geog) / 0.3048 ^ 2 AS sqft,
@@ -258,9 +258,9 @@ ORDER BY path;</programlisting>
 <programlisting language="sql">
 SELECT degrees(ST_Azimuth(ST_Point(25, 45), ST_Point(75, 100))) AS degA_B,
        degrees(ST_Azimuth(ST_Point(75, 100), ST_Point(25, 45) )) AS degB_A;</programlisting>
-<screen role="text-primary">      dega_b       |     degb_a
-------------------+------------------
-42.27368900609371 | 222.27368900609372</screen>
+<screen role="text-primary">      dega_b       |       degb_a
+-------------------+--------------------
+ 42.27368900609371 | 222.27368900609372</screen>
 
         <para>Compass direction labels can be computed from the azimuth.</para>
 <programlisting language="sql">WITH directions(deg) AS (VALUES
@@ -1192,9 +1192,9 @@ SELECT ST_Length(ST_Transform(
 SELECT ST_Length(the_geog) As length_spheroid, ST_Length(the_geog, false) As length_sphere
 FROM (SELECT ST_GeographyFromText('SRID=4326;LINESTRING(-72.1260 42.45,-72.1240 42.45666,-72.123 42.1546)') As the_geog)
  As foo;</programlisting>
-<screen role="visual-primary text-primary"> length_spheroid  |  length_sphere
-------------------+------------------
-34310.5703627284 | 34346.20609607416</screen>
+<screen role="visual-primary text-primary"> length_spheroid  |   length_sphere
+------------------+-------------------
+ 34310.5703627284 | 34346.20609607416</screen>
 		  </refsection>
 		<refsection>
 			<title>See Also</title>
@@ -1336,8 +1336,8 @@ SELECT ST_LengthSpheroid(geom, sph_m) AS tot_len,
        ST_LengthSpheroid(ST_GeometryN(geom, 1), sph_m) AS len_line1,
        ST_LengthSpheroid(ST_GeometryN(geom, 2), sph_m) AS len_line2
 FROM sample;</programlisting>
-<screen role="visual-primary text-primary">     tot_len      |    len_line1     |    len_line2
-------------------+------------------+------------------
+<screen role="visual-primary text-primary">      tot_len      |     len_line1     |     len_line2
+-------------------+-------------------+-------------------
  85204.52077117894 | 13986.87252824332 | 71217.64824293563</screen>
 <para>This example uses 3D input; Z contributes to the measured result.</para>
 <programlisting language="sql">WITH sample AS (
@@ -1349,8 +1349,8 @@ SELECT ST_LengthSpheroid(geom, sph_m) AS tot_len,
        ST_LengthSpheroid(ST_GeometryN(geom, 1), sph_m) AS len_line1,
        ST_LengthSpheroid(ST_GeometryN(geom, 2), sph_m) AS len_line2
 FROM sample;</programlisting>
-<screen role="visual-primary text-primary">     tot_len      |    len_line1    |    len_line2
-------------------+-----------------+------------------
+<screen role="visual-primary text-primary">      tot_len      |     len_line1      |     len_line2
+-------------------+--------------------+-------------------
  85204.52592562366 | 13986.876103023424 | 71217.64982260024</screen>
 	  </refsection>
 
@@ -1938,9 +1938,9 @@ FROM ST_GeogFromText('MULTIPOLYGON(((-71.1044543107478 42.340674480411,-71.10445
 		<programlisting language="sql">SELECT ST_3DPerimeter(geom), ST_Perimeter2D(geom), ST_Perimeter(geom) FROM
             (SELECT 'SRID=2249;POLYGON((743238 2967416 2,743238 2967450 1,
 743265.625 2967416 1,743238 2967416 2))'::geometry As geom) As foo;</programlisting>
-<screen role="visual-primary text-primary">  ST_3DPerimeter  |  st_perimeter2d  |   st_perimeter
-------------------+------------------+------------------
-105.46579359767418 | 105.43299727218763 | 105.43299727218763</screen>
+<screen role="visual-primary text-primary">   st_3dperimeter   |   st_perimeter2d   |    st_perimeter
+--------------------+--------------------+--------------------
+ 105.46579359767418 | 105.43299727218763 | 105.43299727218763</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->

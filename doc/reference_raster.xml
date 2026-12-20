@@ -921,7 +921,7 @@ SELECT DropRasterConstraints ('myrasters', 'rast');</programlisting>
 SELECT srid, scale_x, scale_y, blocksize_x, blocksize_y, num_bands, pixel_types, nodata_values
     FROM raster_columns
     WHERE r_table_name = 'myrasters';</programlisting>
-<screen role="text-primary"> srid | scale_x | scale_y | blocksize_x | blocksize_y | num_bands | pixel_types| nodata_values
+<screen role="text-primary"> srid | scale_x | scale_y | blocksize_x | blocksize_y | num_bands | pixel_types | nodata_values
 ------+---------+---------+-------------+-------------+-----------+-------------+---------------
     0 |         |         |             |             |           |             |</screen>
       </refsection>
@@ -2991,10 +2991,10 @@ FROM raster;</programlisting>
 ST_ScaleX(rast) As scalex, ST_ScaleY(rast) As scaley, ST_SkewX(rast) As skewx,
 ST_SkewY(rast) As skewy
 FROM dummy_rast;</programlisting>
-<screen role="text-primary">    rastwidth | pixwidth | scalex | scaley | skewx | skewy
+<screen role="text-primary"> rastwidth | pixwidth | scalex | scaley | skewx | skewy
 -----------+----------+--------+--------+-------+----------
-10 |        2 |      2 |      3 |     0 |        0
- 5 |     0.05 |   0.05 |  -0.05 |     0 |        0</screen>
+        10 |        2 |      2 |      3 |     0 |        0
+         5 |     0.05 |   0.05 |  -0.05 |     0 |        0</screen>
 
 
             <para>Rasters with skew different than 0.</para>
@@ -3004,10 +3004,10 @@ ST_ScaleX(rast) As scalex, ST_ScaleY(rast) As scaley, ST_SkewX(rast) As skewx,
 ST_SkewY(rast) As skewy
 FROM (SELECT ST_SetSkew(rast, 0.5, 0.5) As rast
 FROM dummy_rast) As skewed;</programlisting>
-<screen role="text-primary">    rastwidth |     pixwidth      | scalex | scaley | skewx | skewy
+<screen role="text-primary"> rastwidth |     pixwidth      | scalex | scaley | skewx | skewy
 -----------+-------------------+--------+--------+-------+----------
-10 |  2.06155281280883 |      2 |      3 |   0.5 |      0.5
- 5 | 0.502493781056044 |   0.05 |  -0.05 |   0.5 |      0.5</screen>
+        10 |  2.06155281280883 |      2 |      3 |   0.5 |      0.5
+         5 | 0.502493781056044 |   0.05 |  -0.05 |   0.5 |      0.5</screen>
 
     </refsection>
 
@@ -4423,10 +4423,10 @@ WHERE rid = 2;</programlisting>
                 <programlisting language="sql">SELECT rid, ST_HasNoBand(rast) As hb1, ST_HasNoBand(rast, 2) as hb2,
 ST_HasNoBand(rast, 4) as hb4, ST_NumBands(rast) As numbands
 FROM dummy_rast;</programlisting>
-<screen role="text-primary">rid | hb1 | hb2 | hb4 | numbands
+<screen role="text-primary"> rid | hb1 | hb2 | hb4 | numbands
 -----+-----+-----+-----+----------
-1 | t   | t   | t   |        0
-2 | f   | f   | t   |        3</screen>
+   1 | t   | t   | t   |        0
+   2 | f   | f   | t   |        3</screen>
 
             </refsection>
 
@@ -4560,7 +4560,7 @@ SELECT x, y, val, geom AS geom
 FROM pixels
 ORDER BY x, y;</programlisting>
 <screen role="visual geometry-as-text"> x | y | val |                geom
----+---+-----------------------------------------------------------------------------
+---+---+-----+-----------------------------------------------------------------------------
  1 | 2 |   1 | POLYGON((0.001 -0.001,0.002 0,0.003 -0.001,0.002 -0.002,0.001 -0.001))
  2 | 1 |   1 | POLYGON((0.001 0.001,0.002 0.002,0.003 0.001,0.002 0,0.001 0.001))
  2 | 2 |  10 | POLYGON((0.002 0,0.003 0.001,0.004 0,0.003 -0.001,0.002 0))</screen>
@@ -5310,8 +5310,8 @@ FROM terrain CROSS JOIN (VALUES (1), (3)) AS heights(h)
 ORDER BY h;</programlisting>
                 <screen xml:id="ST_IsVisible_profile" role="visual-row-panels visual-output-only text-primary"> label | visible |              terrain             |      sightline
 -------+---------+----------------------------------+---------------------
- 1 m   | f       | LINESTRING(0 0,1 0,2 2,3 0,4 0) | LINESTRING(0 1,4 1)
- 3 m   | t       | LINESTRING(0 0,1 0,2 2,3 0,4 0) | LINESTRING(0 3,4 3)
+ 1 m   | f       | LINESTRING(0 0,1 0,2 2,3 0,4 0)  | LINESTRING(0 1,4 1)
+ 3 m   | t       | LINESTRING(0 0,1 0,2 2,3 0,4 0)  | LINESTRING(0 3,4 3)
 (2 rows)</screen>
             </refsection>
 
@@ -8286,7 +8286,7 @@ pixel_grid    | MULTILINESTRING((0 2,1 2,1 1,0 1,0 2),(1 2,2 2,2 1,1 1,1 2),(0 1
 SELECT rid, ST_Count(ST_SetBandNoDataValue(rast, 249)) As exclude_nodata,
         ST_Count(ST_SetBandNoDataValue(rast, 249), false) As include_nodata
     FROM dummy_rast WHERE rid=2;</programlisting>
-<screen role="text-primary">rid | exclude_nodata | include_nodata
+<screen role="text-primary"> rid | exclude_nodata | include_nodata
 -----+----------------+----------------
    2 |             23 |             25</screen>
             </refsection>
@@ -9140,9 +9140,9 @@ GROUP BY building_id
 ORDER BY building_id;]]></programlisting>
 <screen role="text-primary"> building_id | num_pixels | min_pval | max_pval |     avg_pval
 -------------+------------+----------+----------+------------------
-        100 |       1090 |        1 |      255 | 61.0697247706422
-        103 |        655 |        7 |      182 | 70.5038167938931
-        150 |        895 |        2 |      252 | 185.642458100559
+         100 |       1090 |        1 |      255 | 61.0697247706422
+         103 |        655 |        7 |      182 | 70.5038167938931
+         150 |        895 |        2 |      252 | 185.642458100559
 </screen>
 
                 <para>Raster coverage.</para>
@@ -11043,14 +11043,14 @@ CROSS JOIN LATERAL (VALUES
         E'nv 255 255 255 0'
     ))
 ) AS variants(title, rendered);</programlisting>
-                    <screen role="visual-primary"> title      | image
-------------+--------------------------------
- original   | PNG image, 224 x 295 pixels
- grayscale | PNG image, 224 x 295 pixels
- pseudocolor| PNG image, 224 x 295 pixels
- fire       | PNG image, 224 x 295 pixels
- blue-red   | PNG image, 224 x 295 pixels
- custom red | PNG image, 224 x 295 pixels
+                    <screen role="visual-primary"> title       | image
+-------------+--------------------------------
+ original    | PNG image, 224 x 295 pixels
+ grayscale   | PNG image, 224 x 295 pixels
+ pseudocolor | PNG image, 224 x 295 pixels
+ fire        | PNG image, 224 x 295 pixels
+ blue-red    | PNG image, 224 x 295 pixels
+ custom red  | PNG image, 224 x 295 pixels
                     </screen>
                 </refsection>
 
@@ -11169,8 +11169,8 @@ CROSS JOIN LATERAL (VALUES
         ROW(rast, 3)::rastbandarg
     ]::rastbandarg[])) AS "grayscale (variant 2)"
 FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
-<screen role="visual-primary"> RGB source                   | grayscale (variant 1)      | grayscale (variant 2)
-------------------------------+----------------------------+----------------------------
+<screen role="visual-primary"> RGB source                   | grayscale (variant 1)       | grayscale (variant 2)
+------------------------------+-----------------------------+----------------------------
  PNG image, 199 x 140 pixels  | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels
 (1 row)</screen>
                 </refsection>
@@ -14335,8 +14335,8 @@ WHERE ST_Intersects(rast, ST_GeomFromText('LINESTRING(230486 887771,230500 88772
 SELECT ST_AsPNG(ST_Union(a, b)) AS "LAST",
        ST_AsPNG(ST_Union(ARRAY[a, b], 'FIRST')) AS "FIRST"
 FROM tiles;</programlisting>
-<screen xml:id="visual-raster-union-order" role="visual-primary">           LAST           |          FIRST
---------------------------+---------------------------
+<screen xml:id="visual-raster-union-order" role="visual-primary">           LAST             |          FIRST
+----------------------------+---------------------------
  PNG image, 110 x 40 pixels | PNG image, 110 x 40 pixels</screen>
                     <para>Sum two readings at each station, then average the
                     station totals. Each raster has one pixel. The two sums

@@ -637,8 +637,8 @@ SELECT ST_Length(geom) AS length_2d,
        ST_3DLength(geom) AS length_3d,
        ST_LineSubstring(geom, 0, 0.5) AS substring
 FROM data;</programlisting>
-<screen role="visual-overlay text-primary geometry-as-text"> length_2d |    length_3d     |              substring
------------+------------------+-------------------------------------
+<screen role="visual-overlay text-primary geometry-as-text"> length_2d |    length_3d       |              substring
+-----------+--------------------+-------------------------------------
         10 | 14.819145939191106 | LINESTRING Z (0 0 0,0 2 5,0 5 6.875)</screen>
 		  </refsection>
 

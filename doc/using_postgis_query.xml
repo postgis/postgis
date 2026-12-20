@@ -357,7 +357,7 @@ SELECT
 FROM relation
 WHERE ST_RelateMatch(matrix, '102101FF2')
 ORDER BY id;</programlisting>
-<screen xml:id="visual-relate-lake-wharves" role="visual-primary visual-overlay text-primary geometry-as-text"> wharf |           matching wharf           |  matrix
+<screen xml:id="visual-relate-lake-wharves" role="visual-primary visual-overlay text-primary geometry-as-text"> wharf |           matching wharf          |  matrix
 -------+-----------------------------------+-----------
      1 | LINESTRING(120 180,145 85,110 80) | 102101FF2
 (1 row)</screen>

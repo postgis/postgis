@@ -666,9 +666,9 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 		<programlisting language="sql">SELECT ST_LineFromText('LINESTRING(1 2,3 4)') AS aline,
 ST_LineFromText('POINT(1 2)') IS NULL AS null_return;</programlisting>
 		<screen role="text-primary geometry-as-text">
-aline                 | null_return
-------------------------------------
-LINESTRING(1 2,3 4)  | t
+        aline        | null_return
+---------------------+-------------
+ LINESTRING(1 2,3 4) | t
                 </screen>
 	  </refsection>
 
@@ -1278,9 +1278,9 @@ ST_LineFromWKB(
     ST_AsBinary(ST_GeomFromText('POINT(1 2)'))
 ) IS NULL AS null_return;</programlisting>
 		<screen role="text-primary geometry-as-text">
-aline                 | null_return
-------------------------------------
-LINESTRING(1 2,3 4)  | t
+        aline        | null_return
+---------------------+-------------
+ LINESTRING(1 2,3 4) | t
                 </screen>
 	  </refsection>
 
@@ -1351,9 +1351,9 @@ ST_LinestringFromWKB(
     ST_AsBinary(ST_GeomFromText('POINT(1 2)'))
 ) IS NULL AS null_return;</programlisting>
 		<screen role="text-primary geometry-as-text">
-aline                 | null_return
-------------------------------------
-LINESTRING(1 2,3 4)  | t</screen>
+        aline        | null_return
+---------------------+-------------
+ LINESTRING(1 2,3 4) | t</screen>
 	  </refsection>
 
 	  <!-- Optionally add a "See Also" section -->

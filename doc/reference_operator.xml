@@ -386,9 +386,9 @@ FROM ( VALUES
     (3, 'LINESTRING M(1 2 1, 4 6 1)'::geometry)) AS tbl2;
 ]]></programlisting>
 <screen><![CDATA[ column1 | column1 | overlaps_3zm | overlaps_2d
----------+---------+-------------+-------------
-       1 |       3 | t           | t
-       2 |       3 | f           | t
+---------+---------+--------------+-------------
+       1 |       3 | t            | t
+       2 |       3 | f            | t
 ]]></screen>
 
 		  </refsection>
@@ -2123,7 +2123,7 @@ SELECT track_id, dist FROM (
   ORDER BY tr |=| :qt
   LIMIT 5
 ) foo;</programlisting>
-<screen> track_id        dist
+<screen> track_id |       dist
 ----------+-------------------
       395 | 0.576496831518066
       380 |  5.06797130410151

@@ -250,9 +250,9 @@ It always gives a 2D result even when used on a 3D geometry.</para></note>
 ST_NPoints(ST_Buffer('POINT(100 90)'::geometry, 50, 2)) As lamecircle_pcount;
 </programlisting>
 <screen>
-promisingcircle_pcount | lamecircle_pcount
+ promisingcircle_pcount | lamecircle_pcount
 ------------------------+-------------------
-             33 |                9
+                     33 |                 9
 </screen>
 
 <para>A lighter, less smooth circle using only 2 points per quarter circle is an octagon.</para>
@@ -3369,8 +3369,8 @@ ORDER BY source;</programlisting>
 )
 SELECT (SELECT ST_Collect(geom) FROM sites) AS input_sites, cell
 FROM cells WHERE id = 1;</programlisting>
-        <screen role="visual-primary text-primary geometry-as-text"> input_sites | cell
--------------+----------------------------------------
+        <screen role="visual-primary text-primary geometry-as-text"> input_sites             | cell
+-------------------------+----------------------------------------
  MULTIPOINT((0 0),(2 0)) | POLYGON((1 -2,-2 -2,-2 2,1 2,1 -2))</screen>
         <programlisting language="sql" role="visual-skip">WITH sites(id, geom) AS (
   VALUES (1, 'POINT(0 0)'::geometry), (2, 'POINT(2 0)'::geometry)
