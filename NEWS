@@ -1187,6 +1187,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1206, GH-1188, Run Woodpecker checks on native macOS and Linux ARM64
           (Darafei Praliaskouski)
  - GT-534, Verify that source tarballs build cleanly (Darafei Praliaskouski)
+ - GT-549, Manual FreeBSD full-suite CI (Darafei Praliaskouski)
  - #4584, GT-1240, GH-1034, Generate the WKT parser for Git builds
           (reported by Raúl Marín Rodríguez; fixed by Darafei Praliaskouski)
  - #5796, GH-986, Build SQL extension bundles without PGXS

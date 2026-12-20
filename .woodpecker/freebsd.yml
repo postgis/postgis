@@ -1,0 +1,15 @@
+labels:
+  platform: freebsd/amd64
+  backend: local
+  osgeo-capability: freebsd-native
+
+# Keep this manual until an exact-commit run passes on a supported agent.
+when:
+  - event: manual
+
+steps:
+  full-suite:
+    image: sh
+    commands:
+      - test "$$(git rev-parse HEAD)" = "$${CI_COMMIT_SHA}"
+      - sh ci/woodie/freebsd.sh
