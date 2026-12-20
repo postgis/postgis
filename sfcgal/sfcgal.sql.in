@@ -95,6 +95,22 @@ CREATE OR REPLACE FUNCTION CG_3DIntersects(geom1 geometry, geom2 geometry)
        LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
        COST 100;
 
+-- Availability: 3.8.0 - requires SFCGAL >= 2.1.0
+CREATE OR REPLACE FUNCTION CG_3DContains(geom1 geometry, geom2 geometry)
+       RETURNS boolean
+       AS 'MODULE_PATHNAME','sfcgal_contains3D'
+       SUPPORT postgis_index_supportfn
+       LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+       _COST_HIGH;
+
+-- Availability: 3.8.0 - requires SFCGAL >= 2.1.0
+CREATE OR REPLACE FUNCTION CG_3DWithin(geom1 geometry, geom2 geometry)
+       RETURNS boolean
+       AS 'MODULE_PATHNAME','sfcgal_within3D'
+       SUPPORT postgis_index_supportfn
+       LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+       _COST_HIGH;
+
 -- Availability: 3.5.0
 CREATE OR REPLACE FUNCTION CG_Intersects(geom1 geometry, geom2 geometry)
        RETURNS boolean

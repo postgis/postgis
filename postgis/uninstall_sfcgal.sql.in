@@ -20,6 +20,8 @@ DROP FUNCTION IF EXISTS postgis_sfcgal_full_version();
 DROP FUNCTION IF EXISTS _postgis_sfcgal_deprecate(text, text, text);
 
 DROP FUNCTION IF EXISTS ST_3DIntersection(geom1 geometry, geom2 geometry);
+DROP FUNCTION IF EXISTS CG_3DContains(geom1 geometry, geom2 geometry);
+DROP FUNCTION IF EXISTS CG_3DWithin(geom1 geometry, geom2 geometry);
 
 DROP FUNCTION IF EXISTS CG_IsValid(geometry);
 DROP FUNCTION IF EXISTS CG_IsValidDetail(geometry);

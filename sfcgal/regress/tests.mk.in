@@ -44,7 +44,8 @@ endif
 ifeq ($(shell expr "$(POSTGIS_SFCGAL_VERSION)" ">=" 20100),1)
 	TESTS += \
 		$(top_srcdir)/sfcgal/regress/simplify.sql \
-		$(top_srcdir)/sfcgal/regress/alphawrapping.sql
+		$(top_srcdir)/sfcgal/regress/alphawrapping.sql \
+		$(top_srcdir)/sfcgal/regress/contains3d.sql
 endif
 ifeq ($(shell expr "$(POSTGIS_SFCGAL_VERSION)" ">=" 20300),1)
 	TESTS += \

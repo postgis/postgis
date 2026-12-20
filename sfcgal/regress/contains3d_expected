@@ -1,0 +1,31 @@
+empty1|f|f
+empty2|f|f
+null1|t|t
+ERROR:  sfcgal_contains3D: Operation on mixed SRID geometries (Point, 4326) != (Point, 3857)
+ERROR:  sfcgal_within3D: Operation on mixed SRID geometries (Point, 4326) != (Point, 3857)
+ERROR:  3D containment check requires finite coordinates
+ERROR:  3D containment check requires finite coordinates
+pt_pt|t|f|t
+mpt_pt|t|f
+line_pt|t|f|t|f|t
+line_line|t|f|t|t|f
+tilted_poly|t|f|f|f|t|f|f|f|t|t
+2d_z0|t|t|f|t|f
+solid_vs_hollow|t|f|t|t|t|f|t|f|f|t|t|t
+collected_boxes|t|f
+gc_prec|f|t|t|t
+large_offset|t|f
+curved|t|f|t
+concave_tri|f|t|t|f
+gist_nd|3
+gist_nd_within|3
+gist_nd_swapped|3
+gist_nd_within_swapped|3
+gist_2d|4
+gist_2d_within|4
+spgist_3d|5
+spgist_3d_within|5
+spgist_nd|6
+spgist_nd_within|6
+brin_3d|7
+brin_3d_within|7
