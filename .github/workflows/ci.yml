@@ -134,11 +134,20 @@ jobs:
     - name: 'DocBook QA unit tests'
       run: |
         python3 utils/docs/tests/test_docbook_qa.py
+        python3 utils/docs/tests/test_check_po_xml.py
     - name: 'DocBook source lint'
       run: |
         xmllint --xinclude --noent doc/postgis.xml > postgis-out.xml 2>/dev/null
         python3 utils/docs/docbook_qa.py lint-source --fail-on warning --max-warnings 0 postgis-out.xml
-        python3 utils/docs/check_po_xml.py
 
     - name: 'NEWS validation'
       run: sh utils/docs/check_news.sh .
+
+  docs-po-check:
+    name: "PO Translation XML Check"
+    runs-on: ubuntu-latest
+    steps:
+    - name: 'Check Out'
+      uses: actions/checkout@v6
+    - name: 'Validate PO XML translations'
+      run: python3 utils/docs/check_po_xml.py

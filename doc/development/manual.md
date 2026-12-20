@@ -49,10 +49,11 @@ function. The comparison is an uninstalled review artifact and
 
 Use `make -C doc check-localized` after translation-related changes, or run
 `python3 utils/docs/check_po_xml.py [file.po]` (or `make -C doc check-po`) to
-catch broken XML fragments and malformed entities such as
-`&last_release_version ;` before a full DocBook build. Use `make -C doc
-update-po` to refresh translation files when source XML changes need to be
-propagated.
+report broken XML fragments, unknown tags, and malformed entities such as
+`&last_release_version ;` in CI without blocking English or localized builds
+(localized builds automatically sanitize broken `msgstr` entries back to English
+at build time via `--sanitize`). Use `make -C doc update-po` to refresh
+translation files when source XML changes need to be propagated.
 
 Manual translations are coordinated in Weblate at
 <https://weblate.osgeo.org/projects/postgis/>. The website currently advertises

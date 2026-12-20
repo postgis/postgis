@@ -43,11 +43,10 @@ Using weblate
 Weblate web-ui to translation was setup here:
 https://weblate.osgeo.org/projects/postgis
 
-Translations made via Weblate will automatically be pushed
-to the master branch of the official repository.
+Translations made via Weblate are validated by CI (`make -C doc check-po`).
+Broken XML fragments in individual `msgstr` entries are automatically dropped to
+English during localized builds so translation errors cannot break English or
+published documentation builds.
 
-Translation directly pushed to the master branch of the
-official repository will be automatically pulled by Weblate,
-as well as changes to the templates (.pot files).
-Pulling is triggered by a webhook, see
-https://git.osgeo.org/gitea/postgis/postgis/settings/hooks
+See <https://gitea.osgeo.org/postgis/postgis/settings/hooks> for repository
+Weblate webhook integration.

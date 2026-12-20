@@ -60,6 +60,8 @@ doc/postgis-nospecial.xml.in
 doc/*.xml.pot
 doc/po/*/*.xml
 doc/po/*/*.xml.in
+doc/po/*/postgis-manual.sanitized.po
+doc/po/*/postgis-manual.sanitized.po.tmp
 doc/po/*/html
 doc/po/*/postgis-html.xsl
 doc/po/*/Makefile

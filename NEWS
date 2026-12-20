@@ -1165,8 +1165,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Developer Experience *
 
- - #5381, Validate DocBook XML and entities in doc/po translations
-          (reported by Regina Obe; fixed by Darafei Praliaskouski)
+ - #5381, #6014, #5074, Validate DocBook XML/entities/elements in doc/po
+          translations via a dedicated non-blocking CI check and fall back
+          individual broken translations to English at build time so Weblate
+          typos never break English or website documentation builds
+          (reported by Regina Obe and Sandro Santilli;
+          fixed by Darafei Praliaskouski)
  - GT-1206, GH-1188, Run Woodpecker checks on native macOS and Linux ARM64
           (Darafei Praliaskouski)
  - GT-534, Verify that source tarballs build cleanly (Darafei Praliaskouski)

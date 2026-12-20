@@ -285,11 +285,13 @@ XML_SOURCE_POTS = $(XML_SOURCES:%.xml=%.xml.pot)
 
 XML_UNIFIED_POT = $(srcdir)/po/templates/postgis-manual.pot
 
+ifeq ($(LOCALIZED_MAKE),)
 PO_FILES = $(patsubst \
 	%, \
 	$(srcdir)/po/%/postgis-manual.po, \
 	$(translations) \
 )
+endif
 
 GENERATED_COMMENT_FILES = $(patsubst \
 	$(srcdir)/xsl/%.xsl, \
@@ -368,7 +370,6 @@ CHECK_UNIT_TARGET = check-docbook-qa-unit
 CHECK_HTML_BLOCK_LABELS_DEPS =
 
 ifneq ($(PYTHON3),)
-CHECK_UNIT_TARGET += check-po
 ifneq ($(XSLTPROC),)
 CHECK_UNIT_TARGET += check-gardentest-escaping
 endif
@@ -529,33 +530,53 @@ review-html: html ## Compare this manual with REVIEW_HTML_BASE using synchronize
 	ln -s "$$baseline" "$(html_builddir)/review/base"
 	$(INSTALL_DATA) $(abs_srcdir)/postgis-review.html $(html_builddir)/review/index.html
 
-# Localized render targets share translated XML files in each language
-# directory.  Build and validate those files once before recursive render
-# targets can run in parallel.
+# Localized targets run per language so one failing locale does not block others
+# under `make -k`.
+localized_check_targets = $(addprefix check-localized-,$(translations))
 localized_html_targets = $(addprefix html-localized-,$(translations))
+localized_html_install_targets = $(addprefix html-install-localized-,$(translations))
 localized_chunked_install_targets = $(addprefix chunked-html-install-localized-,$(translations))
+localized_cheatsheet_install_targets = $(addprefix cheatsheet-install-localized-,$(translations))
 
-.PHONY: html-localized chunked-html-install-localized localized-html-ready localized-html-assets
+.PHONY: check-localized html-localized html-install-localized chunked-html-install-localized cheatsheet-install-localized localized-html-assets
+
+check-localized: $(localized_check_targets) ## Check structural correctness of localized (translated) XML documentation.
+	@:
+
+check-localized-%:
+	@echo "Checking XML for language $*..."
+	$(MAKE) -C po/$* local-check-xml
 
 html-localized: $(localized_html_targets) ## Generate a single-file html/postgis-<lang>.html for supported languages
+	@:
+
+html-install-localized: $(localized_html_install_targets) ## Install single-file html for supported languages
 	@:
 
 chunked-html-install-localized: $(localized_chunked_install_targets) ## Install multi-file html for supported languages
 	@:
 
+cheatsheet-install-localized: $(localized_cheatsheet_install_targets) ## Install cheat sheets for supported languages
+	@:
+
 # Prepare the shared English assets once before the localized HTML fan-out.
 localized-html-assets: $(HTML_REF_INDEX) visual-examples
 
-localized-html-ready: check-localized localized-html-assets
-	@:
-
-html-localized-%: | localized-html-ready
+html-localized-%: check-localized-% | localized-html-assets
 	@echo "Making html for language $*..."
 	$(MAKE) -C po/$* local-html visual_examples_prepared=yes
+
+html-install-localized-%: | localized-html-assets
+	@echo "Making html-install for language $*..."
+	$(MAKE) -C po/$* local-html-install visual_examples_prepared=yes
 
 chunked-html-install-localized-%: | localized-html-assets
 	@echo "Making chunked-html-install for language $*..."
 	$(MAKE) -C po/$* local-chunked-html-install visual_examples_prepared=yes
+
+cheatsheet-install-localized-%:
+	@echo "Making cheatsheet-install for language $*..."
+	$(MAKE) -C po/$* local-cheatsheet-install
 
 %-localized:
 	rule=$(patsubst %-localized,%,$@); \
@@ -860,29 +881,25 @@ else
 endif
 
 check: check-unit ## Check structural correctness of XML documentation and generated HTML block labels
-check-localized: ## Check structural correctness of localized (translated) XML documentation.
-	for lang in $(translations); do \
-		echo "Checking XML for language $$lang..."; \
-		$(MAKE) -C po/$$lang local-check-xml || exit 1; \
-	done
 
 check-regress:
 
 check-unit: $(CHECK_UNIT_TARGET)
 
-check-docbook-qa-unit: $(abs_top_srcdir)/utils/docs/docbook_qa.py $(abs_top_srcdir)/utils/docs/tests/test_docbook_qa.py $(abs_top_srcdir)/utils/docs/xml_tree.py
+check-docbook-qa-unit: $(abs_top_srcdir)/utils/docs/docbook_qa.py $(abs_top_srcdir)/utils/docs/tests/test_docbook_qa.py $(abs_top_srcdir)/utils/docs/xml_tree.py $(abs_top_srcdir)/utils/docs/check_po_xml.py $(abs_top_srcdir)/utils/docs/tests/test_check_po_xml.py
 ifeq ($(PYTHON3),)
 	@echo "Skipping $@: python3 is not available."
 else
 	$(PYTHON3) $(abs_top_srcdir)/utils/docs/tests/test_docbook_qa.py
 	$(PYTHON3) $(abs_top_srcdir)/utils/docs/tests/test_manual_navigation.py
+	$(PYTHON3) $(abs_top_srcdir)/utils/docs/tests/test_check_po_xml.py
 endif
 
 check-po: $(abs_top_srcdir)/utils/docs/check_po_xml.py $(abs_top_srcdir)/doc/postgis.xml ## Validate XML fragments and entities in translation .po files
 ifeq ($(PYTHON3),)
 	@echo "Skipping $@: python3 is not available."
 else
-	$(PYTHON3) $(abs_top_srcdir)/utils/docs/check_po_xml.py
+	$(PYTHON3) $(abs_top_srcdir)/utils/docs/check_po_xml.py --doc-dir "$(abs_srcdir)"
 endif
 
 check-gardentest-escaping: $(abs_top_srcdir)/utils/test_gardentest_escaping.py $(srcdir)/xsl/test_gardentest_escaping.xsl $(srcdir)/xsl/postgis_gardentest.sql.xsl
