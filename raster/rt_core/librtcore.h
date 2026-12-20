@@ -2297,6 +2297,23 @@ bool rt_band_convolve(rt_band src,
 		      bool separable,
 		      bool normalize);
 
+/**
+ * Convolve a band by accumulating weighted neighbor differences around each
+ * pixel: out = (add_center ? center : 0) + scale * sum k(dy,dx) * (nbr - center),
+ * substituting the center value for out-of-bounds or NODATA neighbors.
+ *
+ * @return true on success, false on overflow, NODATA exhaustion, error, or interrupt
+ */
+bool rt_band_convolve_centered(rt_band src,
+			       rt_band dst,
+			       const double *kernel,
+			       uint16_t kwidth,
+			       uint16_t kheight,
+			       double scale,
+			       bool add_center,
+			       bool *overflowed,
+			       bool *nodata_exhausted);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

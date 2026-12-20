@@ -2761,6 +2761,260 @@ _rt_convolve_1d(const double *in_val,
 	return true;
 }
 
+static bool
+_rt_band_read_samples(rt_band src,
+		      double **vals_out,
+		      uint8_t **valid_out,
+		      bool *any_missing_out,
+		      bool *all_nodata_out,
+		      bool *all_finite_out,
+		      double *bmin_out,
+		      double *bmax_out)
+{
+	uint16_t width = rt_band_get_width(src);
+	uint16_t height = rt_band_get_height(src);
+	size_t ncells = (size_t)width * height, dbytes = 0;
+	double *vals;
+	uint8_t *valid;
+	bool any_missing = false, any_valid = false, all_finite = true;
+	double bmin = INFINITY, bmax = -INFINITY;
+
+	if (rt_band_get_isnodata_flag(src))
+	{
+		*vals_out = NULL;
+		*valid_out = NULL;
+		*any_missing_out = ncells > 0;
+		*all_nodata_out = true;
+		if (all_finite_out)
+			*all_finite_out = true;
+		return true;
+	}
+	if (!rt_band_data_size(__func__, width, height, sizeof(double), SIZE_MAX, &dbytes))
+		return false;
+
+	vals = rtalloc(dbytes);
+	valid = rtalloc(ncells ? ncells : 1U);
+	if (!vals || !valid)
+	{
+		if (vals)
+			rtdealloc(vals);
+		if (valid)
+			rtdealloc(valid);
+		rterror("%s: Out of memory reading band samples", __func__);
+		return false;
+	}
+
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(rtdealloc(vals); rtdealloc(valid); return false);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			double v = 0.0;
+			bool missing = false;
+			size_t idx = (size_t)y * width + x;
+
+			if (!rt_band_get_pixel(src, x, y, &v, &missing))
+			{
+				rtdealloc(vals);
+				rtdealloc(valid);
+				return false;
+			}
+			vals[idx] = missing ? 0.0 : v;
+			valid[idx] = missing ? 0 : 1;
+			if (missing)
+			{
+				any_missing = true;
+				continue;
+			}
+			any_valid = true;
+			if (!isfinite(v))
+				all_finite = false;
+			else
+			{
+				bmin = v < bmin ? v : bmin;
+				bmax = v > bmax ? v : bmax;
+			}
+		}
+	}
+
+	if (!any_valid)
+	{
+		rtdealloc(vals);
+		rtdealloc(valid);
+		vals = NULL;
+		valid = NULL;
+	}
+	*vals_out = vals;
+	*valid_out = valid;
+	*any_missing_out = any_missing;
+	*all_nodata_out = !any_valid;
+	if (all_finite_out)
+		*all_finite_out = all_finite;
+	if (bmin_out)
+		*bmin_out = bmin;
+	if (bmax_out)
+		*bmax_out = bmax;
+	return true;
+}
+
+static bool
+_rt_convolve_2d_centered(const double *vals,
+			 const uint8_t *valid,
+			 uint16_t width,
+			 uint16_t height,
+			 const double *kernel,
+			 uint16_t kwidth,
+			 uint16_t kheight,
+			 double scale,
+			 bool add_center,
+			 bool skip_nonfinite,
+			 double *out_vals,
+			 bool *overflowed)
+{
+	int32_t rx = (int32_t)(kwidth / 2U);
+	int32_t ry = (int32_t)(kheight / 2U);
+
+	for (uint16_t y = 0; y < height; y++)
+	{
+		int32_t sy0 = (int32_t)y > ry ? (int32_t)y - ry : 0;
+		int32_t sy1 = (int32_t)y + ry < height ? (int32_t)y + ry : (int32_t)height - 1;
+
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+			double center = vals[idx];
+			int32_t sx0 = (int32_t)x > rx ? (int32_t)x - rx : 0;
+			int32_t sx1 = (int32_t)x + rx < width ? (int32_t)x + rx : (int32_t)width - 1;
+			bool need_scale = isfinite(center) && fabs(center) > 0x1p1010;
+			double sum = 0.0, term, out;
+
+			if (!valid[idx] || (skip_nonfinite && !isfinite(center)))
+			{
+				out_vals[idx] = (skip_nonfinite && add_center) ? NAN : 0.0;
+				continue;
+			}
+			if (scale == 0.0)
+			{
+				out_vals[idx] = add_center ? center : 0.0;
+				continue;
+			}
+
+			for (int32_t sy = sy0; sy <= sy1 && !need_scale && isfinite(center); sy++)
+			{
+				size_t krow = (size_t)(sy - (int32_t)y + ry) * kwidth;
+				size_t srow = (size_t)sy * width;
+
+				for (int32_t sx = sx0; sx <= sx1; sx++)
+				{
+					size_t nidx = srow + (size_t)sx;
+					double k = kernel[krow + (size_t)(sx - (int32_t)x + rx)];
+
+					if (k != 0.0 && valid[nidx] && isfinite(vals[nidx]) &&
+					    fabs(vals[nidx]) > 0x1p1010)
+					{
+						need_scale = true;
+						break;
+					}
+				}
+			}
+
+			for (int32_t sy = sy0; sy <= sy1; sy++)
+			{
+				size_t krow = (size_t)(sy - (int32_t)y + ry) * kwidth;
+				size_t srow = (size_t)sy * width;
+
+				for (int32_t sx = sx0; sx <= sx1; sx++)
+				{
+					size_t nidx = srow + (size_t)sx;
+					double k = kernel[krow + (size_t)(sx - (int32_t)x + rx)];
+					double diff;
+
+					if (k == 0.0 || (sx == (int32_t)x && sy == (int32_t)y) || !valid[nidx] ||
+					    (skip_nonfinite && !isfinite(vals[nidx])))
+						continue;
+					diff = need_scale ? (vals[nidx] * 0x1p-6 - center * 0x1p-6)
+							  : (vals[nidx] - center);
+					sum += k * diff;
+				}
+			}
+
+			if (need_scale)
+				term = (fabs(scale) < 1.0) ? ((scale * 64.0) * sum) : ((scale * sum) * 64.0);
+			else
+				term = scale * sum;
+			out = add_center ? (center + term) : term;
+			if (!isfinite(out) && isfinite(center) && isfinite(sum))
+			{
+				if (overflowed)
+					*overflowed = true;
+				return false;
+			}
+			out_vals[idx] = out;
+		}
+	}
+	return true;
+}
+
+static bool
+_rt_band_write_masked(rt_band dst,
+		      const double *vals,
+		      const uint8_t *valid,
+		      bool any_missing,
+		      bool all_nodata,
+		      bool *nodata_exhausted)
+{
+	uint16_t width = rt_band_get_width(dst);
+	uint16_t height = rt_band_get_height(dst);
+	double marker = rt_pixtype_get_min_value(rt_band_get_pixtype(dst));
+
+	if (nodata_exhausted)
+		*nodata_exhausted = false;
+	if (all_nodata)
+	{
+		if (!rt_band_set_nodata(dst, marker, NULL))
+			return false;
+		rt_band_init_value(dst, marker);
+		rt_band_set_isnodata_flag(dst, 1);
+		return true;
+	}
+
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+
+			if (valid[idx] && !rt_band_set_pixel(dst, x, y, vals[idx], NULL))
+				return false;
+		}
+	}
+	if (!any_missing)
+		return true;
+
+	if (!rt_band_find_masked_nodata(dst, valid, &marker))
+	{
+		if (nodata_exhausted)
+			*nodata_exhausted = true;
+		return false;
+	}
+	if (!rt_band_set_nodata(dst, marker, NULL))
+		return false;
+	for (uint16_t y = 0; y < height; y++)
+	{
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t x = 0; x < width; x++)
+		{
+			size_t idx = (size_t)y * width + x;
+
+			if (!valid[idx] && !rt_band_set_pixel(dst, x, y, marker, NULL))
+				return false;
+		}
+	}
+	return true;
+}
+
 bool
 rt_band_convolve(rt_band src,
 		 rt_band dst,
@@ -2775,10 +3029,12 @@ rt_band_convolve(rt_band src,
 	uint16_t width, height;
 	size_t dbytes;
 	double *vals = NULL, *weights = NULL, *tmp_val = NULL, *tmp_w = NULL;
+	uint8_t *valid = NULL;
 	double bmin = INFINITY, bmax = -INFINITY;
 	int dst_hasnodata;
 	double dst_nodata;
-	bool all_nodata, any_valid = false, all_finite = true, clamp_minmax = false, all_missing = true, ok = false;
+	bool any_missing = false, all_nodata = false, all_finite = true, clamp_minmax = false, all_missing = true,
+	     ok = false;
 	bool run_x, run_y;
 
 	if (!src || !dst || !kx || (separable && !ky) || rt_band_get_width(src) != rt_band_get_width(dst) ||
@@ -2802,46 +3058,24 @@ rt_band_convolve(rt_band src,
 	if (dst_hasnodata)
 		rt_band_get_nodata(dst, &dst_nodata);
 
-	all_nodata = rt_band_get_isnodata_flag(src);
-	if (!all_nodata)
+	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, &all_finite, &bmin, &bmax))
+		return false;
+	dbytes = (size_t)width * height * sizeof(double);
+	if (valid)
 	{
-		if (!rt_band_data_size(__func__, width, height, sizeof(double), SIZE_MAX, &dbytes))
-			return false;
-		vals = rtalloc(dbytes);
 		if (normalize)
+		{
 			weights = rtalloc(dbytes);
-		if (!vals || (normalize && !weights))
-		{
-			rterror("%s: Out of memory reading band samples", __func__);
-			goto cleanup;
-		}
-		for (uint16_t y = 0; y < height; y++)
-		{
-			LW_ON_INTERRUPT(goto cleanup);
-			for (uint16_t x = 0; x < width; x++)
+			if (!weights)
 			{
-				double v = 0.0;
-				bool missing = false;
-				size_t idx = (size_t)y * width + x;
-
-				if (!rt_band_get_pixel(src, x, y, &v, &missing))
-					goto cleanup;
-				vals[idx] = missing ? 0.0 : v;
-				if (weights)
-					weights[idx] = missing ? 0.0 : 1.0;
-				if (missing)
-					continue;
-				any_valid = true;
-				if (!isfinite(v))
-					all_finite = false;
-				else
-				{
-					bmin = v < bmin ? v : bmin;
-					bmax = v > bmax ? v : bmax;
-				}
+				rterror("%s: Out of memory reading band samples", __func__);
+				goto cleanup;
 			}
+			for (size_t i = 0, n = (size_t)width * height; i < n; i++)
+				weights[i] = valid[i] ? 1.0 : 0.0;
 		}
-		all_nodata = !any_valid;
+		rtdealloc(valid);
+		valid = NULL;
 	}
 
 	if (all_nodata)
@@ -3011,6 +3245,8 @@ rt_band_convolve(rt_band src,
 	ok = true;
 
 cleanup:
+	if (valid)
+		rtdealloc(valid);
 	if (tmp_w)
 		rtdealloc(tmp_w);
 	if (tmp_val)
@@ -3019,5 +3255,57 @@ cleanup:
 		rtdealloc(weights);
 	if (vals)
 		rtdealloc(vals);
+	return ok;
+}
+
+bool
+rt_band_convolve_centered(rt_band src,
+			  rt_band dst,
+			  const double *kernel,
+			  uint16_t kwidth,
+			  uint16_t kheight,
+			  double scale,
+			  bool add_center,
+			  bool *overflowed,
+			  bool *nodata_exhausted)
+{
+	uint16_t width, height;
+	double *vals = NULL, *out_vals = NULL;
+	uint8_t *valid = NULL;
+	bool any_missing = false, all_nodata = false, ok = false;
+
+	if (overflowed)
+		*overflowed = false;
+	if (nodata_exhausted)
+		*nodata_exhausted = false;
+	if (!src || !dst || !kernel || rt_band_get_width(src) != rt_band_get_width(dst) ||
+	    rt_band_get_height(src) != rt_band_get_height(dst) || kwidth == 0 || (kwidth & 1U) == 0 || kheight == 0 ||
+	    (kheight & 1U) == 0)
+	{
+		rterror("%s: Invalid band or kernel dimensions", __func__);
+		return false;
+	}
+
+	width = rt_band_get_width(src);
+	height = rt_band_get_height(src);
+	if (width == 0 || height == 0)
+		return true;
+	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
+		return false;
+
+	if (all_nodata)
+		return _rt_band_write_masked(dst, NULL, NULL, any_missing, true, nodata_exhausted);
+
+	out_vals = rtalloc((size_t)width * height * sizeof(double));
+	if (!out_vals)
+		rterror("%s: Out of memory allocating output buffer", __func__);
+	else if (_rt_convolve_2d_centered(
+		     vals, valid, width, height, kernel, kwidth, kheight, scale, add_center, false, out_vals, overflowed))
+		ok = _rt_band_write_masked(dst, out_vals, valid, any_missing, false, nodata_exhausted);
+
+	if (out_vals)
+		rtdealloc(out_vals);
+	rtdealloc(vals);
+	rtdealloc(valid);
 	return ok;
 }
