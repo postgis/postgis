@@ -533,7 +533,7 @@ FROM noded;
       If an empty geometry is supplied, an empty <varname>GEOMETRYCOLLECTION</varname> is returned.
       If <varname>NULL</varname> is supplied, <varname>NULL</varname> is returned.
       If <varname>CIRCULARSTRING</varname> or <varname>COMPOUNDCURVE</varname>
-      are supplied, they are converted to linestring with CurveToLine first,
+      are supplied, they are converted to LineString with CurveToLine first,
       then same than for  <varname>LINESTRING</varname>
       </para>
       <para>For mixed-dimension input, the result is equal to the centroid of the component
@@ -1053,8 +1053,8 @@ The result geometry is bounded by the convex hull of the input vertices.
 The result geometry representation is determined by the <varname>flags</varname> code:
 </para>
         <itemizedlist>
-            <listitem><para> <code>0</code> - a GEOMETRYCOLLECTION of triangular POLYGONs (default) </para></listitem>
-            <listitem><para> <code>1</code> - a MULTILINESTRING of the edges of the triangulation </para></listitem>
+            <listitem><para> <code>0</code> - a GeometryCollection of triangular POLYGONs (default) </para></listitem>
+            <listitem><para> <code>1</code> - a MultiLineString of the edges of the triangulation </para></listitem>
             <listitem><para> <code>2</code> - A TIN of the triangulation </para></listitem>
         </itemizedlist>
 
@@ -1350,7 +1350,7 @@ draped     | LINESTRING Z (-4 0 7,0 0 0,8 0 2,12 0 9)</screen>
 
           <refsection>
             <title>Examples</title>
-            <para>A linestring is filtered</para>
+            <para>A LineString is filtered</para>
                 <programlisting>
 SELECT ST_FilterByM(geom, 30) simplified
 FROM (SELECT  ST_SetEffectiveArea('LINESTRING(5 2,3 8,6 20,7 25,10 10)'::geometry) geom) As foo;</programlisting>
@@ -1366,7 +1366,7 @@ FROM (SELECT  ST_SetEffectiveArea('LINESTRING(5 2,3 8,6 20,7 25,10 10)'::geometr
       <refnamediv>
         <refname>ST_GeneratePoints</refname>
 
-        <refpurpose>Generates a multipoint of random points contained in a Polygon or MultiPolygon.</refpurpose>
+        <refpurpose>Generates a MultiPoint of random points contained in a Polygon or MultiPolygon.</refpurpose>
       </refnamediv>
 
       <refsynopsisdiv>
@@ -1385,7 +1385,7 @@ FROM (SELECT  ST_SetEffectiveArea('LINESTRING(5 2,3 8,6 20,7 25,10 10)'::geometr
         <title>Description</title>
 
         <para>
-            ST_GeneratePoints generates a multipoint consisting of a given number of pseudo-random points
+            ST_GeneratePoints generates a MultiPoint consisting of a given number of pseudo-random points
             which lie within the input area.
             The optional <varname>seed</varname> is used to regenerate a deterministic sequence of points,
             and must be greater than zero.
@@ -1911,7 +1911,7 @@ ST_MinimumBoundingCircle(ST_Collect(d.geom)) As geom
 FROM disease_obs As d
 GROUP BY d.disease_type;
 </programlisting>
-<para>Minimum bounding circle of a point and linestring, using 8 segments to approximate a quarter circle.</para>
+<para>Minimum bounding circle of a point and LineString, using 8 segments to approximate a quarter circle.</para>
 <programlisting language="sql">SELECT ST_MinimumBoundingCircle(ST_Collect('LINESTRING(55 75,125 150)',
 ST_Point(20, 80)), 8
 ) As wktmbc;</programlisting>
@@ -2067,7 +2067,7 @@ side and in the opposite direction.
 Units of distance are measured in units of the spatial reference system.
             </para>
             <para>
-Note that output may be a MULTILINESTRING or EMPTY for some jigsaw-shaped input geometries.
+Note that output may be a MultiLineString or EMPTY for some jigsaw-shaped input geometries.
             </para>
             <para>
 The optional third parameter allows specifying a list of blank-separated
@@ -3243,7 +3243,7 @@ SELECT ST_VoronoiLines('MULTIPOINT (50 30,60 30,100 100,10 150,110 120)'::geomet
         <para>
             Computes a two-dimensional <link xlink:href="https://en.wikipedia.org/wiki/Voronoi_diagram">Voronoi diagram</link> from the vertices of
             the supplied geometry.
-            The result is a GEOMETRYCOLLECTION of POLYGONs that covers an envelope larger than the extent of the input vertices.
+            The result is a GeometryCollection of POLYGONs that covers an envelope larger than the extent of the input vertices.
             Returns null if input geometry is null. Returns an empty geometry collection if the input geometry contains only one vertex.
             Returns an empty geometry collection if the <varname>extend_to</varname> envelope has zero area.
         </para>

@@ -32,7 +32,7 @@
       <para>-if-not-exists makes creation actions idempotent (Darafei Praliaskouski)</para>
       <para><link xlink:href="https://trac.osgeo.org/postgis/ticket/4208">#4208</link>, Add single-geometry variants of ST_MaxDistance and ST_LongestLine (Darafei Praliaskouski)</para>
       <para>[topology] FindVertexSegmentPairsBelowDistance function (Sandro Santilli)</para>
-      <para>ST_CoverageEdges, returns MultiLinestring of distinct shared edges in polygonal coverage (Paul Ramsey)</para>
+      <para>ST_CoverageEdges, returns MultiLineString of distinct shared edges in polygonal coverage (Paul Ramsey)</para>
       <para>ST_MinimumSpanningTree, window function to calculate MST (Paul Ramsey)</para>
       <para><link xlink:href="https://trac.osgeo.org/postgis/ticket/5993">#5993</link>, [topology] Add max_edges parameter to TopoGeo_AddLinestring (Sandro Santilli)</para>
       <para><link xlink:href="https://trac.osgeo.org/postgis/ticket/6001">#6001</link>, support MultiLineString in ST_MakeLine (Paul Ramsey)</para>

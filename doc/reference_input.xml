@@ -38,8 +38,8 @@
 
 			<!-- optionally mention that this function uses indexes if appropriate -->
 			<note>
-				<para>Throws an error if WKT is not a MULTILINESTRING. Throws an
-			error if output is a MULTIPOLYGON; use ST_BdMPolyFromText in that case, or
+				<para>Throws an error if WKT is not a MultiLineString. Throws an
+			error if output is a MultiPolygon; use ST_BdMPolyFromText in that case, or
 			see ST_BuildArea() for a
 			postgis-specific approach.</para>
 			</note>
@@ -88,7 +88,7 @@
 
 				<!-- optionally mention that this function uses indexes if appropriate -->
 				<note>
-					 <para>Throws an error if WKT is not a MULTILINESTRING. Forces
+					 <para>Throws an error if WKT is not a MultiLineString. Forces
 					MULTIPOLYGON output even when result is really only composed by a
 					single POLYGON; use <link linkend="ST_BdPolyFromText">ST_BdPolyFromText</link> if you're sure a
 					single POLYGON will result from operation, or see <link linkend="ST_BuildArea">ST_BuildArea()</link> for a postgis-specific
@@ -204,7 +204,7 @@ SET geog = ST_GeogFromText('SRID=4326;POINT(' || lon || ' ' || lat || ')');</pro
 
 		  <para>OGC SPEC 3.2.6.2 - option SRID is from the conformance suite</para>
 
-		  <para>Returns null if the WKT is not a GEOMETRYCOLLECTION</para>
+		  <para>Returns null if the WKT is not a GeometryCollection</para>
 		 <note>
 			<para>If you are absolutely sure all your WKT geometries are collections, don't use this function.
 				It is slower than ST_GeomFromText since it adds an additional validation step.
@@ -650,7 +650,7 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 
 		<note>
 		  <para>If you know all your geometries are LINESTRINGS, its more efficient to just use ST_GeomFromText.
-			This just calls ST_GeomFromText and adds additional validation that it returns a linestring.</para>
+			This just calls ST_GeomFromText and adds additional validation that it returns a LineString.</para>
 		</note>
 
 
@@ -712,7 +712,7 @@ LINESTRING(1 2,3 4)  | t
 		 <para>OGC SPEC 3.2.6.2 - option SRID is from the conformance
 			suite</para>
 
-		 <para>Returns null if the WKT is not a MULTILINESTRING</para>
+		 <para>Returns null if the WKT is not a MultiLineString</para>
 
 		 <note>
 			<para>If you are absolutely sure all your WKT geometries are points, don't use this function.
@@ -773,7 +773,7 @@ LINESTRING(1 2,3 4)  | t
 		 <para>OGC SPEC 3.2.6.2 - option SRID is from the conformance
 			suite</para>
 
-		 <para>Returns null if the WKT is not a MULTIPOINT</para>
+		 <para>Returns null if the WKT is not a MultiPoint</para>
 
 		 <note>
 			<para>If you are absolutely sure all your WKT geometries are points, don't use this function.
@@ -835,7 +835,7 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 		 <para>OGC SPEC 3.2.6.2 - option SRID is from the conformance suite</para>
 
 
-		 <para>Throws an error if the WKT is not a MULTIPOLYGON</para>
+		 <para>Throws an error if the WKT is not a MultiPolygon</para>
 
 		 <note>
 			<para>If you are absolutely sure all your WKT geometries are multipolygons, don't use this function.

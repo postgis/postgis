@@ -451,7 +451,7 @@ FROM (VALUES ('LINESTRING(0 0,2 2,0 2,2 0)'::geometry)) AS t(g);</programlisting
     <listitem>
         <para>Keep collapsed of "false" is the default, and means that
         geometry components that collapse to a lower dimensionality,
-        for example a one-point linestring will be dropped.</para>
+        for example a one-point LineString will be dropped.</para>
     </listitem>
     <listitem>
         <para>Keep collapsed of "true" means

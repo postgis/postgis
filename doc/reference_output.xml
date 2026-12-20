@@ -1552,7 +1552,7 @@ FROM mvtgeom;
       moves, the default (or 0) uses absolute moves. Third argument may
       be used to reduce the maximum number of decimal digits used in
       output (defaults to 15). Point geometries will be rendered as
-      cx/cy when 'rel' arg is 0, x/y when 'rel' is 1. Multipoint
+      cx/cy when 'rel' arg is 0, x/y when 'rel' is 1. MultiPoint
       geometries are delimited by commas (","), GeometryCollection
       geometries are delimited by semicolons (";").</para>
 
@@ -1891,7 +1891,7 @@ FROM ST_Subdivide(ST_Letters('PostGIS'),20) WITH ORDINALITY AS f(geom,i);
 <IndexedTriangleSet  index='0 1 2 3 4 5'><Coordinate point='0 0 0 0 0 1 0 1 0 0 0 0 0 1 0 1 1 0'/></IndexedTriangleSet>
 ]]></screen>
 
-    <para>Closed multilinestring (the boundary of a polygon with holes).</para>
+    <para>Closed MultiLineString (the boundary of a polygon with holes).</para>
     <programlisting language="sql"><![CDATA[SELECT ST_AsX3D(ST_GeomFromEWKT('MULTILINESTRING((20 0 10,16 -12 10,0 -16 10,-12 -12 10,-20 0 10,-12 16 10,0 24 10,16 16 10,20 0 10),
   (12 0 10,8 8 10,0 12 10,-8 8 10,-8 0 10,-8 -4 10,0 -8 10,8 -4 10,12 0 10))')
 ) As x3dfrag;

@@ -398,7 +398,7 @@ BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)
       <refsection>
         <title>Examples</title>
         <note><para>Examples below use US National Atlas Equal Area (SRID=2163) which is a meter projection</para></note>
-        <para>10-meter expanded box around bbox of a linestring.</para>
+        <para>10-meter expanded box around bbox of a LineString.</para>
         <!-- TODO: fix results of documentation to reflect new behavior -->
         <programlisting language="sql">WITH input AS (
     SELECT ST_GeomFromText('LINESTRING(2312980 110676,2312923 110701,2312892 110714)', 2163) AS geom

@@ -753,7 +753,7 @@ SELECT ST_3DDistance(
 <screen role="visual-primary text-primary">     dist_3d      |     dist_2d
 ------------------+-----------------
  127.295059324629 | 126.66425605671</screen>
-<para>Multilinestring and polygon both 3D and 2D distance. Same example as 3D closest point example.</para>
+<para>MultiLineString and polygon both 3D and 2D distance. Same example as 3D closest point example.</para>
 <programlisting language="sql">
 SELECT ST_3DDistance(poly, mline) As dist3d,
     ST_Distance(poly, mline) As dist2d
@@ -1222,7 +1222,7 @@ FROM (SELECT ST_GeographyFromText('SRID=4326;LINESTRING(-72.1260 42.45,-72.1240 
 		<title>Description</title>
 
 		<para>Returns the 2D length of the geometry if it is a
-				linestring or multi-linestring. This is an alias for <varname>ST_Length</varname></para>
+				LineString or MultiLineString. This is an alias for <varname>ST_Length</varname></para>
 
 	  </refsection>
 

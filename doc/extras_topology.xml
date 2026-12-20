@@ -365,7 +365,7 @@ number and an edge number.
 			  <refsection>
 				<title>Description</title>
 				<para>Each row describes one layer of <xref linkend="topogeometry"/> objects.  A layer usually corresponds to a feature-table column added by <xref linkend="AddTopoGeometryColumn"/>; the <varname>schema_name</varname>, <varname>table_name</varname>, and <varname>feature_column</varname> columns identify that table column.  The <varname>topology_id</varname> and <varname>layer_id</varname> columns form the layer primary key and are stored in every TopoGeometry value from the layer.  <type>SELECT</type> privilege on <varname>topology.layer</varname> is granted to <varname>PUBLIC</varname>.</para>
-				<para>The <varname>feature_type</varname> column records the geometry family of the layer: 1 for point or multipoint, 2 for line or multiline, 3 for polygon or multipolygon, and 4 for collection.  The <varname>level</varname> and <varname>child_id</varname> columns describe layer hierarchy.  A simple layer has <varname>level</varname> 0 and <varname>child_id</varname> <literal>NULL</literal>, and stores primitive node, edge, or face references in the topology <varname>relation</varname> table.  A hierarchical layer has <varname>level</varname> greater than 0 and a non-<literal>NULL</literal> <varname>child_id</varname>, and its <varname>relation</varname> rows reference <xref linkend="topogeometry"/> objects from the child layer in the same topology instead of referencing primitives directly.</para>
+				<para>The <varname>feature_type</varname> column records the geometry family of the layer: 1 for point or MultiPoint, 2 for line or multiline, 3 for polygon or MultiPolygon, and 4 for collection.  The <varname>level</varname> and <varname>child_id</varname> columns describe layer hierarchy.  A simple layer has <varname>level</varname> 0 and <varname>child_id</varname> <literal>NULL</literal>, and stores primitive node, edge, or face references in the topology <varname>relation</varname> table.  A hierarchical layer has <varname>level</varname> greater than 0 and a non-<literal>NULL</literal> <varname>child_id</varname>, and its <varname>relation</varname> rows reference <xref linkend="topogeometry"/> objects from the child layer in the same topology instead of referencing primitives directly.</para>
 				<informaltable tabstyle="styledtable">
 					<tgroup cols="3">
 						<thead>
@@ -404,7 +404,7 @@ number and an edge number.
 							<row>
 								<entry><varname>feature_type</varname></entry>
 								<entry><type>integer NOT NULL</type></entry>
-								<entry>Geometry family code: <literal>1</literal> (point/multipoint), <literal>2</literal> (line/multiline), <literal>3</literal> (polygon/multipolygon), or <literal>4</literal> (collection).</entry>
+								<entry>Geometry family code: <literal>1</literal> (point/MultiPoint), <literal>2</literal> (line/multiline), <literal>3</literal> (polygon/MultiPolygon), or <literal>4</literal> (collection).</entry>
 							</row>
 							<row>
 								<entry><varname>level</varname></entry>
@@ -2741,7 +2741,7 @@ COMMIT;</programlisting>
 				<refname>TopoGeo_AddLineString</refname>
 
 				<refpurpose>
-Adds a linestring to an existing topology using a tolerance and possibly splitting existing edges/faces.
+Adds a LineString to an existing topology using a tolerance and possibly splitting existing edges/faces.
 				</refpurpose>
 			</refnamediv>
 
@@ -2770,8 +2770,8 @@ Adds a linestring to an existing topology using a tolerance and possibly splitti
                 <title>Description</title>
 
                 <para>
-Adds a linestring to an existing topology and returns a set of signed edge identifiers forming it up
-(negative identifies mean the edge goes in the opposite direction of the input linestring).
+Adds a LineString to an existing topology and returns a set of signed edge identifiers forming it up
+(negative identifies mean the edge goes in the opposite direction of the input LineString).
                 </para>
 
                 <para>
@@ -2892,7 +2892,7 @@ ORDER BY ST_X(ST_StartPoint(geom)), ST_Y(ST_StartPoint(geom)),
 				<refname>TopoGeo_AddLineStringDetails</refname>
 
 				<refpurpose>
-Adds a linestring to an existing topology and reports inserted line edges
+Adds a LineString to an existing topology and reports inserted line edges
 and side-effect splits of pre-existing edges.
 				</refpurpose>
 			</refnamediv>
@@ -2923,7 +2923,7 @@ and side-effect splits of pre-existing edges.
 				<title>Description</title>
 
 				<para>
-Adds a linestring to an existing topology using the same snapping and edge-limit
+Adds a LineString to an existing topology using the same snapping and edge-limit
 rules as <xref linkend="TopoGeo_AddLineString"/>, and returns detail rows
 describing the affected edges. Rows with <varname>event</varname> set to
 <varname>input</varname> return the signed edges produced by
@@ -5145,7 +5145,7 @@ get the correct containing face computed.
 			<refnamediv>
 				<refname>AddEdge</refname>
 
-				<refpurpose>Deprecated: adds a linestring edge to the edge table and associated start and end points to the point nodes table of the specified topology schema using the specified linestring geometry and returns the edgeid of the new (or existing) edge. Use <function>TopoGeo_AddLineString</function> instead.</refpurpose>
+				<refpurpose>Deprecated: adds a LineString edge to the edge table and associated start and end points to the point nodes table of the specified topology schema using the specified LineString geometry and returns the edgeid of the new (or existing) edge. Use <function>TopoGeo_AddLineString</function> instead.</refpurpose>
 			</refnamediv>
 
 			<refsynopsisdiv>
@@ -5161,9 +5161,9 @@ get the correct containing face computed.
 			<refsection>
 					<title>Description</title>
 
-					<para>Adds an edge to the edge table and associated nodes to the nodes table of the specified <varname>toponame</varname> schema using the specified linestring geometry and returns the edgeid of the new or existing record.
+					<para>Adds an edge to the edge table and associated nodes to the nodes table of the specified <varname>toponame</varname> schema using the specified LineString geometry and returns the edgeid of the new or existing record.
 					The newly added edge has "universe" face on both sides and links to itself.</para>
-					<note><para>If the <varname>aline</varname> geometry crosses, overlaps, contains or is contained by an existing linestring edge, then an error is thrown and the edge is not added.</para></note>
+					<note><para>If the <varname>aline</varname> geometry crosses, overlaps, contains or is contained by an existing LineString edge, then an error is thrown and the edge is not added.</para></note>
 					<note><para>The geometry of <varname>aline</varname> must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para></note>
 					<note><para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>.</para></note>
 					<para>Performed by the GEOS module.</para>

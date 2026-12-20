@@ -50,7 +50,7 @@
       </itemizedlist>
 
       <para>As a window function a value is returned for every input polygon.
-      For polygons which violate one or more of the validity conditions the return value is a MULTILINESTRING containing the problematic edges.
+      For polygons which violate one or more of the validity conditions the return value is a MultiLineString containing the problematic edges.
       Coverage-valid polygons return the value NULL.
       Non-polygonal or empty geometries also produce NULL values.</para>
 

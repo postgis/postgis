@@ -1939,7 +1939,7 @@ FROM data;</programlisting>
     <refentry xml:id="CG_PolygonRepair">
         <refnamediv>
             <refname>CG_PolygonRepair</refname>
-            <refpurpose>Repair an invalid polygon or multipolygon.</refpurpose>
+            <refpurpose>Repair an invalid polygon or MultiPolygon.</refpurpose>
         </refnamediv>
 
         <refsynopsisdiv>
@@ -1955,7 +1955,7 @@ FROM data;</programlisting>
         <refsection>
             <title>Description</title>
             <para>
-                Repair an invalid polygon or multipolygon using CGAL's 2D Polygon
+                Repair an invalid polygon or MultiPolygon using CGAL's 2D Polygon
                 Repair algorithm. Returns a <varname>MultiPolygon</varname>.
             </para>
             <para>
@@ -2274,7 +2274,7 @@ FROM data;</programlisting>
 
         <para>This function performs a 2D minkowski sum of a point, line or polygon with a polygon.</para>
         <para>A minkowski sum of two geometries A and B is the set of all points that are the sum of any point in A and B. Minkowski sums are often used in motion planning and computer-aided design. More details on <link xlink:href="https://en.wikipedia.org/wiki/Minkowski_addition">Wikipedia Minkowski addition</link>.</para>
-        <para>The first parameter can be any 2D geometry (point, linestring, polygon). If a 3D geometry is passed, it will be converted to 2D by forcing Z to 0, leading to possible cases of invalidity. The second parameter must be a 2D polygon.</para>
+        <para>The first parameter can be any 2D geometry (point, LineString, polygon). If a 3D geometry is passed, it will be converted to 2D by forcing Z to 0, leading to possible cases of invalidity. The second parameter must be a 2D polygon.</para>
 
         <para>Implementation utilizes <link xlink:href="http://doc.cgal.org/latest/Minkowski_sum_2/">CGAL 2D Minkowskisum</link>.</para>
 
@@ -2510,7 +2510,7 @@ ERROR:  straight skeleton of Polygon with point touching rings is not implemente
         <refnamediv>
             <refname>CG_Tesselate</refname>
 
-            <refpurpose>Perform surface Tessellation of a polygon or polyhedralsurface and returns as a TIN or collection of TINS</refpurpose>
+            <refpurpose>Perform surface Tessellation of a polygon or PolyhedralSurface and returns as a TIN or collection of TINS</refpurpose>
         </refnamediv>
 
         <refsynopsisdiv>

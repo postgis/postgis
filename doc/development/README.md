@@ -44,7 +44,9 @@ Modules:
   preparation, publishing, announcements, and opening the next development
   cycle.
 * [Manual documentation workflow](manual.md) covers DocBook, generated comments,
-  translated manuals, images, and Doxygen output.
+  [geometry names in the manual](manual.md#geometry-names-in-the-manual),
+  [SQL parameter names](manual.md#sql-parameter-names), translated manuals,
+  images, and Doxygen output.
 * [Website maintenance](website.md) covers the `postgis.net` Hugo repository,
   public development pages, release pointer updates, and website validation.
 * [Pull request and maintainer workflow](maintenance/_index.md) covers source-of-truth
