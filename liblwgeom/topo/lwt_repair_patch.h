@@ -21,6 +21,7 @@ typedef struct {
 	const bool *fixed;
 	const bool *referenced;
 	bool hasz;
+	bool snap_close;
 } LWT_REPAIR_INPUT;
 
 /* NULL selects 4096 elements and 2^24 segment pairs. Callers may

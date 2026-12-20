@@ -232,6 +232,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           (Darafei Praliaskouski)
  - #5865, [topology] Add RepairTopology to repair invalid topologies
           (Darafei Praliaskouski)
+ - #6095, GT-1395, [topology] RepairTopology snaps close vertex-segment pairs
+          and merges close nodes when tolerance > 0 (Darafei Praliaskouski)
  - #4400, GT-1362, Add ST_Contour(geometry, ...) to generate contour lines
           or polygonized elevation bands from a TIN, matching the raster
           ST_Contour overload (Darafei Praliaskouski)

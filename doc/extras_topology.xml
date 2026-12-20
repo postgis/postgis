@@ -1807,7 +1807,13 @@ An edge endpoint can be reassigned to an existing node at that location.
 Otherwise, moving it to its recorded node requires sufficient tolerance.
 An intersection such as (1/3, 1/3) cannot be stored exactly in double
 precision and may also require a positive tolerance. Positive values bound
-XY displacement in the coordinate system of the topology. The value
+XY displacement in the coordinate system of the topology. When positive,
+<function>RepairTopology</function> also snaps vertices and nodes within strict
+<varname>tolerance</varname> of non-incident segments or other nodes (matching
+the pairs reported by <xref linkend="FindVertexSegmentPairsBelowDistance"/>),
+merges close nodes, collapses short connecting edges, and retires squeezed-out
+sliver faces whose <varname>TopoGeometry</varname> memberships are already
+covered by a surviving neighbor face. The value
 <literal>-1</literal> uses only the registered precision, even when it is
 zero. Other negative values, infinity, NaN and NULL are errors. Conflicting
 Z values at a shared node can prevent repair.
@@ -4898,7 +4904,8 @@ FROM topology.FindVertexSegmentPairsBelowDistance('fvsp_example', 0.2);</program
 			<refsection>
 				<title>See Also</title>
 				<para>
-<xref linkend="ValidateTopologyPrecision"/>, <xref linkend="TopoGeo_AddPoint"/>
+<xref linkend="ValidateTopologyPrecision"/>, <xref linkend="TopoGeo_AddPoint"/>,
+<xref linkend="RepairTopology"/>
 				</para>
 			</refsection>
 		</refentry>

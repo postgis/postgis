@@ -653,6 +653,7 @@ BEGIN
       old_edge bigint, new_edge bigint, direction int, displacement float8
     ) ON COMMIT DROP;
     CREATE TEMP TABLE pg_temp.%1$snodes(old_node bigint, new_node bigint) ON COMMIT DROP;
+    CREATE TEMP TABLE pg_temp.%1$sslivers(old_face bigint, cand1 bigint, cand2 bigint) ON COMMIT DROP;
     CREATE TEMP TABLE pg_temp.%1$splan(
       kind text, edge_id bigint, old_face bigint, new_face bigint,
       left_face bigint, right_face bigint, role text, reason text, mbr geometry
@@ -713,7 +714,8 @@ BEGIN
       pg_temp.%1$sold_edge, pg_temp.%1$sold_node, pg_temp.%1$sold_face,
       pg_temp.%1$smembers, pg_temp.%1$snew_rel, pg_temp.%1$sdel, pg_temp.%1$sadd,
       pg_temp.%1$sseed, pg_temp.%1$stouch, pg_temp.%1$smap, pg_temp.%1$snodes,
-      pg_temp.%1$serrors, pg_temp.%1$splan, pg_temp.%1$sids, pg_temp.%1$sdelta, pg_temp.%1$saffected
+      pg_temp.%1$sslivers, pg_temp.%1$serrors, pg_temp.%1$splan, pg_temp.%1$sids,
+      pg_temp.%1$sdelta, pg_temp.%1$saffected
   $sql$, pfx);
 END;
 $BODY$
@@ -744,7 +746,7 @@ BEGIN
       CROSS JOIN LATERAL ST_DumpSegments(e.geom) s
       WHERE e.edge_id = ANY ($1)
       UNION ALL
-      SELECT n.geom
+      SELECT CASE WHEN $2 > 0 THEN ST_Expand(n.geom, $2) ELSE n.geom END
       FROM pg_temp.%1$snode n
       WHERE n.node_id = ANY ($3)
   $sql$, pfx) USING patch_edges, tol, patch_nodes;
@@ -868,7 +870,7 @@ LANGUAGE plpgsql VOLATILE PARALLEL UNSAFE;
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology._RepairTopologyCheckPatch(
   pfx text, patch_edges bigint[], patch_nodes bigint[], plan jsonb,
-  node_base bigint, edge_base bigint
+  node_base bigint, edge_base bigint, tol double precision
 )
 RETURNS void
 AS
@@ -935,21 +937,79 @@ BEGIN
           WHERE edge_id = m.old_edge
           OFFSET 0
         ) old
-      ), labels AS (
-        SELECT q.slot, min(q.left_face) AS left_face, min(q.right_face) AS right_face,
-          min(q.left_face) = max(q.left_face) AND min(q.right_face) = max(q.right_face) AS agreed
+      ), slot_sides AS (
+        SELECT q.slot,
+          min(q.left_face) = max(q.left_face)
+            AND min(q.right_face) = max(q.right_face) AS exact_match,
+          min(q.left_face) AS single_left,
+          min(q.right_face) AS single_right,
+          array_agg(DISTINCT q.left_face ORDER BY q.left_face) AS lset,
+          array_agg(DISTINCT q.right_face ORDER BY q.right_face) AS rset
         FROM oriented_labels q
         GROUP BY q.slot
+      ), sliver_slots AS (
+        SELECT q.slot, q.exact_match, q.single_left, q.single_right, q.lset, q.rset,
+          CASE
+            WHEN NOT q.exact_match AND $3 > 0 THEN ARRAY(
+              SELECT f FROM unnest(q.lset) f
+              WHERE f > 0 AND f = ANY (q.rset)
+              ORDER BY f
+            )
+            ELSE '{}'::bigint[]
+          END AS squeezed
+        FROM slot_sides q
+      ), resolved_sides AS (
+        SELECT q.slot, q.exact_match, q.single_left, q.single_right, q.squeezed,
+          ARRAY(SELECT f FROM unnest(q.lset) f WHERE NOT (f = ANY (q.squeezed)) ORDER BY f) AS lrem,
+          ARRAY(SELECT f FROM unnest(q.rset) f WHERE NOT (f = ANY (q.squeezed)) ORDER BY f) AS rrem
+        FROM sliver_slots q
+      ), labels AS (
+        SELECT q.slot,
+          CASE
+            WHEN q.exact_match THEN q.single_left
+            WHEN cardinality(q.lrem) = 1 AND cardinality(q.rrem) = 1 THEN q.lrem[1]
+            WHEN cardinality(q.lrem) = 0 AND cardinality(q.rrem) = 0
+              AND cardinality(q.squeezed) = 2 AND sl.surv IS NOT NULL THEN sl.surv
+            ELSE NULL
+          END AS left_face,
+          CASE
+            WHEN q.exact_match THEN q.single_right
+            WHEN cardinality(q.lrem) = 1 AND cardinality(q.rrem) = 1 THEN q.rrem[1]
+            WHEN cardinality(q.lrem) = 0 AND cardinality(q.rrem) = 0
+              AND cardinality(q.squeezed) = 2 AND sl.surv IS NOT NULL THEN sl.surv
+            ELSE NULL
+          END AS right_face,
+          q.exact_match
+            OR (cardinality(q.lrem) = 1 AND cardinality(q.rrem) = 1)
+            OR (cardinality(q.lrem) = 0 AND cardinality(q.rrem) = 0
+                AND cardinality(q.squeezed) = 2 AND sl.surv IS NOT NULL) AS agreed,
+          q.squeezed, sl.sliv, sl.surv
+        FROM resolved_sides q
+        LEFT JOIN LATERAL (
+          SELECT
+            CASE WHEN fa.a > fb.a THEN fa.fid WHEN fb.a > fa.a THEN fb.fid END AS surv,
+            CASE WHEN fa.a > fb.a THEN fb.fid WHEN fb.a > fa.a THEN fa.fid END AS sliv
+          FROM (
+            SELECT q.squeezed[1] AS fid, ST_Area(mbr) AS a
+            FROM pg_temp.%1$sface WHERE face_id = q.squeezed[1] OFFSET 0
+          ) fa
+          JOIN (
+            SELECT q.squeezed[2] AS fid, ST_Area(mbr) AS a
+            FROM pg_temp.%1$sface WHERE face_id = q.squeezed[2] OFFSET 0
+          ) fb ON true
+          WHERE cardinality(q.lrem) = 0 AND cardinality(q.rrem) = 0
+            AND cardinality(q.squeezed) = 2
+        ) sl ON true
       )
       SELECT e.slot, e.edge_id, s.new_node AS start_node, t.new_node AS end_node, e.geom,
-        l.left_face, l.right_face, l.agreed
+        l.left_face, l.right_face, l.agreed, l.squeezed, l.sliv, l.surv
       FROM new_ids e
       JOIN pg_temp.%1$spatch_node_plan s ON s.slot = e.start_node
         AND (s.old_node = s.new_node OR s.old_node = 0)
       JOIN pg_temp.%1$spatch_node_plan t ON t.slot = e.end_node
         AND (t.old_node = t.new_node OR t.old_node = 0)
       LEFT JOIN labels l ON l.slot = e.slot
-  $sql$, pfx) USING plan, edge_base;
+  $sql$, pfx) USING plan, edge_base, tol;
 
   EXECUTE format($sql$
     SELECT min(e.edge_id)
@@ -960,6 +1020,19 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'PT001',
       MESSAGE = 'Could not repair topology geometry',
       DETAIL = format('Conflicting oriented face labels on replacement edge %s.', bad_id);
+  END IF;
+
+  IF tol > 0 THEN
+    EXECUTE format($sql$
+      INSERT INTO pg_temp.%1$sslivers(old_face, cand1, cand2)
+        SELECT f, e.left_face, e.right_face
+        FROM pg_temp.%1$spatch_edge_plan e, unnest(e.squeezed) AS f
+        WHERE e.sliv IS NULL AND cardinality(e.squeezed) > 0
+        UNION ALL
+        SELECT e.sliv, e.surv, e.surv
+        FROM pg_temp.%1$spatch_edge_plan e
+        WHERE e.sliv IS NOT NULL
+    $sql$, pfx);
   END IF;
 
   EXECUTE format($sql$
@@ -981,7 +1054,19 @@ BEGIN
         SELECT FROM pg_temp.%1$srel r
         WHERE r.element_type = 2 AND r.element_id IN (e.edge_id, -e.edge_id)
       ))
-  $sql$, pfx) INTO bad_id USING patch_edges;
+      AND NOT (
+        $2 > 0 AND e.left_face <> e.right_face
+        AND NOT EXISTS (
+          SELECT FROM pg_temp.%1$srel r
+          WHERE r.element_type = 2 AND r.element_id IN (e.edge_id, -e.edge_id)
+        )
+        AND EXISTS (
+          SELECT FROM pg_temp.%1$spatch_node_plan ns
+          JOIN pg_temp.%1$spatch_node_plan nt ON ns.new_node = nt.new_node
+          WHERE ns.old_node = e.start_node AND nt.old_node = e.end_node
+        )
+      )
+  $sql$, pfx) INTO bad_id USING patch_edges, tol;
   IF bad_id IS NOT NULL THEN
     RAISE EXCEPTION USING ERRCODE = 'PT001',
       MESSAGE = 'Could not repair topology geometry',
@@ -990,20 +1075,29 @@ BEGIN
       );
   END IF;
 
-  -- The planner coalesces every coincident node it sees, including
-  -- endpoints it reads for fixed context edges.
+  -- The planner coalesces every coincident or close node it sees,
+  -- including endpoints it reads for fixed context edges.
   EXECUTE format($sql$
     SELECT min(n.old_node)
     FROM pg_temp.%1$spatch_node_plan n
     WHERE n.old_node > 0 AND n.new_node <> n.old_node
-      AND (n.old_node <> ALL ($1) OR NOT EXISTS (
-        SELECT FROM pg_temp.%1$serrors v
-        WHERE v.error = 'coincident nodes'
-          AND (v.id1, v.id2) = (
-            least(n.old_node, n.new_node), greatest(n.old_node, n.new_node)
+      AND (n.old_node <> ALL ($1) OR (
+        NOT EXISTS (
+          SELECT FROM pg_temp.%1$serrors v
+          WHERE v.error = 'coincident nodes'
+            AND (v.id1, v.id2) = (
+              least(n.old_node, n.new_node), greatest(n.old_node, n.new_node)
+            )
+        )
+        AND NOT (
+          $2 > 0 AND n.new_node = ANY ($1) AND EXISTS (
+            SELECT FROM pg_temp.%1$spatch_nodes so
+            JOIN pg_temp.%1$spatch_nodes sd ON sd.node_id = n.new_node
+            WHERE so.node_id = n.old_node AND ST_Distance(so.geom, sd.geom) < $2
           )
+        )
       ))
-  $sql$, pfx) INTO bad_id USING patch_nodes;
+  $sql$, pfx) INTO bad_id USING patch_nodes, tol;
   IF bad_id IS NOT NULL THEN
     RAISE EXCEPTION USING ERRCODE = 'PT001',
       MESSAGE = 'Could not repair topology geometry',
@@ -1131,11 +1225,60 @@ END;
 $BODY$
 LANGUAGE plpgsql VOLATILE PARALLEL UNSAFE;
 
+-- Check read-only whether any vertex-segment, node-edge, or node-node pair
+-- lies strictly below tol within bbox.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._RepairTopologyHasClosePairs(
+  topo topology.topology, bbox geometry, tol double precision
+)
+RETURNS boolean
+AS
+$BODY$
+DECLARE
+  found boolean := false;
+BEGIN
+  IF tol <= 0 THEN
+    RETURN false;
+  END IF;
+
+  EXECUTE format($sql$
+    SELECT EXISTS (
+      SELECT 1
+      FROM %1$I.edge_data e1
+      JOIN %1$I.edge_data e2 ON e1.edge_id <> e2.edge_id
+        AND ($1 IS NULL OR e1.geom && $1 OR e2.geom && $1)
+        AND ST_Expand(e1.geom, $2) && e2.geom
+      CROSS JOIN LATERAL ST_DumpSegments(e1.geom) s
+      CROSS JOIN LATERAL ST_DumpPoints(e2.geom) p
+      WHERE ST_Distance(s.geom, p.geom) < $2
+        AND NOT ST_Equals(p.geom, ST_PointN(s.geom, 1))
+        AND NOT ST_Equals(p.geom, ST_PointN(s.geom, 2))
+    ) OR EXISTS (
+      SELECT 1
+      FROM %1$I.edge_data e
+      JOIN %1$I.node n ON n.node_id NOT IN (e.start_node, e.end_node)
+        AND ($1 IS NULL OR n.geom && $1 OR e.geom && $1)
+        AND ST_Expand(e.geom, $2) && n.geom
+      WHERE ST_Distance(e.geom, n.geom) < $2
+    ) OR EXISTS (
+      SELECT 1
+      FROM %1$I.node n1
+      JOIN %1$I.node n2 ON n1.node_id < n2.node_id
+        AND ($1 IS NULL OR n1.geom && $1 OR n2.geom && $1)
+        AND ST_Expand(n1.geom, $2) && n2.geom
+      WHERE ST_Distance(n1.geom, n2.geom) < $2
+    )
+  $sql$, topo.name) INTO found USING bbox, tol;
+  RETURN found;
+END;
+$BODY$
+LANGUAGE plpgsql STABLE PARALLEL SAFE;
+
 -- Cluster geometry errors and plan each patch against the proposed topology.
 -- The caller supplies the generated table prefix and sets the trusted search path.
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology._RepairTopologyPlanGeometry(
-  topo topology.topology, pfx text, tol double precision, max_id bigint
+  topo topology.topology, pfx text, tol double precision, max_id bigint, bbox geometry
 )
 RETURNS void
 AS
@@ -1154,7 +1297,37 @@ BEGIN
   -- Use one padded area per dirty edge so all its segments have the
   -- same cluster. At zero tolerance an envelope may be a line or point.
   FOR patch IN EXECUTE format($sql$
-    WITH dirty_nodes AS (
+    WITH close_vs AS (
+      SELECT e1.edge_id AS e1_id, e2.edge_id AS e2_id
+      FROM pg_temp.%1$sedge_data e1
+      JOIN pg_temp.%1$sedge_data e2 ON e1.edge_id <> e2.edge_id
+        AND ($2 IS NULL OR e1.geom && $2 OR e2.geom && $2)
+        AND ST_Expand(e1.geom, $1) && e2.geom
+      CROSS JOIN LATERAL ST_DumpSegments(e1.geom) s
+      CROSS JOIN LATERAL ST_DumpPoints(e2.geom) p
+      WHERE $1 > 0
+        AND ST_Distance(s.geom, p.geom) < $1
+        AND NOT ST_Equals(p.geom, ST_PointN(s.geom, 1))
+        AND NOT ST_Equals(p.geom, ST_PointN(s.geom, 2))
+    ), close_ne AS (
+      SELECT e.edge_id, n.node_id
+      FROM pg_temp.%1$sedge_data e
+      JOIN pg_temp.%1$snode n ON n.node_id NOT IN (e.start_node, e.end_node)
+        AND ($2 IS NULL OR n.geom && $2 OR e.geom && $2)
+        AND ST_Expand(e.geom, $1) && n.geom
+      WHERE $1 > 0 AND ST_Distance(e.geom, n.geom) < $1
+    ), close_nn AS (
+      SELECT n1.node_id AS n1_id, n2.node_id AS n2_id
+      FROM pg_temp.%1$snode n1
+      JOIN pg_temp.%1$snode n2 ON n1.node_id < n2.node_id
+        AND ($2 IS NULL OR n1.geom && $2 OR n2.geom && $2)
+        AND ST_Expand(n1.geom, $1) && n2.geom
+      WHERE $1 > 0 AND ST_Distance(n1.geom, n2.geom) < $1
+    ), close_nn_nodes AS (
+      SELECT n1_id AS node_id FROM close_nn
+      UNION
+      SELECT n2_id FROM close_nn
+    ), dirty_nodes AS (
       SELECT DISTINCT i.id AS node_id
       FROM pg_temp.%1$serrors v
       CROSS JOIN LATERAL (VALUES (v.id1), (v.id2)) i(id)
@@ -1165,6 +1338,10 @@ BEGIN
           'edge end node geometry mismatch'
         ))
       )
+      UNION
+      SELECT node_id FROM close_ne
+      UNION
+      SELECT node_id FROM close_nn_nodes
     ), dirty_edges AS (
       SELECT v.id1 AS edge_id
       FROM pg_temp.%1$serrors v
@@ -1177,7 +1354,7 @@ BEGIN
       FROM pg_temp.%1$serrors v
       WHERE v.error = 'edge crosses edge'
       UNION
-      -- Coincident nodes can change all their incident endpoints.
+      -- Coincident or close nodes can change all their incident endpoints.
       SELECT e.edge_id
       FROM pg_temp.%1$serrors v
       CROSS JOIN LATERAL (
@@ -1187,6 +1364,21 @@ BEGIN
         OFFSET 0
       ) e
       WHERE v.error IN ('coincident nodes', 'invalid node')
+      UNION
+      SELECT e1_id FROM close_vs
+      UNION
+      SELECT e2_id FROM close_vs
+      UNION
+      SELECT edge_id FROM close_ne
+      UNION
+      SELECT e.edge_id
+      FROM close_nn_nodes cn
+      CROSS JOIN LATERAL (
+        SELECT edge_id
+        FROM pg_temp.%1$sedge_data
+        WHERE start_node = cn.node_id OR end_node = cn.node_id
+        OFFSET 0
+      ) e
     ), areas AS (
       SELECT d.edge_id, NULL::bigint AS node_id,
         CASE
@@ -1206,7 +1398,7 @@ BEGIN
         CASE
           WHEN n.node_id > 0 AND GeometryType(n.geom) = 'POINT'
             AND NOT ST_IsEmpty(n.geom) AND ST_IsValid(n.geom, 0)
-          THEN n.geom
+          THEN CASE WHEN $1 > 0 THEN ST_Envelope(ST_Expand(n.geom, $1)) ELSE n.geom END
         END, 0
       FROM dirty_nodes d
       LEFT JOIN LATERAL (
@@ -1228,7 +1420,7 @@ BEGIN
     FROM clustered
     GROUP BY cluster_id
     ORDER BY cluster_id NULLS FIRST
-  $sql$, pfx) USING tol
+  $sql$, pfx) USING tol, bbox
   LOOP
     IF patch.cluster_id IS NULL THEN
       RAISE EXCEPTION USING ERRCODE = 'PT001',
@@ -1267,7 +1459,7 @@ BEGIN
     END IF;
 
     PERFORM topology._RepairTopologyCheckPatch(
-      pfx, patch.edges, patch.nodes, plan, node_base, edge_base
+      pfx, patch.edges, patch.nodes, plan, node_base, edge_base, tol
     );
     PERFORM topology._RepairTopologyStagePatch(topo, pfx, patch.edges);
 
@@ -1931,11 +2123,65 @@ BEGIN
         AND NOT EXISTS (
           SELECT FROM pg_temp.%1$splan p WHERE p.kind = 'retire' AND p.old_face = f.face_id
         )
+    ), sliver_targets AS (
+      SELECT DISTINCT ON (o.face_id) o.face_id AS old_face,
+        coalesce((
+          SELECT p2.new_face
+          FROM pg_temp.%1$splan p2
+          WHERE p2.old_face = cand AND p2.role IN ('split', 'merge')
+          ORDER BY p2.new_face
+          LIMIT 1
+        ), cand) AS new_face
+      FROM orphans o
+      JOIN pg_temp.%1$sslivers s ON s.old_face = o.face_id
+      CROSS JOIN LATERAL unnest(ARRAY[s.cand1, s.cand2]) AS cand
+      WHERE o.referenced
+        AND cand > 0
+        AND cand <> o.face_id
+        AND NOT EXISTS (
+          SELECT FROM pg_temp.%1$splan p
+          WHERE p.kind = 'retire' AND p.old_face = cand
+        )
+        AND (
+          EXISTS (
+            SELECT FROM pg_temp.%1$sedge_data e
+            WHERE (e.left_face > 0 AND e.left_face = cand)
+               OR (e.right_face > 0 AND e.right_face = cand)
+            OFFSET 0
+          )
+          OR EXISTS (
+            SELECT FROM pg_temp.%1$splan p
+            WHERE p.old_face = cand AND p.role IN ('split', 'merge')
+          )
+        )
+        AND NOT EXISTS (
+          SELECT FROM pg_temp.%1$srel r
+          WHERE r.element_type = 3 AND r.element_id = o.face_id
+            AND NOT EXISTS (
+              SELECT FROM pg_temp.%1$srel r2
+              WHERE r2.layer_id = r.layer_id AND r2.topogeo_id = r.topogeo_id
+                AND r2.element_type = 3 AND r2.element_id = cand
+            )
+        )
+      ORDER BY o.face_id, cand
     )
-    INSERT INTO pg_temp.%1$splan(kind, old_face, reason)
-      SELECT CASE WHEN referenced THEN 'refusal' ELSE 'retire' END, face_id,
-        CASE WHEN referenced THEN 'orphan_referenced' END
-      FROM orphans;
+    INSERT INTO pg_temp.%1$splan(kind, old_face, new_face, role, reason)
+      SELECT
+        CASE
+          WHEN NOT o.referenced OR st.old_face IS NOT NULL THEN 'retire'
+          ELSE 'refusal'
+        END,
+        o.face_id,
+        NULL::bigint,
+        NULL::text,
+        CASE
+          WHEN o.referenced AND st.old_face IS NULL THEN 'orphan_referenced'
+        END
+      FROM orphans o
+      LEFT JOIN sliver_targets st ON st.old_face = o.face_id
+      UNION ALL
+      SELECT 'sliver', st.old_face, st.new_face, 'sliver', NULL::text
+      FROM sliver_targets st;
 
     WITH contributors AS (
       SELECT old_face, new_face, count(*) OVER (PARTITION BY new_face) AS total
@@ -2130,7 +2376,7 @@ BEGIN
           SELECT FROM pg_temp.%1$sdelta d WHERE r.element_type = d.typ
             AND abs(r.element_id) = d.before_id
         ) OR (r.element_type = 3 AND r.element_id IN (
-          SELECT old_face FROM pg_temp.%1$splan WHERE role IN ('split', 'merge')
+          SELECT old_face FROM pg_temp.%1$splan WHERE role IN ('split', 'merge', 'sliver')
         )) OR (r.element_type = 2 AND abs(r.element_id) IN (
           SELECT old_edge FROM pg_temp.%1$smap
         ))
@@ -2154,7 +2400,7 @@ BEGIN
       LEFT JOIN pg_temp.%1$snodes n ON r.element_type = 1 AND r.element_id = n.old_node
       LEFT JOIN pg_temp.%1$smap m ON r.element_type = 2 AND abs(r.element_id) = m.old_edge
       LEFT JOIN pg_temp.%1$splan p ON r.element_type = 3 AND r.element_id = p.old_face
-        AND p.role IN ('split', 'merge');
+        AND p.role IN ('split', 'merge', 'sliver');
     CREATE TEMP TABLE pg_temp.%1$sdel ON COMMIT DROP AS
       TABLE pg_temp.%1$smembers EXCEPT TABLE pg_temp.%1$snew_rel;
     ANALYZE pg_temp.%1$sdel;
@@ -2720,6 +2966,11 @@ BEGIN
     IF stale_faces IS NOT NULL THEN
       problem := 'face has wrong mbr';
     END IF;
+    IF problem IS NULL AND tol > 0 THEN
+      IF topology._RepairTopologyHasClosePairs(topo, bbox, tol) THEN
+        problem := 'vertex-segment pair below tolerance';
+      END IF;
+    END IF;
     IF problem IS NULL THEN
       IF relation_error IS NOT NULL THEN
         RAISE EXCEPTION 'Topology repair failed validation'
@@ -2730,7 +2981,7 @@ BEGIN
 
     -- Step 3: Stage geometry changes before rebuilding stars and faces.
     pfx := topology._RepairTopologyInitOverlay(topo, bbox);
-    PERFORM topology._RepairTopologyPlanGeometry(topo, pfx, tol, max_id);
+    PERFORM topology._RepairTopologyPlanGeometry(topo, pfx, tol, max_id, bbox);
     SELECT * INTO links_checked, face_errors
     FROM topology._RepairTopologyPlanFaces(topo, pfx, bbox, stale_faces, max_id);
 
