@@ -47860,7 +47860,22 @@ msgstr "栅格输出"
 
 #. Tag: para
 #, no-c-format
+msgid "Rows"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
 msgid "Figure"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Show figure"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Hide figure"
 msgstr ""
 
 #. Tag: para
@@ -47896,6 +47911,61 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Hide output text"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "shown as WKT or EWKT"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "shown as HEXEWKB"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Output format"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "WKT / EWKT"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "HEXEWKB, as psql prints it"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Language"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this page"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Translate this section"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Translate the manual"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Edit on Gitea"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "View source"
 msgstr ""
 
 #. Tag: para
