@@ -1075,22 +1075,27 @@ AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';</programlisting
         </section>
    </section>
    <section xml:id="RT_Raster_Applications">
-		<title>Building Custom Applications with PostGIS Raster</title>
-		<para>The fact that PostGIS raster provides you with SQL functions to render rasters in known image formats gives  you a lot of options for rendering them.
-		For example you can use OpenOffice / LibreOffice for rendering as demonstrated in <link xlink:href="http://www.postgresonline.com/journal/archives/244-Rendering-PostGIS-Raster-graphics-with-LibreOffice-Base-Reports.html">Rendering PostGIS Raster graphics with LibreOffice Base Reports</link>.  In addition you can use a wide variety of languages as demonstrated in this section.</para>
+		<title>Rendering and exporting PostGIS rasters</title>
+        <para>Turn raster values into an image, display it on a web page or
+        save it to a file. You can also use a raster in a report, as shown in
+        <link xlink:href="http://www.postgresonline.com/journal/archives/244-Rendering-PostGIS-Raster-graphics-with-LibreOffice-Base-Reports.html">Rendering PostGIS Raster graphics with LibreOffice Base Reports</link>.</para>
+        <para>The PNG examples need the GDAL PNG driver. Check
+        <xref linkend="postgis_gdal_enabled_drivers"/> in the connection
+        that runs the query. If needed, ask the database administrator
+        to enable PNG for that connection.</para>
 		<section xml:id="RT_Raster_MapAlgebra_Reclass_Rendering">
 			<title>Rendering Map Algebra and Reclass Results</title>
-			<para><xref linkend="RT_ST_MapAlgebra"/> and <xref linkend="RT_ST_Reclass"/> can be used together to turn analysis rasters into viewable images.  A common pattern is to build a derived raster with map algebra, convert numeric ranges into display classes with reclassification, and render the result with <xref linkend="RT_ST_AsPNG"/> or another <xref linkend="RT_ST_AsGDALRaster"/> output format.</para>
+			<para><link linkend="RT_ST_MapAlgebra">ST_MapAlgebra</link> and <xref linkend="RT_ST_Reclass"/> can be used together to turn analysis rasters into viewable images.  A common pattern is to build a derived raster with map algebra, convert numeric ranges into display classes with reclassification, and render the result with <xref linkend="RT_ST_AsPNG"/> or another <xref linkend="RT_ST_AsGDALRaster"/> output format.</para>
 			<para>The raster reference includes executable visual examples for these workflows:</para>
 			<itemizedlist>
 				<listitem><para><xref linkend="RT_ST_MapAlgebraExpr2"/> compares two-raster intersection and union results.</para></listitem>
-				<listitem><para><xref linkend="RT_ST_MapAlgebra"/> demonstrates neighborhood processing and renders the source and result rasters.</para></listitem>
+				<listitem><para><link linkend="RT_ST_MapAlgebra">ST_MapAlgebra</link> demonstrates neighborhood processing and renders the source and result rasters.</para></listitem>
 				<listitem><para><xref linkend="RT_ST_Reclass"/> shows how to group distances from the center of a grid into four zones.</para></listitem>
 			</itemizedlist>
 		</section>
 		<section xml:id="RT_PLPGSQL_MapAlgebra">
 			<title>PL/pgSQL Map Algebra Callback Example</title>
-			<para>Map algebra callbacks are ordinary PostgreSQL functions.  The following example uses PL/pgSQL to scale one raster band while keeping the callback argument types compatible with the <type>double precision[][][]</type> value matrix passed by <xref linkend="RT_ST_MapAlgebra"/>.</para>
+			<para>Map algebra callbacks are ordinary PostgreSQL functions.  The following example uses PL/pgSQL to scale one raster band while keeping the callback argument types compatible with the <type>double precision[][][]</type> value matrix passed by <link linkend="RT_ST_MapAlgebra">ST_MapAlgebra</link>.</para>
 			<programlisting><![CDATA[
 CREATE OR REPLACE FUNCTION plpgsql_scale_pixel(
     value double precision[][][],
@@ -1141,7 +1146,7 @@ $conn_str = 'dbname=mydb host=localhost port=5432 user=myuser password=mypwd';
 $dbconn = pg_connect($conn_str);
 header('Content-Type: image/png');
 
-if (!empty($_REQUEST['srid']) &amp;&amp; is_numeric($_REQUEST['srid'])) {
+if (!empty($_REQUEST['srid']) && is_numeric($_REQUEST['srid'])) {
     $input_srid = intval($_REQUEST['srid']);
 } else {
     $input_srid = 26986;
@@ -1166,7 +1171,7 @@ WHERE ST_Intersects(
     )
 )";
 
-$result = pg_query($sql);
+$result = pg_query($dbconn, $sql);
 $row = pg_fetch_row($result);
 pg_free_result($result);
 if ($row === false) return;
@@ -1179,7 +1184,7 @@ echo pg_unescape_bytea($row[0]);
 			<para>In this section, we'll demonstrate how to use Npgsql PostgreSQL .NET driver and the <xref linkend="RT_ST_AsGDALRaster"/> family of functions to
 				output band 1,2,3 of a raster to the HTTP response stream so it can be embedded in an <code>img</code> tag.</para>
 
-			<para>You will need the npgsql .NET PostgreSQL driver for this exercise which you can get the latest of from <link xlink:href="http://npgsql.projects.postgresql.org/">http://npgsql.projects.postgresql.org/</link>.  Just download the latest and drop into your ASP.NET bin folder and you'll be good to go.</para>
+			<para>This example uses classic ASP.NET. Add a compatible version of the <link xlink:href="https://www.npgsql.org/doc/installation.html">Npgsql</link> driver to your project.</para>
 			<para>The sample query demonstrates how to combine a whole bunch of raster functions together to grab all tiles that intersect
 				a particular wgs 84 bounding box and then unions with <xref linkend="RT_ST_Union"/> the intersecting tiles together returning all bands, transforms to user specified projection using <xref linkend="RT_ST_Transform"/>,
 				and then outputs the results as a png using <xref linkend="RT_ST_AsPNG"/>.</para>
@@ -1271,20 +1276,19 @@ public class TestRaster : IHttpHandler
 		<section xml:id="RT_Java_Console_App">
 			<title>Java console app that outputs raster query as Image file</title>
 			<para>This is a simple java console app that takes a query that returns one image and outputs to specified file.</para>
-			<para>You can download the latest PostgreSQL JDBC drivers from <link xlink:href="http://jdbc.postgresql.org/download.html">http://jdbc.postgresql.org/download.html</link> </para>
+			<para>Download the <link xlink:href="https://jdbc.postgresql.org/download/">PostgreSQL JDBC driver</link>. Save it as <filename>postgresql.jar</filename> next to <filename>SaveQueryImage.jar</filename>.</para>
 				<para>You can compile the following code with commands like:</para>
-	<programlisting language="bash">CLASSPATH=".:../postgresql.jar" javac SaveQueryImage.java
-jar cfm SaveQueryImage.jar Manifest.txt *.class</programlisting>
+	<programlisting language="bash">javac SaveQueryImage.java
+printf 'Main-Class: SaveQueryImage\nClass-Path: postgresql.jar\n' > Manifest.txt
+jar cfm SaveQueryImage.jar Manifest.txt SaveQueryImage.class</programlisting>
 	<para>And call it from the command line with something like:</para>
 	<programlisting language="bash">java -jar SaveQueryImage.jar \
   "SELECT ST_AsPNG(ST_AsRaster(ST_Buffer(ST_Point(1, 5), 10, 'quad_segs=2'), 150, 150, '8BUI', 100));" \
   "test.png"</programlisting>
-	<para><filename>Manifest.txt</filename>:</para>
-	<programlisting language="text">Class-Path: postgresql-9.0-801.jdbc4.jar
-Main-Class: SaveQueryImage</programlisting>
 			<para>Code for <filename>SaveQueryImage.java</filename>:</para>
 			<programlisting language="java">
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -1344,17 +1348,16 @@ public class SaveQueryImage {
 
 		<section xml:id="RT_PLPython">
 			<title>Use PLPython to dump out images via SQL</title>
-			<para>This is a plpython stored function that creates a file in the server directory for each record.
-			Requires you have plpython installed.  Should work fine with both plpythonu and plpython3u.</para>
-			<programlisting language="sql">CREATE OR REPLACE FUNCTION write_file (param_bytes bytea, param_filepath text)
+			<para>This example writes one file per row on the database server. It requires the <literal>plpython3u</literal> extension and a superuser to create the function. Run both commands in the same session. The temporary function disappears when the session ends.</para>
+			<programlisting language="sql">CREATE OR REPLACE FUNCTION pg_temp.write_file(param_bytes bytea, param_filepath text)
 RETURNS text
 AS $$
-f = open(param_filepath, 'wb+')
-f.write(param_bytes)
+with open(param_filepath, 'wb') as f:
+    f.write(param_bytes)
 return param_filepath
-$$ LANGUAGE plpythonu;</programlisting>
-<para>Write out 5 images to the PostgreSQL server in varying sizes. The PostgreSQL daemon account needs write access to the folder; this echoes back the file names created.</para>
-<programlisting language="sql">SELECT write_file(
+$$ LANGUAGE plpython3u;</programlisting>
+<para>Choose a directory on the server where PostgreSQL can write files. Replace <filename>C:/temp/</filename> below with that path. This query writes five images of different sizes and returns their file names.</para>
+<programlisting language="sql">SELECT pg_temp.write_file(
     ST_AsPNG(
         ST_AsRaster(
             ST_Buffer(ST_Point(1, 5), j * 5, 'quad_segs=2'),
@@ -1375,13 +1378,13 @@ FROM generate_series(1, 5) AS j;</programlisting>
  C:/temp/slices3.png
  C:/temp/slices4.png
  C:/temp/slices5.png
+(5 rows)
 </screen>
 		</section>
 		<section xml:id="RasterOutput_PSQL">
 			<title>Outputting Rasters with PSQL</title>
-			<para>Sadly PSQL doesn't have easy to use built-in functionality for outputting binaries.  This is a bit of a hack that piggy backs on PostgreSQL somewhat legacy large object support.  To use it, first launch your <command>psql</command> command line connected to your database.
-			</para>
-			<para>Unlike the python approach, this approach creates the file on your local computer.</para>
+			<para>Connect to your database with <command>psql</command>. This query stores a PNG in a PostgreSQL large object. It returns the object ID (<varname>oid</varname>) and the number of bytes written (<varname>num_bytes</varname>).</para>
+			<para>The previous example writes a file on the server. With <command>psql</command>, you can save the image on your own computer.</para>
 			<programlisting language="sql">SELECT
     oid,
     lowrite(lo_open(oid, 131072), png) AS num_bytes
@@ -1393,10 +1396,10 @@ FROM (VALUES (
 ---------+-----------
  2630819 |     74860</screen>
 
-			<para>Note the large object OID and export it to a file on your local computer, replacing the example path with the desired file path.</para>
+			<para>Replace <literal>2630819</literal> with the <varname>oid</varname> from your result. Choose a path on your computer and run this command to save the PNG.</para>
 			<programlisting language="psql">\lo_export 2630819 'C:/temp/aerial_samp.png'</programlisting>
 
-			<para>This deletes the file from large object storage in the database.</para>
+			<para>After exporting the file, delete the large object you created. Replace 2630819 below with the same OID you used for the export.</para>
 			<programlisting language="sql">SELECT lo_unlink(2630819);</programlisting>
 		</section>
    </section>
