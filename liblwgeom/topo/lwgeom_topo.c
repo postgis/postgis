@@ -1754,7 +1754,7 @@ _lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool
 	return wn == 0 ? LW_OUTSIDE : LW_INSIDE;
 }
 
-static inline GBOX
+GBOX
 _lwt_segment_box(const POINT2D *a, const POINT2D *b)
 {
 	return (GBOX){.xmin = FP_MIN(a->x, b->x),
@@ -1763,7 +1763,7 @@ _lwt_segment_box(const POINT2D *a, const POINT2D *b)
 		      .ymax = FP_MAX(a->y, b->y)};
 }
 
-static bool
+bool
 _lwt_box_meets_segment(const GBOX *box, const POINT2D *a, const POINT2D *b)
 {
 	return FP_MAX(a->x, b->x) >= box->xmin && FP_MIN(a->x, b->x) <= box->xmax && FP_MAX(a->y, b->y) >= box->ymin &&
@@ -1970,7 +1970,7 @@ _lwt_IsLineEndpoint(const POINT2D *point, const POINTARRAY *pa)
 	return P2D_SAME_STRICT(point, start) || P2D_SAME_STRICT(point, end);
 }
 
-static inline bool
+bool
 _lwt_finite_xy(const POINTARRAY *pa, GBOX *box)
 {
 	const POINT2D *start = getPoint2d_cp(pa, 0);
@@ -18025,6 +18025,28 @@ _lwt_point_param_exact(const POINT2D *p0, const POINT2D *p1, const POINT2D *pt, 
 	mpq_clear(den);
 }
 
+/* Interpolate before rounding t. Even 5 * (1/5) can otherwise
+ * disagree with the ordinate of an existing node. */
+double
+_lwt_interpolate_ordinate(double a, double b, const mpq_t t)
+{
+	if (a == b)
+		return a;
+	if (!isfinite(a) || !isfinite(b))
+		return a + b;
+
+	mpq_t start, value;
+	mpq_inits(start, value, NULL);
+	mpq_set_d(start, a);
+	mpq_set_d(value, b);
+	mpq_sub(value, value, start);
+	mpq_mul(value, value, t);
+	mpq_add(value, value, start);
+	double result = _lwt_mpq_round_nearest(value, NULL, NULL);
+	mpq_clears(start, value, NULL);
+	return result;
+}
+
 uint32_t
 _lwt_segment_contacts(const POINT4D *start,
 		      const POINT4D *end,
@@ -18061,20 +18083,8 @@ _lwt_segment_contacts(const POINT4D *start,
 		double z = start->z;
 		if (!isfinite(z) || !isfinite(end->z))
 			z = NAN;
-		else if (z != end->z)
-		{
-			/* Interpolate before rounding t. Even 5 * (1/5) can
-			 * otherwise disagree with the Z of an existing node. */
-			mpq_t za, zb;
-			mpq_inits(za, zb, NULL);
-			mpq_set_d(za, z);
-			mpq_set_d(zb, end->z);
-			mpq_sub(zb, zb, za);
-			mpq_mul(zb, zb, t);
-			mpq_add(zb, zb, za);
-			z = _lwt_mpq_round_nearest(zb, NULL, NULL);
-			mpq_clears(za, zb, NULL);
-		}
+		else
+			z = _lwt_interpolate_ordinate(z, end->z, t);
 		contacts[i] =
 		    (LWT_SEGMENT_CONTACT){{points[i].x, points[i].y, z, 0}, _lwt_mpq_round_nearest(t, NULL, NULL)};
 	}
@@ -21198,7 +21208,7 @@ _lwt_dot_sign_exact(const POINT2D *a, const POINT2D *b, const POINT2D *c)
 /**
  * Exact sign (-1, 0, 1) of the 2D dot product (a - b) . (c - b).
  */
-static int
+int
 _lwt_dot_sign_robust(const POINT2D *a, const POINT2D *b, const POINT2D *c)
 {
 	double ux, uy, vx, vy, tx, ty, dot, errbound;
@@ -21520,7 +21530,7 @@ _lwt_pt_dist_sqr_bounds(const POINT2D *c, const POINT2D *a, double *lo_out, doub
 	*hi_out = d2 * (1.0 + 8.0 * DBL_EPSILON);
 }
 
-static void
+void
 _lwt_segment_dist_sqr_bounds(const POINT2D *c,
 			     const POINT2D *a,
 			     const POINT2D *b,

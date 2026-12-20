@@ -141,6 +141,7 @@ topology.sql: \
 	sql/sqlmm.sql.in \
 	sql/populate.sql.in \
 	sql/polygonize.sql.in \
+	sql/process/TopoSnap.sql.in \
 	sql/export/gml.sql.in \
 	sql/export/TopoJSON.sql.in \
 	sql/query/FindVertexSegmentPairsBelowDistance.sql.in \

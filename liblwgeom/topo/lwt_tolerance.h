@@ -73,9 +73,11 @@ typedef struct {
 	mpq_t ca_x, ca_y, dot, num;
 } LWT_SEGMENT_MPQ;
 
+double _lwt_interpolate_ordinate(double a, double b, const mpq_t t);
 void _lwt_segment_mpq_init(LWT_SEGMENT_MPQ *ws);
 void _lwt_segment_mpq_clear(LWT_SEGMENT_MPQ *ws);
 void _lwt_segment_mpq_set(LWT_SEGMENT_MPQ *ws, const POINT2D *a, const POINT2D *b);
+void _lwt_segment_mpq_dot(LWT_SEGMENT_MPQ *ws, const mpq_t x, const mpq_t y);
 void _lwt_segment_mpq_distance2(LWT_SEGMENT_MPQ *ws, const mpq_t x, const mpq_t y, mpq_t out);
 
 size_t _lwt_tolerance_segment_limit(uint64_t max_segment_pairs);

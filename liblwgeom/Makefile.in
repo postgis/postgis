@@ -161,6 +161,7 @@ TOPO_LDFLAGS = @LDFLAGS@ @GEOS_LDFLAGS@ @GMP_LIBS@ -no-undefined
 TOPO_OBJS = \
 	topo/lwgeom_topo.o \
 	topo/lwgeom_topo_polygonizer.o \
+	topo/lwgeom_topo_snap.o \
 	topo/lwt_edgeend.o \
 	topo/lwt_edgeend_star.o \
 	topo/lwt_node_edges.o \
