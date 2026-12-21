@@ -1,6 +1,6 @@
 PostGIS 3.4.7
-2026/xx/xx
- 
+2026/12/21
+
 * Bug Fixes *
 
  - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
