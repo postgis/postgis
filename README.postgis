@@ -1,8 +1,8 @@
 PostGIS - Geographic Information Systems Extensions to PostgreSQL
 =================================================================
 
-:Version: 3.3.10
-:Date: 2026-04-14
+:Version: 3.3.11
+:Date: 2026-12-21
 :Website: https://postgis.net
 
 This distribution contains a module which implements GIS simple features, ties
