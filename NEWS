@@ -82,7 +82,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           return TABLE(sequence, edge); upgrade drops the old signatures, so
           recreate views that use them (Darafei Praliaskouski)
 
- * New Features *
+* New Features *
 
  - GT-1548, #873, Add ST_AsCollada and ST_GeomFromCollada for COLLADA 1.4/1.5
           XML export and import (requested by Regina Obe; implemented by
@@ -518,8 +518,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
- - [raster] Fix ST_Slope and ST_Aspect returning degrees instead of radians
-          when units is 'RADIANS' or 'rad' due to a case mismatch
+ - GT-1570, [raster] Fix ST_Slope and ST_Aspect returning degrees instead of
+          radians when units is 'RADIANS' or 'rad' due to a case mismatch
           (Darafei Praliaskouski)
  - #5563, Fix 2D point-to-segment and segment-to-segment distance
           returning 0 asymmetrically on sub-ULP off-line binary64 inputs,
@@ -831,11 +831,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           intersection functions instead of silently returning wrong values
           (Darafei Praliaskouski)
  - #3915, GT-1528, [geography] Fix wide (> 180-degree) geography features up to
-          one hemisphere per polygon in either ring orientation: fix bounding-box
-          pole expansion, _ST_PointOutside, cached CircTree point-in-polygon
-          across multi-part collections, collection ST_Covers order, hole-boundary
-          containment, antipodal stab lines, and ST_EstimatedExtent
-          (Darafei Praliaskouski)
+          one hemisphere per polygon in either ring orientation: fix
+          bounding-box pole expansion, _ST_PointOutside, cached CircTree
+          point-in-polygon across multi-part collections, collection ST_Covers
+          order, hole-boundary containment, antipodal stab lines, and
+          ST_EstimatedExtent (Darafei Praliaskouski)
  - #2800, GT-595, GH-1021, [raster] Preserve ST_Rescale extent
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
  - #2924, GT-919, GH-957, [raster] Raster warps preserve skew and alignment with
@@ -1262,11 +1262,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           an error (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
 
-PostGIS 3.7.0rc3
-2026/10/20
+PostGIS 3.7.0
+2026/10/29
 
-This version requires GEOS 3.10+, PostgreSQL 14-19beta3, Proj 6.1+, and libgmp.
-To take advantage of all postgis extension features, GEOS 3.15+ is needed.
+This version requires GEOS 3.10+, PostgreSQL 14-19, Proj 6.1+, and libgmp.
+GEOS 3.15+ enables split, coverage edges and minimum spanning trees.
+ST_IsSimpleDetail requires GEOS 3.16+.
 To take advantage of all postgis_sfcgal extension features SFCGAL 2.3+ is needed.
 Python 3 is a new requirement to build the documentation.
 
